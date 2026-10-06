@@ -4,6 +4,7 @@ import { httpError, netError, ollamaStream, openaiStream, stubChat, sumJSON } fr
 import { aiCfg } from '../../src/config/ai';
 import { rec, replaceState, state, ui } from '../../src/core/state';
 import { fresh } from '../../src/data/store';
+import { llmChat } from '../../src/ai/llm';
 import { useFor } from '../../src/ai/providers';
 import { CHUNK_CHARS, enhancePair, enhanceReal, meetingContext, runSummary, SUM_SCHEMA, transcriptChunks } from '../../src/ai/summary';
 import { MAX_VERSIONS, pushVersion, versionsOf } from '../../src/ai/versions';
@@ -75,6 +76,20 @@ describe('runSummary: lời thoại ngắn gọi model một lần', () => {
     expect(ui.noteTab).toBe('enhanced');
     expect(document.querySelector('#view')!.textContent).toContain('Ollama · qwen2.5:7b');
     expect(toasts().some(t => t.includes('Ollama · qwen2.5:7b đã tóm tắt xong') && !t.includes('phần)'))).toBe(true);
+  });
+});
+
+describe('llmChat: đọc stream', () => {
+  const noNewline = (body: string) => () => new Response(body, { status: 200 });
+  it('Ollama: dòng cuối không có xuống dòng vẫn được đọc', async () => {
+    stubChat(noNewline(['Xin ', 'chào'].map(p => JSON.stringify({ message: { content: p }, done: false })).join('\n')));
+    const tokens: string[] = [];
+    expect(await llmChat({ messages: [], use: useFor('ollama', 'm'), onToken: p => tokens.push(p) })).toBe('Xin chào');
+    expect(tokens).toEqual(['Xin ', 'chào']);
+  });
+  it('API tương thích OpenAI: dòng data cuối không có xuống dòng vẫn được đọc', async () => {
+    stubChat(noNewline(['Xin ', 'chào'].map(p => `data: ${JSON.stringify({ choices: [{ delta: { content: p } }] })}`).join('\n\n')));
+    expect(await llmChat({ messages: [], use: useFor('oai-local', 'm') })).toBe('Xin chào');
   });
 });
 
