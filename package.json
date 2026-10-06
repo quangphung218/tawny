@@ -4,6 +4,7 @@
   "version": "0.0.0",
   "description": "Cú Nốt: ghi chú cuộc họp cá nhân chạy trên máy",
   "type": "module",
+  "main": "dist-electron/main.js",
   "engines": {
     "node": ">=20"
   },
@@ -15,7 +16,10 @@
     "test": "vitest run",
     "test:e2e": "playwright test",
     "test:parity": "playwright test tests/e2e/parity.spec.ts",
-    "extract:prototype": "node scripts/extract-prototype.mjs"
+    "extract:prototype": "node scripts/extract-prototype.mjs",
+    "electron:dev": "tsc -p electron && node electron/dev.mjs",
+    "electron:build": "vite build && tsc -p electron",
+    "dist:mac": "npm run electron:build && electron-builder --mac --arm64"
   },
   "dependencies": {
     "@fontsource/baloo-2": "^5.2.0",
