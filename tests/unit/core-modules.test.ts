@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { detectCfg } from '../../src/config/detect';
 import { isCloud, privCfg } from '../../src/config/privacy';
 import { DEFAULT_CONSENT, recCfg } from '../../src/config/recording';
@@ -9,6 +9,15 @@ import { TODAY } from '../../src/data/demo-time';
 import { TEMPLATES } from '../../src/data/sample';
 import { save } from '../../src/data/save';
 import { fresh, load, STORE_KEY } from '../../src/data/store';
+
+// Node 22+ có localStorage riêng (cần --localstorage-file), đè lên bản của jsdom. Dùng kho tạm trong bộ nhớ.
+const mem = new Map<string, string>();
+vi.stubGlobal('localStorage', {
+  getItem: (k: string) => (mem.has(k) ? mem.get(k)! : null),
+  setItem: (k: string, v: string) => { mem.set(k, String(v)); },
+  removeItem: (k: string) => { mem.delete(k); },
+  clear: () => mem.clear(),
+});
 
 describe('core: định dạng và DOM', () => {
   it('fmtTimer, fmtDate, fmtBytes giữ cách hiển thị của prototype', () => {
