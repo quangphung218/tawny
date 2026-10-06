@@ -1,0 +1,30 @@
+import { esc, icon } from '../core/dom';
+import { fmtBytes, fmtTimer } from '../core/format';
+import { state } from '../core/state';
+import { toast } from '../core/toast';
+import { AudioDB } from '../data/audio-db';
+import { save } from '../data/save';
+import { audioExt, blankNote, downloadBlob, dropAudio, mascot, noteById, slug, uid } from '../legacy/app.js';
+import { closeModal, openModal } from '../overlays/modal';
+import { go } from '../router';
+import { clearPending, PENDING_KEY } from './capture';
+
+/* ---------- Khôi phục bản ghi dang dở ---------- */
+export async function checkRecovery() {
+  let meta = null; try { meta = JSON.parse(localStorage.getItem(PENDING_KEY) || 'null'); } catch (e) { meta = null; }
+  if (!meta) return;
+  const blob = await AudioDB.get('pending').catch(() => null);
+  if (!blob || !blob.size) { clearPending(); return; }
+  recovery.blob = blob; recovery.meta = meta;
+  openModal({ title: 'Khôi phục bản ghi dang dở?', body: `<div class="od-row-top" style="--od-gap:16px">${mascot('done', 'mascot-sm')}<div class="od-stack" style="--od-gap:8px"><p>Lần trước trang bị đóng khi đang ghi “${esc(meta.title)}”. Mình vẫn giữ được phần đã ghi.</p><p class="small muted od-nowrap">${fmtTimer(meta.seconds)} · ${fmtBytes(blob.size)}</p></div></div>`,
+    foot: `<button class="btn btn-ghost" data-action="recover-drop">Bỏ bản ghi</button><button class="btn btn-primary" data-action="recover-save">${icon('check', 'icon icon-sm')}Khôi phục</button>` });
+}
+export const recovery: Record<string, any> = { blob: null, meta: null };
+export async function recoverSave() {
+  const { blob, meta } = recovery; if (!blob) return;
+  let n = noteById(meta.noteId); if (!n) { n = blankNote(meta.title); state.notes.unshift(n); }
+  dropAudio(n); const id = uid('a');
+  try { await AudioDB.put(id, blob); } catch (e) { downloadBlob(`${slug(meta.title)}.${audioExt(meta.mime)}`, blob); toast('Không lưu lại được vào trình duyệt. Mình đã tải file về máy.', 'error', 5000); clearPending(); closeModal(); return; }
+  n.audio = { id, mime: blob.type || meta.mime, size: blob.size, duration: meta.seconds, createdAt: Date.now(), recovered: true };
+  clearPending(); recovery.blob = null; save(); closeModal(true); go('note/' + n.id); toast('Đã khôi phục bản ghi.', 'success');
+}

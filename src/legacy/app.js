@@ -2,6 +2,10 @@
    Cú Nốt — prototype ghi chú cuộc họp bằng AI (mô phỏng, không backend)
    Cấu trúc: DATA (dữ liệu mẫu) → STATE (lưu localStorage) → UI helpers → Router → Screens → Flows
    ===================================================================== */
+import { chatReal } from '../ai/chat';
+import { ollamaTags, openaiModels } from '../ai/http';
+import { enhance, enhancePair, enhanceReal } from '../ai/summary';
+import { compareBody, openCompare, useVersion, verMeta, versionData, versionsOf } from '../ai/versions';
 import { aiCfg, DEFAULT_PROMPT, LLM_PROVIDERS, STT_PROVIDERS } from '../config/ai';
 import { detectCfg } from '../config/detect';
 import { isCloud, privCfg } from '../config/privacy';
@@ -16,12 +20,22 @@ import { DEMO_NOW, TODAY, YESTERDAY } from '../data/demo-time';
 import { FOLDERS, PEOPLE } from '../data/sample';
 import { save } from '../data/save';
 import { fresh, STORE_KEY } from '../data/store';
+import { closeDetect, det, DETECT_APPS, detectDismissed, detectRec, detectSim, dismissDetect } from '../detect';
 import { closeDrawer, openDrawer } from '../overlays/drawer';
 import '../overlays/fields';
-import { focusables, focusBack, overlayState, syncInert } from '../overlays/focus';
+import { focusables, focusBack, overlayState } from '../overlays/focus';
 import { closeModal, confirmModal, openModal } from '../overlays/modal';
 import { closePalette, openPalette, pal, paletteItems, renderPaletteList, runPalette } from '../overlays/palette';
+import { proc, procEnd } from '../processing';
+import { clearPending, QUALITY, recStart, recStop, recTogglePause, startCapture } from '../recording/capture';
+import { browserGuide, getMic, listMics, micErrKind, micOptions, micPermState, perm, permBadge, stopStream } from '../recording/devices';
+import { pre, precheckSwitchMic, preStop } from '../recording/precheck';
+import { checkRecovery, recoverSave, recovery } from '../recording/recovery';
+import { reviewModal, reviewSave } from '../recording/review';
 import { go, render, route } from '../router';
+import { importAudio, pickAudioFile } from '../transcript/import';
+import { SpeechRec, speechLang } from '../transcript/speech';
+import { WHISPER_CMD, whisperPing, whisperTranscribe } from '../transcript/whisper';
 
 /* ---------- THEME (sáng / tối / theo hệ thống) ---------- */
 const darkMQ = window.matchMedia('(prefers-color-scheme: dark)');
@@ -586,23 +600,6 @@ function buildEnhanced(n) {
   const summary = `${n.title} diễn ra ${n.start ? 'lúc ' + n.start + ' ' : ''}${fmtDate(n.date, false)} với ${people} người tham dự${n.duration ? ', kéo dài khoảng ' + n.duration + ' phút' : ''}. ${tText[0] ? 'Mở đầu, ' + personName(n.transcript[0][0]) + ' nêu: “' + tText[0] + '” ' : ''}${bullets.length ? 'Nhóm đi qua ' + bullets.length + ' ý chính và ' : 'Nhóm '}${decisions.length ? 'chốt ' + decisions.length + ' quyết định' : 'chưa chốt quyết định nào'}${actionsSrc.length ? ', để lại ' + actionsSrc.length + ' việc cần theo dõi.' : '.'}`;
   return attachTimes(n, { summary, points: (bullets.length ? bullets : tText).slice(0, 5), decisions, actions: actionsSrc.map((s, i) => ({ text: s.replace(/^(mình|em|tôi)\s+/i, '').replace(/\.$/, ''), owner: guessOwner(s, i), done: false })), questions: questions.map(q => q.replace(/^.*?(có cần|khi nào|bao giờ)/i, (m) => m.charAt(0).toUpperCase() + m.slice(1))) });
 }
-function enhance(noteId, opts = {}) {
-  const n = noteById(noteId); if (!n) return;
-  if (!(n.raw.trim() || n.transcript.length)) { toast('Chưa có gì để tóm tắt. Gõ vài dòng hoặc ghi âm trước.', 'error'); return; }
-  if (isLocalLLM()) { if (!opts.bg) closeModal(true); enhanceReal(n, null, opts); return; }
-  const steps = ['Nghe lại lời thoại', 'Ghép với ghi chú của bạn', 'Viết tóm tắt, gom việc cần làm'];
-  if (opts.bg) procStart(n, 'Đang tóm tắt', steps[0] + '…'); else openModal({ title: 'Đang tóm tắt cuộc họp', size: '', body: `<div class="process-card">${mascot('processing')}<div class="od-stack" style="--od-gap:4px"><strong id="process-title">Đang tóm tắt bằng ${esc(aiCfg().llm.model)}…</strong><span class="small muted">Mất vài giây. Đóng cửa sổ cũng được, xong mình sẽ báo.</span></div><div class="progress" aria-hidden="true"><span id="process-bar"></span></div><ol class="process-steps">${steps.map((s, i) => `<li class="process-step" id="pstep-${i}"><span class="step-icon">${icon('check')}</span><span>${s}</span></li>`).join('')}</ol></div>`, foot: `<button class="btn" data-action="close-modal">Ẩn cửa sổ</button>` });
-  const prevEnhanced = n.enhanced;
-  if (n.enhanced && !n.enhanced.generated && !n.enhancedSeed) n.enhancedSeed = JSON.parse(JSON.stringify(n.enhanced));
-  steps.forEach((_, i) => setTimeout(() => { if (opts.bg) { procSet(steps[i] + '…'); return; } const el = $('#pstep-' + i); if (!el) return; $$('.process-step').forEach((x, j) => { x.classList.toggle('is-done', j < i); x.classList.toggle('is-active', j === i); }); const bar = $('#process-bar'); if (bar) bar.style.setProperty('--p', (i + 1) / steps.length); }, 200 + i * 1000));
-  setTimeout(() => {
-    { const seed = n.enhancedSeed || buildEnhanced(n); const e = JSON.parse(JSON.stringify(seed)); if (!(n.versions && n.versions.length) && !n.enhanced) { n.enhanced = e; versionsOf(n); } else pushVersion(n, e, { provider: aiCfg().llm.provider, model: aiCfg().llm.model, seconds: 3, sample: true }); }
-    if (prevEnhanced && prevEnhanced.actions) { n.enhanced.actions.forEach(a => { const old = prevEnhanced.actions.find(o => o.text === a.text); if (old) a.done = old.done; }); }
-    n.enhanced.generated = true; save();
-    const m = !opts.bg && $('.modal'); if (m) { $$('.process-step').forEach(x => { x.classList.add('is-done'); x.classList.remove('is-active'); }); const t = $('#process-title'); if (t) t.textContent = 'Xong rồi!'; const mc = $('.modal .mascot'); if (mc) { mc.classList.remove('mascot--processing'); mc.classList.add('mascot--done'); } }
-    setTimeout(() => { if (opts.bg) { procEnd(); ui.noteTab = 'enhanced'; render(); } else { closeModal(); ui.noteTab = 'enhanced'; if (route().name !== 'note' || route().arg.split('?')[0] !== n.id) go('note/' + n.id); else render(); } toast(`Đã tóm tắt “${esc(n.title)}”: gom được ${n.enhanced.actions.length} việc cần làm.`, 'success', 4000); }, 700);
-  }, 200 + steps.length * 1000 + 300);
-}
 function chatAnswer(n, q) {
   const e = n.enhanced; const ql = q.toLowerCase(); const li = arr => `<ul>${arr.map(x => `<li>${esc(x)}</li>`).join('')}</ul>`;
   if (/ai|việc|nhận|phụ trách|giao/.test(ql)) { if (e && e.actions.length) return `Có ${e.actions.length} việc được giao trong cuộc họp:${li(e.actions.map(a => `${personName(a.owner)}: ${a.text}${a.done ? ' (đã xong)' : ''}`))}`; return 'Chưa thấy việc nào được giao. Tóm tắt cuộc họp để gom việc chính xác hơn.'; }
@@ -668,66 +665,13 @@ async function downloadAudio(n) {
 }
 function downloadBlob(name, blob) { const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 800); }
 
-const media = { stream: null, recorder: null, chunks: [], ctx: null, analyser: null, raf: null, sr: null, srOn: false, mime: '' };
-const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
 function sttLabel() { const s = aiCfg().stt; const p = STT_PROVIDERS.find(x => x.id === s.provider) || STT_PROVIDERS[0]; return p.id === 'browser' ? 'Nhận dạng giọng nói của trình duyệt' : p.id === 'local-stt' ? 'whisper.cpp trên máy' : `${p.name} · ${s.model || p.models[0] || ''}`; }
 
-function micProblemModal(kind, noteId) {
-  const map = {
-    unsupported: ['Trình duyệt chưa hỗ trợ ghi âm', 'Hãy mở bằng Chrome, Edge, Firefox hoặc Safari bản mới.'],
-    denied: ['Mic đang bị chặn', browserGuide() + ' Nếu đang xem trong khung preview, hãy mở file index.html trực tiếp bằng Chrome.'],
-    nomic: ['Không tìm thấy micro', 'Kiểm tra lại micro hoặc tai nghe đã cắm chưa, rồi thử lại.'],
-    busy: ['Micro đang được app khác dùng', 'Đóng app đang giữ micro (Zoom, Teams…) hoặc chọn micro khác trong Cài đặt, rồi thử lại.'],
-    insecure: ['Trang này không được phép dùng mic', 'Trình duyệt chỉ cho ghi âm trên https hoặc file mở trực tiếp. Hãy mở index.html bằng Chrome.'],
-  };
-  const [title, text] = map[kind] || map.denied;
-  openModal({ title, body: `<div class="od-row-top" style="--od-gap:16px">${mascot('sleep', 'mascot-sm')}<div class="od-stack" style="--od-gap:8px"><p>${text}</p><p class="small muted">Bạn vẫn có thể thử luồng với lời thoại mẫu. Chế độ này không tạo file ghi âm.</p></div></div>`,
-    foot: `<button class="btn" data-action="rec-sample" data-note="${noteId}">${icon('play', 'icon icon-sm')}Dùng lời thoại mẫu</button>${kind === 'unsupported' || kind === 'insecure' ? '' : `<button class="btn btn-primary" data-action="rec-retry" data-note="${noteId}">${icon('refresh', 'icon icon-sm')}Thử lại</button>`}` });
-}
-
-function askReplace(n, then) {
-  if (!n.audio && !n.transcript.length) { then(); return; }
-  confirmModal({ title: n.audio ? 'Ghi đè bản ghi âm cũ?' : 'Ghi âm mới?', text: n.audio ? `“${esc(n.title)}” đã có file ghi âm ${fmtTimer(n.audio.duration)}. Ghi âm mới sẽ thay file cũ và lời thoại hiện có.` : `Lời thoại hiện có (${n.transcript.length} đoạn) sẽ được thay bằng lời thoại của lần ghi mới.`, okLabel: 'Ghi âm mới', onOk() { dropAudio(n); n.transcript = []; n.tsource = null; save(); then(); } });
-}
-
-/* ---------- Cấu hình ghi âm ---------- */
-const QUALITY = {
-  eco: { label: 'Tiết kiệm', bps: 32000, hint: 'Khoảng 14 MB mỗi giờ, đủ nghe lời nói' },
-  standard: { label: 'Chuẩn', bps: 64000, hint: 'Khoảng 28 MB mỗi giờ, nên dùng' },
-  high: { label: 'Cao', bps: 128000, hint: 'Khoảng 56 MB mỗi giờ, cho phòng ồn' },
-};
 PEOPLE.spk2 = { name: 'Người nói 2', short: 'N2', color: '#E9EFF9', role: '' };
 PEOPLE.spk3 = { name: 'Người nói 3', short: 'N3', color: '#F8E6EF', role: '' };
 function whoName(n, id) { return (n && n.speakers && n.speakers[id]) || personName(id); }
 
-/* ---------- Quyền micro và thiết bị ---------- */
-const perm = { state: 'unknown', devices: [], watched: false };
-async function micPermState() {
-  if (!window.isSecureContext || !navigator.mediaDevices || !navigator.mediaDevices.getUserMedia || !window.MediaRecorder) return (perm.state = 'unsupported');
-  try {
-    if (navigator.permissions && navigator.permissions.query) {
-      const p = await navigator.permissions.query({ name: 'microphone' });
-      if (!perm.watched) { perm.watched = true; p.onchange = () => { perm.state = p.state; refreshPermUI(); }; }
-      return (perm.state = p.state);
-    }
-  } catch (e) { /* Firefox cũ chưa hỗ trợ truy vấn quyền micro */ }
-  return perm.state === 'unknown' ? 'prompt' : perm.state;
-}
-async function listMics() { try { perm.devices = (await navigator.mediaDevices.enumerateDevices()).filter(d => d.kind === 'audioinput'); } catch (e) { perm.devices = []; } return perm.devices; }
-function micOptions(sel) {
-  const list = perm.devices.filter(d => d.deviceId && d.deviceId !== 'default' && d.deviceId !== 'communications');
-  return `<option value="default" ${sel === 'default' ? 'selected' : ''}>Mặc định của máy</option>` + list.map((d, i) => `<option value="${esc(d.deviceId)}" ${d.deviceId === sel ? 'selected' : ''}>${esc(d.label || 'Micro ' + (i + 1))}</option>`).join('');
-}
-const PERM_TEXT = { granted: ['badge-done', 'check', 'Đã cho phép'], prompt: ['badge-soon', 'info', 'Chưa cho phép'], denied: ['badge-raw', 'alert', 'Đang bị chặn'], unsupported: ['badge-raw', 'alert', 'Không dùng được'], unknown: ['badge-later', 'clock', 'Đang kiểm tra'] };
-function permBadge(st) { const [c, ic, t] = PERM_TEXT[st] || PERM_TEXT.unknown; return `<span class="badge ${c}">${icon(ic, 'icon icon-sm')}${t}</span>`; }
-function browserGuide() {
-  const ua = navigator.userAgent;
-  if (/Edg\//.test(ua)) return 'Edge: bấm biểu tượng ổ khoá cạnh thanh địa chỉ › Quyền cho trang này › Micro › Cho phép, rồi tải lại trang.';
-  if (/Chrome\//.test(ua)) return 'Chrome: bấm biểu tượng cạnh thanh địa chỉ › Cài đặt trang web › Micro › Cho phép, rồi tải lại trang.';
-  if (/Firefox\//.test(ua)) return 'Firefox: bấm biểu tượng micro gạch chéo trên thanh địa chỉ › Bỏ chặn, rồi thử lại.';
-  if (/Safari\//.test(ua)) return 'Safari: menu Safari › Cài đặt cho trang web này › Micro › Cho phép.';
-  return 'Mở cài đặt trang web của trình duyệt, cho phép Micro rồi tải lại trang.';
-}
+/* ---------- Quyền micro và thiết bị (phần trạng thái dùng chung ở src/recording/devices.ts) ---------- */
 async function refreshPermUI() {
   const st = await micPermState();
   const box = $('#perm-status'); if (box) box.innerHTML = permBadge(st);
@@ -741,104 +685,6 @@ async function fillStorage() {
   try { if (navigator.storage && navigator.storage.estimate) { const e = await navigator.storage.estimate(); if (e.quota) txt = `Đã dùng ${fmtBytes(e.usage || 0)}, còn trống khoảng ${fmtBytes(Math.max(0, e.quota - (e.usage || 0)))}`; } } catch (e) { /* giữ câu mặc định */ }
   els.forEach(el => el.textContent = txt);
 }
-function micConstraints() { const c = recCfg(); const a = { echoCancellation: c.echo, noiseSuppression: c.noise, autoGainControl: c.agc }; if (c.micId && c.micId !== 'default') a.deviceId = { exact: c.micId }; return { audio: a }; }
-async function getMic() {
-  try { return await navigator.mediaDevices.getUserMedia(micConstraints()); }
-  catch (err) {
-    if (err && (err.name === 'OverconstrainedError' || err.name === 'NotFoundError') && recCfg().micId !== 'default') { recCfg().micId = 'default'; save(); toast('Không thấy micro đã chọn. Mình chuyển sang micro mặc định.', 'info', 3500); return navigator.mediaDevices.getUserMedia(micConstraints()); }
-    throw err;
-  }
-}
-function micErrKind(err) { const n = err && err.name; return n === 'NotFoundError' || n === 'OverconstrainedError' ? 'nomic' : n === 'NotReadableError' || n === 'AbortError' ? 'busy' : 'denied'; }
-function stopStream(s) { if (s) s.getTracks().forEach(t => { t.onended = null; t.stop(); }); }
-
-/* ---------- Bước 1: giải thích trước khi trình duyệt hỏi quyền ---------- */
-function permExplainModal(noteId) {
-  openModal({ title: 'Cho phép Cú Nốt dùng micro', body: `<div class="od-row-top" style="--od-gap:16px">${mascot('listening', 'mascot-sm')}<div class="od-stack" style="--od-gap:12px">
-      <ul class="perm-list">
-        <li>${icon('mic', 'icon icon-sm')}<span>Micro dùng để ghi cuộc họp thành file và tạo lời thoại.</span></li>
-        <li>${icon('lock-open', 'icon icon-sm')}<span>File chỉ lưu trong trình duyệt trên máy này.</span></li>
-        <li>${icon('settings', 'icon icon-sm')}<span>Bạn tắt quyền lúc nào cũng được trong cài đặt trình duyệt.</span></li>
-      </ul>
-      <p class="small muted">Bước tiếp theo, trình duyệt sẽ hỏi. Hãy chọn <strong>Cho phép</strong>.</p></div></div>`,
-    foot: `<button class="btn" data-action="close-modal">Để sau</button><button class="btn btn-primary" data-action="perm-continue" data-note="${noteId}">${icon('mic', 'icon icon-sm')}Tiếp tục</button>` });
-}
-
-/* ---------- Bước 2: kiểm tra trước khi ghi ---------- */
-const pre = { stream: null, ctx: null, raf: null, noteId: null, quietSince: 0 };
-function preStop(keepStream) {
-  cancelAnimationFrame(pre.raf); if (pre.ctx) pre.ctx.close().catch(() => {});
-  if (!keepStream) stopStream(pre.stream);
-  Object.assign(pre, { stream: null, ctx: null, raf: null, noteId: null });
-}
-function preMeter() {
-  cancelAnimationFrame(pre.raf); if (pre.ctx) pre.ctx.close().catch(() => {});
-  try {
-    const AC = window.AudioContext || window.webkitAudioContext; pre.ctx = new AC(); const an = pre.ctx.createAnalyser(); an.fftSize = 512; pre.ctx.createMediaStreamSource(pre.stream).connect(an);
-    const buf = new Uint8Array(an.fftSize); pre.quietSince = Date.now();
-    const tick = () => {
-      an.getByteTimeDomainData(buf); let s = 0; for (let i = 0; i < buf.length; i++) { const v = (buf[i] - 128) / 128; s += v * v; }
-      const l = Math.min(1, Math.sqrt(s / buf.length) * 4);
-      const m = $('#pc-meter'); if (m) [...m.children].forEach((b, i) => b.style.transform = `scaleY(${Math.max(0.15, Math.min(1, l * (0.5 + (i % 4) * 0.18) + 0.1))})`);
-      if (l > 0.08) pre.quietSince = Date.now();
-      const t = $('#pc-level-text');
-      if (t) { const quiet = Date.now() - pre.quietSince > 4000; const next = quiet ? 'Chưa nghe thấy tiếng. Kiểm tra micro có đang tắt tiếng không.' : l > 0.08 ? 'Mức âm tốt.' : 'Nói thử một câu…'; if (t.textContent !== next) { t.textContent = next; t.classList.toggle('is-warn', quiet); } }
-      pre.raf = requestAnimationFrame(tick);
-    };
-    tick();
-  } catch (e) { /* không có thanh mức âm */ }
-}
-function precheckModal(n, stream) {
-  const c = recCfg(); pre.stream = stream; pre.noteId = n.id;
-  const tabOk = !!(navigator.mediaDevices && navigator.mediaDevices.getDisplayMedia);
-  const src = (v, title, sub, disabled) => `<label class="option-card src-card ${c.source === v && !disabled ? 'is-selected' : ''} ${disabled ? 'is-disabled' : ''}"><input class="sr-only" type="radio" name="pc-source" value="${v}" data-action="radio-card" ${c.source === v && !disabled ? 'checked' : ''} ${disabled ? 'disabled' : ''}><strong>${title}</strong><span>${sub}</span></label>`;
-  const vocab = c.vocab.split('\n').map(x => x.trim()).filter(Boolean).length;
-  openModal({ title: 'Kiểm tra trước khi ghi', size: 'modal-lg', body: `<div class="precheck">
-      <div class="pc-mic">
-        <div class="field"><label for="pc-mic">Micro</label><select class="input" id="pc-mic" data-action="pc-mic">${micOptions(c.micId)}</select></div>
-        <div class="pc-level" aria-live="polite"><span class="mic-meter" id="pc-meter" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span><span class="small" id="pc-level-text">Nói thử một câu…</span></div>
-      </div>
-      <fieldset class="pc-group"><legend>Thu tiếng từ đâu</legend><div class="src-grid">
-        ${src('mic', 'Chỉ micro', 'Họp trực tiếp, tự ghi chú')}
-        ${src('mic-tab', 'Micro và âm thanh tab', tabOk ? 'Meet, Zoom, Teams bản web. Cần Chrome hoặc Edge' : 'Trình duyệt này chưa hỗ trợ', !tabOk)}
-      </div></fieldset>
-      <ul class="pc-facts">
-        <li><span>Chất lượng</span><strong>${QUALITY[c.quality].label} · ${QUALITY[c.quality].hint.replace('Khoảng ', '~').split(',')[0]}</strong></li>
-        <li><span>Bộ nhớ</span><strong data-storage>Đang tính…</strong></li>
-        <li><span>Lời thoại</span><strong>${esc(sttLabel())}${vocab ? ` · ${vocab} từ riêng` : ''}</strong></li>
-        <li><span>Tự dừng</span><strong>${c.silenceMin ? `Im lặng ${c.silenceMin} phút` : 'Tắt'}${c.maxMin ? ` · tối đa ${c.maxMin / 60} giờ` : ''}</strong></li>
-      </ul>
-      ${c.consentAsk ? `<div class="pc-consent">
-        <div class="od-stack" style="--od-gap:8px"><strong>Báo cho người dự họp trước khi ghi</strong><p class="consent-quote">${esc(c.consentText)}</p>
-          <div><button type="button" class="btn btn-sm" data-action="consent-copy">${icon('copy', 'icon icon-sm')}Sao chép câu này</button></div></div>
-        <div class="field" id="pc-consent-field"><label class="check"><input type="checkbox" id="pc-consent"><span class="box">${icon('check')}</span><span class="check-text"><span>Mình đã báo và mọi người đồng ý</span></span></label>
-          <span class="error">${icon('alert', 'icon icon-sm')}<span>Hãy báo cho mọi người rồi tích vào ô này để bắt đầu.</span></span></div>
-      </div>` : ''}
-      <p class="small muted pc-links"><a href="#/settings#recording" data-action="close-modal">Đổi cài đặt ghi âm</a></p>
-    </div>`,
-    foot: `<label class="check pc-skip"><input type="checkbox" id="pc-skip"><span class="box">${icon('check')}</span><span class="check-text"><span>Lần sau bỏ qua bước này</span></span></label><button class="btn" data-action="close-modal">Huỷ</button><button class="btn btn-primary" data-action="pc-start">${icon('mic', 'icon icon-sm')}Bắt đầu ghi</button>`,
-    onClose() { if (pre.stream) preStop(); } });
-  preMeter(); fillStorage();
-}
-async function precheckSwitchMic(id) {
-  recCfg().micId = id; save(); stopStream(pre.stream);
-  try { pre.stream = await getMic(); preMeter(); toast('Đã đổi micro.', 'info', 1500); }
-  catch (err) { const nid = pre.noteId; preStop(); closeModal(true); micProblemModal(micErrKind(err), nid); }
-}
-
-/* ---------- Đếm ngược ---------- */
-function countdown(sec = 3) {
-  return new Promise(resolve => {
-    const root = document.createElement('div'); root.className = 'countdown'; root.setAttribute('role', 'dialog'); root.setAttribute('aria-modal', 'true'); root.setAttribute('aria-label', 'Sắp bắt đầu ghi');
-    root.innerHTML = `<div class="cd-box"><span class="cd-num" aria-live="assertive">${sec}</span><span class="small">Sắp bắt đầu ghi</span><button class="btn btn-sm" type="button">Huỷ</button></div>`;
-    document.body.appendChild(root); syncInert(); const btn = root.querySelector('button'); btn.focus();
-    let left = sec; let done = false;
-    const end = ok => { if (done) return; done = true; clearInterval(timer); document.removeEventListener('keydown', onKey, true); root.remove(); syncInert(); resolve(ok); };
-    const onKey = e => { if (e.key === 'Escape') { e.stopPropagation(); end(false); } };
-    document.addEventListener('keydown', onKey, true); btn.addEventListener('click', () => end(false));
-    const timer = setInterval(() => { left--; if (left <= 0) { end(true); return; } const num = root.querySelector('.cd-num'); num.textContent = left; num.classList.remove('is-pop'); void num.offsetWidth; num.classList.add('is-pop'); }, 1000);
-  });
-}
 
 /* ---------- Chỉ trên máy: luồng dữ liệu và đồng ý ---------- */
 const FLOW = { local: ['badge-done', 'Trên máy'], cloud: ['badge-raw', 'Gửi ra ngoài'], mixed: ['badge-soon', 'Trên máy hoặc Google'] };
@@ -849,7 +695,6 @@ function enforceLocal() {
   if (isCloud('llm', ai.llm.provider)) { ai.llm.provider = 'ollama'; ai.llm.model = 'llama3.1:8b'; ai.llm.endpoint = 'http://localhost:11434'; moved = true; }
   if (moved) { save(); toast('Đã chuyển sang model chạy trên máy.', 'info', 3000); }
 }
-function speechLang() { return state.settings.language === 'en' ? 'en-US' : 'vi-VN'; }
 async function packState() {
   if (!SpeechRec) return 'none';
   if (!SpeechRec.available) return 'unknown';
@@ -935,356 +780,12 @@ function policyHtml() {
 }
 function policyText() { return 'Cú Nốt — Chính sách quyền riêng tư\n\n' + policyItems().map(([t, d], i) => `${i + 1}. ${t}: ${d}`).join('\n'); }
 
-/* ---------- whisper.cpp chạy trên máy: tạo lời thoại thật từ file ghi âm ---------- */
-const WHISPER_CMD = './build/bin/whisper-server -m models/ggml-large-v3-turbo.bin --host 127.0.0.1 --port 8080';
-function whisperURL() { return ((aiCfg().stt.endpoint || 'http://localhost:8080').trim()).replace(/\/+$/, ''); }
-function usesWhisper() { return aiCfg().stt.provider === 'local-stt'; }
-async function toWav16k(blob) {
-  const AC = window.AudioContext || window.webkitAudioContext; const ctx = new AC();
-  let audio; try { audio = await ctx.decodeAudioData(await blob.arrayBuffer()); } finally { ctx.close().catch(() => {}); }
-  const rate = 16000; const off = new OfflineAudioContext(1, Math.max(1, Math.ceil(audio.duration * rate)), rate);
-  const src = off.createBufferSource(); src.buffer = audio; src.connect(off.destination); src.start();
-  const data = (await off.startRendering()).getChannelData(0);
-  const ab = new ArrayBuffer(44 + data.length * 2); const v = new DataView(ab);
-  const w = (o, s) => { for (let i = 0; i < s.length; i++) v.setUint8(o + i, s.charCodeAt(i)); };
-  w(0, 'RIFF'); v.setUint32(4, 36 + data.length * 2, true); w(8, 'WAVE'); w(12, 'fmt '); v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true);
-  v.setUint32(24, rate, true); v.setUint32(28, rate * 2, true); v.setUint16(32, 2, true); v.setUint16(34, 16, true); w(36, 'data'); v.setUint32(40, data.length * 2, true);
-  for (let i = 0; i < data.length; i++) { const s = Math.max(-1, Math.min(1, data[i])); v.setInt16(44 + i * 2, s < 0 ? s * 0x8000 : s * 0x7fff, true); }
-  return new Blob([ab], { type: 'audio/wav' });
-}
-function whisperLines(data) {
-  const segs = Array.isArray(data && data.segments) ? data.segments : [];
-  const lines = segs.map(s => ['me', String(s.text || '').trim(), Math.max(0, Math.round(+s.start || (s.offsets ? s.offsets.from / 1000 : 0)))]).filter(l => l[1]);
-  if (!lines.length && data && data.text && data.text.trim()) lines.push(['me', data.text.trim(), 0]);
-  return lines;
-}
-async function whisperPing(url) {
-  const ctrl = new AbortController(); const t = setTimeout(() => ctrl.abort(), 3000);
-  try { await fetch((url || whisperURL()) + '/', { method: 'GET', signal: ctrl.signal }); return true; } catch (e) { return false; } finally { clearTimeout(t); }
-}
-function whisperHelpHtml(reason) {
-  return `<div class="od-stack" style="--od-gap:12px"><p>${reason}</p>
-    <ol class="w-help">
-      <li><strong>Chạy whisper.cpp server trên máy</strong><code class="w-cmd">${esc(WHISPER_CMD)}</code></li>
-      <li><strong>Kiểm tra địa chỉ</strong><span>Đang gọi tới <code>${esc(whisperURL())}/inference</code>. Đổi ở Model AI nếu server chạy cổng khác.</span></li>
-      <li><strong>Nếu server đã chạy mà vẫn lỗi</strong><span>Trình duyệt có thể đang chặn vì CORS. Chạy app bằng bản desktop hoặc mở qua localhost.</span></li>
-    </ol></div>`;
-}
-const wjob = { ctrl: null, timer: null };
-async function whisperTranscribe(noteId, opts = {}) {
-  const n = noteById(noteId);
-  if (!n || !n.audio) { toast('Ghi chú này chưa có file ghi âm.', 'error'); return; }
-  if (rec.active && rec.noteId === n.id) { toast('Dừng ghi trước khi tạo lời thoại.', 'error'); return; }
-  if (!usesWhisper()) {
-    confirmModal({ title: 'Dùng whisper.cpp trên máy?', text: `Model chuyển giọng nói hiện là ${esc(sttLabel())}. Chuyển sang whisper.cpp chạy trên máy để tạo lời thoại thật từ file này? Âm thanh không rời khỏi máy.`, okLabel: 'Chuyển và tạo lời thoại',
-      onOk() { const c = aiCfg().stt; const p = STT_PROVIDERS.find(x => x.id === 'local-stt'); const pr = profileOf(p); c.provider = p.id; c.model = ''; c.endpoint = pr.endpoint || p.endpoint; save(); setTimeout(() => whisperTranscribe(noteId, opts), 160); } });
-    return;
-  }
-  const real = /^(browser|browser-local|whisper-local)$/.test(n.tsource || '') && n.transcript.length;
-  if (real && !opts.confirmed) { confirmModal({ title: 'Thay lời thoại hiện có?', text: `Lời thoại hiện có (${n.transcript.length} đoạn) sẽ được thay bằng kết quả của whisper.cpp.`, okLabel: 'Thay lời thoại', onOk() { setTimeout(() => whisperTranscribe(noteId, { ...opts, confirmed: true }), 160); } }); return; }
-  const ctrl = new AbortController(); wjob.ctrl = ctrl; const t0 = Date.now(); let done = false;
-  const step = (i) => { if (opts.bg) procSet(['', 'Chuyển file sang WAV…', 'whisper.cpp đang nghe file…', 'Ghép lời thoại…'][i]); [1, 2, 3].forEach(k => { const el = $('#w-s' + k); if (el) { el.classList.toggle('is-done', k < i); el.classList.toggle('is-active', k === i); } }); };
-  if (opts.bg) procStart(n, 'Đang tạo lời thoại', 'Chuyển file sang WAV…', ctrl); else openModal({ title: 'Đang tạo lời thoại', body: `<div class="od-row-top" style="--od-gap:16px">${mascot('processing', 'mascot-sm')}<div class="od-stack od-fill" style="--od-gap:12px">
-      <ol class="w-steps" aria-live="polite"><li id="w-s1" class="is-active">Chuyển file sang WAV 16 kHz</li><li id="w-s2">whisper.cpp đang nghe file <span class="od-nowrap">${fmtTimer(n.audio.duration)}</span></li><li id="w-s3">Ghép lời thoại theo mốc thời gian</li></ol>
-      <p class="small muted">Đã chạy <span id="w-elapsed" class="od-nowrap">00:00</span>. Thời gian tuỳ model và máy. Âm thanh chỉ đi tới <code>${esc(whisperURL())}</code>.</p></div></div>`,
-    foot: `<button class="btn" data-action="close-modal">Huỷ</button>`,
-    onClose() { if (!done) ctrl.abort(); clearInterval(wjob.timer); } });
-  clearInterval(wjob.timer); wjob.timer = setInterval(() => { const el = $('#w-elapsed'); if (el) el.textContent = fmtTimer(Math.round((Date.now() - t0) / 1000)); }, 1000);
-  const fail = (title, html) => { done = true; clearInterval(wjob.timer); if (opts.bg) procEnd(); openModal({ title, body: html, foot: `<a class="btn" href="#/ai" data-action="close-modal">${icon('settings', 'icon icon-sm')}Mở Model AI</a><button class="btn btn-primary" data-action="whisper-run" data-note="${n.id}">${icon('refresh', 'icon icon-sm')}Thử lại</button>` }); };
-  let wav;
-  try { const blob = await AudioDB.get(n.audio.id); if (!blob) throw new Error('missing'); wav = await toWav16k(blob); }
-  catch (e) { if (ctrl.signal.aborted) return; fail('Không đọc được file ghi âm', `<p>Trình duyệt không chuyển được file này sang WAV. Thử tải file về, đổi sang .wav hoặc .mp3 rồi tải lên lại.</p>`); return; }
-  if (ctrl.signal.aborted) return;
-  step(2);
-  const fd = new FormData(); const c = aiCfg().stt;
-  fd.append('file', wav, 'cu-not.wav'); fd.append('response_format', 'verbose_json'); fd.append('temperature', '0');
-  const lg = state.settings.language; fd.append('language', lg === 'auto' ? 'auto' : lg === 'en' ? 'en' : 'vi');
-  const vocab = recCfg().vocab.split('\n').map(x => x.trim()).filter(Boolean).join(', '); if (vocab) fd.append('prompt', vocab);
-  let data;
-  try {
-    const res = await fetch(whisperURL() + '/inference', { method: 'POST', body: fd, signal: ctrl.signal });
-    if (!res.ok) { const body = (await res.text().catch(() => '')).slice(0, 200); fail('whisper.cpp báo lỗi', `<p>Server trả về lỗi <strong>${res.status}</strong>.</p>${body ? `<pre class="w-err">${esc(body)}</pre>` : ''}${whisperHelpHtml('Kiểm tra cửa sổ chạy server để xem chi tiết.')}`); return; }
-    data = await res.json();
-  } catch (e) {
-    if (ctrl.signal.aborted) { toast('Đã huỷ tạo lời thoại.', 'info', 2000); return; }
-    fail('Không kết nối được whisper.cpp', whisperHelpHtml(`Không gọi được server ở <code>${esc(whisperURL())}</code>.`)); return;
-  }
-  step(3);
-  const lines = whisperLines(data);
-  done = true; clearInterval(wjob.timer); if (opts.bg) procEnd(); else closeModal(true);
-  if (!lines.length) { toast('whisper.cpp không nghe thấy lời nói nào trong file này.', 'info', 4500); return; }
-  n.transcript = lines; n.tsource = 'whisper-local'; n.attendees = [...new Set(['me', ...n.attendees])];
-  n.whisper = { at: Date.now(), model: data.model || '', seconds: Math.round((Date.now() - t0) / 1000), lang: data.language || state.settings.language };
-  aiCfg().status.stt = { ok: true, at: Date.now() };
-  if (opts.drop) dropAudio(n);
-  save(); render();
-  toast(`Đã tạo ${lines.length} đoạn lời thoại bằng whisper.cpp trong ${fmtTimer(n.whisper.seconds)}.`, 'success', 4500);
-  if (opts.then === 'enhance') enhance(n.id, { bg: opts.bg });
-}
-
-/* ---------- Bắt đầu ghi ---------- */
-async function recStart(noteId, opts = {}) {
-  if (rec.active) { toast('Đang ghi cuộc họp khác. Dừng ghi trước đã.', 'error'); return; }
-  const n = noteById(noteId); if (!n) return;
-  if (!opts.confirmed) { askReplace(n, () => recStart(noteId, { ...opts, confirmed: true })); return; }
-  if (opts.sample) { beginRec(n, 'sample'); return; }
-  if (!window.isSecureContext) { micProblemModal('insecure', noteId); return; }
-  if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia || !window.MediaRecorder) { micProblemModal('unsupported', noteId); return; }
-  const st = await micPermState();
-  if (st === 'denied') { micProblemModal('denied', noteId); return; }
-  if (st !== 'granted' && !opts.explained) { permExplainModal(noteId); return; }
-  rec.requesting = true; if (st !== 'granted') toast('Trình duyệt đang hỏi quyền micro. Chọn Cho phép nhé.', 'info', 3000);
-  let stream;
-  try { stream = await getMic(); }
-  catch (err) { rec.requesting = false; micPermState(); micProblemModal(micErrKind(err), noteId); return; }
-  rec.requesting = false; perm.state = 'granted'; await listMics();
-  /* Bước kiểm tra chỉ hiện lần đầu, hoặc khi micro, nguồn thu đã đổi so với lần ghi trước */
-  if (recCfg().precheck && !opts.skipCheck && needCheck()) { precheckModal(n, stream); return; }
-  stream = await ensureLiveMic(stream);
-  rec.remind = recCfg().consentAsk && !opts.fromCard;
-  startCapture(n, stream);
-}
-async function startCapture(n, micStream) {
-  const c = recCfg(); let disp = null; let recStream = micStream;
-  media.speech = await resolveSpeech();
-  if (c.source === 'mic-tab' && navigator.mediaDevices.getDisplayMedia) {
-    toast('Chọn tab cuộc họp và bật “Chia sẻ âm thanh của tab”.', 'info', 4500);
-    try {
-      disp = await navigator.mediaDevices.getDisplayMedia({ video: true, audio: true });
-      if (!disp.getAudioTracks().length) { stopStream(disp); disp = null; toast('Tab đã chọn chưa bật chia sẻ âm thanh. Mình chỉ ghi từ micro.', 'error', 5000); }
-    } catch (e) { disp = null; toast('Bạn chưa chọn tab. Mình chỉ ghi từ micro.', 'info', 4000); }
-  }
-  if (c.countdown && !(await countdown(3))) { stopStream(micStream); stopStream(disp); toast('Đã huỷ ghi âm.', 'info', 1800); return; }
-  try {
-    const AC = window.AudioContext || window.webkitAudioContext; media.ctx = new AC();
-    media.analyser = media.ctx.createAnalyser(); media.analyser.fftSize = 512;
-    const micSrc = media.ctx.createMediaStreamSource(micStream); micSrc.connect(media.analyser);
-    if (disp) {
-      const dest = media.ctx.createMediaStreamDestination(); micSrc.connect(dest);
-      const tabSrc = media.ctx.createMediaStreamSource(new MediaStream(disp.getAudioTracks())); tabSrc.connect(dest); tabSrc.connect(media.analyser);
-      recStream = dest.stream;
-      disp.getTracks().forEach(t => t.onended = () => { if (rec.active) toast('Đã ngừng chia sẻ tab. Vẫn ghi tiếp từ micro.', 'info', 4000); });
-    }
-  } catch (e) { media.ctx = null; media.analyser = null; if (disp) { stopStream(disp); disp = null; toast('Không trộn được âm thanh tab. Mình chỉ ghi từ micro.', 'error', 4000); } }
-  media.stream = micStream; media.display = disp; media.mime = pickMime(); media.chunks = []; media.dirty = false;
-  const opt = { audioBitsPerSecond: QUALITY[c.quality].bps }; if (media.mime) opt.mimeType = media.mime;
-  try { media.recorder = new MediaRecorder(recStream, opt); } catch (e) { media.recorder = new MediaRecorder(recStream); }
-  media.mime = media.recorder.mimeType || media.mime || 'audio/webm';
-  media.recorder.ondataavailable = e => { if (e.data && e.data.size) { media.chunks.push(e.data); media.dirty = true; } };
-  micStream.getAudioTracks().forEach(t => t.onended = micLost);
-  media.recorder.start(1000);
-  media.lastVoice = Date.now(); rec.silenceAsked = false; rec.speaker = 'me';
-  levelLoop(); beginRec(n, 'real'); guardsOn(n);
-}
-function beginRec(n, mode) {
-  Object.assign(rec, { noteId: n.id, active: true, paused: false, seconds: 0, lineIdx: 0, mode, speaker: 'me' });
-  rec.timer = setInterval(() => { if (rec.paused) return; rec.seconds++; $$('[data-rec-timer]').forEach(el => el.textContent = fmtTimer(rec.seconds)); recWatch(); }, 1000);
-  const sp = mode === 'real' ? media.speech : 'sample';
-  n.tsource = sp === 'local' ? 'browser-local' : sp === 'cloud' ? 'browser' : (mode === 'real' ? (usesWhisper() ? 'whisper-pending' : 'model-sample') : 'sample'); save();
-  if (sp === 'local' || sp === 'cloud') speechStart(n, sp === 'local'); else if (n.tsource !== 'whisper-pending') scheduleLine();
-  toast(mode === 'real' ? `Đã bắt đầu ghi${media.display ? ' micro và âm thanh tab' : ''}.${rec.remind ? ' Nhớ báo mọi người là đang ghi.' : ''}` : 'Đang chạy lời thoại mẫu, không tạo file ghi âm.', 'info', rec.remind ? 5000 : 3200);
-  rec.remind = false;
-  render();
-}
-
-/* ---------- Bảo vệ trong lúc ghi ---------- */
-const PENDING_KEY = 'cu-not-pending-rec';
-async function wakeOn() { try { if ('wakeLock' in navigator && document.visibilityState === 'visible') media.wake = await navigator.wakeLock.request('screen'); } catch (e) { media.wake = null; } }
-function guardsOn(n) {
-  wakeOn();
-  clearInterval(media.persist);
-  media.persist = setInterval(() => {
-    if (!media.dirty || !media.chunks.length) return; media.dirty = false;
-    AudioDB.put('pending', new Blob(media.chunks, { type: media.mime })).then(() => {
-      if (!rec.active) { clearPending(); return; }
-      try { localStorage.setItem(PENDING_KEY, JSON.stringify({ noteId: n.id, title: n.title, mime: media.mime, seconds: rec.seconds, at: Date.now() })); } catch (e) { /* bộ nhớ đầy */ }
-    }).catch(() => {});
-  }, 5000);
-}
-function guardsOff() {
-  clearInterval(media.persist); media.persist = null;
-  if (media.wake) { media.wake.release().catch(() => {}); media.wake = null; }
-  clearPending();
-}
-function clearPending() { localStorage.removeItem(PENDING_KEY); AudioDB.del('pending').catch(() => {}); }
-document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && rec.active && rec.mode === 'real') wakeOn(); });
-window.addEventListener('beforeunload', e => { if (rec.active && rec.mode === 'real') { e.preventDefault(); e.returnValue = ''; } });
-function recWatch() {
-  if (rec.mode !== 'real') return; const c = recCfg();
-  if (c.maxMin && rec.seconds >= c.maxMin * 60) { toast(`Đã ghi đủ ${c.maxMin / 60} giờ theo giới hạn trong Cài đặt. Mình dừng và lưu file.`, 'info', 6000); recStop(); return; }
-  if (c.silenceMin && !rec.silenceAsked && Date.now() - media.lastVoice > c.silenceMin * 60000) silencePrompt();
-}
-function silencePrompt() {
-  const c = recCfg(); rec.silenceAsked = true; let left = 30;
-  openModal({ title: 'Không nghe thấy tiếng nói', body: `<div class="od-row-top" style="--od-gap:16px">${mascot('sleep', 'mascot-sm')}<p>Đã ${c.silenceMin} phút không có tiếng. Cuộc họp kết thúc rồi? Mình sẽ tự dừng và lưu file sau <strong class="od-nowrap"><span id="sil-left">${left}</span> giây</strong>.</p></div>`,
-    foot: `<button class="btn" data-action="sil-keep">Vẫn đang họp</button><button class="btn btn-primary" data-action="sil-stop">${icon('stop', 'icon icon-sm')}Dừng và lưu</button>`,
-    onClose() { clearInterval(rec.silTimer); if (rec.active) { media.lastVoice = Date.now(); rec.silenceAsked = false; } } });
-  clearInterval(rec.silTimer);
-  rec.silTimer = setInterval(() => { left--; const el = $('#sil-left'); if (el) el.textContent = left; if (left <= 0) { clearInterval(rec.silTimer); closeModal(true); recStop(); toast('Mình đã tự dừng vì không còn tiếng nói.', 'info', 4500); } }, 1000);
-}
-function micLost() {
-  if (!rec.active || rec.mode !== 'real') return;
-  const t = rec.seconds; recStop({ silentReview: true });
-  openModal({ title: 'Micro vừa bị ngắt', body: `<p>Micro bị rút ra hoặc bị tắt nên mình đã dừng và lưu phần đã ghi (<span class="od-nowrap">${fmtTimer(t)}</span>). Cắm lại micro rồi tạo bản ghi mới để ghi tiếp.</p>`, foot: `<button class="btn btn-primary" data-action="close-modal">Đã hiểu</button>` });
-}
-function refreshMicSelects() { const sel = $('#mic-select'); if (sel) sel.innerHTML = micOptions(recCfg().micId); const ps = $('#pc-mic'); if (ps) ps.innerHTML = micOptions(recCfg().micId); }
-function realMics() { return perm.devices.filter(d => d.deviceId && d.deviceId !== 'default' && d.deviceId !== 'communications'); }
-function micLabel(id) { return id === 'default' ? 'Mặc định của máy' : ((perm.devices.find(d => d.deviceId === id) || {}).label || 'micro đã chọn'); }
-/* Cắm hoặc rút micro: tự chuyển sang micro mới (hoàn tác được), rút micro đang chọn thì về micro mặc định.
-   Trình duyệt chỉ cho biết tên thiết bị sau khi đã cấp quyền micro, nên trước đó chỉ cập nhật danh sách. */
-async function onDeviceChange() {
-  const before = perm.known || new Set(perm.devices.map(d => d.deviceId));
-  await listMics(); perm.known = new Set(perm.devices.map(d => d.deviceId)); refreshMicSelects();
-  const mics = realMics(); if (!mics.length || !mics[0].label) return;
-  const c = recCfg();
-  if (c.micId !== 'default' && !mics.some(d => d.deviceId === c.micId)) {
-    if (rec.active || pre.stream) return; // đang ghi: micLost() dừng và lưu; đang kiểm tra: người dùng tự chọn trong hộp
-    c.micId = 'default'; save(); refreshMicSelects(); toast('Micro đang dùng vừa được rút ra. Mình về micro mặc định của máy.', 'info', 4000); return;
-  }
-  const added = mics.filter(d => !before.has(d.deviceId));
-  if (!added.length || !detectCfg().micSwitch || pre.stream) return;
-  const dev = added[added.length - 1]; const prev = c.micId;
-  c.micId = dev.deviceId; save(); refreshMicSelects();
-  if (rec.active) { toast(`Đã nhận “${esc(dev.label)}”. Micro này dùng từ lần ghi sau.`, 'info', 4500); return; }
-  toast(`Đã chuyển sang micro mới: “${esc(dev.label)}”.`, 'info', 4000, () => { c.micId = prev; save(); refreshMicSelects(); toast(`Đã dùng lại “${esc(micLabel(prev))}”.`, 'info', 1800); });
-}
-if (navigator.mediaDevices && navigator.mediaDevices.addEventListener) navigator.mediaDevices.addEventListener('devicechange', onDeviceChange);
-
-/* Micro im lặng hoàn toàn (tắt tiếng phần cứng, hỏng) thì thử các micro khác đang có tiếng.
-   Ngưỡng thấp vì micro còn sống luôn có tiếng nền, kể cả trong phòng yên tĩnh. */
-async function streamLevel(stream, ms = 900) {
-  try {
-    const AC = window.AudioContext || window.webkitAudioContext; const ctx = new AC(); if (ctx.state === 'suspended') await ctx.resume().catch(() => {});
-    const an = ctx.createAnalyser(); an.fftSize = 512; ctx.createMediaStreamSource(stream).connect(an);
-    const buf = new Float32Array(an.fftSize); let peak = 0; const end = Date.now() + ms;
-    while (Date.now() < end) { await new Promise(r => setTimeout(r, 100)); an.getFloatTimeDomainData(buf); let sum = 0; for (const v of buf) sum += v * v; peak = Math.max(peak, Math.sqrt(sum / buf.length)); }
-    const ran = ctx.state === 'running'; ctx.close().catch(() => {}); return ran ? peak : 1;
-  } catch (e) { return 1; } // không đo được thì coi như micro ổn, không đổi bừa
-}
-async function ensureLiveMic(stream) {
-  if (await streamLevel(stream) > 0.0015) return stream;
-  const c = recCfg(); const track = stream.getAudioTracks()[0]; const cur = track && track.getSettings ? track.getSettings().deviceId : c.micId;
-  for (const dev of realMics().filter(d => d.deviceId !== cur).slice(0, 3)) {
-    let s; try { s = await navigator.mediaDevices.getUserMedia({ audio: { ...micConstraints().audio, deviceId: { exact: dev.deviceId } } }); } catch (e) { continue; }
-    if (await streamLevel(s) > 0.01) { const was = micLabel(c.micId); stopStream(stream); c.micId = dev.deviceId; c.lastOk = { micId: c.micId, source: c.source, at: Date.now() }; save(); toast(`“${esc(was)}” không thu được tiếng. Mình đã chuyển sang “${esc(dev.label || 'micro khác')}”.`, 'info', 5000); return s; }
-    stopStream(s);
-  }
-  return stream;
-}
-function needCheck() {
-  const c = recCfg(); const last = c.lastOk;
-  if (!last || last.micId !== c.micId || last.source !== c.source) return true;
-  return c.micId !== 'default' && !realMics().some(d => d.deviceId === c.micId);
-}
-const proc = { noteId: null, stage: '', detail: '', ctrl: null, t0: 0, timer: null };
-function procStart(n, stage, detail, ctrl) {
-  clearInterval(proc.timer); Object.assign(proc, { noteId: n.id, stage, detail: detail || '', ctrl: ctrl || null, t0: Date.now() });
-  proc.timer = setInterval(() => { const el = $('#proc-time'); if (el) el.textContent = fmtTimer(Math.round((Date.now() - proc.t0) / 1000)); }, 1000);
-  renderRecbar(); renderDetect(); announce(`${stage}: ${n.title}`);
-}
-function procSet(detail) { proc.detail = detail; const el = $('#proc-detail'); if (el) el.textContent = detail; }
-function procEnd() { clearInterval(proc.timer); Object.assign(proc, { noteId: null, ctrl: null, detail: '' }); renderRecbar(); renderDetect(); }
 function recNow() {
   if (rec.active) { toast('Đang ghi một cuộc họp khác. Dừng ghi trước đã.', 'error'); return; }
   const nn = blankNote('Ghi âm ' + pad(DEMO_NOW.getHours()) + ':' + pad(DEMO_NOW.getMinutes()) + ' ' + fmtDate(TODAY, false)); state.notes.unshift(nn); save(); go('note/' + nn.id + '?rec=1');
 }
-function detectSim(app) {
-  const d = detectCfg();
-  if (rec.active) { toast('Đang ghi rồi, mình không nhắc thêm.', 'info', 2500); return; }
-  if (!d.apps) { toast('Bật “App họp dùng micro” trong Cài đặt › Tự phát hiện trước đã.', 'error', 3500); return; }
-  if (d.muted.includes(app)) { toast(`${esc(app)} đang nằm trong danh sách không hỏi.`, 'error', 3000); return; }
-  showDetect({ kind: 'app', app });
-}
-function autoProcess(n) {
-  if (n.tsource === 'whisper-pending') { whisperTranscribe(n.id, { then: 'enhance', confirmed: true, bg: true }); return; }
-  if (n.raw.trim() || n.transcript.length) { enhance(n.id, { bg: true }); return; }
-  toast('Đã lưu bản ghi.', 'success');
-}
 
-/* ---------- Tự phát hiện cuộc họp: lịch (thật, trên lịch mẫu) và app họp (mô phỏng) ---------- */
-const DETECT_APPS = ['Zoom', 'Google Meet', 'Microsoft Teams'];
-const det = { card: null, seen: new Set() };
-/* Cuộc họp đã Bỏ qua (hoặc Esc) được lưu theo ngày, tải lại trang không nhắc lại. */
-function detectDismissed() { const d = detectCfg(); if (!d.dismissed || d.dismissed.date !== TODAY) d.dismissed = { date: TODAY, ids: [] }; return d.dismissed; }
-function nowMin() { return DEMO_NOW.getHours() * 60 + DEMO_NOW.getMinutes(); }
-function detectCheck() {
-  if (det.card || rec.active || !state.settings.onboarded) return;
-  const d = detectCfg(); const cal = state.settings.calendars;
-  if (!d.calendar || !(cal.google || cal.outlook)) return;
-  const next = state.notes.filter(x => x.calendar && x.date === TODAY && !det.seen.has(x.id) && !detectDismissed().ids.includes(x.id) && !x.audio && !x.transcript.length)
-    .map(x => ({ x, left: minutesOf(x.start) - nowMin() })).filter(o => o.left >= 0 && o.left <= d.lead).sort((a, b) => a.left - b.left)[0];
-  if (next) showDetect({ kind: 'cal', noteId: next.x.id });
-}
-function showDetect(card) {
-  det.card = card; if (card.noteId) det.seen.add(card.noteId); renderDetect();
-  const n = card.noteId ? noteById(card.noteId) : null;
-  announce(n ? `Sắp họp: ${n.title}, lúc ${n.start}. Có nút Ghi âm ở góc màn hình.` : `${card.app} đang dùng micro. Có nút Ghi âm ở góc màn hình.`);
-}
-function renderDetect() {
-  const root = $('#detect-root'); if (!root) return;
-  if (rec.active) det.card = null; // đã ghi thì thẻ hết việc
-  const c = det.card;
-  if (!c || !state.settings.onboarded || proc.noteId) { root.innerHTML = ''; document.body.classList.remove('has-detect'); return; } // đang xử lý: tạm ẩn, giữ thẻ để hiện lại sau
-  let title, sub, ic, extra = '';
-  if (c.kind === 'cal') {
-    const n = noteById(c.noteId); if (!n) { det.card = null; renderDetect(); return; }
-    const left = minutesOf(n.start) - nowMin();
-    title = 'Sắp họp: ' + esc(n.title); sub = `Bắt đầu lúc ${n.start}${left > 0 ? ` · còn ${left} phút` : ''}`; ic = 'calendar';
-    extra = `<button class="btn btn-sm" data-action="detect-open">${icon('edit', 'icon icon-sm')}Mở ghi chú<span class="sr-only"> ${esc(n.title)} để chuẩn bị</span></button>`;
-  } else {
-    title = `${esc(c.app)} đang dùng micro`; sub = 'Có vẻ bạn đang vào họp'; ic = 'mic';
-    extra = `<button class="btn btn-sm btn-ghost" data-action="detect-mute">Không hỏi với ${esc(c.app)}</button>`;
-  }
-  root.innerHTML = `<aside class="detect-card" role="region" aria-labelledby="detect-title">
-    <div class="od-row-top" style="--od-gap:12px"><span class="detect-icon" aria-hidden="true">${icon(ic)}</span><div class="od-field od-fill"><strong id="detect-title">${title}</strong><span class="small muted">${sub}</span></div>${c.kind === 'app' ? '<span class="badge badge-later od-fixed">Mô phỏng</span>' : ''}</div>
-    ${recCfg().consentAsk ? `<p class="small detect-consent">${icon('info', 'icon icon-sm')}<span>Nhớ báo mọi người trước khi ghi.</span></p>` : ''}
-    <div class="detect-actions"><button class="btn btn-sm btn-ghost" data-action="detect-dismiss">Bỏ qua</button>${extra}<button class="btn btn-sm btn-primary" data-action="detect-rec">${icon('mic', 'icon icon-sm')}Ghi âm</button></div>
-  </aside>`;
-  document.body.classList.add('has-detect'); document.body.style.setProperty('--detect-h', root.firstElementChild.offsetHeight + 'px');
-}
-function dismissDetect() { const c = det.card; if (c && c.kind === 'cal') { const dd = detectDismissed(); if (!dd.ids.includes(c.noteId)) dd.ids.push(c.noteId); save(); } closeDetect(); }
-function closeDetect() { const had = $('#detect-root').contains(document.activeElement); det.card = null; renderDetect(); if (had) focusBack(null); }
-function detectRec() {
-  const c = det.card; if (!c) return; closeDetect();
-  let id = c.noteId;
-  if (c.kind === 'app') { const nn = blankNote(`Họp ${c.app} ${pad(DEMO_NOW.getHours())}:${pad(DEMO_NOW.getMinutes())}`); state.notes.unshift(nn); save(); id = nn.id; }
-  rec.fromCard = true; go('note/' + id + '?rec=1');
-}
-
-/* ---------- Trong lúc ghi: mức âm, lời thoại, đánh dấu ---------- */
-function levelLoop() {
-  cancelAnimationFrame(media.raf);
-  if (!media.analyser) return;
-  const buf = new Uint8Array(media.analyser.fftSize);
-  const tick = () => {
-    media.analyser.getByteTimeDomainData(buf);
-    let sum = 0; for (let i = 0; i < buf.length; i++) { const v = (buf[i] - 128) / 128; sum += v * v; }
-    const lvl = rec.paused ? 0 : Math.min(1, Math.sqrt(sum / buf.length) * 4);
-    if (lvl > 0.08) media.lastVoice = Date.now();
-    $$('.lvl').forEach(m => { const bars = m.children; for (let i = 0; i < bars.length; i++) bars[i].style.transform = `scaleY(${Math.max(0.15, Math.min(1, lvl * [0.6, 0.9, 1, 0.85, 0.65][i % 5] + 0.12))})`; });
-    media.raf = requestAnimationFrame(tick);
-  };
-  tick();
-}
-function speechStart(n, local) {
-  try {
-    const sr = new SpeechRec(); media.sr = sr; media.srOn = true;
-    sr.lang = speechLang(); sr.continuous = true; sr.interimResults = true; if (local && 'processLocally' in sr) sr.processLocally = true;
-    sr.onresult = ev => {
-      let interim = '';
-      for (let i = ev.resultIndex; i < ev.results.length; i++) {
-        const r = ev.results[i]; const text = r[0].transcript.trim(); if (!text) continue;
-        if (r.isFinal) { const words = text.split(/\s+/).length; appendLine(n, [rec.speaker || 'me', text.charAt(0).toUpperCase() + text.slice(1), Math.max(0, rec.seconds - Math.round(words / 2.5))]); }
-        else interim += text + ' ';
-      }
-      const el = $('#t-interim'); if (el) el.textContent = interim.trim();
-    };
-    sr.onerror = ev => { if (ev.error === 'not-allowed' || ev.error === 'service-not-allowed' || ev.error === 'network' || ev.error === 'language-not-supported') { media.srOn = false; n.tsource = 'model-sample'; save(); toast('Trình duyệt không nhận dạng được giọng nói lúc này. Mình chuyển sang lời thoại mẫu, file ghi âm vẫn được lưu.', 'info', 4500); scheduleLine(); render(); } };
-    sr.onend = () => { if (media.srOn && rec.active && !rec.paused) { try { sr.start(); } catch (e) { /* đang chạy */ } } };
-    sr.start();
-  } catch (e) { media.srOn = false; n.tsource = 'model-sample'; save(); scheduleLine(); }
-}
-function speechStop() { media.srOn = false; if (media.sr) { try { media.sr.stop(); } catch (e) { /* đã dừng */ } } }
+/* ---------- Trong lúc ghi: lời thoại, đánh dấu ---------- */
 function appendLine(n, line) {
   n.transcript.push(line); if (!n.attendees.includes(line[0])) n.attendees.push(line[0]); save();
   const onNote = route().name === 'note' && route().arg.split('?')[0] === n.id && !ui.chatOpen;
@@ -1315,128 +816,10 @@ function marksHtml(n) {
   const m = n.marks || [];
   return `<div class="marks" id="marks-row" ${m.length ? '' : 'hidden'}><span class="small muted od-nowrap">${icon('star', 'icon icon-xs')}Đã đánh dấu</span>${m.map(x => n.audio ? `<button class="t-seek" data-action="seek" data-t="${x.t}" aria-label="Nghe ${esc(x.label)} ở ${fmtTimer(x.t)}">${icon('play', 'icon icon-xs')}${fmtTimer(x.t)}</button>` : `<span class="t-seek is-static">${fmtTimer(x.t)}</span>`).join('')}</div>`;
 }
-function recTogglePause() {
-  rec.paused = !rec.paused;
-  if (media.recorder && media.recorder.state !== 'inactive') { try { rec.paused ? media.recorder.pause() : media.recorder.resume(); } catch (e) { /* không hỗ trợ tạm dừng */ } }
-  const n = noteById(rec.noteId);
-  if (rec.paused) { speechStop(); clearTimeout(rec.lineTimer); }
-  else { media.lastVoice = Date.now(); if (n && /^browser/.test(n.tsource)) speechStart(n, n.tsource === 'browser-local'); else if (!n || n.tsource !== 'whisper-pending') scheduleLine(); }
-  toast(rec.paused ? 'Đã tạm dừng ghi.' : 'Tiếp tục ghi.', 'info', 1800); render();
-}
-
-/* ---------- Dừng ghi và lưu ---------- */
-function recStop(opts = {}) {
-  const n = noteById(rec.noteId); const seconds = rec.seconds; const mode = rec.mode;
-  clearInterval(rec.timer); clearTimeout(rec.lineTimer); clearInterval(rec.silTimer); speechStop(); cancelAnimationFrame(media.raf);
-  Object.assign(rec, { active: false, paused: false, noteId: null, seconds: 0, lineIdx: 0, mode: null, silenceAsked: false });
-  const finish = () => {
-    if (n) { n.duration = (n.duration || 0) + Math.max(1, Math.round(seconds / 60)); save(); }
-    render();
-    if (n && mode === 'real' && n.audio) { if (opts.silentReview) return; if (state.settings.autoEnhance) autoProcess(n); else reviewModal(n); return; }
-    if (n && (n.raw.trim() || n.transcript.length) && state.settings.autoEnhance) enhance(n.id);
-    else if (mode !== 'real') toast('Đã dừng ghi.', 'info');
-  };
-  if (mode === 'real' && media.recorder && media.recorder.state !== 'inactive') {
-    const recorder = media.recorder;
-    recorder.onstop = async () => {
-      const blob = new Blob(media.chunks, { type: media.mime });
-      stopStream(media.stream); stopStream(media.display);
-      if (media.ctx) { media.ctx.close().catch(() => {}); }
-      guardsOff();
-      Object.assign(media, { stream: null, display: null, recorder: null, chunks: [], ctx: null, analyser: null });
-      if (n && blob.size) {
-        const id = uid('a');
-        try { await AudioDB.put(id, blob); n.audio = { id, mime: blob.type || 'audio/webm', size: blob.size, duration: seconds, createdAt: Date.now() }; if (!privCfg().persistAsked) askPersist(true); }
-        catch (e) { toast('Không lưu được file ghi âm vào trình duyệt. Mình tải file về máy ngay để không mất.', 'error', 5000); downloadBlob(`${slug(n.title)}-${n.date}.${audioExt(blob.type)}`, blob); }
-      }
-      finish();
-    };
-    recorder.stop();
-  } else { guardsOff(); finish(); }
-}
-
-/* ---------- Bước 5: xem lại sau khi ghi ---------- */
-function reviewModal(n) {
-  const speakers = [...new Set(n.transcript.map(l => l[0]))];
-  const count = id => n.transcript.filter(l => l[0] === id).length;
-  const days = recCfg().keepDays;
-  openModal({ title: 'Xem lại bản ghi', size: 'modal-lg', body: `<div class="review od-stack" style="--od-gap:20px">
-      <div class="ana-stats">
-        <div class="od-stat"><strong class="od-nowrap">${fmtTimer(n.audio.duration)}</strong><span>thời lượng</span></div>
-        <div class="od-stat"><strong class="od-nowrap">${fmtBytes(n.audio.size)}</strong><span>.${audioExt(n.audio.mime)}</span></div>
-        <div class="od-stat"><strong class="od-nowrap">${n.transcript.length} · ${(n.marks || []).length}</strong><span>đoạn lời thoại · đánh dấu</span></div>
-      </div>
-      ${speakers.length ? `<fieldset class="pc-group"><legend>Ai đã nói?</legend><p class="small muted">Đặt tên để lời thoại và phần Phân tích dễ đọc hơn.</p><div class="spk-grid">${speakers.map(id => `<div class="field"><label for="spk-${id}">${esc(personName(id))} · ${count(id)} đoạn</label><input class="input" id="spk-${id}" data-spk="${id}" value="${esc(whoName(n, id))}" maxlength="40"></div>`).join('')}</div></fieldset>` : ''}
-      <fieldset class="pc-group"><legend>Giữ file ghi âm?</legend><div class="src-grid">
-        <label class="option-card src-card is-selected"><input class="sr-only" type="radio" name="rv-keep" value="keep" data-action="radio-card" checked><strong>Giữ file</strong><span>Nghe lại, tải về${days ? `. Tự xoá sau ${days} ngày` : ''}</span></label>
-        <label class="option-card src-card"><input class="sr-only" type="radio" name="rv-keep" value="drop" data-action="radio-card"><strong>Chỉ giữ lời thoại</strong><span>Xoá file ngay, đỡ tốn bộ nhớ</span></label>
-      </div></fieldset>
-    </div>`,
-    foot: `<button class="btn" data-action="review-save" data-note="${n.id}" data-then="none">Lưu</button><button class="btn btn-primary" data-action="review-save" data-note="${n.id}" data-then="enhance" ${n.raw.trim() || n.transcript.length || n.tsource === 'whisper-pending' ? '' : 'aria-disabled="true"'}>${icon('sparkles', 'icon icon-sm')}Lưu và tóm tắt</button>` });
-}
-function reviewSave(n, then) {
-  n.speakers = n.speakers || {};
-  $$('[data-spk]').forEach(inp => { const v = inp.value.trim(); const id = inp.dataset.spk; if (v && v !== personName(id)) n.speakers[id] = v; else delete n.speakers[id]; });
-  const drop = ($('input[name="rv-keep"]:checked') || {}).value === 'drop';
-  if (n.tsource === 'whisper-pending' && n.audio) { save(); closeModal(true); whisperTranscribe(n.id, { drop, then, confirmed: true }); return; }
-  if (drop) dropAudio(n);
-  save(); closeModal(); render();
-  if (then === 'enhance') enhance(n.id); else toast(drop ? 'Đã lưu lời thoại và xoá file ghi âm.' : 'Đã lưu bản ghi.', 'success');
-}
-
-/* ---------- Khôi phục bản ghi dang dở ---------- */
-async function checkRecovery() {
-  let meta = null; try { meta = JSON.parse(localStorage.getItem(PENDING_KEY) || 'null'); } catch (e) { meta = null; }
-  if (!meta) return;
-  const blob = await AudioDB.get('pending').catch(() => null);
-  if (!blob || !blob.size) { clearPending(); return; }
-  recovery.blob = blob; recovery.meta = meta;
-  openModal({ title: 'Khôi phục bản ghi dang dở?', body: `<div class="od-row-top" style="--od-gap:16px">${mascot('done', 'mascot-sm')}<div class="od-stack" style="--od-gap:8px"><p>Lần trước trang bị đóng khi đang ghi “${esc(meta.title)}”. Mình vẫn giữ được phần đã ghi.</p><p class="small muted od-nowrap">${fmtTimer(meta.seconds)} · ${fmtBytes(blob.size)}</p></div></div>`,
-    foot: `<button class="btn btn-ghost" data-action="recover-drop">Bỏ bản ghi</button><button class="btn btn-primary" data-action="recover-save">${icon('check', 'icon icon-sm')}Khôi phục</button>` });
-}
-const recovery = { blob: null, meta: null };
-async function recoverSave() {
-  const { blob, meta } = recovery; if (!blob) return;
-  let n = noteById(meta.noteId); if (!n) { n = blankNote(meta.title); state.notes.unshift(n); }
-  dropAudio(n); const id = uid('a');
-  try { await AudioDB.put(id, blob); } catch (e) { downloadBlob(`${slug(meta.title)}.${audioExt(meta.mime)}`, blob); toast('Không lưu lại được vào trình duyệt. Mình đã tải file về máy.', 'error', 5000); clearPending(); closeModal(); return; }
-  n.audio = { id, mime: blob.type || meta.mime, size: blob.size, duration: meta.seconds, createdAt: Date.now(), recovered: true };
-  clearPending(); recovery.blob = null; save(); closeModal(true); go('note/' + n.id); toast('Đã khôi phục bản ghi.', 'success');
-}
-
-/* ---------- Tải file ghi âm có sẵn ---------- */
+/* ---------- Ghi chú trống cho ghi âm mới, file tải lên, bản khôi phục ---------- */
 function blankNote(title) {
   const tpl = templateOf(state.settings.defaultTemplate);
   return { id: uid('n'), title, date: TODAY, start: pad(DEMO_NOW.getHours()) + ':' + pad(DEMO_NOW.getMinutes()), end: '', calendar: false, attendees: ['me'], folder: 'ca-nhan', tags: [], template: tpl ? tpl.id : 'general', duration: 0, raw: '', transcript: [], enhanced: null };
-}
-let importTarget = null;
-function pickAudioFile(noteId) {
-  importTarget = noteId || null;
-  let inp = $('#audio-import');
-  if (!inp) { inp = Object.assign(document.createElement('input'), { type: 'file', id: 'audio-import', accept: 'audio/*,.m4a,.mp3,.wav,.webm,.ogg,.aac', hidden: true }); inp.dataset.action = 'audio-import'; document.body.appendChild(inp); }
-  inp.value = ''; inp.click();
-}
-async function importAudio(file) {
-  if (!file) return;
-  if (!/^audio\//.test(file.type) && !/\.(m4a|mp3|wav|webm|ogg|aac)$/i.test(file.name)) { toast('File này không phải file âm thanh. Hãy chọn .mp3, .m4a, .wav, .webm hoặc .ogg.', 'error', 4500); return; }
-  if (file.size > 500 * 1024 * 1024) { toast('File lớn hơn 500 MB. Hãy cắt nhỏ rồi tải lên lại.', 'error', 4500); return; }
-  const duration = await new Promise(res => { const a = new Audio(); const url = URL.createObjectURL(file); a.preload = 'metadata'; a.onloadedmetadata = () => { res(isFinite(a.duration) ? Math.round(a.duration) : 0); URL.revokeObjectURL(url); }; a.onerror = () => { res(0); URL.revokeObjectURL(url); }; a.src = url; });
-  let n = importTarget ? noteById(importTarget) : null;
-  const run = async () => {
-    if (!n) { n = blankNote(file.name.replace(/\.[^.]+$/, '').slice(0, 80) || 'File tải lên'); state.notes.unshift(n); }
-    dropAudio(n); const id = uid('a');
-    try { await AudioDB.put(id, file); } catch (e) { toast('Không lưu được file vào trình duyệt, có thể bộ nhớ đã đầy.', 'error', 4500); return; }
-    n.audio = { id, mime: file.type || 'audio/mpeg', size: file.size, duration, createdAt: Date.now(), imported: true, name: file.name };
-    const step = duration ? Math.max(4, Math.floor(duration / GENERIC_SCRIPT.length)) : 20;
-    n.marks = []; n.duration = Math.max(1, Math.round(duration / 60));
-    if (usesWhisper()) { n.transcript = []; n.tsource = 'whisper-pending'; } else { n.transcript = GENERIC_SCRIPT.map((l, i) => [l[0], l[1], i * step]); n.tsource = 'import'; }
-    save();
-    if (route().name === 'note' && route().arg.split('?')[0] === n.id) render(); else go('note/' + n.id);
-    if (usesWhisper()) setTimeout(() => whisperTranscribe(n.id, { confirmed: true }), 300);
-    else toast(`Đã tải lên “${file.name}”. Lời thoại hiện là mẫu. Bấm Tạo lời thoại để dùng whisper.cpp trên máy.`, 'success', 5000);
-  };
-  if (n && (n.audio || n.transcript.length)) confirmModal({ title: 'Thay bằng file tải lên?', text: `File ghi âm và lời thoại hiện có của “${esc(n.title)}” sẽ được thay bằng file “${esc(file.name)}”.`, okLabel: 'Thay file', onOk: run });
-  else run();
 }
 
 /* ---------- Tự xoá file ghi âm quá hạn ---------- */
@@ -1544,19 +927,14 @@ function corsHelp(pid) {
   if (pid === 'local-stt') return `Chạy <code>${esc(WHISPER_CMD)}</code>.`;
   return '';
 }
-async function fetchJSON(url, opts = {}, ms = 4000) {
-  const ctrl = new AbortController(); const t = setTimeout(() => ctrl.abort(), ms);
-  try { const r = await fetch(url, { ...opts, signal: ctrl.signal }); if (!r.ok) throw Object.assign(new Error('http'), { status: r.status }); return await r.json(); }
-  finally { clearTimeout(t); }
-}
 async function testProvider(slot, p, prof) {
   const base = (prof.endpoint || p.endpoint || '').trim().replace(/\/+$/, '');
   if (p.flow === 'cloud') { if (!prof.key) return { ok: false, error: `Cần API key của ${p.name}.` }; return { ok: true, sim: true }; }
   if (p.id === 'browser') return SpeechRec ? { ok: true, info: 'Trình duyệt có nhận dạng giọng nói.' } : { ok: false, error: 'Trình duyệt này chưa hỗ trợ nhận dạng giọng nói. Hãy dùng Chrome hoặc Edge.' };
   try {
     if (p.id === 'local-stt') { const ok = await whisperPing(base); return ok ? { ok: true, info: 'Server whisper.cpp đang chạy.' } : { ok: false, error: `Không gọi được ${esc(base)}. ` + corsHelp(p.id) }; }
-    if (p.id === 'ollama') { const d = await fetchJSON(base + '/api/tags'); const models = (d.models || []).map(m => m.name); return { ok: true, models }; }
-    if (p.id === 'oai-local') { const d = await fetchJSON(base + '/models'); const models = (d.data || []).map(m => m.id).filter(Boolean); return { ok: true, models }; }
+    if (p.id === 'ollama') { const d = await ollamaTags(base); const models = (d.models || []).map(m => m.name); return { ok: true, models }; }
+    if (p.id === 'oai-local') { const d = await openaiModels(base); const models = (d.data || []).map(m => m.id).filter(Boolean); return { ok: true, models }; }
   } catch (e) {
     if (e && e.status) return { ok: false, error: `Server trả về lỗi ${e.status}. Kiểm tra lại địa chỉ.` };
     return { ok: false, error: `Không gọi được ${esc(base)}. ` + corsHelp(p.id) };
@@ -1662,30 +1040,6 @@ async function aiTest(btn) {
   toast(!r.ok ? 'Chưa kết nối được. Xem hướng dẫn ngay dưới ô địa chỉ.' : r.sim ? `${p.name}: đã lưu key, kết nối là mô phỏng.` : Array.isArray(r.models) ? `Đã kết nối ${p.name}, tìm thấy ${r.models.length} model.` : `Đã kết nối ${p.name}.`, r.ok ? (r.sim ? 'info' : 'success') : 'error', 3500);
 }
 
-/* ---------- Gọi model trên máy: Ollama và API tương thích OpenAI ---------- */
-async function llmChat({ messages, json = false, onToken, signal, use }) {
-  const c = use || aiCfg().llm; const base = use ? String(use.endpoint || (LLM_PROVIDERS.find(x => x.id === use.provider) || {}).endpoint || '').trim().replace(/\/+$/, '') : llmBase(); const isOllama = c.provider === 'ollama';
-  const url = isOllama ? base + '/api/chat' : base + '/chat/completions';
-  const body = isOllama ? { model: c.model, messages, stream: true, options: { temperature: c.temperature }, ...(json ? { format: 'json' } : {}) }
-    : { model: c.model, messages, stream: true, temperature: c.temperature };
-  let res;
-  try { res = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body), signal }); }
-  catch (e) { if (signal && signal.aborted) throw e; throw Object.assign(new Error('net'), { kind: 'net' }); }
-  if (!res.ok) { const t = (await res.text().catch(() => '')).slice(0, 240); throw Object.assign(new Error('http'), { kind: 'http', status: res.status, body: t }); }
-  const reader = res.body.getReader(); const dec = new TextDecoder(); let buf = ''; let out = '';
-  for (;;) {
-    const { value, done } = await reader.read(); if (done) break;
-    buf += dec.decode(value, { stream: true }); const parts = buf.split('\n'); buf = parts.pop();
-    for (const raw of parts) {
-      const line = raw.trim(); if (!line) continue;
-      let piece = '';
-      if (isOllama) { try { const j = JSON.parse(line); piece = (j.message && j.message.content) || ''; } catch (e) { /* dòng chưa đủ */ } }
-      else if (line.startsWith('data:')) { const d = line.slice(5).trim(); if (d === '[DONE]') continue; try { const j = JSON.parse(d); piece = (j.choices && j.choices[0] && j.choices[0].delta && j.choices[0].delta.content) || ''; } catch (e) { /* bỏ qua */ } }
-      if (piece) { out += piece; if (onToken) onToken(piece, out); }
-    }
-  }
-  return out;
-}
 function llmErrorHtml(e) {
   const pid = aiCfg().llm.provider;
   if (e && e.kind === 'http') {
@@ -1694,126 +1048,7 @@ function llmErrorHtml(e) {
   }
   return `<p>Không gọi được <code>${esc(llmBase())}</code>.</p><p class="small">${corsHelp(pid)}</p>`;
 }
-function meetingContext(n, max = 24000) {
-  const t = n.transcript.map((l, i) => `[${fmtTimer(lineTime(l, i))}] ${whoName(n, l[0])}: ${l[1]}`).join('\n');
-  let body = t; let cut = false;
-  if (t.length > max) { body = t.slice(0, max / 2) + '\n[… lược bớt phần giữa vì quá dài …]\n' + t.slice(-max / 2); cut = true; }
-  const ctx = `Cuộc họp: ${n.title}\nNgày: ${fmtDate(n.date)}${n.start ? ' ' + n.start : ''}\nNgười dự: ${n.attendees.map(id => whoName(n, id)).join(', ')}\n\nGhi chú tay:\n${n.raw.trim() || '(trống)'}\n\nLời thoại:\n${body || '(chưa có)'}`;
-  return { ctx, cut };
-}
-function parseJSONLoose(s) { if (!s) return null; try { return JSON.parse(s); } catch (e) { /* thử tìm khối JSON */ } const a = s.indexOf('{'); const b = s.lastIndexOf('}'); if (a >= 0 && b > a) { try { return JSON.parse(s.slice(a, b + 1)); } catch (e) { return null; } } return null; }
-const SUM_SCHEMA = '{"tong_quan":"3 câu","diem_chinh":["..."],"quyet_dinh":["..."],"viec_can_lam":[{"viec":"...","nguoi":"tên hoặc rỗng","han":"hạn hoặc rỗng"}],"cau_hoi":["..."]}';
-function toEnhanced(j, n) {
-  const arr = v => Array.isArray(v) ? v.map(x => String(x || '').trim()).filter(Boolean) : [];
-  const owner = name => { const nm = String(name || '').toLowerCase().trim(); if (!nm) return 'me'; return n.attendees.find(id => whoName(n, id).toLowerCase().includes(nm) || nm.includes(whoName(n, id).toLowerCase().split(' ').pop())) || 'me'; };
-  const acts = Array.isArray(j.viec_can_lam) ? j.viec_can_lam : [];
-  return attachTimes(n, { summary: parseTimePrefix(String(j.tong_quan || '').trim()).text, points: arr(j.diem_chinh), decisions: arr(j.quyet_dinh),
-    actions: acts.map(a => typeof a === 'string' ? { text: a, owner: 'me', done: false } : { text: `${String(a.viec || '').trim()}${a.han ? ` (hạn: ${String(a.han).trim()})` : ''}`, owner: owner(a.nguoi), done: false }).filter(a => a.text),
-    questions: arr(j.cau_hoi) });
-}
-const CHUNK_CHARS = 6000;
-function transcriptChunks(n) {
-  const lines = n.transcript.map((l, i) => `[${fmtTimer(lineTime(l, i))}] ${whoName(n, l[0])}: ${l[1]}`);
-  const chunks = []; let cur = '';
-  lines.forEach(l => { if (cur && cur.length + l.length + 1 > CHUNK_CHARS) { chunks.push(cur); cur = ''; } cur += (cur ? '\n' : '') + l; });
-  if (cur) chunks.push(cur); return chunks;
-}
-const TIME_RULE = 'Mỗi mục trong diem_chinh, quyet_dinh, cau_hoi và trường viec bắt đầu bằng mốc thời gian [mm:ss] của dòng lời thoại tương ứng, ví dụ "[12:40] Chốt dùng phương án hai". Không rõ mốc thì bỏ phần [mm:ss].';
-async function runSummary(n, use, { signal, onProgress = () => {}, onChunk = () => {} } = {}) {
-  const t0 = Date.now();
-  const chunks = transcriptChunks(n); const multi = chunks.join('\n').length > CHUNK_CHARS * 1.5 && chunks.length > 1;
-  const key = `${use.provider}|${use.model}|${n.transcript.length}|${chunks.length}`;
-  if (!n.chunkCache || typeof n.chunkCache.key === 'string') n.chunkCache = {};
-  const parts = n.chunkCache[key] || (n.chunkCache[key] = []);
-  if (multi) parts.forEach((p, i) => { if (p) onChunk(i, 'done'); });
-  const head = `Cuộc họp: ${n.title}\nNgày: ${fmtDate(n.date)}${n.start ? ' ' + n.start : ''}\nNgười dự: ${n.attendees.map(id => whoName(n, id)).join(', ')}\n\nGhi chú tay:\n${n.raw.trim() || '(trống)'}`;
-  const sys = `${use.prompt || aiCfg().llm.prompt}\n${TIME_RULE}\nChỉ trả lời bằng một đối tượng JSON hợp lệ theo đúng cấu trúc sau, không thêm chữ nào khác:\n${SUM_SCHEMA}`;
-  let text = '';
-  try {
-    let userMsg;
-    if (multi) {
-      for (let i = 0; i < chunks.length; i++) {
-        if (parts[i]) continue;
-        onChunk(i, 'active'); onProgress(`Đang tóm tắt phần ${i + 1}/${chunks.length}…`);
-        const part = await llmChat({ use, signal, messages: [{ role: 'system', content: 'Tóm tắt phần lời thoại cuộc họp dưới đây bằng tiếng Việt, dạng gạch đầu dòng: ý chính, quyết định, việc cần làm (ai làm, hạn nếu có), câu hỏi còn mở. Mỗi gạch đầu dòng giữ mốc thời gian [mm:ss] của dòng lời thoại tương ứng. Không bịa thông tin.' }, { role: 'user', content: `${head}\n\nLời thoại phần ${i + 1}/${chunks.length}:\n${chunks[i]}` }],
-          onToken: (_, all) => onProgress(`Phần ${i + 1}/${chunks.length}: đã nhận ${all.length} ký tự…`) });
-        parts[i] = part.trim(); save(); onChunk(i, 'done');
-      }
-      onChunk(chunks.length, 'active'); onProgress('Đang gộp các phần thành một bản tóm tắt…');
-      userMsg = `${head}\n\nTóm tắt từng phần của lời thoại:\n${parts.map((p, i) => `--- Phần ${i + 1} ---\n${p}`).join('\n')}`;
-    } else userMsg = meetingContext(n).ctx;
-    const messages = [{ role: 'system', content: sys }, { role: 'user', content: userMsg }];
-    text = await llmChat({ use, messages, json: true, signal, onToken: (_, all) => onProgress(`${multi ? 'Đang gộp: ' : ''}đã nhận ${all.length} ký tự…`) });
-    let j = parseJSONLoose(text);
-    if (!j) { onProgress('Kết quả chưa đúng định dạng, đang nhờ model viết lại…'); text = await llmChat({ use, messages: [...messages, { role: 'assistant', content: text }, { role: 'user', content: `Viết lại CHỈ bằng JSON hợp lệ theo cấu trúc ${SUM_SCHEMA}` }], json: true, signal }); j = parseJSONLoose(text); }
-    if (!j) throw Object.assign(new Error('json'), { kind: 'json' });
-    const e = toEnhanced(j, n);
-    if (!e.summary && !e.points.length && !e.actions.length) throw Object.assign(new Error('json'), { kind: 'json' });
-    e.generated = true; e.by = { provider: use.provider, model: use.model, at: Date.now() };
-    delete n.chunkCache[key];
-    return { e, meta: { provider: use.provider, model: use.model, seconds: Math.round((Date.now() - t0) / 1000), sample: false, chunks: multi ? chunks.length : 0 }, multi, chunks: chunks.length };
-  } catch (err) {
-    err.text = text; err.kept = multi ? parts.filter(Boolean).length : 0; err.chunks = chunks.length; throw err;
-  }
-}
-async function enhanceReal(n, use, opts = {}) {
-  use = use || aiCfg().llm; const label = `${(LLM_PROVIDERS.find(x => x.id === use.provider) || {}).name} · ${use.model}`;
-  const ctrl = new AbortController(); let done = false;
-  const chunks = transcriptChunks(n); const multi = chunks.join('\n').length > CHUNK_CHARS * 1.5 && chunks.length > 1;
-  const steps = multi ? chunks.map((_, i) => `Phần ${i + 1}/${chunks.length}`).concat(['Gộp các phần']) : [];
-  if (opts.bg) procStart(n, 'Đang tóm tắt', multi ? `${steps[0]}…` : label, ctrl); else openModal({ title: 'Đang tóm tắt cuộc họp', body: `<div class="process-card">${mascot('processing')}<div class="od-stack" style="--od-gap:4px"><strong id="process-title">${esc(label)} đang viết…</strong><span class="small muted" id="llm-progress">${multi ? `Lời thoại dài nên mình chia thành ${chunks.length} phần, tóm tắt từng phần rồi gộp lại.` : 'Đang gửi ghi chú và lời thoại tới model trên máy.'}</span></div>
-      ${multi ? `<ol class="chunk-steps" aria-label="Tiến độ">${steps.map((st, i) => `<li id="cs-${i}">${st}</li>`).join('')}</ol>` : ''}</div>`,
-    foot: `<button class="btn" data-action="close-modal">Huỷ</button>`, onClose() { if (!done) ctrl.abort(); } });
-  const setP = txt => { if (opts.bg) { procSet(txt); return; } const el = $('#llm-progress'); if (el) el.textContent = txt; };
-  const setC = (i, st) => { if (opts.bg) { if (st === 'active') procSet(steps[i] + '…'); return; } const el = $('#cs-' + i); if (!el) return; el.classList.toggle('is-active', st === 'active'); if (st === 'done') { el.classList.remove('is-active'); el.classList.add('is-done'); } };
-  try {
-    const r = await runSummary(n, use, { signal: ctrl.signal, onProgress: setP, onChunk: setC });
-    pushVersion(n, r.e, r.meta); save(); done = true; if (opts.bg) procEnd(); else closeModal(true);
-    ui.noteTab = 'enhanced'; if (opts.bg || (route().name === 'note' && route().arg.split('?')[0] === n.id)) render(); else go('note/' + n.id);
-    toast(`${label} đã tóm tắt xong${r.multi ? ` (${r.chunks} phần)` : ''}, gom được ${r.e.actions.length} việc cần làm. Đã lưu thành phiên bản mới.`, 'success', 5000);
-  } catch (err) {
-    done = true; if (opts.bg) procEnd(); if (ctrl.signal.aborted) { toast(err.kept ? 'Đã huỷ. Các phần đã xong được giữ lại để chạy tiếp.' : 'Đã huỷ tóm tắt. Bản tóm tắt cũ vẫn giữ nguyên.', 'info', 3000); return; }
-    const kept = err.kept || 0;
-    openModal({ title: 'Chưa tóm tắt được', body: `${kept ? `<p class="small"><strong>Đã xong ${kept}/${err.chunks} phần.</strong> Bấm Chạy tiếp sẽ chạy từ phần còn thiếu.</p>` : ''}${err.kind === 'json' ? `<p>Model trả về nội dung không đúng định dạng nên mình chưa ghi đè bản tóm tắt cũ. Thử model lớn hơn, hoặc giảm Độ sáng tạo.</p>${err.text ? `<pre class="w-err">${esc(err.text.slice(0, 300))}</pre>` : ''}` : llmErrorHtml(err)}`,
-      foot: `<a class="btn" href="#/ai" data-action="close-modal">${icon('settings', 'icon icon-sm')}Mở Model AI</a><button class="btn btn-primary" data-action="ver-redo-run" data-note="${n.id}" data-provider="${use.provider}" data-model="${esc(use.model)}">${icon('refresh', 'icon icon-sm')}${kept ? 'Chạy tiếp' : 'Thử lại'}</button>` });
-  }
-}
-/* ---------- Phiên bản tóm tắt: lưu, xem, dùng, so sánh ---------- */
-const MAX_VERSIONS = 10;
-function versionsOf(n) {
-  if (!n.versions) {
-    n.versions = [];
-    if (n.enhanced) { const by = n.enhanced.by; const id = uid('v'); n.versions.push({ id, at: by ? by.at : 0, provider: by ? by.provider : null, model: by ? by.model : '', seconds: 0, sample: !by, edited: false, data: null }); n.vActive = id; }
-  }
-  return n.versions;
-}
-function versionData(n, v) { return v && v.id === n.vActive ? n.enhanced : (v && v.data) || null; }
-function carryDone(from, to) { if (!from || !from.actions || !to || !to.actions) return; to.actions.forEach(a => { const old = from.actions.find(o => o.text.trim().toLowerCase() === a.text.trim().toLowerCase()); if (old) a.done = old.done; }); }
-function pushVersion(n, e, meta) {
-  versionsOf(n); const cur = n.versions.find(v => v.id === n.vActive);
-  if (cur) cur.data = n.enhanced; carryDone(n.enhanced, e);
-  const id = uid('v'); n.versions.push({ id, at: Date.now(), edited: false, data: null, ...meta });
-  n.enhanced = e; n.vActive = id;
-  while (n.versions.length > MAX_VERSIONS) { const i = n.versions.findIndex(v => v.id !== n.vActive); n.versions.splice(i, 1); }
-  ui.viewVer = { ...(ui.viewVer || {}), [n.id]: null };
-}
-function addVersion(n, e, meta) {
-  versionsOf(n); carryDone(n.enhanced, e);
-  const id = uid('v'); n.versions.push({ id, at: Date.now(), edited: false, data: e, ...meta });
-  while (n.versions.length > MAX_VERSIONS) { const i = n.versions.findIndex(v => v.id !== n.vActive && v.id !== id); if (i < 0) break; n.versions.splice(i, 1); }
-  return id;
-}
-function useVersion(n, id) {
-  const cur = n.versions.find(v => v.id === n.vActive); const t = n.versions.find(v => v.id === id); if (!t || t === cur) return;
-  if (cur) cur.data = n.enhanced; carryDone(n.enhanced, t.data);
-  n.enhanced = t.data; t.data = null; n.vActive = id; ui.viewVer = { ...(ui.viewVer || {}), [n.id]: null };
-}
-function verMeta(v) {
-  const prov = (LLM_PROVIDERS.find(x => x.id === v.provider) || {}).name;
-  const when = v.at ? new Date(v.at) : null;
-  const t = when ? `${pad(when.getHours())}:${pad(when.getMinutes())} ${when.getDate()}/${when.getMonth() + 1}` : 'bản có sẵn';
-  return { who: v.sample ? 'Bản mẫu' : `${prov || ''} · ${v.model || ''}`, when: t, secs: v.seconds ? `${v.seconds} giây` : '' };
-}
+/* ---------- Phiên bản tóm tắt: thanh phiên bản, chọn model khác ---------- */
 function versionBarHtml(n, v, vi, total) {
   const m = verMeta(v); const active = v.id === n.vActive;
   return `<div class="ver-bar" role="group" aria-label="Phiên bản tóm tắt">
@@ -1822,28 +1057,6 @@ function versionBarHtml(n, v, vi, total) {
     <button class="btn btn-icon btn-sm" data-action="ver-step" data-note="${n.id}" data-dir="1" aria-label="Phiên bản sau" ${vi >= total - 1 ? 'aria-disabled="true"' : ''}>${icon('chevron', 'icon icon-sm')}</button>
     <span class="od-cluster ver-actions" style="--od-gap:8px">${!active ? `<button class="btn btn-sm btn-primary" data-action="ver-use" data-note="${n.id}" data-id="${v.id}">${icon('check', 'icon icon-sm')}Dùng bản này</button>` : ''}${total > 1 ? `<button class="btn btn-sm" data-action="ver-compare" data-note="${n.id}">So sánh</button>` : ''}<button class="btn btn-sm" data-action="ver-redo" data-note="${n.id}">${icon('refresh', 'icon icon-sm')}Thử model khác</button></span>
   </div>`;
-}
-function cmpList(arr, other, key) {
-  const norm = s => String(s).trim().toLowerCase(); const set = new Set((other || []).map(x => norm(key ? x[key] : x)));
-  if (!arr || !arr.length) return '<p class="muted small">Không có mục nào.</p>';
-  return `<ul class="cmp-list">${arr.map(x => { const t = key ? x[key] : x; const only = !set.has(norm(t)); return `<li class="${only ? 'is-only' : ''}"><span>${esc(t)}</span>${only ? '<span class="cmp-tag">Chỉ có ở bản này</span>' : ''}</li>`; }).join('')}</ul>`;
-}
-function compareBody(n, aId, bId) {
-  const vs = versionsOf(n); const A = vs.find(v => v.id === aId); const B = vs.find(v => v.id === bId);
-  const ea = versionData(n, A) || {}; const eb = versionData(n, B) || {};
-  const sel = (name, cur) => `<label class="sr-only" for="cmp-${name}">Phiên bản ${name === 'a' ? 'bên trái' : 'bên phải'}</label><select class="input" id="cmp-${name}" data-action="cmp-sel" data-note="${n.id}">${vs.map((v, i) => `<option value="${v.id}" ${v.id === cur ? 'selected' : ''}>Bản ${i + 1} · ${esc(verMeta(v).who)}${v.id === n.vActive ? ' (đang dùng)' : ''}</option>`).join('')}</select>`;
-  const useBtn = cur => cur === n.vActive ? `<span class="badge badge-done cmp-active">${icon('check', 'icon icon-sm')}Đang dùng</span>` : `<button class="btn btn-sm btn-primary" data-action="cmp-use" data-note="${n.id}" data-id="${cur}">${icon('check', 'icon icon-sm')}Dùng bản này</button>`;
-  const col = (e, o, name, cur) => `<div class="cmp-col">${sel(name, cur)}<div class="cmp-head">${useBtn(cur)}<span class="small muted">${(vs.find(v => v.id === cur) || {}).seconds ? vs.find(v => v.id === cur).seconds + ' giây' : ''}</span></div>
-    <section><h4>Tổng quan</h4><p>${esc(e.summary || '')}</p></section>
-    <section><h4>Quyết định <span class="chip-count">${(e.decisions || []).length}</span></h4>${cmpList(e.decisions, o.decisions)}</section>
-    <section><h4>Việc cần làm <span class="chip-count">${(e.actions || []).length}</span></h4>${cmpList(e.actions, o.actions, 'text')}</section>
-    <section><h4>Câu hỏi còn mở <span class="chip-count">${(e.questions || []).length}</span></h4>${cmpList(e.questions, o.questions)}</section></div>`;
-  return `<div class="cmp-grid">${col(ea, eb, 'a', aId)}${col(eb, ea, 'b', bId)}</div>`;
-}
-function openCompare(n, aId, bId) {
-  const vs = versionsOf(n); const ai = vs.findIndex(v => v.id === n.vActive); const a = aId ? vs.find(v => v.id === aId) : vs[ai >= 0 ? ai : vs.length - 1]; const b = bId ? vs.find(v => v.id === bId) : vs[ai > 0 ? ai - 1 : (ai + 1) % vs.length];
-  openModal({ title: 'So sánh hai bản tóm tắt', size: 'modal-lg', body: `<div id="cmp-body">${compareBody(n, a.id, b.id)}</div>`,
-    foot: `<button class="btn" data-action="close-modal">Đóng</button>` });
 }
 function redoModal(n) {
   const c = aiCfg().llm; const local = ['ollama', 'oai-local'];
@@ -1861,60 +1074,7 @@ function redoRefresh() {
   go.setAttribute('aria-disabled', k ? 'false' : 'true');
   go.innerHTML = `${icon(k === 2 ? 'tasks' : 'sparkles', 'icon icon-sm')}${k === 2 ? 'Chạy 2 model và so sánh' : k === 1 ? 'Chạy với model này' : 'Chọn model'}`;
 }
-/* ---------- Chạy 2 model song song rồi mở màn so sánh ---------- */
-async function enhancePair(n, uses) {
-  const ctrl = new AbortController(); let done = false;
-  const labelOf = u => `${(LLM_PROVIDERS.find(x => x.id === u.provider) || {}).name} · ${u.model}`;
-  const chunks = transcriptChunks(n); const multi = chunks.join('\n').length > CHUNK_CHARS * 1.5 && chunks.length > 1;
-  const steps = multi ? chunks.map((_, i) => `Phần ${i + 1}/${chunks.length}`).concat(['Gộp các phần']) : [];
-  const col = (u, k) => `<div class="pair-col" id="pair-${k}"><strong class="od-truncate">${esc(labelOf(u))}</strong><span class="small muted pair-status" id="pair-status-${k}">Đang gửi ghi chú và lời thoại…</span>${multi ? `<ol class="chunk-steps" aria-label="Tiến độ">${steps.map((st, i) => `<li id="cs-${k}-${i}">${st}</li>`).join('')}</ol>` : ''}</div>`;
-  openModal({ title: 'Đang chạy 2 model', body: `<div class="process-card">${mascot('processing')}<div class="od-stack" style="--od-gap:4px"><strong id="process-title">Hai model cùng tóm tắt một lúc</strong><span class="small muted">${multi ? `Lời thoại dài nên mỗi model chia thành ${chunks.length} phần rồi gộp lại.` : 'Xong là mình mở màn so sánh ngay.'}</span></div><div class="pair-grid">${col(uses[0], 0)}${col(uses[1], 1)}</div></div>`,
-    foot: `<button class="btn" data-action="close-modal">Huỷ</button>`, onClose() { if (!done) ctrl.abort(); } });
-  const setS = (k, txt) => { const el = $('#pair-status-' + k); if (el) el.textContent = txt; };
-  const setC = (k, i, st) => { const el = $(`#cs-${k}-${i}`); if (!el) return; el.classList.toggle('is-active', st === 'active'); if (st === 'done') { el.classList.remove('is-active'); el.classList.add('is-done'); } };
-  const results = await Promise.allSettled(uses.map((u, k) => runSummary(n, u, { signal: ctrl.signal, onProgress: t => setS(k, t), onChunk: (i, st) => setC(k, i, st) })));
-  done = true;
-  if (ctrl.signal.aborted) { toast('Đã huỷ. Bản tóm tắt đang dùng vẫn giữ nguyên.', 'info', 3000); return; }
-  const ok = results.map((r, k) => r.status === 'fulfilled' ? r.value : null);
-  const ids = ok.map(r => r ? addVersion(n, r.e, r.meta) : null);
-  save();
-  if (ok[0] && ok[1]) {
-    closeModal(true); ui.noteTab = 'enhanced'; ui.viewVer = { ...(ui.viewVer || {}), [n.id]: ids[0] };
-    if (route().name !== 'note' || route().arg.split('?')[0] !== n.id) go('note/' + n.id); else render();
-    openCompare(n, ids[0], ids[1]);
-    toast('Cả 2 model đã xong. Chọn bản bạn ưng rồi bấm Dùng bản này.', 'success', 4500);
-    return;
-  }
-  uses.forEach((u, k) => {
-    const el = $('#pair-' + k); if (!el) return;
-    const r = results[k];
-    if (r.status === 'fulfilled') el.innerHTML = `<strong class="od-truncate">${esc(labelOf(u))}</strong><span class="small pair-ok">${icon('check', 'icon icon-sm')}Xong · ${r.value.e.actions.length} việc · đã lưu thành phiên bản</span>`;
-    else { const err = r.reason || {}; const why = err.kind === 'json' ? 'Model trả về sai định dạng.' : err.kind === 'http' ? `Lỗi ${err.status} từ server.` : 'Không gọi được server.'; el.innerHTML = `<strong class="od-truncate">${esc(labelOf(u))}</strong><span class="small pair-err">${icon('alert', 'icon icon-sm')}${why}${err.kept ? ` Đã xong ${err.kept}/${err.chunks} phần.` : ''}</span><button class="btn btn-sm" data-action="ver-redo-run" data-note="${n.id}" data-provider="${u.provider}" data-model="${esc(u.model)}">${icon('refresh', 'icon icon-sm')}${err.kept ? 'Chạy tiếp' : 'Chạy lại'}</button>`; }
-  });
-  const t = $('#process-title'); if (t) t.textContent = ok[0] || ok[1] ? 'Xong 1 trong 2 model' : 'Cả 2 model chưa chạy được';
-  const mc = $('.modal .mascot'); if (mc) { mc.classList.remove('mascot--processing'); mc.classList.add(ok[0] || ok[1] ? 'mascot--done' : 'mascot--idle'); }
-  const foot = $('.modal-foot'); if (foot) foot.innerHTML = `<a class="btn" href="#/ai" data-action="close-modal">${icon('settings', 'icon icon-sm')}Mở Model AI</a><button class="btn btn-primary" data-action="close-modal">Đóng</button>`;
-  const okId = ids[0] || ids[1]; if (okId) { ui.noteTab = 'enhanced'; ui.viewVer = { ...(ui.viewVer || {}), [n.id]: okId }; if (route().name === 'note' && route().arg.split('?')[0] === n.id) render(); }
-}
 function useFor(provider, model) { const p = LLM_PROVIDERS.find(x => x.id === provider); const pr = profileOf(p); return { provider, model, endpoint: pr.endpoint, temperature: aiCfg().llm.temperature, prompt: aiCfg().llm.prompt }; }
-function chatUse() { const c = aiCfg().llm; return c.chat && c.chat.on && c.chat.model ? { ...c, model: c.chat.model } : c; }
-
-async function chatReal(n, q, bubble) {
-  const { ctx } = meetingContext(n, 16000);
-  const sum = n.enhanced ? `\n\nBản tóm tắt hiện có:\n${n.enhanced.summary}` : '';
-  const hist = (n.chat || []).slice(-7, -1).map(m => ({ role: m.role === 'me' ? 'user' : 'assistant', content: m.text || String(m.html || '').replace(/<[^>]+>/g, ' ') }));
-  const messages = [{ role: 'system', content: `Bạn trả lời câu hỏi về một cuộc họp, bằng tiếng Việt, ngắn gọn. Chỉ dựa trên nội dung dưới đây; nếu không có thông tin thì nói rõ là cuộc họp không nhắc tới.\n\n${ctx}${sum}` }, ...hist, { role: 'user', content: q }];
-  const use = chatUse(); const by = `<span class="bubble-by">${esc(provOf('llm').name)} · ${esc(use.model)}</span>`;
-  try {
-    let shown = false;
-    const text = await llmChat({ use, messages, onToken: (_, all) => { if (!shown) { shown = true; bubble.innerHTML = ''; } bubble.innerHTML = esc(all).replace(/\n/g, '<br>'); const log = $('#chat-log'); if (log) log.scrollTop = log.scrollHeight; } });
-    const html = esc(text.trim() || 'Model không trả lời gì.').replace(/\n/g, '<br>') + by;
-    n.chat.push({ role: 'ai', html, text }); save(); bubble.id = ''; bubble.innerHTML = html;
-  } catch (err) {
-    const html = `<strong>Chưa hỏi được model.</strong> ${err.kind === 'http' ? `Lỗi ${err.status}.` : `Không gọi được ${esc(llmBase())}.`} <a href="#/ai">Kiểm tra Model AI</a>`;
-    bubble.id = ''; bubble.innerHTML = html;
-  }
-}
 
 /* =====================================================================
    GHI ÂM — thư viện file
@@ -2247,10 +1407,13 @@ render();
 purgeOldAudio();
 if (state.settings.onboarded) setTimeout(checkRecovery, 400);
 
-/* Các hàm còn ở đây mà router và lớp phủ gọi tới (chỉ trong thân hàm, không gọi lúc nạp module). */
+/* Các hàm còn ở đây mà router, lớp phủ và các luồng (ghi âm, phát hiện, lời thoại, AI) gọi tới
+   (chỉ trong thân hàm, không gọi lúc nạp module). */
 export {
-  createNote, detectCheck, detectSim, fillAudio, fillListAudio, fillPermPanel, fillStorage, mascot, micTest, micTestStop, mountMascots,
-  noteById, openActions, personName, recNow, recStart, recStop, refreshPermUI, renderAI, renderBottomNav, renderDetect, renderEditor,
-  renderHome, renderNotes, renderOnboarding, renderRecbar, renderRecordings, renderSettings, renderSidebar, renderTasks, renderTemplates,
-  resolvedTheme, scrollPos, scrollSet, shortcutsModal, sidebarHtml, sortedNotes, toggleTheme,
+  appendLine, askPersist, attachTimes, audioExt, blankNote, buildEnhanced, createNote, downloadBlob, dropAudio, fillAudio, fillListAudio,
+  fillPermPanel, fillStorage, GENERIC_SCRIPT, isLocalLLM, lineTime, llmBase, llmErrorHtml, mascot, micTest, micTestStop, minutesOf,
+  mountMascots, noteById, openActions, parseTimePrefix, personName, pickMime, profileOf, provOf, recNow, refreshPermUI, renderAI,
+  renderBottomNav, renderEditor, renderHome, renderNotes, renderOnboarding, renderRecbar, renderRecordings, renderSettings, renderSidebar,
+  renderTasks, renderTemplates, resolveSpeech, resolvedTheme, scheduleLine, scrollPos, scrollSet, shortcutsModal, sidebarHtml, slug,
+  sortedNotes, sttLabel, toggleTheme, uid, whoName,
 };

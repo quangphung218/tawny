@@ -1,0 +1,214 @@
+import { privCfg } from '../config/privacy';
+import { recCfg } from '../config/recording';
+import { $, $$, esc, icon } from '../core/dom';
+import { fmtTimer } from '../core/format';
+import { rec, state } from '../core/state';
+import { toast } from '../core/toast';
+import { enhance } from '../ai/summary';
+import { AudioDB } from '../data/audio-db';
+import { save } from '../data/save';
+import {
+  askPersist, audioExt, downloadBlob, dropAudio, mascot, noteById, pickMime, resolveSpeech, scheduleLine, slug, uid,
+} from '../legacy/app.js';
+import { syncInert } from '../overlays/focus';
+import { closeModal, confirmModal, openModal } from '../overlays/modal';
+import { autoProcess } from '../processing';
+import { render } from '../router';
+import { speechStart, speechStop } from '../transcript/speech';
+import { usesWhisper } from '../transcript/whisper';
+import { ensureLiveMic, getMic, listMics, micErrKind, micPermState, needCheck, perm, stopStream } from './devices';
+import { micProblemModal, permExplainModal } from './errors';
+import { precheckModal } from './precheck';
+import { reviewModal } from './review';
+
+/* =====================================================================
+   GHI ÂM THẬT — MediaRecorder + IndexedDB + nhận dạng giọng nói của trình duyệt
+   ===================================================================== */
+export const media: Record<string, any> = { stream: null, recorder: null, chunks: [], ctx: null, analyser: null, raf: null, sr: null, srOn: false, mime: '' };
+
+function askReplace(n, then) {
+  if (!n.audio && !n.transcript.length) { then(); return; }
+  confirmModal({ title: n.audio ? 'Ghi đè bản ghi âm cũ?' : 'Ghi âm mới?', text: n.audio ? `“${esc(n.title)}” đã có file ghi âm ${fmtTimer(n.audio.duration)}. Ghi âm mới sẽ thay file cũ và lời thoại hiện có.` : `Lời thoại hiện có (${n.transcript.length} đoạn) sẽ được thay bằng lời thoại của lần ghi mới.`, okLabel: 'Ghi âm mới', onOk() { dropAudio(n); n.transcript = []; n.tsource = null; save(); then(); } });
+}
+
+/* ---------- Cấu hình ghi âm ---------- */
+export const QUALITY = {
+  eco: { label: 'Tiết kiệm', bps: 32000, hint: 'Khoảng 14 MB mỗi giờ, đủ nghe lời nói' },
+  standard: { label: 'Chuẩn', bps: 64000, hint: 'Khoảng 28 MB mỗi giờ, nên dùng' },
+  high: { label: 'Cao', bps: 128000, hint: 'Khoảng 56 MB mỗi giờ, cho phòng ồn' },
+};
+
+/* ---------- Đếm ngược ---------- */
+function countdown(sec = 3) {
+  return new Promise(resolve => {
+    const root = document.createElement('div'); root.className = 'countdown'; root.setAttribute('role', 'dialog'); root.setAttribute('aria-modal', 'true'); root.setAttribute('aria-label', 'Sắp bắt đầu ghi');
+    root.innerHTML = `<div class="cd-box"><span class="cd-num" aria-live="assertive">${sec}</span><span class="small">Sắp bắt đầu ghi</span><button class="btn btn-sm" type="button">Huỷ</button></div>`;
+    document.body.appendChild(root); syncInert(); const btn = root.querySelector('button'); btn.focus();
+    let left = sec; let done = false;
+    const end = ok => { if (done) return; done = true; clearInterval(timer); document.removeEventListener('keydown', onKey, true); root.remove(); syncInert(); resolve(ok); };
+    const onKey = e => { if (e.key === 'Escape') { e.stopPropagation(); end(false); } };
+    document.addEventListener('keydown', onKey, true); btn.addEventListener('click', () => end(false));
+    const timer = setInterval(() => { left--; if (left <= 0) { end(true); return; } const num: any = root.querySelector('.cd-num'); num.textContent = left; num.classList.remove('is-pop'); void num.offsetWidth; num.classList.add('is-pop'); }, 1000);
+  });
+}
+
+/* ---------- Bắt đầu ghi ---------- */
+export async function recStart(noteId, opts: Record<string, any> = {}) {
+  if (rec.active) { toast('Đang ghi cuộc họp khác. Dừng ghi trước đã.', 'error'); return; }
+  const n = noteById(noteId); if (!n) return;
+  if (!opts.confirmed) { askReplace(n, () => recStart(noteId, { ...opts, confirmed: true })); return; }
+  if (opts.sample) { beginRec(n, 'sample'); return; }
+  if (!window.isSecureContext) { micProblemModal('insecure', noteId); return; }
+  if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia || !window.MediaRecorder) { micProblemModal('unsupported', noteId); return; }
+  const st = await micPermState();
+  if (st === 'denied') { micProblemModal('denied', noteId); return; }
+  if (st !== 'granted' && !opts.explained) { permExplainModal(noteId); return; }
+  rec.requesting = true; if (st !== 'granted') toast('Trình duyệt đang hỏi quyền micro. Chọn Cho phép nhé.', 'info', 3000);
+  let stream;
+  try { stream = await getMic(); }
+  catch (err) { rec.requesting = false; micPermState(); micProblemModal(micErrKind(err), noteId); return; }
+  rec.requesting = false; perm.state = 'granted'; await listMics();
+  /* Bước kiểm tra chỉ hiện lần đầu, hoặc khi micro, nguồn thu đã đổi so với lần ghi trước */
+  if (recCfg().precheck && !opts.skipCheck && needCheck()) { precheckModal(n, stream); return; }
+  stream = await ensureLiveMic(stream);
+  rec.remind = recCfg().consentAsk && !opts.fromCard;
+  startCapture(n, stream);
+}
+export async function startCapture(n, micStream) {
+  const c = recCfg(); let disp = null; let recStream = micStream;
+  media.speech = await resolveSpeech();
+  if (c.source === 'mic-tab' && navigator.mediaDevices.getDisplayMedia) {
+    toast('Chọn tab cuộc họp và bật “Chia sẻ âm thanh của tab”.', 'info', 4500);
+    try {
+      disp = await navigator.mediaDevices.getDisplayMedia({ video: true, audio: true });
+      if (!disp.getAudioTracks().length) { stopStream(disp); disp = null; toast('Tab đã chọn chưa bật chia sẻ âm thanh. Mình chỉ ghi từ micro.', 'error', 5000); }
+    } catch (e) { disp = null; toast('Bạn chưa chọn tab. Mình chỉ ghi từ micro.', 'info', 4000); }
+  }
+  if (c.countdown && !(await countdown(3))) { stopStream(micStream); stopStream(disp); toast('Đã huỷ ghi âm.', 'info', 1800); return; }
+  try {
+    const AC = window.AudioContext || (window as any).webkitAudioContext; media.ctx = new AC();
+    media.analyser = media.ctx.createAnalyser(); media.analyser.fftSize = 512;
+    const micSrc = media.ctx.createMediaStreamSource(micStream); micSrc.connect(media.analyser);
+    if (disp) {
+      const dest = media.ctx.createMediaStreamDestination(); micSrc.connect(dest);
+      const tabSrc = media.ctx.createMediaStreamSource(new MediaStream(disp.getAudioTracks())); tabSrc.connect(dest); tabSrc.connect(media.analyser);
+      recStream = dest.stream;
+      disp.getTracks().forEach(t => t.onended = () => { if (rec.active) toast('Đã ngừng chia sẻ tab. Vẫn ghi tiếp từ micro.', 'info', 4000); });
+    }
+  } catch (e) { media.ctx = null; media.analyser = null; if (disp) { stopStream(disp); disp = null; toast('Không trộn được âm thanh tab. Mình chỉ ghi từ micro.', 'error', 4000); } }
+  media.stream = micStream; media.display = disp; media.mime = pickMime(); media.chunks = []; media.dirty = false;
+  const opt: MediaRecorderOptions = { audioBitsPerSecond: QUALITY[c.quality].bps }; if (media.mime) opt.mimeType = media.mime;
+  try { media.recorder = new MediaRecorder(recStream, opt); } catch (e) { media.recorder = new MediaRecorder(recStream); }
+  media.mime = media.recorder.mimeType || media.mime || 'audio/webm';
+  media.recorder.ondataavailable = e => { if (e.data && e.data.size) { media.chunks.push(e.data); media.dirty = true; } };
+  micStream.getAudioTracks().forEach(t => t.onended = micLost);
+  media.recorder.start(1000);
+  media.lastVoice = Date.now(); rec.silenceAsked = false; rec.speaker = 'me';
+  levelLoop(); beginRec(n, 'real'); guardsOn(n);
+}
+export function beginRec(n, mode) {
+  Object.assign(rec, { noteId: n.id, active: true, paused: false, seconds: 0, lineIdx: 0, mode, speaker: 'me' });
+  rec.timer = setInterval(() => { if (rec.paused) return; rec.seconds++; $$('[data-rec-timer]').forEach(el => el.textContent = fmtTimer(rec.seconds)); recWatch(); }, 1000);
+  const sp = mode === 'real' ? media.speech : 'sample';
+  n.tsource = sp === 'local' ? 'browser-local' : sp === 'cloud' ? 'browser' : (mode === 'real' ? (usesWhisper() ? 'whisper-pending' : 'model-sample') : 'sample'); save();
+  if (sp === 'local' || sp === 'cloud') speechStart(n, sp === 'local'); else if (n.tsource !== 'whisper-pending') scheduleLine();
+  toast(mode === 'real' ? `Đã bắt đầu ghi${media.display ? ' micro và âm thanh tab' : ''}.${rec.remind ? ' Nhớ báo mọi người là đang ghi.' : ''}` : 'Đang chạy lời thoại mẫu, không tạo file ghi âm.', 'info', rec.remind ? 5000 : 3200);
+  rec.remind = false;
+  render();
+}
+
+/* ---------- Bảo vệ trong lúc ghi ---------- */
+export const PENDING_KEY = 'cu-not-pending-rec';
+async function wakeOn() { try { if ('wakeLock' in navigator && document.visibilityState === 'visible') media.wake = await navigator.wakeLock.request('screen'); } catch (e) { media.wake = null; } }
+function guardsOn(n) {
+  wakeOn();
+  clearInterval(media.persist);
+  media.persist = setInterval(() => {
+    if (!media.dirty || !media.chunks.length) return; media.dirty = false;
+    AudioDB.put('pending', new Blob(media.chunks, { type: media.mime })).then(() => {
+      if (!rec.active) { clearPending(); return; }
+      try { localStorage.setItem(PENDING_KEY, JSON.stringify({ noteId: n.id, title: n.title, mime: media.mime, seconds: rec.seconds, at: Date.now() })); } catch (e) { /* bộ nhớ đầy */ }
+    }).catch(() => {});
+  }, 5000);
+}
+function guardsOff() {
+  clearInterval(media.persist); media.persist = null;
+  if (media.wake) { media.wake.release().catch(() => {}); media.wake = null; }
+  clearPending();
+}
+export function clearPending() { localStorage.removeItem(PENDING_KEY); AudioDB.del('pending').catch(() => {}); }
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && rec.active && rec.mode === 'real') wakeOn(); });
+window.addEventListener('beforeunload', e => { if (rec.active && rec.mode === 'real') { e.preventDefault(); e.returnValue = ''; } });
+function recWatch() {
+  if (rec.mode !== 'real') return; const c = recCfg();
+  if (c.maxMin && rec.seconds >= c.maxMin * 60) { toast(`Đã ghi đủ ${c.maxMin / 60} giờ theo giới hạn trong Cài đặt. Mình dừng và lưu file.`, 'info', 6000); recStop(); return; }
+  if (c.silenceMin && !rec.silenceAsked && Date.now() - media.lastVoice > c.silenceMin * 60000) silencePrompt();
+}
+function silencePrompt() {
+  const c = recCfg(); rec.silenceAsked = true; let left = 30;
+  openModal({ title: 'Không nghe thấy tiếng nói', body: `<div class="od-row-top" style="--od-gap:16px">${mascot('sleep', 'mascot-sm')}<p>Đã ${c.silenceMin} phút không có tiếng. Cuộc họp kết thúc rồi? Mình sẽ tự dừng và lưu file sau <strong class="od-nowrap"><span id="sil-left">${left}</span> giây</strong>.</p></div>`,
+    foot: `<button class="btn" data-action="sil-keep">Vẫn đang họp</button><button class="btn btn-primary" data-action="sil-stop">${icon('stop', 'icon icon-sm')}Dừng và lưu</button>`,
+    onClose() { clearInterval(rec.silTimer); if (rec.active) { media.lastVoice = Date.now(); rec.silenceAsked = false; } } });
+  clearInterval(rec.silTimer);
+  rec.silTimer = setInterval(() => { left--; const el = $('#sil-left'); if (el) el.textContent = String(left); if (left <= 0) { clearInterval(rec.silTimer); closeModal(true); recStop(); toast('Mình đã tự dừng vì không còn tiếng nói.', 'info', 4500); } }, 1000);
+}
+export function micLost() {
+  if (!rec.active || rec.mode !== 'real') return;
+  const t = rec.seconds; recStop({ silentReview: true });
+  openModal({ title: 'Micro vừa bị ngắt', body: `<p>Micro bị rút ra hoặc bị tắt nên mình đã dừng và lưu phần đã ghi (<span class="od-nowrap">${fmtTimer(t)}</span>). Cắm lại micro rồi tạo bản ghi mới để ghi tiếp.</p>`, foot: `<button class="btn btn-primary" data-action="close-modal">Đã hiểu</button>` });
+}
+
+/* ---------- Trong lúc ghi: mức âm ---------- */
+function levelLoop() {
+  cancelAnimationFrame(media.raf);
+  if (!media.analyser) return;
+  const buf = new Uint8Array(media.analyser.fftSize);
+  const tick = () => {
+    media.analyser.getByteTimeDomainData(buf);
+    let sum = 0; for (let i = 0; i < buf.length; i++) { const v = (buf[i] - 128) / 128; sum += v * v; }
+    const lvl = rec.paused ? 0 : Math.min(1, Math.sqrt(sum / buf.length) * 4);
+    if (lvl > 0.08) media.lastVoice = Date.now();
+    $$('.lvl').forEach(m => { const bars: any = m.children; for (let i = 0; i < bars.length; i++) bars[i].style.transform = `scaleY(${Math.max(0.15, Math.min(1, lvl * [0.6, 0.9, 1, 0.85, 0.65][i % 5] + 0.12))})`; });
+    media.raf = requestAnimationFrame(tick);
+  };
+  tick();
+}
+export function recTogglePause() {
+  rec.paused = !rec.paused;
+  if (media.recorder && media.recorder.state !== 'inactive') { try { rec.paused ? media.recorder.pause() : media.recorder.resume(); } catch (e) { /* không hỗ trợ tạm dừng */ } }
+  const n = noteById(rec.noteId);
+  if (rec.paused) { speechStop(); clearTimeout(rec.lineTimer); }
+  else { media.lastVoice = Date.now(); if (n && /^browser/.test(n.tsource)) speechStart(n, n.tsource === 'browser-local'); else if (!n || n.tsource !== 'whisper-pending') scheduleLine(); }
+  toast(rec.paused ? 'Đã tạm dừng ghi.' : 'Tiếp tục ghi.', 'info', 1800); render();
+}
+
+/* ---------- Dừng ghi và lưu ---------- */
+export function recStop(opts: Record<string, any> = {}) {
+  const n = noteById(rec.noteId); const seconds = rec.seconds; const mode = rec.mode;
+  clearInterval(rec.timer); clearTimeout(rec.lineTimer); clearInterval(rec.silTimer); speechStop(); cancelAnimationFrame(media.raf);
+  Object.assign(rec, { active: false, paused: false, noteId: null, seconds: 0, lineIdx: 0, mode: null, silenceAsked: false });
+  const finish = () => {
+    if (n) { n.duration = (n.duration || 0) + Math.max(1, Math.round(seconds / 60)); save(); }
+    render();
+    if (n && mode === 'real' && n.audio) { if (opts.silentReview) return; if (state.settings.autoEnhance) autoProcess(n); else reviewModal(n); return; }
+    if (n && (n.raw.trim() || n.transcript.length) && state.settings.autoEnhance) enhance(n.id);
+    else if (mode !== 'real') toast('Đã dừng ghi.', 'info');
+  };
+  if (mode === 'real' && media.recorder && media.recorder.state !== 'inactive') {
+    const recorder = media.recorder;
+    recorder.onstop = async () => {
+      const blob = new Blob(media.chunks, { type: media.mime });
+      stopStream(media.stream); stopStream(media.display);
+      if (media.ctx) { media.ctx.close().catch(() => {}); }
+      guardsOff();
+      Object.assign(media, { stream: null, display: null, recorder: null, chunks: [], ctx: null, analyser: null });
+      if (n && blob.size) {
+        const id = uid('a');
+        try { await AudioDB.put(id, blob); n.audio = { id, mime: blob.type || 'audio/webm', size: blob.size, duration: seconds, createdAt: Date.now() }; if (!privCfg().persistAsked) askPersist(true); }
+        catch (e) { toast('Không lưu được file ghi âm vào trình duyệt. Mình tải file về máy ngay để không mất.', 'error', 5000); downloadBlob(`${slug(n.title)}-${n.date}.${audioExt(blob.type)}`, blob); }
+      }
+      finish();
+    };
+    recorder.stop();
+  } else { guardsOff(); finish(); }
+}
