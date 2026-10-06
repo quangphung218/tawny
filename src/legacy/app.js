@@ -2,189 +2,26 @@
    Cú Nốt — prototype ghi chú cuộc họp bằng AI (mô phỏng, không backend)
    Cấu trúc: DATA (dữ liệu mẫu) → STATE (lưu localStorage) → UI helpers → Router → Screens → Flows
    ===================================================================== */
-(function () {
-'use strict';
-
-/* ---------- Thời gian demo cố định để trạng thái cuộc họp nhất quán ---------- */
-const DEMO_NOW = new Date('2026-10-02T13:45:00');
-const TODAY = '2026-10-02';
-const YESTERDAY = '2026-10-01';
-
-const PEOPLE = {
-  me:     { name: 'Tuấn Anh',   short: 'TA', color: '#F3C14B', role: 'Product Manager' },
-  minh:   { name: 'Văn Minh',   short: 'VM', color: '#E9EFF9', role: 'Tech Lead' },
-  thu:    { name: 'Minh Thu',   short: 'MT', color: '#F8E6EF', role: 'Designer' },
-  quan:   { name: 'Anh Quân',   short: 'AQ', color: '#EFE8F5', role: 'Backend' },
-  hung:   { name: 'Việt Hùng',  short: 'VH', color: '#FAE3D4', role: 'Sales Lead' },
-  ha:     { name: 'Thu Hà',     short: 'TH', color: '#FAEDC8', role: 'QA' },
-  lananh: { name: 'Lan Anh',    short: 'LA', color: '#ECE5F2', role: 'Ứng viên Frontend' },
-  binh:   { name: 'Chị Bình',   short: 'CB', color: '#E9EFF9', role: 'Công ty Bình Minh' },
-  vinatech:{ name: 'Anh Dũng',  short: 'AD', color: '#FAE3D4', role: 'VinaTech' },
-};
-
-const FOLDERS = [
-  { id: 'san-pham', name: 'Sản phẩm', color: '#DCCBEE' },
-  { id: 'tuyen-dung', name: 'Tuyển dụng', color: '#F9D3BE' },
-  { id: 'khach-hang', name: 'Khách hàng', color: '#CFE0F6' },
-  { id: 'ca-nhan', name: 'Cá nhân', color: '#F6CFE0' },
-];
-
-const TEMPLATES = [
-  { id: 'standup', name: 'Standup hằng ngày', desc: 'Nhanh gọn cho họp đầu ngày', sections: ['Hôm qua đã làm', 'Hôm nay sẽ làm', 'Vướng mắc'], builtin: true },
-  { id: 'one-on-one', name: 'Họp 1:1', desc: 'Theo dõi và hỗ trợ từng thành viên', sections: ['Tình hình chung', 'Khó khăn', 'Mục tiêu tuần tới', 'Phản hồi hai chiều'], builtin: true },
-  { id: 'interview', name: 'Phỏng vấn', desc: 'Đánh giá ứng viên có cấu trúc', sections: ['Kinh nghiệm nổi bật', 'Kỹ năng chuyên môn', 'Văn hoá và thái độ', 'Câu hỏi của ứng viên', 'Đánh giá chung'], builtin: true },
-  { id: 'sales', name: 'Gọi bán hàng', desc: 'Nắm nhu cầu và bước tiếp theo', sections: ['Bối cảnh khách hàng', 'Nhu cầu và nỗi đau', 'Phản đối', 'Ngân sách và thời gian', 'Bước tiếp theo'], builtin: true },
-  { id: 'brainstorm', name: 'Brainstorm', desc: 'Gom ý tưởng rồi chọn lọc', sections: ['Vấn đề cần giải', 'Ý tưởng', 'Ý tưởng được chọn', 'Việc cần làm'], builtin: true },
-  { id: 'general', name: 'Tổng quát', desc: 'Dùng cho mọi loại cuộc họp', sections: ['Nội dung chính', 'Quyết định', 'Việc cần làm'], builtin: true },
-];
-
-function makeNotes() {
-  return [
-    {
-      id: 'n-standup-0210', title: 'Standup nhóm sản phẩm', date: TODAY, start: '09:00', end: '09:15', calendar: true,
-      attendees: ['me', 'minh', 'thu', 'quan'], folder: 'san-pham', tags: ['standup'], template: 'standup', duration: 14,
-      raw: 'Hôm qua đã làm\n- Minh: xong API xuất file\n- Thu: mock màn chia sẻ\n- Quân: fix lỗi đồng bộ lịch\n\nHôm nay sẽ làm\n- Review PR xuất file\n- Chốt flow chia sẻ với Thu\n\nVướng mắc\n- Máy test của Hà bị lỗi mic',
-      transcript: [
-        ['minh', 'Hôm qua mình đã xong phần API xuất file Markdown, hôm nay sẽ gửi PR để mọi người review.'],
-        ['thu', 'Mình đã mock xong màn chia sẻ ghi chú, có hai phương án, chiều nay muốn chốt với Tuấn Anh.'],
-        ['quan', 'Lỗi đồng bộ lịch Google đã fix, đang chạy thử trên máy của Hà.'],
-        ['me', 'Ok, vậy chiều nay 15h mình với Thu chốt flow chia sẻ nhé. Vấn đề mic máy test của Hà thì Quân hỗ trợ giúp.'],
-        ['quan', 'Được, mình sẽ xem ngay sau standup.'],
-      ],
-      enhanced: {
-        summary: 'Standup 14 phút với bốn người. Nhóm đã hoàn thành API xuất file Markdown và sửa lỗi đồng bộ lịch Google. Việc còn lại trong ngày là review PR và chốt flow chia sẻ ghi chú với Thu vào 15h.',
-        points: ['API xuất file Markdown đã xong, chờ review PR', 'Màn chia sẻ ghi chú có hai phương án mock', 'Lỗi đồng bộ lịch Google đã được xử lý, đang test trên máy Hà'],
-        decisions: ['Chốt flow chia sẻ ghi chú lúc 15h hôm nay giữa Tuấn Anh và Thu'],
-        actions: [
-          { text: 'Review PR xuất file Markdown', owner: 'me', done: false },
-          { text: 'Hỗ trợ Hà sửa lỗi mic trên máy test', owner: 'quan', done: true },
-          { text: 'Chuẩn bị hai phương án màn chia sẻ để chốt lúc 15h', owner: 'thu', done: false },
-        ],
-        questions: ['Có cần hỗ trợ xuất PDF ngay trong sprint này không?'],
-      },
-    },
-    {
-      id: 'n-1on1-minh', title: '1:1 với Minh', date: TODAY, start: '10:30', end: '11:00', calendar: true,
-      attendees: ['me', 'minh'], folder: 'san-pham', tags: ['1:1'], template: 'one-on-one', duration: 27,
-      raw: 'Tình hình chung\n- Minh thấy workload ổn, hơi nhiều họp\n\nKhó khăn\n- Muốn có thêm 1 backend cho tính năng transcript\n\nMục tiêu tuần tới\n- Hoàn thành pipeline transcript tiếng Việt\n\nPhản hồi hai chiều\n- Minh góp ý: nên gộp standup với sync thiết kế',
-      transcript: [
-        ['me', 'Dạo này Minh thấy khối lượng công việc thế nào?'],
-        ['minh', 'Ổn, nhưng tuần này hơi nhiều cuộc họp, mình mất khoảng hai tiếng mỗi ngày.'],
-        ['me', 'Mình sẽ xem lại lịch. Pipeline transcript tiếng Việt thì sao?'],
-        ['minh', 'Cần thêm một bạn backend nữa mới kịp tuần sau. Hiện Quân đang bận phần đồng bộ lịch.'],
-        ['me', 'Ok, mình sẽ hỏi Hùng xem có thể mượn người bên sales-eng không.'],
-        ['minh', 'À, mình nghĩ nên gộp standup với buổi sync thiết kế để đỡ họp.'],
-      ],
-      enhanced: null,
-    },
-    {
-      id: 'n-interview-lananh', title: 'Phỏng vấn Frontend – Lan Anh', date: TODAY, start: '14:00', end: '15:00', calendar: true,
-      attendees: ['me', 'thu', 'lananh'], folder: 'tuyen-dung', tags: ['phỏng vấn'], template: 'interview', duration: 0,
-      raw: '', transcript: [], enhanced: null,
-      script: [
-        ['me', 'Chào Lan Anh, cảm ơn bạn đã dành thời gian. Bạn giới thiệu ngắn về bản thân nhé.'],
-        ['lananh', 'Em chào anh chị. Em có ba năm làm frontend, chủ yếu React và TypeScript, gần nhất làm ở một công ty fintech.'],
-        ['thu', 'Dự án nào bạn tự hào nhất?'],
-        ['lananh', 'Em từng dẫn dắt việc chuyển dashboard từ class component sang hooks, giảm 40% thời gian tải trang.'],
-        ['me', 'Bạn xử lý thế nào khi designer đưa thiết kế khó implement?'],
-        ['lananh', 'Em thường ngồi lại với designer để tìm phương án gần nhất, kèm bản demo nhanh để cả hai cùng thấy.'],
-        ['thu', 'Bạn có quen với hệ thống design token không?'],
-        ['lananh', 'Có ạ, bên em dùng Style Dictionary để sinh token cho web và mobile.'],
-        ['me', 'Bạn có câu hỏi gì cho bọn mình không?'],
-        ['lananh', 'Em muốn biết lộ trình sản phẩm sáu tháng tới và cách nhóm review code ạ.'],
-      ],
-    },
-    {
-      id: 'n-sales-binhminh', title: 'Gọi bán hàng – Công ty Bình Minh', date: TODAY, start: '16:00', end: '16:45', calendar: true,
-      attendees: ['me', 'hung', 'binh'], folder: 'khach-hang', tags: ['sales'], template: 'sales', duration: 0,
-      raw: '', transcript: [], enhanced: null,
-      script: [
-        ['hung', 'Chào chị Bình, hôm nay bọn em muốn nghe thêm về cách đội chị đang ghi chú cuộc họp.'],
-        ['binh', 'Hiện bên chị có 40 người, họp khách hàng mỗi ngày nhưng ghi chú rải rác trong Zalo và Excel.'],
-        ['me', 'Khó khăn lớn nhất của chị là gì ạ?'],
-        ['binh', 'Việc cần làm sau họp hay bị rơi rớt, và nhân viên mới không biết lịch sử khách hàng.'],
-        ['hung', 'Bên em có thể chia sẻ ghi chú theo nhóm và tự động gom việc cần làm.'],
-        ['binh', 'Chị cần triển khai trước cuối tháng 11, ngân sách khoảng 60 triệu một năm.'],
-        ['me', 'Bọn em sẽ gửi bản demo cho nhóm chị dùng thử một tuần nhé.'],
-      ],
-    },
-    {
-      id: 'n-retro', title: 'Sprint retro 18', date: '2026-09-29', start: '15:00', end: '16:00', calendar: true,
-      attendees: ['me', 'minh', 'thu', 'quan', 'ha'], folder: 'san-pham', tags: ['retro'], template: 'general', duration: 55,
-      raw: 'Nội dung chính\n- Sprint 18 hoàn thành 9/11 story\n- Lỗi mic trên Windows phát hiện muộn\n\nQuyết định\n- Thêm bước test âm thanh vào checklist release\n\nViệc cần làm\n- Hà viết checklist test âm thanh',
-      transcript: [['minh', 'Sprint này mình xong 9 trên 11 story.'], ['ha', 'Lỗi mic trên Windows phát hiện hơi muộn, nên có bước test riêng.'], ['me', 'Đồng ý, mình thêm vào checklist release nhé.']],
-      enhanced: {
-        summary: 'Sprint 18 hoàn thành 9 trên 11 story. Nhóm thống nhất bổ sung bước kiểm tra âm thanh vào checklist release sau sự cố mic trên Windows.',
-        points: ['9/11 story hoàn thành, 2 story chuyển sang sprint 19', 'Lỗi mic Windows phát hiện muộn do thiếu bước test'],
-        decisions: ['Thêm bước test âm thanh vào checklist release'],
-        actions: [{ text: 'Viết checklist test âm thanh cho Windows và macOS', owner: 'ha', done: true }, { text: 'Chuyển 2 story còn lại sang sprint 19', owner: 'minh', done: true }],
-        questions: [],
-      },
-    },
-    {
-      id: 'n-kickoff', title: 'Kickoff dự án Sao Mai', date: '2026-09-26', start: '10:00', end: '11:30', calendar: true,
-      attendees: ['me', 'minh', 'thu', 'hung'], folder: 'san-pham', tags: ['kickoff'], template: 'general', duration: 82,
-      raw: 'Nội dung chính\n- Mục tiêu: bản dùng thử cho 3 khách hàng đầu tiên trước 15/11\n- Phạm vi: ghi âm, transcript, tóm tắt cuộc họp, chia sẻ\n\nQuyết định\n- Ưu tiên macOS trước, Windows sau\n\nViệc cần làm\n- Thu: wireframe toàn bộ luồng\n- Minh: kiến trúc pipeline âm thanh',
-      transcript: [['me', 'Mục tiêu của Sao Mai là có bản dùng thử cho ba khách hàng đầu tiên trước 15 tháng 11.'], ['hung', 'Ba khách hàng đó mình đã có danh sách, Bình Minh là một.'], ['minh', 'Mình đề xuất làm macOS trước vì pipeline âm thanh ổn định hơn.']],
-      enhanced: {
-        summary: 'Buổi kickoff xác định mục tiêu dự án Sao Mai: bản dùng thử cho ba khách hàng đầu tiên trước 15/11, phạm vi gồm ghi âm, transcript, tóm tắt cuộc họp và chia sẻ. Nhóm ưu tiên macOS trước.',
-        points: ['Mốc 15/11 cho bản dùng thử', 'Phạm vi 4 tính năng cốt lõi', 'Hùng đã có danh sách ba khách hàng'],
-        decisions: ['Ưu tiên macOS trước, Windows sau'],
-        actions: [{ text: 'Wireframe toàn bộ luồng chính', owner: 'thu', done: true }, { text: 'Thiết kế kiến trúc pipeline âm thanh', owner: 'minh', done: true }, { text: 'Xác nhận lịch demo với ba khách hàng', owner: 'hung', done: false }],
-        questions: ['Có cần hỗ trợ tiếng Anh ngay trong bản dùng thử không?'],
-      },
-    },
-    {
-      id: 'n-vinatech', title: 'Họp với khách hàng VinaTech', date: '2026-09-24', start: '14:00', end: '14:40', calendar: true,
-      attendees: ['me', 'hung', 'vinatech'], folder: 'khach-hang', tags: ['sales', 'demo'], template: 'sales', duration: 38,
-      raw: 'Bối cảnh khách hàng\n- 120 nhân sự, nhiều họp với đối tác nước ngoài\n\nNhu cầu và nỗi đau\n- Cần transcript song ngữ Việt Anh\n\nBước tiếp theo\n- Gửi báo giá gói nhóm',
-      transcript: [['vinatech', 'Bên mình họp với đối tác Nhật và Mỹ nhiều nên cần transcript song ngữ.'], ['hung', 'Hiện tại bọn em hỗ trợ tiếng Việt và tiếng Anh, có thể chuyển đổi tự động.']],
-      enhanced: {
-        summary: 'VinaTech có 120 nhân sự và họp nhiều với đối tác nước ngoài, nhu cầu chính là transcript song ngữ Việt Anh. Bước tiếp theo là gửi báo giá gói nhóm.',
-        points: ['Khách cần transcript song ngữ', 'Quy mô 120 nhân sự'],
-        decisions: [],
-        actions: [{ text: 'Gửi báo giá gói nhóm cho VinaTech', owner: 'hung', done: false }],
-        questions: ['Có cần hỗ trợ tiếng Nhật trong năm nay không?'],
-      },
-    },
-    {
-      id: 'n-brainstorm', title: 'Brainstorm tính năng hỏi đáp', date: '2026-09-22', start: '16:00', end: '17:00', calendar: false,
-      attendees: ['me', 'thu', 'minh'], folder: 'san-pham', tags: ['ý tưởng'], template: 'brainstorm', duration: 48,
-      raw: 'Vấn đề cần giải\n- Người dùng khó tìm lại thông tin trong ghi chú dài\n\nÝ tưởng\n- Hỏi đáp tự nhiên với cuộc họp\n- Gợi ý câu hỏi sẵn\n- Tìm kiếm theo người nói\n\nÝ tưởng được chọn\n- Hỏi đáp kèm gợi ý sẵn',
-      transcript: [['thu', 'Mình thấy người dùng hay hỏi: ai nhận việc gì, deadline khi nào.'], ['minh', 'Vậy mình làm gợi ý sẵn cho mấy câu đó.']],
-      enhanced: null,
-    },
-    {
-      id: 'n-canhan', title: 'Ghi chú ý tưởng cuối tuần', date: '2026-09-27', start: '', end: '', calendar: false,
-      attendees: ['me'], folder: 'ca-nhan', tags: ['ý tưởng'], template: 'general', duration: 0,
-      raw: '- Linh vật bát granola cho app\n- Màu xanh lá làm màu chính\n- Thử font tròn cho tiêu đề',
-      transcript: [], enhanced: null,
-    },
-  ];
-}
-
-const DEFAULT_SETTINGS = {
-  name: 'Tuấn Anh', language: 'vi', mic: 'built-in', systemAudio: true, autoEnhance: true, autoV2: true, defaultTemplate: 'general',
-  calendars: { google: true, outlook: false }, integrations: { slack: true, notion: false, email: true }, onboarded: false, theme: 'system',
-};
-
-/* ---------- STATE ---------- */
-const STORE_KEY = 'hat-ghi-chu-proto-v1';
-let state = load();
-function load() {
-  try {
-    const raw = localStorage.getItem(STORE_KEY);
-    if (raw) { const s = JSON.parse(raw); if (s && s.notes && s.templates) return s; }
-  } catch (e) { /* bỏ qua dữ liệu hỏng */ }
-  return fresh();
-}
-function fresh() { return { notes: makeNotes(), templates: TEMPLATES.map(t => ({ ...t, sections: [...t.sections] })), settings: { ...DEFAULT_SETTINGS, calendars: { ...DEFAULT_SETTINGS.calendars }, integrations: { ...DEFAULT_SETTINGS.integrations } } }; }
-if (!state.settings.theme) state.settings.theme = 'system';
-function save() { try { localStorage.setItem(STORE_KEY, JSON.stringify(state)); } catch (e) { /* bộ nhớ đầy */ } }
-
-/* ---------- Trạng thái ghi âm (toàn cục, giữ khi chuyển màn) ---------- */
-const rec = { noteId: null, active: false, paused: false, seconds: 0, lineIdx: 0, timer: null, lineTimer: null };
-let ui = { noteTab: 'mine', chatOpen: false, searchQuery: '', notesFilter: 'all', notesFolder: 'all', scroll: {}, editorPane: 'notes', tasksStatus: 'open' };
+import { aiCfg, DEFAULT_PROMPT, LLM_PROVIDERS, STT_PROVIDERS } from '../config/ai';
+import { detectCfg } from '../config/detect';
+import { isCloud, privCfg } from '../config/privacy';
+import { DEFAULT_CONSENT, recCfg } from '../config/recording';
+import { announce } from '../core/announce';
+import { $, $$, esc, icon, IS_MAC, MOD_LABEL } from '../core/dom';
+import { fmtBytes, fmtDate, fmtTimer, pad } from '../core/format';
+import { rec, replaceState, state, ui } from '../core/state';
+import { toast } from '../core/toast';
+import { AudioDB } from '../data/audio-db';
+import { DEMO_NOW, TODAY, YESTERDAY } from '../data/demo-time';
+import { FOLDERS, PEOPLE } from '../data/sample';
+import { save } from '../data/save';
+import { fresh, STORE_KEY } from '../data/store';
+import { closeDrawer, openDrawer } from '../overlays/drawer';
+import '../overlays/fields';
+import { focusables, focusBack, overlayState, syncInert } from '../overlays/focus';
+import { closeModal, confirmModal, openModal } from '../overlays/modal';
+import { closePalette, openPalette, pal, paletteItems, renderPaletteList, runPalette } from '../overlays/palette';
+import { go, render, route } from '../router';
 
 /* ---------- THEME (sáng / tối / theo hệ thống) ---------- */
 const darkMQ = window.matchMedia('(prefers-color-scheme: dark)');
@@ -195,13 +32,6 @@ if (darkMQ.addEventListener) darkMQ.addEventListener('change', () => { if (state
 applyTheme();
 
 /* ---------- HELPERS ---------- */
-const $ = (s, r = document) => r.querySelector(s);
-const $$ = (s, r = document) => Array.from(r.querySelectorAll(s));
-/* Phím bổ trợ: macOS dùng ⌘, máy khác dùng Ctrl. Trên macOS không nhận Ctrl + chữ, vì Ctrl+K, Ctrl+J… là phím sửa chữ của hệ điều hành trong ô nhập */
-const IS_MAC = /Mac|iPhone|iPad|iPod/.test(navigator.platform || '');
-const MOD_LABEL = IS_MAC ? '⌘' : 'Ctrl';
-function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])); }
-function icon(name, cls = 'icon') { return `<svg class="${cls}" aria-hidden="true"><use href="#i-${name}"/></svg>`; }
 function mascot(mode = 'idle', cls = '') { const t = $('#tpl-mascot').content.firstElementChild.cloneNode(true); t.classList.add('mascot--' + mode); if (cls) t.classList.add(cls); return t.outerHTML; }
 function avatar(id, size = '') { const p = PEOPLE[id] || { short: '?', color: '#ECE5F2', name: id }; return `<span class="avatar ${size}" style="background:${p.color}" title="${esc(p.name)}" aria-label="${esc(p.name)}">${esc(p.short)}</span>`; }
 function avatars(ids, max = 4) { const list = ids.slice(0, max).map(id => avatar(id)).join(''); const more = ids.length > max ? `<span class="avatar" style="background:#EAE5F1">+${ids.length - max}</span>` : ''; return `<span class="avatar-stack">${list}${more}</span>`; }
@@ -210,11 +40,7 @@ function folderOf(id) { return FOLDERS.find(f => f.id === id); }
 function templateOf(id) { return state.templates.find(t => t.id === id); }
 function noteById(id) { return state.notes.find(n => n.id === id); }
 function uid(prefix) { return prefix + '-' + Math.random().toString(36).slice(2, 8); }
-function pad(n) { return String(n).padStart(2, '0'); }
-function fmtTimer(s) { return pad(Math.floor(s / 60)) + ':' + pad(s % 60); }
 function minutesOf(t) { if (!t) return 0; const [h, m] = t.split(':').map(Number); return h * 60 + m; }
-const WEEKDAYS = ['Chủ Nhật', 'Thứ Hai', 'Thứ Ba', 'Thứ Tư', 'Thứ Năm', 'Thứ Sáu', 'Thứ Bảy'];
-function fmtDate(iso, withWeekday = true) { const d = new Date(iso + 'T00:00:00'); const s = `${d.getDate()}/${d.getMonth() + 1}`; return withWeekday ? `${WEEKDAYS[d.getDay()]}, ${s}` : s; }
 function dateGroup(iso) {
   if (iso === TODAY) return 'Hôm nay'; if (iso === YESTERDAY) return 'Hôm qua';
   const diff = (new Date(TODAY) - new Date(iso)) / 86400000;
@@ -237,165 +63,6 @@ function sortedNotes() { return [...state.notes].sort((a, b) => (b.date + (b.sta
 function allActions() { const out = []; sortedNotes().forEach(n => (n.enhanced ? n.enhanced.actions : []).forEach((a, i) => out.push({ note: n, action: a, index: i }))); return out; }
 function openActions() { return allActions().filter(x => !x.action.done); }
 function greeting() { const h = DEMO_NOW.getHours(); return h < 11 ? 'Chào buổi sáng' : h < 14 ? 'Chào buổi trưa' : h < 18 ? 'Chào buổi chiều' : 'Chào buổi tối'; }
-
-/* ---------- TOAST ---------- */
-function toast(msg, type = 'success', ms = 3200, undo) {
-  const root = $('#toast-root'); const el = document.createElement('div');
-  el.className = 'toast toast-' + type; el.setAttribute('role', 'status');
-  const ic = type === 'success' ? 'check' : type === 'error' ? 'alert' : 'info';
-  el.innerHTML = `${icon(ic)}<span>${msg}</span>${undo ? `<button class="btn btn-sm" type="button" data-toast-undo aria-keyshortcuts="${IS_MAC ? 'Meta+Z' : 'Control+Z'}" title="Hoàn tác (${IS_MAC ? '⌘' : 'Ctrl'} Z)">${icon('undo', 'icon icon-sm')}Hoàn tác</button><button class="btn btn-icon btn-sm btn-ghost" type="button" data-toast-close aria-label="Đóng thông báo">${icon('x', 'icon icon-sm')}</button>` : ''}`; root.appendChild(el);
-  const leave = () => { if (!el.isConnected) return; el.classList.add('is-leaving'); setTimeout(() => el.remove(), 160); };
-  if (undo) {
-    el.dataset.undo = '1';
-    el.querySelector('[data-toast-undo]').addEventListener('click', () => { el.remove(); undo(); });
-    el.querySelector('[data-toast-close]').addEventListener('click', () => { const hadFocus = el.contains(document.activeElement); leave(); if (hadFocus) focusBack(null); });
-  }
-  if (!undo) { setTimeout(leave, ms); return; }
-  /* Thông báo có Hoàn tác: hiện UNDO_TOAST_MS, tạm dừng đếm khi chuột đang nằm trên hoặc focus đang ở trong thông báo */
-  let left = UNDO_TOAST_MS, started = Date.now(), timer = setTimeout(leave, left);
-  const pause = () => { if (!timer) return; clearTimeout(timer); timer = null; left -= Date.now() - started; };
-  const resume = () => { if (timer || !el.isConnected || el.matches(':hover') || el.contains(document.activeElement)) return; started = Date.now(); timer = setTimeout(leave, Math.max(left, 1500)); };
-  el.addEventListener('mouseenter', pause); el.addEventListener('focusin', pause);
-  el.addEventListener('mouseleave', resume); el.addEventListener('focusout', () => setTimeout(resume, 0));
-}
-const UNDO_TOAST_MS = 10000;
-
-/* ---------- TRÌNH ĐỌC MÀN HÌNH: vùng thông báo + nối ô nhập với gợi ý và lỗi ---------- */
-let srTimer = null;
-function announce(msg) {
-  const r = $('#sr-live'); if (!r) return;
-  r.textContent = ''; clearTimeout(srTimer); srTimer = setTimeout(() => { r.textContent = msg; }, 40);
-}
-let fieldSeq = 0;
-function wireField(field) {
-  const ctl = field.querySelector('input, select, textarea, [contenteditable="true"]'); if (!ctl) return;
-  if (!ctl.id) ctl.id = 'fld-' + (++fieldSeq);
-  const hint = field.querySelector(':scope > .hint'); const err = field.querySelector(':scope > .error, :scope .error');
-  const ids = [];
-  if (hint) { if (!hint.id) hint.id = ctl.id + '-hint'; ids.push(hint.id); }
-  if (err) { if (!err.id) err.id = ctl.id + '-err'; ids.push(err.id); }
-  if (ids.length) ctl.setAttribute('aria-describedby', ids.join(' '));
-  if (field.querySelector('label .req')) ctl.setAttribute('aria-required', 'true');
-  syncField(field, true);
-}
-function syncField(field, quiet) {
-  const ctl = field.querySelector('input, select, textarea, [contenteditable="true"]'); if (!ctl) return;
-  const on = field.classList.contains('has-error');
-  ctl.setAttribute('aria-invalid', on ? 'true' : 'false');
-  const was = field.dataset.errOn === '1'; field.dataset.errOn = on ? '1' : '0';
-  if (on && !was && !quiet) { const err = field.querySelector('.error'); if (err) announce((err.textContent || '').trim()); }
-}
-new MutationObserver(muts => {
-  muts.forEach(m => {
-    if (m.type === 'attributes') { if (m.target.classList && m.target.classList.contains('field')) syncField(m.target); return; }
-    m.addedNodes.forEach(n => { if (n.nodeType !== 1) return; if (n.classList.contains('field')) wireField(n); $$('.field', n).forEach(wireField); });
-  });
-}).observe(document.documentElement, { subtree: true, childList: true, attributes: true, attributeFilter: ['class'] });
-
-/* ---------- MODAL ---------- */
-let lastFocus = null;
-let modalOnClose = null;
-/* Lớp phủ (hộp thoại, bảng lệnh, menu kéo, đếm ngược): phần nền bị khoá bằng inert,
-   phím Tab chỉ chạy vòng trong lớp phủ trên cùng, đóng thì trả focus về nút đã mở. */
-const INERT_ROOTS = ['#app', '#bottom-nav', '#recbar-root', '#onboard-root', '#detect-root'];
-function overlayState() {
-  const m = $('#modal-root').firstElementChild;
-  return { modal: !!(m && !m.classList.contains('is-leaving')), pal: !!$('#palette-root').firstElementChild, drawer: $('#drawer-root').classList.contains('is-open'), cd: !!document.querySelector('.countdown') };
-}
-function syncInert() {
-  const o = overlayState(); const any = o.modal || o.pal || o.drawer || o.cd;
-  INERT_ROOTS.forEach(sel => { const el = $(sel); if (el) el.toggleAttribute('inert', any); });
-  $('#drawer-root').toggleAttribute('inert', o.drawer && (o.modal || o.pal || o.cd));
-  $('#modal-root').toggleAttribute('inert', o.modal && (o.pal || o.cd));
-}
-function focusables(root) {
-  return $$('a[href], button, input, select, textarea, [tabindex], [contenteditable="true"]', root)
-    .filter(el => !el.disabled && el.getAttribute('tabindex') !== '-1' && !el.closest('[hidden], [inert]') && el.getClientRects().length);
-}
-function focusBack(el) {
-  if (el && el.isConnected && el.focus && !el.closest('[inert]')) { el.focus({ preventScroll: true }); return; }
-  const v = $('#view'); if (v && !v.closest('[inert]')) v.focus({ preventScroll: true });
-}
-document.addEventListener('keydown', e => {
-  if (e.key !== 'Tab') return;
-  const o = overlayState(); if (o.pal) return; // bảng lệnh tự giữ focus trong ô tìm
-  const top = o.cd ? document.querySelector('.countdown') : o.modal ? $('#modal-root') : o.drawer ? $('#drawer') : null;
-  if (!top) return;
-  const list = focusables(top); if (!list.length) { e.preventDefault(); return; }
-  const i = list.indexOf(document.activeElement); let next = null;
-  if (e.shiftKey) { if (i <= 0) next = list[list.length - 1]; }
-  else if (i === -1 || i === list.length - 1) next = list[0];
-  if (next) { e.preventDefault(); next.focus(); }
-}, true);
-function openModal({ title, body, foot = '', size = '', onOpen, onClose, describe = false }) {
-  closeModal(true);
-  modalOnClose = onClose || null;
-  lastFocus = document.activeElement;
-  const root = $('#modal-root');
-  root.innerHTML = `<div class="scrim" data-scrim>
-    <div class="modal ${size}" role="dialog" aria-modal="true" aria-labelledby="modal-title"${describe ? ' aria-describedby="modal-desc"' : ''}>
-      <div class="modal-head"><h2 id="modal-title">${title}</h2><button class="btn btn-icon btn-ghost" data-action="close-modal" aria-label="Đóng">${icon('x')}</button></div>
-      <div class="modal-body" id="modal-desc">${body}</div>
-      ${foot ? `<div class="modal-foot">${foot}</div>` : ''}
-    </div></div>`;
-  document.body.style.overflow = 'hidden';
-  syncInert();
-  const first = root.querySelector('input, textarea, select, button:not([data-action="close-modal"])') || root.querySelector('button');
-  if (first) first.focus();
-  if (onOpen) onOpen(root);
-}
-function closeModal(immediate) {
-  const root = $('#modal-root'); const scrim = root.firstElementChild; if (!scrim) return;
-  if (modalOnClose) { const f = modalOnClose; modalOnClose = null; f(); }
-  document.body.style.overflow = '';
-  if (immediate) root.innerHTML = ''; else { scrim.classList.add('is-leaving'); setTimeout(() => { root.innerHTML = ''; }, 150); }
-  syncInert();
-  const back = lastFocus; lastFocus = null; focusBack(back);
-}
-function confirmModal({ title, text, okLabel = 'Xác nhận', danger = false, onOk }) {
-  openModal({ title, describe: true, body: `<p>${text}</p>`, foot: `<button class="btn" data-action="close-modal">Huỷ</button><button class="btn ${danger ? 'btn-danger' : 'btn-primary'}" data-action="confirm-ok">${okLabel}</button>`,
-    onOpen(root) { root.querySelector('[data-action="confirm-ok"]').addEventListener('click', () => { closeModal(); onOk(); }); } });
-}
-
-/* ---------- ROUTER ---------- */
-function route() { const h = location.hash.replace(/^#\/?/, '') || 'home'; const [name, ...rest] = h.split('#')[0].split('/'); return { name, arg: rest.join('/') }; }
-function go(path) { location.hash = '#/' + path; }
-function render() {
-  if (!state.settings.onboarded) { renderOnboarding(); return; }
-  $('#onboard-root').innerHTML = ''; $('#app').classList.remove('hidden'); $('#bottom-nav').classList.remove('hidden');
-  const r = route(); const view = $('#view');
-  const focusWas = focusKey(document.activeElement);
-  if (ui.current) ui.scroll[ui.current] = scrollPos();
-  renderSidebar();
-  renderBottomNav(); renderRecbar(); detectCheck(); renderDetect();
-  const screens = { home: renderHome, notes: renderNotes, note: renderEditor, new: createNote, tasks: renderTasks, recordings: renderRecordings, ai: renderAI, templates: renderTemplates, settings: renderSettings };
-  const fn = screens[r.name] || renderHome;
-  const html = fn(r.arg);
-  if (html === undefined) return; // chuyển hướng
-  view.innerHTML = html; ui.current = location.hash;
-  scrollSet(ui.scroll[location.hash] || 0);
-  afterRender(r);
-  restoreFocus(focusWas);
-}
-window.addEventListener('hashchange', render);
-/* Giữ focus qua mỗi lần vẽ lại màn: control đang focus được nhận lại bằng id hoặc bộ data-attribute của nó.
-   Không tìm thấy thì focus vào vùng nội dung, để phím Tab tiếp theo bắt đầu từ đầu màn chứ không nhảy về thanh bên. */
-const FOCUS_ATTRS = ['data-action', 'data-value', 'data-note', 'data-tag', 'data-index', 'data-dir', 'data-id', 'data-t', 'data-key', 'data-folder', 'data-slot', 'data-field', 'href', 'name'];
-function focusKey(el) {
-  if (!el || el === document.body || !el.closest('#view, #sidebar, #bottom-nav')) return null;
-  if (el.id) return '#' + CSS.escape(el.id);
-  const attrs = FOCUS_ATTRS.filter(a => el.hasAttribute(a));
-  if (!attrs.length) return null;
-  return el.tagName.toLowerCase() + attrs.map(a => `[${a}="${CSS.escape(el.getAttribute(a))}"]`).join('');
-}
-function restoreFocus(key) {
-  const ae = document.activeElement;
-  if (ae && ae !== document.body && ae.isConnected) return; // một chỗ khác đã đặt focus có chủ đích
-  let el = null;
-  if (key) { try { el = document.querySelector(key); } catch (e) { el = null; } }
-  if (el && el.getClientRects().length) { el.focus({ preventScroll: true }); return; }
-  const view = $('#view'); if (view) view.focus({ preventScroll: true });
-}
 
 /* =====================================================================
    SIDEBAR + DRAWER
@@ -470,9 +137,6 @@ function renderRecbar() {
 }
 function renderSidebar() { $('#sidebar').innerHTML = sidebarHtml(); mountMascots($('#sidebar')); if ($('#drawer-root').classList.contains('is-open')) { $('#drawer').innerHTML = sidebarHtml(); mountMascots($('#drawer')); } mountMascots($('.topbar')); }
 function mountMascots(root) { $$('.mascot-slot', root).forEach(s => { s.innerHTML = mascot(s.dataset.mascot || 'idle'); }); }
-let drawerFocus = null;
-function openDrawer() { const d = $('#drawer-root'); drawerFocus = document.activeElement; d.classList.add('is-open'); d.setAttribute('aria-hidden', 'false'); $('#drawer').innerHTML = sidebarHtml(); mountMascots($('#drawer')); syncInert(); const f = $('#drawer a, #drawer button'); if (f) f.focus(); }
-function closeDrawer() { const d = $('#drawer-root'); if (!d.classList.contains('is-open')) return; d.classList.remove('is-open'); d.setAttribute('aria-hidden', 'true'); syncInert(); const back = drawerFocus; drawerFocus = null; focusBack(back); }
 
 /* =====================================================================
    ONBOARDING
@@ -722,51 +386,6 @@ function renderTasks() {
       : `<div class="empty">${mascot(ui.tasksStatus === 'open' ? 'done' : 'sleep')}<h3>${emptyText[0]}</h3><p>${emptyText[1]}</p>${ui.tasksStatus !== 'all' ? `<button class="btn" data-action="tasks-status" data-value="all">Xem tất cả việc</button>` : `<a class="btn btn-primary" href="#/notes">Mở ghi chú</a>`}</div>`}
   </section>`;
 }
-
-/* =====================================================================
-   COMMAND PALETTE — Ctrl/⌘ + K
-   ===================================================================== */
-const pal = { q: '', idx: 0, items: [], focus: null };
-function paletteItems(q) {
-  const ql = q.trim().toLowerCase(); const dark = resolvedTheme() === 'dark';
-  const notes = sortedNotes().filter(n => !ql || [n.title, n.tags.join(' '), n.attendees.map(personName).join(' '), n.raw].join(' ').toLowerCase().includes(ql)).slice(0, ql ? 6 : 4)
-    .map(n => ({ group: 'Ghi chú', icon: n.calendar ? 'calendar' : 'notes', title: n.title, sub: `${fmtDate(n.date)}${n.start ? ' · ' + n.start : ''} · ${n.attendees.length} người`, run: () => go('note/' + n.id) }));
-  const tasks = openActions().filter(x => !ql || (x.action.text + ' ' + x.note.title).toLowerCase().includes(ql)).slice(0, ql ? 5 : 3)
-    .map(x => ({ group: 'Việc cần làm', icon: 'tasks', title: x.action.text, sub: x.note.title, run: () => { ui.noteTab = 'enhanced'; go('note/' + x.note.id); } }));
-  const cmds = [
-    rec.active ? ['stop', 'Dừng ghi âm', '', recStop] : ['mic', 'Ghi âm ngay', '', recNow],
-    ['plus', 'Tạo ghi chú mới', 'N', () => go('new')],
-    ['tasks', 'Mở Việc cần làm', 'G T', () => go('tasks')],
-    ['home', 'Về Trang chủ', 'G H', () => go('home')],
-    ['notes', 'Danh sách ghi chú', 'G N', () => go('notes')],
-    ['mic', 'Mở Ghi âm', 'G R', () => go('recordings')],
-    ['sparkles', 'Cấu hình Model AI', 'G A', () => go('ai')],
-    ['template', 'Quản lý mẫu ghi chú', '', () => go('templates')],
-    [dark ? 'sun' : 'moon', dark ? 'Chuyển sang giao diện sáng' : 'Chuyển sang giao diện tối', '', toggleTheme],
-    ['settings', 'Mở Cài đặt', '', () => go('settings')],
-    !rec.active && detectCfg().apps ? ['sparkles', 'Chạy thử phát hiện cuộc họp (Zoom, mô phỏng)', '', () => detectSim('Zoom')] : null,
-    ['keyboard', 'Xem phím tắt', '?', shortcutsModal],
-  ].filter(Boolean).filter(c => !ql || c[1].toLowerCase().includes(ql)).map(([ic, title, kbd, run]) => ({ group: 'Lệnh', icon: ic, title, sub: '', kbd, run }));
-  return ql ? [...notes, ...tasks, ...cmds] : [...cmds.slice(0, 4), ...notes, ...tasks];
-}
-function paletteListHtml() {
-  if (!pal.items.length) return `<div class="palette-empty">${mascot('sleep')}<p>Không tìm thấy kết quả cho “${esc(pal.q)}”. Thử tên cuộc họp, tên người hoặc một lệnh như “tạo”.</p></div>`;
-  let last = ''; return pal.items.map((it, i) => { const head = it.group !== last ? `<div class="palette-group" role="presentation">${it.group}</div>` : ''; last = it.group;
-    return `${head}<button class="palette-item ${i === pal.idx ? 'is-active' : ''}" role="option" id="pal-opt-${i}" aria-selected="${i === pal.idx}" data-action="palette-run" data-index="${i}"><span class="pi-icon" aria-hidden="true">${icon(it.icon, 'icon icon-sm')}</span><span class="od-field od-fill"><strong class="od-truncate">${esc(it.title)}</strong>${it.sub ? `<span class="od-truncate">${esc(it.sub)}</span>` : ''}</span>${it.kbd ? `<span class="keys">${it.kbd.split(' ').map(k => `<span class="kbd">${k}</span>`).join('')}</span>` : ''}</button>`; }).join('');
-}
-function renderPaletteList() { const list = $('#palette-list'); if (!list) return; list.innerHTML = paletteListHtml(); mountMascots(list); const inp = $('#palette-input'); if (inp) inp.setAttribute('aria-activedescendant', pal.items.length ? 'pal-opt-' + pal.idx : ''); const act = $('#pal-opt-' + pal.idx); if (act) act.scrollIntoView({ block: 'nearest' }); }
-function openPalette() {
-  closeDrawer(); if ($('#modal-root').firstElementChild) closeModal(true);
-  pal.focus = document.activeElement; pal.q = ''; pal.idx = 0; pal.items = paletteItems('');
-  $('#palette-root').innerHTML = `<div class="scrim palette-scrim" data-action="palette-scrim"><div class="palette" role="dialog" aria-modal="true" aria-label="Tìm nhanh">
-    <div class="palette-input">${icon('search')}<label class="sr-only" for="palette-input">Tìm ghi chú, việc hoặc lệnh</label><input id="palette-input" type="text" role="combobox" aria-expanded="true" aria-controls="palette-list" autocomplete="off" placeholder="Tìm ghi chú, việc cần làm, lệnh…"><span class="kbd">Esc</span></div>
-    <div class="palette-list" id="palette-list" role="listbox" aria-label="Kết quả"></div>
-    <div class="palette-foot"><span><span class="kbd">↑</span> <span class="kbd">↓</span> chọn</span><span><span class="kbd">Enter</span> mở</span><span><span class="kbd">Esc</span> đóng</span></div>
-  </div></div>`;
-  document.body.style.overflow = 'hidden'; syncInert(); renderPaletteList(); $('#palette-input').focus();
-}
-function closePalette() { const root = $('#palette-root'); if (!root.firstElementChild) return; root.innerHTML = ''; document.body.style.overflow = ''; syncInert(); const back = pal.focus; pal.focus = null; focusBack(back); }
-function runPalette(i) { const it = pal.items[i]; if (!it) return; closePalette(); it.run(); }
 
 /* =====================================================================
    TEMPLATES
@@ -1031,24 +650,6 @@ function templatePicker(noteId) {
 /* =====================================================================
    GHI ÂM THẬT — MediaRecorder + IndexedDB + nhận dạng giọng nói của trình duyệt
    ===================================================================== */
-const AudioDB = {
-  db: null,
-  open() {
-    return new Promise((res, rej) => {
-      if (this.db) return res(this.db);
-      if (!window.indexedDB) return rej(new Error('no-idb'));
-      const r = indexedDB.open('cu-not-audio', 1);
-      r.onupgradeneeded = () => r.result.createObjectStore('clips');
-      r.onsuccess = () => { this.db = r.result; res(this.db); };
-      r.onerror = () => rej(r.error);
-    });
-  },
-  async tx(mode, fn) { const db = await this.open(); return new Promise((res, rej) => { const t = db.transaction('clips', mode); const st = t.objectStore('clips'); const req = fn(st); t.oncomplete = () => res(req && req.result); t.onerror = () => rej(t.error); }); },
-  put(id, blob) { return this.tx('readwrite', st => st.put(blob, id)); },
-  get(id) { return this.tx('readonly', st => st.get(id)); },
-  del(id) { return this.tx('readwrite', st => st.delete(id)); },
-  clear() { return this.tx('readwrite', st => st.clear()); },
-};
 const audioURLs = {};
 async function audioURL(id) {
   if (audioURLs[id]) return audioURLs[id];
@@ -1056,7 +657,6 @@ async function audioURL(id) {
   audioURLs[id] = URL.createObjectURL(blob); return audioURLs[id];
 }
 function dropAudio(n) { if (!n || !n.audio) return; const id = n.audio.id; if (audioURLs[id]) { URL.revokeObjectURL(audioURLs[id]); delete audioURLs[id]; } AudioDB.del(id).catch(() => {}); delete n.audio; }
-function fmtBytes(b) { if (!b) return '0 KB'; if (b < 1024 * 1024) return Math.max(1, Math.round(b / 1024)) + ' KB'; return (b / 1024 / 1024).toFixed(1).replace('.', ',') + ' MB'; }
 function audioExt(mime) { return /mp4|m4a|aac/.test(mime) ? 'm4a' : /ogg/.test(mime) ? 'ogg' : /mpeg|mp3/.test(mime) ? 'mp3' : /wav/.test(mime) ? 'wav' : 'webm'; }
 function audioFileName(n) { return `${slug(n.title) || 'ghi-am'}-${n.date}.${audioExt(n.audio ? n.audio.mime : '')}`; }
 function pickMime() { if (!window.MediaRecorder || !MediaRecorder.isTypeSupported) return ''; return ['audio/webm;codecs=opus', 'audio/webm', 'audio/mp4', 'audio/ogg;codecs=opus'].find(t => MediaRecorder.isTypeSupported(t)) || ''; }
@@ -1096,9 +696,6 @@ const QUALITY = {
   standard: { label: 'Chuẩn', bps: 64000, hint: 'Khoảng 28 MB mỗi giờ, nên dùng' },
   high: { label: 'Cao', bps: 128000, hint: 'Khoảng 56 MB mỗi giờ, cho phòng ồn' },
 };
-const DEFAULT_CONSENT = 'Mình xin phép ghi âm cuộc họp này để ghi chú cho chính xác. File chỉ lưu trên máy mình. Ai không đồng ý cứ báo nhé.';
-function defaultRecCfg() { return { micId: 'default', source: 'mic', quality: 'standard', noise: true, echo: true, agc: true, precheck: true, countdown: true, silenceMin: 10, maxMin: 180, consentAsk: true, consentText: DEFAULT_CONSENT, keepDays: 0, diarize: true, vocab: '' }; }
-function recCfg() { const s = state.settings; if (!s.recording) { s.recording = defaultRecCfg(); save(); } else { const d = defaultRecCfg(); for (const k in d) if (!(k in s.recording)) s.recording[k] = d[k]; } return s.recording; }
 PEOPLE.spk2 = { name: 'Người nói 2', short: 'N2', color: '#E9EFF9', role: '' };
 PEOPLE.spk3 = { name: 'Người nói 3', short: 'N3', color: '#F8E6EF', role: '' };
 function whoName(n, id) { return (n && n.speakers && n.speakers[id]) || personName(id); }
@@ -1244,18 +841,6 @@ function countdown(sec = 3) {
 }
 
 /* ---------- Chỉ trên máy: luồng dữ liệu và đồng ý ---------- */
-function privCfg() {
-  const s = state.settings;
-  if (!s.privacy) {
-    s.privacy = { localOnly: true, cloudSpeech: 'ask', persistAsked: false };
-    const ai = aiCfg();
-    if (isCloud('stt', ai.stt.provider)) { ai.stt.provider = 'browser'; ai.stt.model = 'Mặc định'; }
-    if (isCloud('llm', ai.llm.provider)) { ai.llm.provider = 'ollama'; ai.llm.model = 'llama3.1:8b'; ai.llm.endpoint = 'http://localhost:11434'; }
-    save();
-  }
-  return s.privacy;
-}
-function isCloud(slot, id) { const p = (slot === 'stt' ? STT_PROVIDERS : LLM_PROVIDERS).find(x => x.id === id); return !!(p && p.flow === 'cloud'); }
 const FLOW = { local: ['badge-done', 'Trên máy'], cloud: ['badge-raw', 'Gửi ra ngoài'], mixed: ['badge-soon', 'Trên máy hoặc Google'] };
 function flowBadge(flow) { const [c, t] = FLOW[flow] || FLOW.cloud; return `<span class="badge flow-badge ${c}">${t}</span>`; }
 function enforceLocal() {
@@ -1618,7 +1203,6 @@ function autoProcess(n) {
 
 /* ---------- Tự phát hiện cuộc họp: lịch (thật, trên lịch mẫu) và app họp (mô phỏng) ---------- */
 const DETECT_APPS = ['Zoom', 'Google Meet', 'Microsoft Teams'];
-function detectCfg() { const s = state.settings; if (!s.detect) { s.detect = { calendar: true, lead: 15, apps: true, micSwitch: true, muted: [] }; save(); } return s.detect; }
 const det = { card: null, seen: new Set() };
 /* Cuộc họp đã Bỏ qua (hoặc Esc) được lưu theo ngày, tải lại trang không nhắc lại. */
 function detectDismissed() { const d = detectCfg(); if (!d.dismissed || d.dismissed.date !== TODAY) d.dismissed = { date: TODAY, ids: [] }; return d.dismissed; }
@@ -1944,31 +1528,6 @@ function analysisHtml(n) {
 /* =====================================================================
    MODEL AI — cấu hình (kết quả AI vẫn là dữ liệu mẫu)
    ===================================================================== */
-const STT_PROVIDERS = [
-  { id: 'browser', name: 'Trình duyệt', desc: 'Chrome, Edge. Chạy thật, miễn phí', models: [], key: false, flow: 'mixed' },
-  { id: 'local-stt', name: 'whisper.cpp', desc: 'Chạy thật trên máy, offline', models: [], key: false, endpoint: 'http://localhost:8080', flow: 'local' },
-  { id: 'openai-stt', name: 'OpenAI', desc: 'Whisper · mô phỏng', models: ['gpt-4o-transcribe', 'gpt-4o-mini-transcribe', 'whisper-1'], key: true, flow: 'cloud' },
-  { id: 'deepgram', name: 'Deepgram', desc: 'Tách người nói · mô phỏng', models: ['nova-3', 'nova-2'], key: true, flow: 'cloud' },
-  { id: 'google-stt', name: 'Google Cloud', desc: 'Speech-to-Text · mô phỏng', models: ['chirp_2', 'latest_long'], key: true, flow: 'cloud' },
-];
-const LLM_PROVIDERS = [
-  { id: 'ollama', name: 'Ollama', desc: 'Chạy thật trên máy, offline', models: ['qwen2.5:7b', 'llama3.1:8b', 'gemma2:9b'], key: false, endpoint: 'http://localhost:11434', flow: 'local' },
-  { id: 'oai-local', name: 'LM Studio', desc: 'Hoặc llama.cpp, Jan. API tương thích OpenAI', models: [], key: false, endpoint: 'http://localhost:1234/v1', flow: 'local' },
-  { id: 'anthropic', name: 'Anthropic', desc: 'Claude · mô phỏng', models: ['claude-sonnet-5-5', 'claude-opus-5-5', 'claude-haiku-4-5-20251001'], key: true, flow: 'cloud' },
-  { id: 'openai', name: 'OpenAI', desc: 'GPT · mô phỏng', models: ['gpt-4.1', 'gpt-4o-mini'], key: true, flow: 'cloud' },
-  { id: 'gemini', name: 'Google', desc: 'Gemini · mô phỏng', models: ['gemini-2.5-pro', 'gemini-2.5-flash'], key: true, flow: 'cloud' },
-];
-const DEFAULT_PROMPT = 'Bạn là trợ lý ghi chú cuộc họp. Dựa trên ghi chú tay và lời thoại, viết bằng tiếng Việt: tổng quan 3 câu, các điểm chính, quyết định, việc cần làm kèm hạn chót, câu hỏi còn mở. Ngắn gọn, không bịa thông tin.';
-function defaultAI() { return { stt: { provider: 'browser', model: '', key: '', endpoint: '' }, llm: { provider: 'ollama', model: 'qwen2.5:7b', key: '', endpoint: 'http://localhost:11434', temperature: 0.3, prompt: DEFAULT_PROMPT }, status: { stt: null, llm: null }, profiles: {}, pstatus: {} }; }
-function aiCfg() {
-  const s = state.settings;
-  if (!s.ai) { s.ai = defaultAI(); save(); }
-  const a = s.ai;
-  if (!a.profiles) { a.profiles = {}; ['stt', 'llm'].forEach(k => { const c = a[k]; a.profiles[c.provider] = { model: c.model, key: c.key, endpoint: c.endpoint }; }); }
-  if (!a.pstatus) a.pstatus = {};
-  if (!a.status) a.status = { stt: null, llm: null };
-  return a;
-}
 function provList(slot) { return slot === 'stt' ? STT_PROVIDERS : LLM_PROVIDERS; }
 function provOf(slot) { const c = aiCfg()[slot]; return provList(slot).find(p => p.id === c.provider) || provList(slot)[0]; }
 function profileOf(p) { const pr = aiCfg().profiles[p.id] || {}; return { model: pr.model || p.models[0] || '', key: pr.key || '', endpoint: pr.endpoint || p.endpoint || '', models: pr.models }; }
@@ -2395,22 +1954,6 @@ function micTestStop() { cancelAnimationFrame(micTest.raf); if (micTest.stream) 
 /* =====================================================================
    EVENTS
    ===================================================================== */
-function afterRender(r) {
-  mountMascots($('#view'));
-  if (r.name === 'note') {
-    const [id, qs] = r.arg.split('?');
-    if (qs && /rec=1/.test(qs) && !rec.active) { history.replaceState(null, '', '#/note/' + id); const fromCard = !!rec.fromCard; rec.fromCard = false; setTimeout(() => recStart(id, { fromCard }), 250); return; }
-    const n = noteById(id);
-    if (n && n.fresh) { delete n.fresh; save(); const t = $('#note-title-input'); if (t) { t.focus(); t.select(); } }
-    const body = $('#transcript-body'); if (body) body.scrollTop = body.scrollHeight; fillAudio();
-    const log = $('#chat-log'); if (log) log.scrollTop = log.scrollHeight;
-  }
-  if (r.name === 'recordings') fillListAudio();
-  if (r.name === 'settings') { refreshPermUI(); fillStorage(); fillPermPanel(); }
-  if (r.name !== 'settings' && micTest.stream) micTestStop();
-  if (r.name === 'settings' && location.hash.includes('#/settings#')) { const target = location.hash.split('#').pop(); const el = $('#s-' + target); if (el) { const d = el.closest('details'); if (d && !d.open) { d.open = true; ui.advOpen = true; } el.scrollIntoView({ block: 'start' }); } }
-}
-
 document.addEventListener('toggle', e => {
   const d = e.target; if (!d || d.tagName !== 'DETAILS') return;
   if (d.id === 's-advanced') ui.advOpen = d.open;
@@ -2540,7 +2083,7 @@ document.addEventListener('click', e => {
     case 'tpl-delete': { const t = templateOf(btn.dataset.id); const i = state.templates.indexOf(t); const wasDefault = state.settings.defaultTemplate === t.id; const near = state.templates[i + 1] || state.templates[i - 1]; state.templates.splice(i, 1); if (wasDefault) state.settings.defaultTemplate = 'general'; if (near) ui.tplFocus = near.id; save(); render(); const nc = near && $(`[data-tpl-card][data-id="${CSS.escape(near.id)}"]`); if (nc) focusTplCard(nc); toast(`Đã xoá mẫu “${esc(t.name)}”.`, 'info', 5000, () => { state.templates.splice(i, 0, t); if (wasDefault) state.settings.defaultTemplate = t.id; ui.tplFocus = t.id; save(); render(); const rc = $(`[data-tpl-card][data-id="${CSS.escape(t.id)}"]`); if (rc) focusTplCard(rc); toast('Đã khôi phục mẫu.', 'success', 1800); }); break; }
     case 'integration': { const key = btn.dataset.key; const on = btn.dataset.on === '1'; if (on) { btn.classList.add('is-loading'); setTimeout(() => { state.settings.integrations[key] = true; save(); render(); toast(`Đã kết nối ${key === 'slack' ? 'Slack' : key === 'notion' ? 'Notion' : 'Email'}.`); }, 900); } else { state.settings.integrations[key] = false; save(); render(); toast('Đã ngắt kết nối.', 'info'); } break; }
     case 'mic-test': micTestToggle(btn); break;
-    case 'reset-data': confirmModal({ title: 'Đặt lại dữ liệu demo?', text: 'Mọi thay đổi về ghi chú, mẫu và cài đặt sẽ mất. Không thể hoàn tác.', okLabel: 'Đặt lại', danger: true, onOk() { if (rec.active) recStop(); AudioDB.clear().catch(() => {}); Object.keys(audioURLs).forEach(k => { URL.revokeObjectURL(audioURLs[k]); delete audioURLs[k]; }); localStorage.removeItem(STORE_KEY); state = fresh(); state.settings.onboarded = true; save(); go('home'); render(); toast('Đã đặt lại dữ liệu demo.', 'info'); } }); break;
+    case 'reset-data': confirmModal({ title: 'Đặt lại dữ liệu demo?', text: 'Mọi thay đổi về ghi chú, mẫu và cài đặt sẽ mất. Không thể hoàn tác.', okLabel: 'Đặt lại', danger: true, onOk() { if (rec.active) recStop(); AudioDB.clear().catch(() => {}); Object.keys(audioURLs).forEach(k => { URL.revokeObjectURL(audioURLs[k]); delete audioURLs[k]; }); localStorage.removeItem(STORE_KEY); replaceState(fresh()); state.settings.onboarded = true; save(); go('home'); render(); toast('Đã đặt lại dữ liệu demo.', 'info'); } }); break;
     case 'settings-jump': break; // để link hash chạy tự nhiên
   }
 });
@@ -2703,4 +2246,11 @@ if (navigator.mediaDevices && navigator.mediaDevices.enumerateDevices) listMics(
 render();
 purgeOldAudio();
 if (state.settings.onboarded) setTimeout(checkRecovery, 400);
-})();
+
+/* Các hàm còn ở đây mà router và lớp phủ gọi tới (chỉ trong thân hàm, không gọi lúc nạp module). */
+export {
+  createNote, detectCheck, detectSim, fillAudio, fillListAudio, fillPermPanel, fillStorage, mascot, micTest, micTestStop, mountMascots,
+  noteById, openActions, personName, recNow, recStart, recStop, refreshPermUI, renderAI, renderBottomNav, renderDetect, renderEditor,
+  renderHome, renderNotes, renderOnboarding, renderRecbar, renderRecordings, renderSettings, renderSidebar, renderTasks, renderTemplates,
+  resolvedTheme, scrollPos, scrollSet, shortcutsModal, sidebarHtml, sortedNotes, toggleTheme,
+};
