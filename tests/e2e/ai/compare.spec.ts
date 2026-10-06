@@ -1,0 +1,118 @@
+import { expect, test, type Page } from '@playwright/test';
+import { DONE_ID, chatCalls, enhancedTab, fakeServers, modal, noteOf, openApp, openNote, testLlmConnection, toastWith } from './helpers';
+
+// 10.7 Chạy 2 model song song. Chuẩn bị như SS-04: đã Thử kết nối Ollama (3 model), mở ghi chú đã có 1 bản tóm tắt, tích 2 model.
+
+const A = 'qwen2.5:7b';
+const B = 'llama3.1:8b';
+
+async function pickTwo(page: Page) {
+  await testLlmConnection(page);
+  await openNote(page, DONE_ID);
+  await enhancedTab(page).click();
+  await page.locator('[data-action="ver-redo"]').click();
+  await expect(modal(page).locator('#modal-title')).toHaveText('Thử model khác');
+  for (const m of [A, B]) await modal(page).locator(`[data-action="redo-pick"][data-model="${m}"]`).click();
+  const go = modal(page).locator('#redo-go');
+  await expect(go).toHaveText('Chạy 2 model và so sánh');
+  return go;
+}
+const columnOf = (page: Page, model: string) => modal(page).locator('.cmp-col', { has: page.locator('select option:checked', { hasText: model }) });
+
+async function runBoth(page: Page) {
+  const go = await pickTwo(page);
+  await go.click();
+}
+
+test('SS-06 cả hai xong: hộp 2 cột, thêm 2 phiên bản, bản đang dùng không đổi, mở So sánh đúng 2 bản đó', async ({ page }) => {
+  const srv = await fakeServers(page, { delay: 900 });
+  await openApp(page);
+  await runBoth(page);
+
+  await expect(modal(page).locator('#modal-title')).toHaveText('Đang chạy 2 model');
+  await expect(modal(page).locator('.pair-grid .pair-col')).toHaveCount(2);
+  await expect(modal(page).locator('#pair-0 strong')).toHaveText(`Ollama · ${A}`);
+  await expect(modal(page).locator('#pair-1 strong')).toHaveText(`Ollama · ${B}`);
+
+  await expect(modal(page).locator('#modal-title')).toHaveText('So sánh hai bản tóm tắt', { timeout: 10_000 });
+  await expect(toastWith(page, 'Cả 2 model đã xong')).toBeVisible();
+  expect(chatCalls(srv).map(c => c.model).sort()).toEqual([A, B].sort());
+  const n = await noteOf(page, DONE_ID);
+  expect(n.versions).toHaveLength(3);
+  // Bản đang dùng vẫn là bản tóm tắt có sẵn (bản 1)
+  expect(n.vActive).toBe(n.versions[0].id);
+  expect(n.enhanced.summary).toMatch(/^Standup 14 phút/);
+  const [, va, vb] = n.versions;
+  expect([va.model, vb.model].sort()).toEqual([A, B].sort());
+  const ids = [await modal(page).locator('#cmp-a').inputValue(), await modal(page).locator('#cmp-b').inputValue()];
+  expect(ids.sort()).toEqual([va.id, vb.id].sort());
+  await expect(modal(page).locator('[data-action="cmp-use"]')).toHaveCount(2);
+});
+
+test('SS-09 một bên lỗi: "Xong 1 trong 2 model", bên lỗi có lý do và Chạy lại, không mở So sánh, tab hiện bản vừa xong', async ({ page }) => {
+  const srv = await fakeServers(page, { delay: 500 });
+  await openApp(page);
+  const go = await pickTwo(page);
+  srv.missing = [B]; // ollama rm llama3.1:8b sau khi tích
+  await go.click();
+
+  await expect(modal(page).locator('#process-title')).toHaveText('Xong 1 trong 2 model', { timeout: 10_000 });
+  await expect(modal(page).locator('#pair-0 .pair-ok')).toHaveText('Xong · 2 việc · đã lưu thành phiên bản');
+  await expect(modal(page).locator('#pair-1 .pair-err')).toHaveText('Lỗi 404 từ server.');
+  await expect(modal(page).locator('#pair-1 [data-action="ver-redo-run"]')).toHaveText('Chạy lại');
+  await expect(modal(page).locator('.modal-foot')).toContainText('Mở Model AI');
+  await expect(page.locator('#modal-title', { hasText: 'So sánh hai bản tóm tắt' })).toHaveCount(0);
+
+  const n = await noteOf(page, DONE_ID);
+  expect(n.versions).toHaveLength(2);
+  expect(n.versions[1].model).toBe(A);
+  expect(n.vActive).toBe(n.versions[0].id);
+  expect(n.enhanced.summary).toMatch(/^Standup 14 phút/);
+  await modal(page).locator('.modal-foot button', { hasText: 'Đóng' }).click();
+  await expect(page.locator('#modal-root')).toBeEmpty();
+  await expect(enhancedTab(page)).toHaveAttribute('aria-selected', 'true');
+  await expect(page.locator('.ver-info strong')).toHaveText('Phiên bản 2/2');
+  await expect(page.locator('.ver-info')).toContainText(`Ollama · ${A}`);
+  await expect(page.locator('.enhanced')).toContainText(`Bản tóm tắt của ${A}`);
+  await expect(page.locator('[data-action="ver-use"]')).toBeVisible();
+});
+
+test('SS-12 Dùng bản này ở màn So sánh: mục chỉ có một bên nền vàng, bản chọn thành Đang dùng, tab Bản tóm tắt và Việc cần làm theo bản đó', async ({ page }) => {
+  await fakeServers(page, { delay: 300 });
+  await openApp(page);
+  await runBoth(page);
+  await expect(modal(page).locator('#modal-title')).toHaveText('So sánh hai bản tóm tắt', { timeout: 10_000 });
+
+  const colB = columnOf(page, B);
+  const only = colB.locator('.cmp-list li.is-only');
+  await expect(only).toHaveCount(1);
+  await expect(only).toContainText(`Việc riêng của ${B}`);
+  await expect(only.locator('.cmp-tag')).toHaveText('Chỉ có ở bản này');
+  await expect(colB.locator('.cmp-list li:not(.is-only)', { hasText: 'Gửi kế hoạch chi tiết' })).toHaveCount(1);
+  const bg = await page.evaluate(() => {
+    const li = document.querySelector('.cmp-list li.is-only') as HTMLElement;
+    const probe = document.createElement('div'); probe.style.background = 'var(--sun-soft)'; document.body.appendChild(probe);
+    const want = getComputedStyle(probe).backgroundColor; probe.remove();
+    return { got: getComputedStyle(li).backgroundColor, want };
+  });
+  expect(bg.got).toBe(bg.want);
+
+  await colB.locator('[data-action="cmp-use"]').click();
+  await expect(toastWith(page, 'Đã đặt bản này làm bản chính')).toBeVisible();
+  const n = await noteOf(page, DONE_ID);
+  const vB = n.versions.find((v: any) => v.model === B);
+  expect(n.vActive).toBe(vB.id);
+
+  await expect(page.locator('.ver-info strong')).toHaveText(/· đang dùng$/);
+  await expect(page.locator('.ver-info')).toContainText(`Ollama · ${B}`);
+  await expect(page.locator('.enhanced')).toContainText(`Bản tóm tắt của ${B}`);
+  // Mở lại So sánh: cột của bản vừa chọn có nhãn Đang dùng
+  await page.locator('[data-action="ver-compare"]').click();
+  await expect(columnOf(page, B).locator('.cmp-active')).toHaveText('Đang dùng');
+  await modal(page).locator('.modal-foot button', { hasText: 'Đóng' }).click();
+
+  await page.goto('/#/tasks');
+  await page.locator('[data-action="tasks-status"][data-value="all"]').click();
+  const group = page.locator('.task-group-title', { hasText: 'Standup nhóm sản phẩm' }).locator('xpath=following-sibling::ul[1]');
+  await expect(group.locator('.check-text-main')).toHaveText(['Gửi kế hoạch chi tiết (hạn: thứ Tư)', `Việc riêng của ${B}`]);
+});

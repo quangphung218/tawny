@@ -24,3 +24,30 @@ Chạy: `npm run test:e2e -- tests/e2e/recording/`. Môi trường chung ở `te
 | PH-05 | Thẻ lịch → Ghi âm | `e2e/recording/detect.spec.ts` | |
 | PH-07 | Thẻ lịch → Bỏ qua | `e2e/recording/detect.spec.ts` | |
 | PH-21 | Cắm micro mới khi rảnh | `e2e/recording/detect.spec.ts` | Cắm tai nghe USB thật: test thêm thiết bị vào `enumerateDevices` rồi phát `devicechange` |
+
+## AI · P1 Tóm tắt (TT), Chạy 2 model (SS), Hỏi đáp (HD), Model AI (AI), Onboarding (OB)
+
+Chạy: `npm run test:e2e -- tests/e2e/ai/`. Môi trường chung ở `tests/e2e/ai/helpers.ts`: giờ đặt ở 2026-10-02 13:45 bằng `clock`, đặt lại dữ liệu rồi qua onboarding bằng giao diện (dùng `openApp` của `e2e/recording/helpers.ts`). Server trên máy giả lập bằng `page.route` theo đúng API: Ollama `GET /api/tags`, `POST /api/chat` (trả stream NDJSON nhiều mẩu); LM Studio `GET /v1/models`, `POST /v1/chat/completions` (trả SSE). Tắt server bằng `route.abort`, `ollama rm` giả lập bằng 404 "model not found". Lời thoại dài trên 9.000 ký tự (70 đoạn, chia 3 phần) nạp vào localStorage qua `addInitScript`.
+
+| Mã ca | Nhánh | Test | Còn thủ công |
+|---|---|---|---|
+| TT-03 | Ollama, lời thoại ngắn | `e2e/ai/summary.spec.ts` | Ollama thật. Dòng "Tạo bởi Ollama · tên model" chưa có: `test.fixme`, xem KNOWN_ISSUES › E2E AI |
+| TT-05 | Lời thoại dài, chia phần | `e2e/ai/summary.spec.ts` | Ollama thật với lời thoại dài thật |
+| TT-06 | Lỗi giữa chừng → Chạy tiếp | `e2e/ai/summary.spec.ts` | Tắt rồi bật lại tiến trình Ollama thật (test huỷ request Phần 2 bằng `route.abort`) |
+| TT-09 | Không gọi được server | `e2e/ai/summary.spec.ts` | Ollama chạy thiếu `OLLAMA_ORIGINS` (lỗi CORS thật); test chỉ giả lập server tắt |
+| TT-13 | Mốc thời gian, có file ghi âm | `e2e/ai/summary-audio.spec.ts` | Nghe đúng đoạn bằng tai (test kiểm `currentTime` và audio đang phát; file ghi từ micro giả) |
+| SS-06 | Cả hai xong | `e2e/ai/compare.spec.ts` | Hai model thật chạy song song trên cùng máy |
+| SS-09 | Một bên lỗi | `e2e/ai/compare.spec.ts` | `ollama rm` thật (test trả 404 "model not found" cho model đó) |
+| SS-12 | Chọn bản ở màn So sánh | `e2e/ai/compare.spec.ts` | Bấm Dùng bản này thì hộp So sánh đóng; nhãn Đang dùng kiểm khi mở lại So sánh |
+| HD-01 | Mở Hỏi đáp | `e2e/ai/chat.spec.ts` | Nghe trình đọc màn hình đọc lời chào |
+| HD-02 | Gợi ý, kết quả mẫu | `e2e/ai/chat.spec.ts` | |
+| HD-05 | Ollama thật | `e2e/ai/chat.spec.ts` | Nhìn chữ hiện dần với Ollama thật (test ghi lại từng đoạn chữ dài dần trong bong bóng) |
+| AI-01 | Chọn nhà cung cấp, chưa áp dụng | `e2e/ai/ai-settings.spec.ts` | |
+| AI-03 | Thử kết nối thành công | `e2e/ai/ai-settings.spec.ts` | Ollama thật chạy với `OLLAMA_ORIGINS="*"` |
+| AI-05 | Thử kết nối lỗi | `e2e/ai/ai-settings.spec.ts` | Ollama chạy thiếu `OLLAMA_ORIGINS` (lỗi CORS thật) |
+| AI-06 | Lưu và dùng | `e2e/ai/ai-settings.spec.ts` | LM Studio thật bật Enable CORS |
+| AI-08 | Model trên mạng khi Chỉ trên máy bật | `e2e/ai/ai-settings.spec.ts` | |
+| OB-01 | Lần đầu mở app | `e2e/ai/onboarding.spec.ts` | Nhánh sau Đặt lại dữ liệu demo chưa đạt: `test.fixme`, xem KNOWN_ISSUES › E2E AI |
+| OB-04 | Chưa tích đồng ý | `e2e/ai/onboarding.spec.ts` | Nghe VoiceOver/NVDA đọc câu lỗi (test kiểm focus và mô tả truy cập của ô tích) |
+| OB-05 | Tích đồng ý rồi bắt đầu | `e2e/ai/onboarding.spec.ts` | |
+| OB-08 | Không hỏi lại | `e2e/ai/onboarding.spec.ts` | |
