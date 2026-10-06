@@ -58,6 +58,7 @@ export function onTabKey(e) {
   e.preventDefault(); tabs[j].focus(); tabs[j].click();
 }
 /* Phím tắt của app (docs/spec/ban-giao-dev.md mục 8) */
+let gTimer: ReturnType<typeof setTimeout>; // hẹn giờ tắt chord G, huỷ khi bấm G lần nữa
 export function onShortcutKey(e) {
   const tag = (e.target.tagName || '').toLowerCase(); const typing = tag === 'input' || tag === 'textarea' || tag === 'select' || e.target.isContentEditable;
   const mod = IS_MAC ? e.metaKey : e.ctrlKey; const anyMod = e.metaKey || e.ctrlKey;
@@ -89,5 +90,5 @@ export function onShortcutKey(e) {
   if (e.key.toLowerCase() === 'n') { e.preventDefault(); go('new'); return; }
   if (e.key.toLowerCase() === 'r' && route().name === 'note') { e.preventDefault(); const id = route().arg.split('?')[0]; if (rec.active && rec.noteId === id) recStop(); else recStart(id); return; }
   if (e.key.toLowerCase() === 'c' && route().name === 'note') { e.preventDefault(); ui.chatOpen = !ui.chatOpen; if (ui.chatOpen) ui.editorPane = 'side'; render(); const i = $('#chat-input'); if (i) i.focus(); return; }
-  if (e.key.toLowerCase() === 'g') { ui.gChord = true; setTimeout(() => ui.gChord = false, 800); return; }
+  if (e.key.toLowerCase() === 'g') { ui.gChord = true; clearTimeout(gTimer); gTimer = setTimeout(() => ui.gChord = false, 800); return; }
 }

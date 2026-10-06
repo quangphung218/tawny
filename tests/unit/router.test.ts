@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { installMedia } from './helpers/media';
 import { rec, replaceState, state, ui } from '../../src/core/state';
 import { fresh } from '../../src/data/store';
+import { onShortcutKey } from '../../src/events/keys';
 import { renderHome } from '../../src/screens/home';
 import { go, render, route } from '../../src/router';
 
@@ -117,5 +118,16 @@ describe('router: render() chọn màn theo route', () => {
     expect(rec.noteId).toBe('n-kickoff');
     expect(document.querySelector('#note-title-input')).not.toBeNull();
     Object.assign(rec, { active: false, noteId: null, mode: null });
+  });
+
+  it('phím G rồi chữ: bấm G lần nữa thì chord mới vẫn đủ 800 ms, hẹn giờ cũ không tắt sớm', async () => {
+    open('#/home');
+    const press = (key: string) => onShortcutKey({ key, target: document.body, preventDefault() {}, metaKey: false, ctrlKey: false, altKey: false, shiftKey: false });
+    press('g'); await vi.advanceTimersByTimeAsync(500);
+    press('x'); // bỏ chord
+    press('g'); await vi.advanceTimersByTimeAsync(500);
+    // hẹn giờ của lần G đầu đã tới hạn (1000 ms) nhưng chord mới mới được 500 ms
+    press('n');
+    expect(location.hash).toBe('#/notes');
   });
 });
