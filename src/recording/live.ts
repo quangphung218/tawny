@@ -1,8 +1,8 @@
+import { nowHM, todayISO } from '../core/clock';
 import { $ } from '../core/dom';
-import { fmtDate, fmtTimer, pad } from '../core/format';
+import { fmtDate, fmtTimer } from '../core/format';
 import { rec, state, ui } from '../core/state';
 import { toast } from '../core/toast';
-import { DEMO_NOW, TODAY } from '../data/demo-time';
 import { blankNote, noteById } from '../data/query';
 import { save } from '../data/save';
 import { go, route } from '../router';
@@ -14,7 +14,7 @@ export const GENERIC_SCRIPT = [['me', 'Mình bắt đầu nhé, hôm nay cần c
 
 export function recNow() {
   if (rec.active) { toast('Đang ghi một cuộc họp khác. Dừng ghi trước đã.', 'error'); return; }
-  const nn = blankNote('Ghi âm ' + pad(DEMO_NOW.getHours()) + ':' + pad(DEMO_NOW.getMinutes()) + ' ' + fmtDate(TODAY, false)); state.notes.unshift(nn); save(); go('note/' + nn.id + '?rec=1');
+  const nn = blankNote('Ghi âm ' + nowHM() + ' ' + fmtDate(todayISO(), false)); state.notes.unshift(nn); save(); go('note/' + nn.id + '?rec=1');
 }
 
 /* ---------- Trong lúc ghi: lời thoại, đánh dấu ---------- */

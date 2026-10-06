@@ -61,5 +61,5 @@ export interface Settings {
   [k: string]: any;
 }
 
-/** Nội dung lưu ở localStorage khoá `hat-ghi-chu-proto-v1` */
-export interface AppState { notes: Note[]; templates: Template[]; settings: Settings }
+/** Nội dung lưu ở localStorage khoá `hat-ghi-chu-proto-v1`. schemaVersion: xem DATA_VERSION trong data/migrate.ts, thiếu là v0. */
+export interface AppState { notes: Note[]; templates: Template[]; settings: Settings; schemaVersion?: number }
