@@ -1,11 +1,13 @@
 import { $ } from '../core/dom';
 import { rec, state, ui } from '../core/state';
 import { save } from '../data/save';
+import { detectCheck, renderDetect } from '../detect';
 import {
-  createNote, detectCheck, fillAudio, fillListAudio, fillPermPanel, fillStorage, micTest, micTestStop, mountMascots, noteById, recStart, refreshPermUI,
-  renderAI, renderBottomNav, renderDetect, renderEditor, renderHome, renderNotes, renderOnboarding, renderRecbar, renderRecordings, renderSettings,
+  createNote, fillAudio, fillListAudio, fillPermPanel, fillStorage, micTest, micTestStop, mountMascots, noteById, refreshPermUI,
+  renderAI, renderBottomNav, renderEditor, renderHome, renderNotes, renderOnboarding, renderRecbar, renderRecordings, renderSettings,
   renderSidebar, renderTasks, renderTemplates, scrollPos, scrollSet,
 } from '../legacy/app.js';
+import { recStart } from '../recording/capture';
 
 /* ---------- ROUTER ---------- */
 export function route() { const h = location.hash.replace(/^#\/?/, '') || 'home'; const [name, ...rest] = h.split('#')[0].split('/'); return { name, arg: rest.join('/') }; }

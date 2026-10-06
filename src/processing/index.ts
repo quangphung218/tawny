@@ -1,0 +1,23 @@
+import { announce } from '../core/announce';
+import { $ } from '../core/dom';
+import { fmtTimer } from '../core/format';
+import { toast } from '../core/toast';
+import { enhance } from '../ai/summary';
+import { renderDetect } from '../detect';
+import { renderRecbar } from '../legacy/app.js';
+import { whisperTranscribe } from '../transcript/whisper';
+
+/* ---------- Xử lý sau khi ghi: tạo lời thoại rồi tóm tắt, chạy nền ---------- */
+export const proc: Record<string, any> = { noteId: null, stage: '', detail: '', ctrl: null, t0: 0, timer: null };
+export function procStart(n, stage, detail, ctrl?) {
+  clearInterval(proc.timer); Object.assign(proc, { noteId: n.id, stage, detail: detail || '', ctrl: ctrl || null, t0: Date.now() });
+  proc.timer = setInterval(() => { const el = $('#proc-time'); if (el) el.textContent = fmtTimer(Math.round((Date.now() - proc.t0) / 1000)); }, 1000);
+  renderRecbar(); renderDetect(); announce(`${stage}: ${n.title}`);
+}
+export function procSet(detail) { proc.detail = detail; const el = $('#proc-detail'); if (el) el.textContent = detail; }
+export function procEnd() { clearInterval(proc.timer); Object.assign(proc, { noteId: null, ctrl: null, detail: '' }); renderRecbar(); renderDetect(); }
+export function autoProcess(n) {
+  if (n.tsource === 'whisper-pending') { whisperTranscribe(n.id, { then: 'enhance', confirmed: true, bg: true }); return; }
+  if (n.raw.trim() || n.transcript.length) { enhance(n.id, { bg: true }); return; }
+  toast('Đã lưu bản ghi.', 'success');
+}
