@@ -8,6 +8,14 @@ const app = read('index.html');
 const main = read('src/main.ts');
 
 const STYLE_ORDER = ['layout', 'tokens', 'components', 'screens', 'overrides'];
+// Các hàm và hằng đã tách khỏi legacy sang src/core, src/data, src/config, src/router, src/overlays.
+const EXTRACTED = [
+  '\\$', '\\$\\$', 'esc', 'icon', 'pad', 'fmtTimer', 'fmtDate', 'fmtBytes', 'announce', 'toast', 'state', 'ui', 'rec',
+  'PEOPLE', 'FOLDERS', 'TEMPLATES', 'makeNotes', 'load', 'save', 'fresh', 'AudioDB',
+  'recCfg', 'privCfg', 'aiCfg', 'detectCfg',
+  'route', 'go', 'render', 'afterRender', 'restoreFocus',
+  'openModal', 'closeModal', 'confirmModal', 'openPalette', 'closePalette', 'openDrawer', 'closeDrawer', 'overlayState', 'syncInert', 'focusBack', 'wireField', 'syncField',
+];
 const ROOTS = ['app', 'bottom-nav', 'drawer-root', 'recbar-root', 'palette-root', 'modal-root', 'detect-root', 'toast-root', 'sr-live'];
 
 function between(html: string, open: string, close: string) {
@@ -31,9 +39,14 @@ describe('nguồn tách từ prototype', () => {
     expect([...positions].sort((a, b) => a - b)).toEqual(positions);
   });
 
-  it('src/legacy/app.js giữ nguyên khối <script> cuối <body>', () => {
+  it('src/legacy/app.js chỉ còn phần chưa tách, các nhóm core đã chuyển sang module riêng', () => {
+    const legacy = read('src/legacy/app.js');
     const script = spec.slice(spec.lastIndexOf('<script>\n') + '<script>\n'.length, spec.lastIndexOf('</script>'));
-    expect(read('src/legacy/app.js')).toBe(script);
+    for (const name of EXTRACTED) {
+      const decl = new RegExp(`^(function|const|let) ${name}(?![\\w$])`, 'm');
+      expect(script, `prototype có ${name}`).toMatch(decl);
+      expect(legacy, `legacy không còn khai báo ${name}`).not.toMatch(decl);
+    }
   });
 
   it('index.html giữ nguyên markup <body> và các vùng gốc', () => {
