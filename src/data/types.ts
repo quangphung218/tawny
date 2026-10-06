@@ -1,0 +1,65 @@
+/* Mô hình dữ liệu theo docs/spec/ban-giao-dev.md mục 6. Dữ liệu cũ trong localStorage có thể thiếu
+   trường, nên phần lớn trường để tuỳ chọn; các nhóm cấu hình được tạo dần qua recCfg, privCfg, aiCfg, detectCfg. */
+
+export interface Person { name: string; short: string; color: string; role: string }
+export interface Folder { id: string; name: string; color: string }
+export interface Template { id: string; name: string; desc: string; sections: string[]; builtin?: boolean }
+
+/** Một dòng lời thoại: [người_nói, câu, giây_bắt_đầu] */
+export type TranscriptLine = [speaker: string, text: string, t?: number];
+export type TranscriptSource = 'browser-local' | 'browser' | 'whisper-local' | 'whisper-pending' | 'model-sample' | 'sample';
+
+export interface NoteAudio { id: string; mime: string; size: number; duration: number; createdAt: number | string; imported?: boolean; recovered?: boolean }
+export interface ActionItem { text: string; owner: string; done: boolean; [k: string]: any }
+export interface Enhanced { summary: string; points: string[]; decisions: string[]; actions: ActionItem[]; questions: string[]; [k: string]: any }
+
+export interface Note {
+  id: string; title: string; date: string; start: string; end: string; calendar: boolean;
+  attendees: string[]; folder: string; tags: string[]; template: string;
+  raw: string;
+  transcript: TranscriptLine[];
+  tsource?: TranscriptSource | null;
+  audio?: NoteAudio;
+  enhanced: Enhanced | null;
+  versions?: any[]; vActive?: number;
+  marks?: { t: number; label?: string }[];
+  speakers?: Record<string, string>;
+  chat?: any[];
+  whisper?: any;
+  duration: number;
+  /** Lời thoại mẫu phát khi ghi ở chế độ mô phỏng */
+  script?: TranscriptLine[];
+  [k: string]: any;
+}
+
+export interface RecordingSettings {
+  micId: string; source: string; quality: string; noise: boolean; echo: boolean; agc: boolean;
+  precheck: boolean; countdown: boolean; silenceMin: number; maxMin: number;
+  consentAsk: boolean; consentText: string; keepDays: number; diarize: boolean; vocab: string; lastOk?: any;
+  [k: string]: any;
+}
+export interface PrivacySettings { localOnly: boolean; cloudSpeech: 'ask' | 'always' | 'never'; persistAsked: boolean }
+export interface AiSlot { provider: string; model: string; key: string; endpoint: string; [k: string]: any }
+export interface AiSettings {
+  stt: AiSlot;
+  llm: AiSlot & { temperature?: number; prompt?: string; chat?: any };
+  status: { stt: any; llm: any };
+  profiles: Record<string, any>;
+  pstatus: Record<string, any>;
+}
+export interface DetectSettings { calendar: boolean; lead: number; apps: boolean; micSwitch: boolean; muted: string[]; dismissed?: { date: string; ids: string[] } }
+
+export interface Settings {
+  name: string; language: 'vi' | 'en' | 'auto' | string; theme: 'system' | 'light' | 'dark' | string;
+  defaultTemplate: string; autoEnhance: boolean; autoV2?: boolean; onboarded: boolean;
+  calendars: Record<string, boolean>;
+  mic?: string; systemAudio?: boolean; integrations?: Record<string, boolean>;
+  recording?: RecordingSettings;
+  privacy?: PrivacySettings;
+  ai?: AiSettings;
+  detect?: DetectSettings;
+  [k: string]: any;
+}
+
+/** Nội dung lưu ở localStorage khoá `hat-ghi-chu-proto-v1` */
+export interface AppState { notes: Note[]; templates: Template[]; settings: Settings }
