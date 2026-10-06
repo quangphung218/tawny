@@ -257,9 +257,7 @@ describe('pushVersion: phiên bản tóm tắt', () => {
     expect(n.enhanced.summary).toBe('Bản 11');
   });
 
-  // Lỗi sản phẩm (có cả trong prototype): pushVersion đổi vActive sang bản mới TRƯỚC khi cắt bớt,
-  // nên bản bị xoá là bản 1 (vừa đang dùng) chứ không phải bản cũ nhất còn lại. Xem tests/KNOWN_ISSUES.md.
-  it.fails('TT-11 quá 10 bản khi bản đang dùng là bản 1: xoá bản cũ nhất không phải bản đang dùng, bản 1 vẫn còn', () => {
+  it('TT-11 quá 10 bản khi bản đang dùng là bản 1: xoá bản cũ nhất không phải bản đang dùng, bản 1 vẫn còn', () => {
     const { n, first, second } = tenVersions();
     pushVersion(n, e([], '11'), { provider: 'ollama', model: 'm11' });
     expect(n.versions).toHaveLength(MAX_VERSIONS);
