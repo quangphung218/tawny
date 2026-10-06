@@ -1,4 +1,5 @@
-import { readFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
+import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 
 // Bảo đảm phần tách từ prototype vẫn nguyên văn: CSS, markup và script không bị sửa.
@@ -24,6 +25,12 @@ const EXTRACTED = [
   'enhance', 'enhanceReal', 'runSummary', 'transcriptChunks', 'parseJSONLoose', 'toEnhanced', 'enhancePair', 'llmChat', 'chatReal',
   'pushVersion', 'addVersion', 'openCompare', 'SUM_SCHEMA', 'CHUNK_CHARS', 'MAX_VERSIONS', 'fetchJSON',
 ];
+// Hàm của prototype đã được thay bằng hàm khác khi tách (ghi trong docs/NOTES-refactor.md).
+const REPLACED = ['fetchJSON'];
+const SCREENS = ['home', 'notes', 'editor', 'tasks', 'recordings', 'templates', 'settings', 'ai', 'onboarding'];
+function tsFiles(dir: string): string[] {
+  return readdirSync(dir).flatMap(f => { const p = join(dir, f); return statSync(p).isDirectory() ? tsFiles(p) : p.endsWith('.ts') ? [p] : []; });
+}
 const ROOTS = ['app', 'bottom-nav', 'drawer-root', 'recbar-root', 'palette-root', 'modal-root', 'detect-root', 'toast-root', 'sr-live'];
 
 function between(html: string, open: string, close: string) {
@@ -42,19 +49,27 @@ describe('nguồn tách từ prototype', () => {
   });
 
   it('main.ts nạp CSS đúng thứ tự gốc, trước script của prototype', () => {
-    const positions = [...STYLE_ORDER.map(name => main.indexOf(`./styles/${name}.css`)), main.indexOf('./legacy/app.js')];
+    const positions = [...STYLE_ORDER.map(name => main.indexOf(`./styles/${name}.css`)), main.indexOf("from './events'")];
     expect(positions.every(p => p >= 0)).toBe(true);
     expect([...positions].sort((a, b) => a - b)).toEqual(positions);
   });
 
-  it('src/legacy/app.js chỉ còn phần chưa tách, các nhóm core đã chuyển sang module riêng', () => {
-    const legacy = read('src/legacy/app.js');
+  it('đã xoá src/legacy, mỗi hàm của prototype được khai báo đúng một lần trong src', () => {
+    expect(existsSync('src/legacy')).toBe(false);
     const script = spec.slice(spec.lastIndexOf('<script>\n') + '<script>\n'.length, spec.lastIndexOf('</script>'));
     for (const name of EXTRACTED) {
-      const decl = new RegExp(`^(async function|function|const|let) ${name}(?![\\w$])`, 'm');
-      expect(script, `prototype có ${name}`).toMatch(decl);
-      expect(legacy, `legacy không còn khai báo ${name}`).not.toMatch(decl);
+      expect(script, `prototype có ${name}`).toMatch(new RegExp(`^(async function|function|const|let) ${name}(?![\\w$])`, 'm'));
     }
+    const src = tsFiles('src').map(read).join('\n');
+    const names = [...script.matchAll(/^(?:async )?function ([\w$]+)/gm)].map(m => m[1]).filter(name => !REPLACED.includes(name));
+    for (const name of names) {
+      const decls = src.match(new RegExp(`^(export )?(async )?function ${name.replace(/\$/g, '\\$')}(?![\\w$])`, 'gm')) || [];
+      expect(decls.length, `src khai báo ${name}`).toBe(1);
+    }
+  });
+
+  it('mỗi màn một file trong src/screens', () => {
+    for (const s of SCREENS) expect(existsSync(`src/screens/${s}.ts`), s).toBe(true);
   });
 
   it('index.html giữ nguyên markup <body> và các vùng gốc', () => {

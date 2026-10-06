@@ -1,8 +1,8 @@
 import { aiCfg } from '../config/ai';
 import { $, esc } from '../core/dom';
 import { save } from '../data/save';
-import { llmBase, provOf } from '../legacy/app.js';
 import { llmChat } from './llm';
+import { llmBase, provOf } from './providers';
 import { meetingContext } from './summary';
 
 /* ---------- Hỏi đáp về cuộc họp bằng model trên máy ---------- */
