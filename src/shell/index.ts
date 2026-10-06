@@ -1,8 +1,8 @@
+import { todayISO } from '../core/clock';
 import { $, esc, icon, MOD_LABEL } from '../core/dom';
 import { fmtTimer } from '../core/format';
 import { rec, state, ui } from '../core/state';
 import { resolvedTheme } from '../core/theme';
-import { TODAY } from '../data/demo-time';
 import { noteById, openActions } from '../data/query';
 import { FOLDERS } from '../data/sample';
 import { proc } from '../processing';
@@ -14,7 +14,7 @@ import { avatar, mountMascots } from './widgets';
    ===================================================================== */
 export function sidebarHtml() {
   const r = route(); const cur = n => (r.name === n || (n === 'notes' && r.name === 'note') ? 'aria-current="page"' : '');
-  const todayCount = state.notes.filter(n => n.date === TODAY).length;
+  const today = todayISO(); const todayCount = state.notes.filter(n => n.date === today).length;
   const openCount = openActions().length;
   const recNote = rec.active ? noteById(rec.noteId) : null;
   const dark = resolvedTheme() === 'dark';

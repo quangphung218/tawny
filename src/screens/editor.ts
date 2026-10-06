@@ -6,9 +6,9 @@ import { aiCfg, LLM_PROVIDERS } from '../config/ai';
 import { recCfg } from '../config/recording';
 import { announce } from '../core/announce';
 import { $, $$, esc, icon, IS_MAC, MOD_LABEL } from '../core/dom';
+import { nowHM, todayISO } from '../core/clock';
 import { fmtBytes, fmtDate, fmtTimer, pad } from '../core/format';
 import { rec, state, ui } from '../core/state';
-import { DEMO_NOW, TODAY } from '../data/demo-time';
 import { folderOf, noteById, personName, templateOf, uid, whoName } from '../data/query';
 import { PEOPLE, FOLDERS } from '../data/sample';
 import { save } from '../data/save';
@@ -23,7 +23,7 @@ import { avatar, avatars, mascot, statusBadge } from '../shell/widgets';
    ===================================================================== */
 export function createNote() {
   const tpl = templateOf(state.settings.defaultTemplate);
-  const n = { id: uid('n'), title: 'Ghi chú mới', date: TODAY, start: pad(DEMO_NOW.getHours()) + ':' + pad(DEMO_NOW.getMinutes()), end: '', calendar: false, attendees: ['me'], folder: 'ca-nhan', tags: [], template: tpl ? tpl.id : 'general', duration: 0, raw: tpl ? tpl.sections.map(s => s + '\n- ').join('\n\n') : '', transcript: [], enhanced: null, fresh: true };
+  const n = { id: uid('n'), title: 'Ghi chú mới', date: todayISO(), start: nowHM(), end: '', calendar: false, attendees: ['me'], folder: 'ca-nhan', tags: [], template: tpl ? tpl.id : 'general', duration: 0, raw: tpl ? tpl.sections.map(s => s + '\n- ').join('\n\n') : '', transcript: [], enhanced: null, fresh: true };
   state.notes.unshift(n); save(); location.replace('#/note/' + n.id); return undefined;
 }
 export function renderEditor(arg) {

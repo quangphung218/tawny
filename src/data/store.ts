@@ -1,3 +1,4 @@
+import { migrate } from './migrate';
 import { makeNotes, TEMPLATES } from './sample';
 import type { AppState, Settings } from './types';
 
@@ -8,11 +9,16 @@ export const DEFAULT_SETTINGS: Settings = {
 
 /* ---------- STATE ---------- */
 export const STORE_KEY = 'hat-ghi-chu-proto-v1';
+/** Đọc dữ liệu đã lưu (hỏng hoặc thiếu notes/templates thì dùng dữ liệu mẫu như prototype), nâng lên DATA_VERSION rồi lưu lại. */
 export function load(): AppState {
+  let s: AppState | null = null;
   try {
     const raw = localStorage.getItem(STORE_KEY);
-    if (raw) { const s = JSON.parse(raw); if (s && s.notes && s.templates) return s; }
+    if (raw) { const p = JSON.parse(raw); if (p && p.notes && p.templates) s = p; }
   } catch (e) { /* bỏ qua dữ liệu hỏng */ }
-  return fresh();
+  s = migrate(s || fresh());
+  // Chưa dùng save() của data/save.ts: lúc này state chưa tạo xong.
+  try { localStorage.setItem(STORE_KEY, JSON.stringify(s)); } catch (e) { /* bộ nhớ đầy */ }
+  return s;
 }
 export function fresh(): AppState { return { notes: makeNotes(), templates: TEMPLATES.map(t => ({ ...t, sections: [...t.sections] })), settings: { ...DEFAULT_SETTINGS, calendars: { ...DEFAULT_SETTINGS.calendars }, integrations: { ...DEFAULT_SETTINGS.integrations } } }; }

@@ -5,7 +5,7 @@ import { DEFAULT_CONSENT, recCfg } from '../../src/config/recording';
 import { esc, icon } from '../../src/core/dom';
 import { fmtBytes, fmtDate, fmtTimer } from '../../src/core/format';
 import { replaceState, state } from '../../src/core/state';
-import { TODAY } from '../../src/data/demo-time';
+import { todayISO } from '../../src/core/clock';
 import { TEMPLATES } from '../../src/data/sample';
 import { save } from '../../src/data/save';
 import { fresh, load, STORE_KEY } from '../../src/data/store';
@@ -44,7 +44,7 @@ describe('data: lưu trữ', () => {
     expect(load().notes.length).toBe(9);
     localStorage.setItem(STORE_KEY, '{hỏng');
     expect(load().templates.map(t => t.id)).toEqual(TEMPLATES.map(t => t.id));
-    expect(load().notes.filter(n => n.date === TODAY).length).toBe(4);
+    expect(load().notes.filter(n => n.date === todayISO()).length).toBe(4);
   });
 
   it('fresh tạo bản sao mới, không dùng chung mảng với TEMPLATES', () => {
