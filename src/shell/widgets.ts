@@ -1,0 +1,23 @@
+import { $, $$, esc, icon } from '../core/dom';
+import { fmtDate } from '../core/format';
+import { folderOf, meetingStatus } from '../data/query';
+import { PEOPLE } from '../data/sample';
+
+/* ---------- Thành phần dùng chung giữa các màn ---------- */
+export function mascot(mode = 'idle', cls = '') { const t = $('#tpl-mascot').content.firstElementChild.cloneNode(true); t.classList.add('mascot--' + mode); if (cls) t.classList.add(cls); return t.outerHTML; }
+export function avatar(id, size = '') { const p = PEOPLE[id] || { short: '?', color: '#ECE5F2', name: id }; return `<span class="avatar ${size}" style="background:${p.color}" title="${esc(p.name)}" aria-label="${esc(p.name)}">${esc(p.short)}</span>`; }
+export function avatars(ids, max = 4) { const list = ids.slice(0, max).map(id => avatar(id)).join(''); const more = ids.length > max ? `<span class="avatar" style="background:#EAE5F1">+${ids.length - max}</span>` : ''; return `<span class="avatar-stack">${list}${more}</span>`; }
+export function statusBadge(n) {
+  const s = meetingStatus(n);
+  const map = { done: ['badge-done', 'check', 'Đã tóm tắt'], raw: ['badge-raw', 'edit', 'Chưa tóm tắt'], live: ['badge-live', 'mic', 'Đang ghi'], soon: ['badge-soon', 'clock', 'Sắp bắt đầu'], later: ['badge-later', 'calendar', 'Lúc ' + n.start], empty: ['badge-later', 'notes', 'Trống'] };
+  const [cls, ic, label] = map[s]; return `<span class="badge ${cls}">${icon(ic, 'icon icon-sm')}${label}</span>`;
+}
+export function mountMascots(root) { $$('.mascot-slot', root).forEach(s => { s.innerHTML = mascot(s.dataset.mascot || 'idle'); }); }
+export function noteRow(n) {
+  const f = folderOf(n.folder);
+  return `<a class="list-row note-row" href="#/note/${n.id}">
+    <span class="row-icon" style="background:${f ? f.color : '#EAE5F1'}" aria-hidden="true">${icon(n.calendar ? 'calendar' : 'notes', 'icon icon-sm')}</span>
+    <span class="od-field od-fill"><strong class="od-truncate">${esc(n.title)}</strong><span class="od-truncate">${fmtDate(n.date)}${n.start ? ' · ' + n.start : ''} · ${f ? esc(f.name) : 'Không thư mục'} · ${n.attendees.length} người</span></span>
+    <span class="od-fixed">${statusBadge(n)}</span>
+  </a>`;
+}

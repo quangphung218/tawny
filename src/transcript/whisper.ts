@@ -7,10 +7,13 @@ import { toast } from '../core/toast';
 import { whisperInference, whisperRoot } from '../ai/http';
 import { enhance } from '../ai/summary';
 import { AudioDB } from '../data/audio-db';
+import { profileOf, sttLabel } from '../ai/providers';
+import { noteById } from '../data/query';
 import { save } from '../data/save';
-import { dropAudio, mascot, noteById, profileOf, sttLabel } from '../legacy/app.js';
 import { closeModal, confirmModal, openModal } from '../overlays/modal';
 import { procEnd, procSet, procStart } from '../processing';
+import { dropAudio } from '../recording/files';
+import { mascot } from '../shell/widgets';
 import { render } from '../router';
 
 /* ---------- whisper.cpp chạy trên máy: tạo lời thoại thật từ file ghi âm ---------- */

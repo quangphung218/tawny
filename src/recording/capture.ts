@@ -7,17 +7,21 @@ import { toast } from '../core/toast';
 import { enhance } from '../ai/summary';
 import { AudioDB } from '../data/audio-db';
 import { save } from '../data/save';
-import {
-  askPersist, audioExt, downloadBlob, dropAudio, mascot, noteById, pickMime, resolveSpeech, scheduleLine, slug, uid,
-} from '../legacy/app.js';
+import { downloadBlob, slug } from '../core/files';
+import { noteById, uid } from '../data/query';
 import { syncInert } from '../overlays/focus';
 import { closeModal, confirmModal, openModal } from '../overlays/modal';
 import { autoProcess } from '../processing';
 import { render } from '../router';
+import { askPersist } from '../screens/settings';
+import { mascot } from '../shell/widgets';
+import { resolveSpeech } from '../transcript/pack';
 import { speechStart, speechStop } from '../transcript/speech';
 import { usesWhisper } from '../transcript/whisper';
 import { ensureLiveMic, getMic, listMics, micErrKind, micPermState, needCheck, perm, stopStream } from './devices';
 import { micProblemModal, permExplainModal } from './errors';
+import { audioExt, dropAudio, pickMime } from './files';
+import { scheduleLine } from './live';
 import { precheckModal } from './precheck';
 import { reviewModal } from './review';
 

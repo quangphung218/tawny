@@ -1,13 +1,21 @@
 import { $ } from '../core/dom';
+import { scrollPos, scrollSet } from '../core/scroll';
 import { rec, state, ui } from '../core/state';
+import { noteById } from '../data/query';
 import { save } from '../data/save';
 import { detectCheck, renderDetect } from '../detect';
-import {
-  createNote, fillAudio, fillListAudio, fillPermPanel, fillStorage, micTest, micTestStop, mountMascots, noteById, refreshPermUI,
-  renderAI, renderBottomNav, renderEditor, renderHome, renderNotes, renderOnboarding, renderRecbar, renderRecordings, renderSettings,
-  renderSidebar, renderTasks, renderTemplates, scrollPos, scrollSet,
-} from '../legacy/app.js';
 import { recStart } from '../recording/capture';
+import { renderAI } from '../screens/ai';
+import { createNote, fillAudio, renderEditor } from '../screens/editor';
+import { renderHome } from '../screens/home';
+import { renderNotes } from '../screens/notes';
+import { renderOnboarding } from '../screens/onboarding';
+import { fillListAudio, renderRecordings } from '../screens/recordings';
+import { fillPermPanel, fillStorage, micTest, micTestStop, refreshPermUI, renderSettings } from '../screens/settings';
+import { renderTasks } from '../screens/tasks';
+import { renderTemplates } from '../screens/templates';
+import { renderBottomNav, renderRecbar, renderSidebar } from '../shell';
+import { mountMascots } from '../shell/widgets';
 
 /* ---------- ROUTER ---------- */
 export function route() { const h = location.hash.replace(/^#\/?/, '') || 'home'; const [name, ...rest] = h.split('#')[0].split('/'); return { name, arg: rest.join('/') }; }

@@ -3,10 +3,11 @@ import { $, $$, esc, icon } from '../core/dom';
 import { fmtBytes, fmtTimer } from '../core/format';
 import { toast } from '../core/toast';
 import { enhance } from '../ai/summary';
+import { personName, whoName } from '../data/query';
 import { save } from '../data/save';
-import { audioExt, dropAudio, personName, whoName } from '../legacy/app.js';
 import { closeModal, openModal } from '../overlays/modal';
 import { render } from '../router';
+import { audioExt, dropAudio } from './files';
 import { whisperTranscribe } from '../transcript/whisper';
 
 /* ---------- Bước 5: xem lại sau khi ghi ---------- */
