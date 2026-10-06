@@ -63,6 +63,14 @@ async function openPage(browser: Browser, kind: 'proto' | 'app', viewport: { wid
   });
   await ctx.route(PROTO_URL, route => route.fulfill({ contentType: 'text/html; charset=utf-8', body: PROTO_HTML }));
 
+  // SpeechRecognition.available({ processLocally }) (màn Cài đặt) làm renderer Chromium headless crash.
+  // Bỏ API này ở cả hai trang để cùng hiện "Trình duyệt chưa hỗ trợ".
+  await ctx.addInitScript(() => {
+    const w = window as any;
+    for (const C of [w.SpeechRecognition, w.webkitSpeechRecognition]) {
+      if (C) Object.defineProperty(C, 'available', { value: undefined, configurable: true });
+    }
+  });
   const page = await ctx.newPage();
   const errors: string[] = [];
   page.on('pageerror', e => errors.push(e.message));
@@ -80,9 +88,12 @@ async function prepare(page: Page, url: string, shot: Shot) {
       s.settings.onboarded = true;
       localStorage.setItem(k, JSON.stringify(s));
     }, STORE_KEY);
-    await page.goto('about:blank');
+    // Tải lại để app đọc settings mới, rồi đổi hash trong trang như người dùng chuyển màn.
+    await page.reload();
+    if (shot.hash !== '#/home') await page.evaluate(h => { location.hash = h; }, shot.hash);
+  } else {
+    await page.goto(url + shot.hash);
   }
-  await page.goto(url + shot.hash);
   await page.waitForLoadState('networkidle');
   await page.evaluate(() => document.fonts.ready);
   if (shot.palette) {
