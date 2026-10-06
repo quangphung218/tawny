@@ -1,5 +1,6 @@
 import { $ } from '../core/dom';
-import { mountMascots, sidebarHtml } from '../legacy/app.js';
+import { sidebarHtml } from '../shell';
+import { mountMascots } from '../shell/widgets';
 import { focusBack, syncInert } from './focus';
 
 /* Menu kéo trên màn hẹp: dùng lại nội dung thanh bên. */

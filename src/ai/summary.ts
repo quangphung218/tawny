@@ -3,14 +3,16 @@ import { $, $$, esc, icon } from '../core/dom';
 import { fmtDate, fmtTimer } from '../core/format';
 import { ui } from '../core/state';
 import { toast } from '../core/toast';
+import { noteById, whoName } from '../data/query';
 import { save } from '../data/save';
-import {
-  attachTimes, buildEnhanced, isLocalLLM, lineTime, llmErrorHtml, mascot, noteById, parseTimePrefix, whoName,
-} from '../legacy/app.js';
 import { closeModal, openModal } from '../overlays/modal';
 import { procEnd, procSet, procStart } from '../processing';
 import { go, render, route } from '../router';
+import { mascot } from '../shell/widgets';
+import { attachTimes, lineTime, parseTimePrefix } from '../transcript/times';
 import { llmChat } from './llm';
+import { isLocalLLM, llmErrorHtml } from './providers';
+import { buildEnhanced } from './sample';
 import { addVersion, openCompare, pushVersion, versionsOf } from './versions';
 
 /* ---------- Tóm tắt mô phỏng (model trên mạng) hoặc chuyển sang model trên máy ---------- */

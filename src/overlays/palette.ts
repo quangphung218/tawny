@@ -3,11 +3,13 @@ import { $, esc, icon } from '../core/dom';
 import { fmtDate } from '../core/format';
 import { rec, ui } from '../core/state';
 import { detectSim } from '../detect';
-import {
-  mascot, mountMascots, openActions, personName, recNow, resolvedTheme, shortcutsModal, sortedNotes, toggleTheme,
-} from '../legacy/app.js';
+import { resolvedTheme, toggleTheme } from '../core/theme';
+import { openActions, personName, sortedNotes } from '../data/query';
 import { recStop } from '../recording/capture';
+import { recNow } from '../recording/live';
 import { go } from '../router';
+import { shortcutsModal } from '../screens/settings';
+import { mascot, mountMascots } from '../shell/widgets';
 import { closeDrawer } from './drawer';
 import { focusBack, syncInert } from './focus';
 import { closeModal } from './modal';
@@ -22,7 +24,7 @@ export function paletteItems(q: string) {
     .map(n => ({ group: 'Ghi chú', icon: n.calendar ? 'calendar' : 'notes', title: n.title, sub: `${fmtDate(n.date)}${n.start ? ' · ' + n.start : ''} · ${n.attendees.length} người`, run: () => go('note/' + n.id) }));
   const tasks = openActions().filter(x => !ql || (x.action.text + ' ' + x.note.title).toLowerCase().includes(ql)).slice(0, ql ? 5 : 3)
     .map(x => ({ group: 'Việc cần làm', icon: 'tasks', title: x.action.text, sub: x.note.title, run: () => { ui.noteTab = 'enhanced'; go('note/' + x.note.id); } }));
-  const cmds = [
+  const cmds = ([
     rec.active ? ['stop', 'Dừng ghi âm', '', recStop] : ['mic', 'Ghi âm ngay', '', recNow],
     ['plus', 'Tạo ghi chú mới', 'N', () => go('new')],
     ['tasks', 'Mở Việc cần làm', 'G T', () => go('tasks')],
@@ -35,7 +37,7 @@ export function paletteItems(q: string) {
     ['settings', 'Mở Cài đặt', '', () => go('settings')],
     !rec.active && detectCfg().apps ? ['sparkles', 'Chạy thử phát hiện cuộc họp (Zoom, mô phỏng)', '', () => detectSim('Zoom')] : null,
     ['keyboard', 'Xem phím tắt', '?', shortcutsModal],
-  ].filter(Boolean).filter(c => !ql || c[1].toLowerCase().includes(ql)).map(([ic, title, kbd, run]) => ({ group: 'Lệnh', icon: ic, title, sub: '', kbd, run }));
+  ] as any[]).filter(Boolean).filter(c => !ql || c[1].toLowerCase().includes(ql)).map(([ic, title, kbd, run]) => ({ group: 'Lệnh', icon: ic, title, sub: '', kbd, run }));
   return ql ? [...notes, ...tasks, ...cmds] : [...cmds.slice(0, 4), ...notes, ...tasks];
 }
 export function paletteListHtml() {

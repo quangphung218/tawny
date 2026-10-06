@@ -2,8 +2,8 @@ import { $ } from '../core/dom';
 import { rec, state } from '../core/state';
 import { toast } from '../core/toast';
 import { save } from '../data/save';
-import { appendLine, scheduleLine } from '../legacy/app.js';
 import { media } from '../recording/capture';
+import { appendLine, scheduleLine } from '../recording/live';
 import { render } from '../router';
 
 /* ---------- Nhận dạng giọng nói của trình duyệt (Web Speech) ---------- */

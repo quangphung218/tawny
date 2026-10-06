@@ -4,7 +4,7 @@ import { fmtTimer } from '../core/format';
 import { toast } from '../core/toast';
 import { enhance } from '../ai/summary';
 import { renderDetect } from '../detect';
-import { renderRecbar } from '../legacy/app.js';
+import { renderRecbar } from '../shell';
 import { whisperTranscribe } from '../transcript/whisper';
 
 /* ---------- Xử lý sau khi ghi: tạo lời thoại rồi tóm tắt, chạy nền ---------- */

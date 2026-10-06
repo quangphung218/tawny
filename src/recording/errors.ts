@@ -1,6 +1,6 @@
 import { icon } from '../core/dom';
-import { mascot } from '../legacy/app.js';
 import { openModal } from '../overlays/modal';
+import { mascot } from '../shell/widgets';
 import { browserGuide } from './devices';
 
 /* ---------- Các hộp lỗi micro ---------- */
