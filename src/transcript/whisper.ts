@@ -1,0 +1,101 @@
+import { aiCfg, STT_PROVIDERS } from '../config/ai';
+import { recCfg } from '../config/recording';
+import { $, esc, icon } from '../core/dom';
+import { fmtTimer } from '../core/format';
+import { rec, state } from '../core/state';
+import { toast } from '../core/toast';
+import { whisperInference, whisperRoot } from '../ai/http';
+import { enhance } from '../ai/summary';
+import { AudioDB } from '../data/audio-db';
+import { save } from '../data/save';
+import { dropAudio, mascot, noteById, profileOf, sttLabel } from '../legacy/app.js';
+import { closeModal, confirmModal, openModal } from '../overlays/modal';
+import { procEnd, procSet, procStart } from '../processing';
+import { render } from '../router';
+
+/* ---------- whisper.cpp chạy trên máy: tạo lời thoại thật từ file ghi âm ---------- */
+export const WHISPER_CMD = './build/bin/whisper-server -m models/ggml-large-v3-turbo.bin --host 127.0.0.1 --port 8080';
+export function whisperURL() { return ((aiCfg().stt.endpoint || 'http://localhost:8080').trim()).replace(/\/+$/, ''); }
+export function usesWhisper() { return aiCfg().stt.provider === 'local-stt'; }
+export async function toWav16k(blob) {
+  const AC = window.AudioContext || (window as any).webkitAudioContext; const ctx = new AC();
+  let audio; try { audio = await ctx.decodeAudioData(await blob.arrayBuffer()); } finally { ctx.close().catch(() => {}); }
+  const rate = 16000; const off = new OfflineAudioContext(1, Math.max(1, Math.ceil(audio.duration * rate)), rate);
+  const src = off.createBufferSource(); src.buffer = audio; src.connect(off.destination); src.start();
+  const data = (await off.startRendering()).getChannelData(0);
+  const ab = new ArrayBuffer(44 + data.length * 2); const v = new DataView(ab);
+  const w = (o, s) => { for (let i = 0; i < s.length; i++) v.setUint8(o + i, s.charCodeAt(i)); };
+  w(0, 'RIFF'); v.setUint32(4, 36 + data.length * 2, true); w(8, 'WAVE'); w(12, 'fmt '); v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true);
+  v.setUint32(24, rate, true); v.setUint32(28, rate * 2, true); v.setUint16(32, 2, true); v.setUint16(34, 16, true); w(36, 'data'); v.setUint32(40, data.length * 2, true);
+  for (let i = 0; i < data.length; i++) { const s = Math.max(-1, Math.min(1, data[i])); v.setInt16(44 + i * 2, s < 0 ? s * 0x8000 : s * 0x7fff, true); }
+  return new Blob([ab], { type: 'audio/wav' });
+}
+function whisperLines(data) {
+  const segs = Array.isArray(data && data.segments) ? data.segments : [];
+  const lines = segs.map(s => ['me', String(s.text || '').trim(), Math.max(0, Math.round(+s.start || (s.offsets ? s.offsets.from / 1000 : 0)))]).filter(l => l[1]);
+  if (!lines.length && data && data.text && data.text.trim()) lines.push(['me', data.text.trim(), 0]);
+  return lines;
+}
+export async function whisperPing(url) {
+  const ctrl = new AbortController(); const t = setTimeout(() => ctrl.abort(), 3000);
+  try { await whisperRoot(url || whisperURL(), ctrl.signal); return true; } catch (e) { return false; } finally { clearTimeout(t); }
+}
+function whisperHelpHtml(reason) {
+  return `<div class="od-stack" style="--od-gap:12px"><p>${reason}</p>
+    <ol class="w-help">
+      <li><strong>Chạy whisper.cpp server trên máy</strong><code class="w-cmd">${esc(WHISPER_CMD)}</code></li>
+      <li><strong>Kiểm tra địa chỉ</strong><span>Đang gọi tới <code>${esc(whisperURL())}/inference</code>. Đổi ở Model AI nếu server chạy cổng khác.</span></li>
+      <li><strong>Nếu server đã chạy mà vẫn lỗi</strong><span>Trình duyệt có thể đang chặn vì CORS. Chạy app bằng bản desktop hoặc mở qua localhost.</span></li>
+    </ol></div>`;
+}
+const wjob = { ctrl: null, timer: null };
+export async function whisperTranscribe(noteId, opts: Record<string, any> = {}) {
+  const n = noteById(noteId);
+  if (!n || !n.audio) { toast('Ghi chú này chưa có file ghi âm.', 'error'); return; }
+  if (rec.active && rec.noteId === n.id) { toast('Dừng ghi trước khi tạo lời thoại.', 'error'); return; }
+  if (!usesWhisper()) {
+    confirmModal({ title: 'Dùng whisper.cpp trên máy?', text: `Model chuyển giọng nói hiện là ${esc(sttLabel())}. Chuyển sang whisper.cpp chạy trên máy để tạo lời thoại thật từ file này? Âm thanh không rời khỏi máy.`, okLabel: 'Chuyển và tạo lời thoại',
+      onOk() { const c = aiCfg().stt; const p = STT_PROVIDERS.find(x => x.id === 'local-stt'); const pr = profileOf(p); c.provider = p.id; c.model = ''; c.endpoint = pr.endpoint || p.endpoint; save(); setTimeout(() => whisperTranscribe(noteId, opts), 160); } });
+    return;
+  }
+  const real = /^(browser|browser-local|whisper-local)$/.test(n.tsource || '') && n.transcript.length;
+  if (real && !opts.confirmed) { confirmModal({ title: 'Thay lời thoại hiện có?', text: `Lời thoại hiện có (${n.transcript.length} đoạn) sẽ được thay bằng kết quả của whisper.cpp.`, okLabel: 'Thay lời thoại', onOk() { setTimeout(() => whisperTranscribe(noteId, { ...opts, confirmed: true }), 160); } }); return; }
+  const ctrl = new AbortController(); wjob.ctrl = ctrl; const t0 = Date.now(); let done = false;
+  const step = (i) => { if (opts.bg) procSet(['', 'Chuyển file sang WAV…', 'whisper.cpp đang nghe file…', 'Ghép lời thoại…'][i]); [1, 2, 3].forEach(k => { const el = $('#w-s' + k); if (el) { el.classList.toggle('is-done', k < i); el.classList.toggle('is-active', k === i); } }); };
+  if (opts.bg) procStart(n, 'Đang tạo lời thoại', 'Chuyển file sang WAV…', ctrl); else openModal({ title: 'Đang tạo lời thoại', body: `<div class="od-row-top" style="--od-gap:16px">${mascot('processing', 'mascot-sm')}<div class="od-stack od-fill" style="--od-gap:12px">
+      <ol class="w-steps" aria-live="polite"><li id="w-s1" class="is-active">Chuyển file sang WAV 16 kHz</li><li id="w-s2">whisper.cpp đang nghe file <span class="od-nowrap">${fmtTimer(n.audio.duration)}</span></li><li id="w-s3">Ghép lời thoại theo mốc thời gian</li></ol>
+      <p class="small muted">Đã chạy <span id="w-elapsed" class="od-nowrap">00:00</span>. Thời gian tuỳ model và máy. Âm thanh chỉ đi tới <code>${esc(whisperURL())}</code>.</p></div></div>`,
+    foot: `<button class="btn" data-action="close-modal">Huỷ</button>`,
+    onClose() { if (!done) ctrl.abort(); clearInterval(wjob.timer); } });
+  clearInterval(wjob.timer); wjob.timer = setInterval(() => { const el = $('#w-elapsed'); if (el) el.textContent = fmtTimer(Math.round((Date.now() - t0) / 1000)); }, 1000);
+  const fail = (title, html) => { done = true; clearInterval(wjob.timer); if (opts.bg) procEnd(); openModal({ title, body: html, foot: `<a class="btn" href="#/ai" data-action="close-modal">${icon('settings', 'icon icon-sm')}Mở Model AI</a><button class="btn btn-primary" data-action="whisper-run" data-note="${n.id}">${icon('refresh', 'icon icon-sm')}Thử lại</button>` }); };
+  let wav;
+  try { const blob = await AudioDB.get(n.audio.id); if (!blob) throw new Error('missing'); wav = await toWav16k(blob); }
+  catch (e) { if (ctrl.signal.aborted) return; fail('Không đọc được file ghi âm', `<p>Trình duyệt không chuyển được file này sang WAV. Thử tải file về, đổi sang .wav hoặc .mp3 rồi tải lên lại.</p>`); return; }
+  if (ctrl.signal.aborted) return;
+  step(2);
+  const fd = new FormData(); const c = aiCfg().stt;
+  fd.append('file', wav, 'cu-not.wav'); fd.append('response_format', 'verbose_json'); fd.append('temperature', '0');
+  const lg = state.settings.language; fd.append('language', lg === 'auto' ? 'auto' : lg === 'en' ? 'en' : 'vi');
+  const vocab = recCfg().vocab.split('\n').map(x => x.trim()).filter(Boolean).join(', '); if (vocab) fd.append('prompt', vocab);
+  let data;
+  try {
+    const res = await whisperInference(whisperURL(), fd, ctrl.signal);
+    if (!res.ok) { const body = (await res.text().catch(() => '')).slice(0, 200); fail('whisper.cpp báo lỗi', `<p>Server trả về lỗi <strong>${res.status}</strong>.</p>${body ? `<pre class="w-err">${esc(body)}</pre>` : ''}${whisperHelpHtml('Kiểm tra cửa sổ chạy server để xem chi tiết.')}`); return; }
+    data = await res.json();
+  } catch (e) {
+    if (ctrl.signal.aborted) { toast('Đã huỷ tạo lời thoại.', 'info', 2000); return; }
+    fail('Không kết nối được whisper.cpp', whisperHelpHtml(`Không gọi được server ở <code>${esc(whisperURL())}</code>.`)); return;
+  }
+  step(3);
+  const lines = whisperLines(data);
+  done = true; clearInterval(wjob.timer); if (opts.bg) procEnd(); else closeModal(true);
+  if (!lines.length) { toast('whisper.cpp không nghe thấy lời nói nào trong file này.', 'info', 4500); return; }
+  n.transcript = lines; n.tsource = 'whisper-local'; n.attendees = [...new Set(['me', ...n.attendees])];
+  n.whisper = { at: Date.now(), model: data.model || '', seconds: Math.round((Date.now() - t0) / 1000), lang: data.language || state.settings.language };
+  aiCfg().status.stt = { ok: true, at: Date.now() };
+  if (opts.drop) dropAudio(n);
+  save(); render();
+  toast(`Đã tạo ${lines.length} đoạn lời thoại bằng whisper.cpp trong ${fmtTimer(n.whisper.seconds)}.`, 'success', 4500);
+  if (opts.then === 'enhance') enhance(n.id, { bg: opts.bg });
+}
