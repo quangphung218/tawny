@@ -201,6 +201,23 @@ describe('Lúc đang ghi: lưu tạm và khôi phục (mục 4.1 bước 5)', ()
   });
 });
 
+describe('Ghi đè bản ghi cũ', () => {
+  it('thời lượng ghi chú tính lại theo lần ghi mới, không cộng dồn với bản cũ', async () => {
+    state.settings.autoEnhance = false;
+    const n = newNote();
+    db.set('a-old', new Blob(['x']));
+    Object.assign(n, { duration: 30, audio: { id: 'a-old', mime: 'audio/webm', size: 1, duration: 1800, createdAt: 1 }, transcript: [['me', 'Cũ']] });
+    await recStart(n.id, { sample: true });
+    expect(modalTitle()).toBe('Ghi đè bản ghi âm cũ?');
+    (document.querySelector('[data-action="confirm-ok"]') as HTMLElement).click();
+    expect(rec).toMatchObject({ active: true, mode: 'sample', noteId: n.id });
+    expect(n.audio).toBeUndefined();
+    await vi.advanceTimersByTimeAsync(120000);
+    recStop();
+    expect(n.duration).toBe(2);
+  });
+});
+
 describe('recStop: sau khi dừng ghi theo settings.autoEnhance (mục 4.1 bước 6)', () => {
   /** Server giả: whisper.cpp và Ollama trả lời khi test gọi release(). */
   function servers() {

@@ -32,7 +32,7 @@ export const media: Record<string, any> = { stream: null, recorder: null, chunks
 
 function askReplace(n, then) {
   if (!n.audio && !n.transcript.length) { then(); return; }
-  confirmModal({ title: n.audio ? 'Ghi đè bản ghi âm cũ?' : 'Ghi âm mới?', text: n.audio ? `“${esc(n.title)}” đã có file ghi âm ${fmtTimer(n.audio.duration)}. Ghi âm mới sẽ thay file cũ và lời thoại hiện có.` : `Lời thoại hiện có (${n.transcript.length} đoạn) sẽ được thay bằng lời thoại của lần ghi mới.`, okLabel: 'Ghi âm mới', onOk() { dropAudio(n); n.transcript = []; n.tsource = null; save(); then(); } });
+  confirmModal({ title: n.audio ? 'Ghi đè bản ghi âm cũ?' : 'Ghi âm mới?', text: n.audio ? `“${esc(n.title)}” đã có file ghi âm ${fmtTimer(n.audio.duration)}. Ghi âm mới sẽ thay file cũ và lời thoại hiện có.` : `Lời thoại hiện có (${n.transcript.length} đoạn) sẽ được thay bằng lời thoại của lần ghi mới.`, okLabel: 'Ghi âm mới', onOk() { dropAudio(n); n.transcript = []; n.tsource = null; n.duration = 0; save(); then(); } });
 }
 
 /* ---------- Cấu hình ghi âm ---------- */
