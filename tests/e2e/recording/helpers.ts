@@ -1,0 +1,184 @@
+import { expect, type BrowserContext, type Page, type Route } from '@playwright/test';
+
+/* Môi trường dùng chung cho E2E ghi âm và tự phát hiện (docs/spec/ban-giao-dev.md mục 10.1–10.5). */
+export const STORE_KEY = 'hat-ghi-chu-proto-v1';
+export const PENDING_KEY = 'cu-not-pending-rec';
+export const NOW = new Date('2026-10-02T13:45:00');
+export const FAKE_MEDIA_ARGS = ['--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream'];
+export const INTERVIEW_ID = 'n-interview-lananh';
+export const INTERVIEW_TITLE = 'Phỏng vấn Frontend – Lan Anh';
+
+export type Mic = { id: string; label: string };
+export type OpenOpts = {
+  /** 'fixed': đứng yên ở NOW (thẻ phát hiện); 'flow': bắt đầu ở NOW rồi chạy tiếp (đo micro dùng Date.now trong vòng lặp). */
+  clock?: 'fixed' | 'flow';
+  /** Micro cắm sẵn thêm vào danh sách của enumerateDevices */
+  mics?: Mic[];
+  /** Gộp sâu vào state.settings sau khi qua onboarding */
+  settings?: Record<string, any>;
+};
+
+/* Micro giả lập: thêm/bớt thiết bị trong enumerateDevices, phát devicechange; rút micro thì phát ended trên track đang thu.
+   getUserMedia với deviceId của micro giả lập thì dùng micro giả của Chromium. */
+async function installFakes(ctx: BrowserContext, mics: Mic[]) {
+  await ctx.addInitScript((initial: Mic[]) => {
+    const w = window as any;
+    // SpeechRecognition.available({ processLocally }) làm renderer Chromium headless crash (xem parity.spec.ts).
+    for (const C of [w.SpeechRecognition, w.webkitSpeechRecognition]) {
+      if (C) Object.defineProperty(C, 'available', { value: undefined, configurable: true });
+    }
+    const md = navigator.mediaDevices; if (!md) return;
+    const enumOrig = md.enumerateDevices.bind(md); const gumOrig = md.getUserMedia.bind(md);
+    w.__mics = [...initial]; w.__streams = []; w.__gum = { calls: 0, deny: false };
+    md.enumerateDevices = async () => [...(await enumOrig()), ...w.__mics.map((m: Mic) => ({ deviceId: m.id, groupId: 'g-' + m.id, kind: 'audioinput', label: m.label, toJSON() { return this; } }))];
+    md.getUserMedia = async (c: MediaStreamConstraints) => {
+      w.__gum.calls++;
+      if (w.__gum.deny) throw new DOMException('Permission denied', 'NotAllowedError');
+      const a: any = c && typeof c.audio === 'object' ? { ...c.audio } : null;
+      const want = a && a.deviceId && (a.deviceId.exact || a.deviceId);
+      if (want && w.__mics.some((m: Mic) => m.id === want)) delete a.deviceId;
+      const s = await gumOrig(a ? { ...c, audio: a } : c); w.__streams.push(s); return s;
+    };
+    w.__plug = (m: Mic) => { w.__mics.push(m); md.dispatchEvent(new Event('devicechange')); };
+    w.__unplug = (id: string) => {
+      w.__mics = w.__mics.filter((m: Mic) => m.id !== id);
+      w.__streams.flatMap((s: MediaStream) => s.getAudioTracks()).filter((t: MediaStreamTrack) => t.readyState === 'live').forEach((t: MediaStreamTrack) => t.dispatchEvent(new Event('ended')));
+      md.dispatchEvent(new Event('devicechange'));
+    };
+  }, mics);
+}
+
+/** Đóng băng giờ, đặt lại dữ liệu, qua onboarding bằng giao diện, rồi áp cài đặt riêng của ca kiểm thử. */
+export async function openApp(page: Page, opts: OpenOpts = {}) {
+  const ctx = page.context();
+  if (opts.clock === 'flow') await ctx.clock.install({ time: NOW }); else await ctx.clock.setFixedTime(NOW);
+  await installFakes(ctx, opts.mics || []);
+  await page.goto('/#/home');
+  await page.evaluate(() => new Promise<void>(res => { localStorage.clear(); const r = indexedDB.deleteDatabase('cu-not-audio'); r.onsuccess = r.onerror = r.onblocked = () => res(); }));
+  await page.reload();
+
+  // Onboarding: tên, rồi đồng ý chính sách
+  await page.locator('#ob-name').fill('Tuấn Anh');
+  await page.locator('[data-form="ob-name"] button[type="submit"]').click();
+  await page.locator('#ob-agree-field label.check').click();
+  await expect(page.locator('#ob-agree')).toBeChecked();
+  await page.locator('[data-action="ob-finish"]').click();
+  await expect(page.locator('#view h1').first()).toBeVisible();
+
+  await page.evaluate(({ k, patch }) => {
+    const merge = (dst: Record<string, any>, src: Record<string, any>) => {
+      for (const key of Object.keys(src)) {
+        const v = src[key];
+        if (v && typeof v === 'object' && !Array.isArray(v)) { if (!dst[key] || typeof dst[key] !== 'object') dst[key] = {}; merge(dst[key], v); } else dst[key] = v;
+      }
+    };
+    const s = JSON.parse(localStorage.getItem(k) as string);
+    merge(s.settings, patch);
+    localStorage.setItem(k, JSON.stringify(s));
+  }, { k: STORE_KEY, patch: opts.settings || {} });
+  await page.reload();
+  await expect(page.locator('#view h1').first()).toBeVisible();
+}
+
+/** Mặc định cho các ca ghi âm: không hỏi gửi âm thanh lên Google, lời thoại mẫu chạy trong lúc ghi. */
+export const BASE_SETTINGS = { privacy: { cloudSpeech: 'never' } };
+
+export function settingsOf(page: Page) {
+  return page.evaluate(k => JSON.parse(localStorage.getItem(k) as string).settings, STORE_KEY);
+}
+export function noteOf(page: Page, id: string) {
+  return page.evaluate(({ k, id }) => JSON.parse(localStorage.getItem(k) as string).notes.find((n: any) => n.id === id), { k: STORE_KEY, id });
+}
+export function currentNoteId(page: Page) {
+  return page.evaluate(() => location.hash.replace(/^#\/note\//, '').split('?')[0]);
+}
+
+/** Đang ở hộp Kiểm tra trước khi ghi: tích ô đã báo, bấm Bắt đầu ghi */
+export async function passPrecheck(page: Page) {
+  await expect(page.locator('.modal #modal-title')).toHaveText('Kiểm tra trước khi ghi');
+  // Bấm vào nhãn như người dùng: ô tích thật là input ẩn, check({ force }) hụt khi hộp đang chạy hiệu ứng mở
+  await page.locator('#pc-consent-field label.check').click();
+  await expect(page.locator('#pc-consent')).toBeChecked();
+  await page.locator('[data-action="pc-start"]').click();
+}
+/** Chờ hết đếm ngược, đang ghi trong trình soạn */
+export async function waitRecording(page: Page) {
+  await expect(page.locator('[data-action="rec-stop"]').first()).toBeVisible({ timeout: 15_000 });
+  await expect(page.locator('.countdown')).toHaveCount(0);
+}
+/** Trang chủ › Ghi âm ngay, qua hộp kiểm tra (lần đầu), chờ bắt đầu ghi. Trả về id ghi chú mới. */
+export async function recordFromHome(page: Page, { precheck = true } = {}) {
+  await page.locator('[data-action="new-rec"]').first().click();
+  await expect(page).toHaveURL(/#\/note\/n-/);
+  if (precheck) await passPrecheck(page);
+  await waitRecording(page);
+  return currentNoteId(page);
+}
+/** Chờ đồng hồ ghi tới ít nhất `sec` giây */
+export async function recordFor(page: Page, sec: number) {
+  await expect.poll(async () => {
+    const t = (await page.locator('[data-rec-timer]').first().textContent()) || '00:00';
+    const [m, s] = t.split(':').map(Number); return m * 60 + s;
+  }, { timeout: (sec + 10) * 1000 }).toBeGreaterThanOrEqual(sec);
+}
+
+/** Chạy trong trang: lấy mẫu độ cao các vạch của thanh mức âm trong 2 giây */
+export async function meterSample(sel: string) {
+  const vals: number[] = [];
+  for (let k = 0; k < 20; k++) {
+    document.querySelectorAll(`${sel} i`).forEach(i => { const m = /scaleY\(([\d.]+)\)/.exec((i as HTMLElement).style.transform); if (m) vals.push(+m[1]); });
+    await new Promise(r => setTimeout(r, 100));
+  }
+  return { max: Math.max(0, ...vals), distinct: new Set(vals.map(v => v.toFixed(2))).size };
+}
+
+/** Ghi lại mọi hộp thoại mở ra từ giờ (window.__modals) */
+export async function watchModals(page: Page) {
+  await page.evaluate(() => {
+    const w = window as any; w.__modals = [];
+    new MutationObserver(() => { const t = document.querySelector('#modal-root #modal-title'); if (t && w.__modals[w.__modals.length - 1] !== t.textContent) w.__modals.push(t.textContent); })
+      .observe(document.getElementById('modal-root') as HTMLElement, { childList: true, subtree: true });
+  });
+}
+/** Ghi lại các giai đoạn hiện trên thanh dưới khi xử lý sau ghi (window.__stages) */
+export async function watchProcBar(page: Page) {
+  await page.evaluate(() => {
+    const w = window as any; w.__stages = [];
+    new MutationObserver(() => { const t = document.querySelector('#recbar-root .recbar.is-proc .rb-title strong'); const st = t && (t.textContent || '').split(' · ')[0]; if (st && w.__stages[w.__stages.length - 1] !== st) w.__stages.push(st); })
+      .observe(document.getElementById('recbar-root') as HTMLElement, { childList: true, subtree: true });
+  });
+}
+
+/* ---------- Server chạy trên máy giả lập ---------- */
+const CORS = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': '*', 'Access-Control-Allow-Methods': 'GET, POST, OPTIONS' };
+const pause = (ms: number) => new Promise(r => setTimeout(r, ms));
+async function preflight(route: Route) { if (route.request().method() !== 'OPTIONS') return false; await route.fulfill({ status: 204, headers: CORS }); return true; }
+
+export const WHISPER_SEGMENTS = [
+  { start: 0, end: 2, text: 'Xin chào mọi người, mình bắt đầu nhé.' },
+  { start: 2, end: 4, text: 'Hôm nay mình chốt phương án hai.' },
+];
+/** whisper.cpp: POST /inference trả verbose_json sau `delay` ms. Trả mảng để đếm số lần gọi. */
+export async function mockWhisper(page: Page, delay = 1500) {
+  const calls: string[] = [];
+  await page.route('http://localhost:8080/**', async route => {
+    if (await preflight(route)) return;
+    calls.push(new URL(route.request().url()).pathname);
+    await pause(delay);
+    await route.fulfill({ status: 200, headers: CORS, contentType: 'application/json', body: JSON.stringify({ language: 'vi', text: WHISPER_SEGMENTS.map(s => s.text).join(' '), segments: WHISPER_SEGMENTS }) });
+  });
+  return calls;
+}
+export const SUMMARY = { tong_quan: 'Nhóm chốt phương án hai.', diem_chinh: ['[00:02] Chốt phương án hai'], quyet_dinh: ['Dùng phương án hai'], viec_can_lam: [{ viec: 'Gửi kế hoạch chi tiết', nguoi: '', han: 'thứ Tư' }], cau_hoi: [] };
+/** Ollama: POST /api/chat trả stream NDJSON chứa JSON tóm tắt sau `delay` ms */
+export async function mockOllama(page: Page, delay = 1500) {
+  const calls: string[] = [];
+  await page.route('http://localhost:11434/**', async route => {
+    if (await preflight(route)) return;
+    calls.push(new URL(route.request().url()).pathname);
+    await pause(delay);
+    const body = JSON.stringify({ model: 'qwen2.5:7b', message: { role: 'assistant', content: JSON.stringify(SUMMARY) }, done: false }) + '\n' + JSON.stringify({ model: 'qwen2.5:7b', message: { role: 'assistant', content: '' }, done: true }) + '\n';
+    await route.fulfill({ status: 200, headers: CORS, contentType: 'application/x-ndjson', body });
+  });
+  return calls;
+}
