@@ -97,6 +97,19 @@ test('trình soạn: C mở hỏi đáp, Esc đóng, Mod+J nhảy khung, Mod+Z h
   expect(errors).toEqual([]);
 });
 
+test('màn hẹp, đang xem khung Ghi chú: C mở hỏi đáp ở khung bên và focus ô hỏi (HD-01)', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await openApp(page, '#/note/n-standup-0210');
+  await page.locator('[data-action="editor-pane"][data-value="notes"]').click();
+  await expect(page.locator('.editor-grid')).toHaveAttribute('data-pane', 'notes');
+
+  await focusView(page);
+  await page.keyboard.press('c');
+  await expect(page.locator('.editor-grid')).toHaveAttribute('data-pane', 'side');
+  await expect(page.locator('#chat-input')).toBeVisible();
+  await expect(page.locator('#chat-input')).toBeFocused();
+});
+
 test('R bắt đầu ghi, M đánh dấu, R dừng ghi', async ({ page }) => {
   const errors: string[] = [];
   page.on('pageerror', e => errors.push(e.message));

@@ -88,6 +88,6 @@ export function onShortcutKey(e) {
   if (e.key.toLowerCase() === 'm' && rec.active) { e.preventDefault(); addMark(); return; }
   if (e.key.toLowerCase() === 'n') { e.preventDefault(); go('new'); return; }
   if (e.key.toLowerCase() === 'r' && route().name === 'note') { e.preventDefault(); const id = route().arg.split('?')[0]; if (rec.active && rec.noteId === id) recStop(); else recStart(id); return; }
-  if (e.key.toLowerCase() === 'c' && route().name === 'note') { e.preventDefault(); ui.chatOpen = !ui.chatOpen; render(); const i = $('#chat-input'); if (i) i.focus(); return; }
+  if (e.key.toLowerCase() === 'c' && route().name === 'note') { e.preventDefault(); ui.chatOpen = !ui.chatOpen; if (ui.chatOpen) ui.editorPane = 'side'; render(); const i = $('#chat-input'); if (i) i.focus(); return; }
   if (e.key.toLowerCase() === 'g') { ui.gChord = true; setTimeout(() => ui.gChord = false, 800); return; }
 }
