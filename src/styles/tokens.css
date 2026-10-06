@@ -1,0 +1,72 @@
+
+/* =====================================================================
+   CÚ NỐT — HỆ THIẾT KẾ "STICKER MỀM"
+   4 vai trò bề mặt, mỗi vai trò một cách thể hiện:
+   · Hành động  = viền mực 2px + bóng lệch cứng (nhấc khi hover, lún khi bấm)
+   · Nội dung   = viền mực 2px + bóng mềm
+   · Nền        = phẳng, viền mảnh
+   · Lớp nổi    = viền mực 2px + bóng lệch 6px
+   ===================================================================== */
+:root {
+  color-scheme: light;
+  /* chữ */
+  --ink: #2F2838; --ink-2: #574E63; --ink-3: #6A6177;
+  /* bề mặt */
+  --bg: #FAF9FC; --surface: #FFFFFF; --surface-2: #F4F1F8; --surface-3: #EAE5F1;
+  --line: #E4DEEC; --line-strong: #C9C0D6;
+  --outline: #2F2838;              /* viền sticker */
+  --hard: #2F2838;                 /* màu bóng lệch cứng */
+  /* thương hiệu */
+  --brand: #77579A; --brand-strong: #5F4382; --brand-soft: #F0E9F7; --on-brand: #FFFFFF;
+  --sun: #F4C24F; --sun-soft: #FCF0CC; --on-sun: #2F2838;
+  --accent: #E2784A; --accent-soft: #FCE7DB;
+  --sky-soft: #E7EEF9; --pink-soft: #FAE6EF; --mint-soft: #E2F3EA;
+  --danger: #B93434; --danger-soft: #FBE3E3; --on-danger: #FFFFFF;
+  --on-pastel: #2F2838;            /* chữ trên avatar / chấm màu pastel từ dữ liệu */
+  --c-sky: #8FB2E3; --c-pink: #EBA2C3; /* chấm phân loại, giữ nguyên ở cả 2 chế độ */
+  --focus: #5B3FA0; --focus-ring: rgba(91, 63, 160, .22); /* quầng mờ quanh ô nhập khi focus */
+  --scrim: rgba(47, 40, 56, .5);
+  /* trạng thái tương tác: nghỉ → hover → bấm luôn đi cùng một hướng ở cả hai chế độ */
+  --hover-bg: #F4F1F8; --press-bg: #EAE5F1; --brand-press: #5F4382;
+
+  --font-display: "Baloo 2", "Arial Rounded MT Bold", "Helvetica Rounded", ui-rounded, system-ui, sans-serif;
+  --font-body: "Quicksand", "Segoe UI", system-ui, -apple-system, sans-serif;
+  --fs-xs: 14px; --fs-sm: 16px; --fs-md: 18px; --fs-lg: 22px; --fs-xl: 28px; --fs-2xl: 36px; --fs-3xl: 48px;
+  --lh: 1.6;
+
+  --s1: 4px; --s2: 8px; --s3: 12px; --s4: 16px; --s5: 20px; --s6: 24px; --s8: 32px; --s10: 40px; --s12: 48px; --s16: 64px;
+  --r-sm: 10px; --r-ctl: 14px; --r-card: 20px; --r-hero: 26px; --r-pill: 999px;
+  --bw: 2px;
+  --ring: 3px solid var(--focus); --ring-gap: 2px; /* vòng focus: cùng độ dày và cùng khoảng cách viền ở mọi control */
+
+  --hard-1: 2px 2px 0 var(--hard);
+  --hard-2: 3px 3px 0 var(--hard);
+  --hard-3: 5px 5px 0 var(--hard);
+  --hard-press: 1px 1px 0 var(--hard);
+  --hard-overlay: 6px 6px 0 var(--hard);
+  --soft: 0 2px 0 rgba(47, 40, 56, .06), 0 10px 28px rgba(47, 40, 56, .08);
+
+  --t-fast: 150ms; --t-base: 220ms; --t-slow: 300ms; --t-screen: 160ms;
+  --ease-out: cubic-bezier(.2, .9, .3, 1.1); --ease-in: cubic-bezier(.5, 0, .8, .4);
+
+  --sidebar-w: 268px; --topbar-h: 64px; --bottom-h: 68px;
+  --safe-b: env(safe-area-inset-bottom, 0px);
+}
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --ink: #F1ECF7; --ink-2: #CFC7DA; --ink-3: #ADA4BA;
+  --bg: #16131B; --surface: #211D28; --surface-2: #1B1821; --surface-3: #2D2836;
+  --line: #352F3E; --line-strong: #4F4760;
+  --outline: #BBAED0;
+  --hard: #5D4B78;
+  --brand: #B898DA; --brand-strong: #CDB3EA; --brand-soft: #2E2639; --on-brand: #1A1520;
+  --sun: #E8BB4E; --sun-soft: #3A3121; --on-sun: #1F1A10;
+  --accent: #EE9068; --accent-soft: #3B2A22;
+  --sky-soft: #1F2A3B; --pink-soft: #3A2431; --mint-soft: #1D3328;
+  --danger: #EE7A7A; --danger-soft: #3D2226; --on-danger: #1A1316;
+  --focus: #D3BCF0; --focus-ring: rgba(211, 188, 240, .28);
+  --scrim: rgba(5, 3, 8, .66);
+  --hover-bg: #2A2533; --press-bg: #352E40; --brand-press: #A684CC;
+  --soft: 0 2px 0 rgba(0, 0, 0, .25), 0 12px 30px rgba(0, 0, 0, .35);
+}
+
