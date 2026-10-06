@@ -1,0 +1,146 @@
+import { expect, test, type Browser, type BrowserContext, type Page } from '@playwright/test';
+import { readFileSync } from 'node:fs';
+import path from 'node:path';
+import pixelmatch from 'pixelmatch';
+import pngjs from 'pngjs';
+
+// So ảnh trực tiếp prototype (docs/spec/index.html) với bản build, không dùng ảnh lưu sẵn.
+// Cả hai trang chạy trên cùng origin localhost (secure context như nhau), mỗi trang một context riêng.
+
+const { PNG } = pngjs;
+const ROOT = process.cwd();
+const ORIGIN = 'http://localhost:4173';
+const PROTO_URL = `${ORIGIN}/__spec__/index.html`;
+const APP_URL = `${ORIGIN}/`;
+const PROTO_HTML = readFileSync(path.join(ROOT, 'docs/spec/index.html'), 'utf8');
+const STORE_KEY = 'hat-ghi-chu-proto-v1';
+const NOW = new Date('2026-10-02T13:45:00');
+const MAX_DIFF_RATIO = 0.001;
+
+/* ---------- font local thay cho Google Fonts, dùng cho cả hai trang ---------- */
+const FONTS: Record<string, number[]> = { 'baloo-2': [500, 600, 700], quicksand: [400, 500, 600, 700] };
+const FONT_DIR = path.join(ROOT, 'node_modules/@fontsource');
+const FONT_CSS = Object.entries(FONTS)
+  .flatMap(([pkg, weights]) => weights.map(w =>
+    readFileSync(path.join(FONT_DIR, pkg, `${w}.css`), 'utf8')
+      .replace(/url\(\.\/files\//g, `url(https://fonts.gstatic.com/fontsource/${pkg}/files/`)))
+  .join('\n');
+const CORS = { 'access-control-allow-origin': '*' };
+
+const VIEWPORTS = [
+  { width: 1280, height: 800 },
+  { width: 900, height: 800 },
+  { width: 390, height: 844 },
+];
+const THEMES = ['light', 'dark'] as const;
+
+type Shot = { name: string; hash: string; onboarded: boolean; palette?: boolean };
+const SHOTS: Shot[] = [
+  ...['#/home', '#/notes', '#/note/n-standup-0210', '#/tasks', '#/recordings', '#/templates', '#/ai', '#/settings']
+    .map(hash => ({ name: hash.slice(2).replace(/\//g, '-'), hash, onboarded: true })),
+  { name: 'onboarding', hash: '#/home', onboarded: false },
+  { name: 'palette', hash: '#/home', onboarded: true, palette: true },
+];
+
+async function openPage(browser: Browser, kind: 'proto' | 'app', viewport: { width: number; height: number }, theme: 'light' | 'dark') {
+  const ctx = await browser.newContext({
+    viewport, deviceScaleFactor: 1, colorScheme: theme, reducedMotion: 'reduce',
+    timezoneId: 'Asia/Ho_Chi_Minh', locale: 'vi-VN',
+  });
+  const googleRequests: string[] = [];
+  await ctx.route('https://fonts.googleapis.com/**', route => {
+    googleRequests.push(route.request().url());
+    return route.fulfill({ contentType: 'text/css; charset=utf-8', headers: CORS, body: FONT_CSS });
+  });
+  await ctx.route('https://fonts.gstatic.com/**', route => {
+    googleRequests.push(route.request().url());
+    const m = new URL(route.request().url()).pathname.match(/^\/fontsource\/([^/]+)\/files\/([^/]+)$/);
+    if (!m || !(m[1] in FONTS)) return route.abort();
+    return route.fulfill({
+      contentType: m[2].endsWith('.woff2') ? 'font/woff2' : 'font/woff', headers: CORS,
+      body: readFileSync(path.join(FONT_DIR, m[1], 'files', m[2])),
+    });
+  });
+  await ctx.route(PROTO_URL, route => route.fulfill({ contentType: 'text/html; charset=utf-8', body: PROTO_HTML }));
+
+  // SpeechRecognition.available({ processLocally }) (màn Cài đặt) làm renderer Chromium headless crash.
+  // Bỏ API này ở cả hai trang để cùng hiện "Trình duyệt chưa hỗ trợ".
+  await ctx.addInitScript(() => {
+    const w = window as any;
+    for (const C of [w.SpeechRecognition, w.webkitSpeechRecognition]) {
+      if (C) Object.defineProperty(C, 'available', { value: undefined, configurable: true });
+    }
+  });
+  const page = await ctx.newPage();
+  const errors: string[] = [];
+  page.on('pageerror', e => errors.push(e.message));
+  await page.clock.setFixedTime(NOW);
+  return { ctx, page, url: kind === 'proto' ? PROTO_URL : APP_URL, googleRequests, errors };
+}
+
+/** Dữ liệu sạch (context mới), rồi đặt settings.onboarded như nhau ở cả hai bên. */
+async function prepare(page: Page, url: string, shot: Shot) {
+  if (shot.onboarded) {
+    await page.goto(url + '#/home');
+    await page.waitForFunction(k => !!localStorage.getItem(k), STORE_KEY, { timeout: 5000 });
+    await page.evaluate(k => {
+      const s = JSON.parse(localStorage.getItem(k) as string);
+      s.settings.onboarded = true;
+      localStorage.setItem(k, JSON.stringify(s));
+    }, STORE_KEY);
+    // Tải lại để app đọc settings mới, rồi đổi hash trong trang như người dùng chuyển màn.
+    await page.reload();
+    if (shot.hash !== '#/home') await page.evaluate(h => { location.hash = h; }, shot.hash);
+  } else {
+    await page.goto(url + shot.hash);
+  }
+  await page.waitForLoadState('networkidle');
+  await page.evaluate(() => document.fonts.ready);
+  if (shot.palette) {
+    await page.keyboard.press('ControlOrMeta+KeyK');
+    await page.locator('#palette-root .palette').waitFor();
+  }
+  await page.waitForTimeout(200);
+  return page.screenshot({ animations: 'disabled', caret: 'hide' });
+}
+
+function compare(a: Buffer, b: Buffer) {
+  const pa = PNG.sync.read(a);
+  const pb = PNG.sync.read(b);
+  expect({ width: pb.width, height: pb.height }, 'kích thước ảnh').toEqual({ width: pa.width, height: pa.height });
+  const diff = new PNG({ width: pa.width, height: pa.height });
+  const pixels = pixelmatch(pa.data, pb.data, diff.data, pa.width, pa.height, { threshold: 0.1 });
+  return { ratio: pixels / (pa.width * pa.height), pixels, diff: PNG.sync.write(diff) };
+}
+
+test.describe.configure({ mode: 'parallel' });
+
+for (const viewport of VIEWPORTS) {
+  for (const theme of THEMES) {
+    for (const shot of SHOTS) {
+      test(`${shot.name} @${viewport.width} ${theme}`, async ({ browser }, testInfo) => {
+        const opened: BrowserContext[] = [];
+        try {
+          const proto = await openPage(browser, 'proto', viewport, theme); opened.push(proto.ctx);
+          const app = await openPage(browser, 'app', viewport, theme); opened.push(app.ctx);
+          const protoShot = await prepare(proto.page, proto.url, shot);
+          const appShot = await prepare(app.page, app.url, shot);
+
+          expect(app.googleRequests, 'app build không được gọi Google Fonts').toEqual([]);
+          expect(app.errors, 'lỗi runtime ở app').toEqual([]);
+          expect(proto.errors, 'lỗi runtime ở prototype').toEqual([]);
+
+          const { ratio, pixels, diff } = compare(protoShot, appShot);
+          if (ratio > MAX_DIFF_RATIO) {
+            await testInfo.attach('prototype', { body: protoShot, contentType: 'image/png' });
+            await testInfo.attach('app', { body: appShot, contentType: 'image/png' });
+            await testInfo.attach('diff', { body: diff, contentType: 'image/png' });
+          }
+          expect(ratio, `${pixels} pixel lệch`).toBeLessThanOrEqual(MAX_DIFF_RATIO);
+        } finally {
+          await Promise.all(opened.map(c => c.close()));
+        }
+      });
+    }
+  }
+}
