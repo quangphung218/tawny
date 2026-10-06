@@ -1,0 +1,79 @@
+import { expect, test, type Page } from '@playwright/test';
+import { BASE_SETTINGS, FAKE_MEDIA_ARGS, WHISPER_SEGMENTS, mockOllama, mockWhisper, noteOf, openApp, recordFor, recordFromHome, watchModals, watchProcBar } from './helpers';
+
+// 10.4 Sau khi dừng ghi. whisper.cpp (/inference) và Ollama (/api/chat) được giả lập bằng page.route.
+test.use({ permissions: ['microphone'], launchOptions: { args: FAKE_MEDIA_ARGS } });
+
+const enhancedTab = (page: Page) => page.locator('[data-action="note-tab"][data-value="enhanced"]');
+const transcriptLines = (page: Page) => page.locator('#transcript-list .t-line');
+
+test('GA-26 tự xử lý, có whisper.cpp: không hiện hộp nào, thanh dưới hiện tạo lời thoại rồi tóm tắt, mở tab Bản tóm tắt', async ({ page }) => {
+  const whisper = await mockWhisper(page);
+  const ollama = await mockOllama(page);
+  await openApp(page, { settings: { ...BASE_SETTINGS, ai: { stt: { provider: 'local-stt', model: '', endpoint: 'http://localhost:8080' } } } });
+  const id = await recordFromHome(page);
+  await recordFor(page, 3);
+  await watchModals(page);
+  await watchProcBar(page);
+  await page.locator('[data-action="rec-stop"]').first().click();
+
+  const bar = page.locator('#recbar-root .recbar.is-proc');
+  await expect(bar).toContainText('Đang tạo lời thoại');
+  await expect(bar).toContainText('Đang tóm tắt', { timeout: 15_000 });
+  await expect(enhancedTab(page)).toHaveAttribute('aria-selected', 'true', { timeout: 15_000 });
+  await expect(bar).toHaveCount(0);
+
+  expect(await page.evaluate(() => (window as any).__stages)).toEqual(['Đang tạo lời thoại', 'Đang tóm tắt']);
+  expect(await page.evaluate(() => (window as any).__modals)).toEqual([]);
+  expect(whisper).toEqual(['/inference']);
+  expect(ollama).toEqual(['/api/chat']);
+  await expect(transcriptLines(page).first()).toContainText(WHISPER_SEGMENTS[0].text);
+  const n = await noteOf(page, id);
+  expect(n.tsource).toBe('whisper-local');
+  expect(n.enhanced.summary).toBe('Nhóm chốt phương án hai.');
+});
+
+test('GA-27 tự xử lý, không có whisper.cpp: lời thoại mẫu, đi thẳng tới bước tóm tắt trên thanh dưới', async ({ page }) => {
+  const whisper = await mockWhisper(page);
+  const ollama = await mockOllama(page);
+  await openApp(page, { settings: BASE_SETTINGS });
+  const id = await recordFromHome(page);
+  await expect(transcriptLines(page).first()).toBeVisible({ timeout: 10_000 });
+  await watchModals(page);
+  await watchProcBar(page);
+  await page.locator('[data-action="rec-stop"]').first().click();
+
+  await expect(page.locator('#recbar-root .recbar.is-proc')).toContainText('Đang tóm tắt');
+  await expect(enhancedTab(page)).toHaveAttribute('aria-selected', 'true', { timeout: 15_000 });
+  expect(await page.evaluate(() => (window as any).__stages)).toEqual(['Đang tóm tắt']);
+  expect(await page.evaluate(() => (window as any).__modals)).toEqual([]);
+  expect(whisper).toEqual([]);
+  expect(ollama).toEqual(['/api/chat']);
+  expect((await noteOf(page, id)).tsource).toBe('model-sample');
+});
+
+test('GA-32 tắt tự xử lý → Lưu: tên người nói mới hiện trong lời thoại, file còn, chưa tóm tắt', async ({ page }) => {
+  const ollama = await mockOllama(page);
+  await openApp(page, { settings: { ...BASE_SETTINGS, autoEnhance: false } });
+  const id = await recordFromHome(page);
+  await expect(transcriptLines(page).first()).toBeVisible({ timeout: 10_000 });
+  await page.locator('[data-action="rec-stop"]').first().click();
+
+  const modal = page.locator('#modal-root .modal');
+  await expect(modal.locator('#modal-title')).toHaveText('Xem lại bản ghi');
+  await modal.locator('#spk-me').fill('Chị Hoa');
+  await modal.locator('.src-card', { hasText: 'Giữ file' }).click();
+  await expect(modal.locator('input[name="rv-keep"][value="keep"]')).toBeChecked();
+  await modal.locator('[data-action="review-save"][data-then="none"]').click();
+
+  await expect(page.locator('#modal-root')).toBeEmpty();
+  await expect(page.locator('#toast-root .toast', { hasText: 'Đã lưu bản ghi.' })).toBeVisible();
+  await expect(transcriptLines(page).first().locator('.t-who')).toContainText('Chị Hoa');
+  await expect(page.locator('#note-audio')).toHaveAttribute('src', /^blob:/, { timeout: 10_000 });
+  const n = await noteOf(page, id);
+  expect(n.speakers).toEqual({ me: 'Chị Hoa' });
+  expect(n.audio.size).toBeGreaterThan(1000);
+  expect(n.enhanced).toBeNull();
+  await expect(enhancedTab(page)).toHaveAttribute('aria-disabled', 'true');
+  expect(ollama).toEqual([]);
+});
