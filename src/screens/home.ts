@@ -1,7 +1,7 @@
+import { nowHM, nowMinutes, todayISO } from '../core/clock';
 import { esc, icon, MOD_LABEL } from '../core/dom';
-import { fmtDate, pad } from '../core/format';
+import { fmtDate } from '../core/format';
 import { rec, state } from '../core/state';
-import { DEMO_NOW, TODAY } from '../data/demo-time';
 import { greeting, meetingStatus, minutesOf, openActions, sortedNotes } from '../data/query';
 import { avatars, mascot, noteRow, statusBadge } from '../shell/widgets';
 
@@ -9,6 +9,7 @@ import { avatars, mascot, noteRow, statusBadge } from '../shell/widgets';
    HOME
    ===================================================================== */
 export function renderHome() {
+  const TODAY = todayISO();
   const today = sortedNotes().filter(n => n.date === TODAY && n.calendar).sort((a, b) => a.start.localeCompare(b.start));
   const recent = sortedNotes().filter(n => n.date !== TODAY).slice(0, 5);
   const acts = openActions();
@@ -18,7 +19,7 @@ export function renderHome() {
   return `<section class="screen" aria-labelledby="home-title">
     <div class="hero">
       <div class="od-stack" style="--od-gap:12px">
-        <span class="eyebrow">${fmtDate(TODAY)} · ${pad(DEMO_NOW.getHours())}:${pad(DEMO_NOW.getMinutes())}</span>
+        <span class="eyebrow">${fmtDate(TODAY)} · ${nowHM()}</span>
         <h1 id="home-title">${greeting()}, ${esc(state.settings.name)}!</h1>
         <p class="muted" style="max-width:52ch">Hôm nay có ${today.length} cuộc họp trong lịch.</p>
         <div class="od-cluster" style="--od-gap:12px"><button class="btn btn-primary" data-action="new-rec" ${rec.active ? 'aria-disabled="true" title="Đang ghi một cuộc họp khác"' : ''}>${icon('mic')}Ghi âm ngay</button>${rawCount ? `<button class="btn" data-action="go-raw">${icon('sparkles')}Tóm tắt ${rawCount} cuộc họp còn dở</button>` : ''}</div>
@@ -54,7 +55,7 @@ function meetingCard(n) {
     : s === 'live' ? `<a class="btn btn-sm btn-primary" href="#/note/${n.id}">${icon('mic', 'icon icon-sm')}Quay lại ghi</a>`
     : s === 'soon' ? `<a class="btn btn-sm btn-primary" href="#/note/${n.id}?rec=1">${icon('mic', 'icon icon-sm')}Ghi âm</a>`
     : `<a class="btn btn-sm" href="#/note/${n.id}">${icon('edit', 'icon icon-sm')}Chuẩn bị trước</a>`;
-  const left = s === 'soon' ? `<span class="small muted">còn ${minutesOf(n.start) - (DEMO_NOW.getHours() * 60 + DEMO_NOW.getMinutes())} phút</span>` : `<span class="small muted">đến ${n.end}</span>`;
+  const left = s === 'soon' ? `<span class="small muted">còn ${minutesOf(n.start) - nowMinutes()} phút</span>` : `<span class="small muted">đến ${n.end}</span>`;
   return `<article class="card ${s === 'soon' ? 'card-yellow' : s === 'live' ? 'card-pink' : ''} meeting-card">
     <div class="meeting-time"><strong class="od-nowrap">${n.start}</strong>${left}</div>
     <div class="meeting-body"><div class="od-row-top" style="justify-content:space-between"><h3 class="od-fill">${esc(n.title)}</h3>${statusBadge(n)}</div>
