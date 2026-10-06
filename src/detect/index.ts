@@ -2,10 +2,9 @@ import { detectCfg } from '../config/detect';
 import { recCfg } from '../config/recording';
 import { announce } from '../core/announce';
 import { $, esc, icon } from '../core/dom';
-import { pad } from '../core/format';
+import { nowHM, nowMinutes, todayISO } from '../core/clock';
 import { rec, state } from '../core/state';
 import { toast } from '../core/toast';
-import { DEMO_NOW, TODAY } from '../data/demo-time';
 import { blankNote, minutesOf, noteById } from '../data/query';
 import { save } from '../data/save';
 import { focusBack } from '../overlays/focus';
@@ -46,13 +45,13 @@ export function detectSim(app) {
 export const DETECT_APPS = ['Zoom', 'Google Meet', 'Microsoft Teams'];
 export const det: Record<string, any> = { card: null, seen: new Set() };
 /* Cuộc họp đã Bỏ qua (hoặc Esc) được lưu theo ngày, tải lại trang không nhắc lại. */
-export function detectDismissed() { const d = detectCfg(); if (!d.dismissed || d.dismissed.date !== TODAY) d.dismissed = { date: TODAY, ids: [] }; return d.dismissed; }
-function nowMin() { return DEMO_NOW.getHours() * 60 + DEMO_NOW.getMinutes(); }
+export function detectDismissed() { const d = detectCfg(); const today = todayISO(); if (!d.dismissed || d.dismissed.date !== today) d.dismissed = { date: today, ids: [] }; return d.dismissed; }
+function nowMin() { return nowMinutes(); }
 export function detectCheck() {
   if (det.card || rec.active || !state.settings.onboarded) return;
   const d = detectCfg(); const cal = state.settings.calendars;
   if (!d.calendar || !(cal.google || cal.outlook)) return;
-  const next = state.notes.filter(x => x.calendar && x.date === TODAY && !det.seen.has(x.id) && !detectDismissed().ids.includes(x.id) && !x.audio && !x.transcript.length)
+  const next = state.notes.filter(x => x.calendar && x.date === todayISO() && !det.seen.has(x.id) && !detectDismissed().ids.includes(x.id) && !x.audio && !x.transcript.length)
     .map(x => ({ x, left: minutesOf(x.start) - nowMin() })).filter(o => o.left >= 0 && o.left <= d.lead).sort((a, b) => a.left - b.left)[0];
   if (next) showDetect({ kind: 'cal', noteId: next.x.id });
 }
@@ -88,6 +87,6 @@ export function closeDetect() { const had = $('#detect-root').contains(document.
 export function detectRec() {
   const c = det.card; if (!c) return; closeDetect();
   let id = c.noteId;
-  if (c.kind === 'app') { const nn = blankNote(`Họp ${c.app} ${pad(DEMO_NOW.getHours())}:${pad(DEMO_NOW.getMinutes())}`); state.notes.unshift(nn); save(); id = nn.id; }
+  if (c.kind === 'app') { const nn = blankNote(`Họp ${c.app} ${nowHM()}`); state.notes.unshift(nn); save(); id = nn.id; }
   rec.fromCard = true; go('note/' + id + '?rec=1');
 }

@@ -14,13 +14,9 @@ import './styles/components.css';
 import './styles/screens.css';
 import './styles/overrides.css';
 
-import { detectCfg } from './config/detect';
-import { privCfg } from './config/privacy';
-import { recCfg } from './config/recording';
 import { state } from './core/state';
 import { initTheme } from './core/theme';
 import { PEOPLE } from './data/sample';
-import { save } from './data/save';
 import { installEvents } from './events';
 import './overlays/fields';
 import { checkRecovery } from './recording/recovery';
@@ -35,11 +31,8 @@ PEOPLE.spk3 = { name: 'Người nói 3', short: 'N3', color: '#F8E6EF', role: ''
 installEvents();
 
 /* ---------- BOOT ---------- */
+// Nâng cấp dữ liệu cũ (nhóm cấu hình, autoV2…) đã chạy trong load(), xem data/migrate.ts.
 if (!location.hash) location.replace('#/home');
-recCfg();
-privCfg();
-detectCfg();
-if (!state.settings.autoV2) { state.settings.autoEnhance = true; state.settings.autoV2 = true; save(); }
 if (navigator.mediaDevices && navigator.mediaDevices.enumerateDevices) listMics().then(() => { perm.known = new Set(perm.devices.map(d => d.deviceId)); });
 render();
 purgeOldAudio();

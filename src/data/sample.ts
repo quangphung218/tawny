@@ -1,4 +1,4 @@
-import { TODAY } from './demo-time';
+import { dayOffsetISO, todayISO } from '../core/clock';
 import type { Folder, Note, Person, Template } from './types';
 
 export const PEOPLE: Record<string, Person> = {
@@ -29,10 +29,12 @@ export const TEMPLATES: Template[] = [
   { id: 'general', name: 'Tổng quát', desc: 'Dùng cho mọi loại cuộc họp', sections: ['Nội dung chính', 'Quyết định', 'Việc cần làm'], builtin: true },
 ];
 
+/* Ngày mẫu tính theo hôm nay, giữ khoảng cách ngày của prototype (gốc lấy hôm nay = 2026-10-02). */
 export function makeNotes(): Note[] {
+  const today = todayISO();
   return [
     {
-      id: 'n-standup-0210', title: 'Standup nhóm sản phẩm', date: TODAY, start: '09:00', end: '09:15', calendar: true,
+      id: 'n-standup-0210', title: 'Standup nhóm sản phẩm', date: today, start: '09:00', end: '09:15', calendar: true,
       attendees: ['me', 'minh', 'thu', 'quan'], folder: 'san-pham', tags: ['standup'], template: 'standup', duration: 14,
       raw: 'Hôm qua đã làm\n- Minh: xong API xuất file\n- Thu: mock màn chia sẻ\n- Quân: fix lỗi đồng bộ lịch\n\nHôm nay sẽ làm\n- Review PR xuất file\n- Chốt flow chia sẻ với Thu\n\nVướng mắc\n- Máy test của Hà bị lỗi mic',
       transcript: [
@@ -55,7 +57,7 @@ export function makeNotes(): Note[] {
       },
     },
     {
-      id: 'n-1on1-minh', title: '1:1 với Minh', date: TODAY, start: '10:30', end: '11:00', calendar: true,
+      id: 'n-1on1-minh', title: '1:1 với Minh', date: today, start: '10:30', end: '11:00', calendar: true,
       attendees: ['me', 'minh'], folder: 'san-pham', tags: ['1:1'], template: 'one-on-one', duration: 27,
       raw: 'Tình hình chung\n- Minh thấy workload ổn, hơi nhiều họp\n\nKhó khăn\n- Muốn có thêm 1 backend cho tính năng transcript\n\nMục tiêu tuần tới\n- Hoàn thành pipeline transcript tiếng Việt\n\nPhản hồi hai chiều\n- Minh góp ý: nên gộp standup với sync thiết kế',
       transcript: [
@@ -69,7 +71,7 @@ export function makeNotes(): Note[] {
       enhanced: null,
     },
     {
-      id: 'n-interview-lananh', title: 'Phỏng vấn Frontend – Lan Anh', date: TODAY, start: '14:00', end: '15:00', calendar: true,
+      id: 'n-interview-lananh', title: 'Phỏng vấn Frontend – Lan Anh', date: today, start: '14:00', end: '15:00', calendar: true,
       attendees: ['me', 'thu', 'lananh'], folder: 'tuyen-dung', tags: ['phỏng vấn'], template: 'interview', duration: 0,
       raw: '', transcript: [], enhanced: null,
       script: [
@@ -86,7 +88,7 @@ export function makeNotes(): Note[] {
       ],
     },
     {
-      id: 'n-sales-binhminh', title: 'Gọi bán hàng – Công ty Bình Minh', date: TODAY, start: '16:00', end: '16:45', calendar: true,
+      id: 'n-sales-binhminh', title: 'Gọi bán hàng – Công ty Bình Minh', date: today, start: '16:00', end: '16:45', calendar: true,
       attendees: ['me', 'hung', 'binh'], folder: 'khach-hang', tags: ['sales'], template: 'sales', duration: 0,
       raw: '', transcript: [], enhanced: null,
       script: [
@@ -100,7 +102,7 @@ export function makeNotes(): Note[] {
       ],
     },
     {
-      id: 'n-retro', title: 'Sprint retro 18', date: '2026-09-29', start: '15:00', end: '16:00', calendar: true,
+      id: 'n-retro', title: 'Sprint retro 18', date: dayOffsetISO(-3), start: '15:00', end: '16:00', calendar: true,
       attendees: ['me', 'minh', 'thu', 'quan', 'ha'], folder: 'san-pham', tags: ['retro'], template: 'general', duration: 55,
       raw: 'Nội dung chính\n- Sprint 18 hoàn thành 9/11 story\n- Lỗi mic trên Windows phát hiện muộn\n\nQuyết định\n- Thêm bước test âm thanh vào checklist release\n\nViệc cần làm\n- Hà viết checklist test âm thanh',
       transcript: [['minh', 'Sprint này mình xong 9 trên 11 story.'], ['ha', 'Lỗi mic trên Windows phát hiện hơi muộn, nên có bước test riêng.'], ['me', 'Đồng ý, mình thêm vào checklist release nhé.']],
@@ -113,7 +115,7 @@ export function makeNotes(): Note[] {
       },
     },
     {
-      id: 'n-kickoff', title: 'Kickoff dự án Sao Mai', date: '2026-09-26', start: '10:00', end: '11:30', calendar: true,
+      id: 'n-kickoff', title: 'Kickoff dự án Sao Mai', date: dayOffsetISO(-6), start: '10:00', end: '11:30', calendar: true,
       attendees: ['me', 'minh', 'thu', 'hung'], folder: 'san-pham', tags: ['kickoff'], template: 'general', duration: 82,
       raw: 'Nội dung chính\n- Mục tiêu: bản dùng thử cho 3 khách hàng đầu tiên trước 15/11\n- Phạm vi: ghi âm, transcript, tóm tắt cuộc họp, chia sẻ\n\nQuyết định\n- Ưu tiên macOS trước, Windows sau\n\nViệc cần làm\n- Thu: wireframe toàn bộ luồng\n- Minh: kiến trúc pipeline âm thanh',
       transcript: [['me', 'Mục tiêu của Sao Mai là có bản dùng thử cho ba khách hàng đầu tiên trước 15 tháng 11.'], ['hung', 'Ba khách hàng đó mình đã có danh sách, Bình Minh là một.'], ['minh', 'Mình đề xuất làm macOS trước vì pipeline âm thanh ổn định hơn.']],
@@ -126,7 +128,7 @@ export function makeNotes(): Note[] {
       },
     },
     {
-      id: 'n-vinatech', title: 'Họp với khách hàng VinaTech', date: '2026-09-24', start: '14:00', end: '14:40', calendar: true,
+      id: 'n-vinatech', title: 'Họp với khách hàng VinaTech', date: dayOffsetISO(-8), start: '14:00', end: '14:40', calendar: true,
       attendees: ['me', 'hung', 'vinatech'], folder: 'khach-hang', tags: ['sales', 'demo'], template: 'sales', duration: 38,
       raw: 'Bối cảnh khách hàng\n- 120 nhân sự, nhiều họp với đối tác nước ngoài\n\nNhu cầu và nỗi đau\n- Cần transcript song ngữ Việt Anh\n\nBước tiếp theo\n- Gửi báo giá gói nhóm',
       transcript: [['vinatech', 'Bên mình họp với đối tác Nhật và Mỹ nhiều nên cần transcript song ngữ.'], ['hung', 'Hiện tại bọn em hỗ trợ tiếng Việt và tiếng Anh, có thể chuyển đổi tự động.']],
@@ -139,14 +141,14 @@ export function makeNotes(): Note[] {
       },
     },
     {
-      id: 'n-brainstorm', title: 'Brainstorm tính năng hỏi đáp', date: '2026-09-22', start: '16:00', end: '17:00', calendar: false,
+      id: 'n-brainstorm', title: 'Brainstorm tính năng hỏi đáp', date: dayOffsetISO(-10), start: '16:00', end: '17:00', calendar: false,
       attendees: ['me', 'thu', 'minh'], folder: 'san-pham', tags: ['ý tưởng'], template: 'brainstorm', duration: 48,
       raw: 'Vấn đề cần giải\n- Người dùng khó tìm lại thông tin trong ghi chú dài\n\nÝ tưởng\n- Hỏi đáp tự nhiên với cuộc họp\n- Gợi ý câu hỏi sẵn\n- Tìm kiếm theo người nói\n\nÝ tưởng được chọn\n- Hỏi đáp kèm gợi ý sẵn',
       transcript: [['thu', 'Mình thấy người dùng hay hỏi: ai nhận việc gì, deadline khi nào.'], ['minh', 'Vậy mình làm gợi ý sẵn cho mấy câu đó.']],
       enhanced: null,
     },
     {
-      id: 'n-canhan', title: 'Ghi chú ý tưởng cuối tuần', date: '2026-09-27', start: '', end: '', calendar: false,
+      id: 'n-canhan', title: 'Ghi chú ý tưởng cuối tuần', date: dayOffsetISO(-5), start: '', end: '', calendar: false,
       attendees: ['me'], folder: 'ca-nhan', tags: ['ý tưởng'], template: 'general', duration: 0,
       raw: '- Linh vật bát granola cho app\n- Màu xanh lá làm màu chính\n- Thử font tròn cho tiêu đề',
       transcript: [], enhanced: null,
