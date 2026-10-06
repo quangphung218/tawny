@@ -1,0 +1,70 @@
+import { expect, test } from '@playwright/test';
+import { BASE_SETTINGS, FAKE_MEDIA_ARGS, INTERVIEW_ID, INTERVIEW_TITLE, openApp, settingsOf } from './helpers';
+
+// 10.5 Tự phát hiện. Giờ đóng băng 13:45, lịch mẫu có "Phỏng vấn Frontend – Lan Anh" lúc 14:00, nhắc trước 15 phút.
+test.use({ permissions: ['microphone'], launchOptions: { args: FAKE_MEDIA_ARGS } });
+
+test('PH-01 lịch → hiện thẻ Sắp họp kèm giờ, câu nhắc báo mọi người và 3 nút', async ({ page }) => {
+  await openApp(page, { settings: BASE_SETTINGS });
+  const s = await settingsOf(page);
+  expect(s.calendars.google).toBe(true);
+  expect(s.detect).toEqual(expect.objectContaining({ calendar: true, lead: 15 }));
+
+  const card = page.locator('#detect-root .detect-card');
+  await expect(card).toHaveAttribute('role', 'region');
+  await expect(card.locator('#detect-title')).toHaveText(`Sắp họp: ${INTERVIEW_TITLE}`);
+  await expect(card).toContainText('Bắt đầu lúc 14:00 · còn 15 phút');
+  await expect(card.locator('.detect-consent')).toHaveText('Nhớ báo mọi người trước khi ghi.');
+  await expect(card.locator('.detect-actions button')).toHaveText(['Bỏ qua', `Mở ghi chú ${INTERVIEW_TITLE} để chuẩn bị`, 'Ghi âm']);
+  await expect(page.locator('#sr-live')).toHaveText(`Sắp họp: ${INTERVIEW_TITLE}, lúc 14:00. Có nút Ghi âm ở góc màn hình.`);
+});
+
+test('PH-05 thẻ lịch → Ghi âm: thẻ đóng, mở đúng ghi chú và vào luồng ghi âm', async ({ page }) => {
+  await openApp(page, { settings: BASE_SETTINGS });
+  const card = page.locator('#detect-root .detect-card');
+  await card.locator('[data-action="detect-rec"]').click();
+
+  await expect(page.locator('#detect-root')).toBeEmpty();
+  await expect(page).toHaveURL(new RegExp(`#/note/${INTERVIEW_ID}$`));
+  await expect(page.locator('#note-title-input')).toHaveValue(INTERVIEW_TITLE);
+  // Lần ghi đầu: luồng 4.1 mở hộp Kiểm tra trước khi ghi
+  await expect(page.locator('.modal #modal-title')).toHaveText('Kiểm tra trước khi ghi');
+});
+
+test('PH-07 thẻ lịch → Bỏ qua: thẻ đóng và không hiện lại cho cuộc họp này khi đi qua các màn', async ({ page }) => {
+  await openApp(page, { settings: BASE_SETTINGS });
+  const root = page.locator('#detect-root');
+  await expect(root.locator('.detect-card')).toBeVisible();
+  await root.locator('[data-action="detect-dismiss"]').click();
+  await expect(root).toBeEmpty();
+
+  for (const hash of ['#/notes', '#/tasks', '#/recordings', '#/settings', '#/home']) {
+    await page.locator(`#sidebar .nav-item[href="${hash}"]`).click();
+    await expect(page).toHaveURL(new RegExp(hash + '$'));
+    await expect(root).toBeEmpty();
+  }
+  await page.reload();
+  await expect(page.locator('#view h1').first()).toBeVisible();
+  await expect(root).toBeEmpty();
+  expect((await settingsOf(page)).detect.dismissed.ids).toEqual([INTERVIEW_ID]);
+});
+
+test('PH-21 cắm micro mới khi rảnh: tự chuyển sang micro mới, Hoàn tác thì về micro cũ', async ({ page }) => {
+  await openApp(page, { settings: BASE_SETTINGS });
+  await page.goto('/#/settings#recording');
+  const sel = page.locator('#mic-select');
+  await expect(sel).toHaveValue('default');
+  // Đã cấp quyền: trình duyệt trả tên thiết bị
+  expect(await page.evaluate(async () => (await navigator.mediaDevices.enumerateDevices()).some(d => d.kind === 'audioinput' && !!d.label))).toBe(true);
+
+  await page.evaluate(() => (window as any).__plug({ id: 'usb-1', label: 'Tai nghe USB' }));
+  const toast = page.locator('#toast-root .toast', { hasText: 'Đã chuyển sang micro mới' });
+  await expect(toast).toContainText('Đã chuyển sang micro mới: “Tai nghe USB”.');
+  await expect(sel).toHaveValue('usb-1');
+  expect((await settingsOf(page)).recording.micId).toBe('usb-1');
+
+  await toast.locator('[data-toast-undo]').click();
+  await expect(page.locator('#toast-root .toast', { hasText: 'Đã dùng lại' })).toContainText('Đã dùng lại “Mặc định của máy”.');
+  await expect(sel).toHaveValue('default');
+  expect((await settingsOf(page)).recording.micId).toBe('default');
+});
