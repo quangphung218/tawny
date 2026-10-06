@@ -1,0 +1,78 @@
+import { expect, test } from '@playwright/test';
+import { CHAT_ANSWER, DONE_ID, SHORT_ID, SHORT_TITLE, chatCalls, fakeServers, openApp, openNote, watchTexts, watched } from './helpers';
+
+// 10.8 Hỏi đáp.
+
+const log = '#chat-log';
+
+test('HD-01 mở Hỏi đáp (nút hoặc phím C): khung "Hỏi về cuộc họp", focus ô hỏi, lời chào nhắc tên và ghi chưa tóm tắt', async ({ page }) => {
+  await openApp(page);
+  await openNote(page, SHORT_ID);
+  const toggle = page.locator('.toolbar [data-action="toggle-chat"]');
+  await toggle.click();
+
+  const side = page.locator('#side-pane');
+  await expect(side.locator('.pane-head h3')).toHaveText('Hỏi về cuộc họp');
+  await expect(page.locator('#chat-input')).toBeFocused();
+  await expect(toggle).toHaveAttribute('aria-pressed', 'true');
+  const hello = page.locator(`${log} .bubble-ai`);
+  await expect(hello).toHaveCount(1);
+  await expect(hello).toContainText(SHORT_TITLE);
+  await expect(hello).toContainText('(chưa tóm tắt nên trả lời sẽ ngắn hơn)');
+
+  // Đóng rồi mở lại bằng phím C
+  await side.locator('[data-action="toggle-chat"]').click();
+  await expect(side.locator('.pane-head h3')).toHaveText('Lời thoại');
+  await page.locator('body').click({ position: { x: 1, y: 1 } });
+  await page.keyboard.press('c');
+  await expect(side.locator('.pane-head h3')).toHaveText('Hỏi về cuộc họp');
+  await expect(page.locator('#chat-input')).toBeFocused();
+});
+
+test('HD-02 gợi ý, kết quả mẫu: hiện câu hỏi và dấu đang trả lời, 1–1,5 giây sau có danh sách việc, ghi "tên model · kết quả mẫu"', async ({ page }) => {
+  // Tắt thẻ Sắp họp (cuộc họp 14:00) để thẻ không che dãy gợi ý
+  await openApp(page, { settings: { privacy: { localOnly: false }, ai: { llm: { provider: 'openai', model: 'gpt-4.1' } }, detect: { calendar: false } } });
+  await openNote(page, DONE_ID);
+  await page.locator('.toolbar [data-action="toggle-chat"]').click();
+  const t0 = Date.now();
+  await page.locator('[data-action="chat-suggest"][data-value="Có việc gì cần làm?"]').click();
+
+  await expect(page.locator(`${log} .bubble-me`)).toHaveText('Có việc gì cần làm?');
+  await expect(page.locator('#chat-typing .t-typing')).toBeVisible();
+  const answer = page.locator(`${log} .bubble-ai`).last();
+  await expect(answer.locator('.bubble-by')).toHaveText('OpenAI · gpt-4.1 · kết quả mẫu', { timeout: 5_000 });
+  const ms = Date.now() - t0;
+  expect(ms).toBeGreaterThanOrEqual(850);
+  expect(ms).toBeLessThan(2500);
+  await expect(answer).toContainText('Có 3 việc được giao trong cuộc họp:');
+  await expect(answer.locator('li')).toHaveCount(3);
+  await expect(answer.locator('li').first()).toContainText('Review PR xuất file Markdown');
+  await expect(page.locator('#chat-typing')).toHaveCount(0);
+});
+
+test('HD-05 Ollama thật: câu trả lời hiện dần từng chữ, cuối ghi "Ollama · tên model"', async ({ page }) => {
+  const srv = await fakeServers(page, { delay: 300 });
+  await openApp(page);
+  await openNote(page, SHORT_ID);
+  await page.locator('.toolbar [data-action="toggle-chat"]').click();
+  await watchTexts(page, `${log} .bubble-ai`, '__answer');
+  await page.locator('#chat-input').fill('Cuộc họp chốt gì?');
+  await page.locator('[data-form="chat"] button[type="submit"]').click();
+
+  await expect(page.locator(`${log} .bubble-me`)).toHaveText('Cuộc họp chốt gì?');
+  const answer = page.locator(`${log} .bubble-ai`).last();
+  await expect(answer.locator('.bubble-by')).toHaveText('Ollama · qwen2.5:7b', { timeout: 10_000 });
+  await expect(answer).toContainText(CHAT_ANSWER);
+
+  // Mỗi mẩu stream hiện thành một đoạn chữ dài dần: đầu câu trước, cả câu sau
+  const seen = (await watched(page, '__answer')).filter(t => CHAT_ANSWER.startsWith(t));
+  expect(seen.length).toBeGreaterThanOrEqual(3);
+  for (let i = 1; i < seen.length; i++) expect(seen[i].length).toBeGreaterThan(seen[i - 1].length);
+  expect(seen[0].length).toBeLessThan(CHAT_ANSWER.length);
+  expect(seen[seen.length - 1]).toBe(CHAT_ANSWER);
+
+  const calls = chatCalls(srv);
+  expect(calls).toHaveLength(1);
+  expect(calls[0]).toMatchObject({ server: 'ollama', path: '/api/chat', kind: 'chat', model: 'qwen2.5:7b', stream: true });
+  expect(calls[0].body.messages.at(-1)).toEqual({ role: 'user', content: 'Cuộc họp chốt gì?' });
+});
