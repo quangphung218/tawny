@@ -2,7 +2,7 @@ import { recCfg } from '../config/recording';
 import { $, esc, icon } from '../core/dom';
 import { toast } from '../core/toast';
 import { save } from '../data/save';
-import { refreshPermUI } from '../legacy/app.js';
+import { refreshPermUI } from '../screens/settings';
 
 /* ---------- Quyền micro và thiết bị ---------- */
 export const perm: Record<string, any> = { state: 'unknown', devices: [], watched: false };

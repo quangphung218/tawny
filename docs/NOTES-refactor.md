@@ -44,3 +44,42 @@ Các hàm giao diện của màn ghi chú, Cài đặt, Model AI (`appendLine`, 
 ### Ghi chú cho test
 
 - `SpeechRecognition.available({ processLocally })` làm renderer Chromium headless crash (đã ghi trong `parity.spec.ts`). `tests/e2e/recording.spec.ts` bỏ API này giống test so ảnh, rồi ghi âm bằng micro giả của Chromium.
+
+## w4: các màn, bộ xử lý sự kiện, xoá legacy
+
+`src/legacy/` đã xoá. `src/main.ts` nạp CSS rồi khởi động theo đúng thứ tự cuối script prototype: theme, thêm người nói `spk2`/`spk3`, đăng ký listener, rồi khối BOOT.
+
+### Cách chia module
+
+| Thư mục | Nội dung |
+| --- | --- |
+| `src/screens/` | Mỗi màn một file: `home`, `notes`, `editor` (kèm khung Lời thoại, Hỏi đáp, Phân tích, Xuất file, thanh phiên bản, `jumpPane`), `tasks`, `recordings`, `templates`, `settings` (kèm quyền, chính sách, thử mic, bảng phím tắt), `ai`, `onboarding` |
+| `src/events/` | `click.ts`: một listener click duy nhất, một `switch` theo `data-action`. `forms.ts`: toggle, change, input, focusout, submit. `keys.ts`: 4 listener keydown (lời thoại, thẻ mẫu, tab, phím tắt mục 8). `index.ts`: `installEvents()` đăng ký theo thứ tự gốc |
+| `src/shell/` | Thanh bên, thanh dưới, thanh đang ghi (`index.ts`); `mascot`, `avatar`, `statusBadge`, `noteRow` (`widgets.ts`) |
+| `src/core/theme.ts`, `scroll.ts`, `files.ts` | Chế độ màu; vị trí cuộn; `download`, `downloadBlob`, `slug`, `copyText` |
+| `src/data/query.ts` | `noteById`, `sortedNotes`, `openActions`, `meetingStatus`, `blankNote`, `whoName`… |
+| `src/ai/providers.ts`, `sample.ts` | Nhà cung cấp, `testProvider`, `llmErrorHtml`, `useFor`; kết quả mẫu `buildEnhanced`, `chatAnswer` |
+| `src/recording/files.ts`, `live.ts` | File ghi âm trong IndexedDB, `purgeOldAudio`; `recNow`, lời thoại mẫu, `appendLine`, `addMark` |
+| `src/transcript/times.ts`, `pack.ts` | Mốc thời gian của ý tóm tắt; gói nhận dạng của Chrome, `resolveSpeech` |
+
+### Thay đổi không phải nguyên văn
+
+- Listener viết dạng hàm vô danh trong prototype nay là hàm có tên (`onClick`, `onChange`…), đăng ký trong `installEvents()` cùng thứ tự, cùng cờ `capture` của `toggle`. Thân hàm giữ nguyên.
+- `case 'choice'`: `modalChoice` là biến `let` riêng của `transcript/pack.ts`, module khác không gán lại được, nên phần thân chuyển thành hàm `pickChoice(value)` ở đó. Logic không đổi.
+- Theme: listener `prefers-color-scheme` và `applyTheme()` lúc nạp nay nằm trong `initTheme()`, gọi đầu tiên trong `main.ts`.
+- Chú thích kiểu để qua typecheck, chạy y như cũ: `as any` khi trừ hai `Date` (`dateGroup`, `weekNotes`), `(folderOf(...) || {} as any)`, `(keys as string[])` trong `shortcutsHtml`, `(a: any, b: any)` khi sắp xếp ở Phân tích, tham số tuỳ chọn `okMsg?`, `count?`, `disabled?`, `ob: Record<string, any>`, `(window as any).webkitAudioContext`. Hàm giờ có kiểu thật nên thêm `as any[]` cho mảng lệnh của bảng lệnh (`palette.ts`), `let n: any` ở `importAudio`, `(n: any)` ở `purgeOldAudio`.
+- Các module có tác dụng phụ lúc nạp (MutationObserver của `fields`, keydown Tab của `focus`, listener của `capture`, `detect`, `router`) giờ nạp theo thứ tự khác nhau một chút. Chúng nghe các sự kiện khác nhau (hoặc ở pha capture) nên không ảnh hưởng nhau; listener `beforeunload` lưu vị trí cuộn vẫn đăng ký sau listener của `capture` như cũ.
+
+### Nghi là lỗi (chưa sửa)
+
+8. **Phím C không mở khung bên trên màn hẹp** (`onShortcutKey`): nút "Hỏi về cuộc họp" đặt `ui.editorPane = 'side'` khi mở hỏi đáp, còn phím C thì không. Ở độ rộng điện thoại, đang xem khung Ghi chú mà bấm C thì hỏi đáp mở trong khung đang ẩn và `#chat-input` không nhận được focus.
+9. **Bộ xử lý không còn markup nào gọi tới**: `share-send`, `integration`, `copy-link` (click), `share-vis`, `set-owner` (change) là phần còn lại của màn chia sẻ nhóm, tích hợp và chọn người phụ trách cũ. Không còn nút hay ô nào mang các `data-action` này, nên đây là code chết; `share-vis` còn đọc `n.share`, trường không có trong ghi chú.
+10. **`#todo-count` không tồn tại** (`toggle-action`): khi ở Trang chủ, code cập nhật `#todo-count`, nhưng `renderHome` không có phần tử này nên dòng đó không làm gì.
+11. **Biến thừa**: `qs` trong `renderEditor`, `owners` trong `enhancedHtml`, `all`/`scoped` trùng nhau trong `renderTasks`.
+12. **Hẹn giờ của phím G không được huỷ** (`onShortcutKey`): mỗi lần bấm G đặt một `setTimeout` 800 ms về `gChord = false`. Bấm G, bỏ, rồi bấm G lại trong vòng 800 ms thì hẹn giờ cũ có thể tắt chord mới sớm hơn 800 ms.
+13. **`tsource = 'import'` và `audio.name` ngoài mô hình dữ liệu** (`importAudio`): `ban-giao-dev.md` mục 6 không liệt kê nguồn `import` và trường `name` của file ghi âm, nhưng prototype vẫn ghi hai giá trị này (`src/data/types.ts` cũng chưa có).
+
+### Ghi chú cho test
+
+- `tests/unit/prototype-source.test.ts`: kiểm tra `src/legacy` đã xoá, mỗi hàm cấp cao nhất của script prototype được khai báo đúng một lần trong `src/` (trừ `fetchJSON` đã thay bằng `src/ai/http.ts`), và đủ 9 file màn.
+- `tests/e2e/shortcuts.spec.ts`: G rồi H/N/T/R/A, N, ?, C, Esc, Mod+J, Mod+Z, Mod+Enter, R/M/R (micro giả). Mod+K và Esc của bảng lệnh có sẵn ở `overlays.spec.ts`.

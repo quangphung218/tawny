@@ -1,0 +1,76 @@
+import { provList } from '../ai/providers';
+import { compareBody } from '../ai/versions';
+import { detectCfg } from '../config/detect';
+import { privCfg } from '../config/privacy';
+import { recCfg } from '../config/recording';
+import { $, esc } from '../core/dom';
+import { rec, state, ui } from '../core/state';
+import { applyTheme } from '../core/theme';
+import { toast } from '../core/toast';
+import { noteById, openActions } from '../data/query';
+import { save } from '../data/save';
+import { pal, paletteItems, renderPaletteList } from '../overlays/palette';
+import { purgeOldAudio } from '../recording/files';
+import { precheckSwitchMic } from '../recording/precheck';
+import { render, route } from '../router';
+import { saveAIForm } from '../screens/ai';
+import { sendChat } from '../screens/editor';
+import { ob, renderOnboarding } from '../screens/onboarding';
+import { enforceLocal } from '../screens/settings';
+import { validateTemplateForm } from '../screens/templates';
+import { renderSidebar } from '../shell';
+import { importAudio } from '../transcript/import';
+
+/* ---------- Mở/đóng các khối <details> Nâng cao: nhớ trạng thái qua mỗi lần vẽ lại ---------- */
+export function onToggle(e) {
+  const d = e.target; if (!d || d.tagName !== 'DETAILS') return;
+  if (d.id === 's-advanced') ui.advOpen = d.open;
+  else if (d.dataset.adv) ui.aiAdv = { ...(ui.aiAdv || {}), [d.dataset.adv]: d.open };
+}
+
+export function onChange(e) {
+  const el = e.target; const a = el.dataset.action; const noteId = el.dataset.note; const n = noteId ? noteById(noteId) : null;
+  if (el.dataset.bind === 'folder') { n.folder = el.value; save(); renderSidebar(); return; }
+  switch (a) {
+    case 'toggle-action': { const act = n.enhanced.actions[+el.dataset.index]; act.done = el.checked; save(); (el.closest('.task-row') || el.closest('.action-row, .check')).classList.toggle('is-done', el.checked); if (route().name === 'home') { const badge = $('#todo-count'); if (badge) badge.textContent = openActions().length + ' mở'; } if (route().name === 'tasks' && ui.tasksStatus !== 'all') setTimeout(render, 450); renderSidebar(); toast(el.checked ? 'Đã đánh dấu xong.' : 'Đã mở lại việc.', 'info', 1500); break; }
+    case 'set-owner': n.enhanced.actions[+el.dataset.index].owner = el.value; save(); break;
+    case 'setting-toggle': { const key = el.dataset.key; if (key.includes('.')) { const [g, k] = key.split('.'); (g === 'privacy' ? privCfg() : g === 'recording' ? recCfg() : g === 'detect' ? detectCfg() : state.settings[g])[k] = el.checked; } else state.settings[key] = el.checked; save(); if (key === 'privacy.localOnly') { if (el.checked) enforceLocal(); render(); const t = $(`[data-key="privacy.localOnly"]`); if (t) t.focus(); } toast('Đã lưu cài đặt.', 'info', 1500); break; }
+    case 'audio-import': importAudio(el.files && el.files[0]); break;
+    case 'cmp-sel': { const a = $('#cmp-a').value, b = $('#cmp-b').value; const body = $('#cmp-body'); if (body) body.innerHTML = compareBody(n, a, b); const f = $('#' + el.id); if (f) f.focus(); break; }
+    case 'chat-on': { const box = $('#ai-chat-model-wrap'); if (box) box.hidden = !el.checked; break; }
+    case 'ob-agree': { ob.agree = el.checked; ob.agreeError = false; const f = $('#ob-agree-field'); if (f) f.classList.remove('has-error'); const b = $('[data-action="ob-finish"]'); if (b) { if (el.checked) b.removeAttribute('aria-disabled'); else b.setAttribute('aria-disabled', 'true'); } break; }
+    case 'radio-card': { const grp = el.closest('.src-grid'); if (grp) grp.querySelectorAll('.src-card').forEach(c => c.classList.toggle('is-selected', c.contains(el))); break; }
+    case 'pc-mic': precheckSwitchMic(el.value); break;
+    case 'rec-speaker': rec.speaker = el.value; toast('Đã đổi người đang nói.', 'info', 1200); break;
+    case 'setting-select': if (el.dataset.key.startsWith('detect.')) { detectCfg()[el.dataset.key.split('.')[1]] = +el.value; save(); toast('Đã lưu cài đặt.', 'info', 1500); break; } if (el.dataset.key.startsWith('privacy.')) { privCfg()[el.dataset.key.split('.')[1]] = el.value; save(); toast('Đã lưu cài đặt.', 'info', 1500); break; } if (el.dataset.key.startsWith('recording.')) { const k = el.dataset.key.split('.')[1]; recCfg()[k] = /^(silenceMin|maxMin|keepDays)$/.test(k) ? +el.value : el.value; save(); if (k === 'keepDays') purgeOldAudio(); if (k === 'quality' || k === 'keepDays') { const id = el.id; render(); const f = $('#' + id); if (f) f.focus(); } toast('Đã lưu cài đặt.', 'info', 1500); break; }
+      state.settings[el.dataset.key] = el.value; save(); if (el.dataset.key === 'theme') { applyTheme(); render(); const t = $('#theme-select'); if (t) t.focus(); } toast('Đã lưu cài đặt.', 'info', 1500); break;
+    case 'share-vis': n.share.visibility = el.value; save(); toast(el.value === 'me' ? 'Link giờ chỉ mình bạn mở được.' : 'Đã cập nhật quyền xem.', 'info', 1800); break;
+  }
+}
+
+let searchTimer = null;
+export function onInput(e) {
+  const el = e.target;
+  if (el.id === 'ai-llm-temp') { const v = $('#ai-temp-val'); if (v) v.textContent = el.value; return; }
+  if (el.id === 'palette-input') { pal.q = el.value; pal.idx = 0; pal.items = paletteItems(pal.q); renderPaletteList(); return; } const bind = el.dataset.bind; const n = el.dataset.note ? noteById(el.dataset.note) : null;
+  if (bind === 'title' && n) { n.title = el.value.trim() || 'Ghi chú không tên'; save(); return; }
+  if (bind === 'raw' && n) { n.raw = el.value; save(); const b = $('[data-action="enhance"]'); if (b && !(rec.active && rec.noteId === n.id)) { if (n.raw.trim() || n.transcript.length) b.removeAttribute('aria-disabled'); else b.setAttribute('aria-disabled', 'true'); } return; }
+  if (el.dataset.action === 'notes-search') { ui.searchQuery = el.value; clearTimeout(searchTimer); searchTimer = setTimeout(() => { const pos = el.selectionStart; render(); const sc = $('.screen'); if (sc) sc.style.animation = 'none'; const s = $('#notes-search'); if (s) { s.focus(); s.setSelectionRange(pos, pos); } }, 220); }
+}
+export function onFocusOut(e) {
+  const el = e.target; if (!el.dataset) return;
+  if (el.dataset.enh) { const n = noteById(el.dataset.note); if (el.getAttribute('contenteditable') !== 'true') return; const key = el.dataset.enh; const v = el.textContent.trim(); const av = (n.versions || []).find(x => x.id === n.vActive); if (av) av.edited = true; if (key === 'summary') n.enhanced.summary = v; else if (key === 'actions') n.enhanced.actions[+el.dataset.index].text = v; else n.enhanced[key][+el.dataset.index] = v; save(); }
+  if (el.name === 'name' && el.form && el.form.dataset.form === 'account') el.form.querySelector('[data-field="name"]').classList.toggle('has-error', !el.value.trim());
+  if (el.form && el.form.dataset.form === 'template') validateTemplateForm(el.form);
+}
+export function onSubmit(e) {
+  const f = e.target; e.preventDefault();
+  switch (f.dataset.form) {
+    case 'ob-name': ob.name = f.name.value.trim(); ob.step = 1; renderOnboarding(); break;
+    case 'account': { const v = f.name.value.trim(); f.querySelector('[data-field="name"]').classList.toggle('has-error', !v); if (!v) { f.name.focus(); return; } const b = f.querySelector('button'); b.classList.add('is-loading'); setTimeout(() => { state.settings.name = v; save(); renderSidebar(); b.classList.remove('is-loading'); toast(`Đã đổi tên thành ${esc(v)}.`); }, 600); break; }
+    case 'ai': { const pv = provList(f.dataset.slot).find(x => x.id === f.dataset.provider); if (saveAIForm(f)) { render(); toast(`Đang dùng ${pv.name}${pv.flow === 'cloud' ? ' (mô phỏng)' : ''}.`); } break; }
+    case 'chat': { const q = f.q.value; f.q.value = ''; sendChat(f.dataset.note, q); break; }
+    case 'template': { const btn = $('[data-action="tpl-save"]'); if (btn) btn.click(); break; }
+    case 'tag': { const btn = $('[data-action="tag-save"]'); if (btn) btn.click(); break; }
+  }
+}

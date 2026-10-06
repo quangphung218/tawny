@@ -2,9 +2,11 @@ import { $, esc } from '../core/dom';
 import { state } from '../core/state';
 import { toast } from '../core/toast';
 import { AudioDB } from '../data/audio-db';
+import { blankNote, noteById, uid } from '../data/query';
 import { save } from '../data/save';
-import { blankNote, dropAudio, GENERIC_SCRIPT, noteById, uid } from '../legacy/app.js';
 import { confirmModal } from '../overlays/modal';
+import { dropAudio } from '../recording/files';
+import { GENERIC_SCRIPT } from '../recording/live';
 import { go, render, route } from '../router';
 import { usesWhisper, whisperTranscribe } from './whisper';
 
@@ -21,7 +23,7 @@ export async function importAudio(file) {
   if (!/^audio\//.test(file.type) && !/\.(m4a|mp3|wav|webm|ogg|aac)$/i.test(file.name)) { toast('File này không phải file âm thanh. Hãy chọn .mp3, .m4a, .wav, .webm hoặc .ogg.', 'error', 4500); return; }
   if (file.size > 500 * 1024 * 1024) { toast('File lớn hơn 500 MB. Hãy cắt nhỏ rồi tải lên lại.', 'error', 4500); return; }
   const duration: number = await new Promise(res => { const a = new Audio(); const url = URL.createObjectURL(file); a.preload = 'metadata'; a.onloadedmetadata = () => { res(isFinite(a.duration) ? Math.round(a.duration) : 0); URL.revokeObjectURL(url); }; a.onerror = () => { res(0); URL.revokeObjectURL(url); }; a.src = url; });
-  let n = importTarget ? noteById(importTarget) : null;
+  let n: any = importTarget ? noteById(importTarget) : null;
   const run = async () => {
     if (!n) { n = blankNote(file.name.replace(/\.[^.]+$/, '').slice(0, 80) || 'File tải lên'); state.notes.unshift(n); }
     dropAudio(n); const id = uid('a');

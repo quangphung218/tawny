@@ -1,6 +1,6 @@
 import { aiCfg, LLM_PROVIDERS } from '../config/ai';
-import { llmBase } from '../legacy/app.js';
 import { chatRequest } from './http';
+import { llmBase } from './providers';
 
 /* ---------- Gọi model trên máy: Ollama và API tương thích OpenAI ---------- */
 export async function llmChat({ messages, json = false, onToken, signal, use }: { messages: any[]; json?: boolean; onToken?: (piece: string, all: string) => void; signal?: AbortSignal; use?: any }) {

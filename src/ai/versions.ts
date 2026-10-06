@@ -2,7 +2,7 @@ import { LLM_PROVIDERS } from '../config/ai';
 import { esc, icon } from '../core/dom';
 import { pad } from '../core/format';
 import { ui } from '../core/state';
-import { uid } from '../legacy/app.js';
+import { uid } from '../data/query';
 import { openModal } from '../overlays/modal';
 
 /* ---------- Phiên bản tóm tắt: lưu, xem, dùng, so sánh ---------- */

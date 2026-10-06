@@ -3,10 +3,13 @@ import { fmtBytes, fmtTimer } from '../core/format';
 import { state } from '../core/state';
 import { toast } from '../core/toast';
 import { AudioDB } from '../data/audio-db';
+import { downloadBlob, slug } from '../core/files';
+import { blankNote, noteById, uid } from '../data/query';
 import { save } from '../data/save';
-import { audioExt, blankNote, downloadBlob, dropAudio, mascot, noteById, slug, uid } from '../legacy/app.js';
 import { closeModal, openModal } from '../overlays/modal';
 import { go } from '../router';
+import { mascot } from '../shell/widgets';
+import { audioExt, dropAudio } from './files';
 import { clearPending, PENDING_KEY } from './capture';
 
 /* ---------- Khôi phục bản ghi dang dở ---------- */
