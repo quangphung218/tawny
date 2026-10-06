@@ -24,8 +24,7 @@ test('OB-01 lần đầu mở app: "Bước 1 / 2", 2 chấm tiến độ, focus
   await expectStep1(page);
 });
 
-// KNOWN_ISSUES › E2E AI › OB-01: Đặt lại dữ liệu demo đặt luôn onboarded = true nên tải lại không hiện onboarding.
-test.fixme('OB-01 sau Cài đặt › Dữ liệu › Đặt lại dữ liệu demo, tải lại trang thì hiện onboarding', async ({ page }) => {
+test('OB-01 sau Cài đặt › Dữ liệu › Đặt lại dữ liệu demo, tải lại trang thì hiện onboarding', async ({ page }) => {
   await openApp(page);
   await page.goto('/#/settings');
   await page.locator('[data-action="reset-data"]').click();

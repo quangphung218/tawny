@@ -21,7 +21,8 @@ export function pushVersion(n, e, meta) {
   if (cur) cur.data = n.enhanced; carryDone(n.enhanced, e);
   const id = uid('v'); n.versions.push({ id, at: Date.now(), edited: false, data: null, ...meta });
   n.enhanced = e; n.vActive = id;
-  while (n.versions.length > MAX_VERSIONS) { const i = n.versions.findIndex(v => v.id !== n.vActive); n.versions.splice(i, 1); }
+  // Giữ cả bản vừa thay ra (bản đang dùng trước đó), chỉ xoá bản cũ nhất còn lại (TT-11)
+  while (n.versions.length > MAX_VERSIONS) { const i = n.versions.findIndex(v => v.id !== id && v !== cur); if (i < 0) break; n.versions.splice(i, 1); }
   ui.viewVer = { ...(ui.viewVer || {}), [n.id]: null };
 }
 export function addVersion(n, e, meta) {

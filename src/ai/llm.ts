@@ -12,16 +12,19 @@ export async function llmChat({ messages, json = false, onToken, signal, use }: 
   catch (e) { if (signal && signal.aborted) throw e; throw Object.assign(new Error('net'), { kind: 'net' }); }
   if (!res.ok) { const t = (await res.text().catch(() => '')).slice(0, 240); throw Object.assign(new Error('http'), { kind: 'http', status: res.status, body: t }); }
   const reader = res.body.getReader(); const dec = new TextDecoder(); let buf = ''; let out = '';
+  const take = (raw: string) => {
+    const line = raw.trim(); if (!line) return;
+    let piece = '';
+    if (isOllama) { try { const j = JSON.parse(line); piece = (j.message && j.message.content) || ''; } catch (e) { /* dòng chưa đủ */ } }
+    else if (line.startsWith('data:')) { const d = line.slice(5).trim(); if (d === '[DONE]') return; try { const j = JSON.parse(d); piece = (j.choices && j.choices[0] && j.choices[0].delta && j.choices[0].delta.content) || ''; } catch (e) { /* bỏ qua */ } }
+    if (piece) { out += piece; if (onToken) onToken(piece, out); }
+  };
   for (;;) {
     const { value, done } = await reader.read(); if (done) break;
     buf += dec.decode(value, { stream: true }); const parts = buf.split('\n'); buf = parts.pop();
-    for (const raw of parts) {
-      const line = raw.trim(); if (!line) continue;
-      let piece = '';
-      if (isOllama) { try { const j = JSON.parse(line); piece = (j.message && j.message.content) || ''; } catch (e) { /* dòng chưa đủ */ } }
-      else if (line.startsWith('data:')) { const d = line.slice(5).trim(); if (d === '[DONE]') continue; try { const j = JSON.parse(d); piece = (j.choices && j.choices[0] && j.choices[0].delta && j.choices[0].delta.content) || ''; } catch (e) { /* bỏ qua */ } }
-      if (piece) { out += piece; if (onToken) onToken(piece, out); }
-    }
+    parts.forEach(take);
   }
+  // Server không kết thúc bằng xuống dòng: dòng cuối còn trong buf
+  take(buf + dec.decode());
   return out;
 }
