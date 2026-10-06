@@ -1,0 +1,50 @@
+import { readFileSync } from 'node:fs';
+import { describe, expect, it } from 'vitest';
+
+// Bảo đảm phần tách từ prototype vẫn nguyên văn: CSS, markup và script không bị sửa.
+const read = (file: string) => readFileSync(file, 'utf8');
+const spec = read('docs/spec/index.html');
+const app = read('index.html');
+const main = read('src/main.ts');
+
+const STYLE_ORDER = ['layout', 'tokens', 'components', 'screens', 'overrides'];
+const ROOTS = ['app', 'bottom-nav', 'drawer-root', 'recbar-root', 'palette-root', 'modal-root', 'detect-root', 'toast-root', 'sr-live'];
+
+function between(html: string, open: string, close: string) {
+  const start = html.indexOf(open) + open.length;
+  return html.slice(start, html.indexOf(close, start));
+}
+function bodyMarkup(html: string) {
+  const body = html.slice(html.indexOf('<body>\n') + '<body>\n'.length);
+  return body.slice(0, body.lastIndexOf('<script'));
+}
+
+describe('nguồn tách từ prototype', () => {
+  it('ghép src/styles theo thứ tự trong main.ts ra đúng khối <style> gốc', () => {
+    const css = STYLE_ORDER.map(name => read(`src/styles/${name}.css`)).join('');
+    expect(css).toBe(between(spec, '<style>\n', '</style>'));
+  });
+
+  it('main.ts nạp CSS đúng thứ tự gốc, trước script của prototype', () => {
+    const positions = [...STYLE_ORDER.map(name => main.indexOf(`./styles/${name}.css`)), main.indexOf('./legacy/app.js')];
+    expect(positions.every(p => p >= 0)).toBe(true);
+    expect([...positions].sort((a, b) => a - b)).toEqual(positions);
+  });
+
+  it('src/legacy/app.js giữ nguyên khối <script> cuối <body>', () => {
+    const script = spec.slice(spec.lastIndexOf('<script>\n') + '<script>\n'.length, spec.lastIndexOf('</script>'));
+    expect(read('src/legacy/app.js')).toBe(script);
+  });
+
+  it('index.html giữ nguyên markup <body> và các vùng gốc', () => {
+    expect(bodyMarkup(app)).toBe(bodyMarkup(spec));
+    const doc = new DOMParser().parseFromString(app, 'text/html');
+    for (const id of ROOTS) expect(doc.getElementById(id), `#${id}`).not.toBeNull();
+    expect(doc.querySelector('template#tpl-mascot')).not.toBeNull();
+    expect(doc.querySelector('script[type="module"][src="/src/main.ts"]')).not.toBeNull();
+  });
+
+  it('index.html không còn tải Google Fonts', () => {
+    expect(app).not.toMatch(/fonts\.(googleapis|gstatic)\.com/);
+  });
+});
