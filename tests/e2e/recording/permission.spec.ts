@@ -1,0 +1,44 @@
+import { expect, test } from '@playwright/test';
+import { BASE_SETTINGS, FAKE_MEDIA_ARGS, openApp } from './helpers';
+
+// 10.1 Quyền micro: context không cấp sẵn quyền micro nên trình duyệt ở trạng thái "Hỏi".
+test.use({ launchOptions: { args: FAKE_MEDIA_ARGS } });
+
+test('GA-01 chưa hỏi → cho phép: hộp giải thích hiện trước trình duyệt, cho phép xong mở hộp Kiểm tra trước khi ghi', async ({ page }) => {
+  const errors: string[] = [];
+  page.on('pageerror', e => errors.push(e.message));
+  await openApp(page, { settings: BASE_SETTINGS });
+  expect(await page.evaluate(async () => (await navigator.permissions.query({ name: 'microphone' as PermissionName })).state)).toBe('prompt');
+
+  await page.locator('[data-action="new-rec"]').first().click();
+  await expect(page.locator('.modal #modal-title')).toHaveText('Cho phép Cú Nốt dùng micro');
+  // Trình duyệt chưa được hỏi khi hộp giải thích đang mở
+  expect(await page.evaluate(() => (window as any).__gum.calls)).toBe(0);
+
+  await page.locator('[data-action="perm-continue"]').click();
+  // --use-fake-ui-for-media-stream: hộp của trình duyệt tự chọn Cho phép
+  await expect(page.locator('.modal #modal-title')).toHaveText('Kiểm tra trước khi ghi');
+  expect(await page.evaluate(() => (window as any).__gum.calls)).toBeGreaterThan(0);
+  expect(errors).toEqual([]);
+});
+
+test('GA-03 chưa hỏi → từ chối: hộp lỗi micro bị chặn có hướng dẫn cho Chrome, Thử lại và Dùng lời thoại mẫu', async ({ page }) => {
+  await openApp(page, { settings: BASE_SETTINGS });
+  await page.locator('[data-action="new-rec"]').first().click();
+  await expect(page.locator('.modal #modal-title')).toHaveText('Cho phép Cú Nốt dùng micro');
+
+  // Người dùng chọn Chặn ở hộp của trình duyệt
+  await page.evaluate(() => { (window as any).__gum.deny = true; });
+  await page.locator('[data-action="perm-continue"]').click();
+
+  const modal = page.locator('#modal-root .modal');
+  await expect(modal.locator('#modal-title')).toHaveText(/bị chặn/);
+  await expect(modal).toContainText('Chrome: bấm biểu tượng cạnh thanh địa chỉ › Cài đặt trang web › Micro › Cho phép');
+  await expect(modal.locator('[data-action="rec-retry"]')).toHaveText(/Thử lại/);
+  await expect(modal.locator('[data-action="rec-sample"]')).toHaveText(/Dùng lời thoại mẫu/);
+
+  // Dùng lời thoại mẫu: chạy luồng ghi không tạo file
+  await modal.locator('[data-action="rec-sample"]').click();
+  await expect(page.locator('[data-action="rec-stop"]').first()).toBeVisible();
+  await expect(page.locator('.badge', { hasText: 'Lời thoại mẫu' })).toBeVisible();
+});
