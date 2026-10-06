@@ -1,0 +1,65 @@
+import { LLM_PROVIDERS } from '../config/ai';
+import { esc, icon } from '../core/dom';
+import { pad } from '../core/format';
+import { ui } from '../core/state';
+import { uid } from '../legacy/app.js';
+import { openModal } from '../overlays/modal';
+
+/* ---------- Phiên bản tóm tắt: lưu, xem, dùng, so sánh ---------- */
+export const MAX_VERSIONS = 10;
+export function versionsOf(n) {
+  if (!n.versions) {
+    n.versions = [];
+    if (n.enhanced) { const by = n.enhanced.by; const id = uid('v'); n.versions.push({ id, at: by ? by.at : 0, provider: by ? by.provider : null, model: by ? by.model : '', seconds: 0, sample: !by, edited: false, data: null }); n.vActive = id; }
+  }
+  return n.versions;
+}
+export function versionData(n, v) { return v && v.id === n.vActive ? n.enhanced : (v && v.data) || null; }
+function carryDone(from, to) { if (!from || !from.actions || !to || !to.actions) return; to.actions.forEach(a => { const old = from.actions.find(o => o.text.trim().toLowerCase() === a.text.trim().toLowerCase()); if (old) a.done = old.done; }); }
+export function pushVersion(n, e, meta) {
+  versionsOf(n); const cur = n.versions.find(v => v.id === n.vActive);
+  if (cur) cur.data = n.enhanced; carryDone(n.enhanced, e);
+  const id = uid('v'); n.versions.push({ id, at: Date.now(), edited: false, data: null, ...meta });
+  n.enhanced = e; n.vActive = id;
+  while (n.versions.length > MAX_VERSIONS) { const i = n.versions.findIndex(v => v.id !== n.vActive); n.versions.splice(i, 1); }
+  ui.viewVer = { ...(ui.viewVer || {}), [n.id]: null };
+}
+export function addVersion(n, e, meta) {
+  versionsOf(n); carryDone(n.enhanced, e);
+  const id = uid('v'); n.versions.push({ id, at: Date.now(), edited: false, data: e, ...meta });
+  while (n.versions.length > MAX_VERSIONS) { const i = n.versions.findIndex(v => v.id !== n.vActive && v.id !== id); if (i < 0) break; n.versions.splice(i, 1); }
+  return id;
+}
+export function useVersion(n, id) {
+  const cur = n.versions.find(v => v.id === n.vActive); const t = n.versions.find(v => v.id === id); if (!t || t === cur) return;
+  if (cur) cur.data = n.enhanced; carryDone(n.enhanced, t.data);
+  n.enhanced = t.data; t.data = null; n.vActive = id; ui.viewVer = { ...(ui.viewVer || {}), [n.id]: null };
+}
+export function verMeta(v) {
+  const prov = (LLM_PROVIDERS.find(x => x.id === v.provider) || {} as any).name;
+  const when = v.at ? new Date(v.at) : null;
+  const t = when ? `${pad(when.getHours())}:${pad(when.getMinutes())} ${when.getDate()}/${when.getMonth() + 1}` : 'bản có sẵn';
+  return { who: v.sample ? 'Bản mẫu' : `${prov || ''} · ${v.model || ''}`, when: t, secs: v.seconds ? `${v.seconds} giây` : '' };
+}
+function cmpList(arr, other, key?) {
+  const norm = s => String(s).trim().toLowerCase(); const set = new Set((other || []).map(x => norm(key ? x[key] : x)));
+  if (!arr || !arr.length) return '<p class="muted small">Không có mục nào.</p>';
+  return `<ul class="cmp-list">${arr.map(x => { const t = key ? x[key] : x; const only = !set.has(norm(t)); return `<li class="${only ? 'is-only' : ''}"><span>${esc(t)}</span>${only ? '<span class="cmp-tag">Chỉ có ở bản này</span>' : ''}</li>`; }).join('')}</ul>`;
+}
+export function compareBody(n, aId, bId) {
+  const vs = versionsOf(n); const A = vs.find(v => v.id === aId); const B = vs.find(v => v.id === bId);
+  const ea = versionData(n, A) || {}; const eb = versionData(n, B) || {};
+  const sel = (name, cur) => `<label class="sr-only" for="cmp-${name}">Phiên bản ${name === 'a' ? 'bên trái' : 'bên phải'}</label><select class="input" id="cmp-${name}" data-action="cmp-sel" data-note="${n.id}">${vs.map((v, i) => `<option value="${v.id}" ${v.id === cur ? 'selected' : ''}>Bản ${i + 1} · ${esc(verMeta(v).who)}${v.id === n.vActive ? ' (đang dùng)' : ''}</option>`).join('')}</select>`;
+  const useBtn = cur => cur === n.vActive ? `<span class="badge badge-done cmp-active">${icon('check', 'icon icon-sm')}Đang dùng</span>` : `<button class="btn btn-sm btn-primary" data-action="cmp-use" data-note="${n.id}" data-id="${cur}">${icon('check', 'icon icon-sm')}Dùng bản này</button>`;
+  const col = (e, o, name, cur) => `<div class="cmp-col">${sel(name, cur)}<div class="cmp-head">${useBtn(cur)}<span class="small muted">${(vs.find(v => v.id === cur) || {}).seconds ? vs.find(v => v.id === cur).seconds + ' giây' : ''}</span></div>
+    <section><h4>Tổng quan</h4><p>${esc(e.summary || '')}</p></section>
+    <section><h4>Quyết định <span class="chip-count">${(e.decisions || []).length}</span></h4>${cmpList(e.decisions, o.decisions)}</section>
+    <section><h4>Việc cần làm <span class="chip-count">${(e.actions || []).length}</span></h4>${cmpList(e.actions, o.actions, 'text')}</section>
+    <section><h4>Câu hỏi còn mở <span class="chip-count">${(e.questions || []).length}</span></h4>${cmpList(e.questions, o.questions)}</section></div>`;
+  return `<div class="cmp-grid">${col(ea, eb, 'a', aId)}${col(eb, ea, 'b', bId)}</div>`;
+}
+export function openCompare(n, aId?, bId?) {
+  const vs = versionsOf(n); const ai = vs.findIndex(v => v.id === n.vActive); const a = aId ? vs.find(v => v.id === aId) : vs[ai >= 0 ? ai : vs.length - 1]; const b = bId ? vs.find(v => v.id === bId) : vs[ai > 0 ? ai - 1 : (ai + 1) % vs.length];
+  openModal({ title: 'So sánh hai bản tóm tắt', size: 'modal-lg', body: `<div id="cmp-body">${compareBody(n, a.id, b.id)}</div>`,
+    foot: `<button class="btn" data-action="close-modal">Đóng</button>` });
+}

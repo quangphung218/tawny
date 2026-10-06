@@ -2,9 +2,11 @@ import { detectCfg } from '../config/detect';
 import { $, esc, icon } from '../core/dom';
 import { fmtDate } from '../core/format';
 import { rec, ui } from '../core/state';
+import { detectSim } from '../detect';
 import {
-  detectSim, mascot, mountMascots, openActions, personName, recNow, recStop, resolvedTheme, shortcutsModal, sortedNotes, toggleTheme,
+  mascot, mountMascots, openActions, personName, recNow, resolvedTheme, shortcutsModal, sortedNotes, toggleTheme,
 } from '../legacy/app.js';
+import { recStop } from '../recording/capture';
 import { go } from '../router';
 import { closeDrawer } from './drawer';
 import { focusBack, syncInert } from './focus';

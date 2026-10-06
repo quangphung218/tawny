@@ -15,6 +15,14 @@ const EXTRACTED = [
   'recCfg', 'privCfg', 'aiCfg', 'detectCfg',
   'route', 'go', 'render', 'afterRender', 'restoreFocus',
   'openModal', 'closeModal', 'confirmModal', 'openPalette', 'closePalette', 'openDrawer', 'closeDrawer', 'overlayState', 'syncInert', 'focusBack', 'wireField', 'syncField',
+  // src/recording, src/detect, src/processing, src/transcript, src/ai
+  'recStart', 'needCheck', 'ensureLiveMic', 'precheckModal', 'startCapture', 'beginRec', 'recStop', 'reviewModal', 'checkRecovery', 'micLost',
+  'getMic', 'listMics', 'micPermState', 'micProblemModal', 'permExplainModal', 'media', 'perm', 'pre', 'QUALITY',
+  'detectDismissed', 'dismissDetect', 'detectCheck', 'showDetect', 'renderDetect', 'onDeviceChange', 'detectSim', 'det',
+  'autoProcess', 'procStart', 'procSet', 'procEnd', 'proc',
+  'speechStart', 'whisperTranscribe', 'toWav16k', 'importAudio', 'SpeechRec', 'speechLang',
+  'enhance', 'enhanceReal', 'runSummary', 'transcriptChunks', 'parseJSONLoose', 'toEnhanced', 'enhancePair', 'llmChat', 'chatReal',
+  'pushVersion', 'addVersion', 'openCompare', 'SUM_SCHEMA', 'CHUNK_CHARS', 'MAX_VERSIONS', 'fetchJSON',
 ];
 const ROOTS = ['app', 'bottom-nav', 'drawer-root', 'recbar-root', 'palette-root', 'modal-root', 'detect-root', 'toast-root', 'sr-live'];
 
@@ -43,7 +51,7 @@ describe('nguồn tách từ prototype', () => {
     const legacy = read('src/legacy/app.js');
     const script = spec.slice(spec.lastIndexOf('<script>\n') + '<script>\n'.length, spec.lastIndexOf('</script>'));
     for (const name of EXTRACTED) {
-      const decl = new RegExp(`^(function|const|let) ${name}(?![\\w$])`, 'm');
+      const decl = new RegExp(`^(async function|function|const|let) ${name}(?![\\w$])`, 'm');
       expect(script, `prototype có ${name}`).toMatch(decl);
       expect(legacy, `legacy không còn khai báo ${name}`).not.toMatch(decl);
     }
