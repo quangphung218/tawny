@@ -289,6 +289,34 @@ select.input {
 /* Focus của ô nhập: một viền đổi sang màu focus + quầng mờ. Không dùng outline để khỏi có hai vạch chồng nhau. */
 .input:focus, .input:focus-visible { outline: none; border-color: var(--focus); box-shadow: 0 0 0 3px var(--focus-ring); }
 select.input:focus, select.input:focus-visible { box-shadow: var(--hard-1); }
+/* Ô chọn tự vẽ: select gốc ẩn làm nguồn giá trị, combobox ngay sau nó chép class nên giữ cỡ và đệm của từng nơi dùng */
+select.input.sel-native { position: absolute; width: 1px; height: 1px; min-height: 0; margin: 0; padding: 0; border: 0; opacity: 0; overflow: hidden; clip-path: inset(50%); pointer-events: none; box-shadow: none; }
+.sel-box { position: relative; display: inline-flex; align-items: center; border-color: var(--outline); box-shadow: var(--hard-1); padding-top: 0; padding-bottom: 0; padding-right: 40px; cursor: pointer; text-align: left; user-select: none; -webkit-user-select: none; }
+.sel-box:focus, .sel-box:focus-visible, .sel-box[aria-expanded="true"] { outline: none; border-color: var(--focus); box-shadow: var(--hard-1); }
+.sel-box[aria-disabled="true"] { opacity: .55; cursor: not-allowed; }
+.sel-text { display: block; flex: 1 1 auto; min-width: 0; }
+.sel-val { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sel-size > span { display: block; height: 0; overflow: hidden; visibility: hidden; white-space: nowrap; }
+.sel-chev { position: absolute; right: 14px; top: 0; bottom: 0; margin: auto 0; width: 12px; height: 12px; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; pointer-events: none; transition: transform var(--t-fast) var(--ease-out); }
+.sel-box[aria-expanded="true"] .sel-chev { transform: rotate(180deg); }
+.sel-pop { position: fixed; z-index: 80; max-width: min(440px, calc(100vw - 16px)); overflow-y: auto; overscroll-behavior: contain; padding: 6px; background: var(--surface); color: var(--ink); border: var(--bw) solid var(--outline); border-radius: var(--r-ctl); box-shadow: var(--hard-3); transform-origin: top center; animation: sel-in var(--t-fast) var(--ease-out) both; }
+.sel-pop.is-up { transform-origin: bottom center; animation-name: sel-in-up; }
+.sel-pop:focus { outline: none; }
+@keyframes sel-in { from { opacity: 0; transform: translateY(-4px) scale(.98); } }
+@keyframes sel-in-up { from { opacity: 0; transform: translateY(4px) scale(.98); } }
+.sel-opt { position: relative; display: flex; align-items: center; gap: var(--s2); min-height: 40px; padding: 6px 12px 6px 36px; border-radius: var(--r-sm); white-space: nowrap; cursor: pointer; user-select: none; -webkit-user-select: none; }
+.sel-opt-text { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.sel-opt.is-active { background: var(--hover-bg); }
+.sel-opt:active { background: var(--press-bg); }
+.sel-opt[aria-selected="true"] { font-weight: 700; }
+.sel-opt[aria-disabled="true"] { opacity: .5; cursor: default; background: none; }
+.sel-check { position: absolute; left: 12px; top: 0; bottom: 0; margin: auto 0; width: 16px; height: 16px; fill: none; stroke: var(--brand); stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; visibility: hidden; }
+.sel-opt[aria-selected="true"] .sel-check { visibility: visible; }
+.sel-hint { flex: none; padding: 0 8px; font-size: var(--fs-xs); font-weight: 600; line-height: 22px; color: var(--ink-2); border: 1px solid var(--line-strong); border-radius: var(--r-pill); }
+.sel-group { padding: 8px 12px 4px; font-size: var(--fs-xs); font-weight: 700; letter-spacing: .04em; color: var(--ink-2); }
+.sel-grp + .sel-grp, .sel-opt + .sel-grp { margin-top: 4px; padding-top: 4px; border-top: 1px solid var(--line); }
+@media (hover: hover) { .sel-box:hover:not([aria-disabled="true"]):not([aria-expanded="true"]) { box-shadow: var(--hard-2); } }
+@media (prefers-reduced-motion: reduce) { .sel-pop { animation: none; } .sel-chev { transition: none; } }
 .field.has-error .input, .field.has-error .input:focus { border-color: var(--danger); box-shadow: 0 0 0 3px var(--danger-soft); }
 .switch { position: relative; display: inline-flex; align-items: center; gap: var(--s3); cursor: pointer; min-height: 44px; }
 .switch input { position: absolute; opacity: 0; width: 1px; height: 1px; outline: none; pointer-events: none; }
@@ -1404,6 +1432,245 @@ new MutationObserver(muts => {
     m.addedNodes.forEach(n => { if (n.nodeType !== 1) return; if (n.classList.contains('field')) wireField(n); $$('.field', n).forEach(wireField); });
   });
 }).observe(document.documentElement, { subtree: true, childList: true, attributes: true, attributeFilter: ['class'] });
+
+/* ---------- Ô CHỌN TỰ VẼ ----------
+   Popup của <select> gốc do hệ điều hành vẽ, không theo được style app. Mỗi select.input có thêm một combobox ngay sau nó
+   (chép class của select nên giữ cỡ và kiểu đang có). Select gốc vẫn ở đó, ẩn đi, làm nguồn giá trị: form, sự kiện change
+   và code đọc/ghi .value giữ như cũ. Danh sách mở ra gắn vào <body> (position: fixed) để không bị khung cha cắt.
+   Bản app: src/core/select.ts (cùng thân hàm). */
+const SEL_CHEV = '<svg class="sel-chev" viewBox="0 0 12 12" aria-hidden="true" focusable="false"><path d="M2.5 4.25 6 7.75l3.5-3.5"></path></svg>';
+const SEL_CHECK = '<svg class="sel-check" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M3.5 8.5l3 3 6-7"></path></svg>';
+const SEL_MAX_H = 360;
+let selSeq = 0;
+let selCur = null; // danh sách đang mở: { sel, box, pop, active, obs }
+let selTyped = ''; let selTypedAt = 0;
+
+function selArr(list) { return Array.prototype.slice.call(list || []); }
+function selFrom(t, css) { return t && t.closest ? t.closest(css) : null; }
+function selOf(box) { const s = box && box.previousElementSibling; return s && s.tagName === 'SELECT' ? s : null; }
+function selBoxOf(sel) { const b = sel && sel.nextElementSibling; return b && b.classList.contains('sel-box') ? b : null; }
+function selAttr(el, name, v) { if (v === null || v === undefined || v === false) { if (el.hasAttribute(name)) el.removeAttribute(name); } else if (el.getAttribute(name) !== String(v)) el.setAttribute(name, String(v)); }
+function selName(sel) {
+  if (sel.getAttribute('aria-label')) return sel.getAttribute('aria-label');
+  const lab = sel.labels && sel.labels[0];
+  return lab ? (lab.textContent || '').replace(/\s+/g, ' ').trim() : sel.getAttribute('title') || '';
+}
+function selNorm(s) { return String(s).toLowerCase().normalize('NFD').replace(/\p{M}/gu, '').replace(/đ/g, 'd'); }
+
+/** Gắn combobox cho mọi select.input trong root (gọi lại nhiều lần không sao). */
+function selEnhance(root) {
+  const list = root.matches && root.matches('select.input') ? [root] : selArr(root.querySelectorAll && root.querySelectorAll('select.input'));
+  list.forEach(sel => {
+    if (!selBoxOf(sel)) {
+      sel.classList.add('sel-native'); sel.tabIndex = -1; sel.setAttribute('aria-hidden', 'true');
+      const box = document.createElement('div'); box.className = 'sel-box';
+      if (sel.id) box.id = sel.id + '-cb';
+      box.setAttribute('role', 'combobox'); box.setAttribute('aria-haspopup', 'listbox'); box.setAttribute('aria-expanded', 'false');
+      sel.after(box);
+    }
+    selSync(sel);
+    if (document.activeElement === sel) selBoxOf(sel).focus({ preventScroll: true });
+  });
+}
+/** Cập nhật combobox theo select: chữ đang chọn, class, tên, trạng thái tắt/lỗi. Chỉ ghi phần khác để không gây vẽ lại thừa. */
+function selSync(sel) {
+  const box = selBoxOf(sel); if (!box) return;
+  const cls = selArr(sel.classList).filter(c => c !== 'sel-native').concat('sel-box').join(' ');
+  if (box.className !== cls) box.className = cls;
+  const off = sel.disabled;
+  selAttr(box, 'tabindex', off ? '-1' : '0'); selAttr(box, 'aria-disabled', off ? 'true' : null);
+  selAttr(box, 'aria-label', selName(sel) || null); selAttr(box, 'title', sel.getAttribute('title'));
+  ['aria-describedby', 'aria-invalid', 'aria-required'].forEach(a => selAttr(box, a, sel.getAttribute(a)));
+  if (!box.querySelector(':scope > .sel-text')) box.innerHTML = '<span class="sel-text"><span class="sel-val"></span><span class="sel-size" aria-hidden="true"></span></span>' + SEL_CHEV;
+  const opts = selArr(sel.options).filter(o => !o.hidden);
+  const cur = sel.options[sel.selectedIndex];
+  const val = box.querySelector('.sel-val'); const text = cur ? cur.label : '';
+  if (val.textContent !== text) val.textContent = text;
+  // Chữ của mọi lựa chọn nằm chồng, ẩn: ô rộng bằng lựa chọn dài nhất như select gốc, không co giãn khi đổi giá trị
+  const size = box.querySelector('.sel-size'); const labels = opts.map(o => o.label);
+  if (selArr(size.children).map(c => c.textContent).join('\n') !== labels.join('\n')) {
+    size.textContent = '';
+    labels.forEach(t => { const s = document.createElement('span'); s.textContent = t; size.append(s); });
+  }
+}
+
+function selOpen(box, at = '') {
+  const sel = selOf(box); if (!sel || sel.disabled || !sel.options.length) return;
+  selClose(false);
+  const pop = document.createElement('div');
+  pop.className = 'sel-pop'; pop.id = (box.id || 'sel-' + (++selSeq)) + '-lb';
+  pop.setAttribute('role', 'listbox'); pop.tabIndex = -1;
+  if (box.getAttribute('aria-label')) pop.setAttribute('aria-label', box.getAttribute('aria-label'));
+  pop.addEventListener('mousemove', e => { const o = selFrom(e.target, '.sel-opt'); if (o && selCur && +o.dataset.i !== selCur.active) selMove(+o.dataset.i, true); });
+  selCur = { sel, box, pop, active: -1, obs: null };
+  selFill();
+  document.body.append(pop);
+  box.setAttribute('aria-expanded', 'true'); box.setAttribute('aria-controls', pop.id);
+  selPlace();
+  const idx = selIdx();
+  selMove(at === 'first' ? idx[0] : at === 'last' ? idx[idx.length - 1] : idx.includes(sel.selectedIndex) ? sel.selectedIndex : idx[0]);
+  // Danh sách lựa chọn đổi khi đang mở (vẽ lại, cắm micro mới…): dựng lại, giữ mục đang đứng
+  selCur.obs = new MutationObserver(selRefresh);
+  selCur.obs.observe(sel, { childList: true, subtree: true, attributes: true, characterData: true });
+  if (document.activeElement !== box) box.focus({ preventScroll: true });
+}
+function selClose(focus) {
+  const c = selCur; if (!c) return; selCur = null;
+  if (c.obs) c.obs.disconnect();
+  c.pop.remove();
+  c.box.setAttribute('aria-expanded', 'false'); c.box.removeAttribute('aria-activedescendant'); c.box.removeAttribute('aria-controls');
+  if (focus && c.box.isConnected) c.box.focus({ preventScroll: true });
+}
+function selFill() {
+  const { sel, pop } = selCur; pop.textContent = '';
+  const add = (o, parent) => {
+    if (o.hidden) return;
+    const el = document.createElement('div');
+    el.className = 'sel-opt'; el.id = pop.id + '-' + o.index; el.dataset.i = String(o.index);
+    el.setAttribute('role', 'option'); el.setAttribute('aria-selected', String(o.index === sel.selectedIndex));
+    if (o.disabled) el.setAttribute('aria-disabled', 'true');
+    el.innerHTML = SEL_CHECK;
+    const t = document.createElement('span'); t.className = 'sel-opt-text'; t.textContent = o.label; el.append(t);
+    // Nhãn phụ (data-hint trên <option>), ví dụ "Trên máy"
+    if (o.dataset.hint) { const h = document.createElement('span'); h.className = 'sel-hint'; h.textContent = o.dataset.hint; el.append(h); }
+    parent.append(el);
+  };
+  selArr(sel.children).forEach((c, gi) => {
+    if (c.tagName === 'OPTION') { add(c, pop); return; }
+    if (c.tagName !== 'OPTGROUP') return;
+    const g = document.createElement('div'); g.className = 'sel-grp'; g.setAttribute('role', 'group');
+    const head = document.createElement('div'); head.className = 'sel-group'; head.id = pop.id + '-g' + gi; head.textContent = c.label;
+    g.setAttribute('aria-labelledby', head.id); g.append(head);
+    selArr(c.children).forEach(o => { if (o.tagName === 'OPTION') add(o, g); });
+    pop.append(g);
+  });
+}
+function selRefresh() {
+  if (!selCur) return;
+  const { sel, pop } = selCur; const was = sel.options[selCur.active]; const top = pop.scrollTop;
+  selFill(); pop.scrollTop = top;
+  const i = was && was.parentNode ? was.index : sel.selectedIndex; const idx = selIdx();
+  selMove(idx.includes(i) ? i : idx[0], true); selPlace();
+}
+/** Đặt danh sách dưới ô; gần đáy cửa sổ mà phía trên rộng hơn thì lật lên trên. */
+function selPlace() {
+  const { box, pop } = selCur; const r = box.getBoundingClientRect();
+  const vw = document.documentElement.clientWidth; const vh = window.innerHeight; const gap = 6; const edge = 8;
+  const top = pop.scrollTop;
+  pop.style.minWidth = r.width + 'px'; pop.style.maxHeight = 'none'; pop.style.left = '0px'; pop.style.top = '0px'; pop.style.bottom = '';
+  const need = pop.offsetHeight; const w = pop.offsetWidth;
+  const below = vh - r.bottom - gap - edge; const above = r.top - gap - edge;
+  const up = need > below && above > below;
+  pop.style.maxHeight = Math.max(Math.min(need, up ? above : below, SEL_MAX_H), 96) + 'px';
+  pop.style.left = Math.max(edge, Math.min(r.left, vw - w - edge)) + 'px';
+  if (up) { pop.style.top = ''; pop.style.bottom = (vh - r.top + gap) + 'px'; } else pop.style.top = (r.bottom + gap) + 'px';
+  pop.classList.toggle('is-up', up);
+  pop.scrollTop = top;
+}
+/** Chỉ số (theo select.options) của các lựa chọn bấm được, theo thứ tự hiện. */
+function selIdx() {
+  return selArr(selCur.pop.querySelectorAll('.sel-opt:not([aria-disabled="true"])')).map(o => +o.dataset.i);
+}
+function selMove(i, noScroll = false) {
+  const { pop, box } = selCur; let cur = null;
+  pop.querySelectorAll('.sel-opt').forEach(o => { const on = +o.dataset.i === i; o.classList.toggle('is-active', on); if (on) cur = o; });
+  if (!cur) return;
+  selCur.active = i; box.setAttribute('aria-activedescendant', cur.id);
+  if (noScroll) return;
+  const t = cur.offsetTop; const b = t + cur.offsetHeight;
+  if (t < pop.scrollTop) pop.scrollTop = t - 6; else if (b > pop.scrollTop + pop.clientHeight) pop.scrollTop = b - pop.clientHeight + 6;
+}
+function selStep(n) {
+  const idx = selIdx(); const at = idx.indexOf(selCur.active);
+  return idx[Math.max(0, Math.min(idx.length - 1, (at < 0 ? 0 : at) + n))];
+}
+function selPick(i) {
+  const c = selCur; if (!c) return; const sel = c.sel;
+  selClose(true);
+  const o = sel.options[i]; if (!o || o.disabled || sel.selectedIndex === i) return;
+  sel.selectedIndex = i; selSync(sel);
+  sel.dispatchEvent(new Event('input', { bubbles: true }));
+  sel.dispatchEvent(new Event('change', { bubbles: true }));
+}
+/** Gõ chữ để nhảy: gõ liền nhau là tìm theo cả cụm, gõ lại một chữ là đi vòng qua các mục cùng chữ đầu. Không phân biệt dấu. */
+function selType(ch, from) {
+  const now = Date.now(); selTyped = (now - selTypedAt > 600 ? '' : selTyped) + selNorm(ch); selTypedAt = now;
+  const opts = selArr(selCur.sel.options).filter(o => !o.disabled && !o.hidden);
+  const same = selTyped.split('').every(x => x === selTyped[0]);
+  const q = same ? selTyped[0] : selTyped;
+  const start = opts.findIndex(o => o.index === from);
+  const order = opts.slice(start + (same ? 1 : 0)).concat(opts.slice(0, start + (same ? 1 : 0)));
+  const hit = order.find(o => selNorm(o.label).startsWith(q));
+  return hit ? hit.index : -1;
+}
+function selKey(e) {
+  const box = selFrom(e.target, '.sel-box'); if (!box || e.ctrlKey || e.metaKey || box.getAttribute('aria-disabled') === 'true') return;
+  const k = e.key; const open = selCur && selCur.box === box; let done = true;
+  const printable = k.length === 1 && !e.altKey;
+  if (!open) {
+    if (k === 'Enter' || k === ' ' || k === 'ArrowDown' || k === 'ArrowUp') selOpen(box);
+    else if (k === 'Home') selOpen(box, 'first');
+    else if (k === 'End') selOpen(box, 'last');
+    else if (printable) { selOpen(box); if (selCur) { const j = selType(k, selCur.active); if (j >= 0) selMove(j); } }
+    else done = false;
+  } else if (k === 'ArrowDown') selMove(selStep(1));
+  else if (k === 'ArrowUp') { if (e.altKey) selPick(selCur.active); else selMove(selStep(-1)); }
+  else if (k === 'Home') selMove(selIdx()[0]);
+  else if (k === 'End') { const idx = selIdx(); selMove(idx[idx.length - 1]); }
+  else if (k === 'PageDown') selMove(selStep(8));
+  else if (k === 'PageUp') selMove(selStep(-8));
+  else if (k === 'Enter' || (k === ' ' && !(selTyped && Date.now() - selTypedAt < 600))) selPick(selCur.active);
+  else if (k === 'Escape') selClose(true);
+  else if (k === 'Tab') { selClose(false); done = false; }
+  else if (printable) { const j = selType(k, selCur.active); if (j >= 0) selMove(j); }
+  else done = false;
+  // Phím đã dùng không đi tiếp tới phím tắt của app (N, R, C…) hay Esc đóng hộp thoại
+  if (done) { e.preventDefault(); e.stopPropagation(); }
+}
+function selDown(e) {
+  if (!selCur) return;
+  if (selCur.pop.contains(e.target)) { e.preventDefault(); return; } // giữ focus ở ô
+  if (!selCur.box.contains(e.target)) selClose(false);
+}
+function selClick(e) {
+  const opt = selFrom(e.target, '.sel-opt');
+  if (opt && selCur && selCur.pop.contains(opt)) { if (opt.getAttribute('aria-disabled') !== 'true') selPick(+opt.dataset.i); return; }
+  const box = selFrom(e.target, '.sel-box'); if (!box || box.getAttribute('aria-disabled') === 'true') return;
+  if (selCur && selCur.box === box) selClose(true); else selOpen(box);
+}
+/** Focus vào select ẩn (nhãn for=, code gọi .focus() sau khi vẽ): chuyển sang combobox. */
+function selFocus(e) {
+  const t = e.target; if (!t || t.tagName !== 'SELECT' || !t.classList.contains('sel-native')) return;
+  const box = selBoxOf(t); if (box && box.tabIndex >= 0) box.focus({ preventScroll: true });
+}
+function selBlur(e) {
+  if (!selCur || e.target !== selCur.box) return;
+  if (e.relatedTarget && selCur.pop.contains(e.relatedTarget)) return;
+  // Ô bị vẽ lại thay node thì selWatch mở lại ở node mới; chỉ đóng khi focus thật sự đi chỗ khác
+  if (selCur.box.isConnected) selClose(false);
+}
+function selWatch(muts) {
+  muts.forEach(m => {
+    if (m.type === 'childList') m.addedNodes.forEach(n => { if (n.nodeType === 1) selEnhance(n); });
+    const s = selFrom(m.target, 'select.sel-native'); if (s) selSync(s);
+  });
+  // Đang mở mà ô bị thay node: mở lại ở ô mới cùng id, giữ mục đang đứng
+  if (selCur && !selCur.box.isConnected) {
+    const id = selCur.box.id; const at = selCur.active; const top = selCur.pop.scrollTop;
+    selClose(false);
+    const nb = id && document.getElementById(id);
+    if (nb) { selOpen(nb); if (selCur) { if (selIdx().includes(at)) selMove(at, true); selCur.pop.scrollTop = top; } }
+  }
+}
+document.addEventListener('keydown', selKey, true);
+document.addEventListener('mousedown', selDown, true);
+document.addEventListener('click', selClick);
+document.addEventListener('focusin', selFocus);
+document.addEventListener('focusout', selBlur);
+window.addEventListener('resize', () => { if (selCur) selPlace(); });
+window.addEventListener('scroll', e => { if (selCur && e.target !== selCur.pop) selPlace(); }, true);
+new MutationObserver(selWatch).observe(document.documentElement, { subtree: true, childList: true, attributes: true, attributeFilter: ['selected', 'disabled', 'label', 'hidden', 'title', 'aria-label', 'aria-describedby', 'aria-invalid', 'aria-required', 'class'] });
+selEnhance(document);
 
 /* ---------- MODAL ---------- */
 let lastFocus = null;
