@@ -29,6 +29,8 @@
     "@playwright/test": "^1.55.0",
     "@types/node": "^22.0.0",
     "@types/pngjs": "^6.0.5",
+    "electron": "^44.6.0",
+    "electron-builder": "^26.15.3",
     "jsdom": "^26.1.0",
     "pixelmatch": "^7.1.0",
     "pngjs": "^7.0.0",
