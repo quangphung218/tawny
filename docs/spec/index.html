@@ -521,8 +521,9 @@ body.has-recbar .toast-root { bottom: 100px; }
 .group-link { color: var(--ink); text-decoration: none; }
 
 /* ===================== EDITOR ===================== */
-.editor { display: grid; gap: var(--s4); }
-.editor-head { display: grid; gap: var(--s3); }
+.editor { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--s4); }
+.editor-head { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--s3); }
+.editor-head > .od-row > :is(.btn, .badge) { flex: none; } /* chỉ phần thư mục · ngày (od-truncate) co lại, nút quay lại và nhãn trạng thái giữ nguyên */
 .title-input { font-family: var(--font-display); font-size: clamp(26px, 3vw, 34px); font-weight: 700; border: var(--bw) solid transparent; border-radius: var(--r-ctl); padding: 2px 10px; margin-left: -12px; width: calc(100% + 12px); background: transparent; color: var(--ink); transition: border-color var(--t-fast), background var(--t-fast), box-shadow var(--t-fast); }
 .title-input:focus, .title-input:focus-visible { outline: none; border-color: var(--focus); background: var(--surface); box-shadow: 0 0 0 3px var(--focus-ring); }
 .meta-row { display: flex; align-items: center; gap: var(--s3); flex-wrap: wrap; }
@@ -569,13 +570,20 @@ body.has-recbar .toast-root { bottom: 100px; }
 .action-row .check { flex: none; min-height: 40px; padding: 0; align-items: center; }
 .action-row .check-text { flex: 1 1 200px; }
 .owner-select { min-height: 36px; width: auto; padding: 2px 34px 2px 10px; font-size: var(--fs-xs); font-weight: 700; border-radius: var(--r-pill); }
-.chat-panel { display: grid; grid-template-rows: minmax(0, 1fr) auto; gap: var(--s3); height: 100%; min-height: 420px; }
+.chat-panel { display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) auto; gap: var(--s3); height: 100%; min-height: 420px; }
 .chat-log { display: grid; gap: var(--s3); align-content: start; overflow-y: auto; padding-right: 4px; }
 .bubble { max-width: 90%; padding: var(--s3) var(--s4); border-radius: var(--r-card); animation: row-in var(--t-base) var(--ease-out) both; line-height: 1.55; }
 .bubble-me { justify-self: end; background: var(--brand); color: var(--on-brand); border-bottom-right-radius: 6px; }
 .bubble-ai { justify-self: start; background: var(--surface-2); border: 1.5px solid var(--line-strong); border-bottom-left-radius: 6px; }
 .bubble-ai ul { display: grid; gap: 4px; padding-left: 18px; list-style: disc; margin-top: 6px; }
 .suggest-rail { --od-rail-pad: 0px; padding: 2px 4px 6px 0; }
+/* Hàng gợi ý cuộn ngang: mép mờ chỉ hiện ở phía còn chip bị khuất (theo vị trí cuộn), scroll-padding để chip được focus bằng Tab không dừng dưới mép mờ. */
+@property --rail-fade-l { syntax: "<length>"; inherits: false; initial-value: 0px; }
+@property --rail-fade-r { syntax: "<length>"; inherits: false; initial-value: 0px; }
+.suggest-rail { scroll-padding-inline: 28px; -webkit-mask-image: linear-gradient(to right, transparent, #000 var(--rail-fade-l), #000 calc(100% - var(--rail-fade-r)), transparent); mask-image: linear-gradient(to right, transparent, #000 var(--rail-fade-l), #000 calc(100% - var(--rail-fade-r)), transparent); animation: rail-fade linear both; animation-timeline: scroll(self inline); }
+@keyframes rail-fade { 0% { --rail-fade-l: 0px; --rail-fade-r: 28px; } 6%, 94% { --rail-fade-l: 28px; --rail-fade-r: 28px; } 100% { --rail-fade-l: 28px; --rail-fade-r: 0px; } }
+.suggest-rail > .chip { max-width: min(260px, 85%); }
+.suggest-rail > .chip > span { overflow: hidden; text-overflow: ellipsis; }
 .chat-form { display: flex; gap: var(--s2); }
 .process-card { display: grid; justify-items: center; gap: var(--s4); text-align: center; padding: var(--s4); }
 .process-card .mascot { width: 150px; height: 150px; }
@@ -863,7 +871,7 @@ input:disabled.input { opacity: .6; cursor: not-allowed; }
 @media (max-width: 1180px) {
   .screen { padding: var(--s6) var(--s6) var(--s12); }
   .ai-grid { grid-template-columns: 1fr; }
-  .editor-grid { grid-template-columns: 1fr; }
+  .editor-grid { grid-template-columns: minmax(0, 1fr); }
   .pane { min-height: 380px; max-height: none; }
   .hero { padding: var(--s6) var(--s8); }
 }
@@ -2224,7 +2232,7 @@ function chatPaneHtml(n) {
       ${log.length ? log.map(m => `<div class="bubble ${m.role === 'me' ? 'bubble-me' : 'bubble-ai'}">${m.html || esc(m.text)}</div>`).join('') : `<div class="bubble bubble-ai">Chào bạn! Hỏi mình bất cứ gì về <strong>${esc(n.title)}</strong>. Mình trả lời theo ghi chú và lời thoại${n.enhanced ? '' : ' (chưa tóm tắt nên trả lời sẽ ngắn hơn)'}.</div>`}
     </div>
     <div class="od-stack" style="--od-gap:8px">
-      <div class="od-rail suggest-rail" aria-label="Gợi ý câu hỏi">${suggestions.map(s => `<button class="chip" data-action="chat-suggest" data-note="${n.id}" data-value="${esc(s)}">${esc(s)}</button>`).join('')}</div>
+      <div class="od-rail suggest-rail" aria-label="Gợi ý câu hỏi">${suggestions.map(s => `<button class="chip" data-action="chat-suggest" data-note="${n.id}" data-value="${esc(s)}" title="${esc(s)}"><span>${esc(s)}</span></button>`).join('')}</div>
       <form class="chat-form" data-form="chat" data-note="${n.id}"><label class="sr-only" for="chat-input">Câu hỏi</label><input class="input" id="chat-input" name="q" placeholder="Hỏi về nội dung cuộc họp…" autocomplete="off"><button class="btn btn-icon btn-primary" type="submit" aria-label="Gửi">${icon('send')}</button></form>
     </div>
   </div></div>`;
