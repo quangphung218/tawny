@@ -22,6 +22,17 @@ npm run dist:mac        # release/Cu-Not-<version>-arm64.dmg
 
 `electron-builder.yml` chép `resources/whisper` vào `Cú Nốt.app/Contents/Resources/whisper`. Chạy từ mã nguồn (`npm run electron:dev`) thì app dùng thẳng `resources/whisper` trong repo.
 
+## Icon app
+
+Nguồn là SVG 1024×1024 trong `assets/icon/` (3 mẫu, so ở `docs/icon-preview.html`). `npm run dist:mac` tự chạy `npm run icons:build` trước khi đóng gói. Chạy riêng khi đổi mẫu:
+
+```bash
+npm run icons:build                                   # mẫu mặc định (SOURCE trong scripts/build-icons.mjs)
+npm run icons:build -- assets/icon/cunot-b-wave.svg   # thử mẫu khác
+```
+
+Script cần Chromium của Playwright và `iconutil` (macOS), sinh ra `build/icon.icns` (`mac.icon`), `build/icon.png` (cửa sổ và Dock khi `npm run electron:dev`), `build/icons/<cỡ>x<cỡ>.png` từ 16 đến 1024, `public/favicon-16.png`, `public/favicon-32.png`, `public/apple-touch-icon.png`.
+
 ## App làm gì khi khởi động
 
 - Tiến trình chính (`electron/whisper.ts`) tìm cổng trống trên `127.0.0.1` (ưu tiên cổng lần trước, lưu ở `userData/whisper.json`) rồi chạy `whisper-server -m <model> --host 127.0.0.1 --port <cổng>`.
