@@ -8,7 +8,7 @@ const FRAME = 'M382 100H642C874 100 924 150 924 382V642C924 874 874 924 642 924H
 const script = read('scripts/build-icons.mjs');
 
 describe('icon app', () => {
-  it.each(DESIGNS)('%s là SVG 1024×1024 hợp lệ, có khung bo góc 824px', file => {
+  it.each([...DESIGNS, 'assets/icon/cunot-b-wave-small.svg'])('%s là SVG 1024×1024 hợp lệ, có khung bo góc 824px', file => {
     const doc = new DOMParser().parseFromString(read(file), 'image/svg+xml');
     expect(doc.querySelector('parsererror')).toBeNull();
     const svg = doc.documentElement;
@@ -19,9 +19,12 @@ describe('icon app', () => {
 
   it('script sinh icon dùng mẫu có thật và có trong trang so mẫu', () => {
     const source = script.match(/process\.argv\[2\] \|\| '([^']+)'/)?.[1];
+    expect(source).toBe('assets/icon/cunot-b-wave.svg');
     expect(source && existsSync(source)).toBe(true);
+    const small = script.match(/process\.argv\[2\] \? SOURCE : '([^']+)'/)?.[1];
+    expect(small && existsSync(small)).toBe(true);
     const preview = read('docs/icon-preview.html');
-    for (const file of DESIGNS) expect(preview).toContain(`../${file}`);
+    for (const file of [...DESIGNS, small]) expect(preview).toContain(`../${file}`);
     expect(JSON.parse(read('package.json')).scripts['icons:build']).toBe('node scripts/build-icons.mjs');
   });
 

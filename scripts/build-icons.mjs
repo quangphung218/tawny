@@ -1,21 +1,29 @@
 // npm run icons:build: sinh icon app từ một file SVG 1024×1024 (docs/icon-preview.html so các mẫu).
 // Vẽ bằng Chromium của Playwright để mỗi cỡ được vẽ lại từ vector (16px vẫn nét), đóng icns bằng iconutil của macOS.
-// Đổi mẫu: sửa SOURCE, hoặc chạy `npm run icons:build -- assets/icon/cunot-b-wave.svg`.
+// Đổi mẫu: sửa SOURCE, hoặc chạy `npm run icons:build -- assets/icon/cunot-a-face.svg`.
 import { execFileSync } from 'node:child_process';
 import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { chromium } from '@playwright/test';
 
-const SOURCE = process.argv[2] || 'assets/icon/cunot-a-face.svg';
+const SOURCE = process.argv[2] || 'assets/icon/cunot-b-wave.svg';
+// Ở 16 và 32px sóng âm của mẫu B nhoè vào tai nghe nên dùng bản giản lược; truyền mẫu khác qua argv thì dùng chung một file.
+const SMALL_SOURCE = process.argv[2] ? SOURCE : 'assets/icon/cunot-b-wave-small.svg';
+const SMALL_MAX = 32;
 const SIZES = [16, 32, 64, 128, 256, 512, 1024];
 // Favicon và apple-touch-icon cắt sát khung bo góc (bỏ lề và bóng của lưới macOS) để hình to nhất trong tab và trên iOS.
 const WEB = [['favicon-16.png', 16], ['favicon-32.png', 32], ['apple-touch-icon.png', 180]];
 const FRAME_VIEWBOX = '100 100 824 824';
 
-const svg = readFileSync(SOURCE, 'utf8');
-if (!/viewBox="0 0 1024 1024"/.test(svg)) throw new Error(`${SOURCE}: cần viewBox="0 0 1024 1024"`);
-const cropped = svg.replace('viewBox="0 0 1024 1024"', `viewBox="${FRAME_VIEWBOX}"`);
+function load(file) {
+  const svg = readFileSync(file, 'utf8');
+  if (!/viewBox="0 0 1024 1024"/.test(svg)) throw new Error(`${file}: cần viewBox="0 0 1024 1024"`);
+  return { svg, cropped: svg.replace('viewBox="0 0 1024 1024"', `viewBox="${FRAME_VIEWBOX}"`) };
+}
+const main = load(SOURCE);
+const small = load(SMALL_SOURCE);
+const pick = size => (size <= SMALL_MAX ? small : main);
 
 const browser = await chromium.launch();
 const page = await browser.newPage({ deviceScaleFactor: 1 });
@@ -32,12 +40,12 @@ try {
   mkdirSync('public', { recursive: true });
   const png = {};
   for (const size of SIZES) {
-    png[size] = await render(svg, size);
+    png[size] = await render(pick(size).svg, size);
     writeFileSync(`build/icons/${size}x${size}.png`, png[size]);
   }
   // Cửa sổ Electron và Dock khi chạy electron:dev
   copyFileSync('build/icons/1024x1024.png', 'build/icon.png');
-  for (const [file, size] of WEB) writeFileSync(path.join('public', file), await render(cropped, size));
+  for (const [file, size] of WEB) writeFileSync(path.join('public', file), await render(pick(size).cropped, size));
 
   // Bộ iconset chuẩn của macOS: mỗi cỡ một bản @1x và @2x
   const dir = mkdtempSync(path.join(tmpdir(), 'cunot-icon-'));
@@ -49,7 +57,7 @@ try {
   }
   execFileSync('iconutil', ['-c', 'icns', iconset, '-o', 'build/icon.icns']);
   rmSync(dir, { recursive: true, force: true });
-  console.log(`Đã sinh icon từ ${SOURCE}: build/icon.icns, build/icon.png, build/icons/*.png, public/favicon-*.png, public/apple-touch-icon.png`);
+  console.log(`Đã sinh icon từ ${SOURCE} (≤${SMALL_MAX}px: ${SMALL_SOURCE}):build/icon.icns, build/icon.png, build/icons/*.png, public/favicon-*.png, public/apple-touch-icon.png`);
 } finally {
   await browser.close();
 }

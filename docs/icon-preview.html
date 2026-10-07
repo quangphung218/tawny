@@ -57,8 +57,9 @@
 <p class="lead">Nguồn SVG 1024×1024 trong <code>assets/icon/</code>, khung bo góc 824px theo lưới icon macOS. Sinh bộ icon: <code>npm run icons:build</code>.</p>
 
 <div class="choice">
-  <p><strong>Chọn mẫu A, mặt cú giản lược</strong> (<code>assets/icon/cunot-a-face.svg</code>). Mặt cú chiếm gần hết khung nên ở 16px và 32px vẫn rõ đĩa mặt kem, hai mắt và mỏ vàng trên nền tím. Mẫu giữ đủ dấu hiệu của mascot: thân tím, tai nghe cam, mỏ vàng, viền mực và bóng lệch kiểu sticker.</p>
-  <p>B đẹp ở cỡ lớn, nhưng khi thu nhỏ thì cú và sóng âm cùng nhỏ, nền đêm dễ chìm trên Dock tối. C nhiều lớp (giấy, dòng kẻ, cánh), ở 16px chỉ còn một khối vàng có vệt trắng. Đổi mẫu: sửa <code>SOURCE</code> trong <code>scripts/build-icons.mjs</code> hoặc chạy <code>npm run icons:build -- assets/icon/cunot-b-wave.svg</code>.</p>
+  <p><strong>Chọn mẫu B, cú và sóng âm</strong> (<code>assets/icon/cunot-b-wave.svg</code>): cú đeo tai nghe giữa hai cụm sóng âm trên nền đêm, hợp với việc ghi âm cuộc họp.</p>
+  <p>Ở 16px và 32px bốn vạch sóng nhoè vào tai nghe, nên hai cỡ này (cả favicon) dùng bản giản lược <code>assets/icon/cunot-b-wave-small.svg</code>: cú to hơn, mỗi bên một vạch sóng dày tách xa tai nghe, nét viền dày hơn, bỏ chấm sáng trong mắt. Hàng B bên dưới vẽ 16 và 32 từ bản này, giống bộ icon sinh ra.</p>
+  <p>A (mặt cú) rõ nhất ở cỡ nhỏ nhưng ít gợi việc ghi âm. C nhiều lớp (giấy, dòng kẻ, cánh), ở 16px chỉ còn một khối vàng có vệt trắng. Đổi mẫu: sửa <code>SOURCE</code> trong <code>scripts/build-icons.mjs</code> hoặc chạy <code>npm run icons:build -- assets/icon/cunot-a-face.svg</code>.</p>
 </div>
 
 <h2>Các cỡ 16, 32, 64, 128 trên nền sáng và tối, kèm pixel thật</h2>
@@ -82,11 +83,13 @@
 
 <script>
   const DESIGNS = [
-    { id: 'A', file: '../assets/icon/cunot-a-face.svg', name: 'A. Mặt cú', note: 'đã chọn' },
-    { id: 'B', file: '../assets/icon/cunot-b-wave.svg', name: 'B. Cú và sóng âm', note: 'nền đêm' },
+    { id: 'A', file: '../assets/icon/cunot-a-face.svg', name: 'A. Mặt cú', note: 'mặt cú to' },
+    { id: 'B', file: '../assets/icon/cunot-b-wave.svg', small: '../assets/icon/cunot-b-wave-small.svg', name: 'B. Cú và sóng âm', note: 'đã chọn' },
     { id: 'C', file: '../assets/icon/cunot-c-note.svg', name: 'C. Cú trên tờ ghi chú', note: 'nền vàng' },
   ];
   const SIZES = [16, 32, 64, 128];
+  // Cỡ ≤32px dùng bản giản lược nếu mẫu có, như scripts/build-icons.mjs
+  const fileFor = (d, s) => (s <= 32 && d.small) || d.file;
   const el = (tag, cls, html) => { const n = document.createElement(tag); if (cls) n.className = cls; if (html != null) n.innerHTML = html; return n; };
   const img = (src, size) => { const i = new Image(size, size); i.src = src; i.alt = ''; return i; };
   const cell = (node, label, cls = '') => { const c = el('div', `cell ${cls}`); c.append(node, el('span', '', label)); return c; };
@@ -103,12 +106,12 @@
     row.append(el('div', 'name', `${d.name}<small>${d.note}</small>`));
     for (const theme of ['light', 'dark']) {
       const panel = el('div', `panel ${theme}`);
-      for (const s of SIZES) panel.append(cell(img(d.file, s), `${s}`));
+      for (const s of SIZES) panel.append(cell(img(fileFor(d, s), s), `${s}`));
       row.append(panel);
     }
     for (const theme of ['light', 'dark']) {
       const panel = el('div', `panel ${theme}`);
-      panel.append(pixel(d.file, 16), pixel(d.file, 32));
+      panel.append(pixel(fileFor(d, 16), 16), pixel(fileFor(d, 32), 32));
       row.append(panel);
     }
     sizes.append(row);
@@ -126,7 +129,7 @@
   // Favicon cắt sát khung như scripts/build-icons.mjs
   for (const tabs of document.querySelectorAll('[data-tabs]')) {
     for (const d of DESIGNS) {
-      const box = el('span', 'fav'); box.append(img(d.file, 20));
+      const box = el('span', 'fav'); box.append(img(fileFor(d, 16), 20));
       const t = el('div', 'tab'); t.append(box, el('span', '', `Cú Nốt (${d.id})`));
       tabs.append(t);
     }
