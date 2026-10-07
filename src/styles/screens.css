@@ -121,7 +121,7 @@
 .settings-section h2 { font-size: var(--fs-lg); display: flex; align-items: center; gap: var(--s2); margin-bottom: var(--s1); }
 .settings-row { display: flex; align-items: center; gap: var(--s4); padding: var(--s3) 0; border-top: 1px dashed var(--line-strong); flex-wrap: wrap; }
 .settings-section > h2 + .settings-row, .settings-section > h2 + p + .settings-row { border-top: 0; }
-.settings-row .od-field { flex: 1 1 220px; min-width: 0; }
+.settings-row .od-field { flex: 1 1 220px; min-width: 0; gap: 2px; }
 .settings-row .od-field > strong { font-weight: 700; overflow-wrap: anywhere; }
 .settings-row .od-field > span { font-size: var(--fs-xs); color: var(--ink-2); overflow-wrap: anywhere; }
 .settings-row > .od-fixed { max-width: 100%; min-width: 0; }
@@ -244,6 +244,7 @@ input:disabled.input { opacity: .6; cursor: not-allowed; }
 .policy > summary { display: flex; align-items: center; gap: var(--s3); min-height: 56px; padding: var(--s3) var(--s4); cursor: pointer; list-style: none; border-radius: var(--r-card); }
 .policy > summary::-webkit-details-marker { display: none; }
 .policy > summary:focus-visible { outline: var(--ring); outline-offset: var(--ring-gap); }
+.policy > summary .od-field { gap: 2px; }
 .policy > summary .od-field > span { font-size: var(--fs-xs); color: var(--ink-2); }
 .policy-chev { flex: none; transform: rotate(90deg); transition: transform var(--t-fast, 150ms) ease-out; }
 .policy[open] .policy-chev { transform: rotate(-90deg); }
@@ -335,9 +336,10 @@ input:disabled.input { opacity: .6; cursor: not-allowed; }
 .perm-help .icon { flex: none; margin-top: 2px; }
 .perm-help > span, .privacy-note > span { min-width: 0; overflow-wrap: anywhere; }
 .perm-env { overflow-wrap: anywhere; }
-.settings-block { align-items: flex-end; }
-.settings-block > .field { flex: 1 1 260px; min-width: 0; }
-.settings-block > .od-cluster, .settings-block > div:last-child { flex: none; max-width: 100%; }
+.settings-block > .field { flex: 1 1 100%; min-width: 0; }
+.settings-block-foot { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2) var(--s4); }
+.settings-block-foot > .hint { flex: 1 1 240px; min-width: 0; }
+.settings-block-foot > .od-cluster { flex: none; max-width: 100%; margin-left: auto; }
 .settings-block textarea { resize: vertical; min-height: 88px; }
 .privacy-note { display: flex; align-items: flex-start; gap: var(--s2); padding-top: var(--s3); border-top: 1px dashed var(--line-strong); }
 .privacy-note .icon { flex: none; margin-top: 2px; }

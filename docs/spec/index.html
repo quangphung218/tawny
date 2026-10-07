@@ -562,7 +562,7 @@ body.has-recbar .toast-root { bottom: 100px; }
 .settings-section h2 { font-size: var(--fs-lg); display: flex; align-items: center; gap: var(--s2); margin-bottom: var(--s1); }
 .settings-row { display: flex; align-items: center; gap: var(--s4); padding: var(--s3) 0; border-top: 1px dashed var(--line-strong); flex-wrap: wrap; }
 .settings-section > h2 + .settings-row, .settings-section > h2 + p + .settings-row { border-top: 0; }
-.settings-row .od-field { flex: 1 1 220px; min-width: 0; }
+.settings-row .od-field { flex: 1 1 220px; min-width: 0; gap: 2px; }
 .settings-row .od-field > strong { font-weight: 700; overflow-wrap: anywhere; }
 .settings-row .od-field > span { font-size: var(--fs-xs); color: var(--ink-2); overflow-wrap: anywhere; }
 .settings-row > .od-fixed { max-width: 100%; min-width: 0; }
@@ -685,6 +685,7 @@ input:disabled.input { opacity: .6; cursor: not-allowed; }
 .policy > summary { display: flex; align-items: center; gap: var(--s3); min-height: 56px; padding: var(--s3) var(--s4); cursor: pointer; list-style: none; border-radius: var(--r-card); }
 .policy > summary::-webkit-details-marker { display: none; }
 .policy > summary:focus-visible { outline: var(--ring); outline-offset: var(--ring-gap); }
+.policy > summary .od-field { gap: 2px; }
 .policy > summary .od-field > span { font-size: var(--fs-xs); color: var(--ink-2); }
 .policy-chev { flex: none; transform: rotate(90deg); transition: transform var(--t-fast, 150ms) ease-out; }
 .policy[open] .policy-chev { transform: rotate(-90deg); }
@@ -776,9 +777,10 @@ input:disabled.input { opacity: .6; cursor: not-allowed; }
 .perm-help .icon { flex: none; margin-top: 2px; }
 .perm-help > span, .privacy-note > span { min-width: 0; overflow-wrap: anywhere; }
 .perm-env { overflow-wrap: anywhere; }
-.settings-block { align-items: flex-end; }
-.settings-block > .field { flex: 1 1 260px; min-width: 0; }
-.settings-block > .od-cluster, .settings-block > div:last-child { flex: none; max-width: 100%; }
+.settings-block > .field { flex: 1 1 100%; min-width: 0; }
+.settings-block-foot { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2) var(--s4); }
+.settings-block-foot > .hint { flex: 1 1 240px; min-width: 0; }
+.settings-block-foot > .od-cluster { flex: none; max-width: 100%; margin-left: auto; }
 .settings-block textarea { resize: vertical; min-height: 88px; }
 .privacy-note { display: flex; align-items: flex-start; gap: var(--s2); padding-top: var(--s3); border-top: 1px dashed var(--line-strong); }
 .privacy-note .icon { flex: none; margin-top: 2px; }
@@ -1969,7 +1971,7 @@ function renderSettings() {
         <section class="card settings-section" id="s-privacy"><h2>${icon('lock-open')}Quyền riêng tư</h2>
           <div class="settings-row">${sw('privacy.localOnly', 'Chỉ trên máy', 'Khoá model gửi dữ liệu ra ngoài', privCfg().localOnly)}</div>
           <div class="settings-row">${sw('recording.consentAsk', 'Nhắc báo người dự họp', 'Hỏi trước mỗi lần ghi', rc.consentAsk)}</div>
-          <div class="settings-row settings-block"><div class="field od-fill"><label for="consent-text">Câu thông báo</label><textarea class="input" id="consent-text" rows="3">${esc(rc.consentText)}</textarea><span class="hint">Sao chép vào khung chat cuộc họp, hoặc đọc to trước khi ghi.</span></div><div class="od-cluster" style="--od-gap:8px"><button class="btn btn-sm" data-action="consent-save">${icon('check', 'icon icon-sm')}Lưu</button><button class="btn btn-sm" data-action="consent-copy">${icon('copy', 'icon icon-sm')}Sao chép</button><button class="btn btn-sm btn-ghost" data-action="consent-reset">${icon('refresh', 'icon icon-sm')}Câu gốc</button></div></div>
+          <div class="settings-row settings-block"><div class="field od-fill"><label for="consent-text">Câu thông báo</label><textarea class="input" id="consent-text" rows="3">${esc(rc.consentText)}</textarea><div class="settings-block-foot"><span class="hint">Sao chép vào khung chat cuộc họp, hoặc đọc to trước khi ghi.</span><div class="od-cluster" style="--od-gap:8px"><button class="btn btn-sm" data-action="consent-save">${icon('check', 'icon icon-sm')}Lưu</button><button class="btn btn-sm" data-action="consent-copy">${icon('copy', 'icon icon-sm')}Sao chép</button><button class="btn btn-sm btn-ghost" data-action="consent-reset">${icon('refresh', 'icon icon-sm')}Câu gốc</button></div></div></div></div>
           ${row('Tự xoá file ghi âm', 'Lời thoại và ghi chú vẫn giữ', sel('keep-select', 'recording.keepDays', 'Tự xoá file ghi âm', [[0, 'Không bao giờ'], [7, 'Sau 7 ngày'], [30, 'Sau 30 ngày'], [90, 'Sau 90 ngày']], rc.keepDays))}
           <p class="small muted privacy-note">${icon('info', 'icon icon-sm')}<span>File ghi âm và ghi chú luôn nằm trên máy này. Âm thanh chỉ đi qua máy chủ Google khi bạn cho phép nhận dạng qua Google. Lời thoại và ghi chú chỉ gửi tới model bạn chọn trong Model AI.</span></p>
           ${policyHtml()}
