@@ -81,7 +81,7 @@ export function renderDetect() {
     ${recCfg().consentAsk ? `<p class="small detect-consent">${icon('info', 'icon icon-sm')}<span>Nhớ báo mọi người trước khi ghi.</span></p>` : ''}
     <div class="detect-actions"><button class="btn btn-sm btn-ghost" data-action="detect-dismiss">Bỏ qua</button>${extra}<button class="btn btn-sm btn-primary" data-action="detect-rec">${icon('mic', 'icon icon-sm')}Ghi âm</button></div>
   </aside>`);
-  document.body.classList.add('has-detect'); document.body.style.setProperty('--detect-h', (root.firstElementChild as HTMLElement).offsetHeight + 'px');
+  document.body.classList.add('has-detect'); document.documentElement.style.setProperty('--detect-h', (root.firstElementChild as HTMLElement).offsetHeight + 'px');
 }
 export function dismissDetect() { const c = det.card; if (c && c.kind === 'cal') { const dd = detectDismissed(); if (!dd.ids.includes(c.noteId)) dd.ids.push(c.noteId); save(); } closeDetect(); }
 export function closeDetect() { const had = $('#detect-root').contains(document.activeElement); det.card = null; renderDetect(); if (had) focusBack(null); }

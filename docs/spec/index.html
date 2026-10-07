@@ -1011,10 +1011,15 @@ input:disabled.input { opacity: .6; cursor: not-allowed; }
 .detect-icon { flex: none; display: grid; place-items: center; width: 40px; height: 40px; border: var(--bw) solid var(--outline); border-radius: 12px; background: var(--sun-soft); color: var(--ink); }
 .detect-consent { display: flex; align-items: flex-start; gap: var(--s2); padding: var(--s2) var(--s3); border-radius: 12px; background: var(--surface-2); overflow-wrap: anywhere; }
 .detect-actions { display: flex; flex-wrap: wrap; gap: var(--s2); justify-content: flex-end; }
-body.has-detect .toast-root { bottom: calc(var(--s6) + var(--detect-h, 0px) + var(--s3)); }
+/* Thẻ nổi đè lên góc dưới phải, đúng chỗ ô chat, nút Gửi và các control cuối màn: chừa đáy màn bằng phần thẻ chiếm
+   để cuộn được mọi control lên trên thẻ, scroll-padding để focus/cuộn tới control không dừng lại dưới thẻ. */
+:root { --detect-clear: calc(var(--s6) + var(--detect-h, 0px) + var(--s3)); }
+body.has-detect .toast-root { bottom: var(--detect-clear); }
+body.has-detect .screen { padding-bottom: calc(var(--detect-clear) + var(--s6)); }
+:root:has(> body.has-detect), body.has-detect .main { scroll-padding-bottom: var(--detect-clear); }
 @media (max-width: 1023px) {
+  :root { --detect-clear: calc(var(--bottom-h) + var(--s3) + var(--safe-b) + var(--detect-h, 0px) + var(--s3)); }
   .detect-root { right: var(--s4); bottom: calc(var(--bottom-h) + var(--s3) + var(--safe-b)); }
-  body.has-detect .toast-root { bottom: calc(var(--bottom-h) + var(--s3) + var(--safe-b) + var(--detect-h, 0px) + var(--s3)); }
 }
 @media (max-width: 767px) { .detect-root { left: var(--s4); right: var(--s4); width: auto; } }
 @media (prefers-reduced-motion: reduce) { .detect-card { animation: none; } }
@@ -3183,7 +3188,7 @@ function renderDetect() {
     ${recCfg().consentAsk ? `<p class="small detect-consent">${icon('info', 'icon icon-sm')}<span>Nhớ báo mọi người trước khi ghi.</span></p>` : ''}
     <div class="detect-actions"><button class="btn btn-sm btn-ghost" data-action="detect-dismiss">Bỏ qua</button>${extra}<button class="btn btn-sm btn-primary" data-action="detect-rec">${icon('mic', 'icon icon-sm')}Ghi âm</button></div>
   </aside>`;
-  document.body.classList.add('has-detect'); document.body.style.setProperty('--detect-h', root.firstElementChild.offsetHeight + 'px');
+  document.body.classList.add('has-detect'); document.documentElement.style.setProperty('--detect-h', root.firstElementChild.offsetHeight + 'px');
 }
 function dismissDetect() { const c = det.card; if (c && c.kind === 'cal') { const dd = detectDismissed(); if (!dd.ids.includes(c.noteId)) dd.ids.push(c.noteId); save(); } closeDetect(); }
 function closeDetect() { const had = $('#detect-root').contains(document.activeElement); det.card = null; renderDetect(); if (had) focusBack(null); }
