@@ -9,6 +9,13 @@ files:
   - dist-electron/**/*
   - package.json
 asar: true
+# whisper-server và model do scripts/fetch-whisper.sh tạo ra (không commit), nằm ở Contents/Resources/whisper
+extraResources:
+  - from: resources/whisper
+    to: whisper
+    filter:
+      - bin/**/*
+      - models/*.bin
 
 mac:
   target:

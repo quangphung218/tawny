@@ -1,3 +1,4 @@
+import { isDesktop } from '../config/platform';
 import { $ } from '../core/dom';
 import { rec, state } from '../core/state';
 import { toast } from '../core/toast';
@@ -7,7 +8,8 @@ import { appendLine, scheduleLine } from '../recording/live';
 import { render } from '../router';
 
 /* ---------- Nhận dạng giọng nói của trình duyệt (Web Speech) ---------- */
-export const SpeechRec = (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition;
+// Electron có webkitSpeechRecognition nhưng không nhận dạng được (không có dịch vụ của Google): bản desktop coi như không có.
+export const SpeechRec = isDesktop() ? null : (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition;
 export function speechLang() { return state.settings.language === 'en' ? 'en-US' : 'vi-VN'; }
 
 export function speechStart(n, local) {
