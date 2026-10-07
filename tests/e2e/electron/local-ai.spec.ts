@@ -3,7 +3,7 @@ import { createServer, type IncomingHttpHeaders, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import path from 'node:path';
 import { expect, test, type Page } from '@playwright/test';
-import { launchApp, STORE_KEY, type Launched } from './launch';
+import { launchApp, STORE_KEY, todayAt, type Launched } from './launch';
 
 /* Bản desktop gọi server AI trên máy qua tiến trình chính (electron/main.ts, src/ai/http.ts) và cất API key vào Keychain.
    Ollama giả lập là server HTTP thật trên 127.0.0.1, KHÔNG trả header CORS và từ chối request có Origin
@@ -49,7 +49,8 @@ test.beforeAll(async () => {
   });
   await new Promise<void>(r => server.listen(0, '127.0.0.1', () => r()));
   base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
-  run = await launchApp();
+  // 15:55: dữ liệu mẫu có cuộc họp 16:00 chưa ghi nên thẻ Sắp họp nổi ở góc dưới phải, đúng chỗ khung Hỏi đáp
+  run = await launchApp({ now: todayAt(15, 55) });
   page = run.page;
 });
 
@@ -86,6 +87,7 @@ test('HD-05 qua tiến trình chính: câu trả lời của Ollama hiện dần
     new MutationObserver(() => { const b = [...document.querySelectorAll('#chat-log .bubble-ai')].pop(); const t = b?.querySelector('.bubble-text, p')?.textContent || b?.textContent || ''; if (texts.at(-1) !== t) texts.push(t); })
       .observe(document.querySelector('#chat-log')!, { childList: true, subtree: true, characterData: true });
   });
+  await expect(page.locator('#detect-root #detect-title')).toHaveText('Sắp họp: Gọi bán hàng – Công ty Bình Minh');
   await page.locator('#chat-input').fill('Cuộc họp chốt gì?');
   await page.locator('[data-form="chat"] button[type="submit"]').click();
   const answer = page.locator('#chat-log .bubble-ai').last();
