@@ -1,0 +1,41 @@
+# Đóng gói desktop Cú Nốt (docs/spec/quyen-va-chinh-sach.md mục 3). Chạy: npm run dist:mac
+appId: app.cunot.desktop
+productName: Cú Nốt
+directories:
+  buildResources: build
+  output: release
+files:
+  - dist/**/*
+  - dist-electron/**/*
+  - package.json
+asar: true
+
+mac:
+  target:
+    - target: dmg
+      arch: [arm64]
+  category: public.app-category.productivity
+  # Chưa có chứng chỉ: ký ad-hoc để áp entitlements và hardened runtime, chạy được trên máy build.
+  identity: '-'
+  hardenedRuntime: true
+  gatekeeperAssess: false
+  entitlements: build/entitlements.mac.plist
+  entitlementsInherit: build/entitlements.mac.plist
+  notarize: false
+  extendInfo:
+    NSMicrophoneUsageDescription: Cú Nốt dùng micro để ghi âm cuộc họp của bạn. File chỉ lưu trên máy này.
+    NSAudioCaptureUsageDescription: Cú Nốt thu âm thanh hệ thống khi bạn chọn nguồn Micro và âm thanh tab. File chỉ lưu trên máy này.
+
+dmg:
+  artifactName: Cu-Not-${version}-${arch}.dmg
+
+# Để sẵn cho Windows, chưa build trong giai đoạn này.
+win:
+  target:
+    - target: nsis
+      arch: [x64]
+nsis:
+  oneClick: false
+  perMachine: false
+  allowToChangeInstallationDirectory: true
+  artifactName: Cu-Not-Setup-${version}.${ext}
