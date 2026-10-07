@@ -16,6 +16,8 @@ let page: Page;
 let userData: string;
 
 test.beforeAll(async () => {
+  // Biên dịch electron/ và lần mở đầu (có thể phải tải binary Electron) lâu hơn 30 giây mặc định.
+  test.setTimeout(180_000);
   execSync('npx tsc -p electron', { cwd: ROOT, stdio: 'inherit' });
   userData = mkdtempSync(path.join(tmpdir(), 'cu-not-e2e-'));
   app = await electron.launch({ args: [ROOT], cwd: ROOT, env: { ...process.env, CU_NOT_USER_DATA: userData, VITE_DEV_SERVER_URL: '' } });
