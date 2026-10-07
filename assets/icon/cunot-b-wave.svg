@@ -1,0 +1,41 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="1024" height="1024" viewBox="0 0 1024 1024">
+  <!-- Mẫu B: cú đeo tai nghe giữa hai cụm sóng âm (m-wave của mascot), nền đêm -->
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#4A3D60"/>
+      <stop offset="1" stop-color="#2A2333"/>
+    </linearGradient>
+    <filter id="shadow" x="-10%" y="-10%" width="120%" height="125%">
+      <feDropShadow dx="0" dy="10" stdDeviation="12" flood-color="#000" flood-opacity=".3"/>
+    </filter>
+    <path id="frame" d="M382 100H642C874 100 924 150 924 382V642C924 874 874 924 642 924H382C150 924 100 874 100 642V382C100 150 150 100 382 100Z"/>
+    <path id="head" d="M250 230 420 312Q512 292 604 312L774 230C818 360 824 470 824 552 824 718 690 830 512 830 334 830 200 718 200 552 200 470 206 360 250 230Z"/>
+    <clipPath id="clip"><use xlink:href="#frame"/></clipPath>
+    <g id="owl" stroke="#2F2838" stroke-linejoin="round" stroke-linecap="round">
+      <use xlink:href="#head" fill="#A586C8" stroke-width="30"/>
+      <path d="M214 560C214 316 360 222 512 222S810 316 810 560" fill="none" stroke-width="70"/>
+      <path d="M214 560C214 316 360 222 512 222S810 316 810 560" fill="none" stroke="#E2784A" stroke-width="38"/>
+      <rect x="168" y="470" width="92" height="172" rx="44" fill="#E2784A" stroke-width="26"/>
+      <rect x="764" y="470" width="92" height="172" rx="44" fill="#E2784A" stroke-width="26"/>
+      <circle cx="408" cy="540" r="150" fill="#FBF3E8" stroke-width="26"/>
+      <circle cx="616" cy="540" r="150" fill="#FBF3E8" stroke-width="26"/>
+      <circle cx="408" cy="540" r="137" fill="#FBF3E8" stroke="none"/>
+      <circle cx="616" cy="540" r="137" fill="#FBF3E8" stroke="none"/>
+      <circle cx="420" cy="536" r="62" fill="#2F2838" stroke="none"/>
+      <circle cx="604" cy="536" r="62" fill="#2F2838" stroke="none"/>
+      <circle cx="440" cy="512" r="20" fill="#FFFFFF" stroke="none"/>
+      <circle cx="624" cy="512" r="20" fill="#FFFFFF" stroke="none"/>
+      <path d="M466 628H558L512 708Z" fill="#F4C24F" stroke-width="24"/>
+    </g>
+  </defs>
+  <use xlink:href="#frame" fill="url(#bg)" filter="url(#shadow)"/>
+  <g clip-path="url(#clip)">
+    <use xlink:href="#owl" transform="translate(512 556) scale(.62) translate(-512 -530)"/>
+    <g fill="#F4C24F" stroke="#2F2838" stroke-width="16">
+      <rect x="150" y="470" width="48" height="160" rx="24"/>
+      <rect x="220" y="410" width="48" height="280" rx="24"/>
+      <rect x="756" y="410" width="48" height="280" rx="24"/>
+      <rect x="826" y="470" width="48" height="160" rx="24"/>
+    </g>
+  </g>
+</svg>
