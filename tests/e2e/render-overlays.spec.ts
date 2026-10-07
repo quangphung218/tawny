@@ -76,22 +76,22 @@ test('hộp thoại: "Đang chạy 2 model" chuyển sang "So sánh" tại chỗ
   expect(await same(page, shell)).toEqual(allTrue(shell));
   // Không chạy lại hiệu ứng mở (scrim mờ dần, hộp phóng lên)
   expect((await anims(page)).filter(a => /fade-in|pop-in/.test(a))).toEqual([]);
-  // Hộp khác: focus về ô đầu như vừa mở
-  await expect(page.locator('#cmp-a')).toBeFocused();
+  // Hộp khác: focus về ô đầu như vừa mở (select gốc ẩn, focus nằm ở combobox tự vẽ của nó)
+  await expect(page.locator('#cmp-a-cb')).toBeFocused();
 
   // #cmp-body: đổi bản bên phải
   const body = page.locator('#modal-root .modal-body');
   await page.locator('#cmp-b').focus();
   const y = await body.evaluate(el => { el.scrollTop = 60; return el.scrollTop; });
   expect(y).toBeGreaterThan(0);
-  const cmp = { body: '#cmp-body', a: '#cmp-a', b: '#cmp-b', colA: '#cmp-body .cmp-col:first-child section' };
+  const cmp = { body: '#cmp-body', a: '#cmp-a', b: '#cmp-b', boxB: '#cmp-b-cb', colA: '#cmp-body .cmp-col:first-child section' };
   await mark(page, cmp);
   const other = await page.locator('#cmp-b option:not(:checked)').evaluateAll((os, a) => (os as HTMLOptionElement[]).map(o => o.value).find(v => v !== a)!, await page.locator('#cmp-a').inputValue());
   await page.locator('#cmp-b').selectOption(other);
 
   await expect(page.locator('#cmp-b')).toHaveValue(other);
   expect(await same(page, cmp)).toEqual(allTrue(cmp));
-  await expect(page.locator('#cmp-b')).toBeFocused();
+  await expect(page.locator('#cmp-b-cb')).toBeFocused();
   await expect(page.locator('#cmp-body .cmp-col').nth(1)).toContainText('Standup 14 phút');
   // Giữ chỗ cuộn; chỉ bị kẹp lại khi nội dung mới ngắn hơn
   const after = await body.evaluate(el => ({ top: el.scrollTop, max: el.scrollHeight - el.clientHeight }));
