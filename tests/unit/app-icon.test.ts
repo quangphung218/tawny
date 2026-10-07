@@ -3,12 +3,18 @@ import { describe, expect, it } from 'vitest';
 
 // Icon app: nguồn SVG trong assets/icon, npm run icons:build sinh build/icon.icns, build/icon.png và favicon trong public/.
 const read = (file: string) => readFileSync(file, 'utf8');
-const DESIGNS = ['assets/icon/cunot-a-face.svg', 'assets/icon/cunot-b-wave.svg', 'assets/icon/cunot-c-note.svg'];
+const DESIGNS = [
+  'assets/icon/cunot-a-face.svg',
+  'assets/icon/cunot-b-wave.svg',
+  'assets/icon/cunot-c-note.svg',
+  'assets/icon/cunot-d-wave-note.svg',
+];
+const SMALL = ['assets/icon/cunot-b-wave-small.svg', 'assets/icon/cunot-d-wave-note-small.svg'];
 const FRAME = 'M382 100H642C874 100 924 150 924 382V642C924 874 874 924 642 924H382C150 924 100 874 100 642V382C100 150 150 100 382 100Z';
 const script = read('scripts/build-icons.mjs');
 
 describe('icon app', () => {
-  it.each([...DESIGNS, 'assets/icon/cunot-b-wave-small.svg'])('%s là SVG 1024×1024 hợp lệ, có khung bo góc 824px', file => {
+  it.each([...DESIGNS, ...SMALL])('%s là SVG 1024×1024 hợp lệ, có khung bo góc 824px', file => {
     const doc = new DOMParser().parseFromString(read(file), 'image/svg+xml');
     expect(doc.querySelector('parsererror')).toBeNull();
     const svg = doc.documentElement;
@@ -19,12 +25,14 @@ describe('icon app', () => {
 
   it('script sinh icon dùng mẫu có thật và có trong trang so mẫu', () => {
     const source = script.match(/process\.argv\[2\] \|\| '([^']+)'/)?.[1];
-    expect(source).toBe('assets/icon/cunot-b-wave.svg');
+    expect(source).toBe('assets/icon/cunot-d-wave-note.svg');
     expect(source && existsSync(source)).toBe(true);
     const small = script.match(/process\.argv\[2\] \? SOURCE : '([^']+)'/)?.[1];
+    expect(small).toBe('assets/icon/cunot-d-wave-note-small.svg');
     expect(small && existsSync(small)).toBe(true);
     const preview = read('docs/icon-preview.html');
-    for (const file of [...DESIGNS, small]) expect(preview).toContain(`../${file}`);
+    for (const file of [...DESIGNS, ...SMALL]) expect(preview).toContain(`../${file}`);
+    expect(preview).toMatch(/file: '\.\.\/assets\/icon\/cunot-d-wave-note\.svg'[^}]*note: 'đã chọn'/);
     expect(JSON.parse(read('package.json')).scripts['icons:build']).toBe('node scripts/build-icons.mjs');
   });
 
