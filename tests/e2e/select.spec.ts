@@ -126,7 +126,8 @@ test('Model AI: chọn model bằng danh sách tự vẽ và lưu như cũ; ản
 
 test('gần đáy cửa sổ thì danh sách lật lên trên, nằm trọn trong cửa sổ', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 600 });
-  await openApp(page);
+  // Tắt thẻ Sắp họp: khi có thẻ, màn chừa đáy nên cuộn tới ô chọn dừng phía trên thẻ, không sát đáy cửa sổ
+  await openApp(page, { settings: { detect: { calendar: false } } });
   await page.goto('/#/settings');
   const b = box(page, 'lang-select');
   await b.evaluate(el => el.scrollIntoView({ block: 'end' }));

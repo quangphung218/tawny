@@ -70,10 +70,15 @@
 .detect-icon { flex: none; display: grid; place-items: center; width: 40px; height: 40px; border: var(--bw) solid var(--outline); border-radius: 12px; background: var(--sun-soft); color: var(--ink); }
 .detect-consent { display: flex; align-items: flex-start; gap: var(--s2); padding: var(--s2) var(--s3); border-radius: 12px; background: var(--surface-2); overflow-wrap: anywhere; }
 .detect-actions { display: flex; flex-wrap: wrap; gap: var(--s2); justify-content: flex-end; }
-body.has-detect .toast-root { bottom: calc(var(--s6) + var(--detect-h, 0px) + var(--s3)); }
+/* Thẻ nổi đè lên góc dưới phải, đúng chỗ ô chat, nút Gửi và các control cuối màn: chừa đáy màn bằng phần thẻ chiếm
+   để cuộn được mọi control lên trên thẻ, scroll-padding để focus/cuộn tới control không dừng lại dưới thẻ. */
+:root { --detect-clear: calc(var(--s6) + var(--detect-h, 0px) + var(--s3)); }
+body.has-detect .toast-root { bottom: var(--detect-clear); }
+body.has-detect .screen { padding-bottom: calc(var(--detect-clear) + var(--s6)); }
+:root:has(> body.has-detect), body.has-detect .main { scroll-padding-bottom: var(--detect-clear); }
 @media (max-width: 1023px) {
+  :root { --detect-clear: calc(var(--bottom-h) + var(--s3) + var(--safe-b) + var(--detect-h, 0px) + var(--s3)); }
   .detect-root { right: var(--s4); bottom: calc(var(--bottom-h) + var(--s3) + var(--safe-b)); }
-  body.has-detect .toast-root { bottom: calc(var(--bottom-h) + var(--s3) + var(--safe-b) + var(--detect-h, 0px) + var(--s3)); }
 }
 @media (max-width: 767px) { .detect-root { left: var(--s4); right: var(--s4); width: auto; } }
 @media (prefers-reduced-motion: reduce) { .detect-card { animation: none; } }
