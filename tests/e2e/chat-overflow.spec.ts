@@ -31,10 +31,14 @@ async function showSidePane(page: Page) {
   await expect(page.locator('#side-pane')).toBeVisible();
 }
 
+/** Từ 1024px html/body khoá cuộn và .main là khung cuộn của trang, nên đo cả hai. */
 async function expectNoHorizontalScroll(page: Page) {
-  const [scrollW, clientW] = await page.evaluate(() => [document.documentElement.scrollWidth, document.documentElement.clientWidth]);
-  expect(scrollW, 'trang cuộn ngang được').toBeLessThanOrEqual(clientW);
+  const sizes = await page.evaluate(() => [document.documentElement, document.querySelector('.main')!].map(el => [el.scrollWidth, el.clientWidth]));
+  expect(sizes[0][0], 'trang cuộn ngang được').toBeLessThanOrEqual(sizes[0][1]);
+  expect(sizes[1][0], '.main cuộn ngang được').toBeLessThanOrEqual(sizes[1][1]);
 }
+
+const RAIL_FADE = 28;
 
 async function expectWithin(page: Page, inner: string, outer: string) {
   const [a, b] = await Promise.all([page.locator(inner).boundingBox(), page.locator(outer).boundingBox()]);
@@ -73,9 +77,23 @@ for (const scheme of ['light', 'dark'] as const) {
       expect(chip.w).toBeLessThanOrEqual(chip.rail);
       expect(chip.cut, 'chip dài phải được cắt bằng …').toBe(true);
 
-      // Tab tới chip cuối: hàng tự cuộn để chip nằm trọn trong hàng.
-      await longChip.focus();
-      await expectWithin(page, '.suggest-rail > .chip:last-child', '.suggest-rail');
+      // Đi qua từng chip bằng Tab: hàng tự cuộn để chip đang focus không nằm dưới mép mờ
+      // (mép mờ chỉ có ở phía còn cuộn được, nên ở đầu/cuối hàng chip được sát mép).
+      const chips = page.locator('.suggest-rail > .chip');
+      const count = await chips.count();
+      await chips.first().focus();
+      for (let i = 0; i < count; i++) {
+        if (i > 0) await page.keyboard.press('Tab');
+        await expect(chips.nth(i)).toBeFocused();
+        const g = await chips.nth(i).evaluate(el => {
+          const rail = el.parentElement!; const r = rail.getBoundingClientRect(); const c = el.getBoundingClientRect();
+          return { left: c.left - r.left, right: r.right - c.right, atStart: rail.scrollLeft <= 0.5, atEnd: rail.scrollLeft >= rail.scrollWidth - rail.clientWidth - 0.5 };
+        });
+        expect(g.left, `chip ${i} lấn trái hàng`).toBeGreaterThanOrEqual(-0.5);
+        expect(g.right, `chip ${i} lấn phải hàng`).toBeGreaterThanOrEqual(-0.5);
+        if (!g.atStart) expect(g.left, `chip ${i} nằm dưới mép mờ trái`).toBeGreaterThanOrEqual(RAIL_FADE - 1);
+        if (!g.atEnd) expect(g.right, `chip ${i} nằm dưới mép mờ phải`).toBeGreaterThanOrEqual(RAIL_FADE - 1);
+      }
 
       const send = page.locator('[data-form="chat"] button[type="submit"]');
       await send.scrollIntoViewIfNeeded();
