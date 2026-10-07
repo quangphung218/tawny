@@ -577,10 +577,14 @@ body.has-recbar .toast-root { bottom: 100px; }
 .bubble-ai { justify-self: start; background: var(--surface-2); border: 1.5px solid var(--line-strong); border-bottom-left-radius: 6px; }
 .bubble-ai ul { display: grid; gap: 4px; padding-left: 18px; list-style: disc; margin-top: 6px; }
 .suggest-rail { --od-rail-pad: 0px; padding: 2px 4px 6px 0; }
-/* Hàng gợi ý cuộn ngang: mép mờ chỉ hiện ở phía còn chip bị khuất (theo vị trí cuộn), scroll-padding để chip được focus bằng Tab không dừng dưới mép mờ. */
+/* Hàng gợi ý cuộn ngang: mép mờ chỉ hiện ở phía còn chip bị khuất (theo vị trí cuộn), scroll-padding để chip được focus bằng Tab không dừng dưới mép mờ.
+   Trình duyệt chưa có scroll timeline sẽ chạy animation 0s và kẹt ở khung cuối (mờ trái, không mờ phải) nên chỉ bật mép mờ khi hỗ trợ. */
 @property --rail-fade-l { syntax: "<length>"; inherits: false; initial-value: 0px; }
 @property --rail-fade-r { syntax: "<length>"; inherits: false; initial-value: 0px; }
-.suggest-rail { scroll-padding-inline: 28px; -webkit-mask-image: linear-gradient(to right, transparent, #000 var(--rail-fade-l), #000 calc(100% - var(--rail-fade-r)), transparent); mask-image: linear-gradient(to right, transparent, #000 var(--rail-fade-l), #000 calc(100% - var(--rail-fade-r)), transparent); animation: rail-fade linear both; animation-timeline: scroll(self inline); }
+.suggest-rail { scroll-padding-inline: 28px; scroll-snap-type: none; } /* snap theo đầu chip sẽ kéo chip vừa được focus ở cuối hàng ngược vào dưới mép mờ */
+@supports (animation-timeline: scroll()) {
+  .suggest-rail { -webkit-mask-image: linear-gradient(to right, transparent, #000 var(--rail-fade-l), #000 calc(100% - var(--rail-fade-r)), transparent); mask-image: linear-gradient(to right, transparent, #000 var(--rail-fade-l), #000 calc(100% - var(--rail-fade-r)), transparent); animation: rail-fade linear both; animation-timeline: scroll(self inline); }
+}
 @keyframes rail-fade { 0% { --rail-fade-l: 0px; --rail-fade-r: 28px; } 6%, 94% { --rail-fade-l: 28px; --rail-fade-r: 28px; } 100% { --rail-fade-l: 28px; --rail-fade-r: 0px; } }
 .suggest-rail > .chip { max-width: min(260px, 85%); }
 .suggest-rail > .chip > span { overflow: hidden; text-overflow: ellipsis; }
@@ -2335,6 +2339,8 @@ function focusTplCard(card) {
   card.scrollIntoView({ block: 'nearest', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
 }
 document.addEventListener('focusin', e => { const card = e.target && e.target.closest ? e.target.closest('[data-tpl-card]') : null; if (card && ui.tplFocus !== card.dataset.id) { ui.tplFocus = card.dataset.id; $$('[data-tpl-card]').forEach(c => c.setAttribute('tabindex', c === card ? '0' : '-1')); } });
+// Chromium không cuộn hàng ngang khi focus vào mục chỉ khuất một phần; chỉ cuộn khi focus bằng bàn phím để cú bấm chuột không bị trượt khỏi mục.
+document.addEventListener('focusin', e => { const el = e.target; if (el.parentElement && el.parentElement.classList.contains('od-rail') && el.matches(':focus-visible')) el.scrollIntoView({ block: 'nearest', inline: 'nearest' }); });
 function tplCols(cards) { if (!cards.length) return 1; const top = cards[0].offsetTop; const n = cards.filter(c => c.offsetTop === top).length; return Math.max(1, n); }
 function templateForm(t) {
   const isNew = !t;
