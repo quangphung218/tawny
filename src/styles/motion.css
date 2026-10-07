@@ -1,0 +1,6 @@
+/* Vẽ lại từng phần (src/core/morph.ts). Không thuộc prototype nên nằm riêng, nạp sau overrides.css.
+   Dòng mới vào ngay, không chờ nhịp so le của .stagger. Dòng bị xoá mờ đi ngắn rồi mới gỡ.
+   Khi giảm chuyển động, morph.ts không gắn hai lớp này. */
+.is-row-entering { animation: row-in var(--t-base) var(--ease-out) both; animation-delay: 0ms !important; }
+.is-row-leaving { animation: row-out var(--t-fast) var(--ease-in) both !important; pointer-events: none; }
+@keyframes row-out { from { opacity: 1; } to { opacity: 0; transform: translateY(-4px); } }
