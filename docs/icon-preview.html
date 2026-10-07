@@ -6,39 +6,50 @@
 <title>Cú Nốt — so mẫu icon app</title>
 <!-- Mở bằng npm run dev rồi vào /docs/icon-preview.html (hoặc mở thẳng file này trong trình duyệt). -->
 <style>
-  :root { --ink: #2F2838; --line: #E4DEEC; --brand: #77579A; --font: "Quicksand", "Segoe UI", system-ui, -apple-system, sans-serif; }
+  :root { --ink: #2F2838; --ink-2: #574E63; --line: #E4DEEC; --font: "Quicksand", "Segoe UI", system-ui, -apple-system, sans-serif; }
   * { box-sizing: border-box; }
-  body { margin: 0; padding: 32px; font: 16px/1.6 var(--font); color: var(--ink); background: #FAF9FC; }
-  h1 { margin: 0 0 4px; font-size: 28px; }
-  h2 { margin: 32px 0 12px; font-size: 22px; }
-  .lead { margin: 0 0 16px; color: #574E63; }
-  .choice { padding: 16px 20px; border: 2px solid var(--ink); border-radius: 20px; background: #F0E9F7; box-shadow: 3px 3px 0 var(--ink); max-width: 860px; }
-  .choice p { margin: 4px 0; }
-  .grid { display: grid; grid-template-columns: 160px 1fr 1fr; gap: 12px; align-items: stretch; }
-  .head { font-weight: 700; padding: 0 8px; }
-  .name { font-weight: 700; padding: 8px; align-self: center; }
-  .name small { display: block; font-weight: 400; color: #6A6177; }
-  .row { display: flex; align-items: flex-end; gap: 20px; padding: 16px; border-radius: 16px; border: 1px solid var(--line); overflow-x: auto; }
-  .row.light { background: #FFFFFF; }
-  .row.dark { background: #1E1E1E; border-color: #333; color: #CCC; }
-  .cell { display: flex; flex-direction: column; align-items: center; gap: 6px; font-size: 12px; }
-  .cell img { display: block; }
-  .px canvas { display: block; image-rendering: pixelated; width: 64px; height: 64px; }
-  .px .x32 canvas { width: 128px; height: 128px; }
-  .dock-wrap { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
-  .desk { height: 220px; border-radius: 16px; display: flex; align-items: flex-end; justify-content: center; padding-bottom: 14px; }
+  body { margin: 0; padding: 24px; font: 15px/1.5 var(--font); color: var(--ink); background: #FAF9FC; }
+  h1 { margin: 0 0 4px; font-size: 24px; }
+  h2 { margin: 24px 0 8px; font-size: 18px; }
+  p { margin: 0 0 8px; }
+  .lead { color: var(--ink-2); }
+  code { font-size: 13px; }
+  .choice { margin: 12px 0 0; padding: 12px 16px; border: 2px solid var(--ink); border-radius: 16px; background: #F0E9F7; box-shadow: 3px 3px 0 var(--ink); }
+  .choice p:last-child { margin: 0; }
+  /* Mỗi mẫu một hàng; các ô tự xuống dòng khi hẹp, không cuộn ngang nên ảnh chụp thấy hết */
+  .design { display: flex; flex-wrap: wrap; align-items: stretch; gap: 10px; padding: 10px; margin-bottom: 10px; border: 1px solid var(--line); border-radius: 16px; background: #FFFFFF; }
+  .design.picked { border: 2px solid var(--ink); box-shadow: 3px 3px 0 var(--ink); }
+  .name { flex: 0 0 150px; align-self: center; font-weight: 700; }
+  .name small { display: block; font-weight: 400; color: var(--ink-2); }
+  .panel { display: flex; align-items: flex-end; gap: 14px; padding: 10px 12px; border-radius: 12px; }
+  .panel.light { background: #F2F2F5; }
+  .panel.dark { background: #1E1E1E; color: #CCC; }
+  .cell { display: flex; flex-direction: column; align-items: center; gap: 4px; font-size: 11px; }
+  .cell img, .cell canvas { display: block; }
+  .cell canvas { image-rendering: pixelated; }
+  .cell.x16 canvas { width: 64px; height: 64px; }
+  .cell.x32 canvas { width: 96px; height: 96px; }
+  .duo { display: grid; grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); gap: 12px; }
+  .desk { height: 150px; border-radius: 16px; display: flex; align-items: flex-end; justify-content: center; padding-bottom: 12px; }
   .desk.light { background: linear-gradient(160deg, #DCE7F7, #F4E6F0 60%, #FCEFD6); }
   .desk.dark { background: linear-gradient(160deg, #1B2233, #2B2038 60%, #161219); }
-  .dock { display: flex; gap: 8px; padding: 8px 10px; border-radius: 22px; backdrop-filter: blur(20px); }
-  .light .dock { background: rgba(255, 255, 255, .45); border: 1px solid rgba(255, 255, 255, .6); }
-  .dark .dock { background: rgba(40, 40, 46, .55); border: 1px solid rgba(255, 255, 255, .12); }
-  .dock img, .dock .ph { width: 64px; height: 64px; margin: -6px; }
-  .dock .ph { display: block; }
-  .dock .ph i { display: block; margin: 6px; width: 52px; height: 52px; border-radius: 12px; box-shadow: 0 2px 3px rgba(0, 0, 0, .25); }
-  .tabs { display: flex; gap: 12px; flex-wrap: wrap; }
-  .tab { display: flex; align-items: center; gap: 8px; padding: 6px 14px; border-radius: 10px 10px 0 0; font-size: 13px; }
-  .tab.light { background: #FFFFFF; border: 1px solid var(--line); }
-  .tab.dark { background: #35363A; color: #E8E8E8; }
+  .dock { display: flex; gap: 6px; padding: 6px 8px; border-radius: 20px; }
+  .light .dock { background: rgba(255, 255, 255, .5); border: 1px solid rgba(255, 255, 255, .7); }
+  .dark .dock { background: rgba(60, 60, 68, .55); border: 1px solid rgba(255, 255, 255, .12); }
+  .dock img, .dock .ph { display: block; width: 60px; height: 60px; margin: -5px; }
+  .dock .ph i { display: block; margin: 6px; width: 48px; height: 48px; border-radius: 11px; box-shadow: 0 2px 3px rgba(0, 0, 0, .25); }
+  .tabs { display: flex; flex-wrap: wrap; gap: 8px; padding: 8px; border-radius: 12px; }
+  .tabs.light { background: #DEE1E6; }
+  .tabs.dark { background: #202124; }
+  .tab { display: flex; align-items: center; gap: 8px; padding: 6px 12px; border-radius: 8px; font-size: 13px; }
+  .light .tab { background: #FFFFFF; }
+  .dark .tab { background: #35363A; color: #E8E8E8; }
+  .fav { position: relative; display: block; width: 16px; height: 16px; overflow: hidden; }
+  .fav img { position: absolute; left: -2px; top: -2px; width: 20px; height: 20px; }
+  .big { display: flex; flex-wrap: wrap; gap: 12px; }
+  /* Nửa trái sáng, nửa phải tối: một hình 512px thấy được cả hai nền */
+  .big figure { margin: 0; padding: 16px; border-radius: 16px; background: linear-gradient(90deg, #F2F2F5 50%, #1E1E1E 50%); }
+  .big figcaption { margin-top: 6px; text-align: center; font-weight: 700; background: #FFFFFF; border-radius: 8px; }
 </style>
 </head>
 <body>
@@ -46,30 +57,28 @@
 <p class="lead">Nguồn SVG 1024×1024 trong <code>assets/icon/</code>, khung bo góc 824px theo lưới icon macOS. Sinh bộ icon: <code>npm run icons:build</code>.</p>
 
 <div class="choice">
-  <p><strong>Chọn: mẫu A, mặt cú giản lược</strong> (<code>assets/icon/cunot-a-face.svg</code>).</p>
-  <p>Mặt cú chiếm gần hết khung nên ở 16px và 32px vẫn thấy rõ đĩa mặt kem, hai mắt và mỏ vàng trên nền tím. Giữ đủ dấu hiệu của mascot: thân tím, tai nghe cam, mỏ vàng, viền mực và bóng lệch kiểu sticker. Mẫu B đẹp ở cỡ lớn nhưng thu nhỏ thì sóng âm và cú cùng nhỏ lại, nền tối dễ chìm trên Dock tối. Mẫu C nhiều lớp (giấy, dòng kẻ, cánh), ở 16px chỉ còn một khối vàng có vệt trắng.</p>
-  <p>Đổi mẫu: sửa <code>SOURCE</code> trong <code>scripts/build-icons.mjs</code> hoặc chạy <code>npm run icons:build -- assets/icon/cunot-b-wave.svg</code>.</p>
+  <p><strong>Chọn mẫu A, mặt cú giản lược</strong> (<code>assets/icon/cunot-a-face.svg</code>). Mặt cú chiếm gần hết khung nên ở 16px và 32px vẫn rõ đĩa mặt kem, hai mắt và mỏ vàng trên nền tím. Mẫu giữ đủ dấu hiệu của mascot: thân tím, tai nghe cam, mỏ vàng, viền mực và bóng lệch kiểu sticker.</p>
+  <p>B đẹp ở cỡ lớn, nhưng khi thu nhỏ thì cú và sóng âm cùng nhỏ, nền đêm dễ chìm trên Dock tối. C nhiều lớp (giấy, dòng kẻ, cánh), ở 16px chỉ còn một khối vàng có vệt trắng. Đổi mẫu: sửa <code>SOURCE</code> trong <code>scripts/build-icons.mjs</code> hoặc chạy <code>npm run icons:build -- assets/icon/cunot-b-wave.svg</code>.</p>
 </div>
 
-<h2>Các cỡ trên nền sáng và tối</h2>
-<div class="grid" id="sizes">
-  <div></div><div class="head">Nền sáng</div><div class="head">Nền tối</div>
-</div>
-
-<h2>Pixel thật ở 16px và 32px</h2>
-<p class="lead">Vẽ SVG vào canvas đúng 16×16 và 32×32 pixel rồi phóng to (không làm mịn), giống favicon và icon nhỏ trong Finder trên màn hình thường.</p>
-<div class="grid px" id="pixels">
-  <div></div><div class="head">Nền sáng</div><div class="head">Nền tối</div>
-</div>
+<h2>Các cỡ 16, 32, 64, 128 trên nền sáng và tối, kèm pixel thật</h2>
+<p class="lead">Ô cuối mỗi hàng vẽ SVG vào canvas đúng 16×16 và 32×32 pixel rồi phóng to không làm mịn, giống favicon và icon nhỏ trong Finder trên màn hình thường. Cỡ 512 ở cuối trang.</p>
+<div id="sizes"></div>
 
 <h2>Giả lập Dock</h2>
-<div class="dock-wrap">
+<div class="duo">
   <div class="desk light"><div class="dock" data-dock></div></div>
   <div class="desk dark"><div class="dock" data-dock></div></div>
 </div>
 
 <h2>Giả lập tab trình duyệt (favicon 16px)</h2>
-<div class="tabs" id="tabs"></div>
+<div class="duo">
+  <div class="tabs light" data-tabs></div>
+  <div class="tabs dark" data-tabs></div>
+</div>
+
+<h2>Cỡ 512</h2>
+<div class="big" id="big"></div>
 
 <script>
   const DESIGNS = [
@@ -77,51 +86,56 @@
     { id: 'B', file: '../assets/icon/cunot-b-wave.svg', name: 'B. Cú và sóng âm', note: 'nền đêm' },
     { id: 'C', file: '../assets/icon/cunot-c-note.svg', name: 'C. Cú trên tờ ghi chú', note: 'nền vàng' },
   ];
-  const SIZES = [16, 32, 64, 128, 512];
+  const SIZES = [16, 32, 64, 128];
   const el = (tag, cls, html) => { const n = document.createElement(tag); if (cls) n.className = cls; if (html != null) n.innerHTML = html; return n; };
   const img = (src, size) => { const i = new Image(size, size); i.src = src; i.alt = ''; return i; };
+  const cell = (node, label, cls = '') => { const c = el('div', `cell ${cls}`); c.append(node, el('span', '', label)); return c; };
+  const pixel = (file, s) => {
+    const canvas = document.createElement('canvas'); canvas.width = canvas.height = s;
+    const src = img(file, s);
+    src.onload = () => canvas.getContext('2d').drawImage(src, 0, 0, s, s);
+    return cell(canvas, `${s}px thật ×${s === 16 ? 4 : 3}`, `x${s}`);
+  };
 
   const sizes = document.getElementById('sizes');
-  const pixels = document.getElementById('pixels');
   for (const d of DESIGNS) {
-    sizes.append(el('div', 'name', `${d.name}<small>${d.note}</small>`));
-    pixels.append(el('div', 'name', `${d.name}<small>${d.note}</small>`));
+    const row = el('div', `design${d.note === 'đã chọn' ? ' picked' : ''}`);
+    row.append(el('div', 'name', `${d.name}<small>${d.note}</small>`));
     for (const theme of ['light', 'dark']) {
-      const row = el('div', `row ${theme}`);
-      for (const s of SIZES) { const c = el('div', 'cell'); c.append(img(d.file, s), el('span', '', `${s}px`)); row.append(c); }
-      sizes.append(row);
-
-      const prow = el('div', `row ${theme}`);
-      for (const s of [16, 32]) {
-        const c = el('div', `cell x${s}`);
-        const canvas = document.createElement('canvas'); canvas.width = canvas.height = s;
-        const src = img(d.file, s);
-        src.onload = () => canvas.getContext('2d').drawImage(src, 0, 0, s, s);
-        c.append(canvas, el('span', '', `${s}px, phóng ×4`));
-        prow.append(c);
-      }
-      pixels.append(prow);
+      const panel = el('div', `panel ${theme}`);
+      for (const s of SIZES) panel.append(cell(img(d.file, s), `${s}`));
+      row.append(panel);
     }
+    for (const theme of ['light', 'dark']) {
+      const panel = el('div', `panel ${theme}`);
+      panel.append(pixel(d.file, 16), pixel(d.file, 32));
+      row.append(panel);
+    }
+    sizes.append(row);
   }
 
   // Ô màu giả làm icon app khác trên Dock để thấy icon nổi bật tới đâu
   const OTHERS = ['#3A8DF5', '#34C759', '#FF9F0A', '#E5E5EA'];
+  const placeholder = color => { const p = el('span', 'ph'); const i = el('i'); i.style.background = color; p.append(i); return p; };
   for (const dock of document.querySelectorAll('[data-dock]')) {
-    OTHERS.slice(0, 2).forEach(c => { const p = el('span', 'ph'); p.append(el('i')); p.firstChild.style.background = c; dock.append(p); });
-    for (const d of DESIGNS) { const i = img(d.file, 64); i.title = d.name; dock.append(i); }
-    OTHERS.slice(2).forEach(c => { const p = el('span', 'ph'); p.append(el('i')); p.firstChild.style.background = c; dock.append(p); });
+    dock.append(placeholder(OTHERS[0]), placeholder(OTHERS[1]));
+    for (const d of DESIGNS) { const i = img(d.file, 60); i.title = d.name; dock.append(i); }
+    dock.append(placeholder(OTHERS[2]), placeholder(OTHERS[3]));
   }
 
   // Favicon cắt sát khung như scripts/build-icons.mjs
-  const tabs = document.getElementById('tabs');
-  for (const theme of ['light', 'dark']) {
+  for (const tabs of document.querySelectorAll('[data-tabs]')) {
     for (const d of DESIGNS) {
-      const t = el('div', `tab ${theme}`);
-      const box = el('span'); box.style.cssText = 'width:16px;height:16px;overflow:hidden;display:block;position:relative';
-      const i = img(d.file, 20); i.style.cssText = 'position:absolute;left:-2px;top:-2px;width:20px;height:20px';
-      box.append(i); t.append(box, el('span', '', `Cú Nốt (${d.id})`));
+      const box = el('span', 'fav'); box.append(img(d.file, 20));
+      const t = el('div', 'tab'); t.append(box, el('span', '', `Cú Nốt (${d.id})`));
       tabs.append(t);
     }
+  }
+
+  const big = document.getElementById('big');
+  for (const d of DESIGNS) {
+    const f = el('figure'); f.append(img(d.file, 512), el('figcaption', '', `${d.name} · 512px`));
+    big.append(f);
   }
 </script>
 </body>
