@@ -7,9 +7,9 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { chromium } from '@playwright/test';
 
-const SOURCE = process.argv[2] || 'assets/icon/cunot-b-wave.svg';
-// Ở 16 và 32px sóng âm của mẫu B nhoè vào tai nghe nên dùng bản giản lược; truyền mẫu khác qua argv thì dùng chung một file.
-const SMALL_SOURCE = process.argv[2] ? SOURCE : 'assets/icon/cunot-b-wave-small.svg';
+const SOURCE = process.argv[2] || 'assets/icon/cunot-d-wave-note.svg';
+// Ở 16 và 32px sóng âm và dòng kẻ của mẫu D nhoè nên dùng bản giản lược; truyền mẫu khác qua argv thì dùng chung một file.
+const SMALL_SOURCE = process.argv[2] ? SOURCE : 'assets/icon/cunot-d-wave-note-small.svg';
 const SMALL_MAX = 32;
 const SIZES = [16, 32, 64, 128, 256, 512, 1024];
 // Favicon và apple-touch-icon cắt sát khung bo góc (bỏ lề và bóng của lưới macOS) để hình to nhất trong tab và trên iOS.
