@@ -1,6 +1,7 @@
 import { detectCfg } from '../config/detect';
 import { $, esc, icon } from '../core/dom';
 import { fmtDate } from '../core/format';
+import { morph } from '../core/morph';
 import { rec, ui } from '../core/state';
 import { detectSim } from '../detect';
 import { resolvedTheme, toggleTheme } from '../core/theme';
@@ -45,7 +46,7 @@ export function paletteListHtml() {
   let last = ''; return pal.items.map((it, i) => { const head = it.group !== last ? `<div class="palette-group" role="presentation">${it.group}</div>` : ''; last = it.group;
     return `${head}<button class="palette-item ${i === pal.idx ? 'is-active' : ''}" role="option" id="pal-opt-${i}" aria-selected="${i === pal.idx}" data-action="palette-run" data-index="${i}"><span class="pi-icon" aria-hidden="true">${icon(it.icon, 'icon icon-sm')}</span><span class="od-field od-fill"><strong class="od-truncate">${esc(it.title)}</strong>${it.sub ? `<span class="od-truncate">${esc(it.sub)}</span>` : ''}</span>${it.kbd ? `<span class="keys">${it.kbd.split(' ').map(k => `<span class="kbd">${k}</span>`).join('')}</span>` : ''}</button>`; }).join('');
 }
-export function renderPaletteList() { const list = $('#palette-list'); if (!list) return; list.innerHTML = paletteListHtml(); mountMascots(list); const inp = $('#palette-input'); if (inp) inp.setAttribute('aria-activedescendant', pal.items.length ? 'pal-opt-' + pal.idx : ''); const act = $('#pal-opt-' + pal.idx); if (act) act.scrollIntoView({ block: 'nearest' }); }
+export function renderPaletteList() { const list = $('#palette-list'); if (!list) return; morph(list, paletteListHtml()); mountMascots(list); const inp = $('#palette-input'); if (inp) inp.setAttribute('aria-activedescendant', pal.items.length ? 'pal-opt-' + pal.idx : ''); const act = $('#pal-opt-' + pal.idx); if (act) act.scrollIntoView({ block: 'nearest' }); }
 export function openPalette() {
   closeDrawer(); if ($('#modal-root').firstElementChild) closeModal(true);
   pal.focus = document.activeElement; pal.q = ''; pal.idx = 0; pal.items = paletteItems('');

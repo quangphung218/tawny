@@ -1,0 +1,96 @@
+import { Idiomorph } from 'idiomorph';
+import { wireField } from '../overlays/fields';
+
+/* ---------- Vẽ lại bằng cách so khác DOM (idiomorph) thay cho gán innerHTML ----------
+   Node không đổi được giữ nguyên: ô đang gõ, file ghi âm đang phát, mascot đang chuyển động, vị trí cuộn bên trong.
+   Phần tử danh sách (ghi chú, việc, file ghi âm…) được khớp theo khoá nội dung chứ không theo vị trí,
+   để xoá một dòng ở giữa thì chính dòng đó rời đi, các dòng khác giữ node của mình. */
+
+/* Danh sách bản ghi: con trực tiếp được khớp theo khoá và có chuyển động khi thêm/xoá. Không gồm thẻ số liệu (.stats) vì nội dung là con số thay đổi. */
+const ITEMS = '.list > *, .rec-list > *, .action-list > *, .timeline > *, .template-grid > *';
+const LEAVE_MS = 400; // dự phòng khi animationend không tới (tab ẩn)
+
+type Opts = { animate?: boolean };
+
+function reducedMotion() { return !window.matchMedia || window.matchMedia('(prefers-reduced-motion: reduce)').matches; }
+
+/* Khoá của một dòng: đường dẫn nó trỏ tới (ghi chú, file) cộng nhãn chính. Trùng khoá thì đánh số theo thứ tự xuất hiện. */
+function itemKey(el: Element) {
+  const href = el.getAttribute('href') || el.querySelector('[href]')?.getAttribute('href') || '';
+  const label = ((el.querySelector('.check-text-main, strong') || el).textContent || '').trim();
+  return href + '|' + label;
+}
+/* Gắn id tạm cho dòng chưa có id để idiomorph khớp đúng dòng; gỡ ngay sau khi so xong. */
+function keyItems(root: ParentNode, ids: Map<string, string>) {
+  const seen = new Map<string, number>();
+  root.querySelectorAll(ITEMS).forEach(el => {
+    if (el.hasAttribute('id')) return;
+    const base = itemKey(el); const nth = (seen.get(base) || 0) + 1; seen.set(base, nth);
+    const k = base + '#' + nth; let id = ids.get(k); if (!id) { id = 'mk-' + ids.size; ids.set(k, id); }
+    el.setAttribute('id', id); el.setAttribute('data-mk', '');
+  });
+}
+function unkeyItems(root: ParentNode) { root.querySelectorAll('[data-mk]').forEach(el => { el.removeAttribute('id'); el.removeAttribute('data-mk'); }); }
+
+/* wireField (overlays/fields.ts) tự đặt id cho ô nhập, gợi ý và lỗi sau khi vẽ. HTML mới không có các id đó nên idiomorph
+   không khớp được node cũ và sẽ tạo ô mới (mất focus). Gỡ trước khi so, nối lại sau khi so. */
+const FIELD_CTL = 'input, select, textarea, [contenteditable="true"]';
+function unwireFields(root: ParentNode) {
+  root.querySelectorAll('.field').forEach(f => {
+    const ctl = f.querySelector(FIELD_CTL); const id = ctl && ctl.getAttribute('id'); if (!id) return;
+    f.querySelectorAll(`[id="${CSS.escape(id)}-hint"], [id="${CSS.escape(id)}-err"]`).forEach(x => x.removeAttribute('id'));
+    if (id.startsWith('fld-')) ctl.removeAttribute('id');
+  });
+}
+
+/* Dòng bị xoá: mờ đi ngắn rồi mới gỡ. Không nhận focus hay chuột, trình đọc màn hình bỏ qua. */
+function leave(el: HTMLElement) {
+  el.classList.add('is-row-leaving'); el.setAttribute('aria-hidden', 'true'); el.inert = true;
+  const done = () => el.remove();
+  el.addEventListener('animationend', done, { once: true }); setTimeout(done, LEAVE_MS);
+}
+const isTyping = (el: Element) => el === document.activeElement && (el instanceof HTMLTextAreaElement || (el instanceof HTMLInputElement && !['checkbox', 'radio'].includes(el.type)) || (el as HTMLElement).isContentEditable);
+
+/** Cập nhật nội dung của root cho khớp html, chỉ đụng tới phần khác. animate: thêm/xoá dòng danh sách có chuyển động. */
+export function morph(root: Element, html: string, { animate = false }: Opts = {}) {
+  root.querySelectorAll('.is-row-leaving').forEach(el => el.remove()); // lần vẽ trước còn dòng đang rời: gỡ hẳn để không bị khớp nhầm
+  const box = document.createElement('div'); box.innerHTML = html;
+  unwireFields(root);
+  const ids = new Map<string, string>(); keyItems(root, ids); keyItems(box, ids);
+  const motion = animate && !reducedMotion();
+  Idiomorph.morph(root, Array.from(box.childNodes), {
+    morphStyle: 'innerHTML',
+    callbacks: {
+      beforeNodeMorphed(old, next) {
+        if (!(old instanceof Element) || !(next instanceof Element)) return true;
+        // Ô đang gõ: giữ nguyên chữ và con trỏ
+        if (isTyping(old) && !(old instanceof HTMLInputElement)) return false;
+        // Mascot đã gắn và không đổi trạng thái: giữ để chuyển động không chạy lại
+        if (old.classList.contains('mascot-slot') && old.firstElementChild && old.getAttribute('data-mascot') === next.getAttribute('data-mascot')) return false;
+        // Vùng do code khác điền sau khi vẽ (trạng thái quyền, dung lượng, đồng hồ đo mic…): để code đó tự cập nhật
+        if (old.hasAttribute('data-keep') && next.hasAttribute('data-keep')) return false;
+        return true;
+      },
+      beforeAttributeUpdated(name, el) {
+        if (name === 'value' && isTyping(el)) return false;
+        // File ghi âm: src được gắn sau khi vẽ (blob URL), giữ để không dừng phát. Đổi sang file khác thì bỏ src cũ.
+        if (el instanceof HTMLAudioElement) {
+          if (name === 'src') return false;
+          if (name === 'data-audio-id') { el.removeAttribute('src'); delete (el as any)._filled; }
+        }
+        // Mục mở/đóng do người dùng bấm: giữ như đang thấy
+        if (name === 'open' && el instanceof HTMLDetailsElement) return false;
+        return true;
+      },
+      beforeNodeRemoved(node) {
+        if (motion && node instanceof HTMLElement && node.matches(ITEMS)) { leave(node); return false; }
+        return true;
+      },
+      afterNodeAdded(node) {
+        if (motion && node instanceof HTMLElement && node.matches(ITEMS)) node.classList.add('is-row-entering');
+      },
+    },
+  });
+  unkeyItems(root);
+  root.querySelectorAll('.field').forEach(wireField);
+}

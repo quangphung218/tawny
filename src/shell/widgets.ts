@@ -12,7 +12,8 @@ export function statusBadge(n) {
   const map = { done: ['badge-done', 'check', 'Đã tóm tắt'], raw: ['badge-raw', 'edit', 'Chưa tóm tắt'], live: ['badge-live', 'mic', 'Đang ghi'], soon: ['badge-soon', 'clock', 'Sắp bắt đầu'], later: ['badge-later', 'calendar', 'Lúc ' + n.start], empty: ['badge-later', 'notes', 'Trống'] };
   const [cls, ic, label] = map[s]; return `<span class="badge ${cls}">${icon(ic, 'icon icon-sm')}${label}</span>`;
 }
-export function mountMascots(root) { $$('.mascot-slot', root).forEach(s => { s.innerHTML = mascot(s.dataset.mascot || 'idle'); }); }
+/* Gắn mascot vào chỗ trống; chỗ đã có mascot đúng trạng thái thì để yên cho chuyển động chạy tiếp */
+export function mountMascots(root) { $$('.mascot-slot', root).forEach(s => { const mode = s.dataset.mascot || 'idle'; if (s.firstElementChild && s.firstElementChild.classList.contains('mascot--' + mode)) return; s.innerHTML = mascot(mode); }); }
 export function noteRow(n) {
   const f = folderOf(n.folder);
   return `<a class="list-row note-row" href="#/note/${n.id}">
