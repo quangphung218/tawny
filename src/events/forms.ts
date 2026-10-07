@@ -4,6 +4,7 @@ import { detectCfg } from '../config/detect';
 import { privCfg } from '../config/privacy';
 import { recCfg } from '../config/recording';
 import { $, esc } from '../core/dom';
+import { morph } from '../core/morph';
 import { rec, state, ui } from '../core/state';
 import { applyTheme } from '../core/theme';
 import { toast } from '../core/toast';
@@ -36,7 +37,7 @@ export function onChange(e) {
     case 'set-owner': n.enhanced.actions[+el.dataset.index].owner = el.value; save(); break;
     case 'setting-toggle': { const key = el.dataset.key; if (key.includes('.')) { const [g, k] = key.split('.'); (g === 'privacy' ? privCfg() : g === 'recording' ? recCfg() : g === 'detect' ? detectCfg() : state.settings[g])[k] = el.checked; } else state.settings[key] = el.checked; save(); if (key === 'privacy.localOnly') { if (el.checked) enforceLocal(); render(); const t = $(`[data-key="privacy.localOnly"]`); if (t) t.focus(); } toast('Đã lưu cài đặt.', 'info', 1500); break; }
     case 'audio-import': importAudio(el.files && el.files[0]); break;
-    case 'cmp-sel': { const a = $('#cmp-a').value, b = $('#cmp-b').value; const body = $('#cmp-body'); if (body) body.innerHTML = compareBody(n, a, b); const f = $('#' + el.id); if (f) f.focus(); break; }
+    case 'cmp-sel': { const a = $('#cmp-a').value, b = $('#cmp-b').value; const body = $('#cmp-body'); if (body) morph(body, compareBody(n, a, b)); break; } // ô chọn giữ node nên giữ focus, hai cột giữ chỗ cuộn
     case 'chat-on': { const box = $('#ai-chat-model-wrap'); if (box) box.hidden = !el.checked; break; }
     case 'ob-agree': { ob.agree = el.checked; ob.agreeError = false; const f = $('#ob-agree-field'); if (f) f.classList.remove('has-error'); const b = $('[data-action="ob-finish"]'); if (b) { if (el.checked) b.removeAttribute('aria-disabled'); else b.setAttribute('aria-disabled', 'true'); } break; }
     case 'radio-card': { const grp = el.closest('.src-grid'); if (grp) grp.querySelectorAll('.src-card').forEach(c => c.classList.toggle('is-selected', c.contains(el))); break; }
