@@ -102,6 +102,93 @@ describe('ô chọn tự vẽ', () => {
   });
 });
 
+describe('ô gõ có gợi ý (input list=)', () => {
+  const cmbHtml = (v = '') => `<div class="field"><label for="m">Model</label><input class="input" id="m" name="model" list="m-list" value="${v}"><datalist id="m-list"><option value="gpt-4.1"><option value="gpt-4o-mini"><option value="o3"></datalist><span class="hint">Gợi ý</span></div>`;
+  function mountCmb(v = '') {
+    const root = document.createElement('div'); root.innerHTML = cmbHtml(v); document.body.append(root);
+    selEnhance(root);
+    return { root, inp: root.querySelector('input') as HTMLInputElement, btn: root.querySelector('.cmb-btn') as HTMLButtonElement };
+  }
+  const shown = () => Array.from(document.querySelectorAll('.sel-pop .sel-opt-text')).map(o => o.textContent);
+  const typeIn = (inp: HTMLInputElement, v: string) => { inp.value = v; inp.dispatchEvent(new Event('input', { bubbles: true })); };
+
+  it('bỏ datalist gốc: list chuyển sang data-list, ô thành combobox bọc trong .cmb cùng nút mũi tên', () => {
+    const { inp, btn } = mountCmb('o3');
+    expect(inp.hasAttribute('list')).toBe(false);
+    expect(inp.dataset.list).toBe('m-list');
+    expect(inp.getAttribute('role')).toBe('combobox');
+    expect(inp.getAttribute('aria-autocomplete')).toBe('list');
+    expect(inp.getAttribute('aria-expanded')).toBe('false');
+    expect(inp.parentElement!.className).toBe('cmb');
+    expect(btn.tabIndex).toBe(-1);
+    expect(btn.querySelector('.sel-chev')).not.toBeNull();
+    expect(inp.value).toBe('o3');
+    selEnhance(document.body);
+    expect(document.querySelectorAll('.cmb')).toHaveLength(1);
+  });
+
+  it('gõ chữ lọc danh sách, không tự chọn; gõ chữ không khớp thì đóng; giá trị gõ tự do giữ nguyên', () => {
+    const { inp } = mountCmb();
+    inp.focus(); typeIn(inp, '4O');
+    expect(shown()).toEqual(['gpt-4o-mini']);
+    expect(inp.getAttribute('aria-expanded')).toBe('true');
+    expect(inp.hasAttribute('aria-activedescendant')).toBe(false);
+    typeIn(inp, 'claude-x');
+    expect(document.querySelector('.sel-pop')).toBeNull();
+    expect(inp.value).toBe('claude-x');
+  });
+
+  it('nút mũi tên mở toàn bộ danh sách dù đang có chữ; bấm mục thì điền, phát input/change, focus ở ô', () => {
+    const { inp, btn } = mountCmb('gpt-4.1'); const ev: string[] = [];
+    inp.addEventListener('change', () => ev.push('change:' + inp.value));
+    btn.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+    expect(shown()).toEqual(['gpt-4.1', 'gpt-4o-mini', 'o3']);
+    expect(btn.getAttribute('aria-expanded')).toBe('true');
+    expect(document.querySelector('.sel-opt[aria-selected="true"]')!.textContent).toBe('gpt-4.1');
+    (document.querySelectorAll('.sel-opt')[2] as HTMLElement).dispatchEvent(new MouseEvent('click', { bubbles: true }));
+    expect(inp.value).toBe('o3');
+    expect(ev).toEqual(['change:o3']);
+    expect(document.querySelector('.sel-pop')).toBeNull();
+    expect(document.activeElement).toBe(inp);
+  });
+
+  it('bàn phím: mũi tên xuống mở và đi, Enter chọn, Esc đóng không lọt ra ngoài, Tab giữ chữ đang gõ', () => {
+    const { inp } = mountCmb('gpt-4o-mini'); let leaked = 0; const spy = () => { leaked++; };
+    inp.focus(); key(inp, 'ArrowDown');
+    const pop = document.querySelector('.sel-pop')!;
+    expect(inp.getAttribute('aria-controls')).toBe(pop.id);
+    expect(document.getElementById(inp.getAttribute('aria-activedescendant')!)!.textContent).toBe('gpt-4o-mini');
+    key(inp, 'ArrowDown'); key(inp, 'Enter');
+    expect(inp.value).toBe('o3');
+    expect(document.querySelector('.sel-pop')).toBeNull();
+
+    document.addEventListener('keydown', spy);
+    key(inp, 'ArrowUp'); key(inp, 'Escape');
+    expect(document.querySelector('.sel-pop')).toBeNull();
+    expect(leaked).toBe(0);
+    document.removeEventListener('keydown', spy);
+
+    typeIn(inp, 'gpt'); key(inp, 'ArrowDown'); key(inp, 'Tab');
+    expect(document.querySelector('.sel-pop')).toBeNull();
+    expect(inp.value).toBe('gpt');
+  });
+
+  it('vẽ lại bằng morph khi đang mở: giữ node ô, chữ đang gõ và danh sách', async () => {
+    // Không bọc .field: jsdom thiếu CSS.escape mà morph dùng cho ô trong .field
+    const bare = cmbHtml().replace('<div class="field">', '<div>');
+    const root = document.createElement('div'); document.body.append(root);
+    morph(root, bare); await flush();
+    const inp = root.querySelector('input') as HTMLInputElement;
+    inp.focus(); typeIn(inp, 'gpt');
+    morph(root, bare); await flush();
+    expect(root.querySelector('input')).toBe(inp);
+    expect(root.querySelectorAll('.cmb')).toHaveLength(1);
+    expect(inp.value).toBe('gpt');
+    expect(inp.getAttribute('aria-expanded')).toBe('true');
+    expect(shown()).toEqual(['gpt-4.1', 'gpt-4o-mini']);
+  });
+});
+
 describe('prototype giữ cùng bản ô chọn', () => {
   it('thân hàm trong docs/spec/index.html giống src/core/select.ts', () => {
     const body = (s: string) => s.slice(s.indexOf('const SEL_CHEV'), s.indexOf('selEnhance(document);')).replace(/^export /gm, '');
