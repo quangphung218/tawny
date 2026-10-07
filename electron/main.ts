@@ -17,6 +17,8 @@ const DEV_URL = process.env.VITE_DEV_SERVER_URL;
 const IS_MAC = process.platform === 'darwin';
 // Bản web build ra dist/ (vite build), nằm cạnh dist-electron/ trong gói app.
 const WEB_ROOT = path.join(app.getAppPath(), 'dist');
+// Icon cho cửa sổ và Dock khi chạy từ mã nguồn (npm run icons:build). Bản đóng gói dùng build/icon.icns trong .app.
+const ICON = path.join(app.getAppPath(), 'build', 'icon.png');
 
 const CSP = [
   "default-src 'self'",
@@ -182,6 +184,7 @@ function setupMenu() {
 function createWindow() {
   const win = new BrowserWindow({
     width: 1280, height: 820, minWidth: 360, minHeight: 560, title: 'Cú Nốt', show: false,
+    icon: existsSync(ICON) ? ICON : undefined,
     webPreferences: {
       preload: path.join(import.meta.dirname, 'preload.js'),
       contextIsolation: true, sandbox: true, nodeIntegration: false, webSecurity: true,
@@ -226,6 +229,8 @@ function setupWhisper() {
 }
 
 app.whenReady().then(async () => {
+  // Chạy bằng electron:dev thì Dock hiện icon của Electron, thay bằng icon Cú Nốt.
+  if (DEV_URL && IS_MAC && existsSync(ICON)) app.dock?.setIcon(ICON);
   serveApp();
   setupPermissions();
   setupHttp();
