@@ -1,12 +1,13 @@
 import { nowHM, todayISO } from '../core/clock';
 import { $ } from '../core/dom';
 import { fmtDate, fmtTimer } from '../core/format';
+import { morph } from '../core/morph';
 import { rec, state, ui } from '../core/state';
 import { toast } from '../core/toast';
 import { blankNote, noteById } from '../data/query';
 import { save } from '../data/save';
 import { go, route } from '../router';
-import { fillAudio, marksHtml, sidePaneHtml, tLine } from '../screens/editor';
+import { fillAudio, marksHtml, tLine, transcriptPaneHtml } from '../screens/editor';
 import { mountMascots } from '../shell/widgets';
 
 /* ---------- Ghi âm ngay, lời thoại mẫu và đánh dấu trong lúc ghi ---------- */
@@ -18,16 +19,30 @@ export function recNow() {
 }
 
 /* ---------- Trong lúc ghi: lời thoại, đánh dấu ---------- */
+/* Khung lời thoại bám theo cuối khi người dùng đang ở cuối; đang cuộn lên đọc thì không kéo xuống. */
+const STICK_PX = 32;
+function atEnd(body) { return !body || body.scrollHeight - body.scrollTop - body.clientHeight <= STICK_PX; }
+function keepEnd(body, stick) { if (body && stick) body.scrollTop = body.scrollHeight; }
 export function appendLine(n, line) {
   n.transcript.push(line); if (!n.attendees.includes(line[0])) n.attendees.push(line[0]); save();
   const onNote = route().name === 'note' && route().arg.split('?')[0] === n.id && !ui.chatOpen;
   if (!onNote) return;
-  const list = $('#transcript-list');
+  const list = $('#transcript-list'); const body = $('#transcript-body'); const stick = atEnd(body);
   if (list) {
-    const live = list.querySelector('.t-live'); const el = document.createElement('div'); el.innerHTML = tLine(line, n.transcript.length - 1, n);
-    list.insertBefore(el.firstElementChild, live); const body = $('#transcript-body'); if (body) body.scrollTop = body.scrollHeight;
+    // Chỉ chèn dòng mới trước dòng "đang nghe", các dòng cũ giữ nguyên node
+    const live = list.querySelector('.t-live'); const t = document.createElement('template'); t.innerHTML = tLine(line, n.transcript.length - 1, n);
+    list.insertBefore(t.content.firstElementChild, live); keepEnd(body, stick);
     const head = $('#side-pane .t-count'); if (head) head.textContent = n.transcript.length + ' đoạn';
-  } else { const pane = $('#side-pane'); if (pane) { pane.outerHTML = sidePaneHtml(n); mountMascots($('#side-pane')); fillAudio(); const body = $('#transcript-body'); if (body) body.scrollTop = body.scrollHeight; } }
+  } else {
+    // Dòng đầu tiên: trạng thái "đang lắng nghe" chuyển thành danh sách. So khác để giữ đầu khung, file ghi âm, dải đánh dấu.
+    const pane = $('#side-pane'); if (!pane) return;
+    morph(pane, transcriptPaneHtml(n)); mountMascots(pane); fillAudio(); keepEnd($('#transcript-body'), stick);
+  }
+}
+/** Chữ đang nhận dạng dở (dòng cuối của khung lời thoại). */
+export function showInterim(text) {
+  const el = $('#t-interim'); if (!el || el.textContent === text) return;
+  const body = $('#transcript-body'); const stick = atEnd(body); el.textContent = text; keepEnd(body, stick);
 }
 export function scheduleLine() {
   clearTimeout(rec.lineTimer);
@@ -41,6 +56,6 @@ export function scheduleLine() {
 export function addMark() {
   if (!rec.active) return; const n = noteById(rec.noteId); if (!n) return;
   n.marks = n.marks || []; n.marks.push({ t: Math.max(0, rec.seconds - 2), label: 'Đánh dấu ' + (n.marks.length + 1) }); save();
-  const row = $('#marks-row'); if (row) { row.outerHTML = marksHtml(n); }
+  const row = $('#marks-row'); if (row) { const t = document.createElement('template'); t.innerHTML = marksHtml(n); const next = t.content.firstElementChild as HTMLElement; row.hidden = next.hidden; morph(row, next.innerHTML); }
   toast(`Đã đánh dấu ở ${fmtTimer(rec.seconds)}.`, 'success', 1500);
 }
