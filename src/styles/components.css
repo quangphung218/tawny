@@ -104,7 +104,7 @@ b, strong { font-weight: 700; }
 .option-card, .card.card-link { border: var(--bw) solid var(--outline); box-shadow: var(--hard-1); }
 .option-card { display: grid; gap: 4px; text-align: left; padding: var(--s3) var(--s4); background: var(--surface); color: var(--ink); border-radius: var(--r-card); transition: transform var(--t-fast) var(--ease-out), box-shadow var(--t-fast) var(--ease-out), background var(--t-fast); }
 .option-card.is-selected { background: var(--sun); color: var(--on-sun); box-shadow: var(--hard-2); }
-.option-card.is-selected > span { color: var(--on-sun); }
+.option-card.is-selected > span:not(.badge) { color: var(--on-sun); }
 .option-card > strong { display: block; } .option-card > span { display: block; font-size: var(--fs-xs); color: var(--ink-2); }
 
 @media (pointer: coarse) {
