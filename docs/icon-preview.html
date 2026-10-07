@@ -1,0 +1,128 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Cú Nốt — so mẫu icon app</title>
+<!-- Mở bằng npm run dev rồi vào /docs/icon-preview.html (hoặc mở thẳng file này trong trình duyệt). -->
+<style>
+  :root { --ink: #2F2838; --line: #E4DEEC; --brand: #77579A; --font: "Quicksand", "Segoe UI", system-ui, -apple-system, sans-serif; }
+  * { box-sizing: border-box; }
+  body { margin: 0; padding: 32px; font: 16px/1.6 var(--font); color: var(--ink); background: #FAF9FC; }
+  h1 { margin: 0 0 4px; font-size: 28px; }
+  h2 { margin: 32px 0 12px; font-size: 22px; }
+  .lead { margin: 0 0 16px; color: #574E63; }
+  .choice { padding: 16px 20px; border: 2px solid var(--ink); border-radius: 20px; background: #F0E9F7; box-shadow: 3px 3px 0 var(--ink); max-width: 860px; }
+  .choice p { margin: 4px 0; }
+  .grid { display: grid; grid-template-columns: 160px 1fr 1fr; gap: 12px; align-items: stretch; }
+  .head { font-weight: 700; padding: 0 8px; }
+  .name { font-weight: 700; padding: 8px; align-self: center; }
+  .name small { display: block; font-weight: 400; color: #6A6177; }
+  .row { display: flex; align-items: flex-end; gap: 20px; padding: 16px; border-radius: 16px; border: 1px solid var(--line); overflow-x: auto; }
+  .row.light { background: #FFFFFF; }
+  .row.dark { background: #1E1E1E; border-color: #333; color: #CCC; }
+  .cell { display: flex; flex-direction: column; align-items: center; gap: 6px; font-size: 12px; }
+  .cell img { display: block; }
+  .px canvas { display: block; image-rendering: pixelated; width: 64px; height: 64px; }
+  .px .x32 canvas { width: 128px; height: 128px; }
+  .dock-wrap { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+  .desk { height: 220px; border-radius: 16px; display: flex; align-items: flex-end; justify-content: center; padding-bottom: 14px; }
+  .desk.light { background: linear-gradient(160deg, #DCE7F7, #F4E6F0 60%, #FCEFD6); }
+  .desk.dark { background: linear-gradient(160deg, #1B2233, #2B2038 60%, #161219); }
+  .dock { display: flex; gap: 8px; padding: 8px 10px; border-radius: 22px; backdrop-filter: blur(20px); }
+  .light .dock { background: rgba(255, 255, 255, .45); border: 1px solid rgba(255, 255, 255, .6); }
+  .dark .dock { background: rgba(40, 40, 46, .55); border: 1px solid rgba(255, 255, 255, .12); }
+  .dock img, .dock .ph { width: 64px; height: 64px; margin: -6px; }
+  .dock .ph { display: block; }
+  .dock .ph i { display: block; margin: 6px; width: 52px; height: 52px; border-radius: 12px; box-shadow: 0 2px 3px rgba(0, 0, 0, .25); }
+  .tabs { display: flex; gap: 12px; flex-wrap: wrap; }
+  .tab { display: flex; align-items: center; gap: 8px; padding: 6px 14px; border-radius: 10px 10px 0 0; font-size: 13px; }
+  .tab.light { background: #FFFFFF; border: 1px solid var(--line); }
+  .tab.dark { background: #35363A; color: #E8E8E8; }
+</style>
+</head>
+<body>
+<h1>Icon app Cú Nốt: so 3 mẫu</h1>
+<p class="lead">Nguồn SVG 1024×1024 trong <code>assets/icon/</code>, khung bo góc 824px theo lưới icon macOS. Sinh bộ icon: <code>npm run icons:build</code>.</p>
+
+<div class="choice">
+  <p><strong>Chọn: mẫu A, mặt cú giản lược</strong> (<code>assets/icon/cunot-a-face.svg</code>).</p>
+  <p>Mặt cú chiếm gần hết khung nên ở 16px và 32px vẫn thấy rõ đĩa mặt kem, hai mắt và mỏ vàng trên nền tím. Giữ đủ dấu hiệu của mascot: thân tím, tai nghe cam, mỏ vàng, viền mực và bóng lệch kiểu sticker. Mẫu B đẹp ở cỡ lớn nhưng thu nhỏ thì sóng âm và cú cùng nhỏ lại, nền tối dễ chìm trên Dock tối. Mẫu C nhiều lớp (giấy, dòng kẻ, cánh), ở 16px chỉ còn một khối vàng có vệt trắng.</p>
+  <p>Đổi mẫu: sửa <code>SOURCE</code> trong <code>scripts/build-icons.mjs</code> hoặc chạy <code>npm run icons:build -- assets/icon/cunot-b-wave.svg</code>.</p>
+</div>
+
+<h2>Các cỡ trên nền sáng và tối</h2>
+<div class="grid" id="sizes">
+  <div></div><div class="head">Nền sáng</div><div class="head">Nền tối</div>
+</div>
+
+<h2>Pixel thật ở 16px và 32px</h2>
+<p class="lead">Vẽ SVG vào canvas đúng 16×16 và 32×32 pixel rồi phóng to (không làm mịn), giống favicon và icon nhỏ trong Finder trên màn hình thường.</p>
+<div class="grid px" id="pixels">
+  <div></div><div class="head">Nền sáng</div><div class="head">Nền tối</div>
+</div>
+
+<h2>Giả lập Dock</h2>
+<div class="dock-wrap">
+  <div class="desk light"><div class="dock" data-dock></div></div>
+  <div class="desk dark"><div class="dock" data-dock></div></div>
+</div>
+
+<h2>Giả lập tab trình duyệt (favicon 16px)</h2>
+<div class="tabs" id="tabs"></div>
+
+<script>
+  const DESIGNS = [
+    { id: 'A', file: '../assets/icon/cunot-a-face.svg', name: 'A. Mặt cú', note: 'đã chọn' },
+    { id: 'B', file: '../assets/icon/cunot-b-wave.svg', name: 'B. Cú và sóng âm', note: 'nền đêm' },
+    { id: 'C', file: '../assets/icon/cunot-c-note.svg', name: 'C. Cú trên tờ ghi chú', note: 'nền vàng' },
+  ];
+  const SIZES = [16, 32, 64, 128, 512];
+  const el = (tag, cls, html) => { const n = document.createElement(tag); if (cls) n.className = cls; if (html != null) n.innerHTML = html; return n; };
+  const img = (src, size) => { const i = new Image(size, size); i.src = src; i.alt = ''; return i; };
+
+  const sizes = document.getElementById('sizes');
+  const pixels = document.getElementById('pixels');
+  for (const d of DESIGNS) {
+    sizes.append(el('div', 'name', `${d.name}<small>${d.note}</small>`));
+    pixels.append(el('div', 'name', `${d.name}<small>${d.note}</small>`));
+    for (const theme of ['light', 'dark']) {
+      const row = el('div', `row ${theme}`);
+      for (const s of SIZES) { const c = el('div', 'cell'); c.append(img(d.file, s), el('span', '', `${s}px`)); row.append(c); }
+      sizes.append(row);
+
+      const prow = el('div', `row ${theme}`);
+      for (const s of [16, 32]) {
+        const c = el('div', `cell x${s}`);
+        const canvas = document.createElement('canvas'); canvas.width = canvas.height = s;
+        const src = img(d.file, s);
+        src.onload = () => canvas.getContext('2d').drawImage(src, 0, 0, s, s);
+        c.append(canvas, el('span', '', `${s}px, phóng ×4`));
+        prow.append(c);
+      }
+      pixels.append(prow);
+    }
+  }
+
+  // Ô màu giả làm icon app khác trên Dock để thấy icon nổi bật tới đâu
+  const OTHERS = ['#3A8DF5', '#34C759', '#FF9F0A', '#E5E5EA'];
+  for (const dock of document.querySelectorAll('[data-dock]')) {
+    OTHERS.slice(0, 2).forEach(c => { const p = el('span', 'ph'); p.append(el('i')); p.firstChild.style.background = c; dock.append(p); });
+    for (const d of DESIGNS) { const i = img(d.file, 64); i.title = d.name; dock.append(i); }
+    OTHERS.slice(2).forEach(c => { const p = el('span', 'ph'); p.append(el('i')); p.firstChild.style.background = c; dock.append(p); });
+  }
+
+  // Favicon cắt sát khung như scripts/build-icons.mjs
+  const tabs = document.getElementById('tabs');
+  for (const theme of ['light', 'dark']) {
+    for (const d of DESIGNS) {
+      const t = el('div', `tab ${theme}`);
+      const box = el('span'); box.style.cssText = 'width:16px;height:16px;overflow:hidden;display:block;position:relative';
+      const i = img(d.file, 20); i.style.cssText = 'position:absolute;left:-2px;top:-2px;width:20px;height:20px';
+      box.append(i); t.append(box, el('span', '', `Cú Nốt (${d.id})`));
+      tabs.append(t);
+    }
+  }
+</script>
+</body>
+</html>
