@@ -22,6 +22,8 @@ mac:
     - target: dmg
       arch: [arm64]
   category: public.app-category.productivity
+  # Sinh từ assets/icon/*.svg bằng npm run icons:build
+  icon: build/icon.icns
   # Chưa có chứng chỉ: ký ad-hoc để áp entitlements và hardened runtime, chạy được trên máy build.
   identity: '-'
   hardenedRuntime: true
