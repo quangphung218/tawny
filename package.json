@@ -17,9 +17,10 @@
     "test:e2e": "playwright test",
     "test:parity": "playwright test tests/e2e/parity.spec.ts",
     "extract:prototype": "node scripts/extract-prototype.mjs",
+    "icons:build": "node scripts/build-icons.mjs",
     "electron:dev": "tsc -p electron && node electron/dev.mjs",
     "electron:build": "vite build && tsc -p electron",
-    "dist:mac": "npm run electron:build && electron-builder --mac --arm64"
+    "dist:mac": "npm run icons:build && npm run electron:build && electron-builder --mac --arm64"
   },
   "dependencies": {
     "@fontsource/baloo-2": "^5.2.0",
