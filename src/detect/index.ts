@@ -2,6 +2,7 @@ import { detectCfg } from '../config/detect';
 import { recCfg } from '../config/recording';
 import { announce } from '../core/announce';
 import { $, esc, icon } from '../core/dom';
+import { morph } from '../core/morph';
 import { nowHM, nowMinutes, todayISO } from '../core/clock';
 import { rec, state } from '../core/state';
 import { toast } from '../core/toast';
@@ -64,7 +65,7 @@ export function renderDetect() {
   const root = $('#detect-root'); if (!root) return;
   if (rec.active) det.card = null; // đã ghi thì thẻ hết việc
   const c = det.card;
-  if (!c || !state.settings.onboarded || proc.noteId) { root.innerHTML = ''; document.body.classList.remove('has-detect'); return; } // đang xử lý: tạm ẩn, giữ thẻ để hiện lại sau
+  if (!c || !state.settings.onboarded || proc.noteId) { morph(root, ''); document.body.classList.remove('has-detect'); return; } // đang xử lý: tạm ẩn, giữ thẻ để hiện lại sau
   let title, sub, ic, extra = '';
   if (c.kind === 'cal') {
     const n = noteById(c.noteId); if (!n) { det.card = null; renderDetect(); return; }
@@ -75,11 +76,11 @@ export function renderDetect() {
     title = `${esc(c.app)} đang dùng micro`; sub = 'Có vẻ bạn đang vào họp'; ic = 'mic';
     extra = `<button class="btn btn-sm btn-ghost" data-action="detect-mute">Không hỏi với ${esc(c.app)}</button>`;
   }
-  root.innerHTML = `<aside class="detect-card" role="region" aria-labelledby="detect-title">
+  morph(root, `<aside class="detect-card" role="region" aria-labelledby="detect-title">
     <div class="od-row-top" style="--od-gap:12px"><span class="detect-icon" aria-hidden="true">${icon(ic)}</span><div class="od-field od-fill"><strong id="detect-title">${title}</strong><span class="small muted">${sub}</span></div>${c.kind === 'app' ? '<span class="badge badge-later od-fixed">Mô phỏng</span>' : ''}</div>
     ${recCfg().consentAsk ? `<p class="small detect-consent">${icon('info', 'icon icon-sm')}<span>Nhớ báo mọi người trước khi ghi.</span></p>` : ''}
     <div class="detect-actions"><button class="btn btn-sm btn-ghost" data-action="detect-dismiss">Bỏ qua</button>${extra}<button class="btn btn-sm btn-primary" data-action="detect-rec">${icon('mic', 'icon icon-sm')}Ghi âm</button></div>
-  </aside>`;
+  </aside>`);
   document.body.classList.add('has-detect'); document.body.style.setProperty('--detect-h', (root.firstElementChild as HTMLElement).offsetHeight + 'px');
 }
 export function dismissDetect() { const c = det.card; if (c && c.kind === 'cal') { const dd = detectDismissed(); if (!dd.ids.includes(c.noteId)) dd.ids.push(c.noteId); save(); } closeDetect(); }
