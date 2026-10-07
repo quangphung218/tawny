@@ -6,6 +6,7 @@ import { $, esc, icon } from '../core/dom';
 import { state, ui } from '../core/state';
 import { toast } from '../core/toast';
 import { save } from '../data/save';
+import { keysInKeychain, setKey } from '../platform/secrets';
 import { render } from '../router';
 
 /* ---------- Chỉ trên máy: luồng dữ liệu ---------- */
@@ -88,13 +89,14 @@ function readAIForm(f) {
   const out = { model: f.model ? f.model.value.trim() : prof.model, key: f.key ? f.key.value.trim() : prof.key, endpoint: f.endpoint ? f.endpoint.value.trim() : prof.endpoint };
   return { slot, p, prof: out };
 }
-function keepProfile(p, prof) { const a = aiCfg(); a.profiles[p.id] = { ...(a.profiles[p.id] || {}), model: prof.model, key: prof.key, endpoint: prof.endpoint }; }
+function keepProfile(p, prof) { const a = aiCfg(); a.profiles[p.id] = { ...(a.profiles[p.id] || {}), model: prof.model, endpoint: prof.endpoint }; setKey(a.profiles, p.id, prof.key); }
 export function saveAIForm(f) {
   const { slot, p, prof } = readAIForm(f); const c = aiCfg()[slot];
   if (p.key && !prof.key) { f.querySelector('[data-field="key"]').classList.add('has-error'); f.key.focus(); return false; }
   if (slot === 'llm' && !prof.model) { toast('Chọn hoặc gõ tên model trước khi lưu.', 'error', 3500); if (f.model) f.model.focus(); return false; }
   keepProfile(p, prof);
-  c.provider = p.id; c.model = prof.model; c.key = prof.key; c.endpoint = prof.endpoint;
+  // Desktop: key chỉ nằm trong Keychain, không chép vào cấu hình lưu ở localStorage
+  c.provider = p.id; c.model = prof.model; c.key = keysInKeychain() ? '' : prof.key; c.endpoint = prof.endpoint;
   if (f.temperature) c.temperature = +f.temperature.value;
   if (f.prompt) c.prompt = f.prompt.value.trim() || DEFAULT_PROMPT;
   if (f.chatOn) c.chat = { on: f.chatOn.checked && !!(f.chatModel && f.chatModel.value.trim()), model: f.chatModel ? f.chatModel.value.trim() : '' };

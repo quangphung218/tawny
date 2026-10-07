@@ -1,8 +1,8 @@
-import { existsSync, statSync } from 'node:fs';
+import { existsSync, readFileSync, renameSync, statSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import {
-  app, BrowserWindow, desktopCapturer, dialog, ipcMain, Menu, net, protocol, session, shell, systemPreferences,
+  app, BrowserWindow, desktopCapturer, dialog, ipcMain, Menu, net, protocol, safeStorage, session, shell, systemPreferences,
   type MenuItemConstructorOptions,
 } from 'electron';
 
@@ -35,7 +35,8 @@ protocol.registerSchemesAsPrivileged([
 ]);
 
 const isAppUrl = (url: string) => {
-  try { return DEV_URL ? new URL(url).origin === new URL(DEV_URL).origin : new URL(url).origin === APP_ORIGIN; } catch { return false; }
+  // URL của Node coi app: là scheme không chuẩn (origin luôn là "null"), nên so scheme và host.
+  try { const u = new URL(url); return DEV_URL ? u.origin === new URL(DEV_URL).origin : u.protocol === `${SCHEME}:` && u.host === HOST; } catch { return false; }
 };
 
 function serveApp() {
@@ -87,6 +88,76 @@ function setupPermissions() {
     }
   });
   ipcMain.handle('cu-not:ask-microphone', e => (isAppUrl(e.senderFrame?.url || '') ? askMic() : false));
+}
+
+/* ---------- Gọi server AI trên máy (Ollama, LM Studio, whisper.cpp) thay cho fetch của renderer ----------
+   net.fetch ở tiến trình chính không gửi Origin app://cu-not nên Ollama không cần OLLAMA_ORIGINS, LM Studio không cần bật CORS. */
+const LOCAL_HOSTS = new Set(['localhost', '127.0.0.1']);
+interface HttpRequest { url: string; method: string; headers: [string, string][]; body?: Uint8Array }
+// Chỉ cho gọi http(s) tới chính máy này: mọi endpoint chạy thật trong Model AI đều là localhost/127.0.0.1.
+function isLocalUrl(raw: string) {
+  try { const u = new URL(raw); return (u.protocol === 'http:' || u.protocol === 'https:') && LOCAL_HOSTS.has(u.hostname); } catch { return false; }
+}
+
+function setupHttp() {
+  const jobs = new Map<string, AbortController>();
+  ipcMain.handle('cu-not:http', async (e, id: number, req: HttpRequest) => {
+    if (!isAppUrl(e.senderFrame?.url || '')) throw new Error('Không được phép');
+    if (!req || typeof req.url !== 'string' || !isLocalUrl(req.url)) throw new Error('Chỉ gọi được server chạy trên máy (localhost, 127.0.0.1)');
+    const key = `${e.sender.id}:${id}`;
+    const ctrl = new AbortController(); jobs.set(key, ctrl);
+    const send = (ev: unknown) => { if (!e.sender.isDestroyed()) e.sender.send('cu-not:http-body', id, ev); };
+    let res: Response;
+    try {
+      // Không theo chuyển hướng: tránh bị dẫn ra máy khác.
+      res = await net.fetch(req.url, { method: req.method, headers: req.headers, body: req.body, signal: ctrl.signal, redirect: 'error' });
+    } catch (err) {
+      jobs.delete(key);
+      throw err;
+    }
+    (async () => {
+      try {
+        if (res.body) { const reader = res.body.getReader(); for (;;) { const { done, value } = await reader.read(); if (done) break; send({ chunk: value }); } }
+        send({ done: true });
+      } catch (err) {
+        send({ error: String((err as Error)?.message || err) });
+      } finally { jobs.delete(key); }
+    })();
+    return { status: res.status, statusText: res.statusText, headers: [...res.headers] };
+  });
+  ipcMain.on('cu-not:http-abort', (e, id: number) => { jobs.get(`${e.sender.id}:${id}`)?.abort(); });
+}
+
+/* ---------- API key: mã hoá bằng safeStorage (Keychain trên macOS), lưu ở userData/secrets.json ---------- */
+const secretsFile = () => path.join(app.getPath('userData'), 'secrets.json');
+let secrets: Record<string, string> | null = null;
+function readSecrets() {
+  if (!secrets) { try { secrets = JSON.parse(readFileSync(secretsFile(), 'utf8')) || {}; } catch { secrets = {}; } }
+  return secrets!;
+}
+function writeSecrets() {
+  const file = secretsFile(); const tmp = file + '.tmp';
+  writeFileSync(tmp, JSON.stringify(secrets), { mode: 0o600 });
+  renameSync(tmp, file);
+}
+
+function setupSecrets() {
+  // Gọi đồng bộ (sendSync): màn Model AI đọc key ngay lúc vẽ.
+  ipcMain.on('cu-not:secret', (e, op: string, id?: string, value?: string) => {
+    try {
+      if (!isAppUrl(e.senderFrame?.url || '')) { e.returnValue = null; return; }
+      const ok = safeStorage.isEncryptionAvailable();
+      if (op === 'available') { e.returnValue = ok; return; }
+      if (!ok || typeof id !== 'string' || !id) { e.returnValue = op === 'get' ? '' : false; return; }
+      const s = readSecrets();
+      if (op === 'get') { e.returnValue = s[id] ? safeStorage.decryptString(Buffer.from(s[id], 'base64')) : ''; return; }
+      if (op === 'set' && typeof value === 'string') { s[id] = safeStorage.encryptString(value).toString('base64'); writeSecrets(); e.returnValue = true; return; }
+      if (op === 'delete') { if (id in s) { delete s[id]; writeSecrets(); } e.returnValue = true; return; }
+      e.returnValue = false;
+    } catch {
+      e.returnValue = op === 'get' ? '' : false;
+    }
+  });
 }
 
 /* ---------- Menu riêng: bản build không có Reload/Force Reload (⌘R, F5 không tải lại giữa lúc ghi) ---------- */
@@ -141,6 +212,8 @@ function createWindow() {
 app.whenReady().then(() => {
   serveApp();
   setupPermissions();
+  setupHttp();
+  setupSecrets();
   setupMenu();
   createWindow();
   app.on('activate', () => { if (!BrowserWindow.getAllWindows().length) createWindow(); });
