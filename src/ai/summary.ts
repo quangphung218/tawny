@@ -137,7 +137,8 @@ export async function enhancePair(n, uses) {
   const ids = ok.map(r => r ? addVersion(n, r.e, r.meta) : null);
   save();
   if (ok[0] && ok[1]) {
-    closeModal(true); ui.noteTab = 'enhanced'; ui.viewVer = { ...(ui.viewVer || {}), [n.id]: ids[0] };
+    // Không đóng hộp tiến trình: openCompare đổi nó thành hộp So sánh tại chỗ, không nháy, không chạy lại hiệu ứng mở
+    ui.noteTab = 'enhanced'; ui.viewVer = { ...(ui.viewVer || {}), [n.id]: ids[0] };
     if (route().name !== 'note' || route().arg.split('?')[0] !== n.id) go('note/' + n.id); else render();
     openCompare(n, ids[0], ids[1]);
     toast('Cả 2 model đã xong. Chọn bản bạn ưng rồi bấm Dùng bản này.', 'success', 4500);

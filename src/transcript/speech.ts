@@ -1,10 +1,9 @@
 import { isDesktop } from '../config/platform';
-import { $ } from '../core/dom';
 import { rec, state } from '../core/state';
 import { toast } from '../core/toast';
 import { save } from '../data/save';
 import { media } from '../recording/capture';
-import { appendLine, scheduleLine } from '../recording/live';
+import { appendLine, scheduleLine, showInterim } from '../recording/live';
 import { render } from '../router';
 
 /* ---------- Nhận dạng giọng nói của trình duyệt (Web Speech) ---------- */
@@ -23,7 +22,7 @@ export function speechStart(n, local) {
         if (r.isFinal) { const words = text.split(/\s+/).length; appendLine(n, [rec.speaker || 'me', text.charAt(0).toUpperCase() + text.slice(1), Math.max(0, rec.seconds - Math.round(words / 2.5))]); }
         else interim += text + ' ';
       }
-      const el = $('#t-interim'); if (el) el.textContent = interim.trim();
+      showInterim(interim.trim());
     };
     sr.onerror = ev => { if (ev.error === 'not-allowed' || ev.error === 'service-not-allowed' || ev.error === 'network' || ev.error === 'language-not-supported') { media.srOn = false; n.tsource = 'model-sample'; save(); toast('Trình duyệt không nhận dạng được giọng nói lúc này. Mình chuyển sang lời thoại mẫu, file ghi âm vẫn được lưu.', 'info', 4500); scheduleLine(); render(); } };
     sr.onend = () => { if (media.srOn && rec.active && !rec.paused) { try { sr.start(); } catch (e) { /* đang chạy */ } } };

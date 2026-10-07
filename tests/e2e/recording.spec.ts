@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { passPrecheck } from './recording/helpers';
 
 // Ghi âm thật sau khi tách src/recording: micro giả của Chromium (tiếng bíp) → MediaRecorder → IndexedDB → nghe lại.
 const STORE_KEY = 'hat-ghi-chu-proto-v1';
@@ -31,10 +32,9 @@ test('ghi âm bằng micro ra file webm, lưu vào trình duyệt và nghe lại
   await page.locator('#view h1').first().waitFor();
 
   await page.locator('[data-action="new-rec"]').first().click();
-  // Bước kiểm tra trước khi ghi
-  await expect(page.locator('.modal #modal-title')).toHaveText('Kiểm tra trước khi ghi');
-  await page.locator('#pc-consent').check({ force: true });
-  await page.locator('[data-action="pc-start"]').click();
+  // Bước kiểm tra trước khi ghi. Ô đồng ý nằm dưới phần cuộn của hộp; check({ force }) trên input ẩn 1px bỏ qua bước chờ
+  // hộp đứng yên, nên khi hiệu ứng mở (phóng to, trượt lên) còn chạy thì ô bị đẩy ra ngoài vùng nhìn sau khi đã cuộn tới.
+  await passPrecheck(page);
   // Đếm ngược 3 giây rồi bắt đầu ghi
   await expect(page.locator('[data-action="rec-stop"]').first()).toBeVisible({ timeout: 10_000 });
   await page.waitForTimeout(3000);

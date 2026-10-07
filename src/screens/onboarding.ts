@@ -1,4 +1,5 @@
 import { $, esc, icon } from '../core/dom';
+import { morph } from '../core/morph';
 import { mascot } from '../shell/widgets';
 import { policyItems } from './settings';
 
@@ -6,6 +7,7 @@ import { policyItems } from './settings';
    ONBOARDING
    ===================================================================== */
 export let ob: Record<string, any> = { step: 0, name: '' };
+let shownStep = -1; // bước đang hiện: chỉ đặt focus vào ô tên khi vừa tới bước 1, không giành focus mỗi lần vẽ lại
 export function renderOnboarding() {
   $('#app').classList.add('hidden'); $('#bottom-nav').classList.add('hidden'); $('#recbar-root').innerHTML = '';
   const root = $('#onboard-root');
@@ -25,6 +27,8 @@ export function renderOnboarding() {
         <span class="error" id="ob-agree-err">${icon('alert', 'icon icon-sm')}<span>Tích vào ô này để bắt đầu dùng Cú Nốt.</span></span></div>
       <div class="od-row" style="justify-content:space-between"><button type="button" class="btn" data-action="ob-back">${icon('back')}Quay lại</button><button type="button" class="btn btn-primary btn-lg" data-action="ob-finish" ${ob.agree ? '' : 'aria-disabled="true"'}>${icon('sparkles')}Đồng ý và bắt đầu</button></div>`;
   }
-  root.innerHTML = `<div class="onboard"><div class="card onboard-card" role="region" aria-label="Thiết lập lần đầu">${dots}${body}</div></div>`;
-  const inp = $('#ob-name'); if (inp && ob.step === 0) inp.focus();
+  // Vẽ lại (đổi bước, đổi giao diện sáng/tối…) chỉ đổi phần khác: mascot, ô tên đang gõ và focus được giữ
+  const entered = !root.firstElementChild || shownStep !== ob.step; shownStep = ob.step;
+  morph(root, `<div class="onboard"><div class="card onboard-card" role="region" aria-label="Thiết lập lần đầu">${dots}${body}</div></div>`);
+  const inp = $('#ob-name'); if (inp && ob.step === 0 && entered) inp.focus();
 }

@@ -80,7 +80,7 @@ export function renderEditor(arg) {
     </div>
   </section>`;
 }
-function transcriptPaneHtml(n) {
+export function transcriptPaneHtml(n) {
   const isRec = rec.active && rec.noteId === n.id;
   const lines = n.transcript.map((l, i) => tLine(l, i, n)).join('');
   const body = lines ? `<div class="transcript" id="transcript-list" role="list" aria-label="Lời thoại. Mũi tên lên xuống để đi từng đoạn, Enter để nghe lại đoạn đó">${lines}${isRec && !rec.paused ? `<div class="t-line t-live"><span></span><span class="od-field"><span class="t-typing" aria-label="Đang nghe"><i></i><i></i><i></i></span><span class="t-interim" id="t-interim" aria-live="polite"></span></span></div>` : ''}</div>`
