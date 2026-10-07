@@ -25,7 +25,12 @@ export interface LaunchOpts {
   env?: Record<string, string>;
   /** Tham số Chromium thêm, ví dụ micro giả */
   args?: string[];
+  /** Đóng băng giờ của renderer từ lần tải lại sau onboarding: dữ liệu mẫu có lịch họp trong ngày nên thẻ Sắp họp hiện hay không tuỳ giờ chạy test */
+  now?: Date;
 }
+
+/** Hôm nay theo giờ máy, lúc hh:mm: dữ liệu mẫu tạo theo ngày thật lúc mở app nên chỉ đổi giờ, giữ ngày */
+export function todayAt(hh: number, mm: number): Date { const d = new Date(); d.setHours(hh, mm, 0, 0); return d; }
 
 /** Mở app với thư mục dữ liệu riêng, bỏ qua onboarding. Dùng Keychain giả của Chromium để không đụng Keychain thật.
     Mặc định không chạy whisper-server (CU_NOT_WHISPER_BIN=off), kể cả khi máy đã có resources/whisper từ fetch-whisper.sh. */
@@ -41,6 +46,7 @@ export async function launchApp(opts: LaunchOpts = {}): Promise<Launched> {
     s.settings.onboarded = true;
     localStorage.setItem(k, JSON.stringify(s));
   }, STORE_KEY);
+  if (opts.now) await app.context().clock.setFixedTime(opts.now);
   await page.reload();
   return { app, page, userData, async close() { await app.close(); rmSync(userData, { recursive: true, force: true }); } };
 }
