@@ -1,6 +1,7 @@
 import { llmLabel, sttLabel } from '../ai/providers';
 import { aiCfg } from '../config/ai';
 import { detectCfg } from '../config/detect';
+import { isDesktop } from '../config/platform';
 import { isCloud, privCfg } from '../config/privacy';
 import { recCfg } from '../config/recording';
 import { $, $$, esc, icon, MOD_LABEL } from '../core/dom';
@@ -104,8 +105,8 @@ export function renderSettings() {
           ${row('Giới hạn mỗi lần ghi', 'Đủ giờ thì dừng và lưu', sel('max-select', 'recording.maxMin', 'Giới hạn mỗi lần ghi', [[60, '1 giờ'], [120, '2 giờ'], [180, '3 giờ'], [240, '4 giờ'], [0, 'Không giới hạn']], rc.maxMin))}
         </section>
         <section class="card settings-section" id="s-recognition"><h2>${icon('notes')}Nhận dạng giọng nói</h2>
-          ${row('Gói nhận dạng trên máy', 'Âm thanh không rời khỏi máy', `<span class="od-row" style="--od-gap:8px"><span id="pack-status"></span><button class="btn btn-sm" id="pack-install" data-action="pack-install" hidden>${icon('download', 'icon icon-sm')}Tải về</button></span>`)}
-          ${row('Nhận dạng qua Google', 'Khi máy chưa có gói nhận dạng', sel('cloud-speech-select', 'privacy.cloudSpeech', 'Nhận dạng qua Google', [['ask', 'Hỏi mỗi lần'], ['always', 'Luôn cho phép'], ['never', 'Không, dùng mẫu']], privCfg().cloudSpeech))}
+          ${isDesktop() ? '' /* Desktop: không có Nhận dạng của trình duyệt, lời thoại do whisper.cpp đóng gói tạo */ : `${row('Gói nhận dạng trên máy', 'Âm thanh không rời khỏi máy', `<span class="od-row" style="--od-gap:8px"><span id="pack-status"></span><button class="btn btn-sm" id="pack-install" data-action="pack-install" hidden>${icon('download', 'icon icon-sm')}Tải về</button></span>`)}
+          ${row('Nhận dạng qua Google', 'Khi máy chưa có gói nhận dạng', sel('cloud-speech-select', 'privacy.cloudSpeech', 'Nhận dạng qua Google', [['ask', 'Hỏi mỗi lần'], ['always', 'Luôn cho phép'], ['never', 'Không, dùng mẫu']], privCfg().cloudSpeech))}`}
           <div class="settings-row">${sw('recording.diarize', 'Phân biệt người nói', 'Đổi người nói ngay khi ghi', rc.diarize)}</div>
         </section>
         <section class="card settings-section" id="s-storage"><h2>${icon('download')}Bộ nhớ</h2>

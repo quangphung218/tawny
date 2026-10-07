@@ -5,3 +5,7 @@ release
 test-results
 playwright-report
 .DS_Store
+# whisper.cpp build và model do scripts/fetch-whisper.sh tạo ra
+resources/whisper/bin
+resources/whisper/models
+resources/whisper/src

@@ -1,5 +1,6 @@
 import { isLocalLLM, llmLabel, profileOf, provList, provOf, pullHint, corsHelp, sttLabel, testProvider } from '../ai/providers';
 import { aiCfg, DEFAULT_PROMPT } from '../config/ai';
+import { bundledWhisper, isDefaultWhisper, isDesktop, whisperEndpoint } from '../config/platform';
 import { privCfg } from '../config/privacy';
 import { recCfg } from '../config/recording';
 import { $, esc, icon } from '../core/dom';
@@ -31,8 +32,10 @@ export function renderAI() {
   const advChangedFor = slot => slot === 'stt' ? (!!rc.vocab || privCfg().cloudSpeech !== 'ask') : (!!(cfg.llm.chat && cfg.llm.chat.on) || Number(cfg.llm.temperature) !== 0.3 || cfg.llm.prompt !== DEFAULT_PROMPT);
   const advOpenFor = slot => (ui.aiAdv && ui.aiAdv[slot] !== undefined) ? ui.aiAdv[slot] : advChangedFor(slot);
   const slotHtml = (slot, title, sub) => {
-    const list = provList(slot); const active = provOf(slot); const did = (ui.aiDraft || {})[slot];
+    // Desktop: ẩn Nhận dạng của trình duyệt (Web Speech không chạy trong Electron)
+    const list = provList(slot).filter(x => !(isDesktop() && x.id === 'browser')); const active = provOf(slot); const did = (ui.aiDraft || {})[slot];
     const p = list.find(x => x.id === did) || active; const prof = profileOf(p); const st = cfg.pstatus[p.id];
+    if (p.id === 'local-stt' && bundledWhisper()) prof.endpoint = whisperEndpoint(prof.endpoint, bundledWhisper());
     const isActive = p.id === active.id; const found = st && st.ok && Array.isArray(st.models) ? st.models : null;
     const modelField = p.id === 'browser' ? ''
       : p.id === 'local-stt' ? `<div class="field"><span class="label">Model</span><p class="ai-static">Do lệnh chạy server quyết định qua tham số <code>-m</code>. Muốn đổi model, chạy lại server với file model khác.</p></div>`
@@ -89,14 +92,16 @@ function readAIForm(f) {
   const out = { model: f.model ? f.model.value.trim() : prof.model, key: f.key ? f.key.value.trim() : prof.key, endpoint: f.endpoint ? f.endpoint.value.trim() : prof.endpoint };
   return { slot, p, prof: out };
 }
-function keepProfile(p, prof) { const a = aiCfg(); a.profiles[p.id] = { ...(a.profiles[p.id] || {}), model: prof.model, endpoint: prof.endpoint }; setKey(a.profiles, p.id, prof.key); }
+// Desktop: địa chỉ của whisper-server đóng gói không lưu lại (cổng có thể đổi giữa các lần mở app), để trống là dùng server đóng gói
+const keptEndpoint = (p, e) => (p.id === 'local-stt' && bundledWhisper() && isDefaultWhisper(e, bundledWhisper()) ? '' : e);
+function keepProfile(p, prof) { const a = aiCfg(); a.profiles[p.id] = { ...(a.profiles[p.id] || {}), model: prof.model, endpoint: keptEndpoint(p, prof.endpoint) }; setKey(a.profiles, p.id, prof.key); }
 export function saveAIForm(f) {
   const { slot, p, prof } = readAIForm(f); const c = aiCfg()[slot];
   if (p.key && !prof.key) { f.querySelector('[data-field="key"]').classList.add('has-error'); f.key.focus(); return false; }
   if (slot === 'llm' && !prof.model) { toast('Chọn hoặc gõ tên model trước khi lưu.', 'error', 3500); if (f.model) f.model.focus(); return false; }
   keepProfile(p, prof);
   // Desktop: key chỉ nằm trong Keychain, không chép vào cấu hình lưu ở localStorage
-  c.provider = p.id; c.model = prof.model; c.key = keysInKeychain() ? '' : prof.key; c.endpoint = prof.endpoint;
+  c.provider = p.id; c.model = prof.model; c.key = keysInKeychain() ? '' : prof.key; c.endpoint = keptEndpoint(p, prof.endpoint);
   if (f.temperature) c.temperature = +f.temperature.value;
   if (f.prompt) c.prompt = f.prompt.value.trim() || DEFAULT_PROMPT;
   if (f.chatOn) c.chat = { on: f.chatOn.checked && !!(f.chatModel && f.chatModel.value.trim()), model: f.chatModel ? f.chatModel.value.trim() : '' };

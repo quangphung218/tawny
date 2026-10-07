@@ -12,6 +12,8 @@ ipcRenderer.on('cu-not:http-body', (_e, id: number, ev: HttpBody) => {
 
 contextBridge.exposeInMainWorld('cuNot', {
   platform: process.platform,
+  // whisper-server đóng gói do tiến trình chính chạy ({ endpoint: 'http://127.0.0.1:cổng' }), null nếu app không có whisper.cpp
+  whisper: ipcRenderer.sendSync('cu-not:whisper') as { endpoint: string } | null,
   // macOS: hiện hộp xin quyền micro của hệ điều hành (systemPreferences.askForMediaAccess). Trả về true nếu được phép.
   askMicrophone: (): Promise<boolean> => ipcRenderer.invoke('cu-not:ask-microphone'),
   // Gọi server AI trên máy qua tiến trình chính (net.fetch), không vướng CORS. Thân trả về gửi dần qua onBody.

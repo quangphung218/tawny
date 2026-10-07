@@ -1,4 +1,5 @@
 import { aiCfg, STT_PROVIDERS } from '../config/ai';
+import { bundledWhisper, whisperEndpoint } from '../config/platform';
 import { recCfg } from '../config/recording';
 import { $, esc, icon } from '../core/dom';
 import { fmtTimer } from '../core/format';
@@ -18,7 +19,8 @@ import { render } from '../router';
 
 /* ---------- whisper.cpp chạy trên máy: tạo lời thoại thật từ file ghi âm ---------- */
 export const WHISPER_CMD = './build/bin/whisper-server -m models/ggml-large-v3-turbo.bin --host 127.0.0.1 --port 8080';
-export function whisperURL() { return ((aiCfg().stt.endpoint || 'http://localhost:8080').trim()).replace(/\/+$/, ''); }
+// Desktop: chưa tự đổi địa chỉ thì gọi whisper-server đóng gói trong app (config/platform.ts)
+export function whisperURL() { return whisperEndpoint(aiCfg().stt.endpoint, bundledWhisper()); }
 export function usesWhisper() { return aiCfg().stt.provider === 'local-stt'; }
 export async function toWav16k(blob) {
   const AC = window.AudioContext || (window as any).webkitAudioContext; const ctx = new AC();
