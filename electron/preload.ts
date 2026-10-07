@@ -1,8 +1,32 @@
 /* Preload chạy trong sandbox: không dùng được import ESM, nên lấy module electron bằng require. */
 const { contextBridge, ipcRenderer } = require('electron') as typeof import('electron');
 
+// Kiểu dữ liệu khớp với src/platform/bridge.ts
+type HttpBody = { chunk: Uint8Array } | { done: true } | { error: string };
+const bodies = new Map<number, (ev: HttpBody) => void>();
+ipcRenderer.on('cu-not:http-body', (_e, id: number, ev: HttpBody) => {
+  const cb = bodies.get(id); if (!cb) return;
+  if (!('chunk' in ev)) bodies.delete(id);
+  cb(ev);
+});
+
 contextBridge.exposeInMainWorld('cuNot', {
   platform: process.platform,
   // macOS: hiện hộp xin quyền micro của hệ điều hành (systemPreferences.askForMediaAccess). Trả về true nếu được phép.
   askMicrophone: (): Promise<boolean> => ipcRenderer.invoke('cu-not:ask-microphone'),
+  // Gọi server AI trên máy qua tiến trình chính (net.fetch), không vướng CORS. Thân trả về gửi dần qua onBody.
+  http: {
+    fetch(id: number, req: unknown, onBody: (ev: HttpBody) => void) {
+      bodies.set(id, onBody);
+      return ipcRenderer.invoke('cu-not:http', id, req).catch(e => { bodies.delete(id); throw e; });
+    },
+    abort(id: number) { bodies.delete(id); ipcRenderer.send('cu-not:http-abort', id); },
+  },
+  // API key mã hoá bằng safeStorage (Keychain trên macOS). Gọi đồng bộ vì màn Model AI đọc key lúc vẽ.
+  secrets: {
+    available: (): boolean => ipcRenderer.sendSync('cu-not:secret', 'available'),
+    get: (id: string): string => ipcRenderer.sendSync('cu-not:secret', 'get', id),
+    set: (id: string, value: string): boolean => ipcRenderer.sendSync('cu-not:secret', 'set', id, value),
+    delete: (id: string): void => { ipcRenderer.sendSync('cu-not:secret', 'delete', id); },
+  },
 });

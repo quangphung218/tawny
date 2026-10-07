@@ -1,11 +1,12 @@
-import { completeAI, defaultDetect, defaultRecCfg, ensurePrivacy } from '../config/defaults';
+import { completeAI, defaultDetect, defaultRecCfg, ensurePrivacy, isCloud } from '../config/defaults';
 import { todayISO } from '../core/clock';
+import { getKey, keysInKeychain, setKey } from '../platform/secrets';
 import type { AppState } from './types';
 
 /* ---------- Phiên bản dữ liệu lưu ở localStorage ----------
    Mỗi migration nâng từ phiên bản `to - 1` lên `to`, chạy tuần tự. Dữ liệu không có schemaVersion là v0
    (prototype). Thêm phiên bản mới: tăng DATA_VERSION và thêm một mục vào cuối MIGRATIONS. */
-export const DATA_VERSION = 1;
+export const DATA_VERSION = 2;
 
 interface Migration { to: number; up(s: any): void }
 
@@ -27,6 +28,22 @@ export const MIGRATIONS: Migration[] = [
       if (st.detect.dismissed && st.detect.dismissed.date !== todayISO()) st.detect.dismissed = { date: todayISO(), ids: [] };
       // autoV2: bật lại tự tóm tắt một lần cho dữ liệu cũ
       if (!st.autoV2) { st.autoEnhance = true; st.autoV2 = true; }
+    },
+  },
+  {
+    // v1 → v2: bản desktop chuyển API key ra khỏi localStorage, cất vào Keychain (platform/secrets.ts). Bản web giữ nguyên.
+    to: 2,
+    up(s) {
+      const a = s.settings.ai;
+      if (!a || !keysInKeychain()) return;
+      if (!a.profiles) a.profiles = {};
+      for (const id of Object.keys(a.profiles)) { const k = a.profiles[id] && a.profiles[id].key; if (k) setKey(a.profiles, id, k); else if (a.profiles[id]) delete a.profiles[id].key; }
+      // stt.key, llm.key là bản sao key của nhà cung cấp đang dùng (nhà cung cấp chạy trên máy không cần key)
+      for (const slot of ['stt', 'llm']) {
+        const c = a[slot]; if (!c || !c.key) continue;
+        if (isCloud(slot, c.provider) && !getKey(a.profiles, c.provider)) setKey(a.profiles, c.provider, c.key);
+        c.key = '';
+      }
     },
   },
 ];

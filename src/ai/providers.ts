@@ -2,6 +2,7 @@ import { aiCfg, LLM_PROVIDERS, STT_PROVIDERS } from '../config/ai';
 import { esc } from '../core/dom';
 import { SpeechRec } from '../transcript/speech';
 import { WHISPER_CMD, whisperPing } from '../transcript/whisper';
+import { getKey } from '../platform/secrets';
 import { ollamaTags, openaiModels } from './http';
 
 /* =====================================================================
@@ -10,7 +11,7 @@ import { ollamaTags, openaiModels } from './http';
 export function sttLabel() { const s = aiCfg().stt; const p = STT_PROVIDERS.find(x => x.id === s.provider) || STT_PROVIDERS[0]; return p.id === 'browser' ? 'Nhận dạng giọng nói của trình duyệt' : p.id === 'local-stt' ? 'whisper.cpp trên máy' : `${p.name} · ${s.model || p.models[0] || ''}`; }
 export function provList(slot) { return slot === 'stt' ? STT_PROVIDERS : LLM_PROVIDERS; }
 export function provOf(slot) { const c = aiCfg()[slot]; return provList(slot).find(p => p.id === c.provider) || provList(slot)[0]; }
-export function profileOf(p) { const pr = aiCfg().profiles[p.id] || {}; return { model: pr.model || p.models[0] || '', key: pr.key || '', endpoint: pr.endpoint || p.endpoint || '', models: pr.models }; }
+export function profileOf(p) { const pr = aiCfg().profiles[p.id] || {}; return { model: pr.model || p.models[0] || '', key: getKey(aiCfg().profiles, p.id), endpoint: pr.endpoint || p.endpoint || '', models: pr.models }; }
 export function isLocalLLM() { const id = aiCfg().llm.provider; return id === 'ollama' || id === 'oai-local'; }
 export function llmLabel() { const p = provOf('llm'); return `${p.name} · ${aiCfg().llm.model || 'chưa chọn model'}`; }
 export function llmBase() { return (aiCfg().llm.endpoint || provOf('llm').endpoint || '').trim().replace(/\/+$/, ''); }
