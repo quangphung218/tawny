@@ -1,0 +1,152 @@
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { createServer, type Server } from 'node:http';
+import type { AddressInfo } from 'node:net';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
+import { expect, test, type ElectronApplication, type Page } from '@playwright/test';
+import { FAKE_MEDIA_ARGS, SUMMARY, noteOf, recordFor, recordFromHome, watchModals, watchProcBar } from '../recording/helpers';
+import { launchApp, STORE_KEY, type Launched } from './launch';
+
+/* whisper.cpp đóng gói (electron/whisper.ts): tiến trình chính tự chạy whisper-server, renderer dùng nó làm mặc định.
+   whisper-server giả (fake-whisper-server.mjs) nhận cùng tham số với whisper.cpp và trả JSON như /inference.
+   Ollama giả là server HTTP trên 127.0.0.1 để chạy hết luồng GA-26 tới tóm tắt. */
+
+test.describe.configure({ mode: 'serial' });
+
+let run: Launched;
+let app: ElectronApplication;
+let page: Page;
+let ollama: Server;
+let ollamaBase: string;
+const ollamaCalls: string[] = [];
+const tmp = mkdtempSync(path.join(tmpdir(), 'cu-not-whisper-'));
+const PIDS = path.join(tmp, 'pids');
+const CALLS = path.join(tmp, 'calls');
+
+const lines = (f: string) => { try { return readFileSync(f, 'utf8').split('\n').filter(Boolean); } catch { return []; } };
+const pids = () => lines(PIDS).map(Number);
+const alive = (pid: number) => { try { process.kill(pid, 0); return true; } catch { return false; } };
+const endpoint = () => page.evaluate(() => (window as any).cuNot.whisper?.endpoint as string | undefined);
+/** GET / tới whisper-server qua tiến trình chính, trả mã HTTP hoặc lỗi */
+const ping = (base: string) => page.evaluate(u => new Promise<string>(resolve => {
+  (window as any).cuNot.http.fetch(Math.floor(Math.random() * 1e6) + 5000, { url: u + '/', method: 'GET', headers: [] }, () => {}).then((h: any) => resolve(String(h.status)), (e: Error) => resolve('error: ' + e.message));
+}), base);
+
+test.beforeAll(async () => {
+  test.setTimeout(180_000);
+  ollama = createServer(async (req, res) => {
+    ollamaCalls.push(req.url || '');
+    if (req.method === 'POST' && req.url === '/api/chat') {
+      for await (const _ of req) { /* đọc hết body */ }
+      await new Promise(r => setTimeout(r, 1500));
+      res.writeHead(200, { 'Content-Type': 'application/x-ndjson' });
+      res.write(JSON.stringify({ model: 'qwen2.5:7b', message: { role: 'assistant', content: JSON.stringify(SUMMARY) }, done: false }) + '\n');
+      res.end(JSON.stringify({ model: 'qwen2.5:7b', message: { role: 'assistant', content: '' }, done: true }) + '\n');
+      return;
+    }
+    res.writeHead(404); res.end();
+  });
+  await new Promise<void>(r => ollama.listen(0, '127.0.0.1', () => r()));
+  ollamaBase = `http://127.0.0.1:${(ollama.address() as AddressInfo).port}`;
+
+  // Tiến trình chính chạy thẳng file whisper-server: bọc script giả trong một file thực thi
+  const bin = path.join(tmp, 'whisper-server');
+  writeFileSync(bin, `#!/bin/sh\nexec "${process.execPath}" "${path.join(import.meta.dirname, 'fake-whisper-server.mjs')}" "$@"\n`, { mode: 0o755 });
+  const model = path.join(tmp, 'ggml-test.bin');
+  writeFileSync(model, 'fake model');
+
+  run = await launchApp({ args: FAKE_MEDIA_ARGS, env: { CU_NOT_WHISPER_BIN: bin, CU_NOT_WHISPER_MODEL: model, FAKE_WHISPER_PIDS: PIDS, FAKE_WHISPER_CALLS: CALLS } });
+  ({ app, page } = run);
+  // Micro giả của Chromium: cho phép không cần hộp xin quyền của macOS
+  await app.evaluate(({ session }) => {
+    session.defaultSession.setPermissionRequestHandler((_wc, permission, cb) => cb(permission === 'media'));
+    session.defaultSession.setPermissionCheckHandler((_wc, permission) => permission === 'media');
+  });
+  await page.evaluate(([k, base]) => {
+    const s = JSON.parse(localStorage.getItem(k) as string);
+    s.settings.ai = { ...s.settings.ai, llm: { ...s.settings.ai.llm, provider: 'ollama', model: 'qwen2.5:7b', endpoint: base } };
+    localStorage.setItem(k, JSON.stringify(s));
+  }, [STORE_KEY, ollamaBase]);
+  await page.reload();
+  await expect(page.locator('#view h1').first()).toBeVisible();
+});
+
+test.afterAll(async () => {
+  // Ca cuối đã đóng app; nếu dừng giữa chừng thì đóng ở đây
+  await run?.close().catch(() => {});
+  await new Promise(r => ollama?.close(r));
+  for (const pid of pids()) if (alive(pid)) process.kill(pid, 'SIGKILL');
+  rmSync(tmp, { recursive: true, force: true });
+});
+
+test('khởi động: whisper-server chạy trên 127.0.0.1 với -m model, báo địa chỉ cho renderer, ghi log vào userData/logs', async () => {
+  const base = await endpoint();
+  expect(base).toMatch(/^http:\/\/127\.0\.0\.1:\d+$/);
+  await expect.poll(pids).toHaveLength(1);
+  await expect.poll(() => ping(base!)).toBe('200');
+  const log = readFileSync(path.join(run.userData, 'logs', 'whisper-server.log'), 'utf8');
+  expect(log).toContain(`-m ${path.join(tmp, 'ggml-test.bin')} --host 127.0.0.1 --port ${new URL(base!).port}`);
+  expect(log).toContain('whisper server listening');
+});
+
+test('mặc định lời thoại bằng whisper.cpp đóng gói, không có Nhận dạng của trình duyệt', async () => {
+  await page.evaluate(() => { location.hash = '#/ai'; });
+  const stt = page.locator('section.ai-slot[aria-labelledby="ai-stt-title"]');
+  await expect(stt.locator('[data-action="ai-provider"][data-value="local-stt"]')).toHaveAttribute('aria-checked', 'true');
+  await expect(stt.locator('[data-action="ai-provider"][data-value="browser"]')).toHaveCount(0);
+  await expect(stt.locator('#ai-stt-endpoint')).toHaveValue((await endpoint())!);
+  await stt.locator('[data-action="ai-test"]').click();
+  await expect(page.locator('#toast-root')).toContainText('Đã kết nối whisper.cpp.');
+  await page.evaluate(() => { location.hash = '#/settings'; });
+  await expect(page.locator('#s-recognition')).toHaveCount(1);
+  await expect(page.locator('#cloud-speech-select')).toHaveCount(0);
+  await page.evaluate(() => { location.hash = '#/home'; });
+});
+
+test('GA-26 trên desktop: ghi rồi dừng, thanh dưới hiện Đang tạo lời thoại rồi Đang tóm tắt, lời thoại từ whisper-server đóng gói', async () => {
+  test.setTimeout(90_000);
+  await page.evaluate(() => {
+    const w = window as any; w.__speech = 0;
+    // Web Speech không được gọi trên desktop
+    for (const k of ['SpeechRecognition', 'webkitSpeechRecognition']) if (w[k]) w[k] = function () { w.__speech++; };
+  });
+  const id = await recordFromHome(page);
+  await recordFor(page, 3);
+  await watchModals(page);
+  await watchProcBar(page);
+  await page.locator('[data-action="rec-stop"]').first().click();
+
+  const bar = page.locator('#recbar-root .recbar.is-proc');
+  await expect(bar).toContainText('Đang tạo lời thoại');
+  await expect(bar).toContainText('Đang tóm tắt', { timeout: 20_000 });
+  await expect(page.locator('[data-action="note-tab"][data-value="enhanced"]')).toHaveAttribute('aria-selected', 'true', { timeout: 20_000 });
+  await expect(bar).toHaveCount(0);
+
+  expect(await page.evaluate(() => (window as any).__stages)).toEqual(['Đang tạo lời thoại', 'Đang tóm tắt']);
+  expect(await page.evaluate(() => (window as any).__modals)).toEqual([]);
+  expect(await page.evaluate(() => (window as any).__speech)).toBe(0);
+  expect(lines(CALLS).map(l => JSON.parse(l))).toEqual([{ wav: true, lang: 'vi', format: 'verbose_json' }]);
+  expect(ollamaCalls).toEqual(['/api/chat']);
+  const n = await noteOf(page, id);
+  expect(n.tsource).toBe('whisper-local');
+  expect(n.transcript[0][1]).toBe('Xin chào mọi người, mình bắt đầu nhé.');
+  expect(n.enhanced.summary).toBe('Nhóm chốt phương án hai.');
+});
+
+test('whisper-server chết: tự khởi động lại một lần trên cùng cổng', async () => {
+  const base = (await endpoint())!;
+  const [first] = pids();
+  process.kill(first, 'SIGKILL');
+  await expect.poll(pids, { timeout: 10_000 }).toHaveLength(2);
+  const second = pids()[1];
+  expect(second).not.toBe(first);
+  await expect.poll(() => ping(base)).toBe('200');
+  expect(await endpoint()).toBe(base);
+});
+
+test('thoát app: không còn tiến trình whisper-server', async () => {
+  const all = pids();
+  expect(all.some(alive)).toBe(true);
+  await run.close();
+  await expect.poll(() => all.filter(alive), { timeout: 10_000 }).toEqual([]);
+});

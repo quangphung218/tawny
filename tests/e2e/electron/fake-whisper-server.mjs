@@ -1,0 +1,34 @@
+#!/usr/bin/env node
+/* whisper-server giả cho e2e Electron: nhận cùng tham số với whisper.cpp (-m, --host, --port), trả JSON như /inference của whisper.cpp.
+   Ghi pid vào $FAKE_WHISPER_PIDS và mỗi lần gọi /inference vào $FAKE_WHISPER_CALLS để test kiểm tra. */
+import { appendFileSync, existsSync } from 'node:fs';
+import { createServer } from 'node:http';
+
+const arg = name => { const i = process.argv.indexOf(name); return i > 0 ? process.argv[i + 1] : ''; };
+const model = arg('-m'); const host = arg('--host') || '127.0.0.1'; const port = Number(arg('--port') || 8080);
+if (!model || !existsSync(model)) { console.error(`error: failed to open model '${model}'`); process.exit(1); }
+
+const SEGMENTS = [
+  { start: 0, end: 2, text: 'Xin chào mọi người, mình bắt đầu nhé.' },
+  { start: 2, end: 4, text: 'Hôm nay mình chốt phương án hai.' },
+];
+
+const server = createServer(async (req, res) => {
+  if (req.method === 'GET' && req.url === '/') { res.writeHead(200, { 'Content-Type': 'text/html' }); res.end('<html>whisper.cpp server</html>'); return; }
+  if (req.method === 'POST' && req.url === '/inference') {
+    const chunks = []; for await (const c of req) chunks.push(c);
+    const body = Buffer.concat(chunks).toString('latin1');
+    const lang = (/name="language"\r\n\r\n([^\r]*)/.exec(body) || [])[1] || '';
+    if (process.env.FAKE_WHISPER_CALLS) appendFileSync(process.env.FAKE_WHISPER_CALLS, JSON.stringify({ wav: body.includes('RIFF') && body.includes('WAVE'), lang, format: (/name="response_format"\r\n\r\n([^\r]*)/.exec(body) || [])[1] || '' }) + '\n');
+    await new Promise(r => setTimeout(r, 1500));
+    res.writeHead(200, { 'Content-Type': 'application/json' });
+    res.end(JSON.stringify({ language: lang || 'vi', text: SEGMENTS.map(s => s.text).join(' '), segments: SEGMENTS }));
+    return;
+  }
+  res.writeHead(404); res.end();
+});
+server.listen(port, host, () => {
+  if (process.env.FAKE_WHISPER_PIDS) appendFileSync(process.env.FAKE_WHISPER_PIDS, process.pid + '\n');
+  console.log(`whisper server listening at http://${host}:${port}`);
+});
+process.on('SIGTERM', () => server.close(() => process.exit(0)));

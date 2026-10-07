@@ -5,6 +5,7 @@ import {
   app, BrowserWindow, desktopCapturer, dialog, ipcMain, Menu, net, protocol, safeStorage, session, shell, systemPreferences,
   type MenuItemConstructorOptions,
 } from 'electron';
+import { killWhisperNow, startWhisper, stopWhisper, whisperEndpoint, whisperRunning } from './whisper.js';
 
 /* Vỏ desktop của Cú Nốt (docs/spec/quyen-va-chinh-sach.md mục 3, ban-giao-dev.md mục 9) */
 
@@ -209,12 +210,28 @@ function createWindow() {
   return win;
 }
 
-app.whenReady().then(() => {
+/* ---------- whisper.cpp đóng gói: chạy trước khi mở cửa sổ để preload có sẵn địa chỉ ---------- */
+function setupWhisper() {
+  // Gọi đồng bộ (sendSync) lúc preload chạy: rỗng nếu app không có whisper.cpp
+  ipcMain.on('cu-not:whisper', e => { e.returnValue = isAppUrl(e.senderFrame?.url || '') && whisperEndpoint() ? { endpoint: whisperEndpoint() } : null; });
+  // Thoát app thì tắt server, chờ nó thoát hẳn rồi mới thoát tiếp
+  let stopped = false;
+  app.on('will-quit', e => {
+    if (stopped || !whisperRunning()) { killWhisperNow(); return; }
+    e.preventDefault();
+    stopWhisper().finally(() => { stopped = true; setImmediate(() => app.quit()); });
+  });
+  process.on('exit', killWhisperNow);
+  return startWhisper().catch(() => '');
+}
+
+app.whenReady().then(async () => {
   serveApp();
   setupPermissions();
   setupHttp();
   setupSecrets();
   setupMenu();
+  await setupWhisper();
   createWindow();
   app.on('activate', () => { if (!BrowserWindow.getAllWindows().length) createWindow(); });
 });

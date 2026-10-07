@@ -20,11 +20,20 @@ function compileElectron() {
 
 export interface Launched { app: ElectronApplication; page: Page; userData: string; close(): Promise<void> }
 
-/** Mở app với thư mục dữ liệu riêng, bỏ qua onboarding. Dùng Keychain giả của Chromium để không đụng Keychain thật. */
-export async function launchApp(): Promise<Launched> {
+export interface LaunchOpts {
+  /** Biến môi trường thêm cho tiến trình chính, ví dụ CU_NOT_WHISPER_BIN trỏ tới whisper-server giả */
+  env?: Record<string, string>;
+  /** Tham số Chromium thêm, ví dụ micro giả */
+  args?: string[];
+}
+
+/** Mở app với thư mục dữ liệu riêng, bỏ qua onboarding. Dùng Keychain giả của Chromium để không đụng Keychain thật.
+    Mặc định không chạy whisper-server (CU_NOT_WHISPER_BIN=off), kể cả khi máy đã có resources/whisper từ fetch-whisper.sh. */
+export async function launchApp(opts: LaunchOpts = {}): Promise<Launched> {
   compileElectron();
   const userData = mkdtempSync(path.join(tmpdir(), 'cu-not-e2e-'));
-  const app = await electron.launch({ args: ['--use-mock-keychain', ROOT], cwd: ROOT, env: { ...process.env, CU_NOT_USER_DATA: userData, VITE_DEV_SERVER_URL: '' } });
+  const env = { ...process.env, CU_NOT_USER_DATA: userData, VITE_DEV_SERVER_URL: '', CU_NOT_WHISPER_BIN: 'off', ...opts.env };
+  const app = await electron.launch({ args: ['--use-mock-keychain', ...(opts.args || []), ROOT], cwd: ROOT, env });
   const page = await app.firstWindow();
   await page.waitForFunction(k => !!localStorage.getItem(k), STORE_KEY);
   await page.evaluate(k => {
