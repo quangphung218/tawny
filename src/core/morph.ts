@@ -56,7 +56,7 @@ const isTyping = (el: Element) => el === document.activeElement && (el instanceo
 export function morph(root: Element, html: string, { animate = false }: Opts = {}) {
   root.querySelectorAll('.is-row-leaving').forEach(el => el.remove()); // lần vẽ trước còn dòng đang rời: gỡ hẳn để không bị khớp nhầm
   const box = document.createElement('div'); box.innerHTML = html;
-  // Ô chọn tự vẽ: HTML mới cũng phải có combobox như cây đang hiện, nếu không idiomorph gỡ nó đi rồi gắn lại (mất focus, đóng danh sách)
+  // Ô chọn tự vẽ và ô gõ có gợi ý: HTML mới cũng phải có combobox như cây đang hiện, nếu không idiomorph gỡ nó đi rồi gắn lại (mất focus, đóng danh sách)
   selEnhance(box);
   unwireFields(root);
   const ids = new Map<string, string>(); keyItems(root, ids); keyItems(box, ids);
@@ -83,8 +83,8 @@ export function morph(root: Element, html: string, { animate = false }: Opts = {
         }
         // Mục mở/đóng do người dùng bấm: giữ như đang thấy
         if (name === 'open' && el instanceof HTMLDetailsElement) return false;
-        // Ô chọn đang mở danh sách: trạng thái mở do core/select.ts giữ, HTML mới luôn ghi là đóng
-        if (el.classList.contains('sel-box') && /^aria-(expanded|activedescendant|controls)$/.test(name)) return false;
+        // Ô chọn / ô gõ có gợi ý đang mở danh sách: trạng thái mở do core/select.ts giữ, HTML mới luôn ghi là đóng
+        if ((el.classList.contains('sel-box') || el.parentElement?.classList.contains('cmb')) && /^aria-(expanded|activedescendant|controls)$/.test(name)) return false;
         return true;
       },
       beforeNodeRemoved(node) {

@@ -183,6 +183,15 @@ select.input.sel-native { position: absolute; width: 1px; height: 1px; min-heigh
 .sel-grp + .sel-grp, .sel-opt + .sel-grp { margin-top: 4px; padding-top: 4px; border-top: 1px solid var(--line); }
 @media (hover: hover) { .sel-box:hover:not([aria-disabled="true"]):not([aria-expanded="true"]) { box-shadow: var(--hard-2); } }
 @media (prefers-reduced-motion: reduce) { .sel-pop { animation: none; } .sel-chev { transition: none; } }
+/* Ô gõ có gợi ý: input[list] bọc trong .cmb cùng nút mũi tên, mở danh sách .sel-pop như ô chọn. Mũi tên mặc định của datalist ẩn hẳn. */
+.input[list]::-webkit-calendar-picker-indicator, .cmb > .input::-webkit-calendar-picker-indicator { display: none !important; }
+.cmb { position: relative; display: block; min-width: 0; }
+.cmb > .input { padding-right: 40px; text-overflow: ellipsis; }
+.cmb-btn { position: absolute; top: 0; right: 0; bottom: 0; width: 40px; padding: 0; border: 0; background: none; color: var(--ink); cursor: pointer; border-radius: 0 var(--r-ctl) var(--r-ctl) 0; }
+.cmb-btn:focus { outline: none; }
+.cmb-btn[aria-expanded="true"] .sel-chev { transform: rotate(180deg); }
+.cmb:has(+ datalist:not(:has(option))) > .cmb-btn { display: none; }
+.cmb:has(+ datalist:not(:has(option))) > .input { padding-right: 14px; }
 .field.has-error .input, .field.has-error .input:focus { border-color: var(--danger); box-shadow: 0 0 0 3px var(--danger-soft); }
 .switch { position: relative; display: inline-flex; align-items: center; gap: var(--s3); cursor: pointer; min-height: 44px; }
 .switch input { position: absolute; opacity: 0; width: 1px; height: 1px; outline: none; pointer-events: none; }
