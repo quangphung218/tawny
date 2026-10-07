@@ -113,7 +113,7 @@ function chatPaneHtml(n) {
       ${log.length ? log.map(m => `<div class="bubble ${m.role === 'me' ? 'bubble-me' : 'bubble-ai'}">${m.html || esc(m.text)}</div>`).join('') : `<div class="bubble bubble-ai">Chào bạn! Hỏi mình bất cứ gì về <strong>${esc(n.title)}</strong>. Mình trả lời theo ghi chú và lời thoại${n.enhanced ? '' : ' (chưa tóm tắt nên trả lời sẽ ngắn hơn)'}.</div>`}
     </div>
     <div class="od-stack" style="--od-gap:8px">
-      <div class="od-rail suggest-rail" aria-label="Gợi ý câu hỏi">${suggestions.map(s => `<button class="chip" data-action="chat-suggest" data-note="${n.id}" data-value="${esc(s)}">${esc(s)}</button>`).join('')}</div>
+      <div class="od-rail suggest-rail" aria-label="Gợi ý câu hỏi">${suggestions.map(s => `<button class="chip" data-action="chat-suggest" data-note="${n.id}" data-value="${esc(s)}" title="${esc(s)}"><span>${esc(s)}</span></button>`).join('')}</div>
       <form class="chat-form" data-form="chat" data-note="${n.id}"><label class="sr-only" for="chat-input">Câu hỏi</label><input class="input" id="chat-input" name="q" placeholder="Hỏi về nội dung cuộc họp…" autocomplete="off"><button class="btn btn-icon btn-primary" type="submit" aria-label="Gửi">${icon('send')}</button></form>
     </div>
   </div></div>`;
