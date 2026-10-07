@@ -179,7 +179,8 @@ function audioStripHtml(n) {
 }
 export function sidePaneHtml(n) { return `<div class="pane pane-side" id="side-pane">${ui.chatOpen ? chatPaneHtml(n) : transcriptPaneHtml(n)}</div>`; }
 export async function fillAudio() {
-  const el = $('#note-audio'); if (!el) return;
+  const el = $('#note-audio'); if (!el || el._filled) return; // đã gắn file (vẽ lại giữ node): không nạp lại, không gắn listener lần nữa
+  el._filled = true;
   const url = await audioURL(el.dataset.audioId);
   if (!url) { el.closest('.audio-strip').innerHTML = `${icon('alert', 'icon icon-sm')}<span class="small">Không tìm thấy file ghi âm trong trình duyệt này (có thể đã bị xoá dữ liệu trang).</span>`; return; }
   el.src = url;

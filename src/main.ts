@@ -13,6 +13,8 @@ import './styles/tokens.css';
 import './styles/components.css';
 import './styles/screens.css';
 import './styles/overrides.css';
+// Chuyển động khi thêm/xoá dòng lúc vẽ lại từng phần, ngoài prototype.
+import './styles/motion.css';
 
 import { state } from './core/state';
 import { initTheme } from './core/theme';

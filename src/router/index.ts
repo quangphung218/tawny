@@ -1,4 +1,5 @@
 import { $ } from '../core/dom';
+import { morph } from '../core/morph';
 import { scrollPos, scrollSet } from '../core/scroll';
 import { rec, state, ui } from '../core/state';
 import { noteById } from '../data/query';
@@ -20,8 +21,10 @@ import { mountMascots } from '../shell/widgets';
 /* ---------- ROUTER ---------- */
 export function route() { const h = location.hash.replace(/^#\/?/, '') || 'home'; const [name, ...rest] = h.split('#')[0].split('/'); return { name, arg: rest.join('/') }; }
 export function go(path: string) { location.hash = '#/' + path; }
+/* Màn đang hiện trong #view (tên + tham số, bỏ ?query). Vẽ lại cùng màn thì so khác DOM; đổi màn thì thay hẳn nội dung. */
+let shown = '';
 export function render() {
-  if (!state.settings.onboarded) { renderOnboarding(); return; }
+  if (!state.settings.onboarded) { shown = ''; renderOnboarding(); return; }
   $('#onboard-root').innerHTML = ''; $('#app').classList.remove('hidden'); $('#bottom-nav').classList.remove('hidden');
   const r = route(); const view = $('#view');
   const focusWas = focusKey(document.activeElement);
@@ -32,9 +35,13 @@ export function render() {
   const fn = screens[r.name] || renderHome;
   const html = fn(r.arg);
   if (html === undefined) return; // chuyển hướng
-  view.innerHTML = html; ui.current = location.hash;
-  scrollSet(ui.scroll[location.hash] || 0);
-  afterRender(r);
+  const key = (screens[r.name] ? r.name : 'home') + '/' + r.arg.split('?')[0];
+  const entered = key !== shown; const moved = ui.current !== location.hash;
+  // Đổi màn: thay nội dung, .screen tự mờ dần vào (screen-in). Cùng màn: chỉ cập nhật chỗ khác, giữ node, cuộn và chuyển động.
+  if (entered) view.innerHTML = html; else morph(view, html, { animate: true });
+  shown = key; ui.current = location.hash;
+  if (entered) scrollSet(ui.scroll[location.hash] || 0);
+  afterRender(r, { entered, moved });
   restoreFocus(focusWas);
 }
 window.addEventListener('hashchange', render);
@@ -50,25 +57,28 @@ function focusKey(el) {
 }
 export function restoreFocus(key) {
   const ae = document.activeElement;
-  if (ae && ae !== document.body && ae.isConnected) return; // một chỗ khác đã đặt focus có chủ đích
+  if (ae && ae !== document.body && ae.isConnected && !ae.closest('.is-row-leaving')) return; // một chỗ khác đã đặt focus có chủ đích
   let el = null;
-  if (key) { try { el = document.querySelector(key); } catch (e) { el = null; } }
+  if (key) { try { el = Array.from(document.querySelectorAll(key)).find(x => !x.closest('.is-row-leaving')) || null; } catch (e) { el = null; } }
   if (el && el.getClientRects().length) { el.focus({ preventScroll: true }); return; }
   const view = $('#view'); if (view) view.focus({ preventScroll: true });
 }
 
-export function afterRender(r) {
+/* Chạy sau mỗi lần vẽ, kể cả khi chỉ so khác DOM: mọi bước ở đây không làm lại việc đã xong trên node còn giữ.
+   entered: vừa đổi màn. moved: địa chỉ vừa đổi (kể cả neo #/settings#mục). */
+export function afterRender(r, { entered = true, moved = true } = {}) {
   mountMascots($('#view'));
   if (r.name === 'note') {
     const [id, qs] = r.arg.split('?');
     if (qs && /rec=1/.test(qs) && !rec.active) { history.replaceState(null, '', '#/note/' + id); const fromCard = !!rec.fromCard; rec.fromCard = false; setTimeout(() => recStart(id, { fromCard }), 250); return; }
     const n = noteById(id);
     if (n && n.fresh) { delete n.fresh; save(); const t = $('#note-title-input'); if (t) { t.focus(); t.select(); } }
-    const body = $('#transcript-body'); if (body) body.scrollTop = body.scrollHeight; fillAudio();
-    const log = $('#chat-log'); if (log) log.scrollTop = log.scrollHeight;
+    // Lời thoại và hỏi đáp mở ở cuối, một lần cho mỗi khung mới; khung còn giữ thì giữ chỗ người dùng đang đọc
+    for (const el of [$('#transcript-body'), $('#chat-log')]) if (el && !el._pinned) { el._pinned = true; el.scrollTop = el.scrollHeight; }
+    fillAudio();
   }
   if (r.name === 'recordings') fillListAudio();
   if (r.name === 'settings') { refreshPermUI(); fillStorage(); fillPermPanel(); }
   if (r.name !== 'settings' && micTest.stream) micTestStop();
-  if (r.name === 'settings' && location.hash.includes('#/settings#')) { const target = location.hash.split('#').pop(); const el = $('#s-' + target); if (el) { const d = el.closest('details'); if (d && !d.open) { d.open = true; ui.advOpen = true; } el.scrollIntoView({ block: 'start' }); } }
+  if (r.name === 'settings' && (entered || moved) && location.hash.includes('#/settings#')) { const target = location.hash.split('#').pop(); const el = $('#s-' + target); if (el) { const d = el.closest('details'); if (d && !d.open) { d.open = true; ui.advOpen = true; } el.scrollIntoView({ block: 'start' }); } }
 }

@@ -1,6 +1,7 @@
 import { todayISO } from '../core/clock';
 import { $, esc, icon, MOD_LABEL } from '../core/dom';
 import { fmtTimer } from '../core/format';
+import { morph } from '../core/morph';
 import { rec, state, ui } from '../core/state';
 import { resolvedTheme } from '../core/theme';
 import { noteById, openActions } from '../data/query';
@@ -49,7 +50,7 @@ export function sidebarHtml() {
 export function renderBottomNav() {
   const r = route(); const cur = n => (r.name === n || (n === 'notes' && r.name === 'note') ? 'aria-current="page"' : '');
   const items = [['home', 'home', 'Trang chủ'], ['notes', 'notes', 'Ghi chú'], ['recordings', 'mic', 'Ghi âm'], ['tasks', 'tasks', 'Việc'], ['settings', 'settings', 'Cài đặt']];
-  $('#bottom-nav').innerHTML = items.map(([n, ic, l]) => `<a class="bn-item" href="#/${n}" ${cur(n)}>${icon(ic)}<span>${l}</span></a>`).join('');
+  morph($('#bottom-nav'), items.map(([n, ic, l]) => `<a class="bn-item" href="#/${n}" ${cur(n)}>${icon(ic)}<span>${l}</span></a>`).join(''));
 }
 export function renderRecbar() {
   const root = $('#recbar-root'); const r = route();
@@ -60,24 +61,24 @@ export function renderRecbar() {
   if (pn && state.settings.onboarded) {
     const onPn = r.name === 'note' && r.arg.split('?')[0] === pn.id;
     document.body.classList.add('has-recbar');
-    root.innerHTML = `<div class="recbar is-proc" role="region" aria-label="Đang xử lý bản ghi">
+    morph(root, `<div class="recbar is-proc" role="region" aria-label="Đang xử lý bản ghi">
       <span class="proc-spin" aria-hidden="true"></span>
       <span class="rb-title od-fill"><strong class="od-truncate">${esc(proc.stage)} · ${esc(pn.title)}</strong><span><span id="proc-detail">${esc(proc.detail)}</span> · <span id="proc-time" class="od-nowrap">${fmtTimer(Math.round((Date.now() - proc.t0) / 1000))}</span></span></span>
       ${onPn ? '' : `<a class="btn btn-sm" href="#/note/${pn.id}" aria-label="Mở ghi chú ${esc(pn.title)}">${icon('edit', 'icon icon-sm')}<span class="rb-label">Mở ghi chú</span></a>`}
       ${proc.ctrl ? `<button class="btn btn-sm" data-action="proc-cancel">${icon('x', 'icon icon-sm')}<span>Huỷ</span><span class="sr-only"> ${esc(proc.stage.toLowerCase())}</span></button>` : ''}
-    </div>`;
+    </div>`);
     return;
   }
   const show = !!n && !onNote && state.settings.onboarded;
   document.body.classList.toggle('has-recbar', show);
-  if (!show) { root.innerHTML = ''; return; }
-  root.innerHTML = `<div class="recbar ${rec.paused ? 'is-paused' : ''}" role="region" aria-label="Cuộc họp đang ghi">
+  if (!show) { morph(root, ''); return; }
+  morph(root, `<div class="recbar ${rec.paused ? 'is-paused' : ''}" role="region" aria-label="Cuộc họp đang ghi">
     <span class="rec-dot" aria-hidden="true"></span>${rec.mode === 'real' ? '<span class="lvl" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span>' : ''}
     <span class="rb-title od-fill"><strong class="od-truncate">${rec.paused ? 'Tạm dừng' : 'Đang ghi'} · ${esc(n.title)}</strong><span data-rec-timer>${fmtTimer(rec.seconds)}</span></span>
     <button class="btn btn-icon btn-sm" data-action="rec-toggle-pause" aria-label="${rec.paused ? 'Tiếp tục ghi' : 'Tạm dừng ghi'}">${icon(rec.paused ? 'play' : 'pause', 'icon icon-sm')}</button>
     <button class="btn btn-icon btn-sm" data-action="rec-mark" aria-label="Đánh dấu khoảnh khắc">${icon('star', 'icon icon-sm')}</button>
     <a class="btn btn-sm" href="#/note/${n.id}" aria-label="Quay lại trình soạn">${icon('edit', 'icon icon-sm')}<span class="rb-label">Quay lại</span></a>
     <button class="btn btn-sm btn-danger" data-action="rec-stop" aria-label="Dừng ghi">${icon('stop', 'icon icon-sm')}<span class="rb-label">Dừng</span></button>
-  </div>`;
+  </div>`);
 }
-export function renderSidebar() { $('#sidebar').innerHTML = sidebarHtml(); mountMascots($('#sidebar')); if ($('#drawer-root').classList.contains('is-open')) { $('#drawer').innerHTML = sidebarHtml(); mountMascots($('#drawer')); } mountMascots($('.topbar')); }
+export function renderSidebar() { morph($('#sidebar'), sidebarHtml()); mountMascots($('#sidebar')); if ($('#drawer-root').classList.contains('is-open')) { morph($('#drawer'), sidebarHtml()); mountMascots($('#drawer')); } mountMascots($('.topbar')); }
