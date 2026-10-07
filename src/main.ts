@@ -20,6 +20,7 @@ import { state } from './core/state';
 import { initTheme } from './core/theme';
 import { PEOPLE } from './data/sample';
 import { installEvents } from './events';
+import './core/select';
 import './overlays/fields';
 import { checkRecovery } from './recording/recovery';
 import { listMics, perm } from './recording/devices';
