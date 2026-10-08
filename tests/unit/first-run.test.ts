@@ -1,7 +1,16 @@
 import { freezeTime, mem, modalTitle, mountApp, toasts } from './helpers/env';
 import { ollamaStream, sumJSON } from './helpers/llm';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+// save() thật nuốt lỗi bộ nhớ; bật saveFails để giả lần lưu ném lỗi
+const saveFails = vi.hoisted(() => ({ on: false }));
+vi.mock('../../src/data/save', async orig => {
+  const m = await orig<typeof import('../../src/data/save')>();
+  return { save: () => { if (saveFails.on) throw new Error('quota'); m.save(); } };
+});
 import { enhanceReal } from '../../src/ai/summary';
+import { AudioDB } from '../../src/data/audio-db';
+import { proc } from '../../src/processing';
+import { audioURL } from '../../src/recording/files';
 import { aiCfg } from '../../src/config/ai';
 import { rec, replaceState, state, ui } from '../../src/core/state';
 import { makeNotes } from '../../src/data/sample';
@@ -10,7 +19,7 @@ import { onClick } from '../../src/events/click';
 import { render } from '../../src/router';
 import { procStart } from '../../src/processing';
 import { recStop } from '../../src/recording/capture';
-import { clearSample, firstRunDone, firstRunStep, isSampleNote, markFirstRun, restoreSample, sampleNotes } from '../../src/screens/first-run';
+import { clearableSample, clearSample, dropSampleAudio, firstRunCard, firstRunDone, firstRunStep, isSampleNote, markFirstRun, restoreSample, sampleNotes } from '../../src/screens/first-run';
 import { ob } from '../../src/screens/onboarding';
 
 /** Bấm một nút có data-action như người dùng (đi qua bộ lắng nghe click duy nhất). */
@@ -24,8 +33,9 @@ beforeEach(() => {
   replaceState(fresh()); state.settings.onboarded = true;
   Object.assign(rec, { active: false, noteId: null, fromCard: false });
   ui.current = null; ui.scroll = {};
+  proc.noteId = null; saveFails.on = false;
 });
-afterEach(() => { vi.clearAllTimers(); vi.useRealTimers(); });
+afterEach(() => { vi.clearAllTimers(); vi.useRealTimers(); vi.restoreAllMocks(); });
 
 describe('first-run: nhận ra ghi chú mẫu', () => {
   it('isSampleNote đúng với mọi id của makeNotes(), sai với ghi chú tự tạo', () => {
@@ -48,10 +58,32 @@ describe('first-run: clearSample và hoàn tác', () => {
     expect(state.settings).not.toHaveProperty('sampleCleared');
   });
 
-  it('ghi chú mẫu có ghi âm: bỏ audio khỏi ghi chú, bản sao không trỏ vào file đã xoá', () => {
+  it('ghi chú mẫu có ghi âm: bản sao giữ audio, chưa xoá file; dropSampleAudio xoá file của ghi chú chưa đưa về', () => {
+    const del = vi.spyOn(AudioDB, 'del').mockResolvedValue(undefined);
     state.notes[0].audio = { id: 'a1', mime: 'audio/webm', size: 1, duration: 1, createdAt: 0 };
     const removed = clearSample();
-    expect(removed[0].note.audio).toBeUndefined();
+    expect(removed[0].note.audio?.id).toBe('a1');
+    expect(del).not.toHaveBeenCalled();
+    dropSampleAudio(removed);
+    expect(del).toHaveBeenCalledWith('a1');
+  });
+
+  it('dropSampleAudio bỏ qua ghi chú đã được hoàn tác', () => {
+    const del = vi.spyOn(AudioDB, 'del').mockResolvedValue(undefined);
+    state.notes[0].audio = { id: 'a1', mime: 'audio/webm', size: 1, duration: 1, createdAt: 0 };
+    const removed = clearSample();
+    restoreSample(removed); dropSampleAudio(removed);
+    expect(del).not.toHaveBeenCalled();
+    expect(state.notes[0].audio?.id).toBe('a1');
+  });
+
+  it('không xoá ghi chú mẫu đang ghi hoặc đang xử lý', () => {
+    const [a, b] = state.notes;
+    Object.assign(rec, { active: true, noteId: a.id }); proc.noteId = b.id;
+    expect(clearableSample().map(n => n.id)).not.toContain(a.id);
+    const removed = clearSample();
+    expect(removed).toHaveLength(makeNotes().length - 2);
+    expect(state.notes.map(n => n.id)).toEqual([a.id, b.id]);
   });
 
   it('hoàn tác không nhân đôi ghi chú đã có lại', () => {
@@ -176,20 +208,76 @@ describe('first-run: Ẩn hướng dẫn và Xoá dữ liệu mẫu', () => {
     $('#toast-root [data-toast-undo]')!.click();
     expect(state.notes.map(n => n.id)).toEqual(before);
     expect($('.sample-bar')).not.toBeNull();
+    expect(document.activeElement).toBe($('.sample-bar [data-action="sample-clear"]'));
   });
 
-  it('Xoá dữ liệu mẫu lỗi: toast lỗi, giữ nguyên ghi chú mẫu, focus ở lại nút trong dải', () => {
-    const before = state.notes.map(n => n.id);
-    // Lỗi giữa lúc xoá (dropAudio đọc audio đầu tiên), các lần đọc sau như bình thường
-    let thrown = false;
-    Object.defineProperty(state.notes[0], 'audio', { configurable: true, get() { if (!thrown) { thrown = true; throw new Error('IndexedDB lỗi'); } return undefined; } });
+  const AUDIO = { id: 'a1', mime: 'audio/webm', size: 1, duration: 1, createdAt: 0 };
+  function clearWithAudio() {
+    state.notes[1].audio = { ...AUDIO }; render();
     click($('[data-action="sample-clear"]'));
     $('#modal-root [data-action="confirm-ok"]')!.click();
+  }
+
+  it('có bản ghi âm: hộp xác nhận cảnh báo; Hoàn tác đưa ghi chú về kèm file ghi âm phát được', async () => {
+    vi.spyOn(AudioDB, 'get').mockResolvedValue(new Blob(['x']));
+    const del = vi.spyOn(AudioDB, 'del').mockResolvedValue(undefined);
+    const id = state.notes[1].id;
+    state.notes[1].audio = { ...AUDIO }; render();
+    click($('[data-action="sample-clear"]'));
+    expect($('#modal-root .modal-body')?.textContent).toContain('1 ghi chú mẫu có bản ghi âm của bạn. Bản ghi sẽ bị xoá cùng ghi chú.');
+    $('#modal-root [data-action="confirm-ok"]')!.click();
+    $('#toast-root [data-toast-undo]')!.click();
+    await Promise.resolve();
+    expect(state.notes[1].id).toBe(id);
+    expect(state.notes[1].audio).toEqual(AUDIO);
+    expect(load().notes[1].audio).toEqual(AUDIO);
+    expect(await audioURL('a1')).toBeTruthy();
+    vi.advanceTimersByTime(20000); await Promise.resolve();
+    expect(del).not.toHaveBeenCalled();
+  });
+
+  it('không có bản ghi âm thì hộp không có câu cảnh báo', () => {
+    click($('[data-action="sample-clear"]'));
+    expect($('#modal-root .modal-body')?.textContent).not.toContain('bản ghi âm của bạn');
+  });
+
+  it('file ghi âm chỉ bị xoá khi thông báo Hoàn tác hết hạn', async () => {
+    const del = vi.spyOn(AudioDB, 'del').mockResolvedValue(undefined);
+    clearWithAudio();
+    await Promise.resolve();
+    expect(del).not.toHaveBeenCalled();
+    vi.advanceTimersByTime(20000); await Promise.resolve();
+    expect($('#toast-root .toast')).toBeNull();
+    expect(del).toHaveBeenCalledWith('a1');
+  });
+
+  it('ghi chú mẫu đang ghi không bị xoá, số trong hộp và thông báo đếm đúng', () => {
+    const keep = state.notes[0].id;
+    Object.assign(rec, { active: true, noteId: keep }); render();
+    const n = makeNotes().length - 1;
+    click($('[data-action="sample-clear"]'));
+    expect($('#modal-root .modal-body')?.textContent).toContain(`Cú Nốt sẽ xoá ${n} ghi chú mẫu`);
+    $('#modal-root [data-action="confirm-ok"]')!.click();
+    expect(toasts().join()).toContain(`Đã xoá ${n} ghi chú mẫu.`);
+    expect(state.notes.map(x => x.id)).toEqual([keep]);
+  });
+
+  it('Xoá dữ liệu mẫu lỗi (save ném lỗi): khôi phục state, không xoá file, toast lỗi, focus ở lại nút trong dải', async () => {
+    const del = vi.spyOn(AudioDB, 'del').mockResolvedValue(undefined);
+    const before = state.notes.map(n => n.id);
+    state.notes[1].audio = { ...AUDIO }; render();
+    click($('[data-action="sample-clear"]'));
+    saveFails.on = true;
+    $('#modal-root [data-action="confirm-ok"]')!.click();
+    saveFails.on = false;
     expect(toasts().join()).toContain('Chưa xoá được dữ liệu mẫu. Thử lại sau ít phút.');
     expect(toasts().join()).not.toContain('Đã xoá');
     expect(state.notes.map(n => n.id)).toEqual(before);
+    expect(state.notes[1].audio).toEqual(AUDIO);
     expect($('.sample-bar')).not.toBeNull();
     expect(document.activeElement).toBe($('.sample-bar [data-action="sample-clear"]'));
+    vi.advanceTimersByTime(20000); await Promise.resolve();
+    expect(del).not.toHaveBeenCalled();
   });
 });
 
@@ -206,6 +294,14 @@ describe('first-run: thẻ chúc mừng chỉ hiện trong lần mở app xong 3
     replaceState(load()); open('#/notes'); open('#/home');
     expect($('.start-card')).toBeNull();
     expect($('.hero')).not.toBeNull();
+  });
+
+  it('vẽ firstRunCard() không sửa state hay ghi localStorage', () => {
+    state.settings.firstRun = { dismissed: false, done: { record: true, summary: true, tasks: true } };
+    const set = vi.spyOn(localStorage, 'setItem');
+    expect(firstRunCard()).toContain('Bạn đã sẵn sàng!');
+    expect(set).not.toHaveBeenCalled();
+    expect(state.settings.firstRun!.celebrated).toBeUndefined();
   });
 
   it('chưa xong 3 bước thì không ghi celebrated', () => {
