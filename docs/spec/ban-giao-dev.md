@@ -312,7 +312,7 @@ Ghi chú khi đọc sơ đồ:
 | whisper.cpp | Thật, gọi `POST {endpoint}/inference` | Đóng gói server kèm app, hoặc dùng bindings |
 | Ollama | Thật: `/api/tags`, `/api/chat` | |
 | LM Studio, llama.cpp, Jan | Thật: `/v1/models`, `/v1/chat/completions` | |
-| OpenAI, Anthropic, Google, Deepgram | **Mô phỏng**, trả kết quả mẫu | Gọi API thật, lưu key trong keychain của hệ điều hành |
+| OpenAI, Anthropic, Google, Deepgram | Kết nối và danh sách model thật (desktop); tóm tắt/lời thoại vẫn là kết quả mẫu | Gọi API tóm tắt và chuyển giọng nói thật. Key đã lưu trong keychain của hệ điều hành |
 | Lịch Google, Outlook | **Mô phỏng** bằng dữ liệu mẫu | OAuth, đồng bộ sự kiện |
 | Phát hiện Zoom, Meet, Teams | **Mô phỏng** | Theo dõi tiến trình đang dùng micro (macOS: Core Audio; Windows: Audio Session API) |
 | Tự tách người nói | **Mô phỏng**, người dùng chọn người đang nói bằng tay | Diarization (pyannote hoặc nhà cung cấp có sẵn) |
@@ -438,7 +438,7 @@ Cột "Ưu tiên" để chọn ca chạy trước:
 
 - Trước mỗi nhóm ca, vào Cài đặt › Dữ liệu › Đặt lại dữ liệu demo, rồi qua Onboarding.
 - Có ít nhất 2 micro: micro máy tính và một tai nghe USB hoặc Bluetooth.
-- Với các ca có whisper.cpp: chạy `whisper-server` ở cổng 8080 và chọn whisper.cpp trong Model AI.
+- Với các ca có whisper.cpp: chạy `whisper-server --host 127.0.0.1 --port 17821` và chọn whisper.cpp trong Model AI.
 - Với các ca tóm tắt thật: chạy Ollama kèm `OLLAMA_ORIGINS="*"`, đã có ít nhất một model.
 - Muốn đặt lại quyền micro: bấm biểu tượng ổ khoá trên thanh địa chỉ › Quyền › Đặt lại.
 - Với các ca tự phát hiện theo lịch: bật Google Calendar trong Cài đặt › Lịch (Onboarding mới không kết nối lịch). Giờ demo cố định 13:45, cuộc họp gần nhất là "Phỏng vấn Frontend – Lan Anh" lúc 14:00.
@@ -595,9 +595,9 @@ Cắm hoặc rút micro trong lúc đang ghi đã có ở GA-20 và GA-25.
 | AI-06 | P1 | Lưu và dùng | Như AI-01, LM Studio đã kết nối | Bấm Lưu | Thông báo "Đang dùng LM Studio.", tóm tắt lần sau ghi LM Studio | |
 | AI-07 | P2 | Nhớ cấu hình theo nhà cung cấp | Đổi địa chỉ LM Studio sang cổng khác, Lưu | Chuyển sang Ollama, Lưu, rồi chọn lại LM Studio | Địa chỉ LM Studio vẫn là cổng đã đổi, không lẫn với Ollama | |
 | AI-08 | P1 | Model trên mạng khi Chỉ trên máy bật | Chỉ trên máy bật | Bấm thẻ OpenAI, chọn Huỷ. Bấm lại, chọn "Tắt và chọn" | Lần 1: không đổi gì, vẫn khoá. Lần 2: công tắc Chỉ trên máy tắt, thẻ OpenAI được chọn | |
-| AI-09 | P2 | Model trên mạng là mô phỏng | Chỉ trên máy tắt, đã chọn OpenAI, nhập key | Bấm Thử kết nối, rồi Lưu | Thông báo "OpenAI: đã lưu key, kết nối là mô phỏng.", nhãn Mô phỏng. Lưu báo "Đang dùng OpenAI (mô phỏng)." | |
+| AI-09 | P2 | Kết nối model trên mạng | Bản desktop, Chỉ trên máy tắt, đã chọn OpenAI, nhập key | Bấm Kết nối | Tiến trình chính gọi API thật của OpenAI. Thành công: báo "Đã kết nối OpenAI, tìm thấy N model.", ô model hiện danh sách model thật, chưa chọn sẵn model nào. Key sai: báo "Key không hợp lệ hoặc đã bị thu hồi.", ô model vẫn khoá | |
 | AI-10 | P2 | Thiếu API key | Như AI-09, ô key trống | Bấm Thử kết nối | Ô key báo lỗi và nhận focus, không gọi kết nối. Nút Hiện key đổi tên đọc thành Ẩn key khi bấm | |
-| AI-11 | P2 | whisper.cpp | whisper-server chạy ở cổng 8080 | Khối Chuyển giọng nói chọn whisper.cpp, bấm Thử kết nối | Không có ô sửa model, thay bằng dòng giải thích model do tham số `-m` quyết định. Thử kết nối gọi server thật | |
+| AI-11 | P2 | whisper.cpp | whisper-server chạy ở 127.0.0.1, cổng 17821 | Khối Chuyển giọng nói chọn whisper.cpp, bấm Kết nối | Không có ô sửa model, thay bằng dòng giải thích model do tham số `-m` quyết định. Kết nối gọi server thật | |
 | AI-12 | P3 | Ngôn ngữ chỉ ở một chỗ | Đang ở Model AI | Bấm Đổi cạnh dòng ngôn ngữ | Mở Cài đặt › Lời thoại. Model AI không có ô chọn ngôn ngữ riêng | |
 | AI-13 | P3 | Nâng cao tự mở khi đã chỉnh | Khối Tóm tắt | Sửa câu lệnh tóm tắt, Lưu, tải lại trang. Sau đó bấm Điền lại câu lệnh gốc rồi Lưu | Sau khi tải lại, khung Nâng cao tự mở và ghi "đã chỉnh". Điền lại hiện thông báo "Đã điền lại câu lệnh gốc. Bấm Lưu để áp dụng." | |
 | AI-14 | P3 | Cửa sổ hẹp | Thu cửa sổ dưới 1180px, rồi dưới 768px | Xem cả màn Model AI | Hai khối xếp dọc, nhãn thẻ và tên model dài xuống dòng, không chữ nào đè lên nhau, không cuộn ngang | |
