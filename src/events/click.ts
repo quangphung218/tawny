@@ -29,7 +29,7 @@ import { recoverSave, recovery } from '../recording/recovery';
 import { reviewModal, reviewSave } from '../recording/review';
 import { go, render, route } from '../router';
 import { aiKeyVisible, aiTest } from '../screens/ai';
-import { clearSample, restoreSample, sampleNotes } from '../screens/first-run';
+import { clearableSample, clearSample, dropSampleAudio, restoreSample } from '../screens/first-run';
 import {
   focusTLine, noteMenu, noteToMarkdown, redoModal, redoPicked, redoRefresh, sendChat, shareModal, templatePicker, transcriptSrt, transcriptTxt,
 } from '../screens/editor';
@@ -139,8 +139,10 @@ export function onClick(e) {
       break;
     }
     case 'sample-clear': {
-      const count = sampleNotes().length; if (!count) break;
-      confirmModal({ title: 'Xoá dữ liệu mẫu?', text: `Cú Nốt sẽ xoá ${count} ghi chú mẫu, kèm bản tóm tắt và việc cần làm của chúng.</p><p>Ghi chú bạn tự tạo vẫn giữ nguyên. Ngay sau khi xoá, bạn vẫn bấm Hoàn tác được.`, okLabel: 'Xoá dữ liệu mẫu', danger: true, onOk() {
+      // Ghi chú mẫu đang ghi hoặc đang xử lý không bị xoá nên không đếm
+      const list = clearableSample(); const count = list.length; if (!count) break;
+      const withAudio = list.filter(x => x.audio).length;
+      confirmModal({ title: 'Xoá dữ liệu mẫu?', text: `Cú Nốt sẽ xoá ${count} ghi chú mẫu, kèm bản tóm tắt và việc cần làm của chúng.</p>${withAudio ? `<p>${withAudio} ghi chú mẫu có bản ghi âm của bạn. Bản ghi sẽ bị xoá cùng ghi chú.</p>` : ''}<p>Ghi chú bạn tự tạo vẫn giữ nguyên. Ngay sau khi xoá, bạn vẫn bấm Hoàn tác được.`, okLabel: 'Xoá dữ liệu mẫu', danger: true, onOk() {
         let removed;
         try { removed = clearSample(); save(); } catch (e) {
           // Xoá dở thì đưa phần đã bỏ về lại; dải vẫn còn nên focus ở lại nút Xoá dữ liệu mẫu
@@ -150,7 +152,8 @@ export function onClick(e) {
           return;
         }
         render(); focusHeroRec();
-        toast(`Đã xoá ${removed.length} ghi chú mẫu.`, 'success', 4000, () => { restoreSample(removed); save(); render(); });
+        // File ghi âm chỉ bị xoá khi hết thời gian hoàn tác
+        toast(`Đã xoá ${removed.length} ghi chú mẫu.`, 'success', 4000, () => { restoreSample(removed); save(); render(); const b = $('[data-action="sample-clear"]'); if (b) b.focus(); }, () => dropSampleAudio(removed));
       } });
       // Hộp xoá: focus vào Huỷ (nút đầu của chân hộp) thay vì nút xác nhận
       { const c = $('#modal-root .modal-foot [data-action="close-modal"]'); if (c) c.focus(); }

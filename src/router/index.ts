@@ -7,7 +7,7 @@ import { save } from '../data/save';
 import { detectCheck, renderDetect } from '../detect';
 import { recStart } from '../recording/capture';
 import { renderAI } from '../screens/ai';
-import { announceFirstRun, firstRunStep } from '../screens/first-run';
+import { announceFirstRun, firstRunStep, markCelebrated } from '../screens/first-run';
 import { createNote, fillAudio, renderEditor } from '../screens/editor';
 import { renderHome } from '../screens/home';
 import { renderNotes } from '../screens/notes';
@@ -80,6 +80,8 @@ export function afterRender(r, { entered = true, moved = true } = {}) {
     for (const el of [$('#transcript-body'), $('#chat-log')]) if (el && !el._pinned) { el._pinned = true; el.scrollTop = el.scrollHeight; }
     fillAudio();
   }
+  // Thẻ chúc mừng vừa hiện: ghi celebrated sau khi vẽ (hàm vẽ màn không ghi state)
+  if ($('#view .start-done')) markCelebrated();
   if (r.name === 'tasks' && entered) { firstRunStep('tasks'); announceFirstRun(); }
   if (r.name === 'recordings') fillListAudio();
   if (r.name === 'settings') { refreshPermUI(); fillStorage(); fillPermPanel(); }

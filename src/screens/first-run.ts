@@ -4,6 +4,7 @@ import { rec, state } from '../core/state';
 import { makeNotes } from '../data/sample';
 import { save } from '../data/save';
 import type { Note } from '../data/types';
+import { proc } from '../processing';
 import { dropAudio } from '../recording/files';
 import { mascot } from '../shell/widgets';
 
@@ -21,13 +22,24 @@ let sampleIds: Set<string> | null = null;
 export function isSampleNote(id: string) { if (!sampleIds) sampleIds = new Set(makeNotes().map(n => n.id)); return sampleIds.has(id); }
 export function sampleNotes() { return state.notes.filter(n => isSampleNote(n.id)); }
 
-/** Xoá mọi ghi chú mẫu. Trả về bản sao kèm vị trí cũ để hoàn tác bằng restoreSample(). */
+// Ghi chú đang ghi hoặc đang xử lý nền: xoá giữa chừng thì lần ghi/xử lý ghi vào ghi chú không còn
+const busy = (id: string) => (rec.active && rec.noteId === id) || proc.noteId === id;
+/** Ghi chú mẫu xoá được ngay lúc này (bỏ ghi chú mẫu đang ghi hoặc đang xử lý). */
+export function clearableSample() { return sampleNotes().filter(n => !busy(n.id)); }
+/** Xoá các ghi chú mẫu xoá được. Trả về bản sao (giữ audio) kèm vị trí cũ để hoàn tác bằng restoreSample().
+    File ghi âm chưa bị xoá: gọi dropSampleAudio() khi hết thời gian hoàn tác. */
 export function clearSample(): { index: number; note: Note }[] {
-  const removed = state.notes.map((note, index) => ({ index, note })).filter(x => isSampleNote(x.note.id));
-  // File ghi âm bị xoá khỏi trình duyệt luôn nên bản sao không giữ audio, tránh trỏ vào file không còn
-  removed.forEach(x => dropAudio(x.note));
-  state.notes = state.notes.filter(n => !isSampleNote(n.id));
-  return removed.map(x => ({ index: x.index, note: JSON.parse(JSON.stringify(x.note)) }));
+  const removed = state.notes.map((note, index) => ({ index, note })).filter(x => isSampleNote(x.note.id) && !busy(x.note.id));
+  // Sao chép trước khi bỏ khỏi state: sao chép lỗi thì state chưa đổi
+  const copies = removed.map(x => ({ index: x.index, note: JSON.parse(JSON.stringify(x.note)) as Note }));
+  const gone = new Set(removed.map(x => x.note.id));
+  state.notes = state.notes.filter(n => !gone.has(n.id));
+  return copies;
+}
+/** Hết thời gian hoàn tác: xoá file ghi âm của những ghi chú mẫu chưa được đưa về. */
+export function dropSampleAudio(removed: { index: number; note: Note }[]) {
+  const ids = new Set(state.notes.map(n => n.id));
+  removed.forEach(x => { if (!ids.has(x.note.id)) dropAudio(x.note); });
 }
 /** Đưa ghi chú mẫu về đúng chỗ cũ (theo thứ tự tăng dần của vị trí, nên chèn lần lượt là khớp). */
 export function restoreSample(removed: { index: number; note: Note }[]) {
@@ -65,6 +77,11 @@ export function announceFirstRun(msg = '') { const m = withFirstRun(msg); if (m)
 
 // Bản firstRun đã ghi celebrated trong lần mở app này. load() tạo object mới nên từ lần mở sau thẻ không hiện nữa.
 const celebratedNow = new WeakSet<object>();
+/** Gọi sau khi vẽ thẻ chúc mừng (router afterRender): ghi celebrated để từ lần mở app sau thẻ không hiện. Vẽ thẻ không ghi state. */
+export function markCelebrated() {
+  const fr = state.settings.firstRun; if (!fr || fr.celebrated) return;
+  fr.celebrated = true; celebratedNow.add(fr); save();
+}
 
 export function sampleBanner() {
   const n = sampleNotes().length;
@@ -75,7 +92,6 @@ export function firstRunCard() {
   const fr = state.settings.firstRun; if (!fr || fr.dismissed) return '';
   const d = firstRunDone(); const count = STEPS.filter(s => d[s]).length;
   if (count === 3 && fr.celebrated && !celebratedNow.has(fr)) return '';
-  if (count === 3 && !fr.celebrated) { fr.celebrated = true; celebratedNow.add(fr); save(); }
   if (count === 3) return `<section class="card card-mint start-card" aria-labelledby="start-title"><div class="start-done">${mascot('done')}<div class="od-stack" style="--od-gap:4px"><span class="eyebrow">Đã xong 3/3 bước</span><h2 id="start-title">Bạn đã sẵn sàng!</h2><p>Từ giờ, vào họp chỉ cần bấm Ghi âm ngay. Cú Nốt lo phần ghi chú và việc cần làm.</p></div><button type="button" class="btn" data-action="first-run-dismiss">${icon('check')}Đóng hướng dẫn</button></div></section>`;
   // Bước tiếp theo: bước chưa xong có số nhỏ nhất mà làm được (bước 2 cần bước 1)
   const next = STEPS.find(s => !d[s] && (s !== 'summary' || d.record));
