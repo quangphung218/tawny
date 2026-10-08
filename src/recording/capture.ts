@@ -13,6 +13,7 @@ import { syncInert } from '../overlays/focus';
 import { closeModal, confirmModal, openModal } from '../overlays/modal';
 import { autoProcess } from '../processing';
 import { render } from '../router';
+import { announceFirstRun, firstRunStep } from '../screens/first-run';
 import { askPersist } from '../screens/settings';
 import { mascot } from '../shell/widgets';
 import { resolveSpeech } from '../transcript/pack';
@@ -191,12 +192,17 @@ export function recStop(opts: Record<string, any> = {}) {
   const n = noteById(rec.noteId); const seconds = rec.seconds; const mode = rec.mode;
   clearInterval(rec.timer); clearTimeout(rec.lineTimer); clearInterval(rec.silTimer); speechStop(); cancelAnimationFrame(media.raf);
   Object.assign(rec, { active: false, paused: false, noteId: null, seconds: 0, lineIdx: 0, mode: null, silenceAsked: false });
-  const finish = () => {
-    if (n) { n.duration = (n.duration || 0) + Math.max(1, Math.round(seconds / 60)); save(); }
-    render();
+  const next = () => {
     if (n && mode === 'real' && n.audio) { if (opts.silentReview) return; if (state.settings.autoEnhance) autoProcess(n); else reviewModal(n); return; }
     if (n && (n.raw.trim() || n.transcript.length) && state.settings.autoEnhance) enhance(n.id);
     else if (mode !== 'real') toast('Đã dừng ghi.', 'info');
+  };
+  const finish = () => {
+    if (n) { n.duration = (n.duration || 0) + Math.max(1, Math.round(seconds / 60)); save(); }
+    if (n && (n.audio || n.transcript.length)) firstRunStep('record', n.id);
+    render(); next();
+    // Xử lý nền (procStart) đã ghép câu tiến độ vào câu của nó; còn lại thì đọc riêng
+    announceFirstRun();
   };
   if (mode === 'real' && media.recorder && media.recorder.state !== 'inactive') {
     const recorder = media.recorder;

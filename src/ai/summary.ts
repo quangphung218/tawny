@@ -8,6 +8,7 @@ import { save } from '../data/save';
 import { closeModal, openModal } from '../overlays/modal';
 import { procEnd, procSet, procStart } from '../processing';
 import { go, render, route } from '../router';
+import { announceFirstRun, firstRunStep } from '../screens/first-run';
 import { mascot } from '../shell/widgets';
 import { attachTimes, lineTime, parseTimePrefix } from '../transcript/times';
 import { llmChat } from './llm';
@@ -28,7 +29,7 @@ export function enhance(noteId, opts: Record<string, any> = {}) {
   setTimeout(() => {
     { const seed = n.enhancedSeed || buildEnhanced(n); const e = JSON.parse(JSON.stringify(seed)); if (!(n.versions && n.versions.length) && !n.enhanced) { n.enhanced = e; versionsOf(n); } else pushVersion(n, e, { provider: aiCfg().llm.provider, model: aiCfg().llm.model, seconds: 3, sample: true }); }
     if (prevEnhanced && prevEnhanced.actions) { n.enhanced.actions.forEach(a => { const old = prevEnhanced.actions.find(o => o.text === a.text); if (old) a.done = old.done; }); }
-    n.enhanced.generated = true; save();
+    n.enhanced.generated = true; save(); firstRunStep('summary', n.id); announceFirstRun();
     const m = !opts.bg && $('.modal'); if (m) { $$('.process-step').forEach(x => { x.classList.add('is-done'); x.classList.remove('is-active'); }); const t = $('#process-title'); if (t) t.textContent = 'Xong rồi!'; const mc = $('.modal .mascot'); if (mc) { mc.classList.remove('mascot--processing'); mc.classList.add('mascot--done'); } }
     setTimeout(() => { if (opts.bg) { procEnd(); ui.noteTab = 'enhanced'; render(); } else { closeModal(); ui.noteTab = 'enhanced'; if (route().name !== 'note' || route().arg.split('?')[0] !== n.id) go('note/' + n.id); else render(); } toast(`Đã tóm tắt “${esc(n.title)}”: gom được ${n.enhanced.actions.length} việc cần làm.`, 'success', 4000); }, 700);
   }, 200 + steps.length * 1000 + 300);
@@ -108,7 +109,7 @@ export async function enhanceReal(n, use, opts: Record<string, any> = {}) {
   const setC = (i, st) => { if (opts.bg) { if (st === 'active') procSet(steps[i] + '…'); return; } const el = $('#cs-' + i); if (!el) return; el.classList.toggle('is-active', st === 'active'); if (st === 'done') { el.classList.remove('is-active'); el.classList.add('is-done'); } };
   try {
     const r = await runSummary(n, use, { signal: ctrl.signal, onProgress: setP, onChunk: setC });
-    pushVersion(n, r.e, r.meta); save(); done = true; if (opts.bg) procEnd(); else closeModal(true);
+    pushVersion(n, r.e, r.meta); save(); firstRunStep('summary', n.id); announceFirstRun(); done = true; if (opts.bg) procEnd(); else closeModal(true);
     ui.noteTab = 'enhanced'; if (opts.bg || (route().name === 'note' && route().arg.split('?')[0] === n.id)) render(); else go('note/' + n.id);
     toast(`${label} đã tóm tắt xong${r.multi ? ` (${r.chunks} phần)` : ''}, gom được ${r.e.actions.length} việc cần làm. Đã lưu thành phiên bản mới.`, 'success', 5000);
   } catch (err) {
