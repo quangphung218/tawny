@@ -5,7 +5,7 @@ import { morph } from '../core/morph';
 import { rec, ui } from '../core/state';
 import { detectSim } from '../detect';
 import { resolvedTheme, toggleTheme } from '../core/theme';
-import { openActions, personName, sortedNotes } from '../data/query';
+import { noteSearchText, openActions, sortedNotes } from '../data/query';
 import { recStop } from '../recording/capture';
 import { recNow } from '../recording/live';
 import { go } from '../router';
@@ -21,7 +21,7 @@ import { closeModal } from './modal';
 export const pal = { q: '', idx: 0, items: [], focus: null };
 export function paletteItems(q: string) {
   const ql = q.trim().toLowerCase(); const dark = resolvedTheme() === 'dark';
-  const notes = sortedNotes().filter(n => !ql || [n.title, n.tags.join(' '), n.attendees.map(personName).join(' '), n.raw].join(' ').toLowerCase().includes(ql)).slice(0, ql ? 6 : 4)
+  const notes = sortedNotes().filter(n => !ql || noteSearchText(n).includes(ql)).slice(0, ql ? 6 : 4)
     .map(n => ({ group: 'Ghi chú', icon: n.calendar ? 'calendar' : 'notes', title: n.title, sub: `${fmtDate(n.date)}${n.start ? ' · ' + n.start : ''} · ${n.attendees.length} người`, run: () => go('note/' + n.id) }));
   const tasks = openActions().filter(x => !ql || (x.action.text + ' ' + x.note.title).toLowerCase().includes(ql)).slice(0, ql ? 5 : 3)
     .map(x => ({ group: 'Việc cần làm', icon: 'tasks', title: x.action.text, sub: x.note.title, run: () => { ui.noteTab = 'enhanced'; go('note/' + x.note.id); } }));
