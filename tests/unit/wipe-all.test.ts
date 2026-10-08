@@ -6,7 +6,7 @@ import { fresh, STORE_KEY } from '../../src/data/store';
 import { onClick, wipeAll } from '../../src/events/click';
 import { closeModal } from '../../src/overlays/modal';
 import { aiCfg } from '../../src/config/ai';
-import { getKey, resetSecretsForTest, setKey } from '../../src/platform/secrets';
+import { hasKey, resetSecretsForTest, setKey } from '../../src/platform/secrets';
 import { media, PENDING_KEY } from '../../src/recording/capture';
 import { audioURLs } from '../../src/recording/files';
 import { render } from '../../src/router';
@@ -83,18 +83,18 @@ describe('desktop: Xoá toàn bộ dữ liệu', () => {
     const chain = new Map<string, string>();
     const secrets = {
       available: vi.fn(() => true),
-      get: vi.fn((id: string) => chain.get(id) || ''),
+      has: vi.fn((id: string) => ({ has: chain.has(id), hint: '' })),
       set: vi.fn((id: string, v: string) => { chain.set(id, v); return true; }),
       delete: vi.fn((id: string) => { chain.delete(id); }),
     };
     (window as any).cuNot.secrets = secrets; resetSecretsForTest();
     setKey(aiCfg().profiles, 'openai', 'sk-openai'); setKey(aiCfg().profiles, 'anthropic', 'sk-ant');
-    expect(getKey(aiCfg().profiles, 'openai')).toBe('sk-openai');
+    expect(hasKey(aiCfg().profiles, 'openai')).toBe(true);
     wipeAll();
     expect(secrets.delete).toHaveBeenCalledWith('openai');
     expect(secrets.delete).toHaveBeenCalledWith('anthropic');
-    expect(getKey(aiCfg().profiles, 'openai')).toBe('');
-    expect(getKey(aiCfg().profiles, 'anthropic')).toBe('');
+    expect(hasKey(aiCfg().profiles, 'openai')).toBe(false);
+    expect(hasKey(aiCfg().profiles, 'anthropic')).toBe(false);
     expect(chain.size).toBe(0);
   });
 
