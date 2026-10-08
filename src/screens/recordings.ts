@@ -1,3 +1,4 @@
+import { isDesktop } from '../config/platform';
 import { recCfg } from '../config/recording';
 import { $$, esc, icon } from '../core/dom';
 import { fmtBytes, fmtDate, fmtTimer } from '../core/format';
@@ -12,7 +13,7 @@ export function renderRecordings() {
   const list = sortedNotes().filter(n => n.audio);
   const total = list.reduce((s, n) => s + n.audio.size, 0);
   return `<section class="screen" aria-labelledby="rec-title">
-    <div class="screen-head"><div class="od-stack"><span class="eyebrow">${list.length} file · ${fmtBytes(total)}</span><h1 id="rec-title">Ghi âm</h1><p class="muted">Lưu trong trình duyệt trên máy này. Tải về những file quan trọng.</p></div>${list.length ? `<div class="od-cluster" style="--od-gap:8px"><button class="btn" data-action="import-audio">${icon('upload')}Tải file lên<span class="sr-only"> (.mp3, .m4a, .wav, .webm, .ogg)</span></button><button class="btn btn-primary" data-action="new-rec">${icon('mic')}Ghi âm mới</button></div>` : ''}</div>
+    <div class="screen-head"><div class="od-stack"><span class="eyebrow">${list.length} file · ${fmtBytes(total)}</span><h1 id="rec-title">Ghi âm</h1><p class="muted">${isDesktop() ? 'Lưu trên máy này' : 'Lưu trong trình duyệt trên máy này'}. Tải về những file quan trọng.</p></div>${list.length ? `<div class="od-cluster" style="--od-gap:8px"><button class="btn" data-action="import-audio">${icon('upload')}Tải file lên<span class="sr-only"> (.mp3, .m4a, .wav, .webm, .ogg)</span></button><button class="btn btn-primary" data-action="new-rec">${icon('mic')}Ghi âm mới</button></div>` : ''}</div>
     ${recCfg().keepDays ? `<p class="small muted rec-policy">${icon('clock', 'icon icon-sm')}File tự xoá sau ${recCfg().keepDays} ngày. <a href="#/settings#privacy">Đổi trong Cài đặt</a></p>` : ''}
     ${list.length ? `<ul class="rec-list stagger">${list.map(n => `<li class="card rec-item" aria-labelledby="rec-t-${n.id}">
         <div class="od-row-top" style="--od-gap:12px"><span class="row-icon" style="background:${(folderOf(n.folder) || {} as any).color || '#EAE5F1'}" aria-hidden="true">${icon('mic', 'icon icon-sm')}</span>
