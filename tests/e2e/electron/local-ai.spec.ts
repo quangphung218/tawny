@@ -61,8 +61,9 @@ test.beforeAll(async () => {
   await run.app.evaluate(({ net }) => {
     const real = net.fetch.bind(net); const hosts: string[] = []; (globalThis as any).__blockedHosts = hosts;
     net.fetch = ((url: string, init?: RequestInit) => {
-      const host = new URL(String(url)).hostname;
-      if (host === '127.0.0.1' || host === 'localhost') return real(url, init);
+      // Trang của app cũng tải qua net.fetch (file:), chỉ chặn http(s) ra ngoài máy
+      const u = new URL(String(url)); const host = u.hostname;
+      if (!/^https?:$/.test(u.protocol) || host === '127.0.0.1' || host === 'localhost') return real(url, init);
       hosts.push(host);
       return Promise.reject(new TypeError('net::ERR_INTERNET_DISCONNECTED'));
     }) as typeof net.fetch;
