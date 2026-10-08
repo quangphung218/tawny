@@ -1,5 +1,5 @@
 import { execSync, spawn, type ChildProcess } from 'node:child_process';
-import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { _electron as electron, expect, test, type ElectronApplication, type Locator, type Page } from '@playwright/test';
@@ -25,6 +25,20 @@ const RMS_PASS = 0.01;
 type Verdict = 'Đạt' | 'Không đạt' | 'Chưa thử';
 interface StepResult { result: Verdict; measure: string; reason: string; shots: string[] }
 const results: Record<string, StepResult> = {};
+
+/** Chữ toast của src/recording/capture.ts trên desktop */
+const B_STARTED = 'Đã bắt đầu ghi micro và âm thanh của máy';
+const B_FAILED = ['Không thu được âm thanh của máy', 'Không trộn được âm thanh của máy'];
+/** Chấm bước (b) chỉ qua toast: 'Đạt' khi có toast bắt đầu ghi kèm âm thanh của máy và không có toast thất bại.
+    Toast gợi ý 'Cú Nốt thu thêm âm thanh của máy (Zoom, Meet…).' hiện trước khi thu nên không tính.
+    Ví dụ: ['Cú Nốt thu thêm âm thanh của máy (Zoom, Meet…).', 'Không thu được âm thanh của máy. Mình chỉ ghi từ micro.']
+    → 'Không đạt' (có toast thất bại, không có toast bắt đầu ghi kèm âm thanh của máy). */
+function judgeB(toasts: string[]): { result: Verdict; reason: string } {
+  const failed = toasts.filter(t => B_FAILED.some(f => t.includes(f)));
+  if (failed.length) return { result: 'Không đạt', reason: `Có toast thất bại: ${failed.map(t => `"${t}"`).join(', ')}` };
+  if (!toasts.some(t => t.includes(B_STARTED))) return { result: 'Không đạt', reason: `Không thấy toast "${B_STARTED}."` };
+  return { result: 'Đạt', reason: '' };
+}
 const env: Record<string, string> = {};
 
 let app: ElectronApplication;
@@ -42,20 +56,30 @@ function speak(times = 1) {
 }
 function hush() { say?.removeAllListeners('exit'); say?.kill(); say = undefined; }
 
-/** Chạy một bước có giới hạn 60 giây; lỗi thì ghi 'Không đạt' kèm thông báo lỗi, không ném tiếp */
-async function step(key: string, fn: (r: StepResult) => Promise<void>) {
+/** Ném lỗi khi bước đã hết giờ, để phần còn lại của bước không chạy ngầm song song với bước sau */
+function alive(signal: AbortSignal) { if (signal.aborted) throw new Error('Bước đã hết giờ, dừng sớm'); }
+/** Chờ `ms` theo từng nhịp 250 ms, dừng ngay khi bước hết giờ */
+async function wait(ms: number, signal: AbortSignal) {
+  for (const end = Date.now() + ms; Date.now() < end;) { alive(signal); await page.waitForTimeout(Math.min(250, end - Date.now())); }
+  alive(signal);
+}
+
+/** Chạy một bước có giới hạn 60 giây; lỗi thì ghi 'Không đạt' kèm thông báo lỗi, không ném tiếp.
+    Hết giờ thì bật cờ huỷ: các chỗ chờ dài trong bước kiểm cờ qua alive()/wait() và dừng sớm. */
+async function step(key: string, fn: (r: StepResult, signal: AbortSignal) => Promise<void>) {
   const r: StepResult = { result: 'Không đạt', measure: '', reason: '', shots: [] };
   results[key] = r;
+  const ac = new AbortController();
   let timer: NodeJS.Timeout | undefined;
   try {
-    await Promise.race([fn(r), new Promise((_, rej) => { timer = setTimeout(() => rej(new Error(`Hết ${STEP_MS / 1000} giây`)), STEP_MS); })]);
+    await Promise.race([fn(r, ac.signal), new Promise((_, rej) => { timer = setTimeout(() => { ac.abort(); rej(new Error(`Hết ${STEP_MS / 1000} giây`)); }, STEP_MS); })]);
   } catch (e) {
     r.result = 'Không đạt';
     // Lỗi của expect có mã màu ANSI và dòng đầu chỉ là tên matcher: bỏ màu, giữ thêm dòng Locator
     const msg = (e as Error).message.replace(/\x1b\[[0-9;]*m/g, '').split('\n').map(l => l.trim()).filter(Boolean);
     r.reason = [r.reason, msg[0], msg.find(l => l.startsWith('Locator:'))].filter(Boolean).join('; ');
   } finally {
-    clearTimeout(timer); hush();
+    clearTimeout(timer); ac.abort(); hush();
     await page.evaluate(() => document.querySelectorAll('.p4-evidence-box').forEach(b => b.remove())).catch(() => {});
   }
 }
@@ -136,15 +160,37 @@ const STEPS: [string, string][] = [
   ['c', '(c) Tóm tắt bằng Ollama thật'],
 ];
 const cell = (s: string) => s.replace(/\|/g, '\\|').replace(/\n/g, ' ');
-/** Viết lại docs/p4-evidence/README.md từ kết quả lần chạy này */
+const NOTES_TITLE = '### Nhận xét (viết tay, spec giữ lại khi chạy lại)';
+/** Ảnh của spec: [file, nội dung, chữ cũ (trước f1), chữ mới] */
+const SHOTS: [string, string, string, string][] = [
+  ['d1-badge-am-thanh-cua-may.png', 'badge hàng "Âm thanh của máy" ở Cài đặt › Quyền của app', '"Hỏi mỗi lần ghi"', '"Thu khi chọn nguồn này"'],
+  ['d2-toast-bat-dau-ghi.png', 'thông báo khi bắt đầu ghi', '"Đã bắt đầu ghi micro và âm thanh tab."', '"Đã bắt đầu ghi micro và âm thanh của máy."'],
+  ['d3-loi-thoai-whisper.png', 'đoạn lời thoại đầu tiên từ whisper thật', '—', '—'],
+  ['d4-tom-tat-ollama.png', 'mục Tổng quan do Ollama thật tạo', '—', '—'],
+];
+/** Khối nhận xét viết tay của README cũ (từ dòng '### Nhận xét' tới trước '## Ảnh'), tiêu đề đổi thành NOTES_TITLE; không có thì rỗng */
+function oldNotes(): string {
+  const file = path.join(OUT, 'README.md');
+  if (!existsSync(file)) return '';
+  const lines = readFileSync(file, 'utf8').split('\n');
+  const from = lines.findIndex(l => l.startsWith('### Nhận xét'));
+  if (from < 0) return '';
+  const to = lines.findIndex((l, i) => i > from && l.startsWith('## Ảnh'));
+  const block = lines.slice(from, to < 0 ? undefined : to);
+  block[0] = NOTES_TITLE;
+  return block.join('\n').trimEnd();
+}
+/** Viết lại docs/p4-evidence/README.md từ kết quả lần chạy này, giữ khối nhận xét viết tay */
 function report() {
   const rows = STEPS.map(([k, name]) => {
     const r = results[k] || { result: 'Chưa thử', measure: '', reason: 'Lần chạy dừng trước bước này', shots: [] };
     return `| ${name} | ${r.result} | ${cell(r.measure) || '—'} | ${cell(r.reason) || '—'} | ${r.shots.map(f => `[\`${f}\`](${f})`).join('<br>') || '—'} |`;
   });
+  const notes = oldNotes();
+  const shots = SHOTS.map(([f, what, before, after]) => `| ${existsSync(path.join(OUT, f)) ? `[\`${f}\`](${f})` : 'chưa có (bước chưa chạy tới)'} | ${what} | ${before} | ${after} |`);
   writeFileSync(path.join(OUT, 'README.md'), `# Thử trên máy thật P4: âm thanh của máy, whisper và Ollama
 
-Kết quả chạy \`tests/e2e/evidence/p4-machine.spec.ts\` trên máy thật, không dùng micro giả, whisper giả hay Ollama giả. File này do spec tự viết lại sau mỗi lần chạy; số đo thô nằm trong [\`results.json\`](results.json).
+Kết quả chạy \`tests/e2e/evidence/p4-machine.spec.ts\` trên máy thật, không dùng micro giả, whisper giả hay Ollama giả. File này do spec tự viết lại sau mỗi lần chạy, giữ nguyên khối nhận xét viết tay; số đo thô nằm trong [\`results.json\`](results.json).
 
 ## Môi trường
 
@@ -164,15 +210,12 @@ Kết quả chạy \`tests/e2e/evidence/p4-machine.spec.ts\` trên máy thật, 
 ${rows.join('\n')}
 
 Mỗi bước giới hạn 60 giây. Bước lỗi, hết giờ hoặc bị quyền macOS chặn thì ghi Không đạt kèm lý do rồi đi tiếp, không thử lại.
-
+${notes ? `\n${notes}\n` : ''}
 ## Ảnh (khung đỏ là phần cần nhìn)
 
-| Ảnh | Chữ cũ (trước f1) | Chữ mới |
-| --- | --- | --- |
-| \`d1-badge-am-thanh-cua-may.png\`: badge hàng "Âm thanh của máy" ở Cài đặt › Quyền của app | "Hỏi mỗi lần ghi" | "Thu khi chọn nguồn này" |
-| \`d2-toast-bat-dau-ghi.png\`: thông báo khi bắt đầu ghi | "Đã bắt đầu ghi micro và âm thanh tab." | "Đã bắt đầu ghi micro và âm thanh của máy." |
-| \`d3-loi-thoai-whisper.png\`: đoạn lời thoại đầu tiên từ whisper thật | — | — |
-| \`d4-tom-tat-ollama.png\`: mục Tổng quan do Ollama thật tạo | — | — |
+| Ảnh | Nội dung | Chữ cũ (trước f1) | Chữ mới |
+| --- | --- | --- | --- |
+${shots.join('\n')}
 
 Ảnh chỉ có khi bước tương ứng chạy tới chỗ chụp.
 
@@ -230,7 +273,7 @@ test('(a) âm thanh của máy: getDisplayMedia có audio track, RMS vượt ng�
 
 test('(b) ghi qua giao diện: Micro và âm thanh của máy, 15 giây có say, Dừng thì có file ghi âm', async () => {
   test.setTimeout(STEP_MS * 2 + 30_000);
-  await step('b', async r => {
+  await step('b', async (r, signal) => {
     await go('#/settings');
     await page.locator('#source-select-cb').click();
     await page.locator('.sel-pop[role="listbox"]').getByRole('option', { name: 'Micro và âm thanh của máy' }).click();
@@ -248,25 +291,44 @@ test('(b) ghi qua giao diện: Micro và âm thanh của máy, 15 giây có say,
     const stopBtn = page.locator('[data-action="rec-stop"]').first();
     const title = page.locator('#modal-root #modal-title');
     await expect(stopBtn.or(title)).toBeVisible({ timeout: 30_000 });
+    alive(signal);
     if (await title.isVisible() && (await title.innerText()) === 'Cho phép Cú Nốt dùng micro') await page.locator('[data-action="perm-continue"]').click();
     await expect(stopBtn.or(title)).toBeVisible({ timeout: 30_000 });
+    alive(signal);
     if (await title.isVisible() && (await title.innerText()) === 'Kiểm tra trước khi ghi') await passPrecheck(page);
     else if (await title.isVisible()) throw new Error(`Hộp "${await title.innerText()}" thay vì bắt đầu ghi`);
     await expect(stopBtn).toBeVisible({ timeout: 15_000 });
     await expect(page.locator('.countdown')).toHaveCount(0);
+    alive(signal);
     speak(4);
+    // Toast bắt đầu ghi có thể hiện sau nút Dừng một chút: đợi rồi mới đọc
     const started = page.locator('#toast-root .toast', { hasText: 'Đã bắt đầu ghi' });
+    await started.first().waitFor({ timeout: 5000 }).catch(() => {});
     const toasts = (await page.locator('#toast-root .toast').allInnerTexts()).map(t => t.trim()).filter(Boolean);
     r.measure += `; toast: ${toasts.map(t => `"${t}"`).join(', ') || 'không thấy'}`;
-    if (await started.count()) await shoot(r, [started], 'd2-toast-bat-dau-ghi.png');
+    if (await started.count()) await shoot(r, [started.first()], 'd2-toast-bat-dau-ghi.png');
 
-    await page.waitForTimeout(15_000);
+    // media.analyser (src/recording/capture.ts) nhận cả micro lẫn âm thanh của máy; bản build không gắn media lên window nên thường không đọc được
+    const canMeasure = await page.evaluate(() => {
+      const an = (window as any).media?.analyser as AnalyserNode | undefined;
+      if (!an) return false;
+      const w = window as any; w.__p4rms = 0;
+      const buf = new Float32Array(an.fftSize);
+      w.__p4timer = setInterval(() => { an.getFloatTimeDomainData(buf); let s = 0; for (const v of buf) s += v * v; w.__p4rms = Math.max(w.__p4rms, Math.sqrt(s / buf.length)); }, 50);
+      return true;
+    });
+    await wait(15_000, signal);
+    const rms = canMeasure ? await page.evaluate(() => { const w = window as any; clearInterval(w.__p4timer); return w.__p4rms as number; }) : -1;
+    r.measure += rms >= 0 ? `; RMS lớn nhất của media.analyser (micro + âm thanh của máy): ${rms.toFixed(4)} (ngưỡng ${RMS_PASS})` : '; chưa đo tiếng trong file, chỉ kiểm qua toast';
+    alive(signal);
     await stopBtn.click();
-    await expect.poll(async () => (await noteOf(page, noteId))?.audio?.size || 0, { timeout: 15_000 }).toBeGreaterThan(0);
+    await expect.poll(async () => { alive(signal); return (await noteOf(page, noteId))?.audio?.size || 0; }, { timeout: 15_000 }).toBeGreaterThan(0);
     const n = await noteOf(page, noteId);
     r.measure += `; audio: ${n.audio.size} byte, ${n.audio.mime}`;
-    r.result = /âm thanh của máy/.test(toasts.join(' ')) ? 'Đạt' : 'Không đạt';
-    if (r.result !== 'Đạt') r.reason = 'Có file ghi âm nhưng toast không báo thu được âm thanh của máy';
+    const v = judgeB(toasts);
+    r.result = v.result; r.reason = v.reason;
+    if (r.result === 'Đạt' && rms >= 0 && rms <= RMS_PASS) { r.result = 'Không đạt'; r.reason = 'Toast báo thu được âm thanh của máy nhưng RMS không vượt ngưỡng khi phát say'; }
+    else if (r.result === 'Đạt' && rms < 0) r.reason = 'Đạt theo toast; chưa xác nhận có tiếng từ loa trong file';
   });
 
   await step('b-whisper', async r => {
