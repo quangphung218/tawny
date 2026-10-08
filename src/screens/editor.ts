@@ -1,5 +1,6 @@
 import { chatReal } from '../ai/chat';
 import { isLocalLLM, llmLabel, sttLabel } from '../ai/providers';
+import { needLLMModel } from '../ai/summary';
 import { chatAnswer } from '../ai/sample';
 import { verMeta, versionData, versionsOf } from '../ai/versions';
 import { aiCfg, LLM_PROVIDERS } from '../config/ai';
@@ -124,7 +125,9 @@ function timeBtn(n, e, key, i) {
   return `<button class="t-seek t-seek-xs" data-action="seek-line" data-note="${n.id}" data-t="${t}" aria-label="${n.audio ? 'Nghe lại' : 'Xem lời thoại'} ở ${fmtTimer(t)}">${icon(n.audio ? 'play' : 'clock', 'icon icon-xs')}${fmtTimer(t)}</button>`;
 }
 export function sendChat(noteId, q) {
-  const n = noteById(noteId); if (!n || !q.trim()) return; n.chat = n.chat || [];
+  const n = noteById(noteId); if (!n || !q.trim()) return;
+  if (needLLMModel()) return;
+  n.chat = n.chat || [];
   n.chat.push({ role: 'me', text: q.trim() }); save();
   const log = $('#chat-log'); if (!log) return;
   log.insertAdjacentHTML('beforeend', `<div class="bubble bubble-me">${esc(q.trim())}</div><div class="bubble bubble-ai" id="chat-typing"><span class="t-typing" aria-label="Đang trả lời"><i></i><i></i><i></i></span></div>`); log.scrollTop = log.scrollHeight;

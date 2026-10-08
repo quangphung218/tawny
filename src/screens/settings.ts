@@ -146,7 +146,7 @@ export async function fillStorage() {
 export function enforceLocal() {
   const ai = aiCfg(); let moved = false;
   if (isCloud('stt', ai.stt.provider)) { ai.stt.provider = 'browser'; ai.stt.model = 'Mặc định'; ai.stt.endpoint = ''; moved = true; }
-  if (isCloud('llm', ai.llm.provider)) { ai.llm.provider = 'ollama'; ai.llm.model = 'llama3.1:8b'; ai.llm.endpoint = 'http://localhost:11434'; moved = true; }
+  if (isCloud('llm', ai.llm.provider)) { ai.llm.provider = 'ollama'; ai.llm.model = ''; ai.llm.endpoint = 'http://localhost:11434'; moved = true; }
   if (moved) { save(); toast('Đã chuyển sang model chạy trên máy.', 'info', 3000); }
 }
 export async function askPersist(silent) {

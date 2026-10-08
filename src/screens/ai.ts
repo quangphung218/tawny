@@ -1,4 +1,4 @@
-import { isLocalLLM, llmLabel, profileOf, provList, provOf, pullHint, corsHelp, sttLabel, testProvider } from '../ai/providers';
+import { applyConnect, isLocalLLM, llmLabel, profileOf, provList, provOf, pullHint, corsHelp, sttLabel, testProvider } from '../ai/providers';
 import { aiCfg, DEFAULT_PROMPT } from '../config/ai';
 import { bundledWhisper, isDefaultWhisper, isDesktop, whisperEndpoint } from '../config/platform';
 import { privCfg } from '../config/privacy';
@@ -116,8 +116,7 @@ export async function aiTest(btn) {
   keepProfile(p, prof); save();
   btn.classList.add('is-loading'); btn.setAttribute('aria-disabled', 'true');
   const r = await testProvider(slot, p, prof);
-  aiCfg().pstatus[p.id] = { ...r, at: Date.now() };
-  if (r.ok && Array.isArray(r.models) && r.models.length && !r.models.includes(prof.model)) aiCfg().profiles[p.id].model = r.models[0];
+  applyConnect(p, r, prof.model);
   save(); render();
-  toast(!r.ok ? 'Chưa kết nối được. Xem hướng dẫn ngay dưới ô địa chỉ.' : r.sim ? `${p.name}: đã lưu key, kết nối là mô phỏng.` : Array.isArray(r.models) ? `Đã kết nối ${p.name}, tìm thấy ${r.models.length} model.` : `Đã kết nối ${p.name}.`, r.ok ? (r.sim ? 'info' : 'success') : 'error', 3500);
+  toast(!r.ok ? 'Chưa kết nối được. Xem hướng dẫn ngay dưới ô địa chỉ.' : Array.isArray(r.models) ? `Đã kết nối ${p.name}, tìm thấy ${r.models.length} model.` : `Đã kết nối ${p.name}.`, r.ok ? 'success' : 'error', 3500);
 }
