@@ -1,3 +1,4 @@
+import { isDesktop } from '../config/platform';
 import { $, esc } from '../core/dom';
 import { state } from '../core/state';
 import { toast } from '../core/toast';
@@ -13,6 +14,7 @@ import { usesWhisper, whisperTranscribe } from './whisper';
 
 /* ---------- Tải file ghi âm có sẵn ---------- */
 let importTarget = null;
+export function importFailText() { return `Không lưu được file vào ${isDesktop() ? 'Cú Nốt' : 'trình duyệt'}, có thể bộ nhớ đã đầy.`; }
 export function pickAudioFile(noteId) {
   importTarget = noteId || null;
   let inp = $('#audio-import') as HTMLInputElement;
@@ -28,7 +30,7 @@ export async function importAudio(file) {
   const run = async () => {
     if (!n) { n = blankNote(file.name.replace(/\.[^.]+$/, '').slice(0, 80) || 'File tải lên'); state.notes.unshift(n); }
     dropAudio(n); const id = uid('a');
-    try { await AudioDB.put(id, file); } catch (e) { toast('Không lưu được file vào trình duyệt, có thể bộ nhớ đã đầy.', 'error', 4500); return; }
+    try { await AudioDB.put(id, file); } catch (e) { toast(importFailText(), 'error', 4500); return; }
     n.audio = { id, mime: file.type || 'audio/mpeg', size: file.size, duration, createdAt: Date.now(), imported: true, name: file.name };
     const step = duration ? Math.max(4, Math.floor(duration / GENERIC_SCRIPT.length)) : 20;
     n.marks = []; n.duration = Math.max(1, Math.round(duration / 60));
