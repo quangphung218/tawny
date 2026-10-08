@@ -97,6 +97,13 @@ export async function runSummary(n, use, { signal, onProgress = (_t: string) => 
     err.text = text; err.kept = multi ? parts.filter(Boolean).length : 0; err.chunks = chunks.length; throw err;
   }
 }
+/* Ghi kết quả tóm tắt vào pstatus như Thử kết nối, để thẻ Bắt đầu và màn Model AI biết model đang lỗi.
+   Thành công thì giữ danh sách models đã có để hộp Thử model khác vẫn đủ lựa chọn. */
+function markLLM(use, r: { ok: boolean; error?: string }) {
+  const ps = aiCfg().pstatus; const old = ps[use.provider];
+  ps[use.provider] = r.ok ? { ok: true, ...(old && Array.isArray(old.models) ? { models: old.models } : {}), at: Date.now() } : { ...r, at: Date.now() };
+}
+function useBase(use) { return (use.endpoint || (LLM_PROVIDERS.find(x => x.id === use.provider) || {} as any).endpoint || '').trim().replace(/\/+$/, ''); }
 export async function enhanceReal(n, use, opts: Record<string, any> = {}) {
   use = use || aiCfg().llm; const label = `${(LLM_PROVIDERS.find(x => x.id === use.provider) || {} as any).name} · ${use.model}`;
   const ctrl = new AbortController(); let done = false;
@@ -109,12 +116,13 @@ export async function enhanceReal(n, use, opts: Record<string, any> = {}) {
   const setC = (i, st) => { if (opts.bg) { if (st === 'active') procSet(steps[i] + '…'); return; } const el = $('#cs-' + i); if (!el) return; el.classList.toggle('is-active', st === 'active'); if (st === 'done') { el.classList.remove('is-active'); el.classList.add('is-done'); } };
   try {
     const r = await runSummary(n, use, { signal: ctrl.signal, onProgress: setP, onChunk: setC });
-    pushVersion(n, r.e, r.meta); save(); firstRunStep('summary', n.id); announceFirstRun(); done = true; if (opts.bg) procEnd(); else closeModal(true);
+    pushVersion(n, r.e, r.meta); markLLM(use, { ok: true }); save(); firstRunStep('summary', n.id); announceFirstRun(); done = true; if (opts.bg) procEnd(); else closeModal(true);
     ui.noteTab = 'enhanced'; if (opts.bg || (route().name === 'note' && route().arg.split('?')[0] === n.id)) render(); else go('note/' + n.id);
     toast(`${label} đã tóm tắt xong${r.multi ? ` (${r.chunks} phần)` : ''}, gom được ${r.e.actions.length} việc cần làm. Đã lưu thành phiên bản mới.`, 'success', 5000);
   } catch (err) {
     done = true; if (opts.bg) procEnd(); if (ctrl.signal.aborted) { toast(err.kept ? 'Đã huỷ. Các phần đã xong được giữ lại để chạy tiếp.' : 'Đã huỷ tóm tắt. Bản tóm tắt cũ vẫn giữ nguyên.', 'info', 3000); return; }
     const kept = err.kept || 0;
+    if (err.kind !== 'json') { markLLM(use, { ok: false, error: err.kind === 'http' ? `Tóm tắt lỗi: server trả về lỗi ${err.status}.` : `Tóm tắt lỗi: không gọi được ${esc(useBase(use))}.` }); save(); }
     openModal({ title: 'Chưa tóm tắt được', body: `${kept ? `<p class="small"><strong>Đã xong ${kept}/${err.chunks} phần.</strong> Bấm Chạy tiếp sẽ chạy từ phần còn thiếu.</p>` : ''}${err.kind === 'json' ? `<p>Model trả về nội dung không đúng định dạng nên mình chưa ghi đè bản tóm tắt cũ. Thử model lớn hơn, hoặc giảm Độ sáng tạo.</p>${err.text ? `<pre class="w-err">${esc(err.text.slice(0, 300))}</pre>` : ''}` : llmErrorHtml(err)}`,
       foot: `<a class="btn" href="#/ai" data-action="close-modal">${icon('settings', 'icon icon-sm')}Mở Model AI</a><button class="btn btn-primary" data-action="ver-redo-run" data-note="${n.id}" data-provider="${use.provider}" data-model="${esc(use.model)}">${icon('refresh', 'icon icon-sm')}${kept ? 'Chạy tiếp' : 'Thử lại'}</button>` });
   }

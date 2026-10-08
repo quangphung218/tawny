@@ -1,9 +1,12 @@
 import { mountApp } from './helpers/env';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { llmErrorHtml } from '../../src/ai/providers';
-import { aiCfg } from '../../src/config/ai';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { netError, ollamaStream, sumJSON } from './helpers/llm';
+import { corsHelp, llmErrorHtml, testProvider } from '../../src/ai/providers';
+import { enhanceReal } from '../../src/ai/summary';
+import { aiCfg, LLM_PROVIDERS } from '../../src/config/ai';
 import { replaceState, state } from '../../src/core/state';
-import { fresh } from '../../src/data/store';
+import { fresh, load } from '../../src/data/store';
+import { render } from '../../src/router';
 import { resetSecretsForTest } from '../../src/platform/secrets';
 import { firstRunCard } from '../../src/screens/first-run';
 
@@ -45,6 +48,39 @@ describe('llmErrorHtml: không gọi được Ollama', () => {
   });
 });
 
+describe('Model AI: Thử kết nối Ollama không gọi được server', () => {
+  const ollama = LLM_PROVIDERS.find(p => p.id === 'ollama')!;
+  const prof = { endpoint: 'http://localhost:11434', model: 'llama3.2:3b', key: '' };
+  const down = () => vi.spyOn(globalThis, 'fetch').mockImplementation(async () => netError());
+
+  it('desktop: chỉ các bước cài Ollama với model của profile, không nhắc CORS', async () => {
+    (window as any).cuNot = { platform: 'darwin', secrets: { available: () => false, get: () => '', set: () => true, delete: () => {} } };
+    resetSecretsForTest();
+    const f = down();
+    const r = await testProvider('llm', ollama, prof);
+    f.mockRestore();
+    expect(r.ok).toBe(false);
+    expect(r.error).toContain('Không gọi được http://localhost:11434.');
+    expect(r.error).toContain('ollama.com/download');
+    expect(r.error).toContain('ollama pull llama3.2:3b');
+    expect(r.error).not.toContain('OLLAMA_ORIGINS');
+  });
+  it('web: giữ câu cũ có hướng dẫn CORS', async () => {
+    const f = down();
+    const r = await testProvider('llm', ollama, prof);
+    f.mockRestore();
+    expect(r.error).toBe('Không gọi được http://localhost:11434. ' + corsHelp('ollama'));
+    expect(r.error).toContain('OLLAMA_ORIGINS');
+  });
+  it('khối lỗi trên màn Model AI hiện được danh sách các bước', () => {
+    aiCfg().pstatus.ollama = { ok: false, error: '<p>Không gọi được x.</p><ol class="w-help"><li>a</li></ol>' };
+    state.settings.onboarded = true;
+    history.replaceState(null, '', '#/ai'); render();
+    const err = document.querySelector('.ai-err[role="alert"]')!;
+    expect(err.querySelector(':scope > div > ol.w-help')).not.toBeNull();
+  });
+});
+
 describe('thẻ Bắt đầu, bước 2: chưa kết nối model tóm tắt', () => {
   const HINT = 'Chưa kết nối được model tóm tắt.';
   beforeEach(() => { state.settings.firstRun = { dismissed: false, done: {} }; });
@@ -54,7 +90,36 @@ describe('thẻ Bắt đầu, bước 2: chưa kết nối model tóm tắt', ()
     aiCfg().pstatus.ollama = { ok: false };
     const h = firstRunCard();
     expect(h).toContain('Mở Model AI');
-    expect(h).toContain(`<p class="step-hint">${HINT} <a href="#/ai">Mở Model AI</a> để cài và thử kết nối.</p>`);
+    expect(h).toContain(`<p class="step-hint">${HINT} <a href="#/ai">Mở Model AI</a>, làm theo hướng dẫn cài Ollama rồi bấm Thử kết nối.</p>`);
+  });
+  it('tóm tắt lỗi mạng (chưa bấm Thử kết nối): ghi pstatus lỗi, thẻ Bắt đầu có gợi ý', async () => {
+    state.settings.firstRun.done.record = true;
+    const n = state.notes[0]; n.transcript = [['me', 'xin chào', 0]];
+    const f = vi.spyOn(globalThis, 'fetch').mockImplementation(async () => netError());
+    await enhanceReal(n, null);
+    f.mockRestore();
+    expect(aiCfg().pstatus.ollama).toMatchObject({ ok: false, error: 'Tóm tắt lỗi: không gọi được http://localhost:11434.' });
+    expect(load().settings.ai.pstatus.ollama.ok).toBe(false);
+    const h = firstRunCard();
+    expect(h).toContain(HINT);
+    expect(h).toContain('Thử kết nối');
+  });
+  it('tóm tắt thành công: pstatus ok, giữ danh sách models đã có', async () => {
+    state.settings.firstRun.done.record = true;
+    aiCfg().pstatus.ollama = { ok: false, models: ['qwen2.5:7b', 'llama3.2:3b'] };
+    const n = state.notes[0]; n.transcript = [['me', 'xin chào', 0]];
+    const f = vi.spyOn(globalThis, 'fetch').mockImplementation(async () => ollamaStream(sumJSON('A')));
+    await enhanceReal(n, null);
+    f.mockRestore();
+    expect(aiCfg().pstatus.ollama).toMatchObject({ ok: true, models: ['qwen2.5:7b', 'llama3.2:3b'] });
+    expect(firstRunCard()).not.toContain(HINT);
+  });
+  it('model trả sai định dạng JSON: không đổi pstatus', async () => {
+    const n = state.notes[0]; n.transcript = [['me', 'xin chào', 0]];
+    const f = vi.spyOn(globalThis, 'fetch').mockImplementation(async () => ollamaStream('không phải json'));
+    await enhanceReal(n, null);
+    f.mockRestore();
+    expect(aiCfg().pstatus.ollama).toBeUndefined();
   });
   it('chưa thử kết nối hoặc đã kết nối được: không có gợi ý', () => {
     state.settings.firstRun.done.record = true;
