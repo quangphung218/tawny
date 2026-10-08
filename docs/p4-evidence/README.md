@@ -1,6 +1,6 @@
 # Thử trên máy thật P4: âm thanh của máy, whisper và Ollama
 
-Kết quả chạy `tests/e2e/evidence/p4-machine.spec.ts` trên máy thật, không dùng micro giả, whisper giả hay Ollama giả. File này do spec tự viết lại sau mỗi lần chạy; số đo thô nằm trong [`results.json`](results.json).
+Kết quả chạy `tests/e2e/evidence/p4-machine.spec.ts` trên máy thật, không dùng micro giả, whisper giả hay Ollama giả. File này do spec tự viết lại sau mỗi lần chạy, giữ nguyên khối nhận xét viết tay; số đo thô nằm trong [`results.json`](results.json).
 
 ## Môi trường
 
@@ -24,8 +24,9 @@ Kết quả chạy `tests/e2e/evidence/p4-machine.spec.ts` trên máy thật, kh
 
 Mỗi bước giới hạn 60 giây. Bước lỗi, hết giờ hoặc bị quyền macOS chặn thì ghi Không đạt kèm lý do rồi đi tiếp, không thử lại.
 
-### Nhận xét lần chạy 2 (viết tay, lần chạy sau sẽ ghi đè)
+### Nhận xét (viết tay, spec giữ lại khi chạy lại)
 
+- Kết quả trên là của lần chạy 2. Tiêu chí chấm (b) đã siết lại sau review: chỉ Đạt khi có toast "Đã bắt đầu ghi micro và âm thanh của máy" và không có toast thất bại. Lần chạy 2 vẫn là Không đạt vì bị chặn trước bước chấm, nên kết quả không đổi.
 - Cả (a) và (b) đều bị quyền macOS của tiến trình chạy test chặn, chưa đo được gì về âm thanh. Kết quả này không cho biết app có thu được âm thanh của máy hay không.
 - (a) macOS báo quyền Ghi màn hình là `denied`, và `desktopCapturer.getSources` bị lỗi. Vì vậy `electron/main.ts` trả `{}`, renderer nhận `NotAllowedError`.
 - (b) Quyền micro đang ở `not-determined`. Lần chạy không có người bấm OK trên hộp hỏi quyền của macOS, nên app hiện hộp "Mic đang bị chặn" và không bắt đầu ghi. Ảnh d1 chụp được: badge mới "Thu khi chọn nguồn này".
@@ -35,12 +36,12 @@ Mỗi bước giới hạn 60 giây. Bước lỗi, hết giờ hoặc bị quy�
 
 ## Ảnh (khung đỏ là phần cần nhìn)
 
-| Ảnh | Chữ cũ (trước f1) | Chữ mới |
-| --- | --- | --- |
-| `d1-badge-am-thanh-cua-may.png`: badge hàng "Âm thanh của máy" ở Cài đặt › Quyền của app | "Hỏi mỗi lần ghi" | "Thu khi chọn nguồn này" |
-| `d2-toast-bat-dau-ghi.png`: thông báo khi bắt đầu ghi | "Đã bắt đầu ghi micro và âm thanh tab." | "Đã bắt đầu ghi micro và âm thanh của máy." |
-| `d3-loi-thoai-whisper.png`: đoạn lời thoại đầu tiên từ whisper thật | — | — |
-| `d4-tom-tat-ollama.png`: mục Tổng quan do Ollama thật tạo | — | — |
+| Ảnh | Nội dung | Chữ cũ (trước f1) | Chữ mới |
+| --- | --- | --- | --- |
+| [`d1-badge-am-thanh-cua-may.png`](d1-badge-am-thanh-cua-may.png) | badge hàng "Âm thanh của máy" ở Cài đặt › Quyền của app | "Hỏi mỗi lần ghi" | "Thu khi chọn nguồn này" |
+| chưa có (bước chưa chạy tới) | thông báo khi bắt đầu ghi | "Đã bắt đầu ghi micro và âm thanh tab." | "Đã bắt đầu ghi micro và âm thanh của máy." |
+| chưa có (bước chưa chạy tới) | đoạn lời thoại đầu tiên từ whisper thật | — | — |
+| chưa có (bước chưa chạy tới) | mục Tổng quan do Ollama thật tạo | — | — |
 
 Ảnh chỉ có khi bước tương ứng chạy tới chỗ chụp.
 
