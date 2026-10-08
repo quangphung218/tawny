@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { BASE_SETTINGS, FAKE_MEDIA_ARGS, INTERVIEW_ID, meterSample, openApp, recordFor, recordFromHome, waitRecording, watchModals } from './helpers';
+import { BASE_SETTINGS, CAL_ID, CAL_ON, FAKE_MEDIA_ARGS, meterSample, seedCalendarMeeting, openApp, recordFor, recordFromHome, waitRecording, watchModals } from './helpers';
 
 // 10.2 Kiểm tra trước khi ghi và micro có tiếng: quyền micro đã cấp qua context.
 test.use({ permissions: ['microphone'], launchOptions: { args: FAKE_MEDIA_ARGS } });
@@ -53,13 +53,14 @@ test('GA-10 lần ghi sau, không đổi gì: không hiện hộp kiểm tra, th
 
 test('GA-15 ghi từ thẻ phát hiện: mở đúng ghi chú, bắt đầu ghi, thông báo không lặp câu nhắc báo mọi người', async ({ page }) => {
   // Đã ghi qua hộp kiểm tra trước đó với micro mặc định
-  await openApp(page, { clock: 'flow', settings: { ...BASE_SETTINGS, recording: { lastOk: { micId: 'default', source: 'mic', at: 1 } } } });
+  await openApp(page, { clock: 'flow', settings: { ...BASE_SETTINGS, ...CAL_ON, recording: { lastOk: { micId: 'default', source: 'mic', at: 1 } } } });
+  await seedCalendarMeeting(page);
   const card = page.locator('#detect-root .detect-card');
   await expect(card).toContainText('Nhớ báo mọi người trước khi ghi.');
   await watchModals(page);
   await card.locator('[data-action="detect-rec"]').click();
 
-  await expect(page).toHaveURL(new RegExp(`#/note/${INTERVIEW_ID}$`));
+  await expect(page).toHaveURL(new RegExp(`#/note/${CAL_ID}$`));
   await waitRecording(page);
   const started = page.locator('#toast-root .toast', { hasText: 'Đã bắt đầu ghi' });
   await expect(started).toHaveText('Đã bắt đầu ghi.');

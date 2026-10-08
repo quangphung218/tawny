@@ -80,6 +80,22 @@ export async function openApp(page: Page, opts: OpenOpts = {}) {
   await expect(page.locator('#view h1').first()).toBeVisible();
 }
 
+/* Cuộc họp trong lịch của chính người dùng (id không thuộc makeNotes). Sau onboarding, lịch mô phỏng tắt và
+   ghi chú mẫu không bật thẻ Sắp họp (OB-07), nên ca thẻ phát hiện bật Google Calendar và nạp ghi chú này lúc 14:00. */
+export const CAL_ID = 'n-cal-review-thiet-ke';
+export const CAL_TITLE = 'Review thiết kế màn chia sẻ';
+export const CAL_ON = { calendars: { google: true } };
+export async function seedCalendarMeeting(page: Page) {
+  const note = { id: CAL_ID, title: CAL_TITLE, date: '2026-10-02', start: '14:00', end: '14:30', calendar: true, attendees: ['me', 'thu'], folder: 'san-pham', tags: [], template: 'general', duration: 0, raw: '', transcript: [], enhanced: null };
+  await page.addInitScript(({ k, note }) => {
+    const raw = localStorage.getItem(k); if (!raw) return;
+    const s = JSON.parse(raw);
+    if (!s.notes.some((x: any) => x.id === note.id)) { s.notes.unshift(note); localStorage.setItem(k, JSON.stringify(s)); }
+  }, { k: STORE_KEY, note });
+  await page.reload();
+  await expect(page.locator('#view h1').first()).toBeVisible();
+}
+
 /** Mặc định cho các ca ghi âm: không hỏi gửi âm thanh lên Google, lời thoại mẫu chạy trong lúc ghi. */
 export const BASE_SETTINGS = { privacy: { cloudSpeech: 'never' } };
 
