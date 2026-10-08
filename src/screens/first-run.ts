@@ -1,7 +1,7 @@
 import { announce } from '../core/announce';
 import { esc, icon } from '../core/dom';
 import { rec, state } from '../core/state';
-import { makeNotes } from '../data/sample';
+import { isSampleNote, makeNotes } from '../data/sample';
 import { save } from '../data/save';
 import type { Note } from '../data/types';
 import { proc } from '../processing';
@@ -17,9 +17,7 @@ export type FirstRunStep = 'record' | 'summary' | 'tasks';
 const STEPS: FirstRunStep[] = ['record', 'summary', 'tasks'];
 const STEP_NAMES: Record<FirstRunStep, string> = { record: 'Ghi âm thử một cuộc họp', summary: 'Tóm tắt ghi chú vừa ghi', tasks: 'Xem việc cần làm' };
 
-// Id của ghi chú mẫu không đổi theo ngày, nên lấy một lần từ makeNotes()
-let sampleIds: Set<string> | null = null;
-export function isSampleNote(id: string) { if (!sampleIds) sampleIds = new Set(makeNotes().map(n => n.id)); return sampleIds.has(id); }
+export { isSampleNote };
 export function sampleNotes() { return state.notes.filter(n => isSampleNote(n.id)); }
 
 // Ghi chú đang ghi hoặc đang xử lý nền: xoá giữa chừng thì lần ghi/xử lý ghi vào ghi chú không còn
