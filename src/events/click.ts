@@ -141,7 +141,15 @@ export function onClick(e) {
     case 'sample-clear': {
       const count = sampleNotes().length; if (!count) break;
       confirmModal({ title: 'Xoá dữ liệu mẫu?', text: `Cú Nốt sẽ xoá ${count} ghi chú mẫu, kèm bản tóm tắt và việc cần làm của chúng.</p><p>Ghi chú bạn tự tạo vẫn giữ nguyên. Ngay sau khi xoá, bạn vẫn bấm Hoàn tác được.`, okLabel: 'Xoá dữ liệu mẫu', danger: true, onOk() {
-        const removed = clearSample(); save(); render(); focusHeroRec();
+        let removed;
+        try { removed = clearSample(); save(); } catch (e) {
+          // Xoá dở thì đưa phần đã bỏ về lại; dải vẫn còn nên focus ở lại nút Xoá dữ liệu mẫu
+          if (removed) restoreSample(removed);
+          render(); toast('Chưa xoá được dữ liệu mẫu. Thử lại sau ít phút.', 'error', 4500);
+          const b = $('[data-action="sample-clear"]'); if (b) b.focus();
+          return;
+        }
+        render(); focusHeroRec();
         toast(`Đã xoá ${removed.length} ghi chú mẫu.`, 'success', 4000, () => { restoreSample(removed); save(); render(); });
       } });
       // Hộp xoá: focus vào Huỷ (nút đầu của chân hộp) thay vì nút xác nhận

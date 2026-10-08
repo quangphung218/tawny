@@ -1,4 +1,3 @@
-import { announce } from '../core/announce';
 import { $ } from '../core/dom';
 import { morph } from '../core/morph';
 import { scrollPos, scrollSet } from '../core/scroll';
@@ -8,7 +7,7 @@ import { save } from '../data/save';
 import { detectCheck, renderDetect } from '../detect';
 import { recStart } from '../recording/capture';
 import { renderAI } from '../screens/ai';
-import { markFirstRun } from '../screens/first-run';
+import { announceFirstRun, firstRunStep } from '../screens/first-run';
 import { createNote, fillAudio, renderEditor } from '../screens/editor';
 import { renderHome } from '../screens/home';
 import { renderNotes } from '../screens/notes';
@@ -73,13 +72,15 @@ export function afterRender(r, { entered = true, moved = true } = {}) {
   if (r.name === 'note') {
     const [id, qs] = r.arg.split('?');
     if (qs && /rec=1/.test(qs) && !rec.active) { history.replaceState(null, '', '#/note/' + id); const fromCard = !!rec.fromCard; rec.fromCard = false; setTimeout(() => recStart(id, { fromCard }), 250); return; }
+    // Nút bước 2 của thẻ Bắt đầu mở ghi chú kèm ?sum=1: đưa focus vào Tóm tắt cuộc họp
+    if (qs && /sum=1/.test(qs)) { history.replaceState(null, '', '#/note/' + id); ui.current = location.hash; const b = $('[data-action="enhance"]'); if (b) b.focus(); }
     const n = noteById(id);
     if (n && n.fresh) { delete n.fresh; save(); const t = $('#note-title-input'); if (t) { t.focus(); t.select(); } }
     // Lời thoại và hỏi đáp mở ở cuối, một lần cho mỗi khung mới; khung còn giữ thì giữ chỗ người dùng đang đọc
     for (const el of [$('#transcript-body'), $('#chat-log')]) if (el && !el._pinned) { el._pinned = true; el.scrollTop = el.scrollHeight; }
     fillAudio();
   }
-  if (r.name === 'tasks' && entered) { const msg = markFirstRun('tasks'); if (msg) { save(); announce(msg); } }
+  if (r.name === 'tasks' && entered) { firstRunStep('tasks'); announceFirstRun(); }
   if (r.name === 'recordings') fillListAudio();
   if (r.name === 'settings') { refreshPermUI(); fillStorage(); fillPermPanel(); }
   if (r.name !== 'settings' && micTest.stream) micTestStop();

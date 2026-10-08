@@ -1,6 +1,8 @@
+import { announce } from '../core/announce';
 import { esc, icon } from '../core/dom';
 import { rec, state } from '../core/state';
 import { makeNotes } from '../data/sample';
+import { save } from '../data/save';
 import type { Note } from '../data/types';
 import { dropAudio } from '../recording/files';
 import { mascot } from '../shell/widgets';
@@ -25,28 +27,19 @@ export function clearSample(): { index: number; note: Note }[] {
   // File ghi âm bị xoá khỏi trình duyệt luôn nên bản sao không giữ audio, tránh trỏ vào file không còn
   removed.forEach(x => dropAudio(x.note));
   state.notes = state.notes.filter(n => !isSampleNote(n.id));
-  state.settings.sampleCleared = true;
   return removed.map(x => ({ index: x.index, note: JSON.parse(JSON.stringify(x.note)) }));
 }
 /** Đưa ghi chú mẫu về đúng chỗ cũ (theo thứ tự tăng dần của vị trí, nên chèn lần lượt là khớp). */
 export function restoreSample(removed: { index: number; note: Note }[]) {
   const ids = new Set(state.notes.map(n => n.id));
   for (const { index, note } of [...removed].sort((a, b) => a.index - b.index)) if (!ids.has(note.id)) state.notes.splice(Math.min(index, state.notes.length), 0, note);
-  state.settings.sampleCleared = false;
 }
 
-/* Bước 1 và 2 suy từ dữ liệu; đã xong thì chốt vào done để xoá ghi chú cũng không quay lại "chưa xong". */
-function derived(step: FirstRunStep) {
-  const own = state.notes.filter(n => !isSampleNote(n.id));
-  if (step === 'record') return own.some(n => (n.transcript && n.transcript.length) || n.audio);
-  if (step === 'summary') return own.some(n => n.enhanced);
-  return false;
-}
+/* Bước chỉ xong qua markFirstRun ở đúng chỗ thao tác xong (design/first-run.md mục 4), không suy từ dữ liệu
+   lúc vẽ: suy ngầm sẽ chốt bước mà không đọc câu tiến độ, và đánh dấu bước 1 ngay khi đang ghi. */
 export function firstRunDone(): Record<FirstRunStep, boolean> {
-  const fr = state.settings.firstRun; const out = { record: false, summary: false, tasks: false };
-  if (!fr) return out;
-  for (const s of STEPS) { if (!fr.done[s] && derived(s)) fr.done[s] = true; out[s] = !!fr.done[s]; }
-  return out;
+  const done = state.settings.firstRun?.done || {};
+  return { record: !!done.record, summary: !!done.summary, tasks: !!done.tasks };
 }
 /** Đánh dấu một bước xong. Trả về câu cho #sr-live nếu bước vừa đổi sang xong, ngược lại chuỗi rỗng. */
 export function markFirstRun(step: FirstRunStep) {
@@ -57,6 +50,21 @@ export function markFirstRun(step: FirstRunStep) {
   if (STEPS.every(s => d[s])) return 'Xong cả 3 bước. Bạn đã sẵn sàng dùng Cú Nốt.';
   return `Xong bước ${STEPS.indexOf(step) + 1} trên 3 của hướng dẫn Bắt đầu: ${STEP_NAMES[step]}.`;
 }
+/* Câu tiến độ chờ ghép vào câu #sr-live kế tiếp của chính thao tác: announce() thay chữ cũ nên đọc riêng hai lần sẽ mất câu đầu. */
+let pendingStep = '';
+/** Đánh dấu bước xong (bỏ qua khi làm trên ghi chú mẫu), lưu, và giữ câu tiến độ chờ đọc. */
+export function firstRunStep(step: FirstRunStep, noteId?: string) {
+  if (noteId && isSampleNote(noteId)) return '';
+  const msg = markFirstRun(step); if (msg) { save(); pendingStep = msg; }
+  return msg;
+}
+/** Ghép câu tiến độ đang chờ (nếu có) vào sau câu của thao tác. */
+export function withFirstRun(msg: string) { const p = pendingStep; pendingStep = ''; return [msg, p].filter(Boolean).join(' '); }
+/** Đọc qua #sr-live câu của thao tác kèm câu tiến độ còn chờ; không có gì thì không đọc. */
+export function announceFirstRun(msg = '') { const m = withFirstRun(msg); if (m) announce(m); }
+
+// Bản firstRun đã ghi celebrated trong lần mở app này. load() tạo object mới nên từ lần mở sau thẻ không hiện nữa.
+const celebratedNow = new WeakSet<object>();
 
 export function sampleBanner() {
   const n = sampleNotes().length;
@@ -64,7 +72,10 @@ export function sampleBanner() {
 }
 
 export function firstRunCard() {
+  const fr = state.settings.firstRun; if (!fr || fr.dismissed) return '';
   const d = firstRunDone(); const count = STEPS.filter(s => d[s]).length;
+  if (count === 3 && fr.celebrated && !celebratedNow.has(fr)) return '';
+  if (count === 3 && !fr.celebrated) { fr.celebrated = true; celebratedNow.add(fr); save(); }
   if (count === 3) return `<section class="card card-mint start-card" aria-labelledby="start-title"><div class="start-done">${mascot('done')}<div class="od-stack" style="--od-gap:4px"><span class="eyebrow">Đã xong 3/3 bước</span><h2 id="start-title">Bạn đã sẵn sàng!</h2><p>Từ giờ, vào họp chỉ cần bấm Ghi âm ngay. Cú Nốt lo phần ghi chú và việc cần làm.</p></div><button type="button" class="btn" data-action="first-run-dismiss">${icon('check')}Đóng hướng dẫn</button></div></section>`;
   // Bước tiếp theo: bước chưa xong có số nhỏ nhất mà làm được (bước 2 cần bước 1)
   const next = STEPS.find(s => !d[s] && (s !== 'summary' || d.record));
@@ -78,7 +89,7 @@ export function firstRunCard() {
   const raw = state.notes.filter(n => !isSampleNote(n.id) && !n.enhanced && ((n.transcript && n.transcript.length) || n.audio || (n.raw && n.raw.trim())))
     .sort((a, b) => (b.date + b.start).localeCompare(a.date + a.start))[0];
   const recBtn = `<button type="button" class="${btn('record')}" data-action="new-rec" ${rec.active ? 'aria-disabled="true" title="Đang ghi một cuộc họp khác"' : ''}>${icon('mic', 'icon icon-sm')}Ghi âm thử</button>`;
-  const sumAct = !d.record ? '<span class="step-hint">Cần xong bước 1 trước.</span>' : `<a class="${btn('summary')}" href="#/${raw ? 'note/' + esc(raw.id) : 'notes'}">${icon('sparkles', 'icon icon-sm')}Mở ghi chú để tóm tắt</a>`;
+  const sumAct = !d.record ? '<span class="step-hint">Cần xong bước 1 trước.</span>' : `<a class="${btn('summary')}" href="#/${raw ? 'note/' + esc(raw.id) + '?sum=1' : 'notes'}">${icon('sparkles', 'icon icon-sm')}Mở ghi chú để tóm tắt</a>`;
   const taskBtn = `<a class="${btn('tasks')}" href="#/tasks">${icon('tasks', 'icon icon-sm')}Mở Việc cần làm</a>`;
   return `<section class="card start-card" aria-labelledby="start-title">
     <div class="start-head"><div class="od-stack"><h2 id="start-title">Bắt đầu với Cú Nốt</h2><p>${count ? `Làm tốt lắm! Còn ${3 - count} bước nữa.` : 'Làm thử một lần để thấy Cú Nốt biến một cuộc họp thành ghi chú và việc cần làm.'}</p></div><button type="button" class="btn btn-sm btn-ghost" data-action="first-run-dismiss">${icon('x', 'icon icon-sm')}Ẩn hướng dẫn</button></div>
