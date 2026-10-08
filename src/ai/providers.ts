@@ -1,4 +1,5 @@
 import { aiCfg, LLM_PROVIDERS, STT_PROVIDERS } from '../config/ai';
+import { bundledWhisper, isDesktop } from '../config/platform';
 import { esc } from '../core/dom';
 import { SpeechRec } from '../transcript/speech';
 import { WHISPER_CMD, whisperPing } from '../transcript/whisper';
@@ -18,6 +19,13 @@ export function llmBase() { return (aiCfg().llm.endpoint || provOf('llm').endpoi
 
 /* ---------- Kết nối thật tới server trên máy ---------- */
 export function corsHelp(pid) {
+  // Desktop gọi server qua tiến trình chính (electron/main.ts) nên không vướng CORS
+  if (isDesktop()) {
+    if (pid === 'ollama') return 'Mở app Ollama (hoặc chạy <code>ollama serve</code>) rồi bấm Thử lại.';
+    if (pid === 'oai-local') return 'Trong LM Studio: tab Developer › bật <strong>Start server</strong>.';
+    if (pid === 'local-stt') return bundledWhisper() ? 'whisper.cpp đi kèm app chưa chạy. Thoát hẳn Cú Nốt (⌘Q) rồi mở lại.' : 'Kiểm tra whisper.cpp server bạn tự chạy: server phải đang mở trên máy này.';
+    return '';
+  }
   if (pid === 'ollama') return 'Chạy Ollama với <code>OLLAMA_ORIGINS="*" ollama serve</code> để trình duyệt gọi được.';
   if (pid === 'oai-local') return 'Trong LM Studio: tab Developer › bật <strong>Start server</strong> và <strong>Enable CORS</strong>.';
   if (pid === 'local-stt') return `Chạy <code>${esc(WHISPER_CMD)}</code>.`;
