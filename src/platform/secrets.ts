@@ -31,10 +31,18 @@ export function hasKey(profiles: Profiles, id: string): boolean {
   return keychainState(id).has || !!getWebKey(profiles, id);
 }
 
-/** '••••' + 4 ký tự cuối của key đang lưu (khớp electron/main.ts), rỗng nếu chưa có key */
-export function keyHint(profiles: Profiles, id: string): string {
+/** '••••' + 4 ký tự cuối của key đang lưu (khớp electron/main.ts), rỗng nếu chưa có key. Dùng cho placeholder. */
+export function keyMask(profiles: Profiles, id: string): string {
   const k = keychainState(id);
   return k.has ? k.hint : hintOf(getWebKey(profiles, id));
+}
+
+/** Key đang lưu thành chữ đọc được (trình đọc màn hình không đọc chuỗi ••••): 'Đã lưu key kết thúc bằng 1234', rỗng nếu chưa có key */
+export function keyHint(profiles: Profiles, id: string): string {
+  const mask = keyMask(profiles, id);
+  if (!mask) return '';
+  const tail = mask.replace(/^•+/, '');
+  return tail ? `Đã lưu key kết thúc bằng ${tail}` : 'Đã lưu key';
 }
 
 export function setKey(profiles: Profiles, id: string, value: string) {

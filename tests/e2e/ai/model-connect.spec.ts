@@ -357,7 +357,10 @@ test('MC-13 đang kiểm tra: nút aria-busy ghi "Đang kiểm tra…", ô model
   await page.goto('/#/ai');
   await expect(modelSel(page)).toBeEnabled();
   // Key đã lưu ghi thành chữ trong hint của ô key, ô key trỏ tới hint đó
-  await expect(page.locator('#ai-llm-key-hint')).toContainText(`Đã lưu key ••••${OLD_KEY.slice(-4)}`);
+  await expect(page.locator('#ai-llm-key-hint')).toContainText(`Đã lưu key kết thúc bằng ${OLD_KEY.slice(-4)}`);
+  // Đã có key: ô key không bắt buộc, không có dấu *
+  await expect(keyInput(page)).not.toHaveAttribute('aria-required');
+  await expect(slot(page).locator('label[for="ai-llm-key"] .req')).toHaveCount(0);
   expect((await keyInput(page).getAttribute('aria-describedby'))!.split(' ')).toContain('ai-llm-key-hint');
   await expect(keyInput(page)).toHaveAttribute('placeholder', `Đã lưu key ••••${OLD_KEY.slice(-4)}`);
 
