@@ -81,7 +81,9 @@ export function renderSettings() {
         <section class="card settings-section" id="s-data"><h2>${icon('download')}Dữ liệu</h2>
           ${row('Xuất toàn bộ ghi chú', 'Một file Markdown', `<button class="btn btn-sm" data-action="export-all">${icon('download', 'icon icon-sm')}Xuất Markdown</button>`)}
           ${row('File ghi âm', `${state.notes.filter(n => n.audio).length} file · ${fmtBytes(state.notes.reduce((t, n) => t + (n.audio ? n.audio.size : 0), 0))} trong trình duyệt`, `<span class="od-row" style="--od-gap:8px"><a class="btn btn-sm" href="#/recordings">${icon('mic', 'icon icon-sm')}Xem</a><button class="btn btn-sm btn-ghost" data-action="clear-audio-all" ${state.notes.some(n => n.audio) ? '' : 'aria-disabled="true"'}>${icon('trash', 'icon icon-sm')}Xoá hết</button></span>`)}
-          ${row('Đặt lại dữ liệu demo', 'Quay về dữ liệu mẫu', `<button class="btn btn-sm btn-danger" data-action="reset-data">${icon('trash', 'icon icon-sm')}Đặt lại</button>`)}
+          ${isDesktop()
+    ? row('Xoá toàn bộ dữ liệu', 'Ghi chú, lời thoại, file ghi âm và cài đặt trên máy này', `<button class="btn btn-sm btn-danger" data-action="wipe-all">${icon('trash', 'icon icon-sm')}Xoá toàn bộ</button>`)
+    : row('Đặt lại dữ liệu demo', 'Quay về dữ liệu mẫu', `<button class="btn btn-sm btn-danger" data-action="reset-data">${icon('trash', 'icon icon-sm')}Đặt lại</button>`)}
         </section>
         <details class="policy adv" id="s-advanced" ${advOpen ? 'open' : ''}><summary><span class="od-field od-fill"><strong>Nâng cao</strong><span>Quyền của app, xử lý âm thanh, hành vi ghi, nhận dạng, bộ nhớ${advChanged ? ' · có mục đã chỉnh' : ''}</span></span>${icon('chevron', 'icon policy-chev')}</summary>
         <div class="adv-body">
@@ -186,7 +188,7 @@ export function policyItems() {
     ['Model AI trên mạng', p.localOnly ? 'Đang khoá vì Chỉ trên máy đang bật. Không có lời thoại hay ghi chú nào được gửi ra ngoài.' : 'Chỉ trên máy đang tắt. Khi bạn dùng model trên mạng, lời thoại và ghi chú được gửi tới nhà cung cấp bạn chọn.'],
     ['API key', `${keysInKeychain() ? 'Lưu trong Keychain của máy' : isDesktop() ? 'Chỉ lưu trên máy này' : 'Chỉ lưu trong trình duyệt trên máy này'}, không gửi đi đâu khác ngoài nhà cung cấp tương ứng.`],
     ['Người dự họp', 'Hãy báo cho mọi người trước khi ghi. Giọng nói của họ là dữ liệu cá nhân theo Luật Bảo vệ dữ liệu cá nhân 2025.'],
-    ['Xoá dữ liệu', `Xoá từng file, xoá tất cả ở mục Dữ liệu, hoặc đặt tự xoá. Hiện tại: ${days ? `tự xoá file ghi âm sau ${days} ngày` : 'không tự xoá'}.`],
+    ['Xoá dữ liệu', `${isDesktop() ? 'Xoá từng file, xoá mọi file ghi âm hoặc xoá toàn bộ dữ liệu ở mục Dữ liệu' : 'Xoá từng file, xoá tất cả ở mục Dữ liệu'}, hoặc đặt tự xoá. Hiện tại: ${days ? `tự xoá file ghi âm sau ${days} ngày` : 'không tự xoá'}.`],
   ];
 }
 function policyHtml() {
