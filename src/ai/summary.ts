@@ -16,10 +16,20 @@ import { isLocalLLM, llmErrorHtml } from './providers';
 import { buildEnhanced } from './sample';
 import { addVersion, openCompare, pushVersion, versionsOf } from './versions';
 
+/** Không có model mặc định: chưa chọn model tóm tắt thì mở hộp chỉ tới Model AI, không chạy kết quả mẫu.
+    Trả true khi đã chặn (dùng cho Tóm tắt và Hỏi đáp). */
+export function needLLMModel(): boolean {
+  if (aiCfg().llm.model) return false;
+  openModal({ title: 'Chưa chọn model tóm tắt', size: '', body: `<p>Vào Model AI, kết nối một nhà cung cấp rồi chọn model để tóm tắt và hỏi đáp về cuộc họp.</p>`,
+    foot: `<button class="btn" data-action="close-modal">Đóng</button><a class="btn btn-primary" href="#/ai" data-action="close-modal">${icon('settings', 'icon icon-sm')}Mở Model AI</a>` });
+  return true;
+}
+
 /* ---------- Tóm tắt mô phỏng (model trên mạng) hoặc chuyển sang model trên máy ---------- */
 export function enhance(noteId, opts: Record<string, any> = {}) {
   const n = noteById(noteId); if (!n) return;
   if (!(n.raw.trim() || n.transcript.length)) { toast('Chưa có gì để tóm tắt. Gõ vài dòng hoặc ghi âm trước.', 'error'); return; }
+  if (needLLMModel()) return;
   if (isLocalLLM()) { if (!opts.bg) closeModal(true); enhanceReal(n, null, opts); return; }
   const steps = ['Nghe lại lời thoại', 'Ghép với ghi chú của bạn', 'Viết tóm tắt, gom việc cần làm'];
   if (opts.bg) procStart(n, 'Đang tóm tắt', steps[0] + '…'); else openModal({ title: 'Đang tóm tắt cuộc họp', size: '', body: `<div class="process-card">${mascot('processing')}<div class="od-stack" style="--od-gap:4px"><strong id="process-title">Đang tóm tắt bằng ${esc(aiCfg().llm.model)}…</strong><span class="small muted">Mất vài giây. Đóng cửa sổ cũng được, xong mình sẽ báo.</span></div><div class="progress" aria-hidden="true"><span id="process-bar"></span></div><ol class="process-steps">${steps.map((s, i) => `<li class="process-step" id="pstep-${i}"><span class="step-icon">${icon('check')}</span><span>${s}</span></li>`).join('')}</ol></div>`, foot: `<button class="btn" data-action="close-modal">Ẩn cửa sổ</button>` });

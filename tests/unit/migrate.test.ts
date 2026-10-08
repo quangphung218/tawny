@@ -43,7 +43,8 @@ describe('data/migrate', () => {
     expect(st.recording).toEqual({ ...defaultRecCfg(), quality: 'high', micId: 'usb-1' });
     expect(st.privacy).toEqual({ localOnly: true, cloudSpeech: 'ask', persistAsked: false });
     expect(st.ai!.stt).toMatchObject({ provider: 'browser', model: 'Mặc định', key: 'k1' });
-    expect(st.ai!.llm).toMatchObject({ provider: 'ollama', model: 'llama3.1:8b', endpoint: 'http://localhost:11434', key: 'k2' });
+    // Không còn model mặc định: chuyển về Ollama nhưng chưa chọn model
+    expect(st.ai!.llm).toMatchObject({ provider: 'ollama', model: '', endpoint: 'http://localhost:11434', key: 'k2' });
     // Hồ sơ theo nhà cung cấp lấy từ cấu hình cũ, trước khi chuyển về chạy trên máy (như aiCfg của prototype)
     expect(st.ai!.profiles).toEqual({ deepgram: { model: 'nova-3', key: 'k1', endpoint: '' }, openai: { model: 'gpt-4.1', key: 'k2', endpoint: '' } });
     expect(st.ai!.status).toEqual({ stt: null, llm: null });
