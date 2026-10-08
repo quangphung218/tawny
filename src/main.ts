@@ -15,6 +15,8 @@ import './styles/screens.css';
 import './styles/overrides.css';
 // Chuyển động khi thêm/xoá dòng lúc vẽ lại từng phần, ngoài prototype.
 import './styles/motion.css';
+// Thẻ Bắt đầu và dải dữ liệu mẫu cho người mới, ngoài prototype.
+import './styles/first-run.css';
 
 import { state } from './core/state';
 import { initTheme } from './core/theme';

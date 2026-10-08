@@ -29,6 +29,7 @@ import { recoverSave, recovery } from '../recording/recovery';
 import { reviewModal, reviewSave } from '../recording/review';
 import { go, render, route } from '../router';
 import { aiKeyVisible, aiTest } from '../screens/ai';
+import { clearSample, restoreSample, sampleNotes } from '../screens/first-run';
 import {
   focusTLine, noteMenu, noteToMarkdown, redoModal, redoPicked, redoRefresh, sendChat, shareModal, templatePicker, transcriptSrt, transcriptTxt,
 } from '../screens/editor';
@@ -42,6 +43,8 @@ import { whisperTranscribe } from '../transcript/whisper';
 /* =====================================================================
    EVENTS — một bộ lắng nghe click duy nhất, phân nhánh theo data-action
    ===================================================================== */
+/* Sau khi ẩn thẻ Bắt đầu hay xoá dữ liệu mẫu, nút vừa bấm đã mất: focus về Ghi âm ngay trong hero */
+function focusHeroRec() { const b = $('.hero [data-action="new-rec"]'); if (b) b.focus(); }
 export function onClick(e) {
   const btn = e.target.closest('[data-action]'); if (!btn) return;
   if (btn.matches('input[type="checkbox"], input[type="radio"], select')) return; // xử lý ở change
@@ -128,7 +131,23 @@ export function onClick(e) {
     case 'notes-folder': ui.notesFolder = btn.dataset.value; render(); break;
     case 'notes-clear': ui.searchQuery = ''; ui.notesFilter = 'all'; ui.notesFolder = 'all'; render(); break;
     case 'ob-back': ob.step--; renderOnboarding(); break;
-    case 'ob-finish': { state.settings.policyAccepted = { at: Date.now(), version: 1 }; state.settings.onboarded = true; state.settings.name = ob.name || 'bạn'; state.settings.language = state.settings.language || 'vi'; state.settings.defaultTemplate = state.settings.defaultTemplate || 'general'; save(); go('home'); render(); toast(`Chào mừng ${esc(state.settings.name)}! Lịch, mẫu ghi chú và ngôn ngữ đổi được trong Cài đặt.`, 'success', 5000); break; }
+    case 'ob-finish': { state.settings.policyAccepted = { at: Date.now(), version: 1 }; state.settings.onboarded = true; state.settings.name = ob.name || 'bạn'; state.settings.language = state.settings.language || 'vi'; state.settings.defaultTemplate = state.settings.defaultTemplate || 'general'; state.settings.firstRun = { dismissed: false, done: {} }; save(); go('home'); render(); toast(`Chào mừng ${esc(state.settings.name)}! Lịch, mẫu ghi chú và ngôn ngữ đổi được trong Cài đặt.`, 'success', 5000); break; }
+    case 'first-run-dismiss': {
+      const fr = state.settings.firstRun; if (!fr) break;
+      fr.dismissed = true; save(); render(); focusHeroRec();
+      toast('Đã ẩn hướng dẫn Bắt đầu.', 'info', 4000, () => { fr.dismissed = false; save(); render(); const b = $('[data-action="first-run-dismiss"]'); if (b) b.focus(); });
+      break;
+    }
+    case 'sample-clear': {
+      const count = sampleNotes().length; if (!count) break;
+      confirmModal({ title: 'Xoá dữ liệu mẫu?', text: `Cú Nốt sẽ xoá ${count} ghi chú mẫu, kèm bản tóm tắt và việc cần làm của chúng.</p><p>Ghi chú bạn tự tạo vẫn giữ nguyên. Ngay sau khi xoá, bạn vẫn bấm Hoàn tác được.`, okLabel: 'Xoá dữ liệu mẫu', danger: true, onOk() {
+        const removed = clearSample(); save(); render(); focusHeroRec();
+        toast(`Đã xoá ${removed.length} ghi chú mẫu.`, 'success', 4000, () => { restoreSample(removed); save(); render(); });
+      } });
+      // Hộp xoá: focus vào Huỷ (nút đầu của chân hộp) thay vì nút xác nhận
+      { const c = $('#modal-root .modal-foot [data-action="close-modal"]'); if (c) c.focus(); }
+      break;
+    }
     case 'rec-start': recStart(noteId); break;
     case 'rec-toggle-pause': recTogglePause(); break;
     case 'rec-stop': recStop(); break;
