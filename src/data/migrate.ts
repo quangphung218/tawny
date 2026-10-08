@@ -1,4 +1,4 @@
-import { completeAI, defaultDetect, defaultRecCfg, ensurePrivacy, isCloud } from '../config/defaults';
+import { completeAI, defaultDetect, defaultRecCfg, dropUntestedDefaultModel, ensurePrivacy, isCloud } from '../config/defaults';
 import { todayISO } from '../core/clock';
 import { hasKey, keysInKeychain, setKey } from '../platform/secrets';
 import type { AppState } from './types';
@@ -6,9 +6,12 @@ import type { AppState } from './types';
 /* ---------- Phiên bản dữ liệu lưu ở localStorage ----------
    Mỗi migration nâng từ phiên bản `to - 1` lên `to`, chạy tuần tự. Dữ liệu không có schemaVersion là v0
    (prototype). Thêm phiên bản mới: tăng DATA_VERSION và thêm một mục vào cuối MIGRATIONS. */
-export const DATA_VERSION = 2;
+export const DATA_VERSION = 3;
 
 interface Migration { to: number; up(s: any): void }
+
+/** Model các bản trước tự đặt sẵn (defaultAI, ensurePrivacy, nút tắt Chỉ trên máy), migration v3 bỏ đi */
+export const LEGACY_DEFAULT_MODELS = ['qwen2.5:7b', 'llama3.1:8b'];
 
 export const MIGRATIONS: Migration[] = [
   {
@@ -44,6 +47,14 @@ export const MIGRATIONS: Migration[] = [
         if (isCloud(slot, c.provider) && !hasKey(a.profiles, c.provider)) setKey(a.profiles, c.provider, c.key);
         c.key = '';
       }
+    },
+  },
+  {
+    // v2 → v3: không còn model mặc định. Bỏ model app tự đặt mà chưa từng kết nối được, chuyển khỏi google-stt (đã bỏ).
+    to: 3,
+    up(s) {
+      const a = s.settings.ai;
+      if (a) dropUntestedDefaultModel(completeAI(a), LEGACY_DEFAULT_MODELS);
     },
   },
 ];
