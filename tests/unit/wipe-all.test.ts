@@ -5,7 +5,9 @@ import { AudioDB } from '../../src/data/audio-db';
 import { fresh, STORE_KEY } from '../../src/data/store';
 import { onClick, wipeAll } from '../../src/events/click';
 import { closeModal } from '../../src/overlays/modal';
-import { PENDING_KEY } from '../../src/recording/capture';
+import { aiCfg } from '../../src/config/ai';
+import { getKey, resetSecretsForTest, setKey } from '../../src/platform/secrets';
+import { media, PENDING_KEY } from '../../src/recording/capture';
 import { audioURLs } from '../../src/recording/files';
 import { render } from '../../src/router';
 import { policyItems } from '../../src/screens/settings';
@@ -23,7 +25,7 @@ beforeEach(() => {
   Object.assign(rec, { active: false, noteId: null });
   vi.spyOn(AudioDB, 'clear').mockResolvedValue(undefined);
 });
-afterEach(() => { closeModal(true); delete (window as any).cuNot; vi.restoreAllMocks(); });
+afterEach(() => { closeModal(true); delete (window as any).cuNot; resetSecretsForTest(); vi.restoreAllMocks(); });
 
 describe('desktop: Xoá toàn bộ dữ liệu', () => {
   beforeEach(() => { (window as any).cuNot = { platform: 'darwin', askMicrophone: async () => true }; });
@@ -75,6 +77,38 @@ describe('desktop: Xoá toàn bộ dữ liệu', () => {
     expect(state.notes).toEqual([]);
     expect(state.settings.onboarded).toBe(false);
     expect(AudioDB.clear).toHaveBeenCalled();
+  });
+
+  it('xoá API key trong Keychain trước khi thay dữ liệu', () => {
+    const chain = new Map<string, string>();
+    const secrets = {
+      available: vi.fn(() => true),
+      get: vi.fn((id: string) => chain.get(id) || ''),
+      set: vi.fn((id: string, v: string) => { chain.set(id, v); return true; }),
+      delete: vi.fn((id: string) => { chain.delete(id); }),
+    };
+    (window as any).cuNot.secrets = secrets; resetSecretsForTest();
+    setKey(aiCfg().profiles, 'openai', 'sk-openai'); setKey(aiCfg().profiles, 'anthropic', 'sk-ant');
+    expect(getKey(aiCfg().profiles, 'openai')).toBe('sk-openai');
+    wipeAll();
+    expect(secrets.delete).toHaveBeenCalledWith('openai');
+    expect(secrets.delete).toHaveBeenCalledWith('anthropic');
+    expect(getKey(aiCfg().profiles, 'openai')).toBe('');
+    expect(getKey(aiCfg().profiles, 'anthropic')).toBe('');
+    expect(chain.size).toBe(0);
+  });
+
+  it('đang ghi thật: file ghi âm không được lưu lại sau khi xoá', async () => {
+    const put = vi.spyOn(AudioDB, 'put').mockResolvedValue(undefined);
+    const recorder: any = { state: 'recording', onstop: null, stop: vi.fn(() => { recorder.state = 'inactive'; Promise.resolve().then(() => recorder.onstop?.()); }) };
+    Object.assign(media, { recorder, chunks: [new Blob([new Uint8Array(1024)])], mime: 'audio/webm', stream: null, display: null, ctx: null });
+    Object.assign(rec, { active: true, noteId: state.notes[0].id, mode: 'real', seconds: 30 });
+    wipeAll();
+    expect(recorder.stop).toHaveBeenCalled();
+    await new Promise(r => setTimeout(r, 0));
+    expect(put).not.toHaveBeenCalled();
+    expect(media.recorder).toBeNull();
+    expect(state.notes).toEqual([]);
   });
 
   it('chính sách điều 7 nhắc Xoá toàn bộ dữ liệu', () => {

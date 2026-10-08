@@ -215,10 +215,12 @@ export function recStop(opts: Record<string, any> = {}) {
       if (media.ctx) { media.ctx.close().catch(() => {}); }
       guardsOff();
       Object.assign(media, { stream: null, display: null, recorder: null, chunks: [], ctx: null, analyser: null });
+      // Xoá toàn bộ dữ liệu: onstop chạy sau AudioDB.clear(), lưu lúc này sẽ để lại file không thuộc ghi chú nào
+      if (opts.discard) return;
       if (n && blob.size) {
         const id = uid('a');
         try { await AudioDB.put(id, blob); n.audio = { id, mime: blob.type || 'audio/webm', size: blob.size, duration: seconds, createdAt: Date.now() }; if (!privCfg().persistAsked) askPersist(true); }
-        catch (e) { toast(isDesktop() ? 'Không lưu được file ghi âm vào Cú Nốt. Mình' : 'Không lưu được file ghi âm vào trình duyệt. Mình tải file về máy ngay để không mất.', 'error', 5000); downloadBlob(`${slug(n.title)}-${n.date}.${audioExt(blob.type)}`, blob); }
+        catch (e) { toast(isDesktop() ? 'Không lưu được file ghi âm vào Cú Nốt. Mình tải file về máy ngay để không mất.' : 'Không lưu được file ghi âm vào trình duyệt. Mình tải file về máy ngay để không mất.', 'error', 5000); downloadBlob(`${slug(n.title)}-${n.date}.${audioExt(blob.type)}`, blob); }
       }
       finish();
     };

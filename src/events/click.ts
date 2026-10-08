@@ -1,7 +1,7 @@
 import { provList, provOf, useFor } from '../ai/providers';
 import { enhance, enhancePair, enhanceReal } from '../ai/summary';
 import { openCompare, useVersion, versionsOf } from '../ai/versions';
-import { DEFAULT_PROMPT } from '../config/ai';
+import { aiCfg, DEFAULT_PROMPT, LLM_PROVIDERS, STT_PROVIDERS } from '../config/ai';
 import { detectCfg } from '../config/detect';
 import { privCfg } from '../config/privacy';
 import { DEFAULT_CONSENT, recCfg } from '../config/recording';
@@ -19,6 +19,7 @@ import { closeDetect, det, detectDismissed, detectRec, detectSim, dismissDetect 
 import { closeDrawer, openDrawer } from '../overlays/drawer';
 import { closeModal, confirmModal, openModal } from '../overlays/modal';
 import { closePalette, openPalette, runPalette } from '../overlays/palette';
+import { deleteKey } from '../platform/secrets';
 import { proc, procEnd } from '../processing';
 import { clearPending, PENDING_KEY, recStart, recStop, recTogglePause, startCapture } from '../recording/capture';
 import { browserGuide, getMic, micErrKind, perm, stopStream } from '../recording/devices';
@@ -46,7 +47,10 @@ import { whisperTranscribe } from '../transcript/whisper';
 /* Sau khi ẩn thẻ Bắt đầu hay xoá dữ liệu mẫu, nút vừa bấm đã mất: focus về Ghi âm ngay trong hero */
 /** Xoá ghi chú, lời thoại, file ghi âm và cài đặt trên máy rồi về trạng thái người mới (không nạp dữ liệu mẫu). */
 export function wipeAll() {
-  if (rec.active) recStop({ silentReview: true });
+  if (rec.active) recStop({ silentReview: true, discard: true });
+  // Trước replaceState: deleteKey cần hồ sơ cũ, Keychain (bản desktop) vẫn giữ key sau khi state mới thay vào
+  const profiles = aiCfg().profiles;
+  [...STT_PROVIDERS, ...LLM_PROVIDERS].forEach(p => deleteKey(profiles, p.id));
   AudioDB.clear().catch(() => {});
   Object.keys(audioURLs).forEach(k => { URL.revokeObjectURL(audioURLs[k]); delete audioURLs[k]; });
   localStorage.removeItem(STORE_KEY); localStorage.removeItem(PENDING_KEY);
