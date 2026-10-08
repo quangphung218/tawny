@@ -35,9 +35,22 @@ export async function toWav16k(blob) {
   for (let i = 0; i < data.length; i++) { const s = Math.max(-1, Math.min(1, data[i])); v.setInt16(44 + i * 2, s < 0 ? s * 0x8000 : s * 0x7fff, true); }
   return new Blob([ab], { type: 'audio/wav' });
 }
-function whisperLines(data) {
+/* Token BPE của whisper mở đầu chữ mới bằng khoảng trắng. whisper.cpp cắt đoạn ở mốc thời gian, mốc có thể rơi giữa một chữ
+   có dấu ("… về k" | "ế hoạch …"): token đầu của đoạn sau không có khoảng trắng thì đó là phần còn lại của chữ cuối đoạn trước.
+   Dựa vào words (verbose_json của whisper.cpp, mỗi phần tử là một token), không đoán trên chữ đã ghép. */
+function continuesWord(s) {
+  const w = Array.isArray(s.words) ? s.words.find(x => x && String(x.word || '')) : null;
+  return !!w && !/^\s/.test(String(w.word));
+}
+export function whisperLines(data) {
   const segs = Array.isArray(data && data.segments) ? data.segments : [];
-  const lines = segs.map(s => ['me', String(s.text || '').trim(), Math.max(0, Math.round(+s.start || (s.offsets ? s.offsets.from / 1000 : 0)))]).filter(l => l[1]);
+  const lines = [];
+  for (const s of segs) {
+    const text = String(s.text || '').trim(); if (!text) continue;
+    const last = lines[lines.length - 1];
+    if (last && continuesWord(s)) { last[1] += text; continue; }
+    lines.push(['me', text, Math.max(0, Math.round(+s.start || (s.offsets ? s.offsets.from / 1000 : 0)))]);
+  }
   if (!lines.length && data && data.text && data.text.trim()) lines.push(['me', data.text.trim(), 0]);
   return lines;
 }

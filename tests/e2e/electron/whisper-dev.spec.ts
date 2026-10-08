@@ -42,10 +42,11 @@ test('whisper:dev → electron:dev: file tiếng Việt tải lên thành lời 
     await (await chooser).setFiles(wav);
 
     await expect.poll(async () => (await importedNote(page, 'xin-chao.wav'))?.tsource, { timeout: 180_000 }).toBe('whisper-local');
-    // Bỏ khoảng trắng: whisper đôi khi tách một chữ có dấu thành hai token ("k ế hoạch"); model small có thể lệch dấu ("hợp")
-    const text = (await importedNote(page, 'xin-chao.wav')).transcript.map((l: any[]) => l[1]).join(' ').toLowerCase().replace(/\s+/g, '');
-    expect(text).toContain('xinchàomọingười');
-    expect(text).toContain('kếhoạch');
+    // Giữ khoảng trắng: chữ có dấu bị whisper tách giữa hai đoạn ("k" + "ế hoạch") phải được ghép lại (whisperLines).
+    // Chỉ kiểm cụm model small nghe ổn định; nó có thể lệch dấu ở chữ khác ("hợp").
+    const text = (await importedNote(page, 'xin-chao.wav')).transcript.map((l: any[]) => l[1]).join(' ').toLowerCase().replace(/\s+/g, ' ');
+    expect(text).toContain('xin chào mọi người');
+    expect(text).toContain('kế hoạch');
   } finally {
     await run.close();
     rmSync(tmp, { recursive: true, force: true });
