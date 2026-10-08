@@ -31,6 +31,12 @@ export function allActions() { const out = []; sortedNotes().forEach(n => (n.enh
 export function openActions() { return allActions().filter(x => !x.action.done); }
 export function greeting() { const h = now().getHours(); return h < 11 ? 'Chào buổi sáng' : h < 14 ? 'Chào buổi trưa' : h < 18 ? 'Chào buổi chiều' : 'Chào buổi tối'; }
 export function whoName(n, id) { return (n && n.speakers && n.speakers[id]) || personName(id); }
+/* Chuỗi để tìm ghi chú (ô tìm ở Ghi chú và bảng lệnh ⌘K). Lời thoại có thể dài nên chỉ gọi khi đã có từ khoá. */
+export function noteSearchText(n) {
+  const e = n.enhanced || {};
+  return [n.title, n.raw, e.summary, ...(e.points || []), ...(e.decisions || []), ...(e.actions || []).map(a => a.text), ...(e.questions || []),
+    n.tags.join(' '), n.attendees.map(id => whoName(n, id)).join(' '), ...(n.transcript || []).map(l => l[1])].filter(Boolean).join(' ').toLowerCase();
+}
 
 /* ---------- Ghi chú trống cho ghi âm mới, file tải lên, bản khôi phục ---------- */
 export function blankNote(title) {
