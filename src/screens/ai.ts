@@ -89,15 +89,15 @@ export function renderAI() {
 function readAIForm(f) {
   const slot = f.dataset.slot; const p = provList(slot).find(x => x.id === f.dataset.provider);
   const prof = profileOf(p);
-  const out = { model: f.model ? f.model.value.trim() : prof.model, key: f.key ? f.key.value.trim() : prof.key, endpoint: f.endpoint ? f.endpoint.value.trim() : prof.endpoint };
+  const out = { model: f.model ? f.model.value.trim() : prof.model, key: f.key ? f.key.value.trim() : prof.key, hasKey: prof.hasKey, endpoint: f.endpoint ? f.endpoint.value.trim() : prof.endpoint };
   return { slot, p, prof: out };
 }
 // Desktop: địa chỉ của whisper-server đóng gói không lưu lại (cổng có thể đổi giữa các lần mở app), để trống là dùng server đóng gói
 const keptEndpoint = (p, e) => (p.id === 'local-stt' && bundledWhisper() && isDefaultWhisper(e, bundledWhisper()) ? '' : e);
-function keepProfile(p, prof) { const a = aiCfg(); a.profiles[p.id] = { ...(a.profiles[p.id] || {}), model: prof.model, endpoint: keptEndpoint(p, prof.endpoint) }; setKey(a.profiles, p.id, prof.key); }
+function keepProfile(p, prof) { const a = aiCfg(); a.profiles[p.id] = { ...(a.profiles[p.id] || {}), model: prof.model, endpoint: keptEndpoint(p, prof.endpoint) }; if (prof.key || !prof.hasKey) setKey(a.profiles, p.id, prof.key); }
 export function saveAIForm(f) {
   const { slot, p, prof } = readAIForm(f); const c = aiCfg()[slot];
-  if (p.key && !prof.key) { f.querySelector('[data-field="key"]').classList.add('has-error'); f.key.focus(); return false; }
+  if (p.key && !prof.key && !prof.hasKey) { f.querySelector('[data-field="key"]').classList.add('has-error'); f.key.focus(); return false; }
   if (slot === 'llm' && !prof.model) { toast('Chọn hoặc gõ tên model trước khi lưu.', 'error', 3500); if (f.model) f.model.focus(); return false; }
   keepProfile(p, prof);
   // Desktop: key chỉ nằm trong Keychain, không chép vào cấu hình lưu ở localStorage
@@ -112,7 +112,7 @@ export function saveAIForm(f) {
 export async function aiTest(btn) {
   const slot = btn.dataset.slot; const f = $(`[data-form="ai"][data-slot="${slot}"]`); if (!f) return;
   const { p, prof } = readAIForm(f);
-  if (p.key && !prof.key) { f.querySelector('[data-field="key"]').classList.add('has-error'); f.key.focus(); return; }
+  if (p.key && !prof.key && !prof.hasKey) { f.querySelector('[data-field="key"]').classList.add('has-error'); f.key.focus(); return; }
   keepProfile(p, prof); save();
   btn.classList.add('is-loading'); btn.setAttribute('aria-disabled', 'true');
   const r = await testProvider(slot, p, prof);
