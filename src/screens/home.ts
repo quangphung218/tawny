@@ -3,7 +3,7 @@ import { esc, icon, MOD_LABEL } from '../core/dom';
 import { fmtDate } from '../core/format';
 import { rec, state } from '../core/state';
 import { allActions, greeting, meetingStatus, minutesOf, openActions, sortedNotes } from '../data/query';
-import { avatars, mascot, noteRow, statusBadge } from '../shell/widgets';
+import { avatars, mascot, noteRow, sampleBadge, statusBadge } from '../shell/widgets';
 import { firstRunCard, sampleBanner, sampleNotes } from './first-run';
 
 /* =====================================================================
@@ -59,7 +59,7 @@ export function renderHome() {
 /* "Gần đây" chỉ lấy ghi chú trước hôm nay, nên khi đã có ghi chú hôm nay thì không được nói là chưa có ghi chú nào. */
 function recentEmpty() {
   const title = state.notes.length ? 'Chưa có ghi chú nào trước hôm nay' : 'Chưa có ghi chú nào';
-  return `<div class="empty empty-sm">${mascot('idle')}<h3>${title}</h3><p>Ghi chú của các cuộc họp đã qua sẽ hiện ở đây.</p><button class="btn btn-sm" data-action="new-rec" ${rec.active ? 'aria-disabled="true" title="Đang ghi một cuộc họp khác"' : ''}>${icon('mic', 'icon icon-sm')}Ghi âm ngay</button></div>`;
+  return `<div class="empty empty-sm"><h3>${title}</h3><p>Ghi chú của các cuộc họp đã qua sẽ hiện ở đây.</p><a class="btn btn-sm" href="#/new">${icon('plus', 'icon icon-sm')}Ghi chú mới</a></div>`;
 }
 function meetingCard(n) {
   const s = meetingStatus(n);
@@ -68,10 +68,11 @@ function meetingCard(n) {
     : s === 'live' ? `<a class="btn btn-sm btn-primary" href="#/note/${n.id}">${icon('mic', 'icon icon-sm')}Quay lại ghi</a>`
     : s === 'soon' ? `<a class="btn btn-sm btn-primary" href="#/note/${n.id}?rec=1">${icon('mic', 'icon icon-sm')}Ghi âm</a>`
     : `<a class="btn btn-sm" href="#/note/${n.id}">${icon('edit', 'icon icon-sm')}Chuẩn bị trước</a>`;
+  const sample = sampleBadge(n);
   const left = s === 'soon' ? `<span class="small muted">còn ${minutesOf(n.start) - nowMinutes()} phút</span>` : `<span class="small muted">đến ${n.end}</span>`;
   return `<article class="card ${s === 'soon' ? 'card-yellow' : s === 'live' ? 'card-pink' : ''} meeting-card">
     <div class="meeting-time"><strong class="od-nowrap">${n.start}</strong>${left}</div>
-    <div class="meeting-body"><div class="od-row-top" style="justify-content:space-between"><h3 class="od-fill">${esc(n.title)}</h3>${statusBadge(n)}</div>
+    <div class="meeting-body"><div class="od-row-top" style="justify-content:space-between"><h3 class="od-fill">${esc(n.title)}</h3>${sample ? `<span class="od-cluster" style="--od-gap:4px">${sample}${statusBadge(n)}</span>` : statusBadge(n)}</div>
       <div class="meeting-foot">${avatars(n.attendees)}<span class="od-cluster" style="--od-gap:8px">${n.enhanced ? `<span class="small muted">${n.enhanced.actions.length} việc · ${n.duration} phút</span>` : ''}${cta}</span></div></div>
   </article>`;
 }
