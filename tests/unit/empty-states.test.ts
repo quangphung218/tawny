@@ -22,13 +22,15 @@ afterEach(() => { vi.clearAllTimers(); vi.useRealTimers(); });
 describe('Trang chủ khi không có ghi chú nào', () => {
   beforeEach(() => { state.notes = []; open('#/home'); });
 
-  it('Gần đây hiện trạng thái rỗng có mascot và nút Ghi âm ngay, ẩn nút Tất cả', () => {
-    const empty = $('.home-grid .empty-sm');
+  it('Gần đây hiện trạng thái rỗng gọn: không mascot, nút nhỏ Ghi chú mới, ẩn nút Tất cả', () => {
+    const empty = $('.home-grid .empty.empty-sm');
     expect(empty).not.toBeNull();
-    expect(empty!.querySelector('.mascot')).not.toBeNull();
+    expect(empty!.querySelector('.mascot')).toBeNull();
     expect(empty!.querySelector('h3')?.textContent).toBe('Chưa có ghi chú nào');
-    expect(empty!.textContent).toContain('Ghi chú của các cuộc họp đã qua sẽ hiện ở đây.');
-    expect(empty!.querySelector('[data-action="new-rec"]')?.textContent).toContain('Ghi âm ngay');
+    expect(empty!.querySelector('p')?.textContent).toBe('Ghi chú của các cuộc họp đã qua sẽ hiện ở đây.');
+    const btn = empty!.querySelector('a.btn.btn-sm[href="#/new"]');
+    expect(btn?.textContent).toBe('Ghi chú mới');
+    expect(empty!.querySelector('[data-action="new-rec"]')).toBeNull();
     expect($('.home-grid a[href="#/notes"]')).toBeNull();
   });
 
@@ -44,11 +46,6 @@ describe('Trang chủ khi không có ghi chú nào', () => {
     expect(text('.stats')).toContain('0ghi chú trong 7 ngày qua');
     expect(text('.stats')).toContain('0việc cần làm còn mở');
     expect(text('.timeline')).toContain('Hôm nay lịch trống');
-  });
-
-  it('đang ghi thì nút Ghi âm ngay trong ô rỗng bị vô hiệu như ở hero', () => {
-    rec.active = true; open('#/home');
-    expect($('.empty-sm [data-action="new-rec"]')?.getAttribute('aria-disabled')).toBe('true');
   });
 });
 
