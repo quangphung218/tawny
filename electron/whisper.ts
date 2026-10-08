@@ -1,13 +1,14 @@
 import { spawn, type ChildProcess } from 'node:child_process';
 import { createWriteStream, existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync, type WriteStream } from 'node:fs';
-import { createServer } from 'node:net';
 import path from 'node:path';
 import { app } from 'electron';
+import { choosePort, HOST } from './whisper-port.js';
+
+export { PREFERRED_PORT } from './whisper-port.js';
 
 /* whisper.cpp đóng gói trong app (scripts/fetch-whisper.sh → resources/whisper, electron-builder.yml extraResources).
    Tiến trình chính chạy whisper-server trên 127.0.0.1, renderer gọi POST {endpoint}/inference (src/transcript/whisper.ts). */
 
-const HOST = '127.0.0.1';
 export const DEFAULT_MODEL = 'ggml-large-v3-turbo-q5_0.bin';
 const BIN_NAME = process.platform === 'win32' ? 'whisper-server.exe' : 'whisper-server';
 // Chờ server tự thoát trước khi buộc dừng
@@ -34,27 +35,10 @@ function findServer(): { bin: string; model: string } | null {
   return { bin, model };
 }
 
-function portFree(port: number) {
-  return new Promise<number>(resolve => {
-    const srv = createServer();
-    srv.once('error', () => resolve(0));
-    srv.listen(port, HOST, () => { const p = (srv.address() as { port: number }).port; srv.close(() => resolve(p)); });
-  });
-}
-/** Cổng ưu tiên: ít app khác dùng (cổng quen của server web hay bị trùng), cùng cổng với WEB_WHISPER_ENDPOINT */
-export const PREFERRED_PORT = 17821;
-/** Dùng lại cổng lần trước nếu còn trống (địa chỉ ổn định giữa các lần mở app), rồi PREFERRED_PORT, cuối cùng là cổng trống bất kỳ. */
+/** Cổng lưu ở whisper.json để địa chỉ ổn định giữa các lần mở app; thứ tự chọn ở choosePort (whisper-port.ts). */
 async function pickPort(file: string) {
   let last = 0; try { last = Number(JSON.parse(readFileSync(file, 'utf8')).port) || 0; } catch { /* lần đầu */ }
-  const stamp = () => `[${new Date().toISOString()}]`;
-  let port = last ? await portFree(last) : 0;
-  if (last && !port) log?.write(`${stamp()} cổng đã lưu ${last} đang bận\n`);
-  if (!port && last !== PREFERRED_PORT) port = await portFree(PREFERRED_PORT);
-  if (!port) {
-    log?.write(`${stamp()} cổng ưu tiên ${PREFERRED_PORT} đang bận, lấy cổng trống bất kỳ\n`);
-    port = await portFree(0);
-  }
-  log?.write(`${stamp()} chọn cổng ${port || 'không có'}\n`);
+  const port = await choosePort({ last, log: line => log?.write(`[${new Date().toISOString()}] ${line}\n`) });
   try { writeFileSync(file, JSON.stringify({ port })); } catch { /* không lưu được thì lần sau lấy cổng khác */ }
   return port;
 }
