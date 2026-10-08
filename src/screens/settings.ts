@@ -44,7 +44,7 @@ export function renderSettings() {
         <section class="card settings-section" id="s-mic"><h2>${icon('mic')}Micro và ghi âm</h2>
           ${row('Micro', 'Dùng cho mọi lần ghi', `<label class="sr-only" for="mic-select">Micro</label><select class="input select-inline mic-select" id="mic-select" data-action="setting-select" data-key="recording.micId">${micOptions(rc.micId)}</select>`)}
           ${row('Kiểm tra micro', 'Nói thử để xem mức âm', `<span class="od-row" style="--od-gap:12px"><span class="mic-meter" id="mic-meter" aria-hidden="true" data-keep><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span><button class="btn btn-sm" data-action="mic-test" aria-pressed="false" data-keep>${icon('mic', 'icon icon-sm')}Thử mic</button></span>`)}
-          ${row('Nguồn thu', 'Thêm âm thanh tab cho họp online', sel('source-select', 'recording.source', 'Nguồn thu', [['mic', 'Chỉ micro'], ['mic-tab', 'Micro và âm thanh tab']], rc.source))}
+          ${row('Nguồn thu', isDesktop() ? 'Thêm tiếng từ app họp' : 'Thêm âm thanh tab cho họp online', sel('source-select', 'recording.source', 'Nguồn thu', [['mic', 'Chỉ micro'], ['mic-tab', isDesktop() ? 'Micro và âm thanh của máy' : 'Micro và âm thanh tab']], rc.source))}
           ${row('Chất lượng', QUALITY[rc.quality].hint, sel('quality-select', 'recording.quality', 'Chất lượng', Object.entries(QUALITY).map(([k, q]) => [k, q.label]), rc.quality))}
         </section>
         <section class="card settings-section" id="s-detect"><h2>${icon('sparkles')}Tự phát hiện</h2>
@@ -87,14 +87,14 @@ export function renderSettings() {
         </section>
         <details class="policy adv" id="s-advanced" ${advOpen ? 'open' : ''}><summary><span class="od-field od-fill"><strong>Nâng cao</strong><span>Quyền của app, xử lý âm thanh, hành vi ghi, nhận dạng, bộ nhớ${advChanged ? ' · có mục đã chỉnh' : ''}</span></span>${icon('chevron', 'icon policy-chev')}</summary>
         <div class="adv-body">
-        <section class="card settings-section" id="s-perms"><h2>${icon('lock-open')}Quyền của app</h2><p class="small muted adv-why">Chỉ cần xem khi mic hoặc chia sẻ tab không chạy.</p>
+        <section class="card settings-section" id="s-perms"><h2>${icon('lock-open')}Quyền của app</h2><p class="small muted adv-why">${isDesktop() ? 'Chỉ cần xem khi mic hoặc âm thanh của máy không chạy.' : 'Chỉ cần xem khi mic hoặc chia sẻ tab không chạy.'}</p>
           <p class="small muted perm-env"><strong>Đang chạy:</strong> ${runEnv()[0]}. ${runEnv()[1]}</p>
           ${row('Micro', 'Để ghi âm cuộc họp', `<span class="od-row" style="--od-gap:8px"><span id="perm-status" data-keep>${permBadge(perm.state)}</span><button class="btn btn-sm btn-primary" id="perm-ask" data-action="perm-ask" hidden data-keep>${icon('mic', 'icon icon-sm')}Cho phép</button><button class="btn btn-icon btn-sm btn-ghost" data-action="perm-refresh" aria-label="Kiểm tra lại quyền">${icon('refresh', 'icon icon-sm')}</button></span>`)}
           <div class="perm-help" id="perm-help" hidden data-keep>${icon('info', 'icon icon-sm')}<span class="small"><strong>Cách mở lại quyền.</strong> <span data-guide></span></span></div>
-          ${row('Chia sẻ tab và âm thanh', 'Thu tiếng từ Meet, Zoom bản web', `<span id="cap-tab" data-keep></span>`)}
+          ${isDesktop() ? row('Âm thanh của máy', 'Thu tiếng từ app họp', `<span id="cap-tab" data-keep></span>`) : row('Chia sẻ tab và âm thanh', 'Thu tiếng từ Meet, Zoom bản web', `<span id="cap-tab" data-keep></span>`)}
           ${row('Giữ màn hình sáng', 'Không tắt màn hình khi họp lâu', `<span id="cap-wake" data-keep></span>`)}
           ${row('Giữ dữ liệu lâu dài', 'Không tự xoá file khi máy đầy', `<span class="od-row" style="--od-gap:8px"><span id="cap-persist" data-keep></span><button class="btn btn-sm" id="persist-ask" data-action="persist-ask" hidden data-keep>Bật</button></span>`)}
-          <p class="small muted privacy-note">${icon('info', 'icon icon-sm')}<span>Khi đóng gói thành app desktop, macOS và Windows sẽ hỏi thêm quyền micro của hệ điều hành một lần.</span></p>
+          <p class="small muted privacy-note">${icon('info', 'icon icon-sm')}<span>${isDesktop() ? 'macOS hỏi quyền micro một lần. Đổi lại ở Cài đặt hệ thống › Quyền riêng tư và bảo mật.' : 'Khi đóng gói thành app desktop, macOS và Windows sẽ hỏi thêm quyền micro của hệ điều hành một lần.'}</span></p>
         </section>
         <section class="card settings-section" id="s-audio"><h2>${icon('volume')}Xử lý âm thanh</h2>
           <div class="settings-row">${sw('recording.noise', 'Lọc tiếng ồn', 'Giảm tiếng quạt, gõ phím', rc.noise)}</div>
@@ -137,7 +137,7 @@ export async function refreshPermUI() {
 function setHtml(el, html) { const t = document.createElement(el.tagName); t.innerHTML = html; if (t.innerHTML !== el.innerHTML) el.innerHTML = html; }
 export async function fillStorage() {
   const els = $$('[data-storage]'); if (!els.length) return;
-  let txt = 'Trình duyệt không cho biết dung lượng.';
+  let txt = isDesktop() ? 'Chưa đọc được dung lượng còn trống.' : 'Trình duyệt không cho biết dung lượng.';
   try { if (navigator.storage && navigator.storage.estimate) { const e = await navigator.storage.estimate(); if (e.quota) txt = `Đã dùng ${fmtBytes(e.usage || 0)}, còn trống khoảng ${fmtBytes(Math.max(0, e.quota - (e.usage || 0)))}`; } } catch (e) { /* giữ câu mặc định */ }
   els.forEach(el => { if (el.textContent !== txt) el.textContent = txt; });
 }

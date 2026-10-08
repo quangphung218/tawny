@@ -10,6 +10,6 @@ export function save() {
   try { localStorage.setItem(STORE_KEY, JSON.stringify(state)); warned = false; } catch (e) {
     if (warned) return;
     warned = true;
-    toast('Chưa lưu được thay đổi vì bộ nhớ của app đã đầy. Xuất Markdown ở Cài đặt › Dữ liệu hoặc xoá bớt file ghi âm rồi thử lại.', 'error', 8000);
+    toast('Chưa lưu được thay đổi vì bộ nhớ ghi chú đã đầy. Xuất Markdown ở Cài đặt › Dữ liệu rồi xoá bớt ghi chú hoặc lời thoại cũ.', 'error', 8000);
   }
 }

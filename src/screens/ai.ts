@@ -78,7 +78,7 @@ export function renderAI() {
   return `<section class="screen" aria-labelledby="ai-title">
     <div class="screen-head"><div class="od-stack"><span class="eyebrow">Tuỳ chỉnh AI</span><h1 id="ai-title">Model AI</h1><p class="muted">Chọn model chuyển giọng nói thành chữ và model tóm tắt.</p></div></div>
     <div class="card local-bar"><label class="switch"><input type="checkbox" data-action="setting-toggle" data-key="privacy.localOnly" ${lo ? 'checked' : ''}><span class="track"></span><span class="sw-text"><strong>Chỉ trên máy</strong><span>${lo ? 'Đang khoá các model gửi dữ liệu ra ngoài' : 'Đang cho phép model trên mạng. Dữ liệu sẽ được gửi tới nhà cung cấp'}</span></span></label></div>
-    <p class="small muted ai-real-note">Chạy thật: Chrome, whisper.cpp, Ollama, LM Studio · Mô phỏng: OpenAI, Anthropic, Google, Deepgram (kết quả mẫu).</p>
+    <p class="small muted ai-real-note">${isDesktop() ? 'Chạy thật: whisper.cpp đi kèm app, Ollama, LM Studio' : 'Chạy thật: Chrome, whisper.cpp, Ollama, LM Studio'} · Mô phỏng: OpenAI, Anthropic, Google, Deepgram (kết quả mẫu).</p>
     <ol class="ai-flow" aria-label="Model đang dùng ở đâu">
       <li><span class="vs-icon" aria-hidden="true">${icon('mic')}</span><span class="od-field"><strong>Ghi âm → Lời thoại</strong><span>${esc(sttLabel())} · ${realStt ? 'chạy thật' : 'mô phỏng'}</span></span></li>
       <li><span class="vs-icon" aria-hidden="true">${icon('sparkles')}</span><span class="od-field"><strong>Tóm tắt và Hỏi đáp</strong><span>${esc(llmLabel())}${cfg.llm.chat && cfg.llm.chat.on ? ` · hỏi đáp: ${esc(cfg.llm.chat.model)}` : ''} · ${realLlm ? 'chạy thật' : 'mô phỏng'}</span></span></li>
