@@ -1,6 +1,6 @@
 import { esc, icon } from '../core/dom';
 import { rec, state, ui } from '../core/state';
-import { dateGroup, personName, sortedNotes } from '../data/query';
+import { dateGroup, noteSearchText, sortedNotes } from '../data/query';
 import { FOLDERS } from '../data/sample';
 import { mascot, noteRow } from '../shell/widgets';
 
@@ -14,7 +14,7 @@ export function renderNotes() {
   if (ui.notesFilter === 'raw') list = list.filter(n => !n.enhanced && (n.raw || n.transcript.length));
   if (ui.notesFilter === 'enhanced') list = list.filter(n => n.enhanced);
   if (ui.notesFilter === 'actions') list = list.filter(n => n.enhanced && n.enhanced.actions.some(a => !a.done));
-  if (q) list = list.filter(n => [n.title, n.raw, n.enhanced && n.enhanced.summary, n.tags.join(' '), n.attendees.map(personName).join(' ')].join(' ').toLowerCase().includes(q));
+  if (q) list = list.filter(n => noteSearchText(n).includes(q));
   const groups = []; list.forEach(n => { const g = dateGroup(n.date); let grp = groups.find(x => x.label === g); if (!grp) { grp = { label: g, items: [] }; groups.push(grp); } grp.items.push(n); });
   const chip = (id, label, count?) => `<button class="chip ${ui.notesFilter === id ? 'is-active' : ''}" data-action="notes-filter" data-value="${id}" aria-pressed="${ui.notesFilter === id}">${label}${count != null ? `<span class="chip-count">${count}</span>` : ''}</button>`;
   const folderBtn = (id, name, color) => `<button class="folder-item ${ui.notesFolder === id ? 'is-active' : ''}" data-action="notes-folder" data-value="${id}" aria-pressed="${ui.notesFolder === id}">${color ? `<span class="dot" style="background:${color}"></span>` : icon('notes', 'icon icon-sm')}<span class="od-fill od-truncate">${esc(name)}</span><span class="small muted">${id === 'all' ? state.notes.length : state.notes.filter(n => n.folder === id).length}</span></button>`;
