@@ -60,6 +60,19 @@ Biến môi trường dùng khi thử hoặc test:
 - `CU_NOT_WHISPER_BIN`: đường dẫn whisper-server khác; `off` để không chạy server.
 - `CU_NOT_WHISPER_MODEL`: đường dẫn file model.
 
+## Kiểm tra âm thanh của máy
+
+Nguồn thu "Micro và âm thanh của máy" không có hộp chọn mỗi lần ghi: tiến trình chính (`electron/main.ts`, `setDisplayMediaRequestHandler`) tự trả màn hình đầu tiên kèm âm thanh hệ thống (`audio: 'loopback'`). Kiểm trên bản đóng gói, vì chỉ bản này có `NSAudioCaptureUsageDescription` trong Info.plist (`electron-builder.yml`, mục `extendInfo`). Thiếu khoá này thì macOS không hỏi quyền thu âm thanh hệ thống, nên kết quả từ `npm run electron:dev` chưa đại diện cho bản phát hành.
+
+1. `npm run dist:mac`, mở `release/mac-arm64/Cú Nốt.app`.
+2. Cài đặt › Micro và ghi âm › Nguồn thu: chọn "Micro và âm thanh của máy". Ở Quyền của app, hàng "Âm thanh của máy" hiện "Thu khi chọn nguồn này".
+3. Mở một video hoặc cuộc họp có tiếng, hoặc chạy `say "Xin chào, đây là thử thu âm thanh của máy"` trong Terminal.
+4. Trang chủ › Ghi âm ngay. Lần đầu macOS hỏi quyền Micro, sau đó hỏi quyền thu âm thanh hệ thống hoặc Ghi màn hình; chọn Cho phép. Thông báo phải là "Đã bắt đầu ghi micro và âm thanh của máy."
+5. Ghi khoảng 15 giây rồi Dừng. Mở Ghi âm, nghe lại file: phải có cả tiếng từ loa, không chỉ tiếng micro.
+6. Nếu thông báo là "Không thu được âm thanh của máy. Mình chỉ ghi từ micro." hoặc file không có tiếng loa: mở Cài đặt hệ thống › Quyền riêng tư và bảo mật, kiểm tra Cú Nốt có trong Micro và trong Ghi màn hình và âm thanh hệ thống. Bật xong thì thoát hẳn app (⌘Q) rồi mở lại.
+
+Kiểm tự động trên máy thật (phát `say`, đo mức âm, ghi qua giao diện, thử whisper và Ollama thật nếu có): `P4_MACHINE=1 npx playwright test tests/e2e/evidence/p4-machine.spec.ts`. Kết quả và ảnh ở [docs/p4-evidence/README.md](p4-evidence/README.md).
+
 ## Test tự động
 
 `tests/e2e/electron/whisper.spec.ts` chạy app với whisper-server giả (`fake-whisper-server.mjs`, nhận cùng tham số và trả JSON như `/inference`) và Ollama giả: ghi rồi dừng thấy "Đang tạo lời thoại" rồi "Đang tóm tắt" (GA-26), server tự khởi động lại khi chết, thoát app thì không còn tiến trình. Các test Electron khác chạy với `CU_NOT_WHISPER_BIN=off`.
