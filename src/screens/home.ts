@@ -84,13 +84,13 @@ function ownCard(n) {
     : s === 'done' ? `<a class="btn btn-sm" href="#/note/${n.id}">Xem ghi chú ${icon('chevron', 'icon icon-sm')}</a>`
     : s === 'raw' ? `<a class="btn btn-sm btn-accent" href="#/note/${n.id}">${icon('sparkles', 'icon icon-sm')}Tóm tắt cuộc họp</a>`
     : `<a class="btn btn-sm" href="#/note/${n.id}">${icon('edit', 'icon icon-sm')}Mở ghi chú</a>`;
-  return cardMarkup(n, s, `<span class="small muted">${n.duration ? `${n.duration} phút` : ''}</span>`, cta);
+  return cardMarkup(n, s, `<span class="small muted">${n.duration ? `${n.duration} phút` : ''}</span>`, cta, statusBadge(n, s));
 }
-function cardMarkup(n, s, left, cta) {
+function cardMarkup(n, s, left, cta, badge = statusBadge(n)) {
   const sample = sampleBadge(n);
   return `<article class="card ${s === 'soon' ? 'card-yellow' : s === 'live' ? 'card-pink' : ''} meeting-card">
     <div class="meeting-time"><strong class="od-nowrap">${n.start}</strong>${left}</div>
-    <div class="meeting-body"><div class="od-row-top" style="justify-content:space-between"><h3 class="od-fill">${esc(n.title)}</h3>${sample ? `<span class="od-cluster" style="--od-gap:4px">${sample}${statusBadge(n)}</span>` : statusBadge(n)}</div>
+    <div class="meeting-body"><div class="od-row-top" style="justify-content:space-between"><h3 class="od-fill">${esc(n.title)}</h3>${sample ? `<span class="od-cluster" style="--od-gap:4px">${sample}${badge}</span>` : badge}</div>
       <div class="meeting-foot">${avatars(n.attendees)}<span class="od-cluster" style="--od-gap:8px">${n.enhanced ? `<span class="small muted">${n.enhanced.actions.length} việc · ${n.duration} phút</span>` : ''}${cta}</span></div></div>
   </article>`;
 }
