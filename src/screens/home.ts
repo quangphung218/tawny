@@ -4,6 +4,7 @@ import { fmtDate } from '../core/format';
 import { rec, state } from '../core/state';
 import { greeting, meetingStatus, minutesOf, openActions, sortedNotes } from '../data/query';
 import { avatars, mascot, noteRow, statusBadge } from '../shell/widgets';
+import { firstRunCard, sampleBanner, sampleNotes } from './first-run';
 
 /* =====================================================================
    HOME
@@ -16,7 +17,9 @@ export function renderHome() {
   const rawCount = state.notes.filter(n => !n.enhanced && (n.raw.trim() || n.transcript.length)).length;
   const weekNotes = state.notes.filter(n => ((new Date(TODAY) as any) - (new Date(n.date) as any)) / 86400000 <= 7).length;
   const minutes = state.notes.reduce((s, n) => s + (n.duration || 0), 0);
+  const fr = state.settings.firstRun;
   return `<section class="screen" aria-labelledby="home-title">
+    ${fr && sampleNotes().length ? sampleBanner() : ''}
     <div class="hero">
       <div class="od-stack" style="--od-gap:12px">
         <span class="eyebrow">${fmtDate(TODAY)} · ${nowHM()}</span>
@@ -26,6 +29,7 @@ export function renderHome() {
       </div>
       ${mascot(rec.active ? 'listening' : 'idle')}
     </div>
+    ${fr && !fr.dismissed ? firstRunCard() : ''}
     <div class="stats stagger">
       <div class="card card-soft stat-card"><span class="stat-icon" style="background:var(--sky-soft)">${icon('notes')}</span><div class="od-stat"><strong>${weekNotes}</strong><span>ghi chú trong 7 ngày qua</span></div></div>
       <a class="card card-soft stat-card" href="#/tasks" style="text-decoration:none;color:inherit"><span class="stat-icon" style="background:var(--sun-soft)">${icon('tasks')}</span><div class="od-stat"><strong>${acts.length}</strong><span>việc cần làm còn mở</span></div></a>

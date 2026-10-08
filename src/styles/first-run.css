@@ -1,0 +1,42 @@
+/* Trải nghiệm lần đầu: dải dữ liệu mẫu và thẻ Bắt đầu (design/first-run.md, mục "MỚI" của mockup).
+   Chỉ dùng token sẵn có; nhãn "Tiếp theo" chưa có trong app nên khai ở đây. */
+.badge-next { background: var(--sun); color: var(--on-sun); }
+
+/* Dải dữ liệu mẫu */
+.sample-bar { display: flex; align-items: center; flex-wrap: wrap; gap: var(--s3) var(--s4); padding: var(--s3) var(--s4); margin-bottom: var(--s4); }
+.sample-bar > .od-field { flex: 1 1 280px; }
+.sample-bar > .od-field > span { font-size: var(--fs-xs); color: var(--ink-2); }
+
+/* Thẻ Bắt đầu với Cú Nốt */
+.start-card { display: grid; gap: var(--s4); padding: var(--s5) var(--s6) var(--s6); margin-bottom: var(--s6); }
+.start-head { display: flex; align-items: flex-start; justify-content: space-between; flex-wrap: wrap; gap: var(--s2) var(--s4); }
+.start-head > .od-stack { flex: 1 1 320px; --od-gap: var(--s1); }
+.start-head h2, .start-done h2 { font-size: var(--fs-lg); }
+.start-head p, .start-done p { max-width: 60ch; color: var(--ink-2); }
+.start-meter { display: flex; align-items: center; flex-wrap: wrap; gap: var(--s3); font-size: var(--fs-xs); }
+.start-meter .progress { flex: 1 1 160px; max-width: 280px; }
+.start-steps { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--s3); margin: 0; padding: 0; list-style: none; }
+.start-step { display: grid; align-content: start; justify-items: start; gap: var(--s2); min-width: 0; padding: var(--s4); border: 1.5px solid var(--line-strong); border-radius: var(--r-card); background: var(--surface-2); }
+.start-step h3 { font-size: var(--fs-md); }
+.start-step p, .step-hint { font-size: var(--fs-xs); color: var(--ink-2); }
+.step-hint { font-weight: 700; }
+.step-top { display: flex; align-items: center; justify-content: space-between; gap: var(--s2); width: 100%; }
+.step-num { display: inline-flex; align-items: center; justify-content: center; width: 32px; height: 32px; flex: none; border: var(--bw) solid var(--outline); border-radius: 50%; background: var(--surface); color: var(--ink); font-family: var(--font-display); font-weight: 700; }
+.start-step.is-next { border: var(--bw) solid var(--outline); background: var(--sun-soft); }
+.is-next .step-num { background: var(--sun); color: var(--on-sun); }
+.is-done .step-num { background: var(--brand); color: var(--on-brand); }
+.start-step .btn { margin-top: var(--s1); }
+.start-done { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: var(--s5); }
+.start-done .mascot { width: 96px; height: 96px; }
+
+@media (max-width: 767px) {
+  .sample-bar { align-items: flex-start; }
+  .sample-bar > .btn { width: 100%; }
+  .start-card { padding: var(--s4); }
+  .start-steps { grid-template-columns: minmax(0, 1fr); }
+  .start-step.is-done p, .start-step.is-later p { display: none; }
+  .start-step.is-next .btn { justify-self: stretch; }
+  .start-done { grid-template-columns: auto minmax(0, 1fr); gap: var(--s4); }
+  .start-done .mascot { width: 72px; height: 72px; }
+  .start-done .btn { grid-column: 1 / -1; }
+}

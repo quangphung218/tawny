@@ -1,3 +1,4 @@
+import { announce } from '../core/announce';
 import { $ } from '../core/dom';
 import { morph } from '../core/morph';
 import { scrollPos, scrollSet } from '../core/scroll';
@@ -7,6 +8,7 @@ import { save } from '../data/save';
 import { detectCheck, renderDetect } from '../detect';
 import { recStart } from '../recording/capture';
 import { renderAI } from '../screens/ai';
+import { markFirstRun } from '../screens/first-run';
 import { createNote, fillAudio, renderEditor } from '../screens/editor';
 import { renderHome } from '../screens/home';
 import { renderNotes } from '../screens/notes';
@@ -77,6 +79,7 @@ export function afterRender(r, { entered = true, moved = true } = {}) {
     for (const el of [$('#transcript-body'), $('#chat-log')]) if (el && !el._pinned) { el._pinned = true; el.scrollTop = el.scrollHeight; }
     fillAudio();
   }
+  if (r.name === 'tasks' && entered) { const msg = markFirstRun('tasks'); if (msg) { save(); announce(msg); } }
   if (r.name === 'recordings') fillListAudio();
   if (r.name === 'settings') { refreshPermUI(); fillStorage(); fillPermPanel(); }
   if (r.name !== 'settings' && micTest.stream) micTestStop();
