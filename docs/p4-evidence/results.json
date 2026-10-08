@@ -1,0 +1,36 @@
+{
+  "env": {
+    "os": "ProductName:\t\tmacOS · ProductVersion:\t\t26.6.2 · BuildVersion:\t\t25G83",
+    "arch": "arm64",
+    "voice": "Linh",
+    "build": "Chưa đóng gói (launchApp, chạy Electron từ mã nguồn): thiếu NSAudioCaptureUsageDescription trong Info.plist nên kết quả âm thanh của máy chưa đại diện cho bản phát hành",
+    "electron": "44.6.0",
+    "whisper": "không có (thiếu resources/whisper và CU_NOT_WHISPER_BIN)"
+  },
+  "results": {
+    "a": {
+      "result": "Không đạt",
+      "measure": "audio track: 0, video track: 0",
+      "reason": "getDisplayMedia lỗi (NotAllowedError: Permission denied)",
+      "shots": []
+    },
+    "b": {
+      "result": "Không đạt",
+      "measure": "",
+      "reason": "\u001b[2mexpect(\u001b[22m\u001b[31mlocator\u001b[39m\u001b[2m).\u001b[22mtoBeVisible\u001b[2m(\u001b[22m\u001b[2m)\u001b[22m failed",
+      "shots": []
+    },
+    "b-whisper": {
+      "result": "Chưa thử",
+      "measure": "",
+      "reason": "Bước (b) chưa tạo được file ghi âm",
+      "shots": []
+    },
+    "c": {
+      "result": "Chưa thử",
+      "measure": "",
+      "reason": "GET http://127.0.0.1:11434/api/tags không kết nối được",
+      "shots": []
+    }
+  }
+}
