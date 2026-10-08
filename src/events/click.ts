@@ -1,4 +1,4 @@
-import { provList, provOf, useFor } from '../ai/providers';
+import { provList, provOf, removeKey, useFor } from '../ai/providers';
 import { enhance, enhancePair, enhanceReal } from '../ai/summary';
 import { openCompare, useVersion, versionsOf } from '../ai/versions';
 import { aiCfg, DEFAULT_PROMPT, LLM_PROVIDERS, STT_PROVIDERS } from '../config/ai';
@@ -127,10 +127,12 @@ export function onClick(e) {
     case 'delete-audio': confirmModal({ title: 'Xoá file ghi âm?', text: deleteAudioText(n.title), okLabel: 'Xoá file', danger: true, onOk() { dropAudio(n); save(); render(); toast('Đã xoá file ghi âm.', 'info'); } }); break;
     case 'clear-audio-all': confirmModal({ title: 'Xoá mọi file ghi âm?', text: clearAudioAllText(), okLabel: 'Xoá hết', danger: true, onOk() { state.notes.forEach(dropAudio); AudioDB.clear().catch(() => {}); save(); render(); toast('Đã xoá mọi file ghi âm.', 'info'); } }); break;
     case 'ai-provider': { const slot = btn.dataset.slot; const pid = btn.dataset.value; const pv = provList(slot).find(x => x.id === pid); const pick = () => { ui.aiDraft = { ...(ui.aiDraft || {}), [slot]: pid === provOf(slot).id ? null : pid }; render(); const f = $(`[data-action="ai-provider"][data-slot="${slot}"][data-value="${pid}"]`); if (f) f.focus(); };
-      if (privCfg().localOnly && pv.flow === 'cloud') { confirmModal({ title: 'Tắt chế độ Chỉ trên máy?', text: `${esc(pv.name)} gửi lời thoại và ghi chú tới máy chủ của họ. Muốn cấu hình thì cần tắt Chỉ trên máy. Trong bản này ${esc(pv.name)} vẫn là mô phỏng.`, okLabel: 'Tắt và chọn', onOk() { privCfg().localOnly = false; save(); pick(); } }); break; }
+      if (privCfg().localOnly && pv.flow === 'cloud') { confirmModal({ title: 'Tắt chế độ Chỉ trên máy?', text: `${esc(pv.name)} gửi lời thoại và ghi chú tới máy chủ của họ. Muốn cấu hình thì cần tắt Chỉ trên máy.`, okLabel: 'Tắt và chọn', onOk() { privCfg().localOnly = false; save(); pick(); } }); break; }
       pick(); break; }
     case 'ai-draft-cancel': ui.aiDraft = { ...(ui.aiDraft || {}), [btn.dataset.slot]: null }; render(); break;
     case 'ai-key-toggle': { const slot = btn.dataset.slot; aiKeyVisible[slot] = !aiKeyVisible[slot]; const inp = $(`#ai-${slot}-key`); if (inp) { inp.type = aiKeyVisible[slot] ? 'text' : 'password'; btn.setAttribute('aria-label', aiKeyVisible[slot] ? 'Ẩn key' : 'Hiện key'); btn.innerHTML = icon(aiKeyVisible[slot] ? 'x' : 'search', 'icon icon-sm'); } break; }
+    case 'ai-key-remove': { const slot = btn.dataset.slot; const pv = provList(slot).find(x => x.id === btn.dataset.provider); if (!pv) break; const using = provOf(slot).id === pv.id;
+      confirmModal({ title: `Xoá key của ${esc(pv.name)}?`, text: `Key sẽ bị xoá khỏi máy này, cùng trạng thái kết nối và model đã chọn của ${esc(pv.name)}.${using ? ` Cú Nốt đang dùng ${esc(pv.name)}: muốn dùng tiếp thì dán key mới, bấm Kết nối rồi chọn model.` : ''}`, okLabel: 'Xoá key', danger: true, onOk() { removeKey(pv.id); save(); render(); toast(`Đã xoá key của ${esc(pv.name)}.`, 'info'); const k = $(`#ai-${slot}-key`); if (k) k.focus(); } }); break; }
     case 'ai-prompt-reset': { const t = $('#ai-llm-prompt'); if (t) t.value = DEFAULT_PROMPT; toast('Đã điền lại câu lệnh gốc. Bấm Lưu để áp dụng.', 'info', 2500); break; }
     case 'ai-test': aiTest(btn); break;
     case 'go-raw': ui.notesFilter = 'raw'; ui.notesFolder = 'all'; ui.searchQuery = ''; if (route().name === 'notes') render(); else go('notes'); break;
