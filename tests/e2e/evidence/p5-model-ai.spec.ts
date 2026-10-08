@@ -5,16 +5,18 @@ import { modal, openApp, toastWith } from '../ai/helpers';
 import { launchApp, ROOT, type Launched } from '../electron/launch';
 
 /* Ảnh màn Model AI cho P5 (docs/p5-evidence/README.md), ở 1280px, chế độ sáng.
-   P5_SHOT=before (mặc định) chụp hiện trạng trước khi sửa vào docs/p5-evidence/before/ và kiểm đúng các chỗ sai (chỉ xanh trên mã trước P5);
+   Chỉ chạy khi đặt P5_SHOT; không đặt (ví dụ trong npm run test:e2e) thì skip cả file, vì nhóm "trước" chỉ xanh trên mã trước P5
+   và cả hai nhóm ghi đè ảnh trong docs/p5-evidence/.
+   P5_SHOT=before chụp hiện trạng trước khi sửa vào docs/p5-evidence/before/ và kiểm đúng các chỗ sai (chỉ xanh trên mã trước P5);
    P5_SHOT=after chụp các cảnh sau khi sửa vào docs/p5-evidence/after/ và kiểm đúng hành vi mới.
    Bản web: mọi request ra ngoài bản preview bị chặn bằng page.route.
    Cảnh Google ở ảnh sau chạy bản desktop (bản web không kết nối cloud): net.fetch của tiến trình chính được thay bằng
    API Gemini giả, không gọi mạng thật, không dùng key thật, Keychain giả của Chromium.
-   Chạy: npx playwright test tests/e2e/evidence/p5-model-ai.spec.ts (thêm P5_SHOT=after để chụp ảnh sau) */
+   Chạy: P5_SHOT=before npx playwright test tests/e2e/evidence/p5-model-ai.spec.ts (hoặc P5_SHOT=after để chụp ảnh sau) */
 
-const SHOT = process.env.P5_SHOT === 'after' ? 'after' : 'before';
-const BEFORE = SHOT === 'before';
-const OUT = path.join(ROOT, 'docs', 'p5-evidence', SHOT);
+const SHOT = process.env.P5_SHOT === 'before' || process.env.P5_SHOT === 'after' ? process.env.P5_SHOT : '';
+test.skip(!SHOT, 'chỉ chạy khi đặt P5_SHOT=before hoặc P5_SHOT=after');
+const OUT = path.join(ROOT, 'docs', 'p5-evidence', SHOT || 'none');
 const FAKE_KEY = 'test-key-0000';
 const BAD_KEY = 'wrong-key-9999';
 /** Danh sách model API Gemini giả trả về (đã lọc theo generateContent) */
@@ -66,7 +68,7 @@ async function shoot(page: Page, area: Locator, marks: Locator[], file: string, 
    Ảnh trước (mã trước P5, bản web)
    ===================================================================== */
 test.describe('ảnh trước', () => {
-  test.skip(!BEFORE, 'chỉ chạy với P5_SHOT=before');
+  test.skip(SHOT !== 'before', 'chỉ chạy với P5_SHOT=before');
 
   test('P5 before (1): Tóm tắt chọn Google, dán key giả, Thử kết nối', async ({ page }) => {
     await open(page);
@@ -111,7 +113,7 @@ test.describe('ảnh trước', () => {
    Ảnh sau: Google trên bản desktop, API Gemini giả ở tiến trình chính
    ===================================================================== */
 test.describe('ảnh sau · Google (desktop)', () => {
-  test.skip(BEFORE, 'chỉ chạy với P5_SHOT=after');
+  test.skip(SHOT !== 'after', 'chỉ chạy với P5_SHOT=after');
   test.describe.configure({ mode: 'serial' });
 
   let run: Launched;
@@ -196,7 +198,7 @@ test.describe('ảnh sau · Google (desktop)', () => {
    Ảnh sau: Ollama và whisper.cpp trên bản web (cùng cảnh với ảnh trước)
    ===================================================================== */
 test.describe('ảnh sau · bản web', () => {
-  test.skip(BEFORE, 'chỉ chạy với P5_SHOT=after');
+  test.skip(SHOT !== 'after', 'chỉ chạy với P5_SHOT=after');
 
   test('P5 after (3): Tóm tắt với Ollama chưa kết nối, không có model mặc định', async ({ page }) => {
     await open(page);
