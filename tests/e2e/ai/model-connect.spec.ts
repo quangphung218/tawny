@@ -44,6 +44,8 @@ async function fakeDesktop(page: Page, opts: FakeOpts = {}) {
         // Như tiến trình chính: dùng key mới hoặc key đã lưu; key mới chỉ được lưu khi kết nối thành công
         async connect(provider: string, key?: string) {
           w.__cuCalls.push({ provider, key: key || '' });
+          // Ca "Đang kiểm tra": chờ tới khi test gọi __cuRelease()
+          if (w.__cuHold) await w.__cuHold;
           const k = key || keys()[provider];
           if (!k) return { ok: false, kind: 'nokey', hint: '' };
           const r = w.__cuNext || { ok: false, kind: 'net', hint: '' };
@@ -320,4 +322,64 @@ test('MC-11 ô API key không bao giờ chứa key đã lưu', async ({ page }) 
   await page.reload();
   await page.goto('/#/ai');
   await empty();
+});
+
+test('MC-12 dán key mới rồi bấm Lưu: bị chặn, báo tại ô key; Kết nối xong thì Lưu được', async ({ page }) => {
+  await fakeDesktop(page, { keys: { gemini: OLD_KEY } });
+  await openApp(page, { settings: GEMINI_IN_USE });
+  await page.goto('/#/ai');
+  const keyField = slot(page).locator('[data-field="key"]');
+  const save = slot(page).locator('button[type="submit"]');
+
+  await keyInput(page).fill(NEW_KEY);
+  await save.click();
+  await expect(keyField).toHaveClass(/has-error/);
+  await expect(keyField.locator('.error')).toHaveText('Bấm Kết nối để kiểm tra và dùng key mới.');
+  await expect(keyInput(page)).toBeFocused();
+  await expect(keyInput(page)).toHaveAttribute('aria-invalid', 'true');
+  await expect(page.locator('#toast-root')).not.toContainText('Đang dùng');
+  expect(await connectCalls(page)).toEqual([]);
+  expect((await storedKeys(page)).gemini).toBe(OLD_KEY);
+
+  await nextConnect(page, { ok: true, models: [OLD_MODEL, ...GEMINI], hint: '', stored: true });
+  await connectBtn(page).click();
+  await expect(toastWith(page, 'Đã kết nối Google')).toBeVisible();
+  await expect(keyInput(page)).toHaveValue('');
+  expect((await storedKeys(page)).gemini).toBe(NEW_KEY);
+  await save.click();
+  await expect(toastWith(page, 'Đang dùng Google.')).toBeVisible();
+  await expect(keyField).not.toHaveClass(/has-error/);
+});
+
+test('MC-13 đang kiểm tra: nút aria-busy ghi "Đang kiểm tra…", ô model khoá, nhãn trong vùng aria-live', async ({ page }) => {
+  await fakeDesktop(page, { keys: { gemini: OLD_KEY } });
+  await openApp(page, { settings: GEMINI_IN_USE });
+  await page.goto('/#/ai');
+  await expect(modelSel(page)).toBeEnabled();
+  // Key đã lưu ghi thành chữ trong hint của ô key, ô key trỏ tới hint đó
+  await expect(page.locator('#ai-llm-key-hint')).toContainText(`Đã lưu key ••••${OLD_KEY.slice(-4)}`);
+  expect((await keyInput(page).getAttribute('aria-describedby'))!.split(' ')).toContain('ai-llm-key-hint');
+  await expect(keyInput(page)).toHaveAttribute('placeholder', `Đã lưu key ••••${OLD_KEY.slice(-4)}`);
+
+  await page.evaluate(() => { const w = window as any; w.__cuHold = new Promise(r => { w.__cuRelease = r; }); });
+  await nextConnect(page, { ok: true, models: [OLD_MODEL, ...GEMINI], hint: '', stored: true });
+  await connectBtn(page).click();
+
+  await expect(connectBtn(page)).toHaveAttribute('aria-busy', 'true');
+  await expect(connectBtn(page)).toHaveText('Đang kiểm tra…');
+  await expect(badge(page)).toHaveText('Đang kiểm tra');
+  await expect(slot(page).locator('.ai-slot-head [aria-live="polite"] .badge')).toHaveText('Đang kiểm tra');
+  await expect(modelSel(page)).toBeDisabled();
+  await expect(modelBox(page)).toHaveAttribute('aria-disabled', 'true');
+  await expect(modelHint(page)).toHaveText('Đang kiểm tra kết nối…');
+  // Bấm lại trong lúc chờ (nút aria-disabled nên phải ép bấm): không gọi thêm lần nào
+  await connectBtn(page).click({ force: true });
+  expect(await connectCalls(page)).toHaveLength(1);
+
+  await page.evaluate(() => { const w = window as any; w.__cuHold = null; w.__cuRelease(); });
+  await expect(badge(page)).toHaveText(`Đã kết nối · ${GEMINI.length + 1} model`);
+  await expect(connectBtn(page)).not.toHaveAttribute('aria-busy', /.*/);
+  await expect(connectBtn(page)).toHaveText('Kết nối lại');
+  await expect(modelSel(page)).toBeEnabled();
+  await expect(modelSel(page)).toHaveValue(OLD_MODEL);
 });
