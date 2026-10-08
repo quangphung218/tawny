@@ -10,6 +10,7 @@ import { state, ui } from '../core/state';
 import { resolvedTheme } from '../core/theme';
 import { toast } from '../core/toast';
 import { save } from '../data/save';
+import { keysInKeychain } from '../platform/secrets';
 import { DETECT_APPS, detectDismissed } from '../detect';
 import { openModal } from '../overlays/modal';
 import { QUALITY } from '../recording/capture';
@@ -64,12 +65,12 @@ export function renderSettings() {
           <div class="settings-row">${sw('recording.consentAsk', 'Nhắc báo người dự họp', 'Hỏi trước mỗi lần ghi', rc.consentAsk)}</div>
           <div class="settings-row settings-block"><div class="field od-fill"><label for="consent-text">Câu thông báo</label><textarea class="input" id="consent-text" rows="3">${esc(rc.consentText)}</textarea><div class="settings-block-foot"><span class="hint">Sao chép vào khung chat cuộc họp, hoặc đọc to trước khi ghi.</span><div class="od-cluster" style="--od-gap:8px"><button class="btn btn-sm" data-action="consent-save">${icon('check', 'icon icon-sm')}Lưu</button><button class="btn btn-sm" data-action="consent-copy">${icon('copy', 'icon icon-sm')}Sao chép</button><button class="btn btn-sm btn-ghost" data-action="consent-reset">${icon('refresh', 'icon icon-sm')}Câu gốc</button></div></div></div></div>
           ${row('Tự xoá file ghi âm', 'Lời thoại và ghi chú vẫn giữ', sel('keep-select', 'recording.keepDays', 'Tự xoá file ghi âm', [[0, 'Không bao giờ'], [7, 'Sau 7 ngày'], [30, 'Sau 30 ngày'], [90, 'Sau 90 ngày']], rc.keepDays))}
-          <p class="small muted privacy-note">${icon('info', 'icon icon-sm')}<span>File ghi âm và ghi chú luôn nằm trên máy này. Âm thanh chỉ đi qua máy chủ Google khi bạn cho phép nhận dạng qua Google. Lời thoại và ghi chú chỉ gửi tới model bạn chọn trong Model AI.</span></p>
+          <p class="small muted privacy-note">${icon('info', 'icon icon-sm')}<span>File ghi âm và ghi chú luôn nằm trên máy này.${isDesktop() ? '' : ' Âm thanh chỉ đi qua máy chủ Google khi bạn cho phép nhận dạng qua Google.'} Lời thoại và ghi chú chỉ gửi tới model bạn chọn trong Model AI.</span></p>
           ${policyHtml()}
         </section>
         <section class="card settings-section" id="s-calendar"><h2>${icon('calendar')}Lịch</h2>
-          <div class="settings-row">${sw('calendars.google', 'Google Calendar', 'Tự tạo ghi chú theo lịch', s.calendars.google)}</div>
-          <div class="settings-row">${sw('calendars.outlook', 'Outlook', 'Microsoft 365 và Exchange', s.calendars.outlook)}</div>
+          <div class="settings-row">${sw('calendars.google', 'Google Calendar', 'Tự tạo ghi chú theo lịch · mô phỏng', s.calendars.google)}</div>
+          <div class="settings-row">${sw('calendars.outlook', 'Outlook', 'Microsoft 365 và Exchange · mô phỏng', s.calendars.outlook)}</div>
         </section>
         <section class="card settings-section" id="s-notes"><h2>${icon('notes')}Ghi chú</h2>
           ${row('Mẫu mặc định', 'Cho ghi chú mới', `<label class="sr-only" for="tpl-select">Mẫu</label><select class="input select-inline" id="tpl-select" data-action="setting-select" data-key="defaultTemplate">${state.templates.map(t => `<option value="${t.id}" ${t.id === s.defaultTemplate ? 'selected' : ''}>${esc(t.name)}</option>`).join('')}</select>`)}
@@ -110,7 +111,7 @@ export function renderSettings() {
           <div class="settings-row">${sw('recording.diarize', 'Phân biệt người nói', 'Đổi người nói ngay khi ghi', rc.diarize)}</div>
         </section>
         <section class="card settings-section" id="s-storage"><h2>${icon('download')}Bộ nhớ</h2>
-          ${row('Bộ nhớ trình duyệt', 'Nơi lưu file ghi âm', `<span class="small od-nowrap" data-storage data-keep>Đang tính…</span>`)}
+          ${row(isDesktop() ? 'Bộ nhớ của app' : 'Bộ nhớ trình duyệt','Nơi lưu file ghi âm', `<span class="small od-nowrap" data-storage data-keep>Đang tính…</span>`)}
         </section>
         </div>
         </details>
@@ -127,7 +128,7 @@ export async function refreshPermUI() {
   const st = await micPermState();
   const box = $('#perm-status'); if (box) setHtml(box, permBadge(st));
   const ask = $('#perm-ask'); if (ask) ask.hidden = st === 'granted' || st === 'unsupported' || st === 'denied';
-  const help = $('#perm-help'); if (help) { help.hidden = !(st === 'denied' || st === 'unsupported'); const t = help.querySelector('[data-guide]'); if (t) t.textContent = st === 'unsupported' ? 'Trình duyệt hoặc khung xem này không cho dùng micro. Hãy mở index.html bằng Chrome hoặc Edge.' : browserGuide(); }
+  const help = $('#perm-help'); if (help) { help.hidden = !(st === 'denied' || st === 'unsupported'); const t = help.querySelector('[data-guide]'); if (t) t.textContent = st !== 'unsupported' ? browserGuide() : isDesktop() ? 'Thoát hẳn Cú Nốt (⌘Q) rồi mở lại. Nếu vẫn lỗi, hãy cài bản Cú Nốt mới nhất.' : 'Trình duyệt hoặc khung xem này không cho dùng micro. Hãy mở index.html bằng Chrome hoặc Edge.'; }
   const sel = $('#mic-select'); if (sel) { await listMics(); setHtml(sel, micOptions(recCfg().micId)); }
 }
 /* Chỉ ghi khi nội dung khác, để gọi lại sau mỗi lần vẽ không thay node đang hiện */
@@ -154,6 +155,8 @@ export async function askPersist(silent) {
   fillPermPanel(); return ok;
 }
 function runEnv() {
+  // Desktop chạy từ file đóng gói: giao thức và địa chỉ trang không nói gì với người dùng
+  if (isDesktop()) return ['Ứng dụng Cú Nốt trên máy', 'Quyền micro do macOS quản lý và được nhớ cho lần sau.'];
   const pr = location.protocol;
   if (pr === 'file:') return ['Mở file trực tiếp', 'Chrome có thể hỏi lại quyền micro mỗi lần mở.'];
   if (/^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname)) return ['Máy chủ trên máy (localhost)', 'Quyền micro được nhớ cho lần sau.'];
@@ -181,7 +184,7 @@ export function policyItems() {
     ['Micro chỉ bật khi bạn bấm Ghi âm', 'Khi đang ghi luôn có chấm đỏ và đồng hồ. Bấm Dừng ghi là micro tắt ngay.'],
     ['Nhận dạng giọng nói', p.cloudSpeech === 'always' ? 'Bạn đã cho phép gửi âm thanh lên Google khi máy chưa có gói nhận dạng. Đổi lại ở mục Lời thoại.' : p.cloudSpeech === 'never' ? 'Không gửi âm thanh lên Google. Máy chưa có gói nhận dạng thì dùng lời thoại mẫu.' : 'Nếu máy chưa nhận dạng được, Cú Nốt hỏi trước khi gửi âm thanh lên Google. Bạn có thể từ chối.'],
     ['Model AI trên mạng', p.localOnly ? 'Đang khoá vì Chỉ trên máy đang bật. Không có lời thoại hay ghi chú nào được gửi ra ngoài.' : 'Chỉ trên máy đang tắt. Khi bạn dùng model trên mạng, lời thoại và ghi chú được gửi tới nhà cung cấp bạn chọn.'],
-    ['API key', 'Chỉ lưu trong trình duyệt trên máy này, không gửi đi đâu khác ngoài nhà cung cấp tương ứng.'],
+    ['API key', `${keysInKeychain() ? 'Lưu trong Keychain của máy' : isDesktop() ? 'Chỉ lưu trên máy này' : 'Chỉ lưu trong trình duyệt trên máy này'}, không gửi đi đâu khác ngoài nhà cung cấp tương ứng.`],
     ['Người dự họp', 'Hãy báo cho mọi người trước khi ghi. Giọng nói của họ là dữ liệu cá nhân theo Luật Bảo vệ dữ liệu cá nhân 2025.'],
     ['Xoá dữ liệu', `Xoá từng file, xoá tất cả ở mục Dữ liệu, hoặc đặt tự xoá. Hiện tại: ${days ? `tự xoá file ghi âm sau ${days} ngày` : 'không tự xoá'}.`],
   ];
@@ -199,7 +202,7 @@ export const micTest = { stream: null, ctx: null, raf: null };
 export async function micTestToggle(btn) {
   const meter = $('#mic-meter');
   if (micTest.stream) { micTestStop(); btn.setAttribute('aria-pressed', 'false'); btn.innerHTML = `${icon('mic', 'icon icon-sm')}Thử mic`; return; }
-  if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia || !window.isSecureContext) { toast('Trình duyệt này không cho dùng mic ở đây. Hãy mở index.html bằng Chrome.', 'error', 4500); return; }
+  if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia || !window.isSecureContext) { toast(isDesktop() ? 'Chưa dùng được mic. Thoát hẳn Cú Nốt (⌘Q) rồi mở lại.' : 'Trình duyệt này không cho dùng mic ở đây. Hãy mở index.html bằng Chrome.', 'error', 4500); return; }
   try { micTest.stream = await getMic(); perm.state = 'granted'; refreshPermUI(); }
   catch (e) { toast(micErrKind(e) === 'busy' ? 'Micro đang được app khác dùng.' : 'Mic đang bị chặn. ' + browserGuide(), 'error', 6000); refreshPermUI(); return; }
   const AC = window.AudioContext || (window as any).webkitAudioContext; micTest.ctx = new AC(); const an = micTest.ctx.createAnalyser(); an.fftSize = 512; micTest.ctx.createMediaStreamSource(micTest.stream).connect(an);
