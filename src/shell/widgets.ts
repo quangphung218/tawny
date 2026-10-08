@@ -11,8 +11,9 @@ export function mascot(mode = 'idle', cls = '') { const t = $('#tpl-mascot').con
 export function initials(name) { return String(name).normalize('NFC').trim().split(/\s+/).filter(Boolean).slice(-2).map(w => Array.from(w)[0]).join('').toLocaleUpperCase('vi'); }
 export function avatar(id, size = '') { const p = id === 'me' ? { ...PEOPLE.me, name: myName(), short: initials(myName()) } : PEOPLE[id] || { short: '?', color: '#ECE5F2', name: id }; return `<span class="avatar ${size}" style="background:${p.color}" title="${esc(p.name)}" aria-label="${esc(p.name)}">${esc(p.short)}</span>`; }
 export function avatars(ids, max = 4) { const list = ids.slice(0, max).map(id => avatar(id)).join(''); const more = ids.length > max ? `<span class="avatar" style="background:#EAE5F1">+${ids.length - max}</span>` : ''; return `<span class="avatar-stack">${list}${more}</span>`; }
-export function statusBadge(n) {
-  const s = meetingStatus(n);
+/* status: trạng thái nơi gọi đã tự tính (thẻ ghi chú tự ghi ở Trang chủ) để nhãn khớp nút; bỏ trống thì theo meetingStatus */
+export function statusBadge(n, status?: string) {
+  const s = status || meetingStatus(n);
   const map = { done: ['badge-done', 'check', 'Đã tóm tắt'], raw: ['badge-raw', 'edit', 'Chưa tóm tắt'], live: ['badge-live', 'mic', 'Đang ghi'], soon: ['badge-soon', 'clock', 'Sắp bắt đầu'], later: ['badge-later', 'calendar', 'Lúc ' + n.start], empty: ['badge-later', 'notes', 'Trống'] };
   const [cls, ic, label] = map[s]; return `<span class="badge ${cls}">${icon(ic, 'icon icon-sm')}${label}</span>`;
 }

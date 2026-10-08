@@ -105,4 +105,27 @@ describe('Trang chủ, mục Hôm nay', () => {
     expect(cardOf('n-empty')[0].textContent).toContain('Mở ghi chú');
     expect(cardOf('n-live')[0].textContent).toContain('Quay lại ghi');
   });
+
+  it('ghi chú tự ghi đang ghi: nhãn Đang ghi khớp nút Quay lại ghi, không còn nhãn Trống', () => {
+    state.notes = [own('n-live', { date: todayISO(), start: '11:30', raw: '' })] as any;
+    Object.assign(rec, { active: true, noteId: 'n-live' });
+    open('#/home');
+    const card = cardOf('n-live')[0];
+    expect(card.querySelector('a.btn.btn-primary')?.textContent).toContain('Quay lại ghi');
+    const badge = card.querySelector('.badge')!;
+    expect(badge.classList.contains('badge-live')).toBe(true);
+    expect(badge.textContent).toBe('Đang ghi');
+    expect(card.textContent).not.toContain('Trống');
+  });
+
+  it('ghi chú tự ghi chỉ có file ghi âm: nhãn Chưa tóm tắt khớp nút Tóm tắt cuộc họp', () => {
+    state.notes = [own('n-audio', { date: todayISO(), start: '12:00', raw: '', audio: { id: 'a-1', mime: 'audio/webm', size: 2048, duration: 30, createdAt: Date.now() } })] as any;
+    open('#/home');
+    const card = cardOf('n-audio')[0];
+    expect(card.querySelector('a.btn.btn-accent')?.textContent).toContain('Tóm tắt cuộc họp');
+    const badge = card.querySelector('.badge')!;
+    expect(badge.classList.contains('badge-raw')).toBe(true);
+    expect(badge.textContent).toBe('Chưa tóm tắt');
+    expect(card.textContent).not.toContain('Trống');
+  });
 });
