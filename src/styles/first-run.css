@@ -29,6 +29,11 @@
 .start-done { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: var(--s5); }
 .start-done .mascot { width: 96px; height: 96px; }
 
+/* Trạng thái rỗng gọn cho khối phụ trên Trang chủ */
+.empty-sm { gap: var(--s2); padding: var(--s6) var(--s4); border-radius: var(--r-card); }
+.empty-sm h3 { font-size: var(--fs-md); }
+.empty-sm .mascot { width: 72px; height: 72px; }
+
 @media (max-width: 767px) {
   .sample-bar { align-items: flex-start; }
   .sample-bar > .btn { width: 100%; }
