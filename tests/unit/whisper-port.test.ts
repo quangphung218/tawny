@@ -17,24 +17,35 @@ describe('choosePort (electron/whisper-port.ts)', () => {
     expect(log).not.toHaveBeenCalledWith(expect.stringContaining('bận'));
   });
 
-  it('cổng đã lưu còn trống: dùng lại', async () => {
+  it('17821 trống lại: quay về 17821 dù lần trước dùng cổng khác', async () => {
     const isFree = freeExcept();
-    expect(await choosePort({ last: 40001, isFree })).toBe(40001);
-    expect(isFree).toHaveBeenCalledTimes(1);
+    expect(await choosePort({ last: 40001, isFree })).toBe(17821);
+    expect(isFree.mock.calls.map(c => c[0])).toEqual([17821]);
   });
 
-  it('cổng đã lưu bận: về 17821 và ghi log', async () => {
-    const log = vi.fn();
-    expect(await choosePort({ last: 40001, isFree: freeExcept(40001), log })).toBe(17821);
-    expect(log).toHaveBeenCalledWith(expect.stringContaining('40001 đang bận'));
-  });
-
-  it('17821 bận (giả): lấy cổng trống bất kỳ và ghi log', async () => {
+  it('17821 bận, cổng đã lưu còn trống: dùng lại cổng đã lưu', async () => {
     const log = vi.fn();
     const isFree = freeExcept(17821);
-    expect(await choosePort({ last: 0, isFree, log })).toBe(54321);
-    expect(isFree).toHaveBeenLastCalledWith(0);
+    expect(await choosePort({ last: 40001, isFree, log })).toBe(40001);
+    expect(isFree.mock.calls.map(c => c[0])).toEqual([17821, 40001]);
     expect(log).toHaveBeenCalledWith(expect.stringContaining(`cổng ưu tiên ${PREFERRED_PORT} đang bận`));
+  });
+
+  it('17821 và cổng đã lưu đều bận: lấy cổng trống bất kỳ và ghi log', async () => {
+    const log = vi.fn();
+    const isFree = freeExcept(17821, 40001);
+    expect(await choosePort({ last: 40001, isFree, log })).toBe(54321);
+    expect(isFree.mock.calls.map(c => c[0])).toEqual([17821, 40001, 0]);
+    expect(log).toHaveBeenCalledWith(expect.stringContaining('40001 đang bận'));
+    expect(log).toHaveBeenLastCalledWith('chọn cổng 54321');
+  });
+
+  it('mọi cổng đều bận: trả 0 và log ghi rõ đã thử những cổng nào', async () => {
+    const log = vi.fn();
+    const isFree = vi.fn(async (_p: number) => 0);
+    expect(await choosePort({ last: 40001, isFree, log })).toBe(0);
+    expect(isFree.mock.calls.map(c => c[0])).toEqual([17821, 40001, 0]);
+    expect(log).toHaveBeenLastCalledWith('mọi cổng đều bận trên 127.0.0.1 (đã thử 17821, 40001 và cổng bất kỳ), không chạy whisper-server');
   });
 
   it('cổng đã lưu là 17821 và đang bận: không thử lại 17821', async () => {

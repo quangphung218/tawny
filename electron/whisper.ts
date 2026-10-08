@@ -39,7 +39,8 @@ function findServer(): { bin: string; model: string } | null {
 async function pickPort(file: string) {
   let last = 0; try { last = Number(JSON.parse(readFileSync(file, 'utf8')).port) || 0; } catch { /* lần đầu */ }
   const port = await choosePort({ last, log: line => log?.write(`[${new Date().toISOString()}] ${line}\n`) });
-  try { writeFileSync(file, JSON.stringify({ port })); } catch { /* không lưu được thì lần sau lấy cổng khác */ }
+  // Không có cổng thì giữ cổng đã lưu cho lần sau
+  if (port) try { writeFileSync(file, JSON.stringify({ port })); } catch { /* không lưu được thì lần sau lấy cổng khác */ }
   return port;
 }
 
@@ -74,6 +75,7 @@ export async function startWhisper(): Promise<string> {
   mkdirSync(logs, { recursive: true });
   log = createWriteStream(path.join(logs, 'whisper-server.log'), { flags: 'a' });
   const port = await pickPort(path.join(userData, 'whisper.json'));
+  // Mọi cổng đều bận: choosePort đã ghi lý do vào whisper-server.log
   if (!port) return '';
   run(found.bin, found.model, port);
   endpoint = `http://${HOST}:${port}`;
