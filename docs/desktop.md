@@ -35,7 +35,7 @@ Script cần Chromium của Playwright và `iconutil` (macOS), sinh ra `build/ic
 
 ## App làm gì khi khởi động
 
-- Tiến trình chính (`electron/whisper.ts`) tìm cổng trống trên `127.0.0.1` (ưu tiên cổng lần trước, lưu ở `userData/whisper.json`) rồi chạy `whisper-server -m <model> --host 127.0.0.1 --port <cổng>`.
+- Tiến trình chính (`electron/whisper.ts`) chọn cổng trống trên `127.0.0.1` theo thứ tự: cổng lần trước (lưu ở `userData/whisper.json`), cổng `17821`, cổng trống bất kỳ. Phải bỏ cổng ưu tiên thì log ghi lý do và cổng đã chọn. Sau đó chạy `whisper-server -m <model> --host 127.0.0.1 --port <cổng>`.
 - Có nhiều model trong `models/` thì dùng `ggml-large-v3-turbo-q5_0.bin` nếu có, không thì file `ggml-*.bin` đầu tiên theo tên.
 - Log của server: `~/Library/Application Support/Cú Nốt/logs/whisper-server.log`.
 - Server chết khi app đang chạy thì tự khởi động lại một lần trên cùng cổng. Thoát app (⌘Q) thì server bị tắt (SIGTERM, sau 2 giây là SIGKILL).
@@ -44,7 +44,7 @@ Script cần Chromium của Playwright và `iconutil` (macOS), sinh ra `build/ic
 Trong giao diện:
 
 - Model chuyển giọng nói mặc định là whisper.cpp; không có lựa chọn Nhận dạng của trình duyệt (Web Speech không chạy trong Electron).
-- Ô địa chỉ whisper.cpp ở Model AI hiện địa chỉ server đóng gói. Người dùng tự đổi sang địa chỉ khác thì app gọi địa chỉ đó; để trống, để `http://localhost:8080` hoặc để đúng địa chỉ đóng gói thì gọi server đóng gói.
+- Ô địa chỉ whisper.cpp ở Model AI hiện địa chỉ server đóng gói. Người dùng tự đổi sang địa chỉ khác thì app gọi địa chỉ đó; để trống, để địa chỉ mặc định `http://127.0.0.1:17821`, địa chỉ mặc định cũ `http://localhost:8080` (dữ liệu lưu từ bản trước) hoặc đúng địa chỉ đóng gói thì gọi server đóng gói.
 
 ## Kiểm tra với whisper thật
 

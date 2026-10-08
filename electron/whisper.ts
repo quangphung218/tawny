@@ -41,10 +41,20 @@ function portFree(port: number) {
     srv.listen(port, HOST, () => { const p = (srv.address() as { port: number }).port; srv.close(() => resolve(p)); });
   });
 }
-/** Dùng lại cổng lần trước nếu còn trống (địa chỉ ổn định giữa các lần mở app), không thì lấy cổng trống bất kỳ. */
+/** Cổng ưu tiên: ít app khác dùng (cổng quen của server web hay bị trùng), cùng cổng với WEB_WHISPER_ENDPOINT */
+export const PREFERRED_PORT = 17821;
+/** Dùng lại cổng lần trước nếu còn trống (địa chỉ ổn định giữa các lần mở app), rồi PREFERRED_PORT, cuối cùng là cổng trống bất kỳ. */
 async function pickPort(file: string) {
   let last = 0; try { last = Number(JSON.parse(readFileSync(file, 'utf8')).port) || 0; } catch { /* lần đầu */ }
-  const port = (last && await portFree(last)) || await portFree(0);
+  const stamp = () => `[${new Date().toISOString()}]`;
+  let port = last ? await portFree(last) : 0;
+  if (last && !port) log?.write(`${stamp()} cổng đã lưu ${last} đang bận\n`);
+  if (!port && last !== PREFERRED_PORT) port = await portFree(PREFERRED_PORT);
+  if (!port) {
+    log?.write(`${stamp()} cổng ưu tiên ${PREFERRED_PORT} đang bận, lấy cổng trống bất kỳ\n`);
+    port = await portFree(0);
+  }
+  log?.write(`${stamp()} chọn cổng ${port || 'không có'}\n`);
   try { writeFileSync(file, JSON.stringify({ port })); } catch { /* không lưu được thì lần sau lấy cổng khác */ }
   return port;
 }
