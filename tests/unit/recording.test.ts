@@ -14,6 +14,8 @@ import { media, micLost, PENDING_KEY, recStart, recStop, startCapture } from '..
 import { ensureLiveMic, getMic, listMics, needCheck } from '../../src/recording/devices';
 import { checkRecovery, recoverSave } from '../../src/recording/recovery';
 import { reviewSave } from '../../src/recording/review';
+import { whisperTranscribe } from '../../src/transcript/whisper';
+import { SPLIT_JOINED, SPLIT_SEGMENTS } from './helpers/whisper';
 
 // jsdom không có IndexedDB: kho file ghi âm trong bộ nhớ, cùng giao diện với AudioDB.
 const db = vi.hoisted(() => new Map<string, Blob>());
@@ -221,13 +223,13 @@ describe('Ghi đè bản ghi cũ', () => {
 
 describe('recStop: sau khi dừng ghi theo settings.autoEnhance (mục 4.1 bước 6)', () => {
   /** Server giả: whisper.cpp và Ollama trả lời khi test gọi release(). */
-  function servers() {
+  function servers(segments: unknown[] = [{ start: 0, text: 'Mình chốt phương án hai.' }]) {
     const waits: Record<string, () => void> = {};
     const gate = (k: string) => new Promise<void>(r => { waits[k] = r; });
     const calls: string[] = [];
     const f = vi.fn(async (url: string) => {
       calls.push(url);
-      if (url.endsWith('/inference')) { await gate('whisper'); return new Response(JSON.stringify({ segments: [{ start: 0, text: 'Mình chốt phương án hai.' }], language: 'vi' }), { status: 200 }); }
+      if (url.endsWith('/inference')) { await gate('whisper'); return new Response(JSON.stringify({ segments, language: 'vi' }), { status: 200 }); }
       if (url.endsWith('/api/chat')) { await gate('llm'); return ollamaStream(sumJSON('GA')); }
       return new Response('', { status: 404 });
     });
@@ -257,6 +259,34 @@ describe('recStop: sau khi dừng ghi theo settings.autoEnhance (mục 4.1 bư�
     expect(ui.noteTab).toBe('enhanced');
     expect(srv.calls.map(u => u.replace(/^https?:\/\/[^/]+/, ''))).toEqual(['/inference', '/api/chat']);
     expect(modalTitle()).toBeNull();
+  });
+
+  it('ghi live bằng whisper.cpp: chữ có dấu bị tách giữa hai đoạn ("k" + "ế hoạch") được ghép thành "kế hoạch"', async () => {
+    const srv = servers(SPLIT_SEGMENTS);
+    aiCfg().stt.provider = 'local-stt';
+    const n = newNote(); await startReal(n);
+    await vi.advanceTimersByTimeAsync(5000);
+    recStop();
+    await vi.waitFor(() => expect(srv.calls.some(u => u.endsWith('/inference'))).toBe(true));
+    srv.release('whisper');
+    await vi.waitFor(() => expect(n.tsource).toBe('whisper-local'));
+    expect(n.transcript).toEqual([['me', SPLIT_JOINED, 0]]);
+    srv.release('llm');
+    await vi.waitFor(() => expect(proc.noteId).toBeNull());
+  });
+
+  it('file tải lên chạy whisper.cpp: chữ có dấu bị tách giữa hai đoạn được ghép thành "kế hoạch"', async () => {
+    const srv = servers(SPLIT_SEGMENTS);
+    aiCfg().stt.provider = 'local-stt';
+    const n = newNote();
+    db.set('a-up', new Blob(['x']));
+    Object.assign(n, { audio: { id: 'a-up', mime: 'audio/wav', size: 1, duration: 4, createdAt: 1, imported: true, name: 'xin-chao.wav' }, transcript: [], tsource: 'whisper-pending' });
+    // Như importAudio (src/transcript/import.ts) sau khi lưu file
+    const done = whisperTranscribe(n.id, { confirmed: true });
+    await vi.waitFor(() => expect(srv.calls.some(u => u.endsWith('/inference'))).toBe(true));
+    srv.release('whisper'); await done;
+    expect(n.tsource).toBe('whisper-local');
+    expect(n.transcript).toEqual([['me', SPLIT_JOINED, 0]]);
   });
 
   it('GA-27 tự xử lý bật, không có whisper.cpp (lời thoại mẫu): đi thẳng tới bước tóm tắt trên thanh dưới', async () => {
