@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { defaultDetect, defaultRecCfg } from '../../src/config/defaults';
 import { DATA_VERSION, migrate } from '../../src/data/migrate';
 import { fresh, load, STORE_KEY } from '../../src/data/store';
+import { resetSecretsForTest } from '../../src/platform/secrets';
 
 // Node 22+ có localStorage riêng (cần --localstorage-file), đè lên bản của jsdom. Dùng kho tạm trong bộ nhớ.
 const mem = new Map<string, string>();
@@ -45,8 +46,9 @@ describe('data/migrate', () => {
     expect(st.ai!.stt).toMatchObject({ provider: 'browser', model: 'Mặc định', key: 'k1' });
     // Không còn model mặc định: chuyển về Ollama nhưng chưa chọn model
     expect(st.ai!.llm).toMatchObject({ provider: 'ollama', model: '', endpoint: 'http://localhost:11434', key: 'k2' });
-    // Hồ sơ theo nhà cung cấp lấy từ cấu hình cũ, trước khi chuyển về chạy trên máy (như aiCfg của prototype)
-    expect(st.ai!.profiles).toEqual({ deepgram: { model: 'nova-3', key: 'k1', endpoint: '' }, openai: { model: 'gpt-4.1', key: 'k2', endpoint: '' } });
+    // Hồ sơ theo nhà cung cấp lấy từ cấu hình cũ, trước khi chuyển về chạy trên máy (như aiCfg của prototype).
+    // v3: nhà cung cấp đám mây chưa từng kết nối thật thì không có model
+    expect(st.ai!.profiles).toEqual({ deepgram: { model: '', key: 'k1', endpoint: '' }, openai: { model: '', key: 'k2', endpoint: '' } });
     expect(st.ai!.status).toEqual({ stt: null, llm: null });
     expect(st.detect).toEqual(defaultDetect());
     expect(st.autoEnhance).toBe(true);
@@ -82,6 +84,83 @@ describe('data/migrate', () => {
     // Không chạy lại migration cũ dù có trường trông như dữ liệu cũ
     const odd: any = clone(v1); odd.settings.autoV2 = false; odd.settings.autoEnhance = false; delete odd.settings.detect;
     expect(migrate(clone(odd))).toEqual(odd);
+  });
+
+  describe('v2 → v3: bỏ kết nối mô phỏng', () => {
+    /** Dữ liệu v2 của bản có kết nối mô phỏng: Google "đã kết nối" với sim:true, model gemini-2.5-pro tự điền */
+    function v2Sim() {
+      const s: any = migrate(clone(fresh())); s.schemaVersion = 2;
+      const sim = { ok: true, sim: true, models: ['gemini-2.5-pro', 'gemini-2.5-flash'], at: 1 };
+      s.settings.privacy.localOnly = false;
+      s.settings.ai = {
+        ...s.settings.ai,
+        stt: { provider: 'deepgram', model: 'nova-3', key: '', endpoint: '' },
+        llm: { ...s.settings.ai.llm, provider: 'gemini', model: 'gemini-2.5-pro', chat: { on: true, model: 'gemini-2.5-flash' } },
+        profiles: { gemini: { model: 'gemini-2.5-pro', endpoint: '' }, deepgram: { model: 'nova-3', endpoint: '' }, ollama: { model: 'qwen2.5:7b', endpoint: '' } },
+        pstatus: { gemini: sim, deepgram: { ok: true, sim: true, models: ['nova-3'] }, ollama: { ok: false, error: 'x' } },
+        status: { stt: { ok: true, sim: true }, llm: sim },
+      };
+      return s;
+    }
+    afterEach(() => { delete (window as any).cuNot; resetSecretsForTest(); });
+
+    it('trạng thái sim:true bị xoá (về Chưa kết nối), model gemini-2.5-pro tự điền thành rỗng', () => {
+      const ai: any = migrate(v2Sim()).settings.ai;
+      expect(ai.pstatus.gemini).toBeUndefined();
+      expect(ai.pstatus.deepgram).toBeUndefined();
+      expect(ai.pstatus.ollama).toEqual({ ok: false, error: 'x' });
+      expect(ai.status).toEqual({ stt: null, llm: null });
+      expect(ai.llm).toMatchObject({ provider: 'gemini', model: '' });
+      expect(ai.llm.chat).toEqual({ on: false, model: '' });
+      expect(ai.stt).toMatchObject({ provider: 'deepgram', model: '' });
+      expect(ai.profiles.gemini.model).toBe('');
+      expect(ai.profiles.deepgram.model).toBe('');
+      expect(ai.profiles.ollama.model).toBe('');
+      expect(JSON.stringify(ai)).not.toContain('"sim"');
+    });
+
+    it('model người dùng tự gõ của nhà cung cấp đám mây chưa kết nối thật cũng bỏ; đã kết nối thật thì giữ', () => {
+      const s = v2Sim();
+      s.settings.ai.llm.model = 'gemini-exp-tự-gõ'; s.settings.ai.profiles.gemini.model = 'gemini-exp-tự-gõ';
+      s.settings.ai.profiles.anthropic = { model: 'claude-x', endpoint: '' };
+      s.settings.ai.pstatus.anthropic = { ok: true, models: ['claude-x'], at: 2 };
+      const ai: any = migrate(s).settings.ai;
+      expect(ai.llm.model).toBe('');
+      expect(ai.profiles.gemini.model).toBe('');
+      expect(ai.profiles.anthropic.model).toBe('claude-x');
+      expect(ai.pstatus.anthropic).toEqual({ ok: true, models: ['claude-x'], at: 2 });
+    });
+
+    it('key google-stt bị xoá khỏi Keychain, hồ sơ và trạng thái google-stt cũng xoá', () => {
+      const chain = new Map([['google-stt', 'AIza-stt-1234'], ['gemini', 'AIza-llm-5678']]);
+      const secrets = {
+        available: () => true,
+        has: (id: string) => ({ has: chain.has(id), hint: '' }),
+        set: vi.fn((id: string, v: string) => { chain.set(id, v); return true; }),
+        delete: vi.fn((id: string) => { chain.delete(id); }),
+      };
+      (window as any).cuNot = { platform: 'darwin', secrets };
+      resetSecretsForTest();
+      const s = v2Sim();
+      s.settings.ai.stt = { provider: 'google-stt', model: 'chirp_2', key: '', endpoint: '' };
+      s.settings.ai.profiles['google-stt'] = { model: 'chirp_2', endpoint: '' };
+      s.settings.ai.pstatus['google-stt'] = { ok: false, error: 'x' };
+      const ai: any = migrate(s).settings.ai;
+      expect(secrets.delete).toHaveBeenCalledWith('google-stt');
+      expect(chain.has('google-stt')).toBe(false);
+      expect(chain.get('gemini')).toBe('AIza-llm-5678');
+      expect(ai.profiles['google-stt']).toBeUndefined();
+      expect(ai.pstatus['google-stt']).toBeUndefined();
+      expect(ai.stt).toMatchObject({ provider: 'browser', model: 'Mặc định' });
+    });
+
+    it('bản web: key google-stt nằm trong hồ sơ cũng bị xoá', () => {
+      const s = v2Sim();
+      s.settings.ai.profiles['google-stt'] = { model: 'chirp_2', key: 'AIza-web-stt-9999', endpoint: '' };
+      const ai: any = migrate(s).settings.ai;
+      expect(ai.profiles['google-stt']).toBeUndefined();
+      expect(JSON.stringify(ai)).not.toContain('AIza-web-stt-9999');
+    });
   });
 
   it('dữ liệu từ phiên bản mới hơn giữ nguyên', () => {

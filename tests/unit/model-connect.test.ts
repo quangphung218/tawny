@@ -99,7 +99,7 @@ describe('Model AI: các trường hợp biên khi kết nối nhà cung cấp �
     expect(aiCfg().llm.model).toBe('claude-a');
   });
 
-  it('mất mạng: câu có tên nhà cung cấp, giữ nhà cung cấp và model đang dùng; IPC lỗi cũng tính là mất mạng', async () => {
+  it('mất mạng (kind net từ tiến trình chính): câu có tên nhà cung cấp, giữ nhà cung cấp và model đang dùng', async () => {
     const { chain, connect: ipc } = mockDesktop({ ok: false, kind: 'net', hint: '••••1111' });
     usingAnthropic(chain);
     const r = await connect();
@@ -108,9 +108,20 @@ describe('Model AI: các trường hợp biên khi kết nối nhà cung cấp �
     expect(r).toMatchObject({ ok: false, kind: 'net', error: 'Không tới được Anthropic. Kiểm tra mạng rồi thử lại.' });
     expect(aiCfg().llm).toMatchObject({ provider: 'anthropic', model: 'claude-a' });
     expect(aiCfg().profiles.anthropic.model).toBe('claude-a');
+  });
 
-    mockDesktop(() => { throw new Error('ipc'); });
-    expect(await connectCloud('gemini')).toEqual({ ok: false, kind: 'net', error: 'Không tới được Google. Kiểm tra mạng rồi thử lại.' });
+  it('IPC bị từ chối hoặc handler ném lỗi: không báo lỗi mạng, bảo thoát hẳn app rồi mở lại; giữ model đang dùng', async () => {
+    const { chain } = mockDesktop(() => { throw new Error("No handler registered for 'cu-not:ai-connect'"); });
+    usingAnthropic(chain);
+    const r = await connect('sk-ant-new-2222');
+    expect(r).toEqual({ ok: false, kind: 'ipc', error: 'Chưa kết nối được Anthropic. Thoát hẳn Cú Nốt (⌘Q) rồi mở lại.' });
+    expect(aiCfg().llm).toMatchObject({ provider: 'anthropic', model: 'claude-a' });
+    expect(chain.get('anthropic')).toBe('sk-ant-old-1111');
+
+    (window as any).cuNot.ai.connect = vi.fn(() => Promise.reject(new Error('handler failed')));
+    const g = await connectCloud('gemini');
+    expect(g).toEqual({ ok: false, kind: 'ipc', error: 'Chưa kết nối được Google. Thoát hẳn Cú Nốt (⌘Q) rồi mở lại.' });
+    expect(g.ok === false && g.error).not.toContain('mạng');
   });
 
   it('máy chủ lỗi và thiếu key: câu có mã lỗi và tên nhà cung cấp', async () => {
@@ -227,9 +238,12 @@ describe('Model AI: key mới, key không mã hoá được, model Hỏi đáp, 
     ipc.mockImplementationOnce(() => new Promise<AiConnectResult>(res => { done = res; }));
     render();
     const key = form().key;
-    expect(document.querySelector('#ai-llm-key-hint')!.textContent).toContain('Đã lưu key ••••1111');
+    expect(document.querySelector('#ai-llm-key-hint')!.textContent).toContain('Đã lưu key kết thúc bằng 1111');
     expect(key.getAttribute('aria-describedby')!.split(' ')).toContain('ai-llm-key-hint');
     expect(key.placeholder).toBe('Đã lưu key ••••1111');
+    // Đã có key: không bắt buộc nhập lại
+    expect(key.hasAttribute('aria-required')).toBe(false);
+    expect(form().querySelector('label[for="ai-llm-key"] .req')).toBeNull();
 
     const pending = aiTest(connectBtn());
     await flush();
@@ -299,20 +313,41 @@ describe('data/migrate v2 → v3: bỏ model mặc định chưa từng kết n�
     expect(s.settings.ai.status.stt).toBeNull();
   });
 
-  it('giữ model đã kết nối được và model người dùng tự chọn', () => {
+  it('giữ model đã kết nối thật, model tự gõ của nhà cung cấp chạy trên máy; bỏ model tự gõ của đám mây chưa kết nối', () => {
     const s: any = migrate(v2({
       llm: { ...defaultAI().llm, model: 'llama3.1:8b' },
-      profiles: { ollama: { model: 'llama3.1:8b', endpoint: '' }, anthropic: { model: 'claude-a', endpoint: '' } },
-      pstatus: { ollama: { ok: true, models: ['llama3.1:8b'] } },
+      profiles: { ollama: { model: 'llama3.1:8b', endpoint: '' }, 'oai-local': { model: 'my-gguf', endpoint: '' }, anthropic: { model: 'claude-a', endpoint: '' }, openai: { model: 'gpt-x', endpoint: '' } },
+      pstatus: { ollama: { ok: true, models: ['llama3.1:8b'] }, openai: { ok: true, models: ['gpt-x'], at: 1 } },
     }));
     expect(s.settings.ai.llm.model).toBe('llama3.1:8b');
     expect(s.settings.ai.profiles.ollama.model).toBe('llama3.1:8b');
-    expect(s.settings.ai.profiles.anthropic.model).toBe('claude-a');
+    expect(s.settings.ai.profiles['oai-local'].model).toBe('my-gguf');
+    expect(s.settings.ai.profiles.anthropic.model).toBe('');
+    expect(s.settings.ai.profiles.openai.model).toBe('gpt-x');
+  });
+
+  it('Google "đã kết nối" kiểu mô phỏng (sim:true, gemini-2.5-pro): màn Model AI ghi Chưa kết nối, ô model trống và khoá', () => {
+    const sim = { ok: true, sim: true, models: ['gemini-2.5-pro'], at: 1 };
+    const s: any = migrate(v2({
+      llm: { ...defaultAI().llm, provider: 'gemini', model: 'gemini-2.5-pro' },
+      profiles: { gemini: { model: 'gemini-2.5-pro', endpoint: '' } },
+      pstatus: { gemini: sim },
+      status: { stt: null, llm: sim },
+    }));
+    s.settings.privacy.localOnly = false; s.settings.onboarded = true;
+    replaceState(s); location.hash = '#/ai'; render();
+    const head = document.querySelector('section[aria-labelledby="ai-llm-title"] .ai-slot-head [aria-live="polite"]')!;
+    expect(head.textContent).toBe('Chưa kết nối');
+    const sel = document.querySelector('select#ai-llm-model') as HTMLSelectElement;
+    expect(sel.value).toBe('');
+    expect(sel.disabled).toBe(true);
+    expect(document.querySelector('.ai-flow')!.textContent).not.toContain('gemini-2.5-pro');
   });
 
   it('dropUntestedDefaultModel là hàm thuần trên cấu hình AI', () => {
     const ai = defaultAI(); ai.llm.model = 'qwen2.5:7b';
     expect(dropUntestedDefaultModel(ai, LEGACY_DEFAULT_MODELS).llm.model).toBe('');
-    expect(LEGACY_DEFAULT_MODELS).toEqual(['qwen2.5:7b', 'llama3.1:8b']);
+    expect(LEGACY_DEFAULT_MODELS).toEqual(expect.arrayContaining(['gemini-2.5-pro', 'nova-3', 'chirp_2', 'claude-sonnet-5-5', 'qwen2.5:7b', 'llama3.1:8b']));
+    expect(LEGACY_DEFAULT_MODELS).toHaveLength(16);
   });
 });

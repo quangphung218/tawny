@@ -19,6 +19,7 @@ export function cloudError(pid: string, kind: string, status?: number): string {
     case 'net': return `Không tới được ${name}. Kiểm tra mạng rồi thử lại.`;
     case 'server': return `Máy chủ ${name} đang lỗi${status ? ` (mã ${status})` : ''}.`;
     case 'nokey': return `Cần API key của ${name}.`;
+    case 'ipc': return `Chưa kết nối được ${name}. Thoát hẳn Cú Nốt (⌘Q) rồi mở lại.`;
     default: return `Bản này chưa kết nối được ${name}.`;
   }
 }
@@ -32,7 +33,8 @@ export async function connectCloud(pid: string, newKey?: string): Promise<CloudC
   try {
     r = await ai.connect(pid, newKey || undefined);
   } catch {
-    return { ok: false, kind: 'net', error: cloudError(pid, 'net') };
+    // IPC bị từ chối hoặc handler ở tiến trình chính ném lỗi (thường do main cũ chưa có handler): không phải lỗi mạng
+    return { ok: false, kind: 'ipc', error: cloudError(pid, 'ipc') };
   }
   // Thu hẹp bằng 'kind' in r: tsconfig không bật strict nên không thu hẹp theo ok
   if ('kind' in r) return { ok: false, kind: r.kind, error: cloudError(pid, r.kind, r.status) };
