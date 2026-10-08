@@ -42,9 +42,8 @@ export function renderHome() {
     <div class="home-grid">
       <div>
         <div class="section-title"><h2>Hôm nay</h2>${state.settings.calendars.google || state.settings.calendars.outlook ? '' : `<a class="btn btn-sm" href="#/settings#calendar">${icon('calendar', 'icon icon-sm')}Kết nối lịch</a>`}</div>
-        ${today.length ? `<div class="timeline stagger">${today.map(meetingCard).join('')}</div>`
-          : todayOwn.length ? '' : `<div class="timeline stagger"><div class="empty">${mascot('sleep')}<h3>Hôm nay lịch trống</h3><p>Không có cuộc họp nào trong lịch.</p></div></div>`}
-        ${todayOwn.length ? `<div class="list stagger"${today.length ? ' style="margin-top:var(--s4)"' : ''}>${todayOwn.map(noteRow).join('')}</div>` : ''}
+        ${today.length || todayOwn.length ? `<div class="timeline stagger">${today.map(n => meetingCard(n)).join('')}${todayOwn.map(ownCard).join('')}</div>`
+          : `<div class="timeline stagger"><div class="empty">${mascot('sleep')}<h3>Hôm nay lịch trống</h3><p>Không có cuộc họp nào trong lịch.</p></div></div>`}
         <div class="section-title section-gap"><h2>Gần đây</h2>${recent.length ? `<a class="btn btn-sm" href="#/notes">Tất cả ${icon('chevron', 'icon icon-sm')}</a>` : ''}</div>
         ${recent.length ? `<div class="list stagger">${recent.map(noteRow).join('')}</div>` : recentEmpty()}
       </div>
@@ -72,8 +71,23 @@ function meetingCard(n) {
     : s === 'live' ? `<a class="btn btn-sm btn-primary" href="#/note/${n.id}">${icon('mic', 'icon icon-sm')}Quay lại ghi</a>`
     : s === 'soon' ? `<a class="btn btn-sm btn-primary" href="#/note/${n.id}?rec=1">${icon('mic', 'icon icon-sm')}Ghi âm</a>`
     : `<a class="btn btn-sm" href="#/note/${n.id}">${icon('edit', 'icon icon-sm')}Chuẩn bị trước</a>`;
-  const sample = sampleBadge(n);
   const left = s === 'soon' ? `<span class="small muted">còn ${minutesOf(n.start) - nowMinutes()} phút</span>` : `<span class="small muted">đến ${n.end}</span>`;
+  return cardMarkup(n, s, left, cta);
+}
+/* Ghi chú tự ghi hôm nay: cùng thẻ với lịch để có nút Tóm tắt/Xem ngay ở Trang chủ.
+   meetingStatus không xét file ghi âm và trạng thái đang ghi của ghi chú ngoài lịch, nên tự tính ở đây. */
+function ownCard(n) {
+  const s = rec.active && rec.noteId === n.id ? 'live'
+    : n.enhanced ? 'done'
+    : n.raw.trim() || n.transcript.length || n.audio ? 'raw' : 'empty';
+  const cta = s === 'live' ? `<a class="btn btn-sm btn-primary" href="#/note/${n.id}">${icon('mic', 'icon icon-sm')}Quay lại ghi</a>`
+    : s === 'done' ? `<a class="btn btn-sm" href="#/note/${n.id}">Xem ghi chú ${icon('chevron', 'icon icon-sm')}</a>`
+    : s === 'raw' ? `<a class="btn btn-sm btn-accent" href="#/note/${n.id}">${icon('sparkles', 'icon icon-sm')}Tóm tắt cuộc họp</a>`
+    : `<a class="btn btn-sm" href="#/note/${n.id}">${icon('edit', 'icon icon-sm')}Mở ghi chú</a>`;
+  return cardMarkup(n, s, `<span class="small muted">${n.duration ? `${n.duration} phút` : ''}</span>`, cta);
+}
+function cardMarkup(n, s, left, cta) {
+  const sample = sampleBadge(n);
   return `<article class="card ${s === 'soon' ? 'card-yellow' : s === 'live' ? 'card-pink' : ''} meeting-card">
     <div class="meeting-time"><strong class="od-nowrap">${n.start}</strong>${left}</div>
     <div class="meeting-body"><div class="od-row-top" style="justify-content:space-between"><h3 class="od-fill">${esc(n.title)}</h3>${sample ? `<span class="od-cluster" style="--od-gap:4px">${sample}${statusBadge(n)}</span>` : statusBadge(n)}</div>
