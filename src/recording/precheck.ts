@@ -1,3 +1,4 @@
+import { isDesktop } from '../config/platform';
 import { recCfg } from '../config/recording';
 import { $, esc, icon } from '../core/dom';
 import { toast } from '../core/toast';
@@ -45,7 +46,9 @@ export function precheckModal(n, stream) {
       </div>
       <fieldset class="pc-group"><legend>Thu tiếng từ đâu</legend><div class="src-grid">
         ${src('mic', 'Chỉ micro', 'Họp trực tiếp, tự ghi chú')}
-        ${src('mic-tab', 'Micro và âm thanh tab', tabOk ? 'Meet, Zoom, Teams bản web. Cần Chrome hoặc Edge' : 'Trình duyệt này chưa hỗ trợ', !tabOk)}
+        ${isDesktop()
+    ? src('mic-tab', 'Micro và âm thanh của máy', tabOk ? 'Thu thêm tiếng từ Zoom, Meet, Teams…' : 'Chưa dùng được trên máy này', !tabOk)
+    : src('mic-tab', 'Micro và âm thanh tab', tabOk ? 'Meet, Zoom, Teams bản web. Cần Chrome hoặc Edge' : 'Trình duyệt này chưa hỗ trợ', !tabOk)}
       </div></fieldset>
       <ul class="pc-facts">
         <li><span>Chất lượng</span><strong>${QUALITY[c.quality].label} · ${QUALITY[c.quality].hint.replace('Khoảng ', '~').split(',')[0]}</strong></li>

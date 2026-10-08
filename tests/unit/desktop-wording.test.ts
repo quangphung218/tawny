@@ -13,6 +13,10 @@ import { renderSettings } from '../../src/screens/settings';
 import { recoverFailText } from '../../src/recording/recovery';
 import { importFailText } from '../../src/transcript/import';
 import { state } from '../../src/core/state';
+import { precheckModal } from '../../src/recording/precheck';
+import { renderAI } from '../../src/screens/ai';
+import { aiCfg } from '../../src/config/ai';
+import { desktopStt } from '../../src/config/platform';
 
 /* Bản desktop (có window.cuNot) không nói tới trình duyệt, index.html hay CORS; bản web giữ nguyên chữ của prototype. */
 const BUNDLED = 'http://127.0.0.1:51234';
@@ -105,7 +109,61 @@ describe('bản web giữ nguyên chữ lưu trữ cũ', () => {
   });
 });
 
+/* Kiểm tra trước khi ghi, Model AI và Cài đặt: chữ về nguồn thu, model chạy thật và quyền của app */
+const NO_BROWSER = /trình duyệt|Chrome|bản web/i;
+const precheckText = () => { precheckModal(state.notes[0], null); return modalText(); };
+const settingsText = () => { const d = document.createElement('div'); d.innerHTML = renderSettings(); return d.textContent || ''; };
+const withDisplayMedia = () => Object.defineProperty(navigator, 'mediaDevices', { configurable: true, value: { getDisplayMedia: async () => null, enumerateDevices: async () => [] } });
+
+describe('desktop: kiểm tra trước khi ghi, Model AI và Cài đặt không nhắc trình duyệt', () => {
+  // App desktop đổi Nhận dạng của trình duyệt sang whisper.cpp lúc khởi động (desktopStt)
+  beforeEach(() => { desktop(); desktopStt(aiCfg(), true); });
+  afterEach(() => { delete (navigator as any).mediaDevices; });
+
+  it('hộp kiểm tra trước khi ghi: máy có âm thanh hệ thống', () => {
+    withDisplayMedia();
+    const t = precheckText();
+    expect(t).not.toMatch(NO_BROWSER);
+    expect(t).toContain('Micro và âm thanh của máy');
+    expect(t).toContain('Thu thêm tiếng từ Zoom, Meet, Teams…');
+  });
+  it('hộp kiểm tra trước khi ghi: chưa có getDisplayMedia', () => {
+    const t = precheckText();
+    expect(t).not.toMatch(NO_BROWSER);
+    expect(t).toContain('Chưa dùng được trên máy này');
+  });
+  it('Model AI', () => {
+    const h = renderAI();
+    expect(h).not.toMatch(NO_BROWSER);
+    expect(h).toContain('Chạy thật: whisper.cpp đi kèm app, Ollama, LM Studio · Mô phỏng: OpenAI, Anthropic, Google, Deepgram (kết quả mẫu).');
+  });
+  it('Cài đặt: Nguồn thu và Quyền của app', () => {
+    const t = settingsText();
+    expect(t).not.toMatch(NO_BROWSER);
+    expect(t).not.toContain('Khi đóng gói thành app desktop');
+    expect(t).toContain('Thêm tiếng từ app họp');
+    expect(t).toContain('Micro và âm thanh của máy');
+    expect(t).toContain('Âm thanh của máyThu tiếng từ app họp');
+    expect(t).toContain('macOS hỏi quyền micro một lần. Đổi lại ở Cài đặt hệ thống › Quyền riêng tư và bảo mật.');
+  });
+});
+
 describe('bản web giữ nguyên chữ cũ', () => {
+  it('hộp kiểm tra trước khi ghi', () => {
+    expect(precheckText()).toContain('Trình duyệt này chưa hỗ trợ');
+    withDisplayMedia();
+    try { expect(precheckText()).toContain('Micro và âm thanh tabMeet, Zoom, Teams bản web. Cần Chrome hoặc Edge'); }
+    finally { delete (navigator as any).mediaDevices; }
+  });
+  it('Model AI', () => {
+    expect(renderAI()).toContain('Chạy thật: Chrome, whisper.cpp, Ollama, LM Studio · Mô phỏng');
+  });
+  it('Cài đặt: Nguồn thu và Quyền của app', () => {
+    const t = settingsText();
+    expect(t).toContain('Thêm âm thanh tab cho họp online');
+    expect(t).toContain('Chia sẻ tab và âm thanhThu tiếng từ Meet, Zoom bản web');
+    expect(t).toContain('Khi đóng gói thành app desktop, macOS và Windows sẽ hỏi thêm quyền micro của hệ điều hành một lần.');
+  });
   it('browserGuide theo trình duyệt', () => {
     expect(browserGuide()).toMatch(/trình duyệt|Chrome|Firefox|Safari|Edge/);
   });
