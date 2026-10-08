@@ -41,6 +41,8 @@ export async function testProvider(slot, p, prof) {
     if (p.id === 'oai-local') { const d = await openaiModels(base); const models = (d.data || []).map(m => m.id).filter(Boolean); return { ok: true, models }; }
   } catch (e) {
     if (e && e.status) return { ok: false, error: `Server trả về lỗi ${e.status}. Kiểm tra lại địa chỉ.` };
+    // Desktop không vướng CORS: không gọi được Ollama thường là máy chưa cài, nên chỉ đủ các bước cài
+    if (p.id === 'ollama' && isDesktop()) return { ok: false, error: `<p>Không gọi được ${esc(base)}.</p>${ollamaSetupHtml(prof.model)}` };
     return { ok: false, error: `Không gọi được ${esc(base)}. ` + corsHelp(p.id) };
   }
   return { ok: false, error: 'Không rõ nhà cung cấp.' };
@@ -58,8 +60,8 @@ export function llmErrorHtml(e) {
 }
 // Model tóm tắt mặc định là Ollama: máy mới thường chưa cài, nên chỉ đủ các bước thay vì chỉ bảo mở server.
 // Desktop bỏ đoạn corsHelp vì bước 3 đã nói mở app Ollama rồi bấm Thử lại.
-function ollamaSetupHtml() {
-  const model = aiCfg().llm.model || 'qwen2.5:7b';
+function ollamaSetupHtml(model = aiCfg().llm.model) {
+  model = model || 'qwen2.5:7b';
   return `<ol class="w-help"><li><strong>Cài Ollama</strong><span>Tải tại <a href="https://ollama.com/download" target="_blank" rel="noopener">ollama.com/download</a>.</span></li><li><strong>Tải model</strong><code class="w-cmd">ollama pull ${esc(model)}</code></li><li><strong>Mở app Ollama rồi bấm Thử lại</strong></li></ol>`;
 }
 export function useFor(provider, model) { const p = LLM_PROVIDERS.find(x => x.id === provider); const pr = profileOf(p); return { provider, model, endpoint: pr.endpoint, temperature: aiCfg().llm.temperature, prompt: aiCfg().llm.prompt }; }
