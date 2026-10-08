@@ -139,6 +139,46 @@ test('Xoá dữ liệu mẫu: các màn hiện trạng thái rỗng, Hoàn tác 
   } finally { await ctx.close(); }
 });
 
+test('nhãn Mẫu hiện ở thẻ họp, Ghi chú và Việc cần làm; xoá dữ liệu mẫu thì hết nhãn', async ({ browser }) => {
+  const { ctx, page, errors } = await openPage(browser);
+  try {
+    await onboard(page);
+    const sample = page.locator('.badge-sample');
+    await expect(page.locator('.meeting-card .badge-sample').first()).toHaveText('Mẫu');
+
+    await page.evaluate(() => { location.hash = '#/notes'; });
+    await expect(page.locator('.note-row .badge-sample').first()).toBeVisible();
+    // Mỗi hàng ghi chú mẫu đều có nhãn chữ "Mẫu"
+    const rows = await page.locator('.note-row').count();
+    await expect(page.locator('.note-row .badge-sample')).toHaveCount(rows);
+    await expect(page.locator('.note-row').first()).toContainText('Mẫu');
+
+    await page.evaluate(() => { location.hash = '#/tasks'; });
+    await expect(page.locator('.task-group-title .badge-sample').first()).toHaveText('Mẫu');
+
+    await page.evaluate(() => { location.hash = '#/home'; });
+    await banner(page).getByRole('button', { name: 'Xoá dữ liệu mẫu' }).click();
+    await page.getByRole('dialog', { name: 'Xoá dữ liệu mẫu?' }).locator('[data-action="confirm-ok"]').click();
+    await expect(banner(page)).toHaveCount(0);
+    await expect(sample).toHaveCount(0);
+    // Gần đây rỗng theo thiết kế: không mascot, nút nhỏ Ghi chú mới
+    const recent = page.locator('.home-grid .empty.empty-sm');
+    await expect(recent).toContainText('Chưa có ghi chú nào');
+    await expect(recent.locator('.mascot')).toHaveCount(0);
+    await expect(recent.getByRole('link', { name: 'Ghi chú mới' })).toHaveAttribute('href', '#/new');
+
+    // Ghi chú tự tạo sau khi xoá mẫu không có nhãn
+    await page.evaluate(() => { location.hash = '#/new'; });
+    await page.waitForURL(/#\/note\//);
+    for (const hash of ['#/notes', '#/tasks']) {
+      await page.evaluate(h => { location.hash = h; }, hash);
+      await expect(page.locator('.screen')).toBeVisible();
+      await expect(sample).toHaveCount(0);
+    }
+    expect(errors).toEqual([]);
+  } finally { await ctx.close(); }
+});
+
 test('dữ liệu có onboarded=true nhưng không qua ob-finish thì không thấy thẻ và dải', async ({ browser }) => {
   const { ctx, page, errors } = await openPage(browser);
   try {
@@ -153,7 +193,13 @@ test('dữ liệu có onboarded=true nhưng không qua ob-finish thì không th�
     await expect(page.locator('.hero')).toBeVisible();
     await expect(startCard(page)).toHaveCount(0);
     await expect(banner(page)).toHaveCount(0);
+    await expect(page.locator('.meeting-card').first()).toBeVisible();
     await expect(page.locator('.badge-sample')).toHaveCount(0);
+    for (const [hash, row] of [['#/notes', '.note-row'], ['#/tasks', '.task-group-title']]) {
+      await page.evaluate(h => { location.hash = h; }, hash);
+      await expect(page.locator(row).first()).toBeVisible();
+      await expect(page.locator('.badge-sample')).toHaveCount(0);
+    }
     expect(errors).toEqual([]);
   } finally { await ctx.close(); }
 });
