@@ -1,6 +1,6 @@
 import { completeAI, defaultDetect, defaultRecCfg, dropUntestedDefaultModel, ensurePrivacy, isCloud } from '../config/defaults';
 import { todayISO } from '../core/clock';
-import { hasKey, keysInKeychain, setKey } from '../platform/secrets';
+import { deleteKey, hasKey, keysInKeychain, setKey } from '../platform/secrets';
 import type { AppState } from './types';
 
 /* ---------- Phiên bản dữ liệu lưu ở localStorage ----------
@@ -10,8 +10,12 @@ export const DATA_VERSION = 3;
 
 interface Migration { to: number; up(s: any): void }
 
-/** Model các bản trước tự đặt sẵn (defaultAI, ensurePrivacy, nút tắt Chỉ trên máy), migration v3 bỏ đi */
-export const LEGACY_DEFAULT_MODELS = ['qwen2.5:7b', 'llama3.1:8b'];
+/** Model các bản trước tự điền (danh sách viết sẵn của nhà cung cấp, defaultAI, ensurePrivacy, nút tắt Chỉ trên máy), migration v3 bỏ đi */
+export const LEGACY_DEFAULT_MODELS = [
+  'gpt-4o-transcribe', 'gpt-4o-mini-transcribe', 'whisper-1', 'nova-3', 'nova-2', 'chirp_2', 'latest_long',
+  'claude-sonnet-5-5', 'claude-opus-5-5', 'claude-haiku-4-5-20251001', 'gpt-4.1', 'gpt-4o-mini', 'gemini-2.5-pro', 'gemini-2.5-flash',
+  'qwen2.5:7b', 'llama3.1:8b',
+];
 
 export const MIGRATIONS: Migration[] = [
   {
@@ -50,11 +54,15 @@ export const MIGRATIONS: Migration[] = [
     },
   },
   {
-    // v2 → v3: không còn model mặc định. Bỏ model app tự đặt mà chưa từng kết nối được, chuyển khỏi google-stt (đã bỏ).
+    // v2 → v3: kết nối thật, không còn model mặc định. Bỏ trạng thái mô phỏng, model chưa từng kết nối thật,
+    // bỏ hẳn google-stt (đã bỏ) cùng key của nó.
     to: 3,
     up(s) {
       const a = s.settings.ai;
-      if (a) dropUntestedDefaultModel(completeAI(a), LEGACY_DEFAULT_MODELS);
+      if (!a) return;
+      completeAI(a);
+      deleteKey(a.profiles, 'google-stt');
+      dropUntestedDefaultModel(a, LEGACY_DEFAULT_MODELS);
     },
   },
 ];

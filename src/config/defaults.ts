@@ -33,18 +33,32 @@ export function completeAI(a: AiSettings) {
 }
 export function isCloud(slot: string, id: string) { const p = (slot === 'stt' ? STT_PROVIDERS : LLM_PROVIDERS).find(x => x.id === id); return !!(p && p.flow === 'cloud'); }
 
-/** Bỏ các model app từng tự đặt sẵn (`oldDefaults`, danh sách ở data/migrate.ts) khi nhà cung cấp của nó chưa từng
-    kết nối được (pstatus chưa ok); đã kết nối được thì giữ, vì có thể đúng là model người dùng đã cài.
-    Nhận dạng đang dùng google-stt (đã bỏ) chuyển như ensurePrivacy. */
+const cloudId = (id: string) => isCloud('stt', id) || isCloud('llm', id);
+
+/** Dọn cấu hình AI của bản có kết nối mô phỏng. Bỏ mọi trạng thái có sim (không phải kết nối thật).
+    Nhà cung cấp đám mây chưa từng kết nối thật: bỏ mọi model, kể cả model người dùng tự gõ (chưa kết nối thì không có model).
+    Nhà cung cấp chạy trên máy chưa kết nối được: chỉ bỏ model app từng tự đặt sẵn (`oldDefaults`, ở data/migrate.ts),
+    model khác có thể đúng là model người dùng đã cài. Bỏ hẳn google-stt (key xoá ở data/migrate.ts trước khi gọi). */
 export function dropUntestedDefaultModel(ai: AiSettings, oldDefaults: string[]): AiSettings {
-  const ps = ai.pstatus || {};
-  const tested = (id: string) => !!(ps[id] && ps[id].ok);
-  if (ai.llm && oldDefaults.includes(ai.llm.model) && !tested(ai.llm.provider)) ai.llm.model = '';
+  const ps = ai.pstatus || (ai.pstatus = {});
+  for (const id of Object.keys(ps)) if (ps[id] && ps[id].sim) delete ps[id];
+  if (ai.status) for (const slot of ['stt', 'llm']) if (ai.status[slot] && ai.status[slot].sim) ai.status[slot] = null;
+  const connected = (id: string) => !!(ps[id] && ps[id].ok && !ps[id].sim);
+  const drop = (id: string, model: string) => !!model && !connected(id) && (cloudId(id) || oldDefaults.includes(model));
+  for (const slot of ['stt', 'llm']) {
+    const c = ai[slot];
+    if (c && drop(c.provider, c.model)) c.model = '';
+  }
+  // Model Hỏi đáp đi cùng nhà cung cấp tóm tắt
+  const chat = ai.llm && ai.llm.chat;
+  if (chat && drop(ai.llm.provider, chat.model)) { chat.model = ''; chat.on = false; }
   for (const id of Object.keys(ai.profiles || {})) {
     const pr = ai.profiles[id];
-    if (pr && oldDefaults.includes(pr.model) && !tested(id)) pr.model = '';
+    if (pr && drop(id, pr.model)) pr.model = '';
   }
   if (ai.stt && ai.stt.provider === 'google-stt') { ai.stt.provider = 'browser'; ai.stt.model = 'Mặc định'; if (ai.status) ai.status.stt = null; }
+  if (ai.profiles) delete ai.profiles['google-stt'];
+  delete ps['google-stt'];
   return ai;
 }
 

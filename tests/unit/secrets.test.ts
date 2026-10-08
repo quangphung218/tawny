@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { DATA_VERSION, migrate } from '../../src/data/migrate';
 import { fresh } from '../../src/data/store';
-import { deleteKey, getWebKey, hasKey, keyHint, keysInKeychain, resetSecretsForTest, setKey } from '../../src/platform/secrets';
+import { deleteKey, getWebKey, hasKey, keyHint, keyMask, keysInKeychain, resetSecretsForTest, setKey } from '../../src/platform/secrets';
 
 const clone = <T>(x: T): T => JSON.parse(JSON.stringify(x));
 
@@ -53,13 +53,16 @@ describe('platform/secrets: bản web (không có window.cuNot)', () => {
     expect(hasKey(profiles, 'openai')).toBe(false);
   });
 
-  it('hint chỉ có 4 ký tự cuối; key ngắn không lộ ký tự nào', () => {
+  it('hint chỉ có 4 ký tự cuối, ghi thành chữ; key ngắn không lộ ký tự nào', () => {
     const profiles: any = {};
     expect(keyHint(profiles, 'openai')).toBe('');
+    expect(keyMask(profiles, 'openai')).toBe('');
     setKey(profiles, 'openai', 'sk-abcdef1234');
-    expect(keyHint(profiles, 'openai')).toBe('••••1234');
+    expect(keyHint(profiles, 'openai')).toBe('Đã lưu key kết thúc bằng 1234');
+    expect(keyMask(profiles, 'openai')).toBe('••••1234');
     setKey(profiles, 'openai', 'short');
-    expect(keyHint(profiles, 'openai')).toBe('••••');
+    expect(keyHint(profiles, 'openai')).toBe('Đã lưu key');
+    expect(keyMask(profiles, 'openai')).toBe('••••');
   });
 });
 
@@ -84,7 +87,8 @@ describe('platform/secrets: bản desktop (safeStorage)', () => {
     expect(keyHint(profiles, 'gemini')).toBe('');
     setKey(profiles, 'gemini', 'AIza-test-9876');
     expect(hasKey(profiles, 'gemini')).toBe(true);
-    expect(keyHint(profiles, 'gemini')).toBe('••••9876');
+    expect(keyHint(profiles, 'gemini')).toBe('Đã lưu key kết thúc bằng 9876');
+    expect(keyMask(profiles, 'gemini')).toBe('••••9876');
     expect(secrets.has).toHaveBeenCalledWith('gemini');
     expect('get' in secrets).toBe(false);
   });
@@ -128,7 +132,8 @@ describe('data/migrate v1 → v2: chuyển API key ra khỏi localStorage', () =
     expect(Object.fromEntries(chain)).toEqual({ openai: 'sk-openai', deepgram: 'dg-key', 'anthropic': 'sk-ant-only-in-slot' });
     const json = JSON.stringify(s);
     for (const k of ['sk-openai', 'dg-key', 'sk-ant-only-in-slot']) expect(json).not.toContain(k);
-    expect(s.settings.ai.profiles.openai).toEqual({ model: 'gpt-4.1', endpoint: '' });
+    // v3: nhà cung cấp đám mây chưa từng kết nối thật thì bỏ model; model của Ollama (chạy trên máy, không phải model tự điền) giữ
+    expect(s.settings.ai.profiles.openai).toEqual({ model: '', endpoint: '' });
     expect(s.settings.ai.profiles.ollama).toEqual({ model: 'llama3.2:3b', endpoint: 'http://localhost:11434' });
     expect(s.settings.ai.stt).toMatchObject({ provider: 'deepgram', key: '' });
     expect(s.settings.ai.llm).toMatchObject({ provider: 'anthropic', key: '' });
@@ -145,10 +150,12 @@ describe('data/migrate v1 → v2: chuyển API key ra khỏi localStorage', () =
     expect(s.settings.ai.llm.key).toBe('');
   });
 
-  it('web: chỉ tăng phiên bản, key giữ nguyên trong localStorage', () => {
-    const before = v1WithKeys();
+  it('web: key giữ nguyên trong localStorage (v3 chỉ bỏ model đám mây chưa từng kết nối)', () => {
+    const before: any = v1WithKeys();
     const s = migrate(clone(before));
     expect(s.schemaVersion).toBe(DATA_VERSION);
+    const ai = before.settings.ai;
+    ai.stt.model = ''; ai.llm.model = ''; ai.profiles.openai.model = ''; ai.profiles.deepgram.model = '';
     expect(s).toEqual({ ...before, schemaVersion: DATA_VERSION });
   });
 
