@@ -20,6 +20,9 @@ function flowBadge(flow) { const [c, t] = FLOW[flow] || FLOW.cloud; return `<spa
    ===================================================================== */
 const LANG_NAME = { vi: 'Tiếng Việt', en: 'English', auto: 'Tự nhận diện' };
 export let aiKeyVisible = { stt: false, llm: false };
+// Đang chờ Kết nối: khối vẽ lại ở trạng thái Đang kiểm tra, ô model khoá cho tới khi có kết quả
+const aiChecking = { stt: false, llm: false };
+const NEW_KEY_ERR = 'Bấm Kết nối để kiểm tra và dùng key mới.';
 
 /* ---------- Màn Model AI ---------- */
 function aiStatusBadge(st, checking = false) {
@@ -50,22 +53,24 @@ export function renderAI() {
   const slotHtml = (slot, title, sub) => {
     // Desktop: ẩn Nhận dạng của trình duyệt (Web Speech không chạy trong Electron)
     const list = provList(slot).filter(x => !(isDesktop() && x.id === 'browser')); const active = provOf(slot); const did = (ui.aiDraft || {})[slot];
-    const p = list.find(x => x.id === did) || active; const prof = profileOf(p); const st = cfg.pstatus[p.id];
+    const p = list.find(x => x.id === did) || active; const prof = profileOf(p);
+    // Đang kiểm tra: chưa có kết quả mới, không hiện lỗi hay danh sách model của lần trước
+    const checking = aiChecking[slot]; const st = checking ? null : cfg.pstatus[p.id];
     if (p.id === 'local-stt' && bundledWhisper()) prof.endpoint = whisperEndpoint(prof.endpoint, bundledWhisper());
     const isActive = p.id === active.id; const found = st && st.ok && Array.isArray(st.models) ? st.models : null;
-    const lock = modelLock(slot, p, prof, st);
+    const lock = checking ? { locked: true, reason: 'Đang kiểm tra kết nối…' } : modelLock(slot, p, prof, st);
     const modelField = p.id === 'browser' ? ''
       : p.id === 'local-stt' ? `<div class="field"><span class="label">Model</span><p class="ai-static">Do lệnh chạy server quyết định qua tham số <code>-m</code>. Muốn đổi model, chạy lại server với file model khác.</p></div>`
       : `<div class="field" data-field="model"><label for="ai-${slot}-model">Model${found && found.length ? ` <span class="small muted">· ${found.length} model${p.flow === 'local' ? ' trên máy' : ''}</span>` : ''}</label>${modelSelect(`ai-${slot}-model`, 'model', p, lock, st, prof.model, found)}</div>`;
-    const connectBtn = `<button type="button" class="btn" data-action="ai-test" data-slot="${slot}"${needsDesktop(p) ? ` disabled aria-describedby="ai-${slot}-connect-why"` : ''}>${icon('link', 'icon icon-sm')}${st ? 'Kết nối lại' : 'Kết nối'}</button>${needsDesktop(p) ? `<span class="small muted" id="ai-${slot}-connect-why">Cần bản desktop</span>` : ''}`;
+    const connectBtn = `<button type="button" class="btn" data-action="ai-test" data-slot="${slot}"${needsDesktop(p) ? ` disabled aria-describedby="ai-${slot}-connect-why"` : ''}${checking ? ' aria-busy="true" aria-disabled="true"' : ''}>${icon(checking ? 'refresh' : 'link', 'icon icon-sm')}${checking ? 'Đang kiểm tra…' : cfg.pstatus[p.id] ? 'Kết nối lại' : 'Kết nối'}</button>${needsDesktop(p) ? `<span class="small muted" id="ai-${slot}-connect-why">Cần bản desktop</span>` : ''}`;
     return `<section class="card ai-slot" aria-labelledby="ai-${slot}-title">
       <div class="ai-slot-head"><div class="od-stack" style="--od-gap:2px"><span class="eyebrow">${slot === 'stt' ? 'Bước 1' : 'Bước 2'}</span><h2 id="ai-${slot}-title">${title}</h2><span class="small muted">${sub}</span></div>
-        <span class="od-stack" style="--od-gap:4px;align-items:flex-end">${aiStatusBadge(st)}<span class="small muted od-nowrap">${isActive ? 'Đang dùng' : 'Chưa áp dụng'}</span></span></div>
+        <span class="od-stack" style="--od-gap:4px;align-items:flex-end"><span aria-live="polite">${aiStatusBadge(st, checking)}</span><span class="small muted od-nowrap">${isActive ? 'Đang dùng' : 'Chưa áp dụng'}</span></span></div>
       <ol class="ai-steps"><li><strong>Chọn nhà cung cấp</strong></li></ol>
       <div class="provider-grid" role="radiogroup" aria-label="Nhà cung cấp cho ${title}">${list.map(x => `<button type="button" class="option-card ${x.id === p.id ? 'is-selected' : ''} ${lo && x.flow === 'cloud' ? 'is-locked' : ''}" role="radio" aria-checked="${x.id === p.id}" data-action="ai-provider" data-slot="${slot}" data-value="${x.id}"><strong>${x.name}${x.id === active.id ? ' <span class="small">· đang dùng</span>' : ''}</strong><span>${x.desc}</span>${lo && x.flow === 'cloud' ? `<span class="badge flow-badge badge-later">${icon('lock-open', 'icon icon-xs')}Đang khoá</span>` : flowBadge(x.flow)}</button>`).join('')}</div>
       <form class="ai-form" data-form="ai" data-slot="${slot}" data-provider="${p.id}" novalidate>
         ${p.id === 'browser' ? '' : `<ol class="ai-steps" start="2"><li><strong>Kết nối</strong></li></ol>`}
-        ${p.key ? `<div class="field" data-field="key"><label for="ai-${slot}-key">API key<span class="req" aria-hidden="true">*</span></label><div class="key-row"><input class="input" id="ai-${slot}-key" name="key" type="${aiKeyVisible[slot] ? 'text' : 'password'}" value="" autocomplete="off" placeholder="${prof.hasKey ? `Đã lưu key ${esc(prof.hint)}` : `Dán API key của ${esc(p.name)}`}"><button type="button" class="btn btn-icon" data-action="ai-key-toggle" data-slot="${slot}" aria-label="${aiKeyVisible[slot] ? 'Ẩn key' : 'Hiện key'}">${icon(aiKeyVisible[slot] ? 'x' : 'search', 'icon icon-sm')}</button>${prof.hasKey ? `<button type="button" class="btn" data-action="ai-key-remove" data-slot="${slot}" data-provider="${p.id}">${icon('trash', 'icon icon-sm')}Xoá key</button>` : ''}</div><span class="hint">${keysInKeychain() ? 'Lưu trong Keychain của máy.' : isDesktop() ? 'Mỗi nhà cung cấp lưu key riêng, chỉ trên máy này.' : 'Mỗi nhà cung cấp lưu key riêng, chỉ trong trình duyệt trên máy này.'}</span><span class="error">${icon('alert', 'icon icon-sm')}<span>Cần API key để dùng ${p.name}.</span></span></div>` : ''}
+        ${p.key ? `<div class="field" data-field="key"><label for="ai-${slot}-key">API key<span class="req" aria-hidden="true">*</span></label><div class="key-row"><input class="input" id="ai-${slot}-key" name="key" type="${aiKeyVisible[slot] ? 'text' : 'password'}" value="" autocomplete="off" aria-describedby="ai-${slot}-key-hint ai-${slot}-key-err" placeholder="${prof.hasKey ? `Đã lưu key ${esc(prof.hint)}` : `Dán API key của ${esc(p.name)}`}"><button type="button" class="btn btn-icon" data-action="ai-key-toggle" data-slot="${slot}" aria-label="${aiKeyVisible[slot] ? 'Ẩn key' : 'Hiện key'}">${icon(aiKeyVisible[slot] ? 'x' : 'search', 'icon icon-sm')}</button>${prof.hasKey ? `<button type="button" class="btn" data-action="ai-key-remove" data-slot="${slot}" data-provider="${p.id}">${icon('trash', 'icon icon-sm')}Xoá key</button>` : ''}</div><span class="hint" id="ai-${slot}-key-hint">${prof.hasKey ? `Đã lưu key ${esc(prof.hint)}. ` : ''}${keysInKeychain() ? 'Lưu trong Keychain của máy.' : isDesktop() ? 'Mỗi nhà cung cấp lưu key riêng, chỉ trên máy này.' : 'Mỗi nhà cung cấp lưu key riêng, chỉ trong trình duyệt trên máy này.'}</span><span class="error" id="ai-${slot}-key-err">${icon('alert', 'icon icon-sm')}<span data-key-err>Cần API key để dùng ${p.name}.</span></span></div>` : ''}
         ${p.endpoint ? `<div class="field"><label for="ai-${slot}-endpoint">Địa chỉ máy chủ</label><input class="input" id="ai-${slot}-endpoint" name="endpoint" value="${esc(prof.endpoint)}" placeholder="${p.endpoint}"><span class="hint">${corsHelp(p.id)}</span></div>` : ''}
         ${st && !st.ok ? `<div class="ai-err" role="alert">${icon('alert', 'icon icon-sm')}<div>${st.error}</div></div>` : st && st.ok && st.info ? `<p class="small muted">${esc(st.info)}</p>` : ''}
         ${p.id === 'browser' ? '' : `<ol class="ai-steps" start="3"><li><strong>${p.id === 'local-stt' ? 'Model' : 'Chọn model'}</strong></li></ol>`}
@@ -80,7 +85,7 @@ export function renderAI() {
           : `<details class="policy ai-adv" data-adv="llm" ${advOpenFor('llm') ? 'open' : ''}><summary><span class="od-field od-fill"><strong>Nâng cao</strong><span>Model riêng cho Hỏi đáp, độ sáng tạo, câu lệnh tóm tắt${advChangedFor('llm') ? ' · đã chỉnh' : ''}</span></span>${icon('chevron', 'icon policy-chev')}</summary><div class="ai-adv-body">
           ${(() => { const ch = cfg.llm.chat || {}; return `<div class="ai-chat">
               <label class="switch"><input type="checkbox" name="chatOn" data-action="chat-on" ${ch.on ? 'checked' : ''}><span class="track"></span><span class="sw-text"><strong>Dùng model khác cho Hỏi đáp</strong><span>Tóm tắt nên dùng model lớn cho chính xác, hỏi đáp dùng model nhỏ cho nhanh</span></span></label>
-              <div class="field" id="ai-chat-model-wrap" ${ch.on ? '' : 'hidden'}><label for="ai-chat-model">Model cho Hỏi đáp</label>${modelSelect('ai-chat-model', 'chatModel', p, { ...lock, reason: lock.locked ? lock.reason : '' }, st, ch.model || '', found)}</div>
+              <div class="field" id="ai-chat-model-wrap" ${ch.on ? '' : 'hidden'}><label for="ai-chat-model">Model cho Hỏi đáp</label>${modelSelect('ai-chat-model', 'chatModel', p, { ...lock, reason: lock.locked ? lock.reason : st && st.chatMissing && !ch.model ? `Model <code>${esc(st.chatMissing)}</code> không còn trong danh sách. Chọn model khác.` : '' }, st, ch.model || '', found)}</div>
             </div>`; })()}
           <div class="field"><label for="ai-llm-temp">Độ sáng tạo: <span id="ai-temp-val">${cfg.llm.temperature}</span></label><input class="range" id="ai-llm-temp" name="temperature" type="range" min="0" max="1" step="0.1" value="${cfg.llm.temperature}"><span class="hint">Thấp: bám sát lời thoại. Cao: diễn đạt tự do hơn.</span></div>
           <div class="field"><label for="ai-llm-prompt">Câu lệnh tóm tắt</label><textarea class="input" id="ai-llm-prompt" name="prompt" rows="4">${esc(cfg.llm.prompt)}</textarea><div><button type="button" class="btn btn-sm btn-ghost" data-action="ai-prompt-reset">${icon('refresh', 'icon icon-sm')}Về câu lệnh gốc</button></div></div>
@@ -119,9 +124,16 @@ function focusModel(f, slot) {
   if (sel && !sel.disabled) { (box || sel).focus(); return; }
   const b = f.querySelector('[data-action="ai-test"]:not([disabled])') || f.querySelector(`#ai-${slot}-model-cb`); if (b) b.focus();
 }
+// Đặt chữ lỗi trước khi bật .has-error: overlays/fields.ts đọc chữ này cho trình đọc màn hình lúc lỗi hiện
+function keyError(f, p, msg = `Cần API key để dùng ${p.name}.`) {
+  const field = f.querySelector('[data-field="key"]'); const t = field.querySelector('[data-key-err]'); if (t) t.textContent = msg;
+  field.classList.add('has-error'); f.key.focus();
+}
 export function saveAIForm(f) {
   const { slot, p, prof } = readAIForm(f); const c = aiCfg()[slot];
-  if (p.key && !prof.key && !prof.hasKey) { f.querySelector('[data-field="key"]').classList.add('has-error'); f.key.focus(); return false; }
+  if (p.key && !prof.key && !prof.hasKey) { keyError(f, p); return false; }
+  // Key vừa dán chưa qua Kết nối: không lưu ngầm bỏ key. Kết nối thành công thì ô key đã được xoá trống
+  if (p.flow === 'cloud' && !needsDesktop(p) && f.key && f.key.value.trim()) { keyError(f, p, NEW_KEY_ERR); return false; }
   if (needsModel(p) && !prof.model) {
     toast(f.model && !f.model.disabled ? 'Chọn model trước khi lưu.' : needsDesktop(p) ? `Kết nối ${p.name} cần bản desktop Cú Nốt.` : 'Bấm Kết nối để lấy danh sách model, rồi chọn model trước khi lưu.', 'error', 3500);
     focusModel(f, slot); return false;
@@ -138,15 +150,19 @@ export function saveAIForm(f) {
 }
 export async function aiTest(btn) {
   const slot = btn.dataset.slot; const f = $(`[data-form="ai"][data-slot="${slot}"]`); if (!f) return;
+  if (aiChecking[slot]) return;
   const { p, prof } = readAIForm(f);
-  if (p.key && !prof.key && !prof.hasKey) { f.querySelector('[data-field="key"]').classList.add('has-error'); f.key.focus(); return; }
+  if (p.key && !prof.key && !prof.hasKey) { keyError(f, p); return; }
   keepProfile(p, prof); save();
-  btn.classList.add('is-loading'); btn.setAttribute('aria-disabled', 'true');
-  const badge = f.closest('.ai-slot')?.querySelector('.ai-slot-head .badge'); if (badge) badge.outerHTML = aiStatusBadge(null, true);
-  const r = await testProvider(slot, p, prof);
+  // Vẽ lại ở trạng thái Đang kiểm tra (nút aria-busy, ô model khoá); key đã đọc vào prof, ô key vẽ lại trống
+  aiChecking[slot] = true; render();
+  let r;
+  try { r = await testProvider(slot, p, prof); } finally { aiChecking[slot] = false; }
   // Không tự chọn model đầu: model cũ còn trong danh sách thì giữ, không thì để trống cho người dùng chọn
   const model = applyConnect(p, r, prof.model);
   save(); render();
+  // Key đã được kiểm tra và lưu: xoá khỏi ô (morph giữ giá trị khi ô đang focus) để Lưu không bị chặn
+  const keyIn = r.ok && $(`#ai-${slot}-key`) as HTMLInputElement; if (keyIn) keyIn.value = '';
   const n = Array.isArray(r.models) ? r.models.length : -1;
   toast(!r.ok ? (p.flow === 'cloud' ? r.error : 'Chưa kết nối được. Xem hướng dẫn ngay dưới ô địa chỉ.')
     : n < 0 ? `Đã kết nối ${p.name}.` : `Đã kết nối ${p.name}, tìm thấy ${n} model.${n && !model ? ' Chọn một model để dùng.' : ''}`, r.ok ? 'success' : 'error', 3500);
