@@ -86,6 +86,6 @@ describe('config: tạo nhóm cấu hình còn thiếu', () => {
     privCfg();
     expect(isCloud('llm', 'openai')).toBe(true);
     expect(state.settings.ai!.stt.provider).toBe('browser');
-    expect(state.settings.ai!.llm).toMatchObject({ provider: 'ollama', model: 'llama3.1:8b', endpoint: 'http://localhost:11434' });
+    expect(state.settings.ai!.llm).toMatchObject({ provider: 'ollama', model: '', endpoint: 'http://localhost:11434' });
   });
 });

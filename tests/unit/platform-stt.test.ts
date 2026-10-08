@@ -2,7 +2,7 @@ import { mountApp } from './helpers/env';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { aiCfg } from '../../src/config/ai';
 import { defaultAI } from '../../src/config/defaults';
-import { bundledWhisper, desktopStt, isDefaultWhisper, isDesktop, WEB_WHISPER_ENDPOINT, whisperEndpoint } from '../../src/config/platform';
+import { bundledWhisper, desktopStt, isDefaultWhisper, isDesktop, LEGACY_WHISPER_ENDPOINT, WEB_WHISPER_ENDPOINT, whisperEndpoint } from '../../src/config/platform';
 import { replaceState, state } from '../../src/core/state';
 import { fresh } from '../../src/data/store';
 import { renderAI } from '../../src/screens/ai';
@@ -29,7 +29,15 @@ describe('config/platform: địa chỉ whisper.cpp', () => {
     expect(isDefaultWhisper('http://localhost:9000', BUNDLED)).toBe(false);
     expect(whisperEndpoint('http://localhost:9000/', BUNDLED)).toBe('http://localhost:9000');
   });
-  it('bản web hoặc desktop không đóng gói whisper.cpp: như prototype, mặc định localhost:8080', () => {
+  it('địa chỉ mặc định cũ localhost:8080 đã lưu vẫn coi là mặc định, gọi server đóng gói', () => {
+    expect(LEGACY_WHISPER_ENDPOINT).toBe('http://localhost:8080');
+    for (const e of [LEGACY_WHISPER_ENDPOINT, LEGACY_WHISPER_ENDPOINT + '/']) {
+      expect(isDefaultWhisper(e, BUNDLED)).toBe(true);
+      expect(whisperEndpoint(e, BUNDLED)).toBe(BUNDLED);
+    }
+  });
+  it('bản web hoặc desktop không đóng gói whisper.cpp: mặc định 127.0.0.1:17821', () => {
+    expect(WEB_WHISPER_ENDPOINT).toBe('http://127.0.0.1:17821');
     expect(whisperEndpoint('', '')).toBe(WEB_WHISPER_ENDPOINT);
     expect(whisperEndpoint('http://localhost:9000', '')).toBe('http://localhost:9000');
   });
@@ -57,7 +65,7 @@ describe('config/platform: model chuyển giọng nói mặc định', () => {
 });
 
 describe('desktop: whisper.cpp đóng gói là mặc định', () => {
-  it('bản web: không có window.cuNot, Nhận dạng của trình duyệt, whisper.cpp ở localhost:8080', () => {
+  it('bản web: không có window.cuNot, Nhận dạng của trình duyệt, whisper.cpp ở 127.0.0.1:17821', () => {
     expect(isDesktop()).toBe(false);
     expect(bundledWhisper()).toBe('');
     expect(aiCfg().stt.provider).toBe('browser');
@@ -76,7 +84,7 @@ describe('desktop: whisper.cpp đóng gói là mặc định', () => {
     aiCfg().stt = { provider: 'local-stt', model: '', key: '', endpoint: 'http://localhost:9000' };
     expect(whisperURL()).toBe('http://localhost:9000');
   });
-  it('desktop không đóng gói whisper.cpp: vẫn dùng whisper.cpp, gọi localhost:8080', () => {
+  it('desktop không đóng gói whisper.cpp: vẫn dùng whisper.cpp, gọi 127.0.0.1:17821', () => {
     desktop(null);
     expect(usesWhisper()).toBe(true);
     expect(whisperURL()).toBe(WEB_WHISPER_ENDPOINT);
