@@ -3,7 +3,10 @@ import { rec, state } from '../core/state';
 import { FOLDERS, PEOPLE } from './sample';
 
 /* ---------- Tra cứu và sắp xếp dữ liệu ---------- */
-export function personName(id) { return (PEOPLE[id] && PEOPLE[id].name) || id; }
+/* 'me' là người dùng máy này (whisper gán mọi câu cho 'me'), nên lấy Tên hiển thị trong Cài đặt thay vì tên mẫu.
+   'bạn' là tên tạm của ob-finish khi người dùng bỏ trống, không hợp để ghi vào lời thoại hay file xuất. */
+export function myName() { const v = String(state.settings?.name || '').trim(); return !v || v.toLowerCase() === 'bạn' ? 'Tôi' : v; }
+export function personName(id) { if (id === 'me') return myName(); return (PEOPLE[id] && PEOPLE[id].name) || id; }
 export function folderOf(id) { return FOLDERS.find(f => f.id === id); }
 export function templateOf(id) { return state.templates.find(t => t.id === id); }
 export function noteById(id) { return state.notes.find(n => n.id === id); }
