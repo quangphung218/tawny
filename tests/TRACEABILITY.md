@@ -20,7 +20,7 @@ Chạy: `npm run test:e2e -- tests/e2e/recording/`. Môi trường chung ở `te
 | GA-26 | Tự xử lý, có whisper.cpp | `e2e/recording/after-stop.spec.ts` | Chạy với whisper.cpp và Ollama thật |
 | GA-27 | Tự xử lý, không có whisper.cpp | `e2e/recording/after-stop.spec.ts` | Lời thoại từ nhận dạng của Chrome (test dùng lời thoại mẫu) |
 | GA-32 | Tắt tự xử lý → Lưu | `e2e/recording/after-stop.spec.ts` | |
-| PH-01 | Lịch → hiện thẻ | `e2e/recording/detect.spec.ts` | |
+| PH-01 | Lịch → hiện thẻ | `e2e/recording/detect.spec.ts` | Lịch thật: test bật Google Calendar mô phỏng và nạp cuộc họp lúc 14:00 không phải ghi chú mẫu (`seedCalendarMeeting`) |
 | PH-05 | Thẻ lịch → Ghi âm | `e2e/recording/detect.spec.ts` | |
 | PH-07 | Thẻ lịch → Bỏ qua | `e2e/recording/detect.spec.ts` | |
 | PH-21 | Cắm micro mới khi rảnh | `e2e/recording/detect.spec.ts` | Cắm tai nghe USB thật: test thêm thiết bị vào `enumerateDevices` rồi phát `devicechange` |
@@ -51,3 +51,16 @@ Chạy: `npm run test:e2e -- tests/e2e/ai/`. Môi trường chung ở `tests/e2e
 | OB-04 | Chưa tích đồng ý | `e2e/ai/onboarding.spec.ts` | Nghe VoiceOver/NVDA đọc câu lỗi (test kiểm focus và mô tả truy cập của ô tích) |
 | OB-05 | Tích đồng ý rồi bắt đầu | `e2e/ai/onboarding.spec.ts` | |
 | OB-08 | Không hỏi lại | `e2e/ai/onboarding.spec.ts` | |
+
+## P3 · Người dùng thật ngày đầu
+
+Chạy: `npm run test:e2e -- tests/e2e/p3/`. Dùng lại `openApp`, `freshStart` và server giả lập của `e2e/recording/helpers.ts` và `e2e/ai/helpers.ts` (giờ đặt ở 2026-10-02 13:45). Cuộc họp trong lịch của người dùng (`n-cal-review-thiet-ke`, 14:00, id không thuộc `makeNotes`) nạp qua `addInitScript` bằng `seedCalendarMeeting`.
+
+| Mã ca | Nhánh | Test | Còn thủ công |
+|---|---|---|---|
+| OB-02 | Nhập tên ở onboarding | `e2e/p3/real-user.spec.ts` | |
+| OB-07 | Lịch sau onboarding | `e2e/p3/real-user.spec.ts` | |
+| PH-02 | Lịch tắt → không có thẻ | `e2e/p3/real-user.spec.ts` | |
+| PH-03 | Lịch bật, tắt "Cuộc họp trong lịch" → không có thẻ | `e2e/p3/real-user.spec.ts` | |
+| (P3) | Trang chủ › Ghi âm ngay → Dừng → Hôm nay có ghi chú vừa ghi | `e2e/p3/real-user.spec.ts` | Ghi bằng micro thật và whisper.cpp thật (test dùng micro giả, lời thoại mẫu và Ollama giả lập) |
+| (P3) | Tìm theo lời thoại ở ô tìm ghi chú và ⌘K | `e2e/p3/real-user.spec.ts` | |

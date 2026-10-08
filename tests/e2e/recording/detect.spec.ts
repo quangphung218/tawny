@@ -1,38 +1,42 @@
 import { expect, test } from '@playwright/test';
-import { BASE_SETTINGS, FAKE_MEDIA_ARGS, INTERVIEW_ID, INTERVIEW_TITLE, openApp, settingsOf } from './helpers';
+import { BASE_SETTINGS, CAL_ID, CAL_ON, CAL_TITLE, FAKE_MEDIA_ARGS, openApp, seedCalendarMeeting, settingsOf } from './helpers';
 
-// 10.5 Tự phát hiện. Giờ đóng băng 13:45, lịch mẫu có "Phỏng vấn Frontend – Lan Anh" lúc 14:00, nhắc trước 15 phút.
+// 10.5 Tự phát hiện. Giờ đóng băng 13:45, nhắc trước 15 phút. Sau onboarding lịch mô phỏng tắt và ghi chú mẫu không bật thẻ (OB-07),
+// nên mỗi ca bật Google Calendar và nạp cuộc họp "Review thiết kế màn chia sẻ" lúc 14:00 của chính người dùng.
 test.use({ permissions: ['microphone'], launchOptions: { args: FAKE_MEDIA_ARGS } });
 
 test('PH-01 lịch → hiện thẻ Sắp họp kèm giờ, câu nhắc báo mọi người và 3 nút', async ({ page }) => {
-  await openApp(page, { settings: BASE_SETTINGS });
+  await openApp(page, { settings: { ...BASE_SETTINGS, ...CAL_ON } });
+  await seedCalendarMeeting(page);
   const s = await settingsOf(page);
   expect(s.calendars.google).toBe(true);
   expect(s.detect).toEqual(expect.objectContaining({ calendar: true, lead: 15 }));
 
   const card = page.locator('#detect-root .detect-card');
   await expect(card).toHaveAttribute('role', 'region');
-  await expect(card.locator('#detect-title')).toHaveText(`Sắp họp: ${INTERVIEW_TITLE}`);
+  await expect(card.locator('#detect-title')).toHaveText(`Sắp họp: ${CAL_TITLE}`);
   await expect(card).toContainText('Bắt đầu lúc 14:00 · còn 15 phút');
   await expect(card.locator('.detect-consent')).toHaveText('Nhớ báo mọi người trước khi ghi.');
-  await expect(card.locator('.detect-actions button')).toHaveText(['Bỏ qua', `Mở ghi chú ${INTERVIEW_TITLE} để chuẩn bị`, 'Ghi âm']);
-  await expect(page.locator('#sr-live')).toHaveText(`Sắp họp: ${INTERVIEW_TITLE}, lúc 14:00. Có nút Ghi âm ở góc màn hình.`);
+  await expect(card.locator('.detect-actions button')).toHaveText(['Bỏ qua', `Mở ghi chú ${CAL_TITLE} để chuẩn bị`, 'Ghi âm']);
+  await expect(page.locator('#sr-live')).toHaveText(`Sắp họp: ${CAL_TITLE}, lúc 14:00. Có nút Ghi âm ở góc màn hình.`);
 });
 
 test('PH-05 thẻ lịch → Ghi âm: thẻ đóng, mở đúng ghi chú và vào luồng ghi âm', async ({ page }) => {
-  await openApp(page, { settings: BASE_SETTINGS });
+  await openApp(page, { settings: { ...BASE_SETTINGS, ...CAL_ON } });
+  await seedCalendarMeeting(page);
   const card = page.locator('#detect-root .detect-card');
   await card.locator('[data-action="detect-rec"]').click();
 
   await expect(page.locator('#detect-root')).toBeEmpty();
-  await expect(page).toHaveURL(new RegExp(`#/note/${INTERVIEW_ID}$`));
-  await expect(page.locator('#note-title-input')).toHaveValue(INTERVIEW_TITLE);
+  await expect(page).toHaveURL(new RegExp(`#/note/${CAL_ID}$`));
+  await expect(page.locator('#note-title-input')).toHaveValue(CAL_TITLE);
   // Lần ghi đầu: luồng 4.1 mở hộp Kiểm tra trước khi ghi
   await expect(page.locator('.modal #modal-title')).toHaveText('Kiểm tra trước khi ghi');
 });
 
 test('PH-07 thẻ lịch → Bỏ qua: thẻ đóng và không hiện lại cho cuộc họp này khi đi qua các màn', async ({ page }) => {
-  await openApp(page, { settings: BASE_SETTINGS });
+  await openApp(page, { settings: { ...BASE_SETTINGS, ...CAL_ON } });
+  await seedCalendarMeeting(page);
   const root = page.locator('#detect-root');
   await expect(root.locator('.detect-card')).toBeVisible();
   await root.locator('[data-action="detect-dismiss"]').click();
@@ -46,7 +50,7 @@ test('PH-07 thẻ lịch → Bỏ qua: thẻ đóng và không hiện lại cho 
   await page.reload();
   await expect(page.locator('#view h1').first()).toBeVisible();
   await expect(root).toBeEmpty();
-  expect((await settingsOf(page)).detect.dismissed.ids).toEqual([INTERVIEW_ID]);
+  expect((await settingsOf(page)).detect.dismissed.ids).toEqual([CAL_ID]);
 });
 
 test('PH-21 cắm micro mới khi rảnh: tự chuyển sang micro mới, Hoàn tác thì về micro cũ', async ({ page }) => {
