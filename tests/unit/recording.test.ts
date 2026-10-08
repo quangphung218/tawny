@@ -244,6 +244,8 @@ describe('recStop: sau khi dừng ghi theo settings.autoEnhance (mục 4.1 bư�
     await vi.waitFor(() => expect(proc.stage).toBe('Đang tạo lời thoại'));
     expect(modalTitle()).toBeNull();
     expect(proc.noteId).toBe(n.id);
+    // release() chỉ có tác dụng khi fetch tới whisper.cpp đã được gọi (sau bước chuyển WAV)
+    await vi.waitFor(() => expect(srv.calls.some(u => u.endsWith('/inference'))).toBe(true));
     srv.release('whisper');
     await vi.waitFor(() => expect(proc.stage).toBe('Đang tóm tắt'));
     expect(n.tsource).toBe('whisper-local');
