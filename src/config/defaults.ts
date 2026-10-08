@@ -1,4 +1,5 @@
 import type { AiSettings, DetectSettings, RecordingSettings, Settings } from '../data/types';
+import { WEB_WHISPER_ENDPOINT } from './platform';
 
 /* Giá trị mặc định thuần, không đụng tới state: data/migrate.ts dùng lúc load() khi state chưa tạo xong. */
 
@@ -9,7 +10,7 @@ export function defaultRecCfg(): RecordingSettings { return { micId: 'default', 
 /* ---------- Model AI ---------- */
 export const STT_PROVIDERS = [
   { id: 'browser', name: 'Trình duyệt', desc: 'Chrome, Edge. Chạy thật, miễn phí', models: [], key: false, flow: 'mixed' },
-  { id: 'local-stt', name: 'whisper.cpp', desc: 'Chạy thật trên máy, offline', models: [], key: false, endpoint: 'http://localhost:8080', flow: 'local' },
+  { id: 'local-stt', name: 'whisper.cpp', desc: 'Chạy thật trên máy, offline', models: [], key: false, endpoint: WEB_WHISPER_ENDPOINT, flow: 'local' },
   { id: 'openai-stt', name: 'OpenAI', desc: 'Whisper · mô phỏng', models: ['gpt-4o-transcribe', 'gpt-4o-mini-transcribe', 'whisper-1'], key: true, flow: 'cloud' },
   { id: 'deepgram', name: 'Deepgram', desc: 'Tách người nói · mô phỏng', models: ['nova-3', 'nova-2'], key: true, flow: 'cloud' },
   { id: 'google-stt', name: 'Google Cloud', desc: 'Speech-to-Text · mô phỏng', models: ['chirp_2', 'latest_long'], key: true, flow: 'cloud' },

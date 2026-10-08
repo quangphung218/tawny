@@ -5,7 +5,7 @@ import { appendFileSync, existsSync } from 'node:fs';
 import { createServer } from 'node:http';
 
 const arg = name => { const i = process.argv.indexOf(name); return i > 0 ? process.argv[i + 1] : ''; };
-const model = arg('-m'); const host = arg('--host') || '127.0.0.1'; const port = Number(arg('--port') || 8080);
+const model = arg('-m'); const host = arg('--host') || '127.0.0.1'; const port = Number(arg('--port') || 17821);
 if (!model || !existsSync(model)) { console.error(`error: failed to open model '${model}'`); process.exit(1); }
 
 const SEGMENTS = [
