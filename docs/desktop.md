@@ -127,12 +127,12 @@ npm run electron:dev    # dòng đầu in whisper đang dùng
 `scripts/whisper-dev.mjs` làm lần lượt:
 
 1. Model: `WHISPER_MODEL` (mặc định `ggml-small-q5_1.bin`, khoảng 190 MB) trong `resources/whisper-dev/models/`. Thiếu thì tải từ huggingface.co/ggerganov/whisper.cpp. Mỗi lần chạy đều kiểm SHA-256 theo bảng trong `scripts/whisper-dev-env.mjs`; file sai thì tải lại. Model ngoài bảng cần `WHISPER_MODEL_SHA256`.
-2. whisper-server: chạy thử với model như app (`-m <model> --host 127.0.0.1 --port <cổng>`) và chỉ nhận bản báo dùng Metal, theo thứ tự `resources/whisper-dev/bin/whisper-server`, `resources/whisper/bin/whisper-server` (`fetch-whisper.sh`), `whisper-server` trong `PATH` (Homebrew). Không bản nào đạt thì build từ mã nguồn, cùng tag và cấu hình Metal với `fetch-whisper.sh` (`WHISPER_TAG` để đổi tag), ra `resources/whisper-dev/bin/whisper-server`.
+2. whisper-server: chạy thử với model như app (`-m <model> --host 127.0.0.1 --port <cổng>`, cổng trống bất kỳ, chỉ để chạy thử) và chỉ nhận bản báo dùng Metal, theo thứ tự `resources/whisper-dev/bin/whisper-server`, `resources/whisper/bin/whisper-server` (`fetch-whisper.sh`), `whisper-server` trong `PATH` (Homebrew). Không bản nào đạt thì build từ mã nguồn, cùng tag và cấu hình Metal với `fetch-whisper.sh` (`WHISPER_TAG` để đổi tag), ra `resources/whisper-dev/bin/whisper-server`.
 3. Ghi kết quả vào `resources/whisper-dev/whisper-dev.json`.
 
 Lệnh không tự cài gói hệ thống. Thiếu Xcode Command Line Tools thì chạy `xcode-select --install`, thiếu cmake thì `brew install cmake`, rồi chạy lại.
 
-`npm run electron:dev` (`electron/dev.mjs`) chọn whisper theo thứ tự: `CU_NOT_WHISPER_BIN`/`CU_NOT_WHISPER_MODEL` bạn tự đặt, kết quả của `whisper:dev` (đặt hai biến này cho Electron), rồi `resources/whisper`. App vẫn tìm whisper như mục trên (`electron/whisper.ts`). `resources/whisper-dev` không được commit và không vào bản `.app` (`electron-builder.yml` chỉ chép `resources/whisper`).
+`npm run electron:dev` (`electron/dev.mjs`) chọn whisper theo thứ tự: `CU_NOT_WHISPER_BIN`/`CU_NOT_WHISPER_MODEL` bạn tự đặt, kết quả của `whisper:dev` (đặt hai biến này cho Electron), rồi `resources/whisper`. App vẫn tìm whisper và chọn cổng như mục trên (`electron/whisper.ts`): mặc định `127.0.0.1:17821`, cổng bận thì tự lấy cổng khác. `resources/whisper-dev` không được commit và không vào bản `.app` (`electron-builder.yml` chỉ chép `resources/whisper`).
 
 Kiểm lời thoại thật: `npx playwright test tests/e2e/electron/whisper-dev.spec.ts`. Spec đọc một câu tiếng Việt bằng `say -v Linh` ra file WAV, tải file lên bằng nút Tải file lên ở màn Ghi âm và chờ lời thoại từ whisper-server của `whisper:dev`. Máy chưa chạy `whisper:dev` hoặc không có giọng Linh thì spec tự bỏ qua.
 
