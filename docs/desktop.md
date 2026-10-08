@@ -79,7 +79,7 @@ Lệnh không tự cài gói hệ thống. Thiếu Xcode Command Line Tools thì
 
 `npm run electron:dev` (`electron/dev.mjs`) chọn whisper theo thứ tự: `CU_NOT_WHISPER_BIN`/`CU_NOT_WHISPER_MODEL` bạn tự đặt, kết quả của `whisper:dev` (đặt hai biến này cho Electron), rồi `resources/whisper`. App vẫn tìm whisper như mục trên (`electron/whisper.ts`). `resources/whisper-dev` không được commit và không vào bản `.app` (`electron-builder.yml` chỉ chép `resources/whisper`).
 
-Kiểm lời thoại thật: `npx playwright test tests/e2e/electron/whisper-dev.spec.ts`. Spec đọc một câu tiếng Việt bằng `say -v Linh` làm micro giả, ghi qua giao diện và chờ lời thoại từ whisper-server của `whisper:dev`. Máy chưa chạy `whisper:dev` hoặc không có giọng Linh thì spec tự bỏ qua.
+Kiểm lời thoại thật: `npx playwright test tests/e2e/electron/whisper-dev.spec.ts`. Spec đọc một câu tiếng Việt bằng `say -v Linh` ra file WAV, tải file lên bằng nút Tải file lên ở màn Ghi âm và chờ lời thoại từ whisper-server của `whisper:dev`. Máy chưa chạy `whisper:dev` hoặc không có giọng Linh thì spec tự bỏ qua.
 
 ## Kiểm tra âm thanh của máy
 
