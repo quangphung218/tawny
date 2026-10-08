@@ -9,3 +9,5 @@ playwright-report
 resources/whisper/bin
 resources/whisper/models
 resources/whisper/src
+# whisper.cpp cho lúc dev do npm run whisper:dev tạo ra (binary, model, mã nguồn)
+resources/whisper-dev
