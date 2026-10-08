@@ -168,7 +168,7 @@ function runEnv() {
 export async function fillPermPanel() {
   const set = (id, html) => { const el = $('#' + id); if (el) setHtml(el, html); };
   const b = (c, t) => `<span class="badge ${c}">${t}</span>`;
-  set('cap-tab', navigator.mediaDevices && navigator.mediaDevices.getDisplayMedia ? b('badge-soon', 'Hỏi mỗi lần ghi') : b('badge-raw', 'Không hỗ trợ'));
+  set('cap-tab', navigator.mediaDevices && navigator.mediaDevices.getDisplayMedia ? (isDesktop() ? b('badge-done', 'Thu khi chọn nguồn này') : b('badge-soon', 'Hỏi mỗi lần ghi')) : b('badge-raw', 'Không hỗ trợ'));
   set('cap-wake', 'wakeLock' in navigator ? b('badge-done', 'Tự bật khi ghi') : b('badge-raw', 'Không hỗ trợ'));
   let persisted = false; try { persisted = !!(navigator.storage && navigator.storage.persisted && await navigator.storage.persisted()); } catch (e) { /* bỏ qua */ }
   set('cap-persist', persisted ? b('badge-done', 'Đã bật') : b('badge-soon', 'Chưa bật'));

@@ -80,6 +80,12 @@ export async function recStart(noteId, opts: Record<string, any> = {}) {
   rec.remind = recCfg().consentAsk && !opts.fromCard;
   startCapture(n, stream);
 }
+/* Desktop không chia sẻ tab mà thu âm thanh của máy (electron/main.ts); bản web giữ chữ của prototype */
+export function recStartedText(withDisplay: boolean, remind: boolean) {
+  return `Đã bắt đầu ghi${withDisplay ? (isDesktop() ? ' micro và âm thanh của máy' : ' micro và âm thanh tab') : ''}.${remind ? ' Nhớ báo mọi người là đang ghi.' : ''}`;
+}
+export function sysAudioEndedText() { return isDesktop() ? 'Âm thanh của máy bị ngắt. Vẫn ghi tiếp từ micro.' : 'Đã ngừng chia sẻ tab. Vẫn ghi tiếp từ micro.'; }
+export function sysAudioMixFailText() { return isDesktop() ? 'Không trộn được âm thanh của máy. Mình chỉ ghi từ micro.' : 'Không trộn được âm thanh tab. Mình chỉ ghi từ micro.'; }
 export async function startCapture(n, micStream) {
   const c = recCfg(); let disp = null; let recStream = micStream;
   media.speech = await resolveSpeech();
@@ -101,9 +107,9 @@ export async function startCapture(n, micStream) {
       const dest = media.ctx.createMediaStreamDestination(); micSrc.connect(dest);
       const tabSrc = media.ctx.createMediaStreamSource(new MediaStream(disp.getAudioTracks())); tabSrc.connect(dest); tabSrc.connect(media.analyser);
       recStream = dest.stream;
-      disp.getTracks().forEach(t => t.onended = () => { if (rec.active) toast('Đã ngừng chia sẻ tab. Vẫn ghi tiếp từ micro.', 'info', 4000); });
+      disp.getTracks().forEach(t => t.onended = () => { if (rec.active) toast(sysAudioEndedText(), 'info', 4000); });
     }
-  } catch (e) { media.ctx = null; media.analyser = null; if (disp) { stopStream(disp); disp = null; toast('Không trộn được âm thanh tab. Mình chỉ ghi từ micro.', 'error', 4000); } }
+  } catch (e) { media.ctx = null; media.analyser = null; if (disp) { stopStream(disp); disp = null; toast(sysAudioMixFailText(), 'error', 4000); } }
   media.stream = micStream; media.display = disp; media.mime = pickMime(); media.chunks = []; media.dirty = false;
   const opt: MediaRecorderOptions = { audioBitsPerSecond: QUALITY[c.quality].bps }; if (media.mime) opt.mimeType = media.mime;
   try { media.recorder = new MediaRecorder(recStream, opt); } catch (e) { media.recorder = new MediaRecorder(recStream); }
@@ -120,7 +126,7 @@ export function beginRec(n, mode) {
   const sp = mode === 'real' ? media.speech : 'sample';
   n.tsource = sp === 'local' ? 'browser-local' : sp === 'cloud' ? 'browser' : (mode === 'real' ? (usesWhisper() ? 'whisper-pending' : 'model-sample') : 'sample'); save();
   if (sp === 'local' || sp === 'cloud') speechStart(n, sp === 'local'); else if (n.tsource !== 'whisper-pending') scheduleLine();
-  toast(mode === 'real' ? `Đã bắt đầu ghi${media.display ? ' micro và âm thanh tab' : ''}.${rec.remind ? ' Nhớ báo mọi người là đang ghi.' : ''}` : 'Đang chạy lời thoại mẫu, không tạo file ghi âm.', 'info', rec.remind ? 5000 : 3200);
+  toast(mode === 'real' ? recStartedText(!!media.display, rec.remind) : 'Đang chạy lời thoại mẫu, không tạo file ghi âm.', 'info', rec.remind ? 5000 : 3200);
   rec.remind = false;
   render();
 }
