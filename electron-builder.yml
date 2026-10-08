@@ -33,7 +33,7 @@ mac:
   notarize: false
   extendInfo:
     NSMicrophoneUsageDescription: Cú Nốt dùng micro để ghi âm cuộc họp của bạn. File chỉ lưu trên máy này.
-    NSAudioCaptureUsageDescription: Cú Nốt thu âm thanh hệ thống khi bạn chọn nguồn Micro và âm thanh tab. File chỉ lưu trên máy này.
+    NSAudioCaptureUsageDescription: Cú Nốt thu âm thanh của máy (Zoom, Meet, Teams…) khi bạn chọn nguồn Micro và âm thanh của máy. File chỉ lưu trên máy này.
 
 dmg:
   artifactName: Cu-Not-${version}-${arch}.dmg
