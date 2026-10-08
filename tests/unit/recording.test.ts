@@ -6,6 +6,7 @@ import { aiCfg } from '../../src/config/ai';
 import { privCfg } from '../../src/config/privacy';
 import { recCfg } from '../../src/config/recording';
 import { rec, replaceState, state, ui } from '../../src/core/state';
+import { AudioDB } from '../../src/data/audio-db';
 import { blankNote } from '../../src/data/query';
 import { fresh } from '../../src/data/store';
 import { proc } from '../../src/processing';
@@ -303,5 +304,25 @@ describe('recStop: sau khi dừng ghi theo settings.autoEnhance (mục 4.1 bư�
     recStop();
     expect(modalTitle()).toBeNull();
     expect(toasts()).toContain('Đã dừng ghi.');
+  });
+});
+
+describe('recStop: không lưu được file ghi âm', () => {
+  afterEach(() => { delete (window as any).cuNot; });
+
+  it('desktop: câu báo lỗi đầy đủ, nói tải file về máy', async () => {
+    (window as any).cuNot = { platform: 'darwin', askMicrophone: async () => true };
+    const put = vi.spyOn(AudioDB, 'put').mockRejectedValue(new Error('quota'));
+    // jsdom không điều hướng được: chỉ ghi nhận việc tải file
+    const dl = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {});
+    const n = newNote(); await startReal(n);
+    await vi.advanceTimersByTimeAsync(3000);
+    recStop({ silentReview: true }); await vi.advanceTimersByTimeAsync(10);
+    expect(put).toHaveBeenCalled();
+    expect(dl).toHaveBeenCalled();
+    dl.mockRestore();
+    expect(toasts()).toContain('Không lưu được file ghi âm vào Cú Nốt. Mình tải file về máy ngay để không mất.');
+    expect(n.audio).toBeFalsy();
+    put.mockRestore();
   });
 });
