@@ -58,6 +58,10 @@ export interface Settings {
   privacy?: PrivacySettings;
   ai?: AiSettings;
   detect?: DetectSettings;
+  /** Thẻ Bắt đầu: chỉ tạo ở ob-finish, nên dữ liệu cũ không có và không thấy thẻ */
+  firstRun?: { dismissed: boolean; done: { record?: boolean; summary?: boolean; tasks?: boolean } };
+  /** Đã bấm Xoá dữ liệu mẫu (Hoàn tác đặt lại false) */
+  sampleCleared?: boolean;
   [k: string]: any;
 }
 
