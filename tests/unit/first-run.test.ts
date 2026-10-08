@@ -313,8 +313,9 @@ describe('first-run: thẻ chúc mừng chỉ hiện trong lần mở app xong 3
 
 describe('first-run: đọc tiến độ qua #sr-live ở đúng chỗ bước xong', () => {
   const sr = () => $('#sr-live')?.textContent;
-  // Model trên mạng là bản mô phỏng: tự tóm tắt chạy bằng hẹn giờ, không gọi mạng
-  beforeEach(() => { state.settings.firstRun = { dismissed: false, done: {} }; aiCfg().llm.provider = 'anthropic'; open('#/home'); });
+  // Tóm tắt bằng model trên mạng chưa gọi API: chạy bằng hẹn giờ, không gọi mạng.
+  // Không còn model mặc định nên đặt sẵn một model như người dùng đã chọn sau khi kết nối.
+  beforeEach(() => { state.settings.firstRun = { dismissed: false, done: {} }; Object.assign(aiCfg().llm, { provider: 'anthropic', model: 'claude-test' }); open('#/home'); });
 
   /** Dừng một lần ghi mẫu trên ghi chú tự tạo (tự tóm tắt bật: mở hộp tóm tắt mô phỏng). */
   function stopRec(id: string) {

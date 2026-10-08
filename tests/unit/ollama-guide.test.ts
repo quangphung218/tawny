@@ -17,12 +17,12 @@ beforeEach(() => { replaceState(fresh()); mountApp(); });
 afterEach(() => { delete (window as any).cuNot; resetSecretsForTest(); });
 
 describe('llmErrorHtml: không gọi được Ollama', () => {
-  it('chỉ 3 bước cài Ollama, tải model đang cấu hình, mở app', () => {
+  it('chỉ 3 bước cài Ollama, tải model, mở app; chưa chọn model thì lệnh chung, không gợi ý model nào', () => {
     const h = llmErrorHtml({});
     expect(h).toContain('<ol class="w-help">');
     expect(h).toContain('href="https://ollama.com/download" target="_blank" rel="noopener"');
     expect(h).toContain('ollama.com/download');
-    expect(h).toContain('<code class="w-cmd">ollama pull qwen2.5:7b</code>');
+    expect(h).toContain('<code class="w-cmd">ollama pull &lt;tên model&gt;</code>');
     expect(text(h)).toContain('Mở app Ollama rồi bấm Thử lại');
     // Bản web vẫn giữ cách chạy Ollama cho trình duyệt gọi được
     expect(h).toContain('OLLAMA_ORIGINS');
@@ -37,7 +37,7 @@ describe('llmErrorHtml: không gọi được Ollama', () => {
     const h = llmErrorHtml({});
     expect(h).not.toContain('OLLAMA_ORIGINS');
     expect(text(h).match(/Mở app Ollama/g)).toHaveLength(1);
-    expect(h).toContain('ollama pull qwen2.5:7b');
+    expect(h).toContain('ollama pull &lt;tên model&gt;');
   });
   it('nhà cung cấp khác không có các bước Ollama', () => {
     aiCfg().llm.provider = 'oai-local';

@@ -3,7 +3,8 @@ import { bundledWhisper, isDesktop } from '../config/platform';
 import { esc } from '../core/dom';
 import { SpeechRec } from '../transcript/speech';
 import { WHISPER_CMD, whisperPing } from '../transcript/whisper';
-import { getWebKey, hasKey, keyHint } from '../platform/secrets';
+import { deleteKey, getWebKey, hasKey, keyHint, setKey } from '../platform/secrets';
+import { connectCloud } from './cloud';
 import { ollamaTags, openaiModels } from './http';
 
 /* =====================================================================
@@ -12,8 +13,9 @@ import { ollamaTags, openaiModels } from './http';
 export function sttLabel() { const s = aiCfg().stt; const p = STT_PROVIDERS.find(x => x.id === s.provider) || STT_PROVIDERS[0]; return p.id === 'browser' ? 'Nhận dạng giọng nói của trình duyệt' : p.id === 'local-stt' ? 'whisper.cpp trên máy' : `${p.name} · ${s.model || p.models[0] || ''}`; }
 export function provList(slot) { return slot === 'stt' ? STT_PROVIDERS : LLM_PROVIDERS; }
 export function provOf(slot) { const c = aiCfg()[slot]; return provList(slot).find(p => p.id === c.provider) || provList(slot)[0]; }
-// key chỉ có ở bản web (hoặc desktop chưa mã hoá được); key trong Keychain không về renderer, chỉ có hasKey và hint
-export function profileOf(p) { const a = aiCfg(); const pr = a.profiles[p.id] || {}; return { model: pr.model || p.models[0] || '', key: getWebKey(a.profiles, p.id), hasKey: hasKey(a.profiles, p.id), hint: keyHint(a.profiles, p.id), endpoint: pr.endpoint || p.endpoint || '', models: pr.models }; }
+// key chỉ có ở bản web (hoặc desktop chưa mã hoá được); key trong Keychain không về renderer, chỉ có hasKey và hint.
+// Không có model mặc định: chưa chọn thì model rỗng.
+export function profileOf(p) { const a = aiCfg(); const pr = a.profiles[p.id] || {}; return { model: pr.model || '', key: getWebKey(a.profiles, p.id), hasKey: hasKey(a.profiles, p.id), hint: keyHint(a.profiles, p.id), endpoint: pr.endpoint || p.endpoint || '', models: pr.models }; }
 export function isLocalLLM() { const id = aiCfg().llm.provider; return id === 'ollama' || id === 'oai-local'; }
 export function llmLabel() { const p = provOf('llm'); return `${p.name} · ${aiCfg().llm.model || 'chưa chọn model'}`; }
 export function llmBase() { return (aiCfg().llm.endpoint || provOf('llm').endpoint || '').trim().replace(/\/+$/, ''); }
@@ -34,7 +36,15 @@ export function corsHelp(pid) {
 }
 export async function testProvider(slot, p, prof) {
   const base = (prof.endpoint || p.endpoint || '').trim().replace(/\/+$/, '');
-  if (p.flow === 'cloud') { if (!prof.key && !prof.hasKey) return { ok: false, error: `Cần API key của ${p.name}.` }; return { ok: true, sim: true }; }
+  if (p.flow === 'cloud') {
+    if (!prof.key && !prof.hasKey) return { ok: false, kind: 'nokey', error: `Cần API key của ${p.name}.` };
+    // prof.key là key vừa dán (hoặc key của bản web); rỗng thì tiến trình chính dùng key đã lưu trong Keychain
+    const r = await connectCloud(p.id, prof.key);
+    if ('error' in r) return { ok: false, kind: r.kind, error: r.error };
+    // Kết nối được nhưng tiến trình chính không mã hoá để lưu được: giữ key trong hồ sơ như bản web
+    if (!r.stored && prof.key) setKey(aiCfg().profiles, p.id, prof.key);
+    return { ok: true, models: r.models };
+  }
   if (p.id === 'browser') return SpeechRec ? { ok: true, info: 'Trình duyệt có nhận dạng giọng nói.' } : { ok: false, error: 'Trình duyệt này chưa hỗ trợ nhận dạng giọng nói. Hãy dùng Chrome hoặc Edge.' };
   try {
     if (p.id === 'local-stt') { const ok = await whisperPing(base); return ok ? { ok: true, info: 'Server whisper.cpp đang chạy.' } : { ok: false, error: `Không gọi được ${esc(base)}. ` + corsHelp(p.id) }; }
@@ -48,7 +58,56 @@ export async function testProvider(slot, p, prof) {
   }
   return { ok: false, error: 'Không rõ nhà cung cấp.' };
 }
-export function pullHint(pid) { return pid === 'ollama' ? 'Chưa có model nào. Cài một model, ví dụ <code>ollama pull qwen2.5:7b</code>, rồi bấm Thử lại.' : 'Chưa có model nào được nạp. Mở LM Studio, tải một model rồi bấm Load.'; }
+export function pullHint(pid) {
+  if (pid === 'ollama') return 'Chưa có model nào. Cài một model bằng <code>ollama pull &lt;tên model&gt;</code> rồi bấm Thử lại.';
+  if (pid === 'oai-local') return 'Chưa có model nào được nạp. Mở LM Studio, tải một model rồi bấm Load.';
+  const p = [...STT_PROVIDERS, ...LLM_PROVIDERS].find(x => x.id === pid);
+  return `Tài khoản ${esc(p ? p.name : pid)} chưa có model nào dùng được.`;
+}
+
+/* ---------- Chọn model sau khi kết nối ----------
+   Không có model mặc định: ô chọn model chỉ mở khi đã kết nối được và có danh sách model thật. */
+const slotOf = p => (STT_PROVIDERS.some(x => x.id === p.id) ? 'stt' : 'llm');
+const CONNECT_FIRST = 'Bấm Kết nối để lấy danh sách model';
+/** Ô chọn model có khoá không và vì sao. reason là HTML (lỗi kết nối có thể kèm hướng dẫn). */
+export function modelLock(slot, p, prof, st): { locked: boolean; reason: string } {
+  // Trình duyệt và whisper.cpp không có ô chọn model
+  if (p.id === 'browser' || p.id === 'local-stt') return { locked: false, reason: '' };
+  if (!st) return { locked: true, reason: CONNECT_FIRST };
+  if (!st.ok) return { locked: true, reason: st.error || CONNECT_FIRST };
+  // ok nhưng không có danh sách (ví dụ pstatus do một lần tóm tắt thành công ghi lại)
+  if (!Array.isArray(st.models)) return { locked: true, reason: CONNECT_FIRST };
+  if (!st.models.length) return { locked: true, reason: pullHint(p.id) };
+  if (st.missing && !prof.model) return { locked: false, reason: `Model <code>${esc(st.missing)}</code> không còn trong danh sách. Chọn model khác.` };
+  return { locked: false, reason: '' };
+}
+/** Ghi kết quả Kết nối vào pstatus. Thành công: giữ model nếu còn trong danh sách, không thì bỏ chọn và ghi
+    pstatus.missing = model cũ; không tự chọn model đầu. Thất bại (key sai, hết hạn mức, mất mạng…): giữ nguyên
+    model và nhà cung cấp đang dùng, chỉ ghi lỗi. Trả model sau khi áp dụng. Người gọi tự save(). */
+export function applyConnect(p, r, prevModel = ''): string {
+  const a = aiCfg(); const c = a[slotOf(p)];
+  const st: Record<string, any> = { ...r, at: Date.now() };
+  let model = prevModel;
+  if (r.ok && Array.isArray(r.models)) {
+    if (prevModel && !r.models.includes(prevModel)) { st.missing = prevModel; model = ''; }
+    a.profiles[p.id] = { ...(a.profiles[p.id] || {}), model };
+    if (c.provider === p.id && c.model && !r.models.includes(c.model)) c.model = '';
+  }
+  a.pstatus[p.id] = st;
+  return model;
+}
+/** Xoá key của nhà cung cấp: xoá khỏi Keychain/hồ sơ, xoá trạng thái kết nối và model đã chọn.
+    Đang dùng nhà cung cấp này thì model của slot thành rỗng. Người gọi tự save(). */
+export function removeKey(pid) {
+  const a = aiCfg();
+  deleteKey(a.profiles, pid);
+  delete a.pstatus[pid];
+  if (a.profiles[pid]) delete a.profiles[pid].model;
+  for (const slot of ['stt', 'llm']) {
+    const c = a[slot];
+    if (c.provider === pid) { c.model = ''; c.key = ''; a.status[slot] = null; }
+  }
+}
 
 export function llmErrorHtml(e) {
   const pid = aiCfg().llm.provider;
@@ -61,8 +120,8 @@ export function llmErrorHtml(e) {
 }
 // Model tóm tắt mặc định là Ollama: máy mới thường chưa cài, nên chỉ đủ các bước thay vì chỉ bảo mở server.
 // Desktop bỏ đoạn corsHelp vì bước 3 đã nói mở app Ollama rồi bấm Thử lại.
+// Chưa chọn model thì chỉ ghi lệnh chung, không gợi ý model cụ thể nào.
 function ollamaSetupHtml(model = aiCfg().llm.model) {
-  model = model || 'qwen2.5:7b';
-  return `<ol class="w-help"><li><strong>Cài Ollama</strong><span>Tải tại <a href="https://ollama.com/download" target="_blank" rel="noopener">ollama.com/download</a>.</span></li><li><strong>Tải model</strong><code class="w-cmd">ollama pull ${esc(model)}</code></li><li><strong>Mở app Ollama rồi bấm Thử lại</strong></li></ol>`;
+  return `<ol class="w-help"><li><strong>Cài Ollama</strong><span>Tải tại <a href="https://ollama.com/download" target="_blank" rel="noopener">ollama.com/download</a>.</span></li><li><strong>Tải model</strong><code class="w-cmd">ollama pull ${model ? esc(model) : '&lt;tên model&gt;'}</code></li><li><strong>Mở app Ollama rồi bấm Thử lại</strong></li></ol>`;
 }
 export function useFor(provider, model) { const p = LLM_PROVIDERS.find(x => x.id === provider); const pr = profileOf(p); return { provider, model, endpoint: pr.endpoint, temperature: aiCfg().llm.temperature, prompt: aiCfg().llm.prompt }; }
