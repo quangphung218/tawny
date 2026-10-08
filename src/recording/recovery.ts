@@ -1,3 +1,4 @@
+import { isDesktop } from '../config/platform';
 import { esc, icon } from '../core/dom';
 import { fmtBytes, fmtTimer } from '../core/format';
 import { state } from '../core/state';
@@ -23,11 +24,12 @@ export async function checkRecovery() {
     foot: `<button class="btn btn-ghost" data-action="recover-drop">Bỏ bản ghi</button><button class="btn btn-primary" data-action="recover-save">${icon('check', 'icon icon-sm')}Khôi phục</button>` });
 }
 export const recovery: Record<string, any> = { blob: null, meta: null };
+export function recoverFailText() { return `Không lưu lại được vào ${isDesktop() ? 'Cú Nốt' : 'trình duyệt'}. Mình đã tải file về máy.`; }
 export async function recoverSave() {
   const { blob, meta } = recovery; if (!blob) return;
   let n = noteById(meta.noteId); if (!n) { n = blankNote(meta.title); state.notes.unshift(n); }
   dropAudio(n); const id = uid('a');
-  try { await AudioDB.put(id, blob); } catch (e) { downloadBlob(`${slug(meta.title)}.${audioExt(meta.mime)}`, blob); toast('Không lưu lại được vào trình duyệt. Mình đã tải file về máy.', 'error', 5000); clearPending(); closeModal(); return; }
+  try { await AudioDB.put(id, blob); } catch (e) { downloadBlob(`${slug(meta.title)}.${audioExt(meta.mime)}`, blob); toast(recoverFailText(), 'error', 5000); clearPending(); closeModal(); return; }
   n.audio = { id, mime: blob.type || meta.mime, size: blob.size, duration: meta.seconds, createdAt: Date.now(), recovered: true };
   clearPending(); recovery.blob = null; save(); closeModal(true); go('note/' + n.id); toast('Đã khôi phục bản ghi.', 'success');
 }
