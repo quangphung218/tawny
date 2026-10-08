@@ -2,7 +2,7 @@ import { nowHM, nowMinutes, todayISO } from '../core/clock';
 import { esc, icon, MOD_LABEL } from '../core/dom';
 import { fmtDate } from '../core/format';
 import { rec, state } from '../core/state';
-import { greeting, meetingStatus, minutesOf, openActions, sortedNotes } from '../data/query';
+import { allActions, greeting, meetingStatus, minutesOf, openActions, sortedNotes } from '../data/query';
 import { avatars, mascot, noteRow, statusBadge } from '../shell/widgets';
 import { firstRunCard, sampleBanner, sampleNotes } from './first-run';
 
@@ -14,6 +14,8 @@ export function renderHome() {
   const today = sortedNotes().filter(n => n.date === TODAY && n.calendar).sort((a, b) => a.start.localeCompare(b.start));
   const recent = sortedNotes().filter(n => n.date !== TODAY).slice(0, 5);
   const acts = openActions();
+  // "Xong hết việc!" chỉ đúng khi đã từng có việc; chưa có việc nào thì dùng câu mời
+  const noActions = !allActions().length;
   const rawCount = state.notes.filter(n => !n.enhanced && (n.raw.trim() || n.transcript.length)).length;
   const weekNotes = state.notes.filter(n => ((new Date(TODAY) as any) - (new Date(n.date) as any)) / 86400000 <= 7).length;
   const minutes = state.notes.reduce((s, n) => s + (n.duration || 0), 0);
@@ -39,18 +41,25 @@ export function renderHome() {
       <div>
         <div class="section-title"><h2>Hôm nay</h2>${state.settings.calendars.google || state.settings.calendars.outlook ? '' : `<a class="btn btn-sm" href="#/settings#calendar">${icon('calendar', 'icon icon-sm')}Kết nối lịch</a>`}</div>
         <div class="timeline stagger">${today.length ? today.map(meetingCard).join('') : `<div class="empty">${mascot('sleep')}<h3>Hôm nay lịch trống</h3><p>Không có cuộc họp nào trong lịch.</p></div>`}</div>
-        <div class="section-title section-gap"><h2>Gần đây</h2><a class="btn btn-sm" href="#/notes">Tất cả ${icon('chevron', 'icon icon-sm')}</a></div>
-        <div class="list stagger">${recent.map(noteRow).join('')}</div>
+        <div class="section-title section-gap"><h2>Gần đây</h2>${recent.length ? `<a class="btn btn-sm" href="#/notes">Tất cả ${icon('chevron', 'icon icon-sm')}</a>` : ''}</div>
+        ${recent.length ? `<div class="list stagger">${recent.map(noteRow).join('')}</div>` : recentEmpty()}
       </div>
       <aside class="side-stack" aria-labelledby="todo-title"><div>
-        <div class="section-title"><h2 id="todo-title">Việc cần làm</h2><a class="btn btn-sm" href="#/tasks">Tất cả ${icon('chevron', 'icon icon-sm')}</a></div>
+        <div class="section-title"><h2 id="todo-title">Việc cần làm</h2>${noActions ? '' : `<a class="btn btn-sm" href="#/tasks">Tất cả ${icon('chevron', 'icon icon-sm')}</a>`}</div>
         <div class="card">
-          ${acts.length ? `<ul class="action-list">${acts.map(({ note, action, index }) => actionCheck(note, action, index, true)).join('')}</ul>` : `<div class="od-stack" style="align-items:center;text-align:center;--od-gap:8px">${mascot('done')}<strong>Xong hết việc!</strong><span class="muted small">Việc mới sẽ hiện ở đây sau mỗi lần tóm tắt cuộc họp.</span></div>`}
+          ${acts.length ? `<ul class="action-list">${acts.map(({ note, action, index }) => actionCheck(note, action, index, true)).join('')}</ul>`
+            : noActions ? `<div class="od-stack" style="align-items:center;text-align:center;--od-gap:8px"><strong>Chưa có việc nào</strong><span class="muted small">Việc cần làm sẽ hiện ở đây sau khi bạn tóm tắt một cuộc họp.</span></div>`
+            : `<div class="od-stack" style="align-items:center;text-align:center;--od-gap:8px">${mascot('done')}<strong>Xong hết việc!</strong><span class="muted small">Việc mới sẽ hiện ở đây sau mỗi lần tóm tắt cuộc họp.</span></div>`}
         </div></div>
         <div class="card card-yellow card-soft tip-card"><div class="od-row-top" style="--od-gap:12px">${icon('info')}<div class="od-field"><strong>Mẹo nhanh</strong><span class="small">Nhấn <span class="kbd">${MOD_LABEL} K</span> để tìm mọi thứ, <span class="kbd">N</span> để tạo ghi chú, <span class="kbd">R</span> để ghi âm trong trình soạn, <span class="kbd">?</span> xem mọi phím tắt.</span></div></div></div>
       </aside>
     </div>
   </section>`;
+}
+/* "Gần đây" chỉ lấy ghi chú trước hôm nay, nên khi đã có ghi chú hôm nay thì không được nói là chưa có ghi chú nào. */
+function recentEmpty() {
+  const title = state.notes.length ? 'Chưa có ghi chú nào trước hôm nay' : 'Chưa có ghi chú nào';
+  return `<div class="empty empty-sm">${mascot('idle')}<h3>${title}</h3><p>Ghi chú của các cuộc họp đã qua sẽ hiện ở đây.</p><button class="btn btn-sm" data-action="new-rec" ${rec.active ? 'aria-disabled="true" title="Đang ghi một cuộc họp khác"' : ''}>${icon('mic', 'icon icon-sm')}Ghi âm ngay</button></div>`;
 }
 function meetingCard(n) {
   const s = meetingStatus(n);
