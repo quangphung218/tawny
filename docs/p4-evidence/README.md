@@ -1,27 +1,33 @@
 # Thử trên máy thật P4: âm thanh của máy, whisper và Ollama
 
-Kết quả chạy `tests/e2e/evidence/p4-machine.spec.ts` trên máy thật, không dùng micro giả, whisper giả hay Ollama giả. File này do spec tự viết lại sau mỗi lần chạy; số đo thô nằm trong `results.json` (có sau lần chạy đầu).
-
-**Chưa chạy lần nào.** Lệnh chạy thật cần duyệt riêng: nó phát tiếng qua loa, dùng micro và ghi màn hình, âm thanh hệ thống của macOS. Bảng dưới là trạng thái trước lần chạy đầu.
+Kết quả chạy `tests/e2e/evidence/p4-machine.spec.ts` trên máy thật, không dùng micro giả, whisper giả hay Ollama giả. File này do spec tự viết lại sau mỗi lần chạy; số đo thô nằm trong [`results.json`](results.json).
 
 ## Môi trường
 
-- macOS: Darwin 25.6.0 (chưa đọc `sw_vers`)
+- macOS: ProductName: macOS · ProductVersion: 26.6.2 · BuildVersion: 25G83
 - Kiến trúc: arm64
-- Electron: 44.6.0 (`node_modules/electron`)
-- Bản chạy: chưa đóng gói. Repo chưa có `release/mac-arm64/Cú Nốt.app`, spec sẽ chạy Electron từ mã nguồn như `tests/e2e/electron/launch.ts`. Bản này thiếu `NSAudioCaptureUsageDescription` trong Info.plist nên kết quả âm thanh của máy chưa đại diện cho bản phát hành ([Electron: desktopCapturer](https://www.electronjs.org/docs/latest/api/desktop-capturer)).
-- whisper: không có (`resources/whisper` chưa build, không đặt `CU_NOT_WHISPER_BIN`)
+- Electron: 44.6.0
+- Bản chạy: Chưa đóng gói (launchApp, chạy Electron từ mã nguồn): thiếu NSAudioCaptureUsageDescription trong Info.plist nên kết quả âm thanh của máy chưa đại diện cho bản phát hành
+- whisper: không có (thiếu resources/whisper và CU_NOT_WHISPER_BIN)
+- Giọng `say`: Linh
+- Thời điểm chạy: 2026-10-08T15:16:33.294Z
 
 ## Kết quả
 
 | Bước | Kết quả | Số đo | Lý do | Ảnh |
 | --- | --- | --- | --- | --- |
-| (a) Âm thanh của máy: getDisplayMedia, đo RMS 5 giây khi phát `say` | Chưa thử | — | Lệnh chạy thật chưa được duyệt | — |
-| (b) Ghi qua giao diện: Micro và âm thanh của máy, 15 giây, Dừng | Chưa thử | — | Lệnh chạy thật chưa được duyệt | — |
-| (b) Lời thoại bằng whisper thật | Chưa thử | — | Lệnh chạy thật chưa được duyệt; máy cũng chưa có whisper thật | — |
-| (c) Tóm tắt bằng Ollama thật | Chưa thử | — | Lệnh chạy thật chưa được duyệt | — |
+| (a) Âm thanh của máy: getDisplayMedia, đo RMS 5 giây khi phát `say` | Không đạt | audio track: 0, video track: 0 | getDisplayMedia lỗi (NotAllowedError: Permission denied) | — |
+| (b) Ghi qua giao diện: Micro và âm thanh của máy, 15 giây, Dừng | Không đạt | — | `expect(locator).toBeVisible()` failed: lỗi của spec, không phải của app (xem Nhận xét) | — |
+| (b) Lời thoại bằng whisper thật | Chưa thử | — | Bước (b) chưa tạo được file ghi âm | — |
+| (c) Tóm tắt bằng Ollama thật | Chưa thử | — | GET http://127.0.0.1:11434/api/tags không kết nối được | — |
 
 Mỗi bước giới hạn 60 giây. Bước lỗi, hết giờ hoặc bị quyền macOS chặn thì ghi Không đạt kèm lý do rồi đi tiếp, không thử lại.
+
+### Nhận xét lần chạy 1 (viết tay, lần chạy sau sẽ ghi đè)
+
+- (a) Renderer gọi `getDisplayMedia` và bị từ chối (`NotAllowedError`). Lần chạy này chưa phân biệt được hai nguyên nhân: macOS chưa cấp quyền Ghi màn hình cho Electron chạy test, nên `desktopCapturer` không có nguồn và `electron/main.ts` trả `{}`; hoặc handler quyền trong `electron/main.ts` từ chối. Spec đã ghi thêm trạng thái quyền micro, quyền ghi màn hình và số nguồn `desktopCapturer` vào mục Môi trường để lần sau phân biệt.
+- (b) Lỗi nằm ở spec: badge "Âm thanh của máy" nằm trong khối Cài đặt › Nâng cao đang đóng, nên ảnh d1 không chụp được và bước dừng trước khi ghi. Spec đã sửa để mở khối Nâng cao trước khi chụp. Bước ghi chưa chạy lần nào.
+- (c) Lúc chạy, máy không có Ollama ở cổng 11434.
 
 ## Ảnh (khung đỏ là phần cần nhìn)
 
@@ -32,7 +38,7 @@ Mỗi bước giới hạn 60 giây. Bước lỗi, hết giờ hoặc bị quy�
 | `d3-loi-thoai-whisper.png`: đoạn lời thoại đầu tiên từ whisper thật | — | — |
 | `d4-tom-tat-ollama.png`: mục Tổng quan do Ollama thật tạo | — | — |
 
-Ảnh chỉ có khi bước tương ứng chạy tới chỗ chụp.
+Ảnh chỉ có khi bước tương ứng chạy tới chỗ chụp. Lần chạy 1 chưa có ảnh nào.
 
 ## Chụp lại
 
