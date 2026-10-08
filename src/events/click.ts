@@ -131,7 +131,7 @@ export function onClick(e) {
     case 'notes-folder': ui.notesFolder = btn.dataset.value; render(); break;
     case 'notes-clear': ui.searchQuery = ''; ui.notesFilter = 'all'; ui.notesFolder = 'all'; render(); break;
     case 'ob-back': ob.step--; renderOnboarding(); break;
-    case 'ob-finish': { state.settings.policyAccepted = { at: Date.now(), version: 1 }; state.settings.onboarded = true; state.settings.name = ob.name || 'bạn'; state.settings.language = state.settings.language || 'vi'; state.settings.defaultTemplate = state.settings.defaultTemplate || 'general'; state.settings.firstRun = { dismissed: false, done: {} }; save(); go('home'); render(); toast(`Chào mừng ${esc(state.settings.name)}! Lịch, mẫu ghi chú và ngôn ngữ đổi được trong Cài đặt.`, 'success', 5000); break; }
+    case 'ob-finish': { state.settings.policyAccepted = { at: Date.now(), version: 1 }; state.settings.onboarded = true; state.settings.name = ob.name || 'bạn'; state.settings.language = state.settings.language || 'vi'; state.settings.defaultTemplate = state.settings.defaultTemplate || 'general'; state.settings.firstRun = { dismissed: false, done: {} }; state.settings.calendars = { google: false, outlook: false }; save(); go('home'); render(); toast(`Chào mừng ${esc(state.settings.name)}! Lịch, mẫu ghi chú và ngôn ngữ đổi được trong Cài đặt.`, 'success', 5000); break; }
     case 'first-run-dismiss': {
       const fr = state.settings.firstRun; if (!fr) break;
       fr.dismissed = true; save(); render(); focusHeroRec();

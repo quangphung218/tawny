@@ -29,6 +29,11 @@ export const TEMPLATES: Template[] = [
   { id: 'general', name: 'Tổng quát', desc: 'Dùng cho mọi loại cuộc họp', sections: ['Nội dung chính', 'Quyết định', 'Việc cần làm'], builtin: true },
 ];
 
+// Id của ghi chú mẫu không đổi theo ngày, nên lấy một lần từ makeNotes().
+// Đặt ở đây thay vì screens/first-run để detect dùng được mà không tạo import vòng qua processing.
+let sampleIds: Set<string> | null = null;
+export function isSampleNote(id: string) { if (!sampleIds) sampleIds = new Set(makeNotes().map(n => n.id)); return sampleIds.has(id); }
+
 /* Ngày mẫu tính theo hôm nay, giữ khoảng cách ngày của prototype (gốc lấy hôm nay = 2026-10-02). */
 export function makeNotes(): Note[] {
   const today = todayISO();

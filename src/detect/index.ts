@@ -7,6 +7,7 @@ import { nowHM, nowMinutes, todayISO } from '../core/clock';
 import { rec, state } from '../core/state';
 import { toast } from '../core/toast';
 import { blankNote, minutesOf, noteById } from '../data/query';
+import { isSampleNote } from '../data/sample';
 import { save } from '../data/save';
 import { focusBack } from '../overlays/focus';
 import { proc } from '../processing';
@@ -52,7 +53,10 @@ export function detectCheck() {
   if (det.card || rec.active || !state.settings.onboarded) return;
   const d = detectCfg(); const cal = state.settings.calendars;
   if (!d.calendar || !(cal.google || cal.outlook)) return;
-  const next = state.notes.filter(x => x.calendar && x.date === todayISO() && !det.seen.has(x.id) && !detectDismissed().ids.includes(x.id) && !x.audio && !x.transcript.length)
+  // Người dùng đi qua ob-finish (có firstRun) thấy ghi chú mẫu là dữ liệu mẫu, không phải cuộc họp thật của họ.
+  // Dữ liệu cũ và fixture parity không có firstRun nên giữ hành vi của prototype.
+  const skipSample = !!state.settings.firstRun;
+  const next = state.notes.filter(x => x.calendar && !(skipSample && isSampleNote(x.id)) && x.date === todayISO() && !det.seen.has(x.id) && !detectDismissed().ids.includes(x.id) && !x.audio && !x.transcript.length)
     .map(x => ({ x, left: minutesOf(x.start) - nowMin() })).filter(o => o.left >= 0 && o.left <= d.lead).sort((a, b) => a.left - b.left)[0];
   if (next) showDetect({ kind: 'cal', noteId: next.x.id });
 }
