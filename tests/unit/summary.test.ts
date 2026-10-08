@@ -25,6 +25,8 @@ const userMsg = (call: { body: any }) => call.body.messages[call.body.messages.l
 beforeEach(() => {
   freezeTime(); mem.clear(); mountApp();
   replaceState(fresh()); state.settings.onboarded = true;
+  // Không còn model mặc định: đặt model như người dùng đã chọn sau khi kết nối Ollama
+  aiCfg().llm.model = 'qwen2.5:7b';
   Object.assign(rec, { active: false, noteId: null });
   ui.noteTab = 'mine'; ui.viewVer = {};
   history.replaceState(null, '', '#/note/n-retro');

@@ -5,6 +5,8 @@ import {
   app, BrowserWindow, desktopCapturer, dialog, ipcMain, Menu, net, protocol, safeStorage, session, shell, systemPreferences,
   type MenuItemConstructorOptions,
 } from 'electron';
+import { connect, keyHint } from './ai-connect.js';
+import { listModels } from './cloud-models.js';
 import { killWhisperNow, startWhisper, stopWhisper, whisperEndpoint, whisperRunning } from './whisper.js';
 
 /* Vỏ desktop của Cú Nốt (docs/spec/quyen-va-chinh-sach.md mục 3, ban-giao-dev.md mục 9) */
@@ -144,22 +146,44 @@ function writeSecrets() {
   renameSync(tmp, file);
 }
 
+function storedKey(id: string) {
+  const s = readSecrets();
+  if (!s[id] || !safeStorage.isEncryptionAvailable()) return '';
+  try { return safeStorage.decryptString(Buffer.from(s[id], 'base64')); } catch { return ''; }
+}
+function saveKey(id: string, key: string) {
+  readSecrets()[id] = safeStorage.encryptString(key).toString('base64');
+  writeSecrets();
+}
+
 function setupSecrets() {
-  // Gọi đồng bộ (sendSync): màn Model AI đọc key ngay lúc vẽ.
+  // Gọi đồng bộ (sendSync): màn Model AI cần biết đã có key hay chưa ngay lúc vẽ.
+  // 'set'/'delete' còn dùng cho chuyển dữ liệu cũ (data/migrate.ts) và Xoá toàn bộ dữ liệu; không có op đọc key.
   ipcMain.on('cu-not:secret', (e, op: string, id?: string, value?: string) => {
     try {
       if (!isAppUrl(e.senderFrame?.url || '')) { e.returnValue = null; return; }
       const ok = safeStorage.isEncryptionAvailable();
       if (op === 'available') { e.returnValue = ok; return; }
-      if (!ok || typeof id !== 'string' || !id) { e.returnValue = op === 'get' ? '' : false; return; }
+      if (!ok || typeof id !== 'string' || !id) { e.returnValue = op === 'has' ? { has: false, hint: '' } : false; return; }
       const s = readSecrets();
-      if (op === 'get') { e.returnValue = s[id] ? safeStorage.decryptString(Buffer.from(s[id], 'base64')) : ''; return; }
-      if (op === 'set' && typeof value === 'string') { s[id] = safeStorage.encryptString(value).toString('base64'); writeSecrets(); e.returnValue = true; return; }
+      if (op === 'has') { const k = storedKey(id); e.returnValue = { has: !!k, hint: keyHint(k) }; return; }
+      if (op === 'set' && typeof value === 'string') { saveKey(id, value); e.returnValue = true; return; }
       if (op === 'delete') { if (id in s) { delete s[id]; writeSecrets(); } e.returnValue = true; return; }
       e.returnValue = false;
     } catch {
-      e.returnValue = op === 'get' ? '' : false;
+      e.returnValue = op === 'has' ? { has: false, hint: '' } : false;
     }
+  });
+
+  // Kết nối nhà cung cấp đám mây: gọi API ở đây, quy tắc lưu key nằm ở ai-connect.ts.
+  ipcMain.handle('cu-not:ai-connect', async (e, provider: unknown, newKey?: unknown) => {
+    if (!isAppUrl(e.senderFrame?.url || '')) throw new Error('Không được phép');
+    return connect(provider, newKey, {
+      listModels: (id, key) => listModels(id, key, (url, init) => net.fetch(url, init)),
+      readKey: storedKey,
+      saveKey,
+      canEncrypt: () => safeStorage.isEncryptionAvailable(),
+    });
   });
 }
 

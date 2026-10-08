@@ -10,7 +10,7 @@ const transcriptLines = (page: Page) => page.locator('#transcript-list .t-line')
 test('GA-26 tự xử lý, có whisper.cpp: không hiện hộp nào, thanh dưới hiện tạo lời thoại rồi tóm tắt, mở tab Bản tóm tắt', async ({ page }) => {
   const whisper = await mockWhisper(page);
   const ollama = await mockOllama(page);
-  await openApp(page, { settings: { ...BASE_SETTINGS, ai: { stt: { provider: 'local-stt', model: '', endpoint: 'http://localhost:8080' } } } });
+  await openApp(page, { settings: { ...BASE_SETTINGS, ai: { stt: { provider: 'local-stt', model: '', endpoint: 'http://127.0.0.1:17821' } } } });
   const id = await recordFromHome(page);
   await recordFor(page, 3);
   await watchModals(page);
