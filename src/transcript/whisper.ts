@@ -1,5 +1,5 @@
 import { aiCfg, STT_PROVIDERS } from '../config/ai';
-import { bundledWhisper, whisperEndpoint } from '../config/platform';
+import { bundledWhisper, isDesktop, whisperEndpoint } from '../config/platform';
 import { recCfg } from '../config/recording';
 import { $, esc, icon } from '../core/dom';
 import { fmtTimer } from '../core/format';
@@ -45,7 +45,20 @@ export async function whisperPing(url) {
   const ctrl = new AbortController(); const t = setTimeout(() => ctrl.abort(), 3000);
   try { await whisperRoot(url || whisperURL(), ctrl.signal); return true; } catch (e) { return false; } finally { clearTimeout(t); }
 }
-function whisperHelpHtml(reason) {
+// Desktop gọi whisper.cpp qua tiến trình chính nên không vướng CORS; server đóng gói tự chạy cùng app (electron/whisper.ts)
+const usesBundled = () => !!bundledWhisper() && whisperURL() === bundledWhisper();
+const WHISPER_LOG = '~/Library/Application Support/Cú Nốt/logs/whisper-server.log';
+export function whisperHelpHtml(reason) {
+  if (isDesktop()) {
+    const run = usesBundled()
+      ? `<li><strong>Mở lại Cú Nốt</strong><span>whisper.cpp đi kèm app chưa chạy. Thoát hẳn Cú Nốt (⌘Q) rồi mở lại. Log ở <code>${esc(WHISPER_LOG)}</code>.</span></li>`
+      : `<li><strong>Kiểm tra whisper.cpp server bạn tự chạy</strong><span>Server phải đang mở trên máy này.</span></li>`;
+    return `<div class="od-stack" style="--od-gap:12px"><p>${reason}</p>
+    <ol class="w-help">
+      ${run}
+      <li><strong>Kiểm tra địa chỉ</strong><span>Đang gọi tới <code>${esc(whisperURL())}/inference</code>. Đổi ở Model AI nếu server chạy cổng khác.</span></li>
+    </ol></div>`;
+  }
   return `<div class="od-stack" style="--od-gap:12px"><p>${reason}</p>
     <ol class="w-help">
       <li><strong>Chạy whisper.cpp server trên máy</strong><code class="w-cmd">${esc(WHISPER_CMD)}</code></li>
@@ -86,7 +99,7 @@ export async function whisperTranscribe(noteId, opts: Record<string, any> = {}) 
   let data;
   try {
     const res = await whisperInference(whisperURL(), fd, ctrl.signal);
-    if (!res.ok) { const body = (await res.text().catch(() => '')).slice(0, 200); fail('whisper.cpp báo lỗi', `<p>Server trả về lỗi <strong>${res.status}</strong>.</p>${body ? `<pre class="w-err">${esc(body)}</pre>` : ''}${whisperHelpHtml('Kiểm tra cửa sổ chạy server để xem chi tiết.')}`); return; }
+    if (!res.ok) { const body = (await res.text().catch(() => '')).slice(0, 200); fail('whisper.cpp báo lỗi', `<p>Server trả về lỗi <strong>${res.status}</strong>.</p>${body ? `<pre class="w-err">${esc(body)}</pre>` : ''}${whisperHelpHtml(usesBundled() ? 'Xem log của whisper.cpp để biết chi tiết.' : 'Kiểm tra cửa sổ chạy server để xem chi tiết.')}`); return; }
     data = await res.json();
   } catch (e) {
     if (ctrl.signal.aborted) { toast('Đã huỷ tạo lời thoại.', 'info', 2000); return; }

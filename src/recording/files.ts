@@ -1,3 +1,4 @@
+import { isDesktop } from '../config/platform';
 import { recCfg } from '../config/recording';
 import { downloadBlob, slug } from '../core/files';
 import { state } from '../core/state';
@@ -19,7 +20,7 @@ export function pickMime() { if (!window.MediaRecorder || !MediaRecorder.isTypeS
 export async function downloadAudio(n) {
   if (!n.audio) { toast('Ghi chú này chưa có file ghi âm.', 'error'); return; }
   const blob = await AudioDB.get(n.audio.id).catch(() => null);
-  if (!blob) { toast('Không tìm thấy file ghi âm trong trình duyệt này.', 'error'); return; }
+  if (!blob) { toast(isDesktop() ? 'Không tìm thấy file ghi âm trên máy này.' : 'Không tìm thấy file ghi âm trong trình duyệt này.', 'error'); return; }
   downloadBlob(audioFileName(n), blob); toast('Đang tải file ghi âm.');
 }
 

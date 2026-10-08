@@ -1,3 +1,4 @@
+import { isDesktop } from '../config/platform';
 import { recCfg } from '../config/recording';
 import { $, esc, icon } from '../core/dom';
 import { toast } from '../core/toast';
@@ -25,6 +26,7 @@ export function micOptions(sel) {
 const PERM_TEXT = { granted: ['badge-done', 'check', 'Đã cho phép'], prompt: ['badge-soon', 'info', 'Chưa cho phép'], denied: ['badge-raw', 'alert', 'Đang bị chặn'], unsupported: ['badge-raw', 'alert', 'Không dùng được'], unknown: ['badge-later', 'clock', 'Đang kiểm tra'] };
 export function permBadge(st) { const [c, ic, t] = PERM_TEXT[st] || PERM_TEXT.unknown; return `<span class="badge ${c}">${icon(ic, 'icon icon-sm')}${t}</span>`; }
 export function browserGuide() {
+  if (isDesktop()) return 'Mở Cài đặt hệ thống › Quyền riêng tư và bảo mật › Micro, bật Cú Nốt rồi mở lại app.';
   const ua = navigator.userAgent;
   if (/Edg\//.test(ua)) return 'Edge: bấm biểu tượng ổ khoá cạnh thanh địa chỉ › Quyền cho trang này › Micro › Cho phép, rồi tải lại trang.';
   if (/Chrome\//.test(ua)) return 'Chrome: bấm biểu tượng cạnh thanh địa chỉ › Cài đặt trang web › Micro › Cho phép, rồi tải lại trang.';
