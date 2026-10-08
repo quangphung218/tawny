@@ -1,6 +1,6 @@
 import { completeAI, defaultDetect, defaultRecCfg, ensurePrivacy, isCloud } from '../config/defaults';
 import { todayISO } from '../core/clock';
-import { getKey, keysInKeychain, setKey } from '../platform/secrets';
+import { hasKey, keysInKeychain, setKey } from '../platform/secrets';
 import type { AppState } from './types';
 
 /* ---------- Phiên bản dữ liệu lưu ở localStorage ----------
@@ -41,7 +41,7 @@ export const MIGRATIONS: Migration[] = [
       // stt.key, llm.key là bản sao key của nhà cung cấp đang dùng (nhà cung cấp chạy trên máy không cần key)
       for (const slot of ['stt', 'llm']) {
         const c = a[slot]; if (!c || !c.key) continue;
-        if (isCloud(slot, c.provider) && !getKey(a.profiles, c.provider)) setKey(a.profiles, c.provider, c.key);
+        if (isCloud(slot, c.provider) && !hasKey(a.profiles, c.provider)) setKey(a.profiles, c.provider, c.key);
         c.key = '';
       }
     },
