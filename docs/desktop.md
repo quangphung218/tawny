@@ -44,7 +44,61 @@ Script cần Chromium của Playwright và `iconutil` (macOS), sinh ra `build/ic
 Trong giao diện:
 
 - Model chuyển giọng nói mặc định là whisper.cpp; không có lựa chọn Nhận dạng của trình duyệt (Web Speech không chạy trong Electron).
-- Ô địa chỉ whisper.cpp ở Model AI hiện địa chỉ server đóng gói. Người dùng tự đổi sang địa chỉ khác thì app gọi địa chỉ đó; để trống, để địa chỉ mặc định `http://127.0.0.1:17821`, địa chỉ mặc định cũ `http://localhost:8080` (dữ liệu lưu từ bản trước) hoặc đúng địa chỉ đóng gói thì gọi server đóng gói.
+- Ô địa chỉ whisper.cpp ở Model AI hiện địa chỉ server đóng gói. Server đóng gói không chạy trên cổng `17821` (cổng bận) thì ô hiện cổng app đã tự chọn. Người dùng tự đổi sang địa chỉ khác thì app gọi địa chỉ đó; để trống, để địa chỉ mặc định `http://127.0.0.1:17821`, địa chỉ mặc định của các bản trước (dữ liệu lưu từ bản cũ) hoặc đúng địa chỉ đóng gói thì gọi server đóng gói.
+- Bản web không có server đóng gói: ô địa chỉ whisper.cpp mặc định là `http://127.0.0.1:17821`, khớp lệnh hướng dẫn `whisper-server ... --host 127.0.0.1 --port 17821` hiện ngay dưới ô.
+
+## Model AI trên mạng (OpenAI, Anthropic, Google, Deepgram)
+
+Chỉ bản desktop kết nối được nhà cung cấp trên mạng. Kết nối nghĩa là gọi API liệt kê model của nhà cung cấp bằng key của bạn; tóm tắt và lời thoại qua các nhà cung cấp này chưa nối, vẫn dùng kết quả mẫu.
+
+Luồng kết nối:
+
+1. Tắt Chỉ trên máy (hoặc chọn nhà cung cấp rồi bấm "Tắt và chọn").
+2. Dán API key, bấm Kết nối. Chưa kết nối thì ô Model khoá, ghi "Bấm Kết nối để lấy danh sách model"; không có model mặc định.
+3. Thành công: nhãn "Đã kết nối · N model", ô Model mở với danh sách model thật từ nhà cung cấp, chưa chọn sẵn model nào. Chọn model rồi bấm Lưu.
+
+API mà tiến trình chính gọi (`electron/cloud-models.ts`):
+
+| Nhà cung cấp | API | Model được liệt kê |
+| --- | --- | --- |
+| OpenAI (Tóm tắt) | `GET https://api.openai.com/v1/models` | `gpt-*`, `chatgpt-*`, `o<số>*`, bỏ embedding, tts, ảnh |
+| OpenAI (Chuyển giọng nói) | `GET https://api.openai.com/v1/models` | model có `whisper` hoặc `transcribe` |
+| Anthropic | `GET https://api.anthropic.com/v1/models` (đọc hết các trang) | mọi model |
+| Google | `GET https://generativelanguage.googleapis.com/v1beta/models` (key trong header `x-goog-api-key`, không nằm trong URL) | model hỗ trợ `generateContent` |
+| Deepgram | `GET https://api.deepgram.com/v1/models` | model `stt` có `batch` |
+
+Mỗi lần gọi hết giờ sau 10 giây.
+
+### Key ở đâu
+
+- Key được mã hoá bằng Electron `safeStorage` (Keychain trên macOS) và lưu trong `userData`, không nằm trong `localStorage`.
+- Renderer gửi key sang tiến trình chính đúng một lần, lúc bấm Kết nối (`cu-not:ai-connect`). Tiến trình chính gọi API bằng `net.fetch`, rồi chỉ trả về danh sách model, loại lỗi và gợi ý `••••` + 4 ký tự cuối. Không có lệnh IPC nào trả key về renderer.
+- Ô API key luôn để trống; đã có key thì ô ghi "Đã lưu key ••••1234" và có nút Xoá key.
+- Key mới chỉ được lưu khi kết nối thành công. Kết nối thất bại thì key cũ (nếu có) giữ nguyên.
+- Bỏ trống ô key rồi bấm Kết nối lại thì tiến trình chính dùng key đã lưu.
+- Máy không mã hoá được (`safeStorage` không dùng được) thì key được giữ trong cấu hình của app như bản web.
+- Kết quả và lỗi không chứa key hay nội dung trả về thô của nhà cung cấp.
+
+### Lỗi và cách xử lý
+
+| Tình huống | Thông báo | Cách xử lý |
+| --- | --- | --- |
+| Key sai, bị thu hồi (HTTP 401, 403; Google trả 400 `API_KEY_INVALID`) | Key không hợp lệ hoặc đã bị thu hồi. | Tạo key mới ở trang của nhà cung cấp, dán lại, bấm Kết nối lại. |
+| Hết hạn mức hoặc gọi quá nhanh (HTTP 429) | Hết hạn mức hoặc gọi quá nhanh. Thử lại sau. | Chờ một lúc hoặc kiểm tra hạn mức, gói trả phí của tài khoản. |
+| Mất mạng, hết giờ | Không tới được <tên>. Kiểm tra mạng rồi thử lại. | Kiểm tra mạng, proxy, VPN rồi bấm Kết nối lại. |
+| Máy chủ lỗi (HTTP khác, trả về không phải JSON) | Máy chủ <tên> đang lỗi (mã <mã HTTP>). | Thử lại sau. |
+| Chưa có key | Cần API key của <tên>. | Dán key rồi bấm Kết nối. |
+| Tài khoản không có model nào dùng được | Tài khoản <tên> chưa có model nào dùng được. | Kiểm tra quyền của key hoặc dự án trên trang nhà cung cấp. |
+
+Khi kết nối thất bại, nhãn khối chuyển "Lỗi", lỗi hiện ngay dưới ô key, ô Model khoá. Nhà cung cấp và model đang dùng không đổi.
+
+Các trường hợp khác:
+
+- **Đổi key khi đã chọn model**: dán key mới, bấm Kết nối lại. Model đang chọn vẫn có trong danh sách mới thì giữ nguyên.
+- **Model đã chọn không còn trong danh sách**: app bỏ chọn, ô Model ghi "Model <tên> không còn trong danh sách. Chọn model khác."; không tự chọn model khác.
+- **Xoá key**: hộp xác nhận, rồi xoá key khỏi Keychain cùng trạng thái kết nối và model đã chọn của nhà cung cấp đó. Đang dùng nhà cung cấp này thì phải dán key mới, kết nối và chọn lại model.
+
+Bản web không kết nối nhà cung cấp trên mạng: nút Kết nối khoá kèm "Cần bản desktop", ô Model ghi "Kết nối <tên> cần bản desktop Cú Nốt.". Bản web chỉ kết nối được Chrome, whisper.cpp, Ollama, LM Studio.
 
 ## Kiểm tra với whisper thật
 
