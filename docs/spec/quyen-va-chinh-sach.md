@@ -68,7 +68,7 @@ Hai điểm này chỉ ảnh hưởng ở giai đoạn thử nghiệm. Khi đón
 
 - Webview khác nhau theo hệ điều hành: WKWebView trên macOS, WebView2 trên Windows, WebKitGTK trên Linux. Hỗ trợ ghi âm và nhận dạng giọng nói vì thế cũng khác nhau.
 - Khai báo quyền micro trong Info.plist như phần macOS ở trên.
-- CSP: cho phép `connect-src http://localhost:11434 http://localhost:8080` để gọi Ollama và whisper.cpp.
+- CSP: cho phép `connect-src 'self' http://localhost:* http://127.0.0.1:*` (giống bản Electron, `electron/main.ts`) để gọi Ollama, LM Studio và whisper.cpp trên máy. API trên mạng gọi từ tiến trình chính, không qua CSP của renderer.
 - Chỉ bật các capability plugin thật sự dùng (`fs`, `dialog`), và giới hạn thư mục được đọc ghi.
 
 **Đề xuất cho bản desktop:**
