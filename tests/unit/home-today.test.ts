@@ -38,7 +38,7 @@ describe('Trang chủ, mục Hôm nay', () => {
     expect(html).toContain('Ghi âm vừa xong');
     expect(html).toContain('href="#/note/n-mine"');
     expect(html).not.toContain('Hôm nay lịch trống');
-    expect(document.querySelector('.home-grid .list.stagger .note-row')).not.toBeNull();
+    expect(document.querySelector('.home-grid .timeline .meeting-card a[href="#/note/n-mine"]')).not.toBeNull();
     expect(document.querySelector('.hero')?.textContent).toContain('Hôm nay có 0 cuộc họp trong lịch.');
   });
 
@@ -50,7 +50,7 @@ describe('Trang chủ, mục Hôm nay', () => {
     expect(todayBlock().some(el => el.classList.contains('list'))).toBe(false);
   });
 
-  it('có cả cuộc họp lịch và ghi chú tự tạo: timeline trước, danh sách mới nhất trước ở dưới', () => {
+  it('có cả cuộc họp lịch và ghi chú tự tạo: thẻ lịch trước, ghi chú tự ghi mới nhất trước, cùng timeline', () => {
     state.notes = [
       cal('n-cal'),
       own('n-old', { date: todayISO(), start: '08:00', title: 'Ghi sớm' }),
@@ -58,12 +58,51 @@ describe('Trang chủ, mục Hôm nay', () => {
     ] as any;
     open('#/home');
     const block = todayBlock();
+    expect(block.length).toBe(1);
     expect(block[0].classList.contains('timeline')).toBe(true);
-    expect(block[0].textContent).toContain('Họp trong lịch');
-    expect(block[1].classList.contains('list')).toBe(true);
-    const titles = Array.from(block[1].querySelectorAll('.note-row strong')).map(s => s.textContent);
-    expect(titles).toEqual(['Ghi muộn', 'Ghi sớm']);
+    const titles = Array.from(block[0].querySelectorAll('.meeting-card h3')).map(s => s.textContent);
+    expect(titles).toEqual(['Họp trong lịch', 'Ghi muộn', 'Ghi sớm']);
     expect(todayHTML()).not.toContain('Hôm nay lịch trống');
     expect(document.querySelector('.hero')?.textContent).toContain('Hôm nay có 1 cuộc họp trong lịch.');
+  });
+
+  const cardOf = (id: string) => Array.from(document.querySelectorAll('.timeline .meeting-card')).filter(c => c.querySelector(`a[href="#/note/${id}"]`));
+
+  it('ghi chú tự ghi có lời thoại, chưa tóm tắt: nút Tóm tắt cuộc họp trỏ tới ghi chú', () => {
+    state.notes = [own('n-tr', { date: todayISO(), start: '10:15', duration: 12, raw: '', transcript: [['me', 'xin chào', 0]] })] as any;
+    open('#/home');
+    const cards = cardOf('n-tr');
+    expect(cards.length).toBe(1);
+    const btn = cards[0].querySelector('a.btn.btn-sm.btn-accent')!;
+    expect(btn.getAttribute('href')).toBe('#/note/n-tr');
+    expect(btn.textContent).toContain('Tóm tắt cuộc họp');
+    expect(cards[0].querySelector('.meeting-time strong')?.textContent).toBe('10:15');
+    expect(cards[0].querySelector('.meeting-time span')?.textContent).toBe('12 phút');
+    expect(document.querySelectorAll('.home-grid a[href="#/note/n-tr"]').length).toBe(1);
+  });
+
+  it('ghi chú tự ghi đã tóm tắt: nút Xem ghi chú, không lặp ở Gần đây', () => {
+    const done = makeNotes().find(n => n.enhanced)!;
+    state.notes = [own('n-done', { date: todayISO(), duration: 0, enhanced: done.enhanced })] as any;
+    open('#/home');
+    const cards = cardOf('n-done');
+    expect(cards.length).toBe(1);
+    const btn = cards[0].querySelector('a.btn.btn-sm')!;
+    expect(btn.textContent).toContain('Xem ghi chú');
+    expect(btn.classList.contains('btn-accent')).toBe(false);
+    expect(cards[0].textContent).not.toContain('Tóm tắt cuộc họp');
+    expect(cards[0].querySelector('.meeting-time span')?.textContent).toBe('');
+    expect(document.querySelectorAll('.home-grid a[href="#/note/n-done"]').length).toBe(1);
+  });
+
+  it('ghi chú tự ghi trống thì Mở ghi chú; đang ghi đúng ghi chú đó thì Quay lại ghi', () => {
+    state.notes = [
+      own('n-empty', { date: todayISO(), start: '11:00', raw: '' }),
+      own('n-live', { date: todayISO(), start: '11:30', raw: '' }),
+    ] as any;
+    Object.assign(rec, { active: true, noteId: 'n-live' });
+    open('#/home');
+    expect(cardOf('n-empty')[0].textContent).toContain('Mở ghi chú');
+    expect(cardOf('n-live')[0].textContent).toContain('Quay lại ghi');
   });
 });
