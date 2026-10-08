@@ -8,7 +8,7 @@ test.use({ permissions: ['microphone'], launchOptions: { args: FAKE_MEDIA_ARGS }
 test('TT-13 bấm ▶ mm:ss cạnh một ý: phát đúng đoạn, dòng lời thoại tô vàng và cuộn tới; ý không có mốc thì không có nút', async ({ page }) => {
   await mockWhisper(page, 300);
   await fakeServers(page);
-  await openApp(page, { settings: { ...BASE_SETTINGS, ai: { stt: { provider: 'local-stt', model: '', endpoint: 'http://localhost:8080' } } } });
+  await openApp(page, { settings: { ...BASE_SETTINGS, ai: { stt: { provider: 'local-stt', model: '', endpoint: 'http://127.0.0.1:17821' } } } });
   const id = await recordFromHome(page);
   await recordFor(page, 5);
   await page.locator('[data-action="rec-stop"]').first().click();

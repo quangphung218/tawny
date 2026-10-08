@@ -18,7 +18,8 @@ import { mascot } from '../shell/widgets';
 import { render } from '../router';
 
 /* ---------- whisper.cpp chạy trên máy: tạo lời thoại thật từ file ghi âm ---------- */
-export const WHISPER_CMD = './build/bin/whisper-server -m models/ggml-large-v3-turbo.bin --host 127.0.0.1 --port 8080';
+export const WHISPER_CMD = './build/bin/whisper-server -m models/ggml-large-v3-turbo.bin --host 127.0.0.1 --port 17821';
+const PORT_BUSY = 'Nếu cổng 17821 bận, chạy server với <code>--port</code> khác rồi sửa ô địa chỉ whisper.cpp trong Model AI.';
 // Desktop: chưa tự đổi địa chỉ thì gọi whisper-server đóng gói trong app (config/platform.ts)
 export function whisperURL() { return whisperEndpoint(aiCfg().stt.endpoint, bundledWhisper()); }
 export function usesWhisper() { return aiCfg().stt.provider === 'local-stt'; }
@@ -65,7 +66,7 @@ export function whisperHelpHtml(reason) {
   if (isDesktop()) {
     const run = usesBundled()
       ? `<li><strong>Mở lại Cú Nốt</strong><span>whisper.cpp đi kèm app chưa chạy. Thoát hẳn Cú Nốt (⌘Q) rồi mở lại. Log ở <code>${esc(WHISPER_LOG)}</code>.</span></li>`
-      : `<li><strong>Kiểm tra whisper.cpp server bạn tự chạy</strong><span>Server phải đang mở trên máy này.</span></li>`;
+      : `<li><strong>Kiểm tra whisper.cpp server bạn tự chạy</strong><span>Server phải đang mở trên máy này. ${PORT_BUSY}</span></li>`;
     return `<div class="od-stack" style="--od-gap:12px"><p>${reason}</p>
     <ol class="w-help">
       ${run}
@@ -74,7 +75,7 @@ export function whisperHelpHtml(reason) {
   }
   return `<div class="od-stack" style="--od-gap:12px"><p>${reason}</p>
     <ol class="w-help">
-      <li><strong>Chạy whisper.cpp server trên máy</strong><code class="w-cmd">${esc(WHISPER_CMD)}</code></li>
+      <li><strong>Chạy whisper.cpp server trên máy</strong><code class="w-cmd">${esc(WHISPER_CMD)}</code><span>${PORT_BUSY}</span></li>
       <li><strong>Kiểm tra địa chỉ</strong><span>Đang gọi tới <code>${esc(whisperURL())}/inference</code>. Đổi ở Model AI nếu server chạy cổng khác.</span></li>
       <li><strong>Nếu server đã chạy mà vẫn lỗi</strong><span>Trình duyệt có thể đang chặn vì CORS. Chạy app bằng bản desktop hoặc mở qua localhost.</span></li>
     </ol></div>`;
