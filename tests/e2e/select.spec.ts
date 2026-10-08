@@ -106,13 +106,14 @@ test('Model AI: chọn model bằng danh sách tự vẽ và lưu như cũ; ản
   const slot = page.locator('section.ai-slot[aria-labelledby="ai-llm-title"]');
   await slot.locator('[data-action="ai-test"]').click();
   const b = box(page, 'ai-llm-model');
-  await expect(b.locator('.sel-val')).toHaveText('qwen2.5:7b');
+  // Không tự chọn model sau khi kết nối: ô hiện "Chọn model…"
+  await expect(b.locator('.sel-val')).toHaveText('Chọn model…');
   expect(await chevronOffset(b)).toBeLessThanOrEqual(1);
 
   for (const theme of ['light', 'dark'] as const) {
     await page.emulateMedia({ colorScheme: theme });
     await b.click();
-    await expect(pop(page).getByRole('option')).toHaveText(OLLAMA_MODELS);
+    await expect(pop(page).getByRole('option')).toHaveText(['Chọn model…', ...OLLAMA_MODELS]);
     await testInfo.attach(`model-dropdown-${theme}`, { body: await page.screenshot(), contentType: 'image/png' });
     await page.keyboard.press('Escape');
   }

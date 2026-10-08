@@ -1,11 +1,22 @@
 import { expect, test, type Page } from '@playwright/test';
 import { LMSTUDIO_MODELS, OLLAMA_MODELS, SHORT_ID, chatCalls, enhancedTab, fakeServers, modal, noteOf, openApp, openNote, settingsOf, toastWith } from './helpers';
 
-// 10.9 Màn Model AI, khối Tóm tắt và hỏi đáp (slot llm). Mặc định sau onboarding: Ollama · qwen2.5:7b, Chỉ trên máy bật.
+// 10.9 Màn Model AI, khối Tóm tắt và hỏi đáp (slot llm). Sau onboarding: Ollama, chưa chọn model, Chỉ trên máy bật.
+// Không có model mặc định: ô Chọn model chỉ mở sau khi Kết nối được và lấy được danh sách model thật.
 
 const slot = (page: Page) => page.locator('section.ai-slot[aria-labelledby="ai-llm-title"]');
 const card = (page: Page, id: string) => slot(page).locator(`[data-action="ai-provider"][data-value="${id}"]`);
 const testBtn = (page: Page) => slot(page).locator('[data-action="ai-test"]');
+const modelBox = (page: Page) => page.locator('#ai-llm-model-cb');
+const pop = (page: Page) => page.locator('.sel-pop[role="listbox"]');
+/** Chọn model qua combobox tự vẽ (core/select.ts), như người dùng bấm */
+async function pickModel(page: Page, name: string) {
+  await modelBox(page).click();
+  await pop(page).getByRole('option', { name, exact: true }).click();
+  await expect(page.locator('select#ai-llm-model')).toHaveValue(name);
+}
+// Model người dùng đã chọn sau khi kết nối Ollama ở lần trước
+const OLLAMA_PICKED = { ai: { llm: { model: OLLAMA_MODELS[0] }, profiles: { ollama: { model: OLLAMA_MODELS[0] } } } };
 
 async function summarize(page: Page) {
   await openNote(page, SHORT_ID);
@@ -15,7 +26,7 @@ async function summarize(page: Page) {
 
 test('AI-01 chọn LM Studio, chưa áp dụng: thẻ ghi "Chưa áp dụng", có Huỷ; tóm tắt vẫn chạy bằng Ollama', async ({ page }) => {
   const srv = await fakeServers(page);
-  await openApp(page);
+  await openApp(page, { settings: OLLAMA_PICKED });
   await page.goto('/#/ai');
   await card(page, 'oai-local').click();
 
@@ -31,22 +42,61 @@ test('AI-01 chọn LM Studio, chưa áp dụng: thẻ ghi "Chưa áp dụng", c�
   expect((await noteOf(page, SHORT_ID)).versions[0].provider).toBe('ollama');
 });
 
-test('AI-03 Thử kết nối thành công: thông báo tìm thấy N model, nhãn "Đã kết nối · N model", ô Model thành danh sách model thật', async ({ page }) => {
+test('AI-02 chưa kết nối: nhãn "Chưa kết nối", ô model khoá kèm lý do, Lưu bị chặn', async ({ page }) => {
+  await fakeServers(page);
+  await openApp(page);
+  await page.goto('/#/ai');
+
+  await expect(slot(page).locator('.ai-slot-head .badge')).toHaveText('Chưa kết nối');
+  await expect(testBtn(page)).toHaveText('Kết nối');
+  await expect(page.locator('select#ai-llm-model')).toBeDisabled();
+  await expect(modelBox(page)).toHaveAttribute('aria-disabled', 'true');
+  await expect(modelBox(page)).toHaveAttribute('aria-describedby', 'ai-llm-model-hint');
+  await expect(page.locator('#ai-llm-model-hint')).toHaveText('Bấm Kết nối để lấy danh sách model');
+
+  await slot(page).locator('button[type="submit"]').click();
+  await expect(toastWith(page, 'Bấm Kết nối để lấy danh sách model, rồi chọn model trước khi lưu.')).toBeVisible();
+  await expect(testBtn(page)).toBeFocused();
+});
+
+test('AI-03 Kết nối thành công: thông báo tìm thấy N model, nhãn "Đã kết nối · N model", ô Model mở, không tự chọn model', async ({ page }) => {
   const srv = await fakeServers(page);
   await openApp(page);
   await page.goto('/#/ai');
-  await expect(slot(page).locator('input#ai-llm-model')).toBeVisible();
   await testBtn(page).click();
 
-  await expect(toastWith(page, `Đã kết nối Ollama, tìm thấy ${OLLAMA_MODELS.length} model.`)).toBeVisible();
+  await expect(toastWith(page, `Đã kết nối Ollama, tìm thấy ${OLLAMA_MODELS.length} model. Chọn một model để dùng.`)).toBeVisible();
   await expect(slot(page).locator('.ai-slot-head .badge')).toHaveText(`Đã kết nối · ${OLLAMA_MODELS.length} model`);
+  await expect(testBtn(page)).toHaveText('Kết nối lại');
   const sel = slot(page).locator('select#ai-llm-model');
-  await expect(sel.locator('option')).toHaveText(OLLAMA_MODELS);
-  await expect(sel).toHaveValue('qwen2.5:7b');
+  await expect(sel).toBeEnabled();
+  await expect(sel.locator('option')).toHaveText(['Chọn model…', ...OLLAMA_MODELS]);
+  await expect(sel).toHaveValue('');
   expect(srv.calls.map(c => c.path)).toEqual(['/api/tags']);
+
+  // Chưa chọn model: Lưu bị chặn, focus về ô model
+  await slot(page).locator('button[type="submit"]').click();
+  await expect(toastWith(page, 'Chọn model trước khi lưu.')).toBeVisible();
+  await expect(modelBox(page)).toBeFocused();
+  expect((await settingsOf(page)).ai.llm.model).toBe('');
 });
 
-test('AI-05 Thử kết nối lỗi: thông báo xem hướng dẫn, nhãn Lỗi, lý do và cách sửa trong khối', async ({ page }) => {
+test('AI-04 model đã chọn không còn trên máy: Kết nối lại thì bỏ chọn, cảnh báo trong ô', async ({ page }) => {
+  await fakeServers(page, { missing: [OLLAMA_MODELS[0]] });
+  await openApp(page, { settings: OLLAMA_PICKED });
+  await page.goto('/#/ai');
+  await testBtn(page).click();
+
+  await expect(toastWith(page, `Đã kết nối Ollama, tìm thấy ${OLLAMA_MODELS.length - 1} model. Chọn một model để dùng.`)).toBeVisible();
+  await expect(page.locator('select#ai-llm-model')).toHaveValue('');
+  await expect(page.locator('#ai-llm-model-hint')).toHaveText(`Model ${OLLAMA_MODELS[0]} không còn trong danh sách. Chọn model khác.`);
+  await pickModel(page, OLLAMA_MODELS[1]);
+  await slot(page).locator('button[type="submit"]').click();
+  await expect(toastWith(page, 'Đang dùng Ollama.')).toBeVisible();
+  expect((await settingsOf(page)).ai.llm.model).toBe(OLLAMA_MODELS[1]);
+});
+
+test('AI-05 Kết nối lỗi: thông báo xem hướng dẫn, nhãn Lỗi, lý do và cách sửa trong khối, ô model khoá', async ({ page }) => {
   const srv = await fakeServers(page, { down: true });
   await openApp(page);
   await page.goto('/#/ai');
@@ -57,18 +107,21 @@ test('AI-05 Thử kết nối lỗi: thông báo xem hướng dẫn, nhãn Lỗi
   const err = slot(page).locator('.ai-err[role="alert"]');
   await expect(err).toContainText('Không gọi được http://localhost:11434.');
   await expect(err).toContainText('OLLAMA_ORIGINS="*" ollama serve');
-  await expect(testBtn(page)).toHaveText('Thử lại');
+  await expect(testBtn(page)).toHaveText('Kết nối lại');
+  await expect(page.locator('select#ai-llm-model')).toBeDisabled();
+  await expect(page.locator('#ai-llm-model-hint')).toHaveText('Chưa kết nối được, xem lỗi ở trên. Sửa rồi bấm Kết nối lại.');
   expect(srv.calls.map(c => c.path)).toEqual(['/api/tags']);
 });
 
-test('AI-06 Lưu và dùng LM Studio: thông báo "Đang dùng LM Studio.", tóm tắt lần sau ghi LM Studio', async ({ page }) => {
+test('AI-06 Lưu và dùng LM Studio: chọn model rồi lưu, thông báo "Đang dùng LM Studio.", tóm tắt lần sau ghi LM Studio', async ({ page }) => {
   const srv = await fakeServers(page);
   await openApp(page);
   await page.goto('/#/ai');
   await card(page, 'oai-local').click();
   await testBtn(page).click();
-  await expect(toastWith(page, `Đã kết nối LM Studio, tìm thấy ${LMSTUDIO_MODELS.length} model.`)).toBeVisible();
-  await expect(slot(page).locator('select#ai-llm-model')).toHaveValue(LMSTUDIO_MODELS[0]);
+  await expect(toastWith(page, `Đã kết nối LM Studio, tìm thấy ${LMSTUDIO_MODELS.length} model. Chọn một model để dùng.`)).toBeVisible();
+  await expect(slot(page).locator('select#ai-llm-model')).toHaveValue('');
+  await pickModel(page, LMSTUDIO_MODELS[0]);
   await slot(page).locator('button[type="submit"]').click();
 
   await expect(toastWith(page, 'Đang dùng LM Studio.')).toBeVisible();
@@ -82,6 +135,30 @@ test('AI-06 Lưu và dùng LM Studio: thông báo "Đang dùng LM Studio.", tóm
   await expect(page.locator('.ver-info')).toContainText(`LM Studio · ${LMSTUDIO_MODELS[0]}`);
 });
 
+test('AI-07 bản web, nhà cung cấp đám mây: Kết nối tắt kèm lý do Cần bản desktop; ô key che, Xoá key qua hộp xác nhận', async ({ page }) => {
+  await openApp(page, { settings: { privacy: { localOnly: false }, ai: { profiles: { openai: { key: 'sk-test-abcd1234' } } } } });
+  await page.goto('/#/ai');
+  await card(page, 'openai').click();
+
+  await expect(page.locator('#view')).not.toContainText(/mô phỏng/i);
+  await expect(testBtn(page)).toBeDisabled();
+  await expect(testBtn(page)).toHaveAttribute('aria-describedby', 'ai-llm-connect-why');
+  await expect(page.locator('#ai-llm-connect-why')).toHaveText('Cần bản desktop');
+  await expect(page.locator('#ai-llm-model-hint')).toHaveText('Kết nối OpenAI cần bản desktop Cú Nốt.');
+
+  const key = page.locator('#ai-llm-key');
+  await expect(key).toHaveValue('');
+  await expect(key).toHaveAttribute('placeholder', 'Đã lưu key ••••1234');
+  await slot(page).locator('[data-action="ai-key-remove"]').click();
+  await expect(modal(page).locator('#modal-title')).toHaveText('Xoá key của OpenAI?');
+  await modal(page).locator('[data-action="confirm-ok"]').click();
+
+  await expect(toastWith(page, 'Đã xoá key của OpenAI.')).toBeVisible();
+  await expect(key).toHaveAttribute('placeholder', 'Dán API key của OpenAI');
+  await expect(slot(page).locator('[data-action="ai-key-remove"]')).toHaveCount(0);
+  expect((await settingsOf(page)).ai.profiles.openai.key).toBeUndefined();
+});
+
 test('AI-08 OpenAI khi Chỉ trên máy bật: Huỷ thì không đổi gì; "Tắt và chọn" thì tắt Chỉ trên máy và chọn OpenAI', async ({ page }) => {
   await openApp(page);
   await page.goto('/#/ai');
@@ -93,6 +170,7 @@ test('AI-08 OpenAI khi Chỉ trên máy bật: Huỷ thì không đổi gì; "T�
   // Lần 1: Huỷ
   await card(page, 'openai').click();
   await expect(modal(page).locator('#modal-title')).toHaveText('Tắt chế độ Chỉ trên máy?');
+  await expect(modal(page)).not.toContainText('mô phỏng');
   await modal(page).locator('.modal-foot button', { hasText: 'Huỷ' }).click();
   await expect(page.locator('#modal-root')).toBeEmpty();
   await expect(localOnly).toBeChecked();

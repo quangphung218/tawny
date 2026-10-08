@@ -1,6 +1,7 @@
 import { mountApp } from './helpers/env';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { corsHelp } from '../../src/ai/providers';
+import { aiCfg } from '../../src/config/ai';
 import { privCfg } from '../../src/config/privacy';
 import { replaceState, ui } from '../../src/core/state';
 import { fresh } from '../../src/data/store';
@@ -67,6 +68,85 @@ describe('desktop: Model AI, Cài đặt, Ghi âm', () => {
     const t = text(renderRecordings());
     expect(t).toContain('Lưu trên máy này. Tải về những file quan trọng.');
     expect(t).not.toContain('trong trình duyệt trên máy này');
+  });
+});
+
+describe('Model AI: ô model khoá kèm lý do, key che, Xoá key', () => {
+  const html = () => { const d = document.createElement('div'); d.innerHTML = renderAI(); return d; };
+  const llm = (d: HTMLElement) => d.querySelector('section[aria-labelledby="ai-llm-title"]') as HTMLElement;
+  function desktopWithKey(has = true) {
+    const secrets = { available: () => true, has: () => ({ has, hint: has ? '••••1234' : '' }), set: () => true, delete: () => {} };
+    (window as any).cuNot = { platform: 'darwin', askMicrophone: async () => true, whisper: { endpoint: BUNDLED }, secrets, ai: { connect: async () => ({ ok: true, models: [], stored: true }) } };
+    resetSecretsForTest();
+  }
+
+  it('không còn chữ mô phỏng; chưa kết nối: nhãn Chưa kết nối, ô model khoá kèm lý do, nút Kết nối', () => {
+    desktopWithKey(false); withCloudLlm();
+    const d = html(); const s = llm(d);
+    expect(d.textContent).not.toMatch(/mô phỏng/i);
+    expect(d.querySelector('.ai-sim-note')).toBeNull();
+    expect(s.querySelector('.ai-slot-head .badge')!.textContent).toBe('Chưa kết nối');
+    const sel = s.querySelector('select#ai-llm-model') as HTMLSelectElement;
+    expect(sel.disabled).toBe(true);
+    expect(sel.getAttribute('aria-describedby')).toBe('ai-llm-model-hint');
+    expect(s.querySelector('#ai-llm-model-hint')!.textContent).toBe('Bấm Kết nối để lấy danh sách model');
+    const btn = s.querySelector('[data-action="ai-test"]') as HTMLButtonElement;
+    expect(btn.textContent).toBe('Kết nối'); expect(btn.disabled).toBe(false);
+    const key = s.querySelector('#ai-llm-key') as HTMLInputElement;
+    expect(key.value).toBe(''); expect(key.placeholder).toBe('Dán API key của OpenAI');
+    expect(s.querySelector('[data-action="ai-key-remove"]')).toBeNull();
+  });
+  it('đã có key: ô key trống, placeholder 4 ký tự cuối, có nút Xoá key', () => {
+    desktopWithKey(); withCloudLlm();
+    const s = llm(html());
+    const key = s.querySelector('#ai-llm-key') as HTMLInputElement;
+    expect(key.value).toBe(''); expect(key.placeholder).toBe('Đã lưu key ••••1234');
+    expect(s.querySelector('[data-action="ai-key-remove"]')!.textContent).toBe('Xoá key');
+  });
+  it('đã kết nối: Đã kết nối · N model, option đầu Chọn model… rỗng, nút Kết nối lại; ghi chú luồng nói rõ tóm tắt chưa nối', () => {
+    desktopWithKey(); withCloudLlm();
+    aiCfg().pstatus.openai = { ok: true, models: ['gpt-4.1', 'gpt-4o-mini'] };
+    const d = html(); const s = llm(d);
+    expect(s.querySelector('.ai-slot-head .badge')!.textContent).toBe('Đã kết nối · 2 model');
+    const sel = s.querySelector('select#ai-llm-model') as HTMLSelectElement;
+    expect(sel.disabled).toBe(false);
+    expect([...sel.options].map(o => [o.value, o.textContent])).toEqual([['', 'Chọn model…'], ['gpt-4.1', 'gpt-4.1'], ['gpt-4o-mini', 'gpt-4o-mini']]);
+    expect(sel.value).toBe('');
+    expect(s.querySelector('[data-action="ai-test"]')!.textContent).toBe('Kết nối lại');
+    // Hỏi đáp cùng quy tắc
+    const chat = s.querySelector('select#ai-chat-model') as HTMLSelectElement;
+    expect(chat.disabled).toBe(false); expect(chat.options[0].textContent).toBe('Chọn model…');
+
+    // Đang dùng OpenAI đã kết nối: luồng ghi kết nối thật, tóm tắt vẫn mẫu
+    aiCfg().llm.provider = 'openai'; ui.aiDraft = undefined;
+    expect(html().querySelector('.ai-flow')!.textContent).toContain('kết nối thật · tóm tắt chưa nối, đang dùng kết quả mẫu');
+  });
+  it('model đã chọn không còn trong danh sách: cảnh báo trong ô, không tự chọn model khác', () => {
+    desktopWithKey(); withCloudLlm();
+    aiCfg().pstatus.openai = { ok: true, models: ['gpt-4.1'] };
+    aiCfg().profiles.openai = { model: 'gpt-4-old' };
+    const s = llm(html());
+    const sel = s.querySelector('select#ai-llm-model') as HTMLSelectElement;
+    expect(sel.value).toBe('');
+    expect(s.querySelector('#ai-llm-model-hint')!.textContent).toBe('Model gpt-4-old không còn trong danh sách. Chọn model khác.');
+  });
+  it('kết nối lỗi: nhãn Lỗi, ô model khoá, lý do chỉ tới lỗi', () => {
+    desktopWithKey(); withCloudLlm();
+    aiCfg().pstatus.openai = { ok: false, kind: 'auth', error: 'Key không hợp lệ hoặc đã bị thu hồi.' };
+    const s = llm(html());
+    expect(s.querySelector('.ai-slot-head .badge')!.textContent).toBe('Lỗi');
+    expect(s.querySelector('.ai-err')!.textContent).toContain('Key không hợp lệ');
+    expect((s.querySelector('select#ai-llm-model') as HTMLSelectElement).disabled).toBe(true);
+    expect(s.querySelector('#ai-llm-model-hint')!.textContent).toContain('Kết nối lại');
+  });
+  it('bản web: nút Kết nối của nhà cung cấp đám mây tắt, lý do Cần bản desktop', () => {
+    withCloudLlm();
+    const s = llm(html());
+    const btn = s.querySelector('[data-action="ai-test"]') as HTMLButtonElement;
+    expect(btn.disabled).toBe(true);
+    expect(btn.getAttribute('aria-describedby')).toBe('ai-llm-connect-why');
+    expect(s.querySelector('#ai-llm-connect-why')!.textContent).toBe('Cần bản desktop');
+    expect(s.querySelector('#ai-llm-model-hint')!.textContent).toBe('Kết nối OpenAI cần bản desktop Cú Nốt.');
   });
 });
 
