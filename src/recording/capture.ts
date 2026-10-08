@@ -1,3 +1,4 @@
+import { isDesktop } from '../config/platform';
 import { privCfg } from '../config/privacy';
 import { recCfg } from '../config/recording';
 import { $, $$, esc, icon } from '../core/dom';
@@ -68,7 +69,7 @@ export async function recStart(noteId, opts: Record<string, any> = {}) {
   const st = await micPermState();
   if (st === 'denied') { micProblemModal('denied', noteId); return; }
   if (st !== 'granted' && !opts.explained) { permExplainModal(noteId); return; }
-  rec.requesting = true; if (st !== 'granted') toast('Trình duyệt đang hỏi quyền micro. Chọn Cho phép nhé.', 'info', 3000);
+  rec.requesting = true; if (st !== 'granted') toast(isDesktop() ? 'macOS sẽ hỏi quyền micro. Chọn OK nhé.' : 'Trình duyệt đang hỏi quyền micro. Chọn Cho phép nhé.', 'info', 3000);
   let stream;
   try { stream = await getMic(); }
   catch (err) { rec.requesting = false; micPermState(); micProblemModal(micErrKind(err), noteId); return; }
@@ -83,11 +84,13 @@ export async function startCapture(n, micStream) {
   const c = recCfg(); let disp = null; let recStream = micStream;
   media.speech = await resolveSpeech();
   if (c.source === 'mic-tab' && navigator.mediaDevices.getDisplayMedia) {
-    toast('Chọn tab cuộc họp và bật “Chia sẻ âm thanh của tab”.', 'info', 4500);
+    // Desktop không có hộp chọn tab: tiến trình chính trả về âm thanh hệ thống (loopback, electron/main.ts)
+    const desktop = isDesktop();
+    toast(desktop ? 'Cú Nốt thu thêm âm thanh của máy (Zoom, Meet…).' : 'Chọn tab cuộc họp và bật “Chia sẻ âm thanh của tab”.', 'info', 4500);
     try {
       disp = await navigator.mediaDevices.getDisplayMedia({ video: true, audio: true });
-      if (!disp.getAudioTracks().length) { stopStream(disp); disp = null; toast('Tab đã chọn chưa bật chia sẻ âm thanh. Mình chỉ ghi từ micro.', 'error', 5000); }
-    } catch (e) { disp = null; toast('Bạn chưa chọn tab. Mình chỉ ghi từ micro.', 'info', 4000); }
+      if (!disp.getAudioTracks().length) { stopStream(disp); disp = null; toast(desktop ? 'Không thu được âm thanh của máy. Mình chỉ ghi từ micro.' : 'Tab đã chọn chưa bật chia sẻ âm thanh. Mình chỉ ghi từ micro.', 'error', 5000); }
+    } catch (e) { disp = null; toast(desktop ? 'Không thu được âm thanh của máy. Mình chỉ ghi từ micro.' : 'Bạn chưa chọn tab. Mình chỉ ghi từ micro.', 'info', 4000); }
   }
   if (c.countdown && !(await countdown(3))) { stopStream(micStream); stopStream(disp); toast('Đã huỷ ghi âm.', 'info', 1800); return; }
   try {
@@ -215,7 +218,7 @@ export function recStop(opts: Record<string, any> = {}) {
       if (n && blob.size) {
         const id = uid('a');
         try { await AudioDB.put(id, blob); n.audio = { id, mime: blob.type || 'audio/webm', size: blob.size, duration: seconds, createdAt: Date.now() }; if (!privCfg().persistAsked) askPersist(true); }
-        catch (e) { toast('Không lưu được file ghi âm vào trình duyệt. Mình tải file về máy ngay để không mất.', 'error', 5000); downloadBlob(`${slug(n.title)}-${n.date}.${audioExt(blob.type)}`, blob); }
+        catch (e) { toast(isDesktop() ? 'Không lưu được file ghi âm vào Cú Nốt. Mình' : 'Không lưu được file ghi âm vào trình duyệt. Mình tải file về máy ngay để không mất.', 'error', 5000); downloadBlob(`${slug(n.title)}-${n.date}.${audioExt(blob.type)}`, blob); }
       }
       finish();
     };
