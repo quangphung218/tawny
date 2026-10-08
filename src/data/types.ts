@@ -59,9 +59,12 @@ export interface Settings {
   ai?: AiSettings;
   detect?: DetectSettings;
   /** Thẻ Bắt đầu: chỉ tạo ở ob-finish, nên dữ liệu cũ không có và không thấy thẻ */
-  firstRun?: { dismissed: boolean; done: { record?: boolean; summary?: boolean; tasks?: boolean } };
-  /** Đã bấm Xoá dữ liệu mẫu (Hoàn tác đặt lại false) */
-  sampleCleared?: boolean;
+  firstRun?: {
+    dismissed: boolean;
+    done: { record?: boolean; summary?: boolean; tasks?: boolean };
+    /** Đã vẽ thẻ chúc mừng 3/3; từ lần mở app sau thẻ không hiện nữa */
+    celebrated?: boolean;
+  };
   [k: string]: any;
 }
 

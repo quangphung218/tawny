@@ -4,6 +4,7 @@ import { fmtTimer } from '../core/format';
 import { toast } from '../core/toast';
 import { enhance } from '../ai/summary';
 import { renderDetect } from '../detect';
+import { withFirstRun } from '../screens/first-run';
 import { renderRecbar } from '../shell';
 import { whisperTranscribe } from '../transcript/whisper';
 
@@ -12,7 +13,7 @@ export const proc: Record<string, any> = { noteId: null, stage: '', detail: '', 
 export function procStart(n, stage, detail, ctrl?) {
   clearInterval(proc.timer); Object.assign(proc, { noteId: n.id, stage, detail: detail || '', ctrl: ctrl || null, t0: Date.now() });
   proc.timer = setInterval(() => { const el = $('#proc-time'); if (el) el.textContent = fmtTimer(Math.round((Date.now() - proc.t0) / 1000)); }, 1000);
-  renderRecbar(); renderDetect(); announce(`${stage}: ${n.title}`);
+  renderRecbar(); renderDetect(); announce(withFirstRun(`${stage}: ${n.title}`));
 }
 export function procSet(detail) { proc.detail = detail; const el = $('#proc-detail'); if (el) el.textContent = detail; }
 export function procEnd() { clearInterval(proc.timer); Object.assign(proc, { noteId: null, ctrl: null, detail: '' }); renderRecbar(); renderDetect(); }

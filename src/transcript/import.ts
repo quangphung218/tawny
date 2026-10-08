@@ -8,6 +8,7 @@ import { confirmModal } from '../overlays/modal';
 import { dropAudio } from '../recording/files';
 import { GENERIC_SCRIPT } from '../recording/live';
 import { go, render, route } from '../router';
+import { announceFirstRun, firstRunStep } from '../screens/first-run';
 import { usesWhisper, whisperTranscribe } from './whisper';
 
 /* ---------- Tải file ghi âm có sẵn ---------- */
@@ -32,8 +33,9 @@ export async function importAudio(file) {
     const step = duration ? Math.max(4, Math.floor(duration / GENERIC_SCRIPT.length)) : 20;
     n.marks = []; n.duration = Math.max(1, Math.round(duration / 60));
     if (usesWhisper()) { n.transcript = []; n.tsource = 'whisper-pending'; } else { n.transcript = GENERIC_SCRIPT.map((l, i) => [l[0], l[1], i * step]); n.tsource = 'import'; }
-    save();
+    save(); firstRunStep('record', n.id);
     if (route().name === 'note' && route().arg.split('?')[0] === n.id) render(); else go('note/' + n.id);
+    announceFirstRun();
     if (usesWhisper()) setTimeout(() => whisperTranscribe(n.id, { confirmed: true }), 300);
     else toast(`Đã tải lên “${file.name}”. Lời thoại hiện là mẫu. Bấm Tạo lời thoại để dùng whisper.cpp trên máy.`, 'success', 5000);
   };
