@@ -14,13 +14,13 @@ import { AudioDB } from '../data/audio-db';
 import { noteById, sortedNotes, templateOf, uid, whoName } from '../data/query';
 import { save } from '../data/save';
 import { migrate } from '../data/migrate';
-import { fresh, STORE_KEY } from '../data/store';
+import { blank, fresh, STORE_KEY } from '../data/store';
 import { closeDetect, det, detectDismissed, detectRec, detectSim, dismissDetect } from '../detect';
 import { closeDrawer, openDrawer } from '../overlays/drawer';
 import { closeModal, confirmModal, openModal } from '../overlays/modal';
 import { closePalette, openPalette, runPalette } from '../overlays/palette';
 import { proc, procEnd } from '../processing';
-import { clearPending, recStart, recStop, recTogglePause, startCapture } from '../recording/capture';
+import { clearPending, PENDING_KEY, recStart, recStop, recTogglePause, startCapture } from '../recording/capture';
 import { browserGuide, getMic, micErrKind, perm, stopStream } from '../recording/devices';
 import { audioURLs, downloadAudio, dropAudio } from '../recording/files';
 import { addMark, recNow } from '../recording/live';
@@ -44,6 +44,14 @@ import { whisperTranscribe } from '../transcript/whisper';
    EVENTS — một bộ lắng nghe click duy nhất, phân nhánh theo data-action
    ===================================================================== */
 /* Sau khi ẩn thẻ Bắt đầu hay xoá dữ liệu mẫu, nút vừa bấm đã mất: focus về Ghi âm ngay trong hero */
+/** Xoá ghi chú, lời thoại, file ghi âm và cài đặt trên máy rồi về trạng thái người mới (không nạp dữ liệu mẫu). */
+export function wipeAll() {
+  if (rec.active) recStop({ silentReview: true });
+  AudioDB.clear().catch(() => {});
+  Object.keys(audioURLs).forEach(k => { URL.revokeObjectURL(audioURLs[k]); delete audioURLs[k]; });
+  localStorage.removeItem(STORE_KEY); localStorage.removeItem(PENDING_KEY);
+  replaceState(migrate(blank())); save(); go('home'); render();
+}
 function focusHeroRec() { const b = $('.hero [data-action="new-rec"]'); if (b) b.focus(); }
 export function onClick(e) {
   const btn = e.target.closest('[data-action]'); if (!btn) return;
@@ -197,6 +205,13 @@ export function onClick(e) {
     case 'integration': { const key = btn.dataset.key; const on = btn.dataset.on === '1'; if (on) { btn.classList.add('is-loading'); setTimeout(() => { state.settings.integrations[key] = true; save(); render(); toast(`Đã kết nối ${key === 'slack' ? 'Slack' : key === 'notion' ? 'Notion' : 'Email'}.`); }, 900); } else { state.settings.integrations[key] = false; save(); render(); toast('Đã ngắt kết nối.', 'info'); } break; }
     case 'mic-test': micTestToggle(btn); break;
     case 'reset-data': confirmModal({ title: 'Đặt lại dữ liệu demo?', text: 'Mọi thay đổi về ghi chú, mẫu và cài đặt sẽ mất. Không thể hoàn tác.', okLabel: 'Đặt lại', danger: true, onOk() { if (rec.active) recStop(); AudioDB.clear().catch(() => {}); Object.keys(audioURLs).forEach(k => { URL.revokeObjectURL(audioURLs[k]); delete audioURLs[k]; }); localStorage.removeItem(STORE_KEY); replaceState(migrate(fresh())); save(); go('home'); render(); toast('Đã đặt lại dữ liệu demo.', 'info'); } }); break;
+    case 'wipe-all': {
+      const count = state.notes.length; const files = state.notes.filter(x => x.audio).length;
+      confirmModal({ title: 'Xoá toàn bộ dữ liệu?', text: `Cú Nốt sẽ xoá ${count} ghi chú và ${files} file ghi âm, kèm lời thoại, tóm tắt, việc cần làm, mẫu và cài đặt trên máy này.</p><p>Không thể hoàn tác. Muốn giữ ghi chú thì bấm Xuất Markdown trước.`, okLabel: 'Xoá toàn bộ', danger: true, onOk() { wipeAll(); toast('Đã xoá toàn bộ dữ liệu.', 'info'); } });
+      // Hộp xoá: focus vào Huỷ (nút đầu của chân hộp) thay vì nút xác nhận
+      { const c = $('#modal-root .modal-foot [data-action="close-modal"]'); if (c) c.focus(); }
+      break;
+    }
     case 'settings-jump': break; // để link hash chạy tự nhiên
   }
 }
