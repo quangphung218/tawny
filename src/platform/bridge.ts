@@ -8,6 +8,12 @@ export interface BridgeHttpHead { status: number; statusText: string; headers: [
 /** Phần thân trả về từng mẩu, để chat hiện dần từng chữ (HD-05). */
 export type BridgeHttpBody = { chunk: Uint8Array } | { done: true } | { error: string };
 
+/** Kết quả cu-not:ai-connect (electron/main.ts, lỗi lấy từ electron/cloud-models.ts). Không bao giờ chứa key.
+    stored=false: kết nối được bằng key mới nhưng không mã hoá để lưu được. */
+export type AiConnectResult =
+  | { ok: true; models: string[]; hint: string; stored: boolean }
+  | { ok: false; kind: 'nokey' | 'auth' | 'quota' | 'net' | 'server' | 'unsupported'; status?: number; hint: string };
+
 export interface CuNotBridge {
   platform: string;
   askMicrophone(): Promise<boolean>;
@@ -16,10 +22,15 @@ export interface CuNotBridge {
     fetch: (id: number, req: BridgeHttpRequest, onBody: (ev: BridgeHttpBody) => void) => Promise<BridgeHttpHead>;
     abort(id: number): void;
   };
+  ai?: {
+    /** Tiến trình chính gọi API liệt kê model bằng `key` (mới) hoặc key đã lưu. Key mới chỉ được lưu khi thành công. */
+    connect(provider: string, key?: string): Promise<AiConnectResult>;
+  };
   secrets?: {
     /** safeStorage dùng được (Keychain trên macOS) */
     available(): boolean;
-    get(id: string): string;
+    /** Đã có key trong Keychain chưa; hint là '••••' + 4 ký tự cuối. Renderer không đọc được key. */
+    has(id: string): { has: boolean; hint: string };
     /** Trả false khi không mã hoá được */
     set(id: string, value: string): boolean;
     delete(id: string): void;

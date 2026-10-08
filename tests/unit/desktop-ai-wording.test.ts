@@ -13,7 +13,7 @@ import { policyText, renderSettings } from '../../src/screens/settings';
    chữ ở Model AI, Cài đặt, Ghi âm không nói tới CORS hay trình duyệt. Bản web giữ chữ cũ. */
 const BUNDLED = 'http://127.0.0.1:51234';
 function desktop({ keychain = true, whisper = { endpoint: BUNDLED } as { endpoint: string } | null } = {}) {
-  const secrets = { available: () => keychain, get: () => '', set: () => true, delete: () => {} };
+  const secrets = { available: () => keychain, has: () => ({ has: false, hint: '' }), set: () => true, delete: () => {} };
   (window as any).cuNot = { platform: 'darwin', askMicrophone: async () => true, whisper, secrets };
   resetSecretsForTest();
 }

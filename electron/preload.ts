@@ -24,10 +24,14 @@ contextBridge.exposeInMainWorld('cuNot', {
     },
     abort(id: number) { bodies.delete(id); ipcRenderer.send('cu-not:http-abort', id); },
   },
-  // API key mã hoá bằng safeStorage (Keychain trên macOS). Gọi đồng bộ vì màn Model AI đọc key lúc vẽ.
+  // Kết nối nhà cung cấp đám mây: tiến trình chính gọi API bằng key (mới hoặc đã lưu), trả danh sách model, không trả key.
+  ai: {
+    connect: (provider: string, key?: string) => ipcRenderer.invoke('cu-not:ai-connect', provider, key),
+  },
+  // API key mã hoá bằng safeStorage (Keychain trên macOS). Không có cách đọc key ra renderer; gọi đồng bộ vì màn Model AI cần biết đã có key lúc vẽ.
   secrets: {
     available: (): boolean => ipcRenderer.sendSync('cu-not:secret', 'available'),
-    get: (id: string): string => ipcRenderer.sendSync('cu-not:secret', 'get', id),
+    has: (id: string): { has: boolean; hint: string } => ipcRenderer.sendSync('cu-not:secret', 'has', id),
     set: (id: string, value: string): boolean => ipcRenderer.sendSync('cu-not:secret', 'set', id, value),
     delete: (id: string): void => { ipcRenderer.sendSync('cu-not:secret', 'delete', id); },
   },

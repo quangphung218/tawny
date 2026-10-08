@@ -16,10 +16,25 @@ export function keysInKeychain(): boolean {
 /** Chỉ dùng trong test: đọc lại window.cuNot */
 export function resetSecretsForTest() { inKeychain = null; }
 
-export function getKey(profiles: Profiles, id: string): string {
-  if (keysInKeychain()) { const k = bridge()!.secrets!.get(id); if (k) return k; }
-  // Web, hoặc key chưa mã hoá được nên còn giữ trong hồ sơ
+/** Key nằm trong hồ sơ: bản web, hoặc desktop chưa mã hoá được. Key trong Keychain không đọc được từ renderer. */
+export function getWebKey(profiles: Profiles, id: string): string {
   return (profiles[id] && profiles[id].key) || '';
+}
+
+const hintOf = (key: string) => (key ? '••••' + (key.length >= 8 ? key.slice(-4) : '') : '');
+
+function keychainState(id: string) {
+  return keysInKeychain() ? bridge()!.secrets!.has(id) : { has: false, hint: '' };
+}
+
+export function hasKey(profiles: Profiles, id: string): boolean {
+  return keychainState(id).has || !!getWebKey(profiles, id);
+}
+
+/** '••••' + 4 ký tự cuối của key đang lưu (khớp electron/main.ts), rỗng nếu chưa có key */
+export function keyHint(profiles: Profiles, id: string): string {
+  const k = keychainState(id);
+  return k.has ? k.hint : hintOf(getWebKey(profiles, id));
 }
 
 export function setKey(profiles: Profiles, id: string, value: string) {
