@@ -1,0 +1,92 @@
+import { mem, modalTitle, mountApp } from './helpers/env';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { rec, replaceState, state } from '../../src/core/state';
+import { AudioDB } from '../../src/data/audio-db';
+import { fresh, STORE_KEY } from '../../src/data/store';
+import { onClick, wipeAll } from '../../src/events/click';
+import { closeModal } from '../../src/overlays/modal';
+import { PENDING_KEY } from '../../src/recording/capture';
+import { audioURLs } from '../../src/recording/files';
+import { render } from '../../src/router';
+import { policyItems } from '../../src/screens/settings';
+
+/* Bản desktop (có window.cuNot): Cài đặt › Dữ liệu có Xoá toàn bộ dữ liệu thay cho Đặt lại dữ liệu demo. */
+function click(el: Element | null) { expect(el).not.toBeNull(); onClick({ target: el, preventDefault() {} }); }
+function open(hash: string) { history.replaceState(null, '', hash); render(); }
+const $ = (s: string) => document.querySelector<HTMLElement>(s);
+const urls = audioURLs as Record<string, string>;
+
+beforeEach(() => {
+  mem.clear(); mountApp();
+  replaceState(fresh()); state.settings.onboarded = true; state.settings.name = 'Lan';
+  state.notes[0].audio = { id: 'a1', mime: 'audio/webm', size: 1000, duration: 60, createdAt: 1 } as any;
+  Object.assign(rec, { active: false, noteId: null });
+  vi.spyOn(AudioDB, 'clear').mockResolvedValue(undefined);
+});
+afterEach(() => { closeModal(true); delete (window as any).cuNot; vi.restoreAllMocks(); });
+
+describe('desktop: Xoá toàn bộ dữ liệu', () => {
+  beforeEach(() => { (window as any).cuNot = { platform: 'darwin', askMicrophone: async () => true }; });
+
+  it('Cài đặt › Dữ liệu có nút Xoá toàn bộ, không còn Đặt lại dữ liệu demo', () => {
+    open('#/settings');
+    const data = $('#s-data')!;
+    expect(data.querySelector('[data-action="wipe-all"].btn-danger')).not.toBeNull();
+    expect(data.querySelector('[data-action="reset-data"]')).toBeNull();
+    expect(data.textContent).toContain('Xoá toàn bộ dữ liệu');
+    expect(data.textContent).toContain('Ghi chú, lời thoại, file ghi âm và cài đặt trên máy này');
+    expect(data.textContent).not.toContain('dữ liệu demo');
+  });
+
+  it('hộp xác nhận nói số ghi chú, số file ghi âm, không hoàn tác; focus ở Huỷ', () => {
+    open('#/settings');
+    click($('[data-action="wipe-all"]'));
+    expect(modalTitle()).toBe('Xoá toàn bộ dữ liệu?');
+    const t = $('#modal-root .modal')!.textContent!;
+    expect(t).toContain(`${state.notes.length} ghi chú`);
+    expect(t).toContain('1 file ghi âm');
+    expect(t).toContain('Không thể hoàn tác');
+    expect(document.activeElement?.textContent).toBe('Huỷ');
+    expect($('#modal-root [data-action="confirm-ok"]')!.classList.contains('btn-danger')).toBe(true);
+    expect(AudioDB.clear).not.toHaveBeenCalled();
+  });
+
+  it('đồng ý: xoá hết, về onboarding, không nạp dữ liệu mẫu', () => {
+    mem.set(PENDING_KEY, '{}'); urls.a1 = 'blob:x';
+    open('#/settings');
+    click($('[data-action="wipe-all"]'));
+    $('#modal-root [data-action="confirm-ok"]')!.click();
+    expect(state.notes).toEqual([]);
+    expect(state.settings.onboarded).toBe(false);
+    expect(state.templates.length).toBeGreaterThan(0);
+    expect(AudioDB.clear).toHaveBeenCalled();
+    expect(urls.a1).toBeUndefined();
+    expect(mem.has(PENDING_KEY)).toBe(false);
+    expect(JSON.parse(mem.get(STORE_KEY)!).notes).toEqual([]);
+    expect(location.hash).toBe('#/home');
+    expect($('#app')!.classList.contains('hidden')).toBe(true);
+    expect($('#onboard-root')!.innerHTML).not.toBe('');
+  });
+
+  it('wipeAll() khi đang ghi thì dừng ghi trước', () => {
+    Object.assign(rec, { active: true, noteId: state.notes[0].id, mode: 'sim' });
+    wipeAll();
+    expect(rec.active).toBe(false);
+    expect(state.notes).toEqual([]);
+    expect(state.settings.onboarded).toBe(false);
+    expect(AudioDB.clear).toHaveBeenCalled();
+  });
+
+  it('chính sách điều 7 nhắc Xoá toàn bộ dữ liệu', () => {
+    expect(policyItems()[6][1]).toContain('Xoá từng file, xoá mọi file ghi âm hoặc xoá toàn bộ dữ liệu ở mục Dữ liệu');
+  });
+});
+
+describe('bản web giữ nguyên Đặt lại dữ liệu demo', () => {
+  it('không có nút Xoá toàn bộ', () => {
+    open('#/settings');
+    expect($('#s-data [data-action="reset-data"]')).not.toBeNull();
+    expect($('#s-data [data-action="wipe-all"]')).toBeNull();
+    expect(policyItems()[6][1]).toContain('Xoá từng file, xoá tất cả ở mục Dữ liệu');
+  });
+});
