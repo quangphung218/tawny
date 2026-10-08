@@ -51,7 +51,9 @@ async function step(key: string, fn: (r: StepResult) => Promise<void>) {
     await Promise.race([fn(r), new Promise((_, rej) => { timer = setTimeout(() => rej(new Error(`Hết ${STEP_MS / 1000} giây`)), STEP_MS); })]);
   } catch (e) {
     r.result = 'Không đạt';
-    r.reason = [r.reason, (e as Error).message.split('\n')[0]].filter(Boolean).join('; ');
+    // Lỗi của expect có mã màu ANSI và dòng đầu chỉ là tên matcher: bỏ màu, giữ thêm dòng Locator
+    const msg = (e as Error).message.replace(/\x1b\[[0-9;]*m/g, '').split('\n').map(l => l.trim()).filter(Boolean);
+    r.reason = [r.reason, msg[0], msg.find(l => l.startsWith('Locator:'))].filter(Boolean).join('; ');
   } finally {
     clearTimeout(timer); hush();
     await page.evaluate(() => document.querySelectorAll('.p4-evidence-box').forEach(b => b.remove())).catch(() => {});
@@ -114,11 +116,16 @@ test.beforeAll(async () => {
   test.setTimeout(240_000);
   mkdirSync(OUT, { recursive: true });
   const sh = (cmd: string) => { try { return execSync(cmd, { encoding: 'utf8' }).trim(); } catch (e) { return `lỗi: ${(e as Error).message.split('\n')[0]}`; } };
-  env.os = sh('sw_vers').replace(/\s*\n\s*/g, ' · ');
+  env.os = sh('sw_vers').replace(/\s*\n\s*/g, ' · ').replace(/:\s+/g, ': ');
   env.arch = process.arch;
   env.voice = voice || 'mặc định (không có giọng Linh)';
   await open();
   env.electron = await app.evaluate(() => process.versions.electron);
+  // Phân biệt nguyên nhân khi getDisplayMedia bị từ chối: quyền macOS hay không có nguồn màn hình (electron/main.ts trả {})
+  env.permissions = await app.evaluate(async ({ desktopCapturer, systemPreferences }) => {
+    const sources = await desktopCapturer.getSources({ types: ['screen'] }).then(s => String(s.length), e => `lỗi ${(e as Error).message}`);
+    return `micro: ${systemPreferences.getMediaAccessStatus('microphone')}, ghi màn hình: ${systemPreferences.getMediaAccessStatus('screen')}, desktopCapturer screen: ${sources}`;
+  });
   env.whisper = (await page.evaluate(() => (window as any).cuNot?.whisper?.endpoint as string | undefined)) || 'không có (thiếu resources/whisper và CU_NOT_WHISPER_BIN)';
 });
 
@@ -145,6 +152,7 @@ Kết quả chạy \`tests/e2e/evidence/p4-machine.spec.ts\` trên máy thật, 
 - Kiến trúc: ${env.arch}
 - Electron: ${env.electron || 'chưa đọc được'}
 - Bản chạy: ${env.build}
+- Quyền macOS lúc mở app: ${env.permissions || 'chưa đọc được'}
 - whisper: ${env.whisper || 'chưa đọc được'}
 - Giọng \`say\`: ${env.voice}
 - Thời điểm chạy: ${new Date().toISOString()}
@@ -227,7 +235,8 @@ test('(b) ghi qua giao diện: Micro và âm thanh của máy, 15 giây có say,
     await page.locator('#source-select-cb').click();
     await page.locator('.sel-pop[role="listbox"]').getByRole('option', { name: 'Micro và âm thanh của máy' }).click();
     await expect(page.locator('#source-select-cb .sel-val')).toHaveText('Micro và âm thanh của máy');
-    // (d) badge hàng Âm thanh của máy ở Quyền của app
+    // (d) badge hàng Âm thanh của máy ở Quyền của app, nằm trong khối Nâng cao đang đóng
+    if ((await page.locator('#s-advanced').getAttribute('open')) === null) await page.locator('#s-advanced > summary').click();
     await shoot(r, [page.locator('#cap-tab')], 'd1-badge-am-thanh-cua-may.png');
     r.measure = `badge: "${(await page.locator('#cap-tab').innerText()).trim()}"`;
 
