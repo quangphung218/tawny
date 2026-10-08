@@ -3,7 +3,7 @@ import { bundledWhisper, isDesktop } from '../config/platform';
 import { esc } from '../core/dom';
 import { SpeechRec } from '../transcript/speech';
 import { WHISPER_CMD, whisperPing } from '../transcript/whisper';
-import { deleteKey, getWebKey, hasKey, keyHint, setKey } from '../platform/secrets';
+import { deleteKey, getWebKey, hasKey, keyHint, keysInKeychain, setKey } from '../platform/secrets';
 import { connectCloud } from './cloud';
 import { ollamaTags, openaiModels } from './http';
 
@@ -38,11 +38,13 @@ export async function testProvider(slot, p, prof) {
   const base = (prof.endpoint || p.endpoint || '').trim().replace(/\/+$/, '');
   if (p.flow === 'cloud') {
     if (!prof.key && !prof.hasKey) return { ok: false, kind: 'nokey', error: `Cần API key của ${p.name}.` };
-    // prof.key là key vừa dán (hoặc key của bản web); rỗng thì tiến trình chính dùng key đã lưu trong Keychain
-    const r = await connectCloud(p.id, prof.key);
+    // prof.key là key vừa dán; rỗng thì tiến trình chính dùng key đã lưu trong Keychain.
+    // Không mã hoá được thì main không giữ key nào: gửi key đang nằm trong hồ sơ như bản web
+    const key = prof.key || (keysInKeychain() ? '' : getWebKey(aiCfg().profiles, p.id));
+    const r = await connectCloud(p.id, key);
     if ('error' in r) return { ok: false, kind: r.kind, error: r.error };
     // Kết nối được nhưng tiến trình chính không mã hoá để lưu được: giữ key trong hồ sơ như bản web
-    if (!r.stored && prof.key) setKey(aiCfg().profiles, p.id, prof.key);
+    if (!r.stored && key) setKey(aiCfg().profiles, p.id, key);
     return { ok: true, models: r.models };
   }
   if (p.id === 'browser') return SpeechRec ? { ok: true, info: 'Trình duyệt có nhận dạng giọng nói.' } : { ok: false, error: 'Trình duyệt này chưa hỗ trợ nhận dạng giọng nói. Hãy dùng Chrome hoặc Edge.' };
@@ -82,7 +84,7 @@ export function modelLock(slot, p, prof, st): { locked: boolean; reason: string 
   return { locked: false, reason: '' };
 }
 /** Ghi kết quả Kết nối vào pstatus. Thành công: giữ model nếu còn trong danh sách, không thì bỏ chọn và ghi
-    pstatus.missing = model cũ; không tự chọn model đầu. Thất bại (key sai, hết hạn mức, mất mạng…): giữ nguyên
+    pstatus.missing = model cũ; model Hỏi đáp của nhà cung cấp đang dùng cũng vậy (pstatus.chatMissing); không tự chọn model đầu. Thất bại (key sai, hết hạn mức, mất mạng…): giữ nguyên
     model và nhà cung cấp đang dùng, chỉ ghi lỗi. Trả model sau khi áp dụng. Người gọi tự save(). */
 export function applyConnect(p, r, prevModel = ''): string {
   const a = aiCfg(); const c = a[slotOf(p)];
@@ -92,6 +94,7 @@ export function applyConnect(p, r, prevModel = ''): string {
     if (prevModel && !r.models.includes(prevModel)) { st.missing = prevModel; model = ''; }
     a.profiles[p.id] = { ...(a.profiles[p.id] || {}), model };
     if (c.provider === p.id && c.model && !r.models.includes(c.model)) c.model = '';
+    if (c.provider === p.id && c.chat && c.chat.model && !r.models.includes(c.chat.model)) { st.chatMissing = c.chat.model; c.chat.model = ''; }
   }
   a.pstatus[p.id] = st;
   return model;

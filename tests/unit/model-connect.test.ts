@@ -1,4 +1,4 @@
-import { freezeTime, mem, modalTitle, mountApp } from './helpers/env';
+import { freezeTime, mem, modalTitle, mountApp, toasts } from './helpers/env';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { connectCloud } from '../../src/ai/cloud';
 import { applyConnect, modelLock, profileOf, removeKey, testProvider } from '../../src/ai/providers';
@@ -10,7 +10,9 @@ import { DATA_VERSION, LEGACY_DEFAULT_MODELS, migrate } from '../../src/data/mig
 import { fresh } from '../../src/data/store';
 import type { AiConnectResult } from '../../src/platform/bridge';
 import { resetSecretsForTest } from '../../src/platform/secrets';
+import { aiTest, saveAIForm } from '../../src/screens/ai';
 import { sendChat } from '../../src/screens/editor';
+import { render } from '../../src/router';
 
 /* Kết nối Model AI thật, không có model mặc định. Cầu nối desktop là mock: không gọi mạng, không dùng key thật. */
 const anthropic = LLM_PROVIDERS.find(p => p.id === 'anthropic')!;
@@ -161,6 +163,88 @@ describe('Model AI: các trường hợp biên khi kết nối nhà cung cấp �
     expect(aiCfg().llm).toMatchObject({ provider: 'anthropic', model: '' });
     expect(profileOf(anthropic)).toMatchObject({ hasKey: false, hint: '', model: '' });
     expect(modelLock('llm', anthropic, profileOf(anthropic), aiCfg().pstatus.anthropic).locked).toBe(true);
+  });
+});
+
+describe('Model AI: key mới, key không mã hoá được, model Hỏi đáp, trạng thái Đang kiểm tra', () => {
+  // jsdom chưa có truy cập ô theo tên trên form (f.key, f.model) như trình duyệt: gắn tạm
+  const form = (): any => {
+    const f = document.querySelector('[data-form="ai"][data-slot="llm"]') as HTMLFormElement;
+    for (const el of [...f.elements] as HTMLInputElement[]) if (el.name) Object.defineProperty(f, el.name, { value: el, configurable: true });
+    return f;
+  };
+  const connectBtn = () => form().querySelector('[data-action="ai-test"]') as HTMLButtonElement;
+  const flush = () => new Promise(r => queueMicrotask(() => r(null)));
+  // Cho phép model trên mạng: thiếu nhóm privacy thì privCfg() bật Chỉ trên máy và chuyển về Ollama
+  beforeEach(() => { location.hash = '#/ai'; (state.settings as any).privacy = { localOnly: false, cloudSpeech: 'ask', persistAsked: false }; });
+
+  it('dán key mới rồi Lưu: chặn, báo tại ô key, không toast; Kết nối thành công thì ô key trống và Lưu được', async () => {
+    const { chain, connect: ipc } = mockDesktop({ ok: true, models: ['claude-a', 'claude-b'], hint: '••••2222', stored: true });
+    usingAnthropic(chain);
+    render();
+    form().key.value = 'sk-ant-new-2222';
+    expect(saveAIForm(form())).toBe(false);
+    const field = form().querySelector('[data-field="key"]')!;
+    expect(field.classList.contains('has-error')).toBe(true);
+    expect(field.querySelector('.error')!.textContent).toBe('Bấm Kết nối để kiểm tra và dùng key mới.');
+    expect(document.activeElement).toBe(form().key);
+    expect(toasts()).toEqual([]);
+
+    await aiTest(connectBtn());
+    expect(ipc).toHaveBeenCalledWith('anthropic', 'sk-ant-new-2222');
+    expect(form().key.value).toBe('');
+    expect(saveAIForm(form())).toBe(true);
+    expect(aiCfg().llm).toMatchObject({ provider: 'anthropic', model: 'claude-a' });
+  });
+
+  it('desktop không mã hoá được: ô key trống thì gửi key đang nằm trong hồ sơ sang tiến trình chính', async () => {
+    const { connect: ipc, secrets } = mockDesktop({ ok: true, models: ['claude-a'], hint: '••••4444', stored: false });
+    secrets.available = () => false; resetSecretsForTest();
+    aiCfg().profiles.anthropic = { model: 'claude-a', endpoint: '', key: 'sk-ant-plain-4444' };
+    const r = await testProvider('llm', anthropic, { ...profileOf(anthropic), key: '' });
+    expect(ipc).toHaveBeenCalledWith('anthropic', 'sk-ant-plain-4444');
+    expect(r).toEqual({ ok: true, models: ['claude-a'] });
+    expect(aiCfg().profiles.anthropic.key).toBe('sk-ant-plain-4444');
+  });
+
+  it('model Hỏi đáp không còn trong danh sách: bỏ chọn và cảnh báo trong ô', async () => {
+    const { chain } = mockDesktop({ ok: true, models: ['claude-a', 'claude-c'], hint: '••••1111', stored: true });
+    usingAnthropic(chain);
+    aiCfg().llm.chat = { on: true, model: 'claude-b' };
+    await connect();
+    expect(aiCfg().llm.chat).toEqual({ on: true, model: '' });
+    expect(aiCfg().llm.model).toBe('claude-a');
+    expect(aiCfg().pstatus.anthropic.chatMissing).toBe('claude-b');
+    render();
+    expect((document.querySelector('select#ai-chat-model') as HTMLSelectElement).value).toBe('');
+    expect(document.querySelector('#ai-chat-model-hint')!.textContent).toBe('Model claude-b không còn trong danh sách. Chọn model khác.');
+  });
+
+  it('đang kiểm tra: nút aria-busy ghi Đang kiểm tra…, ô model khoá, nhãn trong vùng aria-live; key đã lưu ghi trong hint', async () => {
+    const { chain, connect: ipc } = mockDesktop({ ok: true, models: ['claude-a'], hint: '••••1111', stored: true });
+    usingAnthropic(chain);
+    let done: (v: AiConnectResult) => void = () => {};
+    ipc.mockImplementationOnce(() => new Promise<AiConnectResult>(res => { done = res; }));
+    render();
+    const key = form().key;
+    expect(document.querySelector('#ai-llm-key-hint')!.textContent).toContain('Đã lưu key ••••1111');
+    expect(key.getAttribute('aria-describedby')!.split(' ')).toContain('ai-llm-key-hint');
+    expect(key.placeholder).toBe('Đã lưu key ••••1111');
+
+    const pending = aiTest(connectBtn());
+    await flush();
+    expect(connectBtn().getAttribute('aria-busy')).toBe('true');
+    expect(connectBtn().textContent).toBe('Đang kiểm tra…');
+    expect((document.querySelector('select#ai-llm-model') as HTMLSelectElement).disabled).toBe(true);
+    const live = document.querySelector('section[aria-labelledby="ai-llm-title"] .ai-slot-head [aria-live="polite"]')!;
+    expect(live.textContent).toBe('Đang kiểm tra');
+
+    done({ ok: true, models: ['claude-a'], hint: '••••1111', stored: true });
+    await pending;
+    expect(connectBtn().hasAttribute('aria-busy')).toBe(false);
+    expect(connectBtn().textContent).toBe('Kết nối lại');
+    expect(live.textContent).toBe('Đã kết nối · 1 model');
+    expect((document.querySelector('select#ai-llm-model') as HTMLSelectElement).disabled).toBe(false);
   });
 });
 
