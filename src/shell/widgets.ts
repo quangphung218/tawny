@@ -2,6 +2,8 @@ import { $, $$, esc, icon } from '../core/dom';
 import { fmtDate } from '../core/format';
 import { folderOf, meetingStatus } from '../data/query';
 import { PEOPLE } from '../data/sample';
+import { state } from '../core/state';
+import { isSampleNote } from '../screens/first-run';
 
 /* ---------- Thành phần dùng chung giữa các màn ---------- */
 export function mascot(mode = 'idle', cls = '') { const t = $('#tpl-mascot').content.firstElementChild.cloneNode(true); t.classList.add('mascot--' + mode); if (cls) t.classList.add(cls); return t.outerHTML; }
@@ -14,11 +16,14 @@ export function statusBadge(n) {
 }
 /* Gắn mascot vào chỗ trống; chỗ đã có mascot đúng trạng thái thì để yên cho chuyển động chạy tiếp */
 export function mountMascots(root) { $$('.mascot-slot', root).forEach(s => { const mode = s.dataset.mascot || 'idle'; if (s.firstElementChild && s.firstElementChild.classList.contains('mascot--' + mode)) return; s.innerHTML = mascot(mode); }); }
+/* Nhãn "Mẫu" chỉ khi đã qua ob-finish (có firstRun): dữ liệu cũ và fixture parity giữ nguyên HTML */
+export function sampleBadge(n) { return state.settings.firstRun && isSampleNote(n.id) ? '<span class="badge badge-sample">Mẫu</span>' : ''; }
 export function noteRow(n) {
   const f = folderOf(n.folder);
+  const sample = sampleBadge(n);
   return `<a class="list-row note-row" href="#/note/${n.id}">
     <span class="row-icon" style="background:${f ? f.color : '#EAE5F1'}" aria-hidden="true">${icon(n.calendar ? 'calendar' : 'notes', 'icon icon-sm')}</span>
     <span class="od-field od-fill"><strong class="od-truncate">${esc(n.title)}</strong><span class="od-truncate">${fmtDate(n.date)}${n.start ? ' · ' + n.start : ''} · ${f ? esc(f.name) : 'Không thư mục'} · ${n.attendees.length} người</span></span>
-    <span class="od-fixed">${statusBadge(n)}</span>
+    ${sample ? `<span class="od-fixed row-badges">${sample}${statusBadge(n)}</span>` : `<span class="od-fixed">${statusBadge(n)}</span>`}
   </a>`;
 }
