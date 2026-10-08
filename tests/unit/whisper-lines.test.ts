@@ -1,4 +1,6 @@
 import './helpers/env';
+import { readFileSync } from 'node:fs';
+import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { whisperLines } from '../../src/transcript/whisper';
 import { SPLIT_JOINED, SPLIT_SEGMENTS } from './helpers/whisper';
@@ -9,6 +11,11 @@ const seg = (start: number, text: string) => ({ start, text, words: text.split(/
 describe('whisperLines: ghép chữ bị tách giữa hai đoạn của whisper.cpp', () => {
   it('token đầu đoạn không có khoảng trắng thì ghép vào chữ cuối đoạn trước: "k" + "ế hoạch" → "kế hoạch"', () => {
     expect(whisperLines({ segments: SPLIT_SEGMENTS })).toEqual([['me', SPLIT_JOINED, 0]]);
+  });
+
+  it('verbose_json thật của whisper-server v1.7.6 (ggml-small-q5_1, say -v Linh): đoạn sau mở đầu bằng "ế" → "kế hoạch"', () => {
+    const data = JSON.parse(readFileSync(path.join(import.meta.dirname, 'fixtures', 'whisper-verbose-ke-hoach.json'), 'utf8'));
+    expect(whisperLines(data)).toEqual([['me', 'Xin chào mọi người, hôm nay chúng ta hợp về kế hoạch Quý 4.', 0]]);
   });
 
   it('câu tiếng Việt bình thường: mỗi đoạn một dòng, giữ mốc thời gian', () => {
