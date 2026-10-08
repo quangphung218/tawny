@@ -95,11 +95,15 @@ test('Trang chủ: Ghi âm ngay, Dừng, về Trang chủ thì mục Hôm nay c�
 
   await page.locator(`#sidebar .nav-item[href="#/home"]`).click();
   await expect(page.locator('#home-title')).toBeVisible();
-  // Khối Hôm nay: danh sách nằm trước tiêu đề "Gần đây" (.section-gap)
-  const todayList = page.locator('.home-grid > div > .list:not(.section-gap ~ .list)');
-  const row = todayList.locator(`a.note-row[href="#/note/${id}"]`);
-  await expect(row).toBeVisible();
-  await expect(row).toContainText(title);
+  // Khối Hôm nay: ghi chú tự ghi là thẻ meeting-card trong timeline, cùng chỗ với thẻ lịch
+  const card = page.locator('.home-grid .timeline article.meeting-card', { has: page.locator(`a[href="#/note/${id}"]`) });
+  await expect(card).toHaveCount(1);
+  await expect(card).toBeVisible();
+  await expect(card.locator('h3')).toHaveText(title);
+  // Dừng ghi đã tự tóm tắt (bước trên chờ tab Đã tóm tắt), nên thẻ có nút Xem ghi chú và nhãn khớp
+  await expect(card.locator(`a.btn[href="#/note/${id}"]`)).toContainText('Xem ghi chú');
+  await expect(card.locator('.badge')).toContainText('Đã tóm tắt');
+  await expect(card).not.toContainText('Tóm tắt cuộc họp');
   // Không lẫn sang Gần đây
   await expect(page.locator(`.home-grid .section-gap ~ .list a[href="#/note/${id}"]`)).toHaveCount(0);
 });
