@@ -12,6 +12,8 @@ import { firstRunCard, sampleBanner, sampleNotes } from './first-run';
 export function renderHome() {
   const TODAY = todayISO();
   const today = sortedNotes().filter(n => n.date === TODAY && n.calendar).sort((a, b) => a.start.localeCompare(b.start));
+  // Ghi chú tự tạo hôm nay (ghi âm ngay, ghi chú mới) không thuộc lịch và không vào "Gần đây", nên phải hiện dưới timeline
+  const todayOwn = sortedNotes().filter(n => n.date === TODAY && !n.calendar);
   const recent = sortedNotes().filter(n => n.date !== TODAY).slice(0, 5);
   const acts = openActions();
   // "Xong hết việc!" chỉ đúng khi đã từng có việc; chưa có việc nào thì dùng câu mời
@@ -40,7 +42,9 @@ export function renderHome() {
     <div class="home-grid">
       <div>
         <div class="section-title"><h2>Hôm nay</h2>${state.settings.calendars.google || state.settings.calendars.outlook ? '' : `<a class="btn btn-sm" href="#/settings#calendar">${icon('calendar', 'icon icon-sm')}Kết nối lịch</a>`}</div>
-        <div class="timeline stagger">${today.length ? today.map(meetingCard).join('') : `<div class="empty">${mascot('sleep')}<h3>Hôm nay lịch trống</h3><p>Không có cuộc họp nào trong lịch.</p></div>`}</div>
+        ${today.length ? `<div class="timeline stagger">${today.map(meetingCard).join('')}</div>`
+          : todayOwn.length ? '' : `<div class="timeline stagger"><div class="empty">${mascot('sleep')}<h3>Hôm nay lịch trống</h3><p>Không có cuộc họp nào trong lịch.</p></div></div>`}
+        ${todayOwn.length ? `<div class="list stagger"${today.length ? ' style="margin-top:var(--s4)"' : ''}>${todayOwn.map(noteRow).join('')}</div>` : ''}
         <div class="section-title section-gap"><h2>Gần đây</h2>${recent.length ? `<a class="btn btn-sm" href="#/notes">Tất cả ${icon('chevron', 'icon icon-sm')}</a>` : ''}</div>
         ${recent.length ? `<div class="list stagger">${recent.map(noteRow).join('')}</div>` : recentEmpty()}
       </div>
