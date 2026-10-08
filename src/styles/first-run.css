@@ -38,6 +38,9 @@
 .empty-sm h3 { font-size: var(--fs-md); }
 .empty-sm .mascot { width: 72px; height: 72px; }
 
+/* Model AI: khối lỗi Thử kết nối bọc bằng div để chứa các bước cài Ollama (desktop) */
+.ai-err > div { display: grid; gap: var(--s2); min-width: 0; overflow-wrap: anywhere; }
+
 @media (max-width: 767px) {
   .sample-bar { align-items: flex-start; }
   .sample-bar > .btn { width: 100%; }
