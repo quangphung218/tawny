@@ -2,7 +2,7 @@ import { esc, icon } from '../core/dom';
 import { fmtDate } from '../core/format';
 import { rec, state, ui } from '../core/state';
 import { allActions, openActions } from '../data/query';
-import { mascot } from '../shell/widgets';
+import { mascot, sampleBadge } from '../shell/widgets';
 
 /* =====================================================================
    TASKS — việc cần làm gom từ mọi cuộc họp
@@ -24,7 +24,7 @@ export function renderTasks() {
     ${!all.length ? tasksEmpty() : `<div class="task-toolbar">
       <div class="filters" role="group" aria-label="Trạng thái" style="margin:0">${stChip('open', 'Đang mở', scoped.filter(x => !x.action.done).length)}${stChip('done', 'Đã xong', scoped.filter(x => x.action.done).length)}${stChip('all', 'Tất cả', scoped.length)}</div>
     </div>
-    ${groups.length ? groups.map(g => `<div class="task-group-title"><h2 class="od-fill"><a class="group-link" href="#/note/${g.note.id}">${esc(g.note.title)}</a></h2><span class="small muted od-nowrap">${fmtDate(g.note.date)}</span></div><ul class="list stagger">${g.items.map(row).join('')}</ul>`).join('')
+    ${groups.length ? groups.map(g => `<div class="task-group-title"><h2 class="od-fill"><a class="group-link" href="#/note/${g.note.id}">${esc(g.note.title)}</a></h2>${sampleBadge(g.note)}<span class="small muted od-nowrap">${fmtDate(g.note.date)}</span></div><ul class="list stagger">${g.items.map(row).join('')}</ul>`).join('')
       : `<div class="empty">${mascot(ui.tasksStatus === 'open' ? 'done' : 'sleep')}<h3>${emptyText[0]}</h3><p>${emptyText[1]}</p>${ui.tasksStatus !== 'all' ? `<button class="btn" data-action="tasks-status" data-value="all">Xem tất cả việc</button>` : `<a class="btn btn-primary" href="#/notes">Mở ghi chú</a>`}</div>`}`}
   </section>`;
 }
