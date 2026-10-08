@@ -1,16 +1,16 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { DATA_VERSION, migrate } from '../../src/data/migrate';
 import { fresh } from '../../src/data/store';
-import { deleteKey, getKey, keysInKeychain, resetSecretsForTest, setKey } from '../../src/platform/secrets';
+import { deleteKey, getWebKey, hasKey, keyHint, keysInKeychain, resetSecretsForTest, setKey } from '../../src/platform/secrets';
 
 const clone = <T>(x: T): T => JSON.parse(JSON.stringify(x));
 
-/** window.cuNot.secrets giả: Keychain là một Map trong bộ nhớ */
+/** window.cuNot.secrets giả: Keychain là một Map trong bộ nhớ. Như electron/main.ts, không có cách đọc key ra. */
 function mockBridge(available = true, setOk = true) {
   const chain = new Map<string, string>();
   const secrets = {
     available: vi.fn(() => available),
-    get: vi.fn((id: string) => chain.get(id) || ''),
+    has: vi.fn((id: string) => { const k = chain.get(id) || ''; return { has: !!k, hint: k ? '••••' + k.slice(-4) : '' }; }),
     set: vi.fn((id: string, v: string) => { if (!setOk) return false; chain.set(id, v); return true; }),
     delete: vi.fn((id: string) => { chain.delete(id); }),
   };
@@ -43,10 +43,22 @@ describe('platform/secrets: bản web (không có window.cuNot)', () => {
     expect(keysInKeychain()).toBe(false);
     setKey(profiles, 'openai', 'sk-1');
     expect(profiles.openai).toEqual({ model: 'gpt-4.1', key: 'sk-1' });
-    expect(getKey(profiles, 'openai')).toBe('sk-1');
-    expect(getKey(profiles, 'gemini')).toBe('');
+    expect(getWebKey(profiles, 'openai')).toBe('sk-1');
+    expect(getWebKey(profiles, 'gemini')).toBe('');
+    expect(hasKey(profiles, 'openai')).toBe(true);
+    expect(hasKey(profiles, 'gemini')).toBe(false);
     deleteKey(profiles, 'openai');
     expect(profiles.openai).toEqual({ model: 'gpt-4.1' });
+    expect(hasKey(profiles, 'openai')).toBe(false);
+  });
+
+  it('hint chỉ có 4 ký tự cuối; key ngắn không lộ ký tự nào', () => {
+    const profiles: any = {};
+    expect(keyHint(profiles, 'openai')).toBe('');
+    setKey(profiles, 'openai', 'sk-abcdef1234');
+    expect(keyHint(profiles, 'openai')).toBe('••••1234');
+    setKey(profiles, 'openai', 'short');
+    expect(keyHint(profiles, 'openai')).toBe('••••');
   });
 });
 
@@ -58,8 +70,22 @@ describe('platform/secrets: bản desktop (safeStorage)', () => {
     setKey(profiles, 'openai', 'sk-1');
     expect(chain.get('openai')).toBe('sk-1');
     expect(profiles.openai).toEqual({ model: 'gpt-4.1' });
-    expect(getKey(profiles, 'openai')).toBe('sk-1');
+    expect(hasKey(profiles, 'openai')).toBe(true);
+    // Renderer không đọc lại được key trong Keychain, chỉ biết đã có và 4 ký tự cuối
+    expect(getWebKey(profiles, 'openai')).toBe('');
     expect(JSON.stringify(profiles)).not.toContain('sk-1');
+  });
+
+  it('has/hint lấy từ Keychain, không gọi hàm đọc key', () => {
+    const { secrets } = mockBridge();
+    const profiles: any = {};
+    expect(hasKey(profiles, 'gemini')).toBe(false);
+    expect(keyHint(profiles, 'gemini')).toBe('');
+    setKey(profiles, 'gemini', 'AIza-test-9876');
+    expect(hasKey(profiles, 'gemini')).toBe(true);
+    expect(keyHint(profiles, 'gemini')).toBe('••••9876');
+    expect(secrets.has).toHaveBeenCalledWith('gemini');
+    expect('get' in secrets).toBe(false);
   });
 
   it('key rỗng hoặc deleteKey thì xoá khỏi Keychain', () => {
@@ -71,7 +97,7 @@ describe('platform/secrets: bản desktop (safeStorage)', () => {
     setKey(profiles, 'gemini', 'g-1');
     deleteKey(profiles, 'gemini');
     expect(chain.has('gemini')).toBe(false);
-    expect(getKey(profiles, 'gemini')).toBe('');
+    expect(hasKey(profiles, 'gemini')).toBe(false);
   });
 
   it('không mã hoá được: giữ key trong hồ sơ để không mất', () => {
@@ -79,7 +105,8 @@ describe('platform/secrets: bản desktop (safeStorage)', () => {
     const profiles: any = {};
     setKey(profiles, 'openai', 'sk-1');
     expect(profiles.openai.key).toBe('sk-1');
-    expect(getKey(profiles, 'openai')).toBe('sk-1');
+    expect(getWebKey(profiles, 'openai')).toBe('sk-1');
+    expect(hasKey(profiles, 'openai')).toBe(true);
   });
 
   it('safeStorage không dùng được: như bản web', () => {
