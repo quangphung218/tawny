@@ -1,3 +1,4 @@
+import { aiCfg } from '../config/ai';
 import { announce } from '../core/announce';
 import { esc, icon } from '../core/dom';
 import { rec, state } from '../core/state';
@@ -93,10 +94,10 @@ export function firstRunCard() {
   if (count === 3) return `<section class="card card-mint start-card" aria-labelledby="start-title"><div class="start-done">${mascot('done')}<div class="od-stack" style="--od-gap:4px"><span class="eyebrow">Đã xong 3/3 bước</span><h2 id="start-title">Bạn đã sẵn sàng!</h2><p>Từ giờ, vào họp chỉ cần bấm Ghi âm ngay. Cú Nốt lo phần ghi chú và việc cần làm.</p></div><button type="button" class="btn" data-action="first-run-dismiss">${icon('check')}Đóng hướng dẫn</button></div></section>`;
   // Bước tiếp theo: bước chưa xong có số nhỏ nhất mà làm được (bước 2 cần bước 1)
   const next = STEPS.find(s => !d[s] && (s !== 'summary' || d.record));
-  const step = (s: FirstRunStep, n: number, desc: string, doneDesc: string, action: string) => {
+  const step = (s: FirstRunStep, n: number, desc: string, doneDesc: string, action: string, hint = '') => {
     const cls = d[s] ? 'is-done' : s === next ? 'is-next' : s === 'summary' && !d.record ? 'is-later' : '';
     const badge = d[s] ? `<span class="badge badge-done">${icon('check', 'icon icon-sm')}Xong</span>` : s === next ? '<span class="badge badge-next">Tiếp theo</span>' : '';
-    return `<li class="start-step ${cls}"><div class="step-top"><span class="step-num" aria-hidden="true">${d[s] ? icon('check', 'icon icon-sm') : n}</span>${badge}</div><h3>${STEP_NAMES[s]}</h3><p>${d[s] ? doneDesc : desc}</p>${d[s] ? '' : action}</li>`;
+    return `<li class="start-step ${cls}"><div class="step-top"><span class="step-num" aria-hidden="true">${d[s] ? icon('check', 'icon icon-sm') : n}</span>${badge}</div><h3>${STEP_NAMES[s]}</h3><p>${d[s] ? doneDesc : desc}</p>${d[s] ? '' : hint + action}</li>`;
   };
   const btn = (s: FirstRunStep) => `btn btn-sm${s === next ? ' btn-primary' : ''}`;
   // Ghi chú tự tạo mới nhất chưa tóm tắt
@@ -104,10 +105,13 @@ export function firstRunCard() {
     .sort((a, b) => (b.date + b.start).localeCompare(a.date + a.start))[0];
   const recBtn = `<button type="button" class="${btn('record')}" data-action="new-rec" ${rec.active ? 'aria-disabled="true" title="Đang ghi một cuộc họp khác"' : ''}>${icon('mic', 'icon icon-sm')}Ghi âm thử</button>`;
   const sumAct = !d.record ? '<span class="step-hint">Cần xong bước 1 trước.</span>' : `<a class="${btn('summary')}" href="#/${raw ? 'note/' + esc(raw.id) + '?sum=1' : 'notes'}">${icon('sparkles', 'icon icon-sm')}Mở ghi chú để tóm tắt</a>`;
-  const taskBtn = `<a class="${btn('tasks')}" href="#/tasks">${icon('tasks', 'icon icon-sm')}Mở Việc cần làm</a>`;
+  // Chỉ đọc kết quả Thử kết nối đã lưu (aiCfg().pstatus), không gọi mạng lúc vẽ
+  const llmDown = d.record && !d.summary && aiCfg().pstatus[aiCfg().llm.provider]?.ok === false;
+  const sumHint = llmDown ? '<p class="step-hint">Chưa kết nối được model tóm tắt. <a href="#/ai">Mở Model AI</a> để cài và thử kết nối.</p>' : '';
+  const taskBtn =`<a class="${btn('tasks')}" href="#/tasks">${icon('tasks', 'icon icon-sm')}Mở Việc cần làm</a>`;
   return `<section class="card start-card" aria-labelledby="start-title">
     <div class="start-head"><div class="od-stack"><h2 id="start-title">Bắt đầu với Cú Nốt</h2><p>${count ? `Làm tốt lắm! Còn ${3 - count} bước nữa.` : 'Làm thử một lần để thấy Cú Nốt biến một cuộc họp thành ghi chú và việc cần làm.'}</p></div><button type="button" class="btn btn-sm btn-ghost" data-action="first-run-dismiss">${icon('x', 'icon icon-sm')}Ẩn hướng dẫn</button></div>
     <div class="start-meter"><strong>Đã xong ${count}/3 bước</strong><span class="progress" aria-hidden="true"><span style="--p:${(count / 3).toFixed(4)}"></span></span></div>
-    <ol class="start-steps">${step('record', 1, 'Bấm ghi, nói vài câu rồi dừng. Không cần cuộc họp thật.', 'Đã lưu thành một ghi chú mới.', recBtn)}${step('summary', 2, 'Cú Nốt rút ra ý chính, quyết định và việc cần làm.', 'Đã có bản tóm tắt và việc cần làm.', sumAct)}${step('tasks', 3, 'Việc từ mọi cuộc họp gom về một chỗ, tick khi xong.', 'Đã mở Việc cần làm.', taskBtn)}</ol>
+    <ol class="start-steps">${step('record', 1, 'Bấm ghi, nói vài câu rồi dừng. Không cần cuộc họp thật.', 'Đã lưu thành một ghi chú mới.', recBtn)}${step('summary', 2, 'Cú Nốt rút ra ý chính, quyết định và việc cần làm.', 'Đã có bản tóm tắt và việc cần làm.', sumAct, sumHint)}${step('tasks', 3, 'Việc từ mọi cuộc họp gom về một chỗ, tick khi xong.', 'Đã mở Việc cần làm.', taskBtn)}</ol>
   </section>`;
 }

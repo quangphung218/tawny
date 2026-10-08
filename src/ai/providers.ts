@@ -53,6 +53,13 @@ export function llmErrorHtml(e) {
     const nf = e.status === 404 || /not found|no such model|model/i.test(e.body || '');
     return `<p>${esc(provOf('llm').name)} trả về lỗi <strong>${e.status}</strong>.</p>${e.body ? `<pre class="w-err">${esc(e.body)}</pre>` : ''}${nf && pid === 'ollama' ? `<p class="small">Có thể máy chưa có model <code>${esc(aiCfg().llm.model)}</code>. Chạy <code>ollama pull ${esc(aiCfg().llm.model)}</code> hoặc chọn model khác trong Model AI.</p>` : ''}`;
   }
+  if (pid === 'ollama') return `<p>Không gọi được <code>${esc(llmBase())}</code>.</p>${isDesktop() ? '' : `<p class="small">${corsHelp(pid)}</p>`}${ollamaSetupHtml()}`;
   return `<p>Không gọi được <code>${esc(llmBase())}</code>.</p><p class="small">${corsHelp(pid)}</p>`;
+}
+// Model tóm tắt mặc định là Ollama: máy mới thường chưa cài, nên chỉ đủ các bước thay vì chỉ bảo mở server.
+// Desktop bỏ đoạn corsHelp vì bước 3 đã nói mở app Ollama rồi bấm Thử lại.
+function ollamaSetupHtml() {
+  const model = aiCfg().llm.model || 'qwen2.5:7b';
+  return `<ol class="w-help"><li><strong>Cài Ollama</strong><span>Tải tại <a href="https://ollama.com/download" target="_blank" rel="noopener">ollama.com/download</a>.</span></li><li><strong>Tải model</strong><code class="w-cmd">ollama pull ${esc(model)}</code></li><li><strong>Mở app Ollama rồi bấm Thử lại</strong></li></ol>`;
 }
 export function useFor(provider, model) { const p = LLM_PROVIDERS.find(x => x.id === provider); const pr = profileOf(p); return { provider, model, endpoint: pr.endpoint, temperature: aiCfg().llm.temperature, prompt: aiCfg().llm.prompt }; }
