@@ -29,6 +29,10 @@
 .start-done { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: var(--s5); }
 .start-done .mascot { width: 96px; height: 96px; }
 
+/* Nhãn dữ liệu mẫu: viền nét đứt = "không phải dữ liệu thật", đọc được bằng chữ */
+.badge-sample { min-height: 24px; padding: 0 var(--s2); border-style: dashed; background: var(--surface); }
+.row-badges { display: flex; align-items: center; gap: var(--s1); }
+
 /* Trạng thái rỗng gọn cho khối phụ trên Trang chủ */
 .empty-sm { gap: var(--s2); padding: var(--s6) var(--s4); border-radius: var(--r-card); }
 .empty-sm h3 { font-size: var(--fs-md); }
@@ -37,6 +41,7 @@
 @media (max-width: 767px) {
   .sample-bar { align-items: flex-start; }
   .sample-bar > .btn { width: 100%; }
+  .row-badges { flex-direction: column; align-items: flex-end; }
   .start-card { padding: var(--s4); }
   .start-steps { grid-template-columns: minmax(0, 1fr); }
   .start-step.is-done p, .start-step.is-later p { display: none; }
