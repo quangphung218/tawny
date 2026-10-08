@@ -7,9 +7,13 @@ import { launchApp, STORE_KEY, todayAt, type Launched } from './launch';
 
 /* Bản desktop gọi server AI trên máy qua tiến trình chính (electron/main.ts, src/ai/http.ts) và cất API key vào Keychain.
    Ollama giả lập là server HTTP thật trên 127.0.0.1, KHÔNG trả header CORS và từ chối request có Origin
-   (như Ollama chạy không có OLLAMA_ORIGINS): trình duyệt gọi thẳng sẽ lỗi, gọi qua tiến trình chính thì được. */
+   (như Ollama chạy không có OLLAMA_ORIGINS): trình duyệt gọi thẳng sẽ lỗi, gọi qua tiến trình chính thì được.
+   Mạng ra ngoài bị chặn: net.fetch của tiến trình chính chỉ cho qua 127.0.0.1, mọi API đám mây coi như mất mạng
+   (không gọi API thật, key trong test là chuỗi giả). */
 
 const MODELS = ['qwen2.5:7b', 'llama3.1:8b'];
+// Phiên bản dữ liệu có migration v3 (kết nối thật, bỏ model mặc định), xem DATA_VERSION trong src/data/migrate.ts
+const MIN_DATA_VERSION = 3;
 const pause = (ms: number) => new Promise(r => setTimeout(r, ms));
 
 test.describe.configure({ mode: 'serial' });
@@ -19,6 +23,8 @@ let page: Page;
 let server: Server;
 let base: string;
 const seen: { path: string; headers: IncomingHttpHeaders; closedEarly?: boolean }[] = [];
+/** Host ngoài máy mà tiến trình chính đã định gọi (chỉ ghi host, không ghi key) */
+const blocked = async () => run.app.evaluate(() => (globalThis as any).__blockedHosts as string[]);
 
 test.beforeAll(async () => {
   test.setTimeout(180_000);
@@ -52,6 +58,15 @@ test.beforeAll(async () => {
   // 15:55: dữ liệu mẫu có cuộc họp 16:00 chưa ghi nên thẻ Sắp họp nổi ở góc dưới phải, đúng chỗ khung Hỏi đáp
   run = await launchApp({ now: todayAt(15, 55) });
   page = run.page;
+  await run.app.evaluate(({ net }) => {
+    const real = net.fetch.bind(net); const hosts: string[] = []; (globalThis as any).__blockedHosts = hosts;
+    net.fetch = ((url: string, init?: RequestInit) => {
+      const host = new URL(String(url)).hostname;
+      if (host === '127.0.0.1' || host === 'localhost') return real(url, init);
+      hosts.push(host);
+      return Promise.reject(new TypeError('net::ERR_INTERNET_DISCONNECTED'));
+    }) as typeof net.fetch;
+  });
 });
 
 test.afterAll(async () => {
@@ -70,14 +85,22 @@ test('Thử kết nối Ollama không cần OLLAMA_ORIGINS: gọi qua tiến tr�
   await page.evaluate(() => { location.hash = '#/ai'; });
   await slot().locator('#ai-llm-endpoint').fill(base);
   await slot().locator('[data-action="ai-test"]').click();
-  await expect(page.locator('#toast-root')).toContainText(`Đã kết nối Ollama, tìm thấy ${MODELS.length} model.`);
+  await expect(page.locator('#toast-root')).toContainText(`Đã kết nối Ollama, tìm thấy ${MODELS.length} model. Chọn một model để dùng.`);
   await expect(slot().locator('.ai-slot-head .badge')).toHaveText(`Đã kết nối · ${MODELS.length} model`);
-  await expect(slot().locator('select#ai-llm-model option')).toHaveText(MODELS);
+  // Không tự chọn model: option đầu "Chọn model…" rỗng và đang được chọn
+  await expect(slot().locator('select#ai-llm-model option')).toHaveText(['Chọn model…', ...MODELS]);
+  await expect(slot().locator('select#ai-llm-model')).toHaveValue('');
   expect(seen.map(c => c.path)).toEqual(['/api/tags']);
   expect(seen[0].headers.origin).toBeUndefined();
 });
 
 test('HD-05 qua tiến trình chính: câu trả lời của Ollama hiện dần từng chữ', async () => {
+  // Chưa chọn model thì Lưu bị chặn; chọn model thứ hai (không phải model đầu danh sách) rồi Lưu
+  await slot().locator('button[type="submit"]').click();
+  await expect(page.locator('#toast-root')).toContainText('Chọn model trước khi lưu.');
+  await page.locator('#ai-llm-model-cb').click();
+  await page.locator('.sel-pop[role="listbox"]').getByRole('option', { name: MODELS[1] }).click();
+  await expect(slot().locator('select#ai-llm-model')).toHaveValue(MODELS[1]);
   await slot().locator('button[type="submit"]').click();
   await expect(page.locator('#toast-root')).toContainText('Đang dùng Ollama');
   await page.evaluate(() => { location.hash = '#/note/n-1on1-minh'; });
@@ -91,7 +114,7 @@ test('HD-05 qua tiến trình chính: câu trả lời của Ollama hiện dần
   await page.locator('#chat-input').fill('Cuộc họp chốt gì?');
   await page.locator('[data-form="chat"] button[type="submit"]').click();
   const answer = page.locator('#chat-log .bubble-ai').last();
-  await expect(answer.locator('.bubble-by')).toHaveText('Ollama · qwen2.5:7b', { timeout: 10_000 });
+  await expect(answer.locator('.bubble-by')).toHaveText(`Ollama · ${MODELS[1]}`, { timeout: 10_000 });
   await expect(answer).toContainText('Cuộc họp chốt phương án hai.');
   const grew = (await page.evaluate(() => (window as any).__answer as string[])).filter(t => t.includes('Cuộc') && !t.includes('phương án hai.'));
   expect(grew.length).toBeGreaterThanOrEqual(1);
@@ -131,8 +154,18 @@ test('chỉ gọi được server trên máy: host khác bị từ chối', asyn
   expect(err).toContain('Chỉ gọi được server chạy trên máy');
 });
 
+// Key giả, không phải key thật; 4 ký tự cuối khác nhau để biết key nào đang lưu
+const OLD = 'sk-old-plain-e2e-1111'; const NEW = 'sk-new-plain-e2e-2222';
+const keyState = () => page.evaluate(() => (window as any).cuNot.secrets.has('openai') as { has: boolean; hint: string });
+/** secrets.json trong CU_NOT_USER_DATA chỉ chứa bản đã mã hoá */
+function expectSecretsFileEncrypted() {
+  const file = readFileSync(path.join(run.userData, 'secrets.json'), 'utf8');
+  expect(Object.keys(JSON.parse(file))).toEqual(['openai']);
+  expect(file).not.toContain(OLD);
+  expect(file).not.toContain(NEW);
+}
+
 test('nâng cấp dữ liệu: API key cũ chuyển vào Keychain, localStorage không còn key dạng chữ thường', async () => {
-  const OLD = 'sk-old-plain-e2e'; const NEW = 'sk-new-plain-e2e';
   await page.evaluate(([k, key]) => {
     const s = JSON.parse(localStorage.getItem(k) as string);
     s.schemaVersion = 1;
@@ -142,22 +175,55 @@ test('nâng cấp dữ liệu: API key cũ chuyển vào Keychain, localStorage 
     localStorage.setItem(k, JSON.stringify(s));
   }, [STORE_KEY, OLD]);
   await page.reload();
-  await page.waitForFunction(k => JSON.parse(localStorage.getItem(k) as string).schemaVersion === 2, STORE_KEY);
+  await page.waitForFunction(([k, v]) => JSON.parse(localStorage.getItem(k as string) as string).schemaVersion >= (v as number), [STORE_KEY, MIN_DATA_VERSION] as const);
   expect(await page.evaluate(k => localStorage.getItem(k), STORE_KEY)).not.toContain(OLD);
-  expect(await page.evaluate(() => (window as any).cuNot.secrets.get('openai'))).toBe(OLD);
+  // Renderer không đọc được key, chỉ biết đã có key và 4 ký tự cuối
+  expect(await page.evaluate(() => typeof (window as any).cuNot.secrets.get)).toBe('undefined');
+  expect(await keyState()).toEqual({ has: true, hint: '••••1111' });
+  expectSecretsFileEncrypted();
 
-  // Màn Model AI vẫn hiện key đã lưu; lưu key mới thì cũng chỉ nằm trong Keychain
+  // Màn Model AI: ô key luôn trống, chỉ báo đã lưu key
   await page.evaluate(() => { location.hash = '#/ai'; });
-  await expect(slot().locator('#ai-llm-key')).toHaveValue(OLD);
-  await slot().locator('#ai-llm-key').fill(NEW);
+  const key = slot().locator('#ai-llm-key');
+  await expect(key).toHaveValue('');
+  await expect(key).toHaveAttribute('placeholder', 'Đã lưu key ••••1111');
+  await expect(slot().locator('#ai-llm-key-hint')).toContainText('Đã lưu key');
+  expect(await page.evaluate(() => document.documentElement.innerHTML)).not.toContain(OLD);
+});
+
+test('đổi key: phải Kết nối trước khi Lưu; kết nối thất bại (mất mạng) thì giữ key cũ và Lưu vẫn bị chặn', async () => {
+  const key = slot().locator('#ai-llm-key');
+  await key.fill(NEW);
+  // Key mới chưa qua Kết nối: Lưu bị chặn, không lưu ngầm
   await slot().locator('button[type="submit"]').click();
-  await expect(page.locator('#toast-root')).toContainText('Đang dùng OpenAI');
+  await expect(slot().locator('#ai-llm-key-err')).toContainText('Bấm Kết nối để kiểm tra và dùng key mới.');
+  expect(await keyState()).toEqual({ has: true, hint: '••••1111' });
+
+  await slot().locator('[data-action="ai-test"]').click();
+  await expect(slot().locator('.ai-slot-head .badge')).toHaveText('Lỗi');
+  await expect(slot().locator('.ai-err[role="alert"]')).toBeVisible();
+  // Đã thử gọi API OpenAI và bị chặn ở tiến trình chính, không ra mạng thật
+  expect(await blocked()).toContain('api.openai.com');
+  // Thất bại: Keychain vẫn giữ key cũ
+  expect(await keyState()).toEqual({ has: true, hint: '••••1111' });
+  await expect(key).toHaveAttribute('placeholder', 'Đã lưu key ••••1111');
+
+  // Lưu vẫn bị chặn: chưa kết nối được thì không có model để dùng
+  await slot().locator('button[type="submit"]').click();
+  await expect(page.locator('#toast-root')).toContainText('Bấm Kết nối để lấy danh sách model, rồi chọn model trước khi lưu.');
   const stored = await page.evaluate(k => localStorage.getItem(k) as string, STORE_KEY);
+  expect(JSON.parse(stored).settings.ai.llm.model).toBe('');
   expect(stored).not.toContain(NEW);
   expect(stored).not.toContain(OLD);
-  expect(await page.evaluate(() => (window as any).cuNot.secrets.get('openai'))).toBe(NEW);
-  // File trong userData chỉ chứa bản đã mã hoá
-  const file = readFileSync(path.join(run.userData, 'secrets.json'), 'utf8');
-  expect(Object.keys(JSON.parse(file))).toEqual(['openai']);
-  expect(file).not.toContain(NEW);
+  expectSecretsFileEncrypted();
+});
+
+test('cu-not:ai-connect với Google khi chưa có key: trả kind nokey, không gọi API, không có key trong kết quả', async () => {
+  const before = (await blocked()).length;
+  const r = await page.evaluate(() => (window as any).cuNot.ai.connect('gemini'));
+  expect(r).toEqual({ ok: false, kind: 'nokey', hint: '' });
+  const text = JSON.stringify(r);
+  expect(text).not.toContain(OLD);
+  expect(text).not.toContain(NEW);
+  expect((await blocked()).length).toBe(before);
 });
