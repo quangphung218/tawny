@@ -6,7 +6,9 @@ import { bridge, type CuNotBridge } from '../platform/bridge';
    Web Speech không chạy trong Electron nên không có lựa chọn Nhận dạng của trình duyệt.
    ===================================================================== */
 /** Địa chỉ mặc định của whisper.cpp trên bản web (STT_PROVIDERS, lệnh WHISPER_CMD) */
-export const WEB_WHISPER_ENDPOINT = 'http://localhost:8080';
+export const WEB_WHISPER_ENDPOINT = 'http://127.0.0.1:17821';
+/** Địa chỉ mặc định cũ (cổng hay trùng app khác): dữ liệu đã lưu còn địa chỉ này vẫn coi là chưa tự đổi */
+export const LEGACY_WHISPER_ENDPOINT = 'http://localhost:8080';
 
 type DesktopBridge = CuNotBridge & { whisper?: { endpoint: string } | null };
 export function isDesktop() { return !!bridge(); }
@@ -14,10 +16,10 @@ export function isDesktop() { return !!bridge(); }
 export function bundledWhisper() { return ((bridge() as DesktopBridge | undefined)?.whisper?.endpoint || '').replace(/\/+$/, ''); }
 
 const trimUrl = (u: string) => (u || '').trim().replace(/\/+$/, '');
-/** Người dùng chưa tự đổi địa chỉ whisper.cpp: để trống, địa chỉ mặc định của bản web, hoặc chính địa chỉ đóng gói */
+/** Người dùng chưa tự đổi địa chỉ whisper.cpp: để trống, địa chỉ mặc định của bản web (cả địa chỉ cũ), hoặc chính địa chỉ đóng gói */
 export function isDefaultWhisper(endpoint: string, bundled: string) {
   const e = trimUrl(endpoint);
-  return !e || e === WEB_WHISPER_ENDPOINT || (!!bundled && e === trimUrl(bundled));
+  return !e || e === WEB_WHISPER_ENDPOINT || e === LEGACY_WHISPER_ENDPOINT || (!!bundled && e === trimUrl(bundled));
 }
 /** Địa chỉ gọi whisper.cpp: địa chỉ người dùng tự đặt, nếu không thì server đóng gói, cuối cùng là mặc định của bản web */
 export function whisperEndpoint(endpoint: string, bundled: string) {
