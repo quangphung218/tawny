@@ -222,6 +222,8 @@ describe('Ghi đè bản ghi cũ', () => {
 });
 
 describe('recStop: sau khi dừng ghi theo settings.autoEnhance (mục 4.1 bước 6)', () => {
+  // Không còn model mặc định: đặt model Ollama như người dùng đã chọn, nếu không tự tóm tắt mở hộp Chưa chọn model
+  beforeEach(() => { aiCfg().llm.model = 'qwen2.5:7b'; });
   /** Server giả: whisper.cpp và Ollama trả lời khi test gọi release(). */
   function servers(segments: unknown[] = [{ start: 0, text: 'Mình chốt phương án hai.' }]) {
     const waits: Record<string, () => void> = {};

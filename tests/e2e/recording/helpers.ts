@@ -177,7 +177,7 @@ export const WHISPER_SEGMENTS = [
 /** whisper.cpp: POST /inference trả verbose_json sau `delay` ms. Trả mảng để đếm số lần gọi. */
 export async function mockWhisper(page: Page, delay = 1500) {
   const calls: string[] = [];
-  await page.route('http://localhost:8080/**', async route => {
+  await page.route('http://127.0.0.1:17821/**', async route => {
     if (await preflight(route)) return;
     calls.push(new URL(route.request().url()).pathname);
     await pause(delay);

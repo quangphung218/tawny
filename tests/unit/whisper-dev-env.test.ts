@@ -48,7 +48,7 @@ describe('whisper.cpp cho electron:dev', () => {
   it('nhận ra Metal trong log whisper-server, cả v1.7 lẫn bản mới', () => {
     expect(metalInfo('ggml_metal_init: found device: Apple M2 Pro\nwhisper_backend_init_gpu: using Metal backend\n')).toEqual({ device: 'Apple M2 Pro' });
     expect(metalInfo('ggml_metal_device_init: GPU name:   Apple M4\nwhisper_backend_init_gpu: using MTL0 backend\n')).toEqual({ device: 'Apple M4' });
-    expect(metalInfo('whisper_backend_init_gpu: no GPU found\nwhisper server listening at http://127.0.0.1:8080\n')).toBeNull();
+    expect(metalInfo('whisper_backend_init_gpu: no GPU found\nwhisper server listening at http://127.0.0.1:17821\n')).toBeNull();
   });
 
   it('model mặc định nhỏ, có SHA-256; tag build lấy từ fetch-whisper.sh', () => {

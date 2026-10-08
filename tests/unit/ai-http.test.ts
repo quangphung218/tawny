@@ -46,9 +46,9 @@ describe('ai/http: mọi lời gọi tới server trên máy', () => {
     const f = vi.fn(async () => ok({}));
     vi.stubGlobal('fetch', f);
     const fd = new FormData();
-    await whisperRoot('http://localhost:8080');
-    await whisperInference('http://localhost:8080', fd);
-    expect(f.mock.calls.map(c => [(c as any[])[0], (c as any[])[1].method])).toEqual([['http://localhost:8080/', 'GET'], ['http://localhost:8080/inference', 'POST']]);
+    await whisperRoot('http://127.0.0.1:17821');
+    await whisperInference('http://127.0.0.1:17821', fd);
+    expect(f.mock.calls.map(c => [(c as any[])[0], (c as any[])[1].method])).toEqual([['http://127.0.0.1:17821/', 'GET'], ['http://127.0.0.1:17821/inference', 'POST']]);
     expect((f.mock.calls[1] as any[])[1].body).toBe(fd);
   });
 

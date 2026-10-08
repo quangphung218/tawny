@@ -35,7 +35,7 @@ Script cần Chromium của Playwright và `iconutil` (macOS), sinh ra `build/ic
 
 ## App làm gì khi khởi động
 
-- Tiến trình chính (`electron/whisper.ts`) tìm cổng trống trên `127.0.0.1` (ưu tiên cổng lần trước, lưu ở `userData/whisper.json`) rồi chạy `whisper-server -m <model> --host 127.0.0.1 --port <cổng>`.
+- Tiến trình chính (`electron/whisper.ts`) chọn cổng trống trên `127.0.0.1` theo thứ tự: cổng `17821`, cổng lần trước (lưu ở `userData/whisper.json`), cổng trống bất kỳ. `17821` trống lại thì lần mở sau quay về `17821`. Phải bỏ cổng ưu tiên thì log ghi lý do và cổng đã chọn. Mọi cổng đều bận thì log ghi rõ đã thử những cổng nào, app không chạy server. Sau đó chạy `whisper-server -m <model> --host 127.0.0.1 --port <cổng>`.
 - Có nhiều model trong `models/` thì dùng `ggml-large-v3-turbo-q5_0.bin` nếu có, không thì file `ggml-*.bin` đầu tiên theo tên.
 - Log của server: `~/Library/Application Support/Cú Nốt/logs/whisper-server.log`.
 - Server chết khi app đang chạy thì tự khởi động lại một lần trên cùng cổng. Thoát app (⌘Q) thì server bị tắt (SIGTERM, sau 2 giây là SIGKILL).
@@ -44,7 +44,62 @@ Script cần Chromium của Playwright và `iconutil` (macOS), sinh ra `build/ic
 Trong giao diện:
 
 - Model chuyển giọng nói mặc định là whisper.cpp; không có lựa chọn Nhận dạng của trình duyệt (Web Speech không chạy trong Electron).
-- Ô địa chỉ whisper.cpp ở Model AI hiện địa chỉ server đóng gói. Người dùng tự đổi sang địa chỉ khác thì app gọi địa chỉ đó; để trống, để `http://localhost:8080` hoặc để đúng địa chỉ đóng gói thì gọi server đóng gói.
+- Ô địa chỉ whisper.cpp ở Model AI hiện địa chỉ server đóng gói. Server đóng gói không chạy trên cổng `17821` (cổng bận) thì ô hiện cổng app đã tự chọn. Người dùng tự đổi sang địa chỉ khác thì app gọi địa chỉ đó; để trống, để địa chỉ mặc định `http://127.0.0.1:17821`, địa chỉ mặc định của các bản trước (dữ liệu lưu từ bản cũ) hoặc đúng địa chỉ đóng gói thì gọi server đóng gói.
+- Bản web không có server đóng gói: ô địa chỉ whisper.cpp mặc định là `http://127.0.0.1:17821`, khớp lệnh hướng dẫn `whisper-server ... --host 127.0.0.1 --port 17821` hiện ngay dưới ô.
+
+## Model AI trên mạng (OpenAI, Anthropic, Google, Deepgram)
+
+Chỉ bản desktop kết nối được nhà cung cấp trên mạng. Kết nối nghĩa là gọi API liệt kê model của nhà cung cấp bằng key của bạn; tóm tắt và lời thoại qua các nhà cung cấp này chưa nối, vẫn dùng kết quả mẫu.
+
+Luồng kết nối:
+
+1. Tắt Chỉ trên máy (hoặc chọn nhà cung cấp rồi bấm "Tắt và chọn").
+2. Dán API key, bấm Kết nối. Chưa kết nối thì ô Model khoá, ghi "Bấm Kết nối để lấy danh sách model"; không có model mặc định.
+3. Thành công: nhãn "Đã kết nối · N model", ô Model mở với danh sách model thật từ nhà cung cấp, chưa chọn sẵn model nào. Chọn model rồi bấm Lưu.
+
+API mà tiến trình chính gọi (`electron/cloud-models.ts`):
+
+| Nhà cung cấp | API | Model được liệt kê |
+| --- | --- | --- |
+| OpenAI (Tóm tắt) | `GET https://api.openai.com/v1/models` | `gpt-*`, `chatgpt-*`, `o<số>*`, bỏ embedding, tts, ảnh |
+| OpenAI (Chuyển giọng nói) | `GET https://api.openai.com/v1/models` | model có `whisper` hoặc `transcribe` |
+| Anthropic | `GET https://api.anthropic.com/v1/models` (đọc hết các trang) | mọi model |
+| Google | `GET https://generativelanguage.googleapis.com/v1beta/models` (key trong header `x-goog-api-key`, không nằm trong URL) | model hỗ trợ `generateContent` |
+| Deepgram | `GET https://api.deepgram.com/v1/models` | model `stt` có `batch` |
+
+Mỗi lần gọi hết giờ sau 10 giây.
+
+### Key ở đâu
+
+- Key được mã hoá bằng Electron `safeStorage` (Keychain trên macOS) và lưu trong `userData`, không nằm trong `localStorage`.
+- Renderer gửi key sang tiến trình chính đúng một lần, lúc bấm Kết nối (`cu-not:ai-connect`). Tiến trình chính gọi API bằng `net.fetch`, rồi chỉ trả về danh sách model, loại lỗi và gợi ý `••••` + 4 ký tự cuối. Không có lệnh IPC nào trả key về renderer.
+- Ô API key luôn để trống; đã có key thì ô ghi "Đã lưu key ••••1234", dòng gợi ý dưới ô ghi "Đã lưu key kết thúc bằng 1234", ô không còn đánh dấu bắt buộc và có nút Xoá key.
+- Key mới chỉ được lưu khi kết nối thành công. Kết nối thất bại thì key cũ (nếu có) giữ nguyên.
+- Bỏ trống ô key rồi bấm Kết nối lại thì tiến trình chính dùng key đã lưu.
+- Máy không mã hoá được (`safeStorage` không dùng được) thì key được giữ trong cấu hình của app như bản web.
+- Kết quả và lỗi không chứa key hay nội dung trả về thô của nhà cung cấp.
+
+### Lỗi và cách xử lý
+
+| Tình huống | Thông báo | Cách xử lý |
+| --- | --- | --- |
+| Key sai, bị thu hồi (HTTP 401, 403; Google trả 400 `API_KEY_INVALID`) | Key không hợp lệ hoặc đã bị thu hồi. | Tạo key mới ở trang của nhà cung cấp, dán lại, bấm Kết nối lại. |
+| Hết hạn mức hoặc gọi quá nhanh (HTTP 429) | Hết hạn mức hoặc gọi quá nhanh. Thử lại sau. | Chờ một lúc hoặc kiểm tra hạn mức, gói trả phí của tài khoản. |
+| Mất mạng, hết giờ | Không tới được <tên>. Kiểm tra mạng rồi thử lại. | Kiểm tra mạng, proxy, VPN rồi bấm Kết nối lại. |
+| Máy chủ lỗi (HTTP khác, trả về không phải JSON) | Máy chủ <tên> đang lỗi (mã <mã HTTP>). | Thử lại sau. |
+| Chưa có key | Cần API key của <tên>. | Dán key rồi bấm Kết nối. |
+| Tiến trình chính không nhận lệnh kết nối (IPC bị từ chối, handler lỗi) | Chưa kết nối được <tên>. Thoát hẳn Cú Nốt (⌘Q) rồi mở lại. | Thoát hẳn app bằng ⌘Q rồi mở lại. |
+| Tài khoản không có model nào dùng được | Tài khoản <tên> chưa có model nào dùng được. | Kiểm tra quyền của key hoặc dự án trên trang nhà cung cấp. |
+
+Khi kết nối thất bại, nhãn khối chuyển "Lỗi", lỗi hiện ngay dưới ô key, ô Model khoá. Nhà cung cấp và model đang dùng không đổi.
+
+Các trường hợp khác:
+
+- **Đổi key khi đã chọn model**: dán key mới, bấm Kết nối lại. Model đang chọn vẫn có trong danh sách mới thì giữ nguyên.
+- **Model đã chọn không còn trong danh sách**: app bỏ chọn, ô Model ghi "Model <tên> không còn trong danh sách. Chọn model khác."; không tự chọn model khác.
+- **Xoá key**: hộp xác nhận, rồi xoá key khỏi Keychain cùng trạng thái kết nối và model đã chọn của nhà cung cấp đó. Đang dùng nhà cung cấp này thì phải dán key mới, kết nối và chọn lại model.
+
+Bản web không kết nối nhà cung cấp trên mạng: nút Kết nối khoá kèm "Cần bản desktop", ô Model ghi "Kết nối <tên> cần bản desktop Cú Nốt.". Bản web chỉ kết nối được Chrome, whisper.cpp, Ollama, LM Studio.
 
 ## Kiểm tra với whisper thật
 
@@ -72,12 +127,12 @@ npm run electron:dev    # dòng đầu in whisper đang dùng
 `scripts/whisper-dev.mjs` làm lần lượt:
 
 1. Model: `WHISPER_MODEL` (mặc định `ggml-small-q5_1.bin`, khoảng 190 MB) trong `resources/whisper-dev/models/`. Thiếu thì tải từ huggingface.co/ggerganov/whisper.cpp. Mỗi lần chạy đều kiểm SHA-256 theo bảng trong `scripts/whisper-dev-env.mjs`; file sai thì tải lại. Model ngoài bảng cần `WHISPER_MODEL_SHA256`.
-2. whisper-server: chạy thử với model như app (`-m <model> --host 127.0.0.1 --port <cổng>`) và chỉ nhận bản báo dùng Metal, theo thứ tự `resources/whisper-dev/bin/whisper-server`, `resources/whisper/bin/whisper-server` (`fetch-whisper.sh`), `whisper-server` trong `PATH` (Homebrew). Không bản nào đạt thì build từ mã nguồn, cùng tag và cấu hình Metal với `fetch-whisper.sh` (`WHISPER_TAG` để đổi tag), ra `resources/whisper-dev/bin/whisper-server`.
+2. whisper-server: chạy thử với model như app (`-m <model> --host 127.0.0.1 --port <cổng>`, cổng trống bất kỳ, chỉ để chạy thử) và chỉ nhận bản báo dùng Metal, theo thứ tự `resources/whisper-dev/bin/whisper-server`, `resources/whisper/bin/whisper-server` (`fetch-whisper.sh`), `whisper-server` trong `PATH` (Homebrew). Không bản nào đạt thì build từ mã nguồn, cùng tag và cấu hình Metal với `fetch-whisper.sh` (`WHISPER_TAG` để đổi tag), ra `resources/whisper-dev/bin/whisper-server`.
 3. Ghi kết quả vào `resources/whisper-dev/whisper-dev.json`.
 
 Lệnh không tự cài gói hệ thống. Thiếu Xcode Command Line Tools thì chạy `xcode-select --install`, thiếu cmake thì `brew install cmake`, rồi chạy lại.
 
-`npm run electron:dev` (`electron/dev.mjs`) chọn whisper theo thứ tự: `CU_NOT_WHISPER_BIN`/`CU_NOT_WHISPER_MODEL` bạn tự đặt, kết quả của `whisper:dev` (đặt hai biến này cho Electron), rồi `resources/whisper`. App vẫn tìm whisper như mục trên (`electron/whisper.ts`). `resources/whisper-dev` không được commit và không vào bản `.app` (`electron-builder.yml` chỉ chép `resources/whisper`).
+`npm run electron:dev` (`electron/dev.mjs`) chọn whisper theo thứ tự: `CU_NOT_WHISPER_BIN`/`CU_NOT_WHISPER_MODEL` bạn tự đặt, kết quả của `whisper:dev` (đặt hai biến này cho Electron), rồi `resources/whisper`. App vẫn tìm whisper và chọn cổng như mục trên (`electron/whisper.ts`): mặc định `127.0.0.1:17821`, cổng bận thì tự lấy cổng khác. `resources/whisper-dev` không được commit và không vào bản `.app` (`electron-builder.yml` chỉ chép `resources/whisper`).
 
 Kiểm lời thoại thật: `npx playwright test tests/e2e/electron/whisper-dev.spec.ts`. Spec đọc một câu tiếng Việt bằng `say -v Linh` ra file WAV, tải file lên bằng nút Tải file lên ở màn Ghi âm và chờ lời thoại từ whisper-server của `whisper:dev`. Máy chưa chạy `whisper:dev` hoặc không có giọng Linh thì spec tự bỏ qua.
 
