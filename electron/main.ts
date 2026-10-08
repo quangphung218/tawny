@@ -5,6 +5,7 @@ import {
   app, BrowserWindow, desktopCapturer, dialog, ipcMain, Menu, net, protocol, safeStorage, session, shell, systemPreferences,
   type MenuItemConstructorOptions,
 } from 'electron';
+import { connect, keyHint } from './ai-connect.js';
 import { listModels } from './cloud-models.js';
 import { killWhisperNow, startWhisper, stopWhisper, whisperEndpoint, whisperRunning } from './whisper.js';
 
@@ -145,9 +146,6 @@ function writeSecrets() {
   renameSync(tmp, file);
 }
 
-// Key không bao giờ quay lại renderer: chỉ trả 4 ký tự cuối để màn Model AI nhận ra key nào đang lưu.
-// Key quá ngắn thì không lộ ký tự nào.
-const keyHint = (key: string) => (key ? '••••' + (key.length >= 8 ? key.slice(-4) : '') : '');
 function storedKey(id: string) {
   const s = readSecrets();
   if (!s[id] || !safeStorage.isEncryptionAvailable()) return '';
@@ -177,22 +175,15 @@ function setupSecrets() {
     }
   });
 
-  // Kết nối nhà cung cấp đám mây: gọi API ở đây bằng key mới (nếu có) hoặc key đã lưu.
-  // Key mới chỉ được lưu khi kết nối thành công; thất bại thì giữ nguyên key cũ.
+  // Kết nối nhà cung cấp đám mây: gọi API ở đây, quy tắc lưu key nằm ở ai-connect.ts.
   ipcMain.handle('cu-not:ai-connect', async (e, provider: unknown, newKey?: unknown) => {
     if (!isAppUrl(e.senderFrame?.url || '')) throw new Error('Không được phép');
-    if (typeof provider !== 'string' || !provider) return { ok: false, kind: 'unsupported', hint: '' };
-    const fresh = typeof newKey === 'string' ? newKey.trim() : '';
-    const saved = storedKey(provider);
-    const key = fresh || saved;
-    if (!key) return { ok: false, kind: 'nokey', hint: '' };
-    const r = await listModels(provider, key, (url, init) => net.fetch(url, init));
-    if (!r.ok) return { ...r, hint: keyHint(saved) };
-    let stored = !fresh;
-    if (fresh && safeStorage.isEncryptionAvailable()) {
-      try { saveKey(provider, fresh); stored = true; } catch { /* không mã hoá được: báo stored=false, renderer tự giữ key */ }
-    }
-    return { ok: true, models: r.models, hint: keyHint(stored ? key : saved), stored };
+    return connect(provider, newKey, {
+      listModels: (id, key) => listModels(id, key, (url, init) => net.fetch(url, init)),
+      readKey: storedKey,
+      saveKey,
+      canEncrypt: () => safeStorage.isEncryptionAvailable(),
+    });
   });
 }
 
