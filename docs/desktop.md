@@ -35,7 +35,7 @@ Script cần Chromium của Playwright và `iconutil` (macOS), sinh ra `build/ic
 
 ## App làm gì khi khởi động
 
-- Tiến trình chính (`electron/whisper.ts`) chọn cổng trống trên `127.0.0.1` theo thứ tự: cổng lần trước (lưu ở `userData/whisper.json`), cổng `17821`, cổng trống bất kỳ. Phải bỏ cổng ưu tiên thì log ghi lý do và cổng đã chọn. Sau đó chạy `whisper-server -m <model> --host 127.0.0.1 --port <cổng>`.
+- Tiến trình chính (`electron/whisper.ts`) chọn cổng trống trên `127.0.0.1` theo thứ tự: cổng `17821`, cổng lần trước (lưu ở `userData/whisper.json`), cổng trống bất kỳ. `17821` trống lại thì lần mở sau quay về `17821`. Phải bỏ cổng ưu tiên thì log ghi lý do và cổng đã chọn. Mọi cổng đều bận thì log ghi rõ đã thử những cổng nào, app không chạy server. Sau đó chạy `whisper-server -m <model> --host 127.0.0.1 --port <cổng>`.
 - Có nhiều model trong `models/` thì dùng `ggml-large-v3-turbo-q5_0.bin` nếu có, không thì file `ggml-*.bin` đầu tiên theo tên.
 - Log của server: `~/Library/Application Support/Cú Nốt/logs/whisper-server.log`.
 - Server chết khi app đang chạy thì tự khởi động lại một lần trên cùng cổng. Thoát app (⌘Q) thì server bị tắt (SIGTERM, sau 2 giây là SIGKILL).
@@ -73,7 +73,7 @@ Mỗi lần gọi hết giờ sau 10 giây.
 
 - Key được mã hoá bằng Electron `safeStorage` (Keychain trên macOS) và lưu trong `userData`, không nằm trong `localStorage`.
 - Renderer gửi key sang tiến trình chính đúng một lần, lúc bấm Kết nối (`cu-not:ai-connect`). Tiến trình chính gọi API bằng `net.fetch`, rồi chỉ trả về danh sách model, loại lỗi và gợi ý `••••` + 4 ký tự cuối. Không có lệnh IPC nào trả key về renderer.
-- Ô API key luôn để trống; đã có key thì ô ghi "Đã lưu key ••••1234" và có nút Xoá key.
+- Ô API key luôn để trống; đã có key thì ô ghi "Đã lưu key ••••1234", dòng gợi ý dưới ô ghi "Đã lưu key kết thúc bằng 1234", ô không còn đánh dấu bắt buộc và có nút Xoá key.
 - Key mới chỉ được lưu khi kết nối thành công. Kết nối thất bại thì key cũ (nếu có) giữ nguyên.
 - Bỏ trống ô key rồi bấm Kết nối lại thì tiến trình chính dùng key đã lưu.
 - Máy không mã hoá được (`safeStorage` không dùng được) thì key được giữ trong cấu hình của app như bản web.
@@ -88,6 +88,7 @@ Mỗi lần gọi hết giờ sau 10 giây.
 | Mất mạng, hết giờ | Không tới được <tên>. Kiểm tra mạng rồi thử lại. | Kiểm tra mạng, proxy, VPN rồi bấm Kết nối lại. |
 | Máy chủ lỗi (HTTP khác, trả về không phải JSON) | Máy chủ <tên> đang lỗi (mã <mã HTTP>). | Thử lại sau. |
 | Chưa có key | Cần API key của <tên>. | Dán key rồi bấm Kết nối. |
+| Tiến trình chính không nhận lệnh kết nối (IPC bị từ chối, handler lỗi) | Chưa kết nối được <tên>. Thoát hẳn Cú Nốt (⌘Q) rồi mở lại. | Thoát hẳn app bằng ⌘Q rồi mở lại. |
 | Tài khoản không có model nào dùng được | Tài khoản <tên> chưa có model nào dùng được. | Kiểm tra quyền của key hoặc dự án trên trang nhà cung cấp. |
 
 Khi kết nối thất bại, nhãn khối chuyển "Lỗi", lỗi hiện ngay dưới ô key, ô Model khoá. Nhà cung cấp và model đang dùng không đổi.
