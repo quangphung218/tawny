@@ -67,24 +67,27 @@ function freePort() {
   });
 }
 
-/** Chạy thử whisper-server với model như app (electron/whisper.ts) tới khi nó báo listening, rồi tắt. */
+/** Chạy thử whisper-server với model như app (electron/whisper.ts) tới khi GET / trả lời, rồi tắt.
+    Không chờ dòng "listening": server in nó bằng printf ra stdout, qua pipe thì nằm trong bộ đệm tới khi thoát. */
 async function probe(bin, model) {
   const port = await freePort();
-  return new Promise(resolve => {
-    let log = ''; let done = false;
-    const proc = spawn(bin, ['-m', model, '--host', '127.0.0.1', '--port', String(port)], { cwd: path.dirname(bin), stdio: ['ignore', 'pipe', 'pipe'] });
-    const finish = () => {
-      if (done) return; done = true; clearTimeout(timer);
-      if (proc.exitCode === null && proc.signalCode === null) proc.kill('SIGTERM');
-      resolve({ listening: /listening/i.test(log), metal: metalInfo(log), log });
-    };
-    const onData = d => { log += d; if (/listening/i.test(log)) finish(); };
-    proc.stdout.on('data', onData);
-    proc.stderr.on('data', onData);
-    proc.on('error', err => { log += err.message; finish(); });
-    proc.on('exit', finish);
-    const timer = setTimeout(finish, PROBE_MS);
+  let log = ''; let exited = false;
+  const proc = spawn(bin, ['-m', model, '--host', '127.0.0.1', '--port', String(port)], { cwd: path.dirname(bin), stdio: ['ignore', 'pipe', 'pipe'] });
+  const onData = d => { log += d; };
+  proc.stdout.on('data', onData);
+  proc.stderr.on('data', onData);
+  const gone = new Promise(resolve => {
+    proc.on('error', err => { log += err.message; exited = true; resolve(); });
+    proc.on('exit', () => { exited = true; resolve(); });
   });
+  let listening = false;
+  for (const end = Date.now() + PROBE_MS; !exited && Date.now() < end;) {
+    try { listening = (await fetch(`http://127.0.0.1:${port}/`, { signal: AbortSignal.timeout(2000) })).ok; } catch { /* chưa mở cổng */ }
+    if (listening) break;
+    await new Promise(r => setTimeout(r, 300));
+  }
+  if (!exited) { proc.kill('SIGTERM'); await Promise.race([gone, new Promise(r => setTimeout(r, 3000))]); if (!exited) proc.kill('SIGKILL'); }
+  return { listening, metal: metalInfo(log), log };
 }
 
 function which(cmd) {
