@@ -3,6 +3,7 @@ import { isLocalLLM, llmLabel, sttLabel } from '../ai/providers';
 import { chatAnswer } from '../ai/sample';
 import { verMeta, versionData, versionsOf } from '../ai/versions';
 import { aiCfg, LLM_PROVIDERS } from '../config/ai';
+import { isDesktop } from '../config/platform';
 import { recCfg } from '../config/recording';
 import { announce } from '../core/announce';
 import { $, $$, esc, icon, IS_MAC, MOD_LABEL } from '../core/dom';
@@ -178,11 +179,12 @@ function audioStripHtml(n) {
   return '';
 }
 export function sidePaneHtml(n) { return `<div class="pane pane-side" id="side-pane">${ui.chatOpen ? chatPaneHtml(n) : transcriptPaneHtml(n)}</div>`; }
+export function audioMissingText() { return isDesktop() ? 'Không tìm thấy file ghi âm trên máy này.' : 'Không tìm thấy file ghi âm trong trình duyệt này (có thể đã bị xoá dữ liệu trang).'; }
 export async function fillAudio() {
   const el = $('#note-audio'); if (!el || el._filled) return; // đã gắn file (vẽ lại giữ node): không nạp lại, không gắn listener lần nữa
   el._filled = true;
   const url = await audioURL(el.dataset.audioId);
-  if (!url) { el.closest('.audio-strip').innerHTML = `${icon('alert', 'icon icon-sm')}<span class="small">Không tìm thấy file ghi âm trong trình duyệt này (có thể đã bị xoá dữ liệu trang).</span>`; return; }
+  if (!url) { el.closest('.audio-strip').innerHTML = `${icon('alert', 'icon icon-sm')}<span class="small">${audioMissingText()}</span>`; return; }
   el.src = url;
   el.addEventListener('timeupdate', () => {
     const lines = $$('#transcript-list .t-line[data-t]'); let cur = null;

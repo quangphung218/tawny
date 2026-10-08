@@ -3,6 +3,7 @@ import { enhance, enhancePair, enhanceReal } from '../ai/summary';
 import { openCompare, useVersion, versionsOf } from '../ai/versions';
 import { aiCfg, DEFAULT_PROMPT, LLM_PROVIDERS, STT_PROVIDERS } from '../config/ai';
 import { detectCfg } from '../config/detect';
+import { isDesktop } from '../config/platform';
 import { privCfg } from '../config/privacy';
 import { DEFAULT_CONSENT, recCfg } from '../config/recording';
 import { $, $$, esc, icon } from '../core/dom';
@@ -56,6 +57,9 @@ export function wipeAll() {
   localStorage.removeItem(STORE_KEY); localStorage.removeItem(PENDING_KEY);
   replaceState(migrate(blank())); save(); go('home'); render();
 }
+/* Bản desktop lưu file trong app, không có "trình duyệt" để nhắc tới */
+export function deleteAudioText(title: string) { return `File ghi âm của “${esc(title)}” sẽ bị xoá khỏi ${isDesktop() ? 'máy này' : 'trình duyệt'}. Lời thoại và ghi chú vẫn giữ nguyên. Không thể hoàn tác.`; }
+export function clearAudioAllText() { return `Toàn bộ file ghi âm ${isDesktop() ? 'trên máy này' : 'trong trình duyệt'} sẽ bị xoá. Lời thoại và ghi chú vẫn giữ nguyên. Không thể hoàn tác.`; }
 function focusHeroRec() { const b = $('.hero [data-action="new-rec"]'); if (b) b.focus(); }
 export function onClick(e) {
   const btn = e.target.closest('[data-action]'); if (!btn) return;
@@ -120,8 +124,8 @@ export function onClick(e) {
     case 'download-audio': closeModal(true); downloadAudio(n); break;
     case 'export-txt': download(slug(n.title) + '-loi-thoai.txt', transcriptTxt(n), 'text/plain'); toast('Đang tải lời thoại.'); break;
     case 'export-srt': download(slug(n.title) + '.srt', transcriptSrt(n), 'text/plain'); toast('Đang tải phụ đề.'); break;
-    case 'delete-audio': confirmModal({ title: 'Xoá file ghi âm?', text: `File ghi âm của “${esc(n.title)}” sẽ bị xoá khỏi trình duyệt. Lời thoại và ghi chú vẫn giữ nguyên. Không thể hoàn tác.`, okLabel: 'Xoá file', danger: true, onOk() { dropAudio(n); save(); render(); toast('Đã xoá file ghi âm.', 'info'); } }); break;
-    case 'clear-audio-all': confirmModal({ title: 'Xoá mọi file ghi âm?', text: 'Toàn bộ file ghi âm trong trình duyệt sẽ bị xoá. Lời thoại và ghi chú vẫn giữ nguyên. Không thể hoàn tác.', okLabel: 'Xoá hết', danger: true, onOk() { state.notes.forEach(dropAudio); AudioDB.clear().catch(() => {}); save(); render(); toast('Đã xoá mọi file ghi âm.', 'info'); } }); break;
+    case 'delete-audio': confirmModal({ title: 'Xoá file ghi âm?', text: deleteAudioText(n.title), okLabel: 'Xoá file', danger: true, onOk() { dropAudio(n); save(); render(); toast('Đã xoá file ghi âm.', 'info'); } }); break;
+    case 'clear-audio-all': confirmModal({ title: 'Xoá mọi file ghi âm?', text: clearAudioAllText(), okLabel: 'Xoá hết', danger: true, onOk() { state.notes.forEach(dropAudio); AudioDB.clear().catch(() => {}); save(); render(); toast('Đã xoá mọi file ghi âm.', 'info'); } }); break;
     case 'ai-provider': { const slot = btn.dataset.slot; const pid = btn.dataset.value; const pv = provList(slot).find(x => x.id === pid); const pick = () => { ui.aiDraft = { ...(ui.aiDraft || {}), [slot]: pid === provOf(slot).id ? null : pid }; render(); const f = $(`[data-action="ai-provider"][data-slot="${slot}"][data-value="${pid}"]`); if (f) f.focus(); };
       if (privCfg().localOnly && pv.flow === 'cloud') { confirmModal({ title: 'Tắt chế độ Chỉ trên máy?', text: `${esc(pv.name)} gửi lời thoại và ghi chú tới máy chủ của họ. Muốn cấu hình thì cần tắt Chỉ trên máy. Trong bản này ${esc(pv.name)} vẫn là mô phỏng.`, okLabel: 'Tắt và chọn', onOk() { privCfg().localOnly = false; save(); pick(); } }); break; }
       pick(); break; }
