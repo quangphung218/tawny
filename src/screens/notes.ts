@@ -1,5 +1,5 @@
 import { esc, icon } from '../core/dom';
-import { state, ui } from '../core/state';
+import { rec, state, ui } from '../core/state';
 import { dateGroup, personName, sortedNotes } from '../data/query';
 import { FOLDERS } from '../data/sample';
 import { mascot, noteRow } from '../shell/widgets';
@@ -20,7 +20,7 @@ export function renderNotes() {
   const folderBtn = (id, name, color) => `<button class="folder-item ${ui.notesFolder === id ? 'is-active' : ''}" data-action="notes-folder" data-value="${id}" aria-pressed="${ui.notesFolder === id}">${color ? `<span class="dot" style="background:${color}"></span>` : icon('notes', 'icon icon-sm')}<span class="od-fill od-truncate">${esc(name)}</span><span class="small muted">${id === 'all' ? state.notes.length : state.notes.filter(n => n.folder === id).length}</span></button>`;
   return `<section class="screen" aria-labelledby="notes-title">
     <div class="screen-head"><div class="od-stack"><span class="eyebrow">${state.notes.length} ghi chú</span><h1 id="notes-title">Ghi chú</h1></div><a class="btn btn-primary" href="#/new">${icon('plus')}Ghi chú mới</a></div>
-    <div class="notes-layout">
+    ${!state.notes.length ? notesEmpty() : `<div class="notes-layout">
       <nav class="od-stack folder-nav" aria-label="Thư mục" style="--od-gap:4px"><span class="side-label">Thư mục</span>${folderBtn('all', 'Tất cả', null)}${FOLDERS.map(f => folderBtn(f.id, f.name, f.color)).join('')}</nav>
       <div>
         <div class="search"><label class="sr-only" for="notes-search">Tìm ghi chú</label>${icon('search')}<input class="input" id="notes-search" type="search" placeholder="Tìm theo tiêu đề, nội dung, người tham dự…" value="${esc(ui.searchQuery)}" data-action="notes-search"></div>
@@ -28,6 +28,10 @@ export function renderNotes() {
         ${groups.length ? groups.map(g => `<h2 class="group-label">${g.label}</h2><div class="list stagger">${g.items.map(noteRow).join('')}</div>`).join('')
           : `<div class="empty">${mascot('sleep')}<h3>Không tìm thấy ghi chú nào</h3><p>${q ? `Không có ghi chú nào khớp với “${esc(ui.searchQuery)}”.` : 'Bộ lọc hiện tại không có ghi chú nào.'} Thử từ khoá khác hoặc xoá bộ lọc.</p><button class="btn" data-action="notes-clear">${icon('x')}Xoá bộ lọc</button></div>`}
       </div>
-    </div>
+    </div>`}
   </section>`;
+}
+/* Kho trống: không có gì để tìm hay lọc nên ẩn ô tìm, chip và thư mục, mời tạo ghi chú đầu tiên. */
+function notesEmpty() {
+  return `<div class="empty">${mascot('idle')}<h3>Chưa có ghi chú nào</h3><p>Mỗi cuộc họp bạn ghi âm hoặc gõ ghi chú sẽ được lưu ở đây, nhóm theo ngày.</p><div class="od-cluster" style="--od-gap:8px;justify-content:center"><a class="btn" href="#/new">${icon('plus')}Ghi chú mới</a><button class="btn" data-action="new-rec" ${rec.active ? 'aria-disabled="true" title="Đang ghi một cuộc họp khác"' : ''}>${icon('mic')}Ghi âm ngay</button></div></div>`;
 }
