@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import { fakeServers, pickFakeModel } from './ai/helpers';
 
 // Khung Hỏi đáp của màn ghi chú không được giãn rộng hơn cột chứa nó: trước đây hàng câu hỏi gợi ý không xuống dòng
 // ép cột ngầm của .chat-panel (và .editor/.editor-grid ở khổ hẹp) rộng theo tổng chiều dài chip, đẩy nút Gửi ra ngoài màn.
@@ -11,7 +12,9 @@ const LONG_SUGGESTIONS = [
 ];
 const VIEWPORTS = [{ width: 1280, height: 800 }, { width: 1100, height: 800 }, { width: 390, height: 844 }];
 
+/** Model tóm tắt chọn sẵn là Ollama giả (page.route) để gửi câu hỏi được mà không gọi mạng thật. */
 async function openNote(page: Page, noteId: string) {
+  await fakeServers(page);
   await page.goto('/#/home');
   await page.waitForFunction(k => !!localStorage.getItem(k), STORE_KEY);
   await page.evaluate(k => {
@@ -19,6 +22,7 @@ async function openNote(page: Page, noteId: string) {
     s.settings.onboarded = true;
     localStorage.setItem(k, JSON.stringify(s));
   }, STORE_KEY);
+  await pickFakeModel(page);
   await page.goto(`/#/note/${noteId}`);
   await page.reload();
   await expect(page.locator('#note-title-input')).toBeVisible();
@@ -40,8 +44,12 @@ async function expectNoHorizontalScroll(page: Page) {
 
 const RAIL_FADE = 28;
 
-async function expectWithin(page: Page, inner: string, outer: string) {
-  const [a, b] = await Promise.all([page.locator(inner).boundingBox(), page.locator(outer).boundingBox()]);
+/** content: đo khung nội dung (bỏ padding) của `inner` thay cho khung viền. */
+async function expectWithin(page: Page, inner: string, outer: string, { content = false } = {}) {
+  const innerBox = content
+    ? page.locator(inner).evaluate(el => { const r = el.getBoundingClientRect(); const cs = getComputedStyle(el); const l = parseFloat(cs.paddingLeft); return { x: r.x + l, width: r.width - l - parseFloat(cs.paddingRight) }; })
+    : page.locator(inner).boundingBox();
+  const [a, b] = await Promise.all([innerBox, page.locator(outer).boundingBox()]);
   expect(a!.x, `${inner} lấn trái ${outer}`).toBeGreaterThanOrEqual(b!.x - 0.5);
   expect(a!.x + a!.width, `${inner} lấn phải ${outer}`).toBeLessThanOrEqual(b!.x + b!.width + 0.5);
 }
@@ -66,10 +74,19 @@ for (const scheme of ['light', 'dark'] as const) {
 
       await expectNoHorizontalScroll(page);
       await expectWithin(page, '.chat-panel', '#side-pane .pane-body');
-      await expectWithin(page, '.suggest-rail', '.chat-panel');
+      // states.css (T96) đệm hàng gợi ý thêm --ring-reach mỗi bên và kéo lề âm đúng bằng phần đó để vòng focus của chip
+      // sát mép không bị cắt: khung viền của hàng cố ý lấn ra ngoài khung, còn khung nội dung (chỗ chip nằm) phải ở trong.
+      await expectWithin(page, '.suggest-rail', '.chat-panel', { content: true });
       await expectWithin(page, '.chat-form', '.chat-panel');
-      const panelW = await page.locator('.chat-panel').evaluate(el => [el.scrollWidth, el.clientWidth]);
-      expect(panelW[0], '.chat-panel có nội dung tràn ngang').toBeLessThanOrEqual(panelW[1]);
+      // Phần đệm đó lấn qua mép phải khung (--ring-reach 5px, lề phải gốc 4px) nên scrollWidth có thể hơn 1px.
+      // Chỉ chấp nhận phần lấn nằm trọn trong phần đệm trống của hàng gợi ý, không phải chip hay nội dung khác.
+      const panelW = await page.locator('.chat-panel').evaluate(el => {
+        const rail = el.querySelector('.suggest-rail')!;
+        const over = Math.max(0, Math.ceil(rail.getBoundingClientRect().right - el.getBoundingClientRect().right));
+        return { scroll: el.scrollWidth, client: el.clientWidth, over, pad: parseFloat(getComputedStyle(rail).paddingRight) };
+      });
+      expect(panelW.over, 'hàng gợi ý lấn mép phải quá phần đệm cho vòng focus').toBeLessThanOrEqual(panelW.pad);
+      expect(panelW.scroll, '.chat-panel có nội dung tràn ngang').toBeLessThanOrEqual(panelW.client + panelW.over);
 
       // Chip dài bị cắt bằng dấu … trong hàng, không đẩy hàng giãn ra.
       const longChip = page.locator('.suggest-rail > .chip').last();
