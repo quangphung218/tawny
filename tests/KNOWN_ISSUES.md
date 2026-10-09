@@ -15,6 +15,17 @@ Test Playwright trong `tests/e2e/ai/` đánh dấu `test.fixme`.
 - Prototype (`docs/spec/index.html`) cũng không có chữ "Tạo bởi": CSV và prototype lệch nhau, cần chốt bên nào đúng. Nếu giữ như prototype thì sửa CSV và bỏ test này.
 - **Cần anh quyết**: thêm chữ "Tạo bởi" là đổi chữ trên giao diện so với prototype (test:parity), nên chưa sửa.
 
+## Lỗi tìm được khi rà E2E (T104)
+
+Test trong `tests/e2e/audit/` đánh dấu `test.fail`. Bước tái hiện, mức nghiêm trọng và đề xuất sửa ở `docs/e2e-gap-audit.md`.
+
+- NOTES-390: màn Ghi chú cuộn ngang dưới 768px (`app-shell.spec.ts`).
+- ST-01: Cài đặt › Tên hiển thị trống, lần bấm "Lưu tên" đầu bị mất (`app-shell.spec.ts`).
+- AI-14: ở 1100px nhãn "Trên máy hoặc Google" tràn khỏi thẻ Trình duyệt (`ai-onboarding.spec.ts`).
+- TT-01: ⌘/Ctrl+Enter trên ghi chú trống không báo gì (`summary-chat.spec.ts`).
+- TT-14-B: mốc thời gian sớm hơn dòng lời thoại đầu tiên thì bấm không có phản ứng (`summary-chat.spec.ts`).
+- **Cần anh quyết** (CSV lệch prototype): SS-01 nút "Thử model khác" luôn hiện (`summary-chat.spec.ts`); PH-19 bảng ⌘K ẩn lệnh chạy thử khi đang ghi (`detect.spec.ts`).
+
 ## Mục nghi là lỗi trong docs/NOTES-refactor.md
 
 Đã sửa: 1 (thời lượng cộng dồn khi ghi đè), 4 (mất dòng cuối của stream), 8 (phím C trên màn hẹp), 12 (hẹn giờ phím G). Mục 5 đã xong ở w5 (đồng hồ thật). Các mục 6, 9, 10, 11, 13 là code thừa hoặc tài liệu, không đổi hành vi nên chưa đụng. Còn lại, chưa có test đánh dấu:

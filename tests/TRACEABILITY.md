@@ -1,5 +1,7 @@
 # Truy vết ca kiểm thử
 
+Bảng đầy đủ cho cả 118 ca (kể cả ca do `tests/e2e/audit/` thêm ở T104) và danh sách lỗi kèm test tái hiện: `docs/e2e-gap-audit.md`.
+
 Mã ca lấy từ `docs/spec/ca-kiem-thu.csv` (chi tiết ở `docs/spec/ban-giao-dev.md` mục 10). Cột "Còn thủ công" ghi phần mà test tự động chỉ giả lập được, cần kiểm lại bằng tay trên máy thật trước khi phát hành.
 
 ## P1 · Ghi âm (GA) và Tự phát hiện (PH)

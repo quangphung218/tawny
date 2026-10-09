@@ -1,0 +1,261 @@
+import { expect, test, type Page } from '@playwright/test';
+import { DONE_ID, openNote } from '../ai/helpers';
+import {
+  BASE_SETTINGS, FAKE_MEDIA_ARGS, LLM_READY, OLLAMA_URL, mockOllama, mockWhisper, noteOf, openApp, passPrecheck, recordFor, recordFromHome, waitRecording,
+} from '../recording/helpers';
+import { NET_ABORT, expectLayoutSane, watchConsole } from './guard';
+
+// T104 · Ghi âm (docs/spec/ca-kiem-thu.csv GA-02…GA-35) còn thiếu E2E. Micro giả của Chromium, whisper.cpp và Ollama giả bằng page.route.
+test.use({ permissions: ['microphone'], launchOptions: { args: FAKE_MEDIA_ARGS } });
+
+const modal = (page: Page) => page.locator('#modal-root .modal');
+const toastWith = (page: Page, t: string | RegExp) => page.locator('#toast-root .toast', { hasText: t });
+const procBar = (page: Page) => page.locator('#recbar-root .recbar.is-proc');
+const WHISPER_STT = { stt: { provider: 'local-stt', model: '', endpoint: 'http://127.0.0.1:17821' } };
+
+/** Trả lỗi `name` cho mọi lần getUserMedia (micro không có, bị giữ…) */
+async function failMic(page: Page, name: string) {
+  await page.evaluate(n => { navigator.mediaDevices.getUserMedia = async () => { (window as any).__gum.calls++; throw new DOMException('fake', n); }; }, name);
+}
+
+for (const [id, err, title] of [['GA-06', 'NotFoundError', 'Không tìm thấy micro'], ['GA-07', 'NotReadableError', 'Micro đang được app khác dùng']] as const) {
+  test(`${id} ${err}: hộp lỗi "${title}" có Thử lại và Dùng lời thoại mẫu`, async ({ page }) => {
+    await openApp(page, { settings: BASE_SETTINGS });
+    await failMic(page, err);
+    await page.locator('[data-action="new-rec"]').first().click();
+    await expect(modal(page).locator('#modal-title')).toHaveText(title);
+    await expect(modal(page).locator('[data-action="rec-retry"]')).toBeVisible();
+    await expect(modal(page).locator('[data-action="rec-sample"]')).toBeVisible();
+    await expect(page.locator('[data-action="rec-stop"]')).toHaveCount(0);
+  });
+}
+
+test('GA-16 đếm ngược → Huỷ (nút và Esc): không ghi, micro tắt, thông báo "Đã huỷ ghi âm"', async ({ page }) => {
+  const errs = watchConsole(page);
+  // 'flow': lần ghi sau (không qua hộp kiểm tra) đo mức micro theo Date.now, đồng hồ đứng yên thì chờ mãi
+  await openApp(page, { clock: 'flow', settings: BASE_SETTINGS });
+  await page.locator('[data-action="new-rec"]').first().click();
+  await passPrecheck(page);
+  const cd = page.locator('.countdown');
+  await expect(cd).toBeVisible();
+  await cd.locator('button', { hasText: 'Huỷ' }).click();
+  await expect(cd).toHaveCount(0);
+  await expect(toastWith(page, 'Đã huỷ ghi âm.')).toBeVisible();
+  await expect(page.locator('[data-action="rec-stop"]')).toHaveCount(0);
+  const live = () => page.evaluate(() => (window as any).__streams.flatMap((s: MediaStream) => s.getAudioTracks()).filter((t: MediaStreamTrack) => t.readyState === 'live').length);
+  expect(await live()).toBe(0);
+
+  // Lần sau (không còn hộp kiểm tra) huỷ bằng Esc
+  await page.locator('[data-action="rec-start"]').first().click();
+  await expect(cd).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(cd).toHaveCount(0);
+  await expect(page.locator('[data-action="rec-stop"]')).toHaveCount(0);
+  await expect.poll(live).toBe(0);
+  await expectLayoutSane(page, errs);
+});
+
+test('GA-18 tắt đếm ngược: bấm Ghi âm thì bắt đầu ghi ngay, không có màn đếm', async ({ page }) => {
+  await openApp(page, { settings: { ...BASE_SETTINGS, recording: { countdown: false } } });
+  await page.evaluate(() => { const w = window as any; w.__cd = 0; new MutationObserver(() => { if (document.querySelector('.countdown')) w.__cd++; }).observe(document.body, { childList: true }); });
+  await page.locator('[data-action="new-rec"]').first().click();
+  await passPrecheck(page);
+  await expect(page.locator('[data-action="rec-stop"]').first()).toBeVisible({ timeout: 3_000 });
+  expect(await page.evaluate(() => (window as any).__cd)).toBe(0);
+});
+
+test('GA-19 phím R, N, ? trong lúc đếm ngược: không làm gì ngoài đếm ngược', async ({ page }) => {
+  await openApp(page, { settings: BASE_SETTINGS });
+  await page.locator('[data-action="new-rec"]').first().click();
+  await passPrecheck(page);
+  await expect(page.locator('.countdown')).toBeVisible();
+  const hash = () => page.evaluate(() => location.hash.split('?')[0]);
+  const before = await hash();
+  for (const k of ['r', 'n', 'Shift+?']) await page.keyboard.press(k);
+  await expect(page.locator('#modal-root')).toBeEmpty();
+  expect(await hash()).toBe(before);
+  await waitRecording(page);
+  expect(await hash()).toBe(before);
+});
+
+test.describe('đồng hồ giả chạy nhanh', () => {
+  // Mức âm đọc từ AnalyserNode: ép im lặng để giả lập "không ai nói" (micro giả của Chromium phát tiếng bíp đều)
+  test.beforeEach(async ({ page }) => {
+    await page.addInitScript(() => {
+      const orig = AnalyserNode.prototype.getByteTimeDomainData;
+      AnalyserNode.prototype.getByteTimeDomainData = function (this: AnalyserNode, b: Uint8Array) { if ((window as any).__silent) { b.fill(128); return; } return orig.call(this, b); } as any;
+    });
+  });
+
+  test('GA-21 im lặng quá 5 phút: hỏi có dừng không, 30 giây không trả lời thì tự dừng và lưu', async ({ page }) => {
+    test.setTimeout(120_000);
+    await openApp(page, { clock: 'flow', settings: { ...BASE_SETTINGS, autoEnhance: false, recording: { silenceMin: 5 } } });
+    const id = await recordFromHome(page);
+    await page.evaluate(() => { (window as any).__silent = true; });
+    await page.clock.fastForward('05:05');
+    await expect(modal(page).locator('#modal-title')).toHaveText('Không nghe thấy tiếng nói');
+    // fastForward chỉ chạy mỗi hẹn giờ một lần; đếm 30 giây là setInterval nên phải runFor
+    await page.clock.runFor(31_000);
+    await expect(toastWith(page, 'Mình đã tự dừng vì không còn tiếng nói.')).toBeVisible();
+    await expect(page.locator('[data-action="rec-stop"]')).toHaveCount(0);
+    await expect.poll(async () => !!(await noteOf(page, id)).audio).toBe(true);
+  });
+
+});
+
+// Chạy đủ 3.600 nhịp đồng hồ giả (clock.runFor 1 giờ) mất hơn 3 phút vì vòng vẽ mức âm chạy theo requestAnimationFrame giả.
+// Giới hạn đặt 0,05 phút (3 giây) qua dữ liệu đã lưu để kiểm cơ chế dừng và lưu; mốc 1 giờ thật còn thủ công.
+test('GA-22 đủ giới hạn mỗi lần ghi: tự dừng và lưu đúng ở mốc giới hạn', async ({ page }) => {
+  await openApp(page, { settings: { ...BASE_SETTINGS, autoEnhance: false, recording: { maxMin: 0.05, silenceMin: 0 } } });
+  const id = await recordFromHome(page);
+  await expect(toastWith(page, /^Đã ghi đủ .+ giờ theo giới hạn trong Cài đặt\. Mình dừng và lưu file\./)).toBeVisible({ timeout: 10_000 });
+  await expect(page.locator('[data-action="rec-stop"]')).toHaveCount(0);
+  await expect.poll(async () => (await noteOf(page, id)).audio?.duration).toBe(3);
+});
+
+test('GA-24 đóng tab khi đang ghi: trình duyệt hỏi xác nhận trước khi rời trang', async ({ page }) => {
+  await openApp(page, { settings: BASE_SETTINGS });
+  await recordFromHome(page);
+  const dialog = page.waitForEvent('dialog');
+  await page.close({ runBeforeUnload: true });
+  const d = await dialog;
+  expect(d.type()).toBe('beforeunload');
+  await d.dismiss();
+});
+
+test('GA-25 cắm micro mới khi đang ghi: ghi tiếp bằng micro cũ, báo micro mới dùng từ lần ghi sau', async ({ page }) => {
+  await openApp(page, { settings: BASE_SETTINGS });
+  await recordFromHome(page);
+  await recordFor(page, 1);
+  await page.evaluate(() => (window as any).__plug({ id: 'usb-2', label: 'Tai nghe USB' }));
+  await expect(toastWith(page, 'Đã nhận “Tai nghe USB”. Micro này dùng từ lần ghi sau.')).toBeVisible();
+  await expect(page.locator('[data-action="rec-stop"]').first()).toBeVisible();
+  await recordFor(page, 3);
+  expect(await page.evaluate(() => (window as any).__streams.flatMap((s: MediaStream) => s.getAudioTracks()).filter((t: MediaStreamTrack) => t.readyState === 'live').length)).toBeGreaterThan(0);
+});
+
+test('GA-28 Huỷ trên thanh xử lý: thanh biến mất, báo đã huỷ, ghi chú giữ trạng thái trước đó', async ({ page }) => {
+  const errs = watchConsole(page);
+  await mockWhisper(page, 8000);
+  const ollama = await mockOllama(page);
+  await openApp(page, { settings: { ...BASE_SETTINGS, ai: { ...LLM_READY.ai, ...WHISPER_STT } } });
+  const id = await recordFromHome(page);
+  await recordFor(page, 2);
+  await page.locator('[data-action="rec-stop"]').first().click();
+  await expect(procBar(page)).toContainText('Đang tạo lời thoại');
+  await procBar(page).locator('[data-action="proc-cancel"]').click();
+  await expect(procBar(page)).toHaveCount(0);
+  await expect(toastWith(page, 'Đã huỷ tạo lời thoại.')).toBeVisible();
+  const n = await noteOf(page, id);
+  expect(n.tsource).toBe('whisper-pending');
+  expect(n.transcript).toEqual([]);
+  expect(n.audio).toBeTruthy();
+  expect(n.enhanced).toBeNull();
+  expect(ollama).toEqual([]);
+  await expectLayoutSane(page, errs);
+});
+
+test('GA-29 rời màn khi đang xử lý: thanh vẫn hiện kèm Mở ghi chú; xong chỉ báo, không tự chuyển màn', async ({ page }) => {
+  const errs = watchConsole(page);
+  await mockWhisper(page, 2500);
+  await mockOllama(page, 1500);
+  await openApp(page, { settings: { ...BASE_SETTINGS, ai: { ...LLM_READY.ai, ...WHISPER_STT } } });
+  const id = await recordFromHome(page);
+  await recordFor(page, 2);
+  await page.locator('[data-action="rec-stop"]').first().click();
+  await expect(procBar(page)).toBeVisible();
+  await page.locator('#sidebar .nav-item[href="#/home"]').click();
+  await expect(page).toHaveURL(/#\/home$/);
+  await expect(procBar(page)).toBeVisible();
+  await expect(procBar(page).locator(`a[href="#/note/${id}"]`)).toContainText('Mở ghi chú');
+  await expectLayoutSane(page);
+  await expect(toastWith(page, 'đã tóm tắt xong')).toBeVisible({ timeout: 15_000 });
+  await expect(procBar(page)).toHaveCount(0);
+  await expect(page).toHaveURL(/#\/home$/);
+  expect((await noteOf(page, id)).enhanced).toBeTruthy();
+  await expectLayoutSane(page, errs);
+});
+
+test('GA-30 whisper.cpp lỗi: thanh xử lý biến mất, hộp lỗi 3 bước kiểm tra kèm Thử lại', async ({ page }) => {
+  const errs = watchConsole(page, [NET_ABORT]);
+  await page.route('http://127.0.0.1:17821/**', r => r.abort('connectionrefused'));
+  await openApp(page, { settings: { ...BASE_SETTINGS, ai: { ...LLM_READY.ai, ...WHISPER_STT } } });
+  await recordFromHome(page);
+  await recordFor(page, 2);
+  await page.locator('[data-action="rec-stop"]').first().click();
+  await expect(modal(page).locator('#modal-title')).toHaveText('Không kết nối được whisper.cpp', { timeout: 10_000 });
+  await expect(procBar(page)).toHaveCount(0);
+  await expect(modal(page).locator('.w-help > li')).toHaveCount(3);
+  await expect(modal(page).locator('[data-action="whisper-run"]')).toContainText('Thử lại');
+  await expectLayoutSane(page, errs);
+});
+
+test('GA-31 model tóm tắt lỗi: hộp lỗi kèm Thử lại, bản tóm tắt cũ giữ nguyên', async ({ page }) => {
+  const errs = watchConsole(page, [NET_ABORT]);
+  await mockWhisper(page, 500);
+  await page.route(OLLAMA_URL + '/**', r => r.abort('connectionrefused'));
+  await openApp(page, { settings: { ...BASE_SETTINGS, ai: { ...LLM_READY.ai, ...WHISPER_STT } } });
+  await openNote(page, DONE_ID);
+  const before = (await noteOf(page, DONE_ID)).enhanced;
+  await page.locator('.toolbar [data-action="rec-start"]').click();
+  await expect(modal(page).locator('#modal-title')).toHaveText('Ghi âm mới?');
+  await modal(page).locator('[data-action="confirm-ok"]').click();
+  await passPrecheck(page);
+  await waitRecording(page);
+  await recordFor(page, 2);
+  await page.locator('[data-action="rec-stop"]').first().click();
+  await expect(modal(page).locator('#modal-title')).toHaveText('Chưa tóm tắt được', { timeout: 15_000 });
+  await expect(modal(page).locator('[data-action="ver-redo-run"]')).toContainText('Thử lại');
+  const n = await noteOf(page, DONE_ID);
+  expect(n.enhanced).toEqual(before);
+  expect((n.versions || []).length).toBeLessThanOrEqual(1);
+  await expectLayoutSane(page, errs);
+});
+
+test('GA-33 tắt tự xử lý → Lưu và tóm tắt: mở hộp tóm tắt, xong mở tab Bản tóm tắt', async ({ page }) => {
+  await mockOllama(page, 800);
+  await openApp(page, { settings: { ...BASE_SETTINGS, ...LLM_READY, autoEnhance: false } });
+  const id = await recordFromHome(page);
+  await expect(page.locator('#transcript-list .t-line').first()).toBeVisible({ timeout: 10_000 });
+  await page.locator('[data-action="rec-stop"]').first().click();
+  await expect(modal(page).locator('#modal-title')).toHaveText('Xem lại bản ghi');
+  await modal(page).locator('[data-action="review-save"][data-then="enhance"]').click();
+  await expect(modal(page).locator('#modal-title')).toHaveText('Đang tóm tắt cuộc họp');
+  await expect(page.locator('[data-action="note-tab"][data-value="enhanced"]')).toHaveAttribute('aria-selected', 'true', { timeout: 15_000 });
+  expect((await noteOf(page, id)).enhanced).toBeTruthy();
+});
+
+test('GA-34 Chỉ giữ lời thoại (whisper.cpp): file chỉ bị xoá sau khi tạo lời thoại xong', async ({ page }) => {
+  await mockWhisper(page, 2500);
+  await openApp(page, { settings: { ...BASE_SETTINGS, autoEnhance: false, ai: { ...LLM_READY.ai, ...WHISPER_STT } } });
+  const id = await recordFromHome(page);
+  await recordFor(page, 2);
+  await page.locator('[data-action="rec-stop"]').first().click();
+  await expect(modal(page).locator('#modal-title')).toHaveText('Xem lại bản ghi');
+  await modal(page).locator('.src-card', { hasText: 'Chỉ giữ lời thoại' }).click();
+  await modal(page).locator('[data-action="review-save"][data-then="none"]').click();
+  await expect(modal(page).locator('#modal-title')).toHaveText('Đang tạo lời thoại');
+  // Đang tạo lời thoại: file vẫn còn
+  expect((await noteOf(page, id)).audio).toBeTruthy();
+  await expect(toastWith(page, /Đã tạo \d+ đoạn lời thoại bằng whisper\.cpp/)).toBeVisible({ timeout: 15_000 });
+  const n = await noteOf(page, id);
+  expect(n.transcript.length).toBeGreaterThan(0);
+  expect(n.audio).toBeFalsy();
+});
+
+test('GA-35 Đặt tên người nói sau (menu ⋯): mở hộp Xem lại của bản ghi đó, lưu được tên mới', async ({ page }) => {
+  await mockOllama(page, 300);
+  await openApp(page, { settings: { ...BASE_SETTINGS, ...LLM_READY } });
+  const id = await recordFromHome(page);
+  await expect(page.locator('#transcript-list .t-line').first()).toBeVisible({ timeout: 10_000 });
+  await page.locator('[data-action="rec-stop"]').first().click();
+  await expect(page.locator('[data-action="note-tab"][data-value="enhanced"]')).toHaveAttribute('aria-selected', 'true', { timeout: 15_000 });
+
+  await page.locator(`.toolbar [data-action="open-note-menu"]`).click();
+  await modal(page).locator('[data-action="open-review"]').click();
+  await expect(modal(page).locator('#modal-title')).toHaveText('Xem lại bản ghi');
+  await modal(page).locator('#spk-me').fill('Chị Hoa');
+  await modal(page).locator('[data-action="review-save"][data-then="none"]').click();
+  await expect(page.locator('#modal-root')).toBeEmpty();
+  expect((await noteOf(page, id)).speakers).toEqual({ me: 'Chị Hoa' });
+});

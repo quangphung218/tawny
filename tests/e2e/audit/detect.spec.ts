@@ -1,0 +1,231 @@
+import { expect, test, type Page } from '@playwright/test';
+import { seedNotes } from '../ai/helpers';
+import {
+  BASE_SETTINGS, CAL_ID, CAL_ON, CAL_TITLE, FAKE_MEDIA_ARGS, LLM_READY, mockOllama, openApp, passPrecheck, recordFromHome, seedCalendarMeeting, settingsOf, waitRecording,
+} from '../recording/helpers';
+import { expectLayoutSane, watchConsole } from './guard';
+
+// T104 · Tự phát hiện (docs/spec/ca-kiem-thu.csv PH-04…PH-25) còn thiếu E2E. Giờ đóng băng 13:45, cuộc họp của người dùng lúc 14:00.
+test.use({ permissions: ['microphone'], launchOptions: { args: FAKE_MEDIA_ARGS } });
+
+const root = (page: Page) => page.locator('#detect-root');
+const card = (page: Page) => page.locator('#detect-root .detect-card');
+const toastWith = (page: Page, t: string | RegExp) => page.locator('#toast-root .toast', { hasText: t });
+const SCREENS = ['#/notes', '#/tasks', '#/recordings', '#/settings', '#/home'];
+
+async function walkScreens(page: Page) {
+  for (const hash of SCREENS) {
+    await page.locator(`#sidebar .nav-item[href="${hash}"]`).click();
+    await expect(page).toHaveURL(new RegExp(hash + '$'));
+    await expect(root(page)).toBeEmpty();
+  }
+}
+async function openCalendarCard(page: Page, settings: Record<string, any> = {}) {
+  await openApp(page, { settings: { ...BASE_SETTINGS, ...CAL_ON, ...settings } });
+  await seedCalendarMeeting(page);
+}
+/** Cài đặt › Tự phát hiện › Chạy thử với app đang chọn (mặc định Zoom) */
+async function simApp(page: Page) {
+  if (!/#\/settings/.test(page.url())) await page.goto('/#/settings#detect');
+  await page.locator('[data-action="detect-sim"]').click();
+}
+
+test('PH-04 ngoài khoảng nhắc (Nhắc trước 5 phút, họp còn 15 phút): không có thẻ ở màn nào', async ({ page }) => {
+  await openCalendarCard(page, { detect: { lead: 5 } });
+  await expect(root(page)).toBeEmpty();
+  await walkScreens(page);
+});
+
+test('PH-06 thẻ lịch → Mở ghi chú: thẻ đóng, mở ghi chú chưa ghi; sang màn khác thẻ không hiện lại', async ({ page }) => {
+  const errs = watchConsole(page);
+  await openCalendarCard(page);
+  await card(page).locator('[data-action="detect-open"]').click();
+  await expect(root(page)).toBeEmpty();
+  await expect(page).toHaveURL(new RegExp(`#/note/${CAL_ID}$`));
+  await expect(page.locator('#note-title-input')).toHaveValue(CAL_TITLE);
+  await expect(page.locator('#modal-root')).toBeEmpty();
+  await expect(page.locator('[data-action="rec-stop"]')).toHaveCount(0);
+  await expectLayoutSane(page, errs);
+  await walkScreens(page);
+});
+
+test('PH-08 tải lại sau khi Bỏ qua: thẻ không hiện lại; Cài đặt › Tự phát hiện có hàng "Đã bỏ qua hôm nay: 1 cuộc họp trong lịch"', async ({ page }) => {
+  await openCalendarCard(page);
+  await card(page).locator('[data-action="detect-dismiss"]').click();
+  await page.reload();
+  await expect(page.locator('#view h1').first()).toBeVisible();
+  await expect(root(page)).toBeEmpty();
+  await page.goto('/#/settings#detect');
+  const row = page.locator('#s-detect .settings-row', { hasText: 'Đã bỏ qua hôm nay' });
+  await expect(row).toContainText('1 cuộc họp trong lịch');
+  await expect(row.locator('[data-action="detect-undismiss"]')).toHaveText('Nhắc lại');
+});
+
+test('PH-09 Esc trên thẻ: focus ngoài thẻ thì Esc không đóng; focus trong thẻ thì đóng và focus về vùng nội dung', async ({ page }) => {
+  await openCalendarCard(page);
+  await expect(card(page)).toBeVisible();
+  await page.locator('#view h1').first().click();
+  await page.keyboard.press('Escape');
+  await expect(card(page)).toBeVisible();
+
+  await card(page).locator('[data-action="detect-dismiss"]').focus();
+  await page.keyboard.press('Escape');
+  await expect(root(page)).toBeEmpty();
+  expect(await page.evaluate(() => !!document.activeElement && !!document.activeElement.closest('.main'))).toBe(true);
+});
+
+test('PH-10 cuộc họp 14:00 đã có lời thoại: không nhắc', async ({ page }) => {
+  await openApp(page, { settings: { ...BASE_SETTINGS, ...CAL_ON } });
+  await seedNotes(page, [{ id: CAL_ID, title: CAL_TITLE, date: '2026-10-02', start: '14:00', end: '14:30', calendar: true, attendees: ['me'], folder: 'san-pham', tags: [], template: 'general', duration: 0, raw: '', transcript: [['me', 'Mình bắt đầu sớm nhé.', 0]], enhanced: null }]);
+  await expect(root(page)).toBeEmpty();
+  await walkScreens(page);
+});
+
+test('PH-11 bắt đầu ghi một ghi chú khác: thẻ đang hiện biến mất, đi qua các màn không có thẻ', async ({ page }) => {
+  await openCalendarCard(page);
+  await expect(card(page)).toBeVisible();
+  await recordFromHome(page);
+  await expect(root(page)).toBeEmpty();
+  for (const hash of SCREENS) {
+    await page.locator(`#sidebar .nav-item[href="${hash}"]`).click();
+    await expect(root(page)).toBeEmpty();
+  }
+});
+
+test('PH-12 đang xử lý sau khi ghi: thẻ tạm ẩn khi thanh xử lý hiện, xử lý xong thì thẻ hiện lại', async ({ page }) => {
+  await mockOllama(page, 5000);
+  // Nhắc trước 5 phút: chưa có thẻ lúc ghi (PH-11 xoá thẻ khi bắt đầu ghi); đổi sang 15 phút trong lúc đang xử lý
+  await openCalendarCard(page, { ...LLM_READY, detect: { lead: 5 } });
+  await recordFromHome(page);
+  await expect(page.locator('#transcript-list .t-line').first()).toBeVisible({ timeout: 10_000 });
+  await page.locator('[data-action="rec-stop"]').first().click();
+  const bar = page.locator('#recbar-root .recbar.is-proc');
+  await expect(bar).toBeVisible();
+  await page.goto('/#/settings#detect');
+  await page.locator('#lead-select').selectOption('15');
+  await page.locator('#sidebar .nav-item[href="#/home"]').click();
+  await expect(bar).toBeVisible();
+  await expect(root(page)).toBeEmpty();
+  await expect(bar).toHaveCount(0, { timeout: 15_000 });
+  await expect(card(page)).toBeVisible();
+  await expect(card(page).locator('#detect-title')).toHaveText(`Sắp họp: ${CAL_TITLE}`);
+});
+
+test('PH-14 Chạy thử với Zoom: thẻ "Zoom đang dùng micro", nhãn Mô phỏng, Bỏ qua / Không hỏi với Zoom / Ghi âm, không có Mở ghi chú', async ({ page }) => {
+  const errs = watchConsole(page);
+  await openApp(page, { settings: BASE_SETTINGS });
+  await simApp(page);
+  await expect(card(page).locator('#detect-title')).toHaveText('Zoom đang dùng micro');
+  await expect(card(page).locator('.badge')).toHaveText('Mô phỏng');
+  await expect(card(page).locator('.detect-actions button')).toHaveText(['Bỏ qua', 'Không hỏi với Zoom', 'Ghi âm']);
+  await expect(card(page).locator('[data-action="detect-open"]')).toHaveCount(0);
+  await expect(page.locator('#sr-live')).toHaveText('Zoom đang dùng micro. Có nút Ghi âm ở góc màn hình.');
+  await expectLayoutSane(page, errs);
+});
+
+test('PH-15 thẻ app → Ghi âm: tạo ghi chú mới "Họp Zoom 13:45" và vào luồng ghi âm', async ({ page }) => {
+  await openApp(page, { settings: BASE_SETTINGS });
+  await simApp(page);
+  await card(page).locator('[data-action="detect-rec"]').click();
+  await expect(root(page)).toBeEmpty();
+  await expect(page.locator('#note-title-input')).toHaveValue('Họp Zoom 13:45');
+  await passPrecheck(page);
+  await waitRecording(page);
+});
+
+test('PH-16/PH-17 Không hỏi với Zoom: thông báo có Hoàn tác, chạy thử lại báo đang trong danh sách, Cài đặt có hàng; ⌘/Ctrl+Z hoàn tác', async ({ page }) => {
+  await openApp(page, { settings: BASE_SETTINGS });
+  await simApp(page);
+  await card(page).locator('[data-action="detect-mute"]').click();
+  const t = toastWith(page, 'Sẽ không hỏi khi Zoom dùng micro.');
+  await expect(t.locator('[data-toast-undo]')).toBeVisible();
+  await expect(page.locator('#s-detect .settings-row', { hasText: 'Không hỏi với' })).toContainText('Zoom');
+  await simApp(page);
+  await expect(toastWith(page, 'Zoom đang nằm trong danh sách không hỏi.')).toBeVisible();
+  await expect(root(page)).toBeEmpty();
+
+  // PH-17: hoàn tác bằng phím khi thông báo còn hiện
+  await page.locator('#settings-title').click();
+  await page.keyboard.press('ControlOrMeta+KeyZ');
+  await expect.poll(async () => (await settingsOf(page)).detect.muted).toEqual([]);
+  await simApp(page);
+  await expect(card(page).locator('#detect-title')).toHaveText('Zoom đang dùng micro');
+});
+
+test('PH-18 tắt App họp dùng micro: Chạy thử không có thẻ, báo lỗi bật trong Cài đặt', async ({ page }) => {
+  await openApp(page, { settings: { ...BASE_SETTINGS, detect: { apps: false } } });
+  await simApp(page);
+  await expect(toastWith(page, 'Bật “App họp dùng micro” trong Cài đặt › Tự phát hiện trước đã.')).toBeVisible();
+  await expect(root(page)).toBeEmpty();
+});
+
+test('PH-19 Chạy thử khi đang ghi (nút trong Cài đặt): không có thẻ, báo "Đang ghi rồi, mình không nhắc thêm."', async ({ page }) => {
+  await openApp(page, { settings: BASE_SETTINGS });
+  await recordFromHome(page);
+  await page.goto('/#/settings#detect');
+  await simApp(page);
+  await expect(toastWith(page, 'Đang ghi rồi, mình không nhắc thêm.')).toBeVisible();
+  await expect(root(page)).toBeEmpty();
+});
+
+// LỖI PH-19 (docs/e2e-gap-audit.md): CSV bảo chạy thử từ bảng ⌘K khi đang ghi; bảng lệnh (và prototype) ẩn lệnh này khi đang ghi.
+test.fail('PH-19 Chạy thử từ bảng ⌘K khi đang ghi: bảng có lệnh, chạy thì báo "Đang ghi rồi…"', async ({ page }) => {
+  await openApp(page, { settings: BASE_SETTINGS });
+  await recordFromHome(page);
+  await page.locator('#view').focus();
+  await page.keyboard.press('ControlOrMeta+KeyK');
+  await page.locator('#palette-input').fill('phát hiện');
+  await expect(page.locator('.palette-item', { hasText: 'Chạy thử phát hiện cuộc họp' })).toBeVisible({ timeout: 2_000 });
+});
+
+test('PH-20 lệnh "Chạy thử phát hiện cuộc họp" trong bảng ⌘K chỉ có khi App họp dùng micro đang bật', async ({ page }) => {
+  await openApp(page, { settings: BASE_SETTINGS });
+  const hasCmd = async () => {
+    await page.locator('#view').focus();
+    await page.keyboard.press('ControlOrMeta+KeyK');
+    await page.locator('#palette-input').fill('phát hiện');
+    const n = await page.locator('.palette-item', { hasText: 'Chạy thử phát hiện cuộc họp' }).count();
+    await page.keyboard.press('Escape');
+    return n;
+  };
+  expect(await hasCmd()).toBe(1);
+  await page.goto('/#/settings#detect');
+  await page.locator('#s-detect label.switch', { hasText: 'App họp dùng micro' }).click();
+  expect((await settingsOf(page)).detect.apps).toBe(false);
+  expect(await hasCmd()).toBe(0);
+});
+
+test('PH-22 tắt tự đổi micro: cắm tai nghe thì micro đang chọn giữ nguyên, ô chọn có thêm thiết bị mới', async ({ page }) => {
+  await openApp(page, { settings: { ...BASE_SETTINGS, detect: { micSwitch: false } } });
+  await page.goto('/#/settings#mic');
+  const sel = page.locator('#mic-select');
+  await expect(sel).toHaveValue('default');
+  await page.evaluate(() => (window as any).__plug({ id: 'usb-1', label: 'Tai nghe USB' }));
+  await expect(sel.locator('option[value="usb-1"]')).toHaveText('Tai nghe USB');
+  await expect(sel).toHaveValue('default');
+  await expect(toastWith(page, 'Đã chuyển sang micro mới')).toHaveCount(0);
+  expect((await settingsOf(page)).recording.micId).toBe('default');
+});
+
+test('PH-24 rút micro đang chọn khi rảnh: báo về micro mặc định, ô chọn về Mặc định', async ({ page }) => {
+  await openApp(page, { settings: BASE_SETTINGS, mics: [{ id: 'usb-1', label: 'Tai nghe USB' }] });
+  await page.goto('/#/settings#mic');
+  await page.locator('#mic-select').selectOption('usb-1');
+  expect((await settingsOf(page)).recording.micId).toBe('usb-1');
+  await page.evaluate(() => (window as any).__unplug('usb-1'));
+  await expect(toastWith(page, 'Micro đang dùng vừa được rút ra. Mình về micro mặc định của máy.')).toBeVisible();
+  await expect(page.locator('#mic-select')).toHaveValue('default');
+  expect((await settingsOf(page)).recording.micId).toBe('default');
+});
+
+test('PH-25 Nhắc lại cuộc họp đã Bỏ qua: thông báo, hàng Đã bỏ qua biến mất, thẻ Sắp họp hiện lại', async ({ page }) => {
+  await openCalendarCard(page);
+  await card(page).locator('[data-action="detect-dismiss"]').click();
+  await page.reload();
+  await page.goto('/#/settings#detect');
+  await page.locator('[data-action="detect-undismiss"]').click();
+  await expect(toastWith(page, 'Sẽ nhắc lại các cuộc họp đã bỏ qua hôm nay.')).toBeVisible();
+  await expect(page.locator('#s-detect .settings-row', { hasText: 'Đã bỏ qua hôm nay' })).toHaveCount(0);
+  await page.locator('#sidebar .nav-item[href="#/home"]').click();
+  await expect(card(page).locator('#detect-title')).toHaveText(`Sắp họp: ${CAL_TITLE}`);
+});
