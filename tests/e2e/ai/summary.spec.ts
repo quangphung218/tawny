@@ -32,14 +32,14 @@ test('TT-03 Ollama, lời thoại ngắn: gọi một lần, hộp có số ký 
   expect(n.versions[0].chunks).toBe(0);
 });
 
-// KNOWN_ISSUES › E2E AI › TT-03: CSV mong đợi dòng "Tạo bởi Ollama · tên model"; app (và prototype) chỉ ghi "Ollama · qwen2.5:7b" ở thanh phiên bản.
-test.fixme('TT-03 bản tóm tắt ghi "Tạo bởi Ollama · tên model"', async ({ page }) => {
+// Theo CSV (prototype không có chữ "Tạo bởi"): thanh phiên bản ghi "Tạo bởi <nhà cung cấp> · <model>"; bản mẫu vẫn ghi "Bản mẫu".
+test('TT-03 bản tóm tắt ghi "Tạo bởi Ollama · tên model"', async ({ page }) => {
   await fakeServers(page);
   await openApp(page, { settings: LLM_READY });
   await openNote(page, SHORT_ID);
   await enhanceBtn(page).click();
   await expect(enhancedTab(page)).toHaveAttribute('aria-selected', 'true', { timeout: 10_000 });
-  await expect(page.locator('.enhanced')).toContainText('Tạo bởi Ollama · qwen2.5:7b');
+  await expect(page.locator('.enhanced .ver-info')).toContainText('Tạo bởi Ollama · qwen2.5:7b');
 });
 
 test('TT-05 lời thoại dài: dãy Phần 1/N … Gộp các phần, nhãn đang chạy tô vàng, nhãn xong có ✓, kết quả là một bản gộp', async ({ page }) => {

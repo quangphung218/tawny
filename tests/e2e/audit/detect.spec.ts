@@ -168,14 +168,18 @@ test('PH-19 Chạy thử khi đang ghi (nút trong Cài đặt): không có th�
   await expect(root(page)).toBeEmpty();
 });
 
-// LỖI PH-19 (docs/e2e-gap-audit.md): CSV bảo chạy thử từ bảng ⌘K khi đang ghi; bảng lệnh (và prototype) ẩn lệnh này khi đang ghi.
-test.fail('PH-19 Chạy thử từ bảng ⌘K khi đang ghi: bảng có lệnh, chạy thì báo "Đang ghi rồi…"', async ({ page }) => {
+// Theo CSV (prototype ẩn lệnh này khi đang ghi): bảng ⌘K vẫn có lệnh, chạy thì báo và không có thẻ.
+test('PH-19 Chạy thử từ bảng ⌘K khi đang ghi: không có thẻ, báo "Đang ghi rồi, mình không nhắc thêm."', async ({ page }) => {
   await openApp(page, { settings: BASE_SETTINGS });
   await recordFromHome(page);
   await page.locator('#view').focus();
   await page.keyboard.press('ControlOrMeta+KeyK');
   await page.locator('#palette-input').fill('phát hiện');
-  await expect(page.locator('.palette-item', { hasText: 'Chạy thử phát hiện cuộc họp' })).toBeVisible({ timeout: 2_000 });
+  const cmd = page.locator('.palette-item', { hasText: 'Chạy thử phát hiện cuộc họp' });
+  await expect(cmd).toBeVisible();
+  await cmd.click();
+  await expect(toastWith(page, 'Đang ghi rồi, mình không nhắc thêm.')).toBeVisible();
+  await expect(root(page)).toBeEmpty();
 });
 
 test('PH-20 lệnh "Chạy thử phát hiện cuộc họp" trong bảng ⌘K chỉ có khi App họp dùng micro đang bật', async ({ page }) => {

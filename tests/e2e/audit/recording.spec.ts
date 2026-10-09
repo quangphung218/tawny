@@ -18,6 +18,17 @@ async function failMic(page: Page, name: string) {
   await page.evaluate(n => { navigator.mediaDevices.getUserMedia = async () => { (window as any).__gum.calls++; throw new DOMException('fake', n); }; }, name);
 }
 
+test('TT-01 đang ghi ghi chú này: ⌘/Ctrl+Enter báo "Dừng ghi trước khi tóm tắt.", không mở hộp tóm tắt', async ({ page }) => {
+  await openApp(page, { settings: { ...BASE_SETTINGS, ...LLM_READY } });
+  await recordFromHome(page);
+  const btn = page.locator('.toolbar [data-action="enhance"]');
+  await expect(btn).toHaveAttribute('aria-disabled', 'true');
+  await page.locator('#view').focus();
+  await page.keyboard.press('ControlOrMeta+Enter');
+  await expect(toastWith(page, 'Dừng ghi trước khi tóm tắt.')).toBeVisible();
+  await expect(page.locator('#modal-root')).toBeEmpty();
+});
+
 for (const [id, err, title] of [['GA-06', 'NotFoundError', 'Không tìm thấy micro'], ['GA-07', 'NotReadableError', 'Micro đang được app khác dùng']] as const) {
   test(`${id} ${err}: hộp lỗi "${title}" có Thử lại và Dùng lời thoại mẫu`, async ({ page }) => {
     await openApp(page, { settings: BASE_SETTINGS });
