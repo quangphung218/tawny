@@ -2,6 +2,8 @@
 
 Báo cáo điều tra ngày 09/10/2026, trên code `main` ở commit `3a87f86`. Báo cáo chỉ đọc code và chạy kiểm tra, không đổi code app.
 
+Cập nhật cùng ngày (T99): đã sửa lỗi 1 (`dist:mac` thiếu whisper) và lỗi 4 (`num_ctx` của Ollama). Xem mục [Lỗi tìm được và đề xuất sửa](#lỗi-tìm-được-và-đề-xuất-sửa).
+
 Có hai phần:
 
 - **Điểm 2, luồng thật:** ghi âm → whisper.cpp → tóm tắt → việc cần làm.
@@ -20,7 +22,7 @@ Cách đọc trạng thái:
 - **Chưa chạy được luồng thật nào trong phiên này.** Phiên điều tra chỉ được chạy `npm run typecheck`, `npm test`, `npm run build`. Các lệnh chạy whisper, gọi Ollama, build Electron, `electron-builder`, `say`, `curl`, `which` đều bị chặn quyền (bảng ở mục [Lệnh đã chạy](#lệnh-đã-chạy)). Vì vậy mọi kết quả về độ trễ và chất lượng lời thoại ở đây là **chưa xác minh**. Script `scripts/audit-pipeline.mjs` và checklist ở cuối để anh tự đo.
 - Bằng chứng chạy thật gần nhất là lần chạy P4 ngày 08/10/2026 ([docs/p4-evidence/README.md](p4-evidence/README.md)): micro và âm thanh máy bị quyền macOS chặn, máy không có whisper (`resources/whisper` trống) và không có Ollama ở cổng `11434`. Bước whisper và Ollama thật chưa từng chạy tới.
 - Đọc code thấy luồng nối đủ các bước. Cấu hình quyền micro của bản đóng gói đúng và đủ.
-- Lỗi nặng nhất tìm được: `npm run dist:mac` vẫn đóng gói khi thiếu `resources/whisper`. Máy chỉ chạy `npm run whisper:dev` thì whisper nằm ở `resources/whisper-dev`, thư mục này không vào `.app`. Kết quả là app đóng gói không có whisper mà không báo gì lúc build.
+- Lỗi nặng nhất tìm được: `npm run dist:mac` vẫn đóng gói khi thiếu `resources/whisper`. Máy chỉ chạy `npm run whisper:dev` thì whisper nằm ở `resources/whisper-dev`, thư mục này không vào `.app`. Kết quả là app đóng gói không có whisper mà không báo gì lúc build. **Đã sửa ở T99** (lỗi 1).
 - Bản `.app` ký ad-hoc, không notarize: chạy được trên máy build. Chép sang máy khác thì macOS chặn.
 
 ## Lệnh đã chạy
@@ -39,6 +41,15 @@ Cách đọc trạng thái:
 
 Unit test (`npm test`) chạy với whisper và Ollama giả, nên chỉ chứng minh logic nối bước, không chứng minh luồng thật.
 
+Phiên sửa T99 (lỗi 1 và 4):
+
+| Lệnh | Kết quả |
+| --- | --- |
+| `npm run typecheck` | Đạt, không lỗi |
+| `npm test` | Đạt, 34 file, 385 test |
+| `npm run test:e2e` | 27 test lỗi, đều ở các spec mà T97 (PR #19) đã sửa trên `main`, ví dụ hộp "Chưa chọn model tóm tắt" vì fixture chưa chọn model. Branch chưa gộp `main` (lệnh `git merge` bị chặn quyền), nên chưa có bản sửa đó |
+| `npm run dist:mac`, `node scripts/whisper-bundle.mjs` | Bị chặn quyền; worktree cũng không có `resources/whisper` hay `resources/whisper-dev` |
+
 ## Điểm 2: Luồng thật
 
 ### Đường dữ liệu trong app
@@ -51,7 +62,7 @@ Unit test (`npm test`) chạy với whisper và Ollama giả, nên chỉ chứng
 4. **Đổi sang WAV:** `toWav16k` (`src/transcript/whisper.ts`) giải mã **cả file** trong renderer bằng `decodeAudioData`, rồi resample về 16 kHz mono 16-bit.
 5. **Gọi whisper:** `POST {endpoint}/inference` với `response_format=verbose_json`, `temperature=0`, `language=vi`, thêm `prompt` nếu có Từ vựng trong Cài đặt. Request đi qua IPC tới tiến trình chính (`net.fetch`, `electron/main.ts`), không có giới hạn thời gian; người dùng bấm Huỷ được.
 6. **Ghép lời thoại:** `whisperLines` ghép chữ có dấu bị tách giữa hai đoạn. Mọi đoạn gán cho người nói `me`; whisper.cpp không tách người nói.
-7. **Tóm tắt:** `enhance` → chưa chọn model thì dừng và chỉ tới Model AI (`needLLMModel`) → `runSummary` (`src/ai/summary.ts`). Lời thoại dài hơn 9 000 ký tự thì chia phần 6 000 ký tự, tóm tắt từng phần rồi gộp. Ollama được gọi với `format: 'json'`, `temperature` 0,3, **không đặt `num_ctx`**.
+7. **Tóm tắt:** `enhance` → chưa chọn model thì dừng và chỉ tới Model AI (`needLLMModel`) → `runSummary` (`src/ai/summary.ts`). Lời thoại dài hơn 9 000 ký tự thì chia phần 6 000 ký tự, tóm tắt từng phần rồi gộp. Ollama được gọi với `format: 'json'`, `temperature` 0,3. Bản lúc điều tra không đặt `num_ctx`; từ T99 mỗi request đặt `options.num_ctx` theo độ dài prompt (lỗi 4).
 8. **Việc cần làm:** `toEnhanced` lấy `viec_can_lam` thành `enhanced.actions`, ghép người làm theo tên người dự, hạn ghi vào cuối câu.
 
 ### Trạng thái từng bước
@@ -103,12 +114,12 @@ Công cụ: `electron-builder` 26.15.3, cấu hình ở `electron-builder.yml`, 
 | Entitlement cho camera | Không có | Đúng: `setPermissionRequestHandler` từ chối mọi yêu cầu có video |
 | Xin quyền micro | `systemPreferences.askForMediaAccess('microphone')` trong `askMic` (`electron/main.ts`), gọi khi renderer gọi `getUserMedia` | Đã xác minh bằng đọc code. Hộp của macOS: anh cần tự thử |
 | Quyền âm thanh hệ thống | `setDisplayMediaRequestHandler` trả màn hình đầu tiên kèm `audio: 'loopback'`; renderer gọi `getDisplayMedia({ video: true, audio: true })` | Đã xác minh bằng đọc code. `desktopCapturer.getSources` cần quyền Ghi màn hình; lần P4 quyền này là `denied`. Anh cần tự thử |
-| Đường dẫn whisper | Build: `resources/whisper/{bin,models}` → `Contents/Resources/whisper`. App: `process.resourcesPath/whisper/bin/whisper-server` và `models/ggml-*.bin`, ưu tiên `ggml-large-v3-turbo-q5_0.bin` | Đã xác minh bằng đọc code, hai bên khớp. Chưa kiểm trong `.app` thật |
-| `resources/whisper-dev` (của `whisper:dev`) | Không vào `.app` | Đã xác minh bằng đọc cấu hình. Xem lỗi 1 |
+| Đường dẫn whisper | Từ T99: `scripts/whisper-bundle.mjs` chép vào `resources/whisper-bundle/{bin,models}` → `Contents/Resources/whisper`. App: `process.resourcesPath/whisper/bin/whisper-server` và `models/ggml-*.bin`, ưu tiên `ggml-large-v3-turbo-q5_0.bin` | Đã xác minh bằng đọc code và unit test (`tests/unit/whisper-bundle.test.ts` so với `electron/whisper.ts`). Chưa kiểm trong `.app` thật |
+| `resources/whisper-dev` (của `whisper:dev`) | Từ T99: binary và model `WHISPER_MODEL` được lấy khi `resources/whisper` không có | Đã sửa, xem lỗi 1 |
 | Ký | `identity: '-'` (ad-hoc), `gatekeeperAssess: false` | Đã xác minh bằng đọc cấu hình. Chạy được trên máy build; máy khác bị Gatekeeper chặn (lỗi 2) |
 | Notarize | `notarize: false` | Đã xác minh bằng đọc cấu hình |
 | whisper-server trong `.app` có được ký kèm hardened runtime không | — | Chưa xác minh. Lệnh kiểm ở checklist bước 6 |
-| whisper-server có phụ thuộc thư viện ngoài hệ thống không | Build tĩnh, Metal nhúng shader | Chưa xác minh. Máy build có `libomp` của Homebrew thì cmake có thể link vào (lỗi 9) |
+| whisper-server có phụ thuộc thư viện ngoài hệ thống không | Build tĩnh, Metal nhúng shader. Từ T99, thư viện ngoài hệ thống (ví dụ `libomp`) được chép cạnh binary và `--check-app` kiểm lại | Chưa xác minh trên binary thật. Lỗi 9 |
 | Web trong `app.asar` phục vụ qua `app://cu-not` (`net.fetch` tới `file://` trong asar) | `asar: true` | Chưa xác minh. Test e2e chạy Electron từ mã nguồn, không qua asar. Mở `.app` thấy màn trắng là lỗi ở đây |
 | Build thử và mở `.app` | — | Chưa làm: `npm run electron:build` và `electron-builder` bị chặn quyền |
 
@@ -121,9 +132,11 @@ Làm theo thứ tự. Mỗi bước ghi lại kết quả (đạt, lỗi, số g
 1. Build whisper-server và tải model cho bản đóng gói (cần `cmake`: `brew install cmake`):
 
    ```bash
-   bash scripts/fetch-whisper.sh                                   # large-v3-turbo-q5_0, khoảng 550 MB
+   WHISPER_MODEL=ggml-small-q5_1.bin bash scripts/fetch-whisper.sh   # small-q5_1, khoảng 190 MB (model dist:mac đóng gói)
    ls -la resources/whisper/bin resources/whisper/models
    ```
+
+   Muốn đo thêm large-v3-turbo ở bước 3: `bash scripts/fetch-whisper.sh` (khoảng 550 MB). Lưu ý `dist:mac` chỉ đóng gói model `WHISPER_MODEL` (mặc định small-q5_1).
 
 2. Cài và chạy Ollama, tải một model (ví dụ `qwen2.5:7b`; model nhỏ hơn hay trả sai JSON):
 
@@ -156,7 +169,7 @@ Làm theo thứ tự. Mỗi bước ghi lại kết quả (đạt, lỗi, số g
    node scripts/audit-pipeline.mjs --minutes 60 --model qwen2.5:7b
    ```
 
-   Nhìn dòng `prompt … token` của Ollama: số này mà sát mức context của model đang chạy (`ollama ps`) thì prompt đã bị cắt (lỗi 4).
+   Nhìn dòng `prompt … token` của Ollama: số này mà sát mức context của model đang chạy (`ollama ps`) thì prompt đã bị cắt. Script gửi cả lời thoại trong một request, không đặt `num_ctx` và không chia phần như app, nên với file dài nó cho thấy mức cắt mặc định của Ollama, không phải hành vi của app sau T99 (lỗi 4).
 
 5. Đường đi trong app (Tải file lên → whisper thật), spec có sẵn:
 
@@ -167,7 +180,7 @@ Làm theo thứ tự. Mỗi bước ghi lại kết quả (đạt, lỗi, số g
 
 **Bản đóng gói**
 
-6. Build và kiểm gói (bước 1 phải xong trước):
+6. Build và kiểm gói (bước 1, hoặc `npm run whisper:dev`, phải xong trước; thiếu thì `dist:mac` dừng ngay và in lệnh cần chạy). Cuối lệnh, `node scripts/whisper-bundle.mjs --check-app` in các file trong `Contents/Resources/whisper`:
 
    ```bash
    npm run dist:mac
@@ -212,6 +225,7 @@ Xếp từ nặng tới nhẹ. Cột Căn cứ ghi lỗi đã thấy thật hay 
 
 1. **`dist:mac` đóng gói được app không có whisper mà không báo.** Căn cứ: đọc code. `extraResources` chỉ chép `resources/whisper`; `npm run whisper:dev` ghi vào `resources/whisper-dev`. Thiếu `resources/whisper` thì `findServer` (`electron/whisper.ts`) trả `null`, app không chạy server, giao diện gọi `http://127.0.0.1:17821` và báo "Không kết nối được whisper.cpp". Chưa xác minh electron-builder có cảnh báo khi thiếu thư mục nguồn hay không.
    *Đề xuất:* thêm bước kiểm trước khi đóng gói trong `dist:mac`: thiếu `resources/whisper/bin/whisper-server` hoặc không có `resources/whisper/models/ggml-*.bin` thì dừng, in lệnh `bash scripts/fetch-whisper.sh`.
+   **Đã sửa (T99).** `dist:mac` chạy `node scripts/whisper-bundle.mjs` trước khi build: lấy `whisper-server` từ `resources/whisper/bin`, không có thì `resources/whisper-dev/bin`; lấy model `WHISPER_MODEL` (mặc định `ggml-small-q5_1.bin`, kiểm SHA-256) từ `resources/whisper/models` hoặc `resources/whisper-dev/models`; chép thư viện ngoài hệ thống (ví dụ `libomp`) cạnh binary, đổi đường dẫn sang `@executable_path` rồi ký ad-hoc lại; đặt tất cả vào `resources/whisper-bundle` (không commit), `electron-builder.yml` chép thư mục này vào `Contents/Resources/whisper`. Thiếu binary, model, sai SHA-256 hay thư viện không tìm thấy thì build dừng (mã thoát 1), in thiếu gì và lệnh cần chạy. Sau `electron-builder`, `--check-app` kiểm `.app` có `bin/whisper-server` chạy được, app chọn đúng model, mọi thư viện nằm cạnh binary. Căn cứ: unit test `tests/unit/whisper-bundle.test.ts` (13 test, gồm chạy script với thư mục trống → mã 1 và thông báo). **Chưa xác minh:** `npm run dist:mac` thật và nội dung `.app` thật (lệnh bị chặn quyền trong phiên T99, worktree cũng không có whisper); bước chép `libomp` chưa chạy trên binary thật.
 2. **Bản `.app` chỉ chạy được trên máy build.** Căn cứ: đọc cấu hình (`identity: '-'`, `notarize: false`). File tải qua mạng có cờ quarantine, Gatekeeper chặn app ký ad-hoc chưa notarize.
    *Đề xuất:* khi phát hành cho người khác: chứng chỉ Developer ID Application, đặt `mac.identity`, bật `notarize`. Cấp thông tin Apple qua biến môi trường lúc build (Apple ID + mật khẩu ứng dụng + Team ID, hoặc App Store Connect API key), không ghi vào repo. Trước đó chỉ dùng trên máy build.
 3. **Cuộc họp dài có thể làm renderer hết bộ nhớ khi tạo lời thoại.** Căn cứ: đọc code, chưa đo. `toWav16k` giải mã cả file bằng `decodeAudioData` (60 phút ở 48 kHz là khoảng 0,7 GB cho mỗi kênh, dạng float32), rồi WAV 16 kHz khoảng 115 MB bị chép thêm vài lần (`Request.arrayBuffer`, `Uint8Array`, gửi qua IPC). whisper nhận một request duy nhất; giới hạn dung lượng upload của whisper-server chưa kiểm.
@@ -221,6 +235,7 @@ Xếp từ nặng tới nhẹ. Cột Căn cứ ghi lỗi đã thấy thật hay 
 
 4. **Không đặt `num_ctx` cho Ollama.** Căn cứ: đọc code (`src/ai/llm.ts` chỉ gửi `temperature`). Một lần gọi có thể gửi tới khoảng 9 000 ký tự lời thoại cộng prompt, phần gộp còn dài hơn. Context mặc định của Ollama tuỳ phiên bản và có thể nhỏ hơn mức này; khi đó Ollama cắt bớt prompt và tóm tắt thiếu ý hoặc trả sai JSON. Chưa xác minh.
    *Đề xuất:* gửi `options.num_ctx` (ví dụ 8192) và tính ngưỡng chia phần theo context đó.
+   **Đã sửa (T99).** Tài liệu Ollama ghi ngữ cảnh mặc định là 4096 token ([docs.ollama.com/faq](https://docs.ollama.com/faq)). Mỗi request `/api/chat` (tóm tắt từng phần, gộp, viết lại JSON, hỏi đáp) gửi `options.num_ctx` = 4096, 8192 hoặc 16384: ước lượng 2 ký tự một token cộng 2048 token cho câu trả lời, làm tròn lên luỹ thừa 2 để Ollama ít phải nạp lại model (`src/ai/llm.ts`). Trần 16384 token (KV cache model 7–8B cỡ 1–2 GB). Cuộc họp rất dài mà bản tóm tắt các phần ghép lại vượt trần thì gộp trước từng nhóm phần liền nhau, lặp tới khi vừa, không bỏ phần nào. Prompt vẫn vượt trần (ví dụ Ghi chú tay rất dài) thì app không gửi và hộp lỗi báo nội dung vượt ngữ cảnh tối đa. LM Studio và API tương thích OpenAI không có tham số ngữ cảnh theo request (độ dài đặt lúc nạp model, LM Studio tự xử lý khi tràn theo chính sách của nó), nên không đổi. Căn cứ: unit test trong `tests/unit/summary.test.ts`. **Chưa xác minh** với Ollama thật.
 5. **Âm thanh của máy có thể câm mà app không báo.** Căn cứ: tài liệu Electron + đọc code. Thiếu `NSAudioCaptureUsageDescription` (mọi lần chạy `npm run electron:dev` và test e2e, vì `Electron.app` không có khoá này) thì Electron trả luồng âm thanh câm, không báo lỗi. App chỉ kiểm có track âm thanh (`getAudioTracks().length`), không kiểm có tiếng. Bản đóng gói có khoá nên chủ yếu ảnh hưởng lúc dev và test; trường hợp anh từ chối quyền trên bản đóng gói chưa xác minh.
    *Đề xuất:* đo mức âm của luồng loopback vài giây đầu; im lặng hoàn toàn thì báo "Chưa thu được âm thanh của máy" kèm hướng dẫn quyền.
 6. **Model small nghe sai dấu tiếng Việt.** Căn cứ: đã thấy thật ở các lần trước ("họp" thành "hợp", ghi trong `tests/e2e/electron/whisper-dev.spec.ts`). Lúc dev dùng small, bản đóng gói mặc định large-v3-turbo-q5_0, nên chất lượng thấy lúc dev không đại diện cho bản phát hành.
@@ -231,6 +246,6 @@ Xếp từ nặng tới nhẹ. Cột Căn cứ ghi lỗi đã thấy thật hay 
 ### Nhẹ
 
 8. **`fetch-whisper.sh` không kiểm SHA-256 của model**, khác `whisper:dev`. File tải dở mà không rỗng thì được coi là đã có. *Đề xuất:* dùng chung bảng `MODEL_SHA256` của `scripts/whisper-dev-env.mjs`.
-9. **whisper-server có thể link `libomp` của Homebrew.** Căn cứ: chưa xác minh. cmake của whisper.cpp tìm OpenMP mặc định; máy build có `brew install libomp` thì binary phụ thuộc `/opt/homebrew/…`, máy khác không chạy được. *Đề xuất:* thêm `-DGGML_OPENMP=OFF` vào `fetch-whisper.sh` và `whisper-dev.mjs`, kiểm bằng `otool -L` (checklist bước 6).
+9. **whisper-server có thể link `libomp` của Homebrew.** Căn cứ: chưa xác minh. cmake của whisper.cpp tìm OpenMP mặc định; máy build có `brew install libomp` thì binary phụ thuộc `/opt/homebrew/…`, máy khác không chạy được. *Đề xuất:* thêm `-DGGML_OPENMP=OFF` vào `fetch-whisper.sh` và `whisper-dev.mjs`, kiểm bằng `otool -L` (checklist bước 6). Từ T99, `dist:mac` chép `libomp` (và thư viện ngoài hệ thống khác) vào cạnh binary trong `.app`, nên app vẫn chạy được trên máy khác; tắt OpenMP lúc build vẫn gọn hơn.
 10. **Mỗi lần build lại bản ad-hoc, macOS có thể không nhận quyền đã cấp.** Căn cứ: chưa xác minh. Quyền gắn với chữ ký, chữ ký ad-hoc đổi sau mỗi lần build. Micro bỗng bị chặn sau khi build lại thì chạy `tccutil reset Microphone app.cunot.desktop` rồi mở lại app.
 11. **`window.cuNot.askMicrophone` không được dùng ở renderer.** Căn cứ: đọc code. Quyền đã đi qua `getUserMedia`, nên không sai hành vi. *Đề xuất:* dùng nó để hỏi quyền trước khi ghi, hoặc bỏ khỏi preload.
