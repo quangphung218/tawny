@@ -33,7 +33,7 @@ Chạy: `npm run test:e2e -- tests/e2e/ai/`. Môi trường chung ở `tests/e2e
 
 | Mã ca | Nhánh | Test | Còn thủ công |
 |---|---|---|---|
-| TT-03 | Ollama, lời thoại ngắn | `e2e/ai/summary.spec.ts` | Ollama thật. Dòng "Tạo bởi Ollama · tên model" chưa có: `test.fixme`, xem KNOWN_ISSUES › E2E AI |
+| TT-03 | Ollama, lời thoại ngắn | `e2e/ai/summary.spec.ts` | Ollama thật |
 | TT-05 | Lời thoại dài, chia phần | `e2e/ai/summary.spec.ts` | Ollama thật với lời thoại dài thật |
 | TT-06 | Lỗi giữa chừng → Chạy tiếp | `e2e/ai/summary.spec.ts` | Tắt rồi bật lại tiến trình Ollama thật (test huỷ request Phần 2 bằng `route.abort`) |
 | TT-09 | Không gọi được server | `e2e/ai/summary.spec.ts` | Ollama chạy thiếu `OLLAMA_ORIGINS` (lỗi CORS thật); test chỉ giả lập server tắt |

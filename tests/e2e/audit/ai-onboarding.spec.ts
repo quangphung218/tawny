@@ -3,7 +3,7 @@ import { PROVIDERS, connectPickSave, fakeCloudDesktop, fakeModelEndpoints, isClo
 import { LLM_READY, LMSTUDIO, LMSTUDIO_MODELS, OLLAMA, SHORT_ID, chatCalls, enhancedTab, fakeServers, freshStart, openApp, openNote, settingsOf, toastWith } from '../ai/helpers';
 import { expectLayoutSane, watchConsole } from './guard';
 
-// T104 · Model AI (AI-02, AI-07, AI-10…AI-14 theo CSV), mỗi nhà cung cấp chạy hết luồng Lưu → Tóm tắt → Hỏi đáp, Onboarding OB-03, OB-06.
+// T104 · Model AI (AI-02, AI-04, AI-07, AI-10…AI-14 theo CSV), mỗi nhà cung cấp chạy hết luồng Lưu → Tóm tắt → Hỏi đáp, Onboarding OB-03, OB-06.
 
 const sttSlot = (page: Page) => page.locator('section.ai-slot[aria-labelledby="ai-stt-title"]');
 const card = (page: Page, id: string) => llmSlot(page).locator(`[data-action="ai-provider"][data-value="${id}"]`);
@@ -24,6 +24,19 @@ test('AI-02 Huỷ lựa chọn: về lại Ollama, các ô của Ollama giữ ng
   await expect(llmSlot(page).locator('.ai-slot-head')).toContainText('Đang dùng');
   await expect(page.locator('#ai-llm-endpoint')).toHaveValue('http://localhost:11500');
   await expect(page.locator('select#ai-llm-model')).toHaveValue('qwen2.5:7b');
+  await expectLayoutSane(page);
+});
+
+// CSV ví dụ "ollama pull qwen2.5:7b"; app không gợi ý sẵn model nào (bỏ model mặc định từ P5) nên ghi "ollama pull <tên model>".
+test('AI-04 máy chưa có model: Ollama chạy nhưng chưa pull model nào, Kết nối thì có hướng dẫn ollama pull', async ({ page }) => {
+  await page.route(OLLAMA + '/**', r => r.fulfill({ status: 200, headers: { 'Access-Control-Allow-Origin': '*' }, json: { models: [] } }));
+  await openApp(page);
+  await page.goto('/#/ai');
+  await llmSlot(page).locator('[data-action="ai-test"]').click();
+  await expect(toastWith(page, 'Đã kết nối Ollama, tìm thấy 0 model.')).toBeVisible();
+  await expect(page.locator('select#ai-llm-model')).toBeDisabled();
+  await expect(page.locator('#ai-llm-model-hint')).toContainText('Chưa có model nào. Cài một model bằng ollama pull <tên model> rồi bấm Thử lại.');
+  await expect(page.locator('#ai-llm-model-hint code')).toHaveText('ollama pull <tên model>');
   await expectLayoutSane(page);
 });
 
@@ -95,7 +108,7 @@ test('AI-12 ngôn ngữ chỉ ở một chỗ: Model AI không có ô chọn ng�
   await expect(page.locator('#s-transcript')).toBeInViewport();
 });
 
-test('AI-13 Nâng cao tự mở khi đã chỉnh: sửa câu lệnh, Lưu, tải lại thì mở và ghi "đã chỉnh"; Về câu lệnh gốc báo bấm Lưu để áp dụng', async ({ page }) => {
+test('AI-13 Nâng cao tự mở khi đã chỉnh: sửa câu lệnh, Lưu, tải lại thì mở và ghi "đã chỉnh"; Điền lại câu lệnh gốc báo bấm Lưu để áp dụng, Lưu thì về câu lệnh gốc', async ({ page }) => {
   await openApp(page, { settings: LLM_READY });
   await page.goto('/#/ai');
   const adv = page.locator('details[data-adv="llm"]');
@@ -107,9 +120,15 @@ test('AI-13 Nâng cao tự mở khi đã chỉnh: sửa câu lệnh, Lưu, tải
   await page.reload();
   await expect(adv).toHaveAttribute('open', '');
   await expect(adv.locator('summary')).toContainText('đã chỉnh');
-  await adv.locator('[data-action="ai-prompt-reset"]').click();
+  const reset = adv.locator('[data-action="ai-prompt-reset"]');
+  await expect(reset).toHaveText('Điền lại câu lệnh gốc');
+  await reset.click();
   await expect(toastWith(page, 'Đã điền lại câu lệnh gốc. Bấm Lưu để áp dụng.')).toBeVisible();
   expect((await settingsOf(page)).ai.llm.prompt).toBe('Tóm tắt thật ngắn.');
+  await llmSlot(page).locator('button[type="submit"]').click();
+  await expect.poll(async () => (await settingsOf(page)).ai.llm.prompt).not.toBe('Tóm tắt thật ngắn.');
+  await page.reload();
+  await expect(adv.locator('summary')).not.toContainText('đã chỉnh');
 });
 
 for (const width of [1100, 700, 390]) {

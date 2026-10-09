@@ -118,7 +118,8 @@ export function onClick(e) {
       else if (ui.editorPane !== 'side') { ui.editorPane = 'side'; const g = $('.editor-grid'); if (g) g.dataset.pane = 'side'; $$('[data-action="editor-pane"]').forEach(b => b.setAttribute('aria-pressed', b.dataset.value === 'side')); }
       const tryPlay = k => { const au = $('#note-audio'); if (!au) return; if (au.src && au.readyState >= 1) { au.currentTime = t; au.play().catch(() => {}); } else if (k < 50) setTimeout(() => tryPlay(k + 1), 100); };
       tryPlay(0);
-      const line = $$('#transcript-list .t-line[data-t]').filter(l => +l.dataset.t <= t + 0.2).pop();
+      // Mốc sớm hơn dòng đầu tiên (model làm tròn hoặc ghi lệch) thì lấy dòng đầu tiên (TT-14)
+      const lines = $$('#transcript-list .t-line[data-t]'); const line = lines.filter(l => +l.dataset.t <= t + 0.2).pop() || lines[0];
       if (line) { line.scrollIntoView({ block: 'center', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' }); focusTLine(line, false); if (!$('#note-audio')) { line.classList.add('is-flash'); setTimeout(() => line.classList.remove('is-flash'), 2200); } }
       break; }
     case 'download-audio': closeModal(true); downloadAudio(n); break;

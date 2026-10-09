@@ -3,6 +3,7 @@ import { LMSTUDIO_MODELS, OLLAMA_MODELS, SHORT_ID, chatCalls, enhancedTab, fakeS
 
 // 10.9 Màn Model AI, khối Tóm tắt và hỏi đáp (slot llm). Sau onboarding: Ollama, chưa chọn model, Chỉ trên máy bật.
 // Không có model mặc định: ô Chọn model chỉ mở sau khi Kết nối được và lấy được danh sách model thật.
+// Test không mang mã ca kiểm hành vi ngoài CSV. AI-02, AI-04, AI-07 theo CSV nằm ở tests/e2e/audit/ai-onboarding.spec.ts.
 
 const slot = (page: Page) => page.locator('section.ai-slot[aria-labelledby="ai-llm-title"]');
 const card = (page: Page, id: string) => slot(page).locator(`[data-action="ai-provider"][data-value="${id}"]`);
@@ -42,7 +43,7 @@ test('AI-01 chọn LM Studio, chưa áp dụng: thẻ ghi "Chưa áp dụng", c�
   expect((await noteOf(page, SHORT_ID)).versions[0].provider).toBe('ollama');
 });
 
-test('AI-02 chưa kết nối: nhãn "Chưa kết nối", ô model khoá kèm lý do, Lưu bị chặn', async ({ page }) => {
+test('Model AI chưa kết nối:nhãn "Chưa kết nối", ô model khoá kèm lý do, Lưu bị chặn', async ({ page }) => {
   await fakeServers(page);
   await openApp(page);
   await page.goto('/#/ai');
@@ -81,7 +82,7 @@ test('AI-03 Kết nối thành công: thông báo tìm thấy N model, nhãn "Đ
   expect((await settingsOf(page)).ai.llm.model).toBe('');
 });
 
-test('AI-04 model đã chọn không còn trên máy: Kết nối lại thì bỏ chọn, cảnh báo trong ô', async ({ page }) => {
+test('Model AI, model đã chọn không còn trên máy: Kết nối lại thì bỏ chọn, cảnh báo trong ô', async ({ page }) => {
   await fakeServers(page, { missing: [OLLAMA_MODELS[0]] });
   await openApp(page, { settings: OLLAMA_PICKED });
   await page.goto('/#/ai');
@@ -135,7 +136,7 @@ test('AI-06 Lưu và dùng LM Studio: chọn model rồi lưu, thông báo "Đan
   await expect(page.locator('.ver-info')).toContainText(`LM Studio · ${LMSTUDIO_MODELS[0]}`);
 });
 
-test('AI-07 bản web, nhà cung cấp đám mây: Kết nối tắt kèm lý do Cần bản desktop; ô key che, Xoá key qua hộp xác nhận', async ({ page }) => {
+test('Model AI bản web,nhà cung cấp đám mây: Kết nối tắt kèm lý do Cần bản desktop; ô key che, Xoá key qua hộp xác nhận', async ({ page }) => {
   await openApp(page, { settings: { privacy: { localOnly: false }, ai: { profiles: { openai: { key: 'sk-test-abcd1234' } } } } });
   await page.goto('/#/ai');
   await card(page, 'openai').click();
