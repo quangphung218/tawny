@@ -11,7 +11,7 @@ import { go, render, route } from '../router';
 import { announceFirstRun, firstRunStep } from '../screens/first-run';
 import { mascot } from '../shell/widgets';
 import { attachTimes, lineTime, parseTimePrefix } from '../transcript/times';
-import { llmChat } from './llm';
+import { CHARS_PER_TOKEN, llmChat, PROMPT_CHARS_MAX, REPLY_TOKENS } from './llm';
 import { isLocalLLM, llmErrorHtml } from './providers';
 import { buildEnhanced } from './sample';
 import { addVersion, openCompare, pushVersion, versionsOf } from './versions';
@@ -69,7 +69,16 @@ export function transcriptChunks(n) {
   lines.forEach(l => { if (cur && cur.length + l.length + 1 > CHUNK_CHARS) { chunks.push(cur); cur = ''; } cur += (cur ? '\n' : '') + l; });
   if (cur) chunks.push(cur); return chunks;
 }
-const TIME_RULE = 'Mỗi mục trong diem_chinh, quyet_dinh, cau_hoi và trường viec bắt đầu bằng mốc thời gian [mm:ss] của dòng lời thoại tương ứng, ví dụ "[12:40] Chốt dùng phương án hai". Không rõ mốc thì bỏ phần [mm:ss].';
+const MERGE_GROUP_SYS = 'Gộp các bản tóm tắt phần lời thoại cuộc họp dưới đây thành một bản gạch đầu dòng bằng tiếng Việt: ý chính, quyết định, việc cần làm (ai làm, hạn nếu có), câu hỏi còn mở. Giữ mốc thời gian [mm:ss] của từng gạch đầu dòng. Không bịa thông tin.';
+const joinParts = (ps: string[]) => ps.map((p, i) => `--- Phần ${i + 1} ---\n${p}`).join('\n');
+/** Chia bản tóm tắt các phần thành nhóm liền nhau, mỗi nhóm ghép lại không quá max ký tự (một phần dài hơn max thì đứng riêng). */
+export function groupParts(ps: string[], max: number) {
+  const groups: string[][] = []; let cur: string[] = [];
+  ps.forEach(p => { const next = [...cur, p]; if (cur.length && joinParts(next).length > max) { groups.push(cur); cur = [p]; } else cur = next; });
+  if (cur.length) groups.push(cur);
+  return groups;
+}
+const TIME_RULE ='Mỗi mục trong diem_chinh, quyet_dinh, cau_hoi và trường viec bắt đầu bằng mốc thời gian [mm:ss] của dòng lời thoại tương ứng, ví dụ "[12:40] Chốt dùng phương án hai". Không rõ mốc thì bỏ phần [mm:ss].';
 export async function runSummary(n, use, { signal, onProgress = (_t: string) => {}, onChunk = (_i: number, _st: string) => {} }: { signal?: AbortSignal; onProgress?: (t: string) => void; onChunk?: (i: number, st: string) => void } = {}) {
   const t0 = Date.now();
   const chunks = transcriptChunks(n); const multi = chunks.join('\n').length > CHUNK_CHARS * 1.5 && chunks.length > 1;
@@ -91,7 +100,22 @@ export async function runSummary(n, use, { signal, onProgress = (_t: string) => 
         parts[i] = part.trim(); save(); onChunk(i, 'done');
       }
       onChunk(chunks.length, 'active'); onProgress('Đang gộp các phần thành một bản tóm tắt…');
-      userMsg = `${head}\n\nTóm tắt từng phần của lời thoại:\n${parts.map((p, i) => `--- Phần ${i + 1} ---\n${p}`).join('\n')}`;
+      // Lần gộp cuối phải vừa ngữ cảnh tối đa (llm.ts), chừa chỗ cho lần nhờ viết lại JSON.
+      // Cuộc họp rất dài thì gộp từng nhóm phần liền nhau thành gạch đầu dòng trước, lặp tới khi vừa.
+      const room = PROMPT_CHARS_MAX - REPLY_TOKENS * CHARS_PER_TOKEN - sys.length - head.length - 200;
+      let merged: string[] = parts.slice(0, chunks.length);
+      while (merged.length > 1 && joinParts(merged).length > room) {
+        const groups = groupParts(merged, room);
+        // Mỗi phần đã dài quá chỗ trống: không gom được nữa, llmChat sẽ báo lỗi ctx thay vì để model cắt prompt
+        if (groups.length >= merged.length) break;
+        const next: string[] = [];
+        for (let g = 0; g < groups.length; g++) {
+          onProgress(`Lời thoại rất dài: đang gộp nhóm ${g + 1}/${groups.length}…`);
+          next.push((await llmChat({ use, signal, messages: [{ role: 'system', content: MERGE_GROUP_SYS }, { role: 'user', content: `${head}\n\nTóm tắt từng phần của lời thoại:\n${joinParts(groups[g])}` }] })).trim());
+        }
+        merged = next;
+      }
+      userMsg = `${head}\n\nTóm tắt từng phần của lời thoại:\n${joinParts(merged)}`;
     } else userMsg = meetingContext(n).ctx;
     const messages = [{ role: 'system', content: sys }, { role: 'user', content: userMsg }];
     text = await llmChat({ use, messages, json: true, signal, onToken: (_, all) => onProgress(`${multi ? 'Đang gộp: ' : ''}đã nhận ${all.length} ký tự…`) });
@@ -132,7 +156,8 @@ export async function enhanceReal(n, use, opts: Record<string, any> = {}) {
   } catch (err) {
     done = true; if (opts.bg) procEnd(); if (ctrl.signal.aborted) { toast(err.kept ? 'Đã huỷ. Các phần đã xong được giữ lại để chạy tiếp.' : 'Đã huỷ tóm tắt. Bản tóm tắt cũ vẫn giữ nguyên.', 'info', 3000); return; }
     const kept = err.kept || 0;
-    if (err.kind !== 'json') { markLLM(use, { ok: false, error: err.kind === 'http' ? `Tóm tắt lỗi: server trả về lỗi ${err.status}.` : `Tóm tắt lỗi: không gọi được ${esc(useBase(use))}.` }); save(); }
+    // Lỗi ctx chưa gửi request nào: model vẫn kết nối được
+    if (err.kind !== 'json' && err.kind !== 'ctx') { markLLM(use, { ok: false, error: err.kind === 'http' ? `Tóm tắt lỗi: server trả về lỗi ${err.status}.` : `Tóm tắt lỗi: không gọi được ${esc(useBase(use))}.` }); save(); }
     openModal({ title: 'Chưa tóm tắt được', body: `${kept ? `<p class="small"><strong>Đã xong ${kept}/${err.chunks} phần.</strong> Bấm Chạy tiếp sẽ chạy từ phần còn thiếu.</p>` : ''}${err.kind === 'json' ? `<p>Model trả về nội dung không đúng định dạng nên mình chưa ghi đè bản tóm tắt cũ. Thử model lớn hơn, hoặc giảm Độ sáng tạo.</p>${err.text ? `<pre class="w-err">${esc(err.text.slice(0, 300))}</pre>` : ''}` : llmErrorHtml(err)}`,
       foot: `<a class="btn" href="#/ai" data-action="close-modal">${icon('settings', 'icon icon-sm')}Mở Model AI</a><button class="btn btn-primary" data-action="ver-redo-run" data-note="${n.id}" data-provider="${use.provider}" data-model="${esc(use.model)}">${icon('refresh', 'icon icon-sm')}${kept ? 'Chạy tiếp' : 'Thử lại'}</button>` });
   }
@@ -167,7 +192,7 @@ export async function enhancePair(n, uses) {
     const el = $('#pair-' + k); if (!el) return;
     const r = results[k];
     if (r.status === 'fulfilled') el.innerHTML = `<strong class="od-truncate">${esc(labelOf(u))}</strong><span class="small pair-ok">${icon('check', 'icon icon-sm')}Xong · ${r.value.e.actions.length} việc · đã lưu thành phiên bản</span>`;
-    else { const err = r.reason || {}; const why = err.kind === 'json' ? 'Model trả về sai định dạng.' : err.kind === 'http' ? `Lỗi ${err.status} từ server.` : 'Không gọi được server.'; el.innerHTML = `<strong class="od-truncate">${esc(labelOf(u))}</strong><span class="small pair-err">${icon('alert', 'icon icon-sm')}${why}${err.kept ? ` Đã xong ${err.kept}/${err.chunks} phần.` : ''}</span><button class="btn btn-sm" data-action="ver-redo-run" data-note="${n.id}" data-provider="${u.provider}" data-model="${esc(u.model)}">${icon('refresh', 'icon icon-sm')}${err.kept ? 'Chạy tiếp' : 'Chạy lại'}</button>`; }
+    else { const err = r.reason || {}; const why = err.kind === 'json' ? 'Model trả về sai định dạng.' : err.kind === 'ctx' ? 'Nội dung quá dài so với ngữ cảnh của model.' : err.kind === 'http' ? `Lỗi ${err.status} từ server.` : 'Không gọi được server.'; el.innerHTML = `<strong class="od-truncate">${esc(labelOf(u))}</strong><span class="small pair-err">${icon('alert', 'icon icon-sm')}${why}${err.kept ? ` Đã xong ${err.kept}/${err.chunks} phần.` : ''}</span><button class="btn btn-sm" data-action="ver-redo-run" data-note="${n.id}" data-provider="${u.provider}" data-model="${esc(u.model)}">${icon('refresh', 'icon icon-sm')}${err.kept ? 'Chạy tiếp' : 'Chạy lại'}</button>`; }
   });
   const t = $('#process-title'); if (t) t.textContent = ok[0] || ok[1] ? 'Xong 1 trong 2 model' : 'Cả 2 model chưa chạy được';
   const mc = $('.modal .mascot'); if (mc) { mc.classList.remove('mascot--processing'); mc.classList.add(ok[0] || ok[1] ? 'mascot--done' : 'mascot--idle'); }
