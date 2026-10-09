@@ -1,0 +1,52 @@
+/* Trạng thái tương tác bổ sung, ngoài prototype (tokens.css → overrides.css phải giữ nguyên văn prototype).
+   Nạp sau cùng nên thắng quy tắc gốc cùng độ ưu tiên. Mọi vòng focus vẫn dùng chung --ring và --ring-gap. */
+:root {
+  --ring-w: 3px;
+  --ring: var(--ring-w) solid var(--focus);
+  /* vòng focus nhô ra ngoài control bấy nhiêu: khung cuộn chứa control phải chừa ít nhất chừng này */
+  --ring-reach: calc(var(--ring-w) + var(--ring-gap));
+  /* quầng của ô đang lỗi khi focus: đậm hơn --danger-soft (quầng lúc nghỉ) để vẫn thấy ô nào đang focus */
+  --danger-ring: rgba(185, 52, 52, .3);
+}
+:root[data-theme="dark"] { --danger-ring: rgba(238, 122, 122, .4); }
+
+/* Hàng trong .list: khung bo góc bằng overflow: hidden cắt mất vòng focus vẽ ra ngoài, nên vẽ vào trong hàng.
+   Hàng đầu và cuối bo theo góc trong của khung để vòng không bị cắt ở góc. */
+.list > .list-row:focus-visible { outline-offset: calc(-1 * var(--ring-reach)); }
+.list > .list-row:first-child { border-top-left-radius: calc(var(--r-card) - var(--bw)); border-top-right-radius: calc(var(--r-card) - var(--bw)); }
+.list > .list-row:last-child { border-bottom-left-radius: calc(var(--r-card) - var(--bw)); border-bottom-right-radius: calc(var(--r-card) - var(--bw)); }
+
+/* Ô chọn tự vẽ: viền đổi từ màu mực sang màu focus gần như không khác nhau (nhất là ở chế độ tối),
+   nên focus bằng bàn phím có thêm vòng chung như nút. Bấm chuột thì chỉ đổi viền như cũ. */
+.sel-box:focus-visible { outline: var(--ring); outline-offset: var(--ring-gap); }
+
+/* Control đang khoá vẫn nhận focus (aria-disabled) để đọc được lý do. opacity của control làm mờ luôn vòng focus,
+   nên lúc focus bằng bàn phím bỏ opacity và phủ lớp nền nửa trong suốt lên control để vẫn trông như đang khoá. */
+:is(.btn, .option-card, .sel-box)[aria-disabled="true"]:focus-visible { opacity: 1; position: relative; }
+:is(.btn, .option-card, .sel-box)[aria-disabled="true"]:focus-visible::before {
+  content: ""; position: absolute; inset: calc(-1 * var(--bw)); z-index: 1; border-radius: inherit;
+  background: var(--surface); opacity: .5; pointer-events: none;
+}
+
+/* Thẻ chọn nguồn thu: radio ẩn bên trong nhận focus cả khi bấm chuột, :focus-within làm hiện vòng focus khi bấm.
+   Chỉ hiện khi radio được focus bằng bàn phím. */
+.src-card:focus-within { outline: none; }
+.src-card:has(input:focus-visible) { outline: var(--ring); outline-offset: var(--ring-gap); }
+
+/* Ô đang lỗi: focus và không focus từng giống hệt nhau */
+.field.has-error .input:focus { box-shadow: 0 0 0 3px var(--danger-ring); }
+
+/* Hàng cuộn ngang cắt vòng focus của chip/mục sát mép. Đệm thêm đủ --ring-reach và kéo lề âm đúng bằng phần đệm thêm,
+   nên chip vẫn nằm đúng chỗ cũ. */
+.suggest-rail {
+  padding: var(--ring-reach);
+  margin: calc(2px - var(--ring-reach)) calc(4px - var(--ring-reach)) calc(6px - var(--ring-reach)) calc(-1 * var(--ring-reach));
+}
+@media (max-width: 1023px) {
+  .settings-nav { padding-top: var(--ring-reach); margin-top: calc(-1 * var(--ring-reach)); }
+}
+@media (max-width: 767px) {
+  .filters { padding-top: var(--ring-reach); margin-top: calc(var(--s4) + 2px - var(--ring-reach)); }
+  /* Màn Việc cần làm đặt margin:0 ngay trên thẻ (src/screens/tasks.ts): chỉ !important mới bù được phần đệm thêm */
+  .filters[style*="margin:0"] { margin-top: calc(2px - var(--ring-reach)) !important; }
+}
