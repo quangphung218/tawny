@@ -5,7 +5,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 
 export const ROOT = path.resolve(import.meta.dirname, '..');
-// Ngoài resources/whisper để dist:mac (extraResources) không chép nhầm model dev vào app
+// Ngoài resources/whisper; dist:mac chỉ lấy binary và đúng model WHISPER_MODEL qua scripts/whisper-bundle.mjs
 export const DEV_DIR = path.join(ROOT, 'resources', 'whisper-dev');
 export const STATE_FILE = path.join(DEV_DIR, 'whisper-dev.json');
 export const BUNDLE_BIN = path.join(ROOT, 'resources', 'whisper', 'bin', 'whisper-server');
