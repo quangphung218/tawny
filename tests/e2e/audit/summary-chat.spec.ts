@@ -39,8 +39,7 @@ const pick = (page: Page, m: string) => modal(page).locator(`[data-action="redo-
 
 /* ---------- Tóm tắt một model ---------- */
 
-// LỖI TT-01 (docs/e2e-gap-audit.md): nút mờ nên phím tắt bỏ qua luôn, không báo "Chưa có gì để tóm tắt…" như CSV.
-test.fail('TT-01 chưa có gì để tóm tắt: nút mờ có lý do đọc được; ⌘/Ctrl+Enter báo "Chưa có gì để tóm tắt…"', async ({ page }) => {
+test('TT-01 chưa có gì để tóm tắt: nút mờ có lý do đọc được; ⌘/Ctrl+Enter báo "Chưa có gì để tóm tắt…"', async ({ page }) => {
   await openApp(page, { settings: LLM_READY });
   await seedNotes(page, [{ id: 'n-blank', title: 'Ghi chú trống', date: '2026-10-02', start: '13:40', end: '', calendar: false, attendees: ['me'], folder: 'ca-nhan', tags: [], template: 'general', duration: 0, raw: '', transcript: [], enhanced: null }]);
   await openNote(page, 'n-blank');
@@ -198,25 +197,37 @@ test('TT-14 mốc thời gian, không có file: khung Lời thoại cuộn tới
   await expect(line).toBeInViewport();
 });
 
-// LỖI TT-14-B (docs/e2e-gap-audit.md): mốc sớm hơn dòng lời thoại đầu tiên (model ghi [00:02], dòng đầu ở 00:06) thì bấm không có gì xảy ra.
-test.fail('TT-14 mốc sớm hơn dòng lời thoại đầu tiên: vẫn cuộn tới và nháy dòng gần nhất', async ({ page }) => {
+// TT-14-B (docs/e2e-gap-audit.md): mốc sớm hơn dòng lời thoại đầu tiên (model ghi [00:02], dòng đầu ở 00:06) thì nhảy tới dòng đầu.
+test('TT-14 mốc sớm hơn dòng lời thoại đầu tiên: cuộn tới và nháy dòng đầu tiên', async ({ page }) => {
   await ollamaReplies(page, [summaryAt('00:02')]);
   await openApp(page, { settings: LLM_READY });
   await openNote(page, SHORT_ID);
   await summarize(page);
   await page.locator('[data-action="seek-line"]').first().click();
-  await expect(page.locator('#transcript-list .t-line.is-flash')).toHaveCount(1, { timeout: 2_000 });
+  const line = page.locator('#transcript-list .t-line.is-flash');
+  await expect(line).toHaveCount(1);
+  await expect(line).toHaveAttribute('data-t', '6');
+  await expect(line).toBeInViewport();
 });
 
 /* ---------- Chạy 2 model ---------- */
 
-// LỖI SS-01 (docs/e2e-gap-audit.md): CSV muốn ẩn "Thử model khác" khi chưa Thử kết nối; app (và prototype) luôn hiện nút.
-test.fail('SS-01 chưa thử kết nối: thanh phiên bản không có nút Thử model khác', async ({ page }) => {
+// Theo CSV (prototype luôn hiện nút): chưa Thử kết nối lần nào thì không có "Thử model khác"; kết nối rồi thì có.
+test('SS-01 chưa thử kết nối: thanh phiên bản không có nút Thử model khác', async ({ page }) => {
   await openApp(page);
   await openNote(page, DONE_ID);
   await enhancedTab(page).click();
   await expect(page.locator('.ver-bar')).toBeVisible();
-  await expect(page.locator('[data-action="ver-redo"]')).toHaveCount(0, { timeout: 2_000 });
+  await expect(page.locator('.ver-info')).toContainText('Bản mẫu');
+  await expect(page.locator('[data-action="ver-redo"]')).toHaveCount(0);
+  await expectLayoutSane(page);
+});
+
+test('SS-01 đã thử kết nối: thanh phiên bản có nút Thử model khác', async ({ page }) => {
+  await openApp(page, { settings: LLM_READY });
+  await openNote(page, DONE_ID);
+  await enhancedTab(page).click();
+  await expect(page.locator('.ver-bar [data-action="ver-redo"]')).toHaveText('Thử model khác');
 });
 
 test('SS-02 + SS-05 chưa tích gì: nút "Chọn model" bị vô hiệu; tích model thứ 3 thì không được và có thông báo', async ({ page }) => {
