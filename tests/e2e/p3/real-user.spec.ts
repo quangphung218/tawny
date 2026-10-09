@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { SHORT_ID, SHORT_TITLE, enhancedTab, freshStart, openNote } from '../ai/helpers';
-import { BASE_SETTINGS, CAL_ON, FAKE_MEDIA_ARGS, mockOllama, noteOf, openApp, recordFromHome, seedCalendarMeeting, settingsOf } from '../recording/helpers';
+import { BASE_SETTINGS, CAL_ON, FAKE_MEDIA_ARGS, LLM_READY, mockOllama, noteOf, openApp, recordFromHome, seedCalendarMeeting, settingsOf } from '../recording/helpers';
 
 // P3: người dùng thật ngày đầu. Giờ đóng băng 2026-10-02 13:45; ghi chú mẫu "Phỏng vấn Frontend – Lan Anh" trong lịch lúc 14:00.
 test.use({ permissions: ['microphone'], launchOptions: { args: FAKE_MEDIA_ARGS } });
@@ -84,7 +84,7 @@ test('PH-03 lịch bật nhưng tắt "Cuộc họp trong lịch": không có th
 
 test('Trang chủ: Ghi âm ngay, Dừng, về Trang chủ thì mục Hôm nay có ghi chú vừa ghi', async ({ page }) => {
   await mockOllama(page);
-  await openApp(page, { settings: BASE_SETTINGS });
+  await openApp(page, { settings: { ...BASE_SETTINGS, ...LLM_READY } });
   const id = await recordFromHome(page);
   // Chờ có lời thoại (lời thoại mẫu khi không có whisper.cpp) để bước tóm tắt sau khi dừng có nội dung, như GA-27
   await expect(page.locator('#transcript-list .t-line').first()).toBeVisible({ timeout: 10_000 });
