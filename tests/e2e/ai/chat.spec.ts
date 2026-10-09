@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { CHAT_ANSWER, DONE_ID, SHORT_ID, SHORT_TITLE, chatCalls, fakeServers, openApp, openNote, watchTexts, watched } from './helpers';
+import { CHAT_ANSWER, DONE_ID, LLM_READY, SHORT_ID, SHORT_TITLE, chatCalls, fakeServers, openApp, openNote, watchTexts, watched } from './helpers';
 
 // 10.8 Hỏi đáp.
 
@@ -52,7 +52,7 @@ test('HD-02 gợi ý, kết quả mẫu: hiện câu hỏi và dấu đang trả
 
 test('HD-05 Ollama thật: câu trả lời hiện dần từng chữ, cuối ghi "Ollama · tên model"', async ({ page }) => {
   const srv = await fakeServers(page, { delay: 300 });
-  await openApp(page);
+  await openApp(page, { settings: LLM_READY });
   await openNote(page, SHORT_ID);
   await page.locator('.toolbar [data-action="toggle-chat"]').click();
   await watchTexts(page, `${log} .bubble-ai`, '__answer');

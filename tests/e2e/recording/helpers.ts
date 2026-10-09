@@ -99,6 +99,31 @@ export async function seedCalendarMeeting(page: Page) {
 /** Mặc định cho các ca ghi âm: không hỏi gửi âm thanh lên Google, lời thoại mẫu chạy trong lúc ghi. */
 export const BASE_SETTINGS = { privacy: { cloudSpeech: 'never' } };
 
+/* Từ P5 app không có model tóm tắt mặc định: chưa Kết nối và chọn model thì Tóm tắt, Hỏi đáp chỉ mở hộp
+   "Chưa chọn model tóm tắt". Ca cần tóm tắt hoặc hỏi đáp gộp LLM_READY vào settings: trạng thái sau khi người dùng
+   Kết nối Ollama (server giả bằng page.route: mockOllama ở đây, fakeServers ở ai/helpers.ts) rồi Lưu model đầu.
+   Không gọi mạng hay model thật. */
+export const OLLAMA_URL = 'http://localhost:11434';
+export const OLLAMA_MODELS = ['qwen2.5:7b', 'llama3.1:8b', 'gemma2:9b'];
+const OLLAMA_CONNECTED = { ok: true, models: OLLAMA_MODELS, at: 0 };
+export const LLM_READY = {
+  ai: {
+    llm: { provider: 'ollama', model: OLLAMA_MODELS[0], endpoint: OLLAMA_URL },
+    profiles: { ollama: { model: OLLAMA_MODELS[0] } },
+    pstatus: { ollama: OLLAMA_CONNECTED },
+    status: { llm: OLLAMA_CONNECTED },
+  },
+};
+/** Gộp LLM_READY vào dữ liệu đã lưu, cho spec tự dựng dữ liệu bằng localStorage thay vì openApp. Tải lại trang sau đó. */
+export async function pickFakeModel(page: Page) {
+  await page.evaluate(({ k, ready }) => {
+    const s = JSON.parse(localStorage.getItem(k) as string);
+    const a = s.settings.ai || (s.settings.ai = {});
+    for (const key of Object.keys(ready)) a[key] = { ...(a[key] || {}), ...ready[key] };
+    localStorage.setItem(k, JSON.stringify(s));
+  }, { k: STORE_KEY, ready: LLM_READY.ai as Record<string, any> });
+}
+
 export function settingsOf(page: Page) {
   return page.evaluate(k => JSON.parse(localStorage.getItem(k) as string).settings, STORE_KEY);
 }
@@ -189,7 +214,7 @@ export const SUMMARY = { tong_quan: 'Nhóm chốt phương án hai.', diem_chinh
 /** Ollama: POST /api/chat trả stream NDJSON chứa JSON tóm tắt sau `delay` ms */
 export async function mockOllama(page: Page, delay = 1500) {
   const calls: string[] = [];
-  await page.route('http://localhost:11434/**', async route => {
+  await page.route(OLLAMA_URL + '/**', async route => {
     if (await preflight(route)) return;
     calls.push(new URL(route.request().url()).pathname);
     await pause(delay);
