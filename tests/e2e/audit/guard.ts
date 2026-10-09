@@ -23,9 +23,12 @@ export async function expectLayoutSane(page: Page, errs?: ConsoleLog) {
   else {
     const m = await page.evaluate(() => {
       const se = document.scrollingElement as HTMLElement; const r = document.querySelector('.main')!.getBoundingClientRect();
-      return { hOverflow: se.scrollWidth - se.clientWidth, left: Math.round(r.left), fullWidth: Math.round(r.width) === se.clientWidth, reachesBottom: Math.round(r.bottom) >= innerHeight };
+      // Trang cuộn ngang thì ghi phần tử tràn phải xa nhất để biết chỗ gây lỗi (phần tử trong khung tự cuộn như thanh mục Cài đặt không làm trang cuộn)
+      let wide = ''; let max = se.clientWidth;
+      if (se.scrollWidth > se.clientWidth) document.querySelectorAll('body *').forEach(el => { const b = el.getBoundingClientRect(); if (b.width && b.right > max + 1) { max = b.right; wide = `${el.tagName.toLowerCase()}.${(el as HTMLElement).className}`.slice(0, 80); } });
+      return { at: location.hash, hOverflow: se.scrollWidth - se.clientWidth, wide, left: Math.round(r.left), fullWidth: Math.round(r.width) === se.clientWidth, reachesBottom: Math.round(r.bottom) >= innerHeight };
     });
-    expect(m).toEqual({ hOverflow: 0, left: 0, fullWidth: true, reachesBottom: true });
+    expect(m).toEqual({ at: m.at, hOverflow: 0, wide: '', left: 0, fullWidth: true, reachesBottom: true });
   }
   if (errs) expect(errs).toEqual([]);
 }
