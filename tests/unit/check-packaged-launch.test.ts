@@ -3,6 +3,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import { checkLaunch, descendants, hasRenderer, parsePs, summarizeIps } from '../../scripts/check-packaged-launch.mjs';
+import { APP_PATH } from '../../scripts/whisper-bundle.mjs';
 
 /* npm run dist:mac: sau khi đóng gói, chạy thử .app; chết sớm hay không mở cửa sổ thì dừng (bản 09/10/2026 crash trace trap lúc khởi động). */
 const ROOT = path.resolve(import.meta.dirname, '../..');
@@ -44,6 +45,15 @@ describe('check-packaged-launch: tiến trình của app', () => {
     expect(s).toContain('Electron Framework ElectronMain');
     expect(s).toContain('Cú Nốt +42');
     expect(summarizeIps('hỏng')).toBe('');
+  });
+
+  it('tên gói không dấu (productName có dấu làm app chết lúc khởi động), tên hiển thị vẫn là Cú Nốt', () => {
+    const builder = readFileSync(path.join(ROOT, 'electron-builder.yml'), 'utf8');
+    const productName = builder.match(/^productName: (.+)$/m)?.[1];
+    expect(productName).toBe('CuNot');
+    expect(productName).toMatch(/^[A-Za-z0-9 ._-]+$/);
+    expect(builder).toMatch(/^ {2}extendInfo:\n {4}CFBundleDisplayName: Cú Nốt\n/m);
+    expect(path.basename(APP_PATH)).toBe(`${productName}.app`);
   });
 
   it('dist:mac chạy thử app sau khi kiểm whisper', () => {
