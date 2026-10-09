@@ -47,7 +47,7 @@ Phiên sửa T99 (lỗi 1 và 4):
 | --- | --- |
 | `npm run typecheck` | Đạt, không lỗi |
 | `npm test` | Đạt, 34 file, 385 test |
-| `npm run test:e2e` | 27 test lỗi, đều ở các spec mà T97 (PR #19) đã sửa trên `main`, ví dụ hộp "Chưa chọn model tóm tắt" vì fixture chưa chọn model. Branch chưa gộp `main` (lệnh `git merge` bị chặn quyền), nên chưa có bản sửa đó |
+| `npm run test:e2e` | Đạt sau khi gộp `main` (T97, PR #19): 187 đạt, 32 bỏ qua. Trước khi gộp có 27 test lỗi, ở đúng các spec T97 đã sửa (fixture chưa chọn model) |
 | `npm run dist:mac`, `node scripts/whisper-bundle.mjs` | Bị chặn quyền; worktree cũng không có `resources/whisper` hay `resources/whisper-dev` |
 
 ## Điểm 2: Luồng thật
