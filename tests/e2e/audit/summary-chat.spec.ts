@@ -1,0 +1,400 @@
+import { expect, test, type Page, type Route } from '@playwright/test';
+import {
+  CHAT_ANSWER, DONE_ID, LLM_READY, LMSTUDIO, LONG_ID, LONG_PARTS, OLLAMA, SHORT_ID, chatCalls, enhancedTab, fakeServers, longNote, modal, noteOf, openApp, openNote,
+  seedNotes, summaryOf, toastWith, watchTexts, watched,
+} from '../ai/helpers';
+import { NET_ABORT, expectLayoutSane, watchConsole } from './guard';
+
+// T104 · Tóm tắt (TT), Chạy 2 model (SS), Hỏi đáp (HD) còn thiếu E2E. Server trên máy giả bằng page.route (ai/helpers.ts).
+
+const A = 'qwen2.5:7b';
+const B = 'llama3.1:8b';
+const C = 'gemma2:9b';
+const enhanceBtn = (page: Page) => page.locator('.toolbar [data-action="enhance"]');
+const CLOUD_SAMPLE = { privacy: { localOnly: false }, ai: { llm: { provider: 'openai', model: 'gpt-4.1' } }, detect: { calendar: false } };
+const CORS = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': '*', 'Access-Control-Allow-Methods': 'GET, POST, OPTIONS' };
+
+/** Ollama giả trả lần lượt các nội dung trong `replies` cho mỗi POST /api/chat (lặp lại nội dung cuối) */
+async function ollamaReplies(page: Page, replies: string[]) {
+  const calls: any[] = [];
+  await page.route(OLLAMA + '/**', async (route: Route) => {
+    if (route.request().method() === 'OPTIONS') return route.fulfill({ status: 204, headers: CORS });
+    const body = route.request().postDataJSON() || {}; calls.push(body);
+    const content = replies[Math.min(calls.length - 1, replies.length - 1)];
+    const lines = [JSON.stringify({ model: body.model, message: { role: 'assistant', content }, done: false }), JSON.stringify({ model: body.model, message: { role: 'assistant', content: '' }, done: true })];
+    await route.fulfill({ status: 200, headers: CORS, contentType: 'application/x-ndjson', body: lines.join('\n') + '\n' });
+  });
+  return calls;
+}
+async function summarize(page: Page) {
+  await enhanceBtn(page).click();
+  await expect(enhancedTab(page)).toHaveAttribute('aria-selected', 'true', { timeout: 10_000 });
+  await expect(page.locator('#modal-root')).toBeEmpty();
+}
+async function openRedo(page: Page) {
+  await page.locator('[data-action="ver-redo"]').click();
+  await expect(modal(page).locator('#modal-title')).toHaveText('Thử model khác');
+}
+const pick = (page: Page, m: string) => modal(page).locator(`[data-action="redo-pick"][data-model="${m}"]`).click();
+
+/* ---------- Tóm tắt một model ---------- */
+
+// LỖI TT-01 (docs/e2e-gap-audit.md): nút mờ nên phím tắt bỏ qua luôn, không báo "Chưa có gì để tóm tắt…" như CSV.
+test.fail('TT-01 chưa có gì để tóm tắt: nút mờ có lý do đọc được; ⌘/Ctrl+Enter báo "Chưa có gì để tóm tắt…"', async ({ page }) => {
+  await openApp(page, { settings: LLM_READY });
+  await seedNotes(page, [{ id: 'n-blank', title: 'Ghi chú trống', date: '2026-10-02', start: '13:40', end: '', calendar: false, attendees: ['me'], folder: 'ca-nhan', tags: [], template: 'general', duration: 0, raw: '', transcript: [], enhanced: null }]);
+  await openNote(page, 'n-blank');
+  await expect(enhanceBtn(page)).toHaveAttribute('aria-disabled', 'true');
+  await expect(enhanceBtn(page).locator('.sr-only')).toHaveText('. Gõ ghi chú hoặc ghi âm trước');
+  await page.locator('#view').focus();
+  await page.keyboard.press('ControlOrMeta+Enter');
+  await expect(toastWith(page, 'Chưa có gì để tóm tắt. Gõ vài dòng hoặc ghi âm trước.')).toBeVisible({ timeout: 2_000 });
+});
+
+test('TT-02 kết quả mẫu (nhà cung cấp trên mạng): hộp 3 bước khoảng 3 giây, mở tab Bản tóm tắt, phiên bản ghi kết quả mẫu', async ({ page }) => {
+  const errs = watchConsole(page);
+  await openApp(page, { settings: CLOUD_SAMPLE });
+  await openNote(page, SHORT_ID);
+  const t0 = Date.now();
+  await enhanceBtn(page).click();
+  await expect(modal(page).locator('#modal-title')).toHaveText('Đang tóm tắt cuộc họp');
+  await expect(modal(page).locator('.process-step')).toHaveCount(3);
+  await expect(enhancedTab(page)).toHaveAttribute('aria-selected', 'true', { timeout: 8_000 });
+  const ms = Date.now() - t0;
+  expect(ms).toBeGreaterThan(2_500);
+  expect(ms).toBeLessThan(6_000);
+  await expect(page.locator('.enh-hint')).toContainText('Kết quả mẫu, chưa dùng model thật.');
+  await expect(page.locator('.ver-info')).toContainText('Bản mẫu');
+  await expectLayoutSane(page, errs);
+});
+
+test('TT-04 LM Studio, lời thoại ngắn: gọi một lần /v1/chat/completions, nhãn ghi LM Studio', async ({ page }) => {
+  const srv = await fakeServers(page, { delay: 600 });
+  const lms = { provider: 'oai-local', model: 'qwen2.5-7b-instruct', endpoint: LMSTUDIO + '/v1' };
+  await openApp(page, { settings: { ai: { llm: lms, profiles: { 'oai-local': { model: lms.model, endpoint: lms.endpoint } }, pstatus: { 'oai-local': { ok: true, models: [lms.model], at: 0 } } } } });
+  await openNote(page, SHORT_ID);
+  await enhanceBtn(page).click();
+  await expect(modal(page).locator('#process-title')).toHaveText('LM Studio · qwen2.5-7b-instruct đang viết…');
+  await expect(modal(page).locator('.chunk-steps')).toHaveCount(0);
+  await expect(enhancedTab(page)).toHaveAttribute('aria-selected', 'true', { timeout: 10_000 });
+  expect(chatCalls(srv).map(c => [c.server, c.path])).toEqual([['lmstudio', '/v1/chat/completions']]);
+  await expect(page.locator('.ver-info')).toContainText('LM Studio · qwen2.5-7b-instruct');
+});
+
+test('TT-07 JSON sai, viết lại được: báo "Kết quả chưa đúng định dạng, đang nhờ model viết lại…", rồi lưu phiên bản', async ({ page }) => {
+  const calls = await ollamaReplies(page, ['Đây là bản tóm tắt nhưng không phải JSON', JSON.stringify(summaryOf(A))]);
+  await openApp(page, { settings: LLM_READY });
+  await openNote(page, SHORT_ID);
+  await watchTexts(page, '#llm-progress', '__progress');
+  await summarize(page);
+  expect(await watched(page, '__progress')).toContain('Kết quả chưa đúng định dạng, đang nhờ model viết lại…');
+  expect(calls).toHaveLength(2);
+  const n = await noteOf(page, SHORT_ID);
+  expect(n.versions).toHaveLength(1);
+  expect(n.enhanced.summary).toBe(summaryOf(A).tong_quan);
+});
+
+test('TT-08 JSON sai cả hai lần: hộp lỗi kèm ~300 ký tự đầu, bản cũ giữ nguyên, không thêm phiên bản', async ({ page }) => {
+  const bad = 'Không phải JSON. ' + 'x'.repeat(500);
+  await ollamaReplies(page, [bad]);
+  await openApp(page, { settings: LLM_READY });
+  await openNote(page, DONE_ID);
+  const before = await noteOf(page, DONE_ID);
+  await enhanceBtn(page).click();
+  await expect(modal(page).locator('#modal-title')).toHaveText('Chưa tóm tắt được', { timeout: 10_000 });
+  await expect(modal(page)).toContainText('không đúng định dạng');
+  await expect(modal(page).locator('pre.w-err')).toHaveText(bad.slice(0, 300));
+  const n = await noteOf(page, DONE_ID);
+  expect(n.enhanced).toEqual(before.enhanced);
+  expect((n.versions || []).length).toBeLessThanOrEqual(1);
+});
+
+test('TT-10 phiên bản thứ hai: "Phiên bản 2/2", việc đã tick vẫn tick khi bản mới có việc trùng nội dung', async ({ page }) => {
+  const errs = watchConsole(page);
+  await fakeServers(page, { delay: 300 });
+  await openApp(page, { settings: LLM_READY });
+  await openNote(page, SHORT_ID);
+  await summarize(page);
+  const task = page.locator('.action-row', { hasText: 'Gửi kế hoạch chi tiết' });
+  await task.locator('label.check').click();
+  await expect(task.locator('input')).toBeChecked();
+  await summarize(page);
+  await expect(page.locator('.ver-info')).toContainText('Phiên bản 2/2 · đang dùng');
+  await expect(page.locator('.action-row', { hasText: 'Gửi kế hoạch chi tiết' }).locator('input')).toBeChecked();
+  await expectLayoutSane(page, errs);
+});
+
+test('TT-11 quá 10 bản: vẫn 10 bản, bản cũ nhất không phải bản đang dùng bị xoá, bản 1 (đang dùng) còn', async ({ page }) => {
+  await fakeServers(page, { delay: 200 });
+  const e = (i: number) => ({ summary: `Bản ${i}`, points: [], decisions: [], actions: [], questions: [] });
+  const versions = Array.from({ length: 10 }, (_, i) => ({ id: `v-${i + 1}`, at: Date.UTC(2026, 9, 1, 8, i), provider: 'ollama', model: A, seconds: 1, sample: false, edited: false, data: i === 0 ? null : e(i + 1) }));
+  const note = { id: 'n-ten', title: 'Họp có 10 bản', date: '2026-10-01', start: '09:00', end: '09:30', calendar: false, attendees: ['me'], folder: 'san-pham', tags: [], template: 'general', duration: 30, raw: '', transcript: [['me', 'Mình chốt phương án hai nhé.', 0]], enhanced: e(1), versions, vActive: 'v-1' };
+  await openApp(page, { settings: LLM_READY });
+  await seedNotes(page, [note]);
+  await openNote(page, 'n-ten');
+  await summarize(page);
+  const n = await noteOf(page, 'n-ten');
+  expect(n.versions).toHaveLength(10);
+  const ids = n.versions.map((v: any) => v.id);
+  expect(ids).toContain('v-1');
+  expect(ids).not.toContain('v-2');
+});
+
+test('TT-12 + SS-03 Thử model khác với 1 model rồi dùng lại bản cũ: bản cũ chỉ xem; Dùng bản này thì Việc cần làm theo bản đó', async ({ page }) => {
+  const errs = watchConsole(page);
+  const srv = await fakeServers(page, { delay: 300 });
+  await openApp(page, { settings: LLM_READY });
+  await openNote(page, SHORT_ID);
+  await summarize(page);
+
+  // SS-03: chọn 1 model, nút "Chạy với model này", chạy như tóm tắt một model, thêm 1 phiên bản
+  await openRedo(page);
+  await pick(page, B);
+  await expect(modal(page).locator('#redo-go')).toHaveText('Chạy với model này');
+  srv.calls.length = 0;
+  await modal(page).locator('#redo-go').click();
+  await expect(page.locator('.ver-info')).toContainText('Phiên bản 2/2 · đang dùng', { timeout: 10_000 });
+  await expect(page.locator('.ver-info')).toContainText(`Ollama · ${B}`);
+  expect(chatCalls(srv).map(c => c.model)).toEqual([B]);
+
+  // TT-12: xem bản trước, chỉ xem
+  await page.locator('[data-action="ver-step"][data-dir="-1"]').click();
+  await expect(page.locator('.enhanced')).toHaveClass(/is-old/);
+  await expect(page.locator('.enh-hint')).toContainText('Bản cũ, chỉ xem.');
+  await expect(page.locator('[data-enh="summary"]')).toHaveAttribute('contenteditable', 'false');
+  await expect(page.locator('.action-row input').first()).toBeDisabled();
+  await page.locator('[data-action="ver-use"]').click();
+  await expect(toastWith(page, 'Đã đặt bản này làm bản chính.')).toBeVisible();
+  await expect(page.locator('.ver-info')).toContainText('Phiên bản 1/2 · đang dùng');
+  await page.locator('#sidebar .nav-item[href="#/tasks"]').click();
+  await expect(page.locator('.task-row', { hasText: `Việc riêng của ${A}` })).toHaveCount(1);
+  await expect(page.locator('.task-row', { hasText: `Việc riêng của ${B}` })).toHaveCount(0);
+  await expectLayoutSane(page, errs);
+});
+
+/** Bản tóm tắt có một ý gắn mốc `mm:ss` */
+const summaryAt = (mmss: string) => JSON.stringify({ ...summaryOf(A), diem_chinh: [`[${mmss}] Chốt phương án hai`] });
+
+test('TT-14 mốc thời gian, không có file: khung Lời thoại cuộn tới dòng và nháy sáng; đang mở Hỏi đáp thì tự chuyển sang Lời thoại', async ({ page }) => {
+  // Lời thoại mẫu của "1:1 với Minh" có các dòng ở 00:06, 00:30, 00:54, 01:18…
+  await ollamaReplies(page, [summaryAt('01:18')]);
+  await openApp(page, { settings: LLM_READY });
+  await openNote(page, SHORT_ID);
+  await summarize(page);
+  const seek = page.locator('[data-action="seek-line"]').first();
+  await expect(seek).toHaveAttribute('data-t', '78');
+  // Khung Lời thoại đang mở
+  await seek.click();
+  await expect(page.locator('#transcript-list .t-line.is-flash')).toHaveCount(1);
+  await expect(page.locator('#transcript-list .t-line.is-flash')).toHaveCount(0, { timeout: 5_000 });
+  // Đang mở Hỏi đáp
+  await page.locator('.toolbar [data-action="toggle-chat"]').click();
+  await expect(page.locator('#side-pane .pane-head h3')).toHaveText('Hỏi về cuộc họp');
+  await seek.click();
+  await expect(page.locator('#side-pane .pane-head h3')).toHaveText('Lời thoại');
+  const line = page.locator('#transcript-list .t-line.is-flash');
+  await expect(line).toHaveCount(1);
+  await expect(line).toHaveAttribute('data-t', '78');
+  await expect(line).toBeInViewport();
+});
+
+// LỖI TT-14-B (docs/e2e-gap-audit.md): mốc sớm hơn dòng lời thoại đầu tiên (model ghi [00:02], dòng đầu ở 00:06) thì bấm không có gì xảy ra.
+test.fail('TT-14 mốc sớm hơn dòng lời thoại đầu tiên: vẫn cuộn tới và nháy dòng gần nhất', async ({ page }) => {
+  await ollamaReplies(page, [summaryAt('00:02')]);
+  await openApp(page, { settings: LLM_READY });
+  await openNote(page, SHORT_ID);
+  await summarize(page);
+  await page.locator('[data-action="seek-line"]').first().click();
+  await expect(page.locator('#transcript-list .t-line.is-flash')).toHaveCount(1, { timeout: 2_000 });
+});
+
+/* ---------- Chạy 2 model ---------- */
+
+// LỖI SS-01 (docs/e2e-gap-audit.md): CSV muốn ẩn "Thử model khác" khi chưa Thử kết nối; app (và prototype) luôn hiện nút.
+test.fail('SS-01 chưa thử kết nối: thanh phiên bản không có nút Thử model khác', async ({ page }) => {
+  await openApp(page);
+  await openNote(page, DONE_ID);
+  await enhancedTab(page).click();
+  await expect(page.locator('.ver-bar')).toBeVisible();
+  await expect(page.locator('[data-action="ver-redo"]')).toHaveCount(0, { timeout: 2_000 });
+});
+
+test('SS-02 + SS-05 chưa tích gì: nút "Chọn model" bị vô hiệu; tích model thứ 3 thì không được và có thông báo', async ({ page }) => {
+  await openApp(page, { settings: LLM_READY });
+  await openNote(page, DONE_ID);
+  await enhancedTab(page).click();
+  await openRedo(page);
+  const go = modal(page).locator('#redo-go');
+  await expect(go).toHaveText('Chọn model');
+  await expect(go).toHaveAttribute('aria-disabled', 'true');
+  await pick(page, A); await pick(page, B); await pick(page, C);
+  await expect(toastWith(page, 'Tối đa 2 model một lần. Bỏ chọn một model trước.')).toBeVisible();
+  await expect(modal(page).locator(`[data-model="${C}"]`)).toHaveAttribute('aria-pressed', 'false');
+  await expect(modal(page).locator('.redo-item.is-selected')).toHaveCount(2);
+});
+
+test('SS-07 lời thoại dài: mỗi cột có dãy Phần riêng, chạy độc lập; xong mở So sánh', async ({ page }) => {
+  const srv = await fakeServers(page, { delay: 400 });
+  await openApp(page, { settings: LLM_READY });
+  await seedNotes(page, [longNote()]);
+  await openNote(page, LONG_ID);
+  await summarize(page);
+  srv.calls.length = 0;
+  await openRedo(page);
+  await pick(page, A); await pick(page, B);
+  await modal(page).locator('#redo-go').click();
+  for (const k of [0, 1]) await expect(modal(page).locator(`#pair-${k} .chunk-steps li`)).toHaveCount(LONG_PARTS + 1);
+  await expect(modal(page).locator('#modal-title')).toHaveText('So sánh hai bản tóm tắt', { timeout: 20_000 });
+  for (const m of [A, B]) expect(chatCalls(srv).filter(c => c.model === m).map(c => c.kind)).toEqual([...Array(LONG_PARTS).fill('chunk'), 'summary']);
+});
+
+test('SS-08 Huỷ khi đang chạy 2 model: cả hai dừng, báo bản đang dùng giữ nguyên, không thêm phiên bản', async ({ page }) => {
+  await fakeServers(page, { delay: 4000 });
+  await openApp(page, { settings: LLM_READY });
+  await openNote(page, DONE_ID);
+  await enhancedTab(page).click();
+  await openRedo(page);
+  await pick(page, A); await pick(page, B);
+  await modal(page).locator('#redo-go').click();
+  await expect(modal(page).locator('#modal-title')).toHaveText('Đang chạy 2 model');
+  await modal(page).locator('.modal-foot button', { hasText: 'Huỷ' }).click();
+  await expect(toastWith(page, 'Đã huỷ. Bản tóm tắt đang dùng vẫn giữ nguyên.')).toBeVisible();
+  await page.waitForTimeout(4500);
+  const n = await noteOf(page, DONE_ID);
+  expect((n.versions || []).length).toBeLessThanOrEqual(1);
+  await expect(page.locator('#modal-root')).toBeEmpty();
+});
+
+test('SS-10 cả hai lỗi: "Cả 2 model chưa chạy được", mỗi cột "Không gọi được server.", chân hộp có Mở Model AI và Đóng', async ({ page }) => {
+  const errs = watchConsole(page, [NET_ABORT]);
+  const srv = await fakeServers(page, { delay: 200 });
+  await openApp(page, { settings: LLM_READY });
+  await openNote(page, DONE_ID);
+  await enhancedTab(page).click();
+  await openRedo(page);
+  await pick(page, A); await pick(page, B);
+  srv.down = true;
+  await modal(page).locator('#redo-go').click();
+  await expect(modal(page).locator('#process-title')).toHaveText('Cả 2 model chưa chạy được', { timeout: 10_000 });
+  for (const k of [0, 1]) await expect(modal(page).locator(`#pair-${k} .pair-err`)).toHaveText('Không gọi được server.');
+  await expect(modal(page).locator('.modal-foot > *')).toHaveText(['Mở Model AI', 'Đóng']);
+  await expectLayoutSane(page, errs);
+});
+
+test('SS-11 Chạy lại bên lỗi sau khi cài lại model: chạy một model, thêm 1 phiên bản', async ({ page }) => {
+  const srv = await fakeServers(page, { delay: 300, missing: [B] });
+  await openApp(page, { settings: LLM_READY });
+  await openNote(page, DONE_ID);
+  await enhancedTab(page).click();
+  await openRedo(page);
+  await pick(page, A); await pick(page, B);
+  await modal(page).locator('#redo-go').click();
+  await expect(modal(page).locator('#process-title')).toHaveText('Xong 1 trong 2 model', { timeout: 10_000 });
+  expect((await noteOf(page, DONE_ID)).versions).toHaveLength(2);
+  srv.missing = []; srv.calls.length = 0;
+  await modal(page).locator('#pair-1 [data-action="ver-redo-run"]').click();
+  await expect(toastWith(page, `Ollama · ${B} đã tóm tắt xong`)).toBeVisible({ timeout: 10_000 });
+  expect(chatCalls(srv).map(c => c.model)).toEqual([B]);
+  expect((await noteOf(page, DONE_ID)).versions).toHaveLength(3);
+});
+
+/* ---------- Hỏi đáp ---------- */
+
+async function openChat(page: Page) {
+  await page.locator('.toolbar [data-action="toggle-chat"]').click();
+  await expect(page.locator('#chat-input')).toBeFocused();
+}
+async function ask(page: Page, q: string) {
+  const n = await page.locator('#chat-log .bubble-ai .bubble-by').count();
+  await page.locator('#chat-input').fill(q);
+  await page.locator('[data-form="chat"] button[type="submit"]').click();
+  await expect(page.locator('#chat-log .bubble-ai .bubble-by')).toHaveCount(n + 1, { timeout: 10_000 });
+}
+
+test('HD-03 không tìm thấy (kết quả mẫu): trả lời "Không tìm thấy nội dung này…"', async ({ page }) => {
+  await openApp(page, { settings: CLOUD_SAMPLE });
+  await openNote(page, DONE_ID);
+  await openChat(page);
+  await ask(page, 'Paris Tokyo Berlin');
+  await expect(page.locator('#chat-log .bubble-ai').last()).toContainText('Không tìm thấy nội dung này. Thử hỏi cách khác hoặc chọn một gợi ý.');
+});
+
+test('HD-04 câu hỏi trống: bấm Gửi không gửi gì, không thêm bong bóng', async ({ page }) => {
+  const srv = await fakeServers(page);
+  await openApp(page, { settings: LLM_READY });
+  await openNote(page, SHORT_ID);
+  await openChat(page);
+  await page.locator('#chat-input').fill('   ');
+  await page.locator('[data-form="chat"] button[type="submit"]').click();
+  await page.waitForTimeout(500);
+  await expect(page.locator('#chat-log .bubble')).toHaveCount(1);
+  expect(chatCalls(srv)).toHaveLength(0);
+});
+
+test('HD-06 model riêng cho Hỏi đáp: câu trả lời ghi model nhỏ, tóm tắt lại vẫn ghi model tóm tắt', async ({ page }) => {
+  const srv = await fakeServers(page, { delay: 200 });
+  await openApp(page, { settings: { ai: { ...LLM_READY.ai, llm: { ...LLM_READY.ai.llm, chat: { on: true, model: C } } } } });
+  await openNote(page, SHORT_ID);
+  await openChat(page);
+  await ask(page, 'Cuộc họp chốt gì?');
+  await expect(page.locator('#chat-log .bubble-ai .bubble-by').last()).toHaveText(`Ollama · ${C}`);
+  await summarize(page);
+  await expect(page.locator('.ver-info')).toContainText(`Ollama · ${A}`);
+  expect(chatCalls(srv).map(c => [c.kind, c.model])).toEqual([['chat', C], ['summary', A]]);
+});
+
+test('HD-07 không gọi được model: bong bóng "Chưa hỏi được model. Không gọi được …" kèm link Kiểm tra Model AI', async ({ page }) => {
+  const errs = watchConsole(page, [NET_ABORT]);
+  await fakeServers(page, { down: true });
+  await openApp(page, { settings: LLM_READY });
+  await openNote(page, SHORT_ID);
+  await openChat(page);
+  await page.locator('#chat-input').fill('Cuộc họp chốt gì?');
+  await page.locator('[data-form="chat"] button[type="submit"]').click();
+  const b = page.locator('#chat-log .bubble-ai').last();
+  await expect(b).toContainText('Chưa hỏi được model. Không gọi được http://localhost:11434', { timeout: 10_000 });
+  await expect(b.locator('a[href="#/ai"]')).toHaveText('Kiểm tra Model AI');
+  await expect(page.locator('#chat-typing')).toHaveCount(0);
+  await expectLayoutSane(page, errs);
+});
+
+test('HD-08 giữ lịch sử hỏi đáp: sang Trang chủ rồi mở lại, và tải lại trang, vẫn đủ 2 câu hỏi và 2 câu trả lời', async ({ page }) => {
+  await fakeServers(page, { delay: 100 });
+  await openApp(page, { settings: LLM_READY });
+  await openNote(page, SHORT_ID);
+  await openChat(page);
+  await ask(page, 'Câu hỏi một?');
+  await ask(page, 'Câu hỏi hai?');
+  const check = async () => {
+    await expect(page.locator('#chat-log .bubble-me')).toHaveText(['Câu hỏi một?', 'Câu hỏi hai?']);
+    await expect(page.locator('#chat-log .bubble-ai')).toHaveCount(2);
+    await expect(page.locator('#chat-log .bubble-ai').last()).toContainText(CHAT_ANSWER);
+  };
+  await page.locator('#sidebar .nav-item[href="#/home"]').click();
+  await openNote(page, SHORT_ID);
+  if (!(await page.locator('#chat-log').count())) await openChat(page);
+  await check();
+  await page.reload();
+  await expect(page.locator('#note-title-input')).toBeVisible();
+  if (!(await page.locator('#chat-log').count())) await openChat(page);
+  await check();
+});
+
+test('HD-09 + HD-10 Đóng hỏi đáp bằng nút và Esc; ⌘/Ctrl+J nhảy giữa ô ghi chú và ô hỏi', async ({ page }) => {
+  await openApp(page, { settings: LLM_READY });
+  await openNote(page, SHORT_ID);
+  const head = page.locator('#side-pane .pane-head h3');
+  await openChat(page);
+  await page.locator('#side-pane [data-action="toggle-chat"][aria-label="Đóng hỏi đáp"]').click();
+  await expect(head).toHaveText('Lời thoại');
+  await openChat(page);
+  await page.keyboard.press('Escape');
+  await expect(head).toHaveText('Lời thoại');
+
+  await openChat(page);
+  await page.locator('#notes-area').focus();
+  await page.keyboard.press('ControlOrMeta+KeyJ');
+  await expect(page.locator('#chat-input')).toBeFocused();
+  await page.keyboard.press('ControlOrMeta+KeyJ');
+  await expect(page.locator('#notes-area')).toBeFocused();
+});
