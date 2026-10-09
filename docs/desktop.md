@@ -1,6 +1,8 @@
-# Bản desktop: whisper.cpp đóng gói sẵn
+# Bản desktop: tham chiếu kỹ thuật
 
-Bản desktop (Electron) tự chạy `whisper-server` của whisper.cpp khi mở app và dùng nó làm cách tạo lời thoại mặc định, không cần cấu hình gì (docs/spec/ban-giao-dev.md mục 5, quyen-va-chinh-sach.md mục 3).
+Trang này mô tả chi tiết bản desktop (Electron) cho người phát triển: whisper.cpp đóng gói sẵn, cách đóng gói và kiểm bản `.app`, kết nối model AI trên mạng, cách kiểm thủ công. Cài đặt và các lệnh thường dùng nằm ở [README](../README.md); hướng dẫn cho người dùng ở [huong-dan-su-dung.md](huong-dan-su-dung.md).
+
+Bản desktop tự chạy `whisper-server` của whisper.cpp khi mở app và dùng nó làm cách tạo lời thoại mặc định, không cần cấu hình gì (docs/spec/ban-giao-dev.md mục 5, quyen-va-chinh-sach.md mục 3).
 
 ## Build whisper.cpp và tải model
 
@@ -66,7 +68,7 @@ Script cần Chromium của Playwright và `iconutil` (macOS), sinh ra `build/ic
 
 - Tiến trình chính (`electron/whisper.ts`) chọn cổng trống trên `127.0.0.1` theo thứ tự: cổng `17821`, cổng lần trước (lưu ở `userData/whisper.json`), cổng trống bất kỳ. `17821` trống lại thì lần mở sau quay về `17821`. Phải bỏ cổng ưu tiên thì log ghi lý do và cổng đã chọn. Mọi cổng đều bận thì log ghi rõ đã thử những cổng nào, app không chạy server. Sau đó chạy `whisper-server -m <model> --host 127.0.0.1 --port <cổng>`.
 - Có nhiều model trong `models/` thì dùng `ggml-large-v3-turbo-q5_0.bin` nếu có, không thì file `ggml-*.bin` đầu tiên theo tên.
-- Log của server: `~/Library/Application Support/Cú Nốt/logs/whisper-server.log`.
+- Log của server: `<userData>/logs/whisper-server.log`. Electron đặt `userData` theo `name` trong `package.json` (`hootnote`), không theo `productName`, nên theo code đường dẫn là `~/Library/Application Support/hootnote/logs/whisper-server.log` cho cả `npm run electron:dev` lẫn `CuNot.app` (chưa kiểm trên máy). Hộp lỗi whisper trong app vẫn ghi `~/Library/Application Support/Cú Nốt/logs/whisper-server.log`.
 - Server chết khi app đang chạy thì tự khởi động lại một lần trên cùng cổng. Thoát app (⌘Q) thì server bị tắt (SIGTERM, sau 2 giây là SIGKILL).
 - Địa chỉ server được báo cho giao diện qua preload (`window.cuNot.whisper.endpoint`).
 
@@ -134,7 +136,7 @@ Bản web không kết nối nhà cung cấp trên mạng: nút Kết nối kho�
 
 1. `WHISPER_MODEL=ggml-small-q5_1.bin bash scripts/fetch-whisper.sh` rồi `npm run dist:mac`, mở `release/mac-arm64/CuNot.app` (hoặc cài từ file .dmg).
 2. Kiểm tra server đã chạy: `pgrep -fl whisper-server`, và xem log ở trên có dòng `whisper server listening`.
-3. Trong app: Ghi âm ngay, nói tiếng Việt khoảng 30 giây, Dừng ghi. Thanh dưới hiện "Đang tạo lời thoại", sau đó có lời thoại tiếng Việt thật (nguồn "whisper.cpp trên máy"). Bước "Đang tóm tắt" cần Ollama hoặc LM Studio đang chạy.
+3. Trong app: Ghi âm ngay, nói tiếng Việt khoảng 30 giây, Dừng ghi. Thanh dưới hiện "Đang tạo lời thoại", sau đó có lời thoại tiếng Việt thật (nguồn "whisper.cpp trên máy"). Bước "Đang tóm tắt" cần Ollama hoặc LM Studio đang chạy, đã Kết nối và chọn model trong Model AI (app không có model mặc định).
 4. Thoát app bằng ⌘Q, rồi `pgrep -fl whisper-server` không còn kết quả.
 
 Chạy không đóng gói: `npm run electron:dev` sau bước 1 cũng tự chạy server từ `resources/whisper` (khi chưa chạy `npm run whisper:dev`).
