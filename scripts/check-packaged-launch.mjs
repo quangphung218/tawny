@@ -1,5 +1,5 @@
 // Kiểm bản đóng gói mở được: chạy file thực thi trong .app, đợi vài giây, app phải còn sống và đã mở cửa sổ.
-//   node scripts/check-packaged-launch.mjs [đường/dẫn/Cú Nốt.app] [--seconds 10]
+//   node scripts/check-packaged-launch.mjs [đường/dẫn/CuNot.app] [--seconds 10]
 // npm run dist:mac gọi sau electron-builder. Chết sớm (crash lúc nạp main, ký sai…) hay chưa có renderer thì exit 1,
 // in mã thoát, log và crash report mới nhất. Dữ liệu app ghi vào thư mục tạm (CU_NOT_USER_DATA), không đụng dữ liệu thật.
 import { spawn, spawnSync } from 'node:child_process';
