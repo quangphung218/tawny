@@ -27,6 +27,7 @@ Ngày rà: 09/10/2026. Đối chiếu 118 ca trong `docs/spec/ca-kiem-thu.csv` v
   Con số 281 tính cả các ca `test.fail` (lỗi đã biết, chạy "fail như mong đợi").
 
 - T105 (09/10/2026) sửa 3 lỗi mức trung bình và bỏ `test.fail` ở test của chúng. Kết quả chạy lại: `typecheck` sạch, `npm test` 393 pass, `test:e2e` 281 pass và 33 skip, `test:parity` 60/60. Còn `test.fail` ở TT-01, TT-14-B, SS-01, PH-19.
+- T106 (09/10/2026) sửa 2 lỗi mức thấp. Bốn chỗ CSV lệch prototype (SS-01, PH-19, TT-03, AI-13) anh chốt làm theo CSV; prototype chỉ là tham khảo giao diện. Không còn `test.fail` hay `test.fixme` nào cho các lỗi trong báo cáo này. Ba test cũ mang mã AI-02, AI-04, AI-07 đổi tên cho đúng việc chúng kiểm; ca AI-04 theo CSV có test riêng. Kết quả chạy lại: `typecheck` sạch, `npm test` 393 pass, `test:e2e` 285 pass và 32 skip (bớt một skip vì TT-03 không còn `test.fixme`), `test:parity` 60/60. Lần chạy `test:e2e` đầu có GA-08 (`recording/precheck.spec.ts`) hỏng một lần vì mức âm của micro giả đạt 0,293, dưới ngưỡng 0,3; chạy lại 3 lần và chạy lại toàn bộ đều pass.
 
 ## Danh sách lỗi theo mức nghiêm trọng
 
@@ -51,30 +52,29 @@ Ngày rà: 09/10/2026. Đối chiếu 118 ca trong `docs/spec/ca-kiem-thu.csv` v
 - Test: `ai-onboarding.spec.ts` › `AI-14 cửa sổ hẹp 1100px …`, `700px …`, `390px …`.
 - Đã sửa (T105): nhãn đã có `white-space: normal` và `max-width: 100%`, nhưng `width: max-content` làm nhãn đòi cột lưới trong thẻ rộng bằng cả dòng chữ (176px trong thẻ còn 149px). `src/styles/states.css` đặt `width: auto` cho `.provider-grid .flow-badge`: nhãn vẫn ôm vừa chữ và xuống dòng khi thẻ hẹp.
 
-### Thấp
+### Thấp (đã sửa ở T106)
 
 **TT-01. ⌘/Ctrl+Enter trên ghi chú trống không báo gì**
 - Tái hiện: mở một ghi chú không có ghi chú tay và lời thoại, bấm ⌘/Ctrl+Enter. CSV muốn hiện "Chưa có gì để tóm tắt. Gõ vài dòng hoặc ghi âm trước.", nhưng app im lặng vì `src/events/keys.ts` bỏ qua khi nút đang mờ. Nút mờ và lý do đọc được cho trình đọc màn hình thì đã đúng.
-- Test: `summary-chat.spec.ts` › `TT-01 …` (`test.fail`).
-- Đề xuất sửa: khi nút có `aria-disabled`, vẫn gọi `enhance(id)`. Hàm này đã tự báo câu trên khi không có nội dung; khi đang ghi thì báo "Dừng ghi trước khi tóm tắt".
+- Test: `summary-chat.spec.ts` › `TT-01 …`; `recording.spec.ts` › `TT-01 đang ghi ghi chú này …`.
+- Đã sửa (T106): khi nút mờ, phím tắt vẫn báo lý do. Đang ghi chính ghi chú này thì báo "Dừng ghi trước khi tóm tắt." (cùng lý do nút đọc cho trình đọc màn hình) và không tóm tắt. Còn lại thì gọi `enhance(id)`, hàm này tự báo câu của CSV khi chưa có nội dung.
 
 **TT-14-B. Mốc thời gian sớm hơn dòng lời thoại đầu tiên thì bấm không có phản ứng**
 - Tái hiện: model trả ý có mốc `[00:02]` trong khi dòng lời thoại đầu ở 00:06. Bấm nút mốc thì không cuộn, không nháy, không phát.
 - Nguyên nhân: `seek-line` trong `src/events/click.ts` chỉ tìm dòng có `data-t ≤ t`.
-- Test: `summary-chat.spec.ts` › `TT-14 mốc sớm hơn dòng lời thoại đầu tiên …` (`test.fail`).
-- Đề xuất sửa: không có dòng nào thì lấy dòng đầu tiên.
+- Test: `summary-chat.spec.ts` › `TT-14 mốc sớm hơn dòng lời thoại đầu tiên …`.
+- Đã sửa (T106): không có dòng nào trước mốc thì lấy dòng đầu tiên: khung Lời thoại cuộn tới và nháy dòng đó như TT-14. Có file ghi âm thì vẫn phát từ đúng mốc.
 
-### CSV lệch prototype, cần anh quyết
+### CSV lệch prototype (đã làm theo CSV ở T106)
 
-Cả ba chỗ app đang giống prototype; CSV mô tả khác. Sửa theo CSV là đổi giao diện so với prototype (`test:parity`).
+Anh chốt làm theo CSV; prototype chỉ là tham khảo giao diện. Không màn nào trong `test:parity` chụp tới các vùng này, nên `tests/e2e/parity.spec.ts` chỉ ghi chú ngoại lệ, không thêm vùng bỏ qua.
 
-| Mã | CSV mong đợi | App và prototype | Test |
-|---|---|---|---|
-| SS-01 | Chưa Thử kết nối thì không có nút "Thử model khác" | Nút luôn hiện; bấm vào thì hộp hướng dẫn mở Model AI | `summary-chat.spec.ts` › `SS-01 …` (`test.fail`) |
-| PH-19 | Đang ghi, chạy thử phát hiện từ bảng ⌘K thì báo "Đang ghi rồi…" | Bảng ⌘K ẩn lệnh này khi đang ghi. Nút Chạy thử trong Cài đặt báo đúng câu (đã có test pass) | `detect.spec.ts` › `PH-19 Chạy thử từ bảng ⌘K …` (`test.fail`) |
-| TT-03 | Bản tóm tắt ghi "Tạo bởi Ollama · tên model" | Chỉ ghi "Ollama · tên model" ở thanh phiên bản | `ai/summary.spec.ts` (`test.fixme`, đã có trong `tests/KNOWN_ISSUES.md`) |
-
-Thêm một chỗ lệch chữ, không đánh dấu fail: ở AI-13, CSV gọi nút là "Điền lại câu lệnh gốc", app ghi "Về câu lệnh gốc". Thông báo sau khi bấm đúng như CSV.
+| Mã | CSV mong đợi | Prototype | App sau T106 | Test |
+|---|---|---|---|---|
+| SS-01 | Chưa Thử kết nối thì không có nút "Thử model khác" | Nút luôn hiện | Ẩn nút khi chưa có kết quả Kết nối nào (`pstatus` rỗng); kết nối rồi thì hiện | `summary-chat.spec.ts` › `SS-01 chưa thử kết nối …`, `SS-01 đã thử kết nối …` |
+| PH-19 | Đang ghi, chạy thử phát hiện từ bảng ⌘K thì báo "Đang ghi rồi…" | Bảng ⌘K ẩn lệnh này khi đang ghi | Bảng ⌘K luôn có lệnh khi bật App họp dùng micro; chạy khi đang ghi thì báo và không có thẻ | `detect.spec.ts` › `PH-19 Chạy thử từ bảng ⌘K …` |
+| TT-03 | Bản tóm tắt ghi "Tạo bởi Ollama · tên model" | Chỉ ghi "Ollama · tên model" | Thanh phiên bản ghi "Tạo bởi Ollama · qwen2.5:7b · 13:45 2/10"; bản mẫu vẫn ghi "Bản mẫu" | `ai/summary.spec.ts` › `TT-03 bản tóm tắt ghi "Tạo bởi …"` |
+| AI-13 | Nút "Điền lại câu lệnh gốc" | "Về câu lệnh gốc" | "Điền lại câu lệnh gốc" | `ai-onboarding.spec.ts` › `AI-13 …` |
 
 ### Ghi nhận, không phải lỗi trên trình duyệt thật
 
@@ -85,8 +85,8 @@ Thêm một chỗ lệch chữ, không đánh dấu fail: ở AI-13, CSV gọi n
 Trạng thái:
 - **có**: đã có E2E kiểm hành vi từ trước.
 - **mới**: test T104 thêm.
-- **lỗi**: có test `test.fail` (hoặc `test.fixme` với TT-03).
-- **lệch**: test cũ mang mã ca nhưng kiểm việc khác CSV.
+- **lỗi**: có test `test.fail` (hoặc `test.fixme` với TT-03) lúc T104. Đã sửa hết ở T105, T106.
+- **lệch**: test cũ mang mã ca nhưng kiểm việc khác CSV. T106 đã đổi tên các test này.
 - **unit**: chỉ có test unit.
 
 Đường dẫn `audit/…`, `ai/…`, `recording/…`, `p3/…`, `electron/…` tính từ `tests/e2e/`.
@@ -120,27 +120,27 @@ Trạng thái:
 | PH-04, PH-06, PH-08, PH-09, PH-10, PH-11, PH-12 | `audit/detect.spec.ts` | mới |
 | PH-13 | `recording/detect.spec.ts` (kiểm `#sr-live`) | có, VoiceOver thật còn thủ công |
 | PH-14, PH-15, PH-16, PH-17, PH-18, PH-20, PH-22, PH-24, PH-25 | `audit/detect.spec.ts` | mới |
-| PH-19 | `audit/detect.spec.ts` | mới (nút Cài đặt) và lỗi (bảng ⌘K) |
+| PH-19 | `audit/detect.spec.ts` | mới (nút Cài đặt và bảng ⌘K), lỗi bảng ⌘K đã sửa (T106) |
 | PH-23 | `audit/recording-permission.spec.ts` | mới |
 
 ### Tóm tắt một model (TT)
 
 | Ca | Test | Trạng thái |
 |---|---|---|
-| TT-01 | `audit/summary-chat.spec.ts` | lỗi |
+| TT-01 | `audit/summary-chat.spec.ts`, `audit/recording.spec.ts` (đang ghi) | mới, lỗi đã sửa (T106) |
 | TT-02, TT-04 | `audit/summary-chat.spec.ts` | mới |
-| TT-03 | `ai/summary.spec.ts` | có, dòng "Tạo bởi" là lỗi (fixme, chờ anh quyết) |
+| TT-03 | `ai/summary.spec.ts` | có, dòng "Tạo bởi" đã thêm (T106) |
 | TT-05, TT-06, TT-09 | `ai/summary.spec.ts` | có |
 | TT-07, TT-08 | `audit/summary-chat.spec.ts` | mới (trước chỉ có unit) |
 | TT-10, TT-11, TT-12 | `audit/summary-chat.spec.ts` | mới |
 | TT-13 | `ai/summary-audio.spec.ts` | có |
-| TT-14 | `audit/summary-chat.spec.ts` | mới, kèm lỗi TT-14-B |
+| TT-14 | `audit/summary-chat.spec.ts` | mới, lỗi TT-14-B đã sửa (T106) |
 
 ### Chạy 2 model (SS)
 
 | Ca | Test | Trạng thái |
 |---|---|---|
-| SS-01 | `audit/summary-chat.spec.ts` | lỗi (CSV lệch prototype) |
+| SS-01 | `audit/summary-chat.spec.ts` | mới, làm theo CSV (T106) |
 | SS-02, SS-03, SS-05, SS-07, SS-08, SS-10, SS-11 | `audit/summary-chat.spec.ts` | mới |
 | SS-04 | `ai/compare.spec.ts` (bước chọn 2 model) | có |
 | SS-06, SS-09, SS-12 | `ai/compare.spec.ts` | có |
@@ -158,11 +158,12 @@ Trạng thái:
 | Ca | Test | Trạng thái |
 |---|---|---|
 | AI-01, AI-03, AI-05, AI-06, AI-08 | `ai/ai-settings.spec.ts` | có |
-| AI-02 | `audit/ai-onboarding.spec.ts` | lệch → mới. Test cũ mang mã AI-02 kiểm trạng thái "Chưa kết nối" |
-| AI-04 | `ai/model-connect.spec.ts` › MC-09 | lệch. Test cũ mang mã AI-04 kiểm "model không còn trên máy"; ý của CSV do MC-09 kiểm |
-| AI-07 | `audit/ai-onboarding.spec.ts` | lệch → mới. Test cũ mang mã AI-07 kiểm nhà cung cấp đám mây trên bản web |
+| AI-02 | `audit/ai-onboarding.spec.ts` | mới. Test cũ mang mã AI-02 (kiểm "Chưa kết nối") đổi tên thành `Model AI chưa kết nối …` ở `ai/ai-settings.spec.ts` (T106) |
+| AI-04 | `audit/ai-onboarding.spec.ts` (T106), `ai/model-connect.spec.ts` › MC-09 | mới. Test cũ mang mã AI-04 (kiểm "model không còn trên máy") đổi tên thành `Model AI, model đã chọn không còn trên máy …`. CSV ví dụ `ollama pull qwen2.5:7b`; app ghi `ollama pull <tên model>` vì đã bỏ model mặc định từ P5 |
+| AI-07 | `audit/ai-onboarding.spec.ts` | mới. Test cũ mang mã AI-07 (kiểm nhà cung cấp đám mây trên bản web) đổi tên thành `Model AI bản web, nhà cung cấp đám mây …` (T106) |
 | AI-09 | `ai/model-connect.spec.ts` › MC-02, MC-03 (cầu nối desktop giả) | có, gọi API OpenAI thật còn thủ công |
-| AI-10, AI-11, AI-12, AI-13 | `audit/ai-onboarding.spec.ts` | mới |
+| AI-10, AI-11, AI-12 | `audit/ai-onboarding.spec.ts` | mới |
+| AI-13 | `audit/ai-onboarding.spec.ts` | mới, tên nút theo CSV (T106) |
 | AI-14 | `audit/ai-onboarding.spec.ts` (1100, 700, 390px) | mới, lỗi ở 1100px đã sửa (T105) |
 
 ### Onboarding (OB)
