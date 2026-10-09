@@ -121,7 +121,7 @@ Công cụ: `electron-builder` 26.15.3, cấu hình ở `electron-builder.yml`, 
 | whisper-server trong `.app` có được ký kèm hardened runtime không | — | Chưa xác minh. Lệnh kiểm ở checklist bước 6 |
 | whisper-server có phụ thuộc thư viện ngoài hệ thống không | Build tĩnh, Metal nhúng shader. Từ T99, thư viện ngoài hệ thống (ví dụ `libomp`) được chép cạnh binary và `--check-app` kiểm lại | Chưa xác minh trên binary thật. Lỗi 9 |
 | Web trong `app.asar` phục vụ qua `app://cu-not` (`net.fetch` tới `file://` trong asar) | `asar: true` | Chưa xác minh. Test e2e chạy Electron từ mã nguồn, không qua asar. Mở `.app` thấy màn trắng là lỗi ở đây |
-| Build thử và mở `.app` | Từ T100: `productName: CuNot`, `CFBundleDisplayName: Cú Nốt`; `dist:mac` chạy thử app 10 giây (`scripts/check-packaged-launch.mjs`) | Với `productName: Cú Nốt`, app chết ngay lúc nạp main (SIGTRAP). `scripts/diagnose-packaged-launch.sh` (09/10/2026): mọi biến thể giữ tên có dấu đều chết, kể cả ký lại, tắt fuse, bỏ hardened runtime, bỏ whisper, chỉ đổi file thực thi; build lại với `productName` không dấu thì sống quá 10 giây và mở cửa sổ |
+| Build thử và mở `.app` | Từ T100: `productName: CuNot`, `CFBundleDisplayName: Cú Nốt`; `dist:mac` chạy thử app 10 giây (`scripts/check-packaged-launch.mjs`) | Với `productName: Cú Nốt`, app chết ngay lúc nạp main (SIGTRAP). `scripts/diagnose-packaged-launch.sh` (09/10/2026): mọi biến thể giữ tên có dấu đều chết, kể cả ký lại, tắt fuse, bỏ hardened runtime, bỏ whisper, chỉ đổi file thực thi; build lại với `productName` không dấu thì sống quá 10 giây và mở cửa sổ. `npm run dist:mac` với cấu hình mới: `CuNot.app` còn chạy sau 10 giây và đã mở cửa sổ (09/10/2026) |
 
 ## Checklist để anh tự thử
 
