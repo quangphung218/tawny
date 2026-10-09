@@ -1,7 +1,8 @@
 import { expect, test, type Page } from '@playwright/test';
-import { BASE_SETTINGS, FAKE_MEDIA_ARGS, WHISPER_SEGMENTS, mockOllama, mockWhisper, noteOf, openApp, recordFor, recordFromHome, watchModals, watchProcBar } from './helpers';
+import { BASE_SETTINGS, FAKE_MEDIA_ARGS, LLM_READY, WHISPER_SEGMENTS, mockOllama, mockWhisper, noteOf, openApp, recordFor, recordFromHome, watchModals, watchProcBar } from './helpers';
 
-// 10.4 Sau khi dừng ghi. whisper.cpp (/inference) và Ollama (/api/chat) được giả lập bằng page.route.
+// 10.4 Sau khi dừng ghi. whisper.cpp (/inference) và Ollama (/api/chat) được giả lập bằng page.route;
+// ca tự tóm tắt chọn sẵn model Ollama giả (LLM_READY) vì app không có model mặc định.
 test.use({ permissions: ['microphone'], launchOptions: { args: FAKE_MEDIA_ARGS } });
 
 const enhancedTab = (page: Page) => page.locator('[data-action="note-tab"][data-value="enhanced"]');
@@ -10,7 +11,7 @@ const transcriptLines = (page: Page) => page.locator('#transcript-list .t-line')
 test('GA-26 tự xử lý, có whisper.cpp: không hiện hộp nào, thanh dưới hiện tạo lời thoại rồi tóm tắt, mở tab Bản tóm tắt', async ({ page }) => {
   const whisper = await mockWhisper(page);
   const ollama = await mockOllama(page);
-  await openApp(page, { settings: { ...BASE_SETTINGS, ai: { stt: { provider: 'local-stt', model: '', endpoint: 'http://127.0.0.1:17821' } } } });
+  await openApp(page, { settings: { ...BASE_SETTINGS, ai: { ...LLM_READY.ai, stt: { provider: 'local-stt', model: '', endpoint: 'http://127.0.0.1:17821' } } } });
   const id = await recordFromHome(page);
   await recordFor(page, 3);
   await watchModals(page);
@@ -36,7 +37,7 @@ test('GA-26 tự xử lý, có whisper.cpp: không hiện hộp nào, thanh dư�
 test('GA-27 tự xử lý, không có whisper.cpp: lời thoại mẫu, đi thẳng tới bước tóm tắt trên thanh dưới', async ({ page }) => {
   const whisper = await mockWhisper(page);
   const ollama = await mockOllama(page);
-  await openApp(page, { settings: BASE_SETTINGS });
+  await openApp(page, { settings: { ...BASE_SETTINGS, ...LLM_READY } });
   const id = await recordFromHome(page);
   await expect(transcriptLines(page).first()).toBeVisible({ timeout: 10_000 });
   await watchModals(page);

@@ -1,14 +1,14 @@
 import { expect, test, type Page } from '@playwright/test';
-import { LONG_ID, LONG_PARTS, SHORT_ID, chatCalls, enhancedTab, fakeServers, longNote, modal, noteOf, openApp, openNote, seedNotes, watchTexts, watched } from './helpers';
+import { LLM_READY, LONG_ID, LONG_PARTS, SHORT_ID, chatCalls, enhancedTab, fakeServers, longNote, modal, noteOf, openApp, openNote, seedNotes, watchTexts, watched } from './helpers';
 
-// 10.6 Tóm tắt một model. Ollama giả lập bằng page.route, model mặc định qwen2.5:7b.
+// 10.6 Tóm tắt một model. Ollama giả lập bằng page.route, đã Kết nối và chọn sẵn qwen2.5:7b (LLM_READY).
 
 const enhanceBtn = (page: Page) => page.locator('[data-action="enhance"]');
 const steps = (page: Page) => modal(page).locator('.chunk-steps li');
 
 test('TT-03 Ollama, lời thoại ngắn: gọi một lần, hộp có số ký tự đã nhận và nút Huỷ, không có dãy Phần', async ({ page }) => {
   const srv = await fakeServers(page, { delay: 800 });
-  await openApp(page);
+  await openApp(page, { settings: LLM_READY });
   await openNote(page, SHORT_ID);
   await watchTexts(page, '#llm-progress', '__progress');
   await enhanceBtn(page).click();
@@ -35,7 +35,7 @@ test('TT-03 Ollama, lời thoại ngắn: gọi một lần, hộp có số ký 
 // KNOWN_ISSUES › E2E AI › TT-03: CSV mong đợi dòng "Tạo bởi Ollama · tên model"; app (và prototype) chỉ ghi "Ollama · qwen2.5:7b" ở thanh phiên bản.
 test.fixme('TT-03 bản tóm tắt ghi "Tạo bởi Ollama · tên model"', async ({ page }) => {
   await fakeServers(page);
-  await openApp(page);
+  await openApp(page, { settings: LLM_READY });
   await openNote(page, SHORT_ID);
   await enhanceBtn(page).click();
   await expect(enhancedTab(page)).toHaveAttribute('aria-selected', 'true', { timeout: 10_000 });
@@ -44,7 +44,7 @@ test.fixme('TT-03 bản tóm tắt ghi "Tạo bởi Ollama · tên model"', asyn
 
 test('TT-05 lời thoại dài: dãy Phần 1/N … Gộp các phần, nhãn đang chạy tô vàng, nhãn xong có ✓, kết quả là một bản gộp', async ({ page }) => {
   const srv = await fakeServers(page, { delay: 700 });
-  await openApp(page);
+  await openApp(page, { settings: LLM_READY });
   await seedNotes(page, [longNote()]);
   await openNote(page, LONG_ID);
   await enhanceBtn(page).click();
@@ -77,7 +77,7 @@ test('TT-05 lời thoại dài: dãy Phần 1/N … Gộp các phần, nhãn đa
 
 test('TT-06 lỗi giữa chừng → Chạy tiếp: hộp lỗi ghi Đã xong 1/N phần, chạy tiếp chỉ gọi các phần còn thiếu', async ({ page }) => {
   const srv = await fakeServers(page, { delay: 400 });
-  await openApp(page);
+  await openApp(page, { settings: LLM_READY });
   await seedNotes(page, [longNote()]);
   await openNote(page, LONG_ID);
   // Tắt Ollama khi đang ở Phần 2
@@ -106,7 +106,7 @@ test('TT-06 lỗi giữa chừng → Chạy tiếp: hộp lỗi ghi Đã xong 1/
 
 test('TT-09 không gọi được server: hộp lỗi hướng dẫn kiểm tra server và CORS, có Mở Model AI và Thử lại', async ({ page }) => {
   const srv = await fakeServers(page, { down: true });
-  await openApp(page);
+  await openApp(page, { settings: LLM_READY });
   await openNote(page, SHORT_ID);
   await enhanceBtn(page).click();
 

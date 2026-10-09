@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { BASE_SETTINGS, FAKE_MEDIA_ARGS, WHISPER_SEGMENTS, mockWhisper, recordFor, recordFromHome } from '../recording/helpers';
+import { BASE_SETTINGS, FAKE_MEDIA_ARGS, LLM_READY, WHISPER_SEGMENTS, mockWhisper, recordFor, recordFromHome } from '../recording/helpers';
 import { enhancedTab, fakeServers, noteOf, openApp } from './helpers';
 
 // 10.6 Tóm tắt một model, ghi chú có file ghi âm: ghi bằng micro giả, whisper.cpp (/inference) và Ollama giả lập.
@@ -8,7 +8,7 @@ test.use({ permissions: ['microphone'], launchOptions: { args: FAKE_MEDIA_ARGS }
 test('TT-13 bấm ▶ mm:ss cạnh một ý: phát đúng đoạn, dòng lời thoại tô vàng và cuộn tới; ý không có mốc thì không có nút', async ({ page }) => {
   await mockWhisper(page, 300);
   await fakeServers(page);
-  await openApp(page, { settings: { ...BASE_SETTINGS, ai: { stt: { provider: 'local-stt', model: '', endpoint: 'http://127.0.0.1:17821' } } } });
+  await openApp(page, { settings: { ...BASE_SETTINGS, ai: { ...LLM_READY.ai, stt: { provider: 'local-stt', model: '', endpoint: 'http://127.0.0.1:17821' } } } });
   const id = await recordFromHome(page);
   await recordFor(page, 5);
   await page.locator('[data-action="rec-stop"]').first().click();
