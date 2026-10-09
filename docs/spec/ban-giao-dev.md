@@ -210,7 +210,9 @@ flowchart TD
 
 - **Model chạy trên máy:**
   - Gửi ghi chú tay và lời thoại, yêu cầu model trả về JSON theo mẫu trong `SUM_SCHEMA`.
-  - Lời thoại dài hơn khoảng 9.000 ký tự thì chia thành các phần 6.000 ký tự (`CHUNK_CHARS`), tóm tắt từng phần rồi gộp lại.
+  - Lời thoại dài hơn khoảng 9.000 ký tự thì chia thành các phần 6.000 ký tự (`CHUNK_CHARS`), tóm tắt từng phần rồi gộp lại. Bản tóm tắt các phần ghép lại vẫn quá dài cho lần gộp (cuộc họp rất dài) thì gộp trước từng nhóm phần liền nhau, lặp tới khi vừa.
+  - Ollama: mỗi request gửi `options.num_ctx` theo độ dài prompt (4096, 8192 hoặc 16384 token, `src/ai/llm.ts`), vì mặc định Ollama chỉ 4096 token và tự cắt phần đầu prompt mà không báo. Prompt vẫn vượt 16384 token (ví dụ Ghi chú tay rất dài) thì app không gửi, hộp lỗi báo nội dung vượt ngữ cảnh tối đa.
+  - LM Studio và API tương thích OpenAI không nhận độ dài ngữ cảnh theo request; độ dài ngữ cảnh đặt lúc nạp model trong LM Studio.
   - Nếu JSON sai định dạng, app nhờ model viết lại một lần.
 - **Phiên bản:**
   - Mỗi lần tóm tắt tạo một phiên bản, tối đa 10 bản (`MAX_VERSIONS`).
@@ -231,7 +233,10 @@ flowchart TD
   E -- "Không" --> S["Gửi một lần: ghi chú tay, lời thoại, câu lệnh<br/>(meetingContext, quá dài thì lược phần giữa)"]
   E -- "Có" --> P["Tóm tắt từng phần còn thiếu<br/>phần đã xong lưu trong chunkCache"]
   P -- "Lỗi hoặc Huỷ giữa chừng" --> K["Giữ các phần đã xong<br/>nút đổi thành Chạy tiếp"]
-  P -- "Đủ các phần" --> G["Gộp các phần thành một bản"]
+  P -- "Đủ các phần" --> GQ{"Các phần ghép lại vừa ngữ cảnh tối đa?"}
+  GQ -- "Không" --> GG["Gộp trước từng nhóm phần liền nhau"]
+  GG --> GQ
+  GQ -- "Có" --> G["Gộp các phần thành một bản"]
   G --> J
   S --> J{"Kết quả là JSON hợp lệ?<br/>(parseJSONLoose)"}
   J -- "Không" --> R["Nhờ model viết lại một lần"]

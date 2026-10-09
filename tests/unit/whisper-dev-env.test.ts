@@ -59,11 +59,11 @@ describe('whisper.cpp cho electron:dev', () => {
     expect(whisperTag({ WHISPER_TAG: 'v9' })).toBe('v9');
   });
 
-  it('lệnh npm, .gitignore và đóng gói: whisper-dev không vào git, không vào app', () => {
+  it('lệnh npm, .gitignore và đóng gói: whisper-dev không vào git, app chỉ lấy bản đã kiểm ở whisper-bundle', () => {
     expect(JSON.parse(read('package.json')).scripts['whisper:dev']).toBe('node scripts/whisper-dev.mjs');
     expect(read('.gitignore').split('\n')).toContain('resources/whisper-dev');
     const builder = read('electron-builder.yml');
-    expect(builder).toContain('from: resources/whisper\n');
-    expect(builder).not.toContain('whisper-dev');
+    expect(builder).toContain('from: resources/whisper-bundle\n');
+    expect(builder).not.toContain('from: resources/whisper-dev');
   });
 });

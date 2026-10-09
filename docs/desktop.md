@@ -20,7 +20,23 @@ bash scripts/fetch-whisper.sh
 npm run dist:mac        # release/Cu-Not-<version>-arm64.dmg
 ```
 
-`electron-builder.yml` chép `resources/whisper` vào `Cú Nốt.app/Contents/Resources/whisper`. Chạy từ mã nguồn (`npm run electron:dev`) thì app dùng bản của `npm run whisper:dev` nếu có (mục [Chạy dev với whisper.cpp trên máy](#chạy-dev-với-whispercpp-trên-máy)), không thì dùng thẳng `resources/whisper` trong repo.
+`npm run dist:mac` chạy `scripts/whisper-bundle.mjs` hai lần:
+
+1. Trước khi build: lấy `whisper-server` từ `resources/whisper/bin` (`fetch-whisper.sh`), không có thì từ `resources/whisper-dev/bin` (`whisper:dev`). Lấy model `WHISPER_MODEL` (mặc định `ggml-small-q5_1.bin`) từ `resources/whisper/models`, không có thì từ `resources/whisper-dev/models`, và kiểm SHA-256. Chép binary, các thư viện ngoài hệ thống mà binary cần (ví dụ `libomp` của Homebrew, đổi đường dẫn sang `@executable_path` rồi ký ad-hoc lại) và đúng một model vào `resources/whisper-bundle/` (không commit).
+2. Sau `electron-builder`: kiểm `release/mac-arm64/Cú Nốt.app/Contents/Resources/whisper` có `bin/whisper-server` chạy được, app sẽ chọn đúng model, mọi thư viện ngoài hệ thống nằm cạnh binary, rồi in danh sách file.
+
+Thiếu binary, thiếu model, model sai SHA-256 hay thư viện không tìm thấy thì lệnh dừng (mã thoát 1), in thiếu gì và lệnh để có, ví dụ:
+
+```text
+✗ Chưa đóng gói được: thiếu whisper.cpp cho bản desktop.
+  - whisper-server (không có ở resources/whisper/bin/whisper-server hay resources/whisper-dev/bin/whisper-server)
+  Cách sửa:
+    WHISPER_MODEL=ggml-small-q5_1.bin bash scripts/fetch-whisper.sh
+```
+
+`whisper:dev` không build binary khi máy đã có `whisper-server` có Metal trong `PATH` (Homebrew), nên bản đó không được đóng gói; khi đó dùng `fetch-whisper.sh` để có binary tĩnh trong `resources/whisper/bin`. Đóng gói model khác: `WHISPER_MODEL=ggml-large-v3-turbo-q5_0.bin npm run dist:mac`.
+
+`electron-builder.yml` chép `resources/whisper-bundle` vào `Cú Nốt.app/Contents/Resources/whisper`. Chạy từ mã nguồn (`npm run electron:dev`) thì app dùng bản của `npm run whisper:dev` nếu có (mục [Chạy dev với whisper.cpp trên máy](#chạy-dev-với-whispercpp-trên-máy)), không thì dùng thẳng `resources/whisper` trong repo.
 
 ## Icon app
 
@@ -103,7 +119,7 @@ Bản web không kết nối nhà cung cấp trên mạng: nút Kết nối kho�
 
 ## Kiểm tra với whisper thật
 
-1. `bash scripts/fetch-whisper.sh` rồi `npm run dist:mac`, mở `release/mac-arm64/Cú Nốt.app` (hoặc cài từ file .dmg).
+1. `WHISPER_MODEL=ggml-small-q5_1.bin bash scripts/fetch-whisper.sh` rồi `npm run dist:mac`, mở `release/mac-arm64/Cú Nốt.app` (hoặc cài từ file .dmg).
 2. Kiểm tra server đã chạy: `pgrep -fl whisper-server`, và xem log ở trên có dòng `whisper server listening`.
 3. Trong app: Ghi âm ngay, nói tiếng Việt khoảng 30 giây, Dừng ghi. Thanh dưới hiện "Đang tạo lời thoại", sau đó có lời thoại tiếng Việt thật (nguồn "whisper.cpp trên máy"). Bước "Đang tóm tắt" cần Ollama hoặc LM Studio đang chạy.
 4. Thoát app bằng ⌘Q, rồi `pgrep -fl whisper-server` không còn kết quả.
@@ -132,7 +148,7 @@ npm run electron:dev    # dòng đầu in whisper đang dùng
 
 Lệnh không tự cài gói hệ thống. Thiếu Xcode Command Line Tools thì chạy `xcode-select --install`, thiếu cmake thì `brew install cmake`, rồi chạy lại.
 
-`npm run electron:dev` (`electron/dev.mjs`) chọn whisper theo thứ tự: `CU_NOT_WHISPER_BIN`/`CU_NOT_WHISPER_MODEL` bạn tự đặt, kết quả của `whisper:dev` (đặt hai biến này cho Electron), rồi `resources/whisper`. App vẫn tìm whisper và chọn cổng như mục trên (`electron/whisper.ts`): mặc định `127.0.0.1:17821`, cổng bận thì tự lấy cổng khác. `resources/whisper-dev` không được commit và không vào bản `.app` (`electron-builder.yml` chỉ chép `resources/whisper`).
+`npm run electron:dev` (`electron/dev.mjs`) chọn whisper theo thứ tự: `CU_NOT_WHISPER_BIN`/`CU_NOT_WHISPER_MODEL` bạn tự đặt, kết quả của `whisper:dev` (đặt hai biến này cho Electron), rồi `resources/whisper`. App vẫn tìm whisper và chọn cổng như mục trên (`electron/whisper.ts`): mặc định `127.0.0.1:17821`, cổng bận thì tự lấy cổng khác. `resources/whisper-dev` không được commit. Bản `.app` chỉ nhận binary và đúng model `WHISPER_MODEL` qua `scripts/whisper-bundle.mjs` (mục [Đóng gói và chạy](#đóng-gói-và-chạy)).
 
 Kiểm lời thoại thật: `npx playwright test tests/e2e/electron/whisper-dev.spec.ts`. Spec đọc một câu tiếng Việt bằng `say -v Linh` ra file WAV, tải file lên bằng nút Tải file lên ở màn Ghi âm và chờ lời thoại từ whisper-server của `whisper:dev`. Máy chưa chạy `whisper:dev` hoặc không có giọng Linh thì spec tự bỏ qua.
 

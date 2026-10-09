@@ -21,7 +21,7 @@
     "electron:dev": "tsc -p electron && node electron/dev.mjs",
     "whisper:dev": "node scripts/whisper-dev.mjs",
     "electron:build": "vite build && tsc -p electron",
-    "dist:mac": "npm run icons:build && npm run electron:build && electron-builder --mac --arm64"
+    "dist:mac": "node scripts/whisper-bundle.mjs && npm run icons:build && npm run electron:build && electron-builder --mac --arm64 && node scripts/whisper-bundle.mjs --check-app"
   },
   "dependencies": {
     "@fontsource/baloo-2": "^5.2.0",

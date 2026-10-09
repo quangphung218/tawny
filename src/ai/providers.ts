@@ -114,6 +114,8 @@ export function removeKey(pid) {
 
 export function llmErrorHtml(e) {
   const pid = aiCfg().llm.provider;
+  // llmChat chặn trước khi gửi để Ollama không âm thầm cắt phần đầu lời thoại
+  if (e && e.kind === 'ctx') return `<p>Nội dung gửi model dài khoảng <strong>${e.tokens}</strong> token, vượt ngữ cảnh tối đa ${e.max} token, nên mình chưa gửi để model không bỏ sót phần đầu.</p><p class="small">Rút gọn Ghi chú tay của cuộc họp rồi thử lại.</p>`;
   if (e && e.kind === 'http') {
     const nf = e.status === 404 || /not found|no such model|model/i.test(e.body || '');
     return `<p>${esc(provOf('llm').name)} trả về lỗi <strong>${e.status}</strong>.</p>${e.body ? `<pre class="w-err">${esc(e.body)}</pre>` : ''}${nf && pid === 'ollama' ? `<p class="small">Có thể máy chưa có model <code>${esc(aiCfg().llm.model)}</code>. Chạy <code>ollama pull ${esc(aiCfg().llm.model)}</code> hoặc chọn model khác trong Model AI.</p>` : ''}`;
