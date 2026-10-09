@@ -2,10 +2,36 @@ import { aiCfg, LLM_PROVIDERS } from '../config/ai';
 import { chatRequest } from './http';
 import { llmBase } from './providers';
 
+/* ---------- Ngữ cảnh của Ollama ----------
+   Ollama mặc định 4096 token ngữ cảnh và tự cắt phần đầu prompt khi vượt, không báo lỗi (docs.ollama.com/faq).
+   Mỗi request đặt options.num_ctx theo độ dài prompt. Làm tròn lên luỹ thừa 2 vì đổi num_ctx thì Ollama nạp lại model.
+   Trần 16K: KV cache của model 7–8B cỡ 1–2 GB, vừa máy 16 GB. Vượt trần thì không gửi mà báo lỗi kind 'ctx'. */
+// Không có tokenizer của model: ước lượng thận trọng, tiếng Việt có dấu thường 2–3 ký tự một token
+export const CHARS_PER_TOKEN = 2;
+// Chừa cho câu trả lời (JSON tóm tắt, câu trả lời hỏi đáp)
+export const REPLY_TOKENS = 2048;
+export const NUM_CTX_MIN = 4096;
+export const NUM_CTX_MAX = 16384;
+/** Số ký tự prompt tối đa để vừa NUM_CTX_MAX, cho phần chia đoạn trong summary.ts. */
+export const PROMPT_CHARS_MAX = (NUM_CTX_MAX - REPLY_TOKENS) * CHARS_PER_TOKEN;
+
+/** Token ước lượng của prompt; mỗi tin nhắn cộng thêm vài token cho khuôn chat. */
+export function promptTokens(messages: any[]) { return Math.ceil(messages.reduce((s, m) => s + String(m.content || '').length, 0) / CHARS_PER_TOKEN) + messages.length * 8; }
+/** num_ctx cho Ollama: 4096, 8192 hoặc 16384; 0 nếu prompt cộng phần trả lời vượt trần. */
+export function numCtxFor(messages: any[]) {
+  const need = promptTokens(messages) + REPLY_TOKENS;
+  if (need > NUM_CTX_MAX) return 0;
+  let n = NUM_CTX_MIN; while (n < need) n *= 2;
+  return n;
+}
+
 /* ---------- Gọi model trên máy: Ollama và API tương thích OpenAI ---------- */
 export async function llmChat({ messages, json = false, onToken, signal, use }: { messages: any[]; json?: boolean; onToken?: (piece: string, all: string) => void; signal?: AbortSignal; use?: any }) {
   const c = use || aiCfg().llm; const base = use ? String(use.endpoint || (LLM_PROVIDERS.find(x => x.id === use.provider) || {} as any).endpoint || '').trim().replace(/\/+$/, '') : llmBase(); const isOllama = c.provider === 'ollama';
-  const body = isOllama ? { model: c.model, messages, stream: true, options: { temperature: c.temperature }, ...(json ? { format: 'json' } : {}) }
+  // API tương thích OpenAI không có tham số ngữ cảnh theo request: độ dài ngữ cảnh đặt lúc nạp model ở server
+  const numCtx = isOllama ? numCtxFor(messages) : 0;
+  if (isOllama && !numCtx) throw Object.assign(new Error('ctx'), { kind: 'ctx', tokens: promptTokens(messages) + REPLY_TOKENS, max: NUM_CTX_MAX });
+  const body = isOllama ? { model: c.model, messages, stream: true, options: { temperature: c.temperature, num_ctx: numCtx }, ...(json ? { format: 'json' } : {}) }
     : { model: c.model, messages, stream: true, temperature: c.temperature };
   let res;
   try { res = await chatRequest(base, isOllama, body, signal); }

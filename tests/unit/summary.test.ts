@@ -4,9 +4,10 @@ import { httpError, netError, ollamaStream, openaiStream, stubChat, sumJSON } fr
 import { aiCfg } from '../../src/config/ai';
 import { rec, replaceState, state, ui } from '../../src/core/state';
 import { fresh } from '../../src/data/store';
-import { llmChat } from '../../src/ai/llm';
+import { chatReal } from '../../src/ai/chat';
+import { llmChat, NUM_CTX_MAX, NUM_CTX_MIN, numCtxFor, PROMPT_CHARS_MAX, promptTokens, REPLY_TOKENS } from '../../src/ai/llm';
 import { useFor } from '../../src/ai/providers';
-import { CHUNK_CHARS, enhancePair, enhanceReal, meetingContext, runSummary, SUM_SCHEMA, transcriptChunks } from '../../src/ai/summary';
+import { CHUNK_CHARS, enhancePair, enhanceReal, groupParts, meetingContext, runSummary, SUM_SCHEMA, transcriptChunks } from '../../src/ai/summary';
 import { MAX_VERSIONS, pushVersion, versionsOf } from '../../src/ai/versions';
 
 /** Ghi chú có `lines` dòng lời thoại, mỗi dòng `len` ký tự (dòng đã định dạng dài hơn khoảng 20 ký tự). */
@@ -172,6 +173,97 @@ describe('runSummary: lời thoại dài chia phần', () => {
     release(); await p;
     expect(calls).toHaveLength(3);
     expect(n.enhanced.summary).toBe('Tổng quan gộp.');
+  });
+});
+
+describe('Ollama: options.num_ctx theo độ dài prompt', () => {
+  /** Request vừa ngữ cảnh đã đặt: prompt ước lượng cộng phần trả lời không quá num_ctx. */
+  const fits = (c: { body: any }) => { expect(c.body.options.num_ctx).toBeGreaterThanOrEqual(promptTokens(c.body.messages) + REPLY_TOKENS); expect(c.body.options.num_ctx).toBeLessThanOrEqual(NUM_CTX_MAX); };
+
+  it('numCtxFor: làm tròn lên 4096/8192/16384, vượt trần thì 0', () => {
+    const msg = (chars: number) => [{ role: 'user', content: 'x'.repeat(chars) }];
+    expect(numCtxFor(msg(10))).toBe(NUM_CTX_MIN);
+    expect(numCtxFor(msg(8000))).toBe(8192);
+    expect(numCtxFor(msg(20000))).toBe(16384);
+    expect(numCtxFor(msg(PROMPT_CHARS_MAX + 100))).toBe(0);
+  });
+
+  it('lời thoại ngắn: request tóm tắt có num_ctx đủ cho prompt', async () => {
+    const n = noteWith(20);
+    const { calls } = stubChat(() => ollamaStream(sumJSON('ngắn')));
+    await runSummary(n, llm());
+    expect(calls[0].body.options).toMatchObject({ temperature: 0.3, num_ctx: 8192 });
+    fits(calls[0]);
+  });
+
+  it('lời thoại dài: mọi request phần và gộp đều có num_ctx', async () => {
+    const n = noteWith(30);
+    const { calls } = stubChat(okReply);
+    await runSummary(n, llm());
+    expect(calls).toHaveLength(4);
+    calls.forEach(fits);
+  });
+
+  it('API tương thích OpenAI không gửi num_ctx (không có tham số ngữ cảnh theo request)', async () => {
+    const { calls } = stubChat(() => openaiStream(sumJSON('lm')));
+    await runSummary(noteWith(3), useFor('oai-local', 'qwen2.5-7b-instruct'));
+    expect(calls[0].body.options).toBeUndefined();
+    expect(calls[0].body.num_ctx).toBeUndefined();
+  });
+
+  it('cuộc họp rất dài: tóm tắt các phần vượt ngữ cảnh thì gộp theo nhóm trước, lần gộp cuối vẫn vừa trần', async () => {
+    const n = noteWith(300); // khoảng 126.000 ký tự, 22 phần
+    const chunks = transcriptChunks(n);
+    expect(chunks.length).toBe(22);
+    // Mỗi phần trả về khoảng 2.000 ký tự: ghép 22 phần quá ngữ cảnh tối đa
+    const long = (i: number) => `- [00:10] Ý của phần ${i + 1} `.padEnd(2000, 'y');
+    const { calls } = stubChat((c, i) => isMerge(c.body) ? ollamaStream(sumJSON('gộp')) : ollamaStream(long(i)));
+    const progress: string[] = [];
+    const r = await runSummary(n, llm(), { onProgress: t => progress.push(t) });
+    calls.forEach(fits);
+    const groupCalls = calls.slice(chunks.length, -1);
+    expect(groupCalls.length).toBeGreaterThanOrEqual(2);
+    groupCalls.forEach(c => expect(c.body.messages[0].content).toContain('Gộp các bản tóm tắt phần'));
+    // Không bỏ phần nào: phần đầu và phần cuối đều nằm trong một nhóm
+    const grouped = groupCalls.map(userMsg).join('\n');
+    expect(grouped).toContain('Ý của phần 1 ');
+    expect(grouped).toContain(`Ý của phần ${chunks.length} `);
+    const last = calls[calls.length - 1];
+    expect(last.body.format).toBe('json');
+    expect(userMsg(last)).toContain(`Ý của phần ${chunks.length + 1} `);
+    expect(progress.some(p => p.startsWith('Lời thoại rất dài: đang gộp nhóm 1/'))).toBe(true);
+    expect(r.e.summary).toBe('Tổng quan gộp.');
+  });
+
+  it('groupParts: nhóm liền nhau theo thứ tự, phần dài hơn chỗ trống đứng riêng', () => {
+    expect(groupParts(['a'.repeat(50), 'b'.repeat(50), 'c'.repeat(50)], 140)).toEqual([['a'.repeat(50), 'b'.repeat(50)], ['c'.repeat(50)]]);
+    expect(groupParts(['a'.repeat(300), 'b'], 100)).toEqual([['a'.repeat(300)], ['b']]);
+  });
+
+  it('prompt vượt trần (Ghi chú tay rất dài): không gửi request, báo lỗi rõ, không đánh dấu Ollama lỗi', async () => {
+    const n = noteWith(4);
+    n.raw = 'Ghi chú '.repeat(5000); // 40.000 ký tự
+    const { calls } = stubChat(() => ollamaStream(sumJSON('x')));
+    const err: any = await runSummary(n, llm()).catch(e => e);
+    expect(err).toMatchObject({ kind: 'ctx', max: NUM_CTX_MAX });
+    expect(err.tokens).toBeGreaterThan(NUM_CTX_MAX);
+    expect(calls).toHaveLength(0);
+
+    await enhanceReal(n, null);
+    expect(modalTitle()).toBe('Chưa tóm tắt được');
+    expect(document.querySelector('#modal-root')!.textContent).toContain(`vượt ngữ cảnh tối đa ${NUM_CTX_MAX} token`);
+    expect(aiCfg().pstatus.ollama?.ok).not.toBe(false);
+    expect(calls).toHaveLength(0);
+  });
+
+  it('Hỏi đáp: request có num_ctx', async () => {
+    const n: any = noteWith(30); n.chat = [{ role: 'me', text: 'Ai gửi báo cáo?' }];
+    const { calls } = stubChat(() => ollamaStream('Chị Lan.'));
+    const bubble = document.createElement('div');
+    await chatReal(n, 'Ai gửi báo cáo?', bubble);
+    expect(calls).toHaveLength(1);
+    fits(calls[0]);
+    expect(bubble.textContent).toContain('Chị Lan.');
   });
 });
 
