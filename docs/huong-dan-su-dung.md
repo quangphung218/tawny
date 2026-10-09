@@ -1,0 +1,342 @@
+# Hướng dẫn sử dụng Cú Nốt
+
+Cú Nốt ghi âm cuộc họp, chuyển lời nói thành chữ và tóm tắt thành ý chính, quyết định, việc cần làm. Trang này hướng dẫn cài app trên Mac, cấp quyền, chọn model AI và dùng từng màn hình.
+
+## Mục lục
+
+- [Cài app](#cài-app)
+- [Mở lần đầu](#mở-lần-đầu)
+- [Cấp quyền micro và âm thanh của máy](#cấp-quyền-micro-và-âm-thanh-của-máy)
+- [Chọn và kết nối model AI](#chọn-và-kết-nối-model-ai)
+- [Ghi âm cuộc họp](#ghi-âm-cuộc-họp)
+- [Tải file ghi âm có sẵn lên](#tải-file-ghi-âm-có-sẵn-lên)
+- [Lời thoại](#lời-thoại)
+- [Bản tóm tắt](#bản-tóm-tắt)
+- [Việc cần làm](#việc-cần-làm)
+- [Hỏi về cuộc họp](#hỏi-về-cuộc-họp)
+- [Thư mục, nhãn và mẫu ghi chú](#thư-mục-nhãn-và-mẫu-ghi-chú)
+- [Tìm kiếm và Tìm nhanh (⌘K)](#tìm-kiếm-và-tìm-nhanh-k)
+- [Phím tắt](#phím-tắt)
+- [Xuất và xoá dữ liệu](#xuất-và-xoá-dữ-liệu)
+- [Cài đặt](#cài-đặt)
+- [Xử lý sự cố](#xử-lý-sự-cố)
+
+## Cài app
+
+Cú Nốt hiện là bản thử nghiệm cho Mac chip Apple (M1 trở lên). Bản này chưa được Apple xác nhận, nên chỉ mở được trên chính máy đã tạo ra file cài. Chép file cài sang máy khác thì macOS sẽ chặn.
+
+1. Mở file `Cu-Not-<phiên bản>-arm64.dmg`. Một cửa sổ hiện ra có biểu tượng app.
+2. Kéo biểu tượng `CuNot` vào thư mục Ứng dụng (Applications).
+3. Nếu trong Ứng dụng còn app tên "Cú Nốt" của bản cũ, xoá app đó. Bản cũ không mở được nữa.
+
+Trong thư mục Ứng dụng, app có tên `CuNot`. Khi mở, cửa sổ và các thông báo đều hiện tên Cú Nốt.
+
+## Mở lần đầu
+
+Mở `CuNot` trong thư mục Ứng dụng. Lần đầu có hai bước:
+
+1. **Bước 1 / 2**: "Xin chào, mình là Cú Nốt!". Gõ tên vào ô "Mình nên gọi bạn là gì?" (không bắt buộc), bấm **Tiếp tục**.
+2. **Bước 2 / 2**: "Dữ liệu của bạn ở đâu". Đọc 7 điều về quyền riêng tư, tích ô **Tôi đã đọc và đồng ý**, rồi bấm **Đồng ý và bắt đầu**.
+
+Sau đó app mở Trang chủ với vài ghi chú mẫu để bạn xem thử. Dải "Đang xem dữ liệu mẫu" ở đầu trang có nút **Xoá dữ liệu mẫu**. Ghi chú bạn tự tạo không bị xoá.
+
+Thẻ "Bắt đầu với Cú Nốt" dẫn bạn qua 3 bước: ghi âm thử, tóm tắt ghi chú vừa ghi, xem việc cần làm. Bấm **Ẩn hướng dẫn** nếu không cần.
+
+Trước khi tóm tắt được, bạn cần chọn một model AI. Xem [Chọn và kết nối model AI](#chọn-và-kết-nối-model-ai).
+
+## Cấp quyền micro và âm thanh của máy
+
+### Micro
+
+Lần đầu bạn ghi âm, macOS hỏi Cú Nốt có được dùng micro không. Chọn **Cho phép**.
+
+Lỡ bấm từ chối thì:
+
+1. Mở Cài đặt hệ thống › Quyền riêng tư và bảo mật › Micro.
+2. Bật Cú Nốt (có thể hiện là CuNot).
+3. Thoát hẳn Cú Nốt bằng ⌘Q rồi mở lại.
+
+### Âm thanh của máy (Zoom, Meet, Teams…)
+
+Mặc định Cú Nốt chỉ ghi từ micro. Với cuộc họp online, bạn có thể thu thêm tiếng của người khác phát ra từ loa:
+
+1. Vào **Cài đặt** › **Micro và ghi âm** › **Nguồn thu**, chọn **Micro và âm thanh của máy**. Bạn cũng chọn được ngay trong hộp "Kiểm tra trước khi ghi".
+2. Lần đầu ghi với nguồn này, macOS hỏi quyền thu âm thanh hệ thống (có thể hiện là quyền Ghi màn hình). Chọn **Cho phép**.
+3. Khi ghi đúng, app báo "Đã bắt đầu ghi micro và âm thanh của máy.".
+
+App báo "Không thu được âm thanh của máy. Mình chỉ ghi từ micro." thì mở Cài đặt hệ thống › Quyền riêng tư và bảo mật, bật Cú Nốt ở cả mục Micro và mục Ghi màn hình và âm thanh hệ thống. Sau đó thoát hẳn app (⌘Q) rồi mở lại.
+
+Xem trạng thái quyền trong app: **Cài đặt** › **Nâng cao** › **Quyền của app**.
+
+## Chọn và kết nối model AI
+
+Mở **Model AI** ở thanh bên. Màn này có hai khối:
+
+- **Bước 1 · Chuyển giọng nói thành chữ**: dùng whisper.cpp đi kèm app, chạy ngay trên máy, không cần mạng. Bạn không phải làm gì.
+- **Bước 2 · Tóm tắt và hỏi đáp**: bạn phải tự chọn. App không chọn sẵn model nào.
+
+Cú Nốt hỗ trợ các nhà cung cấp sau cho tóm tắt và hỏi đáp:
+
+| Nhà cung cấp | Chạy ở đâu | Cần gì |
+| --- | --- | --- |
+| Ollama | Trên máy bạn | Cài app Ollama và tải một model |
+| LM Studio | Trên máy bạn | Cài LM Studio, tải model, bật máy chủ |
+| Google (Gemini), OpenAI, Anthropic | Trên mạng | API key (mã truy cập) lấy ở trang của nhà cung cấp |
+
+### Riêng tư: trên máy hay trên mạng
+
+- **Model trên máy** (Ollama, LM Studio): ghi chú và lời thoại không rời khỏi máy. Chạy được cả khi mất mạng. Máy cần đủ mạnh để chạy model.
+- **Model trên mạng** (Gemini, OpenAI, Anthropic): theo chính sách của app, khi bạn dùng các model này, lời thoại và ghi chú được gửi lên máy chủ của nhà cung cấp bạn chọn. Chỉ dùng khi bạn chấp nhận điều đó, nhất là với cuộc họp có thông tin nhạy cảm.
+
+Công tắc **Chỉ trên máy** ở đầu màn Model AI bật sẵn. Khi bật, các model trên mạng bị khoá (nhãn "Đang khoá").
+
+> **Lưu ý về bản hiện tại.** Với Gemini, OpenAI và Anthropic, app mới chỉ kết nối để lấy danh sách model. Tóm tắt và hỏi đáp qua các nhà cung cấp này vẫn trả kết quả mẫu, chưa gửi lời thoại đi. Màn Model AI ghi rõ điều này. Muốn có bản tóm tắt thật, hãy dùng Ollama hoặc LM Studio.
+
+### Dùng Ollama (khuyên dùng)
+
+1. Tải và cài Ollama tại [ollama.com/download](https://ollama.com/download).
+2. Tải một model. Mở ứng dụng Terminal, gõ lệnh sau rồi nhấn Enter (thay `qwen2.5:7b` bằng model bạn muốn):
+
+   ```bash
+   ollama pull qwen2.5:7b
+   ```
+
+3. Mở app Ollama và để nó chạy.
+4. Trong Cú Nốt, vào **Model AI**, ở khối Tóm tắt và hỏi đáp chọn **Ollama**.
+5. Bấm **Kết nối**. Thành công thì nhãn đổi thành "Đã kết nối · N model".
+6. Mở ô **Model**, chọn một model.
+7. Bấm **Lưu** (hoặc **Lưu và dùng Ollama** nếu trước đó bạn dùng nhà cung cấp khác).
+
+LM Studio làm tương tự. Địa chỉ mặc định là `http://localhost:1234/v1`, đổi ở ô **Địa chỉ máy chủ** nếu cần.
+
+### Dùng Google Gemini hoặc dịch vụ mây khác
+
+1. Tạo API key ở trang của nhà cung cấp.
+2. Trong **Model AI**, tắt **Chỉ trên máy**.
+3. Chọn **Google** (hoặc OpenAI, Anthropic).
+4. Dán key vào ô **API key**, bấm **Kết nối**.
+5. Chọn model trong ô **Model**, bấm **Lưu và dùng Google**.
+
+Key được lưu trong Keychain của máy. Ô key luôn để trống; key đã lưu hiện dạng "Đã lưu key ••••1234". Bấm **Xoá key** để xoá.
+
+### Tuỳ chỉnh thêm
+
+Mở **Nâng cao** trong khối Tóm tắt và hỏi đáp:
+
+- **Dùng model khác cho Hỏi đáp**: model lớn cho tóm tắt, model nhỏ cho hỏi đáp nhanh.
+- **Độ sáng tạo**: thấp thì bám sát lời thoại, cao thì diễn đạt tự do hơn.
+- **Câu lệnh tóm tắt**: lời dặn gửi cho model. Bấm **Điền lại câu lệnh gốc** để quay về mặc định.
+
+## Ghi âm cuộc họp
+
+### Bắt đầu ghi
+
+Có nhiều cách:
+
+- Trang chủ: bấm **Ghi âm ngay**. App tạo một ghi chú mới và ghi vào đó.
+- Trong một ghi chú: bấm **Ghi âm** trên thanh công cụ, hoặc nhấn phím R.
+- Thẻ cuộc họp sắp diễn ra ở Trang chủ: bấm **Ghi âm**.
+
+Lần đầu (hoặc khi đổi micro), hộp **Kiểm tra trước khi ghi** hiện ra:
+
+1. Chọn micro và nói thử một câu. Dòng dưới thanh mức âm báo "Mức âm tốt." là được.
+2. Ở **Thu tiếng từ đâu**, chọn **Chỉ micro** (họp trực tiếp) hoặc **Micro và âm thanh của máy** (họp online).
+3. Báo cho người dự họp. Bấm **Sao chép câu này** để dán câu thông báo vào khung chat cuộc họp, rồi tích **Mình đã báo và mọi người đồng ý**.
+4. Bấm **Bắt đầu ghi**. App đếm ngược 3 giây rồi ghi.
+
+Tích **Lần sau bỏ qua bước này** nếu không muốn thấy hộp này nữa.
+
+### Trong lúc ghi
+
+- Chấm đỏ và đồng hồ cho biết app đang ghi.
+- **Tạm dừng** / **Tiếp tục**: ngừng ghi một lúc.
+- **Đánh dấu** (phím M): đánh dấu khoảnh khắc quan trọng để nghe lại sau.
+- Gõ ý chính vào ô ghi chú ("Gõ vài ý chính trong lúc họp…").
+- Rời sang màn khác vẫn ghi tiếp. Thanh "Đang ghi" ở dưới có nút **Quay lại** và **Dừng**.
+
+App tự dừng khi im lặng 10 phút và khi ghi đủ 3 giờ. Đổi hai mức này ở **Cài đặt** › **Nâng cao** › **Hành vi ghi**.
+
+### Sau khi dừng
+
+Bấm **Dừng ghi**. Mặc định app tự xử lý: thanh dưới hiện "Đang tạo lời thoại", rồi "Đang tóm tắt". Bạn có thể làm việc khác trong lúc chờ, hoặc bấm **Huỷ**.
+
+Chưa chọn model tóm tắt thì app hiện hộp "Chưa chọn model tóm tắt" với nút **Mở Model AI**. Lời thoại vẫn được tạo.
+
+Muốn xem lại trước khi xử lý, tắt **Tự xử lý sau khi ghi** ở **Cài đặt** › **Ghi chú**. Khi đó, dừng ghi xong sẽ hiện hộp **Xem lại bản ghi**:
+
+- **Ai đã nói?**: đặt tên cho từng người nói.
+- **Giữ file ghi âm?**: **Giữ file** để nghe lại, hoặc **Chỉ giữ lời thoại** để xoá file cho đỡ tốn bộ nhớ.
+- Bấm **Lưu**, hoặc **Lưu và tóm tắt**.
+
+## Tải file ghi âm có sẵn lên
+
+1. Vào màn **Ghi âm** ở thanh bên, bấm **Tải file lên**.
+2. Chọn file `.mp3`, `.m4a`, `.wav`, `.webm`, `.ogg` hoặc `.aac`, tối đa 500 MB.
+3. App tạo ghi chú mới mang tên file và tự tạo lời thoại bằng whisper.cpp.
+
+Trong một ghi chú chưa có lời thoại, khung Lời thoại cũng có nút **Tải file lên**. Ghi chú đã có file ghi âm thì app hỏi "Thay bằng file tải lên?"; bấm **Thay file** để thay cả file và lời thoại cũ.
+
+Màn **Ghi âm** liệt kê mọi file: nghe lại, **Tạo lời thoại** (hoặc **Tạo lại lời thoại**), **Tải file**, **Xoá file**. Xoá file không xoá lời thoại và ghi chú.
+
+## Lời thoại
+
+Mở một ghi chú. Khung **Lời thoại** nằm bên phải (trên màn hẹp, bấm nút **Lời thoại** ở trên để chuyển khung).
+
+- Mỗi đoạn có tên người nói và mốc thời gian. Có file ghi âm thì bấm mốc thời gian để nghe lại từ đó.
+- Dùng phím mũi tên lên, xuống để đi từng đoạn, Enter để nghe đoạn đang chọn.
+- Dòng "Nguồn" cho biết lời thoại tạo bằng gì, ví dụ "whisper.cpp trên máy" kèm nhãn "Trên máy".
+- **Tạo lại lời thoại**: chạy whisper.cpp lại trên file ghi âm.
+- **Tải file ghi âm**: lưu file về máy.
+- Nút sao chép cạnh tiêu đề khung: sao chép toàn bộ lời thoại.
+
+Đổi tên người nói: bấm nút ba chấm (Tuỳ chọn khác của ghi chú) › **Đặt tên người nói**. Cũng trong menu đó có **Xoá lời thoại**.
+
+## Bản tóm tắt
+
+Trong ghi chú, bấm **Tóm tắt cuộc họp** (hoặc ⌘ Enter). Nút chỉ bấm được khi đã có ghi chú tay hoặc lời thoại, và không đang ghi.
+
+Kết quả hiện ở tab **Bản tóm tắt**, gồm: Tổng quan, Điểm chính, Quyết định, Việc cần làm, Câu hỏi còn mở.
+
+- Bấm vào chữ để sửa.
+- Bấm mốc thời gian cạnh một ý để nghe lại hoặc xem đoạn lời thoại gốc.
+- Bản tóm tắt ghi "Kết quả mẫu, chưa dùng model thật." là bản mẫu, không phải do model của bạn viết.
+
+Mỗi lần tóm tắt lại tạo một phiên bản mới. Thanh phiên bản ở đầu tab cho phép:
+
+- Mũi tên trái, phải: xem phiên bản trước, sau. Bản cũ chỉ xem, không sửa.
+- **Dùng bản này**: chọn phiên bản đang xem làm bản chính.
+- **So sánh**: đặt hai phiên bản cạnh nhau.
+- **Thử model khác**: chọn 1 model để chạy lại, hoặc 2 model để chạy song song rồi so sánh (**Chạy 2 model và so sánh**). Bản đang dùng giữ nguyên.
+
+Hai tab khác trong ghi chú:
+
+- **Ghi chú của tôi**: ghi chú tay bạn gõ.
+- **Phân tích**: số đoạn, số từ, tốc độ nói, ai nói nhiều nhất, từ khoá. Tính ngay trên máy, không gửi tới model nào.
+
+Trang chủ và màn Việc cần làm có nút **Tóm tắt N cuộc họp còn dở** khi còn ghi chú chưa tóm tắt.
+
+## Việc cần làm
+
+Mỗi bản tóm tắt rút ra việc cần làm. Tất cả gom về màn **Việc cần làm**, nhóm theo cuộc họp.
+
+- Tích ô để đánh dấu xong.
+- Lọc **Đang mở**, **Đã xong**, **Tất cả**.
+- Bấm thùng rác để xoá một việc. Lỡ xoá thì bấm **Hoàn tác** trên thông báo vừa hiện, hoặc nhấn ⌘Z.
+- Thêm việc trong tab Bản tóm tắt: bấm **Thêm việc**.
+
+Trang chủ hiện các việc còn mở ở cột bên phải.
+
+## Hỏi về cuộc họp
+
+Trong ghi chú, bấm **Hỏi về cuộc họp** (hoặc phím C). Khung bên phải chuyển thành khung hỏi đáp.
+
+- Bấm một câu gợi ý, ví dụ "Có việc gì cần làm?", hoặc gõ câu hỏi vào ô "Hỏi về nội dung cuộc họp…".
+- App trả lời dựa trên ghi chú và lời thoại của cuộc họp đó.
+- Cần chọn model tóm tắt trước, giống như khi tóm tắt.
+- Bấm dấu X ở khung để đóng, quay lại Lời thoại.
+
+## Thư mục, nhãn và mẫu ghi chú
+
+**Thư mục.** Có 4 thư mục cố định: Sản phẩm, Tuyển dụng, Khách hàng, Cá nhân. Ghi chú mới nằm ở Cá nhân. Đổi thư mục bằng ô chọn ở đầu ghi chú, ngay dưới tiêu đề. Bấm tên thư mục ở thanh bên để xem các ghi chú trong đó.
+
+**Nhãn.** Trong ghi chú, bấm **Thêm nhãn**, gõ tên nhãn (tối đa 20 ký tự), bấm **Thêm**. Bấm dấu X trên nhãn để bỏ.
+
+**Mẫu ghi chú.** Mẫu là bộ mục có sẵn để gõ nhanh khi họp, ví dụ "Standup hằng ngày". Ghi chú mới dùng mẫu mặc định.
+
+- Màn **Mẫu ghi chú**: **Tạo mẫu**, **Sửa**, **Xoá** (với mẫu tự tạo), **Đặt mặc định**.
+- Trong ghi chú, bấm **Mẫu** để chèn các mục của một mẫu vào ghi chú.
+
+## Tìm kiếm và Tìm nhanh (⌘K)
+
+**Màn Ghi chú.** Gõ vào ô "Tìm theo tiêu đề, nội dung, người tham dự…". Lọc thêm bằng **Tất cả**, **Chưa tóm tắt**, **Đã tóm tắt**, **Có việc mở**, hoặc theo thư mục bên trái. Bấm **Xoá bộ lọc** để xem lại tất cả.
+
+**Tìm nhanh.** Nhấn ⌘K (hoặc bấm **Tìm nhanh** ở thanh bên) ở bất cứ đâu. Gõ để tìm ghi chú, việc cần làm hoặc lệnh, ví dụ "tạo" để thấy lệnh Tạo ghi chú mới. Dùng mũi tên lên, xuống để chọn, Enter để mở, Esc để đóng.
+
+## Phím tắt
+
+Nhấn `?` để xem bảng phím tắt bất cứ lúc nào.
+
+| Việc | Phím |
+| --- | --- |
+| Tạo ghi chú mới | N |
+| Tìm nhanh và bảng lệnh | ⌘ K |
+| Bắt đầu / dừng ghi âm | R |
+| Đánh dấu khoảnh khắc khi ghi | M |
+| Tóm tắt cuộc họp | ⌘ Enter |
+| Mở hỏi đáp | C |
+| Nhảy giữa ô ghi chú và Lời thoại | ⌘ J |
+| Hoàn tác lần xoá gần nhất | ⌘ Z |
+| Về trang chủ | G rồi H |
+| Danh sách ghi chú | G rồi N |
+| Việc cần làm | G rồi T |
+| Ghi âm | G rồi R |
+| Model AI | G rồi A |
+| Xem phím tắt | ? |
+| Đóng hộp thoại | Esc |
+
+## Xuất và xoá dữ liệu
+
+Mọi ghi chú, lời thoại và file ghi âm chỉ lưu trên máy này.
+
+**Xuất một ghi chú.** Trong ghi chú, bấm **Xuất file**:
+
+- **File ghi âm**
+- **Lời thoại (.txt)**, có mốc thời gian
+- **Phụ đề (.srt)**
+- **Ghi chú đầy đủ (.md)**
+- **Sao chép toàn bộ**: dán vào Notion, Docs hay email
+
+**Xuất tất cả.** **Cài đặt** › **Dữ liệu** › **Xuất Markdown**.
+
+**Xoá.**
+
+- Một ghi chú: nút ba chấm › **Xoá ghi chú**, rồi xác nhận. Ghi chú bị xoá cùng lời thoại, file ghi âm và bản tóm tắt, không hoàn tác được.
+- Mọi file ghi âm: **Cài đặt** › **Dữ liệu** › **Xoá hết**. Lời thoại và ghi chú vẫn giữ.
+- Toàn bộ dữ liệu: **Cài đặt** › **Dữ liệu** › **Xoá toàn bộ**.
+- Tự xoá file ghi âm sau 7, 30 hoặc 90 ngày: **Cài đặt** › **Quyền riêng tư** › **Tự xoá file ghi âm**.
+
+## Cài đặt
+
+Mở **Cài đặt** ở thanh bên. Các mục:
+
+| Mục | Có gì |
+| --- | --- |
+| Tài khoản | Tên hiển thị |
+| Giao diện | Sáng, tối hoặc theo hệ thống. Nút **Giao diện tối** / **Giao diện sáng** ở cuối thanh bên đổi nhanh. |
+| Micro và ghi âm | Chọn micro, **Thử mic**, nguồn thu, chất lượng |
+| Tự phát hiện | Nhắc ghi âm trước giờ họp trong lịch, nhắc khi app họp bật micro, tự đổi sang micro mới cắm |
+| Lời thoại | Ngôn ngữ cuộc họp (Tiếng Việt, English, Tự nhận diện), model nhận dạng |
+| Quyền riêng tư | **Chỉ trên máy**, nhắc báo người dự họp, câu thông báo, tự xoá file ghi âm, chính sách quyền riêng tư |
+| Lịch | Google Calendar, Outlook |
+| Ghi chú | Mẫu mặc định, model tóm tắt, **Tự xử lý sau khi ghi** |
+| Phím tắt | Bảng phím tắt |
+| Dữ liệu | Xuất, xoá file ghi âm, xoá toàn bộ |
+| Nâng cao | Quyền của app, lọc tiếng ồn, khử tiếng vọng, tự cân âm lượng, kiểm tra trước khi ghi, đếm ngược, tự dừng khi im lặng, giới hạn mỗi lần ghi, phân biệt người nói, bộ nhớ |
+
+Kết nối lịch và phát hiện app họp (Zoom, Meet, Teams) trong bản này là mô phỏng, app ghi rõ "mô phỏng" cạnh các mục đó.
+
+## Xử lý sự cố
+
+**macOS báo không mở được app.** Bản hiện tại chỉ chạy trên máy đã tạo ra file cài. Nếu đó đúng là máy tạo file cài, kiểm tra bạn đã xoá app "Cú Nốt" cũ và đang mở `CuNot`.
+
+**Micro bị chặn.** Mở Cài đặt hệ thống › Quyền riêng tư và bảo mật › Micro, bật Cú Nốt rồi mở lại app. Sau khi cài bản mới, macOS có thể quên quyền đã cấp; khi đó tắt rồi bật lại Cú Nốt trong mục Micro.
+
+**Micro đang được app khác dùng.** Đóng app đang giữ micro (ví dụ app họp khác) rồi thử lại.
+
+**Chỉ ghi được tiếng mình, không có tiếng người khác trong cuộc họp online.** Chọn nguồn **Micro và âm thanh của máy** và cấp quyền như ở mục [Âm thanh của máy](#âm-thanh-của-máy-zoom-meet-teams).
+
+**Không có lời thoại, app báo "whisper.cpp đi kèm app chưa chạy."** Thoát hẳn Cú Nốt bằng ⌘Q rồi mở lại. Ghi âm đã lưu thì vào màn **Ghi âm**, bấm **Tạo lời thoại**.
+
+**Bấm Tóm tắt thì hiện "Chưa chọn model tóm tắt".** Làm theo [Chọn và kết nối model AI](#chọn-và-kết-nối-model-ai).
+
+**Tóm tắt báo không gọi được `http://localhost:11434`.** Ollama chưa chạy. Mở app Ollama rồi thử lại. Báo chưa có model thì tải model bằng lệnh `ollama pull <tên model>`.
+
+**Tóm tắt báo model trả về sai định dạng.** Bản tóm tắt cũ vẫn giữ nguyên. Thử model lớn hơn, hoặc giảm **Độ sáng tạo** trong Model AI › Nâng cao.
+
+**Kết nối dịch vụ mây báo "Key không hợp lệ hoặc đã bị thu hồi."** Tạo key mới ở trang của nhà cung cấp, dán lại, bấm **Kết nối lại**.
+
+**Kết nối báo "Hết hạn mức hoặc gọi quá nhanh."** Đợi một lúc, hoặc kiểm tra hạn mức của tài khoản.
+
+**Kết nối báo "Chưa kết nối được … Thoát hẳn Cú Nốt (⌘Q) rồi mở lại."** Làm đúng như vậy.
+
+**Tóm tắt qua Gemini, OpenAI hay Anthropic ra kết quả giống nhau, không đúng nội dung.** Đó là kết quả mẫu. Bản hiện tại chưa tóm tắt thật qua dịch vụ mây; dùng Ollama hoặc LM Studio.
