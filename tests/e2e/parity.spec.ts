@@ -34,10 +34,16 @@ const VIEWPORTS = [
 ];
 const THEMES = ['light', 'dark'] as const;
 
-type Shot = { name: string; hash: string; onboarded: boolean; palette?: boolean };
+/** skip: vùng app cố ý khác prototype. Ẩn (visibility: hidden, giữ chỗ) ở cả hai trang rồi mới so; phần còn lại vẫn phải khớp. */
+type Shot = { name: string; hash: string; onboarded: boolean; palette?: boolean; skip?: string[] };
+/* Màn Model AI từ P5 (kết nối thật, không còn model mặc định hay kết nối mô phỏng) cố ý khác prototype:
+   dòng ghi chú chạy thật/mô phỏng, dãy "Model đang dùng" ("chưa chọn model") và hai khối nhà cung cấp (nhãn "Chưa kết nối",
+   bỏ "· mô phỏng", ô model khoá đến khi Kết nối). Hành vi của các vùng này do tests/e2e/ai/ai-settings.spec.ts và
+   model-connect.spec.ts kiểm. Ở đây vẫn so thanh bên, đầu màn, thẻ Chỉ trên máy và thẻ Sắp họp. */
+const AI_P5_CHANGED = ['.ai-real-note', '.ai-flow', '.ai-grid'];
 const SHOTS: Shot[] = [
   ...['#/home', '#/notes', '#/note/n-standup-0210', '#/tasks', '#/recordings', '#/templates', '#/ai', '#/settings']
-    .map(hash => ({ name: hash.slice(2).replace(/\//g, '-'), hash, onboarded: true })),
+    .map(hash => ({ name: hash.slice(2).replace(/\//g, '-'), hash, onboarded: true, ...(hash === '#/ai' ? { skip: AI_P5_CHANGED } : {}) })),
   { name: 'onboarding', hash: '#/home', onboarded: false },
   { name: 'palette', hash: '#/home', onboarded: true, palette: true },
 ];
@@ -99,6 +105,10 @@ async function prepare(page: Page, url: string, shot: Shot) {
   if (shot.palette) {
     await page.keyboard.press('ControlOrMeta+KeyK');
     await page.locator('#palette-root .palette').waitFor();
+  }
+  if (shot.skip) {
+    for (const sel of shot.skip) await page.locator(sel).first().waitFor();
+    await page.addStyleTag({ content: `${shot.skip.join(', ')} { visibility: hidden !important; }` });
   }
   await page.waitForTimeout(200);
   return page.screenshot({ animations: 'disabled', caret: 'hide' });

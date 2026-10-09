@@ -7,10 +7,13 @@ const box = (page: Page, id: string) => page.locator(`#${id}-cb`);
 const pop = (page: Page) => page.locator('.sel-pop[role="listbox"]');
 const activeText = (page: Page, b: Locator) => b.evaluate(el => document.getElementById(el.getAttribute('aria-activedescendant') || '')?.textContent || '');
 
-/** Tâm dọc của mũi tên lệch bao nhiêu px so với tâm ô (đo bằng boundingBox). */
+/** Tâm dọc của mũi tên lệch bao nhiêu px so với tâm ô. Đo ô và mũi tên trong cùng một lần: hai lần boundingBox riêng
+    có thể rơi vào hai bên một lần vẽ lại làm ô dời chỗ. */
 async function chevronOffset(b: Locator) {
-  const r = await b.boundingBox(); const c = await b.locator('.sel-chev').boundingBox();
-  return Math.abs((c!.y + c!.height / 2) - (r!.y + r!.height / 2));
+  return b.evaluate(el => {
+    const r = el.getBoundingClientRect(); const c = el.querySelector('.sel-chev')!.getBoundingClientRect();
+    return Math.abs((c.y + c.height / 2) - (r.y + r.height / 2));
+  });
 }
 
 test('chuột: bấm ô mở danh sách tự vẽ, bấm mục thì chọn và lưu, bấm ra ngoài thì đóng', async ({ page }) => {
@@ -106,6 +109,8 @@ test('Model AI: chọn model bằng danh sách tự vẽ và lưu như cũ; ản
   const slot = page.locator('section.ai-slot[aria-labelledby="ai-llm-title"]');
   await slot.locator('[data-action="ai-test"]').click();
   const b = box(page, 'ai-llm-model');
+  // Ô khoá (đang kiểm tra hay chưa kết nối) cũng ghi "Chọn model…": chờ kết nối xong, ô mở, rồi mới đo
+  await expect(b).not.toHaveAttribute('aria-disabled', 'true');
   // Không tự chọn model sau khi kết nối: ô hiện "Chọn model…"
   await expect(b.locator('.sel-val')).toHaveText('Chọn model…');
   expect(await chevronOffset(b)).toBeLessThanOrEqual(1);

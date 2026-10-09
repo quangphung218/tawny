@@ -1,14 +1,14 @@
 import { expect, type Page, type Route } from '@playwright/test';
-import { NOW, STORE_KEY } from '../recording/helpers';
+import { NOW, OLLAMA_MODELS, OLLAMA_URL, STORE_KEY } from '../recording/helpers';
 
 /* Môi trường dùng chung cho E2E tóm tắt, chạy 2 model, hỏi đáp, Model AI, onboarding (docs/spec/ban-giao-dev.md mục 4.3, 10.6–10.10).
    Server chạy trên máy giả lập bằng page.route theo đúng API: Ollama GET /api/tags, POST /api/chat (NDJSON);
-   LM Studio GET /v1/models, POST /v1/chat/completions (SSE). Tắt server giả lập bằng route.abort. */
-export { NOW, STORE_KEY, noteOf, openApp, settingsOf } from '../recording/helpers';
+   LM Studio GET /v1/models, POST /v1/chat/completions (SSE). Tắt server giả lập bằng route.abort.
+   Ca cần model đã chọn sẵn thì gộp LLM_READY vào settings (xem recording/helpers.ts). */
+export { LLM_READY, NOW, OLLAMA_MODELS, STORE_KEY, noteOf, openApp, pickFakeModel, settingsOf } from '../recording/helpers';
 
-export const OLLAMA = 'http://localhost:11434';
+export const OLLAMA = OLLAMA_URL;
 export const LMSTUDIO = 'http://localhost:1234';
-export const OLLAMA_MODELS = ['qwen2.5:7b', 'llama3.1:8b', 'gemma2:9b'];
 export const LMSTUDIO_MODELS = ['qwen2.5-7b-instruct'];
 /** Ghi chú mẫu có lời thoại ngắn, chưa tóm tắt */
 export const SHORT_ID = 'n-1on1-minh';
