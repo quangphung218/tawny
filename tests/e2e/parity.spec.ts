@@ -46,6 +46,10 @@ const AI_P5_CHANGED = ['.ai-real-note', '.ai-flow', '.ai-grid'];
    bị cắt (lỗi NOTES-390, docs/e2e-gap-audit.md). App đã sửa nên vùng này cố ý khác; tests/e2e/audit/app-shell.spec.ts kiểm.
    Ở đây vẫn so đầu màn, nút Ghi chú mới, ô tìm và thanh dưới. */
 const NOTES_390_FIXED = ['.notes-layout'];
+/* T106 làm theo CSV ở bốn chỗ prototype khác: thanh phiên bản ghi "Tạo bởi …" (TT-03) và ẩn "Thử model khác" khi chưa
+   Thử kết nối (SS-01), bảng ⌘K có lệnh Chạy thử phát hiện khi đang ghi (PH-19), nút "Điền lại câu lệnh gốc" (AI-13).
+   Không màn nào dưới đây chụp tới các vùng này (ghi chú mở tab Ghi chú tay, bảng ⌘K chưa gõ và không ghi, khối Nâng cao
+   nằm trong .ai-grid đã ẩn) nên không cần thêm vùng bỏ qua. Hành vi do tests/e2e/audit/ và ai/summary.spec.ts kiểm. */
 const SHOTS: Shot[] = [
   ...['#/home', '#/notes', '#/note/n-standup-0210', '#/tasks', '#/recordings', '#/templates', '#/ai', '#/settings']
     .map(hash => ({ name: hash.slice(2).replace(/\//g, '-'), hash, onboarded: true, ...(hash === '#/ai' ? { skip: AI_P5_CHANGED } : {}), ...(hash === '#/notes' ? { skipNarrow: NOTES_390_FIXED } : {}) })),
