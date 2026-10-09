@@ -1,7 +1,7 @@
 // whisper.cpp cho bản đóng gói, npm run dist:mac gọi hai lần:
 //   node scripts/whisper-bundle.mjs              trước electron-builder: kiểm và chép whisper-server, thư viện đi kèm, model
 //                                                vào resources/whisper-bundle (không commit)
-//   node scripts/whisper-bundle.mjs --check-app  sau electron-builder: kiểm Cú Nốt.app có whisper ở đúng chỗ app đọc
+//   node scripts/whisper-bundle.mjs --check-app  sau electron-builder: kiểm CuNot.app có whisper ở đúng chỗ app đọc
 // Thiếu thứ gì thì dừng (exit 1), in thiếu gì và lệnh để có. Model: WHISPER_MODEL, mặc định ggml-small-q5_1.bin.
 // electron-builder.yml chép resources/whisper-bundle vào Contents/Resources/whisper; electron/whisper.ts đọc
 // process.resourcesPath/whisper/bin/whisper-server và whisper/models/ggml-*.bin.
@@ -13,7 +13,8 @@ import { pathToFileURL } from 'node:url';
 import { DEFAULT_DEV_MODEL, MODEL_SHA256, ROOT } from './whisper-dev-env.mjs';
 
 export const BUNDLE_DIR = path.join(ROOT, 'resources', 'whisper-bundle');
-export const APP_PATH = path.join(ROOT, 'release', 'mac-arm64', 'Cú Nốt.app');
+// productName trong electron-builder.yml (không dấu, xem lý do ở đó)
+export const APP_PATH = path.join(ROOT, 'release', 'mac-arm64', 'CuNot.app');
 /** Thư mục whisper trong .app: process.resourcesPath (Contents/Resources) + whisper, như whisperRoot() ở electron/whisper.ts. */
 export const APP_WHISPER = path.join('Contents', 'Resources', 'whisper');
 // DEFAULT_MODEL của electron/whisper.ts: có file này thì app chọn nó trước mọi model khác

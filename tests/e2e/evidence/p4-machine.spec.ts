@@ -15,7 +15,7 @@ test.skip(!process.env.P4_MACHINE, 'Chỉ chạy khi đặt P4_MACHINE=1');
 test.describe.configure({ mode: 'serial' });
 
 const OUT = path.join(ROOT, 'docs', 'p4-evidence');
-const APP = path.join(ROOT, 'release', 'mac-arm64', 'Cú Nốt.app');
+const APP = path.join(ROOT, 'release', 'mac-arm64', 'CuNot.app');
 const STEP_MS = 60_000;
 const SAY_TEXT = 'Xin chào, đây là thử thu âm thanh của máy';
 const OLLAMA = 'http://127.0.0.1:11434';
@@ -121,7 +121,7 @@ async function open() {
     env.build = `Đã đóng gói (${path.relative(ROOT, APP)})`;
     userData = mkdtempSync(path.join(tmpdir(), 'cu-not-p4-'));
     const e = { ...process.env, CU_NOT_USER_DATA: userData } as Record<string, string>;
-    app = await electron.launch({ executablePath: path.join(APP, 'Contents', 'MacOS', 'Cú Nốt'), args: ['--use-mock-keychain'], env: e });
+    app = await electron.launch({ executablePath: path.join(APP, 'Contents', 'MacOS', 'CuNot'), args: ['--use-mock-keychain'], env: e });
     page = await app.firstWindow();
     // Bỏ qua onboarding như launchApp
     await page.waitForFunction(k => !!localStorage.getItem(k), STORE_KEY);
@@ -225,7 +225,7 @@ ${shots.join('\n')}
 P4_MACHINE=1 npx playwright test tests/e2e/evidence/p4-machine.spec.ts
 \`\`\`
 
-Cần loa bật tiếng (bước a, b phát \`say\`), quyền Micro và Ghi màn hình và âm thanh hệ thống cho app chạy test trong Cài đặt hệ thống › Quyền riêng tư và bảo mật. Có \`release/mac-arm64/Cú Nốt.app\` (\`npm run dist:mac\`) thì spec mở bản đóng gói, không thì chạy Electron từ mã nguồn như \`tests/e2e/electron/launch.ts\`. whisper thật lấy từ \`resources/whisper\` (\`bash scripts/fetch-whisper.sh\`) hoặc \`CU_NOT_WHISPER_BIN\`/\`CU_NOT_WHISPER_MODEL\`. Ollama thật ở \`${OLLAMA}\`, dùng model đầu tiên trong \`/api/tags\`. Các bước kiểm tay xem [docs/desktop.md](../desktop.md#kiểm-tra-âm-thanh-của-máy).
+Cần loa bật tiếng (bước a, b phát \`say\`), quyền Micro và Ghi màn hình và âm thanh hệ thống cho app chạy test trong Cài đặt hệ thống › Quyền riêng tư và bảo mật. Có \`release/mac-arm64/CuNot.app\` (\`npm run dist:mac\`) thì spec mở bản đóng gói, không thì chạy Electron từ mã nguồn như \`tests/e2e/electron/launch.ts\`. whisper thật lấy từ \`resources/whisper\` (\`bash scripts/fetch-whisper.sh\`) hoặc \`CU_NOT_WHISPER_BIN\`/\`CU_NOT_WHISPER_MODEL\`. Ollama thật ở \`${OLLAMA}\`, dùng model đầu tiên trong \`/api/tags\`. Các bước kiểm tay xem [docs/desktop.md](../desktop.md#kiểm-tra-âm-thanh-của-máy).
 `);
 }
 
