@@ -241,11 +241,13 @@ function analysisHtml(n) {
 /* ---------- Phiên bản tóm tắt: thanh phiên bản, chọn model khác ---------- */
 function versionBarHtml(n, v, vi, total) {
   const m = verMeta(v); const active = v.id === n.vActive;
+  // Chưa Thử kết nối lần nào (pstatus rỗng) thì chưa có model nào để chọn, nên ẩn "Thử model khác" (SS-01)
+  const canRedo = Object.keys(aiCfg().pstatus || {}).length > 0;
   return `<div class="ver-bar" role="group" aria-label="Phiên bản tóm tắt">
     <button class="btn btn-icon btn-sm" data-action="ver-step" data-note="${n.id}" data-dir="-1" aria-label="Phiên bản trước" ${vi <= 0 ? 'aria-disabled="true"' : ''}>${icon('back', 'icon icon-sm')}</button>
-    <div class="od-field od-fill ver-info"><strong class="od-nowrap">Phiên bản ${vi + 1}/${total}${active ? ' · đang dùng' : ''}${v.edited ? ' · đã sửa' : ''}</strong><span class="od-truncate">${esc(m.who)} · ${m.when}${m.secs ? ' · ' + m.secs : ''}</span></div>
+    <div class="od-field od-fill ver-info"><strong class="od-nowrap">Phiên bản ${vi + 1}/${total}${active ? ' · đang dùng' : ''}${v.edited ? ' · đã sửa' : ''}</strong><span class="od-truncate">${v.sample ? '' : 'Tạo bởi '}${esc(m.who)} · ${m.when}${m.secs ? ' · ' + m.secs : ''}</span></div>
     <button class="btn btn-icon btn-sm" data-action="ver-step" data-note="${n.id}" data-dir="1" aria-label="Phiên bản sau" ${vi >= total - 1 ? 'aria-disabled="true"' : ''}>${icon('chevron', 'icon icon-sm')}</button>
-    <span class="od-cluster ver-actions" style="--od-gap:8px">${!active ? `<button class="btn btn-sm btn-primary" data-action="ver-use" data-note="${n.id}" data-id="${v.id}">${icon('check', 'icon icon-sm')}Dùng bản này</button>` : ''}${total > 1 ? `<button class="btn btn-sm" data-action="ver-compare" data-note="${n.id}">So sánh</button>` : ''}<button class="btn btn-sm" data-action="ver-redo" data-note="${n.id}">${icon('refresh', 'icon icon-sm')}Thử model khác</button></span>
+    <span class="od-cluster ver-actions" style="--od-gap:8px">${!active ? `<button class="btn btn-sm btn-primary" data-action="ver-use" data-note="${n.id}" data-id="${v.id}">${icon('check', 'icon icon-sm')}Dùng bản này</button>` : ''}${total > 1 ? `<button class="btn btn-sm" data-action="ver-compare" data-note="${n.id}">So sánh</button>` : ''}${canRedo ? `<button class="btn btn-sm" data-action="ver-redo" data-note="${n.id}">${icon('refresh', 'icon icon-sm')}Thử model khác</button>` : ''}</span>
   </div>`;
 }
 export function redoModal(n) {

@@ -36,7 +36,8 @@ export function paletteItems(q: string) {
     ['template', 'Quản lý mẫu ghi chú', '', () => go('templates')],
     [dark ? 'sun' : 'moon', dark ? 'Chuyển sang giao diện sáng' : 'Chuyển sang giao diện tối', '', toggleTheme],
     ['settings', 'Mở Cài đặt', '', () => go('settings')],
-    !rec.active && detectCfg().apps ? ['sparkles', 'Chạy thử phát hiện cuộc họp (Zoom, mô phỏng)', '', () => detectSim('Zoom')] : null,
+    // Đang ghi vẫn có lệnh này; chạy thì detectSim báo "Đang ghi rồi…" (PH-19)
+    detectCfg().apps ?['sparkles', 'Chạy thử phát hiện cuộc họp (Zoom, mô phỏng)', '', () => detectSim('Zoom')] : null,
     ['keyboard', 'Xem phím tắt', '?', shortcutsModal],
   ] as any[]).filter(Boolean).filter(c => !ql || c[1].toLowerCase().includes(ql)).map(([ic, title, kbd, run]) => ({ group: 'Lệnh', icon: ic, title, sub: '', kbd, run }));
   return ql ? [...notes, ...tasks, ...cmds] : [...cmds.slice(0, 4), ...notes, ...tasks];
