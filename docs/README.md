@@ -1,0 +1,43 @@
+# Tài liệu Cú Nốt
+
+Mục lục mọi tài liệu trong `docs/`: trang nào đang dùng để làm gì, trang nào chỉ là spec gốc hay báo cáo lịch sử. Cài đặt và lệnh phát triển nằm ở [README của repo](../README.md).
+
+## Tài liệu đang dùng
+
+| Trang | Dành cho | Nội dung |
+| --- | --- | --- |
+| [huong-dan-su-dung.md](huong-dan-su-dung.md) | Người dùng | Cài app, cấp quyền, chọn model AI, ghi âm, tóm tắt, phím tắt, xử lý sự cố |
+| [desktop.md](desktop.md) | Người phát triển | Tham chiếu kỹ thuật bản desktop: whisper.cpp đóng gói, `dist:mac`, model AI trên mạng và cách lưu key, các bước kiểm thủ công |
+| [icon-preview.html](icon-preview.html) | Người phát triển | So 3 mẫu icon trong `assets/icon/` |
+
+## Spec gốc
+
+Nguồn sự thật cho giao diện và hành vi. Không sửa các file này.
+
+| Trang | Nội dung |
+| --- | --- |
+| [spec/index.html](spec/index.html) | Prototype giao diện |
+| [spec/ban-giao-dev.md](spec/ban-giao-dev.md) | Bàn giao cho dev: màn hình, luồng, mô hình dữ liệu, ca kiểm thử |
+| [spec/ca-kiem-thu.csv](spec/ca-kiem-thu.csv) | 118 ca kiểm thử (mục 10 của bàn giao), kèm mức ưu tiên |
+| [spec/quyen-va-chinh-sach.md](spec/quyen-va-chinh-sach.md) | Quyền trình duyệt và hệ điều hành, cấu hình Electron, Luật Bảo vệ dữ liệu cá nhân, bản nháp chính sách |
+| [spec/nghien-cuu-ghi-am.md](spec/nghien-cuu-ghi-am.md) | So sánh sản phẩm cùng loại, lý do chọn từng mặc định của phần ghi âm |
+| [spec/ra-soat-desktop.md](spec/ra-soat-desktop.md) | Lịch sử 24 lượt rà soát: trạng thái tương tác, focus, phím tắt, trình đọc màn hình, tự phát hiện |
+
+Spec viết cho prototype mở bằng Chrome, trước khi có bản desktop. Chỗ nào spec nói về trình duyệt, bản desktop có thể đã khác; hành vi hiện tại của bản desktop xem [desktop.md](desktop.md).
+
+## Báo cáo và bằng chứng (lịch sử)
+
+Ghi lại kết quả của từng việc tại thời điểm làm. Không cập nhật theo code mới; muốn biết hành vi hiện tại, đọc tài liệu đang dùng ở trên.
+
+| Trang | Việc | Nội dung |
+| --- | --- | --- |
+| [e2e-gap-audit.md](e2e-gap-audit.md) | T104 đến T106 | Đối chiếu 118 ca CSV với test e2e, lỗi tìm được và trạng thái sửa |
+| [audit-real-pipeline-packaging.md](audit-real-pipeline-packaging.md) | T99, T100 | Rà luồng ghi âm → whisper → tóm tắt và bản đóng gói macOS, checklist kiểm tay |
+| [NOTES-refactor.md](NOTES-refactor.md) | Giai đoạn 1 | Ghi chú khi tách module từ prototype, các điểm nghi là lỗi lúc đó |
+| [p3-evidence/README.md](p3-evidence/README.md) | P3 | Ảnh lỗi bản desktop trước khi sửa |
+| [p4-evidence/README.md](p4-evidence/README.md) | P4 | Kết quả thử trên máy thật: âm thanh của máy, whisper, Ollama |
+| [p5-evidence/README.md](p5-evidence/README.md) | P5 | Ảnh trước, sau của màn Model AI (bỏ model mặc định) |
+| [t96-evidence/README.md](t96-evidence/README.md) | T96 | Ảnh trước, sau của trạng thái focus và viền (`src/styles/states.css`) |
+| [t101-evidence/README.md](t101-evidence/README.md) | T101 | Ảnh trước, sau của lỗi vỡ khung app sau khi Lưu model |
+
+Truy vết ca kiểm thử với test nằm ngoài `docs/`: `tests/TRACEABILITY.md` và `tests/KNOWN_ISSUES.md`.

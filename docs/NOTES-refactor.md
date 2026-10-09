@@ -1,5 +1,7 @@
 # Ghi chú khi tách module
 
+> Ghi chú lịch sử của giai đoạn tách module (w3, w4). Danh sách "nghi là lỗi" chưa được rà lại sau đó. Ngày 09/10/2026, mục 1, 9 và 10 vẫn còn trong code; các mục khác chưa kiểm.
+
 Ghi lại những điểm nghi là lỗi hoặc cần xem lại, phát hiện trong lúc tách `src/legacy/app.js`. Theo quy tắc giai đoạn 1, code được chuyển nguyên văn: **chưa sửa gì ở đây**.
 
 ## w3: ghi âm, tự phát hiện, xử lý sau ghi, lời thoại, tóm tắt, hỏi đáp

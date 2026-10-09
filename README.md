@@ -1,25 +1,248 @@
-# hootnote
+# Cú Nốt (hootnote)
 
-## Chạy dev với whisper.cpp
+Cú Nốt là app ghi chú cuộc họp cá nhân, giao diện tiếng Việt. App ghi âm, chuyển giọng nói thành chữ bằng whisper.cpp chạy trên máy, rồi nhờ một model AI tóm tắt và rút ra việc cần làm. Dữ liệu lưu trên máy, không có máy chủ riêng.
 
-Cú Nốt tạo lời thoại bằng `whisper-server` của whisper.cpp. Lúc dev trên Mac, whisper.cpp chạy thẳng trên máy để dùng được micro và GPU (Metal), không qua Docker.
+Mã nguồn là một app web (Vite + TypeScript) bọc trong Electron để thành app macOS. Bản đóng gói hiện chỉ cho Mac chip Apple (arm64), ký ad-hoc, chưa notarize: chỉ chạy được trên máy đã build ra nó.
 
-1. Chuẩn bị whisper.cpp và model (lần đầu tải model khoảng 190 MB, có thể build whisper.cpp vài phút):
+Trang này dành cho người phát triển. Người dùng app đọc [Hướng dẫn sử dụng](docs/huong-dan-su-dung.md).
+
+## Mục lục
+
+- [Yêu cầu](#yêu-cầu)
+- [Cài đặt](#cài-đặt)
+- [Chạy khi phát triển](#chạy-khi-phát-triển)
+- [whisper.cpp (lời thoại)](#whispercpp-lời-thoại)
+- [Model tóm tắt (LLM)](#model-tóm-tắt-llm)
+- [Đóng gói bản macOS](#đóng-gói-bản-macos)
+- [Kiểm thử](#kiểm-thử)
+- [Cấu trúc thư mục](#cấu-trúc-thư-mục)
+- [Lỗi hay gặp](#lỗi-hay-gặp)
+- [Tài liệu khác](#tài-liệu-khác)
+
+## Yêu cầu
+
+- macOS trên chip Apple (M1 trở lên). whisper.cpp lúc dev và bản đóng gói đều dùng GPU qua Metal.
+- Node.js 20 trở lên (`engines` trong `package.json`).
+- Xcode Command Line Tools: `xcode-select --install`. Có sẵn `git`, trình biên dịch và Metal.
+- cmake để build whisper.cpp: `brew install cmake`.
+- `curl` (có sẵn trên macOS), cần cho `scripts/fetch-whisper.sh`.
+- Tuỳ chọn: [Ollama](https://ollama.com/download) hoặc LM Studio để tóm tắt thật.
+
+Chỉ chạy bản web (`npm run dev`) và test đơn vị thì chỉ cần Node.
+
+## Cài đặt
+
+```bash
+npm install
+npx playwright install chromium
+```
+
+Chromium của Playwright dùng cho test e2e và cho `npm run icons:build`.
+
+## Chạy khi phát triển
+
+| Lệnh | Làm gì |
+| --- | --- |
+| `npm run dev` | Chạy bản web bằng Vite (mặc định `http://localhost:5173`). Không có whisper đóng gói, không kết nối được nhà cung cấp trên mạng. |
+| `npm run whisper:dev` | Chuẩn bị whisper.cpp và model cho bản desktop lúc dev. Xem [whisper.cpp](#whispercpp-lời-thoại). |
+| `npm run electron:dev` | Biên dịch `electron/`, chạy Vite dev server rồi mở Electron trỏ vào đó (có DevTools, tự tải lại). |
+| `npm run build` | Build bản web ra `dist/`. |
+| `npm run electron:build` | `vite build` rồi biên dịch `electron/` ra `dist-electron/`. |
+
+Lần đầu chạy bản desktop từ mã nguồn:
+
+1. Chuẩn bị whisper.cpp:
 
    ```bash
    npm run whisper:dev
    ```
 
-   Lệnh báo `Backend: Metal (…)` và `Sẵn sàng` là xong. Chạy lại không tải hay build lại.
+   Lệnh in `✓ Backend: Metal (…)` rồi `Sẵn sàng.` là xong.
 
-2. Chạy app:
+2. Mở app:
 
    ```bash
    npm run electron:dev
    ```
 
-   Dòng đầu tiên cho biết app đang dùng whisper nào, ví dụ `whisper.cpp: …/whisper-server · model ggml-small-q5_1.bin · Metal (Apple M2) (npm run whisper:dev)`. App chạy whisper-server ở `http://127.0.0.1:17821`; cổng bận thì tự lấy cổng trống khác. Địa chỉ cũ `http://localhost:8080` lưu từ bản trước vẫn được coi là địa chỉ mặc định.
+   Dòng đầu cho biết whisper đang dùng, ví dụ `whisper.cpp: …/whisper-server · model ggml-small-q5_1.bin · Metal (Apple M2) (npm run whisper:dev)`.
 
-Chọn model khác qua biến môi trường, ví dụ `WHISPER_MODEL=ggml-large-v3-turbo-q5_0.bin npm run whisper:dev` (khoảng 550 MB). Thiếu công cụ build thì lệnh in cách cài (`xcode-select --install`, `brew install cmake`), không tự cài. Kiểm tra lời thoại thật: `npx playwright test tests/e2e/electron/whisper-dev.spec.ts`.
+3. Trong app, vào Model AI, chọn Ollama (hoặc nhà cung cấp khác), bấm Kết nối, chọn model rồi bấm Lưu. App không có model tóm tắt mặc định.
 
-Chi tiết, biến môi trường và cách đóng gói bản .app: [docs/desktop.md](docs/desktop.md).
+## whisper.cpp (lời thoại)
+
+Bản desktop tự chạy `whisper-server` của whisper.cpp khi mở app. Lúc dev, whisper.cpp chạy thẳng trên Mac, không qua Docker: Docker trên Mac chạy trong máy ảo Linux, không dùng được micro và GPU Metal.
+
+Có hai cách lấy whisper.cpp:
+
+| Cách | Lệnh | Kết quả | Model mặc định |
+| --- | --- | --- | --- |
+| Cho dev | `npm run whisper:dev` | `resources/whisper-dev/` | `ggml-small-q5_1.bin` (khoảng 190 MB) |
+| Build tĩnh để đóng gói | `bash scripts/fetch-whisper.sh` | `resources/whisper/` | `ggml-large-v3-turbo-q5_0.bin` (khoảng 550 MB) |
+
+- Đổi model bằng `WHISPER_MODEL`, ví dụ `WHISPER_MODEL=ggml-large-v3-turbo-q5_0.bin npm run whisper:dev`.
+- `whisper:dev` kiểm SHA-256 của model theo bảng trong `scripts/whisper-dev-env.mjs`. Model ngoài bảng cần thêm `WHISPER_MODEL_SHA256`.
+- whisper.cpp build theo tag cố định trong `scripts/fetch-whisper.sh` (hiện là `v1.7.6`). Đổi bằng `WHISPER_TAG`.
+- `whisper:dev` không tự cài gói hệ thống. Thiếu công cụ thì lệnh dừng và in lệnh cài.
+- Không thư mục nào trong `resources/` được commit.
+
+App chạy server ở `http://127.0.0.1:17821`. Cổng bận thì app lấy cổng lần trước, rồi một cổng trống bất kỳ (`electron/whisper-port.ts`).
+
+Biến môi trường cho tiến trình Electron:
+
+| Biến | Ý nghĩa |
+| --- | --- |
+| `CU_NOT_WHISPER_BIN` | Đường dẫn `whisper-server` khác. `off` để không chạy server. |
+| `CU_NOT_WHISPER_MODEL` | Đường dẫn file model. |
+| `CU_NOT_USER_DATA` | Thư mục dữ liệu riêng thay cho thư mục mặc định (test dùng để không đụng dữ liệu thật). |
+
+`npm run electron:dev` chọn whisper theo thứ tự: biến môi trường bạn tự đặt, kết quả của `whisper:dev`, rồi `resources/whisper`. Chi tiết cách app chọn model, cổng và tự khởi động lại server: [docs/desktop.md](docs/desktop.md#app-làm-gì-khi-khởi-động).
+
+## Model tóm tắt (LLM)
+
+Danh sách nhà cung cấp nằm trong `src/config/defaults.ts`.
+
+| Nhà cung cấp | Loại | Địa chỉ mặc định | Trạng thái |
+| --- | --- | --- | --- |
+| Ollama | Trên máy | `http://localhost:11434` | Tóm tắt và hỏi đáp chạy thật |
+| LM Studio (hoặc llama.cpp, Jan) | Trên máy, API kiểu OpenAI | `http://localhost:1234/v1` | Tóm tắt và hỏi đáp chạy thật |
+| Anthropic, OpenAI, Google (Gemini) | Trên mạng, cần API key | | Kết nối thật (lấy danh sách model), tóm tắt và hỏi đáp vẫn trả kết quả mẫu |
+
+Chuyển giọng nói thành chữ: whisper.cpp (trên máy) chạy thật. Bản web có thêm nhận dạng của Chrome. OpenAI và Deepgram chỉ kết nối được, lời thoại vẫn là mẫu.
+
+Không có model mặc định. Phải bấm Kết nối, chọn model trong danh sách thật rồi Lưu. Chưa chọn model thì Tóm tắt và Hỏi đáp mở hộp "Chưa chọn model tóm tắt".
+
+Dùng Ollama:
+
+```bash
+ollama pull qwen2.5:7b    # hoặc model khác
+```
+
+Mở app Ollama, rồi trong Cú Nốt vào Model AI › Ollama › Kết nối. Mỗi lần gọi, app đặt `num_ctx` (4096, 8192 hoặc 16384) theo độ dài nội dung (`src/ai/llm.ts`). Lời thoại dài được chia phần, tóm tắt từng phần rồi gộp.
+
+Nhà cung cấp trên mạng chỉ kết nối được ở bản desktop. Key mã hoá bằng Keychain qua Electron `safeStorage`. Luồng kết nối, cách lưu key và bảng lỗi: [docs/desktop.md](docs/desktop.md#model-ai-trên-mạng-openai-anthropic-google-deepgram).
+
+## Đóng gói bản macOS
+
+```bash
+WHISPER_MODEL=ggml-small-q5_1.bin bash scripts/fetch-whisper.sh   # hoặc npm run whisper:dev
+npm run dist:mac
+```
+
+Kết quả: `release/Cu-Not-0.0.0-arm64.dmg` (tên theo `version` trong `package.json`) và `release/mac-arm64/CuNot.app`.
+
+`npm run dist:mac` chạy lần lượt, dừng ngay ở bước lỗi:
+
+1. `node scripts/whisper-bundle.mjs`: lấy `whisper-server` từ `resources/whisper/bin`, không có thì từ `resources/whisper-dev/bin`. Lấy model `WHISPER_MODEL` (mặc định `ggml-small-q5_1.bin`), kiểm SHA-256. Chép binary, thư viện đi kèm và đúng một model vào `resources/whisper-bundle/`. Thiếu gì thì in lệnh để có.
+2. `npm run icons:build`: sinh icon từ `assets/icon/*.svg`.
+3. `npm run electron:build`.
+4. `electron-builder --mac --arm64` theo `electron-builder.yml`.
+5. `node scripts/whisper-bundle.mjs --check-app`: kiểm `CuNot.app/Contents/Resources/whisper` có server chạy được và đúng model.
+6. `node scripts/check-packaged-launch.mjs`: mở app 10 giây với thư mục dữ liệu tạm. App phải còn chạy và đã mở cửa sổ. Chết sớm thì in mã thoát, log và crash report mới nhất.
+
+Tên gói và chữ ký:
+
+- `productName: CuNot`, `appId: app.cunot.desktop`. Tên hiển thị "Cú Nốt" đặt qua `CFBundleDisplayName`.
+- Ký ad-hoc (`identity: '-'`), bật hardened runtime với `build/entitlements.mac.plist`, `notarize: false`. Chép `.dmg` sang máy khác thì Gatekeeper chặn.
+
+Chạy thử riêng một bản đã có: `node scripts/check-packaged-launch.mjs /Applications/CuNot.app --seconds 10`. App không mở được thì chạy `bash scripts/diagnose-packaged-launch.sh [đường/dẫn/CuNot.app]`.
+
+Chi tiết từng bước và cách kiểm thủ công trên bản đóng gói: [docs/desktop.md](docs/desktop.md#đóng-gói-và-chạy).
+
+## Kiểm thử
+
+| Lệnh | Làm gì |
+| --- | --- |
+| `npm run typecheck` | `tsc --noEmit` |
+| `npm test` | Test đơn vị (Vitest, jsdom) trong `tests/unit/` |
+| `npm run test:e2e` | Toàn bộ Playwright trong `tests/e2e/`, kể cả spec Electron |
+| `npm run test:parity` | So ảnh prototype với bản build (`tests/e2e/parity.spec.ts`) |
+
+- Playwright tự `npm run build` rồi chạy `vite preview` ở cổng `4173` trước khi test.
+- Test e2e không gọi model hay mạng thật. Ollama và API của nhà cung cấp được giả bằng `page.route`. Các ca cần tóm tắt nạp sẵn trạng thái "đã kết nối Ollama và chọn model" (`LLM_READY` trong `tests/e2e/recording/helpers.ts`).
+- Spec Electron (`tests/e2e/electron/`) mở app với thư mục dữ liệu tạm (`CU_NOT_USER_DATA`), Keychain giả và `CU_NOT_WHISPER_BIN=off`. `whisper.spec.ts` dùng whisper-server giả (`fake-whisper-server.mjs`).
+
+Spec tự bỏ qua, chỉ chạy khi có điều kiện:
+
+| Spec | Điều kiện |
+| --- | --- |
+| `tests/e2e/electron/whisper-dev.spec.ts` | macOS, đã chạy `npm run whisper:dev`, có giọng tiếng Việt "Linh" cho lệnh `say` |
+| `tests/e2e/evidence/p4-machine.spec.ts` | `P4_MACHINE=1`, máy thật có loa, quyền micro và âm thanh hệ thống |
+| `tests/e2e/evidence/p3-before.spec.ts` | `P3_EVIDENCE=1` |
+| `tests/e2e/evidence/p5-model-ai.spec.ts` | `P5_SHOT=before` hoặc `P5_SHOT=after` |
+| `tests/e2e/evidence/t96-interactive-states.spec.ts` | `T96_SHOT=before` hoặc `T96_SHOT=after` |
+| `tests/e2e/evidence/t101-save-layout.spec.ts` | `T101_SHOT=before` hoặc `T101_SHOT=after` |
+
+Ví dụ kiểm lời thoại thật với whisper của `whisper:dev`:
+
+```bash
+npx playwright test tests/e2e/electron/whisper-dev.spec.ts
+```
+
+Ca kiểm thử gốc là `docs/spec/ca-kiem-thu.csv` (118 ca). Bảng đối chiếu ca với test: [docs/e2e-gap-audit.md](docs/e2e-gap-audit.md) và `tests/TRACEABILITY.md`.
+
+## Cấu trúc thư mục
+
+```text
+src/            App web
+  main.ts       Nạp CSS và khởi động app
+  screens/      Mỗi màn một file: home, notes, editor, tasks, recordings, templates, settings, ai, onboarding, first-run
+  recording/    Quyền micro, kiểm tra trước khi ghi, ghi âm, xem lại, khôi phục
+  transcript/   whisper.cpp, tải file lên, nhận dạng của Chrome
+  ai/           Gọi LLM, tóm tắt, hỏi đáp, phiên bản tóm tắt, kết nối nhà cung cấp
+  config/       Mặc định và cấu hình (nhà cung cấp, ghi âm, quyền riêng tư)
+  data/         Dữ liệu, lưu localStorage và IndexedDB, chuyển đổi dữ liệu cũ
+  events/       Bộ xử lý click, form, phím tắt
+  overlays/     Hộp thoại, bảng lệnh ⌘K, ngăn kéo
+  shell/        Thanh bên, thanh dưới, thanh đang ghi
+  styles/       CSS. 5 file tách nguyên văn từ prototype, chỉnh sửa đặt ở states.css
+electron/       Tiến trình chính: cửa sổ, quyền, whisper-server, lưu key, gọi API nhà cung cấp
+scripts/        whisper:dev, fetch-whisper.sh, đóng gói whisper, kiểm bản đóng gói, icon
+tests/unit/     Test Vitest
+tests/e2e/      Test Playwright (electron/, audit/, evidence/, ai/, recording/, p3/)
+assets/icon/    Icon gốc dạng SVG
+build/          Entitlements và icon cho electron-builder
+design/         Thiết kế trải nghiệm lần đầu (tokens, mockup)
+docs/           Tài liệu, spec gốc, báo cáo
+resources/      whisper.cpp và model (tạo bởi script, không commit)
+release/        Kết quả dist:mac (không commit)
+```
+
+Quy ước khi sửa code nằm trong `CLAUDE.md`. Năm file CSS gốc (`layout.css` đến `overrides.css`) giữ nguyên văn prototype vì `tests/unit/prototype-source.test.ts` so chúng với `docs/spec/index.html`. Sửa giao diện thì thêm vào `src/styles/states.css`.
+
+## Lỗi hay gặp
+
+**App đóng gói chết ngay khi mở.** Đừng đặt `productName` có dấu trong `electron-builder.yml`. Với "Cú Nốt", Electron 44 chết lúc nạp main (SIGTRAP). Bản `Cú Nốt.app` cũ trong `/Applications` không mở được, xoá đi rồi cài `CuNot.app`. Chẩn đoán: `bash scripts/diagnose-packaged-launch.sh`.
+
+**Micro hay âm thanh của máy bị chặn sau khi build lại.** Mỗi lần build, chữ ký ad-hoc đổi, macOS có thể không nhận quyền đã cấp. Xoá quyền cũ rồi mở lại app để macOS hỏi lại:
+
+```bash
+tccutil reset Microphone app.cunot.desktop
+tccutil reset All app.cunot.desktop    # xoá mọi quyền của app, kể cả ghi màn hình và âm thanh hệ thống
+```
+
+Hai lệnh dùng `appId` trong `electron-builder.yml`. Chưa kiểm trên máy rằng `reset Microphone` đủ cho mọi trường hợp.
+
+**Không thu được âm thanh của máy.** Chỉ kiểm được trên bản đóng gói, vì chỉ bản đó có `NSAudioCaptureUsageDescription` trong `Info.plist`. Khi chạy `npm run electron:dev`, quyền được gán cho Electron trong `node_modules`, không phải cho `CuNot.app`. Các bước kiểm: [docs/desktop.md](docs/desktop.md#kiểm-tra-âm-thanh-của-máy).
+
+**Tìm dữ liệu và log.** Electron đặt thư mục dữ liệu theo `name` trong `package.json` (`hootnote`), không theo `productName`. Theo code, cả `npm run electron:dev` lẫn `CuNot.app` dùng chung:
+
+| Nội dung | Đường dẫn |
+| --- | --- |
+| Thư mục dữ liệu | `~/Library/Application Support/hootnote/` |
+| Log whisper-server | `~/Library/Application Support/hootnote/logs/whisper-server.log` |
+| Cổng whisper lần trước | `~/Library/Application Support/hootnote/whisper.json` |
+| API key đã mã hoá | `~/Library/Application Support/hootnote/secrets.json` |
+
+Ghi chú, lời thoại (localStorage) và file ghi âm (IndexedDB) nằm trong thư mục này nhưng tách theo origin: bản đóng gói dùng `app://cu-not`, bản dev dùng địa chỉ Vite, nên hai bản không thấy dữ liệu của nhau. Đường dẫn trên suy từ code, chưa kiểm trên máy. Hộp lỗi whisper trong app hiện ghi `~/Library/Application Support/Cú Nốt/logs/whisper-server.log`, không khớp với đường dẫn này.
+
+**Lời thoại không chạy khi `npm run electron:dev`.** Dòng đầu in `whisper.cpp: không có…` thì chạy `npm run whisper:dev`. Máy có `whisper-server` của Homebrew thì `whisper:dev` dùng bản đó, nhưng `dist:mac` không đóng gói bản Homebrew; khi đó chạy `bash scripts/fetch-whisper.sh`.
+
+**Tóm tắt báo "Không gọi được http://localhost:11434".** Mở app Ollama hoặc chạy `ollama serve`. Chưa có model thì `ollama pull <tên model>`.
+
+## Tài liệu khác
+
+- [docs/README.md](docs/README.md): mục lục tài liệu, phân biệt tài liệu đang dùng và báo cáo lịch sử.
+- [docs/huong-dan-su-dung.md](docs/huong-dan-su-dung.md): hướng dẫn cho người dùng.
+- [docs/desktop.md](docs/desktop.md): tham chiếu kỹ thuật bản desktop (whisper, đóng gói, key, kiểm thủ công).
+- `docs/spec/`: spec và prototype gốc. Nguồn sự thật cho giao diện và hành vi.
