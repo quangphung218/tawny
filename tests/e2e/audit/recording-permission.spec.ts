@@ -21,6 +21,21 @@ test('GA-02 chưa hỏi → Để sau: hộp đóng, không ghi, trình duyệt 
   await expectLayoutSane(page, errs);
 });
 
+test('PH-23 chưa cấp quyền micro, cắm tai nghe: không thông báo, không đổi micro', async ({ page }) => {
+  await openApp(page, { settings: BASE_SETTINGS });
+  await page.goto('/#/settings#mic');
+  // Chưa cấp quyền: trình duyệt thật trả mọi thiết bị không có tên. Micro giả của Chromium (--use-fake-ui-for-media-stream)
+  // vẫn có tên nên bỏ tên ở đây cho giống trình duyệt thật.
+  await page.evaluate(() => {
+    const md = navigator.mediaDevices; const en = md.enumerateDevices.bind(md);
+    md.enumerateDevices = async () => (await en()).map(d => ({ deviceId: d.deviceId, groupId: d.groupId, kind: d.kind, label: '', toJSON() { return this; } }) as MediaDeviceInfo);
+    (window as any).__plug({ id: 'usb-1', label: '' });
+  });
+  await page.waitForTimeout(500);
+  await expect(page.locator('#toast-root .toast', { hasText: 'micro mới' })).toHaveCount(0);
+  await expect(page.locator('#mic-select')).toHaveValue('default');
+});
+
 test.describe('micro đang bị chặn', () => {
   test.use({ permissions: [] });
 
