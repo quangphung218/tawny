@@ -42,6 +42,15 @@
   padding: var(--ring-reach);
   margin: calc(2px - var(--ring-reach)) calc(4px - var(--ring-reach)) calc(6px - var(--ring-reach)) calc(-1 * var(--ring-reach));
 }
+/* Khung app desktop khoá trang (html, body overflow: hidden), chỉ .main và .sidebar tự cuộn. Phần tử position: absolute
+   không có tổ tiên định vị (select ẩn của ô chọn tự vẽ, .sr-only) lấy khung là cả trang nên thoát khỏi vùng cuộn đó và làm
+   trang cao hơn cửa sổ. overflow: hidden chỉ chặn người dùng cuộn: focus vào select ẩn (bấm nhãn "Model" ở màn Model AI…)
+   vẫn cuộn cả khung app lên, thanh bên và vùng nội dung bị cắt ngang, phía dưới là mảng trống không cuộn về được.
+   Vùng đọc màn hình #sr-live nằm sau khung app (cao đúng 100vh) nên cũng thò ra 1px: neo lên đỉnh trang. */
+@media (min-width: 1024px) {
+  .main, .sidebar { position: relative; }
+  body > .sr-only { top: 0; }
+}
 @media (max-width: 1023px) {
   .settings-nav { padding-top: var(--ring-reach); margin-top: calc(-1 * var(--ring-reach)); }
 }
