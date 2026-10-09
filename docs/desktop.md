@@ -20,10 +20,23 @@ bash scripts/fetch-whisper.sh
 npm run dist:mac        # release/Cu-Not-<version>-arm64.dmg
 ```
 
-`npm run dist:mac` chạy `scripts/whisper-bundle.mjs` hai lần:
+`npm run dist:mac` chạy `scripts/whisper-bundle.mjs` hai lần, rồi chạy thử app:
 
 1. Trước khi build: lấy `whisper-server` từ `resources/whisper/bin` (`fetch-whisper.sh`), không có thì từ `resources/whisper-dev/bin` (`whisper:dev`). Lấy model `WHISPER_MODEL` (mặc định `ggml-small-q5_1.bin`) từ `resources/whisper/models`, không có thì từ `resources/whisper-dev/models`, và kiểm SHA-256. Chép binary, các thư viện ngoài hệ thống mà binary cần (ví dụ `libomp` của Homebrew, đổi đường dẫn sang `@executable_path` rồi ký ad-hoc lại) và đúng một model vào `resources/whisper-bundle/` (không commit).
-2. Sau `electron-builder`: kiểm `release/mac-arm64/Cú Nốt.app/Contents/Resources/whisper` có `bin/whisper-server` chạy được, app sẽ chọn đúng model, mọi thư viện ngoài hệ thống nằm cạnh binary, rồi in danh sách file.
+2. Sau `electron-builder`: kiểm `release/mac-arm64/CuNot.app/Contents/Resources/whisper` có `bin/whisper-server` chạy được, app sẽ chọn đúng model, mọi thư viện ngoài hệ thống nằm cạnh binary, rồi in danh sách file.
+3. Cuối cùng `scripts/check-packaged-launch.mjs` chạy file thực thi trong `CuNot.app` (dữ liệu ghi vào thư mục tạm qua `CU_NOT_USER_DATA`), đợi 10 giây, rồi tắt app. App phải còn chạy và đã có tiến trình `Helper (Renderer)` (cửa sổ đã mở). App chết sớm thì lệnh dừng (mã thoát 1), in mã thoát, log và tóm tắt crash report mới nhất trong `~/Library/Logs/DiagnosticReports`.
+
+Chạy thử riêng một bản đã có: `node scripts/check-packaged-launch.mjs /Applications/CuNot.app --seconds 10`.
+
+Tên gói là `CuNot.app` (`productName: CuNot` trong `electron-builder.yml`), file thực thi `Contents/MacOS/CuNot`, helper `CuNot Helper …`. Tên hiển thị vẫn là Cú Nốt (`CFBundleDisplayName` trong `mac.extendInfo`, tiêu đề cửa sổ). Đừng đặt lại `productName` có dấu: với `Cú Nốt`, bản đóng gói chết ngay lúc nạp main (SIGTRAP). Chỉ đổi tên file thực thi thì chưa đủ. Bản `Cú Nốt.app` cũ trong `/Applications` không mở được, xoá đi rồi cài `CuNot.app`.
+
+App đóng gói không mở được (crash ngay lúc khởi động) thì chạy:
+
+```bash
+bash scripts/diagnose-packaged-launch.sh [đường/dẫn/CuNot.app]
+```
+
+Script in chữ ký, entitlements, fuse, so hash ASAR trong `Info.plist` với `app.asar`, kiểm tên có dấu (NFC/NFD), rồi chạy thử từng bản sao của app trong thư mục tạm: ký lại như electron-builder (đối chứng), tắt fuse ASAR integrity, bỏ hardened runtime, thêm `allow-unsigned-executable-memory`, bỏ whisper, đổi tên file thực thi không dấu, build lại với `productName` không dấu (`SKIP_REBUILD=1` để bỏ bước này). Cuối cùng in bảng ĐẠT/LỖI và cách đọc. App gốc không bị sửa.
 
 Thiếu binary, thiếu model, model sai SHA-256 hay thư viện không tìm thấy thì lệnh dừng (mã thoát 1), in thiếu gì và lệnh để có, ví dụ:
 
@@ -36,7 +49,7 @@ Thiếu binary, thiếu model, model sai SHA-256 hay thư viện không tìm th�
 
 `whisper:dev` không build binary khi máy đã có `whisper-server` có Metal trong `PATH` (Homebrew), nên bản đó không được đóng gói; khi đó dùng `fetch-whisper.sh` để có binary tĩnh trong `resources/whisper/bin`. Đóng gói model khác: `WHISPER_MODEL=ggml-large-v3-turbo-q5_0.bin npm run dist:mac`.
 
-`electron-builder.yml` chép `resources/whisper-bundle` vào `Cú Nốt.app/Contents/Resources/whisper`. Chạy từ mã nguồn (`npm run electron:dev`) thì app dùng bản của `npm run whisper:dev` nếu có (mục [Chạy dev với whisper.cpp trên máy](#chạy-dev-với-whispercpp-trên-máy)), không thì dùng thẳng `resources/whisper` trong repo.
+`electron-builder.yml` chép `resources/whisper-bundle` vào `CuNot.app/Contents/Resources/whisper`. Chạy từ mã nguồn (`npm run electron:dev`) thì app dùng bản của `npm run whisper:dev` nếu có (mục [Chạy dev với whisper.cpp trên máy](#chạy-dev-với-whispercpp-trên-máy)), không thì dùng thẳng `resources/whisper` trong repo.
 
 ## Icon app
 
@@ -119,7 +132,7 @@ Bản web không kết nối nhà cung cấp trên mạng: nút Kết nối kho�
 
 ## Kiểm tra với whisper thật
 
-1. `WHISPER_MODEL=ggml-small-q5_1.bin bash scripts/fetch-whisper.sh` rồi `npm run dist:mac`, mở `release/mac-arm64/Cú Nốt.app` (hoặc cài từ file .dmg).
+1. `WHISPER_MODEL=ggml-small-q5_1.bin bash scripts/fetch-whisper.sh` rồi `npm run dist:mac`, mở `release/mac-arm64/CuNot.app` (hoặc cài từ file .dmg).
 2. Kiểm tra server đã chạy: `pgrep -fl whisper-server`, và xem log ở trên có dòng `whisper server listening`.
 3. Trong app: Ghi âm ngay, nói tiếng Việt khoảng 30 giây, Dừng ghi. Thanh dưới hiện "Đang tạo lời thoại", sau đó có lời thoại tiếng Việt thật (nguồn "whisper.cpp trên máy"). Bước "Đang tóm tắt" cần Ollama hoặc LM Studio đang chạy.
 4. Thoát app bằng ⌘Q, rồi `pgrep -fl whisper-server` không còn kết quả.
@@ -156,7 +169,7 @@ Kiểm lời thoại thật: `npx playwright test tests/e2e/electron/whisper-dev
 
 Nguồn thu "Micro và âm thanh của máy" không có hộp chọn mỗi lần ghi: tiến trình chính (`electron/main.ts`, `setDisplayMediaRequestHandler`) tự trả màn hình đầu tiên kèm âm thanh hệ thống (`audio: 'loopback'`). Kiểm trên bản đóng gói, vì chỉ bản này có `NSAudioCaptureUsageDescription` trong Info.plist (`electron-builder.yml`, mục `extendInfo`). Thiếu khoá này thì macOS không hỏi quyền thu âm thanh hệ thống, nên kết quả từ `npm run electron:dev` chưa đại diện cho bản phát hành.
 
-1. `npm run dist:mac`, mở `release/mac-arm64/Cú Nốt.app`.
+1. `npm run dist:mac`, mở `release/mac-arm64/CuNot.app`.
 2. Cài đặt › Micro và ghi âm › Nguồn thu: chọn "Micro và âm thanh của máy". Ở Quyền của app, hàng "Âm thanh của máy" hiện "Thu khi chọn nguồn này".
 3. Mở một video hoặc cuộc họp có tiếng, hoặc chạy `say "Xin chào, đây là thử thu âm thanh của máy"` trong Terminal.
 4. Trang chủ › Ghi âm ngay. Lần đầu macOS hỏi quyền Micro, sau đó hỏi quyền thu âm thanh hệ thống hoặc Ghi màn hình; chọn Cho phép. Thông báo phải là "Đã bắt đầu ghi micro và âm thanh của máy."
