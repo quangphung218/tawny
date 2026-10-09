@@ -113,9 +113,8 @@ test('AI-13 Nâng cao tự mở khi đã chỉnh: sửa câu lệnh, Lưu, tải
 });
 
 for (const width of [1100, 700, 390]) {
-  // LỖI AI-14 (docs/e2e-gap-audit.md): ở 1100px nhãn "Trên máy hoặc Google" tràn ra ngoài thẻ "Trình duyệt" (khối Chuyển giọng nói).
-  const t = width === 1100 ? test.fail : test;
-  t(`AI-14 cửa sổ hẹp ${width}px: hai khối xếp dọc, không cuộn ngang, chữ trong thẻ nhà cung cấp không tràn`, async ({ page }) => {
+  // AI-14 (docs/e2e-gap-audit.md, đã sửa): ở 1100px nhãn "Trên máy hoặc Google" từng tràn ra ngoài thẻ "Trình duyệt" (khối Chuyển giọng nói).
+  test(`AI-14 cửa sổ hẹp ${width}px: hai khối xếp dọc, không cuộn ngang, chữ trong thẻ nhà cung cấp không tràn`, async ({ page }) => {
     const errs = watchConsole(page);
     await page.setViewportSize({ width, height: 900 });
     await openApp(page, { settings: LLM_READY });
