@@ -7,11 +7,8 @@ import { NET_ABORT, expectLayoutSane, watchConsole } from './guard';
 
 const SCREENS = ['#/home', '#/notes', '#/recordings', '#/tasks', '#/templates', '#/ai', '#/settings', `#/note/${DONE_ID}`];
 const navCount = (page: Page, href: string) => page.locator(`#sidebar .nav-item[href="${href}"] .nav-count`);
-/** LỖI NOTES-390 (docs/e2e-gap-audit.md): màn Ghi chú dưới 768px cuộn ngang vì dải lọc. Vòng qua các màn bỏ màn này, ca riêng ở dưới. */
-const knownNarrowBug = (page: Page, hash: string) => hash === '#/notes' && page.viewportSize()!.width < 768;
-
-// LỖI NOTES-390: .filters (overflow-x: auto, lề âm) không bị giới hạn bề ngang nên cả trang cuộn ngang khoảng 159px ở 390px.
-test.fail('Ghi chú ở 390px: không cuộn ngang, dải lọc tự cuộn bên trong', async ({ page }) => {
+// NOTES-390 (docs/e2e-gap-audit.md, đã sửa): .filters từng kéo cột của .notes-layout rộng theo cả dải chip, trang cuộn ngang ở 390px.
+test('Ghi chú ở 390px: không cuộn ngang, dải lọc tự cuộn bên trong', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await openApp(page);
   await page.goto('/#/notes');
@@ -82,9 +79,9 @@ test('Tìm kiếm: không khớp thì trạng thái rỗng có Xoá bộ lọc; 
   await expectLayoutSane(page, errs);
 });
 
-// LỖI ST-01 (docs/e2e-gap-audit.md): rời ô tên trống thì dòng lỗi hiện ngay (onFocusOut) và đẩy nút "Lưu tên" xuống,
-// nên lần bấm đầu nhả chuột ngoài nút: form không gửi, focus không về ô tên. Bấm lần hai mới chạy.
-test.fail('Cài đặt › Tên hiển thị trống: bấm Lưu tên một lần thì báo lỗi và focus về ô tên', async ({ page }) => {
+// ST-01 (docs/e2e-gap-audit.md, đã sửa): rời ô tên trống sang nút "Lưu tên" từng hiện dòng lỗi ngay (onFocusOut) và đẩy nút xuống,
+// nên lần bấm đầu nhả chuột ngoài nút: form không gửi, focus không về ô tên.
+test('Cài đặt › Tên hiển thị trống: bấm Lưu tên một lần thì báo lỗi và focus về ô tên', async ({ page }) => {
   await openApp(page);
   await page.goto('/#/settings');
   await page.locator('#acc-name').fill('');
@@ -124,7 +121,7 @@ for (const [w, h] of [[1280, 800], [390, 844]]) {
       });
       expect(c.bg, hash).toBeLessThan(0.25);
       expect(c.fg, hash).toBeGreaterThan(0.6);
-      if (!knownNarrowBug(page, hash)) await expectLayoutSane(page);
+      await expectLayoutSane(page);
     }
     expect(errs).toEqual([]);
   });
@@ -138,7 +135,7 @@ test('Khổ 390px: mọi màn không cuộn ngang, có thanh dưới; hộp tho�
     await page.goto('/' + hash);
     await expect(page.locator('#view h1, #view .title-input').first()).toBeVisible();
     await expect(page.locator('#bottom-nav')).toBeVisible();
-    if (!knownNarrowBug(page, hash)) await expectLayoutSane(page);
+    await expectLayoutSane(page);
   }
   await page.locator('.toolbar [data-action="open-note-menu"]').click();
   const box = await modal(page).boundingBox();

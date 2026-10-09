@@ -19,9 +19,6 @@ Test Playwright trong `tests/e2e/ai/` đánh dấu `test.fixme`.
 
 Test trong `tests/e2e/audit/` đánh dấu `test.fail`. Bước tái hiện, mức nghiêm trọng và đề xuất sửa ở `docs/e2e-gap-audit.md`.
 
-- NOTES-390: màn Ghi chú cuộn ngang dưới 768px (`app-shell.spec.ts`).
-- ST-01: Cài đặt › Tên hiển thị trống, lần bấm "Lưu tên" đầu bị mất (`app-shell.spec.ts`).
-- AI-14: ở 1100px nhãn "Trên máy hoặc Google" tràn khỏi thẻ Trình duyệt (`ai-onboarding.spec.ts`).
 - TT-01: ⌘/Ctrl+Enter trên ghi chú trống không báo gì (`summary-chat.spec.ts`).
 - TT-14-B: mốc thời gian sớm hơn dòng lời thoại đầu tiên thì bấm không có phản ứng (`summary-chat.spec.ts`).
 - **Cần anh quyết** (CSV lệch prototype): SS-01 nút "Thử model khác" luôn hiện (`summary-chat.spec.ts`); PH-19 bảng ⌘K ẩn lệnh chạy thử khi đang ghi (`detect.spec.ts`).
