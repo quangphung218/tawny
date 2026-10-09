@@ -20,10 +20,21 @@ bash scripts/fetch-whisper.sh
 npm run dist:mac        # release/Cu-Not-<version>-arm64.dmg
 ```
 
-`npm run dist:mac` chạy `scripts/whisper-bundle.mjs` hai lần:
+`npm run dist:mac` chạy `scripts/whisper-bundle.mjs` hai lần, rồi chạy thử app:
 
 1. Trước khi build: lấy `whisper-server` từ `resources/whisper/bin` (`fetch-whisper.sh`), không có thì từ `resources/whisper-dev/bin` (`whisper:dev`). Lấy model `WHISPER_MODEL` (mặc định `ggml-small-q5_1.bin`) từ `resources/whisper/models`, không có thì từ `resources/whisper-dev/models`, và kiểm SHA-256. Chép binary, các thư viện ngoài hệ thống mà binary cần (ví dụ `libomp` của Homebrew, đổi đường dẫn sang `@executable_path` rồi ký ad-hoc lại) và đúng một model vào `resources/whisper-bundle/` (không commit).
 2. Sau `electron-builder`: kiểm `release/mac-arm64/Cú Nốt.app/Contents/Resources/whisper` có `bin/whisper-server` chạy được, app sẽ chọn đúng model, mọi thư viện ngoài hệ thống nằm cạnh binary, rồi in danh sách file.
+3. Cuối cùng `scripts/check-packaged-launch.mjs` chạy file thực thi trong `Cú Nốt.app` (dữ liệu ghi vào thư mục tạm qua `CU_NOT_USER_DATA`), đợi 10 giây, rồi tắt app. App phải còn chạy và đã có tiến trình `Helper (Renderer)` (cửa sổ đã mở). App chết sớm thì lệnh dừng (mã thoát 1), in mã thoát, log và tóm tắt crash report mới nhất trong `~/Library/Logs/DiagnosticReports`.
+
+Chạy thử riêng một bản đã có: `node scripts/check-packaged-launch.mjs "/Applications/Cú Nốt.app" --seconds 10`.
+
+App đóng gói không mở được (crash ngay lúc khởi động) thì chạy:
+
+```bash
+bash scripts/diagnose-packaged-launch.sh [đường/dẫn/Cú Nốt.app]
+```
+
+Script in chữ ký, entitlements, fuse, so hash ASAR trong `Info.plist` với `app.asar`, kiểm tên có dấu (NFC/NFD), rồi chạy thử từng bản sao của app trong thư mục tạm: ký lại như electron-builder (đối chứng), tắt fuse ASAR integrity, bỏ hardened runtime, thêm `allow-unsigned-executable-memory`, bỏ whisper, đổi tên file thực thi không dấu, build lại với `productName` không dấu (`SKIP_REBUILD=1` để bỏ bước này). Cuối cùng in bảng ĐẠT/LỖI và cách đọc. App gốc không bị sửa.
 
 Thiếu binary, thiếu model, model sai SHA-256 hay thư viện không tìm thấy thì lệnh dừng (mã thoát 1), in thiếu gì và lệnh để có, ví dụ:
 

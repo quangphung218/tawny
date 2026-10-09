@@ -119,7 +119,7 @@ describe('whisper-bundle: kiểm thư mục whisper như app đọc', () => {
     // Kiểm trước khi build (dừng sớm), kiểm lại .app sau electron-builder
     const dist = JSON.parse(read('package.json')).scripts['dist:mac'];
     expect(dist.startsWith('node scripts/whisper-bundle.mjs && ')).toBe(true);
-    expect(dist.endsWith('electron-builder --mac --arm64 && node scripts/whisper-bundle.mjs --check-app')).toBe(true);
+    expect(dist).toContain('electron-builder --mac --arm64 && node scripts/whisper-bundle.mjs --check-app && ');
   });
 
   it.runIf(process.platform === 'darwin')('chạy trước khi đóng gói mà thiếu whisper: thoát mã 1, in thiếu gì và lệnh để có, không tạo whisper-bundle', () => {

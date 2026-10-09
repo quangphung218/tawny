@@ -1,0 +1,119 @@
+// Kiểm bản đóng gói mở được: chạy file thực thi trong .app, đợi vài giây, app phải còn sống và đã mở cửa sổ.
+//   node scripts/check-packaged-launch.mjs [đường/dẫn/Cú Nốt.app] [--seconds 10]
+// npm run dist:mac gọi sau electron-builder. Chết sớm (crash lúc nạp main, ký sai…) hay chưa có renderer thì exit 1,
+// in mã thoát, log và crash report mới nhất. Dữ liệu app ghi vào thư mục tạm (CU_NOT_USER_DATA), không đụng dữ liệu thật.
+import { spawn, spawnSync } from 'node:child_process';
+import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync } from 'node:fs';
+import { homedir, tmpdir } from 'node:os';
+import path from 'node:path';
+import { pathToFileURL } from 'node:url';
+import { APP_PATH } from './whisper-bundle.mjs';
+
+export const DEFAULT_SECONDS = 10;
+// Renderer của cửa sổ chính: Electron tạo khi BrowserWindow được mở (electron/main.ts createWindow)
+const RENDERER = 'Helper (Renderer)';
+const CRASH_DIR = path.join(homedir(), 'Library', 'Logs', 'DiagnosticReports');
+
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+
+/** Đọc `ps -A -o pid=,ppid=,command=`. */
+export function parsePs(out) {
+  return out.split('\n').map(l => l.match(/^\s*(\d+)\s+(\d+)\s+(.*)$/)).filter(Boolean)
+    .map(m => ({ pid: Number(m[1]), ppid: Number(m[2]), command: m[3] }));
+}
+/** Mọi tiến trình con, cháu của pid. */
+export function descendants(procs, pid) {
+  const out = []; const queue = [pid];
+  while (queue.length) {
+    const p = queue.shift();
+    for (const c of procs) if (c.ppid === p && !out.includes(c)) { out.push(c); queue.push(c.pid); }
+  }
+  return out;
+}
+export function hasRenderer(procs, pid) { return descendants(procs, pid).some(p => p.command.includes(RENDERER)); }
+
+/** Tóm tắt crash report .ips (dòng đầu là JSON tiêu đề, phần sau là JSON chi tiết): loại lỗi và vài frame của thread chết. */
+export function summarizeIps(text, maxFrames = 6) {
+  const nl = text.indexOf('\n');
+  let body;
+  try { body = JSON.parse(text.slice(nl + 1)); } catch { return ''; }
+  const ex = body.exception || {};
+  const thread = (body.threads || []).find(t => t.triggered) || {};
+  const images = body.usedImages || [];
+  const frames = (thread.frames || []).slice(0, maxFrames).map(f => `    ${images[f.imageIndex]?.name || '?'} ${f.symbol || `+${f.imageOffset}`}`);
+  return [`  ${ex.type || '?'} (${ex.signal || '?'}) trên thread ${thread.name || thread.queue || '?'}`, ...frames].join('\n');
+}
+
+function executableOf(app) {
+  const plist = path.join(app, 'Contents', 'Info.plist');
+  const r = spawnSync('plutil', ['-extract', 'CFBundleExecutable', 'raw', '-o', '-', plist], { encoding: 'utf8' });
+  const name = r.status === 0 ? r.stdout.trim() : '';
+  return name ? path.join(app, 'Contents', 'MacOS', name) : '';
+}
+const listProcs = () => parsePs(spawnSync('ps', ['-A', '-o', 'pid=,ppid=,command='], { encoding: 'utf8' }).stdout || '');
+const alive = pid => { try { process.kill(pid, 0); return true; } catch { return false; } };
+
+function newCrashReports(name, since) {
+  if (!existsSync(CRASH_DIR)) return [];
+  const want = name.normalize('NFC');
+  return readdirSync(CRASH_DIR).filter(f => f.normalize('NFC').startsWith(want) && f.endsWith('.ips'))
+    .map(f => path.join(CRASH_DIR, f)).filter(f => statSync(f).mtimeMs >= since - 1000)
+    .sort((a, b) => statSync(b).mtimeMs - statSync(a).mtimeMs);
+}
+
+async function stop(pid) {
+  const kids = descendants(listProcs(), pid);
+  try { process.kill(pid, 'SIGTERM'); } catch { /* đã thoát */ }
+  for (let i = 0; i < 20 && alive(pid); i++) await sleep(250);
+  for (const p of [{ pid }, ...kids]) if (alive(p.pid)) try { process.kill(p.pid, 'SIGKILL'); } catch { /* đã thoát */ }
+}
+
+/** Trả danh sách lỗi, rỗng là app còn sống sau `seconds` giây và có renderer. */
+export async function checkLaunch(app, { seconds = DEFAULT_SECONDS, log = console.log } = {}) {
+  if (!existsSync(app)) return [`không có ${app}`];
+  const exe = executableOf(app);
+  if (!exe || !existsSync(exe)) return [`không đọc được CFBundleExecutable trong ${path.join(app, 'Contents', 'Info.plist')}`];
+  const userData = mkdtempSync(path.join(tmpdir(), 'cu-not-launch-'));
+  const started = Date.now();
+  const proc = spawn(exe, [], { env: { ...process.env, CU_NOT_USER_DATA: userData, ELECTRON_ENABLE_LOGGING: '1' }, stdio: ['ignore', 'pipe', 'pipe'] });
+  let output = ''; const keep = d => { output = (output + d).slice(-4000); };
+  proc.stdout.on('data', keep); proc.stderr.on('data', keep);
+  let exited = null;
+  proc.on('exit', (code, signal) => { exited = { code, signal }; });
+  proc.on('error', err => { exited = { code: null, signal: null, error: err.message }; });
+  log(`Chạy ${exe} trong ${seconds} giây…`);
+  const problems = [];
+  try {
+    for (let t = 0; t < seconds * 1000 && !exited; t += 250) await sleep(250);
+    if (exited) {
+      const ms = Date.now() - started;
+      problems.push(`app thoát sau ${(ms / 1000).toFixed(1)} giây (${exited.error || `code ${exited.code}, signal ${exited.signal}`})`);
+      if (output.trim()) problems.push(`log:\n${output.trim()}`);
+      await sleep(3000); // ReportCrash cần chút thời gian để ghi .ips
+      const [ips] = newCrashReports(path.basename(exe), started);
+      if (ips) problems.push(`crash report ${ips}\n${summarizeIps(readFileSync(ips, 'utf8'))}`);
+    } else if (!hasRenderer(listProcs(), proc.pid)) {
+      problems.push(`app còn chạy nhưng sau ${seconds} giây chưa có tiến trình "${RENDERER}" (chưa mở cửa sổ)`);
+      if (output.trim()) problems.push(`log:\n${output.trim()}`);
+    }
+  } finally {
+    if (!exited) await stop(proc.pid);
+    rmSync(userData, { recursive: true, force: true });
+  }
+  return problems;
+}
+
+if (import.meta.url === pathToFileURL(process.argv[1] || '').href) {
+  const args = process.argv.slice(2);
+  const i = args.indexOf('--seconds');
+  const seconds = i >= 0 ? Number(args.splice(i, 2)[1]) || DEFAULT_SECONDS : DEFAULT_SECONDS;
+  const app = path.resolve(args[0] || APP_PATH);
+  const problems = await checkLaunch(app, { seconds });
+  if (problems.length) {
+    console.error(`\n✗ ${path.basename(app)} không mở được.`);
+    for (const p of problems) console.error(`  - ${p}`);
+    console.error('  Chẩn đoán từng giả thuyết: bash scripts/diagnose-packaged-launch.sh');
+    process.exit(1);
+  }
+  console.log(`✓ ${path.basename(app)} còn chạy sau ${seconds} giây và đã mở cửa sổ`);
+}
