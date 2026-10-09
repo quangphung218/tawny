@@ -51,7 +51,14 @@
   .main, .sidebar { position: relative; }
   body > .sr-only { top: 0; }
 }
+/* Nhãn luồng dữ liệu trong thẻ nhà cung cấp: width: max-content (screens.css) làm phần đóng góp tối thiểu của nhãn vào
+   cột lưới trong thẻ bằng cả dòng chữ, max-width: 100% không chặn được lúc tính cột. Thẻ hẹp (cửa sổ 1100px) thì cột
+   rộng hơn thẻ và nhãn tràn khỏi viền. width: auto cùng justify-self: start vẫn ôm vừa chữ nhưng được xuống dòng. */
+.provider-grid .flow-badge { width: auto; }
 @media (max-width: 1023px) {
+  /* 1fr lấy bề rộng tối thiểu theo nội dung: dải lọc .filters (cuộn ngang dưới 768px) kéo cột rộng theo cả dải chip
+     và cả trang cuộn ngang. minmax(0, 1fr) giữ cột trong khung để dải chip tự cuộn bên trong. */
+  .notes-layout { grid-template-columns: minmax(0, 1fr); }
   .settings-nav { padding-top: var(--ring-reach); margin-top: calc(-1 * var(--ring-reach)); }
 }
 @media (max-width: 767px) {

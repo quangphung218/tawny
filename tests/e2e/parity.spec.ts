@@ -34,16 +34,21 @@ const VIEWPORTS = [
 ];
 const THEMES = ['light', 'dark'] as const;
 
-/** skip: vùng app cố ý khác prototype. Ẩn (visibility: hidden, giữ chỗ) ở cả hai trang rồi mới so; phần còn lại vẫn phải khớp. */
-type Shot = { name: string; hash: string; onboarded: boolean; palette?: boolean; skip?: string[] };
+/** skip: vùng app cố ý khác prototype. Ẩn (visibility: hidden, giữ chỗ) ở cả hai trang rồi mới so; phần còn lại vẫn phải khớp.
+    skipNarrow: như skip nhưng chỉ ở khổ dưới 768px. */
+type Shot = { name: string; hash: string; onboarded: boolean; palette?: boolean; skip?: string[]; skipNarrow?: string[] };
 /* Màn Model AI từ P5 (kết nối thật, không còn model mặc định hay kết nối mô phỏng) cố ý khác prototype:
    dòng ghi chú chạy thật/mô phỏng, dãy "Model đang dùng" ("chưa chọn model") và hai khối nhà cung cấp (nhãn "Chưa kết nối",
    bỏ "· mô phỏng", ô model khoá đến khi Kết nối). Hành vi của các vùng này do tests/e2e/ai/ai-settings.spec.ts và
    model-connect.spec.ts kiểm. Ở đây vẫn so thanh bên, đầu màn, thẻ Chỉ trên máy và thẻ Sắp họp. */
 const AI_P5_CHANGED = ['.ai-real-note', '.ai-flow', '.ai-grid'];
+/* Màn Ghi chú dưới 768px: prototype để dải lọc kéo cột danh sách rộng theo cả dải chip nên trang cuộn ngang và thẻ ghi chú
+   bị cắt (lỗi NOTES-390, docs/e2e-gap-audit.md). App đã sửa nên vùng này cố ý khác; tests/e2e/audit/app-shell.spec.ts kiểm.
+   Ở đây vẫn so đầu màn, nút Ghi chú mới, ô tìm và thanh dưới. */
+const NOTES_390_FIXED = ['.notes-layout'];
 const SHOTS: Shot[] = [
   ...['#/home', '#/notes', '#/note/n-standup-0210', '#/tasks', '#/recordings', '#/templates', '#/ai', '#/settings']
-    .map(hash => ({ name: hash.slice(2).replace(/\//g, '-'), hash, onboarded: true, ...(hash === '#/ai' ? { skip: AI_P5_CHANGED } : {}) })),
+    .map(hash => ({ name: hash.slice(2).replace(/\//g, '-'), hash, onboarded: true, ...(hash === '#/ai' ? { skip: AI_P5_CHANGED } : {}), ...(hash === '#/notes' ? { skipNarrow: NOTES_390_FIXED } : {}) })),
   { name: 'onboarding', hash: '#/home', onboarded: false },
   { name: 'palette', hash: '#/home', onboarded: true, palette: true },
 ];
@@ -127,7 +132,8 @@ test.describe.configure({ mode: 'parallel' });
 
 for (const viewport of VIEWPORTS) {
   for (const theme of THEMES) {
-    for (const shot of SHOTS) {
+    for (const base of SHOTS) {
+      const shot = viewport.width < 768 && base.skipNarrow ? { ...base, skip: [...(base.skip || []), ...base.skipNarrow] } : base;
       test(`${shot.name} @${viewport.width} ${theme}`, async ({ browser }, testInfo) => {
         const opened: BrowserContext[] = [];
         try {

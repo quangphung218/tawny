@@ -8,7 +8,7 @@ Ngày rà: 09/10/2026. Đối chiếu 118 ca trong `docs/spec/ca-kiem-thu.csv` v
   - Trước T104: 46 ca có E2E (tính cả PH-13 và AI-09 kiểm gián tiếp; 3 trong số đó mang mã ca nhưng kiểm việc khác CSV) và 8 ca chỉ có test unit.
   - Sau T104: 114 ca có E2E kiểm hành vi. 4 ca (GA-11 đến GA-14) vẫn chỉ có test unit vì micro giả của Chromium không tắt tiếng được.
 - 8 lỗi, chia hai nhóm:
-  - 5 lỗi app: 3 mức trung bình, 2 mức thấp.
+  - 5 lỗi app: 3 mức trung bình (đã sửa ở T105), 2 mức thấp.
   - 3 chỗ CSV và prototype lệch nhau, cần anh quyết (gồm TT-03 đã có từ trước).
 - Mỗi lỗi có test tái hiện, đánh dấu `test.fail` (test.fixme với TT-03). Khi sửa xong lỗi, bỏ đánh dấu để test chạy bình thường.
 - Test mới nằm ở `tests/e2e/audit/` và `tests/e2e/electron/audit-frame.spec.ts`. Kiểm tra chung `tests/e2e/audit/guard.ts` chạy sau mỗi thao tác chính:
@@ -26,27 +26,30 @@ Ngày rà: 09/10/2026. Đối chiếu 118 ca trong `docs/spec/ca-kiem-thu.csv` v
 
   Con số 281 tính cả các ca `test.fail` (lỗi đã biết, chạy "fail như mong đợi").
 
+- T105 (09/10/2026) sửa 3 lỗi mức trung bình và bỏ `test.fail` ở test của chúng. Kết quả chạy lại: `typecheck` sạch, `npm test` 393 pass, `test:e2e` 281 pass và 33 skip, `test:parity` 60/60. Còn `test.fail` ở TT-01, TT-14-B, SS-01, PH-19.
+
 ## Danh sách lỗi theo mức nghiêm trọng
 
-### Trung bình
+### Trung bình (đã sửa ở T105)
 
 **NOTES-390. Màn Ghi chú cuộn ngang ở màn hẹp (dưới 768px)**
 - Tái hiện: khổ 390×844, mở `#/notes`. Trang cuộn ngang khoảng 159px. Phần tử tràn là `div.filters` (dải chip Tất cả / Chưa tóm tắt / …).
-- Test: `tests/e2e/audit/app-shell.spec.ts` › `Ghi chú ở 390px: không cuộn ngang, dải lọc tự cuộn bên trong` (`test.fail`).
-- Đề xuất sửa: `.filters` có `overflow-x: auto` và lề âm, nhưng cột chứa nó trong `.notes-layout` không bị giới hạn bề rộng (`1fr` nhận bề rộng tối thiểu theo nội dung). Đổi thành `minmax(0, 1fr)` hoặc đặt `min-width: 0` cho cột phải, để dải chip tự cuộn bên trong.
+- Test: `tests/e2e/audit/app-shell.spec.ts` › `Ghi chú ở 390px: không cuộn ngang, dải lọc tự cuộn bên trong`. Vòng 390px (sáng và tối) cũng kiểm lại màn này.
+- Đã sửa (T105): dưới 1024px, `.notes-layout` dùng `grid-template-columns: 1fr`, mà `1fr` nhận bề rộng tối thiểu theo nội dung nên dải chip kéo cột rộng ra. `src/styles/states.css` đổi thành `minmax(0, 1fr)`, dải chip tự cuộn bên trong.
+- Prototype có cùng lỗi, nên `test:parity` ẩn `.notes-layout` khi so màn Ghi chú dưới 768px (`skipNarrow` trong `tests/e2e/parity.spec.ts`). Đầu màn, ô tìm và thanh dưới vẫn được so.
 
 **ST-01. Cài đặt › Tên hiển thị: xoá tên rồi bấm "Lưu tên", lần bấm đầu không có tác dụng**
 - Tái hiện:
   1. Mở Cài đặt, xoá hết ô Tên hiển thị.
   2. Bấm "Lưu tên". Khi ô mất focus, dòng lỗi "Bạn chưa nhập tên." hiện ra (`onFocusOut` ở `src/events/forms.ts`) và đẩy nút xuống.
   3. Chuột nhả ngoài nút nên form không gửi và focus không về ô tên. Bấm lần hai mới chạy.
-- Test: `app-shell.spec.ts` › `Cài đặt › Tên hiển thị trống: bấm Lưu tên một lần thì báo lỗi và focus về ô tên` (`test.fail`).
-- Đề xuất sửa: không bật lỗi khi focus rời sang chính nút gửi (`e.relatedTarget` là nút submit của form). Cách khác: giữ sẵn chỗ cho dòng lỗi để nút không bị đẩy xuống.
+- Test: `app-shell.spec.ts` › `Cài đặt › Tên hiển thị trống: bấm Lưu tên một lần thì báo lỗi và focus về ô tên`.
+- Đã sửa (T105): `onFocusOut` trong `src/events/forms.ts` không bật lỗi khi focus rời sang nút gửi của chính form (`e.relatedTarget`). `onSubmit` báo lỗi và đưa focus về ô tên. Rời ô sang chỗ khác thì vẫn báo lỗi ngay như cũ.
 
 **AI-14. Ở 1100px, nhãn "Trên máy hoặc Google" tràn ra ngoài thẻ "Trình duyệt"**
 - Tái hiện: cửa sổ rộng 1100px, mở Model AI, xem khối Chuyển giọng nói. Nhãn luồng dữ liệu của thẻ Trình duyệt vượt mép phải thẻ. Đã xem bằng ảnh chụp; ở 700px và 390px không bị.
-- Test: `ai-onboarding.spec.ts` › `AI-14 cửa sổ hẹp 1100px …` (`test.fail`). Hai khổ 700px và 390px pass.
-- Đề xuất sửa: cho `.flow-badge` trong `.option-card` xuống dòng (`white-space: normal`, `max-width: 100%`), hoặc giảm số cột của `.provider-grid` từ 1024px đến 1180px.
+- Test: `ai-onboarding.spec.ts` › `AI-14 cửa sổ hẹp 1100px …`, `700px …`, `390px …`.
+- Đã sửa (T105): nhãn đã có `white-space: normal` và `max-width: 100%`, nhưng `width: max-content` làm nhãn đòi cột lưới trong thẻ rộng bằng cả dòng chữ (176px trong thẻ còn 149px). `src/styles/states.css` đặt `width: auto` cho `.provider-grid .flow-badge`: nhãn vẫn ôm vừa chữ và xuống dòng khi thẻ hẹp.
 
 ### Thấp
 
@@ -160,7 +163,7 @@ Trạng thái:
 | AI-07 | `audit/ai-onboarding.spec.ts` | lệch → mới. Test cũ mang mã AI-07 kiểm nhà cung cấp đám mây trên bản web |
 | AI-09 | `ai/model-connect.spec.ts` › MC-02, MC-03 (cầu nối desktop giả) | có, gọi API OpenAI thật còn thủ công |
 | AI-10, AI-11, AI-12, AI-13 | `audit/ai-onboarding.spec.ts` | mới |
-| AI-14 | `audit/ai-onboarding.spec.ts` (1100, 700, 390px) | mới, 1100px là lỗi |
+| AI-14 | `audit/ai-onboarding.spec.ts` (1100, 700, 390px) | mới, lỗi ở 1100px đã sửa (T105) |
 
 ### Onboarding (OB)
 

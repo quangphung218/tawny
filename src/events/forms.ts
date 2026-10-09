@@ -61,7 +61,8 @@ export function onInput(e) {
 export function onFocusOut(e) {
   const el = e.target; if (!el.dataset) return;
   if (el.dataset.enh) { const n = noteById(el.dataset.note); if (el.getAttribute('contenteditable') !== 'true') return; const key = el.dataset.enh; const v = el.textContent.trim(); const av = (n.versions || []).find(x => x.id === n.vActive); if (av) av.edited = true; if (key === 'summary') n.enhanced.summary = v; else if (key === 'actions') n.enhanced.actions[+el.dataset.index].text = v; else n.enhanced[key][+el.dataset.index] = v; save(); }
-  if (el.name === 'name' && el.form && el.form.dataset.form === 'account') el.form.querySelector('[data-field="name"]').classList.toggle('has-error', !el.value.trim());
+  // Focus rời sang chính nút gửi thì để onSubmit báo lỗi: dòng lỗi hiện sớm đẩy nút xuống, chuột nhả ngoài nút và lần bấm bị mất
+  if (el.name === 'name' && el.form && el.form.dataset.form === 'account' && !(e.relatedTarget && e.relatedTarget.form === el.form && e.relatedTarget.type === 'submit')) el.form.querySelector('[data-field="name"]').classList.toggle('has-error', !el.value.trim());
   if (el.form && el.form.dataset.form === 'template') validateTemplateForm(el.form);
 }
 export function onSubmit(e) {
