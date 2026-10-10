@@ -6,6 +6,7 @@ import {
   type MenuItemConstructorOptions,
 } from 'electron';
 import { connect, keyHint } from './ai-connect.js';
+import { cloudChat, parseChatRequest } from './cloud-chat.js';
 import { listModels } from './cloud-models.js';
 import { killWhisperNow, startWhisper, stopWhisper, whisperEndpoint, whisperLogFile, whisperRunning } from './whisper.js';
 
@@ -185,6 +186,26 @@ function setupSecrets() {
       canEncrypt: () => safeStorage.isEncryptionAvailable(),
     });
   });
+
+  // Tóm tắt và hỏi đáp qua nhà cung cấp đám mây: gọi API ở đây bằng key đã lưu (hoặc key renderer giữ khi máy không mã hoá được).
+  // Từng mẩu văn bản gửi về qua cu-not:ai-chat-text; kết quả không bao giờ chứa key.
+  const chats = new Map<string, AbortController>();
+  ipcMain.handle('cu-not:ai-chat', async (e, id: number, raw: unknown, fresh?: unknown) => {
+    if (!isAppUrl(e.senderFrame?.url || '')) throw new Error('Không được phép');
+    const req = parseChatRequest(raw);
+    if (!req) return { ok: false, kind: 'unsupported' };
+    const key = (typeof fresh === 'string' && fresh.trim()) || storedKey(req.provider);
+    if (!key) return { ok: false, kind: 'nokey' };
+    const job = `${e.sender.id}:${id}`;
+    const ctrl = new AbortController(); chats.set(job, ctrl);
+    try {
+      return await cloudChat(req, key, (url, init) => net.fetch(url, init), {
+        signal: ctrl.signal,
+        onText: piece => { if (!e.sender.isDestroyed()) e.sender.send('cu-not:ai-chat-text', id, piece); },
+      });
+    } finally { chats.delete(job); }
+  });
+  ipcMain.on('cu-not:ai-chat-abort', (e, id: number) => { chats.get(`${e.sender.id}:${id}`)?.abort(); });
 }
 
 /* ---------- Menu riêng: bản build không có Reload/Force Reload (⌘R, F5 không tải lại giữa lúc ghi) ---------- */

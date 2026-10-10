@@ -14,6 +14,13 @@ export type AiConnectResult =
   | { ok: true; models: string[]; hint: string; stored: boolean }
   | { ok: false; kind: 'nokey' | 'auth' | 'quota' | 'net' | 'server' | 'unsupported'; status?: number; hint: string };
 
+/** Request tóm tắt/hỏi đáp gửi sang tiến trình chính (electron/cloud-chat.ts). Không có key: main dùng key đã lưu. */
+export interface AiChatRequest { provider: string; model: string; messages: { role: string; content: string }[]; json?: boolean; temperature?: number }
+/** Kết quả cu-not:ai-chat. Không bao giờ chứa key hay body thô của nhà cung cấp. */
+export type AiChatResult =
+  | { ok: true; text: string }
+  | { ok: false; kind: 'nokey' | 'auth' | 'quota' | 'net' | 'server' | 'ctx' | 'model' | 'unsupported'; status?: number };
+
 export interface CuNotBridge {
   platform: string;
   askMicrophone(): Promise<boolean>;
@@ -25,6 +32,9 @@ export interface CuNotBridge {
   ai?: {
     /** Tiến trình chính gọi API liệt kê model bằng `key` (mới) hoặc key đã lưu. Key mới chỉ được lưu khi thành công. */
     connect(provider: string, key?: string): Promise<AiConnectResult>;
+    /** Tiến trình chính gọi API tóm tắt/hỏi đáp; từng mẩu văn bản về qua onText. `key` chỉ gửi khi máy không mã hoá được (key nằm trong hồ sơ). */
+    chat?(id: number, req: AiChatRequest, onText: (piece: string) => void, key?: string): Promise<AiChatResult>;
+    abortChat?(id: number): void;
   };
   secrets?: {
     /** safeStorage dùng được (Keychain trên macOS) */
