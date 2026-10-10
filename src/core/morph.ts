@@ -14,6 +14,10 @@ const LEAVE_MS = 400; // dự phòng khi animationend không tới (tab ẩn)
 type Opts = { animate?: boolean };
 
 function reducedMotion() { return !window.matchMedia || window.matchMedia('(prefers-reduced-motion: reduce)').matches; }
+/* Góc nhìn của màn: màn ghi data-view (thư mục, bộ lọc, từ khoá đang chọn) lên .screen. Đổi góc nhìn là thay cả danh sách
+   (T114): dòng cũ gỡ ngay, dòng mới hiện ngay, không mờ dần hay so le, để danh sách đổi trong một khung hình. Cùng góc nhìn
+   mà dữ liệu đổi (tick một việc, xoá một dòng, hoàn tác) thì dòng vào/ra mới có chuyển động. */
+function viewKey(root: ParentNode) { const el = root.querySelector('[data-view]'); return el ? el.getAttribute('data-view') : null; }
 
 /* Khoá của một dòng: đường dẫn nó trỏ tới (ghi chú, file) cộng nhãn chính. Trùng khoá thì đánh số theo thứ tự xuất hiện. */
 function itemKey(el: Element) {
@@ -46,7 +50,7 @@ function unwireFields(root: ParentNode) {
 
 /* Dòng bị xoá: mờ đi ngắn rồi mới gỡ. Không nhận focus hay chuột, trình đọc màn hình bỏ qua. */
 function leave(el: HTMLElement) {
-  el.classList.add('is-row-leaving'); el.setAttribute('aria-hidden', 'true'); el.inert = true;
+  el.classList.remove('is-row-entering'); el.classList.add('is-row-leaving'); el.setAttribute('aria-hidden', 'true'); el.inert = true;
   const done = () => el.remove();
   el.addEventListener('animationend', done, { once: true }); setTimeout(done, LEAVE_MS);
 }
@@ -60,7 +64,7 @@ export function morph(root: Element, html: string, { animate = false }: Opts = {
   selEnhance(box);
   unwireFields(root);
   const ids = new Map<string, string>(); keyItems(root, ids); keyItems(box, ids);
-  const motion = animate && !reducedMotion();
+  const motion = animate && !reducedMotion() && viewKey(root) === viewKey(box);
   Idiomorph.morph(root, Array.from(box.childNodes), {
     morphStyle: 'innerHTML',
     callbacks: {
@@ -94,10 +98,15 @@ export function morph(root: Element, html: string, { animate = false }: Opts = {
         return true;
       },
       afterNodeAdded(node) {
-        if (motion && node instanceof HTMLElement && node.matches(ITEMS)) node.classList.add('is-row-entering');
+        // Dòng mới, kể cả dòng nằm trong nhóm mới (nhóm ngày, nhóm việc) vừa được thêm cả cụm
+        if (!motion || !(node instanceof HTMLElement)) return;
+        if (node.matches(ITEMS)) node.classList.add('is-row-entering');
+        node.querySelectorAll(ITEMS).forEach(el => el.classList.add('is-row-entering'));
       },
     },
   });
   unkeyItems(root);
+  // Màn đã vào xong (chuyển động so le của .stagger chỉ dành cho lúc đổi màn): dòng thêm từ giờ không chờ nhịp so le nữa
+  root.querySelectorAll('.stagger').forEach(el => el.classList.add('is-settled'));
   root.querySelectorAll('.field').forEach(wireField);
 }
