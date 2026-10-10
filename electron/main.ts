@@ -202,6 +202,8 @@ function setupSecrets() {
       return await cloudChat(req, key, (url, init) => net.fetch(url, init), {
         signal: ctrl.signal,
         onText: piece => { if (!e.sender.isDestroyed()) e.sender.send('cu-not:ai-chat-text', id, piece); },
+        // Máy chủ quá tải, đang chờ gọi lại: renderer hiện "Đang thử lại…" ở hộp tiến trình
+        onRetry: ({ attempt, max }) => { if (!e.sender.isDestroyed()) e.sender.send('cu-not:ai-chat-retry', id, attempt, max); },
       });
     } finally { chats.delete(job); }
   });
