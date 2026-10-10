@@ -23,17 +23,29 @@ const PORT_BUSY = 'Nếu cổng 17821 bận, chạy server với <code>--port</c
 // Desktop: chưa tự đổi địa chỉ thì gọi whisper-server đóng gói trong app (config/platform.ts)
 export function whisperURL() { return whisperEndpoint(aiCfg().stt.endpoint, bundledWhisper()); }
 export function usesWhisper() { return aiCfg().stt.provider === 'local-stt'; }
+/* Giải mã thẳng ở 16 kHz: decodeAudioData hạ mẫu về sampleRate của context, không giữ cả file ở 48 kHz trong bộ nhớ
+   (60 phút stereo 48 kHz là khoảng 1,4 GB Float32). Không tạo được context 16 kHz, hoặc kết quả không ra 16 kHz,
+   thì quay về đường cũ: giải mã ở tần số mặc định rồi lấy mẫu lại bằng OfflineAudioContext. */
 export async function toWav16k(blob) {
-  const AC = window.AudioContext || (window as any).webkitAudioContext; const ctx = new AC();
+  const AC = window.AudioContext || (window as any).webkitAudioContext; const rate = 16000;
+  let ctx; try { ctx = new AC({ sampleRate: rate }); } catch (e) { ctx = new AC(); }
   let audio; try { audio = await ctx.decodeAudioData(await blob.arrayBuffer()); } finally { ctx.close().catch(() => {}); }
-  const rate = 16000; const off = new OfflineAudioContext(1, Math.max(1, Math.ceil(audio.duration * rate)), rate);
+  if (audio.sampleRate === rate) {
+    const chans = []; for (let c = 0; c < audio.numberOfChannels; c++) chans.push(audio.getChannelData(c));
+    return wavBlob(audio.length, rate, i => { let s = 0; for (const ch of chans) s += ch[i]; return s / chans.length; });
+  }
+  const off = new OfflineAudioContext(1, Math.max(1, Math.ceil(audio.duration * rate)), rate);
   const src = off.createBufferSource(); src.buffer = audio; src.connect(off.destination); src.start();
   const data = (await off.startRendering()).getChannelData(0);
-  const ab = new ArrayBuffer(44 + data.length * 2); const v = new DataView(ab);
+  return wavBlob(data.length, rate, i => data[i]);
+}
+// WAV PCM 16-bit mono; sample(i) trả mẫu Float32 thứ i
+function wavBlob(n, rate, sample) {
+  const ab = new ArrayBuffer(44 + n * 2); const v = new DataView(ab);
   const w = (o, s) => { for (let i = 0; i < s.length; i++) v.setUint8(o + i, s.charCodeAt(i)); };
-  w(0, 'RIFF'); v.setUint32(4, 36 + data.length * 2, true); w(8, 'WAVE'); w(12, 'fmt '); v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true);
-  v.setUint32(24, rate, true); v.setUint32(28, rate * 2, true); v.setUint16(32, 2, true); v.setUint16(34, 16, true); w(36, 'data'); v.setUint32(40, data.length * 2, true);
-  for (let i = 0; i < data.length; i++) { const s = Math.max(-1, Math.min(1, data[i])); v.setInt16(44 + i * 2, s < 0 ? s * 0x8000 : s * 0x7fff, true); }
+  w(0, 'RIFF'); v.setUint32(4, 36 + n * 2, true); w(8, 'WAVE'); w(12, 'fmt '); v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true);
+  v.setUint32(24, rate, true); v.setUint32(28, rate * 2, true); v.setUint16(32, 2, true); v.setUint16(34, 16, true); w(36, 'data'); v.setUint32(40, n * 2, true);
+  for (let i = 0; i < n; i++) { const s = Math.max(-1, Math.min(1, sample(i))); v.setInt16(44 + i * 2, s < 0 ? s * 0x8000 : s * 0x7fff, true); }
   return new Blob([ab], { type: 'audio/wav' });
 }
 /* Token BPE của whisper mở đầu chữ mới bằng khoảng trắng. whisper.cpp cắt đoạn ở mốc thời gian, mốc có thể rơi giữa một chữ
