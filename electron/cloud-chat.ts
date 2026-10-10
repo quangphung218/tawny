@@ -27,12 +27,12 @@ const RETRY_STATUS = new Set([408, 429, 500, 502, 503, 504, 529]);
 const BUSY_STATUS = new Set([500, 502, 503, 504, 529]);
 // 429 do hết hạn mức chứ không phải gọi quá nhanh: OpenAI insufficient_quota, Google hạn mức theo ngày (quota_exceeded, quotaId …PerDay…),
 // Anthropic chạm trần chi tiêu. Thử lại không giúp gì nên báo ngay.
-const QUOTA_RE = /insufficient_quota|quota_exceeded|PerDay|spend[ _](limit|cap)/i;
+export const QUOTA_RE = /insufficient_quota|quota_exceeded|PerDay|spend[ _](limit|cap)/i;
 // Anthropic bắt buộc max_tokens; 4096 là trần đầu ra của mọi model Claude và đủ cho JSON tóm tắt
 const ANTHROPIC_MAX_TOKENS = 4096;
 const ANTHROPIC_VERSION = '2023-06-01';
 // Chỉ giữ một đoạn body lỗi để phân loại, không giữ nguyên
-const ERROR_BODY_MAX = 2000;
+export const ERROR_BODY_MAX = 2000;
 // Nội dung vượt ngữ cảnh model: OpenAI context_length_exceeded, Anthropic "prompt is too long", Google "input token count … exceeds"
 const CTX_RE = /context_length|context length|prompt is too long|input token count|exceeds the maximum number of tokens|too many tokens/i;
 // Tham số model không nhận (400): bỏ tham số đó rồi gửi lại một lần. Model suy luận của OpenAI và Claude mới không nhận temperature.
@@ -149,9 +149,9 @@ export function retryAfterMs(headers: Headers, now = Date.now()): number | undef
   return Number.isNaN(t) ? undefined : Math.max(0, t - now);
 }
 /** Lần thử lại thứ n (từ 0): base·2ⁿ không quá cap, lấy ngẫu nhiên trong nửa trên để các máy không cùng gọi lại một lúc. */
-function backoffMs(n: number, p: RetryPolicy) { const d = Math.min(p.capMs, p.baseMs * 2 ** n); return Math.round(d / 2 + Math.random() * (d / 2)); }
+export function backoffMs(n: number, p: Pick<RetryPolicy, 'baseMs' | 'capMs'>) { const d = Math.min(p.capMs, p.baseMs * 2 ** n); return Math.round(d / 2 + Math.random() * (d / 2)); }
 /** Chờ ms; trả false nếu bị huỷ trong lúc chờ. */
-function wait(ms: number, signal?: AbortSignal) {
+export function wait(ms: number, signal?: AbortSignal) {
   return new Promise<boolean>(resolve => {
     if (signal?.aborted) return resolve(false);
     const onAbort = () => { clearTimeout(t); resolve(false); };
