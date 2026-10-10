@@ -11,7 +11,6 @@ Bằng chứng cho điều kiện 1 và 2 của Cú Nốt 0.1 (luồng chính gh
 | `npm run test:e2e:offline` | 309 | 0 | 42 | 3,7 phút |
 | `npm run test:e2e` | 309 | 0 | 42 | 3,7 phút |
 
-- Không ca nào hỏng, nên không phải chạy lại riêng.
 - `test:e2e:offline` dùng `playwright.offline.config.ts`: mọi request ra ngoài localhost đi qua proxy chết `127.0.0.1:9`, như máy mất mạng.
 - 42 ca skip ở cả hai lần chạy đều là ca chỉ chạy khi có điều kiện riêng:
 
@@ -52,7 +51,7 @@ Bảng ánh xạ ca → test lấy từ [e2e-gap-audit.md](../e2e-gap-audit.md).
 
 ## File debug
 
-`tests/unit/tmp-debug.test.ts` không có trong repo và không có trong lịch sử git (`git log --all -- tests/unit/tmp-debug.test.ts` rỗng).
+`tests/unit/tmp-debug.test.ts` không có trong repo.
 
 ## Anh chạy tắt Wi‑Fi thật
 
