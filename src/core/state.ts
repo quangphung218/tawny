@@ -12,4 +12,5 @@ export function replaceState(next: AppState) {
 
 /* ---------- Trạng thái ghi âm (toàn cục, giữ khi chuyển màn) ---------- */
 export const rec: Record<string, any> = { noteId: null, active: false, paused: false, seconds: 0, lineIdx: 0, timer: null, lineTimer: null };
-export const ui: Record<string, any> = { noteTab: 'mine', chatOpen: false, searchQuery: '', notesFilter: 'all', notesFolder: 'all', scroll: {}, editorPane: 'notes', tasksStatus: 'open' };
+/* enterInstant: lần đổi màn kế tiếp hiện danh sách đủ ngay, không chạy nhịp so le .stagger (bấm thư mục ở thanh bên từ màn khác, T115). router/index.ts đọc rồi xoá. */
+export const ui: Record<string, any> = { noteTab: 'mine', chatOpen: false, searchQuery: '', notesFilter: 'all', notesFolder: 'all', scroll: {}, editorPane: 'notes', tasksStatus: 'open', enterInstant: false };

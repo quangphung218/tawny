@@ -5,5 +5,7 @@
 .is-row-leaving { animation: row-out var(--t-fast) var(--ease-in) both !important; pointer-events: none; }
 @keyframes row-out { from { opacity: 1; } to { opacity: 0; transform: translateY(-4px); } }
 /* Nhịp so le của .stagger chỉ dành cho lúc đổi màn. Sau lần vẽ lại đầu tiên, morph.ts gắn is-settled: dòng hay nhóm thêm
-   sau đó hiện ngay, không ẩn chờ nhịp (T114: thẻ danh sách trống trắng rồi dòng mới lần lượt hiện khi đổi thư mục). */
+   sau đó hiện ngay, không ẩn chờ nhịp (T114: thẻ danh sách trống trắng rồi dòng mới lần lượt hiện khi đổi thư mục).
+   Vào màn Ghi chú vì bấm thư mục ở thanh bên thì router/index.ts gắn is-settled ngay khi vào (T115): cùng cái chớp trắng rồi
+   giật nhịp đó, chỉ khác là xảy ra lúc đi từ Trang chủ sang; màn vẫn mờ dần vào (screen-in). */
 .stagger.is-settled > :not(.is-row-entering) { animation: none; }
