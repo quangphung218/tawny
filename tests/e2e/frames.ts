@@ -4,7 +4,7 @@ import { expect, type Page } from '@playwright/test';
    .list trong #view (số dòng, dòng đang mờ, dòng đang rời, dòng đang chạy chuyển động, chiều cao) và ghi node của từng dòng
    trước thao tác để biết dòng còn lại có giữ nguyên node hay bị thay. Dùng được cho Chromium web lẫn vỏ Electron. */
 
-export type ListFrame = { t: number; lists: { rows: number; faded: number; leaving: number; anim: number; h: number }[] };
+export type ListFrame = { t: number; lists: { rows: number; faded: number; leaving: number; anim: number; names?: string; h: number }[] };
 export type SwitchReport = {
   frames: ListFrame[];
   /** Dòng có ở cả trước và sau: giữ nguyên node / bị thay node mới */
@@ -14,6 +14,11 @@ export type SwitchReport = {
   /** Chuỗi trạng thái khác nhau liên tiếp của các danh sách (số dòng, chiều cao): đổi ngay thì chỉ có "trước" và "sau" */
   states: string[];
 };
+
+/** Chờ chuyển động vào màn (so le của .stagger) của mọi dòng xong hẳn; máy bận thì lâu hơn 500ms. */
+export async function settleRows(page: Page) {
+  await page.waitForFunction(() => !Array.from(document.querySelectorAll('#view .list > *')).some(r => r.getAnimations().some(a => a.playState === 'running')));
+}
 
 /** Bắt đầu quan sát: ghi node các dòng đang hiện, rồi đo mỗi khung hình. */
 export async function watchFrames(page: Page) {
@@ -25,11 +30,15 @@ export async function watchFrames(page: Page) {
     const tick = () => {
       const lists = Array.from(document.querySelectorAll('#view .list')).map(l => {
         const rows = Array.from(l.children) as HTMLElement[];
+        // Chỉ tính CSS animation trên chính dòng (row-in, row-out, nhịp so le của .stagger); transition nền khi hover/bấm
+        // là phản hồi tương tác, không phải vẽ lại (vỏ Electron là cửa sổ thật, con trỏ thật của máy có thể đang đè lên dòng)
+        const running = rows.flatMap(r => r.getAnimations().filter(a => a.playState === 'running' && 'animationName' in a).map(a => (a as CSSAnimation).animationName + '@' + (r.getAttribute('href') || '')));
         return {
           rows: rows.length,
           faded: rows.filter(r => parseFloat(getComputedStyle(r).opacity) < 0.99).length,
           leaving: rows.filter(r => r.classList.contains('is-row-leaving')).length,
-          anim: rows.filter(r => r.getAnimations().some(a => a.playState === 'running')).length,
+          anim: running.length,
+          ...(running.length ? { names: running.join(',') } : {}),
           h: Math.round(l.getBoundingClientRect().height),
         };
       });
