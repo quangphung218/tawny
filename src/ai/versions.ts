@@ -50,7 +50,9 @@ function cmpList(arr, other, key?) {
 export function compareBody(n, aId, bId) {
   const vs = versionsOf(n); const A = vs.find(v => v.id === aId); const B = vs.find(v => v.id === bId);
   const ea = versionData(n, A) || {}; const eb = versionData(n, B) || {};
-  const sel = (name, cur) => `<label class="sr-only" for="cmp-${name}">Phiên bản ${name === 'a' ? 'bên trái' : 'bên phải'}</label><select class="input" id="cmp-${name}" data-action="cmp-sel" data-note="${n.id}">${vs.map((v, i) => `<option value="${v.id}" ${v.id === cur ? 'selected' : ''}>Bản ${i + 1} · ${esc(verMeta(v).who)}${v.id === n.vActive ? ' (đang dùng)' : ''}</option>`).join('')}</select>`;
+  const label = (v, i) => `Bản ${i + 1} · ${esc(verMeta(v).who)}${v.id === n.vActive ? ' (đang dùng)' : ''}`;
+  // title: tên model dài bị rút gọn bằng … trong ô chọn (ô chọn tự vẽ chép title từ select), rê chuột thấy đủ
+  const sel = (name, cur) => `<label class="sr-only" for="cmp-${name}">Phiên bản ${name === 'a' ? 'bên trái' : 'bên phải'}</label><select class="input" id="cmp-${name}" data-action="cmp-sel" data-note="${n.id}" title="${label(vs.find(v => v.id === cur) || vs[0], Math.max(0, vs.findIndex(v => v.id === cur)))}">${vs.map((v, i) => `<option value="${v.id}" ${v.id === cur ? 'selected' : ''}>${label(v, i)}</option>`).join('')}</select>`;
   const useBtn = cur => cur === n.vActive ? `<span class="badge badge-done cmp-active">${icon('check', 'icon icon-sm')}Đang dùng</span>` : `<button class="btn btn-sm btn-primary" data-action="cmp-use" data-note="${n.id}" data-id="${cur}">${icon('check', 'icon icon-sm')}Dùng bản này</button>`;
   const col = (e, o, name, cur) => `<div class="cmp-col">${sel(name, cur)}<div class="cmp-head">${useBtn(cur)}<span class="small muted">${(vs.find(v => v.id === cur) || {}).seconds ? vs.find(v => v.id === cur).seconds + ' giây' : ''}</span></div>
     <section><h4>Tổng quan</h4><p>${esc(e.summary || '')}</p></section>
