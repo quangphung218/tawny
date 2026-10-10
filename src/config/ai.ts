@@ -4,7 +4,7 @@ import { completeAI, defaultAI } from './defaults';
 import { desktopStt, isDesktop } from './platform';
 
 /* =====================================================================
-   MODEL AI — cấu hình (kết quả AI vẫn là dữ liệu mẫu)
+   MODEL AI — cấu hình
    ===================================================================== */
 export { DEFAULT_PROMPT, defaultAI, LLM_PROVIDERS, STT_PROVIDERS } from './defaults';
 export function aiCfg() {

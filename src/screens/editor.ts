@@ -1,7 +1,6 @@
 import { chatReal } from '../ai/chat';
-import { isLocalLLM, llmLabel, sttLabel } from '../ai/providers';
+import { llmLabel, sttLabel } from '../ai/providers';
 import { needLLMModel } from '../ai/summary';
-import { chatAnswer } from '../ai/sample';
 import { verMeta, versionData, versionsOf } from '../ai/versions';
 import { aiCfg, LLM_PROVIDERS } from '../config/ai';
 import { isDesktop } from '../config/platform';
@@ -131,8 +130,8 @@ export function sendChat(noteId, q) {
   n.chat.push({ role: 'me', text: q.trim() }); save();
   const log = $('#chat-log'); if (!log) return;
   log.insertAdjacentHTML('beforeend', `<div class="bubble bubble-me">${esc(q.trim())}</div><div class="bubble bubble-ai" id="chat-typing"><span class="t-typing" aria-label="Đang trả lời"><i></i><i></i><i></i></span></div>`); log.scrollTop = log.scrollHeight;
-  if (isLocalLLM()) { chatReal(n, q.trim(), $('#chat-typing')); return; }
-  setTimeout(() => { const html = chatAnswer(n, q) + `<span class="bubble-by">${esc(llmLabel())} · kết quả mẫu</span>`; n.chat.push({ role: 'ai', html }); save(); const t = $('#chat-typing'); if (t) { t.id = ''; t.innerHTML = html; } log.scrollTop = log.scrollHeight; }, 900 + Math.random() * 600);
+  // Model trên máy hay đám mây đều hỏi thật, không có câu trả lời mẫu
+  chatReal(n, q.trim(), $('#chat-typing'));
 }
 export function noteToMarkdown(n) {
   let md = `# ${n.title}\n\n${fmtDate(n.date)}${n.start ? ' · ' + n.start : ''} · ${n.attendees.map(personName).join(', ')}\n\n`;

@@ -114,6 +114,8 @@ export function removeKey(pid) {
 
 export function llmErrorHtml(e) {
   const pid = aiCfg().llm.provider;
+  // Nhà cung cấp đám mây: tiến trình chính đã phân loại lỗi, câu tiếng Việt đặt ở ai/cloud.ts
+  if (e && e.cloud) return `<p>${esc(e.message)}</p>`;
   // llmChat chặn trước khi gửi để Ollama không âm thầm cắt phần đầu lời thoại
   if (e && e.kind === 'ctx') return `<p>Nội dung gửi model dài khoảng <strong>${e.tokens}</strong> token, vượt ngữ cảnh tối đa ${e.max} token, nên mình chưa gửi để model không bỏ sót phần đầu.</p><p class="small">Rút gọn Ghi chú tay của cuộc họp rồi thử lại.</p>`;
   if (e && e.kind === 'http') {

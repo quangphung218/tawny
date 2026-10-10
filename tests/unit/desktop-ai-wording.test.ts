@@ -103,7 +103,7 @@ describe('Model AI: ô model khoá kèm lý do, key che, Xoá key', () => {
     expect(key.value).toBe(''); expect(key.placeholder).toBe('Đã lưu key ••••1234');
     expect(s.querySelector('[data-action="ai-key-remove"]')!.textContent).toBe('Xoá key');
   });
-  it('đã kết nối: Đã kết nối · N model, option đầu Chọn model… rỗng, nút Kết nối lại; ghi chú luồng nói rõ tóm tắt chưa nối', () => {
+  it('đã kết nối: Đã kết nối · N model, option đầu Chọn model… rỗng, nút Kết nối lại; ghi chú luồng nói rõ tóm tắt gọi thật và tính phí', () => {
     desktopWithKey(); withCloudLlm();
     aiCfg().pstatus.openai = { ok: true, models: ['gpt-4.1', 'gpt-4o-mini'] };
     const d = html(); const s = llm(d);
@@ -117,9 +117,15 @@ describe('Model AI: ô model khoá kèm lý do, key che, Xoá key', () => {
     const chat = s.querySelector('select#ai-chat-model') as HTMLSelectElement;
     expect(chat.disabled).toBe(false); expect(chat.options[0].textContent).toBe('Chọn model…');
 
-    // Đang dùng OpenAI đã kết nối: luồng ghi kết nối thật, tóm tắt vẫn mẫu
+    // Đang dùng OpenAI đã kết nối: luồng ghi gọi thật, gửi dữ liệu đi và tính phí; không còn chữ kết quả mẫu
     aiCfg().llm.provider = 'openai'; ui.aiDraft = undefined;
-    expect(html().querySelector('.ai-flow')!.textContent).toContain('kết nối thật · tóm tắt chưa nối, đang dùng kết quả mẫu');
+    const flow = html().querySelector('.ai-flow')!.textContent!;
+    expect(flow).toContain('OpenAI · ');
+    expect(flow).toContain('gọi thật, gửi lời thoại lên OpenAI và tính phí theo tài khoản');
+    expect(flow).not.toContain('kết quả mẫu');
+    // Chưa kết nối: chỉ ghi chưa kết nối
+    delete aiCfg().pstatus.openai;
+    expect(html().querySelector('.ai-flow')!.textContent).toContain('OpenAI · chưa chọn model · chưa kết nối');
   });
   it('model đã chọn không còn trong danh sách: cảnh báo trong ô, không tự chọn model khác', () => {
     desktopWithKey(); withCloudLlm();
