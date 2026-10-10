@@ -18,7 +18,8 @@ export function renderNotes() {
   const groups = []; list.forEach(n => { const g = dateGroup(n.date); let grp = groups.find(x => x.label === g); if (!grp) { grp = { label: g, items: [] }; groups.push(grp); } grp.items.push(n); });
   const chip = (id, label, count?) => `<button class="chip ${ui.notesFilter === id ? 'is-active' : ''}" data-action="notes-filter" data-value="${id}" aria-pressed="${ui.notesFilter === id}">${label}${count != null ? `<span class="chip-count">${count}</span>` : ''}</button>`;
   const folderBtn = (id, name, color) => `<button class="folder-item ${ui.notesFolder === id ? 'is-active' : ''}" data-action="notes-folder" data-value="${id}" aria-pressed="${ui.notesFolder === id}">${color ? `<span class="dot" style="background:${color}"></span>` : icon('notes', 'icon icon-sm')}<span class="od-fill od-truncate">${esc(name)}</span><span class="small muted">${id === 'all' ? state.notes.length : folderCount(id)}</span></button>`;
-  return `<section class="screen" aria-labelledby="notes-title">
+  // data-view: thư mục, bộ lọc, từ khoá đang xem. Đổi là morph thay cả danh sách ngay, không chuyển động dòng (core/morph.ts)
+  return `<section class="screen" aria-labelledby="notes-title" data-view="${esc(ui.notesFolder)}|${esc(ui.notesFilter)}|${esc(q)}">
     <div class="screen-head"><div class="od-stack"><span class="eyebrow">${state.notes.length} ghi chú</span><h1 id="notes-title">Ghi chú</h1></div><a class="btn btn-primary" href="#/new">${icon('plus')}Ghi chú mới</a></div>
     ${!state.notes.length ? notesEmpty() : `<div class="notes-layout">
       <nav class="od-stack folder-nav" aria-label="Thư mục" style="--od-gap:4px"><span class="side-label">Thư mục</span>${folderBtn('all', 'Tất cả', null)}${folders().map(f => folderBtn(f.id, f.name, f.color)).join('')}${folders().length ? '' : '<p class="folder-hint">Tạo thư mục ở thanh bên để gom ghi chú.</p>'}</nav>

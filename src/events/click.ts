@@ -147,7 +147,8 @@ export function onClick(e) {
     case 'close-drawer': closeDrawer(); break;
     case 'close-modal': closeModal(); break;
     case 'open-shortcuts': closeDrawer(); shortcutsModal(); break;
-    case 'go-folder': ui.notesFolder = btn.dataset.folder; ui.notesFilter = 'all'; closeDrawer(); if (route().name === 'notes') render(); else go('notes'); break;
+    // Từ màn khác sang: người dùng đang nhìn danh sách, nên danh sách hiện đủ ngay thay vì từng dòng so le như lúc đổi màn (T115)
+    case 'go-folder': ui.notesFolder = btn.dataset.folder; ui.notesFilter = 'all'; closeDrawer(); if (route().name === 'notes') render(); else { ui.enterInstant = true; go('notes'); } break;
     /* Thư mục người dùng tự quản (data/folders.ts, screens/folders.ts): menu sổ cạnh nút … và ô sửa tại chỗ, không có hộp thoại.
        Nút ở thanh bên có thể nằm trong menu kéo: menu và ô sửa hiện ngay trong menu kéo, không đóng nó. */
     case 'folder-new': if (btn.closest('[role="menu"]')) menuNewFolder(btn); else startFolderEdit(''); break; // trong menu con Chuyển vào thư mục: ô nhập ngay trong menu

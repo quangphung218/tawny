@@ -38,8 +38,12 @@ export function render() {
   if (html === undefined) return; // chuyển hướng
   const key = (screens[r.name] ? r.name : 'home') + '/' + r.arg.split('?')[0];
   const entered = key !== shown; const moved = ui.current !== location.hash;
+  const instant = ui.enterInstant; ui.enterInstant = false;
   // Đổi màn: thay nội dung, .screen tự mờ dần vào (screen-in). Cùng màn: chỉ cập nhật chỗ khác, giữ node, cuộn và chuyển động.
   if (entered) view.innerHTML = html; else morph(view, html, { animate: true });
+  // Vào màn vì bấm thư mục ở thanh bên (T115): danh sách coi như đã vào xong, dòng hiện đủ ngay thay vì so le (.stagger.is-settled, motion.css);
+  // màn vẫn mờ dần vào như mọi lần đổi màn
+  if (entered && instant) view.querySelectorAll('.stagger').forEach(el => el.classList.add('is-settled'));
   shown = key; ui.current = location.hash;
   if (entered) scrollSet(ui.scroll[location.hash] || 0);
   afterRender(r, { entered, moved });

@@ -1,0 +1,55 @@
+import { expect, test, type Page } from '@playwright/test';
+import { expectInstantSwitch, stopFrames, watchFrames } from '../frames';
+import { runSidebarFolderScenario } from '../sidebar-folders';
+import { launchApp, todayAt, type Launched } from './launch';
+
+// T114 trên vỏ Electron (app://cu-not): chuyển qua lại Tất cả và các thư mục ở màn Ghi chú, sáng rồi tối,
+// danh sách đổi ngay trong một khung hình, không dòng mờ hay chuyển động chạy lại, ghi chú chung giữ node (xem ../frames.ts).
+
+test.describe.configure({ mode: 'serial' });
+
+let run: Launched;
+let page: Page;
+
+test.beforeAll(async () => {
+  test.setTimeout(180_000);
+  run = await launchApp({ now: todayAt(10, 0) });
+  page = run.page;
+  await page.setViewportSize({ width: 1280, height: 800 });
+});
+test.afterAll(async () => { await run?.close(); });
+
+async function switchFolders(label: string) {
+  await page.evaluate(() => { location.hash = '#/notes'; });
+  await expect(page.locator('#view .note-row').first()).toBeVisible();
+  await page.waitForTimeout(500);
+  const total = await page.locator('#view .note-row').count();
+  for (const [i, id] of ['san-pham', 'all', 'khach-hang', 'all', 'tuyen-dung', 'ca-nhan', 'all', 'khach-hang', 'san-pham', 'all'].entries()) {
+    const want = id === 'all' ? total : Number(await page.locator(`.folder-nav [data-value="${id}"] .small`).textContent());
+    await watchFrames(page);
+    await page.locator(`.folder-nav [data-action="notes-folder"][data-value="${id}"]`).click();
+    await expect(page.locator('#view .note-row')).toHaveCount(want);
+    await page.waitForTimeout(450);
+    expectInstantSwitch(await stopFrames(page), `${label}, lần ${i + 1}: → ${id}`);
+  }
+}
+
+test('Electron, giao diện sáng: 10 lần chuyển thư mục đổi ngay, không chớp', async () => {
+  await switchFolders('sáng');
+});
+
+test('Electron, giao diện tối: 10 lần chuyển thư mục đổi ngay, không chớp', async () => {
+  await page.locator('#sidebar [data-action="toggle-theme"]').click();
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
+  await switchFolders('tối');
+});
+
+// T115: cửa sổ 1280x700 (thanh bên phải cuộn), bấm thư mục ở thanh bên trái như trong video (xem ../sidebar-folders.ts)
+test('Electron, cửa sổ 1280x700, tối rồi sáng: bấm thư mục ở thanh bên không làm thanh bên tự cuộn, chọn đúng thư mục, danh sách đổi ngay', async () => {
+  test.setTimeout(120_000);
+  await page.setViewportSize({ width: 1280, height: 700 });
+  await runSidebarFolderScenario(page, 'Electron tối');
+  await page.locator('#sidebar [data-action="toggle-theme"]').click();
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
+  await runSidebarFolderScenario(page, 'Electron sáng');
+});
