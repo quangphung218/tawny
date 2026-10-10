@@ -35,6 +35,7 @@ Ghi lại kết quả của từng việc tại thời điểm làm. Không cậ
 | [e2e-gap-audit.md](e2e-gap-audit.md) | T104 đến T106 | Đối chiếu 118 ca CSV với test e2e, lỗi tìm được và trạng thái sửa |
 | [audit-real-pipeline-packaging.md](audit-real-pipeline-packaging.md) | T99, T100 | Rà luồng ghi âm → whisper → tóm tắt và bản đóng gói macOS, checklist kiểm tay |
 | [reports/p6-kiem-tra-offline.md](reports/p6-kiem-tra-offline.md) | P6 | Kết quả e2e offline (≥114/118 ca CSV, `main-flow.spec.ts`), `npm test`, typecheck |
+| [reports/p7-het-phan-gia.md](reports/p7-het-phan-gia.md) | P7 | Bằng chứng hết phần giả: xoá `src/ai/sample.ts`, ẩn OpenAI Whisper và Deepgram, Kết nối thử lại khi 503/429, e2e ≥114/118 ca CSV |
 | [NOTES-refactor.md](NOTES-refactor.md) | Giai đoạn 1 | Ghi chú khi tách module từ prototype, các điểm nghi là lỗi lúc đó |
 | [p3-evidence/README.md](p3-evidence/README.md) | P3 | Ảnh lỗi bản desktop trước khi sửa |
 | [p4-evidence/README.md](p4-evidence/README.md) | P4 | Kết quả thử trên máy thật: âm thanh của máy, whisper, Ollama |
