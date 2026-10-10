@@ -17,3 +17,4 @@ Cần Node 20+. Cài lần đầu: `npm install` và `npx playwright install chr
 - `npm test`: test đơn vị (vitest, jsdom)
 - `npm run test:parity`: so ảnh prototype với bản build (10 màn × 3 độ rộng × sáng/tối), phải xanh sau mỗi bước tách
 - `npm run test:e2e`: toàn bộ test Playwright
+- `npm run test:e2e:offline`: chạy toàn bộ Playwright như khi mất mạng, request ra ngoài localhost đi qua proxy chết (`playwright.offline.config.ts`)
