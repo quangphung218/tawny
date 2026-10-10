@@ -1,4 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
+import { watchExternal } from './offline';
+import { LLM_READY, mockOllama } from './recording/helpers';
 
 // Phím tắt sau khi tách src/events (docs/spec/ban-giao-dev.md mục 8).
 const STORE_KEY = 'hat-ghi-chu-proto-v1';
@@ -19,15 +21,16 @@ async function openApp(page: Page, hash = '#/home') {
   });
   await page.goto('/#/home');
   await page.waitForFunction(k => !!localStorage.getItem(k), STORE_KEY);
-  await page.evaluate(k => {
+  await page.evaluate(({ k, ready }) => {
     const s = JSON.parse(localStorage.getItem(k) as string);
     s.settings.onboarded = true;
     s.settings.autoEnhance = false; // dừng ghi thì mở hộp Xem lại, không gọi model
     s.settings.privacy = { ...(s.settings.privacy || {}), cloudSpeech: 'never' };
-    // Model tóm tắt mô phỏng: Mod+Enter chạy bản mẫu, không gọi Ollama.
-    s.settings.ai = { stt: { provider: 'browser', model: '', key: '', endpoint: '' }, llm: { provider: 'openai', model: 'gpt-4.1', key: 'sk-test', endpoint: '', temperature: 0.3 } };
+    // Model tóm tắt là Ollama giả (mockOllama), không gọi mạng.
+    const a = s.settings.ai = { ...(s.settings.ai || {}), stt: { provider: 'browser', model: '', key: '', endpoint: '' } };
+    for (const key of Object.keys(ready)) a[key] = { ...(a[key] || {}), ...ready[key] };
     localStorage.setItem(k, JSON.stringify(s));
-  }, STORE_KEY);
+  }, { k: STORE_KEY, ready: LLM_READY.ai as Record<string, any> });
   await page.goto('/' + hash);
   await page.reload();
   await page.locator('#view h1, #view .title-input').first().waitFor();
@@ -70,6 +73,8 @@ test('G rồi H/N/T/R/A chuyển màn, N tạo ghi chú, ? mở bảng phím t�
 test('trình soạn: C mở hỏi đáp, Esc đóng, Mod+J nhảy khung, Mod+Z hoàn tác, Mod+Enter tóm tắt', async ({ page }) => {
   const errors: string[] = [];
   page.on('pageerror', e => errors.push(e.message));
+  const external = watchExternal(page);
+  const ollama = await mockOllama(page);
   await openApp(page, '#/note/n-standup-0210');
 
   await focusView(page);
@@ -94,6 +99,8 @@ test('trình soạn: C mở hỏi đáp, Esc đóng, Mod+J nhảy khung, Mod+Z h
   await focusView(page);
   await page.keyboard.press('ControlOrMeta+Enter');
   await expect(page.locator('#modal-root #modal-title')).toHaveText('Đang tóm tắt cuộc họp');
+  await expect.poll(() => ollama).toContain('/api/chat');
+  expect(external).toEqual([]);
   expect(errors).toEqual([]);
 });
 
