@@ -11,7 +11,8 @@ import { ollamaTags, openaiModels } from './http';
    MODEL AI — nhà cung cấp, cấu hình đang dùng, thử kết nối
    ===================================================================== */
 export function sttLabel() { const s = aiCfg().stt; const p = STT_PROVIDERS.find(x => x.id === s.provider) || STT_PROVIDERS[0]; return p.id === 'browser' ? 'Nhận dạng giọng nói của trình duyệt' : p.id === 'local-stt' ? 'whisper.cpp trên máy' : `${p.name} · ${s.model || p.models[0] || ''}`; }
-export function provList(slot) { return slot === 'stt' ? STT_PROVIDERS : LLM_PROVIDERS; }
+/** Nhà cung cấp chọn được (bỏ mục ẩn) */
+export function provList(slot) { return (slot === 'stt' ? STT_PROVIDERS : LLM_PROVIDERS).filter(p => !('hidden' in p && p.hidden)); }
 export function provOf(slot) { const c = aiCfg()[slot]; return provList(slot).find(p => p.id === c.provider) || provList(slot)[0]; }
 // key chỉ có ở bản web (hoặc desktop chưa mã hoá được); key trong Keychain không về renderer, chỉ có hasKey và hint.
 // Không có model mặc định: chưa chọn thì model rỗng.

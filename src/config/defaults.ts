@@ -12,8 +12,9 @@ export function defaultRecCfg(): RecordingSettings { return { micId: 'default', 
 export const STT_PROVIDERS = [
   { id: 'browser', name: 'Trình duyệt', desc: 'Chrome, Edge. Chạy thật, miễn phí', models: [], key: false, flow: 'mixed' },
   { id: 'local-stt', name: 'whisper.cpp', desc: 'Chạy thật trên máy, offline', models: [], key: false, endpoint: WEB_WHISPER_ENDPOINT, flow: 'local' },
-  { id: 'openai-stt', name: 'OpenAI', desc: 'Whisper', models: [], key: true, flow: 'cloud' },
-  { id: 'deepgram', name: 'Deepgram', desc: 'Tách người nói', models: [], key: true, flow: 'cloud' },
+  // Ẩn: lời thoại qua OpenAI, Deepgram chưa nối. Giữ lại cho isCloud (migration key) và liệt kê model (electron/cloud-models.ts)
+  { id: 'openai-stt', name: 'OpenAI', desc: 'Whisper', models: [], key: true, flow: 'cloud', hidden: true },
+  { id: 'deepgram', name: 'Deepgram', desc: 'Tách người nói', models: [], key: true, flow: 'cloud', hidden: true },
 ];
 export const LLM_PROVIDERS = [
   { id: 'ollama', name: 'Ollama', desc: 'Chạy thật trên máy, offline', models: [], key: false, endpoint: 'http://localhost:11434', flow: 'local' },
@@ -30,6 +31,15 @@ export function completeAI(a: AiSettings) {
   if (!a.pstatus) a.pstatus = {};
   if (!a.status) a.status = { stt: null, llm: null };
   return a;
+}
+/** Đổi lời thoại đang dùng nhà cung cấp ẩn sang whisper.cpp. Giữ key và hồ sơ. Trả true khi có thay đổi. */
+export function dropHiddenStt(ai: AiSettings) {
+  const p = STT_PROVIDERS.find(x => x.id === ai.stt.provider);
+  if (!p || !p.hidden) return false;
+  const pr = ai.profiles['local-stt'] || {};
+  ai.stt = { ...ai.stt, provider: 'local-stt', model: '', endpoint: pr.endpoint || '' };
+  ai.status.stt = null;
+  return true;
 }
 export function isCloud(slot: string, id: string) { const p = (slot === 'stt' ? STT_PROVIDERS : LLM_PROVIDERS).find(x => x.id === id); return !!(p && p.flow === 'cloud'); }
 
