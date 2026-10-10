@@ -42,5 +42,6 @@ Ghi lại kết quả của từng việc tại thời điểm làm. Không cậ
 | [t111-evidence/README.md](t111-evidence/README.md) | T111 | Ảnh trước, sau của hộp So sánh hai bản tóm tắt bị tràn cột khi tên model dài |
 | [t112-evidence/README.md](t112-evidence/README.md) | T112 | Ảnh trước, sau khi thay bốn thư mục cố định bằng thư mục người dùng tự tạo |
 | [t113-evidence/README.md](t113-evidence/README.md) | T113 | Ảnh trước, sau khi thao tác thư mục chuyển từ hộp thoại sang menu sổ cạnh nút … và sửa tại chỗ |
+| [t114-evidence/README.md](t114-evidence/README.md) | T114 | Dãy khung hình trước, sau khi chuyển thư mục ở màn Ghi chú không còn chớp trắng hay giật danh sách |
 
 Truy vết ca kiểm thử với test nằm ngoài `docs/`: `tests/TRACEABILITY.md` và `tests/KNOWN_ISSUES.md`.
