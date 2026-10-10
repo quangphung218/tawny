@@ -156,6 +156,7 @@ Chi tiết từng bước và cách kiểm thủ công trên bản đóng gói: 
 | `npm run typecheck` | `tsc --noEmit` |
 | `npm test` | Test đơn vị (Vitest, jsdom) trong `tests/unit/` |
 | `npm run test:e2e` | Toàn bộ Playwright trong `tests/e2e/`, kể cả spec Electron |
+| `npm run test:e2e:offline` | Chạy toàn bộ Playwright như khi mất mạng: request ra ngoài localhost đi qua proxy chết (`playwright.offline.config.ts`) |
 | `npm run test:parity` | So ảnh prototype với bản build (`tests/e2e/parity.spec.ts`) |
 
 - Playwright tự `npm run build` rồi chạy `vite preview` ở cổng `4173` trước khi test.
