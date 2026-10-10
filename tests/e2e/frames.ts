@@ -4,7 +4,7 @@ import { expect, type Page } from '@playwright/test';
    .list trong #view (số dòng, dòng đang mờ, dòng đang rời, dòng đang chạy chuyển động, chiều cao) và ghi node của từng dòng
    trước thao tác để biết dòng còn lại có giữ nguyên node hay bị thay. Dùng được cho Chromium web lẫn vỏ Electron. */
 
-export type ListFrame = { t: number; lists: { rows: number; faded: number; leaving: number; anim: number; h: number }[] };
+export type ListFrame = { t: number; lists: { rows: number; faded: number; leaving: number; anim: number; h: number; /** tên chuyển động/transition đang chạy (để đọc lỗi) */ names?: string[] }[] };
 export type SwitchReport = {
   frames: ListFrame[];
   /** Dòng có ở cả trước và sau: giữ nguyên node / bị thay node mới */
@@ -25,12 +25,17 @@ export async function watchFrames(page: Page) {
     const tick = () => {
       const lists = Array.from(document.querySelectorAll('#view .list')).map(l => {
         const rows = Array.from(l.children) as HTMLElement[];
+        // Bỏ qua transition nền của :hover / :active trên dòng (overrides.css): trên vỏ Electron (cửa sổ thật) con trỏ chuột của máy
+        // có thể đang nằm trên vùng danh sách, dòng mới trôi vào dưới con trỏ thì nền chuyển 150 ms; đó không phải chớp danh sách.
+        const running = rows.map(r => r.getAnimations().filter(a => a.playState === 'running' && (a as any).transitionProperty !== 'background-color'));
+        const names = running.flat().map((a: any) => a.animationName || ('transition:' + a.transitionProperty));
         return {
           rows: rows.length,
           faded: rows.filter(r => parseFloat(getComputedStyle(r).opacity) < 0.99).length,
           leaving: rows.filter(r => r.classList.contains('is-row-leaving')).length,
-          anim: rows.filter(r => r.getAnimations().some(a => a.playState === 'running')).length,
+          anim: running.filter(a => a.length).length,
           h: Math.round(l.getBoundingClientRect().height),
+          ...(names.length ? { names } : {}),
         };
       });
       fw.frames.push({ t: Math.round(performance.now() - fw.t0), lists });

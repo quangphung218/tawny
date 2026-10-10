@@ -1,6 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { modal, openApp, STORE_KEY, toastWith } from './ai/helpers';
 import { expectInstantSwitch, stopFrames, watchFrames } from './frames';
+import { runSidebarFolderScenario } from './sidebar-folders';
 
 /* Thư mục do người dùng tự quản (T112) với thao tác bằng menu sổ và ô sửa tại chỗ (T113): tạo, đổi tên, xoá ở thanh bên;
    chuyển ghi chú vào/ra thư mục từ menu con; còn sau khi tải lại; menu đóng khi bấm ra ngoài / Esc, đi bằng bàn phím,
@@ -309,6 +310,18 @@ for (const theme of ['light', 'dark'] as const) {
       await page.waitForTimeout(450); // dài hơn mọi chuyển động dòng (220ms) và thời gian chờ gỡ dòng rời (400ms)
       expectInstantSwitch(await stopFrames(page), `lần ${i + 1}: → ${id}`);
     }
+  });
+}
+
+/* T115: cửa sổ 1280x700, thanh bên phải cuộn. Bấm thư mục ở thanh bên (nút bị cắt ở mép dưới như trong video), từ Trang chủ
+   và giữa các thư mục, bấm nhanh liên tiếp: chọn đúng thư mục, thanh bên không tự cuộn, danh sách đổi ngay (sidebar-folders.ts). */
+for (const theme of ['light', 'dark'] as const) {
+  test(`thanh bên ở cửa sổ 1280x700 (${theme === 'dark' ? 'tối' : 'sáng'}): bấm thư mục sát mép dưới không làm thanh bên tự cuộn, chọn đúng thư mục, danh sách đổi ngay`, async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 700 });
+    await page.emulateMedia({ colorScheme: theme });
+    await openApp(page);
+    await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
+    await runSidebarFolderScenario(page, theme === 'dark' ? 'tối' : 'sáng');
   });
 }
 
