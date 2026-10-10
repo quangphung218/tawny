@@ -51,6 +51,13 @@
   .main, .sidebar { position: relative; }
   body > .sr-only { top: 0; }
 }
+/* Hộp So sánh hai bản tóm tắt: mỗi cột .cmp-col là lưới một cột ngầm định (auto). Cột auto lấy bề rộng tối thiểu theo nội dung,
+   mà ô chọn tự vẽ (core/select.ts) chứa chữ của mọi lựa chọn không xuống dòng (.sel-size) để rộng bằng lựa chọn dài nhất: nhãn
+   "Bản 2 · Google · gemini-3.6-flash (đang dùng)" kéo cột ngầm rộng hơn .cmp-col (398px so với 346px ở cửa sổ 1280px), nên mọi
+   hàng trong cột (ô chọn, hàng nút với "N giây", đoạn Tổng quan) tràn sang cột bên và ra ngoài mép hộp: chữ hai cột đè nhau, ô chọn
+   cột phải bị cắt, chữ "5 giây" của cột trái bị ô chọn cột phải che còn "5". minmax(0, 1fr) giữ cột ngầm đúng bằng .cmp-col: chữ
+   xuống dòng trong cột, ô chọn rút gọn nhãn bằng … (.sel-val) và có title đầy đủ (src/ai/versions.ts). */
+.cmp-col { grid-template-columns: minmax(0, 1fr); }
 /* Nhãn luồng dữ liệu trong thẻ nhà cung cấp: width: max-content (screens.css) làm phần đóng góp tối thiểu của nhãn vào
    cột lưới trong thẻ bằng cả dòng chữ, max-width: 100% không chặn được lúc tính cột. Thẻ hẹp (cửa sổ 1100px) thì cột
    rộng hơn thẻ và nhãn tràn khỏi viền. width: auto cùng justify-self: start vẫn ôm vừa chữ nhưng được xuống dòng. */
