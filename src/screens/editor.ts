@@ -15,10 +15,12 @@ import { folderOf, noteById, personName, templateOf, uid, whoName } from '../dat
 import { PEOPLE } from '../data/sample';
 import { save } from '../data/save';
 import { focusables } from '../overlays/focus';
+import { openMenu } from '../overlays/menu';
 import { openModal } from '../overlays/modal';
 import { audioExt, audioURL } from '../recording/files';
 import { attachTimes, lineTime, TIME_KEYS } from '../transcript/times';
 import { avatar, avatars, mascot, statusBadge } from '../shell/widgets';
+import { noteFolderItems } from './folders';
 
 /* =====================================================================
    EDITOR
@@ -61,7 +63,7 @@ export function renderEditor(arg) {
         <span class="spacer"></span>
         <button class="btn btn-sm" data-action="toggle-chat" data-note="${n.id}" aria-pressed="${ui.chatOpen}" aria-keyshortcuts="C">${icon('chat', 'icon icon-sm')}<span class="btn-text">Hỏi về cuộc họp</span></button>
         <button class="btn btn-sm" data-action="open-share" data-note="${n.id}">${icon('download', 'icon icon-sm')}<span class="btn-text">Xuất file</span></button>
-        <button class="btn btn-icon btn-sm" data-action="open-note-menu" data-note="${n.id}" aria-label="Tuỳ chọn khác của ghi chú" aria-haspopup="dialog">${icon('dots', 'icon icon-sm')}</button>
+        <button class="btn btn-icon btn-sm" data-action="open-note-menu" data-note="${n.id}" aria-label="Tuỳ chọn khác của ghi chú" aria-haspopup="menu">${icon('dots', 'icon icon-sm')}</button>
         <button class="btn btn-sm btn-accent" data-action="enhance" data-note="${n.id}" aria-keyshortcuts="${IS_MAC ? 'Meta+Enter' : 'Control+Enter'}" ${canEnhance ? '' : 'aria-disabled="true"'} title="${canEnhance ? `Tóm tắt cuộc họp (${MOD_LABEL} + Enter)` : isRec ? 'Dừng ghi trước khi tóm tắt' : 'Gõ ghi chú hoặc ghi âm trước'}">${icon('sparkles', 'icon icon-sm')}<span>${n.enhanced ? 'Tóm tắt lại' : 'Tóm tắt cuộc họp'}</span>${canEnhance ? '' : `<span class="sr-only">. ${isRec ? 'Dừng ghi trước khi tóm tắt' : 'Gõ ghi chú hoặc ghi âm trước'}</span>`}</button>
       </div>
       <div class="pane-switch"><div class="segmented" role="group" aria-label="Chọn khung hiển thị">
@@ -141,14 +143,16 @@ export function noteToMarkdown(n) {
   if (n.transcript.length) md += `## Lời thoại\n${n.transcript.map(t => `**${personName(t[0])}:** ${t[1]}`).join('\n\n')}\n`;
   return md;
 }
-export function noteMenu(noteId) {
-  const n = noteById(noteId);
-  openModal({ title: 'Tuỳ chọn ghi chú', body: `<div class="menu-list">
-    ${n.audio ? `<button class="btn" data-action="open-review" data-note="${n.id}" aria-haspopup="dialog">${icon('user')}Đặt tên người nói</button>` : ''}
-    <button class="btn" data-action="move-note" data-note="${n.id}" aria-haspopup="dialog">${icon('folder')}Chuyển vào thư mục…</button>
-    <button class="btn" data-action="duplicate-note" data-note="${n.id}">${icon('copy')}Nhân bản ghi chú</button>
-    <button class="btn" data-action="clear-transcript" data-note="${n.id}" ${n.transcript.length ? '' : 'aria-disabled="true"'}>${icon('refresh')}Xoá lời thoại (${n.transcript.length} đoạn)</button>
-    <button class="btn btn-danger" data-action="delete-note" data-note="${n.id}">${icon('trash')}Xoá ghi chú</button></div>` });
+/** Menu … của ghi chú: menu sổ cạnh nút (overlays/menu.ts); Chuyển vào thư mục là menu con, chọn một lần là xong. */
+export function noteMenu(noteId, btn: HTMLElement) {
+  const n = noteById(noteId); const data = { note: n.id };
+  openMenu(btn, [
+    ...(n.audio ? [{ label: 'Đặt tên người nói', icon: 'user', action: 'open-review', data, dialog: true }] : []),
+    { label: 'Chuyển vào thư mục', icon: 'folder', action: 'move-note', data, sub: () => noteFolderItems(n) },
+    { label: 'Nhân bản ghi chú', icon: 'copy', action: 'duplicate-note', data },
+    { label: `Xoá lời thoại (${n.transcript.length} đoạn)`, icon: 'refresh', action: 'clear-transcript', data, disabled: !n.transcript.length },
+    { label: 'Xoá ghi chú', icon: 'trash', action: 'delete-note', data, danger: true, dialog: true },
+  ], { label: 'Tuỳ chọn ghi chú', subLabel: 'Chuyển vào thư mục' });
 }
 export function templatePicker(noteId) {
   const n = noteById(noteId);

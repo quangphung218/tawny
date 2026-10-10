@@ -12,7 +12,7 @@ import { rec, replaceState, state, ui } from '../core/state';
 import { toggleTheme } from '../core/theme';
 import { toast } from '../core/toast';
 import { AudioDB } from '../data/audio-db';
-import { createFolder, deleteFolder, folderCount, folderNameError, moveNote, renameFolder, undeleteFolder } from '../data/folders';
+import { moveNote } from '../data/folders';
 import { folderOf, noteById, sortedNotes, templateOf, uid, whoName } from '../data/query';
 import { save } from '../data/save';
 import { migrate } from '../data/migrate';
@@ -33,7 +33,7 @@ import { reviewModal, reviewSave } from '../recording/review';
 import { go, render, route } from '../router';
 import { aiKeyVisible, aiTest } from '../screens/ai';
 import { clearableSample, clearSample, clearSampleFolders, dropSampleAudio, restoreFolders, restoreSample, staleSampleFolders } from '../screens/first-run';
-import { folderForm, folderFormError, folderMenu, folderPicker } from '../screens/folders';
+import { folderMenu, menuNewFolder, removeFolder, startFolderEdit } from '../screens/folders';
 import {
   focusTLine, noteMenu, noteToMarkdown, redoModal, redoPicked, redoRefresh, sendChat, shareModal, templatePicker, transcriptSrt, transcriptTxt,
 } from '../screens/editor';
@@ -148,39 +148,13 @@ export function onClick(e) {
     case 'close-modal': closeModal(); break;
     case 'open-shortcuts': closeDrawer(); shortcutsModal(); break;
     case 'go-folder': ui.notesFolder = btn.dataset.folder; ui.notesFilter = 'all'; closeDrawer(); if (route().name === 'notes') render(); else go('notes'); break;
-    /* Thư mục người dùng tự quản (data/folders.ts, screens/folders.ts). Nút ở thanh bên có thể nằm trong menu kéo: đóng menu rồi mới mở hộp */
-    case 'folder-new': closeDrawer(); folderForm(null, btn.dataset.note || ''); break;
-    case 'folder-menu': closeDrawer(); folderMenu(btn.dataset.folder); break;
-    case 'folder-rename': { const f = folderOf(btn.dataset.folder); if (f) folderForm(f); break; }
-    case 'folder-save': {
-      const f = $('[data-form="folder"]'); if (!f) break;
-      // Không dùng f.name: trùng thuộc tính name của chính <form> (jsdom không ghi đè bằng ô nhập)
-      const name = ($('#folder-name', f) || {}).value || ''; const id = f.dataset.id; const err = folderNameError(name, id);
-      folderFormError(f, err); if (err) return;
-      if (id) { const cur = folderOf(id); if (!cur) break; renameFolder(cur, name); save(); closeModal(); render(); toast(`Đã đổi tên thư mục thành “${esc(cur.name)}”.`); break; }
-      const nf = createFolder(name);
-      // Tạo từ hộp Chuyển vào thư mục: chuyển ghi chú đó vào luôn
-      const target = f.dataset.note ? noteById(f.dataset.note) : null; if (target) moveNote(target, nf.id);
-      save(); closeModal(); render();
-      toast(target ? `Đã tạo thư mục “${esc(nf.name)}” và chuyển ghi chú vào.` : `Đã tạo thư mục “${esc(nf.name)}”.`);
-      const b = $(`[data-action="folder-menu"][data-folder="${nf.id}"]`); if (b && !target) b.focus();
-      break; }
-    case 'folder-delete': {
-      const f = folderOf(btn.dataset.folder); if (!f) break;
-      const count = folderCount(f.id);
-      confirmModal({ title: 'Xoá thư mục?', text: `${count ? `Thư mục “${esc(f.name)}” có ${count} ghi chú. Ghi chú không bị xoá, chỉ không còn nằm trong thư mục nào.` : `Thư mục “${esc(f.name)}” chưa có ghi chú nào.`} Ngay sau khi xoá, bạn vẫn bấm Hoàn tác được.`, okLabel: 'Xoá thư mục', danger: true, onOk() {
-        const removed = deleteFolder(f.id); if (!removed) return;
-        // Đang lọc theo thư mục này thì về danh sách Ghi chú đầy đủ
-        if (ui.notesFolder === f.id) ui.notesFolder = 'all';
-        save(); render();
-        const b = $('[data-action="folder-new"]'); if (b) b.focus();
-        toast(`Đã xoá thư mục “${esc(f.name)}”.${count ? ` ${count} ghi chú về không thư mục.` : ''}`, 'info', 5000, () => { undeleteFolder(removed); save(); render(); const m = $(`[data-action="folder-menu"][data-folder="${f.id}"]`); if (m) m.focus(); });
-      } });
-      // Hộp xoá: focus vào Huỷ (nút đầu của chân hộp) thay vì nút xác nhận
-      { const c = $('#modal-root .modal-foot [data-action="close-modal"]'); if (c) c.focus(); }
-      break; }
-    case 'move-note': folderPicker(noteId); break;
-    case 'note-folder-pick': { const fid = btn.dataset.folder || ''; const f = folderOf(fid); moveNote(n, fid); save(); closeModal(); render(); toast(f ? `Đã chuyển vào thư mục “${esc(f.name)}”.` : 'Đã bỏ ghi chú khỏi thư mục.'); break; }
+    /* Thư mục người dùng tự quản (data/folders.ts, screens/folders.ts): menu sổ cạnh nút … và ô sửa tại chỗ, không có hộp thoại.
+       Nút ở thanh bên có thể nằm trong menu kéo: menu và ô sửa hiện ngay trong menu kéo, không đóng nó. */
+    case 'folder-new': if (btn.closest('[role="menu"]')) menuNewFolder(btn); else startFolderEdit(''); break; // trong menu con Chuyển vào thư mục: ô nhập ngay trong menu
+    case 'folder-menu': folderMenu(btn); break;
+    case 'folder-rename': startFolderEdit(btn.dataset.folder); break;
+    case 'folder-delete': removeFolder(btn.dataset.folder); break;
+    case 'note-folder-pick': { const fid = btn.dataset.folder || ''; const f = folderOf(fid); moveNote(n, fid); save(); render(); toast(f ? `Đã chuyển vào thư mục “${esc(f.name)}”.` : 'Đã bỏ ghi chú khỏi thư mục.', 'success', 2200); break; }
     case 'notes-filter': ui.notesFilter = btn.dataset.value; render(); break;
     case 'notes-folder': ui.notesFolder = btn.dataset.value; render(); break;
     case 'notes-clear': ui.searchQuery = ''; ui.notesFilter = 'all'; ui.notesFolder = 'all'; render(); break;
@@ -224,7 +198,7 @@ export function onClick(e) {
     case 'toggle-chat': ui.chatOpen = !ui.chatOpen; if (ui.chatOpen) ui.editorPane = 'side'; render(); if (ui.chatOpen) { const i = $('#chat-input'); if (i) i.focus(); } break;
     case 'chat-suggest': sendChat(noteId, btn.dataset.value); break;
     case 'open-share': shareModal(noteId); break;
-    case 'open-note-menu': noteMenu(noteId); break;
+    case 'open-note-menu': noteMenu(noteId, btn); break;
     case 'open-template-picker': templatePicker(noteId); break;
     case 'tpl-insert': { const t = templateOf(btn.dataset.id); const block = t.sections.map(s => s + '\n- ').join('\n\n'); n.raw = n.raw.trim() ? n.raw.replace(/\s+$/, '') + '\n\n' + block : block; n.template = t.id; save(); closeModal(); ui.noteTab = 'mine'; render(); toast(`Đã chèn mẫu “${esc(t.name)}”.`); break; }
     case 'copy-link': copyText(btn.dataset.link, 'Đã sao chép link chia sẻ.'); break;
@@ -263,4 +237,10 @@ export function onClick(e) {
     }
     case 'settings-jump': break; // để link hash chạy tự nhiên
   }
+}
+/* Nhấp đúp tên thư mục ở thanh bên (hoặc menu kéo): đổi tên ngay tại chỗ */
+export function onDblClick(e) {
+  const b = e.target && e.target.closest ? e.target.closest('[data-action="go-folder"]') : null;
+  if (!b || !b.closest('#sidebar, #drawer')) return;
+  e.preventDefault(); startFolderEdit(b.dataset.folder);
 }

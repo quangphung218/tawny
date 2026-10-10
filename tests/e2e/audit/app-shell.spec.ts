@@ -137,11 +137,13 @@ test('Khổ 390px: mọi màn không cuộn ngang, có thanh dưới; hộp tho�
     await expect(page.locator('#bottom-nav')).toBeVisible();
     await expectLayoutSane(page);
   }
+  // Menu … của ghi chú là menu sổ cạnh nút (T113), phải nằm trọn trong màn
   await page.locator('.toolbar [data-action="open-note-menu"]').click();
-  const box = await modal(page).boundingBox();
+  const box = await page.locator('[role="menu"]').boundingBox();
   expect(box!.x).toBeGreaterThanOrEqual(0);
   expect(box!.x + box!.width).toBeLessThanOrEqual(390);
   await page.keyboard.press('Escape');
+  await expect(page.locator('[role="menu"]')).toHaveCount(0);
   await page.locator('#view').focus();
   await page.keyboard.press('ControlOrMeta+KeyK');
   const pal = await page.locator('.palette').boundingBox();

@@ -1,0 +1,44 @@
+/* Menu sổ (src/overlays/menu.ts), ngoài prototype: lớp nổi cùng kiểu với danh sách của ô chọn tự vẽ (.sel-pop) để hai loại
+   danh sách trông như một bộ. Chỉ dùng token sẵn có; năm file CSS tách từ prototype giữ nguyên văn. */
+.menu {
+  position: fixed; z-index: 80; min-width: 220px; max-width: min(360px, calc(100vw - 16px)); overflow-y: auto; overscroll-behavior: contain;
+  padding: 6px; background: var(--surface); color: var(--ink); border: var(--bw) solid var(--outline); border-radius: var(--r-ctl); box-shadow: var(--hard-3);
+  transform-origin: top left; animation: menu-in var(--t-fast) var(--ease-out) both;
+}
+.menu.is-up { transform-origin: bottom left; animation-name: menu-in-up; }
+.menu[data-level="1"] { animation-name: menu-in-right; }
+.menu[data-level="1"].is-left { transform-origin: top right; animation-name: menu-in-left; }
+.menu.is-leaving { animation: menu-out 80ms var(--ease-in) both; pointer-events: none; }
+.menu:focus { outline: none; }
+@keyframes menu-in { from { opacity: 0; transform: translateY(-4px) scale(.98); } }
+@keyframes menu-in-up { from { opacity: 0; transform: translateY(4px) scale(.98); } }
+@keyframes menu-in-right { from { opacity: 0; transform: translateX(-4px) scale(.98); } }
+@keyframes menu-in-left { from { opacity: 0; transform: translateX(4px) scale(.98); } }
+@keyframes menu-out { to { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .menu, .menu.is-leaving { animation: none; } }
+
+.menu-item {
+  display: flex; align-items: center; gap: var(--s2); width: 100%; min-height: 40px; padding: 6px 12px; border: 0; border-radius: var(--r-sm);
+  background: transparent; color: var(--ink); font-family: var(--font-body); font-size: var(--fs-sm); font-weight: 600; text-align: left;
+  white-space: nowrap; cursor: pointer; user-select: none; -webkit-user-select: none;
+}
+.menu-item > .icon, .menu-item > .dot, .menu-item > .menu-gap { flex: none; }
+.menu-item > .menu-gap, .menu-item > .icon { width: 18px; height: 18px; }
+.menu-item > .dot { width: 12px; height: 12px; margin: 0 3px; border-radius: 50%; border: 1.5px solid var(--outline); }
+.menu-item-text { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.menu-item:hover, .menu-item:focus, .menu-item[aria-expanded="true"] { background: var(--hover-bg); outline: none; }
+.menu-item:focus-visible { outline: var(--ring); outline-offset: calc(-1 * var(--ring-w)); }
+.menu-item:active { background: var(--press-bg); }
+.menu-item.is-danger { color: var(--danger); }
+.menu-item[aria-disabled="true"] { opacity: .5; cursor: default; }
+.menu-item[aria-disabled="true"]:hover { background: transparent; }
+.menu-chev { margin-left: auto; color: var(--ink-2); }
+/* Mục chọn một (menu con Chuyển vào thư mục): cột dấu tick bên trái, mục thường trong cùng menu thụt vào cho thẳng hàng */
+.menu-check { visibility: hidden; color: var(--brand); stroke-width: 3; }
+.menu-item.is-checked { font-weight: 700; }
+.menu-item.is-checked > .menu-check { visibility: visible; }
+.menu.has-check > .menu-item:not([role="menuitemradio"]) { padding-left: 38px; }
+.menu-sep { margin: 4px 6px; border-top: 1px solid var(--line); }
+/* Ô nhập tên thư mục mới ngay trong menu con (thay cho mục Thư mục mới) */
+.menu-inline { display: grid; gap: 4px; padding: 4px 6px 6px; }
+.menu-inline .folder-inline-input { width: 100%; }
