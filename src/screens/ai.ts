@@ -95,15 +95,17 @@ export function renderAI() {
     </section>`;
   };
   const realStt = provOf('stt').flow !== 'cloud'; const realLlm = isLocalLLM();
-  // Nhà cung cấp đám mây: kết nối (lấy danh sách model) là thật, nhưng tóm tắt/lời thoại chưa gọi họ (ai/summary.ts dùng kết quả mẫu)
+  // Lời thoại qua OpenAI, Deepgram: kết nối (lấy danh sách model) là thật, nhưng chuyển giọng nói chưa gọi họ (vẫn kết quả mẫu).
+  // Tóm tắt và hỏi đáp qua OpenAI, Anthropic, Google gọi API thật ở tiến trình chính (ai/cloud.ts): dữ liệu rời máy, tính phí theo tài khoản.
   const cloudNote = (slot, what) => { const st = cfg.pstatus[provOf(slot).id]; return st && st.ok ? `kết nối thật · ${what} chưa nối, đang dùng kết quả mẫu` : `chưa kết nối · ${what} đang dùng kết quả mẫu`; };
+  const llmNote = () => { const p = provOf('llm'); const st = cfg.pstatus[p.id]; return st && st.ok ? `gọi thật, gửi lời thoại lên ${esc(p.name)} và tính phí theo tài khoản` : 'chưa kết nối'; };
   return `<section class="screen" aria-labelledby="ai-title">
     <div class="screen-head"><div class="od-stack"><span class="eyebrow">Tuỳ chỉnh AI</span><h1 id="ai-title">Model AI</h1><p class="muted">Chọn model chuyển giọng nói thành chữ và model tóm tắt.</p></div></div>
     <div class="card local-bar"><label class="switch"><input type="checkbox" data-action="setting-toggle" data-key="privacy.localOnly" ${lo ? 'checked' : ''}><span class="track"></span><span class="sw-text"><strong>Chỉ trên máy</strong><span>${lo ? 'Đang khoá các model gửi dữ liệu ra ngoài' : 'Đang cho phép model trên mạng. Dữ liệu sẽ được gửi tới nhà cung cấp'}</span></span></label></div>
-    <p class="small muted ai-real-note">${isDesktop() ? 'Chạy thật: whisper.cpp đi kèm app, Ollama, LM Studio' : 'Chạy thật: Chrome, whisper.cpp, Ollama, LM Studio'} · OpenAI, Anthropic, Google, Deepgram: ${isDesktop() ? 'kết nối thật' : 'kết nối ở bản desktop'}, tóm tắt và lời thoại chưa nối, đang dùng kết quả mẫu.</p>
+    <p class="small muted ai-real-note">${isDesktop() ? 'Chạy thật: whisper.cpp đi kèm app, Ollama, LM Studio' : 'Chạy thật: Chrome, whisper.cpp, Ollama, LM Studio'} · OpenAI, Anthropic, Google: tóm tắt và hỏi đáp gọi thật${isDesktop() ? '' : ' ở bản desktop'}, lời thoại và ghi chú gửi lên nhà cung cấp, tính phí theo tài khoản · Lời thoại qua OpenAI, Deepgram chưa nối, đang dùng kết quả mẫu.</p>
     <ol class="ai-flow" aria-label="Model đang dùng ở đâu">
       <li><span class="vs-icon" aria-hidden="true">${icon('mic')}</span><span class="od-field"><strong>Ghi âm → Lời thoại</strong><span>${esc(sttLabel())} · ${realStt ? 'chạy thật' : cloudNote('stt', 'lời thoại')}</span></span></li>
-      <li><span class="vs-icon" aria-hidden="true">${icon('sparkles')}</span><span class="od-field"><strong>Tóm tắt và Hỏi đáp</strong><span>${esc(llmLabel())}${cfg.llm.chat && cfg.llm.chat.on ? ` · hỏi đáp: ${esc(cfg.llm.chat.model)}` : ''} · ${realLlm ? 'chạy thật' : cloudNote('llm', 'tóm tắt')}</span></span></li>
+      <li><span class="vs-icon" aria-hidden="true">${icon('sparkles')}</span><span class="od-field"><strong>Tóm tắt và Hỏi đáp</strong><span>${esc(llmLabel())}${cfg.llm.chat && cfg.llm.chat.on ? ` · hỏi đáp: ${esc(cfg.llm.chat.model)}` : ''} · ${realLlm ? 'chạy thật' : llmNote()}</span></span></li>
     </ol>
     <div class="ai-grid">${slotHtml('stt', 'Chuyển giọng nói thành chữ', 'Dùng khi ghi âm hoặc tải file lên')}${slotHtml('llm', 'Tóm tắt và hỏi đáp', 'Dùng cho Tóm tắt cuộc họp và Hỏi về cuộc họp')}</div>
   </section>`;

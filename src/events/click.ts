@@ -87,7 +87,7 @@ export function onClick(e) {
     case 'redo-pick': { const on = btn.classList.contains('is-selected'); if (!on && redoPicked().length >= 2) { toast('Tối đa 2 model một lần. Bỏ chọn một model trước.', 'info', 2500); break; } btn.classList.toggle('is-selected', !on); btn.setAttribute('aria-pressed', String(!on)); redoRefresh(); break; }
     case 'redo-go': { const picked = redoPicked(); if (!picked.length) break; closeModal(true); if (picked.length === 2) enhancePair(n, picked.map(p => useFor(p.provider, p.model))); else enhanceReal(n, useFor(picked[0].provider, picked[0].model)); break; }
     case 'cmp-use': useVersion(n, btn.dataset.id); save(); closeModal(true); render(); toast('Đã đặt bản này làm bản chính. Việc cần làm cập nhật theo bản này.', 'success', 3500); break;
-    case 'ver-redo-run': { closeModal(true); const pid = btn.dataset.provider; if (pid === 'ollama' || pid === 'oai-local') enhanceReal(n, useFor(pid, btn.dataset.model)); else enhance(n.id); break; }
+    case 'ver-redo-run': closeModal(true); enhanceReal(n, useFor(btn.dataset.provider, btn.dataset.model)); break;
     case 'whisper-run': closeModal(true); whisperTranscribe(noteId); break;
     case 'choice': pickChoice(btn.dataset.value); break;
     case 'policy-copy': copyText(policyText(), 'Đã sao chép chính sách quyền riêng tư.'); break;

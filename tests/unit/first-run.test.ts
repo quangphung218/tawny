@@ -313,30 +313,33 @@ describe('first-run: thẻ chúc mừng chỉ hiện trong lần mở app xong 3
 
 describe('first-run: đọc tiến độ qua #sr-live ở đúng chỗ bước xong', () => {
   const sr = () => $('#sr-live')?.textContent;
-  // Tóm tắt bằng model trên mạng chưa gọi API: chạy bằng hẹn giờ, không gọi mạng.
+  // Mọi nhà cung cấp đều tóm tắt thật: Ollama giả bằng fetch mock, không gọi mạng.
   // Không còn model mặc định nên đặt sẵn một model như người dùng đã chọn sau khi kết nối.
-  beforeEach(() => { state.settings.firstRun = { dismissed: false, done: {} }; Object.assign(aiCfg().llm, { provider: 'anthropic', model: 'claude-test' }); open('#/home'); });
+  let fetchMock: ReturnType<typeof vi.spyOn>;
+  beforeEach(() => { state.settings.firstRun = { dismissed: false, done: {} }; Object.assign(aiCfg().llm, { provider: 'ollama', model: 'qwen2.5:7b' }); fetchMock = vi.spyOn(globalThis, 'fetch').mockImplementation(async () => ollamaStream(sumJSON('A'))); open('#/home'); });
+  afterEach(() => { fetchMock.mockRestore(); });
 
-  /** Dừng một lần ghi mẫu trên ghi chú tự tạo (tự tóm tắt bật: mở hộp tóm tắt mô phỏng). */
+  /** Dừng một lần ghi mẫu trên ghi chú tự tạo (tự tóm tắt bật: tóm tắt thật bằng Ollama giả). */
   function stopRec(id: string) {
     state.notes.unshift(own(id, { transcript: [['me', 'xin chào']] }) as any);
     Object.assign(rec, { active: true, noteId: id, mode: 'sample', seconds: 30 });
     recStop();
   }
+  const summarized = (id: string) => vi.waitFor(() => expect(state.notes.find(n => n.id === id)!.versions?.length).toBeGreaterThan(0));
 
-  it('thứ tự 3 → 1 → 2: mỗi bước đọc câu của nó, bước cuối đọc câu xong cả 3', () => {
+  it('thứ tự 3 → 1 → 2: mỗi bước đọc câu của nó, bước cuối đọc câu xong cả 3', async () => {
     open('#/tasks'); vi.advanceTimersByTime(50);
     expect(sr()).toBe('Xong bước 3 trên 3 của hướng dẫn Bắt đầu: Xem việc cần làm.');
     stopRec('n-a'); vi.advanceTimersByTime(50);
     expect(sr()).toBe('Xong bước 1 trên 3 của hướng dẫn Bắt đầu: Ghi âm thử một cuộc họp.');
     expect(firstRunDone()).toEqual({ record: true, summary: false, tasks: true });
-    vi.advanceTimersByTime(4000);
+    await summarized('n-a'); vi.advanceTimersByTime(50);
     expect(sr()).toBe('Xong cả 3 bước. Bạn đã sẵn sàng dùng Cú Nốt.');
     expect(load().settings.firstRun?.done).toEqual({ record: true, summary: true, tasks: true });
   });
 
-  it('thứ tự 1 → 2 → 3: bước 2 đọc câu của nó, mở Việc cần làm đọc câu xong cả 3', () => {
-    stopRec('n-a'); vi.advanceTimersByTime(4000);
+  it('thứ tự 1 → 2 → 3: bước 2 đọc câu của nó, mở Việc cần làm đọc câu xong cả 3', async () => {
+    stopRec('n-a'); await summarized('n-a'); vi.advanceTimersByTime(50);
     expect(sr()).toBe('Xong bước 2 trên 3 của hướng dẫn Bắt đầu: Tóm tắt ghi chú vừa ghi.');
     open('#/tasks'); vi.advanceTimersByTime(50);
     expect(sr()).toBe('Xong cả 3 bước. Bạn đã sẵn sàng dùng Cú Nốt.');

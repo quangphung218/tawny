@@ -106,7 +106,7 @@ Danh sách nhà cung cấp nằm trong `src/config/defaults.ts`.
 | --- | --- | --- | --- |
 | Ollama | Trên máy | `http://localhost:11434` | Tóm tắt và hỏi đáp chạy thật |
 | LM Studio (hoặc llama.cpp, Jan) | Trên máy, API kiểu OpenAI | `http://localhost:1234/v1` | Tóm tắt và hỏi đáp chạy thật |
-| Anthropic, OpenAI, Google (Gemini) | Trên mạng, cần API key | | Kết nối thật (lấy danh sách model), tóm tắt và hỏi đáp vẫn trả kết quả mẫu |
+| Anthropic, OpenAI, Google (Gemini) | Trên mạng, cần API key, chỉ bản desktop | | Tóm tắt và hỏi đáp chạy thật. Ghi chú tay và lời thoại được gửi lên nhà cung cấp, tính phí theo tài khoản của bạn |
 
 Chuyển giọng nói thành chữ: whisper.cpp (trên máy) chạy thật. Bản web có thêm nhận dạng của Chrome. OpenAI và Deepgram chỉ kết nối được, lời thoại vẫn là mẫu.
 
@@ -120,7 +120,7 @@ ollama pull qwen2.5:7b    # hoặc model khác
 
 Mở app Ollama, rồi trong Cú Nốt vào Model AI › Ollama › Kết nối. Mỗi lần gọi, app đặt `num_ctx` (4096, 8192 hoặc 16384) theo độ dài nội dung (`src/ai/llm.ts`). Lời thoại dài được chia phần, tóm tắt từng phần rồi gộp.
 
-Nhà cung cấp trên mạng chỉ kết nối được ở bản desktop. Key mã hoá bằng Keychain qua Electron `safeStorage`. Luồng kết nối, cách lưu key và bảng lỗi: [docs/desktop.md](docs/desktop.md#model-ai-trên-mạng-openai-anthropic-google-deepgram).
+Nhà cung cấp trên mạng chỉ dùng được ở bản desktop: tiến trình chính gọi API bằng key mã hoá trong Keychain (Electron `safeStorage`), renderer không thấy key. Lời thoại dài đi qua cùng cơ chế chia phần và gộp như Ollama. Luồng kết nối, API tóm tắt, cách lưu key và bảng lỗi: [docs/desktop.md](docs/desktop.md#model-ai-trên-mạng-openai-anthropic-google-deepgram).
 
 ## Đóng gói bản macOS
 

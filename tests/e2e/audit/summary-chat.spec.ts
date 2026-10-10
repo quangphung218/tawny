@@ -1,17 +1,21 @@
 import { expect, test, type Page, type Route } from '@playwright/test';
 import {
   CHAT_ANSWER, DONE_ID, LLM_READY, LMSTUDIO, LONG_ID, LONG_PARTS, OLLAMA, SHORT_ID, chatCalls, enhancedTab, fakeServers, longNote, modal, noteOf, openApp, openNote,
-  seedNotes, summaryOf, toastWith, watchTexts, watched,
+  seedNotes, settingsOf, summaryOf, toastWith, watchTexts, watched,
 } from '../ai/helpers';
+import { aiChatCalls, fakeCloudDesktop } from '../ai/frame';
 import { NET_ABORT, expectLayoutSane, watchConsole } from './guard';
 
-// T104 · Tóm tắt (TT), Chạy 2 model (SS), Hỏi đáp (HD) còn thiếu E2E. Server trên máy giả bằng page.route (ai/helpers.ts).
+// T104 · Tóm tắt (TT), Chạy 2 model (SS), Hỏi đáp (HD) còn thiếu E2E. Server trên máy giả bằng page.route (ai/helpers.ts);
+// nhà cung cấp trên mạng giả bằng cầu nối desktop (ai/frame.ts), không gọi mạng thật.
 
 const A = 'qwen2.5:7b';
 const B = 'llama3.1:8b';
 const C = 'gemma2:9b';
 const enhanceBtn = (page: Page) => page.locator('.toolbar [data-action="enhance"]');
-const CLOUD_SAMPLE = { privacy: { localOnly: false }, ai: { llm: { provider: 'openai', model: 'gpt-4.1' } }, detect: { calendar: false } };
+/** Đang dùng OpenAI sau khi Kết nối và chọn model, như LLM_READY cho Ollama */
+const CLOUD_MODEL = 'gpt-4.1';
+const CLOUD_READY = { privacy: { localOnly: false }, ai: { llm: { provider: 'openai', model: CLOUD_MODEL, endpoint: '' }, profiles: { openai: { model: CLOUD_MODEL } }, pstatus: { openai: { ok: true, models: [CLOUD_MODEL, 'gpt-4o-mini'], at: 0 } } }, detect: { calendar: false } };
 const CORS = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': '*', 'Access-Control-Allow-Methods': 'GET, POST, OPTIONS' };
 
 /** Ollama giả trả lần lượt các nội dung trong `replies` cho mỗi POST /api/chat (lặp lại nội dung cuối) */
@@ -50,21 +54,52 @@ test('TT-01 chưa có gì để tóm tắt: nút mờ có lý do đọc được
   await expect(toastWith(page, 'Chưa có gì để tóm tắt. Gõ vài dòng hoặc ghi âm trước.')).toBeVisible({ timeout: 2_000 });
 });
 
-test('TT-02 kết quả mẫu (nhà cung cấp trên mạng): hộp 3 bước khoảng 3 giây, mở tab Bản tóm tắt, phiên bản ghi kết quả mẫu', async ({ page }) => {
+test('TT-02 nhà cung cấp trên mạng (OpenAI): tóm tắt gọi thật qua tiến trình chính với model đã chọn, phiên bản ghi OpenAI · model, không còn kết quả mẫu', async ({ page }) => {
   const errs = watchConsole(page);
-  await openApp(page, { settings: CLOUD_SAMPLE });
+  await fakeCloudDesktop(page, { delay: 30 });
+  await openApp(page, { settings: CLOUD_READY });
   await openNote(page, SHORT_ID);
-  const t0 = Date.now();
   await enhanceBtn(page).click();
   await expect(modal(page).locator('#modal-title')).toHaveText('Đang tóm tắt cuộc họp');
-  await expect(modal(page).locator('.process-step')).toHaveCount(3);
-  await expect(enhancedTab(page)).toHaveAttribute('aria-selected', 'true', { timeout: 8_000 });
-  const ms = Date.now() - t0;
-  expect(ms).toBeGreaterThan(2_500);
-  expect(ms).toBeLessThan(6_000);
-  await expect(page.locator('.enh-hint')).toContainText('Kết quả mẫu, chưa dùng model thật.');
-  await expect(page.locator('.ver-info')).toContainText('Bản mẫu');
+  await expect(modal(page).locator('#process-title')).toHaveText(`OpenAI · ${CLOUD_MODEL} đang viết…`);
+  await expect(modal(page).locator('#llm-progress')).toHaveText('Đang gửi ghi chú và lời thoại tới OpenAI.');
+  await expect(modal(page).locator('.process-step')).toHaveCount(0);
+  await expect(enhancedTab(page)).toHaveAttribute('aria-selected', 'true', { timeout: 10_000 });
+  await expect(page.locator('.enh-hint')).not.toContainText('Kết quả mẫu');
+  await expect(page.locator('.ver-info')).toContainText(`Tạo bởi OpenAI · ${CLOUD_MODEL}`);
+  await expect(page.locator('[data-enh="summary"]')).toContainText(`Bản tóm tắt của ${CLOUD_MODEL}`);
+  const calls = await aiChatCalls(page);
+  expect(calls).toHaveLength(1);
+  expect(calls[0]).toMatchObject({ provider: 'openai', model: CLOUD_MODEL, json: true, temperature: 0.3, roles: ['system', 'user'], hasKey: false });
+  expect(calls[0].last).toContain('Lời thoại:');
   await expectLayoutSane(page, errs);
+});
+
+test('TT-02 key sai (401) qua nhà cung cấp trên mạng: hộp "Chưa tóm tắt được" ghi "Key không hợp lệ…", bản cũ giữ nguyên, không rơi về kết quả mẫu', async ({ page }) => {
+  const errs = watchConsole(page);
+  await fakeCloudDesktop(page, { fail: { kind: 'auth', status: 401 } });
+  await openApp(page, { settings: CLOUD_READY });
+  await openNote(page, DONE_ID);
+  const before = await noteOf(page, DONE_ID);
+  await enhanceBtn(page).click();
+  await expect(modal(page).locator('#modal-title')).toHaveText('Chưa tóm tắt được', { timeout: 10_000 });
+  await expect(modal(page)).toContainText('Key không hợp lệ hoặc đã bị thu hồi.');
+  await expect(modal(page).locator('.modal-foot > *')).toHaveText(['Mở Model AI', 'Thử lại']);
+  const n = await noteOf(page, DONE_ID);
+  expect(n.enhanced).toEqual(before.enhanced);
+  expect((n.versions || []).length).toBeLessThanOrEqual(1);
+  // Màn Model AI biết model đang lỗi
+  expect((await settingsOf(page)).ai.pstatus.openai).toMatchObject({ ok: false, error: 'Tóm tắt lỗi: Key không hợp lệ hoặc đã bị thu hồi.' });
+  await expectLayoutSane(page, errs);
+});
+
+test('TT-02 bản web (không có cầu nối desktop): tóm tắt qua nhà cung cấp trên mạng báo cần bản desktop, không có kết quả mẫu', async ({ page }) => {
+  await openApp(page, { settings: CLOUD_READY });
+  await openNote(page, SHORT_ID);
+  await enhanceBtn(page).click();
+  await expect(modal(page).locator('#modal-title')).toHaveText('Chưa tóm tắt được', { timeout: 10_000 });
+  await expect(modal(page)).toContainText('Kết nối OpenAI cần bản desktop Cú Nốt.');
+  expect((await noteOf(page, SHORT_ID)).enhanced).toBeNull();
 });
 
 test('TT-04 LM Studio, lời thoại ngắn: gọi một lần /v1/chat/completions, nhãn ghi LM Studio', async ({ page }) => {
@@ -322,12 +357,22 @@ async function ask(page: Page, q: string) {
   await expect(page.locator('#chat-log .bubble-ai .bubble-by')).toHaveCount(n + 1, { timeout: 10_000 });
 }
 
-test('HD-03 không tìm thấy (kết quả mẫu): trả lời "Không tìm thấy nội dung này…"', async ({ page }) => {
-  await openApp(page, { settings: CLOUD_SAMPLE });
+test('HD-03 hỏi đáp qua nhà cung cấp trên mạng lỗi hết hạn mức (429): bong bóng "Chưa hỏi được model. Hết hạn mức…" kèm link, không có câu trả lời mẫu', async ({ page }) => {
+  const errs = watchConsole(page);
+  await fakeCloudDesktop(page, { fail: { kind: 'quota', status: 429 } });
+  await openApp(page, { settings: CLOUD_READY });
   await openNote(page, DONE_ID);
   await openChat(page);
-  await ask(page, 'Paris Tokyo Berlin');
-  await expect(page.locator('#chat-log .bubble-ai').last()).toContainText('Không tìm thấy nội dung này. Thử hỏi cách khác hoặc chọn một gợi ý.');
+  await page.locator('#chat-input').fill('Paris Tokyo Berlin');
+  await page.locator('[data-form="chat"] button[type="submit"]').click();
+  const b = page.locator('#chat-log .bubble-ai').last();
+  await expect(b).toContainText('Chưa hỏi được model. Hết hạn mức hoặc gọi quá nhanh. Thử lại sau.', { timeout: 10_000 });
+  await expect(b.locator('a[href="#/ai"]')).toHaveText('Kiểm tra Model AI');
+  await expect(b).not.toContainText('Không tìm thấy nội dung này');
+  await expect(page.locator('#chat-typing')).toHaveCount(0);
+  expect((await aiChatCalls(page)).map(c => [c.provider, c.model, c.json, c.last])).toEqual([['openai', CLOUD_MODEL, false, 'Paris Tokyo Berlin']]);
+  expect((await noteOf(page, DONE_ID)).chat.filter((m: any) => m.role === 'ai')).toHaveLength(0);
+  await expectLayoutSane(page, errs);
 });
 
 test('HD-04 câu hỏi trống: bấm Gửi không gửi gì, không thêm bong bóng', async ({ page }) => {
