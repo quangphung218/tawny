@@ -19,7 +19,8 @@ export function renderTasks() {
       <span class="task-meta"><button class="btn btn-icon btn-sm btn-ghost" data-action="remove-action" data-note="${note.id}" data-index="${index}" aria-label="Xoá việc: ${esc(action.text)}">${icon('trash', 'icon icon-sm')}</button></span>
     </li>`;
   const emptyText = ui.tasksStatus === 'open' ? ['Không còn việc nào đang mở', 'Mọi việc trong bộ lọc này đã xong.'] : ui.tasksStatus === 'done' ? ['Chưa có việc nào xong', 'Đánh dấu một việc là xong để thấy ở đây.'] : ['Chưa có việc cần làm', 'Tóm tắt một cuộc họp để gom việc vào đây.'];
-  return `<section class="screen" aria-labelledby="tasks-title">
+  // data-view: bộ lọc trạng thái đang xem. Đổi là morph thay cả danh sách ngay, không chuyển động dòng (core/morph.ts)
+  return `<section class="screen" aria-labelledby="tasks-title" data-view="${esc(ui.tasksStatus)}">
     <div class="screen-head"><div class="od-stack"><span class="eyebrow">${openActions().length} việc đang mở</span><h1 id="tasks-title">Việc cần làm</h1><p class="muted">Gom từ mọi cuộc họp đã tóm tắt.</p></div>${(() => { const raw = state.notes.filter(n => !n.enhanced && (n.raw.trim() || n.transcript.length)).length; return raw ? `<button class="btn btn-primary" data-action="go-raw">${icon('sparkles')}Tóm tắt ${raw} cuộc họp còn dở</button>` : ''; })()}</div>
     ${!all.length ? tasksEmpty() : `<div class="task-toolbar">
       <div class="filters" role="group" aria-label="Trạng thái" style="margin:0">${stChip('open', 'Đang mở', scoped.filter(x => !x.action.done).length)}${stChip('done', 'Đã xong', scoped.filter(x => x.action.done).length)}${stChip('all', 'Tất cả', scoped.length)}</div>

@@ -39,7 +39,7 @@ beforeEach(() => {
   freezeTime(); mem.clear(); mountApp();
   replaceState(fresh()); state.settings.onboarded = true;
   Object.assign(rec, { active: false, noteId: null });
-  Object.assign(ui, { current: null, scroll: {}, searchQuery: '', notesFilter: 'all', notesFolder: 'all', tasksStatus: 'open', folderEdit: null });
+  Object.assign(ui, { current: null, scroll: {}, searchQuery: '', notesFilter: 'all', notesFolder: 'all', tasksStatus: 'open', folderEdit: null, enterInstant: false });
 });
 afterEach(() => { closeMenu(false); closeModal(true); vi.clearAllTimers(); vi.useRealTimers(); });
 
@@ -414,5 +414,34 @@ describe('menu … của ghi chú và menu con Chuyển vào thư mục', () => 
     open('#/note/n-mine');
     const sel = $('#folder-select') as HTMLSelectElement;
     expect([...sel.options].map(o => [o.value, o.textContent])).toEqual([['', 'Không thư mục'], [f.id, 'Nội bộ']]);
+  });
+});
+
+/* T115: bấm thư mục ở thanh bên khi đang ở màn khác thì màn Ghi chú vào với danh sách hiện đủ ngay (.stagger.is-settled),
+   không chạy nhịp so le như lúc đổi màn; vào Ghi chú bằng cách khác vẫn so le như prototype. */
+describe('bấm thư mục ở thanh bên từ màn khác', () => {
+  const sidebarFolder = (id: string) => $(`#sidebar [data-action="go-folder"][data-folder="${id}"]`);
+  it('từ Trang chủ: danh sách của thư mục vào đã ổn định, cờ enterInstant chỉ sống một lần vẽ', () => {
+    open('#/home');
+    const [a, b] = folders();
+    click(sidebarFolder(a.id));
+    expect(location.hash).toBe('#/notes');
+    expect(ui.enterInstant).toBe(true);
+    render(); // hashchange
+    expect($('.folder-nav [aria-pressed="true"]')?.dataset.value).toBe(a.id);
+    const lists = $$('#view .stagger');
+    expect(lists.length).toBeGreaterThan(0);
+    expect(lists.every(l => l.classList.contains('is-settled'))).toBe(true);
+    expect(ui.enterInstant).toBe(false);
+    // Đang ở Ghi chú bấm thư mục khác: vẽ lại tại chỗ, không đặt cờ
+    click(sidebarFolder(b.id));
+    expect(ui.enterInstant).toBe(false);
+    expect($('.folder-nav [aria-pressed="true"]')?.dataset.value).toBe(b.id);
+  });
+  it('vào Ghi chú qua mục Ghi chú (không phải thư mục) thì nhịp so le của prototype vẫn chạy', () => {
+    open('#/home'); open('#/notes');
+    const lists = $$('#view .stagger');
+    expect(lists.length).toBeGreaterThan(0);
+    expect(lists.some(l => l.classList.contains('is-settled'))).toBe(false);
   });
 });

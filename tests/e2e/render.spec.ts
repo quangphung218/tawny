@@ -1,7 +1,8 @@
 import { expect, test, type Page } from '@playwright/test';
+import { expectInstantSwitch, stopFrames, watchFrames } from './frames';
 
 // Vẽ lại từng phần (src/core/morph.ts): sau một thao tác, node không đổi vẫn là node cũ,
-// vị trí cuộn và focus giữ nguyên, mascot không bị gắn lại.
+// vị trí cuộn và focus giữ nguyên, mascot không bị gắn lại. Đổi bộ lọc thì danh sách đổi ngay, không chuyển động dòng (T114).
 const STORE_KEY = 'hat-ghi-chu-proto-v1';
 
 // Cửa sổ thấp để màn nào cũng cuộn được
@@ -83,6 +84,21 @@ test('Việc cần làm: tick một việc, dòng khác, màn và mascot giữ n
   expect(await sameNode(page, 'nav', '#sidebar nav')).toBe(true);
   expect(await page.evaluate(() => (window as any).__mascotMounts)).toBe(0);
   expect(await scrollNow(page)).toBe(y);
+});
+
+test('Việc cần làm: đổi bộ lọc Đang mở / Đã xong / Tất cả thì danh sách đổi ngay trong một khung hình, việc chung giữ node', async ({ page }) => {
+  await openApp(page, '#/tasks');
+  await page.waitForTimeout(500);
+  // Đánh dấu xong một việc để Đã xong có dòng
+  await page.locator('#view .task-row').last().locator('label.check').click();
+  await page.waitForTimeout(600);
+  for (const [i, id] of ['done', 'all', 'open', 'all', 'done', 'open'].entries()) {
+    await watchFrames(page);
+    await page.locator(`.filters [data-action="tasks-status"][data-value="${id}"]`).click();
+    await expect(page.locator(`.filters [data-action="tasks-status"][data-value="${id}"]`)).toHaveAttribute('aria-pressed', 'true');
+    await page.waitForTimeout(450);
+    expectInstantSwitch(await stopFrames(page), `lần ${i + 1}: → ${id}`);
+  }
 });
 
 test('Model AI: chọn nhà cung cấp khác, thẻ vừa bấm giữ node và focus, cuộn giữ nguyên', async ({ page }) => {
