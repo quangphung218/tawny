@@ -5,7 +5,7 @@ import { llmChat } from './llm';
 import { llmBase, provOf } from './providers';
 import { meetingContext } from './summary';
 
-/* ---------- Hỏi đáp về cuộc họp bằng model trên máy ---------- */
+/* ---------- Hỏi đáp về cuộc họp bằng model đang chọn (trên máy hay đám mây, đều gọi thật) ---------- */
 function chatUse() { const c = aiCfg().llm; return c.chat && c.chat.on && c.chat.model ? { ...c, model: c.chat.model } : c; }
 
 export async function chatReal(n, q, bubble) {
@@ -20,7 +20,7 @@ export async function chatReal(n, q, bubble) {
     const html = esc(text.trim() || 'Model không trả lời gì.').replace(/\n/g, '<br>') + by;
     n.chat.push({ role: 'ai', html, text }); save(); bubble.id = ''; bubble.innerHTML = html;
   } catch (err) {
-    const html = `<strong>Chưa hỏi được model.</strong> ${err.kind === 'http' ? `Lỗi ${err.status}.` : err.kind === 'ctx' ? `Câu hỏi kèm lịch sử hỏi đáp dài quá ngữ cảnh tối đa ${err.max} token. Hỏi ngắn hơn rồi thử lại.` : `Không gọi được ${esc(llmBase())}.`} <a href="#/ai">Kiểm tra Model AI</a>`;
+    const html = `<strong>Chưa hỏi được model.</strong> ${err.cloud ? esc(err.message) : err.kind === 'http' ? `Lỗi ${err.status}.` : err.kind === 'ctx' ? `Câu hỏi kèm lịch sử hỏi đáp dài quá ngữ cảnh tối đa ${err.max} token. Hỏi ngắn hơn rồi thử lại.` : `Không gọi được ${esc(llmBase())}.`} <a href="#/ai">Kiểm tra Model AI</a>`;
     bubble.id = ''; bubble.innerHTML = html;
   }
 }

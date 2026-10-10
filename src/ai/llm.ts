@@ -1,11 +1,15 @@
 import { aiCfg, LLM_PROVIDERS } from '../config/ai';
+import { isCloud } from '../config/defaults';
+import { chatCloud } from './cloud';
 import { chatRequest } from './http';
 import { llmBase } from './providers';
 
 /* ---------- Ngữ cảnh của Ollama ----------
    Ollama mặc định 4096 token ngữ cảnh và tự cắt phần đầu prompt khi vượt, không báo lỗi (docs.ollama.com/faq).
    Mỗi request đặt options.num_ctx theo độ dài prompt. Làm tròn lên luỹ thừa 2 vì đổi num_ctx thì Ollama nạp lại model.
-   Trần 16K: KV cache của model 7–8B cỡ 1–2 GB, vừa máy 16 GB. Vượt trần thì không gửi mà báo lỗi kind 'ctx'. */
+   Trần 16K: KV cache của model 7–8B cỡ 1–2 GB, vừa máy 16 GB. Vượt trần thì không gửi mà báo lỗi kind 'ctx'.
+   Nhà cung cấp đám mây dùng cùng trần: lời thoại dài đã được chia phần và gộp trong summary.ts, phần còn lại
+   (Ghi chú tay rất dài) chặn trước khi gửi để không tốn phí cho một request mà model có thể từ chối. */
 // Không có tokenizer của model: ước lượng thận trọng, tiếng Việt có dấu thường 2–3 ký tự một token
 export const CHARS_PER_TOKEN = 2;
 // Chừa cho câu trả lời (JSON tóm tắt, câu trả lời hỏi đáp)
@@ -25,12 +29,14 @@ export function numCtxFor(messages: any[]) {
   return n;
 }
 
-/* ---------- Gọi model trên máy: Ollama và API tương thích OpenAI ---------- */
+/* ---------- Gọi model: Ollama, API tương thích OpenAI trên máy, hoặc nhà cung cấp đám mây qua tiến trình chính ---------- */
 export async function llmChat({ messages, json = false, onToken, signal, use }: { messages: any[]; json?: boolean; onToken?: (piece: string, all: string) => void; signal?: AbortSignal; use?: any }) {
   const c = use || aiCfg().llm; const base = use ? String(use.endpoint || (LLM_PROVIDERS.find(x => x.id === use.provider) || {} as any).endpoint || '').trim().replace(/\/+$/, '') : llmBase(); const isOllama = c.provider === 'ollama';
+  const cloud = isCloud('llm', c.provider);
   // API tương thích OpenAI không có tham số ngữ cảnh theo request: độ dài ngữ cảnh đặt lúc nạp model ở server
-  const numCtx = isOllama ? numCtxFor(messages) : 0;
-  if (isOllama && !numCtx) throw Object.assign(new Error('ctx'), { kind: 'ctx', tokens: promptTokens(messages) + REPLY_TOKENS, max: NUM_CTX_MAX });
+  const numCtx = isOllama || cloud ? numCtxFor(messages) : 0;
+  if ((isOllama || cloud) && !numCtx) throw Object.assign(new Error('ctx'), { kind: 'ctx', tokens: promptTokens(messages) + REPLY_TOKENS, max: NUM_CTX_MAX });
+  if (cloud) return chatCloud({ provider: c.provider, model: c.model, messages, json, temperature: c.temperature }, { signal, onToken });
   const body = isOllama ? { model: c.model, messages, stream: true, options: { temperature: c.temperature, num_ctx: numCtx }, ...(json ? { format: 'json' } : {}) }
     : { model: c.model, messages, stream: true, temperature: c.temperature };
   let res;
