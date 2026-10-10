@@ -263,7 +263,7 @@ test('GA-35 Đặt tên người nói sau (menu ⋯): mở hộp Xem lại của
   await expect(page.locator('[data-action="note-tab"][data-value="enhanced"]')).toHaveAttribute('aria-selected', 'true', { timeout: 15_000 });
 
   await page.locator(`.toolbar [data-action="open-note-menu"]`).click();
-  await modal(page).locator('[data-action="open-review"]').click();
+  await page.locator('[role="menu"] [data-action="open-review"]').click();
   await expect(modal(page).locator('#modal-title')).toHaveText('Xem lại bản ghi');
   await modal(page).locator('#spk-me').fill('Chị Hoa');
   await modal(page).locator('[data-action="review-save"][data-then="none"]').click();

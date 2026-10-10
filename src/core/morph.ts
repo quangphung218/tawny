@@ -85,6 +85,8 @@ export function morph(root: Element, html: string, { animate = false }: Opts = {
         if (name === 'open' && el instanceof HTMLDetailsElement) return false;
         // Ô chọn / ô gõ có gợi ý đang mở danh sách: trạng thái mở do core/select.ts giữ, HTML mới luôn ghi là đóng
         if ((el.classList.contains('sel-box') || el.parentElement?.classList.contains('cmb')) && /^aria-(expanded|activedescendant|controls)$/.test(name)) return false;
+        // Nút mở menu sổ (overlays/menu.ts) đang mở: trạng thái mở do menu giữ, HTML mới không có
+        if (el.getAttribute('aria-haspopup') === 'menu' && /^aria-(expanded|controls)$/.test(name)) return false;
         return true;
       },
       beforeNodeRemoved(node) {
