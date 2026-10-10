@@ -11,13 +11,23 @@ import { closeModal, openModal } from '../overlays/modal';
 import { go } from '../router';
 import { mascot } from '../shell/widgets';
 import { audioExt, dropAudio } from './files';
-import { clearPending, PENDING_KEY } from './capture';
+import { clearPending, PENDING_KEY, pendingPart } from './capture';
 
 /* ---------- Khôi phục bản ghi dang dở ---------- */
+/** Ghép các mẩu theo thứ tự từ mẩu 0 (có header webm), dừng ở mẩu đầu tiên bị thiếu. */
+async function pendingBlob(meta) {
+  const parts: Blob[] = [];
+  for (let i = 0; i < meta.parts; i++) {
+    const b = await AudioDB.get(pendingPart(i)).catch(() => null);
+    if (!b) break;
+    parts.push(b);
+  }
+  return parts.length ? new Blob(parts, { type: meta.mime }) : null;
+}
 export async function checkRecovery() {
   let meta = null; try { meta = JSON.parse(localStorage.getItem(PENDING_KEY) || 'null'); } catch (e) { meta = null; }
   if (!meta) return;
-  const blob = await AudioDB.get('pending').catch(() => null);
+  const blob = await (typeof meta.parts === 'number' ? pendingBlob(meta) : AudioDB.get('pending').catch(() => null));
   if (!blob || !blob.size) { clearPending(); return; }
   recovery.blob = blob; recovery.meta = meta;
   openModal({ title: 'Khôi phục bản ghi dang dở?', body: `<div class="od-row-top" style="--od-gap:16px">${mascot('done', 'mascot-sm')}<div class="od-stack" style="--od-gap:8px"><p>Lần trước trang bị đóng khi đang ghi “${esc(meta.title)}”. Mình vẫn giữ được phần đã ghi.</p><p class="small muted od-nowrap">${fmtTimer(meta.seconds)} · ${fmtBytes(blob.size)}</p></div></div>`,
