@@ -73,7 +73,7 @@ Thứ tự từ trên xuống:
 | Tự phát hiện | `detectCfg`, `detectDismissed`, `dismissDetect`, `detectCheck`, `showDetect`, `renderDetect`, `onDeviceChange`, `detectSim` |
 | Xử lý sau khi ghi | `autoProcess`, `procStart`, `procSet`, `procEnd` |
 | Lời thoại | `speechStart` (Web Speech), `whisperTranscribe`, `toWav16k`, `importAudio` |
-| Tóm tắt và hỏi đáp | `enhance` (kết quả mẫu), `enhanceReal`, `runSummary`, `enhancePair`, `llmChat`, `chatReal`, `pushVersion`, `openCompare` |
+| Tóm tắt và hỏi đáp | `enhance`, `enhanceReal`, `runSummary`, `enhancePair`, `llmChat`, `chatReal`, `pushVersion`, `openCompare` |
 | Cấu hình | `recCfg`, `privCfg`, `aiCfg`, `detectCfg` |
 | Sự kiện | Một bộ lắng nghe `click` duy nhất, phân nhánh theo `data-action`. Các bộ lắng nghe `change`, `input` và `keydown` ở cuối file |
 
@@ -317,7 +317,8 @@ Ghi chú khi đọc sơ đồ:
 | whisper.cpp | Thật, gọi `POST {endpoint}/inference` | Đóng gói server kèm app, hoặc dùng bindings |
 | Ollama | Thật: `/api/tags`, `/api/chat` | |
 | LM Studio, llama.cpp, Jan | Thật: `/v1/models`, `/v1/chat/completions` | |
-| OpenAI, Anthropic, Google, Deepgram | Kết nối và danh sách model thật (desktop); tóm tắt/lời thoại vẫn là kết quả mẫu | Gọi API tóm tắt và chuyển giọng nói thật. Key đã lưu trong keychain của hệ điều hành |
+| OpenAI, Anthropic, Google (tóm tắt, hỏi đáp) | Thật ở bản desktop: tiến trình chính gọi Chat Completions, Messages API, generateContent bằng key trong Keychain | |
+| OpenAI, Deepgram (lời thoại) | Kết nối và danh sách model thật (desktop); lời thoại vẫn là kết quả mẫu | Gọi API chuyển giọng nói thật. Key đã lưu trong keychain của hệ điều hành |
 | Lịch Google, Outlook | **Mô phỏng** bằng dữ liệu mẫu | OAuth, đồng bộ sự kiện |
 | Phát hiện Zoom, Meet, Teams | **Mô phỏng** | Theo dõi tiến trình đang dùng micro (macOS: Core Audio; Windows: Audio Session API) |
 | Tự tách người nói | **Mô phỏng**, người dùng chọn người đang nói bằng tay | Diarization (pyannote hoặc nhà cung cấp có sẵn) |
@@ -542,7 +543,7 @@ Cắm hoặc rút micro trong lúc đang ghi đã có ở GA-20 và GA-25.
 | ID | Ưu tiên | Nhánh | Chuẩn bị | Bước | Kết quả mong đợi | Đạt |
 |---|---|---|---|---|---|---|
 | TT-01 | P2 | Chưa có gì để tóm tắt | Ghi chú mới, không có ghi chú tay và lời thoại | Xem nút Tóm tắt cuộc họp, rồi bấm Ctrl/⌘ + Enter | Nút mờ, trình đọc màn hình đọc lý do. Phím tắt báo "Chưa có gì để tóm tắt. Gõ vài dòng hoặc ghi âm trước." | |
-| TT-02 | P2 | Kết quả mẫu | Tắt Chỉ trên máy, Model AI › Tóm tắt chọn một nhà cung cấp trên mạng | Mở ghi chú có lời thoại, bấm Tóm tắt cuộc họp | Hộp "Đang tóm tắt cuộc họp" chạy 3 bước khoảng 3 giây, rồi mở tab Bản tóm tắt. Phiên bản ghi là kết quả mẫu | |
+| TT-02 | P2 | Nhà cung cấp trên mạng | Bản desktop, tắt Chỉ trên máy, Model AI › Tóm tắt kết nối OpenAI, Anthropic hoặc Google và chọn model | Mở ghi chú có lời thoại, bấm Tóm tắt cuộc họp | Hộp "Đang tóm tắt cuộc họp" ghi "Đang gửi ghi chú và lời thoại tới <nhà cung cấp>" và số ký tự đã nhận, không có dãy 3 bước. Xong thì bản tóm tắt ghi "Tạo bởi <nhà cung cấp> · tên model", không có chữ kết quả mẫu. Key sai, hết hạn mức hay mất mạng thì hộp "Chưa tóm tắt được" ghi lỗi tiếng Việt, bản cũ giữ nguyên | |
 | TT-03 | P1 | Ollama, lời thoại ngắn | Ollama đang chạy, lời thoại dưới 9.000 ký tự | Bấm Tóm tắt cuộc họp | Gọi một lần, hộp hiện số ký tự đã nhận và nút Huỷ. Xong thì bản tóm tắt ghi "Tạo bởi Ollama · tên model", không có dãy Phần | |
 | TT-04 | P2 | LM Studio, lời thoại ngắn | LM Studio bật Enable CORS, đã tải model, chọn LM Studio trong Model AI | Như TT-03 | Như TT-03, nhãn ghi LM Studio | |
 | TT-05 | P1 | Lời thoại dài, chia phần | Ollama đang chạy, lời thoại trên 9.000 ký tự | Bấm Tóm tắt cuộc họp | Hộp có dãy "Phần 1/N … Gộp các phần". Nhãn đang chạy tô vàng, nhãn xong có ✓. Kết quả là một bản gộp | |
@@ -578,8 +579,8 @@ Cắm hoặc rút micro trong lúc đang ghi đã có ở GA-20 và GA-25.
 | ID | Ưu tiên | Nhánh | Chuẩn bị | Bước | Kết quả mong đợi | Đạt |
 |---|---|---|---|---|---|---|
 | HD-01 | P1 | Mở Hỏi đáp | Ghi chú chưa tóm tắt, có lời thoại | Bấm Hỏi về cuộc họp (hoặc phím C) | Khung bên phải đổi thành "Hỏi về cuộc họp", focus vào ô hỏi. Lời chào nhắc tên cuộc họp và ghi "(chưa tóm tắt nên trả lời sẽ ngắn hơn)" | |
-| HD-02 | P1 | Gợi ý, kết quả mẫu | Ghi chú đã tóm tắt, model tóm tắt là nhà cung cấp trên mạng (mô phỏng) | Bấm gợi ý "Có việc gì cần làm?" | Hiện câu hỏi của bạn và dấu đang trả lời. Khoảng 1 đến 1,5 giây sau có danh sách việc, cuối câu ghi "tên model · kết quả mẫu" | |
-| HD-03 | P3 | Không tìm thấy, kết quả mẫu | Như HD-02 | Gõ "Paris Tokyo Berlin" rồi Gửi | Trả lời "Không tìm thấy nội dung này. Thử hỏi cách khác hoặc chọn một gợi ý." | |
+| HD-02 | P1 | Gợi ý, nhà cung cấp trên mạng | Bản desktop, ghi chú đã tóm tắt, model tóm tắt là OpenAI, Anthropic hoặc Google đã kết nối | Bấm gợi ý "Có việc gì cần làm?" | Hiện câu hỏi của bạn và dấu đang trả lời. Câu trả lời của model hiện dần từng chữ, cuối câu ghi "<nhà cung cấp> · tên model", không có chữ kết quả mẫu | |
+| HD-03 | P3 | Lỗi từ nhà cung cấp trên mạng | Như HD-02, key sai hoặc hết hạn mức | Gõ một câu hỏi rồi Gửi | Bong bóng "Chưa hỏi được model." kèm lỗi tiếng Việt ("Key không hợp lệ hoặc đã bị thu hồi.", "Hết hạn mức hoặc gọi quá nhanh. Thử lại sau.") và link Kiểm tra Model AI; không có câu trả lời mẫu | |
 | HD-04 | P3 | Câu hỏi trống | Đang mở Hỏi đáp | Bấm Gửi khi ô hỏi trống | Không gửi gì, không thêm bong bóng | |
 | HD-05 | P1 | Ollama thật | Ollama đang chạy, đang dùng Ollama | Hỏi "Cuộc họp chốt gì?" | Câu trả lời hiện dần từng chữ, cuối ghi "Ollama · tên model" | |
 | HD-06 | P2 | Model riêng cho Hỏi đáp | Model AI › Tóm tắt › Nâng cao: bật Dùng model khác cho Hỏi đáp, chọn model nhỏ, Lưu | Hỏi một câu, rồi bấm Tóm tắt lại | Câu trả lời ghi tên model nhỏ. Phiên bản tóm tắt mới vẫn ghi model tóm tắt | |

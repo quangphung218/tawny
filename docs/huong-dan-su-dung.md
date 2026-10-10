@@ -86,11 +86,9 @@ Cú Nốt hỗ trợ các nhà cung cấp sau cho tóm tắt và hỏi đáp:
 ### Riêng tư: trên máy hay trên mạng
 
 - **Model trên máy** (Ollama, LM Studio): ghi chú và lời thoại không rời khỏi máy. Chạy được cả khi mất mạng. Máy cần đủ mạnh để chạy model.
-- **Model trên mạng** (Gemini, OpenAI, Anthropic): theo chính sách của app, khi bạn dùng các model này, lời thoại và ghi chú được gửi lên máy chủ của nhà cung cấp bạn chọn. Chỉ dùng khi bạn chấp nhận điều đó, nhất là với cuộc họp có thông tin nhạy cảm.
+- **Model trên mạng** (Gemini, OpenAI, Anthropic): mỗi lần tóm tắt hoặc hỏi đáp, ghi chú tay và lời thoại của cuộc họp được gửi lên máy chủ của nhà cung cấp bạn chọn. Nhà cung cấp tính phí theo lượng chữ gửi và nhận, trừ vào tài khoản gắn với API key của bạn. Chỉ dùng khi bạn chấp nhận điều đó, nhất là với cuộc họp có thông tin nhạy cảm.
 
 Công tắc **Chỉ trên máy** ở đầu màn Model AI bật sẵn. Khi bật, các model trên mạng bị khoá (nhãn "Đang khoá").
-
-> **Lưu ý về bản hiện tại.** Với Gemini, OpenAI và Anthropic, app mới chỉ kết nối để lấy danh sách model. Tóm tắt và hỏi đáp qua các nhà cung cấp này vẫn trả kết quả mẫu, chưa gửi lời thoại đi. Màn Model AI ghi rõ điều này. Muốn có bản tóm tắt thật, hãy dùng Ollama hoặc LM Studio.
 
 ### Dùng Ollama (khuyên dùng)
 
@@ -118,6 +116,8 @@ LM Studio làm tương tự. Địa chỉ mặc định là `http://localhost:12
 5. Chọn model trong ô **Model**, bấm **Lưu và dùng Google**.
 
 Key được lưu trong Keychain của máy. Ô key luôn để trống; key đã lưu hiện dạng "Đã lưu key ••••1234". Bấm **Xoá key** để xoá.
+
+Từ đó, Tóm tắt và Hỏi đáp gọi thẳng model bạn chọn. Cuộc họp dài được chia phần, tóm tắt từng phần rồi gộp, như với Ollama. Bản web (chạy trong trình duyệt) không gọi được các dịch vụ này.
 
 ### Tuỳ chỉnh thêm
 
@@ -199,7 +199,7 @@ Kết quả hiện ở tab **Bản tóm tắt**, gồm: Tổng quan, Điểm ch�
 
 - Bấm vào chữ để sửa.
 - Bấm mốc thời gian cạnh một ý để nghe lại hoặc xem đoạn lời thoại gốc.
-- Bản tóm tắt ghi "Kết quả mẫu, chưa dùng model thật." là bản mẫu, không phải do model của bạn viết.
+- Bản tóm tắt ghi "Kết quả mẫu, chưa dùng model thật." là bản có sẵn trong dữ liệu mẫu, không phải do model của bạn viết. Bấm **Tóm tắt cuộc họp** để model đang chọn viết bản thật.
 
 Mỗi lần tóm tắt lại tạo một phiên bản mới. Thanh phiên bản ở đầu tab cho phép:
 
@@ -339,4 +339,6 @@ Kết nối lịch và phát hiện app họp (Zoom, Meet, Teams) trong bản n�
 
 **Kết nối báo "Chưa kết nối được … Thoát hẳn Cú Nốt (⌘Q) rồi mở lại."** Làm đúng như vậy.
 
-**Tóm tắt qua Gemini, OpenAI hay Anthropic ra kết quả giống nhau, không đúng nội dung.** Đó là kết quả mẫu. Bản hiện tại chưa tóm tắt thật qua dịch vụ mây; dùng Ollama hoặc LM Studio.
+**Tóm tắt hoặc hỏi đáp qua Gemini, OpenAI hay Anthropic báo "Key không hợp lệ", "Hết hạn mức" hay "Không tới được …".** Vào Model AI: dán key đúng rồi bấm **Kết nối lại**; hết hạn mức thì nạp thêm hoặc đợi; mất mạng thì kiểm tra mạng rồi bấm **Thử lại**. Bản tóm tắt cũ vẫn giữ nguyên.
+
+**Tóm tắt qua dịch vụ mây báo "Nội dung gửi … dài quá giới hạn của model".** Rút gọn Ghi chú tay của cuộc họp rồi tóm tắt lại. Lời thoại dài không gây lỗi này vì đã được chia phần.
