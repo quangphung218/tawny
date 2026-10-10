@@ -24,6 +24,7 @@ vi.mock('../../src/data/audio-db', () => ({
     put: async (id: string, b: Blob) => { db.set(id, b); },
     get: async (id: string) => db.get(id),
     del: async (id: string) => { db.delete(id); },
+    delPrefix: async (prefix: string) => { [...db.keys()].filter(k => k.startsWith(prefix)).forEach(k => db.delete(k)); },
     clear: async () => { db.clear(); },
   },
 }));
@@ -152,17 +153,17 @@ describe('Lúc đang ghi: lưu tạm và khôi phục (mục 4.1 bước 5)', ()
     const n = newNote(); await startReal(n);
     expect(recorder().state).toBe('recording');
     await vi.advanceTimersByTimeAsync(4900);
-    expect(db.has('pending')).toBe(false);
+    expect(db.has('pending-0')).toBe(false);
     expect(localStorage.getItem(PENDING_KEY)).toBeNull();
     await vi.advanceTimersByTimeAsync(100);
-    expect(db.get('pending')!.size).toBeGreaterThan(0);
+    expect(db.get('pending-0')!.size).toBeGreaterThan(0);
     expect(JSON.parse(localStorage.getItem(PENDING_KEY)!)).toMatchObject({ noteId: n.id, title: n.title, mime: 'audio/webm;codecs=opus', seconds: 5 });
     await vi.advanceTimersByTimeAsync(5000);
     expect(JSON.parse(localStorage.getItem(PENDING_KEY)!).seconds).toBe(10);
     recStop({ silentReview: true }); await vi.advanceTimersByTimeAsync(10);
     // Dừng bình thường thì xoá bản lưu tạm
     expect(localStorage.getItem(PENDING_KEY)).toBeNull();
-    expect(db.has('pending')).toBe(false);
+    expect([...db.keys()].some(k => k.startsWith('pending'))).toBe(false);
   });
 
   it('GA-23 trình duyệt bị tắt khi ghi ~30 giây: mở lại hỏi khôi phục, khôi phục được file 25–30 giây', async () => {
