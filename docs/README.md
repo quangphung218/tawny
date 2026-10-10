@@ -8,6 +8,7 @@ Mục lục mọi tài liệu trong `docs/`: trang nào đang dùng để làm g
 | --- | --- | --- |
 | [huong-dan-su-dung.md](huong-dan-su-dung.md) | Người dùng | Cài app, cấp quyền, chọn model AI, ghi âm, tóm tắt, phím tắt, xử lý sự cố |
 | [desktop.md](desktop.md) | Người phát triển | Tham chiếu kỹ thuật bản desktop: whisper.cpp đóng gói, `dist:mac`, model AI trên mạng và cách lưu key, các bước kiểm thủ công |
+| [thu-nghiem/hop-60-phut.md](thu-nghiem/hop-60-phut.md) | Người phát triển | Hướng dẫn và bảng ghi buổi thử họp 60 phút trên CuNot.app: bộ nhớ renderer phút 0/15/30/60, script `scripts/mem-sample.mjs` |
 | [icon-preview.html](icon-preview.html) | Người phát triển | So 3 mẫu icon trong `assets/icon/` |
 
 ## Spec gốc
@@ -33,6 +34,7 @@ Ghi lại kết quả của từng việc tại thời điểm làm. Không cậ
 | --- | --- | --- |
 | [e2e-gap-audit.md](e2e-gap-audit.md) | T104 đến T106 | Đối chiếu 118 ca CSV với test e2e, lỗi tìm được và trạng thái sửa |
 | [audit-real-pipeline-packaging.md](audit-real-pipeline-packaging.md) | T99, T100 | Rà luồng ghi âm → whisper → tóm tắt và bản đóng gói macOS, checklist kiểm tay |
+| [reports/p6-kiem-tra-offline.md](reports/p6-kiem-tra-offline.md) | P6 | Kết quả e2e offline (≥114/118 ca CSV, `main-flow.spec.ts`), `npm test`, typecheck |
 | [NOTES-refactor.md](NOTES-refactor.md) | Giai đoạn 1 | Ghi chú khi tách module từ prototype, các điểm nghi là lỗi lúc đó |
 | [p3-evidence/README.md](p3-evidence/README.md) | P3 | Ảnh lỗi bản desktop trước khi sửa |
 | [p4-evidence/README.md](p4-evidence/README.md) | P4 | Kết quả thử trên máy thật: âm thanh của máy, whisper, Ollama |
