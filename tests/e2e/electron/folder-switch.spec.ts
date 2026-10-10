@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { expectInstantSwitch, stopFrames, watchFrames } from '../frames';
+import { runSidebarFolderScenario } from '../sidebar-folders';
 import { launchApp, todayAt, type Launched } from './launch';
 
 // T114 trên vỏ Electron (app://cu-not): chuyển qua lại Tất cả và các thư mục ở màn Ghi chú, sáng rồi tối,
@@ -41,4 +42,14 @@ test('Electron, giao diện tối: 10 lần chuyển thư mục đổi ngay, kh�
   await page.locator('#sidebar [data-action="toggle-theme"]').click();
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
   await switchFolders('tối');
+});
+
+// T115: cửa sổ 1280x700 (thanh bên phải cuộn), bấm thư mục ở thanh bên trái như trong video (xem ../sidebar-folders.ts)
+test('Electron, cửa sổ 1280x700, tối rồi sáng: bấm thư mục ở thanh bên không làm thanh bên tự cuộn, chọn đúng thư mục, danh sách đổi ngay', async () => {
+  test.setTimeout(120_000);
+  await page.setViewportSize({ width: 1280, height: 700 });
+  await runSidebarFolderScenario(page, 'Electron tối');
+  await page.locator('#sidebar [data-action="toggle-theme"]').click();
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
+  await runSidebarFolderScenario(page, 'Electron sáng');
 });
