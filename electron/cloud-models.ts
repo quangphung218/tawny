@@ -45,6 +45,8 @@ async function getJson(fetchImpl: FetchImpl, url: string, headers: Record<string
     const delayMs = after ?? backoffMs(call - 1, p);
     if (waited + delayMs > p.totalMs) break;
     waited += delayMs;
+    // Bỏ phản hồi này: body chưa đọc thì huỷ để trả kết nối HTTP trước khi chờ
+    if (!res.bodyUsed) await res.body?.cancel().catch(() => {});
     await wait(delayMs);
   }
   if (!res.ok) return { ok: false, kind: await classify(res), status: res.status };
