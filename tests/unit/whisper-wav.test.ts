@@ -8,8 +8,9 @@ const buffer = (sampleRate: number, chans: number[][]) => ({
   getChannelData: (c: number) => Float32Array.from(chans[c]),
 });
 
-/** AudioContext giả: ghi lại option được truyền; decodeAudioData trả buffer 2 kênh ở sampleRate của context (mặc định 48 kHz) */
-function installAudio(opts: { reject16k?: boolean } = {}) {
+/** AudioContext giả: ghi lại option được truyền; decodeAudioData trả buffer 2 kênh ở sampleRate của context (mặc định 48 kHz),
+    hoặc ở decodeRate nếu có (trình duyệt không hạ mẫu theo context) */
+function installAudio(opts: { reject16k?: boolean; decodeRate?: number } = {}) {
   const made: (number | undefined)[] = []; const offline: any[] = [];
   class AC {
     sampleRate: number;
@@ -19,7 +20,7 @@ function installAudio(opts: { reject16k?: boolean } = {}) {
       this.sampleRate = o?.sampleRate ?? 48000;
     }
     decodeAudioData() {
-      return Promise.resolve(this.sampleRate === 16000
+      return Promise.resolve((opts.decodeRate ?? this.sampleRate) === 16000
         ? buffer(16000, [[0.5, -1, 1, 0.2], [0.1, -1, -1, 2]])
         : buffer(48000, [new Array(48000).fill(0.3), new Array(48000).fill(0.3)]));
     }
@@ -79,6 +80,17 @@ describe('toWav16k: WAV 16 kHz cho whisper.cpp', () => {
     expect(offline).toHaveLength(1);
     expect(offline[0]).toMatchObject({ channels: 1, length: 16000, rate: 16000 });
     expect(h).toMatchObject({ riff: 'RIFF', channels: 1, rate: 16000, bits: 16, size: 44 + 16000 * 2 });
+    expect(h.samples[0]).toBe(Math.trunc(0.25 * 0x7fff));
+  });
+
+  it('context 16 kHz tạo được nhưng buffer giải mã ra 48 kHz thì vẫn lấy mẫu lại bằng OfflineAudioContext', async () => {
+    const { made, offline } = installAudio({ decodeRate: 48000 });
+    const h = await readWav(await toWav16k(new Blob([new Uint8Array(8)])));
+    expect(made).toEqual([16000]);
+    expect(offline).toHaveLength(1);
+    expect(offline[0]).toMatchObject({ channels: 1, length: 16000, rate: 16000 });
+    expect(h).toMatchObject({ riff: 'RIFF', channels: 1, rate: 16000, byteRate: 32000, bits: 16, size: 44 + 16000 * 2 });
+    expect(h.samples).toHaveLength(16000);
     expect(h.samples[0]).toBe(Math.trunc(0.25 * 0x7fff));
   });
 });

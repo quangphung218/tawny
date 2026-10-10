@@ -70,6 +70,38 @@ describe('Bản ghi dở lưu từng mẩu', () => {
     recStop({ silentReview: true }); await vi.advanceTimersByTimeAsync(10);
   });
 
+  it('lần lưu đầu treo quá 5 giây thì lần kế bị bỏ qua; xong rồi lưu tiếp phần còn lại ở mẩu liền kề', async () => {
+    const n = newNote(); await startReal(n);
+    // Mỗi chunk mang số thứ tự riêng để kiểm thứ tự, thiếu hay trùng khi ghép
+    const onData = media.recorder.ondataavailable; let i = 0;
+    media.recorder.ondataavailable = () => onData({ data: new Blob([`c${i++};`]) });
+    let finish!: () => void;
+    const put = vi.spyOn(AudioDB, 'put').mockImplementationOnce((id, b) => new Promise<void>(r => { finish = () => { db.set(id, b); r(); }; }));
+    await vi.advanceTimersByTimeAsync(5000);
+    expect(put).toHaveBeenCalledTimes(1);
+    expect(put).toHaveBeenLastCalledWith('pending-0', expect.any(Blob));
+    await vi.advanceTimersByTimeAsync(5000);
+    expect(put).toHaveBeenCalledTimes(1);
+    expect(localStorage.getItem(PENDING_KEY)).toBeNull();
+
+    await vi.advanceTimersByTimeAsync(2000);
+    finish(); await vi.advanceTimersByTimeAsync(0);
+    expect(await text(db.get('pending-0')!)).toBe('c0;c1;c2;c3;c4;');
+    expect(meta().parts).toBe(1);
+
+    await vi.advanceTimersByTimeAsync(3000);
+    expect(put).toHaveBeenCalledTimes(2);
+    expect(put).toHaveBeenLastCalledWith('pending-1', expect.any(Blob));
+    expect(await text(db.get('pending-1')!)).toBe(Array.from({ length: 10 }, (_, k) => `c${k + 5};`).join(''));
+    expect([...db.keys()].sort()).toEqual(['pending-0', 'pending-1']);
+    expect(meta()).toMatchObject({ seconds: 15, parts: 2 });
+
+    // Trang đóng giữa chừng: khôi phục ghép đủ 15 chunk theo thứ tự
+    await checkRecovery();
+    expect(await text(recovery.blob)).toBe(Array.from({ length: 15 }, (_, k) => `c${k};`).join(''));
+    recStop({ silentReview: true }); await vi.advanceTimersByTimeAsync(10);
+  });
+
   it('khôi phục kiểu mới: ghép các mẩu theo thứ tự từ mẩu 0', async () => {
     const n = newNote();
     db.set('pending-0', new Blob(['HEAD'])); db.set('pending-1', new Blob(['-B'])); db.set('pending-2', new Blob(['-C']));
