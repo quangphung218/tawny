@@ -17,6 +17,8 @@ import './styles/overrides.css';
 import './styles/motion.css';
 // Thẻ Bắt đầu và dải dữ liệu mẫu cho người mới, ngoài prototype.
 import './styles/first-run.css';
+// Thư mục người dùng tự quản ở thanh bên và hộp Chuyển vào thư mục, ngoài prototype.
+import './styles/folders.css';
 // Vòng focus, ô đang lỗi và control đang khoá, ngoài prototype. Nạp sau cùng.
 import './styles/states.css';
 

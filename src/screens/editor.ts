@@ -10,8 +10,9 @@ import { $, $$, esc, icon, IS_MAC, MOD_LABEL } from '../core/dom';
 import { nowHM, todayISO } from '../core/clock';
 import { fmtBytes, fmtDate, fmtTimer, pad } from '../core/format';
 import { rec, state, ui } from '../core/state';
+import { folders } from '../data/folders';
 import { folderOf, noteById, personName, templateOf, uid, whoName } from '../data/query';
-import { PEOPLE, FOLDERS } from '../data/sample';
+import { PEOPLE } from '../data/sample';
 import { save } from '../data/save';
 import { focusables } from '../overlays/focus';
 import { openModal } from '../overlays/modal';
@@ -24,7 +25,7 @@ import { avatar, avatars, mascot, statusBadge } from '../shell/widgets';
    ===================================================================== */
 export function createNote() {
   const tpl = templateOf(state.settings.defaultTemplate);
-  const n = { id: uid('n'), title: 'Ghi chú mới', date: todayISO(), start: nowHM(), end: '', calendar: false, attendees: ['me'], folder: 'ca-nhan', tags: [], template: tpl ? tpl.id : 'general', duration: 0, raw: tpl ? tpl.sections.map(s => s + '\n- ').join('\n\n') : '', transcript: [], enhanced: null, fresh: true };
+  const n = { id: uid('n'), title: 'Ghi chú mới', date: todayISO(), start: nowHM(), end: '', calendar: false, attendees: ['me'], folder: '', tags: [], template: tpl ? tpl.id : 'general', duration: 0, raw: tpl ? tpl.sections.map(s => s + '\n- ').join('\n\n') : '', transcript: [], enhanced: null, fresh: true };
   state.notes.unshift(n); save(); location.replace('#/note/' + n.id); return undefined;
 }
 export function renderEditor(arg) {
@@ -39,13 +40,13 @@ export function renderEditor(arg) {
   return `<section class="screen" aria-labelledby="note-title-input">
     <div class="editor">
       <div class="editor-head">
-        <div class="od-row" style="--od-gap:12px"><a class="btn btn-sm" href="#/notes">${icon('back', 'icon icon-sm')}Ghi chú</a><span class="small muted od-truncate">${f ? esc(f.name) : ''} · ${fmtDate(n.date)}${n.start ? ' · ' + n.start : ''}</span><span class="od-fill"></span>${statusBadge(n)}</div>
+        <div class="od-row" style="--od-gap:12px"><a class="btn btn-sm" href="#/notes">${icon('back', 'icon icon-sm')}Ghi chú</a><span class="small muted od-truncate">${[f ? esc(f.name) : '', fmtDate(n.date), n.start].filter(Boolean).join(' · ')}</span><span class="od-fill"></span>${statusBadge(n)}</div>
         <label class="sr-only" for="note-title-input">Tiêu đề ghi chú</label>
         <input class="title-input" id="note-title-input" value="${esc(n.title)}" data-bind="title" data-note="${n.id}" placeholder="Đặt tiêu đề cho ghi chú">
         <div class="meta-row">
           ${avatars(n.attendees, 5)}<span class="small muted">${n.attendees.map(personName).join(', ')}</span>
           <label class="sr-only" for="folder-select">Thư mục</label>
-          <select class="input select-inline" id="folder-select" data-bind="folder" data-note="${n.id}">${FOLDERS.map(x => `<option value="${x.id}" ${x.id === n.folder ? 'selected' : ''}>${esc(x.name)}</option>`).join('')}</select>
+          <select class="input select-inline" id="folder-select" data-bind="folder" data-note="${n.id}"><option value="" ${f ? '' : 'selected'}>Không thư mục</option>${folders().map(x => `<option value="${x.id}" ${x.id === n.folder ? 'selected' : ''}>${esc(x.name)}</option>`).join('')}</select>
           <span class="od-cluster" style="--od-gap:6px">${n.tags.map(t => `<span class="tag">${esc(t)}<button class="tag-remove" data-action="remove-tag" data-note="${n.id}" data-tag="${esc(t)}" aria-label="Bỏ nhãn ${esc(t)}">${icon('x', 'icon icon-sm')}</button></span>`).join('')}<button class="chip" data-action="add-tag" data-note="${n.id}">${icon('tag', 'icon icon-sm')}Thêm nhãn</button></span>
         </div>
       </div>
@@ -144,6 +145,7 @@ export function noteMenu(noteId) {
   const n = noteById(noteId);
   openModal({ title: 'Tuỳ chọn ghi chú', body: `<div class="menu-list">
     ${n.audio ? `<button class="btn" data-action="open-review" data-note="${n.id}" aria-haspopup="dialog">${icon('user')}Đặt tên người nói</button>` : ''}
+    <button class="btn" data-action="move-note" data-note="${n.id}" aria-haspopup="dialog">${icon('folder')}Chuyển vào thư mục…</button>
     <button class="btn" data-action="duplicate-note" data-note="${n.id}">${icon('copy')}Nhân bản ghi chú</button>
     <button class="btn" data-action="clear-transcript" data-note="${n.id}" ${n.transcript.length ? '' : 'aria-disabled="true"'}>${icon('refresh')}Xoá lời thoại (${n.transcript.length} đoạn)</button>
     <button class="btn btn-danger" data-action="delete-note" data-note="${n.id}">${icon('trash')}Xoá ghi chú</button></div>` });

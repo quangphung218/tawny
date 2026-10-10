@@ -237,7 +237,14 @@ Trong ghi chú, bấm **Hỏi về cuộc họp** (hoặc phím C). Khung bên p
 
 ## Thư mục, nhãn và mẫu ghi chú
 
-**Thư mục.** Có 4 thư mục cố định: Sản phẩm, Tuyển dụng, Khách hàng, Cá nhân. Ghi chú mới nằm ở Cá nhân. Đổi thư mục bằng ô chọn ở đầu ghi chú, ngay dưới tiêu đề. Bấm tên thư mục ở thanh bên để xem các ghi chú trong đó.
+**Thư mục.** Bạn tự tạo thư mục ở mục **Thư mục** trên thanh bên. Lúc đầu mục này trống; ghi chú mới không thuộc thư mục nào.
+
+- **Tạo**: bấm **Thư mục mới**, gõ tên (tối đa 30 ký tự, không trùng tên đã có), bấm **Tạo thư mục**.
+- **Đổi tên** hoặc **Xoá**: bấm nút **…** cạnh tên thư mục. Xoá thư mục không xoá ghi chú bên trong, ghi chú chỉ về trạng thái không thư mục; bấm **Hoàn tác** trên thông báo nếu lỡ tay.
+- **Chuyển ghi chú vào thư mục**: trong ghi chú, bấm nút **…** trên thanh công cụ rồi **Chuyển vào thư mục…**, chọn thư mục hoặc **Không thư mục**. Ô chọn ở đầu ghi chú, ngay dưới tiêu đề, cũng đổi được thư mục.
+- Bấm tên thư mục ở thanh bên để xem các ghi chú trong đó. Số bên cạnh là số ghi chú.
+
+Dữ liệu mẫu có bốn thư mục riêng (Sản phẩm, Tuyển dụng, Khách hàng, Cá nhân). Khi bạn xoá dữ liệu mẫu, thư mục mẫu không còn ghi chú nào cũng được bỏ; thư mục bạn tự tạo giữ nguyên.
 
 **Nhãn.** Trong ghi chú, bấm **Thêm nhãn**, gõ tên nhãn (tối đa 20 ký tự), bấm **Thêm**. Bấm dấu X trên nhãn để bỏ.
 
