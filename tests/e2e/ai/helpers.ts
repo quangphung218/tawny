@@ -119,6 +119,65 @@ export async function seedNotes(page: Page, notes: any[]) {
   await expect(page.locator('#view h1').first()).toBeVisible();
 }
 
+/* ---------- Hộp So sánh hai bản tóm tắt với tên model dài ---------- */
+/** Tên model dài làm nhãn "Bản 2 · Google · gemini-3.6-flash (đang dùng)" rộng hơn một cột của hộp ở cửa sổ 1280px. */
+export const LONG_MODEL = 'gemini-3.6-flash';
+/** Ghi chú DONE_ID có hai bản: Bản 1 là bản mẫu có sẵn, Bản 2 do Google · LONG_MODEL tạo trong 5 giây và đang là bản dùng.
+    Gọi sau openApp; tải lại trang để app đọc dữ liệu mới. */
+export async function seedLongModelVersions(page: Page) {
+  await page.evaluate(({ k, id, model }) => {
+    const s = JSON.parse(localStorage.getItem(k) as string);
+    const n = s.notes.find((x: any) => x.id === id);
+    const data = { summary: 'Ghi chú mới: nhóm đã hoàn thành API xuất file Markdown và sửa lỗi đồng bộ lịch Google. Do nội dung dài nên độ chi tiết cao hơn, buổi chiều chốt flow chia sẻ với 1 người thay mặt nhóm thiết kế.', points: [], decisions: ['Dùng phương án hai'], actions: [{ text: 'Review PR xuất file', owner: 'me', done: false }, { text: 'Chốt flow chia sẻ với Thu lúc 15h', owner: 'me', done: false }], questions: ['Máy test của Hà khi nào có mic?'] };
+    // Bản đang dùng (vActive) đọc từ n.enhanced, bản kia giữ trong data (src/ai/versions.ts)
+    n.versions = [
+      { id: 'v-sample', at: 0, provider: null, model: '', seconds: 0, sample: true, edited: false, data: n.enhanced },
+      { id: 'v-gem', at: Date.now(), provider: 'gemini', model, seconds: 5, sample: false, edited: false, data: null },
+    ];
+    n.vActive = 'v-gem'; n.enhanced = data;
+    localStorage.setItem(k, JSON.stringify(s));
+  }, { k: STORE_KEY, id: DONE_ID, model: LONG_MODEL });
+  await page.reload();
+  await expect(page.locator('#view h1').first()).toBeVisible();
+}
+/** Mở ghi chú DONE_ID, tab Bản tóm tắt, bấm So sánh; chờ hộp hiện. */
+export async function openCompareModal(page: Page) {
+  await openNote(page, DONE_ID);
+  await enhancedTab(page).click();
+  await page.locator('[data-action="ver-compare"]').click();
+  await expect(modal(page).locator('#modal-title')).toHaveText('So sánh hai bản tóm tắt');
+  await expect(modal(page).locator('.cmp-col .sel-box')).toHaveCount(2);
+  // Hiệu ứng mở hộp (pop-in, scrim mờ dần) xong rồi mới đo hay chụp
+  await page.evaluate(() => Promise.all(document.querySelector('#modal-root')!.getAnimations({ subtree: true }).map(a => a.finished.catch(() => {}))));
+}
+export type Box = { left: number; right: number; top: number; bottom: number; width: number };
+export type CompareFrame = {
+  /** Vùng trong lề của thân hộp */
+  inner: { left: number; right: number };
+  cols: { col: Box; scrollWidth: number; clientWidth: number; box: Box; title: string | null; label: string; truncated: boolean; ellipsis: string; head: Box; secs: Box | null; secsCovered: boolean; p: Box }[];
+};
+/** Khung của từng phần trong hộp So sánh: cột, ô chọn, hàng nút với "N giây", đoạn Tổng quan. */
+export function compareFrame(page: Page): Promise<CompareFrame> {
+  return page.evaluate(() => {
+    const r = (el: Element): { left: number; right: number; top: number; bottom: number; width: number } => { const b = el.getBoundingClientRect(); return { left: b.left, right: b.right, top: b.top, bottom: b.bottom, width: b.width }; };
+    const body = document.querySelector('#modal-root .modal-body')!; const cs = getComputedStyle(body); const bb = body.getBoundingClientRect();
+    const inner = { left: bb.left + parseFloat(cs.paddingLeft), right: bb.right - parseFloat(cs.paddingRight) };
+    const cols = Array.from(document.querySelectorAll('.cmp-col')).map(c => {
+      const box = c.querySelector('.sel-box')!; const val = box.querySelector('.sel-val')!;
+      const secsEl = c.querySelector('.cmp-head > span.small')!; const sb = secsEl.getBoundingClientRect();
+      const secs = sb.width ? r(secsEl) : null;
+      const hit = secs ? document.elementFromPoint(sb.left + sb.width / 2, sb.top + sb.height / 2) : null;
+      return {
+        col: r(c), scrollWidth: c.scrollWidth, clientWidth: c.clientWidth,
+        box: r(box), title: box.getAttribute('title'), label: val.textContent || '', truncated: val.scrollWidth > val.clientWidth, ellipsis: getComputedStyle(val).textOverflow,
+        head: r(c.querySelector('.cmp-head')!), secs, secsCovered: !!secs && hit !== secsEl,
+        p: r(c.querySelector('section p')!),
+      };
+    });
+    return { inner, cols };
+  });
+}
+
 /* ---------- Onboarding: mở app như lần đầu, chưa qua onboarding ---------- */
 export async function freshStart(page: Page) {
   await page.context().clock.setFixedTime(NOW);

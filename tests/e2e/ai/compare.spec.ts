@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { DONE_ID, chatCalls, enhancedTab, fakeServers, modal, noteOf, openApp, openNote, testLlmConnection, toastWith } from './helpers';
+import { DONE_ID, LONG_MODEL, chatCalls, compareFrame, enhancedTab, fakeServers, modal, noteOf, openApp, openCompareModal, openNote, seedLongModelVersions, testLlmConnection, toastWith } from './helpers';
 
 // 10.7 Chạy 2 model song song. Chuẩn bị như SS-04: đã Kết nối Ollama (3 model), mở ghi chú đã có 1 bản tóm tắt, tích 2 model.
 
@@ -116,3 +116,49 @@ test('SS-12 Dùng bản này ở màn So sánh: mục chỉ có một bên nền
   const group = page.locator('.task-group-title', { hasText: 'Standup nhóm sản phẩm' }).locator('xpath=following-sibling::ul[1]');
   await expect(group.locator('.check-text-main')).toHaveText(['Gửi kế hoạch chi tiết (hạn: thứ Tư)', `Việc riêng của ${B}`]);
 });
+
+/* Bố cục hộp So sánh khi một nhãn dài hơn cột ("Bản 2 · Google · gemini-3.6-flash (đang dùng)"): trước đây cột ngầm của .cmp-col
+   nở theo nhãn, ô chọn và chữ tràn sang cột bên và ra ngoài mép hộp (docs/t111-evidence/README.md). */
+for (const theme of ['light', 'dark'] as const) {
+  for (const width of [1280, 1000]) {
+    test(`hộp So sánh với tên model dài (${theme}, ${width}px): hai cột nằm trong hộp, không đè nhau, ô chọn rút gọn nhãn, "5 giây" không bị che`, async ({ page }) => {
+      await page.setViewportSize({ width, height: 800 });
+      await page.emulateMedia({ colorScheme: theme });
+      await openApp(page);
+      await seedLongModelVersions(page);
+      await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
+      await openCompareModal(page);
+
+      const f = await compareFrame(page);
+      expect(f.cols).toHaveLength(2);
+      const [a, b] = f.cols;
+      // Cột trái là bản đang dùng (Gemini, tên dài), cột phải là bản mẫu
+      expect(a.label).toBe(`Bản 2 · Google · ${LONG_MODEL} (đang dùng)`);
+      expect(b.label).toBe('Bản 1 · Bản mẫu');
+      for (const c of [a, b]) {
+        // Cột nằm trong lề của thân hộp, không có gì tràn ra ngoài cột
+        expect(c.col.left).toBeGreaterThanOrEqual(f.inner.left - 0.5);
+        expect(c.col.right).toBeLessThanOrEqual(f.inner.right + 0.5);
+        expect(c.scrollWidth).toBeLessThanOrEqual(c.clientWidth);
+        for (const part of [c.box, c.head, c.p]) {
+          expect(part.left).toBeGreaterThanOrEqual(c.col.left - 0.5);
+          expect(part.right).toBeLessThanOrEqual(c.col.right + 0.5);
+        }
+      }
+      // Hai cột không chồng lên nhau và chia đều
+      expect(a.col.right).toBeLessThanOrEqual(b.col.left);
+      expect(Math.abs(a.col.width - b.col.width)).toBeLessThan(1);
+      // Nhãn dài rút gọn bằng … và rê chuột thấy đủ; nhãn ngắn không rút gọn
+      expect(a.truncated).toBe(true);
+      expect(a.ellipsis).toBe('ellipsis');
+      expect(a.title).toBe(`Bản 2 · Google · ${LONG_MODEL} (đang dùng)`);
+      expect(b.truncated).toBe(false);
+      expect(b.title).toBe('Bản 1 · Bản mẫu');
+      // "5 giây" của cột trái nằm trong cột và không bị ô chọn cột phải che
+      expect(a.secs).not.toBeNull();
+      expect(a.secs!.right).toBeLessThanOrEqual(a.col.right + 0.5);
+      expect(a.secsCovered).toBe(false);
+      await expect(modal(page).locator('.cmp-col').first().locator('.cmp-head > span.small')).toHaveText('5 giây');
+    });
+  }
+}
