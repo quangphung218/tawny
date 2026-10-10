@@ -174,6 +174,7 @@ Spec tự bỏ qua, chỉ chạy khi có điều kiện:
 | `tests/e2e/evidence/t101-save-layout.spec.ts` | `T101_SHOT=before` hoặc `T101_SHOT=after` |
 | `tests/e2e/evidence/t111-compare-modal.spec.ts` | `T111_SHOT=before` hoặc `T111_SHOT=after` |
 | `tests/e2e/evidence/t114-folder-switch.spec.ts` | `T114_SHOT=before` hoặc `T114_SHOT=after` |
+| `tests/e2e/evidence/t115-sidebar-folder.spec.ts` | `T115_SHOT=before` hoặc `T115_SHOT=after` |
 
 Ví dụ kiểm lời thoại thật với whisper của `whisper:dev`:
 
