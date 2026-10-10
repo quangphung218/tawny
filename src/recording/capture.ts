@@ -133,16 +133,22 @@ export function beginRec(n, mode) {
 
 /* ---------- Bảo vệ trong lúc ghi ---------- */
 export const PENDING_KEY = 'cu-not-pending-rec';
+/** Khoá IndexedDB của mẩu thứ i trong bản ghi dở. Mẩu 0 chứa header webm nên khôi phục phải ghép từ mẩu 0. */
+export const pendingPart = (i: number) => `pending-${i}`;
 async function wakeOn() { try { if ('wakeLock' in navigator && document.visibilityState === 'visible') media.wake = await navigator.wakeLock.request('screen'); } catch (e) { media.wake = null; } }
 function guardsOn(n) {
   wakeOn();
   clearInterval(media.persist);
+  // Mỗi lần chỉ lưu các chunk mới kể từ lần trước; lưu lỗi thì giữ nguyên để lần sau lưu lại đúng mẩu đó
+  let parts = 0; let saved = 0; let busy = false;
   media.persist = setInterval(() => {
-    if (!media.dirty || !media.chunks.length) return; media.dirty = false;
-    AudioDB.put('pending', new Blob(media.chunks, { type: media.mime })).then(() => {
+    if (busy || !media.dirty || media.chunks.length <= saved) return; media.dirty = false; busy = true;
+    const end = media.chunks.length;
+    AudioDB.put(pendingPart(parts), new Blob(media.chunks.slice(saved, end), { type: media.mime })).then(() => {
+      parts++; saved = end;
       if (!rec.active) { clearPending(); return; }
-      try { localStorage.setItem(PENDING_KEY, JSON.stringify({ noteId: n.id, title: n.title, mime: media.mime, seconds: rec.seconds, at: Date.now() })); } catch (e) { /* bộ nhớ đầy */ }
-    }).catch(() => {});
+      try { localStorage.setItem(PENDING_KEY, JSON.stringify({ noteId: n.id, title: n.title, mime: media.mime, seconds: rec.seconds, parts, at: Date.now() })); } catch (e) { /* bộ nhớ đầy */ }
+    }).catch(() => { media.dirty = true; }).finally(() => { busy = false; });
   }, 5000);
 }
 function guardsOff() {
@@ -150,7 +156,7 @@ function guardsOff() {
   if (media.wake) { media.wake.release().catch(() => {}); media.wake = null; }
   clearPending();
 }
-export function clearPending() { localStorage.removeItem(PENDING_KEY); AudioDB.del('pending').catch(() => {}); }
+export function clearPending() { localStorage.removeItem(PENDING_KEY); AudioDB.del('pending').catch(() => {}); AudioDB.delPrefix('pending-').catch(() => {}); }
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && rec.active && rec.mode === 'real') wakeOn(); });
 window.addEventListener('beforeunload', e => { if (rec.active && rec.mode === 'real') { e.preventDefault(); e.returnValue = ''; } });
 function recWatch() {
