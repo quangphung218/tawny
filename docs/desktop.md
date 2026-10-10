@@ -80,7 +80,7 @@ Trong giao diện:
 
 ## Model AI trên mạng (OpenAI, Anthropic, Google, Deepgram)
 
-Chỉ bản desktop kết nối được nhà cung cấp trên mạng. Kết nối nghĩa là gọi API liệt kê model của nhà cung cấp bằng key của bạn; tóm tắt và lời thoại qua các nhà cung cấp này chưa nối, vẫn dùng kết quả mẫu.
+Chỉ bản desktop gọi được nhà cung cấp trên mạng. Kết nối nghĩa là gọi API liệt kê model của nhà cung cấp bằng key của bạn. Tóm tắt và hỏi đáp qua OpenAI, Anthropic, Google gọi API thật (mục [Tóm tắt và hỏi đáp](#tóm-tắt-và-hỏi-đáp-qua-nhà-cung-cấp-trên-mạng)); lời thoại qua OpenAI, Deepgram chưa nối, vẫn dùng kết quả mẫu.
 
 Luồng kết nối:
 
@@ -99,6 +99,34 @@ API mà tiến trình chính gọi (`electron/cloud-models.ts`):
 | Deepgram | `GET https://api.deepgram.com/v1/models` | model `stt` có `batch` |
 
 Mỗi lần gọi hết giờ sau 10 giây.
+
+### Tóm tắt và hỏi đáp qua nhà cung cấp trên mạng
+
+Renderer gửi `cu-not:ai-chat` (provider, model, messages, json, temperature) sang tiến trình chính; `electron/cloud-chat.ts` dựng request bằng key đã lưu, đọc stream và gửi từng mẩu chữ về qua `cu-not:ai-chat-text`. Prompt tóm tắt, hỏi đáp và bộ phân tích JSON dùng chung với Ollama, LM Studio (`src/ai/summary.ts`, `src/ai/chat.ts`).
+
+| Nhà cung cấp | API | Request |
+| --- | --- | --- |
+| OpenAI | `POST https://api.openai.com/v1/chat/completions` (`Authorization: Bearer`) | `messages` nguyên dạng, `stream: true`, `temperature`; tóm tắt thêm `response_format: {type: "json_object"}` |
+| Anthropic | `POST https://api.anthropic.com/v1/messages` (`x-api-key`, `anthropic-version: 2023-06-01`) | `system` tách riêng, `messages` bắt đầu bằng lượt `user`, `max_tokens: 4096`, `stream: true`, `temperature` |
+| Google | `POST https://generativelanguage.googleapis.com/v1beta/models/<model>:streamGenerateContent?alt=sse` (`x-goog-api-key`) | `systemInstruction`, `contents` với vai `user`/`model`, `generationConfig.temperature`; tóm tắt thêm `responseMimeType: application/json` |
+
+- Model không nhận `temperature` hoặc `response_format` (HTTP 400 nhắc tên tham số): gửi lại một lần không có tham số đó.
+- Mỗi request hết giờ sau 120 giây. Bấm Huỷ ở hộp tóm tắt thì tiến trình chính huỷ request (`cu-not:ai-chat-abort`).
+- Giới hạn đầu vào: cùng trần ước lượng 16K token như Ollama (`src/ai/llm.ts`). Lời thoại dài được chia phần, tóm tắt từng phần rồi gộp; Ghi chú tay quá dài thì chặn trước khi gửi, không tốn phí. Nhà cung cấp vẫn trả lỗi quá dài thì báo như bảng dưới.
+- Lỗi về renderer chỉ gồm loại lỗi và mã HTTP, không có key hay body thô.
+
+| Tình huống | Thông báo (hộp "Chưa tóm tắt được" hoặc bong bóng "Chưa hỏi được model.") |
+| --- | --- |
+| Key sai (401, 403; Google 400 `API_KEY_INVALID`) | Key không hợp lệ hoặc đã bị thu hồi. |
+| Hết hạn mức (429) | Hết hạn mức hoặc gọi quá nhanh. Thử lại sau. |
+| Mất mạng, hết giờ, stream đứt | Không tới được <tên>. Kiểm tra mạng rồi thử lại. |
+| Model không có (404) | <tên> không có model <model>. Bấm Kết nối lại rồi chọn model khác trong Model AI. |
+| Nội dung quá dài (400, 413) | Nội dung gửi <tên> dài quá giới hạn của model. Rút gọn Ghi chú tay của cuộc họp rồi thử lại. |
+| Máy chủ lỗi (5xx, 400 khác) | Máy chủ <tên> đang lỗi (mã <mã HTTP>). |
+| Chưa có key | Cần API key của <tên>. |
+| Bản web, hoặc tiến trình chính không nhận lệnh | Kết nối <tên> cần bản desktop Cú Nốt. / Chưa kết nối được <tên>. Thoát hẳn Cú Nốt (⌘Q) rồi mở lại. |
+
+Tóm tắt lỗi (trừ nội dung quá dài và JSON sai định dạng) ghi vào `pstatus` của nhà cung cấp để màn Model AI hiện "Lỗi" như khi Kết nối thất bại. Không bao giờ rơi về kết quả mẫu.
 
 ### Key ở đâu
 

@@ -12,5 +12,5 @@
     "rootDir": ".",
     "outDir": "../dist-electron"
   },
-  "include": ["main.ts", "preload.ts", "whisper.ts", "cloud-models.ts", "ai-connect.ts", "whisper-port.ts"]
+  "include": ["main.ts", "preload.ts", "whisper.ts", "cloud-models.ts", "cloud-chat.ts", "ai-connect.ts", "whisper-port.ts"]
 }

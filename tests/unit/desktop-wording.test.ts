@@ -144,7 +144,7 @@ describe('desktop: kiểm tra trước khi ghi, Model AI và Cài đặt không 
   it('Model AI', () => {
     const h = renderAI();
     expect(h).not.toMatch(NO_BROWSER);
-    expect(h).toContain('Chạy thật: whisper.cpp đi kèm app, Ollama, LM Studio · OpenAI, Anthropic, Google, Deepgram: kết nối thật, tóm tắt và lời thoại chưa nối, đang dùng kết quả mẫu.');
+    expect(h).toContain('Chạy thật: whisper.cpp đi kèm app, Ollama, LM Studio · OpenAI, Anthropic, Google: tóm tắt và hỏi đáp gọi thật, lời thoại và ghi chú gửi lên nhà cung cấp, tính phí theo tài khoản · Lời thoại qua OpenAI, Deepgram chưa nối, đang dùng kết quả mẫu.');
   });
   it('Cài đặt: Nguồn thu và Quyền của app', () => {
     const t = settingsText();
@@ -165,7 +165,7 @@ describe('bản web giữ nguyên chữ cũ', () => {
     finally { delete (navigator as any).mediaDevices; }
   });
   it('Model AI', () => {
-    expect(renderAI()).toContain('Chạy thật: Chrome, whisper.cpp, Ollama, LM Studio · OpenAI, Anthropic, Google, Deepgram: kết nối ở bản desktop');
+    expect(renderAI()).toContain('Chạy thật: Chrome, whisper.cpp, Ollama, LM Studio · OpenAI, Anthropic, Google: tóm tắt và hỏi đáp gọi thật ở bản desktop');
   });
   it('Cài đặt: Nguồn thu và Quyền của app', () => {
     const t = settingsText();

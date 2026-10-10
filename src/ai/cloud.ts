@@ -1,9 +1,12 @@
+import { aiCfg } from '../config/ai';
 import { LLM_PROVIDERS, STT_PROVIDERS } from '../config/defaults';
-import { bridge, type AiConnectResult } from '../platform/bridge';
+import { bridge, type AiChatRequest, type AiChatResult, type AiConnectResult } from '../platform/bridge';
+import { getWebKey, keysInKeychain } from '../platform/secrets';
 
 /* =====================================================================
-   Kết nối nhà cung cấp đám mây: tiến trình chính gọi API liệt kê model (electron/main.ts, cu-not:ai-connect).
-   Renderer chỉ gửi key mới một lần lúc bấm Kết nối, không nhận lại key; lỗi là loại lỗi, đổi thành câu tiếng Việt ở đây.
+   Nhà cung cấp đám mây: tiến trình chính gọi API liệt kê model (cu-not:ai-connect, electron/cloud-models.ts)
+   và API tóm tắt/hỏi đáp (cu-not:ai-chat, electron/cloud-chat.ts). Renderer chỉ gửi key mới một lần lúc bấm Kết nối,
+   không nhận lại key; lỗi là loại lỗi, đổi thành câu tiếng Việt ở đây.
    ===================================================================== */
 export type CloudConnect =
   | { ok: true; models: string[]; stored: boolean }
@@ -11,7 +14,7 @@ export type CloudConnect =
 
 const nameOf = (pid: string) => ([...STT_PROVIDERS, ...LLM_PROVIDERS].find(p => p.id === pid) || { name: pid }).name;
 
-export function cloudError(pid: string, kind: string, status?: number): string {
+export function cloudError(pid: string, kind: string, status?: number, model = ''): string {
   const name = nameOf(pid);
   switch (kind) {
     case 'auth': return 'Key không hợp lệ hoặc đã bị thu hồi.';
@@ -20,6 +23,9 @@ export function cloudError(pid: string, kind: string, status?: number): string {
     case 'server': return `Máy chủ ${name} đang lỗi${status ? ` (mã ${status})` : ''}.`;
     case 'nokey': return `Cần API key của ${name}.`;
     case 'ipc': return `Chưa kết nối được ${name}. Thoát hẳn Cú Nốt (⌘Q) rồi mở lại.`;
+    case 'web': return `Kết nối ${name} cần bản desktop Cú Nốt.`;
+    case 'ctx': return `Nội dung gửi ${name} dài quá giới hạn của model. Rút gọn Ghi chú tay của cuộc họp rồi thử lại.`;
+    case 'model': return `${name} không có model${model ? ` ${model}` : ' đã chọn'}. Bấm Kết nối lại rồi chọn model khác trong Model AI.`;
     default: return `Bản này chưa kết nối được ${name}.`;
   }
 }
@@ -28,7 +34,7 @@ export function cloudError(pid: string, kind: string, status?: number): string {
     stored=false: kết nối được nhưng main không mã hoá để lưu được, người gọi tự giữ key. */
 export async function connectCloud(pid: string, newKey?: string): Promise<CloudConnect> {
   const ai = bridge()?.ai;
-  if (!ai) return { ok: false, kind: 'web', error: `Kết nối ${nameOf(pid)} cần bản desktop Cú Nốt.` };
+  if (!ai) return { ok: false, kind: 'web', error: cloudError(pid, 'web') };
   let r: AiConnectResult;
   try {
     r = await ai.connect(pid, newKey || undefined);
@@ -39,4 +45,34 @@ export async function connectCloud(pid: string, newKey?: string): Promise<CloudC
   // Thu hẹp bằng 'kind' in r: tsconfig không bật strict nên không thu hẹp theo ok
   if ('kind' in r) return { ok: false, kind: r.kind, error: cloudError(pid, r.kind, r.status) };
   return { ok: true, models: r.models, stored: r.stored };
+}
+
+/* ---------- Tóm tắt và hỏi đáp ---------- */
+let chatSeq = 0;
+const abortError = () => new DOMException('The operation was aborted.', 'AbortError');
+
+/** Gọi model đám mây qua tiến trình chính, trả văn bản đầy đủ. Lỗi ném ra có kind, status, cloud=true và message tiếng Việt;
+    huỷ bằng signal thì ném AbortError như fetch. Không bao giờ trả kết quả mẫu. */
+export async function chatCloud(req: AiChatRequest, { signal, onToken }: { signal?: AbortSignal; onToken?: (piece: string, all: string) => void } = {}): Promise<string> {
+  const pid = req.provider;
+  const fail = (kind: string, status?: number) => Object.assign(new Error(cloudError(pid, kind, status, req.model)), { kind, status, cloud: true });
+  const ai = bridge()?.ai;
+  if (!ai) throw fail('web');
+  if (!ai.chat) throw fail('ipc');
+  if (signal?.aborted) throw abortError();
+  // Không mã hoá được thì main không giữ key nào: gửi key đang nằm trong hồ sơ như bản web
+  const key = keysInKeychain() ? '' : getWebKey(aiCfg().profiles, pid);
+  const id = ++chatSeq; let all = '';
+  const onAbort = () => ai.abortChat?.(id);
+  signal?.addEventListener('abort', onAbort, { once: true });
+  let r: AiChatResult;
+  try {
+    r = await ai.chat(id, req, piece => { if (signal?.aborted) return; all += piece; if (onToken) onToken(piece, all); }, key || undefined);
+  } catch {
+    if (signal?.aborted) throw abortError();
+    throw fail('ipc');
+  } finally { signal?.removeEventListener('abort', onAbort); }
+  if (signal?.aborted) throw abortError();
+  if ('kind' in r) throw fail(r.kind, r.status);
+  return r.text;
 }
