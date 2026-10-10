@@ -1,9 +1,9 @@
 import { $$ } from '../core/dom';
 import { scrollPos } from '../core/scroll';
 import { ui } from '../core/state';
-import { onClick } from './click';
+import { onClick, onDblClick } from './click';
 import { onChange, onFocusOut, onInput, onSubmit, onToggle } from './forms';
-import { onShortcutKey, onTabKey, onTemplateKey, onTranscriptKey } from './keys';
+import { onFolderEditKey, onShortcutKey, onTabKey, onTemplateKey, onTranscriptKey } from './keys';
 
 /** Đăng ký mọi bộ lắng nghe của app, đúng thứ tự gốc trong prototype. Gọi một lần lúc khởi động. */
 export function installEvents() {
@@ -12,6 +12,7 @@ export function installEvents() {
   document.addEventListener('focusin', e => { const el = e.target as HTMLElement; if (el.parentElement && el.parentElement.classList.contains('od-rail') && el.matches(':focus-visible')) el.scrollIntoView({ block: 'nearest', inline: 'nearest' }); });
   document.addEventListener('toggle', onToggle, true);
   document.addEventListener('click', onClick);
+  document.addEventListener('dblclick', onDblClick);
   document.addEventListener('change', onChange);
   document.addEventListener('input', onInput);
   document.addEventListener('focusout', onFocusOut);
@@ -19,6 +20,7 @@ export function installEvents() {
   document.addEventListener('keydown', onTranscriptKey);
   document.addEventListener('keydown', onTemplateKey);
   document.addEventListener('keydown', onTabKey);
+  document.addEventListener('keydown', onFolderEditKey); // trước onShortcutKey: Esc trong ô tên thư mục không đóng menu kéo
   document.addEventListener('keydown', onShortcutKey);
   window.addEventListener('beforeunload', () => { if (ui.current) { ui.scroll[ui.current] = scrollPos(); } });
 }

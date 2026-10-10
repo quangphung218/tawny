@@ -1,59 +1,150 @@
-import { $, esc, icon } from '../core/dom';
-import { state, ui } from '../core/state';
-import { folderCount, FOLDER_NAME_MAX, folders } from '../data/folders';
+import { $, $$, esc, icon } from '../core/dom';
+import { ui } from '../core/state';
+import { toast } from '../core/toast';
+import { createFolder, deleteFolder, folderCount, FOLDER_NAME_MAX, folderNameError, folders, moveNote, renameFolder, undeleteFolder } from '../data/folders';
 import { folderOf, noteById } from '../data/query';
-import type { Folder } from '../data/types';
-import { openModal } from '../overlays/modal';
+import { save } from '../data/save';
+import type { Note } from '../data/types';
+import { closeMenu, type MenuItem, openMenu, relayoutMenu } from '../overlays/menu';
+import { render } from '../router';
 
 /* =====================================================================
-   THƯ MỤC: mục Thư mục ở thanh bên và các hộp tạo, đổi tên, chuyển ghi chú (data/folders.ts giữ dữ liệu)
+   THƯ MỤC: mục Thư mục ở thanh bên, menu … của thư mục, đổi tên / tạo mới ngay tại chỗ, menu con Chuyển vào thư mục
+   (data/folders.ts giữ dữ liệu, overlays/menu.ts vẽ menu sổ). Không còn hộp thoại nào cho các thao tác này (T113).
    ===================================================================== */
+/** Ô đang sửa ở thanh bên: id thư mục đang đổi tên, hoặc '' khi đang tạo mới; error: lỗi đang hiện dưới ô. */
+interface FolderEdit { id: string; error?: string }
+const editing = (): FolderEdit | null => ui.folderEdit || null;
+
 /** Mục Thư mục ở thanh bên (và menu kéo). onNotes: đang ở màn Ghi chú, thư mục đang lọc được tô. */
 export function folderSectionHtml(onNotes: boolean) {
-  const list = folders();
-  const rows = list.map(f => `<div class="folder-row">
-      <button class="folder-item ${ui.notesFolder === f.id && onNotes ? 'is-active' : ''}" data-action="go-folder" data-folder="${f.id}"><span class="dot" style="background:${f.color}"></span><span class="od-fill od-truncate">${esc(f.name)}</span><span class="small muted">${folderCount(f.id)}</span></button>
-      <button class="btn btn-icon btn-sm btn-ghost folder-more" data-action="folder-menu" data-folder="${f.id}" aria-label="Tuỳ chọn thư mục ${esc(f.name)}" aria-haspopup="dialog">${icon('dots', 'icon icon-sm')}</button>
+  const list = folders(); const edit = editing();
+  const rows = list.map(f => edit && edit.id === f.id ? editRowHtml(f.id, f.name, f.color, edit.error) : `<div class="folder-row">
+      <button class="folder-item ${ui.notesFolder === f.id && onNotes ? 'is-active' : ''}" data-action="go-folder" data-folder="${f.id}" title="Nhấp đúp để đổi tên"><span class="dot" style="background:${f.color}"></span><span class="od-fill od-truncate">${esc(f.name)}</span><span class="small muted">${folderCount(f.id)}</span></button>
+      <button class="btn btn-icon btn-sm btn-ghost folder-more" data-action="folder-menu" data-folder="${f.id}" aria-label="Tuỳ chọn thư mục ${esc(f.name)}" aria-haspopup="menu">${icon('dots', 'icon icon-sm')}</button>
     </div>`).join('');
+  const adding = !!edit && edit.id === '';
   return `<div class="side-section">
       <span class="side-label">Thư mục</span>
-      ${rows || '<p class="folder-hint">Gom ghi chú theo dự án, khách hàng hay chủ đề.</p>'}
-      <button class="folder-item folder-add" data-action="folder-new">${icon('plus', 'icon icon-sm')}<span class="od-fill">Thư mục mới</span></button>
+      ${rows || (adding ? '' : '<p class="folder-hint">Gom ghi chú theo dự án, khách hàng hay chủ đề.</p>')}
+      ${adding ? editRowHtml('', '', '', edit!.error) : `<button class="folder-item folder-add" data-action="folder-new">${icon('plus', 'icon icon-sm')}<span class="od-fill">Thư mục mới</span></button>`}
     </div>`;
 }
-
-/** Hộp tạo (f rỗng) hoặc đổi tên thư mục. noteId: tạo xong thì chuyển ghi chú đó vào luôn (từ hộp Chuyển vào thư mục). */
-export function folderForm(f: Folder | null, noteId = '') {
-  openModal({ title: f ? 'Đổi tên thư mục' : 'Thư mục mới', body: `<form data-form="folder" data-id="${f ? f.id : ''}" data-note="${esc(noteId)}" novalidate>
-      <div class="field" data-field="name"><label for="folder-name">Tên thư mục<span class="req" aria-hidden="true">*</span></label><input class="input" id="folder-name" name="name" maxlength="${FOLDER_NAME_MAX}" value="${f ? esc(f.name) : ''}" placeholder="Ví dụ: Dự án Sao Mai" autocomplete="off"><span class="hint">Tối đa ${FOLDER_NAME_MAX} ký tự. Tên không phân biệt hoa thường.</span><span class="error" id="folder-error">${icon('alert', 'icon icon-sm')}<span data-folder-error></span></span></div>
-    </form>`, foot: `<button class="btn" data-action="close-modal">Huỷ</button><button class="btn btn-primary" data-action="folder-save">${f ? 'Lưu' : 'Tạo thư mục'}</button>`,
-    onOpen() { const i = $('#folder-name'); if (i) { i.focus(); if (f) i.select(); } } });
+/* Hàng đang sửa: ô nhập thế chỗ tên, lỗi ngay dưới ô (role=alert để trình đọc màn hình đọc khi lỗi hiện) */
+function editRowHtml(id: string, name: string, color: string, error = '') {
+  return `<div class="folder-row folder-row-edit"><div class="folder-edit-box">${color ? `<span class="dot" style="background:${color}"></span>` : icon('folder', 'icon icon-sm')}<input class="folder-inline-input" type="text" data-folder-edit="${id}" value="${esc(name)}" maxlength="${FOLDER_NAME_MAX}" placeholder="Tên thư mục" aria-label="${id ? 'Tên mới của thư mục' : 'Tên thư mục mới'}" autocomplete="off" spellcheck="false"${error ? ' aria-invalid="true"' : ''}></div><span class="folder-inline-error" role="alert" data-folder-error>${errorHtml(error)}</span></div>`;
 }
-/** Hiện hoặc xoá lỗi dưới ô tên thư mục; có lỗi thì focus lại ô. */
-export function folderFormError(form: HTMLFormElement, err: string) {
-  const field = form.querySelector('[data-field="name"]'); const input = form.querySelector<HTMLInputElement>('#folder-name'); const msg = form.querySelector('[data-folder-error]');
-  if (field) field.classList.toggle('has-error', !!err);
-  if (msg) msg.textContent = err;
-  if (input) { if (err) { input.setAttribute('aria-invalid', 'true'); input.setAttribute('aria-describedby', 'folder-error'); input.focus(); input.select(); } else { input.removeAttribute('aria-invalid'); input.removeAttribute('aria-describedby'); } }
+const errorHtml = (err: string) => (err ? `${icon('alert', 'icon icon-sm')}<span>${esc(err)}</span>` : '');
+
+/* Thanh bên và menu kéo cùng vẽ mục Thư mục: focus vào bản đang hiện (jsdom không đo được thì lấy bản đầu) */
+function focusVisible(sel: string) { const els = $$(sel) as HTMLElement[]; const el = els.find(x => x.getClientRects().length) || els[0]; if (el) el.focus({ preventScroll: true }); return !!el; }
+const focusFolderMore = (id: string) => focusVisible(`[data-action="folder-menu"][data-folder="${CSS.escape(id)}"]`);
+/** Focus vào ô đang sửa và chọn sẵn chữ. */
+export function focusFolderInput() { const els = $$('[data-folder-edit]') as HTMLInputElement[]; const i = els.find(x => x.getClientRects().length) || els[0]; if (i) { i.focus({ preventScroll: true }); i.select(); } }
+
+/** Bắt đầu đổi tên (id) hoặc tạo mới ('') ngay tại chỗ ở thanh bên. */
+export function startFolderEdit(id: string) {
+  if (id && !folderOf(id)) return;
+  ui.folderEdit = { id };
+  render(); focusFolderInput();
+}
+/** Enter hoặc rời ô: lưu tên. viaBlur: rời ô thì tên lỗi không giữ ô lại mà huỷ (tên trùng có báo), và không giật focus. */
+export function commitFolderEdit(input: HTMLInputElement, viaBlur = false) {
+  const edit = editing(); if (!edit || input.dataset.folderEdit !== edit.id) return;
+  const name = input.value; const err = folderNameError(name, edit.id);
+  if (err) {
+    if (!viaBlur) { showInlineError(input, err); return; }
+    cancelFolderEdit(false);
+    if (name.trim()) toast(err, 'error', 3000);
+    return;
+  }
+  ui.folderEdit = null;
+  if (edit.id) {
+    const f = folderOf(edit.id); if (!f) { render(); return; }
+    const changed = f.name !== name.trim();
+    if (changed) { renameFolder(f, name); save(); }
+    render();
+    if (changed) toast(`Đã đổi tên thư mục thành “${esc(f.name)}”.`);
+    if (!viaBlur) focusFolderMore(f.id);
+    return;
+  }
+  const nf = createFolder(name); save(); render();
+  toast(`Đã tạo thư mục “${esc(nf.name)}”.`);
+  if (!viaBlur) focusFolderMore(nf.id);
+}
+/** Esc hoặc rời ô khi tên lỗi: bỏ sửa, tên cũ giữ nguyên. focus: về nút … (đổi tên) hay nút Thư mục mới (tạo). */
+export function cancelFolderEdit(focus = true) {
+  const edit = editing(); if (!edit) return;
+  ui.folderEdit = null; render();
+  if (!focus) return;
+  if (!edit.id || !focusFolderMore(edit.id)) focusVisible('[data-action="folder-new"]');
+}
+function showInlineError(input: HTMLInputElement, err: string) {
+  const edit = editing(); if (edit) edit.error = err;
+  input.setAttribute('aria-invalid', 'true');
+  const box = input.closest('.folder-row-edit, .menu-inline'); const m = box && box.querySelector('[data-folder-error]'); if (m) m.innerHTML = errorHtml(err);
+  if (box && box.classList.contains('menu-inline')) relayoutMenu(); // menu cao thêm dòng lỗi
+  input.focus({ preventScroll: true }); input.select();
+}
+/** Gõ tiếp sau khi báo lỗi: bỏ lỗi để ô không đỏ mãi. */
+export function clearInlineError(input: HTMLInputElement) {
+  if (input.getAttribute('aria-invalid') !== 'true') return;
+  const edit = editing(); if (edit && input.dataset.folderEdit === edit.id) edit.error = '';
+  input.removeAttribute('aria-invalid');
+  const box = input.closest('.folder-row-edit, .menu-inline'); const m = box && box.querySelector('[data-folder-error]'); if (m) m.textContent = '';
+  if (box && box.classList.contains('menu-inline')) relayoutMenu();
 }
 
-/** Menu … của một thư mục ở thanh bên: đổi tên, xoá. */
-export function folderMenu(id: string) {
+/** Menu … của một thư mục ở thanh bên: Đổi tên, Xoá thư mục. */
+export function folderMenu(btn: HTMLElement) {
+  const f = folderOf(btn.dataset.folder); if (!f) return;
+  openMenu(btn, [
+    { label: 'Đổi tên', icon: 'edit', action: 'folder-rename', data: { folder: f.id } },
+    { label: 'Xoá thư mục', icon: 'trash', action: 'folder-delete', data: { folder: f.id }, danger: true },
+  ], { label: `Thư mục ${f.name}` });
+}
+/** Xoá thư mục ngay, không hỏi: ghi chú bên trong về không thư mục, Hoàn tác trên thông báo trả lại đúng chỗ và gán cũ. */
+export function removeFolder(id: string) {
   const f = folderOf(id); if (!f) return;
-  const n = folderCount(f.id);
-  openModal({ title: `Thư mục “${esc(f.name)}”`, body: `<p class="small muted folder-menu-count">${n ? `${n} ghi chú` : 'Chưa có ghi chú nào'}</p><div class="menu-list">
-    <button class="btn" data-action="folder-rename" data-folder="${f.id}" aria-haspopup="dialog">${icon('edit')}Đổi tên</button>
-    <button class="btn btn-danger" data-action="folder-delete" data-folder="${f.id}" aria-haspopup="dialog">${icon('trash')}Xoá thư mục</button></div>` });
+  const count = folderCount(f.id);
+  const removed = deleteFolder(f.id); if (!removed) return;
+  // Đang lọc theo thư mục này thì về danh sách Ghi chú đầy đủ; đang sửa tên nó thì bỏ ô sửa
+  if (ui.notesFolder === f.id) ui.notesFolder = 'all';
+  if (ui.folderEdit && ui.folderEdit.id === f.id) ui.folderEdit = null;
+  save(); render(); focusVisible('[data-action="folder-new"]');
+  toast(`Đã xoá thư mục “${esc(f.name)}”.${count ? ` ${count} ghi chú về không thư mục.` : ''}`, 'info', 5000, () => { undeleteFolder(removed); save(); render(); focusFolderMore(f.id); });
 }
 
-/** Hộp Chuyển vào thư mục của một ghi chú: Không thư mục rồi tới từng thư mục, mục đang chọn tô vàng. */
-export function folderPicker(noteId: string) {
-  const n = noteById(noteId); if (!n) return;
-  const list = folders();
-  const item = (id: string, inner: string, title: string, sub: string) => { const on = (n.folder || '') === id; return `<button class="option-card export-item folder-pick ${on ? 'is-selected' : ''}" data-action="note-folder-pick" data-note="${n.id}" data-folder="${id}" aria-pressed="${on}"><span class="pi-icon" aria-hidden="true">${inner}</span><span class="od-field od-fill"><strong>${title}</strong><span>${sub}</span></span>${on ? icon('check', 'icon icon-sm') : ''}</button>`; };
-  openModal({ title: 'Chuyển vào thư mục', body: `<div class="export-list">
-      ${item('', icon('notes', 'icon icon-sm'), 'Không thư mục', `${state.notes.filter(x => !x.folder).length} ghi chú`)}
-      ${list.map(f => item(f.id, `<span class="dot" style="background:${f.color}"></span>`, esc(f.name), `${folderCount(f.id)} ghi chú`)).join('')}
-    </div>${list.length ? '' : '<p class="small muted folder-pick-hint">Bạn chưa có thư mục nào.</p>'}`,
-    foot: `<button class="btn" data-action="folder-new" data-note="${n.id}" aria-haspopup="dialog">${icon('plus', 'icon icon-sm')}Thư mục mới</button><button class="btn btn-primary" data-action="close-modal">Xong</button>` });
+/* ---------- Menu con Chuyển vào thư mục (trong menu … của ghi chú) ---------- */
+/** Không thư mục rồi tới từng thư mục (mục đang chọn có dấu tick), cuối cùng là Thư mục mới nhập tên ngay trong menu. */
+export function noteFolderItems(n: Note): MenuItem[] {
+  const cur = n.folder || '';
+  return [
+    { label: 'Không thư mục', icon: 'notes', action: 'note-folder-pick', data: { note: n.id, folder: '' }, checked: cur === '' },
+    ...folders().map(f => ({ label: f.name, dot: f.color, action: 'note-folder-pick', data: { note: n.id, folder: f.id }, checked: cur === f.id })),
+    { label: 'Thư mục mới', icon: 'plus', action: 'folder-new', data: { note: n.id }, keep: true, sepBefore: true },
+  ];
+}
+/** Mục Thư mục mới trong menu con đổi thành ô nhập tại chỗ; Enter tạo rồi chuyển ghi chú vào luôn, Esc trả lại mục. */
+export function menuNewFolder(btn: HTMLElement) {
+  const box = document.createElement('div'); box.className = 'menu-inline';
+  box.innerHTML = `<input class="folder-inline-input" type="text" data-folder-menu-new="${esc(btn.dataset.note || '')}" maxlength="${FOLDER_NAME_MAX}" placeholder="Tên thư mục mới" aria-label="Tên thư mục mới" autocomplete="off" spellcheck="false"><span class="folder-inline-error" role="alert" data-folder-error></span>`;
+  btn.replaceWith(box);
+  (box as any)._item = btn;
+  relayoutMenu();
+  const input = $('input', box) as HTMLInputElement; input.focus({ preventScroll: true });
+}
+export function menuNewFolderCommit(input: HTMLInputElement) {
+  const name = input.value; const err = folderNameError(name);
+  if (err) { showInlineError(input, err); return; }
+  const nf = createFolder(name);
+  const target = noteById(input.dataset.folderMenuNew || ''); if (target) moveNote(target, nf.id);
+  save(); closeMenu(true); render();
+  toast(target ? `Đã tạo thư mục “${esc(nf.name)}” và chuyển ghi chú vào.` : `Đã tạo thư mục “${esc(nf.name)}”.`);
+}
+export function menuNewFolderCancel(input: HTMLInputElement) {
+  const box = input.closest('.menu-inline') as any; if (!box) return;
+  const item = box._item as HTMLElement | undefined;
+  if (item) { box.replaceWith(item); item.focus({ preventScroll: true }); } else box.remove();
+  relayoutMenu();
 }

@@ -12,6 +12,7 @@ import { recStart, recStop } from '../recording/capture';
 import { addMark } from '../recording/live';
 import { go, render, route } from '../router';
 import { focusTLine, jumpPane } from '../screens/editor';
+import { cancelFolderEdit, commitFolderEdit, menuNewFolderCancel, menuNewFolderCommit } from '../screens/folders';
 import { shortcutsModal } from '../screens/settings';
 import { focusTplCard, tplCols } from '../screens/templates';
 
@@ -56,6 +57,16 @@ export function onTabKey(e) {
   else if (e.key === 'Home') j = 0; else if (e.key === 'End') j = tabs.length - 1;
   if (j === null) return;
   e.preventDefault(); tabs[j].focus(); tabs[j].click();
+}
+/* Ô tên thư mục sửa tại chỗ (thanh bên) hoặc trong menu con Chuyển vào thư mục: Enter lưu, Esc huỷ.
+   Đăng ký trước onShortcutKey và chặn hẳn để Esc không đóng menu kéo hay thông báo đang hiện. */
+export function onFolderEditKey(e) {
+  const el = e.target; if (!el || !el.dataset || (e.key !== 'Enter' && e.key !== 'Escape')) return;
+  const inSidebar = el.dataset.folderEdit !== undefined; const inMenu = el.dataset.folderMenuNew !== undefined;
+  if (!inSidebar && !inMenu) return;
+  e.preventDefault(); e.stopImmediatePropagation();
+  if (e.key === 'Enter') { if (inSidebar) commitFolderEdit(el); else menuNewFolderCommit(el); }
+  else if (inSidebar) cancelFolderEdit(); else menuNewFolderCancel(el);
 }
 /* Phím tắt của app (docs/spec/ban-giao-dev.md mục 8) */
 let gTimer: ReturnType<typeof setTimeout>; // hẹn giờ tắt chord G, huỷ khi bấm G lần nữa
