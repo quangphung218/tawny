@@ -1,9 +1,11 @@
 import { expect, test, type Page } from '@playwright/test';
 import { modal, openApp, STORE_KEY, toastWith } from './ai/helpers';
+import { expectInstantSwitch, stopFrames, watchFrames } from './frames';
 
 /* Thư mục do người dùng tự quản (T112) với thao tác bằng menu sổ và ô sửa tại chỗ (T113): tạo, đổi tên, xoá ở thanh bên;
    chuyển ghi chú vào/ra thư mục từ menu con; còn sau khi tải lại; menu đóng khi bấm ra ngoài / Esc, đi bằng bàn phím,
-   không bị cắt mép cửa sổ; dữ liệu mẫu có thư mục riêng và mất theo khi xoá dữ liệu mẫu; dữ liệu cũ gắn thư mục cố định được giữ gán. */
+   không bị cắt mép cửa sổ; dữ liệu mẫu có thư mục riêng và mất theo khi xoá dữ liệu mẫu; dữ liệu cũ gắn thư mục cố định được giữ gán.
+   T114: chuyển qua lại giữa Tất cả và các thư mục thì danh sách đổi ngay trong một khung hình (xem frames.ts). */
 
 const MINE = { id: 'n-mine-t112', title: 'Họp kế hoạch tuần', date: '2026-10-02', start: '10:00', end: '10:30', calendar: false, attendees: ['me'], folder: '', tags: [], template: 'general', duration: 0, raw: '- Chốt phương án hai', transcript: [], enhanced: null };
 const section = (page: Page) => page.locator('#sidebar .side-section');
@@ -278,6 +280,37 @@ test('dữ liệu mẫu có bốn thư mục riêng; Xoá dữ liệu mẫu thì
   await reload(page);
   expect((await stored(page)).folders).toEqual(['Của tôi']);
 });
+
+/* T114: với dữ liệu mẫu (9 ghi chú, 4 thư mục, 3 nhóm ngày), bấm qua lại 12 lần giữa Tất cả và các thư mục ở cột Thư mục
+   của màn Ghi chú và ở thanh bên. Mỗi khung hình (requestAnimationFrame) được đo: không khung nào có dòng mờ, dòng cũ đang rời
+   hay dòng chạy lại chuyển động xuất hiện; danh sách chỉ có đúng hai trạng thái (trước và sau); ghi chú có ở cả hai thư mục
+   giữ nguyên node. Chạy ở giao diện sáng và tối. */
+for (const theme of ['light', 'dark'] as const) {
+  test(`chuyển qua lại Tất cả và các thư mục (${theme === 'dark' ? 'tối' : 'sáng'}): danh sách đổi ngay, không chớp, không giật, dòng chung giữ node`, async ({ page }) => {
+    await page.emulateMedia({ colorScheme: theme });
+    await openApp(page);
+    await page.goto('/#/notes');
+    await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
+    await expect(page.locator('#view .note-row').first()).toBeVisible();
+    await page.waitForTimeout(500); // chuyển động vào màn (stagger) xong hẳn
+    const total = await page.locator('#view .note-row').count();
+    expect(total).toBe(9);
+
+    // Có cả Tất cả ↔ thư mục (chung ghi chú) và thư mục ↔ thư mục (không chung ghi chú)
+    const seq = ['san-pham', 'all', 'khach-hang', 'all', 'tuyen-dung', 'all', 'ca-nhan', 'khach-hang', 'san-pham', 'all', 'tuyen-dung', 'all'];
+    for (const [i, id] of seq.entries()) {
+      // Lần chẵn bấm ở cột Thư mục của màn, lần lẻ bấm ở thanh bên (cùng vẽ lại màn Ghi chú)
+      const btn = i % 2 || id === 'all' ? page.locator(`.folder-nav [data-action="notes-folder"][data-value="${id}"]`) : page.locator(`#sidebar [data-action="go-folder"][data-folder="${id}"]`);
+      const want = id === 'all' ? total : Number(await page.locator(`.folder-nav [data-value="${id}"] .small`).textContent());
+      await watchFrames(page);
+      await btn.click();
+      await expect(page.locator('.folder-nav [aria-pressed="true"]')).toHaveAttribute('data-value', id);
+      await expect(page.locator('#view .note-row')).toHaveCount(want);
+      await page.waitForTimeout(450); // dài hơn mọi chuyển động dòng (220ms) và thời gian chờ gỡ dòng rời (400ms)
+      expectInstantSwitch(await stopFrames(page), `lần ${i + 1}: → ${id}`);
+    }
+  });
+}
 
 test('dữ liệu cũ (v3) gắn thư mục cố định: chỉ thư mục có ghi chú được tạo lại, gán giữ nguyên', async ({ page }) => {
   await openApp(page);
