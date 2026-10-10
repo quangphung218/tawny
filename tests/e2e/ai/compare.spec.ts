@@ -1,7 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { DONE_ID, chatCalls, enhancedTab, fakeServers, modal, noteOf, openApp, openNote, testLlmConnection, toastWith } from './helpers';
 
-// 10.7 Chạy 2 model song song. Chuẩn bị như SS-04: đã Thử kết nối Ollama (3 model), mở ghi chú đã có 1 bản tóm tắt, tích 2 model.
+// 10.7 Chạy 2 model song song. Chuẩn bị như SS-04: đã Kết nối Ollama (3 model), mở ghi chú đã có 1 bản tóm tắt, tích 2 model.
 
 const A = 'qwen2.5:7b';
 const B = 'llama3.1:8b';

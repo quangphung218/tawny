@@ -131,7 +131,7 @@ export async function runSummary(n, use, { signal, onProgress = (_t: string) => 
     err.text = text; err.kept = multi ? parts.filter(Boolean).length : 0; err.chunks = chunks.length; throw err;
   }
 }
-/* Ghi kết quả tóm tắt vào pstatus như Thử kết nối, để thẻ Bắt đầu và màn Model AI biết model đang lỗi.
+/* Ghi kết quả tóm tắt vào pstatus như Kết nối, để thẻ Bắt đầu và màn Model AI biết model đang lỗi.
    Thành công thì giữ danh sách models đã có để hộp Thử model khác vẫn đủ lựa chọn. */
 function markLLM(use, r: { ok: boolean; error?: string }) {
   const ps = aiCfg().pstatus; const old = ps[use.provider];

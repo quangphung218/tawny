@@ -105,9 +105,9 @@ export function firstRunCard() {
     .sort((a, b) => (b.date + b.start).localeCompare(a.date + a.start))[0];
   const recBtn = `<button type="button" class="${btn('record')}" data-action="new-rec" ${rec.active ? 'aria-disabled="true" title="Đang ghi một cuộc họp khác"' : ''}>${icon('mic', 'icon icon-sm')}Ghi âm thử</button>`;
   const sumAct = !d.record ? '<span class="step-hint">Cần xong bước 1 trước.</span>' : `<a class="${btn('summary')}" href="#/${raw ? 'note/' + esc(raw.id) + '?sum=1' : 'notes'}">${icon('sparkles', 'icon icon-sm')}Mở ghi chú để tóm tắt</a>`;
-  // Chỉ đọc kết quả đã lưu (aiCfg().pstatus, ghi khi Thử kết nối hoặc khi tóm tắt), không gọi mạng lúc vẽ
+  // Chỉ đọc kết quả đã lưu (aiCfg().pstatus, ghi khi Kết nối hoặc khi tóm tắt), không gọi mạng lúc vẽ
   const llmDown = d.record && !d.summary && aiCfg().pstatus[aiCfg().llm.provider]?.ok === false;
-  const sumHint = llmDown ? '<p class="step-hint">Chưa kết nối được model tóm tắt. <a href="#/ai">Mở Model AI</a>, làm theo hướng dẫn cài Ollama rồi bấm Thử kết nối.</p>' : '';
+  const sumHint = llmDown ? '<p class="step-hint">Chưa kết nối được model tóm tắt. <a href="#/ai">Mở Model AI</a>, làm theo hướng dẫn cài Ollama rồi bấm Kết nối.</p>' : '';
   const taskBtn =`<a class="${btn('tasks')}" href="#/tasks">${icon('tasks', 'icon icon-sm')}Mở Việc cần làm</a>`;
   return `<section class="card start-card" aria-labelledby="start-title">
     <div class="start-head"><div class="od-stack"><h2 id="start-title">Bắt đầu với Cú Nốt</h2><p>${count ? `Làm tốt lắm! Còn ${3 - count} bước nữa.` : 'Làm thử một lần để thấy Cú Nốt biến một cuộc họp thành ghi chú và việc cần làm.'}</p></div><button type="button" class="btn btn-sm btn-ghost" data-action="first-run-dismiss">${icon('x', 'icon icon-sm')}Ẩn hướng dẫn</button></div>
