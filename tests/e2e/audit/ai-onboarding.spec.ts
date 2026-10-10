@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { PROVIDERS, connectPickSave, fakeCloudDesktop, fakeModelEndpoints, isCloud, llmSlot } from '../ai/frame';
+import { PROVIDERS, aiChatCalls, connectPickSave, fakeCloudDesktop, fakeModelEndpoints, isCloud, llmSlot } from '../ai/frame';
 import { LLM_READY, LMSTUDIO, LMSTUDIO_MODELS, OLLAMA, SHORT_ID, chatCalls, enhancedTab, fakeServers, freshStart, openApp, openNote, settingsOf, toastWith } from '../ai/helpers';
 import { expectLayoutSane, watchConsole } from './guard';
 
@@ -151,7 +151,7 @@ for (const width of [1100, 700, 390]) {
 }
 
 /* Mỗi nhà cung cấp: kết nối, chọn model, Lưu (T101 đã kiểm khung app), rồi tóm tắt và hỏi một câu.
-   Ollama, LM Studio chạy thật qua server giả; nhà cung cấp đám mây dùng kết quả mẫu (ai/summary.ts). */
+   Ollama, LM Studio chạy thật qua server giả; nhà cung cấp đám mây gọi thật qua cầu nối desktop giả (ai.chat), không còn kết quả mẫu. */
 for (const p of PROVIDERS) {
   test(`Model AI · ${p.name}: Lưu rồi Tóm tắt và Hỏi đáp ghi đúng nhà cung cấp, khung app nguyên vẹn`, async ({ page }) => {
     const errs = watchConsole(page);
@@ -165,14 +165,16 @@ for (const p of PROVIDERS) {
     await openNote(page, SHORT_ID);
     await page.locator('.toolbar [data-action="enhance"]').click();
     await expect(enhancedTab(page)).toHaveAttribute('aria-selected', 'true', { timeout: 10_000 });
-    await expect(page.locator('.ver-info')).toContainText(isCloud(p.id) ? 'Bản mẫu' : `${p.name} · ${p.model}`);
+    await expect(page.locator('.ver-info')).toContainText(`${p.name} · ${p.model}`);
+    await expect(page.locator('.ver-info')).not.toContainText('Bản mẫu');
     await expectLayoutSane(page);
 
     await page.locator('.toolbar [data-action="toggle-chat"]').click();
     await page.locator('#chat-input').fill('Cuộc họp chốt gì?');
     await page.locator('[data-form="chat"] button[type="submit"]').click();
-    await expect(page.locator('#chat-log .bubble-ai .bubble-by').last()).toHaveText(`${p.name} · ${p.model}${isCloud(p.id) ? ' · kết quả mẫu' : ''}`, { timeout: 10_000 });
+    await expect(page.locator('#chat-log .bubble-ai .bubble-by').last()).toHaveText(`${p.name} · ${p.model}`, { timeout: 10_000 });
     expect(chatCalls(srv).length).toBe(isCloud(p.id) ? 0 : 2);
+    if (isCloud(p.id)) expect((await aiChatCalls(page)).map(c => [c.provider, c.model, c.json])).toEqual([[p.id, p.model, true], [p.id, p.model, false]]);
     await expectLayoutSane(page, errs);
   });
 }

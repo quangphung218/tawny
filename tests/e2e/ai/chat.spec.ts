@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { aiChatCalls, fakeCloudDesktop } from './frame';
 import { CHAT_ANSWER, DONE_ID, LLM_READY, SHORT_ID, SHORT_TITLE, chatCalls, fakeServers, openApp, openNote, watchTexts, watched } from './helpers';
 
 // 10.8 Hỏi đáp.
@@ -29,25 +30,30 @@ test('HD-01 mở Hỏi đáp (nút hoặc phím C): khung "Hỏi về cuộc h�
   await expect(page.locator('#chat-input')).toBeFocused();
 });
 
-test('HD-02 gợi ý, kết quả mẫu: hiện câu hỏi và dấu đang trả lời, 1–1,5 giây sau có danh sách việc, ghi "tên model · kết quả mẫu"', async ({ page }) => {
-  // Tắt thẻ Sắp họp (cuộc họp 14:00) để thẻ không che dãy gợi ý
-  await openApp(page, { settings: { privacy: { localOnly: false }, ai: { llm: { provider: 'openai', model: 'gpt-4.1' } }, detect: { calendar: false } } });
+test('HD-02 gợi ý, nhà cung cấp trên mạng (OpenAI): hiện câu hỏi và dấu đang trả lời, câu trả lời thật hiện dần, cuối ghi "OpenAI · tên model"', async ({ page }) => {
+  // Tắt thẻ Sắp họp (cuộc họp 14:00) để thẻ không che dãy gợi ý. Tiến trình chính giả (ai.chat) trả câu trả lời từng mẩu.
+  await fakeCloudDesktop(page, { delay: 60 });
+  await openApp(page, { settings: { privacy: { localOnly: false }, ai: { llm: { provider: 'openai', model: 'gpt-4.1', endpoint: '' }, profiles: { openai: { model: 'gpt-4.1' } }, pstatus: { openai: { ok: true, models: ['gpt-4.1'], at: 0 } } }, detect: { calendar: false } } });
   await openNote(page, DONE_ID);
   await page.locator('.toolbar [data-action="toggle-chat"]').click();
-  const t0 = Date.now();
+  await watchTexts(page, `${log} .bubble-ai`, '__answer');
   await page.locator('[data-action="chat-suggest"][data-value="Có việc gì cần làm?"]').click();
 
   await expect(page.locator(`${log} .bubble-me`)).toHaveText('Có việc gì cần làm?');
   await expect(page.locator('#chat-typing .t-typing')).toBeVisible();
   const answer = page.locator(`${log} .bubble-ai`).last();
-  await expect(answer.locator('.bubble-by')).toHaveText('OpenAI · gpt-4.1 · kết quả mẫu', { timeout: 5_000 });
-  const ms = Date.now() - t0;
-  expect(ms).toBeGreaterThanOrEqual(850);
-  expect(ms).toBeLessThan(2500);
-  await expect(answer).toContainText('Có 3 việc được giao trong cuộc họp:');
-  await expect(answer.locator('li')).toHaveCount(3);
-  await expect(answer.locator('li').first()).toContainText('Review PR xuất file Markdown');
+  await expect(answer.locator('.bubble-by')).toHaveText('OpenAI · gpt-4.1', { timeout: 10_000 });
+  await expect(answer).toContainText(CHAT_ANSWER);
+  await expect(answer).not.toContainText('kết quả mẫu');
   await expect(page.locator('#chat-typing')).toHaveCount(0);
+  // Hiện dần từng mẩu: đầu câu trước, cả câu sau
+  const seen = (await watched(page, '__answer')).filter(t => CHAT_ANSWER.startsWith(t));
+  expect(seen.length).toBeGreaterThanOrEqual(2);
+  expect(seen[0].length).toBeLessThan(CHAT_ANSWER.length);
+  const calls = await aiChatCalls(page);
+  expect(calls).toHaveLength(1);
+  expect(calls[0]).toMatchObject({ provider: 'openai', model: 'gpt-4.1', json: false, last: 'Có việc gì cần làm?' });
+  expect(calls[0].roles[0]).toBe('system');
 });
 
 test('HD-05 Ollama thật: câu trả lời hiện dần từng chữ, cuối ghi "Ollama · tên model"', async ({ page }) => {

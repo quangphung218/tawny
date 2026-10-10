@@ -1,10 +1,11 @@
 import { expect, type Page } from '@playwright/test';
-import { LMSTUDIO, LMSTUDIO_MODELS, OLLAMA, OLLAMA_MODELS, toastWith } from './helpers';
+import { CHAT_ANSWER, LMSTUDIO, LMSTUDIO_MODELS, OLLAMA, OLLAMA_MODELS, summaryOf, toastWith } from './helpers';
 
 /* Dùng chung cho T101 (tests/e2e/ai/save-layout.spec.ts và ảnh trước/sau ở tests/e2e/evidence/t101-save-layout.spec.ts):
    kết nối một nhà cung cấp ở khối Tóm tắt và hỏi đáp của màn Model AI, chọn model rồi Lưu, và đo khung app desktop.
    Nhà cung cấp đám mây: cầu nối desktop giả (window.cuNot), ai.connect gọi đúng API liệt kê model mà electron/cloud-models.ts gọi,
-   page.route trả danh sách giả. Ollama, LM Studio: page.route giả server trên máy. Không gọi mạng thật, không dùng key thật. */
+   page.route trả danh sách giả; ai.chat (tóm tắt, hỏi đáp qua tiến trình chính, electron/cloud-chat.ts) trả chữ giả từng mẩu hoặc
+   loại lỗi, ghi lại request vào window.__aiChat. Ollama, LM Studio: page.route giả server trên máy. Không gọi mạng thật, không dùng key thật. */
 
 type Cloud = { url: string; list: (ids: string[]) => unknown };
 /** API liệt kê model của từng nhà cung cấp đám mây và dạng trả về */
@@ -26,11 +27,20 @@ export const PROVIDERS: Provider[] = [
 ];
 const CORS = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': '*' };
 
+/** Tóm tắt/hỏi đáp giả của tiến trình chính: `fail` thì mọi lần gọi trả loại lỗi đó; không thì trả JSON tóm tắt của model
+    (summaryOf) hay câu trả lời CHAT_ANSWER, gửi từng mẩu cách nhau `delay` ms. */
+export type FakeChat = { fail?: { kind: string; status?: number }; delay?: number };
+/** Request mà app gửi sang ai.chat (window.__aiChat) */
+export type AiChatCall = { id: number; provider: string; model: string; json: boolean; temperature?: number; roles: string[]; last: string; hasKey: boolean };
+export const aiChatCalls = (page: Page) => page.evaluate(() => ((window as any).__aiChat || []) as AiChatCall[]);
+
 /** Cầu nối desktop giả, gọi trước openApp: ai.connect gọi API liệt kê model (page.route bắt), key giữ trong bộ nhớ của trang */
-export async function fakeCloudDesktop(page: Page) {
-  await page.context().addInitScript((urls: Record<string, string>) => {
+export async function fakeCloudDesktop(page: Page, chat: FakeChat = {}) {
+  await page.context().addInitScript(({ urls, chat, summary, answer }: { urls: Record<string, string>; chat: FakeChat; summary: string; answer: string }) => {
     const w = window as any; const keys: Record<string, string> = {};
     const hint = (k: string) => '••••' + k.slice(-4);
+    const calls: AiChatCall[] = []; w.__aiChat = calls;
+    const pause = (ms: number) => new Promise(r => setTimeout(r, ms));
     w.cuNot = {
       platform: 'darwin', whisper: null, askMicrophone: async () => true,
       ai: {
@@ -42,6 +52,16 @@ export async function fakeCloudDesktop(page: Page) {
           if (key) keys[provider] = key;
           return { ok: true, models: list.map((m: any) => String(m.id || m.name).replace(/^models\//, '')).sort(), hint: hint(k), stored: true };
         },
+        async chat(id: number, req: any, onText: (p: string) => void, key?: string) {
+          const msgs = req.messages || [];
+          calls.push({ id, provider: req.provider, model: req.model, json: !!req.json, temperature: req.temperature, roles: msgs.map((m: any) => m.role), last: String(msgs[msgs.length - 1]?.content || ''), hasKey: !!key });
+          if (chat.fail) return { ok: false, ...chat.fail };
+          const sys = String(msgs[0]?.content || '');
+          const text = sys.startsWith('Bạn trả lời câu hỏi') ? answer : summary.split('{model}').join(req.model);
+          for (let i = 0; i < text.length; i += 6) { await pause(chat.delay ?? 50); onText(text.slice(i, i + 6)); }
+          return { ok: true, text };
+        },
+        abortChat() {},
       },
       secrets: {
         available: () => true,
@@ -50,7 +70,7 @@ export async function fakeCloudDesktop(page: Page) {
         delete: (id: string) => { delete keys[id]; },
       },
     };
-  }, Object.fromEntries(Object.entries(CLOUD).map(([k, v]) => [k, v.url])));
+  }, { urls: Object.fromEntries(Object.entries(CLOUD).map(([k, v]) => [k, v.url])), chat, summary: JSON.stringify(summaryOf('{model}')), answer: CHAT_ANSWER });
 }
 
 /** Giả API liệt kê model: nhà cung cấp `p` trả p.models, các nhà cung cấp đám mây khác trả danh sách rỗng */
