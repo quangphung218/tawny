@@ -42,7 +42,7 @@ Chạy: `npm run test:e2e -- tests/e2e/ai/`. Môi trường chung ở `tests/e2e
 | SS-09 | Một bên lỗi | `e2e/ai/compare.spec.ts` | `ollama rm` thật (test trả 404 "model not found" cho model đó) |
 | SS-12 | Chọn bản ở màn So sánh | `e2e/ai/compare.spec.ts` | Bấm Dùng bản này thì hộp So sánh đóng; nhãn Đang dùng kiểm khi mở lại So sánh |
 | HD-01 | Mở Hỏi đáp | `e2e/ai/chat.spec.ts` | Nghe trình đọc màn hình đọc lời chào |
-| HD-02 | Gợi ý, kết quả mẫu | `e2e/ai/chat.spec.ts` | |
+| HD-02 | Gợi ý, nhà cung cấp trên mạng | `e2e/ai/chat.spec.ts` | OpenAI thật (test giả tiến trình chính bằng `window.cuNot.ai.chat`, không gọi mạng) |
 | HD-05 | Ollama thật | `e2e/ai/chat.spec.ts` | Nhìn chữ hiện dần với Ollama thật (test ghi lại từng đoạn chữ dài dần trong bong bóng) |
 | AI-01 | Chọn nhà cung cấp, chưa áp dụng | `e2e/ai/ai-settings.spec.ts` | |
 | AI-03 | Kết nối thành công | `e2e/ai/ai-settings.spec.ts` | Ollama thật chạy với `OLLAMA_ORIGINS="*"` |
