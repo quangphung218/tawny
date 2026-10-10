@@ -239,9 +239,11 @@ Trong ghi chú, bấm **Hỏi về cuộc họp** (hoặc phím C). Khung bên p
 
 **Thư mục.** Bạn tự tạo thư mục ở mục **Thư mục** trên thanh bên. Lúc đầu mục này trống; ghi chú mới không thuộc thư mục nào.
 
-- **Tạo**: bấm **Thư mục mới**, gõ tên (tối đa 30 ký tự, không trùng tên đã có), bấm **Tạo thư mục**.
-- **Đổi tên** hoặc **Xoá**: bấm nút **…** cạnh tên thư mục. Xoá thư mục không xoá ghi chú bên trong, ghi chú chỉ về trạng thái không thư mục; bấm **Hoàn tác** trên thông báo nếu lỡ tay.
-- **Chuyển ghi chú vào thư mục**: trong ghi chú, bấm nút **…** trên thanh công cụ rồi **Chuyển vào thư mục…**, chọn thư mục hoặc **Không thư mục**. Ô chọn ở đầu ghi chú, ngay dưới tiêu đề, cũng đổi được thư mục.
+- **Tạo**: bấm **Thư mục mới**, gõ tên ngay trong ô hiện ra (tối đa 30 ký tự, không trùng tên đã có), nhấn Enter. Esc để bỏ.
+- **Đổi tên**: bấm nút **…** cạnh tên thư mục rồi **Đổi tên**, hoặc nhấp đúp vào tên. Sửa tại chỗ, nhấn Enter để lưu, Esc để bỏ. Tên trống hoặc trùng thì có báo lỗi ngay dưới ô.
+- **Xoá**: bấm **…** rồi **Xoá thư mục**. Thư mục bị xoá ngay, ghi chú bên trong không mất, chỉ về trạng thái không thư mục; bấm **Hoàn tác** trên thông báo nếu lỡ tay.
+- **Chuyển ghi chú vào thư mục**: trong ghi chú, bấm nút **…** trên thanh công cụ, trỏ vào **Chuyển vào thư mục** rồi chọn thư mục hoặc **Không thư mục**. Dòng **Thư mục mới** trong đó tạo thư mục và chuyển ghi chú vào luôn. Ô chọn ở đầu ghi chú, ngay dưới tiêu đề, cũng đổi được thư mục.
+- Menu **…** đóng khi bấm ra ngoài hoặc nhấn Esc; đi bằng mũi tên lên/xuống, mũi tên phải mở menu con, Enter chọn.
 - Bấm tên thư mục ở thanh bên để xem các ghi chú trong đó. Số bên cạnh là số ghi chú.
 
 Dữ liệu mẫu có bốn thư mục riêng (Sản phẩm, Tuyển dụng, Khách hàng, Cá nhân). Khi bạn xoá dữ liệu mẫu, thư mục mẫu không còn ghi chú nào cũng được bỏ; thư mục bạn tự tạo giữ nguyên.
