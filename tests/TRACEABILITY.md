@@ -45,8 +45,8 @@ Chạy: `npm run test:e2e -- tests/e2e/ai/`. Môi trường chung ở `tests/e2e
 | HD-02 | Gợi ý, kết quả mẫu | `e2e/ai/chat.spec.ts` | |
 | HD-05 | Ollama thật | `e2e/ai/chat.spec.ts` | Nhìn chữ hiện dần với Ollama thật (test ghi lại từng đoạn chữ dài dần trong bong bóng) |
 | AI-01 | Chọn nhà cung cấp, chưa áp dụng | `e2e/ai/ai-settings.spec.ts` | |
-| AI-03 | Thử kết nối thành công | `e2e/ai/ai-settings.spec.ts` | Ollama thật chạy với `OLLAMA_ORIGINS="*"` |
-| AI-05 | Thử kết nối lỗi | `e2e/ai/ai-settings.spec.ts` | Ollama chạy thiếu `OLLAMA_ORIGINS` (lỗi CORS thật) |
+| AI-03 | Kết nối thành công | `e2e/ai/ai-settings.spec.ts` | Ollama thật chạy với `OLLAMA_ORIGINS="*"` |
+| AI-05 | Kết nối lỗi | `e2e/ai/ai-settings.spec.ts` | Ollama chạy thiếu `OLLAMA_ORIGINS` (lỗi CORS thật) |
 | AI-06 | Lưu và dùng | `e2e/ai/ai-settings.spec.ts` | LM Studio thật bật Enable CORS |
 | AI-08 | Model trên mạng khi Chỉ trên máy bật | `e2e/ai/ai-settings.spec.ts` | |
 | OB-01 | Lần đầu mở app | `e2e/ai/onboarding.spec.ts` | Hai nhánh: mở lần đầu với dữ liệu trống, và sau Đặt lại dữ liệu demo |

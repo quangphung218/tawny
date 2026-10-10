@@ -252,7 +252,7 @@ flowchart TD
 
 ```mermaid
 flowchart TD
-  A(["Thanh phiên bản › Thử model khác"]) --> B["Danh sách model trên máy<br/>(chỉ hiện khi đã Thử kết nối)"]
+  A(["Thanh phiên bản › Thử model khác"]) --> B["Danh sách model trên máy<br/>(chỉ hiện khi đã Kết nối)"]
   B --> C{"Tích bao nhiêu model?"}
   C -- "1" --> S1["Chạy như tóm tắt một model (enhanceReal)"]
   C -- "2" --> P["Chạy song song (enhancePair)<br/>mỗi bên gọi runSummary, có chia phần riêng"]
@@ -447,7 +447,7 @@ Cột "Ưu tiên" để chọn ca chạy trước:
 - Với các ca tóm tắt thật: chạy Ollama kèm `OLLAMA_ORIGINS="*"`, đã có ít nhất một model.
 - Muốn đặt lại quyền micro: bấm biểu tượng ổ khoá trên thanh địa chỉ › Quyền › Đặt lại.
 - Với các ca tự phát hiện theo lịch: bật Google Calendar trong Cài đặt › Lịch (Onboarding mới không kết nối lịch). Giờ demo cố định 13:45, cuộc họp gần nhất là "Phỏng vấn Frontend – Lan Anh" lúc 14:00.
-- Với các ca chạy 2 model: Ollama có ít nhất 2 model (ví dụ `qwen2.5:7b` và `llama3.1:8b`), đã bấm Thử kết nối trong Model AI.
+- Với các ca chạy 2 model: Ollama có ít nhất 2 model (ví dụ `qwen2.5:7b` và `llama3.1:8b`), đã bấm Kết nối trong Model AI.
 - Với các ca lời thoại dài: dùng ghi chú có lời thoại trên 9.000 ký tự, ví dụ tải lên một file ghi âm khoảng 20 phút rồi tạo lời thoại bằng whisper.cpp.
 
 ### 10.1 Quyền micro
@@ -560,8 +560,8 @@ Cắm hoặc rút micro trong lúc đang ghi đã có ở GA-20 và GA-25.
 
 | ID | Ưu tiên | Nhánh | Chuẩn bị | Bước | Kết quả mong đợi | Đạt |
 |---|---|---|---|---|---|---|
-| SS-01 | P3 | Chưa thử kết nối | Model AI chưa bấm Thử kết nối lần nào | Mở ghi chú đã tóm tắt, xem thanh phiên bản | Không có nút Thử model khác | |
-| SS-02 | P3 | Chưa chọn model | Đã Thử kết nối Ollama | Bấm Thử model khác, chưa tích gì | Nút dưới hộp ghi "Chọn model" và bị vô hiệu | |
+| SS-01 | P3 | Chưa kết nối | Model AI chưa bấm Kết nối lần nào | Mở ghi chú đã tóm tắt, xem thanh phiên bản | Không có nút Thử model khác | |
+| SS-02 | P3 | Chưa chọn model | Đã Kết nối Ollama | Bấm Thử model khác, chưa tích gì | Nút dưới hộp ghi "Chọn model" và bị vô hiệu | |
 | SS-03 | P2 | Chọn 1 model | Như SS-02 | Tích 1 model, bấm nút | Nút ghi "Chạy với model này". Chạy như tóm tắt một model, xong có thêm 1 phiên bản | |
 | SS-04 | P2 | Chọn 2 model | Như SS-02 | Tích 2 model | Nút đổi thành "Chạy 2 model và so sánh" | |
 | SS-05 | P3 | Chọn model thứ 3 | Đã tích 2 model | Tích thêm model thứ 3 | Không tích được, thông báo "Tối đa 2 model một lần. Bỏ chọn một model trước." | |
@@ -594,14 +594,14 @@ Cắm hoặc rút micro trong lúc đang ghi đã có ở GA-20 và GA-25.
 |---|---|---|---|---|---|---|
 | AI-01 | P1 | Chọn nhà cung cấp, chưa áp dụng | Đang dùng Ollama | Ở khối Tóm tắt, bấm thẻ LM Studio | Thẻ LM Studio ghi "Chưa áp dụng", có nút Huỷ. Tóm tắt vẫn chạy bằng Ollama cho tới khi bấm Lưu | |
 | AI-02 | P2 | Huỷ lựa chọn | Như AI-01 | Bấm Huỷ | Về lại Ollama, các ô của Ollama giữ nguyên | |
-| AI-03 | P1 | Thử kết nối thành công | Ollama chạy kèm `OLLAMA_ORIGINS="*"`, đã có model | Bấm Thử kết nối | Thông báo "Đã kết nối Ollama, tìm thấy N model.", nhãn "Đã kết nối · N model", ô Model thành danh sách model thật | |
-| AI-04 | P2 | Máy chưa có model | Ollama chạy nhưng chưa pull model nào | Bấm Thử kết nối | Có hướng dẫn `ollama pull qwen2.5:7b` | |
-| AI-05 | P1 | Thử kết nối lỗi | Tắt Ollama, hoặc chạy Ollama không có `OLLAMA_ORIGINS` | Bấm Thử kết nối | Thông báo "Chưa kết nối được. Xem hướng dẫn ngay dưới ô địa chỉ.", nhãn Lỗi, lý do và cách sửa hiện trong khối | |
+| AI-03 | P1 | Kết nối thành công | Ollama chạy kèm `OLLAMA_ORIGINS="*"`, đã có model | Bấm Kết nối | Thông báo "Đã kết nối Ollama, tìm thấy N model.", nhãn "Đã kết nối · N model", ô Model thành danh sách model thật | |
+| AI-04 | P2 | Máy chưa có model | Ollama chạy nhưng chưa pull model nào | Bấm Kết nối | Có hướng dẫn `ollama pull qwen2.5:7b` | |
+| AI-05 | P1 | Kết nối lỗi | Tắt Ollama, hoặc chạy Ollama không có `OLLAMA_ORIGINS` | Bấm Kết nối | Thông báo "Chưa kết nối được. Xem hướng dẫn ngay dưới ô địa chỉ.", nhãn Lỗi, lý do và cách sửa hiện trong khối | |
 | AI-06 | P1 | Lưu và dùng | Như AI-01, LM Studio đã kết nối | Bấm Lưu | Thông báo "Đang dùng LM Studio.", tóm tắt lần sau ghi LM Studio | |
 | AI-07 | P2 | Nhớ cấu hình theo nhà cung cấp | Đổi địa chỉ LM Studio sang cổng khác, Lưu | Chuyển sang Ollama, Lưu, rồi chọn lại LM Studio | Địa chỉ LM Studio vẫn là cổng đã đổi, không lẫn với Ollama | |
 | AI-08 | P1 | Model trên mạng khi Chỉ trên máy bật | Chỉ trên máy bật | Bấm thẻ OpenAI, chọn Huỷ. Bấm lại, chọn "Tắt và chọn" | Lần 1: không đổi gì, vẫn khoá. Lần 2: công tắc Chỉ trên máy tắt, thẻ OpenAI được chọn | |
 | AI-09 | P2 | Kết nối model trên mạng | Bản desktop, Chỉ trên máy tắt, đã chọn OpenAI, nhập key | Bấm Kết nối | Tiến trình chính gọi API thật của OpenAI. Thành công: báo "Đã kết nối OpenAI, tìm thấy N model.", ô model hiện danh sách model thật, chưa chọn sẵn model nào. Key sai: báo "Key không hợp lệ hoặc đã bị thu hồi.", ô model vẫn khoá | |
-| AI-10 | P2 | Thiếu API key | Như AI-09, ô key trống | Bấm Thử kết nối | Ô key báo lỗi và nhận focus, không gọi kết nối. Nút Hiện key đổi tên đọc thành Ẩn key khi bấm | |
+| AI-10 | P2 | Thiếu API key | Như AI-09, ô key trống | Bấm Kết nối | Ô key báo lỗi và nhận focus, không gọi kết nối. Nút Hiện key đổi tên đọc thành Ẩn key khi bấm | |
 | AI-11 | P2 | whisper.cpp | whisper-server chạy ở 127.0.0.1, cổng 17821 | Khối Chuyển giọng nói chọn whisper.cpp, bấm Kết nối | Không có ô sửa model, thay bằng dòng giải thích model do tham số `-m` quyết định. Kết nối gọi server thật | |
 | AI-12 | P3 | Ngôn ngữ chỉ ở một chỗ | Đang ở Model AI | Bấm Đổi cạnh dòng ngôn ngữ | Mở Cài đặt › Lời thoại. Model AI không có ô chọn ngôn ngữ riêng | |
 | AI-13 | P3 | Nâng cao tự mở khi đã chỉnh | Khối Tóm tắt | Sửa câu lệnh tóm tắt, Lưu, tải lại trang. Sau đó bấm Điền lại câu lệnh gốc rồi Lưu | Sau khi tải lại, khung Nâng cao tự mở và ghi "đã chỉnh". Điền lại hiện thông báo "Đã điền lại câu lệnh gốc. Bấm Lưu để áp dụng." | |
