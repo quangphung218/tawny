@@ -1,17 +1,28 @@
-/* Thư mục do người dùng tự quản (T112), ngoài prototype: hàng thư mục có nút …, nút Thư mục mới, gợi ý khi trống,
-   hộp Chuyển vào thư mục. Chỉ dùng token sẵn có; .folder-item, .option-card, .export-item giữ nguyên từ prototype. */
+/* Thư mục do người dùng tự quản (T112, T113), ngoài prototype: hàng thư mục có nút …, nút Thư mục mới, gợi ý khi trống,
+   ô đổi tên / tạo mới ngay tại chỗ. Chỉ dùng token sẵn có; .folder-item giữ nguyên từ prototype. Menu sổ ở menu.css. */
 .folder-row { display: flex; align-items: center; gap: 2px; }
 .folder-row > .folder-item { flex: 1 1 auto; min-width: 0; }
 .folder-more { flex: none; color: var(--ink-2); }
-.folder-more:hover, .folder-more:focus-visible { color: var(--ink); }
+.folder-more:hover, .folder-more:focus-visible, .folder-more[aria-expanded="true"] { color: var(--ink); }
 .folder-add { color: var(--ink-2); }
 .folder-add:hover, .folder-add:focus-visible { color: var(--ink); }
 .folder-hint { font-size: var(--fs-xs); color: var(--ink-2); padding: 0 var(--s3) var(--s1); margin: 0; }
 .folder-nav .folder-hint { padding-top: var(--s1); }
 
-/* Hộp Chuyển vào thư mục: thẻ chọn ngang như hộp Xuất, ô icon chứa chấm màu của thư mục */
-.folder-pick .pi-icon .dot { width: 14px; height: 14px; border-radius: 50%; border: 1.5px solid var(--outline); }
-.folder-pick.is-selected .pi-icon { background: var(--surface); }
-.folder-pick > .icon { flex: none; }
-.folder-menu-count { margin-bottom: var(--s3); }
-.folder-pick-hint { margin-top: var(--s3); }
+/* Đổi tên hoặc tạo thư mục tại chỗ: ô nhập thế chỗ tên trong hàng, lỗi nhỏ ngay dưới ô */
+.folder-row-edit { flex-direction: column; align-items: stretch; gap: 4px; }
+.folder-edit-box { display: flex; align-items: center; gap: var(--s2); min-height: 44px; padding: 0 var(--s3); }
+.folder-edit-box > .dot { width: 12px; height: 12px; border-radius: 50%; border: 1.5px solid var(--outline); flex: none; }
+.folder-edit-box > .icon { flex: none; color: var(--ink-2); }
+.folder-inline-input {
+  flex: 1 1 auto; min-width: 0; min-height: 40px; padding: 6px 10px; border: var(--bw) solid var(--line-strong); border-radius: var(--r-sm);
+  background: var(--surface); color: var(--ink); font: inherit; font-weight: 600; transition: border-color var(--t-fast), box-shadow var(--t-fast);
+}
+.folder-inline-input::placeholder { color: var(--ink-3); font-weight: 500; }
+.folder-inline-input:focus { outline: none; border-color: var(--focus); box-shadow: 0 0 0 3px var(--focus-ring); }
+.folder-inline-input[aria-invalid="true"] { border-color: var(--danger); box-shadow: 0 0 0 3px var(--danger-soft); }
+.folder-inline-input[aria-invalid="true"]:focus { box-shadow: 0 0 0 3px var(--danger-ring); }
+.folder-inline-error { display: flex; align-items: flex-start; gap: 4px; padding: 0 var(--s3); font-size: var(--fs-xs); font-weight: 700; color: var(--danger); white-space: normal; }
+.folder-inline-error:empty { display: none; }
+.folder-inline-error > .icon { flex: none; margin-top: 3px; }
+.menu-inline .folder-inline-error { padding: 0 2px; }
