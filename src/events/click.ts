@@ -12,7 +12,8 @@ import { rec, replaceState, state, ui } from '../core/state';
 import { toggleTheme } from '../core/theme';
 import { toast } from '../core/toast';
 import { AudioDB } from '../data/audio-db';
-import { noteById, sortedNotes, templateOf, uid, whoName } from '../data/query';
+import { createFolder, deleteFolder, folderCount, folderNameError, moveNote, renameFolder, undeleteFolder } from '../data/folders';
+import { folderOf, noteById, sortedNotes, templateOf, uid, whoName } from '../data/query';
 import { save } from '../data/save';
 import { migrate } from '../data/migrate';
 import { blank, fresh, STORE_KEY } from '../data/store';
@@ -31,7 +32,8 @@ import { recoverSave, recovery } from '../recording/recovery';
 import { reviewModal, reviewSave } from '../recording/review';
 import { go, render, route } from '../router';
 import { aiKeyVisible, aiTest } from '../screens/ai';
-import { clearableSample, clearSample, dropSampleAudio, restoreSample } from '../screens/first-run';
+import { clearableSample, clearSample, clearSampleFolders, dropSampleAudio, restoreFolders, restoreSample, staleSampleFolders } from '../screens/first-run';
+import { folderForm, folderFormError, folderMenu, folderPicker } from '../screens/folders';
 import {
   focusTLine, noteMenu, noteToMarkdown, redoModal, redoPicked, redoRefresh, sendChat, shareModal, templatePicker, transcriptSrt, transcriptTxt,
 } from '../screens/editor';
@@ -146,6 +148,39 @@ export function onClick(e) {
     case 'close-modal': closeModal(); break;
     case 'open-shortcuts': closeDrawer(); shortcutsModal(); break;
     case 'go-folder': ui.notesFolder = btn.dataset.folder; ui.notesFilter = 'all'; closeDrawer(); if (route().name === 'notes') render(); else go('notes'); break;
+    /* Thư mục người dùng tự quản (data/folders.ts, screens/folders.ts). Nút ở thanh bên có thể nằm trong menu kéo: đóng menu rồi mới mở hộp */
+    case 'folder-new': closeDrawer(); folderForm(null, btn.dataset.note || ''); break;
+    case 'folder-menu': closeDrawer(); folderMenu(btn.dataset.folder); break;
+    case 'folder-rename': { const f = folderOf(btn.dataset.folder); if (f) folderForm(f); break; }
+    case 'folder-save': {
+      const f = $('[data-form="folder"]'); if (!f) break;
+      // Không dùng f.name: trùng thuộc tính name của chính <form> (jsdom không ghi đè bằng ô nhập)
+      const name = ($('#folder-name', f) || {}).value || ''; const id = f.dataset.id; const err = folderNameError(name, id);
+      folderFormError(f, err); if (err) return;
+      if (id) { const cur = folderOf(id); if (!cur) break; renameFolder(cur, name); save(); closeModal(); render(); toast(`Đã đổi tên thư mục thành “${esc(cur.name)}”.`); break; }
+      const nf = createFolder(name);
+      // Tạo từ hộp Chuyển vào thư mục: chuyển ghi chú đó vào luôn
+      const target = f.dataset.note ? noteById(f.dataset.note) : null; if (target) moveNote(target, nf.id);
+      save(); closeModal(); render();
+      toast(target ? `Đã tạo thư mục “${esc(nf.name)}” và chuyển ghi chú vào.` : `Đã tạo thư mục “${esc(nf.name)}”.`);
+      const b = $(`[data-action="folder-menu"][data-folder="${nf.id}"]`); if (b && !target) b.focus();
+      break; }
+    case 'folder-delete': {
+      const f = folderOf(btn.dataset.folder); if (!f) break;
+      const count = folderCount(f.id);
+      confirmModal({ title: 'Xoá thư mục?', text: `${count ? `Thư mục “${esc(f.name)}” có ${count} ghi chú. Ghi chú không bị xoá, chỉ không còn nằm trong thư mục nào.` : `Thư mục “${esc(f.name)}” chưa có ghi chú nào.`} Ngay sau khi xoá, bạn vẫn bấm Hoàn tác được.`, okLabel: 'Xoá thư mục', danger: true, onOk() {
+        const removed = deleteFolder(f.id); if (!removed) return;
+        // Đang lọc theo thư mục này thì về danh sách Ghi chú đầy đủ
+        if (ui.notesFolder === f.id) ui.notesFolder = 'all';
+        save(); render();
+        const b = $('[data-action="folder-new"]'); if (b) b.focus();
+        toast(`Đã xoá thư mục “${esc(f.name)}”.${count ? ` ${count} ghi chú về không thư mục.` : ''}`, 'info', 5000, () => { undeleteFolder(removed); save(); render(); const m = $(`[data-action="folder-menu"][data-folder="${f.id}"]`); if (m) m.focus(); });
+      } });
+      // Hộp xoá: focus vào Huỷ (nút đầu của chân hộp) thay vì nút xác nhận
+      { const c = $('#modal-root .modal-foot [data-action="close-modal"]'); if (c) c.focus(); }
+      break; }
+    case 'move-note': folderPicker(noteId); break;
+    case 'note-folder-pick': { const fid = btn.dataset.folder || ''; const f = folderOf(fid); moveNote(n, fid); save(); closeModal(); render(); toast(f ? `Đã chuyển vào thư mục “${esc(f.name)}”.` : 'Đã bỏ ghi chú khỏi thư mục.'); break; }
     case 'notes-filter': ui.notesFilter = btn.dataset.value; render(); break;
     case 'notes-folder': ui.notesFolder = btn.dataset.value; render(); break;
     case 'notes-clear': ui.searchQuery = ''; ui.notesFilter = 'all'; ui.notesFolder = 'all'; render(); break;
@@ -161,18 +196,21 @@ export function onClick(e) {
       // Ghi chú mẫu đang ghi hoặc đang xử lý không bị xoá nên không đếm
       const list = clearableSample(); const count = list.length; if (!count) break;
       const withAudio = list.filter(x => x.audio).length;
-      confirmModal({ title: 'Xoá dữ liệu mẫu?', text: `Cú Nốt sẽ xoá ${count} ghi chú mẫu, kèm bản tóm tắt và việc cần làm của chúng.</p>${withAudio ? `<p>${withAudio} ghi chú mẫu có bản ghi âm của bạn. Bản ghi sẽ bị xoá cùng ghi chú.</p>` : ''}<p>Ghi chú bạn tự tạo vẫn giữ nguyên. Ngay sau khi xoá, bạn vẫn bấm Hoàn tác được.`, okLabel: 'Xoá dữ liệu mẫu', danger: true, onOk() {
-        let removed;
-        try { removed = clearSample(); save(); } catch (e) {
+      // Thư mục mẫu không còn ghi chú nào sau khi xoá cũng được bỏ (screens/first-run.ts)
+      const stale = staleSampleFolders(new Set(list.map(x => x.id)));
+      confirmModal({ title: 'Xoá dữ liệu mẫu?', text: `Cú Nốt sẽ xoá ${count} ghi chú mẫu, kèm bản tóm tắt và việc cần làm của chúng.</p>${withAudio ? `<p>${withAudio} ghi chú mẫu có bản ghi âm của bạn. Bản ghi sẽ bị xoá cùng ghi chú.</p>` : ''}${stale.length ? `<p>Thư mục mẫu không còn ghi chú nào (${stale.map(x => esc(x.folder.name)).join(', ')}) cũng được bỏ.</p>` : ''}<p>Ghi chú và thư mục bạn tự tạo vẫn giữ nguyên. Ngay sau khi xoá, bạn vẫn bấm Hoàn tác được.`, okLabel: 'Xoá dữ liệu mẫu', danger: true, onOk() {
+        let removed, folders;
+        try { removed = clearSample(); folders = clearSampleFolders(); save(); } catch (e) {
           // Xoá dở thì đưa phần đã bỏ về lại; dải vẫn còn nên focus ở lại nút Xoá dữ liệu mẫu
           if (removed) restoreSample(removed);
+          if (folders) restoreFolders(folders);
           render(); toast('Chưa xoá được dữ liệu mẫu. Thử lại sau ít phút.', 'error', 4500);
           const b = $('[data-action="sample-clear"]'); if (b) b.focus();
           return;
         }
         render(); focusHeroRec();
         // File ghi âm chỉ bị xoá khi hết thời gian hoàn tác
-        toast(`Đã xoá ${removed.length} ghi chú mẫu.`, 'success', 4000, () => { restoreSample(removed); save(); render(); const b = $('[data-action="sample-clear"]'); if (b) b.focus(); }, () => dropSampleAudio(removed));
+        toast(`Đã xoá ${removed.length} ghi chú mẫu.`, 'success', 4000, () => { restoreSample(removed); restoreFolders(folders); save(); render(); const b = $('[data-action="sample-clear"]'); if (b) b.focus(); }, () => dropSampleAudio(removed));
       } });
       // Hộp xoá: focus vào Huỷ (nút đầu của chân hộp) thay vì nút xác nhận
       { const c = $('#modal-root .modal-foot [data-action="close-modal"]'); if (c) c.focus(); }

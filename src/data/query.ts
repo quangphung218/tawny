@@ -1,13 +1,14 @@
 import { dayOffsetISO, now, nowHM, nowMinutes, todayISO } from '../core/clock';
 import { rec, state } from '../core/state';
-import { FOLDERS, PEOPLE } from './sample';
+import { PEOPLE } from './sample';
 
 /* ---------- Tra cứu và sắp xếp dữ liệu ---------- */
 /* 'me' là người dùng máy này (whisper gán mọi câu cho 'me'), nên lấy Tên hiển thị trong Cài đặt thay vì tên mẫu.
    'bạn' là tên tạm của ob-finish khi người dùng bỏ trống, không hợp để ghi vào lời thoại hay file xuất. */
 export function myName() { const v = String(state.settings?.name || '').trim(); return !v || v.toLowerCase() === 'bạn' ? 'Tôi' : v; }
 export function personName(id) { if (id === 'me') return myName(); return (PEOPLE[id] && PEOPLE[id].name) || id; }
-export function folderOf(id) { return FOLDERS.find(f => f.id === id); }
+/** Thư mục của người dùng theo id; id rỗng hoặc đã xoá thì undefined (không thư mục). */
+export function folderOf(id) { return (state.folders || []).find(f => f.id === id); }
 export function templateOf(id) { return state.templates.find(t => t.id === id); }
 export function noteById(id) { return state.notes.find(n => n.id === id); }
 export function uid(prefix) { return prefix + '-' + Math.random().toString(36).slice(2, 8); }
@@ -41,5 +42,5 @@ export function noteSearchText(n) {
 /* ---------- Ghi chú trống cho ghi âm mới, file tải lên, bản khôi phục ---------- */
 export function blankNote(title) {
   const tpl = templateOf(state.settings.defaultTemplate);
-  return { id: uid('n'), title, date: todayISO(), start: nowHM(), end: '', calendar: false, attendees: ['me'], folder: 'ca-nhan', tags: [], template: tpl ? tpl.id : 'general', duration: 0, raw: '', transcript: [], enhanced: null };
+  return { id: uid('n'), title, date: todayISO(), start: nowHM(), end: '', calendar: false, attendees: ['me'], folder: '', tags: [], template: tpl ? tpl.id : 'general', duration: 0, raw: '', transcript: [], enhanced: null };
 }

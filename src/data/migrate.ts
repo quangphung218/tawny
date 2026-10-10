@@ -1,12 +1,13 @@
 import { completeAI, defaultDetect, defaultRecCfg, dropUntestedDefaultModel, ensurePrivacy, isCloud } from '../config/defaults';
 import { todayISO } from '../core/clock';
 import { deleteKey, hasKey, keysInKeychain, setKey } from '../platform/secrets';
+import { SAMPLE_FOLDERS } from './sample';
 import type { AppState } from './types';
 
 /* ---------- Phiên bản dữ liệu lưu ở localStorage ----------
    Mỗi migration nâng từ phiên bản `to - 1` lên `to`, chạy tuần tự. Dữ liệu không có schemaVersion là v0
    (prototype). Thêm phiên bản mới: tăng DATA_VERSION và thêm một mục vào cuối MIGRATIONS. */
-export const DATA_VERSION = 3;
+export const DATA_VERSION = 4;
 
 interface Migration { to: number; up(s: any): void }
 
@@ -63,6 +64,19 @@ export const MIGRATIONS: Migration[] = [
       completeAI(a);
       deleteKey(a.profiles, 'google-stt');
       dropUntestedDefaultModel(a, LEGACY_DEFAULT_MODELS);
+    },
+  },
+  {
+    // v3 → v4: thư mục do người dùng tự quản (state.folders) thay cho bốn thư mục cố định của prototype.
+    // Thư mục cố định cũ chỉ được tạo lại khi còn ghi chú đang gắn vào nó (giữ nguyên gán); ghi chú trỏ tới id lạ về không thư mục.
+    to: 4,
+    up(s) {
+      if (!Array.isArray(s.folders)) s.folders = [];
+      const notes = Array.isArray(s.notes) ? s.notes : [];
+      const have = new Set(s.folders.map(f => f.id));
+      const used = new Set(notes.map(n => n.folder).filter(Boolean));
+      for (const f of SAMPLE_FOLDERS) if (used.has(f.id) && !have.has(f.id)) { s.folders.push({ ...f }); have.add(f.id); }
+      for (const n of notes) if (!n.folder || !have.has(n.folder)) n.folder = '';
     },
   },
 ];

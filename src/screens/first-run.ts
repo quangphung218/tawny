@@ -2,9 +2,10 @@ import { aiCfg } from '../config/ai';
 import { announce } from '../core/announce';
 import { esc, icon } from '../core/dom';
 import { rec, state } from '../core/state';
-import { isSampleNote, makeNotes } from '../data/sample';
+import { folders } from '../data/folders';
+import { isSampleNote, makeNotes, SAMPLE_FOLDERS } from '../data/sample';
 import { save } from '../data/save';
-import type { Note } from '../data/types';
+import type { Folder, Note } from '../data/types';
 import { proc } from '../processing';
 import { dropAudio } from '../recording/files';
 import { mascot } from '../shell/widgets';
@@ -44,6 +45,25 @@ export function dropSampleAudio(removed: { index: number; note: Note }[]) {
 export function restoreSample(removed: { index: number; note: Note }[]) {
   const ids = new Set(state.notes.map(n => n.id));
   for (const { index, note } of [...removed].sort((a, b) => a.index - b.index)) if (!ids.has(note.id)) state.notes.splice(Math.min(index, state.notes.length), 0, note);
+}
+/* Thư mục của dữ liệu mẫu đi cùng ghi chú mẫu: xoá mẫu xong, thư mục mẫu không còn ghi chú nào (kể cả ghi chú tự tạo) cũng bỏ,
+   để người dùng thấy mục Thư mục trống và tự tạo. Thư mục người dùng tự tạo không bao giờ bị đụng tới. */
+/** Thư mục mẫu sẽ bị bỏ nếu các ghi chú `going` rời đi (dùng cho câu hỏi xác nhận trước khi xoá). */
+export function staleSampleFolders(going: Set<string> = new Set()): { index: number; folder: Folder }[] {
+  const sample = new Set(SAMPLE_FOLDERS.map(f => f.id));
+  const used = new Set(state.notes.filter(n => !going.has(n.id)).map(n => n.folder));
+  return folders().map((folder, index) => ({ index, folder })).filter(x => sample.has(x.folder.id) && !used.has(x.folder.id));
+}
+/** Bỏ thư mục mẫu không còn ghi chú nào. Trả về bản kèm vị trí cũ để hoàn tác bằng restoreFolders(). */
+export function clearSampleFolders(): { index: number; folder: Folder }[] {
+  const removed = staleSampleFolders();
+  const gone = new Set(removed.map(x => x.folder.id));
+  state.folders = folders().filter(f => !gone.has(f.id));
+  return removed;
+}
+export function restoreFolders(removed: { index: number; folder: Folder }[]) {
+  const list = folders(); const ids = new Set(list.map(f => f.id));
+  for (const { index, folder } of [...removed].sort((a, b) => a.index - b.index)) if (!ids.has(folder.id)) list.splice(Math.min(index, list.length), 0, folder);
 }
 
 /* Bước chỉ xong qua markFirstRun ở đúng chỗ thao tác xong (design/first-run.md mục 4), không suy từ dữ liệu

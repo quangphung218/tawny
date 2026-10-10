@@ -13,7 +13,9 @@ export const PEOPLE: Record<string, Person> = {
   vinatech:{ name: 'Anh Dũng',  short: 'AD', color: '#FAE3D4', role: 'VinaTech' },
 };
 
-export const FOLDERS: Folder[] = [
+/* Bốn thư mục của dữ liệu mẫu (prototype). Dữ liệu thật dùng thư mục người dùng tự tạo (state.folders, data/folders.ts);
+   fresh() chép danh sách này vào state.folders, migration v4 chỉ tạo lại thư mục nào có ghi chú cũ đang dùng. */
+export const SAMPLE_FOLDERS: Folder[] = [
   { id: 'san-pham', name: 'Sản phẩm', color: '#DCCBEE' },
   { id: 'tuyen-dung', name: 'Tuyển dụng', color: '#F9D3BE' },
   { id: 'khach-hang', name: 'Khách hàng', color: '#CFE0F6' },
