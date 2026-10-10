@@ -9,7 +9,9 @@ Bằng chứng cho 4 điều kiện xong của Cú Nốt 0.1 phần "hết phầ
 | `npm run typecheck` | sạch, 0 lỗi | – | – | – |
 | `npm test` | 546 test (43 file) | 0 | 0 | 9,7 s |
 | `npm run test:e2e` | 313 | 0 | 42 | 3,8 phút |
-| `git grep -n -E "ai/sample\|buildEnhanced\|chatAnswer" -- src electron tests` | 1 dòng, là test canh đã xoá (xem dưới) | – | – | – |
+| `npm run test:e2e -- tests/e2e/recording/precheck.spec.ts` | 4 (gồm GA-08) | 0 | 0 | 15,0 s |
+| `grep -rn "ai/sample" src electron` | không có dòng nào | – | – | – |
+| `git grep -n -E "ai/sample\|buildEnhanced\|chatAnswer" -- src electron tests` | 1 dòng, ở `tests/` (test canh, xem dưới) | – | – | – |
 | `ls src/ai/sample.ts tests/unit/tmp-debug.test.ts` | cả hai báo `No such file or directory` | – | – | – |
 
 - `test:e2e` thêm 4 ca so với lần chạy trước (309 → 313), đều ở `tests/e2e/ai/stt-hidden.spec.ts`.
@@ -38,14 +40,33 @@ Bảng ánh xạ ca → test lấy từ [e2e-gap-audit.md](../e2e-gap-audit.md).
 - 114/118 ca có E2E và pass, đạt ngưỡng ≥114.
 - GA-11 đến GA-14 chỉ có test trong `tests/unit/recording.test.ts`, pass ở `npm test`.
 - `main-flow.spec.ts` › Luồng chính (ghi → lời thoại whisper → tóm tắt → tải lại): pass (11,9 s).
+- GA-08 (`tests/e2e/recording/precheck.spec.ts`, thanh mức âm nhảy theo tiếng) có lần hỏng khi chạy cả bộ `npm run test:e2e`, chạy riêng thì qua: `npm run test:e2e -- tests/e2e/recording/precheck.spec.ts` → 4 passed, gồm GA-08 (4,8 s). Trường hợp xấu nhất (GA-08 hỏng khi chạy cả bộ): 113/118 ca CSV, dưới ngưỡng 114.
 
 ## Bằng chứng 4 điều kiện
 
 ### 1. Không còn code trả kết quả mẫu của AI
 
 - `src/ai/sample.ts` và `tests/unit/tmp-debug.test.ts` không tồn tại (`ls` ở trên).
-- `git grep` chỉ ra `tests/unit/prototype-source.test.ts:31`: `const REMOVED = ['buildEnhanced', 'chatAnswer'];`. Đây là danh sách test dùng để kiểm hai hàm này không còn trong `src/`.
-- `grep -rn "sample" src electron`: các import còn lại đều trỏ tới `src/data/sample.ts` (dữ liệu mẫu lúc mở app lần đầu), không có import nào tới `ai/sample`.
+- `grep -rn "ai/sample" src electron`: không có dòng nào.
+- `grep -rn "sample" src electron` ra các dòng tên biến, class CSS, `sampleRate`, chuỗi `'sample'` của chế độ ghi mẫu. Lọc các dòng import:
+
+  ```text
+  $ grep -rn -E "import .*sample" src electron
+  src/main.ts:28:import { PEOPLE } from './data/sample';
+  src/detect/index.ts:10:import { isSampleNote } from '../data/sample';
+  src/shell/widgets.ts:4:import { PEOPLE } from '../data/sample';
+  src/screens/first-run.ts:6:import { isSampleNote, makeNotes, SAMPLE_FOLDERS } from '../data/sample';
+  src/screens/editor.ts:15:import { PEOPLE } from '../data/sample';
+  src/screens/home.ts:6:import { avatars, mascot, noteRow, sampleBadge, statusBadge } from '../shell/widgets';
+  src/screens/home.ts:7:import { firstRunCard, sampleBanner, sampleNotes } from './first-run';
+  src/screens/tasks.ts:5:import { mascot, sampleBadge } from '../shell/widgets';
+  src/data/migrate.ts:4:import { SAMPLE_FOLDERS } from './sample';
+  src/data/query.ts:3:import { PEOPLE } from './sample';
+  src/data/store.ts:2:import { makeNotes, SAMPLE_FOLDERS, TEMPLATES } from './sample';
+  ```
+
+  Mọi import trỏ tới `src/data/sample.ts` (dữ liệu mẫu lúc mở app lần đầu) hoặc hàm hiển thị dữ liệu mẫu; không có import nào tới `src/ai/sample.ts`. `electron/` không có dòng nào.
+- `git grep` trên cả `tests` chỉ ra `tests/unit/prototype-source.test.ts:31`: `const REMOVED = ['buildEnhanced', 'chatAnswer'];`. Đây là test canh, kiểm hai hàm này không còn trong `src/`.
 
 ### 2. OpenAI Whisper, Deepgram không còn trong lựa chọn lời thoại
 
@@ -73,7 +94,7 @@ Trong `tests/unit/cloud-models.test.ts` (35 test, pass):
 
 ### 4. Không làm lùi e2e
 
-`npm run test:e2e`: 313 pass, 0 fail, 42 skip; 114/118 ca CSV pass (bảng trên).
+`npm run test:e2e`: 313 pass, 0 fail, 42 skip; 114/118 ca CSV pass (bảng trên). Khi GA-08 hỏng lúc chạy cả bộ: 113/118 ca CSV; chạy riêng `precheck.spec.ts` thì GA-08 pass.
 
 ## Đoạn dán vào mô tả PR
 
@@ -114,7 +135,7 @@ npm run test:e2e    → 313 passed, 0 failed, 42 skipped (3,8 phút)
 
 ## Còn lại ngoài phạm vi
 
-Ba chỗ vẫn tạo lời thoại mẫu, không thuộc 3 hạng mục của P7:
+Ba chỗ vẫn tạo lời thoại mẫu, không thuộc 3 hạng mục của P7. Bỏ hay giữ ba luồng này là việc tiếp theo, chờ chủ dự án quyết:
 
 | Chỗ | Khi nào xảy ra |
 | --- | --- |
