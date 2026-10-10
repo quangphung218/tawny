@@ -125,6 +125,29 @@ describe('electron/cloud-models: listModels', () => {
     expect(f).toHaveBeenCalledTimes(2);
   });
 
+  it('503 rồi 200: body của phản hồi 503 bị huỷ trước khi gọi lại', async () => {
+    const first = fail(503, 'Service Unavailable');
+    const cancel = vi.spyOn(first.body!, 'cancel');
+    const f = vi.fn<FetchImpl>()
+      .mockResolvedValueOnce(first)
+      .mockImplementationOnce(async () => {
+        expect(cancel).toHaveBeenCalledTimes(1);
+        return ok({ data: [{ id: 'gpt-4o' }] });
+      });
+    expect(await listModels('openai', KEY, f, FAST)).toEqual({ ok: true, models: ['gpt-4o'] });
+    expect(f).toHaveBeenCalledTimes(2);
+    expect(cancel).toHaveBeenCalledTimes(1);
+  });
+
+  it('429 rồi 200: body đã đọc để dò hạn mức, không huỷ thêm', async () => {
+    const first = fail(429, '{"error":"rate limit"}');
+    const cancel = vi.spyOn(first.body!, 'cancel');
+    const f = mock(first, ok({ data: [{ id: 'gpt-4o' }] }));
+    expect(await listModels('openai', KEY, f, FAST)).toEqual({ ok: true, models: ['gpt-4o'] });
+    expect(first.bodyUsed).toBe(true);
+    expect(cancel).not.toHaveBeenCalled();
+  });
+
   it('429 ba lần: báo quota kèm 429, gọi đúng 3 lần', async () => {
     const f = mock(fail(429, `{"error":"rate limit ${KEY}"}`), fail(429), fail(429), ok({ data: [] }));
     const r = await listModels('openai', KEY, f, FAST);
