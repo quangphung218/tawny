@@ -93,12 +93,14 @@ API mà tiến trình chính gọi (`electron/cloud-models.ts`):
 | Nhà cung cấp | API | Model được liệt kê |
 | --- | --- | --- |
 | OpenAI (Tóm tắt) | `GET https://api.openai.com/v1/models` | `gpt-*`, `chatgpt-*`, `o<số>*`, bỏ embedding, tts, ảnh |
-| OpenAI (Chuyển giọng nói) | `GET https://api.openai.com/v1/models` | model có `whisper` hoặc `transcribe` |
+| OpenAI (Chuyển giọng nói)¹ | `GET https://api.openai.com/v1/models` | model có `whisper` hoặc `transcribe` |
 | Anthropic | `GET https://api.anthropic.com/v1/models` (đọc hết các trang) | mọi model |
 | Google | `GET https://generativelanguage.googleapis.com/v1beta/models` (key trong header `x-goog-api-key`, không nằm trong URL) | model hỗ trợ `generateContent` |
-| Deepgram | `GET https://api.deepgram.com/v1/models` | model `stt` có `batch` |
+| Deepgram¹ | `GET https://api.deepgram.com/v1/models` | model `stt` có `batch` |
 
-Mỗi lần gọi hết giờ sau 10 giây.
+¹ Đang ẩn: Model AI không còn cho chọn OpenAI (Whisper), Deepgram làm nguồn lời thoại nên không có nút Kết nối cho hai dòng này.
+
+Mỗi lần gọi hết giờ sau 10 giây. Gặp 429 hoặc 503, Kết nối tự gọi lại, tổng cộng tối đa 3 lần, chờ luỹ thừa có jitter (`Retry-After` nếu máy chủ gửi). 429 do hết hạn mức (`insufficient_quota`…) thì báo ngay; 401, 403 và các lỗi khác không thử lại.
 
 ### Tóm tắt và hỏi đáp qua nhà cung cấp trên mạng
 
