@@ -27,6 +27,7 @@ const lines = (f: string) => { try { return readFileSync(f, 'utf8').split('\n').
 const pids = () => lines(PIDS).map(Number);
 const alive = (pid: number) => { try { process.kill(pid, 0); return true; } catch { return false; } };
 const endpoint = () => page.evaluate(() => (window as any).cuNot.whisper?.endpoint as string | undefined);
+const logPath = () => page.evaluate(() => (window as any).cuNot.whisper?.log as string | undefined);
 /** GET / tới whisper-server qua tiến trình chính, trả mã HTTP hoặc lỗi */
 const ping = (base: string) => page.evaluate(u => new Promise<string>(resolve => {
   (window as any).cuNot.http.fetch(Math.floor(Math.random() * 1e6) + 5000, { url: u + '/', method: 'GET', headers: [] }, () => {}).then((h: any) => resolve(String(h.status)), (e: Error) => resolve('error: ' + e.message));
@@ -79,12 +80,15 @@ test.afterAll(async () => {
   rmSync(tmp, { recursive: true, force: true });
 });
 
-test('khởi động: whisper-server chạy trên 127.0.0.1 với -m model, báo địa chỉ cho renderer, ghi log vào userData/logs', async () => {
+test('khởi động: whisper-server chạy trên 127.0.0.1 với -m model, báo địa chỉ và đường dẫn log cho renderer, ghi log vào userData/logs', async () => {
   const base = await endpoint();
   expect(base).toMatch(/^http:\/\/127\.0\.0\.1:\d+$/);
   await expect.poll(pids).toHaveLength(1);
   await expect.poll(() => ping(base!)).toBe('200');
-  const log = readFileSync(path.join(run.userData, 'logs', 'whisper-server.log'), 'utf8');
+  const logFile = path.join(run.userData, 'logs', 'whisper-server.log');
+  // Hộp lỗi whisper lấy đường dẫn này, đúng userData thật của Electron (không viết cứng tên thư mục)
+  expect(await logPath()).toBe(logFile);
+  const log = readFileSync(logFile, 'utf8');
   expect(log).toContain(`-m ${path.join(tmp, 'ggml-test.bin')} --host 127.0.0.1 --port ${new URL(base!).port}`);
   expect(log).toContain('whisper server listening');
 });

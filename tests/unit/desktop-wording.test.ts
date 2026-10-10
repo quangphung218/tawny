@@ -20,7 +20,9 @@ import { desktopStt } from '../../src/config/platform';
 
 /* Bản desktop (có window.cuNot) không nói tới trình duyệt, index.html hay CORS; bản web giữ nguyên chữ của prototype. */
 const BUNDLED = 'http://127.0.0.1:51234';
-function desktop(whisper: { endpoint: string } | null = { endpoint: BUNDLED }) {
+// Đường dẫn do tiến trình chính báo (app.getPath('userData') theo name trong package.json), hộp lỗi không được viết cứng
+const LOG = '/Users/test/Library/Application Support/hootnote/logs/whisper-server.log';
+function desktop(whisper: { endpoint: string; log?: string } | null = { endpoint: BUNDLED, log: LOG }) {
   (window as any).cuNot = { platform: 'darwin', askMicrophone: async () => true, whisper };
 }
 const WEB_ONLY = /trình duyệt|index\.html|Chrome|CORS/i;
@@ -53,8 +55,15 @@ describe('desktop: chữ ghi âm và whisper.cpp không nhắm tới trình duy�
     expect(h).not.toMatch(WEB_ONLY);
     expect(h).not.toContain(WHISPER_CMD);
     expect(h).toContain('whisper.cpp đi kèm app chưa chạy. Thoát hẳn Cú Nốt (⌘Q) rồi mở lại.');
-    expect(h).toContain('~/Library/Application Support/Cú Nốt/logs/whisper-server.log');
+    expect(h).toContain(`Log ở <code>${LOG}</code>.`);
+    expect(h).not.toContain('Cú Nốt/logs');
     expect(h).toContain(`${BUNDLED}/inference`);
+  });
+  it('whisper.cpp lỗi, tiến trình chính không báo đường dẫn log: không bịa đường dẫn', () => {
+    delete (window as any).cuNot; desktop({ endpoint: BUNDLED });
+    const h = whisperHelpHtml('Không gọi được server.');
+    expect(h).toContain('Thoát hẳn Cú Nốt (⌘Q) rồi mở lại.');
+    expect(h).not.toContain('Log ở');
   });
   it('desktop không đóng gói whisper.cpp: không bảo mở lại app, vẫn không nhắc CORS hay lệnh build', () => {
     delete (window as any).cuNot; desktop(null);

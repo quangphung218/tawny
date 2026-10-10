@@ -7,7 +7,7 @@ import {
 } from 'electron';
 import { connect, keyHint } from './ai-connect.js';
 import { listModels } from './cloud-models.js';
-import { killWhisperNow, startWhisper, stopWhisper, whisperEndpoint, whisperRunning } from './whisper.js';
+import { killWhisperNow, startWhisper, stopWhisper, whisperEndpoint, whisperLogFile, whisperRunning } from './whisper.js';
 
 /* Vỏ desktop của Cú Nốt (docs/spec/quyen-va-chinh-sach.md mục 3, ban-giao-dev.md mục 9) */
 
@@ -239,8 +239,8 @@ function createWindow() {
 
 /* ---------- whisper.cpp đóng gói: chạy trước khi mở cửa sổ để preload có sẵn địa chỉ ---------- */
 function setupWhisper() {
-  // Gọi đồng bộ (sendSync) lúc preload chạy: rỗng nếu app không có whisper.cpp
-  ipcMain.on('cu-not:whisper', e => { e.returnValue = isAppUrl(e.senderFrame?.url || '') && whisperEndpoint() ? { endpoint: whisperEndpoint() } : null; });
+  // Gọi đồng bộ (sendSync) lúc preload chạy: rỗng nếu app không có whisper.cpp. log là đường dẫn thật trong userData.
+  ipcMain.on('cu-not:whisper', e => { e.returnValue = isAppUrl(e.senderFrame?.url || '') && whisperEndpoint() ? { endpoint: whisperEndpoint(), log: whisperLogFile() } : null; });
   // Thoát app thì tắt server, chờ nó thoát hẳn rồi mới thoát tiếp
   let stopped = false;
   app.on('will-quit', e => {

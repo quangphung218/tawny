@@ -10,10 +10,12 @@ export const WEB_WHISPER_ENDPOINT = 'http://127.0.0.1:17821';
 /** Địa chỉ mặc định cũ (cổng hay trùng app khác): dữ liệu đã lưu còn địa chỉ này vẫn coi là chưa tự đổi */
 export const LEGACY_WHISPER_ENDPOINT = 'http://localhost:8080';
 
-type DesktopBridge = CuNotBridge & { whisper?: { endpoint: string } | null };
+type DesktopBridge = CuNotBridge & { whisper?: { endpoint: string; log?: string } | null };
 export function isDesktop() { return !!bridge(); }
 /** Địa chỉ whisper-server do tiến trình chính chạy, rỗng nếu bản desktop không đóng gói whisper.cpp hoặc là bản web */
 export function bundledWhisper() { return ((bridge() as DesktopBridge | undefined)?.whisper?.endpoint || '').replace(/\/+$/, ''); }
+/** Đường dẫn thật của whisper-server.log (tiến trình chính lấy từ app.getPath('userData')), rỗng nếu không có server đóng gói */
+export function bundledWhisperLog() { return (bridge() as DesktopBridge | undefined)?.whisper?.log || ''; }
 
 const trimUrl = (u: string) => (u || '').trim().replace(/\/+$/, '');
 /** Người dùng chưa tự đổi địa chỉ whisper.cpp: để trống, địa chỉ mặc định của bản web (cả địa chỉ cũ), hoặc chính địa chỉ đóng gói */
