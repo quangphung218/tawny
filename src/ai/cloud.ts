@@ -13,6 +13,8 @@ export type CloudConnect =
   | { ok: false; kind: string; error: string };
 
 const nameOf = (pid: string) => ([...STT_PROVIDERS, ...LLM_PROVIDERS].find(p => p.id === pid) || { name: pid }).name;
+// Model nhẹ hơn của từng nhà, gợi ý khi máy chủ quá tải
+const LIGHT_MODEL: Record<string, string> = { gemini: 'bản Flash', openai: 'bản mini', anthropic: 'bản Haiku' };
 
 export function cloudError(pid: string, kind: string, status?: number, model = ''): string {
   const name = nameOf(pid);
@@ -21,6 +23,8 @@ export function cloudError(pid: string, kind: string, status?: number, model = '
     case 'quota': return 'Hết hạn mức hoặc gọi quá nhanh. Thử lại sau.';
     case 'net': return `Không tới được ${name}. Kiểm tra mạng rồi thử lại.`;
     case 'server': return `Máy chủ ${name} đang lỗi${status ? ` (mã ${status})` : ''}.`;
+    // Tiến trình chính đã tự thử lại vài lần (electron/cloud-chat.ts) mà máy chủ vẫn quá tải
+    case 'busy': return `Máy chủ ${name} đang quá tải${status ? ` (mã ${status})` : ''}, đã tự thử lại nhưng chưa được. Đợi vài phút rồi thử lại, hoặc đổi sang model khác${LIGHT_MODEL[pid] ? ` (ví dụ ${LIGHT_MODEL[pid]})` : ''}.`;
     case 'nokey': return `Cần API key của ${name}.`;
     case 'ipc': return `Chưa kết nối được ${name}. Thoát hẳn Cú Nốt (⌘Q) rồi mở lại.`;
     case 'web': return `Kết nối ${name} cần bản desktop Cú Nốt.`;
@@ -52,8 +56,8 @@ let chatSeq = 0;
 const abortError = () => new DOMException('The operation was aborted.', 'AbortError');
 
 /** Gọi model đám mây qua tiến trình chính, trả văn bản đầy đủ. Lỗi ném ra có kind, status, cloud=true và message tiếng Việt;
-    huỷ bằng signal thì ném AbortError như fetch. Không bao giờ trả kết quả mẫu. */
-export async function chatCloud(req: AiChatRequest, { signal, onToken }: { signal?: AbortSignal; onToken?: (piece: string, all: string) => void } = {}): Promise<string> {
+    huỷ bằng signal thì ném AbortError như fetch. Tiến trình chính tự thử lại khi máy chủ quá tải, mỗi lần báo onRetry. Không bao giờ trả kết quả mẫu. */
+export async function chatCloud(req: AiChatRequest, { signal, onToken, onRetry }: { signal?: AbortSignal; onToken?: (piece: string, all: string) => void; onRetry?: (attempt: number, max: number) => void } = {}): Promise<string> {
   const pid = req.provider;
   const fail = (kind: string, status?: number) => Object.assign(new Error(cloudError(pid, kind, status, req.model)), { kind, status, cloud: true });
   const ai = bridge()?.ai;
@@ -67,7 +71,7 @@ export async function chatCloud(req: AiChatRequest, { signal, onToken }: { signa
   signal?.addEventListener('abort', onAbort, { once: true });
   let r: AiChatResult;
   try {
-    r = await ai.chat(id, req, piece => { if (signal?.aborted) return; all += piece; if (onToken) onToken(piece, all); }, key || undefined);
+    r = await ai.chat(id, req, piece => { if (signal?.aborted) return; all += piece; if (onToken) onToken(piece, all); }, key || undefined, onRetry && ((attempt, max) => { if (!signal?.aborted) onRetry(attempt, max); }));
   } catch {
     if (signal?.aborted) throw abortError();
     throw fail('ipc');

@@ -77,6 +77,9 @@ export async function runSummary(n, use, { signal, onProgress = (_t: string) => 
   if (multi) parts.forEach((p, i) => { if (p) onChunk(i, 'done'); });
   const head = `Cuộc họp: ${n.title}\nNgày: ${fmtDate(n.date)}${n.start ? ' ' + n.start : ''}\nNgười dự: ${n.attendees.map(id => whoName(n, id)).join(', ')}\n\nGhi chú tay:\n${n.raw.trim() || '(trống)'}`;
   const sys = `${use.prompt || aiCfg().llm.prompt}\n${TIME_RULE}\nChỉ trả lời bằng một đối tượng JSON hợp lệ theo đúng cấu trúc sau, không thêm chữ nào khác:\n${SUM_SCHEMA}`;
+  // Nhà cung cấp đám mây quá tải: tiến trình chính tự gọi lại, dòng trạng thái của hộp tiến trình báo đang thử lại
+  const pname = (LLM_PROVIDERS.find(x => x.id === use.provider) || { name: use.provider }).name;
+  const onRetry = (attempt: number, max: number) => onProgress(`Máy chủ ${pname} đang bận. Đang thử lại (${attempt}/${max})…`);
   let text = '';
   try {
     let userMsg;
@@ -84,7 +87,7 @@ export async function runSummary(n, use, { signal, onProgress = (_t: string) => 
       for (let i = 0; i < chunks.length; i++) {
         if (parts[i]) continue;
         onChunk(i, 'active'); onProgress(`Đang tóm tắt phần ${i + 1}/${chunks.length}…`);
-        const part = await llmChat({ use, signal, messages: [{ role: 'system', content: 'Tóm tắt phần lời thoại cuộc họp dưới đây bằng tiếng Việt, dạng gạch đầu dòng: ý chính, quyết định, việc cần làm (ai làm, hạn nếu có), câu hỏi còn mở. Mỗi gạch đầu dòng giữ mốc thời gian [mm:ss] của dòng lời thoại tương ứng. Không bịa thông tin.' }, { role: 'user', content: `${head}\n\nLời thoại phần ${i + 1}/${chunks.length}:\n${chunks[i]}` }],
+        const part = await llmChat({ use, signal, onRetry, messages: [{ role: 'system', content: 'Tóm tắt phần lời thoại cuộc họp dưới đây bằng tiếng Việt, dạng gạch đầu dòng: ý chính, quyết định, việc cần làm (ai làm, hạn nếu có), câu hỏi còn mở. Mỗi gạch đầu dòng giữ mốc thời gian [mm:ss] của dòng lời thoại tương ứng. Không bịa thông tin.' }, { role: 'user', content: `${head}\n\nLời thoại phần ${i + 1}/${chunks.length}:\n${chunks[i]}` }],
           onToken: (_, all) => onProgress(`Phần ${i + 1}/${chunks.length}: đã nhận ${all.length} ký tự…`) });
         parts[i] = part.trim(); save(); onChunk(i, 'done');
       }
@@ -100,16 +103,16 @@ export async function runSummary(n, use, { signal, onProgress = (_t: string) => 
         const next: string[] = [];
         for (let g = 0; g < groups.length; g++) {
           onProgress(`Lời thoại rất dài: đang gộp nhóm ${g + 1}/${groups.length}…`);
-          next.push((await llmChat({ use, signal, messages: [{ role: 'system', content: MERGE_GROUP_SYS }, { role: 'user', content: `${head}\n\nTóm tắt từng phần của lời thoại:\n${joinParts(groups[g])}` }] })).trim());
+          next.push((await llmChat({ use, signal, onRetry, messages: [{ role: 'system', content: MERGE_GROUP_SYS }, { role: 'user', content: `${head}\n\nTóm tắt từng phần của lời thoại:\n${joinParts(groups[g])}` }] })).trim());
         }
         merged = next;
       }
       userMsg = `${head}\n\nTóm tắt từng phần của lời thoại:\n${joinParts(merged)}`;
     } else userMsg = meetingContext(n).ctx;
     const messages = [{ role: 'system', content: sys }, { role: 'user', content: userMsg }];
-    text = await llmChat({ use, messages, json: true, signal, onToken: (_, all) => onProgress(`${multi ? 'Đang gộp: ' : ''}đã nhận ${all.length} ký tự…`) });
+    text = await llmChat({ use, messages, json: true, signal, onRetry, onToken: (_, all) => onProgress(`${multi ? 'Đang gộp: ' : ''}đã nhận ${all.length} ký tự…`) });
     let j = parseJSONLoose(text);
-    if (!j) { onProgress('Kết quả chưa đúng định dạng, đang nhờ model viết lại…'); text = await llmChat({ use, messages: [...messages, { role: 'assistant', content: text }, { role: 'user', content: `Viết lại CHỈ bằng JSON hợp lệ theo cấu trúc ${SUM_SCHEMA}` }], json: true, signal }); j = parseJSONLoose(text); }
+    if (!j) { onProgress('Kết quả chưa đúng định dạng, đang nhờ model viết lại…'); text = await llmChat({ use, messages: [...messages, { role: 'assistant', content: text }, { role: 'user', content: `Viết lại CHỈ bằng JSON hợp lệ theo cấu trúc ${SUM_SCHEMA}` }], json: true, signal, onRetry }); j = parseJSONLoose(text); }
     if (!j) throw Object.assign(new Error('json'), { kind: 'json' });
     const e = toEnhanced(j, n);
     if (!e.summary && !e.points.length && !e.actions.length) throw Object.assign(new Error('json'), { kind: 'json' });

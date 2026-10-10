@@ -111,6 +111,7 @@ Renderer gửi `cu-not:ai-chat` (provider, model, messages, json, temperature) s
 | Google | `POST https://generativelanguage.googleapis.com/v1beta/models/<model>:streamGenerateContent?alt=sse` (`x-goog-api-key`) | `systemInstruction`, `contents` với vai `user`/`model`, `generationConfig.temperature`; tóm tắt thêm `responseMimeType: application/json` |
 
 - Model không nhận `temperature` hoặc `response_format` (HTTP 400 nhắc tên tham số): gửi lại một lần không có tham số đó.
+- Máy chủ quá tải hoặc gọi quá nhanh (HTTP 408, 429, 500, 502, 503, 504, 529 của Anthropic), hoặc đứt mạng trước khi nhận chữ nào: tiến trình chính tự gọi lại tối đa 3 lần, chờ khoảng 1, 2, 4 giây (có jitter, mỗi lần không quá 8 giây, tổng không quá 30 giây); máy chủ gửi `Retry-After` thì chờ đúng bấy nhiêu, quá trần thì báo lỗi ngay. Trong lúc chờ, hộp tiến trình ghi "Máy chủ <tên> đang bận. Đang thử lại (n/3)…" (`cu-not:ai-chat-retry`). Không gọi lại khi 429 vì hết hạn mức (OpenAI `insufficient_quota`, Google hạn mức theo ngày), khi 400, 401, 403, 404, khi đã nhận một phần câu trả lời, hay khi người dùng bấm Huỷ.
 - Mỗi request hết giờ sau 120 giây. Bấm Huỷ ở hộp tóm tắt thì tiến trình chính huỷ request (`cu-not:ai-chat-abort`).
 - Giới hạn đầu vào: cùng trần ước lượng 16K token như Ollama (`src/ai/llm.ts`). Lời thoại dài được chia phần, tóm tắt từng phần rồi gộp; Ghi chú tay quá dài thì chặn trước khi gửi, không tốn phí. Nhà cung cấp vẫn trả lỗi quá dài thì báo như bảng dưới.
 - Lỗi về renderer chỉ gồm loại lỗi và mã HTTP, không có key hay body thô.
@@ -122,7 +123,8 @@ Renderer gửi `cu-not:ai-chat` (provider, model, messages, json, temperature) s
 | Mất mạng, hết giờ, stream đứt | Không tới được <tên>. Kiểm tra mạng rồi thử lại. |
 | Model không có (404) | <tên> không có model <model>. Bấm Kết nối lại rồi chọn model khác trong Model AI. |
 | Nội dung quá dài (400, 413) | Nội dung gửi <tên> dài quá giới hạn của model. Rút gọn Ghi chú tay của cuộc họp rồi thử lại. |
-| Máy chủ lỗi (5xx, 400 khác) | Máy chủ <tên> đang lỗi (mã <mã HTTP>). |
+| Máy chủ vẫn quá tải sau khi đã tự gọi lại (500, 502, 503, 504, 529) | Máy chủ <tên> đang quá tải (mã <mã HTTP>), đã tự thử lại nhưng chưa được. Đợi vài phút rồi thử lại, hoặc đổi sang model khác (ví dụ bản Flash / bản mini / bản Haiku). |
+| Máy chủ lỗi (mã khác, 400 khác) | Máy chủ <tên> đang lỗi (mã <mã HTTP>). |
 | Chưa có key | Cần API key của <tên>. |
 | Bản web, hoặc tiến trình chính không nhận lệnh | Kết nối <tên> cần bản desktop Cú Nốt. / Chưa kết nối được <tên>. Thoát hẳn Cú Nốt (⌘Q) rồi mở lại. |
 

@@ -1,10 +1,12 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { cloudChat, parseChatRequest, type ChatRequest } from '../../electron/cloud-chat';
+import { cloudChat, parseChatRequest, RETRY_DEFAULT, retryAfterMs, type ChatOpts, type ChatRequest, type RetryInfo } from '../../electron/cloud-chat';
 import type { FetchImpl } from '../../electron/cloud-models';
 
 /* Tóm tắt và hỏi đáp qua đám mây ở tiến trình chính: fetch luôn là mock, không gọi mạng thật, không dùng key thật. */
 
 const KEY = 'sk-SECRET-key-1234';
+// Thử lại gần như không chờ để test chạy nhanh; số lần giữ như mặc định (3)
+const FAST: ChatOpts = { retry: { baseMs: 1, capMs: 2, totalMs: 1000 } };
 const MESSAGES: ChatRequest['messages'] = [
   { role: 'system', content: 'Bạn là trợ lý ghi chú. Chỉ trả lời bằng JSON.' },
   { role: 'user', content: 'Tóm tắt cuộc họp này.' },
@@ -16,7 +18,7 @@ const sse = (events: unknown[], { crlf = false, done = false } = {}) => {
   const body = events.map(e => `data: ${JSON.stringify(e)}${nl}${nl}`).join('') + (done ? `data: [DONE]${nl}${nl}` : '');
   return new Response(body, { status: 200, headers: { 'Content-Type': 'text/event-stream' } });
 };
-const fail = (status: number, body = '{}') => new Response(body, { status });
+const fail = (status: number, body = '{}', headers: Record<string, string> = {}) => new Response(body, { status, headers });
 const mock = (...responses: Response[]) => {
   const f = vi.fn<FetchImpl>();
   responses.forEach(r => f.mockResolvedValueOnce(r));
@@ -105,20 +107,147 @@ describe('electron/cloud-chat: cloudChat', () => {
     ['401', 'openai', () => fail(401, `{"error":{"message":"Incorrect API key provided: ${KEY}","code":"invalid_api_key"}}`), { ok: false, kind: 'auth', status: 401 }],
     ['403', 'anthropic', () => fail(403, '{"type":"error","error":{"type":"permission_error"}}'), { ok: false, kind: 'auth', status: 403 }],
     ['400 API_KEY_INVALID', 'gemini', () => fail(400, `{"error":{"code":400,"status":"INVALID_ARGUMENT","details":[{"reason":"API_KEY_INVALID"}],"message":"${KEY}"}}`), { ok: false, kind: 'auth', status: 400 }],
-    ['429', 'openai', () => fail(429, '{"error":{"message":"You exceeded your current quota","code":"insufficient_quota"}}'), { ok: false, kind: 'quota', status: 429 }],
-    ['429', 'gemini', () => fail(429, '{"error":{"code":429,"status":"RESOURCE_EXHAUSTED"}}'), { ok: false, kind: 'quota', status: 429 }],
+    ['429 insufficient_quota', 'openai', () => fail(429, '{"error":{"message":"You exceeded your current quota","code":"insufficient_quota"}}'), { ok: false, kind: 'quota', status: 429 }],
+    ['429 hạn mức theo ngày', 'gemini', () => fail(429, '{"error":{"code":429,"status":"RESOURCE_EXHAUSTED","details":[{"violations":[{"quotaId":"GenerateRequestsPerDayPerProjectPerModel-FreeTier"}]}]}}'), { ok: false, kind: 'quota', status: 429 }],
     ['404 model', 'openai', () => fail(404, '{"error":{"message":"The model `m-1` does not exist","code":"model_not_found"}}'), { ok: false, kind: 'model', status: 404 }],
     ['400 context openai', 'openai', () => fail(400, '{"error":{"message":"This model\'s maximum context length is 16385 tokens.","code":"context_length_exceeded"}}'), { ok: false, kind: 'ctx', status: 400 }],
     ['400 context anthropic', 'anthropic', () => fail(400, '{"type":"error","error":{"type":"invalid_request_error","message":"prompt is too long: 210000 tokens > 200000 maximum"}}'), { ok: false, kind: 'ctx', status: 400 }],
     ['400 context gemini', 'gemini', () => fail(400, '{"error":{"code":400,"message":"The input token count (1200000) exceeds the maximum number of tokens allowed (1048576)."}}'), { ok: false, kind: 'ctx', status: 400 }],
     ['400 khác', 'openai', () => fail(400, `{"error":{"message":"Bad request ${KEY}"}}`), { ok: false, kind: 'server', status: 400 }],
-    ['500', 'anthropic', () => fail(500, 'Internal error'), { ok: false, kind: 'server', status: 500 }],
-    ['529 overloaded', 'anthropic', () => fail(529, '{"type":"error","error":{"type":"overloaded_error"}}'), { ok: false, kind: 'server', status: 529 }],
-    ['503', 'gemini', () => fail(503), { ok: false, kind: 'server', status: 503 }],
-  ])('phân loại lỗi HTTP %s (%s)', async (_name, provider, res, expected) => {
-    const r = await cloudChat(req(provider), KEY, mock(res()));
+  ])('lỗi HTTP không thử lại %s (%s): gọi đúng một lần', async (_name, provider, res, expected) => {
+    const f = mock(res());
+    const r = await cloudChat(req(provider), KEY, f, FAST);
     expect(r).toEqual(expected);
+    expect(f).toHaveBeenCalledTimes(1);
     expect(JSON.stringify(r)).not.toContain(KEY);
+  });
+
+  /* ---------- Máy chủ quá tải: thử lại có backoff (tài liệu từng nhà, xem đầu electron/cloud-chat.ts) ---------- */
+  describe('thử lại khi máy chủ quá tải', () => {
+    const many = (mk: () => Response, n: number) => Array.from({ length: n }, mk);
+    const withRetries = (opts: ChatOpts = {}) => { const seen: RetryInfo[] = []; return { seen, opts: { ...FAST, ...opts, onRetry: (i: RetryInfo) => seen.push(i) } }; };
+
+    it.each([
+      ['503', 'gemini', () => fail(503, '{"error":{"code":503,"status":"UNAVAILABLE"}}'), 'busy'],
+      ['529 overloaded', 'anthropic', () => fail(529, '{"type":"error","error":{"type":"overloaded_error"}}'), 'busy'],
+      ['500', 'openai', () => fail(500, 'Internal error'), 'busy'],
+      ['502', 'openai', () => fail(502, 'Bad gateway'), 'busy'],
+      ['504', 'anthropic', () => fail(504, '{"type":"error","error":{"type":"timeout_error"}}'), 'busy'],
+      ['429 gọi quá nhanh', 'openai', () => fail(429, '{"error":{"message":"Rate limit reached","code":"rate_limit_exceeded"}}'), 'quota'],
+      ['429 RESOURCE_EXHAUSTED theo phút', 'gemini', () => fail(429, '{"error":{"code":429,"status":"RESOURCE_EXHAUSTED","message":"GenerateRequestsPerMinutePerProjectPerModel"}}'), 'quota'],
+    ])('%s (%s): thử lại tới hết 3 lượt, lỗi cuối giữ mã HTTP, không có key', async (_name, provider, mk, kind) => {
+      const f = mock(...many(mk, RETRY_DEFAULT.max + 1));
+      const { seen, opts } = withRetries();
+      const r = await cloudChat(req(provider), KEY, f, opts);
+      expect(f).toHaveBeenCalledTimes(RETRY_DEFAULT.max + 1);
+      expect(r).toMatchObject({ ok: false, kind, status: +(_name.match(/\d+/)![0]) });
+      expect(seen.map(s => s.attempt)).toEqual([1, 2, 3]);
+      expect(seen.every(s => s.max === RETRY_DEFAULT.max && s.delayMs >= 0)).toBe(true);
+      expect(JSON.stringify(r)).not.toContain(KEY);
+    });
+
+    it('503 rồi 200: trả kết quả như thường, gửi lại đúng request cũ', async () => {
+      const f = mock(fail(503), fail(503), geminiStream(['{"a":', '1}']));
+      const { seen, opts } = withRetries();
+      const r = await cloudChat(req('gemini', { model: 'gemini-2.5-flash' }), KEY, f, opts);
+      expect(r).toEqual({ ok: true, text: '{"a":1}' });
+      expect(f).toHaveBeenCalledTimes(3);
+      expect(callOf(f, 2).body).toEqual(callOf(f, 0).body);
+      expect(seen.map(s => s.status)).toEqual([503, 503]);
+    });
+
+    it('429 rồi 200 (openai): thử lại rồi thành công', async () => {
+      const f = mock(fail(429, '{"error":{"code":"rate_limit_exceeded"}}'), openaiStream(['ok']));
+      expect(await cloudChat(req('openai'), KEY, f, FAST)).toEqual({ ok: true, text: 'ok' });
+      expect(f).toHaveBeenCalledTimes(2);
+    });
+
+    it('backoff: lần sau chờ lâu hơn lần trước, không quá capMs', async () => {
+      const f = mock(...many(() => fail(503), 4));
+      const { seen, opts } = withRetries({ retry: { baseMs: 10, capMs: 25, totalMs: 10_000 } });
+      await cloudChat(req('openai'), KEY, f, opts);
+      const d = seen.map(s => s.delayMs);
+      // base·2ⁿ với jitter nửa trên: [5..10], [10..20], [12.5..25]
+      expect(d[0]).toBeGreaterThanOrEqual(5); expect(d[0]).toBeLessThanOrEqual(10);
+      expect(d[1]).toBeGreaterThanOrEqual(10); expect(d[1]).toBeLessThanOrEqual(20);
+      expect(d[2]).toBeGreaterThanOrEqual(12); expect(d[2]).toBeLessThanOrEqual(25);
+    });
+
+    it('tôn trọng Retry-After (giây) thay cho backoff', async () => {
+      vi.useFakeTimers();
+      try {
+        const f = mock(fail(503, '', { 'Retry-After': '2' }), openaiStream(['ok']));
+        const { seen, opts } = withRetries({ retry: { baseMs: 1, capMs: 2, totalMs: 10_000 } });
+        const p = cloudChat(req('openai'), KEY, f, opts);
+        await vi.advanceTimersByTimeAsync(1999);
+        expect(f).toHaveBeenCalledTimes(1);
+        await vi.advanceTimersByTimeAsync(1);
+        expect(await p).toEqual({ ok: true, text: 'ok' });
+        expect(seen).toEqual([{ attempt: 1, max: 3, status: 503, delayMs: 2000 }]);
+      } finally { vi.useRealTimers(); }
+    });
+
+    it('retryAfterMs: giây, ngày giờ HTTP, retry-after-ms của OpenAI; không có hay sai dạng thì undefined', () => {
+      const now = Date.parse('Wed, 21 Oct 2026 07:28:00 GMT');
+      expect(retryAfterMs(new Headers({ 'retry-after': '3' }))).toBe(3000);
+      expect(retryAfterMs(new Headers({ 'retry-after': '0.5' }))).toBe(500);
+      expect(retryAfterMs(new Headers({ 'retry-after': 'Wed, 21 Oct 2026 07:28:05 GMT' }), now)).toBe(5000);
+      expect(retryAfterMs(new Headers({ 'retry-after': 'Wed, 21 Oct 2026 07:27:00 GMT' }), now)).toBe(0);
+      expect(retryAfterMs(new Headers({ 'retry-after-ms': '250', 'retry-after': '3' }))).toBe(250);
+      expect(retryAfterMs(new Headers({ 'retry-after': 'soon' }))).toBeUndefined();
+      expect(retryAfterMs(new Headers())).toBeUndefined();
+    });
+
+    it('Retry-After vượt trần tổng thời gian: không thử lại, báo lỗi ngay', async () => {
+      const f = mock(fail(503, '', { 'Retry-After': '120' }), openaiStream(['không tới đây']));
+      const { seen, opts } = withRetries({ retry: { baseMs: 1, capMs: 2, totalMs: 30_000 } });
+      expect(await cloudChat(req('openai'), KEY, f, opts)).toEqual({ ok: false, kind: 'busy', status: 503 });
+      expect(f).toHaveBeenCalledTimes(1);
+      expect(seen).toEqual([]);
+    });
+
+    it('lỗi mạng tạm thời (fetch ném lỗi) cũng thử lại; lần sau được thì trả kết quả', async () => {
+      const f = vi.fn<FetchImpl>().mockRejectedValueOnce(new TypeError('fetch failed')).mockResolvedValueOnce(anthropicStream(['ok']));
+      expect(await cloudChat(req('anthropic'), KEY, f, FAST)).toEqual({ ok: true, text: 'ok' });
+      expect(f).toHaveBeenCalledTimes(2);
+    });
+
+    it('gemini: 503 báo trong body SSE trước khi có chữ nào thì thử lại; đã nhận chữ rồi mới lỗi thì không', async () => {
+      const early = () => sse([{ error: { code: 503, status: 'UNAVAILABLE', message: 'overloaded' } }]);
+      const f = mock(early(), geminiStream(['xong']));
+      expect(await cloudChat(req('gemini'), KEY, f, FAST)).toEqual({ ok: true, text: 'xong' });
+      expect(f).toHaveBeenCalledTimes(2);
+
+      const late = sse([{ candidates: [{ content: { parts: [{ text: 'một nửa' }] } }] }, { error: { code: 503, status: 'UNAVAILABLE' } }]);
+      const g = mock(late, geminiStream(['không tới đây']));
+      const pieces: string[] = [];
+      expect(await cloudChat(req('gemini'), KEY, g, { ...FAST, onText: p => pieces.push(p) })).toEqual({ ok: false, kind: 'busy', status: 503 });
+      expect(g).toHaveBeenCalledTimes(1);
+      expect(pieces).toEqual(['một nửa']);
+    });
+
+    it('stream đứt trước khi có chữ nào: thử lại; đứt sau khi đã có chữ: trả net ngay', async () => {
+      const broken = (first?: string) => new Response(new ReadableStream<Uint8Array>({
+        pull(c) { if (first !== undefined) { c.enqueue(new TextEncoder().encode(`data: {"choices":[{"delta":{"content":"${first}"}}]}\n\n`)); first = undefined; } else c.error(new TypeError('socket hang up')); },
+      }), { status: 200 });
+      const f = mock(broken(), openaiStream(['ok']));
+      expect(await cloudChat(req('openai'), KEY, f, FAST)).toEqual({ ok: true, text: 'ok' });
+      const g = mock(broken('Xin '), openaiStream(['không tới đây']));
+      expect(await cloudChat(req('openai'), KEY, g, FAST)).toEqual({ ok: false, kind: 'net', status: 200 });
+      expect(g).toHaveBeenCalledTimes(1);
+    });
+
+    it('huỷ trong lúc chờ thử lại: dừng ngay, trả net, không gọi thêm', async () => {
+      const ctrl = new AbortController();
+      const f = mock(fail(503), openaiStream(['không tới đây']));
+      const opts: ChatOpts = { signal: ctrl.signal, retry: { baseMs: 5_000, capMs: 5_000, totalMs: 60_000 }, onRetry: () => ctrl.abort() };
+      expect(await cloudChat(req('openai'), KEY, f, opts)).toEqual({ ok: false, kind: 'net' });
+      expect(f).toHaveBeenCalledTimes(1);
+    });
+
+    it('mặc định: 3 lần, bắt đầu 1 giây, mỗi lần không quá 8 giây, tổng không quá 30 giây', () => {
+      expect(RETRY_DEFAULT).toEqual({ max: 3, baseMs: 1000, capMs: 8000, totalMs: 30_000 });
+    });
   });
 
   it('model không nhận temperature (400): gửi lại một lần không có temperature', async () => {
@@ -142,53 +271,60 @@ describe('electron/cloud-chat: cloudChat', () => {
 
   it('400 nhắc temperature lần hai vẫn lỗi: trả server, không lặp vô hạn', async () => {
     const f = mock(fail(400, 'temperature'), fail(400, 'temperature'), fail(400, 'temperature'), fail(400, 'temperature'));
-    const r = await cloudChat(req('openai'), KEY, f);
+    const r = await cloudChat(req('openai'), KEY, f, FAST);
     expect(r.ok).toBe(false);
     expect(f.mock.calls.length).toBeLessThanOrEqual(3);
   });
 
-  it('lỗi mạng: net, không ghi key ra console', async () => {
+  it('lỗi mạng kéo dài: thử lại hết lượt rồi trả net, không ghi key ra console', async () => {
     const spies = (['log', 'warn', 'error', 'info', 'debug'] as const).map(m => vi.spyOn(console, m).mockImplementation(() => {}));
     const f = vi.fn<FetchImpl>().mockRejectedValue(new TypeError(`fetch failed for ${KEY}`));
-    const r = await cloudChat(req('gemini'), KEY, f);
+    const r = await cloudChat(req('gemini'), KEY, f, FAST);
     expect(r).toEqual({ ok: false, kind: 'net' });
+    expect(f).toHaveBeenCalledTimes(RETRY_DEFAULT.max + 1);
     for (const s of spies) expect(s).not.toHaveBeenCalled();
   });
 
-  it('quá thời gian (opts.timeoutMs): huỷ request và trả net', async () => {
+  it('quá thời gian (opts.timeoutMs): huỷ request và trả net, không thử lại', async () => {
     const f = vi.fn<FetchImpl>((_url, init) => new Promise<Response>((_resolve, reject) => {
       init.signal!.addEventListener('abort', () => reject(init.signal!.reason));
     }));
-    const r = await cloudChat(req('openai'), KEY, f, { timeoutMs: 20 });
+    const r = await cloudChat(req('openai'), KEY, f, { ...FAST, timeoutMs: 20 });
     expect(r).toEqual({ ok: false, kind: 'net' });
+    expect(f).toHaveBeenCalledTimes(1);
     expect(f.mock.calls[0][1].signal!.aborted).toBe(true);
   });
 
-  it('huỷ bằng opts.signal: request bị huỷ, trả net', async () => {
+  it('huỷ bằng opts.signal: request bị huỷ, trả net, không thử lại', async () => {
     const ctrl = new AbortController();
     const f = vi.fn<FetchImpl>((_url, init) => new Promise<Response>((_resolve, reject) => {
       init.signal!.addEventListener('abort', () => reject(init.signal!.reason));
       ctrl.abort();
     }));
-    expect(await cloudChat(req('anthropic'), KEY, f, { signal: ctrl.signal })).toEqual({ ok: false, kind: 'net' });
+    expect(await cloudChat(req('anthropic'), KEY, f, { ...FAST, signal: ctrl.signal })).toEqual({ ok: false, kind: 'net' });
+    expect(f).toHaveBeenCalledTimes(1);
   });
 
-  it('stream đứt giữa chừng: net kèm mã 200', async () => {
+  it('stream đứt giữa chừng (đã có chữ): net kèm mã 200', async () => {
     let pulls = 0;
     const body = new ReadableStream<Uint8Array>({
       pull(c) { if (pulls++ === 0) c.enqueue(new TextEncoder().encode('data: {"choices":[{"delta":{"content":"Xin "}}]}\n\n')); else c.error(new TypeError('socket hang up')); },
     });
     const f = mock(new Response(body, { status: 200 }));
     const pieces: string[] = [];
-    expect(await cloudChat(req('openai'), KEY, f, { onText: p => pieces.push(p) })).toEqual({ ok: false, kind: 'net', status: 200 });
+    expect(await cloudChat(req('openai'), KEY, f, { ...FAST, onText: p => pieces.push(p) })).toEqual({ ok: false, kind: 'net', status: 200 });
     expect(pieces).toEqual(['Xin ']);
   });
 
-  it('anthropic báo lỗi trong stream (event error): phân loại theo type', async () => {
-    const f = mock(sse([{ type: 'message_start' }, { type: 'error', error: { type: 'rate_limit_error', message: 'slow down' } }]));
-    expect(await cloudChat(req('anthropic'), KEY, f)).toEqual({ ok: false, kind: 'quota' });
-    const g = mock(sse([{ type: 'error', error: { type: 'overloaded_error' } }]));
-    expect(await cloudChat(req('anthropic'), KEY, g)).toEqual({ ok: false, kind: 'server' });
+  it('anthropic báo lỗi trong stream (event error): phân loại theo type, quá tải thì thử lại rồi báo busy', async () => {
+    const limited = () => sse([{ type: 'message_start' }, { type: 'error', error: { type: 'rate_limit_error', message: 'slow down' } }]);
+    const f = mock(limited(), limited(), limited(), limited());
+    expect(await cloudChat(req('anthropic'), KEY, f, FAST)).toEqual({ ok: false, kind: 'quota', status: 429 });
+    const g = mock(sse([{ type: 'error', error: { type: 'overloaded_error' } }]), anthropicStream(['ok']));
+    expect(await cloudChat(req('anthropic'), KEY, g, FAST)).toEqual({ ok: true, text: 'ok' });
+    const h = mock(sse([{ type: 'error', error: { type: 'authentication_error' } }]));
+    expect(await cloudChat(req('anthropic'), KEY, h, FAST)).toEqual({ ok: false, kind: 'auth' });
+    expect(h).toHaveBeenCalledTimes(1);
   });
 
   it('gemini: mẩu không có text (bị chặn an toàn) bỏ qua, trả chữ rỗng', async () => {

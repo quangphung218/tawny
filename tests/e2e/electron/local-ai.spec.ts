@@ -219,14 +219,20 @@ test('đổi key: phải Kết nối trước khi Lưu; kết nối thất bại
   expectSecretsFileEncrypted();
 });
 
-test('cu-not:ai-chat với OpenAI (key đã lưu): tiến trình chính gọi api.openai.com bằng net.fetch, mất mạng thì trả kind net, không có key trong kết quả', async () => {
+test('cu-not:ai-chat với OpenAI (key đã lưu): tiến trình chính gọi api.openai.com bằng net.fetch, mất mạng thì tự gọi lại 3 lần (báo onRetry) rồi trả kind net, không có key trong kết quả', async () => {
   const before = (await blocked()).length;
-  const r = await page.evaluate(() => (window as any).cuNot.ai.chat(2001, { provider: 'openai', model: 'gpt-4.1', messages: [{ role: 'system', content: 'Tóm tắt.' }, { role: 'user', content: 'Xin chào' }], json: true, temperature: 0.3 }, () => {}));
-  expect(r).toEqual({ ok: false, kind: 'net' });
+  const r = await page.evaluate(async () => {
+    const w = window as any; const retries: [number, number][] = [];
+    const res = await w.cuNot.ai.chat(2001, { provider: 'openai', model: 'gpt-4.1', messages: [{ role: 'system', content: 'Tóm tắt.' }, { role: 'user', content: 'Xin chào' }], json: true, temperature: 0.3 }, () => {}, undefined, (a: number, m: number) => retries.push([a, m]));
+    return { res, retries };
+  });
+  expect(r.res).toEqual({ ok: false, kind: 'net' });
+  // Lỗi mạng được coi là tạm thời: 1 lần gọi + 3 lần gọi lại (electron/cloud-chat.ts RETRY_DEFAULT), mỗi lần gọi lại báo về renderer
+  expect(r.retries).toEqual([[1, 3], [2, 3], [3, 3]]);
   const text = JSON.stringify(r);
   expect(text).not.toContain(OLD);
   expect(text).not.toContain(NEW);
-  expect((await blocked()).slice(before)).toEqual(['api.openai.com']);
+  expect((await blocked()).slice(before)).toEqual(['api.openai.com', 'api.openai.com', 'api.openai.com', 'api.openai.com']);
 });
 
 test('cu-not:ai-chat với Google khi chưa có key: trả kind nokey, không gọi API; request sai dạng trả unsupported', async () => {

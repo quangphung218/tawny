@@ -30,13 +30,14 @@ export function numCtxFor(messages: any[]) {
 }
 
 /* ---------- Gọi model: Ollama, API tương thích OpenAI trên máy, hoặc nhà cung cấp đám mây qua tiến trình chính ---------- */
-export async function llmChat({ messages, json = false, onToken, signal, use }: { messages: any[]; json?: boolean; onToken?: (piece: string, all: string) => void; signal?: AbortSignal; use?: any }) {
+export async function llmChat({ messages, json = false, onToken, onRetry, signal, use }: { messages: any[]; json?: boolean; onToken?: (piece: string, all: string) => void; onRetry?: (attempt: number, max: number) => void; signal?: AbortSignal; use?: any }) {
   const c = use || aiCfg().llm; const base = use ? String(use.endpoint || (LLM_PROVIDERS.find(x => x.id === use.provider) || {} as any).endpoint || '').trim().replace(/\/+$/, '') : llmBase(); const isOllama = c.provider === 'ollama';
   const cloud = isCloud('llm', c.provider);
   // API tương thích OpenAI không có tham số ngữ cảnh theo request: độ dài ngữ cảnh đặt lúc nạp model ở server
   const numCtx = isOllama || cloud ? numCtxFor(messages) : 0;
   if ((isOllama || cloud) && !numCtx) throw Object.assign(new Error('ctx'), { kind: 'ctx', tokens: promptTokens(messages) + REPLY_TOKENS, max: NUM_CTX_MAX });
-  if (cloud) return chatCloud({ provider: c.provider, model: c.model, messages, json, temperature: c.temperature }, { signal, onToken });
+  // Chỉ nhà cung cấp đám mây tự thử lại khi quá tải (ở tiến trình chính); Ollama, LM Studio giữ như cũ
+  if (cloud) return chatCloud({ provider: c.provider, model: c.model, messages, json, temperature: c.temperature }, { signal, onToken, onRetry });
   const body = isOllama ? { model: c.model, messages, stream: true, options: { temperature: c.temperature, num_ctx: numCtx }, ...(json ? { format: 'json' } : {}) }
     : { model: c.model, messages, stream: true, temperature: c.temperature };
   let res;

@@ -11,6 +11,8 @@ ipcRenderer.on('cu-not:http-body', (_e, id: number, ev: HttpBody) => {
 });
 const chatTexts = new Map<number, (piece: string) => void>();
 ipcRenderer.on('cu-not:ai-chat-text', (_e, id: number, piece: string) => { chatTexts.get(id)?.(piece); });
+const chatRetries = new Map<number, (attempt: number, max: number) => void>();
+ipcRenderer.on('cu-not:ai-chat-retry', (_e, id: number, attempt: number, max: number) => { chatRetries.get(id)?.(attempt, max); });
 
 contextBridge.exposeInMainWorld('cuNot', {
   platform: process.platform,
@@ -28,14 +30,15 @@ contextBridge.exposeInMainWorld('cuNot', {
     abort(id: number) { bodies.delete(id); ipcRenderer.send('cu-not:http-abort', id); },
   },
   // Kết nối nhà cung cấp đám mây: tiến trình chính gọi API bằng key (mới hoặc đã lưu), trả danh sách model, không trả key.
-  // Tóm tắt và hỏi đáp qua đám mây cũng gọi ở tiến trình chính; từng mẩu văn bản về qua onText.
+  // Tóm tắt và hỏi đáp qua đám mây cũng gọi ở tiến trình chính; từng mẩu văn bản về qua onText, mỗi lần tự thử lại vì máy chủ quá tải báo qua onRetry.
   ai: {
     connect: (provider: string, key?: string) => ipcRenderer.invoke('cu-not:ai-connect', provider, key),
-    chat(id: number, req: unknown, onText: (piece: string) => void, key?: string) {
+    chat(id: number, req: unknown, onText: (piece: string) => void, key?: string, onRetry?: (attempt: number, max: number) => void) {
       chatTexts.set(id, onText);
-      return ipcRenderer.invoke('cu-not:ai-chat', id, req, key).finally(() => chatTexts.delete(id));
+      if (onRetry) chatRetries.set(id, onRetry);
+      return ipcRenderer.invoke('cu-not:ai-chat', id, req, key).finally(() => { chatTexts.delete(id); chatRetries.delete(id); });
     },
-    abortChat(id: number) { chatTexts.delete(id); ipcRenderer.send('cu-not:ai-chat-abort', id); },
+    abortChat(id: number) { chatTexts.delete(id); chatRetries.delete(id); ipcRenderer.send('cu-not:ai-chat-abort', id); },
   },
   // API key mã hoá bằng safeStorage (Keychain trên macOS). Không có cách đọc key ra renderer; gọi đồng bộ vì màn Model AI cần biết đã có key lúc vẽ.
   secrets: {
