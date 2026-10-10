@@ -1,4 +1,5 @@
-/* File ghi âm lưu trong IndexedDB `cu-not-audio`, store `clips`, khoá là audio.id (bản ghi dở dùng khoá `pending`). */
+/* File ghi âm lưu trong IndexedDB `cu-not-audio`, store `clips`, khoá là audio.id
+   (bản ghi dở lưu từng mẩu dưới khoá `pending-0`, `pending-1`…; bản cũ dùng một khoá `pending`). */
 export const AudioDB = {
   db: null as IDBDatabase | null,
   open(): Promise<IDBDatabase> {
@@ -15,5 +16,7 @@ export const AudioDB = {
   put(id: string, blob: Blob) { return this.tx('readwrite', st => st.put(blob, id)); },
   get(id: string) { return this.tx('readonly', st => st.get(id)); },
   del(id: string) { return this.tx('readwrite', st => st.delete(id)); },
+  /** Xoá mọi khoá bắt đầu bằng `prefix`. */
+  delPrefix(prefix: string) { return this.tx('readwrite', st => st.delete(IDBKeyRange.bound(prefix, prefix + '￿'))); },
   clear() { return this.tx('readwrite', st => st.clear()); },
 };
