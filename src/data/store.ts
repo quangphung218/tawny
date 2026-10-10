@@ -1,5 +1,5 @@
 import { migrate } from './migrate';
-import { makeNotes, TEMPLATES } from './sample';
+import { makeNotes, SAMPLE_FOLDERS, TEMPLATES } from './sample';
 import type { AppState, Settings } from './types';
 
 export const DEFAULT_SETTINGS: Settings = {
@@ -21,6 +21,7 @@ export function load(): AppState {
   try { localStorage.setItem(STORE_KEY, JSON.stringify(s)); } catch (e) { /* bộ nhớ đầy */ }
   return s;
 }
-export function fresh(): AppState { return { ...blank(), notes: makeNotes() }; }
-/** Sau khi xoá toàn bộ dữ liệu: không ghi chú, mẫu có sẵn, cài đặt mặc định (onboarded false nên app hiện lại phần hướng dẫn người mới). */
-export function blank(): AppState { return { notes: [], templates: TEMPLATES.map(t => ({ ...t, sections: [...t.sections] })), settings: { ...DEFAULT_SETTINGS, calendars: { ...DEFAULT_SETTINGS.calendars }, integrations: { ...DEFAULT_SETTINGS.integrations } } }; }
+/** Dữ liệu mẫu như prototype: ghi chú mẫu cùng bốn thư mục của chúng. */
+export function fresh(): AppState { return { ...blank(), notes: makeNotes(), folders: SAMPLE_FOLDERS.map(f => ({ ...f })) }; }
+/** Sau khi xoá toàn bộ dữ liệu: không ghi chú, không thư mục, mẫu có sẵn, cài đặt mặc định (onboarded false nên app hiện lại phần hướng dẫn người mới). */
+export function blank(): AppState { return { notes: [], folders: [], templates: TEMPLATES.map(t => ({ ...t, sections: [...t.sections] })), settings: { ...DEFAULT_SETTINGS, calendars: { ...DEFAULT_SETTINGS.calendars }, integrations: { ...DEFAULT_SETTINGS.integrations } } }; }
