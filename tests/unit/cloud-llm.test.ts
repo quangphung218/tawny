@@ -114,7 +114,8 @@ describe('lỗi khi tóm tắt qua đám mây: câu tiếng Việt rõ ràng, kh
     ['401 key sai', { ok: false, kind: 'auth', status: 401 }, 'Key không hợp lệ hoặc đã bị thu hồi.'],
     ['429 hết hạn mức', { ok: false, kind: 'quota', status: 429 }, 'Hết hạn mức hoặc gọi quá nhanh. Thử lại sau.'],
     ['mất mạng', { ok: false, kind: 'net' }, 'Không tới được OpenAI. Kiểm tra mạng rồi thử lại.'],
-    ['503', { ok: false, kind: 'server', status: 503 }, 'Máy chủ OpenAI đang lỗi (mã 503).'],
+    ['503 còn quá tải sau khi tiến trình chính đã thử lại', { ok: false, kind: 'busy', status: 503 }, 'Máy chủ OpenAI đang quá tải (mã 503), đã tự thử lại nhưng chưa được. Đợi vài phút rồi thử lại, hoặc đổi sang model khác (ví dụ bản mini).'],
+    ['501 lỗi khác của máy chủ', { ok: false, kind: 'server', status: 501 }, 'Máy chủ OpenAI đang lỗi (mã 501).'],
     ['404 model', { ok: false, kind: 'model', status: 404 }, 'OpenAI không có model gpt-4.1. Bấm Kết nối lại rồi chọn model khác trong Model AI.'],
     ['quá dài theo máy chủ', { ok: false, kind: 'ctx', status: 400 }, 'Nội dung gửi OpenAI dài quá giới hạn của model. Rút gọn Ghi chú tay của cuộc họp rồi thử lại.'],
     ['chưa có key', { ok: false, kind: 'nokey' }, 'Cần API key của OpenAI.'],
@@ -132,6 +133,23 @@ describe('lỗi khi tóm tắt qua đám mây: câu tiếng Việt rõ ràng, kh
     const redo = document.querySelector('[data-action="ver-redo-run"]') as HTMLElement;
     expect(redo.textContent).toBe('Thử lại');
     expect(redo.dataset).toMatchObject({ provider: 'openai', model: 'gpt-4.1' });
+  });
+
+  it('máy chủ quá tải, tiến trình chính đang thử lại: dòng trạng thái của hộp tiến trình ghi "Đang thử lại…", xong thì vẫn lưu phiên bản', async () => {
+    const m = mockDesktop(ok(sumJSON('gemini')));
+    m.chat.mockImplementation(async (_id: number, _req: any, onText: (p: string) => void, _key?: string, onRetry?: (a: number, max: number) => void) => {
+      onRetry?.(1, 3); onRetry?.(2, 3);
+      await Promise.resolve();
+      onText(sumJSON('gemini'));
+      return ok(sumJSON('gemini'));
+    });
+    const n = note();
+    const progress: string[] = [];
+    const r = await runSummary(n, using('gemini', 'gemini-2.5-flash'), { onProgress: t => progress.push(t) });
+    expect(progress).toContain('Máy chủ Google đang bận. Đang thử lại (1/3)…');
+    expect(progress).toContain('Máy chủ Google đang bận. Đang thử lại (2/3)…');
+    expect(progress.at(-1)).toMatch(/^đã nhận \d+ ký tự…$/);
+    expect(r.e.summary).toBeTruthy();
   });
 
   it('key sai: ghi pstatus lỗi để màn Model AI biết; vượt ngữ cảnh thì không', async () => {
@@ -273,8 +291,10 @@ describe('chatCloud và cloudError', () => {
     expect(m.chat).not.toHaveBeenCalled();
   });
   it('cloudError: mọi loại lỗi có câu tiếng Việt, loại lạ có câu mặc định', () => {
-    for (const k of ['auth', 'quota', 'net', 'server', 'nokey', 'ipc', 'web', 'ctx', 'model', 'unsupported']) expect(cloudError('gemini', k, 500, 'g')).toMatch(/\S/);
+    for (const k of ['auth', 'quota', 'net', 'server', 'busy', 'nokey', 'ipc', 'web', 'ctx', 'model', 'unsupported']) expect(cloudError('gemini', k, 500, 'g')).toMatch(/\S/);
     expect(cloudError('gemini', 'model', undefined, '')).toBe('Google không có model đã chọn. Bấm Kết nối lại rồi chọn model khác trong Model AI.');
+    expect(cloudError('gemini', 'busy', 503)).toBe('Máy chủ Google đang quá tải (mã 503), đã tự thử lại nhưng chưa được. Đợi vài phút rồi thử lại, hoặc đổi sang model khác (ví dụ bản Flash).');
+    expect(cloudError('anthropic', 'busy', 529)).toContain('(ví dụ bản Haiku)');
     expect(cloudError('gemini', 'unsupported')).toBe('Bản này chưa kết nối được Google.');
   });
 });
