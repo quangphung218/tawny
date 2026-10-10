@@ -46,6 +46,7 @@ async function pickPort(file: string) {
 
 let child: ChildProcess | null = null;
 let endpoint = '';
+let logFile = '';
 let quitting = false;
 let restarts = 0;
 let log: WriteStream | null = null;
@@ -73,7 +74,8 @@ export async function startWhisper(): Promise<string> {
   const userData = app.getPath('userData');
   const logs = path.join(userData, 'logs');
   mkdirSync(logs, { recursive: true });
-  log = createWriteStream(path.join(logs, 'whisper-server.log'), { flags: 'a' });
+  logFile = path.join(logs, 'whisper-server.log');
+  log = createWriteStream(logFile, { flags: 'a' });
   const port = await pickPort(path.join(userData, 'whisper.json'));
   // Mọi cổng đều bận: choosePort đã ghi lý do vào whisper-server.log
   if (!port) return '';
@@ -83,6 +85,8 @@ export async function startWhisper(): Promise<string> {
 }
 
 export function whisperEndpoint() { return endpoint; }
+/** Đường dẫn thật của whisper-server.log (trong userData), để hộp lỗi whisper chỉ đúng chỗ. */
+export function whisperLogFile() { return logFile; }
 export function whisperRunning() { return !!child && child.exitCode === null && child.signalCode === null; }
 
 /** Tắt server khi thoát app: SIGTERM, quá hạn thì SIGKILL. */

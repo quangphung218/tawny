@@ -1,5 +1,5 @@
 import { aiCfg, STT_PROVIDERS } from '../config/ai';
-import { bundledWhisper, isDesktop, whisperEndpoint } from '../config/platform';
+import { bundledWhisper, bundledWhisperLog, isDesktop, whisperEndpoint } from '../config/platform';
 import { recCfg } from '../config/recording';
 import { $, esc, icon } from '../core/dom';
 import { fmtTimer } from '../core/format';
@@ -61,11 +61,12 @@ export async function whisperPing(url) {
 }
 // Desktop gọi whisper.cpp qua tiến trình chính nên không vướng CORS; server đóng gói tự chạy cùng app (electron/whisper.ts)
 const usesBundled = () => !!bundledWhisper() && whisperURL() === bundledWhisper();
-const WHISPER_LOG = '~/Library/Application Support/Cú Nốt/logs/whisper-server.log';
 export function whisperHelpHtml(reason) {
   if (isDesktop()) {
+    // Đường dẫn log do tiến trình chính báo (userData thật của Electron), không viết cứng
+    const logFile = bundledWhisperLog();
     const run = usesBundled()
-      ? `<li><strong>Mở lại Cú Nốt</strong><span>whisper.cpp đi kèm app chưa chạy. Thoát hẳn Cú Nốt (⌘Q) rồi mở lại. Log ở <code>${esc(WHISPER_LOG)}</code>.</span></li>`
+      ? `<li><strong>Mở lại Cú Nốt</strong><span>whisper.cpp đi kèm app chưa chạy. Thoát hẳn Cú Nốt (⌘Q) rồi mở lại.${logFile ? ` Log ở <code>${esc(logFile)}</code>.` : ''}</span></li>`
       : `<li><strong>Kiểm tra whisper.cpp server bạn tự chạy</strong><span>Server phải đang mở trên máy này. ${PORT_BUSY}</span></li>`;
     return `<div class="od-stack" style="--od-gap:12px"><p>${reason}</p>
     <ol class="w-help">
