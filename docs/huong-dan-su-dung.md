@@ -342,3 +342,5 @@ Kết nối lịch và phát hiện app họp (Zoom, Meet, Teams) trong bản n�
 **Tóm tắt hoặc hỏi đáp qua Gemini, OpenAI hay Anthropic báo "Key không hợp lệ", "Hết hạn mức" hay "Không tới được …".** Vào Model AI: dán key đúng rồi bấm **Kết nối lại**; hết hạn mức thì nạp thêm hoặc đợi; mất mạng thì kiểm tra mạng rồi bấm **Thử lại**. Bản tóm tắt cũ vẫn giữ nguyên.
 
 **Tóm tắt qua dịch vụ mây báo "Nội dung gửi … dài quá giới hạn của model".** Rút gọn Ghi chú tay của cuộc họp rồi tóm tắt lại. Lời thoại dài không gây lỗi này vì đã được chia phần.
+
+**Tóm tắt qua dịch vụ mây báo "Máy chủ … đang quá tải".** App đã tự gọi lại vài lần (hộp tiến trình ghi "Đang thử lại…") mà máy chủ vẫn bận. Đợi vài phút rồi bấm **Thử lại**, hoặc vào Model AI chọn model nhẹ hơn (ví dụ bản Flash của Gemini).

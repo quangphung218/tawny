@@ -172,6 +172,7 @@ Spec tự bỏ qua, chỉ chạy khi có điều kiện:
 | `tests/e2e/evidence/p5-model-ai.spec.ts` | `P5_SHOT=before` hoặc `P5_SHOT=after` |
 | `tests/e2e/evidence/t96-interactive-states.spec.ts` | `T96_SHOT=before` hoặc `T96_SHOT=after` |
 | `tests/e2e/evidence/t101-save-layout.spec.ts` | `T101_SHOT=before` hoặc `T101_SHOT=after` |
+| `tests/e2e/evidence/t111-compare-modal.spec.ts` | `T111_SHOT=before` hoặc `T111_SHOT=after` |
 
 Ví dụ kiểm lời thoại thật với whisper của `whisper:dev`:
 

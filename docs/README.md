@@ -39,5 +39,6 @@ Ghi lại kết quả của từng việc tại thời điểm làm. Không cậ
 | [p5-evidence/README.md](p5-evidence/README.md) | P5 | Ảnh trước, sau của màn Model AI (bỏ model mặc định) |
 | [t96-evidence/README.md](t96-evidence/README.md) | T96 | Ảnh trước, sau của trạng thái focus và viền (`src/styles/states.css`) |
 | [t101-evidence/README.md](t101-evidence/README.md) | T101 | Ảnh trước, sau của lỗi vỡ khung app sau khi Lưu model |
+| [t111-evidence/README.md](t111-evidence/README.md) | T111 | Ảnh trước, sau của hộp So sánh hai bản tóm tắt bị tràn cột khi tên model dài |
 
 Truy vết ca kiểm thử với test nằm ngoài `docs/`: `tests/TRACEABILITY.md` và `tests/KNOWN_ISSUES.md`.
