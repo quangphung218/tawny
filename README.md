@@ -234,7 +234,7 @@ Hai lệnh dùng `appId` trong `electron-builder.yml`. Chưa kiểm trên máy r
 | Cổng whisper lần trước | `~/Library/Application Support/hootnote/whisper.json` |
 | API key đã mã hoá | `~/Library/Application Support/hootnote/secrets.json` |
 
-Ghi chú, lời thoại (localStorage) và file ghi âm (IndexedDB) nằm trong thư mục này nhưng tách theo origin: bản đóng gói dùng `app://cu-not`, bản dev dùng địa chỉ Vite, nên hai bản không thấy dữ liệu của nhau. Đường dẫn trên suy từ code, chưa kiểm trên máy. Hộp lỗi whisper trong app hiện ghi `~/Library/Application Support/Cú Nốt/logs/whisper-server.log`, không khớp với đường dẫn này.
+Ghi chú, lời thoại (localStorage) và file ghi âm (IndexedDB) nằm trong thư mục này nhưng tách theo origin: bản đóng gói dùng `app://cu-not`, bản dev dùng địa chỉ Vite, nên hai bản không thấy dữ liệu của nhau. Hộp lỗi whisper trong app ghi đúng đường dẫn log của máy đang chạy.
 
 **Lời thoại không chạy khi `npm run electron:dev`.** Dòng đầu in `whisper.cpp: không có…` thì chạy `npm run whisper:dev`. Máy có `whisper-server` của Homebrew thì `whisper:dev` dùng bản đó, nhưng `dist:mac` không đóng gói bản Homebrew; khi đó chạy `bash scripts/fetch-whisper.sh`.
 
