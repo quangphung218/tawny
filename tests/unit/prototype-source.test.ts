@@ -27,6 +27,8 @@ const EXTRACTED = [
 ];
 // Hàm của prototype đã được thay bằng hàm khác khi tách (ghi trong docs/NOTES-refactor.md).
 const REPLACED = ['fetchJSON'];
+// Hàm trả kết quả mẫu của prototype, app thật không dùng nên đã xoá.
+const REMOVED = ['buildEnhanced', 'chatAnswer'];
 const SCREENS = ['home', 'notes', 'editor', 'tasks', 'recordings', 'templates', 'settings', 'ai', 'onboarding'];
 function tsFiles(dir: string): string[] {
   return readdirSync(dir).flatMap(f => { const p = join(dir, f); return statSync(p).isDirectory() ? tsFiles(p) : p.endsWith('.ts') ? [p] : []; });
@@ -61,10 +63,13 @@ describe('nguồn tách từ prototype', () => {
       expect(script, `prototype có ${name}`).toMatch(new RegExp(`^(async function|function|const|let) ${name}(?![\\w$])`, 'm'));
     }
     const src = tsFiles('src').map(read).join('\n');
-    const names = [...script.matchAll(/^(?:async )?function ([\w$]+)/gm)].map(m => m[1]).filter(name => !REPLACED.includes(name));
+    const names = [...script.matchAll(/^(?:async )?function ([\w$]+)/gm)].map(m => m[1]).filter(name => !REPLACED.includes(name) && !REMOVED.includes(name));
     for (const name of names) {
       const decls = src.match(new RegExp(`^(export )?(async )?function ${name.replace(/\$/g, '\\$')}(?![\\w$])`, 'gm')) || [];
       expect(decls.length, `src khai báo ${name}`).toBe(1);
+    }
+    for (const name of REMOVED) {
+      expect(src, `src không còn ${name}`).not.toMatch(new RegExp(`(?<![\\w$])${name}(?![\\w$])`));
     }
   });
 
