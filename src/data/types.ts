@@ -2,6 +2,7 @@
    trường, nên phần lớn trường để tuỳ chọn; các nhóm cấu hình được tạo dần qua recCfg, privCfg, aiCfg, detectCfg. */
 
 export interface Person { name: string; short: string; color: string; role: string }
+/** Thư mục do người dùng tự tạo (data/folders.ts). Dữ liệu mẫu có bốn thư mục riêng của nó (SAMPLE_FOLDERS). */
 export interface Folder { id: string; name: string; color: string }
 export interface Template { id: string; name: string; desc: string; sections: string[]; builtin?: boolean }
 
@@ -15,6 +16,7 @@ export interface Enhanced { summary: string; points: string[]; decisions: string
 
 export interface Note {
   id: string; title: string; date: string; start: string; end: string; calendar: boolean;
+  /** folder: id trong state.folders; rỗng là không thư mục */
   attendees: string[]; folder: string; tags: string[]; template: string;
   raw: string;
   transcript: TranscriptLine[];
@@ -69,4 +71,4 @@ export interface Settings {
 }
 
 /** Nội dung lưu ở localStorage khoá `hat-ghi-chu-proto-v1`. schemaVersion: xem DATA_VERSION trong data/migrate.ts, thiếu là v0. */
-export interface AppState { notes: Note[]; templates: Template[]; settings: Settings; schemaVersion?: number }
+export interface AppState { notes: Note[]; folders: Folder[]; templates: Template[]; settings: Settings; schemaVersion?: number }

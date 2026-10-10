@@ -8,6 +8,7 @@ import { morph } from '../core/morph';
 import { rec, state, ui } from '../core/state';
 import { applyTheme } from '../core/theme';
 import { toast } from '../core/toast';
+import { moveNote } from '../data/folders';
 import { noteById, openActions } from '../data/query';
 import { save } from '../data/save';
 import { pal, paletteItems, renderPaletteList } from '../overlays/palette';
@@ -31,7 +32,8 @@ export function onToggle(e) {
 
 export function onChange(e) {
   const el = e.target; const a = el.dataset.action; const noteId = el.dataset.note; const n = noteId ? noteById(noteId) : null;
-  if (el.dataset.bind === 'folder') { n.folder = el.value; save(); renderSidebar(); return; }
+  // Ô chọn thư mục ở đầu ghi chú: vẽ lại cả màn để dòng tên thư mục và số đếm ở thanh bên cập nhật ngay (ô chọn giữ node nên giữ focus)
+  if (el.dataset.bind === 'folder') { moveNote(n, el.value); save(); render(); return; }
   switch (a) {
     case 'toggle-action': { const act = n.enhanced.actions[+el.dataset.index]; act.done = el.checked; save(); (el.closest('.task-row') || el.closest('.action-row, .check')).classList.toggle('is-done', el.checked); if (route().name === 'home') { const badge = $('#todo-count'); if (badge) badge.textContent = openActions().length + ' mở'; } if (route().name === 'tasks' && ui.tasksStatus !== 'all') setTimeout(render, 450); renderSidebar(); toast(el.checked ? 'Đã đánh dấu xong.' : 'Đã mở lại việc.', 'info', 1500); break; }
     case 'set-owner': n.enhanced.actions[+el.dataset.index].owner = el.value; save(); break;
@@ -74,5 +76,6 @@ export function onSubmit(e) {
     case 'chat': { const q = f.q.value; f.q.value = ''; sendChat(f.dataset.note, q); break; }
     case 'template': { const btn = $('[data-action="tpl-save"]'); if (btn) btn.click(); break; }
     case 'tag': { const btn = $('[data-action="tag-save"]'); if (btn) btn.click(); break; }
+    case 'folder': { const btn = $('[data-action="folder-save"]'); if (btn) btn.click(); break; }
   }
 }

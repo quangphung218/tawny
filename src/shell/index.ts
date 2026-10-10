@@ -5,9 +5,9 @@ import { morph } from '../core/morph';
 import { rec, state, ui } from '../core/state';
 import { resolvedTheme } from '../core/theme';
 import { noteById, openActions } from '../data/query';
-import { FOLDERS } from '../data/sample';
 import { proc } from '../processing';
 import { route } from '../router';
+import { folderSectionHtml } from '../screens/folders';
 import { avatar, mountMascots } from './widgets';
 
 /* =====================================================================
@@ -35,10 +35,7 @@ export function sidebarHtml() {
       <a class="nav-item" href="#/ai" ${cur('ai')}>${icon('sparkles')}<span>Model AI</span></a>
       <a class="nav-item" href="#/settings" ${cur('settings')}>${icon('settings')}<span>Cài đặt</span></a>
     </nav>
-    <div class="side-section">
-      <span class="side-label">Thư mục</span>
-      ${FOLDERS.map(f => `<button class="folder-item ${ui.notesFolder === f.id && r.name === 'notes' ? 'is-active' : ''}" data-action="go-folder" data-folder="${f.id}"><span class="dot" style="background:${f.color}"></span><span class="od-fill od-truncate">${esc(f.name)}</span><span class="small muted">${state.notes.filter(n => n.folder === f.id).length}</span></button>`).join('')}
-    </div>
+    ${folderSectionHtml(r.name === 'notes')}
     <div class="side-foot">
       <div class="od-row" style="--od-gap:8px">
         <button class="btn btn-sm od-fill theme-toggle" data-action="toggle-theme" aria-label="${dark ? 'Chuyển sang giao diện sáng' : 'Chuyển sang giao diện tối'}">${icon(dark ? 'sun' : 'moon', 'icon icon-sm')}<span>${dark ? 'Giao diện sáng' : 'Giao diện tối'}</span></button>

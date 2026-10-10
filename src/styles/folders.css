@@ -1,0 +1,17 @@
+/* Thư mục do người dùng tự quản (T112), ngoài prototype: hàng thư mục có nút …, nút Thư mục mới, gợi ý khi trống,
+   hộp Chuyển vào thư mục. Chỉ dùng token sẵn có; .folder-item, .option-card, .export-item giữ nguyên từ prototype. */
+.folder-row { display: flex; align-items: center; gap: 2px; }
+.folder-row > .folder-item { flex: 1 1 auto; min-width: 0; }
+.folder-more { flex: none; color: var(--ink-2); }
+.folder-more:hover, .folder-more:focus-visible { color: var(--ink); }
+.folder-add { color: var(--ink-2); }
+.folder-add:hover, .folder-add:focus-visible { color: var(--ink); }
+.folder-hint { font-size: var(--fs-xs); color: var(--ink-2); padding: 0 var(--s3) var(--s1); margin: 0; }
+.folder-nav .folder-hint { padding-top: var(--s1); }
+
+/* Hộp Chuyển vào thư mục: thẻ chọn ngang như hộp Xuất, ô icon chứa chấm màu của thư mục */
+.folder-pick .pi-icon .dot { width: 14px; height: 14px; border-radius: 50%; border: 1.5px solid var(--outline); }
+.folder-pick.is-selected .pi-icon { background: var(--surface); }
+.folder-pick > .icon { flex: none; }
+.folder-menu-count { margin-bottom: var(--s3); }
+.folder-pick-hint { margin-top: var(--s3); }
