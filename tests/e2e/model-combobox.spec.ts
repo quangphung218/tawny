@@ -4,16 +4,16 @@ import { openApp, settingsOf } from './ai/helpers';
 // Ô "Chọn model" ở màn Model AI: <select class="input"> được src/core/select.ts đổi thành combobox tự vẽ.
 // Chỉ mở khi đã kết nối và có danh sách model thật (pstatus); option đầu "Chọn model…" rỗng, không tự chọn model nào.
 // Bản web không gọi được API đám mây, nên trạng thái "đã kết nối" được nạp sẵn như sau một lần Kết nối ở bản desktop.
+// Lời thoại chỉ có Trình duyệt và whisper.cpp (không có ô chọn model), nên chỉ slot Tóm tắt có combobox.
 
-const STT_MODELS = ['gpt-4o-transcribe', 'gpt-4o-mini-transcribe', 'whisper-1'];
 const LLM_MODELS = ['gpt-4.1', 'gpt-4o-mini'];
 // Tắt thẻ Sắp họp để thẻ không che phần dưới màn
 const CLOUD = {
   privacy: { localOnly: false }, detect: { calendar: false },
   ai: {
-    stt: { provider: 'openai-stt' }, llm: { provider: 'openai' },
-    profiles: { 'openai-stt': { key: 'sk-test-stt-1111' }, openai: { key: 'sk-test-llm-2222' } },
-    pstatus: { 'openai-stt': { ok: true, models: STT_MODELS }, openai: { ok: true, models: LLM_MODELS } },
+    llm: { provider: 'openai' },
+    profiles: { openai: { key: 'sk-test-llm-2222' } },
+    pstatus: { openai: { ok: true, models: LLM_MODELS } },
   },
 };
 const slot = (page: Page, s: 'stt' | 'llm') => page.locator(`section.ai-slot[aria-labelledby="ai-${s}-title"]`);
@@ -22,11 +22,12 @@ const native = (page: Page, id: string) => page.locator(`select#${id}`);
 const pop = (page: Page) => page.locator('.sel-pop[role="listbox"]');
 const activeText = (b: Locator) => b.evaluate(el => document.getElementById(el.getAttribute('aria-activedescendant') || '')?.textContent || '');
 
-test('chuột, cả hai slot: mở danh sách tự vẽ, option đầu Chọn model…, bấm mục để chọn, Lưu rồi tải lại vẫn đúng', async ({ page }) => {
+test('chuột: mở danh sách tự vẽ, option đầu Chọn model…, bấm mục để chọn, Lưu rồi tải lại vẫn đúng', async ({ page }) => {
   await openApp(page, { settings: CLOUD });
   await page.goto('/#/ai');
+  await expect(box(page, 'ai-stt-model')).toHaveCount(0);
 
-  for (const [s, models, pick] of [['stt', STT_MODELS, 'whisper-1'], ['llm', LLM_MODELS, 'gpt-4o-mini']] as const) {
+  for (const [s, models, pick] of [['llm', LLM_MODELS, 'gpt-4o-mini']] as const) {
     const id = `ai-${s}-model`; const b = box(page, id);
     await expect(b).toHaveAttribute('role', 'combobox');
     await expect(b).toContainText('Chọn model…');
@@ -50,7 +51,6 @@ test('chuột, cả hai slot: mở danh sách tự vẽ, option đầu Chọn mo
   }
 
   await page.reload();
-  await expect(native(page, 'ai-stt-model')).toHaveValue('whisper-1');
   await expect(native(page, 'ai-llm-model')).toHaveValue('gpt-4o-mini');
 });
 
@@ -116,7 +116,7 @@ test('Model cho Hỏi đáp cùng quy tắc; mũi tên căn giữa (≤ 1px), s�
   for (const theme of ['light', 'dark'] as const) {
     await page.emulateMedia({ colorScheme: theme });
     await page.goto('/#/ai');
-    for (const id of ['ai-stt-model', 'ai-llm-model']) {
+    for (const id of ['ai-llm-model', 'ai-chat-model']) {
       const b = box(page, id);
       const off = await b.evaluate(el => {
         const r = el.getBoundingClientRect(); const c = el.querySelector('.sel-chev')!.getBoundingClientRect();
