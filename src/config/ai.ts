@@ -1,6 +1,6 @@
 import { state } from '../core/state';
 import { save } from '../data/save';
-import { completeAI, defaultAI } from './defaults';
+import { completeAI, defaultAI, dropHiddenStt } from './defaults';
 import { desktopStt, isDesktop } from './platform';
 
 /* =====================================================================
@@ -11,6 +11,8 @@ export function aiCfg() {
   const s = state.settings;
   if (!s.ai) { s.ai = defaultAI(); save(); }
   const a = completeAI(s.ai);
+  // Lời thoại qua OpenAI, Deepgram đã ẩn: cấu hình cũ chuyển sang whisper.cpp
+  if (dropHiddenStt(a)) save();
   // Desktop: lời thoại mặc định bằng whisper.cpp đóng gói, không có Nhận dạng của trình duyệt
   if (desktopStt(a, isDesktop())) save();
   return a;
