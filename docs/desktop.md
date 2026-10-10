@@ -80,7 +80,7 @@ Trong giao diện:
 
 ## Model AI trên mạng (OpenAI, Anthropic, Google, Deepgram)
 
-Chỉ bản desktop gọi được nhà cung cấp trên mạng. Kết nối nghĩa là gọi API liệt kê model của nhà cung cấp bằng key của bạn. Tóm tắt và hỏi đáp qua OpenAI, Anthropic, Google gọi API thật (mục [Tóm tắt và hỏi đáp](#tóm-tắt-và-hỏi-đáp-qua-nhà-cung-cấp-trên-mạng)); lời thoại qua OpenAI, Deepgram chưa nối, vẫn dùng kết quả mẫu.
+Chỉ bản desktop gọi được nhà cung cấp trên mạng. Kết nối nghĩa là gọi API liệt kê model của nhà cung cấp bằng key của bạn. Tóm tắt và hỏi đáp qua OpenAI, Anthropic, Google gọi API thật (mục [Tóm tắt và hỏi đáp](#tóm-tắt-và-hỏi-đáp-qua-nhà-cung-cấp-trên-mạng)). Lời thoại chỉ chạy qua whisper.cpp: Model AI không có OpenAI (Whisper), Deepgram ở Bước 1, cấu hình cũ đang chọn chúng tự chuyển sang whisper.cpp (key đã lưu giữ nguyên).
 
 Luồng kết nối:
 

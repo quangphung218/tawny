@@ -108,7 +108,7 @@ Danh sách nhà cung cấp nằm trong `src/config/defaults.ts`.
 | LM Studio (hoặc llama.cpp, Jan) | Trên máy, API kiểu OpenAI | `http://localhost:1234/v1` | Tóm tắt và hỏi đáp chạy thật |
 | Anthropic, OpenAI, Google (Gemini) | Trên mạng, cần API key, chỉ bản desktop | | Tóm tắt và hỏi đáp chạy thật. Ghi chú tay và lời thoại được gửi lên nhà cung cấp, tính phí theo tài khoản của bạn |
 
-Chuyển giọng nói thành chữ: whisper.cpp (trên máy) chạy thật. Bản web có thêm nhận dạng của Chrome. OpenAI và Deepgram chỉ kết nối được, lời thoại vẫn là mẫu.
+Chuyển giọng nói thành chữ: whisper.cpp (trên máy) chạy thật. Bản web có thêm nhận dạng của Chrome. Chưa có OpenAI (Whisper), Deepgram cho lời thoại; cấu hình cũ đang chọn chúng tự chuyển sang whisper.cpp.
 
 Không có model mặc định. Phải bấm Kết nối, chọn model trong danh sách thật rồi Lưu. Chưa chọn model thì Tóm tắt và Hỏi đáp mở hộp "Chưa chọn model tóm tắt".
 
