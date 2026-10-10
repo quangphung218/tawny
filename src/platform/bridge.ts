@@ -19,7 +19,7 @@ export interface AiChatRequest { provider: string; model: string; messages: { ro
 /** Kết quả cu-not:ai-chat. Không bao giờ chứa key hay body thô của nhà cung cấp. */
 export type AiChatResult =
   | { ok: true; text: string }
-  | { ok: false; kind: 'nokey' | 'auth' | 'quota' | 'net' | 'server' | 'ctx' | 'model' | 'unsupported'; status?: number };
+  | { ok: false; kind: 'nokey' | 'auth' | 'quota' | 'net' | 'server' | 'busy' | 'ctx' | 'model' | 'unsupported'; status?: number };
 
 export interface CuNotBridge {
   platform: string;
@@ -32,8 +32,9 @@ export interface CuNotBridge {
   ai?: {
     /** Tiến trình chính gọi API liệt kê model bằng `key` (mới) hoặc key đã lưu. Key mới chỉ được lưu khi thành công. */
     connect(provider: string, key?: string): Promise<AiConnectResult>;
-    /** Tiến trình chính gọi API tóm tắt/hỏi đáp; từng mẩu văn bản về qua onText. `key` chỉ gửi khi máy không mã hoá được (key nằm trong hồ sơ). */
-    chat?(id: number, req: AiChatRequest, onText: (piece: string) => void, key?: string): Promise<AiChatResult>;
+    /** Tiến trình chính gọi API tóm tắt/hỏi đáp; từng mẩu văn bản về qua onText. `key` chỉ gửi khi máy không mã hoá được (key nằm trong hồ sơ).
+        Máy chủ quá tải thì tiến trình chính tự gọi lại, mỗi lần báo onRetry(lần thứ, tối đa) để hiện "Đang thử lại…". */
+    chat?(id: number, req: AiChatRequest, onText: (piece: string) => void, key?: string, onRetry?: (attempt: number, max: number) => void): Promise<AiChatResult>;
     abortChat?(id: number): void;
   };
   secrets?: {

@@ -7,12 +7,27 @@ import type { FetchImpl } from './cloud-models.js';
 
 export type ChatMessage = { role: 'system' | 'user' | 'assistant'; content: string };
 export interface ChatRequest { provider: string; model: string; messages: ChatMessage[]; json?: boolean; temperature?: number }
-export type ChatFail = { ok: false; kind: 'auth' | 'quota' | 'net' | 'server' | 'ctx' | 'model' | 'unsupported'; status?: number };
+export type ChatFail = { ok: false; kind: 'auth' | 'quota' | 'net' | 'server' | 'busy' | 'ctx' | 'model' | 'unsupported'; status?: number };
 export type ChatResult = { ok: true; text: string } | ChatFail;
-export interface ChatOpts { signal?: AbortSignal; onText?: (piece: string) => void; timeoutMs?: number }
+/** Thử lại khi máy chủ quá tải: tối đa `max` lần, chờ luỹ thừa từ `baseMs` (có jitter) không quá `capMs` mỗi lần, tổng không quá `totalMs`. */
+export interface RetryPolicy { max: number; baseMs: number; capMs: number; totalMs: number }
+export interface RetryInfo { attempt: number; max: number; status?: number; delayMs: number }
+export interface ChatOpts { signal?: AbortSignal; onText?: (piece: string) => void; timeoutMs?: number; retry?: Partial<RetryPolicy>; onRetry?: (info: RetryInfo) => void }
 
 // Tóm tắt cuộc họp dài có thể mất hơn một phút
 const DEFAULT_TIMEOUT_MS = 120_000;
+/* Mã lỗi tạm thời mà tài liệu từng nhà khuyên thử lại với exponential backoff:
+   OpenAI 429 (rate limit, không phải insufficient_quota), 500, 503 server_is_overloaded (developers.openai.com/api/docs/guides/error-codes);
+   Anthropic 429, 500, 504, 529 overloaded_error (platform.claude.com/docs/en/api/errors);
+   Google 429 RESOURCE_EXHAUSTED, 500, 503 UNAVAILABLE, 504 (ai.google.dev/gemini-api/docs/troubleshooting).
+   408 (hết giờ phía máy chủ) và 502 (cổng trung gian) cùng loại. Không thử lại 400, 401, 403, 404. */
+export const RETRY_DEFAULT: RetryPolicy = { max: 3, baseMs: 1000, capMs: 8000, totalMs: 30_000 };
+const RETRY_STATUS = new Set([408, 429, 500, 502, 503, 504, 529]);
+// Máy chủ quá tải hoặc gặp sự cố: hết lượt thử lại thì báo 'busy' (câu tiếng Việt gợi ý đợi hoặc đổi model) thay vì 'server'
+const BUSY_STATUS = new Set([500, 502, 503, 504, 529]);
+// 429 do hết hạn mức chứ không phải gọi quá nhanh: OpenAI insufficient_quota, Google hạn mức theo ngày (quota_exceeded, quotaId …PerDay…),
+// Anthropic chạm trần chi tiêu. Thử lại không giúp gì nên báo ngay.
+const QUOTA_RE = /insufficient_quota|quota_exceeded|PerDay|spend[ _](limit|cap)/i;
 // Anthropic bắt buộc max_tokens; 4096 là trần đầu ra của mọi model Claude và đủ cho JSON tóm tắt
 const ANTHROPIC_MAX_TOKENS = 4096;
 const ANTHROPIC_VERSION = '2023-06-01';
@@ -50,10 +65,13 @@ function turns(ms: ChatMessage[]) {
   return t;
 }
 
-function anthropicKind(type: unknown): ChatFail['kind'] {
-  if (type === 'authentication_error' || type === 'permission_error') return 'auth';
-  if (type === 'rate_limit_error') return 'quota';
-  return 'server';
+/** Lỗi Anthropic báo trong stream SSE (sau khi đã trả 200): loại và mã HTTP tương ứng để quyết định thử lại. */
+function anthropicFail(type: unknown): ChatFail {
+  if (type === 'authentication_error' || type === 'permission_error') return { ok: false, kind: 'auth' };
+  if (type === 'rate_limit_error') return { ok: false, kind: 'quota', status: 429 };
+  if (type === 'overloaded_error') return { ok: false, kind: 'busy', status: 529 };
+  if (type === 'api_error') return { ok: false, kind: 'busy', status: 500 };
+  return { ok: false, kind: 'server' };
 }
 
 function build(req: ChatRequest, key: string, omit: Set<string>): Built | null {
@@ -73,7 +91,7 @@ function build(req: ChatRequest, key: string, omit: Set<string>): Built | null {
         headers: { 'x-api-key': key, 'anthropic-version': ANTHROPIC_VERSION },
         body: { model: req.model, max_tokens: ANTHROPIC_MAX_TOKENS, stream: true, ...(system ? { system } : {}), messages: turns(req.messages).map(m => ({ role: m.role, content: m.content })), ...temp },
         delta: j => {
-          if (j?.type === 'error') return { fail: { ok: false, kind: anthropicKind(j.error?.type) } };
+          if (j?.type === 'error') return { fail: anthropicFail(j.error?.type) };
           if (j?.type === 'content_block_delta' && j.delta?.type === 'text_delta') return { text: j.delta.text };
           return {};
         },
@@ -89,7 +107,7 @@ function build(req: ChatRequest, key: string, omit: Set<string>): Built | null {
           generationConfig: { ...temp, ...(req.json ? { responseMimeType: 'application/json' } : {}) },
         },
         delta: j => {
-          if (j?.error) return { fail: { ok: false, kind: j.error.code === 429 ? 'quota' : 'server', status: typeof j.error.code === 'number' ? j.error.code : undefined } };
+          if (j?.error) { const code = typeof j.error.code === 'number' ? j.error.code : undefined; return { fail: { ok: false, kind: code === 429 ? 'quota' : code && BUSY_STATUS.has(code) ? 'busy' : 'server', status: code } }; }
           const parts = j?.candidates?.[0]?.content?.parts;
           return { text: Array.isArray(parts) ? parts.map((p: any) => (typeof p?.text === 'string' ? p.text : '')).join('') : undefined };
         },
@@ -109,10 +127,38 @@ function classify(status: number, body: string): ChatFail['kind'] {
     if (body.includes('API_KEY_INVALID')) return 'auth';
     if (CTX_RE.test(body)) return 'ctx';
   }
+  if (BUSY_STATUS.has(status)) return 'busy';
   return 'server';
 }
 /** Tham số tuỳ chọn mà máy chủ từ chối (400), để gửi lại không có nó. */
 const rejectedParams = (status: number, body: string, sent: Set<string>) => (status === 400 ? OPTIONAL_PARAMS.filter(p => sent.has(p) && body.includes(p)) : []);
+/** Lỗi HTTP tạm thời, thử lại được. 429 vì hết hạn mức thì không. */
+const transientHttp = (status: number, body: string) => RETRY_STATUS.has(status) && !(status === 429 && QUOTA_RE.test(body));
+/** Lỗi gặp trong stream khi chưa nhận chữ nào: đứt kết nối (net) hay máy chủ báo mã tạm thời trong body SSE. */
+const transientStream = (f: ChatFail) => f.kind === 'net' || (f.status !== undefined && RETRY_STATUS.has(f.status));
+
+/* ---------- Thử lại: Retry-After của máy chủ nếu có, không thì luỹ thừa có jitter ---------- */
+/** Retry-After (giây hoặc ngày giờ HTTP) hoặc retry-after-ms của OpenAI, đổi ra ms; không có thì undefined. */
+export function retryAfterMs(headers: Headers, now = Date.now()): number | undefined {
+  const ms = headers.get('retry-after-ms');
+  if (ms && /^\d+$/.test(ms.trim())) return +ms.trim();
+  const h = headers.get('retry-after');
+  if (!h) return undefined;
+  if (/^\d+(\.\d+)?$/.test(h.trim())) return Math.round(+h.trim() * 1000);
+  const t = Date.parse(h);
+  return Number.isNaN(t) ? undefined : Math.max(0, t - now);
+}
+/** Lần thử lại thứ n (từ 0): base·2ⁿ không quá cap, lấy ngẫu nhiên trong nửa trên để các máy không cùng gọi lại một lúc. */
+function backoffMs(n: number, p: RetryPolicy) { const d = Math.min(p.capMs, p.baseMs * 2 ** n); return Math.round(d / 2 + Math.random() * (d / 2)); }
+/** Chờ ms; trả false nếu bị huỷ trong lúc chờ. */
+function wait(ms: number, signal?: AbortSignal) {
+  return new Promise<boolean>(resolve => {
+    if (signal?.aborted) return resolve(false);
+    const onAbort = () => { clearTimeout(t); resolve(false); };
+    const t = setTimeout(() => { signal?.removeEventListener('abort', onAbort); resolve(true); }, ms);
+    signal?.addEventListener('abort', onAbort, { once: true });
+  });
+}
 
 /* ---------- Đọc stream SSE: mỗi dòng "data: {json}" là một mẩu ---------- */
 async function readSSE(res: Response, delta: Built['delta'], onText?: (piece: string) => void): Promise<ChatResult> {
@@ -144,30 +190,58 @@ async function readSSE(res: Response, delta: Built['delta'], onText?: (piece: st
   return { ok: true, text: out };
 }
 
-/** Gọi API trò chuyện của nhà cung cấp, trả văn bản đầy đủ; mỗi mẩu nhận được báo qua opts.onText. */
+/** Gọi API trò chuyện của nhà cung cấp, trả văn bản đầy đủ; mỗi mẩu nhận được báo qua opts.onText.
+    Máy chủ quá tải (503, 529, 429 gọi quá nhanh, 500, 502, 504) hay đứt mạng trước khi nhận chữ nào thì tự thử lại theo opts.retry
+    (mặc định RETRY_DEFAULT), mỗi lần báo qua opts.onRetry. Đã nhận chữ rồi mà lỗi thì không thử lại (tránh gửi hai bản). */
 export async function cloudChat(req: ChatRequest, key: string, fetchImpl: FetchImpl, opts: ChatOpts = {}): Promise<ChatResult> {
   const timeoutMs = opts.timeoutMs ?? DEFAULT_TIMEOUT_MS;
+  const policy: RetryPolicy = { ...RETRY_DEFAULT, ...opts.retry };
   const omit = new Set<string>();
-  for (let attempt = 0; attempt <= OPTIONAL_PARAMS.length; attempt++) {
+  const t0 = Date.now(); let retries = 0; let paramFixes = 0;
+  /** Còn lượt và còn thời gian thì chờ rồi trả true; hết lượt, quá trần tổng hay bị huỷ thì false. */
+  const again = async (status: number | undefined, after?: number) => {
+    if (retries >= policy.max || opts.signal?.aborted) return false;
+    const delayMs = after ?? backoffMs(retries, policy);
+    if (Date.now() - t0 + delayMs > policy.totalMs) return false;
+    retries++;
+    opts.onRetry?.({ attempt: retries, max: policy.max, status, delayMs });
+    return wait(delayMs, opts.signal);
+  };
+  for (;;) {
     const b = build(req, key, omit);
     if (!b) return { ok: false, kind: 'unsupported' };
     const signals = [AbortSignal.timeout(timeoutMs), ...(opts.signal ? [opts.signal] : [])];
     let res: Response;
     try {
       res = await fetchImpl(b.url, { method: 'POST', headers: { ...b.headers, 'Content-Type': 'application/json' }, body: JSON.stringify(b.body), signal: AbortSignal.any(signals) });
-    } catch {
+    } catch (e) {
+      // Người dùng huỷ hay hết giờ: không thử lại. Lỗi mạng khác (đứt kết nối, DNS) thường là tạm thời.
+      const name = (e as { name?: unknown } | null)?.name;
+      if (opts.signal?.aborted || name === 'AbortError' || name === 'TimeoutError') return { ok: false, kind: 'net' };
+      if (await again(undefined)) continue;
       return { ok: false, kind: 'net' };
     }
     if (res.ok) {
       if (!res.body) return { ok: false, kind: 'server', status: res.status };
-      return readSSE(res, b.delta, opts.onText);
+      let got = false;
+      const r = await readSSE(res, b.delta, piece => { got = true; opts.onText?.(piece); });
+      // Thu hẹp bằng 'kind' in r: tsconfig gốc không bật strict nên không thu hẹp theo ok
+      if ('kind' in r && !got && transientStream(r)) {
+        if (await again(r.status)) continue;
+        if (opts.signal?.aborted) return { ok: false, kind: 'net' };
+      }
+      return r;
     }
     let body = '';
     try { body = (await res.text()).slice(0, ERROR_BODY_MAX); } catch { /* bỏ qua */ }
     const sent = new Set(Object.keys(b.body).concat(Object.keys((b.body.generationConfig as object) || {})));
     const rejected = rejectedParams(res.status, body, sent);
-    if (rejected.length) { rejected.forEach(p => omit.add(p)); continue; }
+    if (rejected.length && paramFixes < OPTIONAL_PARAMS.length) { paramFixes++; rejected.forEach(p => omit.add(p)); continue; }
+    if (transientHttp(res.status, body)) {
+      if (await again(res.status, retryAfterMs(res.headers))) continue;
+      // Người dùng huỷ trong lúc chờ: báo như huỷ request, không phải lỗi máy chủ
+      if (opts.signal?.aborted) return { ok: false, kind: 'net' };
+    }
     return { ok: false, kind: classify(res.status, body), status: res.status };
   }
-  return { ok: false, kind: 'server', status: 400 };
 }
