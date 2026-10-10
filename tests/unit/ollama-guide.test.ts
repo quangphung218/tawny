@@ -48,7 +48,7 @@ describe('llmErrorHtml: không gọi được Ollama', () => {
   });
 });
 
-describe('Model AI: Thử kết nối Ollama không gọi được server', () => {
+describe('Model AI: Kết nối Ollama không gọi được server', () => {
   const ollama = LLM_PROVIDERS.find(p => p.id === 'ollama')!;
   const prof = { endpoint: 'http://localhost:11434', model: 'llama3.2:3b', key: '' };
   const down = () => vi.spyOn(globalThis, 'fetch').mockImplementation(async () => netError());
@@ -85,14 +85,15 @@ describe('thẻ Bắt đầu, bước 2: chưa kết nối model tóm tắt', ()
   const HINT = 'Chưa kết nối được model tóm tắt.';
   beforeEach(() => { state.settings.firstRun = { dismissed: false, done: {} }; });
 
-  it('bước 1 xong, Ollama thử kết nối lỗi: có link Mở Model AI', () => {
+  it('bước 1 xong, Ollama kết nối lỗi: có link Mở Model AI, gọi đúng tên nút Kết nối', () => {
     state.settings.firstRun.done.record = true;
     aiCfg().pstatus.ollama = { ok: false };
     const h = firstRunCard();
     expect(h).toContain('Mở Model AI');
-    expect(h).toContain(`<p class="step-hint">${HINT} <a href="#/ai">Mở Model AI</a>, làm theo hướng dẫn cài Ollama rồi bấm Thử kết nối.</p>`);
+    expect(h).toContain(`<p class="step-hint">${HINT} <a href="#/ai">Mở Model AI</a>, làm theo hướng dẫn cài Ollama rồi bấm Kết nối.</p>`);
+    expect(h).not.toContain('Thử kết nối');
   });
-  it('tóm tắt lỗi mạng (chưa bấm Thử kết nối): ghi pstatus lỗi, thẻ Bắt đầu có gợi ý', async () => {
+  it('tóm tắt lỗi mạng (chưa bấm Kết nối): ghi pstatus lỗi, thẻ Bắt đầu có gợi ý', async () => {
     state.settings.firstRun.done.record = true;
     const n = state.notes[0]; n.transcript = [['me', 'xin chào', 0]];
     const f = vi.spyOn(globalThis, 'fetch').mockImplementation(async () => netError());
@@ -102,7 +103,7 @@ describe('thẻ Bắt đầu, bước 2: chưa kết nối model tóm tắt', ()
     expect(load().settings.ai.pstatus.ollama.ok).toBe(false);
     const h = firstRunCard();
     expect(h).toContain(HINT);
-    expect(h).toContain('Thử kết nối');
+    expect(h).toContain('bấm Kết nối.');
   });
   it('tóm tắt thành công: pstatus ok, giữ danh sách models đã có', async () => {
     state.settings.firstRun.done.record = true;

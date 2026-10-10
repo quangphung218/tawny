@@ -77,7 +77,7 @@ test.afterAll(async () => {
 
 const slot = () => page.locator('section.ai-slot[aria-labelledby="ai-llm-title"]');
 
-test('Thử kết nối Ollama không cần OLLAMA_ORIGINS: gọi qua tiến trình chính, không gửi Origin', async () => {
+test('Kết nối Ollama không cần OLLAMA_ORIGINS: gọi qua tiến trình chính, không gửi Origin', async () => {
   // Trình duyệt gọi thẳng thì bị chặn (CORS), đúng như bản web
   const direct = await page.evaluate(async u => { try { await fetch(u + '/api/tags'); return 'ok'; } catch { return 'blocked'; } }, base);
   expect(direct).toBe('blocked');

@@ -241,7 +241,7 @@ function analysisHtml(n) {
 /* ---------- Phiên bản tóm tắt: thanh phiên bản, chọn model khác ---------- */
 function versionBarHtml(n, v, vi, total) {
   const m = verMeta(v); const active = v.id === n.vActive;
-  // Chưa Thử kết nối lần nào (pstatus rỗng) thì chưa có model nào để chọn, nên ẩn "Thử model khác" (SS-01)
+  // Chưa Kết nối lần nào (pstatus rỗng) thì chưa có model nào để chọn, nên ẩn "Thử model khác" (SS-01)
   const canRedo = Object.keys(aiCfg().pstatus || {}).length > 0;
   return `<div class="ver-bar" role="group" aria-label="Phiên bản tóm tắt">
     <button class="btn btn-icon btn-sm" data-action="ver-step" data-note="${n.id}" data-dir="-1" aria-label="Phiên bản trước" ${vi <= 0 ? 'aria-disabled="true"' : ''}>${icon('back', 'icon icon-sm')}</button>
@@ -257,7 +257,7 @@ export function redoModal(n) {
   const used = new Set(versionsOf(n).map(v => v.provider + '|' + v.model));
   openModal({ title: 'Thử model khác', body: opts.length ? `<p class="small muted">Chọn 1 model để chạy, hoặc 2 model để chạy song song rồi so sánh. Bản mới được thêm vào lịch sử, bản đang dùng giữ nguyên.</p>
       <div class="redo-list" id="redo-list">${opts.map(o => `<button class="option-card redo-item" data-action="redo-pick" data-provider="${o.pid}" data-model="${esc(o.model)}" aria-pressed="false"><strong>${esc(o.model)}</strong><span>${esc(o.name)}${o.pid === c.provider && o.model === c.model ? ' · mặc định' : ''}${used.has(o.pid + '|' + o.model) ? ' · đã có bản' : ''}</span></button>`).join('')}</div>`
-    : `<p>Chưa thấy model nào trên máy. Mở Model AI, chọn Ollama hoặc LM Studio rồi bấm <strong>Thử kết nối</strong> để lấy danh sách model.</p>`,
+    : `<p>Chưa thấy model nào trên máy. Mở Model AI, chọn Ollama hoặc LM Studio rồi bấm <strong>Kết nối</strong> để lấy danh sách model.</p>`,
     foot: opts.length ? `<button class="btn" data-action="close-modal">Huỷ</button><button class="btn btn-primary" id="redo-go" data-action="redo-go" data-note="${n.id}" aria-disabled="true">${icon('sparkles', 'icon icon-sm')}Chọn model</button>` : `<button class="btn" data-action="close-modal">Đóng</button><a class="btn btn-primary" href="#/ai" data-action="close-modal">Mở Model AI</a>` });
 }
 export function redoPicked() { return $$('#redo-list .redo-item.is-selected').map(b => ({ provider: b.dataset.provider, model: b.dataset.model })); }

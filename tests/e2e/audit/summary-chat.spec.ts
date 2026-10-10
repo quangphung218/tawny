@@ -212,7 +212,7 @@ test('TT-14 mốc sớm hơn dòng lời thoại đầu tiên: cuộn tới và 
 
 /* ---------- Chạy 2 model ---------- */
 
-// Theo CSV (prototype luôn hiện nút): chưa Thử kết nối lần nào thì không có "Thử model khác"; kết nối rồi thì có.
+// Theo CSV (prototype luôn hiện nút): chưa Kết nối lần nào thì không có "Thử model khác"; kết nối rồi thì có.
 test('SS-01 chưa thử kết nối: thanh phiên bản không có nút Thử model khác', async ({ page }) => {
   await openApp(page);
   await openNote(page, DONE_ID);

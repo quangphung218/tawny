@@ -158,7 +158,7 @@ export async function openNote(page: Page, id: string) {
   await page.goto('/#/note/' + id);
   await expect(page.locator('#note-title-input')).toBeVisible();
 }
-/** Màn Model AI › Tóm tắt › Thử kết nối, chờ có kết quả */
+/** Màn Model AI › Tóm tắt › Kết nối, chờ có kết quả */
 export async function testLlmConnection(page: Page) {
   await page.goto('/#/ai');
   await page.locator('[data-action="ai-test"][data-slot="llm"]').click();
