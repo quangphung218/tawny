@@ -35,8 +35,9 @@ const VIEWPORTS = [
 const THEMES = ['light', 'dark'] as const;
 
 /** skip: vùng app cố ý khác prototype. Ẩn (visibility: hidden, giữ chỗ) ở cả hai trang rồi mới so; phần còn lại vẫn phải khớp.
-    skipNarrow: như skip nhưng chỉ ở khổ dưới 768px. */
-type Shot = { name: string; hash: string; onboarded: boolean; palette?: boolean; skip?: string[]; skipNarrow?: string[] };
+    skipNarrow: như skip nhưng chỉ ở khổ dưới 768px.
+    hide: vùng app cố ý khác prototype cả về kích thước. Bỏ hẳn (display: none) ở cả hai trang rồi mới so. */
+type Shot = { name: string; hash: string; onboarded: boolean; palette?: boolean; skip?: string[]; skipNarrow?: string[]; hide?: string[] };
 /* Màn Model AI từ P5 (kết nối thật, không còn model mặc định hay kết nối mô phỏng) cố ý khác prototype:
    dòng ghi chú chạy thật/mô phỏng, dãy "Model đang dùng" ("chưa chọn model") và hai khối nhà cung cấp (nhãn "Chưa kết nối",
    bỏ "· mô phỏng", ô model khoá đến khi Kết nối). Hành vi của các vùng này do tests/e2e/ai/ai-settings.spec.ts và
@@ -50,11 +51,20 @@ const NOTES_390_FIXED = ['.notes-layout'];
    Kết nối (SS-01), bảng ⌘K có lệnh Chạy thử phát hiện khi đang ghi (PH-19), nút "Điền lại câu lệnh gốc" (AI-13).
    Không màn nào dưới đây chụp tới các vùng này (ghi chú mở tab Ghi chú tay, bảng ⌘K chưa gõ và không ghi, khối Nâng cao
    nằm trong .ai-grid đã ẩn) nên không cần thêm vùng bỏ qua. Hành vi do tests/e2e/audit/ và ai/summary.spec.ts kiểm. */
+/* T112: thư mục do người dùng tự quản thay cho bốn thư mục cố định. Với dữ liệu mẫu, bốn thư mục mẫu vẫn hiện đúng như prototype,
+   nhưng ba vùng cố ý khác và không giữ được kích thước: mục Thư mục ở thanh bên có thêm nút … mỗi hàng và nút "Thư mục mới"
+   (cao hơn), cột Thư mục ở màn Ghi chú (hiện gợi ý khi chưa có thư mục), ô chọn thư mục ở đầu ghi chú có thêm "Không thư mục"
+   (rộng hơn). Bỏ hẳn ba vùng này ở cả hai trang; phần còn lại của thanh bên, màn Ghi chú và trình soạn vẫn phải khớp.
+   Hành vi do tests/e2e/folders.spec.ts và tests/unit/folders.test.ts kiểm. */
+const FOLDERS_SIDEBAR = ['#sidebar .side-section'];
+const FOLDERS_NOTES = [...FOLDERS_SIDEBAR, '.folder-nav'];
+// Ô chọn tự vẽ (core/select.ts) đứng ngay sau select gốc, ẩn cả hai
+const FOLDERS_EDITOR = [...FOLDERS_SIDEBAR, '#folder-select', '#folder-select + .sel-box'];
 const SHOTS: Shot[] = [
   ...['#/home', '#/notes', '#/note/n-standup-0210', '#/tasks', '#/recordings', '#/templates', '#/ai', '#/settings']
-    .map(hash => ({ name: hash.slice(2).replace(/\//g, '-'), hash, onboarded: true, ...(hash === '#/ai' ? { skip: AI_P5_CHANGED } : {}), ...(hash === '#/notes' ? { skipNarrow: NOTES_390_FIXED } : {}) })),
+    .map(hash => ({ name: hash.slice(2).replace(/\//g, '-'), hash, onboarded: true, hide: hash === '#/notes' ? FOLDERS_NOTES : hash.startsWith('#/note/') ? FOLDERS_EDITOR : FOLDERS_SIDEBAR, ...(hash === '#/ai' ? { skip: AI_P5_CHANGED } : {}), ...(hash === '#/notes' ? { skipNarrow: NOTES_390_FIXED } : {}) })),
   { name: 'onboarding', hash: '#/home', onboarded: false },
-  { name: 'palette', hash: '#/home', onboarded: true, palette: true },
+  { name: 'palette', hash: '#/home', onboarded: true, palette: true, hide: FOLDERS_SIDEBAR },
 ];
 
 async function openPage(browser: Browser, kind: 'proto' | 'app', viewport: { width: number; height: number }, theme: 'light' | 'dark') {
@@ -118,6 +128,11 @@ async function prepare(page: Page, url: string, shot: Shot) {
   if (shot.skip) {
     for (const sel of shot.skip) await page.locator(sel).first().waitFor();
     await page.addStyleTag({ content: `${shot.skip.join(', ')} { visibility: hidden !important; }` });
+  }
+  if (shot.hide) {
+    // Thanh bên ẩn ở khổ hẹp (menu kéo) nên chỉ chờ phần tử có trong DOM
+    for (const sel of shot.hide) await page.locator(sel).first().waitFor({ state: 'attached' });
+    await page.addStyleTag({ content: `${shot.hide.join(', ')} { display: none !important; }` });
   }
   await page.waitForTimeout(200);
   return page.screenshot({ animations: 'disabled', caret: 'hide' });

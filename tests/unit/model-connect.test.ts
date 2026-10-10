@@ -305,7 +305,7 @@ describe('data/migrate v2 → v3: bỏ model mặc định chưa từng kết n�
       status: { stt: { ok: true }, llm: null },
     }));
     expect(s.schemaVersion).toBe(DATA_VERSION);
-    expect(DATA_VERSION).toBe(3);
+    expect(DATA_VERSION).toBeGreaterThanOrEqual(3); // v4 (thư mục) nâng tiếp, không đụng cấu hình AI
     expect(s.settings.ai.llm.model).toBe('');
     expect(s.settings.ai.profiles.ollama.model).toBe('');
     expect(s.settings.ai.profiles['oai-local'].model).toBe('');
