@@ -331,8 +331,8 @@ Ghi chú khi đọc sơ đồ:
 | Nơi lưu | Khoá | Nội dung |
 |---|---|---|
 | localStorage | `hat-ghi-chu-proto-v1` | `{ notes, templates, settings }` |
-| localStorage | `cu-not-pending-rec` | Thông tin bản ghi đang dở, dùng để khôi phục |
-| IndexedDB | `cu-not-audio` | File ghi âm (Blob) theo `audio.id`. Bản ghi dở lưu với khoá `pending` |
+| localStorage | `cu-not-pending-rec` | Thông tin bản ghi đang dở, dùng để khôi phục: `noteId`, `title`, `mime`, `seconds`, `parts` (số mẩu đã lưu), `at` |
+| IndexedDB | `cu-not-audio` | File ghi âm (Blob) theo `audio.id`. Bản ghi dở lưu từng mẩu 5 giây với khoá `pending-0`, `pending-1`…; khôi phục ghép lại từ mẩu 0. Bản ghi dở không có `parts` đọc khoá `pending` |
 
 **Một ghi chú (`note`):**
 
