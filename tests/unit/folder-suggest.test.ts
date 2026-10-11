@@ -118,4 +118,11 @@ describe('enhancePair: lấy gợi ý của bên thành công đầu tiên', () 
     await enhancePair(n, [useFor('ollama', 'a:1'), useFor('ollama', 'b:1')]);
     expect(n.folderSuggest).toMatchObject({ name: 'Đối tác', by: { model: 'b:1' } });
   });
+  it('Bản 1 xong mà không có gợi ý thì lấy gợi ý của Bản 2', async () => {
+    stubChat(c => ollamaStream(withFolder(c.body.model === 'a:1' ? undefined : 'Khách hàng')));
+    const n = looseNote();
+    await enhancePair(n, [useFor('ollama', 'a:1'), useFor('ollama', 'b:1')]);
+    expect(n.versions).toHaveLength(2);
+    expect(n.folderSuggest).toMatchObject({ folderId: 'khach-hang', by: { model: 'b:1' } });
+  });
 });
