@@ -246,9 +246,22 @@ Trong ghi chú, bấm **Hỏi về cuộc họp** (hoặc phím C). Khung bên p
 - Menu **…** đóng khi bấm ra ngoài hoặc nhấn Esc; đi bằng mũi tên lên/xuống, mũi tên phải mở menu con, Enter chọn.
 - Bấm tên thư mục ở thanh bên để xem các ghi chú trong đó. Số bên cạnh là số ghi chú.
 
+**Gợi ý thư mục từ AI.** Khi model tóm tắt một ghi chú chưa thuộc thư mục nào, nó gợi ý luôn một thư mục. Dải "AI gợi ý: …" hiện ngay cạnh ô chọn thư mục ở đầu ghi chú.
+
+- **Nhận**: chuyển ghi chú vào thư mục đó. Gợi ý là "Thư mục mới “…”" thì app tạo thư mục rồi chuyển ghi chú vào. Bấm **Hoàn tác** trên thông báo để trả lại như cũ.
+- **Bỏ**: dải biến mất, ghi chú giữ nguyên.
+- Tự chọn thư mục khác cho ghi chú thì gợi ý cũng mất.
+- Rê chuột lên dải để xem model nào đã gợi ý. Tóm tắt chạy nền sau khi ghi thì thông báo xong có thêm câu "Có gợi ý thư mục.".
+
 Dữ liệu mẫu có bốn thư mục riêng (Sản phẩm, Tuyển dụng, Khách hàng, Cá nhân). Khi bạn xoá dữ liệu mẫu, thư mục mẫu không còn ghi chú nào cũng được bỏ; thư mục bạn tự tạo giữ nguyên.
 
-**Nhãn.** Trong ghi chú, bấm **Thêm nhãn**, gõ tên nhãn (tối đa 20 ký tự), bấm **Thêm**. Bấm dấu X trên nhãn để bỏ.
+**Nhãn.** Nhãn viết thường, tối đa 20 ký tự, mỗi ghi chú không trùng nhãn.
+
+- **Thêm**: trong ghi chú, bấm **Thêm nhãn**, gõ tên ngay trong ô hiện ra, nhấn Enter. Ô vẫn mở để thêm nhãn tiếp; Esc để đóng. Rời ô khi còn chữ thì nhãn đó vẫn được thêm.
+- **Chọn nhãn đã dùng**: khi gõ, menu bên dưới ô gợi ý nhãn có sẵn ở các ghi chú khác. Bấm vào nhãn, hoặc nhấn mũi tên xuống rồi Enter.
+- Tên trống hoặc trùng nhãn ghi chú đã có thì có báo lỗi ngay dưới ô.
+- **Bỏ**: bấm dấu X trên nhãn; bấm **Hoàn tác** trên thông báo nếu lỡ tay.
+- **Lọc theo nhãn**: ở màn **Ghi chú**, mục **Nhãn** trong cột trái liệt kê mọi nhãn đang dùng kèm số ghi chú. Bấm một nhãn để chỉ xem ghi chú có nhãn đó, bấm lại để bỏ lọc. Lọc nhãn kết hợp được với thư mục, trạng thái và ô tìm.
 
 **Mẫu ghi chú.** Mẫu là bộ mục có sẵn để gõ nhanh khi họp, ví dụ "Standup hằng ngày". Ghi chú mới dùng mẫu mặc định.
 
@@ -257,7 +270,7 @@ Dữ liệu mẫu có bốn thư mục riêng (Sản phẩm, Tuyển dụng, Kh�
 
 ## Tìm kiếm và Tìm nhanh (⌘K)
 
-**Màn Ghi chú.** Gõ vào ô "Tìm theo tiêu đề, nội dung, người tham dự…". Lọc thêm bằng **Tất cả**, **Chưa tóm tắt**, **Đã tóm tắt**, **Có việc mở**, hoặc theo thư mục bên trái. Bấm **Xoá bộ lọc** để xem lại tất cả.
+**Màn Ghi chú.** Gõ vào ô "Tìm theo tiêu đề, nội dung, người tham dự…". Lọc thêm bằng **Tất cả**, **Chưa tóm tắt**, **Đã tóm tắt**, **Có việc mở**, hoặc theo thư mục và nhãn bên trái. Ô tìm cũng khớp theo tên nhãn. Bấm **Xoá bộ lọc** để xem lại tất cả.
 
 **Tìm nhanh.** Nhấn ⌘K (hoặc bấm **Tìm nhanh** ở thanh bên) ở bất cứ đâu. Gõ để tìm ghi chú, việc cần làm hoặc lệnh, ví dụ "tạo" để thấy lệnh Tạo ghi chú mới. Dùng mũi tên lên, xuống để chọn, Enter để mở, Esc để đóng.
 

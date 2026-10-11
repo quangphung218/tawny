@@ -1,7 +1,7 @@
 import { freezeTime, mem, mountApp, toasts } from './helpers/env';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { rec, replaceState, state, ui } from '../../src/core/state';
-import { createFolder, deleteFolder, FOLDER_COLORS, folderNameError, folders, moveNote, undeleteFolder } from '../../src/data/folders';
+import { acceptFolderSuggest, createFolder, deleteFolder, FOLDER_COLORS, folderNameError, folders, moveNote, resolveFolderSuggest, undeleteFolder, undoAcceptFolderSuggest } from '../../src/data/folders';
 import { DATA_VERSION, migrate } from '../../src/data/migrate';
 import { folderOf } from '../../src/data/query';
 import { makeNotes, SAMPLE_FOLDERS } from '../../src/data/sample';
@@ -119,6 +119,79 @@ describe('migration v3 → v4', () => {
     const s = load();
     expect(s.folders.map(f => f.name)).toEqual(['Tuyển dụng']);
     expect(JSON.parse(localStorage.getItem(STORE_KEY)!).folders).toHaveLength(1);
+  });
+});
+
+describe('gợi ý thư mục sau khi tóm tắt (P9)', () => {
+  it('resolveFolderSuggest: khớp thư mục có sẵn không phân biệt hoa thường, tên mới hợp lệ, còn lại null', () => {
+    const list = folders();
+    expect(resolveFolderSuggest('  KHÁCH hàng ', list)).toEqual({ folderId: 'khach-hang', name: 'Khách hàng' });
+    expect(resolveFolderSuggest(' Dự án Alpha ', list)).toEqual({ name: 'Dự án Alpha' });
+    expect(resolveFolderSuggest('a'.repeat(30), list)).toEqual({ name: 'a'.repeat(30) });
+    expect(resolveFolderSuggest('a'.repeat(31), list)).toBeNull();
+    expect(resolveFolderSuggest('', list)).toBeNull();
+    expect(resolveFolderSuggest('   ', list)).toBeNull();
+    for (const bad of [undefined, null, 42, ['Sản phẩm'], { name: 'Sản phẩm' }]) expect(resolveFolderSuggest(bad, list)).toBeNull();
+  });
+
+  it('nhận gợi ý thư mục có sẵn: chuyển ghi chú, xoá gợi ý; Hoàn tác trả về thư mục cũ và hiện lại gợi ý', () => {
+    const n = state.notes[0]; const prev = n.folder; const before = folders().length;
+    n.folderSuggest = { folderId: 'khach-hang', name: 'Khách hàng', at: 1 };
+    const r = acceptFolderSuggest(n)!;
+    expect(r).toMatchObject({ created: null, prevFolder: prev });
+    expect(n.folder).toBe('khach-hang'); expect('folderSuggest' in n).toBe(false);
+    expect(folders().length).toBe(before);
+    undoAcceptFolderSuggest(n, r);
+    expect(n.folder).toBe(prev); expect(n.folderSuggest).toEqual({ folderId: 'khach-hang', name: 'Khách hàng', at: 1 });
+    expect(folders().length).toBe(before);
+  });
+
+  it('nhận gợi ý tên mới: tạo thư mục rồi chuyển vào; Hoàn tác bỏ thư mục vừa tạo', () => {
+    const n = own('n-a') as any; state.notes = [n];
+    n.folderSuggest = { name: ' Dự án Alpha ', by: { provider: 'ollama', model: 'qwen' }, at: 1 };
+    const r = acceptFolderSuggest(n)!;
+    expect(r.created!.name).toBe('Dự án Alpha');
+    expect(n.folder).toBe(r.created!.id); expect(n.folderSuggest).toBeUndefined();
+    expect(folders().at(-1)).toBe(r.created);
+    undoAcceptFolderSuggest(n, r);
+    expect(folders().some(f => f.name === 'Dự án Alpha')).toBe(false);
+    expect(n.folder).toBe(''); expect(n.folderSuggest!.name).toBe(' Dự án Alpha ');
+  });
+
+  it('lúc nhận đã có thư mục trùng tên thì dùng luôn; thư mục gợi ý đã bị xoá thì tìm theo tên', () => {
+    const n = own('n-a') as any; state.notes = [n];
+    n.folderSuggest = { name: 'dự án alpha', at: 1 };
+    const f = createFolder('Dự Án Alpha'); const before = folders().length;
+    expect(acceptFolderSuggest(n)).toMatchObject({ created: null });
+    expect(n.folder).toBe(f.id); expect(folders().length).toBe(before);
+    n.folder = ''; n.folderSuggest = { folderId: 'f-da-xoa', name: 'Sản phẩm', at: 1 };
+    acceptFolderSuggest(n); expect(n.folder).toBe('san-pham');
+  });
+
+  it('thư mục gợi ý đã bị xoá và không còn thư mục trùng tên: tạo thư mục mới cùng tên rồi chuyển vào; Hoàn tác trả lại như cũ', () => {
+    const n = own('n-a') as any; state.notes = [n];
+    n.folderSuggest = { folderId: 'khach-hang', name: 'Khách hàng', at: 1 };
+    deleteFolder('khach-hang');
+    const list = clone(folders()); const suggest = clone(n.folderSuggest);
+    const r = acceptFolderSuggest(n)!;
+    expect(r.created).not.toBeNull();
+    expect(r.created!.id).not.toBe('khach-hang'); expect(r.created!.name).toBe('Khách hàng');
+    expect(n.folder).toBe(r.created!.id); expect(n.folderSuggest).toBeUndefined();
+    expect(folders()).toHaveLength(list.length + 1);
+    undoAcceptFolderSuggest(n, r);
+    expect(folders()).toEqual(list);
+    expect(n.folder).toBe(''); expect(n.folderSuggest).toEqual(suggest);
+  });
+
+  it('Hoàn tác giữ thư mục vừa tạo nếu đã có ghi chú khác chuyển vào; không có gợi ý thì không làm gì', () => {
+    const n = own('n-a') as any; const m = own('n-b') as any; state.notes = [n, m];
+    n.folderSuggest = { name: 'Dự án Beta', at: 1 };
+    const r = acceptFolderSuggest(n)!;
+    moveNote(m, r.created!.id);
+    undoAcceptFolderSuggest(n, r);
+    expect(folders()).toContain(r.created); expect(m.folder).toBe(r.created!.id); expect(n.folder).toBe('');
+    m.folderSuggest = null; expect(acceptFolderSuggest(m)).toBeNull();
+    expect(m.folder).toBe(r.created!.id);
   });
 });
 

@@ -14,6 +14,7 @@ import { go, render, route } from '../router';
 import { focusTLine, jumpPane } from '../screens/editor';
 import { cancelFolderEdit, commitFolderEdit, menuNewFolderCancel, menuNewFolderCommit } from '../screens/folders';
 import { shortcutsModal } from '../screens/settings';
+import { cancelTagEdit, commitTagEdit, tagEditArrowDown } from '../screens/tags';
 import { focusTplCard, tplCols } from '../screens/templates';
 
 /* Lời thoại: mũi tên lên/xuống đi từng đoạn, Home/End về đầu/cuối, Enter hoặc Space nghe lại đoạn đang đứng */
@@ -67,6 +68,14 @@ export function onFolderEditKey(e) {
   e.preventDefault(); e.stopImmediatePropagation();
   if (e.key === 'Enter') { if (inSidebar) commitFolderEdit(el); else menuNewFolderCommit(el); }
   else if (inSidebar) cancelFolderEdit(); else menuNewFolderCancel(el);
+}
+/* Ô nhập nhãn tại chỗ ở trình soạn: Enter thêm nhãn (ô vẫn mở), Esc đóng ô, ArrowDown vào menu gợi ý.
+   Đăng ký trước onShortcutKey và chặn hẳn để Esc không đóng thông báo đang hiện. Đang gõ dấu (IME) thì Enter thuộc về bộ gõ. */
+export function onTagEditKey(e) {
+  const el = e.target; if (!el || !el.dataset || el.dataset.tagEdit === undefined || e.isComposing) return;
+  if (e.key === 'Enter') { e.preventDefault(); e.stopImmediatePropagation(); commitTagEdit(el); }
+  else if (e.key === 'Escape') { e.preventDefault(); e.stopImmediatePropagation(); cancelTagEdit(); }
+  else if (e.key === 'ArrowDown') { e.preventDefault(); tagEditArrowDown(el); }
 }
 /* Phím tắt của app (docs/spec/ban-giao-dev.md mục 8) */
 let gTimer: ReturnType<typeof setTimeout>; // hẹn giờ tắt chord G, huỷ khi bấm G lần nữa

@@ -20,6 +20,7 @@ import { sendChat } from '../screens/editor';
 import { clearInlineError, commitFolderEdit } from '../screens/folders';
 import { ob, renderOnboarding } from '../screens/onboarding';
 import { enforceLocal } from '../screens/settings';
+import { tagEditFocusOut, tagEditInput, tagMenuFocusOut } from '../screens/tags';
 import { validateTemplateForm } from '../screens/templates';
 import { renderSidebar } from '../shell';
 import { importAudio } from '../transcript/import';
@@ -34,7 +35,8 @@ export function onToggle(e) {
 export function onChange(e) {
   const el = e.target; const a = el.dataset.action; const noteId = el.dataset.note; const n = noteId ? noteById(noteId) : null;
   // Ô chọn thư mục ở đầu ghi chú: vẽ lại cả màn để dòng tên thư mục và số đếm ở thanh bên cập nhật ngay (ô chọn giữ node nên giữ focus)
-  if (el.dataset.bind === 'folder') { moveNote(n, el.value); save(); render(); return; }
+  // Tự chọn thư mục thì bỏ luôn gợi ý của AI, để về Không thư mục sau đó không hiện lại gợi ý cũ
+  if (el.dataset.bind === 'folder') { moveNote(n, el.value); n.folderSuggest = null; save(); render(); return; }
   switch (a) {
     case 'toggle-action': { const act = n.enhanced.actions[+el.dataset.index]; act.done = el.checked; save(); (el.closest('.task-row') || el.closest('.action-row, .check')).classList.toggle('is-done', el.checked); if (route().name === 'home') { const badge = $('#todo-count'); if (badge) badge.textContent = openActions().length + ' mở'; } if (route().name === 'tasks' && ui.tasksStatus !== 'all') setTimeout(render, 450); renderSidebar(); toast(el.checked ? 'Đã đánh dấu xong.' : 'Đã mở lại việc.', 'info', 1500); break; }
     case 'set-owner': n.enhanced.actions[+el.dataset.index].owner = el.value; save(); break;
@@ -58,6 +60,8 @@ export function onInput(e) {
   if (el.id === 'ai-llm-temp') { const v = $('#ai-temp-val'); if (v) v.textContent = el.value; return; }
   // Ô tên thư mục (thanh bên hoặc trong menu): gõ tiếp sau khi báo lỗi thì bỏ lỗi
   if (el.dataset && (el.dataset.folderEdit !== undefined || el.dataset.folderMenuNew !== undefined)) { clearInlineError(el); return; }
+  // Ô nhập nhãn tại chỗ: bỏ lỗi, cập nhật menu gợi ý
+  if (el.dataset && el.dataset.tagEdit !== undefined) { tagEditInput(el); return; }
   if (el.id === 'palette-input') { pal.q = el.value; pal.idx = 0; pal.items = paletteItems(pal.q); renderPaletteList(); return; } const bind = el.dataset.bind; const n = el.dataset.note ? noteById(el.dataset.note) : null;
   if (bind === 'title' && n) { n.title = el.value.trim() || 'Ghi chú không tên'; save(); return; }
   if (bind === 'raw' && n) { n.raw = el.value; save(); const b = $('[data-action="enhance"]'); if (b && !(rec.active && rec.noteId === n.id)) { if (n.raw.trim() || n.transcript.length) b.removeAttribute('aria-disabled'); else b.setAttribute('aria-disabled', 'true'); } return; }
@@ -67,6 +71,9 @@ export function onFocusOut(e) {
   const el = e.target; if (!el.dataset) return;
   // Rời ô đổi tên / tạo thư mục ở thanh bên: tên hợp lệ thì lưu, không thì bỏ (screens/folders.ts)
   if (el.dataset.folderEdit !== undefined) { commitFolderEdit(el, true); return; }
+  // Rời ô nhãn (hoặc rời menu gợi ý của nó): chữ hợp lệ thì vẫn thêm, rồi đóng ô (screens/tags.ts)
+  if (el.dataset.tagEdit !== undefined) { tagEditFocusOut(el, e.relatedTarget); return; }
+  if (el.dataset.action === 'tag-pick') { tagMenuFocusOut(e.relatedTarget); return; }
   if (el.dataset.enh) { const n = noteById(el.dataset.note); if (el.getAttribute('contenteditable') !== 'true') return; const key = el.dataset.enh; const v = el.textContent.trim(); const av = (n.versions || []).find(x => x.id === n.vActive); if (av) av.edited = true; if (key === 'summary') n.enhanced.summary = v; else if (key === 'actions') n.enhanced.actions[+el.dataset.index].text = v; else n.enhanced[key][+el.dataset.index] = v; save(); }
   // Focus rời sang chính nút gửi thì để onSubmit báo lỗi: dòng lỗi hiện sớm đẩy nút xuống, chuột nhả ngoài nút và lần bấm bị mất
   if (el.name === 'name' && el.form && el.form.dataset.form === 'account' && !(e.relatedTarget && e.relatedTarget.form === el.form && e.relatedTarget.type === 'submit')) el.form.querySelector('[data-field="name"]').classList.toggle('has-error', !el.value.trim());
@@ -80,6 +87,5 @@ export function onSubmit(e) {
     case 'ai': { const pv = provList(f.dataset.slot).find(x => x.id === f.dataset.provider); if (saveAIForm(f)) { render(); toast(`Đang dùng ${pv.name}.`); } break; }
     case 'chat': { const q = f.q.value; f.q.value = ''; sendChat(f.dataset.note, q); break; }
     case 'template': { const btn = $('[data-action="tpl-save"]'); if (btn) btn.click(); break; }
-    case 'tag': { const btn = $('[data-action="tag-save"]'); if (btn) btn.click(); break; }
   }
 }
