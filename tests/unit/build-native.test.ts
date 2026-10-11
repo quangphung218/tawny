@@ -1,0 +1,138 @@
+import { spawnSync } from 'node:child_process';
+import { chmodSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
+import { afterEach, describe, expect, it } from 'vitest';
+import { APP_HELPER, CLT_FIX, OUT_BIN, SRC_DIR, TARGET, checkHelper, codesignArgs, findToolchain, parseProbe, probePasses, swiftSources, swiftcArgs } from '../../scripts/build-native.mjs';
+
+/* npm run dist:mac: build cunot-helper (Swift) trước electron-builder, kiểm helper trong .app sau đó. Không build thật. */
+const ROOT = path.resolve(import.meta.dirname, '../..');
+const read = (f: string) => readFileSync(path.join(ROOT, f), 'utf8');
+let tmp = '';
+afterEach(() => { if (tmp) rmSync(tmp, { recursive: true, force: true }); tmp = ''; });
+const mk = () => (tmp = mkdtempSync(path.join(tmpdir(), 'cu-not-native-')));
+type Res = { status: number | null; stdout?: string; stderr?: string; error?: Error };
+/** spawnSync giả: trả theo tên lệnh, ghi lại các lần gọi. */
+function fakeRun(table: Record<string, Res>) {
+  const calls: string[] = [];
+  const run = (cmd: string, args: string[]) => { calls.push([cmd, ...args].join(' ')); return table[cmd] ?? { status: 1, stderr: 'không có' }; };
+  return { run, calls };
+}
+
+describe('build-native: đường dẫn và lệnh build', () => {
+  it('nguồn ở native/cunot-helper, ra resources/native/cunot-helper, trong .app ở Contents/Resources/native', () => {
+    expect(SRC_DIR).toBe(path.join(ROOT, 'native', 'cunot-helper'));
+    expect(OUT_BIN).toBe(path.join(ROOT, 'resources', 'native', 'cunot-helper'));
+    expect(APP_HELPER).toBe(path.join('Contents', 'Resources', 'native', 'cunot-helper'));
+  });
+
+  it('lấy mọi file .swift của helper, có main.swift làm điểm vào', () => {
+    const files = swiftSources().map((f: string) => path.basename(f));
+    expect(files).toContain('main.swift');
+    expect(files).toContain('AudioTap.swift');
+    expect(swiftSources(path.join(mk(), 'không-có'))).toEqual([]);
+  });
+
+  it('swiftc build arm64 cho macOS 14.2, ký ad-hoc với hardened runtime và entitlements của app', () => {
+    expect(TARGET).toBe('arm64-apple-macos14.2');
+    expect(swiftcArgs(['/a/main.swift'], '/o/cunot-helper')).toEqual(['swiftc', '-O', '-target', 'arm64-apple-macos14.2', '-o', '/o/cunot-helper', '/a/main.swift']);
+    expect(codesignArgs('/o/cunot-helper', '/e.plist')).toEqual(['--force', '--sign', '-', '--options', 'runtime', '--entitlements', '/e.plist', '/o/cunot-helper']);
+  });
+});
+
+describe('build-native: tìm swiftc', () => {
+  it('chưa có Xcode Command Line Tools: báo thiếu và lệnh xcode-select --install', () => {
+    const { run } = fakeRun({ 'xcode-select': { status: 2, stderr: 'unable to get active developer directory' } });
+    const r = findToolchain({ run, platform: 'darwin' });
+    expect(r.swiftc).toBe('');
+    expect(r.missing).toEqual([{ what: 'chưa cài Xcode Command Line Tools', fix: CLT_FIX }]);
+    expect(CLT_FIX).toBe('xcode-select --install');
+  });
+
+  it('có Command Line Tools mà xcrun không thấy swiftc: báo thiếu swiftc kèm thư mục đang chọn', () => {
+    const { run } = fakeRun({ 'xcode-select': { status: 0, stdout: '/Library/Developer/CommandLineTools\n' }, xcrun: { status: 72, stderr: 'unable to find utility "swiftc"' } });
+    const r = findToolchain({ run, platform: 'darwin' });
+    expect(r.swiftc).toBe('');
+    expect(r.missing).toHaveLength(1);
+    expect(r.missing[0].what).toBe('không tìm thấy swiftc trong /Library/Developer/CommandLineTools');
+    expect(r.missing[0].fix).toContain('xcode-select --install');
+  });
+
+  it('đủ công cụ: trả đường dẫn swiftc từ xcrun --find', () => {
+    const { run, calls } = fakeRun({ 'xcode-select': { status: 0, stdout: '/Library/Developer/CommandLineTools\n' }, xcrun: { status: 0, stdout: '/Library/Developer/CommandLineTools/usr/bin/swiftc\n' } });
+    expect(findToolchain({ run, platform: 'darwin' })).toEqual({ swiftc: '/Library/Developer/CommandLineTools/usr/bin/swiftc', missing: [] });
+    expect(calls).toEqual(['xcode-select -p', 'xcrun --find swiftc']);
+  });
+
+  it('không phải macOS: báo cần chạy trên Mac, không gọi lệnh nào', () => {
+    const { run, calls } = fakeRun({});
+    const r = findToolchain({ run, platform: 'linux' });
+    expect(r.missing[0].fix).toBe('chạy npm run dist:mac trên máy Mac');
+    expect(calls).toEqual([]);
+  });
+});
+
+describe('build-native: đọc kết quả audio-tap --probe', () => {
+  it('nhận đúng 1 dòng JSON ok hoặc ok:false có kind hợp lệ', () => {
+    expect(parseProbe('{"ok":true}\n')).toEqual({ result: { ok: true }, problem: '' });
+    const r = parseProbe('{"ok":false,"kind":"permission","detail":"chưa cho phép"}\n');
+    expect(r.problem).toBe('');
+    expect(r.result.kind).toBe('permission');
+  });
+
+  it('từ chối nhiều dòng, không phải JSON, thiếu ok hay kind lạ', () => {
+    expect(parseProbe('').problem).toContain('đã in 0 dòng');
+    expect(parseProbe('{"ok":true}\n{"ok":true}\n').problem).toContain('đã in 2 dòng');
+    expect(parseProbe('xin chào\n').problem).toContain('không phải JSON');
+    expect(parseProbe('{"kind":"error"}').problem).toContain('thiếu trường ok');
+    expect(parseProbe('{"ok":false,"kind":"lạ"}').problem).toContain('kind lạ');
+  });
+
+  it('đạt khi ok hoặc chỉ thiếu quyền; unsupported và error thì không', () => {
+    expect(probePasses({ ok: true })).toBe(true);
+    expect(probePasses({ ok: false, kind: 'permission' })).toBe(true);
+    expect(probePasses({ ok: false, kind: 'unsupported' })).toBe(false);
+    expect(probePasses({ ok: false, kind: 'error' })).toBe(false);
+    expect(probePasses(null)).toBe(false);
+  });
+
+  it('checkHelper: thiếu binary thì báo đường dẫn, không chạy lệnh nào', () => {
+    const { run, calls } = fakeRun({});
+    const bin = path.join(mk(), APP_HELPER);
+    expect(checkHelper(bin, { run }).problems).toEqual([`thiếu ${bin} (hoặc không có quyền chạy)`]);
+    expect(calls).toEqual([]);
+  });
+
+  it('checkHelper: helper arm64, đã ký, probe báo permission thì đạt; probe báo error thì không', () => {
+    const bin = path.join(mk(), 'cunot-helper');
+    mkdirSync(path.dirname(bin), { recursive: true }); writeFileSync(bin, 'x'); chmodSync(bin, 0o755);
+    const base = { lipo: { status: 0, stdout: 'arm64\n' }, codesign: { status: 0 } };
+    const ok = checkHelper(bin, { run: fakeRun({ ...base, [bin]: { status: 0, stdout: '{"ok":false,"kind":"permission","detail":"x"}\n' } }).run });
+    expect(ok.problems).toEqual([]);
+    const bad = checkHelper(bin, { run: fakeRun({ ...base, [bin]: { status: 0, stdout: '{"ok":false,"kind":"error","detail":"AudioHardwareCreateProcessTap lỗi"}\n' } }).run });
+    expect(bad.problems).toEqual(['audio-tap --probe báo error: AudioHardwareCreateProcessTap lỗi']);
+    const x86 = checkHelper(bin, { run: fakeRun({ ...base, lipo: { status: 0, stdout: 'x86_64\n' }, [bin]: { status: 0, stdout: '{"ok":true}\n' } }).run });
+    expect(x86.problems[0]).toContain('không có kiến trúc arm64');
+  });
+});
+
+describe('build-native: cấu hình đóng gói', () => {
+  it('electron-builder chép resources/native vào native, không commit bản build, dist:mac build trước và kiểm sau', () => {
+    expect(read('electron-builder.yml')).toMatch(/- from: resources\/native\n {4}to: native\n/);
+    expect(read('.gitignore').split('\n')).toContain('resources/native');
+    const pkg = JSON.parse(read('package.json'));
+    const dist: string = pkg.scripts['dist:mac'];
+    expect(dist.indexOf('node scripts/build-native.mjs && ')).toBeLessThan(dist.indexOf('electron-builder --mac'));
+    expect(dist).toContain('node scripts/whisper-bundle.mjs --check-app && node scripts/build-native.mjs --check-app && ');
+  });
+
+  it('--check-app với .app thiếu helper: thoát mã 1, in đường dẫn thiếu và lệnh chạy lại', () => {
+    const app = path.join(mk(), 'CuNot.app');
+    mkdirSync(path.join(app, 'Contents', 'Resources'), { recursive: true });
+    const r = spawnSync(process.execPath, [path.join(ROOT, 'scripts/build-native.mjs'), '--check-app', app], { encoding: 'utf8' });
+    expect(r.status).toBe(1);
+    expect(r.stderr).toContain('thiếu cunot-helper');
+    expect(r.stderr).toContain(path.join(app, APP_HELPER));
+    expect(r.stderr).toContain('npm run dist:mac');
+  });
+});
