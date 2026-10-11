@@ -177,8 +177,8 @@ export async function enhancePair(n, uses) {
   if (ctrl.signal.aborted) { toast('Đã huỷ. Bản tóm tắt đang dùng vẫn giữ nguyên.', 'info', 3000); return; }
   const ok = results.map((r, k) => r.status === 'fulfilled' ? r.value : null);
   const ids = ok.map(r => r ? addVersion(n, r.e, r.meta) : null);
-  // Gợi ý thư mục lấy theo bên xong đầu tiên (Bản 1 trước), không có thì giữ gợi ý cũ
-  const sug = (ok[0] || ok[1])?.suggestion; if (sug) n.folderSuggest = sug;
+  // Gợi ý thư mục lấy theo bên xong đầu tiên có gợi ý (Bản 1 trước), không bên nào có thì giữ gợi ý cũ
+  const sug = ok.find(r => r?.suggestion)?.suggestion; if (sug) n.folderSuggest = sug;
   save();
   if (ok[0] && ok[1]) {
     // Không đóng hộp tiến trình: openCompare đổi nó thành hộp So sánh tại chỗ, không nháy, không chạy lại hiệu ứng mở
