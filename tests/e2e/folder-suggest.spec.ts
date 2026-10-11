@@ -190,6 +190,55 @@ for (const [label, patch] of [['không có trường thu_muc', (j: any) => { del
   });
 }
 
+test('thư mục gợi ý bị xoá ở thanh bên: mở lại ghi chú, dải hiện dạng thư mục mới cùng tên; Nhận tạo lại và chuyển ghi chú vào', async ({ page }) => {
+  await setup(page, { folder: 'Cá nhân' });
+  await summarize(page);
+  await expect(strip(page).locator('strong')).toHaveText('Cá nhân');
+  expect((await noteOf(page, ID)).folderSuggest).toMatchObject({ folderId: 'ca-nhan' });
+
+  // Xoá thư mục bằng menu … ở thanh bên: không hộp thoại
+  await page.locator('#sidebar .side-section .folder-row', { hasText: 'Cá nhân' }).locator('[data-action="folder-menu"]').click();
+  await page.locator('[role="menu"][data-level="0"] [data-action="folder-delete"]').click();
+  await expect(toastWith(page, 'Đã xoá thư mục “Cá nhân”.')).toBeVisible();
+  await expect(page.locator('#sidebar .folder-row', { hasText: 'Cá nhân' })).toHaveCount(0);
+
+  await page.evaluate(() => { location.hash = '#/home'; });
+  await expect(page.locator('#note-title-input')).toHaveCount(0);
+  await page.evaluate(i => { location.hash = '#/note/' + i; }, ID);
+  await expect(page.locator('#note-title-input')).toBeVisible();
+  await expect(strip(page)).toContainText('Thư mục mới “Cá nhân”');
+
+  await strip(page).locator('[data-action="folder-suggest-accept"]').click();
+  await expect(toastWith(page, 'Đã tạo thư mục “Cá nhân” và chuyển ghi chú vào.')).toBeVisible();
+  await expect(strip(page)).toHaveCount(0);
+  await expect(page.locator('#folder-select option:checked')).toHaveText('Cá nhân');
+  await expect(sideCount(page, 'Cá nhân')).toHaveText('1');
+  const s = await page.evaluate(k => JSON.parse(localStorage.getItem(k) as string), STORE_KEY);
+  const f = s.folders.find((x: any) => x.name === 'Cá nhân');
+  expect(f).toBeTruthy();
+  expect(f.id).not.toBe('ca-nhan');
+  expect(s.notes.find((x: any) => x.id === ID).folder).toBe(f.id);
+  await expectOnlyProgressModal(page);
+});
+
+test('thu_muc dài hơn 30 ký tự: không có dải, bản tóm tắt vẫn lưu bình thường', async ({ page }) => {
+  const long = 'Kế hoạch giao hàng cho đối tác miền Bắc';
+  expect(long.length).toBeGreaterThan(30);
+  await setup(page, { folder: long });
+  await summarize(page);
+  await expect(page.locator('#view')).toContainText('nhóm chốt phương án hai');
+  await expect(strip(page)).toHaveCount(0);
+  const n = await noteOf(page, ID);
+  expect(n.folderSuggest ?? null).toBeNull();
+  expect(n.folder).toBe('');
+  expect(n.enhanced.summary).toContain('nhóm chốt phương án hai');
+  await expectOnlyProgressModal(page);
+
+  await reload(page);
+  await expect(strip(page)).toHaveCount(0);
+  expect((await noteOf(page, ID)).enhanced.summary).toContain('nhóm chốt phương án hai');
+});
+
 test('ghi chú đã có thư mục: không có dải, thư mục giữ nguyên', async ({ page }) => {
   const srv = await fakeServers(page, { folder: 'Khách hàng' });
   await openApp(page, { settings: LLM_READY });
