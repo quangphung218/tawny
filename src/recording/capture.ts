@@ -24,6 +24,8 @@ import { ensureLiveMic, getMic, listMics, micErrKind, micPermState, needCheck, p
 import { micProblemModal, permExplainModal } from './errors';
 import { audioExt, dropAudio, pickMime } from './files';
 import { scheduleLine } from './live';
+import { bridge } from '../platform/bridge';
+import { startSysAudio, stopSysAudio, sysAudioNode, type SysAudioSession } from './sysaudio';
 import { precheckModal } from './precheck';
 import { reviewModal } from './review';
 
@@ -87,30 +89,42 @@ export function recStartedText(withDisplay: boolean, remind: boolean) {
 export function sysAudioEndedText() { return isDesktop() ? 'Âm thanh của máy bị ngắt. Vẫn ghi tiếp từ micro.' : 'Đã ngừng chia sẻ tab. Vẫn ghi tiếp từ micro.'; }
 export function sysAudioMixFailText() { return isDesktop() ? 'Không trộn được âm thanh của máy. Mình chỉ ghi từ micro.' : 'Không trộn được âm thanh tab. Mình chỉ ghi từ micro.'; }
 export async function startCapture(n, micStream) {
-  const c = recCfg(); let disp = null; let recStream = micStream;
+  const c = recCfg(); let disp = null; let sys: SysAudioSession | null = null; let recStream = micStream;
   media.speech = await resolveSpeech();
-  if (c.source === 'mic-tab' && navigator.mediaDevices.getDisplayMedia) {
-    // Desktop không có hộp chọn tab: tiến trình chính trả về âm thanh hệ thống (loopback, electron/main.ts)
-    const desktop = isDesktop();
+  const desktop = isDesktop(); const sysApi = desktop ? bridge()?.sysAudio : undefined;
+  if (c.source === 'mic-tab' && (sysApi || navigator.mediaDevices.getDisplayMedia)) {
     toast(desktop ? 'Cú Nốt thu thêm âm thanh của máy (Zoom, Meet…).' : 'Chọn tab cuộc họp và bật “Chia sẻ âm thanh của tab”.', 'info', 4500);
-    try {
-      disp = await navigator.mediaDevices.getDisplayMedia({ video: true, audio: true });
-      if (!disp.getAudioTracks().length) { stopStream(disp); disp = null; toast(desktop ? 'Không thu được âm thanh của máy. Mình chỉ ghi từ micro.' : 'Tab đã chọn chưa bật chia sẻ âm thanh. Mình chỉ ghi từ micro.', 'error', 5000); }
-    } catch (e) { disp = null; toast(desktop ? 'Không thu được âm thanh của máy. Mình chỉ ghi từ micro.' : 'Bạn chưa chọn tab. Mình chỉ ghi từ micro.', 'info', 4000); }
+    // Desktop: thử cunot-helper (Core Audio tap) trước, không được thì getDisplayMedia (loopback, electron/main.ts), rồi chỉ micro
+    if (sysApi) sys = await startSysAudio(sysApi);
+    if (!sys && navigator.mediaDevices.getDisplayMedia) {
+      try {
+        disp = await navigator.mediaDevices.getDisplayMedia({ video: true, audio: true });
+        if (!disp.getAudioTracks().length) { stopStream(disp); disp = null; toast(desktop ? 'Không thu được âm thanh của máy. Mình chỉ ghi từ micro.' : 'Tab đã chọn chưa bật chia sẻ âm thanh. Mình chỉ ghi từ micro.', 'error', 5000); }
+      } catch (e) { disp = null; toast(desktop ? 'Không thu được âm thanh của máy. Mình chỉ ghi từ micro.' : 'Bạn chưa chọn tab. Mình chỉ ghi từ micro.', 'info', 4000); }
+    } else if (!sys) toast('Không thu được âm thanh của máy. Mình chỉ ghi từ micro.', 'error', 5000);
   }
-  if (c.countdown && !(await countdown(3))) { stopStream(micStream); stopStream(disp); toast('Đã huỷ ghi âm.', 'info', 1800); return; }
+  if (c.countdown && !(await countdown(3))) { stopStream(micStream); stopStream(disp); stopSysAudio(sys); toast('Đã huỷ ghi âm.', 'info', 1800); return; }
   try {
-    const AC = window.AudioContext || (window as any).webkitAudioContext; media.ctx = new AC();
+    // Context chạy ở tần số của helper để worklet không phải lấy mẫu lại; trình duyệt từ chối thì worklet tự nội suy
+    const AC = window.AudioContext || (window as any).webkitAudioContext;
+    try { media.ctx = sys ? new AC({ sampleRate: sys.sampleRate }) : new AC(); } catch (e) { media.ctx = new AC(); }
     media.analyser = media.ctx.createAnalyser(); media.analyser.fftSize = 512;
     const micSrc = media.ctx.createMediaStreamSource(micStream); micSrc.connect(media.analyser);
-    if (disp) {
-      const dest = media.ctx.createMediaStreamDestination(); micSrc.connect(dest);
-      const tabSrc = media.ctx.createMediaStreamSource(new MediaStream(disp.getAudioTracks())); tabSrc.connect(dest); tabSrc.connect(media.analyser);
+    const ended = () => { if (rec.active) toast(sysAudioEndedText(), 'info', 4000); };
+    const other = sys ? await sysAudioNode(media.ctx, sys, ended) : disp ? media.ctx.createMediaStreamSource(new MediaStream(disp.getAudioTracks())) : null;
+    if (other) {
+      // 2 kênh: kênh 0 là micro, kênh 1 là âm thanh của máy/tab. Analyser nghe cả hai để mức âm và phát hiện im lặng tính cả người bên kia
+      const merger = media.ctx.createChannelMerger(2); micSrc.connect(merger, 0, 0); other.connect(merger, 0, 1); other.connect(media.analyser);
+      const dest = media.ctx.createMediaStreamDestination(); dest.channelCount = 2; merger.connect(dest);
       recStream = dest.stream;
-      disp.getTracks().forEach(t => t.onended = () => { if (rec.active) toast(sysAudioEndedText(), 'info', 4000); });
+      if (disp) disp.getTracks().forEach(t => t.onended = ended);
     }
-  } catch (e) { media.ctx = null; media.analyser = null; if (disp) { stopStream(disp); disp = null; toast(sysAudioMixFailText(), 'error', 4000); } }
-  media.stream = micStream; media.display = disp; media.mime = pickMime(); media.chunks = []; media.dirty = false;
+  } catch (e) {
+    if (media.ctx) media.ctx.close().catch(() => {});
+    media.ctx = null; media.analyser = null; recStream = micStream;
+    if (disp || sys) { stopStream(disp); disp = null; stopSysAudio(sys); sys = null; toast(sysAudioMixFailText(), 'error', 4000); }
+  }
+  media.stream = micStream; media.display = disp; media.sys = sys; media.channels = disp || sys ? 'mic+system' : ''; media.mime = pickMime(); media.chunks = []; media.dirty = false;
   const opt: MediaRecorderOptions = { audioBitsPerSecond: QUALITY[c.quality].bps }; if (media.mime) opt.mimeType = media.mime;
   try { media.recorder = new MediaRecorder(recStream, opt); } catch (e) { media.recorder = new MediaRecorder(recStream); }
   media.mime = media.recorder.mimeType || media.mime || 'audio/webm';
@@ -126,7 +140,7 @@ export function beginRec(n, mode) {
   const sp = mode === 'real' ? media.speech : 'sample';
   n.tsource = sp === 'local' ? 'browser-local' : sp === 'cloud' ? 'browser' : (mode === 'real' ? (usesWhisper() ? 'whisper-pending' : 'model-sample') : 'sample'); save();
   if (sp === 'local' || sp === 'cloud') speechStart(n, sp === 'local'); else if (n.tsource !== 'whisper-pending') scheduleLine();
-  toast(mode === 'real' ? recStartedText(!!media.display, rec.remind) : 'Đang chạy lời thoại mẫu, không tạo file ghi âm.', 'info', rec.remind ? 5000 : 3200);
+  toast(mode === 'real' ? recStartedText(!!(media.display || media.sys), rec.remind) : 'Đang chạy lời thoại mẫu, không tạo file ghi âm.', 'info', rec.remind ? 5000 : 3200);
   rec.remind = false;
   render();
 }
@@ -223,19 +237,20 @@ export function recStop(opts: Record<string, any> = {}) {
     const recorder = media.recorder;
     recorder.onstop = async () => {
       const blob = new Blob(media.chunks, { type: media.mime });
-      stopStream(media.stream); stopStream(media.display);
+      stopStream(media.stream); stopStream(media.display); stopSysAudio(media.sys);
       if (media.ctx) { media.ctx.close().catch(() => {}); }
       guardsOff();
-      Object.assign(media, { stream: null, display: null, recorder: null, chunks: [], ctx: null, analyser: null });
+      const channels = media.channels;
+      Object.assign(media, { stream: null, display: null, sys: null, channels: '', recorder: null, chunks: [], ctx: null, analyser: null });
       // Xoá toàn bộ dữ liệu: onstop chạy sau AudioDB.clear(), lưu lúc này sẽ để lại file không thuộc ghi chú nào
       if (opts.discard) return;
       if (n && blob.size) {
         const id = uid('a');
-        try { await AudioDB.put(id, blob); n.audio = { id, mime: blob.type || 'audio/webm', size: blob.size, duration: seconds, createdAt: Date.now() }; if (!privCfg().persistAsked) askPersist(true); }
+        try { await AudioDB.put(id, blob); n.audio = { id, mime: blob.type || 'audio/webm', size: blob.size, duration: seconds, createdAt: Date.now(), ...(channels ? { channels } : {}) }; if (!privCfg().persistAsked) askPersist(true); }
         catch (e) { toast(isDesktop() ? 'Không lưu được file ghi âm vào Cú Nốt. Mình tải file về máy ngay để không mất.' : 'Không lưu được file ghi âm vào trình duyệt. Mình tải file về máy ngay để không mất.', 'error', 5000); downloadBlob(`${slug(n.title)}-${n.date}.${audioExt(blob.type)}`, blob); }
       }
       finish();
     };
     recorder.stop();
-  } else { guardsOff(); finish(); }
+  } else { stopSysAudio(media.sys); media.sys = null; guardsOff(); finish(); }
 }
