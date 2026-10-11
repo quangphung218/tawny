@@ -1,0 +1,26 @@
+[
+  {
+    "file": "ghi-chu-cot-trai.png",
+    "selector": ".folder-nav",
+    "x": 316,
+    "y": 124,
+    "w": 220,
+    "h": 267
+  },
+  {
+    "file": "goi-y-thu-muc.png",
+    "selector": ".meta-row",
+    "x": 316,
+    "y": 146,
+    "w": 916,
+    "h": 40
+  },
+  {
+    "file": "nhan-them.png",
+    "selector": "#modal-root .modal",
+    "x": 360,
+    "y": 245,
+    "w": 560,
+    "h": 310
+  }
+]
