@@ -30,18 +30,21 @@ export type FakeServer = {
   missing: string[];
   /** Chờ trước khi trả lời mỗi request chat (ms) */
   delay: number;
+  /** Thư mục model gợi ý (trường thu_muc); thiếu là chuỗi rỗng */
+  folder?: string;
   calls: Call[];
 };
 
 /* ---------- Nội dung model trả về ---------- */
 /** JSON tóm tắt theo SUM_SCHEMA. Mỗi model có một việc riêng để màn So sánh có mục "Chỉ có ở bản này". */
-export function summaryOf(model: string) {
+export function summaryOf(model: string, folder = '') {
   return {
     tong_quan: `Bản tóm tắt của ${model}: nhóm chốt phương án hai.`,
     diem_chinh: ['[00:02] Chốt phương án hai', 'Bàn thêm về ngân sách quý sau'],
     quyet_dinh: ['Dùng phương án hai'],
     viec_can_lam: [{ viec: 'Gửi kế hoạch chi tiết', nguoi: '', han: 'thứ Tư' }, { viec: `Việc riêng của ${model}`, nguoi: '', han: '' }],
     cau_hoi: [],
+    thu_muc: folder,
   };
 }
 export const CHAT_ANSWER = 'Cuộc họp chốt dùng phương án hai cho bản phát hành tới.';
@@ -64,7 +67,7 @@ export async function fakeServers(page: Page, init: Partial<FakeServer> = {}): P
   const answer = (c: Call, body: any) => {
     if (c.kind === 'chunk') { const m = /Lời thoại phần (\d+)\//.exec(String(body.messages[1]?.content || '')); return chunkText(m ? +m[1] : 0); }
     if (c.kind === 'chat') return CHAT_ANSWER;
-    return JSON.stringify(summaryOf(c.model || ''));
+    return JSON.stringify(summaryOf(c.model || '', srv.folder));
   };
   const handle = (server: Call['server']) => async (route: Route) => {
     if (await preflight(route)) return;
