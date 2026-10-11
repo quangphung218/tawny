@@ -1,4 +1,4 @@
-import { addTag, allTags, matchTags, normalizeTag, removeTag, TAG_MAX, tagError } from '../../src/data/tags';
+import { addTag, allTags, matchTags, normalizeTag, removeTag, restoreTag, TAG_MAX, tagError } from '../../src/data/tags';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { replaceState, state } from '../../src/core/state';
 import { DATA_VERSION, migrate } from '../../src/data/migrate';
@@ -39,6 +39,15 @@ describe('tagError, addTag, removeTag', () => {
     expect(i).toBe(1); expect(n.tags).toEqual(['sales', 'kick off']);
     n.tags.splice(i, 0, 'demo'); expect(n.tags).toEqual(['sales', 'demo', 'kick off']);
     expect(removeTag(n, 'khong-co')).toBe(-1);
+  });
+  it('restoreTag chèn lại đúng vị trí (giới hạn trong độ dài mảng), không tạo trùng khi đã thêm lại', () => {
+    const n = note('a', ['sales', 'demo', 'kick off']);
+    const i = removeTag(n, 'demo');
+    expect(restoreTag(n, 'demo', i)).toBe(true); expect(n.tags).toEqual(['sales', 'demo', 'kick off']);
+    const j = removeTag(n, 'kick off'); removeTag(n, 'demo');
+    expect(restoreTag(n, 'kick off', j)).toBe(true); expect(n.tags).toEqual(['sales', 'kick off']);
+    removeTag(n, 'sales'); addTag(n, 'Sales');
+    expect(restoreTag(n, 'sales', 0)).toBe(false); expect(n.tags).toEqual(['kick off', 'sales']);
   });
 });
 
