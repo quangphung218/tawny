@@ -318,7 +318,7 @@ Ghi chú khi đọc sơ đồ:
 | Ollama | Thật: `/api/tags`, `/api/chat` | |
 | LM Studio, llama.cpp, Jan | Thật: `/v1/models`, `/v1/chat/completions` | |
 | OpenAI, Anthropic, Google (tóm tắt, hỏi đáp) | Thật ở bản desktop: tiến trình chính gọi Chat Completions, Messages API, generateContent bằng key trong Keychain | |
-| OpenAI, Deepgram (lời thoại) | Kết nối và danh sách model thật (desktop); lời thoại vẫn là kết quả mẫu | Gọi API chuyển giọng nói thật. Key đã lưu trong keychain của hệ điều hành |
+| OpenAI, Deepgram (lời thoại) | Ẩn khỏi lựa chọn lời thoại ở Model AI; cấu hình cũ đang chọn chúng tự chuyển sang whisper.cpp, key đã lưu giữ nguyên | Gọi API chuyển giọng nói thật rồi mở lại hai lựa chọn này. Key đã lưu trong keychain của hệ điều hành |
 | Lịch Google, Outlook | **Mô phỏng** bằng dữ liệu mẫu | OAuth, đồng bộ sự kiện |
 | Phát hiện Zoom, Meet, Teams | **Mô phỏng** | Theo dõi tiến trình đang dùng micro (macOS: Core Audio; Windows: Audio Session API) |
 | Tự tách người nói | **Mô phỏng**, người dùng chọn người đang nói bằng tay | Diarization (pyannote hoặc nhà cung cấp có sẵn) |

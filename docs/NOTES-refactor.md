@@ -60,7 +60,7 @@ Các hàm giao diện của màn ghi chú, Cài đặt, Model AI (`appendLine`, 
 | `src/shell/` | Thanh bên, thanh dưới, thanh đang ghi (`index.ts`); `mascot`, `avatar`, `statusBadge`, `noteRow` (`widgets.ts`) |
 | `src/core/theme.ts`, `scroll.ts`, `files.ts` | Chế độ màu; vị trí cuộn; `download`, `downloadBlob`, `slug`, `copyText` |
 | `src/data/query.ts` | `noteById`, `sortedNotes`, `openActions`, `meetingStatus`, `blankNote`, `whoName`… |
-| `src/ai/providers.ts`, `sample.ts` | Nhà cung cấp, `testProvider`, `llmErrorHtml`, `useFor`; kết quả mẫu `buildEnhanced`, `chatAnswer` |
+| `src/ai/providers.ts` | Nhà cung cấp, `testProvider`, `llmErrorHtml`, `useFor` |
 | `src/recording/files.ts`, `live.ts` | File ghi âm trong IndexedDB, `purgeOldAudio`; `recNow`, lời thoại mẫu, `appendLine`, `addMark` |
 | `src/transcript/times.ts`, `pack.ts` | Mốc thời gian của ý tóm tắt; gói nhận dạng của Chrome, `resolveSpeech` |
 
