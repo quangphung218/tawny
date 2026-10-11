@@ -185,6 +185,7 @@ export async function enhancePair(n, uses) {
     ui.noteTab = 'enhanced'; ui.viewVer = { ...(ui.viewVer || {}), [n.id]: ids[0] };
     if (route().name !== 'note' || route().arg.split('?')[0] !== n.id) go('note/' + n.id); else render();
     openCompare(n, ids[0], ids[1]);
+    if (sug) announcePairSuggest(n);
     toast('Cả 2 model đã xong. Chọn bản bạn ưng rồi bấm Dùng bản này.', 'success', 4500);
     return;
   }
@@ -198,4 +199,8 @@ export async function enhancePair(n, uses) {
   const mc = $('.modal .mascot'); if (mc) { mc.classList.remove('mascot--processing'); mc.classList.add(ok[0] || ok[1] ? 'mascot--done' : 'mascot--idle'); }
   const foot = $('.modal-foot'); if (foot) foot.innerHTML = `<a class="btn" href="#/ai" data-action="close-modal">${icon('settings', 'icon icon-sm')}Mở Model AI</a><button class="btn btn-primary" data-action="close-modal">Đóng</button>`;
   const okId = ids[0] || ids[1]; if (okId) { ui.noteTab = 'enhanced'; ui.viewVer = { ...(ui.viewVer || {}), [n.id]: okId }; if (route().name === 'note' && route().arg.split('?')[0] === n.id) render(); }
+  if (sug) announcePairSuggest(n);
 }
+/* Gợi ý thư mục sau khi chạy 2 model: đọc như enhanceReal. Dải nằm dưới hộp So sánh / hộp kết quả và go() vẽ màn ghi chú
+   ở lượt sự kiện sau (hashchange), nên chờ một nhịp rồi mới hỏi câu đọc; dải không hiện thì không đọc. */
+function announcePairSuggest(n) { setTimeout(() => announceFirstRun(folderSuggestAnnounce(n))); }

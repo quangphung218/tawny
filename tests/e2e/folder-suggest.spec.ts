@@ -134,6 +134,8 @@ test('chạy 2 model (Thử model khác): đóng hộp So sánh thì dải gợi
   await modal(page).locator('#redo-go').click();
   await expect(modal(page).locator('#modal-title')).toHaveText('So sánh hai bản tóm tắt', { timeout: 10_000 });
   expect(chatCalls(srv).filter(c => c.kind === 'summary').map(c => c.model).slice(-2).sort()).toEqual([A, B].sort());
+  // Trình đọc màn hình nghe gợi ý ngay khi hộp So sánh còn mở
+  await expect(page.locator('#sr-live')).toHaveText(/AI gợi ý thư mục Khách hàng/);
 
   await page.keyboard.press('Escape');
   await expect(page.locator('#modal-root')).toBeEmpty();

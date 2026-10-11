@@ -218,7 +218,7 @@ flowchart TD
   - `SUM_SCHEMA` có thêm trường `thu_muc` (tên thư mục hoặc chuỗi rỗng). System prompt kèm danh sách tên thư mục hiện có (tối đa 30 tên, `folderPromptRule`): model ghi đúng tên một thư mục có sẵn, hoặc tên thư mục mới tối đa 30 ký tự.
   - `thu_muc` là trường tuỳ chọn: thiếu, không phải chuỗi, rỗng, quá dài hoặc tên không hợp lệ thì coi như không có gợi ý, bản tóm tắt vẫn lưu bình thường (`resolveFolderSuggest`). Tên trùng thư mục có sẵn (không phân biệt hoa thường) thì gợi ý trỏ tới thư mục đó.
   - Chỉ gợi ý khi ghi chú chưa thuộc thư mục nào. Gợi ý ghi vào `note.folderSuggest` kèm model đã tóm tắt (`by`): model tóm tắt đang chọn với Tóm tắt thường và tự xử lý sau khi ghi, model được chọn với Thử model khác.
-  - Chạy 2 model song song: lấy gợi ý của Bản 1 nếu bên đó xong, không thì của Bản 2; cả hai không có gợi ý thì giữ gợi ý cũ.
+  - Chạy 2 model song song: lấy gợi ý của bên thành công đầu tiên có gợi ý, xét Bản 1 trước. Bản 1 lỗi hoặc không gợi ý thì dùng gợi ý của Bản 2; cả hai không có gợi ý thì giữ gợi ý cũ. Có gợi ý thì trình đọc màn hình đọc "AI gợi ý thư mục …" như Tóm tắt thường.
   - Trình soạn hiện dải "AI gợi ý" cạnh ô Thư mục với nút Nhận và Bỏ (`src/screens/folder-suggest.ts`). Nhận: tạo thư mục khi cần, chuyển ghi chú vào, thông báo có Hoàn tác (thư mục vừa tạo bị bỏ nếu chưa ghi chú nào khác dùng). Bỏ hoặc tự đổi thư mục: xoá gợi ý.
 - **Phiên bản:**
   - Mỗi lần tóm tắt tạo một phiên bản, tối đa 10 bản (`MAX_VERSIONS`).
