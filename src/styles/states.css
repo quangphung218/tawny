@@ -73,3 +73,9 @@
   /* Màn Việc cần làm đặt margin:0 ngay trên thẻ (src/screens/tasks.ts): chỉ !important mới bù được phần đệm thêm */
   .filters[style*="margin:0"] { margin-top: calc(2px - var(--ring-reach)) !important; }
 }
+
+/* Nhãn trong trình soạn (screens/tags.ts, P9): ô nhập thế chỗ chip Thêm nhãn, cao bằng chip để hàng meta không nhảy.
+   Dùng lại kiểu ô và dòng lỗi của thư mục (folders.css); lỗi nằm ngay dưới ô, ô không rộng quá khung hẹp. */
+.tag-edit { display: inline-flex; flex-direction: column; gap: var(--s1); max-width: 100%; }
+.tag-edit .folder-inline-input { width: 180px; max-width: 100%; min-height: 40px; padding: 4px 14px; border-radius: var(--r-pill); font-size: var(--fs-xs); }
+.tag-edit .folder-inline-error { padding: 0 var(--s1); }

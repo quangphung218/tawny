@@ -3,7 +3,7 @@ import { scrollPos } from '../core/scroll';
 import { ui } from '../core/state';
 import { onClick, onDblClick } from './click';
 import { onChange, onFocusOut, onInput, onSubmit, onToggle } from './forms';
-import { onFolderEditKey, onShortcutKey, onTabKey, onTemplateKey, onTranscriptKey } from './keys';
+import { onFolderEditKey, onShortcutKey, onTabKey, onTagEditKey, onTemplateKey, onTranscriptKey } from './keys';
 
 /** Đăng ký mọi bộ lắng nghe của app, đúng thứ tự gốc trong prototype. Gọi một lần lúc khởi động. */
 export function installEvents() {
@@ -21,6 +21,7 @@ export function installEvents() {
   document.addEventListener('keydown', onTemplateKey);
   document.addEventListener('keydown', onTabKey);
   document.addEventListener('keydown', onFolderEditKey); // trước onShortcutKey: Esc trong ô tên thư mục không đóng menu kéo
+  document.addEventListener('keydown', onTagEditKey); // trước onShortcutKey: Esc trong ô nhãn không đóng thông báo
   document.addEventListener('keydown', onShortcutKey);
   window.addEventListener('beforeunload', () => { if (ui.current) { ui.scroll[ui.current] = scrollPos(); } });
 }
