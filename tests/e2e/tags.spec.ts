@@ -1,0 +1,240 @@
+import { expect, test, type Page } from '@playwright/test';
+import { DONE_ID, openApp, openNote, STORE_KEY, toastWith } from './ai/helpers';
+import { expectLayoutSane, watchConsole } from './audit/guard';
+import { expectInstantSwitch, stopFrames, watchFrames } from './frames';
+
+/* P9 · Nhãn: thêm tại chỗ ở .meta-row của trình soạn (ô nhập + menu sổ gợi ý nhãn đã dùng, lỗi ngay dưới ô, không hộp thoại),
+   bỏ nhãn có Hoàn tác, mục Nhãn ở cột trái màn Ghi chú để lọc (kết hợp với thư mục), dữ liệu cũ v4 được chuẩn hoá (migration v5).
+   Dữ liệu mẫu: n-standup-0210 có "standup"; "sales" và "ý tưởng" mỗi nhãn ở 2 ghi chú, sáu nhãn khác mỗi nhãn 1 ghi chú. */
+
+const chip = (page: Page) => page.locator(`.meta-row [data-action="add-tag"][data-note="${DONE_ID}"]`);
+const input = (page: Page) => page.locator('.meta-row [data-tag-edit]');
+const error = (page: Page) => page.locator('.meta-row [data-tag-error]');
+const tagsOf = (page: Page) => page.locator('.meta-row .tag').allTextContents();
+const suggest = (page: Page) => page.getByRole('menu', { name: 'Gợi ý nhãn' });
+const tagNav = (page: Page) => page.locator('.folder-nav .tag-nav');
+const tagBtn = (page: Page, name: string) => tagNav(page).locator(`[data-action="notes-tag"][data-value="${name}"]`);
+const folderBtn = (page: Page, id: string) => page.locator(`.folder-nav [data-action="notes-folder"][data-value="${id}"]`);
+const rows = (page: Page) => page.locator('#view .note-row');
+const storedTags = (page: Page, id: string) => page.evaluate(({ k, id }) => JSON.parse(localStorage.getItem(k) as string).notes.find((n: any) => n.id === id).tags as string[], { k: STORE_KEY, id });
+async function reload(page: Page) { await page.reload(); await expect(page.locator('#view h1, #view .title-input').first()).toBeVisible(); }
+async function openNotes(page: Page) {
+  await page.goto('/#/notes');
+  await expect(rows(page).first()).toBeVisible();
+  // Chuyển động vào màn (stagger) xong hẳn, để watchFrames chỉ thấy chuyển động do đổi bộ lọc
+  await page.evaluate(() => Promise.all(document.querySelector('#view')!.getAnimations({ subtree: true }).filter(a => a.effect?.getComputedTiming().endTime !== Infinity).map(a => a.finished.catch(() => {}))));
+  await page.waitForTimeout(100);
+}
+
+test('thêm nhãn tại chỗ: không hộp thoại, gợi ý chọn bằng mũi tên và Enter, lỗi trống/trùng dưới ô, ô vẫn mở để thêm tiếp, Esc về chip', async ({ page }) => {
+  const errs = watchConsole(page);
+  await openApp(page);
+  await openNote(page, DONE_ID);
+  await chip(page).click();
+  await expect(page.locator('#modal-root')).toBeEmpty();
+  await expect(input(page)).toBeFocused();
+
+  // Gõ "st": nhãn ghi chú đã có (standup) không nằm trong gợi ý, không gì khớp thì không có menu
+  await input(page).pressSequentially('st');
+  await expect(suggest(page)).toHaveCount(0);
+  // Gõ "k": menu gợi ý nhãn đã dùng có chứa "k", focus vẫn ở ô
+  await input(page).fill('');
+  await input(page).pressSequentially('k');
+  await expect(suggest(page)).toBeVisible();
+  await expect(suggest(page).getByRole('menuitem')).toHaveText(['kickoff']);
+  await expect(input(page)).toBeFocused();
+  await page.keyboard.press('ArrowDown');
+  await expect(suggest(page).getByRole('menuitem', { name: 'kickoff' })).toBeFocused();
+  await page.keyboard.press('Enter');
+  await expect(toastWith(page, 'Đã thêm nhãn “kickoff”.')).toBeVisible();
+  expect(await tagsOf(page)).toEqual(['standup', 'kickoff']);
+  // Ô vẫn mở, trống, có focus: gõ tiếp nhãn mới (viết thường) rồi Enter
+  await expect(input(page)).toBeFocused();
+  await expect(input(page)).toHaveValue('');
+  await input(page).pressSequentially('Ưu Tiên');
+  await page.keyboard.press('Enter');
+  await expect(toastWith(page, 'Đã thêm nhãn “ưu tiên”.')).toBeVisible();
+  expect(await tagsOf(page)).toEqual(['standup', 'kickoff', 'ưu tiên']);
+  await expect(input(page)).toBeFocused();
+  await expect(page.locator('#modal-root')).toBeEmpty();
+
+  // Trống: lỗi ngay dưới ô
+  await page.keyboard.press('Enter');
+  await expect(input(page)).toHaveAttribute('aria-invalid', 'true');
+  await expect(error(page)).toHaveAttribute('role', 'alert');
+  await expect(error(page)).toHaveText('Nhập tên nhãn.');
+  // Trùng (khác hoa thường): lỗi ngay dưới ô, không thêm
+  await input(page).pressSequentially('STANDUP');
+  await expect(error(page)).toHaveText('');
+  await page.keyboard.press('Enter');
+  await expect(error(page)).toHaveText('Ghi chú đã có nhãn “standup”.');
+  const box = (await input(page).boundingBox())!; const err = (await error(page).boundingBox())!;
+  expect(err.y).toBeGreaterThanOrEqual(box.y + box.height - 1);
+  expect(Math.abs(err.x - box.x)).toBeLessThan(40);
+  expect(await tagsOf(page)).toEqual(['standup', 'kickoff', 'ưu tiên']);
+
+  // Esc: đóng ô, focus về chip, không thêm gì
+  await page.keyboard.press('Escape');
+  await expect(input(page)).toHaveCount(0);
+  await expect(chip(page)).toBeFocused();
+  await expect(page.locator('#modal-root')).toBeEmpty();
+  await reload(page);
+  expect(await storedTags(page, DONE_ID)).toEqual(['standup', 'kickoff', 'ưu tiên']);
+  await expectLayoutSane(page, errs);
+});
+
+test('bỏ nhãn rồi Hoàn tác trả lại đúng chỗ; bỏ hẳn thì còn sau khi tải lại', async ({ page }) => {
+  await openApp(page);
+  await openNote(page, DONE_ID);
+  await chip(page).click();
+  await input(page).fill('demo');
+  await page.keyboard.press('Enter');
+  await page.keyboard.press('Escape');
+  expect(await tagsOf(page)).toEqual(['standup', 'demo']);
+
+  await page.locator('[data-action="remove-tag"][data-tag="standup"]').click();
+  expect(await tagsOf(page)).toEqual(['demo']);
+  expect(await storedTags(page, DONE_ID)).toEqual(['demo']);
+  await toastWith(page, 'Đã bỏ nhãn “standup”.').locator('[data-toast-undo]').click();
+  expect(await tagsOf(page)).toEqual(['standup', 'demo']);
+  expect(await storedTags(page, DONE_ID)).toEqual(['standup', 'demo']);
+  await reload(page);
+  expect(await tagsOf(page)).toEqual(['standup', 'demo']);
+
+  await page.locator('[data-action="remove-tag"][data-tag="demo"]').click();
+  await expect(toastWith(page, 'Đã bỏ nhãn “demo”.')).toBeVisible();
+  await reload(page);
+  expect(await tagsOf(page)).toEqual(['standup']);
+  expect(await storedTags(page, DONE_ID)).toEqual(['standup']);
+  await expect(page.locator('#modal-root')).toBeEmpty();
+});
+
+test('màn Ghi chú: mục Nhãn có số đếm; bấm lọc đúng, kết hợp thư mục, bấm lại bỏ lọc, Xoá bộ lọc về tất cả', async ({ page }) => {
+  await openApp(page);
+  await openNotes(page);
+  const total = await rows(page).count();
+  expect(total).toBe(9);
+  await expect(tagNav(page).locator('.side-label')).toHaveText('Nhãn');
+  // Nhiều ghi chú trước: sales và ý tưởng mỗi nhãn 2 ghi chú
+  await expect(tagNav(page).locator('[data-action="notes-tag"]').first()).toHaveAttribute('data-value', 'sales');
+  await expect(tagBtn(page, 'sales').locator('.small')).toHaveText('2');
+  await expect(tagBtn(page, 'ý tưởng').locator('.small')).toHaveText('2');
+  await expect(tagBtn(page, 'standup').locator('.small')).toHaveText('1');
+  await expect(tagNav(page).locator('[data-action="notes-tag"]')).toHaveCount(8);
+
+  // Lọc theo nhãn
+  await tagBtn(page, 'ý tưởng').click();
+  await expect(tagBtn(page, 'ý tưởng')).toHaveAttribute('aria-pressed', 'true');
+  await expect(rows(page)).toHaveCount(2);
+  await expect(rows(page).filter({ hasText: 'Brainstorm tính năng hỏi đáp' })).toHaveCount(1);
+  await expect(rows(page).filter({ hasText: 'Ghi chú ý tưởng cuối tuần' })).toHaveCount(1);
+
+  // Kết hợp với thư mục: chỉ ghi chú vừa có nhãn vừa trong thư mục
+  await folderBtn(page, 'san-pham').click();
+  await expect(rows(page)).toHaveCount(1);
+  await expect(rows(page)).toContainText('Brainstorm tính năng hỏi đáp');
+  await expect(tagBtn(page, 'ý tưởng')).toHaveAttribute('aria-pressed', 'true');
+
+  // Bấm lại nhãn đang lọc: bỏ lọc nhãn, giữ thư mục
+  await tagBtn(page, 'ý tưởng').click();
+  await expect(tagBtn(page, 'ý tưởng')).toHaveAttribute('aria-pressed', 'false');
+  await expect(folderBtn(page, 'san-pham')).toHaveAttribute('aria-pressed', 'true');
+  await expect(rows(page)).toHaveCount(Number(await folderBtn(page, 'san-pham').locator('.small').textContent()));
+
+  // Thư mục và nhãn không chung ghi chú nào: trống, Xoá bộ lọc về Tất cả và bỏ cả nhãn
+  await folderBtn(page, 'tuyen-dung').click();
+  await tagBtn(page, 'sales').click();
+  await expect(rows(page)).toHaveCount(0);
+  await expect(page.locator('#view .empty')).toContainText('Không có ghi chú nào có nhãn “sales” trong bộ lọc hiện tại.');
+  await page.locator('[data-action="notes-clear"]').click();
+  await expect(rows(page)).toHaveCount(total);
+  await expect(folderBtn(page, 'all')).toHaveAttribute('aria-pressed', 'true');
+  await expect(tagNav(page).locator('[aria-pressed="true"]')).toHaveCount(0);
+  await expect(page.locator('#modal-root')).toBeEmpty();
+});
+
+/* Đổi qua lại giữa các nhãn (và bỏ lọc) ở cột trái: danh sách đổi ngay trong một khung hình, dòng chung giữ node (frames.ts). */
+for (const theme of ['light', 'dark'] as const) {
+  test(`đổi nhãn qua lại (${theme === 'dark' ? 'tối' : 'sáng'}): danh sách đổi ngay, không chớp`, async ({ page }) => {
+    await page.emulateMedia({ colorScheme: theme });
+    await openApp(page);
+    await openNotes(page);
+    await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
+    const total = await rows(page).count();
+    // '' là bấm lại nhãn đang lọc để bỏ lọc
+    const seq = ['sales', 'ý tưởng', 'standup', '', 'retro', 'sales', '', 'demo', 'ý tưởng', ''];
+    let cur = '';
+    for (const [i, t] of seq.entries()) {
+      const name = t || cur;
+      const want = t ? Number(await tagBtn(page, t).locator('.small').textContent()) : total;
+      await watchFrames(page);
+      await tagBtn(page, name).click();
+      await expect(tagBtn(page, name)).toHaveAttribute('aria-pressed', String(!!t));
+      await expect(rows(page)).toHaveCount(want);
+      await page.waitForTimeout(450); // dài hơn mọi chuyển động dòng (220ms) và thời gian chờ gỡ dòng rời (400ms)
+      expectInstantSwitch(await stopFrames(page), `lần ${i + 1}: → ${t || 'bỏ lọc'}`);
+      cur = t;
+    }
+  });
+}
+
+test('khổ 390px: ô nhãn, menu gợi ý và lỗi nằm trong màn; màn Ghi chú không cuộn ngang', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  const errs = watchConsole(page);
+  await openApp(page);
+  await openNote(page, DONE_ID);
+  await chip(page).click();
+  await input(page).pressSequentially('s');
+  await expect(suggest(page)).toBeVisible();
+  for (const el of [input(page), suggest(page)]) {
+    const b = (await el.boundingBox())!;
+    expect(b.x).toBeGreaterThanOrEqual(0);
+    expect(b.x + b.width).toBeLessThanOrEqual(390);
+  }
+  // Nhãn trùng: không gì khớp nên menu đóng, lỗi hiện dưới ô
+  await input(page).fill('standup');
+  await expect(suggest(page)).toHaveCount(0);
+  await page.keyboard.press('Enter');
+  await expect(error(page)).toHaveText('Ghi chú đã có nhãn “standup”.');
+  const eb = (await error(page).boundingBox())!;
+  expect(eb.x).toBeGreaterThanOrEqual(0);
+  expect(eb.x + eb.width).toBeLessThanOrEqual(390);
+  await expectLayoutSane(page);
+
+  await page.goto('/#/notes');
+  await expect(rows(page).first()).toBeVisible();
+  await expectLayoutSane(page, errs);
+});
+
+test('dữ liệu cũ v4 có nhãn viết hoa, trùng, rỗng: được chuẩn hoá khi mở app, lọc theo nhãn đã chuẩn hoá', async ({ page }) => {
+  await openApp(page);
+  await page.evaluate(k => {
+    const s = JSON.parse(localStorage.getItem(k) as string);
+    s.schemaVersion = 4;
+    s.notes = s.notes.slice(0, 2);
+    s.notes[0].tags = ['Sales', 'sales', '  Khẩn   Cấp ', '', 'KHẨN CẤP', 42];
+    s.notes[1].tags = ['SALES'];
+    localStorage.setItem(k, JSON.stringify(s));
+  }, STORE_KEY);
+  await reload(page);
+  const ids = await page.evaluate(k => JSON.parse(localStorage.getItem(k) as string).notes.map((n: any) => n.id), STORE_KEY);
+
+  await openNotes(page);
+  await expect(tagNav(page).locator('[data-action="notes-tag"]')).toHaveCount(2);
+  await expect(tagBtn(page, 'sales').locator('.small')).toHaveText('2');
+  await expect(tagBtn(page, 'khẩn cấp').locator('.small')).toHaveText('1');
+  await tagBtn(page, 'khẩn cấp').click();
+  await expect(rows(page)).toHaveCount(1);
+
+  // Lưu lại dạng đã chuẩn hoá ở lần ghi kế tiếp, còn sau khi tải lại
+  await openNote(page, ids[1]);
+  await page.locator(`.meta-row [data-action="add-tag"][data-note="${ids[1]}"]`).click();
+  await input(page).fill('Mới');
+  await page.keyboard.press('Enter');
+  await expect(toastWith(page, 'Đã thêm nhãn “mới”.')).toBeVisible();
+  await reload(page);
+  const s = await page.evaluate(k => JSON.parse(localStorage.getItem(k) as string), STORE_KEY);
+  expect(s.schemaVersion).toBe(5);
+  expect(s.notes.find((n: any) => n.id === ids[0]).tags).toEqual(['sales', 'khẩn cấp']);
+  expect(s.notes.find((n: any) => n.id === ids[1]).tags).toEqual(['sales', 'mới']);
+});
