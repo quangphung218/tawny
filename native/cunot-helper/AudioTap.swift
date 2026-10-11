@@ -118,11 +118,10 @@ final class AudioTap {
   /** Tạo tap toàn hệ thống loại trừ các PID cho trước (PID nào chưa có audio object thì bỏ qua), rồi aggregate device chứa tap. */
   init(excluding pids: [pid_t]) throws {
     do {
-      let excluded = pids.compactMap(processObject(pid:)).map { NSNumber(value: $0) }
-      let desc = CATapDescription(stereoGlobalTapButExcludeProcesses: excluded)
+      // muteBehavior mặc định là không tắt tiếng: người dùng vẫn nghe loa như thường
+      let desc = CATapDescription(stereoGlobalTapButExcludeProcesses: pids.compactMap(processObject(pid:)))
       desc.name = "Cu Not audio tap"
       desc.isPrivate = true
-      desc.muteBehavior = .unmuted
       try check(AudioHardwareCreateProcessTap(desc, &tapID), "AudioHardwareCreateProcessTap")
 
       var addr = globalAddress(kAudioTapPropertyFormat)
