@@ -112,11 +112,13 @@ test('Bỏ gợi ý rồi tải lại: dải không hiện; Tóm tắt lại th�
   await reload(page);
   await expect(strip(page)).toHaveCount(0);
   await expect(page.locator('[data-action="enhance"]')).toContainText('Tóm tắt lại');
+  // Tải lại trang xoá bộ đếm hộp thoại, gắn lại
+  await watchModals(page);
   await summarize(page);
   await expect(strip(page)).toBeVisible();
   await expect(strip(page).locator('strong')).toHaveText('Cá nhân');
   expect((await noteOf(page, ID)).folderSuggest).toMatchObject({ folderId: 'ca-nhan' });
-  await expectOnlyProgressModal(page, 2);
+  await expectOnlyProgressModal(page);
 });
 
 test('chạy 2 model (Thử model khác): đóng hộp So sánh thì dải gợi ý hiện đúng tên', async ({ page }) => {
