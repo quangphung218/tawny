@@ -35,7 +35,8 @@ export function onToggle(e) {
 export function onChange(e) {
   const el = e.target; const a = el.dataset.action; const noteId = el.dataset.note; const n = noteId ? noteById(noteId) : null;
   // Ô chọn thư mục ở đầu ghi chú: vẽ lại cả màn để dòng tên thư mục và số đếm ở thanh bên cập nhật ngay (ô chọn giữ node nên giữ focus)
-  if (el.dataset.bind === 'folder') { moveNote(n, el.value); save(); render(); return; }
+  // Tự chọn thư mục thì bỏ luôn gợi ý của AI, để về Không thư mục sau đó không hiện lại gợi ý cũ
+  if (el.dataset.bind === 'folder') { moveNote(n, el.value); n.folderSuggest = null; save(); render(); return; }
   switch (a) {
     case 'toggle-action': { const act = n.enhanced.actions[+el.dataset.index]; act.done = el.checked; save(); (el.closest('.task-row') || el.closest('.action-row, .check')).classList.toggle('is-done', el.checked); if (route().name === 'home') { const badge = $('#todo-count'); if (badge) badge.textContent = openActions().length + ' mở'; } if (route().name === 'tasks' && ui.tasksStatus !== 'all') setTimeout(render, 450); renderSidebar(); toast(el.checked ? 'Đã đánh dấu xong.' : 'Đã mở lại việc.', 'info', 1500); break; }
     case 'set-owner': n.enhanced.actions[+el.dataset.index].owner = el.value; save(); break;

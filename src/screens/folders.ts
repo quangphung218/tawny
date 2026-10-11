@@ -138,7 +138,7 @@ export function menuNewFolderCommit(input: HTMLInputElement) {
   const name = input.value; const err = folderNameError(name);
   if (err) { showInlineError(input, err); return; }
   const nf = createFolder(name);
-  const target = noteById(input.dataset.folderMenuNew || ''); if (target) moveNote(target, nf.id);
+  const target = noteById(input.dataset.folderMenuNew || ''); if (target) { moveNote(target, nf.id); target.folderSuggest = null; }
   save(); closeMenu(true); render();
   toast(target ? `Đã tạo thư mục “${esc(nf.name)}” và chuyển ghi chú vào.` : `Đã tạo thư mục “${esc(nf.name)}”.`);
 }
