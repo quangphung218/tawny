@@ -2,12 +2,13 @@ import { completeAI, defaultDetect, defaultRecCfg, dropUntestedDefaultModel, ens
 import { todayISO } from '../core/clock';
 import { deleteKey, hasKey, keysInKeychain, setKey } from '../platform/secrets';
 import { SAMPLE_FOLDERS } from './sample';
+import { normalizeTag } from './tag-name';
 import type { AppState } from './types';
 
 /* ---------- Phiên bản dữ liệu lưu ở localStorage ----------
    Mỗi migration nâng từ phiên bản `to - 1` lên `to`, chạy tuần tự. Dữ liệu không có schemaVersion là v0
    (prototype). Thêm phiên bản mới: tăng DATA_VERSION và thêm một mục vào cuối MIGRATIONS. */
-export const DATA_VERSION = 4;
+export const DATA_VERSION = 5;
 
 interface Migration { to: number; up(s: any): void }
 
@@ -77,6 +78,21 @@ export const MIGRATIONS: Migration[] = [
       const used = new Set(notes.map(n => n.folder).filter(Boolean));
       for (const f of SAMPLE_FOLDERS) if (used.has(f.id) && !have.has(f.id)) { s.folders.push({ ...f }); have.add(f.id); }
       for (const n of notes) if (!n.folder || !have.has(n.folder)) n.folder = '';
+    },
+  },
+  {
+    // v4 → v5: nhãn chuẩn hoá (data/tags.ts: chữ thường, không trùng, không rỗng, tối đa 20 ký tự) và gợi ý thư mục
+    // (note.folderSuggest); gợi ý trỏ tới thư mục đã xoá thì bỏ.
+    to: 5,
+    up(s) {
+      const notes = Array.isArray(s.notes) ? s.notes : [];
+      const have = new Set((Array.isArray(s.folders) ? s.folders : []).map(f => f.id));
+      for (const n of notes) {
+        const tags = Array.isArray(n.tags) ? n.tags : [];
+        n.tags = [...new Set(tags.filter(t => typeof t === 'string').map(normalizeTag).filter(Boolean))];
+        const fs = n.folderSuggest;
+        if (fs && fs.folderId && !have.has(fs.folderId)) delete n.folderSuggest;
+      }
     },
   },
 ];
