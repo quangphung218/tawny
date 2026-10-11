@@ -238,3 +238,68 @@ test('dữ liệu cũ v4 có nhãn viết hoa, trùng, rỗng: được chuẩn 
   expect(s.notes.find((n: any) => n.id === ids[0]).tags).toEqual(['sales', 'khẩn cấp']);
   expect(s.notes.find((n: any) => n.id === ids[1]).tags).toEqual(['sales', 'mới']);
 });
+
+/* Dưới 1024px cột trái (.folder-nav) ẩn: nhãn hiện thành dải chip .tag-rail cuộn ngang dưới dải lọc, mỗi khổ một bản bấm được. */
+const railBtn = (page: Page, name: string) => page.locator(`.tag-rail [data-action="notes-tag"][data-value="${name}"]`);
+for (const vp of [{ width: 390, height: 844 }, { width: 900, height: 800 }]) {
+  test(`khổ ${vp.width}px: dải nhãn dưới dải lọc, lọc đúng, bấm lại bỏ lọc, trang không cuộn ngang`, async ({ page }) => {
+    await page.setViewportSize(vp);
+    const errs = watchConsole(page);
+    await openApp(page);
+    await openNotes(page);
+    const total = await rows(page).count();
+    await expect(page.locator('.folder-nav')).toBeHidden();
+    // Đúng một nhóm Nhãn hiện ở khổ này, nằm ngay dưới dải lọc
+    await expect(page.getByRole('group', { name: 'Nhãn' })).toHaveCount(1);
+    await expect(page.locator('.tag-rail')).toBeVisible();
+    await expect(page.locator('.tag-rail [data-action="notes-tag"]')).toHaveCount(8);
+    const fb = (await page.locator('.filters').boundingBox())!; const rb = (await page.locator('.tag-rail').boundingBox())!;
+    expect(rb.y).toBeGreaterThanOrEqual(fb.y + fb.height - 12);
+    // Chip nhãn đầu thẳng hàng với chip lọc đầu (không bị cuộn lệch vào phần đệm)
+    const fx = (await page.locator('.filters > .chip').first().boundingBox())!.x;
+    const tx = (await page.locator('.tag-rail > .chip').first().boundingBox())!.x;
+    expect(Math.abs(tx - fx)).toBeLessThan(2);
+    const noOverflow = () => page.evaluate(() => { const se = document.scrollingElement as HTMLElement; return se.scrollWidth <= se.clientWidth; });
+    expect(await noOverflow()).toBe(true);
+
+    await railBtn(page, 'ý tưởng').click();
+    await expect(railBtn(page, 'ý tưởng')).toHaveAttribute('aria-pressed', 'true');
+    await expect(railBtn(page, 'ý tưởng')).toHaveClass(/is-active/);
+    await expect(page.locator('.tag-rail [aria-pressed="true"]')).toHaveCount(1);
+    await expect(rows(page)).toHaveCount(2);
+    await expect(rows(page).filter({ hasText: 'Brainstorm tính năng hỏi đáp' })).toHaveCount(1);
+    expect(await noOverflow()).toBe(true);
+
+    // Nhãn ở cuối dải cũng bấm được (dải tự cuộn bên trong)
+    const last = page.locator('.tag-rail [data-action="notes-tag"]').last();
+    const lastName = (await last.getAttribute('data-value'))!;
+    await last.click();
+    await expect(railBtn(page, lastName)).toHaveAttribute('aria-pressed', 'true');
+    await expect(rows(page)).toHaveCount(Number(await railBtn(page, lastName).locator('.chip-count').textContent()));
+
+    await railBtn(page, lastName).click();
+    await expect(railBtn(page, lastName)).toHaveAttribute('aria-pressed', 'false');
+    await expect(page.locator('.tag-rail [aria-pressed="true"]')).toHaveCount(0);
+    await expect(rows(page)).toHaveCount(total);
+    expect(await noOverflow()).toBe(true);
+    await expectLayoutSane(page, errs);
+  });
+}
+
+test('nhóm Nhãn có role=group tên "Nhãn", nằm ngoài nav Thư mục; desktop chỉ hiện bản ở cột trái', async ({ page }) => {
+  await openApp(page);
+  await openNotes(page);
+  const nav = page.getByRole('navigation', { name: 'Thư mục' });
+  await expect(nav).toBeVisible();
+  await expect(nav.locator('[data-action="notes-tag"]')).toHaveCount(0);
+  await expect(nav.getByRole('group', { name: 'Nhãn' })).toHaveCount(0);
+  const group = page.getByRole('group', { name: 'Nhãn' });
+  await expect(group).toHaveCount(1);
+  await expect(group).toHaveAttribute('aria-label', 'Nhãn');
+  await expect(group).toHaveClass(/tag-nav/);
+  await expect(page.locator('.tag-rail')).toBeHidden();
+  // Nhóm vẫn nằm dưới các thư mục ở cột trái
+  const nb = (await nav.boundingBox())!; const gb = (await group.boundingBox())!;
+  expect(gb.y).toBeGreaterThanOrEqual(nb.y + nb.height);
+  expect(Math.abs(gb.x - nb.x)).toBeLessThan(2);
+});
