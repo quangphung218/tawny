@@ -80,8 +80,17 @@
 .tag-edit .folder-inline-input { width: 180px; max-width: 100%; min-height: 40px; padding: 4px 14px; border-radius: var(--r-pill); font-size: var(--fs-xs); }
 .tag-edit .folder-inline-error { padding: 0 var(--s1); }
 /* Mục Nhãn dưới các thư mục ở cột trái màn Ghi chú (screens/notes.ts, P9): nút dùng kiểu .folder-item, cách nhóm Thư mục
-   một khoảng như giữa hai mục ở thanh bên. Dưới 1024px cả .folder-nav ẩn (screens.css) nên khổ hẹp không bị cuộn ngang. */
+   một khoảng như giữa hai mục ở thanh bên. Dưới 1024px cả .folder-nav ẩn (screens.css), nhãn chuyển sang dải .tag-rail. */
 .folder-nav .tag-nav { margin-top: var(--s4); min-width: 0; }
+/* Dải chip nhãn dưới dải lọc, chỉ hiện dưới 1024px (desktop dùng .tag-nav ở cột trái, mỗi khổ một bản để không đọc trùng).
+   Cuộn ngang trong khung; đệm --ring-reach và lề âm bằng đúng phần đệm để vòng focus của chip sát mép không bị cắt.
+   Dưới 768px tràn ra sát mép màn như .filters. Không snap: snap theo đầu chip kéo chip đầu lệch vào phần đệm. */
+.tag-rail { --od-gap: var(--s2); --od-rail-pad: 0px; scroll-snap-type: none; padding: var(--ring-reach); margin: calc(-1 * var(--ring-reach)) calc(-1 * var(--ring-reach)) calc(var(--s2) - var(--ring-reach)); }
+.tag-rail > .chip { max-width: min(220px, 85%); }
+.tag-rail > .chip > span:not(.chip-count) { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.tag-rail > .chip > .icon { flex: none; }
+@media (min-width: 1024px) { .tag-rail { display: none; } }
+@media (max-width: 767px) { .tag-rail { margin-inline: calc(-1 * var(--s4)); padding-inline: var(--s4); } }
 /* Dải gợi ý thư mục ngay sau ô Thư mục (screens/folder-suggest.ts, P9): viền nét đứt nền vàng nhạt để khác hẳn nhãn đã gắn.
    Chữ dùng --ink trên --sun-soft nên đọc được cả sáng lẫn tối. Khổ hẹp: tên co lại (…), hai nút xuống dòng trong dải. */
 .folder-suggest { display: inline-flex; align-items: center; flex-wrap: wrap; gap: var(--s1) var(--s2); max-width: 100%; min-width: 0; padding: 2px 4px 2px 12px; border: 1.5px dashed var(--outline); border-radius: var(--r-pill); background: var(--sun-soft); color: var(--ink); font-size: var(--fs-xs); }
