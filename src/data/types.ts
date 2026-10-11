@@ -14,10 +14,16 @@ export interface NoteAudio { id: string; mime: string; size: number; duration: n
 export interface ActionItem { text: string; owner: string; done: boolean; [k: string]: any }
 export interface Enhanced { summary: string; points: string[]; decisions: string[]; actions: ActionItem[]; questions: string[]; [k: string]: any }
 
+/** Thư mục AI gợi ý sau khi tóm tắt (data/folders.ts): folderId là thư mục đã có, thiếu là tên thư mục mới. by: model đã gợi ý. */
+export interface FolderSuggest { folderId?: string; name: string; by?: { provider: string; model: string }; at: number }
+
 export interface Note {
   id: string; title: string; date: string; start: string; end: string; calendar: boolean;
-  /** folder: id trong state.folders; rỗng là không thư mục */
+  /** folder: id trong state.folders; rỗng là không thư mục.
+      tags: nhãn chữ thường, không trùng, tối đa 20 ký tự (data/tags.ts) */
   attendees: string[]; folder: string; tags: string[]; template: string;
+  /** Gợi ý thư mục đang chờ người dùng nhận hoặc bỏ; null hoặc thiếu là không có gợi ý */
+  folderSuggest?: FolderSuggest | null;
   raw: string;
   transcript: TranscriptLine[];
   tsource?: TranscriptSource | null;
