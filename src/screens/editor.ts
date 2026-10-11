@@ -21,6 +21,7 @@ import { audioExt, audioURL } from '../recording/files';
 import { attachTimes, lineTime, TIME_KEYS } from '../transcript/times';
 import { avatar, avatars, mascot, statusBadge } from '../shell/widgets';
 import { noteFolderItems } from './folders';
+import { tagClusterHtml } from './tags';
 
 /* =====================================================================
    EDITOR
@@ -49,7 +50,7 @@ export function renderEditor(arg) {
           ${avatars(n.attendees, 5)}<span class="small muted">${n.attendees.map(personName).join(', ')}</span>
           <label class="sr-only" for="folder-select">Thư mục</label>
           <select class="input select-inline" id="folder-select" data-bind="folder" data-note="${n.id}"><option value="" ${f ? '' : 'selected'}>Không thư mục</option>${folders().map(x => `<option value="${x.id}" ${x.id === n.folder ? 'selected' : ''}>${esc(x.name)}</option>`).join('')}</select>
-          <span class="od-cluster" style="--od-gap:6px">${n.tags.map(t => `<span class="tag">${esc(t)}<button class="tag-remove" data-action="remove-tag" data-note="${n.id}" data-tag="${esc(t)}" aria-label="Bỏ nhãn ${esc(t)}">${icon('x', 'icon icon-sm')}</button></span>`).join('')}<button class="chip" data-action="add-tag" data-note="${n.id}">${icon('tag', 'icon icon-sm')}Thêm nhãn</button></span>
+          ${tagClusterHtml(n)}
         </div>
       </div>
       <div class="toolbar" role="toolbar" aria-label="Công cụ ghi chú">
