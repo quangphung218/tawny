@@ -1,6 +1,6 @@
 # Cú Nốt: tài liệu bàn giao cho dev
 
-Cập nhật: 6/10/2026 · Bản prototype: `index.html` (khoảng 387 KB, một file)
+Cập nhật: 11/10/2026 · Bản prototype: `index.html` (khoảng 387 KB, một file)
 
 ## Mục lục
 
@@ -214,6 +214,12 @@ flowchart TD
   - Ollama: mỗi request gửi `options.num_ctx` theo độ dài prompt (4096, 8192 hoặc 16384 token, `src/ai/llm.ts`), vì mặc định Ollama chỉ 4096 token và tự cắt phần đầu prompt mà không báo. Prompt vẫn vượt 16384 token (ví dụ Ghi chú tay rất dài) thì app không gửi, hộp lỗi báo nội dung vượt ngữ cảnh tối đa.
   - LM Studio và API tương thích OpenAI không nhận độ dài ngữ cảnh theo request; độ dài ngữ cảnh đặt lúc nạp model trong LM Studio.
   - Nếu JSON sai định dạng, app nhờ model viết lại một lần.
+- **Gợi ý thư mục** (`src/ai/folder-suggest.ts`, `src/data/folders.ts`): đi kèm đúng lần gọi tóm tắt, không thêm request.
+  - `SUM_SCHEMA` có thêm trường `thu_muc` (tên thư mục hoặc chuỗi rỗng). System prompt kèm danh sách tên thư mục hiện có (tối đa 30 tên, `folderPromptRule`): model ghi đúng tên một thư mục có sẵn, hoặc tên thư mục mới tối đa 30 ký tự.
+  - `thu_muc` là trường tuỳ chọn: thiếu, không phải chuỗi, rỗng, quá dài hoặc tên không hợp lệ thì coi như không có gợi ý, bản tóm tắt vẫn lưu bình thường (`resolveFolderSuggest`). Tên trùng thư mục có sẵn (không phân biệt hoa thường) thì gợi ý trỏ tới thư mục đó.
+  - Chỉ gợi ý khi ghi chú chưa thuộc thư mục nào. Gợi ý ghi vào `note.folderSuggest` kèm model đã tóm tắt (`by`): model tóm tắt đang chọn với Tóm tắt thường và tự xử lý sau khi ghi, model được chọn với Thử model khác.
+  - Chạy 2 model song song: lấy gợi ý của Bản 1 nếu bên đó xong, không thì của Bản 2; cả hai không có gợi ý thì giữ gợi ý cũ.
+  - Trình soạn hiện dải "AI gợi ý" cạnh ô Thư mục với nút Nhận và Bỏ (`src/screens/folder-suggest.ts`). Nhận: tạo thư mục khi cần, chuyển ghi chú vào, thông báo có Hoàn tác (thư mục vừa tạo bị bỏ nếu chưa ghi chú nào khác dùng). Bỏ hoặc tự đổi thư mục: xoá gợi ý.
 - **Phiên bản:**
   - Mỗi lần tóm tắt tạo một phiên bản, tối đa 10 bản (`MAX_VERSIONS`).
   - Có màn So sánh 2 bản và chạy 2 model song song (`enhancePair`).
@@ -330,7 +336,7 @@ Ghi chú khi đọc sơ đồ:
 
 | Nơi lưu | Khoá | Nội dung |
 |---|---|---|
-| localStorage | `hat-ghi-chu-proto-v1` | `{ notes, templates, settings }` |
+| localStorage | `hat-ghi-chu-proto-v1` | `{ notes, folders, templates, settings, schemaVersion }` |
 | localStorage | `cu-not-pending-rec` | Thông tin bản ghi đang dở, dùng để khôi phục: `noteId`, `title`, `mime`, `seconds`, `parts` (số mẩu đã lưu), `at` |
 | IndexedDB | `cu-not-audio` | File ghi âm (Blob) theo `audio.id`. Bản ghi dở lưu từng mẩu 5 giây với khoá `pending-0`, `pending-1`…; khôi phục ghép lại từ mẩu 0. Bản ghi dở không có `parts` đọc khoá `pending` |
 
@@ -339,7 +345,9 @@ Ghi chú khi đọc sơ đồ:
 | Trường | Ý nghĩa |
 |---|---|
 | `id`, `title`, `date` (YYYY-MM-DD), `start`, `end`, `calendar` | Thông tin chung, `calendar = true` nếu đến từ lịch |
-| `attendees`, `folder`, `tags`, `template` | Người dự, thư mục, nhãn, mẫu |
+| `attendees`, `folder`, `template` | Người dự, thư mục (id trong `folders`, rỗng là không thư mục), mẫu |
+| `tags` | Nhãn: mảng chuỗi chữ thường, không trùng, không rỗng, tối đa 20 ký tự (`normalizeTag`, `src/data/tags.ts`). Danh sách nhãn chung tính từ mọi ghi chú, không lưu riêng |
+| `folderSuggest` | Gợi ý thư mục đang chờ: `{ folderId?, name, by: { provider, model }, at }`. Có `folderId` là thư mục đã có, thiếu là tên thư mục mới. Chỉ có khi ghi chú chưa thuộc thư mục nào; bị xoá (hoặc đặt `null`) khi Nhận, Bỏ hoặc đổi thư mục. Thiếu hoặc `null` là không có gợi ý |
 | `raw` | Ghi chú tay |
 | `transcript` | Mảng `[người_nói, câu, giây_bắt_đầu]` |
 | `tsource` | Nguồn lời thoại: `browser-local`, `browser`, `whisper-local`, `whisper-pending`, `model-sample`, `sample` |
@@ -347,6 +355,16 @@ Ghi chú khi đọc sơ đồ:
 | `enhanced` | Bản tóm tắt đang dùng: `{ summary, points[], decisions[], actions[{ text, owner, done }], questions[] }` kèm mốc thời gian |
 | `versions`, `vActive` | Lịch sử tóm tắt và bản đang dùng |
 | `marks`, `speakers`, `chat`, `whisper`, `duration` | Mốc đánh dấu, tên người nói đã đổi, hỏi đáp, thông tin lần chạy whisper, số phút đã ghi |
+
+**Phiên bản dữ liệu (`schemaVersion`):** hiện là 5 (`DATA_VERSION`). Khi mở app, `migrate()` chạy lần lượt các bước còn thiếu:
+
+| Lên bản | Việc làm |
+|---|---|
+| 1 | Gom các bước nâng cấp của prototype: tạo hoặc bổ sung `recording`, `privacy`, `detect`, `autoV2` |
+| 2 | Bản desktop chuyển API key từ localStorage vào Keychain |
+| 3 | Bỏ `google-stt` và model các bản trước tự điền |
+| 4 | Thư mục do người dùng tự quản (`folders`); ghi chú trỏ tới thư mục lạ về không thư mục |
+| 5 | Chuẩn hoá `tags` của mọi ghi chú (chữ thường, gộp khoảng trắng, cắt 20 ký tự, bỏ rỗng và trùng); bỏ `folderSuggest` trỏ tới thư mục đã xoá |
 
 **Cài đặt (`settings`):**
 
@@ -361,7 +379,7 @@ Ghi chú khi đọc sơ đồ:
 **Lưu ý khi làm bản thật:**
 
 - API key đang lưu dạng chữ thường trong localStorage. Bản thật phải chuyển vào keychain.
-- Dữ liệu cũ được nâng cấp ngay khi mở app, ví dụ `autoV2` hay việc tự tạo nhóm `detect` và `privacy`. Nên thay bằng cơ chế đánh số phiên bản dữ liệu.
+- Dữ liệu cũ được nâng cấp ngay khi mở app theo `schemaVersion` (`src/data/migrate.ts`, thiếu là v0). Thêm phiên bản: tăng `DATA_VERSION` và thêm một mục vào cuối `MIGRATIONS`.
 
 ## 7. Hệ thiết kế
 
