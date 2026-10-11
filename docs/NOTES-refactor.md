@@ -83,5 +83,5 @@ Các hàm giao diện của màn ghi chú, Cài đặt, Model AI (`appendLine`, 
 
 ### Ghi chú cho test
 
-- `tests/unit/prototype-source.test.ts`: kiểm tra `src/legacy` đã xoá, mỗi hàm cấp cao nhất của script prototype được khai báo đúng một lần trong `src/` (trừ `fetchJSON` đã thay bằng `src/ai/http.ts`), và đủ 9 file màn.
+- `tests/unit/prototype-source.test.ts`: kiểm tra `src/legacy` đã xoá, mỗi hàm cấp cao nhất của script prototype được khai báo đúng một lần trong `src/` (trừ `fetchJSON` đã thay bằng `src/ai/http.ts` và `shareModal` đã thay bằng menu sổ `exportMenu` trong `src/screens/editor.ts`), và đủ 9 file màn.
 - `tests/e2e/shortcuts.spec.ts`: G rồi H/N/T/R/A, N, ?, C, Esc, Mod+J, Mod+Z, Mod+Enter, R/M/R (micro giả). Mod+K và Esc của bảng lệnh có sẵn ở `overlays.spec.ts`.
