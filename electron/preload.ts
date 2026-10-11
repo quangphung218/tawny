@@ -11,6 +11,24 @@ ipcRenderer.on('cu-not:http-body', (_e, id: number, ev: HttpBody) => {
 });
 const chatTexts = new Map<number, (piece: string) => void>();
 ipcRenderer.on('cu-not:ai-chat-text', (_e, id: number, piece: string) => { chatTexts.get(id)?.(piece); });
+// Âm thanh của máy: tiến trình chính gửi MessagePort sau khi cunot-helper có dữ liệu. MessagePort không qua được contextBridge
+// nên bọc lại bằng hàm; tin trên port là { pcm: ArrayBuffer float32 mono } hoặc { ended: true }.
+type SysAudioMessage = { pcm: ArrayBuffer } | { ended: true };
+let sysAudioOnPort: ((port: { sampleRate: number; onMessage(cb: (m: SysAudioMessage) => void): void; close(): void }) => void) | null = null;
+let sysAudioPort: { close(): void } | null = null;
+ipcRenderer.on('cu-not:sysaudio-port', (e, info: { sampleRate: number }) => {
+  const port = e.ports[0]; if (!port) return;
+  sysAudioPort?.close();
+  sysAudioPort = port;
+  let listener: ((m: SysAudioMessage) => void) | null = null;
+  // addEventListener không tự start: tin đến trước onMessage nằm chờ trong port
+  port.addEventListener('message', (ev: { data: SysAudioMessage }) => listener?.(ev.data));
+  sysAudioOnPort?.({
+    sampleRate: info.sampleRate,
+    onMessage(cb) { listener = cb; port.start(); },
+    close() { port.close(); if (sysAudioPort === port) sysAudioPort = null; },
+  });
+});
 const chatRetries = new Map<number, (attempt: number, max: number) => void>();
 ipcRenderer.on('cu-not:ai-chat-retry', (_e, id: number, attempt: number, max: number) => { chatRetries.get(id)?.(attempt, max); });
 
@@ -46,5 +64,18 @@ contextBridge.exposeInMainWorld('cuNot', {
     has: (id: string): { has: boolean; hint: string } => ipcRenderer.sendSync('cu-not:secret', 'has', id),
     set: (id: string, value: string): boolean => ipcRenderer.sendSync('cu-not:secret', 'set', id, value),
     delete: (id: string): void => { ipcRenderer.sendSync('cu-not:secret', 'delete', id); },
+  },
+  // Âm thanh của máy qua cunot-helper (Core Audio tap). start trả { ok, sampleRate } hoặc { ok:false, kind }; port tới qua onPort.
+  sysAudio: {
+    probe: () => ipcRenderer.invoke('cu-not:sysaudio-probe'),
+    start(onPort: NonNullable<typeof sysAudioOnPort>) {
+      sysAudioOnPort = onPort;
+      return ipcRenderer.invoke('cu-not:sysaudio-start');
+    },
+    stop() {
+      sysAudioOnPort = null;
+      sysAudioPort?.close(); sysAudioPort = null;
+      return ipcRenderer.invoke('cu-not:sysaudio-stop');
+    },
   },
 });
