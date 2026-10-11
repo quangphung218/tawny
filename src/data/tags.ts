@@ -30,6 +30,14 @@ export function removeTag(n: Note, v: string): number {
   return i;
 }
 
+/** Hoàn tác removeTag: chèn v lại vị trí i (giới hạn trong độ dài mảng). Ghi chú đã có lại v thì không đổi gì, trả false. */
+export function restoreTag(n: Note, v: string, i: number): boolean {
+  const tags = n.tags || (n.tags = []);
+  if (tags.includes(v)) return false;
+  tags.splice(Math.max(0, Math.min(i, tags.length)), 0, v);
+  return true;
+}
+
 export interface TagCount { name: string; count: number }
 /** Mọi nhãn đang dùng kèm số ghi chú có nhãn, nhiều ghi chú trước, bằng nhau thì theo tên (vi). */
 export function allTags(): TagCount[] {

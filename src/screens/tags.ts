@@ -1,7 +1,7 @@
 import { $$, esc, icon } from '../core/dom';
 import { ui } from '../core/state';
 import { toast } from '../core/toast';
-import { addTag, matchTags, removeTag, TAG_MAX, tagError } from '../data/tags';
+import { addTag, matchTags, removeTag, restoreTag, TAG_MAX, tagError } from '../data/tags';
 import { noteById } from '../data/query';
 import { save } from '../data/save';
 import type { Note } from '../data/types';
@@ -132,12 +132,16 @@ function suggest(input: HTMLInputElement, all: boolean): HTMLElement | null {
   return menu;
 }
 
-/** Bỏ nhãn, Hoàn tác trên thông báo trả lại đúng chỗ. Focus sang nhãn kế bên, hết nhãn phía sau thì về chip Thêm nhãn. */
+/* Focus nút bỏ của nhãn t; không thấy (nhãn không hiện trên màn) thì về chip Thêm nhãn */
+function focusTag(noteId: string, t: string | undefined) {
+  const b = t !== undefined ? visible(`[data-action="remove-tag"][data-note="${CSS.escape(noteId)}"][data-tag="${CSS.escape(t)}"]`) : null;
+  if (b) b.focus({ preventScroll: true }); else focusChip(noteId);
+}
+/** Bỏ nhãn, Hoàn tác trên thông báo trả lại đúng chỗ (đã thêm lại nhãn đó thì không thêm lần nữa) và focus nút bỏ của nhãn.
+    Focus sang nhãn kế bên, hết nhãn phía sau thì về chip Thêm nhãn. */
 export function removeNoteTag(n: Note, tg: string) {
   const i = removeTag(n, tg); if (i < 0) return;
   save(); render();
-  const next = n.tags[i];
-  const b = next !== undefined ? visible(`[data-action="remove-tag"][data-note="${CSS.escape(n.id)}"][data-tag="${CSS.escape(next)}"]`) : null;
-  if (b) b.focus({ preventScroll: true }); else focusChip(n.id);
-  toast(`Đã bỏ nhãn “${esc(tg)}”.`, 'info', 5000, () => { n.tags.splice(i, 0, tg); save(); render(); });
+  focusTag(n.id, n.tags[i]);
+  toast(`Đã bỏ nhãn “${esc(tg)}”.`, 'info', 5000, () => { if (restoreTag(n, tg, i)) save(); render(); focusTag(n.id, tg); });
 }
