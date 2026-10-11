@@ -11,7 +11,8 @@ import { isSampleNote } from '../data/sample';
 import { save } from '../data/save';
 import { focusBack } from '../overlays/focus';
 import { proc } from '../processing';
-import { go } from '../router';
+import { go, render } from '../router';
+import { startCalendarSync } from '../calendar/sync';
 import { listMics, micLabel, perm, realMics, refreshMicSelects } from '../recording/devices';
 import { pre } from '../recording/precheck';
 
@@ -34,6 +35,8 @@ export async function onDeviceChange() {
   toast(`Đã chuyển sang micro mới: “${esc(dev.label)}”.`, 'info', 4000, () => { c.micId = prev; save(); refreshMicSelects(); toast(`Đã dùng lại “${esc(micLabel(prev))}”.`, 'info', 1800); });
 }
 if (navigator.mediaDevices && navigator.mediaDevices.addEventListener) navigator.mediaDevices.addEventListener('devicechange', onDeviceChange);
+// Lịch trên máy Mac (bản desktop): sự kiện thành ghi chú calendar:true, vẽ lại khi có thay đổi
+startCalendarSync(() => { render(); });
 
 export function detectSim(app) {
   const d = detectCfg();
@@ -52,7 +55,7 @@ function nowMin() { return nowMinutes(); }
 export function detectCheck() {
   if (det.card || rec.active || !state.settings.onboarded) return;
   const d = detectCfg(); const cal = state.settings.calendars;
-  if (!d.calendar || !(cal.google || cal.outlook)) return;
+  if (!d.calendar || !(cal.google || cal.outlook || cal.macos)) return;
   // Người dùng đi qua ob-finish (có firstRun) thấy ghi chú mẫu là dữ liệu mẫu, không phải cuộc họp thật của họ.
   // Dữ liệu cũ và fixture parity không có firstRun nên giữ hành vi của prototype.
   const skipSample = !!state.settings.firstRun;
