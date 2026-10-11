@@ -134,11 +134,13 @@ Kết quả: `release/Cu-Not-0.0.0-arm64.dmg` (tên theo `version` trong `packag
 `npm run dist:mac` chạy lần lượt, dừng ngay ở bước lỗi:
 
 1. `node scripts/whisper-bundle.mjs`: lấy `whisper-server` từ `resources/whisper/bin`, không có thì từ `resources/whisper-dev/bin`. Lấy model `WHISPER_MODEL` (mặc định `ggml-small-q5_1.bin`), kiểm SHA-256. Chép binary, thư viện đi kèm và đúng một model vào `resources/whisper-bundle/`. Thiếu gì thì in lệnh để có.
-2. `npm run icons:build`: sinh icon từ `assets/icon/*.svg`.
-3. `npm run electron:build`.
-4. `electron-builder --mac --arm64` theo `electron-builder.yml`.
-5. `node scripts/whisper-bundle.mjs --check-app`: kiểm `CuNot.app/Contents/Resources/whisper` có server chạy được và đúng model.
-6. `node scripts/check-packaged-launch.mjs`: mở app 10 giây với thư mục dữ liệu tạm. App phải còn chạy và đã mở cửa sổ. Chết sớm thì in mã thoát, log và crash report mới nhất.
+2. `node scripts/build-native.mjs`: build `cunot-helper` (Swift, `native/cunot-helper/`) bằng `swiftc` của Xcode Command Line Tools, ký ad-hoc vào `resources/native/`, chạy thử `audio-tap --probe`.
+3. `npm run icons:build`: sinh icon từ `assets/icon/*.svg`.
+4. `npm run electron:build`.
+5. `electron-builder --mac --arm64` theo `electron-builder.yml`.
+6. `node scripts/whisper-bundle.mjs --check-app`: kiểm `CuNot.app/Contents/Resources/whisper` có server chạy được và đúng model.
+7. `node scripts/build-native.mjs --check-app`: kiểm `CuNot.app/Contents/Resources/native/cunot-helper` chạy được `audio-tap --probe`.
+8. `node scripts/check-packaged-launch.mjs`: mở app 10 giây với thư mục dữ liệu tạm. App phải còn chạy và đã mở cửa sổ. Chết sớm thì in mã thoát, log và crash report mới nhất.
 
 Tên gói và chữ ký:
 
