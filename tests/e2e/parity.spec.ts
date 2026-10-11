@@ -58,8 +58,11 @@ const NOTES_390_FIXED = ['.notes-layout'];
    Hành vi do tests/e2e/folders.spec.ts và tests/unit/folders.test.ts kiểm. */
 const FOLDERS_SIDEBAR = ['#sidebar .side-section'];
 const FOLDERS_NOTES = [...FOLDERS_SIDEBAR, '.folder-nav'];
+/* P9: cụm nhãn ở hàng meta của trình soạn (nhãn kèm nút bỏ, chip Thêm nhãn) do screens/tags.ts vẽ; bấm Thêm nhãn mở ô nhập
+   tại chỗ có menu gợi ý thay cho hộp thoại của prototype. Bỏ vùng này; hành vi do tests/e2e/audit/tags-inline.spec.ts kiểm. */
+const TAGS_EDITOR = ['.meta-row > .od-cluster'];
 // Ô chọn tự vẽ (core/select.ts) đứng ngay sau select gốc, ẩn cả hai
-const FOLDERS_EDITOR = [...FOLDERS_SIDEBAR, '#folder-select', '#folder-select + .sel-box'];
+const FOLDERS_EDITOR = [...FOLDERS_SIDEBAR, '#folder-select', '#folder-select + .sel-box', ...TAGS_EDITOR];
 const SHOTS: Shot[] = [
   ...['#/home', '#/notes', '#/note/n-standup-0210', '#/tasks', '#/recordings', '#/templates', '#/ai', '#/settings']
     .map(hash => ({ name: hash.slice(2).replace(/\//g, '-'), hash, onboarded: true, hide: hash === '#/notes' ? FOLDERS_NOTES : hash.startsWith('#/note/') ? FOLDERS_EDITOR : FOLDERS_SIDEBAR, ...(hash === '#/ai' ? { skip: AI_P5_CHANGED } : {}), ...(hash === '#/notes' ? { skipNarrow: NOTES_390_FIXED } : {}) })),

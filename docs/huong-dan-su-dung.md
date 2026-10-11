@@ -248,7 +248,12 @@ Trong ghi chú, bấm **Hỏi về cuộc họp** (hoặc phím C). Khung bên p
 
 Dữ liệu mẫu có bốn thư mục riêng (Sản phẩm, Tuyển dụng, Khách hàng, Cá nhân). Khi bạn xoá dữ liệu mẫu, thư mục mẫu không còn ghi chú nào cũng được bỏ; thư mục bạn tự tạo giữ nguyên.
 
-**Nhãn.** Trong ghi chú, bấm **Thêm nhãn**, gõ tên nhãn (tối đa 20 ký tự), bấm **Thêm**. Bấm dấu X trên nhãn để bỏ.
+**Nhãn.** Nhãn viết thường, tối đa 20 ký tự, mỗi ghi chú không trùng nhãn.
+
+- **Thêm**: trong ghi chú, bấm **Thêm nhãn**, gõ tên ngay trong ô hiện ra, nhấn Enter. Ô vẫn mở để thêm nhãn tiếp; Esc để đóng. Rời ô khi còn chữ thì nhãn đó vẫn được thêm.
+- **Chọn nhãn đã dùng**: khi gõ, menu bên dưới ô gợi ý nhãn có sẵn ở các ghi chú khác. Bấm vào nhãn, hoặc nhấn mũi tên xuống rồi Enter.
+- Tên trống hoặc trùng nhãn ghi chú đã có thì có báo lỗi ngay dưới ô.
+- **Bỏ**: bấm dấu X trên nhãn; bấm **Hoàn tác** trên thông báo nếu lỡ tay.
 
 **Mẫu ghi chú.** Mẫu là bộ mục có sẵn để gõ nhanh khi họp, ví dụ "Standup hằng ngày". Ghi chú mới dùng mẫu mặc định.
 

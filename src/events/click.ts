@@ -39,6 +39,7 @@ import {
 } from '../screens/editor';
 import { ob, renderOnboarding } from '../screens/onboarding';
 import { askPersist, fillPermPanel, micTestToggle, policyText, refreshPermUI, shortcutsModal } from '../screens/settings';
+import { pickTag, removeNoteTag, startTagEdit } from '../screens/tags';
 import { focusTplCard, templateForm, validateTemplateForm } from '../screens/templates';
 import { pickAudioFile } from '../transcript/import';
 import { installPack, pickChoice } from '../transcript/pack';
@@ -216,9 +217,9 @@ export function onClick(e) {
     case 'duplicate-note': { const c = JSON.parse(JSON.stringify(n)); c.id = uid('n'); c.title = n.title + ' (bản sao)'; c.calendar = false; delete c.chat; delete c.audio; state.notes.unshift(c); save(); closeModal(); go('note/' + c.id); toast('Đã nhân bản ghi chú.'); break; }
     case 'clear-transcript': confirmModal({ title: 'Xoá lời thoại?', text: `Toàn bộ ${n.transcript.length} đoạn lời thoại của “${esc(n.title)}” sẽ bị xoá. Ghi chú tay và bản tóm tắt vẫn giữ nguyên.`, okLabel: 'Xoá lời thoại', danger: true, onOk() { n.transcript = []; save(); render(); toast('Đã xoá lời thoại.'); } }); break;
     case 'delete-note': confirmModal({ title: 'Xoá ghi chú?', text: `“${esc(n.title)}” cùng lời thoại, file ghi âm và bản tóm tắt sẽ bị xoá vĩnh viễn. Không thể hoàn tác.`, okLabel: 'Xoá ghi chú', danger: true, onOk() { if (rec.active && rec.noteId === n.id) recStop(); dropAudio(n); state.notes = state.notes.filter(x => x.id !== n.id); save(); go('notes'); toast('Đã xoá ghi chú.', 'info'); } }); break;
-    case 'add-tag': openModal({ title: 'Thêm nhãn', body: `<form data-form="tag" data-note="${n.id}" novalidate><div class="field" data-field="tag"><label for="tag-input">Tên nhãn<span class="req" aria-hidden="true">*</span></label><input class="input" id="tag-input" name="tag" maxlength="20" placeholder="Ví dụ: khẩn"><span class="hint">Tối đa 20 ký tự, viết thường.</span><span class="error">${icon('alert', 'icon icon-sm')}<span>Nhãn trống hoặc đã có. Nhập nhãn khác.</span></span></div></form>`, foot: `<button class="btn" data-action="close-modal">Huỷ</button><button class="btn btn-primary" data-action="tag-save" data-note="${n.id}">Thêm</button>` }); break;
-    case 'tag-save': { const f = $('[data-form="tag"]'); const v = f.tag.value.trim().toLowerCase(); const ok = v && !n.tags.includes(v); f.querySelector('[data-field="tag"]').classList.toggle('has-error', !ok); if (!ok) { f.tag.focus(); return; } n.tags.push(v); save(); closeModal(); render(); toast(`Đã thêm nhãn “${esc(v)}”.`); break; }
-    case 'remove-tag': { const tg = btn.dataset.tag; const i = n.tags.indexOf(tg); n.tags.splice(i, 1); save(); render(); toast(`Đã bỏ nhãn “${esc(tg)}”.`, 'info', 5000, () => { n.tags.splice(i, 0, tg); save(); render(); }); break; }
+    case 'add-tag': startTagEdit(n.id); break; // chip đổi thành ô nhập tại chỗ (screens/tags.ts)
+    case 'tag-pick': pickTag(btn); break; // mục trong menu gợi ý nhãn
+    case 'remove-tag': removeNoteTag(n, btn.dataset.tag); break;
     case 'add-action': n.enhanced.actions.push({ text: 'Việc mới', owner: 'me', done: false }); if (n.enhanced.times && n.enhanced.times.actions) n.enhanced.times.actions.push(null); save(); render(); setTimeout(() => { const els = $$('[data-enh="actions"]'); const last = els[els.length - 1]; if (last) { last.focus(); document.getSelection().selectAllChildren(last); } }, 50); break;
     case 'remove-action': { const i = +btn.dataset.index; const [removed] = n.enhanced.actions.splice(i, 1); const tms = n.enhanced.times && n.enhanced.times.actions; const rt = tms ? tms.splice(i, 1)[0] : null; save(); render(); toast(`Đã xoá việc “${esc(removed.text)}”.`, 'info', 5000, () => { n.enhanced.actions.splice(i, 0, removed); if (tms) tms.splice(i, 0, rt); save(); render(); toast('Đã khôi phục việc.', 'success', 1800); }); break; }
     case 'tpl-new': templateForm(null); break;
