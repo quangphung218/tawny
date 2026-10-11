@@ -171,6 +171,7 @@ Spec tự bỏ qua, chỉ chạy khi có điều kiện:
 | `tests/e2e/evidence/p4-machine.spec.ts` | `P4_MACHINE=1`, máy thật có loa, quyền micro và âm thanh hệ thống |
 | `tests/e2e/evidence/p3-before.spec.ts` | `P3_EVIDENCE=1` |
 | `tests/e2e/evidence/p5-model-ai.spec.ts` | `P5_SHOT=before` hoặc `P5_SHOT=after` |
+| `tests/e2e/evidence/p9-tags-suggest.spec.ts` | `P9_SHOT=before` hoặc `P9_SHOT=after` |
 | `tests/e2e/evidence/t96-interactive-states.spec.ts` | `T96_SHOT=before` hoặc `T96_SHOT=after` |
 | `tests/e2e/evidence/t101-save-layout.spec.ts` | `T101_SHOT=before` hoặc `T101_SHOT=after` |
 | `tests/e2e/evidence/t111-compare-modal.spec.ts` | `T111_SHOT=before` hoặc `T111_SHOT=after` |
