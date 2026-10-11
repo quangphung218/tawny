@@ -22,11 +22,13 @@ bash scripts/fetch-whisper.sh
 npm run dist:mac        # release/Cu-Not-<version>-arm64.dmg
 ```
 
-`npm run dist:mac` chạy `scripts/whisper-bundle.mjs` hai lần, rồi chạy thử app:
+`npm run dist:mac` chạy `scripts/whisper-bundle.mjs` và `scripts/build-native.mjs` mỗi script hai lần, rồi chạy thử app:
 
 1. Trước khi build: lấy `whisper-server` từ `resources/whisper/bin` (`fetch-whisper.sh`), không có thì từ `resources/whisper-dev/bin` (`whisper:dev`). Lấy model `WHISPER_MODEL` (mặc định `ggml-small-q5_1.bin`) từ `resources/whisper/models`, không có thì từ `resources/whisper-dev/models`, và kiểm SHA-256. Chép binary, các thư viện ngoài hệ thống mà binary cần (ví dụ `libomp` của Homebrew, đổi đường dẫn sang `@executable_path` rồi ký ad-hoc lại) và đúng một model vào `resources/whisper-bundle/` (không commit).
-2. Sau `electron-builder`: kiểm `release/mac-arm64/CuNot.app/Contents/Resources/whisper` có `bin/whisper-server` chạy được, app sẽ chọn đúng model, mọi thư viện ngoài hệ thống nằm cạnh binary, rồi in danh sách file.
-3. Cuối cùng `scripts/check-packaged-launch.mjs` chạy file thực thi trong `CuNot.app` (dữ liệu ghi vào thư mục tạm qua `CU_NOT_USER_DATA`), đợi 10 giây, rồi tắt app. App phải còn chạy và đã có tiến trình `Helper (Renderer)` (cửa sổ đã mở). App chết sớm thì lệnh dừng (mã thoát 1), in mã thoát, log và tóm tắt crash report mới nhất trong `~/Library/Logs/DiagnosticReports`.
+2. Trước khi build: `scripts/build-native.mjs` build `cunot-helper` từ `native/cunot-helper/*.swift` (`xcrun swiftc`, `arm64-apple-macos14.2`), ký ad-hoc với hardened runtime và `build/entitlements.mac.plist` vào `resources/native/` (không commit), rồi chạy `cunot-helper audio-tap --probe`. Thiếu Xcode Command Line Tools hay `swiftc` thì dừng và in `xcode-select --install`.
+3. Sau `electron-builder`: kiểm `release/mac-arm64/CuNot.app/Contents/Resources/whisper` có `bin/whisper-server` chạy được, app sẽ chọn đúng model, mọi thư viện ngoài hệ thống nằm cạnh binary, rồi in danh sách file.
+4. Sau đó: kiểm `CuNot.app/Contents/Resources/native/cunot-helper` là arm64, đã ký và `audio-tap --probe` in đúng một dòng JSON. Kết quả `{"ok":false,"kind":"permission",…}` vẫn đạt: quyền thu âm thanh hệ thống tính cho app chạy lệnh (Terminal), không phải `CuNot.app`.
+5. Cuối cùng `scripts/check-packaged-launch.mjs` chạy file thực thi trong `CuNot.app` (dữ liệu ghi vào thư mục tạm qua `CU_NOT_USER_DATA`), đợi 10 giây, rồi tắt app. App phải còn chạy và đã có tiến trình `Helper (Renderer)` (cửa sổ đã mở). App chết sớm thì lệnh dừng (mã thoát 1), in mã thoát, log và tóm tắt crash report mới nhất trong `~/Library/Logs/DiagnosticReports`.
 
 Chạy thử riêng một bản đã có: `node scripts/check-packaged-launch.mjs /Applications/CuNot.app --seconds 10`.
 
