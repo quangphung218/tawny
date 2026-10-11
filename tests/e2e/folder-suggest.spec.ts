@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { LLM_READY, OLLAMA, SHORT_ID, STORE_KEY, chatCalls, enhancedTab, fakeServers, noteOf, openApp, openNote, seedNotes, summaryOf, toastWith, type FakeServer } from './ai/helpers';
+import { LLM_READY, OLLAMA, SHORT_ID, STORE_KEY, chatCalls, enhancedTab, fakeServers, modal, noteOf, openApp, openNote, seedNotes, summaryOf, toastWith, type FakeServer } from './ai/helpers';
 import { BASE_SETTINGS, FAKE_MEDIA_ARGS, mockWhisper, recordFor, recordFromHome, watchModals } from './recording/helpers';
 
 /* P9 · AI gợi ý thư mục sau khi tóm tắt: model trả trường thu_muc cùng bản tóm tắt (cùng một lần gọi, đúng model đang chọn),
@@ -101,6 +101,63 @@ test('Bỏ gợi ý: dải mất, không có thông báo, không hiện lại sa
   const n = await noteOf(page, ID);
   expect(n.folder).toBe('');
   expect(n.folderSuggest ?? null).toBeNull();
+});
+
+test('Bỏ gợi ý rồi tải lại: dải không hiện; Tóm tắt lại thì dải hiện lại', async ({ page }) => {
+  await setup(page, { folder: 'Cá nhân' });
+  await summarize(page);
+  await strip(page).locator('[data-action="folder-suggest-dismiss"]').click();
+  await expect(strip(page)).toHaveCount(0);
+
+  await reload(page);
+  await expect(strip(page)).toHaveCount(0);
+  await expect(page.locator('[data-action="enhance"]')).toContainText('Tóm tắt lại');
+  // Tải lại trang xoá bộ đếm hộp thoại, gắn lại
+  await watchModals(page);
+  await summarize(page);
+  await expect(strip(page)).toBeVisible();
+  await expect(strip(page).locator('strong')).toHaveText('Cá nhân');
+  expect((await noteOf(page, ID)).folderSuggest).toMatchObject({ folderId: 'ca-nhan' });
+  await expectOnlyProgressModal(page);
+});
+
+test('chạy 2 model (Thử model khác): đóng hộp So sánh thì dải gợi ý hiện đúng tên', async ({ page }) => {
+  const srv = await setup(page, { folder: '' });
+  await summarize(page);
+  await expect(strip(page)).toHaveCount(0);
+
+  srv.folder = 'Khách hàng';
+  const [A, B] = ['llama3.1:8b', 'gemma2:9b'];
+  await page.locator('[data-action="ver-redo"]').click();
+  await expect(modal(page).locator('#modal-title')).toHaveText('Thử model khác');
+  for (const m of [A, B]) await modal(page).locator(`[data-action="redo-pick"][data-model="${m}"]`).click();
+  await modal(page).locator('#redo-go').click();
+  await expect(modal(page).locator('#modal-title')).toHaveText('So sánh hai bản tóm tắt', { timeout: 10_000 });
+  expect(chatCalls(srv).filter(c => c.kind === 'summary').map(c => c.model).slice(-2).sort()).toEqual([A, B].sort());
+
+  await page.keyboard.press('Escape');
+  await expect(page.locator('#modal-root')).toBeEmpty();
+  await expect(strip(page)).toBeVisible();
+  await expect(strip(page).locator('strong')).toHaveText('Khách hàng');
+  await expect(strip(page)).toHaveAttribute('title', `Gợi ý bởi Ollama · ${A}`);
+  expect((await noteOf(page, ID)).folderSuggest).toMatchObject({ folderId: 'khach-hang', by: { model: A } });
+});
+
+test('nhân bản ghi chú đang có gợi ý: bản sao không có dải, bản gốc vẫn giữ gợi ý', async ({ page }) => {
+  await setup(page, { folder: 'Khách hàng' });
+  await summarize(page);
+  await expect(strip(page)).toBeVisible();
+
+  await page.locator('[data-action="open-note-menu"]').first().click();
+  await page.locator('[role="menu"] [data-action="duplicate-note"]').click();
+  await expect(toastWith(page, 'Đã nhân bản ghi chú.')).toBeVisible();
+  await expect(page.locator('#note-title-input')).toHaveValue('Họp với đối tác giao hàng (bản sao)');
+  const copyId = await page.evaluate(() => location.hash.replace('#/note/', ''));
+  expect(copyId).not.toBe(ID);
+  await expect(page.locator('.meta-row')).toBeVisible();
+  await expect(strip(page)).toHaveCount(0);
+  expect((await noteOf(page, copyId)).folderSuggest ?? null).toBeNull();
+  expect((await noteOf(page, ID)).folderSuggest).toMatchObject({ folderId: 'khach-hang' });
 });
 
 test('thu_muc rỗng: không có dải, bản tóm tắt vẫn dùng bình thường', async ({ page }) => {

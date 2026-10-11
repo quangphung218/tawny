@@ -168,6 +168,21 @@ describe('gợi ý thư mục sau khi tóm tắt (P9)', () => {
     acceptFolderSuggest(n); expect(n.folder).toBe('san-pham');
   });
 
+  it('thư mục gợi ý đã bị xoá và không còn thư mục trùng tên: tạo thư mục mới cùng tên rồi chuyển vào; Hoàn tác trả lại như cũ', () => {
+    const n = own('n-a') as any; state.notes = [n];
+    n.folderSuggest = { folderId: 'khach-hang', name: 'Khách hàng', at: 1 };
+    deleteFolder('khach-hang');
+    const list = clone(folders()); const suggest = clone(n.folderSuggest);
+    const r = acceptFolderSuggest(n)!;
+    expect(r.created).not.toBeNull();
+    expect(r.created!.id).not.toBe('khach-hang'); expect(r.created!.name).toBe('Khách hàng');
+    expect(n.folder).toBe(r.created!.id); expect(n.folderSuggest).toBeUndefined();
+    expect(folders()).toHaveLength(list.length + 1);
+    undoAcceptFolderSuggest(n, r);
+    expect(folders()).toEqual(list);
+    expect(n.folder).toBe(''); expect(n.folderSuggest).toEqual(suggest);
+  });
+
   it('Hoàn tác giữ thư mục vừa tạo nếu đã có ghi chú khác chuyển vào; không có gợi ý thì không làm gì', () => {
     const n = own('n-a') as any; const m = own('n-b') as any; state.notes = [n, m];
     n.folderSuggest = { name: 'Dự án Beta', at: 1 };
