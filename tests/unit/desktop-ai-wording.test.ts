@@ -55,14 +55,15 @@ describe('desktop: Model AI, Cài đặt, Ghi âm', () => {
     expect(t).toContain('Lưu trong Keychain của máy.');
     expect(t).not.toContain('chỉ trong trình duyệt');
   });
-  it('Cài đặt: môi trường chạy, bộ nhớ, privacy-note, lịch mô phỏng', () => {
+  it('Cài đặt: môi trường chạy, bộ nhớ, privacy-note, lịch trên máy Mac thay lịch mô phỏng', () => {
     const t = text(renderSettings());
     expect(t).toContain('Đang chạy: Ứng dụng Cú Nốt trên máy.');
     expect(t).toContain('Bộ nhớ của app');
     expect(t).not.toContain('Bộ nhớ trình duyệt');
     expect(t).not.toContain('máy chủ Google');
-    expect(t).toContain('Tự tạo ghi chú theo lịch · mô phỏng');
-    expect(t).toContain('Microsoft 365 và Exchange · mô phỏng');
+    expect(t).toContain('Lịch trên máy Mac');
+    expect(t).not.toContain('Tự tạo ghi chú theo lịch · mô phỏng');
+    expect(t).not.toContain('Microsoft 365 và Exchange · mô phỏng');
   });
   it('Ghi âm: lưu trên máy này', () => {
     const t = text(renderRecordings());
