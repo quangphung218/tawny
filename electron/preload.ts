@@ -78,4 +78,9 @@ contextBridge.exposeInMainWorld('cuNot', {
       return ipcRenderer.invoke('cu-not:sysaudio-stop');
     },
   },
+  // Lịch trên máy Mac qua cunot-helper events (EventKit). fetch xin quyền lịch nếu chưa hỏi rồi trả sự kiện trong [from, to).
+  calendar: {
+    status: () => ipcRenderer.invoke('cu-not:calendar', 'status'),
+    fetch: (from: string, to: string) => ipcRenderer.invoke('cu-not:calendar', 'fetch', from, to),
+  },
 });

@@ -6,6 +6,7 @@ import {
   type MenuItemConstructorOptions,
 } from 'electron';
 import { connect, keyHint } from './ai-connect.js';
+import { setupCalendar } from './calendar.js';
 import { cloudChat, parseChatRequest } from './cloud-chat.js';
 import { listModels } from './cloud-models.js';
 import { killSystemAudioNow, setupSystemAudio } from './system-audio.js';
@@ -288,6 +289,8 @@ app.whenReady().then(async () => {
   setupSystemAudio(isAppUrl);
   app.on('will-quit', killSystemAudioNow);
   process.on('exit', killSystemAudioNow);
+  // Lịch trên máy Mac qua cunot-helper events
+  setupCalendar(isAppUrl);
   await setupWhisper();
   createWindow();
   app.on('activate', () => { if (!BrowserWindow.getAllWindows().length) createWindow(); });
