@@ -8,6 +8,7 @@ import {
 import { connect, keyHint } from './ai-connect.js';
 import { cloudChat, parseChatRequest } from './cloud-chat.js';
 import { listModels } from './cloud-models.js';
+import { killSystemAudioNow, setupSystemAudio } from './system-audio.js';
 import { killWhisperNow, startWhisper, stopWhisper, whisperEndpoint, whisperLogFile, whisperRunning } from './whisper.js';
 
 /* Vỏ desktop của Cú Nốt (docs/spec/quyen-va-chinh-sach.md mục 3, ban-giao-dev.md mục 9) */
@@ -83,7 +84,7 @@ function setupPermissions() {
     const st = micStatus();
     return st !== 'denied' && st !== 'restricted';
   });
-  // Nguồn "Micro và âm thanh tab": lấy âm thanh hệ thống bằng loopback.
+  // Nguồn "Micro và âm thanh tab": lấy âm thanh hệ thống bằng loopback. Đường dự phòng khi không có cunot-helper (system-audio.ts).
   ses.setDisplayMediaRequestHandler(async (request, callback) => {
     if (!isAppUrl(request.securityOrigin || request.frame?.url || '')) { callback({}); return; }
     try {
@@ -283,6 +284,10 @@ app.whenReady().then(async () => {
   setupHttp();
   setupSecrets();
   setupMenu();
+  // Âm thanh của máy qua cunot-helper; app thoát thì tắt helper
+  setupSystemAudio(isAppUrl);
+  app.on('will-quit', killSystemAudioNow);
+  process.on('exit', killSystemAudioNow);
   await setupWhisper();
   createWindow();
   app.on('activate', () => { if (!BrowserWindow.getAllWindows().length) createWindow(); });

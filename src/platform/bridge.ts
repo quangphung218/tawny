@@ -21,6 +21,19 @@ export type AiChatResult =
   | { ok: true; text: string }
   | { ok: false; kind: 'nokey' | 'auth' | 'quota' | 'net' | 'server' | 'busy' | 'ctx' | 'model' | 'unsupported'; status?: number };
 
+/** Âm thanh của máy qua cunot-helper (electron/system-audio.ts). missing: app không có helper (quay về getDisplayMedia);
+    nodata: helper chạy mà 2 giây không có dữ liệu. */
+export type SysAudioKind = 'missing' | 'permission' | 'unsupported' | 'nodata' | 'error';
+export type SysAudioResult = { ok: true; sampleRate: number } | { ok: false; kind: SysAudioKind };
+/** Tin trên port: mẩu PCM float32 mono ~100 ms, hoặc helper chết giữa chừng. */
+export type SysAudioMessage = { pcm: ArrayBuffer } | { ended: true };
+export interface SysAudioPort {
+  sampleRate: number;
+  /** Đăng ký nhận tin; tin đến trước đó nằm chờ, không mất */
+  onMessage(cb: (m: SysAudioMessage) => void): void;
+  close(): void;
+}
+
 export interface CuNotBridge {
   platform: string;
   askMicrophone(): Promise<boolean>;
@@ -45,6 +58,14 @@ export interface CuNotBridge {
     /** Trả false khi không mã hoá được */
     set(id: string, value: string): boolean;
     delete(id: string): void;
+  };
+  sysAudio?: {
+    /** Thử tạo tap rồi xoá ngay, kiểm quyền thu âm thanh hệ thống */
+    probe(): Promise<{ ok: true } | { ok: false; kind: SysAudioKind }>;
+    /** Chạy helper; khi có dữ liệu thì port tới qua onPort trước hoặc ngay sau khi Promise trả về */
+    start(onPort: (port: SysAudioPort) => void): Promise<SysAudioResult>;
+    /** Dừng helper (SIGTERM, quá 2 giây thì SIGKILL) và đóng port */
+    stop(): Promise<void>;
   };
 }
 
