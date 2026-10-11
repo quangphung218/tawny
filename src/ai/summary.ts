@@ -4,6 +4,7 @@ import { $, esc, icon } from '../core/dom';
 import { fmtDate, fmtTimer } from '../core/format';
 import { ui } from '../core/state';
 import { toast } from '../core/toast';
+import { folders } from '../data/folders';
 import { noteById, whoName } from '../data/query';
 import { save } from '../data/save';
 import { closeModal, openModal } from '../overlays/modal';
@@ -14,6 +15,7 @@ import { mascot } from '../shell/widgets';
 import { attachTimes, lineTime, parseTimePrefix } from '../transcript/times';
 import { CHARS_PER_TOKEN, llmChat, PROMPT_CHARS_MAX, REPLY_TOKENS } from './llm';
 import { llmErrorHtml } from './providers';
+import { folderPromptRule, suggestionFrom } from './folder-suggest';
 import { addVersion, openCompare, pushVersion } from './versions';
 
 /** Không có model mặc định: chưa chọn model tóm tắt thì mở hộp chỉ tới Model AI, không chạy kết quả mẫu.
@@ -42,7 +44,7 @@ export function meetingContext(n, max = 24000) {
   return { ctx, cut };
 }
 export function parseJSONLoose(s) { if (!s) return null; try { return JSON.parse(s); } catch (e) { /* thử tìm khối JSON */ } const a = s.indexOf('{'); const b = s.lastIndexOf('}'); if (a >= 0 && b > a) { try { return JSON.parse(s.slice(a, b + 1)); } catch (e) { return null; } } return null; }
-export const SUM_SCHEMA = '{"tong_quan":"3 câu","diem_chinh":["..."],"quyet_dinh":["..."],"viec_can_lam":[{"viec":"...","nguoi":"tên hoặc rỗng","han":"hạn hoặc rỗng"}],"cau_hoi":["..."]}';
+export const SUM_SCHEMA = '{"tong_quan":"3 câu","diem_chinh":["..."],"quyet_dinh":["..."],"viec_can_lam":[{"viec":"...","nguoi":"tên hoặc rỗng","han":"hạn hoặc rỗng"}],"cau_hoi":["..."],"thu_muc":"tên thư mục hoặc rỗng"}';
 export function toEnhanced(j, n) {
   const arr = v => Array.isArray(v) ? v.map(x => String(x || '').trim()).filter(Boolean) : [];
   const owner = name => { const nm = String(name || '').toLowerCase().trim(); if (!nm) return 'me'; return n.attendees.find(id => whoName(n, id).toLowerCase().includes(nm) || nm.includes(whoName(n, id).toLowerCase().split(' ').pop())) || 'me'; };
@@ -76,7 +78,7 @@ export async function runSummary(n, use, { signal, onProgress = (_t: string) => 
   const parts = n.chunkCache[key] || (n.chunkCache[key] = []);
   if (multi) parts.forEach((p, i) => { if (p) onChunk(i, 'done'); });
   const head = `Cuộc họp: ${n.title}\nNgày: ${fmtDate(n.date)}${n.start ? ' ' + n.start : ''}\nNgười dự: ${n.attendees.map(id => whoName(n, id)).join(', ')}\n\nGhi chú tay:\n${n.raw.trim() || '(trống)'}`;
-  const sys = `${use.prompt || aiCfg().llm.prompt}\n${TIME_RULE}\nChỉ trả lời bằng một đối tượng JSON hợp lệ theo đúng cấu trúc sau, không thêm chữ nào khác:\n${SUM_SCHEMA}`;
+  const sys = `${use.prompt || aiCfg().llm.prompt}\n${TIME_RULE}\n${folderPromptRule(folders())}\nChỉ trả lời bằng một đối tượng JSON hợp lệ theo đúng cấu trúc sau, không thêm chữ nào khác:\n${SUM_SCHEMA}`;
   // Nhà cung cấp đám mây quá tải: tiến trình chính tự gọi lại, dòng trạng thái của hộp tiến trình báo đang thử lại
   const pname = (LLM_PROVIDERS.find(x => x.id === use.provider) || { name: use.provider }).name;
   const onRetry = (attempt: number, max: number) => onProgress(`Máy chủ ${pname} đang bận. Đang thử lại (${attempt}/${max})…`);
@@ -118,7 +120,7 @@ export async function runSummary(n, use, { signal, onProgress = (_t: string) => 
     if (!e.summary && !e.points.length && !e.actions.length) throw Object.assign(new Error('json'), { kind: 'json' });
     e.generated = true; e.by = { provider: use.provider, model: use.model, at: Date.now() };
     delete n.chunkCache[key];
-    return { e, meta: { provider: use.provider, model: use.model, seconds: Math.round((Date.now() - t0) / 1000), sample: false, chunks: multi ? chunks.length : 0 }, multi, chunks: chunks.length };
+    return { e, suggestion: suggestionFrom(j, n, use), meta: { provider: use.provider, model: use.model, seconds: Math.round((Date.now() - t0) / 1000), sample: false, chunks: multi ? chunks.length : 0 }, multi, chunks: chunks.length };
   } catch (err) {
     err.text = text; err.kept = multi ? parts.filter(Boolean).length : 0; err.chunks = chunks.length; throw err;
   }
@@ -143,7 +145,7 @@ export async function enhanceReal(n, use, opts: Record<string, any> = {}) {
   const setC = (i, st) => { if (opts.bg) { if (st === 'active') procSet(steps[i] + '…'); return; } const el = $('#cs-' + i); if (!el) return; el.classList.toggle('is-active', st === 'active'); if (st === 'done') { el.classList.remove('is-active'); el.classList.add('is-done'); } };
   try {
     const r = await runSummary(n, use, { signal: ctrl.signal, onProgress: setP, onChunk: setC });
-    pushVersion(n, r.e, r.meta); markLLM(use, { ok: true }); save(); firstRunStep('summary', n.id); announceFirstRun(); done = true; if (opts.bg) procEnd(); else closeModal(true);
+    pushVersion(n, r.e, r.meta); if (r.suggestion) n.folderSuggest = r.suggestion; markLLM(use, { ok: true }); save(); firstRunStep('summary', n.id); announceFirstRun(); done = true; if (opts.bg) procEnd(); else closeModal(true);
     ui.noteTab = 'enhanced'; if (opts.bg || (route().name === 'note' && route().arg.split('?')[0] === n.id)) render(); else go('note/' + n.id);
     toast(`${label} đã tóm tắt xong${r.multi ? ` (${r.chunks} phần)` : ''}, gom được ${r.e.actions.length} việc cần làm. Đã lưu thành phiên bản mới.`, 'success', 5000);
   } catch (err) {
@@ -172,6 +174,8 @@ export async function enhancePair(n, uses) {
   if (ctrl.signal.aborted) { toast('Đã huỷ. Bản tóm tắt đang dùng vẫn giữ nguyên.', 'info', 3000); return; }
   const ok = results.map((r, k) => r.status === 'fulfilled' ? r.value : null);
   const ids = ok.map(r => r ? addVersion(n, r.e, r.meta) : null);
+  // Gợi ý thư mục lấy theo bên xong đầu tiên (Bản 1 trước), không có thì giữ gợi ý cũ
+  const sug = (ok[0] || ok[1])?.suggestion; if (sug) n.folderSuggest = sug;
   save();
   if (ok[0] && ok[1]) {
     // Không đóng hộp tiến trình: openCompare đổi nó thành hộp So sánh tại chỗ, không nháy, không chạy lại hiệu ứng mở
