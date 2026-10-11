@@ -3,6 +3,10 @@
 //
 //   cunot-helper audio-tap --probe   in 1 dòng JSON ra stdout: {"ok":true} hoặc {"ok":false,"kind":…,"detail":…}
 //   cunot-helper audio-tap           ghi PCM float32 LE mono 48000 Hz ra stdout, trạng thái/lỗi JSON từng dòng ra stderr
+//   cunot-helper events --status     in 1 dòng JSON trạng thái quyền lịch, không hỏi: {"ok":true,"status":"granted|prompt|denied","calendars"?:n}
+//   cunot-helper events --from <ISO> --to <ISO>
+//                                    chưa hỏi thì xin quyền lịch, in 1 dòng JSON {"ok":true,"calendars":n,"events":[…]}
+//                                    hoặc {"ok":false,"kind":"denied|error","detail":…}
 import Foundation
 
 let args = Array(CommandLine.arguments.dropFirst())
@@ -22,7 +26,9 @@ case "audio-tap":
   }
   if probe { exit(AudioTap.probe()) }
   AudioTap.run()
+case "events":
+  exit(CalendarEvents.run(Array(args.dropFirst())))
 default:
-  FileHandle.standardError.write("Cách dùng: cunot-helper audio-tap [--probe]\n".data(using: .utf8)!)
+  FileHandle.standardError.write("Cách dùng: cunot-helper audio-tap [--probe] | events --status | events --from <ISO> --to <ISO>\n".data(using: .utf8)!)
   exit(64)
 }
