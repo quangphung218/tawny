@@ -33,6 +33,7 @@ import { reviewModal, reviewSave } from '../recording/review';
 import { go, render, route } from '../router';
 import { aiKeyVisible, aiTest } from '../screens/ai';
 import { clearableSample, clearSample, clearSampleFolders, dropSampleAudio, restoreFolders, restoreSample, staleSampleFolders } from '../screens/first-run';
+import { acceptNoteFolderSuggest, dismissNoteFolderSuggest } from '../screens/folder-suggest';
 import { folderMenu, menuNewFolder, removeFolder, startFolderEdit } from '../screens/folders';
 import {
   focusTLine, noteMenu, noteToMarkdown, redoModal, redoPicked, redoRefresh, sendChat, shareModal, templatePicker, transcriptSrt, transcriptTxt,
@@ -156,7 +157,7 @@ export function onClick(e) {
     case 'folder-menu': folderMenu(btn); break;
     case 'folder-rename': startFolderEdit(btn.dataset.folder); break;
     case 'folder-delete': removeFolder(btn.dataset.folder); break;
-    case 'note-folder-pick': { const fid = btn.dataset.folder || ''; const f = folderOf(fid); moveNote(n, fid); save(); render(); toast(f ? `Đã chuyển vào thư mục “${esc(f.name)}”.` : 'Đã bỏ ghi chú khỏi thư mục.', 'success', 2200); break; }
+    case 'note-folder-pick': { const fid = btn.dataset.folder || ''; const f = folderOf(fid); moveNote(n, fid); n.folderSuggest = null; save(); render(); toast(f ? `Đã chuyển vào thư mục “${esc(f.name)}”.` : 'Đã bỏ ghi chú khỏi thư mục.', 'success', 2200); break; }
     case 'notes-filter': ui.notesFilter = btn.dataset.value; render(); break;
     case 'notes-folder': ui.notesFolder = btn.dataset.value; render(); break;
     case 'notes-tag': ui.notesTag = ui.notesTag === btn.dataset.value ? '' : btn.dataset.value; render(); break; // bấm lại nhãn đang lọc là bỏ lọc
@@ -221,6 +222,8 @@ export function onClick(e) {
     case 'add-tag': startTagEdit(n.id); break; // chip đổi thành ô nhập tại chỗ (screens/tags.ts)
     case 'tag-pick': pickTag(btn); break; // mục trong menu gợi ý nhãn
     case 'remove-tag': removeNoteTag(n, btn.dataset.tag); break;
+    case 'folder-suggest-accept': acceptNoteFolderSuggest(n); break; // dải gợi ý thư mục ở .meta-row (screens/folder-suggest.ts)
+    case 'folder-suggest-dismiss': dismissNoteFolderSuggest(n); break;
     case 'add-action': n.enhanced.actions.push({ text: 'Việc mới', owner: 'me', done: false }); if (n.enhanced.times && n.enhanced.times.actions) n.enhanced.times.actions.push(null); save(); render(); setTimeout(() => { const els = $$('[data-enh="actions"]'); const last = els[els.length - 1]; if (last) { last.focus(); document.getSelection().selectAllChildren(last); } }, 50); break;
     case 'remove-action': { const i = +btn.dataset.index; const [removed] = n.enhanced.actions.splice(i, 1); const tms = n.enhanced.times && n.enhanced.times.actions; const rt = tms ? tms.splice(i, 1)[0] : null; save(); render(); toast(`Đã xoá việc “${esc(removed.text)}”.`, 'info', 5000, () => { n.enhanced.actions.splice(i, 0, removed); if (tms) tms.splice(i, 0, rt); save(); render(); toast('Đã khôi phục việc.', 'success', 1800); }); break; }
     case 'tpl-new': templateForm(null); break;

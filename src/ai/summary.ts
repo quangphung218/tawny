@@ -11,6 +11,7 @@ import { closeModal, openModal } from '../overlays/modal';
 import { procEnd, procSet, procStart } from '../processing';
 import { go, render, route } from '../router';
 import { announceFirstRun, firstRunStep } from '../screens/first-run';
+import { folderSuggestAnnounce } from '../screens/folder-suggest';
 import { mascot } from '../shell/widgets';
 import { attachTimes, lineTime, parseTimePrefix } from '../transcript/times';
 import { CHARS_PER_TOKEN, llmChat, PROMPT_CHARS_MAX, REPLY_TOKENS } from './llm';
@@ -145,9 +146,11 @@ export async function enhanceReal(n, use, opts: Record<string, any> = {}) {
   const setC = (i, st) => { if (opts.bg) { if (st === 'active') procSet(steps[i] + '…'); return; } const el = $('#cs-' + i); if (!el) return; el.classList.toggle('is-active', st === 'active'); if (st === 'done') { el.classList.remove('is-active'); el.classList.add('is-done'); } };
   try {
     const r = await runSummary(n, use, { signal: ctrl.signal, onProgress: setP, onChunk: setC });
-    pushVersion(n, r.e, r.meta); if (r.suggestion) n.folderSuggest = r.suggestion; markLLM(use, { ok: true }); save(); firstRunStep('summary', n.id); announceFirstRun(); done = true; if (opts.bg) procEnd(); else closeModal(true);
+    pushVersion(n, r.e, r.meta); if (r.suggestion) n.folderSuggest = r.suggestion; markLLM(use, { ok: true }); save(); firstRunStep('summary', n.id); done = true; if (opts.bg) procEnd(); else closeModal(true);
     ui.noteTab = 'enhanced'; if (opts.bg || (route().name === 'note' && route().arg.split('?')[0] === n.id)) render(); else go('note/' + n.id);
-    toast(`${label} đã tóm tắt xong${r.multi ? ` (${r.chunks} phần)` : ''}, gom được ${r.e.actions.length} việc cần làm. Đã lưu thành phiên bản mới.`, 'success', 5000);
+    // Dải gợi ý thư mục vừa hiện: đọc cùng câu tiến độ Bắt đầu (một lần announce, không đè nhau)
+    announceFirstRun(r.suggestion ? folderSuggestAnnounce(n) : '');
+    toast(`${label} đã tóm tắt xong${r.multi ? ` (${r.chunks} phần)` : ''}, gom được ${r.e.actions.length} việc cần làm. Đã lưu thành phiên bản mới.${opts.bg && r.suggestion && !n.folder ? ' Có gợi ý thư mục.' : ''}`, 'success', 5000);
   } catch (err) {
     done = true; if (opts.bg) procEnd(); if (ctrl.signal.aborted) { toast(err.kept ? 'Đã huỷ. Các phần đã xong được giữ lại để chạy tiếp.' : 'Đã huỷ tóm tắt. Bản tóm tắt cũ vẫn giữ nguyên.', 'info', 3000); return; }
     const kept = err.kept || 0;

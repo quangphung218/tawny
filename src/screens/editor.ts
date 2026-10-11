@@ -20,6 +20,7 @@ import { openModal } from '../overlays/modal';
 import { audioExt, audioURL } from '../recording/files';
 import { attachTimes, lineTime, TIME_KEYS } from '../transcript/times';
 import { avatar, avatars, mascot, statusBadge } from '../shell/widgets';
+import { folderSuggestHtml } from './folder-suggest';
 import { noteFolderItems } from './folders';
 import { tagClusterHtml } from './tags';
 
@@ -50,6 +51,7 @@ export function renderEditor(arg) {
           ${avatars(n.attendees, 5)}<span class="small muted">${n.attendees.map(personName).join(', ')}</span>
           <label class="sr-only" for="folder-select">Thư mục</label>
           <select class="input select-inline" id="folder-select" data-bind="folder" data-note="${n.id}"><option value="" ${f ? '' : 'selected'}>Không thư mục</option>${folders().map(x => `<option value="${x.id}" ${x.id === n.folder ? 'selected' : ''}>${esc(x.name)}</option>`).join('')}</select>
+          ${folderSuggestHtml(n)}
           ${tagClusterHtml(n)}
         </div>
       </div>
