@@ -16,6 +16,7 @@ import { procEnd, procSet, procStart } from '../processing';
 import { dropAudio } from '../recording/files';
 import { mascot } from '../shell/widgets';
 import { render } from '../router';
+import { type ChannelEnergy, channelEnergy, channelSpeaker, OTHER_NAME, OTHER_SPEAKER } from './channels';
 
 /* ---------- whisper.cpp chạy trên máy: tạo lời thoại thật từ file ghi âm ---------- */
 export const WHISPER_CMD = './build/bin/whisper-server -m models/ggml-large-v3-turbo.bin --host 127.0.0.1 --port 17821';
@@ -25,13 +26,15 @@ export function whisperURL() { return whisperEndpoint(aiCfg().stt.endpoint, bund
 export function usesWhisper() { return aiCfg().stt.provider === 'local-stt'; }
 /* Giải mã thẳng ở 16 kHz: decodeAudioData hạ mẫu về sampleRate của context, không giữ cả file ở 48 kHz trong bộ nhớ
    (60 phút stereo 48 kHz là khoảng 1,4 GB Float32). Không tạo được context 16 kHz, hoặc kết quả không ra 16 kHz,
-   thì quay về đường cũ: giải mã ở tần số mặc định rồi lấy mẫu lại bằng OfflineAudioContext. */
-export async function toWav16k(blob) {
+   thì quay về đường cũ: giải mã ở tần số mặc định rồi lấy mẫu lại bằng OfflineAudioContext.
+   onChannels: file 2 kênh thì nhận năng lượng từng kênh (transcript/channels.ts), tính trên chính bản đã giải mã. */
+export async function toWav16k(blob, onChannels?: (e: ChannelEnergy) => void) {
   const AC = window.AudioContext || (window as any).webkitAudioContext; const rate = 16000;
   let ctx; try { ctx = new AC({ sampleRate: rate }); } catch (e) { ctx = new AC(); }
   let audio; try { audio = await ctx.decodeAudioData(await blob.arrayBuffer()); } finally { ctx.close().catch(() => {}); }
+  const chans = []; for (let c = 0; c < audio.numberOfChannels; c++) chans.push(audio.getChannelData(c));
+  if (onChannels) { const e = channelEnergy(chans, audio.sampleRate); if (e) onChannels(e); }
   if (audio.sampleRate === rate) {
-    const chans = []; for (let c = 0; c < audio.numberOfChannels; c++) chans.push(audio.getChannelData(c));
     return wavBlob(audio.length, rate, i => { let s = 0; for (const ch of chans) s += ch[i]; return s / chans.length; });
   }
   const off = new OfflineAudioContext(1, Math.max(1, Math.ceil(audio.duration * rate)), rate);
@@ -55,14 +58,17 @@ function continuesWord(s) {
   const w = Array.isArray(s.words) ? s.words.find(x => x && String(x.word || '')) : null;
   return !!w && !/^\s/.test(String(w.word));
 }
-export function whisperLines(data) {
+/* energy (file 'mic+system'): mỗi đoạn gán 'me' hoặc người bên kia theo kênh trội trong khoảng thời gian của đoạn; không có thì mọi đoạn là 'me' */
+export function whisperLines(data, energy?: ChannelEnergy | null) {
   const segs = Array.isArray(data && data.segments) ? data.segments : [];
   const lines = [];
   for (const s of segs) {
     const text = String(s.text || '').trim(); if (!text) continue;
     const last = lines[lines.length - 1];
     if (last && continuesWord(s)) { last[1] += text; continue; }
-    lines.push(['me', text, Math.max(0, Math.round(+s.start || (s.offsets ? s.offsets.from / 1000 : 0)))]);
+    const from = +s.start || (s.offsets ? s.offsets.from / 1000 : 0); const to = +s.end || (s.offsets ? s.offsets.to / 1000 : 0) || from;
+    const who = energy ? channelSpeaker(energy, from, to, last ? last[0] : 'me') : 'me';
+    lines.push([who, text, Math.max(0, Math.round(from))]);
   }
   if (!lines.length && data && data.text && data.text.trim()) lines.push(['me', data.text.trim(), 0]);
   return lines;
@@ -114,8 +120,8 @@ export async function whisperTranscribe(noteId, opts: Record<string, any> = {}) 
     onClose() { if (!done) ctrl.abort(); clearInterval(wjob.timer); } });
   clearInterval(wjob.timer); wjob.timer = setInterval(() => { const el = $('#w-elapsed'); if (el) el.textContent = fmtTimer(Math.round((Date.now() - t0) / 1000)); }, 1000);
   const fail = (title, html) => { done = true; clearInterval(wjob.timer); if (opts.bg) procEnd(); openModal({ title, body: html, foot: `<a class="btn" href="#/ai" data-action="close-modal">${icon('settings', 'icon icon-sm')}Mở Model AI</a><button class="btn btn-primary" data-action="whisper-run" data-note="${n.id}">${icon('refresh', 'icon icon-sm')}Thử lại</button>` }); };
-  let wav;
-  try { const blob = await AudioDB.get(n.audio.id); if (!blob) throw new Error('missing'); wav = await toWav16k(blob); }
+  let wav; let energy: ChannelEnergy | null = null;
+  try { const blob = await AudioDB.get(n.audio.id); if (!blob) throw new Error('missing'); wav = await toWav16k(blob, n.audio.channels === 'mic+system' ? e => { energy = e; } : undefined); }
   catch (e) { if (ctrl.signal.aborted) return; fail('Không đọc được file ghi âm', `<p>Trình duyệt không chuyển được file này sang WAV. Thử tải file về, đổi sang .wav hoặc .mp3 rồi tải lên lại.</p>`); return; }
   if (ctrl.signal.aborted) return;
   step(2);
@@ -133,10 +139,12 @@ export async function whisperTranscribe(noteId, opts: Record<string, any> = {}) 
     fail('Không kết nối được whisper.cpp', whisperHelpHtml(`Không gọi được server ở <code>${esc(whisperURL())}</code>.`)); return;
   }
   step(3);
-  const lines = whisperLines(data);
+  const lines = whisperLines(data, energy); energy = null;
   done = true; clearInterval(wjob.timer); if (opts.bg) procEnd(); else closeModal(true);
   if (!lines.length) { toast('whisper.cpp không nghe thấy lời nói nào trong file này.', 'info', 4500); return; }
   n.transcript = lines; n.tsource = 'whisper-local'; n.attendees = [...new Set(['me', ...n.attendees])];
+  // Tên mặc định của người bên kia; tên người dùng đã đặt ở hộp Xem lại thì giữ khi chạy lại whisper
+  if (lines.some(l => l[0] === OTHER_SPEAKER)) { n.speakers = n.speakers || {}; if (!n.speakers[OTHER_SPEAKER]) n.speakers[OTHER_SPEAKER] = OTHER_NAME; }
   n.whisper = { at: Date.now(), model: data.model || '', seconds: Math.round((Date.now() - t0) / 1000), lang: data.language || state.settings.language };
   aiCfg().status.stt = { ok: true, at: Date.now() };
   if (opts.drop) dropAudio(n);
