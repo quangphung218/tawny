@@ -57,7 +57,12 @@ const NOTES_390_FIXED = ['.notes-layout'];
    (rộng hơn). Bỏ hẳn ba vùng này ở cả hai trang; phần còn lại của thanh bên, màn Ghi chú và trình soạn vẫn phải khớp.
    Hành vi do tests/e2e/folders.spec.ts và tests/unit/folders.test.ts kiểm. */
 const FOLDERS_SIDEBAR = ['#sidebar .side-section'];
-const FOLDERS_NOTES = [...FOLDERS_SIDEBAR, '.folder-nav'];
+/* P9: dưới 1024px cột trái ẩn nên nhãn hiện thành dải chip .tag-rail dưới dải lọc (screens/notes.ts), prototype không có.
+   Dải này đẩy danh sách xuống ở 900px và 390px nên bỏ hẳn (desktop nó đã display: none); hành vi do tests/e2e/tags.spec.ts kiểm. */
+const TAG_RAIL = '.tag-rail';
+const FOLDERS_NOTES = [...FOLDERS_SIDEBAR, '.folder-nav', TAG_RAIL];
+// Vùng chỉ app có: prototype không có nên không chờ (vẽ cùng lượt với .folder-nav, chờ .folder-nav là đủ)
+const APP_ONLY = new Set([TAG_RAIL]);
 /* P9: cụm nhãn ở hàng meta của trình soạn (nhãn kèm nút bỏ, chip Thêm nhãn) do screens/tags.ts vẽ; bấm Thêm nhãn mở ô nhập
    tại chỗ có menu gợi ý thay cho hộp thoại của prototype. Bỏ vùng này; hành vi do tests/e2e/audit/tags-inline.spec.ts kiểm. */
 const TAGS_EDITOR = ['.meta-row > .od-cluster'];
@@ -134,7 +139,7 @@ async function prepare(page: Page, url: string, shot: Shot) {
   }
   if (shot.hide) {
     // Thanh bên ẩn ở khổ hẹp (menu kéo) nên chỉ chờ phần tử có trong DOM
-    for (const sel of shot.hide) await page.locator(sel).first().waitFor({ state: 'attached' });
+    for (const sel of shot.hide) if (!APP_ONLY.has(sel)) await page.locator(sel).first().waitFor({ state: 'attached' });
     await page.addStyleTag({ content: `${shot.hide.join(', ')} { display: none !important; }` });
   }
   await page.waitForTimeout(200);
