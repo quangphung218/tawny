@@ -98,6 +98,8 @@ test('bỏ nhãn rồi Hoàn tác trả lại đúng chỗ; bỏ hẳn thì còn
   await toastWith(page, 'Đã bỏ nhãn “standup”.').locator('[data-toast-undo]').click();
   expect(await tagsOf(page)).toEqual(['standup', 'demo']);
   expect(await storedTags(page, DONE_ID)).toEqual(['standup', 'demo']);
+  // Hoàn tác đưa focus về nút bỏ của nhãn vừa khôi phục
+  await expect(page.locator('.meta-row [data-action="remove-tag"][data-tag="standup"]')).toBeFocused();
   await reload(page);
   expect(await tagsOf(page)).toEqual(['standup', 'demo']);
 
@@ -107,6 +109,26 @@ test('bỏ nhãn rồi Hoàn tác trả lại đúng chỗ; bỏ hẳn thì còn
   expect(await tagsOf(page)).toEqual(['standup']);
   expect(await storedTags(page, DONE_ID)).toEqual(['standup']);
   await expect(page.locator('#modal-root')).toBeEmpty();
+});
+
+test('bỏ nhãn, thêm lại đúng nhãn đó rồi Hoàn tác: chỉ còn một chip, focus về nút bỏ của nhãn', async ({ page }) => {
+  await openApp(page);
+  await openNote(page, DONE_ID);
+  await page.locator('[data-action="remove-tag"][data-tag="standup"]').click();
+  const undo = toastWith(page, 'Đã bỏ nhãn “standup”.').locator('[data-toast-undo]');
+  await expect(undo).toBeVisible();
+  expect(await tagsOf(page)).toEqual([]);
+
+  await chip(page).click();
+  await input(page).fill('standup');
+  await page.keyboard.press('Enter');
+  await page.keyboard.press('Escape');
+  expect(await tagsOf(page)).toEqual(['standup']);
+
+  await undo.click();
+  expect(await tagsOf(page)).toEqual(['standup']);
+  expect(await storedTags(page, DONE_ID)).toEqual(['standup']);
+  await expect(page.locator('.meta-row [data-action="remove-tag"][data-tag="standup"]')).toBeFocused();
 });
 
 test('màn Ghi chú: mục Nhãn có số đếm; bấm lọc đúng, kết hợp thư mục, bấm lại bỏ lọc, Xoá bộ lọc về tất cả', async ({ page }) => {
