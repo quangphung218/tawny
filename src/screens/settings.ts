@@ -1,4 +1,5 @@
 import { llmLabel, sttLabel } from '../ai/providers';
+import { cal, type CalState } from '../calendar/sync';
 import { aiCfg } from '../config/ai';
 import { detectCfg } from '../config/detect';
 import { isDesktop } from '../config/platform';
@@ -69,8 +70,8 @@ export function renderSettings() {
           ${policyHtml()}
         </section>
         <section class="card settings-section" id="s-calendar"><h2>${icon('calendar')}Lịch</h2>
-          <div class="settings-row">${sw('calendars.google', 'Google Calendar', 'Tự tạo ghi chú theo lịch · mô phỏng', s.calendars.google)}</div>
-          <div class="settings-row">${sw('calendars.outlook', 'Outlook', 'Microsoft 365 và Exchange · mô phỏng', s.calendars.outlook)}</div>
+          ${isDesktop() ? macCalendarHtml(sw, !!s.calendars.macos) : `<div class="settings-row">${sw('calendars.google', 'Google Calendar', 'Tự tạo ghi chú theo lịch · mô phỏng', s.calendars.google)}</div>
+          <div class="settings-row">${sw('calendars.outlook', 'Outlook', 'Microsoft 365 và Exchange · mô phỏng', s.calendars.outlook)}</div>`}
         </section>
         <section class="card settings-section" id="s-notes"><h2>${icon('notes')}Ghi chú</h2>
           ${row('Mẫu mặc định', 'Cho ghi chú mới', `<label class="sr-only" for="tpl-select">Mẫu</label><select class="input select-inline" id="tpl-select" data-action="setting-select" data-key="defaultTemplate">${state.templates.map(t => `<option value="${t.id}" ${t.id === s.defaultTemplate ? 'selected' : ''}>${esc(t.name)}</option>`).join('')}</select>`)}
@@ -121,6 +122,23 @@ export function renderSettings() {
     </div>
   </section>`;
 }
+/* Bản desktop: một công tắc Lịch trên máy Mac (src/calendar/sync.ts), dòng phụ theo trạng thái quyền lịch */
+const CAL_HINT: Record<CalState, string> = {
+  off: 'Tự tạo ghi chú theo lịch macOS · lịch không rời khỏi máy',
+  idle: 'Đang kiểm tra quyền đọc lịch…',
+  asking: 'Đang xin quyền đọc lịch… Chọn Cho phép trong hộp của macOS.',
+  ok: '',
+  denied: 'macOS đang chặn quyền đọc lịch',
+  missing: 'Bản Cú Nốt này chưa đọc được lịch. Hãy cài bản mới nhất.',
+  error: 'Chưa đọc được lịch. Mình sẽ thử lại sau ít phút.',
+};
+function macCalendarHtml(sw, on: boolean) {
+  const st: CalState = on ? (cal.state === 'off' ? 'idle' : cal.state) : 'off';
+  const hint = st === 'ok' ? `Đã kết nối · ${cal.calendars} lịch` : CAL_HINT[st];
+  return `<div class="settings-row" id="cal-macos">${sw('calendars.macos', 'Lịch trên máy Mac', hint, on)}</div>
+    ${st === 'denied' ? `<div class="perm-help">${icon('info', 'icon icon-sm')}<span class="small"><strong>Cách mở lại quyền.</strong> Mở Cài đặt hệ thống › Quyền riêng tư và bảo mật › Lịch, bật Cú Nốt rồi quay lại app.</span></div>` : ''}`;
+}
+
 const SHORTCUTS = [['Tạo ghi chú mới', ['N']], ['Tìm nhanh và bảng lệnh', ['Ctrl', 'K']], ['Bắt đầu / dừng ghi âm', ['R']], ['Đánh dấu khoảnh khắc khi ghi', ['M']], ['Tóm tắt cuộc họp', ['Ctrl', 'Enter']], ['Mở hỏi đáp', ['C']], ['Nhảy giữa ô ghi chú và Lời thoại', ['Ctrl', 'J']], ['Hoàn tác lần xoá gần nhất', ['Ctrl', 'Z']], ['Về trang chủ', ['G', 'H']], ['Danh sách ghi chú', ['G', 'N']], ['Việc cần làm', ['G', 'T']], ['Ghi âm', ['G', 'R']], ['Model AI', ['G', 'A']], ['Xem phím tắt', ['?']], ['Đóng hộp thoại', ['Esc']]];
 function shortcutsHtml() { return `<ul class="shortcut-table">${SHORTCUTS.map(([l, keys]) => `<li><span>${l}</span><span class="keys">${(keys as string[]).map(k => `<span class="kbd">${k === 'Ctrl' ? MOD_LABEL : k}</span>`).join('')}</span></li>`).join('')}</ul>`; }
 export function shortcutsModal() { openModal({ title: 'Phím tắt', body: shortcutsHtml(), foot: `<button class="btn btn-primary" data-action="close-modal">Đóng</button>` }); }
