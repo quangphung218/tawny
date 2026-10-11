@@ -1,6 +1,6 @@
 import { state } from '../core/state';
 import { uid } from './query';
-import type { Folder, Note } from './types';
+import type { Folder, FolderSuggest, Note } from './types';
 
 /* ---------- Thư mục do người dùng tự quản ----------
    Lưu ở state.folders (cùng localStorage với ghi chú), id ổn định, thứ tự trong mảng là thứ tự tạo.
@@ -52,3 +52,45 @@ export function undeleteFolder(r: RemovedFolder) {
 }
 /** Chuyển ghi chú vào thư mục (id) hoặc ra khỏi thư mục (rỗng). Id không tồn tại coi như không thư mục. */
 export function moveNote(n: Note, folderId: string) { n.folder = folderId && folders().some(f => f.id === folderId) ? folderId : ''; }
+
+/* ---------- Gợi ý thư mục sau khi tóm tắt (note.folderSuggest) ---------- */
+const sameName = (a: string, b: string) => a.trim().toLocaleLowerCase('vi') === b.trim().toLocaleLowerCase('vi');
+
+/** Chuỗi thư mục model trả về → thư mục đã có (khớp tên, không phân biệt hoa thường), tên thư mục mới hợp lệ,
+    hoặc null (không phải chuỗi, rỗng, dài quá FOLDER_NAME_MAX): khi đó coi như không có gợi ý. */
+export function resolveFolderSuggest(raw: unknown, list: Folder[]): Pick<FolderSuggest, 'folderId' | 'name'> | null {
+  if (typeof raw !== 'string') return null;
+  const name = raw.trim();
+  if (!name) return null;
+  const hit = list.find(f => sameName(f.name, name));
+  if (hit) return { folderId: hit.id, name: hit.name };
+  return name.length <= FOLDER_NAME_MAX && !folderNameError(name) ? { name } : null;
+}
+
+export interface AcceptedSuggest { created: Folder | null; prevFolder: string; suggest: FolderSuggest }
+/** Nhận gợi ý: tạo thư mục khi cần (đã có thư mục trùng tên thì dùng luôn), chuyển ghi chú vào, xoá gợi ý.
+    Trả về dữ liệu để hoàn tác bằng undoAcceptFolderSuggest(); null khi không có gợi ý dùng được. */
+export function acceptFolderSuggest(n: Note): AcceptedSuggest | null {
+  const suggest = n.folderSuggest;
+  if (!suggest) return null;
+  let target = suggest.folderId ? folders().find(f => f.id === suggest.folderId) : undefined;
+  if (!target) target = folders().find(f => sameName(f.name, suggest.name || ''));
+  let created: Folder | null = null;
+  if (!target) {
+    if (folderNameError(suggest.name || '') || suggest.name.trim().length > FOLDER_NAME_MAX) return null;
+    target = created = createFolder(suggest.name);
+  }
+  const prevFolder = n.folder;
+  moveNote(n, target.id);
+  delete n.folderSuggest;
+  return { created, prevFolder, suggest };
+}
+/** Hoàn tác nhận gợi ý: ghi chú về thư mục cũ, gợi ý hiện lại; thư mục vừa tạo bị bỏ nếu chưa ghi chú nào khác dùng. */
+export function undoAcceptFolderSuggest(n: Note, r: AcceptedSuggest) {
+  moveNote(n, r.prevFolder);
+  n.folderSuggest = r.suggest;
+  if (r.created && !folderCount(r.created.id)) {
+    const list = folders(); const i = list.findIndex(f => f.id === r.created!.id);
+    if (i >= 0) list.splice(i, 1);
+  }
+}
