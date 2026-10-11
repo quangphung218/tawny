@@ -7,7 +7,7 @@ import { isDesktop } from '../config/platform';
 import { privCfg } from '../config/privacy';
 import { DEFAULT_CONSENT, recCfg } from '../config/recording';
 import { $, $$, esc, icon } from '../core/dom';
-import { copyText, download, slug } from '../core/files';
+import { copyRich, copyText, download, slug } from '../core/files';
 import { rec, replaceState, state, ui } from '../core/state';
 import { toggleTheme } from '../core/theme';
 import { toast } from '../core/toast';
@@ -36,8 +36,9 @@ import { clearableSample, clearSample, clearSampleFolders, dropSampleAudio, rest
 import { acceptNoteFolderSuggest, dismissNoteFolderSuggest } from '../screens/folder-suggest';
 import { folderMenu, menuNewFolder, removeFolder, startFolderEdit } from '../screens/folders';
 import {
-  focusTLine, noteMenu, noteToMarkdown, redoModal, redoPicked, redoRefresh, sendChat, shareModal, templatePicker, transcriptSrt, transcriptTxt,
+  exportMenu, focusTLine, noteMenu, redoModal, redoPicked, redoRefresh, sendChat, templatePicker, transcriptSrt, transcriptTxt,
 } from '../screens/editor';
+import { noteMarkdown, slackText, summaryHtml, summaryMarkdown } from '../export';
 import { ob, renderOnboarding } from '../screens/onboarding';
 import { askPersist, fillPermPanel, micTestToggle, policyText, refreshPermUI, shortcutsModal } from '../screens/settings';
 import { pickTag, removeNoteTag, startTagEdit } from '../screens/tags';
@@ -201,15 +202,17 @@ export function onClick(e) {
     case 'note-tab': ui.noteTab = btn.dataset.value; render(); break;
     case 'toggle-chat': ui.chatOpen = !ui.chatOpen; if (ui.chatOpen) ui.editorPane = 'side'; render(); if (ui.chatOpen) { const i = $('#chat-input'); if (i) i.focus(); } break;
     case 'chat-suggest': sendChat(noteId, btn.dataset.value); break;
-    case 'open-share': shareModal(noteId); break;
+    case 'open-share': exportMenu(noteId, btn); break;
     case 'open-note-menu': noteMenu(noteId, btn); break;
     case 'open-template-picker': templatePicker(noteId); break;
     case 'tpl-insert': { const t = templateOf(btn.dataset.id); const block = t.sections.map(s => s + '\n- ').join('\n\n'); n.raw = n.raw.trim() ? n.raw.replace(/\s+$/, '') + '\n\n' + block : block; n.template = t.id; save(); closeModal(); ui.noteTab = 'mine'; render(); toast(`Đã chèn mẫu “${esc(t.name)}”.`); break; }
     case 'copy-link': copyText(btn.dataset.link, 'Đã sao chép link chia sẻ.'); break;
     case 'copy-transcript': copyText(n.transcript.map(t => `${whoName(n, t[0])}: ${t[1]}`).join('\n'), 'Đã sao chép lời thoại.'); break;
-    case 'copy-enhanced': copyText(noteToMarkdown(n), 'Đã sao chép toàn bộ ghi chú.'); break;
-    case 'export-md': download(slug(n.title) + '.md', noteToMarkdown(n)); toast('Đang tải file Markdown.'); break;
-    case 'export-all': download('cu-not-tat-ca.md', sortedNotes().map(noteToMarkdown).join('\n\n---\n\n')); toast(`Đang tải ${state.notes.length} ghi chú.`); break;
+    case 'copy-slack': copyRich(summaryHtml(n), slackText(n), 'Đã sao chép, dán vào Slack là xong.'); break;
+    case 'copy-summary-md': copyText(summaryMarkdown(n), 'Đã sao chép bản tóm tắt dạng Markdown.'); break;
+    case 'export-summary-md': download(slug(n.title) + '-tom-tat.md', summaryMarkdown(n)); toast('Đang tải bản tóm tắt.'); break;
+    case 'export-md': download(slug(n.title) + '.md', noteMarkdown(n)); toast('Đang tải file Markdown.'); break;
+    case 'export-all': download('cu-not-tat-ca.md', sortedNotes().map(noteMarkdown).join('\n\n---\n\n')); toast(`Đang tải ${state.notes.length} ghi chú.`); break;
     case 'share-send': {
       const key = btn.dataset.key; const err = $('#share-error');
       if (!state.settings.integrations[key]) { err.style.display = 'flex'; err.innerHTML = `${icon('alert', 'icon icon-sm')}<span>Chưa kết nối ${key === 'slack' ? 'Slack' : key === 'notion' ? 'Notion' : 'Email'}. <a href="#/settings#integrations" data-action="close-modal">Vào Cài đặt › Tích hợp</a> để kết nối rồi gửi lại.</span>`; return; }
