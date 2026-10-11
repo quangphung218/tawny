@@ -300,13 +300,17 @@ Nhấn `?` để xem bảng phím tắt bất cứ lúc nào.
 
 Mọi ghi chú, lời thoại và file ghi âm chỉ lưu trên máy này.
 
-**Xuất một ghi chú.** Trong ghi chú, bấm **Xuất file**:
+**Xuất một ghi chú.** Trong ghi chú, bấm **Xuất file** rồi chọn trong menu:
 
-- **File ghi âm**
+- **Sao chép để dán Slack**: bản tóm tắt có định dạng, dán thẳng vào Slack, email hay Docs
+- **Sao chép Markdown**: bản tóm tắt dạng Markdown
+- **Tải bản tóm tắt (.md)**
+- **Ghi chú đầy đủ (.md)**: bản tóm tắt, ghi chú tay và lời thoại
 - **Lời thoại (.txt)**, có mốc thời gian
 - **Phụ đề (.srt)**
-- **Ghi chú đầy đủ (.md)**
-- **Sao chép toàn bộ**: dán vào Notion, Docs hay email
+- **File ghi âm**
+
+Mục chưa dùng được thì mờ đi, kèm lý do: **Chưa tóm tắt**, **Chưa có lời thoại** hay **Chưa có file ghi âm**.
 
 **Xuất tất cả.** **Cài đặt** › **Dữ liệu** › **Xuất Markdown**.
 
