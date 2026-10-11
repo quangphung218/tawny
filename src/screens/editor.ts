@@ -14,6 +14,7 @@ import { folders } from '../data/folders';
 import { folderOf, noteById, personName, templateOf, uid, whoName } from '../data/query';
 import { PEOPLE } from '../data/sample';
 import { save } from '../data/save';
+import { noteMarkdown } from '../export';
 import { focusables } from '../overlays/focus';
 import { openMenu } from '../overlays/menu';
 import { openModal } from '../overlays/modal';
@@ -65,7 +66,7 @@ export function renderEditor(arg) {
         <button class="btn btn-sm" data-action="open-template-picker" data-note="${n.id}">${icon('template', 'icon icon-sm')}<span class="btn-text">Mẫu</span></button>
         <span class="spacer"></span>
         <button class="btn btn-sm" data-action="toggle-chat" data-note="${n.id}" aria-pressed="${ui.chatOpen}" aria-keyshortcuts="C">${icon('chat', 'icon icon-sm')}<span class="btn-text">Hỏi về cuộc họp</span></button>
-        <button class="btn btn-sm" data-action="open-share" data-note="${n.id}">${icon('download', 'icon icon-sm')}<span class="btn-text">Xuất file</span></button>
+        <button class="btn btn-sm" data-action="open-share" data-note="${n.id}" aria-haspopup="menu">${icon('download', 'icon icon-sm')}<span class="btn-text">Xuất file</span></button>
         <button class="btn btn-icon btn-sm" data-action="open-note-menu" data-note="${n.id}" aria-label="Tuỳ chọn khác của ghi chú" aria-haspopup="menu">${icon('dots', 'icon icon-sm')}</button>
         <button class="btn btn-sm btn-accent" data-action="enhance" data-note="${n.id}" aria-keyshortcuts="${IS_MAC ? 'Meta+Enter' : 'Control+Enter'}" ${canEnhance ? '' : 'aria-disabled="true"'} title="${canEnhance ? `Tóm tắt cuộc họp (${MOD_LABEL} + Enter)` : isRec ? 'Dừng ghi trước khi tóm tắt' : 'Gõ ghi chú hoặc ghi âm trước'}">${icon('sparkles', 'icon icon-sm')}<span>${n.enhanced ? 'Tóm tắt lại' : 'Tóm tắt cuộc họp'}</span>${canEnhance ? '' : `<span class="sr-only">. ${isRec ? 'Dừng ghi trước khi tóm tắt' : 'Gõ ghi chú hoặc ghi âm trước'}</span>`}</button>
       </div>
@@ -139,13 +140,8 @@ export function sendChat(noteId, q) {
   // Model trên máy hay đám mây đều hỏi thật, không có câu trả lời mẫu
   chatReal(n, q.trim(), $('#chat-typing'));
 }
-export function noteToMarkdown(n) {
-  let md = `# ${n.title}\n\n${fmtDate(n.date)}${n.start ? ' · ' + n.start : ''} · ${n.attendees.map(personName).join(', ')}\n\n`;
-  if (n.enhanced) { const e = n.enhanced; md += `## Tổng quan\n${e.summary}\n\n## Điểm chính\n${e.points.map(p => '- ' + p).join('\n')}\n\n## Quyết định\n${e.decisions.map(p => '- ' + p).join('\n') || '-'}\n\n## Việc cần làm\n${e.actions.map(a => `- [${a.done ? 'x' : ' '}] ${a.text}`).join('\n') || '-'}\n\n`; if (e.questions.length) md += `## Câu hỏi còn mở\n${e.questions.map(p => '- ' + p).join('\n')}\n\n`; }
-  if (n.raw.trim()) md += `## Ghi chú của tôi\n${n.raw}\n\n`;
-  if (n.transcript.length) md += `## Lời thoại\n${n.transcript.map(t => `**${personName(t[0])}:** ${t[1]}`).join('\n\n')}\n`;
-  return md;
-}
+/** Hàm của prototype, giữ tên để đối chiếu (tests/unit/prototype-source.test.ts); định dạng nằm ở src/export. */
+export function noteToMarkdown(n) { return noteMarkdown(n); }
 /** Menu … của ghi chú: menu sổ cạnh nút (overlays/menu.ts); Chuyển vào thư mục là menu con, chọn một lần là xong. */
 export function noteMenu(noteId, btn: HTMLElement) {
   const n = noteById(noteId); const data = { note: n.id };
@@ -207,17 +203,19 @@ export function transcriptTxt(n) { return n.transcript.map((l, i) => `[${fmtTime
 function srtTime(s) { const h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60), sec = Math.floor(s % 60); return `${pad(h)}:${pad(m)}:${pad(sec)},000`; }
 export function transcriptSrt(n) { return n.transcript.map((l, i) => { const t = lineTime(l, i); const next = n.transcript[i + 1] ? lineTime(n.transcript[i + 1], i + 1) : t + 5; return `${i + 1}\n${srtTime(t)} --> ${srtTime(Math.max(t + 1, next))}\n${whoName(n, l[0])}: ${l[1]}\n`; }).join('\n'); }
 
-/* ---------- Xuất file (thay cho chia sẻ nhóm) ---------- */
-export function shareModal(noteId) {
-  const n = noteById(noteId); const has = n.transcript.length > 0;
-  const item = (action, ic, title, sub, disabled?) => `<button class="option-card export-item" data-action="${action}" data-note="${n.id}" ${disabled ? 'aria-disabled="true"' : ''}><span class="pi-icon" aria-hidden="true">${icon(ic, 'icon icon-sm')}</span><span class="od-field od-fill"><strong>${title}</strong><span>${sub}</span></span></button>`;
-  openModal({ title: `Xuất “${esc(n.title)}”`, body: `<div class="export-list">
-      ${item('download-audio', 'mic', 'File ghi âm', n.audio ? `.${audioExt(n.audio.mime)} · ${fmtTimer(n.audio.duration)} · ${fmtBytes(n.audio.size)}` : 'Chưa có file ghi âm', !n.audio)}
-      ${item('export-txt', 'notes', 'Lời thoại (.txt)', has ? `${n.transcript.length} đoạn, có mốc thời gian` : 'Chưa có lời thoại', !has)}
-      ${item('export-srt', 'clock', 'Phụ đề (.srt)', has ? 'Dùng kèm file ghi âm hoặc video' : 'Chưa có lời thoại', !has)}
-      ${item('export-md', 'download', 'Ghi chú đầy đủ (.md)', n.enhanced ? 'Tóm tắt, việc cần làm, ghi chú tay, lời thoại' : 'Ghi chú tay và lời thoại')}
-      ${item('copy-enhanced', 'copy', 'Sao chép toàn bộ', 'Dán vào Notion, Docs hay email của bạn')}
-    </div>`, foot: `<button class="btn btn-primary" data-action="close-modal">Xong</button>` });
+/* ---------- Xuất file: menu sổ cạnh nút, mục chưa dùng được thì khoá kèm lý do ---------- */
+export function exportMenu(noteId, btn: HTMLElement) {
+  const n = noteById(noteId); const data = { note: n.id };
+  const noSum = n.enhanced ? '' : 'Chưa tóm tắt'; const noT = n.transcript.length ? '' : 'Chưa có lời thoại';
+  openMenu(btn, [
+    { label: 'Sao chép để dán Slack', icon: 'copy', action: 'copy-slack', data, disabled: !!noSum, hint: noSum },
+    { label: 'Sao chép Markdown', icon: 'copy', action: 'copy-summary-md', data, disabled: !!noSum, hint: noSum },
+    { label: 'Tải bản tóm tắt (.md)', icon: 'download', action: 'export-summary-md', data, disabled: !!noSum, hint: noSum },
+    { label: 'Ghi chú đầy đủ (.md)', icon: 'notes', action: 'export-md', data, sepBefore: true },
+    { label: 'Lời thoại (.txt)', icon: 'notes', action: 'export-txt', data, disabled: !!noT, hint: noT },
+    { label: 'Phụ đề (.srt)', icon: 'clock', action: 'export-srt', data, disabled: !!noT, hint: noT },
+    { label: 'File ghi âm', icon: 'mic', action: 'download-audio', data, disabled: !n.audio, hint: n.audio ? '' : 'Chưa có file ghi âm' },
+  ], { label: 'Xuất file' });
 }
 
 /* ---------- Phân tích ---------- */
