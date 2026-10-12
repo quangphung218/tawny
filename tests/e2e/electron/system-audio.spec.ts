@@ -112,21 +112,20 @@ test('Micro và âm thanh của máy: toast đã bắt đầu, file 2 kênh, kê
   expect(a.rms[1]).toBeGreaterThan(0.1);
 });
 
-test('helper báo thiếu quyền: vẫn ghi micro, toast không thu được âm thanh của máy', async () => {
+test('helper báo thiếu quyền: vẫn ghi micro, không thử getDisplayMedia, toast chỉ tới Cài đặt hệ thống', async () => {
   test.setTimeout(90_000);
   const { page } = await open('permission');
-  // Đường dự phòng getDisplayMedia bị từ chối như khi chưa cấp quyền Ghi màn hình (docs/p4-evidence).
-  // Chặn ngay trong trang: --use-fake-ui-for-media-stream cho getDisplayMedia luồng giả có âm thanh, bỏ qua setDisplayMediaRequestHandler
+  // Đếm lời gọi getDisplayMedia ngay trong trang: thiếu quyền thì đường dự phòng cũng không thu được (electron#52738), app không được gọi
   await page.evaluate(() => {
     const w = window as any; w.__gdm = 0;
     navigator.mediaDevices.getDisplayMedia = async () => { w.__gdm++; throw new DOMException('Permission denied by system', 'NotAllowedError'); };
   });
   const id = await recordSystemAudio(page);
   await expect(toasts(page)).toContainText('Không thu được âm thanh của máy. Mình chỉ ghi từ micro.');
+  await expect(toasts(page)).toContainText('Cài đặt hệ thống › Quyền riêng tư và bảo mật');
   await expect(toasts(page)).not.toContainText('micro và âm thanh của máy');
-  // Helper đã chạy, báo thiếu quyền, rồi mới tới đường dự phòng
   expect(pids()).toHaveLength(1);
-  expect(await page.evaluate(() => (window as any).__gdm)).toBe(1);
+  expect(await page.evaluate(() => (window as any).__gdm)).toBe(0);
   await recordFor(page, 2);
   const audio = await stopAndSaved(page, id);
   expect(audio.channels).toBeUndefined();

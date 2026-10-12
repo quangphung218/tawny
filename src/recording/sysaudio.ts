@@ -1,4 +1,4 @@
-import { bridge, type CuNotBridge, type SysAudioPort } from '../platform/bridge';
+import { bridge, type CuNotBridge, type SysAudioKind, type SysAudioPort, type SysAudioResult } from '../platform/bridge';
 import workletUrl from './sysaudio-worklet.ts?worker&url';
 import { SYSAUDIO_WORKLET, type SysAudioWorkletOptions } from './sysaudio-worklet';
 
@@ -8,16 +8,22 @@ import { SYSAUDIO_WORKLET, type SysAudioWorkletOptions } from './sysaudio-workle
 type SysAudioApi = NonNullable<CuNotBridge['sysAudio']>;
 export interface SysAudioSession { api: SysAudioApi; port: SysAudioPort; sampleRate: number; node: AudioWorkletNode | null }
 
-/** Chạy helper. null khi không có cầu nối, helper lỗi, hoặc port không tới trong `portWaitMs` sau khi start trả về. */
-export async function startSysAudio(api: SysAudioApi | undefined = bridge()?.sysAudio, portWaitMs = 1000): Promise<SysAudioSession | null> {
-  if (!api) return null;
+export type SysAudioFail = { ok: false; kind: SysAudioKind };
+/** Cách mở quyền thu âm thanh hệ thống (TCC kTCCServiceAudioCapture), dùng ở toast lúc ghi và Cài đặt › Quyền của app */
+export const SYSAUDIO_PERM_GUIDE = 'Mở Cài đặt hệ thống › Quyền riêng tư và bảo mật › Ghi màn hình và âm thanh hệ thống, bật Cú Nốt rồi ghi lại.';
+
+/** Chạy helper. Không được thì trả lý do: missing khi không có cầu nối, kind của helper khi helper lỗi,
+    error khi start ném lỗi hoặc port không tới trong `portWaitMs` sau khi start trả về. */
+export async function startSysAudio(api: SysAudioApi | undefined = bridge()?.sysAudio, portWaitMs = 1000): Promise<SysAudioSession | SysAudioFail> {
+  if (!api) return { ok: false, kind: 'missing' };
   let port: SysAudioPort | null = null; let wake: (() => void) | null = null;
-  let res;
+  let res: SysAudioResult;
   try { res = await api.start(p => { port = p; wake?.(); }); } catch (e) { res = { ok: false, kind: 'error' }; }
-  if (!res || !res.ok) return null;
+  if (!res) return { ok: false, kind: 'error' };
+  if ('kind' in res) return { ok: false, kind: res.kind || 'error' };
   // Port có thể tới ngay sau khi start trả về
   if (!port) await new Promise<void>(r => { wake = r; setTimeout(r, portWaitMs); });
-  if (!port) { api.stop().catch(() => {}); return null; }
+  if (!port) { api.stop().catch(() => {}); return { ok: false, kind: 'error' }; }
   const p: SysAudioPort = port;
   return { api, port: p, sampleRate: res.sampleRate || p.sampleRate, node: null };
 }
