@@ -7,6 +7,8 @@
 //   cunot-helper events --from <ISO> --to <ISO>
 //                                    chưa hỏi thì xin quyền lịch, in 1 dòng JSON {"ok":true,"calendars":n,"events":[…]}
 //                                    hoặc {"ok":false,"kind":"denied|error","detail":…}
+//   cunot-helper mic-users [--watch] in 1 dòng JSON {"apps":[{"pid":…,"bundleId":…,"name":…}]} các app đang thu micro;
+//                                    --watch: in ngay rồi mỗi lần danh sách đổi, tới khi SIGTERM/SIGINT hoặc stdin đóng
 import Foundation
 
 let args = Array(CommandLine.arguments.dropFirst())
@@ -28,7 +30,9 @@ case "audio-tap":
   AudioTap.run()
 case "events":
   exit(CalendarEvents.run(Array(args.dropFirst())))
+case "mic-users":
+  MicUsers.run(Array(args.dropFirst()))
 default:
-  FileHandle.standardError.write("Cách dùng: cunot-helper audio-tap [--probe] | events --status | events --from <ISO> --to <ISO>\n".data(using: .utf8)!)
+  FileHandle.standardError.write("Cách dùng: cunot-helper audio-tap [--probe] | events --status | events --from <ISO> --to <ISO> | mic-users [--watch]\n".data(using: .utf8)!)
   exit(64)
 }
