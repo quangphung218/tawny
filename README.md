@@ -21,9 +21,9 @@ Trang này dành cho người phát triển. Người dùng app đọc [Hướng
 
 ## Yêu cầu
 
-- macOS trên chip Apple (M1 trở lên). whisper.cpp lúc dev và bản đóng gói đều dùng GPU qua Metal.
+- macOS trên chip Apple (M1 trở lên). whisper.cpp lúc dev và bản đóng gói đều dùng GPU qua Metal. Thu âm thanh của máy qua `cunot-helper` cần macOS 14.2 trở lên.
 - Node.js 20 trở lên (`engines` trong `package.json`).
-- Xcode Command Line Tools: `xcode-select --install`. Có sẵn `git`, trình biên dịch và Metal.
+- Xcode Command Line Tools: `xcode-select --install`. Có sẵn `git`, trình biên dịch, `swiftc` (build `cunot-helper`) và Metal.
 - cmake để build whisper.cpp: `brew install cmake`.
 - `curl` (có sẵn trên macOS), cần cho `scripts/fetch-whisper.sh`.
 - Tuỳ chọn: [Ollama](https://ollama.com/download) hoặc LM Studio để tóm tắt thật.
@@ -95,6 +95,8 @@ Biến môi trường cho tiến trình Electron:
 | `CU_NOT_WHISPER_BIN` | Đường dẫn `whisper-server` khác. `off` để không chạy server. |
 | `CU_NOT_WHISPER_MODEL` | Đường dẫn file model. |
 | `CU_NOT_USER_DATA` | Thư mục dữ liệu riêng thay cho thư mục mặc định (test dùng để không đụng dữ liệu thật). |
+| `CU_NOT_HELPER` | Đường dẫn `cunot-helper` khác (test trỏ tới `tests/e2e/electron/fake-helper.mjs`). `off` để không dùng helper: không thu âm thanh của máy qua Core Audio, không đọc lịch, không phát hiện app họp. |
+| `CU_NOT_DIARIZE_DIR` | Thư mục model tách người nói khác thay cho `resources/diarize`. |
 
 `npm run electron:dev` chọn whisper theo thứ tự: biến môi trường bạn tự đặt, kết quả của `whisper:dev`, rồi `resources/whisper`. Chi tiết cách app chọn model, cổng và tự khởi động lại server: [docs/desktop.md](docs/desktop.md#app-làm-gì-khi-khởi-động).
 
@@ -204,15 +206,16 @@ src/            App web
   overlays/     Hộp thoại, bảng lệnh ⌘K, ngăn kéo
   shell/        Thanh bên, thanh dưới, thanh đang ghi
   styles/       CSS. 5 file tách nguyên văn từ prototype, chỉnh sửa đặt ở states.css
-electron/       Tiến trình chính: cửa sổ, quyền, whisper-server, lưu key, gọi API nhà cung cấp
-scripts/        whisper:dev, fetch-whisper.sh, đóng gói whisper, kiểm bản đóng gói, icon
+electron/       Tiến trình chính: cửa sổ, quyền, whisper-server, lưu key, gọi API nhà cung cấp, cunot-helper, tách người nói
+native/         cunot-helper (Swift): âm thanh của máy, lịch macOS, app đang dùng micro
+scripts/        whisper:dev, fetch-whisper.sh, đóng gói whisper, build helper, tải model tách người nói, kiểm bản đóng gói, icon
 tests/unit/     Test Vitest
 tests/e2e/      Test Playwright (electron/, audit/, evidence/, ai/, recording/, p3/)
 assets/icon/    Icon gốc dạng SVG
 build/          Entitlements và icon cho electron-builder
 design/         Thiết kế trải nghiệm lần đầu (tokens, mockup)
 docs/           Tài liệu, spec gốc, báo cáo
-resources/      whisper.cpp và model (tạo bởi script, không commit)
+resources/      whisper.cpp, cunot-helper, model whisper và model tách người nói (tạo bởi script, không commit)
 release/        Kết quả dist:mac (không commit)
 ```
 
@@ -222,16 +225,19 @@ Quy ước khi sửa code nằm trong `CLAUDE.md`. Năm file CSS gốc (`layout.
 
 **App đóng gói chết ngay khi mở.** Đừng đặt `productName` có dấu trong `electron-builder.yml`. Với "Cú Nốt", Electron 44 chết lúc nạp main (SIGTRAP). Bản `Cú Nốt.app` cũ trong `/Applications` không mở được, xoá đi rồi cài `CuNot.app`. Chẩn đoán: `bash scripts/diagnose-packaged-launch.sh`.
 
-**Micro hay âm thanh của máy bị chặn sau khi build lại.** Mỗi lần build, chữ ký ad-hoc đổi, macOS có thể không nhận quyền đã cấp. Xoá quyền cũ rồi mở lại app để macOS hỏi lại:
+**Micro, âm thanh của máy hay Lịch bị chặn sau khi build lại.** Mỗi lần build, chữ ký ad-hoc đổi, macOS có thể không nhận quyền đã cấp. Thoát app (⌘Q), xoá quyền cũ rồi mở lại app để macOS hỏi lại:
 
 ```bash
-tccutil reset Microphone app.cunot.desktop
-tccutil reset All app.cunot.desktop    # xoá mọi quyền của app, kể cả ghi màn hình và âm thanh hệ thống
+tccutil reset Microphone app.cunot.desktop      # micro
+tccutil reset AudioCapture app.cunot.desktop    # thu âm thanh hệ thống (cunot-helper)
+tccutil reset Calendar app.cunot.desktop        # lịch
+tccutil reset ScreenCapture app.cunot.desktop   # ghi màn hình (đường getDisplayMedia dự phòng)
+tccutil reset All app.cunot.desktop             # mọi quyền của app
 ```
 
-Hai lệnh dùng `appId` trong `electron-builder.yml`. Chưa kiểm trên máy rằng `reset Microphone` đủ cho mọi trường hợp.
+Các lệnh dùng `appId` trong `electron-builder.yml`. Tên dịch vụ theo [tài liệu Apple](https://developer.apple.com/documentation/xcode/resetting-access-to-protected-resources-in-macos).
 
-**Không thu được âm thanh của máy.** Chỉ kiểm được trên bản đóng gói, vì chỉ bản đó có `NSAudioCaptureUsageDescription` trong `Info.plist`. Khi chạy `npm run electron:dev`, quyền được gán cho Electron trong `node_modules`, không phải cho `CuNot.app`. Các bước kiểm: [docs/desktop.md](docs/desktop.md#kiểm-tra-âm-thanh-của-máy).
+**Không thu được âm thanh của máy.** Kiểm trên bản đóng gói: chỉ bản đó có `NSAudioCaptureUsageDescription` trong `Info.plist` và `cunot-helper` trong `Contents/Resources/native`. Khi chạy `npm run electron:dev`, quyền được gán cho Electron trong `node_modules`, không phải cho `CuNot.app`. Thứ tự app thử và các bước kiểm: [docs/desktop.md](docs/desktop.md#âm-thanh-của-máy).
 
 **Tìm dữ liệu và log.** Electron đặt thư mục dữ liệu theo `name` trong `package.json` (`hootnote`), không theo `productName`. Theo code, cả `npm run electron:dev` lẫn `CuNot.app` dùng chung:
 
@@ -239,6 +245,7 @@ Hai lệnh dùng `appId` trong `electron-builder.yml`. Chưa kiểm trên máy r
 | --- | --- |
 | Thư mục dữ liệu | `~/Library/Application Support/hootnote/` |
 | Log whisper-server | `~/Library/Application Support/hootnote/logs/whisper-server.log` |
+| Log tách người nói (thời gian, RSS) | `~/Library/Application Support/hootnote/logs/diarize.log` |
 | Cổng whisper lần trước | `~/Library/Application Support/hootnote/whisper.json` |
 | API key đã mã hoá | `~/Library/Application Support/hootnote/secrets.json` |
 
@@ -252,5 +259,5 @@ Ghi chú, lời thoại (localStorage) và file ghi âm (IndexedDB) nằm trong 
 
 - [docs/README.md](docs/README.md): mục lục tài liệu, phân biệt tài liệu đang dùng và báo cáo lịch sử.
 - [docs/huong-dan-su-dung.md](docs/huong-dan-su-dung.md): hướng dẫn cho người dùng.
-- [docs/desktop.md](docs/desktop.md): tham chiếu kỹ thuật bản desktop (whisper, đóng gói, key, kiểm thủ công).
+- [docs/desktop.md](docs/desktop.md): tham chiếu kỹ thuật bản desktop (whisper, đóng gói, key, `cunot-helper`, quyền macOS, tách người nói, kiểm thủ công).
 - `docs/spec/`: spec và prototype gốc. Nguồn sự thật cho giao diện và hành vi.

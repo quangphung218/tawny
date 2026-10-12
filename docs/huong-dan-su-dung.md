@@ -9,6 +9,7 @@ Cú Nốt ghi âm cuộc họp, chuyển lời nói thành chữ và tóm tắt 
 - [Cấp quyền micro và âm thanh của máy](#cấp-quyền-micro-và-âm-thanh-của-máy)
 - [Chọn và kết nối model AI](#chọn-và-kết-nối-model-ai)
 - [Ghi âm cuộc họp](#ghi-âm-cuộc-họp)
+- [Lịch và nhắc ghi âm](#lịch-và-nhắc-ghi-âm)
 - [Tải file ghi âm có sẵn lên](#tải-file-ghi-âm-có-sẵn-lên)
 - [Lời thoại](#lời-thoại)
 - [Bản tóm tắt](#bản-tóm-tắt)
@@ -61,12 +62,22 @@ Lỡ bấm từ chối thì:
 Mặc định Cú Nốt chỉ ghi từ micro. Với cuộc họp online, bạn có thể thu thêm tiếng của người khác phát ra từ loa:
 
 1. Vào **Cài đặt** › **Micro và ghi âm** › **Nguồn thu**, chọn **Micro và âm thanh của máy**. Bạn cũng chọn được ngay trong hộp "Kiểm tra trước khi ghi".
-2. Lần đầu ghi với nguồn này, macOS hỏi quyền thu âm thanh hệ thống (có thể hiện là quyền Ghi màn hình). Chọn **Cho phép**.
+2. Lần đầu ghi với nguồn này, macOS hỏi Cú Nốt có được thu âm thanh hệ thống không. Chọn **Cho phép**.
 3. Khi ghi đúng, app báo "Đã bắt đầu ghi micro và âm thanh của máy.".
 
-App báo "Không thu được âm thanh của máy. Mình chỉ ghi từ micro." thì mở Cài đặt hệ thống › Quyền riêng tư và bảo mật, bật Cú Nốt ở cả mục Micro và mục Ghi màn hình và âm thanh hệ thống. Sau đó thoát hẳn app (⌘Q) rồi mở lại.
+Cần macOS 14.2 trở lên. App báo "Không thu được âm thanh của máy. Mình chỉ ghi từ micro." thì:
+
+1. Mở Cài đặt hệ thống › Quyền riêng tư và bảo mật › Ghi màn hình và âm thanh hệ thống.
+2. Bật Cú Nốt (có thể hiện là CuNot). Kiểm tra Cú Nốt cũng đang bật ở mục Micro.
+3. Thoát hẳn app (⌘Q) rồi mở lại.
+
+Đang ghi mà âm thanh của máy bị ngắt thì app báo "Âm thanh của máy bị ngắt. Vẫn ghi tiếp từ micro." và vẫn ghi tiếp.
 
 Xem trạng thái quyền trong app: **Cài đặt** › **Nâng cao** › **Quyền của app**.
+
+### Lịch
+
+Lần đầu bật **Cài đặt** › **Lịch** › **Lịch trên máy Mac**, macOS hỏi Cú Nốt có được truy cập lịch không. Chọn **Cho phép**. Lỡ bấm từ chối thì dòng dưới công tắc ghi "macOS đang chặn quyền đọc lịch": mở Cài đặt hệ thống › Quyền riêng tư và bảo mật › Lịch, bật Cú Nốt rồi quay lại app. Cách dùng: [Lịch và nhắc ghi âm](#lịch-và-nhắc-ghi-âm).
 
 ## Chọn và kết nối model AI
 
@@ -168,6 +179,32 @@ Muốn xem lại trước khi xử lý, tắt **Tự xử lý sau khi ghi** ở 
 - **Giữ file ghi âm?**: **Giữ file** để nghe lại, hoặc **Chỉ giữ lời thoại** để xoá file cho đỡ tốn bộ nhớ.
 - Bấm **Lưu**, hoặc **Lưu và tóm tắt**.
 
+## Lịch và nhắc ghi âm
+
+### Lịch trên máy Mac
+
+Cú Nốt đọc lịch trong app Lịch của Mac, gồm cả tài khoản Google hay Outlook bạn đã thêm vào app Lịch. Lịch không rời khỏi máy.
+
+1. Vào **Cài đặt** › **Lịch**, bật **Lịch trên máy Mac**.
+2. Cho phép khi macOS hỏi quyền lịch. Dòng dưới công tắc đổi thành "Đã kết nối · N lịch".
+3. Cuộc họp hôm nay và ngày mai hiện thành ghi chú ở Trang chủ và màn Ghi chú. Sự kiện cả ngày không được đưa vào.
+
+App đọc lại lịch khi mở app, khi quay lại cửa sổ app và mỗi 10 phút. Ghi chú bạn đã viết, ghi âm hay tóm tắt không bị sửa hay xoá khi sự kiện đổi giờ hay bị huỷ.
+
+Muốn được nhắc trước giờ họp: bật **Cài đặt** › **Tự phát hiện** › **Cuộc họp trong lịch**, chọn **Nhắc trước** 1, 5 hay 15 phút. Thẻ "Sắp họp: …" hiện ở góc màn hình kèm nút **Ghi âm**.
+
+### Thẻ app họp đang dùng micro
+
+Bật **Cài đặt** › **Tự phát hiện** › **App họp dùng micro**. Dòng dưới công tắc ghi "đang theo dõi" là được.
+
+Khi Zoom, Microsoft Teams, hay trình duyệt (Chrome, Edge, Safari, Arc, thường là Google Meet) bắt đầu dùng micro, thẻ "<tên app> đang dùng micro" hiện ở góc màn hình:
+
+- **Ghi âm**: bắt đầu ghi. Đang có cuộc họp trong lịch thì ghi vào ghi chú của cuộc họp đó, không thì tạo ghi chú "Họp <tên app> <giờ>".
+- **Bỏ qua**: đóng thẻ. Lần sau app đó bật micro, thẻ lại hiện.
+- **Không hỏi với <tên app>**: không nhắc với app này nữa. Mở lại ở **Cài đặt** › **Tự phát hiện** › **Không hỏi với** › **Hỏi lại**.
+
+Thẻ không hiện khi bạn đang ghi.
+
 ## Tải file ghi âm có sẵn lên
 
 1. Vào màn **Ghi âm** ở thanh bên, bấm **Tải file lên**.
@@ -190,6 +227,17 @@ Mở một ghi chú. Khung **Lời thoại** nằm bên phải (trên màn hẹp
 - Nút sao chép cạnh tiêu đề khung: sao chép toàn bộ lời thoại.
 
 Đổi tên người nói: bấm nút ba chấm (Tuỳ chọn khác của ghi chú) › **Đặt tên người nói**. Cũng trong menu đó có **Xoá lời thoại**.
+
+### Ai nói câu nào
+
+Ghi với nguồn **Micro và âm thanh của máy** thì lời thoại tự chia người nói:
+
+- Tiếng từ micro mang tên bạn (tên ở **Cài đặt** › **Tài khoản**, để trống thì là "Tôi").
+- Tiếng từ loa (người trong Zoom, Meet, Teams) là "Người bên kia".
+
+Cuộc họp online có nhiều người bên kia thì bật **Cài đặt** › **Lời thoại** › **Tách người nói** (mặc định tắt). Sau khi tạo lời thoại, thanh dưới hiện "Đang tách người nói", rồi lời thoại chia thành "Người bên kia 1", "Người bên kia 2"… Việc này chạy trên máy, tốn thêm vài phút với cuộc họp dài; bấm **Huỷ** trên thanh dưới để bỏ. Huỷ, lỗi hay chỉ nghe thấy một người thì lời thoại giữ Tôi và Người bên kia.
+
+Ghi chỉ bằng micro (họp trực tiếp) thì không chia được người nói theo cách này.
 
 ## Bản tóm tắt
 
@@ -331,15 +379,13 @@ Mở **Cài đặt** ở thanh bên. Các mục:
 | Giao diện | Sáng, tối hoặc theo hệ thống. Nút **Giao diện tối** / **Giao diện sáng** ở cuối thanh bên đổi nhanh. |
 | Micro và ghi âm | Chọn micro, **Thử mic**, nguồn thu, chất lượng |
 | Tự phát hiện | Nhắc ghi âm trước giờ họp trong lịch, nhắc khi app họp bật micro, tự đổi sang micro mới cắm |
-| Lời thoại | Ngôn ngữ cuộc họp (Tiếng Việt, English, Tự nhận diện), model nhận dạng |
+| Lời thoại | Ngôn ngữ cuộc họp (Tiếng Việt, English, Tự nhận diện), model nhận dạng, **Tách người nói** |
 | Quyền riêng tư | **Chỉ trên máy**, nhắc báo người dự họp, câu thông báo, tự xoá file ghi âm, chính sách quyền riêng tư |
-| Lịch | Google Calendar, Outlook |
+| Lịch | **Lịch trên máy Mac** |
 | Ghi chú | Mẫu mặc định, model tóm tắt, **Tự xử lý sau khi ghi** |
 | Phím tắt | Bảng phím tắt |
 | Dữ liệu | Xuất, xoá file ghi âm, xoá toàn bộ |
 | Nâng cao | Quyền của app, lọc tiếng ồn, khử tiếng vọng, tự cân âm lượng, kiểm tra trước khi ghi, đếm ngược, tự dừng khi im lặng, giới hạn mỗi lần ghi, phân biệt người nói, bộ nhớ |
-
-Kết nối lịch và phát hiện app họp (Zoom, Meet, Teams) trong bản này là mô phỏng, app ghi rõ "mô phỏng" cạnh các mục đó.
 
 ## Xử lý sự cố
 
@@ -350,6 +396,14 @@ Kết nối lịch và phát hiện app họp (Zoom, Meet, Teams) trong bản n�
 **Micro đang được app khác dùng.** Đóng app đang giữ micro (ví dụ app họp khác) rồi thử lại.
 
 **Chỉ ghi được tiếng mình, không có tiếng người khác trong cuộc họp online.** Chọn nguồn **Micro và âm thanh của máy** và cấp quyền như ở mục [Âm thanh của máy](#âm-thanh-của-máy-zoom-meet-teams).
+
+**Lịch báo "macOS đang chặn quyền đọc lịch".** Mở Cài đặt hệ thống › Quyền riêng tư và bảo mật › Lịch, bật Cú Nốt rồi quay lại app.
+
+**Sau khi cài bản mới, app không thu được âm thanh của máy hay không đọc được lịch nữa.** macOS có thể quên quyền đã cấp. Trong Cài đặt hệ thống › Quyền riêng tư và bảo mật, tắt rồi bật lại Cú Nốt ở mục tương ứng (Ghi màn hình và âm thanh hệ thống, Lịch), rồi thoát hẳn app (⌘Q) và mở lại.
+
+**Không thấy thẻ "… đang dùng micro" khi vào họp.** Kiểm tra **Cài đặt** › **Tự phát hiện** › **App họp dùng micro** đang bật và ghi "đang theo dõi", và app họp không nằm trong **Không hỏi với**. Dòng ghi "lỗi khi theo dõi" thì tắt rồi bật lại công tắc.
+
+**Tách người nói báo "Bản Cú Nốt này chưa có bộ tách người nói."** Bản app đang dùng thiếu phần tách người nói. Lời thoại vẫn chia Tôi và Người bên kia; cài bản Cú Nốt mới nhất để dùng tính năng này.
 
 **Không có lời thoại, app báo "whisper.cpp đi kèm app chưa chạy."** Thoát hẳn Cú Nốt bằng ⌘Q rồi mở lại. Ghi âm đã lưu thì vào màn **Ghi âm**, bấm **Tạo lời thoại**.
 
