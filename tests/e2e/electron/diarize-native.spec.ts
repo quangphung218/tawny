@@ -73,6 +73,24 @@ test('Electron chạy binary sherpa-onnx qua cu-not:diarize: trả khúc ngườ
   expect(log).toMatch(/xong \d+ s audio trong \d+ s, \d+ người, RSS \d+ MB, đỉnh RSS \d+ MB/);
   expect(log).not.toContain('External buffers');
   // Tiến trình tách đã thoát (pgrep thoát mã 1 khi không tìm thấy)
-  const left = (() => { try { return execFileSync('pgrep', ['-f', path.join(DIR, 'bin')], { encoding: 'utf8' }).trim(); } catch { return ''; } })();
-  expect(left).toBe('');
+  expect(leftover()).toBe('');
 });
+
+test('audio 1 giây xong trước lần lấy mẫu ps đầu tiên: diarize.log vẫn có đỉnh RSS > 0 (rusage của tiến trình con)', async () => {
+  test.setTimeout(120_000);
+  const out = path.join(tmp, 'ngan.wav');
+  execFileSync('say', ['-o', out, '--file-format=WAVE', `--data-format=LEI16@${RATE}`, 'Hello everyone.']);
+  const pcm = Buffer.alloc(RATE * 2); pcmOf(out).copy(pcm);
+  run = await launchApp({ env: { CU_NOT_DIARIZE_DIR: DIR } });
+  const { page, userData } = run;
+  const r = await page.evaluate(bytes => (window as any).cuNot.diarize.run(2, new Uint8Array(bytes), 1), [...wav(pcm)]);
+  expect(r.ok).toBe(true);
+  const log = readFileSync(path.join(userData, 'logs', 'diarize.log'), 'utf8');
+  const peak = Number(log.match(/đỉnh RSS (\d+) MB/)?.[1]);
+  expect(peak).toBeGreaterThan(0);
+  expect(leftover()).toBe('');
+});
+
+function leftover() {
+  try { return execFileSync('pgrep', ['-f', path.join(DIR, 'bin')], { encoding: 'utf8' }).trim(); } catch { return ''; }
+}
