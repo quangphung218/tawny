@@ -1,5 +1,5 @@
 import { freezeTime, mem, mountApp, toasts } from './helpers/env';
-import { existsSync, mkdtempSync, readdirSync, rmSync } from 'node:fs';
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { EventEmitter } from 'node:events';
@@ -10,6 +10,7 @@ import { blankNote } from '../../src/data/query';
 import { fresh } from '../../src/data/store';
 import type { TranscriptLine } from '../../src/data/types';
 import type { DiarizeResult } from '../../src/platform/bridge';
+import type { DiarizeJob, DiarizeReply } from '../../electron/diarize-worker';
 import { proc, procEnd } from '../../src/processing';
 import { renderSettings } from '../../src/screens/settings';
 import { OTHER_NAME, OTHER_SPEAKER } from '../../src/transcript/channels';
@@ -18,17 +19,17 @@ import { aiCfg } from '../../src/config/ai';
 import { whisperTranscribe } from '../../src/transcript/whisper';
 
 /* Tách người nói trên máy: src/transcript/diarize.ts (gán spk, huỷ, lỗi) với bridge giả; electron/diarize.ts và
-   electron/diarize-worker.ts với tiến trình con và sherpa-onnx giả, không chạy model thật. */
+   electron/diarize-worker.ts với tiến trình con giả thay binary sherpa-onnx, không chạy model thật. */
 
-vi.mock('electron', () => ({ ipcMain: { handle: vi.fn(), on: vi.fn() }, utilityProcess: { fork: vi.fn() }, app: { isPackaged: false, getAppPath: () => '/khong-co', getPath: () => tmpdir() } }));
+vi.mock('electron', () => ({ ipcMain: { handle: vi.fn(), on: vi.fn() }, app: { isPackaged: false, getAppPath: () => '/khong-co', getPath: () => tmpdir() } }));
 // jsdom không có IndexedDB: kho file ghi âm trong bộ nhớ, cùng giao diện với AudioDB
 const db = vi.hoisted(() => new Map<string, Blob>());
 vi.mock('../../src/data/audio-db', () => ({
   AudioDB: { put: async (id: string, b: Blob) => { db.set(id, b); }, get: async (id: string) => db.get(id), del: async (id: string) => { db.delete(id); } },
 }));
 const { ipcMain } = await import('electron');
-const { runDiarize, abortDiarize, setupDiarize, timeoutMs, DIARIZE_CONFIG } = await import('../../electron/diarize');
-const { runJob } = await import('../../electron/diarize-worker');
+const { runDiarize, abortDiarize, setupDiarize, timeoutMs, findDiarizer, BINARY, DIARIZE_CONFIG, EMBEDDING_FILE, SEGMENTATION_FILE } = await import('../../electron/diarize');
+const { diarizeArgs, parseDuration, parseSegments, startJob } = await import('../../electron/diarize-worker');
 
 const WAV = { wav: new Uint8Array([1, 2, 3]), seconds: 60 };
 let result: Promise<DiarizeResult>;
@@ -244,33 +245,35 @@ describe('Cài đặt: Tách người nói', () => {
   });
 });
 
-/* ---------- Tiến trình chính và worker ---------- */
-class FakeWorker extends EventEmitter {
-  job: any = null; killed = false;
-  postMessage(m: any) { this.job = m; }
-  kill() { this.killed = true; return true; }
+/* ---------- Tiến trình chính và binary sherpa-onnx ---------- */
+/** Việc tách giả: done do test quyết định, ghi lại job và việc kill */
+class FakeWorker {
+  job: any = null; killed = false; private settle!: (r: DiarizeReply) => void;
+  done = new Promise<DiarizeReply>(r => { this.settle = r; });
+  start = (job: DiarizeJob) => { this.job = job; return { done: this.done, kill: () => { this.killed = true; this.settle({ ok: false, kind: 'error', message: 'killed' }); } }; };
+  reply(r: DiarizeReply) { this.settle(r); }
 }
-const MODELS = { segmentation: '/m/seg.onnx', embedding: '/m/emb.onnx' };
+const MODELS = { bin: '/m/bin/sherpa-onnx-offline-speaker-diarization', segmentation: '/m/seg.onnx', embedding: '/m/emb.onnx' };
 
 describe('runDiarize (electron/diarize.ts)', () => {
   let dir: string;
   beforeEach(() => { vi.useRealTimers(); dir = mkdtempSync(path.join(tmpdir(), 'cunot-diarize-test-')); });
   afterEach(() => { rmSync(dir, { recursive: true, force: true }); });
 
-  it('ghi WAV ra file tạm, gửi cấu hình cho worker, trả đoạn rồi xoá file và kết thúc worker', async () => {
+  it('ghi WAV ra file tạm, chạy binary với cấu hình, trả đoạn rồi xoá file và kết thúc tiến trình', async () => {
     const w = new FakeWorker();
-    const p = runDiarize('1:1', WAV.wav, 60, { models: MODELS, fork: () => w, dir });
+    const p = runDiarize('1:1', WAV.wav, 60, { diarizer: MODELS, start: w.start, dir });
     expect(w.job).toMatchObject({ ...MODELS, threshold: 0.5, minOn: 0.3, minOff: 0.5 });
     expect(existsSync(w.job.wav)).toBe(true);
-    w.emit('message', { ok: true, segments: [[0, 2, 0]], rss: 1, maxRss: 2, seconds: 60 });
+    w.reply({ ok: true, segments: [[0, 2, 0]], rss: 1, maxRss: 2, seconds: 60 });
     expect(await p).toEqual({ ok: true, segments: [[0, 2, 0]] });
     expect(w.killed).toBe(true);
     expect(readdirSync(dir)).toEqual([]);
   });
 
-  it('huỷ: kết thúc worker, xoá file tạm', async () => {
+  it('huỷ: kết thúc tiến trình, xoá file tạm', async () => {
     const w = new FakeWorker();
-    const p = runDiarize('1:2', WAV.wav, 60, { models: MODELS, fork: () => w, dir });
+    const p = runDiarize('1:2', WAV.wav, 60, { diarizer: MODELS, start: w.start, dir });
     abortDiarize('1:2');
     expect(await p).toEqual({ ok: false, kind: 'cancel' });
     expect(w.killed).toBe(true);
@@ -281,7 +284,7 @@ describe('runDiarize (electron/diarize.ts)', () => {
     setupDiarize(url => url.startsWith('app://'));
     const onAbort = vi.mocked(ipcMain.on).mock.calls.find(c => c[0] === 'cu-not:diarize-abort')![1] as (e: any, id: number) => void;
     const w = new FakeWorker();
-    const p = runDiarize('7:9', WAV.wav, 60, { models: MODELS, fork: () => w, dir });
+    const p = runDiarize('7:9', WAV.wav, 60, { diarizer: MODELS, start: w.start, dir });
     onAbort({ sender: { id: 7 }, senderFrame: { url: 'https://la.example/' } }, 9);
     onAbort({ sender: { id: 7 }, senderFrame: null }, 9);
     expect(w.killed).toBe(false);
@@ -293,40 +296,92 @@ describe('runDiarize (electron/diarize.ts)', () => {
   it('quá giờ theo độ dài audio', async () => {
     vi.useFakeTimers();
     const w = new FakeWorker();
-    const p = runDiarize('1:3', WAV.wav, 600, { models: MODELS, fork: () => w, dir });
+    const p = runDiarize('1:3', WAV.wav, 600, { diarizer: MODELS, start: w.start, dir });
     vi.advanceTimersByTime(timeoutMs(600) - 1);
-    w.emit('noop');
+    expect(w.killed).toBe(false);
     vi.advanceTimersByTime(1);
     expect(await p).toEqual({ ok: false, kind: 'timeout' });
     expect(w.killed).toBe(true);
     expect(timeoutMs(600)).toBe(120_000 + 300_000);
   });
 
-  it('worker chết giữa chừng hoặc báo lỗi thì error; thiếu model thì missing', async () => {
+  it('binary lỗi thì error; thiếu binary hay model thì missing', async () => {
     const w = new FakeWorker();
-    const p = runDiarize('1:4', WAV.wav, 60, { models: MODELS, fork: () => w, dir });
-    w.emit('exit', 1);
+    const p = runDiarize('1:4', WAV.wav, 60, { diarizer: MODELS, start: w.start, dir });
+    w.reply({ ok: false, kind: 'error', message: 'thoát mã 1' });
     expect(await p).toEqual({ ok: false, kind: 'error' });
-    expect(await runDiarize('1:5', WAV.wav, 60, { models: null, dir })).toEqual({ ok: false, kind: 'missing' });
+    expect(await runDiarize('1:5', WAV.wav, 60, { diarizer: null, dir })).toEqual({ ok: false, kind: 'missing' });
     expect(readdirSync(dir)).toEqual([]);
+  });
+
+  it('findDiarizer: cần binary chạy được và đủ hai model', () => {
+    const put = (f: string, mode = 0o644) => { mkdirSync(path.dirname(f), { recursive: true }); writeFileSync(f, 'x', { mode }); };
+    put(path.join(dir, SEGMENTATION_FILE)); put(path.join(dir, EMBEDDING_FILE));
+    expect(findDiarizer(dir)).toBeNull();
+    put(path.join(dir, BINARY));
+    expect(findDiarizer(dir)).toBeNull();
+    chmodSync(path.join(dir, BINARY), 0o755);
+    expect(findDiarizer(dir)).toEqual({ bin: path.join(dir, BINARY), segmentation: path.join(dir, SEGMENTATION_FILE), embedding: path.join(dir, EMBEDDING_FILE) });
   });
 });
 
-describe('runJob (electron/diarize-worker.ts)', () => {
+/** Tiến trình con giả của child_process.spawn */
+class FakeProc extends EventEmitter {
+  pid = 4242; stdout = new EventEmitter(); stderr = new EventEmitter(); killed = false;
+  kill() { this.killed = true; this.emit('close', null, 'SIGTERM'); return true; }
+}
+
+describe('binary sherpa-onnx-offline-speaker-diarization (electron/diarize-worker.ts)', () => {
   const job = { wav: '/tmp/x.wav', ...MODELS, ...DIARIZE_CONFIG };
-  it('cấu hình OfflineSpeakerDiarization và đổi kết quả thành [start, end, speaker]', () => {
-    let config: any = null;
-    const sherpa = {
-      OfflineSpeakerDiarization: class { sampleRate = 16000; constructor(c: unknown) { config = c; } process() { return [{ start: 0.5, end: 3, speaker: 1 }]; } },
-      readWave: () => ({ samples: new Float32Array(32000), sampleRate: 16000 }),
-    };
-    const r = runJob(job, () => sherpa);
-    expect(r).toMatchObject({ ok: true, segments: [[0.5, 3, 1]], seconds: 2 });
-    expect(r.ok && r.maxRss).toBeGreaterThan(0);
-    expect(config).toMatchObject({ segmentation: { pyannote: { model: MODELS.segmentation } }, embedding: { model: MODELS.embedding }, clustering: { numClusters: -1, threshold: 0.5 }, minDurationOn: 0.3, minDurationOff: 0.5 });
+
+  it('tham số dòng lệnh theo cấu hình, không biết trước số người, file WAV cuối cùng', () => {
+    expect(diarizeArgs(job)).toEqual([
+      '--segmentation.pyannote-model=/m/seg.onnx', '--segmentation.num-threads=2',
+      '--embedding.model=/m/emb.onnx', '--embedding.num-threads=2',
+      '--clustering.num-clusters=-1', '--clustering.cluster-threshold=0.5',
+      '--min-duration-on=0.3', '--min-duration-off=0.5', '/tmp/x.wav',
+    ]);
   });
 
-  it('không nạp được sherpa-onnx-node thì missing', () => {
-    expect(runJob(job, () => { throw new Error('Cannot find module'); })).toMatchObject({ ok: false, kind: 'missing' });
+  it('đọc dòng "start -- end speaker_NN", bỏ qua cấu hình và log', () => {
+    const out = 'OfflineSpeakerDiarizationConfig(segmentation=...)\nStarted\n0.318 -- 6.865 speaker_00\n7.017 -- 10.747 speaker_01 confidence=0.910\n\n';
+    expect(parseSegments(out)).toEqual([[0.318, 6.865, 0], [7.017, 10.747, 1]]);
+    expect(parseDuration('progress 100.00%\nDuration : 12.500 s\nElapsed seconds: 1.2 s\n')).toBe(12.5);
+    expect(parseDuration('')).toBe(0);
+  });
+
+  it('chạy binary, đo RSS bằng pid, trả đoạn khi thoát mã 0', async () => {
+    vi.useFakeTimers();
+    const p = new FakeProc(); let call: [string, string[]] | null = null;
+    const rss = [100, 300, 200].map(k => k * 1048576); let i = 0;
+    const run = startJob(job, { spawn: (bin, args) => { call = [bin, args]; return p as any; }, rssOf: async pid => (pid === 4242 ? rss[Math.min(i++, 2)] : 0), every: 5 });
+    expect(call![0]).toBe(MODELS.bin);
+    expect(call![1].at(-1)).toBe('/tmp/x.wav');
+    await vi.advanceTimersByTimeAsync(30);
+    p.stdout.emit('data', Buffer.from('Started\n0.5 -- 3.000 speaker_01\n'));
+    p.stderr.emit('data', 'Duration : 2.000 s\n');
+    p.emit('close', 0, null);
+    const r = await run.done;
+    expect(r).toEqual({ ok: true, segments: [[0.5, 3, 1]], rss: 200 * 1048576, maxRss: 300 * 1048576, seconds: 2 });
+  });
+
+  it('thoát mã khác 0 thì error kèm dòng cuối stderr; không chạy được binary thì missing; kill() kết thúc tiến trình', async () => {
+    const rssOf = async () => 0;
+    const p1 = new FakeProc();
+    const r1 = startJob(job, { spawn: () => p1 as any, rssOf });
+    p1.stderr.emit('data', 'Error: sample rate 8000 != 16000\n');
+    p1.emit('close', 1, null);
+    expect(await r1.done).toEqual({ ok: false, kind: 'error', message: 'thoát mã 1: Error: sample rate 8000 != 16000' });
+
+    const p2 = new FakeProc();
+    const r2 = startJob(job, { spawn: () => p2 as any, rssOf });
+    p2.emit('error', Object.assign(new Error('spawn ENOENT'), { code: 'ENOENT' }));
+    expect(await r2.done).toMatchObject({ ok: false, kind: 'missing' });
+
+    const p3 = new FakeProc();
+    const r3 = startJob(job, { spawn: () => p3 as any, rssOf });
+    r3.kill();
+    expect(p3.killed).toBe(true);
+    expect(await r3.done).toMatchObject({ ok: false, kind: 'error', message: 'thoát SIGTERM' });
   });
 });

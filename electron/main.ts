@@ -297,7 +297,7 @@ app.whenReady().then(async () => {
   setupMeetingDetect(isAppUrl);
   app.on('will-quit', killMeetingDetectNow);
   process.on('exit', killMeetingDetectNow);
-  // Tách người nói bằng sherpa-onnx trong utilityProcess; app thoát thì dừng việc đang chạy, xoá file tạm
+  // Tách người nói bằng binary sherpa-onnx (tiến trình con); app thoát thì dừng việc đang chạy, xoá file tạm
   setupDiarize(isAppUrl);
   app.on('will-quit', killDiarizeNow);
   process.on('exit', killDiarizeNow);

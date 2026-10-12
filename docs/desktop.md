@@ -26,10 +26,10 @@ npm run dist:mac        # release/Cu-Not-<version>-arm64.dmg
 
 1. Trước khi build: lấy `whisper-server` từ `resources/whisper/bin` (`fetch-whisper.sh`), không có thì từ `resources/whisper-dev/bin` (`whisper:dev`). Lấy model `WHISPER_MODEL` (mặc định `ggml-small-q5_1.bin`) từ `resources/whisper/models`, không có thì từ `resources/whisper-dev/models`, và kiểm SHA-256. Chép binary, các thư viện ngoài hệ thống mà binary cần (ví dụ `libomp` của Homebrew, đổi đường dẫn sang `@executable_path` rồi ký ad-hoc lại) và đúng một model vào `resources/whisper-bundle/` (không commit).
 2. Trước khi build: `scripts/build-native.mjs` build `cunot-helper` từ `native/cunot-helper/*.swift` (`xcrun swiftc`, `arm64-apple-macos13.0`), ký ad-hoc với hardened runtime và `build/entitlements.mac.plist` vào `resources/native/` (không commit), rồi chạy `cunot-helper audio-tap --probe`. Thiếu Xcode Command Line Tools hay `swiftc` thì dừng và in `xcode-select --install`.
-3. Trước khi build: `scripts/fetch-diarize.mjs` tải model segmentation pyannote-3.0 và embedding 3D-Speaker CAM++ của sherpa-onnx vào `resources/diarize/` (không commit), kiểm SHA-256 cố định trong script; file đã khớp thì không tải lại. `electron-builder.yml` chép thư mục này vào `CuNot.app/Contents/Resources/diarize`. `node_modules` thiếu `sherpa-onnx-node` (chưa chạy `npm install`) thì chỉ cảnh báo: bản đóng gói vẫn chạy, công tắc Tách người nói báo thiếu bộ tách.
+3. Trước khi build: `scripts/fetch-diarize.mjs` tải model segmentation pyannote-3.0 và embedding 3D-Speaker CAM++ của sherpa-onnx vào `resources/diarize/`, và gói `sherpa-onnx-v1.13.8-osx-arm64-shared-no-tts.tar.bz2` (release chính thức của k2-fsa/sherpa-onnx) vào `resources/diarize-src/`; cả hai không commit, kiểm SHA-256 cố định trong script, file đã khớp thì không tải lại. Script chép `bin/sherpa-onnx-offline-speaker-diarization` cùng các thư viện ngoài hệ thống mà nó cần vào `resources/diarize/bin/` (đổi đường dẫn sang `@executable_path`, ký ad-hoc lại). `electron-builder.yml` chép model và `bin/` vào `CuNot.app/Contents/Resources/diarize`.
 4. Sau `electron-builder`: kiểm `release/mac-arm64/CuNot.app/Contents/Resources/whisper` có `bin/whisper-server` chạy được, app sẽ chọn đúng model, mọi thư viện ngoài hệ thống nằm cạnh binary, rồi in danh sách file.
 5. Sau đó: kiểm `CuNot.app/Contents/Resources/native/cunot-helper` là arm64, in minos (`otool -l`) và dừng nếu lớn hơn 13.0, đã ký và `audio-tap --probe` in đúng một dòng JSON. Kết quả `{"ok":false,"kind":"permission",…}` vẫn đạt: quyền thu âm thanh hệ thống tính cho app chạy lệnh (Terminal), không phải `CuNot.app`.
-6. Sau đó: `scripts/fetch-diarize.mjs --check-app` kiểm `CuNot.app/Contents/Resources/diarize` có đủ hai file `.onnx` đúng SHA-256, `Contents/Resources/app.asar.unpacked/node_modules/sherpa-onnx-darwin-arm64` có addon `.node` arm64 và mọi thư viện `@rpath`/`@loader_path` mà addon cần (`otool -L`). Rồi chạy `dist-electron/diarize-worker.js` trong `app.asar` bằng file thực thi của app (`ELECTRON_RUN_AS_NODE=1`) trên 1 giây im lặng. Thiếu gì thì dừng (mã thoát 1), in thiếu gì và lệnh để có (`node scripts/fetch-diarize.mjs`, `npm install`).
+6. Sau đó: `scripts/fetch-diarize.mjs --check-app` kiểm `CuNot.app/Contents/Resources/diarize` có đủ hai file `.onnx` đúng SHA-256, `bin/sherpa-onnx-offline-speaker-diarization` là arm64, mọi thư viện ngoài hệ thống mà binary cần nằm trong `bin/` (`otool -L`) và mọi file có chữ ký hợp lệ (`codesign --verify --strict`). Rồi chạy binary đó trên 1 giây im lặng bằng đúng code của app (`dist-electron/diarize-worker.js`). Thiếu gì thì dừng (mã thoát 1), in thiếu gì và lệnh để có (`node scripts/fetch-diarize.mjs`).
 7. Cuối cùng `scripts/check-packaged-launch.mjs` chạy file thực thi trong `CuNot.app` (dữ liệu ghi vào thư mục tạm qua `CU_NOT_USER_DATA`), đợi 10 giây, rồi tắt app. App phải còn chạy và đã có tiến trình `Helper (Renderer)` (cửa sổ đã mở). App chết sớm thì lệnh dừng (mã thoát 1), in mã thoát, log và tóm tắt crash report mới nhất trong `~/Library/Logs/DiagnosticReports`.
 
 Chạy thử riêng một bản đã có: `node scripts/check-packaged-launch.mjs /Applications/CuNot.app --seconds 10`.
@@ -309,15 +309,16 @@ Hai mức, đều chỉ áp dụng cho file 2 kênh (`mic+system`):
 | Mức | Bật | Làm gì | Tốn thêm |
 | --- | --- | --- | --- |
 | Tôi / Người bên kia | Luôn bật | Sau whisper, mỗi đoạn lời thoại thuộc kênh có năng lượng lớn hơn từ 1,5 lần (`src/transcript/channels.ts`): micro là Tôi (tên trong Tài khoản), máy là "Người bên kia". Gần bằng nhau hay im lặng thì giữ người nói của đoạn trước. | Không thêm model. Chỉ giữ năng lượng từng khung 100 ms, khoảng 288 KB cho 60 phút |
-| Tách người nói | Cài đặt › Lời thoại › Tách người nói (`recording.diarizeLocal`), mặc định tắt, chỉ bản desktop | Tách kênh máy thành "Người bên kia 1", "Người bên kia 2"… bằng sherpa-onnx (segmentation pyannote-3.0, embedding 3D-Speaker CAM++) | Một `utilityProcess` ("Cu Not diarize") chạy sau whisper, không song song; nạp model rồi thoát khi xong |
+| Tách người nói | Cài đặt › Lời thoại › Tách người nói (`recording.diarizeLocal`), mặc định tắt, chỉ bản desktop | Tách kênh máy thành "Người bên kia 1", "Người bên kia 2"… bằng sherpa-onnx (segmentation pyannote-3.0, embedding 3D-Speaker CAM++) | Một tiến trình con `sherpa-onnx-offline-speaker-diarization` chạy sau whisper, không song song; nạp model rồi thoát khi xong |
 
 Tách người nói (`src/transcript/diarize.ts`, `electron/diarize.ts`, `electron/diarize-worker.ts`):
 
 - Chỉ chạy khi lời thoại có đoạn của Người bên kia. Thanh dưới hiện "Đang tách người nói", bấm Huỷ được.
 - Renderer gửi WAV 16 kHz mono của kênh máy; tiến trình chính ghi ra file tạm và xoá khi xong.
 - Quá giờ sau 120 giây cộng nửa độ dài audio. Huỷ, quá giờ, lỗi hay chỉ nghe thấy một người thì giữ Tôi / Người bên kia.
-- Model ở `resources/diarize` (`npm run diarize:fetch`), trong `.app` là `Contents/Resources/diarize`. `CU_NOT_DIARIZE_DIR` trỏ tới thư mục model khác. Thiếu model hay `sherpa-onnx-node` thì báo "Bản Cú Nốt này chưa có bộ tách người nói. Lời thoại vẫn chia Tôi và Người bên kia.".
-- Mỗi lần chạy ghi một dòng vào `<userData>/logs/diarize.log`: độ dài audio, thời gian, số người, RSS và đỉnh RSS của worker.
+- Tiến trình chính chạy binary C++ của sherpa-onnx, không dùng addon `sherpa-onnx-node`: Electron chặn external buffer mà addon tạo ("External buffers are not allowed").
+- Binary và model ở `resources/diarize` (`npm run diarize:fetch`), trong `.app` là `Contents/Resources/diarize`. `CU_NOT_DIARIZE_DIR` trỏ tới thư mục khác có cùng cấu trúc. Thiếu binary hay model thì báo "Bản Cú Nốt này chưa có bộ tách người nói. Lời thoại vẫn chia Tôi và Người bên kia.".
+- Mỗi lần chạy ghi một dòng vào `<userData>/logs/diarize.log`: độ dài audio, thời gian, số người, RSS (lần đo cuối) và đỉnh RSS của tiến trình tách, đo bằng `ps` mỗi nửa giây.
 
 Đo bộ nhớ trên máy dev với model thật:
 
@@ -327,10 +328,12 @@ npm run diarize:measure                 # audio giả 10 phút
 npm run diarize:measure -- họp.wav      # WAV 16 kHz mono của bạn
 ```
 
-Lệnh in thời gian, số người, số khúc, RSS trước khi nạp model, sau khi xong và đỉnh RSS. Đo trên `CuNot.app` khi họp 60 phút: [thu-nghiem/v02-may-that.md](thu-nghiem/v02-may-that.md).
+Lệnh in thời gian, số người, số khúc, RSS lần đo cuối và đỉnh RSS của tiến trình tách. Đo trên `CuNot.app` khi họp 60 phút: [thu-nghiem/v02-may-that.md](thu-nghiem/v02-may-that.md).
 
 ## Test tự động
 
 `tests/e2e/electron/whisper.spec.ts` chạy app với whisper-server giả (`fake-whisper-server.mjs`, nhận cùng tham số và trả JSON như `/inference`) và Ollama giả: ghi rồi dừng thấy "Đang tạo lời thoại" rồi "Đang tóm tắt" (GA-26), server tự khởi động lại khi chết, thoát app thì không còn tiến trình. Các test Electron khác chạy với `CU_NOT_WHISPER_BIN=off`.
+
+`diarize-native.spec.ts` chạy tách người nói thật trong Electron: app chạy binary và model ở `resources/diarize` trên WAV do `say` đọc bằng hai giọng, qua IPC `cu-not:diarize`, rồi kiểm khúc người nói và `diarize.log`. Chưa chạy `npm run diarize:fetch` thì spec tự bỏ qua.
 
 `system-audio.spec.ts`, `calendar.spec.ts`, `meeting-detect.spec.ts` và `speakers.spec.ts` trong `tests/e2e/electron/` chạy app với `CU_NOT_HELPER` trỏ tới `fake-helper.mjs`: helper giả nhận cùng lệnh con, `FAKE_HELPER_MODE` giả lỗi quyền, helper chết, kênh máy im lặng, lịch bị chặn hay Zoom bật micro.
