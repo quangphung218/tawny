@@ -135,7 +135,7 @@ Kết quả: `release/Cu-Not-0.0.0-arm64.dmg` (tên theo `version` trong `packag
 
 1. `node scripts/whisper-bundle.mjs`: lấy `whisper-server` từ `resources/whisper/bin`, không có thì từ `resources/whisper-dev/bin`. Lấy model `WHISPER_MODEL` (mặc định `ggml-small-q5_1.bin`), kiểm SHA-256. Chép binary, thư viện đi kèm và đúng một model vào `resources/whisper-bundle/`. Thiếu gì thì in lệnh để có.
 2. `node scripts/build-native.mjs`: build `cunot-helper` (Swift, `native/cunot-helper/`) bằng `swiftc` của Xcode Command Line Tools, ký ad-hoc vào `resources/native/`, chạy thử `audio-tap --probe`.
-3. `node scripts/fetch-diarize.mjs`: tải model tách người nói của sherpa-onnx vào `resources/diarize/`, kiểm SHA-256 (chạy riêng: `npm run diarize:fetch`). Chưa cài `sherpa-onnx-node` thì chỉ cảnh báo.
+3. `node scripts/fetch-diarize.mjs`: tải model tách người nói của sherpa-onnx vào `resources/diarize/`, kiểm SHA-256 (chạy riêng: `npm run diarize:fetch`). `node_modules` thiếu `sherpa-onnx-node` thì chỉ cảnh báo.
 4. `npm run icons:build`: sinh icon từ `assets/icon/*.svg`.
 5. `npm run electron:build`.
 6. `electron-builder --mac --arm64` theo `electron-builder.yml`.
