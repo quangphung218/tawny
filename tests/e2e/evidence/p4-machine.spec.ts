@@ -7,6 +7,7 @@ import { INTERVIEW_ID, noteOf, passPrecheck } from '../recording/helpers';
 import { launchApp, ROOT, STORE_KEY } from '../electron/launch';
 
 /* Thử trên máy thật P4 (docs/p4-evidence/README.md): âm thanh của máy, whisper và Ollama thật, không có server giả hay micro giả.
+   Âm thanh của máy thử theo đúng thứ tự của app: cunot-helper (audio-tap qua window.cuNot.sysAudio) trước, rồi getDisplayMedia.
    Mỗi bước giới hạn 60 giây; lỗi, hết giờ hay bị quyền macOS chặn thì ghi kết quả rồi đi tiếp, không thử lại.
    Kết quả ghi vào docs/p4-evidence/results.json, ảnh có khung đỏ như p3-before.spec.ts.
    Chỉ chạy khi gọi đích danh: P4_MACHINE=1 npx playwright test tests/e2e/evidence/p4-machine.spec.ts */
@@ -151,10 +152,20 @@ test.beforeAll(async () => {
     return `micro: ${systemPreferences.getMediaAccessStatus('microphone')}, ghi màn hình: ${systemPreferences.getMediaAccessStatus('screen')}, desktopCapturer screen: ${sources}`;
   });
   env.whisper = (await page.evaluate(() => (window as any).cuNot?.whisper?.endpoint as string | undefined)) || 'không có (thiếu resources/whisper và CU_NOT_WHISPER_BIN)';
+  env.helper = helperPath();
 });
 
+/** cunot-helper mà tiến trình chính sẽ chạy (findHelper trong electron/system-audio.ts) */
+function helperPath() {
+  const set = process.env.CU_NOT_HELPER;
+  if (set === 'off') return 'tắt (CU_NOT_HELPER=off)';
+  const file = set || (existsSync(APP) ? path.join(APP, 'Contents', 'Resources', 'native', 'cunot-helper') : path.join(ROOT, 'resources', 'native', 'cunot-helper'));
+  return existsSync(file) ? path.relative(ROOT, file) : `không có ${path.relative(ROOT, file)} (npm run dist:mac hoặc node scripts/build-native.mjs)`;
+}
+
 const STEPS: [string, string][] = [
-  ['a', '(a) Âm thanh của máy: getDisplayMedia, đo RMS 5 giây khi phát `say`'],
+  ['a-helper', '(a) Âm thanh của máy qua cunot-helper: `audio-tap --probe`, đo RMS 5 giây khi phát `say`'],
+  ['a', '(a) Âm thanh của máy qua getDisplayMedia (đường dự phòng), đo RMS 5 giây khi phát `say`'],
   ['b', '(b) Ghi qua giao diện: Micro và âm thanh của máy, 15 giây, Dừng'],
   ['b-whisper', '(b) Lời thoại bằng whisper thật'],
   ['c', '(c) Tóm tắt bằng Ollama thật'],
@@ -199,6 +210,7 @@ Kết quả chạy \`tests/e2e/evidence/p4-machine.spec.ts\` trên máy thật, 
 - Electron: ${env.electron || 'chưa đọc được'}
 - Bản chạy: ${env.build}
 - Quyền macOS lúc mở app: ${env.permissions || 'chưa đọc được'}
+- cunot-helper: ${env.helper || 'chưa đọc được'}
 - whisper: ${env.whisper || 'chưa đọc được'}
 - Giọng \`say\`: ${env.voice}
 - Thời điểm chạy: ${new Date().toISOString()}
@@ -225,7 +237,7 @@ ${shots.join('\n')}
 P4_MACHINE=1 npx playwright test tests/e2e/evidence/p4-machine.spec.ts
 \`\`\`
 
-Cần loa bật tiếng (bước a, b phát \`say\`), quyền Micro và Ghi màn hình và âm thanh hệ thống cho app chạy test trong Cài đặt hệ thống › Quyền riêng tư và bảo mật. Có \`release/mac-arm64/CuNot.app\` (\`npm run dist:mac\`) thì spec mở bản đóng gói, không thì chạy Electron từ mã nguồn như \`tests/e2e/electron/launch.ts\`. whisper thật lấy từ \`resources/whisper\` (\`bash scripts/fetch-whisper.sh\`) hoặc \`CU_NOT_WHISPER_BIN\`/\`CU_NOT_WHISPER_MODEL\`. Ollama thật ở \`${OLLAMA}\`, dùng model đầu tiên trong \`/api/tags\`. Các bước kiểm tay xem [docs/desktop.md](../desktop.md#kiểm-tra-âm-thanh-của-máy).
+Cần loa bật tiếng (bước a, b phát \`say\`), quyền Micro và Ghi màn hình và âm thanh hệ thống cho app chạy test (bản đóng gói: \`CuNot.app\`; chạy từ mã nguồn: Electron và app Terminal) trong Cài đặt hệ thống › Quyền riêng tư và bảo mật. Bước (a) thử \`cunot-helper\` trước như app, rồi getDisplayMedia; helper lấy từ \`CU_NOT_HELPER\`, từ \`CuNot.app\`, hoặc từ \`resources/native\` (\`node scripts/build-native.mjs\`). Có \`release/mac-arm64/CuNot.app\` (\`npm run dist:mac\`) thì spec mở bản đóng gói, không thì chạy Electron từ mã nguồn như \`tests/e2e/electron/launch.ts\`. whisper thật lấy từ \`resources/whisper\` (\`bash scripts/fetch-whisper.sh\`) hoặc \`CU_NOT_WHISPER_BIN\`/\`CU_NOT_WHISPER_MODEL\`. Ollama thật ở \`${OLLAMA}\`, dùng model đầu tiên trong \`/api/tags\`. Các bước kiểm tay xem [docs/desktop.md](../desktop.md#kiểm-tra-âm-thanh-của-máy).
 `);
 }
 
@@ -237,8 +249,37 @@ test.afterAll(async () => {
   if (userData) rmSync(userData, { recursive: true, force: true });
 });
 
-test('(a) âm thanh của máy: getDisplayMedia có audio track, RMS vượt ngưỡng khi phát say', async () => {
-  test.setTimeout(STEP_MS + 30_000);
+test('(a) âm thanh của máy: cunot-helper rồi getDisplayMedia, RMS vượt ngưỡng khi phát say', async () => {
+  test.setTimeout(STEP_MS * 2 + 30_000);
+  // Đường chính: tiến trình chính chạy cunot-helper (con của app, nên macOS tính quyền cho app), PCM về qua MessagePort
+  await step('a-helper', async r => {
+    if (!(await page.evaluate(() => !!(window as any).cuNot?.sysAudio))) { r.result = 'Chưa thử'; r.reason = 'Bản chạy không có window.cuNot.sysAudio'; return; }
+    const probe = await page.evaluate(() => (window as any).cuNot.sysAudio.probe() as Promise<{ ok: boolean; kind?: string }>);
+    r.measure = `audio-tap --probe: ${JSON.stringify(probe)}`;
+    if (!probe?.ok) { r.reason = `--probe báo ${probe?.kind || 'lỗi'}`; return; }
+    speak(2);
+    const got = await page.evaluate(async () => {
+      const api = (window as any).cuNot.sysAudio;
+      let max = 0, chunks = 0, ended = false, rate = 0;
+      const res = await api.start((port: any) => {
+        rate = port.sampleRate;
+        port.onMessage((m: any) => {
+          if ('ended' in m) { ended = true; return; }
+          const f = new Float32Array(m.pcm); if (!f.length) return;
+          let s = 0; for (const v of f) s += v * v;
+          max = Math.max(max, Math.sqrt(s / f.length)); chunks++;
+        });
+      }).catch((e: Error) => ({ ok: false, kind: `lỗi ${e.message}` }));
+      if (res?.ok) await new Promise(res2 => setTimeout(res2, 5000));
+      await api.stop().catch(() => {});
+      return { ok: !!res?.ok, kind: res?.ok ? '' : String(res?.kind || 'error'), rate: res?.sampleRate || rate, max, chunks, ended };
+    });
+    if (!got.ok) { r.measure += `; audio-tap: ${got.kind}`; r.reason = `Helper không thu được (${got.kind})`; return; }
+    r.measure += `; ${got.rate} Hz, ${got.chunks} mẩu PCM, RMS lớn nhất: ${got.max.toFixed(4)} (ngưỡng ${RMS_PASS})${got.ended ? ', helper dừng giữa chừng' : ''}`;
+    r.result = got.max > RMS_PASS && !got.ended ? 'Đạt' : 'Không đạt';
+    if (r.result !== 'Đạt') r.reason = got.ended ? 'Helper dừng giữa chừng' : 'Helper chạy nhưng không nghe thấy tiếng say';
+  });
+  // Đường dự phòng khi không có helper: getDisplayMedia (loopback, electron/main.ts)
   await step('a', async r => {
     const got = await page.evaluate(async () => {
       try {

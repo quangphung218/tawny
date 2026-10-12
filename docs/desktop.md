@@ -1,6 +1,6 @@
 # Bản desktop: tham chiếu kỹ thuật
 
-Trang này mô tả chi tiết bản desktop (Electron) cho người phát triển: whisper.cpp đóng gói sẵn, cách đóng gói và kiểm bản `.app`, kết nối model AI trên mạng, cách kiểm thủ công. Cài đặt và các lệnh thường dùng nằm ở [README](../README.md); hướng dẫn cho người dùng ở [huong-dan-su-dung.md](huong-dan-su-dung.md).
+Trang này mô tả chi tiết bản desktop (Electron) cho người phát triển: whisper.cpp đóng gói sẵn, cách đóng gói và kiểm bản `.app`, kết nối model AI trên mạng, `cunot-helper` (âm thanh của máy, lịch, phát hiện app họp), người nói trong lời thoại, cách kiểm thủ công. Cài đặt và các lệnh thường dùng nằm ở [README](../README.md); hướng dẫn cho người dùng ở [huong-dan-su-dung.md](huong-dan-su-dung.md).
 
 Bản desktop tự chạy `whisper-server` của whisper.cpp khi mở app và dùng nó làm cách tạo lời thoại mặc định, không cần cấu hình gì (docs/spec/ban-giao-dev.md mục 5, quyen-va-chinh-sach.md mục 3).
 
@@ -202,19 +202,123 @@ Lệnh không tự cài gói hệ thống. Thiếu Xcode Command Line Tools thì
 
 Kiểm lời thoại thật: `npx playwright test tests/e2e/electron/whisper-dev.spec.ts`. Spec đọc một câu tiếng Việt bằng `say -v Linh` ra file WAV, tải file lên bằng nút Tải file lên ở màn Ghi âm và chờ lời thoại từ whisper-server của `whisper:dev`. Máy chưa chạy `whisper:dev` hoặc không có giọng Linh thì spec tự bỏ qua.
 
-## Kiểm tra âm thanh của máy
+## cunot-helper: âm thanh của máy, lịch, app họp
 
-Nguồn thu "Micro và âm thanh của máy" không có hộp chọn mỗi lần ghi: tiến trình chính (`electron/main.ts`, `setDisplayMediaRequestHandler`) tự trả màn hình đầu tiên kèm âm thanh hệ thống (`audio: 'loopback'`). Kiểm trên bản đóng gói, vì chỉ bản này có `NSAudioCaptureUsageDescription` trong Info.plist (`electron-builder.yml`, mục `extendInfo`). Thiếu khoá này thì macOS không hỏi quyền thu âm thanh hệ thống, nên kết quả từ `npm run electron:dev` chưa đại diện cho bản phát hành.
+`cunot-helper` là chương trình Swift (`native/cunot-helper/`) gọi API gốc của macOS mà Electron không có. Tiến trình chính chạy helper làm tiến trình con, nên macOS hỏi và nhớ quyền cho `CuNot.app`. Chạy helper tay trong Terminal thì quyền tính cho Terminal.
+
+| Mục | Giá trị |
+| --- | --- |
+| Mã nguồn | `native/cunot-helper/*.swift` (`main.swift`, `AudioTap.swift`, `Calendar.swift`, `MicUsers.swift`, `Output.swift`) |
+| Build | `node scripts/build-native.mjs` (`dist:mac` tự chạy): `xcrun swiftc -O -target arm64-apple-macos14.2`, ký ad-hoc với hardened runtime và `build/entitlements.mac.plist` |
+| Kết quả build | `resources/native/cunot-helper` (không commit) |
+| Trong `.app` | `CuNot.app/Contents/Resources/native/cunot-helper` (`extraResources` trong `electron-builder.yml`) |
+| Kiểm bản đóng gói | `node scripts/build-native.mjs --check-app [đường/dẫn/CuNot.app]` |
+| Cần | macOS 14.2 trở lên, chip Apple, Xcode Command Line Tools |
+
+Tiến trình chính tìm helper theo thứ tự (`findHelper` trong `electron/system-audio.ts`):
+
+1. `CU_NOT_HELPER`: đường dẫn helper khác (test e2e trỏ tới `tests/e2e/electron/fake-helper.mjs`); `off` để tắt hẳn. Đường dẫn không tồn tại thì coi như không có helper.
+2. `Contents/Resources/native/cunot-helper` của bản đóng gói.
+3. `resources/native/cunot-helper` trong repo (chạy `npm run electron:dev` sau khi build helper).
+
+### Lệnh con
+
+| Lệnh | Dùng ở | Kết quả |
+| --- | --- | --- |
+| `audio-tap --probe` | `dist:mac`, `cu-not:sysaudio-probe` | Một dòng JSON ra stdout: `{"ok":true}` hoặc `{"ok":false,"kind":"permission\|unsupported\|error","detail":…}` |
+| `audio-tap` | `electron/system-audio.ts` | PCM float32 LE mono 48000 Hz ra stdout; trạng thái và lỗi JSON từng dòng ra stderr (`{"event":"started","sampleRate":…}`, `{"event":"error","kind":…}`) |
+| `events --status` | `electron/calendar.ts` | Trạng thái quyền lịch, không hỏi: `{"ok":true,"status":"granted\|prompt\|denied","calendars"?:n}` |
+| `events --from <ISO> --to <ISO>` | `electron/calendar.ts` | Chưa hỏi thì macOS hiện hộp xin quyền Lịch, rồi `{"ok":true,"calendars":n,"events":[…]}` hoặc `{"ok":false,"kind":"denied\|error"}` |
+| `mic-users [--watch]` | `electron/meeting-detect.ts` | `{"apps":[{"pid","bundleId","name"}]}` các app đang thu micro; `--watch` in lại mỗi khi danh sách đổi, tới khi SIGTERM hoặc stdin đóng |
+
+Helper giữ stdin mở và tự thoát khi tiến trình chính chết. Thoát app (⌘Q) thì tiến trình chính gửi SIGTERM cho mọi helper đang chạy.
+
+### Quyền macOS
+
+| Quyền | Khi nào macOS hỏi | Khoá trong `Info.plist`, entitlement | Dịch vụ TCC (`tccutil reset`) |
+| --- | --- | --- | --- |
+| Micro | Lần đầu ghi âm | `NSMicrophoneUsageDescription`, `com.apple.security.device.audio-input` | `Microphone` |
+| Thu âm thanh hệ thống | Lần đầu ghi với nguồn "Micro và âm thanh của máy" | `NSAudioCaptureUsageDescription` | `AudioCapture` |
+| Lịch | Lần đầu bật Cài đặt › Lịch › Lịch trên máy Mac | `NSCalendarsFullAccessUsageDescription`, `com.apple.security.personal-information.calendars` | `Calendar` |
+| Ghi màn hình | Chỉ khi rơi về đường getDisplayMedia | | `ScreenCapture` |
+
+Khoá `Info.plist` nằm trong `mac.extendInfo` của `electron-builder.yml`, entitlement trong `build/entitlements.mac.plist`. Chỉ bản đóng gói có các khoá này: kiểm quyền trên `CuNot.app`, không trên `npm run electron:dev`. Cách xoá quyền để macOS hỏi lại: [README](../README.md#lỗi-hay-gặp). Tên dịch vụ theo [Resetting access to protected resources in macOS](https://developer.apple.com/documentation/xcode/resetting-access-to-protected-resources-in-macos).
+
+### Âm thanh của máy
+
+Nguồn thu "Micro và âm thanh của máy" (`recording.source = 'mic-tab'`) thử lần lượt (`startCapture` trong `src/recording/capture.ts`):
+
+1. `cunot-helper audio-tap` (Core Audio tap): renderer gọi `cu-not:sysaudio-start`, tiến trình chính chạy helper, chia PCM thành mẩu khoảng 100 ms và gửi qua `MessagePortMain`; renderer phát qua `AudioWorkletNode` (`src/recording/sysaudio.ts`). Không có mẩu PCM nào sau 2 giây, helper báo lỗi hay thoát thì chuyển bước 2.
+2. `getDisplayMedia`: tiến trình chính (`setDisplayMediaRequestHandler` trong `electron/main.ts`) trả màn hình đầu tiên kèm `audio: 'loopback'`, không có hộp chọn. Đường này cần quyền Ghi màn hình.
+3. Chỉ micro, kèm thông báo "Không thu được âm thanh của máy. Mình chỉ ghi từ micro.".
+
+Thu được thì file ghi có 2 kênh: kênh 0 là micro, kênh 1 là âm thanh của máy (`media.channels = 'mic+system'`). Helper chết giữa chừng thì app báo "Âm thanh của máy bị ngắt. Vẫn ghi tiếp từ micro." và ghi tiếp.
+
+### Kiểm tra âm thanh của máy
 
 1. `npm run dist:mac`, mở `release/mac-arm64/CuNot.app`.
-2. Cài đặt › Micro và ghi âm › Nguồn thu: chọn "Micro và âm thanh của máy". Ở Quyền của app, hàng "Âm thanh của máy" hiện "Thu khi chọn nguồn này".
+2. Cài đặt › Micro và ghi âm › Nguồn thu: chọn "Micro và âm thanh của máy". Ở Nâng cao › Quyền của app, hàng "Âm thanh của máy" hiện "Thu khi chọn nguồn này".
 3. Mở một video hoặc cuộc họp có tiếng, hoặc chạy `say "Xin chào, đây là thử thu âm thanh của máy"` trong Terminal.
-4. Trang chủ › Ghi âm ngay. Lần đầu macOS hỏi quyền Micro, sau đó hỏi quyền thu âm thanh hệ thống hoặc Ghi màn hình; chọn Cho phép. Thông báo phải là "Đã bắt đầu ghi micro và âm thanh của máy."
+4. Trang chủ › Ghi âm ngay. Lần đầu macOS hỏi quyền Micro, sau đó hỏi quyền thu âm thanh hệ thống; chọn Cho phép. Thông báo phải là "Đã bắt đầu ghi micro và âm thanh của máy."
 5. Ghi khoảng 15 giây rồi Dừng. Mở Ghi âm, nghe lại file: phải có cả tiếng từ loa, không chỉ tiếng micro.
-6. Nếu thông báo là "Không thu được âm thanh của máy. Mình chỉ ghi từ micro." hoặc file không có tiếng loa: mở Cài đặt hệ thống › Quyền riêng tư và bảo mật, kiểm tra Cú Nốt có trong Micro và trong Ghi màn hình và âm thanh hệ thống. Bật xong thì thoát hẳn app (⌘Q) rồi mở lại.
+6. Thông báo "Không thu được âm thanh của máy. Mình chỉ ghi từ micro." hoặc file không có tiếng loa: mở Cài đặt hệ thống › Quyền riêng tư và bảo mật › Ghi màn hình và âm thanh hệ thống, bật Cú Nốt (có thể hiện là CuNot), thoát hẳn app (⌘Q) rồi mở lại.
 
-Kiểm tự động trên máy thật (phát `say`, đo mức âm, ghi qua giao diện, thử whisper và Ollama thật nếu có): `P4_MACHINE=1 npx playwright test tests/e2e/evidence/p4-machine.spec.ts`. Kết quả và ảnh ở [docs/p4-evidence/README.md](p4-evidence/README.md).
+Kiểm tự động trên máy thật: `P4_MACHINE=1 npx playwright test tests/e2e/evidence/p4-machine.spec.ts`. Bước (a) thử `audio-tap --probe` và đo mức âm của helper khi phát `say`, rồi thử getDisplayMedia; sau đó ghi qua giao diện, thử whisper và Ollama thật nếu có. Kết quả ở [docs/p4-evidence/README.md](p4-evidence/README.md) và `docs/p4-evidence/results.json`. Checklist thử tay cho cả gói tính năng: [thu-nghiem/v02-may-that.md](thu-nghiem/v02-may-that.md).
+
+### Lịch trên máy Mac
+
+Công tắc Cài đặt › Lịch › Lịch trên máy Mac (`settings.calendars.macos`, chỉ bản desktop) đọc lịch qua EventKit (`events`), gồm cả tài khoản Google, Exchange đã thêm vào app Lịch. `src/calendar/sync.ts`:
+
+- Đồng bộ khi mở app, khi focus cửa sổ, mỗi 10 phút và khi bật công tắc.
+- Sự kiện hôm nay và ngày mai thành ghi chú lịch; bỏ sự kiện cả ngày.
+- Ghi chú đã có nội dung (ghi chú tay, lời thoại, file ghi âm, tóm tắt, thư mục, nhãn…) không bị sửa hay xoá. Sự kiện bị huỷ thì chỉ xoá ghi chú chưa có nội dung.
+- Dòng phụ của công tắc theo trạng thái: "Đang xin quyền đọc lịch…", "Đã kết nối · N lịch", "macOS đang chặn quyền đọc lịch" (kèm cách mở lại quyền).
+
+Lần đầu `events --from … --to …` chờ tới 120 giây để người dùng bấm hộp xin quyền.
+
+### Phát hiện app họp
+
+Bật Cài đặt › Tự phát hiện › App họp dùng micro (`settings.detect.apps`) và đã qua onboarding thì tiến trình chính chạy một `mic-users --watch` cho mọi cửa sổ (`electron/meeting-detect.ts`). Không cần quyền riêng.
+
+| bundleId (kể cả tiến trình con như `com.google.Chrome.helper`) | Tên trên thẻ |
+| --- | --- |
+| `us.zoom.xos` | Zoom |
+| `com.microsoft.teams2`, `com.microsoft.teams` | Microsoft Teams |
+| `com.google.Chrome`, `com.microsoft.edgemac`, `com.apple.Safari`, `company.thebrowser.Browser` | Google Chrome, Microsoft Edge, Safari, Arc, kèm "(có thể là Google Meet)" |
+
+- Tiến trình của Cú Nốt và helper bị bỏ qua.
+- App vừa bật micro thì thẻ "<tên app> đang dùng micro" hiện ở góc màn hình, mỗi lần app đó bật micro một lần; không hiện khi đang ghi. Thẻ có Bỏ qua, "Không hỏi với <tên app>", Ghi âm. Đang có cuộc họp trong lịch thì Ghi âm ghi vào ghi chú của cuộc họp đó, không thì tạo ghi chú "Họp <tên app> <giờ>".
+- Dòng phụ của công tắc: "đang theo dõi", "máy này không hỗ trợ" (không có helper), "lỗi khi theo dõi, tắt rồi bật lại để thử lại" (helper thoát ngang).
+
+## Người nói trong lời thoại
+
+Hai mức, đều chỉ áp dụng cho file 2 kênh (`mic+system`):
+
+| Mức | Bật | Làm gì | Tốn thêm |
+| --- | --- | --- | --- |
+| Tôi / Người bên kia | Luôn bật | Sau whisper, mỗi đoạn lời thoại thuộc kênh có năng lượng lớn hơn từ 1,5 lần (`src/transcript/channels.ts`): micro là Tôi (tên trong Tài khoản), máy là "Người bên kia". Gần bằng nhau hay im lặng thì giữ người nói của đoạn trước. | Không thêm model. Chỉ giữ năng lượng từng khung 100 ms, khoảng 288 KB cho 60 phút |
+| Tách người nói | Cài đặt › Lời thoại › Tách người nói (`recording.diarizeLocal`), mặc định tắt, chỉ bản desktop | Tách kênh máy thành "Người bên kia 1", "Người bên kia 2"… bằng sherpa-onnx (segmentation pyannote-3.0, embedding 3D-Speaker CAM++) | Một `utilityProcess` ("Cu Not diarize") chạy sau whisper, không song song; nạp model rồi thoát khi xong |
+
+Tách người nói (`src/transcript/diarize.ts`, `electron/diarize.ts`, `electron/diarize-worker.ts`):
+
+- Chỉ chạy khi lời thoại có đoạn của Người bên kia. Thanh dưới hiện "Đang tách người nói", bấm Huỷ được.
+- Renderer gửi WAV 16 kHz mono của kênh máy; tiến trình chính ghi ra file tạm và xoá khi xong.
+- Quá giờ sau 120 giây cộng nửa độ dài audio. Huỷ, quá giờ, lỗi hay chỉ nghe thấy một người thì giữ Tôi / Người bên kia.
+- Model ở `resources/diarize` (`npm run diarize:fetch`), trong `.app` là `Contents/Resources/diarize`. `CU_NOT_DIARIZE_DIR` trỏ tới thư mục model khác. Thiếu model hay `sherpa-onnx-node` thì báo "Bản Cú Nốt này chưa có bộ tách người nói. Lời thoại vẫn chia Tôi và Người bên kia.".
+- Mỗi lần chạy ghi một dòng vào `<userData>/logs/diarize.log`: độ dài audio, thời gian, số người, RSS và đỉnh RSS của worker.
+
+Đo bộ nhớ trên máy dev với model thật:
+
+```bash
+npm run diarize:fetch
+npm run diarize:measure                 # audio giả 10 phút
+npm run diarize:measure -- họp.wav      # WAV 16 kHz mono của bạn
+```
+
+Lệnh in thời gian, số người, số khúc, RSS trước khi nạp model, sau khi xong và đỉnh RSS. Đo trên `CuNot.app` khi họp 60 phút: [thu-nghiem/v02-may-that.md](thu-nghiem/v02-may-that.md).
 
 ## Test tự động
 
 `tests/e2e/electron/whisper.spec.ts` chạy app với whisper-server giả (`fake-whisper-server.mjs`, nhận cùng tham số và trả JSON như `/inference`) và Ollama giả: ghi rồi dừng thấy "Đang tạo lời thoại" rồi "Đang tóm tắt" (GA-26), server tự khởi động lại khi chết, thoát app thì không còn tiến trình. Các test Electron khác chạy với `CU_NOT_WHISPER_BIN=off`.
+
+`system-audio.spec.ts`, `calendar.spec.ts`, `meeting-detect.spec.ts` và `speakers.spec.ts` trong `tests/e2e/electron/` chạy app với `CU_NOT_HELPER` trỏ tới `fake-helper.mjs`: helper giả nhận cùng lệnh con, `FAKE_HELPER_MODE` giả lỗi quyền, helper chết, kênh máy im lặng, lịch bị chặn hay Zoom bật micro.
