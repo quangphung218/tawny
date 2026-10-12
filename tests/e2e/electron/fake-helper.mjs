@@ -1,7 +1,8 @@
 #!/usr/bin/env node
 /* cunot-helper giả cho test (CU_NOT_HELPER trỏ tới file này): nhận lệnh con như native/cunot-helper.
-   FAKE_HELPER_MODE=permission|die-after-2s|silent|cal-denied để giả lỗi, mic-users để giả Zoom bật micro; ghi pid vào $FAKE_HELPER_PIDS để test kiểm không còn tiến trình mồ côi. */
-import { appendFileSync } from 'node:fs';
+   FAKE_HELPER_MODE=permission|die-after-2s|silent|cal-denied để giả lỗi, mic-users để giả Zoom bật micro, other-after-2s để kênh máy im 2 giây đầu;
+   ghi pid vào $FAKE_HELPER_PIDS để test kiểm không còn tiến trình mồ côi. */
+import { appendFileSync, readFileSync } from 'node:fs';
 
 const MODE = process.env.FAKE_HELPER_MODE || '';
 const RATE = 48000;
@@ -17,7 +18,7 @@ function exitOnStop() {
   process.stdin.resume();
 }
 
-/** audio-tap: sóng sin 440 Hz float32 LE mono 48 kHz, từng khối 20 ms như IOProc */
+/** audio-tap: sóng sin 440 Hz float32 LE mono 48 kHz, từng khối 20 ms như IOProc. other-after-2s: 2 giây đầu là im lặng (mẫu 0) */
 function audioTap(args) {
   if (args.includes('--probe')) {
     process.stdout.write(line(MODE === 'permission' ? { ok: false, kind: 'permission', detail: PERMISSION_DETAIL } : { ok: true }));
@@ -34,10 +35,11 @@ function audioTap(args) {
   if (MODE === 'silent') return;
   if (MODE === 'die-after-2s') setTimeout(() => process.exit(1), 2000);
   const block = RATE / 50;
+  const quiet = MODE === 'other-after-2s' ? 2 * RATE : 0;
   let n = 0;
   setInterval(() => {
     const buf = Buffer.alloc(block * 4);
-    for (let i = 0; i < block; i++, n++) buf.writeFloatLE(0.5 * Math.sin(2 * Math.PI * 440 * n / RATE), i * 4);
+    for (let i = 0; i < block; i++, n++) buf.writeFloatLE(n < quiet ? 0 : 0.5 * Math.sin(2 * Math.PI * 440 * n / RATE), i * 4);
     process.stdout.write(buf);
   }, 20);
 }
@@ -68,6 +70,7 @@ function events(args) {
 }
 
 /** mic-users --watch: lần lượt [] → [Zoom] → [] (mỗi bước FAKE_MIC_STEP_MS, mặc định 1500 ms), rồi chờ tới khi bị dừng.
+    Có FAKE_MIC_FILE thì thay vào đó in nội dung file (mảng apps dạng JSON) mỗi khi file đổi, để test e2e tự quyết lúc nào Zoom bật micro.
     Không có --watch thì in [] một lần. Zoom chỉ xuất hiện khi FAKE_HELPER_MODE=mic-users, để các spec khác không bị thẻ chen vào. */
 function micUsers(args) {
   const out = apps => process.stdout.write(line({ apps }));
@@ -76,6 +79,16 @@ function micUsers(args) {
   process.stdout.on('error', () => process.exit(0));
   out([]);
   if (MODE !== 'mic-users') return;
+  const file = process.env.FAKE_MIC_FILE;
+  if (file) {
+    let last = '[]';
+    setInterval(() => {
+      let s; try { s = readFileSync(file, 'utf8').trim() || '[]'; } catch { return; }
+      if (s === last) return;
+      try { out(JSON.parse(s)); last = s; } catch { /* test đang ghi dở */ }
+    }, 100);
+    return;
+  }
   const step = Number(process.env.FAKE_MIC_STEP_MS) || 1500;
   const zoom = [{ pid: 4242, bundleId: 'us.zoom.xos', name: 'zoom.us' }];
   setTimeout(() => out(zoom), step);
