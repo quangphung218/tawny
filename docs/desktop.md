@@ -240,7 +240,7 @@ Helper giữ stdin mở và tự thoát khi tiến trình chính chết. Thoát 
 | Micro | Lần đầu ghi âm | `NSMicrophoneUsageDescription`, `com.apple.security.device.audio-input` | `Microphone` |
 | Thu âm thanh hệ thống | Lần đầu ghi với nguồn "Micro và âm thanh của máy" | `NSAudioCaptureUsageDescription` | `AudioCapture` |
 | Lịch | Lần đầu bật Cài đặt › Lịch › Lịch trên máy Mac | `NSCalendarsFullAccessUsageDescription`, `com.apple.security.personal-information.calendars` | `Calendar` |
-| Ghi màn hình | Chỉ khi rơi về đường getDisplayMedia | | `ScreenCapture` |
+| Ghi màn hình | Chỉ khi rơi về đường getDisplayMedia (không có helper hoặc macOS dưới 14.2) | | `ScreenCapture` |
 
 Khoá `Info.plist` nằm trong `mac.extendInfo` của `electron-builder.yml`, entitlement trong `build/entitlements.mac.plist`. Chỉ bản đóng gói có các khoá này: kiểm quyền trên `CuNot.app`, không trên `npm run electron:dev`. Cách xoá quyền để macOS hỏi lại: [README](../README.md#lỗi-hay-gặp). Tên dịch vụ theo [Resetting access to protected resources in macOS](https://developer.apple.com/documentation/xcode/resetting-access-to-protected-resources-in-macos).
 
@@ -248,9 +248,20 @@ Khoá `Info.plist` nằm trong `mac.extendInfo` của `electron-builder.yml`, en
 
 Nguồn thu "Micro và âm thanh của máy" (`recording.source = 'mic-tab'`) thử lần lượt (`startCapture` trong `src/recording/capture.ts`):
 
-1. `cunot-helper audio-tap` (Core Audio tap): renderer gọi `cu-not:sysaudio-start`, tiến trình chính chạy helper, chia PCM thành mẩu khoảng 100 ms và gửi qua `MessagePortMain`; renderer phát qua `AudioWorkletNode` (`src/recording/sysaudio.ts`). Không có mẩu PCM nào sau 2 giây, helper báo lỗi hay thoát thì chuyển bước 2.
-2. `getDisplayMedia`: tiến trình chính (`setDisplayMediaRequestHandler` trong `electron/main.ts`) trả màn hình đầu tiên kèm `audio: 'loopback'`, không có hộp chọn. Đường này cần quyền Ghi màn hình.
-3. Chỉ micro, kèm thông báo "Không thu được âm thanh của máy. Mình chỉ ghi từ micro.".
+1. `cunot-helper audio-tap` (Core Audio tap): renderer gọi `cu-not:sysaudio-start`, tiến trình chính chạy helper, chia PCM thành mẩu khoảng 100 ms và gửi qua `MessagePortMain`; renderer phát qua `AudioWorkletNode` (`src/recording/sysaudio.ts`).
+2. `getDisplayMedia`, chỉ khi không có helper (`missing`) hoặc macOS dưới 14.2 (`unsupported`): tiến trình chính (`setDisplayMediaRequestHandler` trong `electron/main.ts`) trả màn hình đầu tiên kèm `audio: 'loopback'`, không có hộp chọn. Đường này cần quyền Ghi màn hình.
+3. Chỉ micro, kèm thông báo "Không thu được âm thanh của máy. Mình chỉ ghi từ micro.". Helper báo thiếu quyền (`permission`), lỗi (`error`) hay 2 giây không có mẩu PCM (`nodata`) thì vào thẳng bước này; thiếu quyền thì thông báo kèm cách mở Cài đặt hệ thống › Quyền riêng tư và bảo mật › Ghi màn hình và âm thanh hệ thống.
+
+Cài đặt › Nâng cao › Quyền của app, hàng "Âm thanh của máy" gọi `cu-not:sysaudio-probe` khi mở màn Cài đặt (nhớ kết quả 30 giây):
+
+| Kết quả probe | Badge |
+| --- | --- |
+| Đang chờ | Đang kiểm tra |
+| `ok` (đã cho phép hoặc chưa hỏi) | Thu khi chọn nguồn này |
+| `permission` | Đang bị chặn, kèm cách mở lại quyền ngay dưới hàng |
+| `unsupported` | Cần macOS 14.2 trở lên, dùng cách thu cũ |
+| `error`, `nodata` | Không dùng được |
+| `missing` | Theo getDisplayMedia: Thu khi chọn nguồn này, hoặc Không hỗ trợ |
 
 Thu được thì file ghi có 2 kênh: kênh 0 là micro, kênh 1 là âm thanh của máy (`media.channels = 'mic+system'`). Helper chết giữa chừng thì app báo "Âm thanh của máy bị ngắt. Vẫn ghi tiếp từ micro." và ghi tiếp.
 
