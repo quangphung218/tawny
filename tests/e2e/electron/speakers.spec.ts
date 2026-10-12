@@ -1,0 +1,103 @@
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
+import { expect, test, type Page } from '@playwright/test';
+import { FAKE_MEDIA_ARGS, currentNoteId, noteOf, recordFor, waitRecording } from '../recording/helpers';
+import { launchApp, STORE_KEY, todayAt, type Launched } from './launch';
+
+/* Tôi / Người bên kia theo kênh (src/transcript/channels.ts): ghi "Micro và âm thanh của máy" với micro giả của Chromium (kênh 0)
+   và cunot-helper giả ở chế độ other-after-2s (kênh 1: im lặng 2 giây đầu, sau đó sóng sin 440 Hz).
+   whisper-server giả (fake-whisper-server.mjs) trả 2 đoạn 0–2 giây và 2–4 giây: đoạn đầu micro trội, đoạn sau kênh máy trội.
+   Giờ đóng băng 09:15, không chạy tóm tắt. */
+
+test.describe.configure({ mode: 'serial' });
+
+const FAKE_HELPER = path.join(import.meta.dirname, 'fake-helper.mjs');
+const tmp = mkdtempSync(path.join(tmpdir(), 'cu-not-speakers-'));
+let run: Launched | null = null;
+
+test.beforeAll(() => {
+  // Tiến trình chính chạy thẳng file whisper-server: bọc script giả trong một file thực thi (như whisper.spec.ts)
+  writeFileSync(path.join(tmp, 'whisper-server'), `#!/bin/sh\nexec "${process.execPath}" "${path.join(import.meta.dirname, 'fake-whisper-server.mjs')}" "$@"\n`, { mode: 0o755 });
+  writeFileSync(path.join(tmp, 'ggml-test.bin'), 'fake model');
+});
+test.afterEach(async () => { await run?.close().catch(() => {}); run = null; });
+test.afterAll(() => { rmSync(tmp, { recursive: true, force: true }); });
+
+async function open() {
+  run = await launchApp({
+    now: todayAt(9, 15), args: FAKE_MEDIA_ARGS,
+    env: { CU_NOT_HELPER: FAKE_HELPER, FAKE_HELPER_MODE: 'other-after-2s', CU_NOT_WHISPER_BIN: path.join(tmp, 'whisper-server'), CU_NOT_WHISPER_MODEL: path.join(tmp, 'ggml-test.bin') },
+  });
+  const { app, page } = run;
+  await app.evaluate(({ dialog, session }) => {
+    session.defaultSession.setPermissionRequestHandler((_wc, permission, cb) => cb(permission === 'media'));
+    session.defaultSession.setPermissionCheckHandler((_wc, permission) => permission === 'media');
+    dialog.showMessageBoxSync = () => 1;
+  });
+  await page.evaluate(k => {
+    const s = JSON.parse(localStorage.getItem(k) as string);
+    s.notes = [];
+    // Tên hiển thị trống: người dùng là 'Tôi' trong lời thoại
+    s.settings.name = '';
+    s.settings.calendars = { google: false, outlook: false, macos: false };
+    s.settings.autoEnhance = false;
+    s.settings.recording = { ...(s.settings.recording || {}), source: 'mic', countdown: false };
+    localStorage.setItem(k, JSON.stringify(s));
+  }, STORE_KEY);
+  await page.reload();
+  await expect(page.locator('#view h1').first()).toBeVisible();
+  return run;
+}
+
+/** Trang chủ › Ghi âm ngay, chọn Micro và âm thanh của máy ở hộp kiểm tra, bắt đầu ghi. Trả về id ghi chú. */
+async function recordMicAndSystem(page: Page) {
+  await page.locator('[data-action="new-rec"]').first().click();
+  await expect(page).toHaveURL(/#\/note\/n-/);
+  await expect(page.locator('.modal #modal-title')).toHaveText('Kiểm tra trước khi ghi');
+  await page.locator('label.src-card', { has: page.locator('input[name="pc-source"][value="mic-tab"]') }).click();
+  await page.locator('#pc-consent-field label.check').click();
+  await page.locator('[data-action="pc-start"]').click();
+  await waitRecording(page);
+  await expect(page.locator('#toast-root')).toContainText('Đã bắt đầu ghi micro và âm thanh của máy.');
+  return currentNoteId(page);
+}
+
+const whoLines = (page: Page) => page.locator('.t-line .t-who strong');
+
+test('ghi micro và âm thanh của máy: lời thoại chia Tôi và Người bên kia; đổi tên trong Xem lại thì lời thoại dùng tên mới', async () => {
+  test.setTimeout(120_000);
+  const { page } = await open();
+  const id = await recordMicAndSystem(page);
+  await recordFor(page, 6);
+  await page.locator('[data-action="rec-stop"]').first().click();
+
+  // Xem lại bản ghi › Lưu: whisper.cpp đóng gói (giả) tạo lời thoại từ file 2 kênh
+  await expect(page.locator('.modal #modal-title')).toHaveText('Xem lại bản ghi', { timeout: 15_000 });
+  await page.locator('.modal [data-action="review-save"][data-then="none"]').click();
+  await expect.poll(async () => (await noteOf(page, id)).transcript?.length || 0, { timeout: 20_000 }).toBe(2);
+  const n = await noteOf(page, id);
+  expect(n.audio.channels).toBe('mic+system');
+  expect(n.tsource).toBe('whisper-local');
+  expect(n.transcript.map((l: any[]) => [l[0], l[1]])).toEqual([
+    ['me', 'Xin chào mọi người, mình bắt đầu nhé.'],
+    ['spk2', 'Hôm nay mình chốt phương án hai.'],
+  ]);
+  await expect(page.locator('.modal')).toHaveCount(0);
+  await expect(whoLines(page)).toHaveText(['Tôi', 'Người bên kia']);
+
+  // Menu … › Đặt tên người nói mở lại hộp Xem lại; đổi tên Người bên kia
+  await page.locator('[data-action="open-note-menu"]').first().click();
+  await page.getByRole('menuitem', { name: 'Đặt tên người nói' }).click();
+  await expect(page.locator('.modal #modal-title')).toHaveText('Xem lại bản ghi');
+  const other = page.locator('#spk-spk2');
+  await expect(page.locator('label[for="spk-spk2"]')).toHaveText('Người bên kia · 1 đoạn');
+  await expect(other).toHaveValue('Người bên kia');
+  await expect(page.locator('#spk-me')).toHaveValue('Tôi');
+  await other.fill('Chị Lan');
+  await page.locator('.modal [data-action="review-save"][data-then="none"]').click();
+  await expect(page.locator('.modal')).toHaveCount(0);
+
+  await expect(whoLines(page)).toHaveText(['Tôi', 'Chị Lan']);
+  expect((await noteOf(page, id)).speakers).toEqual(expect.objectContaining({ spk2: 'Chị Lan' }));
+});
