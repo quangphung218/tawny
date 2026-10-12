@@ -82,6 +82,7 @@ Có hai cách lấy whisper.cpp:
 
 - Đổi model bằng `WHISPER_MODEL`, ví dụ `WHISPER_MODEL=ggml-large-v3-turbo-q5_0.bin npm run whisper:dev`.
 - `whisper:dev` kiểm SHA-256 của model theo bảng trong `scripts/whisper-dev-env.mjs`. Model ngoài bảng cần thêm `WHISPER_MODEL_SHA256`.
+- Cả hai cách tải thêm model VAD `ggml-silero-v5.1.2.bin` (khoảng 900 KB) vào `vad/`. App chạy server với `--vad` để bỏ đoạn im lặng, cùng `-nc` và `--suppress-nst`.
 - whisper.cpp build theo tag cố định trong `scripts/fetch-whisper.sh` (hiện là `v1.7.6`). Đổi bằng `WHISPER_TAG`.
 - `whisper:dev` không tự cài gói hệ thống. Thiếu công cụ thì lệnh dừng và in lệnh cài.
 - Không thư mục nào trong `resources/` được commit.
@@ -94,6 +95,7 @@ Biến môi trường cho tiến trình Electron:
 | --- | --- |
 | `CU_NOT_WHISPER_BIN` | Đường dẫn `whisper-server` khác. `off` để không chạy server. |
 | `CU_NOT_WHISPER_MODEL` | Đường dẫn file model. |
+| `CU_NOT_WHISPER_VAD` | Đường dẫn model VAD. Không có file thì server chạy không có `--vad`. |
 | `CU_NOT_USER_DATA` | Thư mục dữ liệu riêng thay cho thư mục mặc định (test dùng để không đụng dữ liệu thật). |
 | `CU_NOT_HELPER` | Đường dẫn `cunot-helper` khác (test trỏ tới `tests/e2e/electron/fake-helper.mjs`). `off` để không dùng helper: không thu âm thanh của máy qua Core Audio, không đọc lịch, không phát hiện app họp. |
 | `CU_NOT_DIARIZE_DIR` | Thư mục model tách người nói khác thay cho `resources/diarize`. |
@@ -135,13 +137,13 @@ Kết quả: `release/Cu-Not-0.0.0-arm64.dmg` (tên theo `version` trong `packag
 
 `npm run dist:mac` chạy lần lượt, dừng ngay ở bước lỗi:
 
-1. `node scripts/whisper-bundle.mjs`: lấy `whisper-server` từ `resources/whisper/bin`, không có thì từ `resources/whisper-dev/bin`. Lấy model `WHISPER_MODEL` (mặc định `ggml-small-q5_1.bin`), kiểm SHA-256. Chép binary, thư viện đi kèm và đúng một model vào `resources/whisper-bundle/`. Thiếu gì thì in lệnh để có.
+1. `node scripts/whisper-bundle.mjs`: lấy `whisper-server` từ `resources/whisper/bin`, không có thì từ `resources/whisper-dev/bin`. Lấy model `WHISPER_MODEL` (mặc định `ggml-small-q5_1.bin`) và model VAD, kiểm SHA-256. Chép binary, thư viện đi kèm, đúng một model và model VAD vào `resources/whisper-bundle/`. Thiếu gì thì in lệnh để có.
 2. `node scripts/build-native.mjs`: build `cunot-helper` (Swift, `native/cunot-helper/`) bằng `swiftc` của Xcode Command Line Tools, ký ad-hoc vào `resources/native/`, chạy thử `audio-tap --probe`.
 3. `node scripts/fetch-diarize.mjs`: tải model và binary `sherpa-onnx-offline-speaker-diarization` (bản macOS arm64 chính thức của sherpa-onnx) vào `resources/diarize/`, kiểm SHA-256 (chạy riêng: `npm run diarize:fetch`).
 4. `npm run icons:build`: sinh icon từ `assets/icon/*.svg`.
 5. `npm run electron:build`.
 6. `electron-builder --mac --arm64` theo `electron-builder.yml`.
-7. `node scripts/whisper-bundle.mjs --check-app`: kiểm `CuNot.app/Contents/Resources/whisper` có server chạy được và đúng model.
+7. `node scripts/whisper-bundle.mjs --check-app`: kiểm `CuNot.app/Contents/Resources/whisper` có server chạy được, đúng model và model VAD.
 8. `node scripts/build-native.mjs --check-app`: kiểm `CuNot.app/Contents/Resources/native/cunot-helper` chạy được `audio-tap --probe`.
 9. `node scripts/fetch-diarize.mjs --check-app`: kiểm model tách người nói (SHA-256), binary sherpa-onnx arm64 đã ký và thư viện của nó trong `.app`, rồi chạy thử binary trên 1 giây im lặng.
 10. `node scripts/check-packaged-launch.mjs`: mở app 10 giây với thư mục dữ liệu tạm. App phải còn chạy và đã mở cửa sổ. Chết sớm thì in mã thoát, log và crash report mới nhất.

@@ -10,6 +10,8 @@ export { PREFERRED_PORT } from './whisper-port.js';
    Tiến trình chính chạy whisper-server trên 127.0.0.1, renderer gọi POST {endpoint}/inference (src/transcript/whisper.ts). */
 
 export const DEFAULT_MODEL = 'ggml-large-v3-turbo-q5_0.bin';
+// Model VAD (Silero) ở whisper/vad/, cùng tên VAD_MODEL ở scripts/whisper-dev-env.mjs
+export const VAD_MODEL = 'ggml-silero-v5.1.2.bin';
 const BIN_NAME = process.platform === 'win32' ? 'whisper-server.exe' : 'whisper-server';
 // Chờ server tự thoát trước khi buộc dừng
 const STOP_GRACE_MS = 2000;
@@ -18,7 +20,7 @@ const STOP_GRACE_MS = 2000;
 function whisperRoot() { return app.isPackaged ? path.join(process.resourcesPath, 'whisper') : path.join(app.getAppPath(), 'resources', 'whisper'); }
 
 /** Biến môi trường (test e2e, chạy thử) đè lên bản đóng gói: CU_NOT_WHISPER_BIN=off để tắt hẳn. */
-function findServer(): { bin: string; model: string } | null {
+function findServer(): { bin: string; model: string; vad: string } | null {
   const envBin = process.env.CU_NOT_WHISPER_BIN;
   if (envBin === 'off') return null;
   const root = whisperRoot();
@@ -32,7 +34,15 @@ function findServer(): { bin: string; model: string } | null {
     if (pick) model = path.join(dir, pick);
   }
   if (!existsSync(bin) || !model || !existsSync(model)) return null;
-  return { bin, model };
+  // Không có model VAD (whisper:dev cũ) thì vẫn chạy, chỉ không có --vad
+  const vad = process.env.CU_NOT_WHISPER_VAD || path.join(root, 'vad', VAD_MODEL);
+  return { bin, model, vad: existsSync(vad) ? vad : '' };
+}
+
+/* Chống lời thoại bịa trên đoạn im lặng: --vad bỏ đoạn không có tiếng người trước khi whisper nghe,
+   -nc không lấy chữ của đoạn trước làm ngữ cảnh cho đoạn sau (gây lặp câu), --suppress-nst chặn token không phải lời nói. */
+export function serverArgs(model: string, port: number, vad = '') {
+  return ['-m', model, '--host', HOST, '--port', String(port), '-nc', '--suppress-nst', ...(vad ? ['--vad', '-vm', vad] : [])];
 }
 
 /** Cổng lưu ở whisper.json để địa chỉ ổn định giữa các lần mở app; thứ tự chọn ở choosePort (whisper-port.ts). */
@@ -51,8 +61,8 @@ let quitting = false;
 let restarts = 0;
 let log: WriteStream | null = null;
 
-function run(bin: string, model: string, port: number) {
-  const args = ['-m', model, '--host', HOST, '--port', String(port)];
+function run(bin: string, model: string, port: number, vad: string) {
+  const args = serverArgs(model, port, vad);
   log?.write(`\n[${new Date().toISOString()}] ${bin} ${args.join(' ')}\n`);
   const proc = spawn(bin, args, { cwd: path.dirname(bin), stdio: ['ignore', 'pipe', 'pipe'], windowsHide: true });
   child = proc;
@@ -63,7 +73,7 @@ function run(bin: string, model: string, port: number) {
     if (child === proc) child = null;
     log?.write(`[${new Date().toISOString()}] whisper-server thoát (code ${code}, signal ${signal})\n`);
     // Tự khởi động lại một lần nếu server chết khi app vẫn chạy, cùng cổng để renderer không phải đổi địa chỉ
-    if (!quitting && restarts < 1) { restarts++; run(bin, model, port); }
+    if (!quitting && restarts < 1) { restarts++; run(bin, model, port, vad); }
   });
 }
 
@@ -79,7 +89,7 @@ export async function startWhisper(): Promise<string> {
   const port = await pickPort(path.join(userData, 'whisper.json'));
   // Mọi cổng đều bận: choosePort đã ghi lý do vào whisper-server.log
   if (!port) return '';
-  run(found.bin, found.model, port);
+  run(found.bin, found.model, port, found.vad);
   endpoint = `http://${HOST}:${port}`;
   return endpoint;
 }
