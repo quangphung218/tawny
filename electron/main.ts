@@ -9,6 +9,7 @@ import { connect, keyHint } from './ai-connect.js';
 import { setupCalendar } from './calendar.js';
 import { cloudChat, parseChatRequest } from './cloud-chat.js';
 import { listModels } from './cloud-models.js';
+import { killMeetingDetectNow, setupMeetingDetect } from './meeting-detect.js';
 import { killSystemAudioNow, setupSystemAudio } from './system-audio.js';
 import { killWhisperNow, startWhisper, stopWhisper, whisperEndpoint, whisperLogFile, whisperRunning } from './whisper.js';
 
@@ -291,6 +292,10 @@ app.whenReady().then(async () => {
   process.on('exit', killSystemAudioNow);
   // Lịch trên máy Mac qua cunot-helper events
   setupCalendar(isAppUrl);
+  // App họp đang dùng micro qua cunot-helper mic-users --watch
+  setupMeetingDetect(isAppUrl);
+  app.on('will-quit', killMeetingDetectNow);
+  process.on('exit', killMeetingDetectNow);
   await setupWhisper();
   createWindow();
   app.on('activate', () => { if (!BrowserWindow.getAllWindows().length) createWindow(); });
