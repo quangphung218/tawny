@@ -1,4 +1,5 @@
 import { detectCfg } from '../config/detect';
+import { isDesktop } from '../config/platform';
 import { recCfg } from '../config/recording';
 import { announce } from '../core/announce';
 import { $, esc, icon } from '../core/dom';
@@ -13,6 +14,7 @@ import { focusBack } from '../overlays/focus';
 import { proc } from '../processing';
 import { go, render } from '../router';
 import { startCalendarSync } from '../calendar/sync';
+import { bridge, type MeetingWatchEvent, type MeetingWatchStatus } from '../platform/bridge';
 import { listMics, micLabel, perm, realMics, refreshMicSelects } from '../recording/devices';
 import { pre } from '../recording/precheck';
 
@@ -46,13 +48,52 @@ export function detectSim(app) {
   showDetect({ kind: 'app', app });
 }
 
-/* ---------- Tự phát hiện cuộc họp: lịch (thật, trên lịch mẫu) và app họp (mô phỏng) ---------- */
+/* ---------- App họp thật (bản desktop): cunot-helper mic-users --watch qua electron/meeting-detect.ts ---------- */
+/** on: đã bật theo dõi; apps: app họp đang dùng micro theo tin gần nhất, để mỗi phiên dùng micro chỉ nhắc một lần */
+export const meet: { on: boolean; status: MeetingWatchStatus; apps: Set<string> } = { on: false, status: 'off', apps: new Set() };
+
+/** Danh sách app họp đang dùng micro vừa đổi: app mới bật micro thì nhắc, trừ khi đang ghi, đã tắt, chưa qua onboarding hay nằm trong muted. */
+export function onMicApps(apps: string[]) {
+  const started = apps.filter(a => !meet.apps.has(a));
+  meet.apps = new Set(apps);
+  const d = detectCfg();
+  if (!d.apps || !state.settings.onboarded || rec.active) return;
+  const app = started.find(a => !d.muted.includes(a));
+  if (app) showDetect({ kind: 'app', app });
+}
+
+/** Bật theo dõi khi “App họp dùng micro” bật và đã qua onboarding, tắt khi không. Gọi mỗi lần vẽ, chỉ gửi lệnh khi đổi. */
+export function syncMeetingWatch() {
+  const api = bridge()?.meetingDetect; if (!api) return;
+  const want = !!(detectCfg().apps && state.settings.onboarded);
+  if (want === meet.on) return;
+  meet.on = want; meet.apps = new Set();
+  if (!want) { meet.status = 'off'; void api.watch(false); return; }
+  const apply = (ev: MeetingWatchEvent) => {
+    if (!meet.on) return;
+    const changed = ev.status !== meet.status; meet.status = ev.status;
+    if (ev.status === 'watching') onMicApps(ev.apps); else meet.apps = new Set();
+    if (changed) render();
+  };
+  api.watch(true, apply).then(apply, () => apply({ status: 'error', apps: [] }));
+}
+
+/** Cuộc họp trong lịch hôm nay đang diễn ra (từ 10 phút trước giờ bắt đầu tới 10 phút sau giờ kết thúc), chưa ghi; gần giờ bắt đầu nhất. */
+export function ongoingCalNote() {
+  const cur = nowMin(); const skipSample = !!state.settings.firstRun;
+  return state.notes.filter(x => x.calendar && !(skipSample && isSampleNote(x.id)) && x.date === todayISO() && !x.audio && !x.transcript.length
+    && minutesOf(x.start) - 10 <= cur && cur <= minutesOf(x.end || x.start) + 10)
+    .sort((a, b) => Math.abs(minutesOf(a.start) - cur) - Math.abs(minutesOf(b.start) - cur))[0] || null;
+}
+
+/* ---------- Tự phát hiện cuộc họp: lịch (thật, trên lịch mẫu) và app họp (mô phỏng trên web) ---------- */
 export const DETECT_APPS = ['Zoom', 'Google Meet', 'Microsoft Teams'];
 export const det: Record<string, any> = { card: null, seen: new Set() };
 /* Cuộc họp đã Bỏ qua (hoặc Esc) được lưu theo ngày, tải lại trang không nhắc lại. */
 export function detectDismissed() { const d = detectCfg(); const today = todayISO(); if (!d.dismissed || d.dismissed.date !== today) d.dismissed = { date: today, ids: [] }; return d.dismissed; }
 function nowMin() { return nowMinutes(); }
 export function detectCheck() {
+  syncMeetingWatch();
   if (det.card || rec.active || !state.settings.onboarded) return;
   const d = detectCfg(); const cal = state.settings.calendars;
   if (!d.calendar || !(cal.google || cal.outlook || cal.macos)) return;
@@ -84,7 +125,7 @@ export function renderDetect() {
     extra = `<button class="btn btn-sm btn-ghost" data-action="detect-mute">Không hỏi với ${esc(c.app)}</button>`;
   }
   morph(root, `<aside class="detect-card" role="region" aria-labelledby="detect-title">
-    <div class="od-row-top" style="--od-gap:12px"><span class="detect-icon" aria-hidden="true">${icon(ic)}</span><div class="od-field od-fill"><strong id="detect-title">${title}</strong><span class="small muted">${sub}</span></div>${c.kind === 'app' ? '<span class="badge badge-later od-fixed">Mô phỏng</span>' : ''}</div>
+    <div class="od-row-top" style="--od-gap:12px"><span class="detect-icon" aria-hidden="true">${icon(ic)}</span><div class="od-field od-fill"><strong id="detect-title">${title}</strong><span class="small muted">${sub}</span></div>${c.kind === 'app' && !isDesktop() ? '<span class="badge badge-later od-fixed">Mô phỏng</span>' : ''}</div>
     ${recCfg().consentAsk ? `<p class="small detect-consent">${icon('info', 'icon icon-sm')}<span>Nhớ báo mọi người trước khi ghi.</span></p>` : ''}
     <div class="detect-actions"><button class="btn btn-sm btn-ghost" data-action="detect-dismiss">Bỏ qua</button>${extra}<button class="btn btn-sm btn-primary" data-action="detect-rec">${icon('mic', 'icon icon-sm')}Ghi âm</button></div>
   </aside>`);
@@ -95,6 +136,8 @@ export function closeDetect() { const had = $('#detect-root').contains(document.
 export function detectRec() {
   const c = det.card; if (!c) return; closeDetect();
   let id = c.noteId;
-  if (c.kind === 'app') { const nn = blankNote(`Họp ${c.app} ${nowHM()}`); state.notes.unshift(nn); save(); id = nn.id; }
+  // Đang có cuộc họp trong lịch thì ghi vào ghi chú của cuộc họp đó
+  if (c.kind === 'app') id = ongoingCalNote()?.id;
+  if (!id) { const nn = blankNote(`Họp ${c.app} ${nowHM()}`); state.notes.unshift(nn); save(); id = nn.id; }
   rec.fromCard = true; go('note/' + id + '?rec=1');
 }

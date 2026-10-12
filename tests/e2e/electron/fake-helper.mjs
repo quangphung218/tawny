@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /* cunot-helper giả cho test (CU_NOT_HELPER trỏ tới file này): nhận lệnh con như native/cunot-helper.
-   FAKE_HELPER_MODE=permission|die-after-2s|silent|cal-denied để giả lỗi; ghi pid vào $FAKE_HELPER_PIDS để test kiểm không còn tiến trình mồ côi. */
+   FAKE_HELPER_MODE=permission|die-after-2s|silent|cal-denied để giả lỗi, mic-users để giả Zoom bật micro; ghi pid vào $FAKE_HELPER_PIDS để test kiểm không còn tiến trình mồ côi. */
 import { appendFileSync } from 'node:fs';
 
 const MODE = process.env.FAKE_HELPER_MODE || '';
@@ -67,7 +67,22 @@ function events(args) {
   process.stdout.write(line({ ok: true, calendars: 2, events: list }));
 }
 
-const COMMANDS = { 'audio-tap': audioTap, events };
+/** mic-users --watch: lần lượt [] → [Zoom] → [] (mỗi bước FAKE_MIC_STEP_MS, mặc định 1500 ms), rồi chờ tới khi bị dừng.
+    Không có --watch thì in [] một lần. Zoom chỉ xuất hiện khi FAKE_HELPER_MODE=mic-users, để các spec khác không bị thẻ chen vào. */
+function micUsers(args) {
+  const out = apps => process.stdout.write(line({ apps }));
+  if (!args.includes('--watch')) { out([]); return; }
+  exitOnStop();
+  process.stdout.on('error', () => process.exit(0));
+  out([]);
+  if (MODE !== 'mic-users') return;
+  const step = Number(process.env.FAKE_MIC_STEP_MS) || 1500;
+  const zoom = [{ pid: 4242, bundleId: 'us.zoom.xos', name: 'zoom.us' }];
+  setTimeout(() => out(zoom), step);
+  setTimeout(() => out([]), 2 * step);
+}
+
+const COMMANDS = { 'audio-tap': audioTap, events, 'mic-users': micUsers };
 
 const [cmd, ...rest] = process.argv.slice(2);
 if (!COMMANDS[cmd]) {
