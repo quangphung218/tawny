@@ -26,17 +26,25 @@ async function downloadFrom(page: Page, name: string) {
 const clipboard = (page: Page) => page.evaluate(async () => {
   const [it] = await navigator.clipboard.read();
   const read = async (t: string) => (it.types.includes(t) ? (await it.getType(t)).text() : null);
-  return { html: await read('text/html'), text: await read('text/plain') };
+  return { types: [...it.types].sort(), html: await read('text/html'), text: await read('text/plain') };
 });
 
-test('(1) ghi chú đã tóm tắt: Xuất file mở menu sổ, mũi tên đi giữa các mục, Esc đóng và trả focus về nút', async ({ page }) => {
+test('(1) ghi chú đã tóm tắt: Xuất file mở menu sổ ngay dưới nút, mũi tên đi giữa các mục, Esc đóng và trả focus về nút', async ({ page }) => {
   await openApp(page);
   await openExport(page, DONE_ID);
+  await expect(exportBtn(page)).toContainText('Xuất file');
   await expect(exportBtn(page)).toHaveAttribute('aria-expanded', 'true');
   await expect(page.getByRole('dialog')).toHaveCount(0);
   await expect(page.locator('#modal-root')).toBeEmpty();
-  await expect(menu(page).getByRole('menuitem')).toHaveCount(ITEMS.length);
+  await expect(menu(page).locator('.menu-item-text')).toHaveText(ITEMS);
   for (const name of ITEMS.slice(0, 3)) await expect(item(page, name)).not.toHaveAttribute('aria-disabled', 'true');
+  // Ghi chú mẫu không có file ghi âm
+  await expect(item(page, 'File ghi âm')).toHaveAttribute('aria-disabled', 'true');
+  await expect(hint(page, 'File ghi âm')).toHaveText('Chưa có file ghi âm');
+  // Menu nằm ngay dưới nút
+  const b = (await exportBtn(page).boundingBox())!; const m = (await menu(page).boundingBox())!;
+  expect(m.y).toBeGreaterThanOrEqual(b.y + b.height);
+  expect(m.y - (b.y + b.height)).toBeLessThan(12);
 
   await expect(item(page, ITEMS[0])).toBeFocused();
   await page.keyboard.press('ArrowDown');
@@ -57,13 +65,17 @@ test('(1) ghi chú đã tóm tắt: Xuất file mở menu sổ, mũi tên đi gi
   await expect(exportBtn(page)).not.toHaveAttribute('aria-expanded', 'true');
 });
 
-test('(2) Sao chép để dán Slack: text/plain dạng mrkdwn, text/html có danh sách, có thông báo', async ({ page }) => {
+test('(2) Sao chép để dán Slack: chép cả text/html lẫn text/plain dạng mrkdwn, có thông báo', async ({ page }) => {
   await openApp(page);
   await openExport(page, DONE_ID);
   await item(page, 'Sao chép để dán Slack').click();
   await expect(toastWith(page, 'Đã sao chép, dán vào Slack là xong.')).toBeVisible();
   await expect(menu(page)).toHaveCount(0);
   const clip = await clipboard(page);
+  expect(clip.types).toEqual(['text/html', 'text/plain']);
+  expect(clip.text).toMatch(/^\*Standup nhóm sản phẩm\*\n/);
+  expect(clip.text).toMatch(/[☐☑] /);
+  expect(clip.html).toContain('<h3>Standup nhóm sản phẩm</h3>');
   expect(clip.text).toContain('*Tổng quan*');
   expect(clip.text).toContain('• API xuất file Markdown đã xong, chờ review PR');
   expect(clip.text).toContain('*Việc cần làm*');
