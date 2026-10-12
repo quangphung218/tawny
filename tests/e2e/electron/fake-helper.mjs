@@ -1,12 +1,13 @@
 #!/usr/bin/env node
 /* cunot-helper giả cho test (CU_NOT_HELPER trỏ tới file này): nhận lệnh con như native/cunot-helper.
-   FAKE_HELPER_MODE=permission|die-after-2s|silent|cal-denied để giả lỗi, mic-users để giả Zoom bật micro, other-after-2s để kênh máy im 2 giây đầu;
+   FAKE_HELPER_MODE=permission|unsupported|die-after-2s|silent|cal-denied để giả lỗi, mic-users để giả Zoom bật micro, other-after-2s để kênh máy im 2 giây đầu;
    ghi pid vào $FAKE_HELPER_PIDS để test kiểm không còn tiến trình mồ côi. */
 import { appendFileSync, readFileSync } from 'node:fs';
 
 const MODE = process.env.FAKE_HELPER_MODE || '';
 const RATE = 48000;
 const PERMISSION_DETAIL = 'macOS chưa cho phép thu âm thanh hệ thống';
+const UNSUPPORTED_DETAIL = 'Core Audio tap cần macOS 14.2 trở lên';
 
 const line = obj => JSON.stringify(obj) + '\n';
 
@@ -20,13 +21,15 @@ function exitOnStop() {
 
 /** audio-tap: sóng sin 440 Hz float32 LE mono 48 kHz, từng khối 20 ms như IOProc. other-after-2s: 2 giây đầu là im lặng (mẫu 0) */
 function audioTap(args) {
+  const fail = MODE === 'permission' ? { kind: 'permission', detail: PERMISSION_DETAIL }
+    : MODE === 'unsupported' ? { kind: 'unsupported', detail: UNSUPPORTED_DETAIL } : null;
   if (args.includes('--probe')) {
-    process.stdout.write(line(MODE === 'permission' ? { ok: false, kind: 'permission', detail: PERMISSION_DETAIL } : { ok: true }));
+    process.stdout.write(line(fail ? { ok: false, ...fail } : { ok: true }));
     return;
   }
   if (process.env.FAKE_HELPER_PIDS) appendFileSync(process.env.FAKE_HELPER_PIDS, process.pid + '\n');
-  if (MODE === 'permission') {
-    process.stderr.write(line({ event: 'error', kind: 'permission', detail: PERMISSION_DETAIL }));
+  if (fail) {
+    process.stderr.write(line({ event: 'error', ...fail }));
     process.exit(1);
   }
   exitOnStop();
