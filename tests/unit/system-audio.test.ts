@@ -73,11 +73,36 @@ describe('findHelper', () => {
   });
 });
 
+/** Helper hỏng trong thư mục tạm: script sh, hoặc file không chạy được (giả sai kiến trúc) */
+function brokenHelper(kind: 'dyld' | 'started-then-die' | 'hang' | 'not-exec') {
+  const f = path.join(dir, `helper-${kind}`);
+  const body = {
+    // dyld thiếu symbol trên macOS cũ: in chữ (không phải JSON) ra stderr rồi chết vì SIGABRT
+    'dyld': '#!/bin/sh\necho "dyld[1]: Symbol not found: _AudioHardwareCreateProcessTap" >&2\nkill -ABRT $$\n',
+    'started-then-die': '#!/bin/sh\necho \'{"event":"started","sampleRate":48000}\' >&2\nexit 1\n',
+    'hang': '#!/bin/sh\nexec sleep 5\n',
+    'not-exec': 'Ïúíþ garbage',
+  }[kind];
+  writeFileSync(f, body, kind === 'not-exec' ? 'latin1' : 'utf8');
+  chmodSync(f, 0o755);
+  return f;
+}
+
 describe('probeHelper', () => {
   it('đọc dòng JSON của audio-tap --probe', async () => {
     expect(await probeHelper(FAKE)).toEqual({ ok: true });
     vi.stubEnv('FAKE_HELPER_MODE', 'permission');
     expect(await probeHelper(FAKE)).toEqual({ ok: false, kind: 'permission' });
+  });
+
+  it('không chạy được (ENOENT, file không phải binary của máy) hay thoát mà không in gì (dyld): unsupported', async () => {
+    expect(await probeHelper(path.join(dir, 'khong-co'))).toEqual({ ok: false, kind: 'unsupported' });
+    expect(await probeHelper(brokenHelper('not-exec'))).toEqual({ ok: false, kind: 'unsupported' });
+    expect(await probeHelper(brokenHelper('dyld'))).toEqual({ ok: false, kind: 'unsupported' });
+  });
+
+  it('hết giờ mà chưa in gì: error, không phải unsupported', async () => {
+    expect(await probeHelper(brokenHelper('hang'), 300)).toEqual({ ok: false, kind: 'error' });
   });
 });
 
@@ -109,6 +134,18 @@ describe('startTap', () => {
     const { result, session } = await startTap(FAKE, () => {});
     expect(result).toEqual({ ok: false, kind: 'permission' });
     expect(session).toBeNull();
+  });
+
+  it('không spawn được hay thoát mà chưa in PCM hoặc dòng JSON nào: unsupported', async () => {
+    for (const bin of [path.join(dir, 'khong-co'), brokenHelper('not-exec'), brokenHelper('dyld')]) {
+      const { result, session } = await startTap(bin, () => {});
+      expect(result).toEqual({ ok: false, kind: 'unsupported' });
+      expect(session).toBeNull();
+    }
+  });
+
+  it('đã báo started rồi thoát trước khi có PCM: error', async () => {
+    expect((await startTap(brokenHelper('started-then-die'), () => {})).result).toEqual({ ok: false, kind: 'error' });
   });
 
   it('2 giây không có dữ liệu thì trả nodata và tắt helper', async () => {

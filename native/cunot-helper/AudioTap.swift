@@ -23,6 +23,7 @@ func globalAddress(_ selector: AudioObjectPropertySelector) -> AudioObjectProper
 }
 
 /** Audio object của một PID; nil khi tiến trình đó chưa từng dùng Core Audio. */
+@available(macOS 14.0, *)
 func processObject(pid: pid_t) -> AudioObjectID? {
   var addr = globalAddress(kAudioHardwarePropertyTranslatePIDToProcessObject)
   var qualifier = pid

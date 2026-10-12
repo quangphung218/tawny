@@ -38,15 +38,20 @@ export function findHelper(o: HelperPaths = {}): string | null {
 
 const toKind = (k: unknown): SysAudioKind => (k === 'permission' || k === 'unsupported' ? k : 'error');
 
-/** audio-tap --probe: helper in đúng 1 dòng JSON ra stdout. */
+/** audio-tap --probe: helper in đúng 1 dòng JSON ra stdout. Không chạy được (ENOENT, EBADARCH, dyld thiếu symbol trên macOS cũ)
+    hoặc thoát mà không in gì thì là unsupported; hết giờ hay in sai định dạng là error. */
 export function probeHelper(bin: string, timeoutMs = PROBE_TIMEOUT_MS): Promise<SysAudioProbe> {
   return new Promise(resolve => {
-    execFile(bin, ['audio-tap', '--probe'], { timeout: timeoutMs, windowsHide: true }, (_err, stdout) => {
-      try {
-        const res = JSON.parse(String(stdout).split('\n')[0]);
-        resolve(res?.ok === true ? { ok: true } : { ok: false, kind: toKind(res?.kind) });
-      } catch { resolve({ ok: false, kind: 'error' }); }
-    });
+    // Lỗi spawn ngoài ENOENT/EACCES… (ví dụ EBADARCH) thì execFile ném ngay, không qua callback
+    try {
+      execFile(bin, ['audio-tap', '--probe'], { timeout: timeoutMs, windowsHide: true }, (err, stdout) => {
+        if (!String(stdout).trim()) { resolve({ ok: false, kind: (err as { killed?: boolean } | null)?.killed ? 'error' : 'unsupported' }); return; }
+        try {
+          const res = JSON.parse(String(stdout).split('\n')[0]);
+          resolve(res?.ok === true ? { ok: true } : { ok: false, kind: toKind(res?.kind) });
+        } catch { resolve({ ok: false, kind: 'error' }); }
+      });
+    } catch { resolve({ ok: false, kind: 'unsupported' }); }
   });
 }
 
@@ -64,14 +69,19 @@ function stopProc(proc: ChildProcess): Promise<void> {
   });
 }
 
-/** Chạy `audio-tap`. Kết quả có khi có mẩu PCM đầu tiên, helper báo lỗi/thoát, hoặc hết `noDataMs` mà chưa có dữ liệu. */
+/** Chạy `audio-tap`. Kết quả có khi có mẩu PCM đầu tiên, helper báo lỗi/thoát, hoặc hết `noDataMs` mà chưa có dữ liệu.
+    Không spawn được (ENOENT, EBADARCH) hoặc thoát mà chưa in PCM hay dòng JSON nào (dyld lỗi trên macOS cũ) thì là unsupported. */
 export function startTap(bin: string, onMessage: (m: SysAudioMessage) => void, opts: { noDataMs?: number } = {}): Promise<{ result: SysAudioResult; session: TapSession | null }> {
   return new Promise(resolve => {
-    // stdin để mở: tiến trình chính chết thì pipe đóng, helper tự thoát
-    const proc = spawn(bin, ['audio-tap'], { stdio: ['pipe', 'pipe', 'pipe'], windowsHide: true });
+    let proc: ChildProcess;
+    // stdin để mở: tiến trình chính chết thì pipe đóng, helper tự thoát. Lỗi spawn như EBADARCH thì spawn ném ngay
+    try { proc = spawn(bin, ['audio-tap'], { stdio: ['pipe', 'pipe', 'pipe'], windowsHide: true }); }
+    catch { resolve({ result: { ok: false, kind: 'unsupported' }, session: null }); return; }
     live.add(proc);
     let rate = DEFAULT_RATE;
     let errKind: SysAudioKind | '' = '';
+    // Helper đã in PCM hay dòng JSON nào chưa
+    let spoke = false;
     let settled = false;
     let stopping = false;
     let pending: Buffer[] = [];
@@ -90,6 +100,7 @@ export function startTap(bin: string, onMessage: (m: SysAudioMessage) => void, o
     proc.stdin?.on('error', () => { /* helper đã thoát */ });
     proc.stdout?.on('data', (b: Buffer) => {
       if (stopping) return;
+      spoke = true;
       pending.push(b); pendingBytes += b.length;
       if (pendingBytes < Math.round(rate / 10) * 4) return;
       const all = Buffer.concat(pending, pendingBytes);
@@ -110,15 +121,17 @@ export function startTap(bin: string, onMessage: (m: SysAudioMessage) => void, o
         const raw = line.slice(0, i); line = line.slice(i + 1);
         try {
           const ev = JSON.parse(raw);
+          spoke = true;
           if (ev?.event === 'started' && Number(ev.sampleRate) > 0) rate = Number(ev.sampleRate);
           if (ev?.event === 'error') errKind = toKind(ev.kind);
         } catch { /* dòng không phải JSON */ }
       }
     });
-    proc.on('error', () => { live.delete(proc); settle({ ok: false, kind: 'error' }); });
+    // 'error' trước khi có kết quả: không chạy được helper (ENOENT, EACCES)
+    proc.on('error', () => { live.delete(proc); settle({ ok: false, kind: 'unsupported' }); });
     proc.on('exit', () => {
       live.delete(proc);
-      if (!settled) { settle({ ok: false, kind: errKind || 'error' }); return; }
+      if (!settled) { settle({ ok: false, kind: errKind || (spoke ? 'error' : 'unsupported') }); return; }
       if (!stopping) onMessage({ ended: true });
     });
   });

@@ -24,8 +24,8 @@ import { ensureLiveMic, getMic, listMics, micErrKind, micPermState, needCheck, p
 import { micProblemModal, permExplainModal } from './errors';
 import { audioExt, dropAudio, pickMime } from './files';
 import { scheduleLine } from './live';
-import { bridge } from '../platform/bridge';
-import { startSysAudio, stopSysAudio, SYSAUDIO_PERM_GUIDE, sysAudioNode, type SysAudioSession } from './sysaudio';
+import { bridge, type SysAudioKind } from '../platform/bridge';
+import { startSysAudio, stopSysAudio, SYSAUDIO_PERM_GUIDE, sysAudioNode, tryDisplayMedia, type SysAudioSession } from './sysaudio';
 import { precheckModal } from './precheck';
 import { reviewModal } from './review';
 
@@ -94,11 +94,10 @@ export async function startCapture(n, micStream) {
   const desktop = isDesktop(); const sysApi = desktop ? bridge()?.sysAudio : undefined;
   if (c.source === 'mic-tab' && (sysApi || navigator.mediaDevices.getDisplayMedia)) {
     toast(desktop ? 'Cú Nốt thu thêm âm thanh của máy (Zoom, Meet…).' : 'Chọn tab cuộc họp và bật “Chia sẻ âm thanh của tab”.', 'info', 4500);
-    // Desktop: thử cunot-helper (Core Audio tap) trước. Chỉ quay về getDisplayMedia (loopback, electron/main.ts) khi không có helper
-    // hoặc máy dưới macOS 14.2; thiếu quyền hay helper lỗi thì getDisplayMedia cũng không thu được (electron#52738), chỉ ghi micro
-    let fail = '';
+    // Desktop: thử cunot-helper (Core Audio tap) trước. Không thu được thì quay về getDisplayMedia như bản 0.1, trừ khi thiếu quyền
+    let fail: SysAudioKind | '' = '';
     if (sysApi) { const r = await startSysAudio(sysApi); if ('kind' in r) fail = r.kind; else sys = r; }
-    const fallback = !sysApi || fail === 'missing' || fail === 'unsupported';
+    const fallback = !sysApi || (!!fail && tryDisplayMedia(fail));
     if (!sys && fallback && navigator.mediaDevices.getDisplayMedia) {
       try {
         disp = await navigator.mediaDevices.getDisplayMedia({ video: true, audio: true });
