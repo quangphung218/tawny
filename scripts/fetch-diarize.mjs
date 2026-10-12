@@ -63,7 +63,7 @@ if (import.meta.url === pathToFileURL(process.argv[1] || '').href) {
     try { await fetchModel(m); } catch (e) { fail(e.message, 'kiểm tra mạng rồi chạy lại node scripts/fetch-diarize.mjs.'); }
   }
   if (!existsSync(path.join(ROOT, 'node_modules', 'sherpa-onnx-node'))) {
-    console.warn('! Chưa cài sherpa-onnx-node: bản đóng gói sẽ không tách được người nói (công tắc Tách người nói báo lỗi). Cài: npm install sherpa-onnx-node');
+    console.warn('! Chưa cài sherpa-onnx-node: bản đóng gói sẽ không tách được người nói (công tắc Tách người nói báo lỗi). Chạy: npm install');
   }
   console.log(`\nModel tách người nói sẵn sàng ở ${rel(DIARIZE_DIR)}.`);
 }
