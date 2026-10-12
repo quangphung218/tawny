@@ -12,6 +12,9 @@ files:
   - dist-electron/**/*
   - package.json
 asar: true
+# sherpa-onnx-node (tách người nói, electron/diarize-worker.ts) nạp addon .node và thư viện .dylib, không đọc được từ trong asar
+asarUnpack:
+  - node_modules/sherpa-onnx-*/**
 # whisper-server, thư viện đi kèm và model do scripts/whisper-bundle.mjs chép vào (không commit), lấy từ
 # resources/whisper (fetch-whisper.sh) hoặc resources/whisper-dev (whisper:dev); nằm ở Contents/Resources/whisper
 extraResources:
@@ -24,6 +27,12 @@ extraResources:
   # nằm ở Contents/Resources/native/cunot-helper
   - from: resources/native
     to: native
+  # Model tách người nói (sherpa-onnx) do scripts/fetch-diarize.mjs tải và kiểm SHA-256 vào resources/diarize (không commit);
+  # nằm ở Contents/Resources/diarize, electron/diarize.ts đọc từ đó
+  - from: resources/diarize
+    to: diarize
+    filter:
+      - '*.onnx'
 
 mac:
   target:

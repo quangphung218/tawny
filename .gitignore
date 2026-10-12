@@ -15,3 +15,5 @@ resources/whisper-dev
 resources/whisper-bundle
 # cunot-helper đã build và ký (scripts/build-native.mjs)
 resources/native
+# model tách người nói (scripts/fetch-diarize.mjs)
+resources/diarize
