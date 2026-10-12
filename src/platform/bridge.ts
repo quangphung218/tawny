@@ -46,6 +46,11 @@ export type CalendarFetch = { ok: true; calendars: number; events: CalendarEvent
 export type MeetingWatchStatus = 'off' | 'watching' | 'unsupported' | 'error';
 export interface MeetingWatchEvent { status: MeetingWatchStatus; apps: string[] }
 
+/** Tách người nói trên máy (electron/diarize.ts). missing: app không có model hay sherpa-onnx; cancel: đã huỷ.
+    segments: [bắt đầu, kết thúc (giây), số thứ tự người nói từ 0]. */
+export type DiarizeKind = 'missing' | 'cancel' | 'timeout' | 'error';
+export type DiarizeResult = { ok: true; segments: [number, number, number][] } | { ok: false; kind: DiarizeKind };
+
 export interface CuNotBridge {
   platform: string;
   askMicrophone(): Promise<boolean>;
@@ -88,6 +93,11 @@ export interface CuNotBridge {
   meetingDetect?: {
     /** Bật/tắt theo dõi cho cửa sổ này. Trả trạng thái hiện tại; thay đổi sau đó (danh sách app, lỗi) tới qua onEvent */
     watch(on: boolean, onEvent?: (ev: MeetingWatchEvent) => void): Promise<MeetingWatchEvent>;
+  };
+  diarize?: {
+    /** Chạy sherpa-onnx trên WAV 16 kHz mono (seconds: độ dài, để tính quá giờ). `id` do renderer đặt, dùng để huỷ */
+    run(id: number, wav: Uint8Array, seconds: number): Promise<DiarizeResult>;
+    abort(id: number): void;
   };
 }
 

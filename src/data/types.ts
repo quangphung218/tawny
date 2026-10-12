@@ -46,6 +46,8 @@ export interface RecordingSettings {
   micId: string; source: string; quality: string; noise: boolean; echo: boolean; agc: boolean;
   precheck: boolean; countdown: boolean; silenceMin: number; maxMin: number;
   consentAsk: boolean; consentText: string; keepDays: number; diarize: boolean; vocab: string; lastOk?: any;
+  /** Tách người nói trên máy bằng sherpa-onnx sau khi ghi (transcript/diarize.ts), chỉ bản desktop; diarize là chọn người nói khi ghi */
+  diarizeLocal: boolean;
   [k: string]: any;
 }
 export interface PrivacySettings { localOnly: boolean; cloudSpeech: 'ask' | 'always' | 'never'; persistAsked: boolean }
