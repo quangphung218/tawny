@@ -1,8 +1,9 @@
 // cunot-helper (Swift, native/cunot-helper) cho bản đóng gói, npm run dist:mac gọi hai lần:
-//   node scripts/build-native.mjs              trước electron-builder: build bằng swiftc (arm64, macOS 14.2), ký ad-hoc
+//   node scripts/build-native.mjs              trước electron-builder: build bằng swiftc (arm64, macOS 13.0), ký ad-hoc
 //                                              ra resources/native/cunot-helper (không commit), chạy thử audio-tap --probe
-//   node scripts/build-native.mjs --check-app  sau electron-builder: kiểm CuNot.app có helper ở Contents/Resources/native
-//                                              và chạy được --probe (kind=permission vẫn đạt: quyền tính theo app chạy helper)
+//   node scripts/build-native.mjs --check-app  sau electron-builder: kiểm CuNot.app có helper ở Contents/Resources/native,
+//                                              in minos (otool -l, không được lớn hơn MIN_MACOS) và chạy được --probe
+//                                              (kind=permission vẫn đạt: quyền tính theo app chạy helper)
 // Thiếu swiftc hay Xcode Command Line Tools thì dừng (exit 1), in lệnh để có.
 // electron-builder.yml chép resources/native vào Contents/Resources/native.
 import { spawnSync } from 'node:child_process';
@@ -19,8 +20,10 @@ export const OUT_BIN = path.join(OUT_DIR, HELPER_NAME);
 /** Chỗ helper trong .app: process.resourcesPath (Contents/Resources) + native. */
 export const APP_HELPER = path.join('Contents', 'Resources', 'native', HELPER_NAME);
 export const ENTITLEMENTS = path.join(ROOT, 'build', 'entitlements.mac.plist');
-// Core Audio tap (AudioHardwareCreateProcessTap) có từ macOS 14.2
-export const TARGET = 'arm64-apple-macos14.2';
+// Đích thấp nhất mà Electron 44 chạy được (https://www.electronjs.org/docs/latest/breaking-changes, 44.0: bỏ macOS 12).
+// API mới hơn (Core Audio tap 14.2, EventKit full access và process object list 14) nằm sau #available trong mã Swift.
+export const MIN_MACOS = '13.0';
+export const TARGET = `arm64-apple-macos${MIN_MACOS}`;
 export const PROBE_KINDS = ['permission', 'unsupported', 'error'];
 export const CLT_FIX = 'xcode-select --install';
 
@@ -68,6 +71,23 @@ export function parseProbe(stdout) {
   return { result, problem: '' };
 }
 
+/** minos của Mach-O từ `otool -l`: LC_BUILD_VERSION (dòng minos) hoặc LC_VERSION_MIN_MACOSX (dòng version). Không có thì ''. */
+export function parseMinos(otoolOut) {
+  const m = String(otoolOut || '').match(/cmd LC_BUILD_VERSION[\s\S]*?\n\s*minos (\d+(?:\.\d+)*)/)
+    || String(otoolOut || '').match(/cmd LC_VERSION_MIN_MACOSX[\s\S]*?\n\s*version (\d+(?:\.\d+)*)/);
+  return m ? m[1] : '';
+}
+
+/** So hai số phiên bản dạng 13.0, 14.2.1: âm khi a < b, 0 khi bằng, dương khi a > b. */
+export function compareVersions(a, b) {
+  const pa = String(a).split('.').map(Number), pb = String(b).split('.').map(Number);
+  for (let i = 0; i < Math.max(pa.length, pb.length); i++) {
+    const d = (pa[i] || 0) - (pb[i] || 0);
+    if (d) return d;
+  }
+  return 0;
+}
+
 /** Kết quả probe có đạt không: ok, hoặc chỉ thiếu quyền (quyền tính cho app chạy helper, ở đây là Terminal/node). */
 export function probePasses(result) {
   return !!result && (result.ok === true || result.kind === 'permission');
@@ -90,20 +110,29 @@ function tool(cmd, args) {
   return r.stdout;
 }
 
-/** Kiểm một binary helper: chạy được, arm64, chữ ký hợp lệ, --probe đúng định dạng. Trả { problems, result }. */
+/** Kiểm một binary helper: chạy được, arm64, minos không lớn hơn MIN_MACOS, chữ ký hợp lệ, --probe đúng định dạng. Trả { problems, result, minos }. */
 export function checkHelper(bin, { run = spawn } = {}) {
-  if (!isExec(bin)) return { problems: [`thiếu ${bin} (hoặc không có quyền chạy)`], result: null };
+  if (!isExec(bin)) return { problems: [`thiếu ${bin} (hoặc không có quyền chạy)`], result: null, minos: '' };
   const problems = [];
+  const name = path.basename(bin);
   const archs = run('lipo', ['-archs', bin]);
-  if (archs.status !== 0 || !(archs.stdout || '').split(/\s+/).includes('arm64')) problems.push(`${path.basename(bin)} không có kiến trúc arm64 (lipo: ${(archs.stdout || archs.stderr || '').trim()})`);
+  if (archs.status !== 0 || !(archs.stdout || '').split(/\s+/).includes('arm64')) problems.push(`${name} không có kiến trúc arm64 (lipo: ${(archs.stdout || archs.stderr || '').trim()})`);
+  const otool = run('otool', ['-l', bin]);
+  const minos = otool.status === 0 ? parseMinos(otool.stdout) : '';
+  if (!minos) problems.push(`không đọc được minos của ${name} (otool -l: ${(otool.stderr || otool.error?.message || 'không có LC_BUILD_VERSION').trim()})`);
+  else if (compareVersions(minos, MIN_MACOS) > 0) problems.push(`${name} có minos ${minos}, lớn hơn đích ${MIN_MACOS} (${TARGET}): máy macOS ${MIN_MACOS} không chạy được`);
   const sig = run('codesign', ['--verify', '--strict', bin]);
-  if (sig.status !== 0) problems.push(`${path.basename(bin)} chưa ký hợp lệ: ${(sig.stderr || '').trim()}`);
+  if (sig.status !== 0) problems.push(`${name} chưa ký hợp lệ: ${(sig.stderr || '').trim()}`);
   const p = run(bin, ['audio-tap', '--probe'], { timeout: 15000 });
-  if (p.error || p.status !== 0) return { problems: [...problems, `${path.basename(bin)} audio-tap --probe thoát mã ${p.status ?? p.error?.message}: ${(p.stderr || '').trim()}`], result: null };
+  if (p.error || p.status !== 0) return { problems: [...problems, `${name} audio-tap --probe thoát mã ${p.status ?? p.error?.message}: ${(p.stderr || '').trim()}`], result: null, minos };
   const { result, problem } = parseProbe(p.stdout);
   if (problem) problems.push(problem);
   else if (!probePasses(result)) problems.push(`audio-tap --probe báo ${result.kind}: ${result.detail || ''}`);
-  return { problems, result };
+  return { problems, result, minos };
+}
+
+function printMinos(minos) {
+  console.log(`  minos: ${minos} (đích ${MIN_MACOS})`);
 }
 
 function printProbe(result) {
@@ -122,17 +151,19 @@ function build() {
   const [cmd, ...args] = ['xcrun', ...swiftcArgs(sources)];
   tool(cmd, args);
   tool('codesign', codesignArgs(OUT_BIN));
-  const { problems, result } = checkHelper(OUT_BIN);
+  const { problems, result, minos } = checkHelper(OUT_BIN);
   if (problems.length) fail(problems, ['sửa lỗi ở native/cunot-helper rồi chạy lại node scripts/build-native.mjs']);
+  printMinos(minos);
   printProbe(result);
   console.log('✓ cunot-helper sẵn sàng để đóng gói');
 }
 
 function checkApp(app) {
   if (!existsSync(app)) fail([`không có ${rel(app)}`], ['chạy npm run dist:mac']);
-  const { problems, result } = checkHelper(path.join(app, APP_HELPER));
+  const { problems, result, minos } = checkHelper(path.join(app, APP_HELPER));
   if (problems.length) fail(problems.map(p => `${path.basename(app)}: ${p}`), ['xoá release/ rồi chạy lại npm run dist:mac']);
   console.log(`✓ ${rel(app)} có cunot-helper ở ${APP_HELPER}`);
+  printMinos(minos);
   printProbe(result);
 }
 
