@@ -1,7 +1,7 @@
 // Đo tách người nói với model thật (resources/diarize, npm run diarize:fetch) trên máy dev:
 //   npx tsc -p electron && node scripts/diarize-measure.mjs [file.wav]
 // Có file WAV 16 kHz mono thì đo trên file đó; không có thì tạo audio giả 10 phút (2 giọng tổng hợp xen kẽ, có khoảng lặng).
-// Chạy đúng runJob của electron/diarize-worker.ts với cấu hình của electron/diarize.ts, in thời gian, số người và đỉnh RSS.
+// Chạy đúng startJob của electron/diarize-worker.ts (binary sherpa-onnx) với cấu hình của app, in thời gian, số người và đỉnh RSS.
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
@@ -9,7 +9,7 @@ import { pathToFileURL } from 'node:url';
 import { DIARIZE_DIR } from './fetch-diarize.mjs';
 
 const ROOT = path.resolve(import.meta.dirname, '..');
-const { runJob, DIARIZE_CONFIG, SEGMENTATION_FILE, EMBEDDING_FILE } = await import(pathToFileURL(path.join(ROOT, 'dist-electron', 'diarize-worker.js')).href);
+const { startJob, BINARY, DIARIZE_CONFIG, SEGMENTATION_FILE, EMBEDDING_FILE } = await import(pathToFileURL(path.join(ROOT, 'dist-electron', 'diarize-worker.js')).href);
 
 const RATE = 16000;
 /** Giọng giả: chuỗi hoạ âm quanh f0, rung nhẹ, bật tắt theo nhịp âm tiết ~4 Hz, thêm chút nhiễu */
@@ -39,12 +39,11 @@ function wavFile(pcm, file) {
 const dir = mkdtempSync(path.join(tmpdir(), 'cunot-diarize-measure-'));
 const wav = process.argv[2] || path.join(dir, 'gia-10-phut.wav');
 if (!process.argv[2]) wavFile(synth(10), wav);
-const rss0 = process.memoryUsage().rss;
 const t0 = Date.now();
-const r = runJob({ wav, segmentation: path.join(DIARIZE_DIR, SEGMENTATION_FILE), embedding: path.join(DIARIZE_DIR, EMBEDDING_FILE), ...DIARIZE_CONFIG });
+const r = await startJob({ wav, bin: path.join(DIARIZE_DIR, BINARY), segmentation: path.join(DIARIZE_DIR, SEGMENTATION_FILE), embedding: path.join(DIARIZE_DIR, EMBEDDING_FILE), ...DIARIZE_CONFIG }).done;
 rmSync(dir, { recursive: true, force: true });
 const mb = b => Math.round(b / 1048576);
 if (!r.ok) { console.error(`✗ ${r.kind}: ${r.message}`); process.exit(1); }
 console.log(`Audio: ${process.argv[2] ? wav : 'giả 10 phút'} (${Math.round(r.seconds)} s)`);
 console.log(`Thời gian: ${Math.round((Date.now() - t0) / 1000)} s, ${new Set(r.segments.map(s => s[2])).size} người, ${r.segments.length} khúc`);
-console.log(`RSS trước khi nạp model: ${mb(rss0)} MB, sau khi xong: ${mb(r.rss)} MB, đỉnh RSS: ${mb(r.maxRss)} MB`);
+console.log(`RSS của tiến trình tách lần đo cuối: ${mb(r.rss)} MB, đỉnh RSS: ${mb(r.maxRss)} MB`);
