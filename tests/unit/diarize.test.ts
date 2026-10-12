@@ -14,12 +14,20 @@ import { proc, procEnd } from '../../src/processing';
 import { renderSettings } from '../../src/screens/settings';
 import { OTHER_NAME, OTHER_SPEAKER } from '../../src/transcript/channels';
 import { assignSpeakers, diarizeNote, shouldDiarize } from '../../src/transcript/diarize';
+import { aiCfg } from '../../src/config/ai';
+import { whisperTranscribe } from '../../src/transcript/whisper';
 
 /* Tách người nói trên máy: src/transcript/diarize.ts (gán spk, huỷ, lỗi) với bridge giả; electron/diarize.ts và
    electron/diarize-worker.ts với tiến trình con và sherpa-onnx giả, không chạy model thật. */
 
 vi.mock('electron', () => ({ ipcMain: { handle: vi.fn(), on: vi.fn() }, utilityProcess: { fork: vi.fn() }, app: { isPackaged: false, getAppPath: () => '/khong-co', getPath: () => tmpdir() } }));
-const { runDiarize, abortDiarize, timeoutMs, DIARIZE_CONFIG } = await import('../../electron/diarize');
+// jsdom không có IndexedDB: kho file ghi âm trong bộ nhớ, cùng giao diện với AudioDB
+const db = vi.hoisted(() => new Map<string, Blob>());
+vi.mock('../../src/data/audio-db', () => ({
+  AudioDB: { put: async (id: string, b: Blob) => { db.set(id, b); }, get: async (id: string) => db.get(id), del: async (id: string) => { db.delete(id); } },
+}));
+const { ipcMain } = await import('electron');
+const { runDiarize, abortDiarize, setupDiarize, timeoutMs, DIARIZE_CONFIG } = await import('../../electron/diarize');
 const { runJob } = await import('../../electron/diarize-worker');
 
 const WAV = { wav: new Uint8Array([1, 2, 3]), seconds: 60 };
@@ -149,6 +157,75 @@ describe('diarizeNote', () => {
   });
 });
 
+describe('whisper.cpp rồi tách người nói, Chỉ giữ lời thoại (drop)', () => {
+  // File 4 giây, 16 kHz, 2 kênh: micro to ở 0–2 s, máy to ở 2–4 s
+  const RATE = 16000, LEN = 4 * RATE;
+  const mic = Float32Array.from({ length: LEN }, (_, i) => (i < 2 * RATE ? 0.5 : 0));
+  const sys = Float32Array.from({ length: LEN }, (_, i) => (i < 2 * RATE ? 0 : 0.25));
+  const SEGS = [{ start: 0, end: 2, text: 'Chào mọi người.' }, { start: 2, end: 3, text: 'Em là Lan.' }, { start: 3, end: 4, text: 'Em là Minh.' }];
+  let decodes = 0;
+
+  beforeEach(() => {
+    db.clear(); decodes = 0;
+    aiCfg().stt.provider = 'local-stt';
+    class AC {
+      constructor(public o?: { sampleRate?: number }) {}
+      decodeAudioData() { decodes++; return Promise.resolve({ sampleRate: RATE, numberOfChannels: 2, length: LEN, duration: 4, getChannelData: (c: number) => (c ? sys : mic) }); }
+      close() { return Promise.resolve(); }
+    }
+    vi.stubGlobal('AudioContext', AC);
+    vi.stubGlobal('fetch', vi.fn(async (url: string) => url.endsWith('/inference') ? new Response(JSON.stringify({ segments: SEGS, language: 'vi' }), { status: 200 }) : new Response('', { status: 404 })));
+  });
+
+  function recorded() {
+    const n: any = blankNote('Họp nhóm');
+    n.audio = { id: 'a-2', mime: 'audio/webm', size: 10, duration: 4, createdAt: 0, channels: 'mic+system' };
+    n.tsource = 'whisper-pending'; state.notes.unshift(n); db.set('a-2', new Blob(['x']));
+    return n;
+  }
+
+  it('tách chạy trên kênh máy lấy từ lần giải mã cho whisper, xong rồi mới xoá file', async () => {
+    const n = recorded();
+    let resolve!: (r: DiarizeResult) => void; result = new Promise(r => { resolve = r; });
+    const done = whisperTranscribe(n.id, { confirmed: true, bg: true, drop: true });
+    await vi.waitFor(() => expect(api.run).toHaveBeenCalled());
+    // Đang tách: file vẫn còn
+    expect(n.audio).toBeTruthy();
+    expect(db.has('a-2')).toBe(true);
+    const [, wav, seconds] = api.run.mock.calls[0];
+    expect(seconds).toBe(4);
+    const v = new DataView(wav.buffer, wav.byteOffset, wav.byteLength);
+    expect(wav.byteLength).toBe(44 + LEN * 2);
+    expect([v.getInt16(44, true), v.getInt16(44 + (3 * RATE) * 2, true)]).toEqual([0, Math.trunc(0.25 * 0x7fff)]);
+    expect(decodes).toBe(1);
+    resolve({ ok: true, segments: [[2, 3, 0], [3, 4, 1]] });
+    await done;
+    expect(n.transcript.map((l: TranscriptLine) => l[0])).toEqual(['me', 'spk2', 'spk3']);
+    expect(n.audio).toBeUndefined();
+    await vi.waitFor(() => expect(db.has('a-2')).toBe(false));
+    expect(JSON.parse(mem.get('hat-ghi-chu-proto-v1')!).notes.find((x: any) => x.id === n.id).audio).toBeUndefined();
+  });
+
+  it('tách lỗi: vẫn xoá file như đã chọn, giữ Tôi / Người bên kia và báo lý do', async () => {
+    const n = recorded();
+    result = Promise.resolve({ ok: false, kind: 'error' });
+    await whisperTranscribe(n.id, { confirmed: true, bg: true, drop: true });
+    expect(api.run).toHaveBeenCalled();
+    expect(n.transcript.map((l: TranscriptLine) => l[0])).toEqual(['me', OTHER_SPEAKER, OTHER_SPEAKER]);
+    expect(n.audio).toBeUndefined();
+    await vi.waitFor(() => expect(db.has('a-2')).toBe(false));
+    expect(toasts().join(' ')).toContain('Không tách được người nói.');
+  });
+
+  it('Tách người nói tắt: không lấy kênh máy, vẫn xoá file', async () => {
+    recCfg().diarizeLocal = false;
+    const n = recorded();
+    await whisperTranscribe(n.id, { confirmed: true, bg: true, drop: true });
+    expect(api.run).not.toHaveBeenCalled();
+    expect(n.audio).toBeUndefined();
+  });
+});
+
 describe('Cài đặt: Tách người nói', () => {
   it('bản desktop có công tắc tại chỗ, mặc định tắt', () => {
     delete (state.settings.recording as any).diarizeLocal;
@@ -198,6 +275,19 @@ describe('runDiarize (electron/diarize.ts)', () => {
     expect(await p).toEqual({ ok: false, kind: 'cancel' });
     expect(w.killed).toBe(true);
     expect(readdirSync(dir)).toEqual([]);
+  });
+
+  it('cu-not:diarize-abort chỉ nhận từ trang của app', async () => {
+    setupDiarize(url => url.startsWith('app://'));
+    const onAbort = vi.mocked(ipcMain.on).mock.calls.find(c => c[0] === 'cu-not:diarize-abort')![1] as (e: any, id: number) => void;
+    const w = new FakeWorker();
+    const p = runDiarize('7:9', WAV.wav, 60, { models: MODELS, fork: () => w, dir });
+    onAbort({ sender: { id: 7 }, senderFrame: { url: 'https://la.example/' } }, 9);
+    onAbort({ sender: { id: 7 }, senderFrame: null }, 9);
+    expect(w.killed).toBe(false);
+    onAbort({ sender: { id: 7 }, senderFrame: { url: 'app://cu-not/index.html' } }, 9);
+    expect(await p).toEqual({ ok: false, kind: 'cancel' });
+    expect(w.killed).toBe(true);
   });
 
   it('quá giờ theo độ dài audio', async () => {

@@ -1,6 +1,5 @@
 import { recCfg } from '../config/recording';
 import { toast } from '../core/toast';
-import { AudioDB } from '../data/audio-db';
 import { noteById } from '../data/query';
 import { save } from '../data/save';
 import type { Note, TranscriptLine } from '../data/types';
@@ -8,7 +7,6 @@ import { bridge, type DiarizeKind, type DiarizeResult } from '../platform/bridge
 import { procEnd, procSet, procStart } from '../processing';
 import { render } from '../router';
 import { OTHER_NAME, OTHER_SPEAKER } from './channels';
-import { wavBlob } from './whisper';
 
 /* ---------- Tách nhiều người bên kia (tuỳ chọn Tách người nói, chỉ bản desktop) ----------
    Chạy sau whisper.cpp và sau phần Tôi / Người bên kia theo kênh (transcript/channels.ts), không song song với whisper.
@@ -23,9 +21,13 @@ const FAIL: Record<Exclude<DiarizeKind, 'cancel'>, string> = {
   error: 'Không tách được người nói. Lời thoại vẫn chia Tôi và Người bên kia.',
 };
 
-/** Bật Tách người nói, file ghi cả micro và máy, app có bộ tách, và lời thoại có đoạn của người bên kia */
+/** Bật Tách người nói, file ghi cả micro và máy, và app có bộ tách (whisper.ts lấy sẵn kênh máy lúc giải mã) */
+export function canDiarize(n: Note) {
+  return !!recCfg().diarizeLocal && n.audio?.channels === 'mic+system' && !!bridge()?.diarize;
+}
+/** canDiarize và lời thoại có đoạn của người bên kia */
 export function shouldDiarize(n: Note) {
-  return !!recCfg().diarizeLocal && n.audio?.channels === 'mic+system' && !!bridge()?.diarize && n.transcript.some(l => l[0] === OTHER_SPEAKER);
+  return canDiarize(n) && n.transcript.some(l => l[0] === OTHER_SPEAKER);
 }
 
 /** Đoạn của người bên kia nhận người nói có tổng thời gian chồng lấn lớn nhất. Đoạn thứ i kéo dài tới đầu đoạn sau
@@ -45,27 +47,11 @@ export function assignSpeakers(lines: TranscriptLine[], segs: DiarizeSegment[], 
   });
 }
 
-/** WAV 16 kHz mono của kênh máy (kênh 1 của file 'mic+system', recording/capture.ts) và độ dài (giây) */
-export async function systemChannelWav(n: Note): Promise<{ wav: Uint8Array; seconds: number }> {
-  const blob = n.audio && await AudioDB.get(n.audio.id); if (!blob) throw new Error('missing');
-  const AC = window.AudioContext || (window as any).webkitAudioContext; const rate = 16000;
-  let ctx; try { ctx = new AC({ sampleRate: rate }); } catch (e) { ctx = new AC(); }
-  let audio; try { audio = await ctx.decodeAudioData(await blob.arrayBuffer()); } finally { ctx.close().catch(() => {}); }
-  if (audio.numberOfChannels < 2) throw new Error('mono');
-  let data: Float32Array<ArrayBuffer> = audio.getChannelData(1);
-  if (audio.sampleRate !== rate) {
-    const one = new AudioBuffer({ length: data.length, numberOfChannels: 1, sampleRate: audio.sampleRate }); one.copyToChannel(data, 0);
-    const off = new OfflineAudioContext(1, Math.max(1, Math.ceil(audio.duration * rate)), rate);
-    const src = off.createBufferSource(); src.buffer = one; src.connect(off.destination); src.start();
-    data = (await off.startRendering()).getChannelData(0);
-  }
-  const d = data;
-  return { wav: new Uint8Array(await wavBlob(d.length, rate, i => d[i]).arrayBuffer()), seconds: d.length / rate };
-}
-
 let lastId = 0;
-/** Chạy tách người nói cho ghi chú, hiện bước 'Đang tách người nói' trên thanh xử lý (Huỷ được). Trả true khi đã chia lại lời thoại. */
-export async function diarizeNote(noteId: string, load: (n: Note) => Promise<{ wav: Uint8Array; seconds: number }> = systemChannelWav): Promise<boolean> {
+/** Chạy tách người nói cho ghi chú, hiện bước 'Đang tách người nói' trên thanh xử lý (Huỷ được). Trả true khi đã chia lại lời thoại.
+    load trả WAV 16 kHz mono của kênh máy (kênh 1 của file 'mic+system', recording/capture.ts) và độ dài (giây);
+    whisper.ts lấy từ bản đã giải mã cho whisper.cpp (toWav16k), không giải mã file lần hai. */
+export async function diarizeNote(noteId: string, load: (n: Note) => Promise<{ wav: Uint8Array; seconds: number }>): Promise<boolean> {
   const n = noteById(noteId); const api = bridge()?.diarize;
   if (!n || !api || !shouldDiarize(n)) return false;
   const id = ++lastId; const ctrl = new AbortController();
