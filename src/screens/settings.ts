@@ -62,6 +62,7 @@ export function renderSettings() {
         <section class="card settings-section" id="s-transcript"><h2>${icon('notes')}Lời thoại</h2>
           ${row('Ngôn ngữ cuộc họp', 'Ngôn ngữ chính khi họp', `<label class="sr-only" for="lang-select">Ngôn ngữ</label><select class="input select-inline" id="lang-select" data-action="setting-select" data-key="language"><option value="vi" ${s.language === 'vi' ? 'selected' : ''}>Tiếng Việt</option><option value="en" ${s.language === 'en' ? 'selected' : ''}>English</option><option value="auto" ${s.language === 'auto' ? 'selected' : ''}>Tự nhận diện</option></select>`)}
           ${row('Model nhận dạng', esc(sttLabel()), `<a class="btn btn-sm" href="#/ai">${icon('sparkles', 'icon icon-sm')}Model AI</a>`)}
+          ${isDesktop() ? `<div class="settings-row">${sw('recording.diarizeLocal', 'Tách người nói', 'Chạy trên máy sau khi ghi, tốn thêm vài phút với cuộc họp dài', rc.diarizeLocal)}</div>` : ''}
         </section>
         <section class="card settings-section" id="s-privacy"><h2>${icon('lock-open')}Quyền riêng tư</h2>
           <div class="settings-row">${sw('privacy.localOnly', 'Chỉ trên máy', 'Khoá model gửi dữ liệu ra ngoài', privCfg().localOnly)}</div>
