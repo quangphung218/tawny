@@ -5,7 +5,7 @@ import { WEB_WHISPER_ENDPOINT } from './platform';
 
 /* ---------- Ghi âm ---------- */
 export const DEFAULT_CONSENT = 'Mình xin phép ghi âm cuộc họp này để ghi chú cho chính xác. File chỉ lưu trên máy mình. Ai không đồng ý cứ báo nhé.';
-export function defaultRecCfg(): RecordingSettings { return { micId: 'default', source: 'mic', quality: 'standard', noise: true, echo: true, agc: true, precheck: true, countdown: true, silenceMin: 10, maxMin: 180, consentAsk: true, consentText: DEFAULT_CONSENT, keepDays: 0, diarize: true, vocab: '' }; }
+export function defaultRecCfg(): RecordingSettings { return { micId: 'default', source: 'mic', quality: 'standard', noise: true, echo: true, agc: true, precheck: true, countdown: true, silenceMin: 10, maxMin: 180, consentAsk: true, consentText: DEFAULT_CONSENT, keepDays: 0, diarize: true, diarizeLocal: false, vocab: '' }; }
 
 /* ---------- Model AI ----------
    Không viết sẵn model nào: danh sách model chỉ có sau khi kết nối thật (pstatus[id].models, xem ai/providers.ts). */
