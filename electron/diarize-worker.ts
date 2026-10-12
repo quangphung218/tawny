@@ -1,4 +1,5 @@
 import { execFile, spawn as cpSpawn } from 'node:child_process';
+import { existsSync } from 'node:fs';
 import path from 'node:path';
 
 /* Tách người nói bằng binary C++ của sherpa-onnx (sherpa-onnx-offline-speaker-diarization), chạy thành tiến trình con như
@@ -14,7 +15,8 @@ export const BINARY = path.join('bin', 'sherpa-onnx-offline-speaker-diarization'
 export const DIARIZE_CONFIG = { threshold: 0.5, minOn: 0.3, minOff: 0.5, threads: 2 };
 
 export interface DiarizeJob { wav: string; bin: string; segmentation: string; embedding: string; threshold: number; minOn: number; minOff: number; threads: number }
-/** segments: [bắt đầu, kết thúc (giây), số thứ tự người nói]; rss, maxRss: byte, đo trên tiến trình tách (ps, mỗi nửa giây) */
+/** segments: [bắt đầu, kết thúc (giây), số thứ tự người nói]; rss, maxRss: byte, đo trên tiến trình tách (ps, mỗi nửa giây);
+    maxRss lấy số lớn hơn giữa ps và rusage lúc thoát (macOS) */
 export type DiarizeReply =
   | { ok: true; segments: [number, number, number][]; rss: number; maxRss: number; seconds: number }
   | { ok: false; kind: 'missing' | 'error'; message: string };
@@ -67,13 +69,37 @@ export interface StartOpts {
   every?: number;
 }
 
+/** RSS của tiến trình pid cộng các tiến trình con trực tiếp (binary chạy dưới /usr/bin/time) */
 const psRss = (pid: number) => new Promise<number>(resolve => {
-  execFile('ps', ['-o', 'rss=', '-p', String(pid)], (err, out) => resolve(err ? 0 : (Number(String(out).trim()) || 0) * 1024));
+  execFile('ps', ['-A', '-o', 'pid=,ppid=,rss='], (err, out) => {
+    if (err) { resolve(0); return; }
+    let kb = 0;
+    for (const l of String(out).split('\n')) { const [p, pp, r] = l.trim().split(/\s+/).map(Number); if (p === pid || pp === pid) kb += r || 0; }
+    resolve(kb * 1024);
+  });
 });
 const tail = (s: string) => s.trim().split('\n').slice(-3).join(' | ');
 
+/* Audio ngắn xong trước lần lấy mẫu ps đầu tiên nên đỉnh RSS ra 0. Node không đọc được rusage của tiến trình con, nên trên
+   macOS chạy binary dưới `/usr/bin/time -l`: lúc thoát nó in rusage ra stderr, ru_maxrss tính bằng byte. time không chuyển
+   SIGTERM cho binary, nên tiến trình chạy thành nhóm riêng (detached) và kill() gửi tín hiệu cho cả nhóm. */
+const TIME = '/usr/bin/time';
+const TIMED = process.platform === 'darwin' && existsSync(TIME);
+function nativeSpawn(bin: string, args: string[]): NativeProc {
+  if (!TIMED) return cpSpawn(bin, args, { stdio: ['ignore', 'pipe', 'pipe'] });
+  const c = cpSpawn(TIME, ['-l', bin, ...args], { stdio: ['ignore', 'pipe', 'pipe'], detached: true });
+  return Object.assign(c, { kill: (signal: NodeJS.Signals = 'SIGTERM') => { try { process.kill(-c.pid!, signal); return true; } catch { return c.kill(signal); } } });
+}
+/** Tách phần rusage mà `time -l` in cuối stderr (từ dòng "… real … user … sys"); maxRss: byte, 0 nếu không có */
+export function splitRusage(stderr: string) {
+  const at = stderr.search(/^\s*[\d.]+ real\s+[\d.]+ user\s+[\d.]+ sys\s*$/m);
+  if (at < 0) return { stderr, maxRss: 0 };
+  const m = stderr.slice(at).match(/^\s*(\d+)\s+maximum resident set size/m);
+  return { stderr: stderr.slice(0, at), maxRss: m ? Number(m[1]) : 0 };
+}
+
 /** Chạy binary trên một file WAV. done luôn resolve (không reject); kill() kết thúc tiến trình, done thành lỗi. */
-export function startJob(job: DiarizeJob, { spawn = (bin, args) => cpSpawn(bin, args, { stdio: ['ignore', 'pipe', 'pipe'] }), rssOf = psRss, every = 500 }: StartOpts = {}) {
+export function startJob(job: DiarizeJob, { spawn = nativeSpawn, rssOf = psRss, every = 500 }: StartOpts = {}) {
   let child: NativeProc | null = null;
   let stdout = '', stderr = '', rss = 0, maxRss = 0, timer: NodeJS.Timeout | undefined;
   const done = new Promise<DiarizeReply>(resolve => {
@@ -86,8 +112,9 @@ export function startJob(job: DiarizeJob, { spawn = (bin, args) => cpSpawn(bin, 
     child.stderr?.on('data', d => { stderr += d; });
     child.on('error', e => end({ ok: false, kind: e.code === 'ENOENT' || e.code === 'EACCES' ? 'missing' : 'error', message: e.message }));
     child.on('close', (code, signal) => {
-      if (code !== 0) { end({ ok: false, kind: 'error', message: `thoát ${signal || `mã ${code}`}${tail(stderr) ? `: ${tail(stderr)}` : ''}` }); return; }
-      end({ ok: true, segments: parseSegments(stdout), rss, maxRss, seconds: parseDuration(stderr) });
+      const u = splitRusage(stderr);
+      if (code !== 0) { end({ ok: false, kind: 'error', message: `thoát ${signal || `mã ${code}`}${tail(u.stderr) ? `: ${tail(u.stderr)}` : ''}` }); return; }
+      end({ ok: true, segments: parseSegments(stdout), rss, maxRss: Math.max(maxRss, u.maxRss), seconds: parseDuration(u.stderr) });
     });
   });
   return { done, kill: () => { try { child?.kill(); } catch { /* đã thoát */ } } };
