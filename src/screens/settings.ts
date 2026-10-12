@@ -13,10 +13,12 @@ import { toast } from '../core/toast';
 import { save } from '../data/save';
 import { keysInKeychain } from '../platform/secrets';
 import { DETECT_APPS, detectDismissed, meet, syncMeetingWatch } from '../detect';
-import type { MeetingWatchStatus } from '../platform/bridge';
+import { bridge, type CuNotBridge, type MeetingWatchStatus } from '../platform/bridge';
+import { render, route } from '../router';
 import { openModal } from '../overlays/modal';
 import { QUALITY } from '../recording/capture';
 import { browserGuide, getMic, listMics, micErrKind, micOptions, micPermState, perm, permBadge } from '../recording/devices';
+import { SYSAUDIO_PERM_GUIDE } from '../recording/sysaudio';
 import { packState, PACK_TEXT } from '../transcript/pack';
 
 /* =====================================================================
@@ -95,7 +97,7 @@ export function renderSettings() {
           <p class="small muted perm-env"><strong>Đang chạy:</strong> ${runEnv()[0]}. ${runEnv()[1]}</p>
           ${row('Micro', 'Để ghi âm cuộc họp', `<span class="od-row" style="--od-gap:8px"><span id="perm-status" data-keep>${permBadge(perm.state)}</span><button class="btn btn-sm btn-primary" id="perm-ask" data-action="perm-ask" hidden data-keep>${icon('mic', 'icon icon-sm')}Cho phép</button><button class="btn btn-icon btn-sm btn-ghost" data-action="perm-refresh" aria-label="Kiểm tra lại quyền">${icon('refresh', 'icon icon-sm')}</button></span>`)}
           <div class="perm-help" id="perm-help" hidden data-keep>${icon('info', 'icon icon-sm')}<span class="small"><strong>Cách mở lại quyền.</strong> <span data-guide></span></span></div>
-          ${isDesktop() ? row('Âm thanh của máy', 'Thu tiếng từ app họp', `<span id="cap-tab" data-keep></span>`) : row('Chia sẻ tab và âm thanh', 'Thu tiếng từ Meet, Zoom bản web', `<span id="cap-tab" data-keep></span>`)}
+          ${isDesktop() ? sysAudioRowHtml(row) : row('Chia sẻ tab và âm thanh', 'Thu tiếng từ Meet, Zoom bản web', `<span id="cap-tab" data-keep></span>`)}
           ${row('Giữ màn hình sáng', 'Không tắt màn hình khi họp lâu', `<span id="cap-wake" data-keep></span>`)}
           ${row('Giữ dữ liệu lâu dài', 'Không tự xoá file khi máy đầy', `<span class="od-row" style="--od-gap:8px"><span id="cap-persist" data-keep></span><button class="btn btn-sm" id="persist-ask" data-action="persist-ask" hidden data-keep>Bật</button></span>`)}
           <p class="small muted privacy-note">${icon('info', 'icon icon-sm')}<span>${isDesktop() ? 'macOS hỏi quyền micro một lần. Đổi lại ở Cài đặt hệ thống › Quyền riêng tư và bảo mật.' : 'Khi đóng gói thành app desktop, macOS và Windows sẽ hỏi thêm quyền micro của hệ điều hành một lần.'}</span></p>
@@ -149,6 +151,38 @@ function macCalendarHtml(sw, on: boolean) {
     ${st === 'denied' ? `<div class="perm-help">${icon('info', 'icon icon-sm')}<span class="small"><strong>Cách mở lại quyền.</strong> Mở Cài đặt hệ thống › Quyền riêng tư và bảo mật › Lịch, bật Cú Nốt rồi quay lại app.</span></div>` : ''}`;
 }
 
+/* Âm thanh của máy qua cunot-helper: sysAudio.probe() khi vẽ Cài đặt, nhớ kết quả SYSPROBE_TTL_MS rồi vẽ lại (morph).
+   Probe ok gộp cả "đã cho phép" lẫn "chưa hỏi" (native/cunot-helper/AudioTap.swift), nên chỉ nói thu khi chọn nguồn này. */
+const SYSPROBE_TTL_MS = 30_000;
+type SysAudioProbe = Awaited<ReturnType<NonNullable<CuNotBridge['sysAudio']>['probe']>>;
+export const sysProbe: { res: SysAudioProbe | null; at: number; pending: boolean } = { res: null, at: 0, pending: false };
+function probeSysAudio() {
+  const api = bridge()?.sysAudio;
+  if (!api || sysProbe.pending || (sysProbe.res && Date.now() - sysProbe.at < SYSPROBE_TTL_MS)) return;
+  sysProbe.pending = true;
+  api.probe().catch((): SysAudioProbe => ({ ok: false, kind: 'error' })).then(res => {
+    Object.assign(sysProbe, { res, at: Date.now(), pending: false });
+    if (route().name === 'settings') render();
+  });
+}
+const sysBadge = (c: string, ic: string, t: string) => `<span class="badge ${c}">${icon(ic, 'icon icon-sm')}${t}</span>`;
+const probeKind = (res: SysAudioProbe | null) => (res && 'kind' in res ? res.kind : '');
+export function sysAudioBadge(res: SysAudioProbe | null) {
+  if (!res) return permBadge('unknown');
+  if (res.ok) return sysBadge('badge-done', 'check', 'Thu khi chọn nguồn này');
+  if (probeKind(res) === 'permission') return permBadge('denied');
+  if (probeKind(res) === 'unsupported') return sysBadge('badge-later', 'info', 'Cần macOS 14.2 trở lên, dùng cách thu cũ');
+  return permBadge('unsupported');
+}
+function sysAudioRowHtml(row) {
+  // Không có helper: badge theo getDisplayMedia như trước (fillPermPanel)
+  if (!bridge()?.sysAudio || probeKind(sysProbe.res) === 'missing') return row('Âm thanh của máy', 'Thu tiếng từ app họp', `<span id="cap-tab" data-keep></span>`);
+  probeSysAudio();
+  const res = sysProbe.res;
+  return row('Âm thanh của máy', 'Thu tiếng từ app họp', `<span id="cap-tab" data-probe>${sysAudioBadge(res)}</span>`)
+    + (probeKind(res) === 'permission' ? `<div class="perm-help" id="cap-tab-help">${icon('info', 'icon icon-sm')}<span class="small"><strong>Cách mở lại quyền.</strong> ${SYSAUDIO_PERM_GUIDE}</span></div>` : '');
+}
+
 const SHORTCUTS = [['Tạo ghi chú mới', ['N']], ['Tìm nhanh và bảng lệnh', ['Ctrl', 'K']], ['Bắt đầu / dừng ghi âm', ['R']], ['Đánh dấu khoảnh khắc khi ghi', ['M']], ['Tóm tắt cuộc họp', ['Ctrl', 'Enter']], ['Mở hỏi đáp', ['C']], ['Nhảy giữa ô ghi chú và Lời thoại', ['Ctrl', 'J']], ['Hoàn tác lần xoá gần nhất', ['Ctrl', 'Z']], ['Về trang chủ', ['G', 'H']], ['Danh sách ghi chú', ['G', 'N']], ['Việc cần làm', ['G', 'T']], ['Ghi âm', ['G', 'R']], ['Model AI', ['G', 'A']], ['Xem phím tắt', ['?']], ['Đóng hộp thoại', ['Esc']]];
 function shortcutsHtml() { return `<ul class="shortcut-table">${SHORTCUTS.map(([l, keys]) => `<li><span>${l}</span><span class="keys">${(keys as string[]).map(k => `<span class="kbd">${k === 'Ctrl' ? MOD_LABEL : k}</span>`).join('')}</span></li>`).join('')}</ul>`; }
 export function shortcutsModal() { openModal({ title: 'Phím tắt', body: shortcutsHtml(), foot: `<button class="btn btn-primary" data-action="close-modal">Đóng</button>` }); }
@@ -196,7 +230,7 @@ function runEnv() {
 export async function fillPermPanel() {
   const set = (id, html) => { const el = $('#' + id); if (el) setHtml(el, html); };
   const b = (c, t) => `<span class="badge ${c}">${t}</span>`;
-  set('cap-tab', navigator.mediaDevices && navigator.mediaDevices.getDisplayMedia ? (isDesktop() ? b('badge-done', 'Thu khi chọn nguồn này') : b('badge-soon', 'Hỏi mỗi lần ghi')) : b('badge-raw', 'Không hỗ trợ'));
+  if (!$('#cap-tab[data-probe]')) set('cap-tab', navigator.mediaDevices && navigator.mediaDevices.getDisplayMedia ? (isDesktop() ? b('badge-done', 'Thu khi chọn nguồn này') : b('badge-soon', 'Hỏi mỗi lần ghi')) : b('badge-raw', 'Không hỗ trợ'));
   set('cap-wake', 'wakeLock' in navigator ? b('badge-done', 'Tự bật khi ghi') : b('badge-raw', 'Không hỗ trợ'));
   let persisted = false; try { persisted = !!(navigator.storage && navigator.storage.persisted && await navigator.storage.persisted()); } catch (e) { /* bỏ qua */ }
   set('cap-persist', persisted ? b('badge-done', 'Đã bật') : b('badge-soon', 'Chưa bật'));
