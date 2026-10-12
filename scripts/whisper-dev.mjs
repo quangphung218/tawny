@@ -9,7 +9,7 @@ import { chmodSync, copyFileSync, createReadStream, existsSync, mkdirSync, renam
 import { createServer } from 'node:net';
 import { cpus } from 'node:os';
 import path from 'node:path';
-import { BUNDLE_BIN, DEFAULT_DEV_MODEL, DEV_DIR, MODEL_SHA256, ROOT, STATE_FILE, metalInfo, whisperTag } from './whisper-dev-env.mjs';
+import { BUNDLE_BIN, DEFAULT_DEV_MODEL, DEV_DIR, MODEL_SHA256, ROOT, STATE_FILE, VAD_MODEL, VAD_SHA256, VAD_URL, metalInfo, whisperTag } from './whisper-dev-env.mjs';
 
 // Lần đầu nạp model, Metal biên dịch shader nên có thể mất vài chục giây
 const PROBE_MS = 120_000;
@@ -55,6 +55,27 @@ async function prepareModel() {
   if (got !== expected) { rmSync(part, { force: true }); fail(`${name} tải về sai SHA-256 (${got}).`, 'chạy lại; nếu vẫn sai, kiểm tra WHISPER_MODEL_SHA256.'); }
   renameSync(part, file);
   console.log(`✓ Model ${name} đã tải, SHA-256 khớp`);
+  return file;
+}
+
+/* ---------- 1b) Model VAD (Silero, khoảng 900 KB) cho --vad: tải nếu thiếu, luôn kiểm SHA-256 ---------- */
+async function prepareVad() {
+  const dir = path.join(DEV_DIR, 'vad');
+  const file = path.join(dir, VAD_MODEL);
+  mkdirSync(dir, { recursive: true });
+  if (existsSync(file)) {
+    if (await sha256(file) === VAD_SHA256) { console.log(`✓ Model VAD ${VAD_MODEL} đã có, SHA-256 khớp`); return file; }
+    console.log(`! ${rel(file)} sai SHA-256, tải lại`);
+    rmSync(file);
+  }
+  console.log(`… Tải ${VAD_MODEL} từ ${VAD_URL}`);
+  const part = file + '.part';
+  const r = spawnSync('curl', ['-fL', '--retry', '3', '--progress-bar', '-o', part, VAD_URL], { stdio: 'inherit' });
+  if (r.status !== 0) { rmSync(part, { force: true }); fail(`Không tải được ${VAD_MODEL}.`, 'kiểm tra mạng rồi chạy lại.'); }
+  const got = await sha256(part);
+  if (got !== VAD_SHA256) { rmSync(part, { force: true }); fail(`${VAD_MODEL} tải về sai SHA-256 (${got}).`, 'chạy lại.'); }
+  renameSync(part, file);
+  console.log(`✓ Model VAD ${VAD_MODEL} đã tải, SHA-256 khớp`);
   return file;
 }
 
@@ -138,8 +159,9 @@ async function prepareBinary(model) {
 /* ---------- Chạy ---------- */
 if (process.platform !== 'darwin') fail('npm run whisper:dev chỉ dành cho macOS (Metal).', 'trên máy khác dùng bash scripts/fetch-whisper.sh, rồi npm run electron:dev.');
 const model = await prepareModel();
+const vad = await prepareVad();
 const found = await prepareBinary(model);
-const state = { bin: found.bin, source: found.source, model, backend: 'Metal', device: found.metal.device, checkedAt: new Date().toISOString() };
+const state = { bin: found.bin, source: found.source, model, vad, backend: 'Metal', device: found.metal.device, checkedAt: new Date().toISOString() };
 writeFileSync(STATE_FILE, JSON.stringify(state, null, 2) + '\n');
 console.log(`✓ whisper-server: ${found.bin} (${found.source})`);
 console.log(`✓ Backend: Metal${state.device ? ` (${state.device})` : ''}`);

@@ -4,6 +4,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import { APP_PREFERRED_MODEL, APP_WHISPER, appModelPick, checkWhisperDir, fetchCmd, findSources, parseOtoolL, parseRpaths, resolveDep } from '../../scripts/whisper-bundle.mjs';
+import { VAD_MODEL } from '../../scripts/whisper-dev-env.mjs';
 
 /* npm run dist:mac: thiếu whisper-server hay model thì dừng và in lệnh; đủ thì .app có whisper ở đường dẫn app đọc. */
 const ROOT = path.resolve(import.meta.dirname, '../..');
@@ -13,35 +14,40 @@ let tmp = '';
 afterEach(() => { if (tmp) rmSync(tmp, { recursive: true, force: true }); tmp = ''; });
 const mk = () => (tmp = mkdtempSync(path.join(tmpdir(), 'cu-not-bundle-')));
 function put(file: string, body = 'x', exec = false) { mkdirSync(path.dirname(file), { recursive: true }); writeFileSync(file, body); if (exec) chmodSync(file, 0o755); }
-/** Thư mục whisper giống Contents/Resources/whisper: bin/whisper-server và models/<model>. */
+/** Thư mục whisper giống Contents/Resources/whisper: bin/whisper-server, models/<model> và vad/<model VAD>. */
 function whisperDir(models = [MODEL], libs: string[] = []) {
   const dir = path.join(mk(), 'whisper');
   put(path.join(dir, 'bin', 'whisper-server'), 'bin', true);
   libs.forEach(l => put(path.join(dir, 'bin', l)));
   models.forEach(m => put(path.join(dir, 'models', m)));
+  put(path.join(dir, 'vad', VAD_MODEL));
   return dir;
 }
 const SYS = ['/System/Library/Frameworks/Metal.framework/Versions/A/Metal', '/usr/lib/libc++.1.dylib', '/usr/lib/libSystem.B.dylib'];
 
 describe('whisper-bundle: tìm nguồn trước khi đóng gói', () => {
-  it('thiếu cả binary lẫn model: báo từng thứ kèm lệnh để có', () => {
+  it('thiếu cả binary, model lẫn model VAD: báo từng thứ kèm lệnh để có', () => {
     const r = findSources({ root: mk(), model: MODEL });
-    expect(r.bin).toBe(''); expect(r.model).toBe('');
-    expect(r.missing).toHaveLength(2);
+    expect(r.bin).toBe(''); expect(r.model).toBe(''); expect(r.vad).toBe('');
+    expect(r.missing).toHaveLength(3);
     expect(r.missing[0].what).toContain('whisper-server');
     expect(r.missing[0].fix).toBe(`WHISPER_MODEL=${MODEL} bash scripts/fetch-whisper.sh`);
     expect(r.missing[1].what).toContain(`model ${MODEL}`);
     expect(r.missing[1].fix).toContain('npm run whisper:dev');
+    expect(r.missing[2].what).toContain(`model VAD ${VAD_MODEL}`);
+    expect(r.missing[2].fix).toBe(`WHISPER_MODEL=${MODEL} bash scripts/fetch-whisper.sh`);
   });
 
-  it('chỉ có kết quả whisper:dev: lấy binary và model ở resources/whisper-dev', () => {
+  it('chỉ có kết quả whisper:dev: lấy binary, model và model VAD ở resources/whisper-dev', () => {
     const root = mk();
     put(path.join(root, 'resources/whisper-dev/bin/whisper-server'), 'b', true);
     put(path.join(root, 'resources/whisper-dev/models', MODEL));
+    put(path.join(root, 'resources/whisper-dev/vad', VAD_MODEL));
     const r = findSources({ root, model: MODEL });
     expect(r.missing).toEqual([]);
     expect(r.bin).toBe(path.join(root, 'resources/whisper-dev/bin/whisper-server'));
     expect(r.model).toBe(path.join(root, 'resources/whisper-dev/models', MODEL));
+    expect(r.vad).toBe(path.join(root, 'resources/whisper-dev/vad', VAD_MODEL));
   });
 
   it('ưu tiên resources/whisper (fetch-whisper.sh); binary không có quyền chạy hay model rỗng thì coi như thiếu', () => {
@@ -101,6 +107,13 @@ describe('whisper-bundle: kiểm thư mục whisper như app đọc', () => {
     expect(p).toEqual([expect.stringContaining(path.join(dir, 'bin', 'whisper-server')), expect.stringContaining(`thiếu model ggml-*.bin trong ${path.join(dir, 'models')}`)]);
   });
 
+  it('thiếu model VAD: báo đúng đường dẫn; model VAD không nằm trong models/ nên app không lấy nhầm làm model whisper', () => {
+    const dir = whisperDir();
+    rmSync(path.join(dir, 'vad', VAD_MODEL));
+    expect(checkWhisperDir(dir, { model: MODEL, depsOf: () => SYS })).toEqual([`thiếu model VAD ${path.join(dir, 'vad', VAD_MODEL)}`]);
+    expect(appModelPick(path.join(dir, 'models'))).toBe(MODEL);
+  });
+
   it('có thêm model app ưu tiên (large-v3-turbo): báo app sẽ không dùng model đã chọn', () => {
     const dir = whisperDir([MODEL, APP_PREFERRED_MODEL]);
     expect(appModelPick(path.join(dir, 'models'))).toBe(APP_PREFERRED_MODEL);
@@ -112,6 +125,9 @@ describe('whisper-bundle: kiểm thư mục whisper như app đọc', () => {
     expect(main).toContain(`export const DEFAULT_MODEL = '${APP_PREFERRED_MODEL}';`);
     expect(main).toContain("path.join(process.resourcesPath, 'whisper')");
     expect(main).toContain("path.join(root, 'bin', BIN_NAME)");
+    expect(main).toContain(`export const VAD_MODEL = '${VAD_MODEL}';`);
+    expect(main).toContain("path.join(root, 'vad', VAD_MODEL)");
+    expect(read('scripts/fetch-whisper.sh')).toContain(`VAD_MODEL="${VAD_MODEL}"`);
     expect(APP_WHISPER).toBe(path.join('Contents', 'Resources', 'whisper'));
     const builder = read('electron-builder.yml');
     expect(builder).toMatch(/- from: resources\/whisper-bundle\n {4}to: whisper\n/);

@@ -24,6 +24,13 @@ export const MODEL_SHA256 = {
   'ggml-large-v3-turbo.bin': '1fc70f774d38eb169993ac391eea357ef47c88757ef72ee5943879b7e8e2bc69',
 };
 
+/* Model VAD (Silero) cho whisper-server --vad: bỏ đoạn im lặng trước khi whisper nghe, tránh lời thoại bịa.
+   Nằm ở <thư mục whisper>/vad/, không ở models/: app lấy file ggml-*.bin đầu tiên trong models/ làm model whisper.
+   SHA-256 (LFS) của file trên huggingface.co/ggml-org/whisper-vad. Tên file trùng VAD_MODEL ở electron/whisper.ts. */
+export const VAD_MODEL = 'ggml-silero-v5.1.2.bin';
+export const VAD_SHA256 = '29940d98d42b91fbd05ce489f3ecf7c72f0a42f027e4875919a28fb4c04ea2cf';
+export const VAD_URL = `https://huggingface.co/ggml-org/whisper-vad/resolve/main/${VAD_MODEL}`;
+
 /** Tag whisper.cpp lấy từ scripts/fetch-whisper.sh để bản dev và bản đóng gói build cùng một phiên bản. */
 export function whisperTag(env = process.env) {
   if (env.WHISPER_TAG) return env.WHISPER_TAG;
@@ -59,8 +66,10 @@ export function devWhisperEnv(env = process.env, { state = readDevWhisper(), bun
   }
   if (state) {
     const backend = state.backend + (state.device ? ` (${state.device})` : '');
+    // Kết quả whisper:dev cũ chưa có model VAD thì app chạy server không có --vad
+    const vad = typeof state.vad === 'string' && existsSync(state.vad) ? { CU_NOT_WHISPER_VAD: state.vad } : {};
     return {
-      env: { CU_NOT_WHISPER_BIN: state.bin, CU_NOT_WHISPER_MODEL: env.CU_NOT_WHISPER_MODEL || state.model },
+      env: { CU_NOT_WHISPER_BIN: state.bin, CU_NOT_WHISPER_MODEL: env.CU_NOT_WHISPER_MODEL || state.model, ...vad },
       line: `whisper.cpp: ${state.bin} · model ${path.basename(env.CU_NOT_WHISPER_MODEL || state.model)} · ${backend} (npm run whisper:dev)`,
     };
   }

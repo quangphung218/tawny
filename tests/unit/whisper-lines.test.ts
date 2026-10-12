@@ -43,7 +43,42 @@ describe('whisperLines: ghép chữ bị tách giữa hai đoạn của whisper.
   });
 
   it('bỏ đoạn rỗng; không có segments thì dùng text', () => {
+    expect(whisperLines({ segments: [], text: ' Chỉ có text. ' })).toEqual([['me', 'Chỉ có text.', 0]]);
     expect(whisperLines({ segments: [seg(0, ' Một.'), { start: 1, text: ' ', words: [] }, seg(2, ' Hai.')] }).map(l => l[1])).toEqual(['Một.', 'Hai.']);
     expect(whisperLines({ text: ' Chỉ có text. ' })).toEqual([['me', 'Chỉ có text.', 0]]);
+  });
+});
+
+describe('whisperLines: bỏ lời thoại bịa trên đoạn im lặng', () => {
+  /** Đoạn whisper bịa trên file gần như im lặng: lặp câu, chỉ khác chữ số */
+  const HALLU = [0, 6, 10, 16, 24, 30].map((t, i) => seg(t, ` Chị Nan người báo cáo trước thứ ${[7, 7, 7, 7, 8, 9][i]}.`));
+
+  it('đoạn lặp lại liên tiếp (kể cả khác chữ số, dấu câu, hoa thường) chỉ giữ đoạn đầu', () => {
+    expect(whisperLines({ segments: HALLU })).toEqual([['me', 'Chị Nan người báo cáo trước thứ 7.', 0]]);
+    const data = { segments: [seg(0, ' Mình chốt kế hoạch quý bốn.'), seg(3, ' mình CHỐT kế hoạch quý bốn!'), seg(6, ' Còn ngân sách thì sao?')] };
+    expect(whisperLines(data)).toEqual([['me', 'Mình chốt kế hoạch quý bốn.', 0], ['me', 'Còn ngân sách thì sao?', 6]]);
+  });
+
+  it('câu lặp nhưng không liền nhau, hoặc câu ngắn ("Vâng.") lặp lại thì giữ', () => {
+    const data = { segments: [seg(0, ' Mình chốt kế hoạch quý bốn.'), seg(3, ' Vâng.'), seg(4, ' Vâng.'), seg(5, ' Mình chốt kế hoạch quý bốn.')] };
+    expect(whisperLines(data).map(l => l[1])).toEqual(['Mình chốt kế hoạch quý bốn.', 'Vâng.', 'Vâng.', 'Mình chốt kế hoạch quý bốn.']);
+  });
+
+  it('phần chữ nối tiếp của đoạn lặp đã bỏ cũng bỏ, không ghép vào dòng trước', () => {
+    const data = { segments: [HALLU[0], seg(6, ' Chị Nan người báo cáo trước thứ'), { start: 8, text: '8.', words: [{ word: '8' }, { word: '.' }] }, seg(10, ' Hết.')] };
+    expect(whisperLines(data)).toEqual([['me', 'Chị Nan người báo cáo trước thứ 7.', 0], ['me', 'Hết.', 10]]);
+  });
+
+  it('whisper báo đoạn im lặng (no_speech_prob > 0,6 và avg_logprob < -1): bỏ; tin cậy cao hay thiếu số thì giữ', () => {
+    const silent = { ...seg(0, ' Cảm ơn các bạn đã theo dõi.'), no_speech_prob: 0.9, avg_logprob: -1.4 };
+    const sure = { ...seg(3, ' Xin chào.'), no_speech_prob: 0.9, avg_logprob: -0.2 };
+    const speech = { ...seg(5, ' Hôm nay họp.'), no_speech_prob: 0.05, avg_logprob: -1.5 };
+    expect(whisperLines({ segments: [silent, sure, speech, seg(7, ' Hết.')] }).map(l => l[1])).toEqual(['Xin chào.', 'Hôm nay họp.', 'Hết.']);
+  });
+
+  it('file im lặng: mọi đoạn bị bỏ thì ra 0 đoạn, không lấy lại chữ bịa ở text', () => {
+    const silent = HALLU.map(s => ({ ...s, no_speech_prob: 0.8, avg_logprob: -1.2 }));
+    expect(whisperLines({ segments: silent, text: silent.map(s => s.text).join('') })).toEqual([]);
+    expect(whisperLines({ segments: [], text: '' })).toEqual([]);
   });
 });
