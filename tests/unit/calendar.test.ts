@@ -46,8 +46,8 @@ describe('upsertEvents', () => {
     const notes: Note[] = [];
     const list = [ev('a', `${TODAY}T14:00`, `${TODAY}T14:30`, { title: 'Phỏng vấn', attendees: ['Lan Anh'] }), ev('b', `${TOMORROW}T09:00`, `${TOMORROW}T09:15`)];
     expect(upsertEvents(notes, list, DAYS)).toBe(true);
-    expect(notes.map(n => n.id).sort()).toEqual([calNoteId('a', TODAY), calNoteId('b', TOMORROW)].sort());
-    const a = notes.find(n => n.id === calNoteId('a', TODAY))!;
+    expect(notes.map(n => n.id).sort()).toEqual([calNoteId('a', TODAY, '14:00'), calNoteId('b', TOMORROW, '09:00')].sort());
+    const a = notes.find(n => n.id === calNoteId('a', TODAY, '14:00'))!;
     expect(a).toMatchObject({ title: 'Phỏng vấn', date: TODAY, start: '14:00', end: '14:30', calendar: true, attendees: ['me', 'Lan Anh'], raw: '', transcript: [] });
     expect(a.id).toMatch(/^cal-[0-9a-z]+$/);
     expect(upsertEvents(notes, list, DAYS)).toBe(false);
@@ -55,7 +55,37 @@ describe('upsertEvents', () => {
   });
 
   it('sự kiện lặp lại (cùng id) ở hai ngày thành hai ghi chú khác nhau', () => {
-    expect(calNoteId('x', TODAY)).not.toBe(calNoteId('x', TOMORROW));
+    expect(calNoteId('x', TODAY, '09:00')).not.toBe(calNoteId('x', TOMORROW, '09:00'));
+  });
+
+  it('sự kiện lặp hai lần trong một ngày ra hai ghi chú, đồng bộ lại không đổi qua đổi lại', () => {
+    const notes: Note[] = [];
+    const list = [ev('x', `${TODAY}T09:00`, `${TODAY}T09:15`), ev('x', `${TODAY}T15:00`, `${TODAY}T15:15`)];
+    expect(upsertEvents(notes, list, DAYS)).toBe(true);
+    expect(notes.map(n => [n.id, n.start]).sort()).toEqual([[calNoteId('x', TODAY, '09:00'), '09:00'], [calNoteId('x', TODAY, '15:00'), '15:00']].sort());
+    const before = JSON.stringify(notes);
+    for (let i = 0; i < 3; i++) expect(upsertEvents(notes, [...list].reverse(), DAYS)).toBe(false);
+    expect(JSON.stringify(notes)).toBe(before);
+  });
+
+  it('ghi chú tạo theo id cũ (chưa có giờ bắt đầu) được dùng lại, không tạo thêm', () => {
+    const notes: Note[] = [];
+    upsertEvents(notes, [ev('x', `${TODAY}T09:00`, `${TODAY}T09:15`)], DAYS);
+    // Id bản trước: FNV-1a của 'x|2026-10-02', như calNoteId lúc chưa có giờ bắt đầu
+    const fnv = (s: string) => { let h = 0x811c9dc5; for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 0x01000193); } return 'cal-' + (h >>> 0).toString(36); };
+    const oldId = fnv(`x|${TODAY}`);
+    notes[0].id = oldId; notes[0].raw = 'Ghi chú cũ';
+    const list = [ev('x', `${TODAY}T09:00`, `${TODAY}T09:15`), ev('x', `${TODAY}T15:00`, `${TODAY}T15:15`)];
+    expect(upsertEvents(notes, list, DAYS)).toBe(true);
+    expect(notes.map(n => [n.id, n.start]).sort()).toEqual([[oldId, '09:00'], [calNoteId('x', TODAY, '15:00'), '15:00']].sort());
+    expect(upsertEvents(notes, list, DAYS)).toBe(false);
+    expect(notes).toHaveLength(2);
+    // Ghi chú cũ chưa có nội dung: đổi giờ thì nhận id mới, vẫn là ghi chú đó
+    notes.find(n => n.id === oldId)!.raw = '';
+    const moved = [ev('x', `${TODAY}T10:00`, `${TODAY}T10:15`), list[1]];
+    expect(upsertEvents(notes, moved, DAYS)).toBe(true);
+    expect(notes.map(n => [n.id, n.start]).sort()).toEqual([[calNoteId('x', TODAY, '10:00'), '10:00'], [calNoteId('x', TODAY, '15:00'), '15:00']].sort());
+    expect(upsertEvents(notes, moved, DAYS)).toBe(false);
   });
 
   it('bỏ sự kiện cả ngày và sự kiện bắt đầu ngoài hôm nay, ngày mai', () => {
@@ -84,10 +114,10 @@ describe('upsertEvents', () => {
   it('sự kiện bị huỷ: xoá ghi chú trống, giữ ghi chú có nội dung và ghi chú không đến từ lịch thật', () => {
     const notes: Note[] = [];
     upsertEvents(notes, [ev('a', `${TODAY}T14:00`, `${TODAY}T14:30`), ev('b', `${TODAY}T16:00`, `${TODAY}T16:30`)], DAYS);
-    notes.find(n => n.id === calNoteId('b', TODAY))!.transcript = [['me', 'Xin chào', 0]];
+    notes.find(n => n.id === calNoteId('b', TODAY, '16:00'))!.transcript = [['me', 'Xin chào', 0]];
     notes.push({ ...notes[0], id: 'n-mau', calendar: true });
     expect(upsertEvents(notes, [], DAYS)).toBe(true);
-    expect(notes.map(n => n.id).sort()).toEqual([calNoteId('b', TODAY), 'n-mau'].sort());
+    expect(notes.map(n => n.id).sort()).toEqual([calNoteId('b', TODAY, '16:00'), 'n-mau'].sort());
   });
 
   it('không đụng ghi chú đang ghi', () => {
@@ -108,7 +138,7 @@ describe('syncCalendar', () => {
     expect(new Date(to)).toEqual(new Date('2026-10-04T00:00'));
     expect(cal).toEqual({ state: 'ok', calendars: 3 });
     expect(calNotes().map(n => n.title)).toEqual(['Họp a']);
-    expect(JSON.parse(mem.get('hat-ghi-chu-proto-v1')!).notes.some((n: Note) => n.id === calNoteId('a', TODAY))).toBe(true);
+    expect(JSON.parse(mem.get('hat-ghi-chu-proto-v1')!).notes.some((n: Note) => n.id === calNoteId('a', TODAY, '14:00'))).toBe(true);
     expect(renderSettings()).toContain('Đã kết nối · 3 lịch');
   });
 
@@ -152,7 +182,7 @@ describe('syncCalendar', () => {
     fetched = { ok: true, calendars: 1, events: [ev('a', `${TODAY}T13:55`, `${TODAY}T14:30`, { title: 'Họp thật' })] };
     await syncCalendar();
     detectCheck();
-    expect(det.card).toEqual({ kind: 'cal', noteId: calNoteId('a', TODAY) });
+    expect(det.card).toEqual({ kind: 'cal', noteId: calNoteId('a', TODAY, '13:55') });
   });
 });
 
