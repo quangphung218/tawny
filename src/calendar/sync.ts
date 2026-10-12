@@ -19,7 +19,7 @@ export const cal: { state: CalState; calendars: number } = { state: 'off', calen
 
 export const macCalendarOn = () => !!(bridge()?.calendar && state.settings.calendars?.macos);
 
-/** FNV-1a 32 bit, base36: id ghi chú cố định cho một sự kiện trong một ngày */
+/** FNV-1a 32 bit, base36: id ghi chú cố định cho một lần diễn ra của sự kiện */
 function hash(s: string) {
   let h = 0x811c9dc5;
   for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 0x01000193); }
@@ -27,7 +27,10 @@ function hash(s: string) {
 }
 const isoDay = (d: Date) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
 const hm = (d: Date) => pad(d.getHours()) + ':' + pad(d.getMinutes());
-export const calNoteId = (eventId: string, date: string) => 'cal-' + hash(eventId + '|' + date);
+/** Theo id sự kiện, ngày và giờ bắt đầu (HH:MM): sự kiện lặp hai lần trong một ngày ra hai ghi chú */
+export const calNoteId = (eventId: string, date: string, start: string) => 'cal-' + hash(eventId + '|' + date + '|' + start);
+// Id của bản trước, chưa có giờ bắt đầu; ghi chú đã tạo theo id này vẫn được tìm thấy
+const oldCalNoteId = (eventId: string, date: string) => 'cal-' + hash(eventId + '|' + date);
 
 /** Người dùng đã viết, ghi, tóm tắt hay sắp xếp ghi chú này */
 export function hasContent(n: Note) {
@@ -37,29 +40,42 @@ export function hasContent(n: Note) {
 /**
  * Đưa sự kiện vào ghi chú. `days`: các ngày (YYYY-MM-DD) đã lấy đủ sự kiện. Bỏ sự kiện cả ngày và sự kiện bắt đầu ngoài `days`.
  * Ghi chú có rồi: chỉ cập nhật title/start/end, và chỉ khi chưa có nội dung. Sự kiện không còn: xoá ghi chú chưa có nội dung.
- * Trả true khi có thay đổi.
+ * Không thấy ghi chú theo id thì tìm ghi chú cũ của sự kiện: id chưa có giờ bắt đầu, hoặc id theo giờ đang lưu ở ghi chú
+ * (sự kiện đã đổi giờ). Ghi chú cũ chưa có nội dung được cập nhật thì nhận id mới. Trả true khi có thay đổi.
  */
 export function upsertEvents(notes: Note[], events: CalendarEvent[], days: string[], keep: (id: string) => boolean = () => false): boolean {
   let changed = false;
   const seen = new Set<string>();
+  const items: { ev: CalendarEvent; id: string; date: string; fields: Pick<Note, 'title' | 'start' | 'end'> }[] = [];
   for (const ev of events) {
     if (ev.allDay) continue;
     const start = new Date(ev.start), end = new Date(ev.end);
     if (Number.isNaN(start.getTime()) || Number.isNaN(end.getTime())) continue;
     const date = isoDay(start);
     if (!days.includes(date)) continue;
-    const id = calNoteId(ev.id, date);
-    seen.add(id);
     const fields = { title: ev.title.trim() || 'Cuộc họp không tên', start: hm(start), end: hm(end) };
-    const n = notes.find(x => x.id === id);
-    if (!n) {
-      const tpl = templateOf(state.settings.defaultTemplate);
-      notes.unshift({ id, ...fields, date, calendar: true, attendees: ['me', ...new Set(ev.attendees)], folder: '', tags: [], template: tpl ? tpl.id : 'general', duration: 0, raw: '', transcript: [], enhanced: null });
-      changed = true;
-    } else if (!hasContent(n) && !keep(id) && (n.title !== fields.title || n.start !== fields.start || n.end !== fields.end)) {
-      Object.assign(n, fields);
-      changed = true;
-    }
+    items.push({ ev, id: calNoteId(ev.id, date, fields.start), date, fields });
+  }
+  const update = (n: Note, it: (typeof items)[number]) => {
+    if (hasContent(n) || keep(n.id) || (n.title === it.fields.title && n.start === it.fields.start && n.end === it.fields.end)) return;
+    Object.assign(n, it.fields, { id: it.id });
+    changed = true;
+  };
+  // Ghi chú đúng id trước, để một lần lặp không lấy ghi chú của lần lặp khác
+  const rest = items.filter(it => {
+    const n = notes.find(x => x.id === it.id);
+    if (!n) return true;
+    seen.add(n.id); update(n, it); return false;
+  });
+  for (const it of rest) {
+    if (seen.has(it.id)) continue;
+    const old = notes.filter(x => x.calendar && x.date === it.date && !seen.has(x.id) && (x.id === oldCalNoteId(it.ev.id, it.date) || x.id === calNoteId(it.ev.id, it.date, x.start)));
+    const n = old.find(x => x.start === it.fields.start) || old[0];
+    if (n) { update(n, it); seen.add(n.id); continue; }
+    const tpl = templateOf(state.settings.defaultTemplate);
+    notes.unshift({ id: it.id, ...it.fields, date: it.date, calendar: true, attendees: ['me', ...new Set(it.ev.attendees)], folder: '', tags: [], template: tpl ? tpl.id : 'general', duration: 0, raw: '', transcript: [], enhanced: null });
+    seen.add(it.id);
+    changed = true;
   }
   for (let i = notes.length - 1; i >= 0; i--) {
     const n = notes[i];

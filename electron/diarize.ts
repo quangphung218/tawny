@@ -85,5 +85,5 @@ export function setupDiarize(isAppUrl: (url: string) => boolean) {
     if (!(wav instanceof Uint8Array) || !wav.length) return { ok: false, kind: 'error' };
     return runDiarize(`${e.sender.id}:${id}`, wav, Number(seconds) || 0);
   });
-  ipcMain.on('cu-not:diarize-abort', (e, id: number) => { abortDiarize(`${e.sender.id}:${id}`); });
+  ipcMain.on('cu-not:diarize-abort', (e, id: number) => { if (isAppUrl(e.senderFrame?.url || '')) abortDiarize(`${e.sender.id}:${id}`); });
 }
