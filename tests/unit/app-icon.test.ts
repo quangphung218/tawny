@@ -1,4 +1,7 @@
-import { existsSync, readFileSync } from 'node:fs';
+import { spawnSync } from 'node:child_process';
+import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 
 // Icon app: nguồn SVG trong assets/icon, npm run icons:build sinh build/icon.icns, build/icon.png và favicon trong public/.
@@ -53,4 +56,13 @@ describe('icon app', () => {
       expect(script).toContain(`'${file}'`);
     }
   });
+
+  it('máy chưa tải Chromium cho Playwright: in một dòng tiếng Việt kèm lệnh cài, thoát mã khác 0, không stack trace', () => {
+    const empty = mkdtempSync(path.join(tmpdir(), 'cu-not-pw-'));
+    try {
+      const r = spawnSync(process.execPath, ['scripts/build-icons.mjs'], { encoding: 'utf8', env: { ...process.env, PLAYWRIGHT_BROWSERS_PATH: empty } });
+      expect(r.status).not.toBe(0);
+      expect(r.stderr.trim()).toBe('✗ Chưa sinh được icon: thiếu Chromium cho Playwright. Cách sửa: `npx playwright install chromium` rồi chạy lại.');
+    } finally { rmSync(empty, { recursive: true, force: true }); }
+  }, 30_000);
 });

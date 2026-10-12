@@ -25,7 +25,15 @@ const main = load(SOURCE);
 const small = load(SMALL_SOURCE);
 const pick = size => (size <= SMALL_MAX ? small : main);
 
-const browser = await chromium.launch();
+let browser;
+try {
+  browser = await chromium.launch();
+} catch (e) {
+  // Máy chưa tải trình duyệt cho bản Playwright hiện tại: báo một dòng thay vì stack trace
+  if (!/Executable doesn't exist/.test(e.message)) throw e;
+  console.error('\n✗ Chưa sinh được icon: thiếu Chromium cho Playwright. Cách sửa: `npx playwright install chromium` rồi chạy lại.');
+  process.exit(1);
+}
 const page = await browser.newPage({ deviceScaleFactor: 1 });
 async function render(source, size) {
   const src = `data:image/svg+xml;base64,${Buffer.from(source).toString('base64')}`;

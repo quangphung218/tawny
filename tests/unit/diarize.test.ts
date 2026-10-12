@@ -1,5 +1,5 @@
 import { freezeTime, mem, mountApp, toasts } from './helpers/env';
-import { chmodSync, existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { EventEmitter } from 'node:events';
@@ -29,7 +29,7 @@ vi.mock('../../src/data/audio-db', () => ({
 }));
 const { ipcMain } = await import('electron');
 const { runDiarize, abortDiarize, setupDiarize, timeoutMs, findDiarizer, BINARY, DIARIZE_CONFIG, EMBEDDING_FILE, SEGMENTATION_FILE } = await import('../../electron/diarize');
-const { diarizeArgs, parseDuration, parseSegments, startJob } = await import('../../electron/diarize-worker');
+const { diarizeArgs, parseDuration, parseSegments, splitRusage, startJob } = await import('../../electron/diarize-worker');
 
 const WAV = { wav: new Uint8Array([1, 2, 3]), seconds: 60 };
 let result: Promise<DiarizeResult>;
@@ -364,6 +364,55 @@ describe('binary sherpa-onnx-offline-speaker-diarization (electron/diarize-worke
     const r = await run.done;
     expect(r).toEqual({ ok: true, segments: [[0.5, 3, 1]], rss: 200 * 1048576, maxRss: 300 * 1048576, seconds: 2 });
   });
+
+  // Phần `/usr/bin/time -l` của macOS in ra stderr khi binary thoát (ru_maxrss tính bằng byte)
+  const RUSAGE = '        0.42 real         0.61 user         0.08 sys\n           123731968  maximum resident set size\n                   0  average shared memory size\n               12345  page reclaims\n           118000000  peak memory footprint\n';
+
+  it('audio ngắn xong trước lần lấy mẫu ps: đỉnh RSS lấy từ rusage lúc thoát, Duration và lỗi không lẫn phần rusage', async () => {
+    expect(splitRusage(`Duration : 1.000 s\n${RUSAGE}`)).toEqual({ stderr: 'Duration : 1.000 s\n', maxRss: 123731968 });
+    expect(splitRusage('Duration : 1.000 s\n')).toEqual({ stderr: 'Duration : 1.000 s\n', maxRss: 0 });
+
+    const p = new FakeProc();
+    const run = startJob(job, { spawn: () => p as any, rssOf: async () => 0, every: 500 });
+    p.stdout.emit('data', '0.0 -- 1.000 speaker_00\n');
+    p.stderr.emit('data', `Duration : 1.000 s\n${RUSAGE}`);
+    p.emit('close', 0, null);
+    expect(await run.done).toEqual({ ok: true, segments: [[0, 1, 0]], rss: 0, maxRss: 123731968, seconds: 1 });
+
+    // ps đo được số lớn hơn rusage thì giữ số của ps
+    const p2 = new FakeProc();
+    const run2 = startJob(job, { spawn: () => p2 as any, rssOf: async () => 200 * 1048576, every: 500 });
+    await Promise.resolve();
+    p2.stderr.emit('data', RUSAGE);
+    p2.emit('close', 0, null);
+    expect(await run2.done).toMatchObject({ maxRss: 200 * 1048576 });
+
+    const p3 = new FakeProc();
+    const run3 = startJob(job, { spawn: () => p3 as any, rssOf: async () => 0 });
+    p3.stderr.emit('data', `Error: sample rate 8000 != 16000\n${RUSAGE}`);
+    p3.emit('close', 1, null);
+    expect(await run3.done).toEqual({ ok: false, kind: 'error', message: 'thoát mã 1: Error: sample rate 8000 != 16000' });
+  });
+
+  // Tiến trình thật: script shell đóng vai binary, chạy qua spawn mặc định (macOS: dưới /usr/bin/time -l)
+  it.runIf(process.platform === 'darwin')('tiến trình thật xong ngay: đỉnh RSS > 0 từ rusage; kill() kết thúc cả binary chạy dưới time', async () => {
+    const dir = mkdtempSync(path.join(tmpdir(), 'cu-not-fake-diarize-'));
+    try {
+      const quick = path.join(dir, 'quick'); writeFileSync(quick, '#!/bin/sh\necho "0.000 -- 1.000 speaker_00"\necho "Duration : 1.000 s" >&2\n'); chmodSync(quick, 0o755);
+      const r = await startJob({ ...job, bin: quick }).done;
+      expect(r).toMatchObject({ ok: true, segments: [[0, 1, 0]], seconds: 1 });
+      expect((r as any).maxRss).toBeGreaterThan(0);
+
+      const slow = path.join(dir, 'slow'); writeFileSync(slow, `#!/bin/sh\necho $$ > "${dir}/pid"\nsleep 30\n`); chmodSync(slow, 0o755);
+      const run = startJob({ ...job, bin: slow });
+      await vi.waitFor(() => expect(existsSync(path.join(dir, 'pid'))).toBe(true), { timeout: 10_000 });
+      const pid = Number(readFileSync(path.join(dir, 'pid'), 'utf8'));
+      run.kill();
+      expect(await run.done).toMatchObject({ ok: false, kind: 'error' });
+      // time đã chết nên binary thành con của launchd; chờ nó được thu dọn
+      await vi.waitFor(() => expect(() => process.kill(pid, 0)).toThrow(), { timeout: 10_000 });
+    } finally { rmSync(dir, { recursive: true, force: true }); }
+  }, 30_000);
 
   it('thoát mã khác 0 thì error kèm dòng cuối stderr; không chạy được binary thì missing; kill() kết thúc tiến trình', async () => {
     const rssOf = async () => 0;

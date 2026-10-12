@@ -321,7 +321,7 @@ Tách người nói (`src/transcript/diarize.ts`, `electron/diarize.ts`, `electr
 - Quá giờ sau 120 giây cộng nửa độ dài audio. Huỷ, quá giờ, lỗi hay chỉ nghe thấy một người thì giữ Tôi / Người bên kia.
 - Tiến trình chính chạy binary C++ của sherpa-onnx, không dùng addon `sherpa-onnx-node`: Electron chặn external buffer mà addon tạo ("External buffers are not allowed").
 - Binary và model ở `resources/diarize` (`npm run diarize:fetch`), trong `.app` là `Contents/Resources/diarize`. `CU_NOT_DIARIZE_DIR` trỏ tới thư mục khác có cùng cấu trúc. Thiếu binary hay model thì báo "Bản Cú Nốt này chưa có bộ tách người nói. Lời thoại vẫn chia Tôi và Người bên kia.".
-- Mỗi lần chạy ghi một dòng vào `<userData>/logs/diarize.log`: độ dài audio, thời gian, số người, RSS (lần đo cuối) và đỉnh RSS của tiến trình tách, đo bằng `ps` mỗi nửa giây.
+- Mỗi lần chạy ghi một dòng vào `<userData>/logs/diarize.log`: độ dài audio, thời gian, số người, RSS (lần đo cuối, `ps` mỗi nửa giây) và đỉnh RSS của tiến trình tách. Đỉnh RSS là số lớn hơn giữa `ps` và rusage lúc tiến trình thoát (trên macOS binary chạy dưới `/usr/bin/time -l`), nên audio ngắn vẫn có số.
 
 Đo bộ nhớ trên máy dev với model thật:
 
