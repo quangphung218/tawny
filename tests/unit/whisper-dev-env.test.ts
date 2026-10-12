@@ -2,7 +2,7 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
-import { DEFAULT_DEV_MODEL, MODEL_SHA256, devWhisperEnv, metalInfo, readDevWhisper, whisperTag } from '../../scripts/whisper-dev-env.mjs';
+import { DEFAULT_DEV_MODEL, MODEL_SHA256, VAD_MODEL, VAD_SHA256, devWhisperEnv, metalInfo, readDevWhisper, whisperTag } from '../../scripts/whisper-dev-env.mjs';
 
 /* npm run whisper:dev → electron:dev: chọn whisper-server/model cho Electron chạy từ mã nguồn, không đổi cách bản đóng gói tìm whisper. */
 const ROOT = path.resolve(import.meta.dirname, '../..');
@@ -25,6 +25,16 @@ describe('whisper.cpp cho electron:dev', () => {
     const r = devWhisperEnv({}, { state: readDevWhisper(file), bundleBin: '/khong-co' });
     expect(r.env).toEqual({ CU_NOT_WHISPER_BIN: bin, CU_NOT_WHISPER_MODEL: model });
     expect(r.line).toBe(`whisper.cpp: ${bin} · model ggml-small-q5_1.bin · Metal (Apple M2) (npm run whisper:dev)`);
+  });
+
+  it('kết quả whisper:dev có model VAD: đặt thêm CU_NOT_WHISPER_VAD; file VAD đã bị xoá thì bỏ biến này', () => {
+    const { bin, model } = devState();
+    const vad = path.join(tmp, VAD_MODEL); writeFileSync(vad, '');
+    const state = { bin, model, vad, backend: 'Metal', device: '' };
+    expect(devWhisperEnv({}, { state }).env).toEqual({ CU_NOT_WHISPER_BIN: bin, CU_NOT_WHISPER_MODEL: model, CU_NOT_WHISPER_VAD: vad });
+    rmSync(vad);
+    expect(devWhisperEnv({}, { state }).env).toEqual({ CU_NOT_WHISPER_BIN: bin, CU_NOT_WHISPER_MODEL: model });
+    expect(VAD_SHA256).toMatch(/^[0-9a-f]{64}$/);
   });
 
   it('biến môi trường tự đặt thắng kết quả whisper:dev, off thì tắt', () => {

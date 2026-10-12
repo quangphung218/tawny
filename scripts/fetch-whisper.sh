@@ -2,7 +2,8 @@
 # Build whisper-server từ whisper.cpp và tải model cho bản desktop (docs/desktop.md).
 #   bash scripts/fetch-whisper.sh
 #   WHISPER_MODEL=ggml-small-q5_1.bin bash scripts/fetch-whisper.sh
-# Kết quả (không commit, xem .gitignore): resources/whisper/bin/whisper-server, resources/whisper/models/<model>.
+# Kết quả (không commit, xem .gitignore): resources/whisper/bin/whisper-server, resources/whisper/models/<model>,
+# resources/whisper/vad/<model VAD>.
 # electron-builder.yml đưa resources/whisper vào Contents/Resources/whisper của app.
 set -euo pipefail
 
@@ -42,4 +43,16 @@ else
   curl -fL --retry 3 -o "$MODEL_FILE.part" "$MODEL_URL"
   mv "$MODEL_FILE.part" "$MODEL_FILE"
   echo "Model → $MODEL_FILE"
+fi
+
+# 4) Model VAD (Silero) cho whisper-server --vad, ở vad/ chứ không ở models/ (VAD_MODEL trong scripts/whisper-dev-env.mjs)
+VAD_MODEL="ggml-silero-v5.1.2.bin"
+VAD_FILE="$OUT/vad/$VAD_MODEL"
+mkdir -p "$OUT/vad"
+if [ -s "$VAD_FILE" ]; then
+  echo "Đã có model VAD $VAD_MODEL"
+else
+  curl -fL --retry 3 -o "$VAD_FILE.part" "https://huggingface.co/ggml-org/whisper-vad/resolve/main/$VAD_MODEL"
+  mv "$VAD_FILE.part" "$VAD_FILE"
+  echo "Model VAD → $VAD_FILE"
 fi
