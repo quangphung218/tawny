@@ -83,6 +83,21 @@ test('(2) Sao chép để dán Slack: chép cả text/html lẫn text/plain dạ
   expect(clip.html).toContain('<li>API xuất file Markdown đã xong, chờ review PR</li>');
 });
 
+test('(2b) clipboard bị chặn hẳn: Sao chép để dán Slack báo lỗi, không báo đã sao chép', async ({ page }) => {
+  await page.addInitScript(() => {
+    const deny = () => Promise.reject(new DOMException('Write permission denied.', 'NotAllowedError'));
+    Object.defineProperty(navigator.clipboard, 'write', { value: deny, configurable: true });
+    Object.defineProperty(navigator.clipboard, 'writeText', { value: deny, configurable: true });
+    document.execCommand = () => false;
+  });
+  await openApp(page);
+  await openExport(page, DONE_ID);
+  await item(page, 'Sao chép để dán Slack').click();
+  await expect(toastWith(page, 'Trình duyệt chặn sao chép. Hãy chọn chữ và sao chép tay.')).toBeVisible();
+  await expect(toastWith(page, 'Đã sao chép, dán vào Slack là xong.')).toHaveCount(0);
+  await expect(menu(page)).toHaveCount(0);
+});
+
 test('(3) Sao chép Markdown: bản tóm tắt có việc cần làm dạng ô tích, không kèm lời thoại', async ({ page }) => {
   await openApp(page);
   await openExport(page, DONE_ID);
