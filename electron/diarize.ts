@@ -3,15 +3,14 @@ import { appendFileSync, existsSync, mkdirSync, rmSync, writeFileSync } from 'no
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { app, ipcMain, utilityProcess } from 'electron';
-import type { DiarizeJob, DiarizeReply } from './diarize-worker.js';
+import { DIARIZE_CONFIG, EMBEDDING_FILE, SEGMENTATION_FILE, type DiarizeJob, type DiarizeReply } from './diarize-worker.js';
+
+export { DIARIZE_CONFIG, EMBEDDING_FILE, SEGMENTATION_FILE };
 
 /* Tách nhiều người nói trên máy bằng sherpa-onnx (tuỳ chọn Tách người nói, src/transcript/diarize.ts).
    Renderer gửi WAV 16 kHz mono của kênh máy; main ghi ra file tạm, chạy electron/diarize-worker.ts trong utilityProcess,
    xoá file tạm khi xong. Model do scripts/fetch-diarize.mjs tải vào resources/diarize (Contents/Resources/diarize khi đóng gói). */
 
-export const SEGMENTATION_FILE = 'pyannote-segmentation-3-0.onnx';
-export const EMBEDDING_FILE = '3dspeaker_speech_campplus_sv_en_voxceleb_16k.onnx';
-export const DIARIZE_CONFIG = { threshold: 0.5, minOn: 0.3, minOff: 0.5, threads: 2 };
 // Quá giờ: 2 phút nạp model cộng nửa độ dài audio (máy Apple chip chạy nhanh hơn nhiều)
 export const timeoutMs = (seconds: number) => 120_000 + Math.max(0, seconds) * 500;
 

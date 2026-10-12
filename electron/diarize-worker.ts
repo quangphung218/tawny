@@ -4,6 +4,11 @@ import { createRequire } from 'node:module';
    và không chặn tiến trình chính. Nhận một việc qua parentPort, trả một tin rồi tiến trình chính kết thúc nó.
    Huỷ hay quá giờ: tiến trình chính kill() cả tiến trình, nên ở đây không cần kiểm huỷ giữa chừng. */
 
+// Khai ở đây (không import electron) để scripts/diarize-measure.mjs chạy được bằng node; tên file khớp scripts/fetch-diarize.mjs
+export const SEGMENTATION_FILE = 'pyannote-segmentation-3-0.onnx';
+export const EMBEDDING_FILE = '3dspeaker_speech_campplus_sv_en_voxceleb_16k.onnx';
+export const DIARIZE_CONFIG = { threshold: 0.5, minOn: 0.3, minOff: 0.5, threads: 2 };
+
 export interface DiarizeJob { wav: string; segmentation: string; embedding: string; threshold: number; minOn: number; minOff: number; threads: number }
 /** segments: [bắt đầu, kết thúc (giây), số thứ tự người nói]; rss, maxRss: byte, đo trong tiến trình này */
 export type DiarizeReply =
