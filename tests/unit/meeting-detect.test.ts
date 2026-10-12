@@ -122,7 +122,8 @@ describe('thẻ app họp trên desktop', () => {
     detectCfg().muted = [];
     rec.active = true;
     onMicApps(['Zoom']); expect(det.card).toBeNull();
-    onMicApps([]); rec.active = false;
+    // Nhả micro khi đang ghi thì hiện thẻ kết thúc (tests/unit/meeting-end.test.ts)
+    onMicApps([]); expect(det.card?.kind).toBe('end'); det.card = null; rec.active = false;
     detectCfg().apps = false;
     onMicApps(['Zoom']); expect(det.card).toBeNull();
     onMicApps([]); detectCfg().apps = true;
