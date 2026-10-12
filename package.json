@@ -22,12 +22,15 @@
     "electron:dev": "tsc -p electron && node electron/dev.mjs",
     "whisper:dev": "node scripts/whisper-dev.mjs",
     "electron:build": "vite build && tsc -p electron",
-    "dist:mac": "node scripts/whisper-bundle.mjs && npm run icons:build && npm run electron:build && electron-builder --mac --arm64 && node scripts/whisper-bundle.mjs --check-app && node scripts/check-packaged-launch.mjs"
+    "diarize:fetch": "node scripts/fetch-diarize.mjs",
+    "diarize:measure": "tsc -p electron && node scripts/diarize-measure.mjs",
+    "dist:mac": "node scripts/whisper-bundle.mjs && node scripts/build-native.mjs && node scripts/fetch-diarize.mjs && npm run icons:build && npm run electron:build && electron-builder --mac --arm64 && node scripts/whisper-bundle.mjs --check-app && node scripts/build-native.mjs --check-app && node scripts/fetch-diarize.mjs --check-app && node scripts/check-packaged-launch.mjs"
   },
   "dependencies": {
     "@fontsource/baloo-2": "^5.2.0",
     "@fontsource/quicksand": "^5.2.0",
-    "idiomorph": "^0.8.0"
+    "idiomorph": "^0.8.0",
+    "sherpa-onnx-node": "^1.13.8"
   },
   "devDependencies": {
     "@playwright/test": "^1.55.0",

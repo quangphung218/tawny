@@ -1,4 +1,5 @@
 import { llmLabel, sttLabel } from '../ai/providers';
+import { cal, type CalState } from '../calendar/sync';
 import { aiCfg } from '../config/ai';
 import { detectCfg } from '../config/detect';
 import { isDesktop } from '../config/platform';
@@ -11,10 +12,13 @@ import { resolvedTheme } from '../core/theme';
 import { toast } from '../core/toast';
 import { save } from '../data/save';
 import { keysInKeychain } from '../platform/secrets';
-import { DETECT_APPS, detectDismissed } from '../detect';
+import { DETECT_APPS, detectDismissed, meet, syncMeetingWatch } from '../detect';
+import { bridge, type CuNotBridge, type MeetingWatchStatus } from '../platform/bridge';
+import { render, route } from '../router';
 import { openModal } from '../overlays/modal';
 import { QUALITY } from '../recording/capture';
 import { browserGuide, getMic, listMics, micErrKind, micOptions, micPermState, perm, permBadge } from '../recording/devices';
+import { SYSAUDIO_PERM_GUIDE } from '../recording/sysaudio';
 import { packState, PACK_TEXT } from '../transcript/pack';
 
 /* =====================================================================
@@ -29,6 +33,7 @@ export function renderSettings() {
   const advChanged = !rc.noise || !rc.echo || !rc.agc || !rc.precheck || !rc.countdown || rc.silenceMin !== 10 || rc.maxMin !== 180 || !rc.diarize || privCfg().cloudSpeech !== 'ask';
   const advOpen = ui.advOpen === undefined ? advChanged : ui.advOpen;
   const sel = (id, key, label, opts, cur) => `<label class="sr-only" for="${id}">${label}</label><select class="input select-inline" id="${id}" data-action="setting-select" data-key="${key}">${opts.map(([v, t]) => `<option value="${v}" ${String(cur) === String(v) ? 'selected' : ''}>${t}</option>`).join('')}</select>`;
+  syncMeetingWatch();
   const d = detectCfg();
   return `<section class="screen" aria-labelledby="settings-title">
     <div class="screen-head"><div class="od-stack"><span class="eyebrow">Tuỳ chỉnh</span><h1 id="settings-title">Cài đặt</h1></div></div>
@@ -50,8 +55,8 @@ export function renderSettings() {
         <section class="card settings-section" id="s-detect"><h2>${icon('sparkles')}Tự phát hiện</h2>
           <div class="settings-row">${sw('detect.calendar', 'Cuộc họp trong lịch', 'Nhắc kèm nút Ghi âm trước giờ họp', d.calendar)}</div>
           ${row('Nhắc trước', 'Tính theo giờ trong lịch', sel('lead-select', 'detect.lead', 'Nhắc trước giờ họp', [[1, '1 phút'], [5, '5 phút'], [15, '15 phút']], d.lead))}
-          <div class="settings-row">${sw('detect.apps', 'App họp dùng micro', 'Zoom, Meet, Teams · đang mô phỏng', d.apps)}</div>
-          ${row('Chạy thử', 'Giả lập một app họp vừa bật micro', `<span class="od-cluster" style="--od-gap:8px"><label class="sr-only" for="detect-app">App họp để chạy thử</label><select class="input select-inline" id="detect-app">${DETECT_APPS.map(a => `<option>${a}</option>`).join('')}</select><button class="btn btn-sm" data-action="detect-sim">Chạy thử</button></span>`)}
+          <div class="settings-row">${sw('detect.apps', 'App họp dùng micro', isDesktop() ? 'Zoom, Meet, Teams' + MEET_STATUS[meet.status] : 'Zoom, Meet, Teams · đang mô phỏng', d.apps)}</div>
+          ${isDesktop() ? '' : row('Chạy thử', 'Giả lập một app họp vừa bật micro', `<span class="od-cluster" style="--od-gap:8px"><label class="sr-only" for="detect-app">App họp để chạy thử</label><select class="input select-inline" id="detect-app">${DETECT_APPS.map(a => `<option>${a}</option>`).join('')}</select><button class="btn btn-sm" data-action="detect-sim">Chạy thử</button></span>`)}
           ${detectDismissed().ids.length ? row('Đã bỏ qua hôm nay', `${detectDismissed().ids.length} cuộc họp trong lịch`, `<button class="btn btn-sm btn-ghost" data-action="detect-undismiss">Nhắc lại</button>`) : ''}
           ${d.muted.length ? row('Không hỏi với', esc(d.muted.join(', ')), `<button class="btn btn-sm btn-ghost" data-action="detect-unmute">Hỏi lại</button>`) : ''}
           <div class="settings-row">${sw('detect.micSwitch', 'Tự đổi sang micro mới cắm', 'Tai nghe, micro USB · hoàn tác được', d.micSwitch)}</div>
@@ -59,6 +64,7 @@ export function renderSettings() {
         <section class="card settings-section" id="s-transcript"><h2>${icon('notes')}Lời thoại</h2>
           ${row('Ngôn ngữ cuộc họp', 'Ngôn ngữ chính khi họp', `<label class="sr-only" for="lang-select">Ngôn ngữ</label><select class="input select-inline" id="lang-select" data-action="setting-select" data-key="language"><option value="vi" ${s.language === 'vi' ? 'selected' : ''}>Tiếng Việt</option><option value="en" ${s.language === 'en' ? 'selected' : ''}>English</option><option value="auto" ${s.language === 'auto' ? 'selected' : ''}>Tự nhận diện</option></select>`)}
           ${row('Model nhận dạng', esc(sttLabel()), `<a class="btn btn-sm" href="#/ai">${icon('sparkles', 'icon icon-sm')}Model AI</a>`)}
+          ${isDesktop() ? `<div class="settings-row">${sw('recording.diarizeLocal', 'Tách người nói', 'Chạy trên máy sau khi ghi, tốn thêm vài phút với cuộc họp dài', rc.diarizeLocal)}</div>` : ''}
         </section>
         <section class="card settings-section" id="s-privacy"><h2>${icon('lock-open')}Quyền riêng tư</h2>
           <div class="settings-row">${sw('privacy.localOnly', 'Chỉ trên máy', 'Khoá model gửi dữ liệu ra ngoài', privCfg().localOnly)}</div>
@@ -69,8 +75,8 @@ export function renderSettings() {
           ${policyHtml()}
         </section>
         <section class="card settings-section" id="s-calendar"><h2>${icon('calendar')}Lịch</h2>
-          <div class="settings-row">${sw('calendars.google', 'Google Calendar', 'Tự tạo ghi chú theo lịch · mô phỏng', s.calendars.google)}</div>
-          <div class="settings-row">${sw('calendars.outlook', 'Outlook', 'Microsoft 365 và Exchange · mô phỏng', s.calendars.outlook)}</div>
+          ${isDesktop() ? macCalendarHtml(sw, !!s.calendars.macos) : `<div class="settings-row">${sw('calendars.google', 'Google Calendar', 'Tự tạo ghi chú theo lịch · mô phỏng', s.calendars.google)}</div>
+          <div class="settings-row">${sw('calendars.outlook', 'Outlook', 'Microsoft 365 và Exchange · mô phỏng', s.calendars.outlook)}</div>`}
         </section>
         <section class="card settings-section" id="s-notes"><h2>${icon('notes')}Ghi chú</h2>
           ${row('Mẫu mặc định', 'Cho ghi chú mới', `<label class="sr-only" for="tpl-select">Mẫu</label><select class="input select-inline" id="tpl-select" data-action="setting-select" data-key="defaultTemplate">${state.templates.map(t => `<option value="${t.id}" ${t.id === s.defaultTemplate ? 'selected' : ''}>${esc(t.name)}</option>`).join('')}</select>`)}
@@ -91,7 +97,7 @@ export function renderSettings() {
           <p class="small muted perm-env"><strong>Đang chạy:</strong> ${runEnv()[0]}. ${runEnv()[1]}</p>
           ${row('Micro', 'Để ghi âm cuộc họp', `<span class="od-row" style="--od-gap:8px"><span id="perm-status" data-keep>${permBadge(perm.state)}</span><button class="btn btn-sm btn-primary" id="perm-ask" data-action="perm-ask" hidden data-keep>${icon('mic', 'icon icon-sm')}Cho phép</button><button class="btn btn-icon btn-sm btn-ghost" data-action="perm-refresh" aria-label="Kiểm tra lại quyền">${icon('refresh', 'icon icon-sm')}</button></span>`)}
           <div class="perm-help" id="perm-help" hidden data-keep>${icon('info', 'icon icon-sm')}<span class="small"><strong>Cách mở lại quyền.</strong> <span data-guide></span></span></div>
-          ${isDesktop() ? row('Âm thanh của máy', 'Thu tiếng từ app họp', `<span id="cap-tab" data-keep></span>`) : row('Chia sẻ tab và âm thanh', 'Thu tiếng từ Meet, Zoom bản web', `<span id="cap-tab" data-keep></span>`)}
+          ${isDesktop() ? sysAudioRowHtml(row) : row('Chia sẻ tab và âm thanh', 'Thu tiếng từ Meet, Zoom bản web', `<span id="cap-tab" data-keep></span>`)}
           ${row('Giữ màn hình sáng', 'Không tắt màn hình khi họp lâu', `<span id="cap-wake" data-keep></span>`)}
           ${row('Giữ dữ liệu lâu dài', 'Không tự xoá file khi máy đầy', `<span class="od-row" style="--od-gap:8px"><span id="cap-persist" data-keep></span><button class="btn btn-sm" id="persist-ask" data-action="persist-ask" hidden data-keep>Bật</button></span>`)}
           <p class="small muted privacy-note">${icon('info', 'icon icon-sm')}<span>${isDesktop() ? 'macOS hỏi quyền micro một lần. Đổi lại ở Cài đặt hệ thống › Quyền riêng tư và bảo mật.' : 'Khi đóng gói thành app desktop, macOS và Windows sẽ hỏi thêm quyền micro của hệ điều hành một lần.'}</span></p>
@@ -121,6 +127,62 @@ export function renderSettings() {
     </div>
   </section>`;
 }
+/* Bản desktop: một công tắc Lịch trên máy Mac (src/calendar/sync.ts), dòng phụ theo trạng thái quyền lịch */
+const CAL_HINT: Record<CalState, string> = {
+  off: 'Tự tạo ghi chú theo lịch macOS · lịch không rời khỏi máy',
+  idle: 'Đang kiểm tra quyền đọc lịch…',
+  asking: 'Đang xin quyền đọc lịch… Chọn Cho phép trong hộp của macOS.',
+  ok: '',
+  denied: 'macOS đang chặn quyền đọc lịch',
+  missing: 'Bản Cú Nốt này chưa đọc được lịch. Hãy cài bản mới nhất.',
+  error: 'Chưa đọc được lịch. Mình sẽ thử lại sau ít phút.',
+};
+/* Bản desktop: dòng phụ của App họp dùng micro theo trạng thái theo dõi (src/detect/index.ts, electron/meeting-detect.ts) */
+const MEET_STATUS: Record<MeetingWatchStatus, string> = {
+  off: '',
+  watching: ' · đang theo dõi',
+  unsupported: ' · máy này không hỗ trợ',
+  error: ' · lỗi khi theo dõi, tắt rồi bật lại để thử lại',
+};
+function macCalendarHtml(sw, on: boolean) {
+  const st: CalState = on ? (cal.state === 'off' ? 'idle' : cal.state) : 'off';
+  const hint = st === 'ok' ? `Đã kết nối · ${cal.calendars} lịch` : CAL_HINT[st];
+  return `<div class="settings-row" id="cal-macos">${sw('calendars.macos', 'Lịch trên máy Mac', hint, on)}</div>
+    ${st === 'denied' ? `<div class="perm-help">${icon('info', 'icon icon-sm')}<span class="small"><strong>Cách mở lại quyền.</strong> Mở Cài đặt hệ thống › Quyền riêng tư và bảo mật › Lịch, bật Cú Nốt rồi quay lại app.</span></div>` : ''}`;
+}
+
+/* Âm thanh của máy qua cunot-helper: sysAudio.probe() khi vẽ Cài đặt, nhớ kết quả SYSPROBE_TTL_MS rồi vẽ lại (morph).
+   Probe ok gộp cả "đã cho phép" lẫn "chưa hỏi" (native/cunot-helper/AudioTap.swift), nên chỉ nói thu khi chọn nguồn này. */
+const SYSPROBE_TTL_MS = 30_000;
+type SysAudioProbe = Awaited<ReturnType<NonNullable<CuNotBridge['sysAudio']>['probe']>>;
+export const sysProbe: { res: SysAudioProbe | null; at: number; pending: boolean } = { res: null, at: 0, pending: false };
+function probeSysAudio() {
+  const api = bridge()?.sysAudio;
+  if (!api || sysProbe.pending || (sysProbe.res && Date.now() - sysProbe.at < SYSPROBE_TTL_MS)) return;
+  sysProbe.pending = true;
+  api.probe().catch((): SysAudioProbe => ({ ok: false, kind: 'error' })).then(res => {
+    Object.assign(sysProbe, { res, at: Date.now(), pending: false });
+    if (route().name === 'settings') render();
+  });
+}
+const sysBadge = (c: string, ic: string, t: string) => `<span class="badge ${c}">${icon(ic, 'icon icon-sm')}${t}</span>`;
+const probeKind = (res: SysAudioProbe | null) => (res && 'kind' in res ? res.kind : '');
+export function sysAudioBadge(res: SysAudioProbe | null) {
+  if (!res) return permBadge('unknown');
+  if (res.ok) return sysBadge('badge-done', 'check', 'Thu khi chọn nguồn này');
+  if (probeKind(res) === 'permission') return permBadge('denied');
+  if (probeKind(res) === 'unsupported') return sysBadge('badge-later', 'info', 'Cần macOS 14.2 trở lên, dùng cách thu cũ');
+  return permBadge('unsupported');
+}
+function sysAudioRowHtml(row) {
+  // Không có helper: badge theo getDisplayMedia như trước (fillPermPanel)
+  if (!bridge()?.sysAudio || probeKind(sysProbe.res) === 'missing') return row('Âm thanh của máy', 'Thu tiếng từ app họp', `<span id="cap-tab" data-keep></span>`);
+  probeSysAudio();
+  const res = sysProbe.res;
+  return row('Âm thanh của máy', 'Thu tiếng từ app họp', `<span id="cap-tab" data-probe>${sysAudioBadge(res)}</span>`)
+    + (probeKind(res) === 'permission' ? `<div class="perm-help" id="cap-tab-help">${icon('info', 'icon icon-sm')}<span class="small"><strong>Cách mở lại quyền.</strong> ${SYSAUDIO_PERM_GUIDE}</span></div>` : '');
+}
+
 const SHORTCUTS = [['Tạo ghi chú mới', ['N']], ['Tìm nhanh và bảng lệnh', ['Ctrl', 'K']], ['Bắt đầu / dừng ghi âm', ['R']], ['Đánh dấu khoảnh khắc khi ghi', ['M']], ['Tóm tắt cuộc họp', ['Ctrl', 'Enter']], ['Mở hỏi đáp', ['C']], ['Nhảy giữa ô ghi chú và Lời thoại', ['Ctrl', 'J']], ['Hoàn tác lần xoá gần nhất', ['Ctrl', 'Z']], ['Về trang chủ', ['G', 'H']], ['Danh sách ghi chú', ['G', 'N']], ['Việc cần làm', ['G', 'T']], ['Ghi âm', ['G', 'R']], ['Model AI', ['G', 'A']], ['Xem phím tắt', ['?']], ['Đóng hộp thoại', ['Esc']]];
 function shortcutsHtml() { return `<ul class="shortcut-table">${SHORTCUTS.map(([l, keys]) => `<li><span>${l}</span><span class="keys">${(keys as string[]).map(k => `<span class="kbd">${k === 'Ctrl' ? MOD_LABEL : k}</span>`).join('')}</span></li>`).join('')}</ul>`; }
 export function shortcutsModal() { openModal({ title: 'Phím tắt', body: shortcutsHtml(), foot: `<button class="btn btn-primary" data-action="close-modal">Đóng</button>` }); }
@@ -168,7 +230,7 @@ function runEnv() {
 export async function fillPermPanel() {
   const set = (id, html) => { const el = $('#' + id); if (el) setHtml(el, html); };
   const b = (c, t) => `<span class="badge ${c}">${t}</span>`;
-  set('cap-tab', navigator.mediaDevices && navigator.mediaDevices.getDisplayMedia ? (isDesktop() ? b('badge-done', 'Thu khi chọn nguồn này') : b('badge-soon', 'Hỏi mỗi lần ghi')) : b('badge-raw', 'Không hỗ trợ'));
+  if (!$('#cap-tab[data-probe]')) set('cap-tab', navigator.mediaDevices && navigator.mediaDevices.getDisplayMedia ? (isDesktop() ? b('badge-done', 'Thu khi chọn nguồn này') : b('badge-soon', 'Hỏi mỗi lần ghi')) : b('badge-raw', 'Không hỗ trợ'));
   set('cap-wake', 'wakeLock' in navigator ? b('badge-done', 'Tự bật khi ghi') : b('badge-raw', 'Không hỗ trợ'));
   let persisted = false; try { persisted = !!(navigator.storage && navigator.storage.persisted && await navigator.storage.persisted()); } catch (e) { /* bỏ qua */ }
   set('cap-persist', persisted ? b('badge-done', 'Đã bật') : b('badge-soon', 'Chưa bật'));

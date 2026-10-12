@@ -10,7 +10,9 @@ export interface Template { id: string; name: string; desc: string; sections: st
 export type TranscriptLine = [speaker: string, text: string, t?: number];
 export type TranscriptSource = 'browser-local' | 'browser' | 'whisper-local' | 'whisper-pending' | 'model-sample' | 'sample';
 
-export interface NoteAudio { id: string; mime: string; size: number; duration: number; createdAt: number | string; imported?: boolean; recovered?: boolean }
+export interface NoteAudio { id: string; mime: string; size: number; duration: number; createdAt: number | string; imported?: boolean; recovered?: boolean;
+  /** 'mic+system': kênh 0 là micro, kênh 1 là âm thanh của máy (recording/capture.ts); thiếu là file mono hoặc file cũ */
+  channels?: 'mic+system' }
 export interface ActionItem { text: string; owner: string; done: boolean; [k: string]: any }
 export interface Enhanced { summary: string; points: string[]; decisions: string[]; actions: ActionItem[]; questions: string[]; [k: string]: any }
 
@@ -44,6 +46,8 @@ export interface RecordingSettings {
   micId: string; source: string; quality: string; noise: boolean; echo: boolean; agc: boolean;
   precheck: boolean; countdown: boolean; silenceMin: number; maxMin: number;
   consentAsk: boolean; consentText: string; keepDays: number; diarize: boolean; vocab: string; lastOk?: any;
+  /** Tách người nói trên máy bằng sherpa-onnx sau khi ghi (transcript/diarize.ts), chỉ bản desktop; diarize là chọn người nói khi ghi */
+  diarizeLocal: boolean;
   [k: string]: any;
 }
 export interface PrivacySettings { localOnly: boolean; cloudSpeech: 'ask' | 'always' | 'never'; persistAsked: boolean }

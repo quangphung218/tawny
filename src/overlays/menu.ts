@@ -22,6 +22,8 @@ export interface MenuItem {
   sub?: () => MenuItem[];
   /** Ngăn cách phía trên mục */
   sepBefore?: boolean;
+  /** Nhãn phụ mờ bên phải (ví dụ lý do mục đang khoá) */
+  hint?: string;
   /** Thuộc tính thêm trên nút (ví dụ data-note cho mục trong menu con) */
   attrs?: Record<string, string>;
 }
@@ -40,7 +42,7 @@ function itemHtml(it: MenuItem) {
   const role = it.checked === undefined ? 'menuitem' : 'menuitemradio';
   const data = Object.entries({ ...(it.data || {}), ...(it.attrs || {}) }).map(([k, v]) => ` data-${k}="${esc(v)}"`).join('');
   const lead = it.dot ? `<span class="dot" style="background:${esc(it.dot)}" aria-hidden="true"></span>` : it.icon ? icon(it.icon, 'icon icon-sm') : '<span class="menu-gap" aria-hidden="true"></span>';
-  return `${it.sepBefore ? '<div class="menu-sep" role="separator"></div>' : ''}<button type="button" class="menu-item ${it.danger ? 'is-danger' : ''} ${it.checked ? 'is-checked' : ''}" role="${role}" tabindex="-1"${it.action ? ` data-action="${esc(it.action)}"` : ''}${data}${it.checked !== undefined ? ` aria-checked="${it.checked}"` : ''}${it.disabled ? ' aria-disabled="true"' : ''}${it.sub ? ' aria-haspopup="menu" aria-expanded="false"' : it.dialog ? ' aria-haspopup="dialog"' : ''}${it.keep ? ' data-keep' : ''}>${it.checked !== undefined ? CHECK : ''}${lead}<span class="menu-item-text">${esc(it.label)}</span>${it.sub ? CHEV : ''}</button>`;
+  return `${it.sepBefore ? '<div class="menu-sep" role="separator"></div>' : ''}<button type="button" class="menu-item ${it.danger ? 'is-danger' : ''} ${it.checked ? 'is-checked' : ''}" role="${role}" tabindex="-1"${it.action ? ` data-action="${esc(it.action)}"` : ''}${data}${it.checked !== undefined ? ` aria-checked="${it.checked}"` : ''}${it.disabled ? ' aria-disabled="true"' : ''}${it.sub ? ' aria-haspopup="menu" aria-expanded="false"' : it.dialog ? ' aria-haspopup="dialog"' : ''}${it.keep ? ' data-keep' : ''}>${it.checked !== undefined ? CHECK : ''}${lead}<span class="menu-item-text">${esc(it.label)}</span>${it.hint ? `<span class="menu-item-hint">${esc(it.hint)}</span>` : ''}${it.sub ? CHEV : ''}</button>`;
 }
 function build(items: MenuItem[], label: string, level: number) {
   const el = document.createElement('div');

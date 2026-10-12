@@ -21,6 +21,36 @@ export type AiChatResult =
   | { ok: true; text: string }
   | { ok: false; kind: 'nokey' | 'auth' | 'quota' | 'net' | 'server' | 'busy' | 'ctx' | 'model' | 'unsupported'; status?: number };
 
+/** Âm thanh của máy qua cunot-helper (electron/system-audio.ts). missing: app không có helper (quay về getDisplayMedia);
+    nodata: helper chạy mà 2 giây không có dữ liệu. */
+export type SysAudioKind = 'missing' | 'permission' | 'unsupported' | 'nodata' | 'error';
+export type SysAudioResult = { ok: true; sampleRate: number } | { ok: false; kind: SysAudioKind };
+/** Tin trên port: mẩu PCM float32 mono ~100 ms, hoặc helper chết giữa chừng. */
+export type SysAudioMessage = { pcm: ArrayBuffer } | { ended: true };
+export interface SysAudioPort {
+  sampleRate: number;
+  /** Đăng ký nhận tin; tin đến trước đó nằm chờ, không mất */
+  onMessage(cb: (m: SysAudioMessage) => void): void;
+  close(): void;
+}
+
+/** Lịch trên máy Mac qua cunot-helper events (electron/calendar.ts). missing: app không có helper; denied: macOS chặn quyền lịch. */
+export type CalendarKind = 'missing' | 'denied' | 'error';
+/** Một sự kiện: id là calendarItemExternalIdentifier (sự kiện lặp lại dùng chung id), start/end dạng ISO 8601. */
+export interface CalendarEvent { id: string; title: string; start: string; end: string; allDay: boolean; calendar: string; attendees: string[] }
+export type CalendarStatus = { ok: true; status: 'granted' | 'prompt' | 'denied'; calendars?: number } | { ok: false; kind: CalendarKind };
+export type CalendarFetch = { ok: true; calendars: number; events: CalendarEvent[] } | { ok: false; kind: CalendarKind };
+
+/** Theo dõi app họp dùng micro (electron/meeting-detect.ts). unsupported: app không có cunot-helper; error: helper thoát ngang.
+    apps: tên hiện cho người dùng, ví dụ 'Zoom', 'Google Chrome (có thể là Google Meet)'. */
+export type MeetingWatchStatus = 'off' | 'watching' | 'unsupported' | 'error';
+export interface MeetingWatchEvent { status: MeetingWatchStatus; apps: string[] }
+
+/** Tách người nói trên máy (electron/diarize.ts). missing: app không có model hay sherpa-onnx; cancel: đã huỷ.
+    segments: [bắt đầu, kết thúc (giây), số thứ tự người nói từ 0]. */
+export type DiarizeKind = 'missing' | 'cancel' | 'timeout' | 'error';
+export type DiarizeResult = { ok: true; segments: [number, number, number][] } | { ok: false; kind: DiarizeKind };
+
 export interface CuNotBridge {
   platform: string;
   askMicrophone(): Promise<boolean>;
@@ -45,6 +75,29 @@ export interface CuNotBridge {
     /** Trả false khi không mã hoá được */
     set(id: string, value: string): boolean;
     delete(id: string): void;
+  };
+  sysAudio?: {
+    /** Thử tạo tap rồi xoá ngay, kiểm quyền thu âm thanh hệ thống */
+    probe(): Promise<{ ok: true } | { ok: false; kind: SysAudioKind }>;
+    /** Chạy helper; khi có dữ liệu thì port tới qua onPort trước hoặc ngay sau khi Promise trả về */
+    start(onPort: (port: SysAudioPort) => void): Promise<SysAudioResult>;
+    /** Dừng helper (SIGTERM, quá 2 giây thì SIGKILL) và đóng port */
+    stop(): Promise<void>;
+  };
+  calendar?: {
+    /** Trạng thái quyền lịch, không hỏi. granted thì kèm số lịch */
+    status(): Promise<CalendarStatus>;
+    /** Chưa hỏi thì macOS hiện hộp xin quyền lịch, rồi trả sự kiện trong [from, to) (ISO 8601) */
+    fetch: (from: string, to: string) => Promise<CalendarFetch>;
+  };
+  meetingDetect?: {
+    /** Bật/tắt theo dõi cho cửa sổ này. Trả trạng thái hiện tại; thay đổi sau đó (danh sách app, lỗi) tới qua onEvent */
+    watch(on: boolean, onEvent?: (ev: MeetingWatchEvent) => void): Promise<MeetingWatchEvent>;
+  };
+  diarize?: {
+    /** Chạy sherpa-onnx trên WAV 16 kHz mono (seconds: độ dài, để tính quá giờ). `id` do renderer đặt, dùng để huỷ */
+    run(id: number, wav: Uint8Array, seconds: number): Promise<DiarizeResult>;
+    abort(id: number): void;
   };
 }
 

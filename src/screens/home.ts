@@ -1,3 +1,5 @@
+import { calendarLinked } from '../config/defaults';
+import { isDesktop } from '../config/platform';
 import { nowHM, nowMinutes, todayISO } from '../core/clock';
 import { esc, icon, MOD_LABEL } from '../core/dom';
 import { fmtDate } from '../core/format';
@@ -41,7 +43,7 @@ export function renderHome() {
     </div>
     <div class="home-grid">
       <div>
-        <div class="section-title"><h2>Hôm nay</h2>${state.settings.calendars.google || state.settings.calendars.outlook ? '' : `<a class="btn btn-sm" href="#/settings#calendar">${icon('calendar', 'icon icon-sm')}Kết nối lịch</a>`}</div>
+        <div class="section-title"><h2>Hôm nay</h2>${calendarLinked(state.settings.calendars, isDesktop()) ? '' : `<a class="btn btn-sm" href="#/settings#calendar">${icon('calendar', 'icon icon-sm')}Kết nối lịch</a>`}</div>
         ${today.length || todayOwn.length ? `<div class="timeline stagger">${today.map(n => meetingCard(n)).join('')}${todayOwn.map(ownCard).join('')}</div>`
           : `<div class="timeline stagger"><div class="empty">${mascot('sleep')}<h3>Hôm nay lịch trống</h3><p>Không có cuộc họp nào trong lịch.</p></div></div>`}
         <div class="section-title section-gap"><h2>Gần đây</h2>${recent.length ? `<a class="btn btn-sm" href="#/notes">Tất cả ${icon('chevron', 'icon icon-sm')}</a>` : ''}</div>
