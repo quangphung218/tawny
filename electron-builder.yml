@@ -53,6 +53,7 @@ mac:
     NSMicrophoneUsageDescription: Cú Nốt dùng micro để ghi âm cuộc họp của bạn. File chỉ lưu trên máy này.
     NSAudioCaptureUsageDescription: Cú Nốt thu âm thanh của máy (Zoom, Meet, Teams…) khi bạn chọn nguồn Micro và âm thanh của máy. File chỉ lưu trên máy này.
     NSCalendarsFullAccessUsageDescription: 'Cú Nốt đọc lịch trên máy để gợi ý ghi cuộc họp sắp diễn ra. Lịch không rời khỏi máy.'
+    NSCalendarsUsageDescription: 'Cú Nốt đọc lịch trên máy để gợi ý ghi cuộc họp sắp diễn ra. Lịch không rời khỏi máy.'
 
 dmg:
   artifactName: Cu-Not-${version}-${arch}.dmg

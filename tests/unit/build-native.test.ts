@@ -3,7 +3,7 @@ import { chmodSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync 
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
-import { APP_HELPER, CLT_FIX, OUT_BIN, SRC_DIR, TARGET, checkHelper, codesignArgs, findToolchain, parseProbe, probePasses, swiftSources, swiftcArgs } from '../../scripts/build-native.mjs';
+import { APP_HELPER, CLT_FIX, MIN_MACOS, OUT_BIN, SRC_DIR, TARGET, checkHelper, codesignArgs, compareVersions, findToolchain, parseMinos, parseProbe, probePasses, swiftSources, swiftcArgs } from '../../scripts/build-native.mjs';
 
 /* npm run dist:mac: build cunot-helper (Swift) trước electron-builder, kiểm helper trong .app sau đó. Không build thật. */
 const ROOT = path.resolve(import.meta.dirname, '../..');
@@ -33,9 +33,10 @@ describe('build-native: đường dẫn và lệnh build', () => {
     expect(swiftSources(path.join(mk(), 'không-có'))).toEqual([]);
   });
 
-  it('swiftc build arm64 cho macOS 14.2, ký ad-hoc với hardened runtime và entitlements của app', () => {
-    expect(TARGET).toBe('arm64-apple-macos14.2');
-    expect(swiftcArgs(['/a/main.swift'], '/o/cunot-helper')).toEqual(['swiftc', '-O', '-target', 'arm64-apple-macos14.2', '-o', '/o/cunot-helper', '/a/main.swift']);
+  it('swiftc build arm64 cho macOS 13.0 (đích thấp nhất của Electron 44), ký ad-hoc với hardened runtime và entitlements của app', () => {
+    expect(MIN_MACOS).toBe('13.0');
+    expect(TARGET).toBe('arm64-apple-macos13.0');
+    expect(swiftcArgs(['/a/main.swift'], '/o/cunot-helper')).toEqual(['swiftc', '-O', '-target', 'arm64-apple-macos13.0', '-o', '/o/cunot-helper', '/a/main.swift']);
     expect(codesignArgs('/o/cunot-helper', '/e.plist')).toEqual(['--force', '--sign', '-', '--options', 'runtime', '--entitlements', '/e.plist', '/o/cunot-helper']);
   });
 });
@@ -106,13 +107,46 @@ describe('build-native: đọc kết quả audio-tap --probe', () => {
   it('checkHelper: helper arm64, đã ký, probe báo permission thì đạt; probe báo error thì không', () => {
     const bin = path.join(mk(), 'cunot-helper');
     mkdirSync(path.dirname(bin), { recursive: true }); writeFileSync(bin, 'x'); chmodSync(bin, 0o755);
-    const base = { lipo: { status: 0, stdout: 'arm64\n' }, codesign: { status: 0 } };
+    const base = { lipo: { status: 0, stdout: 'arm64\n' }, otool: { status: 0, stdout: otoolOut('13.0') }, codesign: { status: 0 } };
     const ok = checkHelper(bin, { run: fakeRun({ ...base, [bin]: { status: 0, stdout: '{"ok":false,"kind":"permission","detail":"x"}\n' } }).run });
     expect(ok.problems).toEqual([]);
+    expect(ok.minos).toBe('13.0');
     const bad = checkHelper(bin, { run: fakeRun({ ...base, [bin]: { status: 0, stdout: '{"ok":false,"kind":"error","detail":"AudioHardwareCreateProcessTap lỗi"}\n' } }).run });
     expect(bad.problems).toEqual(['audio-tap --probe báo error: AudioHardwareCreateProcessTap lỗi']);
     const x86 = checkHelper(bin, { run: fakeRun({ ...base, lipo: { status: 0, stdout: 'x86_64\n' }, [bin]: { status: 0, stdout: '{"ok":true}\n' } }).run });
     expect(x86.problems[0]).toContain('không có kiến trúc arm64');
+  });
+});
+
+/** Một đoạn `otool -l` thật của binary arm64 (LC_BUILD_VERSION) */
+const otoolOut = (minos: string) => `cunot-helper:\nLoad command 9\n      cmd LC_BUILD_VERSION\n  cmdsize 32\n platform 1\n    minos ${minos}\n      sdk 26.0\n   ntools 1\n     tool 3\n  version 1230.3\nLoad command 10\n      cmd LC_SOURCE_VERSION\n  cmdsize 16\n  version 0.0\n`;
+
+describe('build-native: minos của helper', () => {
+  it('đọc minos từ LC_BUILD_VERSION, hoặc version từ LC_VERSION_MIN_MACOSX; không có thì rỗng', () => {
+    expect(parseMinos(otoolOut('13.0'))).toBe('13.0');
+    expect(parseMinos('Load command 8\n      cmd LC_VERSION_MIN_MACOSX\n  cmdsize 16\n  version 10.15\n      sdk 11.0\n')).toBe('10.15');
+    expect(parseMinos('Load command 0\n      cmd LC_SEGMENT_64\n')).toBe('');
+    expect(parseMinos(undefined)).toBe('');
+  });
+
+  it('so phiên bản theo số, không theo chữ', () => {
+    expect(compareVersions('13.0', '13.0')).toBe(0);
+    expect(compareVersions('13', '13.0')).toBe(0);
+    expect(compareVersions('14.2', '13.0')).toBeGreaterThan(0);
+    expect(compareVersions('13.10', '13.9')).toBeGreaterThan(0);
+    expect(compareVersions('12.0', '13.0')).toBeLessThan(0);
+  });
+
+  it('checkHelper: minos lớn hơn đích hoặc không đọc được thì báo lỗi; nhỏ hơn hay bằng thì đạt', () => {
+    const bin = path.join(mk(), 'cunot-helper');
+    writeFileSync(bin, 'x'); chmodSync(bin, 0o755);
+    const base = { lipo: { status: 0, stdout: 'arm64\n' }, codesign: { status: 0 }, [bin]: { status: 0, stdout: '{"ok":true}\n' } };
+    const high = checkHelper(bin, { run: fakeRun({ ...base, otool: { status: 0, stdout: otoolOut('14.2') } }).run });
+    expect(high.minos).toBe('14.2');
+    expect(high.problems).toEqual([`cunot-helper có minos 14.2, lớn hơn đích ${MIN_MACOS} (${TARGET}): máy macOS ${MIN_MACOS} không chạy được`]);
+    expect(checkHelper(bin, { run: fakeRun({ ...base, otool: { status: 0, stdout: otoolOut('12.0') } }).run }).problems).toEqual([]);
+    const none = checkHelper(bin, { run: fakeRun({ ...base, otool: { status: 1, stderr: 'not an object file' } }).run });
+    expect(none.problems).toEqual(['không đọc được minos của cunot-helper (otool -l: not an object file)']);
   });
 });
 
