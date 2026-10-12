@@ -102,3 +102,7 @@
 .folder-suggest-acts { display: inline-flex; gap: 4px; flex: none; }
 .folder-suggest .btn-sm { min-height: 32px; padding: 2px 10px; }
 @media (max-width: 767px) { .folder-suggest { border-radius: var(--r-ctl); } }
+/* Nhãn phụ của mục menu sổ (overlays/menu.ts, P10): lý do mục đang khoá, ví dụ "Chưa tóm tắt" trong menu Xuất file */
+.menu-item-hint { flex: none; margin-left: auto; padding-left: var(--s3); color: var(--ink-2); font-size: var(--fs-xs); font-weight: 400; }
+/* Badge "Âm thanh của máy" theo sysAudio.probe() (settings.ts, P10): câu dài như "Cần macOS 14.2 trở lên…" xuống dòng thay vì tràn khung hẹp */
+#cap-tab[data-probe] .badge { white-space: normal; }

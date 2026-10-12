@@ -6,9 +6,10 @@ Mục lục mọi tài liệu trong `docs/`: trang nào đang dùng để làm g
 
 | Trang | Dành cho | Nội dung |
 | --- | --- | --- |
-| [huong-dan-su-dung.md](huong-dan-su-dung.md) | Người dùng | Cài app, cấp quyền, chọn model AI, ghi âm, tóm tắt, phím tắt, xử lý sự cố |
-| [desktop.md](desktop.md) | Người phát triển | Tham chiếu kỹ thuật bản desktop: whisper.cpp đóng gói, `dist:mac`, model AI trên mạng và cách lưu key, các bước kiểm thủ công |
+| [huong-dan-su-dung.md](huong-dan-su-dung.md) | Người dùng | Cài app, cấp quyền (micro, âm thanh của máy, lịch), chọn model AI, ghi âm, lịch và thẻ app họp, người nói, tóm tắt, xuất, phím tắt, xử lý sự cố |
+| [desktop.md](desktop.md) | Người phát triển | Tham chiếu kỹ thuật bản desktop: whisper.cpp đóng gói, `dist:mac`, model AI trên mạng và cách lưu key, `cunot-helper` và quyền macOS, tách người nói, các bước kiểm thủ công |
 | [thu-nghiem/hop-60-phut.md](thu-nghiem/hop-60-phut.md) | Người phát triển | Hướng dẫn và bảng ghi buổi thử họp 60 phút trên CuNot.app: bộ nhớ renderer phút 0/15/30/60, script `scripts/mem-sample.mjs` |
+| [thu-nghiem/v02-may-that.md](thu-nghiem/v02-may-that.md) | Người phát triển | Checklist thử 0.2 trên CuNot.app: âm thanh Zoom/Meet, quyền sau khi build lại, dán Slack, lịch Mac, thẻ app họp, RAM/CPU họp 60 phút có tách người nói |
 | [icon-preview.html](icon-preview.html) | Người phát triển | So 3 mẫu icon trong `assets/icon/` |
 
 ## Spec gốc

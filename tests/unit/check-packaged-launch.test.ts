@@ -56,9 +56,9 @@ describe('check-packaged-launch: tiến trình của app', () => {
     expect(path.basename(APP_PATH)).toBe(`${productName}.app`);
   });
 
-  it('dist:mac chạy thử app sau khi kiểm whisper', () => {
+  it('dist:mac chạy thử app sau khi kiểm whisper, cunot-helper và tách người nói', () => {
     const dist = JSON.parse(readFileSync(path.join(ROOT, 'package.json'), 'utf8')).scripts['dist:mac'];
-    expect(dist.endsWith('node scripts/whisper-bundle.mjs --check-app && node scripts/check-packaged-launch.mjs')).toBe(true);
+    expect(dist.endsWith('node scripts/whisper-bundle.mjs --check-app && node scripts/build-native.mjs --check-app && node scripts/fetch-diarize.mjs --check-app && node scripts/check-packaged-launch.mjs')).toBe(true);
   });
 });
 

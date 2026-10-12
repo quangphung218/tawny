@@ -26,7 +26,7 @@ const EXTRACTED = [
   'pushVersion', 'addVersion', 'openCompare', 'SUM_SCHEMA', 'CHUNK_CHARS', 'MAX_VERSIONS', 'fetchJSON',
 ];
 // Hàm của prototype đã được thay bằng hàm khác khi tách (ghi trong docs/NOTES-refactor.md).
-const REPLACED = ['fetchJSON'];
+const REPLACED = ['fetchJSON', 'shareModal'];
 // Hàm trả kết quả mẫu của prototype, app thật không dùng nên đã xoá.
 const REMOVED = ['buildEnhanced', 'chatAnswer'];
 const SCREENS = ['home', 'notes', 'editor', 'tasks', 'recordings', 'templates', 'settings', 'ai', 'onboarding'];

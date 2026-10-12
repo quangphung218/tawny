@@ -6,8 +6,12 @@ import {
   type MenuItemConstructorOptions,
 } from 'electron';
 import { connect, keyHint } from './ai-connect.js';
+import { setupCalendar } from './calendar.js';
 import { cloudChat, parseChatRequest } from './cloud-chat.js';
 import { listModels } from './cloud-models.js';
+import { killDiarizeNow, setupDiarize } from './diarize.js';
+import { killMeetingDetectNow, setupMeetingDetect } from './meeting-detect.js';
+import { killSystemAudioNow, setupSystemAudio } from './system-audio.js';
 import { killWhisperNow, startWhisper, stopWhisper, whisperEndpoint, whisperLogFile, whisperRunning } from './whisper.js';
 
 /* Vỏ desktop của Cú Nốt (docs/spec/quyen-va-chinh-sach.md mục 3, ban-giao-dev.md mục 9) */
@@ -83,7 +87,7 @@ function setupPermissions() {
     const st = micStatus();
     return st !== 'denied' && st !== 'restricted';
   });
-  // Nguồn "Micro và âm thanh tab": lấy âm thanh hệ thống bằng loopback.
+  // Nguồn "Micro và âm thanh tab": lấy âm thanh hệ thống bằng loopback. Đường dự phòng khi không có cunot-helper (system-audio.ts).
   ses.setDisplayMediaRequestHandler(async (request, callback) => {
     if (!isAppUrl(request.securityOrigin || request.frame?.url || '')) { callback({}); return; }
     try {
@@ -283,6 +287,20 @@ app.whenReady().then(async () => {
   setupHttp();
   setupSecrets();
   setupMenu();
+  // Âm thanh của máy qua cunot-helper; app thoát thì tắt helper
+  setupSystemAudio(isAppUrl);
+  app.on('will-quit', killSystemAudioNow);
+  process.on('exit', killSystemAudioNow);
+  // Lịch trên máy Mac qua cunot-helper events
+  setupCalendar(isAppUrl);
+  // App họp đang dùng micro qua cunot-helper mic-users --watch
+  setupMeetingDetect(isAppUrl);
+  app.on('will-quit', killMeetingDetectNow);
+  process.on('exit', killMeetingDetectNow);
+  // Tách người nói bằng sherpa-onnx trong utilityProcess; app thoát thì dừng việc đang chạy, xoá file tạm
+  setupDiarize(isAppUrl);
+  app.on('will-quit', killDiarizeNow);
+  process.on('exit', killDiarizeNow);
   await setupWhisper();
   createWindow();
   app.on('activate', () => { if (!BrowserWindow.getAllWindows().length) createWindow(); });
