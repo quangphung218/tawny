@@ -41,6 +41,11 @@ export interface CalendarEvent { id: string; title: string; start: string; end: 
 export type CalendarStatus = { ok: true; status: 'granted' | 'prompt' | 'denied'; calendars?: number } | { ok: false; kind: CalendarKind };
 export type CalendarFetch = { ok: true; calendars: number; events: CalendarEvent[] } | { ok: false; kind: CalendarKind };
 
+/** Theo dõi app họp dùng micro (electron/meeting-detect.ts). unsupported: app không có cunot-helper; error: helper thoát ngang.
+    apps: tên hiện cho người dùng, ví dụ 'Zoom', 'Google Chrome (có thể là Google Meet)'. */
+export type MeetingWatchStatus = 'off' | 'watching' | 'unsupported' | 'error';
+export interface MeetingWatchEvent { status: MeetingWatchStatus; apps: string[] }
+
 export interface CuNotBridge {
   platform: string;
   askMicrophone(): Promise<boolean>;
@@ -79,6 +84,10 @@ export interface CuNotBridge {
     status(): Promise<CalendarStatus>;
     /** Chưa hỏi thì macOS hiện hộp xin quyền lịch, rồi trả sự kiện trong [from, to) (ISO 8601) */
     fetch: (from: string, to: string) => Promise<CalendarFetch>;
+  };
+  meetingDetect?: {
+    /** Bật/tắt theo dõi cho cửa sổ này. Trả trạng thái hiện tại; thay đổi sau đó (danh sách app, lỗi) tới qua onEvent */
+    watch(on: boolean, onEvent?: (ev: MeetingWatchEvent) => void): Promise<MeetingWatchEvent>;
   };
 }
 

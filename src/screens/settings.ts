@@ -12,7 +12,8 @@ import { resolvedTheme } from '../core/theme';
 import { toast } from '../core/toast';
 import { save } from '../data/save';
 import { keysInKeychain } from '../platform/secrets';
-import { DETECT_APPS, detectDismissed } from '../detect';
+import { DETECT_APPS, detectDismissed, meet, syncMeetingWatch } from '../detect';
+import type { MeetingWatchStatus } from '../platform/bridge';
 import { openModal } from '../overlays/modal';
 import { QUALITY } from '../recording/capture';
 import { browserGuide, getMic, listMics, micErrKind, micOptions, micPermState, perm, permBadge } from '../recording/devices';
@@ -30,6 +31,7 @@ export function renderSettings() {
   const advChanged = !rc.noise || !rc.echo || !rc.agc || !rc.precheck || !rc.countdown || rc.silenceMin !== 10 || rc.maxMin !== 180 || !rc.diarize || privCfg().cloudSpeech !== 'ask';
   const advOpen = ui.advOpen === undefined ? advChanged : ui.advOpen;
   const sel = (id, key, label, opts, cur) => `<label class="sr-only" for="${id}">${label}</label><select class="input select-inline" id="${id}" data-action="setting-select" data-key="${key}">${opts.map(([v, t]) => `<option value="${v}" ${String(cur) === String(v) ? 'selected' : ''}>${t}</option>`).join('')}</select>`;
+  syncMeetingWatch();
   const d = detectCfg();
   return `<section class="screen" aria-labelledby="settings-title">
     <div class="screen-head"><div class="od-stack"><span class="eyebrow">Tuỳ chỉnh</span><h1 id="settings-title">Cài đặt</h1></div></div>
@@ -51,8 +53,8 @@ export function renderSettings() {
         <section class="card settings-section" id="s-detect"><h2>${icon('sparkles')}Tự phát hiện</h2>
           <div class="settings-row">${sw('detect.calendar', 'Cuộc họp trong lịch', 'Nhắc kèm nút Ghi âm trước giờ họp', d.calendar)}</div>
           ${row('Nhắc trước', 'Tính theo giờ trong lịch', sel('lead-select', 'detect.lead', 'Nhắc trước giờ họp', [[1, '1 phút'], [5, '5 phút'], [15, '15 phút']], d.lead))}
-          <div class="settings-row">${sw('detect.apps', 'App họp dùng micro', 'Zoom, Meet, Teams · đang mô phỏng', d.apps)}</div>
-          ${row('Chạy thử', 'Giả lập một app họp vừa bật micro', `<span class="od-cluster" style="--od-gap:8px"><label class="sr-only" for="detect-app">App họp để chạy thử</label><select class="input select-inline" id="detect-app">${DETECT_APPS.map(a => `<option>${a}</option>`).join('')}</select><button class="btn btn-sm" data-action="detect-sim">Chạy thử</button></span>`)}
+          <div class="settings-row">${sw('detect.apps', 'App họp dùng micro', isDesktop() ? 'Zoom, Meet, Teams' + MEET_STATUS[meet.status] : 'Zoom, Meet, Teams · đang mô phỏng', d.apps)}</div>
+          ${isDesktop() ? '' : row('Chạy thử', 'Giả lập một app họp vừa bật micro', `<span class="od-cluster" style="--od-gap:8px"><label class="sr-only" for="detect-app">App họp để chạy thử</label><select class="input select-inline" id="detect-app">${DETECT_APPS.map(a => `<option>${a}</option>`).join('')}</select><button class="btn btn-sm" data-action="detect-sim">Chạy thử</button></span>`)}
           ${detectDismissed().ids.length ? row('Đã bỏ qua hôm nay', `${detectDismissed().ids.length} cuộc họp trong lịch`, `<button class="btn btn-sm btn-ghost" data-action="detect-undismiss">Nhắc lại</button>`) : ''}
           ${d.muted.length ? row('Không hỏi với', esc(d.muted.join(', ')), `<button class="btn btn-sm btn-ghost" data-action="detect-unmute">Hỏi lại</button>`) : ''}
           <div class="settings-row">${sw('detect.micSwitch', 'Tự đổi sang micro mới cắm', 'Tai nghe, micro USB · hoàn tác được', d.micSwitch)}</div>
@@ -131,6 +133,13 @@ const CAL_HINT: Record<CalState, string> = {
   denied: 'macOS đang chặn quyền đọc lịch',
   missing: 'Bản Cú Nốt này chưa đọc được lịch. Hãy cài bản mới nhất.',
   error: 'Chưa đọc được lịch. Mình sẽ thử lại sau ít phút.',
+};
+/* Bản desktop: dòng phụ của App họp dùng micro theo trạng thái theo dõi (src/detect/index.ts, electron/meeting-detect.ts) */
+const MEET_STATUS: Record<MeetingWatchStatus, string> = {
+  off: '',
+  watching: ' · đang theo dõi',
+  unsupported: ' · máy này không hỗ trợ',
+  error: ' · lỗi khi theo dõi, tắt rồi bật lại để thử lại',
 };
 function macCalendarHtml(sw, on: boolean) {
   const st: CalState = on ? (cal.state === 'off' ? 'idle' : cal.state) : 'off';

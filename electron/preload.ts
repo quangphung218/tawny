@@ -29,6 +29,10 @@ ipcRenderer.on('cu-not:sysaudio-port', (e, info: { sampleRate: number }) => {
     close() { port.close(); if (sysAudioPort === port) sysAudioPort = null; },
   });
 });
+// App họp đang dùng micro: tiến trình chính gửi { status, apps } mỗi khi trạng thái hay danh sách đổi
+type MeetingWatchEvent = { status: 'off' | 'watching' | 'unsupported' | 'error'; apps: string[] };
+let meetingListener: ((ev: MeetingWatchEvent) => void) | null = null;
+ipcRenderer.on('cu-not:meeting-apps', (_e, ev: MeetingWatchEvent) => { meetingListener?.(ev); });
 const chatRetries = new Map<number, (attempt: number, max: number) => void>();
 ipcRenderer.on('cu-not:ai-chat-retry', (_e, id: number, attempt: number, max: number) => { chatRetries.get(id)?.(attempt, max); });
 
@@ -82,5 +86,12 @@ contextBridge.exposeInMainWorld('cuNot', {
   calendar: {
     status: () => ipcRenderer.invoke('cu-not:calendar', 'status'),
     fetch: (from: string, to: string) => ipcRenderer.invoke('cu-not:calendar', 'fetch', from, to),
+  },
+  // Theo dõi app họp dùng micro qua cunot-helper mic-users --watch. watch(true, cb) trả trạng thái hiện tại, thay đổi sau đó tới qua cb.
+  meetingDetect: {
+    watch(on: boolean, onEvent?: (ev: MeetingWatchEvent) => void): Promise<MeetingWatchEvent> {
+      meetingListener = on ? onEvent || null : null;
+      return ipcRenderer.invoke('cu-not:meeting-detect', on);
+    },
   },
 });
