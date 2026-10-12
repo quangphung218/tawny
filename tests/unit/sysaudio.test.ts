@@ -9,7 +9,7 @@ import { fresh } from '../../src/data/store';
 import type { SysAudioMessage, SysAudioPort, SysAudioResult } from '../../src/platform/bridge';
 import { media, QUALITY, recStop, startCapture } from '../../src/recording/capture';
 import { getMic, listMics } from '../../src/recording/devices';
-import { startSysAudio } from '../../src/recording/sysaudio';
+import { startSysAudio, tryDisplayMedia } from '../../src/recording/sysaudio';
 import { SampleRing } from '../../src/recording/sysaudio-worklet';
 import { toWav16k } from '../../src/transcript/whisper';
 
@@ -157,6 +157,12 @@ describe('startSysAudio: chờ port của helper', () => {
   });
 });
 
+describe('tryDisplayMedia: kind của helper → có thử getDisplayMedia không', () => {
+  it.each([['missing', true], ['unsupported', true], ['error', true], ['nodata', true], ['permission', false]] as const)('%s → %s', (kind, expected) => {
+    expect(tryDisplayMedia(kind)).toBe(expected);
+  });
+});
+
 describe('startCapture desktop, nguồn Micro và âm thanh của máy', () => {
   it('cunot-helper chạy được: không gọi getDisplayMedia, ghi 2 kênh (0 micro, 1 máy)', async () => {
     const { api, port } = fakeApi({ ok: true, sampleRate: 48000 }); desktop(api); const gdm = displayMedia(true);
@@ -219,7 +225,7 @@ describe('startCapture desktop, nguồn Micro và âm thanh của máy', () => {
     expect(n.audio.channels).toBe('mic+system');
   });
 
-  it('macOS dưới 14.2 (unsupported): quay về getDisplayMedia', async () => {
+  it('helper không chạy được trên máy này (unsupported): quay về getDisplayMedia', async () => {
     const { api } = fakeApi({ ok: false, kind: 'unsupported' }); desktop(api); const gdm = displayMedia(true);
     const n = newNote(); await start(n);
     expect(gdm).toHaveBeenCalledTimes(1);
@@ -240,20 +246,22 @@ describe('startCapture desktop, nguồn Micro và âm thanh của máy', () => {
     expect(n.audio.channels).toBeUndefined();
   });
 
-  it.each(['error', 'nodata'] as const)('helper lỗi (%s): không gọi getDisplayMedia, chỉ ghi micro, báo như cũ', async kind => {
+  it.each(['error', 'nodata'] as const)('helper lỗi (%s): thử getDisplayMedia như bản 0.1, vẫn ghi 2 kênh', async kind => {
     const { api } = fakeApi({ ok: false, kind }); desktop(api); const gdm = displayMedia(true);
-    await start(newNote());
-    expect(gdm).not.toHaveBeenCalled();
-    expect(toasts()).toContain('Không thu được âm thanh của máy. Mình chỉ ghi từ micro.');
-    expect(toasts().some(t => t.includes('Cài đặt hệ thống'))).toBe(false);
-    expect(recorder().stream.deviceId).toBe('default');
+    const n = newNote(); await start(n);
+    expect(gdm).toHaveBeenCalledTimes(1);
+    expect(ctx().merger.inputs).toEqual(['default', 'tab']);
+    expect(toasts()).toContain('Đã bắt đầu ghi micro và âm thanh của máy.');
+    await stop();
+    expect(n.audio.channels).toBe('mic+system');
   });
 
-  it('không có helper, getDisplayMedia hỏng: chỉ ghi micro, báo như cũ', async () => {
-    const { api } = fakeApi({ ok: false, kind: 'missing' }); desktop(api); const gdm = displayMedia('throw');
+  it.each(['missing', 'unsupported', 'error', 'nodata'] as const)('helper %s, getDisplayMedia cũng hỏng: chỉ ghi micro, báo như cũ', async kind => {
+    const { api } = fakeApi({ ok: false, kind }); desktop(api); const gdm = displayMedia('throw');
     const n = newNote(); await start(n);
     expect(gdm).toHaveBeenCalledTimes(1);
     expect(toasts()).toContain('Không thu được âm thanh của máy. Mình chỉ ghi từ micro.');
+    expect(toasts().some(t => t.includes('Cài đặt hệ thống'))).toBe(false);
     expect(recorder().stream.deviceId).toBe('default');
     await stop();
     expect(n.audio.channels).toBeUndefined();
