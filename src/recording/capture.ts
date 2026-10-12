@@ -25,7 +25,7 @@ import { micProblemModal, permExplainModal } from './errors';
 import { audioExt, dropAudio, pickMime } from './files';
 import { scheduleLine } from './live';
 import { bridge } from '../platform/bridge';
-import { startSysAudio, stopSysAudio, sysAudioNode, type SysAudioSession } from './sysaudio';
+import { startSysAudio, stopSysAudio, SYSAUDIO_PERM_GUIDE, sysAudioNode, type SysAudioSession } from './sysaudio';
 import { precheckModal } from './precheck';
 import { reviewModal } from './review';
 
@@ -94,14 +94,17 @@ export async function startCapture(n, micStream) {
   const desktop = isDesktop(); const sysApi = desktop ? bridge()?.sysAudio : undefined;
   if (c.source === 'mic-tab' && (sysApi || navigator.mediaDevices.getDisplayMedia)) {
     toast(desktop ? 'Cú Nốt thu thêm âm thanh của máy (Zoom, Meet…).' : 'Chọn tab cuộc họp và bật “Chia sẻ âm thanh của tab”.', 'info', 4500);
-    // Desktop: thử cunot-helper (Core Audio tap) trước, không được thì getDisplayMedia (loopback, electron/main.ts), rồi chỉ micro
-    if (sysApi) sys = await startSysAudio(sysApi);
-    if (!sys && navigator.mediaDevices.getDisplayMedia) {
+    // Desktop: thử cunot-helper (Core Audio tap) trước. Chỉ quay về getDisplayMedia (loopback, electron/main.ts) khi không có helper
+    // hoặc máy dưới macOS 14.2; thiếu quyền hay helper lỗi thì getDisplayMedia cũng không thu được (electron#52738), chỉ ghi micro
+    let fail = '';
+    if (sysApi) { const r = await startSysAudio(sysApi); if ('kind' in r) fail = r.kind; else sys = r; }
+    const fallback = !sysApi || fail === 'missing' || fail === 'unsupported';
+    if (!sys && fallback && navigator.mediaDevices.getDisplayMedia) {
       try {
         disp = await navigator.mediaDevices.getDisplayMedia({ video: true, audio: true });
         if (!disp.getAudioTracks().length) { stopStream(disp); disp = null; toast(desktop ? 'Không thu được âm thanh của máy. Mình chỉ ghi từ micro.' : 'Tab đã chọn chưa bật chia sẻ âm thanh. Mình chỉ ghi từ micro.', 'error', 5000); }
       } catch (e) { disp = null; toast(desktop ? 'Không thu được âm thanh của máy. Mình chỉ ghi từ micro.' : 'Bạn chưa chọn tab. Mình chỉ ghi từ micro.', 'info', 4000); }
-    } else if (!sys) toast('Không thu được âm thanh của máy. Mình chỉ ghi từ micro.', 'error', 5000);
+    } else if (!sys) toast(`Không thu được âm thanh của máy. Mình chỉ ghi từ micro.${fail === 'permission' ? ` ${SYSAUDIO_PERM_GUIDE}` : ''}`, 'error', fail === 'permission' ? 8000 : 5000);
   }
   if (c.countdown && !(await countdown(3))) { stopStream(micStream); stopStream(disp); stopSysAudio(sys); toast('Đã huỷ ghi âm.', 'info', 1800); return; }
   try {
