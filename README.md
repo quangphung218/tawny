@@ -143,7 +143,8 @@ Kết quả: `release/Cu-Not-0.0.0-arm64.dmg` (tên theo `version` trong `packag
 6. `electron-builder --mac --arm64` theo `electron-builder.yml`.
 7. `node scripts/whisper-bundle.mjs --check-app`: kiểm `CuNot.app/Contents/Resources/whisper` có server chạy được và đúng model.
 8. `node scripts/build-native.mjs --check-app`: kiểm `CuNot.app/Contents/Resources/native/cunot-helper` chạy được `audio-tap --probe`.
-9. `node scripts/check-packaged-launch.mjs`: mở app 10 giây với thư mục dữ liệu tạm. App phải còn chạy và đã mở cửa sổ. Chết sớm thì in mã thoát, log và crash report mới nhất.
+9. `node scripts/fetch-diarize.mjs --check-app`: kiểm model tách người nói (SHA-256), addon sherpa-onnx arm64 và thư viện của nó trong `.app`, rồi chạy thử worker trên 1 giây im lặng.
+10. `node scripts/check-packaged-launch.mjs`: mở app 10 giây với thư mục dữ liệu tạm. App phải còn chạy và đã mở cửa sổ. Chết sớm thì in mã thoát, log và crash report mới nhất.
 
 Tên gói và chữ ký:
 
