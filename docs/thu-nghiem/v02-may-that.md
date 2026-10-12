@@ -16,7 +16,7 @@ Trang này là checklist thử tay các tính năng 0.2 trên bản đóng gói 
 ## Chuẩn bị
 
 1. Máy Mac chip Apple, macOS 14.2 trở lên. Ghi phiên bản macOS: `sw_vers`.
-2. Build và cài app: `npm install`, rồi `npm run dist:mac` ([desktop.md](../desktop.md#đóng-gói-và-chạy)). Lệnh in `✓ … có cunot-helper ở Contents/Resources/native/cunot-helper` và không báo thiếu `sherpa-onnx-node`. Cài `release/Cu-Not-<version>-arm64.dmg` vào Ứng dụng, xoá bản cũ nếu có.
+2. Build và cài app: `npm install`, rồi `npm run dist:mac` ([desktop.md](../desktop.md#đóng-gói-và-chạy)). Lệnh in `✓ … có cunot-helper ở Contents/Resources/native/cunot-helper` và `✓ … có model tách người nói (SHA-256 khớp) và bin/sherpa-onnx-offline-speaker-diarization đã ký`. Cài `release/Cu-Not-<version>-arm64.dmg` vào Ứng dụng, xoá bản cũ nếu có.
 3. Để macOS hỏi quyền từ đầu, xoá quyền cũ của app trước khi mở lần đầu:
 
    ```bash
@@ -176,10 +176,10 @@ Cách làm:
    ```
 
 3. Ghi một cuộc họp online thật 60 phút có từ 3 người nói trở lên (ít nhất 2 người bên kia). Ghi RSS renderer ở phút 0, 15, 30, 60.
-4. Bấm **Dừng ghi**. Trong lúc "Đang tạo lời thoại" rồi "Đang tách người nói", mở Terminal thứ hai và đo mỗi 10 giây mọi tiến trình của app (RSS tính bằng KB, `%cpu` cộng dồn các nhân):
+4. Bấm **Dừng ghi**. Trong lúc "Đang tạo lời thoại" rồi "Đang tách người nói", mở Terminal thứ hai và đo mỗi 10 giây mọi tiến trình của app (RSS tính bằng KB, `%cpu` cộng dồn các nhân). Tiến trình tách là dòng `sherpa-onnx-offline-speaker-diarization`:
 
    ```bash
-   while true; do date +%T; ps -axo pid=,rss=,%cpu=,command= | grep -E 'CuNot|whisper-server' | grep -v grep; sleep 10; done
+   while true; do date +%T; ps -axo pid=,rss=,%cpu=,command= | grep -E 'CuNot|whisper-server|sherpa-onnx-offline-speaker-diarization' | grep -v grep; sleep 10; done
    ```
 
 5. Xong thì dừng hai lệnh đo (Ctrl+C), mở `~/Library/Application Support/hootnote/logs/diarize.log`, chép dòng cuối.

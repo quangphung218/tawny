@@ -15,5 +15,6 @@ resources/whisper-dev
 resources/whisper-bundle
 # cunot-helper đã build và ký (scripts/build-native.mjs)
 resources/native
-# model tách người nói (scripts/fetch-diarize.mjs)
+# model, binary tách người nói và gói sherpa-onnx tải về (scripts/fetch-diarize.mjs)
 resources/diarize
+resources/diarize-src

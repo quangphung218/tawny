@@ -63,7 +63,7 @@ export function resolveDep(dep, { fileDir, exeDir, rpaths = [], exists = existsS
   return cands.find(c => exists(c)) || '';
 }
 
-function tool(cmd, args) {
+export function tool(cmd, args) {
   const r = spawnSync(cmd, args, { encoding: 'utf8' });
   if (r.error || r.status !== 0) throw new Error(`${cmd} ${args.join(' ')}: ${(r.stderr || r.error?.message || '').trim()}`);
   return r.stdout;
@@ -121,7 +121,7 @@ const copy = (from, to) => copyFileSync(from, to, constants.COPYFILE_FICLONE);
  * Đổi đường dẫn thư viện trong binary sang @executable_path/<tên> rồi ký ad-hoc lại (install_name_tool làm hỏng chữ ký).
  * Trả danh sách thư viện không tìm được.
  */
-function stageBinary(srcBin, outBin) {
+export function stageBinary(srcBin, outBin) {
   const exeDir = path.dirname(srcBin); const binDir = path.dirname(outBin);
   copy(srcBin, outBin); chmodSync(outBin, 0o755);
   const queue = [{ src: srcBin, dst: outBin }]; const libs = new Set(); const lost = [];
