@@ -26,7 +26,8 @@ afterEach(() => { closeMenu(false); vi.unstubAllGlobals(); });
 describe('summaryMarkdown', () => {
   it('có tiêu đề, ngày giờ, người dự và các mục tóm tắt, không kèm lời thoại', () => {
     const md = summaryMarkdown(note());
-    expect(md).toMatch(/^# Họp P10\n\n.*12\/10 · 09:30\nNgười dự: Quang Phùng, Văn Minh\n/);
+    // Ngày và người dự trên một dòng: cách nhau một lần xuống dòng thì trình xem Markdown gộp thành một đoạn
+    expect(md).toMatch(/^# Họp P10\n\n[^\n]*12\/10 · 09:30 · Người dự: Quang Phùng, Văn Minh\n/);
     for (const h of ['## Tổng quan', '## Điểm chính', '## Quyết định', '## Việc cần làm', '## Câu hỏi còn mở']) expect(md).toContain(h);
     expect(md).toContain('- [ ] Viết helper (Văn Minh)');
     expect(md).toContain('- [x] Gửi biên bản (Chị Hà)');
@@ -54,6 +55,14 @@ describe('noteMarkdown', () => {
     expect(md).toContain('**Quang Phùng:** Bắt đầu nhé');
     expect(md).toContain('**Chị Hà:** Ok anh');
     expect(md).not.toContain('**spk2:**');
+  });
+  it('dòng đầu "<ngày> · Người dự: …" như bản tóm tắt; không có người dự thì chỉ ngày', () => {
+    expect(noteMarkdown(note()).split('\n')[2]).toMatch(/12\/10 · 09:30 · Người dự: Quang Phùng, Văn Minh$/);
+    expect(noteMarkdown(note({ attendees: [], start: '' })).split('\n')[2]).toMatch(/12\/10$/);
+  });
+  it('ghi chú tay giữ xuống dòng: dòng chữ liền nhau có ngắt dòng cứng, danh sách và dòng trống giữ nguyên', () => {
+    const md = noteMarkdown(note({ raw: 'Dòng một\nDòng hai\n- mục a\n- mục b\n\nĐoạn mới' }));
+    expect(md).toContain('## Ghi chú của tôi\nDòng một  \nDòng hai\n- mục a\n- mục b\n\nĐoạn mới\n');
   });
 });
 
