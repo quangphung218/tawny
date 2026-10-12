@@ -84,5 +84,12 @@ export function ensurePrivacy(s: Settings): boolean {
   return true;
 }
 
+/* ---------- Lịch ---------- */
+/** Đã có lịch nối vào app chưa. Bản desktop chỉ có Lịch trên máy Mac (Google/Outlook mô phỏng bị ẩn, giá trị đã lưu bỏ qua). */
+export function calendarLinked(c: Record<string, boolean> | undefined, desktop: boolean) {
+  if (!c) return false;
+  return desktop ? !!c.macos : !!(c.google || c.outlook || c.macos);
+}
+
 /* ---------- Tự phát hiện cuộc họp ---------- */
 export function defaultDetect(): DetectSettings { return { calendar: true, lead: 15, apps: true, micSwitch: true, muted: [] }; }
