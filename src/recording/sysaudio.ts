@@ -12,6 +12,10 @@ export type SysAudioFail = { ok: false; kind: SysAudioKind };
 /** Cách mở quyền thu âm thanh hệ thống (TCC kTCCServiceAudioCapture), dùng ở toast lúc ghi và Cài đặt › Quyền của app */
 export const SYSAUDIO_PERM_GUIDE = 'Mở Cài đặt hệ thống › Quyền riêng tư và bảo mật › Ghi màn hình và âm thanh hệ thống, bật Cú Nốt rồi ghi lại.';
 
+/** Helper không thu được thì có thử getDisplayMedia (loopback, electron/main.ts) như bản 0.1 không. Chỉ thiếu quyền thì không:
+    quyền thu âm thanh hệ thống bị chặn thì loopback cũng không có tiếng (electron#52738), chỉ ghi micro và chỉ cách mở quyền. */
+export function tryDisplayMedia(kind: SysAudioKind) { return kind !== 'permission'; }
+
 /** Chạy helper. Không được thì trả lý do: missing khi không có cầu nối, kind của helper khi helper lỗi,
     error khi start ném lỗi hoặc port không tới trong `portWaitMs` sau khi start trả về. */
 export async function startSysAudio(api: SysAudioApi | undefined = bridge()?.sysAudio, portWaitMs = 1000): Promise<SysAudioSession | SysAudioFail> {
