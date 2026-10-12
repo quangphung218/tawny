@@ -144,13 +144,15 @@ Cách làm:
 2. Để Cú Nốt mở, không ghi. Lần lượt cho từng app bật micro rồi tắt hẳn: Zoom (vào phòng thử, bật mic), Microsoft Teams (cuộc gọi thử), Chrome (vào Google Meet, bật mic).
 3. Với Zoom: bấm **Không hỏi với Zoom**, rồi cho Zoom bật micro lần nữa.
 4. Đang ghi bằng Cú Nốt thì cho Chrome bật micro.
+5. Vẫn đang ghi, rời phòng Google Meet (Chrome tắt micro). Lần đầu bấm **Ghi tiếp**; vào lại phòng rồi rời lần nữa và không bấm gì.
 
 Mong đợi:
 
-- Mỗi app bật micro thì trong vài giây thẻ hiện: "Zoom đang dùng micro", "Microsoft Teams đang dùng micro", "Google Chrome (có thể là Google Meet) đang dùng micro".
+- Mỗi app bật micro thì trong vài giây thẻ hiện: "Zoom đang dùng micro", "Microsoft Teams đang dùng micro", "Google Chrome (có thể là Google Meet) đang dùng micro". Nút ghi **Không hỏi với Zoom**, **Không hỏi với Chrome**, nằm gọn trong thẻ.
 - Bản thân Cú Nốt ghi âm không làm hiện thẻ.
 - Sau **Không hỏi với Zoom**, Zoom bật micro không hiện thẻ; **Cài đặt** › **Tự phát hiện** có dòng **Không hỏi với** Zoom.
 - Đang ghi thì không hiện thẻ.
+- Rời phòng Meet khi đang ghi: thẻ "Cuộc họp có vẻ đã kết thúc" đếm ngược 30 giây. **Ghi tiếp** thì vẫn ghi; lần sau không bấm thì hết 30 giây tự dừng, có thông báo lý do, rồi tạo lời thoại và tóm tắt như bấm **Dừng ghi**.
 
 Kết quả:
 
@@ -161,6 +163,7 @@ Kết quả:
 | Chrome / Google Meet | ☐ | ☐ | |
 | Không hỏi với Zoom có tác dụng | ☐ | ☐ | |
 | Không hiện khi đang ghi | ☐ | ☐ | |
+| Rời Meet khi đang ghi: Ghi tiếp, rồi tự dừng sau 30 giây | ☐ | ☐ | |
 
 ## 6. Bộ nhớ và CPU khi họp 60 phút có tách người nói
 

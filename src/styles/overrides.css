@@ -70,6 +70,8 @@
 .detect-icon { flex: none; display: grid; place-items: center; width: 40px; height: 40px; border: var(--bw) solid var(--outline); border-radius: 12px; background: var(--sun-soft); color: var(--ink); }
 .detect-consent { display: flex; align-items: flex-start; gap: var(--s2); padding: var(--s2) var(--s3); border-radius: 12px; background: var(--surface-2); overflow-wrap: anywhere; }
 .detect-actions { display: flex; flex-wrap: wrap; gap: var(--s2); justify-content: flex-end; }
+/* Nhãn dài (tên app) xuống dòng trong nút thay vì đẩy nút ra ngoài thẻ */
+.detect-actions .btn { max-width: 100%; white-space: normal; text-align: center; overflow-wrap: anywhere; }
 /* Thẻ nổi đè lên góc dưới phải, đúng chỗ ô chat, nút Gửi và các control cuối màn: chừa đáy màn bằng phần thẻ chiếm
    để cuộn được mọi control lên trên thẻ, scroll-padding để focus/cuộn tới control không dừng lại dưới thẻ. */
 :root { --detect-clear: calc(var(--s6) + var(--detect-h, 0px) + var(--s3)); }

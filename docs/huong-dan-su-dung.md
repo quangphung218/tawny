@@ -167,6 +167,8 @@ Tích **Lần sau bỏ qua bước này** nếu không muốn thấy hộp này 
 
 App tự dừng khi im lặng 10 phút và khi ghi đủ 3 giờ. Đổi hai mức này ở **Cài đặt** › **Nâng cao** › **Hành vi ghi**.
 
+Bật **App họp dùng micro** thì app còn hỏi dừng khi app họp tắt micro, xem [Khi cuộc họp kết thúc](#thẻ-app-họp-đang-dùng-micro).
+
 ### Sau khi dừng
 
 Bấm **Dừng ghi**. Mặc định app tự xử lý: thanh dưới hiện "Đang tạo lời thoại", rồi "Đang tóm tắt". Bạn có thể làm việc khác trong lúc chờ, hoặc bấm **Huỷ**.
@@ -201,9 +203,18 @@ Khi Zoom, Microsoft Teams, hay trình duyệt (Chrome, Edge, Safari, Arc, thư�
 
 - **Ghi âm**: bắt đầu ghi. Đang có cuộc họp trong lịch thì ghi vào ghi chú của cuộc họp đó, không thì tạo ghi chú "Họp <tên app> <giờ>".
 - **Bỏ qua**: đóng thẻ. Lần sau app đó bật micro, thẻ lại hiện.
-- **Không hỏi với <tên app>**: không nhắc với app này nữa. Mở lại ở **Cài đặt** › **Tự phát hiện** › **Không hỏi với** › **Hỏi lại**.
+- **Không hỏi với <tên app>** (tên ngắn, ví dụ **Không hỏi với Chrome**): không nhắc với app này nữa, kể cả lúc cuộc họp kết thúc. Mở lại ở **Cài đặt** › **Tự phát hiện** › **Không hỏi với** › **Hỏi lại**.
 
 Thẻ không hiện khi bạn đang ghi.
+
+Khi cuộc họp kết thúc: đang ghi mà app họp tắt micro (và không còn app họp nào khác dùng micro), thẻ "Cuộc họp có vẻ đã kết thúc" hiện ở cùng góc, đếm ngược 30 giây:
+
+- **Dừng ghi**: dừng ngay, như bấm **Dừng ghi** ở màn ghi chú.
+- **Ghi tiếp** (hoặc Esc): đóng thẻ, ghi tiếp. Thẻ chỉ hiện lại khi app đó bật micro rồi tắt lần nữa.
+- Không bấm gì: hết 30 giây app tự dừng ghi, xử lý như bấm **Dừng ghi** và báo "Mình đã tự dừng ghi vì <tên app> đã tắt micro."
+- App họp bật lại micro trong lúc đếm (rớt mạng, vào lại phòng): thẻ tự đóng, vẫn ghi.
+
+Đang tạm dừng ghi thẻ vẫn hiện, hết giờ thì dừng hẳn.
 
 ## Tải file ghi âm có sẵn lên
 
