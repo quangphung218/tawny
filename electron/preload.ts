@@ -87,6 +87,11 @@ contextBridge.exposeInMainWorld('cuNot', {
     status: () => ipcRenderer.invoke('cu-not:calendar', 'status'),
     fetch: (from: string, to: string) => ipcRenderer.invoke('cu-not:calendar', 'fetch', from, to),
   },
+  // Tách người nói trên máy (electron/diarize.ts): wav là WAV 16 kHz mono của kênh máy. abort(id) dừng việc đang chạy.
+  diarize: {
+    run: (id: number, wav: Uint8Array, seconds: number) => ipcRenderer.invoke('cu-not:diarize', id, wav, seconds),
+    abort: (id: number) => { ipcRenderer.send('cu-not:diarize-abort', id); },
+  },
   // Theo dõi app họp dùng micro qua cunot-helper mic-users --watch. watch(true, cb) trả trạng thái hiện tại, thay đổi sau đó tới qua cb.
   meetingDetect: {
     watch(on: boolean, onEvent?: (ev: MeetingWatchEvent) => void): Promise<MeetingWatchEvent> {

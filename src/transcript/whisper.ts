@@ -17,6 +17,7 @@ import { dropAudio } from '../recording/files';
 import { mascot } from '../shell/widgets';
 import { render } from '../router';
 import { type ChannelEnergy, channelEnergy, channelSpeaker, OTHER_NAME, OTHER_SPEAKER } from './channels';
+import { diarizeNote, shouldDiarize } from './diarize';
 
 /* ---------- whisper.cpp chạy trên máy: tạo lời thoại thật từ file ghi âm ---------- */
 export const WHISPER_CMD = './build/bin/whisper-server -m models/ggml-large-v3-turbo.bin --host 127.0.0.1 --port 17821';
@@ -43,7 +44,7 @@ export async function toWav16k(blob, onChannels?: (e: ChannelEnergy) => void) {
   return wavBlob(data.length, rate, i => data[i]);
 }
 // WAV PCM 16-bit mono; sample(i) trả mẫu Float32 thứ i
-function wavBlob(n, rate, sample) {
+export function wavBlob(n, rate, sample) {
   const ab = new ArrayBuffer(44 + n * 2); const v = new DataView(ab);
   const w = (o, s) => { for (let i = 0; i < s.length; i++) v.setUint8(o + i, s.charCodeAt(i)); };
   w(0, 'RIFF'); v.setUint32(4, 36 + n * 2, true); w(8, 'WAVE'); w(12, 'fmt '); v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true);
@@ -150,5 +151,7 @@ export async function whisperTranscribe(noteId, opts: Record<string, any> = {}) 
   if (opts.drop) dropAudio(n);
   save(); render();
   toast(`Đã tạo ${lines.length} đoạn lời thoại bằng whisper.cpp trong ${fmtTimer(n.whisper.seconds)}.`, 'success', 4500);
+  // Tách người nói (tuỳ chọn) chạy sau whisper, trước tóm tắt; lỗi hay huỷ thì giữ Tôi / Người bên kia
+  if (shouldDiarize(n)) await diarizeNote(n.id);
   if (opts.then === 'enhance') enhance(n.id, { bg: opts.bg });
 }

@@ -9,6 +9,7 @@ import { connect, keyHint } from './ai-connect.js';
 import { setupCalendar } from './calendar.js';
 import { cloudChat, parseChatRequest } from './cloud-chat.js';
 import { listModels } from './cloud-models.js';
+import { killDiarizeNow, setupDiarize } from './diarize.js';
 import { killMeetingDetectNow, setupMeetingDetect } from './meeting-detect.js';
 import { killSystemAudioNow, setupSystemAudio } from './system-audio.js';
 import { killWhisperNow, startWhisper, stopWhisper, whisperEndpoint, whisperLogFile, whisperRunning } from './whisper.js';
@@ -296,6 +297,10 @@ app.whenReady().then(async () => {
   setupMeetingDetect(isAppUrl);
   app.on('will-quit', killMeetingDetectNow);
   process.on('exit', killMeetingDetectNow);
+  // Tách người nói bằng sherpa-onnx trong utilityProcess; app thoát thì dừng việc đang chạy, xoá file tạm
+  setupDiarize(isAppUrl);
+  app.on('will-quit', killDiarizeNow);
+  process.on('exit', killDiarizeNow);
   await setupWhisper();
   createWindow();
   app.on('activate', () => { if (!BrowserWindow.getAllWindows().length) createWindow(); });
