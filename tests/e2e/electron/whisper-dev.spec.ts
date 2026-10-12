@@ -1,5 +1,5 @@
 import { execFileSync } from 'node:child_process';
-import { mkdtempSync, rmSync } from 'node:fs';
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { expect, test, type Page } from '@playwright/test';
@@ -18,7 +18,15 @@ const state = readDevWhisper();
 const linh = (() => { try { return /^Linh\s/m.test(execFileSync('say', ['-v', '?'], { encoding: 'utf8' })); } catch { return false; } })();
 
 test.skip(process.platform !== 'darwin' || !state, 'Chưa có whisper.cpp từ npm run whisper:dev');
-test.skip(!linh, 'macOS chưa có giọng tiếng Việt Linh cho say');
+
+/** WAV 16 kHz mono: `seconds` giây nhiễu trắng rất nhỏ (biên độ `amp`), cố định theo hạt giống để lần chạy nào cũng như nhau */
+function noiseWav(file: string, seconds: number, amp: number) {
+  const n = seconds * 16000; const b = Buffer.alloc(44 + n * 2);
+  b.write('RIFF', 0); b.writeUInt32LE(36 + n * 2, 4); b.write('WAVEfmt ', 8); b.writeUInt32LE(16, 16); b.writeUInt16LE(1, 20); b.writeUInt16LE(1, 22);
+  b.writeUInt32LE(16000, 24); b.writeUInt32LE(32000, 28); b.writeUInt16LE(2, 32); b.writeUInt16LE(16, 34); b.write('data', 36); b.writeUInt32LE(n * 2, 40);
+  let seed = 1; for (let i = 0; i < n; i++) { seed = (seed * 1103515245 + 12345) & 0x7fffffff; b.writeInt16LE(Math.round((seed / 0x7fffffff * 2 - 1) * amp * 0x7fff), 44 + i * 2); }
+  writeFileSync(file, b);
+}
 
 /** Ghi chú có file tải lên tên `name` trong dữ liệu đã lưu */
 const importedNote = (page: Page, name: string) => page.evaluate(([k, f]) => {
@@ -27,6 +35,7 @@ const importedNote = (page: Page, name: string) => page.evaluate(([k, f]) => {
 }, [STORE_KEY, name]);
 
 test('whisper:dev → electron:dev: file tiếng Việt tải lên thành lời thoại whisper.cpp thật', async () => {
+  test.skip(!linh, 'macOS chưa có giọng tiếng Việt Linh cho say');
   test.setTimeout(240_000);
   const tmp = mkdtempSync(path.join(tmpdir(), 'cu-not-whisper-dev-'));
   const wav = path.join(tmp, 'xin-chao.wav');
@@ -47,6 +56,29 @@ test('whisper:dev → electron:dev: file tiếng Việt tải lên thành lời 
     const text = (await importedNote(page, 'xin-chao.wav')).transcript.map((l: any[]) => l[1]).join(' ').toLowerCase().replace(/\s+/g, ' ');
     expect(text).toContain('xin chào mọi người');
     expect(text).toContain('kế hoạch');
+  } finally {
+    await run.close();
+    rmSync(tmp, { recursive: true, force: true });
+  }
+});
+
+test('file gần như im lặng (nhiễu rất nhỏ, 60 giây): whisper.cpp thật không bịa ra đoạn lời thoại nào', async () => {
+  test.skip(!state?.vad, 'Kết quả whisper:dev chưa có model VAD, chạy lại npm run whisper:dev');
+  test.setTimeout(240_000);
+  const tmp = mkdtempSync(path.join(tmpdir(), 'cu-not-whisper-dev-'));
+  const wav = path.join(tmp, 'im-lang.wav');
+  noiseWav(wav, 60, 0.003);
+  const run = await launchApp({ env: devWhisperEnv({}, { state }).env });
+  try {
+    const { page } = run;
+    await page.evaluate(() => { location.hash = '#/recordings'; });
+    const chooser = page.waitForEvent('filechooser');
+    await page.locator('[data-action="import-audio"]').first().click();
+    await (await chooser).setFiles(wav);
+    await expect(page.getByText('whisper.cpp không nghe thấy lời nói nào trong file này.')).toBeVisible({ timeout: 180_000 });
+    const note = await importedNote(page, 'im-lang.wav');
+    expect(note.tsource).not.toBe('whisper-local');
+    expect(note.transcript).toEqual([]);
   } finally {
     await run.close();
     rmSync(tmp, { recursive: true, force: true });

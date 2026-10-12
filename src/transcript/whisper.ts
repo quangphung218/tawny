@@ -69,19 +69,36 @@ function continuesWord(s) {
   const w = Array.isArray(s.words) ? s.words.find(x => x && String(x.word || '')) : null;
   return !!w && !/^\s/.test(String(w.word));
 }
-/* energy (file 'mic+system'): mỗi đoạn gán 'me' hoặc người bên kia theo kênh trội trong khoảng thời gian của đoạn; không có thì mọi đoạn là 'me' */
+/* Đoạn whisper tự đánh giá là im lặng: xác suất không có lời nói cao và độ tin thấp (cùng ngưỡng mặc định của whisper,
+   no_speech_prob > 0,6 và avg_logprob < -1). Server không trả hai số này thì giữ đoạn. */
+function silentSeg(s) {
+  const p = Number(s.no_speech_prob); const lp = Number(s.avg_logprob);
+  return Number.isFinite(p) && Number.isFinite(lp) && p > 0.6 && lp < -1;
+}
+/* Khoá so trùng: chữ thường, bỏ dấu câu, ký hiệu và chữ số ("…trước thứ 7." và "…trước thứ 8." là một câu lặp) */
+const dupKey = (t: string) => t.normalize('NFC').toLowerCase().replace(/[\p{P}\p{S}\p{N}]+/gu, ' ').replace(/\s+/g, ' ').trim();
+// Câu ngắn hơn số chữ này ("Vâng.", "Ok ok") lặp lại vẫn có thể là lời thật nên giữ
+const DUP_MIN_WORDS = 3;
+/* Bỏ đoạn im lặng và đoạn lặp lại gần nguyên văn đoạn liền trước (whisper bịa trên tiếng ồn rồi lặp theo ngữ cảnh), giữ đoạn đầu.
+   energy (file 'mic+system'): mỗi đoạn gán 'me' hoặc người bên kia theo kênh trội trong khoảng thời gian của đoạn; không có thì mọi đoạn là 'me' */
 export function whisperLines(data, energy?: ChannelEnergy | null) {
   const segs = Array.isArray(data && data.segments) ? data.segments : [];
   const lines = [];
+  // Đoạn trước đã bị bỏ thì phần chữ nối tiếp của nó cũng bỏ, không ghép nhầm vào dòng trước nữa
+  let dropped = false;
   for (const s of segs) {
     const text = String(s.text || '').trim(); if (!text) continue;
     const last = lines[lines.length - 1];
-    if (last && continuesWord(s)) { last[1] += text; continue; }
+    if (continuesWord(s) && (dropped || last)) { if (!dropped) last[1] += text; continue; }
+    const key = dupKey(text);
+    dropped = silentSeg(s) || (!!last && key.split(' ').length >= DUP_MIN_WORDS && key === dupKey(last[1]));
+    if (dropped) continue;
     const from = +s.start || (s.offsets ? s.offsets.from / 1000 : 0); const to = +s.end || (s.offsets ? s.offsets.to / 1000 : 0) || from;
     const who = energy ? channelSpeaker(energy, from, to, last ? last[0] : 'me') : 'me';
     lines.push([who, text, Math.max(0, Math.round(from))]);
   }
-  if (!lines.length && data && data.text && data.text.trim()) lines.push(['me', data.text.trim(), 0]);
+  // Chỉ dùng text khi server không trả segments; mọi đoạn đều bị bỏ (im lặng) thì không lấy lại chữ bịa ở text
+  if (!segs.length && data && data.text && data.text.trim()) lines.push(['me', data.text.trim(), 0]);
   return lines;
 }
 export async function whisperPing(url) {
@@ -140,6 +157,8 @@ export async function whisperTranscribe(noteId, opts: Record<string, any> = {}) 
   step(2);
   const fd = new FormData(); const c = aiCfg().stt;
   fd.append('file', wav, 'cu-not.wav'); fd.append('response_format', 'verbose_json'); fd.append('temperature', '0');
+  // Cả với server người dùng tự chạy: không nạp chữ đoạn trước làm ngữ cảnh (gây lặp câu), chặn token không phải lời nói
+  fd.append('no_context', 'true'); fd.append('suppress_nst', 'true');
   const lg = state.settings.language; fd.append('language', lg === 'auto' ? 'auto' : lg === 'en' ? 'en' : 'vi');
   const vocab = recCfg().vocab.split('\n').map(x => x.trim()).filter(Boolean).join(', '); if (vocab) fd.append('prompt', vocab);
   let data;
