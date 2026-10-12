@@ -25,10 +25,10 @@ npm run dist:mac        # release/Cu-Not-<version>-arm64.dmg
 `npm run dist:mac` chạy `scripts/whisper-bundle.mjs`, `scripts/build-native.mjs` và `scripts/fetch-diarize.mjs` mỗi script hai lần (trước và sau `electron-builder`), rồi chạy thử app:
 
 1. Trước khi build: lấy `whisper-server` từ `resources/whisper/bin` (`fetch-whisper.sh`), không có thì từ `resources/whisper-dev/bin` (`whisper:dev`). Lấy model `WHISPER_MODEL` (mặc định `ggml-small-q5_1.bin`) từ `resources/whisper/models`, không có thì từ `resources/whisper-dev/models`, và kiểm SHA-256. Chép binary, các thư viện ngoài hệ thống mà binary cần (ví dụ `libomp` của Homebrew, đổi đường dẫn sang `@executable_path` rồi ký ad-hoc lại) và đúng một model vào `resources/whisper-bundle/` (không commit).
-2. Trước khi build: `scripts/build-native.mjs` build `cunot-helper` từ `native/cunot-helper/*.swift` (`xcrun swiftc`, `arm64-apple-macos14.2`), ký ad-hoc với hardened runtime và `build/entitlements.mac.plist` vào `resources/native/` (không commit), rồi chạy `cunot-helper audio-tap --probe`. Thiếu Xcode Command Line Tools hay `swiftc` thì dừng và in `xcode-select --install`.
+2. Trước khi build: `scripts/build-native.mjs` build `cunot-helper` từ `native/cunot-helper/*.swift` (`xcrun swiftc`, `arm64-apple-macos13.0`), ký ad-hoc với hardened runtime và `build/entitlements.mac.plist` vào `resources/native/` (không commit), rồi chạy `cunot-helper audio-tap --probe`. Thiếu Xcode Command Line Tools hay `swiftc` thì dừng và in `xcode-select --install`.
 3. Trước khi build: `scripts/fetch-diarize.mjs` tải model segmentation pyannote-3.0 và embedding 3D-Speaker CAM++ của sherpa-onnx vào `resources/diarize/` (không commit), kiểm SHA-256 cố định trong script; file đã khớp thì không tải lại. `electron-builder.yml` chép thư mục này vào `CuNot.app/Contents/Resources/diarize`. `node_modules` thiếu `sherpa-onnx-node` (chưa chạy `npm install`) thì chỉ cảnh báo: bản đóng gói vẫn chạy, công tắc Tách người nói báo thiếu bộ tách.
 4. Sau `electron-builder`: kiểm `release/mac-arm64/CuNot.app/Contents/Resources/whisper` có `bin/whisper-server` chạy được, app sẽ chọn đúng model, mọi thư viện ngoài hệ thống nằm cạnh binary, rồi in danh sách file.
-5. Sau đó: kiểm `CuNot.app/Contents/Resources/native/cunot-helper` là arm64, đã ký và `audio-tap --probe` in đúng một dòng JSON. Kết quả `{"ok":false,"kind":"permission",…}` vẫn đạt: quyền thu âm thanh hệ thống tính cho app chạy lệnh (Terminal), không phải `CuNot.app`.
+5. Sau đó: kiểm `CuNot.app/Contents/Resources/native/cunot-helper` là arm64, in minos (`otool -l`) và dừng nếu lớn hơn 13.0, đã ký và `audio-tap --probe` in đúng một dòng JSON. Kết quả `{"ok":false,"kind":"permission",…}` vẫn đạt: quyền thu âm thanh hệ thống tính cho app chạy lệnh (Terminal), không phải `CuNot.app`.
 6. Sau đó: `scripts/fetch-diarize.mjs --check-app` kiểm `CuNot.app/Contents/Resources/diarize` có đủ hai file `.onnx` đúng SHA-256, `Contents/Resources/app.asar.unpacked/node_modules/sherpa-onnx-darwin-arm64` có addon `.node` arm64 và mọi thư viện `@rpath`/`@loader_path` mà addon cần (`otool -L`). Rồi chạy `dist-electron/diarize-worker.js` trong `app.asar` bằng file thực thi của app (`ELECTRON_RUN_AS_NODE=1`) trên 1 giây im lặng. Thiếu gì thì dừng (mã thoát 1), in thiếu gì và lệnh để có (`node scripts/fetch-diarize.mjs`, `npm install`).
 7. Cuối cùng `scripts/check-packaged-launch.mjs` chạy file thực thi trong `CuNot.app` (dữ liệu ghi vào thư mục tạm qua `CU_NOT_USER_DATA`), đợi 10 giây, rồi tắt app. App phải còn chạy và đã có tiến trình `Helper (Renderer)` (cửa sổ đã mở). App chết sớm thì lệnh dừng (mã thoát 1), in mã thoát, log và tóm tắt crash report mới nhất trong `~/Library/Logs/DiagnosticReports`.
 
@@ -210,11 +210,11 @@ Kiểm lời thoại thật: `npx playwright test tests/e2e/electron/whisper-dev
 | Mục | Giá trị |
 | --- | --- |
 | Mã nguồn | `native/cunot-helper/*.swift` (`main.swift`, `AudioTap.swift`, `Calendar.swift`, `MicUsers.swift`, `Output.swift`) |
-| Build | `node scripts/build-native.mjs` (`dist:mac` tự chạy): `xcrun swiftc -O -target arm64-apple-macos14.2`, ký ad-hoc với hardened runtime và `build/entitlements.mac.plist` |
+| Build | `node scripts/build-native.mjs` (`dist:mac` tự chạy): `xcrun swiftc -O -target arm64-apple-macos13.0` (macOS thấp nhất của Electron 44), ký ad-hoc với hardened runtime và `build/entitlements.mac.plist` |
 | Kết quả build | `resources/native/cunot-helper` (không commit) |
 | Trong `.app` | `CuNot.app/Contents/Resources/native/cunot-helper` (`extraResources` trong `electron-builder.yml`) |
-| Kiểm bản đóng gói | `node scripts/build-native.mjs --check-app [đường/dẫn/CuNot.app]` |
-| Cần | macOS 14.2 trở lên, chip Apple, Xcode Command Line Tools |
+| Kiểm bản đóng gói | `node scripts/build-native.mjs --check-app [đường/dẫn/CuNot.app]`: in minos, báo lỗi nếu lớn hơn 13.0 |
+| Cần | Chạy: macOS 13 trở lên, chip Apple (`audio-tap` cần 14.2, `mic-users` cần 14). Build: Xcode Command Line Tools |
 
 Tiến trình chính tìm helper theo thứ tự (`findHelper` trong `electron/system-audio.ts`):
 
@@ -226,11 +226,11 @@ Tiến trình chính tìm helper theo thứ tự (`findHelper` trong `electron/s
 
 | Lệnh | Dùng ở | Kết quả |
 | --- | --- | --- |
-| `audio-tap --probe` | `dist:mac`, `cu-not:sysaudio-probe` | Một dòng JSON ra stdout: `{"ok":true}` hoặc `{"ok":false,"kind":"permission\|unsupported\|error","detail":…}` |
+| `audio-tap --probe` | `dist:mac`, `cu-not:sysaudio-probe` | Một dòng JSON ra stdout: `{"ok":true}` hoặc `{"ok":false,"kind":"permission\|unsupported\|error","detail":…}`; dưới macOS 14.2 là `unsupported` |
 | `audio-tap` | `electron/system-audio.ts` | PCM float32 LE mono 48000 Hz ra stdout; trạng thái và lỗi JSON từng dòng ra stderr (`{"event":"started","sampleRate":…}`, `{"event":"error","kind":…}`) |
 | `events --status` | `electron/calendar.ts` | Trạng thái quyền lịch, không hỏi: `{"ok":true,"status":"granted\|prompt\|denied","calendars"?:n}` |
 | `events --from <ISO> --to <ISO>` | `electron/calendar.ts` | Chưa hỏi thì macOS hiện hộp xin quyền Lịch, rồi `{"ok":true,"calendars":n,"events":[…]}` hoặc `{"ok":false,"kind":"denied\|error"}` |
-| `mic-users [--watch]` | `electron/meeting-detect.ts` | `{"apps":[{"pid","bundleId","name"}]}` các app đang thu micro; `--watch` in lại mỗi khi danh sách đổi, tới khi SIGTERM hoặc stdin đóng |
+| `mic-users [--watch]` | `electron/meeting-detect.ts` | `{"apps":[{"pid","bundleId","name"}]}` các app đang thu micro; `--watch` in lại mỗi khi danh sách đổi, tới khi SIGTERM hoặc stdin đóng. Dưới macOS 14: `{"ok":false,"kind":"unsupported",…}` rồi thoát |
 
 Helper giữ stdin mở và tự thoát khi tiến trình chính chết. Thoát app (⌘Q) thì tiến trình chính gửi SIGTERM cho mọi helper đang chạy.
 
@@ -240,8 +240,8 @@ Helper giữ stdin mở và tự thoát khi tiến trình chính chết. Thoát 
 | --- | --- | --- | --- |
 | Micro | Lần đầu ghi âm | `NSMicrophoneUsageDescription`, `com.apple.security.device.audio-input` | `Microphone` |
 | Thu âm thanh hệ thống | Lần đầu ghi với nguồn "Micro và âm thanh của máy" | `NSAudioCaptureUsageDescription` | `AudioCapture` |
-| Lịch | Lần đầu bật Cài đặt › Lịch › Lịch trên máy Mac | `NSCalendarsFullAccessUsageDescription`, `com.apple.security.personal-information.calendars` | `Calendar` |
-| Ghi màn hình | Chỉ khi rơi về đường getDisplayMedia (không có helper hoặc macOS dưới 14.2) | | `ScreenCapture` |
+| Lịch | Lần đầu bật Cài đặt › Lịch › Lịch trên máy Mac | `NSCalendarsFullAccessUsageDescription` (macOS 13: `NSCalendarsUsageDescription`), `com.apple.security.personal-information.calendars` | `Calendar` |
+| Ghi màn hình | Chỉ khi rơi về đường getDisplayMedia (helper không thu được vì lý do khác thiếu quyền) | | `ScreenCapture` |
 
 Khoá `Info.plist` nằm trong `mac.extendInfo` của `electron-builder.yml`, entitlement trong `build/entitlements.mac.plist`. Chỉ bản đóng gói có các khoá này: kiểm quyền trên `CuNot.app`, không trên `npm run electron:dev`. Cách xoá quyền để macOS hỏi lại: [README](../README.md#lỗi-hay-gặp). Tên dịch vụ theo [Resetting access to protected resources in macOS](https://developer.apple.com/documentation/xcode/resetting-access-to-protected-resources-in-macos).
 
@@ -250,8 +250,8 @@ Khoá `Info.plist` nằm trong `mac.extendInfo` của `electron-builder.yml`, en
 Nguồn thu "Micro và âm thanh của máy" (`recording.source = 'mic-tab'`) thử lần lượt (`startCapture` trong `src/recording/capture.ts`):
 
 1. `cunot-helper audio-tap` (Core Audio tap): renderer gọi `cu-not:sysaudio-start`, tiến trình chính chạy helper, chia PCM thành mẩu khoảng 100 ms và gửi qua `MessagePortMain`; renderer phát qua `AudioWorkletNode` (`src/recording/sysaudio.ts`).
-2. `getDisplayMedia`, chỉ khi không có helper (`missing`) hoặc macOS dưới 14.2 (`unsupported`): tiến trình chính (`setDisplayMediaRequestHandler` trong `electron/main.ts`) trả màn hình đầu tiên kèm `audio: 'loopback'`, không có hộp chọn. Đường này cần quyền Ghi màn hình.
-3. Chỉ micro, kèm thông báo "Không thu được âm thanh của máy. Mình chỉ ghi từ micro.". Helper báo thiếu quyền (`permission`), lỗi (`error`) hay 2 giây không có mẩu PCM (`nodata`) thì vào thẳng bước này; thiếu quyền thì thông báo kèm cách mở Cài đặt hệ thống › Quyền riêng tư và bảo mật › Ghi màn hình và âm thanh hệ thống.
+2. `getDisplayMedia`, khi helper không thu được: không có helper (`missing`), helper không chạy được trên máy này (`unsupported`: macOS dưới 14.2, sai kiến trúc, dyld lỗi hoặc thoát mà không in gì), lỗi (`error`) hay 2 giây không có mẩu PCM (`nodata`). Tiến trình chính (`setDisplayMediaRequestHandler` trong `electron/main.ts`) trả màn hình đầu tiên kèm `audio: 'loopback'`, không có hộp chọn. Đường này cần quyền Ghi màn hình.
+3. Chỉ micro, kèm thông báo "Không thu được âm thanh của máy. Mình chỉ ghi từ micro.", khi getDisplayMedia cũng không thu được. Helper báo thiếu quyền (`permission`) thì vào thẳng bước này, thông báo kèm cách mở Cài đặt hệ thống › Quyền riêng tư và bảo mật › Ghi màn hình và âm thanh hệ thống.
 
 Cài đặt › Nâng cao › Quyền của app, hàng "Âm thanh của máy" gọi `cu-not:sysaudio-probe` khi mở màn Cài đặt (nhớ kết quả 30 giây):
 

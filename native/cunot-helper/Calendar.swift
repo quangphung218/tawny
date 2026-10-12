@@ -1,18 +1,32 @@
-// events: đọc lịch trên máy bằng EventKit (quyền "Toàn quyền truy cập" lịch, macOS 14+).
-// Quyền tính cho app chịu trách nhiệm (CuNot.app, cần NSCalendarsFullAccessUsageDescription và entitlement
-// com.apple.security.personal-information.calendars khi bật hardened runtime).
+// events: đọc lịch trên máy bằng EventKit (quyền "Toàn quyền truy cập" lịch từ macOS 14; macOS 13 dùng quyền lịch cũ).
+// Quyền tính cho app chịu trách nhiệm (CuNot.app, cần NSCalendarsFullAccessUsageDescription, NSCalendarsUsageDescription
+// cho macOS 13, và entitlement com.apple.security.personal-information.calendars khi bật hardened runtime).
 // Tài liệu: https://developer.apple.com/documentation/technotes/tn3152-migrating-to-the-latest-calendar-access-levels
 import EventKit
 import Foundation
 
 enum CalendarEvents {
+  /** Đọc được sự kiện: fullAccess từ macOS 14, authorized trên macOS 13. */
+  static func canRead(_ st: EKAuthorizationStatus) -> Bool {
+    if #available(macOS 14.0, *) { return st == .fullAccess }
+    return st == .authorized
+  }
+
   /** granted: đọc được; prompt: chưa hỏi; denied: bị từ chối, bị hạn chế hoặc chỉ cho ghi. */
   static func statusName(_ st: EKAuthorizationStatus) -> String {
-    switch st {
-    case .fullAccess: return "granted"
-    case .notDetermined: return "prompt"
-    default: return "denied"
+    if canRead(st) { return "granted" }
+    return st == .notDetermined ? "prompt" : "denied"
+  }
+
+  /** Hỏi quyền đọc lịch (macOS hiện hộp xin quyền), chờ tới khi người dùng chọn. */
+  static func requestAccess(_ store: EKEventStore) {
+    let done = DispatchSemaphore(value: 0)
+    if #available(macOS 14.0, *) {
+      store.requestFullAccessToEvents { _, _ in done.signal() }
+    } else {
+      store.requestAccess(to: .event) { _, _ in done.signal() }
     }
+    done.wait()
   }
 
   static func emitJSON(_ obj: [String: Any]) {
@@ -38,7 +52,7 @@ enum CalendarEvents {
   static func status() -> Int32 {
     let st = EKEventStore.authorizationStatus(for: .event)
     var out: [String: Any] = ["ok": true, "status": statusName(st)]
-    if st == .fullAccess { out["calendars"] = EKEventStore().calendars(for: .event).count }
+    if canRead(st) { out["calendars"] = EKEventStore().calendars(for: .event).count }
     emitJSON(out)
     return 0
   }
@@ -50,13 +64,9 @@ enum CalendarEvents {
       return 0
     }
     let store = EKEventStore()
-    if EKEventStore.authorizationStatus(for: .event) == .notDetermined {
-      let done = DispatchSemaphore(value: 0)
-      store.requestFullAccessToEvents { _, _ in done.signal() }
-      done.wait()
-    }
+    if EKEventStore.authorizationStatus(for: .event) == .notDetermined { requestAccess(store) }
     let st = EKEventStore.authorizationStatus(for: .event)
-    guard st == .fullAccess else {
+    guard canRead(st) else {
       emitJSON(["ok": false, "kind": "denied", "detail": "macOS chưa cho phép đọc lịch (trạng thái \(st.rawValue))"])
       return 0
     }

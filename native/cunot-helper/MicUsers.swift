@@ -7,6 +7,7 @@ import AppKit
 import CoreAudio
 import Foundation
 
+@available(macOS 14.0, *)
 enum MicUsers {
   struct App: Equatable {
     let pid: pid_t

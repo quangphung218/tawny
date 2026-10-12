@@ -1,5 +1,6 @@
 // cunot-helper: tiến trình con của CuNot.app cho các việc cần API macOS gốc.
-// Build: node scripts/build-native.mjs (swiftc, arm64, macOS 14.2) → resources/native/cunot-helper.
+// Build: node scripts/build-native.mjs (swiftc, arm64, macOS 13.0) → resources/native/cunot-helper.
+// API mới hơn 13.0 nằm sau #available/@available; máy cũ hơn thì lệnh con đó trả kind "unsupported".
 //
 //   cunot-helper audio-tap --probe   in 1 dòng JSON ra stdout: {"ok":true} hoặc {"ok":false,"kind":…,"detail":…}
 //   cunot-helper audio-tap           ghi PCM float32 LE mono 48000 Hz ra stdout, trạng thái/lỗi JSON từng dòng ra stderr
@@ -8,7 +9,8 @@
 //                                    chưa hỏi thì xin quyền lịch, in 1 dòng JSON {"ok":true,"calendars":n,"events":[…]}
 //                                    hoặc {"ok":false,"kind":"denied|error","detail":…}
 //   cunot-helper mic-users [--watch] in 1 dòng JSON {"apps":[{"pid":…,"bundleId":…,"name":…}]} các app đang thu micro;
-//                                    --watch: in ngay rồi mỗi lần danh sách đổi, tới khi SIGTERM/SIGINT hoặc stdin đóng
+//                                    --watch: in ngay rồi mỗi lần danh sách đổi, tới khi SIGTERM/SIGINT hoặc stdin đóng.
+//                                    Dưới macOS 14: in {"ok":false,"kind":"unsupported","detail":…} rồi thoát 0
 import Foundation
 
 let args = Array(CommandLine.arguments.dropFirst())
@@ -17,11 +19,15 @@ func supportsTaps() -> Bool {
   ProcessInfo.processInfo.isOperatingSystemAtLeast(OperatingSystemVersion(majorVersion: 14, minorVersion: 2, patchVersion: 0))
 }
 
+func needs(_ version: String) -> String {
+  "cần macOS \(version) trở lên (máy đang chạy \(ProcessInfo.processInfo.operatingSystemVersionString))"
+}
+
 switch args.first {
 case "audio-tap":
   let probe = args.dropFirst().contains("--probe")
   guard supportsTaps(), #available(macOS 14.2, *) else {
-    let detail = "Core Audio tap cần macOS 14.2 trở lên (máy đang chạy \(ProcessInfo.processInfo.operatingSystemVersionString))"
+    let detail = "Core Audio tap \(needs("14.2"))"
     if probe { emit(stdout: ["ok": false, "kind": "unsupported", "detail": detail]); exit(0) }
     emit(stderr: ["event": "error", "kind": "unsupported", "detail": detail])
     exit(1)
@@ -31,6 +37,10 @@ case "audio-tap":
 case "events":
   exit(CalendarEvents.run(Array(args.dropFirst())))
 case "mic-users":
+  guard #available(macOS 14.0, *) else {
+    emit(stdout: ["ok": false, "kind": "unsupported", "detail": "Danh sách process của Core Audio \(needs("14"))"])
+    exit(0)
+  }
   MicUsers.run(Array(args.dropFirst()))
 default:
   FileHandle.standardError.write("Cách dùng: cunot-helper audio-tap [--probe] | events --status | events --from <ISO> --to <ISO> | mic-users [--watch]\n".data(using: .utf8)!)
