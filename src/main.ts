@@ -23,8 +23,10 @@ import './styles/menu.css';
 // Vòng focus, ô đang lỗi và control đang khoá, ngoài prototype. Nạp sau cùng.
 import './styles/states.css';
 
+import { isDesktop } from './config/platform';
 import { state } from './core/state';
 import { initTheme } from './core/theme';
+import { initMenubar } from './desktop/menubar';
 import { PEOPLE } from './data/sample';
 import { installEvents } from './events';
 import './core/select';
@@ -45,5 +47,7 @@ installEvents();
 if (!location.hash) location.replace('#/home');
 if (navigator.mediaDevices && navigator.mediaDevices.enumerateDevices) listMics().then(() => { perm.known = new Set(perm.devices.map(d => d.deviceId)); });
 render();
+// Icon menubar (bản desktop): trạng thái ghi, Bắt đầu/Dừng ghi
+if (isDesktop()) initMenubar();
 purgeOldAudio();
 if (state.settings.onboarded) setTimeout(checkRecovery, 400);
