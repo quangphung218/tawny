@@ -356,6 +356,19 @@ Ghi chú khi đọc sơ đồ:
 | `versions`, `vActive` | Lịch sử tóm tắt và bản đang dùng |
 | `marks`, `speakers`, `chat`, `whisper`, `duration` | Mốc đánh dấu, tên người nói đã đổi, hỏi đáp, thông tin lần chạy whisper, số phút đã ghi |
 
+**Một thư mục (`folders`):**
+
+| Trường | Ý nghĩa |
+|---|---|
+| `id` | `uid('f')`, dạng `f-xxxxxx`. Ổn định, không đổi khi đổi tên; `note.folder` trỏ tới trường này |
+| `name` | Tên đã cắt khoảng trắng hai đầu. Không rỗng, không trùng tên thư mục khác (không phân biệt hoa thường, `folderNameError`). Ô nhập tên giới hạn 30 ký tự (`FOLDER_NAME_MAX`, `maxlength`) |
+| `color` | Màu chấm trong `FOLDER_COLORS` (8 màu). Thư mục mới lấy màu đang ít thư mục dùng nhất, bằng nhau thì theo thứ tự bảng màu |
+
+- Thứ tự trong mảng là thứ tự tạo và là thứ tự hiển thị.
+- Xoá thư mục không xoá ghi chú: ghi chú bên trong về không thư mục (`folder: ''`). Thông báo sau khi xoá có nút Hoàn tác (5 giây): đưa thư mục về đúng vị trí cũ và gắn lại những ghi chú vẫn chưa thuộc thư mục nào (`deleteFolder`, `undeleteFolder` trong `src/data/folders.ts`).
+- Dữ liệu mẫu (`fresh()`) có 4 thư mục riêng `SAMPLE_FOLDERS` với id cố định: `san-pham`, `tuyen-dung`, `khach-hang`, `ca-nhan`.
+- Migrate bản 4 tạo `folders` và chỉ tạo lại thư mục mẫu còn ghi chú đang gắn; bản 5 bỏ `folderSuggest` trỏ tới thư mục đã xoá (bảng dưới).
+
 **Phiên bản dữ liệu (`schemaVersion`):** hiện là 5 (`DATA_VERSION`). Khi mở app, `migrate()` chạy lần lượt các bước còn thiếu:
 
 | Lên bản | Việc làm |
