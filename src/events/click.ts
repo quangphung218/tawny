@@ -17,7 +17,7 @@ import { folderOf, noteById, sortedNotes, templateOf, uid, whoName } from '../da
 import { save } from '../data/save';
 import { migrate } from '../data/migrate';
 import { blank, fresh, STORE_KEY } from '../data/store';
-import { closeDetect, det, detectDismissed, detectRec, detectSim, dismissDetect } from '../detect';
+import { closeDetect, det, detectDismissed, detectRec, detectSim, dismissDetect, muteDetect } from '../detect';
 import { closeDrawer, openDrawer } from '../overlays/drawer';
 import { closeModal, confirmModal, openModal } from '../overlays/modal';
 import { closePalette, openPalette, runPalette } from '../overlays/palette';
@@ -77,7 +77,7 @@ export function onClick(e) {
     case 'detect-rec': detectRec(); break;
     case 'detect-dismiss': dismissDetect(); break;
     case 'detect-undismiss': detectDismissed().ids = []; det.seen.clear(); save(); render(); toast('Sẽ nhắc lại các cuộc họp đã bỏ qua hôm nay.', 'info', 2500); break;
-    case 'detect-mute': { const app = det.card && det.card.app; if (!app) break; const d = detectCfg(); if (!d.muted.includes(app)) d.muted.push(app); save(); closeDetect(); toast(`Sẽ không hỏi khi ${esc(app)} dùng micro.`, 'info', 4000, () => { d.muted = d.muted.filter(x => x !== app); save(); if (route().name === 'settings') render(); }); if (route().name === 'settings') render(); break; }
+    case 'detect-mute': muteDetect(); break;
     case 'detect-unmute': detectCfg().muted = []; save(); render(); toast('Sẽ hỏi lại với mọi app họp.', 'info', 1800); break;
     case 'detect-sim': { const sel = $('#detect-app'); detectSim(sel ? sel.value : 'Zoom'); break; }
     case 'detect-open': { const id = det.card && det.card.noteId; closeDetect(); if (id) go('note/' + id); break; }
