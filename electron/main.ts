@@ -13,6 +13,7 @@ import { killDiarizeNow, setupDiarize } from './diarize.js';
 import { killMeetingDetectNow, setupMeetingDetect } from './meeting-detect.js';
 import { killSystemAudioNow, setupSystemAudio } from './system-audio.js';
 import { killWhisperNow, startWhisper, stopWhisper, whisperEndpoint, whisperLogFile, whisperRunning } from './whisper.js';
+import { destroyPopup, hidePopup, isPopupAction, isPopupSender, popupHover, popupResize, setupMeetingPopup, showPopup } from './meeting-popup.js';
 import { createTray, setTrayState, type TrayAction } from './tray.js';
 import { shouldHideOnClose } from './window-life.js';
 
@@ -267,7 +268,7 @@ function createWindow() {
     if (win.isFullScreen()) { win.once('leave-full-screen', () => win.hide()); win.setFullScreen(false); }
     else win.hide();
   });
-  win.on('closed', () => { if (mainWindow === win) mainWindow = null; });
+  win.on('closed', () => { if (mainWindow === win) { mainWindow = null; destroyPopup(); } });
 
   // Không mở cửa sổ mới, không điều hướng ra ngoài app. Link http(s) mở bằng trình duyệt.
   win.webContents.setWindowOpenHandler(({ url }) => {
@@ -337,7 +338,30 @@ app.whenReady().then(async () => {
   powerMonitor.on('suspend', () => sendPower('suspend'));
   powerMonitor.on('resume', () => sendPower('resume'));
   setupTray();
+  setupPopup();
 });
+
+/* ---------- Popup nổi mời ghi khi phát hiện cuộc họp (electron/meeting-popup.ts) ---------- */
+function setupPopup() {
+  setupMeetingPopup({
+    url: DEV_URL ? new URL('popup.html', DEV_URL).toString() : `${APP_ORIGIN}/popup.html`,
+    preload: path.join(import.meta.dirname, 'popup-preload.js'),
+  });
+  // Chỉ cửa sổ chính được hiện/ẩn popup (trang popup cũng là app://cu-not nên loại riêng)
+  const fromMain = (e: Electron.IpcMainEvent) => isAppUrl(e.senderFrame?.url || '') && !isPopupSender(e.sender);
+  ipcMain.on('cu-not:popup-show', (e, card: unknown) => { if (fromMain(e)) showPopup(card); });
+  ipcMain.on('cu-not:popup-hide', e => { if (fromMain(e)) hidePopup(); });
+  // Tin từ trang popup: chỉ nhận từ đúng webContents của popup
+  ipcMain.on('cu-not:popup-size', (e, h: unknown) => { if (isPopupSender(e.sender)) popupResize(h); });
+  ipcMain.on('cu-not:popup-hover', (e, on: unknown) => { if (isPopupSender(e.sender)) popupHover(on); });
+  ipcMain.on('cu-not:popup-act', (e, a: unknown) => {
+    if (!isPopupSender(e.sender) || !isPopupAction(a)) return;
+    hidePopup();
+    // Ghi âm cần cửa sổ (hộp xin quyền micro, màn ghi chú) nên hiện cửa sổ trước
+    if (a === 'rec') showMainWindow();
+    if (mainWindow && !mainWindow.isDestroyed()) mainWindow.webContents.send('cu-not:popup-action', a);
+  });
+}
 
 /* ---------- Icon menubar (macOS): trạng thái ghi từ renderer, Bắt đầu/Dừng ghi gửi lại cửa sổ chính ---------- */
 function setupTray() {
