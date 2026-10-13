@@ -89,6 +89,14 @@ Icon menubar vẽ từ `assets/icon/tray.svg` (không ghi) và `assets/icon/tray
   | Tạm dừng | Như đang ghi, đồng hồ thêm `⏸` | Tạm dừng: <tiêu đề> · Dừng ghi · … |
 
   Bắt đầu ghi hiện cửa sổ chính rồi ghi vào cuộc họp trong lịch đang diễn ra; không có thì tạo ghi chú "Ghi nhanh <giờ>". Dừng ghi xử lý như bấm Dừng ghi trong app. Renderer báo trạng thái qua `cu-not:rec-state` (`window.cuNot.tray.state`), menubar gửi lệnh qua `cu-not:tray-action` (`window.cuNot.tray.onAction`).
+- Popup nổi mời ghi âm (`electron/meeting-popup.ts`, trang `popup.html`): thẻ nhỏ ở góc phải trên màn hình chính, cách mép 12px. Trên macOS là cửa sổ panel: nổi trên app toàn màn hình, hiện ở mọi Space, không lấy focus của app họp. Thẻ tự ẩn sau 15 giây, rê chuột vào thì dừng đếm, rời ra thì đếm lại từ đầu.
+
+  | Loại thẻ | Tiêu đề | Nút |
+  | --- | --- | --- |
+  | App họp dùng micro | `<app> đang dùng micro` | Không hỏi với `<app>` · Bỏ qua · Ghi âm |
+  | Lịch họp sắp bắt đầu | `Sắp họp: <tiêu đề>` | Bỏ qua · Ghi âm |
+
+  Bật nhắc báo mọi người thì thẻ có thêm dòng "Nhớ báo mọi người trước khi ghi.". Bấm vào thẻ rồi nhấn Enter là Ghi âm, Esc là Bỏ qua. Cửa sổ chính hiện/ẩn thẻ qua `cu-not:popup-show`, `cu-not:popup-hide` (`window.cuNot.popup.show`, `hide`); nút bấm về lại cửa sổ chính qua `cu-not:popup-action` (`window.cuNot.popup.onAction`), riêng Ghi âm hiện cửa sổ chính trước.
 - Máy ngủ hay thức dậy thì tiến trình chính báo cho giao diện qua `window.cuNot.power.onEvent` (`'suspend'`, `'resume'`).
 
 Trong giao diện:

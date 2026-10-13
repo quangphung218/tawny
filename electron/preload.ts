@@ -41,6 +41,10 @@ ipcRenderer.on('cu-not:power', (_e, ev: PowerEvent) => { powerListener?.(ev); })
 type TrayAction = 'start' | 'stop';
 let trayListener: ((a: TrayAction) => void) | null = null;
 ipcRenderer.on('cu-not:tray-action', (_e, a: TrayAction) => { trayListener?.(a); });
+// Popup họp nổi: tiến trình chính gửi nút người dùng bấm trên popup ('rec', 'dismiss', 'mute')
+type PopupAction = 'rec' | 'dismiss' | 'mute';
+let popupListener: ((a: PopupAction) => void) | null = null;
+ipcRenderer.on('cu-not:popup-action', (_e, a: PopupAction) => { popupListener?.(a); });
 const chatRetries = new Map<number, (attempt: number, max: number) => void>();
 ipcRenderer.on('cu-not:ai-chat-retry', (_e, id: number, attempt: number, max: number) => { chatRetries.get(id)?.(attempt, max); });
 
@@ -115,5 +119,12 @@ contextBridge.exposeInMainWorld('cuNot', {
   tray: {
     state(s: { active: boolean; paused: boolean; seconds: number; title: string }) { ipcRenderer.send('cu-not:rec-state', s); },
     onAction(cb: (a: TrayAction) => void) { trayListener = cb; },
+  },
+  // Popup nổi mời ghi khi phát hiện cuộc họp (electron/meeting-popup.ts): show hiện thẻ ở góc phải trên mà không lấy focus,
+  // hide ẩn; onAction nhận nút bấm trên popup
+  popup: {
+    show(card: unknown) { ipcRenderer.send('cu-not:popup-show', card); },
+    hide() { ipcRenderer.send('cu-not:popup-hide'); },
+    onAction(cb: (a: PopupAction) => void) { popupListener = cb; },
   },
 });
