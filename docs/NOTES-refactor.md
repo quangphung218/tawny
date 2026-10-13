@@ -83,5 +83,13 @@ Các hàm giao diện của màn ghi chú, Cài đặt, Model AI (`appendLine`, 
 
 ### Ghi chú cho test
 
-- `tests/unit/prototype-source.test.ts`: kiểm tra `src/legacy` đã xoá, mỗi hàm cấp cao nhất của script prototype được khai báo đúng một lần trong `src/` (trừ `fetchJSON` đã thay bằng `src/ai/http.ts` và `shareModal` đã thay bằng menu sổ `exportMenu` trong `src/screens/editor.ts`), và đủ 9 file màn.
+- `tests/unit/prototype-source.test.ts`: kiểm tra `src/legacy` đã xoá, mỗi hàm cấp cao nhất của script prototype được khai báo đúng một lần trong `src/` (trừ `fetchJSON` đã thay bằng `src/ai/http.ts` và `shareModal` đã thay bằng menu sổ `exportMenu` trong `src/screens/editor.ts`, danh sách `REPLACED`), `src/` không còn tên nào trong danh sách `REMOVED` (`buildEnhanced`, `chatAnswer`, xem mục dưới), và đủ 9 file màn.
 - `tests/e2e/shortcuts.spec.ts`: G rồi H/N/T/R/A, N, ?, C, Esc, Mod+J, Mod+Z, Mod+Enter, R/M/R (micro giả). Mod+K và Esc của bảng lệnh có sẵn ở `overlays.spec.ts`.
+
+## Xoá kết quả mẫu của AI (`src/ai/sample.ts`)
+
+`src/ai/sample.ts` đã xoá ở commit `6745a41` (PR #36). File chứa kết quả mẫu của prototype: `buildEnhanced` (bản tóm tắt dựng sẵn) và `chatAnswer` (câu trả lời hỏi đáp dựng sẵn).
+
+- Lý do: app thật không được âm thầm trả kết quả mẫu cho dữ liệu thật. Tóm tắt và hỏi đáp đều gọi model thật (`src/ai/summary.ts`, `src/ai/chat.ts`, `src/ai/cloud.ts`), không còn chỗ nào import `sample.ts`.
+- Test canh: `tests/unit/prototype-source.test.ts` có danh sách `REMOVED = ['buildEnhanced', 'chatAnswer']`. Test bỏ hai hàm này khỏi danh sách hàm prototype phải có trong `src/`, và báo lỗi nếu tên của chúng xuất hiện lại ở bất kỳ đâu trong `src/`.
+- Vẫn giữ: ghi chú mẫu cũ có `enhanced` nhưng không có `by` vẫn hiện nhãn "Kết quả mẫu, chưa dùng model thật." trong editor (`src/screens/editor.ts:107`) và "Bản mẫu" trên thanh phiên bản (`sample: !by`, `src/ai/versions.ts:13`, `:43`). Nhãn này chỉ đánh dấu dữ liệu mẫu có sẵn, không sinh kết quả mới.
