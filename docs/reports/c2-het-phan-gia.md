@@ -8,7 +8,7 @@ Kết quả 5 điều kiện xong của C2, danh sách PR, số liệu kiểm th
 | --- | --- | --- | --- |
 | 1 | Không còn đường gọi tới kết quả mẫu cho dữ liệu thật | Đạt | `src/ai/sample.ts` không tồn tại; `git grep` chỉ ra danh sách `REMOVED` của test canh; `tests/unit/stt-hidden.test.ts` 7 pass |
 | 2 | Nút Kết nối thử lại khi 503/429 | Đạt | `tests/unit/cloud-models.test.ts` 37 pass (503 rồi 200 → thành công; 429 ×3 → báo `quota`, gọi 3 lần) |
-| 3 | Toàn bộ kiểm thử pass offline | Chờ số liệu | typecheck 0 lỗi; `npm test` 788/790, 2 ca hỏng do sandbox chặn mở cổng (xem dưới); `test:e2e:offline` chờ chạy; `test:parity` chưa chạy được vì cổng 4173 bận |
+| 3 | Toàn bộ kiểm thử pass offline | Đạt một phần | typecheck 0 lỗi; `test:e2e:offline` 372 pass, 0 fail, 114/118 ca CSV; `npm test` 788/790, 2 ca hỏng do sandbox chặn mở cổng (xem dưới); `test:parity` chưa chạy được vì cổng 4173 bận |
 | 4 | Test nguồn prototype và ghi chép refactor khớp | Đạt | `tests/unit/prototype-source.test.ts` 6 pass, `REPLACED = ['fetchJSON', 'shareModal']`; `docs/NOTES-refactor.md` có mục xoá `src/ai/sample.ts` kèm lý do |
 | 5 | Spec có mục folders | Đạt, chờ duyệt nội dung | `docs/spec/ban-giao-dev.md` có mục folders; `tests/unit/spec-folders.test.ts` 3 pass |
 
@@ -28,7 +28,7 @@ Kết quả 5 điều kiện xong của C2, danh sách PR, số liệu kiểm th
 | `npm run typecheck` | sạch, 0 lỗi | – | – | – |
 | `npm test` | 788 (57/59 file) | 2 | 0 | 17,8 s |
 | `npx vitest run` 4 file trọng tâm | 53 (4 file) | 0 | 0 | 0,9 s |
-| `npm run test:e2e:offline` | chờ chạy | | | |
+| `npm run test:e2e:offline` | 372 | 0 | 48 | 4,5 phút |
 | `npm run test:parity` | không chạy: cổng 4173 đang có tiến trình khác dùng | | | |
 
 Repo không có script `test:unit`; dùng `npm test` (vitest).
@@ -48,6 +48,24 @@ Hai ca hỏng của `npm test`, đều cần tiến trình hay cổng thật mà
 | --- | --- |
 | `whisper-port.test.ts` › cổng ưu tiên bị chiếm thật trên 127.0.0.1 | `listen EPERM: operation not permitted 127.0.0.1`, quá giờ 5 s |
 | `diarize.test.ts` › tiến trình thật xong ngay: đỉnh RSS > 0 từ rusage | Nhận `{ ok: false, kind: 'error' }` thay vì `{ ok: true }` |
+
+## Đối chiếu 118 ca CSV
+
+Bảng ánh xạ ca → test lấy từ [e2e-gap-audit.md](../e2e-gap-audit.md). Một ca tính pass khi mọi test e2e của ca đó pass ở lần chạy `npm run test:e2e:offline` trên.
+
+| Nhóm | Số ca CSV | Có E2E, pass | Chỉ có unit |
+| --- | --- | --- | --- |
+| Ghi âm (GA) | 35 | 31 | 4 (GA-11 đến GA-14) |
+| Tự phát hiện (PH) | 25 | 25 | 0 |
+| Tóm tắt một model (TT) | 14 | 14 | 0 |
+| Chạy 2 model (SS) | 12 | 12 | 0 |
+| Hỏi đáp (HD) | 10 | 10 | 0 |
+| Model AI (AI) | 14 | 14 | 0 |
+| Onboarding (OB) | 8 | 8 | 0 |
+| **Tổng** | **118** | **114** | **4** |
+
+- 114/118 ca có E2E và pass, đạt ngưỡng ≥114. Không có ca chập chờn: GA-08 (`precheck.spec.ts`) pass ngay khi chạy cả bộ (3,5 s).
+- `main-flow.spec.ts` › Luồng chính (ghi micro + âm thanh máy → lời thoại whisper → tóm tắt → tải lại): pass (11,4 s).
 
 ## Bằng chứng grep
 
