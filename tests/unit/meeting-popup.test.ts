@@ -16,6 +16,21 @@ describe('popupBounds', () => {
     expect(popupBounds({ x: -1920, y: 0, width: 1920, height: 1050 }, { width: 360, height: 120.4 }))
       .toEqual({ x: -1920 + 1920 - 360 - 12, y: 12, width: 360, height: 120 });
   });
+
+  it('màn phụ bên phải, lệch dọc: góc phải trên của chính màn đó', () => {
+    const wa = { x: 1440, y: -200, width: 2560, height: 1415 };
+    const b = popupBounds(wa, { width: 376, height: 132 });
+    expect(b).toEqual({ x: 1440 + 2560 - 376 - 12, y: -200 + 12, width: 376, height: 132 });
+    expect(b.x).toBeGreaterThanOrEqual(wa.x);
+    expect(b.x + b.width).toBe(wa.x + wa.width - 12);
+  });
+
+  it('màn phụ bên trái, thấp hơn màn chính: popup nằm trong màn phụ', () => {
+    const wa = { x: -1680, y: 300, width: 1680, height: 1025 };
+    const b = popupBounds(wa, { width: 376, height: 132 });
+    expect(b).toEqual({ x: -376 - 12, y: 300 + 12, width: 376, height: 132 });
+    expect(b.x + b.width).toBeLessThan(0);
+  });
 });
 
 describe('popupHeight', () => {

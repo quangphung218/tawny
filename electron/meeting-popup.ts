@@ -74,6 +74,8 @@ let card: PopupCard | null = null;
 // Đã gửi thẻ, chờ trang báo chiều cao để đặt vị trí rồi mới hiện
 let waitingSize = false;
 let leaveTimer: ReturnType<typeof setTimeout> | null = null;
+// Vùng làm việc của màn hình đang dùng, chọn lúc showPopup để popup không nhảy màn khi trang báo lại chiều cao
+let area: Rect | null = null;
 const timer = autoHideTimer(AUTO_HIDE_MS, () => hidePopup());
 
 /** Gọi một lần sau app ready: địa chỉ popup.html và preload; cửa sổ chỉ tạo khi hiện lần đầu */
@@ -109,14 +111,17 @@ function ensureWindow() {
   return w;
 }
 
+/** Màn hình có con trỏ chuột: người họp trên màn phụ vẫn thấy popup */
+const activeWorkArea = (): Rect => screen.getDisplayNearestPoint(screen.getCursorScreenPoint()).workArea;
+
 function send() { if (win && !win.isDestroyed() && card) win.webContents.send('cu-not:popup-show', card); }
 
-/** Hiện thẻ ở góc phải trên mà không lấy focus; đang hiện thì thay nội dung và đếm lại giờ tự ẩn */
+/** Hiện thẻ ở góc phải trên màn hình đang dùng mà không lấy focus; đang hiện thì thay nội dung và đếm lại giờ tự ẩn */
 export function showPopup(raw: unknown) {
   const c = parsePopupCard(raw); if (!c) return false;
   const w = ensureWindow(); if (!w) return false;
   if (leaveTimer) { clearTimeout(leaveTimer); leaveTimer = null; }
-  card = c; waitingSize = true;
+  card = c; waitingSize = true; area = activeWorkArea();
   if (loaded) send();
   return true;
 }
@@ -124,7 +129,7 @@ export function showPopup(raw: unknown) {
 /** Trang popup báo chiều cao thật sau khi vẽ: đặt lại khung, lần đầu sau showPopup thì hiện */
 export function popupResize(raw: unknown) {
   if (!win || win.isDestroyed()) return;
-  const b = popupBounds(screen.getPrimaryDisplay().workArea, { width: POPUP_W, height: popupHeight(raw) });
+  const b = popupBounds(area ?? activeWorkArea(), { width: POPUP_W, height: popupHeight(raw) });
   win.setBounds(b);
   if (!waitingSize || !card) return;
   waitingSize = false;
