@@ -9,7 +9,7 @@ import { blankNote } from '../../src/data/query';
 import { fresh } from '../../src/data/store';
 import type { PowerEvent } from '../../src/platform/bridge';
 import { proc } from '../../src/processing';
-import { media, recStart, recStop, startCapture, sysAudioMixFailText } from '../../src/recording/capture';
+import { media, recStart, recStop, recTogglePause, startCapture, sysAudioMixFailText } from '../../src/recording/capture';
 import { getMic, listMics } from '../../src/recording/devices';
 
 /* Tự dừng ghi khi im lặng lâu, quá giờ kết thúc trong lịch, máy ngủ/thức.
@@ -73,7 +73,7 @@ describe('im lặng lâu', () => {
     expect(n.audio).toBeTruthy();
   });
 
-  it('máy đã lưu mức khác (10 phút) thì dùng mức đó', async () => {
+  it('người dùng chọn mức khác trong Cài đặt thì dùng mức đó', async () => {
     recCfg().silenceMin = 10;
     await startRec(); voice(false);
     await vi.advanceTimersByTimeAsync(10 * MIN + 2000);
@@ -93,6 +93,22 @@ describe('im lặng lâu', () => {
     await vi.advanceTimersByTimeAsync(2 * MIN + 2000);
     expect(rec.active).toBe(false);
     expect(has(SILENT(2))).toBe(true);
+  });
+
+  it('tạm dừng quá 15 phút rồi ghi tiếp: không dừng ngay, chỉ dừng sau 15 phút im lặng tính từ lúc ghi tiếp', async () => {
+    await startRec(); voice(false);
+    recTogglePause();
+    await vi.advanceTimersByTimeAsync(20 * MIN);
+    expect(rec.active).toBe(true);
+    recTogglePause();
+    await vi.advanceTimersByTimeAsync(2000);
+    expect(rec.active).toBe(true);
+    await vi.advanceTimersByTimeAsync(15 * MIN - 4000);
+    expect(rec.active).toBe(true);
+    expect(has(SILENT(15))).toBe(false);
+    await vi.advanceTimersByTimeAsync(4000);
+    expect(rec.active).toBe(false);
+    expect(has(SILENT(15))).toBe(true);
   });
 
   it('tắt tự dừng khi im lặng thì ghi tiếp', async () => {
