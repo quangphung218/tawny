@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 32 32">
+  <!-- Icon menubar khi đang ghi: cú của tray.svg thêm chấm tròn ở góc dưới phải, khoét một vòng trong quanh chấm cho tách khỏi cú -->
+  <defs>
+    <mask id="cut">
+      <rect width="32" height="32" fill="#fff"/>
+      <circle cx="10.8" cy="17" r="4.6" fill="#000"/>
+      <circle cx="21.2" cy="17" r="4.6" fill="#000"/>
+      <circle cx="11.4" cy="17.4" r="1.9" fill="#fff"/>
+      <circle cx="20.6" cy="17.4" r="1.9" fill="#fff"/>
+      <circle cx="25.5" cy="25.5" r="7.5" fill="#000"/>
+    </mask>
+  </defs>
+  <path mask="url(#cut)" fill="#000" d="M5 3.5 12 8.6Q16 7.6 20 8.6L27 3.5C28.8 9 29 13.4 29 17.6 29 24.8 23.4 29.5 16 29.5S3 24.8 3 17.6C3 13.4 3.2 9 5 3.5Z"/>
+  <circle cx="25.5" cy="25.5" r="5.5" fill="#000"/>
+</svg>
