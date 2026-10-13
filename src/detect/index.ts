@@ -66,32 +66,25 @@ export function onMicApps(apps: string[]) {
   if (app) showDetect({ kind: 'app', app });
 }
 
-/** Số giây chờ trên thẻ “Cuộc họp có vẻ đã kết thúc” trước khi tự dừng ghi */
-export const END_WAIT_S = 30;
-/* Đang ghi: app họp đã dùng micro (lúc bắt đầu ghi hay trong lúc ghi) vừa nhả micro và không còn app họp nào giữ micro thì hỏi dừng.
-   App họp lấy lại micro trong lúc đếm thì đóng thẻ, ghi tiếp. App trong muted không tính. */
+/** Số mili giây chờ sau khi app họp nhả micro rồi mới tự dừng ghi, để bỏ qua lần nhả micro chớp nhoáng */
+export const END_STOP_MS = 3000;
+/* Đang ghi: app họp đã dùng micro (lúc bắt đầu ghi hay trong lúc ghi) vừa nhả micro và không còn app họp nào giữ micro thì hẹn tự dừng.
+   App họp lấy lại micro trong lúc chờ thì huỷ hẹn. App trong muted không tính. */
 function meetingEndCheck(prev: Set<string>, apps: string[], muted: string[]) {
   const tracked = (a: string) => !muted.includes(a);
-  const live = apps.some(tracked);
-  if (det.card?.kind === 'end') { if (live) closeDetect(); return; }
+  if (apps.some(tracked)) { cancelEndStop(); return; }
   const ended = [...prev].find(a => !apps.includes(a) && tracked(a));
-  if (ended && !live) showEnd(ended);
+  if (ended && !det.endTimer) { const id = rec.noteId; det.endTimer = setTimeout(() => endStop(ended, id), END_STOP_MS); }
 }
-function showEnd(app: string) {
-  det.card = { kind: 'end', app, left: END_WAIT_S };
-  clearInterval(det.endTimer); det.endTimer = setInterval(endTick, 1000);
-  renderDetect();
-  announce(`${app} đã tắt micro, cuộc họp có vẻ đã kết thúc. Mình sẽ tự dừng ghi sau ${END_WAIT_S} giây. Có nút Ghi tiếp ở góc màn hình.`);
+// Chờ cả khi đang tạm dừng ghi; hết giờ mà vẫn đang ghi đúng bản ghi đó thì dừng như bấm Dừng ghi
+function endStop(app: string, noteId: string) {
+  det.endTimer = null;
+  if (!rec.active || rec.noteId !== noteId) return;
+  recStop();
+  toast(`Mình đã tự dừng ghi vì ${esc(app)} đã tắt micro.`, 'info', 4500);
+  announce(`Mình đã tự dừng ghi vì ${app} đã tắt micro.`);
 }
-// Đếm cả khi đang tạm dừng ghi; hết giờ thì dừng như bấm Dừng ghi
-function endTick() {
-  const c = det.card;
-  if (c?.kind !== 'end' || !rec.active) { clearInterval(det.endTimer); return; }
-  c.left--; const el = $('#detect-left'); if (el) el.textContent = String(c.left);
-  if (c.left > 0) return;
-  closeDetect(); recStop();
-  toast(`Mình đã tự dừng ghi vì ${esc(c.app)} đã tắt micro.`, 'info', 4500);
-}
+function cancelEndStop() { clearTimeout(det.endTimer); det.endTimer = null; }
 
 /** Tên ngắn cho nhãn nút: bỏ phần đoán trong ngoặc và tên hãng, “Google Chrome (có thể là Google Meet)” → “Chrome”. */
 export function shortApp(app: string) { return app.replace(/\s*\(.*\)$/, '').replace(/^(Google|Microsoft) /, ''); }
@@ -102,7 +95,7 @@ export function syncMeetingWatch() {
   const want = !!(detectCfg().apps && state.settings.onboarded);
   if (want === meet.on) return;
   meet.on = want; meet.apps = new Set();
-  if (!want) { meet.status = 'off'; void api.watch(false); if (det.card?.kind === 'end') closeDetect(); return; }
+  if (!want) { meet.status = 'off'; void api.watch(false); cancelEndStop(); return; }
   const apply = (ev: MeetingWatchEvent) => {
     if (!meet.on) return;
     const changed = ev.status !== meet.status; meet.status = ev.status;
@@ -145,16 +138,13 @@ function showDetect(card) {
 }
 export function renderDetect() {
   const root = $('#detect-root'); if (!root) return;
-  // Thẻ Sắp họp và app họp hết việc khi đã ghi; thẻ kết thúc hết việc khi đã dừng ghi
-  if (det.card && (det.card.kind === 'end') !== !!rec.active) det.card = null;
+  // Thẻ Sắp họp và app họp hết việc khi đã ghi; đã dừng ghi thì huỷ hẹn tự dừng
+  if (rec.active) det.card = null; else cancelEndStop();
   const c = det.card;
-  if (c?.kind !== 'end') clearInterval(det.endTimer);
-  // Đang xử lý ghi chú khác: tạm ẩn thẻ Sắp họp và app họp, giữ thẻ để hiện lại sau. Thẻ kết thúc đang đếm nên luôn hiện.
-  if (!c || !state.settings.onboarded || (proc.noteId && c.kind !== 'end')) { morph(root, ''); document.body.classList.remove('has-detect'); return; }
+  // Đang xử lý ghi chú khác: tạm ẩn thẻ, giữ thẻ để hiện lại sau
+  if (!c || !state.settings.onboarded || proc.noteId) { morph(root, ''); document.body.classList.remove('has-detect'); return; }
   let title, sub, ic, extra = '';
-  if (c.kind === 'end') {
-    title = 'Cuộc họp có vẻ đã kết thúc'; sub = `${esc(c.app)} đã tắt micro. Tự dừng ghi sau <span id="detect-left">${c.left}</span> giây.`; ic = 'stop';
-  } else if (c.kind === 'cal') {
+  if (c.kind === 'cal') {
     const n = noteById(c.noteId); if (!n) { det.card = null; renderDetect(); return; }
     const left = minutesOf(n.start) - nowMin();
     title = 'Sắp họp: ' + esc(n.title); sub = `Bắt đầu lúc ${n.start}${left > 0 ? ` · còn ${left} phút` : ''}`; ic = 'calendar';
@@ -163,18 +153,15 @@ export function renderDetect() {
     title = `${esc(c.app)} đang dùng micro`; sub = 'Có vẻ bạn đang vào họp'; ic = 'mic';
     extra = `<button class="btn btn-sm btn-ghost" data-action="detect-mute">Không hỏi với ${esc(shortApp(c.app))}</button>`;
   }
-  // Ghi tiếp dùng detect-dismiss (Esc cũng vậy), Dừng ghi dùng chung rec-stop với thanh ghi
-  const actions = c.kind === 'end'
-    ? `<button class="btn btn-sm" data-action="detect-dismiss">Ghi tiếp</button><button class="btn btn-sm btn-danger" data-action="rec-stop">${icon('stop', 'icon icon-sm')}Dừng ghi</button>`
-    : `<button class="btn btn-sm btn-ghost" data-action="detect-dismiss">Bỏ qua</button>${extra}<button class="btn btn-sm btn-primary" data-action="detect-rec">${icon('mic', 'icon icon-sm')}Ghi âm</button>`;
+  const actions = `<button class="btn btn-sm btn-ghost" data-action="detect-dismiss">Bỏ qua</button>${extra}<button class="btn btn-sm btn-primary" data-action="detect-rec">${icon('mic', 'icon icon-sm')}Ghi âm</button>`;
   morph(root, `<aside class="detect-card" role="region" aria-labelledby="detect-title">
     <div class="od-row-top" style="--od-gap:12px"><span class="detect-icon" aria-hidden="true">${icon(ic)}</span><div class="od-field od-fill"><strong id="detect-title">${title}</strong><span class="small muted">${sub}</span></div>${c.kind === 'app' && !isDesktop() ? '<span class="badge badge-later od-fixed">Mô phỏng</span>' : ''}</div>
-    ${c.kind !== 'end' && recCfg().consentAsk ? `<p class="small detect-consent">${icon('info', 'icon icon-sm')}<span>Nhớ báo mọi người trước khi ghi.</span></p>` : ''}
+    ${recCfg().consentAsk ? `<p class="small detect-consent">${icon('info', 'icon icon-sm')}<span>Nhớ báo mọi người trước khi ghi.</span></p>` : ''}
     <div class="detect-actions">${actions}</div>
   </aside>`);
   document.body.classList.add('has-detect'); document.documentElement.style.setProperty('--detect-h', (root.firstElementChild as HTMLElement).offsetHeight + 'px');
 }
-export function dismissDetect() { const c = det.card; if (c && c.kind === 'end') { closeDetect(); toast('Mình ghi tiếp nhé.', 'info', 1500); return; } if (c && c.kind === 'cal') { const dd = detectDismissed(); if (!dd.ids.includes(c.noteId)) dd.ids.push(c.noteId); save(); } closeDetect(); }
+export function dismissDetect() { const c = det.card; if (c && c.kind === 'cal') { const dd = detectDismissed(); if (!dd.ids.includes(c.noteId)) dd.ids.push(c.noteId); save(); } closeDetect(); }
 export function closeDetect() { const had = $('#detect-root').contains(document.activeElement); det.card = null; renderDetect(); if (had) focusBack(null); }
 export function detectRec() {
   const c = det.card; if (!c) return; closeDetect();
