@@ -8,7 +8,7 @@ Kết quả 5 điều kiện xong của C2, danh sách PR, số liệu kiểm th
 | --- | --- | --- | --- |
 | 1 | Không còn đường gọi tới kết quả mẫu cho dữ liệu thật | Đạt | `src/ai/sample.ts` không tồn tại; `git grep` chỉ ra danh sách `REMOVED` của test canh; `tests/unit/stt-hidden.test.ts` 7 pass |
 | 2 | Nút Kết nối thử lại khi 503/429 | Đạt | `tests/unit/cloud-models.test.ts` 37 pass (503 rồi 200 → thành công; 429 ×3 → báo `quota`, gọi 3 lần) |
-| 3 | Toàn bộ kiểm thử pass offline | Đạt một phần | typecheck 0 lỗi; `test:e2e:offline` 372 pass, 0 fail, 114/118 ca CSV; `npm test` 788/790, 2 ca hỏng do sandbox chặn mở cổng (xem dưới); `test:parity` chưa chạy được vì cổng 4173 bận |
+| 3 | Toàn bộ kiểm thử pass offline | Đạt một phần | typecheck 0 lỗi; `test:e2e:offline` 372 pass, 0 fail, 114/118 ca CSV; `npm test` 790/790; `test:parity` chưa chạy được vì cổng 4173 bận |
 | 4 | Test nguồn prototype và ghi chép refactor khớp | Đạt | `tests/unit/prototype-source.test.ts` 6 pass, `REPLACED = ['fetchJSON', 'shareModal']`; `docs/NOTES-refactor.md` có mục xoá `src/ai/sample.ts` kèm lý do |
 | 5 | Spec có mục folders | Đạt, chờ duyệt nội dung | `docs/spec/ban-giao-dev.md` có mục folders; `tests/unit/spec-folders.test.ts` 3 pass |
 
@@ -26,7 +26,7 @@ Kết quả 5 điều kiện xong của C2, danh sách PR, số liệu kiểm th
 | Lệnh | Pass | Fail | Skip | Thời gian |
 | --- | --- | --- | --- | --- |
 | `npm run typecheck` | sạch, 0 lỗi | – | – | – |
-| `npm test` | 788 (57/59 file) | 2 | 0 | 17,8 s |
+| `npm test` | 790 (59 file) | 0 | 0 | 21,8 s |
 | `npx vitest run` 4 file trọng tâm | 53 (4 file) | 0 | 0 | 0,9 s |
 | `npm run test:e2e:offline` | 372 | 0 | 48 | 4,5 phút |
 | `npm run test:parity` | không chạy: cổng 4173 đang có tiến trình khác dùng | | | |
@@ -42,12 +42,7 @@ Số test của 4 file trọng tâm:
 | `tests/unit/prototype-source.test.ts` | 6 | pass |
 | `tests/unit/spec-folders.test.ts` | 3 | pass |
 
-Hai ca hỏng của `npm test`, đều cần tiến trình hay cổng thật mà sandbox của phiên chặn:
-
-| Ca | Lỗi |
-| --- | --- |
-| `whisper-port.test.ts` › cổng ưu tiên bị chiếm thật trên 127.0.0.1 | `listen EPERM: operation not permitted 127.0.0.1`, quá giờ 5 s |
-| `diarize.test.ts` › tiến trình thật xong ngay: đỉnh RSS > 0 từ rusage | Nhận `{ ok: false, kind: 'error' }` thay vì `{ ok: true }` |
+`whisper-port.test.ts` và `diarize.test.ts` có ca mở cổng 127.0.0.1 và chạy tiến trình thật; hai ca này hỏng nếu chạy trong môi trường chặn mở cổng.
 
 ## Đối chiếu 118 ca CSV
 
@@ -102,5 +97,4 @@ Mọi import trỏ tới `src/data/sample.ts` (dữ liệu mẫu lúc mở app l
 | `tsource` `model-sample` | `src/transcript/speech.ts:27`, `:30` | Nhận dạng giọng nói của trình duyệt lỗi; có toast báo |
 | Spec ghi sai trạng thái | `docs/spec/ban-giao-dev.md` mục 5 (dòng 328–330) | Lịch, phát hiện Zoom/Meet/Teams, tách người nói còn ghi **Mô phỏng** dù đã chạy thật |
 | GA-11 đến GA-14 chỉ có unit test | `tests/unit/recording.test.ts` | Chưa có e2e |
-| Ca unit cần cổng hay tiến trình thật | `whisper-port.test.ts`, `diarize.test.ts` | Hỏng trong sandbox không cho mở cổng |
 | Đóng gói, version, tag | `package.json` (`version` `0.0.0`), `dist:mac` | Thuộc C3 |
