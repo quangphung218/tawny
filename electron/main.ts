@@ -2,7 +2,7 @@ import { existsSync, readFileSync, renameSync, statSync, writeFileSync } from 'n
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import {
-  app, BrowserWindow, desktopCapturer, dialog, ipcMain, Menu, net, protocol, safeStorage, session, shell, systemPreferences,
+  app, BrowserWindow, desktopCapturer, dialog, ipcMain, Menu, net, powerMonitor, protocol, safeStorage, session, shell, systemPreferences,
   type MenuItemConstructorOptions,
 } from 'electron';
 import { connect, keyHint } from './ai-connect.js';
@@ -13,6 +13,7 @@ import { killDiarizeNow, setupDiarize } from './diarize.js';
 import { killMeetingDetectNow, setupMeetingDetect } from './meeting-detect.js';
 import { killSystemAudioNow, setupSystemAudio } from './system-audio.js';
 import { killWhisperNow, startWhisper, stopWhisper, whisperEndpoint, whisperLogFile, whisperRunning } from './whisper.js';
+import { shouldHideOnClose } from './window-life.js';
 
 /* Vỏ desktop của Cú Nốt (docs/spec/quyen-va-chinh-sach.md mục 3, ban-giao-dev.md mục 9) */
 
@@ -232,6 +233,18 @@ function setupMenu() {
 }
 
 /* ---------- Cửa sổ ---------- */
+let mainWindow: BrowserWindow | null = null;
+// Bật trong before-quit (⌘Q, Thoát, app.quit() của Playwright): cửa sổ đóng thật thay vì ẩn
+let quitting = false;
+app.on('before-quit', () => { quitting = true; });
+
+/** Hiện lại cửa sổ chính đang ẩn (Dock, menubar); chưa có cửa sổ thì tạo mới. */
+export function showMainWindow() {
+  if (!mainWindow || mainWindow.isDestroyed()) { mainWindow = createWindow(); return; }
+  mainWindow.show();
+  mainWindow.focus();
+}
+
 function createWindow() {
   const win = new BrowserWindow({
     width: 1280, height: 820, minWidth: 360, minHeight: 560, title: 'Cú Nốt', show: false,
@@ -239,9 +252,21 @@ function createWindow() {
     webPreferences: {
       preload: path.join(import.meta.dirname, 'preload.js'),
       contextIsolation: true, sandbox: true, nodeIntegration: false, webSecurity: true,
+      // Cửa sổ ẩn vẫn ghi âm và đếm giờ tự dừng: không để Chromium hãm hẹn giờ
+      backgroundThrottling: false,
     },
   });
   win.once('ready-to-show', () => win.show());
+
+  // Bấm đóng (nút đỏ, ⌘W) chỉ ẩn cửa sổ: renderer sống tiếp để ghi âm và phát hiện app họp không bị huỷ
+  win.on('close', e => {
+    if (!shouldHideOnClose({ quitting, platform: process.platform })) return;
+    e.preventDefault();
+    // Ẩn cửa sổ toàn màn hình thì macOS để lại màn đen: thoát toàn màn hình trước
+    if (win.isFullScreen()) { win.once('leave-full-screen', () => win.hide()); win.setFullScreen(false); }
+    else win.hide();
+  });
+  win.on('closed', () => { if (mainWindow === win) mainWindow = null; });
 
   // Không mở cửa sổ mới, không điều hướng ra ngoài app. Link http(s) mở bằng trình duyệt.
   win.webContents.setWindowOpenHandler(({ url }) => {
@@ -250,13 +275,14 @@ function createWindow() {
   });
   win.webContents.on('will-navigate', (e, url) => { if (!isAppUrl(url)) e.preventDefault(); });
 
-  // Đóng cửa sổ khi đang ghi (app chặn beforeunload): hỏi lại bằng hộp xác nhận của hệ điều hành (GA-24).
+  // Thoát app khi đang ghi (app chặn beforeunload): hỏi lại bằng hộp xác nhận của hệ điều hành (GA-24).
   win.webContents.on('will-prevent-unload', e => {
     const choice = dialog.showMessageBoxSync(win, {
       type: 'warning', buttons: ['Ở lại', 'Vẫn đóng'], defaultId: 0, cancelId: 0,
       message: 'Cú Nốt đang ghi âm', detail: 'Đóng cửa sổ bây giờ thì việc ghi âm sẽ dừng.',
     });
     if (choice === 1) e.preventDefault(); // bỏ qua beforeunload, cho đóng
+    else quitting = false; // Ở lại: huỷ thoát, lần bấm đóng sau lại chỉ ẩn
   });
 
   if (DEV_URL) win.loadURL(DEV_URL);
@@ -302,7 +328,12 @@ app.whenReady().then(async () => {
   app.on('will-quit', killDiarizeNow);
   process.on('exit', killDiarizeNow);
   await setupWhisper();
-  createWindow();
-  app.on('activate', () => { if (!BrowserWindow.getAllWindows().length) createWindow(); });
+  mainWindow = createWindow();
+  // Bấm icon trên Dock: hiện lại cửa sổ đang ẩn, không tạo cửa sổ thứ hai
+  app.on('activate', showMainWindow);
+  // Máy ngủ/thức: renderer tự dừng ghi khi máy ngủ
+  const sendPower = (ev: 'suspend' | 'resume') => { if (mainWindow && !mainWindow.isDestroyed()) mainWindow.webContents.send('cu-not:power', ev); };
+  powerMonitor.on('suspend', () => sendPower('suspend'));
+  powerMonitor.on('resume', () => sendPower('resume'));
 });
 app.on('window-all-closed', () => { if (!IS_MAC) app.quit(); });
