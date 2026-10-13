@@ -56,6 +56,7 @@ export function renderSettings() {
           <div class="settings-row">${sw('detect.calendar', 'Cuộc họp trong lịch', 'Nhắc kèm nút Ghi âm trước giờ họp', d.calendar)}</div>
           ${row('Nhắc trước', 'Tính theo giờ trong lịch', sel('lead-select', 'detect.lead', 'Nhắc trước giờ họp', [[1, '1 phút'], [5, '5 phút'], [15, '15 phút']], d.lead))}
           <div class="settings-row">${sw('detect.apps', 'App họp dùng micro', isDesktop() ? 'Zoom, Meet, Teams' + MEET_STATUS[meet.status] : 'Zoom, Meet, Teams · đang mô phỏng', d.apps)}</div>
+          ${isDesktop() ? `<div class="settings-row">${sw('detect.popup', 'Popup nổi khi vào họp', 'Hiện ở góc màn hình khi Cú Nốt đang ẩn', d.popup !== false)}</div>` : ''}
           ${isDesktop() ? '' : row('Chạy thử', 'Giả lập một app họp vừa bật micro', `<span class="od-cluster" style="--od-gap:8px"><label class="sr-only" for="detect-app">App họp để chạy thử</label><select class="input select-inline" id="detect-app">${DETECT_APPS.map(a => `<option>${a}</option>`).join('')}</select><button class="btn btn-sm" data-action="detect-sim">Chạy thử</button></span>`)}
           ${detectDismissed().ids.length ? row('Đã bỏ qua hôm nay', `${detectDismissed().ids.length} cuộc họp trong lịch`, `<button class="btn btn-sm btn-ghost" data-action="detect-undismiss">Nhắc lại</button>`) : ''}
           ${d.muted.length ? row('Không hỏi với', esc(d.muted.join(', ')), `<button class="btn btn-sm btn-ghost" data-action="detect-unmute">Hỏi lại</button>`) : ''}
