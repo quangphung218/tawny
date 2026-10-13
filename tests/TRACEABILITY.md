@@ -66,3 +66,21 @@ Chạy: `npm run test:e2e -- tests/e2e/p3/`. Dùng lại `openApp`, `freshStart`
 | PH-03 | Lịch bật, tắt "Cuộc họp trong lịch" → không có thẻ | `e2e/p3/real-user.spec.ts` | |
 | (P3) | Trang chủ › Ghi âm ngay → Dừng → Hôm nay có ghi chú vừa ghi | `e2e/p3/real-user.spec.ts` | Ghi bằng micro thật và whisper.cpp thật (test dùng micro giả, lời thoại mẫu và Ollama giả lập) |
 | (P3) | Tìm theo lời thoại ở ô tìm ghi chú và ⌘K | `e2e/p3/real-user.spec.ts` | |
+
+## P13 · Menubar, popup nổi và tự dừng ghi
+
+Chạy: `npm run test:e2e -- tests/e2e/electron/menubar-popup.spec.ts tests/e2e/audit/recording.spec.ts` và `npm test`. Spec Electron dùng helper giả `fake-helper.mjs` (`FAKE_HELPER_MODE=mic-users`, app giữ micro đọc từ `FAKE_MIC_FILE`), micro giả, giờ đóng băng 09:15, không có ghi chú mẫu và lịch. Trạng thái menubar đọc từ tin `cu-not:rec-state` trong tiến trình chính. Ảnh bằng chứng: `docs/p13-evidence/`.
+
+| Mã ca | Nhánh | Test | Còn thủ công |
+|---|---|---|---|
+| GA-21 | Im lặng lâu: không hỏi, tự dừng và lưu kèm thông báo (không còn hộp hỏi 30 giây) | `e2e/audit/recording.spec.ts`, `unit/auto-stop.test.ts` | Im lặng thật 15 phút trên máy thật |
+| (P13) | Mặc định im lặng 15 phút; máy đã lưu mức khác thì giữ; đo tiếng khi cửa sổ ẩn (không có `requestAnimationFrame`) | `unit/auto-stop.test.ts` | |
+| (P13) | Ghi chú gắn lịch quá giờ kết thúc 5 phút và im 2 phút thì dừng | `unit/auto-stop.test.ts` | Lịch thật trên máy Mac |
+| (P13) | Máy ngủ thì dừng và lưu | `unit/auto-stop.test.ts` | Gập máy thật khi đang ghi (test phát sự kiện `suspend` giả) |
+| (P13) | Đóng cửa sổ chính: app vẫn chạy, renderer không bị huỷ; `activate` hiện lại đúng cửa sổ đó | `e2e/electron/menubar-popup.spec.ts`, `unit/window-life.test.ts` | Bấm nút đỏ, ⌘W, ⌘Q và icon Dock thật |
+| (P13) | Cửa sổ ẩn, Zoom bật micro: popup hiện không lấy focus; Ghi âm trên popup mở cửa sổ chính và ghi | `e2e/electron/menubar-popup.spec.ts`, `unit/detect-popup.test.ts`, `unit/popup-page.test.ts`, `unit/meeting-popup.test.ts` | Popup nổi trên Zoom toàn màn hình và ở Space khác; con trỏ vẫn ở Zoom |
+| (P13) | Tắt Popup nổi khi vào họp: thẻ trong app vẫn hiện, không có popup | `e2e/electron/menubar-popup.spec.ts`, `unit/detect-popup.test.ts` | |
+| (P13) | Đang ghi, Zoom nhả micro: tự dừng sau 3 giây, không có thẻ kết thúc; menubar về không ghi | `e2e/electron/menubar-popup.spec.ts`, `unit/meeting-end.test.ts` | Rời phòng Zoom, Google Meet thật |
+| (P13) | Zoom nhả rồi bật lại micro trong 1 giây: vẫn ghi | `e2e/electron/menubar-popup.spec.ts`, `unit/meeting-end.test.ts` | |
+| (P13) | Slack, Webex, FaceTime, Firefox, Brave được coi là app họp | `unit/meeting-detect.test.ts` | Slack huddle, Webex, FaceTime thật |
+| (P13) | Icon menubar: icon, đồng hồ, menu theo trạng thái; Bắt đầu ghi, Dừng ghi | `unit/tray-model.test.ts`, `unit/menubar.test.ts` | Toàn bộ trên menubar macOS thật: Playwright không chụp hay bấm được Tray |
