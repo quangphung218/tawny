@@ -9,7 +9,7 @@ Kết quả 4 điều kiện xong của C5, test thêm, số liệu kiểm thử
 | 1 | Không còn đường code trả kết quả mẫu | Đạt | `ls` báo không có `src/ai/sample.ts`, `tests/unit/tmp-debug.test.ts`; `grep -rn "ai/sample" src electron` không có dòng nào; `tests/unit/no-sample-ai.test.ts` 3 pass |
 | 2 | Whisper/Deepgram không hiện trong lựa chọn lời thoại | Đạt | `tests/unit/stt-hidden.test.ts` 7 pass: desktop Bước 1 đúng bằng `['local-stt']` (whisper.cpp), web đúng bằng `['browser', 'local-stt']` |
 | 3 | Nút Kết nối thử lại 503/429 | Đạt | `tests/unit/cloud-models.test.ts` 40 pass: 503/429 thành công ở lần gọi thứ 3; 503 liên tục dừng sau 3 lần; 401 trả `auth`, không thử lại |
-| 4 | Không làm hỏng test hiện có | Đạt phần unit, e2e chờ chạy | typecheck 0 lỗi; `npm test` 794/796, 2 ca hỏng do sandbox chặn mở cổng và tiến trình thật; `test:e2e:offline` chờ chạy |
+| 4 | Không làm hỏng test hiện có | Đạt | typecheck 0 lỗi; `test:e2e:offline` 372 pass, 0 fail, 114/118 ca CSV; `npm test` 794/796, 2 ca hỏng do sandbox chặn mở cổng và tiến trình thật |
 
 ## Code và test
 
@@ -37,7 +37,7 @@ C5 chỉ thêm test:
 | `npm run typecheck` | sạch, 0 lỗi | – | – |
 | `npm test` | 794 (58/60 file) | 2 | 18,8 s |
 | `npx vitest run` 3 file của C5 | 50 (3 file) | 0 | 1,5 s |
-| `npm run test:e2e:offline` | chờ chạy | chờ chạy | – |
+| `npm run test:e2e:offline` | 372 (48 skip) | 0 | 4,5 phút |
 | `npm run build` | thoát 0, có `dist/index.html` (11,68 kB) | – | 0,5 s |
 
 Hai ca hỏng của `npm test` cần môi trường cho mở cổng 127.0.0.1 và chạy tiến trình thật:
@@ -86,10 +86,26 @@ dist/assets/index-BLUyeJlG.js   322.56 kB │ gzip: 103.59 kB
 
 Bảng ánh xạ ca → test lấy từ [e2e-gap-audit.md](../e2e-gap-audit.md), cách tính như [báo cáo C2](c2-het-phan-gia.md): một ca tính pass khi mọi test e2e của ca đó pass ở lần chạy `npm run test:e2e:offline`.
 
-| Mục | Kết quả |
-| --- | --- |
-| `npm run test:e2e:offline` pass / fail / skip | chờ chạy |
-| Ca CSV có E2E và pass (cần ≥114/118) | chờ chạy |
+| Nhóm | Số ca CSV | Có E2E, pass | Chỉ có unit |
+| --- | --- | --- | --- |
+| Ghi âm (GA) | 35 | 31 | 4 (GA-11 đến GA-14) |
+| Tự phát hiện (PH) | 25 | 25 | 0 |
+| Tóm tắt một model (TT) | 14 | 14 | 0 |
+| Chạy 2 model (SS) | 12 | 12 | 0 |
+| Hỏi đáp (HD) | 10 | 10 | 0 |
+| Model AI (AI) | 14 | 14 | 0 |
+| Onboarding (OB) | 8 | 8 | 0 |
+| **Tổng** | **118** | **114** | **4** |
+
+- 114/118 ca có E2E và pass, đạt ngưỡng ≥114. Lần chạy không có test fail.
+- `main-flow.spec.ts` › Luồng chính (ghi micro + âm thanh máy → lời thoại whisper → tóm tắt → tải lại): pass (11,5 s).
+
+```text
+$ npm run test:e2e:offline
+  ✓  389 [chromium] › tests/e2e/main-flow.spec.ts:48:1 › Luồng chính: ghi micro + âm thanh máy → lời thoại whisper → tóm tắt, việc cần làm → tải lại, mở lại vẫn đủ (11.5s)
+  48 skipped
+  372 passed (4.5m)
+```
 
 ## Ngoài phạm vi
 
