@@ -26,12 +26,13 @@ describe('danh sách nguồn lời thoại', () => {
     }
     expect(provList('stt').map(p => p.id)).toEqual(['browser', 'local-stt']);
   });
-  for (const [name, setup] of [['web', () => {}], ['desktop', desktop]] as const) {
-    it(`Model AI (${name}): không có thẻ OpenAI, Deepgram ở Bước 1`, () => {
+  /* Desktop lọc thêm 'Trình duyệt' nên chỉ còn whisper.cpp. */
+  for (const [name, setup, want] of [['web', () => {}, ['browser', 'local-stt']], ['desktop', desktop, ['local-stt']]] as const) {
+    it(`Model AI (${name}): Bước 1 chỉ có ${want.join(', ')}, không có thẻ OpenAI, Deepgram`, () => {
       setup();
       document.querySelector('#view')!.innerHTML = renderAI();
       const cards = sttCards();
-      expect(cards).toContain('local-stt');
+      expect(cards).toEqual(want);
       for (const id of HIDDEN) expect(cards).not.toContain(id);
       expect(sttBlock()).not.toMatch(/Deepgram|Whisper/);
       expect(document.querySelector('.ai-real-note')!.textContent).not.toContain('Deepgram');
