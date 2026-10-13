@@ -30,6 +30,9 @@ async function open() {
   micUsers([]);
   run = await launchApp({ now: todayAt(9, 15), args: FAKE_MEDIA_ARGS, env: { CU_NOT_HELPER: FAKE_HELPER, FAKE_HELPER_MODE: 'mic-users', FAKE_MIC_FILE: micFile } });
   const { app, page } = run;
+  // Thoát app khi đang ghi: beforeunload do Electron xử lý (will-prevent-unload, hộp hỏi đã thay ở dưới),
+  // Playwright vẫn nhận sự kiện hộp thoại và tự dismiss thì báo "No dialog is showing"
+  page.on('dialog', d => { d.accept().catch(() => {}); });
   await app.evaluate(({ dialog, ipcMain, session }) => {
     session.defaultSession.setPermissionRequestHandler((_wc, permission, cb) => cb(permission === 'media'));
     session.defaultSession.setPermissionCheckHandler((_wc, permission) => permission === 'media');
