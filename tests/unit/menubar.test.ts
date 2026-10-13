@@ -6,9 +6,14 @@ import type { TrayAction, TrayRecState } from '../../src/platform/bridge';
 
 /* Icon menubar phía renderer (src/desktop/menubar.ts) với window.cuNot.tray giả: Bắt đầu/Dừng ghi và trạng thái gửi lên. */
 
-const spies = vi.hoisted(() => ({ go: vi.fn(), recStop: vi.fn() }));
+const spies = vi.hoisted(() => ({ go: vi.fn(), recStop: vi.fn(), quick: vi.fn() }));
 vi.mock('../../src/router', async orig => ({ ...(await orig<typeof import('../../src/router')>()), go: spies.go }));
 vi.mock('../../src/recording/capture', async orig => ({ ...(await orig<typeof import('../../src/recording/capture')>()), recStop: spies.recStop }));
+// Giữ hàm thật, chỉ ghi lại lời gọi để chắc menubar dùng chung noteForQuickRec với thẻ phát hiện
+vi.mock('../../src/detect', async orig => {
+  const m = await orig<typeof import('../../src/detect')>();
+  return { ...m, noteForQuickRec: (label: string) => { spies.quick(label); return m.noteForQuickRec(label); } };
+});
 const { initMenubar, syncTray, trayAction } = await import('../../src/desktop/menubar');
 
 let sent: TrayRecState[] = [];
@@ -20,7 +25,7 @@ beforeEach(() => {
   freezeTime(); mem.clear(); mountApp();
   replaceState(fresh()); state.settings.onboarded = true; state.notes.length = 0;
   Object.assign(rec, { active: false, paused: false, noteId: null, seconds: 0, mode: null });
-  spies.go.mockClear(); spies.recStop.mockClear();
+  spies.go.mockClear(); spies.recStop.mockClear(); spies.quick.mockClear();
   sent = [];
   (window as any).cuNot = { platform: 'darwin', tray: { state: (s: TrayRecState) => sent.push(s), onAction: (cb: (a: TrayAction) => void) => { onAction = cb; } } };
 });
@@ -32,6 +37,7 @@ describe('menubar: Bắt đầu/Dừng ghi', () => {
     expect(state.notes).toHaveLength(1);
     const n = state.notes[0];
     expect(n.title).toBe('Ghi nhanh 13:45');
+    expect(spies.quick).toHaveBeenCalledWith('Ghi nhanh 13:45');
     expect(spies.go).toHaveBeenCalledWith('note/' + n.id + '?rec=1');
   });
 
@@ -42,13 +48,21 @@ describe('menubar: Bắt đầu/Dừng ghi', () => {
     expect(spies.go).toHaveBeenCalledWith('note/c1?rec=1');
   });
 
-  it('Bắt đầu ghi khi đang ghi hoặc chưa qua onboarding: không làm gì', () => {
+  it('Bắt đầu ghi khi đang ghi: không làm gì', () => {
     Object.assign(rec, { active: true, noteId: 'x' });
-    trayAction('start');
-    Object.assign(rec, { active: false, noteId: null }); state.settings.onboarded = false;
     trayAction('start');
     expect(spies.go).not.toHaveBeenCalled();
     expect(state.notes).toHaveLength(0);
+    expect(document.querySelector('#toast-root .toast')).toBeNull();
+  });
+
+  it('Bắt đầu ghi khi chưa qua onboarding: không ghi, hiện toast nhắc làm quen', () => {
+    state.settings.onboarded = false;
+    trayAction('start');
+    expect(spies.go).not.toHaveBeenCalled();
+    expect(spies.quick).not.toHaveBeenCalled();
+    expect(state.notes).toHaveLength(0);
+    expect(document.querySelector('#toast-root .toast')?.textContent).toContain('Hoàn tất phần làm quen trước khi ghi nhé.');
   });
 
   it('Dừng ghi gọi recStop khi đang ghi, bỏ qua khi không ghi', () => {
