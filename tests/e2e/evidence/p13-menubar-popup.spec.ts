@@ -105,9 +105,11 @@ async function compose(browser: Browser, file: string, caption: string, panes: P
       // Nền giả màn hình (popup trong suốt) hay nền trang
       g.fillStyle = p.bg; g.fillRect(x - 24, y - 4, w + 48, h + 28);
       g.drawImage(await load(p.src), x, y, w, h);
+      // Nhãn của vạch nằm trên vạch, sát phải (dòng cài đặt có chữ ở bên trái), để không đè chữ của dòng kề
       for (const b of p.lines || []) {
         g.fillStyle = b.color; g.fillRect(x + b.x * scale, y + b.y * scale - 2, b.w * scale, 4);
-        pill(b.text, b.color, x + b.x * scale, y + b.y * scale + 6);
+        g.font = '600 13px system-ui, sans-serif';
+        pill(b.text, b.color, x + (b.x + b.w) * scale - g.measureText(b.text).width - 14, y + b.y * scale - 28);
       }
       for (const b of p.boxes) {
         const bx = x + b.x * scale; const by = y + b.y * scale; const bw = b.w * scale; const bh = b.h * scale;
@@ -161,7 +163,8 @@ for (const theme of ['light', 'dark'] as const) {
       const b = (await popup.locator(sel).boundingBox())!;
       return { x: b.x - 3, y: b.y - 3, w: b.width + 6, h: b.height + 6, color, text, below };
     };
-    const boxes = [await box('[data-act="dismiss"]', RED, 'Bỏ qua', true), await box('[data-act="rec"]', RED, 'Ghi âm')];
+    // Popup rộng 376px nên Bỏ qua và Ghi âm xuống hai dòng: nhãn Bỏ qua ở trên, Ghi âm ở dưới để không đè lên nhau
+    const boxes = [await box('[data-act="dismiss"]', RED, 'Bỏ qua'), await box('[data-act="rec"]', RED, 'Ghi âm', true)];
     const png = await popup.screenshot({ omitBackground: true });
     await compose(browser, `popup-${theme === 'dark' ? 'toi' : 'sang'}.png`, `Sau · Popup nổi góc phải trên khi Zoom bật micro, Cú Nốt đang ẩn (giao diện ${name}, phóng 2 lần)`,
       [{ png, ...size, label: 'Cửa sổ popup.html', color: '#111', bg: theme === 'dark' ? '#2b2d33' : '#dfe3ea', boxes }], 2);
