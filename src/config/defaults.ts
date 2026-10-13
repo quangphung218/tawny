@@ -92,4 +92,4 @@ export function calendarLinked(c: Record<string, boolean> | undefined, desktop: 
 }
 
 /* ---------- Tự phát hiện cuộc họp ---------- */
-export function defaultDetect(): DetectSettings { return { calendar: true, lead: 15, apps: true, micSwitch: true, muted: [] }; }
+export function defaultDetect(): DetectSettings { return { calendar: true, lead: 15, apps: true, micSwitch: true, muted: [], popup: true }; }

@@ -59,7 +59,8 @@ export interface AiSettings {
   profiles: Record<string, any>;
   pstatus: Record<string, any>;
 }
-export interface DetectSettings { calendar: boolean; lead: number; apps: boolean; micSwitch: boolean; muted: string[]; dismissed?: { date: string; ids: string[] } }
+/** popup: popup nổi khi vào họp (bản desktop); dữ liệu cũ không có thì coi như bật */
+export interface DetectSettings { calendar: boolean; lead: number; apps: boolean; micSwitch: boolean; muted: string[]; popup?: boolean; dismissed?: { date: string; ids: string[] } }
 
 export interface Settings {
   name: string; language: 'vi' | 'en' | 'auto' | string; theme: 'system' | 'light' | 'dark' | string;
