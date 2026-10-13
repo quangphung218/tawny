@@ -49,6 +49,11 @@ export interface MeetingWatchEvent { status: MeetingWatchStatus; apps: string[] 
 /** Máy ngủ/thức, từ powerMonitor của tiến trình chính (electron/main.ts). */
 export type PowerEvent = 'suspend' | 'resume';
 
+/** Trạng thái ghi gửi icon menubar (electron/tray.ts); title là tiêu đề ghi chú đang ghi. */
+export interface TrayRecState { active: boolean; paused: boolean; seconds: number; title: string }
+/** Bấm Bắt đầu ghi / Dừng ghi trên icon menubar */
+export type TrayAction = 'start' | 'stop';
+
 /** Tách người nói trên máy (electron/diarize.ts). missing: app không có model hay sherpa-onnx; cancel: đã huỷ.
     segments: [bắt đầu, kết thúc (giây), số thứ tự người nói từ 0]. */
 export type DiarizeKind = 'missing' | 'cancel' | 'timeout' | 'error';
@@ -100,6 +105,12 @@ export interface CuNotBridge {
   power?: {
     /** Nghe máy ngủ/thức; gọi lại thì thay hàm nghe cũ */
     onEvent(cb: (ev: PowerEvent) => void): void;
+  };
+  tray?: {
+    /** Báo trạng thái ghi cho icon menubar (chỉ macOS có icon) */
+    state(s: TrayRecState): void;
+    /** Nghe Bắt đầu/Dừng ghi từ icon menubar; gọi lại thì thay hàm nghe cũ */
+    onAction(cb: (a: TrayAction) => void): void;
   };
   diarize?: {
     /** Chạy sherpa-onnx trên WAV 16 kHz mono (seconds: độ dài, để tính quá giờ). `id` do renderer đặt, dùng để huỷ */

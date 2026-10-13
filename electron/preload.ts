@@ -37,6 +37,10 @@ ipcRenderer.on('cu-not:meeting-apps', (_e, ev: MeetingWatchEvent) => { meetingLi
 type PowerEvent = 'suspend' | 'resume';
 let powerListener: ((ev: PowerEvent) => void) | null = null;
 ipcRenderer.on('cu-not:power', (_e, ev: PowerEvent) => { powerListener?.(ev); });
+// Icon menubar: tiến trình chính gửi 'start' hoặc 'stop' khi bấm Bắt đầu/Dừng ghi
+type TrayAction = 'start' | 'stop';
+let trayListener: ((a: TrayAction) => void) | null = null;
+ipcRenderer.on('cu-not:tray-action', (_e, a: TrayAction) => { trayListener?.(a); });
 const chatRetries = new Map<number, (attempt: number, max: number) => void>();
 ipcRenderer.on('cu-not:ai-chat-retry', (_e, id: number, attempt: number, max: number) => { chatRetries.get(id)?.(attempt, max); });
 
@@ -106,5 +110,10 @@ contextBridge.exposeInMainWorld('cuNot', {
   // Máy ngủ/thức (powerMonitor). Gọi lại thì thay hàm nghe cũ.
   power: {
     onEvent(cb: (ev: PowerEvent) => void) { powerListener = cb; },
+  },
+  // Icon menubar (electron/tray.ts): state báo trạng thái ghi { active, paused, seconds, title }; onAction nhận Bắt đầu/Dừng ghi
+  tray: {
+    state(s: { active: boolean; paused: boolean; seconds: number; title: string }) { ipcRenderer.send('cu-not:rec-state', s); },
+    onAction(cb: (a: TrayAction) => void) { trayListener = cb; },
   },
 });
