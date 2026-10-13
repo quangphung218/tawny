@@ -33,6 +33,10 @@ ipcRenderer.on('cu-not:sysaudio-port', (e, info: { sampleRate: number }) => {
 type MeetingWatchEvent = { status: 'off' | 'watching' | 'unsupported' | 'error'; apps: string[] };
 let meetingListener: ((ev: MeetingWatchEvent) => void) | null = null;
 ipcRenderer.on('cu-not:meeting-apps', (_e, ev: MeetingWatchEvent) => { meetingListener?.(ev); });
+// Máy ngủ/thức: tiến trình chính gửi 'suspend' hoặc 'resume' theo powerMonitor
+type PowerEvent = 'suspend' | 'resume';
+let powerListener: ((ev: PowerEvent) => void) | null = null;
+ipcRenderer.on('cu-not:power', (_e, ev: PowerEvent) => { powerListener?.(ev); });
 const chatRetries = new Map<number, (attempt: number, max: number) => void>();
 ipcRenderer.on('cu-not:ai-chat-retry', (_e, id: number, attempt: number, max: number) => { chatRetries.get(id)?.(attempt, max); });
 
@@ -98,5 +102,9 @@ contextBridge.exposeInMainWorld('cuNot', {
       meetingListener = on ? onEvent || null : null;
       return ipcRenderer.invoke('cu-not:meeting-detect', on);
     },
+  },
+  // Máy ngủ/thức (powerMonitor). Gọi lại thì thay hàm nghe cũ.
+  power: {
+    onEvent(cb: (ev: PowerEvent) => void) { powerListener = cb; },
   },
 });
