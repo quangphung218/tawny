@@ -125,6 +125,31 @@ describe('electron/cloud-models: listModels', () => {
     expect(f).toHaveBeenCalledTimes(2);
   });
 
+  it('503, 503 rồi 200: thành công ở lần gọi thứ 3', async () => {
+    const f = mock(fail(503), fail(503), ok({ data: [{ id: 'gpt-4o' }, { id: 'gpt-4.1' }] }));
+    expect(await listModels('openai', KEY, f, FAST)).toEqual({ ok: true, models: ['gpt-4.1', 'gpt-4o'] });
+    expect(f).toHaveBeenCalledTimes(3);
+  });
+
+  it('429 (gọi quá nhanh), 429 rồi 200: thành công ở lần gọi thứ 3', async () => {
+    const f = mock(fail(429, '{"error":"rate limit"}'), fail(429, '{"error":"rate limit"}'), ok({ data: [{ id: 'gpt-4o' }] }));
+    expect(await listModels('openai', KEY, f, FAST)).toEqual({ ok: true, models: ['gpt-4o'] });
+    expect(f).toHaveBeenCalledTimes(3);
+  });
+
+  it('mặc định (không truyền retry): 503 liên tục thì dừng sau 3 lần gọi, không gọi lần thứ 4', async () => {
+    vi.useFakeTimers();
+    try {
+      const f = mock(fail(503), fail(503), fail(503), fail(503));
+      const p = listModels('openai', KEY, f);
+      await vi.advanceTimersByTimeAsync(8000);
+      expect(await p).toEqual({ ok: false, kind: 'server', status: 503 });
+      expect(f).toHaveBeenCalledTimes(3);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it('503 rồi 200: body của phản hồi 503 bị huỷ trước khi gọi lại', async () => {
     const first = fail(503, 'Service Unavailable');
     const cancel = vi.spyOn(first.body!, 'cancel');
