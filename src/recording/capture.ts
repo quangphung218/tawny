@@ -125,6 +125,15 @@ export async function startCapture(n, micStream) {
     if (media.ctx) media.ctx.close().catch(() => {});
     media.ctx = null; media.analyser = null; recStream = micStream;
     if (disp || sys) { stopStream(disp); disp = null; stopSysAudio(sys); sys = null; toast(sysAudioMixFailText(), 'error', 4000); }
+    // Chỉ ghi micro: dựng lại analyser nghe micro để mức âm và phát hiện im lặng vẫn chạy. Lỗi nữa thì để null, recWatch bỏ qua phần đo tiếng
+    try {
+      const AC = window.AudioContext || (window as any).webkitAudioContext;
+      media.ctx = new AC(); media.analyser = media.ctx.createAnalyser(); media.analyser.fftSize = 512;
+      media.ctx.createMediaStreamSource(micStream).connect(media.analyser);
+    } catch (e2) {
+      if (media.ctx) media.ctx.close().catch(() => {});
+      media.ctx = null; media.analyser = null;
+    }
   }
   media.stream = micStream; media.display = disp; media.sys = sys; media.channels = disp || sys ? 'mic+system' : ''; media.mime = pickMime(); media.chunks = []; media.dirty = false;
   const opt: MediaRecorderOptions = { audioBitsPerSecond: QUALITY[c.quality].bps }; if (media.mime) opt.mimeType = media.mime;
@@ -179,6 +188,8 @@ window.addEventListener('beforeunload', e => { if (rec.active && rec.mode === 'r
 function recWatch() {
   if (rec.mode !== 'real') return; const c = recCfg();
   if (c.maxMin && rec.seconds >= c.maxMin * 60) { toast(`Đã ghi đủ ${c.maxMin / 60} giờ theo giới hạn trong Cài đặt. Mình dừng và lưu file.`, 'info', 6000); recStop(); return; }
+  // Không có analyser thì không đo được tiếng: không coi là im lặng
+  if (!media.analyser) return;
   const quiet = Date.now() - media.lastVoice;
   if (c.silenceMin && quiet > c.silenceMin * 60000) { recStop(); toast(`Mình đã tự dừng vì ${c.silenceMin} phút không có tiếng.`, 'info', 6000); return; }
   // Ghi chú gắn lịch: quá giờ kết thúc 5 phút mà 2 phút gần nhất không có tiếng

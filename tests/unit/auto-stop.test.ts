@@ -1,6 +1,6 @@
 import { freezeTime, mem, mountApp, toasts } from './helpers/env';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { installMedia, type FakeStream } from './helpers/media';
+import { FakeAudioContext, fakeStream, installMedia, type FakeStream } from './helpers/media';
 import { privCfg } from '../../src/config/privacy';
 import { recCfg } from '../../src/config/recording';
 import { todayISO } from '../../src/core/clock';
@@ -9,7 +9,7 @@ import { blankNote } from '../../src/data/query';
 import { fresh } from '../../src/data/store';
 import type { PowerEvent } from '../../src/platform/bridge';
 import { proc } from '../../src/processing';
-import { media, recStart, recStop, startCapture } from '../../src/recording/capture';
+import { media, recStart, recStop, startCapture, sysAudioMixFailText } from '../../src/recording/capture';
 import { getMic, listMics } from '../../src/recording/devices';
 
 /* Tự dừng ghi khi im lặng lâu, quá giờ kết thúc trong lịch, máy ngủ/thức.
@@ -136,6 +136,34 @@ describe('ghi chú gắn lịch quá giờ kết thúc', () => {
     await startRec({ calendar: true, date: '2026-10-01', end: '13:00' }); voice(false);
     await vi.advanceTimersByTimeAsync(5 * MIN);
     expect(rec.active).toBe(true);
+    expect(has(CAL)).toBe(false);
+  });
+});
+
+describe('trộn âm lỗi', () => {
+  it('không trộn được âm thanh máy: analyser nghe micro, còn tiếng thì qua silenceMin vẫn ghi', async () => {
+    recCfg().source = 'mic-tab'; recCfg().silenceMin = 2;
+    (navigator.mediaDevices as any).getDisplayMedia = vi.fn(async () => fakeStream('tab', 0.05));
+    (FakeAudioContext.prototype as any).createChannelMerger = () => { throw new Error('merger'); };
+    try {
+      await startRec();
+      expect(has(sysAudioMixFailText())).toBe(true);
+      expect(media.analyser).toBeTruthy();
+      voice(true);
+      await vi.advanceTimersByTimeAsync(3 * MIN);
+      expect(rec.active).toBe(true);
+      expect(has(SILENT(2))).toBe(false);
+    } finally { delete (FakeAudioContext.prototype as any).createChannelMerger; }
+  });
+
+  it('không tạo được analyser: không tự dừng vì im lặng hay quá giờ lịch', async () => {
+    vi.stubGlobal('AudioContext', class { constructor() { throw new Error('no audio'); } });
+    recCfg().silenceMin = 2;
+    await startRec({ calendar: true, date: todayISO(), start: '13:00', end: '13:30' });
+    expect(media.analyser).toBeNull();
+    await vi.advanceTimersByTimeAsync(20 * MIN);
+    expect(rec.active).toBe(true);
+    expect(has(SILENT(2))).toBe(false);
     expect(has(CAL)).toBe(false);
   });
 });
