@@ -45,6 +45,15 @@ describe('meetingAppName', () => {
     expect(meetingAppName('com.microsoft.edgemac')).toBe('Microsoft Edge (có thể là Google Meet)');
     expect(meetingAppName('com.apple.Safari')).toBe('Safari (có thể là Google Meet)');
     expect(meetingAppName('company.thebrowser.Browser')).toBe('Arc (có thể là Google Meet)');
+    expect(meetingAppName('com.tinyspeck.slackmacgap')).toBe('Slack');
+    expect(meetingAppName('com.tinyspeck.slackmacgap.helper')).toBe('Slack');
+    expect(meetingAppName('Cisco-Systems.Spark')).toBe('Webex');
+    expect(meetingAppName('com.apple.FaceTime')).toBe('FaceTime');
+    expect(meetingAppName('org.mozilla.firefox')).toBe('Firefox (có thể là Google Meet)');
+    expect(meetingAppName('com.brave.Browser')).toBe('Brave (có thể là Google Meet)');
+    expect(meetingAppName('com.brave.Browser.helper')).toBe('Brave (có thể là Google Meet)');
+    expect(meetingAppName('com.apple.siri')).toBe('');
+    expect(meetingAppName('com.apple.FaceTimeX')).toBe('');
     expect(meetingAppName('com.apple.VoiceMemos')).toBe('');
     expect(meetingAppName('us.zoom.xosx')).toBe('');
     expect(meetingAppName('')).toBe('');
