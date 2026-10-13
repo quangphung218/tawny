@@ -77,6 +77,8 @@ Script cần Chromium của Playwright và `iconutil` (macOS), sinh ra `build/ic
 - Log của server: `<userData>/logs/whisper-server.log`. Electron đặt `userData` theo `name` trong `package.json` (`hootnote`), không theo `productName`, nên đường dẫn là `~/Library/Application Support/hootnote/logs/whisper-server.log` cho cả `npm run electron:dev` lẫn `CuNot.app`. Hộp lỗi whisper trong app lấy đường dẫn này từ tiến trình chính (`window.cuNot.whisper.log`).
 - Server chết khi app đang chạy thì tự khởi động lại một lần trên cùng cổng. Thoát app (⌘Q) thì server bị tắt (SIGTERM, sau 2 giây là SIGKILL).
 - Địa chỉ server và đường dẫn log được báo cho giao diện qua preload (`window.cuNot.whisper.endpoint`, `window.cuNot.whisper.log`).
+- Trên macOS, bấm đóng cửa sổ chính (nút đỏ, ⌘W) chỉ ẩn cửa sổ: việc ghi và phát hiện app họp vẫn chạy (`electron/window-life.ts`). Bấm icon trên Dock thì cửa sổ hiện lại. Thoát hẳn bằng ⌘Q; đang ghi mà thoát thì app hỏi "Ở lại / Vẫn đóng".
+- Máy ngủ hay thức dậy thì tiến trình chính báo cho giao diện qua `window.cuNot.power.onEvent` (`'suspend'`, `'resume'`).
 
 Trong giao diện:
 
@@ -299,7 +301,10 @@ Bật Cài đặt › Tự phát hiện › App họp dùng micro (`settings.det
 | --- | --- |
 | `us.zoom.xos` | Zoom |
 | `com.microsoft.teams2`, `com.microsoft.teams` | Microsoft Teams |
-| `com.google.Chrome`, `com.microsoft.edgemac`, `com.apple.Safari`, `company.thebrowser.Browser` | Google Chrome, Microsoft Edge, Safari, Arc, kèm "(có thể là Google Meet)" |
+| `com.tinyspeck.slackmacgap` | Slack |
+| `Cisco-Systems.Spark` | Webex |
+| `com.apple.FaceTime` | FaceTime |
+| `com.google.Chrome`, `com.microsoft.edgemac`, `com.apple.Safari`, `company.thebrowser.Browser`, `org.mozilla.firefox`, `com.brave.Browser` | Google Chrome, Microsoft Edge, Safari, Arc, Firefox, Brave, kèm "(có thể là Google Meet)" |
 
 - Tiến trình của Cú Nốt và helper bị bỏ qua.
 - App vừa bật micro thì thẻ "<tên app> đang dùng micro" hiện ở góc màn hình, mỗi lần app đó bật micro một lần; không hiện khi đang ghi. Thẻ có Bỏ qua, "Không hỏi với <tên app>", Ghi âm. Đang có cuộc họp trong lịch thì Ghi âm ghi vào ghi chú của cuộc họp đó, không thì tạo ghi chú "Họp <tên app> <giờ>".
