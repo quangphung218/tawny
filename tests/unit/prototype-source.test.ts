@@ -27,8 +27,8 @@ const EXTRACTED = [
 ];
 // Hàm của prototype đã được thay bằng hàm khác khi tách (ghi trong docs/NOTES-refactor.md).
 const REPLACED = ['fetchJSON', 'shareModal'];
-// Hàm trả kết quả mẫu của prototype, app thật không dùng nên đã xoá.
-const REMOVED = ['buildEnhanced', 'chatAnswer'];
+// Hàm trả kết quả mẫu của prototype, app thật không dùng nên đã xoá. silencePrompt: im lặng lâu thì dừng thẳng, không hỏi.
+const REMOVED = ['buildEnhanced', 'chatAnswer', 'silencePrompt'];
 const SCREENS = ['home', 'notes', 'editor', 'tasks', 'recordings', 'templates', 'settings', 'ai', 'onboarding'];
 function tsFiles(dir: string): string[] {
   return readdirSync(dir).flatMap(f => { const p = join(dir, f); return statSync(p).isDirectory() ? tsFiles(p) : p.endsWith('.ts') ? [p] : []; });
