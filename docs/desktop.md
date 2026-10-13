@@ -114,7 +114,7 @@ Ghi âm, phát hiện app họp và hẹn giờ tự dừng đều chạy trong 
 
 ### Popup nổi khi vào họp
 
-`electron/meeting-popup.ts`, trang `popup.html` (`src/popup/main.ts`, preload `electron/popup-preload.ts`): thẻ nhỏ ở góc phải trên vùng làm việc của màn hình chính, cách mép 12px, rộng 376px, cao theo nội dung trang báo.
+`electron/meeting-popup.ts`, trang `popup.html` (`src/popup/main.ts`, preload `electron/popup-preload.ts`): thẻ nhỏ ở góc phải trên vùng làm việc của màn hình đang có con trỏ chuột, cách mép 12px, rộng 376px, cao theo nội dung trang báo.
 
 - Cửa sổ `type: 'panel'` trên macOS, không viền, trong suốt, `alwaysOnTop` mức `floating`, hiện ở mọi Space kể cả app toàn màn hình. Hiện bằng `showInactive()` nên không lấy focus của app họp.
 - Renderer (`showPopup`, `src/detect/index.ts`) gửi thẻ khi thẻ phát hiện họp hiện ra mà cửa sổ chính đang ẩn hoặc không có focus, chưa ghi, và Cài đặt › Tự phát hiện › Popup nổi khi vào họp (`settings.detect.popup`, chỉ bản desktop, thiếu thì coi như bật) đang bật. Thẻ trong cửa sổ chính đóng thì popup ẩn theo.
