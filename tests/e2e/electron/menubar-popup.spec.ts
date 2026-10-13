@@ -67,6 +67,19 @@ async function closeMain() {
     BrowserWindow.getAllWindows().find(w => new URL(w.webContents.getURL()).pathname.endsWith('index.html'))?.close();
   });
   await expect.poll(async () => (await windows()).main).toEqual([{ visible: false, focused: false }]);
+  await unfocusPage(run!.page);
+}
+/* Playwright bật giả lập focus nên document.hasFocus() luôn true; cửa sổ chính có backgroundThrottling:false nên visibilityState
+   vẫn 'visible' khi ẩn. Tắt giả lập để renderer thấy đúng là cửa sổ không có focus như ngoài đời (điều kiện hiện popup).
+   Giả lập vẫn bật lại được thì thay hasFocus trong trang. */
+async function unfocusPage(page: Page) {
+  const cdp = await page.context().newCDPSession(page);
+  await cdp.send('Emulation.setFocusEmulationEnabled', { enabled: false });
+  const lost = await expect.poll(() => page.evaluate(() => document.hasFocus()), { timeout: 3000 }).toBe(false).then(() => true, () => false);
+  if (!lost) {
+    test.info().annotations.push({ type: 'note', description: 'Tắt giả lập focus không có tác dụng: thay document.hasFocus trong trang' });
+    await page.evaluate(() => { document.hasFocus = () => false; });
+  }
 }
 /** Tin cu-not:rec-state cuối cùng renderer gửi cho icon menubar */
 const lastRecState = () => run!.app.evaluate(() => { const s = (globalThis as any).__recStates; return s[s.length - 1] ?? null; });
