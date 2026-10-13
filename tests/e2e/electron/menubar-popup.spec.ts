@@ -22,7 +22,8 @@ let launches = 0;
 
 const micUsers = (apps: object[]) => writeFileSync(micFile, JSON.stringify(apps));
 const card = (page: Page) => page.locator('#detect-root .detect-card');
-const isPopup = (url: string) => url.endsWith('popup.html');
+// URL trang chính có hash (index.html#/home): so theo pathname
+const isPopup = (url: string) => URL.canParse(url) && new URL(url).pathname.endsWith('popup.html');
 
 async function open() {
   micFile = path.join(tmp, `mic-${++launches}.json`);
@@ -54,14 +55,16 @@ async function open() {
 function windows() {
   return run!.app.evaluate(({ BrowserWindow }) => {
     const all = BrowserWindow.getAllWindows().filter(w => !w.isDestroyed());
-    const pick = (end: string) => all.filter(w => w.webContents.getURL().endsWith(end)).map(w => ({ visible: w.isVisible(), focused: w.isFocused() }));
+    // Cửa sổ popup vừa tạo chưa có URL
+    const pathOf = (u: string) => { try { return new URL(u).pathname; } catch { return ''; } };
+    const pick = (end: string) => all.filter(w => pathOf(w.webContents.getURL()).endsWith(end)).map(w => ({ visible: w.isVisible(), focused: w.isFocused() }));
     return { main: pick('index.html'), popup: pick('popup.html') };
   });
 }
 /** Bấm đóng cửa sổ chính như nút đỏ/⌘W */
 async function closeMain() {
   await run!.app.evaluate(({ BrowserWindow }) => {
-    BrowserWindow.getAllWindows().find(w => w.webContents.getURL().endsWith('index.html'))?.close();
+    BrowserWindow.getAllWindows().find(w => new URL(w.webContents.getURL()).pathname.endsWith('index.html'))?.close();
   });
   await expect.poll(async () => (await windows()).main).toEqual([{ visible: false, focused: false }]);
 }
