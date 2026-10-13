@@ -8,7 +8,7 @@ Kết quả 5 điều kiện xong của C2, danh sách PR, số liệu kiểm th
 | --- | --- | --- | --- |
 | 1 | Không còn đường gọi tới kết quả mẫu cho dữ liệu thật | Đạt | `src/ai/sample.ts` không tồn tại; `git grep` chỉ ra danh sách `REMOVED` của test canh; `tests/unit/stt-hidden.test.ts` 7 pass |
 | 2 | Nút Kết nối thử lại khi 503/429 | Đạt | `tests/unit/cloud-models.test.ts` 37 pass (503 rồi 200 → thành công; 429 ×3 → báo `quota`, gọi 3 lần) |
-| 3 | Toàn bộ kiểm thử pass offline | Chờ số liệu | typecheck 0 lỗi; `npm test` 788/790, 2 ca hỏng do sandbox chặn mở cổng (xem dưới); `test:e2e:offline` và `test:parity` chờ chạy ngoài sandbox |
+| 3 | Toàn bộ kiểm thử pass offline | Chờ số liệu | typecheck 0 lỗi; `npm test` 788/790, 2 ca hỏng do sandbox chặn mở cổng (xem dưới); `test:e2e:offline` chờ chạy; `test:parity` chưa chạy được vì cổng 4173 bận |
 | 4 | Test nguồn prototype và ghi chép refactor khớp | Đạt | `tests/unit/prototype-source.test.ts` 6 pass, `REPLACED = ['fetchJSON', 'shareModal']`; `docs/NOTES-refactor.md` có mục xoá `src/ai/sample.ts` kèm lý do |
 | 5 | Spec có mục folders | Đạt, chờ duyệt nội dung | `docs/spec/ban-giao-dev.md` có mục folders; `tests/unit/spec-folders.test.ts` 3 pass |
 
@@ -29,7 +29,7 @@ Kết quả 5 điều kiện xong của C2, danh sách PR, số liệu kiểm th
 | `npm test` | 788 (57/59 file) | 2 | 0 | 17,8 s |
 | `npx vitest run` 4 file trọng tâm | 53 (4 file) | 0 | 0 | 0,9 s |
 | `npm run test:e2e:offline` | chờ chạy | | | |
-| `npm run test:parity` | chờ chạy | | | |
+| `npm run test:parity` | không chạy: cổng 4173 đang có tiến trình khác dùng | | | |
 
 Repo không có script `test:unit`; dùng `npm test` (vitest).
 
