@@ -1,0 +1,41 @@
+import { nowHM } from '../core/clock';
+import { rec, state } from '../core/state';
+import { toast } from '../core/toast';
+import { noteById } from '../data/query';
+import { noteForQuickRec } from '../detect';
+import { bridge, type TrayAction, type TrayRecState } from '../platform/bridge';
+import { recStop } from '../recording/capture';
+import { go } from '../router';
+
+/* Icon menubar của bản desktop (electron/tray.ts): báo trạng thái ghi, nhận Bắt đầu/Dừng ghi.
+   Đọc rec mỗi giây thay vì móc vào luồng ghi, nên bắt đầu/tạm dừng/dừng hiện trên menubar chậm nhất 1 giây. */
+
+let last = '';
+/** Gửi trạng thái ghi khi đổi (đang ghi thì đổi mỗi giây theo đồng hồ) */
+export function syncTray() {
+  const api = bridge()?.tray; if (!api) return;
+  const s: TrayRecState = rec.active
+    ? { active: true, paused: !!rec.paused, seconds: rec.seconds, title: noteById(rec.noteId)?.title || '' }
+    : { active: false, paused: false, seconds: 0, title: '' };
+  const key = JSON.stringify(s); if (key === last) return;
+  last = key; api.state(s);
+}
+
+/** Bắt đầu ghi như bấm Ghi âm ở thẻ phát hiện (detectRec): vào cuộc họp trong lịch đang diễn ra, không có thì tạo ghi chú mới.
+    Chưa qua onboarding thì nhắc (tiến trình chính đã hiện cửa sổ chính). */
+export function trayAction(a: TrayAction) {
+  if (a === 'stop') { if (rec.active) recStop(); }
+  else if (a === 'start' && !rec.active) {
+    if (!state.settings.onboarded) toast('Hoàn tất phần làm quen trước khi ghi nhé.', 'info', 3500);
+    else go('note/' + noteForQuickRec(`Ghi nhanh ${nowHM()}`) + '?rec=1');
+  }
+  syncTray();
+}
+
+let timer: ReturnType<typeof setInterval> | null = null;
+export function initMenubar() {
+  const api = bridge()?.tray; if (!api || timer) return;
+  api.onAction(trayAction);
+  syncTray();
+  timer = setInterval(syncTray, 1000);
+}

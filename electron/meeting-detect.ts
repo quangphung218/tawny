@@ -17,6 +17,9 @@ const APPS: Record<string, string> = {
   'us.zoom.xos': 'Zoom',
   'com.microsoft.teams2': 'Microsoft Teams',
   'com.microsoft.teams': 'Microsoft Teams',
+  'com.tinyspeck.slackmacgap': 'Slack',
+  'Cisco-Systems.Spark': 'Webex',
+  'com.apple.FaceTime': 'FaceTime',
 };
 // Trình duyệt: không biết tab nào dùng micro, đoán là Google Meet
 const BROWSERS: Record<string, string> = {
@@ -24,6 +27,8 @@ const BROWSERS: Record<string, string> = {
   'com.microsoft.edgemac': 'Microsoft Edge',
   'com.apple.Safari': 'Safari',
   'company.thebrowser.Browser': 'Arc',
+  'org.mozilla.firefox': 'Firefox',
+  'com.brave.Browser': 'Brave',
 };
 const STOP_GRACE_MS = 2000;
 

@@ -1,6 +1,6 @@
 # Bản desktop: tham chiếu kỹ thuật
 
-Trang này mô tả chi tiết bản desktop (Electron) cho người phát triển: whisper.cpp đóng gói sẵn, cách đóng gói và kiểm bản `.app`, kết nối model AI trên mạng, `cunot-helper` (âm thanh của máy, lịch, phát hiện app họp), người nói trong lời thoại, cách kiểm thủ công. Cài đặt và các lệnh thường dùng nằm ở [README](../README.md); hướng dẫn cho người dùng ở [huong-dan-su-dung.md](huong-dan-su-dung.md).
+Trang này mô tả chi tiết bản desktop (Electron) cho người phát triển: whisper.cpp đóng gói sẵn, cách đóng gói và kiểm bản `.app`, menubar và popup nổi, kết nối model AI trên mạng, `cunot-helper` (âm thanh của máy, lịch, phát hiện app họp), người nói trong lời thoại, cách kiểm thủ công. Cài đặt và các lệnh thường dùng nằm ở [README](../README.md); hướng dẫn cho người dùng ở [huong-dan-su-dung.md](huong-dan-su-dung.md).
 
 Bản desktop tự chạy `whisper-server` của whisper.cpp khi mở app và dùng nó làm cách tạo lời thoại mặc định, không cần cấu hình gì (docs/spec/ban-giao-dev.md mục 5, quyen-va-chinh-sach.md mục 3).
 
@@ -69,6 +69,8 @@ npm run icons:build -- assets/icon/cunot-b-wave.svg   # thử mẫu khác
 
 Script cần Chromium của Playwright và `iconutil` (macOS), sinh ra `build/icon.icns` (`mac.icon`), `build/icon.png` (cửa sổ và Dock khi `npm run electron:dev`), `build/icons/<cỡ>x<cỡ>.png` từ 16 đến 1024, `public/favicon-16.png`, `public/favicon-32.png`, `public/apple-touch-icon.png`.
 
+Icon menubar vẽ từ `assets/icon/tray.svg` (không ghi) và `assets/icon/tray-rec.svg` (đang ghi), đơn sắc đen trên nền trong. Cùng lệnh sinh ảnh template `public/tray/trayTemplate.png` (16px), `trayTemplate@2x.png` (32px), `trayRecTemplate.png`, `trayRecTemplate@2x.png`; Vite chép chúng vào `dist/tray/`.
+
 ## App làm gì khi khởi động
 
 - Tiến trình chính (`electron/whisper.ts`) chọn cổng trống trên `127.0.0.1` theo thứ tự: cổng `17821`, cổng lần trước (lưu ở `userData/whisper.json`), cổng trống bất kỳ. `17821` trống lại thì lần mở sau quay về `17821`. Phải bỏ cổng ưu tiên thì log ghi lý do và cổng đã chọn. Mọi cổng đều bận thì log ghi rõ đã thử những cổng nào, app không chạy server. Sau đó chạy `whisper-server -m <model> --host 127.0.0.1 --port <cổng> -nc --suppress-nst --vad -vm <model VAD>`. Không có `vad/ggml-silero-v5.1.2.bin` (hay file ở `CU_NOT_WHISPER_VAD`) thì bỏ `--vad -vm`.
@@ -77,12 +79,80 @@ Script cần Chromium của Playwright và `iconutil` (macOS), sinh ra `build/ic
 - Log của server: `<userData>/logs/whisper-server.log`. Electron đặt `userData` theo `name` trong `package.json` (`hootnote`), không theo `productName`, nên đường dẫn là `~/Library/Application Support/hootnote/logs/whisper-server.log` cho cả `npm run electron:dev` lẫn `CuNot.app`. Hộp lỗi whisper trong app lấy đường dẫn này từ tiến trình chính (`window.cuNot.whisper.log`).
 - Server chết khi app đang chạy thì tự khởi động lại một lần trên cùng cổng. Thoát app (⌘Q) thì server bị tắt (SIGTERM, sau 2 giây là SIGKILL).
 - Địa chỉ server và đường dẫn log được báo cho giao diện qua preload (`window.cuNot.whisper.endpoint`, `window.cuNot.whisper.log`).
+- Trên macOS app chạy nền khi đóng cửa sổ, có icon menubar và popup nổi, xem [Menubar, popup và chạy nền](#menubar-popup-và-chạy-nền).
 
 Trong giao diện:
 
 - Model chuyển giọng nói mặc định là whisper.cpp; không có lựa chọn Nhận dạng của trình duyệt (Web Speech không chạy trong Electron).
 - Ô địa chỉ whisper.cpp ở Model AI hiện địa chỉ server đóng gói. Server đóng gói không chạy trên cổng `17821` (cổng bận) thì ô hiện cổng app đã tự chọn. Người dùng tự đổi sang địa chỉ khác thì app gọi địa chỉ đó; để trống, để địa chỉ mặc định `http://127.0.0.1:17821`, địa chỉ mặc định của các bản trước (dữ liệu lưu từ bản cũ) hoặc đúng địa chỉ đóng gói thì gọi server đóng gói.
 - Bản web không có server đóng gói: ô địa chỉ whisper.cpp mặc định là `http://127.0.0.1:17821`, khớp lệnh hướng dẫn `whisper-server ... --host 127.0.0.1 --port 17821` hiện ngay dưới ô.
+
+## Menubar, popup và chạy nền
+
+Ghi âm, phát hiện app họp và hẹn giờ tự dừng đều chạy trong renderer của cửa sổ chính. Tiến trình chính chỉ giữ cho renderer sống khi cửa sổ đóng, vẽ icon menubar, hiện popup và chuyển tiếp sự kiện máy ngủ.
+
+### Cửa sổ chính ẩn khi đóng
+
+- Trên macOS, bấm đóng (nút đỏ, ⌘W) chỉ ẩn cửa sổ (`shouldHideOnClose`, `electron/window-life.ts`); renderer không bị huỷ. Cửa sổ đang toàn màn hình thì thoát toàn màn hình rồi mới ẩn.
+- Cờ `quitting` (`electron/main.ts`) bật ở `before-quit` (⌘Q, Thoát Cú Nốt trên menubar, `app.quit()`): khi đó cửa sổ đóng thật. Đang ghi thì `will-prevent-unload` hỏi "Ở lại / Vẫn đóng"; chọn Ở lại thì `quitting` về `false`, lần đóng sau lại chỉ ẩn.
+- Bấm icon trên Dock (`activate`) hay Mở Cú Nốt trên menubar gọi `showMainWindow()`: hiện lại đúng cửa sổ đang ẩn, không tạo cửa sổ thứ hai.
+- Cửa sổ chính đặt `backgroundThrottling: false` để hẹn giờ (đồng hồ ghi, tự dừng 3 giây, đếm im lặng) không bị Chromium hãm khi cửa sổ ẩn. Mức âm cho phần đếm im lặng đo trong `rec.timer` mỗi giây (`src/recording/capture.ts`), không dựa vào `requestAnimationFrame`.
+- Windows và Linux: đóng cửa sổ cuối là thoát app như cũ.
+
+### Icon menubar
+
+`electron/tray.ts` (macOS), ảnh template ở [Icon app](#icon-app):
+
+| Trạng thái | Icon và chữ cạnh icon | Menu |
+| --- | --- | --- |
+| Không ghi | Cú, không có chữ | Không ghi · Bắt đầu ghi · Mở Cú Nốt · Thoát Cú Nốt |
+| Đang ghi | Cú có chấm tròn, đồng hồ `mm:ss` | Đang ghi: <tiêu đề> · Dừng ghi · Mở Cú Nốt · Thoát Cú Nốt |
+| Tạm dừng | Như đang ghi, đồng hồ thêm `⏸` | Tạm dừng: <tiêu đề> · Dừng ghi · … |
+
+- Renderer (`src/desktop/menubar.ts`) đọc trạng thái ghi mỗi giây và gửi khi đổi, nên menubar trễ tối đa 1 giây.
+- Bắt đầu ghi hiện cửa sổ chính rồi ghi vào cuộc họp trong lịch đang diễn ra; không có thì tạo ghi chú "Ghi nhanh <giờ>". Dừng ghi xử lý như bấm Dừng ghi trong app.
+
+### Popup nổi khi vào họp
+
+`electron/meeting-popup.ts`, trang `popup.html` (`src/popup/main.ts`, preload `electron/popup-preload.ts`): thẻ nhỏ ở góc phải trên vùng làm việc của màn hình đang có con trỏ chuột, cách mép 12px, rộng 376px, cao theo nội dung trang báo.
+
+- Cửa sổ `type: 'panel'` trên macOS, không viền, trong suốt, `alwaysOnTop` mức `floating`, hiện ở mọi Space kể cả app toàn màn hình. Hiện bằng `showInactive()` nên không lấy focus của app họp.
+- Renderer (`showPopup`, `src/detect/index.ts`) gửi thẻ khi thẻ phát hiện họp hiện ra mà cửa sổ chính đang ẩn hoặc không có focus, chưa ghi, và Cài đặt › Tự phát hiện › Popup nổi khi vào họp (`settings.detect.popup`, chỉ bản desktop, thiếu thì coi như bật) đang bật. Thẻ trong cửa sổ chính đóng thì popup ẩn theo.
+- Tự ẩn sau 15 giây; rê chuột vào thì dừng đếm, rời ra thì đếm lại từ đầu.
+
+| Loại thẻ | Tiêu đề | Nút |
+| --- | --- | --- |
+| App họp dùng micro | `<app> đang dùng micro` | Không hỏi với `<app>` · Bỏ qua · Ghi âm |
+| Lịch họp sắp bắt đầu | `Sắp họp: <tiêu đề>` | Bỏ qua · Ghi âm |
+
+Bật nhắc báo mọi người thì thẻ có thêm dòng "Nhớ báo mọi người trước khi ghi.". Bấm vào thẻ rồi nhấn Enter là Ghi âm, Esc là Bỏ qua. Nút trên popup đi cùng luồng với nút của thẻ trong app; Ghi âm hiện cửa sổ chính trước.
+
+### Tự dừng ghi
+
+Renderer tự dừng (như bấm Dừng ghi) và báo lý do bằng toast, không có thẻ hay hộp hỏi:
+
+| Khi | Ở đâu |
+| --- | --- |
+| App họp nhả micro và không còn app họp nào (ngoài `muted`) giữ micro: chờ `END_STOP_MS` (3 giây), app lấy lại micro trong lúc chờ thì huỷ | `meetingEndCheck`, `src/detect/index.ts` |
+| Không có tiếng quá `recording.silenceMin` phút (mặc định 15 cho máy chưa lưu mức khác) | `recWatch`, `src/recording/capture.ts` |
+| Ghi chú gắn lịch hôm nay đã quá giờ `end` 5 phút và 2 phút gần nhất không có tiếng | `recWatch` |
+| Đủ `recording.maxMin` phút (mặc định 180) | `recWatch` |
+| Máy ngủ hay thức dậy (`powerMonitor` `suspend`, `resume`) | `powerStop`, `src/recording/capture.ts` |
+
+### IPC
+
+| Kênh | Chiều | Nội dung | Trong renderer |
+| --- | --- | --- | --- |
+| `cu-not:rec-state` | cửa sổ chính → chính | `{ active, paused, seconds, title }` | `window.cuNot.tray.state` |
+| `cu-not:tray-action` | chính → cửa sổ chính | `'start'`, `'stop'` | `window.cuNot.tray.onAction` |
+| `cu-not:popup-show` | cửa sổ chính → chính | thẻ `{ kind: 'app', app, short }` hoặc `{ kind: 'cal', title, start, left }`, kèm `consent`, `theme` | `window.cuNot.popup.show` |
+| `cu-not:popup-hide` | cửa sổ chính → chính | | `window.cuNot.popup.hide` |
+| `cu-not:popup-show`, `cu-not:popup-leave` | chính → popup | thẻ cần vẽ; sắp ẩn (chạy hiệu ứng mờ ra) | `window.cuNotPopup.onShow`, `onLeave` |
+| `cu-not:popup-size`, `cu-not:popup-hover`, `cu-not:popup-act` | popup → chính | chiều cao thật; rê chuột; `'rec'`, `'dismiss'`, `'mute'` | `window.cuNotPopup.resize`, `hover`, `act` |
+| `cu-not:popup-action` | chính → cửa sổ chính | `'rec'`, `'dismiss'`, `'mute'` | `window.cuNot.popup.onAction` |
+| `cu-not:power` | chính → cửa sổ chính | `'suspend'`, `'resume'` | `window.cuNot.power.onEvent` |
+
+Tiến trình chính kiểm nơi gửi: `rec-state` và `popup-show`/`popup-hide` chỉ nhận từ trang `app://cu-not` không phải popup; tin của popup chỉ nhận từ đúng `webContents` của popup. Thẻ được kiểm kiểu và cắt độ dài (`parsePopupCard`).
 
 ## Model AI trên mạng (OpenAI, Anthropic, Google, Deepgram)
 
@@ -299,10 +369,14 @@ Bật Cài đặt › Tự phát hiện › App họp dùng micro (`settings.det
 | --- | --- |
 | `us.zoom.xos` | Zoom |
 | `com.microsoft.teams2`, `com.microsoft.teams` | Microsoft Teams |
-| `com.google.Chrome`, `com.microsoft.edgemac`, `com.apple.Safari`, `company.thebrowser.Browser` | Google Chrome, Microsoft Edge, Safari, Arc, kèm "(có thể là Google Meet)" |
+| `com.tinyspeck.slackmacgap` | Slack |
+| `Cisco-Systems.Spark` | Webex |
+| `com.apple.FaceTime` | FaceTime |
+| `com.google.Chrome`, `com.microsoft.edgemac`, `com.apple.Safari`, `company.thebrowser.Browser`, `org.mozilla.firefox`, `com.brave.Browser` | Google Chrome, Microsoft Edge, Safari, Arc, Firefox, Brave, kèm "(có thể là Google Meet)" |
 
 - Tiến trình của Cú Nốt và helper bị bỏ qua.
-- App vừa bật micro thì thẻ "<tên app> đang dùng micro" hiện ở góc màn hình, mỗi lần app đó bật micro một lần; không hiện khi đang ghi. Thẻ có Bỏ qua, "Không hỏi với <tên app>", Ghi âm. Đang có cuộc họp trong lịch thì Ghi âm ghi vào ghi chú của cuộc họp đó, không thì tạo ghi chú "Họp <tên app> <giờ>".
+- App vừa bật micro thì thẻ "<tên app> đang dùng micro" hiện ở góc màn hình, mỗi lần app đó bật micro một lần; không hiện khi đang ghi. Thẻ có Bỏ qua, "Không hỏi với <tên app>", Ghi âm. Đang có cuộc họp trong lịch thì Ghi âm ghi vào ghi chú của cuộc họp đó, không thì tạo ghi chú "Họp <tên app> <giờ>". Cửa sổ chính đang ẩn hay không có focus thì thẻ hiện thêm thành [popup nổi](#popup-nổi-khi-vào-họp).
+- Đang ghi mà app họp nhả micro thì 3 giây sau tự dừng ghi, xem [Tự dừng ghi](#tự-dừng-ghi).
 - Dòng phụ của công tắc: "đang theo dõi", "máy này không hỗ trợ" (không có helper), "lỗi khi theo dõi, tắt rồi bật lại để thử lại" (helper thoát ngang).
 
 ## Người nói trong lời thoại
@@ -340,3 +414,5 @@ Lệnh in thời gian, số người, số khúc, RSS lần đo cuối và đỉ
 `diarize-native.spec.ts` chạy tách người nói thật trong Electron: app chạy binary và model ở `resources/diarize` trên WAV do `say` đọc bằng hai giọng, qua IPC `cu-not:diarize`, rồi kiểm khúc người nói và `diarize.log`. Chưa chạy `npm run diarize:fetch` thì spec tự bỏ qua.
 
 `system-audio.spec.ts`, `calendar.spec.ts`, `meeting-detect.spec.ts` và `speakers.spec.ts` trong `tests/e2e/electron/` chạy app với `CU_NOT_HELPER` trỏ tới `fake-helper.mjs`: helper giả nhận cùng lệnh con, `FAKE_HELPER_MODE` giả lỗi quyền, helper chết, kênh máy im lặng, lịch bị chặn hay Zoom bật micro.
+
+`menubar-popup.spec.ts` dùng cùng helper giả (`FAKE_HELPER_MODE=mic-users`, danh sách app giữ micro đọc từ `FAKE_MIC_FILE`): đóng cửa sổ chính thì renderer vẫn sống và `activate` hiện lại cửa sổ đó; cửa sổ ẩn mà Zoom bật micro thì popup hiện không lấy focus, Ghi âm trên popup mở cửa sổ chính và ghi; Zoom nhả micro thì tự dừng sau 3 giây, nhả rồi bật lại trong 1 giây thì vẫn ghi; tắt Popup nổi khi vào họp thì không có popup. Icon menubar không chụp hay bấm được bằng Playwright: spec chỉ kiểm tin `cu-not:rec-state`, menu kiểm bằng `tests/unit/tray-model.test.ts`.

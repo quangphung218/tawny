@@ -46,6 +46,22 @@ export type CalendarFetch = { ok: true; calendars: number; events: CalendarEvent
 export type MeetingWatchStatus = 'off' | 'watching' | 'unsupported' | 'error';
 export interface MeetingWatchEvent { status: MeetingWatchStatus; apps: string[] }
 
+/** Máy ngủ/thức, từ powerMonitor của tiến trình chính (electron/main.ts). */
+export type PowerEvent = 'suspend' | 'resume';
+
+/** Trạng thái ghi gửi icon menubar (electron/tray.ts); title là tiêu đề ghi chú đang ghi. */
+export interface TrayRecState { active: boolean; paused: boolean; seconds: number; title: string }
+/** Bấm Bắt đầu ghi / Dừng ghi trên icon menubar */
+export type TrayAction = 'start' | 'stop';
+
+/** Thẻ popup họp nổi (electron/meeting-popup.ts, trang popup.html). app: app họp đang dùng micro, short là tên ngắn cho nút
+    "Không hỏi với …"; cal: cuộc họp trong lịch sắp bắt đầu lúc start (HH:MM), còn left phút. consent: hiện dòng nhắc báo mọi người. */
+export type PopupCard =
+  | { kind: 'app'; app: string; short: string; consent: boolean; theme: 'light' | 'dark' }
+  | { kind: 'cal'; title: string; start: string; left: number; consent: boolean; theme: 'light' | 'dark' };
+/** Nút trên popup: Ghi âm, Bỏ qua, Không hỏi với <app> */
+export type PopupAction = 'rec' | 'dismiss' | 'mute';
+
 /** Tách người nói trên máy (electron/diarize.ts). missing: app không có model hay sherpa-onnx; cancel: đã huỷ.
     segments: [bắt đầu, kết thúc (giây), số thứ tự người nói từ 0]. */
 export type DiarizeKind = 'missing' | 'cancel' | 'timeout' | 'error';
@@ -93,6 +109,23 @@ export interface CuNotBridge {
   meetingDetect?: {
     /** Bật/tắt theo dõi cho cửa sổ này. Trả trạng thái hiện tại; thay đổi sau đó (danh sách app, lỗi) tới qua onEvent */
     watch(on: boolean, onEvent?: (ev: MeetingWatchEvent) => void): Promise<MeetingWatchEvent>;
+  };
+  power?: {
+    /** Nghe máy ngủ/thức; gọi lại thì thay hàm nghe cũ */
+    onEvent(cb: (ev: PowerEvent) => void): void;
+  };
+  tray?: {
+    /** Báo trạng thái ghi cho icon menubar (chỉ macOS có icon) */
+    state(s: TrayRecState): void;
+    /** Nghe Bắt đầu/Dừng ghi từ icon menubar; gọi lại thì thay hàm nghe cũ */
+    onAction(cb: (a: TrayAction) => void): void;
+  };
+  popup?: {
+    /** Hiện popup ở góc phải trên màn hình chính mà không lấy focus; đang hiện thì thay thẻ. Tự ẩn sau 15 giây */
+    show(card: PopupCard): void;
+    hide(): void;
+    /** Nghe nút bấm trên popup ('rec' thì cửa sổ chính đã được hiện); gọi lại thì thay hàm nghe cũ */
+    onAction(cb: (a: PopupAction) => void): void;
   };
   diarize?: {
     /** Chạy sherpa-onnx trên WAV 16 kHz mono (seconds: độ dài, để tính quá giờ). `id` do renderer đặt, dùng để huỷ */

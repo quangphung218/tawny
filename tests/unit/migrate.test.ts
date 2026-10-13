@@ -163,6 +163,35 @@ describe('data/migrate', () => {
     });
   });
 
+  describe('v5 → v6: tự dừng khi im lặng theo mặc định mới 15 phút', () => {
+    function v5(silenceMin?: number) {
+      const s: any = migrate(clone(fresh())); s.schemaVersion = 5;
+      if (silenceMin === undefined) delete s.settings.recording; else s.settings.recording.silenceMin = silenceMin;
+      return s;
+    }
+
+    it('máy đang để 10 phút (mặc định cũ) chuyển sang 15', () => {
+      const s = migrate(v5(10));
+      expect(s.schemaVersion).toBe(DATA_VERSION);
+      expect(s.settings.recording.silenceMin).toBe(15);
+    });
+
+    it.each([0, 5, 15, 30])('mức %i người dùng đã chọn giữ nguyên', m => {
+      expect(migrate(v5(m)).settings.recording.silenceMin).toBe(m);
+    });
+
+    it('dữ liệu không có nhóm ghi âm thì không lỗi', () => {
+      const s = migrate(v5());
+      expect(s.schemaVersion).toBe(DATA_VERSION);
+      expect(s.settings.recording).toBeUndefined();
+    });
+
+    it('chỉ chuyển một lần: đã ở v6 mà chọn lại 10 phút thì giữ', () => {
+      const s: any = migrate(v5(10)); s.settings.recording.silenceMin = 10;
+      expect(migrate(s).settings.recording.silenceMin).toBe(10);
+    });
+  });
+
   it('dữ liệu từ phiên bản mới hơn giữ nguyên', () => {
     const future: any = { ...clone(fresh()), schemaVersion: DATA_VERSION + 5 };
     expect(migrate(clone(future))).toEqual(future);

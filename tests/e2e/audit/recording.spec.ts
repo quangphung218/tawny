@@ -98,16 +98,16 @@ test.describe('đồng hồ giả chạy nhanh', () => {
     });
   });
 
-  test('GA-21 im lặng quá 5 phút: hỏi có dừng không, 30 giây không trả lời thì tự dừng và lưu', async ({ page }) => {
+  test('GA-21 im lặng quá 5 phút: không hỏi, tự dừng và lưu kèm thông báo', async ({ page }) => {
     test.setTimeout(120_000);
     await openApp(page, { clock: 'flow', settings: { ...BASE_SETTINGS, autoEnhance: false, recording: { silenceMin: 5 } } });
     const id = await recordFromHome(page);
     await page.evaluate(() => { (window as any).__silent = true; });
-    await page.clock.fastForward('05:05');
-    await expect(modal(page).locator('#modal-title')).toHaveText('Không nghe thấy tiếng nói');
-    // fastForward chỉ chạy mỗi hẹn giờ một lần; đếm 30 giây là setInterval nên phải runFor
-    await page.clock.runFor(31_000);
-    await expect(toastWith(page, 'Mình đã tự dừng vì không còn tiếng nói.')).toBeVisible();
+    await page.clock.fastForward('05:00');
+    // fastForward chỉ chạy mỗi hẹn giờ một lần; rec.timer đo tiếng mỗi giây nên phải runFor
+    await page.clock.runFor(5_000);
+    await expect(toastWith(page, 'Mình đã tự dừng vì 5 phút không có tiếng.')).toBeVisible();
+    await expect(page.locator('#sil-left')).toHaveCount(0);
     await expect(page.locator('[data-action="rec-stop"]')).toHaveCount(0);
     await expect.poll(async () => !!(await noteOf(page, id)).audio).toBe(true);
   });
