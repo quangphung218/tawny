@@ -15,7 +15,7 @@ import { killSystemAudioNow, setupSystemAudio } from './system-audio.js';
 import { killWhisperNow, startWhisper, stopWhisper, whisperEndpoint, whisperLogFile, whisperRunning } from './whisper.js';
 import { destroyPopup, hidePopup, isPopupAction, isPopupSender, popupHover, popupResize, setupMeetingPopup, showPopup } from './meeting-popup.js';
 import { createTray, setTrayState, type TrayAction } from './tray.js';
-import { shouldHideOnClose } from './window-life.js';
+import { isAppUrl as isAppPageUrl, shouldHideOnClose } from './window-life.js';
 
 /* Vỏ desktop của Cú Nốt (docs/spec/quyen-va-chinh-sach.md mục 3, ban-giao-dev.md mục 9) */
 
@@ -47,10 +47,8 @@ protocol.registerSchemesAsPrivileged([
   { scheme: SCHEME, privileges: { standard: true, secure: true, supportFetchAPI: true, stream: true, codeCache: true } },
 ]);
 
-const isAppUrl = (url: string) => {
-  // URL của Node coi app: là scheme không chuẩn (origin luôn là "null"), nên so scheme và host.
-  try { const u = new URL(url); return DEV_URL ? u.origin === new URL(DEV_URL).origin : u.protocol === `${SCHEME}:` && u.host === HOST; } catch { return false; }
-};
+// Trang popup.html không qua được: popup chỉ có IPC riêng, kiểm theo webContents (setupPopup)
+const isAppUrl = (url: string) => isAppPageUrl(url, { scheme: SCHEME, host: HOST, devUrl: DEV_URL });
 
 function serveApp() {
   protocol.handle(SCHEME, async req => {
@@ -279,6 +277,11 @@ function createWindow() {
 
   // Thoát app khi đang ghi (app chặn beforeunload): hỏi lại bằng hộp xác nhận của hệ điều hành (GA-24).
   win.webContents.on('will-prevent-unload', e => {
+    // Thoát từ menubar khi cửa sổ đang ẩn: hộp gắn vào cửa sổ ẩn có thể không hiện và app treo, nên hiện cửa sổ trước
+    if (!win.isVisible()) {
+      win.show(); win.focus();
+      if (IS_MAC) app.focus({ steal: true });
+    }
     const choice = dialog.showMessageBoxSync(win, {
       type: 'warning', buttons: ['Ở lại', 'Vẫn đóng'], defaultId: 0, cancelId: 0,
       message: 'Cú Nốt đang ghi âm', detail: 'Đóng cửa sổ bây giờ thì việc ghi âm sẽ dừng.',
@@ -347,7 +350,7 @@ function setupPopup() {
     url: DEV_URL ? new URL('popup.html', DEV_URL).toString() : `${APP_ORIGIN}/popup.html`,
     preload: path.join(import.meta.dirname, 'popup-preload.js'),
   });
-  // Chỉ cửa sổ chính được hiện/ẩn popup (trang popup cũng là app://cu-not nên loại riêng)
+  // Chỉ cửa sổ chính được hiện/ẩn popup (isAppUrl đã loại popup.html, so thêm webContents cho chắc)
   const fromMain = (e: Electron.IpcMainEvent) => isAppUrl(e.senderFrame?.url || '') && !isPopupSender(e.sender);
   ipcMain.on('cu-not:popup-show', (e, card: unknown) => { if (fromMain(e)) showPopup(card); });
   ipcMain.on('cu-not:popup-hide', e => { if (fromMain(e)) hidePopup(); });
