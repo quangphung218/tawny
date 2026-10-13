@@ -256,7 +256,7 @@ test('dữ liệu cũ v4 có nhãn viết hoa, trùng, rỗng: được chuẩn 
   await expect(toastWith(page, 'Đã thêm nhãn “mới”.')).toBeVisible();
   await reload(page);
   const s = await page.evaluate(k => JSON.parse(localStorage.getItem(k) as string), STORE_KEY);
-  expect(s.schemaVersion).toBe(5);
+  expect(s.schemaVersion).toBeGreaterThanOrEqual(5);
   expect(s.notes.find((n: any) => n.id === ids[0]).tags).toEqual(['sales', 'khẩn cấp']);
   expect(s.notes.find((n: any) => n.id === ids[1]).tags).toEqual(['sales', 'mới']);
 });

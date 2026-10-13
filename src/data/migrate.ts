@@ -8,7 +8,7 @@ import type { AppState } from './types';
 /* ---------- Phiên bản dữ liệu lưu ở localStorage ----------
    Mỗi migration nâng từ phiên bản `to - 1` lên `to`, chạy tuần tự. Dữ liệu không có schemaVersion là v0
    (prototype). Thêm phiên bản mới: tăng DATA_VERSION và thêm một mục vào cuối MIGRATIONS. */
-export const DATA_VERSION = 5;
+export const DATA_VERSION = 6;
 
 interface Migration { to: number; up(s: any): void }
 
@@ -93,6 +93,15 @@ export const MIGRATIONS: Migration[] = [
         const fs = n.folderSuggest;
         if (fs && fs.folderId && !have.has(fs.folderId)) delete n.folderSuggest;
       }
+    },
+  },
+  {
+    // v5 → v6: tự dừng khi im lặng 10 phút là mặc định cũ (v1 đã điền vào máy cũ); P13 theo Granola dùng 15 phút.
+    // Chuyển 10 sang 15 một lần; mức khác người dùng đã chọn (Tắt, 5, 15, 30) giữ nguyên.
+    to: 6,
+    up(s) {
+      const r = s.settings && s.settings.recording;
+      if (r && r.silenceMin === 10) r.silenceMin = 15;
     },
   },
 ];
