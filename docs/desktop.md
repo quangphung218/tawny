@@ -69,6 +69,8 @@ npm run icons:build -- assets/icon/cunot-b-wave.svg   # thử mẫu khác
 
 Script cần Chromium của Playwright và `iconutil` (macOS), sinh ra `build/icon.icns` (`mac.icon`), `build/icon.png` (cửa sổ và Dock khi `npm run electron:dev`), `build/icons/<cỡ>x<cỡ>.png` từ 16 đến 1024, `public/favicon-16.png`, `public/favicon-32.png`, `public/apple-touch-icon.png`.
 
+Icon menubar vẽ từ `assets/icon/tray.svg` (không ghi) và `assets/icon/tray-rec.svg` (đang ghi), đơn sắc đen trên nền trong. Cùng lệnh sinh ảnh template `public/tray/trayTemplate.png` (16px), `trayTemplate@2x.png` (32px), `trayRecTemplate.png`, `trayRecTemplate@2x.png`; Vite chép chúng vào `dist/tray/`.
+
 ## App làm gì khi khởi động
 
 - Tiến trình chính (`electron/whisper.ts`) chọn cổng trống trên `127.0.0.1` theo thứ tự: cổng `17821`, cổng lần trước (lưu ở `userData/whisper.json`), cổng trống bất kỳ. `17821` trống lại thì lần mở sau quay về `17821`. Phải bỏ cổng ưu tiên thì log ghi lý do và cổng đã chọn. Mọi cổng đều bận thì log ghi rõ đã thử những cổng nào, app không chạy server. Sau đó chạy `whisper-server -m <model> --host 127.0.0.1 --port <cổng> -nc --suppress-nst --vad -vm <model VAD>`. Không có `vad/ggml-silero-v5.1.2.bin` (hay file ở `CU_NOT_WHISPER_VAD`) thì bỏ `--vad -vm`.
@@ -77,7 +79,16 @@ Script cần Chromium của Playwright và `iconutil` (macOS), sinh ra `build/ic
 - Log của server: `<userData>/logs/whisper-server.log`. Electron đặt `userData` theo `name` trong `package.json` (`hootnote`), không theo `productName`, nên đường dẫn là `~/Library/Application Support/hootnote/logs/whisper-server.log` cho cả `npm run electron:dev` lẫn `CuNot.app`. Hộp lỗi whisper trong app lấy đường dẫn này từ tiến trình chính (`window.cuNot.whisper.log`).
 - Server chết khi app đang chạy thì tự khởi động lại một lần trên cùng cổng. Thoát app (⌘Q) thì server bị tắt (SIGTERM, sau 2 giây là SIGKILL).
 - Địa chỉ server và đường dẫn log được báo cho giao diện qua preload (`window.cuNot.whisper.endpoint`, `window.cuNot.whisper.log`).
-- Trên macOS, bấm đóng cửa sổ chính (nút đỏ, ⌘W) chỉ ẩn cửa sổ: việc ghi và phát hiện app họp vẫn chạy (`electron/window-life.ts`). Bấm icon trên Dock thì cửa sổ hiện lại. Thoát hẳn bằng ⌘Q; đang ghi mà thoát thì app hỏi "Ở lại / Vẫn đóng".
+- Trên macOS, bấm đóng cửa sổ chính (nút đỏ, ⌘W) chỉ ẩn cửa sổ: việc ghi và phát hiện app họp vẫn chạy (`electron/window-life.ts`). Bấm icon trên Dock hay chọn Mở Cú Nốt trên menubar thì cửa sổ hiện lại. Thoát hẳn bằng ⌘Q hoặc Thoát Cú Nốt trên menubar; đang ghi mà thoát thì app hỏi "Ở lại / Vẫn đóng".
+- Trên macOS, app có icon trên menubar (`electron/tray.ts`):
+
+  | Trạng thái | Icon và chữ cạnh icon | Menu |
+  | --- | --- | --- |
+  | Không ghi | Cú, không có chữ | Không ghi · Bắt đầu ghi · Mở Cú Nốt · Thoát Cú Nốt |
+  | Đang ghi | Cú có chấm tròn, đồng hồ `mm:ss` | Đang ghi: <tiêu đề> · Dừng ghi · Mở Cú Nốt · Thoát Cú Nốt |
+  | Tạm dừng | Như đang ghi, đồng hồ thêm `⏸` | Tạm dừng: <tiêu đề> · Dừng ghi · … |
+
+  Bắt đầu ghi hiện cửa sổ chính rồi ghi vào cuộc họp trong lịch đang diễn ra; không có thì tạo ghi chú "Ghi nhanh <giờ>". Dừng ghi xử lý như bấm Dừng ghi trong app. Renderer báo trạng thái qua `cu-not:rec-state` (`window.cuNot.tray.state`), menubar gửi lệnh qua `cu-not:tray-action` (`window.cuNot.tray.onAction`).
 - Máy ngủ hay thức dậy thì tiến trình chính báo cho giao diện qua `window.cuNot.power.onEvent` (`'suspend'`, `'resume'`).
 
 Trong giao diện:
