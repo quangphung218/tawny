@@ -30,7 +30,7 @@ export function renderSettings() {
   const row = (title, hint, control) => `<div class="settings-row"><div class="od-field"><strong>${title}</strong><span>${hint}</span></div><div class="od-fixed">${control}</div></div>`;
   const rc = recCfg();
   const nav = [['account', 'Tài khoản'], ['appearance', 'Giao diện'], ['mic', 'Micro và ghi âm'], ['detect', 'Tự phát hiện'], ['transcript', 'Lời thoại'], ['privacy', 'Quyền riêng tư'], ['calendar', 'Lịch'], ['notes', 'Ghi chú'], ['shortcuts', 'Phím tắt'], ['data', 'Dữ liệu'], ['advanced', 'Nâng cao']];
-  const advChanged = !rc.noise || !rc.echo || !rc.agc || !rc.precheck || !rc.countdown || rc.silenceMin !== 10 || rc.maxMin !== 180 || !rc.diarize || privCfg().cloudSpeech !== 'ask';
+  const advChanged = !rc.noise || !rc.echo || !rc.agc || !rc.precheck || !rc.countdown || rc.silenceMin !== 15 || rc.maxMin !== 180 || !rc.diarize || privCfg().cloudSpeech !== 'ask';
   const advOpen = ui.advOpen === undefined ? advChanged : ui.advOpen;
   const sel = (id, key, label, opts, cur) => `<label class="sr-only" for="${id}">${label}</label><select class="input select-inline" id="${id}" data-action="setting-select" data-key="${key}">${opts.map(([v, t]) => `<option value="${v}" ${String(cur) === String(v) ? 'selected' : ''}>${t}</option>`).join('')}</select>`;
   syncMeetingWatch();

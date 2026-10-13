@@ -1,7 +1,8 @@
 import { isDesktop } from '../config/platform';
 import { privCfg } from '../config/privacy';
 import { recCfg } from '../config/recording';
-import { $, $$, esc, icon } from '../core/dom';
+import { nowMinutes, todayISO } from '../core/clock';
+import { $$, esc } from '../core/dom';
 import { fmtTimer } from '../core/format';
 import { rec, state } from '../core/state';
 import { toast } from '../core/toast';
@@ -9,14 +10,13 @@ import { enhance } from '../ai/summary';
 import { AudioDB } from '../data/audio-db';
 import { save } from '../data/save';
 import { downloadBlob, slug } from '../core/files';
-import { noteById, uid } from '../data/query';
+import { minutesOf, noteById, uid } from '../data/query';
 import { syncInert } from '../overlays/focus';
-import { closeModal, confirmModal, openModal } from '../overlays/modal';
+import { confirmModal, openModal } from '../overlays/modal';
 import { autoProcess } from '../processing';
 import { render } from '../router';
 import { announceFirstRun, firstRunStep } from '../screens/first-run';
 import { askPersist } from '../screens/settings';
-import { mascot } from '../shell/widgets';
 import { resolveSpeech } from '../transcript/pack';
 import { speechStart, speechStop } from '../transcript/speech';
 import { usesWhisper } from '../transcript/whisper';
@@ -133,12 +133,13 @@ export async function startCapture(n, micStream) {
   media.recorder.ondataavailable = e => { if (e.data && e.data.size) { media.chunks.push(e.data); media.dirty = true; } };
   micStream.getAudioTracks().forEach(t => t.onended = micLost);
   media.recorder.start(1000);
-  media.lastVoice = Date.now(); rec.silenceAsked = false; rec.speaker = 'me';
+  media.lastVoice = Date.now(); rec.speaker = 'me';
+  bridge()?.power?.onEvent(powerStop);
   levelLoop(); beginRec(n, 'real'); guardsOn(n);
 }
 export function beginRec(n, mode) {
   Object.assign(rec, { noteId: n.id, active: true, paused: false, seconds: 0, lineIdx: 0, mode, speaker: 'me' });
-  rec.timer = setInterval(() => { if (rec.paused) return; rec.seconds++; $$('[data-rec-timer]').forEach(el => el.textContent = fmtTimer(rec.seconds)); recWatch(); }, 1000);
+  rec.timer = setInterval(() => { if (rec.paused) return; rec.seconds++; $$('[data-rec-timer]').forEach(el => el.textContent = fmtTimer(rec.seconds)); hearTick(); recWatch(); }, 1000);
   const sp = mode === 'real' ? media.speech : 'sample';
   n.tsource = sp === 'local' ? 'browser-local' : sp === 'cloud' ? 'browser' : (mode === 'real' ? (usesWhisper() ? 'whisper-pending' : 'model-sample') : 'sample'); save();
   if (sp === 'local' || sp === 'cloud') speechStart(n, sp === 'local'); else if (n.tsource !== 'whisper-pending') scheduleLine();
@@ -178,15 +179,16 @@ window.addEventListener('beforeunload', e => { if (rec.active && rec.mode === 'r
 function recWatch() {
   if (rec.mode !== 'real') return; const c = recCfg();
   if (c.maxMin && rec.seconds >= c.maxMin * 60) { toast(`Đã ghi đủ ${c.maxMin / 60} giờ theo giới hạn trong Cài đặt. Mình dừng và lưu file.`, 'info', 6000); recStop(); return; }
-  if (c.silenceMin && !rec.silenceAsked && Date.now() - media.lastVoice > c.silenceMin * 60000) silencePrompt();
+  const quiet = Date.now() - media.lastVoice;
+  if (c.silenceMin && quiet > c.silenceMin * 60000) { recStop(); toast(`Mình đã tự dừng vì ${c.silenceMin} phút không có tiếng.`, 'info', 6000); return; }
+  // Ghi chú gắn lịch: quá giờ kết thúc 5 phút mà 2 phút gần nhất không có tiếng
+  const n = noteById(rec.noteId);
+  if (n && n.calendar && n.end && n.date === todayISO() && nowMinutes() > minutesOf(n.end) + 5 && quiet > 120000) { recStop(); toast('Mình đã tự dừng vì đã quá giờ kết thúc trong lịch và không còn tiếng.', 'info', 6000); }
 }
-function silencePrompt() {
-  const c = recCfg(); rec.silenceAsked = true; let left = 30;
-  openModal({ title: 'Không nghe thấy tiếng nói', body: `<div class="od-row-top" style="--od-gap:16px">${mascot('sleep', 'mascot-sm')}<p>Đã ${c.silenceMin} phút không có tiếng. Cuộc họp kết thúc rồi? Mình sẽ tự dừng và lưu file sau <strong class="od-nowrap"><span id="sil-left">${left}</span> giây</strong>.</p></div>`,
-    foot: `<button class="btn" data-action="sil-keep">Vẫn đang họp</button><button class="btn btn-primary" data-action="sil-stop">${icon('stop', 'icon icon-sm')}Dừng và lưu</button>`,
-    onClose() { clearInterval(rec.silTimer); if (rec.active) { media.lastVoice = Date.now(); rec.silenceAsked = false; } } });
-  clearInterval(rec.silTimer);
-  rec.silTimer = setInterval(() => { left--; const el = $('#sil-left'); if (el) el.textContent = String(left); if (left <= 0) { clearInterval(rec.silTimer); closeModal(true); recStop(); toast('Mình đã tự dừng vì không còn tiếng nói.', 'info', 4500); } }, 1000);
+/* Máy ngủ hay vừa thức dậy (electron/main.ts gửi qua powerMonitor): dừng và lưu phần đã ghi */
+function powerStop() {
+  if (!rec.active || rec.mode !== 'real') return;
+  recStop(); toast('Mình đã dừng và lưu vì máy chuyển sang chế độ ngủ.', 'info', 6000);
 }
 export function micLost() {
   if (!rec.active || rec.mode !== 'real') return;
@@ -195,14 +197,20 @@ export function micLost() {
 }
 
 /* ---------- Trong lúc ghi: mức âm ---------- */
+/** Mức âm hiện tại (0..1) của media.analyser; chưa có analyser thì 0 */
+function readLevel() {
+  const an = media.analyser; if (!an) return 0;
+  const buf = new Uint8Array(an.fftSize); an.getByteTimeDomainData(buf);
+  let sum = 0; for (let i = 0; i < buf.length; i++) { const v = (buf[i] - 128) / 128; sum += v * v; }
+  return Math.min(1, Math.sqrt(sum / buf.length) * 4);
+}
+/* Đo tiếng mỗi giây trong rec.timer: cửa sổ ẩn thì requestAnimationFrame ngừng, levelLoop không chạy */
+function hearTick() { if (readLevel() > 0.08) media.lastVoice = Date.now(); }
 function levelLoop() {
   cancelAnimationFrame(media.raf);
   if (!media.analyser) return;
-  const buf = new Uint8Array(media.analyser.fftSize);
   const tick = () => {
-    media.analyser.getByteTimeDomainData(buf);
-    let sum = 0; for (let i = 0; i < buf.length; i++) { const v = (buf[i] - 128) / 128; sum += v * v; }
-    const lvl = rec.paused ? 0 : Math.min(1, Math.sqrt(sum / buf.length) * 4);
+    const lvl = rec.paused ? 0 : readLevel();
     if (lvl > 0.08) media.lastVoice = Date.now();
     $$('.lvl').forEach(m => { const bars: any = m.children; for (let i = 0; i < bars.length; i++) bars[i].style.transform = `scaleY(${Math.max(0.15, Math.min(1, lvl * [0.6, 0.9, 1, 0.85, 0.65][i % 5] + 0.12))})`; });
     media.raf = requestAnimationFrame(tick);
@@ -221,8 +229,8 @@ export function recTogglePause() {
 /* ---------- Dừng ghi và lưu ---------- */
 export function recStop(opts: Record<string, any> = {}) {
   const n = noteById(rec.noteId); const seconds = rec.seconds; const mode = rec.mode;
-  clearInterval(rec.timer); clearTimeout(rec.lineTimer); clearInterval(rec.silTimer); speechStop(); cancelAnimationFrame(media.raf);
-  Object.assign(rec, { active: false, paused: false, noteId: null, seconds: 0, lineIdx: 0, mode: null, silenceAsked: false });
+  clearInterval(rec.timer); clearTimeout(rec.lineTimer); speechStop(); cancelAnimationFrame(media.raf);
+  Object.assign(rec, { active: false, paused: false, noteId: null, seconds: 0, lineIdx: 0, mode: null });
   const next = () => {
     if (n && mode === 'real' && n.audio) { if (opts.silentReview) return; if (state.settings.autoEnhance) autoProcess(n); else reviewModal(n); return; }
     if (n && (n.raw.trim() || n.transcript.length) && state.settings.autoEnhance) enhance(n.id);
