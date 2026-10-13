@@ -208,8 +208,13 @@ src/            App web
   events/       Bộ xử lý click, form, phím tắt
   overlays/     Hộp thoại, bảng lệnh ⌘K, ngăn kéo
   shell/        Thanh bên, thanh dưới, thanh đang ghi
+  popup/        Trang popup nổi khi vào họp (popup.html)
+  desktop/      Nối menubar với renderer: gửi trạng thái ghi, nhận lệnh Bắt đầu/Dừng ghi
   styles/       CSS. 5 file tách nguyên văn từ prototype, chỉnh sửa đặt ở states.css
 electron/       Tiến trình chính: cửa sổ, quyền, whisper-server, lưu key, gọi API nhà cung cấp, cunot-helper, tách người nói
+  tray.ts       Icon menubar macOS
+  meeting-popup.ts  Cửa sổ popup nổi khi vào họp
+popup.html      Trang của popup nổi
 native/         cunot-helper (Swift): âm thanh của máy, lịch macOS, app đang dùng micro
 scripts/        whisper:dev, fetch-whisper.sh, đóng gói whisper, build helper, tải model tách người nói, kiểm bản đóng gói, icon
 tests/unit/     Test Vitest
@@ -221,6 +226,8 @@ docs/           Tài liệu, spec gốc, báo cáo
 resources/      whisper.cpp, cunot-helper, model whisper và model tách người nói (tạo bởi script, không commit)
 release/        Kết quả dist:mac (không commit)
 ```
+
+Menubar và popup: [Icon menubar](docs/desktop.md#icon-menubar) (`electron/tray.ts`, `src/desktop/`), [Popup nổi khi vào họp](docs/desktop.md#popup-nổi-khi-vào-họp) (`electron/meeting-popup.ts`, `popup.html`, `src/popup/`), [chạy nền khi đóng cửa sổ](docs/desktop.md#menubar-popup-và-chạy-nền).
 
 Quy ước khi sửa code nằm trong `CLAUDE.md`. Năm file CSS gốc (`layout.css` đến `overrides.css`) giữ nguyên văn prototype vì `tests/unit/prototype-source.test.ts` so chúng với `docs/spec/index.html`. Sửa giao diện thì thêm vào `src/styles/states.css`.
 

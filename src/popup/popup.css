@@ -1,0 +1,40 @@
+/* Popup nổi mời ghi âm (popup.html). Cửa sổ trong suốt: chỉ thẻ có nền; phần đệm phải/dưới chừa cho bóng lệch. */
+@import '@fontsource/baloo-2/700.css';
+@import '@fontsource/quicksand/500.css';
+@import '@fontsource/quicksand/700.css';
+@import '../styles/tokens.css';
+@import '../styles/components.css';
+
+html, body.popup-body { height: auto; background: transparent; }
+body.popup-body { padding: 8px 14px 14px 8px; overflow: hidden; transition: none; user-select: none; -webkit-user-select: none; }
+
+.popup-card {
+  display: grid; gap: var(--s3); padding: var(--s4);
+  background: var(--surface); color: var(--ink);
+  border: var(--bw) solid var(--outline); border-radius: var(--r-card); box-shadow: var(--hard-overlay);
+  animation: popup-in var(--t-slow) var(--ease-out) both;
+}
+.popup-card.is-leaving { animation: popup-out var(--t-screen) var(--ease-in) both; }
+.popup-head { display: flex; align-items: flex-start; gap: var(--s3); min-width: 0; }
+.popup-icon { flex: none; display: grid; place-items: center; width: 40px; height: 40px; border: var(--bw) solid var(--outline); border-radius: 12px; background: var(--sun-soft); color: var(--ink); }
+.popup-text { display: grid; min-width: 0; line-height: 1.35; }
+.popup-text strong { font-family: var(--font-display); font-size: var(--fs-sm); overflow-wrap: anywhere; }
+.popup-consent { display: flex; align-items: flex-start; gap: var(--s2); padding: var(--s2) var(--s3); border-radius: 12px; background: var(--surface-2); overflow-wrap: anywhere; }
+.popup-actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2); justify-content: flex-end; }
+.popup-actions .btn { max-width: 100%; white-space: normal; text-align: center; overflow-wrap: anywhere; }
+/* Nút "Không hỏi với …" nhỏ, nằm bên trái */
+.popup-actions .popup-mute { margin-right: auto; min-height: 32px; padding: 2px 8px; color: var(--ink-2); font-weight: 600; }
+/* Trạng thái nút như trong app (src/styles/overrides.css), trang popup không nạp file đó */
+@media (hover: hover) {
+  .popup-actions .btn:hover:not(.btn-ghost) { transform: translate(-1px, -1px); box-shadow: var(--hard-3); }
+  .popup-actions .btn-ghost:hover { background: var(--hover-bg); }
+}
+.popup-actions .btn:active:not(.btn-ghost) { transform: translate(2px, 2px); box-shadow: var(--hard-press); }
+.popup-actions .btn-primary:active { background: var(--brand-press); }
+.popup-actions .btn-ghost:active { background: var(--press-bg); }
+
+@keyframes popup-in { from { opacity: 0; transform: translateX(24px); } to { opacity: 1; transform: none; } }
+@keyframes popup-out { from { opacity: 1; } to { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) {
+  .popup-card, .popup-card.is-leaving { animation: none; }
+}

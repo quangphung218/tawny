@@ -42,6 +42,7 @@ Ghi lại kết quả của từng việc tại thời điểm làm. Không cậ
 | [p4-evidence/README.md](p4-evidence/README.md) | P4 | Kết quả thử trên máy thật: âm thanh của máy, whisper, Ollama |
 | [p5-evidence/README.md](p5-evidence/README.md) | P5 | Ảnh trước, sau của màn Model AI (bỏ model mặc định) |
 | [p9-evidence/README.md](p9-evidence/README.md) | P9 | Ảnh trước, sau của nhãn nhập tại chỗ, dải AI gợi ý thư mục và mục Nhãn ở màn Ghi chú |
+| [p13-evidence/README.md](p13-evidence/README.md) | P13 | Ảnh sau của tự dừng 3 giây khi app họp tắt micro, popup nổi sáng/tối và ảnh trước, sau của công tắc popup trong Cài đặt |
 | [t96-evidence/README.md](t96-evidence/README.md) | T96 | Ảnh trước, sau của trạng thái focus và viền (`src/styles/states.css`) |
 | [t101-evidence/README.md](t101-evidence/README.md) | T101 | Ảnh trước, sau của lỗi vỡ khung app sau khi Lưu model |
 | [t111-evidence/README.md](t111-evidence/README.md) | T111 | Ảnh trước, sau của hộp So sánh hai bản tóm tắt bị tràn cột khi tên model dài |

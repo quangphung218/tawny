@@ -147,6 +147,8 @@ Có nhiều cách:
 - Trang chủ: bấm **Ghi âm ngay**. App tạo một ghi chú mới và ghi vào đó.
 - Trong một ghi chú: bấm **Ghi âm** trên thanh công cụ, hoặc nhấn phím R.
 - Thẻ cuộc họp sắp diễn ra ở Trang chủ: bấm **Ghi âm**.
+- Thẻ hay popup "<tên app> đang dùng micro" khi vào họp: bấm **Ghi âm**, xem [Thẻ app họp đang dùng micro](#thẻ-app-họp-đang-dùng-micro).
+- Icon Cú Nốt trên menubar: chọn **Bắt đầu ghi**, xem [Icon trên menubar](#icon-trên-menubar).
 
 Lần đầu (hoặc khi đổi micro), hộp **Kiểm tra trước khi ghi** hiện ra:
 
@@ -164,10 +166,36 @@ Tích **Lần sau bỏ qua bước này** nếu không muốn thấy hộp này 
 - **Đánh dấu** (phím M): đánh dấu khoảnh khắc quan trọng để nghe lại sau.
 - Gõ ý chính vào ô ghi chú ("Gõ vài ý chính trong lúc họp…").
 - Rời sang màn khác vẫn ghi tiếp. Thanh "Đang ghi" ở dưới có nút **Quay lại** và **Dừng**.
+- Bấm đóng cửa sổ (nút đỏ hoặc ⌘W) chỉ ẩn cửa sổ, app vẫn ghi. Mở lại bằng icon trên Dock hoặc menubar. Thoát hẳn bằng ⌘Q; đang ghi thì app hỏi **Ở lại** hay **Vẫn đóng**.
 
-App tự dừng khi im lặng 10 phút và khi ghi đủ 3 giờ. Đổi hai mức này ở **Cài đặt** › **Nâng cao** › **Hành vi ghi**.
+### Icon trên menubar
 
-Bật **App họp dùng micro** thì app còn hỏi dừng khi app họp tắt micro, xem [Khi cuộc họp kết thúc](#thẻ-app-họp-đang-dùng-micro).
+Trên Mac, Cú Nốt có icon con cú trên menubar (góc phải trên màn hình), kể cả khi cửa sổ đã đóng.
+
+| Lúc | Icon | Menu khi bấm vào icon |
+| --- | --- | --- |
+| Không ghi | Con cú | **Bắt đầu ghi**, **Mở Cú Nốt**, **Thoát Cú Nốt** |
+| Đang ghi | Con cú có chấm tròn, cạnh đó là đồng hồ `mm:ss` | Dòng "Đang ghi: <tiêu đề>", **Dừng ghi**, **Mở Cú Nốt**, **Thoát Cú Nốt** |
+| Tạm dừng | Như đang ghi, đồng hồ có thêm `⏸` | Dòng "Tạm dừng: <tiêu đề>", **Dừng ghi**, … |
+
+- **Bắt đầu ghi**: mở cửa sổ và ghi vào cuộc họp trong lịch đang diễn ra; không có thì tạo ghi chú "Ghi nhanh <giờ>".
+- **Dừng ghi**: như bấm **Dừng ghi** trong app.
+
+### App tự dừng ghi khi nào
+
+App tự dừng, lưu file và báo lý do bằng một dòng thông báo ở góc dưới, không hỏi lại:
+
+| Khi | Thông báo |
+| --- | --- |
+| App họp tắt micro (bạn rời cuộc họp): dừng sau 3 giây. Cần bật **App họp dùng micro**, xem [Khi app họp tắt micro](#khi-app-họp-tắt-micro). | "Mình đã tự dừng ghi vì <tên app> đã tắt micro." |
+| Quá số phút im lặng đã đặt (mặc định 15 phút) | "Mình đã tự dừng vì <số phút> phút không có tiếng." |
+| Máy chuyển sang chế độ ngủ (bản desktop) | "Mình đã dừng và lưu vì máy chuyển sang chế độ ngủ." |
+| Ghi chú gắn lịch đã quá giờ kết thúc 5 phút và 2 phút gần nhất không có tiếng | "Mình đã tự dừng vì đã quá giờ kết thúc trong lịch và không còn tiếng." |
+| Ghi đủ 3 giờ | "Đã ghi đủ 3 giờ theo giới hạn trong Cài đặt. Mình dừng và lưu file." |
+
+Mức im lặng mặc định là 15 phút. Máy đang để 10 phút (mặc định của bản cũ) được chuyển sang 15 phút một lần khi cập nhật; các mức khác bạn đã chọn giữ nguyên. Hết mức im lặng, app dừng thẳng, không hỏi trước.
+
+Đổi hay tắt mức im lặng và giới hạn 3 giờ ở **Cài đặt** › **Nâng cao** › **Hành vi ghi**. Lúc nào cũng dừng tay được bằng **Dừng ghi** trong app hoặc trên menubar.
 
 ### Sau khi dừng
 
@@ -199,22 +227,31 @@ Muốn được nhắc trước giờ họp: bật **Cài đặt** › **Tự ph
 
 Bật **Cài đặt** › **Tự phát hiện** › **App họp dùng micro**. Dòng dưới công tắc ghi "đang theo dõi" là được.
 
-Khi Zoom, Microsoft Teams, hay trình duyệt (Chrome, Edge, Safari, Arc, thường là Google Meet) bắt đầu dùng micro, thẻ "<tên app> đang dùng micro" hiện ở góc màn hình:
+Khi Zoom, Microsoft Teams, Slack (huddle), Webex, FaceTime hay trình duyệt (Chrome, Edge, Safari, Arc, Firefox, Brave, thường là Google Meet) bắt đầu dùng micro, thẻ "<tên app> đang dùng micro" hiện ở góc màn hình:
 
 - **Ghi âm**: bắt đầu ghi. Đang có cuộc họp trong lịch thì ghi vào ghi chú của cuộc họp đó, không thì tạo ghi chú "Họp <tên app> <giờ>".
 - **Bỏ qua**: đóng thẻ. Lần sau app đó bật micro, thẻ lại hiện.
 - **Không hỏi với <tên app>** (tên ngắn, ví dụ **Không hỏi với Chrome**): không nhắc với app này nữa, kể cả lúc cuộc họp kết thúc. Mở lại ở **Cài đặt** › **Tự phát hiện** › **Không hỏi với** › **Hỏi lại**.
 
-Thẻ không hiện khi bạn đang ghi.
+Thẻ không hiện khi bạn đang ghi. App khác dùng micro (ghi âm, đọc chính tả…) không làm hiện thẻ.
 
-Khi cuộc họp kết thúc: đang ghi mà app họp tắt micro (và không còn app họp nào khác dùng micro), thẻ "Cuộc họp có vẻ đã kết thúc" hiện ở cùng góc, đếm ngược 30 giây:
+### Popup nổi khi vào họp
 
-- **Dừng ghi**: dừng ngay, như bấm **Dừng ghi** ở màn ghi chú.
-- **Ghi tiếp** (hoặc Esc): đóng thẻ, ghi tiếp. Thẻ chỉ hiện lại khi app đó bật micro rồi tắt lần nữa.
-- Không bấm gì: hết 30 giây app tự dừng ghi, xử lý như bấm **Dừng ghi** và báo "Mình đã tự dừng ghi vì <tên app> đã tắt micro."
-- App họp bật lại micro trong lúc đếm (rớt mạng, vào lại phòng): thẻ tự đóng, vẫn ghi.
+Trên Mac, khi cửa sổ Cú Nốt đang đóng hoặc nằm sau app khác (bạn đang ở Zoom), thẻ "<tên app> đang dùng micro" hay "Sắp họp: …" còn hiện thành popup nhỏ ở góc phải trên màn hình, nổi trên cả app họp toàn màn hình:
 
-Đang tạm dừng ghi thẻ vẫn hiện, hết giờ thì dừng hẳn.
+- Nút giống thẻ trong app: **Ghi âm**, **Bỏ qua**, và **Không hỏi với <tên app>** cho app họp. **Ghi âm** mở cửa sổ Cú Nốt rồi bắt đầu ghi.
+- Popup không lấy bàn phím của app họp. Muốn dùng phím, bấm vào popup rồi nhấn Enter (Ghi âm) hoặc Esc (Bỏ qua).
+- Popup tự ẩn sau 15 giây; rê chuột vào thì giữ nguyên.
+
+Tắt popup: **Cài đặt** › **Tự phát hiện** › **Popup nổi khi vào họp**. Thẻ trong cửa sổ app vẫn hiện.
+
+### Khi app họp tắt micro
+
+Đang ghi mà app họp tắt micro (bạn rời phòng) và không còn app họp nào khác dùng micro thì sau 3 giây app tự dừng ghi, xử lý như bấm **Dừng ghi** và báo "Mình đã tự dừng ghi vì <tên app> đã tắt micro." Không có thẻ hỏi lại.
+
+- App họp bật lại micro trong 3 giây đó (rớt mạng, vào lại phòng): app vẫn ghi.
+- Đang tạm dừng ghi thì vẫn tự dừng hẳn.
+- App trong **Không hỏi với** không làm app tự dừng.
 
 ## Tải file ghi âm có sẵn lên
 
@@ -389,7 +426,7 @@ Mở **Cài đặt** ở thanh bên. Các mục:
 | Tài khoản | Tên hiển thị |
 | Giao diện | Sáng, tối hoặc theo hệ thống. Nút **Giao diện tối** / **Giao diện sáng** ở cuối thanh bên đổi nhanh. |
 | Micro và ghi âm | Chọn micro, **Thử mic**, nguồn thu, chất lượng |
-| Tự phát hiện | Nhắc ghi âm trước giờ họp trong lịch, nhắc khi app họp bật micro, tự đổi sang micro mới cắm |
+| Tự phát hiện | Nhắc ghi âm trước giờ họp trong lịch, nhắc khi app họp bật micro, **Popup nổi khi vào họp** (bản desktop), tự đổi sang micro mới cắm |
 | Lời thoại | Ngôn ngữ cuộc họp (Tiếng Việt, English, Tự nhận diện), model nhận dạng, **Tách người nói** |
 | Quyền riêng tư | **Chỉ trên máy**, nhắc báo người dự họp, câu thông báo, tự xoá file ghi âm, chính sách quyền riêng tư |
 | Lịch | **Lịch trên máy Mac** |
@@ -413,6 +450,10 @@ Mở **Cài đặt** ở thanh bên. Các mục:
 **Sau khi cài bản mới, app không thu được âm thanh của máy hay không đọc được lịch nữa.** macOS có thể quên quyền đã cấp. Trong Cài đặt hệ thống › Quyền riêng tư và bảo mật, tắt rồi bật lại Cú Nốt ở mục tương ứng (Ghi màn hình và âm thanh hệ thống, Lịch), rồi thoát hẳn app (⌘Q) và mở lại.
 
 **Không thấy thẻ "… đang dùng micro" khi vào họp.** Kiểm tra **Cài đặt** › **Tự phát hiện** › **App họp dùng micro** đang bật và ghi "đang theo dõi", và app họp không nằm trong **Không hỏi với**. Dòng ghi "lỗi khi theo dõi" thì tắt rồi bật lại công tắc.
+
+**Không thấy popup nổi khi vào họp.** Popup chỉ hiện khi cửa sổ Cú Nốt đang đóng hoặc nằm sau app khác, và khi chưa ghi. Kiểm tra **Cài đặt** › **Tự phát hiện** › **Popup nổi khi vào họp** đang bật.
+
+**Đóng cửa sổ rồi mà app vẫn chạy.** Nút đỏ và ⌘W chỉ ẩn cửa sổ để app nhắc và ghi được. Thoát hẳn bằng ⌘Q hoặc **Thoát Cú Nốt** trên menubar.
 
 **Tách người nói báo "Bản Cú Nốt này chưa có bộ tách người nói."** Bản app đang dùng thiếu phần tách người nói. Lời thoại vẫn chia Tôi và Người bên kia; cài bản Cú Nốt mới nhất để dùng tính năng này.
 

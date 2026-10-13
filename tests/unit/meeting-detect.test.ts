@@ -45,6 +45,15 @@ describe('meetingAppName', () => {
     expect(meetingAppName('com.microsoft.edgemac')).toBe('Microsoft Edge (có thể là Google Meet)');
     expect(meetingAppName('com.apple.Safari')).toBe('Safari (có thể là Google Meet)');
     expect(meetingAppName('company.thebrowser.Browser')).toBe('Arc (có thể là Google Meet)');
+    expect(meetingAppName('com.tinyspeck.slackmacgap')).toBe('Slack');
+    expect(meetingAppName('com.tinyspeck.slackmacgap.helper')).toBe('Slack');
+    expect(meetingAppName('Cisco-Systems.Spark')).toBe('Webex');
+    expect(meetingAppName('com.apple.FaceTime')).toBe('FaceTime');
+    expect(meetingAppName('org.mozilla.firefox')).toBe('Firefox (có thể là Google Meet)');
+    expect(meetingAppName('com.brave.Browser')).toBe('Brave (có thể là Google Meet)');
+    expect(meetingAppName('com.brave.Browser.helper')).toBe('Brave (có thể là Google Meet)');
+    expect(meetingAppName('com.apple.siri')).toBe('');
+    expect(meetingAppName('com.apple.FaceTimeX')).toBe('');
     expect(meetingAppName('com.apple.VoiceMemos')).toBe('');
     expect(meetingAppName('us.zoom.xosx')).toBe('');
     expect(meetingAppName('')).toBe('');
@@ -122,8 +131,9 @@ describe('thẻ app họp trên desktop', () => {
     detectCfg().muted = [];
     rec.active = true;
     onMicApps(['Zoom']); expect(det.card).toBeNull();
-    // Nhả micro khi đang ghi thì hiện thẻ kết thúc (tests/unit/meeting-end.test.ts)
-    onMicApps([]); expect(det.card?.kind).toBe('end'); det.card = null; rec.active = false;
+    // Nhả micro khi đang ghi thì hẹn tự dừng, không hiện thẻ (tests/unit/meeting-end.test.ts)
+    onMicApps([]); expect(det.card).toBeNull(); expect(det.endTimer).toBeTruthy();
+    clearTimeout(det.endTimer); det.endTimer = null; rec.active = false;
     detectCfg().apps = false;
     onMicApps(['Zoom']); expect(det.card).toBeNull();
     onMicApps([]); detectCfg().apps = true;

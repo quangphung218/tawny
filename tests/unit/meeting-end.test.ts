@@ -7,14 +7,13 @@ import { recCfg } from '../../src/config/recording';
 import { rec, replaceState, state } from '../../src/core/state';
 import { blankNote } from '../../src/data/query';
 import { fresh } from '../../src/data/store';
-import { det, END_WAIT_S, meet, onMicApps, renderDetect, shortApp, syncMeetingWatch } from '../../src/detect';
-import { onClick } from '../../src/events/click';
+import { det, END_STOP_MS, meet, onMicApps, renderDetect, shortApp, syncMeetingWatch } from '../../src/detect';
 import type { MeetingWatchEvent } from '../../src/platform/bridge';
 import { proc } from '../../src/processing';
 import { media, recStop, recTogglePause, startCapture } from '../../src/recording/capture';
 import { getMic, listMics } from '../../src/recording/devices';
 
-/* Đang ghi mà app họp nhả micro: thẻ “Cuộc họp có vẻ đã kết thúc” đếm ngược 30 giây rồi tự dừng ghi.
+/* Đang ghi mà app họp nhả micro: chờ 3 giây rồi tự dừng ghi, không hiện thẻ.
    Bộ theo dõi micro giả (window.cuNot.meetingDetect) và đồng hồ giả. */
 
 const db = vi.hoisted(() => new Map<string, Blob>());
@@ -30,7 +29,6 @@ vi.mock('../../src/data/audio-db', () => ({
 
 const CHROME = 'Google Chrome (có thể là Google Meet)';
 const $ = (s: string) => document.querySelector<HTMLElement>(s);
-const click = (s: string) => { const el = $(s); expect(el).not.toBeNull(); onClick({ target: el, preventDefault() {} }); };
 let push: (ev: MeetingWatchEvent) => void = () => {};
 /** Main báo danh sách app họp đang dùng micro */
 const mic = (...apps: string[]) => push({ status: 'watching', apps });
@@ -48,7 +46,7 @@ beforeEach(async () => {
   Object.assign(rec, { active: false, paused: false, noteId: null, seconds: 0, mode: null, fromCard: false });
   Object.assign(media, { stream: null, display: null, recorder: null, chunks: [], ctx: null, analyser: null });
   Object.assign(proc, { noteId: null, stage: '', detail: '' });
-  det.card = null; det.seen = new Set();
+  det.card = null; det.seen = new Set(); det.endTimer = null;
   Object.assign(meet, { on: false, status: 'off', apps: new Set() });
   installMedia({ 'default': 0.05 });
   await listMics();
@@ -60,110 +58,108 @@ afterEach(async () => {
   delete (window as any).cuNot; vi.clearAllTimers(); vi.useRealTimers();
 });
 
-describe('thẻ Cuộc họp có vẻ đã kết thúc', () => {
-  it('app họp dùng micro từ lúc bắt đầu ghi rồi nhả: hiện thẻ đếm 30 giây, hết giờ tự dừng và xử lý như Dừng ghi', async () => {
+const autoStopped = (app: string) => toasts().some(t => t.includes(`Mình đã tự dừng ghi vì ${app} đã tắt micro.`));
+
+describe('tự dừng ghi khi app họp nhả micro', () => {
+  it('app họp dùng micro từ lúc bắt đầu ghi rồi nhả: không hiện thẻ, sau 3 giây tự dừng và xử lý như Dừng ghi', async () => {
     mic(CHROME); det.card = null; renderDetect();
     const n = await startRec();
     await vi.advanceTimersByTimeAsync(5000);
     mic();
-    expect(det.card).toMatchObject({ kind: 'end', app: CHROME });
-    expect($('#detect-title')?.textContent).toBe('Cuộc họp có vẻ đã kết thúc');
-    expect($('#detect-left')?.textContent).toBe(String(END_WAIT_S));
-    expect($('.detect-card [data-action="detect-dismiss"]')?.textContent).toBe('Ghi tiếp');
-    expect($('.detect-card [data-action="rec-stop"]')?.textContent).toBe('Dừng ghi');
-    await vi.advanceTimersByTimeAsync(10000);
-    expect($('#detect-left')?.textContent).toBe('20');
+    expect(det.card).toBeNull();
+    expect($('#detect-root .detect-card')).toBeNull();
+    await vi.advanceTimersByTimeAsync(END_STOP_MS - 100);
     expect(rec.active).toBe(true);
-    await vi.advanceTimersByTimeAsync(20000);
+    await vi.advanceTimersByTimeAsync(100);
     expect(rec.active).toBe(false);
     await vi.advanceTimersByTimeAsync(10);
     // Giống bấm Dừng ghi khi tắt tự xử lý: lưu file rồi mở hộp Xem lại bản ghi
     expect(n.audio).toBeTruthy();
     expect(modalTitle()).toBe('Xem lại bản ghi');
-    expect(toasts().some(t => t.includes(`Mình đã tự dừng ghi vì ${CHROME} đã tắt micro.`))).toBe(true);
-    expect(det.card).toBeNull();
-    expect($('#detect-root')?.innerHTML).toBe('');
+    expect(autoStopped(CHROME)).toBe(true);
+    expect($('#detect-root .detect-card')).toBeNull();
   });
 
   it('hết giờ khi bật tự xử lý: chạy luồng tạo lời thoại và tóm tắt như Dừng ghi', async () => {
     state.settings.autoEnhance = true;
     const n = await startRec();
     mic('Zoom'); mic();
-    await vi.advanceTimersByTimeAsync(END_WAIT_S * 1000 + 10);
+    await vi.advanceTimersByTimeAsync(END_STOP_MS + 10);
     expect(rec.active).toBe(false);
     expect(n.audio).toBeTruthy();
     expect(modalTitle()).not.toBe('Xem lại bản ghi');
   });
 
-  it('bấm Ghi tiếp: đóng thẻ, vẫn ghi; chỉ hỏi lại khi app đó lấy micro rồi nhả lần nữa', async () => {
-    await startRec();
-    mic('Zoom'); mic();
-    click('.detect-card [data-action="detect-dismiss"]');
-    expect(det.card).toBeNull();
-    await vi.advanceTimersByTimeAsync(60000);
-    expect(rec.active).toBe(true);
-    mic();
-    expect(det.card).toBeNull();
-    mic('Zoom'); expect(det.card).toBeNull();
-    mic();
-    expect(det.card).toMatchObject({ kind: 'end', app: 'Zoom' });
-  });
-
-  it('bấm Dừng ghi trên thẻ thì dừng ngay', async () => {
-    const n = await startRec();
-    mic('Zoom'); mic();
-    click('.detect-card [data-action="rec-stop"]');
-    expect(rec.active).toBe(false);
-    await vi.advanceTimersByTimeAsync(10);
-    expect(n.audio).toBeTruthy();
-    expect(det.card).toBeNull();
-  });
-
-  it('app họp lấy lại micro trong lúc đếm (rớt mạng, vào lại phòng): thẻ tự đóng, vẫn ghi', async () => {
+  it('app họp lấy lại micro ở giây thứ 2 (rớt mạng, vào lại phòng): huỷ hẹn, vẫn ghi', async () => {
     await startRec();
     mic('Microsoft Teams'); mic();
-    await vi.advanceTimersByTimeAsync(12000);
+    await vi.advanceTimersByTimeAsync(2000);
     mic('Microsoft Teams');
-    expect(det.card).toBeNull();
     await vi.advanceTimersByTimeAsync(60000);
     expect(rec.active).toBe(true);
+    expect(autoStopped('Microsoft Teams')).toBe(false);
+    // Nhả lần nữa thì hẹn lại từ đầu
+    mic();
+    await vi.advanceTimersByTimeAsync(END_STOP_MS);
+    expect(rec.active).toBe(false);
   });
 
-  it('còn app họp khác giữ micro thì chưa hỏi', async () => {
+  it('tự bấm Dừng ghi trong lúc chờ: huỷ hẹn, không dừng nhầm bản ghi mới', async () => {
+    await startRec();
+    mic('Zoom'); mic();
+    await vi.advanceTimersByTimeAsync(1000);
+    recStop({ silentReview: true }); await vi.advanceTimersByTimeAsync(10);
+    await startRec();
+    await vi.advanceTimersByTimeAsync(60000);
+    expect(rec.active).toBe(true);
+    expect(autoStopped('Zoom')).toBe(false);
+  });
+
+  it('còn app họp khác giữ micro thì chưa dừng', async () => {
     await startRec();
     mic('Zoom', CHROME); mic(CHROME);
-    expect(det.card).toBeNull();
+    await vi.advanceTimersByTimeAsync(60000);
+    expect(rec.active).toBe(true);
     mic();
-    expect(det.card).toMatchObject({ kind: 'end', app: CHROME });
+    await vi.advanceTimersByTimeAsync(END_STOP_MS);
+    expect(rec.active).toBe(false);
+    expect(autoStopped(CHROME)).toBe(true);
   });
 
-  it('đang tạm dừng ghi vẫn hiện thẻ, hết giờ thì dừng hẳn', async () => {
+  it('đang tạm dừng ghi vẫn đếm, hết giờ thì dừng hẳn', async () => {
     await startRec();
     recTogglePause();
     mic('Zoom'); mic();
-    expect(det.card).toMatchObject({ kind: 'end' });
-    await vi.advanceTimersByTimeAsync(END_WAIT_S * 1000);
+    await vi.advanceTimersByTimeAsync(END_STOP_MS);
     expect(rec.active).toBe(false);
   });
 
-  it('không theo dõi khi tắt App họp dùng micro, app nằm trong Không hỏi với, hay chưa ghi', async () => {
-    mic('Zoom'); det.card = null; mic();
-    expect(det.card).toBeNull();
+  it('app nằm trong Không hỏi với không làm dừng; app đó đang giữ micro cũng không chặn dừng', async () => {
     await startRec();
     detectCfg().muted = ['Zoom'];
     mic('Zoom'); mic();
-    expect(det.card).toBeNull();
-    detectCfg().muted = [];
-    detectCfg().apps = false;
-    mic('Zoom'); mic();
-    expect(det.card).toBeNull();
+    await vi.advanceTimersByTimeAsync(60000);
+    expect(rec.active).toBe(true);
+    mic('Zoom', CHROME); mic('Zoom');
+    await vi.advanceTimersByTimeAsync(END_STOP_MS);
+    expect(rec.active).toBe(false);
   });
 
-  it('tắt App họp dùng micro trong lúc đếm thì đóng thẻ, vẫn ghi', async () => {
+  it('không theo dõi khi tắt App họp dùng micro hay chưa ghi', async () => {
+    mic('Zoom'); det.card = null; mic();
+    await vi.advanceTimersByTimeAsync(60000);
+    await startRec();
+    expect(rec.active).toBe(true);
+    detectCfg().apps = false;
+    mic('Zoom'); mic();
+    await vi.advanceTimersByTimeAsync(60000);
+    expect(rec.active).toBe(true);
+  });
+
+  it('tắt App họp dùng micro trong lúc chờ thì huỷ hẹn, vẫn ghi', async () => {
     await startRec();
     mic('Zoom'); mic();
     detectCfg().apps = false; syncMeetingWatch();
-    expect(det.card).toBeNull();
     await vi.advanceTimersByTimeAsync(60000);
     expect(rec.active).toBe(true);
   });
