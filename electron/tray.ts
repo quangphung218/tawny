@@ -1,0 +1,82 @@
+import path from 'node:path';
+import { app, Menu, nativeImage, Tray, type MenuItemConstructorOptions } from 'electron';
+
+/* Icon menubar của macOS: trạng thái ghi, Bắt đầu/Dừng ghi, mở cửa sổ chính, thoát app.
+   Renderer báo trạng thái ghi qua cu-not:rec-state (setTrayState); bấm Bắt đầu/Dừng thì onAction gửi lại cho cửa sổ chính.
+   Ảnh template (tên kết thúc bằng Template, có bản @2x) trong public/tray, sinh bằng npm run icons:build. */
+
+/** Trạng thái ghi renderer gửi qua cu-not:rec-state; khớp TrayRecState ở src/platform/bridge.ts */
+export interface TrayRecState { active: boolean; paused: boolean; seconds: number; title: string }
+export type TrayAction = 'start' | 'stop';
+export interface TrayItem { label?: string; enabled?: boolean; separator?: true; action?: TrayAction | 'open' | 'quit' }
+export interface TrayModel { icon: 'trayTemplate.png' | 'trayRecTemplate.png'; title: string; tooltip: string; items: TrayItem[] }
+
+const IDLE: TrayRecState = { active: false, paused: false, seconds: 0, title: '' };
+const pad = (n: number) => String(n).padStart(2, '0');
+/** Giống fmtTimer của renderer (src/core/format.ts): phút không giới hạn ở 59 */
+export function trayTimer(s: number) { const t = Math.max(0, Math.floor(s)); return pad(Math.floor(t / 60)) + ':' + pad(t % 60); }
+
+/** Mô hình thuần của icon và menu cho một trạng thái ghi, để test không cần Electron */
+export function trayModel(s: TrayRecState): TrayModel {
+  const title = s.title.trim() || 'Không có tiêu đề';
+  return {
+    icon: s.active ? 'trayRecTemplate.png' : 'trayTemplate.png',
+    title: s.active ? trayTimer(s.seconds) + (s.paused ? ' ⏸' : '') : '',
+    tooltip: s.active ? `Cú Nốt · ${s.paused ? 'Tạm dừng' : 'Đang ghi'}: ${title}` : 'Cú Nốt',
+    items: [
+      { label: s.active ? `${s.paused ? 'Tạm dừng' : 'Đang ghi'}: ${title}` : 'Không ghi', enabled: false },
+      s.active ? { label: 'Dừng ghi', action: 'stop' } : { label: 'Bắt đầu ghi', action: 'start' },
+      { label: 'Mở Cú Nốt', action: 'open' },
+      { separator: true },
+      { label: 'Thoát Cú Nốt', action: 'quit' },
+    ],
+  };
+}
+
+/** Giữ ở cấp module để Tray không bị thu gom (tài liệu Tray của Electron) */
+let tray: Tray | null = null;
+let current: TrayRecState = IDLE;
+let opts: { iconDir: string; onAction: (a: TrayAction) => void; showMain: () => void } | null = null;
+
+// nativeImage tự lấy bản @2x nằm cạnh và coi ảnh tên ...Template là ảnh template
+const icon = (file: string) => nativeImage.createFromPath(path.join(opts!.iconDir, file));
+let shownIcon = '';
+let shownMenu = '';
+function apply() {
+  if (!tray || !opts) return;
+  const m = trayModel(current);
+  tray.setTitle(m.title, { fontType: 'monospacedDigit' });
+  tray.setToolTip(m.tooltip);
+  // Đồng hồ chạy mỗi giây: chỉ thay ảnh và menu khi chúng đổi, để menu đang mở không bị dựng lại
+  if (m.icon !== shownIcon) { shownIcon = m.icon; tray.setImage(icon(m.icon)); }
+  const key = JSON.stringify(m.items); if (key === shownMenu) return; shownMenu = key;
+  const o = opts;
+  tray.setContextMenu(Menu.buildFromTemplate(m.items.map((it): MenuItemConstructorOptions => {
+    if (it.separator) return { type: 'separator' };
+    const click = it.action === 'quit' ? () => app.quit() : it.action === 'open' ? o.showMain : it.action ? () => o.onAction(it.action as TrayAction) : undefined;
+    return { label: it.label, enabled: it.enabled ?? true, click };
+  })));
+}
+
+/** Tạo icon menubar sau app ready; chỉ macOS. Gọi lại thì không tạo thêm */
+export function createTray(o: { iconDir: string; onAction: (a: TrayAction) => void; showMain: () => void }) {
+  if (process.platform !== 'darwin' || tray) return;
+  opts = o;
+  shownIcon = trayModel(current).icon;
+  tray = new Tray(icon(shownIcon));
+  apply();
+}
+
+/** Renderer báo trạng thái ghi; dữ liệu sai kiểu thì coi như không ghi */
+export function setTrayState(raw: unknown) {
+  const s = (raw && typeof raw === 'object' ? raw : {}) as Record<string, unknown>;
+  const next: TrayRecState = {
+    active: s.active === true,
+    paused: s.paused === true,
+    seconds: typeof s.seconds === 'number' && Number.isFinite(s.seconds) ? s.seconds : 0,
+    title: typeof s.title === 'string' ? s.title.slice(0, 80) : '',
+  };
+  if (JSON.stringify(next) === JSON.stringify(current)) return;
+  current = next;
+  apply();
+}

@@ -13,6 +13,7 @@ import { killDiarizeNow, setupDiarize } from './diarize.js';
 import { killMeetingDetectNow, setupMeetingDetect } from './meeting-detect.js';
 import { killSystemAudioNow, setupSystemAudio } from './system-audio.js';
 import { killWhisperNow, startWhisper, stopWhisper, whisperEndpoint, whisperLogFile, whisperRunning } from './whisper.js';
+import { createTray, setTrayState, type TrayAction } from './tray.js';
 import { shouldHideOnClose } from './window-life.js';
 
 /* Vỏ desktop của Cú Nốt (docs/spec/quyen-va-chinh-sach.md mục 3, ban-giao-dev.md mục 9) */
@@ -335,5 +336,22 @@ app.whenReady().then(async () => {
   const sendPower = (ev: 'suspend' | 'resume') => { if (mainWindow && !mainWindow.isDestroyed()) mainWindow.webContents.send('cu-not:power', ev); };
   powerMonitor.on('suspend', () => sendPower('suspend'));
   powerMonitor.on('resume', () => sendPower('resume'));
+  setupTray();
 });
+
+/* ---------- Icon menubar (macOS): trạng thái ghi từ renderer, Bắt đầu/Dừng ghi gửi lại cửa sổ chính ---------- */
+function setupTray() {
+  ipcMain.on('cu-not:rec-state', (e, s: unknown) => { if (isAppUrl(e.senderFrame?.url || '')) setTrayState(s); });
+  // electron:dev không có dist/ mới nhất: lấy thẳng public/tray
+  const iconDir = DEV_URL ? path.join(app.getAppPath(), 'public', 'tray') : path.join(WEB_ROOT, 'tray');
+  createTray({
+    iconDir,
+    showMain: showMainWindow,
+    onAction(a: TrayAction) {
+      // Bắt đầu ghi cần cửa sổ (hộp xin quyền micro, màn ghi chú) nên hiện cửa sổ trước
+      if (a === 'start') showMainWindow();
+      if (mainWindow && !mainWindow.isDestroyed()) mainWindow.webContents.send('cu-not:tray-action', a);
+    },
+  });
+}
 app.on('window-all-closed', () => { if (!IS_MAC) app.quit(); });
