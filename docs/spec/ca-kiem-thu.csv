@@ -19,7 +19,7 @@ GA-17,P1,Ghi âm,10.3 Đếm ngược và lúc đang ghi,Đếm ngược → h�
 GA-18,P3,Ghi âm,10.3 Đếm ngược và lúc đang ghi,Không đếm ngược,Tắt Đếm ngược trong Cài đặt › Nâng cao,Bấm Ghi âm,Bắt đầu ghi ngay,4.1
 GA-19,P3,Ghi âm,10.3 Đếm ngược và lúc đang ghi,Phím tắt khi đang đếm ngược,Đếm ngược đang chạy,"Bấm R, N, ?",Không có gì xảy ra ngoài việc đếm ngược,4.1
 GA-20,P1,Ghi âm,10.3 Đếm ngược và lúc đang ghi,Rút micro khi đang ghi,Đang ghi bằng tai nghe USB,Rút tai nghe,"Ghi dừng, hộp ""Micro vừa bị ngắt"" hiện ra kèm thời lượng đã ghi, file được lưu",4.1
-GA-21,P2,Ghi âm,10.3 Đếm ngược và lúc đang ghi,Im lặng lâu,Tự dừng khi im lặng đặt 5 phút,Ghi rồi im lặng hơn 5 phút,App hỏi có dừng không. Không trả lời trong 30 giây thì tự dừng và lưu,4.1
+GA-21,P2,Ghi âm,10.3 Đếm ngược và lúc đang ghi,Im lặng lâu,Tự dừng khi im lặng đặt 5 phút,Ghi rồi im lặng hơn 5 phút,App không hỏi, tự dừng và lưu kèm thông báo đã im lặng 5 phút,4.1
 GA-22,P3,Ghi âm,10.3 Đếm ngược và lúc đang ghi,Đủ giới hạn thời lượng,Giới hạn mỗi lần ghi đặt 1 giờ,Ghi liên tục quá 1 giờ,Tự dừng và lưu ở mốc 1 giờ,4.1
 GA-23,P1,Ghi âm,10.3 Đếm ngược và lúc đang ghi,Trình duyệt bị tắt đột ngột,Đang ghi khoảng 30 giây,"Tắt hẳn Chrome (Force Quit), mở lại app",App hỏi có khôi phục bản ghi dở không. Khôi phục xong có file khoảng 25 đến 30 giây,4.1
 GA-24,P2,Ghi âm,10.3 Đếm ngược và lúc đang ghi,Đóng tab khi đang ghi,Đang ghi,Bấm đóng tab,Trình duyệt hỏi xác nhận trước khi rời trang,4.1

@@ -165,7 +165,11 @@ Tích **Lần sau bỏ qua bước này** nếu không muốn thấy hộp này 
 - Gõ ý chính vào ô ghi chú ("Gõ vài ý chính trong lúc họp…").
 - Rời sang màn khác vẫn ghi tiếp. Thanh "Đang ghi" ở dưới có nút **Quay lại** và **Dừng**.
 
-App tự dừng khi im lặng 10 phút và khi ghi đủ 3 giờ. Đổi hai mức này ở **Cài đặt** › **Nâng cao** › **Hành vi ghi**.
+App tự dừng, lưu file và báo lý do khi:
+
+- 15 phút không có tiếng, hoặc ghi đủ 3 giờ. Đổi hai mức này ở **Cài đặt** › **Nâng cao** › **Hành vi ghi**.
+- Ghi chú gắn lịch đã quá giờ kết thúc 5 phút và 2 phút gần nhất không có tiếng.
+- Máy chuyển sang chế độ ngủ (bản desktop).
 
 Bật **App họp dùng micro** thì app còn hỏi dừng khi app họp tắt micro, xem [Khi cuộc họp kết thúc](#thẻ-app-họp-đang-dùng-micro).
 

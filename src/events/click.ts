@@ -107,8 +107,6 @@ export function onClick(e) {
     case 'consent-save': { const t = $('#consent-text'); recCfg().consentText = (t && t.value.trim()) || DEFAULT_CONSENT; save(); toast('Đã lưu câu thông báo.'); break; }
     case 'consent-reset': { const t = $('#consent-text'); if (t) t.value = DEFAULT_CONSENT; recCfg().consentText = DEFAULT_CONSENT; save(); toast('Đã dùng lại câu gốc.', 'info', 1800); break; }
     case 'vocab-save': { const t = $('#vocab-text'); recCfg().vocab = t ? t.value.split('\n').map(x => x.trim()).filter(Boolean).join('\n') : ''; save(); render(); toast('Đã lưu từ điển riêng.'); break; }
-    case 'sil-keep': closeModal(); toast('Mình ghi tiếp nhé.', 'info', 1500); break;
-    case 'sil-stop': closeModal(true); recStop(); break;
     case 'rec-mark': addMark(); break;
     case 'review-save': reviewSave(n, btn.dataset.then); break;
     case 'recover-save': recoverSave(); break;
