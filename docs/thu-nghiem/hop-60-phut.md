@@ -7,7 +7,7 @@ Trang này hướng dẫn chạy buổi thử ghi một cuộc họp 60 phút b�
 1. Build app: `npm run dist:mac`, rồi cài `release/Cu-Not-<version>-arm64.dmg` vào Ứng dụng ([desktop.md](../desktop.md#đóng-gói-và-chạy)).
 2. Ollama đang chạy, đã kéo model tóm tắt và chọn **Ollama** và model đó ở màn **Model AI** ([hướng dẫn](../huong-dan-su-dung.md#chọn-và-kết-nối-model-ai)). Ghi tên model vào bảng.
 3. Cấp quyền micro và âm thanh của máy ([hướng dẫn](../huong-dan-su-dung.md#cấp-quyền-micro-và-âm-thanh-của-máy)).
-4. Ở **Cài đặt** › **Nâng cao** › **Hành vi ghi**: tắt hoặc nâng mức tự dừng khi im lặng (mặc định 15 phút cho máy chưa chỉnh; máy đã lưu mức khác thì giữ mức đó; hết hạn thì app dừng luôn, không hỏi); giới hạn 3 giờ giữ nguyên.
+4. Ở **Cài đặt** › **Nâng cao** › **Hành vi ghi**: tắt hoặc nâng mức tự dừng khi im lặng (mặc định 15 phút; máy đang để 10 phút của bản cũ được chuyển sang 15 một lần khi cập nhật, các mức khác đã chọn giữ nguyên; hết mức thì app dừng thẳng, không hỏi); giới hạn 3 giờ giữ nguyên.
 5. Ở **Cài đặt** › **Tự phát hiện**: bật **App họp dùng micro** và **Popup nổi khi vào họp**.
 6. Chuẩn bị nguồn tiếng đủ 60 phút: cuộc họp online thật (Zoom, Google Meet…), hoặc phát một video họp dài qua loa máy và nói vào micro. Với cuộc họp thật, app tự dừng 3 giây sau khi app họp tắt micro: đừng rời phòng trước phút 60.
 
