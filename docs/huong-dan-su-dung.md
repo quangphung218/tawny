@@ -193,7 +193,7 @@ App tự dừng, lưu file và báo lý do bằng một dòng thông báo ở g�
 | Ghi chú gắn lịch đã quá giờ kết thúc 5 phút và 2 phút gần nhất không có tiếng | "Mình đã tự dừng vì đã quá giờ kết thúc trong lịch và không còn tiếng." |
 | Ghi đủ 3 giờ | "Đã ghi đủ 3 giờ theo giới hạn trong Cài đặt. Mình dừng và lưu file." |
 
-Mức im lặng mặc định 15 phút chỉ áp cho máy chưa chỉnh mức này. Máy đã lưu mức khác (ví dụ 10 phút) thì giữ mức đó. Hết mức im lặng, app dừng thẳng, không hỏi trước.
+Mức im lặng mặc định là 15 phút. Máy đang để 10 phút (mặc định của bản cũ) được chuyển sang 15 phút một lần khi cập nhật; các mức khác bạn đã chọn giữ nguyên. Hết mức im lặng, app dừng thẳng, không hỏi trước.
 
 Đổi hay tắt mức im lặng và giới hạn 3 giờ ở **Cài đặt** › **Nâng cao** › **Hành vi ghi**. Lúc nào cũng dừng tay được bằng **Dừng ghi** trong app hoặc trên menubar.
 
