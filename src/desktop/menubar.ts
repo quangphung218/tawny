@@ -1,8 +1,8 @@
 import { nowHM } from '../core/clock';
 import { rec, state } from '../core/state';
-import { blankNote, noteById } from '../data/query';
-import { save } from '../data/save';
-import { ongoingCalNote } from '../detect';
+import { toast } from '../core/toast';
+import { noteById } from '../data/query';
+import { noteForQuickRec } from '../detect';
 import { bridge, type TrayAction, type TrayRecState } from '../platform/bridge';
 import { recStop } from '../recording/capture';
 import { go } from '../router';
@@ -21,13 +21,13 @@ export function syncTray() {
   last = key; api.state(s);
 }
 
-/** Bắt đầu ghi như bấm Ghi âm ở thẻ phát hiện (detectRec): vào cuộc họp trong lịch đang diễn ra, không có thì tạo ghi chú mới */
+/** Bắt đầu ghi như bấm Ghi âm ở thẻ phát hiện (detectRec): vào cuộc họp trong lịch đang diễn ra, không có thì tạo ghi chú mới.
+    Chưa qua onboarding thì nhắc (tiến trình chính đã hiện cửa sổ chính). */
 export function trayAction(a: TrayAction) {
   if (a === 'stop') { if (rec.active) recStop(); }
-  else if (a === 'start' && !rec.active && state.settings.onboarded) {
-    let id = ongoingCalNote()?.id;
-    if (!id) { const nn = blankNote(`Ghi nhanh ${nowHM()}`); state.notes.unshift(nn); save(); id = nn.id; }
-    go('note/' + id + '?rec=1');
+  else if (a === 'start' && !rec.active) {
+    if (!state.settings.onboarded) toast('Hoàn tất phần làm quen trước khi ghi nhé.', 'info', 3500);
+    else go('note/' + noteForQuickRec(`Ghi nhanh ${nowHM()}`) + '?rec=1');
   }
   syncTray();
 }

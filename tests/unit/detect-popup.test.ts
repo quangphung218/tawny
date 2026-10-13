@@ -108,6 +108,9 @@ describe('Cài đặt › Tự phát hiện: công tắc popup', () => {
     expect(t.checked).toBe(true);
     expect(t.closest('.settings-row')!.previousElementSibling!.querySelector('[data-key="detect.apps"]')).not.toBeNull();
     expect(t.closest('label')!.textContent).toContain('Popup nổi khi vào họp');
+    // Dòng phụ: đúng điều kiện hiện (cửa sổ ẩn hoặc mất focus) và đủ các app họp đang nhận ra
+    expect(t.closest('.settings-row')!.textContent).toContain('Hiện ở góc màn hình khi bạn đang ở app khác');
+    expect(t.closest('.settings-row')!.previousElementSibling!.textContent).toContain('Zoom, Meet, Teams, Slack, Webex, FaceTime');
     t.checked = false; onChange({ target: t });
     expect(detectCfg().popup).toBe(false);
   });

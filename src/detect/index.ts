@@ -203,11 +203,13 @@ export function muteDetect() {
   toast(`Sẽ không hỏi khi ${esc(app)} dùng micro.`, 'info', 4000, () => { d.muted = d.muted.filter(x => x !== app); save(); if (route().name === 'settings') render(); });
   if (route().name === 'settings') render();
 }
+/** Ghi chú để bắt đầu ghi ngay (thẻ app họp, popup, menubar): cuộc họp trong lịch đang diễn ra, không có thì tạo ghi chú mới tên label */
+export function noteForQuickRec(label: string): string {
+  const cal = ongoingCalNote(); if (cal) return cal.id;
+  const nn = blankNote(label); state.notes.unshift(nn); save(); return nn.id;
+}
 export function detectRec() {
   const c = det.card; if (!c) return; closeDetect();
-  let id = c.noteId;
-  // Đang có cuộc họp trong lịch thì ghi vào ghi chú của cuộc họp đó
-  if (c.kind === 'app') id = ongoingCalNote()?.id;
-  if (!id) { const nn = blankNote(`Họp ${c.app} ${nowHM()}`); state.notes.unshift(nn); save(); id = nn.id; }
+  const id = c.kind === 'cal' && c.noteId ? c.noteId : noteForQuickRec(`Họp ${c.app} ${nowHM()}`);
   rec.fromCard = true; go('note/' + id + '?rec=1');
 }
