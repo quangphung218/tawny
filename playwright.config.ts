@@ -4,6 +4,8 @@ const PORT = 4173;
 
 export default defineConfig({
   testDir: 'tests/e2e',
+  // Bộ review P28 ghi ảnh và số đo vào docs/reports/p28/evidence: chạy riêng bằng npm run test:e2e:review
+  testIgnore: '**/review/**',
   fullyParallel: true,
   forbidOnly: !!process.env.CI,
   retries: 0,

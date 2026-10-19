@@ -1,17 +1,18 @@
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { _electron as electron, expect, test, type ElectronApplication, type Page } from '@playwright/test';
 import { launchApp, ROOT, STORE_KEY, type Launched } from '../electron/launch';
+import { around, GREEN, mark } from '../evidence/mark';
 import { FAKE_MEDIA_ARGS, PENDING_KEY, recordFor, recordFromHome, watchModals, watchProcBar } from '../recording/helpers';
-import { markBlank, markShot, median, note, putMetric, round, seedNotes } from './helpers';
+import { EVIDENCE, markBlank, markShot, median, note, putMetric, round, seedNotes } from './helpers';
 
 /* P28 · thăm dò bản desktop (vỏ Electron, dist/ do webServer build sẵn). Mỗi số đo gộp vào docs/reports/p28/evidence/metrics.json
    theo key electron.*, ảnh vào docs/reports/p28/evidence/E<ca>-<tên>-<rộng>-sang.png.
    Chỉ khẳng định "chạy được tới cuối": lỗi thật của app ghi vào annotation (type p28) và log [P28], không làm test đỏ.
    (a) khởi động 5 lần tới màn chính; (b) 500 ghi chú: render Trang chủ, danh sách, gõ 50 ký tự; (c) JSON hỏng trong STORE_KEY;
    (d) ghi bằng micro giả + helper giả rồi đóng cửa sổ, thoát app, tắt ngang; mở lại xem bản ghi dở; (e) whisper-server giả lỗi/chậm.
-   Chạy: npm run test:e2e -- tests/e2e/review/p28-electron.spec.ts */
+   Chạy: npm run test:e2e:review -- tests/e2e/review/p28-electron.spec.ts */
 
 // Đo thời gian: không chạy song song các ca trong file này
 test.describe.configure({ mode: 'serial' });
@@ -316,7 +317,15 @@ test('@p28 (d1) đang ghi, đóng cửa sổ chính: app còn ghi không, mở l
     await page.waitForTimeout(1000);
     const stillRecording = await page.locator('[data-action="rec-stop"]').first().isVisible().catch(() => false);
     const timer = await page.locator('[data-rec-timer]').first().textContent().catch(() => null);
-    await markShot(page, `Ed-dong-cua-so-${await width(page)}-sang.png`, [{ el: page.locator(stillRecording ? '[data-action="rec-stop"]' : '#view h1'), text: stillRecording ? `Đóng cửa sổ: vẫn ghi (${timer})` : 'Đóng cửa sổ: đã dừng ghi' }]);
+    const shot = `Ed-dong-cua-so-${await width(page)}-sang.png`;
+    // Vẫn ghi là hành vi đúng: khung xanh "đạt" như ca S… của p28-shots, không khoanh đỏ như lỗi
+    if (stillRecording) {
+      const stop = page.locator('[data-action="rec-stop"]').first();
+      await stop.scrollIntoViewIfNeeded().catch(() => {});
+      await mark(page, [await around(stop, GREEN, `Đóng cửa sổ: vẫn ghi (${timer}), đạt`)]);
+      mkdirSync(EVIDENCE, { recursive: true });
+      await page.screenshot({ path: path.join(EVIDENCE, shot), caret: 'hide' });
+    } else await markShot(page, shot, [{ el: page.locator('#view h1'), text: 'Đóng cửa sổ: đã dừng ghi' }]);
     note(`đóng cửa sổ chính khi đang ghi: ${stillRecording ? `vẫn ghi, đồng hồ ${timer}` : 'không còn ghi'}`);
     putMetric('electron.d1.closeWindow', { platform: process.platform, noteId: id, pendingBefore, windowsAfterClose: hidden, stillRecording, timer });
   } finally { await run.close().catch(() => {}); }
