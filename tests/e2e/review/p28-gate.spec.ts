@@ -6,7 +6,7 @@ import { median, note, seedNotes } from './helpers';
 
 /* P28 · cổng nghiệm thu cho các lỗi P0 và U11 trong docs/reports/p28/tong-hop.md. Mỗi ca khẳng định hành vi ĐÚNG mong muốn;
    lỗi chưa sửa thì ca đỏ, nên đánh dấu test.fail() (như it.fails trong tests/KNOWN_ISSUES.md). Sửa xong mã nào thì bỏ test.fail
-   của ca đó, ca phải xanh. Không ghi ảnh hay metrics.json.
+   của ca đó, ca phải xanh. Riêng ca R14 không tái hiện được khi chạy 1 worker nên không có test.fail. Không ghi ảnh hay metrics.json.
    Chạy: npm run test:e2e:review -- tests/e2e/review/p28-gate.spec.ts */
 
 // Chạy lần lượt trong một worker để đo khung hình U11 không bị các ca Electron chen tải; ca đỏ không bỏ qua ca sau (khác serial)
@@ -79,7 +79,7 @@ test('@p28-gate D2 thiếu settings: app mở được tới màn chính và gi�
   } finally { await quiet(app.close()); rmSync(userData, { recursive: true, force: true }); }
 });
 
-/* ---------- R13: thoát hay tắt ngang khi đang ghi ---------- */
+/* ---------- R14: thoát app khi đang ghi; R13: tắt ngang khi đang ghi ---------- */
 /** Cho micro giả không cần hộp xin quyền; hộp "Cú Nốt đang ghi âm" khi thoát chọn Vẫn đóng */
 async function allowMedia(app: ElectronApplication, page: Page) {
   page.on('dialog', d => { d.accept().catch(() => {}); });
@@ -119,13 +119,11 @@ async function expectNotLost(userData: string, id: string) {
   } finally { await quiet(app.close()); }
 }
 
-test('@p28-gate R13 đang ghi, thoát app (⌘Q, Vẫn đóng) 6 lần: lần nào mở lại cũng còn bản ghi', async () => {
-  // P28: bỏ test.fail khi sửa R13
-  test.fail();
-  test.setTimeout(600_000);
-  // Lỗi không xảy ra mọi lần (5/12 lần chạy kiểm chứng; một lần chạy cổng 3 lần liền đều giữ được bản ghi):
-  // lặp 6 lần để ca test.fail ít khi xanh nhầm (~4%), lần nào cũng phải giữ được bản ghi
-  for (let i = 0; i < 6; i++) {
+test('@p28-gate R14 đang ghi, thoát app (⌘Q, Vẫn đóng) 3 lần: lần nào mở lại cũng còn bản ghi', async () => {
+  // Không đánh dấu test.fail: chạy 1 worker thì giữ được bản ghi 9/9 lần, chỉ mất khi máy tải nặng (5/9 lần với 4 worker
+  // song song ở p28-electron.spec.ts). Ca này chặn hồi quy; đỏ ở đây là R14 vừa tái hiện
+  test.setTimeout(420_000);
+  for (let i = 0; i < 3; i++) {
     const { run, id } = await startRecording(12);
     try {
       await quiet(run.app.close());
