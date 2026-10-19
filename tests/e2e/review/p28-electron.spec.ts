@@ -285,9 +285,9 @@ async function checkRecovery(userData: string, id: string, label: string) {
     }, { k: STORE_KEY, pk: PENDING_KEY, id });
     const modalText = shown ? (await page.locator('#modal-root .modal').innerText()).replace(/\s+/g, ' ').trim() : null;
     const shot = `Ed-${label}-${await width(page)}-sang.png`;
-    // Không có hộp: khoanh thẻ ghi chú của bản ghi ở Trang chủ (không có file ghi âm, nhãn Trống)
+    // Có hộp: lần này đạt, khoanh xanh, nhãn dưới hộp để không đè nút ở hero. Không có hộp: khoanh đỏ thẻ ghi chú ở Trang chủ (nhãn Trống)
     await markShot(page, shot, [shown
-      ? { el: page.locator('#modal-root .modal'), text: `${label}: có hộp khôi phục` }
+      ? { el: page.locator('#modal-root .modal'), text: `${label}: có hộp khôi phục, lần này đạt`, color: GREEN, below: true }
       : { el: page.locator('#view .meeting-card').first(), text: `${label}: không có hộp khôi phục, ghi chú không có file (${state.pendingParts.length ? `${state.pendingParts.length} mẩu tạm còn trong IndexedDB` : 'mẩu tạm đã bị xoá'})` }]);
     let recovered: unknown = null;
     if (shown) {
