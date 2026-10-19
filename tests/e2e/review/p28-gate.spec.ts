@@ -120,7 +120,7 @@ async function expectNotLost(userData: string, id: string) {
 }
 
 test('@p28-gate R14 đang ghi, thoát app (⌘Q, Vẫn đóng) 3 lần: lần nào mở lại cũng còn bản ghi', async () => {
-  // Không đánh dấu test.fail: chạy 1 worker thì giữ được bản ghi 9/9 lần, chỉ mất khi máy tải nặng (5/9 lần với 4 worker
+  // Không đánh dấu test.fail: chạy 1 worker thì giữ được bản ghi 12/12 lần, chỉ mất khi máy tải nặng (5/9 lần với 4 worker
   // song song ở p28-electron.spec.ts). Ca này chặn hồi quy; đỏ ở đây là R14 vừa tái hiện
   test.setTimeout(420_000);
   for (let i = 0; i < 3; i++) {
