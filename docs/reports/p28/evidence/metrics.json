@@ -1,0 +1,275 @@
+{
+  "electron.a.startup": {
+    "runs": [
+      {
+        "firstWindowMs": 314.7,
+        "mainScreenMs": 552.1,
+        "dclMs": 111.3,
+        "loadMs": 229.9,
+        "fcpMs": 200
+      },
+      {
+        "firstWindowMs": 341.2,
+        "mainScreenMs": 520.9,
+        "dclMs": 118.6,
+        "loadMs": 205.7,
+        "fcpMs": 196
+      },
+      {
+        "firstWindowMs": 380.2,
+        "mainScreenMs": 557.5,
+        "dclMs": 131.3,
+        "loadMs": 233.1,
+        "fcpMs": 224
+      },
+      {
+        "firstWindowMs": 328.8,
+        "mainScreenMs": 507.2,
+        "dclMs": 116.5,
+        "loadMs": 212,
+        "fcpMs": 196
+      },
+      {
+        "firstWindowMs": 313.8,
+        "mainScreenMs": 499.9,
+        "dclMs": 114,
+        "loadMs": 206.8,
+        "fcpMs": 204
+      }
+    ],
+    "median": {
+      "firstWindowMs": 328.8,
+      "mainScreenMs": 520.9,
+      "dclMs": 116.5,
+      "fcpMs": 200
+    },
+    "thresholdMs": 2000,
+    "workers": 4,
+    "at": "2026-10-19T08:01:59.327Z"
+  },
+  "electron.b.notes500": {
+    "requested": 500,
+    "stored": 500,
+    "jsonChars": 517170,
+    "storeError": null,
+    "reloadToHomeMs": 233.8,
+    "dclMs": 133.9,
+    "fcpMs": 228,
+    "notesList": {
+      "domMs": 81.2,
+      "paintedMs": 103.6,
+      "rows": 500,
+      "runs": [
+        103.6,
+        113.2,
+        81.7
+      ]
+    },
+    "home": {
+      "domMs": 27.1,
+      "paintedMs": 42.7,
+      "runs": [
+        42.7,
+        41.3,
+        44.7
+      ]
+    },
+    "typing": {
+      "chars": 50,
+      "syntheticPerKeyMedianMs": 2.4,
+      "syntheticPerKeyMaxMs": 14,
+      "syntheticSyncTotalMs": 152.1,
+      "syntheticTotalMs": 156.2,
+      "keyboardPerKeyMedianMs": 2.1,
+      "keyboardPerKeyMaxMs": 13.8,
+      "keyboardWallMs": 293.6,
+      "savedToStorage": true,
+      "thresholdPerKeyMs": 8
+    },
+    "at": "2026-10-19T08:02:02.310Z"
+  },
+  "web.U11.notesSearch200": {
+    "notes": 200,
+    "jsonChars": 209134,
+    "storeError": null,
+    "rowsAfterSearch": 114,
+    "frameCount": 33,
+    "frameMedianMs": 33.3,
+    "frameMaxMs": 66.8,
+    "framesOver50ms": 6,
+    "longAnimationFramesMs": [
+      72.5,
+      51.3,
+      61.8,
+      74.8,
+      75.2,
+      54.4,
+      78.5,
+      75.1,
+      62.8
+    ],
+    "at": "2026-10-19T08:02:10.370Z"
+  },
+  "electron.c.corruptStore": {
+    "cases": [
+      {
+        "kind": "cut",
+        "before": {
+          "chars": 13408,
+          "notes": 10
+        },
+        "rendered": true,
+        "after": {
+          "parses": true,
+          "notes": 9,
+          "keptMine": false,
+          "name": "Tuấn Anh",
+          "onboarded": false,
+          "keys": [
+            "hat-ghi-chu-proto-v1"
+          ],
+          "h1": "Xin chào, mình là Cú Nốt!",
+          "bodyText": "z\nz\nBƯỚC 1 / 2\nXin chào, mình là Cú Nốt!\n\nHọp xong là có ghi chú, không phải ngồi chép lại.\n\n1. Ghi âm\nBạn chỉ cần nghe "
+        },
+        "errors": [
+          "Executing inline script violates the following Content Security Policy directive 'default-src 'self''. Either the 'unsafe-inline' keyword, a hash ('sha256-QwCkZhmFCc1VrNnIRbC6JL3L178vmhYMcFrW0CFyG6g='), or a nonce ('nonce-...') is required to enable inline execution. Note also that 'script-src' was not explicitly set, so 'default-src' is used as a fallback. The action has been blocked."
+        ],
+        "behavior": "mất ghi chú của người dùng, đang hiện \"Xin chào, mình là Cú Nốt!\"",
+        "shot": "Ec-json-hong-1280-sang.png"
+      },
+      {
+        "kind": "no-settings",
+        "before": {
+          "chars": 13409,
+          "notes": 10
+        },
+        "rendered": false,
+        "after": {
+          "parses": true,
+          "notes": 10,
+          "keptMine": true,
+          "name": null,
+          "onboarded": null,
+          "keys": [
+            "hat-ghi-chu-proto-v1"
+          ],
+          "h1": null,
+          "bodyText": ""
+        },
+        "errors": [
+          "Executing inline script violates the following Content Security Policy directive 'default-src 'self''. Either the 'unsafe-inline' keyword, a hash ('sha256-QwCkZhmFCc1VrNnIRbC6JL3L178vmhYMcFrW0CFyG6g='), or a nonce ('nonce-...') is required to enable inline execution. Note also that 'script-src' was not explicitly set, so 'default-src' is used as a fallback. The action has been blocked.",
+          "Cannot read properties of undefined (reading 'theme')",
+          "Cannot read properties of undefined (reading 'calendars')"
+        ],
+        "behavior": "trắng màn (không có tiêu đề nào)",
+        "shot": "Ec-thieu-settings-1280-sang.png"
+      }
+    ],
+    "at": "2026-10-19T08:02:47.297Z"
+  },
+  "electron.d1.closeWindow": {
+    "platform": "darwin",
+    "noteId": "n-drf8a5",
+    "pendingBefore": {
+      "noteId": "n-drf8a5",
+      "title": "Ghi âm 15:02 19/10",
+      "mime": "audio/webm;codecs=opus",
+      "seconds": 5,
+      "parts": 1,
+      "at": 1792396975184
+    },
+    "windowsAfterClose": [
+      {
+        "visible": false
+      }
+    ],
+    "stillRecording": true,
+    "timer": "00:13",
+    "at": "2026-10-19T08:03:03.596Z"
+  },
+  "electron.d2.quitApp": {
+    "noteId": "n-2pvjsi",
+    "pendingBefore": {
+      "noteId": "n-2pvjsi",
+      "title": "Ghi âm 15:04 19/10",
+      "mime": "audio/webm;codecs=opus",
+      "seconds": 10,
+      "parts": 2,
+      "at": 1792397097617
+    },
+    "recoveryShown": false,
+    "modalText": null,
+    "pendingMeta": null,
+    "pendingParts": [],
+    "noteExists": true,
+    "noteAudio": null,
+    "recovered": null,
+    "shot": "Ed-thoat-app-1280-sang.png",
+    "at": "2026-10-19T08:05:09.199Z"
+  },
+  "electron.d3.killApp": {
+    "noteId": "n-0yqhb0",
+    "pendingBefore": {
+      "noteId": "n-0yqhb0",
+      "title": "Ghi âm 15:05 19/10",
+      "mime": "audio/webm;codecs=opus",
+      "seconds": 10,
+      "parts": 2,
+      "at": 1792397122302
+    },
+    "recoveryShown": false,
+    "modalText": null,
+    "pendingMeta": null,
+    "pendingParts": [
+      "pending-0",
+      "pending-1"
+    ],
+    "noteExists": true,
+    "noteAudio": null,
+    "recovered": null,
+    "shot": "Ed-tat-ngang-1280-sang.png",
+    "at": "2026-10-19T08:05:37.113Z"
+  },
+  "electron.e.whisper-error": {
+    "reported": true,
+    "observedMs": 157.1,
+    "modals": [
+      "whisper.cpp báo lỗi"
+    ],
+    "toasts": [],
+    "stages": [
+      "Đang tạo lời thoại"
+    ],
+    "procBar": null,
+    "procBarButtons": [],
+    "modalText": "whisper.cpp báo lỗi Server trả về lỗi 500. {\"error\":\"failed to decode audio\"} Xem log của whisper.cpp để biết chi tiết. Mở lại Cú Nốt whisper.cpp đi kèm app chưa chạy. Thoát hẳn Cú Nốt (⌘Q) rồi mở lại. Log ở /var/folders/54/jl7scx0916d8brppfc3rb4t00000gn/T/cu-not-e2e-uNSeQO/logs/whisper-server.log. Kiểm tra địa chỉ Đang gọi tới http://127.0.0.1:17821/inference. Đổi ở Model AI nếu server chạy cổng khác. Mở Model AI Thử lại",
+    "note": {
+      "tsource": "whisper-pending",
+      "lines": 0,
+      "audio": true
+    },
+    "shot": "Ee-whisper-error-1280-sang.png",
+    "at": "2026-10-19T08:04:00.910Z"
+  },
+  "electron.e.whisper-slow": {
+    "reported": false,
+    "observedMs": 20042.7,
+    "modals": [],
+    "toasts": [],
+    "stages": [
+      "Đang tạo lời thoại"
+    ],
+    "procBar": "Đang tạo lời thoại · Ghi âm 15:04 19/10 whisper.cpp đang nghe file… · 00:19 Huỷ đang tạo lời thoại",
+    "procBarButtons": [
+      "Huỷ đang tạo lời thoại"
+    ],
+    "modalText": null,
+    "note": {
+      "tsource": "whisper-pending",
+      "lines": 0,
+      "audio": true
+    },
+    "shot": "Ee-whisper-slow-1280-sang.png",
+    "at": "2026-10-19T08:04:27.869Z"
+  }
+}
