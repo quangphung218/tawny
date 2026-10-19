@@ -2,7 +2,7 @@ import { rmSync } from 'node:fs';
 import { _electron as electron, expect, test, type ElectronApplication, type Page } from '@playwright/test';
 import { launchApp, ROOT, STORE_KEY } from '../electron/launch';
 import { FAKE_MEDIA_ARGS, PENDING_KEY, recordFor, recordFromHome } from '../recording/helpers';
-import { median, seedNotes } from './helpers';
+import { median, note, seedNotes } from './helpers';
 
 /* P28 · cổng nghiệm thu cho các lỗi P0 và U11 trong docs/reports/p28/tong-hop.md. Mỗi ca khẳng định hành vi ĐÚNG mong muốn;
    lỗi chưa sửa thì ca đỏ, nên đánh dấu test.fail() (như it.fails trong tests/KNOWN_ISSUES.md). Sửa xong mã nào thì bỏ test.fail
@@ -184,5 +184,7 @@ test('@p28-gate U11 gõ "họp" vào ô tìm với 200 ghi chú: khung hình l�
     const frames: number[] = await page.evaluate(() => { const w = window as any; w.__on = false; return w.__frames.slice(1); });
     maxFrames.push(Math.max(0, ...frames));
   }
+  // In số đo ra output: ca test.fail đỏ đúng chỗ thì Playwright không in thông báo của expect
+  note(`U11 khung hình lớn nhất mỗi lần đo: ${maxFrames.map(Math.round).join(', ')} ms; trung vị ${Math.round(median(maxFrames))} ms`);
   expect(median(maxFrames), `khung hình lớn nhất mỗi lần đo: ${maxFrames.map(Math.round).join(', ')} ms`).toBeLessThanOrEqual(50);
 });
