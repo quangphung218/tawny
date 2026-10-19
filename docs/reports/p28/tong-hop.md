@@ -14,9 +14,9 @@ Gộp 4 báo cáo review ([du-lieu.md](du-lieu.md), [ghi-am.md](ghi-am.md), [gia
 
 ## Tóm tắt
 
-1. **Chưa sẵn sàng 0.1.** Có 46 mã lỗi: 5 P0, 13 P1, 28 P2. Đã xác minh 33 mã (ảnh hay số đo khi chạy Electron và bản web, test đơn vị, hoặc đọc file). 13 mã chưa xác minh: 9 cần micro, quyền macOS, buổi họp dài hay bản DMG nên chuyển sang [checklist tay](#checklist-tay-trên-máy-anh); 4 chưa dựng được trong e2e (R5, D6, D7, R8).
+1. **Chưa sẵn sàng 0.1.** Có 47 mã lỗi: 5 P0, 14 P1, 28 P2. Đã xác minh 34 mã (ảnh hay số đo khi chạy Electron và bản web, test đơn vị, hoặc đọc file). 13 mã chưa xác minh: 9 cần micro, quyền macOS, buổi họp dài hay bản DMG nên chuyển sang [checklist tay](#checklist-tay-trên-máy-anh); 4 chưa dựng được trong e2e (R5, D6, D7, R8).
 2. Ba P0 làm mất dữ liệu ghi chú: JSON hỏng hay thiếu `templates` thì app lặng lẽ ghi đè bằng dữ liệu mẫu (D1); thiếu `settings` thì app trắng màn mãi (D2); bộ nhớ đầy sau khoảng 107 cuộc họp 60 phút thì mọi thay đổi chỉ còn trong RAM (D3). D1 và D2 đã thấy tận mắt trong Electron.
-3. Hai P0 làm mất bản ghi: thoát app khi đang ghi (⌘Q, Vẫn đóng) mất cả bản ghi 5/12 lần chạy, app tắt ngang thì không hiện hộp khôi phục (R13, phát hiện khi kiểm chứng); ổ đầy lúc bấm Dừng ghi (R5).
+3. Hai P0 làm mất bản ghi: app tắt ngang khi đang ghi thì không hiện hộp khôi phục, ở mọi lần chạy (R13, phát hiện khi kiểm chứng); ổ đầy lúc bấm Dừng ghi (R5). Thoát app khi đang ghi (⌘Q, Vẫn đóng) mất cả bản ghi 5/9 lần khi máy tải nặng, 0/9 lần khi chạy riêng (R14, P1).
 4. Buổi họp dài là rủi ro lớn nhất cần đo thật: WAV vượt 100 MiB từ phút ~55 (có thể bị whisper từ chối), buổi 180 phút ước lượng đỉnh RAM ~2,6 GB (R1, R2). Lưu mỗi phím tốn 8,6 ms khi bộ nhớ gần đầy (100 ghi chú dài, 4,86 triệu ký tự), sát ngưỡng 8 ms (D4); 200 ghi chú dài vượt trần localStorage nên không đo ở cỡ đó. Gõ tìm khi có 200 ghi chú có khung hình lớn nhất 133 ms (trung vị 3 lần đo, 1 worker; lần chạy trước 67 ms), vượt ngưỡng 50 ms ở mọi lần đo, U11 là P1.
 5. Khởi động đạt: 565 ms từ lúc mở tới màn chính (ngưỡng 2 giây). `dist:mac` chưa chạy được trong sandbox vì thiếu whisper.cpp, nên K1 và K7 chưa xác minh.
 6. Đợt 1 (P0 và hiệu năng) khoảng 19 hạng mục nhỏ, không cần migration. Ký và notarize chỉ chặn nếu anh phát rộng (K3).
@@ -25,7 +25,7 @@ Gộp 4 báo cáo review ([du-lieu.md](du-lieu.md), [ghi-am.md](ghi-am.md), [gia
 
 Mức: **P0** mất dữ liệu, không ghi được, không ra lời thoại hoặc tóm tắt (chặn 0.1). **P1** hỏng có đường vòng, hoặc hiệu năng vượt ngưỡng. **P2** giao diện, chữ, trau chuốt. Công sức: **S** ≤ 30 phút, **M** ≤ 2 giờ, **L** lớn hơn. Ngưỡng tạm: RSS renderer phút 60 ≤ 1 GB, mở app ≤ 2 giây, `save()` ≤ 8 ms mỗi phím khi có 200 ghi chú.
 
-Mã gốc: D ở `du-lieu.md`, R ở `ghi-am.md`, U ở `giao-dien.md`, K ở `dong-goi.md`; R13, U16, U19 thêm khi kiểm chứng. Cột "Đã xác minh": **Có** kèm ảnh trong [evidence/](evidence/) hoặc số đo trong [evidence/metrics.json](evidence/metrics.json); **Không** kèm lý do. Ảnh `E*` chụp trong Electron, ảnh `U*` chụp bản build web bằng Chromium. Ảnh `S*` là các trạng thái đạt (khung xanh), kết luận ở [giao-dien.md](giao-dien.md#kết-luận-theo-trạng-thái).
+Mã gốc: D ở `du-lieu.md`, R ở `ghi-am.md`, U ở `giao-dien.md`, K ở `dong-goi.md`; R13, R14, U16, U19 thêm khi kiểm chứng. Cột "Đã xác minh": **Có** kèm ảnh trong [evidence/](evidence/) hoặc số đo trong [evidence/metrics.json](evidence/metrics.json); **Không** kèm lý do. Ảnh `E*` chụp trong Electron, ảnh `U*` chụp bản build web bằng Chromium. Ảnh `S*` là các trạng thái đạt (khung xanh), kết luận ở [giao-dien.md](giao-dien.md#kết-luận-theo-trạng-thái).
 
 ### P0
 
@@ -35,7 +35,7 @@ Mã gốc: D ở `du-lieu.md`, R ở `ghi-am.md`, U ở `giao-dien.md`, K ở `d
 | D2 | Thiếu `settings`: `migrate()` ném `TypeError` lúc import, app trắng màn ở mọi lần mở. | `p28-probe-data.test.ts` › `thiếu settings: load() ném lỗi` | **Có.** Electron: trắng màn, lỗi `Cannot read properties of undefined (reading 'theme')`; dữ liệu vẫn còn trong khoá. [Ec-thieu-settings](evidence/Ec-thieu-settings-1280-sang.png) | Bổ khuyết `settings` bằng `DEFAULT_SETTINGS` trước `migrate()`; bọc `migrate()` trong `try`, lỗi thì xử lý như D1. | S | Thấp |
 | D3 | Bộ nhớ đầy: `save()` báo toast một lần rồi im, mọi thay đổi sau đó mất khi đóng app. Gộp: meta bản ghi dở `cu-not-pending-rec` cũng nằm ở localStorage và nuốt lỗi (phần localStorage của R7); `chunkCache` phình theo model (mục 7 của R12) làm đầy nhanh hơn. | `p28-probe-data.test.ts` › `bộ nhớ đầy`; chạm trần sau ~107 cuộc họp 60 phút | **Có** (test đơn vị): 200 ghi chú có lời thoại 60 phút là 9,7 triệu ký tự, quá trần 5,24 triệu. Không dựng trong Electron: e2e chỉ nhân ghi chú mẫu ngắn (500 ghi chú = 0,52 triệu ký tự). | Cho 0.1: dải cảnh báo cố định ở đầu màn tới khi lưu được, kèm nút Xuất Markdown; `load()` và meta bản ghi dở lỗi ghi cũng hiện dải này; hiện dung lượng đã dùng ở Cài đặt › Dữ liệu. Sau 0.1: chuyển lời thoại sang IndexedDB. | M (0.1), L (sau) | 0.1: thấp. Sau 0.1: cao, cần migration v7 và nâng phiên bản DB `cu-not-audio`. |
 | R5 | Ổ đầy lúc Dừng ghi: mẩu lưu tạm bị xoá **trước** khi lưu file cuối; lưu lỗi thì tải file về cũng lỗi, bản ghi mất hẳn. Lưu mẩu tạm lỗi trong lúc ghi bị nuốt. Nâng từ P1 vì mất hẳn bản ghi. | `src/recording/capture.ts:173-177,263,270-271` | **Không.** E2e không giả được ổ đầy lúc `AudioDB.put`. Ca ⌘Q của R13 (mẩu tạm đã bị xoá mà ghi chú không có file) khớp với thứ tự xoá trước, lưu sau này. | Chỉ xoá mẩu tạm sau khi `AudioDB.put` thành công; lưu mẩu tạm lỗi 2 lần liền thì toast cảnh báo. | M | Thấp |
-| R13 | Đang ghi mà app thoát hay bị tắt ngang: mất bản ghi. ⌘Q, chọn Vẫn đóng: 5/12 lần chạy, mở lại không có hộp khôi phục, các mẩu `pending-*` đã bị xoá, ghi chú không có file; 7/12 lần còn lại khôi phục đủ 10 giây. Tắt ngang (SIGKILL): các mẩu còn trong IndexedDB nhưng meta `cu-not-pending-rec` ở localStorage không còn, nên app không hỏi khôi phục. Mới, P0 vì mất bản ghi. | `tests/e2e/review/p28-electron.spec.ts` › `(d2)`, `(d3)` | **Có.** [Ed-thoat-app](evidence/Ed-thoat-app-1280-sang.png), [Ed-tat-ngang](evidence/Ed-tat-ngang-1280-sang.png); `electron.d2.quitApp`, `electron.d3.killApp` | Khi thoát lúc đang ghi, chờ lưu xong file cuối rồi mới cho đóng (gộp với R5). Lưu meta cùng mẩu trong IndexedDB; lúc mở app, có `pending-*` mà không có meta thì vẫn hỏi khôi phục. | M | Trung bình: đụng luồng thoát của `electron/main.ts`, phải giữ hộp "Cú Nốt đang ghi âm". |
+| R13 | Đang ghi mà app bị tắt ngang (SIGKILL): các mẩu còn trong IndexedDB nhưng meta `cu-not-pending-rec` ở localStorage không còn, nên mở lại app không hỏi khôi phục, mất bản ghi. Mới, P0 vì mất bản ghi. | `tests/e2e/review/p28-electron.spec.ts` › `(d3)`; `p28-gate.spec.ts` › `R13` | **Có**, mọi lần chạy. [Ed-tat-ngang](evidence/Ed-tat-ngang-1280-sang.png); `electron.d3.killApp` | Lưu meta cùng mẩu trong IndexedDB; lúc mở app, có `pending-*` mà không có meta thì vẫn hỏi khôi phục. | M | Thấp |
 
 ### P1
 
@@ -45,6 +45,7 @@ Mã gốc: D ở `du-lieu.md`, R ở `ghi-am.md`, U ở `giao-dien.md`, K ở `d
 | R1 + R2 | Gộp: sau khi dừng, cả buổi được giải mã một lần và gửi whisper **một request**. Ước lượng đỉnh RAM: 60 phút ~518 MB (1 kênh) đến ~864 MB (2 kênh, Tách người nói); 180 phút ~1,6 đến 2,6 GB. WAV vượt 100 MiB từ phút ~54,6; nếu `whisper-server` có trần payload 100 MB thì buổi dài hơn bị lỗi 413. Lên P0 nếu đo thật thấy sập hoặc 413. | `p28-probe-recording.test.ts` › `R1 + R2 … ước lượng (công thức) đỉnh RAM`, `… WAV vượt 100 MiB`; `src/transcript/whisper.ts:28-63,158-166` | **Không.** Cần buổi ghi 60 phút thật và đo RSS: checklist ca 4. Ước lượng ở test đơn vị vẫn đúng. | Chia WAV thành đoạn 10 phút (~19 MB) từ bản đã giải mã, gửi tuần tự, cộng lệch mốc thời gian; bỏ bản chép Blob của WAV. Sau 0.1: thu PCM 16 kHz lúc ghi để khỏi giải mã. | L | Câu bị cắt ở ranh giới đoạn; Tách người nói cần ghép lại kênh máy. |
 | R3 | Request whisper không có hạn chờ: server treo thì "Đang tạo lời thoại" chạy mãi. `whisper-server` chỉ tự khởi động lại một lần cho cả phiên app. | `p28-probe-recording.test.ts` › `R3 whisper`; `src/ai/http.ts:81`, `electron/whisper.ts:61,76` | **Có.** Electron với whisper-server giả không trả lời: sau 20 giây vẫn "Đang tạo lời thoại", không hạn chờ; thanh xử lý có nút Huỷ (đường vòng). [Ee-whisper-slow](evidence/Ee-whisper-slow-1280-sang.png). Server trả lỗi 500 thì hộp "whisper.cpp báo lỗi" hiện sau 0,2 giây: [Ee-whisper-error](evidence/Ee-whisper-error-1280-sang.png). | Hạn chờ theo thời lượng (2 × thời lượng + 5 phút); về 0 bộ đếm khởi động lại sau 10 phút chạy ổn. | M | Máy chậm cần hạn đủ rộng. |
 | R4 | Tóm tắt không có hạn chờ token: Ollama treo thì "Đang tóm tắt" chạy mãi; Ollama tắt giữa stream thì lỗi không có `kind`. | `p28-probe-recording.test.ts` › `R4 tóm tắt`; `src/ai/llm.ts:43-62` | **Có** (test đơn vị `R4 tóm tắt`). Không chạy với Ollama thật: sandbox chặn. | Hạn chờ giữa hai token 120 giây (lần đầu dài hơn); gắn `kind: 'net'` cho lỗi đọc stream. | M | Model lớn trên máy yếu nạp chậm hơn hạn. |
+| R14 | Đang ghi mà thoát app (⌘Q, chọn Vẫn đóng): có lần mở lại không có hộp khôi phục, các mẩu `pending-*` đã bị xoá, ghi chú không có file. Chỉ tái hiện khi máy tải nặng: 5/9 lần với 4 worker song song, 0/9 lần khi chạy cổng 1 worker. Tách khỏi R13 và hạ xuống P1 vì không tái hiện khi chạy riêng; lên P0 nếu gặp trên máy thật. | `p28-electron.spec.ts` › `(d2)`; `p28-gate.spec.ts` › `R14`; `capture.ts:173-177`, `electron/main.ts:279-291` | **Có** (khi tải nặng). [Ed-thoat-app](evidence/Ed-thoat-app-1280-sang.png); `electron.d2.quitApp`. Máy thật đang họp: checklist ca 7. | Khi thoát lúc đang ghi, chờ lưu xong file cuối rồi mới cho đóng (gộp với R5). | M | Trung bình: đụng luồng thoát của `electron/main.ts`, phải giữ hộp "Cú Nốt đang ghi âm". |
 | R6 | Micro bị ngắt: lưu file, hiện hộp "Micro vừa bị ngắt", không tự tạo lời thoại và tóm tắt (KNOWN_ISSUES mục 2). Đường vòng: bấm Tạo lời thoại. | `capture.ts:204-207,246` | **Không.** Cần rút micro thật: checklist ca 1. | Bấm "Đã hiểu" thì chạy `autoProcess` (chờ anh chốt, xem [Anh cần quyết](#anh-cần-quyết)). | S | Phải sửa test GA-20. |
 | U1 | Thiết lập lần đầu không nhắc model AI; người mới ghi xong mới gặp hộp "Chưa chọn model tóm tắt". | `src/screens/first-run.ts:129`, `src/ai/summary.ts:26` | **Có.** [U1a](evidence/U1a-1280-sang.png) bước 2 không nhắc model; [U1b](evidence/U1b-1280-sang.png) ghi 6 giây xong mới gặp hộp. | Bước 2 của thẻ Bắt đầu kiểm model rỗng, hiện nút **Mở Model AI** từ đầu; thay hộp bằng dải báo tại chỗ. | M | Thấp |
 | U2 | Màn Model AI lộ thuật ngữ (`ollama serve`, tham số `-m`, "server"); hướng dẫn cài Ollama chỉ hiện sau khi Kết nối lỗi; gợi ý ghi "bấm Thử lại" nhưng không có nút Thử lại: nút tên "Kết nối", sau lần kết nối đầu thành "Kết nối lại". | `src/ai/providers.ts:28,65`, `src/screens/ai.ts:65` | **Có.** [U2a](evidence/U2a-1280-sang.png); [U2b](evidence/U2b-1280-sang.png): lỗi hiện lệnh `OLLAMA_ORIGINS="*" ollama serve`; [U2c](evidence/U2c-1280-sang.png) tham số `-m`. | Chọn Ollama là hiện sẵn 3 bước cài kèm nút sao chép lệnh; đưa địa chỉ máy chủ và khối whisper.cpp vào **Nâng cao**; gợi ý đổi thành "bấm Kết nối lại". | L | Thấp; đổi ảnh parity màn `ai`. |
@@ -61,7 +62,7 @@ Mã gốc: D ở `du-lieu.md`, R ở `ghi-am.md`, U ở `giao-dien.md`, K ở `d
 | D5 | `DEFAULT_SETTINGS` còn dữ liệu prototype (tên `Tuấn Anh`, Google Calendar, Slack, Email bật), Slack và Email hiện như đã kết nối. Gộp phần tên của U10: bỏ trống tên thì app lưu chữ "bạn". | `p28-probe-data.test.ts` › `DEFAULT_SETTINGS`; `src/events/click.ts:165` | **Có.** Test đơn vị `DEFAULT_SETTINGS`; [U10b](evidence/U10b-1280-sang.png) tên bỏ trống lưu thành "bạn". | Tên rỗng (chỉ câu chào dùng "bạn"), tắt mọi `calendars` và `integrations`; migration v6 → v7 tắt Slack, Email. | M | Thấp; kiểm parity màn chào. |
 | D6 | localStorage và IndexedDB lệch nhau khi `save()` lỗi: ghi chú trỏ tới file đã xoá, hoặc file mồ côi; không dọn file mồ côi. | `src/recording/files.ts:16`, `src/events/click.ts:222` | **Không.** Cần `save()` lỗi đúng lúc xoá file; chưa có ca e2e. | `save()` trước, xoá IndexedDB sau; lúc mở app dọn khoá không thuộc ghi chú nào (bỏ qua `pending*`). | M | Dọn nhầm là xoá file thật. |
 | D7 | File ghi âm không tự xoá khi app chạy nhiều ngày; "Xoá mọi file ghi âm" xoá cả mẩu `pending-*` của buổi đang ghi. | `src/recording/files.ts:28`, `src/events/click.ts:132` | **Không.** Cần app chạy nhiều ngày; chưa có ca e2e. | Chạy `purgeOldAudio()` mỗi ngày; bỏ qua `pending-*` hoặc tắt nút khi đang ghi. | M | Thấp |
-| R7 | ⌘Q khi đang ghi, chọn Vẫn đóng: mất tới ~5 giây cuối; sau khôi phục không tự tạo lời thoại. Phần meta ở localStorage gộp vào D3. | `capture.ts:170-178,187`, `electron/main.ts:279-291` | **Có**, nặng hơn dự đoán: có lần mất cả bản ghi, tách thành R13 (P0). R7 còn lại phần không tự tạo lời thoại sau khôi phục. | Sau khôi phục chạy `autoProcess`. | S | Thấp |
+| R7 | ⌘Q khi đang ghi, chọn Vẫn đóng: mất tới ~5 giây cuối; sau khôi phục không tự tạo lời thoại. Phần meta ở localStorage gộp vào D3. | `capture.ts:170-178,187`, `electron/main.ts:279-291` | **Có**, nặng hơn dự đoán: có lần mất cả bản ghi, tách thành R14 (P1). R7 còn lại phần không tự tạo lời thoại sau khôi phục. | Sau khôi phục chạy `autoProcess`. | S | Thấp |
 | R8 | ⌘Q khi đang tạo lời thoại hay tóm tắt: không hỏi, việc bị bỏ, không tự chạy lại. | `capture.ts:187`, `src/processing/index.ts:20-24` | **Không.** Chưa có ca e2e thoát app khi đang xử lý. | Chặn thoát khi đang xử lý, hoặc mở app thì hỏi chạy tiếp ghi chú `whisper-pending`. | M | Thấp |
 | R9 | Cắm tai nghe mới khi đang ghi: vẫn ghi micro cũ, không báo. | `src/recording/devices.ts`, `src/detect/index.ts:40` | **Không.** Cần cắm micro thật: checklist ca 1. | Toast "Đang ghi bằng <micro>" khi danh sách micro đổi. | S | Thấp |
 | R10 | Máy ngủ khi đang ghi: lưu file có thể chỉ xong sau khi máy thức. | `capture.ts:199-203`, `electron/main.ts:340-342` | **Không.** Cần cho máy ngủ thật: checklist ca 5. | Ở `suspend` lưu ngay mẩu tạm còn lại. | S | Thời gian trước khi ngủ rất ngắn. |
@@ -99,7 +100,7 @@ Mã gốc: D ở `du-lieu.md`, R ở `ghi-am.md`, U ở `giao-dien.md`, K ở `d
 | Render 500 ghi chú: mở danh sách Ghi chú (500 dòng) | Như trên | ≤ 100 ms | 69 ms (56–89); lần đo trước 104 ms | ĐẠT (sát ngưỡng, dao động giữa các lần chạy) |
 | Gõ phím ô ghi chú tay | Electron, 500 ghi chú ngắn, 50 ký tự, trung vị mỗi phím | ≤ 8 ms | 2,1 ms (lớn nhất 17 ms); gõ bằng bàn phím Playwright 1,7 ms | ĐẠT |
 | `save()` ghi chú có lời thoại 60 phút, cỡ lưu được | jsdom, trung vị 20 lần; 200 ghi chú (9,7 triệu ký tự) vượt trần localStorage nên đo 100 ghi chú (4,86 triệu ký tự) | ≤ 8 ms | 8,6 ms (50 ghi chú: 4,2 ms) | KHÔNG ĐẠT (sát ngưỡng, chỉ khi bộ nhớ gần đầy) |
-| Gõ tìm khi có 200 ghi chú | Chromium, bản web, khung hình lớn nhất lúc gõ "họp", trung vị 3 lần, 1 worker (`p28-gate.spec.ts`) | ≤ 50 ms | 133 ms (133, 133, 133); lần chạy cổng trước 67 ms | KHÔNG ĐẠT |
+| Gõ tìm khi có 200 ghi chú | Chromium, bản web, khung hình lớn nhất lúc gõ "họp", trung vị 3 lần, 1 worker (`p28-gate.spec.ts`) | ≤ 50 ms | 133 ms (133, 133, 133 rồi 133, 133, 117 qua 2 lần chạy cổng); một lần chạy cổng trước đó 67 ms | KHÔNG ĐẠT |
 | RSS renderer ở phút 60 | Buổi ghi 60 phút thật | ≤ 1 GB | Chưa đo | Checklist ca 4 |
 
 ## Kết quả kiểm chứng
@@ -110,7 +111,7 @@ Mã gốc: D ở `du-lieu.md`, R ở `ghi-am.md`, U ở `giao-dien.md`, K ở `d
 | `npm test` | 886/888 xanh; đỏ 2 ca môi trường đã biết của sandbox: `whisper-port.test.ts` (listen EPERM trên 127.0.0.1) và `diarize.test.ts` (chạy binary thật) |
 | `npx vitest run tests/unit/p28-probe-data.test.ts tests/unit/p28-probe-recording.test.ts` | 17/17 xanh |
 | `npm run test:e2e:review -- tests/e2e/review/p28-shots.spec.ts tests/e2e/review/p28-electron.spec.ts` | 54/54 xanh |
-| `npm run test:e2e:review -- tests/e2e/review/p28-gate.spec.ts` | 5/6 đỏ đúng chỗ (`test.fail()`): D1 mất ghi chú, D1 thiếu `templates` và D2 không tới màn chính, R13 tắt ngang không có hộp khôi phục, U11 133 ms. Ca R13 ⌘Q xanh thật (3/3 lần còn bản ghi), nên cổng đỏ "Expected to fail, but passed"; lỗi này lúc có lúc không, nên ca đã tăng lên 6 lần thoát app |
+| `npm run test:e2e:review -- tests/e2e/review/p28-gate.spec.ts` 5 ca đỏ đúng chỗ (`test.fail()`): D1 mất ghi chú, D1 thiếu `templates` và D2 không tới màn chính, R13 tắt ngang không có hộp khôi phục, U11 133 ms (133, 133, 117). Ca thoát app (⌘Q) xanh thật ở 2 lần chạy (3/3 và 6/6 lần còn bản ghi), nên tách thành R14, hạ P1 và bỏ `test.fail()`: ca này giờ chặn hồi quy |
 | `npm run test:e2e -- tests/e2e/electron/smoke.spec.ts` | 2/2 xanh, app mở được qua `app://cu-not` |
 | `npm run dist:mac` | Đỏ ở bước đầu, lỗi bên dưới |
 | `node scripts/check-packaged-launch.mjs` | Đỏ: chưa có `release/mac-arm64/CuNot.app` vì `dist:mac` chưa chạy xong |
@@ -124,13 +125,13 @@ Lỗi nguyên văn của `npm run dist:mac` (worktree không có whisper.cpp; l�
   - model VAD ggml-silero-v5.1.2.bin (không có ở resources/whisper/vad/ggml-silero-v5.1.2.bin hay resources/whisper-dev/vad/ggml-silero-v5.1.2.bin)
 ```
 
-Thoát app khi đang ghi cho kết quả khác nhau giữa các lần chạy, tổng 12 lần (9 lần ca d2 của `p28-electron.spec.ts`, 3 lần trong một lần chạy cổng): 7 lần có hộp khôi phục, 5 lần mất bản ghi. R13 vẫn là P0: lỗi tái hiện ở gần nửa số lần chạy, và ca tắt ngang mất bản ghi ở mọi lần chạy. Ảnh và `metrics.json` giữ lần chạy cuối (mất bản ghi).
+Thoát app khi đang ghi (R14) cho kết quả khác nhau theo tải của máy. Ca d2 của `p28-electron.spec.ts`, chạy cùng 3 worker khác: 5/9 lần mất bản ghi. Cổng chạy 1 worker: 0/9 lần mất (2 lần chạy, 3 và 6 lần thoát app). Ảnh và `metrics.json` giữ lần chạy d2 cuối (mất bản ghi). Tắt ngang (R13) mất bản ghi ở mọi lần chạy.
 
 ## Kế hoạch sửa
 
 Mỗi hạng mục ≤ 30 phút, làm theo thứ tự. Test probe `tests/unit/p28-probe-data.test.ts` và `tests/unit/p28-probe-recording.test.ts` đang khẳng định hành vi lỗi: sửa lỗi nào thì đổi ca probe tương ứng thành ca kiểm hành vi đúng. Cuối mỗi đợt chạy `npm run typecheck` và `npm test`.
 
-Cổng nghiệm thu: `tests/e2e/review/p28-gate.spec.ts` có một ca cho mỗi lỗi D1, D2, R13, U11, viết theo hành vi đúng và đánh dấu `test.fail()`. Sửa xong mã nào thì bỏ `test.fail()` của ca đó (dòng `// P28: bỏ test.fail khi sửa <mã>`), rồi chạy cổng: ca đó phải xanh.
+Cổng nghiệm thu: `tests/e2e/review/p28-gate.spec.ts` có một ca cho mỗi lỗi D1, D2, R13, U11, viết theo hành vi đúng và đánh dấu `test.fail()`, cùng một ca R14 không có `test.fail()` (chạy riêng thì không tái hiện, đỏ là R14 vừa tái hiện). Sửa xong mã nào thì bỏ `test.fail()` của ca đó (dòng `// P28: bỏ test.fail khi sửa <mã>`), rồi chạy cổng: ca đó phải xanh.
 
 ### Đợt 1: P0 và hiệu năng vượt ngưỡng
 
@@ -152,7 +153,7 @@ Cổng nghiệm thu: `tests/e2e/review/p28-gate.spec.ts` có một ca cho mỗi 
 | 14 | Ghép `whisperLines` ở ranh giới đoạn | R1, R2 |
 | 15 | Cắt kênh máy theo đoạn cho Tách người nói | R1, R2 |
 | 16 | Bỏ bản chép Blob của WAV | R1 |
-| 17 | Thoát app khi đang ghi: chờ lưu xong file cuối rồi mới đóng | R13 |
+| 17 | Thoát app khi đang ghi: chờ lưu xong file cuối rồi mới đóng (cùng luồng lưu với R5 nên làm chung đợt) | R14 |
 | 18 | Lưu meta bản ghi dở thành khoá `pending-meta` trong store sẵn có của `cu-not-audio`, cùng các mẩu | R13 |
 | 19 | Mở app thấy `pending-*` mà không có meta thì vẫn hỏi khôi phục | R13 |
 
@@ -242,6 +243,7 @@ D6, D7, R7 (chạy `autoProcess` sau khôi phục), R8, R9, R10, R11, R12, K3 (b
 | 6 | Giới hạn 180 phút: giữ (cần xong R1, R2 ở Đợt 1) hay tạm hạ cho 0.1? Hạ xuống 90 phút giảm đỉnh RAM nhưng vẫn qua mốc 100 MiB ở phút ~55. | Giữ 180, làm chia đoạn |
 | 7 | Số phiên bản phát hành (K4)? | `0.1.0` |
 | 8 | Duyệt danh sách 19 modal chuyển sang menu sổ, tại chỗ, toast Hoàn tác (bảng trong `giao-dien.md`)? | Duyệt |
+| 9 | R14 (⌘Q khi đang ghi mất bản ghi) chỉ tái hiện khi máy tải nặng nên đang để P1. Nâng lại P0 nếu ca 7 của checklist gặp lỗi? | Nâng P0 nếu gặp; vẫn sửa ở Đợt 1 |
 
 ## Checklist tay trên máy anh
 
@@ -266,3 +268,7 @@ Các ca agent không chạy được trong sandbox. Cách dựng buổi thử, �
 6. **Mở DMG trên Mac khác**, chỉ khi gửi người quen (K3)
    1. Gửi DMG qua AirDrop, mở: ghi lại thông báo của macOS.
    2. Vào Cài đặt hệ thống › Quyền riêng tư và bảo mật, bấm **Vẫn mở**: app mở được không.
+7. **Thoát app khi đang ghi lúc máy bận** (R14)
+   1. Mở Zoom hoặc Meet đang chia sẻ màn hình, bấm **Ghi âm ngay**, ghi 15 giây.
+   2. Bấm ⌘Q, chọn **Vẫn đóng**, mở lại app: ghi lại có hộp "Khôi phục bản ghi dang dở?" không.
+   3. Lặp 5 lần.
