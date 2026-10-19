@@ -45,9 +45,9 @@ export function median(xs: number[]) {
 }
 export const round = (x: number | null | undefined) => (x == null || !Number.isFinite(x) ? null : Math.round(x * 10) / 10);
 
-export type Target = { el: Locator; text: string; below?: boolean };
+export type Target = { el: Locator; text: string; below?: boolean; color?: string };
 
-/** Khoanh đỏ từng phần tử (bỏ qua và ghi chú phần tử không thấy) rồi chụp khung nhìn vào EVIDENCE/<file> */
+/** Khoanh từng phần tử (đỏ, hoặc `color` cho ca đạt; bỏ qua và ghi chú phần tử không thấy) rồi chụp khung nhìn vào EVIDENCE/<file> */
 export async function markShot(page: Page, file: string, targets: Target[]) {
   const marks: Mark[] = [];
   for (const t of targets) {
@@ -55,7 +55,7 @@ export async function markShot(page: Page, file: string, targets: Target[]) {
     const seen = await el.waitFor({ state: 'visible', timeout: 8000 }).then(() => true, () => false);
     if (!seen) { note(`${file}: không thấy phần tử cho "${t.text}", ảnh không có khung này`); continue; }
     await el.scrollIntoViewIfNeeded().catch(() => {});
-    marks.push(await around(el, RED, t.text, 4, t.below));
+    marks.push(await around(el, t.color ?? RED, t.text, 4, t.below));
   }
   if (!marks.length && targets.length) await mark(page, [{ x: 8, y: 8, w: 24, h: 24, color: RED, text: `${targets[0].text} (không thấy phần tử)`, below: true }]);
   else await mark(page, marks);
