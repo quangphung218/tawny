@@ -14,7 +14,7 @@ Gộp 4 báo cáo review ([du-lieu.md](du-lieu.md), [ghi-am.md](ghi-am.md), [gia
 
 ## Tóm tắt
 
-1. **Chưa sẵn sàng 0.1.** Có 44 mã lỗi: 5 P0, 12 P1, 27 P2. Đã xác minh 31 mã (ảnh hay số đo khi chạy Electron và bản web, test đơn vị, hoặc đọc file). 13 mã chưa xác minh: 9 cần micro, quyền macOS, buổi họp dài hay bản DMG nên chuyển sang [checklist tay](#checklist-tay-trên-máy-anh); 4 chưa dựng được trong e2e (R5, D6, D7, R8).
+1. **Chưa sẵn sàng 0.1.** Có 46 mã lỗi: 5 P0, 13 P1, 28 P2. Đã xác minh 31 mã (ảnh hay số đo khi chạy Electron và bản web, test đơn vị, hoặc đọc file). 15 mã chưa xác minh: 9 cần micro, quyền macOS, buổi họp dài hay bản DMG nên chuyển sang [checklist tay](#checklist-tay-trên-máy-anh); 4 chưa dựng được trong e2e (R5, D6, D7, R8); 2 có ca chụp ảnh mà chưa chạy (U17, U18).
 2. Ba P0 làm mất dữ liệu ghi chú: JSON hỏng hay thiếu `templates` thì app lặng lẽ ghi đè bằng dữ liệu mẫu (D1); thiếu `settings` thì app trắng màn mãi (D2); bộ nhớ đầy sau khoảng 107 cuộc họp 60 phút thì mọi thay đổi chỉ còn trong RAM (D3). D1 và D2 đã thấy tận mắt trong Electron.
 3. Hai P0 làm mất bản ghi: thoát app khi đang ghi (⌘Q, Vẫn đóng) mất cả bản ghi 4/7 lần chạy, app tắt ngang thì không hiện hộp khôi phục (R13, phát hiện khi kiểm chứng); ổ đầy lúc bấm Dừng ghi (R5).
 4. Buổi họp dài là rủi ro lớn nhất cần đo thật: WAV vượt 100 MiB từ phút ~55 (có thể bị whisper từ chối), buổi 180 phút ước lượng đỉnh RAM ~2,6 GB (R1, R2). Lưu mỗi phím tốn 8,6 ms khi bộ nhớ gần đầy (100 ghi chú dài, 4,86 triệu ký tự), sát ngưỡng 8 ms (D4); 200 ghi chú dài vượt trần localStorage nên không đo ở cỡ đó. Gõ tìm khi có 200 ghi chú có khung hình 67 ms, đo lại 3 lần không chạy song song vẫn 67 ms, U11 là P1.
@@ -25,7 +25,7 @@ Gộp 4 báo cáo review ([du-lieu.md](du-lieu.md), [ghi-am.md](ghi-am.md), [gia
 
 Mức: **P0** mất dữ liệu, không ghi được, không ra lời thoại hoặc tóm tắt (chặn 0.1). **P1** hỏng có đường vòng, hoặc hiệu năng vượt ngưỡng. **P2** giao diện, chữ, trau chuốt. Công sức: **S** ≤ 30 phút, **M** ≤ 2 giờ, **L** lớn hơn. Ngưỡng tạm: RSS renderer phút 60 ≤ 1 GB, mở app ≤ 2 giây, `save()` ≤ 8 ms mỗi phím khi có 200 ghi chú.
 
-Mã gốc: D ở `du-lieu.md`, R ở `ghi-am.md`, U ở `giao-dien.md`, K ở `dong-goi.md`; R13, U16, U17 thêm khi kiểm chứng. Cột "Đã xác minh": **Có** kèm ảnh trong [evidence/](evidence/) hoặc số đo trong [evidence/metrics.json](evidence/metrics.json); **Không** kèm lý do. Ảnh `E*` chụp trong Electron, ảnh `U*` chụp bản build web bằng Chromium.
+Mã gốc: D ở `du-lieu.md`, R ở `ghi-am.md`, U ở `giao-dien.md`, K ở `dong-goi.md`; R13, U16, U19 thêm khi kiểm chứng. Cột "Đã xác minh": **Có** kèm ảnh trong [evidence/](evidence/) hoặc số đo trong [evidence/metrics.json](evidence/metrics.json); **Không** kèm lý do. Ảnh `E*` chụp trong Electron, ảnh `U*` chụp bản build web bằng Chromium.
 
 ### P0
 
@@ -51,6 +51,7 @@ Mã gốc: D ở `du-lieu.md`, R ở `ghi-am.md`, U ở `giao-dien.md`, K ở `d
 | U3 | Nguồn thu mặc định "Chỉ micro"; bấm Ghi âm từ thẻ hay popup app họp vẫn chỉ thu micro, thanh ghi không cho biết nguồn. Họp đeo tai nghe thì mất toàn bộ phía bên kia. | `src/config/defaults.ts:8` | **Có** (giao diện): [U3a](evidence/U3a-1280-sang.png), [U3b](evidence/U3b-1280-sang.png). Mất tiếng phía bên kia khi đeo tai nghe: checklist ca 3. | Thẻ và popup app họp có công tắc tại chỗ "Thu cả tiếng người khác" (nhớ lựa chọn); thanh ghi hiện nhãn "Micro" / "Micro + máy". | L | Trung bình: phụ thuộc quyền âm thanh hệ thống của macOS. |
 | K1 | Model VAD không vào `.app` (`filter` thiếu `vad/`): `dist:mac` dừng ở `whisper-bundle.mjs --check-app`; ai dùng DMG đó thì whisper chạy không `--vad`, dễ bịa lời ở đoạn im lặng. | `electron-builder.yml:17-22`, `scripts/whisper-bundle.mjs:99,182` | **Không.** `dist:mac` dừng từ bước đầu vì worktree thiếu whisper.cpp (xem [Kết quả kiểm chứng](#kết-quả-kiểm-chứng)): checklist ca 2. | Thêm `vad/*.bin` vào `filter`; unit test so `filter` với thư mục `whisper-bundle.mjs` tạo. | S | Thấp |
 | U11 | Mỗi `render()` morph lại cả khung app; gõ tìm ghi chú vẽ lại cả màn mỗi 220 ms. Khung hình lớn nhất 67 ms, vượt 50 ms. | `src/router/index.ts:33-34`, `src/events/forms.ts:68` | **Có.** Gõ "họp" khi có 200 ghi chú (Chromium, bản web). Đo lại bằng ca U11 của `p28-gate.spec.ts`, 1 worker, không chạy song song: khung lớn nhất 67, 67, 67 ms qua 3 lần đo. Lần đo đầu dưới tải 4 worker: 6/33 khung trên 50 ms, lớn nhất 66,8 ms. [U11](evidence/U11-1280-sang.png); `web.U11.notesSearch200` | Bỏ qua morph khi HTML thanh bên/thanh dưới không đổi; tìm kiếm chỉ morph danh sách. | M | Thấp |
+| U17 | Micro im lặng (tắt tiếng phần cứng, hỏng, chọn nhầm): `ensureLiveMic` chỉ đổi micro khi tìm được micro khác có tiếng, không thì ghi tiếp không báo; trong lúc ghi chỉ có vạch mức âm nằm im, 15 phút sau mới tự dừng. Họp xong mới biết file không có tiếng. | `src/recording/devices.ts:63`, `src/recording/capture.ts:194` | **Không.** Ảnh U17 của `p28-shots.spec.ts` (micro giả im lặng 6 giây) chưa chụp: sandbox chặn cổng 4173 của bản web. Micro thật bị tắt tiếng: checklist ca 1. | Sau 20 giây không có tiếng (`media.lastVoice`), thanh ghi hiện dải tại chỗ "Chưa nghe thấy tiếng nào" kèm menu sổ chọn micro; có tiếng lại thì ẩn. | M | Thấp; dùng ngưỡng tiếng của `hearTick`. |
 | K2 | Ký ad-hoc: quyền Micro, Âm thanh hệ thống, Lịch, Ghi màn hình không theo sang bản build mới. | `electron-builder.yml:44`; nguồn Apple ở `dong-goi.md` | **Không.** Cần cài DMG thật và cấp quyền: checklist ca 2. | Cho 0.1: thêm lệnh `tccutil reset … app.cunot.desktop` vào mục Xử lý sự cố của hướng dẫn. Khi phát rộng: ký Developer ID (cùng K3). | S (0.1), L (Developer ID) | Mỗi lần cài bản mới phải cấp lại quyền. |
 
 ### P2
@@ -78,7 +79,8 @@ Mã gốc: D ở `du-lieu.md`, R ở `ghi-am.md`, U ở `giao-dien.md`, K ở `d
 | U14 | Chữ sửa tại chỗ ở Bản tóm tắt không có dấu hiệu khi rê chuột. | `src/styles/screens.css:86-87` | **Có.** [U14](evidence/U14-1280-sang.png) | Nền `--hover-bg` và con trỏ chữ khi rê. | S | Thấp |
 | U15 | Ô màu file ghi âm không thư mục dùng màu cứng `#EAE5F1`, chói ở chế độ tối. | `src/screens/recordings.ts:19` | **Có.** [U15](evidence/U15-1280-toi.png) | Dùng `var(--surface-3)`. | S | Đổi ảnh parity recordings (tối). |
 | U16 | Cuộc họp trong lịch đã bắt đầu mà chưa kết thúc vẫn mang nhãn "Sắp bắt đầu", kèm "còn -20 phút". Mới. | `src/data/query.ts:27`, `src/screens/home.ts:76` | **Có.** Trang chủ lúc 14:20, họp 14:00: [U16](evidence/U16-1280-sang.png) | Thêm trạng thái "Đang diễn ra" khi bắt đầu ≤ giờ hiện tại < kết thúc; chỉ hiện "còn N phút" khi N > 0. | S | Thấp; kiểm e2e thẻ lịch. |
-| U17 | Electron chặn script đặt theme trước khi vẽ (`index.html:10-13`) vì CSP `default-src 'self'`; chế độ tối có thể nháy nền sáng lúc mở app. Mới. | Log `Executing inline script violates the following Content Security Policy directive` ở mọi lần mở | **Có** (log trong `electron.c.corruptStore`). Chưa chụp được khoảnh khắc nháy. | Chuyển script ra file tĩnh nạp bằng `<script src>`, hoặc thêm hash `sha256` vào CSP. | S | Thấp |
+| U18 | Tick một việc ở màn Việc cần làm (lọc "Đang mở"): sau 450 ms việc rời danh sách, thông báo "Đã đánh dấu xong." hiện 1,5 giây, không có Hoàn tác. | `src/events/forms.ts:41` | **Không.** Ảnh U18 của `p28-shots.spec.ts` chưa chụp: sandbox chặn cổng 4173 của bản web. | Truyền hàm hoàn tác vào `toast()` như `remove-action` (`src/events/click.ts:229`). | S | Thấp |
+| U19 | Electron chặn script đặt theme trước khi vẽ (`index.html:10-13`) vì CSP `default-src 'self'`; chế độ tối có thể nháy nền sáng lúc mở app. Mới. | Log `Executing inline script violates the following Content Security Policy directive` ở mọi lần mở | **Có** (log trong `electron.c.corruptStore`). Chưa chụp được khoảnh khắc nháy. | Chuyển script ra file tĩnh nạp bằng `<script src>`, hoặc thêm hash `sha256` vào CSP. | S | Thấp |
 | K3 | Chưa notarize, ký ad-hoc: tải từ mạng về thì Gatekeeper chặn, phải bấm **Vẫn mở**. P0 nếu phát rộng. | `electron-builder.yml:44-49` | **Không.** Cần mở DMG trên Mac khác: checklist ca 6. | 0.1: gửi kèm hướng dẫn Vẫn mở. Phát rộng: Developer ID + `notarize: true`, khoá Apple qua biến môi trường. | S (0.1), L (notarize) | Apple từ chối nếu còn binary thiếu hardened runtime (K7). |
 | K4 | `version` là `0.0.0`, DMG luôn cùng tên; app không hiện phiên bản. | `package.json:4` | **Có** (đọc file): `"version": "0.0.0"`. | Đặt `0.1.0`; hiện phiên bản ở Cài đặt › Nâng cao. | M | Thấp |
 | K5 | Không có cơ chế cập nhật. | `electron-builder.yml:36-39` | **Có** (đọc file): không có `publish` hay `electron-updater`. | 0.1: ghi cách cập nhật tay trong hướng dẫn. Sau: `zip` + `electron-updater` (cần Developer ID). | S (0.1) | Thấp |
@@ -184,6 +186,7 @@ Cổng nghiệm thu: `tests/e2e/review/p28-gate.spec.ts` có một ca cho mỗi 
 | 13 | Cùng công tắc trên popup, nhớ lựa chọn | U3 |
 | 14 | Bỏ morph thanh bên/thanh dưới khi HTML không đổi | U11 |
 | 15 | Tìm kiếm chỉ morph vùng danh sách | U11 |
+| 16 | Dải "Chưa nghe thấy tiếng nào" sau 20 giây im lặng, kèm menu sổ chọn micro | U17 |
 
 - Migration: không (lựa chọn nguồn thu lưu vào `source` sẵn có).
 - Ảnh parity: đổi màn `ai` (mục 9, 10).
@@ -211,8 +214,9 @@ Cổng nghiệm thu: `tests/e2e/review/p28-gate.spec.ts` có một ca cho mỗi 
 | 10 | Ghi chú chỉ có khung mẫu không tính là "còn dở" | U5 |
 | 11 | Rời ghi chú rỗng thì tự bỏ kèm toast Hoàn tác | U5 |
 | 12 | Trạng thái "Đang diễn ra" cho họp đã bắt đầu, bỏ "còn -N phút" | U16 |
-| 13 | Script đặt theme ra file tĩnh để CSP của Electron cho chạy | U17 |
-| 14–19 | Chuyển modal theo nhóm (mỗi nhóm một hạng mục): xoá lời thoại, xoá file ghi âm, xoá ghi chú, chèn mẫu và thử model khác, xoá key, dải lỗi/tiến trình whisper và tóm tắt | U4 |
+| 13 | Script đặt theme ra file tĩnh để CSP của Electron cho chạy | U19 |
+| 14 | Toast Hoàn tác khi tick xong một việc | U18 |
+| 15–20 | Chuyển modal theo nhóm (mỗi nhóm một hạng mục): xoá lời thoại, xoá file ghi âm, xoá ghi chú, chèn mẫu và thử model khác, xoá key, dải lỗi/tiến trình whisper và tóm tắt | U4 |
 
 - Migration: v6 → v7 ở mục 2, qua `src/data/migrate.ts` (tăng `DATA_VERSION`, thêm mục cuối `MIGRATIONS`).
 - Ảnh parity: đổi `home`, `recordings` (U10), `settings`, `ai`, `notes`, `templates` (U7), `recordings` tối (U15), màn chào (D5). Cập nhật ảnh gốc một lần cuối đợt, ảnh trước/sau khoanh chỗ đổi.
