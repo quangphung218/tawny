@@ -14,10 +14,10 @@ Gộp 4 báo cáo review ([du-lieu.md](du-lieu.md), [ghi-am.md](ghi-am.md), [gia
 
 ## Tóm tắt
 
-1. **Chưa sẵn sàng 0.1.** Có 44 mã lỗi: 5 P0, 11 P1, 28 P2. Đã xác minh 31 mã (ảnh hay số đo khi chạy Electron và bản web, test đơn vị, hoặc đọc file). 13 mã chưa xác minh: 9 cần micro, quyền macOS, buổi họp dài hay bản DMG nên chuyển sang [checklist tay](#checklist-tay-trên-máy-anh); 4 chưa dựng được trong e2e (R5, D6, D7, R8).
+1. **Chưa sẵn sàng 0.1.** Có 44 mã lỗi: 5 P0, 12 P1, 27 P2. Đã xác minh 31 mã (ảnh hay số đo khi chạy Electron và bản web, test đơn vị, hoặc đọc file). 13 mã chưa xác minh: 9 cần micro, quyền macOS, buổi họp dài hay bản DMG nên chuyển sang [checklist tay](#checklist-tay-trên-máy-anh); 4 chưa dựng được trong e2e (R5, D6, D7, R8).
 2. Ba P0 làm mất dữ liệu ghi chú: JSON hỏng hay thiếu `templates` thì app lặng lẽ ghi đè bằng dữ liệu mẫu (D1); thiếu `settings` thì app trắng màn mãi (D2); bộ nhớ đầy sau khoảng 107 cuộc họp 60 phút thì mọi thay đổi chỉ còn trong RAM (D3). D1 và D2 đã thấy tận mắt trong Electron.
 3. Hai P0 làm mất bản ghi: thoát app khi đang ghi (⌘Q, Vẫn đóng) mất cả bản ghi 4/7 lần chạy, app tắt ngang thì không hiện hộp khôi phục (R13, phát hiện khi kiểm chứng); ổ đầy lúc bấm Dừng ghi (R5).
-4. Buổi họp dài là rủi ro lớn nhất cần đo thật: WAV vượt 100 MiB từ phút ~55 (có thể bị whisper từ chối), buổi 180 phút ước lượng đỉnh RAM ~2,6 GB (R1, R2). Lưu mỗi phím tốn 8,6 ms khi bộ nhớ gần đầy (100 ghi chú dài, 4,86 triệu ký tự), sát ngưỡng 8 ms (D4); 200 ghi chú dài vượt trần localStorage nên không đo ở cỡ đó. Gõ tìm khi có 200 ghi chú có khung hình 67 ms trong 1 lần đo dưới tải, cần đo lại, U11 tạm để P2.
+4. Buổi họp dài là rủi ro lớn nhất cần đo thật: WAV vượt 100 MiB từ phút ~55 (có thể bị whisper từ chối), buổi 180 phút ước lượng đỉnh RAM ~2,6 GB (R1, R2). Lưu mỗi phím tốn 8,6 ms khi bộ nhớ gần đầy (100 ghi chú dài, 4,86 triệu ký tự), sát ngưỡng 8 ms (D4); 200 ghi chú dài vượt trần localStorage nên không đo ở cỡ đó. Gõ tìm khi có 200 ghi chú có khung hình 67 ms, đo lại 3 lần không chạy song song vẫn 67 ms, U11 là P1.
 5. Khởi động đạt: 521 ms từ lúc mở tới màn chính (ngưỡng 2 giây). `dist:mac` chưa chạy được trong sandbox vì thiếu whisper.cpp, nên K1 và K7 chưa xác minh.
 6. Đợt 1 (P0 và hiệu năng) khoảng 19 hạng mục nhỏ, không cần migration. Ký và notarize chỉ chặn nếu anh phát rộng (K3).
 
@@ -50,6 +50,7 @@ Mã gốc: D ở `du-lieu.md`, R ở `ghi-am.md`, U ở `giao-dien.md`, K ở `d
 | U2 | Màn Model AI lộ thuật ngữ (`ollama serve`, tham số `-m`, "server"); hướng dẫn cài Ollama chỉ hiện sau khi Kết nối lỗi; gợi ý ghi "bấm Thử lại" nhưng không có nút Thử lại: nút tên "Kết nối", sau lần kết nối đầu thành "Kết nối lại". | `src/ai/providers.ts:28,65`, `src/screens/ai.ts:65` | **Có.** [U2a](evidence/U2a-1280-sang.png); [U2b](evidence/U2b-1280-sang.png): lỗi hiện lệnh `OLLAMA_ORIGINS="*" ollama serve`; [U2c](evidence/U2c-1280-sang.png) tham số `-m`. | Chọn Ollama là hiện sẵn 3 bước cài kèm nút sao chép lệnh; đưa địa chỉ máy chủ và khối whisper.cpp vào **Nâng cao**; gợi ý đổi thành "bấm Kết nối lại". | L | Thấp; đổi ảnh parity màn `ai`. |
 | U3 | Nguồn thu mặc định "Chỉ micro"; bấm Ghi âm từ thẻ hay popup app họp vẫn chỉ thu micro, thanh ghi không cho biết nguồn. Họp đeo tai nghe thì mất toàn bộ phía bên kia. | `src/config/defaults.ts:8` | **Có** (giao diện): [U3a](evidence/U3a-1280-sang.png), [U3b](evidence/U3b-1280-sang.png). Mất tiếng phía bên kia khi đeo tai nghe: checklist ca 3. | Thẻ và popup app họp có công tắc tại chỗ "Thu cả tiếng người khác" (nhớ lựa chọn); thanh ghi hiện nhãn "Micro" / "Micro + máy". | L | Trung bình: phụ thuộc quyền âm thanh hệ thống của macOS. |
 | K1 | Model VAD không vào `.app` (`filter` thiếu `vad/`): `dist:mac` dừng ở `whisper-bundle.mjs --check-app`; ai dùng DMG đó thì whisper chạy không `--vad`, dễ bịa lời ở đoạn im lặng. | `electron-builder.yml:17-22`, `scripts/whisper-bundle.mjs:99,182` | **Không.** `dist:mac` dừng từ bước đầu vì worktree thiếu whisper.cpp (xem [Kết quả kiểm chứng](#kết-quả-kiểm-chứng)): checklist ca 2. | Thêm `vad/*.bin` vào `filter`; unit test so `filter` với thư mục `whisper-bundle.mjs` tạo. | S | Thấp |
+| U11 | Mỗi `render()` morph lại cả khung app; gõ tìm ghi chú vẽ lại cả màn mỗi 220 ms. Khung hình lớn nhất 67 ms, vượt 50 ms. | `src/router/index.ts:33-34`, `src/events/forms.ts:68` | **Có.** Gõ "họp" khi có 200 ghi chú (Chromium, bản web). Đo lại bằng ca U11 của `p28-gate.spec.ts`, 1 worker, không chạy song song: khung lớn nhất 67, 67, 67 ms qua 3 lần đo. Lần đo đầu dưới tải 4 worker: 6/33 khung trên 50 ms, lớn nhất 66,8 ms. [U11](evidence/U11-1280-sang.png); `web.U11.notesSearch200` | Bỏ qua morph khi HTML thanh bên/thanh dưới không đổi; tìm kiếm chỉ morph danh sách. | M | Thấp |
 | K2 | Ký ad-hoc: quyền Micro, Âm thanh hệ thống, Lịch, Ghi màn hình không theo sang bản build mới. | `electron-builder.yml:44`; nguồn Apple ở `dong-goi.md` | **Không.** Cần cài DMG thật và cấp quyền: checklist ca 2. | Cho 0.1: thêm lệnh `tccutil reset … app.cunot.desktop` vào mục Xử lý sự cố của hướng dẫn. Khi phát rộng: ký Developer ID (cùng K3). | S (0.1), L (Developer ID) | Mỗi lần cài bản mới phải cấp lại quyền. |
 
 ### P2
@@ -72,7 +73,6 @@ Mã gốc: D ở `du-lieu.md`, R ở `ghi-am.md`, U ở `giao-dien.md`, K ở `d
 | U8 | Nút hiện/ẩn API key dùng icon kính lúp và dấu X. | `src/screens/ai.ts:73` | **Có.** [U8](evidence/U8-1280-sang.png) | Thêm icon mắt/mắt gạch. | S | Thấp |
 | U9 | "Xoá lời thoại" dùng icon làm mới, không tô đỏ; "Tải file lên" ở trình soạn dùng icon tải về. | `src/screens/editor.ts:96,152` | **Có.** [U9a](evidence/U9a-1280-sang.png), [U9b](evidence/U9b-1280-sang.png) | Icon thùng rác + `danger`; icon `upload`. | S | Thấp |
 | U10 | Lệch giọng ("Mình đã báo…" và "Tôi đã đọc…") và một việc nhiều tên ("Ghi âm ngay/mới/thử", "Tải file lên/Tải lên"). Phần tên "bạn" gộp vào D5, phần "Thử lại" gộp vào U2. | `src/recording/precheck.ts:62` | **Có.** [U10a](evidence/U10a-1280-sang.png) "Mình đã báo và mọi người đồng ý". | Ô tích người dùng dùng "Tôi"; chốt một tên cho mỗi việc. | M | Phải sửa e2e bám chữ; đổi ảnh parity home, recordings. |
-| U11 | Mỗi `render()` morph lại cả khung app; gõ tìm ghi chú vẽ lại cả màn mỗi 220 ms. Tạm để P2: số đo khung hình trên 50 ms chỉ có 1 lần, dưới tải 4 worker chạy song song; cần đo lại, lên P1 nếu cổng vẫn đỏ. | `src/router/index.ts:33-34`, `src/events/forms.ts:68` | **Có**, 1 lần đo: gõ "họp" khi có 200 ghi chú, 6/33 khung hình trên 50 ms, lớn nhất 66,8 ms, long animation frame 51–79 ms (Chromium, 4 worker). [U11](evidence/U11-1280-sang.png); `web.U11.notesSearch200`. Đo lại: ca U11 của `p28-gate.spec.ts`, trung vị 3 lần. | Bỏ qua morph khi HTML thanh bên/thanh dưới không đổi; tìm kiếm chỉ morph danh sách. | M | Thấp |
 | U12 | Dưới 1024 px, Model AI và Mẫu ghi chú không có ở thanh dưới. Đi kèm U1. | Thanh dưới 5 mục | **Có.** [U12a](evidence/U12a-390-sang.png), [U12b](evidence/U12b-768-sang.png) | Thẻ Bắt đầu và dải báo của U1 dẫn thẳng tới Model AI. | S | Thấp |
 | U13 | Thẻ phát hiện họp trong app và popup xếp nút khác nhau; popup không đặt focus, Enter ở đâu cũng bắt đầu ghi. | `src/detect/index.ts:189`, `src/popup/main.ts:38` | **Có.** [U13a](evidence/U13a-1280-sang.png) thẻ trong app, [U13b](evidence/U13b-360-sang.png) popup; focus của popup ở `BODY`. | Thống nhất thứ tự theo popup, "Ghi âm" ở cuối. | S | Thấp |
 | U14 | Chữ sửa tại chỗ ở Bản tóm tắt không có dấu hiệu khi rê chuột. | `src/styles/screens.css:86-87` | **Có.** [U14](evidence/U14-1280-sang.png) | Nền `--hover-bg` và con trỏ chữ khi rê. | S | Thấp |
@@ -97,7 +97,7 @@ Mã gốc: D ở `du-lieu.md`, R ở `ghi-am.md`, U ở `giao-dien.md`, K ở `d
 | Render 500 ghi chú: mở danh sách Ghi chú (500 dòng) | Như trên | ≤ 100 ms | 104 ms (82–113) | KHÔNG ĐẠT (sát ngưỡng) |
 | Gõ phím ô ghi chú tay | Electron, 500 ghi chú ngắn, 50 ký tự, trung vị mỗi phím | ≤ 8 ms | 2,4 ms (lớn nhất 14 ms); gõ bằng bàn phím Playwright 2,1 ms | ĐẠT |
 | `save()` ghi chú có lời thoại 60 phút, cỡ lưu được | jsdom, trung vị 20 lần; 200 ghi chú (9,7 triệu ký tự) vượt trần localStorage nên đo 100 ghi chú (4,86 triệu ký tự) | ≤ 8 ms | 8,6 ms (50 ghi chú: 4,2 ms) | KHÔNG ĐẠT (sát ngưỡng, chỉ khi bộ nhớ gần đầy) |
-| Gõ tìm khi có 200 ghi chú | Chromium, bản web, khung hình lúc gõ "họp", đo 1 lần dưới tải 4 worker | Mọi khung ≤ 50 ms | 6/33 khung trên 50 ms, lớn nhất 66,8 ms | Cần đo lại bằng cổng `p28-gate.spec.ts` (trung vị 3 lần) |
+| Gõ tìm khi có 200 ghi chú | Chromium, bản web, khung hình lớn nhất lúc gõ "họp", trung vị 3 lần, 1 worker (`p28-gate.spec.ts`) | ≤ 50 ms | 67 ms (67, 67, 67) | KHÔNG ĐẠT |
 | RSS renderer ở phút 60 | Buổi ghi 60 phút thật | ≤ 1 GB | Chưa đo | Checklist ca 4 |
 
 ## Kết quả kiểm chứng
@@ -108,6 +108,7 @@ Mã gốc: D ở `du-lieu.md`, R ở `ghi-am.md`, U ở `giao-dien.md`, K ở `d
 | `npm test` | 886/888 xanh; đỏ 2 ca môi trường đã biết của sandbox: `whisper-port.test.ts` (listen EPERM trên 127.0.0.1) và `diarize.test.ts` (chạy binary thật) |
 | `npx vitest run tests/unit/p28-probe-data.test.ts tests/unit/p28-probe-recording.test.ts` | 17/17 xanh |
 | `npm run test:e2e:review -- tests/e2e/review/p28-electron.spec.ts tests/e2e/review/p28-shots.spec.ts` | 38/38 xanh |
+| `npm run test:e2e:review -- tests/e2e/review/p28-gate.spec.ts` | 6/6 đỏ đúng chỗ (`test.fail()`): D1 mất ghi chú, D1 thiếu `templates` và D2 không tới màn chính, R13 không có hộp khôi phục, U11 67 ms |
 | `npm run test:e2e -- tests/e2e/electron/smoke.spec.ts` | 2/2 xanh, app mở được qua `app://cu-not` |
 | `npm run dist:mac` | Đỏ ở bước đầu, lỗi bên dưới |
 | `node scripts/check-packaged-launch.mjs` | Đỏ: chưa có `release/mac-arm64/CuNot.app` vì `dist:mac` chưa chạy xong |
@@ -181,13 +182,16 @@ Cổng nghiệm thu: `tests/e2e/review/p28-gate.spec.ts` có một ca cho mỗi 
 | 11 | Nhãn nguồn thu trên thanh ghi | U3 |
 | 12 | Công tắc "Thu cả tiếng người khác" trên thẻ phát hiện họp | U3 |
 | 13 | Cùng công tắc trên popup, nhớ lựa chọn | U3 |
+| 14 | Bỏ morph thanh bên/thanh dưới khi HTML không đổi | U11 |
+| 15 | Tìm kiếm chỉ morph vùng danh sách | U11 |
 
 - Migration: không (lựa chọn nguồn thu lưu vào `source` sẵn có).
 - Ảnh parity: đổi màn `ai` (mục 9, 10).
 - Kiểm tra:
   - `npm run typecheck`
   - `npx vitest run tests/unit/whisper-bundle.test.ts tests/unit/ai-http.test.ts tests/unit/summary.test.ts tests/unit/first-run.test.ts tests/unit/meeting-popup.test.ts tests/unit/p28-probe-recording.test.ts`
-  - `npm run test:e2e -- tests/e2e/first-run.spec.ts tests/e2e/ai/model-connect.spec.ts tests/e2e/recording/during.spec.ts tests/e2e/electron/menubar-popup.spec.ts`
+  - `npm run test:e2e -- tests/e2e/first-run.spec.ts tests/e2e/ai/model-connect.spec.ts tests/e2e/recording/during.spec.ts tests/e2e/electron/menubar-popup.spec.ts tests/e2e/render.spec.ts`
+  - `npm run test:e2e:review -- tests/e2e/review/p28-gate.spec.ts`: đã bỏ `test.fail()` ở ca U11, ca này phải xanh
   - `npm run test:parity`
 - Sau đợt: anh chạy `npm run dist:mac` (cổng phải xanh) và ca 2, 3 của checklist.
 
@@ -208,9 +212,7 @@ Cổng nghiệm thu: `tests/e2e/review/p28-gate.spec.ts` có một ca cho mỗi 
 | 11 | Rời ghi chú rỗng thì tự bỏ kèm toast Hoàn tác | U5 |
 | 12 | Trạng thái "Đang diễn ra" cho họp đã bắt đầu, bỏ "còn -N phút" | U16 |
 | 13 | Script đặt theme ra file tĩnh để CSP của Electron cho chạy | U17 |
-| 14 | Bỏ morph thanh bên/thanh dưới khi HTML không đổi | U11 |
-| 15 | Tìm kiếm chỉ morph vùng danh sách | U11 |
-| 16–21 | Chuyển modal theo nhóm (mỗi nhóm một hạng mục): xoá lời thoại, xoá file ghi âm, xoá ghi chú, chèn mẫu và thử model khác, xoá key, dải lỗi/tiến trình whisper và tóm tắt | U4 |
+| 14–19 | Chuyển modal theo nhóm (mỗi nhóm một hạng mục): xoá lời thoại, xoá file ghi âm, xoá ghi chú, chèn mẫu và thử model khác, xoá key, dải lỗi/tiến trình whisper và tóm tắt | U4 |
 
 - Migration: v6 → v7 ở mục 2, qua `src/data/migrate.ts` (tăng `DATA_VERSION`, thêm mục cuối `MIGRATIONS`).
 - Ảnh parity: đổi `home`, `recordings` (U10), `settings`, `ai`, `notes`, `templates` (U7), `recordings` tối (U15), màn chào (D5). Cập nhật ảnh gốc một lần cuối đợt, ảnh trước/sau khoanh chỗ đổi.
@@ -218,7 +220,6 @@ Cổng nghiệm thu: `tests/e2e/review/p28-gate.spec.ts` có một ca cho mỗi 
   - `npm run typecheck`
   - `npx vitest run tests/unit/migrate.test.ts tests/unit/router.test.ts tests/unit/detect-popup.test.ts tests/unit/popup-page.test.ts`
   - `npm run test:e2e -- tests/e2e/render.spec.ts tests/e2e/overlays.spec.ts tests/e2e/main-flow.spec.ts tests/e2e/recording/detect.spec.ts`
-  - `npm run test:e2e:review -- tests/e2e/review/p28-gate.spec.ts`: đã bỏ `test.fail()` ở ca U11, ca này phải xanh
   - `npm run test:parity`
 
 ### P2 còn lại (sau 0.1 hoặc khi rảnh)
