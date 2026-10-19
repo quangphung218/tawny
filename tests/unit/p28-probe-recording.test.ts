@@ -32,7 +32,7 @@ function peakEstimate(min: number, ch: 1 | 2) {
 
 afterEach(() => { vi.useRealTimers(); vi.unstubAllGlobals(); });
 
-describe('R1 bộ nhớ: kích thước file và ước lượng đỉnh RAM', () => {
+describe('R1 + R2 bộ nhớ: kích thước file và ước lượng (công thức, không đo) đỉnh RAM', () => {
   it('chất lượng Chuẩn 64 kbps: 28,8 MB mỗi giờ, 86,4 MB cho 180 phút', () => {
     expect(QUALITY.standard.bps).toBe(64000);
     expect(compressed(QUALITY.standard.bps, HOUR) / MB).toBeCloseTo(28.8);
@@ -45,7 +45,8 @@ describe('R1 bộ nhớ: kích thước file và ước lượng đỉnh RAM', (
     expect(wav16k(3 * HOUR) / MB).toBeCloseTo(345.6);
   });
 
-  it('ước lượng đỉnh RAM sau khi dừng: 60 phút ~0,5–0,9 GB, 180 phút ~1,6–2,6 GB', () => {
+  // Chỉ kiểm công thức peakEstimate ở trên, không đo RSS thật: số đo thật ở checklist ca 4 của tong-hop.md
+  it('ước lượng (công thức) đỉnh RAM sau khi dừng: 60 phút ~0,5–0,9 GB, 180 phút ~1,6–2,6 GB', () => {
     expect(peakEstimate(60, 1)).toBe(518);
     expect(peakEstimate(60, 2)).toBe(864);
     expect(peakEstimate(180, 1)).toBe(1555);
@@ -60,7 +61,7 @@ describe('R1 bộ nhớ: kích thước file và ước lượng đỉnh RAM', (
   });
 });
 
-describe('R2 whisper: một request cho cả file, không có hạn thời gian', () => {
+describe('R3 whisper: một request cho cả file, không có hạn thời gian', () => {
   it('whisperInference không tự huỷ: server treo 2 giờ thì promise vẫn chờ', async () => {
     vi.useFakeTimers();
     let signal: AbortSignal | undefined;
@@ -77,7 +78,7 @@ describe('R2 whisper: một request cho cả file, không có hạn thời gian'
   });
 });
 
-describe('R3 tóm tắt: Ollama treo hay tắt giữa chừng', () => {
+describe('R4 tóm tắt: Ollama treo hay tắt giữa chừng', () => {
   const use = { provider: 'ollama', model: 'm', endpoint: 'http://localhost:11434', temperature: 0.3, prompt: '' };
   const messages = [{ role: 'user', content: 'xin chào' }];
 
@@ -103,13 +104,15 @@ describe('R3 tóm tắt: Ollama treo hay tắt giữa chừng', () => {
   });
 });
 
-describe('R4 cấu hình tự dừng và lưu tạm', () => {
+describe('R11 tự dừng', () => {
   it('mặc định tự dừng sau 15 phút im lặng và tối đa 180 phút', () => {
     const c = defaultRecCfg();
     expect(c.silenceMin).toBe(15);
     expect(c.maxMin).toBe(180);
   });
+});
 
+describe('R12 KNOWN_ISSUES lệch code', () => {
   it('bản ghi dở lưu theo từng mẩu (KNOWN_ISSUES mục 3 đã cũ)', () => {
     expect(pendingPart(0)).toBe('pending-0');
     expect(pendingPart(12)).toBe('pending-12');
