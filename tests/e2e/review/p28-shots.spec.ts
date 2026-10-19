@@ -1,8 +1,6 @@
-import { mkdirSync } from 'node:fs';
-import path from 'node:path';
 import { expect, test, type Page } from '@playwright/test';
 import { BASE_SETTINGS, FAKE_MEDIA_ARGS, openApp, recordFor, recordFromHome, STORE_KEY, waitRecording } from '../recording/helpers';
-import { EVIDENCE, markShot, median, note, putMetric, round, seedNotes, type Target, type Theme, themeName, wavBuffer } from './helpers';
+import { markShot, median, note, putMetric, round, seedNotes, type Target, type Theme, themeName, wavBuffer } from './helpers';
 
 /* P28 · ảnh khoanh lỗi giao diện theo mục "Danh sách ảnh cần chụp" của docs/reports/p28/giao-dien.md.
    Mỗi dòng của bảng là một test: đi tới trạng thái, khoanh đỏ phần tử ở cột cuối kèm mã lỗi, chụp khung nhìn vào
@@ -11,6 +9,16 @@ import { EVIDENCE, markShot, median, note, putMetric, round, seedNotes, type Tar
    Chạy: npm run test:e2e -- tests/e2e/review/p28-shots.spec.ts */
 
 test.use({ permissions: ['microphone'], launchOptions: { args: FAKE_MEDIA_ARGS } });
+// SpeechRecognition.available({ processLocally }) ở màn Cài đặt làm renderer Chromium headless crash (như parity.spec.ts);
+// openApp đã tắt sẵn, openSample và U10b thì chưa
+test.beforeEach(async ({ context }) => {
+  await context.addInitScript(() => {
+    const w = window as any;
+    for (const C of [w.SpeechRecognition, w.webkitSpeechRecognition]) {
+      if (C) Object.defineProperty(C, 'available', { value: undefined, configurable: true });
+    }
+  });
+});
 
 const NOTE = 'n-standup-0210';
 const HEIGHT: Record<number, number> = { 390: 844, 768: 1024, 1280: 800, 360: 300 };
@@ -86,7 +94,8 @@ test('@p28 U1b ghi thử xong: hộp Chưa chọn model tóm tắt', async ({ pa
   test.setTimeout(90_000);
   await openNew(page, '#/home', { clock: 'flow' });
   await recordFromHome(page);
-  await recordFor(page, 3);
+  // Lời thoại mẫu (máy không có nhận dạng giọng nói) ra câu đầu ở giây 2: ghi đủ lâu để có lời thoại thì app mới tóm tắt
+  await recordFor(page, 6);
   await page.locator('[data-action="rec-stop"]').first().click();
   await modalShown(page, 30_000);
   note(`hộp sau khi ghi: ${await page.locator('#modal-root #modal-title').textContent()}`);
@@ -111,13 +120,16 @@ test('@p28 U2b Model AI: Kết nối khi Ollama không chạy', async ({ page })
   await LLM(page).locator('[data-action="ai-test"][data-slot="llm"]').click();
   await expect(LLM(page).locator('.ai-err')).toBeVisible({ timeout: 20_000 });
   note(`lỗi hiện: ${(await LLM(page).locator('.ai-err').textContent())?.trim()}`);
-  await shoot(page, 'U2b', 1280, 'light', [{ el: LLM(page).locator('.ai-err'), text: 'U2 · lệnh ollama, "Thử lại" nhưng nút tên Kết nối' }]);
+  await shoot(page, 'U2b', 1280, 'light', [{ el: LLM(page).locator('.ai-err'), text: 'U2 · lộ lệnh ollama serve; gợi ý "Kết nối lại" mà nút tên Kết nối' }]);
 });
 
 test('@p28 U2c Model AI: khối whisper.cpp lộ tham số kỹ thuật', async ({ page }) => {
   await openSample(page);
   await go(page, '#/ai');
-  await shoot(page, 'U2c', 1280, 'light', [{ el: page.locator('.ai-slot[aria-labelledby="ai-stt-title"] .ai-static'), text: 'U2 · whisper.cpp, tham số -m lộ ra người dùng' }]);
+  // Bản web mặc định lời thoại qua Trình duyệt: chọn whisper.cpp để thấy khối này như ở bản desktop
+  const stt = page.locator('.ai-slot[aria-labelledby="ai-stt-title"]');
+  await stt.locator('[data-action="ai-provider"][data-value="local-stt"]').click();
+  await shoot(page, 'U2c', 1280, 'light', [{ el: stt.locator('.ai-static'), text: 'U2 · whisper.cpp, tham số -m lộ ra người dùng' }]);
 });
 
 /* ---------- U3 Nguồn thu mặc định chỉ micro ---------- */
@@ -146,7 +158,8 @@ test('@p28 U4a Chèn mẫu mở hộp thoại', async ({ page }) => {
   await openNote(page);
   await page.locator('[data-action="open-template-picker"]').first().click();
   await modalShown(page);
-  await shoot(page, 'U4a', 1280, 'light', [{ el: page.locator('#modal-root .modal'), text: 'U4 · chèn mẫu nên là menu sổ' }]);
+  // Hộp cao gần hết khung nhìn: khoanh phần đầu hộp để chú thích không bị cắt
+  await shoot(page, 'U4a', 1280, 'light', [{ el: page.locator('#modal-root #modal-title'), text: 'U4 · chèn mẫu mở hộp thoại, nên là menu sổ', below: true }]);
 });
 
 test('@p28 U4b Xoá lời thoại mở hộp xác nhận', async ({ page }) => {
@@ -184,7 +197,7 @@ test('@p28 U5b ghi chú mới không gõ gì: nằm đầu danh sách Ghi chú',
   await openSample(page);
   await leaveEmptyNote(page);
   await go(page, '#/notes');
-  await shoot(page, 'U5b', 1280, 'light', [{ el: page.locator('#view .list .list-row').first(), text: 'U5 · ghi chú rác "Ghi chú mới" vẫn ở lại', below: true }]);
+  await shoot(page, 'U5b', 1280, 'light', [{ el: page.locator('#view .list .list-row', { hasText: 'Ghi chú mới' }), text: 'U5 · ghi chú rác "Ghi chú mới" vẫn ở lại', below: true }]);
 });
 
 /* ---------- U6 Vùng chạm dưới 44 px ---------- */
@@ -235,7 +248,8 @@ test('@p28 U8 Model AI: nút hiện key dùng icon kính lúp', async ({ page })
   const ok = page.locator('#modal-root [data-action="confirm-ok"]');
   if (await ok.waitFor({ state: 'visible', timeout: 3000 }).then(() => true, () => false)) await ok.click();
   await expect(page.locator('#modal-root .modal')).toHaveCount(0);
-  await shoot(page, 'U8', 1280, 'light', [{ el: page.locator('[data-action="ai-key-toggle"][data-slot="llm"]'), text: 'U8 · kính lúp / X cho hiện-ẩn key' }]);
+  // Nút sát mép phải: khoanh cả hàng ô key để chú thích không tràn khỏi khung nhìn
+  await shoot(page, 'U8', 1280, 'light', [{ el: LLM(page).locator('.key-row'), text: 'U8 · nút hiện/ẩn key (bên phải) dùng icon kính lúp / X' }]);
 });
 
 /* ---------- U9 Icon lệch nghĩa ---------- */
@@ -315,9 +329,7 @@ test('@p28 U11 Ghi chú: gõ "họp" vào ô tìm khi có 200 ghi chú, đo khun
   };
   putMetric('web.U11.notesSearch200', metric);
   if (over50) note(`${over50} khung hình trên 50 ms khi gõ tìm (lớn nhất ${metric.frameMaxMs} ms): U11 lên P1`);
-  await page.waitForTimeout(300);
-  mkdirSync(EVIDENCE, { recursive: true });
-  await page.screenshot({ path: path.join(EVIDENCE, file('U11', 1280, 'light')), caret: 'hide' });
+  await shoot(page, 'U11', 1280, 'light', [{ el: page.locator('#notes-search'), text: `U11 · gõ "họp" với 200 ghi chú: ${over50} khung hình > 50 ms, lớn nhất ${metric.frameMaxMs} ms`, below: true }]);
 });
 
 /* ---------- U12 Thanh dưới thiếu Model AI ---------- */
@@ -355,6 +367,16 @@ test('@p28 U14 Bản tóm tắt: rê chuột lên chữ sửa được, không c
   await editable.hover();
   await page.waitForTimeout(300);
   await shoot(page, 'U14', 1280, 'light', [{ el: page.locator('.enh-section').first(), text: 'U14 · đang rê chuột mà không thấy là sửa được' }]);
+});
+
+/* ---------- U16 Cuộc họp trong lịch đang diễn ra hiện "Sắp bắt đầu · còn -N phút" ---------- */
+test('@p28 U16 Trang chủ lúc 14:20: cuộc họp 14:00 đang diễn ra ghi "còn -20 phút"', async ({ page }) => {
+  const t = new Date(); t.setHours(14, 20, 0, 0);
+  await page.clock.setFixedTime(t);
+  await openSample(page);
+  const card = page.locator('#view .meeting-card', { hasText: /còn -\d+/ });
+  note(`thẻ có "còn -": ${await card.count()}`);
+  await shoot(page, 'U16', 1280, 'light', [{ el: card, text: 'U16 · họp đã bắt đầu mà vẫn "Sắp bắt đầu", "còn -20 phút"' }]);
 });
 
 /* ---------- U15 Ô màu cứng ở chế độ tối ---------- */

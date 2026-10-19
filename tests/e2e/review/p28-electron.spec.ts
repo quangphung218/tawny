@@ -4,7 +4,7 @@ import path from 'node:path';
 import { _electron as electron, expect, test, type ElectronApplication, type Page } from '@playwright/test';
 import { launchApp, ROOT, STORE_KEY, type Launched } from '../electron/launch';
 import { FAKE_MEDIA_ARGS, PENDING_KEY, recordFor, recordFromHome, watchModals, watchProcBar } from '../recording/helpers';
-import { markShot, median, note, putMetric, round, seedNotes } from './helpers';
+import { markBlank, markShot, median, note, putMetric, round, seedNotes } from './helpers';
 
 /* P28 · thăm dò bản desktop (vỏ Electron, dist/ do webServer build sẵn). Mỗi số đo gộp vào docs/reports/p28/evidence/metrics.json
    theo key electron.*, ảnh vào docs/reports/p28/evidence/E<ca>-<tên>-<rộng>-sang.png.
@@ -219,7 +219,8 @@ test('@p28 (c) mở app với dữ liệu hỏng trong STORE_KEY: JSON bị cắ
           };
         }, STORE_KEY);
         const shot = `Ec-${label}-${await width(page)}-sang.png`;
-        await markShot(page, shot, [{ el: page.locator(h1 ? 'h1' : 'body'), text: kind === 'cut' ? 'D1 · JSON hỏng: mở như người mới, dữ liệu cũ bị thay' : 'D2 · thiếu settings: app không mở được', below: true }]);
+        if (h1) await markShot(page, shot, [{ el: page.locator('h1'), text: kind === 'cut' ? 'D1 · JSON hỏng: mở như người mới, dữ liệu cũ bị thay' : 'D2 · thiếu settings', below: true }]);
+        else await markBlank(page, shot, kind === 'cut' ? 'D1 · JSON hỏng: trắng màn' : 'D2 · thiếu settings: trắng màn, app không mở được');
         const behavior = !h1 ? 'trắng màn (không có tiêu đề nào)' : after.keptMine ? 'giữ được ghi chú của người dùng' : `mất ghi chú của người dùng, đang hiện "${after.h1}"`;
         note(`${label}: ${behavior}; khoá còn: ${after.keys.join(', ')}`);
         cases.push({ kind, before, rendered: h1, after, errors: errors.slice(0, 5), behavior, shot });
@@ -280,7 +281,10 @@ async function checkRecovery(userData: string, id: string, label: string) {
     }, { k: STORE_KEY, pk: PENDING_KEY, id });
     const modalText = shown ? (await page.locator('#modal-root .modal').innerText()).replace(/\s+/g, ' ').trim() : null;
     const shot = `Ed-${label}-${await width(page)}-sang.png`;
-    await markShot(page, shot, [{ el: page.locator(shown ? '#modal-root .modal' : '#view h1'), text: shown ? `${label}: có hộp khôi phục` : `${label}: mở lại không có hộp khôi phục` }]);
+    // Không có hộp: khoanh thẻ ghi chú của bản ghi ở Trang chủ (không có file ghi âm, nhãn Trống)
+    await markShot(page, shot, [shown
+      ? { el: page.locator('#modal-root .modal'), text: `${label}: có hộp khôi phục` }
+      : { el: page.locator('#view .meeting-card').first(), text: `${label}: không có hộp khôi phục, ghi chú không có file (${state.pendingParts.length ? `${state.pendingParts.length} mẩu tạm còn trong IndexedDB` : 'mẩu tạm đã bị xoá'})` }]);
     let recovered: unknown = null;
     if (shown) {
       await page.locator('[data-action="recover-save"]').click();
