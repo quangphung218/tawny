@@ -41,19 +41,31 @@ beforeEach(() => { save(); mem.clear(); mountApp(); });
 afterEach(() => { vi.restoreAllMocks(); replaceState(migrate(blank())); });
 
 describe('P28 · kích thước JSON và thời gian save()', () => {
-  it('đo 50/200/500 ghi chú, mỗi ghi chú lời thoại 60 phút', () => {
-    // Chromium/Electron: 10 MiB mỗi origin, tính theo UTF-16 (2 byte/ký tự), nên khoảng 5,24 triệu ký tự.
-    const LIMIT_CHARS = 5 * 1024 * 1024;
-    const perNote = JSON.stringify(meeting(0)).length;
+  // Chromium/Electron: 10 MiB mỗi origin, tính theo UTF-16 (2 byte/ký tự), nên khoảng 5,24 triệu ký tự.
+  const LIMIT_CHARS = 5 * 1024 * 1024;
+  const perNote = JSON.stringify(meeting(0)).length;
+  /** Trung vị 20 lần save() với `count` ghi chú 60 phút; trả số ký tự JSON đã ghi. */
+  function measure(count: number, label: string) {
+    replaceState(bigState(count));
+    const times: number[] = [];
+    for (let k = 0; k < 20; k++) { const t0 = performance.now(); save(); times.push(performance.now() - t0); }
+    const chars = mem.get(STORE_KEY)!.length;
+    console.log(`[P28] ${label}${count} ghi chú: JSON ${chars} ký tự (${(chars / 1e6).toFixed(2)} triệu), save() trung vị ${median(times).toFixed(1)} ms / 20 lần, vượt 5,24 triệu ký tự: ${chars > LIMIT_CHARS ? 'có' : 'không'}`);
+    // save() ghi lại toàn bộ state mỗi lần gọi (mỗi phím gõ ở tiêu đề, ghi chú tay, tóm tắt)
+    expect(chars).toBeGreaterThan(perNote * count);
+    return chars;
+  }
+
+  it('đo 50/100/200/500 ghi chú, mỗi ghi chú lời thoại 60 phút', () => {
     console.log(`[P28] một ghi chú 60 phút: ${perNote} ký tự JSON, ~${Math.floor(LIMIT_CHARS / perNote)} cuộc họp là chạm 5,24 triệu ký tự`);
-    for (const count of [50, 200, 500]) {
-      replaceState(bigState(count));
-      const times: number[] = [];
-      for (let k = 0; k < 20; k++) { const t0 = performance.now(); save(); times.push(performance.now() - t0); }
-      const chars = mem.get(STORE_KEY)!.length;
-      console.log(`[P28] ${count} ghi chú: JSON ${chars} ký tự (${(chars / 1e6).toFixed(1)} triệu), save() trung vị ${median(times).toFixed(1)} ms / 20 lần, vượt 5,24 triệu ký tự: ${chars > LIMIT_CHARS ? 'có' : 'không'}`);
-      // save() ghi lại toàn bộ state mỗi lần gọi (mỗi phím gõ ở tiêu đề, ghi chú tay, tóm tắt)
-      expect(chars).toBeGreaterThan(perNote * count);
+    for (const count of [50, 100, 200, 500]) measure(count, '');
+  }, 120_000);
+
+  it('đo theo cỡ lưu được: JSON khoảng 1, 2,5 và 4,5 triệu ký tự', () => {
+    for (const target of [1e6, 2.5e6, 4.5e6]) {
+      const chars = measure(Math.round(target / perNote), `~${target / 1e6} triệu ký tự: `);
+      // cỡ này vẫn nằm dưới trần localStorage, app thật lưu được
+      expect(chars).toBeLessThan(LIMIT_CHARS);
     }
   }, 120_000);
 });

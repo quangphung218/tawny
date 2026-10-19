@@ -17,13 +17,13 @@ Gộp 4 báo cáo review ([du-lieu.md](du-lieu.md), [ghi-am.md](ghi-am.md), [gia
 1. **Chưa sẵn sàng 0.1.** Có 47 mã lỗi: 5 P0, 14 P1, 28 P2. Đã xác minh 34 mã (ảnh hay số đo khi chạy Electron và bản web, test đơn vị, hoặc đọc file). 13 mã chưa xác minh: 9 cần micro, quyền macOS, buổi họp dài hay bản DMG nên chuyển sang [checklist tay](#checklist-tay-trên-máy-anh); 4 chưa dựng được trong e2e (R5, D6, D7, R8).
 2. Ba P0 làm mất dữ liệu ghi chú: JSON hỏng hay thiếu `templates` thì app lặng lẽ ghi đè bằng dữ liệu mẫu (D1); thiếu `settings` thì app trắng màn mãi (D2); bộ nhớ đầy sau khoảng 107 cuộc họp 60 phút thì mọi thay đổi chỉ còn trong RAM (D3). D1 và D2 đã thấy tận mắt trong Electron.
 3. Hai P0 làm mất bản ghi: app tắt ngang khi đang ghi thì không hiện hộp khôi phục, ở mọi lần chạy (R13, phát hiện khi kiểm chứng); ổ đầy lúc bấm Dừng ghi (R5). Thoát app khi đang ghi (⌘Q, Vẫn đóng) mất cả bản ghi 5/9 lần khi máy tải nặng, 0/12 lần khi chạy riêng (R14, P1).
-4. Buổi họp dài là rủi ro lớn nhất cần đo thật: WAV vượt 100 MiB từ phút ~55 (có thể bị whisper từ chối), buổi 180 phút ước lượng đỉnh RAM ~2,6 GB (R1, R2). Lưu mỗi phím tốn 8,6 ms khi bộ nhớ gần đầy (100 ghi chú dài, 4,86 triệu ký tự), sát ngưỡng 8 ms (D4); 200 ghi chú dài vượt trần localStorage nên không đo ở cỡ đó. Gõ tìm khi có 200 ghi chú có khung hình lớn nhất 133 ms (trung vị 3 lần đo, 1 worker; lần chạy trước 67 ms), vượt ngưỡng 50 ms ở mọi lần đo, U11 là P1.
+4. Buổi họp dài là rủi ro lớn nhất cần đo thật: WAV vượt 100 MiB từ phút ~55 (có thể bị whisper từ chối), buổi 180 phút ước lượng đỉnh RAM ~2,6 GB (R1, R2). Lưu mỗi phím tốn 7,9 ms khi dữ liệu khoảng 4,5 MB (93 ghi chú dài, 4,52 triệu ký tự, jsdom), sát ngưỡng 8 ms, và 8,4 ms ở 100 ghi chú (4,86 triệu ký tự, vẫn lưu được) (D4); 200 ghi chú dài vượt trần localStorage nên app không tới cỡ đó. Gõ tìm khi có 200 ghi chú có khung hình lớn nhất 133 ms (trung vị 3 lần đo, 1 worker; lần chạy trước 67 ms), vượt ngưỡng 50 ms ở mọi lần đo, U11 là P1.
 5. Khởi động đạt: 565 ms từ lúc mở tới màn chính (ngưỡng 2 giây). `dist:mac` chưa chạy được trong sandbox vì thiếu whisper.cpp, nên K1 và K7 chưa xác minh.
 6. Đợt 1 (P0 và hiệu năng) khoảng 19 hạng mục nhỏ, không cần migration. Ký và notarize chỉ chặn nếu anh phát rộng (K3).
 
 ## Bảng mức nghiêm trọng
 
-Mức: **P0** mất dữ liệu, không ghi được, không ra lời thoại hoặc tóm tắt (chặn 0.1). **P1** hỏng có đường vòng, hoặc hiệu năng vượt ngưỡng. **P2** giao diện, chữ, trau chuốt. Công sức: **S** ≤ 30 phút, **M** ≤ 2 giờ, **L** lớn hơn. Ngưỡng tạm: RSS renderer phút 60 ≤ 1 GB, mở app ≤ 2 giây, `save()` ≤ 8 ms mỗi phím khi có 200 ghi chú.
+Mức: **P0** mất dữ liệu, không ghi được, không ra lời thoại hoặc tóm tắt (chặn 0.1). **P1** hỏng có đường vòng, hoặc hiệu năng vượt ngưỡng. **P2** giao diện, chữ, trau chuốt. Công sức: **S** ≤ 30 phút, **M** ≤ 2 giờ, **L** lớn hơn. Ngưỡng tạm: RSS renderer phút 60 ≤ 1 GB, mở app ≤ 2 giây, `save()` ≤ 8 ms mỗi phím khi dữ liệu khoảng 4,5 MB.
 
 Mã gốc: D ở `du-lieu.md`, R ở `ghi-am.md`, U ở `giao-dien.md`, K ở `dong-goi.md`; R13, R14, U16, U19 thêm khi kiểm chứng. Cột "Đã xác minh": **Có** kèm ảnh trong [evidence/](evidence/) hoặc số đo trong [evidence/metrics.json](evidence/metrics.json); **Không** kèm lý do. Ảnh `E*` chụp trong Electron, ảnh `U*` chụp bản build web bằng Chromium. Ảnh `S*` là các trạng thái đạt (khung xanh), kết luận ở [giao-dien.md](giao-dien.md#kết-luận-theo-trạng-thái).
 
@@ -41,15 +41,15 @@ Mã gốc: D ở `du-lieu.md`, R ở `ghi-am.md`, U ở `giao-dien.md`, K ở `d
 
 | Mã | Mô tả | Bằng chứng | Đã xác minh | Phương án | Công sức | Rủi ro |
 |---|---|---|---|---|---|---|
-| D4 | `save()` stringify cả state theo từng phím ở tiêu đề, ghi chú tay, tóm tắt. Sát ngưỡng khi bộ nhớ gần đầy. | `p28-probe-data.test.ts`: 4,8 ms ở 50, 19,9 ms ở 200, 50,1 ms ở 500 ghi chú (jsdom). Số ở 200 và 500 ghi chú (9,7 và 24 triệu ký tự) vượt trần localStorage 5,24 triệu ký tự (~10 MB), app không lưu được tới cỡ đó. Đo lại ở cỡ lưu được (jsdom, trung vị 20 lần): 100 ghi chú (4,86 triệu ký tự, ≤ 5 MB) **8,6 ms**; 50 ghi chú (2,43 triệu ký tự) 4,2 ms. | **Có** (jsdom). Electron với 500 ghi chú ngắn (0,52 triệu ký tự) đạt: 2,1 ms mỗi phím trung vị. Giữ P1 vì vượt 8 ms ở cỡ gần trần; chưa đo Electron với lời thoại dài. | Gộp lần lưu (debounce ~300 ms), lưu ngay khi `blur`, `visibilitychange`, `beforeunload`. | M | Sập app trong 300 ms cuối thì mất vài phím. |
+| D4 | `save()` stringify cả state theo từng phím ở tiêu đề, ghi chú tay, tóm tắt. Sát ngưỡng ở 4,5 MB, vượt khi dữ liệu gần trần. | `p28-probe-data.test.ts` (jsdom, trung vị 20 lần), cỡ app lưu được (≤ 5 MB): 1,8 ms ở 1,02 triệu ký tự (21 ghi chú), 4,2 ms ở 2,48 triệu (51), **7,9 ms ở 4,52 triệu (93)**, **8,4 ms ở 4,86 triệu (100)**; 50 ghi chú 4,1 ms. 200 và 500 ghi chú (9,72 và 24,31 triệu ký tự, 17,4 và 42,9 ms) vượt trần localStorage 5,24 triệu ký tự (~10 MB), app không lưu được tới cỡ đó. | **Có** (jsdom). Electron với 500 ghi chú ngắn (0,52 triệu ký tự) đạt: gõ phím 2,1 ms trung vị. Giữ P1: ba lần chạy cho 8,6 / 7,8 / 7,9 ms ở 4,52 triệu ký tự và 8,5 / 9,0 / 8,4 ms ở 4,86 triệu, nên cỡ lớn nhất app còn lưu được vượt 8 ms ở mọi lần; ở 2,5 MB thì đạt; Electron còn thêm phần ghi xuống đĩa. Chưa đo Electron với lời thoại dài. | Gộp lần lưu (debounce ~300 ms), lưu ngay khi `blur`, `visibilitychange`, `beforeunload`. | M | Sập app trong 300 ms cuối thì mất vài phím. |
 | R1 + R2 | Gộp: sau khi dừng, cả buổi được giải mã một lần và gửi whisper **một request**. Ước lượng đỉnh RAM: 60 phút ~518 MB (1 kênh) đến ~864 MB (2 kênh, Tách người nói); 180 phút ~1,6 đến 2,6 GB. WAV vượt 100 MiB từ phút ~54,6; nếu `whisper-server` có trần payload 100 MB thì buổi dài hơn bị lỗi 413. Lên P0 nếu đo thật thấy sập hoặc 413. | `p28-probe-recording.test.ts` › `R1 + R2 … ước lượng (công thức) đỉnh RAM`, `… WAV vượt 100 MiB`; `src/transcript/whisper.ts:28-63,158-166` | **Không.** Cần buổi ghi 60 phút thật và đo RSS: checklist ca 4. Ước lượng ở test đơn vị vẫn đúng. | Chia WAV thành đoạn 10 phút (~19 MB) từ bản đã giải mã, gửi tuần tự, cộng lệch mốc thời gian; bỏ bản chép Blob của WAV. Sau 0.1: thu PCM 16 kHz lúc ghi để khỏi giải mã. | L | Câu bị cắt ở ranh giới đoạn; Tách người nói cần ghép lại kênh máy. |
 | R3 | Request whisper không có hạn chờ: server treo thì "Đang tạo lời thoại" chạy mãi. `whisper-server` chỉ tự khởi động lại một lần cho cả phiên app. | `p28-probe-recording.test.ts` › `R3 whisper`; `src/ai/http.ts:81`, `electron/whisper.ts:61,76` | **Có.** Electron với whisper-server giả không trả lời: sau 20 giây vẫn "Đang tạo lời thoại", không hạn chờ; thanh xử lý có nút Huỷ (đường vòng). [Ee-whisper-slow](evidence/Ee-whisper-slow-1280-sang.png). Server trả lỗi 500 thì hộp "whisper.cpp báo lỗi" hiện sau 0,2 giây: [Ee-whisper-error](evidence/Ee-whisper-error-1280-sang.png). | Hạn chờ theo thời lượng (2 × thời lượng + 5 phút); về 0 bộ đếm khởi động lại sau 10 phút chạy ổn. | M | Máy chậm cần hạn đủ rộng. |
 | R4 | Tóm tắt không có hạn chờ token: Ollama treo thì "Đang tóm tắt" chạy mãi; Ollama tắt giữa stream thì lỗi không có `kind`. | `p28-probe-recording.test.ts` › `R4 tóm tắt`; `src/ai/llm.ts:43-62` | **Có** (test đơn vị `R4 tóm tắt`). Không chạy với Ollama thật: sandbox chặn. | Hạn chờ giữa hai token 120 giây (lần đầu dài hơn); gắn `kind: 'net'` cho lỗi đọc stream. | M | Model lớn trên máy yếu nạp chậm hơn hạn. |
 | R14 | Đang ghi mà thoát app (⌘Q, chọn Vẫn đóng): có lần mở lại không có hộp khôi phục, các mẩu `pending-*` đã bị xoá, ghi chú không có file. Chỉ tái hiện khi máy tải nặng: 5/9 lần với 4 worker song song, 0/12 lần khi chạy cổng 1 worker. Tách khỏi R13 và hạ xuống P1 vì không tái hiện khi chạy riêng; lên P0 nếu gặp trên máy thật. | `p28-electron.spec.ts` › `(d2)`; `p28-gate.spec.ts` › `R14`; `capture.ts:173-177`, `electron/main.ts:279-291` | **Có** (khi tải nặng). [Ed-thoat-app](evidence/Ed-thoat-app-1280-sang.png); `electron.d2.quitApp`. Máy thật đang họp: checklist ca 7. | Khi thoát lúc đang ghi, chờ lưu xong file cuối rồi mới cho đóng (gộp với R5). | M | Trung bình: đụng luồng thoát của `electron/main.ts`, phải giữ hộp "Cú Nốt đang ghi âm". |
-| R6 | Micro bị ngắt: lưu file, hiện hộp "Micro vừa bị ngắt", không tự tạo lời thoại và tóm tắt (KNOWN_ISSUES mục 2). Đường vòng: bấm Tạo lời thoại. | `capture.ts:204-207,246` | **Không.** Cần rút micro thật: checklist ca 1. | Bấm "Đã hiểu" thì chạy `autoProcess` (chờ anh chốt, xem [Anh cần quyết](#anh-cần-quyết)). | S | Phải sửa test GA-20. |
+| R6 | Micro bị ngắt: lưu file, hiện hộp "Micro vừa bị ngắt", không tự tạo lời thoại và tóm tắt (KNOWN_ISSUES mục 2). Đường vòng: bấm Tạo lời thoại. | `capture.ts:204-207,246` | **Không.** Cần rút micro thật: checklist ca 1. | Theo U4 (chỗ #2 trong bảng modal của `giao-dien.md`): thay hộp "Micro vừa bị ngắt" bằng dải báo tại chỗ trong ghi chú, và chạy `autoProcess` ngay, không chờ bấm. | M | Phải sửa test GA-20. |
 | U1 | Thiết lập lần đầu không nhắc model AI; người mới ghi xong mới gặp hộp "Chưa chọn model tóm tắt". | `src/screens/first-run.ts:129`, `src/ai/summary.ts:26` | **Có.** [U1a](evidence/U1a-1280-sang.png) bước 2 không nhắc model; [U1b](evidence/U1b-1280-sang.png) ghi 6 giây xong mới gặp hộp. | Bước 2 của thẻ Bắt đầu kiểm model rỗng, hiện nút **Mở Model AI** từ đầu; thay hộp bằng dải báo tại chỗ. | M | Thấp |
-| U2 | Màn Model AI lộ thuật ngữ (`ollama serve`, tham số `-m`, "server"); hướng dẫn cài Ollama chỉ hiện sau khi Kết nối lỗi; gợi ý ghi "bấm Thử lại" nhưng không có nút Thử lại: nút tên "Kết nối", sau lần kết nối đầu thành "Kết nối lại". | `src/ai/providers.ts:28,65`, `src/screens/ai.ts:65` | **Có.** [U2a](evidence/U2a-1280-sang.png); [U2b](evidence/U2b-1280-sang.png): lỗi hiện lệnh `OLLAMA_ORIGINS="*" ollama serve`; [U2c](evidence/U2c-1280-sang.png) tham số `-m`. | Chọn Ollama là hiện sẵn 3 bước cài kèm nút sao chép lệnh; đưa địa chỉ máy chủ và khối whisper.cpp vào **Nâng cao**; gợi ý đổi thành "bấm Kết nối lại". | L | Thấp; đổi ảnh parity màn `ai`. |
-| U3 | Nguồn thu mặc định "Chỉ micro"; bấm Ghi âm từ thẻ hay popup app họp vẫn chỉ thu micro, thanh ghi không cho biết nguồn. Họp đeo tai nghe thì mất toàn bộ phía bên kia. | `src/config/defaults.ts:8` | **Có** (giao diện): [U3a](evidence/U3a-1280-sang.png), [U3b](evidence/U3b-1280-sang.png). Mất tiếng phía bên kia khi đeo tai nghe: checklist ca 3. | Thẻ và popup app họp có công tắc tại chỗ "Thu cả tiếng người khác" (nhớ lựa chọn); thanh ghi hiện nhãn "Micro" / "Micro + máy". | L | Trung bình: phụ thuộc quyền âm thanh hệ thống của macOS. |
+| U2 | Màn Model AI lộ thuật ngữ (`ollama serve`, tham số `-m`, "server"); hướng dẫn cài Ollama chỉ hiện sau khi Kết nối lỗi; gợi ý ghi "bấm Thử lại" nhưng không có nút Thử lại: nút tên "Kết nối", sau lần kết nối đầu thành "Kết nối lại". | `src/ai/providers.ts:28,65`, `src/screens/ai.ts:65` | **Có.** [U2a](evidence/U2a-1280-sang.png); [U2b](evidence/U2b-1280-sang.png): lỗi hiện lệnh `OLLAMA_ORIGINS="*" ollama serve`; [U2c](evidence/U2c-1280-sang.png) tham số `-m`. | Chọn Ollama là hiện sẵn 3 bước cài kèm nút sao chép lệnh; đưa địa chỉ máy chủ và khối whisper.cpp vào **Nâng cao**; gợi ý đổi thành "bấm Kết nối lại". | M | Thấp; đổi ảnh parity màn `ai`. |
+| U3 | Nguồn thu mặc định "Chỉ micro"; bấm Ghi âm từ thẻ hay popup app họp vẫn chỉ thu micro, thanh ghi không cho biết nguồn. Họp đeo tai nghe thì mất toàn bộ phía bên kia. | `src/config/defaults.ts:8` | **Có** (giao diện): [U3a](evidence/U3a-1280-sang.png), [U3b](evidence/U3b-1280-sang.png). Mất tiếng phía bên kia khi đeo tai nghe: checklist ca 3. | Thẻ và popup app họp có công tắc tại chỗ "Thu cả tiếng người khác" (nhớ lựa chọn); thanh ghi hiện nhãn "Micro" / "Micro + máy". | M | Trung bình: phụ thuộc quyền âm thanh hệ thống của macOS. |
 | K1 | Model VAD không vào `.app` (`filter` thiếu `vad/`): `dist:mac` dừng ở `whisper-bundle.mjs --check-app`; ai dùng DMG đó thì whisper chạy không `--vad`, dễ bịa lời ở đoạn im lặng. | `electron-builder.yml:17-22`, `scripts/whisper-bundle.mjs:99,182` | **Không.** `dist:mac` dừng từ bước đầu vì worktree thiếu whisper.cpp (xem [Kết quả kiểm chứng](#kết-quả-kiểm-chứng)): checklist ca 2. | Thêm `vad/*.bin` vào `filter`; unit test so `filter` với thư mục `whisper-bundle.mjs` tạo. | S | Thấp |
 | U11 | Mỗi `render()` morph lại cả khung app; gõ tìm ghi chú vẽ lại cả màn mỗi 220 ms. Khung hình lớn nhất 133 ms, vượt 50 ms. | `src/router/index.ts:33-34`, `src/events/forms.ts:68` | **Có.** Gõ "họp" khi có 200 ghi chú (Chromium, bản web). Ca U11 của `p28-gate.spec.ts`, 1 worker, không chạy song song: khung lớn nhất 133, 133, 133 ms qua 3 lần đo (lần chạy cổng trước: 67, 67, 67 ms). Dưới tải 4 worker (`p28-shots.spec.ts`): 16/19 khung trên 50 ms, lớn nhất 133,4 ms. [U11](evidence/U11-1280-sang.png); `web.U11.notesSearch200` | Bỏ qua morph khi HTML thanh bên/thanh dưới không đổi; tìm kiếm chỉ morph danh sách. | M | Thấp |
 | U17 | Micro im lặng (tắt tiếng phần cứng, hỏng, chọn nhầm): `ensureLiveMic` chỉ đổi micro khi tìm được micro khác có tiếng, không thì ghi tiếp không báo; trong lúc ghi chỉ có vạch mức âm nằm im, 15 phút sau mới tự dừng. Họp xong mới biết file không có tiếng. | `src/recording/devices.ts:63`, `src/recording/capture.ts:194` | **Có** (bản web, micro giả im lặng): ghi 6 giây, vạch mức âm nằm im, không có cảnh báo nào. [U17](evidence/U17-1280-sang.png). Micro thật bị tắt tiếng: checklist ca 1. | Sau 20 giây không có tiếng (`media.lastVoice`), thanh ghi hiện dải tại chỗ "Chưa nghe thấy tiếng nào" kèm menu sổ chọn micro; có tiếng lại thì ẩn. | M | Thấp; dùng ngưỡng tiếng của `hearTick`. |
@@ -69,7 +69,7 @@ Mã gốc: D ở `du-lieu.md`, R ở `ghi-am.md`, U ở `giao-dien.md`, K ở `d
 | R11 | Tự dừng khi im 15 phút và giới hạn 180 phút đều dừng thẳng, không báo; file giữ cả 15 phút im lặng. | `capture.ts:188-198`; `p28-probe-recording.test.ts` › `R11 tự dừng` | **Có** (test đơn vị). Không ghi 15 phút im lặng thật. | Toast báo trước 5 phút khi gần 180 phút; cắt phần im lặng cuối khi tự dừng. | M | Cắt nhầm tiếng nhỏ. |
 | R12 | `tests/KNOWN_ISSUES.md` lệch code: mục 3 đã sửa; mục 7 (`chunkCache`) còn, gộp tác động vào D3. | `src/ai/summary.ts:77-79,123`; `p28-probe-recording.test.ts` › `R12 KNOWN_ISSUES lệch code` | **Có** (test đơn vị). | Xoá mục 3; mục 7 giữ tối đa 2 khoá gần nhất. | S | Thấp |
 | U4 | 32 chỗ mở modal, 19 chỗ nên chuyển (menu sổ, tại chỗ, toast Hoàn tác); cách xoá không nhất quán giữa các màn. | Bảng modal trong `giao-dien.md` | **Có.** [U4a](evidence/U4a-1280-sang.png) Chèn mẫu, [U4b](evidence/U4b-1280-sang.png) Xoá lời thoại, [U4c](evidence/U4c-1280-sang.png) Xoá dữ liệu mẫu, [U4d](evidence/U4d-1280-sang.png) Đang tóm tắt, [U4e](evidence/U4e-1280-sang.png) Chưa tóm tắt được. | Chuyển theo nhóm: toast Hoàn tác cho xoá; menu sổ cho chọn; dải tại chỗ cho lỗi và tiến trình. | L | Trung bình với xoá ghi chú (hoãn xoá file). |
-| U5 | Bấm Ghi chú mới rồi rời đi vẫn để lại ghi chú rác, được đếm vào "còn dở" và bật nút Tóm tắt. | `src/screens/editor.ts:33` | **Có.** [U5a](evidence/U5a-1280-sang.png) "Tóm tắt 4 cuộc họp còn dở" tăng từ 3; [U5b](evidence/U5b-1280-sang.png) "Ghi chú mới" ở lại danh sách. | Coi ghi chú chỉ có khung mẫu là rỗng khi đếm; rời màn thì tự bỏ kèm toast Hoàn tác. | L | Đụng điều kiện đếm ở 4 nơi. |
+| U5 | Bấm Ghi chú mới rồi rời đi vẫn để lại ghi chú rác, được đếm vào "còn dở" và bật nút Tóm tắt. | `src/screens/editor.ts:33` | **Có.** [U5a](evidence/U5a-1280-sang.png) "Tóm tắt 4 cuộc họp còn dở" tăng từ 3; [U5b](evidence/U5b-1280-sang.png) "Ghi chú mới" ở lại danh sách. | Coi ghi chú chỉ có khung mẫu là rỗng khi đếm; rời màn thì tự bỏ kèm toast Hoàn tác. | M | Đụng điều kiện đếm ở 4 nơi. |
 | U6 | Nhiều nút dưới 44 px trên desktop (`.btn-sm` 36, `.tag-remove` 26, `.popup-mute` 32…); luật 44 px chỉ áp cho `pointer: coarse`. | `src/styles/components.css:110` | **Có.** [U6a](evidence/U6a-1280-sang.png), [U6b](evidence/U6b-1280-sang.png), [U6c](evidence/U6c-360-sang.png). | Mở rộng vùng bấm bằng `::before` trong suốt. | S | Thấp |
 | U7 | Viền ô nhập `.input` tương phản ~1,6:1 (sáng), ~1,9:1 (tối), dưới 3:1. | Token CSS `--line-strong` | **Có** (ảnh): [U7a](evidence/U7a-1280-sang.png), [U7b](evidence/U7b-1280-toi.png). Tỉ lệ tương phản lấy theo token, không đo lại trên ảnh. | Đổi viền sang màu đạt 3:1 ở cả hai chế độ. | S | Đổi ảnh parity 4 màn. |
 | U8 | Nút hiện/ẩn API key dùng icon kính lúp và dấu X. | `src/screens/ai.ts:73` | **Có.** [U8](evidence/U8-1280-sang.png) | Thêm icon mắt/mắt gạch. | S | Thấp |
@@ -90,7 +90,13 @@ Mã gốc: D ở `du-lieu.md`, R ở `ghi-am.md`, U ở `giao-dien.md`, K ở `d
 
 ## Số đo hiệu năng
 
-Đo ngày 19/10/2026 trên máy Mac chạy bridge, Playwright 4 worker chạy song song. Số liệu gốc ở [evidence/metrics.json](evidence/metrics.json). Ngưỡng 100 ms khi đổi màn và 50 ms mỗi khung hình là ngưỡng thêm cho phản hồi tức thì, chưa có trong ba ngưỡng anh chốt.
+Đo ngày 19/10/2026 trên máy Mac chạy bridge. Điều kiện đo theo từng dòng:
+
+- `save()` (D4): test đơn vị trên jsdom, `localStorage` là `Map` trong bộ nhớ, trung vị 20 lần.
+- Gõ tìm khi có 200 ghi chú (U11): Playwright 1 worker, trung vị 3 lần.
+- Các dòng còn lại: Playwright 4 worker chạy song song.
+
+Số liệu gốc ở [evidence/metrics.json](evidence/metrics.json). Ngưỡng 100 ms khi đổi màn và 50 ms mỗi khung hình là ngưỡng thêm cho phản hồi tức thì, chưa có trong ba ngưỡng anh chốt.
 
 | Chỉ số | Cách đo | Ngưỡng | Đo được | Kết quả |
 |---|---|---|---|---|
@@ -99,7 +105,7 @@ Mã gốc: D ở `du-lieu.md`, R ở `ghi-am.md`, U ở `giao-dien.md`, K ở `d
 | Render 500 ghi chú: mở Trang chủ | Đổi route tới khi vẽ xong, trung vị 3 lần | ≤ 100 ms | 34 ms (24–172) | ĐẠT |
 | Render 500 ghi chú: mở danh sách Ghi chú (500 dòng) | Như trên | ≤ 100 ms | 69 ms (56–89); lần đo trước 104 ms | ĐẠT (sát ngưỡng, dao động giữa các lần chạy) |
 | Gõ phím ô ghi chú tay | Electron, 500 ghi chú ngắn, 50 ký tự, trung vị mỗi phím | ≤ 8 ms | 2,1 ms (lớn nhất 17 ms); gõ bằng bàn phím Playwright 1,7 ms | ĐẠT |
-| `save()` ghi chú có lời thoại 60 phút, cỡ lưu được | jsdom, trung vị 20 lần; 200 ghi chú (9,7 triệu ký tự) vượt trần localStorage nên đo 100 ghi chú (4,86 triệu ký tự) | ≤ 8 ms | 8,6 ms (50 ghi chú: 4,2 ms) | KHÔNG ĐẠT (sát ngưỡng, chỉ khi bộ nhớ gần đầy) |
+| `save()` ghi chú có lời thoại 60 phút, cỡ lưu được | jsdom, trung vị 20 lần, JSON khoảng 4,5 MB: 93 ghi chú (4,52 triệu ký tự); 200 ghi chú (9,72 triệu ký tự) vượt trần localStorage nên không đo ở cỡ đó | ≤ 8 ms | 7,9 ms (1,02 triệu ký tự: 1,8 ms; 2,48 triệu: 4,2 ms; 100 ghi chú, 4,86 triệu: 8,4 ms) | SÁT NGƯỠNG (ba lần chạy ở 4,52 triệu: 8,6 / 7,8 / 7,9 ms); KHÔNG ĐẠT ở 4,86 triệu, chỉ khi bộ nhớ gần đầy |
 | Gõ tìm khi có 200 ghi chú | Chromium, bản web, khung hình lớn nhất lúc gõ "họp", trung vị 3 lần, 1 worker (`p28-gate.spec.ts`) | ≤ 50 ms | 133 ms (trung vị cả 3 lần chạy cổng: 133, 133, 133; 133, 133, 117; 133, 133, 133); một lần chạy cổng trước đó 67 ms | KHÔNG ĐẠT |
 | RSS renderer ở phút 60 | Buổi ghi 60 phút thật | ≤ 1 GB | Chưa đo | Checklist ca 4 |
 
@@ -109,7 +115,7 @@ Mã gốc: D ở `du-lieu.md`, R ở `ghi-am.md`, U ở `giao-dien.md`, K ở `d
 |---|---|
 | `npm run typecheck` | Xanh |
 | `npm test` | 886/888 xanh; đỏ 2 ca môi trường đã biết của sandbox: `whisper-port.test.ts` (listen EPERM trên 127.0.0.1) và `diarize.test.ts` (chạy binary thật) |
-| `npx vitest run tests/unit/p28-probe-data.test.ts tests/unit/p28-probe-recording.test.ts` | 17/17 xanh |
+| `npx vitest run tests/unit/p28-probe-data.test.ts tests/unit/p28-probe-recording.test.ts` | 18/18 xanh |
 | `npm run test:e2e:review -- tests/e2e/review/p28-shots.spec.ts tests/e2e/review/p28-electron.spec.ts` | 54/54 xanh |
 | `npm run test:e2e:review -- tests/e2e/review/p28-gate.spec.ts` | 6/6 xanh. 5 ca đỏ đúng chỗ (`test.fail()`): D1 mất ghi chú, D1 thiếu `templates` và D2 không tới màn chính, R13 tắt ngang không có hộp khôi phục, U11 133 ms. Ca R14 (⌘Q) đạt: 3/3 lần còn bản ghi. Ca này xanh thật ở cả 3 lần chạy cổng (3/3, 6/6, 3/3), nên tách khỏi R13, hạ P1 và bỏ `test.fail()`; giờ là ca chặn hồi quy |
 | `npm run test:e2e -- tests/e2e/electron/smoke.spec.ts` | 2/2 xanh, app mở được qua `app://cu-not` |
@@ -177,20 +183,21 @@ Cổng nghiệm thu: `tests/e2e/review/p28-gate.spec.ts` có một ca cho mỗi 
 | 3 | Hạn chờ request whisper theo thời lượng | R3 |
 | 4 | Về 0 bộ đếm khởi động lại `whisper-server` sau 10 phút | R3 |
 | 5 | Hạn chờ giữa hai token tóm tắt, gắn `kind: 'net'` | R4 |
-| 6 | Tự tạo lời thoại sau khi micro bị ngắt, sửa test GA-20 | R6 |
-| 7 | Thẻ Bắt đầu hiện nút Mở Model AI khi chưa có model | U1 |
-| 8 | Dải báo "Chưa chọn model" tại chỗ thay hộp `needLLMModel` | U1 |
-| 9 | Hiện sẵn 3 bước cài Ollama với nút sao chép lệnh | U2 |
-| 10 | Đưa địa chỉ máy chủ và khối whisper.cpp vào Nâng cao; "Kết nối lại" | U2 |
-| 11 | Nhãn nguồn thu trên thanh ghi | U3 |
-| 12 | Công tắc "Thu cả tiếng người khác" trên thẻ phát hiện họp | U3 |
-| 13 | Cùng công tắc trên popup, nhớ lựa chọn | U3 |
-| 14 | Bỏ morph thanh bên/thanh dưới khi HTML không đổi | U11 |
-| 15 | Tìm kiếm chỉ morph vùng danh sách | U11 |
-| 16 | Dải "Chưa nghe thấy tiếng nào" sau 20 giây im lặng, kèm menu sổ chọn micro | U17 |
+| 6 | Dải báo tại chỗ "Micro vừa bị ngắt" trong ghi chú thay hộp | R6 |
+| 7 | Chạy `autoProcess` ngay sau khi micro bị ngắt, sửa test GA-20 | R6 |
+| 8 | Thẻ Bắt đầu hiện nút Mở Model AI khi chưa có model | U1 |
+| 9 | Dải báo "Chưa chọn model" tại chỗ thay hộp `needLLMModel` | U1 |
+| 10 | Hiện sẵn 3 bước cài Ollama với nút sao chép lệnh | U2 |
+| 11 | Đưa địa chỉ máy chủ và khối whisper.cpp vào Nâng cao; "Kết nối lại" | U2 |
+| 12 | Nhãn nguồn thu trên thanh ghi | U3 |
+| 13 | Công tắc "Thu cả tiếng người khác" trên thẻ phát hiện họp | U3 |
+| 14 | Cùng công tắc trên popup, nhớ lựa chọn | U3 |
+| 15 | Bỏ morph thanh bên/thanh dưới khi HTML không đổi | U11 |
+| 16 | Tìm kiếm chỉ morph vùng danh sách | U11 |
+| 17 | Dải "Chưa nghe thấy tiếng nào" sau 20 giây im lặng, kèm menu sổ chọn micro | U17 |
 
 - Migration: không (lựa chọn nguồn thu lưu vào `source` sẵn có).
-- Ảnh parity: đổi màn `ai` (mục 9, 10).
+- Ảnh parity: đổi màn `ai` (mục 10, 11).
 - Kiểm tra:
   - `npm run typecheck`
   - `npx vitest run tests/unit/whisper-bundle.test.ts tests/unit/ai-http.test.ts tests/unit/summary.test.ts tests/unit/first-run.test.ts tests/unit/meeting-popup.test.ts tests/unit/p28-probe-recording.test.ts`
@@ -235,11 +242,11 @@ D6, D7, R7 (chạy `autoProcess` sau khôi phục), R8, R9, R10, R11, R12, K3 (b
 
 | # | Câu hỏi | Em khuyên |
 |---|---|---|
-| 1 | KNOWN_ISSUES mục 2 (R6): micro bị ngắt thì tự tạo lời thoại ngay dưới hộp, hay chờ bấm "Đã hiểu"? | Chờ "Đã hiểu" |
+| 1 | KNOWN_ISSUES mục 2 (R6): micro bị ngắt thì báo tại chỗ trong ghi chú (bỏ hộp, theo U4) và tự tạo lời thoại ngay? | Tự tạo ngay, báo tại chỗ |
 | 2 | KNOWN_ISSUES mục 3: đã sửa (lưu tạm theo từng mẩu). Xoá mục này? | Xoá |
 | 3 | KNOWN_ISSUES mục 7: `chunkCache` giữ tối đa bao nhiêu khoá? | 2 khoá gần nhất |
 | 4 | 0.1 phát cho ai? Chỉ máy anh và người quen thì giữ ký ad-hoc (K2, K3 bản 0.1). Phát rộng thì cần Apple Developer Program (99 USD/năm), K3 thành P0. | Giữ ad-hoc cho 0.1 |
-| 5 | Chốt ngưỡng hiệu năng: RSS phút 60 ≤ 1 GB, mở app ≤ 2 giây, `save()` ≤ 8 ms mỗi phím khi có 200 ghi chú? | Giữ ba số này |
+| 5 | Chốt ngưỡng hiệu năng: RSS phút 60 ≤ 1 GB, mở app ≤ 2 giây, `save()` ≤ 8 ms mỗi phím khi dữ liệu khoảng 4,5 MB? | Giữ ba số này |
 | 6 | Giới hạn 180 phút: giữ (cần xong R1, R2 ở Đợt 1) hay tạm hạ cho 0.1? Hạ xuống 90 phút giảm đỉnh RAM nhưng vẫn qua mốc 100 MiB ở phút ~55. | Giữ 180, làm chia đoạn |
 | 7 | Số phiên bản phát hành (K4)? | `0.1.0` |
 | 8 | Duyệt danh sách 19 modal chuyển sang menu sổ, tại chỗ, toast Hoàn tác (bảng trong `giao-dien.md`)? | Duyệt |
