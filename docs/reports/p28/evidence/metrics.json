@@ -169,14 +169,14 @@
   },
   "electron.d1.closeWindow": {
     "platform": "darwin",
-    "noteId": "n-drf8a5",
+    "noteId": "n-0kbk7t",
     "pendingBefore": {
-      "noteId": "n-drf8a5",
-      "title": "Ghi âm 15:02 19/10",
+      "noteId": "n-0kbk7t",
+      "title": "Ghi âm 15:42 19/10",
       "mime": "audio/webm;codecs=opus",
       "seconds": 5,
       "parts": 1,
-      "at": 1792396975184
+      "at": 1792399375083
     },
     "windowsAfterClose": [
       {
@@ -185,7 +185,7 @@
     ],
     "stillRecording": true,
     "timer": "00:13",
-    "at": "2026-10-19T08:03:03.596Z"
+    "at": "2026-10-19T08:43:03.879Z"
   },
   "electron.d2.quitApp": {
     "noteId": "n-2pvjsi",
