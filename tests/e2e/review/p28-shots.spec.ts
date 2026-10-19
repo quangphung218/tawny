@@ -1,11 +1,15 @@
+import { mkdirSync, readFileSync } from 'node:fs';
+import path from 'node:path';
 import { expect, test, type Page } from '@playwright/test';
-import { BASE_SETTINGS, FAKE_MEDIA_ARGS, openApp, recordFor, recordFromHome, STORE_KEY, waitRecording } from '../recording/helpers';
-import { markShot, median, note, putMetric, round, seedNotes, type Target, type Theme, themeName, wavBuffer } from './helpers';
+import { around, GREEN, mark, type Mark } from '../evidence/mark';
+import { BASE_SETTINGS, FAKE_MEDIA_ARGS, LLM_READY, meterSample, mockOllama, OLLAMA_MODELS, OLLAMA_URL, openApp, recordFor, recordFromHome, STORE_KEY, waitRecording } from '../recording/helpers';
+import { EVIDENCE, markShot, median, note, putMetric, round, seedNotes, type Target, type Theme, themeName, wavBuffer } from './helpers';
 
 /* P28 · ảnh khoanh lỗi giao diện theo mục "Danh sách ảnh cần chụp" của docs/reports/p28/giao-dien.md.
    Mỗi dòng của bảng là một test: đi tới trạng thái, khoanh đỏ phần tử ở cột cuối kèm mã lỗi, chụp khung nhìn vào
    docs/reports/p28/evidence/<mã><a|b|c>-<rộng>-<sang|toi>.png (chữ cái phân biệt các ảnh cùng mã). U11 đo khung hình khi gõ tìm,
    ghi vào metrics.json. Bản build web có dữ liệu mẫu; "người mới" đi qua thiết lập lần đầu (openApp của recording/helpers).
+   Phần "Trạng thái trong flow đã duyệt" ở cuối file: ca ĐẠT (mã S…) khoanh xanh chú thích "đạt", ca LỖI khoanh đỏ như trên.
    Chạy: npm run test:e2e -- tests/e2e/review/p28-shots.spec.ts */
 
 test.use({ permissions: ['microphone'], launchOptions: { args: FAKE_MEDIA_ARGS } });
@@ -81,6 +85,20 @@ async function modalShown(page: Page, timeout = 10_000) {
 async function shoot(page: Page, code: string, width: number, theme: Theme, targets: Target[]) {
   await page.waitForTimeout(300);
   await markShot(page, file(code, width, theme), targets);
+}
+/** Ca ĐẠT: như shoot nhưng khoanh xanh (chú thích ngắn "đạt…" để ít đè chữ); targets rỗng thì chụp không khoanh */
+async function shootOk(page: Page, code: string, width: number, theme: Theme, targets: Target[]) {
+  await page.waitForTimeout(300);
+  const marks: Mark[] = [];
+  for (const t of targets) {
+    const el = t.el.first();
+    if (!(await el.waitFor({ state: 'visible', timeout: 8000 }).then(() => true, () => false))) { note(`${code}: không thấy phần tử cho "${t.text}", ảnh không có khung này`); continue; }
+    await el.scrollIntoViewIfNeeded().catch(() => {});
+    marks.push(await around(el, GREEN, t.text, 4, t.below));
+  }
+  await mark(page, marks);
+  mkdirSync(EVIDENCE, { recursive: true });
+  await page.screenshot({ path: path.join(EVIDENCE, file(code, width, theme)), caret: 'hide' });
 }
 const LLM = (page: Page) => page.locator('.ai-slot[aria-labelledby="ai-llm-title"]');
 
@@ -390,4 +408,231 @@ test('@p28 U15 Ghi âm (tối): ô màu file không thư mục sáng chói', asy
   await go(page, '#/recordings');
   const item = page.locator('.rec-item', { hasText: 'p28-khong-thu-muc' });
   await shoot(page, 'U15', 1280, 'dark', [{ el: item.locator('.row-icon'), text: 'U15 · #EAE5F1 cứng, không theo chế độ tối', below: true }]);
+});
+
+/* =====================================================================
+   Trạng thái trong flow đã duyệt (mục "Kết luận theo trạng thái" của giao-dien.md)
+   ===================================================================== */
+const CORS = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': '*' };
+const OLLAMA_TAGS = JSON.stringify({ models: OLLAMA_MODELS.map(name => ({ name })) });
+/** Người mới mở trình soạn của một ghi chú mới (ghi không qua hộp kiểm tra) */
+async function newNoteAsNewUser(page: Page, recording: Record<string, any>, clock: 'fixed' | 'flow' = 'fixed') {
+  await openNew(page, '#/home', { clock, settings: { recording: { precheck: false, ...recording } } });
+  await page.locator('#sidebar a[href="#/new"]').first().click();
+  await expect(page).toHaveURL(/#\/note\/n-/);
+  await expect(page.locator('#view .title-input').first()).toBeVisible();
+}
+/** Thiết lập lần đầu từ đầu, dừng ở bước 2 (chưa tích đồng ý) */
+async function onboardingStep2(page: Page) {
+  await size(page, 1280, 'light');
+  await page.goto('/#/home');
+  await page.evaluate(() => new Promise<void>(res => { localStorage.clear(); const r = indexedDB.deleteDatabase('cu-not-audio'); r.onsuccess = r.onerror = r.onblocked = () => res(); }));
+  await page.reload();
+  await page.locator('#ob-name').fill('Người thử');
+  await page.locator('[data-form="ob-name"] button[type="submit"]').click();
+  await expect(page.locator('#ob-agree-field')).toBeVisible();
+}
+
+/* ---------- Trang chủ: rỗng ---------- */
+test('@p28 S1 Trang chủ rỗng sau khi xoá dữ liệu mẫu', async ({ page }) => {
+  await openNew(page);
+  await page.locator('[data-action="sample-clear"]').first().click();
+  await modalShown(page);
+  await page.locator('#modal-root [data-action="confirm-ok"]').click();
+  await expect(page.locator('#view .home-grid .empty.empty-sm')).toBeVisible();
+  note(`Gần đây: "${(await page.locator('#view .empty.empty-sm h3').textContent())?.trim()}"; hero: "${(await page.locator('.hero p.muted').textContent())?.trim()}"`);
+  await shootOk(page, 'S1', 1280, 'light', [{ el: page.locator('#view .home-grid .empty.empty-sm'), text: 'đạt · rỗng đúng design/first-run.md §6', below: true }]);
+});
+
+/* ---------- Thiết lập lần đầu: lỗi bỏ trống, đang lưu ---------- */
+test('@p28 S2a thiết lập: bấm Đồng ý mà chưa tích ô', async ({ page }) => {
+  await onboardingStep2(page);
+  await page.locator('[data-action="ob-finish"]').click();
+  await expect(page.locator('#ob-agree-field')).toHaveClass(/has-error/);
+  note(`focus sau khi báo lỗi: ${await page.evaluate(() => document.activeElement?.id || 'không')}`);
+  await shootOk(page, 'S2a', 1280, 'light', [{ el: page.locator('#ob-agree-field'), text: 'đạt' }]);
+});
+
+test('@p28 S2b thiết lập: Đồng ý và bắt đầu (lưu đồng bộ, vào thẳng Trang chủ)', async ({ page }) => {
+  await onboardingStep2(page);
+  await page.locator('#ob-agree-field label.check').click();
+  await page.locator('[data-action="ob-finish"]').click();
+  const welcome = page.locator('#toast-root .toast', { hasText: 'Chào mừng' });
+  await expect(welcome).toBeVisible();
+  note(`đã lưu onboarded: ${await page.evaluate(k => JSON.parse(localStorage.getItem(k) as string).settings.onboarded, STORE_KEY)}`);
+  await shootOk(page, 'S2b', 1280, 'light', [{ el: welcome, text: 'đạt · không cần trạng thái đang lưu' }]);
+});
+
+/* ---------- Trình soạn: chưa tóm tắt, đang tóm tắt, lỗi model, nhiều phiên bản ---------- */
+test('@p28 S3a ghi chú chưa tóm tắt: tab Bản tóm tắt khoá, nút Tóm tắt cuộc họp sẵn', async ({ page }) => {
+  await openSample(page);
+  await page.locator('#sidebar a[href="#/new"]').first().click();
+  await expect(page).toHaveURL(/#\/note\/n-/);
+  await expect(page.locator('[data-action="note-tab"][data-value="enhanced"]')).toHaveAttribute('aria-disabled', 'true');
+  await shootOk(page, 'S3a', 1280, 'light', [{ el: page.locator('#view [data-action="enhance"]'), text: 'đạt', below: true }]);
+});
+
+test('@p28 U4d đang tóm tắt: hộp thoại che cả màn', async ({ page }) => {
+  // Ollama giả không bao giờ trả lời: giữ trạng thái đang tóm tắt
+  await page.route(OLLAMA_URL + '/**', () => {});
+  await openSample(page, 1280, 'light', LLM_READY);
+  await openNote(page);
+  await page.locator('#view [data-action="enhance"]').click();
+  await modalShown(page);
+  note(`hộp: ${await page.locator('#modal-root #modal-title').textContent()}`);
+  await shoot(page, 'U4d', 1280, 'light', [{ el: page.locator('#modal-root .modal'), text: 'U4 · đang tóm tắt mở hộp thoại, nên là thanh xử lý' }]);
+});
+
+test('@p28 U4e lỗi model: hộp Chưa tóm tắt được', async ({ page }) => {
+  await page.route(OLLAMA_URL + '/**', r => r.abort('connectionrefused'));
+  await page.route('http://127.0.0.1:11434/**', r => r.abort('connectionrefused'));
+  await openSample(page, 1280, 'light', LLM_READY);
+  await openNote(page);
+  await page.locator('#view [data-action="enhance"]').click();
+  await expect(page.locator('#modal-root #modal-title')).toHaveText('Chưa tóm tắt được', { timeout: 20_000 });
+  await page.waitForTimeout(400);
+  note(`nội dung lỗi: ${(await page.locator('#modal-root .modal-body').textContent().catch(() => ''))?.trim().slice(0, 200)}`);
+  await shoot(page, 'U4e', 1280, 'light', [{ el: page.locator('#modal-root .modal'), text: 'U4 · lỗi model mở hộp thoại; U2 · lộ lệnh ollama' }]);
+});
+
+test('@p28 S3d nhiều phiên bản: thanh phiên bản sau khi tóm tắt lại', async ({ page }) => {
+  await mockOllama(page, 300);
+  await openSample(page, 1280, 'light', LLM_READY);
+  await openNote(page);
+  await page.locator('#view [data-action="enhance"]').click();
+  const bar = page.locator('#view .ver-bar');
+  await expect(bar).toBeVisible({ timeout: 20_000 });
+  await expect(bar.locator('.ver-info strong')).toContainText(/Phiên bản \d+\/\d+/);
+  note(`thanh phiên bản: ${(await bar.locator('.ver-info').textContent())?.trim()}`);
+  await shootOk(page, 'S3d', 1280, 'light', [{ el: bar, text: 'đạt' }]);
+});
+
+/* ---------- Model AI: đang kết nối, đã kết nối ---------- */
+test('@p28 S4a Model AI: đang kết nối Ollama', async ({ page }) => {
+  // Trả lời sau 3 giây (fetchJSON tự huỷ sau 4 giây): đủ lâu để chụp lúc đang kiểm tra
+  await page.route(OLLAMA_URL + '/**', async r => {
+    await new Promise(res => setTimeout(res, 3000));
+    await r.fulfill({ status: 200, headers: CORS, contentType: 'application/json', body: OLLAMA_TAGS }).catch(() => {});
+  });
+  await openSample(page);
+  await go(page, '#/ai');
+  await LLM(page).locator('[data-action="ai-provider"][data-slot="llm"][data-value="ollama"]').click();
+  await LLM(page).locator('[data-action="ai-test"][data-slot="llm"]').click();
+  await expect(LLM(page).locator('[data-action="ai-test"][aria-busy="true"]')).toBeVisible();
+  await shootOk(page, 'S4a', 1280, 'light', [
+    { el: LLM(page).locator('.ai-slot-head .badge'), text: 'đạt', below: true },
+    { el: LLM(page).locator('[data-action="ai-test"][data-slot="llm"]'), text: 'đạt' },
+  ]);
+});
+
+test('@p28 S4b Model AI: đã kết nối Ollama, có danh sách model', async ({ page }) => {
+  await page.route(OLLAMA_URL + '/**', r => r.fulfill({ status: 200, headers: CORS, contentType: 'application/json', body: OLLAMA_TAGS }));
+  await openSample(page);
+  await go(page, '#/ai');
+  await LLM(page).locator('[data-action="ai-provider"][data-slot="llm"][data-value="ollama"]').click();
+  await LLM(page).locator('[data-action="ai-test"][data-slot="llm"]').click();
+  await expect(LLM(page).locator('.ai-slot-head .badge')).toContainText('Đã kết nối', { timeout: 10_000 });
+  await expect(page.locator('#ai-llm-model')).toBeEnabled();
+  await shootOk(page, 'S4b', 1280, 'light', [
+    { el: LLM(page).locator('.ai-slot-head .badge'), text: 'đạt', below: true },
+    { el: page.locator('#ai-llm-model'), text: 'đạt' },
+  ]);
+});
+
+/* ---------- Ghi âm: đếm ngược, micro im lặng ---------- */
+test('@p28 S5a Ghi âm: đếm ngược 3 giây có nút Huỷ', async ({ page }) => {
+  await newNoteAsNewUser(page, { countdown: true });
+  await page.locator('#view [data-action="rec-start"]').first().click();
+  await expect(page.locator('.countdown .cd-box')).toBeVisible();
+  note(`focus khi đếm ngược: ${await page.evaluate(() => document.activeElement?.textContent?.trim() || 'không')}`);
+  await shootOk(page, 'S5a', 1280, 'light', [{ el: page.locator('.countdown .cd-box'), text: 'đạt' }]);
+});
+
+test('@p28 U17 Ghi âm: micro im lặng, app không báo gì', async ({ page }) => {
+  test.setTimeout(90_000);
+  await newNoteAsNewUser(page, { countdown: false }, 'flow');
+  // Mọi micro trả luồng im lặng (micro tắt tiếng phần cứng hay hỏng): ensureLiveMic không tìm được micro khác có tiếng
+  await page.evaluate(() => {
+    navigator.mediaDevices.getUserMedia = async () => new AudioContext().createMediaStreamDestination().stream;
+  });
+  await page.locator('#view [data-action="rec-start"]').first().click();
+  await waitRecording(page);
+  await recordFor(page, 6);
+  const meter = await page.evaluate(meterSample, '.toolbar .lvl');
+  const warn = await page.locator('#view .toolbar, #recbar-root, #toast-root').filter({ hasText: /không (nghe|thu)|im lặng|kiểm tra micro/i }).count();
+  note(`vạch mức âm: cao nhất ${meter.max}, ${meter.distinct} mức khác nhau; cảnh báo im lặng trên màn: ${warn}`);
+  await shoot(page, 'U17', 1280, 'light', [{ el: page.locator('.toolbar'), text: 'U17 · 6 giây không có tiếng mà không báo, tới 15 phút mới tự dừng', below: true }]);
+});
+
+/* ---------- Popup: đang ghi (đã dừng: xem giao-dien.md, không chụp được) ---------- */
+test('@p28 S6a đang ghi: phát hiện app họp không mời ghi trùng (đường chung với popup)', async ({ page }) => {
+  test.setTimeout(90_000);
+  await newNoteAsNewUser(page, { countdown: false }, 'flow');
+  await page.locator('#view [data-action="rec-start"]').first().click();
+  await waitRecording(page);
+  await go(page, '#/settings');
+  await page.locator('[data-action="detect-sim"]').click();
+  const t = page.locator('#toast-root .toast', { hasText: 'Đang ghi rồi' });
+  await expect(t).toBeVisible();
+  await expect(page.locator('#detect-root .detect-card')).toHaveCount(0);
+  await shootOk(page, 'S6a', 1280, 'light', [{ el: t, text: 'đạt · không hiện thẻ, không mở popup' }]);
+});
+
+/* ---------- Flow 3: lọc, sửa tại chỗ, đánh dấu việc xong, xuất Markdown ---------- */
+test('@p28 S7a Ghi chú: lọc thư mục Khách hàng và nhãn demo', async ({ page }) => {
+  await openSample(page);
+  await go(page, '#/notes');
+  await page.locator('.folder-nav [data-action="notes-folder"][data-value="khach-hang"]').click();
+  await page.locator('.folder-nav [data-action="notes-tag"][data-value="demo"]').click();
+  await expect(page.locator('.folder-nav [data-action="notes-tag"][data-value="demo"]')).toHaveAttribute('aria-pressed', 'true');
+  const rows = page.locator('#view .note-row');
+  note(`còn ${await rows.count()} ghi chú: ${(await rows.allTextContents()).map(s => s.trim().slice(0, 40)).join(' | ')}`);
+  await shootOk(page, 'S7a', 1280, 'light', [{ el: page.locator('.folder-nav'), text: 'đạt', below: true }]);
+});
+
+test('@p28 S7b sửa tiêu đề và tổng quan tại chỗ, tải lại vẫn còn', async ({ page }) => {
+  await openSample(page);
+  await openNote(page);
+  await page.locator('#view .title-input').fill('Standup nhóm sản phẩm (đã sửa)');
+  await page.locator('[data-action="note-tab"][data-value="enhanced"]').click();
+  const sum = page.locator('.enh-section [data-enh="summary"]');
+  await sum.click();
+  await page.keyboard.press('End');
+  await page.keyboard.type(' Đã sửa tại chỗ.');
+  await page.keyboard.press('Enter'); // Enter rời ô và lưu (events/keys.ts)
+  await page.reload();
+  await expect(page.locator('#view .title-input')).toHaveValue('Standup nhóm sản phẩm (đã sửa)');
+  const saved = await page.evaluate(({ k, id }) => JSON.parse(localStorage.getItem(k) as string).notes.find((n: any) => n.id === id).enhanced.summary as string, { k: STORE_KEY, id: NOTE });
+  note(`tổng quan đã lưu kết thúc bằng: "${saved.slice(-40)}"`);
+  expect(saved).toContain('Đã sửa tại chỗ.');
+  await page.locator('[data-action="note-tab"][data-value="enhanced"]').click();
+  await shootOk(page, 'S7b', 1280, 'light', [{ el: page.locator('.enh-section [data-enh="summary"]'), text: 'đạt' }]);
+});
+
+test('@p28 U18 Việc cần làm: tick xong thì việc biến mất, không có Hoàn tác', async ({ page }) => {
+  await openSample(page);
+  await go(page, '#/tasks');
+  const row = page.locator('#view .task-row:not(.is-done)').first();
+  const text = ((await row.locator('.check-text-main').textContent()) || '').trim();
+  await row.locator('label.check').click();
+  await page.waitForTimeout(600); // màn lọc "Đang mở" vẽ lại sau 450 ms
+  await expect(page.locator('#view .task-row', { hasText: text })).toHaveCount(0);
+  const t = page.locator('#toast-root .toast', { hasText: 'Đã đánh dấu xong' });
+  note(`việc "${text.slice(0, 40)}" đã rời danh sách; nút Hoàn tác trên thông báo: ${await t.locator('[data-toast-undo]').count()}`);
+  await shoot(page, 'U18', 1280, 'light', [{ el: t, text: 'U18 · việc vừa tick biến mất, thông báo không có Hoàn tác' }]);
+});
+
+test('@p28 S7d Xuất file › Tải bản tóm tắt (.md)', async ({ page }) => {
+  await openSample(page);
+  await openNote(page);
+  await page.locator('#view [data-action="open-share"]').click();
+  const item = page.locator('.menu [data-action="export-summary-md"]');
+  await expect(item).toBeVisible();
+  await shootOk(page, 'S7d', 1280, 'light', [{ el: item, text: 'đạt' }]);
+  const dl = page.waitForEvent('download');
+  await item.click();
+  const d = await dl;
+  const md = readFileSync(await d.path(), 'utf8');
+  note(`tên file: ${d.suggestedFilename()}; mục: ${md.split('\n').filter(l => l.startsWith('## ')).join(', ')}`);
+  expect(md).toContain('## Việc cần làm');
 });
