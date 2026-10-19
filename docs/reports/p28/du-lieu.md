@@ -10,13 +10,13 @@ Chạy `npx vitest run tests/unit/p28-probe-data.test.ts`, đọc các dòng `[P
 
 | Số ghi chú | JSON (ký tự) | `save()` trung vị / 20 lần | Vượt 5,24 triệu ký tự |
 |---|---|---|---|
-| 1 | ≈ 49.000 (ước tính từ cấu trúc) | | |
-| 50 | ≈ 2,4 triệu (ước tính) | lấy từ dòng `[P28] 50 ghi chú` | không |
-| 200 | ≈ 9,8 triệu (ước tính) | lấy từ dòng `[P28] 200 ghi chú` | có |
-| 500 | ≈ 24,5 triệu (ước tính) | lấy từ dòng `[P28] 500 ghi chú` | có |
+| 1 | 48.606 | | không |
+| 50 | 2.432.604 | 4,8 ms | không |
+| 200 | 9.723.593 | 19,8 ms | có |
+| 500 | 24.305.757 | 45,6 ms | có |
 
-- Giới hạn localStorage của Chromium/Electron là 10 MiB mỗi origin, tính theo UTF-16, nên khoảng 5,24 triệu ký tự. Với ≈ 49.000 ký tự mỗi buổi, app chạm trần sau khoảng **107 cuộc họp 60 phút** (khoảng 5 tháng nếu họp 1 buổi mỗi ngày làm việc).
-- Thời gian đo trong jsdom, với `localStorage` là `Map` trong bộ nhớ: con số chủ yếu là `JSON.stringify`. Trong Electron còn thêm phần ghi xuống đĩa. Ngưỡng tạm: 8 ms mỗi phím khi có 200 ghi chú.
+- Giới hạn localStorage của Chromium/Electron là 10 MiB mỗi origin, tính theo UTF-16, nên khoảng 5,24 triệu ký tự. Với 48.606 ký tự mỗi buổi, app chạm trần sau khoảng **107 cuộc họp 60 phút** (khoảng 5 tháng nếu họp 1 buổi mỗi ngày làm việc).
+- Thời gian đo trong jsdom, với `localStorage` là `Map` trong bộ nhớ: con số chủ yếu là `JSON.stringify`. Trong Electron còn thêm phần ghi xuống đĩa. Thời gian dao động giữa các lần chạy: một lần chạy lại cho 4,3 / 20,6 / 54,7 ms. Ngưỡng tạm là 8 ms mỗi phím khi có 200 ghi chú; số đo 19,8 ms vượt ngưỡng hơn 2 lần. Thực tế, trần quota (D3) chặn trước khi tới 200 ghi chú cỡ này.
 
 ## Bảng phát hiện
 
@@ -24,8 +24,8 @@ Chạy `npx vitest run tests/unit/p28-probe-data.test.ts`, đọc các dòng `[P
 |---|---|---|---|---|
 | D1 | P0 | `load()` gặp JSON hỏng, hoặc thiếu `notes` hay `templates`: thay toàn bộ bằng dữ liệu mẫu `fresh()` rồi ghi đè khoá ngay. Không báo, không giữ bản sao. Chỉ thiếu `templates` cũng mất cả ghi chú, tên, cài đặt. | Đặt chuỗi JSON bị cắt 20 ký tự cuối vào `hat-ghi-chu-proto-v1`, mở app. | `load() với dữ liệu hỏng › JSON hỏng…`, `› thiếu templates…` |
 | D2 | P0 | Có `notes` và `templates` nhưng thiếu `settings`: `migrate()` nằm ngoài `try`, bước v0 → v1 đọc `s.settings.theme` nên ném `TypeError`. Lỗi lọt ra `core/state.ts` lúc import, app trắng màn và lần mở nào cũng vậy. | Lưu `{notes:[…],templates:[…]}` không có `settings`, mở app. | `› thiếu settings: load() ném lỗi…` |
-| D3 | P0 | Bộ nhớ đầy: `save()` báo toast 8 giây một lần rồi im. Từ đó mọi thay đổi (lời thoại, tóm tắt của buổi họp mới) chỉ còn trong RAM, đóng app là mất. `load()` ghi lại khi đầy thì im lặng. Meta bản ghi dở (`cu-not-pending-rec`) cũng ghi vào localStorage và nuốt lỗi, nên app sập lúc đó thì không khôi phục được bản ghi. | Giả `setItem` ném `QuotaExceededError`, gọi `save()` 10 lần. | `bộ nhớ đầy › save(): báo một lần…`, `› load(): … im lặng`; ước tính 107 cuộc họp ở trên |
-| D4 | P1 | `save()` chạy `JSON.stringify` toàn bộ state theo từng phím gõ ở tiêu đề, ghi chú tay và tóm tắt sửa tại chỗ (`src/events/forms.ts:66-77`). Chi phí tăng tuyến tính theo số ghi chú. | Gõ ở ô ghi chú tay khi có 200 ghi chú. | `kích thước JSON và thời gian save()` |
+| D3 | P0 | Bộ nhớ đầy: `save()` báo toast 8 giây một lần rồi im. Từ đó mọi thay đổi (lời thoại, tóm tắt của buổi họp mới) chỉ còn trong RAM, đóng app là mất. `load()` ghi lại khi đầy thì im lặng. Meta bản ghi dở (`cu-not-pending-rec`) cũng ghi vào localStorage và nuốt lỗi, nên app sập lúc đó thì không khôi phục được bản ghi. | Giả `setItem` ném `QuotaExceededError`, gọi `save()` 10 lần. | `bộ nhớ đầy › save(): báo một lần…`, `› load(): … im lặng`; chạm trần sau khoảng 107 cuộc họp 60 phút (mục Số đo) |
+| D4 | P1 | `save()` chạy `JSON.stringify` toàn bộ state theo từng phím gõ ở tiêu đề, ghi chú tay và tóm tắt sửa tại chỗ (`src/events/forms.ts:66-77`). Chi phí tăng tuyến tính theo số ghi chú. | Gõ ở ô ghi chú tay khi có 200 ghi chú. | `kích thước JSON và thời gian save()`: 4,8 ms ở 50, 19,8 ms ở 200, 45,6 ms ở 500 ghi chú |
 | D5 | P2 | `DEFAULT_SETTINGS` còn dữ liệu prototype: tên `Tuấn Anh`, `calendars.google`, `integrations.slack`, `integrations.email` bật sẵn. `ob-finish` chỉ tắt `calendars`, nên sau khi làm quen Slack và Email vẫn hiện như đã kết nối. Sau Xoá toàn bộ dữ liệu (`blank()`) các giá trị này quay lại. | Xoá toàn bộ dữ liệu, làm quen xong, mở Chia sẻ › Slack: không có lỗi "Chưa kết nối Slack". | `› DEFAULT_SETTINGS vẫn là dữ liệu prototype` |
 | D6 | P2 | localStorage và IndexedDB lệch nhau. Xoá ghi chú hay file ghi âm: `dropAudio` xoá IndexedDB trước, `save()` sau; `save()` lỗi thì ghi chú còn trỏ tới file đã mất. Ghi xong: `AudioDB.put` thành công mà `save()` lỗi thì file mồ côi. Lỗi `AudioDB.del` bị nuốt. Không có bước dọn file mồ côi. | Bộ nhớ đầy rồi xoá ghi chú có file ghi âm, mở lại app. | Đọc code: `src/recording/files.ts:16`, `src/events/click.ts:222` |
 | D7 | P2 | File ghi âm không tự xoá: `keepDays` mặc định 0 (giữ mãi). `purgeOldAudio()` chỉ chạy lúc mở app và khi đổi `keepDays`, app chạy nhiều ngày ở thanh menu thì không dọn. "Xoá mọi file ghi âm" gọi `AudioDB.clear()` không kiểm `rec.active`, nên xoá luôn các mẩu `pending-*` của buổi đang ghi. | Đang ghi, vào Cài đặt › Dữ liệu › Xoá mọi file ghi âm. | Đọc code: `src/recording/files.ts:28`, `src/events/click.ts:132` |

@@ -51,7 +51,7 @@ describe('P28 · kích thước JSON và thời gian save()', () => {
       const times: number[] = [];
       for (let k = 0; k < 20; k++) { const t0 = performance.now(); save(); times.push(performance.now() - t0); }
       const chars = mem.get(STORE_KEY)!.length;
-      console.log(`[P28] ${count} ghi chú: JSON ${chars} ký tự (${(chars / 1048576).toFixed(1)} triệu), save() trung vị ${median(times).toFixed(1)} ms / 20 lần, vượt 5,24 triệu ký tự: ${chars > LIMIT_CHARS ? 'có' : 'không'}`);
+      console.log(`[P28] ${count} ghi chú: JSON ${chars} ký tự (${(chars / 1e6).toFixed(1)} triệu), save() trung vị ${median(times).toFixed(1)} ms / 20 lần, vượt 5,24 triệu ký tự: ${chars > LIMIT_CHARS ? 'có' : 'không'}`);
       // save() ghi lại toàn bộ state mỗi lần gọi (mỗi phím gõ ở tiêu đề, ghi chú tay, tóm tắt)
       expect(chars).toBeGreaterThan(perNote * count);
     }
