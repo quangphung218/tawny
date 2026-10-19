@@ -7,6 +7,7 @@ Mức: **P0** chặn bản 0.1 (mất dữ liệu, không ghi được, không r
 ## Mục lục
 
 - [Bảng phát hiện](#bảng-phát-hiện)
+- [Kết luận theo trạng thái](#kết-luận-theo-trạng-thái)
 - [Các chỗ gọi modal](#các-chỗ-gọi-modal)
 - [Danh sách ảnh cần chụp](#danh-sách-ảnh-cần-chụp)
 
@@ -29,6 +30,32 @@ Mức: **P0** chặn bản 0.1 (mất dữ liệu, không ghi được, không r
 | U13 | Popup menubar, thẻ phát hiện họp trong app | Hai nơi xếp nút khác nhau: thẻ trong app là Bỏ qua · Không hỏi với X · **Ghi âm**; popup là Không hỏi với X (bên trái) · Bỏ qua · **Ghi âm** (`src/detect/index.ts:189`, `src/popup/main.ts:38`). Popup không đặt focus vào nút nào; Enter ở bất kỳ đâu là bắt đầu ghi. | Cùng một lời mời mà vị trí nút đổi, dễ bấm nhầm "Không hỏi với Zoom" (tắt hẳn nhắc). | P2 | Thống nhất thứ tự theo popup (lệnh tắt hẳn đứng riêng bên trái), giữ "Ghi âm" ở cuối. · S · thấp · không. |
 | U14 | Bản tóm tắt | Chữ sửa tại chỗ (`contenteditable`) chỉ có viền khi đã focus (`src/styles/screens.css:86-87`), không có dấu hiệu khi rê chuột; gợi ý duy nhất là dòng nhỏ "Bấm vào chữ để sửa." | Người dùng không biết đoạn nào sửa được, hoặc sửa nhầm khi chỉ định bôi đen để chép. | P2 | Thêm nền `--hover-bg` khi rê chuột và con trỏ chữ cho `[contenteditable="true"]`. · S · thấp · không (parity chụp tab Ghi chú của tôi). |
 | U15 | Ghi âm (chế độ tối) | Ô màu của file ghi âm không thuộc thư mục dùng màu cứng `#EAE5F1` (`src/screens/recordings.ts:19`), không theo token, nên ở chế độ tối là ô sáng chói giữa thẻ tối. | Lệch tông, trông như lỗi vẽ. | P2 | Dùng `var(--surface-3)` làm màu mặc định. · S · thấp · có (recordings, tối). |
+| U17 | Ghi âm | Micro im lặng (tắt tiếng phần cứng, hỏng, chọn nhầm thiết bị): lúc bắt đầu, `ensureLiveMic` chỉ đổi micro khi tìm được micro khác có tiếng (`src/recording/devices.ts:63`), không thì ghi tiếp mà không báo. Trong lúc ghi chỉ có vạch mức âm nằm im; `recWatch` chờ đủ `silenceMin` (mặc định 15 phút) rồi tự dừng (`src/recording/capture.ts:194`). | Họp xong mới biết file ghi không có tiếng, không có lời thoại và tóm tắt. | P1 | Sau 20 giây không có tiếng (`media.lastVoice`), thanh ghi hiện dải tại chỗ "Chưa nghe thấy tiếng nào" kèm menu sổ chọn micro; có tiếng lại thì ẩn. · S · thấp (dùng ngưỡng tiếng của `hearTick`) · không. |
+| U18 | Việc cần làm | Tick một việc ở màn Việc cần làm (bộ lọc mặc định "Đang mở") thì sau 450 ms việc rời danh sách; thông báo "Đã đánh dấu xong." chỉ hiện 1,5 giây, không có Hoàn tác (`src/events/forms.ts:41`). | Tick nhầm thì phải đổi sang bộ lọc "Đã xong", tìm lại việc để bỏ tick. | P2 | Truyền hàm hoàn tác vào `toast()` như `remove-action` (`src/events/click.ts:229`): bỏ tick rồi vẽ lại. · S · thấp · không. |
+
+## Kết luận theo trạng thái
+
+Các trạng thái trong flow đã duyệt chưa có ảnh ở bảng trên. Ảnh mã `S…` là ca đạt (khung xanh), ảnh mã `U…` là ca lỗi (khung đỏ); cả hai nằm trong `evidence/` và do `tests/e2e/review/p28-shots.spec.ts` chụp. Trạng thái cần model dùng Ollama giả bằng `page.route`.
+
+| Màn | Trạng thái | Kết luận | Căn cứ | Ảnh |
+| --- | --- | --- | --- | --- |
+| Trang chủ | Rỗng (xoá dữ liệu mẫu) | ĐẠT | Đúng mục 6 của `design/first-run.md`: "Hôm nay lịch trống", "Chưa có ghi chú nào", "Chưa có việc nào", ẩn nút Tất cả (`src/screens/home.ts:48,56,66`). Hero vẫn ghi "Hôm nay có 0 cuộc họp trong lịch." (design để tuỳ chọn). | [S1](evidence/S1-1280-sang.png) |
+| Thiết lập lần đầu | Lỗi bỏ trống | ĐẠT | Bấm "Đồng ý và bắt đầu" khi chưa tích: dòng lỗi "Tích vào ô này để bắt đầu dùng Cú Nốt.", focus về ô tích (`src/events/click.ts:72`). Tên không bắt buộc; bỏ trống thì lưu thành "bạn" (U10). | [S2a](evidence/S2a-1280-sang.png) |
+| Thiết lập lần đầu | Đang lưu | ĐẠT | `ob-finish` lưu đồng bộ rồi vào thẳng Trang chủ kèm thông báo chào (`src/events/click.ts:165`), không có khoảng chờ cần trạng thái riêng. Lưu lỗi vì bộ nhớ đầy chỉ có thông báo của `save()` (D3). | [S2b](evidence/S2b-1280-sang.png) |
+| Trình soạn | Chưa tóm tắt | ĐẠT | Tab Bản tóm tắt khoá; nút "Tóm tắt cuộc họp" sáng khi có ghi chú tay hoặc lời thoại, khoá thì có lý do trong `title` (`src/screens/editor.ts:71,81`). Ghi chú mới chưa gõ gì vẫn bật nút (U5). | [S3a](evidence/S3a-1280-sang.png) |
+| Trình soạn | Đang tóm tắt | LỖI (U4, chỗ #15) | Bấm Tóm tắt mở hộp "Đang tóm tắt cuộc họp" che cả màn (`src/ai/summary.ts:142`); chỉ lần tự xử lý sau khi ghi mới dùng thanh xử lý. | [U4d](evidence/U4d-1280-sang.png) |
+| Trình soạn | Lỗi model | LỖI (U4 chỗ #16, U2) | Hộp "Chưa tóm tắt được" (`src/ai/summary.ts:159`); với Ollama, nội dung lộ `OLLAMA_ORIGINS="*" ollama serve` (`src/ai/providers.ts:126`). Bản tóm tắt cũ giữ nguyên, có Thử lại và Mở Model AI. | [U4e](evidence/U4e-1280-sang.png) |
+| Trình soạn | Có nhiều phiên bản | ĐẠT | Thanh "Phiên bản i/n · đang dùng" có trước/sau, Dùng bản này, So sánh, Thử model khác; bản cũ chỉ xem (`src/screens/editor.ts:248`). Nút 36 px (U6). | [S3d](evidence/S3d-1280-sang.png) |
+| Model AI | Đang kết nối | ĐẠT | Nhãn "Đang kiểm tra", nút "Đang kiểm tra…" có `aria-busy`, ô model khoá kèm lý do, lỗi lần trước ẩn (`src/screens/ai.ts:29,58,65`). | [S4a](evidence/S4a-1280-sang.png) |
+| Model AI | Đã kết nối | ĐẠT | Nhãn "Đã kết nối · N model", ô model mở và không tự chọn, thông báo "…tìm thấy N model. Chọn một model để dùng." (`src/screens/ai.ts:32,169`). | [S4b](evidence/S4b-1280-sang.png) |
+| Ghi âm | Đếm ngược | ĐẠT | Lớp phủ 3‑2‑1 "Sắp bắt đầu ghi", focus vào Huỷ, Esc huỷ, số đọc qua `aria-live` (`src/recording/capture.ts:50`). | [S5a](evidence/S5a-1280-sang.png) |
+| Ghi âm | Im lặng | LỖI (U17) | Micro không có tiếng thì không có cảnh báo nào cho tới khi tự dừng sau 15 phút. Bản web chèn lời thoại mẫu trong lúc ghi, nên ảnh vẫn có lời thoại dù micro im lặng. | [U17](evidence/U17-1280-sang.png) |
+| Popup | Đang ghi | ĐẠT | Đang ghi thì thẻ phát hiện bị bỏ và popup không mở (`src/detect/index.ts:156,172`); Chạy thử chỉ báo "Đang ghi rồi, mình không nhắc thêm." Trạng thái ghi hiện ở icon menubar: đồng hồ, "Đang ghi: <tên>", Dừng ghi (`electron/tray.ts`). Ảnh chụp đường chung trong app; menu menubar là menu của hệ điều hành, Playwright không chụp được. | [S6a](evidence/S6a-1280-sang.png) |
+| Popup | Đã dừng | CHƯA XEM ĐƯỢC | Cần `cunot-helper mic-users` và app họp thật đang giữ micro; e2e web chỉ mô phỏng bằng nút Chạy thử. Hành vi cần xem: dừng ghi khi app họp vẫn giữ micro thì không mời ghi lại (`onMicApps` chỉ nhắc app vừa bật micro, `src/detect/index.ts:58`); app họp nhả micro thì tự dừng sau 3 giây kèm thông báo. Gộp vào checklist phần B của báo cáo tổng hợp. | — |
+| Ghi chú (flow 3) | Lọc theo thư mục và nhãn | ĐẠT | Thư mục và nhãn lọc chồng lên nhau; nhãn không còn ghi chú thì tự bỏ lọc; lọc ra rỗng có nút Xoá bộ lọc (`src/screens/notes.ts:15-44`). | [S7a](evidence/S7a-1280-sang.png) |
+| Trình soạn (flow 3) | Sửa tiêu đề và tóm tắt tại chỗ | ĐẠT | Tiêu đề lưu theo từng phím, xoá trắng thì lưu "Ghi chú không tên"; mục tóm tắt lưu khi rời ô hoặc bấm Enter và đánh dấu phiên bản "đã sửa" (`src/events/forms.ts:66,77`, `src/events/keys.ts:94`). Tải lại trang vẫn còn. Không có dấu hiệu sửa được khi rê chuột (U14). | [S7b](evidence/S7b-1280-sang.png) |
+| Việc cần làm (flow 3) | Đánh dấu việc xong | LỖI (U18) | Việc rời danh sách sau 450 ms, thông báo không có Hoàn tác. | [U18](evidence/U18-1280-sang.png) |
+| Trình soạn (flow 3) | Xuất Markdown | ĐẠT | Xuất file là menu sổ, mục khoá kèm lý do khi chưa tóm tắt (`src/screens/editor.ts:207`); file `<tên>-tom-tat.md` bỏ mục rỗng, việc dạng `- [x]` (`src/export/index.ts:21`). | [S7d](evidence/S7d-1280-sang.png) |
 
 ## Các chỗ gọi modal
 
