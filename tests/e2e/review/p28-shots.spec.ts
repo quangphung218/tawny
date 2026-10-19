@@ -447,7 +447,8 @@ test('@p28 S1 Trang chủ rỗng sau khi xoá dữ liệu mẫu', async ({ page 
 /* ---------- Thiết lập lần đầu: lỗi bỏ trống, đang lưu ---------- */
 test('@p28 S2a thiết lập: bấm Đồng ý mà chưa tích ô', async ({ page }) => {
   await onboardingStep2(page);
-  await page.locator('[data-action="ob-finish"]').click();
+  // Nút chỉ có aria-disabled (vẫn bấm được, click.ts báo lỗi); Playwright coi aria-disabled là không bấm được nên cần force
+  await page.locator('[data-action="ob-finish"]').click({ force: true });
   await expect(page.locator('#ob-agree-field')).toHaveClass(/has-error/);
   note(`focus sau khi báo lỗi: ${await page.evaluate(() => document.activeElement?.id || 'không')}`);
   await shootOk(page, 'S2a', 1280, 'light', [{ el: page.locator('#ob-agree-field'), text: 'đạt' }]);
@@ -460,7 +461,8 @@ test('@p28 S2b thiết lập: Đồng ý và bắt đầu (lưu đồng bộ, v�
   const welcome = page.locator('#toast-root .toast', { hasText: 'Chào mừng' });
   await expect(welcome).toBeVisible();
   note(`đã lưu onboarded: ${await page.evaluate(k => JSON.parse(localStorage.getItem(k) as string).settings.onboarded, STORE_KEY)}`);
-  await shootOk(page, 'S2b', 1280, 'light', [{ el: welcome, text: 'đạt · không cần trạng thái đang lưu' }]);
+  // Nhãn ngắn: phía trên thông báo là nút của thẻ Bắt đầu
+  await shootOk(page, 'S2b', 1280, 'light', [{ el: welcome, text: 'đạt' }]);
 });
 
 /* ---------- Trình soạn: chưa tóm tắt, đang tóm tắt, lỗi model, nhiều phiên bản ---------- */
@@ -519,8 +521,9 @@ test('@p28 S4a Model AI: đang kết nối Ollama', async ({ page }) => {
   await LLM(page).locator('[data-action="ai-provider"][data-slot="llm"][data-value="ollama"]').click();
   await LLM(page).locator('[data-action="ai-test"][data-slot="llm"]').click();
   await expect(LLM(page).locator('[data-action="ai-test"][aria-busy="true"]')).toBeVisible();
+  // Nhãn trạng thái ở đầu khối bị thanh đầu trang dính che khi cuộn tới nút: khoanh khối Model (khoá, lý do) và nút
   await shootOk(page, 'S4a', 1280, 'light', [
-    { el: LLM(page).locator('.ai-slot-head .badge'), text: 'đạt', below: true },
+    { el: LLM(page).locator('.field[data-field="model"]'), text: 'đạt · ô model khoá khi đang kiểm tra', below: true },
     { el: LLM(page).locator('[data-action="ai-test"][data-slot="llm"]'), text: 'đạt' },
   ]);
 });
@@ -533,15 +536,13 @@ test('@p28 S4b Model AI: đã kết nối Ollama, có danh sách model', async (
   await LLM(page).locator('[data-action="ai-test"][data-slot="llm"]').click();
   await expect(LLM(page).locator('.ai-slot-head .badge')).toContainText('Đã kết nối', { timeout: 10_000 });
   await expect(page.locator('#ai-llm-model')).toBeEnabled();
-  await shootOk(page, 'S4b', 1280, 'light', [
-    { el: LLM(page).locator('.ai-slot-head .badge'), text: 'đạt', below: true },
-    { el: page.locator('#ai-llm-model'), text: 'đạt' },
-  ]);
+  await shootOk(page, 'S4b', 1280, 'light', [{ el: LLM(page).locator('.field[data-field="model"]'), text: 'đạt · 3 model trên máy, chưa tự chọn', below: true }]);
 });
 
 /* ---------- Ghi âm: đếm ngược, micro im lặng ---------- */
 test('@p28 S5a Ghi âm: đếm ngược 3 giây có nút Huỷ', async ({ page }) => {
-  await newNoteAsNewUser(page, { countdown: true });
+  // Đồng hồ chạy: với setFixedTime, Date.now đứng yên nên bước dò micro trước đếm ngược không xong
+  await newNoteAsNewUser(page, { countdown: true }, 'flow');
   await page.locator('#view [data-action="rec-start"]').first().click();
   await expect(page.locator('.countdown .cd-box')).toBeVisible();
   note(`focus khi đếm ngược: ${await page.evaluate(() => document.activeElement?.textContent?.trim() || 'không')}`);
@@ -619,7 +620,12 @@ test('@p28 U18 Việc cần làm: tick xong thì việc biến mất, không có
   await expect(page.locator('#view .task-row', { hasText: text })).toHaveCount(0);
   const t = page.locator('#toast-root .toast', { hasText: 'Đã đánh dấu xong' });
   note(`việc "${text.slice(0, 40)}" đã rời danh sách; nút Hoàn tác trên thông báo: ${await t.locator('[data-toast-undo]').count()}`);
-  await shoot(page, 'U18', 1280, 'light', [{ el: t, text: 'U18 · việc vừa tick biến mất, thông báo không có Hoàn tác' }]);
+  // Thông báo nằm sát mép phải: nhãn của nó ngắn để không tràn khỏi ảnh; ý "việc biến mất" gắn vào nhóm bộ lọc.
+  // Khoanh thông báo trước: nó tự ẩn sau 1,5 giây
+  await shoot(page, 'U18', 1280, 'light', [
+    { el: t, text: 'U18 · không có Hoàn tác' },
+    { el: page.locator('#view .filters[aria-label="Trạng thái"]'), text: `U18 · "${text.slice(0, 30)}" vừa tick đã rời bộ lọc Đang mở`, below: true },
+  ]);
 });
 
 test('@p28 S7d Xuất file › Tải bản tóm tắt (.md)', async ({ page }) => {
