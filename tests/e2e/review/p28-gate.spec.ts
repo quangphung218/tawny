@@ -119,12 +119,13 @@ async function expectNotLost(userData: string, id: string) {
   } finally { await quiet(app.close()); }
 }
 
-test('@p28-gate R13 đang ghi, thoát app (⌘Q, Vẫn đóng) 3 lần: lần nào mở lại cũng còn bản ghi', async () => {
+test('@p28-gate R13 đang ghi, thoát app (⌘Q, Vẫn đóng) 6 lần: lần nào mở lại cũng còn bản ghi', async () => {
   // P28: bỏ test.fail khi sửa R13
   test.fail();
-  test.setTimeout(420_000);
-  // Lỗi không xảy ra mọi lần (4/7 lần chạy kiểm chứng): lặp 3 lần, lần nào cũng phải giữ được bản ghi
-  for (let i = 0; i < 3; i++) {
+  test.setTimeout(600_000);
+  // Lỗi không xảy ra mọi lần (5/12 lần chạy kiểm chứng; một lần chạy cổng 3 lần liền đều giữ được bản ghi):
+  // lặp 6 lần để ca test.fail ít khi xanh nhầm (~4%), lần nào cũng phải giữ được bản ghi
+  for (let i = 0; i < 6; i++) {
     const { run, id } = await startRecording(12);
     try {
       await quiet(run.app.close());
