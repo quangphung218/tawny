@@ -10,7 +10,7 @@ import { EVIDENCE, markShot, median, note, putMetric, round, seedNotes, type Tar
    docs/reports/p28/evidence/<mã><a|b|c>-<rộng>-<sang|toi>.png (chữ cái phân biệt các ảnh cùng mã). U11 đo khung hình khi gõ tìm,
    ghi vào metrics.json. Bản build web có dữ liệu mẫu; "người mới" đi qua thiết lập lần đầu (openApp của recording/helpers).
    Phần "Trạng thái trong flow đã duyệt" ở cuối file: ca ĐẠT (mã S…) khoanh xanh chú thích "đạt", ca LỖI khoanh đỏ như trên.
-   Chạy: npm run test:e2e -- tests/e2e/review/p28-shots.spec.ts */
+   Chạy: npm run test:e2e:review -- tests/e2e/review/p28-shots.spec.ts */
 
 test.use({ permissions: ['microphone'], launchOptions: { args: FAKE_MEDIA_ARGS } });
 // SpeechRecognition.available({ processLocally }) ở màn Cài đặt làm renderer Chromium headless crash (như parity.spec.ts);
