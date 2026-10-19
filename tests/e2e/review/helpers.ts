@@ -63,6 +63,14 @@ export async function markShot(page: Page, file: string, targets: Target[]) {
   await page.screenshot({ path: path.join(EVIDENCE, file), caret: 'hide' });
 }
 
+/** Màn trắng không có phần tử nào để khoanh: khoanh cả khung nhìn rồi chụp vào EVIDENCE/<file> */
+export async function markBlank(page: Page, file: string, text: string) {
+  const { w, h } = await page.evaluate(() => ({ w: innerWidth, h: innerHeight }));
+  await mark(page, [{ x: 24, y: 48, w: w - 48, h: h - 96, color: RED, text }]);
+  mkdirSync(EVIDENCE, { recursive: true });
+  await page.screenshot({ path: path.join(EVIDENCE, file), caret: 'hide' });
+}
+
 /** File .wav 16 kHz mono 16 bit, sóng sin 440 Hz, dài `sec` giây */
 export function wavBuffer(sec = 1) {
   const rate = 16000; const n = rate * sec; const buf = Buffer.alloc(44 + n * 2);
