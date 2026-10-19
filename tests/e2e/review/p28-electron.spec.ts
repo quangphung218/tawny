@@ -219,7 +219,10 @@ test('@p28 (c) mở app với dữ liệu hỏng trong STORE_KEY: JSON bị cắ
           };
         }, STORE_KEY);
         const shot = `Ec-${label}-${await width(page)}-sang.png`;
-        if (h1) await markShot(page, shot, [{ el: page.locator('h1'), text: kind === 'cut' ? 'D1 · JSON hỏng: mở như người mới, dữ liệu cũ bị thay' : 'D2 · thiếu settings', below: true }]);
+        // D1 mở ra màn chào: khoanh cả khối chào, nhãn nằm trên (khoảng trống dưới linh vật) để không đè phụ đề
+        if (h1) await markShot(page, shot, [kind === 'cut'
+          ? { el: page.locator('.onboard-card .od-stack').first(), text: 'D1 · JSON hỏng: mở như người mới, dữ liệu cũ bị thay' }
+          : { el: page.locator('h1'), text: 'D2 · thiếu settings', below: true }]);
         else await markBlank(page, shot, kind === 'cut' ? 'D1 · JSON hỏng: trắng màn' : 'D2 · thiếu settings: trắng màn, app không mở được');
         const behavior = !h1 ? 'trắng màn (không có tiêu đề nào)' : after.keptMine ? 'giữ được ghi chú của người dùng' : `mất ghi chú của người dùng, đang hiện "${after.h1}"`;
         note(`${label}: ${behavior}; khoá còn: ${after.keys.join(', ')}`);
