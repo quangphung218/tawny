@@ -94,13 +94,14 @@ describe('P28 · load() với dữ liệu hỏng', () => {
     expect(mem.get(backup[0])).toBe(broken);
   });
 
-  it('thiếu templates: cả ghi chú của người dùng bị thay bằng dữ liệu mẫu', () => {
+  it('thiếu templates: giữ ghi chú của người dùng, thêm lại mẫu có sẵn', () => {
     const d = userData(); delete d.templates;
     mem.set(STORE_KEY, JSON.stringify(d));
     const s = load();
-    // lỗi P28: chỉ thiếu mẫu ghi chú mà mất luôn ghi chú, tên và cài đặt
-    expect(s.notes.some(n => n.title === 'Họp quan trọng của Lan')).toBe(false);
-    expect(mem.get(STORE_KEY)).not.toContain('Họp quan trọng của Lan');
+    // Đã sửa (review 2026-10-20, kế hoạch D1): chỉ bổ sung TEMPLATES, ghi chú, tên và cài đặt giữ nguyên
+    expect(s.notes.map(n => n.title)).toEqual(['Họp quan trọng của Lan']);
+    expect(s.settings.name).toBe('Lan');
+    expect(s.templates.length).toBeGreaterThan(0);
   });
 
   it('thiếu settings: load() dùng cài đặt mặc định, giữ ghi chú của người dùng', () => {

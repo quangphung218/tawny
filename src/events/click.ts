@@ -16,7 +16,7 @@ import { moveNote } from '../data/folders';
 import { folderOf, noteById, sortedNotes, templateOf, uid, whoName } from '../data/query';
 import { save } from '../data/save';
 import { migrate } from '../data/migrate';
-import { blank, fresh, STORE_KEY } from '../data/store';
+import { blank, clearStoreIssue, fresh, STORE_KEY } from '../data/store';
 import { closeDetect, det, detectDismissed, detectRec, detectSim, dismissDetect, muteDetect } from '../detect';
 import { closeDrawer, openDrawer } from '../overlays/drawer';
 import { closeModal, confirmModal, openModal } from '../overlays/modal';
@@ -60,7 +60,7 @@ export function wipeAll() {
   AudioDB.clear().catch(() => {});
   Object.keys(audioURLs).forEach(k => { URL.revokeObjectURL(audioURLs[k]); delete audioURLs[k]; });
   localStorage.removeItem(STORE_KEY); localStorage.removeItem(PENDING_KEY);
-  replaceState(migrate(blank())); save(); go('home'); render();
+  clearStoreIssue(); replaceState(migrate(blank())); save(); go('home'); render();
 }
 /* Bản desktop lưu file trong app, không có "trình duyệt" để nhắc tới */
 export function deleteAudioText(title: string) { return `File ghi âm của “${esc(title)}” sẽ bị xoá khỏi ${isDesktop() ? 'máy này' : 'trình duyệt'}. Lời thoại và ghi chú vẫn giữ nguyên. Không thể hoàn tác.`; }
@@ -234,7 +234,7 @@ export function onClick(e) {
     case 'tpl-delete': { const t = templateOf(btn.dataset.id); const i = state.templates.indexOf(t); const wasDefault = state.settings.defaultTemplate === t.id; const near = state.templates[i + 1] || state.templates[i - 1]; state.templates.splice(i, 1); if (wasDefault) state.settings.defaultTemplate = 'general'; if (near) ui.tplFocus = near.id; save(); render(); const nc = near && $(`[data-tpl-card][data-id="${CSS.escape(near.id)}"]`); if (nc) focusTplCard(nc); toast(`Đã xoá mẫu “${esc(t.name)}”.`, 'info', 5000, () => { state.templates.splice(i, 0, t); if (wasDefault) state.settings.defaultTemplate = t.id; ui.tplFocus = t.id; save(); render(); const rc = $(`[data-tpl-card][data-id="${CSS.escape(t.id)}"]`); if (rc) focusTplCard(rc); toast('Đã khôi phục mẫu.', 'success', 1800); }); break; }
     case 'integration': { const key = btn.dataset.key; const on = btn.dataset.on === '1'; if (on) { btn.classList.add('is-loading'); setTimeout(() => { state.settings.integrations[key] = true; save(); render(); toast(`Đã kết nối ${key === 'slack' ? 'Slack' : key === 'notion' ? 'Notion' : 'Email'}.`); }, 900); } else { state.settings.integrations[key] = false; save(); render(); toast('Đã ngắt kết nối.', 'info'); } break; }
     case 'mic-test': micTestToggle(btn); break;
-    case 'reset-data': confirmModal({ title: 'Đặt lại dữ liệu demo?', text: 'Mọi thay đổi về ghi chú, mẫu và cài đặt sẽ mất. Không thể hoàn tác.', okLabel: 'Đặt lại', danger: true, onOk() { if (rec.active) recStop({ silentReview: true, discard: true }); AudioDB.clear().catch(() => {}); Object.keys(audioURLs).forEach(k => { URL.revokeObjectURL(audioURLs[k]); delete audioURLs[k]; }); localStorage.removeItem(STORE_KEY); replaceState(migrate(fresh())); save(); go('home'); render(); toast('Đã đặt lại dữ liệu demo.', 'info'); } }); break;
+    case 'reset-data': confirmModal({ title: 'Đặt lại dữ liệu demo?', text: 'Mọi thay đổi về ghi chú, mẫu và cài đặt sẽ mất. Không thể hoàn tác.', okLabel: 'Đặt lại', danger: true, onOk() { if (rec.active) recStop({ silentReview: true, discard: true }); AudioDB.clear().catch(() => {}); Object.keys(audioURLs).forEach(k => { URL.revokeObjectURL(audioURLs[k]); delete audioURLs[k]; }); localStorage.removeItem(STORE_KEY); clearStoreIssue(); replaceState(migrate(fresh())); save(); go('home'); render(); toast('Đã đặt lại dữ liệu demo.', 'info'); } }); break;
     case 'wipe-all': {
       const count = state.notes.length; const files = state.notes.filter(x => x.audio).length;
       confirmModal({ title: 'Xoá toàn bộ dữ liệu?', text: `Cú Nốt sẽ xoá ${count} ghi chú và ${files} file ghi âm, kèm lời thoại, tóm tắt, việc cần làm, mẫu và cài đặt trên máy này.</p><p>Không thể hoàn tác. Muốn giữ ghi chú thì bấm Xuất Markdown trước.`, okLabel: 'Xoá toàn bộ', danger: true, onOk() { wipeAll(); toast('Đã xoá toàn bộ dữ liệu.', 'info'); } });

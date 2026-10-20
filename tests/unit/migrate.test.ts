@@ -221,13 +221,20 @@ describe('data/store: load() nâng cấp rồi lưu', () => {
     expect(JSON.parse(localStorage.getItem(STORE_KEY)!).schemaVersion).toBe(DATA_VERSION);
   });
 
-  it('JSON hỏng hoặc thiếu notes/templates: như prototype, thay bằng dữ liệu mẫu', () => {
-    for (const raw of ['{hỏng', 'null', '"chuỗi"', JSON.stringify({ notes: [] }), JSON.stringify({ templates: [], settings: {} })]) {
+  it('JSON hỏng hoặc thiếu notes: như prototype, thay bằng dữ liệu mẫu', () => {
+    for (const raw of ['{hỏng', 'null', '"chuỗi"', JSON.stringify({ templates: [], settings: {} })]) {
       localStorage.setItem(STORE_KEY, raw);
       const s = load();
       expect(s.notes.map(n => n.id), raw).toEqual(fresh().notes.map(n => n.id));
       expect(s.settings.onboarded).toBe(false);
       expect(JSON.parse(localStorage.getItem(STORE_KEY)!).notes.length).toBe(9);
     }
+  });
+
+  it('chỉ thiếu templates: giữ ghi chú, thêm lại mẫu có sẵn (kế hoạch P28 D1)', () => {
+    localStorage.setItem(STORE_KEY, JSON.stringify({ notes: [] }));
+    const s = load();
+    expect(s.notes).toEqual([]);
+    expect(s.templates.length).toBeGreaterThan(0);
   });
 });

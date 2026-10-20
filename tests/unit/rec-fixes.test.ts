@@ -11,6 +11,7 @@ import { det, detectRec } from '../../src/detect';
 import { onClick } from '../../src/events/click';
 import { closeModal } from '../../src/overlays/modal';
 import { media, PENDING_KEY, pendingPart, recStart, recStop, startCapture } from '../../src/recording/capture';
+import { fakeStream } from './helpers/media';
 import { getMic, listMics } from '../../src/recording/devices';
 import { recovery } from '../../src/recording/recovery';
 
@@ -93,6 +94,32 @@ describe('#1 bắt đầu ghi lần hai trong lúc lần một còn đang chuẩ
     expect(FakeMediaRecorder.instances).toHaveLength(1);
   });
 
+  it('Ghi âm ngay lúc đang chuẩn bị ghi: không tạo thêm ghi chú trống', async () => {
+    const n = newNote(); const count = state.notes.length;
+    const first = recStart(n.id, { confirmed: true });
+    await vi.advanceTimersByTimeAsync(500);
+    click('new-rec');
+    expect(state.notes.length).toBe(count);
+    await settle(first);
+    expect(FakeMediaRecorder.instances).toHaveLength(1);
+  });
+
+  it('Bắt đầu ở hộp kiểm tra (startCapture) lúc đang chuẩn bị hoặc đang ghi: trả micro, không thu thêm', async () => {
+    const n = newNote();
+    const first = recStart(n.id, { confirmed: true });
+    await vi.advanceTimersByTimeAsync(500);
+    const s1 = fakeStream('default', 0.05);
+    await startCapture(newNote(), s1 as any);
+    expect(s1.track.stop).toHaveBeenCalled();
+    await settle(first);
+    expect(rec.active).toBe(true);
+    const s2 = fakeStream('default', 0.05);
+    await startCapture(newNote(), s2 as any);
+    expect(s2.track.stop).toHaveBeenCalled();
+    expect(FakeMediaRecorder.instances).toHaveLength(1);
+    expect(rec.noteId).toBe(n.id);
+  });
+
   it('huỷ đếm ngược thì bắt đầu ghi lại được', async () => {
     const n = newNote();
     const first = recStart(n.id, { confirmed: true });
@@ -122,6 +149,33 @@ describe('#2 xoá khi đang ghi không để lại file ghi âm', () => {
     await vi.advanceTimersByTimeAsync(10);
     expect(db.size).toBe(0);
     expect(state.notes.some(x => x.audio)).toBe(false);
+  });
+});
+
+describe('#2 xoá lúc đang chuẩn bị ghi (chưa có rec.active)', () => {
+  beforeEach(() => { recCfg().countdown = true; });
+
+  it('Xoá ghi chú: huỷ ghi, trả micro, không có recorder hay file nào', async () => {
+    const n = newNote();
+    const p = recStart(n.id, { confirmed: true });
+    await vi.advanceTimersByTimeAsync(500);
+    click('delete-note', { note: n.id }); confirmOk();
+    await settle(p);
+    expect(rec.active).toBe(false);
+    expect(FakeMediaRecorder.instances).toHaveLength(0);
+    expect(env.streams.every(s => s.track.readyState === 'ended')).toBe(true);
+    expect(db.size).toBe(0);
+  });
+
+  it('Đặt lại dữ liệu demo khi đang chuẩn bị ghi một ghi chú mẫu (id còn trong dữ liệu mới): vẫn huỷ ghi', async () => {
+    const n = state.notes[0];
+    const p = recStart(n.id, { confirmed: true });
+    await vi.advanceTimersByTimeAsync(500);
+    click('reset-data'); confirmOk();
+    await settle(p);
+    expect(rec.active).toBe(false);
+    expect(FakeMediaRecorder.instances).toHaveLength(0);
+    expect(env.streams.every(s => s.track.readyState === 'ended')).toBe(true);
   });
 });
 

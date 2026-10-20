@@ -122,6 +122,8 @@ async function capture(n, micStream) {
     } else if (!sys) toast(`Không thu được âm thanh của máy. Mình chỉ ghi từ micro.${fail === 'permission' ? ` ${SYSAUDIO_PERM_GUIDE}` : ''}`, 'error', fail === 'permission' ? 8000 : 5000);
   }
   if (c.countdown && !(await countdown(3))) { stopStream(micStream); stopStream(disp); stopSysAudio(sys); toast('Đã huỷ ghi âm.', 'info', 1800); return; }
+  // Ghi chú bị xoá (hay dữ liệu bị đặt lại) trong lúc chuẩn bị: không ghi vào object đã rời khỏi state
+  if (noteById(n.id) !== n) { stopStream(micStream); stopStream(disp); stopSysAudio(sys); toast('Ghi chú đã bị xoá nên mình huỷ ghi âm.', 'info', 3000); return; }
   try {
     // Context chạy ở tần số của helper để worklet không phải lấy mẫu lại; trình duyệt từ chối thì worklet tự nội suy
     const AC = window.AudioContext || (window as any).webkitAudioContext;
