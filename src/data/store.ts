@@ -9,14 +9,19 @@ export const DEFAULT_SETTINGS: Settings = {
 
 /* ---------- STATE ---------- */
 export const STORE_KEY = 'hat-ghi-chu-proto-v1';
-/** Đọc dữ liệu đã lưu (hỏng hoặc thiếu notes/templates thì dùng dữ liệu mẫu như prototype), nâng lên DATA_VERSION rồi lưu lại. */
+/** Đọc dữ liệu đã lưu (hỏng hoặc thiếu notes/templates thì dùng dữ liệu mẫu như prototype), nâng lên DATA_VERSION rồi lưu lại.
+    Dữ liệu hỏng được chép sang khoá `<STORE_KEY>-corrupt-<thời điểm>` trước khi bị ghi đè, để còn cứu tay. */
 export function load(): AppState {
-  let s: AppState | null = null;
+  let s: AppState | null = null; let raw: string | null = null;
   try {
-    const raw = localStorage.getItem(STORE_KEY);
-    if (raw) { const p = JSON.parse(raw); if (p && p.notes && p.templates) s = p; }
-  } catch (e) { /* bỏ qua dữ liệu hỏng */ }
-  s = migrate(s || fresh());
+    raw = localStorage.getItem(STORE_KEY);
+    if (raw) {
+      const p = JSON.parse(raw);
+      if (p && p.notes && p.templates) { if (!p.settings) p.settings = blank().settings; s = migrate(p); }
+    }
+  } catch (e) { s = null; }
+  if (!s && raw) { try { localStorage.setItem(`${STORE_KEY}-corrupt-${Date.now()}`, raw); } catch (e) { /* bộ nhớ đầy */ } }
+  if (!s) s = migrate(fresh());
   // Chưa dùng save() của data/save.ts: lúc này state chưa tạo xong.
   try { localStorage.setItem(STORE_KEY, JSON.stringify(s)); } catch (e) { /* bộ nhớ đầy */ }
   return s;

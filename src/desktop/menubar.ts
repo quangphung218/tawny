@@ -25,7 +25,7 @@ export function syncTray() {
     Chưa qua onboarding thì nhắc (tiến trình chính đã hiện cửa sổ chính). */
 export function trayAction(a: TrayAction) {
   if (a === 'stop') { if (rec.active) recStop(); }
-  else if (a === 'start' && !rec.active) {
+  else if (a === 'start' && !rec.active && !rec.starting) {
     if (!state.settings.onboarded) toast('Hoàn tất phần làm quen trước khi ghi nhé.', 'info', 3500);
     else go('note/' + noteForQuickRec(`Ghi nhanh ${nowHM()}`) + '?rec=1');
   }

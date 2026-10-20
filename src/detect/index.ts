@@ -209,7 +209,9 @@ export function noteForQuickRec(label: string): string {
   const nn = blankNote(label); state.notes.unshift(nn); save(); return nn.id;
 }
 export function detectRec() {
-  const c = det.card; if (!c) return; closeDetect();
+  const c = det.card; if (!c) return;
+  if (rec.starting) { toast('Đang chuẩn bị ghi. Chờ một chút nhé.', 'info', 2500); return; }
+  closeDetect();
   const id = c.kind === 'cal' && c.noteId ? c.noteId : noteForQuickRec(`Họp ${c.app} ${nowHM()}`);
   rec.fromCard = true; go('note/' + id + '?rec=1');
 }

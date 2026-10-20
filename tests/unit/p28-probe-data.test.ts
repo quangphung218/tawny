@@ -78,7 +78,7 @@ describe('P28 · load() với dữ liệu hỏng', () => {
     return s;
   }
 
-  it('JSON hỏng: thay bằng dữ liệu mẫu và ghi đè khoá, không giữ bản sao', () => {
+  it('JSON hỏng: thay bằng dữ liệu mẫu, chuỗi cũ giữ ở khoá -corrupt-<ts>', () => {
     const good = JSON.stringify(userData());
     const broken = good.slice(0, good.length - 20); // ghi bị cắt giữa chừng
     mem.set(STORE_KEY, broken);
@@ -86,10 +86,12 @@ describe('P28 · load() với dữ liệu hỏng', () => {
     // lỗi P28: dữ liệu hỏng bị bỏ lặng lẽ, người dùng thấy ghi chú mẫu, không có thông báo
     expect(s.notes.map(n => n.id)).toEqual(fresh().notes.map(n => n.id));
     expect(s.settings.name).toBe(DEFAULT_SETTINGS.name);
-    // lỗi P28: chuỗi gốc bị ghi đè ngay, không còn khoá nào giữ bản cũ để cứu
-    expect(mem.get(STORE_KEY)).not.toBe(broken);
+    // Đã sửa (review 2026-10-20 #5): chuỗi gốc được chép sang khoá dự phòng trước khi khoá chính bị ghi đè
     expect(mem.get(STORE_KEY)).not.toContain('Họp quan trọng của Lan');
-    expect([...mem.keys()]).toEqual([STORE_KEY]);
+    const backup = [...mem.keys()].filter(k => k !== STORE_KEY);
+    expect(backup).toHaveLength(1);
+    expect(backup[0].startsWith(`${STORE_KEY}-corrupt-`)).toBe(true);
+    expect(mem.get(backup[0])).toBe(broken);
   });
 
   it('thiếu templates: cả ghi chú của người dùng bị thay bằng dữ liệu mẫu', () => {
@@ -101,13 +103,13 @@ describe('P28 · load() với dữ liệu hỏng', () => {
     expect(mem.get(STORE_KEY)).not.toContain('Họp quan trọng của Lan');
   });
 
-  it('thiếu settings: load() ném lỗi, app không khởi động được', () => {
+  it('thiếu settings: load() dùng cài đặt mặc định, giữ ghi chú của người dùng', () => {
     const d = userData(); delete d.settings; delete d.schemaVersion;
-    const raw = JSON.stringify(d);
-    mem.set(STORE_KEY, raw);
-    // lỗi P28: migrate() nằm ngoài try, v0 → v1 đọc s.settings.theme nên TypeError lọt ra core/state lúc import
-    expect(() => load()).toThrow(TypeError);
-    expect(mem.get(STORE_KEY)).toBe(raw);
+    mem.set(STORE_KEY, JSON.stringify(d));
+    // Đã sửa (review 2026-10-20 #5): migrate() nằm trong try, settings thiếu thì lấy mặc định
+    const s = load();
+    expect(s.notes.map(n => n.title)).toEqual(['Họp quan trọng của Lan']);
+    expect(s.settings.theme).toBe('system');
   });
 
   it('migrate() chạy lại không đổi gì; dữ liệu bản mới hơn giữ nguyên', () => {
