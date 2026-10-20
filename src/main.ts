@@ -28,6 +28,7 @@ import { state } from './core/state';
 import { initTheme } from './core/theme';
 import { initMenubar } from './desktop/menubar';
 import { PEOPLE } from './data/sample';
+import { announceStoreIssue } from './data/save';
 import { installEvents } from './events';
 import './core/select';
 import './overlays/fields';
@@ -47,6 +48,7 @@ installEvents();
 if (!location.hash) location.replace('#/home');
 if (navigator.mediaDevices && navigator.mediaDevices.enumerateDevices) listMics().then(() => { perm.known = new Set(perm.devices.map(d => d.deviceId)); });
 render();
+announceStoreIssue();
 // Icon menubar (bản desktop): trạng thái ghi, Bắt đầu/Dừng ghi
 if (isDesktop()) initMenubar();
 purgeOldAudio();

@@ -28,6 +28,7 @@ import { bridge, type SysAudioKind } from '../platform/bridge';
 import { startSysAudio, stopSysAudio, SYSAUDIO_PERM_GUIDE, sysAudioNode, tryDisplayMedia, type SysAudioSession } from './sysaudio';
 import { precheckModal } from './precheck';
 import { reviewModal } from './review';
+import { checkRecovery } from './recovery';
 
 /* =====================================================================
    GHI ÂM THẬT — MediaRecorder + IndexedDB + nhận dạng giọng nói của trình duyệt
@@ -63,11 +64,20 @@ function countdown(sec = 3) {
 /* ---------- Bắt đầu ghi ---------- */
 export async function recStart(noteId, opts: Record<string, any> = {}) {
   if (rec.active) { toast('Đang ghi cuộc họp khác. Dừng ghi trước đã.', 'error'); return; }
+  if (rec.starting) { toast('Đang chuẩn bị ghi. Chờ một chút nhé.', 'info', 2500); return; }
   const n = noteById(noteId); if (!n) return;
   if (!opts.confirmed) { askReplace(n, () => recStart(noteId, { ...opts, confirmed: true })); return; }
   if (opts.sample) { beginRec(n, 'sample'); return; }
   if (!window.isSecureContext) { micProblemModal('insecure', noteId); return; }
   if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia || !window.MediaRecorder) { micProblemModal('unsupported', noteId); return; }
+  // Từ đây tới beginRec có nhiều bước chờ (quyền, micro, âm thanh của máy, đếm ngược): chặn lần bắt đầu thứ hai chen vào
+  rec.starting = true;
+  try { await prepareRec(n, opts); } finally { rec.starting = false; }
+}
+async function prepareRec(n, opts) {
+  const noteId = n.id;
+  // Còn bản ghi dang dở chưa xử lý (đóng hộp khôi phục bằng Esc): hỏi lại, ghi mới sẽ đè các mẩu pending-*
+  if (localStorage.getItem(PENDING_KEY) && await checkRecovery()) return;
   const st = await micPermState();
   if (st === 'denied') { micProblemModal('denied', noteId); return; }
   if (st !== 'granted' && !opts.explained) { permExplainModal(noteId); return; }
@@ -80,7 +90,7 @@ export async function recStart(noteId, opts: Record<string, any> = {}) {
   if (recCfg().precheck && !opts.skipCheck && needCheck()) { precheckModal(n, stream); return; }
   stream = await ensureLiveMic(stream);
   rec.remind = recCfg().consentAsk && !opts.fromCard;
-  startCapture(n, stream);
+  await capture(n, stream);
 }
 /* Desktop không chia sẻ tab mà thu âm thanh của máy (electron/main.ts); bản web giữ chữ của prototype */
 export function recStartedText(withDisplay: boolean, remind: boolean) {
@@ -88,7 +98,13 @@ export function recStartedText(withDisplay: boolean, remind: boolean) {
 }
 export function sysAudioEndedText() { return isDesktop() ? 'Âm thanh của máy bị ngắt. Vẫn ghi tiếp từ micro.' : 'Đã ngừng chia sẻ tab. Vẫn ghi tiếp từ micro.'; }
 export function sysAudioMixFailText() { return isDesktop() ? 'Không trộn được âm thanh của máy. Mình chỉ ghi từ micro.' : 'Không trộn được âm thanh tab. Mình chỉ ghi từ micro.'; }
+/** Bắt đầu thu từ luồng micro đã có (nút Bắt đầu của bước kiểm tra). Đang ghi hay đang chuẩn bị ghi thì trả micro, không thu. */
 export async function startCapture(n, micStream) {
+  if (rec.active || rec.starting) { stopStream(micStream); toast('Đang ghi cuộc họp khác. Dừng ghi trước đã.', 'error'); return; }
+  rec.starting = true;
+  try { await capture(n, micStream); } finally { rec.starting = false; }
+}
+async function capture(n, micStream) {
   const c = recCfg(); let disp = null; let sys: SysAudioSession | null = null; let recStream = micStream;
   media.speech = await resolveSpeech();
   const desktop = isDesktop(); const sysApi = desktop ? bridge()?.sysAudio : undefined;
@@ -106,6 +122,8 @@ export async function startCapture(n, micStream) {
     } else if (!sys) toast(`Không thu được âm thanh của máy. Mình chỉ ghi từ micro.${fail === 'permission' ? ` ${SYSAUDIO_PERM_GUIDE}` : ''}`, 'error', fail === 'permission' ? 8000 : 5000);
   }
   if (c.countdown && !(await countdown(3))) { stopStream(micStream); stopStream(disp); stopSysAudio(sys); toast('Đã huỷ ghi âm.', 'info', 1800); return; }
+  // Ghi chú bị xoá (hay dữ liệu bị đặt lại) trong lúc chuẩn bị: không ghi vào object đã rời khỏi state
+  if (noteById(n.id) !== n) { stopStream(micStream); stopStream(disp); stopSysAudio(sys); toast('Ghi chú đã bị xoá nên mình huỷ ghi âm.', 'info', 3000); return; }
   try {
     // Context chạy ở tần số của helper để worklet không phải lấy mẫu lại; trình duyệt từ chối thì worklet tự nội suy
     const AC = window.AudioContext || (window as any).webkitAudioContext;
@@ -140,6 +158,8 @@ export async function startCapture(n, micStream) {
   try { media.recorder = new MediaRecorder(recStream, opt); } catch (e) { media.recorder = new MediaRecorder(recStream); }
   media.mime = media.recorder.mimeType || media.mime || 'audio/webm';
   media.recorder.ondataavailable = e => { if (e.data && e.data.size) { media.chunks.push(e.data); media.dirty = true; } };
+  // Lỗi encoder: MediaRecorder tự dừng, recStop lưu phần đã có
+  media.recorder.onerror = () => { if (!rec.active || rec.mode !== 'real') return; recStop(); toast('Ghi âm bị lỗi. Mình đã dừng và lưu phần đã ghi.', 'error', 6000); };
   micStream.getAudioTracks().forEach(t => t.onended = micLost);
   media.recorder.start(1000);
   media.lastVoice = Date.now(); rec.speaker = 'me';
@@ -254,9 +274,9 @@ export function recStop(opts: Record<string, any> = {}) {
     // Xử lý nền (procStart) đã ghép câu tiến độ vào câu của nó; còn lại thì đọc riêng
     announceFirstRun();
   };
-  if (mode === 'real' && media.recorder && media.recorder.state !== 'inactive') {
+  if (mode === 'real' && media.recorder) {
     const recorder = media.recorder;
-    recorder.onstop = async () => {
+    const done = async () => {
       const blob = new Blob(media.chunks, { type: media.mime });
       stopStream(media.stream); stopStream(media.display); stopSysAudio(media.sys);
       if (media.ctx) { media.ctx.close().catch(() => {}); }
@@ -272,6 +292,8 @@ export function recStop(opts: Record<string, any> = {}) {
       }
       finish();
     };
-    recorder.stop();
+    // Recorder đã tự dừng (micro bị rút, lỗi encoder) thì không còn sự kiện stop: lưu ngay các chunk đã có
+    if (recorder.state === 'inactive') { recorder.onstop = null; done(); }
+    else { recorder.onstop = done; recorder.stop(); }
   } else { stopSysAudio(media.sys); media.sys = null; guardsOff(); finish(); }
 }
