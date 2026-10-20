@@ -15,6 +15,7 @@ export const GENERIC_SCRIPT = [['me', 'Mình bắt đầu nhé, hôm nay cần c
 
 export function recNow() {
   if (rec.active) { toast('Đang ghi một cuộc họp khác. Dừng ghi trước đã.', 'error'); return; }
+  if (rec.starting) { toast('Đang chuẩn bị ghi. Chờ một chút nhé.', 'info', 2500); return; }
   const nn = blankNote('Ghi âm ' + nowHM() + ' ' + fmtDate(todayISO(), false)); state.notes.unshift(nn); save(); go('note/' + nn.id + '?rec=1');
 }
 

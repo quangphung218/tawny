@@ -24,14 +24,16 @@ async function pendingBlob(meta) {
   }
   return parts.length ? new Blob(parts, { type: meta.mime }) : null;
 }
+/** Còn bản ghi dang dở thì mở hộp khôi phục và trả true; không còn (hoặc các mẩu đã mất) thì dọn và trả false. */
 export async function checkRecovery() {
   let meta = null; try { meta = JSON.parse(localStorage.getItem(PENDING_KEY) || 'null'); } catch (e) { meta = null; }
-  if (!meta) return;
+  if (!meta) { localStorage.removeItem(PENDING_KEY); return false; }
   const blob = await (typeof meta.parts === 'number' ? pendingBlob(meta) : AudioDB.get('pending').catch(() => null));
-  if (!blob || !blob.size) { clearPending(); return; }
+  if (!blob || !blob.size) { clearPending(); return false; }
   recovery.blob = blob; recovery.meta = meta;
   openModal({ title: 'Khôi phục bản ghi dang dở?', body: `<div class="od-row-top" style="--od-gap:16px">${mascot('done', 'mascot-sm')}<div class="od-stack" style="--od-gap:8px"><p>Lần trước trang bị đóng khi đang ghi “${esc(meta.title)}”. Mình vẫn giữ được phần đã ghi.</p><p class="small muted od-nowrap">${fmtTimer(meta.seconds)} · ${fmtBytes(blob.size)}</p></div></div>`,
     foot: `<button class="btn btn-ghost" data-action="recover-drop">Bỏ bản ghi</button><button class="btn btn-primary" data-action="recover-save">${icon('check', 'icon icon-sm')}Khôi phục</button>` });
+  return true;
 }
 export const recovery: Record<string, any> = { blob: null, meta: null };
 export function recoverFailText() { return `Không lưu lại được vào ${isDesktop() ? 'Cú Nốt' : 'trình duyệt'}. Mình đã tải file về máy.`; }
