@@ -1,6 +1,7 @@
 import { completeAI, defaultDetect, defaultRecCfg, dropUntestedDefaultModel, ensurePrivacy, isCloud } from '../config/defaults';
 import { todayISO } from '../core/clock';
 import { deleteKey, hasKey, keysInKeychain, setKey } from '../platform/secrets';
+import { isAvatarData } from './avatar-data';
 import { SAMPLE_FOLDERS } from './sample';
 import { normalizeTag } from './tag-name';
 import type { AppState } from './types';
@@ -8,7 +9,7 @@ import type { AppState } from './types';
 /* ---------- Phiên bản dữ liệu lưu ở localStorage ----------
    Mỗi migration nâng từ phiên bản `to - 1` lên `to`, chạy tuần tự. Dữ liệu không có schemaVersion là v0
    (prototype). Thêm phiên bản mới: tăng DATA_VERSION và thêm một mục vào cuối MIGRATIONS. */
-export const DATA_VERSION = 6;
+export const DATA_VERSION = 7;
 
 interface Migration { to: number; up(s: any): void }
 
@@ -102,6 +103,15 @@ export const MIGRATIONS: Migration[] = [
     up(s) {
       const r = s.settings && s.settings.recording;
       if (r && r.silenceMin === 10) r.silenceMin = 15;
+    },
+  },
+  {
+    // v6 → v7: ảnh đại diện (settings.avatar, data/avatar.ts). Dữ liệu cũ chưa có thì để rỗng (hiện chữ viết tắt);
+    // giá trị không phải data URL ảnh png/jpeg/webp hợp lệ cũng về rỗng để không gắn chuỗi lạ vào <img>.
+    to: 7,
+    up(s) {
+      const st = s.settings;
+      if (st && typeof st === 'object' && !isAvatarData(st.avatar)) st.avatar = '';
     },
   },
 ];

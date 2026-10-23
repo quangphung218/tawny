@@ -40,7 +40,7 @@ import {
 } from '../screens/editor';
 import { noteMarkdown, slackText, summaryHtml, summaryMarkdown } from '../export';
 import { ob, renderOnboarding } from '../screens/onboarding';
-import { askPersist, fillPermPanel, micTestToggle, policyText, refreshPermUI, shortcutsModal } from '../screens/settings';
+import { askPersist, avatarCancel, avatarRemove, avatarSave, fillPermPanel, micTestToggle, policyText, refreshPermUI, shortcutsModal } from '../screens/settings';
 import { pickTag, removeNoteTag, startTagEdit } from '../screens/tags';
 import { focusTplCard, templateForm, validateTemplateForm } from '../screens/templates';
 import { pickAudioFile } from '../transcript/import';
@@ -234,6 +234,9 @@ export function onClick(e) {
     case 'tpl-delete': { const t = templateOf(btn.dataset.id); const i = state.templates.indexOf(t); const wasDefault = state.settings.defaultTemplate === t.id; const near = state.templates[i + 1] || state.templates[i - 1]; state.templates.splice(i, 1); if (wasDefault) state.settings.defaultTemplate = 'general'; if (near) ui.tplFocus = near.id; save(); render(); const nc = near && $(`[data-tpl-card][data-id="${CSS.escape(near.id)}"]`); if (nc) focusTplCard(nc); toast(`Đã xoá mẫu “${esc(t.name)}”.`, 'info', 5000, () => { state.templates.splice(i, 0, t); if (wasDefault) state.settings.defaultTemplate = t.id; ui.tplFocus = t.id; save(); render(); const rc = $(`[data-tpl-card][data-id="${CSS.escape(t.id)}"]`); if (rc) focusTplCard(rc); toast('Đã khôi phục mẫu.', 'success', 1800); }); break; }
     case 'integration': { const key = btn.dataset.key; const on = btn.dataset.on === '1'; if (on) { btn.classList.add('is-loading'); setTimeout(() => { state.settings.integrations[key] = true; save(); render(); toast(`Đã kết nối ${key === 'slack' ? 'Slack' : key === 'notion' ? 'Notion' : 'Email'}.`); }, 900); } else { state.settings.integrations[key] = false; save(); render(); toast('Đã ngắt kết nối.', 'info'); } break; }
     case 'mic-test': micTestToggle(btn); break;
+    case 'avatar-save': avatarSave(); break;
+    case 'avatar-cancel': avatarCancel(); break;
+    case 'avatar-remove': avatarRemove(); break;
     case 'reset-data': confirmModal({ title: 'Đặt lại dữ liệu demo?', text: 'Mọi thay đổi về ghi chú, mẫu và cài đặt sẽ mất. Không thể hoàn tác.', okLabel: 'Đặt lại', danger: true, onOk() { if (rec.active) recStop({ silentReview: true, discard: true }); AudioDB.clear().catch(() => {}); Object.keys(audioURLs).forEach(k => { URL.revokeObjectURL(audioURLs[k]); delete audioURLs[k]; }); localStorage.removeItem(STORE_KEY); clearStoreIssue(); replaceState(migrate(fresh())); save(); go('home'); render(); toast('Đã đặt lại dữ liệu demo.', 'info'); } }); break;
     case 'wipe-all': {
       const count = state.notes.length; const files = state.notes.filter(x => x.audio).length;

@@ -106,3 +106,6 @@
 .menu-item-hint { flex: none; margin-left: auto; padding-left: var(--s3); color: var(--ink-2); font-size: var(--fs-xs); font-weight: 400; }
 /* Badge "Âm thanh của máy" theo sysAudio.probe() (settings.ts, P10): câu dài như "Cần macOS 14.2 trở lên…" xuống dòng thay vì tràn khung hẹp */
 #cap-tab[data-probe] .badge { white-space: normal; }
+/* Ảnh đại diện người dùng (data/avatar.ts, E-04): ảnh phủ kín vòng tròn avatar; chưa có ảnh thì vẫn hiện chữ viết tắt */
+.avatar { overflow: hidden; }
+.avatar > img { width: 100%; height: 100%; object-fit: cover; display: block; }

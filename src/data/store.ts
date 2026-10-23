@@ -4,7 +4,7 @@ import type { AppState, Settings } from './types';
 
 export const DEFAULT_SETTINGS: Settings = {
   name: 'Tuấn Anh', language: 'vi', mic: 'built-in', systemAudio: true, autoEnhance: true, autoV2: true, defaultTemplate: 'general',
-  calendars: { google: true, outlook: false }, integrations: { slack: true, notion: false, email: true }, onboarded: false, theme: 'system',
+  calendars: { google: true, outlook: false }, integrations: { slack: true, notion: false, email: true }, onboarded: false, theme: 'system', avatar: '',
 };
 
 /* ---------- STATE ---------- */
