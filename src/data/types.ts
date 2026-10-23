@@ -67,6 +67,8 @@ export interface Settings {
   defaultTemplate: string; autoEnhance: boolean; autoV2?: boolean; onboarded: boolean;
   calendars: Record<string, boolean>;
   mic?: string; systemAudio?: boolean; integrations?: Record<string, boolean>;
+  /** Ảnh đại diện: data URL png/jpeg/webp ≤256px (data/avatar.ts); rỗng hoặc thiếu là hiện chữ viết tắt */
+  avatar?: string;
   recording?: RecordingSettings;
   privacy?: PrivacySettings;
   ai?: AiSettings;

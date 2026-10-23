@@ -10,11 +10,16 @@ import { fmtBytes } from '../core/format';
 import { state, ui } from '../core/state';
 import { resolvedTheme } from '../core/theme';
 import { toast } from '../core/toast';
+import { AvatarError, getAvatar, prepareAvatar, removeAvatar, saveAvatar } from '../data/avatar';
+import { myName } from '../data/query';
+import { PEOPLE } from '../data/sample';
 import { save } from '../data/save';
 import { keysInKeychain } from '../platform/secrets';
 import { DETECT_APPS, detectDismissed, meet, syncMeetingWatch } from '../detect';
 import { bridge, type CuNotBridge, type MeetingWatchStatus } from '../platform/bridge';
 import { render, route } from '../router';
+import { renderSidebar } from '../shell';
+import { initials } from '../shell/widgets';
 import { openModal } from '../overlays/modal';
 import { QUALITY } from '../recording/capture';
 import { browserGuide, getMic, listMics, micErrKind, micOptions, micPermState, perm, permBadge } from '../recording/devices';
@@ -42,6 +47,7 @@ export function renderSettings() {
       <div class="od-stack" style="--od-gap:24px">
         <section class="card settings-section" id="s-account"><h2>${icon('user')}Tài khoản</h2>
           <form class="od-stack" data-form="account" novalidate style="--od-gap:12px"><div class="field" data-field="name"><label for="acc-name">Tên hiển thị<span class="req" aria-hidden="true">*</span></label><input class="input" id="acc-name" name="name" value="${esc(s.name)}" required><span class="error">${icon('alert', 'icon icon-sm')}<span>Bạn chưa nhập tên.</span></span></div><div><button class="btn btn-sm btn-primary" type="submit">${icon('check', 'icon icon-sm')}Lưu tên</button></div></form>
+          <div class="settings-row avatar-row" id="avatar-row">${avatarRowHtml()}</div>
         </section>
         <section class="card settings-section" id="s-appearance"><h2>${icon(resolvedTheme() === 'dark' ? 'moon' : 'sun')}Giao diện</h2>
           ${row('Chế độ màu', 'Sáng, tối hoặc theo máy', `<label class="sr-only" for="theme-select">Chế độ màu</label><select class="input select-inline" id="theme-select" data-action="setting-select" data-key="theme"><option value="system" ${s.theme === 'system' ? 'selected' : ''}>Theo hệ thống</option><option value="light" ${s.theme === 'light' ? 'selected' : ''}>Sáng</option><option value="dark" ${s.theme === 'dark' ? 'selected' : ''}>Tối</option></select>`)}
@@ -276,3 +282,29 @@ export async function micTestToggle(btn) {
   tick(); btn.setAttribute('aria-pressed', 'true'); btn.innerHTML = `${icon('stop', 'icon icon-sm')}Dừng thử`; toast('Nói thử vài câu để xem mức âm.', 'info', 2500);
 }
 export function micTestStop() { cancelAnimationFrame(micTest.raf); if (micTest.stream) micTest.stream.getTracks().forEach(t => t.stop()); if (micTest.ctx) micTest.ctx.close().catch(() => {}); Object.assign(micTest, { stream: null, ctx: null, raf: null }); }
+
+/* ---------- Ảnh đại diện (Cài đặt › Tài khoản) ----------
+   Chọn file thì thu nhỏ và xem trước ngay; chỉ khi bấm Lưu mới ghi vào settings.avatar. Ảnh không rời khỏi máy. */
+export const avatarDraft: { url: string } = { url: '' };
+export function avatarRowHtml() {
+  const cur = getAvatar(), shown = avatarDraft.url || cur;
+  const pic = shown ? `<img src="${shown}" alt="Ảnh đại diện">` : esc(initials(myName()));
+  return `<span class="avatar avatar-lg avatar-preview" id="avatar-preview" style="background:${PEOPLE.me.color}">${pic}</span>
+    <span class="settings-label od-fill"><strong>Ảnh đại diện</strong><span>${avatarDraft.url ? 'Ảnh xem trước, bấm Lưu để dùng' : 'PNG, JPG hoặc WebP, tối đa 5 MB'}</span></span>
+    <span class="od-cluster" style="--od-gap:8px"><label class="btn btn-sm" for="avatar-file">${icon('upload', 'icon icon-sm')}Chọn ảnh</label><input class="sr-only" type="file" id="avatar-file" accept="image/png,image/jpeg,image/webp" data-action="avatar-pick">
+    ${avatarDraft.url ? `<button class="btn btn-sm btn-primary" data-action="avatar-save">${icon('check', 'icon icon-sm')}Lưu ảnh</button><button class="btn btn-sm btn-ghost" data-action="avatar-cancel">Huỷ</button>` : ''}
+    ${cur && !avatarDraft.url ? `<button class="btn btn-sm btn-ghost" data-action="avatar-remove">${icon('trash', 'icon icon-sm')}Xoá ảnh</button>` : ''}</span>`;
+}
+function refreshAvatarRow() { const r = $('#avatar-row'); if (r) r.innerHTML = avatarRowHtml(); }
+const avatarErr = (e) => toast(e instanceof AvatarError ? e.message : 'Không xử lý được ảnh này, hãy chọn ảnh khác.', 'error', 4000);
+export async function avatarPick(input: HTMLInputElement) {
+  const file = input.files && input.files[0];
+  input.value = '';
+  try { avatarDraft.url = await prepareAvatar(file); refreshAvatarRow(); } catch (e) { avatarErr(e); }
+}
+export function avatarSave() {
+  try { saveAvatar(avatarDraft.url); } catch (e) { avatarErr(e); return; }
+  avatarDraft.url = ''; refreshAvatarRow(); renderSidebar(); toast('Đã lưu ảnh đại diện.');
+}
+export function avatarCancel() { avatarDraft.url = ''; refreshAvatarRow(); }
+export function avatarRemove() { avatarDraft.url = ''; removeAvatar(); refreshAvatarRow(); renderSidebar(); toast('Đã xoá ảnh đại diện.', 'info', 2500); }
