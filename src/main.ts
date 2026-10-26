@@ -27,6 +27,7 @@ import { isDesktop } from './config/platform';
 import { state } from './core/state';
 import { initTheme } from './core/theme';
 import { initMenubar } from './desktop/menubar';
+import { initShortcut } from './desktop/shortcut';
 import { PEOPLE } from './data/sample';
 import { announceStoreIssue } from './data/save';
 import { installEvents } from './events';
@@ -50,6 +51,6 @@ if (navigator.mediaDevices && navigator.mediaDevices.enumerateDevices) listMics(
 render();
 announceStoreIssue();
 // Icon menubar (bản desktop): trạng thái ghi, Bắt đầu/Dừng ghi
-if (isDesktop()) initMenubar();
+if (isDesktop()) { initMenubar(); initShortcut(); }
 purgeOldAudio();
 if (state.settings.onboarded) setTimeout(checkRecovery, 400);
