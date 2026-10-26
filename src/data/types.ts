@@ -62,6 +62,9 @@ export interface AiSettings {
 /** popup: popup nổi khi vào họp (bản desktop); dữ liệu cũ không có thì coi như bật */
 export interface DetectSettings { calendar: boolean; lead: number; apps: boolean; micSwitch: boolean; muted: string[]; popup?: boolean; dismissed?: { date: string; ids: string[] } }
 
+/** Phím tắt toàn cục bắt đầu/dừng ghi (bản desktop). accelerator theo chuẩn của Electron; enabled=false thì không đăng ký phím nào */
+export interface ShortcutSettings { enabled: boolean; accelerator: string }
+
 export interface Settings {
   name: string; language: 'vi' | 'en' | 'auto' | string; theme: 'system' | 'light' | 'dark' | string;
   defaultTemplate: string; autoEnhance: boolean; autoV2?: boolean; onboarded: boolean;
@@ -71,6 +74,7 @@ export interface Settings {
   privacy?: PrivacySettings;
   ai?: AiSettings;
   detect?: DetectSettings;
+  shortcut?: ShortcutSettings;
   /** Thẻ Bắt đầu: chỉ tạo ở ob-finish, nên dữ liệu cũ không có và không thấy thẻ */
   firstRun?: {
     dismissed: boolean;

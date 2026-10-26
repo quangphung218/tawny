@@ -2,10 +2,12 @@ import { llmLabel, sttLabel } from '../ai/providers';
 import { cal, type CalState } from '../calendar/sync';
 import { aiCfg } from '../config/ai';
 import { detectCfg } from '../config/detect';
+import { acceleratorKeys, DEFAULT_SHORTCUT } from '../config/shortcut';
+import { shortcutCfg, shortcutUi } from '../desktop/shortcut';
 import { isDesktop } from '../config/platform';
 import { isCloud, privCfg } from '../config/privacy';
 import { recCfg } from '../config/recording';
-import { $, $$, esc, icon, MOD_LABEL } from '../core/dom';
+import { $, $$, esc, icon, IS_MAC, MOD_LABEL } from '../core/dom';
 import { fmtBytes } from '../core/format';
 import { state, ui } from '../core/state';
 import { resolvedTheme } from '../core/theme';
@@ -84,7 +86,7 @@ export function renderSettings() {
           ${row('Model tóm tắt', esc(llmLabel()), `<a class="btn btn-sm" href="#/ai">${icon('sparkles', 'icon icon-sm')}Model AI</a>`)}
           <div class="settings-row">${sw('autoEnhance', 'Tự xử lý sau khi ghi', 'Tạo lời thoại, tóm tắt, bỏ qua màn Xem lại', s.autoEnhance)}</div>
         </section>
-        <section class="card settings-section" id="s-shortcuts"><h2>${icon('keyboard')}Phím tắt</h2>${shortcutsHtml()}</section>
+        <section class="card settings-section" id="s-shortcuts"><h2>${icon('keyboard')}Phím tắt</h2>${isDesktop() ? globalShortcutHtml(row) : ''}${shortcutsHtml()}</section>
         <section class="card settings-section" id="s-data"><h2>${icon('download')}Dữ liệu</h2>
           ${row('Xuất toàn bộ ghi chú', 'Một file Markdown', `<button class="btn btn-sm" data-action="export-all">${icon('download', 'icon icon-sm')}Xuất Markdown</button>`)}
           ${row('File ghi âm', `${state.notes.filter(n => n.audio).length} file · ${fmtBytes(state.notes.reduce((t, n) => t + (n.audio ? n.audio.size : 0), 0))} ${isDesktop() ? 'trên máy này' : 'trong trình duyệt'}`,`<span class="od-row" style="--od-gap:8px"><a class="btn btn-sm" href="#/recordings">${icon('mic', 'icon icon-sm')}Xem</a><button class="btn btn-sm btn-ghost" data-action="clear-audio-all" ${state.notes.some(n => n.audio) ? '' : 'aria-disabled="true"'}>${icon('trash', 'icon icon-sm')}Xoá hết</button></span>`)}
@@ -182,6 +184,18 @@ function sysAudioRowHtml(row) {
   const res = sysProbe.res;
   return row('Âm thanh của máy', 'Thu tiếng từ app họp', `<span id="cap-tab" data-probe>${sysAudioBadge(res)}</span>`)
     + (probeKind(res) === 'permission' ? `<div class="perm-help" id="cap-tab-help">${icon('info', 'icon icon-sm')}<span class="small"><strong>Cách mở lại quyền.</strong> ${SYSAUDIO_PERM_GUIDE}</span></div>` : '');
+}
+
+/* Bản desktop: phím tắt toàn cục bắt đầu/dừng ghi (src/desktop/shortcut.ts, electron/shortcut.ts), dùng được cả khi app ở nền */
+function globalShortcutHtml(row) {
+  const c = shortcutCfg(), u = shortcutUi;
+  const keys = (a: string) => `<span class="keys">${acceleratorKeys(a, IS_MAC).map(k => `<span class="kbd">${k}</span>`).join('')}</span>`;
+  const ctl = u.capturing
+    ? `<span class="od-row" style="--od-gap:8px"><span class="small" role="status">Đang chờ… bấm tổ hợp phím mới</span><button class="btn btn-sm btn-ghost" data-action="shortcut-cancel">Huỷ</button></span>`
+    : `<span class="od-row" style="--od-gap:8px">${c.enabled ? keys(c.accelerator) : '<span class="small muted">Đang tắt</span>'}<button class="btn btn-sm" data-action="shortcut-record" ${u.busy ? 'aria-disabled="true"' : ''}>Đổi phím</button><button class="btn btn-sm btn-ghost" data-action="shortcut-reset" ${u.busy || (c.enabled && c.accelerator === DEFAULT_SHORTCUT) ? 'aria-disabled="true"' : ''}>Đặt lại mặc định</button></span>`;
+  return `<div class="settings-row"><label class="switch"><input type="checkbox" data-action="shortcut-toggle" ${c.enabled ? 'checked' : ''} ${u.busy ? 'disabled' : ''}><span class="track"></span><span class="sw-text"><strong>Phím tắt ghi âm toàn cục</strong><span>Bắt đầu/dừng ghi từ bất cứ đâu, kể cả khi Cú Nốt ở nền</span></span></label></div>`
+    + row('Tổ hợp phím', 'Cần kèm ' + (IS_MAC ? '⌘, ⌃ hoặc ⌥' : 'Ctrl hoặc Alt') + ' cùng một phím chính', ctl)
+    + `<p class="small" id="shortcut-status" role="status" style="color:var(--danger,#c0392b)" ${u.error ? '' : 'hidden'}>${esc(u.error)}</p>`;
 }
 
 const SHORTCUTS = [['Tạo ghi chú mới', ['N']], ['Tìm nhanh và bảng lệnh', ['Ctrl', 'K']], ['Bắt đầu / dừng ghi âm', ['R']], ['Đánh dấu khoảnh khắc khi ghi', ['M']], ['Tóm tắt cuộc họp', ['Ctrl', 'Enter']], ['Mở hỏi đáp', ['C']], ['Nhảy giữa ô ghi chú và Lời thoại', ['Ctrl', 'J']], ['Hoàn tác lần xoá gần nhất', ['Ctrl', 'Z']], ['Về trang chủ', ['G', 'H']], ['Danh sách ghi chú', ['G', 'N']], ['Việc cần làm', ['G', 'T']], ['Ghi âm', ['G', 'R']], ['Model AI', ['G', 'A']], ['Xem phím tắt', ['?']], ['Đóng hộp thoại', ['Esc']]];
