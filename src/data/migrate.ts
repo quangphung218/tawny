@@ -1,4 +1,5 @@
 import { completeAI, defaultDetect, defaultRecCfg, dropUntestedDefaultModel, ensurePrivacy, isCloud } from '../config/defaults';
+import { completeShortcut } from '../config/shortcut';
 import { todayISO } from '../core/clock';
 import { deleteKey, hasKey, keysInKeychain, setKey } from '../platform/secrets';
 import { SAMPLE_FOLDERS } from './sample';
@@ -8,7 +9,7 @@ import type { AppState } from './types';
 /* ---------- Phiên bản dữ liệu lưu ở localStorage ----------
    Mỗi migration nâng từ phiên bản `to - 1` lên `to`, chạy tuần tự. Dữ liệu không có schemaVersion là v0
    (prototype). Thêm phiên bản mới: tăng DATA_VERSION và thêm một mục vào cuối MIGRATIONS. */
-export const DATA_VERSION = 6;
+export const DATA_VERSION = 7;
 
 interface Migration { to: number; up(s: any): void }
 
@@ -103,6 +104,11 @@ export const MIGRATIONS: Migration[] = [
       const r = s.settings && s.settings.recording;
       if (r && r.silenceMin === 10) r.silenceMin = 15;
     },
+  },
+  {
+    // v6 → v7: phím tắt toàn cục (settings.shortcut {enabled, accelerator}); dữ liệu cũ thiếu thì về mặc định, trường hỏng sửa từng trường
+    to: 7,
+    up(s) { if (s.settings) s.settings.shortcut = completeShortcut(s.settings.shortcut); },
   },
 ];
 

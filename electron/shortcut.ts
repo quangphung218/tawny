@@ -1,0 +1,116 @@
+import { app, globalShortcut, ipcMain } from 'electron';
+
+/* Phím tắt toàn cục bắt đầu/dừng ghi (chỉ desktop). Đăng ký bằng globalShortcut ở tiến trình chính; khi bấm thì onToggle
+   gửi cu-not:shortcut-toggle cho cửa sổ chính, renderer tự quyết bắt đầu hay dừng (src/desktop/shortcut.ts).
+   IPC: cu-not:shortcut-get → ShortcutState; cu-not:shortcut-set (accelerator | null) → ShortcutResult. Khớp src/platform/bridge.ts. */
+
+export const DEFAULT_ACCELERATOR = 'CommandOrControl+Shift+R';
+export interface ShortcutState { accelerator: string | null; registered: boolean }
+export type ShortcutResult = { ok: true; accelerator: string | null } | { ok: false; error: string; accelerator: string | null };
+
+const HINT = 'Hãy dùng ít nhất một phím Ctrl/Cmd/Alt/Shift cùng một phím chính, ví dụ Ctrl+Shift+R.';
+const MODIFIERS: Record<string, string> = {
+  command: 'Command', cmd: 'Command', control: 'Control', ctrl: 'Control', commandorcontrol: 'CommandOrControl', cmdorctrl: 'CommandOrControl',
+  alt: 'Alt', option: 'Alt', altgr: 'AltGr', shift: 'Shift', super: 'Super', meta: 'Super',
+};
+const NAMED_KEYS = new Set([
+  'plus', 'space', 'tab', 'capslock', 'numlock', 'scrolllock', 'backspace', 'delete', 'insert', 'return', 'enter', 'up', 'down', 'left', 'right',
+  'home', 'end', 'pageup', 'pagedown', 'escape', 'esc', 'volumeup', 'volumedown', 'volumemute', 'medianexttrack', 'mediaprevioustrack',
+  'mediastop', 'mediaplaypause', 'printscreen', 'numdec', 'numadd', 'numsub', 'nummult', 'numdiv',
+]);
+const isKey = (k: string) => /^[a-z0-9]$/i.test(k) || /^f([1-9]|1\d|2[0-4])$/i.test(k) || /^num[0-9]$/i.test(k) || NAMED_KEYS.has(k.toLowerCase()) || /^[`\-=\[\]\\;',./]$/.test(k);
+const isFnKey = (k: string) => /^f([1-9]|1\d|2[0-4])$/i.test(k);
+
+/** Dạng chuẩn để so hai phím có cùng nghĩa (Ctrl = Control, thứ tự phím bổ trợ không quan trọng); null nếu không hợp lệ */
+export function canonicalAccelerator(raw: unknown): string | null {
+  if (typeof raw !== 'string') return null;
+  const parts = raw.trim().split('+').map(p => p.trim());
+  // 'Ctrl+Plus' hợp lệ; 'Ctrl++' thì phần tử cuối rỗng
+  if (parts.length < 2 && !isFnKey(parts[0] || '')) return null;
+  if (parts.some(p => !p)) return null;
+  const key = parts[parts.length - 1];
+  if (MODIFIERS[key.toLowerCase()] || !isKey(key)) return null;
+  const mods = new Set<string>();
+  for (const m of parts.slice(0, -1)) {
+    const c = MODIFIERS[m.toLowerCase()];
+    if (!c || mods.has(c)) return null;
+    mods.add(c);
+  }
+  // Phím chữ/số trơn không có phím bổ trợ sẽ chặn việc gõ ở mọi app; chỉ F1–F24 được đứng một mình
+  if (!mods.size && !isFnKey(key)) return null;
+  return [...mods].sort().concat(key.length === 1 ? key.toUpperCase() : key[0].toUpperCase() + key.slice(1).toLowerCase()).join('+');
+}
+
+/** Kiểm tra cú pháp accelerator. Trả chính chuỗi đã cắt khoảng trắng để đăng ký */
+export function validateAccelerator(raw: unknown): { ok: true; accelerator: string } | { ok: false; error: string } {
+  if (!canonicalAccelerator(raw)) return { ok: false, error: `Phím tắt không hợp lệ. ${HINT}` };
+  return { ok: true, accelerator: (raw as string).trim() };
+}
+
+export interface ShortcutController {
+  state(): ShortcutState;
+  /** accelerator null = tắt. Lỗi thì giữ nguyên phím đang dùng */
+  set(raw: unknown): ShortcutResult;
+  dispose(): void;
+}
+
+/** Bấm lặp (giữ phím) trong khoảng này chỉ tính một lần */
+const REPEAT_MS = 400;
+
+export function createShortcutController(onToggle: () => void, initial: string | null = DEFAULT_ACCELERATOR): ShortcutController {
+  let current: string | null = null;
+  let lastFire = 0;
+  const handler = () => {
+    const now = Date.now();
+    if (now - lastFire < REPEAT_MS) return;
+    lastFire = now;
+    onToggle();
+  };
+  const tryRegister = (acc: string): string | null => {
+    try {
+      if (globalShortcut.register(acc, handler)) return null;
+    } catch { /* rơi xuống thông báo lỗi bên dưới */ }
+    return `Không đăng ký được phím tắt ${acc}. Có thể app khác đang dùng phím này, hãy thử tổ hợp khác.`;
+  };
+  const keepNote = () => (current ? ` Mình vẫn giữ phím ${current}.` : ' Phím tắt đang tắt.');
+  const unregisterCurrent = () => {
+    if (!current) return;
+    try { globalShortcut.unregister(current); } catch { /* đã gỡ */ }
+    current = null;
+  };
+  const ctl: ShortcutController = {
+    state: () => ({ accelerator: current, registered: !!current && globalShortcut.isRegistered(current) }),
+    set(raw) {
+      if (raw === null) { unregisterCurrent(); return { ok: true, accelerator: null }; }
+      const v = validateAccelerator(raw);
+      if (v.ok === false) return { ok: false, error: v.error + keepNote(), accelerator: current };
+      // Cùng phím với đang dùng (kể cả viết khác): không đăng ký lại, tránh register trả false vì chính mình đã giữ
+      if (current && canonicalAccelerator(current) === canonicalAccelerator(v.accelerator) && globalShortcut.isRegistered(current)) return { ok: true, accelerator: current };
+      const err = tryRegister(v.accelerator);
+      if (err) {
+        // register có thể đã đăng ký dở trước khi ném lỗi: gỡ phím mới, không đụng phím cũ
+        try { if (globalShortcut.isRegistered(v.accelerator)) globalShortcut.unregister(v.accelerator); } catch { /* bỏ qua */ }
+        return { ok: false, error: err + keepNote(), accelerator: current };
+      }
+      const old = current;
+      current = v.accelerator;
+      if (old) { try { globalShortcut.unregister(old); } catch { /* bỏ qua */ } }
+      return { ok: true, accelerator: current };
+    },
+    dispose: unregisterCurrent,
+  };
+  if (initial) ctl.set(initial);
+  return ctl;
+}
+
+/** Đăng ký phím mặc định, mở IPC cho cửa sổ chính, gỡ phím khi app thoát */
+export function setupShortcut(isAppUrl: (url: string) => boolean, onToggle: () => void): ShortcutController {
+  const ctl = createShortcutController(onToggle);
+  ipcMain.handle('cu-not:shortcut-get', (e): ShortcutState => (isAppUrl(e.senderFrame?.url || '') ? ctl.state() : { accelerator: null, registered: false }));
+  ipcMain.handle('cu-not:shortcut-set', (e, raw: unknown): ShortcutResult => {
+    if (!isAppUrl(e.senderFrame?.url || '')) return { ok: false, error: 'Không đổi được phím tắt từ trang này.', accelerator: ctl.state().accelerator };
+    return ctl.set(raw);
+  });
+  app.on('will-quit', ctl.dispose);
+  return ctl;
+}
