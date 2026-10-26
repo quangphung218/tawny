@@ -45,6 +45,9 @@ ipcRenderer.on('cu-not:tray-action', (_e, a: TrayAction) => { trayListener?.(a);
 type PopupAction = 'rec' | 'dismiss' | 'mute';
 let popupListener: ((a: PopupAction) => void) | null = null;
 ipcRenderer.on('cu-not:popup-action', (_e, a: PopupAction) => { popupListener?.(a); });
+// Phím tắt toàn cục: tiến trình chính gửi khi người dùng bấm phím (electron/shortcut.ts)
+let shortcutListener: (() => void) | null = null;
+ipcRenderer.on('cu-not:shortcut-toggle', () => { shortcutListener?.(); });
 const chatRetries = new Map<number, (attempt: number, max: number) => void>();
 ipcRenderer.on('cu-not:ai-chat-retry', (_e, id: number, attempt: number, max: number) => { chatRetries.get(id)?.(attempt, max); });
 
@@ -119,6 +122,13 @@ contextBridge.exposeInMainWorld('cuNot', {
   tray: {
     state(s: { active: boolean; paused: boolean; seconds: number; title: string }) { ipcRenderer.send('cu-not:rec-state', s); },
     onAction(cb: (a: TrayAction) => void) { trayListener = cb; },
+  },
+  // Phím tắt toàn cục bắt đầu/dừng ghi (electron/shortcut.ts). get: phím đang đăng ký; set(phím | null): đổi hoặc tắt (null),
+  // thất bại thì giữ phím cũ và trả error tiếng Việt; onToggle nhận lần bấm phím
+  shortcut: {
+    get: () => ipcRenderer.invoke('cu-not:shortcut-get'),
+    set: (accelerator: string | null) => ipcRenderer.invoke('cu-not:shortcut-set', accelerator),
+    onToggle(cb: () => void) { shortcutListener = cb; },
   },
   // Popup nổi mời ghi khi phát hiện cuộc họp (electron/meeting-popup.ts): show hiện thẻ ở góc phải trên mà không lấy focus,
   // hide ẩn; onAction nhận nút bấm trên popup

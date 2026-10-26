@@ -54,6 +54,11 @@ export interface TrayRecState { active: boolean; paused: boolean; seconds: numbe
 /** Bấm Bắt đầu ghi / Dừng ghi trên icon menubar */
 export type TrayAction = 'start' | 'stop';
 
+/** Phím tắt toàn cục bắt đầu/dừng ghi (electron/shortcut.ts). accelerator null = đang tắt; registered=false nếu hệ điều hành không giữ phím.
+    Thất bại thì ok:false, error là câu tiếng Việt hiện cho người dùng, accelerator là phím vẫn đang dùng (giữ nguyên). */
+export interface ShortcutState { accelerator: string | null; registered: boolean }
+export type ShortcutResult = { ok: true; accelerator: string | null } | { ok: false; error: string; accelerator: string | null };
+
 /** Thẻ popup họp nổi (electron/meeting-popup.ts, trang popup.html). app: app họp đang dùng micro, short là tên ngắn cho nút
     "Không hỏi với …"; cal: cuộc họp trong lịch sắp bắt đầu lúc start (HH:MM), còn left phút. consent: hiện dòng nhắc báo mọi người. */
 export type PopupCard =
@@ -119,6 +124,14 @@ export interface CuNotBridge {
     state(s: TrayRecState): void;
     /** Nghe Bắt đầu/Dừng ghi từ icon menubar; gọi lại thì thay hàm nghe cũ */
     onAction(cb: (a: TrayAction) => void): void;
+  };
+  shortcut?: {
+    /** Phím đang đăng ký (mặc định CommandOrControl+Shift+R, đăng ký lúc app mở) */
+    get(): Promise<ShortcutState>;
+    /** Đổi sang accelerator của Electron (vd 'CommandOrControl+Alt+R'), hoặc null để tắt. Lỗi thì giữ phím cũ */
+    set(accelerator: string | null): Promise<ShortcutResult>;
+    /** Nghe lần bấm phím tắt; gọi lại thì thay hàm nghe cũ */
+    onToggle(cb: () => void): void;
   };
   popup?: {
     /** Hiện popup ở góc phải trên màn hình chính mà không lấy focus; đang hiện thì thay thẻ. Tự ẩn sau 15 giây */
