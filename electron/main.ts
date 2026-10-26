@@ -14,7 +14,8 @@ import { killMeetingDetectNow, setupMeetingDetect } from './meeting-detect.js';
 import { killSystemAudioNow, setupSystemAudio } from './system-audio.js';
 import { killWhisperNow, startWhisper, stopWhisper, whisperEndpoint, whisperLogFile, whisperRunning } from './whisper.js';
 import { destroyPopup, hidePopup, isPopupAction, isPopupSender, popupHover, popupResize, setupMeetingPopup, showPopup } from './meeting-popup.js';
-import { createTray, setTrayState, type TrayAction } from './tray.js';
+import { setupShortcut } from './shortcut.js';
+import { createTray, setTrayState, trayRecording, type TrayAction } from './tray.js';
 import { isAppUrl as isAppPageUrl, shouldHideOnClose } from './window-life.js';
 
 /* Vỏ desktop của Cú Nốt (docs/spec/quyen-va-chinh-sach.md mục 3, ban-giao-dev.md mục 9) */
@@ -342,6 +343,7 @@ app.whenReady().then(async () => {
   powerMonitor.on('resume', () => sendPower('resume'));
   setupTray();
   setupPopup();
+  setupGlobalShortcut();
 });
 
 /* ---------- Popup nổi mời ghi khi phát hiện cuộc họp (electron/meeting-popup.ts) ---------- */
@@ -379,6 +381,14 @@ function setupTray() {
       if (a === 'start') showMainWindow();
       if (mainWindow && !mainWindow.isDestroyed()) mainWindow.webContents.send('cu-not:tray-action', a);
     },
+  });
+}
+/* ---------- Phím tắt toàn cục bắt đầu/dừng ghi (electron/shortcut.ts): renderer quyết bắt đầu hay dừng ---------- */
+function setupGlobalShortcut() {
+  setupShortcut(isAppUrl, () => {
+    // Bắt đầu ghi cần cửa sổ (hộp xin quyền micro, màn ghi chú); đang ghi thì dừng ngầm, không kéo cửa sổ lên
+    if (!trayRecording()) showMainWindow();
+    if (mainWindow && !mainWindow.isDestroyed()) mainWindow.webContents.send('cu-not:shortcut-toggle');
   });
 }
 app.on('window-all-closed', () => { if (!IS_MAC) app.quit(); });

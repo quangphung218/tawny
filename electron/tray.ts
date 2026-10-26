@@ -67,6 +67,9 @@ export function createTray(o: { iconDir: string; onAction: (a: TrayAction) => vo
   apply();
 }
 
+/** Renderer đang ghi (theo trạng thái cuối cùng đã báo) */
+export const trayRecording = () => current.active;
+
 /** Renderer báo trạng thái ghi; dữ liệu sai kiểu thì coi như không ghi */
 export function setTrayState(raw: unknown) {
   const s = (raw && typeof raw === 'object' ? raw : {}) as Record<string, unknown>;

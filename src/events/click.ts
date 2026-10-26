@@ -17,6 +17,7 @@ import { folderOf, noteById, sortedNotes, templateOf, uid, whoName } from '../da
 import { save } from '../data/save';
 import { migrate } from '../data/migrate';
 import { blank, clearStoreIssue, fresh, STORE_KEY } from '../data/store';
+import { resetShortcut, startShortcutCapture, stopShortcutCapture, toggleShortcut } from '../desktop/shortcut';
 import { closeDetect, det, detectDismissed, detectRec, detectSim, dismissDetect, muteDetect } from '../detect';
 import { closeDrawer, openDrawer } from '../overlays/drawer';
 import { closeModal, confirmModal, openModal } from '../overlays/modal';
@@ -74,6 +75,10 @@ export function onClick(e) {
   const a = btn.dataset.action; const noteId = btn.dataset.note; const n = noteId ? noteById(noteId) : null;
   switch (a) {
     case 'open-drawer': openDrawer(); break;
+    case 'shortcut-record': startShortcutCapture(); break;
+    case 'shortcut-cancel': stopShortcutCapture(); break;
+    case 'shortcut-reset': if (btn.getAttribute('aria-disabled') !== 'true') void resetShortcut(); break;
+    case 'shortcut-toggle': void toggleShortcut(btn.checked); break;
     case 'detect-rec': detectRec(); break;
     case 'detect-dismiss': dismissDetect(); break;
     case 'detect-undismiss': detectDismissed().ids = []; det.seen.clear(); save(); render(); toast('Sẽ nhắc lại các cuộc họp đã bỏ qua hôm nay.', 'info', 2500); break;
