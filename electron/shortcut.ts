@@ -83,7 +83,7 @@ export function createShortcutController(onToggle: () => void, initial: string |
     set(raw) {
       if (raw === null) { unregisterCurrent(); return { ok: true, accelerator: null }; }
       const v = validateAccelerator(raw);
-      if (!v.ok) return { ok: false, error: v.error + keepNote(), accelerator: current };
+      if (v.ok === false) return { ok: false, error: v.error + keepNote(), accelerator: current };
       // Cùng phím với đang dùng (kể cả viết khác): không đăng ký lại, tránh register trả false vì chính mình đã giữ
       if (current && canonicalAccelerator(current) === canonicalAccelerator(v.accelerator) && globalShortcut.isRegistered(current)) return { ok: true, accelerator: current };
       const err = tryRegister(v.accelerator);
