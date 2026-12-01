@@ -18,3 +18,5 @@ resources/native
 # model, binary tách người nói và gói sherpa-onnx tải về (scripts/fetch-diarize.mjs)
 resources/diarize
 resources/diarize-src
+test-results-qa
+playwright-report-qa
