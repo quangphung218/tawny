@@ -10,6 +10,7 @@ Mục lục mọi tài liệu trong `docs/`: trang nào đang dùng để làm g
 | [desktop.md](desktop.md) | Người phát triển | Tham chiếu kỹ thuật bản desktop: whisper.cpp đóng gói, `dist:mac`, model AI trên mạng và cách lưu key, `cunot-helper` và quyền macOS, tách người nói, các bước kiểm thủ công |
 | [thu-nghiem/hop-60-phut.md](thu-nghiem/hop-60-phut.md) | Người phát triển | Hướng dẫn và bảng ghi buổi thử họp 60 phút trên CuNot.app: bộ nhớ renderer phút 0/15/30/60, script `scripts/mem-sample.mjs` |
 | [thu-nghiem/v02-may-that.md](thu-nghiem/v02-may-that.md) | Người phát triển | Checklist thử 0.2 trên CuNot.app: âm thanh Zoom/Meet, quyền sau khi build lại, dán Slack, lịch Mac, thẻ app họp, RAM/CPU họp 60 phút có tách người nói |
+| [qa/test-plan.md](qa/test-plan.md), [qa/bugs.md](qa/bugs.md) | Người phát triển, QA | Kịch bản E2E theo nghiệp vụ trên bản desktop (`npm run test:e2e:qa`) và lỗi tìm được, mã QA-NNN |
 | [icon-preview.html](icon-preview.html) | Người phát triển | So 3 mẫu icon trong `assets/icon/` |
 
 ## Spec gốc
