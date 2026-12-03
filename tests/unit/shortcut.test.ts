@@ -46,12 +46,12 @@ describe('validateAccelerator', () => {
 });
 
 describe('createShortcutController', () => {
-  it('đăng ký phím mặc định CommandOrControl+Shift+R và gọi onToggle khi bấm', () => {
+  it('đăng ký phím mặc định CommandOrControl+Alt+Shift+R (không phải ⌘⇧R của trình duyệt) và gọi onToggle khi bấm', () => {
     const toggle = vi.fn();
     const c = createShortcutController(toggle);
-    expect(DEFAULT_ACCELERATOR).toBe('CommandOrControl+Shift+R');
-    expect(c.state()).toEqual({ accelerator: 'CommandOrControl+Shift+R', registered: true });
-    gs.held.get('CommandOrControl+Shift+R')!();
+    expect(DEFAULT_ACCELERATOR).toBe('CommandOrControl+Alt+Shift+R');
+    expect(c.state()).toEqual({ accelerator: 'CommandOrControl+Alt+Shift+R', registered: true });
+    gs.held.get('CommandOrControl+Alt+Shift+R')!();
     expect(toggle).toHaveBeenCalledTimes(1);
   });
 
@@ -88,7 +88,7 @@ describe('createShortcutController', () => {
     const r = c.set('Alt+Shift+K');
     expect(r.ok).toBe(false);
     expect((r as any).error).toContain('Không đăng ký được phím tắt Alt+Shift+K');
-    expect((r as any).error).toContain('vẫn giữ phím CommandOrControl+Shift+R');
+    expect((r as any).error).toContain(`vẫn giữ phím ${DEFAULT_ACCELERATOR}`);
     expect(r.accelerator).toBe(DEFAULT_ACCELERATOR);
     expect([...gs.held.keys()]).toEqual([DEFAULT_ACCELERATOR]);
   });
@@ -151,7 +151,9 @@ describe('setupShortcut: IPC và will-quit', () => {
   it('get/set qua IPC, chỉ nhận từ trang của app', () => {
     setupShortcut(isApp, vi.fn());
     const get = gs.handlers.get('cu-not:shortcut-get')!, set = gs.handlers.get('cu-not:shortcut-set')!;
-    expect(get(ok)).toEqual({ accelerator: DEFAULT_ACCELERATOR, registered: true });
+    // Chưa đăng ký gì cho tới khi renderer gửi phím đã lưu (#83)
+    expect(get(ok)).toEqual({ accelerator: null, registered: false });
+    expect(gs.register).not.toHaveBeenCalled();
     expect(set(ok, 'Alt+Shift+K')).toEqual({ ok: true, accelerator: 'Alt+Shift+K' });
     const r = set(evil, null);
     expect(r.ok).toBe(false);
@@ -161,6 +163,7 @@ describe('setupShortcut: IPC và will-quit', () => {
 
   it('will-quit gỡ phím', () => {
     setupShortcut(isApp, vi.fn());
+    gs.handlers.get('cu-not:shortcut-set')!(ok, DEFAULT_ACCELERATOR);
     expect(gs.held.size).toBe(1);
     gs.quit.forEach(f => f());
     expect(gs.held.size).toBe(0);
