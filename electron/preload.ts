@@ -53,7 +53,7 @@ ipcRenderer.on('cu-not:ai-chat-retry', (_e, id: number, attempt: number, max: nu
 
 contextBridge.exposeInMainWorld('cuNot', {
   platform: process.platform,
-  // whisper-server đóng gói do tiến trình chính chạy ({ endpoint: 'http://127.0.0.1:cổng', log: '<userData>/logs/whisper-server.log' }),
+  // whisper-server đóng gói do tiến trình chính chạy ({ endpoint: 'http://127.0.0.1:cổng/<đường dẫn bí mật>', log: '<userData>/logs/whisper-server.log' }),
   // null nếu app không có whisper.cpp
   whisper: ipcRenderer.sendSync('cu-not:whisper') as { endpoint: string; log: string } | null,
   // Lần nạp này là sau khi renderer cũ bị crash hay treo ({ recording: lúc đó đang ghi }); null nếu không. Tiến trình chính chỉ trả một lần.

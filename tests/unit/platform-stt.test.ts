@@ -25,6 +25,17 @@ describe('config/platform: địa chỉ whisper.cpp', () => {
       expect(whisperEndpoint(e, BUNDLED)).toBe(BUNDLED);
     }
   });
+  it('địa chỉ đóng gói có đường dẫn bí mật của lần mở app trước (#77) vẫn coi là mặc định, gọi server đóng gói lần này', () => {
+    const now = 'http://127.0.0.1:17821/' + 'a'.repeat(32);
+    for (const old of ['http://127.0.0.1:17821/' + '0123456789abcdef'.repeat(2), 'http://127.0.0.1:40001/' + 'f'.repeat(32) + '/']) {
+      expect(isDefaultWhisper(old, now)).toBe(true);
+      expect(whisperEndpoint(old, now)).toBe(now);
+    }
+    // Đường dẫn khác dạng bí mật là địa chỉ người dùng tự đặt
+    for (const own of ['http://127.0.0.1:17821/whisper', 'http://localhost:17821/' + 'a'.repeat(32), 'http://127.0.0.1:17821/' + 'A'.repeat(32)]) {
+      expect(isDefaultWhisper(own, now)).toBe(false);
+    }
+  });
   it('địa chỉ người dùng tự đặt được giữ nguyên', () => {
     expect(isDefaultWhisper('http://localhost:9000', BUNDLED)).toBe(false);
     expect(whisperEndpoint('http://localhost:9000/', BUNDLED)).toBe('http://localhost:9000');

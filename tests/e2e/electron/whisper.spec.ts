@@ -82,14 +82,17 @@ test.afterAll(async () => {
 
 test('khởi động: whisper-server chạy trên 127.0.0.1 với -m model, báo địa chỉ và đường dẫn log cho renderer, ghi log vào userData/logs', async () => {
   const base = await endpoint();
-  expect(base).toMatch(/^http:\/\/127\.0\.0\.1:\d+$/);
+  // Địa chỉ có đường dẫn bí mật mỗi lần mở app (#77): gọi thiếu đường dẫn thì 404
+  expect(base).toMatch(/^http:\/\/127\.0\.0\.1:\d+\/[0-9a-f]{32}$/);
   await expect.poll(pids).toHaveLength(1);
   await expect.poll(() => ping(base!)).toBe('200');
+  expect(await ping(new URL(base!).origin)).toBe('404');
   const logFile = path.join(run.userData, 'logs', 'whisper-server.log');
   // Hộp lỗi whisper lấy đường dẫn này, đúng userData thật của Electron (không viết cứng tên thư mục)
   expect(await logPath()).toBe(logFile);
   const log = readFileSync(logFile, 'utf8');
-  expect(log).toContain(`-m ${path.join(tmp, 'ggml-test.bin')} --host 127.0.0.1 --port ${new URL(base!).port}`);
+  expect(log).toContain(`-m ${path.join(tmp, 'ggml-test.bin')} --host 127.0.0.1 --port ${new URL(base!).port} --request-path /<ẩn>`);
+  expect(log).not.toContain(new URL(base!).pathname);
   expect(log).toContain('whisper server listening');
 });
 

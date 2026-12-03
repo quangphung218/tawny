@@ -71,7 +71,7 @@ export interface StartOpts {
 
 /** RSS của tiến trình pid cộng các tiến trình con trực tiếp (binary chạy dưới /usr/bin/time) */
 const psRss = (pid: number) => new Promise<number>(resolve => {
-  execFile('ps', ['-A', '-o', 'pid=,ppid=,rss='], (err, out) => {
+  execFile('/bin/ps', ['-A', '-o', 'pid=,ppid=,rss='], (err, out) => {
     if (err) { resolve(0); return; }
     let kb = 0;
     for (const l of String(out).split('\n')) { const [p, pp, r] = l.trim().split(/\s+/).map(Number); if (p === pid || pp === pid) kb += r || 0; }

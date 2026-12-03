@@ -12,6 +12,16 @@ files:
   - dist-electron/**/*
   - package.json
 asar: true
+# Electron fuses (#78): tiến trình khác trên máy không chạy được Node bên trong CuNot.app để mượn quyền Micro, Âm thanh
+# của máy, Lịch của app (ELECTRON_RUN_AS_NODE, NODE_OPTIONS, --inspect); app chỉ nạp code trong app.asar, kiểm hash
+# asar lúc mở. Switch Chromium và biến môi trường dev do electron/launch-guard.ts chặn. Không đổi cách ký (identity '-').
+# scripts/check-packaged-launch.mjs (cuối dist:mac) đọc lại fuse trên bản đóng gói, lệch thì dừng.
+electronFuses:
+  runAsNode: false
+  enableNodeOptionsEnvironmentVariable: false
+  enableNodeCliInspectArguments: false
+  onlyLoadAppFromAsar: true
+  enableEmbeddedAsarIntegrityValidation: true
 # whisper-server, thư viện đi kèm và model do scripts/whisper-bundle.mjs chép vào (không commit), lấy từ
 # resources/whisper (fetch-whisper.sh) hoặc resources/whisper-dev (whisper:dev); nằm ở Contents/Resources/whisper
 extraResources:
