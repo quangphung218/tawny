@@ -43,6 +43,14 @@ function bodyMarkup(html: string) {
   const body = html.slice(html.indexOf('<body>\n') + '<body>\n'.length);
   return body.slice(0, body.lastIndexOf('<script'));
 }
+/* i18n: app dịch chữ của <body> (mặc định English, tên Tawny; src/core/locale.ts applyDocText đọc data-i18n-label),
+   còn prototype là tiếng Việt. So cấu trúc: bỏ data-i18n*, đưa giá trị aria-label và chữ giữa hai thẻ về một dấu chỗ. */
+function bodyShape(html: string) {
+  return bodyMarkup(html)
+    .replace(/ data-i18n(-label)?="[^"]*"/g, '')
+    .replace(/ aria-label="[^"]*"/g, ' aria-label="…"')
+    .replace(/>([^<>]*\S[^<>]*)</g, '>…<');
+}
 
 describe('nguồn tách từ prototype', () => {
   it('ghép src/styles theo thứ tự trong main.ts ra đúng khối <style> gốc', () => {
@@ -78,7 +86,8 @@ describe('nguồn tách từ prototype', () => {
   });
 
   it('index.html giữ nguyên markup <body> và các vùng gốc', () => {
-    expect(bodyMarkup(app)).toBe(bodyMarkup(spec));
+    expect(bodyShape(app)).toBe(bodyShape(spec));
+    expect(bodyMarkup(app)).toContain('data-i18n-label="shell.top.openMenu"');
     const doc = new DOMParser().parseFromString(app, 'text/html');
     for (const id of ROOTS) expect(doc.getElementById(id), `#${id}`).not.toBeNull();
     expect(doc.querySelector('template#tpl-mascot')).not.toBeNull();
