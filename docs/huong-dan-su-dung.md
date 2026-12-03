@@ -401,20 +401,23 @@ Mọi ghi chú, lời thoại và file ghi âm chỉ lưu trên máy này.
 - **Sao chép để dán Slack**: bản tóm tắt có định dạng, dán thẳng vào Slack, email hay Docs
 - **Sao chép Markdown**: bản tóm tắt dạng Markdown
 - **Tải bản tóm tắt (.md)**
-- **Ghi chú đầy đủ (.md)**: bản tóm tắt, ghi chú tay và lời thoại
+- **Ghi chú đầy đủ (.md)**: thư mục, nhãn, bản tóm tắt (việc cần làm kèm người làm), ghi chú tay và lời thoại có mốc thời gian
 - **Lời thoại (.txt)**, có mốc thời gian
-- **Phụ đề (.srt)**
+- **Phụ đề (.srt)**: mỗi đoạn hiện từ lúc bắt đầu tới lúc kết thúc câu nói, chính xác tới mili giây
 - **File ghi âm**
 
 Mục chưa dùng được thì mờ đi, kèm lý do: **Chưa tóm tắt**, **Chưa có lời thoại** hay **Chưa có file ghi âm**.
 
-**Xuất tất cả.** **Cài đặt** › **Dữ liệu** › **Xuất Markdown**.
+**Sao lưu và khôi phục.** **Cài đặt** › **Dữ liệu** › **Sao lưu** tải một file `.json` gồm ghi chú, thư mục, nhãn, mẫu và cài đặt. File không gồm file ghi âm và API key.
+Để khôi phục, bấm **Khôi phục…** và chọn file đó. Cú Nốt hỏi lại trước khi thay dữ liệu hiện có. File hỏng hay làm từ bản Cú Nốt mới hơn thì Cú Nốt báo lỗi và giữ nguyên dữ liệu.
+
+**Xuất tất cả.** **Cài đặt** › **Dữ liệu** › **Xuất Markdown**: một file để đọc, không khôi phục được.
 
 **Xoá.**
 
 - Một ghi chú: nút ba chấm › **Xoá ghi chú**, rồi xác nhận. Ghi chú bị xoá cùng lời thoại, file ghi âm và bản tóm tắt, không hoàn tác được.
 - Mọi file ghi âm: **Cài đặt** › **Dữ liệu** › **Xoá hết**. Lời thoại và ghi chú vẫn giữ.
-- Toàn bộ dữ liệu: **Cài đặt** › **Dữ liệu** › **Xoá toàn bộ**.
+- Toàn bộ dữ liệu: **Cài đặt** › **Dữ liệu** › **Xoá toàn bộ**. Muốn giữ ghi chú thì bấm **Sao lưu** trước.
 - Tự xoá file ghi âm sau 7, 30 hoặc 90 ngày: **Cài đặt** › **Quyền riêng tư** › **Tự xoá file ghi âm**.
 
 ## Cài đặt
