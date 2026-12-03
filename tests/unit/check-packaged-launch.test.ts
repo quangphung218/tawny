@@ -86,9 +86,10 @@ describe.runIf(process.platform === 'darwin')('check-packaged-launch: chạy th�
   }, 20000);
 
   it('app còn sống nhưng không có renderer: báo chưa mở cửa sổ, rồi tắt app', async () => {
-    const p = await checkLaunch(fakeApp('echo "$CU_NOT_USER_DATA" > "$(dirname "$0")/userdata"; exec sleep 30'), { seconds: 5, log: () => {} });
+    // Bản đóng gói bỏ qua CU_NOT_USER_DATA (#78): thư mục tạm đi qua switch --user-data-dir của Chromium
+    const p = await checkLaunch(fakeApp('echo "$1" > "$(dirname "$0")/userdata"; exec sleep 30'), { seconds: 5, log: () => {} });
     expect(p[0]).toContain('chưa có tiến trình "Helper (Renderer)"');
     // Dữ liệu app ghi vào thư mục tạm, không phải userData thật
-    expect(readFileSync(path.join(tmp, 'Cú Nốt.app', 'Contents', 'MacOS', 'userdata'), 'utf8')).toContain('cu-not-launch-');
+    expect(readFileSync(path.join(tmp, 'Cú Nốt.app', 'Contents', 'MacOS', 'userdata'), 'utf8')).toMatch(/^--user-data-dir=.*cu-not-launch-/);
   }, 20000);
 });
