@@ -102,7 +102,9 @@ export interface CuNotBridge {
     /** safeStorage dùng được (Keychain trên macOS) */
     available(): boolean;
     /** Đã có key trong Keychain chưa; hint là '••••' + 4 ký tự cuối. Renderer không đọc được key. */
-    has(id: string): { has: boolean; hint: string };
+    has(id: string): { has: boolean; hint: string; unreadable?: boolean };
+    /** Id các key đã lưu mà không giải mã được (sau khi đổi tên app, Keychain đổi tên khoá): cần nhập lại. Bản cũ không có. */
+    unreadable?(): string[];
     /** Trả false khi không mã hoá được */
     set(id: string, value: string): boolean;
     delete(id: string): void;

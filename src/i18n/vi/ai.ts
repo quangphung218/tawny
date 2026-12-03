@@ -26,6 +26,7 @@ const vi: AreaShape<'ai'> = {
   'cloud.busy': 'Máy chủ {provider} đang quá tải{code}, đã tự thử lại nhưng chưa được. Đợi vài phút rồi thử lại, hoặc đổi sang model khác{example}.',
   'cloud.lightExample': ' (ví dụ bản {variant})',
   'cloud.nokey': 'Cần API key của {provider}.',
+  'cloud.keyUnreadable': 'Key {provider} đã lưu trước khi cập nhật không đọc được nữa. Nhập lại ở Model AI.',
   'cloud.ipc': 'Chưa kết nối được {provider}. Thoát hẳn Tawny (⌘Q) rồi mở lại.',
   'cloud.web': 'Kết nối {provider} cần bản desktop Tawny.',
   'cloud.after': ' sau khi gửi {count} ký tự',

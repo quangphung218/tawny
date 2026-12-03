@@ -24,8 +24,19 @@ export function getWebKey(profiles: Profiles, id: string): string {
 
 const hintOf = (key: string) => (key ? '••••' + (key.length >= 8 ? key.slice(-4) : '') : '');
 
-function keychainState(id: string) {
+function keychainState(id: string): { has: boolean; hint: string; unreadable?: boolean } {
   return keysInKeychain() ? bridge()!.secrets!.has(id) : { has: false, hint: '' };
+}
+
+/** Key đã lưu trong Keychain mà không giải mã được nữa (đổi tên Cú Nốt → Tawny đổi tên khoá safeStorage, electron/secret-read.ts):
+    người dùng cần nhập lại. Lưu key mới thì main ghi đè mục cũ, cờ này hết (main không trả has và unreadable cùng lúc). */
+export function keyUnreadable(id: string): boolean {
+  return !!keychainState(id).unreadable;
+}
+/** Id mọi key không giải mã được, để báo một lần lúc mở app (src/desktop/key-notice.ts) */
+export function unreadableKeys(): string[] {
+  if (!keysInKeychain()) return [];
+  try { return bridge()!.secrets!.unreadable?.() || []; } catch { return []; }
 }
 
 export function hasKey(profiles: Profiles, id: string): boolean {

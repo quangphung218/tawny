@@ -6,6 +6,7 @@ import {
   type MenuItemConstructorOptions,
 } from 'electron';
 import { connect, keyHint } from './ai-connect.js';
+import { readStoredKey, unreadableIds } from './secret-read.js';
 import { setupCalendar } from './calendar.js';
 import { cloudChat, parseChatRequest } from './cloud-chat.js';
 import { listModels } from './cloud-models.js';
@@ -187,11 +188,9 @@ function writeSecrets() {
   renameSync(tmp, file);
 }
 
-function storedKey(id: string) {
-  const s = readSecrets();
-  if (!s[id] || !safeStorage.isEncryptionAvailable()) return '';
-  try { return safeStorage.decryptString(Buffer.from(s[id], 'base64')); } catch { return ''; }
-}
+const decryptKey = (data: Buffer) => safeStorage.decryptString(data);
+const keyState = (id: string) => readStoredKey(readSecrets()[id], safeStorage.isEncryptionAvailable(), decryptKey);
+function storedKey(id: string) { return keyState(id).key; }
 function saveKey(id: string, key: string) {
   readSecrets()[id] = safeStorage.encryptString(key).toString('base64');
   writeSecrets();
@@ -205,14 +204,16 @@ function setupSecrets() {
       if (!isAppUrl(e.senderFrame?.url || '')) { e.returnValue = null; return; }
       const ok = safeStorage.isEncryptionAvailable();
       if (op === 'available') { e.returnValue = ok; return; }
+      // Key đã lưu mà không giải mã được (đổi tên app, electron/secret-read.ts): renderer báo nhập lại lúc mở app
+      if (op === 'unreadable') { e.returnValue = unreadableIds(readSecrets(), ok, decryptKey); return; }
       if (!ok || typeof id !== 'string' || !id) { e.returnValue = op === 'has' ? { has: false, hint: '' } : false; return; }
       const s = readSecrets();
-      if (op === 'has') { const k = storedKey(id); e.returnValue = { has: !!k, hint: keyHint(k) }; return; }
+      if (op === 'has') { const k = keyState(id); e.returnValue = { has: !!k.key, hint: keyHint(k.key), unreadable: k.unreadable }; return; }
       if (op === 'set' && typeof value === 'string') { saveKey(id, value); e.returnValue = true; return; }
       if (op === 'delete') { if (id in s) { delete s[id]; writeSecrets(); } e.returnValue = true; return; }
       e.returnValue = false;
     } catch {
-      e.returnValue = op === 'has' ? { has: false, hint: '' } : false;
+      e.returnValue = op === 'has' ? { has: false, hint: '' } : op === 'unreadable' ? [] : false;
     }
   });
 

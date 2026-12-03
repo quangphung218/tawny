@@ -45,6 +45,7 @@ const vi: AreaShape<'aiScreen'> = {
   locked: 'Đang khoá',
   chooseModel: 'Chọn model',
   'key.saved': 'Đã lưu key {mask}',
+  'key.unreadable': 'Key đã lưu trước khi cập nhật không đọc được nữa. Dán lại key.',
   'key.paste': 'Dán API key của {provider}',
   'key.hide': 'Ẩn key',
   'key.show': 'Hiện key',

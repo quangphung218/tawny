@@ -92,7 +92,8 @@ contextBridge.exposeInMainWorld('cuNot', {
   // API key mã hoá bằng safeStorage (Keychain trên macOS). Không có cách đọc key ra renderer; gọi đồng bộ vì màn Model AI cần biết đã có key lúc vẽ.
   secrets: {
     available: (): boolean => ipcRenderer.sendSync('cu-not:secret', 'available'),
-    has: (id: string): { has: boolean; hint: string } => ipcRenderer.sendSync('cu-not:secret', 'has', id),
+    has: (id: string): { has: boolean; hint: string; unreadable?: boolean } => ipcRenderer.sendSync('cu-not:secret', 'has', id),
+    unreadable: (): string[] => ipcRenderer.sendSync('cu-not:secret', 'unreadable'),
     set: (id: string, value: string): boolean => ipcRenderer.sendSync('cu-not:secret', 'set', id, value),
     delete: (id: string): void => { ipcRenderer.sendSync('cu-not:secret', 'delete', id); },
   },

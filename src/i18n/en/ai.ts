@@ -27,6 +27,7 @@ export default {
   'cloud.busy': '{provider} is overloaded{code}. Tawny retried automatically without success. Wait a few minutes and try again, or switch to another model{example}.',
   'cloud.lightExample': ' (for example, {variant})',
   'cloud.nokey': '{provider} needs an API key.',
+  'cloud.keyUnreadable': 'The {provider} key saved before the update can’t be read anymore. Enter it again in AI models.',
   'cloud.ipc': "Couldn't connect to {provider}. Quit Tawny (⌘Q) and open it again.",
   'cloud.web': 'Connecting to {provider} needs the Tawny desktop app.',
   'cloud.after': '{count, plural, one { after sending # character} other { after sending # characters}}',
