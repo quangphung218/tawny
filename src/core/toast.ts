@@ -1,4 +1,5 @@
 import { focusBack } from '../overlays/focus';
+import { t } from '../i18n';
 import { $, IS_MAC, icon } from './dom';
 
 /* ---------- TOAST ---------- */
@@ -10,7 +11,7 @@ export function toast(msg: string, type = 'success', ms = 3200, undo?: () => voi
   if (onExpire) new MutationObserver((_, mo) => { if (el.isConnected) return; mo.disconnect(); if (!undone) onExpire(); }).observe(root, { childList: true });
   el.className = 'toast toast-' + type; el.setAttribute('role', 'status');
   const ic = type === 'success' ? 'check' : type === 'error' ? 'alert' : 'info';
-  el.innerHTML = `${icon(ic)}<span>${msg}</span>${undo ? `<button class="btn btn-sm" type="button" data-toast-undo aria-keyshortcuts="${IS_MAC ? 'Meta+Z' : 'Control+Z'}" title="Hoàn tác (${IS_MAC ? '⌘' : 'Ctrl'} Z)">${icon('undo', 'icon icon-sm')}Hoàn tác</button><button class="btn btn-icon btn-sm btn-ghost" type="button" data-toast-close aria-label="Đóng thông báo">${icon('x', 'icon icon-sm')}</button>` : ''}`; root.appendChild(el);
+  el.innerHTML = `${icon(ic)}<span>${msg}</span>${undo ? `<button class="btn btn-sm" type="button" data-toast-undo aria-keyshortcuts="${IS_MAC ? 'Meta+Z' : 'Control+Z'}" title="${t('common.undoShortcut', { keys: `${IS_MAC ? '⌘' : 'Ctrl'} Z` })}">${icon('undo', 'icon icon-sm')}${t('common.undo')}</button><button class="btn btn-icon btn-sm btn-ghost" type="button" data-toast-close aria-label="${t('common.closeNotice')}">${icon('x', 'icon icon-sm')}</button>` : ''}`; root.appendChild(el);
   const leave = () => { if (!el.isConnected) return; el.classList.add('is-leaving'); setTimeout(() => el.remove(), 160); };
   if (undo) {
     el.dataset.undo = '1';

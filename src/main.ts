@@ -37,12 +37,14 @@ import './overlays/fields';
 import { listMics, perm } from './recording/devices';
 import { purgeOldAudio } from './recording/files';
 import { render } from './router';
+import { initLocale } from './core/locale';
 
 /* ---------- Khởi động: đúng thứ tự của script prototype ---------- */
 initTheme();
 PEOPLE.spk2 = { name: 'Người nói 2', short: 'N2', color: '#E9EFF9', role: '' };
 PEOPLE.spk3 = { name: 'Người nói 3', short: 'N3', color: '#F8E6EF', role: '' };
 installEvents();
+initLocale();
 
 /* ---------- BOOT ---------- */
 // Nâng cấp dữ liệu cũ (nhóm cấu hình, autoV2…) đã chạy trong load(), xem data/migrate.ts.

@@ -1,0 +1,35 @@
+import common from './common';
+import shell from './shell';
+import core from './core';
+import home from './home';
+import notes from './notes';
+import editor from './editor';
+import settings from './settings';
+import aiScreen from './aiScreen';
+import templates from './templates';
+import tags from './tags';
+import tasks from './tasks';
+import folders from './folders';
+import recordings from './recordings';
+import onboarding from './onboarding';
+import firstRun from './firstRun';
+import restore from './restore';
+import folderSuggest from './folderSuggest';
+import events from './events';
+import overlays from './overlays';
+import recording from './recording';
+import transcript from './transcript';
+import ai from './ai';
+import prompts from './prompts';
+import detect from './detect';
+import exporter from './exporter';
+import desktop from './desktop';
+import data from './data';
+import config from './config';
+import platform from './platform';
+import calendar from './calendar';
+import popup from './popup';
+import sample from './sample';
+
+/* Từ điển nguồn: kiểu của mọi key lấy từ đây (src/i18n/types.ts). */
+export const en = { common, shell, core, home, notes, editor, settings, aiScreen, templates, tags, tasks, folders, recordings, onboarding, firstRun, restore, folderSuggest, events, overlays, recording, transcript, ai, prompts, detect, exporter, desktop, data, config, platform, calendar, popup, sample };
