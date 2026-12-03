@@ -6,8 +6,9 @@ export interface Person { name: string; short: string; color: string; role: stri
 export interface Folder { id: string; name: string; color: string }
 export interface Template { id: string; name: string; desc: string; sections: string[]; builtin?: boolean }
 
-/** Một dòng lời thoại: [người_nói, câu, giây_bắt_đầu] */
-export type TranscriptLine = [speaker: string, text: string, t?: number];
+/** Một dòng lời thoại: [người_nói, câu, giây_bắt_đầu, giây_kết_thúc]. Mốc giữ tới 0,01 giây; end chỉ có với lời thoại của whisper
+    (#86), dòng cũ và lời thoại mẫu chỉ có 3 phần tử */
+export type TranscriptLine = [speaker: string, text: string, t?: number, end?: number];
 export type TranscriptSource = 'browser-local' | 'browser' | 'whisper-local' | 'whisper-pending' | 'model-sample' | 'sample';
 
 export interface NoteAudio { id: string; mime: string; size: number; duration: number; createdAt: number | string; imported?: boolean; recovered?: boolean;

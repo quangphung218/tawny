@@ -89,7 +89,9 @@ export function renderSettings() {
         </section>
         <section class="card settings-section" id="s-shortcuts"><h2>${icon('keyboard')}Phím tắt</h2>${isDesktop() ? globalShortcutHtml(row) : ''}${shortcutsHtml()}</section>
         <section class="card settings-section" id="s-data"><h2>${icon('download')}Dữ liệu</h2>
-          ${row('Xuất toàn bộ ghi chú', 'Một file Markdown', `<button class="btn btn-sm" data-action="export-all">${icon('download', 'icon icon-sm')}Xuất Markdown</button>`)}
+          ${row('Sao lưu', 'Ghi chú, thư mục, nhãn, mẫu và cài đặt trong một file. Không gồm file ghi âm và API key', `<button class="btn btn-sm" data-action="backup">${icon('download', 'icon icon-sm')}Sao lưu</button>`)}
+          ${row('Khôi phục', 'Thay dữ liệu hiện có bằng một bản sao lưu', `<button class="btn btn-sm" data-action="restore">${icon('upload', 'icon icon-sm')}Khôi phục…</button>`)}
+          ${row('Xuất toàn bộ ghi chú', 'Một file Markdown để đọc, không khôi phục được', `<button class="btn btn-sm" data-action="export-all">${icon('download', 'icon icon-sm')}Xuất Markdown</button>`)}
           ${row('File ghi âm', `${state.notes.filter(n => n.audio).length} file · ${fmtBytes(state.notes.reduce((t, n) => t + (n.audio ? n.audio.size : 0), 0))} ${isDesktop() ? 'trên máy này' : 'trong trình duyệt'}`,`<span class="od-row" style="--od-gap:8px"><a class="btn btn-sm" href="#/recordings">${icon('mic', 'icon icon-sm')}Xem</a><button class="btn btn-sm btn-ghost" data-action="clear-audio-all" ${state.notes.some(n => n.audio) ? '' : 'aria-disabled="true"'}>${icon('trash', 'icon icon-sm')}Xoá hết</button></span>`)}
           ${isDesktop()
     ? row('Xoá toàn bộ dữ liệu', 'Ghi chú, lời thoại, file ghi âm và cài đặt trên máy này', `<button class="btn btn-sm btn-danger" data-action="wipe-all">${icon('trash', 'icon icon-sm')}Xoá toàn bộ</button>`)

@@ -1,0 +1,233 @@
+import { mem, modalTitle, mountApp, toasts } from './helpers/env';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { fmtTimer } from '../../src/core/format';
+import { rec, replaceState, state } from '../../src/core/state';
+import { BACKUP_FORMAT, backupName, makeBackup, readBackup, restoreBackup } from '../../src/data/backup';
+import { DATA_VERSION, migrate } from '../../src/data/migrate';
+import { DRAFT_KEY, blank, fresh, load, STORE_KEY } from '../../src/data/store';
+import { noteMarkdown } from '../../src/export';
+import { closeModal } from '../../src/overlays/modal';
+import { proc } from '../../src/processing';
+import { render } from '../../src/router';
+import { srtTime, transcriptSrt } from '../../src/screens/editor';
+import { restoreFromFile } from '../../src/screens/restore';
+import { whisperLines } from '../../src/transcript/whisper';
+
+/* #86: xuất SRT và Markdown đầy đủ không làm mất thông tin. #91: Sao lưu / Khôi phục cả kho. */
+const $ = (s: string) => document.querySelector<HTMLElement>(s);
+const clone = <T>(x: T): T => JSON.parse(JSON.stringify(x));
+const file = (text: string) => ({ text: async () => text }) as unknown as File;
+const settle = () => new Promise(r => setTimeout(r, 0));
+
+beforeEach(() => {
+  mem.clear(); mountApp();
+  replaceState(migrate(fresh())); state.settings.onboarded = true; state.settings.name = 'Lan';
+  Object.assign(rec, { active: false, starting: false, noteId: null }); proc.noteId = null;
+});
+afterEach(() => { closeModal(true); vi.restoreAllMocks(); });
+
+describe('#86 SRT', () => {
+  const srtOf = (transcript: any[]) => transcriptSrt({ ...state.notes[0], speakers: {}, transcript });
+  it('mốc mili giây lấy từ start/end thật của từng đoạn', () => {
+    const srt = srtOf([['me', 'Một', 1.25, 3.5], ['me', 'Hai', 10.0, 12.75]]);
+    expect(srt).toContain('1\n00:00:01,250 --> 00:00:03,500\nLan: Một\n');
+    expect(srt).toContain('2\n00:00:10,000 --> 00:00:12,750\nLan: Hai\n');
+  });
+  it('whisper verbose_json → lời thoại → SRT: không làm tròn giây, không kéo qua khoảng im lặng, không chồng nhau', () => {
+    const segs = [[0.0, 2.4, ' Chào mọi người.'], [2.6, 3.4, ' Vâng ạ.'], [3.5, 9.8, ' Hôm nay mình bàn kế hoạch quý tới nhé.'], [30.2, 33.0, ' Hết.']]
+      .map(([start, end, text]) => ({ start, end, text }));
+    const lines = whisperLines({ segments: segs });
+    expect(lines.map(l => [l[2], l[3]])).toEqual([[0, 2.4], [2.6, 3.4], [3.5, 9.8], [30.2, 33]]);
+    const cues = [...srtOf(lines).matchAll(/(\S+) --> (\S+)/g)].map(m => [m[1], m[2]]);
+    expect(cues).toEqual([
+      ['00:00:00,000', '00:00:02,400'], ['00:00:02,600', '00:00:03,400'], ['00:00:03,500', '00:00:09,800'], ['00:00:30,200', '00:00:33,000'],
+    ]);
+  });
+  it('dòng cũ 3 phần tử (giây nguyên, không có end): tới đoạn sau, tối đa 7 giây, không chồng nhau', () => {
+    const cues = [...srtOf([['me', 'A', 3], ['me', 'B', 4], ['me', 'C', 30]]).matchAll(/(\S+) --> (\S+)/g)].map(m => [m[1], m[2]]);
+    expect(cues).toEqual([['00:00:03,000', '00:00:04,000'], ['00:00:04,000', '00:00:11,000'], ['00:00:30,000', '00:00:37,000']]);
+  });
+  it('đoạn whisper chồng lên đoạn sau: kết thúc kẹp ở đầu đoạn sau', () => {
+    const cues = [...srtOf([['me', 'A', 1, 5], ['me', 'B', 4, 6]]).matchAll(/(\S+) --> (\S+)/g)].map(m => [m[1], m[2]]);
+    expect(cues).toEqual([['00:00:01,000', '00:00:04,000'], ['00:00:04,000', '00:00:06,000']]);
+  });
+  it('srtTime làm tròn ra mili giây trước khi tách (2,3 giây không ra ,299)', () => {
+    expect(srtTime(2.3)).toBe('00:00:02,300');
+    expect(srtTime(0.29)).toBe('00:00:00,290');
+    expect(srtTime(3725.5)).toBe('01:02:05,500');
+  });
+  it('chữ nối tiếp kéo dài mốc kết thúc của dòng trước', () => {
+    const lines = whisperLines({ segments: [{ start: 1.234, end: 2, text: ' Xin chào' }, { start: 2, end: 2.5, text: 'mọi người.', words: [{ word: 'mọi' }] }] });
+    expect(lines).toEqual([['me', 'Xin chàomọi người.', 1.23, 2.5]]);
+  });
+  it('fmtTimer với mốc lẻ lấy giây nguyên', () => {
+    expect(fmtTimer(1.25)).toBe('00:01');
+    expect(fmtTimer(75.99)).toBe('01:15');
+  });
+});
+
+describe('#86 noteMarkdown', () => {
+  it('giữ người phụ trách việc cần làm, mốc thời gian lời thoại, thư mục và nhãn', () => {
+    const n = clone(state.notes.find(x => x.id === 'n-standup-0210')!);
+    n.tags = ['dự án', 'khách hàng'];
+    n.enhanced = { summary: 'S', points: [], decisions: [], questions: [], actions: [{ text: 'Review PR xuất file Markdown', owner: 'minh', done: false }, { text: 'Không ai làm', owner: '', done: true }] };
+    n.transcript = [['minh', 'Hôm qua xong API.', 65.5, 70], ['thu', 'Mình mock xong.']];
+    const md = noteMarkdown(n);
+    expect(md).toContain('- [ ] Review PR xuất file Markdown (Văn Minh)');
+    expect(md).toContain('- [x] Không ai làm\n');
+    expect(md).toContain('[01:05] **Văn Minh:** Hôm qua xong API.');
+    expect(md).toMatch(/\[\d\d:\d\d\] \*\*[^*]+:\*\* Mình mock xong\./);
+    const folder = state.folders.find(f => f.id === n.folder)!;
+    expect(md.split('\n')[4]).toBe(`Thư mục: ${folder.name} · Nhãn: dự án, khách hàng`);
+  });
+  it('chưa tóm tắt: không có dòng _Chưa tóm tắt._, không thư mục không nhãn thì không có dòng đó', () => {
+    const n = { ...clone(state.notes[0]), enhanced: null, folder: '', tags: [] };
+    const md = noteMarkdown(n);
+    expect(md).not.toContain('Chưa tóm tắt');
+    expect(md).not.toContain('Thư mục:');
+    expect(md).not.toContain('Nhãn:');
+  });
+});
+
+describe('#91 sao lưu / khôi phục', () => {
+  /** Kho có đủ loại dữ liệu: ghi chú mẫu, thư mục, nhãn, mẫu tự tạo, cài đặt đã đổi, chữ Unicode NFD */
+  function richState() {
+    const s = state;
+    s.notes[0].title = 'Họp quý ' + 'Tiếng Việt'.normalize('NFD');
+    s.notes[0].tags = ['dự án'];
+    s.notes[0].transcript = [['me', 'Một', 1.25, 3.5]];
+    s.templates.push({ id: 'tpl-x', name: 'Mẫu riêng', desc: '', sections: ['A', 'B'], builtin: false });
+    s.settings.theme = 'dark';
+    s.settings.ai!.profiles.openai = { model: 'gpt-x', key: 'sk-SECRET-1234' };
+    s.settings.ai!.llm.key = 'sk-SECRET-1234';
+    return s;
+  }
+
+  it('file sao lưu có format/version/schemaVersion, không chứa API key; tên theo ngày', () => {
+    const text = makeBackup(richState(), new Date('2026-12-03T10:00:00'));
+    const f = JSON.parse(text);
+    expect(f.format).toBe(BACKUP_FORMAT);
+    expect(f.version).toBe(1);
+    expect(f.state.schemaVersion).toBe(DATA_VERSION);
+    expect(text).not.toContain('sk-SECRET');
+    expect(state.settings.ai!.profiles.openai.key).toBe('sk-SECRET-1234'); // state đang dùng không bị sửa
+    expect(backupName(new Date('2026-12-03T10:00:00'))).toBe('cu-not-sao-luu-2026-12-03.json');
+  });
+
+  it('sao lưu → khôi phục vào kho trống → state bằng bản gốc (trừ key), Unicode NFD giữ nguyên byte', () => {
+    const orig = clone(richState());
+    const text = makeBackup();
+    replaceState(migrate(blank())); mem.clear();
+    const r = readBackup(text);
+    expect(r.ok).toBe(true);
+    expect(restoreBackup((r as any).data)).toBe('saved');
+    const want = clone(orig); want.settings.ai!.profiles.openai.key = ''; want.settings.ai!.llm.key = '';
+    expect(clone(state)).toEqual(want);
+    expect(state.notes[0].title).toBe(orig.notes[0].title);
+    // Đã ghi xuống bộ nhớ: mở lại app đọc ra đúng bản khôi phục
+    expect(JSON.parse(mem.get(STORE_KEY)!)).toEqual(want);
+    expect(clone(load())).toEqual(want);
+  });
+
+  it('bản web đang có key: khôi phục xong key của máy này vẫn còn', () => {
+    const text = makeBackup(clone(richState()));
+    state.settings.ai!.profiles.openai = { key: 'sk-HERE-9999' };
+    const r = readBackup(text) as any;
+    restoreBackup(r.data);
+    expect(state.settings.ai!.profiles.openai.key).toBe('sk-HERE-9999');
+    expect(state.settings.ai!.profiles.openai.model).toBe('gpt-x');
+  });
+
+  it('khôi phục bỏ nháp chưa lưu của dữ liệu cũ (không đè tiêu đề ghi chú cùng id lúc mở lại)', () => {
+    const text = makeBackup();
+    const id = state.notes[0].id; const title = state.notes[0].title;
+    mem.set(DRAFT_KEY, JSON.stringify({ edits: [{ id, field: 'title', value: 'NHÁP CŨ' }] }));
+    restoreBackup((readBackup(text) as any).data);
+    expect(mem.has(DRAFT_KEY)).toBe(false);
+    expect(load().notes.find(n => n.id === id)!.title).toBe(title);
+  });
+
+  it('bản sao lưu schemaVersion cũ được nâng qua migrate', () => {
+    const f = JSON.parse(makeBackup());
+    f.state.schemaVersion = 5; f.state.settings.recording.silenceMin = 10; f.state.settings.shortcut = undefined;
+    restoreBackup((readBackup(JSON.stringify(f)) as any).data);
+    expect(state.schemaVersion).toBe(DATA_VERSION);
+    expect(state.settings.recording!.silenceMin).toBe(15);
+    expect(state.settings.shortcut).toBeTruthy();
+  });
+
+  const bad: [string, (f: any) => string][] = [
+    ['JSON hỏng', () => '{"format": "cu-not-backup", "ver'],
+    ['không phải bản sao lưu', () => JSON.stringify({ notes: [] })],
+    ['version file mới hơn', f => JSON.stringify({ ...f, version: 2 })],
+    ['schemaVersion mới hơn', f => JSON.stringify({ ...f, state: { ...f.state, schemaVersion: DATA_VERSION + 1 } })],
+    ['ghi chú thiếu trường', f => JSON.stringify({ ...f, state: { ...f.state, notes: [{ id: 'x' }] } })],
+    ['ghi chú thiếu raw', f => JSON.stringify({ ...f, state: { ...f.state, notes: [{ ...f.state.notes[0], raw: undefined }] } })],
+    ['ghi chú tiêu đề không phải chữ', f => JSON.stringify({ ...f, state: { ...f.state, notes: [{ ...f.state.notes[0], title: 5 }] } })],
+    ['ghi chú trùng id', f => JSON.stringify({ ...f, state: { ...f.state, notes: [f.state.notes[0], f.state.notes[0]] } })],
+    ['thư mục sai kiểu', f => JSON.stringify({ ...f, state: { ...f.state, folders: {} } })],
+    ['mẫu thiếu sections', f => JSON.stringify({ ...f, state: { ...f.state, templates: [{ id: 't', name: 'T' }] } })],
+    ['thiếu settings', f => JSON.stringify({ ...f, state: { ...f.state, settings: null } })],
+  ];
+  for (const [name, make] of bad) {
+    it(`file ${name}: báo lỗi, không đổi state lẫn bộ nhớ`, async () => {
+      const f = JSON.parse(makeBackup());
+      state.notes[0].title = 'Đang dùng'; mem.set(STORE_KEY, JSON.stringify(state));
+      const before = clone(state); const stored = mem.get(STORE_KEY);
+      const text = make(f);
+      expect(readBackup(text).ok).toBe(false);
+      await restoreFromFile(file(text)); await settle();
+      expect(modalTitle()).toBeNull();
+      expect(toasts().join(' ')).toMatch(name.includes('mới hơn') ? /bản Cú Nốt mới hơn/ : /không phải bản sao lưu của Cú Nốt/);
+      expect(clone(state)).toEqual(before);
+      expect(mem.get(STORE_KEY)).toBe(stored);
+    });
+  }
+
+  it('Khôi phục qua hộp xác nhận: Huỷ thì không đổi, đồng ý thì thay dữ liệu', async () => {
+    const text = makeBackup();
+    const backupTitles = state.notes.map(n => n.title);
+    state.notes.splice(1); state.notes[0].title = 'Sửa sau khi sao lưu';
+    const before = clone(state);
+    await restoreFromFile(file(text)); await settle();
+    expect(modalTitle()).toBe('Khôi phục bản sao lưu?');
+    expect($('#modal-root')!.textContent).toContain(`Bản sao lưu có ${backupTitles.length} ghi chú`);
+    expect($('#modal-root')!.textContent).toContain('File ghi âm không nằm trong bản sao lưu');
+    closeModal(true);
+    expect(clone(state)).toEqual(before);
+    await restoreFromFile(file(text)); await settle();
+    $('#modal-root [data-action="confirm-ok"]')!.click();
+    expect(state.notes.map(n => n.title)).toEqual(backupTitles);
+    expect(toasts().join(' ')).toContain(`Đã khôi phục ${backupTitles.length} ghi chú.`);
+  });
+
+  for (const [busy, set] of [['đang ghi âm', () => { rec.active = true; }], ['đang xử lý', () => { proc.noteId = 'n1'; }]] as const) {
+    it(`${busy}: không khôi phục, dữ liệu giữ nguyên`, async () => {
+      const text = makeBackup(); state.notes.splice(1);
+      await restoreFromFile(file(text)); await settle();
+      set(); const before = clone(state);
+      $('#modal-root [data-action="confirm-ok"]')!.click();
+      expect(clone(state)).toEqual(before);
+      expect(toasts().join(' ')).toMatch(/Dừng ghi|Đợi xử lý xong/);
+    });
+  }
+
+  it('bộ nhớ đầy khi ghi: báo chưa lưu được, không báo đã khôi phục; nháp của dữ liệu cũ vẫn bỏ', async () => {
+    const text = makeBackup(); state.notes.splice(1);
+    mem.set(DRAFT_KEY, JSON.stringify({ edits: [{ id: state.notes[0].id, field: 'title', value: 'NHÁP CŨ' }] }));
+    await restoreFromFile(file(text)); await settle();
+    vi.spyOn(localStorage, 'setItem').mockImplementation(() => { throw new DOMException('full', 'QuotaExceededError'); });
+    $('#modal-root [data-action="confirm-ok"]')!.click();
+    expect(toasts().join(' ')).toContain('chưa lưu được');
+    expect(toasts().join(' ')).not.toMatch(/Đã khôi phục \d+ ghi chú/);
+    expect(mem.has(DRAFT_KEY)).toBe(false);
+  });
+
+  it('Cài đặt › Dữ liệu có Sao lưu, Khôi phục; hộp Xoá toàn bộ khuyên Sao lưu', () => {
+    history.replaceState(null, '', '#/settings'); render();
+    const data = $('#s-data')!;
+    expect(data.querySelector('[data-action="backup"]')).not.toBeNull();
+    expect(data.querySelector('[data-action="restore"]')).not.toBeNull();
+    expect(data.textContent).toContain('Không gồm file ghi âm và API key');
+  });
+});
