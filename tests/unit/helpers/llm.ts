@@ -8,9 +8,10 @@ export function ollamaStream(text: string) {
   const body = split(text).map(p => JSON.stringify({ model: 'm', message: { role: 'assistant', content: p }, done: false })).join('\n') + '\n' + JSON.stringify({ model: 'm', message: { role: 'assistant', content: '' }, done: true }) + '\n';
   return new Response(body, { status: 200, headers: { 'Content-Type': 'application/x-ndjson' } });
 }
-/** API tương thích OpenAI: các dòng "data: {choices:[{delta:{content}}]}", kết thúc bằng "data: [DONE]" */
+/** API tương thích OpenAI: các dòng "data: {choices:[{delta:{content}}]}", mẩu cuối có finish_reason "stop", kết thúc bằng "data: [DONE]" */
 export function openaiStream(text: string) {
-  const body = split(text).map(p => `data: ${JSON.stringify({ choices: [{ index: 0, delta: { content: p } }] })}\n\n`).join('') + 'data: [DONE]\n\n';
+  const body = split(text).map(p => `data: ${JSON.stringify({ choices: [{ index: 0, delta: { content: p }, finish_reason: null }] })}\n\n`).join('')
+    + `data: ${JSON.stringify({ choices: [{ index: 0, delta: {}, finish_reason: 'stop' }] })}\n\ndata: [DONE]\n\n`;
   return new Response(body, { status: 200, headers: { 'Content-Type': 'text/event-stream' } });
 }
 export function httpError(status: number, body = '') { return new Response(body, { status }); }

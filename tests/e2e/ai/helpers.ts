@@ -90,7 +90,7 @@ export async function fakeServers(page: Page, init: Partial<FakeServer> = {}): P
       const lines = ps.map(p => JSON.stringify({ model: body.model, message: { role: 'assistant', content: p }, done: false })).concat(JSON.stringify({ model: body.model, message: { role: 'assistant', content: '' }, done: true }));
       return route.fulfill({ status: 200, headers: CORS, contentType: 'application/x-ndjson', body: lines.join('\n') + '\n' });
     }
-    const sse = ps.map(p => 'data: ' + JSON.stringify({ object: 'chat.completion.chunk', model: body.model, choices: [{ index: 0, delta: { content: p } }] })).concat('data: [DONE]');
+    const sse = ps.map(p => 'data: ' + JSON.stringify({ object: 'chat.completion.chunk', model: body.model, choices: [{ index: 0, delta: { content: p } }] })).concat('data: ' + JSON.stringify({ object: 'chat.completion.chunk', model: body.model, choices: [{ index: 0, delta: {}, finish_reason: 'stop' }] }), 'data: [DONE]');
     return route.fulfill({ status: 200, headers: CORS, contentType: 'text/event-stream', body: sse.join('\n\n') + '\n\n' });
   };
   await page.route(OLLAMA + '/**', handle('ollama'));

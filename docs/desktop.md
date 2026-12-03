@@ -190,15 +190,20 @@ Renderer gửi `cu-not:ai-chat` (provider, model, messages, json, temperature) s
 
 - Model không nhận `temperature` hoặc `response_format` (HTTP 400 nhắc tên tham số): gửi lại một lần không có tham số đó.
 - Máy chủ quá tải hoặc gọi quá nhanh (HTTP 408, 429, 500, 502, 503, 504, 529 của Anthropic), hoặc đứt mạng trước khi nhận chữ nào: tiến trình chính tự gọi lại tối đa 3 lần, chờ khoảng 1, 2, 4 giây (có jitter, mỗi lần không quá 8 giây, tổng không quá 30 giây); máy chủ gửi `Retry-After` thì chờ đúng bấy nhiêu, quá trần thì báo lỗi ngay. Trong lúc chờ, hộp tiến trình ghi "Máy chủ <tên> đang bận. Đang thử lại (n/3)…" (`cu-not:ai-chat-retry`). Không gọi lại khi 429 vì hết hạn mức (OpenAI `insufficient_quota`, Google hạn mức theo ngày), khi 400, 401, 403, 404, khi đã nhận một phần câu trả lời, hay khi người dùng bấm Huỷ.
-- Mỗi request hết giờ sau 120 giây. Bấm Huỷ ở hộp tóm tắt thì tiến trình chính huỷ request (`cu-not:ai-chat-abort`).
+- Hết giờ tính theo lúc im lặng, không theo tổng thời gian: máy chủ không gửi byte nào trong 120 giây (chờ phần đầu, hoặc giữa hai mẩu stream) thì huỷ request. Câu trả lời dài vẫn stream tiếp miễn còn chữ về; trần tổng 10 phút chỉ chặn stream không bao giờ kết thúc. Bấm Huỷ ở hộp tóm tắt thì tiến trình chính huỷ request (`cu-not:ai-chat-abort`).
+- Câu trả lời chỉ tính là xong khi stream có dấu kết thúc (OpenAI `finish_reason`, Anthropic `message_stop`, Google `finishReason`). Thiếu dấu kết thúc, dừng vì trần token (`length`, `max_tokens`, `MAX_TOKENS`) hay vì bộ lọc nội dung (`content_filter`, `refusal`, `SAFETY`…) thì báo lỗi, không lưu bản cụt. Ollama và LM Studio theo cùng luật (`done: true`, `finish_reason`); dòng `error` giữa stream thì báo lời của server.
 - Giới hạn đầu vào: cùng trần ước lượng 16K token như Ollama (`src/ai/llm.ts`). Lời thoại dài được chia phần, tóm tắt từng phần rồi gộp; Ghi chú tay quá dài thì chặn trước khi gửi, không tốn phí. Nhà cung cấp vẫn trả lỗi quá dài thì báo như bảng dưới.
 - Lỗi về renderer chỉ gồm loại lỗi và mã HTTP, không có key hay body thô.
 
-| Tình huống | Thông báo (hộp "Chưa tóm tắt được" hoặc bong bóng "Chưa hỏi được model.") |
+| Tình huống | Thông báo (hộp "Chưa tóm tắt được" hoặc bong bóng "Chưa hỏi được model."; hỏi đáp đã hiện một phần chữ thì giữ chữ đó, ghi "Câu trả lời chưa xong." và không lưu vào lịch sử) |
 | --- | --- |
 | Key sai (401, 403; Google 400 `API_KEY_INVALID`) | Key không hợp lệ hoặc đã bị thu hồi. |
 | Hết hạn mức (429) | Hết hạn mức hoặc gọi quá nhanh. Thử lại sau. |
-| Mất mạng, hết giờ, stream đứt | Không tới được <tên>. Kiểm tra mạng rồi thử lại. |
+| Mất mạng, stream đứt | Không tới được <tên>. Kiểm tra mạng rồi thử lại. |
+| Máy chủ im lặng quá 120 giây | Máy chủ <tên> không trả lời[ sau khi gửi <n> ký tự], câu trả lời chưa xong nên chưa lưu. Thử lại, hoặc chọn model khác trong Model AI. |
+| Stream đóng mà thiếu dấu kết thúc | <tên> dừng giữa chừng, câu trả lời chưa xong nên chưa lưu. Thử lại. |
+| Dừng vì trần độ dài câu trả lời | Câu trả lời dài quá giới hạn của model nên bị cắt, chưa lưu. Chọn model khác trong Model AI rồi thử lại. |
+| Dừng vì bộ lọc nội dung | <tên> dừng câu trả lời vì bộ lọc nội dung, chưa lưu. Đổi câu hỏi, hoặc chọn model khác trong Model AI. |
 | Model không có (404) | <tên> không có model <model>. Bấm Kết nối lại rồi chọn model khác trong Model AI. |
 | Nội dung quá dài (400, 413) | Nội dung gửi <tên> dài quá giới hạn của model. Rút gọn Ghi chú tay của cuộc họp rồi thử lại. |
 | Máy chủ vẫn quá tải sau khi đã tự gọi lại (500, 502, 503, 504, 529) | Máy chủ <tên> đang quá tải (mã <mã HTTP>), đã tự thử lại nhưng chưa được. Đợi vài phút rồi thử lại, hoặc đổi sang model khác (ví dụ bản Flash / bản mini / bản Haiku). |
