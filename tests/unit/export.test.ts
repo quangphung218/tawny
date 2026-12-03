@@ -27,43 +27,43 @@ describe('summaryMarkdown', () => {
   it('có tiêu đề, ngày giờ, người dự và các mục tóm tắt, không kèm lời thoại', () => {
     const md = summaryMarkdown(note());
     // Ngày và người dự trên một dòng: cách nhau một lần xuống dòng thì trình xem Markdown gộp thành một đoạn
-    expect(md).toMatch(/^# Họp P10\n\n[^\n]*12\/10 · 09:30 · Người dự: Quang Phùng, Văn Minh\n/);
-    for (const h of ['## Tổng quan', '## Điểm chính', '## Quyết định', '## Việc cần làm', '## Câu hỏi còn mở']) expect(md).toContain(h);
-    expect(md).toContain('- [ ] Viết helper (Văn Minh)');
+    expect(md).toMatch(/^# Họp P10\n\n[^\n]*Oct 12 · 09:30 · Attendees: Quang Phùng, Ben Carter\n/);
+    for (const h of ['## Overview', '## Key points', '## Decisions', '## Tasks', '## Open questions']) expect(md).toContain(h);
+    expect(md).toContain('- [ ] Viết helper (Ben Carter)');
     expect(md).toContain('- [x] Gửi biên bản (Chị Hà)');
-    expect(md).not.toContain('Lời thoại');
+    expect(md).not.toContain('Transcript');
     expect(md).not.toContain('Bắt đầu nhé');
     expect(md).not.toContain('Ghi tay');
   });
   it('chưa tóm tắt: chỉ phần đầu và dòng Chưa tóm tắt', () => {
     const md = summaryMarkdown(note({ enhanced: null }));
-    expect(md).toContain('_Chưa tóm tắt._');
+    expect(md).toContain('_Not summarized yet._');
     expect(md).not.toContain('## ');
   });
   it('mục rỗng thì bỏ', () => {
     const md = summaryMarkdown(note({ enhanced: { ...enhanced(), decisions: [], questions: [] } }));
-    expect(md).not.toContain('## Quyết định');
-    expect(md).not.toContain('## Câu hỏi còn mở');
+    expect(md).not.toContain('## Decisions');
+    expect(md).not.toContain('## Open questions');
   });
 });
 
 describe('noteMarkdown', () => {
   it('đủ tóm tắt, ghi chú tay, lời thoại; người nói dùng tên đã đổi', () => {
     const md = noteMarkdown(note());
-    expect(md).toContain('## Việc cần làm\n- [ ] Viết helper (Văn Minh)\n- [x] Gửi biên bản (Chị Hà)');
+    expect(md).toContain('## Tasks\n- [ ] Viết helper (Ben Carter)\n- [x] Gửi biên bản (Chị Hà)');
     expect(md).toContain('[00:06] **Quang Phùng:** Bắt đầu nhé');
-    expect(md).toContain('## Ghi chú của tôi\nGhi tay');
+    expect(md).toContain('## My notes\nGhi tay');
     expect(md).toContain('**Quang Phùng:** Bắt đầu nhé');
     expect(md).toContain('**Chị Hà:** Ok anh');
     expect(md).not.toContain('**spk2:**');
   });
   it('dòng đầu "<ngày> · Người dự: …" như bản tóm tắt; không có người dự thì chỉ ngày', () => {
-    expect(noteMarkdown(note()).split('\n')[2]).toMatch(/12\/10 · 09:30 · Người dự: Quang Phùng, Văn Minh$/);
-    expect(noteMarkdown(note({ attendees: [], start: '' })).split('\n')[2]).toMatch(/12\/10$/);
+    expect(noteMarkdown(note()).split('\n')[2]).toMatch(/Oct 12 · 09:30 · Attendees: Quang Phùng, Ben Carter$/);
+    expect(noteMarkdown(note({ attendees: [], start: '' })).split('\n')[2]).toMatch(/Oct 12$/);
   });
   it('ghi chú tay giữ xuống dòng: dòng chữ liền nhau có ngắt dòng cứng, danh sách và dòng trống giữ nguyên', () => {
     const md = noteMarkdown(note({ raw: 'Dòng một\nDòng hai\n- mục a\n- mục b\n\nĐoạn mới' }));
-    expect(md).toContain('## Ghi chú của tôi\nDòng một  \nDòng hai\n- mục a\n- mục b\n\nĐoạn mới\n');
+    expect(md).toContain('## My notes\nDòng một  \nDòng hai\n- mục a\n- mục b\n\nĐoạn mới\n');
   });
 });
 
@@ -71,13 +71,13 @@ describe('slackText', () => {
   it('mrkdwn: *đậm*, • gạch đầu dòng, ☐/☑ cho việc', () => {
     const t = slackText(note());
     expect(t.split('\n')[0]).toBe('*Họp P10*');
-    expect(t).toContain('Người dự: Quang Phùng, Văn Minh');
-    expect(t).toContain('*Điểm chính*\n• Âm thanh hệ thống làm trước');
-    expect(t).toContain('☐ Viết helper (Văn Minh)');
+    expect(t).toContain('Attendees: Quang Phùng, Ben Carter');
+    expect(t).toContain('*Key points*\n• Âm thanh hệ thống làm trước');
+    expect(t).toContain('☐ Viết helper (Ben Carter)');
     expect(t).toContain('☑ Gửi biên bản (Chị Hà)');
     expect(t).not.toContain('Bắt đầu nhé');
   });
-  it('chưa tóm tắt', () => { expect(slackText(note({ enhanced: null }))).toContain('_Chưa tóm tắt._'); });
+  it('chưa tóm tắt', () => { expect(slackText(note({ enhanced: null }))).toContain('_Not summarized yet._'); });
 });
 
 describe('summaryHtml', () => {
@@ -97,7 +97,7 @@ describe('summaryHtml', () => {
     const tags = new Set([...summaryHtml(note()).matchAll(/<(\w+)/g)].map(m => m[1]));
     expect([...tags].every(t => ['h3', 'p', 'ul', 'li', 'b', 'br', 'i'].includes(t))).toBe(true);
   });
-  it('chưa tóm tắt', () => { expect(summaryHtml(note({ enhanced: null }))).toContain('Chưa tóm tắt.'); });
+  it('chưa tóm tắt', () => { expect(summaryHtml(note({ enhanced: null }))).toContain('Not summarized yet.'); });
 });
 
 describe('copyRich', () => {
@@ -105,12 +105,12 @@ describe('copyRich', () => {
     const write = vi.fn().mockResolvedValue(undefined);
     vi.stubGlobal('ClipboardItem', class { constructor(public items: Record<string, Blob>) {} });
     Object.defineProperty(navigator, 'clipboard', { value: { write, writeText: vi.fn() }, configurable: true });
-    await copyRich('<b>x</b>', '*x*', 'Đã sao chép, dán vào Slack là xong.');
+    await copyRich('<b>x</b>', '*x*', 'Copied. Paste it into Slack.');
     const item = write.mock.calls[0][0][0];
     expect(Object.keys(item.items).sort()).toEqual(['text/html', 'text/plain']);
     expect(item.items['text/html'].type).toBe('text/html');
     expect(item.items['text/plain'].size).toBe(3);
-    expect(toasts().join()).toContain('Đã sao chép, dán vào Slack là xong.');
+    expect(toasts().join()).toContain('Copied. Paste it into Slack.');
   });
   it('clipboard không nhận HTML thì chép chữ thường', async () => {
     const writeText = vi.fn().mockResolvedValue(undefined);
@@ -125,16 +125,16 @@ describe('menu Xuất file', () => {
   const open = (n: any) => { state.notes.unshift(n); const b = document.createElement('button'); document.body.append(b); exportMenu(n.id, b); return [...document.querySelectorAll<HTMLElement>('.menu [role="menuitem"]')]; };
   it('đủ 7 mục, không mở hộp thoại', () => {
     const items = open(note({ audio: { id: 'a', mime: 'audio/webm', duration: 60, size: 1000 } }));
-    expect(items.map(b => b.querySelector('.menu-item-text')!.textContent)).toEqual(['Sao chép để dán Slack', 'Sao chép Markdown', 'Tải bản tóm tắt (.md)', 'Ghi chú đầy đủ (.md)', 'Lời thoại (.txt)', 'Phụ đề (.srt)', 'File ghi âm']);
+    expect(items.map(b => b.querySelector('.menu-item-text')!.textContent)).toEqual(['Copy for Slack', 'Copy Markdown', 'Download summary (.md)', 'Full note (.md)', 'Transcript (.txt)', 'Subtitles (.srt)', 'Recording']);
     expect(items.every(b => b.getAttribute('aria-disabled') !== 'true')).toBe(true);
     expect(document.querySelector('#modal-root')!.innerHTML).toBe('');
   });
   it('mục chưa dùng được thì khoá kèm lý do', () => {
     const items = open(note({ enhanced: null, transcript: [] }));
     const hint = (i: number) => items[i].querySelector('.menu-item-hint')?.textContent;
-    [0, 1, 2].forEach(i => { expect(items[i].getAttribute('aria-disabled')).toBe('true'); expect(hint(i)).toBe('Chưa tóm tắt'); });
+    [0, 1, 2].forEach(i => { expect(items[i].getAttribute('aria-disabled')).toBe('true'); expect(hint(i)).toBe('Not summarized yet'); });
     expect(items[3].getAttribute('aria-disabled')).toBeNull();
-    [4, 5].forEach(i => expect(hint(i)).toBe('Chưa có lời thoại'));
-    expect(hint(6)).toBe('Chưa có file ghi âm');
+    [4, 5].forEach(i => expect(hint(i)).toBe('No transcript yet'));
+    expect(hint(6)).toBe('No recording yet');
   });
 });

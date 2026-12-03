@@ -10,7 +10,7 @@ import { det, detectCheck } from '../../src/detect';
 import type { CalendarEvent, CalendarFetch, CalendarStatus } from '../../src/platform/bridge';
 import { renderSettings } from '../../src/screens/settings';
 
-/* Lịch trên máy Mac: src/calendar/sync.ts (ghi chú theo sự kiện) và electron/calendar.ts (cunot-helper events, chạy với helper giả). */
+/* Mac calendar: src/calendar/sync.ts (ghi chú theo sự kiện) và electron/calendar.ts (cunot-helper events, chạy với helper giả). */
 
 vi.mock('electron', () => ({ ipcMain: { handle: vi.fn() }, app: { getAppPath: () => '/khong-co' } }));
 const { calendarFetch, calendarStatus } = await import('../../electron/calendar');
@@ -44,11 +44,11 @@ afterEach(() => { delete (window as any).cuNot; vi.clearAllTimers(); vi.useRealT
 describe('upsertEvents', () => {
   it('tạo ghi chú calendar:true với id cố định theo sự kiện và ngày, chạy lại không đổi gì', () => {
     const notes: Note[] = [];
-    const list = [ev('a', `${TODAY}T14:00`, `${TODAY}T14:30`, { title: 'Phỏng vấn', attendees: ['Lan Anh'] }), ev('b', `${TOMORROW}T09:00`, `${TOMORROW}T09:15`)];
+    const list = [ev('a', `${TODAY}T14:00`, `${TODAY}T14:30`, { title: 'Interview', attendees: ['Lena Novak'] }), ev('b', `${TOMORROW}T09:00`, `${TOMORROW}T09:15`)];
     expect(upsertEvents(notes, list, DAYS)).toBe(true);
     expect(notes.map(n => n.id).sort()).toEqual([calNoteId('a', TODAY, '14:00'), calNoteId('b', TOMORROW, '09:00')].sort());
     const a = notes.find(n => n.id === calNoteId('a', TODAY, '14:00'))!;
-    expect(a).toMatchObject({ title: 'Phỏng vấn', date: TODAY, start: '14:00', end: '14:30', calendar: true, attendees: ['me', 'Lan Anh'], raw: '', transcript: [] });
+    expect(a).toMatchObject({ title: 'Interview', date: TODAY, start: '14:00', end: '14:30', calendar: true, attendees: ['me', 'Lena Novak'], raw: '', transcript: [] });
     expect(a.id).toMatch(/^cal-[0-9a-z]+$/);
     expect(upsertEvents(notes, list, DAYS)).toBe(false);
     expect(notes).toHaveLength(2);
@@ -130,7 +130,7 @@ describe('upsertEvents', () => {
 });
 
 describe('syncCalendar', () => {
-  it('có quyền: lấy từ 0h hôm nay tới 0h ngày kia, tạo ghi chú, báo Đã kết nối · N lịch', async () => {
+  it('có quyền: lấy từ 0h hôm nay tới 0h ngày kia, tạo ghi chú, báo Connected · N calendars', async () => {
     fetched = { ok: true, calendars: 3, events: [ev('a', `${TODAY}T14:00`, `${TODAY}T14:30`)] };
     await syncCalendar();
     const [from, to] = api.fetch.mock.calls[0];
@@ -139,7 +139,7 @@ describe('syncCalendar', () => {
     expect(cal).toEqual({ state: 'ok', calendars: 3 });
     expect(calNotes().map(n => n.title)).toEqual(['Họp a']);
     expect(JSON.parse(mem.get('hat-ghi-chu-proto-v1')!).notes.some((n: Note) => n.id === calNoteId('a', TODAY, '14:00'))).toBe(true);
-    expect(renderSettings()).toContain('Đã kết nối · 3 lịch');
+    expect(renderSettings()).toContain('Connected · 3 calendars');
   });
 
   it('bị chặn: không lấy sự kiện, Cài đặt hiện hướng dẫn mở quyền Lịch', async () => {
@@ -149,8 +149,8 @@ describe('syncCalendar', () => {
     expect(cal.state).toBe('denied');
     expect(calNotes()).toEqual([]);
     const html = renderSettings();
-    expect(html).toContain('macOS đang chặn quyền đọc lịch');
-    expect(html).toContain('Quyền riêng tư và bảo mật › Lịch');
+    expect(html).toContain('macOS is blocking calendar access');
+    expect(html).toContain('Privacy & Security › Calendars');
   });
 
   it('chưa hỏi quyền: báo đang xin quyền trong lúc chờ macOS', async () => {
@@ -167,7 +167,7 @@ describe('syncCalendar', () => {
     await syncCalendar();
     expect(api.status).not.toHaveBeenCalled();
     expect(cal.state).toBe('off');
-    expect(renderSettings()).toContain('Lịch trên máy Mac');
+    expect(renderSettings()).toContain('Mac calendar');
     expect(renderSettings()).not.toContain('calendars.google');
   });
 

@@ -13,19 +13,19 @@ test('TT-03 Ollama, lời thoại ngắn: gọi một lần, hộp có số ký 
   await watchTexts(page, '#llm-progress', '__progress');
   await enhanceBtn(page).click();
 
-  await expect(modal(page).locator('#modal-title')).toHaveText('Đang tóm tắt cuộc họp');
-  await expect(modal(page).locator('#process-title')).toHaveText('Ollama · qwen2.5:7b đang viết…');
-  await expect(modal(page).locator('.modal-foot button', { hasText: 'Huỷ' })).toBeVisible();
+  await expect(modal(page).locator('#modal-title')).toHaveText('Summarizing the meeting');
+  await expect(modal(page).locator('#process-title')).toHaveText('Ollama · qwen2.5:7b is writing…');
+  await expect(modal(page).locator('.modal-foot button', { hasText: 'Cancel' })).toBeVisible();
   await expect(modal(page).locator('.chunk-steps')).toHaveCount(0);
 
   await expect(enhancedTab(page)).toHaveAttribute('aria-selected', 'true', { timeout: 10_000 });
   await expect(page.locator('#modal-root')).toBeEmpty();
-  expect((await watched(page, '__progress')).some(t => /^đã nhận \d+ ký tự…$/.test(t))).toBe(true);
+  expect((await watched(page, '__progress')).some(t => /^Received \d+ characters?…$/.test(t))).toBe(true);
   const calls = chatCalls(srv);
   expect(calls.map(c => [c.server, c.path, c.kind, c.model])).toEqual([['ollama', '/api/chat', 'summary', 'qwen2.5:7b']]);
-  await expect(page.locator('.ver-info')).toContainText('Phiên bản 1/1 · đang dùng');
+  await expect(page.locator('.ver-info')).toContainText('Version 1/1 · in use');
   await expect(page.locator('.ver-info')).toContainText('Ollama · qwen2.5:7b');
-  await expect(page.locator('.enh-hint')).not.toContainText('Kết quả mẫu');
+  await expect(page.locator('.enh-hint')).not.toContainText('Sample result');
   const n = await noteOf(page, SHORT_ID);
   expect(n.enhanced.by).toMatchObject({ provider: 'ollama', model: 'qwen2.5:7b' });
   expect(n.versions).toHaveLength(1);
@@ -39,7 +39,7 @@ test('TT-03 bản tóm tắt ghi "Tạo bởi Ollama · tên model"', async ({ p
   await openNote(page, SHORT_ID);
   await enhanceBtn(page).click();
   await expect(enhancedTab(page)).toHaveAttribute('aria-selected', 'true', { timeout: 10_000 });
-  await expect(page.locator('.enhanced .ver-info')).toContainText('Tạo bởi Ollama · qwen2.5:7b');
+  await expect(page.locator('.enhanced .ver-info')).toContainText('Created by Ollama · qwen2.5:7b');
 });
 
 test('TT-05 lời thoại dài: dãy Phần 1/N … Gộp các phần, nhãn đang chạy tô vàng, nhãn xong có ✓, kết quả là một bản gộp', async ({ page }) => {
@@ -49,7 +49,7 @@ test('TT-05 lời thoại dài: dãy Phần 1/N … Gộp các phần, nhãn đa
   await openNote(page, LONG_ID);
   await enhanceBtn(page).click();
 
-  await expect(steps(page)).toHaveText([...Array.from({ length: LONG_PARTS }, (_, i) => `Phần ${i + 1}/${LONG_PARTS}`), 'Gộp các phần']);
+  await expect(steps(page)).toHaveText([...Array.from({ length: LONG_PARTS }, (_, i) => `Part ${i + 1}/${LONG_PARTS}`), 'Merge parts']);
   // Đang ở Phần 2: Phần 1 xong có ✓, Phần 2 tô vàng
   await expect(steps(page).nth(1)).toHaveClass(/is-active/);
   await expect(steps(page).nth(0)).toHaveClass(/is-done/);
@@ -72,7 +72,7 @@ test('TT-05 lời thoại dài: dãy Phần 1/N … Gộp các phần, nhãn đa
   expect(n.versions).toHaveLength(1);
   expect(n.versions[0].chunks).toBe(LONG_PARTS);
   expect(n.enhanced.summary).toBe('Bản tóm tắt của qwen2.5:7b: nhóm chốt phương án hai.');
-  await expect(page.locator('#toast-root .toast', { hasText: `(${LONG_PARTS} phần)` })).toBeVisible();
+  await expect(page.locator('#toast-root .toast', { hasText: `(${LONG_PARTS} parts)` })).toBeVisible();
 });
 
 test('TT-06 lỗi giữa chừng → Chạy tiếp: hộp lỗi ghi Đã xong 1/N phần, chạy tiếp chỉ gọi các phần còn thiếu', async ({ page }) => {
@@ -81,23 +81,23 @@ test('TT-06 lỗi giữa chừng → Chạy tiếp: hộp lỗi ghi Đã xong 1/
   await seedNotes(page, [longNote()]);
   await openNote(page, LONG_ID);
   // Tắt Ollama khi đang ở Phần 2
-  srv.failIf = c => c.kind === 'chunk' && /Lời thoại phần 2\//.test(c.body.messages[1].content);
+  srv.failIf = c => c.kind === 'chunk' && /(?:Transcript part|Lời thoại phần) 2\//.test(c.body.messages[1].content);
   await enhanceBtn(page).click();
 
-  await expect(modal(page).locator('#modal-title')).toHaveText('Chưa tóm tắt được', { timeout: 10_000 });
-  await expect(modal(page)).toContainText(`Đã xong 1/${LONG_PARTS} phần.`);
+  await expect(modal(page).locator('#modal-title')).toHaveText('Couldn\'t summarize', { timeout: 10_000 });
+  await expect(modal(page)).toContainText(`1/${LONG_PARTS} parts done.`);
   const resume = modal(page).locator('[data-action="ver-redo-run"]');
-  await expect(resume).toHaveText('Chạy tiếp');
+  await expect(resume).toHaveText('Continue');
   expect(chatCalls(srv)).toHaveLength(2);
 
   // Bật lại Ollama rồi Chạy tiếp
   srv.failIf = undefined; srv.calls.length = 0;
   await resume.click();
-  await expect(modal(page).locator('#modal-title')).toHaveText('Đang tóm tắt cuộc họp');
+  await expect(modal(page).locator('#modal-title')).toHaveText('Summarizing the meeting');
   await expect(steps(page).nth(0)).toHaveClass(/is-done/);
   await expect(steps(page).nth(1)).toHaveClass(/is-active/);
   await expect(enhancedTab(page)).toHaveAttribute('aria-selected', 'true', { timeout: 10_000 });
-  const parts = chatCalls(srv).map(c => c.kind === 'chunk' ? Number(/Lời thoại phần (\d+)\//.exec(c.body.messages[1].content)![1]) : c.kind);
+  const parts = chatCalls(srv).map(c => c.kind === 'chunk' ? Number(/(?:Transcript part|Lời thoại phần) (\d+)\//.exec(c.body.messages[1].content)![1]) : c.kind);
   expect(parts).toEqual([2, 3, 'summary']);
   const n = await noteOf(page, LONG_ID);
   expect(n.versions).toHaveLength(1);
@@ -110,11 +110,11 @@ test('TT-09 không gọi được server: hộp lỗi hướng dẫn kiểm tra 
   await openNote(page, SHORT_ID);
   await enhanceBtn(page).click();
 
-  await expect(modal(page).locator('#modal-title')).toHaveText('Chưa tóm tắt được', { timeout: 10_000 });
-  await expect(modal(page)).toContainText('Không gọi được http://localhost:11434.');
+  await expect(modal(page).locator('#modal-title')).toHaveText('Couldn\'t summarize', { timeout: 10_000 });
+  await expect(modal(page)).toContainText("Couldn't reach http://localhost:11434.");
   await expect(modal(page)).toContainText('OLLAMA_ORIGINS="*" ollama serve');
-  await expect(modal(page).locator('.modal-foot a[href="#/ai"]')).toHaveText('Mở Model AI');
-  await expect(modal(page).locator('.modal-foot [data-action="ver-redo-run"]')).toHaveText('Thử lại');
+  await expect(modal(page).locator('.modal-foot a[href="#/ai"]')).toHaveText('Open AI models');
+  await expect(modal(page).locator('.modal-foot [data-action="ver-redo-run"]')).toHaveText('Try again');
   expect(chatCalls(srv)).toHaveLength(1);
   expect((await noteOf(page, SHORT_ID)).enhanced).toBeNull();
 

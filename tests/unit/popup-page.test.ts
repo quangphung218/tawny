@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { PopupCard } from '../../src/platform/bridge';
+import { setLocale } from '../../src/i18n';
 
 /* Trang popup họp nổi (popup.html, src/popup/main.ts): vẽ 2 loại thẻ, escape chữ, nút và phím Enter/Esc gọi act. */
 
@@ -27,41 +28,52 @@ const labels = (root: HTMLElement) => [...root.querySelectorAll('button')].map(b
 describe('popupHtml', () => {
   beforeEach(() => { document.documentElement.removeAttribute('data-theme'); });
 
-  it('thẻ app: tiêu đề "<app> đang dùng micro", nhắc báo mọi người, có nút Không hỏi với <app>', () => {
+  it('thẻ app: tiêu đề "<app> is using the mic", nhắc báo mọi người, có nút Don’t ask for <app>', () => {
     const { root, show } = setup(); show(APP);
-    expect(root.querySelector('#popup-title')!.textContent).toBe('Zoom đang dùng micro');
-    expect(root.textContent).toContain('Có vẻ bạn đang vào họp');
-    expect(root.querySelector('.popup-consent')!.textContent).toContain('Nhớ báo mọi người trước khi ghi.');
-    expect(labels(root)).toEqual(['Không hỏi với Zoom', 'Bỏ qua', 'Ghi âm']);
+    expect(root.querySelector('#popup-title')!.textContent).toBe('Zoom is using the mic');
+    expect(root.textContent).toContain('Looks like you’re joining a meeting');
+    expect(root.querySelector('.popup-consent')!.textContent).toContain('Remember to tell everyone before recording.');
+    expect(labels(root)).toEqual(['Don’t ask for Zoom', 'Dismiss', 'Record']);
     expect(root.querySelector('[data-act="rec"]')!.classList.contains('btn-primary')).toBe(true);
     expect(root.querySelector('[data-act="dismiss"]')!.classList.contains('btn-ghost')).toBe(true);
     expect(root.querySelector('use')!.getAttribute('href')).toBe('#i-mic');
     expect(document.documentElement.dataset.theme).toBe('light');
   });
 
-  it('thẻ lịch: "Sắp họp: <tiêu đề>", giờ bắt đầu và số phút còn lại, không có nút Không hỏi, theme tối', () => {
+  it('thẻ lịch: "Meeting soon: <tiêu đề>", giờ bắt đầu và số phút còn lại, không có nút Không hỏi, theme tối', () => {
     const { root, show } = setup(); show(CAL);
-    expect(root.querySelector('#popup-title')!.textContent).toBe('Sắp họp: Họp sprint');
-    expect(root.textContent).toContain('Bắt đầu lúc 09:30 · còn 5 phút');
+    expect(root.querySelector('#popup-title')!.textContent).toBe('Meeting soon: Họp sprint');
+    expect(root.textContent).toContain('Starts at 09:30 · 5 minutes left');
     expect(root.querySelector('.popup-consent')).toBeNull();
-    expect(labels(root)).toEqual(['Bỏ qua', 'Ghi âm']);
+    expect(labels(root)).toEqual(['Dismiss', 'Record']);
     expect(root.querySelector('use')!.getAttribute('href')).toBe('#i-calendar');
     expect(document.documentElement.dataset.theme).toBe('dark');
   });
 
-  it('đã tới giờ (left = 0) thì không ghi "còn 0 phút"', () => {
-    expect(popupHtml({ ...CAL, left: 0 } as PopupCard)).not.toContain('còn');
+  it('đã tới giờ (left = 0) thì không ghi "0 minutes left"', () => {
+    expect(popupHtml({ ...CAL, left: 0 } as PopupCard)).not.toContain('left');
   });
 
   it('escape mọi chữ từ dữ liệu', () => {
     const { root, show } = setup();
     show({ kind: 'app', app: '<img src=x onerror=alert(1)>', short: '"Zoom"&', consent: false, theme: 'light' });
     expect(root.querySelector('img')).toBeNull();
-    expect(root.querySelector('#popup-title')!.textContent).toBe('<img src=x onerror=alert(1)> đang dùng micro');
-    expect(labels(root)[0]).toBe('Không hỏi với "Zoom"&');
+    expect(root.querySelector('#popup-title')!.textContent).toBe('<img src=x onerror=alert(1)> is using the mic');
+    expect(labels(root)[0]).toBe('Don’t ask for "Zoom"&');
     show({ kind: 'cal', title: '<b>x</b>', start: '<i>', left: 1, consent: false, theme: 'light' });
     expect(root.querySelector('b, i')).toBeNull();
-    expect(root.textContent).toContain('Sắp họp: <b>x</b>');
+    expect(root.textContent).toContain('Meeting soon: <b>x</b>');
+  });
+
+  it('thẻ kèm locale vi (giao diện tiếng Việt): vẽ chữ tiếng Việt đã duyệt', () => {
+    // Giữ câu chữ tiếng Việt của popup: tiến trình chính gửi locale trong payload cu-not:popup-show
+    try {
+      const { root, show } = setup(); show({ ...CAL, locale: 'vi' });
+      expect(root.querySelector('#popup-title')!.textContent).toBe('Sắp họp: Họp sprint');
+      expect(root.textContent).toContain('Bắt đầu lúc 09:30 · còn 5 phút');
+      expect(labels(root)).toEqual(['Bỏ qua', 'Ghi âm']);
+      expect(popupHtml({ ...CAL, left: 0 } as PopupCard)).not.toContain('còn');
+    } finally { setLocale('en'); }
   });
 
   it('dữ liệu không phải thẻ thì không vẽ', () => {

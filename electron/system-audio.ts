@@ -152,7 +152,7 @@ export function setupSystemAudio(isAppUrl: (url: string) => boolean) {
     await s.session.stop();
     s.port.close();
   };
-  const allowed = (e: Electron.IpcMainInvokeEvent) => { if (!isAppUrl(e.senderFrame?.url || '')) throw new Error('Không được phép'); };
+  const allowed = (e: Electron.IpcMainInvokeEvent) => { if (!isAppUrl(e.senderFrame?.url || '')) throw new Error('Not allowed'); };
 
   ipcMain.handle('cu-not:sysaudio-probe', async (e): Promise<SysAudioProbe> => {
     allowed(e);

@@ -10,6 +10,7 @@ import { render } from '../router';
 import { audioExt, dropAudio } from './files';
 import { whisperTranscribe } from '../transcript/whisper';
 import { OTHER_NAME, OTHER_SPEAKER } from '../transcript/channels';
+import { t } from '../i18n';
 
 // Người bên kia (kênh âm thanh của máy) không có trong danh bạ: tên mặc định là 'Người bên kia', để trống thì quay về tên này
 const defaultName = id => id === OTHER_SPEAKER ? OTHER_NAME : personName(id);
@@ -19,19 +20,19 @@ export function reviewModal(n) {
   const speakers = [...new Set(n.transcript.map(l => l[0]))];
   const count = id => n.transcript.filter(l => l[0] === id).length;
   const days = recCfg().keepDays;
-  openModal({ title: 'Xem lại bản ghi', size: 'modal-lg', body: `<div class="review od-stack" style="--od-gap:20px">
+  openModal({ title: t('recording.review.title'), size: 'modal-lg', body: `<div class="review od-stack" style="--od-gap:20px">
       <div class="ana-stats">
-        <div class="od-stat"><strong class="od-nowrap">${fmtTimer(n.audio.duration)}</strong><span>thời lượng</span></div>
+        <div class="od-stat"><strong class="od-nowrap">${fmtTimer(n.audio.duration)}</strong><span>${t('recording.review.duration')}</span></div>
         <div class="od-stat"><strong class="od-nowrap">${fmtBytes(n.audio.size)}</strong><span>.${audioExt(n.audio.mime)}</span></div>
-        <div class="od-stat"><strong class="od-nowrap">${n.transcript.length} · ${(n.marks || []).length}</strong><span>đoạn lời thoại · đánh dấu</span></div>
+        <div class="od-stat"><strong class="od-nowrap">${n.transcript.length} · ${(n.marks || []).length}</strong><span>${t('recording.review.counts')}</span></div>
       </div>
-      ${speakers.length ? `<fieldset class="pc-group"><legend>Ai đã nói?</legend><p class="small muted">Đặt tên để lời thoại và phần Phân tích dễ đọc hơn.</p><div class="spk-grid">${speakers.map(id => `<div class="field"><label for="spk-${id}">${esc(defaultName(id))} · ${count(id)} đoạn</label><input class="input" id="spk-${id}" data-spk="${id}" value="${esc(whoName(n, id))}" maxlength="40"></div>`).join('')}</div></fieldset>` : ''}
-      <fieldset class="pc-group"><legend>Giữ file ghi âm?</legend><div class="src-grid">
-        <label class="option-card src-card is-selected"><input class="sr-only" type="radio" name="rv-keep" value="keep" data-action="radio-card" checked><strong>Giữ file</strong><span>Nghe lại, tải về${days ? `. Tự xoá sau ${days} ngày` : ''}</span></label>
-        <label class="option-card src-card"><input class="sr-only" type="radio" name="rv-keep" value="drop" data-action="radio-card"><strong>Chỉ giữ lời thoại</strong><span>Xoá file ngay, đỡ tốn bộ nhớ</span></label>
+      ${speakers.length ? `<fieldset class="pc-group"><legend>${t('recording.review.who')}</legend><p class="small muted">${t('recording.review.whoHint')}</p><div class="spk-grid">${speakers.map(id => `<div class="field"><label for="spk-${id}">${esc(defaultName(id))} · ${t('recording.segments', { count: count(id) })}</label><input class="input" id="spk-${id}" data-spk="${id}" value="${esc(whoName(n, id))}" maxlength="40"></div>`).join('')}</div></fieldset>` : ''}
+      <fieldset class="pc-group"><legend>${t('recording.review.keepTitle')}</legend><div class="src-grid">
+        <label class="option-card src-card is-selected"><input class="sr-only" type="radio" name="rv-keep" value="keep" data-action="radio-card" checked><strong>${t('recording.review.keep')}</strong><span>${t('recording.review.keepSub')}${days ? `. ${t('recording.review.keepDays', { days })}` : ''}</span></label>
+        <label class="option-card src-card"><input class="sr-only" type="radio" name="rv-keep" value="drop" data-action="radio-card"><strong>${t('recording.review.drop')}</strong><span>${t('recording.review.dropSub')}</span></label>
       </div></fieldset>
     </div>`,
-    foot: `<button class="btn" data-action="review-save" data-note="${n.id}" data-then="none">Lưu</button><button class="btn btn-primary" data-action="review-save" data-note="${n.id}" data-then="enhance" ${n.raw.trim() || n.transcript.length || n.tsource === 'whisper-pending' ? '' : 'aria-disabled="true"'}>${icon('sparkles', 'icon icon-sm')}Lưu và tóm tắt</button>` });
+    foot: `<button class="btn" data-action="review-save" data-note="${n.id}" data-then="none">${t('common.save')}</button><button class="btn btn-primary" data-action="review-save" data-note="${n.id}" data-then="enhance" ${n.raw.trim() || n.transcript.length || n.tsource === 'whisper-pending' ? '' : 'aria-disabled="true"'}>${icon('sparkles', 'icon icon-sm')}${t('recording.review.saveSummarize')}</button>` });
 }
 export function reviewSave(n, then) {
   n.speakers = n.speakers || {};
@@ -40,5 +41,5 @@ export function reviewSave(n, then) {
   if (n.tsource === 'whisper-pending' && n.audio) { save(); closeModal(true); whisperTranscribe(n.id, { drop, then, confirmed: true }); return; }
   if (drop) dropAudio(n);
   save(); closeModal(); render();
-  if (then === 'enhance') enhance(n.id); else toast(drop ? 'Đã lưu lời thoại và xoá file ghi âm.' : 'Đã lưu bản ghi.', 'success');
+  if (then === 'enhance') enhance(n.id); else toast(drop ? t('recording.review.savedDropped') : t('recording.review.saved'), 'success');
 }

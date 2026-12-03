@@ -1,8 +1,13 @@
+import { allLocales, onLocaleChange, t } from '../i18n';
 /* ---------- Tôi / Người bên kia theo kênh âm thanh ---------- */
 /* File ghi 'mic+system' (recording/capture.ts): kênh 0 là micro, kênh 1 là âm thanh của máy (người bên kia trong Zoom/Meet/Teams).
    Chỉ giữ năng lượng trung bình của từng khung 100 ms (60 phút là 2 × 36.000 số, khoảng 288 KB), không giữ bản sao PCM. */
 export const OTHER_SPEAKER = 'spk2';
-export const OTHER_NAME = 'Người bên kia';
+/* Tên mặc định của người bên kia, ghi vào note.speakers theo ngôn ngữ lúc tạo. `let` + onLocaleChange: nơi import đọc qua
+   live binding nên luôn có chữ của ngôn ngữ đang dùng. So với tên đã lưu thì dùng isOtherName() (nhận mọi ngôn ngữ). */
+export let OTHER_NAME = t('transcript.otherSide');
+onLocaleChange(() => { OTHER_NAME = t('transcript.otherSide'); });
+export function isOtherName(v: unknown) { return typeof v === 'string' && allLocales('transcript.otherSide').includes(v); }
 /** Kênh này có RMS lớn hơn kênh kia từ 1,5 lần thì đoạn thuộc về kênh này; gần bằng thì giữ người nói của đoạn trước */
 export const CHANNEL_RATIO = 1.5;
 const WIN_SEC = 0.1;

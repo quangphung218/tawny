@@ -9,6 +9,7 @@ import { todayISO } from '../../src/core/clock';
 import { TEMPLATES } from '../../src/data/sample';
 import { save } from '../../src/data/save';
 import { fresh, load, STORE_KEY } from '../../src/data/store';
+import { setLocale } from '../../src/i18n';
 
 // Node 22+ có localStorage riêng (cần --localstorage-file), đè lên bản của jsdom. Dùng kho tạm trong bộ nhớ.
 const mem = new Map<string, string>();
@@ -23,11 +24,18 @@ describe('core: định dạng và DOM', () => {
   it('fmtTimer, fmtDate, fmtBytes giữ cách hiển thị của prototype', () => {
     expect(fmtTimer(0)).toBe('00:00');
     expect(fmtTimer(754)).toBe('12:34');
-    expect(fmtDate('2026-10-02')).toBe('Thứ Sáu, 2/10');
-    expect(fmtDate('2026-10-02', false)).toBe('2/10');
+    expect(fmtDate('2026-10-02')).toBe('Friday, Oct 2');
+    expect(fmtDate('2026-10-02', false)).toBe('Oct 2');
     expect(fmtBytes(0)).toBe('0 KB');
     expect(fmtBytes(500)).toBe('1 KB');
-    expect(fmtBytes(1.5 * 1024 * 1024)).toBe('1,5 MB');
+    expect(fmtBytes(1.5 * 1024 * 1024)).toBe('1.5 MB');
+    // Cách hiển thị của prototype là tiếng Việt: giao diện tiếng Việt vẫn phải ra y như cũ
+    setLocale('vi');
+    try {
+      expect(fmtDate('2026-10-02')).toBe('Thứ Sáu, 2/10');
+      expect(fmtDate('2026-10-02', false)).toBe('2/10');
+      expect(fmtBytes(1.5 * 1024 * 1024)).toBe('1,5 MB');
+    } finally { setLocale('en'); }
   });
 
   it('esc thoát ký tự HTML, icon trỏ vào sprite', () => {

@@ -25,9 +25,9 @@ describe('normalizeTag', () => {
 describe('tagError, addTag, removeTag', () => {
   it('rỗng hoặc ghi chú đã có nhãn (sau chuẩn hoá) bị từ chối', () => {
     const n = note('a', ['sales']);
-    expect(tagError(n, '')).toBe('Nhập tên nhãn.');
-    expect(tagError(n, '   ')).toBe('Nhập tên nhãn.');
-    expect(tagError(n, ' SALES ')).toBe('Ghi chú đã có nhãn “sales”.');
+    expect(tagError(n, '')).toBe('Enter a tag name.');
+    expect(tagError(n, '   ')).toBe('Enter a tag name.');
+    expect(tagError(n, ' SALES ')).toBe('This note already has the tag “sales”.');
     expect(tagError(n, 'demo')).toBe('');
   });
   it('addTag thêm nhãn đã chuẩn hoá, lỗi thì không đổi gì; removeTag trả vị trí để Hoàn tác', () => {

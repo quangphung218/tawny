@@ -49,12 +49,12 @@ export function newRequestPath() { return '/' + randomBytes(16).toString('hex');
 /* Chống lời thoại bịa trên đoạn im lặng: --vad bỏ đoạn không có tiếng người trước khi whisper nghe,
    -nc không lấy chữ của đoạn trước làm ngữ cảnh cho đoạn sau (gây lặp câu), --suppress-nst chặn token không phải lời nói. */
 export function serverArgs(model: string, port: number, requestPath: string, vad = '') {
-  if (!/^\/[0-9a-f]{32}$/.test(requestPath)) throw new Error('requestPath phải là / và 32 ký tự hex');
+  if (!/^\/[0-9a-f]{32}$/.test(requestPath)) throw new Error('requestPath must be / followed by 32 hex characters');
   return ['-m', model, '--host', HOST, '--port', String(port), '--request-path', requestPath, '-nc', '--suppress-nst', ...(vad ? ['--vad', '-vm', vad] : [])];
 }
 /** Dòng lệnh ghi vào whisper-server.log, đã che đường dẫn bí mật */
 export function logArgs(args: string[]) {
-  return args.map((a, i) => (args[i - 1] === '--request-path' ? '/<ẩn>' : a));
+  return args.map((a, i) => (args[i - 1] === '--request-path' ? '/<hidden>' : a));
 }
 
 /** Cổng lưu ở whisper.json để địa chỉ ổn định giữa các lần mở app; thứ tự chọn ở choosePort (whisper-port.ts). */
@@ -80,10 +80,10 @@ function run(bin: string, model: string, port: number, requestPath: string, vad:
   child = proc;
   proc.stdout?.pipe(log!, { end: false });
   proc.stderr?.pipe(log!, { end: false });
-  proc.on('error', err => log?.write(`[${new Date().toISOString()}] không chạy được whisper-server: ${err.message}\n`));
+  proc.on('error', err => log?.write(`[${new Date().toISOString()}] could not start whisper-server: ${err.message}\n`));
   proc.on('exit', (code, signal) => {
     if (child === proc) child = null;
-    log?.write(`[${new Date().toISOString()}] whisper-server thoát (code ${code}, signal ${signal})\n`);
+    log?.write(`[${new Date().toISOString()}] whisper-server exited (code ${code}, signal ${signal})\n`);
     // Tự khởi động lại một lần nếu server chết khi app vẫn chạy, cùng cổng và đường dẫn để renderer không phải đổi địa chỉ
     if (!quitting && restarts < 1) { restarts++; run(bin, model, port, requestPath, vad); }
   });

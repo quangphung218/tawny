@@ -1,4 +1,5 @@
 import { app, globalShortcut, ipcMain } from 'electron';
+import { t } from './i18n.js';
 
 /* Phím tắt toàn cục bắt đầu/dừng ghi (chỉ desktop). Đăng ký bằng globalShortcut ở tiến trình chính; khi bấm thì onToggle
    gửi cu-not:shortcut-toggle cho cửa sổ chính, renderer tự quyết bắt đầu hay dừng (src/desktop/shortcut.ts).
@@ -13,7 +14,6 @@ export const OLD_DEFAULT_ACCELERATOR = 'CommandOrControl+Shift+R';
 export interface ShortcutState { accelerator: string | null; registered: boolean }
 export type ShortcutResult = { ok: true; accelerator: string | null } | { ok: false; error: string; accelerator: string | null };
 
-const HINT = 'Hãy dùng ít nhất một phím Ctrl/Cmd/Alt/Shift cùng một phím chính, ví dụ Ctrl+Alt+Shift+R.';
 const MODIFIERS: Record<string, string> = {
   command: 'Command', cmd: 'Command', control: 'Control', ctrl: 'Control', commandorcontrol: 'CommandOrControl', cmdorctrl: 'CommandOrControl',
   alt: 'Alt', option: 'Alt', altgr: 'AltGr', shift: 'Shift', super: 'Super', meta: 'Super',
@@ -48,7 +48,7 @@ export function canonicalAccelerator(raw: unknown): string | null {
 
 /** Kiểm tra cú pháp accelerator. Trả chính chuỗi đã cắt khoảng trắng để đăng ký */
 export function validateAccelerator(raw: unknown): { ok: true; accelerator: string } | { ok: false; error: string } {
-  if (!canonicalAccelerator(raw)) return { ok: false, error: `Phím tắt không hợp lệ. ${HINT}` };
+  if (!canonicalAccelerator(raw)) return { ok: false, error: t('shortcut.invalid') };
   return { ok: true, accelerator: (raw as string).trim() };
 }
 
@@ -75,9 +75,9 @@ export function createShortcutController(onToggle: () => void, initial: string |
     try {
       if (globalShortcut.register(acc, handler)) return null;
     } catch { /* rơi xuống thông báo lỗi bên dưới */ }
-    return `Không đăng ký được phím tắt ${acc}. Có thể app khác đang dùng phím này, hãy thử tổ hợp khác.`;
+    return t('shortcut.taken', { acc });
   };
-  const keepNote = () => (current ? ` Mình vẫn giữ phím ${current}.` : ' Phím tắt đang tắt.');
+  const keepNote = () => ' ' + (current ? t('shortcut.keeping', { acc: current }) : t('shortcut.off'));
   const unregisterCurrent = () => {
     if (!current) return;
     try { globalShortcut.unregister(current); } catch { /* đã gỡ */ }
@@ -126,7 +126,7 @@ export function setupShortcut(isAppUrl: (url: string) => boolean, onToggle: () =
   const ctl = createShortcutController(onToggle, null);
   ipcMain.handle('cu-not:shortcut-get', (e): ShortcutState => (isAppUrl(e.senderFrame?.url || '') ? ctl.state() : { accelerator: null, registered: false }));
   ipcMain.handle('cu-not:shortcut-set', (e, raw: unknown): ShortcutResult => {
-    if (!isAppUrl(e.senderFrame?.url || '')) return { ok: false, error: 'Không đổi được phím tắt từ trang này.', accelerator: ctl.state().accelerator };
+    if (!isAppUrl(e.senderFrame?.url || '')) return { ok: false, error: t('shortcut.notAllowed'), accelerator: ctl.state().accelerator };
     return ctl.set(raw);
   });
   app.on('will-quit', ctl.dispose);

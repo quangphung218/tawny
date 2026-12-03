@@ -32,12 +32,12 @@ beforeEach(() => {
 afterEach(() => { delete (window as any).cuNot; vi.clearAllTimers(); vi.useRealTimers(); });
 
 describe('menubar: Bắt đầu/Dừng ghi', () => {
-  it('Bắt đầu ghi khi không có họp trong lịch: tạo ghi chú “Ghi nhanh <giờ>” rồi vào ghi chú với ?rec=1', () => {
+  it('Bắt đầu ghi khi không có họp trong lịch: tạo ghi chú “Quick note <giờ>” rồi vào ghi chú với ?rec=1', () => {
     trayAction('start');
     expect(state.notes).toHaveLength(1);
     const n = state.notes[0];
-    expect(n.title).toBe('Ghi nhanh 13:45');
-    expect(spies.quick).toHaveBeenCalledWith('Ghi nhanh 13:45');
+    expect(n.title).toBe('Quick note 13:45');
+    expect(spies.quick).toHaveBeenCalledWith('Quick note 13:45');
     expect(spies.go).toHaveBeenCalledWith('note/' + n.id + '?rec=1');
   });
 
@@ -62,7 +62,7 @@ describe('menubar: Bắt đầu/Dừng ghi', () => {
     expect(spies.go).not.toHaveBeenCalled();
     expect(spies.quick).not.toHaveBeenCalled();
     expect(state.notes).toHaveLength(0);
-    expect(document.querySelector('#toast-root .toast')?.textContent).toContain('Hoàn tất phần làm quen trước khi ghi nhé.');
+    expect(document.querySelector('#toast-root .toast')?.textContent).toContain('Finish getting started before recording.');
   });
 
   it('Dừng ghi gọi recStop khi đang ghi, bỏ qua khi không ghi', () => {

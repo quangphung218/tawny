@@ -2,6 +2,7 @@ import { announce } from '../core/announce';
 import { $ } from '../core/dom';
 import { fmtTimer } from '../core/format';
 import { toast } from '../core/toast';
+import { t } from '../i18n';
 import { enhance } from '../ai/summary';
 import { renderDetect } from '../detect';
 import { withFirstRun } from '../screens/first-run';
@@ -20,5 +21,5 @@ export function procEnd() { clearInterval(proc.timer); Object.assign(proc, { not
 export function autoProcess(n) {
   if (n.tsource === 'whisper-pending') { whisperTranscribe(n.id, { then: 'enhance', confirmed: true, bg: true }); return; }
   if (n.raw.trim() || n.transcript.length) { enhance(n.id, { bg: true }); return; }
-  toast('Đã lưu bản ghi.', 'success');
+  toast(t('ai.proc.saved'), 'success');
 }

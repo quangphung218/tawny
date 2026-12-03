@@ -12,7 +12,7 @@ export const LMSTUDIO = 'http://localhost:1234';
 export const LMSTUDIO_MODELS = ['qwen2.5-7b-instruct'];
 /** Ghi chú mẫu có lời thoại ngắn, chưa tóm tắt */
 export const SHORT_ID = 'n-1on1-minh';
-export const SHORT_TITLE = '1:1 với Minh';
+export const SHORT_TITLE = '1:1 with Ben';
 /** Ghi chú mẫu đã có bản tóm tắt (1 phiên bản) */
 export const DONE_ID = 'n-standup-0210';
 
@@ -50,10 +50,14 @@ export function summaryOf(model: string, folder = '') {
 export const CHAT_ANSWER = 'Cuộc họp chốt dùng phương án hai cho bản phát hành tới.';
 const chunkText = (i: number) => `- [00:0${i}] Ý chính của phần ${i}\n- Việc cần làm của phần ${i}`;
 
+/* Prompt theo ngôn ngữ cuộc họp (src/ai/prompts.ts meetingLang): ghi chú mẫu English nhận prompt English,
+   ghi chú tiếng Việt tự seed (longNote) nhận prompt tiếng Việt. Nhận đầu câu của cả hai bộ (src/i18n/{en,vi}/prompts.ts). */
+export const CHUNK_SYS = /^(Summarise the meeting transcript part|Tóm tắt phần lời thoại)/;
+export const CHAT_SYS = /^(You answer questions about a meeting|Bạn trả lời câu hỏi)/;
 function kindOf(body: any): Kind {
   const sys = String((body.messages || [])[0]?.content || '');
-  if (sys.startsWith('Tóm tắt phần lời thoại')) return 'chunk';
-  if (sys.startsWith('Bạn trả lời câu hỏi')) return 'chat';
+  if (CHUNK_SYS.test(sys)) return 'chunk';
+  if (CHAT_SYS.test(sys)) return 'chat';
   return 'summary';
 }
 /** Cắt câu trả lời thành nhiều mẩu để app nhận dạng stream */
@@ -65,7 +69,7 @@ async function preflight(route: Route) { if (route.request().method() !== 'OPTIO
 export async function fakeServers(page: Page, init: Partial<FakeServer> = {}): Promise<FakeServer> {
   const srv: FakeServer = { down: false, missing: [], delay: 300, calls: [], ...init };
   const answer = (c: Call, body: any) => {
-    if (c.kind === 'chunk') { const m = /Lời thoại phần (\d+)\//.exec(String(body.messages[1]?.content || '')); return chunkText(m ? +m[1] : 0); }
+    if (c.kind === 'chunk') { const m = /(?:Transcript part|Lời thoại phần) (\d+)\//.exec(String(body.messages[1]?.content || '')); return chunkText(m ? +m[1] : 0); }
     if (c.kind === 'chat') return CHAT_ANSWER;
     return JSON.stringify(summaryOf(c.model || '', srv.folder));
   };
@@ -148,7 +152,7 @@ export async function openCompareModal(page: Page) {
   await openNote(page, DONE_ID);
   await enhancedTab(page).click();
   await page.locator('[data-action="ver-compare"]').click();
-  await expect(modal(page).locator('#modal-title')).toHaveText('So sánh hai bản tóm tắt');
+  await expect(modal(page).locator('#modal-title')).toHaveText('Compare two summaries');
   await expect(modal(page).locator('.cmp-col .sel-box')).toHaveCount(2);
   // Hiệu ứng mở hộp (pop-in, scrim mờ dần) xong rồi mới đo hay chụp
   await page.evaluate(() => Promise.all(document.querySelector('#modal-root')!.getAnimations({ subtree: true }).map(a => a.finished.catch(() => {}))));

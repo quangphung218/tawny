@@ -3,6 +3,7 @@
    (chép class của select nên giữ cỡ và kiểu đang có). Select gốc vẫn ở đó, ẩn đi, làm nguồn giá trị: form, sự kiện change
    và code đọc/ghi .value giữ như cũ. Danh sách mở ra gắn vào <body> (position: fixed) để không bị khung cha cắt.
    Phần thân giữ đúng như bản trong docs/spec/index.html (không type, không import). */
+import { t } from '../i18n';
 const SEL_CHEV = '<svg class="sel-chev" viewBox="0 0 12 12" aria-hidden="true" focusable="false"><path d="M2.5 4.25 6 7.75l3.5-3.5"></path></svg>';
 const SEL_CHECK = '<svg class="sel-check" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M3.5 8.5l3 3 6-7"></path></svg>';
 const SEL_MAX_H = 360;
@@ -245,7 +246,7 @@ function cmbEnhance(root) {
     inp.setAttribute('role', 'combobox'); inp.setAttribute('aria-autocomplete', 'list'); inp.setAttribute('aria-expanded', 'false'); inp.setAttribute('autocomplete', 'off');
     const wrap = document.createElement('span'); wrap.className = 'cmb';
     inp.before(wrap); wrap.append(inp);
-    wrap.insertAdjacentHTML('beforeend', '<button type="button" class="cmb-btn" tabindex="-1" aria-label="Mở danh sách gợi ý" aria-expanded="false">' + SEL_CHEV + '</button>');
+    wrap.insertAdjacentHTML('beforeend', '<button type="button" class="cmb-btn" tabindex="-1" aria-label="' + t('core.select.openSuggestions') + '" aria-expanded="false">' + SEL_CHEV + '</button>');
     if (had) inp.focus({ preventScroll: true });
   });
 }

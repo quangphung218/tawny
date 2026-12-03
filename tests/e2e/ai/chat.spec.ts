@@ -13,20 +13,20 @@ test('HD-01 mở Hỏi đáp (nút hoặc phím C): khung "Hỏi về cuộc h�
   await toggle.click();
 
   const side = page.locator('#side-pane');
-  await expect(side.locator('.pane-head h3')).toHaveText('Hỏi về cuộc họp');
+  await expect(side.locator('.pane-head h3')).toHaveText('Ask about meeting');
   await expect(page.locator('#chat-input')).toBeFocused();
   await expect(toggle).toHaveAttribute('aria-pressed', 'true');
   const hello = page.locator(`${log} .bubble-ai`);
   await expect(hello).toHaveCount(1);
   await expect(hello).toContainText(SHORT_TITLE);
-  await expect(hello).toContainText('(chưa tóm tắt nên trả lời sẽ ngắn hơn)');
+  await expect(hello).toContainText('(no summary yet, so answers will be shorter)');
 
   // Đóng rồi mở lại bằng phím C
   await side.locator('[data-action="toggle-chat"]').click();
-  await expect(side.locator('.pane-head h3')).toHaveText('Lời thoại');
+  await expect(side.locator('.pane-head h3')).toHaveText('Transcript');
   await page.locator('body').click({ position: { x: 1, y: 1 } });
   await page.keyboard.press('c');
-  await expect(side.locator('.pane-head h3')).toHaveText('Hỏi về cuộc họp');
+  await expect(side.locator('.pane-head h3')).toHaveText('Ask about meeting');
   await expect(page.locator('#chat-input')).toBeFocused();
 });
 
@@ -37,14 +37,14 @@ test('HD-02 gợi ý, nhà cung cấp trên mạng (OpenAI): hiện câu hỏi v
   await openNote(page, DONE_ID);
   await page.locator('.toolbar [data-action="toggle-chat"]').click();
   await watchTexts(page, `${log} .bubble-ai`, '__answer');
-  await page.locator('[data-action="chat-suggest"][data-value="Có việc gì cần làm?"]').click();
+  await page.locator('[data-action="chat-suggest"][data-value="Any action items?"]').click();
 
-  await expect(page.locator(`${log} .bubble-me`)).toHaveText('Có việc gì cần làm?');
+  await expect(page.locator(`${log} .bubble-me`)).toHaveText('Any action items?');
   await expect(page.locator('#chat-typing .t-typing')).toBeVisible();
   const answer = page.locator(`${log} .bubble-ai`).last();
   await expect(answer.locator('.bubble-by')).toHaveText('OpenAI · gpt-4.1', { timeout: 10_000 });
   await expect(answer).toContainText(CHAT_ANSWER);
-  await expect(answer).not.toContainText('kết quả mẫu');
+  await expect(answer).not.toContainText(/sample result/i);
   await expect(page.locator('#chat-typing')).toHaveCount(0);
   // Hiện dần từng mẩu: đầu câu trước, cả câu sau
   const seen = (await watched(page, '__answer')).filter(t => CHAT_ANSWER.startsWith(t));
@@ -52,7 +52,7 @@ test('HD-02 gợi ý, nhà cung cấp trên mạng (OpenAI): hiện câu hỏi v
   expect(seen[0].length).toBeLessThan(CHAT_ANSWER.length);
   const calls = await aiChatCalls(page);
   expect(calls).toHaveLength(1);
-  expect(calls[0]).toMatchObject({ provider: 'openai', model: 'gpt-4.1', json: false, last: 'Có việc gì cần làm?' });
+  expect(calls[0]).toMatchObject({ provider: 'openai', model: 'gpt-4.1', json: false, last: 'Any action items?' });
   expect(calls[0].roles[0]).toBe('system');
 });
 

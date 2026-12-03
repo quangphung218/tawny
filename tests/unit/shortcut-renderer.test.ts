@@ -41,7 +41,7 @@ describe('shortcutToggle', () => {
     expect(spies.go).not.toHaveBeenCalled();
     expect(spies.recStop).not.toHaveBeenCalled();
     expect(state.notes).toHaveLength(0);
-    expect(document.querySelector('#toast-root .toast')?.textContent).toContain('Đang chuẩn bị ghi');
+    expect(document.querySelector('#toast-root .toast')?.textContent).toContain('Getting ready to record');
   });
 
   // QA-004: lần bắt đầu trước còn trên đường (router đã hẹn recStart, hoặc địa chỉ còn ?rec=1 chưa xử lý)
@@ -54,7 +54,7 @@ describe('shortcutToggle', () => {
     expect(spies.go).not.toHaveBeenCalled();
     expect(spies.recStop).not.toHaveBeenCalled();
     expect(state.notes).toHaveLength(0);
-    expect(document.querySelector('#toast-root .toast')?.textContent).toContain('Đang chuẩn bị ghi');
+    expect(document.querySelector('#toast-root .toast')?.textContent).toContain('Getting ready to record');
   });
 
   // Đang ghi A, bấm Ghi âm ở thẻ Sắp họp của B: router không xoá ?rec=1 khi đang ghi, phím tắt vẫn phải dừng được
@@ -64,14 +64,14 @@ describe('shortcutToggle', () => {
     shortcutToggle();
     expect(spies.recStop).toHaveBeenCalledTimes(1);
     expect(spies.go).not.toHaveBeenCalled();
-    expect(document.querySelector('#toast-root .toast')?.textContent ?? '').not.toContain('Đang chuẩn bị ghi');
+    expect(document.querySelector('#toast-root .toast')?.textContent ?? '').not.toContain('Getting ready to record');
   });
 
   it('chưa onboarding: không ghi, nhắc làm quen', () => {
     state.settings.onboarded = false;
     shortcutToggle();
     expect(spies.go).not.toHaveBeenCalled();
-    expect(document.querySelector('#toast-root .toast')?.textContent).toContain('Hoàn tất phần làm quen');
+    expect(document.querySelector('#toast-root .toast')?.textContent).toContain('Finish getting started');
   });
 });
 

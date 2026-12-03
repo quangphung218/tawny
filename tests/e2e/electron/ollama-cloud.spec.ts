@@ -45,11 +45,11 @@ test('Kết nối Ollama có model cloud: Chỉ trên máy bật thì model clou
   await page.evaluate(() => { location.hash = '#/ai'; });
   await slot().locator('#ai-llm-endpoint').fill(base);
   await slot().locator('[data-action="ai-test"]').click();
-  await expect(page.locator('#toast-root')).toContainText('Đã kết nối Ollama, tìm thấy 3 model.');
+  await expect(page.locator('#toast-root')).toContainText('Connected to Ollama, found 3 models.');
   const opts = slot().locator('select#ai-llm-model option');
-  await expect(opts).toHaveText(['Chọn model…', LOCAL, `${CLOUD} · gửi ra ngoài (ollama.com) · đang khoá`, `${HIDDEN} · gửi ra ngoài (ollama.com) · đang khoá`]);
+  await expect(opts).toHaveText(['Choose a model…', LOCAL, `${CLOUD} · sends data out (ollama.com) · locked`, `${HIDDEN} · sends data out (ollama.com) · locked`]);
   await expect(slot().locator(`select#ai-llm-model option[value="${CLOUD}"]`)).toBeDisabled();
-  await expect(slot().locator('[data-field="model"] label')).toContainText('1 model trên máy, 2 model trên ollama.com');
+  await expect(slot().locator('[data-field="model"] label')).toContainText('1 model on device, 2 models on ollama.com');
   // Danh sách thả xuống của combobox: model cloud không bấm chọn được
   await page.locator('#ai-llm-model-cb').click();
   await expect(page.locator('.sel-pop[role="listbox"]').getByRole('option', { name: new RegExp(CLOUD) })).toHaveAttribute('aria-disabled', 'true');
@@ -72,8 +72,8 @@ test('dữ liệu cũ đã lưu model cloud: mở app thì phải chọn lại, 
   chats.length = 0;
   await page.evaluate(() => { location.hash = '#/note/n-1on1-minh'; });
   await page.locator('[data-action="enhance"]').first().click();
-  await expect(page.locator('#modal-title')).toHaveText('Chưa chọn model tóm tắt');
-  await expect(page.locator('#modal-root .modal')).toContainText(`Model ${CLOUD} chạy trên máy chủ ollama.com nên đã được bỏ chọn khi bật Chỉ trên máy`);
+  await expect(page.locator('#modal-title')).toHaveText('No summary model selected');
+  await expect(page.locator('#modal-root .modal')).toContainText(`Model ${CLOUD} runs on the ollama.com server, so it was deselected when Local only was turned on`);
   await page.keyboard.press('Escape');
   expect(chats).toEqual([]);
 });
@@ -87,14 +87,14 @@ test('đang dùng model cloud khi Chỉ trên máy tắt, rồi bật lại: mod
   }, [STORE_KEY, CLOUD, base]);
   await page.reload();
   await page.evaluate(() => { location.hash = '#/ai'; });
-  await expect(page.locator('.ai-flow li').nth(1)).toContainText('gửi lời thoại lên ollama.com');
+  await expect(page.locator('.ai-flow li').nth(1)).toContainText('sends transcripts to ollama.com');
   await page.locator('.local-bar .switch').click();
-  await expect(page.locator('#toast-root')).toContainText(`Đã bỏ chọn ${CLOUD} vì model này chạy trên ollama.com`);
+  await expect(page.locator('#toast-root')).toContainText(`Deselected ${CLOUD} because it runs on ollama.com`);
   expect((await store()).settings.ai.llm.model).toBe('');
   chats.length = 0;
   await page.evaluate(() => { location.hash = '#/note/n-1on1-minh'; });
   await page.locator('[data-action="enhance"]').first().click();
-  await expect(page.locator('#modal-title')).toHaveText('Chưa chọn model tóm tắt');
+  await expect(page.locator('#modal-title')).toHaveText('No summary model selected');
   await page.keyboard.press('Escape');
   expect(chats).toEqual([]);
   // Chọn model trên máy: chạy được, gửi đúng model đó

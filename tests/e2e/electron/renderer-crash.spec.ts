@@ -10,7 +10,7 @@ import { launchApp, STORE_KEY, type Launched } from './launch';
 test.describe.configure({ mode: 'serial' });
 
 const FAKE_MEDIA = ['--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream'];
-const RELOADED = 'Cú Nốt vừa bị lỗi nên đã tự tải lại.';
+const RELOADED = 'Tawny hit an error and reloaded.';
 
 /** Chạy JS trong trang của cửa sổ chính (không phải popup họp). Page của Playwright không dùng lại được sau khi renderer crash
     (cùng webContents nạp lại nhưng Playwright giữ trạng thái đã crash), nên đọc và bấm qua webContents.executeJavaScript. */
@@ -89,11 +89,11 @@ test.describe('một lần app: crash, crash khi đang ghi, crash lần 3 → Th
     await crash(app);
     await expect.poll(() => reloaded(app), { timeout: 5_000 }).toBe(1);
     expect(await mainVisible(app)).toBe(true);
-    await expect.poll(() => text(app, '#modal-root #modal-title'), { timeout: 5_000 }).toBe('Khôi phục bản ghi dang dở?');
-    await expect.poll(() => text(app, '#toast-root')).toContain('phần đã ghi được giữ lại để khôi phục');
+    await expect.poll(() => text(app, '#modal-root #modal-title'), { timeout: 5_000 }).toBe('Recover the unfinished recording?');
+    await expect.poll(() => text(app, '#toast-root')).toContain('what was recorded is kept so you can restore it');
     // Khôi phục: ghi chú có file ghi âm từ các mẩu đã lưu
     await click(app, '[data-action="recover-save"]');
-    await expect.poll(() => text(app, '#toast-root')).toContain('Đã khôi phục bản ghi.');
+    await expect.poll(() => text(app, '#toast-root')).toContain('Recording recovered.');
     const audio = (await store(app)).notes.find((n: any) => n.audio?.recovered)?.audio;
     expect(audio.duration).toBeGreaterThanOrEqual(5);
     expect(audio.size).toBeGreaterThan(0);
@@ -131,7 +131,7 @@ test.describe('lần app khác: crash khi mới ghi, treo, stream đang chạy, 
     expect(await recSeconds(app)).toBeLessThan(5);
     await crash(app);
     await expect.poll(() => reloaded(app), { timeout: 5_000 }).toBe(1);
-    await expect.poll(() => text(app, '#toast-root'), { timeout: 5_000 }).toContain('trước khi kịp lưu phần nào');
+    await expect.poll(() => text(app, '#toast-root'), { timeout: 5_000 }).toContain('stopped before any of it was saved');
     expect(await text(app, '#modal-root')).toBe('');
   });
 
@@ -144,7 +144,7 @@ test.describe('lần app khác: crash khi mới ghi, treo, stream đang chạy, 
       w.emit('unresponsive');
     });
     await expect.poll(() => reloaded(app), { timeout: 5_000 }).toBe(1);
-    expect(await asked(app)).toEqual(['Cú Nốt đang không phản hồi']);
+    expect(await asked(app)).toEqual(['Tawny is not responding']);
     await expect.poll(() => text(app, '#toast-root'), { timeout: 5_000 }).toContain(RELOADED);
   });
 
@@ -172,7 +172,7 @@ test.describe('lần app khác: crash khi mới ghi, treo, stream đang chạy, 
     await stubDialog(app, 0);
     await crash(app);
     await expect.poll(() => reloaded(app), { timeout: 5_000 }).toBe(1);
-    expect(await asked(app)).toEqual(['Cú Nốt gặp lỗi và phải tải lại']);
+    expect(await asked(app)).toEqual(['Tawny ran into a problem and needs to reload']);
     await stubDialog(app, 0);
     await crash(app);
     await expect.poll(() => reloaded(app), { timeout: 5_000 }).toBe(1);

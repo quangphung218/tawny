@@ -40,18 +40,18 @@ describe('meetingAppName', () => {
     expect(meetingAppName('us.zoom.xos')).toBe('Zoom');
     expect(meetingAppName('com.microsoft.teams2')).toBe('Microsoft Teams');
     expect(meetingAppName('com.microsoft.teams')).toBe('Microsoft Teams');
-    expect(meetingAppName('com.google.Chrome')).toBe('Google Chrome (có thể là Google Meet)');
-    expect(meetingAppName('com.google.Chrome.helper')).toBe('Google Chrome (có thể là Google Meet)');
-    expect(meetingAppName('com.microsoft.edgemac')).toBe('Microsoft Edge (có thể là Google Meet)');
-    expect(meetingAppName('com.apple.Safari')).toBe('Safari (có thể là Google Meet)');
-    expect(meetingAppName('company.thebrowser.Browser')).toBe('Arc (có thể là Google Meet)');
+    expect(meetingAppName('com.google.Chrome')).toBe('Google Chrome (maybe Google Meet)');
+    expect(meetingAppName('com.google.Chrome.helper')).toBe('Google Chrome (maybe Google Meet)');
+    expect(meetingAppName('com.microsoft.edgemac')).toBe('Microsoft Edge (maybe Google Meet)');
+    expect(meetingAppName('com.apple.Safari')).toBe('Safari (maybe Google Meet)');
+    expect(meetingAppName('company.thebrowser.Browser')).toBe('Arc (maybe Google Meet)');
     expect(meetingAppName('com.tinyspeck.slackmacgap')).toBe('Slack');
     expect(meetingAppName('com.tinyspeck.slackmacgap.helper')).toBe('Slack');
     expect(meetingAppName('Cisco-Systems.Spark')).toBe('Webex');
     expect(meetingAppName('com.apple.FaceTime')).toBe('FaceTime');
-    expect(meetingAppName('org.mozilla.firefox')).toBe('Firefox (có thể là Google Meet)');
-    expect(meetingAppName('com.brave.Browser')).toBe('Brave (có thể là Google Meet)');
-    expect(meetingAppName('com.brave.Browser.helper')).toBe('Brave (có thể là Google Meet)');
+    expect(meetingAppName('org.mozilla.firefox')).toBe('Firefox (maybe Google Meet)');
+    expect(meetingAppName('com.brave.Browser')).toBe('Brave (maybe Google Meet)');
+    expect(meetingAppName('com.brave.Browser.helper')).toBe('Brave (maybe Google Meet)');
     expect(meetingAppName('com.apple.siri')).toBe('');
     expect(meetingAppName('com.apple.FaceTimeX')).toBe('');
     expect(meetingAppName('com.apple.VoiceMemos')).toBe('');
@@ -59,7 +59,7 @@ describe('meetingAppName', () => {
     expect(meetingAppName('')).toBe('');
   });
 
-  it('bỏ tiến trình của chính Cú Nốt và helper, app không phải app họp, và tên trùng', () => {
+  it('bỏ tiến trình của chính Tawny và helper, app không phải app họp, và tên trùng', () => {
     const users = [
       { pid: 10, bundleId: 'app.cunot.desktop.helper', name: 'CuNot Helper' },
       { pid: 11, bundleId: 'us.zoom.xos', name: 'zoom.us' },
@@ -67,8 +67,8 @@ describe('meetingAppName', () => {
       { pid: 13, bundleId: 'com.google.Chrome.helper', name: 'Google Chrome Helper' },
       { pid: 14, bundleId: 'com.apple.VoiceMemos', name: 'Voice Memos' },
     ];
-    expect(meetingApps(users, new Set([10, 11]))).toEqual(['Google Chrome (có thể là Google Meet)']);
-    expect(meetingApps(users, new Set())).toEqual(['Zoom', 'Google Chrome (có thể là Google Meet)']);
+    expect(meetingApps(users, new Set([10, 11]))).toEqual(['Google Chrome (maybe Google Meet)']);
+    expect(meetingApps(users, new Set())).toEqual(['Zoom', 'Google Chrome (maybe Google Meet)']);
   });
 
   it('parseMicUsers bỏ dòng hỏng và mục thiếu pid/bundleId', () => {
@@ -107,7 +107,7 @@ describe('thẻ app họp trên desktop', () => {
     onMicApps(['Zoom']);
     expect(det.card).toEqual({ kind: 'app', app: 'Zoom' });
     renderDetect();
-    expect($('#detect-title')?.textContent).toBe('Zoom đang dùng micro');
+    expect($('#detect-title')?.textContent).toBe('Zoom is using the mic');
     expect($('.detect-card .badge')).toBeNull();
   });
 
@@ -124,7 +124,7 @@ describe('thẻ app họp trên desktop', () => {
     expect(det.card).toEqual({ kind: 'app', app: 'Zoom' });
   });
 
-  it('không nhắc khi app nằm trong muted, khi đang ghi, khi tắt App họp dùng micro hay chưa qua onboarding', () => {
+  it('không nhắc khi app nằm trong muted, khi đang ghi, khi tắt Meeting apps using the mic hay chưa qua onboarding', () => {
     detectCfg().muted = ['Zoom'];
     onMicApps(['Zoom']); expect(det.card).toBeNull();
     onMicApps([]);
@@ -162,7 +162,7 @@ describe('thẻ app họp trên desktop', () => {
   it('Cài đặt › Tự phát hiện ghi trạng thái, không có Chạy thử trên desktop', () => {
     const hint = () => { document.body.innerHTML = renderSettings(); return $('[data-key="detect.apps"]')!.closest('label')!.textContent; };
     meet.on = true;
-    for (const [st, text] of [['watching', 'đang theo dõi'], ['unsupported', 'máy này không hỗ trợ'], ['error', 'lỗi khi theo dõi']] as const) {
+    for (const [st, text] of [['watching', '· watching'], ['unsupported', 'not supported on this Mac'], ['error', 'couldn’t watch']] as const) {
       meet.status = st;
       expect(hint()).toContain(text);
     }
@@ -174,7 +174,7 @@ describe('Ghi âm từ thẻ app ưu tiên ghi chú lịch đang diễn ra', () 
   // Lần trước để lại #/note/…?rec=1 mà không có router xử lý: coi như đã có một lần bắt đầu ghi đang chờ (recOpening)
   beforeEach(() => { state.notes = state.notes.filter(n => !n.calendar); history.replaceState(null, '', '#/home'); });
 
-  it('có cuộc họp trong lịch trong khoảng ±10 phút thì mở ghi chú đó, không tạo Họp Zoom', () => {
+  it('có cuộc họp trong lịch trong khoảng ±10 phút thì mở ghi chú đó, không tạo Zoom meeting', () => {
     state.notes.unshift(calNote('c-now', '13:30', '14:30') as any, calNote('c-later', '15:00', '15:30') as any);
     const before = state.notes.length;
     det.card = { kind: 'app', app: 'Zoom' };
@@ -194,11 +194,11 @@ describe('Ghi âm từ thẻ app ưu tiên ghi chú lịch đang diễn ra', () 
     expect(ongoingCalNote()).toBeNull();
   });
 
-  it('cuộc họp đã có bản ghi thì bỏ qua, tạo ghi chú Họp Zoom 13:45', () => {
+  it('cuộc họp đã có bản ghi thì bỏ qua, tạo ghi chú Zoom meeting 13:45', () => {
     state.notes.unshift(calNote('c-done', '13:30', '14:30', { transcript: [{ t: 0, text: 'x' }] }) as any);
     det.card = { kind: 'app', app: 'Zoom' };
     detectRec();
-    expect(state.notes[0].title).toBe('Họp Zoom 13:45');
+    expect(state.notes[0].title).toBe('Zoom meeting 13:45');
     expect(location.hash).toBe(`#/note/${state.notes[0].id}?rec=1`);
   });
 });

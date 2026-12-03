@@ -12,20 +12,20 @@ describe('hộp thoại: mở hộp mới khi đang có hộp thì đổi tại 
     const closed = vi.fn();
     openModal({ title: 'Đang chạy', body: '<p>…</p>', foot: '<button class="btn" data-action="close-modal">Huỷ</button>', onClose: closed });
     const scrim = document.querySelector('#modal-root .scrim'); const box = document.querySelector('#modal-root .modal');
-    openModal({ title: 'So sánh', body: '<select id="s"><option>1</option></select>', size: 'modal-lg' });
+    openModal({ title: 'Compare', body: '<select id="s"><option>1</option></select>', size: 'modal-lg' });
     expect(closed).toHaveBeenCalledOnce();
     expect(document.querySelector('#modal-root .scrim')).toBe(scrim);
     expect(document.querySelector('#modal-root .modal')).toBe(box);
     expect(box!.classList.contains('modal-lg')).toBe(true);
-    expect(document.getElementById('modal-title')!.textContent).toBe('So sánh');
+    expect(document.getElementById('modal-title')!.textContent).toBe('Compare');
     expect(document.activeElement).toBe(document.getElementById('s'));
   });
 
   it('cùng hộp vẽ lại: ô đang focus giữ nguyên', () => {
     const body = '<input id="a"><input id="b">';
-    openModal({ title: 'Sửa', body });
+    openModal({ title: 'Edit', body });
     const b = document.getElementById('b') as HTMLInputElement; b.focus();
-    openModal({ title: 'Sửa', body });
+    openModal({ title: 'Edit', body });
     expect(document.getElementById('b')).toBe(b);
     expect(document.activeElement).toBe(b);
   });

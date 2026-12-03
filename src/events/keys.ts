@@ -5,6 +5,7 @@ import { toast } from '../core/toast';
 import { noteById, templateOf } from '../data/query';
 import { det, dismissDetect } from '../detect';
 import { closeDrawer } from '../overlays/drawer';
+import { t } from '../i18n';
 import { focusBack, overlayState } from '../overlays/focus';
 import { closeModal } from '../overlays/modal';
 import { closePalette, openPalette, pal, renderPaletteList, runPalette } from '../overlays/palette';
@@ -42,7 +43,7 @@ export function onTemplateKey(e) {
   else if (e.key === 'Delete' || e.key === 'Backspace') {
     e.preventDefault();
     const b = card.querySelector('[data-action="tpl-delete"]');
-    if (b) b.click(); else { const t = templateOf(card.dataset.id); toast(`“${esc(t ? t.name : 'Mẫu này')}” là mẫu có sẵn, không xoá được.`, 'info', 2500); }
+    if (b) b.click(); else { const tp = templateOf(card.dataset.id); toast(t('events.tpl.builtin', { name: esc(tp ? tp.name : t('events.tpl.thisOne')) }), 'info', 2500); }
     return;
   }
   if (j === null) return;
@@ -97,7 +98,7 @@ export function onShortcutKey(e) {
   { const ov = overlayState(); if (ov.modal || ov.drawer || ov.cd) { ui.gChord = false; return; } }
   if (mod && e.key === 'Enter' && route().name === 'note') { e.preventDefault(); const b = $('[data-action="enhance"]'); if (!b) return;
     // Nút mờ thì phím tắt vẫn báo lý do (TT-01): enhance() tự báo khi chưa có nội dung; đang ghi ghi chú này thì báo dừng ghi trước
-    if (b.getAttribute('aria-disabled') === 'true' && rec.active && rec.noteId === b.dataset.note) toast('Dừng ghi trước khi tóm tắt.', 'error'); else enhance(b.dataset.note);
+    if (b.getAttribute('aria-disabled') === 'true' && rec.active && rec.noteId === b.dataset.note) toast(t('events.enhance.stopFirst'), 'error'); else enhance(b.dataset.note);
     return; }
   if (mod && !e.shiftKey && !e.altKey && e.key.toLowerCase() === 'k') { e.preventDefault(); if (state.settings.onboarded) openPalette(); return; }
   if (mod && !e.shiftKey && !e.altKey && e.key.toLowerCase() === 'j' && route().name === 'note' && !$('#app').hasAttribute('inert')) { e.preventDefault(); jumpPane(); return; }

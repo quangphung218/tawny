@@ -62,16 +62,23 @@ const FOLDERS_SIDEBAR = ['#sidebar .side-section'];
 const TAG_RAIL = '.tag-rail';
 const FOLDERS_NOTES = [...FOLDERS_SIDEBAR, '.folder-nav', TAG_RAIL];
 // Vùng chỉ app có: prototype không có nên không chờ (vẽ cùng lượt với .folder-nav, chờ .folder-nav là đủ)
-const APP_ONLY = new Set([TAG_RAIL]);
+const APP_ONLY = new Set([TAG_RAIL, '.settings-row:has(#ui-lang-select)']);
 /* P9: cụm nhãn ở hàng meta của trình soạn (nhãn kèm nút bỏ, chip Thêm nhãn) do screens/tags.ts vẽ; bấm Thêm nhãn mở ô nhập
    tại chỗ có menu gợi ý thay cho hộp thoại của prototype. Bỏ vùng này; hành vi do tests/e2e/audit/tags-inline.spec.ts kiểm. */
 const TAGS_EDITOR = ['.meta-row > .od-cluster'];
 // Ô chọn tự vẽ (core/select.ts) đứng ngay sau select gốc, ẩn cả hai
 const FOLDERS_EDITOR = [...FOLDERS_SIDEBAR, '#folder-select', '#folder-select + .sel-box', ...TAGS_EDITOR];
+/* i18n: tên sản phẩm hiển thị đổi từ "Cú Nốt" thành "Tawny" (cả bản tiếng Việt), chữ ngắn hơn nên vùng tên cố ý khác.
+   Ẩn (giữ chỗ) ở mọi màn; tests/e2e/i18n.spec.ts kiểm tên Tawny. */
+const BRAND = ['.brand-name'];
+/* i18n: Cài đặt có thêm dòng Language (ngôn ngữ giao diện) ở mục Giao diện, prototype không có: bỏ hẳn dòng này; hành vi do
+   tests/e2e/i18n.spec.ts kiểm. Câu chào ở bước 1 phần làm quen có tên Tawny: ẩn (giữ chỗ). */
+const UI_LANG_ROW = ['.settings-row:has(#ui-lang-select)'];
+const ONBOARD_HELLO = ['#onboard-root h1'];
 const SHOTS: Shot[] = [
   ...['#/home', '#/notes', '#/note/n-standup-0210', '#/tasks', '#/recordings', '#/templates', '#/ai', '#/settings']
-    .map(hash => ({ name: hash.slice(2).replace(/\//g, '-'), hash, onboarded: true, hide: hash === '#/notes' ? FOLDERS_NOTES : hash.startsWith('#/note/') ? FOLDERS_EDITOR : FOLDERS_SIDEBAR, ...(hash === '#/ai' ? { skip: AI_P5_CHANGED } : {}), ...(hash === '#/notes' ? { skipNarrow: NOTES_390_FIXED } : {}) })),
-  { name: 'onboarding', hash: '#/home', onboarded: false },
+    .map(hash => ({ name: hash.slice(2).replace(/\//g, '-'), hash, onboarded: true, hide: hash === '#/notes' ? FOLDERS_NOTES : hash.startsWith('#/note/') ? FOLDERS_EDITOR : hash === '#/settings' ? [...FOLDERS_SIDEBAR, ...UI_LANG_ROW] : FOLDERS_SIDEBAR, ...(hash === '#/ai' ? { skip: AI_P5_CHANGED } : {}), ...(hash === '#/notes' ? { skipNarrow: NOTES_390_FIXED } : {}) })),
+  { name: 'onboarding', hash: '#/home', onboarded: false, skip: ONBOARD_HELLO },
   { name: 'palette', hash: '#/home', onboarded: true, palette: true, hide: FOLDERS_SIDEBAR },
 ];
 
@@ -111,6 +118,19 @@ async function openPage(browser: Browser, kind: 'proto' | 'app', viewport: { wid
   return { ctx, page, url: kind === 'proto' ? PROTO_URL : APP_URL, googleRequests, errors };
 }
 
+/* i18n: app mặc định English, prototype là tiếng Việt. Để so ảnh, trang app mở dữ liệu do chính prototype ghi
+   (giống người dùng cũ: bộ dữ liệu mẫu tiếng Việt) với settings.uiLang = 'vi'. Hai bên cùng origin nên prototype
+   ghi vào localStorage của context app, rồi app nạp và nâng cấp dữ liệu đó. */
+async function seedVietnamese(page: Page) {
+  await page.goto(PROTO_URL + '#/home');
+  await page.waitForFunction(k => !!localStorage.getItem(k), STORE_KEY, { timeout: 5000 });
+  await page.evaluate(k => {
+    const s = JSON.parse(localStorage.getItem(k) as string);
+    s.settings.uiLang = 'vi';
+    localStorage.setItem(k, JSON.stringify(s));
+  }, STORE_KEY);
+}
+
 /** Dữ liệu sạch (context mới), rồi đặt settings.onboarded như nhau ở cả hai bên. */
 async function prepare(page: Page, url: string, shot: Shot) {
   if (shot.onboarded) {
@@ -133,14 +153,15 @@ async function prepare(page: Page, url: string, shot: Shot) {
     await page.keyboard.press('ControlOrMeta+KeyK');
     await page.locator('#palette-root .palette').waitFor();
   }
-  if (shot.skip) {
-    for (const sel of shot.skip) await page.locator(sel).first().waitFor();
-    await page.addStyleTag({ content: `${shot.skip.join(', ')} { visibility: hidden !important; }` });
-  }
+  if (shot.skip) for (const sel of shot.skip) await page.locator(sel).first().waitFor();
+  await page.addStyleTag({ content: `${[...(shot.skip || []), ...BRAND].join(', ')} { visibility: hidden !important; }` });
   if (shot.hide) {
     // Thanh bên ẩn ở khổ hẹp (menu kéo) nên chỉ chờ phần tử có trong DOM
     for (const sel of shot.hide) if (!APP_ONLY.has(sel)) await page.locator(sel).first().waitFor({ state: 'attached' });
     await page.addStyleTag({ content: `${shot.hide.join(', ')} { display: none !important; }` });
+    // Dòng Language đứng đầu mục Giao diện: ẩn nó thì dòng Chế độ màu thành dòng đầu như prototype, bỏ viền trên như CSS gốc
+    // (screens.css: h2 + .settings-row { border-top: 0 }) vốn không tính phần tử display: none
+    if (shot.hide.some(sel => UI_LANG_ROW.includes(sel))) await page.addStyleTag({ content: `${UI_LANG_ROW[0]} + .settings-row { border-top: 0 !important; }` });
   }
   await page.waitForTimeout(200);
   return page.screenshot({ animations: 'disabled', caret: 'hide' });
@@ -167,6 +188,8 @@ for (const viewport of VIEWPORTS) {
           const proto = await openPage(browser, 'proto', viewport, theme); opened.push(proto.ctx);
           const app = await openPage(browser, 'app', viewport, theme); opened.push(app.ctx);
           const protoShot = await prepare(proto.page, proto.url, shot);
+          await seedVietnamese(app.page);
+          app.googleRequests.length = 0; // request font của trang prototype lúc tạo dữ liệu, không phải của app
           const appShot = await prepare(app.page, app.url, shot);
 
           expect(app.googleRequests, 'app build không được gọi Google Fonts').toEqual([]);

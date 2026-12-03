@@ -21,8 +21,8 @@ afterEach(() => { vi.clearAllTimers(); vi.useRealTimers(); });
 describe('noteSearchText', () => {
   it('gộp lời thoại, tóm tắt, việc cần làm và viết thường', () => {
     const minh = noteSearchText(noteById('n-1on1-minh'));
-    expect(minh).toContain('hai tiếng mỗi ngày');
-    expect(minh).toContain('1:1 với minh');
+    expect(minh).toContain('two hours a day');
+    expect(minh).toContain('1:1 with ben');
     const withSummary = state.notes.find(n => n.enhanced && n.enhanced.actions.length && n.enhanced.decisions.length)!;
     const text = noteSearchText(withSummary);
     expect(text).toContain(withSummary.enhanced.actions[0].text.toLowerCase());
@@ -33,32 +33,32 @@ describe('noteSearchText', () => {
 
 describe('Ô tìm ở màn Ghi chú', () => {
   it('tìm được câu trong lời thoại', () => {
-    const box = notesHtml('Hai tiếng mỗi ngày');
-    expect(titles(box)).toContain('1:1 với Minh');
+    const box = notesHtml('Two hours a day');
+    expect(titles(box)).toContain('1:1 with Ben');
     expect(box.querySelector('.empty')).toBeNull();
   });
 
   it('từ khoá không có thì báo Không tìm thấy', () => {
     const box = notesHtml('xyz không tồn tại 123');
     expect(box.querySelector('.list')).toBeNull();
-    expect(box.querySelector('.empty h3')?.textContent).toBe('Không tìm thấy ghi chú nào');
+    expect(box.querySelector('.empty h3')?.textContent).toBe('No notes found');
   });
 });
 
 describe('Bảng lệnh ⌘K', () => {
   it('tìm được ghi chú theo lời thoại', () => {
-    const items = paletteItems('hai tiếng').filter(i => i.group === 'Ghi chú');
-    expect(items.map(i => i.title)).toContain('1:1 với Minh');
+    const items = paletteItems('two hours').filter(i => i.group === 'Notes');
+    expect(items.map(i => i.title)).toContain('1:1 with Ben');
   });
 
   it('giữ số kết quả tối đa', () => {
-    expect(paletteItems('').filter(i => i.group === 'Ghi chú').length).toBeLessThanOrEqual(4);
-    expect(paletteItems('a').filter(i => i.group === 'Ghi chú').length).toBeLessThanOrEqual(6);
+    expect(paletteItems('').filter(i => i.group === 'Notes').length).toBeLessThanOrEqual(4);
+    expect(paletteItems('a').filter(i => i.group === 'Notes').length).toBeLessThanOrEqual(6);
   });
 
   it('từ khoá không có thì không ra kết quả', () => {
     Object.assign(pal, { q: 'xyz không tồn tại 123', idx: 0, items: paletteItems('xyz không tồn tại 123') });
     expect(pal.items).toEqual([]);
-    expect(paletteListHtml()).toContain('Không tìm thấy kết quả');
+    expect(paletteListHtml()).toContain('No results for');
   });
 });

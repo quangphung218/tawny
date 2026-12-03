@@ -6,7 +6,7 @@ import { rec, replaceState, state, ui } from '../../src/core/state';
 import { fresh } from '../../src/data/store';
 import { NUM_CTX_MAX, NUM_CTX_MIN, numCtxFor } from '../../src/ai/llm';
 import { useFor } from '../../src/ai/providers';
-import { CHUNK_CHARS, runSummary, SUM_SCHEMA, transcriptChunks } from '../../src/ai/summary';
+import { CHUNK_CHARS, runSummary, sumSchema, transcriptChunks } from '../../src/ai/summary';
 
 /* Cuộc họp 60 phút: 900 đoạn lời thoại tiếng Việt, mốc 0–3600 giây, tổng trên 60.000 ký tự.
    Tóm tắt bằng Ollama phải chia phần, mỗi request giữ num_ctx trong {4096, 8192, 16384} và không chạm lỗi ctx. */
@@ -25,6 +25,8 @@ function note60() {
   n.enhanced = null; delete n.versions; delete n.vActive; delete n.chunkCache;
   return n;
 }
+// Lời thoại tiếng Việt: meetingLang = 'vi', prompt gửi model là bản tiếng Việt (src/ai/prompts.ts)
+const SUM_SCHEMA = sumSchema('vi');
 const isPart = (c: ChatCall) => String(c.body.messages[c.body.messages.length - 1].content).includes('Lời thoại phần ');
 const isFinal = (c: ChatCall) => String(c.body.messages[0].content).includes(SUM_SCHEMA);
 const CTX = new Set([4096, 8192, 16384]);

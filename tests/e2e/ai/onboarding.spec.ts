@@ -7,12 +7,12 @@ const card = (page: Page) => page.locator('#onboard-root .onboard-card');
 const finish = (page: Page) => page.locator('[data-action="ob-finish"]');
 
 async function toStep2(page: Page) {
-  await page.locator('#ob-name').fill('Tuấn Anh');
+  await page.locator('#ob-name').fill('Alex Morgan');
   await page.locator('[data-form="ob-name"] button[type="submit"]').click();
-  await expect(card(page).locator('.eyebrow')).toHaveText('Bước 2 / 2');
+  await expect(card(page).locator('.eyebrow')).toHaveText('Step 2 of 2');
 }
 async function expectStep1(page: Page) {
-  await expect(card(page).locator('.eyebrow')).toHaveText('Bước 1 / 2');
+  await expect(card(page).locator('.eyebrow')).toHaveText('Step 1 of 2');
   await expect(card(page).locator('.dots i')).toHaveCount(2);
   await expect(card(page).locator('.dots i.is-on')).toHaveCount(1);
   await expect(page.locator('#ob-name')).toBeFocused();
@@ -29,7 +29,7 @@ test('OB-01 sau Cài đặt › Dữ liệu › Đặt lại dữ liệu demo, t
   await page.goto('/#/settings');
   await page.locator('[data-action="reset-data"]').click();
   await modal(page).locator('[data-action="confirm-ok"]').click();
-  await expect(toastWith(page, 'Đã đặt lại dữ liệu demo.')).toBeVisible();
+  await expect(toastWith(page, 'Demo data reset.')).toBeVisible();
   await page.reload();
   await expectStep1(page);
 });
@@ -44,14 +44,14 @@ test('OB-04 chưa tích đồng ý: không vào app, lỗi đỏ, focus về ô 
   await expect(page.locator('#ob-agree-field')).toHaveClass(/has-error/);
   const err = page.locator('#ob-agree-err');
   await expect(err).toBeVisible();
-  await expect(err).toHaveText('Tích vào ô này để bắt đầu dùng Cú Nốt.');
+  await expect(err).toHaveText('Check this box to start using Tawny.');
   const color = await err.evaluate(el => getComputedStyle(el).color);
   const [r, g, b] = color.match(/\d+/g)!.map(Number);
   expect(r).toBeGreaterThan(g + 40);
   expect(r).toBeGreaterThan(b + 40);
   await expect(page.locator('#ob-agree')).toBeFocused();
-  await expect(page.locator('#ob-agree')).toHaveAccessibleDescription('Tích vào ô này để bắt đầu dùng Cú Nốt.');
-  await expect(card(page).locator('.eyebrow')).toHaveText('Bước 2 / 2');
+  await expect(page.locator('#ob-agree')).toHaveAccessibleDescription('Check this box to start using Tawny.');
+  await expect(card(page).locator('.eyebrow')).toHaveText('Step 2 of 2');
   await expect(page.locator('#app')).toBeHidden();
   expect((await settingsOf(page)).onboarded).toBe(false);
 });
@@ -67,13 +67,13 @@ test('OB-05 tích đồng ý rồi bắt đầu: nút hết mờ, vào Trang ch�
   await expect(page).toHaveURL(/#\/home$/);
   await expect(page.locator('#app')).toBeVisible();
   await expect(page.locator('#onboard-root')).toBeEmpty();
-  await expect(toastWith(page, 'Chào mừng Tuấn Anh! Lịch, mẫu ghi chú và ngôn ngữ đổi được trong Cài đặt.')).toBeVisible();
+  await expect(toastWith(page, 'Welcome, Alex Morgan. You can change calendars, note templates and language in Settings.')).toBeVisible();
   const s = await settingsOf(page);
   expect(s.onboarded).toBe(true);
   expect(s.policyAccepted.version).toBe(1);
 
   await page.goto('/#/settings');
-  await expect(page.locator('#privacy-policy summary')).toContainText('Bạn đã đồng ý ngày 2/10/2026');
+  await expect(page.locator('#privacy-policy summary')).toContainText('You agreed on 10/2/2026');
 });
 
 test('OB-08 đã qua onboarding, tải lại trang: vào thẳng Trang chủ, không hiện onboarding', async ({ page }) => {

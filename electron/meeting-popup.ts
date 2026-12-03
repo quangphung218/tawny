@@ -1,4 +1,5 @@
 import { BrowserWindow, screen, type WebContents } from 'electron';
+import { getMainLocale } from './i18n.js';
 
 /* Popup nổi kiểu Granola mời ghi âm khi phát hiện cuộc họp (app họp bật micro, lịch họp tới giờ).
    Cửa sổ panel trên macOS: nổi trên app toàn màn hình, hiện ở mọi Space, showInactive nên không giành focus của Zoom.
@@ -114,7 +115,11 @@ function ensureWindow() {
 /** Màn hình có con trỏ chuột: người họp trên màn phụ vẫn thấy popup */
 const activeWorkArea = (): Rect => screen.getDisplayNearestPoint(screen.getCursorScreenPoint()).workArea;
 
-function send() { if (win && !win.isDestroyed() && card) win.webContents.send('cu-not:popup-show', card); }
+// Thẻ kèm ngôn ngữ giao diện: trang popup không có state của app nên lấy ngôn ngữ từ đây
+function send() { if (win && !win.isDestroyed() && card) win.webContents.send('cu-not:popup-show', { ...card, locale: getMainLocale() }); }
+
+/** Đổi ngôn ngữ: popup đang có thẻ thì gửi lại thẻ để vẽ lại chữ (trang báo lại chiều cao, khung tự khớp) */
+export function refreshPopup() { if (card && loaded) send(); }
 
 /** Hiện thẻ ở góc phải trên màn hình đang dùng mà không lấy focus; đang hiện thì thay nội dung và đếm lại giờ tự ẩn */
 export function showPopup(raw: unknown) {

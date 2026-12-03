@@ -56,7 +56,7 @@ export async function runSidebarFolderScenario(page: Page, label: string) {
   let clippedOnce = false;
   for (const id of FOLDERS) {
     await page.evaluate(() => { location.hash = '#/home'; });
-    await expect(page.locator('#sidebar .nav-item[aria-current="page"]')).toHaveText(/Trang chủ/);
+    await expect(page.locator('#sidebar .nav-item[aria-current="page"]')).toHaveText(/Home/);
     await page.waitForTimeout(600); // chuyển động vào Trang chủ (stagger tới 460 ms) xong hẳn
     const { top, clipped } = await placeClipped(page, id); clippedOnce ||= clipped;
     await watchFrames(page);
@@ -84,7 +84,7 @@ export async function runSidebarFolderScenario(page: Page, label: string) {
 
   // 3. Bấm nhanh liên tiếp hai thư mục (cả hai hiện trọn), từ Trang chủ và từ Ghi chú: thư mục bấm sau được chọn
   await page.evaluate(() => { location.hash = '#/home'; });
-  await expect(page.locator('#sidebar .nav-item[aria-current="page"]')).toHaveText(/Trang chủ/);
+  await expect(page.locator('#sidebar .nav-item[aria-current="page"]')).toHaveText(/Home/);
   await page.evaluate(() => { const sb = document.querySelector('#sidebar')!; sb.scrollTop = sb.scrollHeight; });
   const top = await sidebarScrollTop(page);
   for (const [a, b] of [['tuyen-dung', 'san-pham'], ['khach-hang', 'san-pham'], ['san-pham', 'ca-nhan']]) {

@@ -36,7 +36,7 @@ for (const theme of ['light', 'dark'] as const) {
         })));
       });
 
-      expect(results.some(r => /Trên máy/.test(r.text)), 'có nhãn luồng dữ liệu trong thẻ đang chọn').toBe(true);
+      expect(results.some(r => /On device/.test(r.text)), 'có nhãn luồng dữ liệu trong thẻ đang chọn').toBe(true);
       for (const r of results) expect(r.contrast, `"${r.text}"`).toBeGreaterThanOrEqual(MIN_CONTRAST);
     });
   });

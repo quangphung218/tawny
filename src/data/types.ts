@@ -68,7 +68,12 @@ export interface DetectSettings { calendar: boolean; lead: number; apps: boolean
 export interface ShortcutSettings { enabled: boolean; accelerator: string }
 
 export interface Settings {
-  name: string; language: 'vi' | 'en' | 'auto' | string; theme: 'system' | 'light' | 'dark' | string;
+  name: string; language: 'vi' | 'en' | 'auto' | string;
+  /** Ngôn ngữ giao diện (src/i18n). Thiếu (dữ liệu cũ) là English */
+  uiLang?: 'en' | 'vi';
+  /** Ngôn ngữ của bộ dữ liệu mẫu tạo lúc cài (data/store fresh). Thiếu (dữ liệu cũ) là bộ tiếng Việt */
+  sampleLang?: 'en' | 'vi';
+  theme: 'system' | 'light' | 'dark' | string;
   defaultTemplate: string; autoEnhance: boolean; autoV2?: boolean; onboarded: boolean;
   calendars: Record<string, boolean>;
   mic?: string; systemAudio?: boolean; integrations?: Record<string, boolean>;

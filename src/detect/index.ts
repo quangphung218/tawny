@@ -7,6 +7,7 @@ import { morph } from '../core/morph';
 import { nowHM, nowMinutes, todayISO } from '../core/clock';
 import { rec, recOpening, state } from '../core/state';
 import { toast } from '../core/toast';
+import { t } from '../i18n';
 import { blankNote, minutesOf, noteById } from '../data/query';
 import { isSampleNote } from '../data/sample';
 import { save } from '../data/save';
@@ -28,14 +29,14 @@ export async function onDeviceChange() {
   const c = recCfg();
   if (c.micId !== 'default' && !mics.some(d => d.deviceId === c.micId)) {
     if (rec.active || pre.stream) return; // đang ghi: micLost() dừng và lưu; đang kiểm tra: người dùng tự chọn trong hộp
-    c.micId = 'default'; save(); refreshMicSelects(); toast('Micro đang dùng vừa được rút ra. Mình về micro mặc định của máy.', 'info', 4000); return;
+    c.micId = 'default'; save(); refreshMicSelects(); toast(t('detect.mic.unplugged'), 'info', 4000); return;
   }
   const added = mics.filter(d => !before.has(d.deviceId));
   if (!added.length || !detectCfg().micSwitch || pre.stream) return;
   const dev = added[added.length - 1]; const prev = c.micId;
   c.micId = dev.deviceId; save(); refreshMicSelects();
-  if (rec.active) { toast(`Đã nhận “${esc(dev.label)}”. Micro này dùng từ lần ghi sau.`, 'info', 4500); return; }
-  toast(`Đã chuyển sang micro mới: “${esc(dev.label)}”.`, 'info', 4000, () => { c.micId = prev; save(); refreshMicSelects(); toast(`Đã dùng lại “${esc(micLabel(prev))}”.`, 'info', 1800); });
+  if (rec.active) { toast(t('detect.mic.nextRecording', { label: esc(dev.label) }), 'info', 4500); return; }
+  toast(t('detect.mic.switched', { label: esc(dev.label) }), 'info', 4000, () => { c.micId = prev; save(); refreshMicSelects(); toast(t('detect.mic.restored', { label: esc(micLabel(prev)) }), 'info', 1800); });
 }
 if (navigator.mediaDevices && navigator.mediaDevices.addEventListener) navigator.mediaDevices.addEventListener('devicechange', onDeviceChange);
 // Lịch trên máy Mac (bản desktop): sự kiện thành ghi chú calendar:true, vẽ lại khi có thay đổi
@@ -43,9 +44,9 @@ startCalendarSync(() => { render(); });
 
 export function detectSim(app) {
   const d = detectCfg();
-  if (rec.active) { toast('Đang ghi rồi, mình không nhắc thêm.', 'info', 2500); return; }
-  if (!d.apps) { toast('Bật “App họp dùng micro” trong Cài đặt › Tự phát hiện trước đã.', 'error', 3500); return; }
-  if (d.muted.includes(app)) { toast(`${esc(app)} đang nằm trong danh sách không hỏi.`, 'error', 3000); return; }
+  if (rec.active) { toast(t('detect.sim.recording'), 'info', 2500); return; }
+  if (!d.apps) { toast(t('detect.sim.off'), 'error', 3500); return; }
+  if (d.muted.includes(app)) { toast(t('detect.sim.muted', { app: esc(app) }), 'error', 3000); return; }
   showDetect({ kind: 'app', app });
 }
 
@@ -81,8 +82,8 @@ function endStop(app: string, noteId: string) {
   det.endTimer = null;
   if (!rec.active || rec.noteId !== noteId) return;
   recStop();
-  toast(`Mình đã tự dừng ghi vì ${esc(app)} đã tắt micro.`, 'info', 4500);
-  announce(`Mình đã tự dừng ghi vì ${app} đã tắt micro.`);
+  toast(t('detect.endStop', { app: esc(app) }), 'info', 4500);
+  announce(t('detect.endStop', { app }));
 }
 function cancelEndStop() { clearTimeout(det.endTimer); det.endTimer = null; }
 
@@ -135,7 +136,7 @@ export function detectCheck() {
 function showDetect(card) {
   det.card = card; if (card.noteId) det.seen.add(card.noteId); renderDetect();
   const n = card.noteId ? noteById(card.noteId) : null;
-  announce(n ? `Sắp họp: ${n.title}, lúc ${n.start}. Có nút Ghi âm ở góc màn hình.` : `${card.app} đang dùng micro. Có nút Ghi âm ở góc màn hình.`);
+  announce(n ? t('detect.announce.cal', { title: n.title, time: n.start }) : t('detect.announce.app', { app: card.app }));
   showPopup();
 }
 
@@ -177,19 +178,19 @@ export function renderDetect() {
   if (!c) hidePopup();
   // Đang xử lý ghi chú khác: tạm ẩn thẻ, giữ thẻ để hiện lại sau
   if (!c || !state.settings.onboarded || proc.noteId) { morph(root, ''); document.body.classList.remove('has-detect'); return; }
-  const t = detectCardText(c); if (!t) { det.card = null; renderDetect(); return; }
+  const ct = detectCardText(c); if (!ct) { det.card = null; renderDetect(); return; }
   let title, sub, ic, extra = '';
-  if (t.kind === 'cal') {
-    title = 'Sắp họp: ' + esc(t.title); sub = `Bắt đầu lúc ${t.start}${t.left > 0 ? ` · còn ${t.left} phút` : ''}`; ic = 'calendar';
-    extra = `<button class="btn btn-sm" data-action="detect-open">${icon('edit', 'icon icon-sm')}Mở ghi chú<span class="sr-only"> ${esc(t.title)} để chuẩn bị</span></button>`;
+  if (ct.kind === 'cal') {
+    title = t('detect.card.calTitle', { title: esc(ct.title) }); sub = ct.left > 0 ? t('detect.card.calStartLeft', { time: ct.start, count: ct.left }) : t('detect.card.calStart', { time: ct.start }); ic = 'calendar';
+    extra = `<button class="btn btn-sm" data-action="detect-open">${icon('edit', 'icon icon-sm')}${t('detect.card.openNote')}<span class="sr-only"> ${t('detect.card.openNoteSr', { title: esc(ct.title) })}</span></button>`;
   } else {
-    title = `${esc(t.app)} đang dùng micro`; sub = 'Có vẻ bạn đang vào họp'; ic = 'mic';
-    extra = `<button class="btn btn-sm btn-ghost" data-action="detect-mute">Không hỏi với ${esc(t.short)}</button>`;
+    title = t('detect.card.appTitle', { app: esc(ct.app) }); sub = t('detect.card.appSub'); ic = 'mic';
+    extra = `<button class="btn btn-sm btn-ghost" data-action="detect-mute">${t('detect.card.mute', { app: esc(ct.short) })}</button>`;
   }
-  const actions = `<button class="btn btn-sm btn-ghost" data-action="detect-dismiss">Bỏ qua</button>${extra}<button class="btn btn-sm btn-primary" data-action="detect-rec">${icon('mic', 'icon icon-sm')}Ghi âm</button>`;
+  const actions = `<button class="btn btn-sm btn-ghost" data-action="detect-dismiss">${t('detect.card.dismiss')}</button>${extra}<button class="btn btn-sm btn-primary" data-action="detect-rec">${icon('mic', 'icon icon-sm')}${t('detect.card.record')}</button>`;
   morph(root, `<aside class="detect-card" role="region" aria-labelledby="detect-title">
-    <div class="od-row-top" style="--od-gap:12px"><span class="detect-icon" aria-hidden="true">${icon(ic)}</span><div class="od-field od-fill"><strong id="detect-title">${title}</strong><span class="small muted">${sub}</span></div>${c.kind === 'app' && !isDesktop() ? '<span class="badge badge-later od-fixed">Mô phỏng</span>' : ''}</div>
-    ${recCfg().consentAsk ? `<p class="small detect-consent">${icon('info', 'icon icon-sm')}<span>Nhớ báo mọi người trước khi ghi.</span></p>` : ''}
+    <div class="od-row-top" style="--od-gap:12px"><span class="detect-icon" aria-hidden="true">${icon(ic)}</span><div class="od-field od-fill"><strong id="detect-title">${title}</strong><span class="small muted">${sub}</span></div>${c.kind === 'app' && !isDesktop() ? `<span class="badge badge-later od-fixed">${t('detect.card.simulated')}</span>` : ''}</div>
+    ${recCfg().consentAsk ? `<p class="small detect-consent">${icon('info', 'icon icon-sm')}<span>${t('detect.card.consent')}</span></p>` : ''}
     <div class="detect-actions">${actions}</div>
   </aside>`);
   document.body.classList.add('has-detect'); document.documentElement.style.setProperty('--detect-h', (root.firstElementChild as HTMLElement).offsetHeight + 'px');
@@ -200,7 +201,7 @@ export function closeDetect() { const had = $('#detect-root').contains(document.
 export function muteDetect() {
   const app = det.card && det.card.app; if (!app) return;
   const d = detectCfg(); if (!d.muted.includes(app)) d.muted.push(app); save(); closeDetect();
-  toast(`Sẽ không hỏi khi ${esc(app)} dùng micro.`, 'info', 4000, () => { d.muted = d.muted.filter(x => x !== app); save(); if (route().name === 'settings') render(); });
+  toast(t('detect.muted', { app: esc(app) }), 'info', 4000, () => { d.muted = d.muted.filter(x => x !== app); save(); if (route().name === 'settings') render(); });
   if (route().name === 'settings') render();
 }
 /** Ghi chú để bắt đầu ghi ngay (thẻ app họp, popup, menubar): cuộc họp trong lịch đang diễn ra, không có thì tạo ghi chú mới tên label */
@@ -210,8 +211,8 @@ export function noteForQuickRec(label: string): string {
 }
 export function detectRec() {
   const c = det.card; if (!c) return;
-  if (recOpening()) { toast('Đang chuẩn bị ghi. Chờ một chút nhé.', 'info', 2500); return; }
+  if (recOpening()) { toast(t('detect.recOpening'), 'info', 2500); return; }
   closeDetect();
-  const id = c.kind === 'cal' && c.noteId ? c.noteId : noteForQuickRec(`Họp ${c.app} ${nowHM()}`);
+  const id = c.kind === 'cal' && c.noteId ? c.noteId : noteForQuickRec(t('detect.quickTitle', { app: c.app, time: nowHM() }));
   rec.fromCard = true; go('note/' + id + '?rec=1');
 }

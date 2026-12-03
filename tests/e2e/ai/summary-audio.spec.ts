@@ -16,12 +16,12 @@ test('TT-13 bấm ▶ mm:ss cạnh một ý: phát đúng đoạn, dòng lời t
   await expect(page.locator('#note-audio')).toHaveAttribute('src', /^blob:/, { timeout: 10_000 });
   expect((await noteOf(page, id)).audio.duration).toBeGreaterThanOrEqual(4);
 
-  const points = page.locator('.enh-section', { hasText: 'Điểm chính' }).locator('li');
+  const points = page.locator('.enh-section', { hasText: 'Key points' }).locator('li');
   await expect(points).toHaveCount(2);
   await expect(points.nth(1).locator('.t-seek')).toHaveCount(0);
   const seek = points.nth(0).locator('[data-action="seek-line"]');
   await expect(seek).toHaveText('00:02');
-  await expect(seek).toHaveAttribute('aria-label', 'Nghe lại ở 00:02');
+  await expect(seek).toHaveAttribute('aria-label', 'Play at 00:02');
   await seek.click();
 
   const line = page.locator('#transcript-list .t-line[data-t="2"]');

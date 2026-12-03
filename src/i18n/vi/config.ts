@@ -1,0 +1,17 @@
+import type { AreaShape } from '../types';
+
+/* Chữ tiếng Việt, vùng "config". Đủ key như ../en/config.ts (thiếu hay thừa key là lỗi TypeScript). */
+const vi: AreaShape<'config'> = {
+  'consent.default': 'Mình xin phép ghi âm cuộc họp này để ghi chú cho chính xác. File chỉ lưu trên máy mình. Ai không đồng ý cứ báo nhé.',
+  'stt.browserName': 'Trình duyệt',
+  'stt.browserDesc': 'Chrome, Edge. Chạy thật, miễn phí',
+  'stt.deepgramDesc': 'Tách người nói',
+  localDesc: 'Chạy thật trên máy, offline',
+  'llm.oaiLocalDesc': 'Hoặc llama.cpp, Jan. API tương thích OpenAI',
+  'shortcut.noMainKey': 'Cần thêm một phím chính (chữ, số hoặc F1–F24) ngoài các phím bổ trợ.',
+  'shortcut.invalidCombo': 'Tổ hợp này chưa dùng được. Hãy chọn một chữ, số hoặc phím F1–F24 kèm phím bổ trợ.',
+  'shortcut.dupModifier': 'Tổ hợp phím bị lặp phím bổ trợ.',
+  'shortcut.needMainModifier': 'Cần giữ Ctrl, Alt hoặc ⌘ cùng với phím chính (chỉ Shift thì dễ trùng khi gõ chữ).',
+  'shortcut.badKey': 'Phím này chưa dùng được làm phím tắt. Hãy chọn chữ, số hoặc F1–F24.',
+};
+export default vi;

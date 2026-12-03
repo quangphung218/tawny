@@ -6,7 +6,8 @@ import type { Note, TranscriptLine } from '../data/types';
 import { bridge, type DiarizeKind, type DiarizeResult } from '../platform/bridge';
 import { procEnd, procSet, procStart } from '../processing';
 import { render } from '../router';
-import { OTHER_NAME, OTHER_SPEAKER } from './channels';
+import { isOtherName, OTHER_SPEAKER } from './channels';
+import { t } from '../i18n';
 
 /* ---------- Tách nhiều người bên kia (tuỳ chọn Tách người nói, chỉ bản desktop) ----------
    Chạy sau whisper.cpp và sau phần Tôi / Người bên kia theo kênh (transcript/channels.ts), không song song với whisper.
@@ -15,11 +16,11 @@ import { OTHER_NAME, OTHER_SPEAKER } from './channels';
 
 export type DiarizeSegment = [start: number, end: number, speaker: number];
 
-const FAIL: Record<Exclude<DiarizeKind, 'cancel'>, string> = {
-  missing: 'Bản Cú Nốt này chưa có bộ tách người nói. Lời thoại vẫn chia Tôi và Người bên kia.',
-  timeout: 'Tách người nói chạy quá lâu nên đã dừng. Lời thoại vẫn chia Tôi và Người bên kia.',
-  error: 'Không tách được người nói. Lời thoại vẫn chia Tôi và Người bên kia.',
-};
+const FAIL = (): Record<Exclude<DiarizeKind, 'cancel'>, string> => ({
+  missing: t('transcript.diarize.missing'),
+  timeout: t('transcript.diarize.timeout'),
+  error: t('transcript.diarize.error'),
+});
 
 /** Bật Tách người nói, file ghi cả micro và máy, và app có bộ tách (whisper.ts lấy sẵn kênh máy lúc giải mã) */
 export function canDiarize(n: Note) {
@@ -56,26 +57,26 @@ export async function diarizeNote(noteId: string, load: (n: Note) => Promise<{ w
   if (!n || !api || !shouldDiarize(n)) return false;
   const id = ++lastId; const ctrl = new AbortController();
   ctrl.signal.addEventListener('abort', () => api.abort(id));
-  procStart(n, 'Đang tách người nói', 'Lấy âm thanh của máy…', ctrl);
+  procStart(n, t('transcript.diarize.stage'), t('transcript.diarize.loading'), ctrl);
   let res: DiarizeResult;
   try {
     const { wav, seconds } = await load(n);
     if (ctrl.signal.aborted) res = { ok: false, kind: 'cancel' };
-    else { procSet('Đang nghe giọng người bên kia…'); res = await api.run(id, wav, seconds); }
+    else { procSet(t('transcript.diarize.listening')); res = await api.run(id, wav, seconds); }
   } catch (e) { res = { ok: false, kind: 'error' }; }
   // Bấm Huỷ trên thanh xử lý thì procEnd đã chạy
   if (!ctrl.signal.aborted) procEnd();
-  if (ctrl.signal.aborted || ('kind' in res && res.kind === 'cancel')) { toast('Đã huỷ tách người nói.', 'info', 2500); return false; }
-  if ('kind' in res) { toast(FAIL[res.kind], 'error', 5000); return false; }
+  if (ctrl.signal.aborted || ('kind' in res && res.kind === 'cancel')) { toast(t('transcript.diarize.cancelled'), 'info', 2500); return false; }
+  if ('kind' in res) { toast(FAIL()[res.kind], 'error', 5000); return false; }
   const cur = noteById(noteId); if (!cur) return false;
   const lines = assignSpeakers(cur.transcript, res.segments, cur.audio?.duration || 0);
   const others = [...new Set(lines.map(l => l[0]).filter(w => /^spk\d+$/.test(w)))];
-  if (others.length < 2) { toast('Chỉ nghe thấy một người bên kia.', 'info', 3000); return false; }
+  if (others.length < 2) { toast(t('transcript.diarize.onlyOne'), 'info', 3000); return false; }
   cur.transcript = lines;
   // Tên mặc định Người bên kia 1, 2…; tên người dùng đã đặt thì giữ
   cur.speakers = cur.speakers || {};
-  for (const w of others) if (!cur.speakers[w] || (w === OTHER_SPEAKER && cur.speakers[w] === OTHER_NAME)) cur.speakers[w] = `${OTHER_NAME} ${Number(w.slice(3)) - 1}`;
+  for (const w of others) if (!cur.speakers[w] || (w === OTHER_SPEAKER && isOtherName(cur.speakers[w]))) cur.speakers[w] = t('transcript.otherSideN', { n: Number(w.slice(3)) - 1 });
   save(); render();
-  toast(`Đã tách ${others.length} người bên kia.`, 'success', 3500);
+  toast(t('transcript.diarize.done', { count: others.length }), 'success', 3500);
   return true;
 }

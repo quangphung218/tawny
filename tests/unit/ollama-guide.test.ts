@@ -22,8 +22,8 @@ describe('llmErrorHtml: không gọi được Ollama', () => {
     expect(h).toContain('<ol class="w-help">');
     expect(h).toContain('href="https://ollama.com/download" target="_blank" rel="noopener"');
     expect(h).toContain('ollama.com/download');
-    expect(h).toContain('<code class="w-cmd">ollama pull &lt;tên model&gt;</code>');
-    expect(text(h)).toContain('Mở app Ollama rồi bấm Thử lại');
+    expect(h).toContain('<code class="w-cmd">ollama pull &lt;model name&gt;</code>');
+    expect(text(h)).toContain('Open the Ollama app, then click Try again');
     // Bản web vẫn giữ cách chạy Ollama cho trình duyệt gọi được
     expect(h).toContain('OLLAMA_ORIGINS');
   });
@@ -36,8 +36,8 @@ describe('llmErrorHtml: không gọi được Ollama', () => {
     resetSecretsForTest();
     const h = llmErrorHtml({});
     expect(h).not.toContain('OLLAMA_ORIGINS');
-    expect(text(h).match(/Mở app Ollama/g)).toHaveLength(1);
-    expect(h).toContain('ollama pull &lt;tên model&gt;');
+    expect(text(h).match(/Open the Ollama app/g)).toHaveLength(1);
+    expect(h).toContain('ollama pull &lt;model name&gt;');
   });
   it('nhà cung cấp khác không có các bước Ollama', () => {
     aiCfg().llm.provider = 'oai-local';
@@ -60,7 +60,7 @@ describe('Model AI: Kết nối Ollama không gọi được server', () => {
     const r = await testProvider('llm', ollama, prof);
     f.mockRestore();
     expect(r.ok).toBe(false);
-    expect(r.error).toContain('Không gọi được http://localhost:11434.');
+    expect(r.error).toContain('Couldn\'t reach http://localhost:11434.');
     expect(r.error).toContain('ollama.com/download');
     expect(r.error).toContain('ollama pull llama3.2:3b');
     expect(r.error).not.toContain('OLLAMA_ORIGINS');
@@ -69,7 +69,7 @@ describe('Model AI: Kết nối Ollama không gọi được server', () => {
     const f = down();
     const r = await testProvider('llm', ollama, prof);
     f.mockRestore();
-    expect(r.error).toBe('Không gọi được http://localhost:11434. ' + corsHelp('ollama'));
+    expect(r.error).toBe('Couldn\'t reach http://localhost:11434. ' + corsHelp('ollama'));
     expect(r.error).toContain('OLLAMA_ORIGINS');
   });
   it('khối lỗi trên màn Model AI hiện được danh sách các bước', () => {
@@ -82,16 +82,16 @@ describe('Model AI: Kết nối Ollama không gọi được server', () => {
 });
 
 describe('thẻ Bắt đầu, bước 2: chưa kết nối model tóm tắt', () => {
-  const HINT = 'Chưa kết nối được model tóm tắt.';
+  const HINT = 'Can’t reach the summary model yet.';
   beforeEach(() => { state.settings.firstRun = { dismissed: false, done: {} }; });
 
   it('bước 1 xong, Ollama kết nối lỗi: có link Mở Model AI, gọi đúng tên nút Kết nối', () => {
     state.settings.firstRun.done.record = true;
     aiCfg().pstatus.ollama = { ok: false };
     const h = firstRunCard();
-    expect(h).toContain('Mở Model AI');
-    expect(h).toContain(`<p class="step-hint">${HINT} <a href="#/ai">Mở Model AI</a>, làm theo hướng dẫn cài Ollama rồi bấm Kết nối.</p>`);
-    expect(h).not.toContain('Thử kết nối');
+    expect(h).toContain('Open AI models');
+    expect(h).toContain(`<p class="step-hint">${HINT} <a href="#/ai">Open AI models</a>, follow the steps to install Ollama, then click Connect.</p>`);
+    expect(h).not.toMatch(/Thử kết nối|Test connection|Try connecting/);
   });
   it('tóm tắt lỗi mạng (chưa bấm Kết nối): ghi pstatus lỗi, thẻ Bắt đầu có gợi ý', async () => {
     state.settings.firstRun.done.record = true;
@@ -99,11 +99,11 @@ describe('thẻ Bắt đầu, bước 2: chưa kết nối model tóm tắt', ()
     const f = vi.spyOn(globalThis, 'fetch').mockImplementation(async () => netError());
     await enhanceReal(n, null);
     f.mockRestore();
-    expect(aiCfg().pstatus.ollama).toMatchObject({ ok: false, error: 'Tóm tắt lỗi: không gọi được http://localhost:11434.' });
+    expect(aiCfg().pstatus.ollama).toMatchObject({ ok: false, error: 'Summary failed: couldn\'t reach http://localhost:11434.' });
     expect(load().settings.ai.pstatus.ollama.ok).toBe(false);
     const h = firstRunCard();
     expect(h).toContain(HINT);
-    expect(h).toContain('bấm Kết nối.');
+    expect(h).toContain('click Connect.');
   });
   it('tóm tắt thành công: pstatus ok, giữ danh sách models đã có', async () => {
     state.settings.firstRun.done.record = true;

@@ -113,7 +113,7 @@ export function startJob(job: DiarizeJob, { spawn = nativeSpawn, rssOf = psRss, 
     child.on('error', e => end({ ok: false, kind: e.code === 'ENOENT' || e.code === 'EACCES' ? 'missing' : 'error', message: e.message }));
     child.on('close', (code, signal) => {
       const u = splitRusage(stderr);
-      if (code !== 0) { end({ ok: false, kind: 'error', message: `thoát ${signal || `mã ${code}`}${tail(u.stderr) ? `: ${tail(u.stderr)}` : ''}` }); return; }
+      if (code !== 0) { end({ ok: false, kind: 'error', message: `exited ${signal || `with code ${code}`}${tail(u.stderr) ? `: ${tail(u.stderr)}` : ''}` }); return; }
       end({ ok: true, segments: parseSegments(stdout), rss, maxRss: Math.max(maxRss, u.maxRss), seconds: parseDuration(u.stderr) });
     });
   });

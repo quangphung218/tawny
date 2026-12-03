@@ -23,19 +23,19 @@ async function openPage(browser: Browser, viewport = { width: 1280, height: 800 
   return { ctx, page, errors };
 }
 
-/** Qua onboarding như người mới: để trống tên, tích đồng ý, bấm "Đồng ý và bắt đầu". */
+/** Qua onboarding như người mới: để trống tên, tích đồng ý, bấm "Agree and start". */
 async function onboard(page: Page) {
   await page.goto('/#/home');
   await expect(page.locator('#ob-name')).toBeVisible();
-  await page.getByRole('button', { name: 'Tiếp tục' }).click();
+  await page.getByRole('button', { name: 'Continue' }).click();
   // Ô tích thật bị ẩn sau .box, bấm vào nhãn như tests/e2e/recording/helpers.ts
   await page.locator('#ob-agree-field label.check').click();
   await expect(page.locator('#ob-agree')).toBeChecked();
-  await page.getByRole('button', { name: 'Đồng ý và bắt đầu' }).click();
+  await page.getByRole('button', { name: 'Agree and start' }).click();
   await expect(page.locator('.hero')).toBeVisible();
 }
 
-const banner = (page: Page) => page.getByRole('region', { name: 'Dữ liệu mẫu' });
+const banner = (page: Page) => page.getByRole('region', { name: 'Sample data' });
 const startCard = (page: Page) => page.locator('section.start-card');
 
 async function expectNoHorizontalScroll(page: Page) {
@@ -50,25 +50,25 @@ test('qua onboarding thì thấy dải dữ liệu mẫu và thẻ Bắt đầu 
     await onboard(page);
     const bar = banner(page);
     await expect(bar).toBeVisible();
-    await expect(bar).toContainText('Đang xem dữ liệu mẫu');
-    await expect(bar).toContainText(/\d+ ghi chú mẫu giúp bạn xem thử Cú Nốt\. Ghi chú bạn tự tạo sẽ không bị xoá\./);
-    await expect(bar.getByRole('button', { name: 'Xoá dữ liệu mẫu' })).toBeVisible();
+    await expect(bar).toContainText('Viewing sample data');
+    await expect(bar).toContainText(/\d+ sample notes show you around Tawny\. Notes you create won’t be deleted\./);
+    await expect(bar.getByRole('button', { name: 'Delete sample data' })).toBeVisible();
 
     const card = startCard(page);
     await expect(card).toBeVisible();
-    await expect(card.getByRole('heading', { level: 2, name: 'Bắt đầu với Cú Nốt' })).toBeVisible();
-    await expect(card).toContainText('Làm thử một lần để thấy Cú Nốt biến một cuộc họp thành ghi chú và việc cần làm.');
-    await expect(card).toContainText('Đã xong 0/3 bước');
-    await expect(card.getByRole('button', { name: 'Ẩn hướng dẫn' })).toBeVisible();
+    await expect(card.getByRole('heading', { level: 2, name: 'Get started with Tawny' })).toBeVisible();
+    await expect(card).toContainText('Try it once to see Tawny turn a meeting into notes and tasks.');
+    await expect(card).toContainText('0 of 3 steps done');
+    await expect(card.getByRole('button', { name: 'Hide guide' })).toBeVisible();
     const steps = card.locator('ol.start-steps > li');
     await expect(steps).toHaveCount(3);
-    await expect(steps.nth(0)).toContainText('Ghi âm thử một cuộc họp');
-    await expect(steps.nth(0)).toContainText('Tiếp theo');
-    await expect(steps.nth(0).getByRole('button', { name: 'Ghi âm thử' })).toBeVisible();
-    await expect(steps.nth(1)).toContainText('Tóm tắt ghi chú vừa ghi');
-    await expect(steps.nth(1)).toContainText('Cần xong bước 1 trước.');
-    await expect(steps.nth(2)).toContainText('Xem việc cần làm');
-    await expect(steps.nth(2).getByRole('link', { name: 'Mở Việc cần làm' })).toBeVisible();
+    await expect(steps.nth(0)).toContainText('Record a test meeting');
+    await expect(steps.nth(0)).toContainText('Next');
+    await expect(steps.nth(0).getByRole('button', { name: 'Try recording' })).toBeVisible();
+    await expect(steps.nth(1)).toContainText('Summarize the note you recorded');
+    await expect(steps.nth(1)).toContainText('Finish step 1 first.');
+    await expect(steps.nth(2)).toContainText('Review tasks');
+    await expect(steps.nth(2).getByRole('link', { name: 'Open Tasks' })).toBeVisible();
 
     // Dải nằm trên hero, thẻ nằm dưới hero
     const [barBox, heroBox, cardBox] = await Promise.all([bar.boundingBox(), page.locator('.hero').boundingBox(), card.boundingBox()]);
@@ -82,10 +82,10 @@ test('Ẩn hướng dẫn: thẻ biến mất, focus về Ghi âm ngay, tải l�
   const { ctx, page, errors } = await openPage(browser);
   try {
     await onboard(page);
-    await startCard(page).getByRole('button', { name: 'Ẩn hướng dẫn' }).click();
+    await startCard(page).getByRole('button', { name: 'Hide guide' }).click();
     await expect(startCard(page)).toHaveCount(0);
     await expect(page.locator('.hero [data-action="new-rec"]')).toBeFocused();
-    await expect(page.locator('#toast-root')).toContainText('Đã ẩn hướng dẫn Bắt đầu.');
+    await expect(page.locator('#toast-root')).toContainText('Getting started guide hidden.');
 
     await page.reload();
     await expect(page.locator('.hero')).toBeVisible();
@@ -100,39 +100,39 @@ test('Xoá dữ liệu mẫu: các màn hiện trạng thái rỗng, Hoàn tác 
   const { ctx, page, errors } = await openPage(browser);
   try {
     await onboard(page);
-    const count = Number((await banner(page).textContent())!.match(/(\d+) ghi chú mẫu/)![1]);
+    const count = Number((await banner(page).textContent())!.match(/(\d+) sample notes/)![1]);
     expect(count).toBeGreaterThan(0);
 
-    await banner(page).getByRole('button', { name: 'Xoá dữ liệu mẫu' }).click();
-    const dialog = page.getByRole('dialog', { name: 'Xoá dữ liệu mẫu?' });
+    await banner(page).getByRole('button', { name: 'Delete sample data' }).click();
+    const dialog = page.getByRole('dialog', { name: 'Delete sample data?' });
     await expect(dialog).toBeVisible();
-    await expect(dialog).toContainText(`Cú Nốt sẽ xoá ${count} ghi chú mẫu, kèm bản tóm tắt và việc cần làm của chúng.`);
-    await expect(dialog.getByRole('button', { name: 'Huỷ' })).toBeFocused();
+    await expect(dialog).toContainText(`Tawny will delete ${count} sample notes, along with their summaries and tasks.`);
+    await expect(dialog.getByRole('button', { name: 'Cancel' })).toBeFocused();
     await dialog.locator('[data-action="confirm-ok"]').click();
     await expect(dialog).toBeHidden();
 
     // Trang chủ
     await expect(banner(page)).toHaveCount(0);
     await expect(page.locator('.hero [data-action="new-rec"]')).toBeFocused();
-    const toastEl = page.locator('#toast-root .toast', { hasText: `Đã xoá ${count} ghi chú mẫu.` });
+    const toastEl = page.locator('#toast-root .toast', { hasText: `Deleted ${count} sample notes.` });
     await expect(toastEl).toBeVisible();
-    await expect(page.locator('.empty', { hasText: 'Chưa có ghi chú nào' })).toBeVisible();
-    await expect(page.getByText('Chưa có việc nào', { exact: true })).toBeVisible();
+    await expect(page.locator('.empty', { hasText: 'No notes yet' })).toBeVisible();
+    await expect(page.getByText('No tasks yet', { exact: true })).toBeVisible();
 
     // Ghi chú
     await page.evaluate(() => { location.hash = '#/notes'; });
-    await expect(page.locator('.empty', { hasText: 'Chưa có ghi chú nào' })).toBeVisible();
-    await expect(page.locator('.empty')).toContainText('Mỗi cuộc họp bạn ghi âm hoặc gõ ghi chú sẽ được lưu ở đây, nhóm theo ngày.');
+    await expect(page.locator('.empty', { hasText: 'No notes yet' })).toBeVisible();
+    await expect(page.locator('.empty')).toContainText('Every meeting you record or take notes in is saved here, grouped by date.');
 
     // Việc cần làm
     await page.evaluate(() => { location.hash = '#/tasks'; });
-    await expect(page.locator('.empty', { hasText: 'Chưa có việc cần làm' })).toBeVisible();
+    await expect(page.locator('.empty', { hasText: 'No action items yet' })).toBeVisible();
 
     // Hoàn tác (toast vẫn còn trong 4 giây vì đồng hồ trang bị cố định)
-    await toastEl.getByRole('button', { name: 'Hoàn tác' }).click();
+    await toastEl.getByRole('button', { name: 'Undo' }).click();
     await expect(page.locator('.empty')).toHaveCount(0);
     await page.evaluate(() => { location.hash = '#/home'; });
-    await expect(banner(page)).toContainText(`${count} ghi chú mẫu`);
+    await expect(banner(page)).toContainText(`${count} sample notes`);
     const stored = await page.evaluate(k => JSON.parse(localStorage.getItem(k) as string).notes.length, STORE_KEY);
     expect(stored).toBe(count);
     expect(errors).toEqual([]);
@@ -144,28 +144,28 @@ test('nhãn Mẫu hiện ở thẻ họp, Ghi chú và Việc cần làm; xoá d
   try {
     await onboard(page);
     const sample = page.locator('.badge-sample');
-    await expect(page.locator('.meeting-card .badge-sample').first()).toHaveText('Mẫu');
+    await expect(page.locator('.meeting-card .badge-sample').first()).toHaveText('Sample');
 
     await page.evaluate(() => { location.hash = '#/notes'; });
     await expect(page.locator('.note-row .badge-sample').first()).toBeVisible();
     // Mỗi hàng ghi chú mẫu đều có nhãn chữ "Mẫu"
     const rows = await page.locator('.note-row').count();
     await expect(page.locator('.note-row .badge-sample')).toHaveCount(rows);
-    await expect(page.locator('.note-row').first()).toContainText('Mẫu');
+    await expect(page.locator('.note-row').first()).toContainText('Sample');
 
     await page.evaluate(() => { location.hash = '#/tasks'; });
-    await expect(page.locator('.task-group-title .badge-sample').first()).toHaveText('Mẫu');
+    await expect(page.locator('.task-group-title .badge-sample').first()).toHaveText('Sample');
 
     await page.evaluate(() => { location.hash = '#/home'; });
-    await banner(page).getByRole('button', { name: 'Xoá dữ liệu mẫu' }).click();
-    await page.getByRole('dialog', { name: 'Xoá dữ liệu mẫu?' }).locator('[data-action="confirm-ok"]').click();
+    await banner(page).getByRole('button', { name: 'Delete sample data' }).click();
+    await page.getByRole('dialog', { name: 'Delete sample data?' }).locator('[data-action="confirm-ok"]').click();
     await expect(banner(page)).toHaveCount(0);
     await expect(sample).toHaveCount(0);
     // Gần đây rỗng theo thiết kế: không mascot, nút nhỏ Ghi chú mới
     const recent = page.locator('.home-grid .empty.empty-sm');
-    await expect(recent).toContainText('Chưa có ghi chú nào');
+    await expect(recent).toContainText('No notes yet');
     await expect(recent.locator('.mascot')).toHaveCount(0);
-    await expect(recent.getByRole('link', { name: 'Ghi chú mới' })).toHaveAttribute('href', '#/new');
+    await expect(recent.getByRole('link', { name: 'New note' })).toHaveAttribute('href', '#/new');
 
     // Ghi chú tự tạo sau khi xoá mẫu không có nhãn
     await page.evaluate(() => { location.hash = '#/new'; });
@@ -208,23 +208,23 @@ test('mở Việc cần làm thì bước 3 được đánh dấu xong', async (
   const { ctx, page, errors } = await openPage(browser);
   try {
     await onboard(page);
-    await startCard(page).getByRole('link', { name: 'Mở Việc cần làm' }).click();
+    await startCard(page).getByRole('link', { name: 'Open Tasks' }).click();
     await expect(page).toHaveURL(/#\/tasks$/);
-    await expect(page.locator('#sr-live')).toContainText('Xong bước 3 trên 3 của hướng dẫn Bắt đầu: Xem việc cần làm.');
+    await expect(page.locator('#sr-live')).toContainText('Getting started step 3 of 3 done: Review tasks.');
 
     await page.evaluate(() => { location.hash = '#/home'; });
     const card = startCard(page);
-    await expect(card).toContainText('Đã xong 1/3 bước');
-    await expect(card).toContainText('Làm tốt lắm! Còn 2 bước nữa.');
+    await expect(card).toContainText('1 of 3 steps done');
+    await expect(card).toContainText('Nice work. 2 steps to go.');
     const step3 = card.locator('ol.start-steps > li').nth(2);
     await expect(step3).toHaveClass(/is-done/);
-    await expect(step3).toContainText('Xong');
-    await expect(step3).toContainText('Đã mở Việc cần làm.');
-    await expect(step3.getByRole('link', { name: 'Mở Việc cần làm' })).toHaveCount(0);
+    await expect(step3).toContainText('Done');
+    await expect(step3).toContainText('Opened Tasks.');
+    await expect(step3.getByRole('link', { name: 'Open Tasks' })).toHaveCount(0);
 
     // Đã xong thì giữ sau khi tải lại
     await page.reload();
-    await expect(startCard(page)).toContainText('Đã xong 1/3 bước');
+    await expect(startCard(page)).toContainText('1 of 3 steps done');
     expect(errors).toEqual([]);
   } finally { await ctx.close(); }
 });

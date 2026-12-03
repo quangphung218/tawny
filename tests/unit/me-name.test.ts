@@ -24,11 +24,11 @@ describe('tên người dùng cho "me"', () => {
     expect(a.getAttribute('style')).toContain(PEOPLE.me.color);
   });
 
-  it('tên "bạn" hoặc rỗng thì gọi là "Tôi"', () => {
-    for (const name of ['bạn', '', '   ']) {
+  it('tên "you"/"bạn" hoặc rỗng thì gọi là "Me" (giao diện tiếng Việt: "Tôi")', () => {
+    for (const name of ['you', 'bạn', '', '   ']) {
       state.settings.name = name;
-      expect(personName('me'), JSON.stringify(name)).toBe('Tôi');
-      expect(avatarText(avatar('me')).textContent).toBe('T');
+      expect(personName('me'), JSON.stringify(name)).toBe('Me');
+      expect(avatarText(avatar('me')).textContent).toBe('M');
     }
   });
 
@@ -38,15 +38,15 @@ describe('tên người dùng cho "me"', () => {
     expect(initials('đức  ánh')).toBe('ĐÁ');
   });
 
-  it('tên mẫu "Tuấn Anh" cho kết quả y như PEOPLE (dữ liệu so ảnh)', () => {
-    state.settings.name = 'Tuấn Anh';
+  it('tên mẫu "Alex Morgan" cho kết quả y như PEOPLE (dữ liệu so ảnh)', () => {
+    state.settings.name = 'Alex Morgan';
     expect(personName('me')).toBe(PEOPLE.me.name);
     expect(avatarText(avatar('me')).textContent).toBe(PEOPLE.me.short);
   });
 
   it('người khác và tên người nói đã đặt không đổi', () => {
     state.settings.name = 'Quang Phùng';
-    expect(personName('minh')).toBe('Văn Minh');
+    expect(personName('minh')).toBe('Ben Carter');
     expect(whoName({ speakers: { me: 'Sếp' } }, 'me')).toBe('Sếp');
   });
 
@@ -54,13 +54,13 @@ describe('tên người dùng cho "me"', () => {
     state.settings.name = 'Quang Phùng';
     const n = note();
     const { ctx } = meetingContext(n);
-    expect(ctx).toContain('Người dự: Quang Phùng');
+    expect(ctx).toContain('Attendees: Quang Phùng');
     expect(ctx).toContain('] Quang Phùng: ');
-    // Nội dung câu nói mẫu có nhắc "Tuấn Anh", nên chỉ soi chỗ ghi tên người dự và người nói
-    expect(ctx).not.toMatch(/Người dự: .*Tuấn Anh|\] Tuấn Anh: /);
+    // Nội dung câu nói mẫu có nhắc "Alex Morgan", nên chỉ soi chỗ ghi tên người dự và người nói
+    expect(ctx).not.toMatch(/Attendees: .*Alex Morgan|\] Alex Morgan: /);
     const md = noteToMarkdown(n);
-    expect(md).toContain('Quang Phùng, Văn Minh');
+    expect(md).toContain('Quang Phùng, Ben Carter');
     expect(md).toContain('**Quang Phùng:**');
-    expect(md).not.toContain('**Tuấn Anh:**');
+    expect(md).not.toContain('**Alex Morgan:**');
   });
 });

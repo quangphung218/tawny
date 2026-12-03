@@ -2,7 +2,7 @@ import { expect, test, type Locator, type Page } from '@playwright/test';
 import { fakeServers, pickFakeModel } from './ai/helpers';
 
 // Thẻ Sắp họp nổi ở góc dưới phải không được che ô chat, nút Gửi hay control khác của màn ghi chú.
-// 15:55: cuộc họp mẫu 16:00 (Gọi bán hàng – Công ty Bình Minh) chưa ghi nên thẻ hiện.
+// 15:55: cuộc họp mẫu 16:00 (Sales call – Dawnlight Co.) chưa ghi nên thẻ hiện.
 const STORE_KEY = 'hat-ghi-chu-proto-v1';
 const NOW = new Date('2026-10-02T15:55:00');
 
@@ -20,7 +20,7 @@ async function openNoteWithChat(page: Page) {
   await pickFakeModel(page);
   await page.goto('/#/note/n-1on1-minh');
   await page.reload();
-  await expect(page.locator('#detect-root #detect-title')).toHaveText('Sắp họp: Gọi bán hàng – Công ty Bình Minh');
+  await expect(page.locator('#detect-root #detect-title')).toHaveText('Meeting soon: Sales call – Dawnlight Co.');
   await page.locator('.toolbar [data-action="toggle-chat"]').click();
   await expect(page.locator('#chat-input')).toBeFocused();
 }

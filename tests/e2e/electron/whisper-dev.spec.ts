@@ -44,6 +44,10 @@ test('whisper:dev → electron:dev: file tiếng Việt tải lên thành lời 
   try {
     const { page } = run;
     expect(await page.evaluate(() => (window as any).cuNot.whisper?.endpoint)).toMatch(/^http:\/\/127\.0\.0\.1:\d+\/[0-9a-f]{32}$/);
+    // Cài mới theo giao diện English nên ngôn ngữ cuộc họp mặc định là en; file mẫu nói tiếng Việt nên chọn ngôn ngữ cuộc họp tiếng Việt
+    await page.evaluate(k => { const s = JSON.parse(localStorage.getItem(k) as string); s.settings.language = 'vi'; localStorage.setItem(k, JSON.stringify(s)); }, STORE_KEY);
+    await page.reload();
+    await expect(page.locator('#view h1').first()).toBeVisible();
 
     await page.evaluate(() => { location.hash = '#/recordings'; });
     const chooser = page.waitForEvent('filechooser');
@@ -75,7 +79,7 @@ test('file gần như im lặng (nhiễu rất nhỏ, 60 giây): whisper.cpp th�
     const chooser = page.waitForEvent('filechooser');
     await page.locator('[data-action="import-audio"]').first().click();
     await (await chooser).setFiles(wav);
-    await expect(page.getByText('whisper.cpp không nghe thấy lời nói nào trong file này.')).toBeVisible({ timeout: 180_000 });
+    await expect(page.getByText('whisper.cpp didn’t hear any speech in this file.')).toBeVisible({ timeout: 180_000 });
     const note = await importedNote(page, 'im-lang.wav');
     expect(note.tsource).not.toBe('whisper-local');
     expect(note.transcript).toEqual([]);

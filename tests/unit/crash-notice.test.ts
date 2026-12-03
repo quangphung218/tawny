@@ -32,9 +32,9 @@ describe('recoverAfterBoot', () => {
   it('crash khi đang ghi, đã lưu được mẩu: hộp Khôi phục mở và toast nói phần đã ghi được giữ lại', async () => {
     setNotice({ recording: true }); pending();
     await recoverAfterBoot(true);
-    expect(modalTitle()).toBe('Khôi phục bản ghi dang dở?');
+    expect(modalTitle()).toBe('Recover the unfinished recording?');
     expect(toasts()).toEqual([crashText(true, true)]);
-    expect(toasts()[0]).toContain('được giữ lại để khôi phục');
+    expect(toasts()[0]).toContain('what was recorded is kept so you can restore it');
   });
 
   it('crash khi đang ghi chưa tới 5 giây (chưa có mẩu nào): không hứa khôi phục, nói thẳng là chưa kịp lưu phần nào', async () => {
@@ -42,20 +42,20 @@ describe('recoverAfterBoot', () => {
     await recoverAfterBoot(true);
     expect(modalTitle()).toBeNull();
     expect(toasts()).toEqual([crashText(true, false)]);
-    expect(toasts()[0]).toContain('trước khi kịp lưu phần nào');
+    expect(toasts()[0]).toContain('stopped before any of it was saved');
     expect(document.querySelector('#toast-root .toast')!.className).toContain('toast-error');
   });
 
   it('crash khi không ghi: chỉ báo đã tải lại', async () => {
     setNotice({ recording: false });
     await recoverAfterBoot(true);
-    expect(toasts()).toEqual(['Cú Nốt vừa bị lỗi nên đã tự tải lại.']);
+    expect(toasts()).toEqual(['Tawny hit an error and reloaded.']);
   });
 
   it('lần mở bình thường (không crash, bản web): chỉ hỏi khôi phục như cũ, không báo gì thêm', async () => {
     pending();
     await recoverAfterBoot(true);
-    expect(modalTitle()).toBe('Khôi phục bản ghi dang dở?');
+    expect(modalTitle()).toBe('Recover the unfinished recording?');
     expect(toasts()).toEqual([]);
     closeModal(true);
     setNotice(null);
@@ -68,6 +68,6 @@ describe('recoverAfterBoot', () => {
     setNotice({ recording: false }); pending();
     await recoverAfterBoot(false);
     expect(modalTitle()).toBeNull();
-    expect(toasts()).toEqual(['Cú Nốt vừa bị lỗi nên đã tự tải lại.']);
+    expect(toasts()).toEqual(['Tawny hit an error and reloaded.']);
   });
 });

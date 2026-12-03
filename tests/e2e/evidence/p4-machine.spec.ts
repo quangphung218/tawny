@@ -6,7 +6,7 @@ import { INTERVIEW_ID, noteOf, passPrecheck } from '../recording/helpers';
 import { launchApp, ROOT, STORE_KEY } from '../electron/launch';
 
 /* Thử trên máy thật P4 (docs/p4-evidence/README.md): âm thanh của máy, whisper và Ollama thật, không có server giả hay micro giả.
-   Âm thanh của máy thử theo đúng thứ tự của app: cunot-helper (audio-tap qua window.cuNot.sysAudio) trước, rồi getDisplayMedia.
+   System audio thử theo đúng thứ tự của app: cunot-helper (audio-tap qua window.cuNot.sysAudio) trước, rồi getDisplayMedia.
    Mỗi bước giới hạn 60 giây; lỗi, hết giờ hay bị quyền macOS chặn thì ghi kết quả rồi đi tiếp, không thử lại.
    Kết quả ghi vào docs/p4-evidence/results.json, ảnh có khung đỏ như p3-before.spec.ts.
    Chỉ chạy khi gọi đích danh: P4_MACHINE=1 npx playwright test tests/e2e/evidence/p4-machine.spec.ts */
@@ -31,7 +31,7 @@ const B_STARTED = 'Đã bắt đầu ghi micro và âm thanh của máy';
 const B_FAILED = ['Không thu được âm thanh của máy', 'Không trộn được âm thanh của máy'];
 /** Chấm bước (b) chỉ qua toast: 'Đạt' khi có toast bắt đầu ghi kèm âm thanh của máy và không có toast thất bại.
     Toast gợi ý 'Cú Nốt thu thêm âm thanh của máy (Zoom, Meet…).' hiện trước khi thu nên không tính.
-    Ví dụ: ['Cú Nốt thu thêm âm thanh của máy (Zoom, Meet…).', 'Không thu được âm thanh của máy. Mình chỉ ghi từ micro.']
+    Ví dụ: ['Cú Nốt thu thêm âm thanh của máy (Zoom, Meet…).', 'Couldn’t capture system audio. Recording from the mic only.']
     → 'Không đạt' (có toast thất bại, không có toast bắt đầu ghi kèm âm thanh của máy). */
 function judgeB(toasts: string[]): { result: Verdict; reason: string } {
   const failed = toasts.filter(t => B_FAILED.some(f => t.includes(f)));
@@ -152,8 +152,8 @@ function helperPath() {
 }
 
 const STEPS: [string, string][] = [
-  ['a-helper', '(a) Âm thanh của máy qua cunot-helper: `audio-tap --probe`, đo RMS 5 giây khi phát `say`'],
-  ['a', '(a) Âm thanh của máy qua getDisplayMedia (đường dự phòng), đo RMS 5 giây khi phát `say`'],
+  ['a-helper', '(a) System audio qua cunot-helper: `audio-tap --probe`, đo RMS 5 giây khi phát `say`'],
+  ['a', '(a) System audio qua getDisplayMedia (đường dự phòng), đo RMS 5 giây khi phát `say`'],
   ['b', '(b) Ghi qua giao diện: Micro và âm thanh của máy, 15 giây, Dừng'],
   ['b-whisper', '(b) Lời thoại bằng whisper thật'],
   ['c', '(c) Tóm tắt bằng Ollama thật'],
@@ -162,9 +162,9 @@ const cell = (s: string) => s.replace(/\|/g, '\\|').replace(/\n/g, ' ');
 const NOTES_TITLE = '### Nhận xét (viết tay, spec giữ lại khi chạy lại)';
 /** Ảnh của spec: [file, nội dung, chữ cũ (trước f1), chữ mới] */
 const SHOTS: [string, string, string, string][] = [
-  ['d1-badge-am-thanh-cua-may.png', 'badge hàng "Âm thanh của máy" ở Cài đặt › Quyền của app', '"Hỏi mỗi lần ghi"', '"Thu khi chọn nguồn này"'],
-  ['d2-toast-bat-dau-ghi.png', 'thông báo khi bắt đầu ghi', '"Đã bắt đầu ghi micro và âm thanh tab."', '"Đã bắt đầu ghi micro và âm thanh của máy."'],
-  ['d3-loi-thoai-whisper.png', 'đoạn lời thoại đầu tiên từ whisper thật', '—', '—'],
+  ['d1-badge-am-thanh-cua-may.png', 'badge hàng "System audio" ở Cài đặt › Quyền của app', '"Asks each recording"', '"Records when this source is selected"'],
+  ['d2-toast-bat-dau-ghi.png', 'thông báo khi bắt đầu ghi', '"Recording started: mic and tab audio."', '"Recording started: mic and system audio."'],
+  ['d3-loi-thoai-whisper.png', 'transcript segments đầu tiên từ whisper thật', '—', '—'],
   ['d4-tom-tat-ollama.png', 'mục Tổng quan do Ollama thật tạo', '—', '—'],
 ];
 /** Khối nhận xét viết tay của README cũ (từ dòng '### Nhận xét' tới trước '## Ảnh'), tiêu đề đổi thành NOTES_TITLE; không có thì rỗng */
@@ -225,7 +225,7 @@ ${shots.join('\n')}
 P4_MACHINE=1 npx playwright test tests/e2e/evidence/p4-machine.spec.ts
 \`\`\`
 
-Cần loa bật tiếng (bước a, b phát \`say\`), quyền Micro và Ghi màn hình và âm thanh hệ thống cho app chạy test (bản đóng gói: \`CuNot.app\`; chạy từ mã nguồn: Electron và app Terminal) trong Cài đặt hệ thống › Quyền riêng tư và bảo mật. Bước (a) thử \`cunot-helper\` trước như app, rồi getDisplayMedia; helper lấy từ \`CU_NOT_HELPER\`, từ \`CuNot.app\`, hoặc từ \`resources/native\` (\`node scripts/build-native.mjs\`). Có \`release/mac-arm64/CuNot.app\` (\`npm run dist:mac\`) thì spec mở bản đóng gói, không thì chạy Electron từ mã nguồn như \`tests/e2e/electron/launch.ts\`. whisper thật lấy từ \`resources/whisper\` (\`bash scripts/fetch-whisper.sh\`) hoặc \`CU_NOT_WHISPER_BIN\`/\`CU_NOT_WHISPER_MODEL\`. Ollama thật ở \`${OLLAMA}\`, dùng model đầu tiên trong \`/api/tags\`. Các bước kiểm tay xem [docs/desktop.md](../desktop.md#kiểm-tra-âm-thanh-của-máy).
+Cần loa bật tiếng (bước a, b phát \`say\`), quyền Micro và Ghi màn hình và âm thanh hệ thống cho app chạy test (bản đóng gói: \`CuNot.app\`; chạy từ mã nguồn: Electron và app Terminal) trong Cài đặt hệ thống › Privacy và bảo mật. Bước (a) thử \`cunot-helper\` trước như app, rồi getDisplayMedia; helper lấy từ \`CU_NOT_HELPER\`, từ \`CuNot.app\`, hoặc từ \`resources/native\` (\`node scripts/build-native.mjs\`). Có \`release/mac-arm64/CuNot.app\` (\`npm run dist:mac\`) thì spec mở bản đóng gói, không thì chạy Electron từ mã nguồn như \`tests/e2e/electron/launch.ts\`. whisper thật lấy từ \`resources/whisper\` (\`bash scripts/fetch-whisper.sh\`) hoặc \`CU_NOT_WHISPER_BIN\`/\`CU_NOT_WHISPER_MODEL\`. Ollama thật ở \`${OLLAMA}\`, dùng model đầu tiên trong \`/api/tags\`. Các bước kiểm tay xem [docs/desktop.md](../desktop.md#kiểm-tra-âm-thanh-của-máy).
 `);
 }
 
@@ -307,7 +307,7 @@ test('(b) ghi qua giao diện: Micro và âm thanh của máy, 15 giây có say,
     await page.locator('#source-select-cb').click();
     await page.locator('.sel-pop[role="listbox"]').getByRole('option', { name: 'Micro và âm thanh của máy' }).click();
     await expect(page.locator('#source-select-cb .sel-val')).toHaveText('Micro và âm thanh của máy');
-    // (d) badge hàng Âm thanh của máy ở Quyền của app, nằm trong khối Nâng cao đang đóng
+    // (d) badge hàng System audio ở Quyền của app, nằm trong khối Nâng cao đang đóng
     if ((await page.locator('#s-advanced').getAttribute('open')) === null) await page.locator('#s-advanced > summary').click();
     await shoot(r, [page.locator('#cap-tab')], 'd1-badge-am-thanh-cua-may.png');
     r.measure = `badge: "${(await page.locator('#cap-tab').innerText()).trim()}"`;
@@ -316,7 +316,7 @@ test('(b) ghi qua giao diện: Micro và âm thanh của máy, 15 giây có say,
     await page.locator('[data-action="new-rec"]').first().click();
     await expect(page).toHaveURL(/#\/note\/n-/);
     noteId = await page.evaluate(() => location.hash.replace(/^#\/note\//, '').split('?')[0]);
-    // Lần đầu: hộp giải thích quyền micro (khi macOS chưa cấp) rồi hộp Kiểm tra trước khi ghi
+    // Lần đầu: hộp giải thích quyền micro (khi macOS chưa cấp) rồi hộp Check before recording
     const stopBtn = page.locator('[data-action="rec-stop"]').first();
     const title = page.locator('#modal-root #modal-title');
     await expect(stopBtn.or(title)).toBeVisible({ timeout: 30_000 });
@@ -324,7 +324,7 @@ test('(b) ghi qua giao diện: Micro và âm thanh của máy, 15 giây có say,
     if (await title.isVisible() && (await title.innerText()) === 'Cho phép Cú Nốt dùng micro') await page.locator('[data-action="perm-continue"]').click();
     await expect(stopBtn.or(title)).toBeVisible({ timeout: 30_000 });
     alive(signal);
-    if (await title.isVisible() && (await title.innerText()) === 'Kiểm tra trước khi ghi') await passPrecheck(page);
+    if (await title.isVisible() && (await title.innerText()) === 'Check before recording') await passPrecheck(page);
     else if (await title.isVisible()) throw new Error(`Hộp "${await title.innerText()}" thay vì bắt đầu ghi`);
     await expect(stopBtn).toBeVisible({ timeout: 15_000 });
     await expect(page.locator('.countdown')).toHaveCount(0);
@@ -375,7 +375,7 @@ test('(b) ghi qua giao diện: Micro và âm thanh của máy, 15 giây có say,
   });
 });
 
-test('(c) Ollama thật: bấm Tóm tắt cuộc họp', async () => {
+test('(c) Ollama thật: bấm Summarize meeting', async () => {
   test.setTimeout(STEP_MS + 30_000);
   await step('c', async r => {
     const tags = await fetch(`${OLLAMA}/api/tags`).then(async res => ({ status: res.status, models: res.ok ? ((await res.json()).models || []).map((m: any) => m.name as string) : [] }), () => ({ status: 0, models: [] as string[] }));
@@ -395,7 +395,7 @@ test('(c) Ollama thật: bấm Tóm tắt cuộc họp', async () => {
     await go('#/note/' + target);
     const before = JSON.stringify((await noteOf(page, target)).enhanced);
     await page.locator('[data-action="enhance"]').first().click();
-    const err = page.locator('#modal-root #modal-title', { hasText: 'Chưa tóm tắt được' });
+    const err = page.locator('#modal-root #modal-title', { hasText: 'Couldn\'t summarize' });
     // Ghi chú đã có bản tóm tắt thì có thể hỏi xác nhận trước khi tạo bản mới
     await page.waitForTimeout(500);
     if (!(await err.count()) && await page.locator('#modal-root .modal .btn-primary').count()) await page.locator('#modal-root .modal .btn-primary').first().click();

@@ -43,7 +43,7 @@ describe('serverArgs, newRequestPath', () => {
   it('log che đường dẫn bí mật', () => {
     const p = newRequestPath();
     const line = logArgs(serverArgs('/m.bin', 1, p)).join(' ');
-    expect(line).toContain('--request-path /<ẩn>');
+    expect(line).toContain('--request-path /<hidden>');
     expect(line).not.toContain(p);
   });
 });
@@ -93,7 +93,7 @@ describe.runIf(process.platform !== 'win32')('startWhisper với whisper-server 
 
   it('whisper-server.log không có đường dẫn bí mật', () => {
     const log = readFileSync(whisperLogFile(), 'utf8');
-    expect(log).toContain('--request-path /<ẩn>');
+    expect(log).toContain('--request-path /<hidden>');
     expect(log).not.toContain(new URL(endpoint).pathname);
   });
 });

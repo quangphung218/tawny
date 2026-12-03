@@ -112,9 +112,12 @@ test('Model AI: chọn nhà cung cấp khác, thẻ vừa bấm giữ node và f
   const y = await scrollNow(page);
   expect(y).toBeGreaterThan(0);
 
-  await page.locator(pick).click();
+  // Bấm ở đáy thẻ: thanh đầu màn (sticky) có thể che tâm thẻ, khi đó Playwright tự cuộn lại trước khi bấm và vị trí cuộn
+  // đổi vì lý do khác với việc vẽ lại (che hay không tuỳ độ dài chữ của thanh đầu).
+  const box = (await page.locator(pick).boundingBox())!;
+  await page.locator(pick).click({ position: { x: box.width / 2, y: box.height - 12 } });
   await expect(page.locator(pick)).toHaveAttribute('aria-checked', 'true');
-  await expect(page.locator('#view')).toContainText('Chưa áp dụng');
+  await expect(page.locator('#view')).toContainText('Not applied');
 
   expect(await sameNode(page, 'card', pick)).toBe(true);
   expect(await sameNode(page, 'other', '[data-action="ai-provider"][data-slot="llm"][data-value="ollama"]')).toBe(true);
@@ -140,7 +143,7 @@ test('Cài đặt: bật/tắt Chỉ trên máy, công tắc giữ focus, mục 
   await page.locator('label.switch', { has: page.locator(toggle) }).click();
   await expect(page.locator(toggle)).toBeChecked({ checked: !was });
   // Câu trong chính sách đổi theo cài đặt: màn đã được vẽ lại
-  await expect(page.locator('#privacy-policy')).toContainText(was ? 'Chỉ trên máy đang tắt' : 'Đang khoá vì Chỉ trên máy đang bật');
+  await expect(page.locator('#privacy-policy')).toContainText(was ? 'Local only is off' : 'Locked because Local only is on');
 
   for (const [n, s] of [['toggle', toggle], ['account', '#s-account'], ['storage', '[data-storage]'], ['advanced', '#s-advanced']]) {
     expect(await sameNode(page, n, s), n).toBe(true);

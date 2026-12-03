@@ -1,6 +1,7 @@
 import { bridge, type CuNotBridge, type SysAudioKind, type SysAudioPort, type SysAudioResult } from '../platform/bridge';
 import workletUrl from './sysaudio-worklet.ts?worker&url';
 import { SYSAUDIO_WORKLET, type SysAudioWorkletOptions } from './sysaudio-worklet';
+import { onLocaleChange, t } from '../i18n';
 
 /* =====================================================================
    Âm thanh của máy qua cunot-helper (bản desktop, electron/system-audio.ts): PCM qua MessagePort → AudioWorkletNode.
@@ -10,7 +11,9 @@ export interface SysAudioSession { api: SysAudioApi; port: SysAudioPort; sampleR
 
 export type SysAudioFail = { ok: false; kind: SysAudioKind };
 /** Cách mở quyền thu âm thanh hệ thống (TCC kTCCServiceAudioCapture), dùng ở toast lúc ghi và Cài đặt › Quyền của app */
-export const SYSAUDIO_PERM_GUIDE = 'Mở Cài đặt hệ thống › Quyền riêng tư và bảo mật › Ghi màn hình và âm thanh hệ thống, bật Cú Nốt rồi ghi lại.';
+/* `let` + onLocaleChange: nơi import đọc qua live binding của ES module nên luôn có chữ theo ngôn ngữ đang dùng */
+export let SYSAUDIO_PERM_GUIDE = t('recording.sysPermGuide');
+onLocaleChange(() => { SYSAUDIO_PERM_GUIDE = t('recording.sysPermGuide'); });
 
 /** Helper không thu được thì có thử getDisplayMedia (loopback, electron/main.ts) như bản 0.1 không. Chỉ thiếu quyền thì không:
     quyền thu âm thanh hệ thống bị chặn thì loopback cũng không có tiếng (electron#52738), chỉ ghi micro và chỉ cách mở quyền. */

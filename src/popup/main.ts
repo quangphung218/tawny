@@ -6,9 +6,11 @@
 // để Vite không tách thành chunk dùng chung làm đổi dist/index.html
 import './popup.css';
 
+import { setLocale, t } from '../i18n';
 import type { PopupAction, PopupCard } from '../platform/bridge';
 
-// Giống esc/icon của src/core/dom.ts; chép lại vì import chung làm Vite tách chunk dùng chung, đổi dist/index.html
+// Giống esc/icon của src/core/dom.ts, chép lại để popup không kéo theo dom.ts. Từ điển (src/i18n) thì dùng chung: Vite tách
+// thành chunk chung và thêm modulepreload vào dist/index.html, không đổi hành vi
 const esc = (s: unknown) => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]!));
 const icon = (name: string, cls = 'icon') => `<svg class="${cls}" aria-hidden="true"><use href="#i-${name}"/></svg>`;
 
@@ -27,15 +29,17 @@ const PAD_BOTTOM = 14;
 export function popupHtml(c: PopupCard) {
   let title, sub, ic, mute = '';
   if (c.kind === 'cal') {
-    title = 'Sắp họp: ' + esc(c.title); sub = `Bắt đầu lúc ${esc(c.start)}${c.left > 0 ? ` · còn ${c.left} phút` : ''}`; ic = 'calendar';
+    title = t('popup.cal.title', { title: esc(c.title) });
+    sub = c.left > 0 ? t('popup.cal.startLeft', { time: esc(c.start), count: c.left }) : t('popup.cal.start', { time: esc(c.start) });
+    ic = 'calendar';
   } else {
-    title = `${esc(c.app)} đang dùng micro`; sub = 'Có vẻ bạn đang vào họp'; ic = 'mic';
-    mute = `<button type="button" class="btn btn-sm btn-ghost popup-mute" data-act="mute">Không hỏi với ${esc(c.short || c.app)}</button>`;
+    title = t('popup.app.title', { app: esc(c.app) }); sub = t('popup.app.sub'); ic = 'mic';
+    mute = `<button type="button" class="btn btn-sm btn-ghost popup-mute" data-act="mute">${t('popup.app.mute', { app: esc(c.short || c.app) })}</button>`;
   }
   return `<aside class="popup-card" role="region" aria-labelledby="popup-title">
     <div class="popup-head"><span class="popup-icon" aria-hidden="true">${icon(ic)}</span><div class="popup-text"><strong id="popup-title">${title}</strong><span class="small muted">${sub}</span></div></div>
-    ${c.consent ? `<p class="small popup-consent">${icon('info', 'icon icon-sm')}<span>Nhớ báo mọi người trước khi ghi.</span></p>` : ''}
-    <div class="popup-actions">${mute}<button type="button" class="btn btn-sm btn-ghost" data-act="dismiss">Bỏ qua</button><button type="button" class="btn btn-sm btn-primary" data-act="rec">${icon('mic', 'icon icon-sm')}Ghi âm</button></div>
+    ${c.consent ? `<p class="small popup-consent">${icon('info', 'icon icon-sm')}<span>${t('popup.consent')}</span></p>` : ''}
+    <div class="popup-actions">${mute}<button type="button" class="btn btn-sm btn-ghost" data-act="dismiss">${t('popup.dismiss')}</button><button type="button" class="btn btn-sm btn-primary" data-act="rec">${icon('mic', 'icon icon-sm')}${t('popup.record')}</button></div>
   </aside>`;
 }
 
@@ -49,6 +53,9 @@ export function mountPopup(api: PopupApi, root: HTMLElement, doc: Document = doc
 
   api.onShow(raw => {
     if (!isCard(raw)) return;
+    // Tiến trình chính gửi kèm ngôn ngữ giao diện (electron/meeting-popup.ts); thiếu thì giữ ngôn ngữ đang dùng
+    const locale = (raw as { locale?: unknown }).locale;
+    if (locale !== undefined) setLocale(locale);
     doc.documentElement.dataset.theme = raw.theme === 'dark' ? 'dark' : 'light';
     root.innerHTML = popupHtml(raw);
     shown = true;

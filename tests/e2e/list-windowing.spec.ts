@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 
-/* #72: kho nặng (1.000 ghi chú × 40 đoạn lời thoại + một cuộc họp 2 giờ 1.800 đoạn, 400 dòng ghi chú tay).
+/* #72: kho nặng (1.000 ghi chú × 40 transcript segments + một cuộc họp 2 giờ 1.800 đoạn, 400 dòng ghi chú tay).
    Màn Ghi chú chỉ vẽ trang đầu, lời thoại chỉ render một cửa sổ dòng. Đo long task bằng PerformanceObserver như issue.
    Không bật reduced motion: cuộn mượt tới dòng ngoài cửa sổ là chỗ dễ hỏng nhất (cửa sổ dời giữa chừng). */
 const STORE_KEY = 'hat-ghi-chu-proto-v1';
@@ -22,7 +22,7 @@ async function openHeavy(page: Page) {
     const say = (i: number) => `Đoạn ${i}: mình thống nhất phần việc tuần này và ghi lại các điểm cần theo dõi.`;
     const note = (id: string, title: string, date: string, lines: number, raw: string) => ({ id, title, date, start: '09:00', end: '10:00', calendar: false, attendees: ['me', 'minh', 'thu'], folder: '', tags: [], template: 'general', duration: Math.round(lines * 4 / 60), raw,
       transcript: Array.from({ length: lines }, (_, i) => [who[i % 3], say(i + 1), i * 4]), enhanced: null });
-    const bulk = Array.from({ length: BULK }, (_, i) => { const d = new Date(Date.UTC(2026, 8, 30) - i * 86400000 / 3); return note('n-perf-' + i, 'Họp định kỳ số ' + i, d.toISOString().slice(0, 10), 40, 'Ghi chú tay'); });
+    const bulk = Array.from({ length: BULK }, (_, i) => { const d = new Date(Date.UTC(2026, 8, 30) - i * 86400000 / 3); return note('n-perf-' + i, 'Họp định kỳ số ' + i, d.toISOString().slice(0, 10), 40, 'Your notes'); });
     const long = note(LONG, 'Họp dài 2 giờ', '2026-10-02', 1800, Array.from({ length: 400 }, (_, i) => '- ý ' + (i + 1)).join('\n'));
     s.notes = [long, ...s.notes, ...bulk];
     localStorage.setItem(k, JSON.stringify(s));
@@ -60,7 +60,7 @@ test('mở Ghi chú với 1.010 ghi chú: không long task > 50 ms, #view dướ
   expect(Math.max(0, ...lt)).toBeLessThanOrEqual(50);
   expect(nodes).toBeLessThan(3000);
   await expect(page.locator('#view .note-row')).toHaveCount(100);
-  await expect(page.locator('#notes-shown')).toHaveText(/Đang hiện 100 trên 10\d\d ghi chú/);
+  await expect(page.locator('#notes-shown')).toHaveText(/Showing 100 of 10\d\d notes/);
   await page.locator('[data-action="notes-more"]').click();
   await expect(page.locator('#view .note-row')).toHaveCount(200);
   await expect(page.locator('[data-action="notes-more"]')).toBeFocused();

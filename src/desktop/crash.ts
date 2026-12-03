@@ -1,6 +1,7 @@
 import { toast } from '../core/toast';
 import { bridge } from '../platform/bridge';
 import { checkRecovery } from '../recording/recovery';
+import { t } from '../i18n';
 
 /* Trang nạp lại sau khi renderer cũ bị crash hay treo (electron/main.ts onRendererGone): báo một lần, chữ theo việc có
    phần ghi âm để khôi phục hay không. Bản ghi dở lưu từng mẩu mỗi 5 giây (recording/capture.ts guardsOn): crash trước mẩu
@@ -8,9 +9,8 @@ import { checkRecovery } from '../recording/recovery';
 
 /** recording: lúc crash đang ghi; recovering: hộp Khôi phục đang mở */
 export function crashText(recording: boolean, recovering: boolean) {
-  const head = 'Cú Nốt vừa bị lỗi nên đã tự tải lại.';
-  if (!recording) return head;
-  return recovering ? `${head} Bản ghi đang dở đã dừng, phần đã ghi được giữ lại để khôi phục.` : `${head} Bản ghi đang dở đã dừng trước khi kịp lưu phần nào.`;
+  if (!recording) return t('desktop.crash.reloaded');
+  return recovering ? t('desktop.crash.recovering') : t('desktop.crash.lost');
 }
 
 /** Lúc mở trang: hỏi khôi phục bản ghi dở (chỉ khi đã qua onboarding), rồi báo crash nếu lần nạp này là sau crash */

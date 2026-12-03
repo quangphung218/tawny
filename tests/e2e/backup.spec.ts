@@ -15,9 +15,9 @@ test('Sao lưu tải file; sửa dữ liệu; Khôi phục từ file đó qua h�
 
   await page.goto('/#/settings');
   const data = page.locator('#s-data');
-  await expect(data).toContainText('Không gồm file ghi âm và API key');
+  await expect(data).toContainText('Recordings and API keys aren’t included');
   const [dl] = await Promise.all([page.waitForEvent('download'), data.locator('[data-action="backup"]').click()]);
-  expect(dl.suggestedFilename()).toMatch(/^cu-not-sao-luu-\d{4}-\d{2}-\d{2}\.json$/);
+  expect(dl.suggestedFilename()).toMatch(/^tawny-backup-\d{4}-\d{2}-\d{2}\.json$/);
   const file = info.outputPath('backup.json');
   await dl.saveAs(file);
   const text = readFileSync(file, 'utf8');
@@ -34,18 +34,18 @@ test('Sao lưu tải file; sửa dữ liệu; Khôi phục từ file đó qua h�
   writeFileSync(broken, text.slice(0, 200));
   const [bad] = await Promise.all([page.waitForEvent('filechooser'), data.locator('[data-action="restore"]').click()]);
   await bad.setFiles(broken);
-  await expect(toastWith(page, 'không phải bản sao lưu của Cú Nốt')).toBeVisible();
+  await expect(toastWith(page, 'isn’t a Tawny backup')).toBeVisible();
   await expect(page.locator('#modal-root')).toBeEmpty();
   expect((await store(page)).notes.map((n: any) => n.title)).toEqual(['Đã sửa sau sao lưu']);
 
   // Khôi phục: hộp xác nhận nói số ghi chú trong file và file ghi âm không nằm trong bản sao lưu
   const [fc] = await Promise.all([page.waitForEvent('filechooser'), data.locator('[data-action="restore"]').click()]);
   await fc.setFiles(file);
-  await expect(page.locator('#modal-title')).toHaveText('Khôi phục bản sao lưu?');
-  await expect(page.locator('#modal-root')).toContainText(`Bản sao lưu có ${before.notes.length} ghi chú`);
-  await expect(page.locator('#modal-root')).toContainText('File ghi âm không nằm trong bản sao lưu');
+  await expect(page.locator('#modal-title')).toHaveText('Restore backup?');
+  await expect(page.locator('#modal-root')).toContainText(`This backup has ${before.notes.length} notes`);
+  await expect(page.locator('#modal-root')).toContainText('Recording files aren’t in the backup');
   await page.locator('#modal-root [data-action="confirm-ok"]').click();
-  await expect(toastWith(page, `Đã khôi phục ${before.notes.length} ghi chú.`)).toBeVisible();
+  await expect(toastWith(page, `Restored ${before.notes.length} notes.`)).toBeVisible();
 
   // Như lúc sao lưu (state trong file); key của máy này (bản web) vẫn giữ
   const want = JSON.parse(text).state; want.settings.ai.profiles.openai.key = 'sk-E2E-SECRET-1';

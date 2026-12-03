@@ -110,7 +110,7 @@ for (const theme of THEMES) {
     test(`4: thẻ chọn nguồn thu bấm chuột (${theme})`, async ({ page }) => {
       await open(page, theme, '#/home');
       await page.locator('[data-action="new-rec"]').first().click();
-      await expect(page.locator('.modal #modal-title')).toHaveText('Kiểm tra trước khi ghi');
+      await expect(page.locator('.modal #modal-title')).toHaveText('Check before recording');
       const card = page.locator('.src-card').first();
       await card.click();
       await page.waitForTimeout(250);

@@ -23,35 +23,35 @@ describe('desktop: âm thanh của máy', () => {
 
   it('Cài đặt › Quyền của app: badge thu khi chọn nguồn này', async () => {
     withDisplayMedia();
-    expect(await capBadge()).toBe('Thu khi chọn nguồn này');
+    expect(await capBadge()).toBe('Records when this source is selected');
   });
   it('không có getDisplayMedia: vẫn Không hỗ trợ', async () => {
-    expect(await capBadge()).toBe('Không hỗ trợ');
+    expect(await capBadge()).toBe('Not supported');
   });
   it('ba toast lúc ghi không nhắc tới tab', () => {
     for (const t of toasts()) expect(t).not.toMatch(/tab/i);
-    expect(recStartedText(true, false)).toBe('Đã bắt đầu ghi micro và âm thanh của máy.');
-    expect(recStartedText(true, true)).toBe('Đã bắt đầu ghi micro và âm thanh của máy. Nhớ báo mọi người là đang ghi.');
-    expect(sysAudioEndedText()).toBe('Âm thanh của máy bị ngắt. Vẫn ghi tiếp từ micro.');
-    expect(sysAudioMixFailText()).toBe('Không trộn được âm thanh của máy. Mình chỉ ghi từ micro.');
+    expect(recStartedText(true, false)).toBe('Recording started: mic and system audio.');
+    expect(recStartedText(true, true)).toBe('Recording started: mic and system audio. Remember to tell everyone you’re recording.');
+    expect(sysAudioEndedText()).toBe('System audio was cut off. Still recording from the mic.');
+    expect(sysAudioMixFailText()).toBe('Couldn’t mix in system audio. Recording from the mic only.');
   });
   it('chỉ ghi micro: không thêm nguồn', () => {
-    expect(recStartedText(false, false)).toBe('Đã bắt đầu ghi.');
+    expect(recStartedText(false, false)).toBe('Recording started.');
   });
 });
 
 describe('bản web giữ nguyên chữ cũ', () => {
   it('Cài đặt › Quyền của app: badge hỏi mỗi lần ghi', async () => {
     withDisplayMedia();
-    expect(await capBadge()).toBe('Hỏi mỗi lần ghi');
+    expect(await capBadge()).toBe('Asks each recording');
   });
   it('không có getDisplayMedia: Không hỗ trợ', async () => {
-    expect(await capBadge()).toBe('Không hỗ trợ');
+    expect(await capBadge()).toBe('Not supported');
   });
   it('toast lúc ghi nói về tab', () => {
-    expect(recStartedText(true, false)).toBe('Đã bắt đầu ghi micro và âm thanh tab.');
-    expect(recStartedText(false, true)).toBe('Đã bắt đầu ghi. Nhớ báo mọi người là đang ghi.');
-    expect(sysAudioEndedText()).toBe('Đã ngừng chia sẻ tab. Vẫn ghi tiếp từ micro.');
-    expect(sysAudioMixFailText()).toBe('Không trộn được âm thanh tab. Mình chỉ ghi từ micro.');
+    expect(recStartedText(true, false)).toBe('Recording started: mic and tab audio.');
+    expect(recStartedText(false, true)).toBe('Recording started. Remember to tell everyone you’re recording.');
+    expect(sysAudioEndedText()).toBe('Tab sharing stopped. Still recording from the mic.');
+    expect(sysAudioMixFailText()).toBe('Couldn’t mix in tab audio. Recording from the mic only.');
   });
 });

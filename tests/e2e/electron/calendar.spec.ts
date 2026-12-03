@@ -40,7 +40,7 @@ async function open(mode = '') {
 async function turnOnMacCalendar(page: Page) {
   await page.evaluate(() => { location.hash = '#/settings'; });
   const row = page.locator('#cal-macos');
-  await expect(row).toContainText('Lịch trên máy Mac');
+  await expect(row).toContainText('Mac calendar');
   await expect(row.locator('input[data-key="calendars.macos"]')).not.toBeChecked();
   await row.locator('label.switch').click();
   await expect(row.locator('input[data-key="calendars.macos"]')).toBeChecked();
@@ -56,7 +56,7 @@ test('bật Lịch trên máy Mac: Đã kết nối · 2 lịch, Trang chủ có
   test.setTimeout(90_000);
   const { page } = await open();
   const row = await turnOnMacCalendar(page);
-  await expect(row).toContainText('Đã kết nối · 2 lịch');
+  await expect(row).toContainText('Connected · 2 calendars');
 
   // Sự kiện có giờ thành ghi chú; sự kiện cả ngày bỏ qua
   const notes = await calNotes(page);
@@ -70,27 +70,27 @@ test('bật Lịch trên máy Mac: Đã kết nối · 2 lịch, Trang chủ có
 
   // Giống PH-01: thẻ Sắp họp kèm giờ và 3 nút
   const card = page.locator('#detect-root .detect-card');
-  await expect(card.locator('#detect-title')).toHaveText(`Sắp họp: ${STANDUP}`);
-  await expect(card).toContainText('Bắt đầu lúc 09:30 · còn 15 phút');
-  await expect(card.locator('.detect-actions button')).toHaveText(['Bỏ qua', `Mở ghi chú ${STANDUP} để chuẩn bị`, 'Ghi âm']);
+  await expect(card.locator('#detect-title')).toHaveText(`Meeting soon: ${STANDUP}`);
+  await expect(card).toContainText('Starts at 09:30 · in 15 minutes');
+  await expect(card.locator('.detect-actions button')).toHaveText(['Dismiss', `Open note for ${STANDUP}`, 'Record']);
 
   // Giống PH-05: Ghi âm đóng thẻ, mở đúng ghi chú của cuộc họp và vào luồng ghi âm
   await card.locator('[data-action="detect-rec"]').click();
   await expect(page.locator('#detect-root')).toBeEmpty();
   await expect(page).toHaveURL(new RegExp(`#/note/${standup.id}$`));
   await expect(page.locator('#note-title-input')).toHaveValue(STANDUP);
-  await expect(page.locator('.modal #modal-title')).toHaveText('Kiểm tra trước khi ghi');
+  await expect(page.locator('.modal #modal-title')).toHaveText('Check before recording');
 });
 
 test('macOS chặn quyền lịch: hàng Lịch trên máy Mac báo bị chặn kèm cách mở lại quyền, không có ghi chú hay thẻ', async () => {
   test.setTimeout(90_000);
   const { page } = await open('cal-denied');
   const row = await turnOnMacCalendar(page);
-  await expect(row).toContainText('macOS đang chặn quyền đọc lịch');
+  await expect(row).toContainText('macOS is blocking calendar access');
   const help = page.locator('#s-calendar .perm-help');
-  await expect(help).toContainText('Cách mở lại quyền.');
-  await expect(help).toContainText('Cài đặt hệ thống › Quyền riêng tư và bảo mật › Lịch');
-  await expect(row).not.toContainText('Đã kết nối');
+  await expect(help).toContainText('How to turn access back on.');
+  await expect(help).toContainText('System Settings › Privacy & Security › Calendars');
+  await expect(row).not.toContainText('Connected');
 
   await page.evaluate(() => { location.hash = '#/home'; });
   await expect(page.locator('#view h1').first()).toBeVisible();
@@ -103,7 +103,7 @@ test('đồng bộ lại: không tạo trùng, không ghi đè ghi chú đã có
   test.setTimeout(90_000);
   const { page } = await open();
   const row = await turnOnMacCalendar(page);
-  await expect(row).toContainText('Đã kết nối · 2 lịch');
+  await expect(row).toContainText('Connected · 2 calendars');
   const first = await calNotes(page);
   expect(first).toHaveLength(2);
   const standup = first.find((n: any) => n.title === STANDUP);
@@ -120,9 +120,9 @@ test('đồng bộ lại: không tạo trùng, không ghi đè ghi chú đã có
 
   // Đồng bộ thêm khi focus cửa sổ
   await page.evaluate(() => { location.hash = '#/settings'; });
-  await expect(page.locator('#cal-macos')).toContainText('Đã kết nối · 2 lịch');
+  await expect(page.locator('#cal-macos')).toContainText('Connected · 2 calendars');
   await page.evaluate(() => window.dispatchEvent(new Event('focus')));
-  await expect(page.locator('#cal-macos')).toContainText('Đã kết nối · 2 lịch');
+  await expect(page.locator('#cal-macos')).toContainText('Connected · 2 calendars');
   await page.evaluate(() => window.dispatchEvent(new Event('focus')));
 
   await expect.poll(async () => (await calNotes(page)).length).toBe(2);

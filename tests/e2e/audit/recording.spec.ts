@@ -18,19 +18,19 @@ async function failMic(page: Page, name: string) {
   await page.evaluate(n => { navigator.mediaDevices.getUserMedia = async () => { (window as any).__gum.calls++; throw new DOMException('fake', n); }; }, name);
 }
 
-test('TT-01 đang ghi ghi chú này: ⌘/Ctrl+Enter báo "Dừng ghi trước khi tóm tắt.", không mở hộp tóm tắt', async ({ page }) => {
+test('TT-01 đang ghi ghi chú này: ⌘/Ctrl+Enter báo "Stop recording before summarizing.", không mở hộp tóm tắt', async ({ page }) => {
   await openApp(page, { settings: { ...BASE_SETTINGS, ...LLM_READY } });
   await recordFromHome(page);
   const btn = page.locator('.toolbar [data-action="enhance"]');
   await expect(btn).toHaveAttribute('aria-disabled', 'true');
   await page.locator('#view').focus();
   await page.keyboard.press('ControlOrMeta+Enter');
-  await expect(toastWith(page, 'Dừng ghi trước khi tóm tắt.')).toBeVisible();
+  await expect(toastWith(page, 'Stop recording before summarizing.')).toBeVisible();
   await expect(page.locator('#modal-root')).toBeEmpty();
 });
 
-for (const [id, err, title] of [['GA-06', 'NotFoundError', 'Không tìm thấy micro'], ['GA-07', 'NotReadableError', 'Micro đang được app khác dùng']] as const) {
-  test(`${id} ${err}: hộp lỗi "${title}" có Thử lại và Dùng lời thoại mẫu`, async ({ page }) => {
+for (const [id, err, title] of [['GA-06', 'NotFoundError', 'No microphone found'], ['GA-07', 'NotReadableError', 'Another app is using the mic']] as const) {
+  test(`${id} ${err}: hộp lỗi "${title}" có Thử lại và Use sample transcript`, async ({ page }) => {
     await openApp(page, { settings: BASE_SETTINGS });
     await failMic(page, err);
     await page.locator('[data-action="new-rec"]').first().click();
@@ -49,9 +49,9 @@ test('GA-16 đếm ngược → Huỷ (nút và Esc): không ghi, micro tắt, t
   await passPrecheck(page);
   const cd = page.locator('.countdown');
   await expect(cd).toBeVisible();
-  await cd.locator('button', { hasText: 'Huỷ' }).click();
+  await cd.locator('button', { hasText: 'Cancel' }).click();
   await expect(cd).toHaveCount(0);
-  await expect(toastWith(page, 'Đã huỷ ghi âm.')).toBeVisible();
+  await expect(toastWith(page, 'Recording cancelled.')).toBeVisible();
   await expect(page.locator('[data-action="rec-stop"]')).toHaveCount(0);
   const live = () => page.evaluate(() => (window as any).__streams.flatMap((s: MediaStream) => s.getAudioTracks()).filter((t: MediaStreamTrack) => t.readyState === 'live').length);
   expect(await live()).toBe(0);
@@ -106,7 +106,7 @@ test.describe('đồng hồ giả chạy nhanh', () => {
     await page.clock.fastForward('05:00');
     // fastForward chỉ chạy mỗi hẹn giờ một lần; rec.timer đo tiếng mỗi giây nên phải runFor
     await page.clock.runFor(5_000);
-    await expect(toastWith(page, 'Mình đã tự dừng vì 5 phút không có tiếng.')).toBeVisible();
+    await expect(toastWith(page, 'Stopped automatically after 5 minutes of silence.')).toBeVisible();
     await expect(page.locator('#sil-left')).toHaveCount(0);
     await expect(page.locator('[data-action="rec-stop"]')).toHaveCount(0);
     await expect.poll(async () => !!(await noteOf(page, id)).audio).toBe(true);
@@ -119,7 +119,7 @@ test.describe('đồng hồ giả chạy nhanh', () => {
 test('GA-22 đủ giới hạn mỗi lần ghi: tự dừng và lưu đúng ở mốc giới hạn', async ({ page }) => {
   await openApp(page, { settings: { ...BASE_SETTINGS, autoEnhance: false, recording: { maxMin: 0.05, silenceMin: 0 } } });
   const id = await recordFromHome(page);
-  await expect(toastWith(page, /^Đã ghi đủ .+ giờ theo giới hạn trong Cài đặt\. Mình dừng và lưu file\./)).toBeVisible({ timeout: 10_000 });
+  await expect(toastWith(page, /^Reached the .+-hour limit set in Settings\. Recording stopped and saved\./)).toBeVisible({ timeout: 10_000 });
   await expect(page.locator('[data-action="rec-stop"]')).toHaveCount(0);
   await expect.poll(async () => (await noteOf(page, id)).audio?.duration).toBe(3);
 });
@@ -139,7 +139,7 @@ test('GA-25 cắm micro mới khi đang ghi: ghi tiếp bằng micro cũ, báo m
   await recordFromHome(page);
   await recordFor(page, 1);
   await page.evaluate(() => (window as any).__plug({ id: 'usb-2', label: 'Tai nghe USB' }));
-  await expect(toastWith(page, 'Đã nhận “Tai nghe USB”. Micro này dùng từ lần ghi sau.')).toBeVisible();
+  await expect(toastWith(page, 'Found “Tai nghe USB”. It will be used from the next recording.')).toBeVisible();
   await expect(page.locator('[data-action="rec-stop"]').first()).toBeVisible();
   await recordFor(page, 3);
   expect(await page.evaluate(() => (window as any).__streams.flatMap((s: MediaStream) => s.getAudioTracks()).filter((t: MediaStreamTrack) => t.readyState === 'live').length)).toBeGreaterThan(0);
@@ -153,10 +153,10 @@ test('GA-28 Huỷ trên thanh xử lý: thanh biến mất, báo đã huỷ, ghi
   const id = await recordFromHome(page);
   await recordFor(page, 2);
   await page.locator('[data-action="rec-stop"]').first().click();
-  await expect(procBar(page)).toContainText('Đang tạo lời thoại');
+  await expect(procBar(page)).toContainText('Creating transcript');
   await procBar(page).locator('[data-action="proc-cancel"]').click();
   await expect(procBar(page)).toHaveCount(0);
-  await expect(toastWith(page, 'Đã huỷ tạo lời thoại.')).toBeVisible();
+  await expect(toastWith(page, 'Transcript creation cancelled.')).toBeVisible();
   const n = await noteOf(page, id);
   expect(n.tsource).toBe('whisper-pending');
   expect(n.transcript).toEqual([]);
@@ -178,9 +178,9 @@ test('GA-29 rời màn khi đang xử lý: thanh vẫn hiện kèm Mở ghi chú
   await page.locator('#sidebar .nav-item[href="#/home"]').click();
   await expect(page).toHaveURL(/#\/home$/);
   await expect(procBar(page)).toBeVisible();
-  await expect(procBar(page).locator(`a[href="#/note/${id}"]`)).toContainText('Mở ghi chú');
+  await expect(procBar(page).locator(`a[href="#/note/${id}"]`)).toContainText('Open note');
   await expectLayoutSane(page);
-  await expect(toastWith(page, 'đã tóm tắt xong')).toBeVisible({ timeout: 15_000 });
+  await expect(toastWith(page, 'finished the summary')).toBeVisible({ timeout: 15_000 });
   await expect(procBar(page)).toHaveCount(0);
   await expect(page).toHaveURL(/#\/home$/);
   expect((await noteOf(page, id)).enhanced).toBeTruthy();
@@ -194,10 +194,10 @@ test('GA-30 whisper.cpp lỗi: thanh xử lý biến mất, hộp lỗi 3 bướ
   await recordFromHome(page);
   await recordFor(page, 2);
   await page.locator('[data-action="rec-stop"]').first().click();
-  await expect(modal(page).locator('#modal-title')).toHaveText('Không kết nối được whisper.cpp', { timeout: 10_000 });
+  await expect(modal(page).locator('#modal-title')).toHaveText('Couldn’t connect to whisper.cpp', { timeout: 10_000 });
   await expect(procBar(page)).toHaveCount(0);
   await expect(modal(page).locator('.w-help > li')).toHaveCount(3);
-  await expect(modal(page).locator('[data-action="whisper-run"]')).toContainText('Thử lại');
+  await expect(modal(page).locator('[data-action="whisper-run"]')).toContainText('Try again');
   await expectLayoutSane(page, errs);
 });
 
@@ -209,52 +209,52 @@ test('GA-31 model tóm tắt lỗi: hộp lỗi kèm Thử lại, bản tóm t�
   await openNote(page, DONE_ID);
   const before = (await noteOf(page, DONE_ID)).enhanced;
   await page.locator('.toolbar [data-action="rec-start"]').click();
-  await expect(modal(page).locator('#modal-title')).toHaveText('Ghi âm mới?');
+  await expect(modal(page).locator('#modal-title')).toHaveText('Record again?');
   await modal(page).locator('[data-action="confirm-ok"]').click();
   await passPrecheck(page);
   await waitRecording(page);
   await recordFor(page, 2);
   await page.locator('[data-action="rec-stop"]').first().click();
-  await expect(modal(page).locator('#modal-title')).toHaveText('Chưa tóm tắt được', { timeout: 15_000 });
-  await expect(modal(page).locator('[data-action="ver-redo-run"]')).toContainText('Thử lại');
+  await expect(modal(page).locator('#modal-title')).toHaveText('Couldn\'t summarize', { timeout: 15_000 });
+  await expect(modal(page).locator('[data-action="ver-redo-run"]')).toContainText('Try again');
   const n = await noteOf(page, DONE_ID);
   expect(n.enhanced).toEqual(before);
   expect((n.versions || []).length).toBeLessThanOrEqual(1);
   await expectLayoutSane(page, errs);
 });
 
-test('GA-33 tắt tự xử lý → Lưu và tóm tắt: mở hộp tóm tắt, xong mở tab Bản tóm tắt', async ({ page }) => {
+test('GA-33 tắt tự xử lý → Save and summarize: mở hộp tóm tắt, xong mở tab Bản tóm tắt', async ({ page }) => {
   await mockOllama(page, 800);
   await openApp(page, { settings: { ...BASE_SETTINGS, ...LLM_READY, autoEnhance: false } });
   const id = await recordFromHome(page);
   await expect(page.locator('#transcript-list .t-line').first()).toBeVisible({ timeout: 10_000 });
   await page.locator('[data-action="rec-stop"]').first().click();
-  await expect(modal(page).locator('#modal-title')).toHaveText('Xem lại bản ghi');
+  await expect(modal(page).locator('#modal-title')).toHaveText('Review recording');
   await modal(page).locator('[data-action="review-save"][data-then="enhance"]').click();
-  await expect(modal(page).locator('#modal-title')).toHaveText('Đang tóm tắt cuộc họp');
+  await expect(modal(page).locator('#modal-title')).toHaveText('Summarizing the meeting');
   await expect(page.locator('[data-action="note-tab"][data-value="enhanced"]')).toHaveAttribute('aria-selected', 'true', { timeout: 15_000 });
   expect((await noteOf(page, id)).enhanced).toBeTruthy();
 });
 
-test('GA-34 Chỉ giữ lời thoại (whisper.cpp): file chỉ bị xoá sau khi tạo lời thoại xong', async ({ page }) => {
+test('GA-34 Keep transcript only (whisper.cpp): file chỉ bị xoá sau khi tạo lời thoại xong', async ({ page }) => {
   await mockWhisper(page, 2500);
   await openApp(page, { settings: { ...BASE_SETTINGS, autoEnhance: false, ai: { ...LLM_READY.ai, ...WHISPER_STT } } });
   const id = await recordFromHome(page);
   await recordFor(page, 2);
   await page.locator('[data-action="rec-stop"]').first().click();
-  await expect(modal(page).locator('#modal-title')).toHaveText('Xem lại bản ghi');
-  await modal(page).locator('.src-card', { hasText: 'Chỉ giữ lời thoại' }).click();
+  await expect(modal(page).locator('#modal-title')).toHaveText('Review recording');
+  await modal(page).locator('.src-card', { hasText: 'Keep transcript only' }).click();
   await modal(page).locator('[data-action="review-save"][data-then="none"]').click();
-  await expect(modal(page).locator('#modal-title')).toHaveText('Đang tạo lời thoại');
-  // Đang tạo lời thoại: file vẫn còn
+  await expect(modal(page).locator('#modal-title')).toHaveText('Creating transcript');
+  // Creating transcript: file vẫn còn
   expect((await noteOf(page, id)).audio).toBeTruthy();
-  await expect(toastWith(page, /Đã tạo \d+ đoạn lời thoại bằng whisper\.cpp/)).toBeVisible({ timeout: 15_000 });
+  await expect(toastWith(page, /Created \d+ transcript segments with whisper\.cpp/)).toBeVisible({ timeout: 15_000 });
   const n = await noteOf(page, id);
   expect(n.transcript.length).toBeGreaterThan(0);
   expect(n.audio).toBeFalsy();
 });
 
-test('GA-35 Đặt tên người nói sau (menu ⋯): mở hộp Xem lại của bản ghi đó, lưu được tên mới', async ({ page }) => {
+test('GA-35 Name speakers sau (menu ⋯): mở hộp Xem lại của bản ghi đó, lưu được tên mới', async ({ page }) => {
   await mockOllama(page, 300);
   await openApp(page, { settings: { ...BASE_SETTINGS, ...LLM_READY } });
   const id = await recordFromHome(page);
@@ -264,7 +264,7 @@ test('GA-35 Đặt tên người nói sau (menu ⋯): mở hộp Xem lại của
 
   await page.locator(`.toolbar [data-action="open-note-menu"]`).click();
   await page.locator('[role="menu"] [data-action="open-review"]').click();
-  await expect(modal(page).locator('#modal-title')).toHaveText('Xem lại bản ghi');
+  await expect(modal(page).locator('#modal-title')).toHaveText('Review recording');
   await modal(page).locator('#spk-me').fill('Chị Hoa');
   await modal(page).locator('[data-action="review-save"][data-then="none"]').click();
   await expect(page.locator('#modal-root')).toBeEmpty();

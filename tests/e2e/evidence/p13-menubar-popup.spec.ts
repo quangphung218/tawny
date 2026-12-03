@@ -13,7 +13,7 @@ import { around, GREEN, mark, RED } from './mark';
    (b) tu-dung-3-giay.png: đang ghi, Zoom nhả micro; 3 giây sau app tự dừng, cả cửa sổ chính, khoanh đỏ toast lý do.
    (c) popup-sang.png, popup-toi.png: cửa sổ chính đã đóng (ẩn), Zoom bật micro; chụp riêng cửa sổ popup.html, đặt lên nền
        giả màn hình, phóng 2 lần, khoanh đỏ nút Ghi âm và Bỏ qua.
-   (d) cai-dat-popup-truoc-sau.png: Cài đặt › Tự phát hiện. Phải là dòng "Popup nổi khi vào họp" khoanh xanh; trái là cùng mục
+   (d) cai-dat-popup-truoc-sau.png: Cài đặt › Tự phát hiện. Phải là dòng "Floating popup when a meeting starts" khoanh xanh; trái là cùng mục
        sau khi gỡ dòng đó khỏi DOM (mục này chỉ thêm đúng dòng đó), vạch đỏ ở chỗ dòng sẽ chèn vào.
    Icon menubar (Tray) không nằm trong trang nào nên Playwright không chụp được.
    Chạy: npm run test:e2e --p13_shot=1 -- tests/e2e/evidence/p13-menubar-popup.spec.ts */
@@ -171,14 +171,14 @@ for (const theme of ['light', 'dark'] as const) {
   });
 }
 
-test('P13 (d) Cài đặt › Tự phát hiện: dòng mới Popup nổi khi vào họp', async ({ browser }) => {
+test('P13 (d) Cài đặt › Tự phát hiện: dòng mới Floating popup when a meeting starts', async ({ browser }) => {
   test.setTimeout(90_000);
   const { page } = await open();
   await page.evaluate(() => { location.hash = '#/settings'; });
   const sec = page.locator('#s-detect');
   await sec.scrollIntoViewIfNeeded();
   const row = sec.locator('.settings-row', { has: page.locator('input[data-key="detect.popup"]') });
-  await expect(row).toContainText('Popup nổi khi vào họp');
+  await expect(row).toContainText('Floating popup when a meeting starts');
   await page.waitForTimeout(400);
   const s = (await sec.boundingBox())!; const r = (await row.boundingBox())!;
   const rel = { x: r.x - s.x - 4, y: r.y - s.y - 4, w: r.width + 8, h: r.height + 8 };
@@ -190,7 +190,7 @@ test('P13 (d) Cài đặt › Tự phát hiện: dòng mới Popup nổi khi và
   await compose(browser, 'cai-dat-popup-truoc-sau.png', 'Cài đặt › Tự phát hiện (bản desktop): thêm công tắc tắt popup nổi', [
     { png: before, w: s2.width, h: s2.height, label: 'Trước · chưa có cách tắt popup', color: RED, bg: '#fff', boxes: [],
       lines: [{ x: 8, y: r.y - s.y, w: s.width - 16, h: 0, color: RED, text: 'Chưa có dòng này' }] },
-    { png: after, w: s.width, h: s.height, label: 'Sau · dòng "Popup nổi khi vào họp", mặc định bật', color: GREEN, bg: '#fff',
+    { png: after, w: s.width, h: s.height, label: 'Sau · dòng "Floating popup when a meeting starts", mặc định bật', color: GREEN, bg: '#fff',
       boxes: [{ ...rel, color: GREEN, text: 'Dòng mới', below: true }] },
   ]);
 });

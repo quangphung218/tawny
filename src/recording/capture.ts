@@ -29,6 +29,7 @@ import { startSysAudio, stopSysAudio, SYSAUDIO_PERM_GUIDE, sysAudioNode, tryDisp
 import { precheckModal } from './precheck';
 import { reviewModal } from './review';
 import { checkRecovery } from './recovery';
+import { t } from '../i18n';
 
 /* =====================================================================
    GHI ÂM THẬT — MediaRecorder + IndexedDB + nhận dạng giọng nói của trình duyệt
@@ -37,21 +38,21 @@ export const media: Record<string, any> = { stream: null, recorder: null, chunks
 
 function askReplace(n, then) {
   if (!n.audio && !n.transcript.length) { then(); return; }
-  confirmModal({ title: n.audio ? 'Ghi đè bản ghi âm cũ?' : 'Ghi âm mới?', text: n.audio ? `“${esc(n.title)}” đã có file ghi âm ${fmtTimer(n.audio.duration)}. Ghi âm mới sẽ thay file cũ và lời thoại hiện có.` : `Lời thoại hiện có (${n.transcript.length} đoạn) sẽ được thay bằng lời thoại của lần ghi mới.`, okLabel: 'Ghi âm mới', onOk() { dropAudio(n); n.transcript = []; n.tsource = null; n.duration = 0; save(); then(); } });
+  confirmModal({ title: n.audio ? t('recording.replace.overwriteTitle') : t('recording.replace.newTitle'), text: n.audio ? t('recording.replace.overwriteText', { title: esc(n.title), duration: fmtTimer(n.audio.duration) }) : t('recording.replace.newText', { count: n.transcript.length }), okLabel: t('recording.replace.ok'), onOk() { dropAudio(n); n.transcript = []; n.tsource = null; n.duration = 0; save(); then(); } });
 }
 
 /* ---------- Cấu hình ghi âm ---------- */
 export const QUALITY = {
-  eco: { label: 'Tiết kiệm', bps: 32000, hint: 'Khoảng 14 MB mỗi giờ, đủ nghe lời nói' },
-  standard: { label: 'Chuẩn', bps: 64000, hint: 'Khoảng 28 MB mỗi giờ, nên dùng' },
-  high: { label: 'Cao', bps: 128000, hint: 'Khoảng 56 MB mỗi giờ, cho phòng ồn' },
+  eco: { get label() { return t('recording.quality.eco'); }, bps: 32000, get hint() { return t('recording.quality.ecoHint'); }, get size() { return t('recording.quality.ecoSize'); } },
+  standard: { get label() { return t('recording.quality.standard'); }, bps: 64000, get hint() { return t('recording.quality.standardHint'); }, get size() { return t('recording.quality.standardSize'); } },
+  high: { get label() { return t('recording.quality.high'); }, bps: 128000, get hint() { return t('recording.quality.highHint'); }, get size() { return t('recording.quality.highSize'); } },
 };
 
 /* ---------- Đếm ngược ---------- */
 function countdown(sec = 3) {
   return new Promise(resolve => {
-    const root = document.createElement('div'); root.className = 'countdown'; root.setAttribute('role', 'dialog'); root.setAttribute('aria-modal', 'true'); root.setAttribute('aria-label', 'Sắp bắt đầu ghi');
-    root.innerHTML = `<div class="cd-box"><span class="cd-num" aria-live="assertive">${sec}</span><span class="small">Sắp bắt đầu ghi</span><button class="btn btn-sm" type="button">Huỷ</button></div>`;
+    const root = document.createElement('div'); root.className = 'countdown'; root.setAttribute('role', 'dialog'); root.setAttribute('aria-modal', 'true'); root.setAttribute('aria-label', t('recording.countdown.label'));
+    root.innerHTML = `<div class="cd-box"><span class="cd-num" aria-live="assertive">${sec}</span><span class="small">${t('recording.countdown.label')}</span><button class="btn btn-sm" type="button">${t('common.cancel')}</button></div>`;
     document.body.appendChild(root); syncInert(); const btn = root.querySelector('button'); btn.focus();
     let left = sec; let done = false;
     const end = ok => { if (done) return; done = true; clearInterval(timer); document.removeEventListener('keydown', onKey, true); root.remove(); syncInert(); resolve(ok); };
@@ -63,8 +64,8 @@ function countdown(sec = 3) {
 
 /* ---------- Bắt đầu ghi ---------- */
 export async function recStart(noteId, opts: Record<string, any> = {}) {
-  if (rec.active) { toast('Đang ghi cuộc họp khác. Dừng ghi trước đã.', 'error'); return; }
-  if (rec.starting) { toast('Đang chuẩn bị ghi. Chờ một chút nhé.', 'info', 2500); return; }
+  if (rec.active) { toast(t('recording.busyOther'), 'error'); return; }
+  if (rec.starting) { toast(t('recording.preparing'), 'info', 2500); return; }
   const n = noteById(noteId); if (!n) return;
   if (!opts.confirmed) { askReplace(n, () => recStart(noteId, { ...opts, confirmed: true })); return; }
   if (opts.sample) { beginRec(n, 'sample'); return; }
@@ -83,7 +84,7 @@ async function prepareRec(n, opts) {
   const st = await micPermState();
   if (st === 'denied') { micProblemModal('denied', noteId); return; }
   if (st !== 'granted' && !opts.explained) { permExplainModal(noteId); return; }
-  rec.requesting = true; if (st !== 'granted') toast(isDesktop() ? 'macOS sẽ hỏi quyền micro. Chọn OK nhé.' : 'Trình duyệt đang hỏi quyền micro. Chọn Cho phép nhé.', 'info', 3000);
+  rec.requesting = true; if (st !== 'granted') toast(isDesktop() ? t('recording.permAskDesktop') : t('recording.permAskWeb'), 'info', 3000);
   let stream;
   try { stream = await getMic(); }
   catch (err) { rec.requesting = false; micPermState(); micProblemModal(micErrKind(err), noteId); return; }
@@ -96,10 +97,11 @@ async function prepareRec(n, opts) {
 }
 /* Desktop không chia sẻ tab mà thu âm thanh của máy (electron/main.ts); bản web giữ chữ của prototype */
 export function recStartedText(withDisplay: boolean, remind: boolean) {
-  return `Đã bắt đầu ghi${withDisplay ? (isDesktop() ? ' micro và âm thanh của máy' : ' micro và âm thanh tab') : ''}.${remind ? ' Nhớ báo mọi người là đang ghi.' : ''}`;
+  const base = t(withDisplay ? (isDesktop() ? 'recording.started.withSystem' : 'recording.started.withTab') : 'recording.started.plain');
+  return remind ? `${base} ${t('recording.started.remind')}` : base;
 }
-export function sysAudioEndedText() { return isDesktop() ? 'Âm thanh của máy bị ngắt. Vẫn ghi tiếp từ micro.' : 'Đã ngừng chia sẻ tab. Vẫn ghi tiếp từ micro.'; }
-export function sysAudioMixFailText() { return isDesktop() ? 'Không trộn được âm thanh của máy. Mình chỉ ghi từ micro.' : 'Không trộn được âm thanh tab. Mình chỉ ghi từ micro.'; }
+export function sysAudioEndedText() { return isDesktop() ? t('recording.sysEndedDesktop') : t('recording.sysEndedWeb'); }
+export function sysAudioMixFailText() { return isDesktop() ? t('recording.mixFailDesktop') : t('recording.mixFailWeb'); }
 /** Chờ lần dừng ghi trước lưu xong (recStop). Quá 30 giây thì thôi chờ, để không khoá việc ghi mới mãi. */
 function stopSettled() {
   if (!media.stopping) return Promise.resolve();
@@ -107,7 +109,7 @@ function stopSettled() {
 }
 /** Bắt đầu thu từ luồng micro đã có (nút Bắt đầu của bước kiểm tra). Đang ghi hay đang chuẩn bị ghi thì trả micro, không thu. */
 export async function startCapture(n, micStream) {
-  if (rec.active || rec.starting) { stopStream(micStream); toast('Đang ghi cuộc họp khác. Dừng ghi trước đã.', 'error'); return; }
+  if (rec.active || rec.starting) { stopStream(micStream); toast(t('recording.busyOther'), 'error'); return; }
   rec.starting = true;
   try { await capture(n, micStream); } finally { rec.starting = false; }
 }
@@ -116,7 +118,7 @@ async function capture(n, micStream) {
   media.speech = await resolveSpeech();
   const desktop = isDesktop(); const sysApi = desktop ? bridge()?.sysAudio : undefined;
   if (c.source === 'mic-tab' && (sysApi || navigator.mediaDevices.getDisplayMedia)) {
-    toast(desktop ? 'Cú Nốt thu thêm âm thanh của máy (Zoom, Meet…).' : 'Chọn tab cuộc họp và bật “Chia sẻ âm thanh của tab”.', 'info', 4500);
+    toast(desktop ? t('recording.sysHintDesktop') : t('recording.sysHintWeb'), 'info', 4500);
     // Desktop: thử cunot-helper (Core Audio tap) trước. Không thu được thì quay về getDisplayMedia như bản 0.1, trừ khi thiếu quyền
     let fail: SysAudioKind | '' = '';
     if (sysApi) { const r = await startSysAudio(sysApi); if ('kind' in r) fail = r.kind; else sys = r; }
@@ -124,13 +126,13 @@ async function capture(n, micStream) {
     if (!sys && fallback && navigator.mediaDevices.getDisplayMedia) {
       try {
         disp = await navigator.mediaDevices.getDisplayMedia({ video: true, audio: true });
-        if (!disp.getAudioTracks().length) { stopStream(disp); disp = null; toast(desktop ? 'Không thu được âm thanh của máy. Mình chỉ ghi từ micro.' : 'Tab đã chọn chưa bật chia sẻ âm thanh. Mình chỉ ghi từ micro.', 'error', 5000); }
-      } catch (e) { disp = null; toast(desktop ? 'Không thu được âm thanh của máy. Mình chỉ ghi từ micro.' : 'Bạn chưa chọn tab. Mình chỉ ghi từ micro.', 'info', 4000); }
-    } else if (!sys) toast(`Không thu được âm thanh của máy. Mình chỉ ghi từ micro.${fail === 'permission' ? ` ${SYSAUDIO_PERM_GUIDE}` : ''}`, 'error', fail === 'permission' ? 8000 : 5000);
+        if (!disp.getAudioTracks().length) { stopStream(disp); disp = null; toast(desktop ? t('recording.sysNone') : t('recording.tabNoAudio'), 'error', 5000); }
+      } catch (e) { disp = null; toast(desktop ? t('recording.sysNone') : t('recording.tabNotChosen'), 'info', 4000); }
+    } else if (!sys) toast(`${t('recording.sysNone')}${fail === 'permission' ? ` ${SYSAUDIO_PERM_GUIDE}` : ''}`, 'error', fail === 'permission' ? 8000 : 5000);
   }
-  if (c.countdown && !(await countdown(3))) { stopStream(micStream); stopStream(disp); stopSysAudio(sys); toast('Đã huỷ ghi âm.', 'info', 1800); return; }
+  if (c.countdown && !(await countdown(3))) { stopStream(micStream); stopStream(disp); stopSysAudio(sys); toast(t('recording.cancelled'), 'info', 1800); return; }
   // Ghi chú bị xoá (hay dữ liệu bị đặt lại) trong lúc chuẩn bị: không ghi vào object đã rời khỏi state
-  if (noteById(n.id) !== n) { stopStream(micStream); stopStream(disp); stopSysAudio(sys); toast('Ghi chú đã bị xoá nên mình huỷ ghi âm.', 'info', 3000); return; }
+  if (noteById(n.id) !== n) { stopStream(micStream); stopStream(disp); stopSysAudio(sys); toast(t('recording.noteDeleted'), 'info', 3000); return; }
   try {
     // Context chạy ở tần số của helper để worklet không phải lấy mẫu lại; trình duyệt từ chối thì worklet tự nội suy
     const AC = window.AudioContext || (window as any).webkitAudioContext;
@@ -166,7 +168,7 @@ async function capture(n, micStream) {
   media.mime = media.recorder.mimeType || media.mime || 'audio/webm';
   media.recorder.ondataavailable = e => { if (e.data && e.data.size) { media.chunks.push(e.data); media.dirty = true; } };
   // Lỗi encoder: MediaRecorder tự dừng, recStop lưu phần đã có
-  media.recorder.onerror = () => { if (!rec.active || rec.mode !== 'real') return; recStop(); toast('Ghi âm bị lỗi. Mình đã dừng và lưu phần đã ghi.', 'error', 6000); };
+  media.recorder.onerror = () => { if (!rec.active || rec.mode !== 'real') return; recStop(); toast(t('recording.recorderError'), 'error', 6000); };
   micStream.getAudioTracks().forEach(t => t.onended = micLost);
   media.recorder.start(1000);
   media.lastVoice = Date.now(); rec.speaker = 'me';
@@ -179,7 +181,7 @@ export function beginRec(n, mode) {
   const sp = mode === 'real' ? media.speech : 'sample';
   n.tsource = sp === 'local' ? 'browser-local' : sp === 'cloud' ? 'browser' : (mode === 'real' ? (usesWhisper() ? 'whisper-pending' : 'model-sample') : 'sample'); save();
   if (sp === 'local' || sp === 'cloud') speechStart(n, sp === 'local'); else if (n.tsource !== 'whisper-pending') scheduleLine();
-  toast(mode === 'real' ? recStartedText(!!(media.display || media.sys), rec.remind) : 'Đang chạy lời thoại mẫu, không tạo file ghi âm.', 'info', rec.remind ? 5000 : 3200);
+  toast(mode === 'real' ? recStartedText(!!(media.display || media.sys), rec.remind) : t('recording.sampleRunning'), 'info', rec.remind ? 5000 : 3200);
   rec.remind = false;
   render();
 }
@@ -217,24 +219,24 @@ document.addEventListener('visibilitychange', () => { if (document.visibilitySta
 window.addEventListener('beforeunload', e => { if (rec.active && rec.mode === 'real') { e.preventDefault(); e.returnValue = ''; } });
 function recWatch() {
   if (rec.mode !== 'real') return; const c = recCfg();
-  if (c.maxMin && rec.seconds >= c.maxMin * 60) { toast(`Đã ghi đủ ${c.maxMin / 60} giờ theo giới hạn trong Cài đặt. Mình dừng và lưu file.`, 'info', 6000); recStop(); return; }
+  if (c.maxMin && rec.seconds >= c.maxMin * 60) { toast(t('recording.maxReached', { hours: c.maxMin / 60 }), 'info', 6000); recStop(); return; }
   // Không có analyser thì không đo được tiếng: không coi là im lặng
   if (!media.analyser) return;
   const quiet = Date.now() - media.lastVoice;
-  if (c.silenceMin && quiet > c.silenceMin * 60000) { recStop(); toast(`Mình đã tự dừng vì ${c.silenceMin} phút không có tiếng.`, 'info', 6000); return; }
+  if (c.silenceMin && quiet > c.silenceMin * 60000) { recStop(); toast(t('recording.silenceStop', { min: c.silenceMin }), 'info', 6000); return; }
   // Ghi chú gắn lịch: quá giờ kết thúc 5 phút mà 2 phút gần nhất không có tiếng
   const n = noteById(rec.noteId);
-  if (n && n.calendar && n.end && n.date === todayISO() && nowMinutes() > minutesOf(n.end) + 5 && quiet > 120000) { recStop(); toast('Mình đã tự dừng vì đã quá giờ kết thúc trong lịch và không còn tiếng.', 'info', 6000); }
+  if (n && n.calendar && n.end && n.date === todayISO() && nowMinutes() > minutesOf(n.end) + 5 && quiet > 120000) { recStop(); toast(t('recording.calendarStop'), 'info', 6000); }
 }
 /* Máy ngủ hay vừa thức dậy (electron/main.ts gửi qua powerMonitor): dừng và lưu phần đã ghi */
 function powerStop() {
   if (!rec.active || rec.mode !== 'real') return;
-  recStop(); toast('Mình đã dừng và lưu vì máy chuyển sang chế độ ngủ.', 'info', 6000);
+  recStop(); toast(t('recording.sleepStop'), 'info', 6000);
 }
 export function micLost() {
   if (!rec.active || rec.mode !== 'real') return;
-  const t = rec.seconds; recStop({ silentReview: true });
-  openModal({ title: 'Micro vừa bị ngắt', body: `<p>Micro bị rút ra hoặc bị tắt nên mình đã dừng và lưu phần đã ghi (<span class="od-nowrap">${fmtTimer(t)}</span>). Cắm lại micro rồi tạo bản ghi mới để ghi tiếp.</p>`, foot: `<button class="btn btn-primary" data-action="close-modal">Đã hiểu</button>` });
+  const secs = rec.seconds; recStop({ silentReview: true });
+  openModal({ title: t('recording.micLost.title'), body: t('recording.micLost.body', { time: fmtTimer(secs) }), foot: `<button class="btn btn-primary" data-action="close-modal">${t('recording.gotIt')}</button>` });
 }
 
 /* ---------- Trong lúc ghi: mức âm ---------- */
@@ -264,7 +266,7 @@ export function recTogglePause() {
   const n = noteById(rec.noteId);
   if (rec.paused) { speechStop(); clearTimeout(rec.lineTimer); }
   else { media.lastVoice = Date.now(); if (n && /^browser/.test(n.tsource)) speechStart(n, n.tsource === 'browser-local'); else if (!n || n.tsource !== 'whisper-pending') scheduleLine(); }
-  toast(rec.paused ? 'Đã tạm dừng ghi.' : 'Tiếp tục ghi.', 'info', 1800); render();
+  toast(rec.paused ? t('recording.paused') : t('recording.resumed'), 'info', 1800); render();
 }
 
 /* ---------- Dừng ghi và lưu ---------- */
@@ -275,7 +277,7 @@ export function recStop(opts: Record<string, any> = {}) {
   const next = () => {
     if (n && mode === 'real' && n.audio) { if (opts.silentReview) return; if (state.settings.autoEnhance) autoProcess(n); else reviewModal(n); return; }
     if (n && (n.raw.trim() || n.transcript.length) && state.settings.autoEnhance) enhance(n.id);
-    else if (mode !== 'real') toast('Đã dừng ghi.', 'info');
+    else if (mode !== 'real') toast(t('recording.stopped'), 'info');
   };
   const finish = () => {
     if (n) { n.duration = (n.duration || 0) + Math.max(1, Math.round(seconds / 60)); save(); }
@@ -307,7 +309,7 @@ export function recStop(opts: Record<string, any> = {}) {
       if (n && blob.size) {
         const id = uid('a');
         try { await AudioDB.put(id, blob); n.audio = { id, mime: blob.type || 'audio/webm', size: blob.size, duration: seconds, createdAt: Date.now(), ...(channels ? { channels } : {}) }; if (!privCfg().persistAsked) askPersist(true); }
-        catch (e) { toast(isDesktop() ? 'Không lưu được file ghi âm vào Cú Nốt. Mình tải file về máy ngay để không mất.' : 'Không lưu được file ghi âm vào trình duyệt. Mình tải file về máy ngay để không mất.', 'error', 5000); downloadBlob(`${slug(n.title)}-${n.date}.${audioExt(blob.type)}`, blob); }
+        catch (e) { toast(isDesktop() ? t('recording.saveFailDesktop') : t('recording.saveFailWeb'), 'error', 5000); downloadBlob(`${slug(n.title)}-${n.date}.${audioExt(blob.type)}`, blob); }
       }
       finish();
     };

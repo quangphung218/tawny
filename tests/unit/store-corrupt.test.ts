@@ -95,9 +95,9 @@ describe('bộ nhớ đầy, không sao lưu được dữ liệu hỏng', () =>
 
 describe('báo người dùng một dòng lúc mở app', () => {
   it.each([
-    ['backup', 'Dữ liệu ghi chú bị hỏng'],
-    ['templates', 'Đã thêm lại các mẫu ghi chú bị thiếu'],
-    ['blocked', 'tạm không lưu thay đổi'],
+    ['backup', 'Your note data was damaged'],
+    ['templates', 'Missing note templates were added back'],
+    ['blocked', 'Saving is paused'],
   ] as const)('%s', (kind, text) => {
     storeIssue.kind = kind; storeIssue.key = `${STORE_KEY}-corrupt-1`;
     announceStoreIssue();

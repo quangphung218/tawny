@@ -25,15 +25,15 @@ test('chuột: bấm ô mở danh sách tự vẽ, bấm mục thì chọn và l
 
   await b.click();
   await expect(b).toHaveAttribute('aria-expanded', 'true');
-  await expect(pop(page).getByRole('option')).toHaveText(['Theo hệ thống', 'Sáng', 'Tối']);
-  await expect(pop(page).getByRole('option', { name: 'Theo hệ thống' })).toHaveAttribute('aria-selected', 'true');
-  await pop(page).getByRole('option', { name: 'Tối' }).click();
+  await expect(pop(page).getByRole('option')).toHaveText(['System', 'Light', 'Dark']);
+  await expect(pop(page).getByRole('option', { name: 'System' })).toHaveAttribute('aria-selected', 'true');
+  await pop(page).getByRole('option', { name: 'Dark' }).click();
 
   await expect(pop(page)).toHaveCount(0);
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
   expect((await settingsOf(page)).theme).toBe('dark');
   await expect(box(page, 'theme-select')).toBeFocused();
-  await expect(box(page, 'theme-select').locator('.sel-val')).toHaveText('Tối');
+  await expect(box(page, 'theme-select').locator('.sel-val')).toHaveText('Dark');
 
   await box(page, 'lang-select').click();
   await expect(pop(page)).toBeVisible();
@@ -43,7 +43,9 @@ test('chuột: bấm ô mở danh sách tự vẽ, bấm mục thì chọn và l
 });
 
 test('bàn phím: Enter/Space mở, mũi tên đi, Enter chọn và lưu, Esc đóng, focus luôn về ô', async ({ page }) => {
-  await openApp(page);
+  // Giao diện tiếng Việt, ngôn ngữ lời thoại tiếng Việt: phần gõ chữ cần hai mục cùng chữ đầu (Tiếng Việt, Tự nhận diện)
+  // để thử đi vòng; bản English (Tiếng Việt, English, Detect automatically) không có cặp nào như vậy.
+  await openApp(page, { settings: { uiLang: 'vi', language: 'vi' } });
   await page.goto('/#/settings');
   const b = box(page, 'lang-select');
   await b.focus();
@@ -109,16 +111,16 @@ test('Model AI: chọn model bằng danh sách tự vẽ và lưu như cũ; ản
   const slot = page.locator('section.ai-slot[aria-labelledby="ai-llm-title"]');
   await slot.locator('[data-action="ai-test"]').click();
   const b = box(page, 'ai-llm-model');
-  // Ô khoá (đang kiểm tra hay chưa kết nối) cũng ghi "Chọn model…": chờ kết nối xong, ô mở, rồi mới đo
+  // Ô khoá (đang kiểm tra hay chưa kết nối) cũng ghi "Choose a model…": chờ kết nối xong, ô mở, rồi mới đo
   await expect(b).not.toHaveAttribute('aria-disabled', 'true');
-  // Không tự chọn model sau khi kết nối: ô hiện "Chọn model…"
-  await expect(b.locator('.sel-val')).toHaveText('Chọn model…');
+  // Không tự chọn model sau khi kết nối: ô hiện "Choose a model…"
+  await expect(b.locator('.sel-val')).toHaveText('Choose a model…');
   expect(await chevronOffset(b)).toBeLessThanOrEqual(1);
 
   for (const theme of ['light', 'dark'] as const) {
     await page.emulateMedia({ colorScheme: theme });
     await b.click();
-    await expect(pop(page).getByRole('option')).toHaveText(['Chọn model…', ...OLLAMA_MODELS]);
+    await expect(pop(page).getByRole('option')).toHaveText(['Choose a model…', ...OLLAMA_MODELS]);
     await testInfo.attach(`model-dropdown-${theme}`, { body: await page.screenshot(), contentType: 'image/png' });
     await page.keyboard.press('Escape');
   }
@@ -146,7 +148,8 @@ test('gần đáy cửa sổ thì danh sách lật lên trên, nằm trọn tron
 });
 
 test('vẽ lại màn khi đang mở: danh sách vẫn mở, focus và mục đang đứng giữ nguyên', async ({ page }) => {
-  await openApp(page);
+  // Ngôn ngữ lời thoại tiếng Việt (mục đầu) để mũi tên xuống đứng ở English như trước; cài mới English mặc định là English
+  await openApp(page, { settings: { language: 'vi' } });
   await page.goto('/#/settings');
   const b = box(page, 'lang-select');
   await b.focus();

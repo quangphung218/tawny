@@ -70,22 +70,22 @@ describe('#86 noteMarkdown', () => {
   it('giữ người phụ trách việc cần làm, mốc thời gian lời thoại, thư mục và nhãn', () => {
     const n = clone(state.notes.find(x => x.id === 'n-standup-0210')!);
     n.tags = ['dự án', 'khách hàng'];
-    n.enhanced = { summary: 'S', points: [], decisions: [], questions: [], actions: [{ text: 'Review PR xuất file Markdown', owner: 'minh', done: false }, { text: 'Không ai làm', owner: '', done: true }] };
+    n.enhanced = { summary: 'S', points: [], decisions: [], questions: [], actions: [{ text: 'Review the Markdown export PR', owner: 'minh', done: false }, { text: 'Không ai làm', owner: '', done: true }] };
     n.transcript = [['minh', 'Hôm qua xong API.', 65.5, 70], ['thu', 'Mình mock xong.']];
     const md = noteMarkdown(n);
-    expect(md).toContain('- [ ] Review PR xuất file Markdown (Văn Minh)');
+    expect(md).toContain('- [ ] Review the Markdown export PR (Ben Carter)');
     expect(md).toContain('- [x] Không ai làm\n');
-    expect(md).toContain('[01:05] **Văn Minh:** Hôm qua xong API.');
+    expect(md).toContain('[01:05] **Ben Carter:** Hôm qua xong API.');
     expect(md).toMatch(/\[\d\d:\d\d\] \*\*[^*]+:\*\* Mình mock xong\./);
     const folder = state.folders.find(f => f.id === n.folder)!;
-    expect(md.split('\n')[4]).toBe(`Thư mục: ${folder.name} · Nhãn: dự án, khách hàng`);
+    expect(md.split('\n')[4]).toBe(`Folder: ${folder.name} · Tags: dự án, khách hàng`);
   });
   it('chưa tóm tắt: không có dòng _Chưa tóm tắt._, không thư mục không nhãn thì không có dòng đó', () => {
     const n = { ...clone(state.notes[0]), enhanced: null, folder: '', tags: [] };
     const md = noteMarkdown(n);
-    expect(md).not.toContain('Chưa tóm tắt');
-    expect(md).not.toContain('Thư mục:');
-    expect(md).not.toContain('Nhãn:');
+    expect(md).not.toContain('Not summarized');
+    expect(md).not.toContain('Folder:');
+    expect(md).not.toContain('Tags:');
   });
 });
 
@@ -111,7 +111,7 @@ describe('#91 sao lưu / khôi phục', () => {
     expect(f.state.schemaVersion).toBe(DATA_VERSION);
     expect(text).not.toContain('sk-SECRET');
     expect(state.settings.ai!.profiles.openai.key).toBe('sk-SECRET-1234'); // state đang dùng không bị sửa
-    expect(backupName(new Date('2026-12-03T10:00:00'))).toBe('cu-not-sao-luu-2026-12-03.json');
+    expect(backupName(new Date('2026-12-03T10:00:00'))).toBe('tawny-backup-2026-12-03.json');
   });
 
   it('sao lưu → khôi phục vào kho trống → state bằng bản gốc (trừ key), Unicode NFD giữ nguyên byte', () => {
@@ -172,13 +172,13 @@ describe('#91 sao lưu / khôi phục', () => {
   for (const [name, make] of bad) {
     it(`file ${name}: báo lỗi, không đổi state lẫn bộ nhớ`, async () => {
       const f = JSON.parse(makeBackup());
-      state.notes[0].title = 'Đang dùng'; mem.set(STORE_KEY, JSON.stringify(state));
+      state.notes[0].title = 'In use'; mem.set(STORE_KEY, JSON.stringify(state));
       const before = clone(state); const stored = mem.get(STORE_KEY);
       const text = make(f);
       expect(readBackup(text).ok).toBe(false);
       await restoreFromFile(file(text)); await settle();
       expect(modalTitle()).toBeNull();
-      expect(toasts().join(' ')).toMatch(name.includes('mới hơn') ? /bản Cú Nốt mới hơn/ : /không phải bản sao lưu của Cú Nốt/);
+      expect(toasts().join(' ')).toMatch(name.includes('mới hơn') ? /newer version of Tawny/ : /isn’t a Tawny backup/);
       expect(clone(state)).toEqual(before);
       expect(mem.get(STORE_KEY)).toBe(stored);
     });
@@ -190,15 +190,15 @@ describe('#91 sao lưu / khôi phục', () => {
     state.notes.splice(1); state.notes[0].title = 'Sửa sau khi sao lưu';
     const before = clone(state);
     await restoreFromFile(file(text)); await settle();
-    expect(modalTitle()).toBe('Khôi phục bản sao lưu?');
-    expect($('#modal-root')!.textContent).toContain(`Bản sao lưu có ${backupTitles.length} ghi chú`);
-    expect($('#modal-root')!.textContent).toContain('File ghi âm không nằm trong bản sao lưu');
+    expect(modalTitle()).toBe('Restore backup?');
+    expect($('#modal-root')!.textContent).toContain(`This backup has ${backupTitles.length} notes`);
+    expect($('#modal-root')!.textContent).toContain('Recording files aren’t in the backup');
     closeModal(true);
     expect(clone(state)).toEqual(before);
     await restoreFromFile(file(text)); await settle();
     $('#modal-root [data-action="confirm-ok"]')!.click();
     expect(state.notes.map(n => n.title)).toEqual(backupTitles);
-    expect(toasts().join(' ')).toContain(`Đã khôi phục ${backupTitles.length} ghi chú.`);
+    expect(toasts().join(' ')).toContain(`Restored ${backupTitles.length} notes.`);
   });
 
   for (const [busy, set] of [['đang ghi âm', () => { rec.active = true; }], ['đang xử lý', () => { proc.noteId = 'n1'; }]] as const) {
@@ -208,7 +208,7 @@ describe('#91 sao lưu / khôi phục', () => {
       set(); const before = clone(state);
       $('#modal-root [data-action="confirm-ok"]')!.click();
       expect(clone(state)).toEqual(before);
-      expect(toasts().join(' ')).toMatch(/Dừng ghi|Đợi xử lý xong/);
+      expect(toasts().join(' ')).toMatch(/Stop recording, then restore|Wait until it finishes, then restore/);
     });
   }
 
@@ -218,8 +218,8 @@ describe('#91 sao lưu / khôi phục', () => {
     await restoreFromFile(file(text)); await settle();
     vi.spyOn(localStorage, 'setItem').mockImplementation(() => { throw new DOMException('full', 'QuotaExceededError'); });
     $('#modal-root [data-action="confirm-ok"]')!.click();
-    expect(toasts().join(' ')).toContain('chưa lưu được');
-    expect(toasts().join(' ')).not.toMatch(/Đã khôi phục \d+ ghi chú/);
+    expect(toasts().join(' ')).toContain('Restored but not saved');
+    expect(toasts().join(' ')).not.toMatch(/Restored \d+ notes?\./);
     expect(mem.has(DRAFT_KEY)).toBe(false);
   });
 
@@ -228,6 +228,6 @@ describe('#91 sao lưu / khôi phục', () => {
     const data = $('#s-data')!;
     expect(data.querySelector('[data-action="backup"]')).not.toBeNull();
     expect(data.querySelector('[data-action="restore"]')).not.toBeNull();
-    expect(data.textContent).toContain('Không gồm file ghi âm và API key');
+    expect(data.textContent).toContain('Recordings and API keys aren’t included');
   });
 });
