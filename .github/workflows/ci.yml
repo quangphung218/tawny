@@ -93,7 +93,9 @@ jobs:
         run: npx playwright install --with-deps chromium
       - if: steps.pw-cache.outputs.cache-hit == 'true'
         run: npx playwright install-deps chromium
-      - run: npm run test:e2e:web -- --shard=${{ matrix.shard }}/2
+      # --retries=1: meter-level tests GA-08/GA-17 sometimes read 0.24–0.29 < 0.3 on CI runners (CLAUDE.md lists both).
+      # A retried pass is reported as "flaky" in the log; a test red twice still fails the job.
+      - run: npm run test:e2e:web -- --shard=${{ matrix.shard }}/2 --retries=1
       - if: failure()
         uses: actions/upload-artifact@v4
         with:
@@ -121,7 +123,7 @@ jobs:
           path: ~/Library/Caches/electron
           key: electron-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('package-lock.json') }}
       - run: npm ci
-      - run: npm run test:e2e:electron
+      - run: npm run test:e2e:electron -- --retries=1
       - if: failure()
         uses: actions/upload-artifact@v4
         with:
