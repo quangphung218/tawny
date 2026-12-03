@@ -1,3 +1,23 @@
 /* English UI text, area "tasks". Add every new key to ../vi/tasks.ts too (TypeScript checks it). */
 export default {
+  title: 'Action items',
+  eyebrow: '{count} open',
+  subtitle: 'Collected from every summarized meeting.',
+  summarizePending: '{count, plural, one {Summarize # unfinished meeting} other {Summarize # unfinished meetings}}',
+  status: 'Status',
+  'status.open': 'Open',
+  'status.done': 'Done',
+  'status.all': 'All',
+  remove: 'Delete task: {text}',
+  'empty.openTitle': 'No open tasks',
+  'empty.openBody': 'Everything in this filter is done.',
+  'empty.doneTitle': 'No completed tasks yet',
+  'empty.doneBody': 'Mark a task as done to see it here.',
+  'empty.allTitle': 'No action items yet',
+  'empty.allBody': 'Summarize a meeting to collect its tasks here.',
+  showAll: 'Show all tasks',
+  openNotes: 'Open notes',
+  recordNow: 'Record now',
+  otherActive: 'Another meeting is being recorded',
+  'none.body': 'Each time you summarize a meeting, Tawny pulls out the action items and collects them here so you can check them off.',
 } satisfies Record<string, string>;
