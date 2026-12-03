@@ -73,8 +73,8 @@ describe('accelerator: ghi phím, kiểm hợp lệ', () => {
     expect(validateAccelerator('')).not.toBeNull();
   });
   it('acceleratorKeys: chữ hiện theo nền tảng', () => {
-    expect(acceleratorKeys(DEFAULT_SHORTCUT, true)).toEqual(['⌘', '⇧', 'R']);
-    expect(acceleratorKeys(DEFAULT_SHORTCUT, false)).toEqual(['Ctrl', 'Shift', 'R']);
+    expect(acceleratorKeys(DEFAULT_SHORTCUT, true)).toEqual(['⌘', '⌥', '⇧', 'R']);
+    expect(acceleratorKeys(DEFAULT_SHORTCUT, false)).toEqual(['Ctrl', 'Alt', 'Shift', 'R']);
   });
 });
 

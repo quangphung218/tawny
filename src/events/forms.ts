@@ -24,6 +24,7 @@ import { tagEditFocusOut, tagEditInput, tagMenuFocusOut } from '../screens/tags'
 import { validateTemplateForm } from '../screens/templates';
 import { renderSidebar } from '../shell';
 import { importAudio } from '../transcript/import';
+import { toggleShortcut } from '../desktop/shortcut';
 
 /* ---------- Mở/đóng các khối <details> Nâng cao: nhớ trạng thái qua mỗi lần vẽ lại ---------- */
 export function onToggle(e) {
@@ -42,6 +43,7 @@ export function onChange(e) {
     case 'set-owner': n.enhanced.actions[+el.dataset.index].owner = el.value; save(); break;
     case 'setting-toggle': { const key = el.dataset.key; if (key.includes('.')) { const [g, k] = key.split('.'); (g === 'privacy' ? privCfg() : g === 'recording' ? recCfg() : g === 'detect' ? detectCfg() : state.settings[g])[k] = el.checked; } else state.settings[key] = el.checked; save(); if (key === 'privacy.localOnly') { if (el.checked) enforceLocal(); else if (privCfg().blockedModel) { delete privCfg().blockedModel; save(); } render(); const t = $(`[data-key="privacy.localOnly"]`); if (t) t.focus(); } toast('Đã lưu cài đặt.', 'info', 1500); break; }
     case 'audio-import': importAudio(el.files && el.files[0]); break;
+    case 'shortcut-toggle': void toggleShortcut(el.checked); break; // Cài đặt › Phím tắt: bật/tắt đăng ký ở tiến trình chính (#82)
     case 'cmp-sel': { const a = $('#cmp-a').value, b = $('#cmp-b').value; const body = $('#cmp-body'); if (body) morph(body, compareBody(n, a, b)); break; } // ô chọn giữ node nên giữ focus, hai cột giữ chỗ cuộn
     case 'chat-on': { const box = $('#ai-chat-model-wrap'); if (box) box.hidden = !el.checked; break; }
     case 'ob-agree': { ob.agree = el.checked; ob.agreeError = false; const f = $('#ob-agree-field'); if (f) f.classList.remove('has-error'); const b = $('[data-action="ob-finish"]'); if (b) { if (el.checked) b.removeAttribute('aria-disabled'); else b.setAttribute('aria-disabled', 'true'); } break; }

@@ -15,7 +15,7 @@ import { killMeetingDetectNow, setupMeetingDetect } from './meeting-detect.js';
 import { killSystemAudioNow, setupSystemAudio } from './system-audio.js';
 import { killWhisperNow, startWhisper, stopWhisper, whisperEndpoint, whisperLogFile, whisperRunning } from './whisper.js';
 import { destroyPopup, hidePopup, isPopupAction, isPopupSender, popupHover, popupResize, setupMeetingPopup, showPopup } from './meeting-popup.js';
-import { setupShortcut } from './shortcut.js';
+import { onShortcutPress, setupShortcut } from './shortcut.js';
 import { createTray, setTrayState, trayRecording, type TrayAction } from './tray.js';
 import { claimSingleInstance, crashNotice, crashTracker, isAppUrl as isAppPageUrl, secondInstanceAction, shouldHideOnClose, stopJobsOf } from './window-life.js';
 import { wipeUserData } from './wipe.js';
@@ -487,10 +487,10 @@ function setupTray() {
 }
 /* ---------- Phím tắt toàn cục bắt đầu/dừng ghi (electron/shortcut.ts): renderer quyết bắt đầu hay dừng ---------- */
 function setupGlobalShortcut() {
-  setupShortcut(isAppUrl, () => {
-    // Bắt đầu ghi cần cửa sổ (hộp xin quyền micro, màn ghi chú); đang ghi thì dừng ngầm, không kéo cửa sổ lên
-    if (!trayRecording()) showMainWindow();
-    if (mainWindow && !mainWindow.isDestroyed()) mainWindow.webContents.send('cu-not:shortcut-toggle');
-  });
+  setupShortcut(isAppUrl, () => onShortcutPress({
+    recording: trayRecording,
+    showWindow: showMainWindow,
+    send: () => { if (mainWindow && !mainWindow.isDestroyed()) mainWindow.webContents.send('cu-not:shortcut-toggle'); },
+  }));
 }
 app.on('window-all-closed', () => { if (!IS_MAC) app.quit(); });
