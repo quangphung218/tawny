@@ -26,17 +26,17 @@ export interface ChoosePortOpts {
 /** Cổng ưu tiên trước (17821 trống lại thì quay về), rồi cổng lần trước, cuối cùng là cổng trống bất kỳ. Trả 0 nếu mọi cổng đều bận. */
 export async function choosePort({ last, preferred = PREFERRED_PORT, isFree = portFree, log = () => {} }: ChoosePortOpts) {
   let port = await isFree(preferred);
-  if (!port) log(`cổng ưu tiên ${preferred} đang bận`);
+  if (!port) log(`preferred port ${preferred} is busy`);
   if (!port && last && last !== preferred) {
     port = await isFree(last);
-    if (!port) log(`cổng đã lưu ${last} đang bận`);
+    if (!port) log(`saved port ${last} is busy`);
   }
   if (!port) {
-    log('lấy cổng trống bất kỳ');
+    log('using any free port');
     port = await isFree(0);
   }
   const tried = last && last !== preferred ? `${preferred}, ${last}` : `${preferred}`;
-  if (!port) log(`mọi cổng đều bận trên ${HOST} (đã thử ${tried} và cổng bất kỳ), không chạy whisper-server`);
-  else log(`chọn cổng ${port}`);
+  if (!port) log(`all ports busy on ${HOST} (tried ${tried} and any free port), not starting whisper-server`);
+  else log(`using port ${port}`);
   return port;
 }

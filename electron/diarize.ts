@@ -77,19 +77,19 @@ export function runDiarize(key: string, wav: Uint8Array, seconds: number, opts: 
       rmSync(file, { force: true });
       resolve(r);
     };
-    jobs.set(key, kind => { log(`huỷ (${kind})`); finish({ ok: false, kind }); });
+    jobs.set(key, kind => { log(`cancelled (${kind})`); finish({ ok: false, kind }); });
     try {
       if (!opts.dir) ensureTempDir(dir);
       writeFileSync(file, wav, { mode: 0o600 });
       child = (opts.start || startJob)({ wav: file, ...diarizer, ...DIARIZE_CONFIG });
-    } catch (e) { log(`không chạy được bộ tách: ${(e as Error).message}`); finish({ ok: false, kind: 'error' }); return; }
-    timer = setTimeout(() => { log(`quá giờ sau ${Math.round((Date.now() - t0) / 1000)} s`); finish({ ok: false, kind: 'timeout' }); }, timeoutMs(seconds));
+    } catch (e) { log(`could not start diarization: ${(e as Error).message}`); finish({ ok: false, kind: 'error' }); return; }
+    timer = setTimeout(() => { log(`timed out after ${Math.round((Date.now() - t0) / 1000)} s`); finish({ ok: false, kind: 'timeout' }); }, timeoutMs(seconds));
     child.done.then(m => {
       if ('segments' in m) {
         // Số đo bộ nhớ của tiến trình tách, để đánh giá tác động lên máy với cuộc họp dài
-        log(`xong ${Math.round(m.seconds || seconds)} s audio trong ${Math.round((Date.now() - t0) / 1000)} s, ${new Set(m.segments.map(s => s[2])).size} người, RSS ${mb(m.rss)} MB, đỉnh RSS ${mb(m.maxRss)} MB`);
+        log(`done: ${Math.round(m.seconds || seconds)} s of audio in ${Math.round((Date.now() - t0) / 1000)} s, ${new Set(m.segments.map(s => s[2])).size} speakers, RSS ${mb(m.rss)} MB, peak RSS ${mb(m.maxRss)} MB`);
         finish({ ok: true, segments: m.segments });
-      } else { log(`lỗi (${m.kind}): ${m.message}`); finish({ ok: false, kind: m.kind }); }
+      } else { log(`error (${m.kind}): ${m.message}`); finish({ ok: false, kind: m.kind }); }
     });
   });
 }
@@ -103,9 +103,9 @@ export function abortDiarizeOf(senderId: number) { stopJobsOf(jobs, senderId, st
 export function setupDiarize(isAppUrl: (url: string) => boolean) {
   // File tạm lần chạy trước để lại (app bị buộc thoát giữa lúc tách)
   const n = sweepTempAudio();
-  if (n) log(`xoá ${n} file tạm của lần chạy trước`);
+  if (n) log(`removed ${n} temp files from the previous run`);
   ipcMain.handle('cu-not:diarize', (e, id: number, wav: unknown, seconds: unknown) => {
-    if (!isAppUrl(e.senderFrame?.url || '')) throw new Error('Không được phép');
+    if (!isAppUrl(e.senderFrame?.url || '')) throw new Error('Not allowed');
     if (!(wav instanceof Uint8Array) || !wav.length) return { ok: false, kind: 'error' };
     return runDiarize(`${e.sender.id}:${id}`, wav, Number(seconds) || 0);
   });
