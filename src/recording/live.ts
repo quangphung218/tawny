@@ -7,7 +7,8 @@ import { toast } from '../core/toast';
 import { blankNote, noteById } from '../data/query';
 import { save } from '../data/save';
 import { go, route } from '../router';
-import { fillAudio, marksHtml, tLine, transcriptPaneHtml } from '../screens/editor';
+import { fillAudio, marksHtml, transcriptPaneHtml } from '../screens/editor';
+import { appendToWindow } from '../transcript/window';
 import { mountMascots } from '../shell/widgets';
 
 /* ---------- Ghi âm ngay, lời thoại mẫu và đánh dấu trong lúc ghi ---------- */
@@ -30,9 +31,9 @@ export function appendLine(n, line) {
   if (!onNote) return;
   const list = $('#transcript-list'); const body = $('#transcript-body'); const stick = atEnd(body);
   if (list) {
-    // Chỉ chèn dòng mới trước dòng "đang nghe", các dòng cũ giữ nguyên node
-    const live = list.querySelector('.t-live'); const t = document.createElement('template'); t.innerHTML = tLine(line, n.transcript.length - 1, n);
-    list.insertBefore(t.content.firstElementChild, live); keepEnd(body, stick);
+    // Chỉ chèn dòng mới trước dòng "đang nghe", các dòng cũ giữ nguyên node. Lời thoại dài: cửa sổ đang ở cuối thì bám cuối
+    // (gỡ dòng đầu cửa sổ, trừ dòng đang focus), đang đọc ở giữa thì chỉ thêm khoảng trống dưới (transcript/window.ts)
+    appendToWindow(n); keepEnd(body, stick);
     const head = $('#side-pane .t-count'); if (head) head.textContent = n.transcript.length + ' đoạn';
   } else {
     // Dòng đầu tiên: trạng thái "đang lắng nghe" chuyển thành danh sách. So khác để giữ đầu khung, file ghi âm, dải đánh dấu.

@@ -22,6 +22,7 @@ import { openMenu } from '../overlays/menu';
 import { openModal } from '../overlays/modal';
 import { audioExt, audioURL } from '../recording/files';
 import { attachTimes, lineTime, TIME_KEYS } from '../transcript/times';
+import { ensureLine, markPlaying, tWindow, windowAttrs, windowLines } from '../transcript/window';
 import { avatar, avatars, mascot, statusBadge } from '../shell/widgets';
 import { folderSuggestHtml } from './folder-suggest';
 import { noteFolderItems } from './folders';
@@ -92,8 +93,9 @@ export function renderEditor(arg) {
 }
 export function transcriptPaneHtml(n) {
   const isRec = rec.active && rec.noteId === n.id;
-  const lines = n.transcript.map((l, i) => tLine(l, i, n)).join('');
-  const body = lines ? `<div class="transcript" id="transcript-list" role="list" aria-label="Lời thoại. Mũi tên lên xuống để đi từng đoạn, Enter để nghe lại đoạn đó">${lines}${isRec && !rec.paused ? `<div class="t-line t-live"><span></span><span class="od-field"><span class="t-typing" aria-label="Đang nghe"><i></i><i></i><i></i></span><span class="t-interim" id="t-interim" aria-live="polite"></span></span></div>` : ''}</div>`
+  // Lời thoại dài chỉ render một cửa sổ dòng quanh chỗ đang xem (transcript/window.ts, #72)
+  const w = n.transcript.length ? tWindow(n) : null; const lines = w ? windowLines(n, w) : '';
+  const body = lines ? `<div class="transcript" id="transcript-list" role="list" aria-label="Lời thoại. Mũi tên lên xuống để đi từng đoạn, Enter để nghe lại đoạn đó" ${windowAttrs(n, w)}>${lines}${isRec && !rec.paused ? `<div class="t-line t-live"><span></span><span class="od-field"><span class="t-typing" aria-label="Đang nghe"><i></i><i></i><i></i></span><span class="t-interim" id="t-interim" aria-live="polite"></span></span></div>` : ''}</div>`
     : isRec ? `<div class="listen-state">${mascot(rec.paused ? 'idle' : 'listening')}<strong>${rec.paused ? 'Đang tạm dừng' : 'Mình đang lắng nghe…'}</strong><span class="small">${n.tsource === 'whisper-pending' ? 'whisper.cpp sẽ tạo lời thoại ngay sau khi dừng ghi.' : 'Lời thoại hiện ở đây ngay khi có người nói.'}</span><span class="t-interim" id="t-interim" aria-live="polite"></span></div>`
     : `<div class="listen-state">${mascot('sleep')}<strong>Chưa có lời thoại</strong><span class="small">Bấm <b>Ghi âm</b> khi cuộc họp bắt đầu.</span>${rec.active ? '' : `<span class="od-cluster" style="--od-gap:8px;justify-content:center"><button class="btn btn-primary btn-sm" data-action="rec-start" data-note="${n.id}">${icon('mic', 'icon icon-sm')}Ghi âm ngay</button><button class="btn btn-sm" data-action="import-audio" data-note="${n.id}">${icon('download', 'icon icon-sm')}Tải file lên</button></span>`}</div>`;
   return `<div class="pane-head"><h3>Lời thoại</h3>${n.transcript.length ? `<span class="small muted od-nowrap t-count">${n.transcript.length} đoạn</span><button class="btn btn-icon btn-sm" data-action="copy-transcript" data-note="${n.id}" aria-label="Sao chép lời thoại">${icon('copy', 'icon icon-sm')}</button>` : ''}</div>${audioStripHtml(n)}${tSourceHtml(n)}${marksHtml(n)}<div class="pane-body" id="transcript-body">${body}</div>`;
@@ -166,10 +168,12 @@ export function marksHtml(n) {
 }
 
 /* ---------- Lời thoại: dòng, nguồn, xuất file ---------- */
-export function tLine(line, i, n) {
+/** tab: chỉ số dòng nhận tabindex 0 (dòng đang đứng của phím mũi tên). */
+export function tLine(line, i, n, tab = 0) {
   const [who, text] = line; const t = lineTime(line, i); const seek = n && n.audio;
   const time = seek ? `<button class="t-time t-seek" data-action="seek" data-t="${t}" tabindex="-1" aria-label="Nghe từ ${fmtTimer(t)}">${icon('play', 'icon icon-xs')}${fmtTimer(t)}</button>` : `<span class="t-time">${fmtTimer(t)}</span>`;
-  return `<div class="t-line" role="listitem" tabindex="${i === 0 ? 0 : -1}" data-t="${t}">${avatar(who)}<div class="od-field"><span class="t-who"><strong>${esc(whoName(n, who))}</strong>${time}</span><span>${esc(text)}</span></div></div>`;
+  const size = n ? n.transcript.length : 0;
+  return `<div class="t-line" role="listitem" tabindex="${i === tab ? 0 : -1}" data-t="${t}" data-i="${i}"${size ? ` aria-posinset="${i + 1}" aria-setsize="${size}"` : ''}>${avatar(who)}<div class="od-field"><span class="t-who"><strong>${esc(whoName(n, who))}</strong>${time}</span><span>${esc(text)}</span></div></div>`;
 }
 function tSourceHtml(n) {
   if (!n.transcript.length && !(rec.active && rec.noteId === n.id)) return '';
@@ -195,11 +199,8 @@ export async function fillAudio() {
   const url = await audioURL(el.dataset.audioId);
   if (!url) { el.closest('.audio-strip').innerHTML = `${icon('alert', 'icon icon-sm')}<span class="small">${audioMissingText()}</span>`; return; }
   el.src = url;
-  el.addEventListener('timeupdate', () => {
-    const lines = $$('#transcript-list .t-line[data-t]'); let cur = null;
-    lines.forEach(l => { if (+l.dataset.t <= el.currentTime + 0.2) cur = l; });
-    lines.forEach(l => l.classList.toggle('is-playing', l === cur && !el.paused));
-  });
+  // Dòng đang phát tìm trên dữ liệu, không quét mọi node (lời thoại dài chỉ render một cửa sổ)
+  el.addEventListener('timeupdate', () => markPlaying(el));
 }
 export function transcriptTxt(n) { return n.transcript.map((l, i) => `[${fmtTimer(lineTime(l, i))}] ${whoName(n, l[0])}: ${l[1]}`).join('\n'); }
 function srtTime(s) { const h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60), sec = Math.floor(s % 60); return `${pad(h)}:${pad(m)}:${pad(sec)},000`; }
@@ -280,9 +281,15 @@ export function redoRefresh() {
 /* Lời thoại: mũi tên lên/xuống đi từng đoạn, Home/End về đầu/cuối, Enter hoặc Space nghe lại đoạn đang đứng */
 export function focusTLine(line, scroll) {
   if (!line) return;
+  const list = line.closest('#transcript-list');
   $$('#transcript-list .t-line[data-t]').forEach(l => l.setAttribute('tabindex', l === line ? '0' : '-1'));
+  if (list && line.dataset.i !== undefined) list.dataset.cur = line.dataset.i;
   line.focus({ preventScroll: true });
-  if (scroll) line.scrollIntoView({ block: 'nearest', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+  if (scroll) line.scrollIntoView({ block: 'nearest', behavior: tScrollBehavior() });
+}
+/** Lời thoại dài (render theo cửa sổ) cuộn tức thì: cuộn mượt đi qua phần chưa render làm cửa sổ dời giữa chừng. */
+export function tScrollBehavior(): ScrollBehavior {
+  return matchMedia('(prefers-reduced-motion: reduce)').matches || $('#transcript-list[data-win]') ? 'auto' : 'smooth';
 }
 /* Ctrl/⌘ + J: nhảy giữa ô ghi chú và khung bên (Lời thoại hoặc Hỏi đáp). Trên mobile tự mở đúng khung */
 export function jumpPane() {
@@ -293,9 +300,11 @@ export function jumpPane() {
   if (want === 'notes') { target = $('#notes-area') || $('.pane-notes [role="tab"][aria-selected="true"]'); label = target && target.id === 'notes-area' ? 'Ô ghi chú' : 'Khung ghi chú'; }
   else if (ui.chatOpen) { target = $('#chat-input'); label = 'Khung hỏi đáp'; }
   else {
-    const lines = $$('#transcript-list .t-line[data-t]');
-    const line = lines.find(l => l.getAttribute('tabindex') === '0') || lines[0];
-    if (line) { focusTLine(line, true); announce('Lời thoại, đoạn ' + (lines.indexOf(line) + 1) + ' trên ' + lines.length); return; }
+    // Dòng đang đứng (mặc định đoạn 1) có thể nằm ngoài cửa sổ đang render: đưa vào trước rồi mới focus
+    const list = $('#transcript-list'); const tn = list && noteById(list.dataset.note);
+    const cur = tn ? Math.min(+list.dataset.cur || 0, tn.transcript.length - 1) : 0;
+    const line = tn ? ensureLine(tn, cur).line : null;
+    if (line) { focusTLine(line, true); announce('Lời thoại, đoạn ' + (cur + 1) + ' trên ' + tn.transcript.length); return; }
     target = focusables(side)[0]; label = 'Khung lời thoại';
   }
   if (!target) { announce(want === 'notes' ? 'Chưa có ô ghi chú' : 'Chưa có lời thoại'); return; }
