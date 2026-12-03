@@ -171,7 +171,8 @@ describe('thẻ app họp trên desktop', () => {
 });
 
 describe('Ghi âm từ thẻ app ưu tiên ghi chú lịch đang diễn ra', () => {
-  beforeEach(() => { state.notes = state.notes.filter(n => !n.calendar); });
+  // Lần trước để lại #/note/…?rec=1 mà không có router xử lý: coi như đã có một lần bắt đầu ghi đang chờ (recOpening)
+  beforeEach(() => { state.notes = state.notes.filter(n => !n.calendar); history.replaceState(null, '', '#/home'); });
 
   it('có cuộc họp trong lịch trong khoảng ±10 phút thì mở ghi chú đó, không tạo Họp Zoom', () => {
     state.notes.unshift(calNote('c-now', '13:30', '14:30') as any, calNote('c-later', '15:00', '15:30') as any);

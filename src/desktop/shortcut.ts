@@ -1,6 +1,6 @@
 import { captureAccelerator, defaultShortcut } from '../config/shortcut';
 import { IS_MAC } from '../core/dom';
-import { rec, state } from '../core/state';
+import { rec, recOpening, state } from '../core/state';
 import { toast } from '../core/toast';
 import { save } from '../data/save';
 import type { ShortcutSettings } from '../data/types';
@@ -13,7 +13,7 @@ import { trayAction } from './menubar';
 
 /** Đang ghi thì dừng, chưa ghi thì bắt đầu. Đang chuẩn bị ghi thì chỉ nhắc, không bắt đầu thêm lần nữa */
 export function shortcutToggle() {
-  if (rec.starting) { toast('Đang chuẩn bị ghi. Chờ một chút nhé.', 'info', 2500); return; }
+  if (recOpening()) { toast('Đang chuẩn bị ghi. Chờ một chút nhé.', 'info', 2500); return; }
   trayAction(rec.active ? 'stop' : 'start');
 }
 

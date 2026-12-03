@@ -71,11 +71,11 @@ test('GA-Q03 bấm Ghi âm ngay rồi Huỷ ở hộp kiểm tra: không ghi, kh
 });
 
 test('GA-Q04 bấm đúp Ghi âm ngay: chỉ một ghi chú, một hộp kiểm tra', async () => {
-  knownBug('QA-004');
   q = await QaApp.open();
   const p = q.page;
   const before = await noteCount();
-  await p.locator('[data-action="new-rec"]').first().dblclick();
+  // Hai lần bấm trong cùng một task: lần hai luôn tới trước hashchange, kết quả không tuỳ tốc độ máy (QA-004)
+  await p.locator('[data-action="new-rec"]').first().evaluate((b: HTMLElement) => { b.click(); b.click(); });
   await expect(p.locator('.modal #modal-title')).toHaveText('Kiểm tra trước khi ghi');
   await expect(p.locator('#modal-root .modal')).toHaveCount(1);
   await p.waitForTimeout(500);
