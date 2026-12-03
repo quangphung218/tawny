@@ -25,7 +25,8 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
 
 /** Đọc `ps -A -o pid=,ppid=,command=`. */
 export function parsePs(out) {
-  return out.split('\n').map(l => l.match(/^\s*(\d+)\s+(\d+)\s+(.*)$/)).filter(Boolean)
+  // Windows (PowerShell) kết thúc dòng bằng \r\n: "." của regex không khớp \r nên phải tách cả \r
+  return out.split(/\r?\n/).map(l => l.match(/^\s*(\d+)\s+(\d+)\s+(.*)$/)).filter(Boolean)
     .map(m => ({ pid: Number(m[1]), ppid: Number(m[2]), command: m[3] }));
 }
 /** Mọi tiến trình con, cháu của pid. */
@@ -89,7 +90,8 @@ export async function checkFuses(app) {
 const missingExe = app => (process.platform === 'darwin' ? `không đọc được CFBundleExecutable trong ${path.join(app, 'Contents', 'Info.plist')}` : `không có file chạy ${executableOf(app)}`);
 /* Windows không có ps: PowerShell in cùng định dạng "pid ppid dòng lệnh" để parsePs đọc chung. Gửi lệnh bằng -EncodedCommand
    (base64 UTF-16LE): dấu " trong -Command bị cách Windows tách tham số làm hỏng (package-smoke 03/12/2026 không thấy renderer). */
-export const PS_WIN = 'Get-CimInstance Win32_Process | ForEach-Object { "$($_.ProcessId) $($_.ParentProcessId) $($_.CommandLine)" }';
+// Ghi thẳng ra [Console]::Out, nối bằng \n: qua Out-Default thì PowerShell ngắt dòng dài theo độ rộng console
+export const PS_WIN = "$l = Get-CimInstance Win32_Process | ForEach-Object { '{0} {1} {2}' -f $_.ProcessId, $_.ParentProcessId, ($_.CommandLine -replace '[\\r\\n]', ' ') }; [Console]::Out.Write(($l -join [char]10))";
 export const psWinArgs = () => ['-NoProfile', '-NonInteractive', '-EncodedCommand', Buffer.from(PS_WIN, 'utf16le').toString('base64')];
 const listProcs = () => parsePs((process.platform === 'win32'
   ? spawnSync('powershell.exe', psWinArgs(), { encoding: 'utf8', maxBuffer: 16 * 1024 * 1024, windowsHide: true })

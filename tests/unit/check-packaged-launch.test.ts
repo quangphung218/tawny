@@ -110,6 +110,11 @@ describe('check-packaged-launch: Linux, Windows', () => {
     expect(hasRenderer(lin, 10)).toBe(true);
     const win = parsePs(['4000 1 C:\\Tawny\\Tawny.exe', '4001 4000 "C:\\Tawny\\Tawny.exe" --type=gpu-process'].join('\n'));
     expect(hasRenderer(win, 4000)).toBe(false);
+    // Dòng Windows kết thúc bằng \r\n; tiến trình hệ thống không có dòng lệnh
+    const crlf = parsePs(['4 0 ', '4000 1 C:\\Tawny\\Tawny.exe', '4002 4000 "C:\\Tawny\\Tawny.exe" --type=renderer --lang=en-US', ''].join('\r\n'));
+    expect(crlf.map(p => p.pid)).toEqual([4, 4000, 4002]);
+    expect(crlf[2].command).not.toContain('\r');
+    expect(hasRenderer(crlf, 4000)).toBe(true);
   });
 });
 
