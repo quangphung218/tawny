@@ -5,6 +5,14 @@ import { expect, test, type Page } from '@playwright/test';
 
 const STORE_KEY = 'hat-ghi-chu-proto-v1';
 
+// SpeechRecognition.available (màn Cài đặt) làm renderer Chromium headless crash, như parity.spec.ts: bỏ API này
+test.beforeEach(async ({ page }) => {
+  await page.addInitScript(() => {
+    const w = window as any;
+    for (const C of [w.SpeechRecognition, w.webkitSpeechRecognition]) if (C) Object.defineProperty(C, 'available', { value: undefined, configurable: true });
+  });
+});
+
 /** Cài mới rồi bỏ qua phần làm quen (đặt onboarded như parity.spec.ts), mở màn `hash` */
 async function freshOnboarded(page: Page, hash = '#/home') {
   await page.goto('/#/home');
@@ -39,7 +47,7 @@ test('đổi Language sang Tiếng Việt: Home, Cài đặt, trình soạn đ�
   await page.goto('/#/home');
   await expect(page.locator('#home-title')).toContainText(/^Chào buổi/);
   await page.goto('/#/note/n-standup-0210');
-  await expect(page.getByRole('tab', { name: 'Lời thoại' }).or(page.getByText('Lời thoại').first())).toBeVisible();
+  await expect(page.locator('#view')).toContainText('Ghi chú của tôi');
 
   // Mở lại app: vẫn tiếng Việt; dữ liệu mẫu đã tạo bằng English thì giữ nguyên (không dịch dữ liệu đã lưu)
   await page.reload();

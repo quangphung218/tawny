@@ -24,8 +24,17 @@ export function applyDocText() {
 /** Báo ngôn ngữ cho tiến trình chính (bản desktop) */
 function tellMain(l: Locale) { bridge()?.locale?.set(l); }
 
+/** Vẽ lại mà giữ chữ đang gõ dở: ô nhập có id mà giá trị khác giá trị ban đầu (Tên hiển thị, Câu thông báo ở màn Cài đặt
+    chưa bấm Lưu) được gán lại sau khi vẽ, vì vẽ lại theo ngôn ngữ mới đặt lại value của ô */
+function keepTyping(draw: () => void) {
+  const dirty = [...document.querySelectorAll<HTMLInputElement | HTMLTextAreaElement>('#view input[id], #view textarea[id]')]
+    .filter(el => el.type !== 'checkbox' && el.type !== 'radio' && el.value !== el.defaultValue).map(el => [el.id, el.value] as const);
+  draw();
+  for (const [id, v] of dirty) { const el = document.getElementById(id) as HTMLInputElement | null; if (el && el.value !== v) el.value = v; }
+}
+
 /** Gọi một lần lúc khởi động: áp chữ tĩnh, báo tiến trình chính, rồi theo dõi mỗi lần đổi */
 export function initLocale() {
   applyDocText(); tellMain(getLocale());
-  onLocaleChange(l => { applyDocText(); tellMain(l); render(); });
+  onLocaleChange(l => { applyDocText(); tellMain(l); keepTyping(render); });
 }
