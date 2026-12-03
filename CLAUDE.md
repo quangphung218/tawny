@@ -32,7 +32,7 @@ Kiểm tra:
 - `npm run test:e2e:offline`: Playwright như khi mất mạng, request ra ngoài localhost đi qua proxy chết (`playwright.offline.config.ts`)
 - `npm run test:e2e:review`: bộ review P28 (`playwright.review.config.ts`); `p28-shots`, `p28-electron` ghi ảnh và số đo vào `docs/reports/p28/evidence/`, `p28-gate` là cổng nghiệm thu
 
-Spec trong `tests/e2e/evidence/` và `whisper-dev.spec.ts` tự bỏ qua nếu thiếu điều kiện; bảng điều kiện ở README mục "Kiểm thử".
+Spec trong `tests/e2e/evidence/` và `whisper-dev.spec.ts` tự bỏ qua nếu thiếu điều kiện; bảng điều kiện ở `docs/phat-trien.md` mục "Kiểm thử".
 
 ## Cấu trúc
 

@@ -1,0 +1,288 @@
+# Tawny user guide
+
+Tawny records meetings, turns speech into text and summarises them into key points, decisions and action items. This guide covers installing the app, permissions, choosing an AI model and each screen. The Vietnamese version is [huong-dan-su-dung.md](huong-dan-su-dung.md).
+
+> The interface is in Vietnamese for now. Button and menu names below are given in English with the Vietnamese label in brackets the first time, e.g. **Record now** (*Ghi âm ngay*), so you can find them on screen.
+
+## Contents
+
+- [Install](#install)
+- [First launch](#first-launch)
+- [Permissions: microphone, system audio, calendar](#permissions-microphone-system-audio-calendar)
+- [Choose and connect an AI model](#choose-and-connect-an-ai-model)
+- [Record a meeting](#record-a-meeting)
+- [Calendar and meeting prompts](#calendar-and-meeting-prompts)
+- [Import an existing recording](#import-an-existing-recording)
+- [Transcript](#transcript)
+- [Summary](#summary)
+- [Action items](#action-items)
+- [Ask about a meeting](#ask-about-a-meeting)
+- [Folders, tags and templates](#folders-tags-and-templates)
+- [Search and Quick find (⌘K)](#search-and-quick-find-k)
+- [Keyboard shortcuts](#keyboard-shortcuts)
+- [Export and delete data](#export-and-delete-data)
+- [Settings](#settings)
+- [Troubleshooting](#troubleshooting)
+
+## Install
+
+Download the build for your system from the project's GitHub Releases page and follow the steps in the [README](../README.md#install). Builds are not signed with a paid certificate yet, so the first launch needs one extra confirmation (macOS: **System Settings › Privacy & Security › Open Anyway**; Windows: **More info › Run anyway**).
+
+On macOS the app may appear as `CuNot` in Applications (the app's earlier name). If an older app called "Cú Nốt" is still there, delete it: it no longer opens.
+
+## First launch
+
+1. **Step 1 of 2:** type the name the app should call you (optional) and click **Continue** (*Tiếp tục*).
+2. **Step 2 of 2:** "Where your data lives". Read the seven privacy points, tick **I have read and agree** (*Tôi đã đọc và đồng ý*) and click **Agree and start** (*Đồng ý và bắt đầu*).
+
+The Home screen opens with a few sample notes. The "Viewing sample data" banner has **Delete sample data** (*Xoá dữ liệu mẫu*); notes you create yourself are never removed by it. The "Get started" card walks you through three steps: record a test, summarise it, look at the action items. **Hide guide** (*Ẩn hướng dẫn*) dismisses it.
+
+You need to choose an AI model before you can summarise: see [Choose and connect an AI model](#choose-and-connect-an-ai-model).
+
+## Permissions: microphone, system audio, calendar
+
+### Microphone
+
+The first time you record, macOS asks whether the app may use the microphone. Click **Allow**. If you clicked Don't Allow: open **System Settings › Privacy & Security › Microphone**, turn the app on, then quit it with ⌘Q and open it again.
+
+### System audio (Zoom, Meet, Teams…)
+
+By default only the microphone is recorded. For online meetings you can also capture what the other people say through your speakers or headphones (macOS 14.2 or later):
+
+1. **Settings › Microphone and recording › Source** (*Cài đặt › Micro và ghi âm › Nguồn thu*): choose **Microphone and system audio** (*Micro và âm thanh của máy*). You can also pick it in the pre-recording check.
+2. The first recording with this source asks for permission to capture system audio. Click **Allow**.
+3. When it works, the app says "Started recording microphone and system audio".
+
+If the app says it could not capture system audio and records the microphone only: open **System Settings › Privacy & Security › Screen & System Audio Recording**, turn the app on (check Microphone too), quit with ⌘Q and reopen. If system audio drops during a recording, the app keeps recording from the microphone and tells you.
+
+**Settings › Advanced › App permissions** shows the current state of each permission.
+
+### Calendar
+
+The first time you turn on **Settings › Calendar › Mac calendar** (*Lịch trên máy Mac*), macOS asks for calendar access. If you denied it, the line under the switch says macOS is blocking calendar access: allow the app in **System Settings › Privacy & Security › Calendars** and come back.
+
+## Choose and connect an AI model
+
+Open **AI models** (*Model AI*) in the sidebar. It has two blocks:
+
+- **Step 1 · Speech to text:** whisper.cpp, bundled with the app and running on your computer. Nothing to set up.
+- **Step 2 · Summary and Q&A:** you choose. The app does not pick a model for you.
+
+| Provider | Runs where | You need |
+| --- | --- | --- |
+| Ollama | Your computer | The Ollama app and a downloaded model |
+| LM Studio | Your computer | LM Studio, a model, and its local server turned on |
+| Google (Gemini), OpenAI, Anthropic | Provider's servers | An API key from the provider |
+
+### Local or cloud
+
+- **Local models** (Ollama, LM Studio): notes and transcripts never leave your computer and work offline. Your computer needs to be powerful enough for the model.
+- **Cloud models**: every summary or question sends the meeting's typed notes and transcript to the provider you chose, billed to the account behind your API key. Only use them if you accept that, especially for sensitive meetings.
+
+The **Local only** switch (*Chỉ trên máy*) at the top of the screen is on by default and locks cloud providers.
+
+### Ollama (recommended)
+
+1. Install Ollama from [ollama.com/download](https://ollama.com/download).
+2. Download a model in Terminal, for example `ollama pull qwen2.5:7b`.
+3. Keep the Ollama app running.
+4. In **AI models**, choose **Ollama** under Summary and Q&A and click **Connect** (*Kết nối*). The label changes to "Connected · N models".
+5. Pick a model in **Model** and click **Save** (*Lưu*).
+
+LM Studio works the same way; the default address is `http://localhost:1234/v1`.
+
+### Google Gemini, OpenAI or Anthropic
+
+1. Create an API key on the provider's website.
+2. Turn off **Local only**, choose the provider, paste the key and click **Connect**.
+3. Pick a model and save.
+
+The key is encrypted in your system keychain. The key field always stays empty; a saved key shows as "Key saved ••••1234", and **Remove key** deletes it. Long meetings are split into parts and merged, as with Ollama. The web build cannot use cloud providers.
+
+**Advanced** in the Summary block lets you use a different model for Q&A, set the creativity (temperature) and edit the summary prompt (**Restore the original prompt** resets it).
+
+## Record a meeting
+
+### Start
+
+- Home: **Record now** (*Ghi âm ngay*) creates a note and records into it.
+- In a note: **Record** in the toolbar, or press R.
+- An upcoming meeting card on Home, the "meeting app is using the microphone" prompt, or the menu bar icon (**Start recording**).
+- The global shortcut set in **Settings › Shortcuts**, from any app.
+
+The first time (or after changing microphone) the **Check before recording** dialog appears: pick the microphone and say something until it reports a good level, choose **Microphone only** (in-person) or **Microphone and system audio** (online), tell the participants (**Copy this text** gives you a notice for the meeting chat) and tick that they agreed, then **Start recording**. A 3-second countdown follows. **Skip this step next time** hides the dialog.
+
+### While recording
+
+- A red dot and a timer show the recording. **Pause** / **Resume**, **Bookmark** (M) marks a moment.
+- Type key points into the note while you listen.
+- You can move to other screens; the recording bar at the bottom has **Back** and **Stop**.
+- Closing the window (red button or ⌘W) only hides it and the recording continues. Reopen from the Dock or the menu bar. ⌘Q quits; while recording, the app asks first.
+
+### Menu bar icon
+
+On macOS an owl icon sits in the menu bar even when the window is closed. While recording it shows a dot and an `mm:ss` timer (⏸ when paused). The menu has **Start recording** or **Stop recording**, **Open** and **Quit**. Start recording from the menu records into the calendar meeting happening now, or into a new "Quick recording" note.
+
+### When recording stops by itself
+
+The app stops, saves and tells you why, without asking:
+
+| When | |
+| --- | --- |
+| The meeting app releases the microphone (you left the call) and no other meeting app uses it | after 3 seconds; needs **Meeting app uses microphone** turned on |
+| No sound for the silence limit | 15 minutes by default |
+| The Mac goes to sleep | desktop app |
+| A calendar meeting is 5 minutes past its end and the last 2 minutes were silent | |
+| The maximum length is reached | 3 hours by default |
+
+Change or turn off the limits in **Settings › Advanced › Recording behaviour**.
+
+### After stopping
+
+By default the app processes the recording: the bottom bar shows "Transcribing", then "Summarising". You can keep working or click **Cancel**. Without a summary model the app asks you to choose one; the transcript is still made.
+
+To review first, turn off **Process after recording** in **Settings › Notes**. Stopping then opens **Review recording**: name each speaker, choose **Keep file** or **Keep transcript only**, then **Save** or **Save and summarise**.
+
+## Calendar and meeting prompts
+
+### Mac calendar
+
+Tawny reads the macOS Calendar app, including Google or Outlook accounts added to it. Calendar data never leaves the computer.
+
+1. **Settings › Calendar**, turn on **Mac calendar** and allow access.
+2. Today's and tomorrow's meetings appear as notes on Home and in Notes. All-day events are skipped.
+
+The calendar is re-read when the app opens, when you return to its window and every 10 minutes. Notes you have written, recorded or summarised are never changed or removed when an event moves or is cancelled. To be reminded before meetings, turn on **Settings › Auto-detect › Calendar meetings** and choose 1, 5 or 15 minutes.
+
+### Meeting app is using the microphone
+
+Turn on **Settings › Auto-detect › Meeting app uses microphone** (macOS 14+). When Zoom, Microsoft Teams, Slack (huddles), Webex, FaceTime or a browser (Chrome, Edge, Safari, Arc, Firefox, Brave; usually Google Meet) starts using the microphone, a prompt appears:
+
+- **Record** starts recording, into the current calendar meeting's note if there is one.
+- **Dismiss** closes it until the app uses the microphone again.
+- **Don't ask for <app>** stops prompts for that app, including the auto-stop. Undo it in **Settings › Auto-detect › Don't ask for › Ask again**.
+
+No prompt appears while you are recording, or for apps that are not meeting apps.
+
+### Floating popup
+
+When the Tawny window is closed or behind another app, the prompts also appear as a small popup in the top-right corner, above full-screen meeting apps. It does not take keyboard focus; click it, then Enter records and Esc dismisses. It hides after 15 seconds unless the pointer is over it. Turn it off with **Settings › Auto-detect › Floating popup when a meeting starts**.
+
+## Import an existing recording
+
+**Recordings** (*Ghi âm*) › **Upload file**: choose an `.mp3`, `.m4a`, `.wav`, `.webm`, `.ogg` or `.aac` file up to 500 MB. A new note named after the file is created and transcribed. A note without a transcript also has **Upload file** in its Transcript panel; if the note already has audio, the app asks before replacing it.
+
+The Recordings screen lists every file: play, **Transcribe** or **Transcribe again**, **Download**, **Delete file** (the transcript and note stay).
+
+## Transcript
+
+Open a note; the **Transcript** panel is on the right (on narrow windows, switch with the **Transcript** button).
+
+- Each segment shows the speaker and a timestamp; click a timestamp to play from there. Arrow keys move between segments, Enter plays.
+- "Source" says how the transcript was made, e.g. "whisper.cpp on this computer".
+- **Transcribe again**, **Download recording**, and a copy button for the whole transcript.
+- Rename speakers: the note's **⋯** menu › **Name speakers**. **Delete transcript** is in the same menu.
+
+### Who said what
+
+With **Microphone and system audio**, speakers are split automatically: the microphone is you (the name in **Settings › Account**, or "Me"), the system audio is "Other side". For calls with several people on the other side, turn on **Settings › Transcript › Speaker separation** (off by default). After transcription the bottom bar shows "Separating speakers" and the other side becomes "Other side 1", "Other side 2"… It runs on your computer and adds a few minutes for long meetings; **Cancel** keeps the Me / Other side split. Microphone-only recordings cannot be split this way.
+
+## Summary
+
+In a note, click **Summarise meeting** or press ⌘ Enter. It needs typed notes or a transcript, and no recording in progress. The **Summary** tab shows an overview, key points, decisions, action items and open questions.
+
+- Click text to edit it. Click a timestamp next to a point to hear it or see the original transcript.
+- A summary marked "Sample result, not from a real model" comes with the sample data. Summarise again to get one from your model.
+- Each run creates a version. The version bar lets you go back and forth (older versions are read-only), **Use this version**, **Compare** two versions side by side, or **Try another model** (one model, or two in parallel and compare). The current version stays until you choose another.
+
+The **My notes** tab holds what you typed. **Analysis** shows segments, words, speaking pace, who spoke most and keywords, computed on your computer. Home and Action items offer **Summarise N pending meetings** when some are not summarised yet.
+
+## Action items
+
+Every summary extracts action items; the **Action items** screen gathers them by meeting. Tick to complete, filter **Open**, **Done**, **All**, delete with the bin (undo from the notification or ⌘Z), and add items in the Summary tab with **Add item**. Home shows open items on the right.
+
+## Ask about a meeting
+
+In a note, click **Ask about the meeting** or press C. Pick a suggested question or type your own; answers are based on that meeting's notes and transcript and use the summary model. Close the panel with X to return to the transcript.
+
+## Folders, tags and templates
+
+**Folders.** Create them under **Folders** in the sidebar with **New folder** (up to 30 characters, unique). Rename or delete from the **…** menu next to a folder, or double-click the name. Deleting a folder keeps its notes (they become unfiled; undo is offered). Move a note from its toolbar **…** › **Move to folder**, or with the folder picker under the title. When the model summarises an unfiled note it may suggest a folder: **Accept** moves the note (creating the folder if needed), **Dismiss** hides the suggestion.
+
+**Tags.** Lowercase, up to 20 characters. In a note, **Add tag**, type and press Enter; suggestions come from tags used elsewhere. Remove with the X on the tag. In **Notes**, the **Tags** list on the left filters by tag, combined with folder, status and search.
+
+**Templates.** Sections to fill in during a meeting, e.g. "Daily standup". New notes use the default template. The **Templates** screen creates, edits, deletes and sets the default; **Template** in a note inserts one.
+
+## Search and Quick find (⌘K)
+
+The **Notes** screen searches titles, content, participants and tags, with filters for All, Not summarised, Summarised, Has open items, folder and tag. ⌘K (or **Quick find** in the sidebar) opens a palette for notes, action items and commands; arrows to move, Enter to open, Esc to close.
+
+## Keyboard shortcuts
+
+Press `?` at any time to see them.
+
+| Action | Keys |
+| --- | --- |
+| New note | N |
+| Quick find and commands | ⌘ K |
+| Start / stop recording | R |
+| Bookmark while recording | M |
+| Summarise meeting | ⌘ Enter |
+| Ask about the meeting | C |
+| Jump between notes and transcript | ⌘ J |
+| Undo the last delete | ⌘ Z |
+| Home / Notes / Action items / Recordings / AI models | G then H / N / T / R / A |
+| Show shortcuts | ? |
+| Close a dialog | Esc |
+
+## Export and delete data
+
+All notes, transcripts and recordings are stored only on this computer.
+
+**Export a note:** **Export** in the note: copy for Slack (formatted), copy Markdown, download the summary (.md), the full note (.md: summary, notes and transcript), the transcript (.txt with timestamps), subtitles (.srt) or the audio file. Unavailable items are greyed out with the reason. **Export everything:** **Settings › Data › Export Markdown** (one file to read, not to restore).
+
+**Backup and restore:** **Settings › Data › Backup** downloads a `.json` file with your notes, folders, tags, templates and settings. It does not include audio files or API keys. **Restore…** reads that file back; Tawny asks before replacing what you have, and keeps your data untouched if the file is damaged or comes from a newer version.
+
+**Delete:** a note from its **⋯** menu (with its transcript, audio and summary; cannot be undone); all recordings from **Settings › Data › Delete all** (notes and transcripts stay); everything from **Settings › Data › Delete everything**. **Settings › Privacy › Auto-delete recordings** removes audio after 7, 30 or 90 days.
+
+## Settings
+
+| Section | Contains |
+| --- | --- |
+| Account | Display name |
+| Appearance | Light, dark or system. The button at the bottom of the sidebar switches quickly. |
+| Microphone and recording | Microphone, test, source, quality |
+| Auto-detect | Calendar reminders, meeting app prompts, floating popup (desktop), switch to a newly connected microphone |
+| Transcript | Meeting language (Vietnamese, English, auto), recognition model, speaker separation |
+| Privacy | Local only, reminder to tell participants, notice text, auto-delete recordings, privacy policy |
+| Calendar | Mac calendar |
+| Notes | Default template, summary model, process after recording |
+| Shortcuts | Shortcut list and the global recording shortcut |
+| Data | Export, delete recordings, delete everything |
+| Advanced | App permissions, noise suppression, echo cancellation, auto gain, pre-recording check, countdown, silence auto-stop, maximum length, speaker labels, storage |
+
+## Troubleshooting
+
+**macOS will not open the app.** Use **System Settings › Privacy & Security › Open Anyway** once (see [Install](#install)). Delete any older "Cú Nốt" app.
+
+**Microphone blocked.** Turn the app on in **System Settings › Privacy & Security › Microphone** and reopen it. After installing a new version macOS may forget the permission: turn the app off and on again there.
+
+**Only my voice is recorded in an online meeting.** Choose **Microphone and system audio** and allow system audio capture ([System audio](#system-audio-zoom-meet-teams)).
+
+**After an update, system audio or calendar stopped working.** Turn the app off and on again under **Screen & System Audio Recording** or **Calendars** in Privacy & Security, then quit (⌘Q) and reopen.
+
+**No "meeting app is using the microphone" prompt.** Check that **Meeting app uses microphone** is on and says "watching", and the app is not in **Don't ask for**. If it reports an error, turn the switch off and on.
+
+**The app keeps running after closing the window.** That is intended so it can prompt and record. Quit with ⌘Q or **Quit** in the menu bar.
+
+**"This version has no speaker separation".** The transcript still splits Me and Other side; install the latest version to get separation.
+
+**No transcript; "the bundled whisper.cpp is not running".** Quit with ⌘Q and reopen. For a saved recording, open **Recordings** and click **Transcribe**.
+
+**"No summary model selected".** Follow [Choose and connect an AI model](#choose-and-connect-an-ai-model).
+
+**Cannot reach `http://localhost:11434`.** Ollama is not running: open it and try again. If it has no model, run `ollama pull <model>`.
+
+**The model returned an invalid format.** The previous summary is kept. Try a larger model or lower the creativity in AI models › Advanced.
+
+**Cloud provider: invalid key, quota exceeded, cannot reach, overloaded, or content too long.** Paste a valid key and **Reconnect**; wait or top up for quota; check the network and **Retry**; for overload, wait a few minutes or pick a lighter model; for content too long, shorten the typed notes (long transcripts are already split). The previous summary is always kept.

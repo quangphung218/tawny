@@ -1,0 +1,268 @@
+// Writes THIRD_PARTY_NOTICES.md: every third-party component the packaged app ships, with licence, source and copyright,
+// plus the licence texts those licences ask us to pass on.
+//   npm run notices            regenerate THIRD_PARTY_NOTICES.md
+//   npm run notices -- --check exit 1 if THIRD_PARTY_NOTICES.md is out of date (tests/unit/third-party-notices.test.ts does the same)
+// Two parts:
+//   - npm production packages: read from package-lock.json (packages not marked dev) and their LICENSE files in node_modules.
+//     Adding a dependency without re-running this script makes the unit test fail.
+//   - binaries and models downloaded by scripts/fetch-whisper.sh, scripts/whisper-dev*.mjs and scripts/fetch-diarize.mjs, and
+//     Electron itself: kept by hand in BUNDLED below. Licences checked at the source on 2026-12-03 (see each `checked` field).
+//     The unit test fails when a fetch script names a model, archive or download URL that BUNDLED does not mention.
+import { existsSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
+import path from 'node:path';
+import { pathToFileURL } from 'node:url';
+import { MODELS, SHERPA } from './fetch-diarize.mjs';
+import { DEFAULT_DEV_MODEL, VAD_MODEL } from './whisper-dev-env.mjs';
+import { APP_PREFERRED_MODEL } from './whisper-bundle.mjs';
+
+export const ROOT = path.resolve(import.meta.dirname, '..');
+export const OUT = path.join(ROOT, 'THIRD_PARTY_NOTICES.md');
+
+const read = file => readFileSync(path.join(ROOT, file), 'utf8');
+const lock = () => JSON.parse(read('package-lock.json'));
+
+/** whisper.cpp tag pinned in scripts/fetch-whisper.sh (whisper:dev builds the same tag). */
+export function whisperTag() {
+  const m = read('scripts/fetch-whisper.sh').match(/WHISPER_TAG="\$\{WHISPER_TAG:-([^}]+)\}"/);
+  if (!m) throw new Error('WHISPER_TAG not found in scripts/fetch-whisper.sh');
+  return m[1];
+}
+
+/** Version of a package as locked in package-lock.json (dev or not). */
+function lockedVersion(name) {
+  const v = lock().packages[`node_modules/${name}`]?.version;
+  if (!v) throw new Error(`${name} is not in package-lock.json`);
+  return v;
+}
+
+const MIT_TEXT = `Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.`;
+
+/**
+ * Components the packaged app ships that are not npm production packages. `files` and `urls` must cover what the fetch
+ * scripts download (checked by the unit test). `where` is the path inside the macOS app bundle.
+ */
+export function bundled() {
+  const tag = whisperTag();
+  const electron = lockedVersion('electron');
+  const segmentation = MODELS.find(m => m.file.startsWith('pyannote'));
+  const embedding = MODELS.find(m => m.file.startsWith('3dspeaker'));
+  if (!segmentation || !embedding) throw new Error('scripts/fetch-diarize.mjs MODELS changed: update BUNDLED in scripts/third-party-notices.mjs');
+  return [
+    {
+      name: 'Electron (includes Chromium, Node.js and their third-party code)',
+      version: electron,
+      license: 'MIT',
+      copyright: ['Copyright (c) Electron contributors', 'Copyright (c) 2013-2020 GitHub Inc.'],
+      source: 'https://github.com/electron/electron',
+      where: 'the whole application bundle (Electron Framework)',
+      files: [],
+      urls: [],
+      checked: 'node_modules/electron/dist/LICENSE',
+      note: 'Chromium and the libraries it bundles (including FFmpeg parts under LGPL-2.1, used as the dynamically loaded library that Electron ships) carry their own notices in `LICENSES.chromium.html`, which Electron distributes next to the app (`node_modules/electron/dist/LICENSES.chromium.html` in a source checkout).',
+    },
+    {
+      name: 'whisper.cpp / ggml (`whisper-server`)',
+      version: tag,
+      license: 'MIT',
+      copyright: ['Copyright (c) 2023-2024 The ggml authors'],
+      source: 'https://github.com/ggml-org/whisper.cpp',
+      where: 'Contents/Resources/whisper/bin/whisper-server',
+      files: [],
+      urls: ['https://github.com/ggml-org/whisper.cpp'],
+      checked: `https://github.com/ggml-org/whisper.cpp/blob/${tag}/LICENSE`,
+      note: '`whisper-server` is built from source and statically links code that whisper.cpp vendors: cpp-httplib (MIT, Copyright (c) 2025 Yuji Hirose), JSON for Modern C++ (MIT, Copyright (c) 2013-2022 Niels Lohmann), miniaudio (public domain or MIT-0, David Reid) and stb_vorbis (public domain or MIT, Copyright (c) 2017 Sean Barrett). The MIT notices of these libraries are the MIT text below with the copyright lines given here.',
+    },
+    {
+      name: 'Whisper speech recognition models, ggml format',
+      version: 'ggml conversion on huggingface.co/ggerganov/whisper.cpp',
+      license: 'MIT',
+      copyright: ['Copyright (c) 2022 OpenAI'],
+      source: 'https://huggingface.co/ggerganov/whisper.cpp',
+      where: 'Contents/Resources/whisper/models/',
+      files: [DEFAULT_DEV_MODEL, APP_PREFERRED_MODEL],
+      urls: ['https://huggingface.co/ggerganov/whisper.cpp/resolve/main/'],
+      checked: 'https://huggingface.co/ggerganov/whisper.cpp (license: mit), https://github.com/openai/whisper/blob/main/LICENSE',
+      note: `Release builds ship one model: \`${DEFAULT_DEV_MODEL}\` by default, or \`${APP_PREFERRED_MODEL}\` when built with \`WHISPER_MODEL\`.`,
+    },
+    {
+      name: 'Silero VAD, ggml format',
+      version: VAD_MODEL.replace(/^ggml-silero-(v[\d.]+)\.bin$/, '$1'),
+      license: 'MIT',
+      copyright: ['Copyright (c) 2020-present Silero Team'],
+      source: 'https://huggingface.co/ggml-org/whisper-vad',
+      where: `Contents/Resources/whisper/vad/${VAD_MODEL}`,
+      files: [VAD_MODEL],
+      urls: ['https://huggingface.co/ggml-org/whisper-vad/resolve/main/'],
+      checked: 'https://huggingface.co/ggml-org/whisper-vad (license: mit), https://github.com/snakers4/silero-vad/blob/master/LICENSE',
+    },
+    {
+      name: 'sherpa-onnx (`sherpa-onnx-offline-speaker-diarization` and its libraries)',
+      version: SHERPA.version,
+      license: 'Apache-2.0',
+      copyright: ['Copyright the sherpa-onnx authors (k2-fsa)'],
+      source: 'https://github.com/k2-fsa/sherpa-onnx',
+      where: 'Contents/Resources/diarize/bin/',
+      files: [SHERPA.file],
+      urls: [SHERPA.url],
+      checked: 'https://github.com/k2-fsa/sherpa-onnx/blob/master/LICENSE (no NOTICE file in the repository)',
+      note: 'Used unmodified, as published on the project\'s GitHub release. The release archive has no NOTICE file.',
+    },
+    {
+      name: 'ONNX Runtime (`libonnxruntime.dylib`, shipped inside the sherpa-onnx release)',
+      version: `as bundled with sherpa-onnx ${SHERPA.version}`,
+      license: 'MIT',
+      copyright: ['Copyright (c) Microsoft Corporation'],
+      source: 'https://github.com/microsoft/onnxruntime',
+      where: 'Contents/Resources/diarize/bin/libonnxruntime.dylib',
+      files: ['libonnxruntime.dylib'],
+      urls: [],
+      checked: 'https://github.com/microsoft/onnxruntime/blob/main/LICENSE',
+    },
+    {
+      name: 'pyannote segmentation-3.0 (sherpa-onnx export)',
+      version: `commit ${segmentation.url.match(/resolve\/([0-9a-f]{7})/)?.[1]}`,
+      license: 'MIT',
+      copyright: ['Copyright (c) 2022 CNRS'],
+      source: 'https://huggingface.co/pyannote/segmentation-3.0',
+      where: `Contents/Resources/diarize/${segmentation.file}`,
+      files: [segmentation.file],
+      urls: [segmentation.url],
+      checked: 'https://huggingface.co/csukuangfj/sherpa-onnx-pyannote-segmentation-3-0/blob/main/LICENSE, https://huggingface.co/pyannote/segmentation-3.0 (license: mit)',
+    },
+    {
+      name: '3D-Speaker CAM++ speaker embedding (speech_campplus_sv_en_voxceleb_16k, sherpa-onnx export)',
+      version: `commit ${embedding.url.match(/resolve\/([0-9a-f]{7})/)?.[1]}`,
+      license: 'Apache-2.0',
+      copyright: ['Copyright the 3D-Speaker authors (modelscope/3D-Speaker)'],
+      source: 'https://modelscope.cn/models/iic/speech_campplus_sv_en_voxceleb_16k',
+      where: `Contents/Resources/diarize/${embedding.file}`,
+      files: [embedding.file],
+      urls: [embedding.url],
+      checked: 'ModelScope API for iic/speech_campplus_sv_en_voxceleb_16k (License: Apache License 2.0), https://github.com/modelscope/3D-Speaker/blob/main/LICENSE',
+      note: 'The mirror on huggingface.co/csukuangfj/speaker-embedding-models states no licence; the licence above is the one of the original model on ModelScope.',
+    },
+  ];
+}
+
+/** npm packages the app ships: every package in package-lock.json not marked dev (the root project excluded). */
+export function productionPackages(lockJson = lock()) {
+  return Object.entries(lockJson.packages)
+    .filter(([key, p]) => key && !p.dev && !p.link)
+    .map(([key, p]) => ({ name: key.replace(/^.*node_modules\//, ''), version: p.version, license: p.license || 'UNKNOWN', dir: key }))
+    .sort((a, b) => a.name.localeCompare(b.name));
+}
+
+function licenseFile(dir) {
+  const abs = path.join(ROOT, dir);
+  if (!existsSync(abs)) throw new Error(`${dir} is missing: run npm install before npm run notices`);
+  const f = readdirSync(abs).filter(n => /^(licen[cs]e|copying)(\.(md|txt))?$/i.test(n)).sort()[0];
+  if (!f) throw new Error(`${dir} has no LICENSE file: add its licence text to scripts/third-party-notices.mjs by hand`);
+  return readFileSync(path.join(abs, f), 'utf8').replace(/\r\n/g, '\n').trim();
+}
+
+function repoOf(dir) {
+  const pkg = JSON.parse(readFileSync(path.join(ROOT, dir, 'package.json'), 'utf8'));
+  const repo = typeof pkg.repository === 'string' ? pkg.repository : pkg.repository?.url || pkg.homepage || '';
+  return repo.replace(/^git\+/, '').replace(/\.git$/, '').replace(/^git:\/\//, 'https://');
+}
+
+/** Apache-2.0 terms (without the appendix) from the project's own LICENSE file. */
+function apacheText() {
+  const t = read('LICENSE');
+  const end = t.indexOf('END OF TERMS AND CONDITIONS');
+  if (!t.includes('Apache License') || end < 0) throw new Error('LICENSE is not the Apache-2.0 text');
+  return t.slice(0, end + 'END OF TERMS AND CONDITIONS'.length).trim();
+}
+
+const fence = text => '```text\n' + text + '\n```';
+
+export function renderNotices() {
+  const parts = bundled();
+  const npm = productionPackages().map(p => ({ ...p, repo: repoOf(p.dir), text: licenseFile(p.dir) }));
+  const out = [];
+  out.push(`<!-- Generated by scripts/third-party-notices.mjs (npm run notices). Do not edit by hand. -->
+
+# Third-party notices
+
+Tawny is licensed under the Apache License 2.0 (see [LICENSE](LICENSE) and [NOTICE](NOTICE)). The packaged app also ships the third-party components below. Each keeps its own licence; the full licence texts follow the list.
+
+The native helper \`cunot-helper\` (\`native/cunot-helper/\`) is part of this project and only links Apple system frameworks.
+
+## Summary
+
+| Component | Version | Licence | Where in the app |
+| --- | --- | --- | --- |`);
+  for (const c of parts) out.push(`| ${c.name} | ${c.version} | ${c.license} | ${c.where} |`);
+  for (const p of npm) out.push(`| npm: \`${p.name}\` | ${p.version} | ${p.license} | renderer bundle (\`app.asar\`) |`);
+
+  out.push('\n## Binaries, models and Electron\n');
+  for (const c of parts) {
+    out.push(`### ${c.name}\n`);
+    out.push(`- Version: ${c.version}`);
+    out.push(`- Licence: ${c.license}`);
+    out.push(`- Source: ${c.source}`);
+    for (const u of c.urls) out.push(`- Downloaded from: ${u}`);
+    for (const f of c.files) out.push(`- File: \`${f}\``);
+    out.push(`- Licence checked at: ${c.checked}`);
+    for (const line of c.copyright) out.push(`- ${line}`);
+    if (c.note) out.push(`\n${c.note}`);
+    out.push('');
+  }
+
+  out.push('## npm production packages\n');
+  out.push('Generated from `package-lock.json` (packages not marked `dev`). Licence text copied from each package.\n');
+  for (const p of npm) {
+    out.push(`### ${p.name}@${p.version}\n`);
+    out.push(`- Licence: ${p.license}`);
+    if (p.repo) out.push(`- Source: ${p.repo}`);
+    out.push('');
+    out.push(fence(p.text));
+    out.push('');
+  }
+
+  out.push('## Licence texts\n');
+  out.push('### MIT License\n');
+  out.push('Applies to the components above marked MIT, each with its own copyright lines as listed:\n');
+  for (const c of parts.filter(c => c.license === 'MIT')) out.push(`- ${c.name}: ${c.copyright.join('; ')}`);
+  out.push('');
+  out.push(fence(MIT_TEXT));
+  out.push('');
+  out.push('### Apache License 2.0\n');
+  out.push('Applies to the components above marked Apache-2.0:\n');
+  for (const c of parts.filter(c => c.license === 'Apache-2.0')) out.push(`- ${c.name}: ${c.copyright.join('; ')}`);
+  out.push('');
+  out.push(fence(apacheText()));
+  out.push('');
+  return out.join('\n');
+}
+
+if (import.meta.url === pathToFileURL(process.argv[1] || '').href) {
+  const text = renderNotices();
+  if (process.argv.includes('--check')) {
+    const cur = existsSync(OUT) ? readFileSync(OUT, 'utf8') : '';
+    if (cur !== text) {
+      console.error('✗ THIRD_PARTY_NOTICES.md is out of date. Run: npm run notices');
+      process.exit(1);
+    }
+    console.log('✓ THIRD_PARTY_NOTICES.md is up to date');
+  } else {
+    writeFileSync(OUT, text);
+    console.log(`✓ wrote ${path.relative(ROOT, OUT)}`);
+  }
+}
