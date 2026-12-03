@@ -77,7 +77,7 @@ describe('Lời thoại dài render theo cửa sổ', () => {
   it('vẽ lại cùng ghi chú giữ cửa sổ đang xem; Ctrl+J vào đoạn 1 như trước và báo đúng vị trí', () => {
     jumpPane();
     vi.advanceTimersByTime(50);
-    expect($('#sr-live')!.textContent).toBe('Lời thoại, đoạn 1 trên 1800');
+    expect($('#sr-live')!.textContent).toBe('Transcript, segment 1 of 1800');
     expect(idx(document.activeElement)).toBe(0);
     expect(idx(tLines()[0])).toBe(0);
     render();
@@ -163,8 +163,8 @@ describe('Màn Ghi chú theo trang', () => {
   it('chỉ vẽ trang đầu, nút Xem thêm ghi số còn lại; bấm thì thêm một trang', () => {
     const total = state.notes.length;
     expect(rows()).toHaveLength(NOTES_PAGE);
-    expect(more()!.textContent).toBe(`Xem thêm ${NOTES_PAGE} ghi chú`);
-    expect($('#notes-shown')!.textContent).toBe(`Đang hiện ${NOTES_PAGE} trên ${total} ghi chú`);
+    expect(more()!.textContent).toBe(`Show ${NOTES_PAGE} more notes`);
+    expect($('#notes-shown')!.textContent).toBe(`Showing ${NOTES_PAGE} of ${total} notes`);
     more()!.focus(); click(more());
     expect(rows()).toHaveLength(NOTES_PAGE * 2);
     expect(document.activeElement).toBe(more());

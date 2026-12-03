@@ -11,7 +11,8 @@ const SRC = path.resolve(import.meta.dirname, '../../src');
 export const PATTERNS: Record<string, RegExp> = {
   chatRequest: /\bchatRequest\b/, // gửi POST tới server trên máy (src/ai/http.ts)
   chatCloud: /\bchatCloud\b/, // gửi qua tiến trình chính tới nhà cung cấp đám mây (src/ai/cloud.ts)
-  bridgeChat: /\bai\s*[!?]?\s*\.\s*chat\b|\[\s*['"]chat['"]\s*\]/, // gọi thẳng cuNot.ai.chat
+  // gọi thẳng cuNot.ai.chat; bỏ qua key từ điển trong chuỗi như t('ai.chat.failed') (vùng "ai" của src/i18n)
+  bridgeChat: /(?<!['"`])\bai\s*[!?]?\s*\.\s*chat\b|\[\s*['"]chat['"]\s*\]/,
   ipcChat: /cu-not:ai-chat/,
   ollamaEndpoint: /\/api\/(chat|generate)\b/,
   openaiEndpoint: /\/(chat\/)?completions\b|\/v1\/responses\b/,
@@ -68,5 +69,7 @@ describe('guard #92: mọi request tới model đi qua llmChat', () => {
   });
   it('mã bình thường không bị bắt nhầm', () => {
     expect(violations('screens/editor.ts', "chatReal(n, q); const chat = n.chat || []; ui.chatOpen = true; sendChat(id, q);")).toEqual([]);
+    // Key từ điển vùng "ai" (src/i18n/<locale>/ai.ts) không phải lời gọi cuNot.ai.chat
+    expect(violations('ai/chat.ts', "t('ai.chat.failed'); t(\"ai.chat.noReply\"); t(`ai.chat.ctx`, { max });")).toEqual([]);
   });
 });

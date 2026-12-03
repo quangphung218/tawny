@@ -46,7 +46,7 @@ describe('Trang chủ, nút Kết nối lịch', () => {
       home({ google: true, outlook: false });
       expect(cta()).not.toBeNull();
       expect(cta()!.getAttribute('href')).toBe('#/settings#calendar');
-      expect(cta()!.textContent).toContain('Kết nối lịch');
+      expect(cta()!.textContent).toContain('Connect calendar');
       // Không đổi dữ liệu đã lưu
       expect(state.settings.calendars).toEqual({ google: true, outlook: false });
     });
@@ -63,7 +63,7 @@ describe('Trang chủ, nút Kết nối lịch', () => {
       expect(scrolled).toContain(sec);
       // Bản desktop mục Lịch chỉ có một hàng: Lịch trên máy Mac
       expect(sec!.querySelectorAll('.settings-row')).toHaveLength(1);
-      expect(sec!.querySelector('#cal-macos')?.textContent).toContain('Lịch trên máy Mac');
+      expect(sec!.querySelector('#cal-macos')?.textContent).toContain('Mac calendar');
     });
   });
 

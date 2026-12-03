@@ -27,7 +27,7 @@ vi.mock('../../src/data/audio-db', () => ({
   },
 }));
 
-const CHROME = 'Google Chrome (có thể là Google Meet)';
+const CHROME = 'Google Chrome (maybe Google Meet)';
 const $ = (s: string) => document.querySelector<HTMLElement>(s);
 let push: (ev: MeetingWatchEvent) => void = () => {};
 /** Main báo danh sách app họp đang dùng micro */
@@ -58,7 +58,7 @@ afterEach(async () => {
   delete (window as any).cuNot; vi.clearAllTimers(); vi.useRealTimers();
 });
 
-const autoStopped = (app: string) => toasts().some(t => t.includes(`Mình đã tự dừng ghi vì ${app} đã tắt micro.`));
+const autoStopped = (app: string) => toasts().some(t => t.includes(`Recording stopped because ${app} turned off the mic.`));
 
 describe('tự dừng ghi khi app họp nhả micro', () => {
   it('app họp dùng micro từ lúc bắt đầu ghi rồi nhả: không hiện thẻ, sau 3 giây tự dừng và xử lý như Dừng ghi', async () => {
@@ -75,7 +75,7 @@ describe('tự dừng ghi khi app họp nhả micro', () => {
     await vi.advanceTimersByTimeAsync(10);
     // Giống bấm Dừng ghi khi tắt tự xử lý: lưu file rồi mở hộp Xem lại bản ghi
     expect(n.audio).toBeTruthy();
-    expect(modalTitle()).toBe('Xem lại bản ghi');
+    expect(modalTitle()).toBe('Review recording');
     expect(autoStopped(CHROME)).toBe(true);
     expect($('#detect-root .detect-card')).toBeNull();
   });
@@ -87,7 +87,7 @@ describe('tự dừng ghi khi app họp nhả micro', () => {
     await vi.advanceTimersByTimeAsync(END_STOP_MS + 10);
     expect(rec.active).toBe(false);
     expect(n.audio).toBeTruthy();
-    expect(modalTitle()).not.toBe('Xem lại bản ghi');
+    expect(modalTitle()).not.toBe('Review recording');
   });
 
   it('app họp lấy lại micro ở giây thứ 2 (rớt mạng, vào lại phòng): huỷ hẹn, vẫn ghi', async () => {
@@ -172,6 +172,6 @@ describe('nhãn nút Không hỏi với', () => {
     expect(shortApp('Zoom')).toBe('Zoom');
     onMicApps([CHROME]);
     renderDetect();
-    expect($('[data-action="detect-mute"]')?.textContent).toBe('Không hỏi với Chrome');
+    expect($('[data-action="detect-mute"]')?.textContent).toBe('Don’t ask for Chrome');
   });
 });

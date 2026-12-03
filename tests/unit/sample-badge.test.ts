@@ -33,7 +33,7 @@ describe('có firstRun (vừa qua ob-finish)', () => {
     const sampleRow = $$('.note-row').find(r => r !== ownRow())!;
     const badges = sampleRow.querySelectorAll('.row-badges > .badge');
     expect(badges[0].classList.contains('badge-sample')).toBe(true);
-    expect(badges[0].textContent).toBe('Mẫu');
+    expect(badges[0].textContent).toBe('Sample');
     expect(badges).toHaveLength(2);
     expect(ownRow().querySelector('.badge-sample')).toBeNull();
     expect(ownRow().querySelector('.row-badges')).toBeNull();
@@ -45,7 +45,7 @@ describe('có firstRun (vừa qua ob-finish)', () => {
     const mine = cards.find(c => c.textContent!.includes('Họp của tôi'))!;
     const samples = cards.filter(c => c !== mine);
     expect(samples.length).toBeGreaterThan(0);
-    for (const c of samples) expect(c.querySelector('.badge-sample')?.textContent).toBe('Mẫu');
+    for (const c of samples) expect(c.querySelector('.badge-sample')?.textContent).toBe('Sample');
     expect(mine.querySelector('.badge-sample')).toBeNull();
   });
 
@@ -55,12 +55,12 @@ describe('có firstRun (vừa qua ob-finish)', () => {
     const mine = groups.find(g => g.querySelector('a[href="#/note/n-mine"]'))!;
     const samples = groups.filter(g => g !== mine);
     expect(samples.length).toBeGreaterThan(0);
-    for (const g of samples) expect(g.querySelector('.badge-sample')?.textContent).toBe('Mẫu');
+    for (const g of samples) expect(g.querySelector('.badge-sample')?.textContent).toBe('Sample');
     expect(mine.querySelector('.badge-sample')).toBeNull();
   });
 
   it('sampleBadge chỉ trả nhãn cho ghi chú mẫu', () => {
-    expect(sampleBadge(makeNotes()[0])).toBe('<span class="badge badge-sample">Mẫu</span>');
+    expect(sampleBadge(makeNotes()[0])).toBe('<span class="badge badge-sample">Sample</span>');
     expect(sampleBadge({ id: 'n-mine' })).toBe('');
   });
 });

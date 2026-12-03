@@ -412,8 +412,8 @@ describe('electron/cloud-chat: hết giờ theo lúc im lặng (#84)', () => {
     expect(r).toEqual({ ok: false, kind: 'timeout', status: 200, received: tokens(3).length });
     expect(f).toHaveBeenCalledTimes(1);
     const msg = cloudError('openai', 'timeout', 200, 'm', tokens(3).length);
-    expect(msg).toContain('không trả lời');
-    expect(msg).not.toMatch(/mạng/i);
+    expect(msg).toContain('stopped responding');
+    expect(msg).not.toMatch(/mạng|network|connection/i);
   });
 
   it('stream không bao giờ kết thúc: dừng ở trần tổng (opts.maxMs), kind timeout', async () => {

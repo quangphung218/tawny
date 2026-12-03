@@ -118,8 +118,8 @@ describe('Tóm tắt, Hỏi đáp, Thử model khác với model cloud đã lưu
     aiCfg().llm.model = CLOUD; aiCfg().pstatus.ollama = { ok: true, models: ['qwen2.5:7b', CLOUD], at: 1 };
     await enhanceReal(state.notes[0], aiCfg().llm);
     expect(calls).toHaveLength(0);
-    expect(modalTitle()).toBe('Chưa tóm tắt được');
-    expect($('#modal-root .modal')!.textContent).toContain(`Model ${CLOUD} gửi lời thoại tới ollama.com nên bị khoá khi bật Chỉ trên máy`);
+    expect(modalTitle()).toBe('Couldn\'t summarize');
+    expect($('#modal-root .modal')!.textContent).toContain(`Model ${CLOUD} sends the transcript to ollama.com, so it’s locked while Local only is on`);
     expect(aiCfg().pstatus.ollama.ok).toBe(true);
   });
   it('Hỏi đáp: bong bóng trả lời báo bị khoá, không gửi gì', async () => {
@@ -129,7 +129,7 @@ describe('Tóm tắt, Hỏi đáp, Thử model khác với model cloud đã lưu
     const bubble = document.createElement('div');
     await chatReal(n, 'Ai làm gì?', bubble);
     expect(calls).toHaveLength(0);
-    expect(bubble.textContent).toContain('gửi lời thoại tới ollama.com nên bị khoá khi bật Chỉ trên máy');
+    expect(bubble.textContent).toContain('sends the transcript to ollama.com, so it’s locked while Local only is on');
   });
   it('Thử model khác: Chỉ trên máy bật thì không liệt kê model cloud; tắt thì ghi rõ gửi ra ngoài', () => {
     aiCfg().pstatus.ollama = { ok: true, models: ['qwen2.5:7b', CLOUD], at: 1 };
@@ -139,7 +139,7 @@ describe('Tóm tắt, Hỏi đáp, Thử model khác với model cloud đã lưu
     expect(names().some(t => t.includes('qwen2.5:7b'))).toBe(true);
     closeModal(true); lo(false);
     redoModal(state.notes[0]);
-    expect(names().find(t => t.includes(CLOUD))).toContain('gửi ra ngoài (ollama.com)');
+    expect(names().find(t => t.includes(CLOUD))).toContain('leaves device (ollama.com)');
   });
 });
 
@@ -151,18 +151,18 @@ describe('Model AI: danh sách model', () => {
   it('Chỉ trên máy bật: model cloud có nhãn gửi ra ngoài, bị khoá; số đếm không gọi chúng là trên máy', () => {
     open();
     expect(opt(CLOUD).disabled).toBe(true);
-    expect(opt(CLOUD).textContent).toBe(`${CLOUD} · gửi ra ngoài (ollama.com) · đang khoá`);
+    expect(opt(CLOUD).textContent).toBe(`${CLOUD} · sends data out (ollama.com) · locked`);
     expect(opt(HIDDEN).disabled).toBe(true);
     expect(opt('qwen2.5:7b').disabled).toBe(false);
-    expect($('[data-slot="llm"] [data-field="model"] label')!.textContent).toContain('1 model trên máy, 2 model trên ollama.com');
+    expect($('[data-slot="llm"] [data-field="model"] label')!.textContent).toContain('1 model on device, 2 models on ollama.com');
   });
   it('Chỉ trên máy tắt: chọn được, vẫn ghi gửi ra ngoài; thanh luồng dữ liệu không ghi "chạy thật" cho model cloud', () => {
     lo(false); aiCfg().llm.model = CLOUD; open();
     expect(opt(CLOUD).disabled).toBe(false);
-    expect(opt(CLOUD).textContent).toBe(`${CLOUD} · gửi ra ngoài (ollama.com)`);
+    expect(opt(CLOUD).textContent).toBe(`${CLOUD} · sends data out (ollama.com)`);
     const flow = $('.ai-flow li:nth-child(2)')!.textContent!;
-    expect(flow).toContain('gửi lời thoại lên ollama.com');
-    expect(flow).not.toContain('chạy thật');
+    expect(flow).toContain('sends transcripts to ollama.com');
+    expect(flow).not.toContain('live');
   });
   it('Lưu model cloud khi Chỉ trên máy bật: từ chối, không đổi cấu hình (cả model Hỏi đáp)', () => {
     open();
@@ -172,7 +172,7 @@ describe('Model AI: danh sách model', () => {
     opt(CLOUD).disabled = false; f.model.value = CLOUD;
     expect(saveAIForm(f)).toBe(false);
     expect(aiCfg().llm.model).toBe('qwen2.5:7b');
-    expect(toasts().join(' ')).toContain(`${CLOUD} gửi lời thoại tới ollama.com`);
+    expect(toasts().join(' ')).toContain(`${CLOUD} sends transcripts to ollama.com`);
     f.model.value = 'qwen2.5:7b'; f.chatOn.checked = true;
     const co = document.querySelector<HTMLOptionElement>(`#ai-chat-model option[value="${CLOUD}"]`)!; co.disabled = false; f.chatModel.value = CLOUD;
     expect(saveAIForm(f)).toBe(false);
@@ -207,11 +207,11 @@ describe('dữ liệu cũ đang chọn model cloud', () => {
     replaceState(migrate(v7(true)));
     enhance(state.notes[0].id);
     expect(calls).toHaveLength(0);
-    expect(modalTitle()).toBe('Chưa chọn model tóm tắt');
-    expect($('#modal-root .modal')!.textContent).toContain(`Model ${CLOUD} chạy trên máy chủ ollama.com nên đã được bỏ chọn khi bật Chỉ trên máy`);
+    expect(modalTitle()).toBe('No summary model selected');
+    expect($('#modal-root .modal')!.textContent).toContain(`Model ${CLOUD} runs on the ollama.com server, so it was deselected when Local only was turned on`);
     closeModal(true);
     sendChat(state.notes[0].id, 'Ai làm gì?');
-    expect(modalTitle()).toBe('Chưa chọn model tóm tắt');
+    expect(modalTitle()).toBe('No summary model selected');
     expect(calls).toHaveLength(0);
   });
   it('bật Chỉ trên máy (enforceLocal) bỏ chọn model cloud, báo một câu; ô model ở Model AI nói lý do; tắt lại thì hết báo', async () => {
@@ -220,9 +220,9 @@ describe('dữ liệu cũ đang chọn model cloud', () => {
     lo(true); enforceLocal();
     expect(aiCfg().llm.model).toBe('');
     expect(state.settings.privacy!.blockedModel).toBe(CLOUD);
-    expect(toasts().join(' ')).toContain(`Đã bỏ chọn ${CLOUD} vì model này chạy trên ollama.com`);
+    expect(toasts().join(' ')).toContain(`Deselected ${CLOUD} because it runs on ollama.com`);
     history.replaceState(null, '', '#/ai'); render();
-    expect($('#ai-llm-model-hint')!.textContent).toContain('đã được bỏ chọn khi bật Chỉ trên máy');
+    expect($('#ai-llm-model-hint')!.textContent).toContain('was deselected when Local only was turned on');
     const t = $('[data-key="privacy.localOnly"]') as HTMLInputElement; t.checked = false;
     onChange({ target: t } as any);
     expect(state.settings.privacy!.blockedModel).toBeUndefined();
@@ -230,15 +230,15 @@ describe('dữ liệu cũ đang chọn model cloud', () => {
 });
 
 describe('chữ ở Cài đặt › Chính sách quyền riêng tư đúng với model đang dùng', () => {
-  const text = () => policyItems().find(([t]) => t === 'Model AI trên mạng')![1];
+  const text = () => policyItems().find(([t]) => t === 'Online AI models')![1];
   it.each([[true, CLOUD], [true, 'qwen2.5:7b'], [false, CLOUD], [false, 'qwen2.5:7b']])('Chỉ trên máy %s, model %s', async (on, model) => {
     lo(on as boolean); aiCfg().llm.model = model as string;
     const { calls } = stubOllama();
     const sent = await llmChat({ messages: [{ role: 'user', content: 'x' }] }).then(() => true, () => false);
-    if (text().includes('Không có lời thoại hay ghi chú nào được gửi ra ngoài')) {
+    if (text().includes('No transcripts or notes are sent anywhere')) {
       // Câu hứa không gửi gì: không request nào tới model chạy ở máy khác
       expect(on).toBe(true);
       if (isRemoteModel(aiCfg(), 'ollama', model as string)) { expect(sent).toBe(false); expect(calls).toHaveLength(0); }
-    } else expect(text()).toContain('lời thoại và ghi chú được gửi tới nhà cung cấp bạn chọn');
+    } else expect(text()).toContain('transcripts and notes are sent to the provider you choose');
   });
 });

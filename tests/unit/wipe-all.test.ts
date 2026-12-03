@@ -35,20 +35,20 @@ describe('desktop: Xoá toàn bộ dữ liệu', () => {
     const data = $('#s-data')!;
     expect(data.querySelector('[data-action="wipe-all"].btn-danger')).not.toBeNull();
     expect(data.querySelector('[data-action="reset-data"]')).toBeNull();
-    expect(data.textContent).toContain('Xoá toàn bộ dữ liệu');
-    expect(data.textContent).toContain('Ghi chú, lời thoại, file ghi âm và cài đặt trên máy này');
-    expect(data.textContent).not.toContain('dữ liệu demo');
+    expect(data.textContent).toContain('Delete all data');
+    expect(data.textContent).toContain('Notes, transcripts, recordings and settings on this Mac');
+    expect(data.textContent).not.toContain('demo data');
   });
 
   it('hộp xác nhận nói số ghi chú, số file ghi âm, không hoàn tác; focus ở Huỷ', () => {
     open('#/settings');
     click($('[data-action="wipe-all"]'));
-    expect(modalTitle()).toBe('Xoá toàn bộ dữ liệu?');
+    expect(modalTitle()).toBe('Delete all data?');
     const t = $('#modal-root .modal')!.textContent!;
-    expect(t).toContain(`${state.notes.length} ghi chú`);
-    expect(t).toContain('1 file ghi âm');
-    expect(t).toContain('Không thể hoàn tác');
-    expect(document.activeElement?.textContent).toBe('Huỷ');
+    expect(t).toContain(`${state.notes.length} notes`);
+    expect(t).toContain('1 recording file');
+    expect(t).toContain('This can’t be undone');
+    expect(document.activeElement?.textContent).toBe('Cancel');
     expect($('#modal-root [data-action="confirm-ok"]')!.classList.contains('btn-danger')).toBe(true);
     expect(AudioDB.clear).not.toHaveBeenCalled();
   });
@@ -124,13 +124,13 @@ describe('desktop: Xoá toàn bộ dữ liệu', () => {
     await new Promise(r => setTimeout(r, 0));
     expect(wipe).toHaveBeenCalledTimes(1);
     // main đang xoá: chưa báo xong; trên đĩa chưa có gì (main vừa xoá cả bản trống ghi trước đó)
-    expect(toasts().join(' ')).not.toContain('Đã xoá toàn bộ dữ liệu.');
+    expect(toasts().join(' ')).not.toContain('All data deleted.');
     expect(mem.has(STORE_KEY)).toBe(false);
     done(true); await new Promise(r => setTimeout(r, 0));
     // Ghi lại bản trống sau khi xoá: kho rỗng thì lần mở sau load() nạp dữ liệu mẫu
     const saved = JSON.parse(mem.get(STORE_KEY)!);
     expect(saved.notes).toEqual([]); expect(saved.folders).toEqual([]); expect(saved.settings.onboarded).toBe(false);
-    expect(toasts().join(' ')).toContain('Đã xoá toàn bộ dữ liệu.');
+    expect(toasts().join(' ')).toContain('All data deleted.');
     expect(order).toEqual(['forget', 'wipe', 'forget']);
   });
 
@@ -146,8 +146,8 @@ describe('desktop: Xoá toàn bộ dữ liệu', () => {
     expect(JSON.parse(mem.get(STORE_KEY)!).notes).toEqual([]);
     expect(state.settings.onboarded).toBe(false);
     const t = toasts().join(' ');
-    expect(t).not.toContain('Đã xoá toàn bộ dữ liệu.');
-    expect(t).toContain('Đã xoá trong app nhưng chưa xoá hết trên đĩa. Thoát hẳn Cú Nốt, mở lại rồi bấm Xoá toàn bộ lần nữa.');
+    expect(t).not.toContain('All data deleted.');
+    expect(t).toContain('Deleted in the app but not fully from disk. Quit Tawny completely, reopen it and click Delete everything again.');
     expect(await wipeAll()).toBe(false);
   });
 
@@ -157,7 +157,7 @@ describe('desktop: Xoá toàn bộ dữ liệu', () => {
   });
 
   it('chính sách điều 7 nhắc Xoá toàn bộ dữ liệu', () => {
-    expect(policyItems()[6][1]).toContain('Xoá từng file, xoá mọi file ghi âm hoặc xoá toàn bộ dữ liệu ở mục Dữ liệu');
+    expect(policyItems()[6][1]).toContain('Delete single files, all recordings or all data in Data');
   });
 });
 
@@ -166,6 +166,6 @@ describe('bản web giữ nguyên Đặt lại dữ liệu demo', () => {
     open('#/settings');
     expect($('#s-data [data-action="reset-data"]')).not.toBeNull();
     expect($('#s-data [data-action="wipe-all"]')).toBeNull();
-    expect(policyItems()[6][1]).toContain('Xoá từng file, xoá tất cả ở mục Dữ liệu');
+    expect(policyItems()[6][1]).toContain('Delete single files or everything in Data');
   });
 });

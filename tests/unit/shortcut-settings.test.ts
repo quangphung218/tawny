@@ -54,10 +54,10 @@ describe('accelerator: ghi phím, kiểm hợp lệ', () => {
     expect(captureAccelerator(key('MetaRight', { metaKey: true }), true).kind).toBe('wait');
     expect(captureAccelerator(key('Escape'), true).kind).toBe('cancel');
   });
-  it('thiếu phím bổ trợ, chỉ Shift, hay phím lạ → lỗi tiếng Việt', () => {
+  it('thiếu phím bổ trợ, chỉ Shift, hay phím lạ → báo lỗi', () => {
     for (const k of [key('KeyR'), key('KeyR', { shiftKey: true }), key('F5')]) {
       const r = captureAccelerator(k, true);
-      expect(r.kind).toBe('invalid'); expect((r as any).error).toMatch(/Cần/);
+      expect(r.kind).toBe('invalid'); expect((r as any).error).toMatch(/Hold Ctrl, Alt or ⌘ with the main key/);
     }
     expect(captureAccelerator(key('CapsLock', { metaKey: true }), true).kind).toBe('invalid');
   });
@@ -130,7 +130,7 @@ describe('áp phím qua bridge (giả)', () => {
     get.mockResolvedValue({ accelerator: 'Alt+F5', registered: true });
     expect(await applyShortcut({ enabled: true, accelerator: 'Alt+F6' })).toBe(false);
     expect(shortcutCfg()).toEqual({ enabled: true, accelerator: 'Alt+F5' });
-    expect(shortcutUi.error).toMatch(/Phím cũ vẫn dùng được/);
+    expect(shortcutUi.error).toMatch(/The old one still works/);
     expect(toastMock).toHaveBeenCalled();
   });
   it('đặt lại mặc định và tắt/bật', async () => {

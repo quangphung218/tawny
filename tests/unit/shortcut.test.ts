@@ -35,10 +35,10 @@ describe('validateAccelerator', () => {
   it.each(['CommandOrControl+Shift+R', 'Ctrl+Alt+F5', 'F9', 'Alt+Space', 'Command+Plus', 'Shift+num5', 'Control+Shift+/'])('%s hợp lệ', a => {
     expect(validateAccelerator(a)).toEqual({ ok: true, accelerator: a });
   });
-  it.each(['', '  ', 'R', 'Shift', 'Ctrl+Ctrl+R', 'Ctrl+Foo', 'Ctrl+', 'Ctrl+Shift', 'Ctrl++', 'Ctrl+R+S', 'Ctrl+F25', 123, null, undefined])('%j không hợp lệ, báo tiếng Việt', a => {
+  it.each(['', '  ', 'R', 'Shift', 'Ctrl+Ctrl+R', 'Ctrl+Foo', 'Ctrl+', 'Ctrl+Shift', 'Ctrl++', 'Ctrl+R+S', 'Ctrl+F25', 123, null, undefined])('%j không hợp lệ, báo lỗi', a => {
     const v = validateAccelerator(a);
     expect(v.ok).toBe(false);
-    expect((v as any).error).toContain('Phím tắt không hợp lệ');
+    expect((v as any).error).toContain('Invalid shortcut');
   });
   it('Ctrl và Control, thứ tự phím bổ trợ không đổi nghĩa', () => {
     expect(canonicalAccelerator('shift+ctrl+r')).toBe(canonicalAccelerator('Control+Shift+R'));
@@ -82,23 +82,23 @@ describe('createShortcutController', () => {
     expect(gs.held.has('Control+Shift+R')).toBe(true);
   });
 
-  it('register trả false (app khác chiếm): báo lỗi tiếng Việt, giữ phím cũ', () => {
+  it('register trả false (app khác chiếm): báo lỗi, giữ phím cũ', () => {
     const c = createShortcutController(vi.fn());
     gs.taken.add('Alt+Shift+K');
     const r = c.set('Alt+Shift+K');
     expect(r.ok).toBe(false);
-    expect((r as any).error).toContain('Không đăng ký được phím tắt Alt+Shift+K');
-    expect((r as any).error).toContain(`vẫn giữ phím ${DEFAULT_ACCELERATOR}`);
+    expect((r as any).error).toContain('Couldn’t register the shortcut Alt+Shift+K');
+    expect((r as any).error).toContain(`Still using ${DEFAULT_ACCELERATOR}`);
     expect(r.accelerator).toBe(DEFAULT_ACCELERATOR);
     expect([...gs.held.keys()]).toEqual([DEFAULT_ACCELERATOR]);
   });
 
-  it('register ném lỗi: báo lỗi tiếng Việt, giữ phím cũ, không ném ra ngoài', () => {
+  it('register ném lỗi: báo lỗi, giữ phím cũ, không ném ra ngoài', () => {
     const c = createShortcutController(vi.fn());
     gs.throwOn.add('Alt+Shift+K');
     const r = c.set('Alt+Shift+K');
     expect(r.ok).toBe(false);
-    expect((r as any).error).toContain('Không đăng ký được');
+    expect((r as any).error).toContain('Couldn’t register');
     expect([...gs.held.keys()]).toEqual([DEFAULT_ACCELERATOR]);
     expect(c.state().accelerator).toBe(DEFAULT_ACCELERATOR);
   });
@@ -108,7 +108,7 @@ describe('createShortcutController', () => {
     gs.register.mockClear();
     const r = c.set('R');
     expect(r.ok).toBe(false);
-    expect((r as any).error).toContain('Phím tắt không hợp lệ');
+    expect((r as any).error).toContain('Invalid shortcut');
     expect(gs.register).not.toHaveBeenCalled();
     expect(c.state().accelerator).toBe(DEFAULT_ACCELERATOR);
   });
@@ -133,7 +133,7 @@ describe('createShortcutController', () => {
   it('lỗi khi đang tắt: thông báo nói phím tắt đang tắt', () => {
     const c = createShortcutController(vi.fn(), null);
     gs.taken.add('Alt+K');
-    expect((c.set('Alt+K') as any).error).toContain('đang tắt');
+    expect((c.set('Alt+K') as any).error).toContain('The shortcut is off');
   });
 
   it('dispose gỡ phím đang giữ', () => {

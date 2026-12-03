@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
-/* Âm thanh của máy qua cunot-helper (electron/system-audio.ts), chạy với helper giả tests/e2e/electron/fake-helper.mjs. */
+/* System audio qua cunot-helper (electron/system-audio.ts), chạy với helper giả tests/e2e/electron/fake-helper.mjs. */
 
 const ROOT = path.resolve(import.meta.dirname, '../..');
 const FAKE = path.join(ROOT, 'tests/e2e/electron/fake-helper.mjs');
@@ -183,7 +183,7 @@ describe('IPC cu-not:sysaudio-*', () => {
   it('chỉ nhận từ trang của app', async () => {
     vi.stubEnv('CU_NOT_HELPER', FAKE);
     for (const ch of ['cu-not:sysaudio-probe', 'cu-not:sysaudio-start', 'cu-not:sysaudio-stop']) {
-      await expect(ipc.handlers.get(ch)!(event('https://evil.example/'))).rejects.toThrow('Không được phép');
+      await expect(ipc.handlers.get(ch)!(event('https://evil.example/'))).rejects.toThrow('Not allowed');
     }
     expect(pids()).toEqual([]);
   });

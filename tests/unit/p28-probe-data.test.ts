@@ -85,7 +85,8 @@ describe('P28 · load() với dữ liệu hỏng', () => {
     const s = load();
     // lỗi P28: dữ liệu hỏng bị bỏ lặng lẽ, người dùng thấy ghi chú mẫu, không có thông báo
     expect(s.notes.map(n => n.id)).toEqual(fresh().notes.map(n => n.id));
-    expect(s.settings.name).toBe(DEFAULT_SETTINGS.name);
+    // Dữ liệu mẫu đặt tên theo ngôn ngữ giao diện (fresh()), không lấy DEFAULT_SETTINGS.name
+    expect(s.settings.name).toBe(fresh().settings.name);
     // Đã sửa (review 2026-10-20 #5): chuỗi gốc được chép sang khoá dự phòng trước khi khoá chính bị ghi đè
     expect(mem.get(STORE_KEY)).not.toContain('Họp quan trọng của Lan');
     const backup = [...mem.keys()].filter(k => k !== STORE_KEY);

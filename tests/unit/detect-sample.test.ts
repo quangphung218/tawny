@@ -36,7 +36,7 @@ describe('detect: thẻ Sắp họp bỏ qua ghi chú mẫu', () => {
     state.notes.unshift(own('n-mine', { start: '14:00', end: '14:30' }) as any);
     at('13:50'); detectCheck();
     expect(det.card).toEqual({ kind: 'cal', noteId: 'n-mine' });
-    expect($('#detect-title')?.textContent).toBe('Sắp họp: Họp của tôi');
+    expect($('#detect-title')?.textContent).toBe('Meeting soon: Họp của tôi');
   });
 
   it('dữ liệu cũ không có firstRun (như fixture parity) vẫn giữ thẻ của prototype', () => {

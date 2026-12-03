@@ -64,7 +64,7 @@ export interface MediaEnv {
 export function installMedia(mics: Record<string, number> = { 'default': 0.05 }): MediaEnv {
   const env: MediaEnv = {
     levels: { ...mics }, permission: 'granted', streams: [],
-    devices: Object.keys(mics).map(id => ({ deviceId: id, kind: 'audioinput', label: id === 'default' ? 'Mặc định' : `Micro ${id}`, groupId: 'g' })),
+    devices: Object.keys(mics).map(id => ({ deviceId: id, kind: 'audioinput', label: id === 'default' ? 'Default' : `Micro ${id}`, groupId: 'g' })),
     getUserMedia: vi.fn(),
   };
   env.getUserMedia.mockImplementation(async (c: any) => {

@@ -7,7 +7,7 @@ import { fresh } from '../../src/data/store';
 import { chatReal } from '../../src/ai/chat';
 import { llmChat, NUM_CTX_MAX, NUM_CTX_MIN, numCtxFor, PROMPT_CHARS_MAX, promptTokens, REPLY_TOKENS } from '../../src/ai/llm';
 import { useFor } from '../../src/ai/providers';
-import { CHUNK_CHARS, enhancePair, enhanceReal, groupParts, meetingContext, runSummary, SUM_SCHEMA, transcriptChunks } from '../../src/ai/summary';
+import { CHUNK_CHARS, enhancePair, enhanceReal, groupParts, meetingContext, runSummary, sumSchema, transcriptChunks } from '../../src/ai/summary';
 import { MAX_VERSIONS, pushVersion, versionsOf } from '../../src/ai/versions';
 
 /** Ghi chú có `lines` dòng lời thoại, mỗi dòng `len` ký tự (dòng đã định dạng dài hơn khoảng 20 ký tự). */
@@ -18,6 +18,8 @@ function noteWith(lines: number, len = 400) {
   return n;
 }
 const llm = () => aiCfg().llm;
+/* Lời thoại của noteWith gần như toàn chữ x, ghi chú tay mẫu tiếng Anh: meetingLang = 'en', prompt gửi model là bản English */
+const SUM_SCHEMA = sumSchema('en');
 const isMerge = (body: any) => body.format === 'json' || body.messages[0].content.includes(SUM_SCHEMA);
 /** Phần tóm tắt từng đoạn trả gạch đầu dòng, lần gộp trả JSON hợp lệ. */
 const okReply = (call: { body: any }, i: number) => isMerge(call.body) ? ollamaStream(sumJSON('gộp')) : ollamaStream(`- [00:10] Ý của phần, lượt ${i + 1}`);
@@ -48,7 +50,7 @@ describe('runSummary: lời thoại ngắn gọi model một lần', () => {
     expect(calls[0].body.messages[0].content).toContain(SUM_SCHEMA);
     expect(calls[0].body.messages[1]).toEqual({ role: 'user', content: meetingContext(n).ctx });
     expect(progress.length).toBeGreaterThan(0);
-    progress.forEach(p => expect(p).toMatch(/^đã nhận \d+ ký tự…$/));
+    progress.forEach(p => expect(p).toMatch(/^Received \d+ characters?…$/));
     expect(onChunk).not.toHaveBeenCalled();
     expect(r).toMatchObject({ multi: false, meta: { provider: 'ollama', model: 'qwen2.5:7b', sample: false, chunks: 0 } });
     expect(r.e).toMatchObject({ summary: 'Tổng quan ngắn.', generated: true, by: { provider: 'ollama', model: 'qwen2.5:7b' } });
@@ -70,15 +72,15 @@ describe('runSummary: lời thoại ngắn gọi model một lần', () => {
     const n = noteWith(5);
     stubChat(() => ollamaStream(sumJSON('ngắn')));
     const p = enhanceReal(n, null);
-    expect(modalTitle()).toBe('Đang tóm tắt cuộc họp');
-    expect(document.querySelector('.modal-foot')!.textContent).toContain('Huỷ');
+    expect(modalTitle()).toBe('Summarizing the meeting');
+    expect(document.querySelector('.modal-foot')!.textContent).toContain('Cancel');
     expect(document.querySelector('.chunk-steps')).toBeNull();
     await p;
     expect(modalTitle()).toBeNull();
     expect(n.enhanced.by).toMatchObject({ provider: 'ollama', model: 'qwen2.5:7b' });
     expect(ui.noteTab).toBe('enhanced');
     expect(document.querySelector('#view')!.textContent).toContain('Ollama · qwen2.5:7b');
-    expect(toasts().some(t => t.includes('Ollama · qwen2.5:7b đã tóm tắt xong') && !t.includes('phần)'))).toBe(true);
+    expect(toasts().some(t => t.includes('Ollama · qwen2.5:7b finished the summary') && !t.includes('parts)'))).toBe(true);
   });
 });
 
@@ -146,20 +148,20 @@ describe('llmChat: lỗi giữa stream và câu trả lời chưa xong (#85)', (
     const { calls } = stubChat(ndjson(oPiece('{"tong_quan":"Cuộc'), { error: 'llama runner process has terminated: signal: killed' }));
     await enhanceReal(n, null);
     expect(calls).toHaveLength(1);
-    expect(modalTitle()).toBe('Chưa tóm tắt được');
+    expect(modalTitle()).toBe('Couldn\'t summarize');
     const text = document.querySelector('#modal-root')!.textContent!;
-    expect(text).toContain('Ollama báo lỗi giữa chừng nên câu trả lời chưa xong, chưa lưu: llama runner process has terminated: signal: killed.');
-    expect(text).not.toContain('không đúng định dạng');
+    expect(text).toContain('Ollama reported an error partway, so the answer is incomplete and wasn\'t saved: llama runner process has terminated: signal: killed.');
+    expect(text).not.toContain('wrong format');
     expect(n.enhanced).toBeNull();
     expect(n.versions || []).toHaveLength(0);
-    expect(aiCfg().pstatus.ollama).toMatchObject({ ok: false, error: expect.stringContaining('Tóm tắt lỗi: Ollama báo lỗi giữa chừng') });
+    expect(aiCfg().pstatus.ollama).toMatchObject({ ok: false, error: expect.stringContaining('Summary failed: Ollama reported an error partway') });
   });
   it('Tóm tắt: stream thiếu done:true → một request, báo chưa xong, không thêm phiên bản', async () => {
     const n = noteWith(5);
     const { calls } = stubChat(ndjson(oPiece(sumJSON('cụt'))));
     await enhanceReal(n, null);
     expect(calls).toHaveLength(1);
-    expect(document.querySelector('#modal-root')!.textContent).toContain('Ollama dừng giữa chừng, câu trả lời chưa xong nên chưa lưu. Thử lại.');
+    expect(document.querySelector('#modal-root')!.textContent).toContain('Ollama stopped partway, so the incomplete answer wasn\'t saved. Try again.');
     expect(n.enhanced).toBeNull();
   });
   it('Tóm tắt nhiều phần: phần 2 lỗi giữa stream → không lưu bản cụt của phần 2 vào chunkCache', async () => {
@@ -175,7 +177,7 @@ describe('llmChat: lỗi giữa stream và câu trả lời chưa xong (#85)', (
     const n = noteWith(5);
     stubChat(c => c.body.model === 'bad:1' ? ndjson(oPiece('{"a'), { error: 'model crashed' })() : ollamaStream(sumJSON('tốt')));
     await enhancePair(n, [useFor('ollama', 'qwen2.5:7b'), useFor('ollama', 'bad:1')]);
-    expect(document.querySelector('#pair-1 .pair-err')!.textContent).toContain('Ollama · bad:1 báo lỗi giữa chừng nên câu trả lời chưa xong, chưa lưu: model crashed.');
+    expect(document.querySelector('#pair-1 .pair-err')!.textContent).toContain('Ollama · bad:1 reported an error partway, so the answer is incomplete and wasn\'t saved: model crashed.');
   });
 
   it('Hỏi đáp: lỗi giữa stream → giữ chữ đã hiện trong bong bóng, ghi "Câu trả lời chưa xong" kèm lời server, không lưu vào n.chat', async () => {
@@ -185,7 +187,7 @@ describe('llmChat: lỗi giữa stream và câu trả lời chưa xong (#85)', (
     await chatReal(n, 'Hỏi?', bubble);
     expect(n.chat).toHaveLength(1);
     expect(bubble.textContent).toContain('Nhóm chốt');
-    expect(bubble.textContent).toContain('Câu trả lời chưa xong. Ollama báo lỗi giữa chừng nên câu trả lời chưa xong, chưa lưu: model crashed.');
+    expect(bubble.textContent).toContain('The answer is incomplete. Ollama reported an error partway, so the answer is incomplete and wasn\'t saved: model crashed.');
     expect(bubble.querySelector('a[href="#/ai"]')).not.toBeNull();
   });
   it('Hỏi đáp: SSE thiếu finish_reason → không lưu vào n.chat, báo chưa xong', async () => {
@@ -195,8 +197,8 @@ describe('llmChat: lỗi giữa stream và câu trả lời chưa xong (#85)', (
     const bubble = document.createElement('div');
     await chatReal(n, 'Hỏi?', bubble);
     expect(n.chat).toHaveLength(1);
-    expect(bubble.textContent).toContain('Câu trả lời chưa xong.');
-    expect(bubble.textContent).toContain('dừng giữa chừng, câu trả lời chưa xong nên chưa lưu. Thử lại.');
+    expect(bubble.textContent).toContain('The answer is incomplete.');
+    expect(bubble.textContent).toContain('stopped partway, so the incomplete answer wasn\'t saved. Try again.');
   });
 });
 
@@ -213,11 +215,11 @@ describe('runSummary: lời thoại dài chia phần', () => {
     expect(calls).toHaveLength(4);
     calls.slice(0, 3).forEach((c, i) => {
       expect(c.body.format).toBeUndefined();
-      expect(userMsg(c)).toContain(`Lời thoại phần ${i + 1}/3:\n${chunks[i]}`);
+      expect(userMsg(c)).toContain(`Transcript part ${i + 1}/3:\n${chunks[i]}`);
     });
     expect(calls[3].body.format).toBe('json');
-    expect(userMsg(calls[3])).toContain('Tóm tắt từng phần của lời thoại:\n--- Phần 1 ---\n- [00:10] Ý của phần, lượt 1');
-    expect(userMsg(calls[3])).toContain('--- Phần 3 ---');
+    expect(userMsg(calls[3])).toContain('Summary of each transcript part:\n--- Part 1 ---\n- [00:10] Ý của phần, lượt 1');
+    expect(userMsg(calls[3])).toContain('--- Part 3 ---');
     expect(onChunk.mock.calls).toEqual([[0, 'active'], [0, 'done'], [1, 'active'], [1, 'done'], [2, 'active'], [2, 'done'], [3, 'active']]);
     expect(r).toMatchObject({ multi: true, chunks: 3, meta: { chunks: 3 } });
     expect(r.e.summary).toBe('Tổng quan gộp.');
@@ -227,11 +229,11 @@ describe('runSummary: lời thoại dài chia phần', () => {
     const n = noteWith(30);
     stubChat(okReply);
     const p = enhanceReal(n, null);
-    expect([...document.querySelectorAll('.chunk-steps li')].map(li => li.textContent)).toEqual(['Phần 1/3', 'Phần 2/3', 'Phần 3/3', 'Gộp các phần']);
+    expect([...document.querySelectorAll('.chunk-steps li')].map(li => li.textContent)).toEqual(['Part 1/3', 'Part 2/3', 'Part 3/3', 'Merge parts']);
     await p;
     expect(versionsOf(n)).toHaveLength(1);
     expect(n.enhanced.summary).toBe('Tổng quan gộp.');
-    expect(toasts().some(t => t.includes('(3 phần)'))).toBe(true);
+    expect(toasts().some(t => t.includes('(3 parts)'))).toBe(true);
   });
 
   it('TT-06 lỗi ở phần 2: giữ phần 1 trong chunkCache; chạy lại chỉ gọi phần thiếu rồi gộp', async () => {
@@ -249,9 +251,9 @@ describe('runSummary: lời thoại dài chia phần', () => {
     expect(seen[0]).toEqual([0, 'done', 0]);
     expect(seen.filter(s => s[0] === 0)).toHaveLength(1);
     expect(calls).toHaveLength(3);
-    expect(userMsg(calls[0])).toContain('Lời thoại phần 2/3');
-    expect(userMsg(calls[1])).toContain('Lời thoại phần 3/3');
-    expect(userMsg(calls[2])).toContain('--- Phần 1 ---\n- [00:10] Ý của phần, lượt 1');
+    expect(userMsg(calls[0])).toContain('Transcript part 2/3');
+    expect(userMsg(calls[1])).toContain('Transcript part 3/3');
+    expect(userMsg(calls[2])).toContain('--- Part 1 ---\n- [00:10] Ý của phần, lượt 1');
     expect(r.e.summary).toBe('Tổng quan gộp.');
     expect(n.chunkCache[key]).toBeUndefined();
   });
@@ -260,10 +262,10 @@ describe('runSummary: lời thoại dài chia phần', () => {
     const n = noteWith(30);
     stubChat((c, i) => i === 1 ? netError() : okReply(c, i));
     await enhanceReal(n, null);
-    expect(modalTitle()).toBe('Chưa tóm tắt được');
-    expect(document.querySelector('#modal-root')!.textContent).toContain('Đã xong 1/3 phần.');
+    expect(modalTitle()).toBe('Couldn\'t summarize');
+    expect(document.querySelector('#modal-root')!.textContent).toContain('1/3 parts done.');
     const btn = document.querySelector('[data-action="ver-redo-run"]') as HTMLElement;
-    expect(btn.textContent).toBe('Chạy tiếp');
+    expect(btn.textContent).toBe('Continue');
     expect(btn.dataset).toMatchObject({ note: n.id, provider: 'ollama', model: 'qwen2.5:7b' });
     expect(n.enhanced).toBeNull();
 
@@ -327,7 +329,7 @@ describe('Ollama: options.num_ctx theo độ dài prompt', () => {
     calls.forEach(fits);
     const groupCalls = calls.slice(chunks.length, -1);
     expect(groupCalls.length).toBeGreaterThanOrEqual(2);
-    groupCalls.forEach(c => expect(c.body.messages[0].content).toContain('Gộp các bản tóm tắt phần'));
+    groupCalls.forEach(c => expect(c.body.messages[0].content).toContain('Merge the summaries of the meeting transcript parts'));
     // Không bỏ phần nào: phần đầu và phần cuối đều nằm trong một nhóm
     const grouped = groupCalls.map(userMsg).join('\n');
     expect(grouped).toContain('Ý của phần 1 ');
@@ -335,7 +337,7 @@ describe('Ollama: options.num_ctx theo độ dài prompt', () => {
     const last = calls[calls.length - 1];
     expect(last.body.format).toBe('json');
     expect(userMsg(last)).toContain(`Ý của phần ${chunks.length + 1} `);
-    expect(progress.some(p => p.startsWith('Lời thoại rất dài: đang gộp nhóm 1/'))).toBe(true);
+    expect(progress.some(p => p.startsWith('Very long transcript: merging group 1/'))).toBe(true);
     expect(r.e.summary).toBe('Tổng quan gộp.');
   });
 
@@ -354,8 +356,8 @@ describe('Ollama: options.num_ctx theo độ dài prompt', () => {
     expect(calls).toHaveLength(0);
 
     await enhanceReal(n, null);
-    expect(modalTitle()).toBe('Chưa tóm tắt được');
-    expect(document.querySelector('#modal-root')!.textContent).toContain(`vượt ngữ cảnh tối đa ${NUM_CTX_MAX} token`);
+    expect(modalTitle()).toBe('Couldn\'t summarize');
+    expect(document.querySelector('#modal-root')!.textContent).toContain(`more than the maximum context of ${NUM_CTX_MAX} tokens`);
     expect(aiCfg().pstatus.ollama?.ok).not.toBe(false);
     expect(calls).toHaveLength(0);
   });
@@ -380,11 +382,11 @@ describe('runSummary: JSON sai định dạng', () => {
     const progress: string[] = [];
     const r = await runSummary(n, llm(), { onProgress: t => progress.push(t) });
     expect(calls).toHaveLength(2);
-    expect(progress).toContain('Kết quả chưa đúng định dạng, đang nhờ model viết lại…');
+    expect(progress).toContain('The result wasn’t in the right format. Asking the model to rewrite it…');
     const m = calls[1].body.messages;
     expect(m).toHaveLength(4);
     expect(m[2]).toEqual({ role: 'assistant', content: NOT_JSON });
-    expect(m[3]).toEqual({ role: 'user', content: `Viết lại CHỈ bằng JSON hợp lệ theo cấu trúc ${SUM_SCHEMA}` });
+    expect(m[3]).toEqual({ role: 'user', content: `Rewrite using ONLY valid JSON in the structure ${SUM_SCHEMA}` });
     expect(calls[1].body.format).toBe('json');
     expect(r.e.summary).toBe('Tổng quan viết lại.');
 
@@ -416,8 +418,8 @@ describe('runSummary: JSON sai định dạng', () => {
     stubChat(() => ollamaStream(bad));
     history.replaceState(null, '', '#/note/' + n.id);
     await enhanceReal(n, null);
-    expect(modalTitle()).toBe('Chưa tóm tắt được');
-    expect(document.querySelector('#modal-root')!.textContent).toContain('Model trả về nội dung không đúng định dạng');
+    expect(modalTitle()).toBe('Couldn\'t summarize');
+    expect(document.querySelector('#modal-root')!.textContent).toContain('The model returned content in the wrong format');
     expect(document.querySelector('#modal-root pre.w-err')!.textContent).toBe(bad.slice(0, 300));
     expect(JSON.stringify({ e: n.enhanced, v: n.versions, a: n.vActive })).toBe(before);
   });
@@ -431,7 +433,7 @@ describe('pushVersion: phiên bản tóm tắt', () => {
     n.enhanced = e([['Gửi kế hoạch chi tiết', true], ['Cập nhật mock', false]], '1');
     const old = n.enhanced;
     versionsOf(n);
-    pushVersion(n, e([['  gửi KẾ HOẠCH chi tiết ', false], ['Việc mới', false]], '2'), { provider: 'ollama', model: 'qwen2.5:7b', seconds: 4, sample: false });
+    pushVersion(n, e([['  gửi KẾ HOẠCH chi tiết ', false], ['New task', false]], '2'), { provider: 'ollama', model: 'qwen2.5:7b', seconds: 4, sample: false });
     expect(n.versions).toHaveLength(2);
     expect(n.vActive).toBe(n.versions[1].id);
     expect(n.enhanced.actions.map(a => a.done)).toEqual([true, false]);
@@ -446,7 +448,7 @@ describe('pushVersion: phiên bản tóm tắt', () => {
     n.enhanced.actions[0].done = true;
     stubChat(() => ollamaStream(sumJSON('2')));
     await enhanceReal(n, null);
-    expect(document.querySelector('.ver-info')!.textContent).toContain('Phiên bản 2/2');
+    expect(document.querySelector('.ver-info')!.textContent).toContain('Version 2/2');
     expect(n.enhanced.actions[0]).toMatchObject({ text: 'Gửi kế hoạch chi tiết', done: true });
   });
 
@@ -487,13 +489,13 @@ describe('enhancePair: chạy 2 model song song', () => {
     const active = n.vActive; const enhanced = JSON.stringify(n.enhanced); const count = n.versions.length;
     stubChat(c => c.body.model === 'llama3.1:8b' ? httpError(404, '{"error":"model \\"llama3.1:8b\\" not found, try pulling it first"}') : ollamaStream(sumJSON('qwen')));
     await enhancePair(n, [useFor('ollama', 'qwen2.5:7b'), useFor('ollama', 'llama3.1:8b')]);
-    expect(modalTitle()).toBe('Đang chạy 2 model');
-    expect(document.querySelector('#process-title')!.textContent).toBe('Xong 1 trong 2 model');
-    expect(document.querySelector('#pair-0')!.textContent).toContain('Xong · 1 việc · đã lưu thành phiên bản');
+    expect(modalTitle()).toBe('Running 2 models');
+    expect(document.querySelector('#process-title')!.textContent).toBe('1 of 2 models finished');
+    expect(document.querySelector('#pair-0')!.textContent).toContain('Done · 1 task · saved as a version');
     const bad = document.querySelector('#pair-1')!;
-    expect(bad.textContent).toContain('Lỗi 404 từ server.');
+    expect(bad.textContent).toContain('Error 404 from the server.');
     const redo = bad.querySelector('[data-action="ver-redo-run"]') as HTMLElement;
-    expect(redo.textContent).toBe('Chạy lại');
+    expect(redo.textContent).toBe('Run again');
     expect(redo.dataset).toMatchObject({ provider: 'ollama', model: 'llama3.1:8b' });
     expect(document.querySelector('#cmp-body')).toBeNull();
     // Bản đang dùng không đổi, tab Bản tóm tắt xem bản vừa xong

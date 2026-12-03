@@ -109,7 +109,7 @@ describe('first-run: chỉ ob-finish tạo settings.firstRun', () => {
     click(b);
     expect(state.settings.firstRun).toEqual({ dismissed: false, done: {} });
     open('#/home');
-    expect($('.sample-bar')?.textContent).toContain(`${makeNotes().length} ghi chú mẫu`);
+    expect($('.sample-bar')?.textContent).toContain(`${makeNotes().length} sample notes show you around Tawny`);
     expect(document.querySelectorAll('.start-card .start-step')).toHaveLength(3);
     // Thẻ nằm sau hero nên nút Ghi âm ngay vẫn là new-rec đầu tiên
     expect($('[data-action="new-rec"]')?.closest('.hero')).not.toBeNull();
@@ -150,15 +150,15 @@ describe('first-run: đánh dấu bước', () => {
     open('#/tasks');
     expect(state.settings.firstRun!.done.tasks).toBe(true);
     vi.advanceTimersByTime(50);
-    expect($('#sr-live')?.textContent).toBe('Xong bước 3 trên 3 của hướng dẫn Bắt đầu: Xem việc cần làm.');
+    expect($('#sr-live')?.textContent).toBe('Getting started step 3 of 3 done: Review tasks.');
     expect(markFirstRun('tasks')).toBe('');
   });
 
   it('xong cả 3 bước: câu thông báo riêng và thẻ chúc mừng', () => {
     state.settings.firstRun!.done = { record: true, summary: true };
-    expect(markFirstRun('tasks')).toBe('Xong cả 3 bước. Bạn đã sẵn sàng dùng Cú Nốt.');
+    expect(markFirstRun('tasks')).toBe('All 3 steps done. You’re ready to use Tawny.');
     open('#/home');
-    expect($('.start-card h2')?.textContent).toBe('Bạn đã sẵn sàng!');
+    expect($('.start-card h2')?.textContent).toBe('You’re all set');
   });
 
   it('không có firstRun hoặc đã ẩn thì không đánh dấu', () => {
@@ -170,10 +170,10 @@ describe('first-run: đánh dấu bước', () => {
 
   it('bước 1 chưa xong: bước 2 khoá, nút Ghi âm thử vô hiệu khi đang ghi', () => {
     rec.active = true; open('#/home');
-    expect($('.start-step.is-later .step-hint')?.textContent).toBe('Cần xong bước 1 trước.');
+    expect($('.start-step.is-later .step-hint')?.textContent).toBe('Finish step 1 first.');
     const b = $('.start-card [data-action="new-rec"]');
     expect(b?.getAttribute('aria-disabled')).toBe('true');
-    expect(b?.getAttribute('title')).toBe('Đang ghi một cuộc họp khác');
+    expect(b?.getAttribute('title')).toBe('Recording another meeting');
   });
 });
 
@@ -184,7 +184,7 @@ describe('first-run: Ẩn hướng dẫn và Xoá dữ liệu mẫu', () => {
     click($('[data-action="first-run-dismiss"]'));
     expect($('.start-card')).toBeNull();
     expect(document.activeElement?.closest('.hero')).not.toBeNull();
-    expect(toasts().join()).toContain('Đã ẩn hướng dẫn Bắt đầu.');
+    expect(toasts().join()).toContain('Getting started guide hidden.');
     expect(load().settings.firstRun?.dismissed).toBe(true);
   });
 
@@ -198,13 +198,13 @@ describe('first-run: Ẩn hướng dẫn và Xoá dữ liệu mẫu', () => {
   it('Xoá dữ liệu mẫu: hỏi xác nhận (focus Huỷ), xoá, Hoàn tác khôi phục đúng thứ tự', () => {
     const before = state.notes.map(n => n.id);
     click($('[data-action="sample-clear"]'));
-    expect(modalTitle()).toBe('Xoá dữ liệu mẫu?');
-    expect(document.activeElement?.textContent).toBe('Huỷ');
-    expect($('#modal-root .btn-danger')?.textContent).toBe('Xoá dữ liệu mẫu');
+    expect(modalTitle()).toBe('Delete sample data?');
+    expect(document.activeElement?.textContent).toBe('Cancel');
+    expect($('#modal-root .btn-danger')?.textContent).toBe('Delete sample data');
     $('#modal-root [data-action="confirm-ok"]')!.click();
     expect(sampleNotes()).toHaveLength(0);
     expect($('.sample-bar')).toBeNull();
-    expect(toasts().join()).toContain(`Đã xoá ${before.length} ghi chú mẫu.`);
+    expect(toasts().join()).toContain(`Deleted ${before.length} sample notes.`);
     $('#toast-root [data-toast-undo]')!.click();
     expect(state.notes.map(n => n.id)).toEqual(before);
     expect($('.sample-bar')).not.toBeNull();
@@ -224,7 +224,7 @@ describe('first-run: Ẩn hướng dẫn và Xoá dữ liệu mẫu', () => {
     const id = state.notes[1].id;
     state.notes[1].audio = { ...AUDIO }; render();
     click($('[data-action="sample-clear"]'));
-    expect($('#modal-root .modal-body')?.textContent).toContain('1 ghi chú mẫu có bản ghi âm của bạn. Bản ghi sẽ bị xoá cùng ghi chú.');
+    expect($('#modal-root .modal-body')?.textContent).toContain('1 sample note has your recordings. The recordings will be deleted with the notes.');
     $('#modal-root [data-action="confirm-ok"]')!.click();
     $('#toast-root [data-toast-undo]')!.click();
     await Promise.resolve();
@@ -238,7 +238,7 @@ describe('first-run: Ẩn hướng dẫn và Xoá dữ liệu mẫu', () => {
 
   it('không có bản ghi âm thì hộp không có câu cảnh báo', () => {
     click($('[data-action="sample-clear"]'));
-    expect($('#modal-root .modal-body')?.textContent).not.toContain('bản ghi âm của bạn');
+    expect($('#modal-root .modal-body')?.textContent).not.toContain('your recordings');
   });
 
   it('file ghi âm chỉ bị xoá khi thông báo Hoàn tác hết hạn', async () => {
@@ -256,9 +256,9 @@ describe('first-run: Ẩn hướng dẫn và Xoá dữ liệu mẫu', () => {
     Object.assign(rec, { active: true, noteId: keep }); render();
     const n = makeNotes().length - 1;
     click($('[data-action="sample-clear"]'));
-    expect($('#modal-root .modal-body')?.textContent).toContain(`Cú Nốt sẽ xoá ${n} ghi chú mẫu`);
+    expect($('#modal-root .modal-body')?.textContent).toContain(`Tawny will delete ${n} sample notes`);
     $('#modal-root [data-action="confirm-ok"]')!.click();
-    expect(toasts().join()).toContain(`Đã xoá ${n} ghi chú mẫu.`);
+    expect(toasts().join()).toContain(`Deleted ${n} sample notes.`);
     expect(state.notes.map(x => x.id)).toEqual([keep]);
   });
 
@@ -270,8 +270,8 @@ describe('first-run: Ẩn hướng dẫn và Xoá dữ liệu mẫu', () => {
     saveFails.on = true;
     $('#modal-root [data-action="confirm-ok"]')!.click();
     saveFails.on = false;
-    expect(toasts().join()).toContain('Chưa xoá được dữ liệu mẫu. Thử lại sau ít phút.');
-    expect(toasts().join()).not.toContain('Đã xoá');
+    expect(toasts().join()).toContain('Couldn’t delete sample data. Try again in a few minutes.');
+    expect(toasts().join()).not.toContain('Deleted');
     expect(state.notes.map(n => n.id)).toEqual(before);
     expect(state.notes[1].audio).toEqual(AUDIO);
     expect($('.sample-bar')).not.toBeNull();
@@ -285,11 +285,11 @@ describe('first-run: thẻ chúc mừng chỉ hiện trong lần mở app xong 3
   it('ghi celebrated khi vẽ lần đầu, vẫn hiện khi vẽ lại, không hiện sau lần load() tiếp theo', () => {
     state.settings.firstRun = { dismissed: false, done: { record: true, summary: true, tasks: true } };
     open('#/home');
-    expect($('.start-card h2')?.textContent).toBe('Bạn đã sẵn sàng!');
+    expect($('.start-card h2')?.textContent).toBe('You’re all set');
     expect(state.settings.firstRun!.celebrated).toBe(true);
     expect(load().settings.firstRun?.celebrated).toBe(true);
     open('#/notes'); open('#/home');
-    expect($('.start-card h2')?.textContent).toBe('Bạn đã sẵn sàng!');
+    expect($('.start-card h2')?.textContent).toBe('You’re all set');
     // Mở app lần sau
     replaceState(load()); open('#/notes'); open('#/home');
     expect($('.start-card')).toBeNull();
@@ -299,7 +299,7 @@ describe('first-run: thẻ chúc mừng chỉ hiện trong lần mở app xong 3
   it('vẽ firstRunCard() không sửa state hay ghi localStorage', () => {
     state.settings.firstRun = { dismissed: false, done: { record: true, summary: true, tasks: true } };
     const set = vi.spyOn(localStorage, 'setItem');
-    expect(firstRunCard()).toContain('Bạn đã sẵn sàng!');
+    expect(firstRunCard()).toContain('You’re all set');
     expect(set).not.toHaveBeenCalled();
     expect(state.settings.firstRun!.celebrated).toBeUndefined();
   });
@@ -329,20 +329,20 @@ describe('first-run: đọc tiến độ qua #sr-live ở đúng chỗ bước x
 
   it('thứ tự 3 → 1 → 2: mỗi bước đọc câu của nó, bước cuối đọc câu xong cả 3', async () => {
     open('#/tasks'); vi.advanceTimersByTime(50);
-    expect(sr()).toBe('Xong bước 3 trên 3 của hướng dẫn Bắt đầu: Xem việc cần làm.');
+    expect(sr()).toBe('Getting started step 3 of 3 done: Review tasks.');
     stopRec('n-a'); vi.advanceTimersByTime(50);
-    expect(sr()).toBe('Xong bước 1 trên 3 của hướng dẫn Bắt đầu: Ghi âm thử một cuộc họp.');
+    expect(sr()).toBe('Getting started step 1 of 3 done: Record a test meeting.');
     expect(firstRunDone()).toEqual({ record: true, summary: false, tasks: true });
     await summarized('n-a'); vi.advanceTimersByTime(50);
-    expect(sr()).toBe('Xong cả 3 bước. Bạn đã sẵn sàng dùng Cú Nốt.');
+    expect(sr()).toBe('All 3 steps done. You’re ready to use Tawny.');
     expect(load().settings.firstRun?.done).toEqual({ record: true, summary: true, tasks: true });
   });
 
   it('thứ tự 1 → 2 → 3: bước 2 đọc câu của nó, mở Việc cần làm đọc câu xong cả 3', async () => {
     stopRec('n-a'); await summarized('n-a'); vi.advanceTimersByTime(50);
-    expect(sr()).toBe('Xong bước 2 trên 3 của hướng dẫn Bắt đầu: Tóm tắt ghi chú vừa ghi.');
+    expect(sr()).toBe('Getting started step 2 of 3 done: Summarize the note you recorded.');
     open('#/tasks'); vi.advanceTimersByTime(50);
-    expect(sr()).toBe('Xong cả 3 bước. Bạn đã sẵn sàng dùng Cú Nốt.');
+    expect(sr()).toBe('All 3 steps done. You’re ready to use Tawny.');
   });
 
   it('tóm tắt bằng model trên máy: pushVersion xong trên ghi chú tự tạo thì đọc câu bước 2', async () => {
@@ -354,14 +354,14 @@ describe('first-run: đọc tiến độ qua #sr-live ở đúng chỗ bước x
     f.mockRestore();
     vi.advanceTimersByTime(50);
     expect(state.notes[0].versions?.length).toBeGreaterThan(0);
-    expect(sr()).toBe('Xong bước 2 trên 3 của hướng dẫn Bắt đầu: Tóm tắt ghi chú vừa ghi.');
+    expect(sr()).toBe('Getting started step 2 of 3 done: Summarize the note you recorded.');
   });
 
   it('xử lý nền sau khi ghi: câu tiến độ ghép sau câu của thanh xử lý trong cùng một lần đọc', () => {
     state.notes.unshift(own('n-a', { transcript: [['me', 'xin chào']] }) as any);
     firstRunStep('record', 'n-a');
-    procStart(state.notes[0], 'Đang tóm tắt', 'Nghe lại lời thoại…'); vi.advanceTimersByTime(50);
-    expect(sr()).toBe('Đang tóm tắt: Họp của tôi Xong bước 1 trên 3 của hướng dẫn Bắt đầu: Ghi âm thử một cuộc họp.');
+    procStart(state.notes[0], 'Summarizing', 'Nghe lại lời thoại…'); vi.advanceTimersByTime(50);
+    expect(sr()).toBe('Summarizing: Họp của tôi Getting started step 1 of 3 done: Record a test meeting.');
   });
 
   it('dừng ghi trên ghi chú mẫu không đánh dấu và không đọc tiến độ', () => {
@@ -369,7 +369,7 @@ describe('first-run: đọc tiến độ qua #sr-live ở đúng chỗ bước x
     Object.assign(rec, { active: true, noteId: id, mode: 'sample', seconds: 30 });
     recStop(); vi.advanceTimersByTime(4000);
     expect(firstRunDone()).toEqual({ record: false, summary: false, tasks: false });
-    expect(sr() || '').not.toContain('Xong bước');
+    expect(sr() || '').not.toContain('Getting started step');
   });
 });
 
@@ -379,11 +379,11 @@ describe('first-run: nút bước 2 mở ghi chú và focus Tóm tắt cuộc h�
     state.notes.unshift(own('n-a', { transcript: [['me', 'xin chào']] }) as any);
     open('#/home');
     const a = $('.start-card a[href^="#/note/"]');
-    expect(a?.textContent).toBe('Mở ghi chú để tóm tắt');
+    expect(a?.textContent).toBe('Open note to summarize');
     open(a!.getAttribute('href')!);
     expect(location.hash).toBe('#/note/n-a');
     const b = document.activeElement as HTMLElement;
     expect(b.dataset.action).toBe('enhance');
-    expect(b.textContent).toContain('Tóm tắt cuộc họp');
+    expect(b.textContent).toContain('Summarize meeting');
   });
 });

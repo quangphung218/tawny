@@ -180,7 +180,7 @@ describe('startCapture desktop, nguồn Micro và âm thanh của máy', () => {
     expect(c.merger.out).toBe(c.dest); expect(c.dest.channelCount).toBe(2);
     expect(recorder().stream).toBe(c.dest.stream);
     expect(recorder().options.audioBitsPerSecond).toBe(QUALITY[recCfg().quality].bps);
-    expect(toasts()).toContain('Đã bắt đầu ghi micro và âm thanh của máy.');
+    expect(toasts()).toContain('Recording started: mic and system audio.');
     // PCM từ port đi thẳng vào worklet
     const pcm = new Float32Array(4800).buffer; port.emit({ pcm });
     expect(node.port.postMessage).toHaveBeenCalledWith(pcm, [pcm]);
@@ -190,7 +190,7 @@ describe('startCapture desktop, nguồn Micro và âm thanh của máy', () => {
     const { api, port } = fakeApi({ ok: true, sampleRate: 48000 }); desktop(api); displayMedia(true);
     await start(newNote());
     port.emit({ ended: true });
-    expect(toasts()).toContain('Âm thanh của máy bị ngắt. Vẫn ghi tiếp từ micro.');
+    expect(toasts()).toContain('System audio was cut off. Still recording from the mic.');
     expect(rec.active).toBe(true);
   });
 
@@ -220,7 +220,7 @@ describe('startCapture desktop, nguồn Micro và âm thanh của máy', () => {
     expect(gdm).toHaveBeenCalledTimes(1);
     expect(FakeWorkletNode.instances).toHaveLength(0);
     const c = ctx(); expect(c.merger.inputs).toEqual(['default', 'tab']); expect(c.dest.channelCount).toBe(2);
-    expect(toasts()).toContain('Đã bắt đầu ghi micro và âm thanh của máy.');
+    expect(toasts()).toContain('Recording started: mic and system audio.');
     await stop();
     expect(n.audio.channels).toBe('mic+system');
   });
@@ -238,10 +238,10 @@ describe('startCapture desktop, nguồn Micro và âm thanh của máy', () => {
     const { api } = fakeApi({ ok: false, kind: 'permission' }); desktop(api); const gdm = displayMedia(true);
     const n = newNote(); await start(n);
     expect(gdm).not.toHaveBeenCalled();
-    expect(toasts()).toContain('Không thu được âm thanh của máy. Mình chỉ ghi từ micro. Mở Cài đặt hệ thống › Quyền riêng tư và bảo mật › Ghi màn hình và âm thanh hệ thống, bật Cú Nốt rồi ghi lại.');
+    expect(toasts()).toContain('Couldn’t capture system audio. Recording from the mic only. Open System Settings › Privacy & Security › Screen & System Audio Recording, turn on Tawny, then record again.');
     expect(ctx().merger).toBeNull();
     expect(recorder().stream.deviceId).toBe('default');
-    expect(toasts()).toContain('Đã bắt đầu ghi.');
+    expect(toasts()).toContain('Recording started.');
     await stop();
     expect(n.audio.channels).toBeUndefined();
   });
@@ -251,7 +251,7 @@ describe('startCapture desktop, nguồn Micro và âm thanh của máy', () => {
     const n = newNote(); await start(n);
     expect(gdm).toHaveBeenCalledTimes(1);
     expect(ctx().merger.inputs).toEqual(['default', 'tab']);
-    expect(toasts()).toContain('Đã bắt đầu ghi micro và âm thanh của máy.');
+    expect(toasts()).toContain('Recording started: mic and system audio.');
     await stop();
     expect(n.audio.channels).toBe('mic+system');
   });
@@ -260,7 +260,7 @@ describe('startCapture desktop, nguồn Micro và âm thanh của máy', () => {
     const { api } = fakeApi({ ok: false, kind }); desktop(api); const gdm = displayMedia('throw');
     const n = newNote(); await start(n);
     expect(gdm).toHaveBeenCalledTimes(1);
-    expect(toasts()).toContain('Không thu được âm thanh của máy. Mình chỉ ghi từ micro.');
+    expect(toasts()).toContain('Couldn’t capture system audio. Recording from the mic only.');
     expect(toasts().some(t => t.includes('Cài đặt hệ thống'))).toBe(false);
     expect(recorder().stream.deviceId).toBe('default');
     await stop();
@@ -270,7 +270,7 @@ describe('startCapture desktop, nguồn Micro và âm thanh của máy', () => {
   it('getDisplayMedia không có audio track: chỉ ghi micro', async () => {
     const { api } = fakeApi({ ok: false, kind: 'unsupported' }); desktop(api); displayMedia(false);
     await start(newNote());
-    expect(toasts()).toContain('Không thu được âm thanh của máy. Mình chỉ ghi từ micro.');
+    expect(toasts()).toContain('Couldn’t capture system audio. Recording from the mic only.');
     expect(recorder().stream.deviceId).toBe('default');
   });
 
@@ -285,7 +285,7 @@ describe('startCapture desktop, nguồn Micro và âm thanh của máy', () => {
     MixContext.addModule.mockRejectedValue(new Error('load'));
     const { api, port } = fakeApi({ ok: true, sampleRate: 48000 }); desktop(api); displayMedia(true);
     const n = newNote(); await start(n);
-    expect(toasts()).toContain('Không trộn được âm thanh của máy. Mình chỉ ghi từ micro.');
+    expect(toasts()).toContain('Couldn’t mix in system audio. Recording from the mic only.');
     expect(api.stop).toHaveBeenCalled(); expect(port.close).toHaveBeenCalled();
     expect(recorder().stream.deviceId).toBe('default');
     expect(media.sys).toBeNull();

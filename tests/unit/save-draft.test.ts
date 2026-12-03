@@ -53,7 +53,7 @@ describe('ghi nháp khi gõ', () => {
     open(A);
     const t = document.querySelector<HTMLInputElement>('#note-title-input')!;
     t.value = ' '; onInput({ target: t });
-    expect(draft().edits[0]).toEqual({ id: A, field: 'title', value: 'Ghi chú không tên' });
+    expect(draft().edits[0]).toEqual({ id: A, field: 'title', value: 'Untitled note' });
   });
 
   it('lưu gộp xong thì bỏ nháp; save() ở chỗ khác cũng bỏ nháp', () => {
