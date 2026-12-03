@@ -1,6 +1,7 @@
 import { esc } from '../core/dom';
-import { fmtDate } from '../core/format';
-import { whoName } from '../data/query';
+import { fmtDate, fmtTimer } from '../core/format';
+import { folderOf, whoName } from '../data/query';
+import { lineTime } from '../transcript/times';
 
 /* =====================================================================
    XUẤT GHI CHÚ — hàm định dạng thuần (không đụng DOM), dùng cho menu Xuất file
@@ -17,11 +18,9 @@ const byline = n => `${when(n)}${n.attendees && n.attendees.length ? ` · Ngư�
     hay tiêu đề) thêm hai dấu cách cuối dòng, để trình xem không gộp thành một đoạn */
 const keepLines = (s: string) => s.split('\n').map((l, i, a) => (l.trim() && a[i + 1]?.trim() && !/^\s*([-*+]|\d+[.)])\s|^\s*#/.test(a[i + 1]) ? l.replace(/\s*$/, '  ') : l)).join('\n');
 
-/** Bản tóm tắt dạng Markdown: tiêu đề, ngày giờ, người dự và các mục của bản tóm tắt; không kèm lời thoại. Mục rỗng thì bỏ. */
-export function summaryMarkdown(n) {
-  let md = `# ${n.title}\n\n${byline(n)}\n`;
-  const e = n.enhanced;
-  if (!e) return md + '\n_Chưa tóm tắt._\n';
+/** Các mục của bản tóm tắt dạng Markdown ("\n## Tổng quan\n…\n" …), mục rỗng thì bỏ; việc cần làm kèm người làm */
+function summarySections(n): string {
+  const e = n.enhanced; let md = '';
   const sec = (title, body) => { if (body) md += `\n## ${title}\n${body}\n`; };
   sec('Tổng quan', String(e.summary || '').trim());
   sec('Điểm chính', list(e.points).map(p => '- ' + p).join('\n'));
@@ -31,12 +30,30 @@ export function summaryMarkdown(n) {
   return md;
 }
 
-/** Ghi chú đầy đủ dạng Markdown: bản tóm tắt, ghi chú tay và lời thoại; tên người nói theo tên đã đặt. */
+/** Bản tóm tắt dạng Markdown: tiêu đề, ngày giờ, người dự và các mục của bản tóm tắt; không kèm lời thoại. Mục rỗng thì bỏ. */
+export function summaryMarkdown(n) {
+  const md = `# ${n.title}\n\n${byline(n)}\n`;
+  if (!n.enhanced) return md + '\n_Chưa tóm tắt._\n';
+  return md + summarySections(n);
+}
+
+/** Dòng "Thư mục: … · Nhãn: …" dưới byline; ghi chú không thư mục, không nhãn thì rỗng */
+function filedUnder(n): string {
+  const f = n.folder ? folderOf(n.folder) : null;
+  const tags = list(n.tags);
+  return [f ? `Thư mục: ${f.name}` : '', tags.length ? `Nhãn: ${tags.join(', ')}` : ''].filter(Boolean).join(' · ');
+}
+
+/** Ghi chú đầy đủ dạng Markdown (#86: giữ đủ như trong app): thư mục và nhãn, bản tóm tắt (việc cần làm kèm người làm),
+    ghi chú tay và lời thoại kèm mốc [mm:ss]; tên người nói theo tên đã đặt. */
 export function noteMarkdown(n) {
-  let md = `# ${n.title}\n\n${byline(n)}\n\n`;
-  if (n.enhanced) { const e = n.enhanced; md += `## Tổng quan\n${e.summary}\n\n## Điểm chính\n${e.points.map(p => '- ' + p).join('\n')}\n\n## Quyết định\n${e.decisions.map(p => '- ' + p).join('\n') || '-'}\n\n## Việc cần làm\n${e.actions.map(a => `- [${a.done ? 'x' : ' '}] ${a.text}`).join('\n') || '-'}\n\n`; if (e.questions.length) md += `## Câu hỏi còn mở\n${e.questions.map(p => '- ' + p).join('\n')}\n\n`; }
+  let md = `# ${n.title}\n\n${byline(n)}\n`;
+  const filed = filedUnder(n);
+  if (filed) md += `\n${filed}\n`;
+  if (n.enhanced) md += summarySections(n);
+  md += '\n';
   if (n.raw.trim()) md += `## Ghi chú của tôi\n${keepLines(n.raw)}\n\n`;
-  if (n.transcript.length) md += `## Lời thoại\n${n.transcript.map(t => `**${whoName(n, t[0])}:** ${t[1]}`).join('\n\n')}\n`;
+  if (n.transcript.length) md += `## Lời thoại\n${n.transcript.map((t, i) => `[${fmtTimer(lineTime(t, i))}] **${whoName(n, t[0])}:** ${t[1]}`).join('\n\n')}\n`;
   return md;
 }
 

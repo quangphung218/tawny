@@ -16,6 +16,7 @@ import { moveNote } from '../data/folders';
 import { folderOf, noteById, sortedNotes, templateOf, uid, whoName } from '../data/query';
 import { dropDraft, save } from '../data/save';
 import { migrate } from '../data/migrate';
+import { backupName, makeBackup } from '../data/backup';
 import { blank, clearStoreIssue, fresh, STORE_KEY } from '../data/store';
 import { applySavedShortcut, resetShortcut, startShortcutCapture, stopShortcutCapture } from '../desktop/shortcut';
 import { closeDetect, det, detectDismissed, detectRec, detectSim, dismissDetect, muteDetect } from '../detect';
@@ -48,6 +49,7 @@ import { askPersist, fillPermPanel, micTestToggle, policyText, refreshPermUI, sh
 import { pickTag, removeNoteTag, startTagEdit } from '../screens/tags';
 import { focusTplCard, templateForm, validateTemplateForm } from '../screens/templates';
 import { pickAudioFile } from '../transcript/import';
+import { pickBackupFile } from '../screens/restore';
 import { installPack, pickChoice } from '../transcript/pack';
 import { whisperTranscribe } from '../transcript/whisper';
 import { ensureLine, lineAt } from '../transcript/window';
@@ -236,6 +238,8 @@ export function onClick(e) {
     case 'export-summary-md': download(slug(n.title) + '-tom-tat.md', summaryMarkdown(n)); toast('Đang tải bản tóm tắt.'); break;
     case 'export-md': download(slug(n.title) + '.md', noteMarkdown(n)); toast('Đang tải file Markdown.'); break;
     case 'export-all': download('cu-not-tat-ca.md', sortedNotes().map(noteMarkdown).join('\n\n---\n\n')); toast(`Đang tải ${state.notes.length} ghi chú.`); break;
+    case 'backup': download(backupName(), makeBackup(), 'application/json'); toast(`Đang tải bản sao lưu ${state.notes.length} ghi chú.`); break;
+    case 'restore': pickBackupFile(); break;
     case 'share-send': {
       const key = btn.dataset.key; const err = $('#share-error');
       if (!state.settings.integrations[key]) { err.style.display = 'flex'; err.innerHTML = `${icon('alert', 'icon icon-sm')}<span>Chưa kết nối ${key === 'slack' ? 'Slack' : key === 'notion' ? 'Notion' : 'Email'}. <a href="#/settings#integrations" data-action="close-modal">Vào Cài đặt › Tích hợp</a> để kết nối rồi gửi lại.</span>`; return; }
@@ -262,7 +266,7 @@ export function onClick(e) {
     case 'reset-data': confirmModal({ title: 'Đặt lại dữ liệu demo?', text: 'Mọi thay đổi về ghi chú, mẫu và cài đặt sẽ mất. Không thể hoàn tác.', okLabel: 'Đặt lại', danger: true, onOk() { if (rec.active) recStop({ silentReview: true, discard: true }); AudioDB.clear().catch(() => {}); Object.keys(audioURLs).forEach(k => { URL.revokeObjectURL(audioURLs[k]); delete audioURLs[k]; }); localStorage.removeItem(STORE_KEY); dropDraft(); clearStoreIssue(); replaceState(migrate(fresh())); save(); go('home'); render(); void applySavedShortcut(); toast('Đã đặt lại dữ liệu demo.', 'info'); } }); break;
     case 'wipe-all': {
       const count = state.notes.length; const files = state.notes.filter(x => x.audio).length;
-      confirmModal({ title: 'Xoá toàn bộ dữ liệu?', text: `Cú Nốt sẽ xoá ${count} ghi chú và ${files} file ghi âm, kèm lời thoại, tóm tắt, việc cần làm, mẫu và cài đặt trên máy này.</p><p>Không thể hoàn tác. Muốn giữ ghi chú thì bấm Xuất Markdown trước.`, okLabel: 'Xoá toàn bộ', danger: true, onOk() { void wipeAll().then(ok => ok ? toast('Đã xoá toàn bộ dữ liệu.', 'info') : toast('Đã xoá trong app nhưng chưa xoá hết trên đĩa. Thoát hẳn Cú Nốt, mở lại rồi bấm Xoá toàn bộ lần nữa.', 'error', 8000)); } });
+      confirmModal({ title: 'Xoá toàn bộ dữ liệu?', text: `Cú Nốt sẽ xoá ${count} ghi chú và ${files} file ghi âm, kèm lời thoại, tóm tắt, việc cần làm, mẫu và cài đặt trên máy này.</p><p>Không thể hoàn tác. Muốn giữ ghi chú thì bấm Sao lưu trước.`, okLabel: 'Xoá toàn bộ', danger: true, onOk() { void wipeAll().then(ok => ok ? toast('Đã xoá toàn bộ dữ liệu.', 'info') : toast('Đã xoá trong app nhưng chưa xoá hết trên đĩa. Thoát hẳn Cú Nốt, mở lại rồi bấm Xoá toàn bộ lần nữa.', 'error', 8000)); } });
       // Hộp xoá: focus vào Huỷ (nút đầu của chân hộp) thay vì nút xác nhận
       { const c = $('#modal-root .modal-foot [data-action="close-modal"]'); if (c) c.focus(); }
       break;
