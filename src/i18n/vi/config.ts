@@ -2,6 +2,7 @@ import type { AreaShape } from '../types';
 
 /* Chữ tiếng Việt, vùng "config". Đủ key như ../en/config.ts (thiếu hay thừa key là lỗi TypeScript). */
 const vi: AreaShape<'config'> = {
+  'consent.default': 'Mình xin phép ghi âm cuộc họp này để ghi chú cho chính xác. File chỉ lưu trên máy mình. Ai không đồng ý cứ báo nhé.',
   'stt.browserName': 'Trình duyệt',
   'stt.browserDesc': 'Chrome, Edge. Chạy thật, miễn phí',
   'stt.deepgramDesc': 'Tách người nói',

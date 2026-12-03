@@ -18,6 +18,8 @@ const VI_HOME = [/^src\/i18n\/vi\//, /^electron\/i18n\/vi\.ts$/];
 
 /** Chỗ cố ý giữ chữ Việt ngoài từ điển: [file, đoạn chữ trong chuỗi, lý do] */
 const ALLOW: [string, string, string][] = [
+  ['src/config/defaults.ts', 'Mặc định', "Giá trị ai.stt.model đã lưu trong dữ liệu (dữ liệu cũ và test migrate so đúng chuỗi); STT trình duyệt không hiện model nên người dùng không thấy"],
+  ['src/screens/settings.ts', 'Mặc định', 'Cùng giá trị ai.stt.model lưu trong dữ liệu như src/config/defaults.ts, không hiển thị'],
   ['src/i18n/index.ts', 'Tiếng Việt', 'Tên ngôn ngữ viết bằng chính ngôn ngữ đó (endonym), giống nhau ở mọi giao diện'],
   ['src/screens/editor.ts', 'và của là có', 'Từ dừng tiếng Việt để lọc từ khoá trong lời thoại của người dùng (tab Phân tích), không phải chữ hiển thị'],
 ];

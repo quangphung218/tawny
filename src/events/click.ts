@@ -1,11 +1,11 @@
 import { provList, provOf, removeKey, useFor } from '../ai/providers';
 import { enhance, enhancePair, enhanceReal } from '../ai/summary';
 import { openCompare, useVersion, versionsOf } from '../ai/versions';
-import { aiCfg, DEFAULT_PROMPT, LLM_PROVIDERS, STT_PROVIDERS } from '../config/ai';
+import { aiCfg, LLM_PROVIDERS, STT_PROVIDERS } from '../config/ai';
 import { detectCfg } from '../config/detect';
 import { isDesktop } from '../config/platform';
 import { privCfg } from '../config/privacy';
-import { DEFAULT_CONSENT, recCfg } from '../config/recording';
+import { consentShown, isDefaultConsent, recCfg } from '../config/recording';
 import { $, $$, esc, icon } from '../core/dom';
 import { copyRich, copyText, download, slug } from '../core/files';
 import { rec, replaceState, state, ui } from '../core/state';
@@ -20,7 +20,7 @@ import { backupName, makeBackup } from '../data/backup';
 import { blank, clearStoreIssue, fresh, STORE_KEY } from '../data/store';
 import { applySavedShortcut, resetShortcut, startShortcutCapture, stopShortcutCapture } from '../desktop/shortcut';
 import { closeDetect, det, detectDismissed, detectRec, detectSim, dismissDetect, muteDetect } from '../detect';
-import { getLocale, t } from '../i18n';
+import { getLocale, t, tIn } from '../i18n';
 import { closeDrawer, openDrawer } from '../overlays/drawer';
 import { closeModal, confirmModal, openModal } from '../overlays/modal';
 import { closePalette, openPalette, runPalette } from '../overlays/palette';
@@ -125,9 +125,9 @@ export function onClick(e) {
     case 'perm-ask': (async () => { try { stopStream(await getMic()); perm.state = 'granted'; toast(t('events.mic.allowed')); } catch (err) { toast(micErrKind(err) === 'nomic' ? t('events.mic.none') : t('events.mic.blocked', { guide: browserGuide() }), 'error', 6000); } refreshPermUI(); })(); break;
     case 'perm-refresh': refreshPermUI(); toast(t('events.perm.rechecked'), 'info', 1500); break;
     case 'pc-start': { const c = recCfg(); if (c.consentAsk) { const cb = $('#pc-consent'); if (cb && !cb.checked) { $('#pc-consent-field').classList.add('has-error'); cb.focus(); return; } } const skip = $('#pc-skip'); if (skip && skip.checked) c.precheck = false; const srcIn = $('input[name="pc-source"]:checked'); c.source = srcIn ? srcIn.value : 'mic'; c.lastOk = { micId: c.micId, source: c.source, at: Date.now() }; rec.remind = false; save(); const pn = noteById(pre.noteId); const stream = pre.stream; preStop(true); closeModal(true); if (pn && stream) startCapture(pn, stream); break; }
-    case 'consent-copy': copyText(recCfg().consentText, t('events.consent.copied')); break;
-    case 'consent-save': { const ta = $('#consent-text'); recCfg().consentText = (ta && ta.value.trim()) || DEFAULT_CONSENT; save(); toast(t('events.consent.saved')); break; }
-    case 'consent-reset': { const ta = $('#consent-text'); if (ta) ta.value = DEFAULT_CONSENT; recCfg().consentText = DEFAULT_CONSENT; save(); toast(t('events.consent.reset'), 'info', 1800); break; }
+    case 'consent-copy': copyText(consentShown(recCfg().consentText), t('events.consent.copied')); break;
+    case 'consent-save': { const ta = $('#consent-text'); const v = ta ? ta.value.trim() : ''; recCfg().consentText = isDefaultConsent(v) ? '' : v; save(); toast(t('events.consent.saved')); break; }
+    case 'consent-reset': { const ta = $('#consent-text'); if (ta) ta.value = consentShown(''); recCfg().consentText = ''; save(); toast(t('events.consent.reset'), 'info', 1800); break; }
     case 'vocab-save': { const ta = $('#vocab-text'); recCfg().vocab = ta ? ta.value.split('\n').map(x => x.trim()).filter(Boolean).join('\n') : ''; save(); render(); toast(t('events.vocab.saved')); break; }
     case 'rec-mark': addMark(); break;
     case 'review-save': reviewSave(n, btn.dataset.then); break;
@@ -161,7 +161,7 @@ export function onClick(e) {
     case 'ai-key-toggle': { const slot = btn.dataset.slot; aiKeyVisible[slot] = !aiKeyVisible[slot]; const inp = $(`#ai-${slot}-key`); if (inp) { inp.type = aiKeyVisible[slot] ? 'text' : 'password'; btn.setAttribute('aria-label', aiKeyVisible[slot] ? t('events.aiKey.hide') : t('events.aiKey.show')); btn.innerHTML = icon(aiKeyVisible[slot] ? 'x' : 'search', 'icon icon-sm'); } break; }
     case 'ai-key-remove': { const slot = btn.dataset.slot; const pv = provList(slot).find(x => x.id === btn.dataset.provider); if (!pv) break; const using = provOf(slot).id === pv.id;
       confirmModal({ title: t('events.removeKey.title', { name: esc(pv.name) }), text: t(using ? 'events.removeKey.textInUse' : 'events.removeKey.text', { name: esc(pv.name) }), okLabel: t('events.removeKey.ok'), danger: true, onOk() { removeKey(pv.id); save(); render(); toast(t('events.removeKey.done', { name: esc(pv.name) }), 'info'); const k = $(`#ai-${slot}-key`); if (k) k.focus(); } }); break; }
-    case 'ai-prompt-reset': { const ta = $('#ai-llm-prompt'); if (ta) ta.value = DEFAULT_PROMPT; toast(t('events.prompt.reset'), 'info', 2500); break; }
+    case 'ai-prompt-reset': { const ta = $('#ai-llm-prompt'); if (ta) ta.value = tIn(getLocale(), 'prompts.default'); toast(t('events.prompt.reset'), 'info', 2500); break; }
     case 'ai-test': aiTest(btn); break;
     case 'go-raw': ui.notesFilter = 'raw'; ui.notesFolder = 'all'; ui.searchQuery = ''; if (route().name === 'notes') render(); else go('notes'); break;
     case 'palette-run': runPalette(+btn.dataset.index); break;

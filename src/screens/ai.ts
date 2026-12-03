@@ -1,5 +1,6 @@
 import { applyConnect, blockedModelText, isLocalLLM, llmLabel, modelLock, profileOf, provList, provOf, corsHelp, sttLabel, testProvider } from '../ai/providers';
-import { aiCfg, DEFAULT_PROMPT } from '../config/ai';
+import { aiCfg } from '../config/ai';
+import { effectivePrompt, isDefaultPrompt } from '../ai/prompts';
 import { isRemoteModel, REMOTE_HOST_LABEL } from '../config/defaults';
 import { bundledWhisper, isDefaultWhisper, isDesktop, whisperEndpoint } from '../config/platform';
 import { privCfg } from '../config/privacy';
@@ -11,7 +12,7 @@ import { save } from '../data/save';
 import { bridge } from '../platform/bridge';
 import { keyMask, keysInKeychain } from '../platform/secrets';
 import { render } from '../router';
-import { LANGUAGE_NAMES, t } from '../i18n';
+import { getLocale, LANGUAGE_NAMES, t } from '../i18n';
 
 /* ---------- Chỉ trên máy: luồng dữ liệu ---------- */
 const flowBadges = () => ({ local: ['badge-done', t('aiScreen.flow.local')], cloud: ['badge-raw', t('aiScreen.flow.cloud')], mixed: ['badge-soon', t('aiScreen.flow.mixed')] });
@@ -59,7 +60,7 @@ function modelCount(p, found: string[]) {
 }
 export function renderAI() {
   const cfg = aiCfg(); const lo = privCfg().localOnly; const rc = recCfg();
-  const advChangedFor = slot => slot === 'stt' ? (!!rc.vocab || privCfg().cloudSpeech !== 'ask') : (!!(cfg.llm.chat && cfg.llm.chat.on) || Number(cfg.llm.temperature) !== 0.3 || cfg.llm.prompt !== DEFAULT_PROMPT);
+  const advChangedFor = slot => slot === 'stt' ? (!!rc.vocab || privCfg().cloudSpeech !== 'ask') : (!!(cfg.llm.chat && cfg.llm.chat.on) || Number(cfg.llm.temperature) !== 0.3 || !isDefaultPrompt(cfg.llm.prompt));
   const advOpenFor = slot => (ui.aiAdv && ui.aiAdv[slot] !== undefined) ? ui.aiAdv[slot] : advChangedFor(slot);
   const slotHtml = (slot, title, sub) => {
     // Desktop: ẩn Nhận dạng của trình duyệt (Web Speech không chạy trong Electron)
@@ -99,7 +100,7 @@ export function renderAI() {
               <div class="field" id="ai-chat-model-wrap" ${ch.on ? '' : 'hidden'}><label for="ai-chat-model">${t('aiScreen.chat.model')}</label>${modelSelect('ai-chat-model', 'chatModel', p, { ...lock, reason: lock.locked ? lock.reason : st && st.chatMissing && !ch.model ? t('aiScreen.modelGone', { model: esc(st.chatMissing) }) : '' }, st, ch.model || '', found)}</div>
             </div>`; })()}
           <div class="field"><label for="ai-llm-temp">${t('aiScreen.temp.label')} <span id="ai-temp-val">${cfg.llm.temperature}</span></label><input class="range" id="ai-llm-temp" name="temperature" type="range" min="0" max="1" step="0.1" value="${cfg.llm.temperature}"><span class="hint">${t('aiScreen.temp.hint')}</span></div>
-          <div class="field"><label for="ai-llm-prompt">${t('aiScreen.prompt.label')}</label><textarea class="input" id="ai-llm-prompt" name="prompt" rows="4">${esc(cfg.llm.prompt)}</textarea><div><button type="button" class="btn btn-sm btn-ghost" data-action="ai-prompt-reset">${icon('refresh', 'icon icon-sm')}${t('aiScreen.prompt.reset')}</button></div></div>
+          <div class="field"><label for="ai-llm-prompt">${t('aiScreen.prompt.label')}</label><textarea class="input" id="ai-llm-prompt" name="prompt" rows="4">${esc(effectivePrompt(cfg.llm.prompt, getLocale()))}</textarea><div><button type="button" class="btn btn-sm btn-ghost" data-action="ai-prompt-reset">${icon('refresh', 'icon icon-sm')}${t('aiScreen.prompt.reset')}</button></div></div>
           </div></details>`}
         <div class="od-cluster" style="--od-gap:8px">${connectBtn}<button type="submit" class="btn btn-primary">${icon('check', 'icon icon-sm')}${isActive ? t('common.save') : t('aiScreen.saveUse', { provider: esc(p.name) })}</button>${!isActive ? `<button type="button" class="btn btn-ghost" data-action="ai-draft-cancel" data-slot="${slot}">${t('common.cancel')}</button>` : ''}</div>
       </form>
@@ -160,7 +161,8 @@ export function saveAIForm(f) {
   // Desktop: key chỉ nằm trong Keychain, không chép vào cấu hình lưu ở localStorage
   c.provider = p.id; c.model = prof.model; c.key = keysInKeychain() ? '' : profileOf(p).key; c.endpoint = keptEndpoint(p, prof.endpoint);
   if (f.temperature) c.temperature = +f.temperature.value;
-  if (f.prompt) c.prompt = f.prompt.value.trim() || DEFAULT_PROMPT;
+  // Prompt trống hay đúng bằng prompt mặc định (mọi ngôn ngữ) thì lưu '': tóm tắt dùng mặc định theo ngôn ngữ cuộc họp
+  if (f.prompt) c.prompt = isDefaultPrompt(f.prompt.value) ? '' : f.prompt.value.trim();
   if (f.chatOn) c.chat = { on: f.chatOn.checked && !!(f.chatModel && f.chatModel.value.trim()), model: f.chatModel ? f.chatModel.value.trim() : '' };
   aiCfg().status[slot] = aiCfg().pstatus[p.id] || null;
   if (slot === 'llm' && c.model) delete privCfg().blockedModel;

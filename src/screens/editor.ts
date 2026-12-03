@@ -281,7 +281,7 @@ export function redoModal(n) {
   const opts = [];
   // Model Ollama chạy ở ollama.com (#92): Chỉ trên máy đang bật thì không có trong danh sách, tắt thì ghi rõ gửi ra ngoài
   const lo = privCfg().localOnly;
-  local.forEach(pid => { const st = aiCfg().pstatus[pid]; const p = LLM_PROVIDERS.find(x => x.id === pid); const list = st && st.ok && Array.isArray(st.models) ? st.models : (c.provider === pid && c.model ? [c.model] : []); list.forEach(m => { const out = isRemoteModel(aiCfg(), pid, m); if (!(lo && out)) opts.push({ pid, name: out ? t('editor.redo.sentOut', { provider: p.name, host: REMOTE_HOST_LABEL }) : p.name, model: m }); }); });
+  local.forEach(pid => { const st = aiCfg().pstatus[pid]; const p = LLM_PROVIDERS.find(x => x.id === pid); const list = st && st.ok && Array.isArray(st.models) ? st.models : (c.provider === pid && c.model ? [c.model] : []); list.forEach(m => { const out = isRemoteModel(aiCfg(), pid, m); if (!(lo && out)) opts.push({ pid, name: out ? t('editor.redo.sentOut', { provider: esc(p.name), host: REMOTE_HOST_LABEL }) : p.name, model: m }); }); });
   const used = new Set(versionsOf(n).map(v => v.provider + '|' + v.model));
   openModal({ title: t('editor.ver.redo'), body: opts.length ? `<p class="small muted">${t('editor.redo.intro')}</p>
       <div class="redo-list" id="redo-list">${opts.map(o => `<button class="option-card redo-item" data-action="redo-pick" data-provider="${o.pid}" data-model="${esc(o.model)}" aria-pressed="false"><strong>${esc(o.model)}</strong><span>${esc(o.name)}${o.pid === c.provider && o.model === c.model ? ' · ' + t('editor.redo.default') : ''}${used.has(o.pid + '|' + o.model) ? ' · ' + t('editor.redo.hasVersion') : ''}</span></button>`).join('')}</div>`

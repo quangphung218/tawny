@@ -7,7 +7,7 @@ import { acceleratorKeys, DEFAULT_SHORTCUT } from '../config/shortcut';
 import { shortcutCfg, shortcutUi } from '../desktop/shortcut';
 import { isDesktop } from '../config/platform';
 import { isCloud, privCfg } from '../config/privacy';
-import { recCfg } from '../config/recording';
+import { consentShown, recCfg } from '../config/recording';
 import { $, $$, esc, icon, IS_MAC, MOD_LABEL } from '../core/dom';
 import { fmtBytes } from '../core/format';
 import { state, ui } from '../core/state';
@@ -78,7 +78,7 @@ export function renderSettings() {
         <section class="card settings-section" id="s-privacy"><h2>${icon('lock-open')}${t('settings.nav.privacy')}</h2>
           <div class="settings-row">${sw('privacy.localOnly', t('settings.privacy.localOnlyTitle'), t('settings.privacy.localOnlyHint'), privCfg().localOnly)}</div>
           <div class="settings-row">${sw('recording.consentAsk', t('settings.privacy.consentAskTitle'), t('settings.privacy.consentAskHint'), rc.consentAsk)}</div>
-          <div class="settings-row settings-block"><div class="field od-fill"><label for="consent-text">${t('settings.privacy.consentLabel')}</label><textarea class="input" id="consent-text" rows="3">${esc(rc.consentText)}</textarea><div class="settings-block-foot"><span class="hint">${t('settings.privacy.consentHint')}</span><div class="od-cluster" style="--od-gap:8px"><button class="btn btn-sm" data-action="consent-save">${icon('check', 'icon icon-sm')}${t('common.save')}</button><button class="btn btn-sm" data-action="consent-copy">${icon('copy', 'icon icon-sm')}${t('common.copy')}</button><button class="btn btn-sm btn-ghost" data-action="consent-reset">${icon('refresh', 'icon icon-sm')}${t('settings.privacy.consentReset')}</button></div></div></div></div>
+          <div class="settings-row settings-block"><div class="field od-fill"><label for="consent-text">${t('settings.privacy.consentLabel')}</label><textarea class="input" id="consent-text" rows="3">${esc(consentShown(rc.consentText))}</textarea><div class="settings-block-foot"><span class="hint">${t('settings.privacy.consentHint')}</span><div class="od-cluster" style="--od-gap:8px"><button class="btn btn-sm" data-action="consent-save">${icon('check', 'icon icon-sm')}${t('common.save')}</button><button class="btn btn-sm" data-action="consent-copy">${icon('copy', 'icon icon-sm')}${t('common.copy')}</button><button class="btn btn-sm btn-ghost" data-action="consent-reset">${icon('refresh', 'icon icon-sm')}${t('settings.privacy.consentReset')}</button></div></div></div></div>
           ${row(t('settings.privacy.keepTitle'), t('settings.privacy.keepHint'), sel('keep-select', 'recording.keepDays', t('settings.privacy.keepTitle'), [[0, t('settings.privacy.keepNever')], ...[7, 30, 90].map(n => [n, t('settings.privacy.keepAfter', { count: n })])], rc.keepDays))}
           <p class="small muted privacy-note">${icon('info', 'icon icon-sm')}<span>${isDesktop() ? t('settings.privacy.noteDesktop') : t('settings.privacy.noteWeb')}</span></p>
           ${policyHtml()}
