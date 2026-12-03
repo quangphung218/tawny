@@ -155,7 +155,7 @@ export function saveAIForm(f) {
   // Chỉ trên máy (#92): không lưu model Ollama chạy ở ollama.com, kể cả model Hỏi đáp
   const chatPick = f.chatOn && f.chatOn.checked && f.chatModel ? f.chatModel.value.trim() : '';
   const out = [prof.model, chatPick].find(m => isRemoteModel(aiCfg(), p.id, m));
-  if (privCfg().localOnly && out) { toast(`${out} gửi lời thoại tới ${REMOTE_HOST_LABEL}. Chọn model chạy trên máy, hoặc tắt Chỉ trên máy.`, 'error', 4500); focusModel(f, slot); return false; }
+  if (privCfg().localOnly && out) { toast(`${esc(out)} gửi lời thoại tới ${REMOTE_HOST_LABEL}. Chọn model chạy trên máy, hoặc tắt Chỉ trên máy.`, 'error', 4500); focusModel(f, slot); return false; }
   keepProfile(p, prof);
   // Desktop: key chỉ nằm trong Keychain, không chép vào cấu hình lưu ở localStorage
   c.provider = p.id; c.model = prof.model; c.key = keysInKeychain() ? '' : profileOf(p).key; c.endpoint = keptEndpoint(p, prof.endpoint);
