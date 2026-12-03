@@ -76,7 +76,7 @@ export function afterRender(r, { entered = true, moved = true } = {}) {
   mountMascots($('#view'));
   if (r.name === 'note') {
     const [id, qs] = r.arg.split('?');
-    if (qs && /rec=1/.test(qs) && !rec.active) { history.replaceState(null, '', '#/note/' + id); const fromCard = !!rec.fromCard; rec.fromCard = false; setTimeout(() => recStart(id, { fromCard }), 250); return; }
+    if (qs && /rec=1/.test(qs) && !rec.active) { history.replaceState(null, '', '#/note/' + id); const fromCard = !!rec.fromCard; rec.fromCard = false; rec.opening = true; setTimeout(() => { rec.opening = false; recStart(id, { fromCard }); }, 250); return; }
     // Nút bước 2 của thẻ Bắt đầu mở ghi chú kèm ?sum=1: đưa focus vào Tóm tắt cuộc họp
     if (qs && /sum=1/.test(qs)) { history.replaceState(null, '', '#/note/' + id); ui.current = location.hash; const b = $('[data-action="enhance"]'); if (b) b.focus(); }
     const n = noteById(id);
