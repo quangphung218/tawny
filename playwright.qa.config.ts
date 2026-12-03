@@ -8,6 +8,7 @@ export default defineConfig({
   // Máy chung 16 GB: tối đa 2 cửa sổ Electron cùng lúc
   workers: 2,
   fullyParallel: false,
+  forbidOnly: !!process.env.CI,
   retries: 0,
   timeout: 90_000,
   expect: { timeout: 10_000 },
