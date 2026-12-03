@@ -2,7 +2,7 @@
 
 Tawny records your meetings, turns speech into text and summarises them into key points, decisions and action items. Everything runs on your own computer: speech recognition uses [whisper.cpp](https://github.com/ggml-org/whisper.cpp) on your machine, notes and recordings stay on your disk, and there is no Tawny server.
 
-> **Status: beta.** Tawny is a personal project in active development. The interface is in Vietnamese today (the app was first called *Cú Nốt*, and some screens and file names still use that name); English is in progress. Expect rough edges and back up anything important with **Export**.
+> **Status: beta.** Tawny is a personal project in active development. The interface is in Vietnamese today (the app was first called *Cú Nốt*, and some screens and file names still use that name); English is in progress. Expect rough edges and back up your notes with **Settings › Data › Backup**.
 
 ## Contents
 

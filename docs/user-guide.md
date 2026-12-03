@@ -239,7 +239,9 @@ Press `?` at any time to see them.
 
 All notes, transcripts and recordings are stored only on this computer.
 
-**Export a note:** **Export** in the note: copy for Slack (formatted), copy Markdown, download the summary (.md), the full note (.md: summary, notes and transcript), the transcript (.txt with timestamps), subtitles (.srt) or the audio file. Unavailable items are greyed out with the reason. **Export everything:** **Settings › Data › Export Markdown**.
+**Export a note:** **Export** in the note: copy for Slack (formatted), copy Markdown, download the summary (.md), the full note (.md: summary, notes and transcript), the transcript (.txt with timestamps), subtitles (.srt) or the audio file. Unavailable items are greyed out with the reason. **Export everything:** **Settings › Data › Export Markdown** (one file to read, not to restore).
+
+**Backup and restore:** **Settings › Data › Backup** downloads a `.json` file with your notes, folders, tags, templates and settings. It does not include audio files or API keys. **Restore…** reads that file back; Tawny asks before replacing what you have, and keeps your data untouched if the file is damaged or comes from a newer version.
 
 **Delete:** a note from its **⋯** menu (with its transcript, audio and summary; cannot be undone); all recordings from **Settings › Data › Delete all** (notes and transcripts stay); everything from **Settings › Data › Delete everything**. **Settings › Privacy › Auto-delete recordings** removes audio after 7, 30 or 90 days.
 

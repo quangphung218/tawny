@@ -1,6 +1,0 @@
-# Fake API keys used as test fixtures. None of them is a real key: the tests check that a key is
-# masked (••••1234), sent only from the main process and never written to logs or exports.
-# Fingerprints are file:rule:line for `gitleaks dir`; moving these lines means updating this file.
-tests/e2e/ai/ai-settings.spec.ts:generic-api-key:140
-tests/unit/cloud-chat.test.ts:generic-api-key:8
-tests/unit/cloud-models.test.ts:generic-api-key:6

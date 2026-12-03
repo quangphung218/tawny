@@ -59,6 +59,16 @@ jobs:
               - 'electron-builder.yml'
               - 'tests/e2e/electron/**'
 
+  secrets:
+    # Fake test keys are allowlisted in .gitleaks.toml; anything else key-shaped fails the build.
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: gitleaks
+        run: |
+          curl -sSfL https://github.com/gitleaks/gitleaks/releases/download/v8.30.1/gitleaks_8.30.1_linux_x64.tar.gz | tar -xz gitleaks
+          ./gitleaks dir . --no-banner --redact
+
   check:
     runs-on: ubuntu-latest
     timeout-minutes: 15
