@@ -151,10 +151,11 @@ test('@p28 (b) 500 ghi chú: render Trang chủ, danh sách ghi chú, gõ 50 ký
       await page.keyboard.type(text);
       const keyboardWallMs = performance.now() - tType;
       const keys: number[] = await page.evaluate(() => (window as any).__keys);
-      const saved = await page.evaluate(({ k, tail }) => {
+      // Ô ghi chú tay lưu gộp sau khi ngừng gõ khoảng 400 ms (#71): chờ tối đa 3 giây
+      const saved = await page.waitForFunction(({ k, tail }) => {
         const n = JSON.parse(localStorage.getItem(k) as string).notes.find((x: any) => x.id === 'n-p28-0');
         return !!n && n.raw.endsWith(tail);
-      }, { k: STORE_KEY, tail: text });
+      }, { k: STORE_KEY, tail: text }, { timeout: 3000 }).then(() => true, () => false);
       typing = {
         chars: Array.from(text).length,
         syntheticPerKeyMedianMs: round(median(synthetic.per)), syntheticPerKeyMaxMs: round(Math.max(...synthetic.per)), syntheticSyncTotalMs: round(synthetic.syncMs), syntheticTotalMs: round(synthetic.totalMs),
