@@ -79,12 +79,13 @@ mac:
   entitlements: build/entitlements.mac.plist
   entitlementsInherit: build/entitlements.mac.plist
   notarize: false
+  # Câu xin quyền macOS viết tiếng Anh, không dấu (tests/unit/packaging-config.test.ts kiểm extendInfo)
   extendInfo:
     CFBundleDisplayName: Tawny
-    NSMicrophoneUsageDescription: Tawny dùng micro để ghi âm cuộc họp của bạn. File chỉ lưu trên máy này.
-    NSAudioCaptureUsageDescription: Tawny thu âm thanh của máy (Zoom, Meet, Teams…) khi bạn chọn nguồn Micro và âm thanh của máy. File chỉ lưu trên máy này.
-    NSCalendarsFullAccessUsageDescription: 'Tawny đọc lịch trên máy để gợi ý ghi cuộc họp sắp diễn ra. Lịch không rời khỏi máy.'
-    NSCalendarsUsageDescription: 'Tawny đọc lịch trên máy để gợi ý ghi cuộc họp sắp diễn ra. Lịch không rời khỏi máy.'
+    NSMicrophoneUsageDescription: Tawny uses the microphone to record your meetings. Recordings stay on this Mac.
+    NSAudioCaptureUsageDescription: Tawny captures your Mac's audio (Zoom, Meet, Teams…) when you record with the source "Microphone and system audio", so the other side of the call is in the recording. Recordings stay on this Mac.
+    NSCalendarsFullAccessUsageDescription: Tawny reads your calendars on this Mac to remind you to record upcoming meetings and to name notes after them. Calendar data never leaves this Mac.
+    NSCalendarsUsageDescription: Tawny reads your calendars on this Mac to remind you to record upcoming meetings and to name notes after them. Calendar data never leaves this Mac.
 
 # Windows x64: bộ cài NSIS, chưa ký (release notes ghi cách mở qua SmartScreen). Cập nhật: tải nền, hỏi khởi động lại.
 win:

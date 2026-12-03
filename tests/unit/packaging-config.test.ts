@@ -23,6 +23,17 @@ describe('electron-builder.yml: danh tính Tawny và đích 3 OS', () => {
     expect(read('electron-builder.yml')).not.toMatch(/Cu-Not/);
     expect(builder.mac.extendInfo.CFBundleDisplayName).toBe('Tawny');
   });
+  it('mac.extendInfo: tên hiển thị Tawny, câu xin quyền tiếng Anh nói rõ dùng mic/lịch để làm gì, không còn chữ có dấu tiếng Việt', () => {
+    const info = builder.mac.extendInfo as Record<string, string>;
+    expect(info.CFBundleDisplayName).toBe('Tawny');
+    for (const k of ['NSMicrophoneUsageDescription', 'NSCalendarsUsageDescription', 'NSCalendarsFullAccessUsageDescription', 'NSAudioCaptureUsageDescription']) {
+      expect(info[k], k).toMatch(/^Tawny /);
+    }
+    expect(info.NSMicrophoneUsageDescription).toMatch(/record your meetings/);
+    expect(info.NSCalendarsUsageDescription).toMatch(/remind you to record upcoming meetings/);
+    // Chữ có dấu tiếng Việt: ký tự Latin có dấu (U+00C0–U+024F, U+1E00–U+1EFF) hoặc dấu kết hợp (NFD)
+    for (const [k, v] of Object.entries(info)) expect(String(v).normalize('NFD'), k).not.toMatch(/[\u0300-\u036f\u00c0-\u024f\u1e00-\u1eff]/);
+  });
   it('package.json: name tawny, productName Tawny, version 0.1.0, có dist:linux và dist:win', () => {
     expect(pkg.name).toBe('tawny');
     expect(pkg.productName).toBe('Tawny');
