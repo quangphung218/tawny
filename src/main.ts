@@ -38,11 +38,17 @@ import { listMics, perm } from './recording/devices';
 import { purgeOldAudio } from './recording/files';
 import { render } from './router';
 import { initLocale } from './core/locale';
+import { onLocaleChange, t } from './i18n';
 
 /* ---------- Khởi động: đúng thứ tự của script prototype ---------- */
 initTheme();
-PEOPLE.spk2 = { name: 'Người nói 2', short: 'N2', color: '#E9EFF9', role: '' };
-PEOPLE.spk3 = { name: 'Người nói 3', short: 'N3', color: '#F8E6EF', role: '' };
+/* Tên mặc định của người nói 2, 3 theo ngôn ngữ giao diện; đổi ngôn ngữ thì đặt lại trước khi vẽ lại (đăng ký trước initLocale) */
+function setSpeakers() {
+  PEOPLE.spk2 = { name: t('common.speakerN', { n: 2 }), short: t('common.speakerShort', { n: 2 }), color: '#E9EFF9', role: '' };
+  PEOPLE.spk3 = { name: t('common.speakerN', { n: 3 }), short: t('common.speakerShort', { n: 3 }), color: '#F8E6EF', role: '' };
+}
+setSpeakers();
+onLocaleChange(setSpeakers);
 installEvents();
 initLocale();
 
