@@ -62,9 +62,10 @@ jobs:
         env:
           VITEST_MAX_WORKERS: 2
 
-  # Two shards: one runner (2 workers) takes ~14 min for the 380 web tests, the issue asks for under 10.
+  # Three shards: one runner (2 workers) takes ~14 min for the 380 web tests and two shards left one at ~10 min
+  # (parity.spec.ts, 60 screenshot pairs, lands in one shard); the issue asks for under 10.
   e2e-web:
-    name: e2e-web (${{ matrix.shard }}/2)
+    name: e2e-web (${{ matrix.shard }}/3)
     needs: changes
     if: needs.changes.outputs.e2e == 'true'
     runs-on: ubuntu-latest
@@ -72,7 +73,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2]
+        shard: [1, 2, 3]
     env:
       ELECTRON_SKIP_BINARY_DOWNLOAD: 1
     steps:
@@ -95,7 +96,7 @@ jobs:
         run: npx playwright install-deps chromium
       # --retries=1: meter-level tests GA-08/GA-17 sometimes read 0.24–0.29 < 0.3 on CI runners (CLAUDE.md lists both).
       # A retried pass is reported as "flaky" in the log; a test red twice still fails the job.
-      - run: npm run test:e2e:web -- --shard=${{ matrix.shard }}/2 --retries=1
+      - run: npm run test:e2e:web -- --shard=${{ matrix.shard }}/3 --retries=1
       - if: failure()
         uses: actions/upload-artifact@v4
         with:
