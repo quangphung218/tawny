@@ -22,6 +22,7 @@ import { closeDetect, det, detectDismissed, detectRec, detectSim, dismissDetect,
 import { closeDrawer, openDrawer } from '../overlays/drawer';
 import { closeModal, confirmModal, openModal } from '../overlays/modal';
 import { closePalette, openPalette, runPalette } from '../overlays/palette';
+import { bridge } from '../platform/bridge';
 import { deleteKey } from '../platform/secrets';
 import { proc, procEnd } from '../processing';
 import { clearPending, PENDING_KEY, recStart, recStop, recTogglePause, startCapture } from '../recording/capture';
@@ -52,8 +53,10 @@ import { whisperTranscribe } from '../transcript/whisper';
    EVENTS — một bộ lắng nghe click duy nhất, phân nhánh theo data-action
    ===================================================================== */
 /* Sau khi ẩn thẻ Bắt đầu hay xoá dữ liệu mẫu, nút vừa bấm đã mất: focus về Ghi âm ngay trong hero */
-/** Xoá ghi chú, lời thoại, file ghi âm và cài đặt trên máy rồi về trạng thái người mới (không nạp dữ liệu mẫu). */
-export function wipeAll() {
+/** Xoá ghi chú, lời thoại, file ghi âm và cài đặt trên máy rồi về trạng thái người mới (không nạp dữ liệu mẫu).
+    Bản desktop (#93): tiến trình chính xoá thêm kho lưu khỏi đĩa (localStorage.removeItem để lại bản cũ trong file LevelDB);
+    Promise xong khi đã xoá trên đĩa và đã ghi lại trạng thái trống. */
+export function wipeAll(): Promise<void> {
   if (rec.active) recStop({ silentReview: true, discard: true });
   // Trước replaceState: deleteKey cần hồ sơ cũ, Keychain (bản desktop) vẫn giữ key sau khi state mới thay vào
   const profiles = aiCfg().profiles;
@@ -62,6 +65,10 @@ export function wipeAll() {
   Object.keys(audioURLs).forEach(k => { URL.revokeObjectURL(audioURLs[k]); delete audioURLs[k]; });
   localStorage.removeItem(STORE_KEY); localStorage.removeItem(PENDING_KEY);
   clearStoreIssue(); replaceState(migrate(blank())); save(); go('home'); render();
+  const wipe = bridge()?.wipe;
+  if (!wipe) return Promise.resolve();
+  // Ghi lại trạng thái trống sau khi xoá trên đĩa: kho rỗng thì lần mở sau load() nạp dữ liệu mẫu
+  return wipe().catch(() => false).then(() => { save(); });
 }
 /* Bản desktop lưu file trong app, không có "trình duyệt" để nhắc tới */
 export function deleteAudioText(title: string) { return `File ghi âm của “${esc(title)}” sẽ bị xoá khỏi ${isDesktop() ? 'máy này' : 'trình duyệt'}. Lời thoại và ghi chú vẫn giữ nguyên. Không thể hoàn tác.`; }
@@ -242,7 +249,7 @@ export function onClick(e) {
     case 'reset-data': confirmModal({ title: 'Đặt lại dữ liệu demo?', text: 'Mọi thay đổi về ghi chú, mẫu và cài đặt sẽ mất. Không thể hoàn tác.', okLabel: 'Đặt lại', danger: true, onOk() { if (rec.active) recStop({ silentReview: true, discard: true }); AudioDB.clear().catch(() => {}); Object.keys(audioURLs).forEach(k => { URL.revokeObjectURL(audioURLs[k]); delete audioURLs[k]; }); localStorage.removeItem(STORE_KEY); clearStoreIssue(); replaceState(migrate(fresh())); save(); go('home'); render(); toast('Đã đặt lại dữ liệu demo.', 'info'); } }); break;
     case 'wipe-all': {
       const count = state.notes.length; const files = state.notes.filter(x => x.audio).length;
-      confirmModal({ title: 'Xoá toàn bộ dữ liệu?', text: `Cú Nốt sẽ xoá ${count} ghi chú và ${files} file ghi âm, kèm lời thoại, tóm tắt, việc cần làm, mẫu và cài đặt trên máy này.</p><p>Không thể hoàn tác. Muốn giữ ghi chú thì bấm Xuất Markdown trước.`, okLabel: 'Xoá toàn bộ', danger: true, onOk() { wipeAll(); toast('Đã xoá toàn bộ dữ liệu.', 'info'); } });
+      confirmModal({ title: 'Xoá toàn bộ dữ liệu?', text: `Cú Nốt sẽ xoá ${count} ghi chú và ${files} file ghi âm, kèm lời thoại, tóm tắt, việc cần làm, mẫu và cài đặt trên máy này.</p><p>Không thể hoàn tác. Muốn giữ ghi chú thì bấm Xuất Markdown trước.`, okLabel: 'Xoá toàn bộ', danger: true, onOk() { void wipeAll().then(() => toast('Đã xoá toàn bộ dữ liệu.', 'info')); } });
       // Hộp xoá: focus vào Huỷ (nút đầu của chân hộp) thay vì nút xác nhận
       { const c = $('#modal-root .modal-foot [data-action="close-modal"]'); if (c) c.focus(); }
       break;

@@ -17,6 +17,7 @@ import { destroyPopup, hidePopup, isPopupAction, isPopupSender, popupHover, popu
 import { setupShortcut } from './shortcut.js';
 import { createTray, setTrayState, trayRecording, type TrayAction } from './tray.js';
 import { isAppUrl as isAppPageUrl, shouldHideOnClose } from './window-life.js';
+import { wipeUserData } from './wipe.js';
 
 /* Vỏ desktop của Cú Nốt (docs/spec/quyen-va-chinh-sach.md mục 3, ban-giao-dev.md mục 9) */
 
@@ -180,6 +181,19 @@ function setupSecrets() {
     } catch {
       e.returnValue = op === 'has' ? { has: false, hint: '' } : false;
     }
+  });
+
+  // Xoá toàn bộ dữ liệu (#93): renderer đã xoá key qua 'delete' ở trên, rồi gọi đây để xoá kho lưu của trang khỏi đĩa
+  // (electron/wipe.ts). Xong thì renderer ghi trạng thái trống (không có dữ liệu mẫu).
+  ipcMain.handle('cu-not:wipe', async e => {
+    if (!isAppUrl(e.senderFrame?.url || '')) throw new Error('Không được phép');
+    await wipeUserData({
+      clearStorageData: o => session.defaultSession.clearStorageData(o as Electron.ClearStorageDataOptions),
+      clearCache: () => session.defaultSession.clearCache(),
+      stopJobs: killDiarizeNow,
+      userData: app.getPath('userData'),
+    });
+    return true;
   });
 
   // Kết nối nhà cung cấp đám mây: gọi API ở đây, quy tắc lưu key nằm ở ai-connect.ts.
