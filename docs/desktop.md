@@ -407,6 +407,13 @@ npm run diarize:measure -- họp.wav      # WAV 16 kHz mono của bạn
 
 Lệnh in thời gian, số người, số khúc, RSS lần đo cuối và đỉnh RSS của tiến trình tách. Đo trên `CuNot.app` khi họp 60 phút: [thu-nghiem/v02-may-that.md](thu-nghiem/v02-may-that.md).
 
+## Lưu ghi chú khi gõ
+
+- Ô tiêu đề và ô ghi chú tay không ghi `localStorage` theo từng phím (#71): ghi cả kho mỗi phím tốn khoảng 20 ms khi kho có 30 cuộc họp một giờ. State trong bộ nhớ đổi ngay; lần ghi gộp lại, chạy 400 ms sau phím cuối, muộn nhất 2 giây khi gõ liên tục (`saveSoon`, `src/data/save.ts`). Mọi thao tác khác (bấm nút, đổi cài đặt, dòng lời thoại) vẫn gọi `save()` ghi ngay, kèm luôn chữ đang chờ.
+- Lưu ngay khi rời ô, cửa sổ mất focus, bị ẩn, tải lại hay thoát (⌘Q).
+- Sau mỗi lần lưu gộp, renderer gọi `cu-not:flush-storage`; tiến trình chính chạy `session.flushStorageData()` để Chromium ghi `localStorage` xuống đĩa ngay, không chờ vài giây (QA-001). App bị tắt ngang thì chỉ mất chữ gõ trong quãng chờ lưu gộp.
+- Renderer crash hay treo rồi tải lại (#87): renderer lúc đó không chạy JS nên không lưu được phần đang chờ. Mất tối đa 2 giây chữ gõ cuối.
+
 ## Test tự động
 
 `tests/e2e/electron/whisper.spec.ts` chạy app với whisper-server giả (`fake-whisper-server.mjs`, nhận cùng tham số và trả JSON như `/inference`) và Ollama giả: ghi rồi dừng thấy "Đang tạo lời thoại" rồi "Đang tóm tắt" (GA-26), server tự khởi động lại khi chết, thoát app thì không còn tiến trình. Các test Electron khác chạy với `CU_NOT_WHISPER_BIN=off`.

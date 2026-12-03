@@ -10,7 +10,7 @@ import { applyTheme } from '../core/theme';
 import { toast } from '../core/toast';
 import { moveNote } from '../data/folders';
 import { noteById, openActions } from '../data/query';
-import { save } from '../data/save';
+import { flushSave, save, saveSoon } from '../data/save';
 import { pal, paletteItems, renderPaletteList } from '../overlays/palette';
 import { purgeOldAudio } from '../recording/files';
 import { precheckSwitchMic } from '../recording/precheck';
@@ -63,12 +63,15 @@ export function onInput(e) {
   // Ô nhập nhãn tại chỗ: bỏ lỗi, cập nhật menu gợi ý
   if (el.dataset && el.dataset.tagEdit !== undefined) { tagEditInput(el); return; }
   if (el.id === 'palette-input') { pal.q = el.value; pal.idx = 0; pal.items = paletteItems(pal.q); renderPaletteList(); return; } const bind = el.dataset.bind; const n = el.dataset.note ? noteById(el.dataset.note) : null;
-  if (bind === 'title' && n) { n.title = el.value.trim() || 'Ghi chú không tên'; save(); return; }
-  if (bind === 'raw' && n) { n.raw = el.value; save(); const b = $('[data-action="enhance"]'); if (b && !(rec.active && rec.noteId === n.id)) { if (n.raw.trim() || n.transcript.length) b.removeAttribute('aria-disabled'); else b.setAttribute('aria-disabled', 'true'); } return; }
+  // Hai ô này chạy theo từng phím: lưu gộp (#71), rời ô hay đóng trang thì lưu ngay (data/save.ts)
+  if (bind === 'title' && n) { n.title = el.value.trim() || 'Ghi chú không tên'; saveSoon(); return; }
+  if (bind === 'raw' && n) { n.raw = el.value; saveSoon(); const b = $('[data-action="enhance"]'); if (b && !(rec.active && rec.noteId === n.id)) { if (n.raw.trim() || n.transcript.length) b.removeAttribute('aria-disabled'); else b.setAttribute('aria-disabled', 'true'); } return; }
   if (el.dataset.action === 'notes-search') { ui.searchQuery = el.value; clearTimeout(searchTimer); searchTimer = setTimeout(() => { const pos = el.selectionStart; render(); const sc = $('.screen'); if (sc) sc.style.animation = 'none'; const s = $('#notes-search'); if (s) { s.focus(); s.setSelectionRange(pos, pos); } }, 220); }
 }
 export function onFocusOut(e) {
   const el = e.target; if (!el.dataset) return;
+  // Rời ô tiêu đề hay ô ghi chú tay: lưu ngay phần vừa gõ đang chờ lưu gộp
+  if (el.dataset.bind === 'title' || el.dataset.bind === 'raw') { flushSave(); return; }
   // Rời ô đổi tên / tạo thư mục ở thanh bên: tên hợp lệ thì lưu, không thì bỏ (screens/folders.ts)
   if (el.dataset.folderEdit !== undefined) { commitFolderEdit(el, true); return; }
   // Rời ô nhãn (hoặc rời menu gợi ý của nó): chữ hợp lệ thì vẫn thêm, rồi đóng ô (screens/tags.ts)

@@ -199,6 +199,12 @@ function setupSecrets() {
     }
   });
 
+  // Lưu gộp khi gõ (#71, QA-001): renderer vừa ghi localStorage, ghi xuống đĩa ngay thay vì chờ Chromium tự ghi sau vài giây
+  ipcMain.on('cu-not:flush-storage', e => {
+    if (!isAppUrl(e.senderFrame?.url || '')) return;
+    e.sender.session.flushStorageData();
+  });
+
   // Xoá toàn bộ dữ liệu (#93): renderer đã xoá key qua 'delete' ở trên, rồi gọi đây để xoá kho lưu của trang khỏi đĩa
   // (electron/wipe.ts). Xong thì renderer ghi trạng thái trống (không có dữ liệu mẫu).
   ipcMain.handle('cu-not:wipe', async e => {

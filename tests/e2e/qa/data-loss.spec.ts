@@ -19,7 +19,6 @@ test('NT-04 thoát bằng ⌘Q ngay sau khi gõ: mở lại vẫn còn ghi chú 
 });
 
 test('NT-03 app bị tắt ngang 1 giây sau phím cuối (Force Quit, hết pin): mở lại vẫn còn ghi chú vừa gõ', async () => {
-  knownBug('QA-001');
   q = await QaApp.open();
   const id = await newNote(q, 'Họp giao ban sáng thứ Hai');
   await typeNotes(q, '\n' + LINE);
@@ -32,7 +31,6 @@ test('NT-03 app bị tắt ngang 1 giây sau phím cuối (Force Quit, hết pin
 });
 
 test('NT-03b app bị tắt ngang sau khi đã sửa ghi chú cũ vài lần: phần đã gõ từ trước vẫn còn', async () => {
-  knownBug('QA-001');
   q = await QaApp.open();
   // Một buổi làm việc: sửa ba ghi chú liên tiếp, mỗi ghi chú vài câu
   const ids: string[] = [];

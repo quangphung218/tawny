@@ -10,7 +10,7 @@ Mức: 🔴 mất dữ liệu hoặc chặn luồng chính · 🟠 sai kết qu�
 
 | Mã | Mức | Lỗi | Test |
 | --- | --- | --- | --- |
-| QA-001 | 🔴 | App bị tắt ngang (Force Quit, hết pin, treo máy) trong vài giây sau khi gõ thì mất cả ghi chú vừa tạo; có lần mất sạch về màn chào lần đầu | `data-loss.spec.ts` › NT-03, NT-03b |
+| QA-001 | 🔴 | ~~App bị tắt ngang (Force Quit, hết pin, treo máy) trong vài giây sau khi gõ thì mất cả ghi chú vừa tạo; có lần mất sạch về màn chào lần đầu~~ Đã sửa (#71) | `data-loss.spec.ts` › NT-03, NT-03b |
 | QA-002 | 🟠 | Chữ tiếng Việt dạng tổ hợp (NFD) không khớp dạng dựng sẵn (NFC): nhãn và thư mục trùng mà trông giống hệt, tìm kiếm không thấy | `vietnamese.spec.ts` › NT-07, NT-10, NT-11, NT-11b |
 | QA-003 | 🟠 | Gõ địa chỉ Ollama thiếu `http://`: báo "Không gọi được" và bảo cài Ollama, dù Ollama đang chạy đúng cổng | `model-connect.spec.ts` › FR-09 |
 | QA-004 | 🟡 | Bấm đúp Ghi âm ngay tạo hai ghi chú, một ghi chú rỗng bị bỏ lại | `recording.spec.ts` › GA-Q04 |
@@ -30,6 +30,7 @@ Mức: 🔴 mất dữ liệu hoặc chặn luồng chính · 🟠 sai kết qu�
 - **Bằng chứng**: [evidence/QA-001-sau-tat-ngang.png](evidence/QA-001-sau-tat-ngang.png), màn chào lần đầu sau khi mở lại. 4/4 lần chạy (2 lượt × 2 test).
 - **Nguyên nhân**: `save()` (`src/data/save.ts:9`) ghi cả state vào `localStorage` theo từng phím. Chromium chỉ ghi `localStorage` xuống đĩa sau một quãng trễ, và kéo dài quãng trễ khi có nhiều lần ghi liên tiếp. Tiến trình bị giết trước lúc đó thì mọi thay đổi trong quãng trễ mất hết. P28 R13 (mất bản ghi dở khi tắt ngang) cùng gốc này nhưng chỉ nói phần meta ghi âm.
 - **Gợi ý sửa**: lưu dữ liệu ghi chú ra file trong `userData` qua tiến trình chính (ghi file tạm rồi `rename`, gom phím trong 300–500 ms); hoặc tối thiểu gọi `session.defaultSession.flushStorageData()` từ tiến trình chính sau mỗi lần `save()` đã gom. Sửa cùng R13.
+- **Đã sửa (#71)**: ô tiêu đề và ô ghi chú tay lưu gộp (`saveSoon`, `src/data/save.ts`): 400 ms sau phím cuối, muộn nhất 2 giây khi gõ liên tục, lưu ngay khi rời ô, cửa sổ mất focus, bị ẩn hay trang đóng. Sau mỗi lần lưu gộp, renderer gọi `cu-not:flush-storage`, tiến trình chính chạy `flushStorageData()` để ghi xuống đĩa ngay. NT-03, NT-03b pass, đã bỏ `knownBug`. Còn lại: chữ gõ trong khoảng 400 ms (gõ liên tục: 2 giây) cuối trước khi tắt ngang vẫn mất; R13 (bản ghi dở) chưa sửa.
 
 ## QA-002 🟠 Chữ tiếng Việt dạng tổ hợp (NFD) không khớp dạng dựng sẵn (NFC)
 
