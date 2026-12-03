@@ -86,8 +86,8 @@ test('Kết nối Ollama không cần OLLAMA_ORIGINS: gọi qua tiến trình ch
   await page.evaluate(() => { location.hash = '#/ai'; });
   await slot().locator('#ai-llm-endpoint').fill(base);
   await slot().locator('[data-action="ai-test"]').click();
-  await expect(page.locator('#toast-root')).toContainText(`Đã kết nối Ollama, tìm thấy ${MODELS.length} model. Choose a model to use.`);
-  await expect(slot().locator('.ai-slot-head .badge')).toHaveText(`Đã kết nối · ${MODELS.length} model`);
+  await expect(page.locator('#toast-root')).toContainText(`Connected to Ollama, found ${MODELS.length} models. Choose a model to use.`);
+  await expect(slot().locator('.ai-slot-head .badge')).toHaveText(`Connected · ${MODELS.length} models`);
   // Không tự chọn model: option đầu "Choose a model…" rỗng và đang được chọn
   await expect(slot().locator('select#ai-llm-model option')).toHaveText(['Choose a model…', ...MODELS]);
   await expect(slot().locator('select#ai-llm-model')).toHaveValue('');
@@ -103,7 +103,7 @@ test('HD-05 qua tiến trình chính: câu trả lời của Ollama hiện dần
   await page.locator('.sel-pop[role="listbox"]').getByRole('option', { name: MODELS[1] }).click();
   await expect(slot().locator('select#ai-llm-model')).toHaveValue(MODELS[1]);
   await slot().locator('button[type="submit"]').click();
-  await expect(page.locator('#toast-root')).toContainText('Đang dùng Ollama');
+  await expect(page.locator('#toast-root')).toContainText('Now using Ollama.');
   await page.evaluate(() => { location.hash = '#/note/n-1on1-minh'; });
   await page.locator('.toolbar [data-action="toggle-chat"]').click();
   await page.evaluate(() => {
@@ -111,7 +111,7 @@ test('HD-05 qua tiến trình chính: câu trả lời của Ollama hiện dần
     new MutationObserver(() => { const b = [...document.querySelectorAll('#chat-log .bubble-ai')].pop(); const t = b?.querySelector('.bubble-text, p')?.textContent || b?.textContent || ''; if (texts.at(-1) !== t) texts.push(t); })
       .observe(document.querySelector('#chat-log')!, { childList: true, subtree: true, characterData: true });
   });
-  await expect(page.locator('#detect-root #detect-title')).toHaveText('Sắp họp: Sales call – Dawnlight Co.');
+  await expect(page.locator('#detect-root #detect-title')).toHaveText('Meeting soon: Sales call – Dawnlight Co.');
   await page.locator('#chat-input').fill('Cuộc họp chốt gì?');
   await page.locator('[data-form="chat"] button[type="submit"]').click();
   const answer = page.locator('#chat-log .bubble-ai').last();
@@ -152,7 +152,7 @@ test('huỷ giữa chừng: tiến trình chính đóng kết nối tới server
 
 test('chỉ gọi được server trên máy: host khác bị từ chối', async () => {
   const err = await page.evaluate(() => (window as any).cuNot.http.fetch(1003, { url: 'http://example.com/api/tags', method: 'GET', headers: [] }, () => {}).then(() => '', (e: Error) => e.message));
-  expect(err).toContain('Chỉ gọi được server chạy trên máy');
+  expect(err).toContain('Only servers on this machine can be called');
 });
 
 // Key giả, không phải key thật; 4 ký tự cuối khác nhau để biết key nào đang lưu
@@ -187,8 +187,8 @@ test('nâng cấp dữ liệu: API key cũ chuyển vào Keychain, localStorage 
   await page.evaluate(() => { location.hash = '#/ai'; });
   const key = slot().locator('#ai-llm-key');
   await expect(key).toHaveValue('');
-  await expect(key).toHaveAttribute('placeholder', 'Đã lưu key ••••1111');
-  await expect(slot().locator('#ai-llm-key-hint')).toContainText('Key saved');
+  await expect(key).toHaveAttribute('placeholder', 'Saved key ••••1111');
+  await expect(slot().locator('#ai-llm-key-hint')).toContainText('Saved key ending in 1111');
   expect(await page.evaluate(() => document.documentElement.innerHTML)).not.toContain(OLD);
 });
 
@@ -207,7 +207,7 @@ test('đổi key: phải Kết nối trước khi Lưu; kết nối thất bại
   expect(await blocked()).toContain('api.openai.com');
   // Thất bại: Keychain vẫn giữ key cũ
   expect(await keyState()).toEqual({ has: true, hint: '••••1111' });
-  await expect(key).toHaveAttribute('placeholder', 'Đã lưu key ••••1111');
+  await expect(key).toHaveAttribute('placeholder', 'Saved key ••••1111');
 
   // Lưu vẫn bị chặn: chưa kết nối được thì không có model để dùng
   await slot().locator('button[type="submit"]').click();

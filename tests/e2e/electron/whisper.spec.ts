@@ -91,7 +91,7 @@ test('khởi động: whisper-server chạy trên 127.0.0.1 với -m model, báo
   // Hộp lỗi whisper lấy đường dẫn này, đúng userData thật của Electron (không viết cứng tên thư mục)
   expect(await logPath()).toBe(logFile);
   const log = readFileSync(logFile, 'utf8');
-  expect(log).toContain(`-m ${path.join(tmp, 'ggml-test.bin')} --host 127.0.0.1 --port ${new URL(base!).port} --request-path /<ẩn>`);
+  expect(log).toContain(`-m ${path.join(tmp, 'ggml-test.bin')} --host 127.0.0.1 --port ${new URL(base!).port} --request-path /<hidden>`);
   expect(log).not.toContain(new URL(base!).pathname);
   expect(log).toContain('whisper server listening');
 });
@@ -103,14 +103,14 @@ test('mặc định lời thoại bằng whisper.cpp đóng gói, không có Nh�
   await expect(stt.locator('[data-action="ai-provider"][data-value="browser"]')).toHaveCount(0);
   await expect(stt.locator('#ai-stt-endpoint')).toHaveValue((await endpoint())!);
   await stt.locator('[data-action="ai-test"]').click();
-  await expect(page.locator('#toast-root')).toContainText('Đã kết nối whisper.cpp.');
+  await expect(page.locator('#toast-root')).toContainText('Connected to whisper.cpp.');
   await page.evaluate(() => { location.hash = '#/settings'; });
   await expect(page.locator('#s-recognition')).toHaveCount(1);
   await expect(page.locator('#cloud-speech-select')).toHaveCount(0);
   await page.evaluate(() => { location.hash = '#/home'; });
 });
 
-test('GA-26 trên desktop: ghi rồi dừng, thanh dưới hiện Creating transcript rồi Đang tóm tắt, lời thoại từ whisper-server đóng gói', async () => {
+test('GA-26 trên desktop: ghi rồi dừng, thanh dưới hiện Đang tạo lời thoại rồi Đang tóm tắt, lời thoại từ whisper-server đóng gói', async () => {
   test.setTimeout(90_000);
   await page.evaluate(() => {
     const w = window as any; w.__speech = 0;
@@ -132,12 +132,13 @@ test('GA-26 trên desktop: ghi rồi dừng, thanh dưới hiện Creating trans
   expect(await page.evaluate(() => (window as any).__stages)).toEqual(['Creating transcript', 'Summarizing']);
   expect(await page.evaluate(() => (window as any).__modals)).toEqual([]);
   expect(await page.evaluate(() => (window as any).__speech)).toBe(0);
-  expect(lines(CALLS).map(l => JSON.parse(l))).toEqual([{ wav: true, lang: 'vi', format: 'verbose_json' }]);
+  // Cài mới theo giao diện English: ngôn ngữ cuộc họp mặc định là en (src/data/store.ts blank())
+  expect(lines(CALLS).map(l => JSON.parse(l))).toEqual([{ wav: true, lang: 'en', format: 'verbose_json' }]);
   expect(ollamaCalls).toEqual(['/api/chat']);
   const n = await noteOf(page, id);
   expect(n.tsource).toBe('whisper-local');
   expect(n.transcript[0][1]).toBe('Xin chào mọi người, mình bắt đầu nhé.');
-  expect(n.enhanced.summary).toBe('Nhóm chốt phương án hai.');
+  expect(n.enhanced.summary).toBe(SUMMARY.tong_quan);
 });
 
 test('whisper-server chết: tự khởi động lại một lần trên cùng cổng', async () => {

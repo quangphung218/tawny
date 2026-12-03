@@ -44,7 +44,7 @@ async function open() {
   }, STORE_KEY);
   await page.reload();
   await expect(page.locator('#view h1').first()).toBeVisible();
-  // Cài đặt › Tự phát hiện: Meeting apps using the mic đang theo dõi bằng helper
+  // Cài đặt › Tự phát hiện: App họp dùng micro đang theo dõi bằng helper
   expect((await settingsOf(page)).detect.apps).toBe(true);
   return run;
 }
@@ -62,17 +62,17 @@ test('Zoom bật micro: thẻ Zoom đang dùng micro không có nhãn Mô phỏn
   micUsers(ZOOM);
 
   const c = card(page);
-  await expect(c.locator('#detect-title')).toHaveText('Zoom đang dùng micro');
+  await expect(c.locator('#detect-title')).toHaveText('Zoom is using the mic');
   await expect(c).toContainText('Looks like you’re joining a meeting');
   await expect(c).not.toContainText('Simulated');
   await expect(c.locator('.badge-later')).toHaveCount(0);
-  await expect(c.locator('.detect-actions button')).toHaveText(['Bỏ qua', 'Không hỏi với Zoom', 'Ghi âm']);
+  await expect(c.locator('.detect-actions button')).toHaveText(['Dismiss', 'Don’t ask for Zoom', 'Record']);
 
   await c.locator('[data-action="detect-rec"]').click();
   await expect(page.locator('#detect-root')).toBeEmpty();
   await expect(page).toHaveURL(/#\/note\/n-/);
-  await expect(page.locator('#note-title-input')).toHaveValue('Họp Zoom 09:15');
-  expect((await noteOf(page, await currentNoteId(page))).title).toBe('Họp Zoom 09:15');
+  await expect(page.locator('#note-title-input')).toHaveValue('Zoom meeting 09:15');
+  expect((await noteOf(page, await currentNoteId(page))).title).toBe('Zoom meeting 09:15');
   await expect(page.locator('.modal #modal-title')).toHaveText('Check before recording');
 });
 
@@ -80,10 +80,10 @@ test('Không hỏi với Zoom: lần sau Zoom bật micro không hiện thẻ', 
   test.setTimeout(90_000);
   const { page } = await open();
   micUsers(ZOOM);
-  await expect(card(page).locator('#detect-title')).toHaveText('Zoom đang dùng micro');
+  await expect(card(page).locator('#detect-title')).toHaveText('Zoom is using the mic');
   await card(page).locator('[data-action="detect-mute"]').click();
   await expect(page.locator('#detect-root')).toBeEmpty();
-  await expect(page.locator('#toast-root')).toContainText('Sẽ không hỏi khi Zoom dùng micro.');
+  await expect(page.locator('#toast-root')).toContainText('Won’t ask when Zoom uses the mic.');
   expect((await settingsOf(page)).detect.muted).toEqual(['Zoom']);
 
   // Phiên Zoom sau: không nhắc, kể cả sau khi mở lại app
@@ -111,5 +111,5 @@ test('đang ghi: Zoom bật micro không hiện thẻ; dừng ghi rồi Zoom b�
   await expect(page.locator('.modal #modal-title')).toHaveText('Review recording', { timeout: 15_000 });
   await page.keyboard.press('Escape');
   await zoomRestarts();
-  await expect(card(page).locator('#detect-title')).toHaveText('Zoom đang dùng micro');
+  await expect(card(page).locator('#detect-title')).toHaveText('Zoom is using the mic');
 });

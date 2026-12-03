@@ -91,7 +91,7 @@ const recording = (page: Page) => page.locator('[data-action="rec-stop"]').first
 /** Zoom bật micro khi cửa sổ chính đang mở; bấm Ghi âm trên thẻ, qua hộp kiểm tra, đang ghi với Zoom giữ micro */
 async function recordWithZoom(page: Page) {
   micUsers(ZOOM);
-  await expect(card(page).locator('#detect-title')).toHaveText('Zoom đang dùng micro');
+  await expect(card(page).locator('#detect-title')).toHaveText('Zoom is using the mic');
   await card(page).locator('[data-action="detect-rec"]').click();
   await passPrecheck(page);
   await waitRecording(page);
@@ -126,15 +126,15 @@ test('cửa sổ ẩn, Zoom bật micro: popup hiện không lấy focus; Ghi â
   await expect.poll(async () => (await windows()).popup, { timeout: 10_000 }).toEqual([{ visible: true, focused: false }]);
   const popup = app.windows().find(p => isPopup(p.url()));
   expect(popup).toBeTruthy();
-  await expect(popup!.locator('#popup-title')).toHaveText('Zoom đang dùng micro');
+  await expect(popup!.locator('#popup-title')).toHaveText('Zoom is using the mic');
   // Thẻ trong cửa sổ chính vẫn có, popup chỉ là bản nổi của nó
-  await expect(card(page).locator('#detect-title')).toHaveText('Zoom đang dùng micro');
+  await expect(card(page).locator('#detect-title')).toHaveText('Zoom is using the mic');
 
   await popup!.locator('[data-act="rec"]').click();
   await expect.poll(async () => (await windows()).main.map(w => w.visible)).toEqual([true]);
   await expect.poll(async () => (await windows()).popup.map(w => w.visible)).toEqual([false]);
   await expect(page).toHaveURL(/#\/note\/n-/);
-  await expect(page.locator('#note-title-input')).toHaveValue('Họp Zoom 09:15');
+  await expect(page.locator('#note-title-input')).toHaveValue('Zoom meeting 09:15');
   await passPrecheck(page);
   await waitRecording(page);
   // Menubar nhận trạng thái đang ghi
@@ -152,11 +152,11 @@ test('đang ghi, Zoom nhả micro: tự dừng sau 3 giây, không có thẻ k�
   // Chưa đủ 3 giây: vẫn ghi
   await page.waitForTimeout(2500);
   await expect(recording(page)).toBeVisible();
-  await expect(page.locator('#toast-root')).toContainText('đã tự dừng ghi', { timeout: 6500 - (Date.now() - t0) });
-  await expect(page.locator('#toast-root')).toContainText('Mình đã tự dừng ghi vì Zoom đã tắt micro.');
+  await expect(page.locator('#toast-root')).toContainText('Recording stopped because', { timeout: 6500 - (Date.now() - t0) });
+  await expect(page.locator('#toast-root')).toContainText('Recording stopped because Zoom turned off the mic.');
   expect(Date.now() - t0).toBeLessThanOrEqual(6500);
   await expect(recording(page)).toBeHidden();
-  await expect(page.locator('.detect-card').filter({ hasText: 'kết thúc' })).toHaveCount(0);
+  await expect(page.locator('.detect-card').filter({ hasText: /ended|is over/i })).toHaveCount(0);
   await expect.poll(async () => (await lastRecState())?.active).toBe(false);
 });
 
@@ -171,11 +171,11 @@ test('Zoom nhả rồi bật lại micro trong 1 giây: vẫn ghi', async () => 
   // Quá hạn 3 giây tính từ lúc nhả: hẹn tự dừng đã bị huỷ
   await page.waitForTimeout(5000);
   await expect(recording(page)).toBeVisible();
-  await expect(page.locator('#toast-root')).not.toContainText('đã tự dừng ghi');
-  await expect(page.locator('.detect-card').filter({ hasText: 'kết thúc' })).toHaveCount(0);
+  await expect(page.locator('#toast-root')).not.toContainText('Recording stopped because');
+  await expect(page.locator('.detect-card').filter({ hasText: /ended|is over/i })).toHaveCount(0);
 });
 
-test('tắt Floating popup when a meeting starts: cửa sổ ẩn, Zoom bật micro thì không có popup', async () => {
+test('tắt Popup nổi khi vào họp: cửa sổ ẩn, Zoom bật micro thì không có popup', async () => {
   test.setTimeout(90_000);
   const { page } = await open();
   await page.evaluate(() => { location.hash = '#/settings'; });
@@ -187,7 +187,7 @@ test('tắt Floating popup when a meeting starts: cửa sổ ẩn, Zoom bật mi
   await closeMain();
   micUsers(ZOOM);
   // Vẫn phát hiện Zoom (thẻ trong cửa sổ chính), chỉ không có popup
-  await expect(card(page).locator('#detect-title')).toHaveText('Zoom đang dùng micro');
+  await expect(card(page).locator('#detect-title')).toHaveText('Zoom is using the mic');
   await page.waitForTimeout(1500);
   expect((await windows()).popup.filter(w => w.visible)).toEqual([]);
 });

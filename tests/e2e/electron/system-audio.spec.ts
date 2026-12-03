@@ -5,7 +5,7 @@ import { expect, test, type Page } from '@playwright/test';
 import { FAKE_MEDIA_ARGS, currentNoteId, noteOf, recordFor, waitRecording } from '../recording/helpers';
 import { launchApp, STORE_KEY, type Launched } from './launch';
 
-/* System audio trên desktop (electron/system-audio.ts → src/recording/sysaudio.ts → capture.ts): cunot-helper giả
+/* Âm thanh của máy trên desktop (electron/system-audio.ts → src/recording/sysaudio.ts → capture.ts): cunot-helper giả
    (fake-helper.mjs, sóng sin 440 Hz biên độ 0.5) thay cho Core Audio tap, micro giả của Chromium, không chạy whisper-server.
    File ghi có 2 kênh: kênh 0 là micro, kênh 1 là âm thanh của máy. */
 
@@ -49,7 +49,7 @@ async function recordSystemAudio(page: Page) {
   await expect(page).toHaveURL(/#\/note\/n-/);
   await expect(page.locator('.modal #modal-title')).toHaveText('Check before recording');
   const card = page.locator('label.src-card', { has: page.locator('input[name="pc-source"][value="mic-tab"]') });
-  await expect(card).toContainText('Micro và âm thanh của máy');
+  await expect(card).toContainText('Mic and system audio');
   await card.click();
   await expect(page.locator('input[name="pc-source"][value="mic-tab"]')).toBeChecked();
   await page.locator('#pc-consent-field label.check').click();
@@ -101,7 +101,7 @@ test('Micro và âm thanh của máy: toast đã bắt đầu, file 2 kênh, kê
   const { page } = await open();
   const id = await recordSystemAudio(page);
   await expect(toasts(page)).toContainText('Recording started: mic and system audio.');
-  await expect(toasts(page)).not.toContainText('Không thu được âm thanh của máy');
+  await expect(toasts(page)).not.toContainText('Couldn’t capture system audio');
   await recordFor(page, 5);
   const audio = await stopAndSaved(page, id);
   expect(audio.channels).toBe('mic+system');
@@ -122,8 +122,8 @@ test('helper báo thiếu quyền: vẫn ghi micro, không thử getDisplayMedia
   });
   const id = await recordSystemAudio(page);
   await expect(toasts(page)).toContainText('Couldn’t capture system audio. Recording from the mic only.');
-  await expect(toasts(page)).toContainText('Cài đặt hệ thống › Privacy và bảo mật');
-  await expect(toasts(page)).not.toContainText('micro và âm thanh của máy');
+  await expect(toasts(page)).toContainText('System Settings › Privacy & Security');
+  await expect(toasts(page)).not.toContainText('mic and system audio');
   expect(pids()).toHaveLength(1);
   expect(await page.evaluate(() => (window as any).__gdm)).toBe(0);
   await recordFor(page, 2);
@@ -132,7 +132,7 @@ test('helper báo thiếu quyền: vẫn ghi micro, không thử getDisplayMedia
   expect((await analyse(page, audio.id)).duration).toBeGreaterThan(1);
 });
 
-/** Cài đặt › Nâng cao › Quyền của app: hàng System audio */
+/** Cài đặt › Nâng cao › Quyền của app: hàng Âm thanh của máy */
 async function sysAudioRow(page: Page) {
   await page.evaluate(() => { location.hash = '#/settings'; });
   const adv = page.locator('#s-advanced');
@@ -142,7 +142,7 @@ async function sysAudioRow(page: Page) {
   return row;
 }
 
-test('helper báo thiếu quyền: hàng System audio ở Cài đặt ghi Đang bị chặn kèm hướng dẫn, lúc ghi không gọi getDisplayMedia', async () => {
+test('helper báo thiếu quyền: hàng Âm thanh của máy ở Cài đặt ghi Đang bị chặn kèm hướng dẫn, lúc ghi không gọi getDisplayMedia', async () => {
   test.setTimeout(90_000);
   const r = await open('permission');
   const { app, page } = r;
@@ -161,7 +161,7 @@ test('helper báo thiếu quyền: hàng System audio ở Cài đặt ghi Đang 
   await expect(page.locator('#cap-tab')).toHaveText('Blocked', { timeout: 10_000 });
   await expect(page.locator('#cap-tab-help')).toBeVisible();
   await expect(page.locator('#cap-tab-help')).toContainText('How to turn access back on.');
-  await expect(page.locator('#cap-tab-help')).toContainText('Mở Cài đặt hệ thống › Privacy và bảo mật › Ghi màn hình và âm thanh hệ thống, bật Cú Nốt rồi ghi lại.');
+  await expect(page.locator('#cap-tab-help')).toContainText('Open System Settings › Privacy & Security › Screen & System Audio Recording, turn on Tawny, then record again.');
 
   await page.evaluate(() => { location.hash = '#/home'; });
   const id = await recordSystemAudio(page);

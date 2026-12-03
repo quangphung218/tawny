@@ -70,7 +70,7 @@ test('Electron chạy binary sherpa-onnx qua cu-not:diarize: trả khúc ngườ
     expect(Number.isInteger(speaker) && speaker >= 0).toBe(true);
   }
   const log = readFileSync(path.join(userData, 'logs', 'diarize.log'), 'utf8');
-  expect(log).toMatch(/xong \d+ s audio trong \d+ s, \d+ người, RSS \d+ MB, đỉnh RSS \d+ MB/);
+  expect(log).toMatch(/done: \d+ s of audio in \d+ s, \d+ speakers, RSS \d+ MB, peak RSS \d+ MB/);
   expect(log).not.toContain('External buffers');
   // Tiến trình tách đã thoát (pgrep thoát mã 1 khi không tìm thấy)
   expect(leftover()).toBe('');
@@ -86,7 +86,7 @@ test('audio 1 giây xong trước lần lấy mẫu ps đầu tiên: diarize.log
   const r = await page.evaluate(bytes => (window as any).cuNot.diarize.run(2, new Uint8Array(bytes), 1), [...wav(pcm)]);
   expect(r.ok).toBe(true);
   const log = readFileSync(path.join(userData, 'logs', 'diarize.log'), 'utf8');
-  const peak = Number(log.match(/đỉnh RSS (\d+) MB/)?.[1]);
+  const peak = Number(log.match(/peak RSS (\d+) MB/)?.[1]);
   expect(peak).toBeGreaterThan(0);
   expect(leftover()).toBe('');
 });
