@@ -1,11 +1,14 @@
 #!/usr/bin/env node
-/* whisper-server giả cho e2e Electron: nhận cùng tham số với whisper.cpp (-m, --host, --port), trả JSON như /inference của whisper.cpp.
+/* whisper-server giả cho e2e Electron: nhận cùng tham số với whisper.cpp (-m, --host, --port, --request-path), trả JSON như /inference của whisper.cpp.
    Ghi pid vào $FAKE_WHISPER_PIDS và mỗi lần gọi /inference vào $FAKE_WHISPER_CALLS để test kiểm tra. */
 import { appendFileSync, existsSync } from 'node:fs';
 import { createServer } from 'node:http';
 
 const arg = name => { const i = process.argv.indexOf(name); return i > 0 ? process.argv[i + 1] : ''; };
 const model = arg('-m'); const host = arg('--host') || '127.0.0.1'; const port = Number(arg('--port') || 17821);
+// --request-path như whisper.cpp: mọi route có tiền tố này, gọi thiếu tiền tố thì 404 (electron/whisper.ts đặt đường dẫn bí mật)
+const prefix = arg('--request-path');
+const route = url => (!prefix ? url : url.startsWith(prefix + '/') ? url.slice(prefix.length) : '');
 if (!model || !existsSync(model)) { console.error(`error: failed to open model '${model}'`); process.exit(1); }
 
 const SEGMENTS = [
@@ -14,8 +17,9 @@ const SEGMENTS = [
 ];
 
 const server = createServer(async (req, res) => {
-  if (req.method === 'GET' && req.url === '/') { res.writeHead(200, { 'Content-Type': 'text/html' }); res.end('<html>whisper.cpp server</html>'); return; }
-  if (req.method === 'POST' && req.url === '/inference') {
+  const url = route(req.url);
+  if (req.method === 'GET' && url === '/') { res.writeHead(200, { 'Content-Type': 'text/html' }); res.end('<html>whisper.cpp server</html>'); return; }
+  if (req.method === 'POST' && url === '/inference') {
     const chunks = []; for await (const c of req) chunks.push(c);
     const body = Buffer.concat(chunks).toString('latin1');
     const lang = (/name="language"\r\n\r\n([^\r]*)/.exec(body) || [])[1] || '';

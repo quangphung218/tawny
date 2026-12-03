@@ -1,12 +1,14 @@
 // Kiểm bản đóng gói mở được: chạy file thực thi trong .app, đợi vài giây, app phải còn sống và đã mở cửa sổ.
 //   node scripts/check-packaged-launch.mjs [đường/dẫn/CuNot.app] [--seconds 10]
 // npm run dist:mac gọi sau electron-builder. Chết sớm (crash lúc nạp main, ký sai…) hay chưa có renderer thì exit 1,
-// in mã thoát, log và crash report mới nhất. Dữ liệu app ghi vào thư mục tạm (CU_NOT_USER_DATA), không đụng dữ liệu thật.
+// in mã thoát, log và crash report mới nhất. Dữ liệu app ghi vào thư mục tạm (--user-data-dir: bản đóng gói bỏ qua
+// CU_NOT_USER_DATA), không đụng dữ liệu thật. Trước đó kiểm Electron fuses (electron-builder.yml electronFuses, #78).
 import { spawn, spawnSync } from 'node:child_process';
 import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync } from 'node:fs';
 import { homedir, tmpdir } from 'node:os';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
+import { FuseV1Options, getCurrentFuseWire } from '@electron/fuses';
 import { APP_PATH } from './whisper-bundle.mjs';
 
 export const DEFAULT_SECONDS = 10;
@@ -44,6 +46,34 @@ export function summarizeIps(text, maxFrames = 6) {
   return [`  ${ex.type || '?'} (${ex.signal || '?'}) trên thread ${thread.name || thread.queue || '?'}`, ...frames].join('\n');
 }
 
+/** Fuse phải có trên bản đóng gói: tiến trình khác không chạy được Node trong app (ELECTRON_RUN_AS_NODE, NODE_OPTIONS,
+    --inspect), app chỉ nạp code trong app.asar đã ký kèm hash. Khớp electronFuses trong electron-builder.yml. */
+// Giá trị một ô trong fuse wire: ký tự '1' bật, '0' tắt (FuseState của @electron/fuses, gói không export enum này)
+export const FUSE_ON = 0x31, FUSE_OFF = 0x30;
+export const REQUIRED_FUSES = {
+  RunAsNode: false,
+  EnableNodeOptionsEnvironmentVariable: false,
+  EnableNodeCliInspectArguments: false,
+  OnlyLoadAppFromAsar: true,
+  EnableEmbeddedAsarIntegrityValidation: true,
+};
+/** So fuse wire (getCurrentFuseWire) với REQUIRED_FUSES, trả danh sách lỗi. */
+export function fuseProblems(wire) {
+  const out = [];
+  for (const [name, want] of Object.entries(REQUIRED_FUSES)) {
+    const got = wire[FuseV1Options[name]];
+    const state = got === FUSE_ON ? true : got === FUSE_OFF ? false : null;
+    if (state !== want) out.push(`fuse ${name} đang ${state === null ? `không đọc được (${got})` : state ? 'bật' : 'tắt'}, cần ${want ? 'bật' : 'tắt'}`);
+  }
+  return out;
+}
+/** Đọc fuse của file thực thi trong .app. */
+export async function checkFuses(app) {
+  const exe = executableOf(app);
+  if (!exe || !existsSync(exe)) return [`không đọc được CFBundleExecutable trong ${path.join(app, 'Contents', 'Info.plist')}`];
+  try { return fuseProblems(await getCurrentFuseWire(exe)); } catch (e) { return [`không đọc được fuse của ${exe}: ${e.message}`]; }
+}
+
 function executableOf(app) {
   const plist = path.join(app, 'Contents', 'Info.plist');
   const r = spawnSync('plutil', ['-extract', 'CFBundleExecutable', 'raw', '-o', '-', plist], { encoding: 'utf8' });
@@ -75,7 +105,7 @@ export async function checkLaunch(app, { seconds = DEFAULT_SECONDS, log = consol
   if (!exe || !existsSync(exe)) return [`không đọc được CFBundleExecutable trong ${path.join(app, 'Contents', 'Info.plist')}`];
   const userData = mkdtempSync(path.join(tmpdir(), 'cu-not-launch-'));
   const started = Date.now();
-  const proc = spawn(exe, [], { env: { ...process.env, CU_NOT_USER_DATA: userData, ELECTRON_ENABLE_LOGGING: '1' }, stdio: ['ignore', 'pipe', 'pipe'] });
+  const proc = spawn(exe, [`--user-data-dir=${userData}`], { env: { ...process.env, ELECTRON_ENABLE_LOGGING: '1' }, stdio: ['ignore', 'pipe', 'pipe'] });
   let output = ''; const keep = d => { output = (output + d).slice(-4000); };
   proc.stdout.on('data', keep); proc.stderr.on('data', keep);
   let exited = null;
@@ -108,7 +138,8 @@ if (import.meta.url === pathToFileURL(process.argv[1] || '').href) {
   const i = args.indexOf('--seconds');
   const seconds = i >= 0 ? Number(args.splice(i, 2)[1]) || DEFAULT_SECONDS : DEFAULT_SECONDS;
   const app = path.resolve(args[0] || APP_PATH);
-  const problems = await checkLaunch(app, { seconds });
+  const problems = existsSync(app) ? await checkFuses(app) : [];
+  problems.push(...await checkLaunch(app, { seconds }));
   if (problems.length) {
     console.error(`\n✗ ${path.basename(app)} không mở được.`);
     for (const p of problems) console.error(`  - ${p}`);
