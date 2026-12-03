@@ -7,15 +7,22 @@ import type { FetchImpl } from './cloud-models.js';
 
 export type ChatMessage = { role: 'system' | 'user' | 'assistant'; content: string };
 export interface ChatRequest { provider: string; model: string; messages: ChatMessage[]; json?: boolean; temperature?: number }
-export type ChatFail = { ok: false; kind: 'auth' | 'quota' | 'net' | 'server' | 'busy' | 'ctx' | 'model' | 'unsupported'; status?: number };
+/** timeout: máy chủ im lặng quá ngưỡng (không phải lỗi mạng). incomplete: stream đóng mà không có dấu kết thúc.
+    length: model dừng vì chạm trần độ dài câu trả lời. filtered: nhà cung cấp dừng câu trả lời vì bộ lọc nội dung.
+    received: số ký tự đã nhận trước khi dừng. */
+export const CHAT_FAIL_KINDS = ['auth', 'quota', 'net', 'server', 'busy', 'ctx', 'model', 'unsupported', 'timeout', 'incomplete', 'length', 'filtered'] as const;
+export type ChatFail = { ok: false; kind: typeof CHAT_FAIL_KINDS[number]; status?: number; received?: number };
 export type ChatResult = { ok: true; text: string } | ChatFail;
 /** Thử lại khi máy chủ quá tải: tối đa `max` lần, chờ luỹ thừa từ `baseMs` (có jitter) không quá `capMs` mỗi lần, tổng không quá `totalMs`. */
 export interface RetryPolicy { max: number; baseMs: number; capMs: number; totalMs: number }
 export interface RetryInfo { attempt: number; max: number; status?: number; delayMs: number }
-export interface ChatOpts { signal?: AbortSignal; onText?: (piece: string) => void; timeoutMs?: number; retry?: Partial<RetryPolicy>; onRetry?: (info: RetryInfo) => void }
+/** timeoutMs: thời gian im lặng tối đa (chờ phần đầu, và giữa hai mẩu stream). maxMs: trần tổng của cả lời gọi, chỉ để chặn stream không bao giờ kết thúc. */
+export interface ChatOpts { signal?: AbortSignal; onText?: (piece: string) => void; timeoutMs?: number; maxMs?: number; retry?: Partial<RetryPolicy>; onRetry?: (info: RetryInfo) => void }
 
-// Tóm tắt cuộc họp dài có thể mất hơn một phút
-const DEFAULT_TIMEOUT_MS = 120_000;
+/* Hết giờ tính theo lúc im lặng, không theo tổng thời gian (#84): câu trả lời dài (4096 token, model suy luận) có thể stream
+   quá 2 phút mà vẫn lành. Model suy luận có thể nghĩ hơn một phút trước mẩu đầu tiên nên ngưỡng im lặng để 120 giây. */
+export const IDLE_TIMEOUT_MS = 120_000;
+export const MAX_TOTAL_MS = 10 * 60_000;
 /* Mã lỗi tạm thời mà tài liệu từng nhà khuyên thử lại với exponential backoff:
    OpenAI 429 (rate limit, không phải insufficient_quota), 500, 503 server_is_overloaded (developers.openai.com/api/docs/guides/error-codes);
    Anthropic 429, 500, 504, 529 overloaded_error (platform.claude.com/docs/en/api/errors);
@@ -54,7 +61,22 @@ export function parseChatRequest(raw: unknown): ChatRequest | null {
 }
 
 /* ---------- Dựng request theo từng nhà cung cấp ---------- */
-type Delta = { text?: string; fail?: ChatFail };
+/** end: dấu kết thúc của nhà cung cấp. 'length': chạm trần số token đầu ra; 'filtered': bộ lọc nội dung dừng câu trả lời. */
+type End = 'stop' | 'length' | 'filtered';
+type Delta = { text?: string; fail?: ChatFail; end?: End };
+/** Đổi mã kết thúc của nhà cung cấp ra End; null/rỗng là chưa kết thúc. Mã lạ tính là xong (stop) chỉ khi nằm trong `ok`. */
+const endOf = (reason: unknown, ok: string[], length: string, filtered?: string[]): End | undefined => {
+  if (typeof reason !== 'string' || !reason) return undefined;
+  if (reason === length) return 'length';
+  if (ok.includes(reason)) return 'stop';
+  return !filtered || filtered.includes(reason) ? 'filtered' : 'stop';
+};
+// OpenAI: stop, length, content_filter, tool_calls, function_call (developers.openai.com/api/reference/resources/chat)
+const openaiEnd = (r: unknown) => endOf(r, ['stop', 'tool_calls', 'function_call'], 'length', ['content_filter']);
+// Anthropic: end_turn, max_tokens, stop_sequence, tool_use, pause_turn, refusal (platform.claude.com/docs/en/api/handling-stop-reasons)
+const anthropicEnd = (r: unknown) => endOf(r, ['end_turn', 'stop_sequence', 'tool_use', 'pause_turn'], 'max_tokens', ['refusal']);
+// Google: STOP, MAX_TOKENS; mọi mã khác (SAFETY, RECITATION, BLOCKLIST, PROHIBITED_CONTENT, SPII, OTHER…) là bị chặn hoặc dừng bất thường
+const geminiEnd = (r: unknown) => endOf(r, ['STOP'], 'MAX_TOKENS');
 interface Built { url: string; headers: Record<string, string>; body: Record<string, unknown>; delta: (j: any) => Delta }
 
 const systemText = (ms: ChatMessage[]) => ms.filter(m => m.role === 'system').map(m => m.content).join('\n\n');
@@ -83,7 +105,7 @@ function build(req: ChatRequest, key: string, omit: Set<string>): Built | null {
         url: 'https://api.openai.com/v1/chat/completions',
         headers: { Authorization: `Bearer ${key}` },
         body: { model: req.model, messages: req.messages, stream: true, ...temp, ...(req.json && !omit.has('response_format') ? { response_format: { type: 'json_object' } } : {}) },
-        delta: j => j?.error ? { fail: { ok: false, kind: 'server' } } : { text: j?.choices?.[0]?.delta?.content },
+        delta: j => j?.error ? { fail: { ok: false, kind: 'server' } } : { text: j?.choices?.[0]?.delta?.content, end: openaiEnd(j?.choices?.[0]?.finish_reason) },
       };
     case 'anthropic':
       return {
@@ -93,6 +115,9 @@ function build(req: ChatRequest, key: string, omit: Set<string>): Built | null {
         delta: j => {
           if (j?.type === 'error') return { fail: anthropicFail(j.error?.type) };
           if (j?.type === 'content_block_delta' && j.delta?.type === 'text_delta') return { text: j.delta.text };
+          // stop_reason nằm ở message_delta, message_stop là sự kiện cuối của một câu trả lời đủ
+          if (j?.type === 'message_delta') return { end: anthropicEnd(j.delta?.stop_reason) };
+          if (j?.type === 'message_stop') return { end: 'stop' };
           return {};
         },
       };
@@ -109,7 +134,9 @@ function build(req: ChatRequest, key: string, omit: Set<string>): Built | null {
         delta: j => {
           if (j?.error) { const code = typeof j.error.code === 'number' ? j.error.code : undefined; return { fail: { ok: false, kind: code === 429 ? 'quota' : code && BUSY_STATUS.has(code) ? 'busy' : 'server', status: code } }; }
           const parts = j?.candidates?.[0]?.content?.parts;
-          return { text: Array.isArray(parts) ? parts.map((p: any) => (typeof p?.text === 'string' ? p.text : '')).join('') : undefined };
+          // Prompt bị chặn: không có candidates, chỉ có promptFeedback.blockReason
+          const end = j?.promptFeedback?.blockReason ? 'filtered' : geminiEnd(j?.candidates?.[0]?.finishReason);
+          return { text: Array.isArray(parts) ? parts.map((p: any) => (typeof p?.text === 'string' ? p.text : '')).join('') : undefined, end };
         },
       };
     default:
@@ -161,8 +188,10 @@ export function wait(ms: number, signal?: AbortSignal) {
 }
 
 /* ---------- Đọc stream SSE: mỗi dòng "data: {json}" là một mẩu ---------- */
-async function readSSE(res: Response, delta: Built['delta'], onText?: (piece: string) => void): Promise<ChatResult> {
-  const reader = res.body!.getReader(); const dec = new TextDecoder(); let buf = ''; let out = '';
+/** stop: tín hiệu dừng (người dùng huỷ hoặc hết giờ); không phải mọi body đều tự huỷ theo signal của fetch nên đọc chạy đua với nó.
+    onBytes: gọi mỗi khi nhận được byte, để đặt lại đồng hồ im lặng. stalled: dừng vì hết giờ chứ không vì đứt kết nối. */
+async function readSSE(res: Response, delta: Built['delta'], io: { stop: AbortSignal; onBytes: () => void; stalled: () => boolean; onText?: (piece: string) => void }): Promise<ChatResult> {
+  const reader = res.body!.getReader(); const dec = new TextDecoder(); let buf = ''; let out = ''; let end: End | undefined;
   const take = (raw: string): ChatFail | null => {
     const line = raw.trim();
     if (!line.startsWith('data:')) return null;
@@ -172,21 +201,31 @@ async function readSSE(res: Response, delta: Built['delta'], onText?: (piece: st
     try { j = JSON.parse(d); } catch { return null; }
     const r = delta(j);
     if (r.fail) return r.fail;
-    if (r.text) { out += r.text; onText?.(r.text); }
+    if (r.text) { out += r.text; io.onText?.(r.text); }
+    // Dấu dừng bất thường (length, filtered) không bị message_stop theo sau ghi đè thành stop
+    if (r.end && (!end || end === 'stop')) end = r.end;
     return null;
   };
+  let onStop = () => {};
+  const stopped = new Promise<never>((_, reject) => { onStop = () => reject(io.stop.reason); if (io.stop.aborted) onStop(); else io.stop.addEventListener('abort', onStop, { once: true }); });
+  stopped.catch(() => {});
   try {
     for (;;) {
-      const { value, done } = await reader.read(); if (done) break;
+      const { value, done } = await Promise.race([reader.read(), stopped]); if (done) break;
+      io.onBytes();
       buf += dec.decode(value, { stream: true });
       const lines = buf.split(/\r?\n/); buf = lines.pop()!;
       for (const l of lines) { const f = take(l); if (f) return f; }
     }
     const f = take(buf + dec.decode()); if (f) return f;
   } catch {
-    // Mất kết nối hoặc hết giờ giữa chừng
-    return { ok: false, kind: 'net', status: res.status };
-  }
+    reader.cancel().catch(() => {});
+    // Máy chủ im lặng quá ngưỡng: báo hết giờ kèm số ký tự đã nhận, không báo lỗi mạng. Còn lại là đứt kết nối giữa chừng.
+    return io.stalled() ? { ok: false, kind: 'timeout', status: res.status, received: out.length } : { ok: false, kind: 'net', status: res.status };
+  } finally { io.stop.removeEventListener('abort', onStop); }
+  // Stream đóng mà không có dấu kết thúc (#85): câu trả lời chưa xong, không trả như đã xong
+  if (!end) return { ok: false, kind: 'incomplete', status: res.status, received: out.length };
+  if (end !== 'stop') return { ok: false, kind: end, status: res.status, received: out.length };
   return { ok: true, text: out };
 }
 
@@ -194,54 +233,68 @@ async function readSSE(res: Response, delta: Built['delta'], onText?: (piece: st
     Máy chủ quá tải (503, 529, 429 gọi quá nhanh, 500, 502, 504) hay đứt mạng trước khi nhận chữ nào thì tự thử lại theo opts.retry
     (mặc định RETRY_DEFAULT), mỗi lần báo qua opts.onRetry. Đã nhận chữ rồi mà lỗi thì không thử lại (tránh gửi hai bản). */
 export async function cloudChat(req: ChatRequest, key: string, fetchImpl: FetchImpl, opts: ChatOpts = {}): Promise<ChatResult> {
-  const timeoutMs = opts.timeoutMs ?? DEFAULT_TIMEOUT_MS;
+  const idleMs = opts.timeoutMs ?? IDLE_TIMEOUT_MS;
   const policy: RetryPolicy = { ...RETRY_DEFAULT, ...opts.retry };
   const omit = new Set<string>();
   const t0 = Date.now(); let retries = 0; let paramFixes = 0;
+  // Đồng hồ im lặng: đặt lại mỗi khi nhận byte; trần tổng chỉ chặn stream không bao giờ kết thúc. Hết giờ thì huỷ request.
+  const stall = new AbortController();
+  let idle: ReturnType<typeof setTimeout> | undefined;
+  const poke = () => { clearTimeout(idle); idle = setTimeout(() => stall.abort(), idleMs); };
+  const cap = setTimeout(() => stall.abort(), opts.maxMs ?? MAX_TOTAL_MS);
+  const stalled = () => stall.signal.aborted && !opts.signal?.aborted;
+  const stop = AbortSignal.any([stall.signal, ...(opts.signal ? [opts.signal] : [])]);
   /** Còn lượt và còn thời gian thì chờ rồi trả true; hết lượt, quá trần tổng hay bị huỷ thì false. */
   const again = async (status: number | undefined, after?: number) => {
     if (retries >= policy.max || opts.signal?.aborted) return false;
     const delayMs = after ?? backoffMs(retries, policy);
     if (Date.now() - t0 + delayMs > policy.totalMs) return false;
     retries++;
+    // Đang chờ gọi lại thì không tính im lặng; lần fetch sau đặt lại đồng hồ
+    clearTimeout(idle);
     opts.onRetry?.({ attempt: retries, max: policy.max, status, delayMs });
     return wait(delayMs, opts.signal);
   };
-  for (;;) {
-    const b = build(req, key, omit);
-    if (!b) return { ok: false, kind: 'unsupported' };
-    const signals = [AbortSignal.timeout(timeoutMs), ...(opts.signal ? [opts.signal] : [])];
-    let res: Response;
-    try {
-      res = await fetchImpl(b.url, { method: 'POST', headers: { ...b.headers, 'Content-Type': 'application/json' }, body: JSON.stringify(b.body), signal: AbortSignal.any(signals) });
-    } catch (e) {
-      // Người dùng huỷ hay hết giờ: không thử lại. Lỗi mạng khác (đứt kết nối, DNS) thường là tạm thời.
-      const name = (e as { name?: unknown } | null)?.name;
-      if (opts.signal?.aborted || name === 'AbortError' || name === 'TimeoutError') return { ok: false, kind: 'net' };
-      if (await again(undefined)) continue;
-      return { ok: false, kind: 'net' };
-    }
-    if (res.ok) {
-      if (!res.body) return { ok: false, kind: 'server', status: res.status };
-      let got = false;
-      const r = await readSSE(res, b.delta, piece => { got = true; opts.onText?.(piece); });
-      // Thu hẹp bằng 'kind' in r: tsconfig gốc không bật strict nên không thu hẹp theo ok
-      if ('kind' in r && !got && transientStream(r)) {
-        if (await again(r.status)) continue;
+  try {
+    for (;;) {
+      const b = build(req, key, omit);
+      if (!b) return { ok: false, kind: 'unsupported' };
+      if (stalled()) return { ok: false, kind: 'timeout' };
+      let res: Response;
+      poke();
+      try {
+        res = await fetchImpl(b.url, { method: 'POST', headers: { ...b.headers, 'Content-Type': 'application/json' }, body: JSON.stringify(b.body), signal: stop });
+      } catch (e) {
+        // Hết giờ chờ phần đầu: máy chủ không trả lời, không phải lỗi mạng. Người dùng huỷ: không thử lại.
+        // Lỗi mạng khác (đứt kết nối, DNS) thường là tạm thời.
+        const name = (e as { name?: unknown } | null)?.name;
+        if (stalled()) return { ok: false, kind: 'timeout' };
+        if (opts.signal?.aborted || name === 'AbortError' || name === 'TimeoutError') return { ok: false, kind: 'net' };
+        if (await again(undefined)) continue;
+        return { ok: false, kind: 'net' };
+      }
+      if (res.ok) {
+        if (!res.body) return { ok: false, kind: 'server', status: res.status };
+        let got = false;
+        const r = await readSSE(res, b.delta, { stop, onBytes: poke, stalled, onText: piece => { got = true; opts.onText?.(piece); } });
+        // Thu hẹp bằng 'kind' in r: tsconfig gốc không bật strict nên không thu hẹp theo ok
+        if ('kind' in r && !got && transientStream(r)) {
+          if (await again(r.status)) continue;
+          if (opts.signal?.aborted) return { ok: false, kind: 'net' };
+        }
+        return r;
+      }
+      let body = '';
+      try { body = (await res.text()).slice(0, ERROR_BODY_MAX); } catch { /* bỏ qua */ }
+      const sent = new Set(Object.keys(b.body).concat(Object.keys((b.body.generationConfig as object) || {})));
+      const rejected = rejectedParams(res.status, body, sent);
+      if (rejected.length && paramFixes < OPTIONAL_PARAMS.length) { paramFixes++; rejected.forEach(p => omit.add(p)); continue; }
+      if (transientHttp(res.status, body)) {
+        if (await again(res.status, retryAfterMs(res.headers))) continue;
+        // Người dùng huỷ trong lúc chờ: báo như huỷ request, không phải lỗi máy chủ
         if (opts.signal?.aborted) return { ok: false, kind: 'net' };
       }
-      return r;
+      return { ok: false, kind: classify(res.status, body), status: res.status };
     }
-    let body = '';
-    try { body = (await res.text()).slice(0, ERROR_BODY_MAX); } catch { /* bỏ qua */ }
-    const sent = new Set(Object.keys(b.body).concat(Object.keys((b.body.generationConfig as object) || {})));
-    const rejected = rejectedParams(res.status, body, sent);
-    if (rejected.length && paramFixes < OPTIONAL_PARAMS.length) { paramFixes++; rejected.forEach(p => omit.add(p)); continue; }
-    if (transientHttp(res.status, body)) {
-      if (await again(res.status, retryAfterMs(res.headers))) continue;
-      // Người dùng huỷ trong lúc chờ: báo như huỷ request, không phải lỗi máy chủ
-      if (opts.signal?.aborted) return { ok: false, kind: 'net' };
-    }
-    return { ok: false, kind: classify(res.status, body), status: res.status };
-  }
+  } finally { clearTimeout(idle); clearTimeout(cap); }
 }
