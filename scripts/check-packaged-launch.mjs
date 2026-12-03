@@ -133,13 +133,19 @@ export async function checkLaunch(app, { seconds = DEFAULT_SECONDS, log = consol
   return problems;
 }
 
+/** Mọi kiểm tra của bản đóng gói: fuse (#78) rồi mở thử. `launch` thay được trong test. */
+export async function checkApp(app, { seconds = DEFAULT_SECONDS, launch = checkLaunch } = {}) {
+  const problems = existsSync(app) ? await checkFuses(app) : [];
+  problems.push(...await launch(app, { seconds }));
+  return problems;
+}
+
 if (import.meta.url === pathToFileURL(process.argv[1] || '').href) {
   const args = process.argv.slice(2);
   const i = args.indexOf('--seconds');
   const seconds = i >= 0 ? Number(args.splice(i, 2)[1]) || DEFAULT_SECONDS : DEFAULT_SECONDS;
   const app = path.resolve(args[0] || APP_PATH);
-  const problems = existsSync(app) ? await checkFuses(app) : [];
-  problems.push(...await checkLaunch(app, { seconds }));
+  const problems = await checkApp(app, { seconds });
   if (problems.length) {
     console.error(`\n✗ ${path.basename(app)} không mở được.`);
     for (const p of problems) console.error(`  - ${p}`);

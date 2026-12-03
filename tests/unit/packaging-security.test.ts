@@ -3,7 +3,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { FuseV1Options } from '@electron/fuses';
 import { describe, expect, it } from 'vitest';
-import { checkFuses, FUSE_OFF, FUSE_ON, fuseProblems, REQUIRED_FUSES } from '../../scripts/check-packaged-launch.mjs';
+import { checkApp, checkFuses, FUSE_OFF, FUSE_ON, fuseProblems, REQUIRED_FUSES } from '../../scripts/check-packaged-launch.mjs';
 
 /* Bản đóng gói: fuse của Electron (#78) và phiên bản Electron đi kèm app (#79). */
 const ROOT = path.resolve(import.meta.dirname, '../..');
@@ -53,6 +53,11 @@ describe('#78: Electron fuses', () => {
     expect(p).toContain('fuse RunAsNode đang bật, cần tắt');
     expect(p).toContain('fuse EnableNodeOptionsEnvironmentVariable đang bật, cần tắt');
     expect(p).toContain('fuse EnableNodeCliInspectArguments đang bật, cần tắt');
+  });
+
+  it.runIf(process.platform === 'darwin' && existsSync(ELECTRON_APP))('checkApp (lệnh CLI dùng) báo fuse trước khi mở thử', async () => {
+    const p = await checkApp(ELECTRON_APP, { launch: async () => [] });
+    expect(p).toContain('fuse RunAsNode đang bật, cần tắt');
   });
 
   it('dist:mac chạy check-packaged-launch (nơi kiểm fuse) sau electron-builder', () => {
