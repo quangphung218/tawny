@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { save } from '../../src/data/save';
 import { STORE_KEY } from '../../src/data/store';
 
-const MSG = 'Chưa lưu được thay đổi vì bộ nhớ ghi chú đã đầy. Xuất Markdown ở Cài đặt › Dữ liệu rồi xoá bớt ghi chú hoặc lời thoại cũ.';
+const MSG = 'Chưa lưu được thay đổi vì bộ nhớ ghi chú đã đầy. Sao lưu ở Cài đặt › Dữ liệu rồi xoá bớt ghi chú hoặc lời thoại cũ.';
 const quota = () => { throw new DOMException('The quota has been exceeded.', 'QuotaExceededError'); };
 const errorToasts = () => document.querySelectorAll('#toast-root .toast-error');
 

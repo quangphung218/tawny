@@ -50,7 +50,8 @@ describe('summaryMarkdown', () => {
 describe('noteMarkdown', () => {
   it('đủ tóm tắt, ghi chú tay, lời thoại; người nói dùng tên đã đổi', () => {
     const md = noteMarkdown(note());
-    expect(md).toContain('## Việc cần làm\n- [ ] Viết helper\n- [x] Gửi biên bản');
+    expect(md).toContain('## Việc cần làm\n- [ ] Viết helper (Văn Minh)\n- [x] Gửi biên bản (Chị Hà)');
+    expect(md).toContain('[00:06] **Quang Phùng:** Bắt đầu nhé');
     expect(md).toContain('## Ghi chú của tôi\nGhi tay');
     expect(md).toContain('**Quang Phùng:** Bắt đầu nhé');
     expect(md).toContain('**Chị Hà:** Ok anh');

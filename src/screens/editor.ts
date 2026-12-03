@@ -203,8 +203,21 @@ export async function fillAudio() {
   el.addEventListener('timeupdate', () => markPlaying(el));
 }
 export function transcriptTxt(n) { return n.transcript.map((l, i) => `[${fmtTimer(lineTime(l, i))}] ${whoName(n, l[0])}: ${l[1]}`).join('\n'); }
-function srtTime(s) { const h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60), sec = Math.floor(s % 60); return `${pad(h)}:${pad(m)}:${pad(sec)},000`; }
-export function transcriptSrt(n) { return n.transcript.map((l, i) => { const t = lineTime(l, i); const next = n.transcript[i + 1] ? lineTime(n.transcript[i + 1], i + 1) : t + 5; return `${i + 1}\n${srtTime(t)} --> ${srtTime(Math.max(t + 1, next))}\n${whoName(n, l[0])}: ${l[1]}\n`; }).join('\n'); }
+/** hh:mm:ss,mmm. Làm tròn ra mili giây trước rồi mới tách (2,3 giây là 2299,99… ms nếu tách phần lẻ). */
+export function srtTime(s: number) { const ms = Math.max(0, Math.round(s * 1000)); const h = Math.floor(ms / 3600000), m = Math.floor(ms % 3600000 / 60000), sec = Math.floor(ms % 60000 / 1000); return `${pad(h)}:${pad(m)}:${pad(sec)},${String(ms % 1000).padStart(3, '0')}`; }
+/** Dòng không có mốc kết thúc (lời thoại cũ, lời thoại mẫu) hiện tối đa chừng này giây, không kéo qua khoảng im lặng dài */
+const SRT_MAX_CUE = 7;
+/** Phụ đề (#86): mỗi đoạn từ mốc bắt đầu tới mốc kết thúc thật (l[3]); thiếu thì tới đoạn sau, tối đa SRT_MAX_CUE giây.
+    Không đoạn nào kéo qua đầu đoạn sau, và luôn dài hơn 0. */
+export function transcriptSrt(n) {
+  return n.transcript.map((l, i) => {
+    const t = lineTime(l, i); const nx = n.transcript[i + 1]; const next = nx ? lineTime(nx, i + 1) : Infinity;
+    let end = typeof l[3] === 'number' && l[3] > t ? l[3] : Math.min(next, t + SRT_MAX_CUE);
+    if (end > next) end = next;
+    if (end <= t) end = t + 0.5; // hai đoạn cùng mốc bắt đầu (dữ liệu cũ đã làm tròn giây): vẫn hiện nửa giây
+    return `${i + 1}\n${srtTime(t)} --> ${srtTime(end)}\n${whoName(n, l[0])}: ${l[1]}\n`;
+  }).join('\n');
+}
 
 /* ---------- Xuất file: menu sổ cạnh nút, mục chưa dùng được thì khoá kèm lý do ---------- */
 export function exportMenu(noteId, btn: HTMLElement) {
