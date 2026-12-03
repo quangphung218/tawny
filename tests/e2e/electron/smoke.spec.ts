@@ -21,7 +21,7 @@ test.afterAll(async () => { await run?.close(); });
 test('mở app qua app://cu-not và thấy Trang chủ', async () => {
   expect(await page.evaluate(() => window.location.href)).toMatch(/^app:\/\/cu-not\//);
   expect(await page.evaluate(() => window.isSecureContext)).toBe(true);
-  await expect(page.locator('#sidebar .nav-item[aria-current="page"]', { hasText: 'Trang chủ' })).toBeVisible();
+  await expect(page.locator('#sidebar .nav-item[aria-current="page"]', { hasText: 'Home' })).toBeVisible();
 });
 
 test('menu bản build không có Reload, ⌘R không tải lại và không bắt đầu ghi', async () => {

@@ -89,11 +89,11 @@ test.describe('một lần app: crash, crash khi đang ghi, crash lần 3 → Th
     await crash(app);
     await expect.poll(() => reloaded(app), { timeout: 5_000 }).toBe(1);
     expect(await mainVisible(app)).toBe(true);
-    await expect.poll(() => text(app, '#modal-root #modal-title'), { timeout: 5_000 }).toBe('Khôi phục bản ghi dang dở?');
+    await expect.poll(() => text(app, '#modal-root #modal-title'), { timeout: 5_000 }).toBe('Recover the unfinished recording?');
     await expect.poll(() => text(app, '#toast-root')).toContain('phần đã ghi được giữ lại để khôi phục');
     // Khôi phục: ghi chú có file ghi âm từ các mẩu đã lưu
     await click(app, '[data-action="recover-save"]');
-    await expect.poll(() => text(app, '#toast-root')).toContain('Đã khôi phục bản ghi.');
+    await expect.poll(() => text(app, '#toast-root')).toContain('Recording recovered.');
     const audio = (await store(app)).notes.find((n: any) => n.audio?.recovered)?.audio;
     expect(audio.duration).toBeGreaterThanOrEqual(5);
     expect(audio.size).toBeGreaterThan(0);

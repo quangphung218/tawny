@@ -13,7 +13,7 @@ test('GA-17 đếm ngược hết giờ: bắt đầu ghi, đồng hồ chạy, 
 
   const cd = page.locator('.countdown');
   await expect(cd).toBeVisible();
-  await expect(cd).toHaveAttribute('aria-label', 'Sắp bắt đầu ghi');
+  await expect(cd).toHaveAttribute('aria-label', 'Recording starts soon');
   await expect(cd.locator('button')).toBeFocused();
   await expect(cd.locator('.cd-num')).toHaveText('3');
   await expect(cd.locator('.cd-num')).toHaveText('1', { timeout: 5_000 });
@@ -27,7 +27,7 @@ test('GA-17 đếm ngược hết giờ: bắt đầu ghi, đồng hồ chạy, 
   expect(m.distinct).toBeGreaterThan(2);
 });
 
-test('GA-20 rút micro khi đang ghi: dừng ghi, hộp "Micro vừa bị ngắt" kèm thời lượng, file được lưu', async ({ page }) => {
+test('GA-20 rút micro khi đang ghi: dừng ghi, hộp "Microphone disconnected" kèm thời lượng, file được lưu', async ({ page }) => {
   const usb = { id: 'usb-1', label: 'Tai nghe USB' };
   await openApp(page, { mics: [usb], settings: { ...BASE_SETTINGS, recording: { micId: usb.id } } });
   await page.locator('[data-action="new-rec"]').first().click();
@@ -41,7 +41,7 @@ test('GA-20 rút micro khi đang ghi: dừng ghi, hộp "Micro vừa bị ngắt
   await page.evaluate(m => (window as any).__unplug(m), usb.id);
 
   const modal = page.locator('#modal-root .modal');
-  await expect(modal.locator('#modal-title')).toHaveText('Micro vừa bị ngắt');
+  await expect(modal.locator('#modal-title')).toHaveText('Microphone disconnected');
   await expect(modal).toContainText('đã dừng và lưu phần đã ghi');
   await expect(modal).toContainText(new RegExp(`\\((${shown}|00:0\\d)\\)`));
   await expect(page.locator('[data-action="rec-stop"]')).toHaveCount(0);
@@ -51,7 +51,7 @@ test('GA-20 rút micro khi đang ghi: dừng ghi, hộp "Micro vừa bị ngắt
   expect(n.audio.duration).toBeGreaterThanOrEqual(3);
   expect(n.audio.size).toBeGreaterThan(1000);
   // Không mở hộp Xem lại, không chạy xử lý sau ghi
-  await modal.getByRole('button', { name: 'Đã hiểu' }).click();
+  await modal.getByRole('button', { name: 'Got it' }).click();
   await expect(page.locator('#modal-root')).toBeEmpty();
 });
 
@@ -72,13 +72,13 @@ test('GA-23 trình duyệt bị tắt đột ngột: mở lại app hỏi khôi 
   const again = await context.newPage();
   await again.goto('/#/home');
   const modal = again.locator('#modal-root .modal');
-  await expect(modal.locator('#modal-title')).toHaveText('Khôi phục bản ghi dang dở?');
+  await expect(modal.locator('#modal-title')).toHaveText('Recover the unfinished recording?');
   await expect(modal).toContainText(`đang ghi “${title}”`);
   await expect(modal).toContainText(`00:${String(recorded).padStart(2, '0')}`);
   await modal.locator('[data-action="recover-save"]').click();
 
   await expect(again).toHaveURL(new RegExp(`#/note/${id}$`));
-  await expect(again.locator('#toast-root .toast', { hasText: 'Đã khôi phục bản ghi.' })).toBeVisible();
+  await expect(again.locator('#toast-root .toast', { hasText: 'Recording recovered.' })).toBeVisible();
   const n = await noteOf(again, id);
   expect(n.audio.recovered).toBe(true);
   expect(n.audio.duration).toBe(recorded);

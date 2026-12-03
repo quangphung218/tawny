@@ -5,7 +5,7 @@ import { expect, test, type Page } from '@playwright/test';
 import { FAKE_MEDIA_ARGS, noteOf } from '../recording/helpers';
 import { launchApp, STORE_KEY, todayAt, type Launched } from './launch';
 
-/* Lịch trên máy Mac (src/calendar/sync.ts → electron/calendar.ts → cunot-helper events). Helper giả (fake-helper.mjs) trả 2 lịch:
+/* Mac calendar (src/calendar/sync.ts → electron/calendar.ts → cunot-helper events). Helper giả (fake-helper.mjs) trả 2 lịch:
    hôm nay "Họp nhóm sáng" 09:30–10:00 và một sự kiện cả ngày, ngày mai "Review thiết kế" 14:00. Giờ đóng băng 09:15 (nhắc trước 15 phút).
    Bỏ ghi chú mẫu và lịch mô phỏng để chỉ còn cuộc họp từ lịch giả. */
 
@@ -19,7 +19,7 @@ let run: Launched | null = null;
 async function open(mode = '') {
   run = await launchApp({ now: todayAt(9, 15), args: FAKE_MEDIA_ARGS, env: { CU_NOT_HELPER: FAKE_HELPER, FAKE_HELPER_MODE: mode, FAKE_HELPER_PIDS: path.join(tmp, 'pids') } });
   const { app, page } = run;
-  // Micro giả của Chromium cho hộp Kiểm tra trước khi ghi, không cần hộp xin quyền của macOS
+  // Micro giả của Chromium cho hộp Check before recording, không cần hộp xin quyền của macOS
   await app.evaluate(({ session }) => {
     session.defaultSession.setPermissionRequestHandler((_wc, permission, cb) => cb(permission === 'media'));
     session.defaultSession.setPermissionCheckHandler((_wc, permission) => permission === 'media');
@@ -36,11 +36,11 @@ async function open(mode = '') {
   return run;
 }
 
-/** Cài đặt › Lịch: bật công tắc Lịch trên máy Mac */
+/** Cài đặt › Lịch: bật công tắc Mac calendar */
 async function turnOnMacCalendar(page: Page) {
   await page.evaluate(() => { location.hash = '#/settings'; });
   const row = page.locator('#cal-macos');
-  await expect(row).toContainText('Lịch trên máy Mac');
+  await expect(row).toContainText('Mac calendar');
   await expect(row.locator('input[data-key="calendars.macos"]')).not.toBeChecked();
   await row.locator('label.switch').click();
   await expect(row.locator('input[data-key="calendars.macos"]')).toBeChecked();
@@ -52,7 +52,7 @@ const calNotes = (page: Page) => page.evaluate(k => JSON.parse(localStorage.getI
 test.afterEach(async () => { await run?.close().catch(() => {}); run = null; });
 test.afterAll(() => { rmSync(tmp, { recursive: true, force: true }); });
 
-test('bật Lịch trên máy Mac: Đã kết nối · 2 lịch, Trang chủ có cuộc họp, thẻ Sắp họp trước 15 phút, Ghi âm mở đúng ghi chú', async () => {
+test('bật Mac calendar: Đã kết nối · 2 lịch, Trang chủ có cuộc họp, thẻ Sắp họp trước 15 phút, Ghi âm mở đúng ghi chú', async () => {
   test.setTimeout(90_000);
   const { page } = await open();
   const row = await turnOnMacCalendar(page);
@@ -79,18 +79,18 @@ test('bật Lịch trên máy Mac: Đã kết nối · 2 lịch, Trang chủ có
   await expect(page.locator('#detect-root')).toBeEmpty();
   await expect(page).toHaveURL(new RegExp(`#/note/${standup.id}$`));
   await expect(page.locator('#note-title-input')).toHaveValue(STANDUP);
-  await expect(page.locator('.modal #modal-title')).toHaveText('Kiểm tra trước khi ghi');
+  await expect(page.locator('.modal #modal-title')).toHaveText('Check before recording');
 });
 
-test('macOS chặn quyền lịch: hàng Lịch trên máy Mac báo bị chặn kèm cách mở lại quyền, không có ghi chú hay thẻ', async () => {
+test('macOS chặn quyền lịch: hàng Mac calendar báo bị chặn kèm cách mở lại quyền, không có ghi chú hay thẻ', async () => {
   test.setTimeout(90_000);
   const { page } = await open('cal-denied');
   const row = await turnOnMacCalendar(page);
-  await expect(row).toContainText('macOS đang chặn quyền đọc lịch');
+  await expect(row).toContainText('macOS is blocking calendar access');
   const help = page.locator('#s-calendar .perm-help');
-  await expect(help).toContainText('Cách mở lại quyền.');
-  await expect(help).toContainText('Cài đặt hệ thống › Quyền riêng tư và bảo mật › Lịch');
-  await expect(row).not.toContainText('Đã kết nối');
+  await expect(help).toContainText('How to turn access back on.');
+  await expect(help).toContainText('Cài đặt hệ thống › Privacy và bảo mật › Lịch');
+  await expect(row).not.toContainText('Connected');
 
   await page.evaluate(() => { location.hash = '#/home'; });
   await expect(page.locator('#view h1').first()).toBeVisible();

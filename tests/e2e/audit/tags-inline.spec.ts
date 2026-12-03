@@ -9,7 +9,7 @@ const chip = (page: Page) => page.locator(`.meta-row [data-action="add-tag"][dat
 const input = (page: Page) => page.locator('.meta-row [data-tag-edit]');
 const error = (page: Page) => page.locator('.meta-row [data-tag-error]');
 const tagsOf = (page: Page) => page.locator('.meta-row .tag').allTextContents();
-const suggest = (page: Page) => page.getByRole('menu', { name: 'Gợi ý nhãn' });
+const suggest = (page: Page) => page.getByRole('menu', { name: 'Tag suggestions' });
 
 test('Thêm nhãn tại chỗ: không mở hộp thoại, gợi ý bằng menu sổ, Enter thêm và ô vẫn mở, lỗi dưới ô, Esc về chip', async ({ page }) => {
   const errs = watchConsole(page);
@@ -47,7 +47,7 @@ test('Thêm nhãn tại chỗ: không mở hộp thoại, gợi ý bằng menu s
   await page.keyboard.press('Enter');
   await expect(input(page)).toHaveAttribute('aria-invalid', 'true');
   await expect(error(page)).toHaveAttribute('role', 'alert');
-  await expect(error(page)).toHaveText('Nhập tên nhãn.');
+  await expect(error(page)).toHaveText('Enter a tag name.');
   await input(page).pressSequentially('standup');
   await expect(input(page)).not.toHaveAttribute('aria-invalid', 'true');
   await expect(error(page)).toHaveText('');

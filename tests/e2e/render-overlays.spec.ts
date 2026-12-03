@@ -38,7 +38,7 @@ test('onboarding: vẽ lại giữ ô tên đang gõ, focus, mascot; sang bướ
   await expect(name).toBeFocused();
   // Gõ tiếp vào đúng chỗ con trỏ
   await page.keyboard.type(' Anh');
-  await expect(name).toHaveValue('Tuấn Anh');
+  await expect(name).toHaveValue('Alex Morgan');
 
   await page.locator('[data-form="ob-name"] button[type="submit"]').click();
   await expect(page.locator('#ob-agree-field')).toBeVisible();
@@ -55,7 +55,7 @@ test('onboarding: vẽ lại giữ ô tên đang gõ, focus, mascot; sang bướ
   await expect(page.locator('[data-action="ob-finish"]')).not.toHaveAttribute('aria-disabled', 'true');
 });
 
-test('hộp thoại: "Đang chạy 2 model" chuyển sang "So sánh" tại chỗ; đổi bản ở #cmp-body giữ ô chọn, focus và chỗ cuộn', async ({ page }) => {
+test('hộp thoại: "Running 2 models" chuyển sang "Compare" tại chỗ; đổi bản ở #cmp-body giữ ô chọn, focus và chỗ cuộn', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 600 });
   await fakeServers(page, { delay: 900 });
   await openApp(page);
@@ -63,16 +63,16 @@ test('hộp thoại: "Đang chạy 2 model" chuyển sang "So sánh" tại chỗ
   await openNote(page, DONE_ID);
   await enhancedTab(page).click();
   await page.locator('[data-action="ver-redo"]').click();
-  await expect(modal(page).locator('#modal-title')).toHaveText('Thử model khác');
+  await expect(modal(page).locator('#modal-title')).toHaveText('Try another model');
   for (const m of ['qwen2.5:7b', 'llama3.1:8b']) await modal(page).locator(`[data-action="redo-pick"][data-model="${m}"]`).click();
   await modal(page).locator('#redo-go').click();
 
-  await expect(modal(page).locator('#modal-title')).toHaveText('Đang chạy 2 model');
+  await expect(modal(page).locator('#modal-title')).toHaveText('Running 2 models');
   const shell = { scrim: '#modal-root .scrim', box: '#modal-root .modal', head: '#modal-root .modal-head' };
   await page.waitForFunction(() => document.querySelector('#modal-root .modal')!.getAnimations().every(a => a.playState === 'finished'));
   await mark(page, shell);
 
-  await expect(modal(page).locator('#modal-title')).toHaveText('So sánh hai bản tóm tắt', { timeout: 10_000 });
+  await expect(modal(page).locator('#modal-title')).toHaveText('Compare two summaries', { timeout: 10_000 });
   expect(await same(page, shell)).toEqual(allTrue(shell));
   // Không chạy lại hiệu ứng mở (scrim mờ dần, hộp phóng lên)
   expect((await anims(page)).filter(a => /fade-in|pop-in/.test(a))).toEqual([]);

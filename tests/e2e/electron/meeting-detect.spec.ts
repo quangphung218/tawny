@@ -44,7 +44,7 @@ async function open() {
   }, STORE_KEY);
   await page.reload();
   await expect(page.locator('#view h1').first()).toBeVisible();
-  // Cài đặt › Tự phát hiện: App họp dùng micro đang theo dõi bằng helper
+  // Cài đặt › Tự phát hiện: Meeting apps using the mic đang theo dõi bằng helper
   expect((await settingsOf(page)).detect.apps).toBe(true);
   return run;
 }
@@ -63,8 +63,8 @@ test('Zoom bật micro: thẻ Zoom đang dùng micro không có nhãn Mô phỏn
 
   const c = card(page);
   await expect(c.locator('#detect-title')).toHaveText('Zoom đang dùng micro');
-  await expect(c).toContainText('Có vẻ bạn đang vào họp');
-  await expect(c).not.toContainText('Mô phỏng');
+  await expect(c).toContainText('Looks like you’re joining a meeting');
+  await expect(c).not.toContainText('Simulated');
   await expect(c.locator('.badge-later')).toHaveCount(0);
   await expect(c.locator('.detect-actions button')).toHaveText(['Bỏ qua', 'Không hỏi với Zoom', 'Ghi âm']);
 
@@ -73,7 +73,7 @@ test('Zoom bật micro: thẻ Zoom đang dùng micro không có nhãn Mô phỏn
   await expect(page).toHaveURL(/#\/note\/n-/);
   await expect(page.locator('#note-title-input')).toHaveValue('Họp Zoom 09:15');
   expect((await noteOf(page, await currentNoteId(page))).title).toBe('Họp Zoom 09:15');
-  await expect(page.locator('.modal #modal-title')).toHaveText('Kiểm tra trước khi ghi');
+  await expect(page.locator('.modal #modal-title')).toHaveText('Check before recording');
 });
 
 test('Không hỏi với Zoom: lần sau Zoom bật micro không hiện thẻ', async () => {
@@ -108,7 +108,7 @@ test('đang ghi: Zoom bật micro không hiện thẻ; dừng ghi rồi Zoom b�
 
   // Helper vẫn theo dõi: sau khi dừng ghi, phiên Zoom mới hiện thẻ
   await page.locator('[data-action="rec-stop"]').first().click();
-  await expect(page.locator('.modal #modal-title')).toHaveText('Xem lại bản ghi', { timeout: 15_000 });
+  await expect(page.locator('.modal #modal-title')).toHaveText('Review recording', { timeout: 15_000 });
   await page.keyboard.press('Escape');
   await zoomRestarts();
   await expect(card(page).locator('#detect-title')).toHaveText('Zoom đang dùng micro');

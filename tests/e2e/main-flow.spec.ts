@@ -63,7 +63,7 @@ test('Luồng chính: ghi micro + âm thanh máy → lời thoại whisper → t
   await passPrecheck(page);
   await waitRecording(page);
   const id = await currentNoteId(page);
-  await expect(page.locator('#toast-root .toast', { hasText: 'Đã bắt đầu ghi micro và âm thanh tab.' })).toBeVisible();
+  await expect(page.locator('#toast-root .toast', { hasText: 'Recording started: mic and tab audio.' })).toBeVisible();
   expect(await page.evaluate(() => (window as any).__gdm)).toBe(1);
   await recordFor(page, 3);
 
@@ -71,11 +71,11 @@ test('Luồng chính: ghi micro + âm thanh máy → lời thoại whisper → t
   await watchProcBar(page);
   await page.locator('[data-action="rec-stop"]').first().click();
   const bar = page.locator('#recbar-root .recbar.is-proc');
-  await expect(bar).toContainText('Đang tạo lời thoại');
-  await expect(bar).toContainText('Đang tóm tắt', { timeout: 15_000 });
+  await expect(bar).toContainText('Creating transcript');
+  await expect(bar).toContainText('Summarizing', { timeout: 15_000 });
   await expect(enhancedTab(page)).toHaveAttribute('aria-selected', 'true', { timeout: 15_000 });
   await expect(bar).toHaveCount(0);
-  expect(await page.evaluate(() => (window as any).__stages)).toEqual(['Đang tạo lời thoại', 'Đang tóm tắt']);
+  expect(await page.evaluate(() => (window as any).__stages)).toEqual(['Creating transcript', 'Summarizing']);
   expect(whisper).toEqual(['/inference']);
   expect(ollama).toEqual(['/api/chat']);
   await expectNoteContent(page);

@@ -72,7 +72,7 @@ test.describe('ảnh trước', () => {
 
   test('P5 before (1): Tóm tắt chọn Google, dán key giả, Thử kết nối', async ({ page }) => {
     await open(page);
-    // Chỉ trên máy đang bật: chọn Google mở hộp xác nhận, "Tắt và chọn" tắt Chỉ trên máy
+    // Chỉ trên máy đang bật: chọn Google mở hộp xác nhận, "Turn off and choose" tắt Chỉ trên máy
     await card(page, 'llm', 'gemini').click();
     await modal(page).locator('[data-action="confirm-ok"]').click();
     await expect(page.locator('#modal-root')).toBeEmpty();
@@ -84,7 +84,7 @@ test.describe('ảnh trước', () => {
     const badge = slot(page, 'llm').locator('.ai-slot-head .badge');
     const toast = page.locator('#toast-root .toast').last();
     await expect(toast).toBeVisible();
-    await expect(badge).toHaveText('Mô phỏng');
+    await expect(badge).toHaveText('Simulated');
     await expect(toastWith(page, 'Google: đã lưu key, kết nối là mô phỏng.')).toBeVisible();
     await expect(slot(page, 'llm').locator('.ai-sim-note')).toContainText('Bản này chưa gọi thật Google');
     await shoot(page, slot(page, 'llm'), [badge, toast], '1-google-mo-phong.png', [toast]);
@@ -137,7 +137,7 @@ test.describe('ảnh sau · Google (desktop)', () => {
     }, { good: FAKE_KEY, models: GEMINI_MODELS });
     await page.evaluate(() => { location.hash = '#/ai'; });
     await expect(page.locator('#ai-title')).toBeVisible();
-    // Chỉ trên máy đang bật: chọn Google mở hộp xác nhận, "Tắt và chọn" tắt Chỉ trên máy
+    // Chỉ trên máy đang bật: chọn Google mở hộp xác nhận, "Turn off and choose" tắt Chỉ trên máy
     await card(page, 'llm', 'gemini').click();
     await modal(page).locator('[data-action="confirm-ok"]').click();
     await expect(page.locator('#modal-root')).toBeEmpty();
@@ -148,11 +148,11 @@ test.describe('ảnh sau · Google (desktop)', () => {
 
   test('P5 after (2): Google chưa kết nối, ô model khoá kèm lý do', async () => {
     const s = slot(page, 'llm');
-    await expect(s.locator('.ai-slot-head .badge')).toHaveText('Chưa kết nối');
+    await expect(s.locator('.ai-slot-head .badge')).toHaveText('Not connected');
     await expect(s.locator('#ai-llm-key')).toHaveValue('');
     const model = s.locator('[data-field="model"]');
     await expect(s.locator('#ai-llm-model')).toBeDisabled();
-    await expect(s.locator('#ai-llm-model-hint')).toHaveText('Bấm Kết nối để lấy danh sách model');
+    await expect(s.locator('#ai-llm-model-hint')).toHaveText('Click Connect to load the model list');
     await expect(s.locator('[data-action="ai-test"]')).toBeEnabled();
     await shoot(page, s, [model], '2-google-chua-ket-noi.png');
   });
@@ -162,10 +162,10 @@ test.describe('ảnh sau · Google (desktop)', () => {
     await s.locator('#ai-llm-key').fill(BAD_KEY);
     await s.locator('[data-action="ai-test"]').click();
     const badge = s.locator('.ai-slot-head .badge');
-    await expect(badge).toHaveText('Lỗi');
+    await expect(badge).toHaveText('Error');
     const err = s.locator('.ai-err[role="alert"]');
-    await expect(err).toHaveText('Key không hợp lệ hoặc đã bị thu hồi.');
-    const toast = toastWith(page, 'Key không hợp lệ hoặc đã bị thu hồi.');
+    await expect(err).toHaveText('The key is invalid or has been revoked.');
+    const toast = toastWith(page, 'The key is invalid or has been revoked.');
     await expect(toast).toBeVisible();
     // Kết nối thất bại thì không lưu key, ô model vẫn khoá
     await expect(s.locator('#ai-llm-key')).toHaveAttribute('placeholder', 'Dán API key của Google');
@@ -180,7 +180,7 @@ test.describe('ảnh sau · Google (desktop)', () => {
     await s.locator('[data-action="ai-test"]').click();
     const badge = s.locator('.ai-slot-head .badge');
     await expect(badge).toHaveText(`Đã kết nối · ${GEMINI_MODELS.length} model`);
-    const toast = toastWith(page, `Đã kết nối Google, tìm thấy ${GEMINI_MODELS.length} model. Chọn một model để dùng.`);
+    const toast = toastWith(page, `Đã kết nối Google, tìm thấy ${GEMINI_MODELS.length} model. Choose a model to use.`);
     await expect(toast).toBeVisible();
     // Key chỉ nằm trong Keychain: ô key trống, chỉ hiện 4 ký tự cuối
     await expect(s.locator('#ai-llm-key')).toHaveValue('');
@@ -188,7 +188,7 @@ test.describe('ảnh sau · Google (desktop)', () => {
     const sel = s.locator('#ai-llm-model');
     await expect(sel).toBeEnabled();
     await expect(sel).toHaveValue('');
-    await expect(sel.locator('option')).toHaveText(['Chọn model…', ...GEMINI_MODELS]);
+    await expect(sel.locator('option')).toHaveText(['Choose a model…', ...GEMINI_MODELS]);
     expect(await page.evaluate(() => JSON.stringify(localStorage))).not.toContain(FAKE_KEY);
     await shoot(page, s, [badge, s.locator('[data-field="model"]')], '1-google-da-ket-noi.png', [toast]);
   });
@@ -204,10 +204,10 @@ test.describe('ảnh sau · bản web', () => {
     await open(page);
     await expect(card(page, 'llm', 'ollama')).toHaveAttribute('aria-checked', 'true');
     const s = slot(page, 'llm');
-    await expect(s.locator('.ai-slot-head .badge')).toHaveText('Chưa kết nối');
+    await expect(s.locator('.ai-slot-head .badge')).toHaveText('Not connected');
     await expect(s.locator('#ai-llm-model')).toBeDisabled();
     await expect(s.locator('#ai-llm-model')).toHaveValue('');
-    await expect(s.locator('#ai-llm-model-hint')).toHaveText('Bấm Kết nối để lấy danh sách model');
+    await expect(s.locator('#ai-llm-model-hint')).toHaveText('Click Connect to load the model list');
     await shoot(page, s, [s.locator('[data-field="model"]')], '3-ollama-chua-ket-noi.png');
   });
 

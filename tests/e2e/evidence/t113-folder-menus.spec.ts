@@ -100,7 +100,7 @@ for (const theme of ['light', 'dark'] as const) {
       await expect(t).toBeVisible();
       await mark(page, [await around(section(page), GREEN, 'Xoá ngay, không hỏi lại', 6), await around(t, GREEN, 'Thông báo nêu số ghi chú, có Hoàn tác', 6)]);
       await shoot(page, `3-xoa-hoan-tac${suffix}.png`);
-      await t.getByRole('button', { name: 'Hoàn tác' }).click();
+      await t.getByRole('button', { name: 'Undo' }).click();
       await expect(row.locator('[data-action="go-folder"] .small')).toHaveText('1');
     } else {
       await modal(page).locator('[data-action="folder-delete"]').click();
@@ -130,10 +130,10 @@ for (const theme of ['light', 'dark'] as const) {
       await expect(menu(page)).toHaveCount(0);
       await expect(noteMore).toBeFocused();
     } else {
-      await expect(modal(page).locator('#modal-title')).toHaveText('Tuỳ chọn ghi chú');
+      await expect(modal(page).locator('#modal-title')).toHaveText('Note options');
       await modal(page).locator('[data-action="move-note"]').click();
-      await expect(modal(page).locator('#modal-title')).toHaveText('Chuyển vào thư mục');
-      await mark(page, [await around(noteMore, RED, 'Nút …', 3), await around(modal(page), RED, 'Hai hộp liên tiếp: Tuỳ chọn ghi chú rồi Chuyển vào thư mục', 6)]);
+      await expect(modal(page).locator('#modal-title')).toHaveText('Move to folder');
+      await mark(page, [await around(noteMore, RED, 'Nút …', 3), await around(modal(page), RED, 'Hai hộp liên tiếp: Note options rồi Move to folder', 6)]);
       await shoot(page, `4-chuyen-thu-muc${suffix}.png`);
       await page.keyboard.press('Escape');
     }

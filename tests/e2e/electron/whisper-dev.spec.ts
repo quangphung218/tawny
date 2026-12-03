@@ -62,7 +62,7 @@ test('whisper:dev → electron:dev: file tiếng Việt tải lên thành lời 
   }
 });
 
-test('file gần như im lặng (nhiễu rất nhỏ, 60 giây): whisper.cpp thật không bịa ra đoạn lời thoại nào', async () => {
+test('file gần như im lặng (nhiễu rất nhỏ, 60 giây): whisper.cpp thật không bịa ra transcript segments nào', async () => {
   test.skip(!state?.vad, 'Kết quả whisper:dev chưa có model VAD, chạy lại npm run whisper:dev');
   test.setTimeout(240_000);
   const tmp = mkdtempSync(path.join(tmpdir(), 'cu-not-whisper-dev-'));
@@ -75,7 +75,7 @@ test('file gần như im lặng (nhiễu rất nhỏ, 60 giây): whisper.cpp th�
     const chooser = page.waitForEvent('filechooser');
     await page.locator('[data-action="import-audio"]').first().click();
     await (await chooser).setFiles(wav);
-    await expect(page.getByText('whisper.cpp không nghe thấy lời nói nào trong file này.')).toBeVisible({ timeout: 180_000 });
+    await expect(page.getByText('whisper.cpp didn’t hear any speech in this file.')).toBeVisible({ timeout: 180_000 });
     const note = await importedNote(page, 'im-lang.wav');
     expect(note.tsource).not.toBe('whisper-local');
     expect(note.transcript).toEqual([]);

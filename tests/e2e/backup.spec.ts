@@ -41,7 +41,7 @@ test('Sao lưu tải file; sửa dữ liệu; Khôi phục từ file đó qua h�
   // Khôi phục: hộp xác nhận nói số ghi chú trong file và file ghi âm không nằm trong bản sao lưu
   const [fc] = await Promise.all([page.waitForEvent('filechooser'), data.locator('[data-action="restore"]').click()]);
   await fc.setFiles(file);
-  await expect(page.locator('#modal-title')).toHaveText('Khôi phục bản sao lưu?');
+  await expect(page.locator('#modal-title')).toHaveText('Restore backup?');
   await expect(page.locator('#modal-root')).toContainText(`Bản sao lưu có ${before.notes.length} ghi chú`);
   await expect(page.locator('#modal-root')).toContainText('File ghi âm không nằm trong bản sao lưu');
   await page.locator('#modal-root [data-action="confirm-ok"]').click();

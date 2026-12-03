@@ -51,7 +51,7 @@ test('G rồi H/N/T/R/A chuyển màn, N tạo ghi chú, ? mở bảng phím t�
 
   await focusView(page);
   await page.keyboard.press('Shift+?');
-  await expect(page.locator('#modal-root #modal-title')).toHaveText('Phím tắt');
+  await expect(page.locator('#modal-root #modal-title')).toHaveText('Keyboard shortcuts');
   // Hộp thoại đang mở: phím tắt của app tạm nghỉ
   await page.keyboard.press('g');
   await page.keyboard.press('n');
@@ -98,7 +98,7 @@ test('trình soạn: C mở hỏi đáp, Esc đóng, Mod+J nhảy khung, Mod+Z h
 
   await focusView(page);
   await page.keyboard.press('ControlOrMeta+Enter');
-  await expect(page.locator('#modal-root #modal-title')).toHaveText('Đang tóm tắt cuộc họp');
+  await expect(page.locator('#modal-root #modal-title')).toHaveText('Summarizing the meeting');
   await expect.poll(() => ollama).toContain('/api/chat');
   expect(external).toEqual([]);
   expect(errors).toEqual([]);
@@ -127,10 +127,10 @@ test('R bắt đầu ghi, M đánh dấu, R dừng ghi', async ({ page }) => {
 
   await focusView(page);
   await page.keyboard.press('r');
-  await expect(page.locator('.modal #modal-title')).toHaveText('Kiểm tra trước khi ghi');
+  await expect(page.locator('.modal #modal-title')).toHaveText('Check before recording');
   await page.locator('#pc-consent').evaluate((el: HTMLInputElement) => { if (!el.checked) el.click(); });
   await page.locator('[data-action="pc-start"]').click();
-  // Đếm ngược 3 giây xong mới bắt đầu ghi
+  // 3-second countdown xong mới bắt đầu ghi
   await expect(page.locator('[data-action="rec-stop"]').first()).toBeVisible({ timeout: 10_000 });
   await expect(page.locator('.countdown')).toHaveCount(0);
 
@@ -141,6 +141,6 @@ test('R bắt đầu ghi, M đánh dấu, R dừng ghi', async ({ page }) => {
 
   await focusView(page);
   await page.keyboard.press('r');
-  await expect(page.locator('.modal #modal-title')).toHaveText('Xem lại bản ghi', { timeout: 10_000 });
+  await expect(page.locator('.modal #modal-title')).toHaveText('Review recording', { timeout: 10_000 });
   expect(errors).toEqual([]);
 });

@@ -2,7 +2,7 @@ import { expect, type Page } from '@playwright/test';
 import { CHAT_ANSWER, LMSTUDIO, LMSTUDIO_MODELS, OLLAMA, OLLAMA_MODELS, summaryOf, toastWith } from './helpers';
 
 /* Dùng chung cho T101 (tests/e2e/ai/save-layout.spec.ts và ảnh trước/sau ở tests/e2e/evidence/t101-save-layout.spec.ts):
-   kết nối một nhà cung cấp ở khối Tóm tắt và hỏi đáp của màn Model AI, chọn model rồi Lưu, và đo khung app desktop.
+   kết nối một nhà cung cấp ở khối Summary and Q&A của màn Model AI, chọn model rồi Lưu, và đo khung app desktop.
    Nhà cung cấp đám mây: cầu nối desktop giả (window.cuNot), ai.connect gọi đúng API liệt kê model mà electron/cloud-models.ts gọi,
    page.route trả danh sách giả; ai.chat (tóm tắt, hỏi đáp qua tiến trình chính, electron/cloud-chat.ts) trả chữ giả từng mẩu hoặc
    loại lỗi, ghi lại request vào window.__aiChat. Ollama, LM Studio: page.route giả server trên máy. Không gọi mạng thật, không dùng key thật. */
@@ -84,7 +84,7 @@ export async function fakeModelEndpoints(page: Page, p: Provider) {
 
 export const llmSlot = (page: Page) => page.locator('section.ai-slot[aria-labelledby="ai-llm-title"]');
 
-/** Màn Model AI › Tóm tắt và hỏi đáp: chọn `p`, Kết nối, bấm nhãn "Model", chọn p.model rồi Lưu; chờ thông báo Đang dùng.
+/** Màn Model AI › Summary and Q&A: chọn `p`, Kết nối, bấm nhãn "Model", chọn p.model rồi Lưu; chờ thông báo Đang dùng.
     Bấm nhãn là cách người dùng hay làm, trình duyệt focus vào select ẩn phía sau combobox (core/select.ts). */
 export async function connectPickSave(page: Page, p: Provider) {
   await page.goto('/#/ai');

@@ -19,12 +19,12 @@ test('GA-26 tự xử lý, có whisper.cpp: không hiện hộp nào, thanh dư�
   await page.locator('[data-action="rec-stop"]').first().click();
 
   const bar = page.locator('#recbar-root .recbar.is-proc');
-  await expect(bar).toContainText('Đang tạo lời thoại');
-  await expect(bar).toContainText('Đang tóm tắt', { timeout: 15_000 });
+  await expect(bar).toContainText('Creating transcript');
+  await expect(bar).toContainText('Summarizing', { timeout: 15_000 });
   await expect(enhancedTab(page)).toHaveAttribute('aria-selected', 'true', { timeout: 15_000 });
   await expect(bar).toHaveCount(0);
 
-  expect(await page.evaluate(() => (window as any).__stages)).toEqual(['Đang tạo lời thoại', 'Đang tóm tắt']);
+  expect(await page.evaluate(() => (window as any).__stages)).toEqual(['Creating transcript', 'Summarizing']);
   expect(await page.evaluate(() => (window as any).__modals)).toEqual([]);
   expect(whisper).toEqual(['/inference']);
   expect(ollama).toEqual(['/api/chat']);
@@ -44,9 +44,9 @@ test('GA-27 tự xử lý, không có whisper.cpp: lời thoại mẫu, đi th�
   await watchProcBar(page);
   await page.locator('[data-action="rec-stop"]').first().click();
 
-  await expect(page.locator('#recbar-root .recbar.is-proc')).toContainText('Đang tóm tắt');
+  await expect(page.locator('#recbar-root .recbar.is-proc')).toContainText('Summarizing');
   await expect(enhancedTab(page)).toHaveAttribute('aria-selected', 'true', { timeout: 15_000 });
-  expect(await page.evaluate(() => (window as any).__stages)).toEqual(['Đang tóm tắt']);
+  expect(await page.evaluate(() => (window as any).__stages)).toEqual(['Summarizing']);
   expect(await page.evaluate(() => (window as any).__modals)).toEqual([]);
   expect(whisper).toEqual([]);
   expect(ollama).toEqual(['/api/chat']);
@@ -61,14 +61,14 @@ test('GA-32 tắt tự xử lý → Lưu: tên người nói mới hiện trong 
   await page.locator('[data-action="rec-stop"]').first().click();
 
   const modal = page.locator('#modal-root .modal');
-  await expect(modal.locator('#modal-title')).toHaveText('Xem lại bản ghi');
+  await expect(modal.locator('#modal-title')).toHaveText('Review recording');
   await modal.locator('#spk-me').fill('Chị Hoa');
-  await modal.locator('.src-card', { hasText: 'Giữ file' }).click();
+  await modal.locator('.src-card', { hasText: 'Keep file' }).click();
   await expect(modal.locator('input[name="rv-keep"][value="keep"]')).toBeChecked();
   await modal.locator('[data-action="review-save"][data-then="none"]').click();
 
   await expect(page.locator('#modal-root')).toBeEmpty();
-  await expect(page.locator('#toast-root .toast', { hasText: 'Đã lưu bản ghi.' })).toBeVisible();
+  await expect(page.locator('#toast-root .toast', { hasText: 'Recording saved.' })).toBeVisible();
   await expect(transcriptLines(page).first().locator('.t-who')).toContainText('Chị Hoa');
   await expect(page.locator('#note-audio')).toHaveAttribute('src', /^blob:/, { timeout: 10_000 });
   const n = await noteOf(page, id);

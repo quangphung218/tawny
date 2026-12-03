@@ -114,7 +114,7 @@ test('Model AI: chọn nhà cung cấp khác, thẻ vừa bấm giữ node và f
 
   await page.locator(pick).click();
   await expect(page.locator(pick)).toHaveAttribute('aria-checked', 'true');
-  await expect(page.locator('#view')).toContainText('Chưa áp dụng');
+  await expect(page.locator('#view')).toContainText('Not applied');
 
   expect(await sameNode(page, 'card', pick)).toBe(true);
   expect(await sameNode(page, 'other', '[data-action="ai-provider"][data-slot="llm"][data-value="ollama"]')).toBe(true);

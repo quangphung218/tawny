@@ -13,9 +13,9 @@ test('TT-03 Ollama, lời thoại ngắn: gọi một lần, hộp có số ký 
   await watchTexts(page, '#llm-progress', '__progress');
   await enhanceBtn(page).click();
 
-  await expect(modal(page).locator('#modal-title')).toHaveText('Đang tóm tắt cuộc họp');
+  await expect(modal(page).locator('#modal-title')).toHaveText('Summarizing the meeting');
   await expect(modal(page).locator('#process-title')).toHaveText('Ollama · qwen2.5:7b đang viết…');
-  await expect(modal(page).locator('.modal-foot button', { hasText: 'Huỷ' })).toBeVisible();
+  await expect(modal(page).locator('.modal-foot button', { hasText: 'Cancel' })).toBeVisible();
   await expect(modal(page).locator('.chunk-steps')).toHaveCount(0);
 
   await expect(enhancedTab(page)).toHaveAttribute('aria-selected', 'true', { timeout: 10_000 });
@@ -32,7 +32,7 @@ test('TT-03 Ollama, lời thoại ngắn: gọi một lần, hộp có số ký 
   expect(n.versions[0].chunks).toBe(0);
 });
 
-// Theo CSV (prototype không có chữ "Tạo bởi"): thanh phiên bản ghi "Tạo bởi <nhà cung cấp> · <model>"; bản mẫu vẫn ghi "Bản mẫu".
+// Theo CSV (prototype không có chữ "Tạo bởi"): thanh phiên bản ghi "Tạo bởi <nhà cung cấp> · <model>"; bản mẫu vẫn ghi "Sample".
 test('TT-03 bản tóm tắt ghi "Tạo bởi Ollama · tên model"', async ({ page }) => {
   await fakeServers(page);
   await openApp(page, { settings: LLM_READY });
@@ -49,7 +49,7 @@ test('TT-05 lời thoại dài: dãy Phần 1/N … Gộp các phần, nhãn đa
   await openNote(page, LONG_ID);
   await enhanceBtn(page).click();
 
-  await expect(steps(page)).toHaveText([...Array.from({ length: LONG_PARTS }, (_, i) => `Phần ${i + 1}/${LONG_PARTS}`), 'Gộp các phần']);
+  await expect(steps(page)).toHaveText([...Array.from({ length: LONG_PARTS }, (_, i) => `Phần ${i + 1}/${LONG_PARTS}`), 'Merge parts']);
   // Đang ở Phần 2: Phần 1 xong có ✓, Phần 2 tô vàng
   await expect(steps(page).nth(1)).toHaveClass(/is-active/);
   await expect(steps(page).nth(0)).toHaveClass(/is-done/);
@@ -84,16 +84,16 @@ test('TT-06 lỗi giữa chừng → Chạy tiếp: hộp lỗi ghi Đã xong 1/
   srv.failIf = c => c.kind === 'chunk' && /Lời thoại phần 2\//.test(c.body.messages[1].content);
   await enhanceBtn(page).click();
 
-  await expect(modal(page).locator('#modal-title')).toHaveText('Chưa tóm tắt được', { timeout: 10_000 });
+  await expect(modal(page).locator('#modal-title')).toHaveText('Couldn\'t summarize', { timeout: 10_000 });
   await expect(modal(page)).toContainText(`Đã xong 1/${LONG_PARTS} phần.`);
   const resume = modal(page).locator('[data-action="ver-redo-run"]');
-  await expect(resume).toHaveText('Chạy tiếp');
+  await expect(resume).toHaveText('Continue');
   expect(chatCalls(srv)).toHaveLength(2);
 
   // Bật lại Ollama rồi Chạy tiếp
   srv.failIf = undefined; srv.calls.length = 0;
   await resume.click();
-  await expect(modal(page).locator('#modal-title')).toHaveText('Đang tóm tắt cuộc họp');
+  await expect(modal(page).locator('#modal-title')).toHaveText('Summarizing the meeting');
   await expect(steps(page).nth(0)).toHaveClass(/is-done/);
   await expect(steps(page).nth(1)).toHaveClass(/is-active/);
   await expect(enhancedTab(page)).toHaveAttribute('aria-selected', 'true', { timeout: 10_000 });
@@ -110,11 +110,11 @@ test('TT-09 không gọi được server: hộp lỗi hướng dẫn kiểm tra 
   await openNote(page, SHORT_ID);
   await enhanceBtn(page).click();
 
-  await expect(modal(page).locator('#modal-title')).toHaveText('Chưa tóm tắt được', { timeout: 10_000 });
+  await expect(modal(page).locator('#modal-title')).toHaveText('Couldn\'t summarize', { timeout: 10_000 });
   await expect(modal(page)).toContainText('Không gọi được http://localhost:11434.');
   await expect(modal(page)).toContainText('OLLAMA_ORIGINS="*" ollama serve');
-  await expect(modal(page).locator('.modal-foot a[href="#/ai"]')).toHaveText('Mở Model AI');
-  await expect(modal(page).locator('.modal-foot [data-action="ver-redo-run"]')).toHaveText('Thử lại');
+  await expect(modal(page).locator('.modal-foot a[href="#/ai"]')).toHaveText('Open AI models');
+  await expect(modal(page).locator('.modal-foot [data-action="ver-redo-run"]')).toHaveText('Try again');
   expect(chatCalls(srv)).toHaveLength(1);
   expect((await noteOf(page, SHORT_ID)).enhanced).toBeNull();
 

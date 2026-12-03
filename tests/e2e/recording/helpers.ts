@@ -6,7 +6,7 @@ export const PENDING_KEY = 'cu-not-pending-rec';
 export const NOW = new Date('2026-10-02T13:45:00');
 export const FAKE_MEDIA_ARGS = ['--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream'];
 export const INTERVIEW_ID = 'n-interview-lananh';
-export const INTERVIEW_TITLE = 'Phỏng vấn Frontend – Lan Anh';
+export const INTERVIEW_TITLE = 'Frontend interview – Lena Novak';
 
 export type Mic = { id: string; label: string };
 export type OpenOpts = {
@@ -58,7 +58,7 @@ export async function openApp(page: Page, opts: OpenOpts = {}) {
   await page.reload();
 
   // Onboarding: tên, rồi đồng ý chính sách
-  await page.locator('#ob-name').fill('Tuấn Anh');
+  await page.locator('#ob-name').fill('Alex Morgan');
   await page.locator('[data-form="ob-name"] button[type="submit"]').click();
   await page.locator('#ob-agree-field label.check').click();
   await expect(page.locator('#ob-agree')).toBeChecked();
@@ -80,7 +80,7 @@ export async function openApp(page: Page, opts: OpenOpts = {}) {
   await expect(page.locator('#view h1').first()).toBeVisible();
 }
 
-/* Cuộc họp trong lịch của chính người dùng (id không thuộc makeNotes). Sau onboarding, lịch mô phỏng tắt và
+/* Meetings in your calendar của chính người dùng (id không thuộc makeNotes). Sau onboarding, lịch mô phỏng tắt và
    ghi chú mẫu không bật thẻ Sắp họp (OB-07), nên ca thẻ phát hiện bật Google Calendar và nạp ghi chú này lúc 14:00. */
 export const CAL_ID = 'n-cal-review-thiet-ke';
 export const CAL_TITLE = 'Review thiết kế màn chia sẻ';
@@ -100,7 +100,7 @@ export async function seedCalendarMeeting(page: Page) {
 export const BASE_SETTINGS = { privacy: { cloudSpeech: 'never' } };
 
 /* Từ P5 app không có model tóm tắt mặc định: chưa Kết nối và chọn model thì Tóm tắt, Hỏi đáp chỉ mở hộp
-   "Chưa chọn model tóm tắt". Ca cần tóm tắt hoặc hỏi đáp gộp LLM_READY vào settings: trạng thái sau khi người dùng
+   "No summary model selected". Ca cần tóm tắt hoặc hỏi đáp gộp LLM_READY vào settings: trạng thái sau khi người dùng
    Kết nối Ollama (server giả bằng page.route: mockOllama ở đây, fakeServers ở ai/helpers.ts) rồi Lưu model đầu.
    Không gọi mạng hay model thật. */
 export const OLLAMA_URL = 'http://localhost:11434';
@@ -134,9 +134,9 @@ export function currentNoteId(page: Page) {
   return page.evaluate(() => location.hash.replace(/^#\/note\//, '').split('?')[0]);
 }
 
-/** Đang ở hộp Kiểm tra trước khi ghi: tích ô đã báo, bấm Bắt đầu ghi */
+/** Đang ở hộp Check before recording: tích ô đã báo, bấm Bắt đầu ghi */
 export async function passPrecheck(page: Page) {
-  await expect(page.locator('.modal #modal-title')).toHaveText('Kiểm tra trước khi ghi');
+  await expect(page.locator('.modal #modal-title')).toHaveText('Check before recording');
   // Bấm vào nhãn như người dùng: ô tích thật là input ẩn, check({ force }) hụt khi hộp đang chạy hiệu ứng mở
   await page.locator('#pc-consent-field label.check').click();
   await expect(page.locator('#pc-consent')).toBeChecked();

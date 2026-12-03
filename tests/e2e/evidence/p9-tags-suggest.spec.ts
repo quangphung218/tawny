@@ -9,12 +9,12 @@ import { GREEN, RED } from './mark';
    Chỉ chạy khi đặt P9_SHOT (hoặc --p9_shot); không đặt (ví dụ trong npm run test:e2e) thì skip cả file, vì ảnh "trước" chỉ
    đúng trên mã trước P9 và cả hai lần chạy ghi đè ảnh trong docs/p9-evidence/.
    Ba cảnh, mỗi cảnh nhắm một vùng sẽ đổi:
-   (a) nhan-them.png: trình soạn n-standup-0210 sau khi bấm "Thêm nhãn" (trước: modal Thêm nhãn; sau: ô nhập tại chỗ đã gõ "s"
+   (a) nhan-them.png: trình soạn n-standup-0210 sau khi bấm "Add tag" (trước: modal Thêm nhãn; sau: ô nhập tại chỗ đã gõ "s"
        cùng menu gợi ý nhãn đã dùng);
    (b) goi-y-thu-muc.png: trình soạn n-1on1-minh (thư mục đặt về '') sau khi tóm tắt bằng server giả, vùng là .meta-row
-       (sau: server giả trả thu_muc "Sản phẩm", vùng là dải "AI gợi ý");
+       (sau: server giả trả thu_muc "Product", vùng là dải "AI gợi ý");
    (c) ghi-chu-cot-trai.png: màn Ghi chú, vùng là cột trái .folder-nav (trước: chưa có mục Nhãn; sau: mục Nhãn đang lọc
-       "ý tưởng").
+       "ideas").
    Ảnh là cả cửa sổ, không khoanh; bản "trước" ghi toạ độ vùng của từng cảnh vào before/regions.json. Bản "sau" chụp vào after/
    rồi ghép <cảnh>-truoc-sau.png: trái là ảnh trước khoanh đỏ vùng trong regions.json, phải là ảnh sau khoanh xanh vùng mới,
    trên đầu một dòng nói đã đổi gì.
@@ -112,14 +112,14 @@ test('P9 (a) trình soạn: bấm Thêm nhãn', async ({ page }) => {
   await openNote(page, DONE_ID);
   await page.locator('.meta-row [data-action="add-tag"]').click();
   if (SHOT === 'before') {
-    await expect(modal(page).locator('#modal-title')).toHaveText('Thêm nhãn');
+    await expect(modal(page).locator('#modal-title')).toHaveText('Add tag');
     await shoot(page, modal(page), '#modal-root .modal', 'nhan-them.png');
   } else {
     await expect(page.locator('#modal-root')).toBeEmpty();
     const input = page.locator('.meta-row [data-tag-edit]');
     await expect(input).toBeFocused();
     await input.pressSequentially('s');
-    const menu = page.getByRole('menu', { name: 'Gợi ý nhãn' });
+    const menu = page.getByRole('menu', { name: 'Tag suggestions' });
     await expect(menu).toBeVisible();
     await compare(page, 'nhan-them.png', [page.locator('.meta-row .tag-edit'), menu],
       'Trước: modal “Thêm nhãn” che trình soạn · Sau: nhập nhãn ngay tại chỗ, menu sổ gợi ý nhãn đã dùng',
@@ -129,7 +129,7 @@ test('P9 (a) trình soạn: bấm Thêm nhãn', async ({ page }) => {
 
 test('P9 (b) trình soạn: hàng meta sau khi tóm tắt', async ({ page }) => {
   // Bản "sau": model trả thu_muc cùng bản tóm tắt (bản "trước" không có trường này)
-  await fakeServers(page, SHOT === 'after' ? { folder: 'Sản phẩm' } : {});
+  await fakeServers(page, SHOT === 'after' ? { folder: 'Product' } : {});
   await setup(page, LLM_READY);
   // Ghi chú chưa thuộc thư mục nào thì mới có gợi ý thư mục
   await page.evaluate(({ k, id }) => {
@@ -147,7 +147,7 @@ test('P9 (b) trình soạn: hàng meta sau khi tóm tắt', async ({ page }) => 
     await shoot(page, page.locator('.meta-row'), '.meta-row', 'goi-y-thu-muc.png');
   } else {
     const strip = page.locator('.meta-row .folder-suggest');
-    await expect(strip.locator('strong')).toHaveText('Sản phẩm');
+    await expect(strip.locator('strong')).toHaveText('Product');
     await compare(page, 'goi-y-thu-muc.png', [strip],
       'Trước: tóm tắt xong không gợi ý thư mục · Sau: dải “AI gợi ý: Sản phẩm” có Nhận/Bỏ ngay cạnh ô Thư mục',
       'khung đỏ: hàng ô Thư mục và nhãn', 'khung xanh: dải AI gợi ý');
@@ -161,7 +161,7 @@ test('P9 (c) màn Ghi chú: cột trái', async ({ page }) => {
   if (SHOT === 'before') {
     await shoot(page, page.locator('.folder-nav'), '.folder-nav', 'ghi-chu-cot-trai.png');
   } else {
-    const tag = page.locator('.folder-nav .tag-nav [data-action="notes-tag"][data-value="ý tưởng"]');
+    const tag = page.locator('.folder-nav .tag-nav [data-action="notes-tag"][data-value="ideas"]');
     await tag.click();
     await expect(tag).toHaveAttribute('aria-pressed', 'true');
     await expect(page.locator('#view .note-row')).toHaveCount(2);

@@ -28,8 +28,8 @@ test('Ctrl/⌘+K mở bảng lệnh, khoá nền, Esc đóng', async ({ page }) 
 
   await page.keyboard.type('standup');
   const titles = page.locator('#palette-list .palette-item strong');
-  await expect(titles.filter({ hasText: /^Standup nhóm sản phẩm$/ })).toHaveCount(1);
-  await expect(titles.filter({ hasText: /^Kickoff dự án Sao Mai$/ })).toHaveCount(0);
+  await expect(titles.filter({ hasText: /^Product team standup$/ })).toHaveCount(1);
+  await expect(titles.filter({ hasText: /^Morning Star project kickoff$/ })).toHaveCount(0);
 
   await page.keyboard.press('Escape');
   await expect(page.locator('#palette-root')).toBeEmpty();

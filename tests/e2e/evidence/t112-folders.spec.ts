@@ -52,7 +52,7 @@ for (const theme of ['light', 'dark'] as const) {
       // Lỗi: bốn thư mục cố định của prototype vẫn hiện dù người dùng không có ghi chú nào trong đó, không có nút tạo hay menu
       await expect(section.locator('.folder-item')).toHaveCount(4);
       await expect(section.locator('[data-action="folder-new"]')).toHaveCount(0);
-      await expect(section).toContainText('Sản phẩm');
+      await expect(section).toContainText('Product');
       await mark(page, [await around(section, RED, '4 thư mục cố định, 0 ghi chú: không tạo, đổi tên hay xoá được', 6)]);
       await shoot(page, `1-thu-muc-trong${suffix}.png`);
       return;
@@ -76,10 +76,10 @@ for (const theme of ['light', 'dark'] as const) {
     await page.goto('/#/note/' + MINE.id);
     await page.locator('.toolbar [data-action="open-note-menu"]').click();
     const move = modal(page).locator('[data-action="move-note"]');
-    await mark(page, [await around(move, GREEN, 'Menu ghi chú: Chuyển vào thư mục…')]);
+    await mark(page, [await around(move, GREEN, 'Menu ghi chú: Move to folder…')]);
     await shoot(page, `3a-menu-ghi-chu${suffix}.png`);
     await move.click();
-    await expect(modal(page).locator('#modal-title')).toHaveText('Chuyển vào thư mục');
+    await expect(modal(page).locator('#modal-title')).toHaveText('Move to folder');
     const pick = modal(page).locator(`[data-action="note-folder-pick"]`);
     await expect(pick).toHaveCount(2); // Không thư mục + thư mục vừa tạo
     await mark(page, [

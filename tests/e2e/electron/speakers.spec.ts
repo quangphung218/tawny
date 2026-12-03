@@ -38,7 +38,7 @@ async function open() {
   await page.evaluate(k => {
     const s = JSON.parse(localStorage.getItem(k) as string);
     s.notes = [];
-    // Tên hiển thị trống: người dùng là 'Tôi' trong lời thoại
+    // Tên hiển thị trống: người dùng là 'Me' trong lời thoại
     s.settings.name = '';
     s.settings.calendars = { google: false, outlook: false, macos: false };
     s.settings.autoEnhance = false;
@@ -54,12 +54,12 @@ async function open() {
 async function recordMicAndSystem(page: Page) {
   await page.locator('[data-action="new-rec"]').first().click();
   await expect(page).toHaveURL(/#\/note\/n-/);
-  await expect(page.locator('.modal #modal-title')).toHaveText('Kiểm tra trước khi ghi');
+  await expect(page.locator('.modal #modal-title')).toHaveText('Check before recording');
   await page.locator('label.src-card', { has: page.locator('input[name="pc-source"][value="mic-tab"]') }).click();
   await page.locator('#pc-consent-field label.check').click();
   await page.locator('[data-action="pc-start"]').click();
   await waitRecording(page);
-  await expect(page.locator('#toast-root')).toContainText('Đã bắt đầu ghi micro và âm thanh của máy.');
+  await expect(page.locator('#toast-root')).toContainText('Recording started: mic and system audio.');
   return currentNoteId(page);
 }
 
@@ -72,8 +72,8 @@ test('ghi micro và âm thanh của máy: lời thoại chia Tôi và Người b
   await recordFor(page, 6);
   await page.locator('[data-action="rec-stop"]').first().click();
 
-  // Xem lại bản ghi › Lưu: whisper.cpp đóng gói (giả) tạo lời thoại từ file 2 kênh
-  await expect(page.locator('.modal #modal-title')).toHaveText('Xem lại bản ghi', { timeout: 15_000 });
+  // Review recording › Lưu: whisper.cpp đóng gói (giả) tạo lời thoại từ file 2 kênh
+  await expect(page.locator('.modal #modal-title')).toHaveText('Review recording', { timeout: 15_000 });
   await page.locator('.modal [data-action="review-save"][data-then="none"]').click();
   await expect.poll(async () => (await noteOf(page, id)).transcript?.length || 0, { timeout: 20_000 }).toBe(2);
   const n = await noteOf(page, id);
@@ -84,20 +84,20 @@ test('ghi micro và âm thanh của máy: lời thoại chia Tôi và Người b
     ['spk2', 'Hôm nay mình chốt phương án hai.'],
   ]);
   await expect(page.locator('.modal')).toHaveCount(0);
-  await expect(whoLines(page)).toHaveText(['Tôi', 'Người bên kia']);
+  await expect(whoLines(page)).toHaveText(['Me', 'Other side']);
 
-  // Menu … › Đặt tên người nói mở lại hộp Xem lại; đổi tên Người bên kia
+  // Menu … › Name speakers mở lại hộp Xem lại; đổi tên Người bên kia
   await page.locator('[data-action="open-note-menu"]').first().click();
-  await page.getByRole('menuitem', { name: 'Đặt tên người nói' }).click();
-  await expect(page.locator('.modal #modal-title')).toHaveText('Xem lại bản ghi');
+  await page.getByRole('menuitem', { name: 'Name speakers' }).click();
+  await expect(page.locator('.modal #modal-title')).toHaveText('Review recording');
   const other = page.locator('#spk-spk2');
   await expect(page.locator('label[for="spk-spk2"]')).toHaveText('Người bên kia · 1 đoạn');
-  await expect(other).toHaveValue('Người bên kia');
-  await expect(page.locator('#spk-me')).toHaveValue('Tôi');
+  await expect(other).toHaveValue('Other side');
+  await expect(page.locator('#spk-me')).toHaveValue('Me');
   await other.fill('Chị Lan');
   await page.locator('.modal [data-action="review-save"][data-then="none"]').click();
   await expect(page.locator('.modal')).toHaveCount(0);
 
-  await expect(whoLines(page)).toHaveText(['Tôi', 'Chị Lan']);
+  await expect(whoLines(page)).toHaveText(['Me', 'Chị Lan']);
   expect((await noteOf(page, id)).speakers).toEqual(expect.objectContaining({ spk2: 'Chị Lan' }));
 });

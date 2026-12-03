@@ -9,7 +9,7 @@ import { type Box, compose, pickSlots, record, type Strip } from './screencast';
    trước T115 và cả hai lần chạy ghi đè ảnh trong docs/t115-evidence/.
    Cửa sổ 1280x700 (thanh bên phải cuộn), nút thư mục được đặt cho hiện một phần ở mép dưới như trong video. Mỗi ảnh: hai lần
    vào (Trang chủ → Sản phẩm, Trang chủ → Cá nhân), mỗi lần 8 ô là khung đang hiện ở các mốc 0, +33, +67, +100, +133, +167,
-   +200, +300ms kể từ khung đầu tiên mà tiêu đề "Ghi chú" đã như khung cuối (màn đã mờ dần vào xong; khung đó chỉ còn khác ở
+   +200, +300ms kể từ khung đầu tiên mà tiêu đề "Notes" đã như khung cuối (màn đã mờ dần vào xong; khung đó chỉ còn khác ở
    danh sách). Ô khác khung cuối (danh sách đã ổn định) khoanh đỏ; bản "sau" đọc vị trí ô đỏ của bản "trước" (before/slots.json)
    và khoanh xanh cùng ô.
    Chạy: npm run test:e2e --t115_shot=before -- tests/e2e/evidence/t115-sidebar-folder.spec.ts (hoặc --t115_shot=after) */
