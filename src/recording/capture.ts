@@ -76,6 +76,8 @@ export async function recStart(noteId, opts: Record<string, any> = {}) {
 }
 async function prepareRec(n, opts) {
   const noteId = n.id;
+  // Lần dừng trước còn đang lưu file cuối: pending-* của nó chỉ được xoá sau khi lưu xong, đọc PENDING_KEY lúc này sẽ hỏi khôi phục nhầm
+  await stopSettled();
   // Còn bản ghi dang dở chưa xử lý (đóng hộp khôi phục bằng Esc): hỏi lại, ghi mới sẽ đè các mẩu pending-*
   if (localStorage.getItem(PENDING_KEY) && await checkRecovery()) return;
   const st = await micPermState();
@@ -98,6 +100,11 @@ export function recStartedText(withDisplay: boolean, remind: boolean) {
 }
 export function sysAudioEndedText() { return isDesktop() ? 'Âm thanh của máy bị ngắt. Vẫn ghi tiếp từ micro.' : 'Đã ngừng chia sẻ tab. Vẫn ghi tiếp từ micro.'; }
 export function sysAudioMixFailText() { return isDesktop() ? 'Không trộn được âm thanh của máy. Mình chỉ ghi từ micro.' : 'Không trộn được âm thanh tab. Mình chỉ ghi từ micro.'; }
+/** Chờ lần dừng ghi trước lưu xong (recStop). Quá 30 giây thì thôi chờ, để không khoá việc ghi mới mãi. */
+function stopSettled() {
+  if (!media.stopping) return Promise.resolve();
+  return Promise.race([media.stopping, new Promise(r => setTimeout(r, 30_000))]);
+}
 /** Bắt đầu thu từ luồng micro đã có (nút Bắt đầu của bước kiểm tra). Đang ghi hay đang chuẩn bị ghi thì trả micro, không thu. */
 export async function startCapture(n, micStream) {
   if (rec.active || rec.starting) { stopStream(micStream); toast('Đang ghi cuộc họp khác. Dừng ghi trước đã.', 'error'); return; }
@@ -190,18 +197,21 @@ function guardsOn(n) {
   media.persist = setInterval(() => {
     if (busy || !media.dirty || media.chunks.length <= saved) return; media.dirty = false; busy = true;
     const end = media.chunks.length;
-    AudioDB.put(pendingPart(parts), new Blob(media.chunks.slice(saved, end), { type: media.mime })).then(() => {
+    // recStop chờ lần lưu này xong rồi mới xoá pending-*, để không còn mẩu nào ghi sau khi đã xoá
+    media.persistJob = AudioDB.put(pendingPart(parts), new Blob(media.chunks.slice(saved, end), { type: media.mime })).then(() => {
       parts++; saved = end;
-      if (!rec.active) { clearPending(); return; }
+      // Đã dừng ghi: không ghi meta nữa, recStop xoá các mẩu sau khi file cuối đã lưu
+      if (!rec.active) return;
       try { localStorage.setItem(PENDING_KEY, JSON.stringify({ noteId: n.id, title: n.title, mime: media.mime, seconds: rec.seconds, parts, at: Date.now() })); } catch (e) { /* bộ nhớ đầy */ }
     }).catch(() => { media.dirty = true; }).finally(() => { busy = false; });
   }, 5000);
 }
-function guardsOff() {
+/** Ngừng lưu mẩu và nhả wake lock; pending-* còn nguyên để khôi phục được tới khi file cuối đã lưu */
+function guardsPause() {
   clearInterval(media.persist); media.persist = null;
   if (media.wake) { media.wake.release().catch(() => {}); media.wake = null; }
-  clearPending();
 }
+function guardsOff() { guardsPause(); clearPending(); }
 export function clearPending() { localStorage.removeItem(PENDING_KEY); AudioDB.del('pending').catch(() => {}); AudioDB.delPrefix('pending-').catch(() => {}); }
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && rec.active && rec.mode === 'real') wakeOn(); });
 window.addEventListener('beforeunload', e => { if (rec.active && rec.mode === 'real') { e.preventDefault(); e.returnValue = ''; } });
@@ -269,6 +279,8 @@ export function recStop(opts: Record<string, any> = {}) {
   };
   const finish = () => {
     if (n) { n.duration = (n.duration || 0) + Math.max(1, Math.round(seconds / 60)); save(); }
+    // Ngay sau khi ghi chú (n.audio) đã lưu: bản ghi dở không còn cần, xoá trước khi xử lý nền (giải mã cho whisper) bắt đầu
+    clearPending();
     if (n && (n.audio || n.transcript.length)) firstRunStep('record', n.id);
     render(); next();
     // Xử lý nền (procStart) đã ghép câu tiến độ vào câu của nó; còn lại thì đọc riêng
@@ -276,15 +288,22 @@ export function recStop(opts: Record<string, any> = {}) {
   };
   if (mode === 'real' && media.recorder) {
     const recorder = media.recorder;
-    const done = async () => {
+    // Lần ghi mới chờ lần dừng này lưu xong (stopSettled)
+    let settle!: () => void;
+    const stopping = media.stopping = new Promise<void>(r => { settle = r; });
+    const saveStopped = async () => {
       const blob = new Blob(media.chunks, { type: media.mime });
       stopStream(media.stream); stopStream(media.display); stopSysAudio(media.sys);
       if (media.ctx) { media.ctx.close().catch(() => {}); }
-      guardsOff();
+      // Không xoá pending-* ở đây: renderer crash trong lúc lưu file cuối (vài chục MB) thì đó là phần duy nhất còn lại.
+      // finish() xoá ngay sau khi ghi chú trỏ tới file mới đã lưu
+      guardsPause();
       const channels = media.channels;
       Object.assign(media, { stream: null, display: null, sys: null, channels: '', recorder: null, chunks: [], ctx: null, analyser: null });
       // Xoá toàn bộ dữ liệu: onstop chạy sau AudioDB.clear(), lưu lúc này sẽ để lại file không thuộc ghi chú nào
-      if (opts.discard) return;
+      if (opts.discard) { clearPending(); return; }
+      // Lần lưu mẩu đang dở phải xong trước, không thì nó ghi một mẩu sau khi finish() đã xoá
+      await media.persistJob;
       if (n && blob.size) {
         const id = uid('a');
         try { await AudioDB.put(id, blob); n.audio = { id, mime: blob.type || 'audio/webm', size: blob.size, duration: seconds, createdAt: Date.now(), ...(channels ? { channels } : {}) }; if (!privCfg().persistAsked) askPersist(true); }
@@ -292,6 +311,7 @@ export function recStop(opts: Record<string, any> = {}) {
       }
       finish();
     };
+    const done = () => saveStopped().finally(() => { if (media.stopping === stopping) media.stopping = null; settle(); });
     // Recorder đã tự dừng (micro bị rút, lỗi encoder) thì không còn sự kiện stop: lưu ngay các chunk đã có
     if (recorder.state === 'inactive') { recorder.onstop = null; done(); }
     else { recorder.onstop = done; recorder.stop(); }

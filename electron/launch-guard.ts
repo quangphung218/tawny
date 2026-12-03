@@ -1,0 +1,50 @@
+import { app } from 'electron';
+
+/* Bản đóng gói không nhận đầu vào lúc khởi động từ tiến trình khác trên máy (#78). Tiến trình nào mở được CuNot.app với
+   biến môi trường hay switch của nó cũng được macOS tính quyền Micro, Âm thanh của máy, Lịch của Cú Nốt.
+   - Node (ELECTRON_RUN_AS_NODE, NODE_OPTIONS, --inspect): chặn bằng Electron fuses trong electron-builder.yml.
+   - Biến môi trường dev và e2e: devEnv() trả undefined khi app.isPackaged. Mọi chỗ trong electron/ đọc biến qua đây
+     (tests/unit/launch-guard.test.ts quét để không ai đọc process.env trực tiếp).
+   - Switch Chromium (--remote-debugging-port, --gpu-launcher…): fuse không chặn. stripSwitches() gỡ mọi switch trừ
+     ALLOWED_SWITCHES, gọi ở đầu main.ts trước khi Chromium mở tiến trình GPU, renderer hay cổng DevTools. */
+
+/** Biến chỉ dành cho electron:dev và test e2e chạy từ mã nguồn */
+export const DEV_ENV = [
+  'VITE_DEV_SERVER_URL',
+  'CU_NOT_USER_DATA',
+  'CU_NOT_HELPER',
+  'CU_NOT_WHISPER_BIN',
+  'CU_NOT_WHISPER_MODEL',
+  'CU_NOT_WHISPER_VAD',
+  'CU_NOT_DIARIZE_DIR',
+] as const;
+export type DevEnvName = (typeof DEV_ENV)[number];
+
+/** Giá trị biến dev; bản đóng gói luôn trả undefined. */
+export function devEnv(name: DevEnvName, { packaged = app.isPackaged, env = process.env }: { packaged?: boolean; env?: NodeJS.ProcessEnv } = {}): string | undefined {
+  return packaged ? undefined : env[name];
+}
+
+/** Switch bản đóng gói còn nhận. user-data-dir: scripts/check-packaged-launch.mjs mở app với thư mục dữ liệu tạm;
+    switch này chỉ đổi chỗ đọc ghi dữ liệu, không chạy được code. */
+export const ALLOWED_SWITCHES = new Set(['user-data-dir']);
+
+/** Tên switch trong argv (--name, --name=value, -name: Chromium trên macOS nhận cả hai tiền tố, phân biệt hoa thường). Sau "--" không còn switch. */
+export function switchNames(argv: readonly string[]): string[] {
+  const out: string[] = [];
+  for (const a of argv) {
+    if (a === '--') break;
+    const m = /^--?([^=\s-][^=\s]*)/.exec(a);
+    if (m && !out.includes(m[1])) out.push(m[1]);
+  }
+  return out;
+}
+
+interface CommandLine { removeSwitch(name: string): void }
+/** Bản đóng gói: gỡ mọi switch ngoài ALLOWED_SWITCHES. Trả tên các switch đã gỡ. */
+export function stripSwitches(argv: readonly string[], commandLine: CommandLine, packaged: boolean): string[] {
+  if (!packaged) return [];
+  const removed = switchNames(argv.slice(1)).filter(n => !ALLOWED_SWITCHES.has(n));
+  for (const n of removed) commandLine.removeSwitch(n);
+  return removed;
+}

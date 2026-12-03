@@ -1,10 +1,10 @@
 import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
-import { APP_DIARIZE, BINARY, MODELS, SHERPA, checkBinary, checkModels, silentWav } from '../../scripts/fetch-diarize.mjs';
+import { APP_DIARIZE, BINARY, MODELS, SHERPA, checkBinary, checkModels, fetchModel, silentWav } from '../../scripts/fetch-diarize.mjs';
 import { BINARY as APP_BINARY, EMBEDDING_FILE, SEGMENTATION_FILE } from '../../electron/diarize-worker';
 
 /* npm run dist:mac: fetch-diarize --check-app kiểm model và binary sherpa-onnx trong CuNot.app. Thư mục giả, không chạy otool hay binary thật. */
@@ -38,6 +38,52 @@ describe('fetch-diarize: đường dẫn và cấu hình', () => {
     const pkg = JSON.parse(readFileSync(path.join(ROOT, 'package.json'), 'utf8'));
     expect(pkg.dependencies['sherpa-onnx-node']).toBeUndefined();
     expect(pkg.scripts['dist:mac']).toContain('node scripts/build-native.mjs --check-app && node scripts/fetch-diarize.mjs --check-app');
+  });
+});
+
+/* #89: asset release của GitHub tải lên lại được với cùng tên (3D-Speaker đổi ngày 2026-11-19), dist:mac hỏng vì sai SHA-256 */
+describe('model tải từ chỗ không đổi được', () => {
+  it('mọi URL model ghim theo commit của repo Hugging Face (resolve/<sha 40 ký tự>/), không theo main hay release', () => {
+    for (const m of MODELS) {
+      expect(m.url, m.file).toMatch(/^https:\/\/huggingface\.co\/[\w.-]+\/[\w.-]+\/resolve\/[0-9a-f]{40}\/[\w.-]+$/);
+      expect(m.url).not.toContain('/releases/');
+      expect(m.sha256).toMatch(/^[0-9a-f]{64}$/);
+    }
+  });
+
+  it('3D-Speaker là bản k2-fsa công bố lại ngày 2026-11-19 (digest của asset và checksum.txt của release)', () => {
+    const emb = MODELS.find(m => m.file === EMBEDDING_FILE)!;
+    expect(emb.sha256).toBe('98daf9bcf1c8abf3db374fec4c27a5eda7c58705bb3f180d057b085a72a88bb5');
+    expect(emb.url).toContain('/csukuangfj/speaker-embedding-models/resolve/a8055d6daef723a6a4ecf4de233708575bf4994f/');
+  });
+});
+
+describe('fetchModel: báo đúng lỗi', () => {
+  const model = { file: 'emb.onnx', url: 'https://huggingface.co/x/y/resolve/' + 'a'.repeat(40) + '/emb.onnx', sha256: sha('emb') };
+
+  it('tải đủ mà khác hash: nêu cả hai hash, nói file công bố đã đổi, không bảo kiểm tra mạng; không để lại file', async () => {
+    const dir = mk();
+    const err = await fetchModel(model, { dir, download: (_url: string, out: string) => { writeFileSync(out, 'bản mới'); return true; } }).catch((e: any) => e);
+    expect(err).toBeInstanceOf(Error);
+    expect(err.message).toContain(sha('emb'));
+    expect(err.message).toContain(sha('bản mới'));
+    expect(err.message).toContain('File công bố ở nguồn đã đổi');
+    expect(`${err.message} ${err.fix}`).not.toMatch(/mạng/);
+    expect(err.fix).toContain('scripts/fetch-diarize.mjs');
+    expect(readdirSync(dir)).toEqual([]);
+  });
+
+  it('không tải được: lỗi mạng, bảo kiểm tra mạng', async () => {
+    const dir = mk();
+    const err = await fetchModel(model, { dir, download: () => false }).catch((e: any) => e);
+    expect(err.message).toContain('Không tải được emb.onnx');
+    expect(err.fix).toContain('kiểm tra mạng');
+  });
+
+  it('tải đúng hash thì giữ file', async () => {
+    const dir = mk();
+    const file = await fetchModel(model, { dir, download: (_url: string, out: string) => { writeFileSync(out, 'emb'); return true; } });
+    expect(readFileSync(file, 'utf8')).toBe('emb');
   });
 });
 
