@@ -29,10 +29,10 @@ afterEach(() => { delete (window as any).cuNot; delete (navigator as any).mediaD
 
 describe('desktop có cunot-helper: badge theo probe', () => {
   it.each([
-    [{ ok: true }, 'Thu khi chọn nguồn này', 'badge-done'],
-    [{ ok: false, kind: 'permission' }, 'Đang bị chặn', 'badge-raw'],
-    [{ ok: false, kind: 'unsupported' }, 'Cần macOS 14.2 trở lên, dùng cách thu cũ', 'badge-later'],
-    [{ ok: false, kind: 'error' }, 'Không dùng được', 'badge-raw'],
+    [{ ok: true }, 'Records when this source is selected', 'badge-done'],
+    [{ ok: false, kind: 'permission' }, 'Blocked', 'badge-raw'],
+    [{ ok: false, kind: 'unsupported' }, 'Requires macOS 14.2 or later, using the older capture method', 'badge-later'],
+    [{ ok: false, kind: 'error' }, 'Unavailable', 'badge-raw'],
   ] as [Probe, string, string][])('probe %j → %s', async (res, text, cls) => {
     const api = desktop(async () => res);
     await openSettings();
@@ -47,17 +47,17 @@ describe('desktop có cunot-helper: badge theo probe', () => {
   it('thiếu quyền: hướng dẫn mở Cài đặt hệ thống ngay dưới hàng', async () => {
     desktop(async () => ({ ok: false, kind: 'permission' }));
     await openSettings();
-    expect($('#cap-tab-help')!.textContent).toContain('Cài đặt hệ thống › Quyền riêng tư và bảo mật › Ghi màn hình và âm thanh hệ thống');
+    expect($('#cap-tab-help')!.textContent).toContain('System Settings › Privacy & Security › Screen & System Audio Recording');
   });
 
   it('chưa có kết quả: Đang kiểm tra, xong thì morph cập nhật đúng node', async () => {
     let done: (r: Probe) => void = () => {};
     desktop(() => new Promise<Probe>(r => { done = r; }));
     await openSettings();
-    expect(badge()).toBe('Đang kiểm tra');
+    expect(badge()).toBe('Checking');
     const row = $('#cap-tab')!.closest('.settings-row');
     done({ ok: true }); await flush(); await flush();
-    expect(badge()).toBe('Thu khi chọn nguồn này');
+    expect(badge()).toBe('Records when this source is selected');
     expect($('#cap-tab')!.closest('.settings-row')).toBe(row);
   });
 
@@ -66,19 +66,19 @@ describe('desktop có cunot-helper: badge theo probe', () => {
     await openSettings();
     render(); await fillPermPanel(); await flush();
     expect(api!.probe).toHaveBeenCalledTimes(1);
-    expect(badge()).toBe('Đang bị chặn');
+    expect(badge()).toBe('Blocked');
   });
 
   it('probe ném lỗi: Không dùng được', async () => {
     desktop(async () => { throw new Error('ipc'); });
     await openSettings();
-    expect(badge()).toBe('Không dùng được');
+    expect(badge()).toBe('Unavailable');
   });
 
   it('helper không có (missing): badge như trước theo getDisplayMedia', async () => {
     desktop(async () => ({ ok: false, kind: 'missing' }));
     await openSettings();
-    expect(badge()).toBe('Thu khi chọn nguồn này');
+    expect(badge()).toBe('Records when this source is selected');
     expect($('#cap-tab')!.hasAttribute('data-probe')).toBe(false);
   });
 });
@@ -87,10 +87,10 @@ describe('không có cầu nối sysAudio', () => {
   it('desktop: badge như trước', async () => {
     desktop();
     await openSettings();
-    expect(badge()).toBe('Thu khi chọn nguồn này');
+    expect(badge()).toBe('Records when this source is selected');
   });
   it('bản web giữ chữ cũ', async () => {
     await openSettings();
-    expect(badge()).toBe('Hỏi mỗi lần ghi');
+    expect(badge()).toBe('Asks each recording');
   });
 });

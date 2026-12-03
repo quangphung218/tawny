@@ -58,10 +58,10 @@ describe('platform/secrets: bản web (không có window.cuNot)', () => {
     expect(keyHint(profiles, 'openai')).toBe('');
     expect(keyMask(profiles, 'openai')).toBe('');
     setKey(profiles, 'openai', 'sk-abcdef1234');
-    expect(keyHint(profiles, 'openai')).toBe('Đã lưu key kết thúc bằng 1234');
+    expect(keyHint(profiles, 'openai')).toBe('Saved key ending in 1234');
     expect(keyMask(profiles, 'openai')).toBe('••••1234');
     setKey(profiles, 'openai', 'short');
-    expect(keyHint(profiles, 'openai')).toBe('Đã lưu key');
+    expect(keyHint(profiles, 'openai')).toBe('Key saved');
     expect(keyMask(profiles, 'openai')).toBe('••••');
   });
 });
@@ -87,7 +87,7 @@ describe('platform/secrets: bản desktop (safeStorage)', () => {
     expect(keyHint(profiles, 'gemini')).toBe('');
     setKey(profiles, 'gemini', 'AIza-test-9876');
     expect(hasKey(profiles, 'gemini')).toBe(true);
-    expect(keyHint(profiles, 'gemini')).toBe('Đã lưu key kết thúc bằng 9876');
+    expect(keyHint(profiles, 'gemini')).toBe('Saved key ending in 9876');
     expect(keyMask(profiles, 'gemini')).toBe('••••9876');
     expect(secrets.has).toHaveBeenCalledWith('gemini');
     expect('get' in secrets).toBe(false);

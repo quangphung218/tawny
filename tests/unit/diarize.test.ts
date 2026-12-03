@@ -95,22 +95,22 @@ describe('diarizeNote', () => {
     let resolve!: (r: DiarizeResult) => void; result = new Promise(r => { resolve = r; });
     const done = diarizeNote(n.id, async () => WAV);
     await vi.waitFor(() => expect(api.run).toHaveBeenCalled());
-    expect(proc.stage).toBe('Đang tách người nói');
+    expect(proc.stage).toBe('Separating speakers');
     expect(document.querySelector('[data-action="proc-cancel"]')).not.toBeNull();
     expect(api.run.mock.calls[0].slice(1)).toEqual([WAV.wav, 60]);
     resolve({ ok: true, segments: [[4, 15, 1], [28, 40, 0]] });
     expect(await done).toBe(true);
     expect(n.transcript.map((l: TranscriptLine) => l[0])).toEqual(['me', 'spk2', 'spk2', 'me', 'spk3']);
-    expect(n.speakers).toEqual({ spk2: 'Người bên kia 1', spk3: 'Người bên kia 2' });
+    expect(n.speakers).toEqual({ spk2: 'Other side 1', spk3: 'Other side 2' });
     expect(proc.noteId).toBeNull();
-    expect(toasts().join(' ')).toContain('Đã tách 2 người bên kia.');
+    expect(toasts().join(' ')).toContain('Separated 2 people on the other side.');
   });
 
   it('tên người dùng đã đặt cho spk2 thì giữ', async () => {
     const n = newNote(); n.speakers.spk2 = 'Chị Hà';
     result = Promise.resolve({ ok: true, segments: [[4, 15, 1], [28, 40, 0]] });
     expect(await diarizeNote(n.id, async () => WAV)).toBe(true);
-    expect(n.speakers).toEqual({ spk2: 'Chị Hà', spk3: 'Người bên kia 2' });
+    expect(n.speakers).toEqual({ spk2: 'Chị Hà', spk3: 'Other side 2' });
   });
 
   it('Huỷ trên thanh xử lý: báo main dừng, giữ kết quả theo kênh', async () => {
@@ -125,13 +125,13 @@ describe('diarizeNote', () => {
     expect(await done).toBe(false);
     expect(n.transcript).toEqual(C1);
     expect(proc.noteId).toBeNull();
-    expect(toasts().join(' ')).toContain('Đã huỷ tách người nói.');
+    expect(toasts().join(' ')).toContain('Speaker separation cancelled.');
   });
 
   it.each([
-    ['error', 'Không tách được người nói.'],
-    ['missing', 'Bản Cú Nốt này chưa có bộ tách người nói.'],
-    ['timeout', 'Tách người nói chạy quá lâu nên đã dừng.'],
+    ['error', 'Couldn’t separate speakers.'],
+    ['missing', 'This version of Tawny doesn’t include speaker separation.'],
+    ['timeout', 'Speaker separation took too long and was stopped.'],
   ] as const)('lỗi %s: giữ kết quả theo kênh và báo lý do', async (kind, msg) => {
     const n = newNote();
     result = Promise.resolve({ ok: false, kind });
@@ -147,7 +147,7 @@ describe('diarizeNote', () => {
     expect(await diarizeNote(n.id, async () => { throw new Error('mono'); })).toBe(false);
     expect(api.run).not.toHaveBeenCalled();
     expect(n.transcript).toEqual(C1);
-    expect(toasts().join(' ')).toContain('Không tách được người nói.');
+    expect(toasts().join(' ')).toContain('Couldn’t separate speakers.');
   });
 
   it('chỉ một người bên kia thì không đổi lời thoại', async () => {
@@ -215,7 +215,7 @@ describe('whisper.cpp rồi tách người nói, Chỉ giữ lời thoại (drop
     expect(n.transcript.map((l: TranscriptLine) => l[0])).toEqual(['me', OTHER_SPEAKER, OTHER_SPEAKER]);
     expect(n.audio).toBeUndefined();
     await vi.waitFor(() => expect(db.has('a-2')).toBe(false));
-    expect(toasts().join(' ')).toContain('Không tách được người nói.');
+    expect(toasts().join(' ')).toContain('Couldn’t separate speakers.');
   });
 
   it('Tách người nói tắt: không lấy kênh máy, vẫn xoá file', async () => {
@@ -235,7 +235,7 @@ describe('Cài đặt: Tách người nói', () => {
     expect(sw).not.toBeNull();
     expect(sw.dataset.action).toBe('setting-toggle');
     expect(sw.checked).toBe(false);
-    expect(sw.closest('label')!.textContent).toContain('Chạy trên máy sau khi ghi, tốn thêm vài phút với cuộc họp dài');
+    expect(sw.closest('label')!.textContent).toContain('Runs on this Mac after recording, adds a few minutes for long meetings');
   });
 
   it('bản web không có công tắc', () => {
@@ -434,7 +434,7 @@ describe('binary sherpa-onnx-offline-speaker-diarization (electron/diarize-worke
     const run3 = startJob(job, { spawn: () => p3 as any, rssOf: async () => 0 });
     p3.stderr.emit('data', `Error: sample rate 8000 != 16000\n${RUSAGE}`);
     p3.emit('close', 1, null);
-    expect(await run3.done).toEqual({ ok: false, kind: 'error', message: 'thoát mã 1: Error: sample rate 8000 != 16000' });
+    expect(await run3.done).toEqual({ ok: false, kind: 'error', message: 'exited with code 1: Error: sample rate 8000 != 16000' });
   });
 
   // Tiến trình thật: script shell đóng vai binary, chạy qua spawn mặc định (macOS: dưới /usr/bin/time -l)
@@ -463,7 +463,7 @@ describe('binary sherpa-onnx-offline-speaker-diarization (electron/diarize-worke
     const r1 = startJob(job, { spawn: () => p1 as any, rssOf });
     p1.stderr.emit('data', 'Error: sample rate 8000 != 16000\n');
     p1.emit('close', 1, null);
-    expect(await r1.done).toEqual({ ok: false, kind: 'error', message: 'thoát mã 1: Error: sample rate 8000 != 16000' });
+    expect(await r1.done).toEqual({ ok: false, kind: 'error', message: 'exited with code 1: Error: sample rate 8000 != 16000' });
 
     const p2 = new FakeProc();
     const r2 = startJob(job, { spawn: () => p2 as any, rssOf });
@@ -474,6 +474,6 @@ describe('binary sherpa-onnx-offline-speaker-diarization (electron/diarize-worke
     const r3 = startJob(job, { spawn: () => p3 as any, rssOf });
     r3.kill();
     expect(p3.killed).toBe(true);
-    expect(await r3.done).toMatchObject({ ok: false, kind: 'error', message: 'thoát SIGTERM' });
+    expect(await r3.done).toMatchObject({ ok: false, kind: 'error', message: 'exited SIGTERM' });
   });
 });

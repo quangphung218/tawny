@@ -51,10 +51,10 @@ describe('dữ liệu thư mục', () => {
   });
 
   it('tên rỗng hoặc trùng (không phân biệt hoa thường) bị từ chối, trùng chính mình khi đổi tên thì không', () => {
-    expect(folderNameError('')).toBe('Nhập tên thư mục.');
-    expect(folderNameError('   ')).toBe('Nhập tên thư mục.');
-    expect(folderNameError('sản PHẨM')).toBe('Đã có thư mục “Sản phẩm”. Chọn tên khác.');
-    expect(folderNameError('Sản phẩm', 'san-pham')).toBe('');
+    expect(folderNameError('')).toBe('Enter a folder name.');
+    expect(folderNameError('   ')).toBe('Enter a folder name.');
+    expect(folderNameError('pRODUCT')).toBe('There’s already a folder named “Product”. Choose another name.');
+    expect(folderNameError('Product', 'san-pham')).toBe('');
     expect(folderNameError('Dự án mới')).toBe('');
   });
 
@@ -117,6 +117,7 @@ describe('migration v3 → v4', () => {
     const old: any = clone(fresh()); delete old.folders; old.schemaVersion = 3; old.notes = [own('a', { folder: 'tuyen-dung' })];
     localStorage.setItem(STORE_KEY, JSON.stringify(old));
     const s = load();
+    // Dữ liệu v3 có trước bộ mẫu English: migrate tạo lại thư mục mẫu tiếng Việt (SAMPLE_FOLDERS)
     expect(s.folders.map(f => f.name)).toEqual(['Tuyển dụng']);
     expect(JSON.parse(localStorage.getItem(STORE_KEY)!).folders).toHaveLength(1);
   });
@@ -125,24 +126,24 @@ describe('migration v3 → v4', () => {
 describe('gợi ý thư mục sau khi tóm tắt (P9)', () => {
   it('resolveFolderSuggest: khớp thư mục có sẵn không phân biệt hoa thường, tên mới hợp lệ, còn lại null', () => {
     const list = folders();
-    expect(resolveFolderSuggest('  KHÁCH hàng ', list)).toEqual({ folderId: 'khach-hang', name: 'Khách hàng' });
+    expect(resolveFolderSuggest('  CUSTOMERS ', list)).toEqual({ folderId: 'khach-hang', name: 'Customers' });
     expect(resolveFolderSuggest(' Dự án Alpha ', list)).toEqual({ name: 'Dự án Alpha' });
     expect(resolveFolderSuggest('a'.repeat(30), list)).toEqual({ name: 'a'.repeat(30) });
     expect(resolveFolderSuggest('a'.repeat(31), list)).toBeNull();
     expect(resolveFolderSuggest('', list)).toBeNull();
     expect(resolveFolderSuggest('   ', list)).toBeNull();
-    for (const bad of [undefined, null, 42, ['Sản phẩm'], { name: 'Sản phẩm' }]) expect(resolveFolderSuggest(bad, list)).toBeNull();
+    for (const bad of [undefined, null, 42, ['Product'], { name: 'Product' }]) expect(resolveFolderSuggest(bad, list)).toBeNull();
   });
 
   it('nhận gợi ý thư mục có sẵn: chuyển ghi chú, xoá gợi ý; Hoàn tác trả về thư mục cũ và hiện lại gợi ý', () => {
     const n = state.notes[0]; const prev = n.folder; const before = folders().length;
-    n.folderSuggest = { folderId: 'khach-hang', name: 'Khách hàng', at: 1 };
+    n.folderSuggest = { folderId: 'khach-hang', name: 'Customers', at: 1 };
     const r = acceptFolderSuggest(n)!;
     expect(r).toMatchObject({ created: null, prevFolder: prev });
     expect(n.folder).toBe('khach-hang'); expect('folderSuggest' in n).toBe(false);
     expect(folders().length).toBe(before);
     undoAcceptFolderSuggest(n, r);
-    expect(n.folder).toBe(prev); expect(n.folderSuggest).toEqual({ folderId: 'khach-hang', name: 'Khách hàng', at: 1 });
+    expect(n.folder).toBe(prev); expect(n.folderSuggest).toEqual({ folderId: 'khach-hang', name: 'Customers', at: 1 });
     expect(folders().length).toBe(before);
   });
 
@@ -164,18 +165,18 @@ describe('gợi ý thư mục sau khi tóm tắt (P9)', () => {
     const f = createFolder('Dự Án Alpha'); const before = folders().length;
     expect(acceptFolderSuggest(n)).toMatchObject({ created: null });
     expect(n.folder).toBe(f.id); expect(folders().length).toBe(before);
-    n.folder = ''; n.folderSuggest = { folderId: 'f-da-xoa', name: 'Sản phẩm', at: 1 };
+    n.folder = ''; n.folderSuggest = { folderId: 'f-da-xoa', name: 'Product', at: 1 };
     acceptFolderSuggest(n); expect(n.folder).toBe('san-pham');
   });
 
   it('thư mục gợi ý đã bị xoá và không còn thư mục trùng tên: tạo thư mục mới cùng tên rồi chuyển vào; Hoàn tác trả lại như cũ', () => {
     const n = own('n-a') as any; state.notes = [n];
-    n.folderSuggest = { folderId: 'khach-hang', name: 'Khách hàng', at: 1 };
+    n.folderSuggest = { folderId: 'khach-hang', name: 'Customers', at: 1 };
     deleteFolder('khach-hang');
     const list = clone(folders()); const suggest = clone(n.folderSuggest);
     const r = acceptFolderSuggest(n)!;
     expect(r.created).not.toBeNull();
-    expect(r.created!.id).not.toBe('khach-hang'); expect(r.created!.name).toBe('Khách hàng');
+    expect(r.created!.id).not.toBe('khach-hang'); expect(r.created!.name).toBe('Customers');
     expect(n.folder).toBe(r.created!.id); expect(n.folderSuggest).toBeUndefined();
     expect(folders()).toHaveLength(list.length + 1);
     undoAcceptFolderSuggest(n, r);
@@ -212,15 +213,15 @@ describe('thư mục mẫu đi cùng dữ liệu mẫu', () => {
   it('Xoá dữ liệu mẫu ở Trang chủ: hộp nói thư mục mẫu cũng được bỏ, xong thì mục Thư mục trống; Hoàn tác đưa thư mục về', () => {
     state.settings.firstRun = { dismissed: false, done: {} }; open('#/home');
     click($('[data-action="sample-clear"]'));
-    expect($('#modal-root .modal-body')?.textContent).toContain('Thư mục mẫu không còn ghi chú nào (Sản phẩm, Tuyển dụng, Khách hàng, Cá nhân) cũng được bỏ.');
+    expect($('#modal-root .modal-body')?.textContent).toContain('Sample folders left with no notes (Product, Hiring, Customers, Personal) will also be removed.');
     $('#modal-root [data-action="confirm-ok"]')!.click();
     expect(folders()).toEqual([]);
     expect(sidebarFolders()).toEqual([]);
-    expect($('#sidebar .folder-hint')?.textContent).toBe('Gom ghi chú theo dự án, khách hàng hay chủ đề.');
-    expect($('#sidebar [data-action="folder-new"]')?.textContent).toContain('Thư mục mới');
+    expect($('#sidebar .folder-hint')?.textContent).toBe('Group notes by project, client or topic.');
+    expect($('#sidebar [data-action="folder-new"]')?.textContent).toContain('New folder');
     expect(JSON.parse(mem.get(STORE_KEY)!).folders).toEqual([]);
     $('#toast-root [data-toast-undo]')!.click();
-    expect(sidebarFolders()).toEqual(['Sản phẩm', 'Tuyển dụng', 'Khách hàng', 'Cá nhân']);
+    expect(sidebarFolders()).toEqual(['Product', 'Hiring', 'Customers', 'Personal']);
   });
 });
 
@@ -234,9 +235,9 @@ describe('menu sổ (overlays/menu.ts) ở nút … của thư mục', () => {
     click(btn);
     expect($('#modal-root')!.children).toHaveLength(0);
     const m = menu()!;
-    expect(m.getAttribute('aria-label')).toBe('Thư mục Dự án');
-    expect($$('[role="menu"] [role="menuitem"]').map(b => b.textContent!.trim())).toEqual(['Đổi tên', 'Xoá thư mục']);
-    expect(document.activeElement?.textContent?.trim()).toBe('Đổi tên');
+    expect(m.getAttribute('aria-label')).toBe('Folder Dự án');
+    expect($$('[role="menu"] [role="menuitem"]').map(b => b.textContent!.trim())).toEqual(['Rename', 'Delete folder']);
+    expect(document.activeElement?.textContent?.trim()).toBe('Rename');
     expect(btn.getAttribute('aria-expanded')).toBe('true');
     expect(btn.getAttribute('aria-controls')).toBe(m.id);
   });
@@ -267,7 +268,7 @@ describe('menu sổ (overlays/menu.ts) ở nút … của thư mục', () => {
     click(more('Khách'));
     expect($$('[role="menu"]')).toHaveLength(1);
     expect(menu()).not.toBe(first);
-    expect(menu()!.getAttribute('aria-label')).toBe('Thư mục Khách');
+    expect(menu()!.getAttribute('aria-label')).toBe('Folder Khách');
   });
 
   it('chữ gõ trong menu không rơi xuống phím tắt của app', () => {
@@ -295,7 +296,7 @@ describe('thanh bên: đổi tên, tạo, xoá thư mục tại chỗ', () => {
     expect(f.name).toBe('Mới');
     expect(sidebarFolders()).toEqual(['Mới']);
     expect(editInput()).toBeNull();
-    expect(toasts().join()).toContain('Đã đổi tên thư mục thành “Mới”.');
+    expect(toasts().join()).toContain('Renamed folder to “Mới”.');
     expect(JSON.parse(mem.get(STORE_KEY)!).folders[0].name).toBe('Mới');
     expect(document.activeElement).toBe(more(f));
   });
@@ -318,16 +319,16 @@ describe('thanh bên: đổi tên, tạo, xoá thư mục tại chỗ', () => {
     click(more(f)); pick($('[role="menu"] [data-action="folder-rename"]'));
     typeName('  ');
     expect(editInput()!.getAttribute('aria-invalid')).toBe('true');
-    expect($('#sidebar [data-folder-error]')?.textContent).toBe('Nhập tên thư mục.');
+    expect($('#sidebar [data-folder-error]')?.textContent).toBe('Enter a folder name.');
     expect($('#sidebar [data-folder-error]')?.getAttribute('role')).toBe('alert');
     expect($('#modal-root')!.children).toHaveLength(0);
     typeName('khách HÀNG');
-    expect($('#sidebar [data-folder-error]')?.textContent).toBe('Đã có thư mục “Khách hàng”. Chọn tên khác.');
+    expect($('#sidebar [data-folder-error]')?.textContent).toBe('There’s already a folder named “Khách hàng”. Choose another name.');
     expect(f.name).toBe('Dự án');
     // Vẽ lại (ví dụ thông báo khác) vẫn giữ ô và lỗi
     render();
     expect(editInput()!.value).toBe('khách HÀNG');
-    expect($('#sidebar [data-folder-error]')?.textContent).toBe('Đã có thư mục “Khách hàng”. Chọn tên khác.');
+    expect($('#sidebar [data-folder-error]')?.textContent).toBe('There’s already a folder named “Khách hàng”. Choose another name.');
     const i = editInput()!; i.value = 'Khách mới'; onInput({ target: i });
     expect(i.hasAttribute('aria-invalid')).toBe(false);
     expect($('#sidebar [data-folder-error]')?.textContent).toBe('');
@@ -339,7 +340,7 @@ describe('thanh bên: đổi tên, tạo, xoá thư mục tại chỗ', () => {
     let i = editInput()!; i.value = 'Dự án 2026'; onFocusOut({ target: i });
     expect(f.name).toBe('Dự án 2026');
     expect(editInput()).toBeNull();
-    expect(toasts().join()).toContain('Đã đổi tên thư mục thành “Dự án 2026”.');
+    expect(toasts().join()).toContain('Renamed folder to “Dự án 2026”.');
 
     click(more(f)); pick($('[role="menu"] [data-action="folder-rename"]'));
     i = editInput()!; i.value = ''; onFocusOut({ target: i });
@@ -350,7 +351,7 @@ describe('thanh bên: đổi tên, tạo, xoá thư mục tại chỗ', () => {
     click(more(f)); pick($('[role="menu"] [data-action="folder-rename"]'));
     i = editInput()!; i.value = 'khách hàng'; onFocusOut({ target: i });
     expect(f.name).toBe('Dự án 2026');
-    expect(toasts().pop()).toContain('Đã có thư mục “Khách hàng”. Chọn tên khác.');
+    expect(toasts().pop()).toContain('There’s already a folder named “Khách hàng”. Choose another name.');
   });
 
   it('Thư mục mới: dòng ô nhập tại chỗ thay nút, Enter tạo (thứ tự theo lúc tạo, số 0, được lưu), focus về nút … của thư mục mới', () => {
@@ -364,14 +365,14 @@ describe('thanh bên: đổi tên, tạo, xoá thư mục tại chỗ', () => {
     expect(i.dataset.folderEdit).toBe('');
     expect(i.value).toBe('');
     typeName('  ');
-    expect($('#sidebar [data-folder-error]')?.textContent).toBe('Nhập tên thư mục.');
+    expect($('#sidebar [data-folder-error]')?.textContent).toBe('Enter a folder name.');
     typeName(' Dự án Sao Mai ');
     expect(sidebarFolders()).toEqual(['Dự án Sao Mai']);
     expect($('#sidebar [data-action="go-folder"] .small')?.textContent).toBe('0');
     expect($('#sidebar [data-action="folder-new"]')).not.toBeNull();
-    expect(toasts().join()).toContain('Đã tạo thư mục “Dự án Sao Mai”.');
+    expect(toasts().join()).toContain('Created folder “Dự án Sao Mai”.');
     expect(JSON.parse(mem.get(STORE_KEY)!).folders[0].name).toBe('Dự án Sao Mai');
-    expect(document.activeElement?.getAttribute('aria-label')).toBe('Tuỳ chọn thư mục Dự án Sao Mai');
+    expect(document.activeElement?.getAttribute('aria-label')).toBe('Options for folder Dự án Sao Mai');
 
     // Esc khi đang tạo: bỏ dòng, focus về nút Thư mục mới
     click($('#sidebar [data-action="folder-new"]'));
@@ -395,7 +396,7 @@ describe('thanh bên: đổi tên, tạo, xoá thư mục tại chỗ', () => {
     expect($$('#view .note-row')).toHaveLength(1);
     expect(document.activeElement).toBe($('#sidebar [data-action="folder-new"]'));
     const t = $('#toast-root .toast')!;
-    expect(t.textContent).toContain('Đã xoá thư mục “Dự án”. 1 ghi chú về không thư mục.');
+    expect(t.textContent).toContain('Deleted folder “Dự án”. 1 note is now in no folder.');
     t.querySelector<HTMLElement>('[data-toast-undo]')!.click();
     expect(folders().map(x => x.id)).toEqual([a.id, f.id, c.id]);
     expect(state.notes[0].folder).toBe(f.id);
@@ -405,7 +406,7 @@ describe('thanh bên: đổi tên, tạo, xoá thư mục tại chỗ', () => {
   it('thư mục trống: thông báo xoá không nêu số ghi chú', () => {
     const f = createFolder('Trống'); render();
     click(more(f)); pick($('[role="menu"] [data-action="folder-delete"]'));
-    expect(toasts().join()).toBe('Đã xoá thư mục “Trống”.Hoàn tác');
+    expect(toasts().join()).toBe('Deleted folder “Trống”.Undo');
   });
 });
 
@@ -418,8 +419,8 @@ describe('menu … của ghi chú và menu con Chuyển vào thư mục', () => 
     expect(noteMore().getAttribute('aria-haspopup')).toBe('menu');
     click(noteMore());
     expect($('#modal-root')!.children).toHaveLength(0);
-    expect(menu()!.getAttribute('aria-label')).toBe('Tuỳ chọn ghi chú');
-    expect($$('[role="menu"] [role="menuitem"]').map(b => b.textContent!.trim())).toEqual(['Chuyển vào thư mục', 'Nhân bản ghi chú', 'Xoá lời thoại (0 đoạn)', 'Xoá ghi chú']);
+    expect(menu()!.getAttribute('aria-label')).toBe('Note options');
+    expect($$('[role="menu"] [role="menuitem"]').map(b => b.textContent!.trim())).toEqual(['Move to folder', 'Duplicate note', 'Clear transcript (0 segments)', 'Delete note']);
     const mv = $('[role="menu"] [data-action="move-note"]')!;
     expect(mv.getAttribute('aria-haspopup')).toBe('menu');
     expect($('[role="menu"] [data-action="clear-transcript"]')!.getAttribute('aria-disabled')).toBe('true');
@@ -432,12 +433,12 @@ describe('menu … của ghi chú và menu con Chuyển vào thư mục', () => 
     const mv = $('[role="menu"] [data-action="move-note"]')!;
     key(mv, 'ArrowRight');
     const sub = menu(1)!;
-    expect(sub.getAttribute('aria-label')).toBe('Chuyển vào thư mục');
+    expect(sub.getAttribute('aria-label')).toBe('Move to folder');
     expect(mv.getAttribute('aria-expanded')).toBe('true');
     const picks = $$('[role="menu"][data-level="1"] [data-action="note-folder-pick"]');
     expect(picks.map(b => [b.dataset.folder, b.getAttribute('role'), b.getAttribute('aria-checked')])).toEqual([['', 'menuitemradio', 'true'], [f.id, 'menuitemradio', 'false']]);
     expect(document.activeElement).toBe(picks[0]);
-    expect($('[role="menu"][data-level="1"] [data-action="folder-new"]')?.textContent?.trim()).toBe('Thư mục mới');
+    expect($('[role="menu"][data-level="1"] [data-action="folder-new"]')?.textContent?.trim()).toBe('New folder');
     key(picks[0], 'ArrowLeft');
     expect(menu(1)).toBeNull();
     expect(document.activeElement).toBe(mv);
@@ -447,14 +448,14 @@ describe('menu … của ghi chú và menu con Chuyển vào thư mục', () => 
     expect(menuOpen()).toBe(false);
     expect($(`#sidebar [data-action="go-folder"][data-folder="${f.id}"] .small`)?.textContent).toBe('1');
     expect($('.editor-head .small')?.textContent).toContain('Khách hàng');
-    expect(toasts().join()).toContain('Đã chuyển vào thư mục “Khách hàng”.');
+    expect(toasts().join()).toContain('Moved to folder “Khách hàng”.');
     expect(document.activeElement).toBe(noteMore());
 
     click(noteMore()); key($('[role="menu"] [data-action="move-note"]'), 'ArrowRight');
     expect($('[role="menu"][data-level="1"] [data-action="note-folder-pick"][data-folder=""]')!.getAttribute('aria-checked')).toBe('false');
     pick($('[role="menu"][data-level="1"] [data-action="note-folder-pick"][data-folder=""]'));
     expect(state.notes[0].folder).toBe('');
-    expect(toasts().join()).toContain('Đã bỏ ghi chú khỏi thư mục.');
+    expect(toasts().join()).toContain('Note removed from its folder.');
   });
 
   it('Thư mục mới trong menu con: ô nhập ngay trong menu, tên rỗng báo lỗi tại chỗ, Esc trả lại mục, Enter tạo rồi chuyển ghi chú vào luôn', () => {
@@ -466,7 +467,7 @@ describe('menu … của ghi chú và menu con Chuyển vào thư mục', () => 
     expect(document.activeElement).toBe(i);
     expect(i.dataset.folderMenuNew).toBe('n-mine');
     editKey(i, 'Enter');
-    expect($('[role="menu"][data-level="1"] [data-folder-error]')?.textContent).toBe('Nhập tên thư mục.');
+    expect($('[role="menu"][data-level="1"] [data-folder-error]')?.textContent).toBe('Enter a folder name.');
     expect(folders()).toHaveLength(0);
     editKey(i, 'Escape');
     expect(menuOpen()).toBe(true);
@@ -478,7 +479,7 @@ describe('menu … của ghi chú và menu con Chuyển vào thư mục', () => 
     expect(folders().map(f => f.name)).toEqual(['Dự án A']);
     expect(state.notes[0].folder).toBe(folders()[0].id);
     expect(menuOpen()).toBe(false);
-    expect(toasts().join()).toContain('Đã tạo thư mục “Dự án A” và chuyển ghi chú vào.');
+    expect(toasts().join()).toContain('Created folder “Dự án A” and moved the note into it.');
     expect(document.activeElement).toBe(noteMore());
   });
 
@@ -486,7 +487,7 @@ describe('menu … của ghi chú và menu con Chuyển vào thư mục', () => 
     const f = createFolder('Nội bộ');
     open('#/note/n-mine');
     const sel = $('#folder-select') as HTMLSelectElement;
-    expect([...sel.options].map(o => [o.value, o.textContent])).toEqual([['', 'Không thư mục'], [f.id, 'Nội bộ']]);
+    expect([...sel.options].map(o => [o.value, o.textContent])).toEqual([['', 'No folder'], [f.id, 'Nội bộ']]);
   });
 });
 

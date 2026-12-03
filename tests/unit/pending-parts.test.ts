@@ -107,7 +107,7 @@ describe('Bản ghi dở lưu từng mẩu', () => {
     db.set('pending-0', new Blob(['HEAD'])); db.set('pending-1', new Blob(['-B'])); db.set('pending-2', new Blob(['-C']));
     localStorage.setItem(PENDING_KEY, JSON.stringify({ noteId: n.id, title: n.title, mime: MIME, seconds: 15, parts: 3, at: 1 }));
     await checkRecovery();
-    expect(modalTitle()).toBe('Khôi phục bản ghi dang dở?');
+    expect(modalTitle()).toBe('Recover the unfinished recording?');
     expect(await text(recovery.blob)).toBe('HEAD-B-C');
     expect(recovery.blob.type).toBe(MIME);
     await recoverSave();
@@ -136,7 +136,7 @@ describe('Bản ghi dở lưu từng mẩu', () => {
     db.set('pending', new Blob(['OLD'], { type: MIME }));
     localStorage.setItem(PENDING_KEY, JSON.stringify({ noteId: n.id, title: n.title, mime: MIME, seconds: 7, at: 1 }));
     await checkRecovery();
-    expect(modalTitle()).toBe('Khôi phục bản ghi dang dở?');
+    expect(modalTitle()).toBe('Recover the unfinished recording?');
     expect(await text(recovery.blob)).toBe('OLD');
     await recoverSave();
     expect(n.audio).toMatchObject({ recovered: true, mime: MIME, duration: 7 });

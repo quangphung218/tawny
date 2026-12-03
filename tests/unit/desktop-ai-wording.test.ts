@@ -11,14 +11,16 @@ import { renderRecordings } from '../../src/screens/recordings';
 import { policyText, renderSettings } from '../../src/screens/settings';
 
 /* Bản desktop gọi Ollama, LM Studio, whisper.cpp qua tiến trình chính và cất key ở Keychain:
-   chữ ở Model AI, Cài đặt, Ghi âm không nói tới CORS hay trình duyệt. Bản web giữ chữ cũ. */
+   chữ ở Model AI, Cài đặt, Ghi âm không nói tới CORS hay trình duyệt (browser). Bản web giữ chữ cũ.
+   Chữ lấy từ từ điển English (giao diện mặc định); luật cấm áp cho cả chữ Việt lẫn English. */
 const BUNDLED = 'http://127.0.0.1:51234';
 function desktop({ keychain = true, whisper = { endpoint: BUNDLED } as { endpoint: string } | null } = {}) {
   const secrets = { available: () => keychain, has: () => ({ has: false, hint: '' }), set: () => true, delete: () => {} };
   (window as any).cuNot = { platform: 'darwin', askMicrophone: async () => true, whisper, secrets };
   resetSecretsForTest();
 }
-const WEB_ONLY = /trình duyệt|index\.html|Chrome|CORS|OLLAMA_ORIGINS/i;
+const WEB_ONLY = /trình duyệt|browser|index\.html|Chrome|CORS|OLLAMA_ORIGINS/i;
+const BROWSER = /trình duyệt|browser/i;
 const text = (html: string) => { const d = document.createElement('div'); d.innerHTML = html; return d.textContent || ''; };
 const withCloudLlm = () => { privCfg().localOnly = false; ui.aiDraft = { llm: 'openai' }; };
 
@@ -31,44 +33,44 @@ describe('desktop: Model AI, Cài đặt, Ghi âm', () => {
   it('corsHelp chỉ cách mở server, không nhắc CORS', () => {
     for (const pid of ['ollama', 'oai-local', 'local-stt']) expect(corsHelp(pid), pid).not.toMatch(WEB_ONLY);
     expect(corsHelp('ollama')).not.toContain('OLLAMA_ORIGINS');
-    expect(text(corsHelp('ollama'))).toBe('Mở app Ollama (hoặc chạy ollama serve) rồi bấm Thử lại.');
-    expect(text(corsHelp('oai-local'))).toBe('Trong LM Studio: tab Developer › bật Start server.');
-    expect(corsHelp('local-stt')).toContain('Thoát hẳn Cú Nốt (⌘Q) rồi mở lại.');
+    expect(text(corsHelp('ollama'))).toBe('Open the Ollama app (or run ollama serve), then click Try again.');
+    expect(text(corsHelp('oai-local'))).toBe('In LM Studio: Developer tab › turn on Start server.');
+    expect(corsHelp('local-stt')).toContain('Quit Tawny (⌘Q) and open it again.');
   });
   it('whisper.cpp không đóng gói: không bảo mở lại app', () => {
     delete (window as any).cuNot; desktop({ whisper: null });
     expect(corsHelp('local-stt')).not.toMatch(WEB_ONLY);
-    expect(corsHelp('local-stt')).not.toContain('đi kèm app');
+    expect(corsHelp('local-stt')).not.toMatch(/đi kèm app|bundled/i);
   });
   it('chính sách quyền riêng tư: key ở Keychain, không nhắc trình duyệt', () => {
-    expect(policyText()).not.toContain('trình duyệt');
-    expect(policyText()).toContain('API key: Lưu trong Keychain của máy');
+    expect(policyText()).not.toMatch(BROWSER);
+    expect(policyText()).toContain('API key: Stored in this Mac’s Keychain');
   });
   it('desktop không có Keychain: key vẫn chỉ lưu trên máy', () => {
     delete (window as any).cuNot; desktop({ keychain: false });
-    expect(policyText()).not.toContain('trình duyệt');
-    expect(policyText()).toContain('API key: Chỉ lưu trên máy này');
+    expect(policyText()).not.toMatch(BROWSER);
+    expect(policyText()).toContain('API key: Stored only on this Mac');
   });
   it('ô API key ở Model AI ghi Keychain', () => {
     withCloudLlm();
     const t = text(renderAI());
-    expect(t).toContain('Lưu trong Keychain của máy.');
-    expect(t).not.toContain('chỉ trong trình duyệt');
+    expect(t).toContain('Stored in this Mac’s Keychain.');
+    expect(t).not.toMatch(/chỉ trong trình duyệt|only in the browser/i);
   });
   it('Cài đặt: môi trường chạy, bộ nhớ, privacy-note, lịch trên máy Mac thay lịch mô phỏng', () => {
     const t = text(renderSettings());
-    expect(t).toContain('Đang chạy: Ứng dụng Cú Nốt trên máy.');
-    expect(t).toContain('Bộ nhớ của app');
-    expect(t).not.toContain('Bộ nhớ trình duyệt');
-    expect(t).not.toContain('máy chủ Google');
-    expect(t).toContain('Lịch trên máy Mac');
-    expect(t).not.toContain('Tự tạo ghi chú theo lịch · mô phỏng');
-    expect(t).not.toContain('Microsoft 365 và Exchange · mô phỏng');
+    expect(t).toContain('Running: Tawny app on this Mac.');
+    expect(t).toContain('App storage');
+    expect(t).not.toContain('Browser storage');
+    expect(t).not.toMatch(/máy chủ Google|Google’s servers/);
+    expect(t).toContain('Mac calendar');
+    expect(t).not.toContain('Create notes from your calendar · simulated');
+    expect(t).not.toContain('Microsoft 365 and Exchange · simulated');
   });
   it('Ghi âm: lưu trên máy này', () => {
     const t = text(renderRecordings());
-    expect(t).toContain('Lưu trên máy này. Tải về những file quan trọng.');
-    expect(t).not.toContain('trong trình duyệt trên máy này');
+    expect(t).toContain('Stored on this computer. Download the files you want to keep.');
+    expect(t).not.toMatch(/trong trình duyệt trên máy này|in this browser on this computer/i);
   });
 });
 
@@ -84,49 +86,49 @@ describe('Model AI: ô model khoá kèm lý do, key che, Xoá key', () => {
   it('không còn chữ mô phỏng; chưa kết nối: nhãn Chưa kết nối, ô model khoá kèm lý do, nút Kết nối', () => {
     desktopWithKey(false); withCloudLlm();
     const d = html(); const s = llm(d);
-    expect(d.textContent).not.toMatch(/mô phỏng/i);
+    expect(d.textContent).not.toMatch(/mô phỏng|simulated/i);
     expect(d.querySelector('.ai-sim-note')).toBeNull();
-    expect(s.querySelector('.ai-slot-head .badge')!.textContent).toBe('Chưa kết nối');
+    expect(s.querySelector('.ai-slot-head .badge')!.textContent).toBe('Not connected');
     const sel = s.querySelector('select#ai-llm-model') as HTMLSelectElement;
     expect(sel.disabled).toBe(true);
     expect(sel.getAttribute('aria-describedby')).toBe('ai-llm-model-hint');
-    expect(s.querySelector('#ai-llm-model-hint')!.textContent).toBe('Bấm Kết nối để lấy danh sách model');
+    expect(s.querySelector('#ai-llm-model-hint')!.textContent).toBe('Click Connect to load the model list');
     const btn = s.querySelector('[data-action="ai-test"]') as HTMLButtonElement;
-    expect(btn.textContent).toBe('Kết nối'); expect(btn.disabled).toBe(false);
+    expect(btn.textContent).toBe('Connect'); expect(btn.disabled).toBe(false);
     const key = s.querySelector('#ai-llm-key') as HTMLInputElement;
-    expect(key.value).toBe(''); expect(key.placeholder).toBe('Dán API key của OpenAI');
+    expect(key.value).toBe(''); expect(key.placeholder).toBe('Paste your OpenAI API key');
     expect(s.querySelector('[data-action="ai-key-remove"]')).toBeNull();
   });
   it('đã có key: ô key trống, placeholder 4 ký tự cuối, có nút Xoá key', () => {
     desktopWithKey(); withCloudLlm();
     const s = llm(html());
     const key = s.querySelector('#ai-llm-key') as HTMLInputElement;
-    expect(key.value).toBe(''); expect(key.placeholder).toBe('Đã lưu key ••••1234');
-    expect(s.querySelector('[data-action="ai-key-remove"]')!.textContent).toBe('Xoá key');
+    expect(key.value).toBe(''); expect(key.placeholder).toBe('Saved key ••••1234');
+    expect(s.querySelector('[data-action="ai-key-remove"]')!.textContent).toBe('Remove key');
   });
   it('đã kết nối: Đã kết nối · N model, option đầu Chọn model… rỗng, nút Kết nối lại; ghi chú luồng nói rõ tóm tắt gọi thật và tính phí', () => {
     desktopWithKey(); withCloudLlm();
     aiCfg().pstatus.openai = { ok: true, models: ['gpt-4.1', 'gpt-4o-mini'] };
     const d = html(); const s = llm(d);
-    expect(s.querySelector('.ai-slot-head .badge')!.textContent).toBe('Đã kết nối · 2 model');
+    expect(s.querySelector('.ai-slot-head .badge')!.textContent).toBe('Connected · 2 models');
     const sel = s.querySelector('select#ai-llm-model') as HTMLSelectElement;
     expect(sel.disabled).toBe(false);
-    expect([...sel.options].map(o => [o.value, o.textContent])).toEqual([['', 'Chọn model…'], ['gpt-4.1', 'gpt-4.1'], ['gpt-4o-mini', 'gpt-4o-mini']]);
+    expect([...sel.options].map(o => [o.value, o.textContent])).toEqual([['', 'Choose a model…'], ['gpt-4.1', 'gpt-4.1'], ['gpt-4o-mini', 'gpt-4o-mini']]);
     expect(sel.value).toBe('');
-    expect(s.querySelector('[data-action="ai-test"]')!.textContent).toBe('Kết nối lại');
+    expect(s.querySelector('[data-action="ai-test"]')!.textContent).toBe('Reconnect');
     // Hỏi đáp cùng quy tắc
     const chat = s.querySelector('select#ai-chat-model') as HTMLSelectElement;
-    expect(chat.disabled).toBe(false); expect(chat.options[0].textContent).toBe('Chọn model…');
+    expect(chat.disabled).toBe(false); expect(chat.options[0].textContent).toBe('Choose a model…');
 
     // Đang dùng OpenAI đã kết nối: luồng ghi gọi thật, gửi dữ liệu đi và tính phí; không còn chữ kết quả mẫu
     aiCfg().llm.provider = 'openai'; ui.aiDraft = undefined;
     const flow = html().querySelector('.ai-flow')!.textContent!;
     expect(flow).toContain('OpenAI · ');
-    expect(flow).toContain('gọi thật, gửi lời thoại lên OpenAI và tính phí theo tài khoản');
-    expect(flow).not.toContain('kết quả mẫu');
+    expect(flow).toContain('live calls, sends transcripts to OpenAI and bills your account');
+    expect(flow).not.toMatch(/kết quả mẫu|sample/i);
     // Chưa kết nối: chỉ ghi chưa kết nối
     delete aiCfg().pstatus.openai;
-    expect(html().querySelector('.ai-flow')!.textContent).toContain('OpenAI · chưa chọn model · chưa kết nối');
+    expect(html().querySelector('.ai-flow')!.textContent).toContain('OpenAI · no model selected · not connected');
   });
   it('model đã chọn không còn trong danh sách: cảnh báo trong ô, không tự chọn model khác', () => {
     desktopWithKey(); withCloudLlm();
@@ -135,16 +137,18 @@ describe('Model AI: ô model khoá kèm lý do, key che, Xoá key', () => {
     const s = llm(html());
     const sel = s.querySelector('select#ai-llm-model') as HTMLSelectElement;
     expect(sel.value).toBe('');
-    expect(s.querySelector('#ai-llm-model-hint')!.textContent).toBe('Model gpt-4-old không còn trong danh sách. Chọn model khác.');
+    expect(s.querySelector('#ai-llm-model-hint')!.textContent).toBe('Model gpt-4-old is no longer in the list. Choose another model.');
   });
   it('kết nối lỗi: nhãn Lỗi, ô model khoá, lý do chỉ tới lỗi', () => {
     desktopWithKey(); withCloudLlm();
-    aiCfg().pstatus.openai = { ok: false, kind: 'auth', error: 'Key không hợp lệ hoặc đã bị thu hồi.' };
+    aiCfg().pstatus.openai = { ok: false, kind: 'auth', error: 'The key is invalid or has been revoked.' };
     const s = llm(html());
-    expect(s.querySelector('.ai-slot-head .badge')!.textContent).toBe('Lỗi');
-    expect(s.querySelector('.ai-err')!.textContent).toContain('Key không hợp lệ');
+    expect(s.querySelector('.ai-slot-head .badge')!.textContent).toBe('Error');
+    expect(s.querySelector('.ai-err')!.textContent).toContain('The key is invalid');
     expect((s.querySelector('select#ai-llm-model') as HTMLSelectElement).disabled).toBe(true);
-    expect(s.querySelector('#ai-llm-model-hint')!.textContent).toContain('Kết nối lại');
+    // Lý do gọi đúng tên nút đang hiện (có pstatus thì nút ghi Reconnect / Kết nối lại)
+    expect(s.querySelector('[data-action="ai-test"]')!.textContent).toBe('Reconnect');
+    expect(s.querySelector('#ai-llm-model-hint')!.textContent).toContain('Reconnect');
   });
   it('bản web: nút Kết nối của nhà cung cấp đám mây tắt, lý do Cần bản desktop', () => {
     withCloudLlm();
@@ -152,28 +156,28 @@ describe('Model AI: ô model khoá kèm lý do, key che, Xoá key', () => {
     const btn = s.querySelector('[data-action="ai-test"]') as HTMLButtonElement;
     expect(btn.disabled).toBe(true);
     expect(btn.getAttribute('aria-describedby')).toBe('ai-llm-connect-why');
-    expect(s.querySelector('#ai-llm-connect-why')!.textContent).toBe('Cần bản desktop');
-    expect(s.querySelector('#ai-llm-model-hint')!.textContent).toBe('Kết nối OpenAI cần bản desktop Cú Nốt.');
+    expect(s.querySelector('#ai-llm-connect-why')!.textContent).toBe('Requires the desktop app');
+    expect(s.querySelector('#ai-llm-model-hint')!.textContent).toBe('Connecting OpenAI requires the Tawny desktop app.');
   });
 });
 
 describe('bản web giữ nguyên chữ cũ', () => {
   it('corsHelp', () => {
-    expect(corsHelp('ollama')).toBe('Chạy Ollama với <code>OLLAMA_ORIGINS="*" ollama serve</code> để trình duyệt gọi được.');
-    expect(corsHelp('oai-local')).toBe('Trong LM Studio: tab Developer › bật <strong>Start server</strong> và <strong>Enable CORS</strong>.');
+    expect(corsHelp('ollama')).toBe('Run Ollama with <code>OLLAMA_ORIGINS="*" ollama serve</code> so the browser can reach it.');
+    expect(corsHelp('oai-local')).toBe('In LM Studio: Developer tab › turn on <strong>Start server</strong> and <strong>Enable CORS</strong>.');
     expect(corsHelp('local-stt')).toContain('whisper-server');
   });
   it('chính sách và ô API key', () => {
-    expect(policyText()).toContain('API key: Chỉ lưu trong trình duyệt trên máy này, không gửi đi đâu khác ngoài nhà cung cấp tương ứng.');
+    expect(policyText()).toContain('API key: Stored only in the browser on this computer, never sent anywhere except the matching provider.');
     withCloudLlm();
-    expect(text(renderAI())).toContain('Mỗi nhà cung cấp lưu key riêng, chỉ trong trình duyệt trên máy này.');
+    expect(text(renderAI())).toContain('Each provider keeps its own key, only in the browser on this computer.');
   });
   it('Cài đặt và Ghi âm: chữ cũ, chỉ thêm nhãn mô phỏng cho Lịch', () => {
     const t = text(renderSettings());
-    expect(t).toContain('Bộ nhớ trình duyệt');
-    expect(t).toContain('Âm thanh chỉ đi qua máy chủ Google khi bạn cho phép nhận dạng qua Google.');
-    expect(t).not.toContain('Ứng dụng Cú Nốt trên máy');
-    expect(t).toContain('Tự tạo ghi chú theo lịch · mô phỏng');
-    expect(text(renderRecordings())).toContain('Lưu trong trình duyệt trên máy này. Tải về những file quan trọng.');
+    expect(t).toContain('Browser storage');
+    expect(t).toContain('Audio only goes through Google’s servers when you allow recognition via Google.');
+    expect(t).not.toContain('Tawny app on this Mac');
+    expect(t).toContain('Create notes from your calendar · simulated');
+    expect(text(renderRecordings())).toContain('Stored in this browser on this computer. Download the files you want to keep.');
   });
 });

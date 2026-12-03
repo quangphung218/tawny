@@ -26,7 +26,7 @@ describe('danh sách nguồn lời thoại', () => {
     }
     expect(provList('stt').map(p => p.id)).toEqual(['browser', 'local-stt']);
   });
-  /* Desktop lọc thêm 'Trình duyệt' nên chỉ còn whisper.cpp. */
+  /* Desktop lọc thêm 'Browser' nên chỉ còn whisper.cpp. */
   for (const [name, setup, want] of [['web', () => {}, ['browser', 'local-stt']], ['desktop', desktop, ['local-stt']]] as const) {
     it(`Model AI (${name}): Bước 1 chỉ có ${want.join(', ')}, không có thẻ OpenAI, Deepgram`, () => {
       setup();

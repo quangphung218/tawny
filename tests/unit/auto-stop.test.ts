@@ -39,9 +39,9 @@ async function startRec(extra: Record<string, any> = {}) {
   return n;
 }
 const has = (s: string) => toasts().some(t => t.includes(s));
-const SILENT = (m: number) => `Mình đã tự dừng vì ${m} phút không có tiếng.`;
-const CAL = 'Mình đã tự dừng vì đã quá giờ kết thúc trong lịch và không còn tiếng.';
-const SLEEP = 'Mình đã dừng và lưu vì máy chuyển sang chế độ ngủ.';
+const SILENT = (m: number) => `Stopped automatically after ${m} minutes of silence.`;
+const CAL = 'Stopped automatically: the meeting’s calendar end time has passed and it’s quiet.';
+const SLEEP = 'Stopped and saved because the computer went to sleep.';
 
 beforeEach(async () => {
   freezeTime(); mem.clear(); db.clear(); mountApp();

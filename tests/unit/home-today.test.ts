@@ -37,16 +37,16 @@ describe('Trang chủ, mục Hôm nay', () => {
     const html = todayHTML();
     expect(html).toContain('Ghi âm vừa xong');
     expect(html).toContain('href="#/note/n-mine"');
-    expect(html).not.toContain('Hôm nay lịch trống');
+    expect(html).not.toContain('Nothing on your calendar today');
     expect(document.querySelector('.home-grid .timeline .meeting-card a[href="#/note/n-mine"]')).not.toBeNull();
-    expect(document.querySelector('.hero')?.textContent).toContain('Hôm nay có 0 cuộc họp trong lịch.');
+    expect(document.querySelector('.hero')?.textContent).toContain('No meetings on your calendar today.');
   });
 
   it('không có gì hôm nay thì vẫn báo lịch trống', () => {
     state.notes = [];
     open('#/home');
     const html = todayHTML();
-    expect(html).toContain('Hôm nay lịch trống');
+    expect(html).toContain('Nothing on your calendar today');
     expect(todayBlock().some(el => el.classList.contains('list'))).toBe(false);
   });
 
@@ -62,8 +62,8 @@ describe('Trang chủ, mục Hôm nay', () => {
     expect(block[0].classList.contains('timeline')).toBe(true);
     const titles = Array.from(block[0].querySelectorAll('.meeting-card h3')).map(s => s.textContent);
     expect(titles).toEqual(['Họp trong lịch', 'Ghi muộn', 'Ghi sớm']);
-    expect(todayHTML()).not.toContain('Hôm nay lịch trống');
-    expect(document.querySelector('.hero')?.textContent).toContain('Hôm nay có 1 cuộc họp trong lịch.');
+    expect(todayHTML()).not.toContain('Nothing on your calendar today');
+    expect(document.querySelector('.hero')?.textContent).toContain('1 meeting on your calendar today.');
   });
 
   const cardOf = (id: string) => Array.from(document.querySelectorAll('.timeline .meeting-card')).filter(c => c.querySelector(`a[href="#/note/${id}"]`));
@@ -75,9 +75,9 @@ describe('Trang chủ, mục Hôm nay', () => {
     expect(cards.length).toBe(1);
     const btn = cards[0].querySelector('a.btn.btn-sm.btn-accent')!;
     expect(btn.getAttribute('href')).toBe('#/note/n-tr');
-    expect(btn.textContent).toContain('Tóm tắt cuộc họp');
+    expect(btn.textContent).toContain('Summarize meeting');
     expect(cards[0].querySelector('.meeting-time strong')?.textContent).toBe('10:15');
-    expect(cards[0].querySelector('.meeting-time span')?.textContent).toBe('12 phút');
+    expect(cards[0].querySelector('.meeting-time span')?.textContent).toBe('12 min');
     expect(document.querySelectorAll('.home-grid a[href="#/note/n-tr"]').length).toBe(1);
   });
 
@@ -88,9 +88,9 @@ describe('Trang chủ, mục Hôm nay', () => {
     const cards = cardOf('n-done');
     expect(cards.length).toBe(1);
     const btn = cards[0].querySelector('a.btn.btn-sm')!;
-    expect(btn.textContent).toContain('Xem ghi chú');
+    expect(btn.textContent).toContain('View note');
     expect(btn.classList.contains('btn-accent')).toBe(false);
-    expect(cards[0].textContent).not.toContain('Tóm tắt cuộc họp');
+    expect(cards[0].textContent).not.toContain('Summarize meeting');
     expect(cards[0].querySelector('.meeting-time span')?.textContent).toBe('');
     expect(document.querySelectorAll('.home-grid a[href="#/note/n-done"]').length).toBe(1);
   });
@@ -102,8 +102,8 @@ describe('Trang chủ, mục Hôm nay', () => {
     ] as any;
     Object.assign(rec, { active: true, noteId: 'n-live' });
     open('#/home');
-    expect(cardOf('n-empty')[0].textContent).toContain('Mở ghi chú');
-    expect(cardOf('n-live')[0].textContent).toContain('Quay lại ghi');
+    expect(cardOf('n-empty')[0].textContent).toContain('Open note');
+    expect(cardOf('n-live')[0].textContent).toContain('Back to recording');
   });
 
   it('ghi chú tự ghi đang ghi: nhãn Đang ghi khớp nút Quay lại ghi, không còn nhãn Trống', () => {
@@ -111,21 +111,21 @@ describe('Trang chủ, mục Hôm nay', () => {
     Object.assign(rec, { active: true, noteId: 'n-live' });
     open('#/home');
     const card = cardOf('n-live')[0];
-    expect(card.querySelector('a.btn.btn-primary')?.textContent).toContain('Quay lại ghi');
+    expect(card.querySelector('a.btn.btn-primary')?.textContent).toContain('Back to recording');
     const badge = card.querySelector('.badge')!;
     expect(badge.classList.contains('badge-live')).toBe(true);
-    expect(badge.textContent).toBe('Đang ghi');
-    expect(card.textContent).not.toContain('Trống');
+    expect(badge.textContent).toBe('Recording');
+    expect(card.textContent).not.toContain('Empty');
   });
 
   it('ghi chú tự ghi chỉ có file ghi âm: nhãn Chưa tóm tắt khớp nút Tóm tắt cuộc họp', () => {
     state.notes = [own('n-audio', { date: todayISO(), start: '12:00', raw: '', audio: { id: 'a-1', mime: 'audio/webm', size: 2048, duration: 30, createdAt: Date.now() } })] as any;
     open('#/home');
     const card = cardOf('n-audio')[0];
-    expect(card.querySelector('a.btn.btn-accent')?.textContent).toContain('Tóm tắt cuộc họp');
+    expect(card.querySelector('a.btn.btn-accent')?.textContent).toContain('Summarize meeting');
     const badge = card.querySelector('.badge')!;
     expect(badge.classList.contains('badge-raw')).toBe(true);
-    expect(badge.textContent).toBe('Chưa tóm tắt');
-    expect(card.textContent).not.toContain('Trống');
+    expect(badge.textContent).toBe('Not summarized');
+    expect(card.textContent).not.toContain('Empty');
   });
 });

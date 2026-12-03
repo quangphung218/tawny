@@ -26,7 +26,7 @@ afterEach(() => { vi.clearAllTimers(); vi.useRealTimers(); });
 describe('Mục Nhãn ở màn Ghi chú', () => {
   it('liệt kê mọi nhãn đang dùng kèm số đếm, dưới các thư mục', () => {
     const nav = $('.folder-nav')!;
-    expect(nav.querySelector('.tag-nav .side-label')!.textContent).toBe('Nhãn');
+    expect(nav.querySelector('.tag-nav .side-label')!.textContent).toBe('Tags');
     expect(tagBtn('sales')!.querySelector('.small')!.textContent).toBe('2');
     expect(tagBtn('standup')!.getAttribute('aria-pressed')).toBe('false');
     const order = [...nav.querySelectorAll('[data-action]')].map(b => b.getAttribute('data-action'));
@@ -46,13 +46,13 @@ describe('Mục Nhãn ở màn Ghi chú', () => {
   });
 
   it('kết hợp với thư mục; không còn ghi chú nào thì empty state nêu nhãn, Xoá bộ lọc bỏ cả nhãn', () => {
-    click(tagBtn('ý tưởng'));
+    click(tagBtn('ideas'));
     expect(rows()).toBe(2);
     click($('.folder-nav [data-action="notes-folder"][data-value="ca-nhan"]'));
     expect(rows()).toBe(1);
     click($('.folder-nav [data-action="notes-folder"][data-value="khach-hang"]'));
     expect(rows()).toBe(0);
-    expect($('#view .empty')!.textContent).toContain('có nhãn “ý tưởng”');
+    expect($('#view .empty')!.textContent).toContain('tagged “ideas”');
     click($('#view [data-action="notes-clear"]'));
     expect(ui.notesTag).toBe('');
     expect(ui.notesFolder).toBe('all');
@@ -61,8 +61,8 @@ describe('Mục Nhãn ở màn Ghi chú', () => {
 
   it('kết hợp với từ khoá', () => {
     click(tagBtn('sales'));
-    ui.searchQuery = 'không có chữ này'; render();
-    expect($('#view .empty')!.textContent).toContain('có nhãn “sales” khớp với “không có chữ này”');
+    ui.searchQuery = 'no such words'; render();
+    expect($('#view .empty')!.textContent).toContain('No notes tagged “sales” match “no such words”.');
   });
 
   it('nhãn đang lọc bị bỏ khỏi mọi ghi chú thì tự thôi lọc', () => {

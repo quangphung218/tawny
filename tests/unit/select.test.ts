@@ -66,11 +66,11 @@ describe('ô chọn tự vẽ', () => {
   });
 
   it('optgroup thành nhóm có tiêu đề, data-hint thành nhãn phụ, mục tắt bị bỏ qua khi đi bằng mũi tên', () => {
-    const { box } = mount('<select class="input" id="g"><optgroup label="Trên máy"><option value="1" data-hint="Trên máy">qwen</option><option value="2" disabled>llama</option></optgroup><optgroup label="Google"><option value="3">gemini</option></optgroup></select>');
+    const { box } = mount('<select class="input" id="g"><optgroup label="On device"><option value="1" data-hint="On device">qwen</option><option value="2" disabled>llama</option></optgroup><optgroup label="Google"><option value="3">gemini</option></optgroup></select>');
     box.focus(); key(box, 'Enter');
     const groups = document.querySelectorAll('.sel-pop [role="group"]');
-    expect(Array.from(groups).map(g => document.getElementById(g.getAttribute('aria-labelledby')!)!.textContent)).toEqual(['Trên máy', 'Google']);
-    expect(document.querySelector('.sel-opt .sel-hint')!.textContent).toBe('Trên máy');
+    expect(Array.from(groups).map(g => document.getElementById(g.getAttribute('aria-labelledby')!)!.textContent)).toEqual(['On device', 'Google']);
+    expect(document.querySelector('.sel-opt .sel-hint')!.textContent).toBe('On device');
     key(box, 'ArrowDown');
     expect(document.getElementById(box.getAttribute('aria-activedescendant')!)!.textContent).toBe('gemini');
   });
@@ -191,7 +191,10 @@ describe('ô gõ có gợi ý (input list=)', () => {
 
 describe('prototype giữ cùng bản ô chọn', () => {
   it('thân hàm trong docs/spec/index.html giống src/core/select.ts', () => {
-    const body = (s: string) => s.slice(s.indexOf('const SEL_CHEV'), s.indexOf('selEnhance(document);')).replace(/^export /gm, '');
+    // src/core/select.ts lấy aria-label nút mở gợi ý từ t() (giao diện nhiều ngôn ngữ); prototype viết sẵn chữ Việt.
+    // Chuẩn hoá chỗ đó về cùng một chữ rồi so: test giữ logic ô chọn giống prototype, không so chữ giao diện.
+    const body = (s: string) => s.slice(s.indexOf('const SEL_CHEV'), s.indexOf('selEnhance(document);')).replace(/^export /gm, '')
+      .replace("' + t('core.select.openSuggestions') + '", 'Mở danh sách gợi ý');
     expect(body(readFileSync('docs/spec/index.html', 'utf8'))).toBe(body(readFileSync('src/core/select.ts', 'utf8')));
   });
 });

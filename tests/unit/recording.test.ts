@@ -59,7 +59,7 @@ describe('needCheck: khi nào hiện hộp Kiểm tra trước khi ghi (mục 4.
   it('GA-08 bấm Ghi âm lần đầu mở hộp Kiểm tra trước khi ghi, chưa ghi', async () => {
     const n = newNote();
     const p = recStart(n.id); await vi.advanceTimersByTimeAsync(10); await p;
-    expect(modalTitle()).toBe('Kiểm tra trước khi ghi');
+    expect(modalTitle()).toBe('Check before recording');
     expect(document.querySelector('#pc-meter')).not.toBeNull();
     expect(rec.active).toBe(false);
   });
@@ -75,7 +75,7 @@ describe('needCheck: khi nào hiện hộp Kiểm tra trước khi ghi (mục 4.
     const p = recStart(n.id); await vi.advanceTimersByTimeAsync(1500); await p;
     expect(modalTitle()).toBeNull();
     expect(rec).toMatchObject({ active: true, mode: 'real', noteId: n.id });
-    expect(toasts().some(t => t.includes('Đã bắt đầu ghi') && t.includes('Nhớ báo mọi người là đang ghi'))).toBe(true);
+    expect(toasts().some(t => t.includes('Recording started') && t.includes('Remember to tell everyone you’re recording'))).toBe(true);
     recStop({ silentReview: true }); await vi.advanceTimersByTimeAsync(10);
   });
 
@@ -124,7 +124,7 @@ describe('ensureLiveMic: micro im lặng thì thử micro khác (mục 4.1 bư�
     expect(recCfg().micId).toBe('usb-2');
     expect(recCfg().lastOk).toMatchObject({ micId: 'usb-2', source: 'mic' });
     expect(s.track.stop).toHaveBeenCalled();
-    expect(toasts().some(t => t.includes('không thu được tiếng') && t.includes('Micro usb-2'))).toBe(true);
+    expect(toasts().some(t => t.includes('isn’t picking up sound') && t.includes('Micro usb-2'))).toBe(true);
   });
 
   it('GA-14 tất cả micro đều im: vẫn dùng micro đang chọn, không đổi bừa', async () => {
@@ -172,7 +172,7 @@ describe('Lúc đang ghi: lưu tạm và khôi phục (mục 4.1 bước 5)', ()
     // Giả trình duyệt bị tắt: mọi bộ đếm biến mất, không kịp chạy recStop
     vi.clearAllTimers(); Object.assign(rec, { active: false, mode: null, noteId: null }); mountApp();
     await checkRecovery();
-    expect(modalTitle()).toBe('Khôi phục bản ghi dang dở?');
+    expect(modalTitle()).toBe('Recover the unfinished recording?');
     expect(document.querySelector('#modal-root')!.textContent).toContain(n.title);
     await recoverSave();
     expect(n.audio).toMatchObject({ recovered: true, mime: 'audio/webm;codecs=opus' });
@@ -194,13 +194,13 @@ describe('Lúc đang ghi: lưu tạm và khôi phục (mục 4.1 bước 5)', ()
     expect(s.track.onended).toBe(micLost);
     s.track.onended!();
     expect(rec.active).toBe(false);
-    expect(modalTitle()).toBe('Micro vừa bị ngắt');
+    expect(modalTitle()).toBe('Microphone disconnected');
     expect(document.querySelector('#modal-root')!.textContent).toContain('00:12');
     await vi.advanceTimersByTimeAsync(10);
     expect(n.audio).toMatchObject({ duration: 12, mime: 'audio/webm;codecs=opus' });
     expect(db.get(n.audio.id)!.size).toBeGreaterThan(0);
     // Không mở hộp Xem lại hay chạy nền đè lên thông báo
-    expect(modalTitle()).toBe('Micro vừa bị ngắt');
+    expect(modalTitle()).toBe('Microphone disconnected');
     expect(proc.noteId).toBeNull();
   });
 });
@@ -212,7 +212,7 @@ describe('Ghi đè bản ghi cũ', () => {
     db.set('a-old', new Blob(['x']));
     Object.assign(n, { duration: 30, audio: { id: 'a-old', mime: 'audio/webm', size: 1, duration: 1800, createdAt: 1 }, transcript: [['me', 'Cũ']] });
     await recStart(n.id, { sample: true });
-    expect(modalTitle()).toBe('Ghi đè bản ghi âm cũ?');
+    expect(modalTitle()).toBe('Replace the old recording?');
     (document.querySelector('[data-action="confirm-ok"]') as HTMLElement).click();
     expect(rec).toMatchObject({ active: true, mode: 'sample', noteId: n.id });
     expect(n.audio).toBeUndefined();
@@ -247,13 +247,13 @@ describe('recStop: sau khi dừng ghi theo settings.autoEnhance (mục 4.1 bư�
     expect(n.tsource).toBe('whisper-pending');
     await vi.advanceTimersByTimeAsync(30000);
     recStop();
-    await vi.waitFor(() => expect(proc.stage).toBe('Đang tạo lời thoại'));
+    await vi.waitFor(() => expect(proc.stage).toBe('Creating transcript'));
     expect(modalTitle()).toBeNull();
     expect(proc.noteId).toBe(n.id);
     // release() chỉ có tác dụng khi fetch tới whisper.cpp đã được gọi (sau bước chuyển WAV)
     await vi.waitFor(() => expect(srv.calls.some(u => u.endsWith('/inference'))).toBe(true));
     srv.release('whisper');
-    await vi.waitFor(() => expect(proc.stage).toBe('Đang tóm tắt'));
+    await vi.waitFor(() => expect(proc.stage).toBe('Summarizing'));
     expect(n.tsource).toBe('whisper-local');
     expect(modalTitle()).toBeNull();
     srv.release('llm');
@@ -299,7 +299,7 @@ describe('recStop: sau khi dừng ghi theo settings.autoEnhance (mục 4.1 bư�
     await vi.advanceTimersByTimeAsync(12000);
     expect(n.transcript.length).toBeGreaterThan(0);
     recStop();
-    await vi.waitFor(() => expect(proc.stage).toBe('Đang tóm tắt'));
+    await vi.waitFor(() => expect(proc.stage).toBe('Summarizing'));
     expect(modalTitle()).toBeNull();
     expect(srv.calls.some(u => u.endsWith('/inference'))).toBe(false);
     srv.release('llm');
@@ -315,7 +315,7 @@ describe('recStop: sau khi dừng ghi theo settings.autoEnhance (mục 4.1 bư�
     await vi.advanceTimersByTimeAsync(12000);
     expect(n.transcript.some(l => l[0] === 'minh')).toBe(true);
     recStop(); await vi.advanceTimersByTimeAsync(10);
-    expect(modalTitle()).toBe('Xem lại bản ghi');
+    expect(modalTitle()).toBe('Review recording');
     (document.querySelector('[data-spk="minh"]') as HTMLInputElement).value = 'Anh Minh';
     expect((document.querySelector('input[name="rv-keep"]:checked') as HTMLInputElement).value).toBe('keep');
     reviewSave(n, 'none');
@@ -327,7 +327,7 @@ describe('recStop: sau khi dừng ghi theo settings.autoEnhance (mục 4.1 bư�
     expect(n.enhanced).toBeNull();
     expect(proc.noteId).toBeNull();
     expect(f).not.toHaveBeenCalled();
-    expect(toasts()).toContain('Đã lưu bản ghi.');
+    expect(toasts()).toContain('Recording saved.');
   });
 
   it('GA-32 tắt tự xử lý nhưng là lời thoại mẫu (không có file) thì không mở hộp Xem lại', async () => {
@@ -336,7 +336,7 @@ describe('recStop: sau khi dừng ghi theo settings.autoEnhance (mục 4.1 bư�
     Object.assign(rec, { active: true, noteId: n.id, mode: 'sample', seconds: 5 });
     recStop();
     expect(modalTitle()).toBeNull();
-    expect(toasts()).toContain('Đã dừng ghi.');
+    expect(toasts()).toContain('Recording stopped.');
   });
 });
 
@@ -354,7 +354,7 @@ describe('recStop: không lưu được file ghi âm', () => {
     expect(put).toHaveBeenCalled();
     expect(dl).toHaveBeenCalled();
     dl.mockRestore();
-    expect(toasts()).toContain('Không lưu được file ghi âm vào Cú Nốt. Mình tải file về máy ngay để không mất.');
+    expect(toasts()).toContain('Couldn’t save the recording in Tawny. Downloading the file to your computer so it isn’t lost.');
     expect(n.audio).toBeFalsy();
     put.mockRestore();
   });

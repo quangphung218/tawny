@@ -120,7 +120,7 @@ describe('desktop: whisper.cpp đóng gói là mặc định', () => {
     const cards = [...document.querySelectorAll('[data-action="ai-provider"][data-slot="stt"]')].map(b => (b as HTMLElement).dataset.value);
     expect(cards[0]).toBe('browser');
   });
-  it('Cài đặt trên desktop: không có gói nhận dạng của trình duyệt và Nhận dạng qua Google', () => {
+  it('Cài đặt trên desktop: không có gói nhận dạng của trình duyệt và Recognition via Google', () => {
     document.querySelector('#view')!.innerHTML = renderSettings();
     expect(document.querySelector('#cloud-speech-select')).not.toBeNull();
     expect(document.querySelector('#pack-status')).not.toBeNull();

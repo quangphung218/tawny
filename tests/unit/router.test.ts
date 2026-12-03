@@ -70,7 +70,7 @@ describe('router: render() chọn màn theo route', () => {
     open('#/note/n-retro');
     expect((document.querySelector('#note-title-input') as HTMLInputElement).value).toBe(state.notes.find(n => n.id === 'n-retro')!.title);
     open('#/note/khong-co');
-    expect(view().textContent).toContain('Không tìm thấy ghi chú');
+    expect(view().textContent).toContain('Note not found');
   });
 
   it('route lạ vẽ trang chủ, không báo lỗi', () => {
@@ -84,7 +84,7 @@ describe('router: render() chọn màn theo route', () => {
     open('#/new');
     expect(state.notes.length).toBe(before + 1);
     const n = state.notes[0];
-    expect(n).toMatchObject({ title: 'Ghi chú mới', date: '2026-10-02', start: '13:45', fresh: true, template: state.settings.defaultTemplate });
+    expect(n).toMatchObject({ title: 'New note', date: '2026-10-02', start: '13:45', fresh: true, template: state.settings.defaultTemplate });
     expect(location.hash).toBe('#/note/' + n.id);
     // #/new không vẽ màn nào, chờ hashchange của trang mới
     expect(ui.current).not.toBe('#/new');
@@ -107,7 +107,7 @@ describe('router: render() chọn màn theo route', () => {
     expect(modalTitle()).toBeNull();
     await vi.advanceTimersByTimeAsync(100);
     // n-retro đã có lời thoại: recStart hỏi ghi đè trước
-    expect(modalTitle()).toBe('Ghi âm mới?');
+    expect(modalTitle()).toBe('Record again?');
   });
 
   it('#/note/<id>?rec=1 khi đang ghi cuộc họp khác thì chỉ mở ghi chú, không ghi', async () => {

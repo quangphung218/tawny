@@ -128,7 +128,7 @@ describe('#82: công tắc ở Cài đặt › Phím tắt', () => {
     expect(gs.unregister).toHaveBeenCalledWith(DEFAULT_ACCELERATOR);
     expect(gs.isRegistered(DEFAULT_ACCELERATOR)).toBe(false);
     expect(state.settings.shortcut).toEqual({ enabled: false, accelerator: DEFAULT_ACCELERATOR });
-    expect(document.body.textContent).toContain('Đang tắt');
+    expect(document.body.textContent).toContain('Off');
 
     flip(toggle());
     await until(() => !shortcutUi.busy && state.settings.shortcut!.enabled);

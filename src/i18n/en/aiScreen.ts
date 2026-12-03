@@ -18,7 +18,7 @@ export default {
   'status.connected': 'Connected',
   'status.connectedModels': 'Connected · {count, plural, one {# model} other {# models}}',
   needsDesktop: 'Connecting {provider} requires the Tawny desktop app.',
-  connectFailed: 'Couldn’t connect, see the error above. Fix it, then press Connect again.',
+  connectFailed: 'Couldn’t connect, see the error above. Fix it, then press Reconnect.',
   pickModel: 'Choose a model…',
   modelGone: 'Model <code>{model}</code> is no longer in the list. Choose another model.',
   remoteSuffix: ' · sends data out ({host})',

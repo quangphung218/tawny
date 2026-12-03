@@ -217,7 +217,7 @@ describe('#3 recorder đã tự dừng (micro bị rút, lỗi encoder)', () => 
     onEnded();
     await vi.advanceTimersByTimeAsync(10);
     expect(rec.active).toBe(false);
-    expect(modalTitle()).toBe('Micro vừa bị ngắt');
+    expect(modalTitle()).toBe('Microphone disconnected');
     expect(n.audio).toBeTruthy();
     expect(n.audio.size).toBe(7 * 1024);
     expect(audioKeys()).toEqual([n.audio.id]);
@@ -235,7 +235,7 @@ describe('#3 recorder đã tự dừng (micro bị rút, lỗi encoder)', () => 
     expect(rec.active).toBe(false);
     expect(n.audio).toBeTruthy();
     expect(n.audio.size).toBe(7 * 1024);
-    expect(toasts().some(t => t.includes('Ghi âm bị lỗi'))).toBe(true);
+    expect(toasts().some(t => t.includes('Recording failed'))).toBe(true);
   });
 });
 
@@ -246,7 +246,7 @@ describe('#4 còn bản ghi dang dở mà bắt đầu ghi mới', () => {
     mem.set(PENDING_KEY, JSON.stringify({ noteId: 'n-cu', title: 'Họp cũ', mime: 'audio/webm', seconds: 30, parts: 1, at: 1 }));
     const n = newNote();
     await settle(recStart(n.id, { confirmed: true }));
-    expect(modalTitle()).toBe('Khôi phục bản ghi dang dở?');
+    expect(modalTitle()).toBe('Recover the unfinished recording?');
     expect(rec.active).toBe(false);
     expect(FakeMediaRecorder.instances).toHaveLength(0);
     expect(db.get(pendingPart(0))).toBe(old);
@@ -257,7 +257,7 @@ describe('#4 còn bản ghi dang dở mà bắt đầu ghi mới', () => {
     mem.set(PENDING_KEY, JSON.stringify({ noteId: 'n-cu', title: 'Họp cũ', mime: 'audio/webm', seconds: 30, parts: 1, at: 1 }));
     const n = newNote();
     await settle(recStart(n.id, { confirmed: true }));
-    expect(modalTitle()).not.toBe('Khôi phục bản ghi dang dở?');
+    expect(modalTitle()).not.toBe('Recover the unfinished recording?');
     expect(rec.active).toBe(true);
   });
 });

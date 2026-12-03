@@ -13,7 +13,7 @@ import { det, detectCheck, meet, onMicApps } from '../../src/detect';
 import { render } from '../../src/router';
 
 const ZOOM = 'zoom.us';
-const CHROME = 'Google Chrome (có thể là Google Meet)';
+const CHROME = 'Google Chrome (maybe Google Meet)';
 const $ = (s: string) => document.querySelector<HTMLElement>(s);
 let shown: PopupCard[] = [];
 let hide = vi.fn();
@@ -44,8 +44,8 @@ describe('popup nổi khi phát hiện họp', () => {
     recCfg().consentAsk = true;
     onMicApps([CHROME]);
     expect(shown).toEqual([{ kind: 'app', app: CHROME, short: 'Chrome', consent: true, theme: 'light' }]);
-    expect($('#detect-title')!.textContent).toBe(`${CHROME} đang dùng micro`);
-    expect($('[data-action="detect-mute"]')!.textContent).toBe('Không hỏi với Chrome');
+    expect($('#detect-title')!.textContent).toBe(`${CHROME} is using the mic`);
+    expect($('[data-action="detect-mute"]')!.textContent).toBe('Don’t ask for Chrome');
   });
 
   it('cửa sổ chính mở nhưng không focus (đang ở Zoom): vẫn hiện popup', () => {
@@ -60,7 +60,7 @@ describe('popup nổi khi phát hiện họp', () => {
     state.notes.push({ id: 'c1', title: 'Họp tuần', date: '2026-10-02', start: '13:55', end: '14:30', calendar: true, attendees: [], folder: '', tags: [], template: 'general', duration: 0, raw: '', transcript: [], enhanced: null } as any);
     detectCheck();
     expect(shown).toEqual([{ kind: 'cal', title: 'Họp tuần', start: '13:55', left: 10, consent: false, theme: 'dark' }]);
-    expect($('#detect-title')!.textContent).toBe('Sắp họp: Họp tuần');
+    expect($('#detect-title')!.textContent).toBe('Meeting soon: Họp tuần');
     delete document.documentElement.dataset.theme;
   });
 
@@ -84,7 +84,7 @@ describe('popup nổi khi phát hiện họp', () => {
     expect(shown).toHaveLength(1);
   });
 
-  it('đang ghi, chưa qua onboarding, đã tắt App họp dùng micro hay app trong muted: không hiện popup', () => {
+  it('đang ghi, chưa qua onboarding, đã tắt Meeting apps using the mic hay app trong muted: không hiện popup', () => {
     Object.assign(rec, { active: true, noteId: 'x' });
     onMicApps([ZOOM]);
     Object.assign(rec, { active: false, noteId: null }); meet.apps = new Set();
@@ -101,15 +101,15 @@ describe('Cài đặt › Tự phát hiện: công tắc popup', () => {
   const toggle = () => $('[data-key="detect.popup"]') as HTMLInputElement | null;
   const openSettings = () => { history.replaceState(null, '', '#/settings'); render(); };
 
-  it('bản desktop: dòng ngay dưới App họp dùng micro, mặc định bật, tắt thì lưu popup:false', async () => {
+  it('bản desktop: dòng ngay dưới Meeting apps using the mic, mặc định bật, tắt thì lưu popup:false', async () => {
     const { onChange } = await import('../../src/events/forms');
     openSettings();
     const t = toggle()!;
     expect(t.checked).toBe(true);
     expect(t.closest('.settings-row')!.previousElementSibling!.querySelector('[data-key="detect.apps"]')).not.toBeNull();
-    expect(t.closest('label')!.textContent).toContain('Popup nổi khi vào họp');
+    expect(t.closest('label')!.textContent).toContain('Floating popup when a meeting starts');
     // Dòng phụ: đúng điều kiện hiện (cửa sổ ẩn hoặc mất focus) và đủ các app họp đang nhận ra
-    expect(t.closest('.settings-row')!.textContent).toContain('Hiện ở góc màn hình khi bạn đang ở app khác');
+    expect(t.closest('.settings-row')!.textContent).toContain('Shows in the corner of the screen while you’re in another app');
     expect(t.closest('.settings-row')!.previousElementSibling!.textContent).toContain('Zoom, Meet, Teams, Slack, Webex, FaceTime');
     t.checked = false; onChange({ target: t });
     expect(detectCfg().popup).toBe(false);
@@ -127,7 +127,7 @@ describe('nút trên popup', () => {
     onMicApps([ZOOM]);
     onAction!('rec');
     expect(det.card).toBeNull();
-    expect(state.notes[0].title).toBe('Họp zoom.us 13:45');
+    expect(state.notes[0].title).toBe('zoom.us meeting 13:45');
     expect(location.hash).toBe('#/note/' + state.notes[0].id + '?rec=1');
     expect(hide).toHaveBeenCalled();
   });
@@ -149,7 +149,7 @@ describe('nút trên popup', () => {
     expect(detectCfg().muted).toEqual([ZOOM]);
     expect(det.card).toBeNull();
     expect(hide).toHaveBeenCalledTimes(1);
-    expect(toasts().some(t => t.includes(`Sẽ không hỏi khi ${ZOOM} dùng micro.`))).toBe(true);
+    expect(toasts().some(t => t.includes(`Won’t ask when ${ZOOM} uses the mic.`))).toBe(true);
   });
 
   it('bắt đầu ghi bằng cách khác khi popup đang hiện: thẻ hết việc thì ẩn popup', () => {
