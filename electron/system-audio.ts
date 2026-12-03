@@ -184,4 +184,6 @@ export function setupSystemAudio(isAppUrl: (url: string) => boolean) {
   });
 
   ipcMain.handle('cu-not:sysaudio-stop', async e => { allowed(e); await stopFor(e.sender.id); });
+  // Renderer crash: webContents vẫn còn (không có 'destroyed') nên helper sẽ thu tiếp âm thanh của máy cho tới lần ghi sau. Dừng ngay.
+  app.on('render-process-gone', (_e, wc) => { void stopFor(wc.id); });
 }

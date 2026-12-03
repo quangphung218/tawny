@@ -30,6 +30,8 @@ vi.mock('electron', () => {
     getPath: () => tmp,
     getAppPath: () => tmp,
     on: noop,
+    requestSingleInstanceLock: () => true,
+    quit: noop,
     whenReady: () => new Promise<void>(r => { el.ready = r; }),
     dock: { setIcon: noop },
   };

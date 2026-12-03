@@ -4,6 +4,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { app, ipcMain } from 'electron';
 import { devEnv } from './launch-guard.js';
+import { stopJobsOf } from './window-life.js';
 import { BINARY, DIARIZE_CONFIG, EMBEDDING_FILE, SEGMENTATION_FILE, startJob, type DiarizeJob, type DiarizeReply } from './diarize-worker.js';
 
 export { BINARY, DIARIZE_CONFIG, EMBEDDING_FILE, SEGMENTATION_FILE };
@@ -74,6 +75,8 @@ const mb = (b: number) => Math.round(b / 1048576);
 export function abortDiarize(key: string) { jobs.get(key)?.('cancel'); }
 /** Thoát app: kết thúc mọi việc đang chạy, xoá file tạm */
 export function killDiarizeNow() { for (const stop of [...jobs.values()]) stop('cancel'); }
+/** Renderer của webContents này crash: dừng việc của nó (sau khi nạp lại, id việc đếm lại từ đầu và sẽ trùng khoá) */
+export function abortDiarizeOf(senderId: number) { stopJobsOf(jobs, senderId, stop => stop('cancel')); }
 
 export function setupDiarize(isAppUrl: (url: string) => boolean) {
   ipcMain.handle('cu-not:diarize', (e, id: number, wav: unknown, seconds: unknown) => {
@@ -82,4 +85,5 @@ export function setupDiarize(isAppUrl: (url: string) => boolean) {
     return runDiarize(`${e.sender.id}:${id}`, wav, Number(seconds) || 0);
   });
   ipcMain.on('cu-not:diarize-abort', (e, id: number) => { if (isAppUrl(e.senderFrame?.url || '')) abortDiarize(`${e.sender.id}:${id}`); });
+  app.on('render-process-gone', (_e, wc) => abortDiarizeOf(wc.id));
 }

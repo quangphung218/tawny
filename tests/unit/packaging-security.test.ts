@@ -60,6 +60,13 @@ describe('#78: Electron fuses', () => {
     expect(p).toContain('fuse RunAsNode đang bật, cần tắt');
   });
 
+  it('lệnh CLI check-packaged-launch gọi checkApp (có kiểm fuse), không gọi thẳng checkLaunch', () => {
+    const src = readFileSync(path.join(ROOT, 'scripts/check-packaged-launch.mjs'), 'utf8');
+    const cli = src.slice(src.indexOf('if (import.meta.url ==='));
+    expect(cli).toMatch(/await checkApp\(/);
+    expect(cli).not.toMatch(/checkLaunch\(/);
+  });
+
   it('dist:mac chạy check-packaged-launch (nơi kiểm fuse) sau electron-builder', () => {
     const dist = JSON.parse(readFileSync(path.join(ROOT, 'package.json'), 'utf8')).scripts['dist:mac'] as string;
     expect(dist.indexOf('node scripts/check-packaged-launch.mjs')).toBeGreaterThan(dist.indexOf('electron-builder --mac'));

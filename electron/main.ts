@@ -17,7 +17,7 @@ import { killWhisperNow, startWhisper, stopWhisper, whisperEndpoint, whisperLogF
 import { destroyPopup, hidePopup, isPopupAction, isPopupSender, popupHover, popupResize, setupMeetingPopup, showPopup } from './meeting-popup.js';
 import { setupShortcut } from './shortcut.js';
 import { createTray, setTrayState, trayRecording, type TrayAction } from './tray.js';
-import { isAppUrl as isAppPageUrl, shouldHideOnClose } from './window-life.js';
+import { claimSingleInstance, crashNotice, crashTracker, isAppUrl as isAppPageUrl, secondInstanceAction, shouldHideOnClose, stopJobsOf } from './window-life.js';
 
 /* Vỏ desktop của Cú Nốt (docs/spec/quyen-va-chinh-sach.md mục 3, ban-giao-dev.md mục 9) */
 
@@ -48,6 +48,14 @@ const CSP = [
 // Test e2e dùng thư mục dữ liệu riêng để không đụng dữ liệu thật trên máy. Bản đóng gói bỏ qua (dùng --user-data-dir).
 const USER_DATA = devEnv('CU_NOT_USER_DATA');
 if (USER_DATA) app.setPath('userData', USER_DATA);
+
+// Một instance cho mỗi userData (#81): bản thứ hai chạy trên localStorage trống và mất mọi thứ làm ở đó.
+// Mở lần hai thì thoát, instance đang chạy hiện lại cửa sổ (kể cả khi đang ẩn ở menubar).
+const primary = claimSingleInstance(app, () => {
+  if (secondInstanceAction(!!mainWindow) === 'wait') return;
+  showMainWindow();
+  if (IS_MAC) app.focus({ steal: true });
+});
 
 // Origin cố định app://cu-not để localStorage/IndexedDB giữ nguyên giữa các bản build.
 protocol.registerSchemesAsPrivileged([
@@ -144,6 +152,8 @@ function setupHttp() {
     return { status: res.status, statusText: res.statusText, headers: [...res.headers] };
   });
   ipcMain.on('cu-not:http-abort', (e, id: number) => { jobs.get(`${e.sender.id}:${id}`)?.abort(); });
+  // Renderer crash rồi nạp lại: webContents giữ id, renderer mới đếm id lại từ 0, stream cũ không được gửi lẫn vào request mới
+  app.on('render-process-gone', (_e, wc) => stopJobsOf(jobs, wc.id, c => c.abort()));
 }
 
 /* ---------- API key: mã hoá bằng safeStorage (Keychain trên macOS), lưu ở userData/secrets.json ---------- */
@@ -220,6 +230,7 @@ function setupSecrets() {
     } finally { chats.delete(job); }
   });
   ipcMain.on('cu-not:ai-chat-abort', (e, id: number) => { chats.get(`${e.sender.id}:${id}`)?.abort(); });
+  app.on('render-process-gone', (_e, wc) => stopJobsOf(chats, wc.id, c => c.abort()));
 }
 
 /* ---------- Menu riêng: bản build không có Reload/Force Reload (⌘R, F5 không tải lại giữa lúc ghi) ---------- */
@@ -248,6 +259,7 @@ app.on('before-quit', () => { quitting = true; });
 /** Hiện lại cửa sổ chính đang ẩn (Dock, menubar); chưa có cửa sổ thì tạo mới. */
 export function showMainWindow() {
   if (!mainWindow || mainWindow.isDestroyed()) { mainWindow = createWindow(); return; }
+  if (mainWindow.isMinimized()) mainWindow.restore();
   mainWindow.show();
   mainWindow.focus();
 }
@@ -297,9 +309,71 @@ function createWindow() {
     else quitting = false; // Ở lại: huỷ thoát, lần bấm đóng sau lại chỉ ẩn
   });
 
+  // Renderer crash (hết bộ nhớ, lỗi GPU) hay treo: tải lại và báo người dùng, không để trang trắng (#87)
+  win.webContents.on('render-process-gone', (_e, d) => onRendererGone(win, d));
+  win.on('unresponsive', () => { void askWhenUnresponsive(win); });
+  win.on('responsive', () => hangAsk?.abort());
+
   if (DEV_URL) win.loadURL(DEV_URL);
   else win.loadURL(`${APP_ORIGIN}/index.html`);
   return win;
+}
+
+/* ---------- Renderer crash hay treo (#87) ---------- */
+const crashes = crashTracker();
+// Trang nạp lại sau crash đọc một lần qua cu-not:crash-notice (preload), rồi báo bằng toast
+const notice = crashNotice();
+// Người dùng đã chọn Tải lại ở hộp "không phản hồi": lần crash do forcefullyCrashRenderer tải lại luôn, không hỏi thêm
+let reloadChosen = false;
+let hangAsk: AbortController | null = null;
+
+function onRendererGone(win: BrowserWindow, d: Electron.RenderProcessGoneDetails) {
+  if (d.reason === 'clean-exit' || quitting || win.isDestroyed()) return;
+  hangAsk?.abort();
+  const recording = trayRecording();
+  console.error(`[cu-not] renderer dừng (${d.reason}, mã ${d.exitCode})${recording ? ' khi đang ghi âm' : ''}`);
+  // Renderer đã mất: icon menubar và phím tắt không còn coi là đang ghi
+  setTrayState({ active: false });
+  notice.set({ recording });
+  // Đang ghi mà cửa sổ ẩn: hiện cửa sổ để người dùng thấy báo lỗi và hộp Khôi phục
+  if (recording && !win.isVisible()) win.show();
+  const chosen = reloadChosen; reloadChosen = false;
+  if (chosen || crashes.record() === 'reload') { win.reload(); return; }
+  if (!win.isVisible()) win.show();
+  win.focus();
+  void dialog.showMessageBox(win, {
+    type: 'error', buttons: ['Tải lại', 'Thoát'], defaultId: 0, cancelId: 0,
+    message: 'Cú Nốt gặp lỗi và phải tải lại',
+    detail: 'Trang của Cú Nốt bị lỗi nhiều lần trong vài phút. Tải lại để dùng tiếp, hoặc thoát rồi mở lại app.',
+  }).then(({ response }) => {
+    if (win.isDestroyed()) return;
+    if (response === 1) { app.quit(); return; }
+    crashes.reset();
+    win.reload();
+  });
+}
+
+async function askWhenUnresponsive(win: BrowserWindow) {
+  if (hangAsk || quitting || win.isDestroyed()) return;
+  const ask = new AbortController(); hangAsk = ask;
+  try {
+    const { response } = await dialog.showMessageBox(win, {
+      type: 'warning', buttons: ['Chờ thêm', 'Tải lại'], defaultId: 0, cancelId: 0, signal: ask.signal,
+      message: 'Cú Nốt đang không phản hồi',
+      detail: trayRecording()
+        ? 'Trang có thể đang xử lý việc nặng. Tải lại thì bản ghi đang dở sẽ dừng; phần đã lưu sẽ có ở hộp Khôi phục.'
+        : 'Trang có thể đang xử lý việc nặng, ví dụ một bản ghi dài. Chờ thêm, hoặc tải lại trang.',
+    });
+    if (ask.signal.aborted || response !== 1 || win.isDestroyed()) return;
+    // Trang treo không tự tải lại được: dừng hẳn renderer, render-process-gone tải lại
+    reloadChosen = true;
+    win.webContents.forcefullyCrashRenderer();
+  } finally { if (hangAsk === ask) hangAsk = null; }
+}
+
+function setupCrashNotice() {
+  // Gọi đồng bộ lúc preload chạy, như cu-not:whisper: null nếu lần nạp này không phải sau crash
+  ipcMain.on('cu-not:crash-notice', e => { e.returnValue = isAppUrl(e.senderFrame?.url || '') ? notice.take() : null; });
 }
 
 /* ---------- whisper.cpp đóng gói: chạy trước khi mở cửa sổ để preload có sẵn địa chỉ ---------- */
@@ -317,7 +391,8 @@ function setupWhisper() {
   return startWhisper().catch(() => '');
 }
 
-app.whenReady().then(async () => {
+// Instance thứ hai: đang thoát, không mở cửa sổ, tray hay phím tắt
+if (primary) app.whenReady().then(async () => {
   // Chạy bằng electron:dev thì Dock hiện icon của Electron, thay bằng icon Cú Nốt.
   if (DEV_URL && IS_MAC && existsSync(ICON)) app.dock?.setIcon(ICON);
   serveApp();
@@ -325,6 +400,7 @@ app.whenReady().then(async () => {
   setupHttp();
   setupSecrets();
   setupMenu();
+  setupCrashNotice();
   // Âm thanh của máy qua cunot-helper; app thoát thì tắt helper
   setupSystemAudio(isAppUrl);
   app.on('will-quit', killSystemAudioNow);
