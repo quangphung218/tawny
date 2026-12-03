@@ -1,4 +1,4 @@
-import { mem, modalTitle, mountApp } from './helpers/env';
+import { mem, modalTitle, mountApp, toasts } from './helpers/env';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { rec, replaceState, state } from '../../src/core/state';
 import { AudioDB } from '../../src/data/audio-db';
@@ -109,6 +109,51 @@ describe('desktop: Xoá toàn bộ dữ liệu', () => {
     expect(put).not.toHaveBeenCalled();
     expect(media.recorder).toBeNull();
     expect(state.notes).toEqual([]);
+  });
+
+  it('#93: tiến trình chính xoá kho lưu trên đĩa (cu-not:wipe), xong mới ghi lại trạng thái trống, rồi mới báo đã xoá', async () => {
+    let done!: (v: boolean) => void;
+    const order: string[] = [];
+    const wipe = vi.fn(() => { order.push('wipe'); mem.clear(); return new Promise<boolean>(r => { done = r; }); });
+    (window as any).cuNot.wipe = wipe;
+    // clearStorageData đóng kết nối IndexedDB: AudioDB bỏ handle trước và sau khi main xoá (vòng sửa 1)
+    vi.spyOn(AudioDB, 'forget').mockImplementation(() => { order.push('forget'); });
+    open('#/settings');
+    click($('[data-action="wipe-all"]'));
+    $('#modal-root [data-action="confirm-ok"]')!.click();
+    await new Promise(r => setTimeout(r, 0));
+    expect(wipe).toHaveBeenCalledTimes(1);
+    // main đang xoá: chưa báo xong; trên đĩa chưa có gì (main vừa xoá cả bản trống ghi trước đó)
+    expect(toasts().join(' ')).not.toContain('Đã xoá toàn bộ dữ liệu.');
+    expect(mem.has(STORE_KEY)).toBe(false);
+    done(true); await new Promise(r => setTimeout(r, 0));
+    // Ghi lại bản trống sau khi xoá: kho rỗng thì lần mở sau load() nạp dữ liệu mẫu
+    const saved = JSON.parse(mem.get(STORE_KEY)!);
+    expect(saved.notes).toEqual([]); expect(saved.folders).toEqual([]); expect(saved.settings.onboarded).toBe(false);
+    expect(toasts().join(' ')).toContain('Đã xoá toàn bộ dữ liệu.');
+    expect(order).toEqual(['forget', 'wipe', 'forget']);
+  });
+
+  it.each([
+    ['ném lỗi', async () => { throw new Error('ipc'); }],
+    ['trả false', async () => false],
+  ])('#93: cu-not:wipe %s: vẫn ghi trạng thái trống, về người mới, nhưng không báo đã xoá mà báo cách xoá lại', async (_, impl) => {
+    (window as any).cuNot.wipe = vi.fn(impl);
+    open('#/settings');
+    click($('[data-action="wipe-all"]'));
+    $('#modal-root [data-action="confirm-ok"]')!.click();
+    await new Promise(r => setTimeout(r, 0)); await new Promise(r => setTimeout(r, 0));
+    expect(JSON.parse(mem.get(STORE_KEY)!).notes).toEqual([]);
+    expect(state.settings.onboarded).toBe(false);
+    const t = toasts().join(' ');
+    expect(t).not.toContain('Đã xoá toàn bộ dữ liệu.');
+    expect(t).toContain('Đã xoá trong app nhưng chưa xoá hết trên đĩa. Thoát hẳn Cú Nốt, mở lại rồi bấm Xoá toàn bộ lần nữa.');
+    expect(await wipeAll()).toBe(false);
+  });
+
+  it('bản web (không có cu-not:wipe): wipeAll trả true', async () => {
+    delete (window as any).cuNot;
+    expect(await wipeAll()).toBe(true);
   });
 
   it('chính sách điều 7 nhắc Xoá toàn bộ dữ liệu', () => {

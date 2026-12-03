@@ -86,6 +86,8 @@ contextBridge.exposeInMainWorld('cuNot', {
     set: (id: string, value: string): boolean => ipcRenderer.sendSync('cu-not:secret', 'set', id, value),
     delete: (id: string): void => { ipcRenderer.sendSync('cu-not:secret', 'delete', id); },
   },
+  // Xoá toàn bộ dữ liệu: tiến trình chính xoá localStorage, IndexedDB, bộ nhớ đệm khỏi đĩa và cắt log (electron/wipe.ts)
+  wipe: (): Promise<boolean> => ipcRenderer.invoke('cu-not:wipe'),
   // Âm thanh của máy qua cunot-helper (Core Audio tap). start trả { ok, sampleRate } hoặc { ok:false, kind }; port tới qua onPort.
   sysAudio: {
     probe: () => ipcRenderer.invoke('cu-not:sysaudio-probe'),
