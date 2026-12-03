@@ -1,0 +1,138 @@
+import { expect, test, type Page } from '@playwright/test';
+
+/* #72: kho nặng (1.000 ghi chú × 40 đoạn lời thoại + một cuộc họp 2 giờ 1.800 đoạn, 400 dòng ghi chú tay).
+   Màn Ghi chú chỉ vẽ trang đầu, lời thoại chỉ render một cửa sổ dòng. Đo long task bằng PerformanceObserver như issue.
+   Không bật reduced motion: cuộn mượt tới dòng ngoài cửa sổ là chỗ dễ hỏng nhất (cửa sổ dời giữa chừng). */
+const STORE_KEY = 'hat-ghi-chu-proto-v1';
+const LONG = 'n-perf-long';
+const BULK = 1000;
+
+async function openHeavy(page: Page) {
+  await page.clock.setFixedTime(new Date('2026-10-02T13:45:00'));
+  await page.addInitScript(() => {
+    const w = window as any;
+    for (const C of [w.SpeechRecognition, w.webkitSpeechRecognition]) if (C) Object.defineProperty(C, 'available', { value: undefined, configurable: true });
+  });
+  await page.goto('/#/home');
+  await page.waitForFunction(k => !!localStorage.getItem(k), STORE_KEY);
+  await page.evaluate(({ k, LONG, BULK }) => {
+    const s = JSON.parse(localStorage.getItem(k) as string);
+    s.settings.onboarded = true;
+    const who = ['me', 'minh', 'thu'];
+    const say = (i: number) => `Đoạn ${i}: mình thống nhất phần việc tuần này và ghi lại các điểm cần theo dõi.`;
+    const note = (id: string, title: string, date: string, lines: number, raw: string) => ({ id, title, date, start: '09:00', end: '10:00', calendar: false, attendees: ['me', 'minh', 'thu'], folder: '', tags: [], template: 'general', duration: Math.round(lines * 4 / 60), raw,
+      transcript: Array.from({ length: lines }, (_, i) => [who[i % 3], say(i + 1), i * 4]), enhanced: null });
+    const bulk = Array.from({ length: BULK }, (_, i) => { const d = new Date(Date.UTC(2026, 8, 30) - i * 86400000 / 3); return note('n-perf-' + i, 'Họp định kỳ số ' + i, d.toISOString().slice(0, 10), 40, 'Ghi chú tay'); });
+    const long = note(LONG, 'Họp dài 2 giờ', '2026-10-02', 1800, Array.from({ length: 400 }, (_, i) => '- ý ' + (i + 1)).join('\n'));
+    s.notes = [long, ...s.notes, ...bulk];
+    localStorage.setItem(k, JSON.stringify(s));
+  }, { k: STORE_KEY, LONG, BULK });
+  await page.reload();
+  await page.locator('#view h1').first().waitFor();
+}
+/** Đổi màn qua hash rồi trả các long task (ms) trong lúc vẽ, chờ 2 khung hình sau khi màn hiện. */
+async function longTasksDuring(page: Page, hash: string, ready: string) {
+  await page.evaluate(() => {
+    const w = window as any; w.__lt = [];
+    w.__ltObs?.disconnect(); w.__ltObs = new PerformanceObserver(l => { for (const e of l.getEntries()) w.__lt.push(Math.round(e.duration)); });
+    w.__ltObs.observe({ type: 'longtask' });
+  });
+  await page.evaluate(h => { location.hash = h; }, hash);
+  await page.locator(ready).first().waitFor();
+  await page.evaluate(() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(() => setTimeout(r, 100)))));
+  return page.evaluate(() => (window as any).__lt as number[]);
+}
+const activeIndex = (page: Page) => page.evaluate(() => { const a = document.activeElement as HTMLElement; return a && a.classList.contains('t-line') ? Number(a.dataset.i) : -1; });
+/** Dòng i đang nằm trong vùng thấy được của khung lời thoại (khung có thể nằm dưới mép màn hình 720 px nên không dùng toBeInViewport). */
+const inBody = (page: Page, i: number) => page.evaluate(i => {
+  const b = document.getElementById('transcript-body')!.getBoundingClientRect(); const l = document.querySelector(`#transcript-list .t-line[data-i="${i}"]`);
+  if (!l) return false; const r = l.getBoundingClientRect(); return r.bottom > b.top && r.top < b.bottom;
+}, i);
+
+// Đo long task: các ca chạy lần lượt trong một worker để không tranh CPU với nhau
+test.describe.configure({ mode: 'default' });
+
+test('mở Ghi chú với 1.010 ghi chú: không long task > 50 ms, #view dưới 3.000 node; Xem thêm hiện thêm một trang', async ({ page }) => {
+  await openHeavy(page);
+  const lt = await longTasksDuring(page, '#/notes', '#view .note-row');
+  const nodes = await page.locator('#view *').count();
+  console.log(`notes: longtasks=${JSON.stringify(lt)} nodes=${nodes}`);
+  expect(Math.max(0, ...lt)).toBeLessThanOrEqual(50);
+  expect(nodes).toBeLessThan(3000);
+  await expect(page.locator('#view .note-row')).toHaveCount(100);
+  await expect(page.locator('#notes-shown')).toHaveText(/Đang hiện 100 trên 10\d\d ghi chú/);
+  await page.locator('[data-action="notes-more"]').click();
+  await expect(page.locator('#view .note-row')).toHaveCount(200);
+  await expect(page.locator('[data-action="notes-more"]')).toBeFocused();
+});
+
+test('mở cuộc họp 2 giờ: không long task > 100 ms, số dòng lời thoại trong DOM không tăng theo số đoạn', async ({ page }) => {
+  await openHeavy(page);
+  const lt = await longTasksDuring(page, '#/note/' + LONG, '#transcript-list .t-line');
+  const lines = await page.locator('#transcript-list .t-line').count();
+  console.log(`long note: longtasks=${JSON.stringify(lt)} t-line=${lines}`);
+  expect(Math.max(0, ...lt)).toBeLessThanOrEqual(100);
+  expect(lines).toBeLessThanOrEqual(200);
+  const last = page.locator('#transcript-list .t-line[data-i="1799"]');
+  expect(await inBody(page, 1799)).toBe(true);
+  await expect(last).toHaveAttribute('aria-setsize', '1800');
+  await expect(last).toHaveAttribute('aria-posinset', '1800');
+});
+
+test('phím trong lời thoại dài: Ctrl+J vào đoạn 1, ↓ qua mép cửa sổ, End, Home; focus không rơi khỏi dòng', async ({ page }) => {
+  await openHeavy(page);
+  await page.evaluate(h => { location.hash = h; }, '#/note/' + LONG);
+  await page.locator('#transcript-list .t-line').first().waitFor();
+  await page.locator('#view').focus();
+  await page.keyboard.press('ControlOrMeta+KeyJ');
+  await expect.poll(() => activeIndex(page)).toBe(0);
+  expect(await inBody(page, 0)).toBe(true);
+  for (let i = 0; i < 230; i++) await page.keyboard.press('ArrowDown');
+  await expect.poll(() => activeIndex(page)).toBe(230);
+  expect(await inBody(page, 230)).toBe(true);
+  await page.keyboard.press('End');
+  await expect.poll(() => activeIndex(page)).toBe(1799);
+  await page.waitForTimeout(300); // để cuộn và cửa sổ dời xong: focus vẫn ở dòng cuối
+  expect(await activeIndex(page)).toBe(1799);
+  expect(await inBody(page, 1799)).toBe(true);
+  await page.keyboard.press('Home');
+  await expect.poll(() => activeIndex(page)).toBe(0);
+  await page.waitForTimeout(300);
+  expect(await activeIndex(page)).toBe(0);
+  expect(await inBody(page, 0)).toBe(true);
+  expect(await page.locator('#transcript-list .t-line').count()).toBeLessThanOrEqual(400);
+});
+
+test('bấm mốc thời gian tới dòng đầu khi đang ở cuối: dòng đó được render, nhận focus, sáng lên', async ({ page }) => {
+  await openHeavy(page);
+  await page.evaluate(h => { location.hash = h; }, '#/note/' + LONG);
+  await page.locator('#transcript-list .t-line').first().waitFor();
+  await page.evaluate(id => { const b = document.createElement('button'); b.id = 'probe-seek'; b.dataset.action = 'seek-line'; b.dataset.note = id; b.dataset.t = '0'; b.textContent = '00:00'; document.querySelector('.pane-notes')!.prepend(b); }, LONG);
+  await page.locator('#probe-seek').click();
+  await expect.poll(() => activeIndex(page)).toBe(0);
+  await page.waitForTimeout(300);
+  expect(await activeIndex(page)).toBe(0);
+  const first = page.locator('#transcript-list .t-line[data-i="0"]');
+  expect(await inBody(page, 0)).toBe(true);
+  await expect(first).toHaveClass(/is-flash/);
+});
+
+test('cuộn giữa lời thoại: dòng ở giữa được render đúng chỗ, vẽ lại màn giữ nguyên chỗ đang đọc', async ({ page }) => {
+  await openHeavy(page);
+  await page.evaluate(h => { location.hash = h; }, '#/note/' + LONG);
+  await page.locator('#transcript-list .t-line').first().waitFor();
+  const body = page.locator('#transcript-body');
+  await body.evaluate(b => { b.scrollTop = b.scrollHeight / 2; });
+  // Vùng đang thấy phải có dòng thật (không phải khoảng trống thay phần chưa render)
+  const visible = () => body.evaluate(b => { const r = b.getBoundingClientRect(); const y = r.top + r.height / 2;
+    const l = Array.from(b.querySelectorAll<HTMLElement>('.t-line[data-i]')).find(x => { const q = x.getBoundingClientRect(); return q.top <= y && q.bottom >= y; }); return l ? Number(l.dataset.i) : -1; });
+  await expect.poll(visible).toBeGreaterThan(600);
+  const mid = await visible();
+  expect(mid).toBeLessThan(1200);
+  const top = await body.evaluate(b => b.scrollTop);
+  // Vẽ lại cả màn (đổi tab ghi chú): cửa sổ và vị trí cuộn giữ nguyên
+  await page.locator('[data-action="note-tab"][data-value="analysis"]').click();
+  await expect(page.locator('.analysis')).toBeVisible();
+  expect(Math.abs((await body.evaluate(b => b.scrollTop)) - top)).toBeLessThanOrEqual(2);
+  expect(await visible()).toBe(mid);
+});
