@@ -61,17 +61,17 @@ test('TT-02 nhà cung cấp trên mạng (OpenAI): tóm tắt gọi thật qua t
   await openNote(page, SHORT_ID);
   await enhanceBtn(page).click();
   await expect(modal(page).locator('#modal-title')).toHaveText('Summarizing the meeting');
-  await expect(modal(page).locator('#process-title')).toHaveText(`OpenAI · ${CLOUD_MODEL} đang viết…`);
-  await expect(modal(page).locator('#llm-progress')).toHaveText('Đang gửi ghi chú và lời thoại tới OpenAI.');
+  await expect(modal(page).locator('#process-title')).toHaveText(`OpenAI · ${CLOUD_MODEL} is writing…`);
+  await expect(modal(page).locator('#llm-progress')).toHaveText('Sending notes and transcript to OpenAI.');
   await expect(modal(page).locator('.process-step')).toHaveCount(0);
   await expect(enhancedTab(page)).toHaveAttribute('aria-selected', 'true', { timeout: 10_000 });
-  await expect(page.locator('.enh-hint')).not.toContainText('Kết quả mẫu');
-  await expect(page.locator('.ver-info')).toContainText(`Tạo bởi OpenAI · ${CLOUD_MODEL}`);
+  await expect(page.locator('.enh-hint')).not.toContainText('Sample result');
+  await expect(page.locator('.ver-info')).toContainText(`Created by OpenAI · ${CLOUD_MODEL}`);
   await expect(page.locator('[data-enh="summary"]')).toContainText(`Bản tóm tắt của ${CLOUD_MODEL}`);
   const calls = await aiChatCalls(page);
   expect(calls).toHaveLength(1);
   expect(calls[0]).toMatchObject({ provider: 'openai', model: CLOUD_MODEL, json: true, temperature: 0.3, roles: ['system', 'user'], hasKey: false });
-  expect(calls[0].last).toContain('Lời thoại:');
+  expect(calls[0].last).toContain('Transcript:');
   await expectLayoutSane(page, errs);
 });
 
@@ -89,7 +89,7 @@ test('TT-02 key sai (401) qua nhà cung cấp trên mạng: hộp "Couldn’t su
   expect(n.enhanced).toEqual(before.enhanced);
   expect((n.versions || []).length).toBeLessThanOrEqual(1);
   // Màn Model AI biết model đang lỗi
-  expect((await settingsOf(page)).ai.pstatus.openai).toMatchObject({ ok: false, error: 'Tóm tắt lỗi: The key is invalid or has been revoked.' });
+  expect((await settingsOf(page)).ai.pstatus.openai).toMatchObject({ ok: false, error: 'Summary failed: The key is invalid or has been revoked.' });
   await expectLayoutSane(page, errs);
 });
 
@@ -98,7 +98,7 @@ test('TT-02 bản web (không có cầu nối desktop): tóm tắt qua nhà cung
   await openNote(page, SHORT_ID);
   await enhanceBtn(page).click();
   await expect(modal(page).locator('#modal-title')).toHaveText('Couldn\'t summarize', { timeout: 10_000 });
-  await expect(modal(page)).toContainText('Kết nối OpenAI cần bản desktop Cú Nốt.');
+  await expect(modal(page)).toContainText('Connecting to OpenAI needs the Tawny desktop app.');
   expect((await noteOf(page, SHORT_ID)).enhanced).toBeNull();
 });
 
@@ -108,7 +108,7 @@ test('TT-04 LM Studio, lời thoại ngắn: gọi một lần /v1/chat/completi
   await openApp(page, { settings: { ai: { llm: lms, profiles: { 'oai-local': { model: lms.model, endpoint: lms.endpoint } }, pstatus: { 'oai-local': { ok: true, models: [lms.model], at: 0 } } } } });
   await openNote(page, SHORT_ID);
   await enhanceBtn(page).click();
-  await expect(modal(page).locator('#process-title')).toHaveText('LM Studio · qwen2.5-7b-instruct đang viết…');
+  await expect(modal(page).locator('#process-title')).toHaveText('LM Studio · qwen2.5-7b-instruct is writing…');
   await expect(modal(page).locator('.chunk-steps')).toHaveCount(0);
   await expect(enhancedTab(page)).toHaveAttribute('aria-selected', 'true', { timeout: 10_000 });
   expect(chatCalls(srv).map(c => [c.server, c.path])).toEqual([['lmstudio', '/v1/chat/completions']]);
@@ -136,7 +136,7 @@ test('TT-08 JSON sai cả hai lần: hộp lỗi kèm ~300 ký tự đầu, bả
   const before = await noteOf(page, DONE_ID);
   await enhanceBtn(page).click();
   await expect(modal(page).locator('#modal-title')).toHaveText('Couldn\'t summarize', { timeout: 10_000 });
-  await expect(modal(page)).toContainText('không đúng định dạng');
+  await expect(modal(page)).toContainText('in the wrong format');
   await expect(modal(page).locator('pre.w-err')).toHaveText(bad.slice(0, 300));
   const n = await noteOf(page, DONE_ID);
   expect(n.enhanced).toEqual(before.enhanced);
@@ -153,7 +153,7 @@ test('TT-10 phiên bản thứ hai: "Phiên bản 2/2", việc đã tick vẫn t
   await task.locator('label.check').click();
   await expect(task.locator('input')).toBeChecked();
   await summarize(page);
-  await expect(page.locator('.ver-info')).toContainText('Phiên bản 2/2 · đang dùng');
+  await expect(page.locator('.ver-info')).toContainText('Version 2/2 · in use');
   await expect(page.locator('.action-row', { hasText: 'Gửi kế hoạch chi tiết' }).locator('input')).toBeChecked();
   await expectLayoutSane(page, errs);
 });
@@ -187,7 +187,7 @@ test('TT-12 + SS-03 Try another model với 1 model rồi dùng lại bản cũ:
   await expect(modal(page).locator('#redo-go')).toHaveText('Run with this model');
   srv.calls.length = 0;
   await modal(page).locator('#redo-go').click();
-  await expect(page.locator('.ver-info')).toContainText('Phiên bản 2/2 · đang dùng', { timeout: 10_000 });
+  await expect(page.locator('.ver-info')).toContainText('Version 2/2 · in use', { timeout: 10_000 });
   await expect(page.locator('.ver-info')).toContainText(`Ollama · ${B}`);
   expect(chatCalls(srv).map(c => c.model)).toEqual([B]);
 
@@ -198,8 +198,8 @@ test('TT-12 + SS-03 Try another model với 1 model rồi dùng lại bản cũ:
   await expect(page.locator('[data-enh="summary"]')).toHaveAttribute('contenteditable', 'false');
   await expect(page.locator('.action-row input').first()).toBeDisabled();
   await page.locator('[data-action="ver-use"]').click();
-  await expect(toastWith(page, 'Đã đặt bản này làm bản chính.')).toBeVisible();
-  await expect(page.locator('.ver-info')).toContainText('Phiên bản 1/2 · đang dùng');
+  await expect(toastWith(page, 'Set as the main version.')).toBeVisible();
+  await expect(page.locator('.ver-info')).toContainText('Version 1/2 · in use');
   await page.locator('#sidebar .nav-item[href="#/tasks"]').click();
   await expect(page.locator('.task-row', { hasText: `Việc riêng của ${A}` })).toHaveCount(1);
   await expect(page.locator('.task-row', { hasText: `Việc riêng của ${B}` })).toHaveCount(0);
@@ -339,7 +339,7 @@ test('SS-11 Chạy lại bên lỗi sau khi cài lại model: chạy một model
   expect((await noteOf(page, DONE_ID)).versions).toHaveLength(2);
   srv.missing = []; srv.calls.length = 0;
   await modal(page).locator('#pair-1 [data-action="ver-redo-run"]').click();
-  await expect(toastWith(page, `Ollama · ${B} đã tóm tắt xong`)).toBeVisible({ timeout: 10_000 });
+  await expect(toastWith(page, `Ollama · ${B} finished the summary`)).toBeVisible({ timeout: 10_000 });
   expect(chatCalls(srv).map(c => c.model)).toEqual([B]);
   expect((await noteOf(page, DONE_ID)).versions).toHaveLength(3);
 });
@@ -366,7 +366,7 @@ test('HD-03 hỏi đáp qua nhà cung cấp trên mạng lỗi hết hạn mức
   await page.locator('#chat-input').fill('Paris Tokyo Berlin');
   await page.locator('[data-form="chat"] button[type="submit"]').click();
   const b = page.locator('#chat-log .bubble-ai').last();
-  await expect(b).toContainText('Chưa hỏi được model. Quota used up or too many requests. Try again later.', { timeout: 10_000 });
+  await expect(b).toContainText("Couldn't ask the model. Quota used up or too many requests. Try again later.", { timeout: 10_000 });
   await expect(b.locator('a[href="#/ai"]')).toHaveText('Check AI models');
   await expect(b).not.toContainText('Không tìm thấy nội dung này');
   await expect(page.locator('#chat-typing')).toHaveCount(0);
@@ -408,7 +408,7 @@ test('HD-07 không gọi được model: bong bóng "Chưa hỏi được model.
   await page.locator('#chat-input').fill('Cuộc họp chốt gì?');
   await page.locator('[data-form="chat"] button[type="submit"]').click();
   const b = page.locator('#chat-log .bubble-ai').last();
-  await expect(b).toContainText('Chưa hỏi được model. Không gọi được http://localhost:11434', { timeout: 10_000 });
+  await expect(b).toContainText("Couldn't ask the model. Couldn't reach http://localhost:11434", { timeout: 10_000 });
   await expect(b.locator('a[href="#/ai"]')).toHaveText('Check AI models');
   await expect(page.locator('#chat-typing')).toHaveCount(0);
   await expectLayoutSane(page, errs);

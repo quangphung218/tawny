@@ -108,10 +108,10 @@ test('Trang chủ: Ghi âm ngay, Dừng, về Trang chủ thì mục Hôm nay c�
   await expect(page.locator(`.home-grid .section-gap ~ .list a[href="#/note/${id}"]`)).toHaveCount(0);
 });
 
-test('Tìm kiếm theo lời thoại: "hai tiếng mỗi ngày" ở ô tìm ghi chú và ở ⌘K đều ra "1:1 with Ben"', async ({ page }) => {
+test('Tìm kiếm theo lời thoại: "two hours a day" ở ô tìm ghi chú và ở ⌘K đều ra "1:1 with Ben"', async ({ page }) => {
   await openApp(page, { settings: BASE_SETTINGS });
   await page.locator(`#sidebar .nav-item[href="#/notes"]`).click();
-  await page.locator('#notes-search').fill('hai tiếng mỗi ngày');
+  await page.locator('#notes-search').fill('two hours a day');
   const rows = page.locator('#view a.note-row');
   await expect(rows).toHaveCount(1);
   await expect(rows.first()).toContainText(SHORT_TITLE);
@@ -121,6 +121,6 @@ test('Tìm kiếm theo lời thoại: "hai tiếng mỗi ngày" ở ô tìm ghi 
   await expect(page.locator('#home-title')).toBeVisible();
   await page.keyboard.press('ControlOrMeta+KeyK');
   await expect(page.locator('#palette-input')).toBeFocused();
-  await page.locator('#palette-input').fill('hai tiếng mỗi ngày');
+  await page.locator('#palette-input').fill('two hours a day');
   await expect(page.locator('#palette-list .palette-item', { hasText: SHORT_TITLE })).toBeVisible();
 });

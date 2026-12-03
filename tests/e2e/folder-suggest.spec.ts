@@ -5,7 +5,7 @@ import { BASE_SETTINGS, FAKE_MEDIA_ARGS, mockWhisper, recordFor, recordFromHome,
 /* P9 · AI gợi ý thư mục sau khi tóm tắt: model trả trường thu_muc cùng bản tóm tắt (cùng một lần gọi, đúng model đang chọn),
    app hiện dải "AI gợi ý" ở .meta-row khi ghi chú chưa thuộc thư mục nào. Nhận hoặc Bỏ ngay tại chỗ, không hộp thoại:
    suốt luồng chỉ có hộp tiến trình "Summarizing the meeting". thu_muc thiếu, rỗng hay sai kiểu thì không có gợi ý.
-   Dữ liệu mẫu có bốn thư mục: Sản phẩm, Tuyển dụng, Khách hàng (2 ghi chú), Cá nhân. */
+   Dữ liệu mẫu có bốn thư mục: Product, Hiring, Customers (2 ghi chú), Personal. */
 
 const ID = 'n-fs-e2e';
 const looseNote = () => ({ id: ID, title: 'Họp với đối tác giao hàng', date: '2026-10-02', start: '14:00', end: '14:30', calendar: false, attendees: ['me', 'minh'], folder: '', tags: [], template: 'general', duration: 30, raw: '- Chốt lịch giao hàng', transcript: [['me', 'Mình chốt lịch giao hàng tuần sau nhé.', 0], ['minh', 'Ok, gửi kế hoạch thứ Tư.', 4]], enhanced: null });
@@ -39,7 +39,7 @@ async function expectOnlyProgressModal(page: Page, times = 1) {
 async function reload(page: Page) { await page.reload(); await expect(page.locator('#note-title-input')).toBeVisible(); }
 
 test('thu_muc trùng thư mục có sẵn khác hoa thường: dải hiện đúng tên, Nhận chuyển vào và số đếm thanh bên tăng, Hoàn tác trả lại', async ({ page }) => {
-  await setup(page, { folder: 'khách HÀNG' });
+  await setup(page, { folder: 'cUSTOMERS' });
   await expect(sideCount(page, 'Customers')).toHaveText('2');
   await summarize(page);
   await expect(strip(page)).toBeVisible();
@@ -51,7 +51,7 @@ test('thu_muc trùng thư mục có sẵn khác hoa thường: dải hiện đú
   await expect(strip(page)).toHaveCount(0);
   await expect(page.locator('#folder-select')).toHaveValue('khach-hang');
   await expect(sideCount(page, 'Customers')).toHaveText('3');
-  const t = toastWith(page, 'Đã chuyển vào thư mục “Khách hàng”.');
+  const t = toastWith(page, 'Moved to folder “Customers”.');
   await expect(t).toBeVisible();
   expect((await noteOf(page, ID)).folder).toBe('khach-hang');
 
@@ -66,11 +66,11 @@ test('thu_muc trùng thư mục có sẵn khác hoa thường: dải hiện đú
 test('thu_muc là tên mới: Nhận tạo thư mục, chuyển ghi chú vào, còn sau khi tải lại', async ({ page }) => {
   await setup(page, { folder: 'Đối tác giao hàng' });
   await summarize(page);
-  await expect(strip(page)).toContainText('Thư mục mới “Đối tác giao hàng”');
+  await expect(strip(page)).toContainText('New folder “Đối tác giao hàng”');
   await expect(page.locator('#sidebar .folder-row', { hasText: 'Đối tác giao hàng' })).toHaveCount(0);
 
   await strip(page).locator('[data-action="folder-suggest-accept"]').click();
-  await expect(toastWith(page, 'Đã tạo thư mục “Đối tác giao hàng” và chuyển ghi chú vào.')).toBeVisible();
+  await expect(toastWith(page, 'Created folder “Đối tác giao hàng” and moved the note into it.')).toBeVisible();
   await expect(sideCount(page, 'Đối tác giao hàng')).toHaveText('1');
   await expect(page.locator('#folder-select option:checked')).toHaveText('Đối tác giao hàng');
   await expect(strip(page)).toHaveCount(0);
@@ -92,7 +92,7 @@ test('Bỏ gợi ý: dải mất, không có thông báo, không hiện lại sa
   await expect(strip(page)).toContainText('Personal');
   await strip(page).locator('[data-action="folder-suggest-dismiss"]').click();
   await expect(strip(page)).toHaveCount(0);
-  await expect(page.locator('#toast-root .toast', { hasText: 'thư mục' })).toHaveCount(0);
+  await expect(page.locator('#toast-root .toast', { hasText: 'folder' })).toHaveCount(0);
   await expectOnlyProgressModal(page);
 
   await reload(page);
@@ -135,13 +135,13 @@ test('chạy 2 model (Try another model): đóng hộp So sánh thì dải gợi
   await expect(modal(page).locator('#modal-title')).toHaveText('Compare two summaries', { timeout: 10_000 });
   expect(chatCalls(srv).filter(c => c.kind === 'summary').map(c => c.model).slice(-2).sort()).toEqual([A, B].sort());
   // Trình đọc màn hình nghe gợi ý ngay khi hộp So sánh còn mở
-  await expect(page.locator('#sr-live')).toHaveText(/AI gợi ý thư mục Khách hàng/);
+  await expect(page.locator('#sr-live')).toHaveText(/AI suggests folder Customers/);
 
   await page.keyboard.press('Escape');
   await expect(page.locator('#modal-root')).toBeEmpty();
   await expect(strip(page)).toBeVisible();
   await expect(strip(page).locator('strong')).toHaveText('Customers');
-  await expect(strip(page)).toHaveAttribute('title', `Gợi ý bởi Ollama · ${A}`);
+  await expect(strip(page)).toHaveAttribute('title', `Suggested by Ollama · ${A}`);
   expect((await noteOf(page, ID)).folderSuggest).toMatchObject({ folderId: 'khach-hang', by: { model: A } });
 });
 
@@ -153,7 +153,7 @@ test('nhân bản ghi chú đang có gợi ý: bản sao không có dải, bản
   await page.locator('[data-action="open-note-menu"]').first().click();
   await page.locator('[role="menu"] [data-action="duplicate-note"]').click();
   await expect(toastWith(page, 'Note duplicated.')).toBeVisible();
-  await expect(page.locator('#note-title-input')).toHaveValue('Họp với đối tác giao hàng (bản sao)');
+  await expect(page.locator('#note-title-input')).toHaveValue('Họp với đối tác giao hàng (copy)');
   const copyId = await page.evaluate(() => location.hash.replace('#/note/', ''));
   expect(copyId).not.toBe(ID);
   await expect(page.locator('.meta-row')).toBeVisible();
@@ -199,17 +199,17 @@ test('thư mục gợi ý bị xoá ở thanh bên: mở lại ghi chú, dải h
   // Xoá thư mục bằng menu … ở thanh bên: không hộp thoại
   await page.locator('#sidebar .side-section .folder-row', { hasText: 'Personal' }).locator('[data-action="folder-menu"]').click();
   await page.locator('[role="menu"][data-level="0"] [data-action="folder-delete"]').click();
-  await expect(toastWith(page, 'Đã xoá thư mục “Cá nhân”.')).toBeVisible();
+  await expect(toastWith(page, 'Deleted folder “Personal”.')).toBeVisible();
   await expect(page.locator('#sidebar .folder-row', { hasText: 'Personal' })).toHaveCount(0);
 
   await page.evaluate(() => { location.hash = '#/home'; });
   await expect(page.locator('#note-title-input')).toHaveCount(0);
   await page.evaluate(i => { location.hash = '#/note/' + i; }, ID);
   await expect(page.locator('#note-title-input')).toBeVisible();
-  await expect(strip(page)).toContainText('Thư mục mới “Cá nhân”');
+  await expect(strip(page)).toContainText('New folder “Personal”');
 
   await strip(page).locator('[data-action="folder-suggest-accept"]').click();
-  await expect(toastWith(page, 'Đã tạo thư mục “Cá nhân” và chuyển ghi chú vào.')).toBeVisible();
+  await expect(toastWith(page, 'Created folder “Personal” and moved the note into it.')).toBeVisible();
   await expect(strip(page)).toHaveCount(0);
   await expect(page.locator('#folder-select option:checked')).toHaveText('Personal');
   await expect(sideCount(page, 'Personal')).toHaveText('1');
@@ -264,7 +264,7 @@ test('prompt gửi đi có danh sách thư mục và đúng model đang chọn; 
   const sys = String(sums[0].body.messages[0].content);
   expect(sys).toContain('"Product", "Hiring", "Customers", "Personal"');
   expect(sys).toContain('thu_muc');
-  await expect(strip(page)).toHaveAttribute('title', `Gợi ý bởi Ollama · ${MODEL}`);
+  await expect(strip(page)).toHaveAttribute('title', `Suggested by Ollama · ${MODEL}`);
   expect((await noteOf(page, ID)).folderSuggest).toMatchObject({ folderId: 'san-pham', by: { provider: 'ollama', model: MODEL } });
 });
 
@@ -288,7 +288,7 @@ test.describe('tóm tắt chạy nền sau khi ghi', () => {
     await expect(strip(page)).toBeVisible();
     await expect(strip(page).locator('strong')).toHaveText('Hiring');
     await strip(page).locator('[data-action="folder-suggest-accept"]').click();
-    await expect(toastWith(page, 'Đã chuyển vào thư mục “Tuyển dụng”.')).toBeVisible();
+    await expect(toastWith(page, 'Moved to folder “Hiring”.')).toBeVisible();
     expect((await noteOf(page, id)).folder).toBe('tuyen-dung');
     await expectOnlyProgressModal(page, 0);
   });

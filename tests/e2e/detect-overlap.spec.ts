@@ -20,7 +20,7 @@ async function openNoteWithChat(page: Page) {
   await pickFakeModel(page);
   await page.goto('/#/note/n-1on1-minh');
   await page.reload();
-  await expect(page.locator('#detect-root #detect-title')).toHaveText('Sắp họp: Sales call – Dawnlight Co.');
+  await expect(page.locator('#detect-root #detect-title')).toHaveText('Meeting soon: Sales call – Dawnlight Co.');
   await page.locator('.toolbar [data-action="toggle-chat"]').click();
   await expect(page.locator('#chat-input')).toBeFocused();
 }

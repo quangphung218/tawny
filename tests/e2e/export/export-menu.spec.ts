@@ -7,7 +7,7 @@ import { INTERVIEW_ID } from '../recording/helpers';
    DONE_ID (Product team standup) đã tóm tắt, có lời thoại; INTERVIEW_ID chưa tóm tắt, chưa có lời thoại. */
 test.use({ permissions: ['clipboard-read', 'clipboard-write'] });
 
-const ITEMS = ['Copy for Slack', 'Copy Markdown', 'Download summary (.md)', 'Full note (.md)', 'Transcript (.txt)', 'Subtitles (.srt)', 'File ghi âm'];
+const ITEMS = ['Copy for Slack', 'Copy Markdown', 'Download summary (.md)', 'Full note (.md)', 'Transcript (.txt)', 'Subtitles (.srt)', 'Recording'];
 const exportBtn = (page: Page) => page.locator('.toolbar [data-action="open-share"]');
 const menu = (page: Page) => page.getByRole('menu', { name: 'Export' });
 const item = (page: Page, name: string) => menu(page).getByRole('menuitem', { name });
@@ -39,8 +39,8 @@ test('(1) ghi chú đã tóm tắt: Xuất file mở menu sổ ngay dưới nút
   await expect(menu(page).locator('.menu-item-text')).toHaveText(ITEMS);
   for (const name of ITEMS.slice(0, 3)) await expect(item(page, name)).not.toHaveAttribute('aria-disabled', 'true');
   // Ghi chú mẫu không có file ghi âm
-  await expect(item(page, 'File ghi âm')).toHaveAttribute('aria-disabled', 'true');
-  await expect(hint(page, 'File ghi âm')).toHaveText('No recording yet');
+  await expect(item(page, 'Recording')).toHaveAttribute('aria-disabled', 'true');
+  await expect(hint(page, 'Recording')).toHaveText('No recording yet');
   // Menu nằm ngay dưới nút
   const b = (await exportBtn(page).boundingBox())!; const m = (await menu(page).boundingBox())!;
   expect(m.y).toBeGreaterThanOrEqual(b.y + b.height);
@@ -76,9 +76,9 @@ test('(2) Copy for Slack: chép cả text/html lẫn text/plain dạng mrkdwn, c
   expect(clip.text).toMatch(/^\*Product team standup\*\n/);
   expect(clip.text).toMatch(/[☐☑] /);
   expect(clip.html).toContain('<h3>Product team standup</h3>');
-  expect(clip.text).toContain('*Tổng quan*');
+  expect(clip.text).toContain('*Overview*');
   expect(clip.text).toContain('• Markdown export API is done and waiting for PR review');
-  expect(clip.text).toContain('*Việc cần làm*');
+  expect(clip.text).toContain('*Tasks*');
   expect(clip.html).toContain('<ul>');
   expect(clip.html).toContain('<li>Markdown export API is done and waiting for PR review</li>');
 });
@@ -105,11 +105,11 @@ test('(3) Copy Markdown: bản tóm tắt có việc cần làm dạng ô tích,
   await expect(toastWith(page, 'Summary copied as Markdown.')).toBeVisible();
   const { text } = await clipboard(page);
   expect(text).toMatch(/^# Product team standup\n/);
-  expect(text).toContain('## Việc cần làm');
+  expect(text).toContain('## Tasks');
   expect(text).toContain('- [ ] Review the Markdown export PR');
   expect(text).toContain('- [x] Help Hannah fix the mic on the test machine');
-  expect(text).not.toContain('## Lời thoại');
-  expect(text).not.toContain('Hôm qua mình đã xong phần API');
+  expect(text).not.toContain('## Transcript');
+  expect(text).not.toContain('Yesterday I finished the Markdown export API');
 });
 
 test('(4) Download summary (.md): tên file theo slug tiêu đề, nội dung là bản tóm tắt', async ({ page }) => {
@@ -117,14 +117,14 @@ test('(4) Download summary (.md): tên file theo slug tiêu đề, nội dung l�
   await openExport(page, DONE_ID);
   const { name, text } = await downloadFrom(page, 'Download summary (.md)');
   await expect(toastWith(page, 'Downloading summary.')).toBeVisible();
-  expect(name).toBe('standup-nhom-san-pham-tom-tat.md');
+  expect(name).toBe('product-team-standup-summary.md');
   expect(text).toMatch(/^# Product team standup\n/);
-  for (const sec of ['Overview', 'Key points', 'Decisions', 'Việc cần làm', 'Open questions']) expect(text).toContain(`\n## ${sec}\n`);
-  expect(text).toContain('Standup 14 phút với bốn người.');
+  for (const sec of ['Overview', 'Key points', 'Decisions', 'Tasks', 'Open questions']) expect(text).toContain(`\n## ${sec}\n`);
+  expect(text).toContain('A 14-minute standup with four people.');
   expect(text).toContain('- Alex and Mia settle the note sharing flow at 3 pm today');
   expect(text).toContain('- [ ] Review the Markdown export PR');
   expect(text).toContain('- Do we need PDF export in this sprint?');
-  expect(text).not.toContain('## Lời thoại');
+  expect(text).not.toContain('## Transcript');
   expect(text).not.toContain('## My notes');
 });
 
@@ -133,14 +133,14 @@ test('(5) ghi chú chưa tóm tắt, chưa có lời thoại: mục tương ứn
   await openExport(page, INTERVIEW_ID);
   for (const name of ['Copy for Slack', 'Copy Markdown', 'Download summary (.md)']) {
     await expect(item(page, name)).toHaveAttribute('aria-disabled', 'true');
-    await expect(hint(page, name)).toHaveText('Chưa tóm tắt');
+    await expect(hint(page, name)).toHaveText('Not summarized yet');
   }
   for (const name of ['Transcript (.txt)', 'Subtitles (.srt)']) {
     await expect(item(page, name)).toHaveAttribute('aria-disabled', 'true');
     await expect(hint(page, name)).toHaveText('No transcript yet');
   }
-  await expect(item(page, 'File ghi âm')).toHaveAttribute('aria-disabled', 'true');
-  await expect(hint(page, 'File ghi âm')).toHaveText('No recording yet');
+  await expect(item(page, 'Recording')).toHaveAttribute('aria-disabled', 'true');
+  await expect(hint(page, 'Recording')).toHaveText('No recording yet');
   await expect(item(page, 'Full note (.md)')).not.toHaveAttribute('aria-disabled', 'true');
   // Bấm mục bị khoá: không chép, không thông báo, menu vẫn mở
   await item(page, 'Copy for Slack').click({ force: true });
@@ -169,10 +169,10 @@ test('(6) đổi tên người nói rồi xuất ghi chú đầy đủ: lời th
 
   await exportBtn(page).click();
   const { name, text } = await downloadFrom(page, 'Full note (.md)');
-  expect(name).toBe('standup-nhom-san-pham.md');
-  expect(text).toContain('## Lời thoại');
-  expect(text).toContain('**Minh Béo:** Hôm qua mình đã xong phần API xuất file Markdown');
+  expect(name).toBe('product-team-standup.md');
+  expect(text).toContain('## Transcript');
+  expect(text).toContain('**Minh Béo:** Yesterday I finished the Markdown export API');
   expect(text).not.toContain('Ben Carter');
   // Người nói không đổi tên giữ tên cũ
-  expect(text).toContain('**Minh Thu:** Mình đã mock xong màn chia sẻ ghi chú');
+  expect(text).toContain('**Mia Chen:** I\'ve mocked the note sharing screen');
 });

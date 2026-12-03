@@ -1,7 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { OLLAMA, modal, openApp, settingsOf, toastWith } from './helpers';
 
-/* Màn Model AI, khối Summary and Q&A: kết nối thật nhà cung cấp đám mây qua tiến trình chính và các trường hợp biên.
+/* Màn Model AI, khối Tóm tắt và hỏi đáp: kết nối thật nhà cung cấp đám mây qua tiến trình chính và các trường hợp biên.
    Bản desktop được giả bằng window.cuNot (addInitScript): ai.connect trả kết quả theo kịch bản của từng ca,
    secrets chạy trong bộ nhớ (giữ qua tải lại trang bằng sessionStorage), http chuyển sang fetch để page.route bắt được.
    Không gọi mạng thật, không dùng key thật. */
@@ -44,7 +44,7 @@ async function fakeDesktop(page: Page, opts: FakeOpts = {}) {
         // Như tiến trình chính: dùng key mới hoặc key đã lưu; key mới chỉ được lưu khi kết nối thành công
         async connect(provider: string, key?: string) {
           w.__cuCalls.push({ provider, key: key || '' });
-          // Ca "Checking": chờ tới khi test gọi __cuRelease()
+          // Ca "Đang kiểm tra": chờ tới khi test gọi __cuRelease()
           if (w.__cuHold) await w.__cuHold;
           const k = key || keys()[provider];
           if (!k) return { ok: false, kind: 'nokey', hint: '' };
@@ -123,8 +123,8 @@ test('MC-02 kết nối thành công: ô mở, không chọn sẵn model; chọn
   await keyInput(page).fill(NEW_KEY);
   await connectBtn(page).click();
 
-  await expect(toastWith(page, `Đã kết nối Google, tìm thấy ${GEMINI.length} model. Choose a model to use.`)).toBeVisible();
-  await expect(badge(page)).toHaveText(`Đã kết nối · ${GEMINI.length} model`);
+  await expect(toastWith(page, `Connected to Google, found ${GEMINI.length} models. Choose a model to use.`)).toBeVisible();
+  await expect(badge(page)).toHaveText(`Connected · ${GEMINI.length} models`);
   await expect(modelSel(page)).toBeEnabled();
   await expect(modelSel(page).locator('option')).toHaveText(['Choose a model…', ...GEMINI]);
   await expect(modelSel(page)).toHaveValue('');
@@ -133,7 +133,7 @@ test('MC-02 kết nối thành công: ô mở, không chọn sẵn model; chọn
 
   await pickModel(page, GEMINI[1]);
   await slot(page).locator('button[type="submit"]').click();
-  await expect(toastWith(page, 'Đang dùng Google.')).toBeVisible();
+  await expect(toastWith(page, 'Now using Google.')).toBeVisible();
   const ai = (await settingsOf(page)).ai;
   expect(ai.llm.provider).toBe('gemini');
   expect(ai.llm.model).toBe(GEMINI[1]);
@@ -147,11 +147,11 @@ test('MC-03 key sai: báo "Key không hợp lệ", ô vẫn khoá, connect nhậ
   await keyInput(page).fill(BAD_KEY);
   await connectBtn(page).click();
 
-  await expect(toastWith(page, 'Key không hợp lệ')).toBeVisible();
-  await expect(formErr(page)).toContainText('Key không hợp lệ');
+  await expect(toastWith(page, 'The key is invalid')).toBeVisible();
+  await expect(formErr(page)).toContainText('The key is invalid');
   await expect(badge(page)).toHaveText('Error');
   await expect(modelSel(page)).toBeDisabled();
-  await expect(modelHint(page)).toHaveText('Couldn’t connect, see the error above. Fix it, then press Connect again.');
+  await expect(modelHint(page)).toHaveText('Couldn’t connect, see the error above. Fix it, then press Reconnect.');
   expect(await connectCalls(page)).toEqual([{ provider: 'gemini', key: BAD_KEY }]);
   expect(await storedKeys(page)).toEqual({});
   expect((await secretCalls(page)).filter(c => c[0] === 'set')).toEqual([]);
@@ -167,7 +167,7 @@ test('MC-04 lỗi 429: báo hết hạn mức', async ({ page }) => {
   await connectBtn(page).click();
 
   await expect(toastWith(page, 'Quota used up or too many requests. Try again later.')).toBeVisible();
-  await expect(formErr(page)).toContainText('Hết hạn mức');
+  await expect(formErr(page)).toContainText('Quota used up');
   await expect(modelSel(page)).toBeDisabled();
   expect(await storedKeys(page)).toEqual({});
 });
@@ -182,8 +182,8 @@ test('MC-05 mất mạng khi đang dùng một model: báo lỗi mạng, model �
   await nextConnect(page, { ok: false, kind: 'net', hint: '' });
   await connectBtn(page).click();
 
-  await expect(toastWith(page, 'Không tới được Google. Kiểm tra mạng rồi thử lại.')).toBeVisible();
-  await expect(formErr(page)).toContainText('Kiểm tra mạng');
+  await expect(toastWith(page, "Can't reach Google. Check your connection and try again.")).toBeVisible();
+  await expect(formErr(page)).toContainText('Check your connection');
   // Kết nối lại bằng key đã lưu: renderer không gửi key nào
   expect(await connectCalls(page)).toEqual([{ provider: 'gemini', key: '' }]);
   await expect(modelSel(page)).toHaveValue(OLD_MODEL);
@@ -205,11 +205,11 @@ test('MC-06 đổi key, danh sách mới không còn model cũ: bỏ chọn và 
   await keyInput(page).fill(NEW_KEY);
   await connectBtn(page).click();
 
-  await expect(toastWith(page, `Đã kết nối Google, tìm thấy ${GEMINI.length} model. Choose a model to use.`)).toBeVisible();
+  await expect(toastWith(page, `Connected to Google, found ${GEMINI.length} models. Choose a model to use.`)).toBeVisible();
   await expect(modelSel(page)).toBeEnabled();
   await expect(modelSel(page)).toHaveValue('');
   await expect(modelSel(page).locator('option')).toHaveText(['Choose a model…', ...GEMINI]);
-  await expect(slot(page).locator('.ai-model-warn')).toHaveText(`Model ${OLD_MODEL} không còn trong danh sách. Chọn model khác.`);
+  await expect(slot(page).locator('.ai-model-warn')).toHaveText(`Model ${OLD_MODEL} is no longer in the list. Choose another model.`);
   await expect(modelBox(page)).toHaveAttribute('aria-describedby', 'ai-llm-model-hint');
   expect(await connectCalls(page)).toEqual([{ provider: 'gemini', key: NEW_KEY }]);
   expect((await storedKeys(page)).gemini).toBe(NEW_KEY);
@@ -222,19 +222,19 @@ test('MC-07 xoá key: hỏi xác nhận, về Chưa kết nối', async ({ page 
   await fakeDesktop(page, { keys: { gemini: OLD_KEY } });
   await openApp(page, { settings: GEMINI_IN_USE });
   await page.goto('/#/ai');
-  await expect(keyInput(page)).toHaveAttribute('placeholder', `Đã lưu key ••••${OLD_KEY.slice(-4)}`);
+  await expect(keyInput(page)).toHaveAttribute('placeholder', `Saved key ••••${OLD_KEY.slice(-4)}`);
 
   await slot(page).locator('[data-action="ai-key-remove"]').click();
-  await expect(modal(page)).toContainText('Xoá key của Google?');
+  await expect(modal(page)).toContainText('Remove the Google key?');
   await modal(page).getByRole('button', { name: 'Remove key' }).click();
 
-  await expect(toastWith(page, 'Đã xoá key của Google.')).toBeVisible();
+  await expect(toastWith(page, 'Removed the Google key.')).toBeVisible();
   await expect(badge(page)).toHaveText('Not connected');
   await expect(connectBtn(page)).toHaveText('Connect');
   await expect(modelSel(page)).toBeDisabled();
   await expect(modelHint(page)).toHaveText('Click Connect to load the model list');
   await expect(slot(page).locator('[data-action="ai-key-remove"]')).toHaveCount(0);
-  await expect(keyInput(page)).toHaveAttribute('placeholder', 'Dán API key của Google');
+  await expect(keyInput(page)).toHaveAttribute('placeholder', 'Paste your Google API key');
   expect(await secretCalls(page)).toContainEqual(['delete', 'gemini']);
   expect(await storedKeys(page)).toEqual({});
   const ai = (await settingsOf(page)).ai;
@@ -242,7 +242,7 @@ test('MC-07 xoá key: hỏi xác nhận, về Chưa kết nối', async ({ page 
   expect(ai.pstatus.gemini).toBeUndefined();
 });
 
-test('MC-08 bản web không có cuNot: nút Kết nối của nhà cung cấp đám mây khoá, ghi "Requires the desktop app"', async ({ page }) => {
+test('MC-08 bản web không có cuNot: nút Kết nối của nhà cung cấp đám mây khoá, ghi "Cần bản desktop"', async ({ page }) => {
   await openApp(page, { settings: CLOUD_OK });
   expect(await page.evaluate(() => 'cuNot' in window)).toBe(false);
   await openGemini(page);
@@ -251,7 +251,7 @@ test('MC-08 bản web không có cuNot: nút Kết nối của nhà cung cấp �
   await expect(connectBtn(page)).toHaveAttribute('aria-describedby', 'ai-llm-connect-why');
   await expect(page.locator('#ai-llm-connect-why')).toHaveText('Requires the desktop app');
   await expect(modelSel(page)).toBeDisabled();
-  await expect(modelHint(page)).toHaveText('Kết nối Google cần bản desktop Cú Nốt.');
+  await expect(modelHint(page)).toHaveText('Connecting Google requires the Tawny desktop app.');
 });
 
 test('MC-09 Ollama: chưa kết nối thì ô khoá; /api/tags rỗng thì hiện hướng dẫn cài model', async ({ page }) => {
@@ -269,27 +269,27 @@ test('MC-09 Ollama: chưa kết nối thì ô khoá; /api/tags rỗng thì hiệ
   await expect(modelHint(page)).toHaveText('Click Connect to load the model list');
 
   await connectBtn(page).click();
-  await expect(toastWith(page, 'Đã kết nối Ollama, tìm thấy 0 model.')).toBeVisible();
-  await expect(badge(page)).toHaveText('Đã kết nối · 0 model');
+  await expect(toastWith(page, 'Connected to Ollama, found 0 models.')).toBeVisible();
+  await expect(badge(page)).toHaveText('Connected · 0 models');
   await expect(modelSel(page)).toBeDisabled();
-  await expect(modelHint(page)).toContainText('Chưa có model nào. Cài một model bằng ollama pull <tên model> rồi bấm Thử lại.');
-  await expect(modelHint(page).locator('code')).toHaveText('ollama pull <tên model>');
+  await expect(modelHint(page)).toContainText('No models yet. Install one with ollama pull <model name>, then click Try again.');
+  await expect(modelHint(page).locator('code')).toHaveText('ollama pull <model name>');
   expect(tags).toEqual(['/api/tags']);
   expect(await connectCalls(page)).toEqual([]);
 });
 
-test('MC-10 không còn chữ "Simulated" trên màn Model AI, kể cả sau khi kết nối', async ({ page }) => {
+test('MC-10 không còn chữ "Mô phỏng" trên màn Model AI, kể cả sau khi kết nối', async ({ page }) => {
   await fakeDesktop(page);
   await openApp(page, { settings: CLOUD_OK });
   await openGemini(page);
-  await expect(page.locator('#view')).not.toContainText(/mô phỏng/i);
+  await expect(page.locator('#view')).not.toContainText(/simulated/i);
 
   await nextConnect(page, { ok: true, models: GEMINI, hint: '', stored: true });
   await keyInput(page).fill(NEW_KEY);
   await connectBtn(page).click();
-  await expect(badge(page)).toHaveText(`Đã kết nối · ${GEMINI.length} model`);
-  await expect(page.locator('#view')).not.toContainText(/mô phỏng/i);
-  await expect(page.locator('#toast-root')).not.toContainText(/mô phỏng/i);
+  await expect(badge(page)).toHaveText(`Connected · ${GEMINI.length} models`);
+  await expect(page.locator('#view')).not.toContainText(/simulated/i);
+  await expect(page.locator('#toast-root')).not.toContainText(/simulated/i);
 });
 
 test('MC-11 ô API key không bao giờ chứa key đã lưu', async ({ page }) => {
@@ -302,7 +302,7 @@ test('MC-11 ô API key không bao giờ chứa key đã lưu', async ({ page }) 
     expect(await page.locator('#view').innerHTML()).not.toContain(OLD_KEY.slice(0, -4));
   };
   await empty();
-  await expect(keyInput(page)).toHaveAttribute('placeholder', `Đã lưu key ••••${OLD_KEY.slice(-4)}`);
+  await expect(keyInput(page)).toHaveAttribute('placeholder', `Saved key ••••${OLD_KEY.slice(-4)}`);
 
   // Hiện key: vẫn rỗng, không có gì để lộ
   await slot(page).locator('[data-action="ai-key-toggle"]').click();
@@ -313,9 +313,9 @@ test('MC-11 ô API key không bao giờ chứa key đã lưu', async ({ page }) 
   await nextConnect(page, { ok: true, models: [OLD_MODEL, ...GEMINI], hint: '', stored: true });
   await keyInput(page).fill(NEW_KEY);
   await connectBtn(page).click();
-  await expect(toastWith(page, 'Đã kết nối Google')).toBeVisible();
+  await expect(toastWith(page, 'Connected to Google')).toBeVisible();
   await expect(keyInput(page)).toHaveValue('');
-  await expect(keyInput(page)).toHaveAttribute('placeholder', `Đã lưu key ••••${NEW_KEY.slice(-4)}`);
+  await expect(keyInput(page)).toHaveAttribute('placeholder', `Saved key ••••${NEW_KEY.slice(-4)}`);
   expect(await page.locator('#view').innerHTML()).not.toContain(NEW_KEY.slice(0, -4));
   expect(JSON.stringify(await settingsOf(page))).not.toContain(NEW_KEY);
 
@@ -343,26 +343,26 @@ test('MC-12 dán key mới rồi bấm Lưu: bị chặn, báo tại ô key; K�
 
   await nextConnect(page, { ok: true, models: [OLD_MODEL, ...GEMINI], hint: '', stored: true });
   await connectBtn(page).click();
-  await expect(toastWith(page, 'Đã kết nối Google')).toBeVisible();
+  await expect(toastWith(page, 'Connected to Google')).toBeVisible();
   await expect(keyInput(page)).toHaveValue('');
   expect((await storedKeys(page)).gemini).toBe(NEW_KEY);
   await save.click();
-  await expect(toastWith(page, 'Đang dùng Google.')).toBeVisible();
+  await expect(toastWith(page, 'Now using Google.')).toBeVisible();
   await expect(keyField).not.toHaveClass(/has-error/);
 });
 
-test('MC-13 đang kiểm tra: nút aria-busy ghi "Checking…", ô model khoá, nhãn trong vùng aria-live', async ({ page }) => {
+test('MC-13 đang kiểm tra: nút aria-busy ghi "Đang kiểm tra…", ô model khoá, nhãn trong vùng aria-live', async ({ page }) => {
   await fakeDesktop(page, { keys: { gemini: OLD_KEY } });
   await openApp(page, { settings: GEMINI_IN_USE });
   await page.goto('/#/ai');
   await expect(modelSel(page)).toBeEnabled();
   // Key đã lưu ghi thành chữ trong hint của ô key, ô key trỏ tới hint đó
-  await expect(page.locator('#ai-llm-key-hint')).toContainText(`Đã lưu key kết thúc bằng ${OLD_KEY.slice(-4)}`);
+  await expect(page.locator('#ai-llm-key-hint')).toContainText(`Saved key ending in ${OLD_KEY.slice(-4)}`);
   // Đã có key: ô key không bắt buộc, không có dấu *
   await expect(keyInput(page)).not.toHaveAttribute('aria-required');
   await expect(slot(page).locator('label[for="ai-llm-key"] .req')).toHaveCount(0);
   expect((await keyInput(page).getAttribute('aria-describedby'))!.split(' ')).toContain('ai-llm-key-hint');
-  await expect(keyInput(page)).toHaveAttribute('placeholder', `Đã lưu key ••••${OLD_KEY.slice(-4)}`);
+  await expect(keyInput(page)).toHaveAttribute('placeholder', `Saved key ••••${OLD_KEY.slice(-4)}`);
 
   await page.evaluate(() => { const w = window as any; w.__cuHold = new Promise(r => { w.__cuRelease = r; }); });
   await nextConnect(page, { ok: true, models: [OLD_MODEL, ...GEMINI], hint: '', stored: true });
@@ -380,7 +380,7 @@ test('MC-13 đang kiểm tra: nút aria-busy ghi "Checking…", ô model khoá, 
   expect(await connectCalls(page)).toHaveLength(1);
 
   await page.evaluate(() => { const w = window as any; w.__cuHold = null; w.__cuRelease(); });
-  await expect(badge(page)).toHaveText(`Đã kết nối · ${GEMINI.length + 1} model`);
+  await expect(badge(page)).toHaveText(`Connected · ${GEMINI.length + 1} models`);
   await expect(connectBtn(page)).not.toHaveAttribute('aria-busy', /.*/);
   await expect(connectBtn(page)).toHaveText('Reconnect');
   await expect(modelSel(page)).toBeEnabled();

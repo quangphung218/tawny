@@ -35,13 +35,13 @@ test('SS-06 cả hai xong: hộp 2 cột, thêm 2 phiên bản, bản đang dùn
   await expect(modal(page).locator('#pair-1 strong')).toHaveText(`Ollama · ${B}`);
 
   await expect(modal(page).locator('#modal-title')).toHaveText('Compare two summaries', { timeout: 10_000 });
-  await expect(toastWith(page, 'Cả 2 model đã xong')).toBeVisible();
+  await expect(toastWith(page, 'Both models are done')).toBeVisible();
   expect(chatCalls(srv).map(c => c.model).sort()).toEqual([A, B].sort());
   const n = await noteOf(page, DONE_ID);
   expect(n.versions).toHaveLength(3);
   // Bản đang dùng vẫn là bản tóm tắt có sẵn (bản 1)
   expect(n.vActive).toBe(n.versions[0].id);
-  expect(n.enhanced.summary).toMatch(/^Standup 14 phút/);
+  expect(n.enhanced.summary).toMatch(/^A 14-minute standup/);
   const [, va, vb] = n.versions;
   expect([va.model, vb.model].sort()).toEqual([A, B].sort());
   const ids = [await modal(page).locator('#cmp-a').inputValue(), await modal(page).locator('#cmp-b').inputValue()];
@@ -49,7 +49,7 @@ test('SS-06 cả hai xong: hộp 2 cột, thêm 2 phiên bản, bản đang dùn
   await expect(modal(page).locator('[data-action="cmp-use"]')).toHaveCount(2);
 });
 
-test('SS-09 một bên lỗi: "1 of 2 models finished", bên lỗi có lý do và Chạy lại, không mở So sánh, tab hiện bản vừa xong', async ({ page }) => {
+test('SS-09 một bên lỗi: "Xong 1 trong 2 model", bên lỗi có lý do và Chạy lại, không mở So sánh, tab hiện bản vừa xong', async ({ page }) => {
   const srv = await fakeServers(page, { delay: 500 });
   await openApp(page);
   const go = await pickTwo(page);
@@ -57,8 +57,8 @@ test('SS-09 một bên lỗi: "1 of 2 models finished", bên lỗi có lý do v�
   await go.click();
 
   await expect(modal(page).locator('#process-title')).toHaveText('1 of 2 models finished', { timeout: 10_000 });
-  await expect(modal(page).locator('#pair-0 .pair-ok')).toHaveText('Xong · 2 việc · đã lưu thành phiên bản');
-  await expect(modal(page).locator('#pair-1 .pair-err')).toHaveText('Lỗi 404 từ server.');
+  await expect(modal(page).locator('#pair-0 .pair-ok')).toHaveText('Done · 2 tasks · saved as a version');
+  await expect(modal(page).locator('#pair-1 .pair-err')).toHaveText('Error 404 from the server.');
   await expect(modal(page).locator('#pair-1 [data-action="ver-redo-run"]')).toHaveText('Run again');
   await expect(modal(page).locator('.modal-foot')).toContainText('Open AI models');
   await expect(page.locator('#modal-title', { hasText: 'Compare two summaries' })).toHaveCount(0);
@@ -67,11 +67,11 @@ test('SS-09 một bên lỗi: "1 of 2 models finished", bên lỗi có lý do v�
   expect(n.versions).toHaveLength(2);
   expect(n.versions[1].model).toBe(A);
   expect(n.vActive).toBe(n.versions[0].id);
-  expect(n.enhanced.summary).toMatch(/^Standup 14 phút/);
+  expect(n.enhanced.summary).toMatch(/^A 14-minute standup/);
   await modal(page).locator('.modal-foot button', { hasText: 'Close' }).click();
   await expect(page.locator('#modal-root')).toBeEmpty();
   await expect(enhancedTab(page)).toHaveAttribute('aria-selected', 'true');
-  await expect(page.locator('.ver-info strong')).toHaveText('Phiên bản 2/2');
+  await expect(page.locator('.ver-info strong')).toHaveText('Version 2/2');
   await expect(page.locator('.ver-info')).toContainText(`Ollama · ${A}`);
   await expect(page.locator('.enhanced')).toContainText(`Bản tóm tắt của ${A}`);
   await expect(page.locator('[data-action="ver-use"]')).toBeVisible();
@@ -98,12 +98,12 @@ test('SS-12 Dùng bản này ở màn So sánh: mục chỉ có một bên nền
   expect(bg.got).toBe(bg.want);
 
   await colB.locator('[data-action="cmp-use"]').click();
-  await expect(toastWith(page, 'Đã đặt bản này làm bản chính')).toBeVisible();
+  await expect(toastWith(page, 'Set as the main version')).toBeVisible();
   const n = await noteOf(page, DONE_ID);
   const vB = n.versions.find((v: any) => v.model === B);
   expect(n.vActive).toBe(vB.id);
 
-  await expect(page.locator('.ver-info strong')).toHaveText(/· đang dùng$/);
+  await expect(page.locator('.ver-info strong')).toHaveText(/· in use$/);
   await expect(page.locator('.ver-info')).toContainText(`Ollama · ${B}`);
   await expect(page.locator('.enhanced')).toContainText(`Bản tóm tắt của ${B}`);
   // Mở lại So sánh: cột của bản vừa chọn có nhãn Đang dùng
@@ -114,7 +114,8 @@ test('SS-12 Dùng bản này ở màn So sánh: mục chỉ có một bên nền
   await page.goto('/#/tasks');
   await page.locator('[data-action="tasks-status"][data-value="all"]').click();
   const group = page.locator('.task-group-title', { hasText: 'Product team standup' }).locator('xpath=following-sibling::ul[1]');
-  await expect(group.locator('.check-text-main')).toHaveText(['Gửi kế hoạch chi tiết (hạn: thứ Tư)', `Việc riêng của ${B}`]);
+  // Ghi chú mẫu English: phần "(due: …)" theo prompts.due của en (ngôn ngữ cuộc họp); tên việc và hạn là chữ model giả trả về
+  await expect(group.locator('.check-text-main')).toHaveText(['Gửi kế hoạch chi tiết (due: thứ Tư)', `Việc riêng của ${B}`]);
 });
 
 /* Bố cục hộp So sánh khi một nhãn dài hơn cột ("Bản 2 · Google · gemini-3.6-flash (đang dùng)"): trước đây cột ngầm của .cmp-col
@@ -133,8 +134,8 @@ for (const theme of ['light', 'dark'] as const) {
       expect(f.cols).toHaveLength(2);
       const [a, b] = f.cols;
       // Cột trái là bản đang dùng (Gemini, tên dài), cột phải là bản mẫu
-      expect(a.label).toBe(`Bản 2 · Google · ${LONG_MODEL} (đang dùng)`);
-      expect(b.label).toBe('Bản 1 · Bản mẫu');
+      expect(a.label).toBe(`Version 2 · Google · ${LONG_MODEL} (in use)`);
+      expect(b.label).toBe('Version 1 · Sample');
       for (const c of [a, b]) {
         // Cột nằm trong lề của thân hộp, không có gì tràn ra ngoài cột
         expect(c.col.left).toBeGreaterThanOrEqual(f.inner.left - 0.5);
@@ -151,14 +152,14 @@ for (const theme of ['light', 'dark'] as const) {
       // Nhãn dài rút gọn bằng … và rê chuột thấy đủ; nhãn ngắn không rút gọn
       expect(a.truncated).toBe(true);
       expect(a.ellipsis).toBe('ellipsis');
-      expect(a.title).toBe(`Bản 2 · Google · ${LONG_MODEL} (đang dùng)`);
+      expect(a.title).toBe(`Version 2 · Google · ${LONG_MODEL} (in use)`);
       expect(b.truncated).toBe(false);
-      expect(b.title).toBe('Bản 1 · Bản mẫu');
+      expect(b.title).toBe('Version 1 · Sample');
       // "5 giây" của cột trái nằm trong cột và không bị ô chọn cột phải che
       expect(a.secs).not.toBeNull();
       expect(a.secs!.right).toBeLessThanOrEqual(a.col.right + 0.5);
       expect(a.secsCovered).toBe(false);
-      await expect(modal(page).locator('.cmp-col').first().locator('.cmp-head > span.small')).toHaveText('5 giây');
+      await expect(modal(page).locator('.cmp-col').first().locator('.cmp-head > span.small')).toHaveText('5 seconds');
     });
   }
 }

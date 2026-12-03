@@ -57,7 +57,7 @@ test('PH-08 tải lại sau khi Bỏ qua: thẻ không hiện lại; Cài đặt
   await expect(root(page)).toBeEmpty();
   await page.goto('/#/settings#detect');
   const row = page.locator('#s-detect .settings-row', { hasText: 'Dismissed today' });
-  await expect(row).toContainText('1 cuộc họp trong lịch');
+  await expect(row).toContainText('1 calendar meeting');
   await expect(row.locator('[data-action="detect-undismiss"]')).toHaveText('Remind again');
 });
 
@@ -108,18 +108,18 @@ test('PH-12 đang xử lý sau khi ghi: thẻ tạm ẩn khi thanh xử lý hi�
   await expect(root(page)).toBeEmpty();
   await expect(bar).toHaveCount(0, { timeout: 15_000 });
   await expect(card(page)).toBeVisible();
-  await expect(card(page).locator('#detect-title')).toHaveText(`Sắp họp: ${CAL_TITLE}`);
+  await expect(card(page).locator('#detect-title')).toHaveText(`Meeting soon: ${CAL_TITLE}`);
 });
 
 test('PH-14 Chạy thử với Zoom: thẻ "Zoom đang dùng micro", nhãn Mô phỏng, Bỏ qua / Không hỏi với Zoom / Ghi âm, không có Mở ghi chú', async ({ page }) => {
   const errs = watchConsole(page);
   await openApp(page, { settings: BASE_SETTINGS });
   await simApp(page);
-  await expect(card(page).locator('#detect-title')).toHaveText('Zoom đang dùng micro');
+  await expect(card(page).locator('#detect-title')).toHaveText('Zoom is using the mic');
   await expect(card(page).locator('.badge')).toHaveText('Simulated');
-  await expect(card(page).locator('.detect-actions button')).toHaveText(['Bỏ qua', 'Không hỏi với Zoom', 'Ghi âm']);
+  await expect(card(page).locator('.detect-actions button')).toHaveText(['Dismiss', 'Don’t ask for Zoom', 'Record']);
   await expect(card(page).locator('[data-action="detect-open"]')).toHaveCount(0);
-  await expect(page.locator('#sr-live')).toHaveText('Zoom đang dùng micro. Có nút Ghi âm ở góc màn hình.');
+  await expect(page.locator('#sr-live')).toHaveText('Zoom is using the mic. There’s a Record button in the corner of the screen.');
   await expectLayoutSane(page, errs);
 });
 
@@ -128,7 +128,7 @@ test('PH-15 thẻ app → Ghi âm: tạo ghi chú mới "Họp Zoom 13:45" và v
   await simApp(page);
   await card(page).locator('[data-action="detect-rec"]').click();
   await expect(root(page)).toBeEmpty();
-  await expect(page.locator('#note-title-input')).toHaveValue('Họp Zoom 13:45');
+  await expect(page.locator('#note-title-input')).toHaveValue('Zoom meeting 13:45');
   await passPrecheck(page);
   await waitRecording(page);
 });
@@ -137,11 +137,11 @@ test('PH-16/PH-17 Không hỏi với Zoom: thông báo có Hoàn tác, chạy th
   await openApp(page, { settings: BASE_SETTINGS });
   await simApp(page);
   await card(page).locator('[data-action="detect-mute"]').click();
-  const t = toastWith(page, 'Sẽ không hỏi khi Zoom dùng micro.');
+  const t = toastWith(page, 'Won’t ask when Zoom uses the mic.');
   await expect(t.locator('[data-toast-undo]')).toBeVisible();
   await expect(page.locator('#s-detect .settings-row', { hasText: 'Don’t ask for' })).toContainText('Zoom');
   await simApp(page);
-  await expect(toastWith(page, 'Zoom đang nằm trong danh sách không hỏi.')).toBeVisible();
+  await expect(toastWith(page, 'Zoom is on the don’t-ask list.')).toBeVisible();
   await expect(root(page)).toBeEmpty();
 
   // PH-17: hoàn tác bằng phím khi thông báo còn hiện
@@ -149,7 +149,7 @@ test('PH-16/PH-17 Không hỏi với Zoom: thông báo có Hoàn tác, chạy th
   await page.keyboard.press('ControlOrMeta+KeyZ');
   await expect.poll(async () => (await settingsOf(page)).detect.muted).toEqual([]);
   await simApp(page);
-  await expect(card(page).locator('#detect-title')).toHaveText('Zoom đang dùng micro');
+  await expect(card(page).locator('#detect-title')).toHaveText('Zoom is using the mic');
 });
 
 test('PH-18 tắt Meeting apps using the mic: Chạy thử không có thẻ, báo lỗi bật trong Cài đặt', async ({ page }) => {
@@ -174,8 +174,8 @@ test('PH-19 Chạy thử từ bảng ⌘K khi đang ghi: không có thẻ, báo 
   await recordFromHome(page);
   await page.locator('#view').focus();
   await page.keyboard.press('ControlOrMeta+KeyK');
-  await page.locator('#palette-input').fill('phát hiện');
-  const cmd = page.locator('.palette-item', { hasText: 'Chạy thử phát hiện cuộc họp' });
+  await page.locator('#palette-input').fill('detection');
+  const cmd = page.locator('.palette-item', { hasText: 'Test meeting detection' });
   await expect(cmd).toBeVisible();
   await cmd.click();
   await expect(toastWith(page, 'Already recording, so no reminder.')).toBeVisible();
@@ -187,8 +187,8 @@ test('PH-20 lệnh "Chạy thử phát hiện cuộc họp" trong bảng ⌘K ch
   const hasCmd = async () => {
     await page.locator('#view').focus();
     await page.keyboard.press('ControlOrMeta+KeyK');
-    await page.locator('#palette-input').fill('phát hiện');
-    const n = await page.locator('.palette-item', { hasText: 'Chạy thử phát hiện cuộc họp' }).count();
+    await page.locator('#palette-input').fill('detection');
+    const n = await page.locator('.palette-item', { hasText: 'Test meeting detection' }).count();
     await page.keyboard.press('Escape');
     return n;
   };
@@ -207,7 +207,7 @@ test('PH-22 tắt tự đổi micro: cắm tai nghe thì micro đang chọn gi�
   await page.evaluate(() => (window as any).__plug({ id: 'usb-1', label: 'Tai nghe USB' }));
   await expect(sel.locator('option[value="usb-1"]')).toHaveText('Tai nghe USB');
   await expect(sel).toHaveValue('default');
-  await expect(toastWith(page, 'Đã chuyển sang micro mới')).toHaveCount(0);
+  await expect(toastWith(page, 'Switched to the new microphone')).toHaveCount(0);
   expect((await settingsOf(page)).recording.micId).toBe('default');
 });
 
@@ -231,5 +231,5 @@ test('PH-25 Nhắc lại cuộc họp đã Bỏ qua: thông báo, hàng Đã b�
   await expect(toastWith(page, 'Meetings you skipped today will prompt again.')).toBeVisible();
   await expect(page.locator('#s-detect .settings-row', { hasText: 'Dismissed today' })).toHaveCount(0);
   await page.locator('#sidebar .nav-item[href="#/home"]').click();
-  await expect(card(page).locator('#detect-title')).toHaveText(`Sắp họp: ${CAL_TITLE}`);
+  await expect(card(page).locator('#detect-title')).toHaveText(`Meeting soon: ${CAL_TITLE}`);
 });

@@ -14,11 +14,11 @@ test('PH-01 lịch → hiện thẻ Sắp họp kèm giờ, câu nhắc báo m�
 
   const card = page.locator('#detect-root .detect-card');
   await expect(card).toHaveAttribute('role', 'region');
-  await expect(card.locator('#detect-title')).toHaveText(`Sắp họp: ${CAL_TITLE}`);
-  await expect(card).toContainText('Bắt đầu lúc 14:00 · còn 15 phút');
+  await expect(card.locator('#detect-title')).toHaveText(`Meeting soon: ${CAL_TITLE}`);
+  await expect(card).toContainText('Starts at 14:00 · in 15 minutes');
   await expect(card.locator('.detect-consent')).toHaveText('Remember to tell everyone before recording.');
-  await expect(card.locator('.detect-actions button')).toHaveText(['Bỏ qua', `Mở ghi chú ${CAL_TITLE} để chuẩn bị`, 'Ghi âm']);
-  await expect(page.locator('#sr-live')).toHaveText(`Sắp họp: ${CAL_TITLE}, lúc 14:00. Có nút Ghi âm ở góc màn hình.`);
+  await expect(card.locator('.detect-actions button')).toHaveText(['Dismiss', `Open note for ${CAL_TITLE}`, 'Record']);
+  await expect(page.locator('#sr-live')).toHaveText(`Meeting soon: ${CAL_TITLE}, at 14:00. There’s a Record button in the corner of the screen.`);
 });
 
 test('PH-05 thẻ lịch → Ghi âm: thẻ đóng, mở đúng ghi chú và vào luồng ghi âm', async ({ page }) => {
@@ -62,13 +62,13 @@ test('PH-21 cắm micro mới khi rảnh: tự chuyển sang micro mới, Hoàn 
   expect(await page.evaluate(async () => (await navigator.mediaDevices.enumerateDevices()).some(d => d.kind === 'audioinput' && !!d.label))).toBe(true);
 
   await page.evaluate(() => (window as any).__plug({ id: 'usb-1', label: 'Tai nghe USB' }));
-  const toast = page.locator('#toast-root .toast', { hasText: 'Đã chuyển sang micro mới' });
-  await expect(toast).toContainText('Đã chuyển sang micro mới: “Tai nghe USB”.');
+  const toast = page.locator('#toast-root .toast', { hasText: 'Switched to the new microphone' });
+  await expect(toast).toContainText('Switched to the new microphone: “Tai nghe USB”.');
   await expect(sel).toHaveValue('usb-1');
   expect((await settingsOf(page)).recording.micId).toBe('usb-1');
 
   await toast.locator('[data-toast-undo]').click();
-  await expect(page.locator('#toast-root .toast', { hasText: 'Đã dùng lại' })).toContainText('Đã dùng lại “System default”.');
+  await expect(page.locator('#toast-root .toast', { hasText: 'Using “' })).toContainText('Using “System default” again.');
   await expect(sel).toHaveValue('default');
   expect((await settingsOf(page)).recording.micId).toBe('default');
 });

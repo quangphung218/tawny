@@ -2,8 +2,8 @@ import { expect, type Page } from '@playwright/test';
 import { expectInstantSwitch, stopFrames, watchFrames } from './frames';
 
 /* T115: bấm thư mục ở THANH BÊN TRÁI (không phải cột Thư mục của màn Ghi chú) ở cửa sổ thấp nơi thanh bên phải cuộn.
-   Video của T115 (Electron, cửa sổ 1917x864): bấm "Customers" nằm sát mép dưới thanh bên làm cả thanh bên nhảy lên ~75px
-   (logo khuất, lòi ra "New folder"). Chromium cuộn phần tử vừa được focus vào giữa khung cuộn khi nó chỉ hiện một phần;
+   Video của T115 (Electron, cửa sổ 1917x864): bấm "Khách hàng" nằm sát mép dưới thanh bên làm cả thanh bên nhảy lên ~75px
+   (logo khuất, lòi ra "Thư mục mới"). Chromium cuộn phần tử vừa được focus vào giữa khung cuộn khi nó chỉ hiện một phần;
    bấm chuột vào nút cũng focus nút, nên cú bấm kéo cả thanh bên theo.
    Kịch bản dùng cho cả Chromium web lẫn vỏ Electron: từ Trang chủ bấm từng thư mục (nút được đặt cho hiện một phần ở mép
    dưới như trong video), rồi bấm qua lại giữa các thư mục, rồi bấm nhanh liên tiếp. Mỗi lần: thư mục được chọn đúng cái vừa
@@ -15,7 +15,7 @@ const btnSel = (id: string) => `#sidebar [data-action="go-folder"][data-folder="
 
 export const sidebarScrollTop = (page: Page) => page.evaluate(() => document.querySelector('#sidebar')!.scrollTop);
 
-/** Cuộn thanh bên sao cho nút thư mục chỉ hiện phần trên, `clip` px dưới bị cắt (như "Customers" trong video).
+/** Cuộn thanh bên sao cho nút thư mục chỉ hiện phần trên, `clip` px dưới bị cắt (như "Khách hàng" trong video).
     Không cuộn tới được thì nút hiện trọn. Trả về scrollTop đã đặt và nút có bị cắt không. */
 export async function placeClipped(page: Page, id: string, clip = 20) {
   return page.evaluate(([sel, clip]) => {
@@ -56,7 +56,7 @@ export async function runSidebarFolderScenario(page: Page, label: string) {
   let clippedOnce = false;
   for (const id of FOLDERS) {
     await page.evaluate(() => { location.hash = '#/home'; });
-    await expect(page.locator('#sidebar .nav-item[aria-current="page"]')).toHaveText(/Trang chủ/);
+    await expect(page.locator('#sidebar .nav-item[aria-current="page"]')).toHaveText(/Home/);
     await page.waitForTimeout(600); // chuyển động vào Trang chủ (stagger tới 460 ms) xong hẳn
     const { top, clipped } = await placeClipped(page, id); clippedOnce ||= clipped;
     await watchFrames(page);
@@ -84,7 +84,7 @@ export async function runSidebarFolderScenario(page: Page, label: string) {
 
   // 3. Bấm nhanh liên tiếp hai thư mục (cả hai hiện trọn), từ Trang chủ và từ Ghi chú: thư mục bấm sau được chọn
   await page.evaluate(() => { location.hash = '#/home'; });
-  await expect(page.locator('#sidebar .nav-item[aria-current="page"]')).toHaveText(/Trang chủ/);
+  await expect(page.locator('#sidebar .nav-item[aria-current="page"]')).toHaveText(/Home/);
   await page.evaluate(() => { const sb = document.querySelector('#sidebar')!; sb.scrollTop = sb.scrollHeight; });
   const top = await sidebarScrollTop(page);
   for (const [a, b] of [['tuyen-dung', 'san-pham'], ['khach-hang', 'san-pham'], ['san-pham', 'ca-nhan']]) {

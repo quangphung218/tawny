@@ -49,7 +49,7 @@ test('GA-10 lần ghi sau, không đổi gì: không hiện hộp kiểm tra, th
   await watchModals(page);
   await page.locator('[data-action="new-rec"]').first().click();
   await waitRecording(page);
-  await expect(page.locator('#toast-root .toast', { hasText: 'Đã bắt đầu ghi' })).toContainText('Remember to tell everyone you’re recording.');
+  await expect(page.locator('#toast-root .toast', { hasText: 'Recording started' })).toContainText('Remember to tell everyone you’re recording.');
   expect(await page.evaluate(() => (window as any).__modals)).not.toContain('Check before recording');
 });
 
@@ -64,7 +64,7 @@ test('GA-15 ghi từ thẻ phát hiện: mở đúng ghi chú, bắt đầu ghi,
 
   await expect(page).toHaveURL(new RegExp(`#/note/${CAL_ID}$`));
   await waitRecording(page);
-  const started = page.locator('#toast-root .toast', { hasText: 'Đã bắt đầu ghi' });
+  const started = page.locator('#toast-root .toast', { hasText: 'Recording started' });
   await expect(started).toHaveText('Recording started.');
   expect(await page.evaluate(() => (window as any).__modals)).not.toContain('Check before recording');
 });

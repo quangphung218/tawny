@@ -22,15 +22,15 @@ test('gợi ý thư mục đã có: dải hiện, Nhận chuyển vào, Hoàn t�
   await summarize(page, 'Customers');
   await expect(strip(page)).toContainText('AI suggests:');
   await expect(strip(page)).toContainText('Customers');
-  await expect(strip(page)).toHaveAttribute('title', 'Gợi ý bởi Ollama · qwen2.5:7b');
-  await expect(page.locator('#sr-live')).toHaveText(/AI gợi ý thư mục Khách hàng/);
-  await expect(strip(page).locator('[data-action="folder-suggest-dismiss"]')).toHaveAttribute('aria-label', 'Bỏ gợi ý thư mục Khách hàng');
+  await expect(strip(page)).toHaveAttribute('title', 'Suggested by Ollama · qwen2.5:7b');
+  await expect(page.locator('#sr-live')).toHaveText(/AI suggests folder Customers/);
+  await expect(strip(page).locator('[data-action="folder-suggest-dismiss"]')).toHaveAttribute('aria-label', 'Dismiss folder suggestion Customers');
 
   await strip(page).locator('[data-action="folder-suggest-accept"]').click();
   await expect(strip(page)).toHaveCount(0);
   await expect(page.locator('#folder-select')).toHaveValue('khach-hang');
   await expect(page.locator('#folder-select-cb')).toBeFocused();
-  const t = toastWith(page, 'Đã chuyển vào thư mục “Khách hàng”.');
+  const t = toastWith(page, 'Moved to folder “Customers”.');
   await expect(t).toBeVisible();
   expect((await noteOf(page, ID)).folder).toBe('khach-hang');
   await expect(page.locator('#modal-root')).toBeEmpty();
@@ -44,20 +44,20 @@ test('gợi ý thư mục đã có: dải hiện, Nhận chuyển vào, Hoàn t�
   await strip(page).locator('[data-action="folder-suggest-dismiss"]').click();
   await expect(strip(page)).toHaveCount(0);
   await expect(page.locator('#folder-select-cb')).toBeFocused();
-  await expect(page.locator('#toast-root .toast', { hasText: 'thư mục' })).toHaveCount(0);
+  await expect(page.locator('#toast-root .toast', { hasText: /folder/i })).toHaveCount(0);
   expect((await noteOf(page, ID)).folderSuggest).toBeNull();
   await expect(page.locator('#modal-root')).toBeEmpty();
 });
 
 test('gợi ý thư mục mới: Nhận tạo thư mục, Hoàn tác xoá thư mục vừa tạo', async ({ page }) => {
   await summarize(page, 'Đối tác');
-  await expect(strip(page)).toContainText('Thư mục mới “Đối tác”');
+  await expect(strip(page)).toContainText('New folder “Đối tác”');
   await strip(page).locator('[data-action="folder-suggest-accept"]').click();
-  const t = toastWith(page, 'Đã tạo thư mục “Đối tác” và chuyển ghi chú vào.');
+  const t = toastWith(page, 'Created folder “Đối tác” and moved the note into it.');
   await expect(t).toBeVisible();
   await expect(page.locator('#folder-select option:checked')).toHaveText('Đối tác');
   await t.locator('[data-toast-undo]').click();
-  await expect(strip(page)).toContainText('Thư mục mới “Đối tác”');
+  await expect(strip(page)).toContainText('New folder “Đối tác”');
   const names = await page.evaluate(k => JSON.parse(localStorage.getItem(k) as string).folders.map((f: any) => f.name), STORE_KEY);
   expect(names).not.toContain('Đối tác');
 });

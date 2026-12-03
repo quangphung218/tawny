@@ -1,8 +1,8 @@
 import { expect, type Page } from '@playwright/test';
-import { CHAT_ANSWER, LMSTUDIO, LMSTUDIO_MODELS, OLLAMA, OLLAMA_MODELS, summaryOf, toastWith } from './helpers';
+import { CHAT_ANSWER, CHAT_SYS, LMSTUDIO, LMSTUDIO_MODELS, OLLAMA, OLLAMA_MODELS, summaryOf, toastWith } from './helpers';
 
 /* Dùng chung cho T101 (tests/e2e/ai/save-layout.spec.ts và ảnh trước/sau ở tests/e2e/evidence/t101-save-layout.spec.ts):
-   kết nối một nhà cung cấp ở khối Summary and Q&A của màn Model AI, chọn model rồi Lưu, và đo khung app desktop.
+   kết nối một nhà cung cấp ở khối Tóm tắt và hỏi đáp của màn Model AI, chọn model rồi Lưu, và đo khung app desktop.
    Nhà cung cấp đám mây: cầu nối desktop giả (window.cuNot), ai.connect gọi đúng API liệt kê model mà electron/cloud-models.ts gọi,
    page.route trả danh sách giả; ai.chat (tóm tắt, hỏi đáp qua tiến trình chính, electron/cloud-chat.ts) trả chữ giả từng mẩu hoặc
    loại lỗi, ghi lại request vào window.__aiChat. Ollama, LM Studio: page.route giả server trên máy. Không gọi mạng thật, không dùng key thật. */
@@ -36,7 +36,7 @@ export const aiChatCalls = (page: Page) => page.evaluate(() => ((window as any).
 
 /** Cầu nối desktop giả, gọi trước openApp: ai.connect gọi API liệt kê model (page.route bắt), key giữ trong bộ nhớ của trang */
 export async function fakeCloudDesktop(page: Page, chat: FakeChat = {}) {
-  await page.context().addInitScript(({ urls, chat, summary, answer }: { urls: Record<string, string>; chat: FakeChat; summary: string; answer: string }) => {
+  await page.context().addInitScript(({ urls, chat, summary, answer, chatSys }: { urls: Record<string, string>; chat: FakeChat; summary: string; answer: string; chatSys: string }) => {
     const w = window as any; const keys: Record<string, string> = {};
     const hint = (k: string) => '••••' + k.slice(-4);
     const calls: AiChatCall[] = []; w.__aiChat = calls;
@@ -57,7 +57,7 @@ export async function fakeCloudDesktop(page: Page, chat: FakeChat = {}) {
           calls.push({ id, provider: req.provider, model: req.model, json: !!req.json, temperature: req.temperature, roles: msgs.map((m: any) => m.role), last: String(msgs[msgs.length - 1]?.content || ''), hasKey: !!key });
           if (chat.fail) return { ok: false, ...chat.fail };
           const sys = String(msgs[0]?.content || '');
-          const text = sys.startsWith('Bạn trả lời câu hỏi') ? answer : summary.split('{model}').join(req.model);
+          const text = new RegExp(chatSys).test(sys) ? answer : summary.split('{model}').join(req.model);
           for (let i = 0; i < text.length; i += 6) { await pause(chat.delay ?? 50); onText(text.slice(i, i + 6)); }
           return { ok: true, text };
         },
@@ -70,7 +70,7 @@ export async function fakeCloudDesktop(page: Page, chat: FakeChat = {}) {
         delete: (id: string) => { delete keys[id]; },
       },
     };
-  }, { urls: Object.fromEntries(Object.entries(CLOUD).map(([k, v]) => [k, v.url])), chat, summary: JSON.stringify(summaryOf('{model}')), answer: CHAT_ANSWER });
+  }, { urls: Object.fromEntries(Object.entries(CLOUD).map(([k, v]) => [k, v.url])), chat, summary: JSON.stringify(summaryOf('{model}')), answer: CHAT_ANSWER, chatSys: CHAT_SYS.source });
 }
 
 /** Giả API liệt kê model: nhà cung cấp `p` trả p.models, các nhà cung cấp đám mây khác trả danh sách rỗng */
@@ -84,7 +84,7 @@ export async function fakeModelEndpoints(page: Page, p: Provider) {
 
 export const llmSlot = (page: Page) => page.locator('section.ai-slot[aria-labelledby="ai-llm-title"]');
 
-/** Màn Model AI › Summary and Q&A: chọn `p`, Kết nối, bấm nhãn "Model", chọn p.model rồi Lưu; chờ thông báo Đang dùng.
+/** Màn Model AI › Tóm tắt và hỏi đáp: chọn `p`, Kết nối, bấm nhãn "Model", chọn p.model rồi Lưu; chờ thông báo Đang dùng.
     Bấm nhãn là cách người dùng hay làm, trình duyệt focus vào select ẩn phía sau combobox (core/select.ts). */
 export async function connectPickSave(page: Page, p: Provider) {
   await page.goto('/#/ai');
@@ -101,7 +101,7 @@ export async function connectPickSave(page: Page, p: Provider) {
   await expect(page.locator('select#ai-llm-model')).toHaveValue(p.model);
 
   await slot.locator('button[type="submit"]').click();
-  await expect(toastWith(page, `Đang dùng ${p.name}.`)).toBeVisible();
+  await expect(toastWith(page, `Now using ${p.name}.`)).toBeVisible();
 }
 
 /** Khung app desktop: trang đã cuộn bao nhiêu, còn bao nhiêu phần thừa để cuộn tới, vị trí trên/dưới của thanh bên và vùng nội dung */
