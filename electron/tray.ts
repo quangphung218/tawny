@@ -1,5 +1,6 @@
 import path from 'node:path';
 import { app, Menu, nativeImage, Tray, type MenuItemConstructorOptions } from 'electron';
+import { APP_NAME, t } from './i18n.js';
 
 /* Icon menubar của macOS: trạng thái ghi, Bắt đầu/Dừng ghi, mở cửa sổ chính, thoát app.
    Renderer báo trạng thái ghi qua cu-not:rec-state (setTrayState); bấm Bắt đầu/Dừng thì onAction gửi lại cho cửa sổ chính.
@@ -18,17 +19,18 @@ export function trayTimer(s: number) { const t = Math.max(0, Math.floor(s)); ret
 
 /** Mô hình thuần của icon và menu cho một trạng thái ghi, để test không cần Electron */
 export function trayModel(s: TrayRecState): TrayModel {
-  const title = s.title.trim() || 'Không có tiêu đề';
+  const title = s.title.trim() || t('tray.untitled');
+  const status = s.active ? t(s.paused ? 'tray.paused' : 'tray.recording', { title }) : '';
   return {
     icon: s.active ? 'trayRecTemplate.png' : 'trayTemplate.png',
     title: s.active ? trayTimer(s.seconds) + (s.paused ? ' ⏸' : '') : '',
-    tooltip: s.active ? `Cú Nốt · ${s.paused ? 'Tạm dừng' : 'Đang ghi'}: ${title}` : 'Cú Nốt',
+    tooltip: s.active ? `${APP_NAME} · ${status}` : APP_NAME,
     items: [
-      { label: s.active ? `${s.paused ? 'Tạm dừng' : 'Đang ghi'}: ${title}` : 'Không ghi', enabled: false },
-      s.active ? { label: 'Dừng ghi', action: 'stop' } : { label: 'Bắt đầu ghi', action: 'start' },
-      { label: 'Mở Cú Nốt', action: 'open' },
+      { label: s.active ? status : t('tray.idle'), enabled: false },
+      s.active ? { label: t('tray.stop'), action: 'stop' } : { label: t('tray.start'), action: 'start' },
+      { label: t('tray.open'), action: 'open' },
       { separator: true },
-      { label: 'Thoát Cú Nốt', action: 'quit' },
+      { label: t('tray.quit'), action: 'quit' },
     ],
   };
 }
@@ -66,6 +68,9 @@ export function createTray(o: { iconDir: string; onAction: (a: TrayAction) => vo
   tray = new Tray(icon(shownIcon));
   apply();
 }
+
+/** Đổi ngôn ngữ: dựng lại tooltip và menu dù trạng thái ghi không đổi */
+export function refreshTray() { shownMenu = ''; apply(); }
 
 /** Renderer đang ghi (theo trạng thái cuối cùng đã báo) */
 export const trayRecording = () => current.active;

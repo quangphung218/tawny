@@ -10,13 +10,14 @@ import { setupCalendar } from './calendar.js';
 import { cloudChat, parseChatRequest } from './cloud-chat.js';
 import { listModels } from './cloud-models.js';
 import { killDiarizeNow, setupDiarize } from './diarize.js';
+import { APP_NAME, onMainLocaleChange, setMainLocale, t } from './i18n.js';
 import { devEnv, stripSwitches } from './launch-guard.js';
 import { killMeetingDetectNow, setupMeetingDetect } from './meeting-detect.js';
 import { killSystemAudioNow, setupSystemAudio } from './system-audio.js';
 import { killWhisperNow, startWhisper, stopWhisper, whisperEndpoint, whisperLogFile, whisperRunning } from './whisper.js';
-import { destroyPopup, hidePopup, isPopupAction, isPopupSender, popupHover, popupResize, setupMeetingPopup, showPopup } from './meeting-popup.js';
+import { destroyPopup, hidePopup, isPopupAction, isPopupSender, popupHover, popupResize, refreshPopup, setupMeetingPopup, showPopup } from './meeting-popup.js';
 import { onShortcutPress, setupShortcut } from './shortcut.js';
-import { createTray, setTrayState, trayRecording, type TrayAction } from './tray.js';
+import { createTray, refreshTray, setTrayState, trayRecording, type TrayAction } from './tray.js';
 import { claimSingleInstance, crashNotice, crashTracker, isAppUrl as isAppPageUrl, secondInstanceAction, shouldHideOnClose, stopJobsOf } from './window-life.js';
 import { wipeUserData } from './wipe.js';
 
@@ -129,8 +130,8 @@ function isLocalUrl(raw: string) {
 function setupHttp() {
   const jobs = new Map<string, AbortController>();
   ipcMain.handle('cu-not:http', async (e, id: number, req: HttpRequest) => {
-    if (!isAppUrl(e.senderFrame?.url || '')) throw new Error('Không được phép');
-    if (!req || typeof req.url !== 'string' || !isLocalUrl(req.url)) throw new Error('Chỉ gọi được server chạy trên máy (localhost, 127.0.0.1)');
+    if (!isAppUrl(e.senderFrame?.url || '')) throw new Error('Not allowed');
+    if (!req || typeof req.url !== 'string' || !isLocalUrl(req.url)) throw new Error('Only servers on this machine can be called (localhost, 127.0.0.1)');
     const key = `${e.sender.id}:${id}`;
     const ctrl = new AbortController(); jobs.set(key, ctrl);
     const send = (ev: unknown) => { if (!e.sender.isDestroyed()) e.sender.send('cu-not:http-body', id, ev); };
@@ -208,7 +209,7 @@ function setupSecrets() {
   // Xoá toàn bộ dữ liệu (#93): renderer đã xoá key qua 'delete' ở trên, rồi gọi đây để xoá kho lưu của trang khỏi đĩa
   // (electron/wipe.ts). Xong thì renderer ghi trạng thái trống (không có dữ liệu mẫu).
   ipcMain.handle('cu-not:wipe', async e => {
-    if (!isAppUrl(e.senderFrame?.url || '')) throw new Error('Không được phép');
+    if (!isAppUrl(e.senderFrame?.url || '')) throw new Error('Not allowed');
     await wipeUserData({
       clearStorageData: o => session.defaultSession.clearStorageData(o as Electron.ClearStorageDataOptions),
       clearCache: () => session.defaultSession.clearCache(),
@@ -220,7 +221,7 @@ function setupSecrets() {
 
   // Kết nối nhà cung cấp đám mây: gọi API ở đây, quy tắc lưu key nằm ở ai-connect.ts.
   ipcMain.handle('cu-not:ai-connect', async (e, provider: unknown, newKey?: unknown) => {
-    if (!isAppUrl(e.senderFrame?.url || '')) throw new Error('Không được phép');
+    if (!isAppUrl(e.senderFrame?.url || '')) throw new Error('Not allowed');
     return connect(provider, newKey, {
       listModels: (id, key) => listModels(id, key, (url, init) => net.fetch(url, init)),
       readKey: storedKey,
@@ -233,7 +234,7 @@ function setupSecrets() {
   // Từng mẩu văn bản gửi về qua cu-not:ai-chat-text; kết quả không bao giờ chứa key.
   const chats = new Map<string, AbortController>();
   ipcMain.handle('cu-not:ai-chat', async (e, id: number, raw: unknown, fresh?: unknown) => {
-    if (!isAppUrl(e.senderFrame?.url || '')) throw new Error('Không được phép');
+    if (!isAppUrl(e.senderFrame?.url || '')) throw new Error('Not allowed');
     const req = parseChatRequest(raw);
     if (!req) return { ok: false, kind: 'unsupported' };
     const key = (typeof fresh === 'string' && fresh.trim()) || storedKey(req.provider);
@@ -286,7 +287,7 @@ export function showMainWindow() {
 
 function createWindow() {
   const win = new BrowserWindow({
-    width: 1280, height: 820, minWidth: 360, minHeight: 560, title: 'Cú Nốt', show: false,
+    width: 1280, height: 820, minWidth: 360, minHeight: 560, title: APP_NAME, show: false,
     icon: existsSync(ICON) ? ICON : undefined,
     webPreferences: {
       preload: path.join(import.meta.dirname, 'preload.js'),
@@ -322,8 +323,8 @@ function createWindow() {
       if (IS_MAC) app.focus({ steal: true });
     }
     const choice = dialog.showMessageBoxSync(win, {
-      type: 'warning', buttons: ['Ở lại', 'Vẫn đóng'], defaultId: 0, cancelId: 0,
-      message: 'Cú Nốt đang ghi âm', detail: 'Đóng cửa sổ bây giờ thì việc ghi âm sẽ dừng.',
+      type: 'warning', buttons: [t('closeRec.stay'), t('closeRec.close')], defaultId: 0, cancelId: 0,
+      message: t('closeRec.message'), detail: t('closeRec.detail'),
     });
     if (choice === 1) e.preventDefault(); // bỏ qua beforeunload, cho đóng
     else quitting = false; // Ở lại: huỷ thoát, lần bấm đóng sau lại chỉ ẩn
@@ -351,7 +352,7 @@ function onRendererGone(win: BrowserWindow, d: Electron.RenderProcessGoneDetails
   if (d.reason === 'clean-exit' || quitting || win.isDestroyed()) return;
   hangAsk?.abort();
   const recording = trayRecording();
-  console.error(`[cu-not] renderer dừng (${d.reason}, mã ${d.exitCode})${recording ? ' khi đang ghi âm' : ''}`);
+  console.error(`[cu-not] renderer gone (${d.reason}, code ${d.exitCode})${recording ? ' while recording' : ''}`);
   // Renderer đã mất: icon menubar và phím tắt không còn coi là đang ghi
   setTrayState({ active: false });
   notice.set({ recording });
@@ -362,9 +363,9 @@ function onRendererGone(win: BrowserWindow, d: Electron.RenderProcessGoneDetails
   if (!win.isVisible()) win.show();
   win.focus();
   void dialog.showMessageBox(win, {
-    type: 'error', buttons: ['Tải lại', 'Thoát'], defaultId: 0, cancelId: 0,
-    message: 'Cú Nốt gặp lỗi và phải tải lại',
-    detail: 'Trang của Cú Nốt bị lỗi nhiều lần trong vài phút. Tải lại để dùng tiếp, hoặc thoát rồi mở lại app.',
+    type: 'error', buttons: [t('crash.reload'), t('crash.quit')], defaultId: 0, cancelId: 0,
+    message: t('crash.message'),
+    detail: t('crash.detail'),
   }).then(({ response }) => {
     if (win.isDestroyed()) return;
     if (response === 1) { app.quit(); return; }
@@ -378,11 +379,9 @@ async function askWhenUnresponsive(win: BrowserWindow) {
   const ask = new AbortController(); hangAsk = ask;
   try {
     const { response } = await dialog.showMessageBox(win, {
-      type: 'warning', buttons: ['Chờ thêm', 'Tải lại'], defaultId: 0, cancelId: 0, signal: ask.signal,
-      message: 'Cú Nốt đang không phản hồi',
-      detail: trayRecording()
-        ? 'Trang có thể đang xử lý việc nặng. Tải lại thì bản ghi đang dở sẽ dừng; phần đã lưu sẽ có ở hộp Khôi phục.'
-        : 'Trang có thể đang xử lý việc nặng, ví dụ một bản ghi dài. Chờ thêm, hoặc tải lại trang.',
+      type: 'warning', buttons: [t('hang.wait'), t('hang.reload')], defaultId: 0, cancelId: 0, signal: ask.signal,
+      message: t('hang.message'),
+      detail: trayRecording() ? t('hang.detailRecording') : t('hang.detail'),
     });
     if (ask.signal.aborted || response !== 1 || win.isDestroyed()) return;
     // Trang treo không tự tải lại được: dừng hẳn renderer, render-process-gone tải lại
@@ -446,6 +445,7 @@ if (primary) app.whenReady().then(async () => {
   setupTray();
   setupPopup();
   setupGlobalShortcut();
+  setupLocale();
 });
 
 /* ---------- Popup nổi mời ghi khi phát hiện cuộc họp (electron/meeting-popup.ts) ---------- */
@@ -485,6 +485,17 @@ function setupTray() {
     },
   });
 }
+/* ---------- Ngôn ngữ giao diện (electron/i18n.ts): renderer báo lúc khởi động và mỗi lần đổi ở Cài đặt ---------- */
+function setupLocale() {
+  // Chỉ cửa sổ chính (isAppUrl đã loại popup.html, so thêm webContents cho chắc), chỉ 'en' | 'vi'
+  ipcMain.on('cu-not:set-locale', (e, l: unknown) => {
+    if (!isAppUrl(e.senderFrame?.url || '') || isPopupSender(e.sender)) return;
+    setMainLocale(l);
+  });
+  // Đổi ngôn ngữ: dựng lại menu menubar và vẽ lại popup họp đang mở
+  onMainLocaleChange(() => { refreshTray(); refreshPopup(); });
+}
+
 /* ---------- Phím tắt toàn cục bắt đầu/dừng ghi (electron/shortcut.ts): renderer quyết bắt đầu hay dừng ---------- */
 function setupGlobalShortcut() {
   setupShortcut(isAppUrl, () => onShortcutPress({

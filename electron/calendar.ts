@@ -52,9 +52,9 @@ export async function calendarFetch(bin: string | null, from: unknown, to: unkno
 export function setupCalendar(isAppUrl: (url: string) => boolean) {
   // op 'status': chỉ đọc trạng thái quyền; 'fetch': xin quyền nếu chưa hỏi rồi lấy sự kiện trong [from, to)
   ipcMain.handle('cu-not:calendar', async (e, op: unknown, from?: unknown, to?: unknown) => {
-    if (!isAppUrl(e.senderFrame?.url || '')) throw new Error('Không được phép');
+    if (!isAppUrl(e.senderFrame?.url || '')) throw new Error('Not allowed');
     if (op === 'status') return calendarStatus(findHelper());
     if (op === 'fetch') return calendarFetch(findHelper(), from, to);
-    throw new Error('Lệnh lịch không hợp lệ');
+    throw new Error('Invalid calendar request');
   });
 }

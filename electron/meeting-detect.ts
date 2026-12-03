@@ -1,5 +1,6 @@
 import { spawn, type ChildProcess } from 'node:child_process';
 import { app, ipcMain, type WebContents } from 'electron';
+import { t } from './i18n.js';
 import { findHelper } from './system-audio.js';
 
 /* Tự phát hiện app họp đang dùng micro qua cunot-helper mic-users --watch (native/cunot-helper/MicUsers.swift, Core Audio, macOS 14+).
@@ -38,7 +39,7 @@ export function meetingAppName(bundleId: string): string {
   const appKey = Object.keys(APPS).find(match);
   if (appKey) return APPS[appKey];
   const browserKey = Object.keys(BROWSERS).find(match);
-  return browserKey ? `${BROWSERS[browserKey]} (có thể là Google Meet)` : '';
+  return browserKey ? t('detect.browserMeet', { browser: BROWSERS[browserKey] }) : '';
 }
 
 /** Một dòng helper → danh sách; dòng hỏng trả null. */
@@ -134,7 +135,7 @@ export function setupMeetingDetect(isAppUrl: (url: string) => boolean) {
 
   // on: bật/tắt theo dõi cho cửa sổ gửi lệnh. Trả trạng thái hiện tại; thay đổi sau đó tới qua cu-not:meeting-apps.
   ipcMain.handle('cu-not:meeting-detect', (e, on: unknown): MeetingWatchEvent => {
-    if (!isAppUrl(e.senderFrame?.url || '')) throw new Error('Không được phép');
+    if (!isAppUrl(e.senderFrame?.url || '')) throw new Error('Not allowed');
     const id = e.sender.id;
     if (on !== true) { unsubscribe(id); return { status: 'off', apps: [] }; }
     if (!subscribers.has(id)) {
