@@ -75,8 +75,8 @@ export function fresh(): AppState {
   return { ...b, notes: makeNotes(l), folders: sampleSet(l).folders.map(f => ({ ...f })), settings: { ...b.settings, sampleLang: l } };
 }
 /** Sau khi xoá toàn bộ dữ liệu: không ghi chú, không thư mục, mẫu có sẵn, cài đặt mặc định (onboarded false nên app hiện lại phần hướng dẫn người mới).
-    Mẫu ghi chú, tên mặc định, ngôn ngữ giao diện theo ngôn ngữ giao diện lúc tạo; ngôn ngữ cuộc họp mặc định 'auto' (whisper tự nhận dạng: người Việt cài bản tiếng Anh vẫn được nhận dạng tiếng Việt). */
+    Mẫu ghi chú, tên mặc định, ngôn ngữ giao diện và ngôn ngữ cuộc họp mặc định theo ngôn ngữ giao diện lúc tạo. */
 export function blank(): AppState {
   const l = getLocale();
-  return { notes: [], folders: [], templates: builtinTemplates(l), settings: { ...DEFAULT_SETTINGS, name: sampleSet(l).people.me.name, language: 'auto', uiLang: l, calendars: { ...DEFAULT_SETTINGS.calendars }, integrations: { ...DEFAULT_SETTINGS.integrations } } };
+  return { notes: [], folders: [], templates: builtinTemplates(l), settings: { ...DEFAULT_SETTINGS, name: sampleSet(l).people.me.name, language: l, uiLang: l, calendars: { ...DEFAULT_SETTINGS.calendars }, integrations: { ...DEFAULT_SETTINGS.integrations } } };
 }
