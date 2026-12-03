@@ -131,6 +131,9 @@ describe('whisper-bundle: kiểm thư mục whisper như app đọc', () => {
     expect(APP_WHISPER).toBe(path.join('Contents', 'Resources', 'whisper'));
     const builder = read('electron-builder.yml');
     expect(builder).toMatch(/- from: resources\/whisper-bundle\n {4}to: whisper\n/);
+    // filter phải chép đủ ba thư mục whisperDir() mà --check-app đòi (bin, models, vad), không thì .app thiếu model VAD
+    const filter = /- from: resources\/whisper-bundle\n {4}to: whisper\n {4}filter:\n((?: {6}- .*\n)+)/.exec(builder)?.[1] || '';
+    for (const d of ['bin/', 'models/', 'vad/']) expect(filter, d).toContain(`- ${d}`);
     expect(read('.gitignore').split('\n')).toContain('resources/whisper-bundle');
     // Kiểm trước khi build (dừng sớm), kiểm lại .app sau electron-builder
     const dist = JSON.parse(read('package.json')).scripts['dist:mac'];
