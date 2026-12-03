@@ -81,6 +81,8 @@ const dupKey = (t: string) => t.normalize('NFC').toLowerCase().replace(/[\p{P}\p
 const DUP_MIN_WORDS = 3;
 /* Bỏ đoạn im lặng và đoạn lặp lại gần nguyên văn đoạn liền trước (whisper bịa trên tiếng ồn rồi lặp theo ngữ cảnh), giữ đoạn đầu.
    energy (file 'mic+system'): mỗi đoạn gán 'me' hoặc người bên kia theo kênh trội trong khoảng thời gian của đoạn; không có thì mọi đoạn là 'me' */
+/** Giây của mốc lời thoại, giữ tới 0,01 giây (#86: không làm tròn giây) */
+const sec = (t: number) => Math.max(0, Math.round(t * 100) / 100);
 export function whisperLines(data, energy?: ChannelEnergy | null) {
   const segs = Array.isArray(data && data.segments) ? data.segments : [];
   const lines = [];
@@ -89,13 +91,14 @@ export function whisperLines(data, energy?: ChannelEnergy | null) {
   for (const s of segs) {
     const text = String(s.text || '').trim(); if (!text) continue;
     const last = lines[lines.length - 1];
-    if (continuesWord(s) && (dropped || last)) { if (!dropped) last[1] += text; continue; }
+    const from = +s.start || (s.offsets ? s.offsets.from / 1000 : 0); const to = +s.end || (s.offsets ? s.offsets.to / 1000 : 0) || from;
+    // Chữ nối tiếp kéo dài dòng trước tới hết đoạn này (#86: phụ đề hết đúng lúc người nói dừng)
+    if (continuesWord(s) && (dropped || last)) { if (!dropped) { last[1] += text; last[3] = Math.max(last[3], sec(to)); } continue; }
     const key = dupKey(text);
     dropped = silentSeg(s) || (!!last && key.split(' ').length >= DUP_MIN_WORDS && key === dupKey(last[1]));
     if (dropped) continue;
-    const from = +s.start || (s.offsets ? s.offsets.from / 1000 : 0); const to = +s.end || (s.offsets ? s.offsets.to / 1000 : 0) || from;
     const who = energy ? channelSpeaker(energy, from, to, last ? last[0] : 'me') : 'me';
-    lines.push([who, text, Math.max(0, Math.round(from))]);
+    lines.push([who, text, sec(from), Math.max(sec(from), sec(to))]);
   }
   // Chỉ dùng text khi server không trả segments; mọi đoạn đều bị bỏ (im lặng) thì không lấy lại chữ bịa ở text
   if (!segs.length && data && data.text && data.text.trim()) lines.push(['me', data.text.trim(), 0]);

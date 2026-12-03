@@ -39,7 +39,7 @@ export function save(): boolean {
     // Ghi không được thì giữ cờ dirty: lần flush sau (rời ô, ẩn cửa sổ, đóng trang) thử lại
     if (warned) return false;
     warned = true;
-    toast('Chưa lưu được thay đổi vì bộ nhớ ghi chú đã đầy. Xuất Markdown ở Cài đặt › Dữ liệu rồi xoá bớt ghi chú hoặc lời thoại cũ.', 'error', 8000);
+    toast('Chưa lưu được thay đổi vì bộ nhớ ghi chú đã đầy. Sao lưu ở Cài đặt › Dữ liệu rồi xoá bớt ghi chú hoặc lời thoại cũ.', 'error', 8000);
     return false;
   }
 }
