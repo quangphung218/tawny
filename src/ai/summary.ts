@@ -152,7 +152,7 @@ export async function enhanceReal(n, use, opts: Record<string, any> = {}) {
     ui.noteTab = 'enhanced'; if (opts.bg || (route().name === 'note' && route().arg.split('?')[0] === n.id)) render(); else go('note/' + n.id);
     // Dải gợi ý thư mục vừa hiện: đọc cùng câu tiến độ Bắt đầu (một lần announce, không đè nhau)
     announceFirstRun(r.suggestion ? folderSuggestAnnounce(n) : '');
-    toast(`${label} đã tóm tắt xong${r.multi ? ` (${r.chunks} phần)` : ''}, gom được ${r.e.actions.length} việc cần làm. Đã lưu thành phiên bản mới.${opts.bg && r.suggestion && !n.folder ? ' Có gợi ý thư mục.' : ''}`, 'success', 5000);
+    toast(`${esc(label)} đã tóm tắt xong${r.multi ? ` (${r.chunks} phần)` : ''}, gom được ${r.e.actions.length} việc cần làm. Đã lưu thành phiên bản mới.${opts.bg && r.suggestion && !n.folder ? ' Có gợi ý thư mục.' : ''}`, 'success', 5000);
   } catch (err) {
     done = true; if (opts.bg) procEnd(); if (ctrl.signal.aborted) { toast(err.kept ? 'Đã huỷ. Các phần đã xong được giữ lại để chạy tiếp.' : 'Đã huỷ tóm tắt. Bản tóm tắt cũ vẫn giữ nguyên.', 'info', 3000); return; }
     const kept = err.kept || 0;

@@ -39,7 +39,7 @@ export async function importAudio(file) {
     if (route().name === 'note' && route().arg.split('?')[0] === n.id) render(); else go('note/' + n.id);
     announceFirstRun();
     if (usesWhisper()) setTimeout(() => whisperTranscribe(n.id, { confirmed: true }), 300);
-    else toast(`Đã tải lên “${file.name}”. Lời thoại hiện là mẫu. Bấm Tạo lời thoại để dùng whisper.cpp trên máy.`, 'success', 5000);
+    else toast(`Đã tải lên “${esc(file.name)}”. Lời thoại hiện là mẫu. Bấm Tạo lời thoại để dùng whisper.cpp trên máy.`, 'success', 5000);
   };
   if (n && (n.audio || n.transcript.length)) confirmModal({ title: 'Thay bằng file tải lên?', text: `File ghi âm và lời thoại hiện có của “${esc(n.title)}” sẽ được thay bằng file “${esc(file.name)}”.`, okLabel: 'Thay file', onOk: run });
   else run();

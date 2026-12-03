@@ -87,7 +87,7 @@ export function onSubmit(e) {
   switch (f.dataset.form) {
     case 'ob-name': ob.name = f.name.value.trim(); ob.step = 1; renderOnboarding(); break;
     case 'account': { const v = f.name.value.trim(); f.querySelector('[data-field="name"]').classList.toggle('has-error', !v); if (!v) { f.name.focus(); return; } const b = f.querySelector('button'); b.classList.add('is-loading'); setTimeout(() => { state.settings.name = v; save(); renderSidebar(); b.classList.remove('is-loading'); toast(`Đã đổi tên thành ${esc(v)}.`); }, 600); break; }
-    case 'ai': { const pv = provList(f.dataset.slot).find(x => x.id === f.dataset.provider); if (saveAIForm(f)) { render(); toast(`Đang dùng ${pv.name}.`); } break; }
+    case 'ai': { const pv = provList(f.dataset.slot).find(x => x.id === f.dataset.provider); if (saveAIForm(f)) { render(); toast(`Đang dùng ${esc(pv.name)}.`); } break; }
     case 'chat': { const q = f.q.value; f.q.value = ''; sendChat(f.dataset.note, q); break; }
     case 'template': { const btn = $('[data-action="tpl-save"]'); if (btn) btn.click(); break; }
   }
