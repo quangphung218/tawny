@@ -42,7 +42,7 @@ describe('channelSpeaker: Tôi / Người bên kia theo kênh trội', () => {
     const sys = tone(8, [[2, 4, 0.5], [6, 8, 0.5]]);
     const e = channelEnergy([mic, sys], RATE);
     const lines = whisperLines({ segments: [seg(0, 2, 'A.'), seg(2, 4, 'B.'), seg(4, 6, 'C.'), seg(6, 8, 'D.')] }, e);
-    expect(lines).toEqual([['me', 'A.', 0], [OTHER_SPEAKER, 'B.', 2], ['me', 'C.', 4], [OTHER_SPEAKER, 'D.', 6]]);
+    expect(lines).toEqual([['me', 'A.', 0, 2], [OTHER_SPEAKER, 'B.', 2, 4], ['me', 'C.', 4, 6], [OTHER_SPEAKER, 'D.', 6, 8]]);
   });
 
   it('gần bằng nhau (dưới 1,5 lần) thì giữ người nói của đoạn trước', () => {
@@ -62,13 +62,13 @@ describe('channelSpeaker: Tôi / Người bên kia theo kênh trội', () => {
   it('đoạn ghép tiếp chữ bị tách giữ người nói của dòng trước', () => {
     const e = channelEnergy([tone(4, [[2, 4, 0.5]]), tone(4, [[0, 2, 0.5]])], RATE);
     const lines = whisperLines({ segments: [seg(0, 2, 'về k'), { start: 2, end: 4, text: 'ế hoạch.', words: [{ word: 'ế' }] }] }, e);
-    expect(lines).toEqual([[OTHER_SPEAKER, 'về kế hoạch.', 0]]);
+    expect(lines).toEqual([[OTHER_SPEAKER, 'về kế hoạch.', 0, 4]]);
   });
 
   it('mốc thời gian chỉ có offsets (ms) cũng dùng được', () => {
     const e = channelEnergy([tone(4, [[0, 2, 0.5]]), tone(4, [[2, 4, 0.5]])], RATE);
     const segs = [{ text: ' A.', offsets: { from: 0, to: 2000 } }, { text: ' B.', offsets: { from: 2000, to: 4000 } }];
-    expect(whisperLines({ segments: segs }, e)).toEqual([['me', 'A.', 0], [OTHER_SPEAKER, 'B.', 2]]);
+    expect(whisperLines({ segments: segs }, e)).toEqual([['me', 'A.', 0, 2], [OTHER_SPEAKER, 'B.', 2, 4]]);
   });
 });
 

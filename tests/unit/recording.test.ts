@@ -273,7 +273,7 @@ describe('recStop: sau khi dừng ghi theo settings.autoEnhance (mục 4.1 bư�
     await vi.waitFor(() => expect(srv.calls.some(u => u.endsWith('/inference'))).toBe(true));
     srv.release('whisper');
     await vi.waitFor(() => expect(n.tsource).toBe('whisper-local'));
-    expect(n.transcript).toEqual([['me', SPLIT_JOINED, 0]]);
+    expect(n.transcript).toEqual([['me', SPLIT_JOINED, 0, 4]]);
     srv.release('llm');
     await vi.waitFor(() => expect(proc.noteId).toBeNull());
   });
@@ -289,7 +289,7 @@ describe('recStop: sau khi dừng ghi theo settings.autoEnhance (mục 4.1 bư�
     await vi.waitFor(() => expect(srv.calls.some(u => u.endsWith('/inference'))).toBe(true));
     srv.release('whisper'); await done;
     expect(n.tsource).toBe('whisper-local');
-    expect(n.transcript).toEqual([['me', SPLIT_JOINED, 0]]);
+    expect(n.transcript).toEqual([['me', SPLIT_JOINED, 0, 4]]);
   });
 
   it('GA-27 tự xử lý bật, không có whisper.cpp (lời thoại mẫu): đi thẳng tới bước tóm tắt trên thanh dưới', async () => {
