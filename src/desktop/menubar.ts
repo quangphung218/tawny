@@ -1,5 +1,5 @@
 import { nowHM } from '../core/clock';
-import { rec, state } from '../core/state';
+import { rec, recOpening, state } from '../core/state';
 import { toast } from '../core/toast';
 import { noteById } from '../data/query';
 import { noteForQuickRec } from '../detect';
@@ -25,7 +25,7 @@ export function syncTray() {
     Chưa qua onboarding thì nhắc (tiến trình chính đã hiện cửa sổ chính). */
 export function trayAction(a: TrayAction) {
   if (a === 'stop') { if (rec.active) recStop(); }
-  else if (a === 'start' && !rec.active && !rec.starting) {
+  else if (a === 'start' && !rec.active && !recOpening()) {
     if (!state.settings.onboarded) toast('Hoàn tất phần làm quen trước khi ghi nhé.', 'info', 3500);
     else go('note/' + noteForQuickRec(`Ghi nhanh ${nowHM()}`) + '?rec=1');
   }
