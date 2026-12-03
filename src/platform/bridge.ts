@@ -132,7 +132,7 @@ export interface CuNotBridge {
     onAction(cb: (a: TrayAction) => void): void;
   };
   shortcut?: {
-    /** Phím đang đăng ký (mặc định CommandOrControl+Shift+R, đăng ký lúc app mở) */
+    /** Phím đang đăng ký (chưa có cho tới khi renderer gửi phím đã lưu lúc app mở) */
     get(): Promise<ShortcutState>;
     /** Đổi sang accelerator của Electron (vd 'CommandOrControl+Alt+R'), hoặc null để tắt. Lỗi thì giữ phím cũ */
     set(accelerator: string | null): Promise<ShortcutResult>;

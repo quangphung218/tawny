@@ -3,8 +3,10 @@ import type { ShortcutSettings } from '../data/types';
 /* Phím tắt toàn cục bắt đầu/dừng ghi (bản desktop): cấu hình lưu, đổi tổ hợp phím sang accelerator của Electron, kiểm hợp lệ.
    Thuần, không đụng state: data/migrate.ts dùng lúc load(). */
 
-/** Phải khớp DEFAULT_ACCELERATOR của electron/shortcut.ts */
-export const DEFAULT_SHORTCUT = 'CommandOrControl+Shift+R';
+/** ⌘⌥⇧R. Phải khớp DEFAULT_ACCELERATOR của electron/shortcut.ts; ⌘⇧R cũ trùng phím tải lại trang của trình duyệt (#83) */
+export const DEFAULT_SHORTCUT = 'CommandOrControl+Alt+Shift+R';
+/** Mặc định trước #83: data/migrate.ts v9 đổi sang DEFAULT_SHORTCUT, phím người dùng tự đặt thì giữ */
+export const OLD_DEFAULT_SHORTCUT = 'CommandOrControl+Shift+R';
 export function defaultShortcut(): ShortcutSettings { return { enabled: true, accelerator: DEFAULT_SHORTCUT }; }
 
 /** Dữ liệu thiếu hoặc hỏng thì về mặc định từng trường; giữ giá trị hợp lệ người dùng đã chọn */
