@@ -25,18 +25,24 @@ export const APP_DIARIZE = path.join('Contents', 'Resources', 'diarize');
 export const BINARY = path.join('bin', 'sherpa-onnx-offline-speaker-diarization');
 const SYSTEM_LIB = /^(\/usr\/lib\/|\/System\/Library\/)/;
 /* Tên file khớp SEGMENTATION_FILE và EMBEDDING_FILE ở electron/diarize-worker.ts.
-   segmentation: pyannote-segmentation-3.0 bản sherpa-onnx (huggingface.co/csukuangfj/sherpa-onnx-pyannote-segmentation-3-0, SHA-256 của LFS);
-   embedding: 3D-Speaker CAM++ (release speaker-recongition-models của k2-fsa/sherpa-onnx, SHA-256 trong checksum.txt của release). */
+   URL ghim theo commit của repo Hugging Face (resolve/<commit>/), không theo main hay asset release: asset release của GitHub
+   tải lên lại được với cùng tên (3D-Speaker bị thay ngày 2026-11-19, #89), commit thì không đổi.
+   segmentation: pyannote-segmentation-3.0 bản sherpa-onnx (huggingface.co/csukuangfj/sherpa-onnx-pyannote-segmentation-3-0,
+     commit 9403a69 ngày 2024-10-08; SHA-256 là LFS oid của model.onnx ở commit đó).
+   embedding: 3D-Speaker CAM++ (huggingface.co/csukuangfj/speaker-embedding-models, commit a8055d6 ngày 2026-11-19; SHA-256 là LFS oid
+     ở commit đó, trùng digest của asset trên release speaker-recongition-models của k2-fsa/sherpa-onnx và dòng của file trong
+     checksum.txt của release đó, kiểm 2026-12-03). Bản trước (357a834f…, commit 0743f30) khác nội dung; đo 2026-12-03 trên 10 khúc
+     giọng đọc của macOS (4 giọng): bản này tách đúng 4 người, bản trước ra 8. */
 export const MODELS = [
   {
     file: 'pyannote-segmentation-3-0.onnx',
-    url: 'https://huggingface.co/csukuangfj/sherpa-onnx-pyannote-segmentation-3-0/resolve/main/model.onnx',
+    url: 'https://huggingface.co/csukuangfj/sherpa-onnx-pyannote-segmentation-3-0/resolve/9403a6902bb58e3d5ae8c7e77c3422de279db2e0/model.onnx',
     sha256: '220ad67ca923bef2fa91f2390c786097bf305bceb5e261d4af67b38e938e1079',
   },
   {
     file: '3dspeaker_speech_campplus_sv_en_voxceleb_16k.onnx',
-    url: 'https://github.com/k2-fsa/sherpa-onnx/releases/download/speaker-recongition-models/3dspeaker_speech_campplus_sv_en_voxceleb_16k.onnx',
-    sha256: '357a834f702b80161e5b981182c038e18553c1f2ca752ed6cec2052365d4129b',
+    url: 'https://huggingface.co/csukuangfj/speaker-embedding-models/resolve/a8055d6daef723a6a4ecf4de233708575bf4994f/3dspeaker_speech_campplus_sv_en_voxceleb_16k.onnx',
+    sha256: '98daf9bcf1c8abf3db374fec4c27a5eda7c58705bb3f180d057b085a72a88bb5',
   },
 ];
 /* Bản dựng sẵn macOS arm64, thư viện động, không TTS (release v1.13.8 của k2-fsa/sherpa-onnx, SHA-256 theo digest của asset
@@ -73,9 +79,17 @@ export async function fetchModel(m, { dir = DIARIZE_DIR, download = (url, out) =
   }
   console.log(`… Tải ${m.file} từ ${m.url}`);
   const part = file + '.part';
-  if (!download(m.url, part)) { rmSync(part, { force: true }); throw new Error(`Không tải được ${m.file}.`); }
+  if (!download(m.url, part)) {
+    rmSync(part, { force: true });
+    throw Object.assign(new Error(`Không tải được ${m.file} từ ${m.url}.`), { fix: 'kiểm tra mạng rồi chạy lại node scripts/fetch-diarize.mjs.' });
+  }
   const got = await sha256(part);
-  if (got !== m.sha256) { rmSync(part, { force: true }); throw new Error(`${m.file} tải về sai SHA-256 (${got}).`); }
+  if (got !== m.sha256) {
+    rmSync(part, { force: true });
+    // Tải đủ mà khác hash: nguồn đã đổi file (tải lại sẽ ra đúng hash này), không phải lỗi mạng
+    throw Object.assign(new Error(`${m.file} ở ${m.url} đã khác bản đã ghim: SHA-256 cần ${m.sha256}, nhận ${got}. File công bố ở nguồn đã đổi.`),
+      { fix: 'kiểm file mới (npm run diarize:measure), rồi cập nhật url (ghim theo commit) và sha256 trong scripts/fetch-diarize.mjs.' });
+  }
   renameSync(part, file);
   console.log(`✓ ${m.file} đã tải, SHA-256 khớp`);
   return file;
@@ -191,9 +205,9 @@ if (import.meta.url === pathToFileURL(process.argv[1] || '').href && process.arg
 } else if (import.meta.url === pathToFileURL(process.argv[1] || '').href) {
   if (process.platform !== 'darwin') fail('scripts/fetch-diarize.mjs cần macOS (otool, install_name_tool, codesign).', 'chạy trên máy Mac.');
   for (const m of MODELS) {
-    try { await fetchModel(m); } catch (e) { fail(e.message, 'kiểm tra mạng rồi chạy lại node scripts/fetch-diarize.mjs.'); }
+    try { await fetchModel(m); } catch (e) { fail(e.message, e.fix); }
   }
-  try { stageSherpa(await fetchModel(SHERPA, { dir: SRC_DIR })); } catch (e) { fail(e.message, 'kiểm tra mạng, xoá resources/diarize-src rồi chạy lại node scripts/fetch-diarize.mjs.'); }
+  try { stageSherpa(await fetchModel(SHERPA, { dir: SRC_DIR })); } catch (e) { fail(e.message, e.fix || 'xoá resources/diarize-src rồi chạy lại node scripts/fetch-diarize.mjs.'); }
   const problems = checkBinary(DIARIZE_DIR);
   if (problems.length) fail(`Binary tách người nói chưa dùng được: ${problems.join('; ')}`, 'xoá resources/diarize-src rồi chạy lại node scripts/fetch-diarize.mjs.');
   console.log(`\nModel và binary tách người nói (sherpa-onnx ${SHERPA.version}) sẵn sàng ở ${rel(DIARIZE_DIR)}.`);
