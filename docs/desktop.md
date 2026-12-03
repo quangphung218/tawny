@@ -412,7 +412,8 @@ Lệnh in thời gian, số người, số khúc, RSS lần đo cuối và đỉ
 - Ô tiêu đề và ô ghi chú tay không ghi `localStorage` theo từng phím (#71): ghi cả kho mỗi phím tốn khoảng 20 ms khi kho có 30 cuộc họp một giờ. State trong bộ nhớ đổi ngay; lần ghi gộp lại, chạy 400 ms sau phím cuối, muộn nhất 2 giây khi gõ liên tục (`saveSoon`, `src/data/save.ts`). Mọi thao tác khác (bấm nút, đổi cài đặt, dòng lời thoại) vẫn gọi `save()` ghi ngay, kèm luôn chữ đang chờ.
 - Lưu ngay khi rời ô, cửa sổ mất focus, bị ẩn, tải lại hay thoát (⌘Q).
 - Sau mỗi lần lưu gộp, renderer gọi `cu-not:flush-storage`; tiến trình chính chạy `session.flushStorageData()` để Chromium ghi `localStorage` xuống đĩa ngay, không chờ vài giây (QA-001). App bị tắt ngang thì chỉ mất chữ gõ trong quãng chờ lưu gộp.
-- Renderer crash hay treo rồi tải lại (#87): renderer lúc đó không chạy JS nên không lưu được phần đang chờ. Mất tối đa 2 giây chữ gõ cuối.
+- Mỗi phím còn ghi khoá nháp nhỏ `hat-ghi-chu-draft-v1` (`DRAFT_KEY`, `src/data/store.ts`): chỉ các ô đang chờ lưu gộp (`{ edits: [{ id, field, value }] }`), không ghi cả kho. Lưu gộp hay `save()` thành công thì bỏ nháp; Xoá toàn bộ và Đặt lại cũng bỏ nháp.
+- Renderer crash hay treo rồi tải lại (#87) trước lần lưu gộp: nháp đã nằm ở tiến trình storage của Chromium nên còn. Lúc mở, `load()` áp nháp vào ghi chú, ghi vào khoá chính rồi bỏ nháp. Nháp của ghi chú không còn (đã xoá, dữ liệu đã đặt lại) thì bỏ qua.
 
 ## Test tự động
 

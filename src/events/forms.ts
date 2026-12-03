@@ -64,8 +64,8 @@ export function onInput(e) {
   if (el.dataset && el.dataset.tagEdit !== undefined) { tagEditInput(el); return; }
   if (el.id === 'palette-input') { pal.q = el.value; pal.idx = 0; pal.items = paletteItems(pal.q); renderPaletteList(); return; } const bind = el.dataset.bind; const n = el.dataset.note ? noteById(el.dataset.note) : null;
   // Hai ô này chạy theo từng phím: lưu gộp (#71), rời ô hay đóng trang thì lưu ngay (data/save.ts)
-  if (bind === 'title' && n) { n.title = el.value.trim() || 'Ghi chú không tên'; saveSoon(); return; }
-  if (bind === 'raw' && n) { n.raw = el.value; saveSoon(); const b = $('[data-action="enhance"]'); if (b && !(rec.active && rec.noteId === n.id)) { if (n.raw.trim() || n.transcript.length) b.removeAttribute('aria-disabled'); else b.setAttribute('aria-disabled', 'true'); } return; }
+  if (bind === 'title' && n) { n.title = el.value.trim() || 'Ghi chú không tên'; saveSoon({ id: n.id, field: 'title', value: n.title }); return; }
+  if (bind === 'raw' && n) { n.raw = el.value; saveSoon({ id: n.id, field: 'raw', value: n.raw }); const b = $('[data-action="enhance"]'); if (b && !(rec.active && rec.noteId === n.id)) { if (n.raw.trim() || n.transcript.length) b.removeAttribute('aria-disabled'); else b.setAttribute('aria-disabled', 'true'); } return; }
   if (el.dataset.action === 'notes-search') { ui.searchQuery = el.value; clearTimeout(searchTimer); searchTimer = setTimeout(() => { const pos = el.selectionStart; render(); const sc = $('.screen'); if (sc) sc.style.animation = 'none'; const s = $('#notes-search'); if (s) { s.focus(); s.setSelectionRange(pos, pos); } }, 220); }
 }
 export function onFocusOut(e) {

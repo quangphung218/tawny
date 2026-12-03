@@ -6,6 +6,8 @@ import { describe, expect, it } from 'vitest';
    bằng state trong bộ nhớ, hoặc chỗ đó ghi đè chữ vừa gõ chưa lưu. Muốn ghi thì gọi save() hay saveSoon().
    Quét thô theo file: file nào vừa nhắc tới khoá (tên STORE_KEY, kể cả alias khi import, hay chuỗi khoá) vừa gọi setItem là vi phạm. */
 const KEY = 'hat-ghi-chu-proto-v1';
+/** Khoá nháp khi gõ (store.ts DRAFT_KEY): cũng chỉ save.ts ghi */
+const DRAFT = 'hat-ghi-chu-draft-v1';
 /** File được phép, kèm lý do */
 const ALLOWED: Record<string, string> = {
   'src/data/save.ts': 'chỗ ghi duy nhất khi app đang chạy (save, saveSoon, flushSave)',
@@ -15,7 +17,7 @@ const ALLOWED: Record<string, string> = {
 export function storeKeyWriters(files: Record<string, string>): string[] {
   return Object.entries(files)
     .filter(([path]) => !(path in ALLOWED))
-    .filter(([, text]) => (/\bSTORE_KEY\b/.test(text) || text.includes(KEY)) && /\bsetItem\b/.test(text))
+    .filter(([, text]) => (/\b(STORE_KEY|DRAFT_KEY)\b/.test(text) || text.includes(KEY) || text.includes(DRAFT)) && /\bsetItem\b/.test(text))
     .map(([path]) => path);
 }
 
@@ -28,7 +30,7 @@ function walk(dir: string, out: Record<string, string> = {}) {
   return out;
 }
 
-describe('chỉ data/save.ts ghi localStorage khoá STORE_KEY', () => {
+describe('chỉ data/save.ts ghi localStorage khoá STORE_KEY và DRAFT_KEY', () => {
   it('quét src/: không file nào khác gọi setItem với STORE_KEY', () => {
     expect(storeKeyWriters(walk('src'))).toEqual([]);
   });
@@ -48,6 +50,8 @@ describe('chỉ data/save.ts ghi localStorage khoá STORE_KEY', () => {
     ['gán qua biến', `import { STORE_KEY } from '../data/store';\nconst k = STORE_KEY;\nwindow.localStorage.setItem(k, raw);`],
     ['import cả module', `import * as store from '../data/store';\nlocalStorage.setItem(store.STORE_KEY, raw);`],
     ['chuỗi khoá viết tay', `localStorage.setItem('${KEY}', raw);`],
+    ['khoá nháp', `import { DRAFT_KEY } from '../data/store';\nlocalStorage.setItem(DRAFT_KEY, raw);`],
+    ['chuỗi khoá nháp viết tay', `localStorage.setItem('${DRAFT}', raw);`],
     ['truy cập bằng ngoặc vuông', `import { STORE_KEY } from '../data/store';\nlocalStorage['setItem'](STORE_KEY, raw);`],
   ];
   for (const [name, code] of MUTANTS) {
