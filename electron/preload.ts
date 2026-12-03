@@ -56,6 +56,8 @@ contextBridge.exposeInMainWorld('cuNot', {
   // whisper-server đóng gói do tiến trình chính chạy ({ endpoint: 'http://127.0.0.1:cổng', log: '<userData>/logs/whisper-server.log' }),
   // null nếu app không có whisper.cpp
   whisper: ipcRenderer.sendSync('cu-not:whisper') as { endpoint: string; log: string } | null,
+  // Lần nạp này là sau khi renderer cũ bị crash hay treo ({ recording: lúc đó đang ghi }); null nếu không. Tiến trình chính chỉ trả một lần.
+  crashNotice: ipcRenderer.sendSync('cu-not:crash-notice') as { recording: boolean } | null,
   // macOS: hiện hộp xin quyền micro của hệ điều hành (systemPreferences.askForMediaAccess). Trả về true nếu được phép.
   askMicrophone: (): Promise<boolean> => ipcRenderer.invoke('cu-not:ask-microphone'),
   // Gọi server AI trên máy qua tiến trình chính (net.fetch), không vướng CORS. Thân trả về gửi dần qua onBody.

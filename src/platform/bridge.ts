@@ -74,6 +74,8 @@ export type DiarizeResult = { ok: true; segments: [number, number, number][] } |
 
 export interface CuNotBridge {
   platform: string;
+  /** Trang vừa được tải lại vì renderer cũ bị crash hay treo (electron/main.ts onRendererGone); recording: lúc đó đang ghi âm */
+  crashNotice?: { recording: boolean } | null;
   askMicrophone(): Promise<boolean>;
   http?: {
     /** Gọi bằng net.fetch ở tiến trình chính. `id` do renderer đặt, dùng để huỷ và nhận thân trả về. */
