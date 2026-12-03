@@ -5,6 +5,8 @@ import { BASE_SETTINGS, CAL_ID, CAL_ON, FAKE_MEDIA_ARGS, meterSample, seedCalend
 test.use({ permissions: ['microphone'], launchOptions: { args: FAKE_MEDIA_ARGS } });
 
 test('GA-08 lần ghi đầu: hộp Kiểm tra trước khi ghi hiện, thanh mức âm nhảy theo tiếng', async ({ page }) => {
+  // Trên runner CI thanh mức âm đọc được 0,17–0,29 < 0,3 (3/5 lần chạy, #103). Vẫn chạy trên máy dev.
+  test.fixme(!!process.env.CI, 'Mức âm của micro giả chập chờn trên runner CI (#103)');
   await openApp(page, { settings: BASE_SETTINGS });
   await page.locator('[data-action="new-rec"]').first().click();
   await expect(page.locator('.modal #modal-title')).toHaveText('Kiểm tra trước khi ghi');
