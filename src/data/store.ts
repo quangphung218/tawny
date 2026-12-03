@@ -4,7 +4,8 @@ import { builtinTemplates, makeNotes, sampleSet, usePeople } from './sample';
 import type { AppState, Settings } from './types';
 
 export const DEFAULT_SETTINGS: Settings = {
-  name: 'Tuấn Anh', language: 'vi', mic: 'built-in', systemAudio: true, autoEnhance: true, autoV2: true, defaultTemplate: 'general',
+  // Dữ liệu prototype (tên người dùng mẫu tiếng Việt); blank() đặt tên và ngôn ngữ theo ngôn ngữ giao diện lúc tạo
+  name: sampleSet('vi').people.me.name, language: 'vi', mic: 'built-in', systemAudio: true, autoEnhance: true, autoV2: true, defaultTemplate: 'general',
   calendars: { google: true, outlook: false }, integrations: { slack: true, notion: false, email: true }, onboarded: false, theme: 'system',
 };
 

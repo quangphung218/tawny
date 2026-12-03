@@ -19,6 +19,7 @@ const VI_HOME = [/^src\/i18n\/vi\//, /^electron\/i18n\/vi\.ts$/];
 /** Chỗ cố ý giữ chữ Việt ngoài từ điển: [file, đoạn chữ trong chuỗi, lý do] */
 const ALLOW: [string, string, string][] = [
   ['src/i18n/index.ts', 'Tiếng Việt', 'Tên ngôn ngữ viết bằng chính ngôn ngữ đó (endonym), giống nhau ở mọi giao diện'],
+  ['src/screens/editor.ts', 'và của là có', 'Từ dừng tiếng Việt để lọc từ khoá trong lời thoại của người dùng (tab Phân tích), không phải chữ hiển thị'],
 ];
 
 export interface Hit { line: number; text: string }
