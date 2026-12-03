@@ -2,7 +2,7 @@ import { enhance } from '../ai/summary';
 import { $, $$, esc, IS_MAC } from '../core/dom';
 import { rec, state, ui } from '../core/state';
 import { toast } from '../core/toast';
-import { templateOf } from '../data/query';
+import { noteById, templateOf } from '../data/query';
 import { det, dismissDetect } from '../detect';
 import { closeDrawer } from '../overlays/drawer';
 import { focusBack, overlayState } from '../overlays/focus';
@@ -16,15 +16,16 @@ import { cancelFolderEdit, commitFolderEdit, menuNewFolderCancel, menuNewFolderC
 import { shortcutsModal } from '../screens/settings';
 import { cancelTagEdit, commitTagEdit, tagEditArrowDown } from '../screens/tags';
 import { focusTplCard, tplCols } from '../screens/templates';
+import { ensureLine } from '../transcript/window';
 
 /* Lời thoại: mũi tên lên/xuống đi từng đoạn, Home/End về đầu/cuối, Enter hoặc Space nghe lại đoạn đang đứng */
 export function onTranscriptKey(e) {
   const line = e.target && e.target.closest ? e.target.closest('#transcript-list .t-line[data-t]') : null; if (!line || e.target !== line) return;
-  const lines = $$('#transcript-list .t-line[data-t]'); const i = lines.indexOf(line); if (i < 0) return;
-  if (e.key === 'ArrowDown') { e.preventDefault(); focusTLine(lines[Math.min(i + 1, lines.length - 1)], true); }
-  else if (e.key === 'ArrowUp') { e.preventDefault(); focusTLine(lines[Math.max(i - 1, 0)], true); }
-  else if (e.key === 'Home') { e.preventDefault(); focusTLine(lines[0], true); }
-  else if (e.key === 'End') { e.preventDefault(); focusTLine(lines[lines.length - 1], true); }
+  // Lời thoại dài chỉ render một cửa sổ dòng (transcript/window.ts): đi theo chỉ số trên dữ liệu, đưa dòng đích vào cửa sổ rồi mới focus
+  const n = noteById(line.parentElement.dataset.note); const i = +line.dataset.i; if (!n || !(i >= 0)) return;
+  const last = n.transcript.length - 1;
+  const j = e.key === 'ArrowDown' ? Math.min(i + 1, last) : e.key === 'ArrowUp' ? Math.max(i - 1, 0) : e.key === 'Home' ? 0 : e.key === 'End' ? last : null;
+  if (j !== null) { e.preventDefault(); focusTLine(ensureLine(n, j).line, true); }
   else if (e.key === 'Enter' || e.key === ' ') { const b = line.querySelector('[data-action="seek"]'); if (b) { e.preventDefault(); b.click(); } }
 }
 /* Thẻ mẫu: mũi tên đi giữa các thẻ, Enter sửa, Delete/Backspace xoá */

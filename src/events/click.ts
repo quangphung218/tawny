@@ -38,16 +38,19 @@ import { clearableSample, clearSample, clearSampleFolders, dropSampleAudio, rest
 import { acceptNoteFolderSuggest, dismissNoteFolderSuggest } from '../screens/folder-suggest';
 import { folderMenu, menuNewFolder, removeFolder, startFolderEdit } from '../screens/folders';
 import {
-  exportMenu, focusTLine, noteMenu, redoModal, redoPicked, redoRefresh, sendChat, templatePicker, transcriptSrt, transcriptTxt,
+  exportMenu, focusTLine, tScrollBehavior, noteMenu, redoModal, redoPicked, redoRefresh, sendChat, templatePicker, transcriptSrt, transcriptTxt,
 } from '../screens/editor';
 import { noteMarkdown, slackText, summaryHtml, summaryMarkdown } from '../export';
+import { NOTES_PAGE } from '../screens/notes';
 import { ob, renderOnboarding } from '../screens/onboarding';
+import { announce } from '../core/announce';
 import { askPersist, fillPermPanel, micTestToggle, policyText, refreshPermUI, shortcutsModal } from '../screens/settings';
 import { pickTag, removeNoteTag, startTagEdit } from '../screens/tags';
 import { focusTplCard, templateForm, validateTemplateForm } from '../screens/templates';
 import { pickAudioFile } from '../transcript/import';
 import { installPack, pickChoice } from '../transcript/pack';
 import { whisperTranscribe } from '../transcript/whisper';
+import { ensureLine, lineAt } from '../transcript/window';
 
 /* =====================================================================
    EVENTS — một bộ lắng nghe click duy nhất, phân nhánh theo data-action
@@ -137,8 +140,10 @@ export function onClick(e) {
       const tryPlay = k => { const au = $('#note-audio'); if (!au) return; if (au.src && au.readyState >= 1) { au.currentTime = t; au.play().catch(() => {}); } else if (k < 50) setTimeout(() => tryPlay(k + 1), 100); };
       tryPlay(0);
       // Mốc sớm hơn dòng đầu tiên (model làm tròn hoặc ghi lệch) thì lấy dòng đầu tiên (TT-14)
-      const lines = $$('#transcript-list .t-line[data-t]'); const line = lines.filter(l => +l.dataset.t <= t + 0.2).pop() || lines[0];
-      if (line) { line.scrollIntoView({ block: 'center', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' }); focusTLine(line, false); if (!$('#note-audio')) { line.classList.add('is-flash'); setTimeout(() => line.classList.remove('is-flash'), 2200); } }
+      // Lời thoại dài chỉ render một cửa sổ dòng: tìm dòng theo mốc trên dữ liệu rồi đưa vào cửa sổ (transcript/window.ts)
+      const list = $('#transcript-list'); const tn = list && noteById(list.dataset.note);
+      const line = tn ? ensureLine(tn, lineAt(tn, t)).line : null;
+      if (line) { line.scrollIntoView({ block: 'center', behavior: tScrollBehavior() }); focusTLine(line, false); if (!$('#note-audio')) { line.classList.add('is-flash'); setTimeout(() => line.classList.remove('is-flash'), 2200); } }
       break; }
     case 'download-audio': closeModal(true); downloadAudio(n); break;
     case 'export-txt': download(slug(n.title) + '-loi-thoai.txt', transcriptTxt(n), 'text/plain'); toast('Đang tải lời thoại.'); break;
@@ -175,6 +180,10 @@ export function onClick(e) {
     case 'notes-filter': ui.notesFilter = btn.dataset.value; render(); break;
     case 'notes-folder': ui.notesFolder = btn.dataset.value; render(); break;
     case 'notes-tag': ui.notesTag = ui.notesTag === btn.dataset.value ? '' : btn.dataset.value; render(); break; // bấm lại nhãn đang lọc là bỏ lọc
+    case 'notes-more': { // Trang tiếp theo của màn Ghi chú (#72). Hết trang thì nút mất: focus sang dòng đầu vừa thêm
+      const before = $$('#view .note-row').length; ui.notesPage = { ...ui.notesPage, n: (ui.notesPage ? ui.notesPage.n : NOTES_PAGE) + NOTES_PAGE }; render();
+      const rows = $$('#view .note-row'); if (!$('[data-action="notes-more"]') && rows[before]) rows[before].focus();
+      announce(`Đang hiện ${rows.length} ghi chú`); break; }
     case 'notes-clear': ui.searchQuery = ''; ui.notesFilter = 'all'; ui.notesFolder = 'all'; ui.notesTag = ''; render(); break;
     case 'ob-back': ob.step--; renderOnboarding(); break;
     case 'ob-finish': { state.settings.policyAccepted = { at: Date.now(), version: 1 }; state.settings.onboarded = true; state.settings.name = ob.name || 'bạn'; state.settings.language = state.settings.language || 'vi'; state.settings.defaultTemplate = state.settings.defaultTemplate || 'general'; state.settings.firstRun = { dismissed: false, done: {} }; state.settings.calendars = { google: false, outlook: false }; save(); go('home'); render(); toast(`Chào mừng ${esc(state.settings.name)}! Lịch, mẫu ghi chú và ngôn ngữ đổi được trong Cài đặt.`, 'success', 5000); break; }

@@ -14,7 +14,8 @@ let onToggle: (() => void) | null = null;
 beforeEach(() => {
   freezeTime(); mem.clear(); mountApp();
   replaceState(fresh()); state.settings.onboarded = true; state.notes.length = 0;
-  Object.assign(rec, { active: false, paused: false, starting: false, noteId: null, seconds: 0, mode: null });
+  Object.assign(rec, { active: false, paused: false, starting: false, opening: false, noteId: null, seconds: 0, mode: null });
+  history.replaceState(null, '', '#/home');
   spies.go.mockClear(); spies.recStop.mockClear();
   (window as any).cuNot = { platform: 'darwin', shortcut: { onToggle: (cb: () => void) => { onToggle = cb; } } };
 });
@@ -41,6 +42,29 @@ describe('shortcutToggle', () => {
     expect(spies.recStop).not.toHaveBeenCalled();
     expect(state.notes).toHaveLength(0);
     expect(document.querySelector('#toast-root .toast')?.textContent).toContain('Đang chuẩn bị ghi');
+  });
+
+  // QA-004: lần bắt đầu trước còn trên đường (router đã hẹn recStart, hoặc địa chỉ còn ?rec=1 chưa xử lý)
+  it.each([
+    ['router đã hẹn recStart', () => { rec.opening = true; }],
+    ['địa chỉ còn ?rec=1', () => { history.replaceState(null, '', '#/note/n1?rec=1'); }],
+  ])('đang chờ bắt đầu (%s): không tạo ghi chú, không dừng, chỉ nhắc', (_label, arrange) => {
+    arrange();
+    shortcutToggle();
+    expect(spies.go).not.toHaveBeenCalled();
+    expect(spies.recStop).not.toHaveBeenCalled();
+    expect(state.notes).toHaveLength(0);
+    expect(document.querySelector('#toast-root .toast')?.textContent).toContain('Đang chuẩn bị ghi');
+  });
+
+  // Đang ghi A, bấm Ghi âm ở thẻ Sắp họp của B: router không xoá ?rec=1 khi đang ghi, phím tắt vẫn phải dừng được
+  it('đang ghi, địa chỉ còn ?rec=1 của ghi chú khác: phím tắt vẫn dừng ghi', () => {
+    Object.assign(rec, { active: true, noteId: 'a' });
+    history.replaceState(null, '', '#/note/b?rec=1');
+    shortcutToggle();
+    expect(spies.recStop).toHaveBeenCalledTimes(1);
+    expect(spies.go).not.toHaveBeenCalled();
+    expect(document.querySelector('#toast-root .toast')?.textContent ?? '').not.toContain('Đang chuẩn bị ghi');
   });
 
   it('chưa onboarding: không ghi, nhắc làm quen', () => {
