@@ -1,0 +1,209 @@
+import { $ } from '../core/dom';
+import { noteById } from '../data/query';
+import { tLine } from '../screens/editor';
+import { lineTime } from './times';
+
+/* ---------- Lời thoại dài: chỉ render một cửa sổ dòng (#72) ----------
+   Cuộc họp 2 giờ có khoảng 1.800 đoạn. Render hết thì mở ghi chú mất gần 300 ms và DOM tăng theo số đoạn.
+   #transcript-list chỉ chứa các dòng [start, end) (tối đa T_WIN dòng); phần không render được thay bằng padding trên và dưới
+   (số dòng × chiều cao một dòng đo được), để thanh cuộn vẫn đúng tỉ lệ.
+   Trạng thái cửa sổ nằm trên chính #transcript-list: data-note, data-start, data-end, data-len (số đoạn lúc vẽ),
+   data-cur (dòng đang đứng của phím mũi tên), data-h (chiều cao một dòng kể cả khoảng cách, đo một lần), data-playing.
+   Vẽ lại cùng ghi chú (morph) đọc lại các giá trị đó nên cửa sổ không đổi; khung mới (vào màn, đổi ghi chú, đóng hỏi đáp)
+   bắt đầu ở cuối như trước. Dòng đang có focus không bao giờ bị gỡ khỏi DOM khi cửa sổ dời. */
+export const T_WIN = 200;
+/** Còn ít hơn từng này dòng tới mép cửa sổ thì dời cửa sổ về quanh chỗ đang xem. */
+const EDGE = 40;
+/** Chiều cao một dòng (px, kể cả khoảng cách) khi chưa đo được. */
+const ROW_H = 60;
+
+type Note = { id: string; transcript: any[] };
+const num = (v: string | undefined, d: number) => { const x = Number(v); return v === undefined || v === '' || !Number.isFinite(x) ? d : x; };
+const clamp = (x: number, lo: number, hi: number) => Math.min(Math.max(x, lo), hi);
+
+function listOf(n: Note): HTMLElement | null {
+  const list = document.getElementById('transcript-list');
+  return list && list.dataset.note === n.id ? list : null;
+}
+const rendered = (list: Element) => Array.from(list.querySelectorAll<HTMLElement>('.t-line[data-i]'));
+/** Chỉ số của dòng lời thoại đang có focus, -1 nếu focus ở chỗ khác. */
+function activeIndex(list: Element) {
+  const a = document.activeElement as HTMLElement | null;
+  return a && a.parentElement === list && a.dataset.i !== undefined ? +a.dataset.i : -1;
+}
+
+/** Cửa sổ [start, end) cho len dòng, bắt đầu gần want, tối đa T_WIN dòng. Dòng keep (đang focus) luôn nằm trong cửa sổ
+ *  nếu cửa sổ nới ra không quá 2 × T_WIN; xa hơn thì trả keep = false để nơi gọi chuyển focus. */
+export function fitWindow(len: number, want: number, keep = -1): { start: number; end: number; kept: boolean } {
+  let start = clamp(Math.round(want), 0, Math.max(0, len - T_WIN)); let end = Math.min(len, start + T_WIN);
+  if (keep < 0 || keep >= len || (keep >= start && keep < end)) return { start, end, kept: true };
+  const s = Math.min(start, keep), e = Math.max(end, keep + 1);
+  if (e - s > T_WIN * 2) return { start, end, kept: false };
+  return { start: s, end: e, kept: true };
+}
+
+export type TWin = { start: number; end: number; cur: number; tab: number; len: number; h: number | null; playing: number };
+/** Khung lời thoại tự cuộn (rộng hơn 1180 px): khung mới mở ở cuối (router ghim cuối). Hẹp hơn thì lưới editor về một cột,
+ *  .pane bỏ max-height (screens.css @media max-width 1180px), khung cao theo nội dung, cái cuộn là .main hay trang:
+ *  người dùng thấy đầu lời thoại trước, nên khung mới mở ở đầu như khi chưa có cửa sổ. */
+const paneScrolls = () => typeof matchMedia !== 'function' || !matchMedia('(max-width: 1180px)').matches;
+/** Cửa sổ để vẽ lời thoại của n: lấy lại từ khung đang hiện của cùng ghi chú, khung mới thì là cuối (khổ hẹp: đầu) lời thoại. */
+export function tWindow(n: Note): TWin {
+  const len = n.transcript.length; const list = listOf(n);
+  let want = paneScrolls() ? len - T_WIN : 0, cur = 0, h: number | null = null, playing = -1, keep = -1;
+  if (list) {
+    const oldLen = num(list.dataset.len, len); const atTail = num(list.dataset.end, oldLen) >= oldLen;
+    // Đang ở cuối thì bám cuối khi có dòng mới; lời thoại bị thay (tạo lại bằng whisper, xoá) thì kẹp lại trong khoảng mới
+    want = atTail ? len - T_WIN : num(list.dataset.start, 0);
+    cur = num(list.dataset.cur, 0); h = list.dataset.h ? num(list.dataset.h, ROW_H) : null;
+    playing = num(list.dataset.playing, -1); keep = activeIndex(list);
+  }
+  cur = clamp(cur, 0, Math.max(0, len - 1));
+  const { start, end } = fitWindow(len, want, keep);
+  return { start, end, cur, tab: cur >= start && cur < end ? cur : start, len, h, playing };
+}
+
+const pad = (rows: number, h: number) => rows > 0 ? `${Math.round(rows * h)}px` : '';
+/** Thuộc tính của #transcript-list theo cửa sổ (đi kèm id, role, aria-label do editor vẽ). */
+export function windowAttrs(n: Note, w: TWin) {
+  const h = w.h ?? ROW_H; const top = pad(w.start, h), bottom = pad(w.len - w.end, h);
+  const style = top || bottom ? ` style="${top ? `padding-top:${top};` : ''}${bottom ? `padding-bottom:${bottom};` : ''}"` : '';
+  return `data-note="${n.id}" data-start="${w.start}" data-end="${w.end}" data-len="${w.len}" data-cur="${w.cur}"${w.h !== null ? ` data-h="${w.h}"` : ''}${w.playing >= 0 ? ` data-playing="${w.playing}"` : ''}${w.len > T_WIN ? ' data-win' : ''}${style}`;
+}
+export function windowLines(n: Note, w: TWin, from = w.start, to = w.end) {
+  let s = ''; for (let i = from; i < to; i++) s += tLine(n.transcript[i], i, n, w.tab);
+  return s;
+}
+
+function applyPad(list: HTMLElement, len: number, start: number, end: number) {
+  const h = num(list.dataset.h, ROW_H);
+  list.style.paddingTop = pad(start, h); list.style.paddingBottom = pad(len - end, h);
+  if (!list.getAttribute('style')) list.removeAttribute('style');
+}
+/** Đo chiều cao một dòng (kể cả khoảng cách) từ các dòng đang render; đo được thì ghi data-h. */
+function measure(list: HTMLElement) {
+  const lines = rendered(list); if (lines.length < 2) return;
+  const a = lines[0].getBoundingClientRect(), b = lines[lines.length - 1].getBoundingClientRect();
+  const gap = parseFloat(getComputedStyle(list).rowGap) || 0;
+  const h = (b.bottom - a.top + gap) / lines.length;
+  if (h >= 8) list.dataset.h = h.toFixed(1);
+}
+/** Sau khi vẽ: đo chiều cao dòng một lần cho khung mới để padding đúng trước khi ghim cuối (router afterRender). */
+export function measureWindow() {
+  const list = $('#transcript-list') as HTMLElement | null; if (!list || list.dataset.h || !list.dataset.note) return;
+  measure(list); if (list.dataset.h) applyPad(list, num(list.dataset.len, 0), num(list.dataset.start, 0), num(list.dataset.end, 0));
+}
+
+/** Dời cửa sổ về gần want: gỡ dòng ra ngoài, chèn dòng mới vào, sửa padding; giữ dòng đang thấy ở đúng chỗ trên màn hình.
+ *  keep: dòng phải còn trong DOM (mặc định dòng đang có focus). */
+export function shiftWindow(n: Note, want: number, keep?: number) {
+  const list = listOf(n); if (!list) return;
+  const len = n.transcript.length; const active = activeIndex(list);
+  const fit = fitWindow(len, want, keep ?? active); const { start, end } = fit;
+  const os = num(list.dataset.start, 0), oe = num(list.dataset.end, 0);
+  if (start === os && end === oe && num(list.dataset.len, len) === len) return;
+  measure(list);
+  const sc = scrollerOf(list); const top = sc.top;
+  const old = rendered(list);
+  const anchor = old.find(l => +l.dataset.i >= start && +l.dataset.i < end && l.getBoundingClientRect().bottom > top);
+  const anchorY = anchor ? anchor.getBoundingClientRect().top : 0;
+  const cur = clamp(num(list.dataset.cur, 0), 0, Math.max(0, len - 1));
+  const w: TWin = { start, end, cur, tab: cur >= start && cur < end ? cur : start, len, h: null, playing: -1 };
+  old.forEach(l => { const i = +l.dataset.i; if (i < start || i >= end) l.remove(); });
+  const kept = rendered(list);
+  if (!kept.length) {
+    const live = list.querySelector('.t-live');
+    if (live) live.insertAdjacentHTML('beforebegin', windowLines(n, w)); else list.insertAdjacentHTML('beforeend', windowLines(n, w));
+  } else {
+    const first = +kept[0].dataset.i, last = +kept[kept.length - 1].dataset.i;
+    if (first > start) kept[0].insertAdjacentHTML('beforebegin', windowLines(n, w, start, first));
+    if (last + 1 < end) kept[kept.length - 1].insertAdjacentHTML('afterend', windowLines(n, w, last + 1, end));
+  }
+  const playing = num(list.dataset.playing, -1);
+  rendered(list).forEach(l => {
+    const i = +l.dataset.i; l.setAttribute('aria-setsize', String(len));
+    l.setAttribute('tabindex', i === w.tab ? '0' : '-1'); l.classList.toggle('is-playing', i === playing);
+  });
+  Object.assign(list.dataset, { start: String(start), end: String(end), len: String(len) });
+  list.toggleAttribute('data-win', len > T_WIN);
+  applyPad(list, len, start, end);
+  if (anchor && anchor.isConnected && sc.el) { const d = anchor.getBoundingClientRect().top - anchorY; if (d) sc.el.scrollTop += d; }
+  // Dòng đang focus ở quá xa chỗ đang xem (cuộn chuột rất xa): chuyển focus sang dòng đầu đang thấy thay vì để focus rơi về trang
+  if (!fit.kept && active >= 0) { const to = rendered(list).find(l => l.getBoundingClientRect().bottom > top) || rendered(list)[0]; if (to) { list.dataset.cur = to.dataset.i; to.setAttribute('tabindex', '0'); to.focus({ preventScroll: true }); } }
+}
+
+/** Đưa dòng i vào cửa sổ (dời cửa sổ nếu cần) rồi trả node của nó. jumped: cửa sổ vừa dời, nơi gọi nên cuộn tức thì. */
+export function ensureLine(n: Note, i: number): { line: HTMLElement | null; jumped: boolean } {
+  const list = listOf(n); if (!list) return { line: null, jumped: false };
+  const len = n.transcript.length; if (!len) return { line: null, jumped: false };
+  i = clamp(i, 0, len - 1);
+  const jumped = i < num(list.dataset.start, 0) || i >= num(list.dataset.end, 0);
+  if (jumped) shiftWindow(n, i - T_WIN / 2, i);
+  return { line: list.querySelector<HTMLElement>(`.t-line[data-i="${i}"]`), jumped };
+}
+
+/** Thêm một dòng mới vào cuối lời thoại đang hiện (ghi âm): cửa sổ đang ở cuối thì bám cuối, không thì chỉ thêm padding dưới. */
+export function appendToWindow(n: Note) {
+  const list = listOf(n); if (!list) return;
+  const oldLen = num(list.dataset.len, n.transcript.length - 1);
+  const atTail = num(list.dataset.end, oldLen) >= oldLen;
+  shiftWindow(n, atTail ? n.transcript.length - T_WIN : num(list.dataset.start, 0));
+}
+
+/** Dòng ứng với mốc t giây: dòng cuối có mốc ≤ t (lệch 0,2 s), mốc sớm hơn dòng đầu thì lấy dòng đầu (TT-14). */
+export function lineAt(n: Note, t: number) {
+  let idx = 0; n.transcript.forEach((l, i) => { if (lineTime(l, i) <= t + 0.2) idx = i; });
+  return idx;
+}
+/** Tô dòng đang phát theo file ghi âm; dòng chưa render được tô khi cửa sổ dời tới (data-playing). */
+export function markPlaying(au: HTMLAudioElement) {
+  const list = $('#transcript-list') as HTMLElement | null; if (!list) return;
+  const n = noteById(list.dataset.note); if (!n) return;
+  let cur = -1; n.transcript.forEach((l, i) => { if (lineTime(l, i) <= au.currentTime + 0.2) cur = i; });
+  const playing = au.paused ? -1 : cur;
+  if (playing >= 0) list.dataset.playing = String(playing); else delete list.dataset.playing;
+  rendered(list).forEach(l => l.classList.toggle('is-playing', +l.dataset.i === playing));
+}
+
+/* Dời cửa sổ theo cuộn. Vùng cuộn thật tuỳ khổ màn hình: rộng hơn 1180 px là #transcript-body; hẹp hơn thì khung lời thoại
+   cao theo nội dung và cái cuộn là .main hoặc cả trang (screens.css @media max-width 1180px). Nên tìm tổ tiên gần nhất đang
+   cuộn được, không có thì là trang; nghe scroll của mọi phần tử và của document (scroll không nổi bọt nên nghe ở pha capture)
+   và resize (đổi khổ thì đổi vùng cuộn). */
+type Scroller = { el: Element | null; top: number; bottom: number };
+export function scrollerOf(list: HTMLElement): Scroller {
+  for (let p = list.parentElement; p && p !== document.body && p !== document.documentElement; p = p.parentElement) {
+    const oy = getComputedStyle(p).overflowY;
+    if ((oy === 'auto' || oy === 'scroll') && p.scrollHeight > p.clientHeight + 1) { const r = p.getBoundingClientRect(); return { el: p, top: r.top, bottom: r.top + p.clientHeight }; }
+  }
+  return { el: document.scrollingElement, top: 0, bottom: window.innerHeight };
+}
+function visibleIndex(list: HTMLElement, y: number, start: number, end: number, len: number) {
+  const h = num(list.dataset.h, ROW_H); const padTop = start * h;
+  if (y < padTop) return clamp(Math.floor(y / h), 0, len - 1);
+  const lt = list.getBoundingClientRect().top; const lines = rendered(list);
+  for (const l of lines) if (l.getBoundingClientRect().bottom - lt > y) return +l.dataset.i;
+  const lastBottom = lines.length ? lines[lines.length - 1].getBoundingClientRect().bottom - lt : padTop;
+  return clamp(end + Math.floor((y - lastBottom) / h), 0, len - 1);
+}
+export function onTranscriptScroll() {
+  const list = document.getElementById('transcript-list');
+  if (!list || !list.hasAttribute('data-win')) return;
+  const n = noteById(list.dataset.note); if (!n) return;
+  const lr = list.getBoundingClientRect(); if (!lr.height) return; // khung đang ẩn (khổ hẹp, đang xem Ghi chú)
+  const sc = scrollerOf(list);
+  // Phần danh sách nằm trong vùng thấy được, tính từ mép trên danh sách; danh sách ngoài vùng thấy thì thôi
+  const y0 = Math.max(0, sc.top - lr.top), y1 = Math.min(lr.height, sc.bottom - lr.top); if (y1 <= y0) return;
+  const len = n.transcript.length; const start = num(list.dataset.start, 0), end = num(list.dataset.end, len);
+  const top = visibleIndex(list, y0, start, end, len), bottom = visibleIndex(list, y1, start, end, len);
+  if (!((start > 0 && top - start < EDGE) || (end < len && end - 1 - bottom < EDGE))) return;
+  shiftWindow(n, (top + bottom) / 2 - T_WIN / 2);
+}
+let queued = false;
+const nextFrame = (f: () => void) => (typeof requestAnimationFrame === 'function' ? requestAnimationFrame(f) : setTimeout(f, 16));
+function schedule(e: Event) {
+  if (queued) return;
+  const list = document.getElementById('transcript-list'); if (!list || !list.hasAttribute('data-win')) return;
+  const t = e.target; if (e.type === 'scroll' && t !== document && !(t instanceof Element && t.contains(list))) return;
+  queued = true; nextFrame(() => { queued = false; onTranscriptScroll(); });
+}
+if (typeof document !== 'undefined') { document.addEventListener('scroll', schedule, true); window.addEventListener('resize', schedule); }

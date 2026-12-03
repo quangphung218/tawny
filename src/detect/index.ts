@@ -5,7 +5,7 @@ import { announce } from '../core/announce';
 import { $, esc, icon } from '../core/dom';
 import { morph } from '../core/morph';
 import { nowHM, nowMinutes, todayISO } from '../core/clock';
-import { rec, state } from '../core/state';
+import { rec, recOpening, state } from '../core/state';
 import { toast } from '../core/toast';
 import { blankNote, minutesOf, noteById } from '../data/query';
 import { isSampleNote } from '../data/sample';
@@ -210,7 +210,7 @@ export function noteForQuickRec(label: string): string {
 }
 export function detectRec() {
   const c = det.card; if (!c) return;
-  if (rec.starting) { toast('Đang chuẩn bị ghi. Chờ một chút nhé.', 'info', 2500); return; }
+  if (recOpening()) { toast('Đang chuẩn bị ghi. Chờ một chút nhé.', 'info', 2500); return; }
   closeDetect();
   const id = c.kind === 'cal' && c.noteId ? c.noteId : noteForQuickRec(`Họp ${c.app} ${nowHM()}`);
   rec.fromCard = true; go('note/' + id + '?rec=1');

@@ -13,7 +13,7 @@ Mức: 🔴 mất dữ liệu hoặc chặn luồng chính · 🟠 sai kết qu�
 | QA-001 | 🔴 | ~~App bị tắt ngang (Force Quit, hết pin, treo máy) trong vài giây sau khi gõ thì mất cả ghi chú vừa tạo; có lần mất sạch về màn chào lần đầu~~ Đã sửa (#71) | `data-loss.spec.ts` › NT-03, NT-03b |
 | QA-002 | 🟠 | Chữ tiếng Việt dạng tổ hợp (NFD) không khớp dạng dựng sẵn (NFC): nhãn và thư mục trùng mà trông giống hệt, tìm kiếm không thấy | `vietnamese.spec.ts` › NT-07, NT-10, NT-11, NT-11b |
 | QA-003 | 🟠 | Gõ địa chỉ Ollama thiếu `http://`: báo "Không gọi được" và bảo cài Ollama, dù Ollama đang chạy đúng cổng | `model-connect.spec.ts` › FR-09 |
-| QA-004 | 🟡 | Bấm đúp Ghi âm ngay tạo hai ghi chú, một ghi chú rỗng bị bỏ lại | `recording.spec.ts` › GA-Q04 |
+| QA-004 | 🟡 | Bấm đúp Ghi âm ngay tạo hai ghi chú, một ghi chú rỗng bị bỏ lại. **Đã sửa** (#95) | `recording.spec.ts` › GA-Q04 |
 | QA-005 | 🟡 | whisper đi kèm app báo lỗi khi tạo lời thoại: hộp lỗi đầy thuật ngữ và nói sai lý do ("chưa chạy") | `summary.spec.ts` › TT-Q06 |
 | QA-006 | 🟡 | Sửa câu thông báo ghi âm rồi rời Cài đặt mà chưa bấm Lưu: mất chữ, không hỏi | `vietnamese.spec.ts` › VI-02 |
 | QA-007 | 🔵 | Tiêu đề chỉ có emoji hay chữ không Latin: file xuất tên `md.md` | `export.spec.ts` › EX-04 |
@@ -60,6 +60,7 @@ Mức: 🔴 mất dữ liệu hoặc chặn luồng chính · 🟠 sai kết qu�
 - **Thực tế**: một hộp kiểm tra nhưng có hai ghi chú mới "Ghi âm hh:mm dd/mm". Ghi chú thứ nhất rỗng, nằm lại trong danh sách. 2/2 lượt.
 - **Nguyên nhân**: `recNow()` (`src/recording/live.ts:16-19`) tạo ghi chú ngay mỗi lần bấm; cờ `rec.starting` chỉ được đặt sau, ở bước chuẩn bị ghi.
 - **Gợi ý sửa**: chặn lần bấm thứ hai trong lúc đang chuyển sang ghi chú mới (cờ riêng hoặc bỏ qua khi URL đang là `?rec=1`). Cùng nhóm với P28 U5 (ghi chú rác).
+- **Đã sửa** (#95): `recOpening()` (`src/core/state.ts`) chặn tạo ghi chú mới khi địa chỉ còn `?rec=1`, khi router đã hẹn `recStart` (`rec.opening`) hoặc `rec.starting`. Dùng chung cho Ghi âm ngay, menubar, phím tắt, thẻ phát hiện. GA-Q04 bỏ `knownBug`, hai lần bấm gửi trong cùng một task nên luôn rơi vào khoảng chờ.
 
 ## QA-005 🟡 Hộp lỗi khi whisper đi kèm app trả lỗi: thuật ngữ và sai lý do
 

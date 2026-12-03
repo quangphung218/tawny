@@ -3,12 +3,13 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { FakeAudioContext, FakeMediaRecorder, installMedia, type FakeStream, type MediaEnv } from './helpers/media';
 import { privCfg } from '../../src/config/privacy';
 import { recCfg } from '../../src/config/recording';
-import { rec, replaceState, state } from '../../src/core/state';
+import { rec, recOpening, replaceState, state } from '../../src/core/state';
 import { blankNote } from '../../src/data/query';
 import { fresh } from '../../src/data/store';
 import { trayAction } from '../../src/desktop/menubar';
 import { det, detectRec } from '../../src/detect';
 import { onClick } from '../../src/events/click';
+import { afterRender } from '../../src/router';
 import { closeModal } from '../../src/overlays/modal';
 import { media, PENDING_KEY, pendingPart, recStart, recStop, startCapture } from '../../src/recording/capture';
 import { fakeStream } from './helpers/media';
@@ -46,7 +47,7 @@ beforeEach(async () => {
   freezeTime(); mem.clear(); db.clear(); mountApp();
   replaceState(fresh()); state.settings.onboarded = true; state.settings.autoEnhance = false;
   privCfg().persistAsked = true; recCfg().countdown = false; recCfg().precheck = false; recCfg().source = 'mic';
-  Object.assign(rec, { active: false, starting: false, paused: false, noteId: null, seconds: 0, mode: null, fromCard: false });
+  Object.assign(rec, { active: false, starting: false, opening: false, paused: false, noteId: null, seconds: 0, mode: null, fromCard: false });
   Object.assign(media, { stream: null, display: null, recorder: null, chunks: [], ctx: null, analyser: null });
   Object.assign(recovery, { blob: null, meta: null });
   history.replaceState(null, '', '#/home');
@@ -102,6 +103,33 @@ describe('#1 bắt đầu ghi lần hai trong lúc lần một còn đang chuẩ
     expect(state.notes.length).toBe(count);
     await settle(first);
     expect(FakeMediaRecorder.instances).toHaveLength(1);
+  });
+
+  // QA-004 (docs/qa/bugs.md): rec.starting chỉ bật khi recStart chạy, sau hashchange và 250 ms router hẹn
+  it('bấm đúp Ghi âm ngay (lần hai trước khi router xử lý ?rec=1): một ghi chú mới', () => {
+    const count = state.notes.length;
+    click('new-rec'); click('new-rec');
+    expect(state.notes.length).toBe(count + 1);
+  });
+
+  it('bấm Ghi âm ngay, menubar, thẻ phát hiện sau khi router đã hẹn recStart: không tạo thêm ghi chú, chỉ một lần ghi', async () => {
+    const count = state.notes.length;
+    click('new-rec');
+    const id = state.notes[0].id;
+    afterRender({ name: 'note', arg: id + '?rec=1' });
+    expect(location.hash).toBe('#/note/' + id);
+    click('new-rec');
+    trayAction('start');
+    det.card = { kind: 'app', app: 'Zoom' }; detectRec();
+    expect(state.notes.length).toBe(count + 1);
+    expect(location.hash).toBe('#/note/' + id);
+    await settle(Promise.resolve());
+    expect(rec.active).toBe(true);
+    expect(rec.noteId).toBe(id);
+    expect(FakeMediaRecorder.instances).toHaveLength(1);
+    // Lần ghi sau không bị chặn mãi
+    recStop({ silentReview: true }); await vi.advanceTimersByTimeAsync(2000);
+    expect(recOpening()).toBe(false);
   });
 
   it('Bắt đầu ở hộp kiểm tra (startCapture) lúc đang chuẩn bị hoặc đang ghi: trả micro, không thu thêm', async () => {

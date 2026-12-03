@@ -12,6 +12,10 @@ export function replaceState(next: AppState) {
 
 /* ---------- Trạng thái ghi âm (toàn cục, giữ khi chuyển màn) ---------- */
 export const rec: Record<string, any> = { noteId: null, active: false, paused: false, seconds: 0, lineIdx: 0, timer: null, lineTimer: null };
+/** Đã có một lần bắt đầu ghi đang trên đường (QA-004): recStart đang chạy, router đã hẹn recStart (rec.opening),
+    hoặc địa chỉ còn ?rec=1 chưa được router xử lý. Nút Ghi âm ngay, menubar, phím tắt, thẻ phát hiện kiểm trước khi tạo ghi chú mới. */
+export function recOpening(): boolean { return !!rec.starting || !!rec.opening || /[?&]rec=1(&|$)/.test(location.hash); }
 /* notesTag: nhãn đang lọc ở màn Ghi chú, '' là không lọc (P9).
-   enterInstant: lần đổi màn kế tiếp hiện danh sách đủ ngay, không chạy nhịp so le .stagger (bấm thư mục ở thanh bên từ màn khác, T115). router/index.ts đọc rồi xoá. */
-export const ui: Record<string, any> = { noteTab: 'mine', chatOpen: false, searchQuery: '', notesFilter: 'all', notesFolder: 'all', notesTag: '', scroll: {}, editorPane: 'notes', tasksStatus: 'open', enterInstant: false };
+   enterInstant: lần đổi màn kế tiếp hiện danh sách đủ ngay, không chạy nhịp so le .stagger (bấm thư mục ở thanh bên từ màn khác, T115). router/index.ts đọc rồi xoá.
+   notesPage: số dòng đang hiện ở màn Ghi chú ({ view, n }, #72); đổi thư mục, bộ lọc, nhãn hay từ khoá (view) thì về trang đầu. */
+export const ui: Record<string, any> = { noteTab: 'mine', chatOpen: false, searchQuery: '', notesFilter: 'all', notesFolder: 'all', notesTag: '', notesPage: null, scroll: {}, editorPane: 'notes', tasksStatus: 'open', enterInstant: false };
