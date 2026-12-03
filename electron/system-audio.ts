@@ -2,6 +2,7 @@ import { execFile, spawn, type ChildProcess } from 'node:child_process';
 import { existsSync } from 'node:fs';
 import path from 'node:path';
 import { app, ipcMain, MessageChannelMain, type MessagePortMain } from 'electron';
+import { devEnv } from './launch-guard.js';
 
 /* Âm thanh của máy (giọng người bên kia trong Zoom/Meet/Teams) qua cunot-helper audio-tap (native/cunot-helper, Core Audio tap, macOS 14.2+).
    Helper ghi PCM float32 LE mono ra stdout, trạng thái/lỗi JSON từng dòng ra stderr. Tiến trình chính chia PCM thành mẩu ~100 ms
@@ -23,9 +24,9 @@ export type SysAudioMessage = { pcm: ArrayBuffer } | { ended: true };
 
 interface HelperPaths { env?: string; resourcesPath?: string; appPath?: string }
 
-/** Thứ tự: CU_NOT_HELPER (off = tắt hẳn; test e2e trỏ tới fake-helper.mjs), bản đóng gói (Contents/Resources/native), chạy từ mã nguồn (resources/native trong repo). */
+/** Thứ tự: CU_NOT_HELPER (off = tắt hẳn; test e2e trỏ tới fake-helper.mjs; bản đóng gói bỏ qua), bản đóng gói (Contents/Resources/native), chạy từ mã nguồn (resources/native trong repo). */
 export function findHelper(o: HelperPaths = {}): string | null {
-  const env = 'env' in o ? o.env : process.env.CU_NOT_HELPER;
+  const env = 'env' in o ? o.env : devEnv('CU_NOT_HELPER');
   if (env === 'off') return null;
   if (env) return existsSync(env) ? env : null;
   const resources = 'resourcesPath' in o ? o.resourcesPath : process.resourcesPath;
@@ -183,4 +184,6 @@ export function setupSystemAudio(isAppUrl: (url: string) => boolean) {
   });
 
   ipcMain.handle('cu-not:sysaudio-stop', async e => { allowed(e); await stopFor(e.sender.id); });
+  // Renderer crash: webContents vẫn còn (không có 'destroyed') nên helper sẽ thu tiếp âm thanh của máy cho tới lần ghi sau. Dừng ngay.
+  app.on('render-process-gone', (_e, wc) => { void stopFor(wc.id); });
 }

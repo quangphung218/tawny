@@ -87,9 +87,9 @@ Có hai cách lấy whisper.cpp:
 - `whisper:dev` không tự cài gói hệ thống. Thiếu công cụ thì lệnh dừng và in lệnh cài.
 - Không thư mục nào trong `resources/` được commit.
 
-App chạy server ở `http://127.0.0.1:17821`. Cổng bận thì app lấy cổng lần trước, rồi một cổng trống bất kỳ (`electron/whisper-port.ts`).
+App chạy server ở `http://127.0.0.1:17821/<đường dẫn bí mật>`: mỗi lần mở app một đường dẫn ngẫu nhiên (`--request-path`), gọi thiếu đường dẫn thì server trả 404, để trang web khác trên máy không gọi được `/load`, `/inference` (#77). Cổng bận thì app lấy cổng lần trước, rồi một cổng trống bất kỳ (`electron/whisper-port.ts`).
 
-Biến môi trường cho tiến trình Electron:
+Biến môi trường cho tiến trình Electron khi chạy từ mã nguồn (`electron:dev`, test e2e). Bản đóng gói bỏ qua mọi biến này và mọi switch dòng lệnh trừ `--user-data-dir` (`electron/launch-guard.ts`, #78):
 
 | Biến | Ý nghĩa |
 | --- | --- |

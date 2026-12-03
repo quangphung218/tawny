@@ -43,7 +43,7 @@ test('whisper:dev → electron:dev: file tiếng Việt tải lên thành lời 
   const run = await launchApp({ env: devWhisperEnv({}, { state }).env });
   try {
     const { page } = run;
-    expect(await page.evaluate(() => (window as any).cuNot.whisper?.endpoint)).toMatch(/^http:\/\/127\.0\.0\.1:\d+$/);
+    expect(await page.evaluate(() => (window as any).cuNot.whisper?.endpoint)).toMatch(/^http:\/\/127\.0\.0\.1:\d+\/[0-9a-f]{32}$/);
 
     await page.evaluate(() => { location.hash = '#/recordings'; });
     const chooser = page.waitForEvent('filechooser');

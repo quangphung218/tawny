@@ -1,8 +1,7 @@
 import { execSync, spawn, type ChildProcess } from 'node:child_process';
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
-import { _electron as electron, expect, test, type ElectronApplication, type Locator, type Page } from '@playwright/test';
+import { expect, test, type ElectronApplication, type Locator, type Page } from '@playwright/test';
 import { INTERVIEW_ID, noteOf, passPrecheck } from '../recording/helpers';
 import { launchApp, ROOT, STORE_KEY } from '../electron/launch';
 
@@ -115,25 +114,14 @@ async function closeModals() {
 }
 async function go(hash: string) { await page.evaluate(h => { location.hash = h; }, hash); }
 
-/** Bản đóng gói nếu có (có NSAudioCaptureUsageDescription trong Info.plist), không thì chạy từ mã nguồn như các test Electron khác */
+/** Chạy từ mã nguồn như các test Electron khác. Bản đóng gói không mở được bằng Playwright từ #78: fuse tắt --inspect và
+    app gỡ --remote-debugging-port mà electron.launch cần (electron-builder.yml electronFuses, electron/launch-guard.ts). */
 async function open() {
   const whisperBin = process.env.CU_NOT_WHISPER_BIN || (existsSync(path.join(ROOT, 'resources', 'whisper', 'bin', 'whisper-server')) ? path.join(ROOT, 'resources', 'whisper', 'bin', 'whisper-server') : '');
-  if (existsSync(APP)) {
-    env.build = `Đã đóng gói (${path.relative(ROOT, APP)})`;
-    userData = mkdtempSync(path.join(tmpdir(), 'cu-not-p4-'));
-    const e = { ...process.env, CU_NOT_USER_DATA: userData } as Record<string, string>;
-    app = await electron.launch({ executablePath: path.join(APP, 'Contents', 'MacOS', 'CuNot'), args: ['--use-mock-keychain'], env: e });
-    page = await app.firstWindow();
-    // Bỏ qua onboarding như launchApp
-    await page.waitForFunction(k => !!localStorage.getItem(k), STORE_KEY);
-    await page.evaluate(k => { const s = JSON.parse(localStorage.getItem(k) as string); s.settings.onboarded = true; localStorage.setItem(k, JSON.stringify(s)); }, STORE_KEY);
-    await page.reload();
-  } else {
-    env.build = 'Chưa đóng gói (launchApp, chạy Electron từ mã nguồn): thiếu NSAudioCaptureUsageDescription trong Info.plist nên kết quả âm thanh của máy chưa đại diện cho bản phát hành';
-    // Không có micro giả: dùng micro và quyền thật của macOS qua handler trong electron/main.ts
-    const run = await launchApp({ env: { CU_NOT_WHISPER_BIN: whisperBin || 'off' } });
-    ({ app, page, userData } = run);
-  }
+  env.build = 'Chưa đóng gói (launchApp, chạy Electron từ mã nguồn): thiếu NSAudioCaptureUsageDescription trong Info.plist nên kết quả âm thanh của máy chưa đại diện cho bản phát hành. Bản đóng gói kiểm tay theo docs/desktop.md';
+  // Không có micro giả: dùng micro và quyền thật của macOS qua handler trong electron/main.ts
+  const run = await launchApp({ env: { CU_NOT_WHISPER_BIN: whisperBin || 'off' } });
+  ({ app, page, userData } = run);
   await expect(page.locator('#view h1').first()).toBeVisible();
 }
 
