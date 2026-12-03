@@ -16,7 +16,7 @@ const nameOf = (pid: string) => ([...STT_PROVIDERS, ...LLM_PROVIDERS].find(p => 
 // Model nhẹ hơn của từng nhà, gợi ý khi máy chủ quá tải
 const LIGHT_MODEL: Record<string, string> = { gemini: 'bản Flash', openai: 'bản mini', anthropic: 'bản Haiku' };
 
-export function cloudError(pid: string, kind: string, status?: number, model = ''): string {
+export function cloudError(pid: string, kind: string, status?: number, model = '', received = 0): string {
   const name = nameOf(pid);
   switch (kind) {
     case 'auth': return 'Key không hợp lệ hoặc đã bị thu hồi.';
@@ -28,6 +28,11 @@ export function cloudError(pid: string, kind: string, status?: number, model = '
     case 'nokey': return `Cần API key của ${name}.`;
     case 'ipc': return `Chưa kết nối được ${name}. Thoát hẳn Cú Nốt (⌘Q) rồi mở lại.`;
     case 'web': return `Kết nối ${name} cần bản desktop Cú Nốt.`;
+    // Máy chủ im lặng quá ngưỡng (electron/cloud-chat.ts): đường mạng vẫn thông nên không bảo kiểm tra mạng (#84)
+    case 'timeout': return `Máy chủ ${name} không trả lời${received ? ` sau khi gửi ${received} ký tự` : ''}, câu trả lời chưa xong nên chưa lưu. Thử lại, hoặc chọn model khác trong Model AI.`;
+    case 'incomplete': return `${name} dừng giữa chừng, câu trả lời chưa xong nên chưa lưu. Thử lại.`;
+    case 'length': return `Câu trả lời dài quá giới hạn của model nên bị cắt, chưa lưu. Chọn model khác trong Model AI rồi thử lại.`;
+    case 'filtered': return `${name} dừng câu trả lời vì bộ lọc nội dung, chưa lưu. Đổi câu hỏi, hoặc chọn model khác trong Model AI.`;
     case 'ctx': return `Nội dung gửi ${name} dài quá giới hạn của model. Rút gọn Ghi chú tay của cuộc họp rồi thử lại.`;
     case 'model': return `${name} không có model${model ? ` ${model}` : ' đã chọn'}. Bấm Kết nối lại rồi chọn model khác trong Model AI.`;
     default: return `Bản này chưa kết nối được ${name}.`;
@@ -59,7 +64,7 @@ const abortError = () => new DOMException('The operation was aborted.', 'AbortEr
     huỷ bằng signal thì ném AbortError như fetch. Tiến trình chính tự thử lại khi máy chủ quá tải, mỗi lần báo onRetry. Không bao giờ trả kết quả mẫu. */
 export async function chatCloud(req: AiChatRequest, { signal, onToken, onRetry }: { signal?: AbortSignal; onToken?: (piece: string, all: string) => void; onRetry?: (attempt: number, max: number) => void } = {}): Promise<string> {
   const pid = req.provider;
-  const fail = (kind: string, status?: number) => Object.assign(new Error(cloudError(pid, kind, status, req.model)), { kind, status, cloud: true });
+  const fail = (kind: string, status?: number, received = 0) => Object.assign(new Error(cloudError(pid, kind, status, req.model, received)), { kind, status, cloud: true });
   const ai = bridge()?.ai;
   if (!ai) throw fail('web');
   if (!ai.chat) throw fail('ipc');
@@ -77,6 +82,6 @@ export async function chatCloud(req: AiChatRequest, { signal, onToken, onRetry }
     throw fail('ipc');
   } finally { signal?.removeEventListener('abort', onAbort); }
   if (signal?.aborted) throw abortError();
-  if ('kind' in r) throw fail(r.kind, r.status);
+  if ('kind' in r) throw fail(r.kind, r.status, r.received);
   return r.text;
 }

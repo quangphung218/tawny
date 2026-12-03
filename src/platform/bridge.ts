@@ -19,7 +19,7 @@ export interface AiChatRequest { provider: string; model: string; messages: { ro
 /** Kết quả cu-not:ai-chat. Không bao giờ chứa key hay body thô của nhà cung cấp. */
 export type AiChatResult =
   | { ok: true; text: string }
-  | { ok: false; kind: 'nokey' | 'auth' | 'quota' | 'net' | 'server' | 'busy' | 'ctx' | 'model' | 'unsupported'; status?: number };
+  | { ok: false; kind: 'nokey' | 'auth' | 'quota' | 'net' | 'server' | 'busy' | 'ctx' | 'model' | 'unsupported' | 'timeout' | 'incomplete' | 'length' | 'filtered'; status?: number; received?: number };
 
 /** Âm thanh của máy qua cunot-helper (electron/system-audio.ts). missing: app không có helper (quay về getDisplayMedia);
     nodata: helper chạy mà 2 giây không có dữ liệu. */

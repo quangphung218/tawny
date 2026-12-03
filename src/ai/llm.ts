@@ -48,20 +48,33 @@ export async function llmChat({ messages, json = false, onToken, onRetry, signal
   try { res = await chatRequest(base, isOllama, body, signal); }
   catch (e) { if (signal && signal.aborted) throw e; throw Object.assign(new Error('net'), { kind: 'net' }); }
   if (!res.ok) { const t = (await res.text().catch(() => '')).slice(0, 240); throw Object.assign(new Error('http'), { kind: 'http', status: res.status, body: t }); }
-  const reader = res.body.getReader(); const dec = new TextDecoder(); let buf = ''; let out = '';
+  const reader = res.body.getReader(); const dec = new TextDecoder(); let buf = ''; let out = ''; let end: '' | 'stop' | 'length' | 'filtered' = '';
+  /* Server báo lỗi giữa stream đã trả 200 (#85): Ollama gửi dòng {"error":"…"} khi model runner dừng, tràn ngữ cảnh hay bị gỡ;
+     API tương thích OpenAI gửi data: {"error":{"message":…}}. Ném lỗi kind 'stream', không trả phần đã nhận như câu trả lời đủ. */
+  const streamFail = (err: any) => { const msg = typeof err === 'string' ? err : (err && typeof err.message === 'string' ? err.message : JSON.stringify(err)); throw Object.assign(new Error('stream'), { kind: 'stream', body: String(msg).slice(0, 240), received: out.length }); };
+  const finish = (reason: unknown) => { if (!end || end === 'stop') end = reason === 'length' ? 'length' : reason === 'content_filter' ? 'filtered' : 'stop'; };
   const take = (raw: string) => {
     const line = raw.trim(); if (!line) return;
+    let j: any = null;
+    if (isOllama) { try { j = JSON.parse(line); } catch (e) { /* dòng chưa đủ */ } }
+    else if (line.startsWith('data:')) { const d = line.slice(5).trim(); if (d === '[DONE]') return; try { j = JSON.parse(d); } catch (e) { /* bỏ qua */ } }
+    if (!j) return;
+    if (j.error) streamFail(j.error);
     let piece = '';
-    if (isOllama) { try { const j = JSON.parse(line); piece = (j.message && j.message.content) || ''; } catch (e) { /* dòng chưa đủ */ } }
-    else if (line.startsWith('data:')) { const d = line.slice(5).trim(); if (d === '[DONE]') return; try { const j = JSON.parse(d); piece = (j.choices && j.choices[0] && j.choices[0].delta && j.choices[0].delta.content) || ''; } catch (e) { /* bỏ qua */ } }
+    if (isOllama) { piece = (j.message && j.message.content) || ''; if (j.done === true) finish(j.done_reason); }
+    else { const ch = j.choices && j.choices[0]; piece = (ch && ch.delta && ch.delta.content) || ''; if (ch && ch.finish_reason) finish(ch.finish_reason); }
     if (piece) { out += piece; if (onToken) onToken(piece, out); }
   };
   for (;;) {
     const { value, done } = await reader.read(); if (done) break;
     buf += dec.decode(value, { stream: true }); const parts = buf.split('\n'); buf = parts.pop();
-    parts.forEach(take);
+    try { parts.forEach(take); } catch (e) { reader.cancel().catch(() => {}); throw e; }
   }
   // Server không kết thúc bằng xuống dòng: dòng cuối còn trong buf
   take(buf + dec.decode());
+  // Stream đóng mà không có done:true (Ollama) hay finish_reason (API tương thích OpenAI): câu trả lời chưa xong, không lưu như đã xong.
+  // done_reason/finish_reason 'length': model dừng vì chạm trần độ dài, câu trả lời bị cắt.
+  if (!end) throw Object.assign(new Error('incomplete'), { kind: 'incomplete', received: out.length });
+  if (end !== 'stop') throw Object.assign(new Error(end), { kind: end, received: out.length });
   return out;
 }
