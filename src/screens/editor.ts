@@ -236,7 +236,10 @@ export function exportMenu(noteId, btn: HTMLElement) {
 }
 
 /* ---------- Phân tích ---------- */
-const STOP = new Set('và của là có cho với này được không những một các đã sẽ thì mình bạn em anh chị cũng như khi trong để đến từ lại rồi nhé nữa vậy thế nào đó đây nên phải cần nhưng hay hoặc theo về ra vào lên xuống bên còn chưa rất làm thấy tôi họ chúng ta mỗi việc'.split(' '));
+// Từ dừng cho mục Từ khoá (đọc lời thoại của người dùng), tiếng Việt và tiếng Anh: cuộc họp ở ngôn ngữ nào cũng lọc được
+const STOP_VI = 'và của là có cho với này được không những một các đã sẽ thì mình bạn em anh chị cũng như khi trong để đến từ lại rồi nhé nữa vậy thế nào đó đây nên phải cần nhưng hay hoặc theo về ra vào lên xuống bên còn chưa rất làm thấy tôi họ chúng ta mỗi việc';
+const STOP_EN = 'the and for are but not you all any can had her was one our out has him his how its may new now old see two way who did get let put say she too use that with this have from they will would there their what about which when make like time just know take into your some could them than then look only come over also back after work well even want because these give most need were been more very yeah okay going think really thing things';
+const STOP = new Set((STOP_VI + ' ' + STOP_EN).split(' '));
 function analysisHtml(n) {
   const lines = n.transcript; const text = lines.map(l => l[1]).join(' ') + ' ' + n.raw;
   const words = text.toLowerCase().replace(/[^\p{L}\s]/gu, ' ').split(/\s+/).filter(w => w.length > 2 && !STOP.has(w));
@@ -244,7 +247,7 @@ function analysisHtml(n) {
   const keys = Object.entries(freq).sort((a: any, b: any) => b[1] - a[1]).slice(0, 10);
   const per = {}; let total = 0; lines.forEach(l => { const c = l[1].split(/\s+/).length; per[l[0]] = (per[l[0]] || 0) + c; total += c; });
   const share = Object.entries(per).sort((a: any, b: any) => b[1] - a[1]);
-  const reminders = lines.filter(l => /(sẽ|cần|nhớ|phải|deadline|trước)/i.test(l[1])).slice(0, 5);
+  const reminders = lines.filter(l => /(sẽ|cần|nhớ|phải|deadline|trước)/i.test(l[1]) || /\b(will|need|must|remember|deadline|before|due)\b/i.test(l[1])).slice(0, 5);
   const dur = n.audio ? n.audio.duration : (n.duration || 0) * 60;
   const wpm = dur > 30 ? Math.round(total / (dur / 60)) : null;
   if (!lines.length && !n.raw.trim()) return `<div class="listen-state">${mascot('sleep')}<strong>${t('editor.ana.emptyTitle')}</strong><span class="small">${t('editor.ana.emptyHint')}</span></div>`;
