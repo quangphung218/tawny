@@ -1,0 +1,10 @@
+Tawny
+Copyright 2026 Quang Phung
+
+This product is licensed under the Apache License, Version 2.0 (see LICENSE).
+
+The packaged application includes third-party software and models, each under
+its own licence: Electron and Chromium, whisper.cpp, OpenAI Whisper models,
+Silero VAD, sherpa-onnx, ONNX Runtime, pyannote segmentation-3.0, 3D-Speaker
+CAM++, the Baloo 2 and Quicksand fonts, and idiomorph. Their licences,
+copyright notices and sources are listed in THIRD_PARTY_NOTICES.md.

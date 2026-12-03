@@ -3,6 +3,7 @@
   "private": true,
   "version": "0.0.0",
   "description": "Cú Nốt: ghi chú cuộc họp cá nhân chạy trên máy",
+  "license": "Apache-2.0",
   "type": "module",
   "main": "dist-electron/main.js",
   "engines": {
@@ -28,7 +29,8 @@
     "diarize:fetch": "node scripts/fetch-diarize.mjs",
     "diarize:measure": "tsc -p electron && node scripts/diarize-measure.mjs",
     "dist:mac": "node scripts/whisper-bundle.mjs && node scripts/build-native.mjs && node scripts/fetch-diarize.mjs && npm run icons:build && npm run electron:build && electron-builder --mac --arm64 && node scripts/whisper-bundle.mjs --check-app && node scripts/build-native.mjs --check-app && node scripts/fetch-diarize.mjs --check-app && node scripts/check-packaged-launch.mjs",
-    "test:e2e:qa": "playwright test --config playwright.qa.config.ts"
+    "test:e2e:qa": "playwright test --config playwright.qa.config.ts",
+    "notices": "node scripts/third-party-notices.mjs"
   },
   "dependencies": {
     "@fontsource/baloo-2": "^5.2.0",
