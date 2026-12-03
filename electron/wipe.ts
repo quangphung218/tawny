@@ -1,4 +1,4 @@
-import { readdirSync, statSync, truncateSync } from 'node:fs';
+import { readdirSync, lstatSync, truncateSync } from 'node:fs';
 import path from 'node:path';
 
 /* Xoá toàn bộ dữ liệu (#93, src/events/click.ts wipeAll). localStorage.removeItem chỉ ghi lệnh xoá vào LevelDB:
@@ -25,7 +25,7 @@ export function truncateLogs(userData: string) {
   try { names = readdirSync(dir); } catch { return; }
   for (const n of names) {
     const f = path.join(dir, n);
-    try { if (statSync(f).isFile()) truncateSync(f, 0); } catch { /* file đang bị khoá hay vừa mất: bỏ qua */ }
+    try { if (lstatSync(f).isFile()) truncateSync(f, 0); } catch { /* file đang bị khoá hay vừa mất: bỏ qua */ }
   }
 }
 

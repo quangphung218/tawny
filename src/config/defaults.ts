@@ -53,8 +53,10 @@ const CLOUD_NAME = /[-:]cloud\b/i;
 export function remoteTagNames(models: any[]): string[] { return (models || []).filter(m => m && m.name && (m.remote_host || m.remote_model || CLOUD_NAME.test(m.name))).map(m => m.name); }
 /** Model này có gửi dữ liệu ra khỏi máy dù nhà cung cấp chạy trên máy không */
 export function isRemoteModel(ai: AiSettings | undefined, provider: string, model: string): boolean {
-  if (provider !== 'ollama' || !model) return false;
+  if (!model || isCloud('llm', provider)) return false;
+  // Thẻ LM Studio/OpenAI-compatible có thể trỏ vào Ollama /v1: tên -cloud vẫn đi ra ollama.com
   if (CLOUD_NAME.test(model)) return true;
+  if (provider !== 'ollama') return false;
   const pr = ai && ai.profiles && ai.profiles.ollama;
   return !!(pr && Array.isArray(pr.remote) && pr.remote.includes(model));
 }

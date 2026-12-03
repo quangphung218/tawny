@@ -48,7 +48,8 @@ describe('nhận ra model Ollama chạy ở ollama.com', () => {
     expect(isRemoteModel(ai, 'ollama', 'glm-4.6:cloud')).toBe(true);
     expect(isRemoteModel(ai, 'ollama', 'qwen2.5:7b')).toBe(false);
     expect(isRemoteModel(ai, 'ollama', 'cloudy-llama:8b')).toBe(false);
-    expect(isRemoteModel(ai, 'oai-local', CLOUD)).toBe(false);
+    expect(isRemoteModel(ai, 'oai-local', CLOUD)).toBe(true); // LM Studio trỏ vào Ollama /v1
+    expect(isRemoteModel(ai, 'oai-local', 'qwen2.5:7b')).toBe(false);
     expect(isRemoteModel(ai, 'ollama', HIDDEN)).toBe(false);
     ai.profiles.ollama = { remote: [HIDDEN] };
     expect(isRemoteModel(ai, 'ollama', HIDDEN)).toBe(true);
@@ -79,6 +80,12 @@ describe('llmChat: Chỉ trên máy chặn trước mọi request', () => {
     const { calls } = stubOllama();
     aiCfg().llm.model = CLOUD;
     await expect(llmChat({ messages: [{ role: 'user', content: 'Lời thoại bí mật' }] })).rejects.toMatchObject({ kind: 'local-only', model: CLOUD });
+    expect(calls).toHaveLength(0);
+  });
+  it('thẻ LM Studio trỏ vào Ollama /v1 với model -cloud: cũng chặn, không gửi request', async () => {
+    const { calls } = stubOllama();
+    const use = { ...aiCfg().llm, provider: 'oai-local', model: CLOUD };
+    await expect(llmChat({ messages: [{ role: 'user', content: 'x' }], use })).rejects.toMatchObject({ kind: 'local-only', provider: 'oai-local' });
     expect(calls).toHaveLength(0);
   });
   it('model Hỏi đáp (use) là model cloud: cũng chặn; Chỉ trên máy tắt thì gửi như cũ', async () => {
