@@ -25,9 +25,10 @@ vi.mock('electron', () => {
   }
   const app = {
     get isPackaged() { return el.packaged; },
-    commandLine: { removeSwitch: (n: string) => { el.removed.push(n); } },
+    commandLine: { removeSwitch: (n: string) => { el.removed.push(n); }, hasSwitch: () => false },
     setPath: (k: string, v: string) => { el.setPath.push([k, v]); },
     getPath: () => tmp,
+    getName: () => 'Tawny',
     getAppPath: () => tmp,
     on: noop,
     requestSingleInstanceLock: () => true,
@@ -65,6 +66,7 @@ beforeAll(() => {
   for (const [k, v] of Object.entries({
     VITE_DEV_SERVER_URL: 'http://127.0.0.1:9/', CU_NOT_USER_DATA: path.join(tmp, 'data-ke-gian'), CU_NOT_HELPER: ATTACK,
     CU_NOT_WHISPER_BIN: ATTACK, CU_NOT_WHISPER_MODEL: ATTACK, CU_NOT_WHISPER_VAD: ATTACK, CU_NOT_DIARIZE_DIR: tmp,
+    CU_NOT_APP_DATA: path.join(tmp, 'appdata-ke-gian'),
   })) vi.stubEnv(k, v);
   process.argv = ['/Applications/CuNot.app/Contents/MacOS/CuNot', '--remote-debugging-port=9222', `--gpu-launcher=${ATTACK}`, '--user-data-dir=/tmp/u'];
 });
