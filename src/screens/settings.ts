@@ -23,6 +23,7 @@ import { QUALITY } from '../recording/capture';
 import { browserGuide, getMic, listMics, micErrKind, micOptions, micPermState, perm, permBadge } from '../recording/devices';
 import { SYSAUDIO_PERM_GUIDE } from '../recording/sysaudio';
 import { packState, PACK_TEXT } from '../transcript/pack';
+import { getLocale, LANGUAGE_NAMES, LOCALES, t } from '../i18n';
 
 /* =====================================================================
    SETTINGS
@@ -47,6 +48,7 @@ export function renderSettings() {
           <form class="od-stack" data-form="account" novalidate style="--od-gap:12px"><div class="field" data-field="name"><label for="acc-name">Tên hiển thị<span class="req" aria-hidden="true">*</span></label><input class="input" id="acc-name" name="name" value="${esc(s.name)}" required><span class="error">${icon('alert', 'icon icon-sm')}<span>Bạn chưa nhập tên.</span></span></div><div><button class="btn btn-sm btn-primary" type="submit">${icon('check', 'icon icon-sm')}Lưu tên</button></div></form>
         </section>
         <section class="card settings-section" id="s-appearance"><h2>${icon(resolvedTheme() === 'dark' ? 'moon' : 'sun')}Giao diện</h2>
+          ${row(t('settings.uiLang.title'), t('settings.uiLang.hint'), sel('ui-lang-select', 'uiLang', t('settings.uiLang.title'), LOCALES.map(l => [l, LANGUAGE_NAMES[l]]), getLocale()))}
           ${row('Chế độ màu', 'Sáng, tối hoặc theo máy', `<label class="sr-only" for="theme-select">Chế độ màu</label><select class="input select-inline" id="theme-select" data-action="setting-select" data-key="theme"><option value="system" ${s.theme === 'system' ? 'selected' : ''}>Theo hệ thống</option><option value="light" ${s.theme === 'light' ? 'selected' : ''}>Sáng</option><option value="dark" ${s.theme === 'dark' ? 'selected' : ''}>Tối</option></select>`)}
         </section>
         <section class="card settings-section" id="s-mic"><h2>${icon('mic')}Micro và ghi âm</h2>

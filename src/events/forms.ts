@@ -6,6 +6,7 @@ import { recCfg } from '../config/recording';
 import { $, esc } from '../core/dom';
 import { morph } from '../core/morph';
 import { rec, state, ui } from '../core/state';
+import { changeUiLang } from '../core/locale';
 import { applyTheme } from '../core/theme';
 import { toast } from '../core/toast';
 import { moveNote } from '../data/folders';
@@ -53,6 +54,7 @@ export function onChange(e) {
     case 'pc-mic': precheckSwitchMic(el.value); break;
     case 'rec-speaker': rec.speaker = el.value; toast('Đã đổi người đang nói.', 'info', 1200); break;
     case 'setting-select': if (el.dataset.key.startsWith('detect.')) { detectCfg()[el.dataset.key.split('.')[1]] = +el.value; save(); toast('Đã lưu cài đặt.', 'info', 1500); break; } if (el.dataset.key.startsWith('privacy.')) { privCfg()[el.dataset.key.split('.')[1]] = el.value; save(); toast('Đã lưu cài đặt.', 'info', 1500); break; } if (el.dataset.key.startsWith('recording.')) { const k = el.dataset.key.split('.')[1]; recCfg()[k] = /^(silenceMin|maxMin|keepDays)$/.test(k) ? +el.value : el.value; save(); if (k === 'keepDays') purgeOldAudio(); if (k === 'quality' || k === 'keepDays') { const id = el.id; render(); const f = $('#' + id); if (f) f.focus(); } toast('Đã lưu cài đặt.', 'info', 1500); break; }
+      if (el.dataset.key === 'uiLang') { const id = el.id; changeUiLang(el.value); const f = $('#' + id); if (f) f.focus(); break; }
       state.settings[el.dataset.key] = el.value; save(); if (el.dataset.key === 'theme') { applyTheme(); render(); const t = $('#theme-select'); if (t) t.focus(); } toast('Đã lưu cài đặt.', 'info', 1500); break;
     case 'share-vis': n.share.visibility = el.value; save(); toast(el.value === 'me' ? 'Link giờ chỉ mình bạn mở được.' : 'Đã cập nhật quyền xem.', 'info', 1800); break;
   }

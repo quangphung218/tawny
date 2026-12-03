@@ -1,3 +1,4 @@
+import { setLocale } from '../i18n';
 import { migrate } from './migrate';
 import { makeNotes, SAMPLE_FOLDERS, TEMPLATES } from './sample';
 import type { AppState, Settings } from './types';
@@ -25,6 +26,12 @@ export function clearStoreIssue() { storeIssue.kind = ''; storeIssue.key = ''; }
     như prototype; migrate lỗi thì mở dữ liệu trắng. Hai trường hợp này chép chuỗi cũ sang `<STORE_KEY>-corrupt-<thời điểm>`
     trước khi ghi đè; không chép được thì không ghi đè. */
 export function load(): AppState {
+  const s = loadState();
+  // Ngôn ngữ giao diện theo dữ liệu đã lưu; dữ liệu cũ chưa có uiLang thì English (cài mới: dữ liệu mẫu đã dựng bằng English)
+  setLocale(s.settings.uiLang);
+  return s;
+}
+function loadState(): AppState {
   clearStoreIssue();
   let raw: string | null = null; let p: any = null;
   try { raw = localStorage.getItem(STORE_KEY); if (raw) p = JSON.parse(raw); } catch (e) { p = null; }

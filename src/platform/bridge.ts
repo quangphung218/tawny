@@ -74,6 +74,8 @@ export type DiarizeResult = { ok: true; segments: [number, number, number][] } |
 
 export interface CuNotBridge {
   platform: string;
+  /** Ngôn ngữ giao diện cho menubar, popup họp và hộp thoại của tiến trình chính (cu-not:set-locale) */
+  locale?: { set(l: 'en' | 'vi'): void };
   /** Trang vừa được tải lại vì renderer cũ bị crash hay treo (electron/main.ts onRendererGone); recording: lúc đó đang ghi âm */
   crashNotice?: { recording: boolean } | null;
   askMicrophone(): Promise<boolean>;
