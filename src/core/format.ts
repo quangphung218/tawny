@@ -1,5 +1,19 @@
 import { intlLocale } from '../i18n';
 
+/* Tạo Intl.*Format mỗi lần gọi mất ~38 µs, cache sẵn ~0,6 µs: danh sách 1.010 ghi chú vượt ngưỡng long task 50 ms (#110 review). */
+const dateFmts = new Map<string, Intl.DateTimeFormat>();
+const numFmts = new Map<string, Intl.NumberFormat>();
+function dateFmt(locale: string, o: Intl.DateTimeFormatOptions) {
+  const k = locale + JSON.stringify(o); let f = dateFmts.get(k);
+  if (!f) { f = new Intl.DateTimeFormat(locale, o); dateFmts.set(k, f); }
+  return f;
+}
+function numFmt(locale: string, digits: number) {
+  const k = locale + '|' + digits; let f = numFmts.get(k);
+  if (!f) { f = new Intl.NumberFormat(locale, { minimumFractionDigits: digits, maximumFractionDigits: digits }); numFmts.set(k, f); }
+  return f;
+}
+
 export function pad(n: number) { return String(n).padStart(2, '0'); }
 /** mm:ss; mốc lẻ (lời thoại whisper giữ 0,01 giây, #86) lấy phần giây nguyên */
 export function fmtTimer(s: number) { return pad(Math.floor(s / 60)) + ':' + pad(Math.floor(s % 60)); }
@@ -7,10 +21,10 @@ export function fmtTimer(s: number) { return pad(Math.floor(s / 60)) + ':' + pad
 export function fmtDate(iso: string, withWeekday = true) {
   const d = new Date(iso + 'T00:00:00'); const vi = intlLocale() === 'vi-VN';
   const o: Intl.DateTimeFormatOptions = vi ? { day: 'numeric', month: 'numeric' } : { day: 'numeric', month: 'short' };
-  return new Intl.DateTimeFormat(intlLocale(), withWeekday ? { ...o, weekday: 'long' } : o).format(d);
+  return dateFmt(intlLocale(), withWeekday ? { ...o, weekday: 'long' } : o).format(d);
 }
 /** Giờ và ngày ngắn: en "14:05 Dec 2", vi "14:05 2/12" */
 export function fmtTimeDate(d: Date) { return `${pad(d.getHours())}:${pad(d.getMinutes())} ${fmtDate(`${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`, false)}`; }
 /** Số theo ngôn ngữ giao diện, giữ đúng `digits` chữ số thập phân */
-export function fmtNumber(n: number, digits = 0) { return new Intl.NumberFormat(intlLocale(), { minimumFractionDigits: digits, maximumFractionDigits: digits }).format(n); }
+export function fmtNumber(n: number, digits = 0) { return numFmt(intlLocale(), digits).format(n); }
 export function fmtBytes(b: number) { if (!b) return '0 KB'; if (b < 1024 * 1024) return fmtNumber(Math.max(1, Math.round(b / 1024))) + ' KB'; return fmtNumber(b / 1024 / 1024, 1) + ' MB'; }

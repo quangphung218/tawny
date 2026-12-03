@@ -37,6 +37,11 @@ describe('meetingLang × uiLang × language × prompt đã lưu', () => {
   it('ngôn ngữ whisper đã nhận ra thắng phần đoán', () => {
     expect(meetingLang({ transcript: VI_LINES, raw: '', whisper: { lang: 'en' } })).toBe('en');
   });
+  it('whisper.cpp thật trả tên đầy đủ ("vietnamese" như fixture whisper-verbose-ke-hoach.json): vẫn nhận ra', () => {
+    state.settings.language = 'en'; setLocale('en');
+    expect(meetingLang({ transcript: [], raw: '', whisper: { lang: 'vietnamese' } })).toBe('vi');
+    expect(meetingLang({ transcript: [], raw: '', whisper: { lang: 'English' } })).toBe('en');
+  });
   it('chưa có lời thoại: theo Ngôn ngữ cuộc họp, auto thì theo giao diện', () => {
     state.settings.language = 'en'; setLocale('vi');
     expect(meetingLang({ transcript: [], raw: '' })).toBe('en');
