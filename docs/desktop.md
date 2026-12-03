@@ -31,7 +31,7 @@ npm run dist:mac        # release/Cu-Not-<version>-arm64.dmg
 4. Sau `electron-builder`: kiểm `release/mac-arm64/CuNot.app/Contents/Resources/whisper` có `bin/whisper-server` chạy được, app sẽ chọn đúng model, có `vad/ggml-silero-v5.1.2.bin`, mọi thư viện ngoài hệ thống nằm cạnh binary, rồi in danh sách file.
 5. Sau đó: kiểm `CuNot.app/Contents/Resources/native/cunot-helper` là arm64, in minos (`otool -l`) và dừng nếu lớn hơn 13.0, đã ký và `audio-tap --probe` in đúng một dòng JSON. Kết quả `{"ok":false,"kind":"permission",…}` vẫn đạt: quyền thu âm thanh hệ thống tính cho app chạy lệnh (Terminal), không phải `CuNot.app`.
 6. Sau đó: `scripts/fetch-diarize.mjs --check-app` kiểm `CuNot.app/Contents/Resources/diarize` có đủ hai file `.onnx` đúng SHA-256, `bin/sherpa-onnx-offline-speaker-diarization` là arm64, mọi thư viện ngoài hệ thống mà binary cần nằm trong `bin/` (`otool -L`) và mọi file có chữ ký hợp lệ (`codesign --verify --strict`). Rồi chạy binary đó trên 1 giây im lặng bằng đúng code của app (`dist-electron/diarize-worker.js`). Thiếu gì thì dừng (mã thoát 1), in thiếu gì và lệnh để có (`node scripts/fetch-diarize.mjs`).
-7. Cuối cùng `scripts/check-packaged-launch.mjs` chạy file thực thi trong `CuNot.app` (dữ liệu ghi vào thư mục tạm qua `CU_NOT_USER_DATA`), đợi 10 giây, rồi tắt app. App phải còn chạy và đã có tiến trình `Helper (Renderer)` (cửa sổ đã mở). App chết sớm thì lệnh dừng (mã thoát 1), in mã thoát, log và tóm tắt crash report mới nhất trong `~/Library/Logs/DiagnosticReports`.
+7. Cuối cùng `scripts/check-packaged-launch.mjs` đọc Electron fuses của `CuNot.app` (phải tắt RunAsNode, NODE_OPTIONS, `--inspect`; bật OnlyLoadAppFromAsar và kiểm hash ASAR, xem `electronFuses` trong `electron-builder.yml`), lệch thì dừng. Rồi chạy file thực thi trong `CuNot.app` (dữ liệu ghi vào thư mục tạm qua `--user-data-dir`: bản đóng gói bỏ qua `CU_NOT_USER_DATA`), đợi 10 giây, rồi tắt app. App phải còn chạy và đã có tiến trình `Helper (Renderer)` (cửa sổ đã mở). App chết sớm thì lệnh dừng (mã thoát 1), in mã thoát, log và tóm tắt crash report mới nhất trong `~/Library/Logs/DiagnosticReports`.
 
 Chạy thử riêng một bản đã có: `node scripts/check-packaged-launch.mjs /Applications/CuNot.app --seconds 10`.
 
@@ -73,7 +73,7 @@ Icon menubar vẽ từ `assets/icon/tray.svg` (không ghi) và `assets/icon/tray
 
 ## App làm gì khi khởi động
 
-- Tiến trình chính (`electron/whisper.ts`) chọn cổng trống trên `127.0.0.1` theo thứ tự: cổng `17821`, cổng lần trước (lưu ở `userData/whisper.json`), cổng trống bất kỳ. `17821` trống lại thì lần mở sau quay về `17821`. Phải bỏ cổng ưu tiên thì log ghi lý do và cổng đã chọn. Mọi cổng đều bận thì log ghi rõ đã thử những cổng nào, app không chạy server. Sau đó chạy `whisper-server -m <model> --host 127.0.0.1 --port <cổng> -nc --suppress-nst --vad -vm <model VAD>`. Không có `vad/ggml-silero-v5.1.2.bin` (hay file ở `CU_NOT_WHISPER_VAD`) thì bỏ `--vad -vm`.
+- Tiến trình chính (`electron/whisper.ts`) chọn cổng trống trên `127.0.0.1` theo thứ tự: cổng `17821`, cổng lần trước (lưu ở `userData/whisper.json`), cổng trống bất kỳ. `17821` trống lại thì lần mở sau quay về `17821`. Phải bỏ cổng ưu tiên thì log ghi lý do và cổng đã chọn. Mọi cổng đều bận thì log ghi rõ đã thử những cổng nào, app không chạy server. Sau đó chạy `whisper-server -m <model> --host 127.0.0.1 --port <cổng> --request-path /<32 ký tự hex> -nc --suppress-nst --vad -vm <model VAD>`. Đường dẫn `--request-path` sinh ngẫu nhiên mỗi lần mở app, giữ nguyên khi server tự khởi động lại; địa chỉ báo cho renderer là `http://127.0.0.1:<cổng>/<đường dẫn>`, log ghi `/<ẩn>` thay cho đường dẫn. whisper.cpp trả `Access-Control-Allow-Origin: *` và có `/load` nạp model từ đường dẫn bất kỳ, nên không có đường dẫn này thì trang web khác không gọi được server (#77). Không có `vad/ggml-silero-v5.1.2.bin` (hay file ở `CU_NOT_WHISPER_VAD`) thì bỏ `--vad -vm`.
 - Có nhiều model trong `models/` thì dùng `ggml-large-v3-turbo-q5_0.bin` nếu có, không thì file `ggml-*.bin` đầu tiên theo tên. Model VAD nằm ở `vad/`, không đặt vào `models/`.
 - Mỗi lần tạo lời thoại, renderer gửi thêm `no_context=true`, `suppress_nst=true` (có tác dụng cả với server người dùng tự chạy). Khi ghép lời thoại (`whisperLines`, `src/transcript/whisper.ts`), app bỏ đoạn có `no_speech_prob > 0.6` và `avg_logprob < -1`, và bỏ đoạn lặp lại đoạn liền trước (so không kể hoa thường, dấu câu, chữ số; câu từ 3 chữ trở lên). File im lặng thì không có đoạn nào.
 - Log của server: `<userData>/logs/whisper-server.log`. Electron đặt `userData` theo `name` trong `package.json` (`hootnote`), không theo `productName`, nên đường dẫn là `~/Library/Application Support/hootnote/logs/whisper-server.log` cho cả `npm run electron:dev` lẫn `CuNot.app`. Hộp lỗi whisper trong app lấy đường dẫn này từ tiến trình chính (`window.cuNot.whisper.log`).
@@ -249,7 +249,7 @@ Bản web không kết nối nhà cung cấp trên mạng: nút Kết nối kho�
 
 Chạy không đóng gói: `npm run electron:dev` sau bước 1 cũng tự chạy server từ `resources/whisper` (khi chưa chạy `npm run whisper:dev`).
 
-Biến môi trường dùng khi thử hoặc test:
+Biến môi trường dùng khi thử hoặc test, chỉ khi chạy từ mã nguồn (bản đóng gói bỏ qua):
 
 - `CU_NOT_WHISPER_BIN`: đường dẫn whisper-server khác; `off` để không chạy server.
 - `CU_NOT_WHISPER_MODEL`: đường dẫn file model.
@@ -291,7 +291,7 @@ Kiểm lời thoại thật: `npx playwright test tests/e2e/electron/whisper-dev
 
 Tiến trình chính tìm helper theo thứ tự (`findHelper` trong `electron/system-audio.ts`):
 
-1. `CU_NOT_HELPER`: đường dẫn helper khác (test e2e trỏ tới `tests/e2e/electron/fake-helper.mjs`); `off` để tắt hẳn. Đường dẫn không tồn tại thì coi như không có helper.
+1. `CU_NOT_HELPER` (chỉ khi chạy từ mã nguồn): đường dẫn helper khác (test e2e trỏ tới `tests/e2e/electron/fake-helper.mjs`); `off` để tắt hẳn. Đường dẫn không tồn tại thì coi như không có helper.
 2. `Contents/Resources/native/cunot-helper` của bản đóng gói.
 3. `resources/native/cunot-helper` trong repo (chạy `npm run electron:dev` sau khi build helper).
 
@@ -394,7 +394,7 @@ Tách người nói (`src/transcript/diarize.ts`, `electron/diarize.ts`, `electr
 - Renderer gửi WAV 16 kHz mono của kênh máy; tiến trình chính ghi ra file tạm và xoá khi xong.
 - Quá giờ sau 120 giây cộng nửa độ dài audio. Huỷ, quá giờ, lỗi hay chỉ nghe thấy một người thì giữ Tôi / Người bên kia.
 - Tiến trình chính chạy binary C++ của sherpa-onnx, không dùng addon `sherpa-onnx-node`: Electron chặn external buffer mà addon tạo ("External buffers are not allowed").
-- Binary và model ở `resources/diarize` (`npm run diarize:fetch`), trong `.app` là `Contents/Resources/diarize`. `CU_NOT_DIARIZE_DIR` trỏ tới thư mục khác có cùng cấu trúc. Thiếu binary hay model thì báo "Bản Cú Nốt này chưa có bộ tách người nói. Lời thoại vẫn chia Tôi và Người bên kia.".
+- Binary và model ở `resources/diarize` (`npm run diarize:fetch`), trong `.app` là `Contents/Resources/diarize`. `CU_NOT_DIARIZE_DIR` trỏ tới thư mục khác có cùng cấu trúc (chỉ khi chạy từ mã nguồn). Thiếu binary hay model thì báo "Bản Cú Nốt này chưa có bộ tách người nói. Lời thoại vẫn chia Tôi và Người bên kia.".
 - Mỗi lần chạy ghi một dòng vào `<userData>/logs/diarize.log`: độ dài audio, thời gian, số người, RSS (lần đo cuối, `ps` mỗi nửa giây) và đỉnh RSS của tiến trình tách. Đỉnh RSS là số lớn hơn giữa `ps` và rusage lúc tiến trình thoát (trên macOS binary chạy dưới `/usr/bin/time -l`), nên audio ngắn vẫn có số.
 
 Đo bộ nhớ trên máy dev với model thật:
