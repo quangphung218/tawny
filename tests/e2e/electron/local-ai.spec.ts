@@ -86,10 +86,10 @@ test('Kết nối Ollama không cần OLLAMA_ORIGINS: gọi qua tiến trình ch
   await page.evaluate(() => { location.hash = '#/ai'; });
   await slot().locator('#ai-llm-endpoint').fill(base);
   await slot().locator('[data-action="ai-test"]').click();
-  await expect(page.locator('#toast-root')).toContainText(`Đã kết nối Ollama, tìm thấy ${MODELS.length} model. Chọn một model để dùng.`);
+  await expect(page.locator('#toast-root')).toContainText(`Đã kết nối Ollama, tìm thấy ${MODELS.length} model. Choose a model to use.`);
   await expect(slot().locator('.ai-slot-head .badge')).toHaveText(`Đã kết nối · ${MODELS.length} model`);
-  // Không tự chọn model: option đầu "Chọn model…" rỗng và đang được chọn
-  await expect(slot().locator('select#ai-llm-model option')).toHaveText(['Chọn model…', ...MODELS]);
+  // Không tự chọn model: option đầu "Choose a model…" rỗng và đang được chọn
+  await expect(slot().locator('select#ai-llm-model option')).toHaveText(['Choose a model…', ...MODELS]);
   await expect(slot().locator('select#ai-llm-model')).toHaveValue('');
   expect(seen.map(c => c.path)).toEqual(['/api/tags']);
   expect(seen[0].headers.origin).toBeUndefined();
@@ -98,7 +98,7 @@ test('Kết nối Ollama không cần OLLAMA_ORIGINS: gọi qua tiến trình ch
 test('HD-05 qua tiến trình chính: câu trả lời của Ollama hiện dần từng chữ', async () => {
   // Chưa chọn model thì Lưu bị chặn; chọn model thứ hai (không phải model đầu danh sách) rồi Lưu
   await slot().locator('button[type="submit"]').click();
-  await expect(page.locator('#toast-root')).toContainText('Chọn model trước khi lưu.');
+  await expect(page.locator('#toast-root')).toContainText('Choose a model before saving.');
   await page.locator('#ai-llm-model-cb').click();
   await page.locator('.sel-pop[role="listbox"]').getByRole('option', { name: MODELS[1] }).click();
   await expect(slot().locator('select#ai-llm-model')).toHaveValue(MODELS[1]);
@@ -111,7 +111,7 @@ test('HD-05 qua tiến trình chính: câu trả lời của Ollama hiện dần
     new MutationObserver(() => { const b = [...document.querySelectorAll('#chat-log .bubble-ai')].pop(); const t = b?.querySelector('.bubble-text, p')?.textContent || b?.textContent || ''; if (texts.at(-1) !== t) texts.push(t); })
       .observe(document.querySelector('#chat-log')!, { childList: true, subtree: true, characterData: true });
   });
-  await expect(page.locator('#detect-root #detect-title')).toHaveText('Sắp họp: Gọi bán hàng – Công ty Bình Minh');
+  await expect(page.locator('#detect-root #detect-title')).toHaveText('Sắp họp: Sales call – Dawnlight Co.');
   await page.locator('#chat-input').fill('Cuộc họp chốt gì?');
   await page.locator('[data-form="chat"] button[type="submit"]').click();
   const answer = page.locator('#chat-log .bubble-ai').last();
@@ -188,7 +188,7 @@ test('nâng cấp dữ liệu: API key cũ chuyển vào Keychain, localStorage 
   const key = slot().locator('#ai-llm-key');
   await expect(key).toHaveValue('');
   await expect(key).toHaveAttribute('placeholder', 'Đã lưu key ••••1111');
-  await expect(slot().locator('#ai-llm-key-hint')).toContainText('Đã lưu key');
+  await expect(slot().locator('#ai-llm-key-hint')).toContainText('Key saved');
   expect(await page.evaluate(() => document.documentElement.innerHTML)).not.toContain(OLD);
 });
 
@@ -197,11 +197,11 @@ test('đổi key: phải Kết nối trước khi Lưu; kết nối thất bại
   await key.fill(NEW);
   // Key mới chưa qua Kết nối: Lưu bị chặn, không lưu ngầm
   await slot().locator('button[type="submit"]').click();
-  await expect(slot().locator('#ai-llm-key-err')).toContainText('Bấm Kết nối để kiểm tra và dùng key mới.');
+  await expect(slot().locator('#ai-llm-key-err')).toContainText('Press Connect to check and use the new key.');
   expect(await keyState()).toEqual({ has: true, hint: '••••1111' });
 
   await slot().locator('[data-action="ai-test"]').click();
-  await expect(slot().locator('.ai-slot-head .badge')).toHaveText('Lỗi');
+  await expect(slot().locator('.ai-slot-head .badge')).toHaveText('Error');
   await expect(slot().locator('.ai-err[role="alert"]')).toBeVisible();
   // Đã thử gọi API OpenAI và bị chặn ở tiến trình chính, không ra mạng thật
   expect(await blocked()).toContain('api.openai.com');
@@ -211,7 +211,7 @@ test('đổi key: phải Kết nối trước khi Lưu; kết nối thất bại
 
   // Lưu vẫn bị chặn: chưa kết nối được thì không có model để dùng
   await slot().locator('button[type="submit"]').click();
-  await expect(page.locator('#toast-root')).toContainText('Bấm Kết nối để lấy danh sách model, rồi chọn model trước khi lưu.');
+  await expect(page.locator('#toast-root')).toContainText('Press Connect to get the model list, then choose a model before saving.');
   const stored = await page.evaluate(k => localStorage.getItem(k) as string, STORE_KEY);
   expect(JSON.parse(stored).settings.ai.llm.model).toBe('');
   expect(stored).not.toContain(NEW);

@@ -110,7 +110,7 @@ test('mặc định lời thoại bằng whisper.cpp đóng gói, không có Nh�
   await page.evaluate(() => { location.hash = '#/home'; });
 });
 
-test('GA-26 trên desktop: ghi rồi dừng, thanh dưới hiện Đang tạo lời thoại rồi Đang tóm tắt, lời thoại từ whisper-server đóng gói', async () => {
+test('GA-26 trên desktop: ghi rồi dừng, thanh dưới hiện Creating transcript rồi Đang tóm tắt, lời thoại từ whisper-server đóng gói', async () => {
   test.setTimeout(90_000);
   await page.evaluate(() => {
     const w = window as any; w.__speech = 0;
@@ -124,12 +124,12 @@ test('GA-26 trên desktop: ghi rồi dừng, thanh dưới hiện Đang tạo l�
   await page.locator('[data-action="rec-stop"]').first().click();
 
   const bar = page.locator('#recbar-root .recbar.is-proc');
-  await expect(bar).toContainText('Đang tạo lời thoại');
-  await expect(bar).toContainText('Đang tóm tắt', { timeout: 20_000 });
+  await expect(bar).toContainText('Creating transcript');
+  await expect(bar).toContainText('Summarizing', { timeout: 20_000 });
   await expect(page.locator('[data-action="note-tab"][data-value="enhanced"]')).toHaveAttribute('aria-selected', 'true', { timeout: 20_000 });
   await expect(bar).toHaveCount(0);
 
-  expect(await page.evaluate(() => (window as any).__stages)).toEqual(['Đang tạo lời thoại', 'Đang tóm tắt']);
+  expect(await page.evaluate(() => (window as any).__stages)).toEqual(['Creating transcript', 'Summarizing']);
   expect(await page.evaluate(() => (window as any).__modals)).toEqual([]);
   expect(await page.evaluate(() => (window as any).__speech)).toBe(0);
   expect(lines(CALLS).map(l => JSON.parse(l))).toEqual([{ wav: true, lang: 'vi', format: 'verbose_json' }]);

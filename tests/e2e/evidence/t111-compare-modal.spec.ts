@@ -3,7 +3,7 @@ import path from 'node:path';
 import { expect, test, type Page } from '@playwright/test';
 import { compareFrame, LONG_MODEL, openApp, openCompareModal, seedLongModelVersions } from '../ai/helpers';
 
-/* Ảnh trước/sau T111: hộp So sánh hai bản tóm tắt tràn cột khi tên model dài (docs/t111-evidence/README.md).
+/* Ảnh trước/sau T111: hộp Compare two summaries tràn cột khi tên model dài (docs/t111-evidence/README.md).
    Chỉ chạy khi đặt T111_SHOT; không đặt (ví dụ trong npm run test:e2e) thì skip cả file, vì ảnh "trước" chỉ đúng trên mã
    trước T111 và cả hai lần chạy ghi đè ảnh trong docs/t111-evidence/.
    T111_SHOT=before chụp hiện trạng và kiểm đúng chỗ vỡ (chỉ xanh trên mã trước T111); T111_SHOT=after kiểm bố cục đã gọn.

@@ -3,7 +3,7 @@ import type { AddressInfo } from 'node:net';
 import { expect, test, type Page } from '@playwright/test';
 import { launchApp, STORE_KEY, type Launched } from './launch';
 
-/* #92: Ollama liệt kê model cloud (gpt-oss:120b-cloud) trong /api/tags cạnh model trên máy, kèm remote_host,
+/* #92: Ollama liệt kê model cloud (gpt-oss:120b-cloud) trong /api/tags cạnh the model on this computer, kèm remote_host,
    và chuyển request của chúng tới ollama.com. Chỉ trên máy bật: model đó không chọn được, không chạy được,
    kể cả khi đã lưu từ trước. Ollama giả trên 127.0.0.1 ghi lại mọi /api/chat nhận được. */
 const LOCAL = 'qwen2.5:7b';
@@ -47,9 +47,9 @@ test('Kết nối Ollama có model cloud: Chỉ trên máy bật thì model clou
   await slot().locator('[data-action="ai-test"]').click();
   await expect(page.locator('#toast-root')).toContainText('Đã kết nối Ollama, tìm thấy 3 model.');
   const opts = slot().locator('select#ai-llm-model option');
-  await expect(opts).toHaveText(['Chọn model…', LOCAL, `${CLOUD} · gửi ra ngoài (ollama.com) · đang khoá`, `${HIDDEN} · gửi ra ngoài (ollama.com) · đang khoá`]);
+  await expect(opts).toHaveText(['Choose a model…', LOCAL, `${CLOUD} · gửi ra ngoài (ollama.com) · đang khoá`, `${HIDDEN} · gửi ra ngoài (ollama.com) · đang khoá`]);
   await expect(slot().locator(`select#ai-llm-model option[value="${CLOUD}"]`)).toBeDisabled();
-  await expect(slot().locator('[data-field="model"] label')).toContainText('1 model trên máy, 2 model trên ollama.com');
+  await expect(slot().locator('[data-field="model"] label')).toContainText('1 the model on this computer, 2 model trên ollama.com');
   // Danh sách thả xuống của combobox: model cloud không bấm chọn được
   await page.locator('#ai-llm-model-cb').click();
   await expect(page.locator('.sel-pop[role="listbox"]').getByRole('option', { name: new RegExp(CLOUD) })).toHaveAttribute('aria-disabled', 'true');
@@ -57,7 +57,7 @@ test('Kết nối Ollama có model cloud: Chỉ trên máy bật thì model clou
   expect((await store()).settings.ai.llm.model).not.toBe(CLOUD);
 });
 
-test('dữ liệu cũ đã lưu model cloud: mở app thì phải chọn lại, Tóm tắt và Hỏi đáp báo lý do, không /api/chat nào được gửi', async () => {
+test('dữ liệu cũ đã lưu model cloud: mở app thì phải chọn lại, Summary and Q&A báo lý do, không /api/chat nào được gửi', async () => {
   await page.evaluate(([k, model, b]) => {
     const s = JSON.parse(localStorage.getItem(k) as string);
     s.schemaVersion = 7; s.settings.privacy.localOnly = true;
@@ -72,13 +72,13 @@ test('dữ liệu cũ đã lưu model cloud: mở app thì phải chọn lại, 
   chats.length = 0;
   await page.evaluate(() => { location.hash = '#/note/n-1on1-minh'; });
   await page.locator('[data-action="enhance"]').first().click();
-  await expect(page.locator('#modal-title')).toHaveText('Chưa chọn model tóm tắt');
+  await expect(page.locator('#modal-title')).toHaveText('No summary model selected');
   await expect(page.locator('#modal-root .modal')).toContainText(`Model ${CLOUD} chạy trên máy chủ ollama.com nên đã được bỏ chọn khi bật Chỉ trên máy`);
   await page.keyboard.press('Escape');
   expect(chats).toEqual([]);
 });
 
-test('đang dùng model cloud khi Chỉ trên máy tắt, rồi bật lại: model bị bỏ chọn, Tóm tắt không gửi gì; model trên máy vẫn chạy', async () => {
+test('đang dùng model cloud khi Chỉ trên máy tắt, rồi bật lại: model bị bỏ chọn, Tóm tắt không gửi gì; the model on this computer vẫn chạy', async () => {
   await page.evaluate(([k, model, b]) => {
     const s = JSON.parse(localStorage.getItem(k) as string);
     s.settings.privacy.localOnly = false; delete s.settings.privacy.blockedModel;
@@ -94,10 +94,10 @@ test('đang dùng model cloud khi Chỉ trên máy tắt, rồi bật lại: mod
   chats.length = 0;
   await page.evaluate(() => { location.hash = '#/note/n-1on1-minh'; });
   await page.locator('[data-action="enhance"]').first().click();
-  await expect(page.locator('#modal-title')).toHaveText('Chưa chọn model tóm tắt');
+  await expect(page.locator('#modal-title')).toHaveText('No summary model selected');
   await page.keyboard.press('Escape');
   expect(chats).toEqual([]);
-  // Chọn model trên máy: chạy được, gửi đúng model đó
+  // Chọn the model on this computer: chạy được, gửi đúng model đó
   await page.evaluate(() => { location.hash = '#/ai'; });
   await page.locator('#ai-llm-model-cb').click();
   await page.locator('.sel-pop[role="listbox"]').getByRole('option', { name: LOCAL, exact: true }).click();

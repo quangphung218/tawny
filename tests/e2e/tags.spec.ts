@@ -5,13 +5,13 @@ import { expectInstantSwitch, stopFrames, watchFrames } from './frames';
 
 /* P9 · Nhãn: thêm tại chỗ ở .meta-row của trình soạn (ô nhập + menu sổ gợi ý nhãn đã dùng, lỗi ngay dưới ô, không hộp thoại),
    bỏ nhãn có Hoàn tác, mục Nhãn ở cột trái màn Ghi chú để lọc (kết hợp với thư mục), dữ liệu cũ v4 được chuẩn hoá (migration v5).
-   Dữ liệu mẫu: n-standup-0210 có "standup"; "sales" và "ý tưởng" mỗi nhãn ở 2 ghi chú, sáu nhãn khác mỗi nhãn 1 ghi chú. */
+   Dữ liệu mẫu: n-standup-0210 có "standup"; "sales" và "ideas" mỗi nhãn ở 2 ghi chú, sáu nhãn khác mỗi nhãn 1 ghi chú. */
 
 const chip = (page: Page) => page.locator(`.meta-row [data-action="add-tag"][data-note="${DONE_ID}"]`);
 const input = (page: Page) => page.locator('.meta-row [data-tag-edit]');
 const error = (page: Page) => page.locator('.meta-row [data-tag-error]');
 const tagsOf = (page: Page) => page.locator('.meta-row .tag').allTextContents();
-const suggest = (page: Page) => page.getByRole('menu', { name: 'Gợi ý nhãn' });
+const suggest = (page: Page) => page.getByRole('menu', { name: 'Tag suggestions' });
 const tagNav = (page: Page) => page.locator('.folder-nav .tag-nav');
 const tagBtn = (page: Page, name: string) => tagNav(page).locator(`[data-action="notes-tag"][data-value="${name}"]`);
 const folderBtn = (page: Page, id: string) => page.locator(`.folder-nav [data-action="notes-folder"][data-value="${id}"]`);
@@ -62,7 +62,7 @@ test('thêm nhãn tại chỗ: không hộp thoại, gợi ý chọn bằng mũi
   await page.keyboard.press('Enter');
   await expect(input(page)).toHaveAttribute('aria-invalid', 'true');
   await expect(error(page)).toHaveAttribute('role', 'alert');
-  await expect(error(page)).toHaveText('Nhập tên nhãn.');
+  await expect(error(page)).toHaveText('Enter a tag name.');
   // Trùng (khác hoa thường): lỗi ngay dưới ô, không thêm
   await input(page).pressSequentially('STANDUP');
   await expect(error(page)).toHaveText('');
@@ -136,30 +136,30 @@ test('màn Ghi chú: mục Nhãn có số đếm; bấm lọc đúng, kết hợ
   await openNotes(page);
   const total = await rows(page).count();
   expect(total).toBe(9);
-  await expect(tagNav(page).locator('.side-label')).toHaveText('Nhãn');
+  await expect(tagNav(page).locator('.side-label')).toHaveText('Tags');
   // Nhiều ghi chú trước: sales và ý tưởng mỗi nhãn 2 ghi chú
   await expect(tagNav(page).locator('[data-action="notes-tag"]').first()).toHaveAttribute('data-value', 'sales');
   await expect(tagBtn(page, 'sales').locator('.small')).toHaveText('2');
-  await expect(tagBtn(page, 'ý tưởng').locator('.small')).toHaveText('2');
+  await expect(tagBtn(page, 'ideas').locator('.small')).toHaveText('2');
   await expect(tagBtn(page, 'standup').locator('.small')).toHaveText('1');
   await expect(tagNav(page).locator('[data-action="notes-tag"]')).toHaveCount(8);
 
   // Lọc theo nhãn
-  await tagBtn(page, 'ý tưởng').click();
-  await expect(tagBtn(page, 'ý tưởng')).toHaveAttribute('aria-pressed', 'true');
+  await tagBtn(page, 'ideas').click();
+  await expect(tagBtn(page, 'ideas')).toHaveAttribute('aria-pressed', 'true');
   await expect(rows(page)).toHaveCount(2);
-  await expect(rows(page).filter({ hasText: 'Brainstorm tính năng hỏi đáp' })).toHaveCount(1);
-  await expect(rows(page).filter({ hasText: 'Ghi chú ý tưởng cuối tuần' })).toHaveCount(1);
+  await expect(rows(page).filter({ hasText: 'Q&A feature brainstorm' })).toHaveCount(1);
+  await expect(rows(page).filter({ hasText: 'Weekend idea notes' })).toHaveCount(1);
 
   // Kết hợp với thư mục: chỉ ghi chú vừa có nhãn vừa trong thư mục
   await folderBtn(page, 'san-pham').click();
   await expect(rows(page)).toHaveCount(1);
-  await expect(rows(page)).toContainText('Brainstorm tính năng hỏi đáp');
-  await expect(tagBtn(page, 'ý tưởng')).toHaveAttribute('aria-pressed', 'true');
+  await expect(rows(page)).toContainText('Q&A feature brainstorm');
+  await expect(tagBtn(page, 'ideas')).toHaveAttribute('aria-pressed', 'true');
 
   // Bấm lại nhãn đang lọc: bỏ lọc nhãn, giữ thư mục
-  await tagBtn(page, 'ý tưởng').click();
-  await expect(tagBtn(page, 'ý tưởng')).toHaveAttribute('aria-pressed', 'false');
+  await tagBtn(page, 'ideas').click();
+  await expect(tagBtn(page, 'ideas')).toHaveAttribute('aria-pressed', 'false');
   await expect(folderBtn(page, 'san-pham')).toHaveAttribute('aria-pressed', 'true');
   await expect(rows(page)).toHaveCount(Number(await folderBtn(page, 'san-pham').locator('.small').textContent()));
 
@@ -184,7 +184,7 @@ for (const theme of ['light', 'dark'] as const) {
     await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
     const total = await rows(page).count();
     // '' là bấm lại nhãn đang lọc để bỏ lọc
-    const seq = ['sales', 'ý tưởng', 'standup', '', 'retro', 'sales', '', 'demo', 'ý tưởng', ''];
+    const seq = ['sales', 'ideas', 'standup', '', 'retro', 'sales', '', 'demo', 'ideas', ''];
     let cur = '';
     for (const [i, t] of seq.entries()) {
       const name = t || cur;
@@ -272,7 +272,7 @@ for (const vp of [{ width: 390, height: 844 }, { width: 900, height: 800 }]) {
     const total = await rows(page).count();
     await expect(page.locator('.folder-nav')).toBeHidden();
     // Đúng một nhóm Nhãn hiện ở khổ này, nằm ngay dưới dải lọc
-    await expect(page.getByRole('group', { name: 'Nhãn' })).toHaveCount(1);
+    await expect(page.getByRole('group', { name: 'Tags' })).toHaveCount(1);
     await expect(page.locator('.tag-rail')).toBeVisible();
     await expect(page.locator('.tag-rail [data-action="notes-tag"]')).toHaveCount(8);
     const fb = (await page.locator('.filters').boundingBox())!; const rb = (await page.locator('.tag-rail').boundingBox())!;
@@ -284,12 +284,12 @@ for (const vp of [{ width: 390, height: 844 }, { width: 900, height: 800 }]) {
     const noOverflow = () => page.evaluate(() => { const se = document.scrollingElement as HTMLElement; return se.scrollWidth <= se.clientWidth; });
     expect(await noOverflow()).toBe(true);
 
-    await railBtn(page, 'ý tưởng').click();
-    await expect(railBtn(page, 'ý tưởng')).toHaveAttribute('aria-pressed', 'true');
-    await expect(railBtn(page, 'ý tưởng')).toHaveClass(/is-active/);
+    await railBtn(page, 'ideas').click();
+    await expect(railBtn(page, 'ideas')).toHaveAttribute('aria-pressed', 'true');
+    await expect(railBtn(page, 'ideas')).toHaveClass(/is-active/);
     await expect(page.locator('.tag-rail [aria-pressed="true"]')).toHaveCount(1);
     await expect(rows(page)).toHaveCount(2);
-    await expect(rows(page).filter({ hasText: 'Brainstorm tính năng hỏi đáp' })).toHaveCount(1);
+    await expect(rows(page).filter({ hasText: 'Q&A feature brainstorm' })).toHaveCount(1);
     expect(await noOverflow()).toBe(true);
 
     // Nhãn ở cuối dải cũng bấm được (dải tự cuộn bên trong)
@@ -308,16 +308,16 @@ for (const vp of [{ width: 390, height: 844 }, { width: 900, height: 800 }]) {
   });
 }
 
-test('nhóm Nhãn có role=group tên "Nhãn", nằm ngoài nav Thư mục; desktop chỉ hiện bản ở cột trái', async ({ page }) => {
+test('nhóm Nhãn có role=group tên "Tags", nằm ngoài nav Thư mục; desktop chỉ hiện bản ở cột trái', async ({ page }) => {
   await openApp(page);
   await openNotes(page);
   const nav = page.getByRole('navigation', { name: 'Thư mục' });
   await expect(nav).toBeVisible();
   await expect(nav.locator('[data-action="notes-tag"]')).toHaveCount(0);
-  await expect(nav.getByRole('group', { name: 'Nhãn' })).toHaveCount(0);
-  const group = page.getByRole('group', { name: 'Nhãn' });
+  await expect(nav.getByRole('group', { name: 'Tags' })).toHaveCount(0);
+  const group = page.getByRole('group', { name: 'Tags' });
   await expect(group).toHaveCount(1);
-  await expect(group).toHaveAttribute('aria-label', 'Nhãn');
+  await expect(group).toHaveAttribute('aria-label', 'Tags');
   await expect(group).toHaveClass(/tag-nav/);
   await expect(page.locator('.tag-rail')).toBeHidden();
   // Nhóm vẫn nằm dưới các thư mục ở cột trái

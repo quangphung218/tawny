@@ -68,6 +68,9 @@ const APP_ONLY = new Set([TAG_RAIL]);
 const TAGS_EDITOR = ['.meta-row > .od-cluster'];
 // Ô chọn tự vẽ (core/select.ts) đứng ngay sau select gốc, ẩn cả hai
 const FOLDERS_EDITOR = [...FOLDERS_SIDEBAR, '#folder-select', '#folder-select + .sel-box', ...TAGS_EDITOR];
+/* i18n: tên sản phẩm hiển thị đổi từ "Cú Nốt" thành "Tawny" (cả bản tiếng Việt), chữ ngắn hơn nên vùng tên cố ý khác.
+   Ẩn (giữ chỗ) ở mọi màn; tests/e2e/i18n.spec.ts kiểm tên Tawny. */
+const BRAND = ['.brand-name'];
 const SHOTS: Shot[] = [
   ...['#/home', '#/notes', '#/note/n-standup-0210', '#/tasks', '#/recordings', '#/templates', '#/ai', '#/settings']
     .map(hash => ({ name: hash.slice(2).replace(/\//g, '-'), hash, onboarded: true, hide: hash === '#/notes' ? FOLDERS_NOTES : hash.startsWith('#/note/') ? FOLDERS_EDITOR : FOLDERS_SIDEBAR, ...(hash === '#/ai' ? { skip: AI_P5_CHANGED } : {}), ...(hash === '#/notes' ? { skipNarrow: NOTES_390_FIXED } : {}) })),
@@ -111,8 +114,22 @@ async function openPage(browser: Browser, kind: 'proto' | 'app', viewport: { wid
   return { ctx, page, url: kind === 'proto' ? PROTO_URL : APP_URL, googleRequests, errors };
 }
 
+/* i18n: app mặc định English, prototype là tiếng Việt. Để so ảnh, trang app mở dữ liệu do chính prototype ghi
+   (giống người dùng cũ: bộ dữ liệu mẫu tiếng Việt) với settings.uiLang = 'vi'. Hai bên cùng origin nên prototype
+   ghi vào localStorage của context app, rồi app nạp và nâng cấp dữ liệu đó. */
+async function seedVietnamese(page: Page) {
+  await page.goto(PROTO_URL + '#/home');
+  await page.waitForFunction(k => !!localStorage.getItem(k), STORE_KEY, { timeout: 5000 });
+  await page.evaluate(k => {
+    const s = JSON.parse(localStorage.getItem(k) as string);
+    s.settings.uiLang = 'vi';
+    localStorage.setItem(k, JSON.stringify(s));
+  }, STORE_KEY);
+}
+
 /** Dữ liệu sạch (context mới), rồi đặt settings.onboarded như nhau ở cả hai bên. */
 async function prepare(page: Page, url: string, shot: Shot) {
+  if (url === APP_URL) await seedVietnamese(page);
   if (shot.onboarded) {
     await page.goto(url + '#/home');
     await page.waitForFunction(k => !!localStorage.getItem(k), STORE_KEY, { timeout: 5000 });
@@ -133,10 +150,8 @@ async function prepare(page: Page, url: string, shot: Shot) {
     await page.keyboard.press('ControlOrMeta+KeyK');
     await page.locator('#palette-root .palette').waitFor();
   }
-  if (shot.skip) {
-    for (const sel of shot.skip) await page.locator(sel).first().waitFor();
-    await page.addStyleTag({ content: `${shot.skip.join(', ')} { visibility: hidden !important; }` });
-  }
+  if (shot.skip) for (const sel of shot.skip) await page.locator(sel).first().waitFor();
+  await page.addStyleTag({ content: `${[...(shot.skip || []), ...BRAND].join(', ')} { visibility: hidden !important; }` });
   if (shot.hide) {
     // Thanh bên ẩn ở khổ hẹp (menu kéo) nên chỉ chờ phần tử có trong DOM
     for (const sel of shot.hide) if (!APP_ONLY.has(sel)) await page.locator(sel).first().waitFor({ state: 'attached' });

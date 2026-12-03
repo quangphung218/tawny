@@ -24,7 +24,7 @@ test('Việc cần làm: tick ở bộ lọc Đang mở thì việc rời danh s
   const row = page.locator('.task-row').first();
   const text = (await row.locator('.check-text-main').textContent())!;
   await row.locator('label.check').click();
-  await expect(toastWith(page, 'Đã đánh dấu xong.')).toBeVisible();
+  await expect(toastWith(page, 'Marked as done.')).toBeVisible();
   await expect(page.locator('.task-row', { hasText: text })).toHaveCount(0);
   await expect(navCount(page, '#/tasks')).toHaveText(String(open - 1));
   await expectLayoutSane(page);
@@ -63,7 +63,7 @@ test('Tìm kiếm: không khớp thì trạng thái rỗng có Xoá bộ lọc; 
   await openApp(page);
   await page.goto('/#/notes');
   await page.locator('#notes-search').fill('zzz-khong-co-dau');
-  await expect(page.locator('#view .empty h3')).toHaveText('Không tìm thấy ghi chú nào');
+  await expect(page.locator('#view .empty h3')).toHaveText('No notes found');
   await expect(page.locator('#notes-search')).toBeFocused();
   await page.locator('[data-action="notes-clear"]').click();
   await expect(page.locator('#notes-search')).toHaveValue('');
@@ -79,7 +79,7 @@ test('Tìm kiếm: không khớp thì trạng thái rỗng có Xoá bộ lọc; 
   await expectLayoutSane(page, errs);
 });
 
-// ST-01 (docs/e2e-gap-audit.md, đã sửa): rời ô tên trống sang nút "Lưu tên" từng hiện dòng lỗi ngay (onFocusOut) và đẩy nút xuống,
+// ST-01 (docs/e2e-gap-audit.md, đã sửa): rời ô tên trống sang nút "Save name" từng hiện dòng lỗi ngay (onFocusOut) và đẩy nút xuống,
 // nên lần bấm đầu nhả chuột ngoài nút: form không gửi, focus không về ô tên.
 test('Cài đặt › Tên hiển thị trống: bấm Lưu tên một lần thì báo lỗi và focus về ô tên', async ({ page }) => {
   await openApp(page);
@@ -183,7 +183,7 @@ test('Trạng thái rỗng: Ghi âm chưa có file, Việc cần làm lọc Đã
   const errs = watchConsole(page);
   await openApp(page);
   await page.goto('/#/recordings');
-  await expect(page.locator('#view .empty h3')).toHaveText('Chưa có file ghi âm nào');
+  await expect(page.locator('#view .empty h3')).toHaveText('No recordings yet');
   await expectLayoutSane(page);
   await page.goto('/#/tasks');
   // Đánh dấu mở lại mọi việc đã xong để lọc Đã xong trống
@@ -195,7 +195,7 @@ test('Trạng thái rỗng: Ghi âm chưa có file, Việc cần làm lọc Đã
     await page.waitForTimeout(600);
   }
   await page.locator('[data-action="tasks-status"][data-value="done"]').click();
-  await expect(page.locator('#view .empty h3')).toHaveText('Chưa có việc nào xong');
+  await expect(page.locator('#view .empty h3')).toHaveText('No completed tasks yet');
   await page.locator('#view .empty [data-action="tasks-status"][data-value="all"]').click();
   await expect(page.locator('.task-row').first()).toBeVisible();
   await expectLayoutSane(page, errs);
@@ -216,7 +216,7 @@ test('Mất kết nối mạng: các màn vẫn mở, tạo và sửa ghi chú �
   await expect(page).toHaveURL(/#\/note\/n-/);
   await page.locator('#notes-area').fill('- Chốt phương án hai\n- Minh gửi kế hoạch');
   await page.locator('.toolbar [data-action="enhance"]').click();
-  await expect(modal(page).locator('#modal-title')).toHaveText('Chưa tóm tắt được', { timeout: 10_000 });
+  await expect(modal(page).locator('#modal-title')).toHaveText('Couldn\'t summarize', { timeout: 10_000 });
   await expect(modal(page)).toContainText('Không gọi được http://localhost:11434.');
   await page.keyboard.press('Escape');
   await expectLayoutSane(page, errs);

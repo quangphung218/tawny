@@ -35,12 +35,12 @@ test('ghi âm bằng micro ra file webm, lưu vào trình duyệt và nghe lại
   // Bước kiểm tra trước khi ghi. Ô đồng ý nằm dưới phần cuộn của hộp; check({ force }) trên input ẩn 1px bỏ qua bước chờ
   // hộp đứng yên, nên khi hiệu ứng mở (phóng to, trượt lên) còn chạy thì ô bị đẩy ra ngoài vùng nhìn sau khi đã cuộn tới.
   await passPrecheck(page);
-  // Đếm ngược 3 giây rồi bắt đầu ghi
+  // 3-second countdown rồi bắt đầu ghi
   await expect(page.locator('[data-action="rec-stop"]').first()).toBeVisible({ timeout: 10_000 });
   await page.waitForTimeout(3000);
   await page.locator('[data-action="rec-stop"]').first().click();
 
-  await expect(page.locator('.modal #modal-title')).toHaveText('Xem lại bản ghi', { timeout: 10_000 });
+  await expect(page.locator('.modal #modal-title')).toHaveText('Review recording', { timeout: 10_000 });
   await page.locator('[data-action="review-save"][data-then="none"]').click();
 
   const audio = page.locator('#note-audio');

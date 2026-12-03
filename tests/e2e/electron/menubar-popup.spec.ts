@@ -175,12 +175,12 @@ test('Zoom nhả rồi bật lại micro trong 1 giây: vẫn ghi', async () => 
   await expect(page.locator('.detect-card').filter({ hasText: 'kết thúc' })).toHaveCount(0);
 });
 
-test('tắt Popup nổi khi vào họp: cửa sổ ẩn, Zoom bật micro thì không có popup', async () => {
+test('tắt Floating popup when a meeting starts: cửa sổ ẩn, Zoom bật micro thì không có popup', async () => {
   test.setTimeout(90_000);
   const { page } = await open();
   await page.evaluate(() => { location.hash = '#/settings'; });
   const toggle = page.locator('label.switch', { has: page.locator('input[data-key="detect.popup"]') });
-  await expect(toggle).toContainText('Popup nổi khi vào họp');
+  await expect(toggle).toContainText('Floating popup when a meeting starts');
   await toggle.click();
   await expect.poll(async () => (await settingsOf(page)).detect.popup).toBe(false);
 

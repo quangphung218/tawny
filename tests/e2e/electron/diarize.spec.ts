@@ -95,16 +95,16 @@ async function toggleDiarize(page: Page, on: boolean) {
 async function recordAndSave(page: Page, keep: 'keep' | 'drop' = 'keep') {
   await page.locator('[data-action="new-rec"]').first().click();
   await expect(page).toHaveURL(/#\/note\/n-/);
-  await expect(page.locator('.modal #modal-title')).toHaveText('Kiểm tra trước khi ghi');
+  await expect(page.locator('.modal #modal-title')).toHaveText('Check before recording');
   await page.locator('label.src-card', { has: page.locator('input[name="pc-source"][value="mic-tab"]') }).click();
   await page.locator('#pc-consent-field label.check').click();
   await page.locator('[data-action="pc-start"]').click();
   await waitRecording(page);
-  await expect(page.locator('#toast-root')).toContainText('Đã bắt đầu ghi micro và âm thanh của máy.');
+  await expect(page.locator('#toast-root')).toContainText('Recording started: mic and system audio.');
   const id = await currentNoteId(page);
   await recordFor(page, 6);
   await page.locator('[data-action="rec-stop"]').first().click();
-  await expect(page.locator('.modal #modal-title')).toHaveText('Xem lại bản ghi', { timeout: 15_000 });
+  await expect(page.locator('.modal #modal-title')).toHaveText('Review recording', { timeout: 15_000 });
   if (keep === 'drop') await page.locator('label.src-card', { has: page.locator('input[name="rv-keep"][value="drop"]') }).click();
   await page.locator('.modal [data-action="review-save"][data-then="none"]').click();
   return id;
@@ -113,15 +113,15 @@ async function recordAndSave(page: Page, keep: 'keep' | 'drop' = 'keep') {
 const procBar = (page: Page) => page.locator('.recbar.is-proc');
 const whoLines = (page: Page) => page.locator('.t-line .t-who strong');
 const whoOf = async (page: Page, id: string) => ((await noteOf(page, id)).transcript || []).map((l: any[]) => l[0]);
-/** Chờ whisper giả tạo xong 2 đoạn lời thoại */
+/** Chờ whisper giả tạo xong 2 transcript segments */
 const transcribed = (page: Page, id: string) => expect.poll(async () => (await noteOf(page, id)).transcript?.length || 0, { timeout: 20_000 }).toBe(2);
 
-test('bật Tách người nói: thanh xử lý có bước Đang tách người nói, lời thoại chia 2 người bên kia', async () => {
+test('bật Tách người nói: thanh xử lý có bước Separating speakers, lời thoại chia 2 người bên kia', async () => {
   test.setTimeout(120_000);
   const r = await open('ok', true);
   const { page } = r;
   const id = await recordAndSave(page);
-  await expect(procBar(page)).toContainText('Đang tách người nói', { timeout: 20_000 });
+  await expect(procBar(page)).toContainText('Separating speakers', { timeout: 20_000 });
   await expect(procBar(page).locator('[data-action="proc-cancel"]')).toBeVisible();
   await expect(page.locator('#toast-root')).toContainText('Đã tách 2 người bên kia.', { timeout: 10_000 });
   await expect(procBar(page)).toHaveCount(0);
@@ -141,13 +141,13 @@ test('bấm Huỷ ở bước tách: giữ nhãn Tôi / Người bên kia theo k
   const r = await open('hang', true, 'other-after-2s');
   const { page } = r;
   const id = await recordAndSave(page);
-  await expect(procBar(page)).toContainText('Đang tách người nói', { timeout: 20_000 });
+  await expect(procBar(page)).toContainText('Separating speakers', { timeout: 20_000 });
   await procBar(page).locator('[data-action="proc-cancel"]').click();
-  await expect(page.locator('#toast-root')).toContainText('Đã huỷ tách người nói.');
+  await expect(page.locator('#toast-root')).toContainText('Speaker separation cancelled.');
   await expect(procBar(page)).toHaveCount(0);
   expect((await stubStats(r)).aborts).toBe(1);
   expect(await whoOf(page, id)).toEqual(['me', 'spk2']);
-  await expect(whoLines(page)).toHaveText(['Tôi', 'Người bên kia']);
+  await expect(whoLines(page)).toHaveText(['Me', 'Other side']);
 });
 
 test('worker lỗi: toast lý do, giữ nhãn Tôi / Người bên kia theo kênh', async () => {
@@ -155,11 +155,11 @@ test('worker lỗi: toast lý do, giữ nhãn Tôi / Người bên kia theo kên
   const r = await open('error', true, 'other-after-2s');
   const { page } = r;
   const id = await recordAndSave(page);
-  await expect(page.locator('#toast-root')).toContainText('Không tách được người nói. Lời thoại vẫn chia Tôi và Người bên kia.', { timeout: 20_000 });
+  await expect(page.locator('#toast-root')).toContainText('Couldn’t separate speakers. The transcript is still split into Me and Other side.', { timeout: 20_000 });
   await expect(procBar(page)).toHaveCount(0);
   expect((await stubStats(r)).calls).toBe(1);
   expect(await whoOf(page, id)).toEqual(['me', 'spk2']);
-  await expect(whoLines(page)).toHaveText(['Tôi', 'Người bên kia']);
+  await expect(whoLines(page)).toHaveText(['Me', 'Other side']);
 });
 
 test('tắt Tách người nói: không có bước tách, không gọi worker', async () => {
@@ -170,10 +170,10 @@ test('tắt Tách người nói: không có bước tách, không gọi worker',
   await toggleDiarize(page, false);
   let sawStep = false;
   const id = await recordAndSave(page);
-  const watch = setInterval(() => { procBar(page).textContent().then(t => { if (t?.includes('Đang tách người nói')) sawStep = true; }, () => {}); }, 100);
+  const watch = setInterval(() => { procBar(page).textContent().then(t => { if (t?.includes('Separating speakers')) sawStep = true; }, () => {}); }, 100);
   try {
     await transcribed(page, id);
-    await expect(page.locator('#toast-root')).toContainText('Đã tạo 2 đoạn lời thoại bằng whisper.cpp', { timeout: 10_000 });
+    await expect(page.locator('#toast-root')).toContainText('Đã tạo 2 transcript segments bằng whisper.cpp', { timeout: 10_000 });
     // Chờ quá thời gian bản giả trả kết quả
     await page.waitForTimeout(3000);
   } finally { clearInterval(watch); }
@@ -183,12 +183,12 @@ test('tắt Tách người nói: không có bước tách, không gọi worker',
   await expect(page.locator('#toast-root')).not.toContainText('người bên kia.');
 });
 
-test('Chỉ giữ lời thoại khi đang bật tách: lời thoại vẫn được tách, file ghi âm bị xoá', async () => {
+test('Keep transcript only khi đang bật tách: lời thoại vẫn được tách, file ghi âm bị xoá', async () => {
   test.setTimeout(120_000);
   const r = await open('ok', true);
   const { page } = r;
   const id = await recordAndSave(page, 'drop');
-  await expect(procBar(page)).toContainText('Đang tách người nói', { timeout: 20_000 });
+  await expect(procBar(page)).toContainText('Separating speakers', { timeout: 20_000 });
   // File chưa bị xoá khi đang tách
   const audioId = (await noteOf(page, id)).audio?.id;
   expect(audioId).toBeTruthy();

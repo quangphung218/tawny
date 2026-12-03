@@ -12,7 +12,7 @@ export const LMSTUDIO = 'http://localhost:1234';
 export const LMSTUDIO_MODELS = ['qwen2.5-7b-instruct'];
 /** Ghi chú mẫu có lời thoại ngắn, chưa tóm tắt */
 export const SHORT_ID = 'n-1on1-minh';
-export const SHORT_TITLE = '1:1 với Minh';
+export const SHORT_TITLE = '1:1 with Ben';
 /** Ghi chú mẫu đã có bản tóm tắt (1 phiên bản) */
 export const DONE_ID = 'n-standup-0210';
 
@@ -36,7 +36,7 @@ export type FakeServer = {
 };
 
 /* ---------- Nội dung model trả về ---------- */
-/** JSON tóm tắt theo SUM_SCHEMA. Mỗi model có một việc riêng để màn So sánh có mục "Chỉ có ở bản này". */
+/** JSON tóm tắt theo SUM_SCHEMA. Mỗi model có một việc riêng để màn So sánh có mục "Only in this version". */
 export function summaryOf(model: string, folder = '') {
   return {
     tong_quan: `Bản tóm tắt của ${model}: nhóm chốt phương án hai.`,
@@ -122,7 +122,7 @@ export async function seedNotes(page: Page, notes: any[]) {
   await expect(page.locator('#view h1').first()).toBeVisible();
 }
 
-/* ---------- Hộp So sánh hai bản tóm tắt với tên model dài ---------- */
+/* ---------- Hộp Compare two summaries với tên model dài ---------- */
 /** Tên model dài làm nhãn "Bản 2 · Google · gemini-3.6-flash (đang dùng)" rộng hơn một cột của hộp ở cửa sổ 1280px. */
 export const LONG_MODEL = 'gemini-3.6-flash';
 /** Ghi chú DONE_ID có hai bản: Bản 1 là bản mẫu có sẵn, Bản 2 do Google · LONG_MODEL tạo trong 5 giây và đang là bản dùng.
@@ -148,7 +148,7 @@ export async function openCompareModal(page: Page) {
   await openNote(page, DONE_ID);
   await enhancedTab(page).click();
   await page.locator('[data-action="ver-compare"]').click();
-  await expect(modal(page).locator('#modal-title')).toHaveText('So sánh hai bản tóm tắt');
+  await expect(modal(page).locator('#modal-title')).toHaveText('Compare two summaries');
   await expect(modal(page).locator('.cmp-col .sel-box')).toHaveCount(2);
   // Hiệu ứng mở hộp (pop-in, scrim mờ dần) xong rồi mới đo hay chụp
   await page.evaluate(() => Promise.all(document.querySelector('#modal-root')!.getAnimations({ subtree: true }).map(a => a.finished.catch(() => {}))));

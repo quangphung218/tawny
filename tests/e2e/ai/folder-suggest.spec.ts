@@ -19,9 +19,9 @@ async function summarize(page: Page, folder: string) {
 }
 
 test('gợi ý thư mục đã có: dải hiện, Nhận chuyển vào, Hoàn tác trả lại, rồi Bỏ thì dải mất', async ({ page }) => {
-  await summarize(page, 'Khách hàng');
-  await expect(strip(page)).toContainText('AI gợi ý:');
-  await expect(strip(page)).toContainText('Khách hàng');
+  await summarize(page, 'Customers');
+  await expect(strip(page)).toContainText('AI suggests:');
+  await expect(strip(page)).toContainText('Customers');
   await expect(strip(page)).toHaveAttribute('title', 'Gợi ý bởi Ollama · qwen2.5:7b');
   await expect(page.locator('#sr-live')).toHaveText(/AI gợi ý thư mục Khách hàng/);
   await expect(strip(page).locator('[data-action="folder-suggest-dismiss"]')).toHaveAttribute('aria-label', 'Bỏ gợi ý thư mục Khách hàng');
@@ -63,7 +63,7 @@ test('gợi ý thư mục mới: Nhận tạo thư mục, Hoàn tác xoá thư m
 });
 
 test('tự chọn thư mục ở ô Thư mục cũng bỏ gợi ý', async ({ page }) => {
-  await summarize(page, 'Khách hàng');
+  await summarize(page, 'Customers');
   await expect(strip(page)).toBeVisible();
   await page.locator('#folder-select').selectOption('san-pham');
   await expect(strip(page)).toHaveCount(0);

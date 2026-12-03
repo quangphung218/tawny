@@ -117,14 +117,14 @@ test('U1: xoá dữ liệu mẫu, ghi âm xong về Trang chủ thì Hôm nay b�
   test.setTimeout(120_000);
   const { page } = run!;
   await page.locator('[data-action="sample-clear"]').click();
-  await page.locator('#modal-root .modal-foot').getByRole('button', { name: 'Xoá dữ liệu mẫu' }).click();
+  await page.locator('#modal-root .modal-foot').getByRole('button', { name: 'Delete sample data' }).click();
   await expect(page.locator('[data-action="sample-clear"]')).toHaveCount(0);
 
   noteId = await recordFromHome(page);
   await recordFor(page, 3);
   await page.locator('[data-action="rec-stop"]').first().click();
   // Sau khi dừng: whisper giả tạo lời thoại, rồi tự tóm tắt bằng Ollama (không có) nên hiện hộp lỗi
-  await expect(page.locator('#modal-root #modal-title')).toHaveText('Chưa tóm tắt được', { timeout: 30_000 });
+  await expect(page.locator('#modal-root #modal-title')).toHaveText('Couldn\'t summarize', { timeout: 30_000 });
   await expect(page.locator('#recbar-root .recbar.is-proc')).toHaveCount(0);
   await page.locator('#modal-root [data-action="close-modal"]').first().click();
   await expect(page.locator('#modal-root .modal')).toHaveCount(0);
@@ -132,8 +132,8 @@ test('U1: xoá dữ liệu mẫu, ghi âm xong về Trang chủ thì Hôm nay b�
   await page.locator('#sidebar .nav-item[href="#/home"]').click();
   const timeline = page.locator('#view .timeline .empty');
   const recent = page.locator('#view .home-grid .empty.empty-sm');
-  await expect(timeline).toContainText('Hôm nay lịch trống');
-  await expect(recent).toContainText('Chưa có ghi chú nào');
+  await expect(timeline).toContainText('Nothing on your calendar today');
+  await expect(recent).toContainText('No notes yet');
   await page.evaluate(() => document.querySelector('#view .home-grid')?.scrollIntoView({ block: 'start' }));
   await shoot(page, [timeline, recent], 'u1-home-thieu-ghi-chu-hom-nay.png');
 });
@@ -145,7 +145,7 @@ test('F1: onboarding tên Quang nhưng lời thoại whisper ghi người nói l
   if (!(await list.isVisible())) await page.locator('[data-action="editor-pane"][data-value="side"]').click();
   const who = page.locator('#transcript-list .t-who strong');
   await expect(who.first()).toBeVisible();
-  await expect(who).toHaveText(['Tuấn Anh', 'Tuấn Anh']);
+  await expect(who).toHaveText(['Alex Morgan', 'Alex Morgan']);
   await expect(page.locator('#transcript-list')).toContainText('Xin chào mọi người, mình bắt đầu nhé.');
   await shoot(page, [who.nth(0), who.nth(1)], 'f1-ten-tuan-anh.png');
 });
@@ -153,7 +153,7 @@ test('F1: onboarding tên Quang nhưng lời thoại whisper ghi người nói l
 test('U2: không có Ollama, bấm Tóm tắt thì hộp lỗi bảo chạy OLLAMA_ORIGINS dù là bản desktop', async () => {
   const { page } = run!;
   await page.locator('[data-action="enhance"]').first().click();
-  await expect(page.locator('#modal-root #modal-title')).toHaveText('Chưa tóm tắt được', { timeout: 30_000 });
+  await expect(page.locator('#modal-root #modal-title')).toHaveText('Couldn\'t summarize', { timeout: 30_000 });
   const code = page.locator('#modal-root code', { hasText: 'OLLAMA_ORIGINS' });
   await expect(page.locator('#modal-root')).toContainText('để trình duyệt gọi được');
   await shoot(page, [code], 'u2-loi-ollama-sai-huong-dan.png');

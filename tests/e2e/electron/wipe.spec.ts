@@ -50,9 +50,9 @@ test('Xoá toàn bộ: sau khi thoát, không file nào dưới userData còn ti
     const a = await relaunch(userData);
     await a.page.evaluate(() => { location.hash = '#/settings'; });
     await a.page.locator('#s-data [data-action="wipe-all"]').click();
-    await expect(a.page.locator('#modal-title')).toHaveText('Xoá toàn bộ dữ liệu?');
+    await expect(a.page.locator('#modal-title')).toHaveText('Delete all data?');
     await a.page.locator('#modal-root [data-action="confirm-ok"]').click();
-    await expect(a.page.locator('#toast-root')).toContainText('Đã xoá toàn bộ dữ liệu.');
+    await expect(a.page.locator('#toast-root')).toContainText('All data deleted.');
     expect(await a.page.evaluate(() => (window as any).cuNot.secrets.has('openai').has)).toBe(false);
     await a.app.close();
     expect(scan(userData, [TITLE, WORD])).toEqual([]);
@@ -107,7 +107,7 @@ test('sau Xoá toàn bộ, cùng phiên (không mở lại app): nhập file ghi
     await page.evaluate(() => { location.hash = '#/settings'; });
     await page.locator('#s-data [data-action="wipe-all"]').click();
     await page.locator('#modal-root [data-action="confirm-ok"]').click();
-    await expect(page.locator('#toast-root')).toContainText('Đã xoá toàn bộ dữ liệu.');
+    await expect(page.locator('#toast-root')).toContainText('All data deleted.');
     // Nhập file như ô chọn file của app (pickAudioFile tạo input data-action="audio-import")
     await page.evaluate(() => { const i = Object.assign(document.createElement('input'), { type: 'file', id: 'audio-import', hidden: true }); i.dataset.action = 'audio-import'; document.body.appendChild(i); });
     await page.locator('#audio-import').setInputFiles({ name: 'hop-sau-khi-xoa.wav', mimeType: 'audio/wav', buffer: wav() });

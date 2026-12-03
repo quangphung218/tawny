@@ -20,7 +20,7 @@ test('renderer dưới 300 MB sau khi mở Ghi chú và cuộc họp 2 giờ', a
       const say = (i: number) => `Đoạn ${i}: mình thống nhất phần việc tuần này và ghi lại các điểm cần theo dõi.`;
       const note = (id: string, title: string, date: string, lines: number, raw: string) => ({ id, title, date, start: '09:00', end: '10:00', calendar: false, attendees: ['me', 'minh', 'thu'], folder: '', tags: [], template: 'general', duration: Math.round(lines * 4 / 60), raw,
         transcript: Array.from({ length: lines }, (_, i) => [who[i % 3], say(i + 1), i * 4]), enhanced: null });
-      const bulk = Array.from({ length: 1000 }, (_, i) => note('n-perf-' + i, 'Họp định kỳ số ' + i, new Date(Date.UTC(2026, 8, 30) - i * 86400000 / 3).toISOString().slice(0, 10), 40, 'Ghi chú tay'));
+      const bulk = Array.from({ length: 1000 }, (_, i) => note('n-perf-' + i, 'Họp định kỳ số ' + i, new Date(Date.UTC(2026, 8, 30) - i * 86400000 / 3).toISOString().slice(0, 10), 40, 'Your notes'));
       s.notes = [note(LONG, 'Họp dài 2 giờ', '2026-10-02', 1800, Array.from({ length: 400 }, (_, i) => '- ý ' + (i + 1)).join('\n')), ...s.notes, ...bulk];
       localStorage.setItem(k, JSON.stringify(s));
     }, { k: STORE_KEY, LONG });

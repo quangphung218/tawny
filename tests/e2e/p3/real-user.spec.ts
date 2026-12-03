@@ -2,7 +2,7 @@ import { expect, test, type Page } from '@playwright/test';
 import { SHORT_ID, SHORT_TITLE, enhancedTab, freshStart, openNote } from '../ai/helpers';
 import { BASE_SETTINGS, CAL_ON, FAKE_MEDIA_ARGS, LLM_READY, mockOllama, noteOf, openApp, recordFromHome, seedCalendarMeeting, settingsOf } from '../recording/helpers';
 
-// P3: người dùng thật ngày đầu. Giờ đóng băng 2026-10-02 13:45; ghi chú mẫu "Phỏng vấn Frontend – Lan Anh" trong lịch lúc 14:00.
+// P3: người dùng thật ngày đầu. Giờ đóng băng 2026-10-02 13:45; ghi chú mẫu "Frontend interview – Lena Novak" trong lịch lúc 14:00.
 test.use({ permissions: ['microphone'], launchOptions: { args: FAKE_MEDIA_ARGS } });
 
 const detectCard = (page: Page) => page.locator('#detect-root .detect-card');
@@ -25,7 +25,7 @@ async function switchOn(page: Page, key: string) {
   await expect(input).toBeChecked();
 }
 
-test('OB-02 onboarding nhập "Quang Phùng": lời thoại của "me" trong ghi chú mẫu hiện tên đó, không còn "Tuấn Anh"', async ({ page }) => {
+test('OB-02 onboarding nhập "Quang Phùng": lời thoại của "me" trong ghi chú mẫu hiện tên đó, không còn "Alex Morgan"', async ({ page }) => {
   await freshStart(page);
   await page.locator('#ob-name').fill('Quang Phùng');
   await page.locator('[data-form="ob-name"] button[type="submit"]').click();
@@ -36,9 +36,9 @@ test('OB-02 onboarding nhập "Quang Phùng": lời thoại của "me" trong ghi
 
   await openNote(page, SHORT_ID);
   const who = page.locator('#transcript-list .t-who strong');
-  await expect(who).toHaveText(['Quang Phùng', 'Văn Minh', 'Quang Phùng', 'Văn Minh', 'Quang Phùng', 'Văn Minh']);
+  await expect(who).toHaveText(['Quang Phùng', 'Ben Carter', 'Quang Phùng', 'Ben Carter', 'Quang Phùng', 'Ben Carter']);
   await expect(page.locator('#transcript-list .t-line .avatar').first()).toHaveAttribute('aria-label', 'Quang Phùng');
-  await expect(page.locator('#view')).not.toContainText('Tuấn Anh');
+  await expect(page.locator('#view')).not.toContainText('Alex Morgan');
 });
 
 test('OB-07 sau onboarding: Cài đặt › Lịch hai công tắc đều tắt; 13:50 không có thẻ Sắp họp cho ghi chú mẫu', async ({ page }) => {
@@ -69,7 +69,7 @@ test('PH-02 lịch tắt: cuộc họp của mình lúc 14:00 không bật thẻ
   await expect(detectCard(page)).toBeVisible();
 });
 
-test('PH-03 lịch bật nhưng tắt "Cuộc họp trong lịch": không có thẻ ở màn nào; bật lại thì thẻ hiện', async ({ page }) => {
+test('PH-03 lịch bật nhưng tắt "Meetings in your calendar": không có thẻ ở màn nào; bật lại thì thẻ hiện', async ({ page }) => {
   await openApp(page, { settings: { ...BASE_SETTINGS, ...CAL_ON, detect: { calendar: false } } });
   await seedCalendarMeeting(page);
   const s = await settingsOf(page);
@@ -101,14 +101,14 @@ test('Trang chủ: Ghi âm ngay, Dừng, về Trang chủ thì mục Hôm nay c�
   await expect(card).toBeVisible();
   await expect(card.locator('h3')).toHaveText(title);
   // Dừng ghi đã tự tóm tắt (bước trên chờ tab Đã tóm tắt), nên thẻ có nút Xem ghi chú và nhãn khớp
-  await expect(card.locator(`a.btn[href="#/note/${id}"]`)).toContainText('Xem ghi chú');
-  await expect(card.locator('.badge')).toContainText('Đã tóm tắt');
-  await expect(card).not.toContainText('Tóm tắt cuộc họp');
+  await expect(card.locator(`a.btn[href="#/note/${id}"]`)).toContainText('View note');
+  await expect(card.locator('.badge')).toContainText('Summarized');
+  await expect(card).not.toContainText('Summarize meeting');
   // Không lẫn sang Gần đây
   await expect(page.locator(`.home-grid .section-gap ~ .list a[href="#/note/${id}"]`)).toHaveCount(0);
 });
 
-test('Tìm kiếm theo lời thoại: "hai tiếng mỗi ngày" ở ô tìm ghi chú và ở ⌘K đều ra "1:1 với Minh"', async ({ page }) => {
+test('Tìm kiếm theo lời thoại: "hai tiếng mỗi ngày" ở ô tìm ghi chú và ở ⌘K đều ra "1:1 with Ben"', async ({ page }) => {
   await openApp(page, { settings: BASE_SETTINGS });
   await page.locator(`#sidebar .nav-item[href="#/notes"]`).click();
   await page.locator('#notes-search').fill('hai tiếng mỗi ngày');

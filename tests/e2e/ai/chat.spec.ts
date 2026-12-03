@@ -6,14 +6,14 @@ import { CHAT_ANSWER, DONE_ID, LLM_READY, SHORT_ID, SHORT_TITLE, chatCalls, fake
 
 const log = '#chat-log';
 
-test('HD-01 mở Hỏi đáp (nút hoặc phím C): khung "Hỏi về cuộc họp", focus ô hỏi, lời chào nhắc tên và ghi chưa tóm tắt', async ({ page }) => {
+test('HD-01 mở Hỏi đáp (nút hoặc phím C): khung "Ask about meeting", focus ô hỏi, lời chào nhắc tên và ghi chưa tóm tắt', async ({ page }) => {
   await openApp(page);
   await openNote(page, SHORT_ID);
   const toggle = page.locator('.toolbar [data-action="toggle-chat"]');
   await toggle.click();
 
   const side = page.locator('#side-pane');
-  await expect(side.locator('.pane-head h3')).toHaveText('Hỏi về cuộc họp');
+  await expect(side.locator('.pane-head h3')).toHaveText('Ask about meeting');
   await expect(page.locator('#chat-input')).toBeFocused();
   await expect(toggle).toHaveAttribute('aria-pressed', 'true');
   const hello = page.locator(`${log} .bubble-ai`);
@@ -23,10 +23,10 @@ test('HD-01 mở Hỏi đáp (nút hoặc phím C): khung "Hỏi về cuộc h�
 
   // Đóng rồi mở lại bằng phím C
   await side.locator('[data-action="toggle-chat"]').click();
-  await expect(side.locator('.pane-head h3')).toHaveText('Lời thoại');
+  await expect(side.locator('.pane-head h3')).toHaveText('Transcript');
   await page.locator('body').click({ position: { x: 1, y: 1 } });
   await page.keyboard.press('c');
-  await expect(side.locator('.pane-head h3')).toHaveText('Hỏi về cuộc họp');
+  await expect(side.locator('.pane-head h3')).toHaveText('Ask about meeting');
   await expect(page.locator('#chat-input')).toBeFocused();
 });
 
@@ -37,9 +37,9 @@ test('HD-02 gợi ý, nhà cung cấp trên mạng (OpenAI): hiện câu hỏi v
   await openNote(page, DONE_ID);
   await page.locator('.toolbar [data-action="toggle-chat"]').click();
   await watchTexts(page, `${log} .bubble-ai`, '__answer');
-  await page.locator('[data-action="chat-suggest"][data-value="Có việc gì cần làm?"]').click();
+  await page.locator('[data-action="chat-suggest"][data-value="Any action items?"]').click();
 
-  await expect(page.locator(`${log} .bubble-me`)).toHaveText('Có việc gì cần làm?');
+  await expect(page.locator(`${log} .bubble-me`)).toHaveText('Any action items?');
   await expect(page.locator('#chat-typing .t-typing')).toBeVisible();
   const answer = page.locator(`${log} .bubble-ai`).last();
   await expect(answer.locator('.bubble-by')).toHaveText('OpenAI · gpt-4.1', { timeout: 10_000 });
@@ -52,7 +52,7 @@ test('HD-02 gợi ý, nhà cung cấp trên mạng (OpenAI): hiện câu hỏi v
   expect(seen[0].length).toBeLessThan(CHAT_ANSWER.length);
   const calls = await aiChatCalls(page);
   expect(calls).toHaveLength(1);
-  expect(calls[0]).toMatchObject({ provider: 'openai', model: 'gpt-4.1', json: false, last: 'Có việc gì cần làm?' });
+  expect(calls[0]).toMatchObject({ provider: 'openai', model: 'gpt-4.1', json: false, last: 'Any action items?' });
   expect(calls[0].roles[0]).toBe('system');
 });
 

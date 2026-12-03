@@ -7,7 +7,7 @@ const card = (page: Page) => page.locator('#onboard-root .onboard-card');
 const finish = (page: Page) => page.locator('[data-action="ob-finish"]');
 
 async function toStep2(page: Page) {
-  await page.locator('#ob-name').fill('Tuấn Anh');
+  await page.locator('#ob-name').fill('Alex Morgan');
   await page.locator('[data-form="ob-name"] button[type="submit"]').click();
   await expect(card(page).locator('.eyebrow')).toHaveText('Bước 2 / 2');
 }
@@ -24,12 +24,12 @@ test('OB-01 lần đầu mở app: "Bước 1 / 2", 2 chấm tiến độ, focus
   await expectStep1(page);
 });
 
-test('OB-01 sau Cài đặt › Dữ liệu › Đặt lại dữ liệu demo, tải lại trang thì hiện onboarding', async ({ page }) => {
+test('OB-01 sau Cài đặt › Dữ liệu › Reset demo data, tải lại trang thì hiện onboarding', async ({ page }) => {
   await openApp(page);
   await page.goto('/#/settings');
   await page.locator('[data-action="reset-data"]').click();
   await modal(page).locator('[data-action="confirm-ok"]').click();
-  await expect(toastWith(page, 'Đã đặt lại dữ liệu demo.')).toBeVisible();
+  await expect(toastWith(page, 'Demo data reset.')).toBeVisible();
   await page.reload();
   await expectStep1(page);
 });
@@ -56,7 +56,7 @@ test('OB-04 chưa tích đồng ý: không vào app, lỗi đỏ, focus về ô 
   expect((await settingsOf(page)).onboarded).toBe(false);
 });
 
-test('OB-05 tích đồng ý rồi bắt đầu: nút hết mờ, vào Trang chủ, lời chào, Quyền riêng tư ghi ngày đồng ý', async ({ page }) => {
+test('OB-05 tích đồng ý rồi bắt đầu: nút hết mờ, vào Trang chủ, lời chào, Privacy ghi ngày đồng ý', async ({ page }) => {
   await freshStart(page);
   await toStep2(page);
   await page.locator('#ob-agree-field label.check').click();

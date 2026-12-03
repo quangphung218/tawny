@@ -16,7 +16,7 @@ test('PH-01 lịch → hiện thẻ Sắp họp kèm giờ, câu nhắc báo m�
   await expect(card).toHaveAttribute('role', 'region');
   await expect(card.locator('#detect-title')).toHaveText(`Sắp họp: ${CAL_TITLE}`);
   await expect(card).toContainText('Bắt đầu lúc 14:00 · còn 15 phút');
-  await expect(card.locator('.detect-consent')).toHaveText('Nhớ báo mọi người trước khi ghi.');
+  await expect(card.locator('.detect-consent')).toHaveText('Remember to tell everyone before recording.');
   await expect(card.locator('.detect-actions button')).toHaveText(['Bỏ qua', `Mở ghi chú ${CAL_TITLE} để chuẩn bị`, 'Ghi âm']);
   await expect(page.locator('#sr-live')).toHaveText(`Sắp họp: ${CAL_TITLE}, lúc 14:00. Có nút Ghi âm ở góc màn hình.`);
 });
@@ -30,8 +30,8 @@ test('PH-05 thẻ lịch → Ghi âm: thẻ đóng, mở đúng ghi chú và và
   await expect(page.locator('#detect-root')).toBeEmpty();
   await expect(page).toHaveURL(new RegExp(`#/note/${CAL_ID}$`));
   await expect(page.locator('#note-title-input')).toHaveValue(CAL_TITLE);
-  // Lần ghi đầu: luồng 4.1 mở hộp Kiểm tra trước khi ghi
-  await expect(page.locator('.modal #modal-title')).toHaveText('Kiểm tra trước khi ghi');
+  // Lần ghi đầu: luồng 4.1 mở hộp Check before recording
+  await expect(page.locator('.modal #modal-title')).toHaveText('Check before recording');
 });
 
 test('PH-07 thẻ lịch → Bỏ qua: thẻ đóng và không hiện lại cho cuộc họp này khi đi qua các màn', async ({ page }) => {
@@ -68,7 +68,7 @@ test('PH-21 cắm micro mới khi rảnh: tự chuyển sang micro mới, Hoàn 
   expect((await settingsOf(page)).recording.micId).toBe('usb-1');
 
   await toast.locator('[data-toast-undo]').click();
-  await expect(page.locator('#toast-root .toast', { hasText: 'Đã dùng lại' })).toContainText('Đã dùng lại “Mặc định của máy”.');
+  await expect(page.locator('#toast-root .toast', { hasText: 'Đã dùng lại' })).toContainText('Đã dùng lại “System default”.');
   await expect(sel).toHaveValue('default');
   expect((await settingsOf(page)).recording.micId).toBe('default');
 });
