@@ -52,6 +52,13 @@ export function unescapedT(src: string): string[] {
 }
 /** Chỗ tham số của t() không vào HTML (textContent, aria qua setAttribute, prompt, tên file): [file, `key: expr`, lý do] */
 const T_TEXT_ONLY: [string, string, string][] = [
+  ['src/data/folders.ts', 'folder: dup.name', 'folderNameError trả chữ thường; nơi hiện tự esc (errorHtml, toast(esc(err)) ở screens/folders.ts)'],
+  ['src/events/click.ts', "names: stale.map(x => esc(x.folder.name)).join(', ')", 'Mỗi tên thư mục đã bọc esc() trước khi nối'],
+  ['src/screens/ai.ts', 'local: found.length - out', 'out là số model gửi ra ngoài, không phải chữ'],
+  ['src/screens/ai.ts', 'remote: out', 'out là số model gửi ra ngoài, không phải chữ'],
+  ['src/screens/ai.ts', 'provider: p.name', 'keyError gán textContent, không vào HTML'],
+  ['src/screens/folder-suggest.ts', 'name: f ? f.name : n.folderSuggest!.name.trim()', 'folderSuggestAnnounce đi qua announce(), gán textContent'],
+  ['src/screens/folders.ts', 'name: f.name', 'Nhãn menu đi vào aria-label qua setAttribute'],
 ];
 
 describe('#80: toast không chèn giá trị chưa escape', () => {

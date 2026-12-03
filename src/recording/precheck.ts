@@ -1,5 +1,5 @@
 import { isDesktop } from '../config/platform';
-import { recCfg } from '../config/recording';
+import { consentShown, recCfg } from '../config/recording';
 import { $, esc, icon } from '../core/dom';
 import { toast } from '../core/toast';
 import { save } from '../data/save';
@@ -58,7 +58,7 @@ export function precheckModal(n, stream) {
         <li><span>${t('recording.pre.autoStop')}</span><strong>${c.silenceMin ? t('recording.pre.silence', { min: c.silenceMin }) : t('common.off')}${c.maxMin ? ` · ${t('recording.pre.max', { hours: c.maxMin / 60 })}` : ''}</strong></li>
       </ul>
       ${c.consentAsk ? `<div class="pc-consent">
-        <div class="od-stack" style="--od-gap:8px"><strong>${t('recording.pre.consentTitle')}</strong><p class="consent-quote">${esc(c.consentText)}</p>
+        <div class="od-stack" style="--od-gap:8px"><strong>${t('recording.pre.consentTitle')}</strong><p class="consent-quote">${esc(consentShown(c.consentText))}</p>
           <div><button type="button" class="btn btn-sm" data-action="consent-copy">${icon('copy', 'icon icon-sm')}${t('recording.pre.copyLine')}</button></div></div>
         <div class="field" id="pc-consent-field"><label class="check"><input type="checkbox" id="pc-consent"><span class="box">${icon('check')}</span><span class="check-text"><span>${t('recording.pre.consentCheck')}</span></span></label>
           <span class="error">${icon('alert', 'icon icon-sm')}<span>${t('recording.pre.consentError')}</span></span></div>

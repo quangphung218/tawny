@@ -1,11 +1,16 @@
 import type { AiSettings, DetectSettings, RecordingSettings, Settings } from '../data/types';
-import { t } from '../i18n';
+import { allLocales, t } from '../i18n';
 import { WEB_WHISPER_ENDPOINT } from './platform';
 
 /* Giá trị mặc định thuần, không đụng tới state: data/migrate.ts dùng lúc load() khi state chưa tạo xong. */
 
 /* ---------- Ghi âm ---------- */
-export const DEFAULT_CONSENT = 'Mình xin phép ghi âm cuộc họp này để ghi chú cho chính xác. File chỉ lưu trên máy mình. Ai không đồng ý cứ báo nhé.';
+/* Câu thông báo ghi âm: lưu '' nghĩa là dùng câu mặc định theo ngôn ngữ giao diện (config.consent.default).
+   Dữ liệu cũ lưu nguyên câu mặc định tiếng Việt: câu nào đúng bằng câu mặc định của một ngôn ngữ cũng coi là mặc định. */
+export const DEFAULT_CONSENT = '';
+export function isDefaultConsent(v: string | undefined | null) { const s = String(v ?? '').trim(); return !s || allLocales('config.consent.default').includes(s); }
+/** Câu thông báo sẽ hiện, sao chép và đọc ở màn Kiểm tra trước khi ghi */
+export function consentShown(v: string | undefined | null) { return isDefaultConsent(v) ? t('config.consent.default') : String(v).trim(); }
 export function defaultRecCfg(): RecordingSettings { return { micId: 'default', source: 'mic', quality: 'standard', noise: true, echo: true, agc: true, precheck: true, countdown: true, silenceMin: 15, maxMin: 180, consentAsk: true, consentText: DEFAULT_CONSENT, keepDays: 0, diarize: true, diarizeLocal: false, vocab: '' }; }
 
 /* ---------- Model AI ----------
@@ -25,7 +30,8 @@ export const LLM_PROVIDERS = [
   { id: 'openai', name: 'OpenAI', desc: 'GPT', models: [], key: true, flow: 'cloud' },
   { id: 'gemini', name: 'Google', desc: 'Gemini', models: [], key: true, flow: 'cloud' },
 ];
-export const DEFAULT_PROMPT = 'Bạn là trợ lý ghi chú cuộc họp. Dựa trên ghi chú tay và lời thoại, viết bằng tiếng Việt: tổng quan 3 câu, các điểm chính, quyết định, việc cần làm kèm hạn chót, câu hỏi còn mở. Ngắn gọn, không bịa thông tin.';
+/* Prompt tóm tắt: lưu '' nghĩa là dùng prompt mặc định theo ngôn ngữ cuộc họp (ai/prompts.ts effectivePrompt). */
+export const DEFAULT_PROMPT = '';
 export function defaultAI(): AiSettings { return { stt: { provider: 'browser', model: '', key: '', endpoint: '' }, llm: { provider: 'ollama', model: '', key: '', endpoint: 'http://localhost:11434', temperature: 0.3, prompt: DEFAULT_PROMPT }, status: { stt: null, llm: null }, profiles: {}, pstatus: {} }; }
 /** Bổ sung trường của bản cấu hình AI cũ: hồ sơ theo nhà cung cấp, trạng thái kiểm tra */
 export function completeAI(a: AiSettings) {

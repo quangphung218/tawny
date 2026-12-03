@@ -1,5 +1,6 @@
 /* English UI text, area "config". Add every new key to ../vi/config.ts too (TypeScript checks it). */
 export default {
+  'consent.default': "We'd like to record this meeting so our notes are accurate. The file stays on this computer. Let us know if you'd rather we didn't.",
   'stt.browserName': 'Browser',
   'stt.browserDesc': 'Chrome, Edge. Free',
   'stt.deepgramDesc': 'Speaker separation',
