@@ -1,10 +1,10 @@
 import path from 'node:path';
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { LEGACY_USER_DATA, legacyUserData } from '../../electron/window-life';
+import { LEGACY_USER_DATA, legacyUserData, USER_DATA_MARKER } from '../../electron/window-life';
 
 /* Đổi tên Cú Nốt → Tawny: lần đầu mở Tawny trên máy có dữ liệu cũ thì dùng thẳng thư mục cũ (không chép).
-   fs giả: exists chỉ trả true cho các thư mục trong tập cho trước. */
+   fs giả: exists chỉ trả true cho các đường dẫn trong tập cho trước. Thư mục mới "đã có dữ liệu" khi có <current>/Local Storage. */
 const OS = {
   darwin: { appData: '/Users/a/Library/Application Support', p: path.posix },
   linux: { appData: '/home/a/.config', p: path.posix },
@@ -27,9 +27,14 @@ describe.each(Object.entries(OS))('legacyUserData trên %s', (platform, { appDat
   it('có cả hai thư mục cũ: ưu tiên "hootnote"', () => {
     expect(pick([cunot, hoot])).toBe(hoot);
   });
-  it('thư mục mới đã có: giữ thư mục mới, không trộn với thư mục cũ', () => {
-    expect(pick([current, hoot, cunot])).toBeNull();
-    expect(pick([current])).toBeNull();
+  const used = p.join(current, USER_DATA_MARKER);
+  it('thư mục mới đã có dữ liệu (Local Storage): giữ thư mục mới, không trộn với thư mục cũ', () => {
+    expect(pick([current, used, hoot, cunot])).toBeNull();
+    expect(pick([current, used])).toBeNull();
+  });
+  it('thư mục mới chỉ có cache (Electron tạo lúc mở, hay bản fba6099 đã tạo): vẫn dùng thư mục cũ', () => {
+    expect(pick([current, hoot])).toBe(hoot);
+    expect(pick([current, p.join(current, 'GPUCache'), cunot])).toBe(cunot);
   });
   it('cài mới (không có thư mục nào): dùng thư mục mới', () => {
     expect(pick([])).toBeNull();
@@ -37,7 +42,7 @@ describe.each(Object.entries(OS))('legacyUserData trên %s', (platform, { appDat
   it('chỉ đọc exists, không ghi gì', () => {
     const seen: string[] = [];
     legacyUserData({ platform: platform as NodeJS.Platform, appData, current, exists: d => { seen.push(d); return d === hoot; } });
-    expect(seen).toEqual([current, hoot]);
+    expect(seen).toEqual([p.join(current, USER_DATA_MARKER), hoot]);
   });
 });
 
@@ -52,6 +57,15 @@ describe('legacyUserData: hoa thường', () => {
 
 describe('main.ts gọi legacyUserData đúng chỗ', () => {
   const main = readFileSync(path.resolve(import.meta.dirname, '../../electron/main.ts'), 'utf8');
+  it('current tự tính từ appData và tên app, không gọi app.getPath(\'userData\') trước khi chọn (lời gọi đó tạo thư mục)', () => {
+    const before = main.slice(0, main.indexOf('legacyUserData({'));
+    expect(before.replace(/\/\/.*$/gm, '')).not.toContain("getPath('userData')");
+    expect(main).toContain("const current = path.join(appData, app.getName());");
+    expect(main).toMatch(/legacyUserData\(\{ platform: process\.platform, appData, current, exists: existsSync \}\)/);
+  });
+  it('mở bằng --user-data-dir (check-packaged-launch): không tìm dữ liệu cũ', () => {
+    expect(main).toMatch(/else if \(!app\.commandLine\.hasSwitch\('user-data-dir'\)\) \{/);
+  });
   it('trước claimSingleInstance (khoá một instance theo userData), sau CU_NOT_USER_DATA của test', () => {
     const env = main.indexOf("if (USER_DATA) app.setPath('userData', USER_DATA);");
     const legacy = main.indexOf('legacyUserData({');

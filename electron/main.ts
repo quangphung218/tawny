@@ -50,13 +50,21 @@ const CSP = [
 
 // Test e2e dùng thư mục dữ liệu riêng để không đụng dữ liệu thật trên máy. Bản đóng gói bỏ qua (dùng --user-data-dir).
 const USER_DATA = devEnv('CU_NOT_USER_DATA');
+// Spec Electron của dữ liệu cũ (tests/e2e/electron/legacy-user-data.spec.ts) trỏ appData sang thư mục tạm
+const APP_DATA = devEnv('CU_NOT_APP_DATA');
+if (APP_DATA) app.setPath('appData', APP_DATA);
 if (USER_DATA) app.setPath('userData', USER_DATA);
-else {
+// --user-data-dir (scripts/check-packaged-launch.mjs mở bản đóng gói với thư mục tạm): giữ thư mục đó, không tìm dữ liệu cũ
+else if (!app.commandLine.hasSwitch('user-data-dir')) {
   // Đổi tên Cú Nốt → Tawny: lần đầu mở Tawny trên máy đã có dữ liệu Cú Nốt thì dùng thẳng thư mục cũ (không chép).
   // Áp cả khi chạy từ mã nguồn: electron:dev trước đây dùng chung thư mục "hootnote" với bản đóng gói, tạo thư mục Tawny
   // lúc dev thì bản đóng gói sau đó sẽ không còn thấy dữ liệu cũ. Phải chạy trước claimSingleInstance (khoá theo userData).
-  const legacy = legacyUserData({ platform: process.platform, appData: app.getPath('appData'), current: app.getPath('userData'), exists: existsSync });
+  // Không gọi app.getPath('userData') trước dòng này: lời gọi đó tạo thư mục mới (xem UserDataContext.current).
+  const appData = app.getPath('appData');
+  const current = path.join(appData, app.getName());
+  const legacy = legacyUserData({ platform: process.platform, appData, current, exists: existsSync });
   if (legacy) app.setPath('userData', legacy);
+  else if (APP_DATA) app.setPath('userData', current);
 }
 
 // Một instance cho mỗi userData (#81): bản thứ hai chạy trên localStorage trống và mất mọi thứ làm ở đó.

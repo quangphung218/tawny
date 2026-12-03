@@ -12,6 +12,7 @@ import { app } from 'electron';
 export const DEV_ENV = [
   'VITE_DEV_SERVER_URL',
   'CU_NOT_USER_DATA',
+  'CU_NOT_APP_DATA',
   'CU_NOT_HELPER',
   'CU_NOT_WHISPER_BIN',
   'CU_NOT_WHISPER_MODEL',

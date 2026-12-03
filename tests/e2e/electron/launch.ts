@@ -18,7 +18,7 @@ function moveFiles(from: string, to: string) {
 }
 
 /** Biên dịch electron/ ra thư mục tạm rồi đổi tên từng file vào dist-electron/: các file spec chạy song song không đọc phải file đang ghi dở. */
-function compileElectron() {
+export function compileElectron() {
   const out = mkdtempSync(path.join(ROOT, 'dist-electron.tmp-'));
   try {
     execSync(`npx tsc -p electron --outDir "${out}"`, { cwd: ROOT, stdio: 'inherit' });

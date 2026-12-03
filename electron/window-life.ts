@@ -85,19 +85,25 @@ export interface UserDataContext {
   platform: NodeJS.Platform;
   /** app.getPath('appData'): ~/Library/Application Support, %APPDATA%, ~/.config (hay $XDG_CONFIG_HOME) */
   appData: string;
-  /** app.getPath('userData') mặc định của bản mới (<appData>/Tawny) */
+  /** Thư mục userData mặc định của bản mới, tự tính: path.join(appData, app.getName()). Không lấy từ app.getPath('userData'):
+      Electron tạo thư mục đó ngay trong lời gọi, nên thư mục mới lúc nào cũng "đã có" (lỗi review 04/12/2026). */
   current: string;
   exists: (dir: string) => boolean;
 }
-/** Thư mục userData cũ cần dùng thay cho thư mục mới, hoặc null. Chỉ chọn khi thư mục mới chưa có: lần đầu mở Tawny trên máy
-    đã dùng Cú Nốt thì dùng thẳng thư mục cũ (không chép, không di chuyển), localStorage, IndexedDB, file ghi âm và log ở nguyên
-    chỗ. Thư mục mới đã có (cài mới, hay đã chạy Tawny trước đó) thì giữ thư mục mới, không bao giờ trộn hai thư mục. */
+/** Thư mục trang đã dùng thật: Chromium tạo "Local Storage" khi trang ghi localStorage lần đầu (store của app ghi ngay lúc mở).
+    Thư mục chỉ có cache GPU, Crashpad… (Electron tạo trước khi trang chạy) thì chưa có dữ liệu. */
+export const USER_DATA_MARKER = 'Local Storage';
+/** Thư mục userData cũ cần dùng thay cho thư mục mới, hoặc null. Chỉ chọn khi thư mục mới chưa có dữ liệu (không có
+    "Local Storage"): lần đầu mở Tawny trên máy đã dùng Cú Nốt thì dùng thẳng thư mục cũ (không chép, không di chuyển),
+    localStorage, IndexedDB, file ghi âm và log ở nguyên chỗ. Thư mục mới đã có dữ liệu (cài mới đã dùng, hay đã chạy Tawny
+    trước đó) thì giữ thư mục mới, không bao giờ trộn hai thư mục. Thư mục mới chỉ có cache (bản fba6099 hay electron:dev
+    đã tạo) thì vẫn chọn thư mục cũ; thư mục mới để nguyên, không xoá. */
 export function legacyUserData({ platform, appData, current, exists }: UserDataContext): string | null {
   const p = platform === 'win32' ? path.win32 : path.posix;
-  if (exists(current)) return null;
+  if (exists(p.join(current, USER_DATA_MARKER))) return null;
   for (const name of LEGACY_USER_DATA) {
     const dir = p.join(appData, name);
-    // macOS, Windows không phân biệt hoa thường: "Tawny" và "tawny" là một thư mục, đã kiểm ở exists(current)
+    // macOS, Windows không phân biệt hoa thường: "Tawny" và "tawny" là một thư mục, đã kiểm ở trên
     if (dir.toLowerCase() === current.toLowerCase()) continue;
     if (exists(dir)) return dir;
   }
