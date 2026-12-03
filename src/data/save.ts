@@ -1,7 +1,7 @@
 import { state } from '../core/state';
 import { toast } from '../core/toast';
 import { bridge } from '../platform/bridge';
-import { STORE_KEY, storeIssue } from './store';
+import { DRAFT_KEY, STORE_KEY, storeIssue } from './store';
 
 // Báo một lần cho tới khi lưu lại được: lưu gộp khi gõ vẫn chạy nhiều lần liên tiếp, báo mỗi lần sẽ phủ kín màn bằng thông báo.
 let warned = false;
@@ -12,6 +12,15 @@ export const SAVE_MAX_WAIT_MS = 2000;
 let dirty = false;
 let idleTimer: ReturnType<typeof setTimeout> | null = null;
 let maxTimer: ReturnType<typeof setTimeout> | null = null;
+/** Ô đang chờ lưu gộp, theo `<id ghi chú>:<ô>`: ghi vào DRAFT_KEY mỗi phím (store.ts load() áp lại sau renderer crash) */
+type DraftField = 'title' | 'raw';
+const drafts = new Map<string, { id: string; field: DraftField; value: string }>();
+
+/** Bỏ nháp (trong bộ nhớ và localStorage): dữ liệu đã vào khoá chính, hay người dùng Xoá toàn bộ / Đặt lại */
+export function dropDraft() {
+  drafts.clear();
+  try { localStorage.removeItem(DRAFT_KEY); } catch (e) { /* không xoá được thì load() lần sau áp nháp đã cũ: chỉ ghi lại đúng giá trị đã lưu */ }
+}
 
 function cancelScheduled() {
   if (idleTimer) clearTimeout(idleTimer);
@@ -26,7 +35,7 @@ export function save(): boolean {
   cancelScheduled();
   // Dữ liệu hỏng chưa sao lưu được: không ghi đè bản cũ cho tới khi người dùng Đặt lại hay Xoá toàn bộ dữ liệu
   if (storeIssue.kind === 'blocked') return false;
-  try { localStorage.setItem(STORE_KEY, JSON.stringify(state)); warned = false; dirty = false; return true; } catch (e) {
+  try { localStorage.setItem(STORE_KEY, JSON.stringify(state)); warned = false; dirty = false; dropDraft(); return true; } catch (e) {
     // Ghi không được thì giữ cờ dirty: lần flush sau (rời ô, ẩn cửa sổ, đóng trang) thử lại
     if (warned) return false;
     warned = true;
@@ -37,8 +46,14 @@ export function save(): boolean {
 
 /** Đánh dấu state đã đổi, hẹn lưu gộp. Dùng cho chỗ chạy theo từng phím gõ (ô tiêu đề, ô ghi chú tay): ghi cả kho mỗi phím tốn
     hàng chục ms khi kho vài MB. State trong bộ nhớ đã đổi ngay; chỉ lần ghi xuống localStorage bị hoãn. */
-export function saveSoon() {
+export function saveSoon(draft?: { id: string; field: DraftField; value: string }) {
   dirty = true;
+  // Nháp chỉ gồm các ô đang chờ lưu (vài KB), không stringify cả kho: vẫn trong ngân sách 2 ms mỗi phím.
+  // setItem đồng bộ sang tiến trình storage của trình duyệt, nên còn lại khi renderer crash trước lần lưu gộp.
+  if (draft) {
+    drafts.set(`${draft.id}:${draft.field}`, draft);
+    try { localStorage.setItem(DRAFT_KEY, JSON.stringify({ edits: [...drafts.values()] })); } catch (e) { /* bộ nhớ đầy: lần lưu gộp sẽ báo */ }
+  }
   if (idleTimer) clearTimeout(idleTimer);
   idleTimer = setTimeout(flushSave, SAVE_IDLE_MS);
   if (!maxTimer) maxTimer = setTimeout(flushSave, SAVE_MAX_WAIT_MS);
