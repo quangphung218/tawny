@@ -1,7 +1,7 @@
 /* English UI text, area "aiScreen". Add every new key to ../vi/aiScreen.ts too (TypeScript checks it). */
 export default {
   eyebrow: 'AI settings',
-  lead: 'Choose the model that turns speech into text and the model that summarizes.',
+  lead: 'Choose the models for transcription and summaries.',
   'flow.local': 'On device',
   'flow.cloud': 'Sends data out',
   'flow.mixed': 'On device or Google',
