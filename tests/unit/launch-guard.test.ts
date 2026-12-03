@@ -75,7 +75,8 @@ const ENV_READ = [
   /\bprocess\s*\[\s*['"`]env['"`]\s*\]/, // process['env']
   /\{[^}]*\benv\b[^}]*\}\s*=\s*(?:globalThis\s*\.\s*)?process\b/, // const { env } = process
   /\bglobalThis\s*\.\s*process\s*\.\s*env\b/,
-  /\bimport\s*\{[^}]*\benv\b[^}]*\}\s*from\s*['"](?:node:)?process['"]/, // import { env } from 'node:process'
+  /\bfrom\s*['"](?:node:)?process['"]/, // mọi import từ 'node:process' (tên, namespace, default)
+  /\b(?:require|import)\s*\(\s*['"](?:node:)?process['"]\s*\)/, // require('process'), import('node:process')
 ];
 /** Dòng đọc biến môi trường trong mã (bỏ comment) */
 function envReads(src: string): number[] {
@@ -109,11 +110,20 @@ describe('guard: electron/*.ts chỉ đọc biến môi trường qua devEnv', (
       'const { env: e } = process;',
       'const a = globalThis.process.env.X;',
       "import { env } from 'node:process';",
+      "import * as p from 'node:process';",
+      "import proc from 'process';",
+      "const p = require('node:process');",
       'f(process.env);',
     ]) expect(envReads(src), src).not.toEqual([]);
     for (const src of ['// process.env.X trong comment', '/* process.env.X */', "const s = devEnv('CU_NOT_HELPER');", 'const url = "http://x"; // process.env']) {
       expect(envReads(src), src).toEqual([]);
     }
+  });
+
+  it('không chạy lệnh hệ thống theo PATH (execFile/spawn với tên trần)', () => {
+    const bare = /\b(?:execFile|execFileSync|spawn|spawnSync|exec|execSync)\s*\(\s*['"`]([^'"`/]+)['"`]/g;
+    const bad = files.flatMap(f => [...readFileSync(path.join(ROOT, 'electron', f), 'utf8').matchAll(bare)].map(m => `electron/${f}: ${m[1]}`));
+    expect(bad).toEqual([]);
   });
 
   it('electron/main.ts gỡ switch ở đầu file, trước mọi đoạn mã khác', () => {
