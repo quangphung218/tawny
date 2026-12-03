@@ -1,8 +1,8 @@
 import { aiCfg, LLM_PROVIDERS } from '../config/ai';
-import { isCloud } from '../config/defaults';
+import { isCloud, isRemoteModel, REMOTE_HOST_LABEL } from '../config/defaults';
 import { $, esc, icon } from '../core/dom';
 import { fmtDate, fmtTimer } from '../core/format';
-import { ui } from '../core/state';
+import { state, ui } from '../core/state';
 import { toast } from '../core/toast';
 import { folders } from '../data/folders';
 import { noteById, whoName } from '../data/query';
@@ -15,7 +15,7 @@ import { folderSuggestAnnounce } from '../screens/folder-suggest';
 import { mascot } from '../shell/widgets';
 import { attachTimes, lineTime, parseTimePrefix } from '../transcript/times';
 import { CHARS_PER_TOKEN, llmChat, PROMPT_CHARS_MAX, REPLY_TOKENS } from './llm';
-import { llmErrorHtml } from './providers';
+import { blockedModelText, llmErrorHtml, localOnlyText } from './providers';
 import { folderPromptRule, suggestionFrom } from './folder-suggest';
 import { addVersion, openCompare, pushVersion } from './versions';
 
@@ -23,7 +23,9 @@ import { addVersion, openCompare, pushVersion } from './versions';
     Trả true khi đã chặn (dùng cho Tóm tắt và Hỏi đáp). */
 export function needLLMModel(): boolean {
   if (aiCfg().llm.model) return false;
-  openModal({ title: 'Chưa chọn model tóm tắt', size: '', body: `<p>Vào Model AI, kết nối một nhà cung cấp rồi chọn model để tóm tắt và hỏi đáp về cuộc họp.</p>`,
+  // Model cũ bị bỏ chọn vì Chỉ trên máy (#92, data/migrate.ts v8, enforceLocal): nói lý do trước
+  const blocked = state.settings.privacy && state.settings.privacy.localOnly ? state.settings.privacy.blockedModel : '';
+  openModal({ title: 'Chưa chọn model tóm tắt', size: '', body: `${blocked ? `<p>${blockedModelText(blocked)}</p>` : ''}<p>Vào Model AI, kết nối một nhà cung cấp rồi chọn model để tóm tắt và hỏi đáp về cuộc họp.</p>`,
     foot: `<button class="btn" data-action="close-modal">Đóng</button><a class="btn btn-primary" href="#/ai" data-action="close-modal">${icon('settings', 'icon icon-sm')}Mở Model AI</a>` });
   return true;
 }
@@ -138,7 +140,7 @@ export async function enhanceReal(n, use, opts: Record<string, any> = {}) {
   const ctrl = new AbortController(); let done = false;
   const chunks = transcriptChunks(n); const multi = chunks.join('\n').length > CHUNK_CHARS * 1.5 && chunks.length > 1;
   const steps = multi ? chunks.map((_, i) => `Phần ${i + 1}/${chunks.length}`).concat(['Gộp các phần']) : [];
-  const dest = isCloud('llm', use.provider) ? esc(pname) : 'model trên máy';
+  const dest = isCloud('llm', use.provider) ? esc(pname) : isRemoteModel(aiCfg(), use.provider, use.model) ? REMOTE_HOST_LABEL : 'model trên máy';
   if (opts.bg) procStart(n, 'Đang tóm tắt', multi ? `${steps[0]}…` : label, ctrl); else openModal({ title: 'Đang tóm tắt cuộc họp', body: `<div class="process-card">${mascot('processing')}<div class="od-stack" style="--od-gap:4px"><strong id="process-title">${esc(label)} đang viết…</strong><span class="small muted" id="llm-progress">${multi ? `Lời thoại dài nên mình chia thành ${chunks.length} phần, tóm tắt từng phần rồi gộp lại.` : `Đang gửi ghi chú và lời thoại tới ${dest}.`}</span></div>
       ${multi ? `<ol class="chunk-steps" aria-label="Tiến độ">${steps.map((st, i) => `<li id="cs-${i}">${st}</li>`).join('')}</ol>` : ''}</div>`,
     foot: `<button class="btn" data-action="close-modal">Huỷ</button>`, onClose() { if (!done) ctrl.abort(); } });
@@ -155,7 +157,7 @@ export async function enhanceReal(n, use, opts: Record<string, any> = {}) {
     done = true; if (opts.bg) procEnd(); if (ctrl.signal.aborted) { toast(err.kept ? 'Đã huỷ. Các phần đã xong được giữ lại để chạy tiếp.' : 'Đã huỷ tóm tắt. Bản tóm tắt cũ vẫn giữ nguyên.', 'info', 3000); return; }
     const kept = err.kept || 0;
     // Lỗi ctx chưa gửi request nào: model vẫn kết nối được
-    if (err.kind !== 'json' && err.kind !== 'ctx') { markLLM(use, { ok: false, error: err.cloud ? `Tóm tắt lỗi: ${esc(err.message)}` : err.kind === 'http' ? `Tóm tắt lỗi: server trả về lỗi ${err.status}.` : `Tóm tắt lỗi: không gọi được ${esc(useBase(use))}.` }); save(); }
+    if (err.kind !== 'json' && err.kind !== 'ctx' && err.kind !== 'local-only') { markLLM(use, { ok: false, error: err.cloud ? `Tóm tắt lỗi: ${esc(err.message)}` : err.kind === 'http' ? `Tóm tắt lỗi: server trả về lỗi ${err.status}.` : `Tóm tắt lỗi: không gọi được ${esc(useBase(use))}.` }); save(); }
     openModal({ title: 'Chưa tóm tắt được', body: `${kept ? `<p class="small"><strong>Đã xong ${kept}/${err.chunks} phần.</strong> Bấm Chạy tiếp sẽ chạy từ phần còn thiếu.</p>` : ''}${err.kind === 'json' ? `<p>Model trả về nội dung không đúng định dạng nên mình chưa ghi đè bản tóm tắt cũ. Thử model lớn hơn, hoặc giảm Độ sáng tạo.</p>${err.text ? `<pre class="w-err">${esc(err.text.slice(0, 300))}</pre>` : ''}` : llmErrorHtml(err)}`,
       foot: `<a class="btn" href="#/ai" data-action="close-modal">${icon('settings', 'icon icon-sm')}Mở Model AI</a><button class="btn btn-primary" data-action="ver-redo-run" data-note="${n.id}" data-provider="${use.provider}" data-model="${esc(use.model)}">${icon('refresh', 'icon icon-sm')}${kept ? 'Chạy tiếp' : 'Thử lại'}</button>` });
   }
@@ -193,7 +195,7 @@ export async function enhancePair(n, uses) {
     const el = $('#pair-' + k); if (!el) return;
     const r = results[k];
     if (r.status === 'fulfilled') el.innerHTML = `<strong class="od-truncate">${esc(labelOf(u))}</strong><span class="small pair-ok">${icon('check', 'icon icon-sm')}Xong · ${r.value.e.actions.length} việc · đã lưu thành phiên bản</span>`;
-    else { const err = r.reason || {}; const why = err.kind === 'json' ? 'Model trả về sai định dạng.' : err.cloud ? esc(err.message) : err.kind === 'ctx' ? 'Nội dung quá dài so với ngữ cảnh của model.' : err.kind === 'http' ? `Lỗi ${err.status} từ server.` : 'Không gọi được server.'; el.innerHTML = `<strong class="od-truncate">${esc(labelOf(u))}</strong><span class="small pair-err">${icon('alert', 'icon icon-sm')}${why}${err.kept ? ` Đã xong ${err.kept}/${err.chunks} phần.` : ''}</span><button class="btn btn-sm" data-action="ver-redo-run" data-note="${n.id}" data-provider="${u.provider}" data-model="${esc(u.model)}">${icon('refresh', 'icon icon-sm')}${err.kept ? 'Chạy tiếp' : 'Chạy lại'}</button>`; }
+    else { const err = r.reason || {}; const why = err.kind === 'json' ? 'Model trả về sai định dạng.' : err.cloud ? esc(err.message) : err.kind === 'local-only' ? localOnlyText(err.model, err.provider) : err.kind === 'ctx' ? 'Nội dung quá dài so với ngữ cảnh của model.' : err.kind === 'http' ? `Lỗi ${err.status} từ server.` : 'Không gọi được server.'; el.innerHTML = `<strong class="od-truncate">${esc(labelOf(u))}</strong><span class="small pair-err">${icon('alert', 'icon icon-sm')}${why}${err.kept ? ` Đã xong ${err.kept}/${err.chunks} phần.` : ''}</span><button class="btn btn-sm" data-action="ver-redo-run" data-note="${n.id}" data-provider="${u.provider}" data-model="${esc(u.model)}">${icon('refresh', 'icon icon-sm')}${err.kept ? 'Chạy tiếp' : 'Chạy lại'}</button>`; }
   });
   const t = $('#process-title'); if (t) t.textContent = ok[0] || ok[1] ? 'Xong 1 trong 2 model' : 'Cả 2 model chưa chạy được';
   const mc = $('.modal .mascot'); if (mc) { mc.classList.remove('mascot--processing'); mc.classList.add(ok[0] || ok[1] ? 'mascot--done' : 'mascot--idle'); }

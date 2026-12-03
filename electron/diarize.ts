@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { accessSync, appendFileSync, constants, existsSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
+import { accessSync, appendFileSync, chmodSync, constants, existsSync, mkdirSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { app, ipcMain } from 'electron';
@@ -42,11 +42,32 @@ function log(line: string) {
   } catch { /* không ghi được log thì bỏ qua */ }
 }
 
+/* ---------- File tạm (#93) ----------
+   WAV kênh máy (lời trong cuộc họp) ghi vào userData/tmp (0700), không vào TMPDIR chung. Tiến trình chính chết giữa chừng
+   (crash, buộc thoát) thì finish() không chạy: lần mở app sau sweepTempAudio xoá file còn lại, cả file bản cũ để ở TMPDIR. */
+const TEMP_PREFIX = 'cunot-diarize-';
+export function tempDir() { return path.join(app.getPath('userData'), 'tmp'); }
+function ensureTempDir(dir: string) { mkdirSync(dir, { recursive: true, mode: 0o700 }); chmodSync(dir, 0o700); return dir; }
+/** Xoá cunot-diarize-*.wav trong các thư mục cho trước. Gọi lúc mở app, trước khi có việc tách nào chạy. Trả số file đã xoá. */
+export function sweepTempAudio(dirs: string[] = [tempDir(), tmpdir()]) {
+  let n = 0;
+  for (const dir of dirs) {
+    let names: string[] = [];
+    try { names = readdirSync(dir); } catch { continue; }
+    for (const f of names) {
+      if (!f.startsWith(TEMP_PREFIX) || !f.endsWith('.wav')) continue;
+      try { rmSync(path.join(dir, f), { force: true }); n++; } catch { /* không xoá được thì để lần sau */ }
+    }
+  }
+  return n;
+}
+
 /** Chạy một việc tách người nói. key dùng để huỷ (abortDiarize). Luôn xoá file tạm và kết thúc tiến trình con. */
 export function runDiarize(key: string, wav: Uint8Array, seconds: number, opts: { diarizer?: ReturnType<typeof findDiarizer>; start?: (job: DiarizeJob) => DiarizeRun; dir?: string } = {}): Promise<DiarizeResult> {
   const diarizer = 'diarizer' in opts ? opts.diarizer : findDiarizer();
   if (!diarizer) return Promise.resolve({ ok: false, kind: 'missing' });
-  const file = path.join(opts.dir || tmpdir(), `cunot-diarize-${randomUUID()}.wav`);
+  const dir = opts.dir || tempDir();
+  const file = path.join(dir, `${TEMP_PREFIX}${randomUUID()}.wav`);
   return new Promise(resolve => {
     let child: DiarizeRun | null = null; let timer: NodeJS.Timeout | undefined; const t0 = Date.now();
     const finish = (r: DiarizeResult) => {
@@ -58,7 +79,8 @@ export function runDiarize(key: string, wav: Uint8Array, seconds: number, opts: 
     };
     jobs.set(key, kind => { log(`huỷ (${kind})`); finish({ ok: false, kind }); });
     try {
-      writeFileSync(file, wav);
+      if (!opts.dir) ensureTempDir(dir);
+      writeFileSync(file, wav, { mode: 0o600 });
       child = (opts.start || startJob)({ wav: file, ...diarizer, ...DIARIZE_CONFIG });
     } catch (e) { log(`không chạy được bộ tách: ${(e as Error).message}`); finish({ ok: false, kind: 'error' }); return; }
     timer = setTimeout(() => { log(`quá giờ sau ${Math.round((Date.now() - t0) / 1000)} s`); finish({ ok: false, kind: 'timeout' }); }, timeoutMs(seconds));
@@ -79,6 +101,9 @@ export function killDiarizeNow() { for (const stop of [...jobs.values()]) stop('
 export function abortDiarizeOf(senderId: number) { stopJobsOf(jobs, senderId, stop => stop('cancel')); }
 
 export function setupDiarize(isAppUrl: (url: string) => boolean) {
+  // File tạm lần chạy trước để lại (app bị buộc thoát giữa lúc tách)
+  const n = sweepTempAudio();
+  if (n) log(`xoá ${n} file tạm của lần chạy trước`);
   ipcMain.handle('cu-not:diarize', (e, id: number, wav: unknown, seconds: unknown) => {
     if (!isAppUrl(e.senderFrame?.url || '')) throw new Error('Không được phép');
     if (!(wav instanceof Uint8Array) || !wav.length) return { ok: false, kind: 'error' };

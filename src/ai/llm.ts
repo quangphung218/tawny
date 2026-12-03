@@ -1,5 +1,6 @@
 import { aiCfg, LLM_PROVIDERS } from '../config/ai';
-import { isCloud } from '../config/defaults';
+import { isCloud, isRemoteModel } from '../config/defaults';
+import { privCfg } from '../config/privacy';
 import { chatCloud } from './cloud';
 import { chatRequest } from './http';
 import { llmBase } from './providers';
@@ -33,6 +34,9 @@ export function numCtxFor(messages: any[]) {
 export async function llmChat({ messages, json = false, onToken, onRetry, signal, use }: { messages: any[]; json?: boolean; onToken?: (piece: string, all: string) => void; onRetry?: (attempt: number, max: number) => void; signal?: AbortSignal; use?: any }) {
   const c = use || aiCfg().llm; const base = use ? String(use.endpoint || (LLM_PROVIDERS.find(x => x.id === use.provider) || {} as any).endpoint || '').trim().replace(/\/+$/, '') : llmBase(); const isOllama = c.provider === 'ollama';
   const cloud = isCloud('llm', c.provider);
+  // Chỉ trên máy (#92): model Ollama chạy ở ollama.com không được nhận lời thoại. Chặn trước mọi request, kể cả khi model
+  // đến từ hộp Thử model khác hay model Hỏi đáp (use). Nhà cung cấp đám mây đã bị chặn khi chọn (events/click.ts).
+  if (privCfg().localOnly && (cloud || isRemoteModel(aiCfg(), c.provider, c.model))) throw Object.assign(new Error('local-only'), { kind: 'local-only', model: c.model, provider: c.provider });
   // API tương thích OpenAI không có tham số ngữ cảnh theo request: độ dài ngữ cảnh đặt lúc nạp model ở server
   const numCtx = isOllama || cloud ? numCtxFor(messages) : 0;
   if ((isOllama || cloud) && !numCtx) throw Object.assign(new Error('ctx'), { kind: 'ctx', tokens: promptTokens(messages) + REPLY_TOKENS, max: NUM_CTX_MAX });

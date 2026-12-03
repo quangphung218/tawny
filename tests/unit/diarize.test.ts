@@ -1,5 +1,5 @@
 import { freezeTime, mem, mountApp, toasts } from './helpers/env';
-import { chmodSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { EventEmitter } from 'node:events';
@@ -28,7 +28,7 @@ vi.mock('../../src/data/audio-db', () => ({
   AudioDB: { put: async (id: string, b: Blob) => { db.set(id, b); }, get: async (id: string) => db.get(id), del: async (id: string) => { db.delete(id); } },
 }));
 const { app, ipcMain } = await import('electron');
-const { runDiarize, abortDiarize, setupDiarize, timeoutMs, findDiarizer, BINARY, DIARIZE_CONFIG, EMBEDDING_FILE, SEGMENTATION_FILE } = await import('../../electron/diarize');
+const { runDiarize, abortDiarize, setupDiarize, sweepTempAudio, tempDir, timeoutMs, findDiarizer, BINARY, DIARIZE_CONFIG, EMBEDDING_FILE, SEGMENTATION_FILE } = await import('../../electron/diarize');
 const { diarizeArgs, parseDuration, parseSegments, splitRusage, startJob } = await import('../../electron/diarize-worker');
 
 const WAV = { wav: new Uint8Array([1, 2, 3]), seconds: 60 };
@@ -291,6 +291,33 @@ describe('runDiarize (electron/diarize.ts)', () => {
     onAbort({ sender: { id: 7 }, senderFrame: { url: 'app://cu-not/index.html' } }, 9);
     expect(await p).toEqual({ ok: false, kind: 'cancel' });
     expect(w.killed).toBe(true);
+  });
+
+  it('#93: không chỉ thư mục thì ghi file tạm vào userData/tmp (0700, file 0600), không vào TMPDIR chung', async () => {
+    const w = new FakeWorker();
+    const p = runDiarize('1:5', WAV.wav, 60, { diarizer: MODELS, start: w.start });
+    expect(path.dirname(w.job.wav)).toBe(tempDir());
+    expect(statSync(tempDir()).mode & 0o777).toBe(0o700);
+    expect(statSync(w.job.wav).mode & 0o777).toBe(0o600);
+    w.reply({ ok: true, segments: [], rss: 1, maxRss: 1, seconds: 60 });
+    await p;
+    expect(existsSync(w.job.wav)).toBe(false);
+  });
+
+  it('#93: mở app xoá file tạm cunot-diarize-*.wav lần trước để lại (app bị buộc thoát), không đụng file khác', () => {
+    const other = mkdtempSync(path.join(tmpdir(), 'cunot-sweep-'));
+    try {
+      for (const d of [dir, other]) { writeFileSync(path.join(d, 'cunot-diarize-aaa.wav'), 'RIFF'); writeFileSync(path.join(d, 'ghi-chu.wav'), 'x'); writeFileSync(path.join(d, 'cunot-diarize-aaa.txt'), 'x'); }
+      expect(sweepTempAudio([dir, other, path.join(dir, 'khong-co')])).toBe(2);
+      for (const d of [dir, other]) expect(readdirSync(d).sort()).toEqual(['cunot-diarize-aaa.txt', 'ghi-chu.wav']);
+    } finally { rmSync(other, { recursive: true, force: true }); }
+  });
+
+  it('#93: setupDiarize dọn file tạm trong userData/tmp lúc mở app', () => {
+    mkdirSync(tempDir(), { recursive: true });
+    const left = path.join(tempDir(), 'cunot-diarize-left.wav'); writeFileSync(left, 'RIFF');
+    setupDiarize(url => url.startsWith('app://'));
+    expect(existsSync(left)).toBe(false);
   });
 
   // #87: renderer crash rồi nạp lại thì id việc đếm lại từ đầu; việc cũ còn chạy sẽ trùng khoá với việc mới

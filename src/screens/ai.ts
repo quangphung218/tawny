@@ -1,5 +1,6 @@
-import { applyConnect, isLocalLLM, llmLabel, modelLock, profileOf, provList, provOf, corsHelp, sttLabel, testProvider } from '../ai/providers';
+import { applyConnect, blockedModelText, isLocalLLM, llmLabel, modelLock, profileOf, provList, provOf, corsHelp, sttLabel, testProvider } from '../ai/providers';
 import { aiCfg, DEFAULT_PROMPT } from '../config/ai';
+import { isRemoteModel, REMOTE_HOST_LABEL } from '../config/defaults';
 import { bundledWhisper, isDefaultWhisper, isDesktop, whisperEndpoint } from '../config/platform';
 import { privCfg } from '../config/privacy';
 import { recCfg } from '../config/recording';
@@ -43,8 +44,18 @@ function modelSelect(id, name, p, lock, st, cur, found) {
   }
   // Model đã chọn không còn trong danh sách: bỏ chọn, cảnh báo ngay trong ô
   const gone = cur && !found.includes(cur) ? cur : '';
-  const warn = gone ? `Model <code>${esc(gone)}</code> không còn trong danh sách. Chọn model khác.` : lock.reason;
-  return `<select class="input" id="${id}" name="${name}"${warn ? ` aria-describedby="${hid}"` : ''}><option value="">Chọn model…</option>${found.map(m => `<option value="${esc(m)}" ${m === cur ? 'selected' : ''}>${esc(m)}</option>`).join('')}</select>${warn ? `<div class="ai-err ai-model-warn" id="${hid}">${icon('alert', 'icon icon-sm')}<span>${warn}</span></div>` : ''}`;
+  // Model Ollama chạy ở ollama.com (#92): ghi rõ gửi ra ngoài; Chỉ trên máy đang bật thì không chọn được
+  const lo = privCfg().localOnly; const remote = m => isRemoteModel(aiCfg(), p.id, m);
+  const blocked = lo && p.id === 'ollama' && !cur ? privCfg().blockedModel : '';
+  const warn = gone ? `Model <code>${esc(gone)}</code> không còn trong danh sách. Chọn model khác.` : blocked ? blockedModelText(blocked) : lock.reason;
+  const label = m => remote(m) ? `${m} · gửi ra ngoài (${REMOTE_HOST_LABEL})${lo ? ' · đang khoá' : ''}` : m;
+  return `<select class="input" id="${id}" name="${name}"${warn ? ` aria-describedby="${hid}"` : ''}><option value="">Chọn model…</option>${found.map(m => `<option value="${esc(m)}" ${m === cur ? 'selected' : ''}${lo && remote(m) ? ' disabled' : ''}>${esc(label(m))}</option>`).join('')}</select>${warn ? `<div class="ai-err ai-model-warn" id="${hid}">${icon('alert', 'icon icon-sm')}<span>${warn}</span></div>` : ''}`;
+}
+/** Số model sau khi Kết nối: nhà cung cấp chạy trên máy tách model chạy ở ollama.com ra (#92), không gọi chúng là "trên máy" */
+function modelCount(p, found: string[]) {
+  if (p.flow !== 'local') return `${found.length} model`;
+  const out = found.filter(m => isRemoteModel(aiCfg(), p.id, m)).length;
+  return out ? `${found.length - out} model trên máy, ${out} model trên ${REMOTE_HOST_LABEL}` : `${found.length} model trên máy`;
 }
 export function renderAI() {
   const cfg = aiCfg(); const lo = privCfg().localOnly; const rc = recCfg();
@@ -61,7 +72,7 @@ export function renderAI() {
     const lock = checking ? { locked: true, reason: 'Đang kiểm tra kết nối…' } : modelLock(slot, p, prof, st);
     const modelField = p.id === 'browser' ? ''
       : p.id === 'local-stt' ? `<div class="field"><span class="label">Model</span><p class="ai-static">Do lệnh chạy server quyết định qua tham số <code>-m</code>. Muốn đổi model, chạy lại server với file model khác.</p></div>`
-      : `<div class="field" data-field="model"><label for="ai-${slot}-model">Model${found && found.length ? ` <span class="small muted">· ${found.length} model${p.flow === 'local' ? ' trên máy' : ''}</span>` : ''}</label>${modelSelect(`ai-${slot}-model`, 'model', p, lock, st, prof.model, found)}</div>`;
+      : `<div class="field" data-field="model"><label for="ai-${slot}-model">Model${found && found.length ? ` <span class="small muted">· ${modelCount(p, found)}</span>` : ''}</label>${modelSelect(`ai-${slot}-model`, 'model', p, lock, st, prof.model, found)}</div>`;
     const connectBtn = `<button type="button" class="btn" data-action="ai-test" data-slot="${slot}"${needsDesktop(p) ? ` disabled aria-describedby="ai-${slot}-connect-why"` : ''}${checking ? ' aria-busy="true" aria-disabled="true"' : ''}>${icon(checking ? 'refresh' : 'link', 'icon icon-sm')}${checking ? 'Đang kiểm tra…' : cfg.pstatus[p.id] ? 'Kết nối lại' : 'Kết nối'}</button>${needsDesktop(p) ? `<span class="small muted" id="ai-${slot}-connect-why">Cần bản desktop</span>` : ''}`;
     return `<section class="card ai-slot" aria-labelledby="ai-${slot}-title">
       <div class="ai-slot-head"><div class="od-stack" style="--od-gap:2px"><span class="eyebrow">${slot === 'stt' ? 'Bước 1' : 'Bước 2'}</span><h2 id="ai-${slot}-title">${title}</h2><span class="small muted">${sub}</span></div>
@@ -94,10 +105,12 @@ export function renderAI() {
       </form>
     </section>`;
   };
-  const realLlm = isLocalLLM();
+  // Model Ollama chạy ở ollama.com (#92) gửi lời thoại ra ngoài dù nhà cung cấp là Ollama
+  const llmRemote = isRemoteModel(cfg, cfg.llm.provider, cfg.llm.model) || !!(cfg.llm.chat && cfg.llm.chat.on && isRemoteModel(cfg, cfg.llm.provider, cfg.llm.chat.model));
+  const realLlm = isLocalLLM() && !llmRemote;
   // Lời thoại chỉ qua Trình duyệt hoặc whisper.cpp (OpenAI, Deepgram ẩn): luôn chạy thật.
   // Tóm tắt và hỏi đáp qua OpenAI, Anthropic, Google gọi API thật ở tiến trình chính (ai/cloud.ts): dữ liệu rời máy, tính phí theo tài khoản.
-  const llmNote = () => { const p = provOf('llm'); const st = cfg.pstatus[p.id]; return st && st.ok ? `gọi thật, gửi lời thoại lên ${esc(p.name)} và tính phí theo tài khoản` : 'chưa kết nối'; };
+  const llmNote = () => { if (llmRemote) return `gửi lời thoại lên ${REMOTE_HOST_LABEL}`; const p = provOf('llm'); const st = cfg.pstatus[p.id]; return st && st.ok ? `gọi thật, gửi lời thoại lên ${esc(p.name)} và tính phí theo tài khoản` : 'chưa kết nối'; };
   return `<section class="screen" aria-labelledby="ai-title">
     <div class="screen-head"><div class="od-stack"><span class="eyebrow">Tuỳ chỉnh AI</span><h1 id="ai-title">Model AI</h1><p class="muted">Chọn model chuyển giọng nói thành chữ và model tóm tắt.</p></div></div>
     <div class="card local-bar"><label class="switch"><input type="checkbox" data-action="setting-toggle" data-key="privacy.localOnly" ${lo ? 'checked' : ''}><span class="track"></span><span class="sw-text"><strong>Chỉ trên máy</strong><span>${lo ? 'Đang khoá các model gửi dữ liệu ra ngoài' : 'Đang cho phép model trên mạng. Dữ liệu sẽ được gửi tới nhà cung cấp'}</span></span></label></div>
@@ -139,6 +152,10 @@ export function saveAIForm(f) {
     toast(f.model && !f.model.disabled ? 'Chọn model trước khi lưu.' : needsDesktop(p) ? `Kết nối ${p.name} cần bản desktop Cú Nốt.` : 'Bấm Kết nối để lấy danh sách model, rồi chọn model trước khi lưu.', 'error', 3500);
     focusModel(f, slot); return false;
   }
+  // Chỉ trên máy (#92): không lưu model Ollama chạy ở ollama.com, kể cả model Hỏi đáp
+  const chatPick = f.chatOn && f.chatOn.checked && f.chatModel ? f.chatModel.value.trim() : '';
+  const out = [prof.model, chatPick].find(m => isRemoteModel(aiCfg(), p.id, m));
+  if (privCfg().localOnly && out) { toast(`${out} gửi lời thoại tới ${REMOTE_HOST_LABEL}. Chọn model chạy trên máy, hoặc tắt Chỉ trên máy.`, 'error', 4500); focusModel(f, slot); return false; }
   keepProfile(p, prof);
   // Desktop: key chỉ nằm trong Keychain, không chép vào cấu hình lưu ở localStorage
   c.provider = p.id; c.model = prof.model; c.key = keysInKeychain() ? '' : profileOf(p).key; c.endpoint = keptEndpoint(p, prof.endpoint);
@@ -146,6 +163,7 @@ export function saveAIForm(f) {
   if (f.prompt) c.prompt = f.prompt.value.trim() || DEFAULT_PROMPT;
   if (f.chatOn) c.chat = { on: f.chatOn.checked && !!(f.chatModel && f.chatModel.value.trim()), model: f.chatModel ? f.chatModel.value.trim() : '' };
   aiCfg().status[slot] = aiCfg().pstatus[p.id] || null;
+  if (slot === 'llm' && c.model) delete privCfg().blockedModel;
   ui.aiDraft = { ...(ui.aiDraft || {}), [slot]: null };
   save(); return true;
 }
