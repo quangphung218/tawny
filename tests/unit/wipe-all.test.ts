@@ -116,9 +116,12 @@ describe('desktop: Xoá toàn bộ dữ liệu', () => {
     const order: string[] = [];
     const wipe = vi.fn(() => { order.push('wipe'); mem.clear(); return new Promise<boolean>(r => { done = r; }); });
     (window as any).cuNot.wipe = wipe;
+    // clearStorageData đóng kết nối IndexedDB: AudioDB bỏ handle trước và sau khi main xoá (vòng sửa 1)
+    vi.spyOn(AudioDB, 'forget').mockImplementation(() => { order.push('forget'); });
     open('#/settings');
     click($('[data-action="wipe-all"]'));
     $('#modal-root [data-action="confirm-ok"]')!.click();
+    await new Promise(r => setTimeout(r, 0));
     expect(wipe).toHaveBeenCalledTimes(1);
     // main đang xoá: chưa báo xong; trên đĩa chưa có gì (main vừa xoá cả bản trống ghi trước đó)
     expect(toasts().join(' ')).not.toContain('Đã xoá toàn bộ dữ liệu.');
@@ -128,14 +131,29 @@ describe('desktop: Xoá toàn bộ dữ liệu', () => {
     const saved = JSON.parse(mem.get(STORE_KEY)!);
     expect(saved.notes).toEqual([]); expect(saved.folders).toEqual([]); expect(saved.settings.onboarded).toBe(false);
     expect(toasts().join(' ')).toContain('Đã xoá toàn bộ dữ liệu.');
-    expect(order).toEqual(['wipe']);
+    expect(order).toEqual(['forget', 'wipe', 'forget']);
   });
 
-  it('#93: cu-not:wipe lỗi thì vẫn ghi trạng thái trống và về người mới', async () => {
-    (window as any).cuNot.wipe = vi.fn(async () => { throw new Error('ipc'); });
-    await wipeAll();
+  it.each([
+    ['ném lỗi', async () => { throw new Error('ipc'); }],
+    ['trả false', async () => false],
+  ])('#93: cu-not:wipe %s: vẫn ghi trạng thái trống, về người mới, nhưng không báo đã xoá mà báo cách xoá lại', async (_, impl) => {
+    (window as any).cuNot.wipe = vi.fn(impl);
+    open('#/settings');
+    click($('[data-action="wipe-all"]'));
+    $('#modal-root [data-action="confirm-ok"]')!.click();
+    await new Promise(r => setTimeout(r, 0)); await new Promise(r => setTimeout(r, 0));
     expect(JSON.parse(mem.get(STORE_KEY)!).notes).toEqual([]);
     expect(state.settings.onboarded).toBe(false);
+    const t = toasts().join(' ');
+    expect(t).not.toContain('Đã xoá toàn bộ dữ liệu.');
+    expect(t).toContain('Đã xoá trong app nhưng chưa xoá hết trên đĩa. Thoát hẳn Cú Nốt, mở lại rồi bấm Xoá toàn bộ lần nữa.');
+    expect(await wipeAll()).toBe(false);
+  });
+
+  it('bản web (không có cu-not:wipe): wipeAll trả true', async () => {
+    delete (window as any).cuNot;
+    expect(await wipeAll()).toBe(true);
   });
 
   it('chính sách điều 7 nhắc Xoá toàn bộ dữ liệu', () => {
