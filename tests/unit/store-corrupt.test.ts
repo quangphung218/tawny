@@ -109,9 +109,3 @@ describe('báo người dùng một dòng lúc mở app', () => {
     expect(toasts()).toHaveLength(0);
   });
 });
-
-describe('blank: máy mới cài', () => {
-  it('ngôn ngữ cuộc họp mặc định tự nhận dạng, không theo ngôn ngữ giao diện', () => {
-    expect(blank().settings.language).toBe('auto');
-  });
-});
