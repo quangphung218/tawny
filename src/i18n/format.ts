@@ -60,7 +60,12 @@ function expand(inner: string, params: Params | undefined, locale: string): stri
   const raw = params?.[p[1]];
   const n = typeof raw === 'number' ? raw : Number(raw);
   if (raw === undefined || !Number.isFinite(n)) return null;
-  const branch = opts.get('=' + n) ?? opts.get(new Intl.PluralRules(locale).select(n)) ?? opts.get('other')!;
-  const num = new Intl.NumberFormat(locale).format(n);
+  const branch = opts.get('=' + n) ?? opts.get(pluralRules(locale).select(n)) ?? opts.get('other')!;
+  const num = numberFmt(locale).format(n);
   return formatMessage(branch.replace(/#/g, num), params, locale);
 }
+
+const plurals = new Map<string, Intl.PluralRules>();
+const numbers = new Map<string, Intl.NumberFormat>();
+function pluralRules(l: string) { let r = plurals.get(l); if (!r) { r = new Intl.PluralRules(l); plurals.set(l, r); } return r; }
+function numberFmt(l: string) { let f = numbers.get(l); if (!f) { f = new Intl.NumberFormat(l); numbers.set(l, f); } return f; }

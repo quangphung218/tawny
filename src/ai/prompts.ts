@@ -22,7 +22,9 @@ export function guessLang(text: string): Locale | null {
 /** Ngôn ngữ của cuộc họp: ngôn ngữ whisper đã nhận ra → đoán theo lời thoại và ghi chú tay → Ngôn ngữ cuộc họp
     trong Cài đặt (vi/en) → ngôn ngữ giao diện. */
 export function meetingLang(n: Pick<Note, 'transcript' | 'raw'> & { whisper?: any }): Locale {
-  const w = n.whisper && n.whisper.lang;
+  // whisper.cpp server trả tên đầy đủ ("vietnamese", "english"), không phải mã 2 chữ
+  const raw = String((n.whisper && n.whisper.lang) || '').toLowerCase();
+  const w = ({ vietnamese: 'vi', english: 'en' } as Record<string, string>)[raw] || raw;
   if (isLocale(w)) return w;
   const text = (n.transcript || []).map(l => l[1]).join(' ') + ' ' + (n.raw || '');
   const g = guessLang(text);
