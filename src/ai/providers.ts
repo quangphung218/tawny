@@ -124,6 +124,16 @@ export function localOnlyText(model: string, provider = 'ollama') {
 export function blockedModelText(model: string) {
   return `Model <code>${esc(model)}</code> chạy trên máy chủ ${REMOTE_HOST_LABEL} nên đã được bỏ chọn khi bật Chỉ trên máy. Chọn model chạy trên máy, hoặc tắt Chỉ trên máy để dùng lại.`;
 }
+/** Câu báo khi câu trả lời của model trên máy dừng giữa chừng (llmChat ném kind 'stream', 'incomplete', 'length', 'filtered', #85).
+    Chuỗi rỗng nếu không phải các loại này. HTML. */
+export function streamErrorText(e, name = provOf('llm').name) {
+  if (!e) return '';
+  if (e.kind === 'stream') return `${esc(name)} báo lỗi giữa chừng nên câu trả lời chưa xong, chưa lưu${e.body ? `: ${esc(e.body)}` : ''}. Thử lại; lỗi lặp lại thì chọn model nhỏ hơn trong Model AI.`;
+  if (e.kind === 'incomplete') return `${esc(name)} dừng giữa chừng, câu trả lời chưa xong nên chưa lưu. Thử lại.`;
+  if (e.kind === 'length') return 'Câu trả lời dài quá giới hạn của model nên bị cắt, chưa lưu. Chọn model khác trong Model AI rồi thử lại.';
+  if (e.kind === 'filtered') return `${esc(name)} dừng câu trả lời vì bộ lọc nội dung, chưa lưu. Đổi câu hỏi, hoặc chọn model khác trong Model AI.`;
+  return '';
+}
 export function llmErrorHtml(e) {
   const pid = aiCfg().llm.provider;
   // Nhà cung cấp đám mây: tiến trình chính đã phân loại lỗi, câu tiếng Việt đặt ở ai/cloud.ts
@@ -131,6 +141,8 @@ export function llmErrorHtml(e) {
   if (e && e.kind === 'local-only') return `<p>${localOnlyText(e.model, e.provider)}</p>`;
   // llmChat chặn trước khi gửi để Ollama không âm thầm cắt phần đầu lời thoại
   if (e && e.kind === 'ctx') return `<p>Nội dung gửi model dài khoảng <strong>${e.tokens}</strong> token, vượt ngữ cảnh tối đa ${e.max} token, nên mình chưa gửi để model không bỏ sót phần đầu.</p><p class="small">Rút gọn Ghi chú tay của cuộc họp rồi thử lại.</p>`;
+  const cut = streamErrorText(e);
+  if (cut) return `<p>${cut}</p>`;
   if (e && e.kind === 'http') {
     const nf = e.status === 404 || /not found|no such model|model/i.test(e.body || '');
     return `<p>${esc(provOf('llm').name)} trả về lỗi <strong>${e.status}</strong>.</p>${e.body ? `<pre class="w-err">${esc(e.body)}</pre>` : ''}${nf && pid === 'ollama' ? `<p class="small">Có thể máy chưa có model <code>${esc(aiCfg().llm.model)}</code>. Chạy <code>ollama pull ${esc(aiCfg().llm.model)}</code> hoặc chọn model khác trong Model AI.</p>` : ''}`;

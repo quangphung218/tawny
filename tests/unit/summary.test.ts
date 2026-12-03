@@ -85,14 +85,118 @@ describe('runSummary: lời thoại ngắn gọi model một lần', () => {
 describe('llmChat: đọc stream', () => {
   const noNewline = (body: string) => () => new Response(body, { status: 200 });
   it('Ollama: dòng cuối không có xuống dòng vẫn được đọc', async () => {
-    stubChat(noNewline(['Xin ', 'chào'].map(p => JSON.stringify({ message: { content: p }, done: false })).join('\n')));
+    stubChat(noNewline(['Xin ', 'chào'].map(p => JSON.stringify({ message: { content: p }, done: false })).concat(JSON.stringify({ message: { content: '' }, done: true })).join('\n')));
     const tokens: string[] = [];
     expect(await llmChat({ messages: [], use: useFor('ollama', 'm'), onToken: p => tokens.push(p) })).toBe('Xin chào');
     expect(tokens).toEqual(['Xin ', 'chào']);
   });
   it('API tương thích OpenAI: dòng data cuối không có xuống dòng vẫn được đọc', async () => {
-    stubChat(noNewline(['Xin ', 'chào'].map(p => `data: ${JSON.stringify({ choices: [{ delta: { content: p } }] })}`).join('\n\n')));
+    stubChat(noNewline(['Xin ', 'chào'].map((p, i) => `data: ${JSON.stringify({ choices: [{ delta: { content: p }, finish_reason: i ? 'stop' : null }] })}`).join('\n\n')));
     expect(await llmChat({ messages: [], use: useFor('oai-local', 'm') })).toBe('Xin chào');
+  });
+});
+
+/* #85: server trên máy báo lỗi giữa stream (đã trả 200), hoặc stream đóng mà thiếu dấu kết thúc. */
+const ndjson = (...lines: unknown[]) => () => new Response(lines.map(l => JSON.stringify(l)).join('\n') + '\n', { status: 200 });
+const sseBody = (...events: unknown[]) => () => new Response(events.map(e => `data: ${typeof e === 'string' ? e : JSON.stringify(e)}\n\n`).join(''), { status: 200 });
+const oPiece = (content: string) => ({ model: 'm', message: { role: 'assistant', content }, done: false });
+const cPiece = (content: string, finish_reason: string | null = null) => ({ choices: [{ index: 0, delta: { content }, finish_reason }] });
+
+describe('llmChat: lỗi giữa stream và câu trả lời chưa xong (#85)', () => {
+  it('Ollama: dòng {"error":"model crashed"} giữa chừng → reject kind stream kèm lời server, không trả phần đã nhận', async () => {
+    stubChat(ndjson(oPiece('{"tong_quan":"Cuộc'), { error: 'model crashed' }, oPiece('không tới đây')));
+    const tokens: string[] = [];
+    await expect(llmChat({ messages: [], use: useFor('ollama', 'm'), onToken: p => tokens.push(p) })).rejects.toMatchObject({ kind: 'stream', body: 'model crashed', received: '{"tong_quan":"Cuộc'.length });
+    expect(tokens).toEqual(['{"tong_quan":"Cuộc']);
+  });
+  it('API tương thích OpenAI: data: {"error":{"message":"Model unloaded"}} → reject kind stream', async () => {
+    stubChat(sseBody(cPiece('Một phần'), { error: { message: 'Model unloaded' } }));
+    await expect(llmChat({ messages: [], use: useFor('oai-local', 'm') })).rejects.toMatchObject({ kind: 'stream', body: 'Model unloaded' });
+  });
+  it('lời server dài: giữ tối đa 240 ký tự', async () => {
+    stubChat(ndjson({ error: 'x'.repeat(500) }));
+    const err: any = await llmChat({ messages: [], use: useFor('ollama', 'm') }).catch(e => e);
+    expect(err.body).toHaveLength(240);
+  });
+  it('API tương thích OpenAI: kết thúc bằng [DONE] mà không có finish_reason → reject incomplete', async () => {
+    stubChat(sseBody(cPiece('Một '), cPiece('phần'), '[DONE]'));
+    await expect(llmChat({ messages: [], use: useFor('oai-local', 'm') })).rejects.toMatchObject({ kind: 'incomplete', received: 8 });
+  });
+  it('Ollama: stream đóng mà không có dòng done:true → reject incomplete', async () => {
+    stubChat(ndjson(oPiece('Một '), oPiece('phần')));
+    await expect(llmChat({ messages: [], use: useFor('ollama', 'm') })).rejects.toMatchObject({ kind: 'incomplete', received: 8 });
+  });
+  it('dừng vì chạm trần độ dài (done_reason / finish_reason length) → reject length; content_filter → filtered', async () => {
+    stubChat(ndjson(oPiece('Một phần'), { model: 'm', message: { role: 'assistant', content: '' }, done: true, done_reason: 'length' }));
+    await expect(llmChat({ messages: [], use: useFor('ollama', 'm') })).rejects.toMatchObject({ kind: 'length' });
+    stubChat(sseBody(cPiece('Một phần', 'length'), '[DONE]'));
+    await expect(llmChat({ messages: [], use: useFor('oai-local', 'm') })).rejects.toMatchObject({ kind: 'length' });
+    stubChat(sseBody(cPiece('Một phần', 'content_filter'), '[DONE]'));
+    await expect(llmChat({ messages: [], use: useFor('oai-local', 'm') })).rejects.toMatchObject({ kind: 'filtered' });
+  });
+  it('dấu kết thúc bình thường: Ollama done:true (done_reason stop), OpenAI finish_reason stop → trả đủ chữ', async () => {
+    stubChat(ndjson(oPiece('Xin '), oPiece('chào'), { model: 'm', message: { role: 'assistant', content: '' }, done: true, done_reason: 'stop' }));
+    expect(await llmChat({ messages: [], use: useFor('ollama', 'm') })).toBe('Xin chào');
+    stubChat(sseBody(cPiece('Xin '), cPiece('chào', 'stop'), '[DONE]'));
+    expect(await llmChat({ messages: [], use: useFor('oai-local', 'm') })).toBe('Xin chào');
+  });
+
+  it('Tóm tắt: lỗi giữa stream → một request (không nhờ viết lại JSON), hộp lỗi ghi lời server, không thêm phiên bản', async () => {
+    const n = noteWith(5);
+    const { calls } = stubChat(ndjson(oPiece('{"tong_quan":"Cuộc'), { error: 'llama runner process has terminated: signal: killed' }));
+    await enhanceReal(n, null);
+    expect(calls).toHaveLength(1);
+    expect(modalTitle()).toBe('Chưa tóm tắt được');
+    const text = document.querySelector('#modal-root')!.textContent!;
+    expect(text).toContain('Ollama báo lỗi giữa chừng nên câu trả lời chưa xong, chưa lưu: llama runner process has terminated: signal: killed.');
+    expect(text).not.toContain('không đúng định dạng');
+    expect(n.enhanced).toBeNull();
+    expect(n.versions || []).toHaveLength(0);
+    expect(aiCfg().pstatus.ollama).toMatchObject({ ok: false, error: expect.stringContaining('Tóm tắt lỗi: Ollama báo lỗi giữa chừng') });
+  });
+  it('Tóm tắt: stream thiếu done:true → một request, báo chưa xong, không thêm phiên bản', async () => {
+    const n = noteWith(5);
+    const { calls } = stubChat(ndjson(oPiece(sumJSON('cụt'))));
+    await enhanceReal(n, null);
+    expect(calls).toHaveLength(1);
+    expect(document.querySelector('#modal-root')!.textContent).toContain('Ollama dừng giữa chừng, câu trả lời chưa xong nên chưa lưu. Thử lại.');
+    expect(n.enhanced).toBeNull();
+  });
+  it('Tóm tắt nhiều phần: phần 2 lỗi giữa stream → không lưu bản cụt của phần 2 vào chunkCache', async () => {
+    const n = noteWith(30);
+    stubChat((c, i) => i === 1 ? ndjson(oPiece('- [00:10] Ý cụt'), { error: 'model crashed' })() : okReply(c, i));
+    const err: any = await runSummary(n, llm()).catch(e => e);
+    expect(err).toMatchObject({ kind: 'stream', kept: 1, chunks: 3 });
+    const key = Object.keys(n.chunkCache)[0];
+    expect(n.chunkCache[key][0]).toBe('- [00:10] Ý của phần, lượt 1');
+    expect(n.chunkCache[key][1]).toBeFalsy();
+  });
+  it('Chạy 2 model, một bên lỗi giữa stream: cột ghi lời server', async () => {
+    const n = noteWith(5);
+    stubChat(c => c.body.model === 'bad:1' ? ndjson(oPiece('{"a'), { error: 'model crashed' })() : ollamaStream(sumJSON('tốt')));
+    await enhancePair(n, [useFor('ollama', 'qwen2.5:7b'), useFor('ollama', 'bad:1')]);
+    expect(document.querySelector('#pair-1 .pair-err')!.textContent).toContain('Ollama · bad:1 báo lỗi giữa chừng nên câu trả lời chưa xong, chưa lưu: model crashed.');
+  });
+
+  it('Hỏi đáp: lỗi giữa stream → giữ chữ đã hiện trong bong bóng, ghi "Câu trả lời chưa xong" kèm lời server, không lưu vào n.chat', async () => {
+    const n: any = state.notes.find(x => x.id === 'n-retro'); n.chat = [{ role: 'me', text: 'Hỏi?' }];
+    stubChat(ndjson(oPiece('Nhóm chốt '), { error: 'model crashed' }));
+    const bubble = document.createElement('div');
+    await chatReal(n, 'Hỏi?', bubble);
+    expect(n.chat).toHaveLength(1);
+    expect(bubble.textContent).toContain('Nhóm chốt');
+    expect(bubble.textContent).toContain('Câu trả lời chưa xong. Ollama báo lỗi giữa chừng nên câu trả lời chưa xong, chưa lưu: model crashed.');
+    expect(bubble.querySelector('a[href="#/ai"]')).not.toBeNull();
+  });
+  it('Hỏi đáp: SSE thiếu finish_reason → không lưu vào n.chat, báo chưa xong', async () => {
+    const n: any = state.notes.find(x => x.id === 'n-retro'); n.chat = [{ role: 'me', text: 'Hỏi?' }];
+    aiCfg().llm.provider = 'oai-local';
+    stubChat(sseBody(cPiece('Một phần'), '[DONE]'));
+    const bubble = document.createElement('div');
+    await chatReal(n, 'Hỏi?', bubble);
+    expect(n.chat).toHaveLength(1);
+    expect(bubble.textContent).toContain('Câu trả lời chưa xong.');
+    expect(bubble.textContent).toContain('dừng giữa chừng, câu trả lời chưa xong nên chưa lưu. Thử lại.');
   });
 });
 

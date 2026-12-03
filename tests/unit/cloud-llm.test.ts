@@ -2,6 +2,7 @@ import { freezeTime, mem, modalTitle, mountApp, toasts } from './helpers/env';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { sumJSON } from './helpers/llm';
 import { chatReal } from '../../src/ai/chat';
+import { CHAT_FAIL_KINDS } from '../../electron/cloud-chat';
 import { chatCloud, cloudError } from '../../src/ai/cloud';
 import { llmChat, NUM_CTX_MAX } from '../../src/ai/llm';
 import { useFor } from '../../src/ai/providers';
@@ -256,6 +257,10 @@ describe('hỏi đáp qua đám mây', () => {
     ['429', { ok: false, kind: 'quota', status: 429 } as AiChatResult, 'Hết hạn mức hoặc gọi quá nhanh. Thử lại sau.'],
     ['401', { ok: false, kind: 'auth', status: 401 } as AiChatResult, 'Key không hợp lệ hoặc đã bị thu hồi.'],
     ['mất mạng', { ok: false, kind: 'net' } as AiChatResult, 'Không tới được Anthropic. Kiểm tra mạng rồi thử lại.'],
+    // #84: máy chủ im lặng quá ngưỡng không phải lỗi mạng
+    ['máy chủ im lặng', { ok: false, kind: 'timeout', status: 200, received: 42 } as AiChatResult, 'Máy chủ Anthropic không trả lời sau khi gửi 42 ký tự, câu trả lời chưa xong nên chưa lưu. Thử lại, hoặc chọn model khác trong Model AI.'],
+    ['stream thiếu dấu kết thúc', { ok: false, kind: 'incomplete', status: 200, received: 9 } as AiChatResult, 'Anthropic dừng giữa chừng, câu trả lời chưa xong nên chưa lưu. Thử lại.'],
+    ['chạm trần độ dài', { ok: false, kind: 'length', status: 200, received: 9 } as AiChatResult, 'Câu trả lời dài quá giới hạn của model nên bị cắt, chưa lưu. Chọn model khác trong Model AI rồi thử lại.'],
   ])('lỗi %s: bong bóng "Chưa hỏi được model." kèm câu lỗi và link Kiểm tra Model AI, không lưu câu trả lời', async (_n, reply, msg) => {
     mockDesktop(reply);
     using('anthropic', 'claude-a');
@@ -290,8 +295,20 @@ describe('chatCloud và cloudError', () => {
     await expect(chatCloud({ provider: 'openai', model: 'm', messages: [] }, { signal: ctrl.signal })).rejects.toMatchObject({ name: 'AbortError' });
     expect(m.chat).not.toHaveBeenCalled();
   });
+  it('cloudError: mọi kind tiến trình chính có thể trả (CHAT_FAIL_KINDS) có câu riêng, không rơi vào câu mặc định; chỉ net nói tới mạng', () => {
+    const fallback = cloudError('openai', 'kind-lạ');
+    for (const k of CHAT_FAIL_KINDS) {
+      const msg = cloudError('openai', k, 503, 'm', 10);
+      // unsupported: nhà cung cấp chưa có trong bản này, đúng nghĩa câu mặc định
+      if (k !== 'unsupported') expect(msg, k).not.toBe(fallback);
+      if (k !== 'net') expect(msg, k).not.toMatch(/mạng/i);
+    }
+  });
   it('cloudError: mọi loại lỗi có câu tiếng Việt, loại lạ có câu mặc định', () => {
-    for (const k of ['auth', 'quota', 'net', 'server', 'busy', 'nokey', 'ipc', 'web', 'ctx', 'model', 'unsupported']) expect(cloudError('gemini', k, 500, 'g')).toMatch(/\S/);
+    for (const k of ['auth', 'quota', 'net', 'server', 'busy', 'nokey', 'ipc', 'web', 'ctx', 'model', 'unsupported', 'timeout', 'incomplete', 'length']) expect(cloudError('gemini', k, 500, 'g')).toMatch(/\S/);
+    // #84: hết giờ vì máy chủ im lặng không bảo người dùng kiểm tra mạng
+    for (const k of ['timeout', 'incomplete', 'length']) expect(cloudError('openai', k, 200, 'g', 120)).not.toMatch(/mạng/i);
+    expect(cloudError('openai', 'timeout')).toBe('Máy chủ OpenAI không trả lời, câu trả lời chưa xong nên chưa lưu. Thử lại, hoặc chọn model khác trong Model AI.');
     expect(cloudError('gemini', 'model', undefined, '')).toBe('Google không có model đã chọn. Bấm Kết nối lại rồi chọn model khác trong Model AI.');
     expect(cloudError('gemini', 'busy', 503)).toBe('Máy chủ Google đang quá tải (mã 503), đã tự thử lại nhưng chưa được. Đợi vài phút rồi thử lại, hoặc đổi sang model khác (ví dụ bản Flash).');
     expect(cloudError('anthropic', 'busy', 529)).toContain('(ví dụ bản Haiku)');

@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { cloudChat, parseChatRequest, RETRY_DEFAULT, retryAfterMs, type ChatOpts, type ChatRequest, type RetryInfo } from '../../electron/cloud-chat';
+import { CHAT_FAIL_KINDS, cloudChat, IDLE_TIMEOUT_MS, MAX_TOTAL_MS, parseChatRequest, RETRY_DEFAULT, retryAfterMs, type ChatOpts, type ChatRequest, type RetryInfo } from '../../electron/cloud-chat';
+import { cloudError } from '../../src/ai/cloud';
 import type { FetchImpl } from '../../electron/cloud-models';
 
 /* Tóm tắt và hỏi đáp qua đám mây ở tiến trình chính: fetch luôn là mock, không gọi mạng thật, không dùng key thật. */
@@ -26,7 +27,7 @@ const mock = (...responses: Response[]) => {
 };
 const callOf = (f: ReturnType<typeof mock>, i = 0) => ({ url: f.mock.calls[i][0] as string, init: f.mock.calls[i][1], headers: f.mock.calls[i][1].headers as Record<string, string>, body: JSON.parse(f.mock.calls[i][1].body as string) });
 
-const openaiStream = (parts: string[]) => sse(parts.map(p => ({ object: 'chat.completion.chunk', choices: [{ index: 0, delta: { content: p } }] })), { done: true });
+const openaiStream = (parts: string[]) => sse([...parts.map(p => ({ object: 'chat.completion.chunk', choices: [{ index: 0, delta: { content: p }, finish_reason: null }] })), { object: 'chat.completion.chunk', choices: [{ index: 0, delta: {}, finish_reason: 'stop' }] }], { done: true });
 const anthropicStream = (parts: string[]) => sse([
   { type: 'message_start', message: { id: 'msg_1', role: 'assistant' } },
   { type: 'content_block_start', index: 0, content_block: { type: 'text', text: '' } },
@@ -35,7 +36,7 @@ const anthropicStream = (parts: string[]) => sse([
   { type: 'message_delta', delta: { stop_reason: 'end_turn' } },
   { type: 'message_stop' },
 ]);
-const geminiStream = (parts: string[]) => sse(parts.map(p => ({ candidates: [{ content: { parts: [{ text: p }], role: 'model' }, index: 0 }] })), { crlf: true });
+const geminiStream = (parts: string[]) => sse(parts.map((p, i) => ({ candidates: [{ content: { parts: [{ text: p }], role: 'model' }, index: 0, ...(i === parts.length - 1 ? { finishReason: 'STOP' } : {}) }] })), { crlf: true });
 
 describe('electron/cloud-chat: cloudChat', () => {
   afterEach(() => { vi.restoreAllMocks(); });
@@ -285,12 +286,12 @@ describe('electron/cloud-chat: cloudChat', () => {
     for (const s of spies) expect(s).not.toHaveBeenCalled();
   });
 
-  it('quá thời gian (opts.timeoutMs): huỷ request và trả net, không thử lại', async () => {
+  it('máy chủ không trả phần đầu trong opts.timeoutMs: huỷ request, trả timeout (không phải net), không thử lại', async () => {
     const f = vi.fn<FetchImpl>((_url, init) => new Promise<Response>((_resolve, reject) => {
       init.signal!.addEventListener('abort', () => reject(init.signal!.reason));
     }));
     const r = await cloudChat(req('openai'), KEY, f, { ...FAST, timeoutMs: 20 });
-    expect(r).toEqual({ ok: false, kind: 'net' });
+    expect(r).toEqual({ ok: false, kind: 'timeout' });
     expect(f).toHaveBeenCalledTimes(1);
     expect(f.mock.calls[0][1].signal!.aborted).toBe(true);
   });
@@ -327,14 +328,192 @@ describe('electron/cloud-chat: cloudChat', () => {
     expect(h).toHaveBeenCalledTimes(1);
   });
 
-  it('gemini: mẩu không có text (bị chặn an toàn) bỏ qua, trả chữ rỗng', async () => {
+  // Trước #85 trả ok với chữ rỗng: hỏi đáp lưu "Model không trả lời gì", tóm tắt nhờ viết lại JSON. Giờ báo đúng là bị bộ lọc chặn.
+  it('gemini: mẩu không có text (bị chặn an toàn): filtered, không trả như đã xong', async () => {
     const f = mock(sse([{ candidates: [{ finishReason: 'SAFETY', index: 0 }] }]));
-    expect(await cloudChat(req('gemini'), KEY, f)).toEqual({ ok: true, text: '' });
+    expect(await cloudChat(req('gemini'), KEY, f)).toEqual({ ok: false, kind: 'filtered', status: 200, received: 0 });
+    const g = mock(sse([{ promptFeedback: { blockReason: 'PROHIBITED_CONTENT' } }]));
+    expect(await cloudChat(req('gemini'), KEY, g)).toEqual({ ok: false, kind: 'filtered', status: 200, received: 0 });
   });
 
   it('dòng data cuối không có xuống dòng vẫn được đọc', async () => {
-    const f = mock(new Response('data: {"choices":[{"delta":{"content":"Xin "}}]}\n\ndata: {"choices":[{"delta":{"content":"chào"}}]}', { status: 200 }));
+    const f = mock(new Response('data: {"choices":[{"delta":{"content":"Xin "}}]}\n\ndata: {"choices":[{"delta":{"content":"chào"},"finish_reason":"stop"}]}', { status: 200 }));
     expect(await cloudChat(req('openai'), KEY, f)).toEqual({ ok: true, text: 'Xin chào' });
+  });
+});
+
+/* #84: hết giờ tính theo lúc im lặng, không theo tổng thời gian. fetch giả giống fetch thật: signal huỷ thì body lỗi theo.
+   AbortSignal.timeout chạy bằng đồng hồ nội bộ của Node mà fake timer không chạm tới: thay bằng bản dùng setTimeout
+   để test thấy đúng đồng hồ của code (trên main, đồng hồ tổng 120 giây cắt stream đang chạy). */
+const enc = new TextEncoder();
+const chunk = (text: string) => enc.encode(`data: ${JSON.stringify({ choices: [{ index: 0, delta: { content: text }, finish_reason: null }] })}\n\n`);
+const finishChunk = enc.encode(`data: ${JSON.stringify({ choices: [{ index: 0, delta: {}, finish_reason: 'stop' }] })}\n\ndata: [DONE]\n\n`);
+/** Mỗi `everyMs` gửi một mẩu `tok{i} `, đủ `count` mẩu thì gửi dấu kết thúc (count = Infinity: không bao giờ hết).
+    stallAfter: gửi chừng ấy mẩu rồi im lặng, không đóng kết nối. */
+function timedFetch({ everyMs, count, stallAfter = Infinity }: { everyMs: number; count: number; stallAfter?: number }) {
+  return vi.fn<FetchImpl>(async (_url, init) => {
+    let i = 0; let timer: ReturnType<typeof setTimeout> | undefined;
+    const body = new ReadableStream<Uint8Array>({
+      start(c) {
+        const onAbort = () => { clearTimeout(timer); try { c.error(init.signal!.reason); } catch { /* đã đóng */ } };
+        init.signal!.addEventListener('abort', onAbort, { once: true });
+        const tick = () => {
+          if (i >= stallAfter) return;
+          if (i >= count) { c.enqueue(finishChunk); c.close(); return; }
+          c.enqueue(chunk(`tok${i++} `)); timer = setTimeout(tick, everyMs);
+        };
+        timer = setTimeout(tick, everyMs);
+      },
+    });
+    return new Response(body, { status: 200, headers: { 'Content-Type': 'text/event-stream' } });
+  });
+}
+const tokens = (n: number) => Array.from({ length: n }, (_, i) => `tok${i} `).join('');
+
+describe('electron/cloud-chat: hết giờ theo lúc im lặng (#84)', () => {
+  afterEach(() => { vi.useRealTimers(); vi.restoreAllMocks(); });
+  const fakeClock = () => {
+    vi.useFakeTimers();
+    vi.spyOn(AbortSignal, 'timeout').mockImplementation(ms => { const c = new AbortController(); setTimeout(() => c.abort(new DOMException('The operation timed out.', 'TimeoutError')), ms); return c.signal; });
+  };
+
+  it('mặc định: ngưỡng im lặng 120 giây, trần tổng 10 phút', () => {
+    expect(IDLE_TIMEOUT_MS).toBe(120_000);
+    expect(MAX_TOTAL_MS).toBe(600_000);
+  });
+
+  it('stream trả token đều mỗi giây trong 150 giây: nhận đủ, không huỷ', async () => {
+    fakeClock();
+    const f = timedFetch({ everyMs: 1000, count: 150 });
+    const pieces: string[] = [];
+    const p = cloudChat(req('openai'), KEY, f, { onText: x => pieces.push(x) });
+    await vi.advanceTimersByTimeAsync(152_000);
+    expect(await p).toEqual({ ok: true, text: tokens(150) });
+    expect(pieces).toHaveLength(150);
+    expect(f.mock.calls[0][1].signal!.aborted).toBe(false);
+    expect(f).toHaveBeenCalledTimes(1);
+  });
+
+  it('đồng hồ thật, ngưỡng ngắn: token mỗi 20 ms trong 300 ms với timeoutMs 100 vẫn nhận đủ', async () => {
+    const f = timedFetch({ everyMs: 20, count: 15 });
+    expect(await cloudChat(req('openai'), KEY, f, { timeoutMs: 100 })).toEqual({ ok: true, text: tokens(15) });
+  });
+
+  it('nhận vài mẩu rồi im lặng quá ngưỡng: kind timeout kèm số ký tự đã nhận, không thử lại; câu báo không nói tới mạng', async () => {
+    fakeClock();
+    const f = timedFetch({ everyMs: 1000, count: 100, stallAfter: 3 });
+    const p = cloudChat(req('openai'), KEY, f, FAST);
+    await vi.advanceTimersByTimeAsync(3000 + IDLE_TIMEOUT_MS - 1000);
+    let settled = false; p.then(() => { settled = true; });
+    await vi.advanceTimersByTimeAsync(0);
+    expect(settled).toBe(false);
+    await vi.advanceTimersByTimeAsync(2000);
+    const r = await p;
+    expect(r).toEqual({ ok: false, kind: 'timeout', status: 200, received: tokens(3).length });
+    expect(f).toHaveBeenCalledTimes(1);
+    const msg = cloudError('openai', 'timeout', 200, 'm', tokens(3).length);
+    expect(msg).toContain('không trả lời');
+    expect(msg).not.toMatch(/mạng/i);
+  });
+
+  it('stream không bao giờ kết thúc: dừng ở trần tổng (opts.maxMs), kind timeout', async () => {
+    fakeClock();
+    const f = timedFetch({ everyMs: 1000, count: Infinity });
+    const p = cloudChat(req('openai'), KEY, f, { maxMs: 30_000 });
+    await vi.advanceTimersByTimeAsync(31_000);
+    expect(await p).toMatchObject({ ok: false, kind: 'timeout', status: 200 });
+  });
+
+  it('đã có header nhưng chưa gửi byte nào, im lặng quá ngưỡng: timeout, received 0, không thử lại', async () => {
+    fakeClock();
+    const f = timedFetch({ everyMs: 1000, count: 100, stallAfter: 0 });
+    const p = cloudChat(req('openai'), KEY, f, FAST);
+    await vi.advanceTimersByTimeAsync(IDLE_TIMEOUT_MS + 1);
+    expect(await p).toEqual({ ok: false, kind: 'timeout', status: 200, received: 0 });
+    expect(f).toHaveBeenCalledTimes(1);
+  });
+
+  it('đang chờ thử lại (503) không tính là im lặng: backoff dài hơn ngưỡng vẫn gọi lại được', async () => {
+    fakeClock();
+    const f = mock(fail(503, '{}', { 'retry-after': '3' }), openaiStream(['ok']));
+    const p = cloudChat(req('openai'), KEY, f, { timeoutMs: 2000 });
+    await vi.advanceTimersByTimeAsync(3500);
+    expect(await p).toEqual({ ok: true, text: 'ok' });
+    expect(f).toHaveBeenCalledTimes(2);
+  });
+
+  it('người dùng huỷ giữa stream: net như trước, không báo hết giờ', async () => {
+    fakeClock();
+    const ctrl = new AbortController();
+    const f = timedFetch({ everyMs: 1000, count: 100 });
+    const p = cloudChat(req('openai'), KEY, f, { signal: ctrl.signal });
+    await vi.advanceTimersByTimeAsync(3500);
+    ctrl.abort();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(await p).toEqual({ ok: false, kind: 'net', status: 200 });
+  });
+
+  it('body không tự huỷ theo signal (mock, proxy lạ): vẫn dừng đúng ngưỡng im lặng', async () => {
+    fakeClock();
+    const f = mock(new Response(new ReadableStream<Uint8Array>({ start(c) { c.enqueue(chunk('Xin ')); } }), { status: 200 }));
+    const p = cloudChat(req('openai'), KEY, f, { timeoutMs: 5000 });
+    await vi.advanceTimersByTimeAsync(5001);
+    expect(await p).toEqual({ ok: false, kind: 'timeout', status: 200, received: 4 });
+  });
+});
+
+/* #85 cùng lớp ở đám mây: stream đóng mà thiếu dấu kết thúc thì câu trả lời chưa xong; dừng vì trần token thì bị cắt. */
+describe('electron/cloud-chat: dấu kết thúc của stream', () => {
+  it.each([
+    ['openai', sse([{ choices: [{ delta: { content: 'Một phần' } }] }], { done: true })],
+    ['anthropic', sse([{ type: 'message_start' }, { type: 'content_block_delta', delta: { type: 'text_delta', text: 'Một phần' } }])],
+    ['gemini', sse([{ candidates: [{ content: { parts: [{ text: 'Một phần' }] } }] }])],
+  ])('%s: thiếu dấu kết thúc → incomplete kèm số ký tự, không thử lại', async (pid, res) => {
+    const f = mock(res as Response, openaiStream(['không tới đây']));
+    expect(await cloudChat(req(pid as string), KEY, f, FAST)).toEqual({ ok: false, kind: 'incomplete', status: 200, received: 8 });
+    expect(f).toHaveBeenCalledTimes(1);
+  });
+  it.each([
+    ['openai', sse([{ choices: [{ delta: { content: 'Một phần' }, finish_reason: 'length' }] }], { done: true })],
+    ['anthropic', sse([{ type: 'content_block_delta', delta: { type: 'text_delta', text: 'Một phần' } }, { type: 'message_delta', delta: { stop_reason: 'max_tokens' } }, { type: 'message_stop' }])],
+    ['gemini', sse([{ candidates: [{ content: { parts: [{ text: 'Một phần' }] }, finishReason: 'MAX_TOKENS' }] }])],
+  ])('%s: dừng vì trần token → length, không trả như đã xong', async (pid, res) => {
+    expect(await cloudChat(req(pid as string), KEY, mock(res as Response), FAST)).toEqual({ ok: false, kind: 'length', status: 200, received: 8 });
+  });
+  it.each([
+    ['openai', sse([{ choices: [{ delta: { content: 'Một phần' }, finish_reason: 'content_filter' }] }], { done: true })],
+    ['anthropic', sse([{ type: 'content_block_delta', delta: { type: 'text_delta', text: 'Một phần' } }, { type: 'message_delta', delta: { stop_reason: 'refusal' } }, { type: 'message_stop' }])],
+    ['gemini', sse([{ candidates: [{ content: { parts: [{ text: 'Một phần' }] }, finishReason: 'RECITATION' }] }])],
+  ])('%s: dừng vì bộ lọc nội dung → filtered, message_stop theo sau không ghi đè', async (pid, res) => {
+    expect(await cloudChat(req(pid as string), KEY, mock(res as Response), FAST)).toEqual({ ok: false, kind: 'filtered', status: 200, received: 8 });
+  });
+  it.each([['openai', 'tool_calls'], ['anthropic', 'stop_sequence'], ['anthropic', 'end_turn']])('%s: mã kết thúc bình thường %s → xong', async (pid, reason) => {
+    const res = pid === 'openai' ? sse([{ choices: [{ delta: { content: 'ok' }, finish_reason: reason }] }])
+      : sse([{ type: 'content_block_delta', delta: { type: 'text_delta', text: 'ok' } }, { type: 'message_delta', delta: { stop_reason: reason } }, { type: 'message_stop' }]);
+    expect(await cloudChat(req(pid), KEY, mock(res))).toEqual({ ok: true, text: 'ok' });
+  });
+
+  /* Bảng tổ hợp (plan-review): cách stream kết thúc × đã có chữ hay chưa. Mỗi ô một kỳ vọng. */
+  const ev = (content?: string, finish: string | null = null) => ({ choices: [{ delta: content === undefined ? {} : { content }, finish_reason: finish }] });
+  it.each([
+    ['stop, có chữ', [ev('ab'), ev(undefined, 'stop')], { ok: true, text: 'ab' }],
+    ['stop, chưa có chữ', [ev(undefined, 'stop')], { ok: true, text: '' }],
+    ['length, có chữ', [ev('ab', 'length')], { ok: false, kind: 'length', status: 200, received: 2 }],
+    ['length, chưa có chữ', [ev(undefined, 'length')], { ok: false, kind: 'length', status: 200, received: 0 }],
+    ['lọc nội dung, có chữ', [ev('ab', 'content_filter')], { ok: false, kind: 'filtered', status: 200, received: 2 }],
+    ['lọc nội dung, chưa có chữ', [ev(undefined, 'content_filter')], { ok: false, kind: 'filtered', status: 200, received: 0 }],
+    ['thiếu dấu kết thúc, có chữ', [ev('ab')], { ok: false, kind: 'incomplete', status: 200, received: 2 }],
+    ['thiếu dấu kết thúc, chưa có chữ', [], { ok: false, kind: 'incomplete', status: 200, received: 0 }],
+    ['error giữa stream, có chữ', [ev('ab'), { error: { message: 'boom' } }], { ok: false, kind: 'server' }],
+    ['error giữa stream, chưa có chữ', [{ error: { message: 'boom' } }], { ok: false, kind: 'server' }],
+  ])('openai, %s', async (_name, events, want) => {
+    const f = mock(sse(events as unknown[], { done: true }), openaiStream(['không tới đây']));
+    expect(await cloudChat(req('openai'), KEY, f, FAST)).toEqual(want);
+    expect(f).toHaveBeenCalledTimes(1);
+  });
+
+  it('anthropic: stop_reason end_turn rồi message_stop → xong', async () => {
+    expect(await cloudChat(req('anthropic'), KEY, mock(anthropicStream(['ok'])))).toEqual({ ok: true, text: 'ok' });
   });
 });
 
