@@ -4,6 +4,7 @@ import { $, esc, icon } from '../core/dom';
 import { toast } from '../core/toast';
 import { save } from '../data/save';
 import { refreshPermUI } from '../screens/settings';
+import { t } from '../i18n';
 
 /* ---------- Quyền micro và thiết bị ---------- */
 export const perm: Record<string, any> = { state: 'unknown', devices: [], watched: false };
@@ -21,24 +22,24 @@ export async function micPermState() {
 export async function listMics() { try { perm.devices = (await navigator.mediaDevices.enumerateDevices()).filter(d => d.kind === 'audioinput'); } catch (e) { perm.devices = []; } return perm.devices; }
 export function micOptions(sel) {
   const list = perm.devices.filter(d => d.deviceId && d.deviceId !== 'default' && d.deviceId !== 'communications');
-  return `<option value="default" ${sel === 'default' ? 'selected' : ''}>Mặc định của máy</option>` + list.map((d, i) => `<option value="${esc(d.deviceId)}" ${d.deviceId === sel ? 'selected' : ''}>${esc(d.label || 'Micro ' + (i + 1))}</option>`).join('');
+  return `<option value="default" ${sel === 'default' ? 'selected' : ''}>${t('recording.mic.systemDefault')}</option>` + list.map((d, i) => `<option value="${esc(d.deviceId)}" ${d.deviceId === sel ? 'selected' : ''}>${esc(d.label || t('recording.mic.n', { n: i + 1 }))}</option>`).join('');
 }
-const PERM_TEXT = { granted: ['badge-done', 'check', 'Đã cho phép'], prompt: ['badge-soon', 'info', 'Chưa cho phép'], denied: ['badge-raw', 'alert', 'Đang bị chặn'], unsupported: ['badge-raw', 'alert', 'Không dùng được'], unknown: ['badge-later', 'clock', 'Đang kiểm tra'] };
-export function permBadge(st) { const [c, ic, t] = PERM_TEXT[st] || PERM_TEXT.unknown; return `<span class="badge ${c}">${icon(ic, 'icon icon-sm')}${t}</span>`; }
+const PERM_TEXT = () => ({ granted: ['badge-done', 'check', t('recording.perm.granted')], prompt: ['badge-soon', 'info', t('recording.perm.prompt')], denied: ['badge-raw', 'alert', t('recording.perm.denied')], unsupported: ['badge-raw', 'alert', t('recording.perm.unsupported')], unknown: ['badge-later', 'clock', t('recording.perm.unknown')] });
+export function permBadge(st) { const texts = PERM_TEXT(); const [c, ic, label] = texts[st] || texts.unknown; return `<span class="badge ${c}">${icon(ic, 'icon icon-sm')}${label}</span>`; }
 export function browserGuide() {
-  if (isDesktop()) return 'Mở Cài đặt hệ thống › Quyền riêng tư và bảo mật › Micro, bật Cú Nốt rồi mở lại app.';
+  if (isDesktop()) return t('recording.guide.desktop');
   const ua = navigator.userAgent;
-  if (/Edg\//.test(ua)) return 'Edge: bấm biểu tượng ổ khoá cạnh thanh địa chỉ › Quyền cho trang này › Micro › Cho phép, rồi tải lại trang.';
-  if (/Chrome\//.test(ua)) return 'Chrome: bấm biểu tượng cạnh thanh địa chỉ › Cài đặt trang web › Micro › Cho phép, rồi tải lại trang.';
-  if (/Firefox\//.test(ua)) return 'Firefox: bấm biểu tượng micro gạch chéo trên thanh địa chỉ › Bỏ chặn, rồi thử lại.';
-  if (/Safari\//.test(ua)) return 'Safari: menu Safari › Cài đặt cho trang web này › Micro › Cho phép.';
-  return 'Mở cài đặt trang web của trình duyệt, cho phép Micro rồi tải lại trang.';
+  if (/Edg\//.test(ua)) return t('recording.guide.edge');
+  if (/Chrome\//.test(ua)) return t('recording.guide.chrome');
+  if (/Firefox\//.test(ua)) return t('recording.guide.firefox');
+  if (/Safari\//.test(ua)) return t('recording.guide.safari');
+  return t('recording.guide.other');
 }
 export function micConstraints() { const c = recCfg(); const a: Record<string, any> = { echoCancellation: c.echo, noiseSuppression: c.noise, autoGainControl: c.agc }; if (c.micId && c.micId !== 'default') a.deviceId = { exact: c.micId }; return { audio: a }; }
 export async function getMic() {
   try { return await navigator.mediaDevices.getUserMedia(micConstraints()); }
   catch (err) {
-    if (err && (err.name === 'OverconstrainedError' || err.name === 'NotFoundError') && recCfg().micId !== 'default') { recCfg().micId = 'default'; save(); toast('Không thấy micro đã chọn. Mình chuyển sang micro mặc định.', 'info', 3500); return navigator.mediaDevices.getUserMedia(micConstraints()); }
+    if (err && (err.name === 'OverconstrainedError' || err.name === 'NotFoundError') && recCfg().micId !== 'default') { recCfg().micId = 'default'; save(); toast(t('recording.mic.fallbackDefault'), 'info', 3500); return navigator.mediaDevices.getUserMedia(micConstraints()); }
     throw err;
   }
 }
@@ -47,7 +48,7 @@ export function stopStream(s) { if (s) s.getTracks().forEach(t => { t.onended = 
 
 export function refreshMicSelects() { const sel = $('#mic-select'); if (sel) sel.innerHTML = micOptions(recCfg().micId); const ps = $('#pc-mic'); if (ps) ps.innerHTML = micOptions(recCfg().micId); }
 export function realMics() { return perm.devices.filter(d => d.deviceId && d.deviceId !== 'default' && d.deviceId !== 'communications'); }
-export function micLabel(id) { return id === 'default' ? 'Mặc định của máy' : ((perm.devices.find(d => d.deviceId === id) || {}).label || 'micro đã chọn'); }
+export function micLabel(id) { return id === 'default' ? t('recording.mic.systemDefault') : ((perm.devices.find(d => d.deviceId === id) || {}).label || t('recording.mic.selected')); }
 
 /* Micro im lặng hoàn toàn (tắt tiếng phần cứng, hỏng) thì thử các micro khác đang có tiếng.
    Ngưỡng thấp vì micro còn sống luôn có tiếng nền, kể cả trong phòng yên tĩnh. */
@@ -65,7 +66,7 @@ export async function ensureLiveMic(stream) {
   const c = recCfg(); const track = stream.getAudioTracks()[0]; const cur = track && track.getSettings ? track.getSettings().deviceId : c.micId;
   for (const dev of realMics().filter(d => d.deviceId !== cur).slice(0, 3)) {
     let s; try { s = await navigator.mediaDevices.getUserMedia({ audio: { ...micConstraints().audio, deviceId: { exact: dev.deviceId } } }); } catch (e) { continue; }
-    if (await streamLevel(s) > 0.01) { const was = micLabel(c.micId); stopStream(stream); c.micId = dev.deviceId; c.lastOk = { micId: c.micId, source: c.source, at: Date.now() }; save(); toast(`“${esc(was)}” không thu được tiếng. Mình đã chuyển sang “${esc(dev.label || 'micro khác')}”.`, 'info', 5000); return s; }
+    if (await streamLevel(s) > 0.01) { const was = micLabel(c.micId); stopStream(stream); c.micId = dev.deviceId; c.lastOk = { micId: c.micId, source: c.source, at: Date.now() }; save(); toast(t('recording.mic.switched', { from: esc(was), to: esc(dev.label || t('recording.mic.other')) }), 'info', 5000); return s; }
     stopStream(s);
   }
   return stream;

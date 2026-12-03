@@ -12,6 +12,7 @@ import { go } from '../router';
 import { mascot } from '../shell/widgets';
 import { audioExt, dropAudio } from './files';
 import { clearPending, PENDING_KEY, pendingPart } from './capture';
+import { t } from '../i18n';
 
 /* ---------- Khôi phục bản ghi dang dở ---------- */
 /** Ghép các mẩu theo thứ tự từ mẩu 0 (có header webm), dừng ở mẩu đầu tiên bị thiếu. */
@@ -31,17 +32,17 @@ export async function checkRecovery() {
   const blob = await (typeof meta.parts === 'number' ? pendingBlob(meta) : AudioDB.get('pending').catch(() => null));
   if (!blob || !blob.size) { clearPending(); return false; }
   recovery.blob = blob; recovery.meta = meta;
-  openModal({ title: 'Khôi phục bản ghi dang dở?', body: `<div class="od-row-top" style="--od-gap:16px">${mascot('done', 'mascot-sm')}<div class="od-stack" style="--od-gap:8px"><p>Lần trước trang bị đóng khi đang ghi “${esc(meta.title)}”. Mình vẫn giữ được phần đã ghi.</p><p class="small muted od-nowrap">${fmtTimer(meta.seconds)} · ${fmtBytes(blob.size)}</p></div></div>`,
-    foot: `<button class="btn btn-ghost" data-action="recover-drop">Bỏ bản ghi</button><button class="btn btn-primary" data-action="recover-save">${icon('check', 'icon icon-sm')}Khôi phục</button>` });
+  openModal({ title: t('recording.recover.title'), body: `<div class="od-row-top" style="--od-gap:16px">${mascot('done', 'mascot-sm')}<div class="od-stack" style="--od-gap:8px"><p>${t('recording.recover.body', { title: esc(meta.title) })}</p><p class="small muted od-nowrap">${fmtTimer(meta.seconds)} · ${fmtBytes(blob.size)}</p></div></div>`,
+    foot: `<button class="btn btn-ghost" data-action="recover-drop">${t('recording.recover.drop')}</button><button class="btn btn-primary" data-action="recover-save">${icon('check', 'icon icon-sm')}${t('recording.recover.save')}</button>` });
   return true;
 }
 export const recovery: Record<string, any> = { blob: null, meta: null };
-export function recoverFailText() { return `Không lưu lại được vào ${isDesktop() ? 'Cú Nốt' : 'trình duyệt'}. Mình đã tải file về máy.`; }
+export function recoverFailText() { return isDesktop() ? t('recording.recover.failDesktop') : t('recording.recover.failWeb'); }
 export async function recoverSave() {
   const { blob, meta } = recovery; if (!blob) return;
   let n = noteById(meta.noteId); if (!n) { n = blankNote(meta.title); state.notes.unshift(n); }
   dropAudio(n); const id = uid('a');
   try { await AudioDB.put(id, blob); } catch (e) { downloadBlob(`${slug(meta.title)}.${audioExt(meta.mime)}`, blob); toast(recoverFailText(), 'error', 5000); clearPending(); closeModal(); return; }
   n.audio = { id, mime: blob.type || meta.mime, size: blob.size, duration: meta.seconds, createdAt: Date.now(), recovered: true };
-  clearPending(); recovery.blob = null; save(); closeModal(true); go('note/' + n.id); toast('Đã khôi phục bản ghi.', 'success');
+  clearPending(); recovery.blob = null; save(); closeModal(true); go('note/' + n.id); toast(t('recording.recover.done'), 'success');
 }

@@ -5,6 +5,7 @@ import { save } from '../data/save';
 import { media } from '../recording/capture';
 import { appendLine, scheduleLine, showInterim } from '../recording/live';
 import { render } from '../router';
+import { t } from '../i18n';
 
 /* ---------- Nhận dạng giọng nói của trình duyệt (Web Speech) ---------- */
 // Electron có webkitSpeechRecognition nhưng không nhận dạng được (không có dịch vụ của Google): bản desktop coi như không có.
@@ -24,7 +25,7 @@ export function speechStart(n, local) {
       }
       showInterim(interim.trim());
     };
-    sr.onerror = ev => { if (ev.error === 'not-allowed' || ev.error === 'service-not-allowed' || ev.error === 'network' || ev.error === 'language-not-supported') { media.srOn = false; n.tsource = 'model-sample'; save(); toast('Trình duyệt không nhận dạng được giọng nói lúc này. Mình chuyển sang lời thoại mẫu, file ghi âm vẫn được lưu.', 'info', 4500); scheduleLine(); render(); } };
+    sr.onerror = ev => { if (ev.error === 'not-allowed' || ev.error === 'service-not-allowed' || ev.error === 'network' || ev.error === 'language-not-supported') { media.srOn = false; n.tsource = 'model-sample'; save(); toast(t('transcript.speech.fallback'), 'info', 4500); scheduleLine(); render(); } };
     sr.onend = () => { if (media.srOn && rec.active && !rec.paused) { try { sr.start(); } catch (e) { /* đang chạy */ } } };
     sr.start();
   } catch (e) { media.srOn = false; n.tsource = 'model-sample'; save(); scheduleLine(); }

@@ -3,6 +3,7 @@ import { DATA_VERSION, migrate } from './migrate';
 import { dropDraft, save } from './save';
 import { clearStoreIssue } from './store';
 import type { AppState } from './types';
+import { t } from '../i18n';
 
 /* =====================================================================
    SAO LƯU / KHÔI PHỤC (#91): một file JSON chứa cả kho (ghi chú, thư mục, nhãn, mẫu, cài đặt) để chép sang máy khác
@@ -32,12 +33,12 @@ export function makeBackup(s: AppState = state, now = new Date()): string {
 /** Tên file sao lưu theo ngày trên máy: cu-not-sao-luu-2026-12-03.json */
 export function backupName(now = new Date()) {
   const p = (x: number) => String(x).padStart(2, '0');
-  return `cu-not-sao-luu-${now.getFullYear()}-${p(now.getMonth() + 1)}-${p(now.getDate())}.json`;
+  return t('data.backup.fileName', { date: `${now.getFullYear()}-${p(now.getMonth() + 1)}-${p(now.getDate())}` });
 }
 
 export type BackupRead = { ok: true; data: any; notes: number } | { ok: false; msg: string };
 
-const BAD = 'File này không phải bản sao lưu của Cú Nốt, hoặc đã hỏng. Dữ liệu hiện có giữ nguyên.';
+const BAD = () => t('data.backup.bad');
 const isStr = (x: unknown) => typeof x === 'string';
 const isObj = (x: unknown) => !!x && typeof x === 'object' && !Array.isArray(x);
 /** Mỗi ghi chú đủ các trường màn hình đọc thẳng (n.raw.trim(), n.transcript.length…), id không trùng */
@@ -59,13 +60,13 @@ const listOk = (arr: unknown, extra: (x: any) => boolean = () => true) => Array.
 /** Đọc và kiểm file sao lưu, chưa đổi gì trong app. Lỗi thì trả câu báo người dùng. */
 export function readBackup(text: string): BackupRead {
   let f: any;
-  try { f = JSON.parse(text); } catch (e) { return { ok: false, msg: BAD }; }
-  if (!isObj(f) || f.format !== BACKUP_FORMAT || !isObj(f.state)) return { ok: false, msg: BAD };
+  try { f = JSON.parse(text); } catch (e) { return { ok: false, msg: BAD() }; }
+  if (!isObj(f) || f.format !== BACKUP_FORMAT || !isObj(f.state)) return { ok: false, msg: BAD() };
   const s = f.state;
   const sv = s.schemaVersion === undefined ? 0 : s.schemaVersion;
-  if (typeof f.version !== 'number' || typeof sv !== 'number') return { ok: false, msg: BAD };
-  if (f.version > BACKUP_VERSION || sv > DATA_VERSION) return { ok: false, msg: 'Bản sao lưu này làm từ bản Cú Nốt mới hơn. Cập nhật Cú Nốt rồi khôi phục lại.' };
-  if (f.version < 1 || !notesOk(s.notes) || !listOk(s.folders) || !listOk(s.templates, t => Array.isArray(t.sections)) || !isObj(s.settings)) return { ok: false, msg: BAD };
+  if (typeof f.version !== 'number' || typeof sv !== 'number') return { ok: false, msg: BAD() };
+  if (f.version > BACKUP_VERSION || sv > DATA_VERSION) return { ok: false, msg: t('data.backup.newer') };
+  if (f.version < 1 || !notesOk(s.notes) || !listOk(s.folders) || !listOk(s.templates, tp => Array.isArray(tp.sections)) || !isObj(s.settings)) return { ok: false, msg: BAD() };
   return { ok: true, data: f, notes: s.notes.length };
 }
 
