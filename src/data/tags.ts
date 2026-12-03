@@ -1,6 +1,7 @@
 import { state } from '../core/state';
 import { normalizeTag } from './tag-name';
 import type { Note } from './types';
+import { t } from '../i18n';
 
 export { normalizeTag, TAG_MAX } from './tag-name';
 
@@ -10,9 +11,9 @@ export { normalizeTag, TAG_MAX } from './tag-name';
 
 /** Lỗi khi thêm nhãn v vào ghi chú n (rỗng hoặc ghi chú đã có), rỗng là hợp lệ. */
 export function tagError(n: Note, v: string): string {
-  const t = normalizeTag(v);
-  if (!t) return 'Nhập tên nhãn.';
-  return (n.tags || []).includes(t) ? `Ghi chú đã có nhãn “${t}”.` : '';
+  const tag = normalizeTag(v);
+  if (!tag) return t('data.tag.empty');
+  return (n.tags || []).includes(tag) ? t('data.tag.exists', { tag }) : '';
 }
 
 /** Thêm nhãn đã chuẩn hoá; trả lại nhãn đó, hoặc '' khi tagError không rỗng (không đổi gì). */

@@ -1,3 +1,23 @@
 /* English UI text, area "data". Add every new key to ../vi/data.ts too (TypeScript checks it). */
 export default {
+  'backup.fileName': 'tawny-backup-{date}.json',
+  'backup.bad': 'This file isn’t a Tawny backup, or it’s damaged. Your current data is unchanged.',
+  'backup.newer': 'This backup was made with a newer version of Tawny. Update Tawny, then restore again.',
+  'folder.nameEmpty': 'Enter a folder name.',
+  'folder.nameTaken': 'There’s already a folder named “{folder}”. Choose another name.',
+  'tag.empty': 'Enter a tag name.',
+  'tag.exists': 'This note already has the tag “{tag}”.',
+  'date.today': 'Today',
+  'date.yesterday': 'Yesterday',
+  'date.thisWeek': 'This week',
+  'date.thisMonth': 'This month',
+  'date.earlier': 'Earlier',
+  'greet.morning': 'Good morning',
+  'greet.noon': 'Good afternoon',
+  'greet.afternoon': 'Good afternoon',
+  'greet.evening': 'Good evening',
+  'save.full': 'Changes weren’t saved because note storage is full. Back up in Settings › Data, then delete some old notes or transcripts.',
+  'save.corruptBackup': 'Your note data was damaged and couldn’t be opened. The old copy is kept under the key {key}, and fresh data was opened.',
+  'save.templatesRestored': 'Missing note templates were added back. Your notes are unchanged.',
+  'save.blocked': 'Your note data is damaged and storage is full, so it couldn’t be backed up. Saving is paused to keep the old copy.',
 } satisfies Record<string, string>;

@@ -1,6 +1,7 @@
 import { state } from '../core/state';
 import { uid } from './query';
 import type { Folder, FolderSuggest, Note } from './types';
+import { t } from '../i18n';
 
 /* ---------- Thư mục do người dùng tự quản ----------
    Lưu ở state.folders (cùng localStorage với ghi chú), id ổn định, thứ tự trong mảng là thứ tự tạo.
@@ -16,10 +17,10 @@ export function folderCount(id: string) { return state.notes.filter(n => n.folde
 /** Lỗi của tên thư mục (rỗng hoặc trùng, không phân biệt hoa thường), rỗng là hợp lệ. exceptId: thư mục đang đổi tên. */
 export function folderNameError(name: string, exceptId = ''): string {
   const v = name.trim();
-  if (!v) return 'Nhập tên thư mục.';
+  if (!v) return t('data.folder.nameEmpty');
   const key = v.toLocaleLowerCase('vi');
   const dup = folders().find(f => f.id !== exceptId && f.name.toLocaleLowerCase('vi') === key);
-  return dup ? `Đã có thư mục “${dup.name}”. Chọn tên khác.` : '';
+  return dup ? t('data.folder.nameTaken', { folder: dup.name }) : '';
 }
 
 /* Màu ít dùng nhất, giữ thứ tự bảng khi bằng nhau: thư mục liền nhau khác màu, tới thư mục thứ 9 mới lặp */

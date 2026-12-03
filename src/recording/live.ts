@@ -10,14 +10,18 @@ import { go, route } from '../router';
 import { fillAudio, marksHtml, transcriptPaneHtml } from '../screens/editor';
 import { appendToWindow } from '../transcript/window';
 import { mountMascots } from '../shell/widgets';
+import { t } from '../i18n';
 
 /* ---------- Ghi âm ngay, lời thoại mẫu và đánh dấu trong lúc ghi ---------- */
-export const GENERIC_SCRIPT = [['me', 'Mình bắt đầu nhé, hôm nay cần chốt mấy việc chính.'], ['minh', 'Mình đã xem tài liệu từ hôm qua, có vài điểm cần làm rõ.'], ['thu', 'Về phía thiết kế thì bản mới đã cập nhật theo góp ý.'], ['me', 'Ok, vậy mình chốt phương án hai và giao Minh triển khai trước thứ Tư.'], ['minh', 'Được, mình sẽ gửi kế hoạch chi tiết chiều nay.'], ['thu', 'Mình sẽ cập nhật lại mock theo phương án hai.']];
+/** Lời thoại mẫu khi ghi chú không có kịch bản riêng: theo ngôn ngữ giao diện lúc gọi (ghi vào note.transcript) */
+export function genericScript(): [string, string][] {
+  return [['me', t('recording.sampleScript.1')], ['minh', t('recording.sampleScript.2')], ['thu', t('recording.sampleScript.3')], ['me', t('recording.sampleScript.4')], ['minh', t('recording.sampleScript.5')], ['thu', t('recording.sampleScript.6')]];
+}
 
 export function recNow() {
-  if (rec.active) { toast('Đang ghi một cuộc họp khác. Dừng ghi trước đã.', 'error'); return; }
-  if (recOpening()) { toast('Đang chuẩn bị ghi. Chờ một chút nhé.', 'info', 2500); return; }
-  const nn = blankNote('Ghi âm ' + nowHM() + ' ' + fmtDate(todayISO(), false)); state.notes.unshift(nn); save(); go('note/' + nn.id + '?rec=1');
+  if (rec.active) { toast(t('recording.busyOtherLive'), 'error'); return; }
+  if (recOpening()) { toast(t('recording.preparing'), 'info', 2500); return; }
+  const nn = blankNote(t('recording.quickTitle', { time: nowHM(), date: fmtDate(todayISO(), false) })); state.notes.unshift(nn); save(); go('note/' + nn.id + '?rec=1');
 }
 
 /* ---------- Trong lúc ghi: lời thoại, đánh dấu ---------- */
@@ -34,7 +38,7 @@ export function appendLine(n, line) {
     // Chỉ chèn dòng mới trước dòng "đang nghe", các dòng cũ giữ nguyên node. Lời thoại dài: cửa sổ đang ở cuối thì bám cuối
     // (gỡ dòng đầu cửa sổ, trừ dòng đang focus), đang đọc ở giữa thì chỉ thêm khoảng trống dưới (transcript/window.ts)
     appendToWindow(n); keepEnd(body, stick);
-    const head = $('#side-pane .t-count'); if (head) head.textContent = n.transcript.length + ' đoạn';
+    const head = $('#side-pane .t-count'); if (head) head.textContent = t('recording.segments', { count: n.transcript.length });
   } else {
     // Dòng đầu tiên: trạng thái "đang lắng nghe" chuyển thành danh sách. So khác để giữ đầu khung, file ghi âm, dải đánh dấu.
     const pane = $('#side-pane'); if (!pane) return;
@@ -51,13 +55,13 @@ export function scheduleLine() {
   rec.lineTimer = setTimeout(() => {
     if (!rec.active || rec.paused) return;
     const n = noteById(rec.noteId); if (!n) return;
-    const script = (n.script && n.script.length ? n.script : GENERIC_SCRIPT);
+    const script = (n.script && n.script.length ? n.script : genericScript());
     if (rec.lineIdx < script.length) { const l = script[rec.lineIdx++]; appendLine(n, [l[0], l[1], rec.seconds]); scheduleLine(); }
   }, 2200 + Math.random() * 1400);
 }
 export function addMark() {
   if (!rec.active) return; const n = noteById(rec.noteId); if (!n) return;
-  n.marks = n.marks || []; n.marks.push({ t: Math.max(0, rec.seconds - 2), label: 'Đánh dấu ' + (n.marks.length + 1) }); save();
+  n.marks = n.marks || []; n.marks.push({ t: Math.max(0, rec.seconds - 2), label: t('recording.markN', { n: n.marks.length + 1 }) }); save();
   const row = $('#marks-row'); if (row) { const t = document.createElement('template'); t.innerHTML = marksHtml(n); const next = t.content.firstElementChild as HTMLElement; row.hidden = next.hidden; morph(row, next.innerHTML); }
-  toast(`Đã đánh dấu ở ${fmtTimer(rec.seconds)}.`, 'success', 1500);
+  toast(t('recording.marked', { time: fmtTimer(rec.seconds) }), 'success', 1500);
 }
