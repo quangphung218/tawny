@@ -1,6 +1,7 @@
 import { LLM_PROVIDERS } from '../config/ai';
 import { $, esc, icon } from '../core/dom';
 import { toast } from '../core/toast';
+import { t } from '../i18n';
 import { acceptFolderSuggest, undoAcceptFolderSuggest } from '../data/folders';
 import { folderOf } from '../data/query';
 import { save } from '../data/save';
@@ -20,8 +21,8 @@ export function folderSuggestHtml(n: Note) {
   const s = n.folderSuggest!; const f = targetOf(n);
   const name = f ? f.name : s.name.trim();
   const by = s.by ? `${(LLM_PROVIDERS.find(p => p.id === s.by!.provider) || {} as any).name || s.by.provider} · ${s.by.model}` : '';
-  const what = f ? `<span class="dot" style="background:${f.color}" aria-hidden="true"></span><strong class="od-truncate">${esc(name)}</strong>` : `<strong class="od-truncate">Thư mục mới “${esc(name)}”</strong>`;
-  return `<span class="folder-suggest" data-folder-suggest="${n.id}"${by ? ` title="Gợi ý bởi ${esc(by)}"` : ''}>${icon('sparkles', 'icon icon-sm')}<span class="folder-suggest-text"><span class="muted">AI gợi ý:</span>${what}</span><span class="folder-suggest-acts"><button class="btn btn-sm" type="button" data-action="folder-suggest-accept" data-note="${n.id}">${icon('check', 'icon icon-sm')}Nhận</button><button class="btn btn-sm btn-ghost" type="button" data-action="folder-suggest-dismiss" data-note="${n.id}" aria-label="Bỏ gợi ý thư mục ${esc(name)}">Bỏ</button></span></span>`;
+  const what = f ? `<span class="dot" style="background:${f.color}" aria-hidden="true"></span><strong class="od-truncate">${esc(name)}</strong>` : `<strong class="od-truncate">${t('folderSuggest.newFolder', { name: esc(name) })}</strong>`;
+  return `<span class="folder-suggest" data-folder-suggest="${n.id}"${by ? ` title="${t('folderSuggest.by', { by: esc(by) })}"` : ''}>${icon('sparkles', 'icon icon-sm')}<span class="folder-suggest-text"><span class="muted">${t('folderSuggest.label')}</span>${what}</span><span class="folder-suggest-acts"><button class="btn btn-sm" type="button" data-action="folder-suggest-accept" data-note="${n.id}">${icon('check', 'icon icon-sm')}${t('folderSuggest.accept')}</button><button class="btn btn-sm btn-ghost" type="button" data-action="folder-suggest-dismiss" data-note="${n.id}" aria-label="${t('folderSuggest.dismissLabel', { name: esc(name) })}">${t('folderSuggest.dismiss')}</button></span></span>`;
 }
 
 /* Ô chọn thư mục là select gốc đã ẩn kèm combobox tự vẽ (core/select.ts) ngay sau nó: focus vào ô đang hiện */
@@ -30,9 +31,9 @@ function focusFolderSelect() { const el = ($('#folder-select-cb') || $('#folder-
 /** Nhận gợi ý: chuyển (tạo thư mục khi cần) rồi báo kèm Hoàn tác trả lại thư mục cũ và gợi ý. */
 export function acceptNoteFolderSuggest(n: Note) {
   const r = acceptFolderSuggest(n); if (!r) return;
-  const f = folderOf(n.folder); const name = esc(f ? f.name : r.suggest.name.trim());
+  const f = folderOf(n.folder); const name = f ? f.name : r.suggest.name.trim();
   save(); render(); focusFolderSelect();
-  toast(r.created ? `Đã tạo thư mục “${name}” và chuyển ghi chú vào.` : `Đã chuyển vào thư mục “${name}”.`, 'success', 5000, () => {
+  toast(r.created ? t('folderSuggest.createdMoved', { name: esc(name) }) : t('folderSuggest.moved', { name: esc(name) }), 'success', 5000, () => {
     undoAcceptFolderSuggest(n, r); save(); render();
     const b = $(`[data-action="folder-suggest-accept"][data-note="${CSS.escape(n.id)}"]`) as HTMLElement | null;
     if (b) b.focus({ preventScroll: true }); else focusFolderSelect();
@@ -46,5 +47,5 @@ export function dismissNoteFolderSuggest(n: Note) {
 export function folderSuggestAnnounce(n: Note) {
   if (!showSuggest(n) || !$(`[data-folder-suggest="${CSS.escape(n.id)}"]`)) return '';
   const f = targetOf(n);
-  return `AI gợi ý thư mục ${f ? f.name : n.folderSuggest!.name.trim()}`;
+  return t('folderSuggest.announce', { name: f ? f.name : n.folderSuggest!.name.trim() });
 }

@@ -1,5 +1,6 @@
 import { $$, esc, icon } from '../core/dom';
 import { state, ui } from '../core/state';
+import { t } from '../i18n';
 import { openModal } from '../overlays/modal';
 
 /* =====================================================================
@@ -7,20 +8,20 @@ import { openModal } from '../overlays/modal';
    ===================================================================== */
 export function renderTemplates() {
   return `<section class="screen" aria-labelledby="tpl-title">
-    <div class="screen-head"><div class="od-stack"><span class="eyebrow">${state.templates.length} mẫu</span><h1 id="tpl-title">Mẫu ghi chú</h1><p class="muted">Bộ mục có sẵn để gõ nhanh khi họp.</p></div><button class="btn btn-primary" data-action="tpl-new" aria-haspopup="dialog">${icon('plus')}Tạo mẫu</button></div>
-    <div class="template-grid stagger" role="list" aria-label="Mẫu ghi chú. Mũi tên để đi giữa các mẫu, Enter để sửa, Delete để xoá">${state.templates.map(t => `<article class="card template-card ${t.id === state.settings.defaultTemplate ? 'card-yellow' : ''}" role="listitem" data-tpl-card data-id="${t.id}" tabindex="${t.id === tplRovingId() ? '0' : '-1'}" aria-labelledby="tpl-h-${t.id}">
-      <div class="od-row-top" style="justify-content:space-between"><div class="od-field od-fill"><h3 id="tpl-h-${t.id}">${esc(t.name)}</h3><span class="small muted">${esc(t.desc || '')}</span></div>${t.id === state.settings.defaultTemplate ? `<span class="badge badge-soon">${icon('star', 'icon icon-sm')}Mặc định</span>` : ''}</div>
-      <ul class="sections">${t.sections.map(s => `<li>${esc(s)}</li>`).join('')}</ul>
+    <div class="screen-head"><div class="od-stack"><span class="eyebrow">${t('templates.count', { count: state.templates.length })}</span><h1 id="tpl-title">${t('templates.title')}</h1><p class="muted">${t('templates.lead')}</p></div><button class="btn btn-primary" data-action="tpl-new" aria-haspopup="dialog">${icon('plus')}${t('templates.create')}</button></div>
+    <div class="template-grid stagger" role="list" aria-label="${t('templates.gridLabel')}">${state.templates.map(tp => `<article class="card template-card ${tp.id === state.settings.defaultTemplate ? 'card-yellow' : ''}" role="listitem" data-tpl-card data-id="${tp.id}" tabindex="${tp.id === tplRovingId() ? '0' : '-1'}" aria-labelledby="tpl-h-${tp.id}">
+      <div class="od-row-top" style="justify-content:space-between"><div class="od-field od-fill"><h3 id="tpl-h-${tp.id}">${esc(tp.name)}</h3><span class="small muted">${esc(tp.desc || '')}</span></div>${tp.id === state.settings.defaultTemplate ? `<span class="badge badge-soon">${icon('star', 'icon icon-sm')}${t('templates.default')}</span>` : ''}</div>
+      <ul class="sections">${tp.sections.map(s => `<li>${esc(s)}</li>`).join('')}</ul>
       <div class="od-cluster" style="--od-gap:8px;margin-top:auto">
-        ${t.id !== state.settings.defaultTemplate ? `<button class="btn btn-sm" data-action="tpl-default" data-id="${t.id}">${icon('star', 'icon icon-sm')}Đặt mặc định<span class="sr-only">: ${esc(t.name)}</span></button>` : ''}
-        <button class="btn btn-sm" data-action="tpl-edit" data-id="${t.id}" aria-haspopup="dialog">${icon('edit', 'icon icon-sm')}Sửa<span class="sr-only"> mẫu ${esc(t.name)}</span></button>
-        ${t.builtin ? '' : `<button class="btn btn-sm btn-ghost" data-action="tpl-delete" data-id="${t.id}">${icon('trash', 'icon icon-sm')}Xoá<span class="sr-only"> mẫu ${esc(t.name)}</span></button>`}
+        ${tp.id !== state.settings.defaultTemplate ? `<button class="btn btn-sm" data-action="tpl-default" data-id="${tp.id}">${icon('star', 'icon icon-sm')}${t('templates.setDefault')}<span class="sr-only">: ${esc(tp.name)}</span></button>` : ''}
+        <button class="btn btn-sm" data-action="tpl-edit" data-id="${tp.id}" aria-haspopup="dialog">${icon('edit', 'icon icon-sm')}${t('common.edit')}<span class="sr-only">${t('templates.srName', { name: esc(tp.name) })}</span></button>
+        ${tp.builtin ? '' : `<button class="btn btn-sm btn-ghost" data-action="tpl-delete" data-id="${tp.id}">${icon('trash', 'icon icon-sm')}${t('common.delete')}<span class="sr-only">${t('templates.srName', { name: esc(tp.name) })}</span></button>`}
       </div>
     </article>`).join('')}</div>
   </section>`;
 }
 /* Thẻ mẫu: một thẻ duy nhất nằm trong thứ tự Tab; mũi tên trái/phải đi từng thẻ, lên/xuống đi theo hàng của lưới, Home/End về đầu/cuối, Enter mở Sửa */
-function tplRovingId() { const ids = state.templates.map(t => t.id); return ids.includes(ui.tplFocus) ? ui.tplFocus : ids[0]; }
+function tplRovingId() { const ids = state.templates.map(x => x.id); return ids.includes(ui.tplFocus) ? ui.tplFocus : ids[0]; }
 export function focusTplCard(card) {
   if (!card) return;
   ui.tplFocus = card.dataset.id;
@@ -29,14 +30,14 @@ export function focusTplCard(card) {
   card.scrollIntoView({ block: 'nearest', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
 }
 export function tplCols(cards) { if (!cards.length) return 1; const top = cards[0].offsetTop; const n = cards.filter(c => c.offsetTop === top).length; return Math.max(1, n); }
-export function templateForm(t) {
-  const isNew = !t;
-  t = t || { id: '', name: '', desc: '', sections: [] };
-  openModal({ title: isNew ? 'Tạo mẫu mới' : 'Sửa mẫu', body: `<form class="od-stack" style="--od-gap:16px" data-form="template" data-id="${t.id}" novalidate>
-      <div class="field" data-field="name"><label for="tpl-name">Tên mẫu<span class="req" aria-hidden="true">*</span></label><input class="input" id="tpl-name" name="name" value="${esc(t.name)}" maxlength="40" placeholder="Ví dụ: Họp khách hàng" required><span class="hint">Tối đa 40 ký tự.</span><span class="error">${icon('alert', 'icon icon-sm')}<span>Bạn chưa đặt tên mẫu.</span></span></div>
-      <div class="field"><label for="tpl-desc">Mô tả ngắn</label><input class="input" id="tpl-desc" name="desc" value="${esc(t.desc || '')}" maxlength="60" placeholder="Dùng khi nào?"></div>
-      <div class="field" data-field="sections"><label for="tpl-sections">Các mục<span class="req" aria-hidden="true">*</span></label><textarea class="input" id="tpl-sections" name="sections" placeholder="Mỗi dòng là một mục, ví dụ:&#10;Bối cảnh&#10;Quyết định&#10;Việc cần làm" required>${esc(t.sections.join('\n'))}</textarea><span class="hint">Mỗi dòng một mục.</span><span class="error">${icon('alert', 'icon icon-sm')}<span>Cần ít nhất một mục, ví dụ “Nội dung chính”.</span></span></div>
-    </form>`, foot: `<button class="btn" data-action="close-modal">Huỷ</button><button class="btn btn-primary" data-action="tpl-save" data-id="${t.id}">${icon('check')}${isNew ? 'Tạo mẫu' : 'Lưu thay đổi'}</button>` });
+export function templateForm(tp) {
+  const isNew = !tp;
+  tp = tp || { id: '', name: '', desc: '', sections: [] };
+  openModal({ title: isNew ? t('templates.form.titleNew') : t('templates.form.titleEdit'), body: `<form class="od-stack" style="--od-gap:16px" data-form="template" data-id="${tp.id}" novalidate>
+      <div class="field" data-field="name"><label for="tpl-name">${t('templates.form.name')}<span class="req" aria-hidden="true">*</span></label><input class="input" id="tpl-name" name="name" value="${esc(tp.name)}" maxlength="40" placeholder="${t('templates.form.namePlaceholder')}" required><span class="hint">${t('templates.form.nameHint')}</span><span class="error">${icon('alert', 'icon icon-sm')}<span>${t('templates.form.nameError')}</span></span></div>
+      <div class="field"><label for="tpl-desc">${t('templates.form.desc')}</label><input class="input" id="tpl-desc" name="desc" value="${esc(tp.desc || '')}" maxlength="60" placeholder="${t('templates.form.descPlaceholder')}"></div>
+      <div class="field" data-field="sections"><label for="tpl-sections">${t('templates.form.sections')}<span class="req" aria-hidden="true">*</span></label><textarea class="input" id="tpl-sections" name="sections" placeholder="${t('templates.form.sectionsPlaceholder')}" required>${esc(tp.sections.join('\n'))}</textarea><span class="hint">${t('templates.form.sectionsHint')}</span><span class="error">${icon('alert', 'icon icon-sm')}<span>${t('templates.form.sectionsError')}</span></span></div>
+    </form>`, foot: `<button class="btn" data-action="close-modal">${t('common.cancel')}</button><button class="btn btn-primary" data-action="tpl-save" data-id="${tp.id}">${icon('check')}${isNew ? t('templates.form.create') : t('templates.form.save')}</button>` });
 }
 export function validateTemplateForm(form) {
   const name = form.name.value.trim(); const sections = form.sections.value.split('\n').map(s => s.trim()).filter(Boolean);
