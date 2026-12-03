@@ -11,26 +11,26 @@ import { save } from '../data/save';
 import { bridge } from '../platform/bridge';
 import { keyMask, keysInKeychain } from '../platform/secrets';
 import { render } from '../router';
+import { LANGUAGE_NAMES, t } from '../i18n';
 
 /* ---------- Chỉ trên máy: luồng dữ liệu ---------- */
-const FLOW = { local: ['badge-done', 'Trên máy'], cloud: ['badge-raw', 'Gửi ra ngoài'], mixed: ['badge-soon', 'Trên máy hoặc Google'] };
-function flowBadge(flow) { const [c, t] = FLOW[flow] || FLOW.cloud; return `<span class="badge flow-badge ${c}">${t}</span>`; }
+const flowBadges = () => ({ local: ['badge-done', t('aiScreen.flow.local')], cloud: ['badge-raw', t('aiScreen.flow.cloud')], mixed: ['badge-soon', t('aiScreen.flow.mixed')] });
+function flowBadge(flow) { const FLOW = flowBadges(); const [c, txt] = FLOW[flow] || FLOW.cloud; return `<span class="badge flow-badge ${c}">${txt}</span>`; }
 
 /* =====================================================================
    MODEL AI — cấu hình (kết quả AI vẫn là dữ liệu mẫu)
    ===================================================================== */
-const LANG_NAME = { vi: 'Tiếng Việt', en: 'English', auto: 'Tự nhận diện' };
+const langName = (l: string) => (l === 'auto' ? t('aiScreen.langAuto') : LANGUAGE_NAMES[l === 'en' ? 'en' : 'vi']);
 export let aiKeyVisible = { stt: false, llm: false };
 // Đang chờ Kết nối: khối vẽ lại ở trạng thái Đang kiểm tra, ô model khoá cho tới khi có kết quả
 const aiChecking = { stt: false, llm: false };
-const NEW_KEY_ERR = 'Bấm Kết nối để kiểm tra và dùng key mới.';
 
 /* ---------- Màn Model AI ---------- */
 function aiStatusBadge(st, checking = false) {
-  if (checking) return `<span class="badge badge-soon">${icon('refresh', 'icon icon-sm')}Đang kiểm tra</span>`;
-  if (!st) return `<span class="badge badge-later">${icon('clock', 'icon icon-sm')}Chưa kết nối</span>`;
-  if (!st.ok) return `<span class="badge badge-raw">${icon('alert', 'icon icon-sm')}Lỗi</span>`;
-  return `<span class="badge badge-done">${icon('check', 'icon icon-sm')}Đã kết nối${Array.isArray(st.models) ? ` · ${st.models.length} model` : ''}</span>`;
+  if (checking) return `<span class="badge badge-soon">${icon('refresh', 'icon icon-sm')}${t('aiScreen.status.checking')}</span>`;
+  if (!st) return `<span class="badge badge-later">${icon('clock', 'icon icon-sm')}${t('aiScreen.status.notConnected')}</span>`;
+  if (!st.ok) return `<span class="badge badge-raw">${icon('alert', 'icon icon-sm')}${t('aiScreen.status.error')}</span>`;
+  return `<span class="badge badge-done">${icon('check', 'icon icon-sm')}${Array.isArray(st.models) ? t('aiScreen.status.connectedModels', { count: st.models.length }) : t('aiScreen.status.connected')}</span>`;
 }
 // Bản web không có tiến trình chính để gọi API đám mây (ai/cloud.ts)
 const needsDesktop = p => p.flow === 'cloud' && !bridge()?.ai;
@@ -39,23 +39,23 @@ const needsModel = p => p.id !== 'browser' && p.id !== 'local-stt';
 function modelSelect(id, name, p, lock, st, cur, found) {
   const hid = `${id}-hint`;
   if (lock.locked) {
-    const why = needsDesktop(p) ? `Kết nối ${esc(p.name)} cần bản desktop Cú Nốt.` : st && !st.ok ? 'Chưa kết nối được, xem lỗi ở trên. Sửa rồi bấm Kết nối lại.' : lock.reason;
-    return `<select class="input" id="${id}" name="${name}" disabled aria-describedby="${hid}"><option value="${esc(cur)}">${cur ? esc(cur) : 'Chọn model…'}</option></select><span class="hint" id="${hid}">${why}</span>`;
+    const why = needsDesktop(p) ? t('aiScreen.needsDesktop', { provider: esc(p.name) }) : st && !st.ok ? t('aiScreen.connectFailed') : lock.reason;
+    return `<select class="input" id="${id}" name="${name}" disabled aria-describedby="${hid}"><option value="${esc(cur)}">${cur ? esc(cur) : t('aiScreen.pickModel')}</option></select><span class="hint" id="${hid}">${why}</span>`;
   }
   // Model đã chọn không còn trong danh sách: bỏ chọn, cảnh báo ngay trong ô
   const gone = cur && !found.includes(cur) ? cur : '';
   // Model Ollama chạy ở ollama.com (#92): ghi rõ gửi ra ngoài; Chỉ trên máy đang bật thì không chọn được
   const lo = privCfg().localOnly; const remote = m => isRemoteModel(aiCfg(), p.id, m);
   const blocked = lo && p.id === 'ollama' && !cur ? privCfg().blockedModel : '';
-  const warn = gone ? `Model <code>${esc(gone)}</code> không còn trong danh sách. Chọn model khác.` : blocked ? blockedModelText(blocked) : lock.reason;
-  const label = m => remote(m) ? `${m} · gửi ra ngoài (${REMOTE_HOST_LABEL})${lo ? ' · đang khoá' : ''}` : m;
-  return `<select class="input" id="${id}" name="${name}"${warn ? ` aria-describedby="${hid}"` : ''}><option value="">Chọn model…</option>${found.map(m => `<option value="${esc(m)}" ${m === cur ? 'selected' : ''}${lo && remote(m) ? ' disabled' : ''}>${esc(label(m))}</option>`).join('')}</select>${warn ? `<div class="ai-err ai-model-warn" id="${hid}">${icon('alert', 'icon icon-sm')}<span>${warn}</span></div>` : ''}`;
+  const warn = gone ? t('aiScreen.modelGone', { model: esc(gone) }) : blocked ? blockedModelText(blocked) : lock.reason;
+  const label = m => remote(m) ? m + t('aiScreen.remoteSuffix', { host: REMOTE_HOST_LABEL }) + (lo ? t('aiScreen.lockedSuffix') : '') : m;
+  return `<select class="input" id="${id}" name="${name}"${warn ? ` aria-describedby="${hid}"` : ''}><option value="">${t('aiScreen.pickModel')}</option>${found.map(m => `<option value="${esc(m)}" ${m === cur ? 'selected' : ''}${lo && remote(m) ? ' disabled' : ''}>${esc(label(m))}</option>`).join('')}</select>${warn ? `<div class="ai-err ai-model-warn" id="${hid}">${icon('alert', 'icon icon-sm')}<span>${warn}</span></div>` : ''}`;
 }
 /** Số model sau khi Kết nối: nhà cung cấp chạy trên máy tách model chạy ở ollama.com ra (#92), không gọi chúng là "trên máy" */
 function modelCount(p, found: string[]) {
-  if (p.flow !== 'local') return `${found.length} model`;
+  if (p.flow !== 'local') return t('aiScreen.count.all', { count: found.length });
   const out = found.filter(m => isRemoteModel(aiCfg(), p.id, m)).length;
-  return out ? `${found.length - out} model trên máy, ${out} model trên ${REMOTE_HOST_LABEL}` : `${found.length} model trên máy`;
+  return out ? t('aiScreen.count.split', { local: found.length - out, remote: out, host: REMOTE_HOST_LABEL }) : t('aiScreen.count.local', { count: found.length });
 }
 export function renderAI() {
   const cfg = aiCfg(); const lo = privCfg().localOnly; const rc = recCfg();
@@ -69,39 +69,39 @@ export function renderAI() {
     const checking = aiChecking[slot]; const st = checking ? null : cfg.pstatus[p.id];
     if (p.id === 'local-stt' && bundledWhisper()) prof.endpoint = whisperEndpoint(prof.endpoint, bundledWhisper());
     const isActive = p.id === active.id; const found = st && st.ok && Array.isArray(st.models) ? st.models : null;
-    const lock = checking ? { locked: true, reason: 'Đang kiểm tra kết nối…' } : modelLock(slot, p, prof, st);
+    const lock = checking ? { locked: true, reason: t('aiScreen.checkingConn') } : modelLock(slot, p, prof, st);
     const modelField = p.id === 'browser' ? ''
-      : p.id === 'local-stt' ? `<div class="field"><span class="label">Model</span><p class="ai-static">Do lệnh chạy server quyết định qua tham số <code>-m</code>. Muốn đổi model, chạy lại server với file model khác.</p></div>`
-      : `<div class="field" data-field="model"><label for="ai-${slot}-model">Model${found && found.length ? ` <span class="small muted">· ${modelCount(p, found)}</span>` : ''}</label>${modelSelect(`ai-${slot}-model`, 'model', p, lock, st, prof.model, found)}</div>`;
-    const connectBtn = `<button type="button" class="btn" data-action="ai-test" data-slot="${slot}"${needsDesktop(p) ? ` disabled aria-describedby="ai-${slot}-connect-why"` : ''}${checking ? ' aria-busy="true" aria-disabled="true"' : ''}>${icon(checking ? 'refresh' : 'link', 'icon icon-sm')}${checking ? 'Đang kiểm tra…' : cfg.pstatus[p.id] ? 'Kết nối lại' : 'Kết nối'}</button>${needsDesktop(p) ? `<span class="small muted" id="ai-${slot}-connect-why">Cần bản desktop</span>` : ''}`;
+      : p.id === 'local-stt' ? `<div class="field"><span class="label">${t('aiScreen.modelLabel')}</span><p class="ai-static">${t('aiScreen.localSttModel')}</p></div>`
+      : `<div class="field" data-field="model"><label for="ai-${slot}-model">${t('aiScreen.modelLabel')}${found && found.length ? ` <span class="small muted">· ${modelCount(p, found)}</span>` : ''}</label>${modelSelect(`ai-${slot}-model`, 'model', p, lock, st, prof.model, found)}</div>`;
+    const connectBtn = `<button type="button" class="btn" data-action="ai-test" data-slot="${slot}"${needsDesktop(p) ? ` disabled aria-describedby="ai-${slot}-connect-why"` : ''}${checking ? ' aria-busy="true" aria-disabled="true"' : ''}>${icon(checking ? 'refresh' : 'link', 'icon icon-sm')}${checking ? t('aiScreen.connect.checking') : cfg.pstatus[p.id] ? t('aiScreen.connect.again') : t('aiScreen.connect.button')}</button>${needsDesktop(p) ? `<span class="small muted" id="ai-${slot}-connect-why">${t('aiScreen.connect.needsDesktop')}</span>` : ''}`;
     return `<section class="card ai-slot" aria-labelledby="ai-${slot}-title">
-      <div class="ai-slot-head"><div class="od-stack" style="--od-gap:2px"><span class="eyebrow">${slot === 'stt' ? 'Bước 1' : 'Bước 2'}</span><h2 id="ai-${slot}-title">${title}</h2><span class="small muted">${sub}</span></div>
-        <span class="od-stack" style="--od-gap:4px;align-items:flex-end"><span aria-live="polite">${aiStatusBadge(st, checking)}</span><span class="small muted od-nowrap">${isActive ? 'Đang dùng' : 'Chưa áp dụng'}</span></span></div>
-      <ol class="ai-steps"><li><strong>Chọn nhà cung cấp</strong></li></ol>
-      <div class="provider-grid" role="radiogroup" aria-label="Nhà cung cấp cho ${title}">${list.map(x => `<button type="button" class="option-card ${x.id === p.id ? 'is-selected' : ''} ${lo && x.flow === 'cloud' ? 'is-locked' : ''}" role="radio" aria-checked="${x.id === p.id}" data-action="ai-provider" data-slot="${slot}" data-value="${x.id}"><strong>${x.name}${x.id === active.id ? ' <span class="small">· đang dùng</span>' : ''}</strong><span>${x.desc}</span>${lo && x.flow === 'cloud' ? `<span class="badge flow-badge badge-later">${icon('lock-open', 'icon icon-xs')}Đang khoá</span>` : flowBadge(x.flow)}</button>`).join('')}</div>
+      <div class="ai-slot-head"><div class="od-stack" style="--od-gap:2px"><span class="eyebrow">${slot === 'stt' ? t('aiScreen.step1') : t('aiScreen.step2')}</span><h2 id="ai-${slot}-title">${title}</h2><span class="small muted">${sub}</span></div>
+        <span class="od-stack" style="--od-gap:4px;align-items:flex-end"><span aria-live="polite">${aiStatusBadge(st, checking)}</span><span class="small muted od-nowrap">${isActive ? t('aiScreen.inUse') : t('aiScreen.notApplied')}</span></span></div>
+      <ol class="ai-steps"><li><strong>${t('aiScreen.chooseProvider')}</strong></li></ol>
+      <div class="provider-grid" role="radiogroup" aria-label="${t('aiScreen.providerGroup', { title })}">${list.map(x => `<button type="button" class="option-card ${x.id === p.id ? 'is-selected' : ''} ${lo && x.flow === 'cloud' ? 'is-locked' : ''}" role="radio" aria-checked="${x.id === p.id}" data-action="ai-provider" data-slot="${slot}" data-value="${x.id}"><strong>${x.name}${x.id === active.id ? ` <span class="small">${t('aiScreen.inUseTag')}</span>` : ''}</strong><span>${x.desc}</span>${lo && x.flow === 'cloud' ? `<span class="badge flow-badge badge-later">${icon('lock-open', 'icon icon-xs')}${t('aiScreen.locked')}</span>` : flowBadge(x.flow)}</button>`).join('')}</div>
       <form class="ai-form" data-form="ai" data-slot="${slot}" data-provider="${p.id}" novalidate>
-        ${p.id === 'browser' ? '' : `<ol class="ai-steps" start="2"><li><strong>Kết nối</strong></li></ol>`}
-        ${p.key ? `<div class="field" data-field="key"><label for="ai-${slot}-key">API key${prof.hasKey ? '' : '<span class="req" aria-hidden="true">*</span>'}</label><div class="key-row"><input class="input" id="ai-${slot}-key" name="key" type="${aiKeyVisible[slot] ? 'text' : 'password'}" value="" autocomplete="off"${prof.hasKey ? '' : ' aria-required="true"'} aria-describedby="ai-${slot}-key-hint ai-${slot}-key-err" placeholder="${prof.hasKey ? `Đã lưu key ${esc(keyMask(aiCfg().profiles, p.id))}` : `Dán API key của ${esc(p.name)}`}"><button type="button" class="btn btn-icon" data-action="ai-key-toggle" data-slot="${slot}" aria-label="${aiKeyVisible[slot] ? 'Ẩn key' : 'Hiện key'}">${icon(aiKeyVisible[slot] ? 'x' : 'search', 'icon icon-sm')}</button>${prof.hasKey ? `<button type="button" class="btn" data-action="ai-key-remove" data-slot="${slot}" data-provider="${p.id}">${icon('trash', 'icon icon-sm')}Xoá key</button>` : ''}</div><span class="hint" id="ai-${slot}-key-hint">${prof.hasKey ? `${esc(prof.hint)}. ` : ''}${keysInKeychain() ? 'Lưu trong Keychain của máy.' : isDesktop() ? 'Mỗi nhà cung cấp lưu key riêng, chỉ trên máy này.' : 'Mỗi nhà cung cấp lưu key riêng, chỉ trong trình duyệt trên máy này.'}</span><span class="error" id="ai-${slot}-key-err">${icon('alert', 'icon icon-sm')}<span data-key-err>Cần API key để dùng ${p.name}.</span></span></div>` : ''}
-        ${p.endpoint ? `<div class="field"><label for="ai-${slot}-endpoint">Địa chỉ máy chủ</label><input class="input" id="ai-${slot}-endpoint" name="endpoint" value="${esc(prof.endpoint)}" placeholder="${p.endpoint}"><span class="hint">${corsHelp(p.id)}</span></div>` : ''}
+        ${p.id === 'browser' ? '' : `<ol class="ai-steps" start="2"><li><strong>${t('aiScreen.connect.button')}</strong></li></ol>`}
+        ${p.key ? `<div class="field" data-field="key"><label for="ai-${slot}-key">API key${prof.hasKey ? '' : '<span class="req" aria-hidden="true">*</span>'}</label><div class="key-row"><input class="input" id="ai-${slot}-key" name="key" type="${aiKeyVisible[slot] ? 'text' : 'password'}" value="" autocomplete="off"${prof.hasKey ? '' : ' aria-required="true"'} aria-describedby="ai-${slot}-key-hint ai-${slot}-key-err" placeholder="${prof.hasKey ? t('aiScreen.key.saved', { mask: esc(keyMask(aiCfg().profiles, p.id)) }) : t('aiScreen.key.paste', { provider: esc(p.name) })}"><button type="button" class="btn btn-icon" data-action="ai-key-toggle" data-slot="${slot}" aria-label="${aiKeyVisible[slot] ? t('aiScreen.key.hide') : t('aiScreen.key.show')}">${icon(aiKeyVisible[slot] ? 'x' : 'search', 'icon icon-sm')}</button>${prof.hasKey ? `<button type="button" class="btn" data-action="ai-key-remove" data-slot="${slot}" data-provider="${p.id}">${icon('trash', 'icon icon-sm')}${t('aiScreen.key.remove')}</button>` : ''}</div><span class="hint" id="ai-${slot}-key-hint">${prof.hasKey ? `${esc(prof.hint)}. ` : ''}${keysInKeychain() ? t('aiScreen.key.keychain') : isDesktop() ? t('aiScreen.key.desktop') : t('aiScreen.key.web')}</span><span class="error" id="ai-${slot}-key-err">${icon('alert', 'icon icon-sm')}<span data-key-err>${t('aiScreen.key.required', { provider: esc(p.name) })}</span></span></div>` : ''}
+        ${p.endpoint ? `<div class="field"><label for="ai-${slot}-endpoint">${t('aiScreen.endpoint')}</label><input class="input" id="ai-${slot}-endpoint" name="endpoint" value="${esc(prof.endpoint)}" placeholder="${p.endpoint}"><span class="hint">${corsHelp(p.id)}</span></div>` : ''}
         ${st && !st.ok ? `<div class="ai-err" role="alert">${icon('alert', 'icon icon-sm')}<div>${st.error}</div></div>` : st && st.ok && st.info ? `<p class="small muted">${esc(st.info)}</p>` : ''}
-        ${p.id === 'browser' ? '' : `<ol class="ai-steps" start="3"><li><strong>${p.id === 'local-stt' ? 'Model' : 'Chọn model'}</strong></li></ol>`}
+        ${p.id === 'browser' ? '' : `<ol class="ai-steps" start="3"><li><strong>${p.id === 'local-stt' ? t('aiScreen.modelLabel') : t('aiScreen.chooseModel')}</strong></li></ol>`}
         ${modelField}
         ${slot === 'stt' ? `<div class="ai-linked">
-            <div class="settings-row"><div class="od-field od-fill"><strong>Ngôn ngữ</strong><span>${LANG_NAME[state.settings.language] || 'Tiếng Việt'} · dùng chung cho mọi cách nhận dạng</span></div><a class="btn btn-sm btn-ghost od-fixed" href="#/settings#transcript">Đổi</a></div>
-            <details class="policy ai-adv" data-adv="stt" ${advOpenFor('stt') ? 'open' : ''}><summary><span class="od-field od-fill"><strong>Nâng cao</strong><span>${p.id === 'browser' ? 'Nhận dạng qua Google' : 'Từ điển riêng'}${advChangedFor('stt') ? ' · đã chỉnh' : ''}</span></span>${icon('chevron', 'icon policy-chev')}</summary><div class="ai-adv-body">
-            ${p.id === 'browser' ? `<div class="settings-row"><div class="od-field od-fill"><strong>Nhận dạng qua Google</strong><span>Khi máy chưa có gói nhận dạng</span></div><div class="od-fixed"><label class="sr-only" for="ai-cloud-speech">Nhận dạng qua Google</label><select class="input select-inline" id="ai-cloud-speech" data-action="setting-select" data-key="privacy.cloudSpeech">${[['ask', 'Hỏi mỗi lần'], ['always', 'Luôn cho phép'], ['never', 'Không, dùng mẫu']].map(([v, t]) => `<option value="${v}" ${privCfg().cloudSpeech === v ? 'selected' : ''}>${t}</option>`).join('')}</select></div></div>` : ''}
-            ${p.id !== 'browser' ? `<div class="field"><label for="vocab-text">Từ điển riêng</label><textarea class="input" id="vocab-text" rows="2" placeholder="Mỗi dòng một từ">${esc(rc.vocab)}</textarea><span class="hint">${p.id === 'local-stt' ? 'Gửi kèm làm câu gợi ý cho whisper.cpp.' : 'Lưu cùng cấu hình.'}</span><div><button type="button" class="btn btn-sm btn-ghost" data-action="vocab-save">${icon('check', 'icon icon-sm')}Lưu từ điển</button></div></div>` : ''}
+            <div class="settings-row"><div class="od-field od-fill"><strong>${t('aiScreen.lang.title')}</strong><span>${t('aiScreen.lang.hint', { lang: langName(state.settings.language) })}</span></div><a class="btn btn-sm btn-ghost od-fixed" href="#/settings#transcript">${t('aiScreen.lang.change')}</a></div>
+            <details class="policy ai-adv" data-adv="stt" ${advOpenFor('stt') ? 'open' : ''}><summary><span class="od-field od-fill"><strong>${t('aiScreen.advanced')}</strong><span>${p.id === 'browser' ? t('aiScreen.adv.google') : t('aiScreen.adv.vocab')}${advChangedFor('stt') ? t('aiScreen.advChanged') : ''}</span></span>${icon('chevron', 'icon policy-chev')}</summary><div class="ai-adv-body">
+            ${p.id === 'browser' ? `<div class="settings-row"><div class="od-field od-fill"><strong>${t('aiScreen.adv.google')}</strong><span>${t('aiScreen.adv.googleHint')}</span></div><div class="od-fixed"><label class="sr-only" for="ai-cloud-speech">${t('aiScreen.adv.google')}</label><select class="input select-inline" id="ai-cloud-speech" data-action="setting-select" data-key="privacy.cloudSpeech">${[['ask', t('aiScreen.adv.ask')], ['always', t('aiScreen.adv.always')], ['never', t('aiScreen.adv.never')]].map(([v, txt]) => `<option value="${v}" ${privCfg().cloudSpeech === v ? 'selected' : ''}>${txt}</option>`).join('')}</select></div></div>` : ''}
+            ${p.id !== 'browser' ? `<div class="field"><label for="vocab-text">${t('aiScreen.adv.vocab')}</label><textarea class="input" id="vocab-text" rows="2" placeholder="${t('aiScreen.vocab.placeholder')}">${esc(rc.vocab)}</textarea><span class="hint">${p.id === 'local-stt' ? t('aiScreen.vocab.hintLocal') : t('aiScreen.vocab.hintOther')}</span><div><button type="button" class="btn btn-sm btn-ghost" data-action="vocab-save">${icon('check', 'icon icon-sm')}${t('aiScreen.vocab.save')}</button></div></div>` : ''}
             </div></details>
           </div>`
-          : `<details class="policy ai-adv" data-adv="llm" ${advOpenFor('llm') ? 'open' : ''}><summary><span class="od-field od-fill"><strong>Nâng cao</strong><span>Model riêng cho Hỏi đáp, độ sáng tạo, câu lệnh tóm tắt${advChangedFor('llm') ? ' · đã chỉnh' : ''}</span></span>${icon('chevron', 'icon policy-chev')}</summary><div class="ai-adv-body">
+          : `<details class="policy ai-adv" data-adv="llm" ${advOpenFor('llm') ? 'open' : ''}><summary><span class="od-field od-fill"><strong>${t('aiScreen.advanced')}</strong><span>${t('aiScreen.adv.llmHint')}${advChangedFor('llm') ? t('aiScreen.advChanged') : ''}</span></span>${icon('chevron', 'icon policy-chev')}</summary><div class="ai-adv-body">
           ${(() => { const ch = cfg.llm.chat || {}; return `<div class="ai-chat">
-              <label class="switch"><input type="checkbox" name="chatOn" data-action="chat-on" ${ch.on ? 'checked' : ''}><span class="track"></span><span class="sw-text"><strong>Dùng model khác cho Hỏi đáp</strong><span>Tóm tắt nên dùng model lớn cho chính xác, hỏi đáp dùng model nhỏ cho nhanh</span></span></label>
-              <div class="field" id="ai-chat-model-wrap" ${ch.on ? '' : 'hidden'}><label for="ai-chat-model">Model cho Hỏi đáp</label>${modelSelect('ai-chat-model', 'chatModel', p, { ...lock, reason: lock.locked ? lock.reason : st && st.chatMissing && !ch.model ? `Model <code>${esc(st.chatMissing)}</code> không còn trong danh sách. Chọn model khác.` : '' }, st, ch.model || '', found)}</div>
+              <label class="switch"><input type="checkbox" name="chatOn" data-action="chat-on" ${ch.on ? 'checked' : ''}><span class="track"></span><span class="sw-text"><strong>${t('aiScreen.chat.title')}</strong><span>${t('aiScreen.chat.hint')}</span></span></label>
+              <div class="field" id="ai-chat-model-wrap" ${ch.on ? '' : 'hidden'}><label for="ai-chat-model">${t('aiScreen.chat.model')}</label>${modelSelect('ai-chat-model', 'chatModel', p, { ...lock, reason: lock.locked ? lock.reason : st && st.chatMissing && !ch.model ? t('aiScreen.modelGone', { model: esc(st.chatMissing) }) : '' }, st, ch.model || '', found)}</div>
             </div>`; })()}
-          <div class="field"><label for="ai-llm-temp">Độ sáng tạo: <span id="ai-temp-val">${cfg.llm.temperature}</span></label><input class="range" id="ai-llm-temp" name="temperature" type="range" min="0" max="1" step="0.1" value="${cfg.llm.temperature}"><span class="hint">Thấp: bám sát lời thoại. Cao: diễn đạt tự do hơn.</span></div>
-          <div class="field"><label for="ai-llm-prompt">Câu lệnh tóm tắt</label><textarea class="input" id="ai-llm-prompt" name="prompt" rows="4">${esc(cfg.llm.prompt)}</textarea><div><button type="button" class="btn btn-sm btn-ghost" data-action="ai-prompt-reset">${icon('refresh', 'icon icon-sm')}Điền lại câu lệnh gốc</button></div></div>
+          <div class="field"><label for="ai-llm-temp">${t('aiScreen.temp.label')} <span id="ai-temp-val">${cfg.llm.temperature}</span></label><input class="range" id="ai-llm-temp" name="temperature" type="range" min="0" max="1" step="0.1" value="${cfg.llm.temperature}"><span class="hint">${t('aiScreen.temp.hint')}</span></div>
+          <div class="field"><label for="ai-llm-prompt">${t('aiScreen.prompt.label')}</label><textarea class="input" id="ai-llm-prompt" name="prompt" rows="4">${esc(cfg.llm.prompt)}</textarea><div><button type="button" class="btn btn-sm btn-ghost" data-action="ai-prompt-reset">${icon('refresh', 'icon icon-sm')}${t('aiScreen.prompt.reset')}</button></div></div>
           </div></details>`}
-        <div class="od-cluster" style="--od-gap:8px">${connectBtn}<button type="submit" class="btn btn-primary">${icon('check', 'icon icon-sm')}${isActive ? 'Lưu' : 'Lưu và dùng ' + esc(p.name)}</button>${!isActive ? `<button type="button" class="btn btn-ghost" data-action="ai-draft-cancel" data-slot="${slot}">Huỷ</button>` : ''}</div>
+        <div class="od-cluster" style="--od-gap:8px">${connectBtn}<button type="submit" class="btn btn-primary">${icon('check', 'icon icon-sm')}${isActive ? t('common.save') : t('aiScreen.saveUse', { provider: esc(p.name) })}</button>${!isActive ? `<button type="button" class="btn btn-ghost" data-action="ai-draft-cancel" data-slot="${slot}">${t('common.cancel')}</button>` : ''}</div>
       </form>
     </section>`;
   };
@@ -110,16 +110,16 @@ export function renderAI() {
   const realLlm = isLocalLLM() && !llmRemote;
   // Lời thoại chỉ qua Trình duyệt hoặc whisper.cpp (OpenAI, Deepgram ẩn): luôn chạy thật.
   // Tóm tắt và hỏi đáp qua OpenAI, Anthropic, Google gọi API thật ở tiến trình chính (ai/cloud.ts): dữ liệu rời máy, tính phí theo tài khoản.
-  const llmNote = () => { if (llmRemote) return `gửi lời thoại lên ${REMOTE_HOST_LABEL}`; const p = provOf('llm'); const st = cfg.pstatus[p.id]; return st && st.ok ? `gọi thật, gửi lời thoại lên ${esc(p.name)} và tính phí theo tài khoản` : 'chưa kết nối'; };
+  const llmNote = () => { if (llmRemote) return t('aiScreen.llmNote.remote', { host: REMOTE_HOST_LABEL }); const p = provOf('llm'); const st = cfg.pstatus[p.id]; return st && st.ok ? t('aiScreen.llmNote.cloud', { provider: esc(p.name) }) : t('aiScreen.llmNote.none'); };
   return `<section class="screen" aria-labelledby="ai-title">
-    <div class="screen-head"><div class="od-stack"><span class="eyebrow">Tuỳ chỉnh AI</span><h1 id="ai-title">Model AI</h1><p class="muted">Chọn model chuyển giọng nói thành chữ và model tóm tắt.</p></div></div>
-    <div class="card local-bar"><label class="switch"><input type="checkbox" data-action="setting-toggle" data-key="privacy.localOnly" ${lo ? 'checked' : ''}><span class="track"></span><span class="sw-text"><strong>Chỉ trên máy</strong><span>${lo ? 'Đang khoá các model gửi dữ liệu ra ngoài' : 'Đang cho phép model trên mạng. Dữ liệu sẽ được gửi tới nhà cung cấp'}</span></span></label></div>
-    <p class="small muted ai-real-note">${isDesktop() ? 'Chạy thật: whisper.cpp đi kèm app, Ollama, LM Studio' : 'Chạy thật: Chrome, whisper.cpp, Ollama, LM Studio'} · OpenAI, Anthropic, Google: tóm tắt và hỏi đáp gọi thật${isDesktop() ? '' : ' ở bản desktop'}, lời thoại và ghi chú gửi lên nhà cung cấp, tính phí theo tài khoản.</p>
-    <ol class="ai-flow" aria-label="Model đang dùng ở đâu">
-      <li><span class="vs-icon" aria-hidden="true">${icon('mic')}</span><span class="od-field"><strong>Ghi âm → Lời thoại</strong><span>${esc(sttLabel())} · chạy thật</span></span></li>
-      <li><span class="vs-icon" aria-hidden="true">${icon('sparkles')}</span><span class="od-field"><strong>Tóm tắt và Hỏi đáp</strong><span>${esc(llmLabel())}${cfg.llm.chat && cfg.llm.chat.on ? ` · hỏi đáp: ${esc(cfg.llm.chat.model)}` : ''} · ${realLlm ? 'chạy thật' : llmNote()}</span></span></li>
+    <div class="screen-head"><div class="od-stack"><span class="eyebrow">${t('aiScreen.eyebrow')}</span><h1 id="ai-title">${t('common.aiModels')}</h1><p class="muted">${t('aiScreen.lead')}</p></div></div>
+    <div class="card local-bar"><label class="switch"><input type="checkbox" data-action="setting-toggle" data-key="privacy.localOnly" ${lo ? 'checked' : ''}><span class="track"></span><span class="sw-text"><strong>${t('aiScreen.localOnly.title')}</strong><span>${lo ? t('aiScreen.localOnly.on') : t('aiScreen.localOnly.off')}</span></span></label></div>
+    <p class="small muted ai-real-note">${isDesktop() ? t('aiScreen.realNote.desktop') : t('aiScreen.realNote.web')}</p>
+    <ol class="ai-flow" aria-label="${t('aiScreen.flow.label')}">
+      <li><span class="vs-icon" aria-hidden="true">${icon('mic')}</span><span class="od-field"><strong>${t('aiScreen.flow.stt')}</strong><span>${esc(sttLabel())} · ${t('aiScreen.flow.live')}</span></span></li>
+      <li><span class="vs-icon" aria-hidden="true">${icon('sparkles')}</span><span class="od-field"><strong>${t('aiScreen.flow.llm')}</strong><span>${esc(llmLabel())}${cfg.llm.chat && cfg.llm.chat.on ? t('aiScreen.flow.chat', { model: esc(cfg.llm.chat.model) }) : ''} · ${realLlm ? t('aiScreen.flow.live') : llmNote()}</span></span></li>
     </ol>
-    <div class="ai-grid">${slotHtml('stt', 'Chuyển giọng nói thành chữ', 'Dùng khi ghi âm hoặc tải file lên')}${slotHtml('llm', 'Tóm tắt và hỏi đáp', 'Dùng cho Tóm tắt cuộc họp và Hỏi về cuộc họp')}</div>
+    <div class="ai-grid">${slotHtml('stt', t('aiScreen.slot.sttTitle'), t('aiScreen.slot.sttSub'))}${slotHtml('llm', t('aiScreen.slot.llmTitle'), t('aiScreen.slot.llmSub'))}</div>
   </section>`;
 }
 function readAIForm(f) {
@@ -139,23 +139,23 @@ function focusModel(f, slot) {
   const b = f.querySelector('[data-action="ai-test"]:not([disabled])') || f.querySelector(`#ai-${slot}-model-cb`); if (b) b.focus();
 }
 // Đặt chữ lỗi trước khi bật .has-error: overlays/fields.ts đọc chữ này cho trình đọc màn hình lúc lỗi hiện
-function keyError(f, p, msg = `Cần API key để dùng ${p.name}.`) {
-  const field = f.querySelector('[data-field="key"]'); const t = field.querySelector('[data-key-err]'); if (t) t.textContent = msg;
+function keyError(f, p, msg = t('aiScreen.key.required', { provider: p.name })) {
+  const field = f.querySelector('[data-field="key"]'); const errEl = field.querySelector('[data-key-err]'); if (errEl) errEl.textContent = msg;
   field.classList.add('has-error'); f.key.focus();
 }
 export function saveAIForm(f) {
   const { slot, p, prof } = readAIForm(f); const c = aiCfg()[slot];
   if (p.key && !prof.key && !prof.hasKey) { keyError(f, p); return false; }
   // Key vừa dán chưa qua Kết nối: không lưu ngầm bỏ key. Kết nối thành công thì ô key đã được xoá trống
-  if (p.flow === 'cloud' && !needsDesktop(p) && f.key && f.key.value.trim()) { keyError(f, p, NEW_KEY_ERR); return false; }
+  if (p.flow === 'cloud' && !needsDesktop(p) && f.key && f.key.value.trim()) { keyError(f, p, t('aiScreen.newKeyErr')); return false; }
   if (needsModel(p) && !prof.model) {
-    toast(f.model && !f.model.disabled ? 'Chọn model trước khi lưu.' : needsDesktop(p) ? `Kết nối ${p.name} cần bản desktop Cú Nốt.` : 'Bấm Kết nối để lấy danh sách model, rồi chọn model trước khi lưu.', 'error', 3500);
+    toast(f.model && !f.model.disabled ? t('aiScreen.toast.pickModel') : needsDesktop(p) ? t('aiScreen.needsDesktop', { provider: esc(p.name) }) : t('aiScreen.toast.connectFirst'), 'error', 3500);
     focusModel(f, slot); return false;
   }
   // Chỉ trên máy (#92): không lưu model Ollama chạy ở ollama.com, kể cả model Hỏi đáp
   const chatPick = f.chatOn && f.chatOn.checked && f.chatModel ? f.chatModel.value.trim() : '';
   const out = [prof.model, chatPick].find(m => isRemoteModel(aiCfg(), p.id, m));
-  if (privCfg().localOnly && out) { toast(`${esc(out)} gửi lời thoại tới ${REMOTE_HOST_LABEL}. Chọn model chạy trên máy, hoặc tắt Chỉ trên máy.`, 'error', 4500); focusModel(f, slot); return false; }
+  if (privCfg().localOnly && out) { toast(t('aiScreen.toast.remoteBlocked', { model: esc(out), host: REMOTE_HOST_LABEL }), 'error', 4500); focusModel(f, slot); return false; }
   keepProfile(p, prof);
   // Desktop: key chỉ nằm trong Keychain, không chép vào cấu hình lưu ở localStorage
   c.provider = p.id; c.model = prof.model; c.key = keysInKeychain() ? '' : profileOf(p).key; c.endpoint = keptEndpoint(p, prof.endpoint);
@@ -183,6 +183,6 @@ export async function aiTest(btn) {
   // Key đã được kiểm tra và lưu: xoá khỏi ô (morph giữ giá trị khi ô đang focus) để Lưu không bị chặn
   const keyIn = r.ok && $(`#ai-${slot}-key`) as HTMLInputElement; if (keyIn) keyIn.value = '';
   const n = Array.isArray(r.models) ? r.models.length : -1;
-  toast(!r.ok ? (p.flow === 'cloud' ? r.error : 'Chưa kết nối được. Xem hướng dẫn ngay dưới ô địa chỉ.')
-    : n < 0 ? `Đã kết nối ${p.name}.` : `Đã kết nối ${p.name}, tìm thấy ${n} model.${n && !model ? ' Chọn một model để dùng.' : ''}`, r.ok ? 'success' : 'error', 3500);
+  toast(!r.ok ? (p.flow === 'cloud' ? r.error : t('aiScreen.toast.connectFailed'))
+    : n < 0 ? t('aiScreen.toast.connected', { provider: esc(p.name) }) : t('aiScreen.toast.connectedModels', { provider: esc(p.name), count: n }) + (n && !model ? t('aiScreen.toast.pickOne') : ''), r.ok ? 'success' : 'error', 3500);
 }
