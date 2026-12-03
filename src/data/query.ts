@@ -8,6 +8,8 @@ import { allLocales, t } from '../i18n';
    Tên trống (ob-finish lưu '' khi người dùng bỏ trống) hay tên tạm cũ 'bạn' của dữ liệu cũ (common.you ở mọi ngôn ngữ)
    không hợp để ghi vào lời thoại hay file xuất: dùng common.me ("Me"/"Tôi") theo ngôn ngữ giao diện. */
 export function myName() { const v = String(state.settings?.name || '').trim(); return !v || allLocales('common.you').includes(v.toLowerCase()) ? t('common.me') : v; }
+/** Tên dùng để chào (Trang chủ): bỏ trống tên ở phần làm quen thì gọi "you" / "bạn" theo ngôn ngữ đang dùng */
+export function greetName() { return String(state.settings?.name || '').trim() || t('common.you'); }
 export function personName(id) { if (id === 'me') return myName(); return (PEOPLE[id] && PEOPLE[id].name) || id; }
 /** Thư mục của người dùng theo id; id rỗng hoặc đã xoá thì undefined (không thư mục). */
 export function folderOf(id) { return (state.folders || []).find(f => f.id === id); }

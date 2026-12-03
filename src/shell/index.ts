@@ -4,7 +4,7 @@ import { fmtTimer } from '../core/format';
 import { morph } from '../core/morph';
 import { rec, state, ui } from '../core/state';
 import { resolvedTheme } from '../core/theme';
-import { noteById, openActions } from '../data/query';
+import { myName, noteById, openActions } from '../data/query';
 import { proc } from '../processing';
 import { route } from '../router';
 import { folderSectionHtml } from '../screens/folders';
@@ -42,7 +42,7 @@ export function sidebarHtml() {
         <button class="btn btn-sm od-fill theme-toggle" data-action="toggle-theme" aria-label="${dark ? t('shell.theme.toLight') : t('shell.theme.toDark')}">${icon(dark ? 'sun' : 'moon', 'icon icon-sm')}<span>${dark ? t('shell.theme.light') : t('shell.theme.dark')}</span></button>
         <button class="btn btn-sm btn-icon" data-action="open-shortcuts" aria-label="${t('shell.shortcuts')}" aria-keyshortcuts="?">${icon('keyboard', 'icon icon-sm')}</button>
       </div>
-      <a class="user-chip" href="#/settings">${avatar('me')}<span class="od-field od-fill"><strong class="od-truncate">${esc(state.settings.name)}</strong><span>${t('shell.account')}</span></span>${icon('chevron', 'icon icon-sm')}</a>
+      <a class="user-chip" href="#/settings">${avatar('me')}<span class="od-field od-fill"><strong class="od-truncate">${esc(myName())}</strong><span>${t('shell.account')}</span></span>${icon('chevron', 'icon icon-sm')}</a>
     </div>`;
 }
 export function renderBottomNav() {

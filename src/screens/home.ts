@@ -4,7 +4,7 @@ import { nowHM, nowMinutes, todayISO } from '../core/clock';
 import { esc, icon, MOD_LABEL } from '../core/dom';
 import { fmtDate } from '../core/format';
 import { rec, state } from '../core/state';
-import { allActions, greeting, meetingStatus, minutesOf, openActions, sortedNotes } from '../data/query';
+import { allActions, greetName, greeting, meetingStatus, minutesOf, openActions, sortedNotes } from '../data/query';
 import { avatars, mascot, noteRow, sampleBadge, statusBadge } from '../shell/widgets';
 import { firstRunCard, sampleBanner, sampleNotes } from './first-run';
 import { t } from '../i18n';
@@ -30,7 +30,7 @@ export function renderHome() {
     <div class="hero">
       <div class="od-stack" style="--od-gap:12px">
         <span class="eyebrow">${fmtDate(TODAY)} · ${nowHM()}</span>
-        <h1 id="home-title">${t('home.greeting', { greeting: greeting(), name: esc(state.settings.name) })}</h1>
+        <h1 id="home-title">${t('home.greeting', { greeting: greeting(), name: esc(greetName()) })}</h1>
         <p class="muted" style="max-width:52ch">${t('home.todayCount', { count: today.length })}</p>
         <div class="od-cluster" style="--od-gap:12px"><button class="btn btn-primary" data-action="new-rec" ${rec.active ? `aria-disabled="true" title="${t('home.otherActive')}"` : ''}>${icon('mic')}${t('home.recordNow')}</button>${rawCount ? `<button class="btn" data-action="go-raw">${icon('sparkles')}${t('home.summarizePending', { count: rawCount })}</button>` : ''}</div>
       </div>
