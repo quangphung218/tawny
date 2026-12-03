@@ -31,6 +31,8 @@ function manyNotes(k: number) {
   return Array.from({ length: k }, (_, i) => ({ id: 'n-bulk-' + i, title: 'Họp số ' + i, date: '2026-09-' + String(1 + (i % 28)).padStart(2, '0'), start: '10:00', end: '', calendar: false, attendees: ['me'], folder: '', tags: [], template: 'general', duration: 0, raw: 'x', transcript: [], enhanced: null }));
 }
 
+// Các ca vẽ lời thoại 1.800 đoạn và 259 ghi chú nhiều lần trên jsdom: 1–3 giây khi máy rảnh, quá 5 giây (mặc định) khi máy tải cao
+vi.setConfig({ testTimeout: 20_000 });
 // jsdom chưa có scrollIntoView
 if (!Element.prototype.scrollIntoView) Element.prototype.scrollIntoView = function () {};
 

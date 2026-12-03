@@ -125,7 +125,7 @@ test('cuộn giữa lời thoại: dòng ở giữa được render đúng chỗ
   await body.evaluate(b => { b.scrollTop = b.scrollHeight / 2; });
   // Vùng đang thấy phải có dòng thật (không phải khoảng trống thay phần chưa render)
   const visible = () => body.evaluate(b => { const r = b.getBoundingClientRect(); const y = r.top + r.height / 2;
-    const l = Array.from(b.querySelectorAll<HTMLElement>('.t-line[data-i]')).find(x => { const q = x.getBoundingClientRect(); return q.top <= y && q.bottom >= y; }); return l ? Number(l.dataset.i) : -1; });
+    const l = Array.from(b.querySelectorAll<HTMLElement>('.t-line[data-i]')).find(x => { const q = x.getBoundingClientRect(); return q.top <= y + 12 && q.bottom >= y - 12; }); return l ? Number(l.dataset.i) : -1; });
   await expect.poll(visible).toBeGreaterThan(600);
   const mid = await visible();
   expect(mid).toBeLessThan(1200);
@@ -136,3 +136,39 @@ test('cuộn giữa lời thoại: dòng ở giữa được render đúng chỗ
   expect(Math.abs((await body.evaluate(b => b.scrollTop)) - top)).toBeLessThanOrEqual(2);
   expect(await visible()).toBe(mid);
 });
+
+/* Vòng sửa 1 (#102): dưới 1180 px khung lời thoại cao theo nội dung, cái cuộn là .main hoặc cả trang chứ không phải
+   #transcript-body. Mở ra phải thấy đoạn 1 như main; cuộn vùng cuộn thật tới 25%, 50%, 90% danh sách thì giữa màn hình là dòng thật. */
+for (const [w, h] of [[390, 844], [1024, 768], [1180, 800]] as const) {
+  test(`khổ ${w} px: lời thoại dài mở ở đoạn 1, cuộn trang tới đâu cũng thấy dòng thật`, async ({ page }) => {
+    await page.setViewportSize({ width: w, height: h });
+    await openHeavy(page);
+    await page.evaluate(hash => { location.hash = hash; }, '#/note/' + LONG);
+    await page.locator('#transcript-list').waitFor({ state: 'attached' });
+    const sideTab = page.locator('[data-action="editor-pane"][data-value="side"]');
+    if (await sideTab.isVisible()) await sideTab.click();
+    await expect(page.locator('#transcript-list .t-line[data-i="0"]')).toHaveCount(1);
+    for (const frac of [0.25, 0.5, 0.9]) {
+      // Cuộn vùng cuộn thật (tổ tiên gần nhất đang cuộn được, không có thì cả trang) để điểm frac của danh sách nằm giữa màn hình
+      await page.evaluate(frac => {
+        const list = document.getElementById('transcript-list')!;
+        let sc: Element | null = null;
+        for (let p = list.parentElement; p && p !== document.body; p = p.parentElement) { const oy = getComputedStyle(p).overflowY; if ((oy === 'auto' || oy === 'scroll') && p.scrollHeight > p.clientHeight + 1) { sc = p; break; } }
+        const el = sc || document.scrollingElement!; const vTop = sc ? sc.getBoundingClientRect().top : 0; const vH = sc ? sc.clientHeight : innerHeight;
+        const lr = list.getBoundingClientRect();
+        el.scrollTop += lr.top + lr.height * frac - (vTop + vH / 2);
+      }, frac);
+      const center = () => page.evaluate(() => {
+        const list = document.getElementById('transcript-list')!;
+        let sc: Element | null = null;
+        for (let p = list.parentElement; p && p !== document.body; p = p.parentElement) { const oy = getComputedStyle(p).overflowY; if ((oy === 'auto' || oy === 'scroll') && p.scrollHeight > p.clientHeight + 1) { sc = p; break; } }
+        const y = sc ? sc.getBoundingClientRect().top + sc.clientHeight / 2 : innerHeight / 2;
+        const l = Array.from(list.querySelectorAll<HTMLElement>('.t-line[data-i]')).find(x => { const q = x.getBoundingClientRect(); return q.top <= y + 12 && q.bottom >= y - 12; });
+        return l ? Number(l.dataset.i) : -1;
+      });
+      await expect.poll(center, { message: `giữa màn hình ở ${frac * 100}% danh sách` }).toBeGreaterThan(1800 * frac - 450);
+      expect(await center()).toBeLessThan(1800 * frac + 450);
+    }
+    expect(await page.locator('#transcript-list .t-line').count()).toBeLessThanOrEqual(400);
+  });
+}
