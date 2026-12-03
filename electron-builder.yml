@@ -30,6 +30,7 @@ extraResources:
     filter:
       - bin/**/*
       - models/*.bin
+      - vad/*.bin
   # cunot-helper (Swift, native/cunot-helper) do scripts/build-native.mjs build và ký vào resources/native (không commit);
   # nằm ở Contents/Resources/native/cunot-helper
   - from: resources/native
