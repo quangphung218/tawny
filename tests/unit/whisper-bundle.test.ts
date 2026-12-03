@@ -3,7 +3,7 @@ import { chmodSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync 
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
-import { APP_PREFERRED_MODEL, APP_WHISPER, appModelPick, checkWhisperDir, fetchCmd, findSources, parseOtoolL, parseRpaths, resolveDep } from '../../scripts/whisper-bundle.mjs';
+import { APP_PREFERRED_MODEL, APP_WHISPER, appModelPick, appWhisperDir, parseLddMissing, checkWhisperDir, fetchCmd, findSources, parseOtoolL, parseRpaths, resolveDep } from '../../scripts/whisper-bundle.mjs';
 import { VAD_MODEL } from '../../scripts/whisper-dev-env.mjs';
 
 /* npm run dist:mac: thiếu whisper-server hay model thì dừng và in lệnh; đủ thì .app có whisper ở đường dẫn app đọc. */
@@ -88,36 +88,36 @@ describe('whisper-bundle: thư viện đi kèm', () => {
 describe('whisper-bundle: kiểm thư mục whisper như app đọc', () => {
   it('đủ binary, model và chỉ thư viện hệ thống: không lỗi', () => {
     const dir = whisperDir();
-    expect(checkWhisperDir(dir, { model: MODEL, depsOf: () => SYS })).toEqual([]);
+    expect(checkWhisperDir(dir, { platform: 'darwin', model: MODEL, depsOf: () => SYS })).toEqual([]);
   });
 
   it('binary cần libomp của Homebrew: báo lỗi; libomp đã chép cạnh binary qua @executable_path: đạt', () => {
-    expect(checkWhisperDir(whisperDir(), { model: MODEL, depsOf: () => [...SYS, '/opt/homebrew/opt/libomp/lib/libomp.dylib'] }))
+    expect(checkWhisperDir(whisperDir(), { platform: 'darwin', model: MODEL, depsOf: () => [...SYS, '/opt/homebrew/opt/libomp/lib/libomp.dylib'] }))
       .toEqual([expect.stringContaining('whisper-server cần /opt/homebrew/opt/libomp/lib/libomp.dylib')]);
     rmSync(tmp, { recursive: true, force: true });
     const dir = whisperDir([MODEL], ['libomp.dylib']);
     const depsOf = (f: string) => f.endsWith('whisper-server') ? [...SYS, '@executable_path/libomp.dylib'] : ['/usr/lib/libSystem.B.dylib'];
-    expect(checkWhisperDir(dir, { model: MODEL, depsOf })).toEqual([]);
+    expect(checkWhisperDir(dir, { platform: 'darwin', model: MODEL, depsOf })).toEqual([]);
   });
 
   it('thiếu binary hoặc model: báo đúng đường dẫn', () => {
     const dir = whisperDir([]);
     rmSync(path.join(dir, 'bin', 'whisper-server'));
-    const p = checkWhisperDir(dir, { model: MODEL, depsOf: () => SYS });
+    const p = checkWhisperDir(dir, { platform: 'darwin', model: MODEL, depsOf: () => SYS });
     expect(p).toEqual([expect.stringContaining(path.join(dir, 'bin', 'whisper-server')), expect.stringContaining(`thiếu model ggml-*.bin trong ${path.join(dir, 'models')}`)]);
   });
 
   it('thiếu model VAD: báo đúng đường dẫn; model VAD không nằm trong models/ nên app không lấy nhầm làm model whisper', () => {
     const dir = whisperDir();
     rmSync(path.join(dir, 'vad', VAD_MODEL));
-    expect(checkWhisperDir(dir, { model: MODEL, depsOf: () => SYS })).toEqual([`thiếu model VAD ${path.join(dir, 'vad', VAD_MODEL)}`]);
+    expect(checkWhisperDir(dir, { platform: 'darwin', model: MODEL, depsOf: () => SYS })).toEqual([`thiếu model VAD ${path.join(dir, 'vad', VAD_MODEL)}`]);
     expect(appModelPick(path.join(dir, 'models'))).toBe(MODEL);
   });
 
   it('có thêm model app ưu tiên (large-v3-turbo): báo app sẽ không dùng model đã chọn', () => {
     const dir = whisperDir([MODEL, APP_PREFERRED_MODEL]);
     expect(appModelPick(path.join(dir, 'models'))).toBe(APP_PREFERRED_MODEL);
-    expect(checkWhisperDir(dir, { model: MODEL, depsOf: () => SYS })).toEqual([`app sẽ chọn model ${APP_PREFERRED_MODEL}, không phải ${MODEL}`]);
+    expect(checkWhisperDir(dir, { platform: 'darwin', model: MODEL, depsOf: () => SYS })).toEqual([`app sẽ chọn model ${APP_PREFERRED_MODEL}, không phải ${MODEL}`]);
   });
 
   it('khớp cách app tìm whisper (electron/whisper.ts) và cấu hình đóng gói', () => {
@@ -138,7 +138,13 @@ describe('whisper-bundle: kiểm thư mục whisper như app đọc', () => {
     // Kiểm trước khi build (dừng sớm), kiểm lại .app sau electron-builder
     const dist = JSON.parse(read('package.json')).scripts['dist:mac'];
     expect(dist.startsWith('node scripts/whisper-bundle.mjs && ')).toBe(true);
-    expect(dist).toContain('electron-builder --mac --arm64 && node scripts/whisper-bundle.mjs --check-app && ');
+    expect(dist).toContain('electron-builder --mac --arm64 --publish never && node scripts/whisper-bundle.mjs --check-app && ');
+    // Linux, Windows: cùng thứ tự (kiểm trước, kiểm lại bản đóng gói sau)
+    for (const os of ['linux', 'win']) {
+      const d = JSON.parse(read('package.json')).scripts[`dist:${os}`];
+      expect(d.startsWith('node scripts/whisper-bundle.mjs && '), os).toBe(true);
+      expect(d, os).toMatch(/electron-builder --(linux|win) --x64 --publish never && node scripts\/whisper-bundle\.mjs --check-app && /);
+    }
   });
 
   it.runIf(process.platform === 'darwin')('chạy trước khi đóng gói mà thiếu whisper: thoát mã 1, in thiếu gì và lệnh để có, không tạo whisper-bundle', () => {
@@ -158,7 +164,33 @@ describe('whisper-bundle: kiểm thư mục whisper như app đọc', () => {
     const r = spawnSync(process.execPath, [path.join(ROOT, 'scripts/whisper-bundle.mjs'), '--check-app', app], { encoding: 'utf8', env: { ...process.env, WHISPER_MODEL: MODEL } });
     expect(r.status).toBe(1);
     expect(r.stderr).toContain('thiếu whisper.cpp');
-    expect(r.stderr).toContain(path.join(app, APP_WHISPER, 'bin', 'whisper-server'));
+    expect(r.stderr).toContain(path.join(appWhisperDir(app), 'bin', process.platform === 'win32' ? 'whisper-server.exe' : 'whisper-server'));
     expect(r.stderr).toContain('npm run dist:mac');
+  });
+});
+
+describe('whisper-bundle trên Linux, Windows', () => {
+  it('Linux: binary tĩnh chỉ cần thư viện hệ thống thì đạt; ldd báo "not found" thì báo lỗi; không gọi otool', () => {
+    const dir = whisperDir();
+    const noOtool = () => { throw new Error('không gọi otool'); };
+    expect(checkWhisperDir(dir, { platform: 'linux', model: MODEL, depsOf: noOtool, lddOf: () => [] })).toEqual([]);
+    expect(checkWhisperDir(dir, { platform: 'linux', model: MODEL, depsOf: noOtool, lddOf: () => ['libgomp.so.1'] })).toEqual(['whisper-server cần libgomp.so.1, máy này không có']);
+  });
+  it('Windows: tìm whisper-server.exe', () => {
+    const dir = whisperDir();
+    expect(checkWhisperDir(dir, { platform: 'win32', model: MODEL })).toEqual([expect.stringContaining(path.join(dir, 'bin', 'whisper-server.exe'))]);
+    put(path.join(dir, 'bin', 'whisper-server.exe'), 'exe', true);
+    expect(checkWhisperDir(dir, { platform: 'win32', model: MODEL })).toEqual([]);
+  });
+  it('đọc dòng "not found" của ldd', () => {
+    const out = '\tlinux-vdso.so.1 (0x00007ffd)\n\tlibgomp.so.1 => not found\n\tlibstdc++.so.6 => /lib/x86_64-linux-gnu/libstdc++.so.6 (0x0000)\n';
+    expect(parseLddMissing(out)).toEqual(['libgomp.so.1']);
+    expect(parseLddMissing('')).toEqual([]);
+  });
+  it('fetch-whisper.sh: Linux, Windows build không -march=native, không OpenMP; Windows CRT tĩnh và lấy .exe ở build/bin/Release', () => {
+    const sh = read('scripts/fetch-whisper.sh');
+    expect(sh).toContain('-DGGML_NATIVE=OFF -DGGML_OPENMP=OFF');
+    expect(sh).toContain('-DCMAKE_MSVC_RUNTIME_LIBRARY=MultiThreaded');
+    expect(sh).toContain('build/bin/Release/whisper-server.exe');
   });
 });

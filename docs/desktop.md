@@ -20,27 +20,29 @@ bash scripts/fetch-whisper.sh
 ## Đóng gói và chạy
 
 ```bash
-npm run dist:mac        # release/Cu-Not-<version>-arm64.dmg
+npm run dist:mac        # release/Tawny-<version>-mac-arm64.dmg
+npm run dist:linux      # release/Tawny-<version>-linux-x64.AppImage, .deb (chạy trên Linux)
+npm run dist:win        # release/Tawny-<version>-win-x64.exe (chạy trên Windows)
 ```
 
 `npm run dist:mac` chạy `scripts/whisper-bundle.mjs`, `scripts/build-native.mjs` và `scripts/fetch-diarize.mjs` mỗi script hai lần (trước và sau `electron-builder`), rồi chạy thử app:
 
 1. Trước khi build: lấy `whisper-server` từ `resources/whisper/bin` (`fetch-whisper.sh`), không có thì từ `resources/whisper-dev/bin` (`whisper:dev`). Lấy model `WHISPER_MODEL` (mặc định `ggml-small-q5_1.bin`) từ `resources/whisper/models`, không có thì từ `resources/whisper-dev/models`, và kiểm SHA-256. Lấy model VAD từ `vad/` theo cùng thứ tự, kiểm SHA-256. Chép binary, các thư viện ngoài hệ thống mà binary cần (ví dụ `libomp` của Homebrew, đổi đường dẫn sang `@executable_path` rồi ký ad-hoc lại), đúng một model và model VAD vào `resources/whisper-bundle/` (không commit).
 2. Trước khi build: `scripts/build-native.mjs` build `cunot-helper` từ `native/cunot-helper/*.swift` (`xcrun swiftc`, `arm64-apple-macos13.0`), ký ad-hoc với hardened runtime và `build/entitlements.mac.plist` vào `resources/native/` (không commit), rồi chạy `cunot-helper audio-tap --probe`. Thiếu Xcode Command Line Tools hay `swiftc` thì dừng và in `xcode-select --install`.
-3. Trước khi build: `scripts/fetch-diarize.mjs` tải model segmentation pyannote-3.0 và embedding 3D-Speaker CAM++ của sherpa-onnx vào `resources/diarize/`, và gói `sherpa-onnx-v1.13.8-osx-arm64-shared-no-tts.tar.bz2` (release chính thức của k2-fsa/sherpa-onnx) vào `resources/diarize-src/`; cả hai không commit, kiểm SHA-256 cố định trong script, file đã khớp thì không tải lại. Script chép `bin/sherpa-onnx-offline-speaker-diarization` cùng các thư viện ngoài hệ thống mà nó cần vào `resources/diarize/bin/` (đổi đường dẫn sang `@executable_path`, ký ad-hoc lại). `electron-builder.yml` chép model và `bin/` vào `CuNot.app/Contents/Resources/diarize`.
-4. Sau `electron-builder`: kiểm `release/mac-arm64/CuNot.app/Contents/Resources/whisper` có `bin/whisper-server` chạy được, app sẽ chọn đúng model, có `vad/ggml-silero-v5.1.2.bin`, mọi thư viện ngoài hệ thống nằm cạnh binary, rồi in danh sách file.
-5. Sau đó: kiểm `CuNot.app/Contents/Resources/native/cunot-helper` là arm64, in minos (`otool -l`) và dừng nếu lớn hơn 13.0, đã ký và `audio-tap --probe` in đúng một dòng JSON. Kết quả `{"ok":false,"kind":"permission",…}` vẫn đạt: quyền thu âm thanh hệ thống tính cho app chạy lệnh (Terminal), không phải `CuNot.app`.
-6. Sau đó: `scripts/fetch-diarize.mjs --check-app` kiểm `CuNot.app/Contents/Resources/diarize` có đủ hai file `.onnx` đúng SHA-256, `bin/sherpa-onnx-offline-speaker-diarization` là arm64, mọi thư viện ngoài hệ thống mà binary cần nằm trong `bin/` (`otool -L`) và mọi file có chữ ký hợp lệ (`codesign --verify --strict`). Rồi chạy binary đó trên 1 giây im lặng bằng đúng code của app (`dist-electron/diarize-worker.js`). Thiếu gì thì dừng (mã thoát 1), in thiếu gì và lệnh để có (`node scripts/fetch-diarize.mjs`).
-7. Cuối cùng `scripts/check-packaged-launch.mjs` đọc Electron fuses của `CuNot.app` (phải tắt RunAsNode, NODE_OPTIONS, `--inspect`; bật OnlyLoadAppFromAsar và kiểm hash ASAR, xem `electronFuses` trong `electron-builder.yml`), lệch thì dừng. Rồi chạy file thực thi trong `CuNot.app` (dữ liệu ghi vào thư mục tạm qua `--user-data-dir`: bản đóng gói bỏ qua `CU_NOT_USER_DATA`), đợi 10 giây, rồi tắt app. App phải còn chạy và đã có tiến trình `Helper (Renderer)` (cửa sổ đã mở). App chết sớm thì lệnh dừng (mã thoát 1), in mã thoát, log và tóm tắt crash report mới nhất trong `~/Library/Logs/DiagnosticReports`.
+3. Trước khi build: `scripts/fetch-diarize.mjs` tải model segmentation pyannote-3.0 và embedding 3D-Speaker CAM++ của sherpa-onnx vào `resources/diarize/`, và gói `sherpa-onnx-v1.13.8-osx-arm64-shared-no-tts.tar.bz2` (release chính thức của k2-fsa/sherpa-onnx) vào `resources/diarize-src/`; cả hai không commit, kiểm SHA-256 cố định trong script, file đã khớp thì không tải lại. Script chép `bin/sherpa-onnx-offline-speaker-diarization` cùng các thư viện ngoài hệ thống mà nó cần vào `resources/diarize/bin/` (đổi đường dẫn sang `@executable_path`, ký ad-hoc lại). `electron-builder.yml` chép model và `bin/` vào `Tawny.app/Contents/Resources/diarize`.
+4. Sau `electron-builder`: kiểm `release/mac-arm64/Tawny.app/Contents/Resources/whisper` có `bin/whisper-server` chạy được, app sẽ chọn đúng model, có `vad/ggml-silero-v5.1.2.bin`, mọi thư viện ngoài hệ thống nằm cạnh binary, rồi in danh sách file.
+5. Sau đó: kiểm `Tawny.app/Contents/Resources/native/cunot-helper` là arm64, in minos (`otool -l`) và dừng nếu lớn hơn 13.0, đã ký và `audio-tap --probe` in đúng một dòng JSON. Kết quả `{"ok":false,"kind":"permission",…}` vẫn đạt: quyền thu âm thanh hệ thống tính cho app chạy lệnh (Terminal), không phải `Tawny.app`.
+6. Sau đó: `scripts/fetch-diarize.mjs --check-app` kiểm `Tawny.app/Contents/Resources/diarize` có đủ hai file `.onnx` đúng SHA-256, `bin/sherpa-onnx-offline-speaker-diarization` là arm64, mọi thư viện ngoài hệ thống mà binary cần nằm trong `bin/` (`otool -L`) và mọi file có chữ ký hợp lệ (`codesign --verify --strict`). Rồi chạy binary đó trên 1 giây im lặng bằng đúng code của app (`dist-electron/diarize-worker.js`). Thiếu gì thì dừng (mã thoát 1), in thiếu gì và lệnh để có (`node scripts/fetch-diarize.mjs`).
+7. Cuối cùng `scripts/check-packaged-launch.mjs` đọc Electron fuses của `Tawny.app` (phải tắt RunAsNode, NODE_OPTIONS, `--inspect`; bật OnlyLoadAppFromAsar và kiểm hash ASAR, xem `electronFuses` trong `electron-builder.yml`), lệch thì dừng. Rồi chạy file thực thi trong `Tawny.app` (dữ liệu ghi vào thư mục tạm qua `--user-data-dir`: bản đóng gói bỏ qua `CU_NOT_USER_DATA`), đợi 10 giây, rồi tắt app. App phải còn chạy và đã có tiến trình `Helper (Renderer)` (cửa sổ đã mở). App chết sớm thì lệnh dừng (mã thoát 1), in mã thoát, log và tóm tắt crash report mới nhất trong `~/Library/Logs/DiagnosticReports`.
 
-Chạy thử riêng một bản đã có: `node scripts/check-packaged-launch.mjs /Applications/CuNot.app --seconds 10`.
+Chạy thử riêng một bản đã có: `node scripts/check-packaged-launch.mjs /Applications/Tawny.app --seconds 10`.
 
-Tên gói là `CuNot.app` (`productName: CuNot` trong `electron-builder.yml`), file thực thi `Contents/MacOS/CuNot`, helper `CuNot Helper …`. Tên hiển thị vẫn là Cú Nốt (`CFBundleDisplayName` trong `mac.extendInfo`, tiêu đề cửa sổ). Đừng đặt lại `productName` có dấu: với `Cú Nốt`, bản đóng gói chết ngay lúc nạp main (SIGTRAP). Chỉ đổi tên file thực thi thì chưa đủ. Bản `Cú Nốt.app` cũ trong `/Applications` không mở được, xoá đi rồi cài `CuNot.app`.
+Tên gói là `Tawny.app` (`productName: Tawny` trong `electron-builder.yml`), file thực thi `Contents/MacOS/Tawny`, helper `Tawny Helper …`, tên hiển thị Tawny (`CFBundleDisplayName`). Đừng đặt `productName` có dấu: với `Cú Nốt`, bản đóng gói chết ngay lúc nạp main (SIGTRAP). Chỉ đổi tên file thực thi thì chưa đủ. Bản `CuNot.app` cũ trong `/Applications` xoá đi rồi cài `Tawny.app`; dữ liệu vẫn giữ (mục [Đổi tên thành Tawny](#đổi-tên-thành-tawny)).
 
 App đóng gói không mở được (crash ngay lúc khởi động) thì chạy:
 
 ```bash
-bash scripts/diagnose-packaged-launch.sh [đường/dẫn/CuNot.app]
+bash scripts/diagnose-packaged-launch.sh [đường/dẫn/Tawny.app]
 ```
 
 Script in chữ ký, entitlements, fuse, so hash ASAR trong `Info.plist` với `app.asar`, kiểm tên có dấu (NFC/NFD), rồi chạy thử từng bản sao của app trong thư mục tạm: ký lại như electron-builder (đối chứng), tắt fuse ASAR integrity, bỏ hardened runtime, thêm `allow-unsigned-executable-memory`, bỏ whisper, đổi tên file thực thi không dấu, build lại với `productName` không dấu (`SKIP_REBUILD=1` để bỏ bước này). Cuối cùng in bảng ĐẠT/LỖI và cách đọc. App gốc không bị sửa.
@@ -56,7 +58,58 @@ Thiếu binary, thiếu model, model sai SHA-256 hay thư viện không tìm th�
 
 `whisper:dev` không build binary khi máy đã có `whisper-server` có Metal trong `PATH` (Homebrew), nên bản đó không được đóng gói; khi đó dùng `fetch-whisper.sh` để có binary tĩnh trong `resources/whisper/bin`. Đóng gói model khác: `WHISPER_MODEL=ggml-large-v3-turbo-q5_0.bin npm run dist:mac`.
 
-`electron-builder.yml` chép `resources/whisper-bundle` vào `CuNot.app/Contents/Resources/whisper`. Chạy từ mã nguồn (`npm run electron:dev`) thì app dùng bản của `npm run whisper:dev` nếu có (mục [Chạy dev với whisper.cpp trên máy](#chạy-dev-với-whispercpp-trên-máy)), không thì dùng thẳng `resources/whisper` trong repo.
+`electron-builder.yml` chép `resources/whisper-bundle` vào `Tawny.app/Contents/Resources/whisper`. Chạy từ mã nguồn (`npm run electron:dev`) thì app dùng bản của `npm run whisper:dev` nếu có (mục [Chạy dev với whisper.cpp trên máy](#chạy-dev-với-whispercpp-trên-máy)), không thì dùng thẳng `resources/whisper` trong repo.
+
+## Đổi tên thành Tawny
+
+Từ bản 0.1.0 đóng gói, app tên Tawny: `productName: Tawny`, `appId: app.tawny.desktop` (`electron-builder.yml`), `package.json` có `name: tawny`, `productName: Tawny`. File cài: `Tawny-<version>-<os>-<arch>.<ext>`. Icon giữ nguyên.
+
+Mã định danh nội bộ **giữ nguyên**, không đổi theo tên mới:
+
+| Giữ nguyên | Lý do |
+| --- | --- |
+| Origin `app://cu-not` (`electron/main.ts`) | localStorage và IndexedDB khoá theo origin. Đổi origin thì ghi chú, cài đặt, file ghi âm trong IndexedDB của người dùng cũ không đọc được nữa. |
+| Khoá localStorage (`hat-ghi-chu-proto-v1` và các khoá phụ, `src/data/store.ts`) | Cùng lý do: dữ liệu đã lưu dưới các khoá này. |
+| Kênh IPC `cu-not:*`, `window.cuNot` | Chỉ là tên nội bộ giữa preload và tiến trình chính, người dùng không thấy. Đổi thì phải sửa đồng loạt preload, main, renderer, test mà không được gì. |
+| Biến môi trường `CU_NOT_*` | Dùng trong script dev, e2e và CI. Đổi tên làm hỏng lệnh đang dùng, bản đóng gói đã bỏ qua các biến này (`electron/launch-guard.ts`). |
+| `cunot-helper` | Tên file của helper Swift, nằm trong app; đổi tên không mang lại gì. |
+
+### Dữ liệu người dùng cũ
+
+Bản Cú Nốt không có `productName` trong `package.json`, nên Electron lưu dữ liệu ở thư mục tên `hootnote` (đã kiểm trên máy dev ngày 04/12/2026: `~/Library/Application Support/hootnote`). Lần đầu mở Tawny, `legacyUserData` (`electron/window-life.ts`) chọn thư mục như sau, trước khi giữ khoá một instance:
+
+- Thư mục mới `<appData>/Tawny` đã có: dùng thư mục mới.
+- Chưa có, mà có `<appData>/hootnote` (hoặc `<appData>/CuNot`): dùng thẳng thư mục cũ bằng `app.setPath('userData', …)`. Không chép, không di chuyển; ghi chú, ghi âm, log, `secrets.json` ở nguyên chỗ.
+- Không có thư mục nào: dùng thư mục mới.
+
+`<appData>` là `~/Library/Application Support` (macOS), `~/.config` (Linux), `%APPDATA%` (Windows). Có `CU_NOT_USER_DATA` (e2e, dev) thì bỏ qua bước này. Áp cả khi chạy `npm run electron:dev`: trước đây dev và bản đóng gói dùng chung thư mục `hootnote`, tạo thư mục Tawny lúc dev thì bản đóng gói sau đó không thấy dữ liệu cũ nữa. Test: `tests/unit/user-data-legacy.test.ts` (3 OS, fs giả).
+
+Còn mở: API key của nhà cung cấp trên mạng mã hoá bằng `safeStorage`. Trên macOS và Linux, khoá giải mã nằm trong Keychain (libsecret) theo tên app: bản cũ là `hootnote Safe Storage`, bản mới là `Tawny Safe Storage`. Người dùng cũ phải nhập lại key ở Model AI; ghi chú và ghi âm không bị ảnh hưởng. Windows (DPAPI, khoá nằm trong `Local State` của userData) không bị.
+
+## Linux và Windows
+
+`npm run dist:linux` (AppImage, deb, x64) và `npm run dist:win` (NSIS, x64) chạy cùng các bước với `dist:mac`, trừ icon và helper:
+
+- whisper.cpp: `bash scripts/fetch-whisper.sh` build `whisper-server` v1.7.6 bằng cmake, link tĩnh, tắt `GGML_NATIVE` (bản build chạy trên CPU có AVX2, không phụ thuộc CPU của máy build) và OpenMP (không cần `libgomp`). Windows dùng CRT tĩnh (`/MT`), không cần Visual C++ Redistributable; script chạy trong Git Bash. `whisper-bundle.mjs` chép binary tĩnh, Linux kiểm thêm bằng `ldd`.
+- Tách người nói: `fetch-diarize.mjs` tải bản dựng sẵn sherpa-onnx v1.13.8 của k2-fsa cho từng OS (`linux-x64-shared-no-tts`, `win-x64-shared-MT-Release-no-tts`), kiểm SHA-256, chép binary và thư viện onnxruntime cạnh nó vào `resources/diarize/bin` (Linux đọc thư viện qua RUNPATH `$ORIGIN`, Windows đọc DLL cạnh `.exe`). Model giống hệt bản macOS.
+- `cunot-helper` chỉ có trên macOS. `build-native.mjs` in "bỏ qua" trên OS khác; `--check-app` kiểm bản đóng gói không chứa helper (`extraResources` của helper nằm trong `mac:`). Preload chỉ đưa `sysAudio`, `calendar`, `meetingDetect` cho renderer trên macOS, nên app không gọi helper, không hỏi lịch định kỳ, không ghi log lỗi lặp. Cài đặt ẩn mục Lịch, Cuộc họp trong lịch, Nhắc trước, App họp dùng micro, Popup nổi (`macOnlyHidden`, `src/config/platform.ts`). Windows vẫn thu âm thanh của máy qua `getDisplayMedia` (loopback); Linux không có loopback trong Chromium nên ẩn thêm lựa chọn "Micro và âm thanh của máy".
+- Kiểm bản đóng gói: `whisper-bundle.mjs`, `build-native.mjs`, `fetch-diarize.mjs --check-app` và `check-packaged-launch.mjs` đọc đường dẫn theo OS từ `scripts/app-layout.mjs` (`release/linux-unpacked/tawny`, `release/win-unpacked/Tawny.exe`). `check-packaged-launch.mjs` kiểm fuse, `LICENSE` và `THIRD_PARTY_NOTICES.md` trong thư mục tài nguyên, rồi mở app; Linux không màn hình chạy dưới `xvfb-run -a`, Windows đọc tiến trình qua PowerShell.
+
+CI: job `package-smoke` (`.github/workflows/ci.yml`) build `--dir` trên macOS, Ubuntu 22.04, Windows rồi chạy `check-packaged-launch.mjs`, khi push main hoặc PR đổi `electron/**`, `scripts/**`, `electron-builder.yml`, `package*.json`. Bản smoke không có whisper và model (app chạy được khi thiếu chúng).
+
+## Phát hành và cập nhật tự động
+
+Đẩy tag `v<version>` (trùng `version` trong `package.json`, có mục `## [<version>]` trong `CHANGELOG.md`) thì `.github/workflows/release.yml` build 3 OS song song, kiểm từng bản đóng gói, rồi tạo GitHub Release **draft** kèm DMG, zip, AppImage, deb, exe, `latest*.yml`, `.blockmap` và `SHA256SUMS.txt`. Ghi chú lấy từ `CHANGELOG.md` (`scripts/release-notes.mjs`) cộng cách mở bản chưa ký. Workflow không dùng secret nào ngoài `GITHUB_TOKEN`, chỉ job publish có `contents: write`, action ghim theo SHA. Bấm Publish trên GitHub là phát hành; draft thì app không thấy.
+
+Cập nhật trong app (`electron/updater.ts`, quyết định ở `electron/update-policy.ts`, electron-updater với `publish: github`):
+
+| Bản cài | Có bản mới thì |
+| --- | --- |
+| Windows (NSIS), Linux AppImage | Tải nền, xong hiện "Restart to update". Người dùng chọn lúc khởi động lại; đang ghi âm thì từ chối và báo dừng ghi trước. |
+| macOS | Chỉ báo, nút Download mở trang release. Squirrel.Mac từ chối app chỉ ký ad-hoc, nên không gọi `quitAndInstall`. Khi có Developer ID và notarize: đổi `updateMode` cho `darwin` sang `install` (target `zip` đã có để sinh `latest-mac.yml`). |
+| Linux deb | Chỉ báo, nút Download. Không tự cài vì cần quyền root. |
+
+Kiểm 30 giây sau khi mở rồi mỗi 6 giờ, chỉ khi công tắc "Check for updates automatically" (Cài đặt › Updates, lưu ở `userData/updates.json`, mặc định bật) đang bật; "Check now" kiểm ngay. App chỉ gọi `https://github.com/quangphung218/hootnote/releases`, không gửi dữ liệu nào khác. electron-updater kiểm sha512 theo `latest*.yml`; bản bằng hay thấp hơn bản đang chạy bị bỏ qua (`isNewer`, `allowDowngrade: false`). Lỗi mạng lúc tự kiểm thì im lặng, lần sau thử lại. Chạy từ mã nguồn (không có `app-update.yml`) thì mục Updates hiện "not available". Chữ của mục này viết tiếng Anh ở `src/i18n/updates.ts`.
 
 ## Icon app
 
@@ -76,7 +129,7 @@ Icon menubar vẽ từ `assets/icon/tray.svg` (không ghi) và `assets/icon/tray
 - Tiến trình chính (`electron/whisper.ts`) chọn cổng trống trên `127.0.0.1` theo thứ tự: cổng `17821`, cổng lần trước (lưu ở `userData/whisper.json`), cổng trống bất kỳ. `17821` trống lại thì lần mở sau quay về `17821`. Phải bỏ cổng ưu tiên thì log ghi lý do và cổng đã chọn. Mọi cổng đều bận thì log ghi rõ đã thử những cổng nào, app không chạy server. Sau đó chạy `whisper-server -m <model> --host 127.0.0.1 --port <cổng> --request-path /<32 ký tự hex> -nc --suppress-nst --vad -vm <model VAD>`. Đường dẫn `--request-path` sinh ngẫu nhiên mỗi lần mở app, giữ nguyên khi server tự khởi động lại; địa chỉ báo cho renderer là `http://127.0.0.1:<cổng>/<đường dẫn>`, log ghi `/<ẩn>` thay cho đường dẫn. whisper.cpp trả `Access-Control-Allow-Origin: *` và có `/load` nạp model từ đường dẫn bất kỳ, nên không có đường dẫn này thì trang web khác không gọi được server (#77). Không có `vad/ggml-silero-v5.1.2.bin` (hay file ở `CU_NOT_WHISPER_VAD`) thì bỏ `--vad -vm`.
 - Có nhiều model trong `models/` thì dùng `ggml-large-v3-turbo-q5_0.bin` nếu có, không thì file `ggml-*.bin` đầu tiên theo tên. Model VAD nằm ở `vad/`, không đặt vào `models/`.
 - Mỗi lần tạo lời thoại, renderer gửi thêm `no_context=true`, `suppress_nst=true` (có tác dụng cả với server người dùng tự chạy). Khi ghép lời thoại (`whisperLines`, `src/transcript/whisper.ts`), app bỏ đoạn có `no_speech_prob > 0.6` và `avg_logprob < -1`, và bỏ đoạn lặp lại đoạn liền trước (so không kể hoa thường, dấu câu, chữ số; câu từ 3 chữ trở lên). File im lặng thì không có đoạn nào.
-- Log của server: `<userData>/logs/whisper-server.log`. Electron đặt `userData` theo `name` trong `package.json` (`hootnote`), không theo `productName`, nên đường dẫn là `~/Library/Application Support/hootnote/logs/whisper-server.log` cho cả `npm run electron:dev` lẫn `CuNot.app`. Hộp lỗi whisper trong app lấy đường dẫn này từ tiến trình chính (`window.cuNot.whisper.log`).
+- Log của server: `<userData>/logs/whisper-server.log`. Electron đặt `userData` theo `productName` trong `package.json` (`Tawny`), không có thì theo `name`. Máy mới: `~/Library/Application Support/Tawny/logs/whisper-server.log` (Linux `~/.config/Tawny`, Windows `%APPDATA%\Tawny`). Máy đã dùng Cú Nốt thì vẫn là thư mục cũ (mục [Đổi tên thành Tawny](#đổi-tên-thành-tawny)). Hộp lỗi whisper trong app lấy đường dẫn này từ tiến trình chính (`window.cuNot.whisper.log`).
 - Server chết khi app đang chạy thì tự khởi động lại một lần trên cùng cổng. Thoát app (⌘Q) thì server bị tắt (SIGTERM, sau 2 giây là SIGKILL).
 - Địa chỉ server và đường dẫn log được báo cho giao diện qua preload (`window.cuNot.whisper.endpoint`, `window.cuNot.whisper.log`).
 - Trên macOS app chạy nền khi đóng cửa sổ, có icon menubar và popup nổi, xem [Menubar, popup và chạy nền](#menubar-popup-và-chạy-nền).
@@ -247,7 +300,7 @@ Bản web không kết nối nhà cung cấp trên mạng: nút Kết nối kho�
 
 ## Kiểm tra với whisper thật
 
-1. `WHISPER_MODEL=ggml-small-q5_1.bin bash scripts/fetch-whisper.sh` rồi `npm run dist:mac`, mở `release/mac-arm64/CuNot.app` (hoặc cài từ file .dmg).
+1. `WHISPER_MODEL=ggml-small-q5_1.bin bash scripts/fetch-whisper.sh` rồi `npm run dist:mac`, mở `release/mac-arm64/Tawny.app` (hoặc cài từ file .dmg).
 2. Kiểm tra server đã chạy: `pgrep -fl whisper-server`, và xem log ở trên có dòng `whisper server listening`.
 3. Trong app: Ghi âm ngay, nói tiếng Việt khoảng 30 giây, Dừng ghi. Thanh dưới hiện "Đang tạo lời thoại", sau đó có lời thoại tiếng Việt thật (nguồn "whisper.cpp trên máy"). Bước "Đang tóm tắt" cần Ollama hoặc LM Studio đang chạy, đã Kết nối và chọn model trong Model AI (app không có model mặc định).
 4. Thoát app bằng ⌘Q, rồi `pgrep -fl whisper-server` không còn kết quả.
@@ -283,15 +336,15 @@ Kiểm lời thoại thật: `npx playwright test tests/e2e/electron/whisper-dev
 
 ## cunot-helper: âm thanh của máy, lịch, app họp
 
-`cunot-helper` là chương trình Swift (`native/cunot-helper/`) gọi API gốc của macOS mà Electron không có. Tiến trình chính chạy helper làm tiến trình con, nên macOS hỏi và nhớ quyền cho `CuNot.app`. Chạy helper tay trong Terminal thì quyền tính cho Terminal.
+`cunot-helper` là chương trình Swift (`native/cunot-helper/`) gọi API gốc của macOS mà Electron không có. Tiến trình chính chạy helper làm tiến trình con, nên macOS hỏi và nhớ quyền cho `Tawny.app`. Chạy helper tay trong Terminal thì quyền tính cho Terminal.
 
 | Mục | Giá trị |
 | --- | --- |
 | Mã nguồn | `native/cunot-helper/*.swift` (`main.swift`, `AudioTap.swift`, `Calendar.swift`, `MicUsers.swift`, `Output.swift`) |
 | Build | `node scripts/build-native.mjs` (`dist:mac` tự chạy): `xcrun swiftc -O -target arm64-apple-macos13.0` (macOS thấp nhất của Electron 44), ký ad-hoc với hardened runtime và `build/entitlements.mac.plist` |
 | Kết quả build | `resources/native/cunot-helper` (không commit) |
-| Trong `.app` | `CuNot.app/Contents/Resources/native/cunot-helper` (`extraResources` trong `electron-builder.yml`) |
-| Kiểm bản đóng gói | `node scripts/build-native.mjs --check-app [đường/dẫn/CuNot.app]`: in minos, báo lỗi nếu lớn hơn 13.0 |
+| Trong `.app` | `Tawny.app/Contents/Resources/native/cunot-helper` (`extraResources` trong `electron-builder.yml`) |
+| Kiểm bản đóng gói | `node scripts/build-native.mjs --check-app [đường/dẫn/Tawny.app]`: in minos, báo lỗi nếu lớn hơn 13.0 |
 | Cần | Chạy: macOS 13 trở lên, chip Apple (`audio-tap` cần 14.2, `mic-users` cần 14). Build: Xcode Command Line Tools |
 
 Tiến trình chính tìm helper theo thứ tự (`findHelper` trong `electron/system-audio.ts`):
@@ -321,7 +374,7 @@ Helper giữ stdin mở và tự thoát khi tiến trình chính chết. Thoát 
 | Lịch | Lần đầu bật Cài đặt › Lịch › Lịch trên máy Mac | `NSCalendarsFullAccessUsageDescription` (macOS 13: `NSCalendarsUsageDescription`), `com.apple.security.personal-information.calendars` | `Calendar` |
 | Ghi màn hình | Chỉ khi rơi về đường getDisplayMedia (helper không thu được vì lý do khác thiếu quyền) | | `ScreenCapture` |
 
-Khoá `Info.plist` nằm trong `mac.extendInfo` của `electron-builder.yml`, entitlement trong `build/entitlements.mac.plist`. Chỉ bản đóng gói có các khoá này: kiểm quyền trên `CuNot.app`, không trên `npm run electron:dev`. Cách xoá quyền để macOS hỏi lại: [phat-trien.md](phat-trien.md#lỗi-hay-gặp). Tên dịch vụ theo [Resetting access to protected resources in macOS](https://developer.apple.com/documentation/xcode/resetting-access-to-protected-resources-in-macos).
+Khoá `Info.plist` nằm trong `mac.extendInfo` của `electron-builder.yml`, entitlement trong `build/entitlements.mac.plist`. Chỉ bản đóng gói có các khoá này: kiểm quyền trên `Tawny.app`, không trên `npm run electron:dev`. Cách xoá quyền để macOS hỏi lại: [phat-trien.md](phat-trien.md#lỗi-hay-gặp). Tên dịch vụ theo [Resetting access to protected resources in macOS](https://developer.apple.com/documentation/xcode/resetting-access-to-protected-resources-in-macos).
 
 ### Âm thanh của máy
 
@@ -346,7 +399,7 @@ Thu được thì file ghi có 2 kênh: kênh 0 là micro, kênh 1 là âm thanh
 
 ### Kiểm tra âm thanh của máy
 
-1. `npm run dist:mac`, mở `release/mac-arm64/CuNot.app`.
+1. `npm run dist:mac`, mở `release/mac-arm64/Tawny.app`.
 2. Cài đặt › Micro và ghi âm › Nguồn thu: chọn "Micro và âm thanh của máy". Ở Nâng cao › Quyền của app, hàng "Âm thanh của máy" hiện "Thu khi chọn nguồn này".
 3. Mở một video hoặc cuộc họp có tiếng, hoặc chạy `say "Xin chào, đây là thử thu âm thanh của máy"` trong Terminal.
 4. Trang chủ › Ghi âm ngay. Lần đầu macOS hỏi quyền Micro, sau đó hỏi quyền thu âm thanh hệ thống; chọn Cho phép. Thông báo phải là "Đã bắt đầu ghi micro và âm thanh của máy."
@@ -410,7 +463,7 @@ npm run diarize:measure                 # audio giả 10 phút
 npm run diarize:measure -- họp.wav      # WAV 16 kHz mono của bạn
 ```
 
-Lệnh in thời gian, số người, số khúc, RSS lần đo cuối và đỉnh RSS của tiến trình tách. Đo trên `CuNot.app` khi họp 60 phút: [thu-nghiem/v02-may-that.md](thu-nghiem/v02-may-that.md).
+Lệnh in thời gian, số người, số khúc, RSS lần đo cuối và đỉnh RSS của tiến trình tách. Đo trên `Tawny.app` khi họp 60 phút: [thu-nghiem/v02-may-that.md](thu-nghiem/v02-may-that.md).
 
 ## Lưu ghi chú khi gõ
 

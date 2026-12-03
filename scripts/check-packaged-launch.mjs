@@ -1,19 +1,24 @@
-// Kiểm bản đóng gói mở được: chạy file thực thi trong .app, đợi vài giây, app phải còn sống và đã mở cửa sổ.
-//   node scripts/check-packaged-launch.mjs [đường/dẫn/CuNot.app] [--seconds 10]
-// npm run dist:mac gọi sau electron-builder. Chết sớm (crash lúc nạp main, ký sai…) hay chưa có renderer thì exit 1,
-// in mã thoát, log và crash report mới nhất. Dữ liệu app ghi vào thư mục tạm (--user-data-dir: bản đóng gói bỏ qua
-// CU_NOT_USER_DATA), không đụng dữ liệu thật. Trước đó kiểm Electron fuses (electron-builder.yml electronFuses, #78).
+// Kiểm bản đóng gói mở được: chạy file thực thi của bản đóng gói, đợi vài giây, app phải còn sống và đã mở cửa sổ.
+//   node scripts/check-packaged-launch.mjs [Tawny.app | release/linux-unpacked | release/win-unpacked] [--seconds 10]
+// npm run dist:mac (dist:linux, dist:win) và job package-smoke của CI gọi sau electron-builder. Linux không màn hình: chạy
+// dưới xvfb-run. Chết sớm (crash lúc nạp main, ký sai…) hay chưa có renderer thì exit 1, in mã thoát, log và (macOS) crash
+// report mới nhất. Dữ liệu app ghi vào thư mục tạm (--user-data-dir: bản đóng gói bỏ qua CU_NOT_USER_DATA), không đụng dữ
+// liệu thật. Trước đó kiểm Electron fuses (electron-builder.yml electronFuses, #78) và LICENSE, THIRD_PARTY_NOTICES.md (#94).
 import { spawn, spawnSync } from 'node:child_process';
 import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync } from 'node:fs';
 import { homedir, tmpdir } from 'node:os';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { FuseV1Options, getCurrentFuseWire } from '@electron/fuses';
+import { executableOf, resourcesDir } from './app-layout.mjs';
 import { APP_PATH } from './whisper-bundle.mjs';
 
 export const DEFAULT_SECONDS = 10;
-// Renderer của cửa sổ chính: Electron tạo khi BrowserWindow được mở (electron/main.ts createWindow)
-const RENDERER = 'Helper (Renderer)';
+// Renderer của cửa sổ chính: Electron tạo khi BrowserWindow được mở (electron/main.ts createWindow). Dòng lệnh của tiến trình
+// renderer có --type=renderer trên mọi OS; macOS còn có tên "<app> Helper (Renderer)".
+const RENDERER = '--type=renderer';
+/** Giấy phép phải có trong thư mục tài nguyên của bản đóng gói (electron-builder.yml extraResources, #94) */
+export const LICENSE_FILES = ['LICENSE', 'THIRD_PARTY_NOTICES.md'];
 const CRASH_DIR = path.join(homedir(), 'Library', 'Logs', 'DiagnosticReports');
 
 const sleep = ms => new Promise(r => setTimeout(r, ms));
@@ -32,7 +37,14 @@ export function descendants(procs, pid) {
   }
   return out;
 }
-export function hasRenderer(procs, pid) { return descendants(procs, pid).some(p => p.command.includes(RENDERER)); }
+export function hasRenderer(procs, pid) { return descendants(procs, pid).some(p => p.command.includes(RENDERER) || p.command.includes('Helper (Renderer)')); }
+
+/** LICENSE và THIRD_PARTY_NOTICES.md có trong thư mục tài nguyên và không rỗng; trả danh sách lỗi */
+export function licenseProblems(app, platform = process.platform) {
+  const dir = resourcesDir(app, platform);
+  return LICENSE_FILES.filter(f => { try { return !statSync(path.join(dir, f)).size; } catch { return true; } })
+    .map(f => `thiếu ${path.join(dir, f)} (extraResources trong electron-builder.yml)`);
+}
 
 /** Tóm tắt crash report .ips (dòng đầu là JSON tiêu đề, phần sau là JSON chi tiết): loại lỗi và vài frame của thread chết. */
 export function summarizeIps(text, maxFrames = 6) {
@@ -70,21 +82,20 @@ export function fuseProblems(wire) {
 /** Đọc fuse của file thực thi trong .app. */
 export async function checkFuses(app) {
   const exe = executableOf(app);
-  if (!exe || !existsSync(exe)) return [`không đọc được CFBundleExecutable trong ${path.join(app, 'Contents', 'Info.plist')}`];
+  if (!exe || !existsSync(exe)) return [missingExe(app)];
   try { return fuseProblems(await getCurrentFuseWire(exe)); } catch (e) { return [`không đọc được fuse của ${exe}: ${e.message}`]; }
 }
 
-function executableOf(app) {
-  const plist = path.join(app, 'Contents', 'Info.plist');
-  const r = spawnSync('plutil', ['-extract', 'CFBundleExecutable', 'raw', '-o', '-', plist], { encoding: 'utf8' });
-  const name = r.status === 0 ? r.stdout.trim() : '';
-  return name ? path.join(app, 'Contents', 'MacOS', name) : '';
-}
-const listProcs = () => parsePs(spawnSync('ps', ['-A', '-o', 'pid=,ppid=,command='], { encoding: 'utf8' }).stdout || '');
+const missingExe = app => (process.platform === 'darwin' ? `không đọc được CFBundleExecutable trong ${path.join(app, 'Contents', 'Info.plist')}` : `không có file chạy ${executableOf(app)}`);
+/* Windows không có ps: PowerShell in cùng định dạng "pid ppid dòng lệnh" để parsePs đọc chung */
+const PS_WIN = 'Get-CimInstance Win32_Process | ForEach-Object { "$($_.ProcessId) $($_.ParentProcessId) $($_.CommandLine)" }';
+const listProcs = () => parsePs((process.platform === 'win32'
+  ? spawnSync('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', PS_WIN], { encoding: 'utf8', maxBuffer: 16 * 1024 * 1024 })
+  : spawnSync('ps', ['-A', '-o', 'pid=,ppid=,command='], { encoding: 'utf8', maxBuffer: 16 * 1024 * 1024 })).stdout || '');
 const alive = pid => { try { process.kill(pid, 0); return true; } catch { return false; } };
 
 function newCrashReports(name, since) {
-  if (!existsSync(CRASH_DIR)) return [];
+  if (process.platform !== 'darwin' || !existsSync(CRASH_DIR)) return [];
   const want = name.normalize('NFC');
   return readdirSync(CRASH_DIR).filter(f => f.normalize('NFC').startsWith(want) && f.endsWith('.ips'))
     .map(f => path.join(CRASH_DIR, f)).filter(f => statSync(f).mtimeMs >= since - 1000)
@@ -93,6 +104,8 @@ function newCrashReports(name, since) {
 
 async function stop(pid) {
   const kids = descendants(listProcs(), pid);
+  // Windows: SIGTERM của Node là TerminateProcess, không tắt tiến trình con; taskkill /T tắt cả cây
+  if (process.platform === 'win32') { spawnSync('taskkill', ['/PID', String(pid), '/T', '/F'], { stdio: 'ignore' }); return; }
   try { process.kill(pid, 'SIGTERM'); } catch { /* đã thoát */ }
   for (let i = 0; i < 20 && alive(pid); i++) await sleep(250);
   for (const p of [{ pid }, ...kids]) if (alive(p.pid)) try { process.kill(p.pid, 'SIGKILL'); } catch { /* đã thoát */ }
@@ -102,8 +115,8 @@ async function stop(pid) {
 export async function checkLaunch(app, { seconds = DEFAULT_SECONDS, log = console.log } = {}) {
   if (!existsSync(app)) return [`không có ${app}`];
   const exe = executableOf(app);
-  if (!exe || !existsSync(exe)) return [`không đọc được CFBundleExecutable trong ${path.join(app, 'Contents', 'Info.plist')}`];
-  const userData = mkdtempSync(path.join(tmpdir(), 'cu-not-launch-'));
+  if (!exe || !existsSync(exe)) return [missingExe(app)];
+  const userData = mkdtempSync(path.join(tmpdir(), 'tawny-launch-'));
   const started = Date.now();
   const proc = spawn(exe, [`--user-data-dir=${userData}`], { env: { ...process.env, ELECTRON_ENABLE_LOGGING: '1' }, stdio: ['ignore', 'pipe', 'pipe'] });
   let output = ''; const keep = d => { output = (output + d).slice(-4000); };
@@ -123,19 +136,20 @@ export async function checkLaunch(app, { seconds = DEFAULT_SECONDS, log = consol
       const [ips] = newCrashReports(path.basename(exe), started);
       if (ips) problems.push(`crash report ${ips}\n${summarizeIps(readFileSync(ips, 'utf8'))}`);
     } else if (!hasRenderer(listProcs(), proc.pid)) {
-      problems.push(`app còn chạy nhưng sau ${seconds} giây chưa có tiến trình "${RENDERER}" (chưa mở cửa sổ)`);
+      problems.push(`app còn chạy nhưng sau ${seconds} giây chưa có tiến trình renderer (${RENDERER}: chưa mở cửa sổ)`);
       if (output.trim()) problems.push(`log:\n${output.trim()}`);
     }
   } finally {
     if (!exited) await stop(proc.pid);
-    rmSync(userData, { recursive: true, force: true });
+    // Windows giữ khoá file của tiến trình vừa tắt thêm một lúc: xoá thư mục tạm lỗi thì bỏ qua
+    try { rmSync(userData, { recursive: true, force: true, maxRetries: 5, retryDelay: 500 }); } catch { /* thư mục tạm của hệ điều hành */ }
   }
   return problems;
 }
 
-/** Mọi kiểm tra của bản đóng gói: fuse (#78) rồi mở thử. `launch` thay được trong test. */
+/** Mọi kiểm tra của bản đóng gói: fuse (#78), giấy phép (#94) rồi mở thử. `launch` thay được trong test. */
 export async function checkApp(app, { seconds = DEFAULT_SECONDS, launch = checkLaunch } = {}) {
-  const problems = existsSync(app) ? await checkFuses(app) : [];
+  const problems = existsSync(app) ? [...await checkFuses(app), ...licenseProblems(app)] : [];
   problems.push(...await launch(app, { seconds }));
   return problems;
 }

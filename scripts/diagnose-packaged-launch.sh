@@ -1,13 +1,13 @@
 #!/usr/bin/env bash
 # Chẩn đoán bản Cú Nốt đóng gói không mở được (crash ngay lúc khởi động).
-#   bash scripts/diagnose-packaged-launch.sh [đường/dẫn/CuNot.app]
-# Không truyền app thì dùng release/mac-arm64/CuNot.app, chưa có thì build nhanh bằng electron-builder --dir.
+#   bash scripts/diagnose-packaged-launch.sh [đường/dẫn/Tawny.app]
+# Không truyền app thì dùng release/mac-arm64/Tawny.app, chưa có thì build nhanh bằng electron-builder --dir.
 # Mỗi giả thuyết chạy trên một bản sao của app trong thư mục tạm (không sửa app gốc), khởi động bằng
 # scripts/check-packaged-launch.mjs (sống >= 10 giây và mở cửa sổ là ĐẠT), rồi in bảng kết quả.
 set -u
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd -P)"
-APP="${1:-$ROOT/release/mac-arm64/CuNot.app}"
+APP="${1:-$ROOT/release/mac-arm64/Tawny.app}"
 ENT="$ROOT/build/entitlements.mac.plist"
 SECONDS_ALIVE="${SECONDS_ALIVE:-10}"
 FUSES=(node "$ROOT/node_modules/@electron/fuses/dist/bin.js")

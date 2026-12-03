@@ -152,7 +152,10 @@ describe('build-native: minos của helper', () => {
 
 describe('build-native: cấu hình đóng gói', () => {
   it('electron-builder chép resources/native vào native, không commit bản build, dist:mac build trước và kiểm sau', () => {
-    expect(read('electron-builder.yml')).toMatch(/- from: resources\/native\n {4}to: native\n/);
+    // Chỉ bản macOS có helper: extraResources native nằm trong mac:, không ở cấp trên cùng
+    const builder = read('electron-builder.yml');
+    expect(builder).toMatch(/^mac:\n(?: {2}#.*\n)* {2}extraResources:\n {4}- from: resources\/native\n {6}to: native\n/m);
+    expect(builder).not.toMatch(/^ {2}- from: resources\/native$/m);
     expect(read('.gitignore').split('\n')).toContain('resources/native');
     const pkg = JSON.parse(read('package.json'));
     const dist: string = pkg.scripts['dist:mac'];
@@ -160,7 +163,7 @@ describe('build-native: cấu hình đóng gói', () => {
     expect(dist).toContain('node scripts/whisper-bundle.mjs --check-app && node scripts/build-native.mjs --check-app && ');
   });
 
-  it('--check-app với .app thiếu helper: thoát mã 1, in đường dẫn thiếu và lệnh chạy lại', () => {
+  it.runIf(process.platform === 'darwin')('--check-app với .app thiếu helper: thoát mã 1, in đường dẫn thiếu và lệnh chạy lại', () => {
     const app = path.join(mk(), 'CuNot.app');
     mkdirSync(path.join(app, 'Contents', 'Resources'), { recursive: true });
     const r = spawnSync(process.execPath, [path.join(ROOT, 'scripts/build-native.mjs'), '--check-app', app], { encoding: 'utf8' });
@@ -168,5 +171,28 @@ describe('build-native: cấu hình đóng gói', () => {
     expect(r.stderr).toContain('thiếu cunot-helper');
     expect(r.stderr).toContain(path.join(app, APP_HELPER));
     expect(r.stderr).toContain('npm run dist:mac');
+  });
+});
+
+describe('build-native trên Linux, Windows', () => {
+  it('bỏ qua helper (chỉ có trên macOS), không lỗi', async () => {
+    const { skipOnOtherOs } = await import('../../scripts/build-native.mjs');
+    const lines: string[] = [];
+    expect(skipOnOtherOs('linux', (l: string) => lines.push(l))).toBe(true);
+    expect(skipOnOtherOs('win32', (l: string) => lines.push(l))).toBe(true);
+    expect(skipOnOtherOs('darwin', (l: string) => lines.push(l))).toBe(false);
+    expect(lines).toHaveLength(2);
+    expect(lines[0]).toContain('chỉ có trên macOS');
+  });
+  it.runIf(process.platform !== 'darwin')('--check-app: bản đóng gói không có helper thì đạt, có helper macOS thì báo', () => {
+    const app = path.join(mk(), 'unpacked');
+    mkdirSync(path.join(app, 'resources'), { recursive: true });
+    let r = spawnSync(process.execPath, [path.join(ROOT, 'scripts/build-native.mjs'), '--check-app', app], { encoding: 'utf8' });
+    expect(r.status).toBe(0);
+    mkdirSync(path.join(app, 'resources', 'native'), { recursive: true });
+    writeFileSync(path.join(app, 'resources', 'native', 'cunot-helper'), 'x');
+    r = spawnSync(process.execPath, [path.join(ROOT, 'scripts/build-native.mjs'), '--check-app', app], { encoding: 'utf8' });
+    expect(r.status).toBe(1);
+    expect(r.stderr).toContain('không dùng cunot-helper của macOS');
   });
 });

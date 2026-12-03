@@ -9,6 +9,10 @@ All notable changes to Tawny are recorded here. The format follows [Keep a Chang
 - Apache-2.0 `LICENSE`, `NOTICE` and `THIRD_PARTY_NOTICES.md` listing every bundled binary, model, font and npm package (`npm run notices` regenerates it).
 - Backup and restore of notes, folders, tags, templates and settings as one `.json` file (Settings › Data); subtitles (.srt) keep millisecond timing and the full Markdown export keeps owners, timestamps and tags.
 - English README, user guide, architecture overview, contributing guide, security policy, code of conduct, and GitHub issue and pull request templates.
+- The app is renamed **Tawny** (`productName`, `appId app.tawny.desktop`, installers `Tawny-<version>-<os>-<arch>.<ext>`). Existing *Cú Nốt* data is used in place on first launch; internal identifiers (`app://cu-not`, `cu-not:*` IPC, `CU_NOT_*`) are unchanged.
+- Linux (AppImage, deb, x64) and Windows (NSIS installer, x64) builds with bundled whisper.cpp and speaker diarisation; macOS-only features (system audio via `cunot-helper`, Calendar, meeting app detection) are hidden there.
+- Automatic updates from GitHub Releases (Settings › Updates): Windows and AppImage download in the background and ask before restarting, never while recording; macOS and .deb show a notice with a Download button.
+- Release workflow: pushing a `v*` tag builds all three platforms and creates a draft GitHub Release with installers, update files and `SHA256SUMS.txt`. CI launches an unpacked build on macOS, Ubuntu and Windows.
 
 ## [0.1.0]
 

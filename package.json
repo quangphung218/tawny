@@ -1,9 +1,15 @@
 {
-  "name": "hootnote",
+  "name": "tawny",
+  "productName": "Tawny",
   "private": true,
-  "version": "0.0.0",
-  "description": "Cú Nốt: ghi chú cuộc họp cá nhân chạy trên máy",
+  "version": "0.1.0",
+  "description": "Tawny (trước đây Cú Nốt): ghi chú cuộc họp cá nhân chạy trên máy",
   "license": "Apache-2.0",
+  "homepage": "https://github.com/quangphung218/hootnote",
+  "author": {
+    "name": "Tawny contributors",
+    "url": "https://github.com/quangphung218/hootnote"
+  },
   "type": "module",
   "main": "dist-electron/main.js",
   "engines": {
@@ -28,13 +34,16 @@
     "electron:build": "vite build && tsc -p electron",
     "diarize:fetch": "node scripts/fetch-diarize.mjs",
     "diarize:measure": "tsc -p electron && node scripts/diarize-measure.mjs",
-    "dist:mac": "node scripts/whisper-bundle.mjs && node scripts/build-native.mjs && node scripts/fetch-diarize.mjs && npm run icons:build && npm run electron:build && electron-builder --mac --arm64 && node scripts/whisper-bundle.mjs --check-app && node scripts/build-native.mjs --check-app && node scripts/fetch-diarize.mjs --check-app && node scripts/check-packaged-launch.mjs",
+    "dist:mac": "node scripts/whisper-bundle.mjs && node scripts/build-native.mjs && node scripts/fetch-diarize.mjs && npm run icons:build && npm run electron:build && electron-builder --mac --arm64 --publish never && node scripts/whisper-bundle.mjs --check-app && node scripts/build-native.mjs --check-app && node scripts/fetch-diarize.mjs --check-app && node scripts/check-packaged-launch.mjs",
+    "dist:linux": "node scripts/whisper-bundle.mjs && node scripts/fetch-diarize.mjs && npm run electron:build && electron-builder --linux --x64 --publish never && node scripts/whisper-bundle.mjs --check-app && node scripts/build-native.mjs --check-app && node scripts/fetch-diarize.mjs --check-app && node scripts/check-packaged-launch.mjs",
+    "dist:win": "node scripts/whisper-bundle.mjs && node scripts/fetch-diarize.mjs && npm run electron:build && electron-builder --win --x64 --publish never && node scripts/whisper-bundle.mjs --check-app && node scripts/build-native.mjs --check-app && node scripts/fetch-diarize.mjs --check-app && node scripts/check-packaged-launch.mjs",
     "test:e2e:qa": "playwright test --config playwright.qa.config.ts",
     "notices": "node scripts/third-party-notices.mjs"
   },
   "dependencies": {
     "@fontsource/baloo-2": "^5.2.0",
     "@fontsource/quicksand": "^5.2.0",
+    "electron-updater": "^6.8.11",
     "idiomorph": "^0.8.0"
   },
   "devDependencies": {

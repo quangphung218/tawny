@@ -5,12 +5,15 @@
 //                                              in minos (otool -l, không được lớn hơn MIN_MACOS) và chạy được --probe
 //                                              (kind=permission vẫn đạt: quyền tính theo app chạy helper)
 // Thiếu swiftc hay Xcode Command Line Tools thì dừng (exit 1), in lệnh để có.
-// electron-builder.yml chép resources/native vào Contents/Resources/native.
+// electron-builder.yml chép resources/native vào Contents/Resources/native (chỉ bản macOS).
+// Linux, Windows: không có cunot-helper (thu âm thanh của máy, lịch, app họp dùng micro chỉ có trên macOS). Cả hai lệnh in
+// "bỏ qua" và thoát 0; --check-app kiểm bản đóng gói không chứa helper.
 import { spawnSync } from 'node:child_process';
 import { accessSync, constants, existsSync, mkdirSync, readdirSync, rmSync, statSync } from 'node:fs';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { ROOT } from './whisper-dev-env.mjs';
+import { resourcesDir } from './app-layout.mjs';
 import { APP_PATH } from './whisper-bundle.mjs';
 
 export const HELPER_NAME = 'cunot-helper';
@@ -140,7 +143,15 @@ function printProbe(result) {
   if (result && !result.ok && result.kind === 'permission') console.log('  (thiếu quyền tính cho app đang chạy lệnh này; CuNot.app sẽ được macOS hỏi riêng)');
 }
 
+/** Linux, Windows: không build helper. Trả true nếu đã bỏ qua. */
+export function skipOnOtherOs(platform = process.platform, log = console.log) {
+  if (platform === 'darwin') return false;
+  log(`✓ Bỏ qua cunot-helper: chỉ có trên macOS (máy này là ${platform}). App tắt các tính năng cần helper.`);
+  return true;
+}
+
 function build() {
+  if (skipOnOtherOs()) return;
   const tc = findToolchain();
   if (tc.missing.length) fail(tc.missing.map(m => m.what), [...new Set(tc.missing.map(m => m.fix))]);
   const sources = swiftSources();
@@ -159,7 +170,14 @@ function build() {
 }
 
 function checkApp(app) {
-  if (!existsSync(app)) fail([`không có ${rel(app)}`], ['chạy npm run dist:mac']);
+  if (!existsSync(app)) fail([`không có ${rel(app)}`], ['chạy npm run dist:mac (dist:linux, dist:win)']);
+  if (process.platform !== 'darwin') {
+    // Bản Linux, Windows không được chứa helper macOS (electron-builder.yml: extraResources native chỉ ở mac)
+    const stray = path.join(resourcesDir(app), 'native', HELPER_NAME);
+    if (existsSync(stray)) fail([`${rel(stray)}: bản ${process.platform} không dùng cunot-helper của macOS`], ['kiểm extraResources native trong electron-builder.yml (chỉ đặt ở mac:)']);
+    skipOnOtherOs();
+    return;
+  }
   const { problems, result, minos } = checkHelper(path.join(app, APP_HELPER));
   if (problems.length) fail(problems.map(p => `${path.basename(app)}: ${p}`), ['xoá release/ rồi chạy lại npm run dist:mac']);
   console.log(`✓ ${rel(app)} có cunot-helper ở ${APP_HELPER}`);

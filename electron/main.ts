@@ -18,7 +18,8 @@ import { killWhisperNow, startWhisper, stopWhisper, whisperEndpoint, whisperLogF
 import { destroyPopup, hidePopup, isPopupAction, isPopupSender, popupHover, popupResize, refreshPopup, setupMeetingPopup, showPopup } from './meeting-popup.js';
 import { onShortcutPress, setupShortcut } from './shortcut.js';
 import { createTray, refreshTray, setTrayState, trayRecording, type TrayAction } from './tray.js';
-import { claimSingleInstance, crashNotice, crashTracker, isAppUrl as isAppPageUrl, secondInstanceAction, shouldHideOnClose, stopJobsOf } from './window-life.js';
+import { setupUpdater } from './updater.js';
+import { claimSingleInstance, crashNotice, crashTracker, isAppUrl as isAppPageUrl, legacyUserData, secondInstanceAction, shouldHideOnClose, stopJobsOf } from './window-life.js';
 import { wipeUserData } from './wipe.js';
 
 /* Vỏ desktop của Cú Nốt (docs/spec/quyen-va-chinh-sach.md mục 3, ban-giao-dev.md mục 9) */
@@ -50,6 +51,13 @@ const CSP = [
 // Test e2e dùng thư mục dữ liệu riêng để không đụng dữ liệu thật trên máy. Bản đóng gói bỏ qua (dùng --user-data-dir).
 const USER_DATA = devEnv('CU_NOT_USER_DATA');
 if (USER_DATA) app.setPath('userData', USER_DATA);
+else {
+  // Đổi tên Cú Nốt → Tawny: lần đầu mở Tawny trên máy đã có dữ liệu Cú Nốt thì dùng thẳng thư mục cũ (không chép).
+  // Áp cả khi chạy từ mã nguồn: electron:dev trước đây dùng chung thư mục "hootnote" với bản đóng gói, tạo thư mục Tawny
+  // lúc dev thì bản đóng gói sau đó sẽ không còn thấy dữ liệu cũ. Phải chạy trước claimSingleInstance (khoá theo userData).
+  const legacy = legacyUserData({ platform: process.platform, appData: app.getPath('appData'), current: app.getPath('userData'), exists: existsSync });
+  if (legacy) app.setPath('userData', legacy);
+}
 
 // Một instance cho mỗi userData (#81): bản thứ hai chạy trên localStorage trống và mất mọi thứ làm ở đó.
 // Mở lần hai thì thoát, instance đang chạy hiện lại cửa sổ (kể cả khi đang ẩn ở menubar).
@@ -420,6 +428,8 @@ if (primary) app.whenReady().then(async () => {
   setupSecrets();
   setupMenu();
   setupCrashNotice();
+  // Cập nhật qua GitHub Releases (electron/updater.ts): kiểm sau 30 giây rồi mỗi 6 giờ; đang ghi âm thì không khởi động lại
+  setupUpdater({ isAppUrl, recording: trayRecording, window: () => mainWindow });
   // Âm thanh của máy qua cunot-helper; app thoát thì tắt helper
   setupSystemAudio(isAppUrl);
   app.on('will-quit', killSystemAudioNow);

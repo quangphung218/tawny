@@ -28,6 +28,7 @@ import { renderSidebar } from '../shell';
 import { importAudio } from '../transcript/import';
 import { restoreFromFile } from '../screens/restore';
 import { toggleShortcut } from '../desktop/shortcut';
+import { updatesToggle } from '../desktop/updates';
 
 /* ---------- Mở/đóng các khối <details> Nâng cao: nhớ trạng thái qua mỗi lần vẽ lại ---------- */
 export function onToggle(e) {
@@ -48,6 +49,7 @@ export function onChange(e) {
     case 'audio-import': importAudio(el.files && el.files[0]); break;
     case 'backup-import': void restoreFromFile(el.files && el.files[0]); break; // Cài đặt › Dữ liệu › Khôi phục (#91)
     case 'shortcut-toggle': void toggleShortcut(el.checked); break; // Cài đặt › Phím tắt: bật/tắt đăng ký ở tiến trình chính (#82)
+    case 'updates-toggle': void updatesToggle(el.checked); break; // Cài đặt › Updates: công tắc tự kiểm (electron/updater.ts)
     case 'cmp-sel': { const a = $('#cmp-a').value, b = $('#cmp-b').value; const body = $('#cmp-body'); if (body) morph(body, compareBody(n, a, b)); break; } // ô chọn giữ node nên giữ focus, hai cột giữ chỗ cuộn
     case 'chat-on': { const box = $('#ai-chat-model-wrap'); if (box) box.hidden = !el.checked; break; }
     case 'ob-agree': { ob.agree = el.checked; ob.agreeError = false; const f = $('#ob-agree-field'); if (f) f.classList.remove('has-error'); const b = $('[data-action="ob-finish"]'); if (b) { if (el.checked) b.removeAttribute('aria-disabled'); else b.setAttribute('aria-disabled', 'true'); } break; }

@@ -25,6 +25,13 @@ export function devEnv(name: DevEnvName, { packaged = app.isPackaged, env = proc
   return packaged ? undefined : env[name];
 }
 
+/** Linux: đang chạy từ file .AppImage (runtime của AppImage đặt APPIMAGE = đường dẫn file). Chỉ dùng để chọn cách cập nhật
+    (electron/update-policy.ts updateMode): đặt giả biến này chỉ đổi từ "báo bản mới" sang "tải nền rồi hỏi khởi động lại",
+    file tải về vẫn bị electron-updater kiểm sha512 theo latest-linux.yml của GitHub Releases. Ngoài Linux luôn ''. */
+export function appImagePath({ platform = process.platform, env = process.env }: { platform?: NodeJS.Platform; env?: NodeJS.ProcessEnv } = {}): string {
+  return platform === 'linux' ? env.APPIMAGE || '' : '';
+}
+
 /** Switch bản đóng gói còn nhận. user-data-dir: scripts/check-packaged-launch.mjs mở app với thư mục dữ liệu tạm;
     switch này chỉ đổi chỗ đọc ghi dữ liệu, không chạy được code. */
 export const ALLOWED_SWITCHES = new Set(['user-data-dir']);

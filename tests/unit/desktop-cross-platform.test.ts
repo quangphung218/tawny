@@ -1,0 +1,116 @@
+import { mountApp } from './helpers/env';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { replaceState } from '../../src/core/state';
+import { fresh } from '../../src/data/store';
+import { renderSettings } from '../../src/screens/settings';
+import { updatesUi, updatesRestart } from '../../src/desktop/updates';
+import { UPDATES_TEXT } from '../../src/i18n/updates';
+import type { UpdateState } from '../../src/platform/bridge';
+
+/* Bản desktop trên Windows, Linux: không có cunot-helper (lịch macOS, app họp dùng micro, âm thanh của máy qua Core Audio),
+   nên Cài đặt không hiện các mục đó. Linux còn không thu được âm thanh của máy. Cài đặt › Updates có trên mọi bản desktop. */
+const updates = (over: Partial<UpdateState> = {}) => ({
+  state: vi.fn(async () => ({ auto: true, mode: 'install', status: 'idle', current: '0.1.0', ...over })),
+  setAuto: vi.fn(), check: vi.fn(), restart: vi.fn(async () => 'recording'), download: vi.fn(), onState: vi.fn(),
+});
+function desktop(platform: string, extra: Record<string, unknown> = {}) {
+  (window as any).cuNot = { platform, askMicrophone: async () => true, whisper: null, ...extra };
+}
+function settings() { const host = document.createElement('div'); host.innerHTML = renderSettings(); return host; }
+const navIds = (h: HTMLElement) => [...h.querySelectorAll('[data-action="settings-jump"]')].map(a => (a as HTMLElement).dataset.target);
+const keys = (h: HTMLElement) => [...h.querySelectorAll('[data-key]')].map(e => (e as HTMLElement).dataset.key);
+
+beforeEach(() => { replaceState(fresh()); mountApp(); updatesUi.state = null; });
+afterEach(() => { delete (window as any).cuNot; updatesUi.state = null; });
+
+describe('Cài đặt trên Windows và Linux: ẩn mục cần cunot-helper', () => {
+  it.each(['win32', 'linux'])('%s: không có mục Lịch, Cuộc họp trong lịch, App họp dùng micro, Popup', platform => {
+    desktop(platform);
+    const h = settings();
+    expect(navIds(h)).not.toContain('calendar');
+    expect(h.querySelector('#s-calendar')).toBeNull();
+    for (const k of ['calendars.macos', 'detect.calendar', 'detect.lead', 'detect.apps', 'detect.popup']) expect(keys(h), k).not.toContain(k);
+    // Mục còn dùng được vẫn ở đó
+    expect(keys(h)).toContain('detect.micSwitch');
+    expect(keys(h)).toContain('recording.diarizeLocal');
+  });
+  it('Linux: không có lựa chọn Micro và âm thanh của máy, không có dòng Âm thanh của máy', () => {
+    desktop('linux');
+    const h = settings();
+    expect(h.querySelector('#source-select')).toBeNull();
+    expect(h.querySelector('#cap-tab')).toBeNull();
+  });
+  it('Windows: vẫn chọn được Micro và âm thanh của máy (Chromium thu loopback)', () => {
+    desktop('win32');
+    const h = settings();
+    expect(h.querySelector('#source-select')).not.toBeNull();
+    expect(h.querySelector('#cap-tab')).not.toBeNull();
+  });
+  it('macOS: giữ nguyên mọi mục', () => {
+    desktop('darwin');
+    const h = settings();
+    expect(navIds(h)).toContain('calendar');
+    for (const k of ['calendars.macos', 'detect.calendar', 'detect.apps', 'detect.popup']) expect(keys(h), k).toContain(k);
+    expect(h.querySelector('#source-select')).not.toBeNull();
+  });
+  it('bản web giữ phần mô phỏng của prototype', () => {
+    const h = settings();
+    expect(navIds(h)).toContain('calendar');
+    expect(navIds(h)).not.toContain('updates');
+    expect(keys(h)).toContain('calendars.google');
+    expect(keys(h)).toContain('detect.apps');
+  });
+});
+
+describe('Cài đặt › Updates', () => {
+  it('bản desktop có bridge.updates: mục Updates sau Dữ liệu, công tắc bật mặc định, nút Check now', () => {
+    desktop('win32', { updates: updates() });
+    updatesUi.state = { auto: true, mode: 'install', status: 'idle', current: '0.1.0' };
+    const h = settings();
+    const ids = navIds(h);
+    expect(ids.indexOf('updates')).toBe(ids.indexOf('data') + 1);
+    const sw = h.querySelector('[data-action="updates-toggle"]') as HTMLInputElement;
+    expect(sw.checked).toBe(true);
+    expect(sw.closest('label')!.textContent).toContain(UPDATES_TEXT.autoLabel);
+    expect(h.querySelector('[data-action="updates-check"]')!.textContent).toContain(UPDATES_TEXT.checkNow);
+    expect(h.querySelector('#s-updates')!.textContent).toContain('Version 0.1.0');
+  });
+  it('đã tải xong (install): nút Restart to update; đang kiểm thì Check now bị khoá', () => {
+    desktop('win32', { updates: updates() });
+    updatesUi.state = { auto: true, mode: 'install', status: 'ready', current: '0.1.0', version: '0.2.0' };
+    let h = settings();
+    expect(h.querySelector('[data-action="updates-restart"]')!.textContent).toContain(UPDATES_TEXT.restart);
+    expect(h.querySelector('[data-action="updates-download"]')).toBeNull();
+    updatesUi.state = { auto: true, mode: 'install', status: 'checking', current: '0.1.0' };
+    h = settings();
+    expect(h.querySelector('[data-action="updates-check"]')!.getAttribute('aria-disabled')).toBe('true');
+  });
+  it('macOS có bản mới (notify): nút Download và cách cài, không có Restart', () => {
+    desktop('darwin', { updates: updates() });
+    updatesUi.state = { auto: true, mode: 'notify', status: 'available', current: '0.1.0', version: '0.2.0' };
+    const h = settings();
+    expect(h.querySelector('[data-action="updates-download"]')!.textContent).toContain(UPDATES_TEXT.download);
+    expect(h.querySelector('[data-action="updates-restart"]')).toBeNull();
+    expect(h.querySelector('#s-updates')!.textContent).toContain(UPDATES_TEXT.notifyHint.darwin);
+  });
+  it('tắt công tắc: hiện đúng trạng thái đã lưu', () => {
+    desktop('linux', { updates: updates() });
+    updatesUi.state = { auto: false, mode: 'notify', status: 'idle', current: '0.1.0' };
+    expect((settings().querySelector('[data-action="updates-toggle"]') as HTMLInputElement).checked).toBe(false);
+  });
+  it('bản không cập nhật được (chạy từ mã nguồn): công tắc và Check now bị khoá', () => {
+    desktop('darwin', { updates: updates() });
+    updatesUi.state = { auto: true, mode: 'notify', status: 'disabled', current: '0.1.0' };
+    const h = settings();
+    expect((h.querySelector('[data-action="updates-toggle"]') as HTMLInputElement).disabled).toBe(true);
+    expect(h.querySelector('[data-action="updates-check"]')!.getAttribute('aria-disabled')).toBe('true');
+    expect(h.querySelector('#s-updates')!.textContent).toContain(UPDATES_TEXT.status.disabled);
+  });
+  it('bấm Restart khi đang ghi: tiến trình chính từ chối, renderer báo dừng ghi trước', async () => {
+    const api = updates();
+    desktop('win32', { updates: api });
+    await updatesRestart();
+    expect(api.restart).toHaveBeenCalledTimes(1);
+    expect(document.body.textContent).toContain(UPDATES_TEXT.recordingBlocked);
+  });
+});

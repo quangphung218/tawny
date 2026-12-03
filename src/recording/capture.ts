@@ -1,4 +1,4 @@
-import { isDesktop } from '../config/platform';
+import { isDesktop, noSystemAudio } from '../config/platform';
 import { privCfg } from '../config/privacy';
 import { recCfg } from '../config/recording';
 import { nowMinutes, todayISO } from '../core/clock';
@@ -117,7 +117,8 @@ async function capture(n, micStream) {
   const c = recCfg(); let disp = null; let sys: SysAudioSession | null = null; let recStream = micStream;
   media.speech = await resolveSpeech();
   const desktop = isDesktop(); const sysApi = desktop ? bridge()?.sysAudio : undefined;
-  if (c.source === 'mic-tab' && (sysApi || navigator.mediaDevices.getDisplayMedia)) {
+  // Linux không thu được âm thanh của máy (config/platform.ts noSystemAudio): nguồn đã lưu từ máy khác thì chỉ ghi micro
+  if (c.source === 'mic-tab' && !noSystemAudio() && (sysApi || navigator.mediaDevices.getDisplayMedia)) {
     toast(desktop ? t('recording.sysHintDesktop') : t('recording.sysHintWeb'), 'info', 4500);
     // Desktop: thử cunot-helper (Core Audio tap) trước. Không thu được thì quay về getDisplayMedia như bản 0.1, trừ khi thiếu quyền
     let fail: SysAudioKind | '' = '';

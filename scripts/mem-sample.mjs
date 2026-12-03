@@ -1,17 +1,17 @@
-// Đo bộ nhớ renderer của CuNot.app trong buổi thử họp dài (docs/thu-nghiem/hop-60-phut.md).
+// Đo bộ nhớ renderer của Tawny.app trong buổi thử họp dài (docs/thu-nghiem/hop-60-phut.md).
 //   node scripts/mem-sample.mjs [--every 60] [--out mem.csv]
-// Cứ N giây chạy `ps -axo pid=,rss=,comm=`, lấy tiến trình 'CuNot Helper (Renderer)', in ra và ghi CSV
+// Cứ N giây chạy `ps -axo pid=,rss=,comm=`, lấy tiến trình 'Tawny Helper (Renderer)', in ra và ghi CSV
 // `phut,pid,rss_mb`. Ctrl+C để dừng.
 import { spawnSync } from 'node:child_process';
 import { appendFileSync, existsSync, writeFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 
 export const DEFAULT_EVERY = 60;
-// productName: CuNot (electron-builder.yml) → helper của cửa sổ là 'CuNot Helper (Renderer)'
-export const RENDERER = 'CuNot Helper (Renderer)';
+// productName: Tawny (electron-builder.yml) → helper của cửa sổ là 'Tawny Helper (Renderer)'
+export const RENDERER = 'Tawny Helper (Renderer)';
 export const CSV_HEADER = 'phut,pid,rss_mb';
 
-const HELP = `Đo RSS của tiến trình '${RENDERER}' (bản đóng gói CuNot.app).
+const HELP = `Đo RSS của tiến trình '${RENDERER}' (bản đóng gói Tawny.app).
 
   node scripts/mem-sample.mjs [--every <giây>] [--out <file.csv>]
 
@@ -26,7 +26,7 @@ export function parsePsRss(out) {
   return out.split('\n').map(l => l.match(/^\s*(\d+)\s+(\d+)\s+(.+?)\s*$/)).filter(Boolean)
     .map(m => ({ pid: Number(m[1]), rssKb: Number(m[2]), comm: m[3] }));
 }
-/** Các renderer của CuNot.app, RSS đổi sang MB. */
+/** Các renderer của Tawny.app, RSS đổi sang MB. */
 export function rendererSamples(out) {
   return parsePsRss(out).filter(p => p.comm.includes(RENDERER))
     .map(p => ({ pid: p.pid, rssMb: Math.round(p.rssKb / 1024 * 10) / 10 }));
@@ -51,7 +51,7 @@ function sample(start, out) {
   const ps = spawnSync('ps', ['-axo', 'pid=,rss=,comm='], { encoding: 'utf8' });
   const samples = rendererSamples(ps.stdout || '');
   const time = new Date().toLocaleTimeString('vi-VN');
-  if (!samples.length) console.log(`${time}  phút ${minute}: không thấy '${RENDERER}' (CuNot.app chưa mở?)`);
+  if (!samples.length) console.log(`${time}  phút ${minute}: không thấy '${RENDERER}' (Tawny.app chưa mở?)`);
   for (const s of samples) console.log(`${time}  phút ${minute}  pid ${s.pid}  ${s.rssMb} MB`);
   if (out && samples.length) appendFileSync(out, csvRows(minute, samples).join('\n') + '\n');
 }

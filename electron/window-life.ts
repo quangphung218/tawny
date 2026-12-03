@@ -1,3 +1,5 @@
+import path from 'node:path';
+
 /* Vòng đời cửa sổ chính: bấm đóng (nút đỏ, ⌘W) trên macOS chỉ ẩn cửa sổ để renderer (ghi âm, phát hiện app họp) chạy tiếp.
    Thoát hẳn (⌘Q, Thoát trên menubar, app.quit()) thì quitting = true và cửa sổ đóng bình thường. */
 
@@ -72,4 +74,32 @@ export function crashNotice() {
 export function stopJobsOf<T>(jobs: Map<string, T>, senderId: number, stop: (job: T) => void) {
   const prefix = `${senderId}:`;
   for (const [key, job] of [...jobs]) if (key.startsWith(prefix)) stop(job);
+}
+
+/* ---------- Thư mục dữ liệu khi đổi tên app (Cú Nốt → Tawny) ---------- */
+/** Tên thư mục dữ liệu các bản trước, theo thứ tự ưu tiên. Electron đặt userData theo productName, không có thì theo name
+    trong package.json: bản Cú Nốt không có productName nên dữ liệu thật nằm ở "hootnote" (đã kiểm trên máy dev 04/12/2026);
+    "CuNot" (productName của electron-builder) để phòng bản nào đó đã ghi vào đó. */
+export const LEGACY_USER_DATA = ['hootnote', 'CuNot'];
+export interface UserDataContext {
+  platform: NodeJS.Platform;
+  /** app.getPath('appData'): ~/Library/Application Support, %APPDATA%, ~/.config (hay $XDG_CONFIG_HOME) */
+  appData: string;
+  /** app.getPath('userData') mặc định của bản mới (<appData>/Tawny) */
+  current: string;
+  exists: (dir: string) => boolean;
+}
+/** Thư mục userData cũ cần dùng thay cho thư mục mới, hoặc null. Chỉ chọn khi thư mục mới chưa có: lần đầu mở Tawny trên máy
+    đã dùng Cú Nốt thì dùng thẳng thư mục cũ (không chép, không di chuyển), localStorage, IndexedDB, file ghi âm và log ở nguyên
+    chỗ. Thư mục mới đã có (cài mới, hay đã chạy Tawny trước đó) thì giữ thư mục mới, không bao giờ trộn hai thư mục. */
+export function legacyUserData({ platform, appData, current, exists }: UserDataContext): string | null {
+  const p = platform === 'win32' ? path.win32 : path.posix;
+  if (exists(current)) return null;
+  for (const name of LEGACY_USER_DATA) {
+    const dir = p.join(appData, name);
+    // macOS, Windows không phân biệt hoa thường: "Tawny" và "tawny" là một thư mục, đã kiểm ở exists(current)
+    if (dir.toLowerCase() === current.toLowerCase()) continue;
+    if (exists(dir)) return dir;
+  }
+  return null;
 }

@@ -168,9 +168,21 @@ export function productionPackages(lockJson = lock()) {
     .sort((a, b) => a.name.localeCompare(b.name));
 }
 
+/** Packages published without a LICENSE file: the licence their package.json declares, with the author as copyright holder. */
+const MIT_TERMS = `Permission is hereby granted, free of charge, to any person obtaining a copy of this software and associated documentation files (the "Software"), to deal in the Software without restriction, including without limitation the rights to use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of the Software, and to permit persons to whom the Software is furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.`;
+const MANUAL_LICENSES = {
+  // electron-updater dependency; package.json: "license": "MIT", "author": "Vladimir Krivosheev"
+  'node_modules/lazy-val': `MIT License\n\nCopyright (c) Vladimir Krivosheev\n\n${MIT_TERMS}`,
+};
+
 function licenseFile(dir) {
   const abs = path.join(ROOT, dir);
   if (!existsSync(abs)) throw new Error(`${dir} is missing: run npm install before npm run notices`);
+  if (MANUAL_LICENSES[dir]) return MANUAL_LICENSES[dir];
   const f = readdirSync(abs).filter(n => /^(licen[cs]e|copying)(\.(md|txt))?$/i.test(n)).sort()[0];
   if (!f) throw new Error(`${dir} has no LICENSE file: add its licence text to scripts/third-party-notices.mjs by hand`);
   return readFileSync(path.join(abs, f), 'utf8').replace(/\r\n/g, '\n').trim();

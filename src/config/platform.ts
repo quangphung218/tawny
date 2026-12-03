@@ -12,6 +12,13 @@ export const LEGACY_WHISPER_ENDPOINT = 'http://localhost:8080';
 
 type DesktopBridge = CuNotBridge & { whisper?: { endpoint: string; log?: string } | null };
 export function isDesktop() { return !!bridge(); }
+/** Hệ điều hành của bản desktop ('darwin', 'win32', 'linux'); bản web trả '' */
+export function desktopOs() { return bridge()?.platform || ''; }
+/** Bản desktop không phải macOS: không có cunot-helper (âm thanh của máy qua Core Audio, lịch trên máy Mac, app họp dùng micro),
+    nên ẩn các mục đó thay vì hiện nút không dùng được. Bản web giữ phần mô phỏng của prototype. */
+export function macOnlyHidden() { return isDesktop() && desktopOs() !== 'darwin'; }
+/** Linux: Chromium không thu được âm thanh của máy (getDisplayMedia loopback chỉ có trên macOS và Windows) */
+export function noSystemAudio() { return isDesktop() && desktopOs() === 'linux'; }
 /** Địa chỉ whisper-server do tiến trình chính chạy, rỗng nếu bản desktop không đóng gói whisper.cpp hoặc là bản web */
 export function bundledWhisper() { return ((bridge() as DesktopBridge | undefined)?.whisper?.endpoint || '').replace(/\/+$/, ''); }
 /** Đường dẫn thật của whisper-server.log (tiến trình chính lấy từ app.getPath('userData')), rỗng nếu không có server đóng gói */

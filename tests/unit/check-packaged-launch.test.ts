@@ -2,7 +2,7 @@ import { chmodSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync 
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
-import { checkLaunch, descendants, hasRenderer, parsePs, summarizeIps } from '../../scripts/check-packaged-launch.mjs';
+import { checkLaunch, descendants, hasRenderer, LICENSE_FILES, licenseProblems, parsePs, summarizeIps } from '../../scripts/check-packaged-launch.mjs';
 import { APP_PATH } from '../../scripts/whisper-bundle.mjs';
 
 /* npm run dist:mac: sau khi đóng gói, chạy thử .app; chết sớm hay không mở cửa sổ thì dừng (bản 09/10/2026 crash trace trap lúc khởi động). */
@@ -47,13 +47,13 @@ describe('check-packaged-launch: tiến trình của app', () => {
     expect(summarizeIps('hỏng')).toBe('');
   });
 
-  it('tên gói không dấu (productName có dấu làm app chết lúc khởi động), tên hiển thị vẫn là Cú Nốt', () => {
+  it('tên gói Tawny không dấu (productName có dấu làm app chết lúc khởi động), trùng tên bản đóng gói mà script tìm', () => {
     const builder = readFileSync(path.join(ROOT, 'electron-builder.yml'), 'utf8');
     const productName = builder.match(/^productName: (.+)$/m)?.[1];
-    expect(productName).toBe('CuNot');
+    expect(productName).toBe('Tawny');
     expect(productName).toMatch(/^[A-Za-z0-9 ._-]+$/);
-    expect(builder).toMatch(/^ {2}extendInfo:\n {4}CFBundleDisplayName: Cú Nốt\n/m);
-    expect(path.basename(APP_PATH)).toBe(`${productName}.app`);
+    expect(builder).toMatch(/^ {2}extendInfo:\n {4}CFBundleDisplayName: Tawny\n/m);
+    if (process.platform === 'darwin') expect(path.basename(APP_PATH)).toBe(`${productName}.app`);
   });
 
   it('dist:mac chạy thử app sau khi kiểm whisper, cunot-helper và tách người nói', () => {
@@ -88,8 +88,39 @@ describe.runIf(process.platform === 'darwin')('check-packaged-launch: chạy th�
   it('app còn sống nhưng không có renderer: báo chưa mở cửa sổ, rồi tắt app', async () => {
     // Bản đóng gói bỏ qua CU_NOT_USER_DATA (#78): thư mục tạm đi qua switch --user-data-dir của Chromium
     const p = await checkLaunch(fakeApp('echo "$1" > "$(dirname "$0")/userdata"; exec sleep 30'), { seconds: 5, log: () => {} });
-    expect(p[0]).toContain('chưa có tiến trình "Helper (Renderer)"');
+    expect(p[0]).toContain('chưa có tiến trình renderer (--type=renderer');
     // Dữ liệu app ghi vào thư mục tạm, không phải userData thật
-    expect(readFileSync(path.join(tmp, 'Cú Nốt.app', 'Contents', 'MacOS', 'userdata'), 'utf8')).toMatch(/^--user-data-dir=.*cu-not-launch-/);
+    expect(readFileSync(path.join(tmp, 'Cú Nốt.app', 'Contents', 'MacOS', 'userdata'), 'utf8')).toMatch(/^--user-data-dir=.*tawny-launch-/);
   }, 20000);
+});
+
+describe('check-packaged-launch: Linux, Windows', () => {
+  it('renderer nhận ra qua --type=renderer (Linux: tiến trình con của zygote; Windows: dòng lệnh từ Win32_Process)', () => {
+    const lin = parsePs([
+      '  10     1 /opt/Tawny/tawny',
+      '  11    10 /opt/Tawny/tawny --type=zygote --no-zygote-sandbox',
+      '  12    11 /opt/Tawny/tawny --type=renderer --enable-sandbox',
+    ].join('\n'));
+    expect(hasRenderer(lin, 10)).toBe(true);
+    const win = parsePs(['4000 1 C:\\Tawny\\Tawny.exe', '4001 4000 "C:\\Tawny\\Tawny.exe" --type=gpu-process'].join('\n'));
+    expect(hasRenderer(win, 4000)).toBe(false);
+  });
+});
+
+describe('check-packaged-launch: LICENSE và THIRD_PARTY_NOTICES.md trong bản đóng gói (#94)', () => {
+  const make = (platform: NodeJS.Platform, files: Record<string, string>) => {
+    tmp = mkdtempSync(path.join(tmpdir(), 'tawny-license-'));
+    const app = path.join(tmp, platform === 'darwin' ? 'Tawny.app' : 'unpacked');
+    const res = platform === 'darwin' ? path.join(app, 'Contents', 'Resources') : path.join(app, 'resources');
+    mkdirSync(res, { recursive: true });
+    for (const [f, t] of Object.entries(files)) writeFileSync(path.join(res, f), t);
+    return { app, res };
+  };
+  it.each(['darwin', 'linux', 'win32'] as const)('%s: đủ hai file thì đạt; thiếu hay rỗng thì báo đúng file', platform => {
+    let { app, res } = make(platform, { LICENSE: 'Apache', 'THIRD_PARTY_NOTICES.md': 'x' });
+    expect(licenseProblems(app, platform)).toEqual([]);
+    rmSync(tmp, { recursive: true, force: true });
+    ({ app, res } = make(platform, { LICENSE: '' }));
+    expect(licenseProblems(app, platform)).toEqual(LICENSE_FILES.map(f => `thiếu ${path.join(res, f)} (extraResources trong electron-builder.yml)`));
+  });
 });

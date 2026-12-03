@@ -48,8 +48,16 @@ ipcRenderer.on('cu-not:popup-action', (_e, a: PopupAction) => { popupListener?.(
 // Phím tắt toàn cục: tiến trình chính gửi khi người dùng bấm phím (electron/shortcut.ts)
 let shortcutListener: (() => void) | null = null;
 ipcRenderer.on('cu-not:shortcut-toggle', () => { shortcutListener?.(); });
+// Cập nhật tự động (electron/updater.ts): tiến trình chính gửi trạng thái mới mỗi khi kiểm, tải xong hay đổi công tắc
+type UpdateState = { auto: boolean; mode: 'install' | 'notify'; status: string; current: string; version?: string };
+let updatesListener: ((s: UpdateState) => void) | null = null;
+ipcRenderer.on('cu-not:updates-state', (_e, s: UpdateState) => { updatesListener?.(s); });
 const chatRetries = new Map<number, (attempt: number, max: number) => void>();
 ipcRenderer.on('cu-not:ai-chat-retry', (_e, id: number, attempt: number, max: number) => { chatRetries.get(id)?.(attempt, max); });
+
+// cunot-helper (âm thanh của máy qua Core Audio tap, lịch EventKit, app họp dùng micro) chỉ có trên macOS. Windows, Linux không
+// có các API này: renderer không vẽ nút, không hỏi lịch định kỳ, nguồn "Micro và âm thanh của máy" quay về getDisplayMedia.
+const IS_MAC = process.platform === 'darwin';
 
 contextBridge.exposeInMainWorld('cuNot', {
   platform: process.platform,
@@ -93,7 +101,7 @@ contextBridge.exposeInMainWorld('cuNot', {
   // Ghi localStorage xuống đĩa ngay sau lần lưu gộp khi gõ (#71, QA-001): Chromium tự ghi sau một quãng trễ, tắt ngang trong quãng đó là mất chữ
   flushStorage: (): void => { ipcRenderer.send('cu-not:flush-storage'); },
   // Âm thanh của máy qua cunot-helper (Core Audio tap). start trả { ok, sampleRate } hoặc { ok:false, kind }; port tới qua onPort.
-  sysAudio: {
+  ...(IS_MAC ? { sysAudio: {
     probe: () => ipcRenderer.invoke('cu-not:sysaudio-probe'),
     start(onPort: NonNullable<typeof sysAudioOnPort>) {
       sysAudioOnPort = onPort;
@@ -104,24 +112,24 @@ contextBridge.exposeInMainWorld('cuNot', {
       sysAudioPort?.close(); sysAudioPort = null;
       return ipcRenderer.invoke('cu-not:sysaudio-stop');
     },
-  },
+  } } : {}),
   // Lịch trên máy Mac qua cunot-helper events (EventKit). fetch xin quyền lịch nếu chưa hỏi rồi trả sự kiện trong [from, to).
-  calendar: {
+  ...(IS_MAC ? { calendar: {
     status: () => ipcRenderer.invoke('cu-not:calendar', 'status'),
     fetch: (from: string, to: string) => ipcRenderer.invoke('cu-not:calendar', 'fetch', from, to),
-  },
+  } } : {}),
   // Tách người nói trên máy (electron/diarize.ts): wav là WAV 16 kHz mono của kênh máy. abort(id) dừng việc đang chạy.
   diarize: {
     run: (id: number, wav: Uint8Array, seconds: number) => ipcRenderer.invoke('cu-not:diarize', id, wav, seconds),
     abort: (id: number) => { ipcRenderer.send('cu-not:diarize-abort', id); },
   },
   // Theo dõi app họp dùng micro qua cunot-helper mic-users --watch. watch(true, cb) trả trạng thái hiện tại, thay đổi sau đó tới qua cb.
-  meetingDetect: {
+  ...(IS_MAC ? { meetingDetect: {
     watch(on: boolean, onEvent?: (ev: MeetingWatchEvent) => void): Promise<MeetingWatchEvent> {
       meetingListener = on ? onEvent || null : null;
       return ipcRenderer.invoke('cu-not:meeting-detect', on);
     },
-  },
+  } } : {}),
   // Máy ngủ/thức (powerMonitor). Gọi lại thì thay hàm nghe cũ.
   power: {
     onEvent(cb: (ev: PowerEvent) => void) { powerListener = cb; },
@@ -137,6 +145,16 @@ contextBridge.exposeInMainWorld('cuNot', {
     get: () => ipcRenderer.invoke('cu-not:shortcut-get'),
     set: (accelerator: string | null) => ipcRenderer.invoke('cu-not:shortcut-set', accelerator),
     onToggle(cb: () => void) { shortcutListener = cb; },
+  },
+  // Cập nhật qua GitHub Releases (electron/updater.ts): state đọc trạng thái; setAuto bật/tắt tự kiểm; check kiểm ngay;
+  // restart cài bản đã tải (trả 'recording' khi đang ghi âm); download mở trang release (macOS, deb); onState nhận thay đổi
+  updates: {
+    state: () => ipcRenderer.invoke('cu-not:updates', 'state'),
+    setAuto: (on: boolean) => ipcRenderer.invoke('cu-not:updates', 'set-auto', on),
+    check: () => ipcRenderer.invoke('cu-not:updates', 'check'),
+    restart: () => ipcRenderer.invoke('cu-not:updates', 'restart'),
+    download: () => ipcRenderer.invoke('cu-not:updates', 'download'),
+    onState(cb: (s: UpdateState) => void) { updatesListener = cb; },
   },
   // Popup nổi mời ghi khi phát hiện cuộc họp (electron/meeting-popup.ts): show hiện thẻ ở góc phải trên mà không lấy focus,
   // hide ẩn; onAction nhận nút bấm trên popup
