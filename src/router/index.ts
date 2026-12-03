@@ -18,6 +18,7 @@ import { renderTasks } from '../screens/tasks';
 import { renderTemplates } from '../screens/templates';
 import { renderBottomNav, renderRecbar, renderSidebar } from '../shell';
 import { mountMascots } from '../shell/widgets';
+import { measureWindow } from '../transcript/window';
 
 /* ---------- ROUTER ---------- */
 export function route() { const h = location.hash.replace(/^#\/?/, '') || 'home'; const [name, ...rest] = h.split('#')[0].split('/'); return { name, arg: rest.join('/') }; }
@@ -80,7 +81,9 @@ export function afterRender(r, { entered = true, moved = true } = {}) {
     if (qs && /sum=1/.test(qs)) { history.replaceState(null, '', '#/note/' + id); ui.current = location.hash; const b = $('[data-action="enhance"]'); if (b) b.focus(); }
     const n = noteById(id);
     if (n && n.fresh) { delete n.fresh; save(); const t = $('#note-title-input'); if (t) { t.focus(); t.select(); } }
-    // Lời thoại và hỏi đáp mở ở cuối, một lần cho mỗi khung mới; khung còn giữ thì giữ chỗ người dùng đang đọc
+    // Lời thoại và hỏi đáp mở ở cuối, một lần cho mỗi khung mới; khung còn giữ thì giữ chỗ người dùng đang đọc.
+    // Lời thoại dài: đo chiều cao dòng trước để khoảng trống thay phần chưa render đúng cỡ (transcript/window.ts)
+    measureWindow();
     for (const el of [$('#transcript-body'), $('#chat-log')]) if (el && !el._pinned) { el._pinned = true; el.scrollTop = el.scrollHeight; }
     fillAudio();
   }

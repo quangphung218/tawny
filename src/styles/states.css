@@ -106,3 +106,7 @@
 .menu-item-hint { flex: none; margin-left: auto; padding-left: var(--s3); color: var(--ink-2); font-size: var(--fs-xs); font-weight: 400; }
 /* Badge "Âm thanh của máy" theo sysAudio.probe() (settings.ts, P10): câu dài như "Cần macOS 14.2 trở lên…" xuống dòng thay vì tràn khung hẹp */
 #cap-tab[data-probe] .badge { white-space: normal; }
+/* Lời thoại dài render theo cửa sổ (transcript/window.ts, #72): dòng được chèn khi cuộn tới, không chạy nhịp hiện dần của .t-line */
+#transcript-list[data-win] > .t-line { animation: none; }
+/* Danh sách Ghi chú theo trang (#72): nút Xem thêm dưới nhóm cuối */
+.notes-more { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: var(--s3); margin-top: var(--s4); }
