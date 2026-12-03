@@ -3,6 +3,7 @@ import { accessSync, appendFileSync, constants, existsSync, mkdirSync, rmSync, w
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { app, ipcMain } from 'electron';
+import { devEnv } from './launch-guard.js';
 import { stopJobsOf } from './window-life.js';
 import { BINARY, DIARIZE_CONFIG, EMBEDDING_FILE, SEGMENTATION_FILE, startJob, type DiarizeJob, type DiarizeReply } from './diarize-worker.js';
 
@@ -19,9 +20,9 @@ export const timeoutMs = (seconds: number) => 120_000 + Math.max(0, seconds) * 5
 export type DiarizeKind = 'missing' | 'cancel' | 'timeout' | 'error';
 export type DiarizeResult = { ok: true; segments: [number, number, number][] } | { ok: false; kind: DiarizeKind };
 
-/** Bản đóng gói: Contents/Resources/diarize. Chạy từ mã nguồn: resources/diarize. CU_NOT_DIARIZE_DIR đè lên (test, chạy thử). */
+/** Bản đóng gói: Contents/Resources/diarize. Chạy từ mã nguồn: resources/diarize. CU_NOT_DIARIZE_DIR đè lên (test, chạy thử; bản đóng gói bỏ qua). */
 function diarizeRoot() {
-  return process.env.CU_NOT_DIARIZE_DIR || (app.isPackaged ? path.join(process.resourcesPath, 'diarize') : path.join(app.getAppPath(), 'resources', 'diarize'));
+  return devEnv('CU_NOT_DIARIZE_DIR') || (app.isPackaged ? path.join(process.resourcesPath, 'diarize') : path.join(app.getAppPath(), 'resources', 'diarize'));
 }
 const isExec = (f: string) => { try { accessSync(f, constants.X_OK); return true; } catch { return false; } };
 /** Binary và hai model; thiếu thứ nào thì null */

@@ -18,10 +18,13 @@ export function bundledWhisper() { return ((bridge() as DesktopBridge | undefine
 export function bundledWhisperLog() { return (bridge() as DesktopBridge | undefined)?.whisper?.log || ''; }
 
 const trimUrl = (u: string) => (u || '').trim().replace(/\/+$/, '');
-/** Người dùng chưa tự đổi địa chỉ whisper.cpp: để trống, địa chỉ mặc định của bản web (cả địa chỉ cũ), hoặc chính địa chỉ đóng gói */
+/** Dạng địa chỉ của whisper-server đóng gói: đường dẫn bí mật đổi mỗi lần mở app (electron/whisper.ts newRequestPath) */
+const BUNDLED_SHAPE = /^http:\/\/127\.0\.0\.1:\d+\/[0-9a-f]{32}$/;
+/** Người dùng chưa tự đổi địa chỉ whisper.cpp: để trống, địa chỉ mặc định của bản web (cả địa chỉ cũ), chính địa chỉ đóng gói,
+    hoặc địa chỉ đóng gói của lần mở app trước (lỡ lưu vào cấu hình thì lần sau gọi tới đó chỉ nhận 404) */
 export function isDefaultWhisper(endpoint: string, bundled: string) {
   const e = trimUrl(endpoint);
-  return !e || e === WEB_WHISPER_ENDPOINT || e === LEGACY_WHISPER_ENDPOINT || (!!bundled && e === trimUrl(bundled));
+  return !e || e === WEB_WHISPER_ENDPOINT || e === LEGACY_WHISPER_ENDPOINT || (!!bundled && (e === trimUrl(bundled) || BUNDLED_SHAPE.test(e)));
 }
 /** Địa chỉ gọi whisper.cpp: địa chỉ người dùng tự đặt, nếu không thì server đóng gói, cuối cùng là mặc định của bản web */
 export function whisperEndpoint(endpoint: string, bundled: string) {

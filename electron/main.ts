@@ -10,6 +10,7 @@ import { setupCalendar } from './calendar.js';
 import { cloudChat, parseChatRequest } from './cloud-chat.js';
 import { listModels } from './cloud-models.js';
 import { killDiarizeNow, setupDiarize } from './diarize.js';
+import { devEnv, stripSwitches } from './launch-guard.js';
 import { killMeetingDetectNow, setupMeetingDetect } from './meeting-detect.js';
 import { killSystemAudioNow, setupSystemAudio } from './system-audio.js';
 import { killWhisperNow, startWhisper, stopWhisper, whisperEndpoint, whisperLogFile, whisperRunning } from './whisper.js';
@@ -20,11 +21,15 @@ import { claimSingleInstance, crashNotice, crashTracker, isAppUrl as isAppPageUr
 
 /* Vỏ desktop của Cú Nốt (docs/spec/quyen-va-chinh-sach.md mục 3, ban-giao-dev.md mục 9) */
 
+// Bản đóng gói: gỡ switch Chromium do tiến trình khác truyền vào (--remote-debugging-port, --gpu-launcher…) trước khi
+// Chromium mở cổng DevTools hay tiến trình GPU (electron/launch-guard.ts, #78)
+stripSwitches(process.argv, app.commandLine, app.isPackaged);
+
 const SCHEME = 'app';
 const HOST = 'cu-not';
 const APP_ORIGIN = `${SCHEME}://${HOST}`;
-// Có biến này (npm run electron:dev) thì nạp Vite dev server, giữ DevTools và tải lại.
-const DEV_URL = process.env.VITE_DEV_SERVER_URL;
+// Có biến này (npm run electron:dev) thì nạp Vite dev server, giữ DevTools và tải lại. Bản đóng gói bỏ qua.
+const DEV_URL = devEnv('VITE_DEV_SERVER_URL');
 const IS_MAC = process.platform === 'darwin';
 // Bản web build ra dist/ (vite build), nằm cạnh dist-electron/ trong gói app.
 const WEB_ROOT = path.join(app.getAppPath(), 'dist');
@@ -40,8 +45,9 @@ const CSP = [
   "connect-src 'self' http://localhost:* http://127.0.0.1:*",
 ].join('; ');
 
-// Test e2e dùng thư mục dữ liệu riêng để không đụng dữ liệu thật trên máy.
-if (process.env.CU_NOT_USER_DATA) app.setPath('userData', process.env.CU_NOT_USER_DATA);
+// Test e2e dùng thư mục dữ liệu riêng để không đụng dữ liệu thật trên máy. Bản đóng gói bỏ qua (dùng --user-data-dir).
+const USER_DATA = devEnv('CU_NOT_USER_DATA');
+if (USER_DATA) app.setPath('userData', USER_DATA);
 
 // Một instance cho mỗi userData (#81): bản thứ hai chạy trên localStorage trống và mất mọi thứ làm ở đó.
 // Mở lần hai thì thoát, instance đang chạy hiện lại cửa sổ (kể cả khi đang ẩn ở menubar).
