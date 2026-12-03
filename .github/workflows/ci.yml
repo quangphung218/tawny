@@ -62,11 +62,17 @@ jobs:
         env:
           VITEST_MAX_WORKERS: 2
 
+  # Two shards: one runner (2 workers) takes ~14 min for the 380 web tests, the issue asks for under 10.
   e2e-web:
+    name: e2e-web (${{ matrix.shard }}/2)
     needs: changes
     if: needs.changes.outputs.e2e == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2]
     env:
       ELECTRON_SKIP_BINARY_DOWNLOAD: 1
     steps:
@@ -87,11 +93,11 @@ jobs:
         run: npx playwright install --with-deps chromium
       - if: steps.pw-cache.outputs.cache-hit == 'true'
         run: npx playwright install-deps chromium
-      - run: npm run test:e2e:web
+      - run: npm run test:e2e:web -- --shard=${{ matrix.shard }}/2
       - if: failure()
         uses: actions/upload-artifact@v4
         with:
-          name: playwright-report-web
+          name: playwright-report-web-${{ matrix.shard }}
           path: |
             playwright-report/
             test-results/
