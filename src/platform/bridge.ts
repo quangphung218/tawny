@@ -101,6 +101,8 @@ export interface CuNotBridge {
   };
   /** Xoá toàn bộ dữ liệu (#93): tiến trình chính xoá localStorage, IndexedDB, bộ nhớ đệm khỏi đĩa (session.clearStorageData) và cắt log */
   wipe?(): Promise<boolean>;
+  /** Ghi localStorage xuống đĩa ngay (session.flushStorageData), gọi sau mỗi lần lưu gộp khi gõ (#71, QA-001) */
+  flushStorage?(): void;
   sysAudio?: {
     /** Thử tạo tap rồi xoá ngay, kiểm quyền thu âm thanh hệ thống */
     probe(): Promise<{ ok: true } | { ok: false; kind: SysAudioKind }>;

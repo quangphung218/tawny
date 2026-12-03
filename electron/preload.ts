@@ -88,6 +88,8 @@ contextBridge.exposeInMainWorld('cuNot', {
   },
   // Xoá toàn bộ dữ liệu: tiến trình chính xoá localStorage, IndexedDB, bộ nhớ đệm khỏi đĩa và cắt log (electron/wipe.ts)
   wipe: (): Promise<boolean> => ipcRenderer.invoke('cu-not:wipe'),
+  // Ghi localStorage xuống đĩa ngay sau lần lưu gộp khi gõ (#71, QA-001): Chromium tự ghi sau một quãng trễ, tắt ngang trong quãng đó là mất chữ
+  flushStorage: (): void => { ipcRenderer.send('cu-not:flush-storage'); },
   // Âm thanh của máy qua cunot-helper (Core Audio tap). start trả { ok, sampleRate } hoặc { ok:false, kind }; port tới qua onPort.
   sysAudio: {
     probe: () => ipcRenderer.invoke('cu-not:sysaudio-probe'),

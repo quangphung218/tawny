@@ -1,19 +1,65 @@
 import { state } from '../core/state';
 import { toast } from '../core/toast';
+import { bridge } from '../platform/bridge';
 import { STORE_KEY, storeIssue } from './store';
 
-// Báo một lần cho tới khi lưu lại được: save() chạy theo từng phím gõ, báo mỗi lần sẽ phủ kín màn bằng thông báo.
+// Báo một lần cho tới khi lưu lại được: lưu gộp khi gõ vẫn chạy nhiều lần liên tiếp, báo mỗi lần sẽ phủ kín màn bằng thông báo.
 let warned = false;
 
+/** Lưu gộp khi gõ (#71): chờ ngừng gõ SAVE_IDLE_MS mới lưu; gõ liên tục thì vẫn lưu muộn nhất SAVE_MAX_WAIT_MS sau phím đầu chưa lưu. */
+export const SAVE_IDLE_MS = 400;
+export const SAVE_MAX_WAIT_MS = 2000;
+let dirty = false;
+let idleTimer: ReturnType<typeof setTimeout> | null = null;
+let maxTimer: ReturnType<typeof setTimeout> | null = null;
+
+function cancelScheduled() {
+  if (idleTimer) clearTimeout(idleTimer);
+  if (maxTimer) clearTimeout(maxTimer);
+  idleTimer = maxTimer = null;
+}
+
 // Tách khỏi store.ts để core/state.ts gọi load() lúc khởi tạo mà không tạo import vòng.
-export function save() {
+/** Ghi cả state vào localStorage ngay (đồng bộ). Huỷ lần lưu gộp đang chờ vì lần ghi này đã gồm thay đổi đó.
+    Trả true khi đã ghi. */
+export function save(): boolean {
+  cancelScheduled();
   // Dữ liệu hỏng chưa sao lưu được: không ghi đè bản cũ cho tới khi người dùng Đặt lại hay Xoá toàn bộ dữ liệu
-  if (storeIssue.kind === 'blocked') return;
-  try { localStorage.setItem(STORE_KEY, JSON.stringify(state)); warned = false; } catch (e) {
-    if (warned) return;
+  if (storeIssue.kind === 'blocked') return false;
+  try { localStorage.setItem(STORE_KEY, JSON.stringify(state)); warned = false; dirty = false; return true; } catch (e) {
+    // Ghi không được thì giữ cờ dirty: lần flush sau (rời ô, ẩn cửa sổ, đóng trang) thử lại
+    if (warned) return false;
     warned = true;
     toast('Chưa lưu được thay đổi vì bộ nhớ ghi chú đã đầy. Xuất Markdown ở Cài đặt › Dữ liệu rồi xoá bớt ghi chú hoặc lời thoại cũ.', 'error', 8000);
+    return false;
   }
+}
+
+/** Đánh dấu state đã đổi, hẹn lưu gộp. Dùng cho chỗ chạy theo từng phím gõ (ô tiêu đề, ô ghi chú tay): ghi cả kho mỗi phím tốn
+    hàng chục ms khi kho vài MB. State trong bộ nhớ đã đổi ngay; chỉ lần ghi xuống localStorage bị hoãn. */
+export function saveSoon() {
+  dirty = true;
+  if (idleTimer) clearTimeout(idleTimer);
+  idleTimer = setTimeout(flushSave, SAVE_IDLE_MS);
+  if (!maxTimer) maxTimer = setTimeout(flushSave, SAVE_MAX_WAIT_MS);
+}
+
+/** Có thay đổi chưa lưu thì lưu ngay. Bản desktop còn nhờ tiến trình chính ghi localStorage xuống đĩa ngay (QA-001):
+    Chromium tự ghi sau một quãng trễ, app bị tắt ngang trong quãng đó thì mất chữ vừa gõ. */
+export function flushSave() {
+  if (!dirty) { cancelScheduled(); return; }
+  if (save()) bridge()?.flushStorage?.();
+}
+
+/** Có lần lưu gộp đang chờ không (test, và chỗ cần biết state chưa xuống localStorage) */
+export function savePending() { return dirty; }
+
+/** Lưu ngay khi cửa sổ mất focus, bị ẩn hay trang sắp đóng (⌘Q, tải lại): không để chữ vừa gõ nằm chờ hẹn lưu. Gọi một lần lúc khởi động. */
+export function installSaveFlush() {
+  window.addEventListener('blur', flushSave);
+  window.addEventListener('pagehide', flushSave);
+  window.addEventListener('beforeunload', flushSave);
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') flushSave(); });
 }
 
 /** Báo một dòng lúc mở app khi load() đã sửa hay sao lưu dữ liệu (store.ts storeIssue) */
