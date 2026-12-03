@@ -2,6 +2,7 @@ import { aiCfg } from '../config/ai';
 import { LLM_PROVIDERS, STT_PROVIDERS } from '../config/defaults';
 import { bridge, type AiChatRequest, type AiChatResult, type AiConnectResult } from '../platform/bridge';
 import { getWebKey, keysInKeychain } from '../platform/secrets';
+import { t } from '../i18n';
 
 /* =====================================================================
    Nhà cung cấp đám mây: tiến trình chính gọi API liệt kê model (cu-not:ai-connect, electron/cloud-models.ts)
@@ -13,29 +14,31 @@ export type CloudConnect =
   | { ok: false; kind: string; error: string };
 
 const nameOf = (pid: string) => ([...STT_PROVIDERS, ...LLM_PROVIDERS].find(p => p.id === pid) || { name: pid }).name;
-// Model nhẹ hơn của từng nhà, gợi ý khi máy chủ quá tải
-const LIGHT_MODEL: Record<string, string> = { gemini: 'bản Flash', openai: 'bản mini', anthropic: 'bản Haiku' };
+// Model nhẹ hơn của từng nhà, gợi ý khi máy chủ quá tải (tên dòng model, giống nhau ở mọi ngôn ngữ)
+const LIGHT_MODEL: Record<string, string> = { gemini: 'Flash', openai: 'mini', anthropic: 'Haiku' };
 
 export function cloudError(pid: string, kind: string, status?: number, model = '', received = 0): string {
-  const name = nameOf(pid);
+  // Chữ thường, không phải HTML: người hiện (chat.ts, providers.ts llmErrorHtml) tự esc()
+  const provider = nameOf(pid); const modelId = model;
+  const code = status ? t('ai.cloud.code', { status }) : '';
   switch (kind) {
-    case 'auth': return 'Key không hợp lệ hoặc đã bị thu hồi.';
-    case 'quota': return 'Hết hạn mức hoặc gọi quá nhanh. Thử lại sau.';
-    case 'net': return `Không tới được ${name}. Kiểm tra mạng rồi thử lại.`;
-    case 'server': return `Máy chủ ${name} đang lỗi${status ? ` (mã ${status})` : ''}.`;
+    case 'auth': return t('ai.cloud.auth');
+    case 'quota': return t('ai.cloud.quota');
+    case 'net': return t('ai.cloud.net', { provider });
+    case 'server': return t('ai.cloud.server', { provider, code });
     // Tiến trình chính đã tự thử lại vài lần (electron/cloud-chat.ts) mà máy chủ vẫn quá tải
-    case 'busy': return `Máy chủ ${name} đang quá tải${status ? ` (mã ${status})` : ''}, đã tự thử lại nhưng chưa được. Đợi vài phút rồi thử lại, hoặc đổi sang model khác${LIGHT_MODEL[pid] ? ` (ví dụ ${LIGHT_MODEL[pid]})` : ''}.`;
-    case 'nokey': return `Cần API key của ${name}.`;
-    case 'ipc': return `Chưa kết nối được ${name}. Thoát hẳn Cú Nốt (⌘Q) rồi mở lại.`;
-    case 'web': return `Kết nối ${name} cần bản desktop Cú Nốt.`;
+    case 'busy': return t('ai.cloud.busy', { provider, code, example: LIGHT_MODEL[pid] ? t('ai.cloud.lightExample', { variant: LIGHT_MODEL[pid] }) : '' });
+    case 'nokey': return t('ai.cloud.nokey', { provider });
+    case 'ipc': return t('ai.cloud.ipc', { provider });
+    case 'web': return t('ai.cloud.web', { provider });
     // Máy chủ im lặng quá ngưỡng (electron/cloud-chat.ts): đường mạng vẫn thông nên không bảo kiểm tra mạng (#84)
-    case 'timeout': return `Máy chủ ${name} không trả lời${received ? ` sau khi gửi ${received} ký tự` : ''}, câu trả lời chưa xong nên chưa lưu. Thử lại, hoặc chọn model khác trong Model AI.`;
-    case 'incomplete': return `${name} dừng giữa chừng, câu trả lời chưa xong nên chưa lưu. Thử lại.`;
-    case 'length': return `Câu trả lời dài quá giới hạn của model nên bị cắt, chưa lưu. Chọn model khác trong Model AI rồi thử lại.`;
-    case 'filtered': return `${name} dừng câu trả lời vì bộ lọc nội dung, chưa lưu. Đổi câu hỏi, hoặc chọn model khác trong Model AI.`;
-    case 'ctx': return `Nội dung gửi ${name} dài quá giới hạn của model. Rút gọn Ghi chú tay của cuộc họp rồi thử lại.`;
-    case 'model': return `${name} không có model${model ? ` ${model}` : ' đã chọn'}. Bấm Kết nối lại rồi chọn model khác trong Model AI.`;
-    default: return `Bản này chưa kết nối được ${name}.`;
+    case 'timeout': return t('ai.cloud.timeout', { provider, after: received ? t('ai.cloud.after', { count: received }) : '' });
+    case 'incomplete': return t('ai.err.incomplete', { provider });
+    case 'length': return t('ai.err.length');
+    case 'filtered': return t('ai.err.filtered', { provider });
+    case 'ctx': return t('ai.cloud.ctx', { provider });
+    case 'model': return modelId ? t('ai.cloud.modelMissing', { provider, modelId }) : t('ai.cloud.modelMissingSelected', { provider });
+    default: return t('ai.cloud.unsupported', { provider });
   }
 }
 

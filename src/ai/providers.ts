@@ -5,13 +5,14 @@ import { esc } from '../core/dom';
 import { SpeechRec } from '../transcript/speech';
 import { WHISPER_CMD, whisperPing } from '../transcript/whisper';
 import { deleteKey, getWebKey, hasKey, keyHint, keysInKeychain, setKey } from '../platform/secrets';
+import { t } from '../i18n';
 import { connectCloud } from './cloud';
 import { ollamaTags, openaiModels } from './http';
 
 /* =====================================================================
    MODEL AI — nhà cung cấp, cấu hình đang dùng, thử kết nối
    ===================================================================== */
-export function sttLabel() { const s = aiCfg().stt; const p = STT_PROVIDERS.find(x => x.id === s.provider) || STT_PROVIDERS[0]; return p.id === 'browser' ? 'Nhận dạng giọng nói của trình duyệt' : p.id === 'local-stt' ? 'whisper.cpp trên máy' : `${p.name} · ${s.model || p.models[0] || ''}`; }
+export function sttLabel() { const s = aiCfg().stt; const p = STT_PROVIDERS.find(x => x.id === s.provider) || STT_PROVIDERS[0]; return p.id === 'browser' ? t('ai.stt.browser') : p.id === 'local-stt' ? t('ai.stt.local') : `${p.name} · ${s.model || p.models[0] || ''}`; }
 /** Nhà cung cấp chọn được (bỏ mục ẩn) */
 export function provList(slot) { return (slot === 'stt' ? STT_PROVIDERS : LLM_PROVIDERS).filter(p => !('hidden' in p && p.hidden)); }
 export function provOf(slot) { const c = aiCfg()[slot]; return provList(slot).find(p => p.id === c.provider) || provList(slot)[0]; }
@@ -19,27 +20,27 @@ export function provOf(slot) { const c = aiCfg()[slot]; return provList(slot).fi
 // Không có model mặc định: chưa chọn thì model rỗng.
 export function profileOf(p) { const a = aiCfg(); const pr = a.profiles[p.id] || {}; return { model: pr.model || '', key: getWebKey(a.profiles, p.id), hasKey: hasKey(a.profiles, p.id), hint: keyHint(a.profiles, p.id), endpoint: pr.endpoint || p.endpoint || '', models: pr.models }; }
 export function isLocalLLM() { const id = aiCfg().llm.provider; return id === 'ollama' || id === 'oai-local'; }
-export function llmLabel() { const p = provOf('llm'); return `${p.name} · ${aiCfg().llm.model || 'chưa chọn model'}`; }
+export function llmLabel() { const p = provOf('llm'); return `${p.name} · ${aiCfg().llm.model || t('ai.noModel')}`; }
 export function llmBase() { return (aiCfg().llm.endpoint || provOf('llm').endpoint || '').trim().replace(/\/+$/, ''); }
 
 /* ---------- Kết nối thật tới server trên máy ---------- */
 export function corsHelp(pid) {
   // Desktop gọi server qua tiến trình chính (electron/main.ts) nên không vướng CORS
   if (isDesktop()) {
-    if (pid === 'ollama') return 'Mở app Ollama (hoặc chạy <code>ollama serve</code>) rồi bấm Thử lại.';
-    if (pid === 'oai-local') return 'Trong LM Studio: tab Developer › bật <strong>Start server</strong>.';
-    if (pid === 'local-stt') return bundledWhisper() ? 'whisper.cpp đi kèm app chưa chạy. Thoát hẳn Cú Nốt (⌘Q) rồi mở lại.' : 'Kiểm tra whisper.cpp server bạn tự chạy: server phải đang mở trên máy này.';
+    if (pid === 'ollama') return t('ai.cors.ollamaDesktop');
+    if (pid === 'oai-local') return t('ai.cors.lmsDesktop');
+    if (pid === 'local-stt') return bundledWhisper() ? t('ai.cors.whisperBundled') : t('ai.cors.whisperOwn');
     return '';
   }
-  if (pid === 'ollama') return 'Chạy Ollama với <code>OLLAMA_ORIGINS="*" ollama serve</code> để trình duyệt gọi được.';
-  if (pid === 'oai-local') return 'Trong LM Studio: tab Developer › bật <strong>Start server</strong> và <strong>Enable CORS</strong>.';
-  if (pid === 'local-stt') return `Chạy <code>${esc(WHISPER_CMD)}</code>.`;
+  if (pid === 'ollama') return t('ai.cors.ollamaWeb');
+  if (pid === 'oai-local') return t('ai.cors.lmsWeb');
+  if (pid === 'local-stt') return t('ai.cors.whisperWeb', { cmd: esc(WHISPER_CMD) });
   return '';
 }
 export async function testProvider(slot, p, prof) {
   const base = (prof.endpoint || p.endpoint || '').trim().replace(/\/+$/, '');
   if (p.flow === 'cloud') {
-    if (!prof.key && !prof.hasKey) return { ok: false, kind: 'nokey', error: `Cần API key của ${p.name}.` };
+    if (!prof.key && !prof.hasKey) return { ok: false, kind: 'nokey', error: t('ai.cloud.nokey', { provider: esc(p.name) }) };
     // prof.key là key vừa dán; rỗng thì tiến trình chính dùng key đã lưu trong Keychain.
     // Không mã hoá được thì main không giữ key nào: gửi key đang nằm trong hồ sơ như bản web
     const key = prof.key || (keysInKeychain() ? '' : getWebKey(aiCfg().profiles, p.id));
@@ -49,41 +50,41 @@ export async function testProvider(slot, p, prof) {
     if (!r.stored && key) setKey(aiCfg().profiles, p.id, key);
     return { ok: true, models: r.models };
   }
-  if (p.id === 'browser') return SpeechRec ? { ok: true, info: 'Trình duyệt có nhận dạng giọng nói.' } : { ok: false, error: 'Trình duyệt này chưa hỗ trợ nhận dạng giọng nói. Hãy dùng Chrome hoặc Edge.' };
+  if (p.id === 'browser') return SpeechRec ? { ok: true, info: t('ai.test.browserOk') } : { ok: false, error: t('ai.test.browserNo') };
   try {
-    if (p.id === 'local-stt') { const ok = await whisperPing(base); return ok ? { ok: true, info: 'Server whisper.cpp đang chạy.' } : { ok: false, error: `Không gọi được ${esc(base)}. ` + corsHelp(p.id) }; }
+    if (p.id === 'local-stt') { const ok = await whisperPing(base); return ok ? { ok: true, info: t('ai.test.whisperOk') } : { ok: false, error: t('ai.err.cantReach', { url: esc(base) }) + ' ' + corsHelp(p.id) }; }
     // remote: model Ollama chạy ở ollama.com (#92), applyConnect cất vào profiles.ollama.remote
     if (p.id === 'ollama') { const d = await ollamaTags(base); const models = (d.models || []).map(m => m.name); return { ok: true, models, remote: remoteTagNames(d.models) }; }
     if (p.id === 'oai-local') { const d = await openaiModels(base); const models = (d.data || []).map(m => m.id).filter(Boolean); return { ok: true, models }; }
   } catch (e) {
-    if (e && e.status) return { ok: false, error: `Server trả về lỗi ${e.status}. Kiểm tra lại địa chỉ.` };
+    if (e && e.status) return { ok: false, error: t('ai.test.serverError', { status: e.status }) };
     // Desktop không vướng CORS: không gọi được Ollama thường là máy chưa cài, nên chỉ đủ các bước cài
-    if (p.id === 'ollama' && isDesktop()) return { ok: false, error: `<p>Không gọi được ${esc(base)}.</p>${ollamaSetupHtml(prof.model)}` };
-    return { ok: false, error: `Không gọi được ${esc(base)}. ` + corsHelp(p.id) };
+    if (p.id === 'ollama' && isDesktop()) return { ok: false, error: `<p>${t('ai.err.cantReach', { url: esc(base) })}</p>${ollamaSetupHtml(prof.model)}` };
+    return { ok: false, error: t('ai.err.cantReach', { url: esc(base) }) + ' ' + corsHelp(p.id) };
   }
-  return { ok: false, error: 'Không rõ nhà cung cấp.' };
+  return { ok: false, error: t('ai.test.unknown') };
 }
 export function pullHint(pid) {
-  if (pid === 'ollama') return 'Chưa có model nào. Cài một model bằng <code>ollama pull &lt;tên model&gt;</code> rồi bấm Thử lại.';
-  if (pid === 'oai-local') return 'Chưa có model nào được nạp. Mở LM Studio, tải một model rồi bấm Load.';
+  if (pid === 'ollama') return t('ai.pull.ollama');
+  if (pid === 'oai-local') return t('ai.pull.lms');
   const p = [...STT_PROVIDERS, ...LLM_PROVIDERS].find(x => x.id === pid);
-  return `Tài khoản ${esc(p ? p.name : pid)} chưa có model nào dùng được.`;
+  return t('ai.pull.cloud', { provider: esc(p ? p.name : pid) });
 }
 
 /* ---------- Chọn model sau khi kết nối ----------
    Không có model mặc định: ô chọn model chỉ mở khi đã kết nối được và có danh sách model thật. */
 const slotOf = p => (STT_PROVIDERS.some(x => x.id === p.id) ? 'stt' : 'llm');
-const CONNECT_FIRST = 'Bấm Kết nối để lấy danh sách model';
+const connectFirst = () => t('ai.connectFirst');
 /** Ô chọn model có khoá không và vì sao. reason là HTML (lỗi kết nối có thể kèm hướng dẫn). */
 export function modelLock(slot, p, prof, st): { locked: boolean; reason: string } {
   // Trình duyệt và whisper.cpp không có ô chọn model
   if (p.id === 'browser' || p.id === 'local-stt') return { locked: false, reason: '' };
-  if (!st) return { locked: true, reason: CONNECT_FIRST };
-  if (!st.ok) return { locked: true, reason: st.error || CONNECT_FIRST };
+  if (!st) return { locked: true, reason: connectFirst() };
+  if (!st.ok) return { locked: true, reason: st.error || connectFirst() };
   // ok nhưng không có danh sách (ví dụ pstatus do một lần tóm tắt thành công ghi lại)
-  if (!Array.isArray(st.models)) return { locked: true, reason: CONNECT_FIRST };
+  if (!Array.isArray(st.models)) return { locked: true, reason: connectFirst() };
   if (!st.models.length) return { locked: true, reason: pullHint(p.id) };
-  if (st.missing && !prof.model) return { locked: false, reason: `Model <code>${esc(st.missing)}</code> không còn trong danh sách. Chọn model khác.` };
+  if (st.missing && !prof.model) return { locked: false, reason: t('ai.modelGone', { model: esc(st.missing) }) };
   return { locked: false, reason: '' };
 }
 /** Ghi kết quả Kết nối vào pstatus. Thành công: giữ model nếu còn trong danh sách, không thì bỏ chọn và ghi
@@ -118,20 +119,20 @@ export function removeKey(pid) {
 /** Câu báo khi Chỉ trên máy chặn model gửi dữ liệu ra ngoài (llmChat ném kind 'local-only'). HTML. */
 export function localOnlyText(model: string, provider = 'ollama') {
   const to = provider === 'ollama' ? REMOTE_HOST_LABEL : (LLM_PROVIDERS.find(x => x.id === provider) || { name: provider }).name;
-  return `Model <code>${esc(model)}</code> gửi lời thoại tới ${esc(to)} nên bị khoá khi bật Chỉ trên máy. Chọn model chạy trên máy trong Model AI, hoặc tắt Chỉ trên máy.`;
+  return t('ai.localOnly.blocked', { model: esc(model), dest: esc(to) });
 }
 /** Câu báo model Ollama remote đã bị bỏ chọn khi bật Chỉ trên máy (privacy.blockedModel). HTML. */
 export function blockedModelText(model: string) {
-  return `Model <code>${esc(model)}</code> chạy trên máy chủ ${REMOTE_HOST_LABEL} nên đã được bỏ chọn khi bật Chỉ trên máy. Chọn model chạy trên máy, hoặc tắt Chỉ trên máy để dùng lại.`;
+  return t('ai.localOnly.deselected', { model: esc(model), host: REMOTE_HOST_LABEL });
 }
 /** Câu báo khi câu trả lời của model trên máy dừng giữa chừng (llmChat ném kind 'stream', 'incomplete', 'length', 'filtered', #85).
     Chuỗi rỗng nếu không phải các loại này. HTML. */
 export function streamErrorText(e, name = provOf('llm').name) {
   if (!e) return '';
-  if (e.kind === 'stream') return `${esc(name)} báo lỗi giữa chừng nên câu trả lời chưa xong, chưa lưu${e.body ? `: ${esc(e.body)}` : ''}. Thử lại; lỗi lặp lại thì chọn model nhỏ hơn trong Model AI.`;
-  if (e.kind === 'incomplete') return `${esc(name)} dừng giữa chừng, câu trả lời chưa xong nên chưa lưu. Thử lại.`;
-  if (e.kind === 'length') return 'Câu trả lời dài quá giới hạn của model nên bị cắt, chưa lưu. Chọn model khác trong Model AI rồi thử lại.';
-  if (e.kind === 'filtered') return `${esc(name)} dừng câu trả lời vì bộ lọc nội dung, chưa lưu. Đổi câu hỏi, hoặc chọn model khác trong Model AI.`;
+  if (e.kind === 'stream') return t('ai.err.stream', { provider: esc(name), detail: e.body ? `: ${esc(e.body)}` : '' });
+  if (e.kind === 'incomplete') return t('ai.err.incomplete', { provider: esc(name) });
+  if (e.kind === 'length') return t('ai.err.length');
+  if (e.kind === 'filtered') return t('ai.err.filtered', { provider: esc(name) });
   return '';
 }
 export function llmErrorHtml(e) {
@@ -140,20 +141,20 @@ export function llmErrorHtml(e) {
   if (e && e.cloud) return `<p>${esc(e.message)}</p>`;
   if (e && e.kind === 'local-only') return `<p>${localOnlyText(e.model, e.provider)}</p>`;
   // llmChat chặn trước khi gửi để Ollama không âm thầm cắt phần đầu lời thoại
-  if (e && e.kind === 'ctx') return `<p>Nội dung gửi model dài khoảng <strong>${e.tokens}</strong> token, vượt ngữ cảnh tối đa ${e.max} token, nên mình chưa gửi để model không bỏ sót phần đầu.</p><p class="small">Rút gọn Ghi chú tay của cuộc họp rồi thử lại.</p>`;
+  if (e && e.kind === 'ctx') return `<p>${t('ai.err.ctxTooLong', { tokens: e.tokens, max: e.max })}</p><p class="small">${t('ai.err.ctxFix')}</p>`;
   const cut = streamErrorText(e);
   if (cut) return `<p>${cut}</p>`;
   if (e && e.kind === 'http') {
     const nf = e.status === 404 || /not found|no such model|model/i.test(e.body || '');
-    return `<p>${esc(provOf('llm').name)} trả về lỗi <strong>${e.status}</strong>.</p>${e.body ? `<pre class="w-err">${esc(e.body)}</pre>` : ''}${nf && pid === 'ollama' ? `<p class="small">Có thể máy chưa có model <code>${esc(aiCfg().llm.model)}</code>. Chạy <code>ollama pull ${esc(aiCfg().llm.model)}</code> hoặc chọn model khác trong Model AI.</p>` : ''}`;
+    return `<p>${t('ai.err.httpHtml', { provider: esc(provOf('llm').name), status: e.status })}</p>${e.body ? `<pre class="w-err">${esc(e.body)}</pre>` : ''}${nf && pid === 'ollama' ? `<p class="small">${t('ai.err.ollamaNoModel', { model: esc(aiCfg().llm.model) })}</p>` : ''}`;
   }
-  if (pid === 'ollama') return `<p>Không gọi được <code>${esc(llmBase())}</code>.</p>${isDesktop() ? '' : `<p class="small">${corsHelp(pid)}</p>`}${ollamaSetupHtml()}`;
-  return `<p>Không gọi được <code>${esc(llmBase())}</code>.</p><p class="small">${corsHelp(pid)}</p>`;
+  if (pid === 'ollama') return `<p>${t('ai.err.cantReachCode', { url: esc(llmBase()) })}</p>${isDesktop() ? '' : `<p class="small">${corsHelp(pid)}</p>`}${ollamaSetupHtml()}`;
+  return `<p>${t('ai.err.cantReachCode', { url: esc(llmBase()) })}</p><p class="small">${corsHelp(pid)}</p>`;
 }
 // Model tóm tắt mặc định là Ollama: máy mới thường chưa cài, nên chỉ đủ các bước thay vì chỉ bảo mở server.
 // Desktop bỏ đoạn corsHelp vì bước 3 đã nói mở app Ollama rồi bấm Thử lại.
 // Chưa chọn model thì chỉ ghi lệnh chung, không gợi ý model cụ thể nào.
 function ollamaSetupHtml(model = aiCfg().llm.model) {
-  return `<ol class="w-help"><li><strong>Cài Ollama</strong><span>Tải tại <a href="https://ollama.com/download" target="_blank" rel="noopener">ollama.com/download</a>.</span></li><li><strong>Tải model</strong><code class="w-cmd">ollama pull ${model ? esc(model) : '&lt;tên model&gt;'}</code></li><li><strong>Mở app Ollama rồi bấm Thử lại</strong></li></ol>`;
+  return `<ol class="w-help"><li><strong>${t('ai.setup.install')}</strong><span>${t('ai.setup.download')}</span></li><li><strong>${t('ai.setup.pull')}</strong><code class="w-cmd">ollama pull ${model ? esc(model) : t('ai.setup.modelPlaceholder')}</code></li><li><strong>${t('ai.setup.open')}</strong></li></ol>`;
 }
 export function useFor(provider, model) { const p = LLM_PROVIDERS.find(x => x.id === provider); const pr = profileOf(p); return { provider, model, endpoint: pr.endpoint, temperature: aiCfg().llm.temperature, prompt: aiCfg().llm.prompt }; }

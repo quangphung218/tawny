@@ -4,6 +4,7 @@ import { $, esc, icon } from '../core/dom';
 import { fmtDate, fmtTimer } from '../core/format';
 import { state, ui } from '../core/state';
 import { toast } from '../core/toast';
+import { t } from '../i18n';
 import { folders } from '../data/folders';
 import { noteById, whoName } from '../data/query';
 import { save } from '../data/save';
@@ -17,6 +18,8 @@ import { attachTimes, lineTime, parseTimePrefix } from '../transcript/times';
 import { CHARS_PER_TOKEN, llmChat, PROMPT_CHARS_MAX, REPLY_TOKENS } from './llm';
 import { blockedModelText, llmErrorHtml, localOnlyText, streamErrorText } from './providers';
 import { folderPromptRule, suggestionFrom } from './folder-suggest';
+import { effectivePrompt, meetingLang, outputRule, p } from './prompts';
+import type { Locale } from '../i18n';
 import { addVersion, openCompare, pushVersion } from './versions';
 
 /** Không có model mặc định: chưa chọn model tóm tắt thì mở hộp chỉ tới Model AI, không chạy kết quả mẫu.
@@ -25,15 +28,15 @@ export function needLLMModel(): boolean {
   if (aiCfg().llm.model) return false;
   // Model cũ bị bỏ chọn vì Chỉ trên máy (#92, data/migrate.ts v8, enforceLocal): nói lý do trước
   const blocked = state.settings.privacy && state.settings.privacy.localOnly ? state.settings.privacy.blockedModel : '';
-  openModal({ title: 'Chưa chọn model tóm tắt', size: '', body: `${blocked ? `<p>${blockedModelText(blocked)}</p>` : ''}<p>Vào Model AI, kết nối một nhà cung cấp rồi chọn model để tóm tắt và hỏi đáp về cuộc họp.</p>`,
-    foot: `<button class="btn" data-action="close-modal">Đóng</button><a class="btn btn-primary" href="#/ai" data-action="close-modal">${icon('settings', 'icon icon-sm')}Mở Model AI</a>` });
+  openModal({ title: t('ai.pickModel.title'), size: '', body: `${blocked ? `<p>${blockedModelText(blocked)}</p>` : ''}<p>${t('ai.pickModel.body')}</p>`,
+    foot: `<button class="btn" data-action="close-modal">${t('common.close')}</button><a class="btn btn-primary" href="#/ai" data-action="close-modal">${icon('settings', 'icon icon-sm')}${t('common.openAiModels')}</a>` });
   return true;
 }
 
 /* ---------- Tóm tắt bằng model đang chọn: trên máy (Ollama, LM Studio) hay đám mây đều gọi thật, không có kết quả mẫu ---------- */
 export function enhance(noteId, opts: Record<string, any> = {}) {
   const n = noteById(noteId); if (!n) return;
-  if (!(n.raw.trim() || n.transcript.length)) { toast('Chưa có gì để tóm tắt. Gõ vài dòng hoặc ghi âm trước.', 'error'); return; }
+  if (!(n.raw.trim() || n.transcript.length)) { toast(t('ai.sum.nothing'), 'error'); return; }
   if (needLLMModel()) return;
   if (!opts.bg) closeModal(true);
   enhanceReal(n, null, opts);
@@ -42,18 +45,24 @@ export function enhance(noteId, opts: Record<string, any> = {}) {
 export function meetingContext(n, max = 24000) {
   const t = n.transcript.map((l, i) => `[${fmtTimer(lineTime(l, i))}] ${whoName(n, l[0])}: ${l[1]}`).join('\n');
   let body = t; let cut = false;
-  if (t.length > max) { body = t.slice(0, max / 2) + '\n[… lược bớt phần giữa vì quá dài …]\n' + t.slice(-max / 2); cut = true; }
-  const ctx = `Cuộc họp: ${n.title}\nNgày: ${fmtDate(n.date)}${n.start ? ' ' + n.start : ''}\nNgười dự: ${n.attendees.map(id => whoName(n, id)).join(', ')}\n\nGhi chú tay:\n${n.raw.trim() || '(trống)'}\n\nLời thoại:\n${body || '(chưa có)'}`;
+  const l = meetingLang(n);
+  if (t.length > max) { body = t.slice(0, max / 2) + `\n${p(l, 'prompts.cut')}\n` + t.slice(-max / 2); cut = true; }
+  const ctx = `${meetingHead(n, l)}\n\n${p(l, 'prompts.transcript', { body: body || p(l, 'prompts.none') })}`;
   return { ctx, cut };
 }
 export function parseJSONLoose(s) { if (!s) return null; try { return JSON.parse(s); } catch (e) { /* thử tìm khối JSON */ } const a = s.indexOf('{'); const b = s.lastIndexOf('}'); if (a >= 0 && b > a) { try { return JSON.parse(s.slice(a, b + 1)); } catch (e) { return null; } } return null; }
-export const SUM_SCHEMA = '{"tong_quan":"3 câu","diem_chinh":["..."],"quyet_dinh":["..."],"viec_can_lam":[{"viec":"...","nguoi":"tên hoặc rỗng","han":"hạn hoặc rỗng"}],"cau_hoi":["..."],"thu_muc":"tên thư mục hoặc rỗng"}';
+/** Phần đầu ngữ cảnh gửi model: tên cuộc họp, ngày, người dự, ghi chú tay; nhãn theo ngôn ngữ cuộc họp */
+export function meetingHead(n, l: Locale) {
+  return p(l, 'prompts.context', { title: n.title, date: fmtDate(n.date) + (n.start ? ' ' + n.start : ''), people: n.attendees.map(id => whoName(n, id)).join(', '), raw: n.raw.trim() || p(l, 'prompts.empty') });
+}
+/** Cấu trúc JSON model phải trả, mô tả trường theo ngôn ngữ cuộc họp (khoá giữ nguyên, toEnhanced đọc) */
+export const sumSchema = (l: Locale) => p(l, 'prompts.schema');
 export function toEnhanced(j, n) {
   const arr = v => Array.isArray(v) ? v.map(x => String(x || '').trim()).filter(Boolean) : [];
   const owner = name => { const nm = String(name || '').toLowerCase().trim(); if (!nm) return 'me'; return n.attendees.find(id => whoName(n, id).toLowerCase().includes(nm) || nm.includes(whoName(n, id).toLowerCase().split(' ').pop())) || 'me'; };
   const acts = Array.isArray(j.viec_can_lam) ? j.viec_can_lam : [];
   return attachTimes(n, { summary: parseTimePrefix(String(j.tong_quan || '').trim()).text, points: arr(j.diem_chinh), decisions: arr(j.quyet_dinh),
-    actions: acts.map(a => typeof a === 'string' ? { text: a, owner: 'me', done: false } : { text: `${String(a.viec || '').trim()}${a.han ? ` (hạn: ${String(a.han).trim()})` : ''}`, owner: owner(a.nguoi), done: false }).filter(a => a.text),
+    actions: acts.map(a => typeof a === 'string' ? { text: a, owner: 'me', done: false } : { text: a.han ? p(meetingLang(n), 'prompts.due', { task: String(a.viec || '').trim(), due: String(a.han).trim() }) : String(a.viec || '').trim(), owner: owner(a.nguoi), done: false }).filter(a => a.text),
     questions: arr(j.cau_hoi) });
 }
 export const CHUNK_CHARS = 6000;
@@ -63,8 +72,7 @@ export function transcriptChunks(n) {
   lines.forEach(l => { if (cur && cur.length + l.length + 1 > CHUNK_CHARS) { chunks.push(cur); cur = ''; } cur += (cur ? '\n' : '') + l; });
   if (cur) chunks.push(cur); return chunks;
 }
-const MERGE_GROUP_SYS = 'Gộp các bản tóm tắt phần lời thoại cuộc họp dưới đây thành một bản gạch đầu dòng bằng tiếng Việt: ý chính, quyết định, việc cần làm (ai làm, hạn nếu có), câu hỏi còn mở. Giữ mốc thời gian [mm:ss] của từng gạch đầu dòng. Không bịa thông tin.';
-const joinParts = (ps: string[]) => ps.map((p, i) => `--- Phần ${i + 1} ---\n${p}`).join('\n');
+const joinParts = (ps: string[], l: Locale = 'vi') => ps.map((x, i) => `${p(l, 'prompts.partHeader', { i: i + 1 })}\n${x}`).join('\n');
 /** Chia bản tóm tắt các phần thành nhóm liền nhau, mỗi nhóm ghép lại không quá max ký tự (một phần dài hơn max thì đứng riêng). */
 export function groupParts(ps: string[], max: number) {
   const groups: string[][] = []; let cur: string[] = [];
@@ -72,7 +80,6 @@ export function groupParts(ps: string[], max: number) {
   if (cur.length) groups.push(cur);
   return groups;
 }
-const TIME_RULE ='Mỗi mục trong diem_chinh, quyet_dinh, cau_hoi và trường viec bắt đầu bằng mốc thời gian [mm:ss] của dòng lời thoại tương ứng, ví dụ "[12:40] Chốt dùng phương án hai". Không rõ mốc thì bỏ phần [mm:ss].';
 export async function runSummary(n, use, { signal, onProgress = (_t: string) => {}, onChunk = (_i: number, _st: string) => {} }: { signal?: AbortSignal; onProgress?: (t: string) => void; onChunk?: (i: number, st: string) => void } = {}) {
   const t0 = Date.now();
   const chunks = transcriptChunks(n); const multi = chunks.join('\n').length > CHUNK_CHARS * 1.5 && chunks.length > 1;
@@ -80,23 +87,25 @@ export async function runSummary(n, use, { signal, onProgress = (_t: string) => 
   if (!n.chunkCache || typeof n.chunkCache.key === 'string') n.chunkCache = {};
   const parts = n.chunkCache[key] || (n.chunkCache[key] = []);
   if (multi) parts.forEach((p, i) => { if (p) onChunk(i, 'done'); });
-  const head = `Cuộc họp: ${n.title}\nNgày: ${fmtDate(n.date)}${n.start ? ' ' + n.start : ''}\nNgười dự: ${n.attendees.map(id => whoName(n, id)).join(', ')}\n\nGhi chú tay:\n${n.raw.trim() || '(trống)'}`;
-  const sys = `${use.prompt || aiCfg().llm.prompt}\n${TIME_RULE}\n${folderPromptRule(folders())}\nChỉ trả lời bằng một đối tượng JSON hợp lệ theo đúng cấu trúc sau, không thêm chữ nào khác:\n${SUM_SCHEMA}`;
+  // Prompt theo ngôn ngữ cuộc họp (ai/prompts.ts): prompt mặc định đã lưu ở ngôn ngữ nào cũng đổi theo cuộc họp, prompt tự viết giữ nguyên
+  const l = meetingLang(n);
+  const head = meetingHead(n, l);
+  const sys = `${effectivePrompt(use.prompt || aiCfg().llm.prompt, l)}\n${outputRule(l)}\n${p(l, 'prompts.timeRule')}\n${folderPromptRule(folders(), l)}\n${p(l, 'prompts.jsonOnly')}\n${sumSchema(l)}`;
   // Nhà cung cấp đám mây quá tải: tiến trình chính tự gọi lại, dòng trạng thái của hộp tiến trình báo đang thử lại
   const pname = (LLM_PROVIDERS.find(x => x.id === use.provider) || { name: use.provider }).name;
-  const onRetry = (attempt: number, max: number) => onProgress(`Máy chủ ${pname} đang bận. Đang thử lại (${attempt}/${max})…`);
+  const onRetry = (attempt: number, max: number) => onProgress(t('ai.sum.retrying', { provider: pname, attempt, max }));
   let text = '';
   try {
     let userMsg;
     if (multi) {
       for (let i = 0; i < chunks.length; i++) {
         if (parts[i]) continue;
-        onChunk(i, 'active'); onProgress(`Đang tóm tắt phần ${i + 1}/${chunks.length}…`);
-        const part = await llmChat({ use, signal, onRetry, messages: [{ role: 'system', content: 'Tóm tắt phần lời thoại cuộc họp dưới đây bằng tiếng Việt, dạng gạch đầu dòng: ý chính, quyết định, việc cần làm (ai làm, hạn nếu có), câu hỏi còn mở. Mỗi gạch đầu dòng giữ mốc thời gian [mm:ss] của dòng lời thoại tương ứng. Không bịa thông tin.' }, { role: 'user', content: `${head}\n\nLời thoại phần ${i + 1}/${chunks.length}:\n${chunks[i]}` }],
-          onToken: (_, all) => onProgress(`Phần ${i + 1}/${chunks.length}: đã nhận ${all.length} ký tự…`) });
+        onChunk(i, 'active'); onProgress(t('ai.sum.partProgress', { i: i + 1, total: chunks.length }));
+        const part = await llmChat({ use, signal, onRetry, messages: [{ role: 'system', content: p(l, 'prompts.chunkSystem') }, { role: 'user', content: `${head}\n\n${p(l, 'prompts.chunkUser', { i: i + 1, n: chunks.length, text: chunks[i] })}` }],
+          onToken: (_, all) => onProgress(t('ai.sum.partReceived', { i: i + 1, total: chunks.length, count: all.length })) });
         parts[i] = part.trim(); save(); onChunk(i, 'done');
       }
-      onChunk(chunks.length, 'active'); onProgress('Đang gộp các phần thành một bản tóm tắt…');
+      onChunk(chunks.length, 'active'); onProgress(t('ai.sum.merging'));
       // Lần gộp cuối phải vừa ngữ cảnh tối đa (llm.ts), chừa chỗ cho lần nhờ viết lại JSON.
       // Cuộc họp rất dài thì gộp từng nhóm phần liền nhau thành gạch đầu dòng trước, lặp tới khi vừa.
       const room = PROMPT_CHARS_MAX - REPLY_TOKENS * CHARS_PER_TOKEN - sys.length - head.length - 200;
@@ -107,17 +116,17 @@ export async function runSummary(n, use, { signal, onProgress = (_t: string) => 
         if (groups.length >= merged.length) break;
         const next: string[] = [];
         for (let g = 0; g < groups.length; g++) {
-          onProgress(`Lời thoại rất dài: đang gộp nhóm ${g + 1}/${groups.length}…`);
-          next.push((await llmChat({ use, signal, onRetry, messages: [{ role: 'system', content: MERGE_GROUP_SYS }, { role: 'user', content: `${head}\n\nTóm tắt từng phần của lời thoại:\n${joinParts(groups[g])}` }] })).trim());
+          onProgress(t('ai.sum.mergingGroup', { i: g + 1, total: groups.length }));
+          next.push((await llmChat({ use, signal, onRetry, messages: [{ role: 'system', content: p(l, 'prompts.mergeSystem') }, { role: 'user', content: `${head}\n\n${p(l, 'prompts.partSummaries', { parts: joinParts(groups[g], l) })}` }] })).trim());
         }
         merged = next;
       }
-      userMsg = `${head}\n\nTóm tắt từng phần của lời thoại:\n${joinParts(merged)}`;
+      userMsg = `${head}\n\n${p(l, 'prompts.partSummaries', { parts: joinParts(merged, l) })}`;
     } else userMsg = meetingContext(n).ctx;
     const messages = [{ role: 'system', content: sys }, { role: 'user', content: userMsg }];
-    text = await llmChat({ use, messages, json: true, signal, onRetry, onToken: (_, all) => onProgress(`${multi ? 'Đang gộp: ' : ''}đã nhận ${all.length} ký tự…`) });
+    text = await llmChat({ use, messages, json: true, signal, onRetry, onToken: (_, all) => onProgress(t(multi ? 'ai.sum.mergeReceived' : 'ai.sum.received', { count: all.length })) });
     let j = parseJSONLoose(text);
-    if (!j) { onProgress('Kết quả chưa đúng định dạng, đang nhờ model viết lại…'); text = await llmChat({ use, messages: [...messages, { role: 'assistant', content: text }, { role: 'user', content: `Viết lại CHỈ bằng JSON hợp lệ theo cấu trúc ${SUM_SCHEMA}` }], json: true, signal, onRetry }); j = parseJSONLoose(text); }
+    if (!j) { onProgress(t('ai.sum.rewrite')); text = await llmChat({ use, messages: [...messages, { role: 'assistant', content: text }, { role: 'user', content: p(l, 'prompts.rewriteJson', { schema: sumSchema(l) }) }], json: true, signal, onRetry }); j = parseJSONLoose(text); }
     if (!j) throw Object.assign(new Error('json'), { kind: 'json' });
     const e = toEnhanced(j, n);
     if (!e.summary && !e.points.length && !e.actions.length) throw Object.assign(new Error('json'), { kind: 'json' });
@@ -139,11 +148,11 @@ export async function enhanceReal(n, use, opts: Record<string, any> = {}) {
   use = use || aiCfg().llm; const pname = (LLM_PROVIDERS.find(x => x.id === use.provider) || {} as any).name; const label = `${pname} · ${use.model}`;
   const ctrl = new AbortController(); let done = false;
   const chunks = transcriptChunks(n); const multi = chunks.join('\n').length > CHUNK_CHARS * 1.5 && chunks.length > 1;
-  const steps = multi ? chunks.map((_, i) => `Phần ${i + 1}/${chunks.length}`).concat(['Gộp các phần']) : [];
-  const dest = isCloud('llm', use.provider) ? esc(pname) : isRemoteModel(aiCfg(), use.provider, use.model) ? REMOTE_HOST_LABEL : 'model trên máy';
-  if (opts.bg) procStart(n, 'Đang tóm tắt', multi ? `${steps[0]}…` : label, ctrl); else openModal({ title: 'Đang tóm tắt cuộc họp', body: `<div class="process-card">${mascot('processing')}<div class="od-stack" style="--od-gap:4px"><strong id="process-title">${esc(label)} đang viết…</strong><span class="small muted" id="llm-progress">${multi ? `Lời thoại dài nên mình chia thành ${chunks.length} phần, tóm tắt từng phần rồi gộp lại.` : `Đang gửi ghi chú và lời thoại tới ${dest}.`}</span></div>
-      ${multi ? `<ol class="chunk-steps" aria-label="Tiến độ">${steps.map((st, i) => `<li id="cs-${i}">${st}</li>`).join('')}</ol>` : ''}</div>`,
-    foot: `<button class="btn" data-action="close-modal">Huỷ</button>`, onClose() { if (!done) ctrl.abort(); } });
+  const steps = multi ? chunks.map((_, i) => t('ai.sum.step', { i: i + 1, total: chunks.length })).concat([t('ai.sum.stepMerge')]) : [];
+  const dest = isCloud('llm', use.provider) ? esc(pname) : isRemoteModel(aiCfg(), use.provider, use.model) ? REMOTE_HOST_LABEL : t('ai.sum.localModel');
+  if (opts.bg) procStart(n, t('ai.sum.stage'), multi ? `${steps[0]}…` : label, ctrl); else openModal({ title: t('ai.sum.title'), body: `<div class="process-card">${mascot('processing')}<div class="od-stack" style="--od-gap:4px"><strong id="process-title">${t('ai.sum.writing', { model: esc(label) })}</strong><span class="small muted" id="llm-progress">${multi ? t('ai.sum.splitIntro', { count: chunks.length }) : t('ai.sum.sending', { dest })}</span></div>
+      ${multi ? `<ol class="chunk-steps" aria-label="${t('ai.sum.progress')}">${steps.map((st, i) => `<li id="cs-${i}">${st}</li>`).join('')}</ol>` : ''}</div>`,
+    foot: `<button class="btn" data-action="close-modal">${t('common.cancel')}</button>`, onClose() { if (!done) ctrl.abort(); } });
   const setP = txt => { if (opts.bg) { procSet(txt); return; } const el = $('#llm-progress'); if (el) el.textContent = txt; };
   const setC = (i, st) => { if (opts.bg) { if (st === 'active') procSet(steps[i] + '…'); return; } const el = $('#cs-' + i); if (!el) return; el.classList.toggle('is-active', st === 'active'); if (st === 'done') { el.classList.remove('is-active'); el.classList.add('is-done'); } };
   try {
@@ -152,14 +161,14 @@ export async function enhanceReal(n, use, opts: Record<string, any> = {}) {
     ui.noteTab = 'enhanced'; if (opts.bg || (route().name === 'note' && route().arg.split('?')[0] === n.id)) render(); else go('note/' + n.id);
     // Dải gợi ý thư mục vừa hiện: đọc cùng câu tiến độ Bắt đầu (một lần announce, không đè nhau)
     announceFirstRun(r.suggestion ? folderSuggestAnnounce(n) : '');
-    toast(`${esc(label)} đã tóm tắt xong${r.multi ? ` (${r.chunks} phần)` : ''}, gom được ${r.e.actions.length} việc cần làm. Đã lưu thành phiên bản mới.${opts.bg && r.suggestion && !n.folder ? ' Có gợi ý thư mục.' : ''}`, 'success', 5000);
+    toast((r.multi ? t('ai.sum.doneParts', { model: esc(label), parts: r.chunks, count: r.e.actions.length }) : t('ai.sum.done', { model: esc(label), count: r.e.actions.length })) + (opts.bg && r.suggestion && !n.folder ? ' ' + t('ai.sum.folderSuggested') : ''), 'success', 5000);
   } catch (err) {
-    done = true; if (opts.bg) procEnd(); if (ctrl.signal.aborted) { toast(err.kept ? 'Đã huỷ. Các phần đã xong được giữ lại để chạy tiếp.' : 'Đã huỷ tóm tắt. Bản tóm tắt cũ vẫn giữ nguyên.', 'info', 3000); return; }
+    done = true; if (opts.bg) procEnd(); if (ctrl.signal.aborted) { toast(err.kept ? t('ai.sum.cancelledKept') : t('ai.sum.cancelled'), 'info', 3000); return; }
     const kept = err.kept || 0;
     // Lỗi ctx chưa gửi request nào: model vẫn kết nối được
-    if (err.kind !== 'json' && err.kind !== 'ctx' && err.kind !== 'local-only') { markLLM(use, { ok: false, error: err.cloud ? `Tóm tắt lỗi: ${esc(err.message)}` : streamErrorText(err, pname) ? `Tóm tắt lỗi: ${streamErrorText(err, pname)}` : err.kind === 'http' ? `Tóm tắt lỗi: server trả về lỗi ${err.status}.` : `Tóm tắt lỗi: không gọi được ${esc(useBase(use))}.` }); save(); }
-    openModal({ title: 'Chưa tóm tắt được', body: `${kept ? `<p class="small"><strong>Đã xong ${kept}/${err.chunks} phần.</strong> Bấm Chạy tiếp sẽ chạy từ phần còn thiếu.</p>` : ''}${err.kind === 'json' ? `<p>Model trả về nội dung không đúng định dạng nên mình chưa ghi đè bản tóm tắt cũ. Thử model lớn hơn, hoặc giảm Độ sáng tạo.</p>${err.text ? `<pre class="w-err">${esc(err.text.slice(0, 300))}</pre>` : ''}` : llmErrorHtml(err)}`,
-      foot: `<a class="btn" href="#/ai" data-action="close-modal">${icon('settings', 'icon icon-sm')}Mở Model AI</a><button class="btn btn-primary" data-action="ver-redo-run" data-note="${n.id}" data-provider="${use.provider}" data-model="${esc(use.model)}">${icon('refresh', 'icon icon-sm')}${kept ? 'Chạy tiếp' : 'Thử lại'}</button>` });
+    if (err.kind !== 'json' && err.kind !== 'ctx' && err.kind !== 'local-only') { markLLM(use, { ok: false, error: err.cloud ? t('ai.sum.fail', { reason: esc(err.message) }) : streamErrorText(err, pname) ? t('ai.sum.fail', { reason: streamErrorText(err, pname) }) : err.kind === 'http' ? t('ai.sum.failHttp', { status: err.status }) : t('ai.sum.failNet', { url: esc(useBase(use)) }) }); save(); }
+    openModal({ title: t('ai.sum.failTitle'), body: `${kept ? `<p class="small">${t('ai.sum.keptParts', { kept, total: err.chunks })}</p>` : ''}${err.kind === 'json' ? `<p>${t('ai.sum.badJson')}</p>${err.text ? `<pre class="w-err">${esc(err.text.slice(0, 300))}</pre>` : ''}` : llmErrorHtml(err)}`,
+      foot: `<a class="btn" href="#/ai" data-action="close-modal">${icon('settings', 'icon icon-sm')}${t('common.openAiModels')}</a><button class="btn btn-primary" data-action="ver-redo-run" data-note="${n.id}" data-provider="${use.provider}" data-model="${esc(use.model)}">${icon('refresh', 'icon icon-sm')}${kept ? t('ai.sum.continue') : t('common.retry')}</button>` });
   }
 }
 
@@ -168,15 +177,15 @@ export async function enhancePair(n, uses) {
   const ctrl = new AbortController(); let done = false;
   const labelOf = u => `${(LLM_PROVIDERS.find(x => x.id === u.provider) || {} as any).name} · ${u.model}`;
   const chunks = transcriptChunks(n); const multi = chunks.join('\n').length > CHUNK_CHARS * 1.5 && chunks.length > 1;
-  const steps = multi ? chunks.map((_, i) => `Phần ${i + 1}/${chunks.length}`).concat(['Gộp các phần']) : [];
-  const col = (u, k) => `<div class="pair-col" id="pair-${k}"><strong class="od-truncate">${esc(labelOf(u))}</strong><span class="small muted pair-status" id="pair-status-${k}">Đang gửi ghi chú và lời thoại…</span>${multi ? `<ol class="chunk-steps" aria-label="Tiến độ">${steps.map((st, i) => `<li id="cs-${k}-${i}">${st}</li>`).join('')}</ol>` : ''}</div>`;
-  openModal({ title: 'Đang chạy 2 model', body: `<div class="process-card">${mascot('processing')}<div class="od-stack" style="--od-gap:4px"><strong id="process-title">Hai model cùng tóm tắt một lúc</strong><span class="small muted">${multi ? `Lời thoại dài nên mỗi model chia thành ${chunks.length} phần rồi gộp lại.` : 'Xong là mình mở màn so sánh ngay.'}</span></div><div class="pair-grid">${col(uses[0], 0)}${col(uses[1], 1)}</div></div>`,
-    foot: `<button class="btn" data-action="close-modal">Huỷ</button>`, onClose() { if (!done) ctrl.abort(); } });
+  const steps = multi ? chunks.map((_, i) => t('ai.sum.step', { i: i + 1, total: chunks.length })).concat([t('ai.sum.stepMerge')]) : [];
+  const col = (u, k) => `<div class="pair-col" id="pair-${k}"><strong class="od-truncate">${esc(labelOf(u))}</strong><span class="small muted pair-status" id="pair-status-${k}">${t('ai.pair.sending')}</span>${multi ? `<ol class="chunk-steps" aria-label="${t('ai.sum.progress')}">${steps.map((st, i) => `<li id="cs-${k}-${i}">${st}</li>`).join('')}</ol>` : ''}</div>`;
+  openModal({ title: t('ai.pair.title'), body: `<div class="process-card">${mascot('processing')}<div class="od-stack" style="--od-gap:4px"><strong id="process-title">${t('ai.pair.heading')}</strong><span class="small muted">${multi ? t('ai.pair.splitIntro', { count: chunks.length }) : t('ai.pair.compareNext')}</span></div><div class="pair-grid">${col(uses[0], 0)}${col(uses[1], 1)}</div></div>`,
+    foot: `<button class="btn" data-action="close-modal">${t('common.cancel')}</button>`, onClose() { if (!done) ctrl.abort(); } });
   const setS = (k, txt) => { const el = $('#pair-status-' + k); if (el) el.textContent = txt; };
   const setC = (k, i, st) => { const el = $(`#cs-${k}-${i}`); if (!el) return; el.classList.toggle('is-active', st === 'active'); if (st === 'done') { el.classList.remove('is-active'); el.classList.add('is-done'); } };
-  const results = await Promise.allSettled(uses.map((u, k) => runSummary(n, u, { signal: ctrl.signal, onProgress: t => setS(k, t), onChunk: (i, st) => setC(k, i, st) })));
+  const results = await Promise.allSettled(uses.map((u, k) => runSummary(n, u, { signal: ctrl.signal, onProgress: txt => setS(k, txt), onChunk: (i, st) => setC(k, i, st) })));
   done = true;
-  if (ctrl.signal.aborted) { toast('Đã huỷ. Bản tóm tắt đang dùng vẫn giữ nguyên.', 'info', 3000); return; }
+  if (ctrl.signal.aborted) { toast(t('ai.pair.cancelled'), 'info', 3000); return; }
   const ok = results.map((r, k) => r.status === 'fulfilled' ? r.value : null);
   const ids = ok.map(r => r ? addVersion(n, r.e, r.meta) : null);
   // Gợi ý thư mục lấy theo bên xong đầu tiên có gợi ý (Bản 1 trước), không bên nào có thì giữ gợi ý cũ
@@ -188,18 +197,18 @@ export async function enhancePair(n, uses) {
     if (route().name !== 'note' || route().arg.split('?')[0] !== n.id) go('note/' + n.id); else render();
     openCompare(n, ids[0], ids[1]);
     if (sug) announcePairSuggest(n);
-    toast('Cả 2 model đã xong. Chọn bản bạn ưng rồi bấm Dùng bản này.', 'success', 4500);
+    toast(t('ai.pair.bothDone'), 'success', 4500);
     return;
   }
   uses.forEach((u, k) => {
     const el = $('#pair-' + k); if (!el) return;
     const r = results[k];
-    if (r.status === 'fulfilled') el.innerHTML = `<strong class="od-truncate">${esc(labelOf(u))}</strong><span class="small pair-ok">${icon('check', 'icon icon-sm')}Xong · ${r.value.e.actions.length} việc · đã lưu thành phiên bản</span>`;
-    else { const err = r.reason || {}; const why = err.kind === 'json' ? 'Model trả về sai định dạng.' : err.cloud ? esc(err.message) : err.kind === 'local-only' ? localOnlyText(err.model, err.provider) : err.kind === 'ctx' ? 'Nội dung quá dài so với ngữ cảnh của model.' : streamErrorText(err, labelOf(u)) ? streamErrorText(err, labelOf(u)) : err.kind === 'http' ? `Lỗi ${err.status} từ server.` : 'Không gọi được server.'; el.innerHTML = `<strong class="od-truncate">${esc(labelOf(u))}</strong><span class="small pair-err">${icon('alert', 'icon icon-sm')}${why}${err.kept ? ` Đã xong ${err.kept}/${err.chunks} phần.` : ''}</span><button class="btn btn-sm" data-action="ver-redo-run" data-note="${n.id}" data-provider="${u.provider}" data-model="${esc(u.model)}">${icon('refresh', 'icon icon-sm')}${err.kept ? 'Chạy tiếp' : 'Chạy lại'}</button>`; }
+    if (r.status === 'fulfilled') el.innerHTML = `<strong class="od-truncate">${esc(labelOf(u))}</strong><span class="small pair-ok">${icon('check', 'icon icon-sm')}${t('ai.pair.ok', { count: r.value.e.actions.length })}</span>`;
+    else { const err = r.reason || {}; const why = err.kind === 'json' ? t('ai.pair.badJson') : err.cloud ? esc(err.message) : err.kind === 'local-only' ? localOnlyText(err.model, err.provider) : err.kind === 'ctx' ? t('ai.pair.ctx') : streamErrorText(err, labelOf(u)) ? streamErrorText(err, labelOf(u)) : err.kind === 'http' ? t('ai.pair.http', { status: err.status }) : t('ai.pair.net'); el.innerHTML = `<strong class="od-truncate">${esc(labelOf(u))}</strong><span class="small pair-err">${icon('alert', 'icon icon-sm')}${why}${err.kept ? ' ' + t('ai.pair.kept', { kept: err.kept, total: err.chunks }) : ''}</span><button class="btn btn-sm" data-action="ver-redo-run" data-note="${n.id}" data-provider="${u.provider}" data-model="${esc(u.model)}">${icon('refresh', 'icon icon-sm')}${err.kept ? t('ai.sum.continue') : t('ai.sum.rerun')}</button>`; }
   });
-  const t = $('#process-title'); if (t) t.textContent = ok[0] || ok[1] ? 'Xong 1 trong 2 model' : 'Cả 2 model chưa chạy được';
+  const ttl = $('#process-title'); if (ttl) ttl.textContent = ok[0] || ok[1] ? t('ai.pair.oneDone') : t('ai.pair.noneDone');
   const mc = $('.modal .mascot'); if (mc) { mc.classList.remove('mascot--processing'); mc.classList.add(ok[0] || ok[1] ? 'mascot--done' : 'mascot--idle'); }
-  const foot = $('.modal-foot'); if (foot) foot.innerHTML = `<a class="btn" href="#/ai" data-action="close-modal">${icon('settings', 'icon icon-sm')}Mở Model AI</a><button class="btn btn-primary" data-action="close-modal">Đóng</button>`;
+  const foot = $('.modal-foot'); if (foot) foot.innerHTML = `<a class="btn" href="#/ai" data-action="close-modal">${icon('settings', 'icon icon-sm')}${t('common.openAiModels')}</a><button class="btn btn-primary" data-action="close-modal">${t('common.close')}</button>`;
   const okId = ids[0] || ids[1]; if (okId) { ui.noteTab = 'enhanced'; ui.viewVer = { ...(ui.viewVer || {}), [n.id]: okId }; if (route().name === 'note' && route().arg.split('?')[0] === n.id) render(); }
   if (sug) announcePairSuggest(n);
 }

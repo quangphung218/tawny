@@ -1,3 +1,26 @@
-/* English UI text, area "prompts". Add every new key to ../vi/prompts.ts too (TypeScript checks it). */
+/* Prompts sent to the AI model, area "prompts". Chosen by the meeting's language (src/ai/prompts.ts meetingLang),
+   not by the UI language. JSON keys (tong_quan, viec…) stay as they are: src/ai/summary.ts reads them.
+   Add every new key to ../vi/prompts.ts too (TypeScript checks it). */
 export default {
+  default: 'You are a meeting note assistant. From the handwritten notes and the transcript, write: a 3-sentence overview, key points, decisions, action items with due dates, and open questions. Be concise and do not make anything up.',
+  outputLang: 'Write everything in English.',
+  timeRule: 'Start every item in diem_chinh, quyet_dinh, cau_hoi and the viec field with the [mm:ss] timestamp of the matching transcript line, for example "[12:40] Go with option two". If the timestamp is unclear, leave out the [mm:ss] part.',
+  jsonOnly: 'Reply with a single valid JSON object in exactly this structure, with no other text:',
+  schema: '{"tong_quan":"3 sentences","diem_chinh":["..."],"quyet_dinh":["..."],"viec_can_lam":[{"viec":"...","nguoi":"name or empty","han":"due date or empty"}],"cau_hoi":["..."],"thu_muc":"folder name or empty"}',
+  rewriteJson: 'Rewrite using ONLY valid JSON in the structure {schema}',
+  context: 'Meeting: {title}\nDate: {date}\nAttendees: {people}\n\nHandwritten notes:\n{raw}',
+  transcript: 'Transcript:\n{body}',
+  empty: '(empty)',
+  none: '(none yet)',
+  cut: '[… middle part left out because it is too long …]',
+  chunkSystem: 'Summarise the meeting transcript part below as bullet points: key points, decisions, action items (who, and due date if any), open questions. Keep the [mm:ss] timestamp of the matching transcript line on every bullet. Do not make anything up.',
+  chunkUser: 'Transcript part {i}/{n}:\n{text}',
+  mergeSystem: 'Merge the summaries of the meeting transcript parts below into one bulleted summary: key points, decisions, action items (who, and due date if any), open questions. Keep the [mm:ss] timestamp of every bullet. Do not make anything up.',
+  partSummaries: 'Summary of each transcript part:\n{parts}',
+  partHeader: '--- Part {i} ---',
+  due: '{task} (due: {due})',
+  chatSystem: 'You answer questions about a meeting, in English, briefly. Use only the content below; if it is not there, say clearly that the meeting did not mention it.',
+  currentSummary: 'Current summary:\n{summary}',
+  folderRuleSome: 'Field thu_muc: the existing folders are {names}. Write the exact name of an existing folder if the meeting fits it; if none fits, write a short name for a new folder (at most {max} characters). If unsure, use an empty string.',
+  folderRuleNone: 'Field thu_muc: there are no folders yet. Write a short name for a new folder for the meeting (at most {max} characters). If unsure, use an empty string.',
 } satisfies Record<string, string>;
