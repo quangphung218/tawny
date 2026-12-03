@@ -1,6 +1,6 @@
-import { setLocale } from '../i18n';
+import { getLocale, setLocale } from '../i18n';
 import { migrate } from './migrate';
-import { makeNotes, SAMPLE_FOLDERS, TEMPLATES } from './sample';
+import { builtinTemplates, makeNotes, sampleSet, usePeople } from './sample';
 import type { AppState, Settings } from './types';
 
 export const DEFAULT_SETTINGS: Settings = {
@@ -29,6 +29,8 @@ export function load(): AppState {
   const s = loadState();
   // Ngôn ngữ giao diện theo dữ liệu đã lưu; dữ liệu cũ chưa có uiLang thì English (cài mới: dữ liệu mẫu đã dựng bằng English)
   setLocale(s.settings.uiLang);
+  // Tên người trong dữ liệu mẫu theo bộ đang nằm trong kho (dữ liệu cũ: bộ tiếng Việt)
+  usePeople(s.settings.sampleLang === 'en' ? 'en' : 'vi');
   return s;
 }
 function loadState(): AppState {
@@ -64,7 +66,16 @@ function applyDraft(s: AppState): AppState {
 }
 // Chưa dùng save() của data/save.ts: lúc này state chưa tạo xong. Ghi được khoá chính thì nháp đã nằm trong đó, bỏ nháp.
 function persist(s: AppState) { try { localStorage.setItem(STORE_KEY, JSON.stringify(s)); localStorage.removeItem(DRAFT_KEY); } catch (e) { /* bộ nhớ đầy: giữ nháp cho lần mở sau */ } return s; }
-/** Dữ liệu mẫu như prototype: ghi chú mẫu cùng bốn thư mục của chúng. */
-export function fresh(): AppState { return { ...blank(), notes: makeNotes(), folders: SAMPLE_FOLDERS.map(f => ({ ...f })) }; }
-/** Sau khi xoá toàn bộ dữ liệu: không ghi chú, không thư mục, mẫu có sẵn, cài đặt mặc định (onboarded false nên app hiện lại phần hướng dẫn người mới). */
-export function blank(): AppState { return { notes: [], folders: [], templates: TEMPLATES.map(t => ({ ...t, sections: [...t.sections] })), settings: { ...DEFAULT_SETTINGS, calendars: { ...DEFAULT_SETTINGS.calendars }, integrations: { ...DEFAULT_SETTINGS.integrations } } }; }
+/** Dữ liệu mẫu như prototype, theo ngôn ngữ giao diện lúc tạo: ghi chú mẫu cùng bốn thư mục của chúng.
+    settings.sampleLang ghi bộ dữ liệu mẫu đã dùng để tên người trong lời thoại mẫu khớp về sau (usePeople). */
+export function fresh(): AppState {
+  const b = blank(); const l = getLocale();
+  usePeople(l);
+  return { ...b, notes: makeNotes(l), folders: sampleSet(l).folders.map(f => ({ ...f })), settings: { ...b.settings, sampleLang: l } };
+}
+/** Sau khi xoá toàn bộ dữ liệu: không ghi chú, không thư mục, mẫu có sẵn, cài đặt mặc định (onboarded false nên app hiện lại phần hướng dẫn người mới).
+    Mẫu ghi chú, tên mặc định, ngôn ngữ giao diện và ngôn ngữ cuộc họp mặc định theo ngôn ngữ giao diện lúc tạo. */
+export function blank(): AppState {
+  const l = getLocale();
+  return { notes: [], folders: [], templates: builtinTemplates(l), settings: { ...DEFAULT_SETTINGS, name: sampleSet(l).people.me.name, language: l, uiLang: l, calendars: { ...DEFAULT_SETTINGS.calendars }, integrations: { ...DEFAULT_SETTINGS.integrations } } };
+}
