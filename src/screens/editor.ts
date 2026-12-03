@@ -3,6 +3,8 @@ import { llmLabel, sttLabel } from '../ai/providers';
 import { needLLMModel } from '../ai/summary';
 import { verMeta, versionData, versionsOf } from '../ai/versions';
 import { aiCfg, LLM_PROVIDERS } from '../config/ai';
+import { isRemoteModel, REMOTE_HOST_LABEL } from '../config/defaults';
+import { privCfg } from '../config/privacy';
 import { isDesktop } from '../config/platform';
 import { recCfg } from '../config/recording';
 import { announce } from '../core/announce';
@@ -259,7 +261,9 @@ function versionBarHtml(n, v, vi, total) {
 export function redoModal(n) {
   const c = aiCfg().llm; const local = ['ollama', 'oai-local'];
   const opts = [];
-  local.forEach(pid => { const st = aiCfg().pstatus[pid]; const p = LLM_PROVIDERS.find(x => x.id === pid); const list = st && st.ok && Array.isArray(st.models) ? st.models : (c.provider === pid && c.model ? [c.model] : []); list.forEach(m => opts.push({ pid, name: p.name, model: m })); });
+  // Model Ollama chạy ở ollama.com (#92): Chỉ trên máy đang bật thì không có trong danh sách, tắt thì ghi rõ gửi ra ngoài
+  const lo = privCfg().localOnly;
+  local.forEach(pid => { const st = aiCfg().pstatus[pid]; const p = LLM_PROVIDERS.find(x => x.id === pid); const list = st && st.ok && Array.isArray(st.models) ? st.models : (c.provider === pid && c.model ? [c.model] : []); list.forEach(m => { const out = isRemoteModel(aiCfg(), pid, m); if (!(lo && out)) opts.push({ pid, name: out ? `${p.name} · gửi ra ngoài (${REMOTE_HOST_LABEL})` : p.name, model: m }); }); });
   const used = new Set(versionsOf(n).map(v => v.provider + '|' + v.model));
   openModal({ title: 'Thử model khác', body: opts.length ? `<p class="small muted">Chọn 1 model để chạy, hoặc 2 model để chạy song song rồi so sánh. Bản mới được thêm vào lịch sử, bản đang dùng giữ nguyên.</p>
       <div class="redo-list" id="redo-list">${opts.map(o => `<button class="option-card redo-item" data-action="redo-pick" data-provider="${o.pid}" data-model="${esc(o.model)}" aria-pressed="false"><strong>${esc(o.model)}</strong><span>${esc(o.name)}${o.pid === c.provider && o.model === c.model ? ' · mặc định' : ''}${used.has(o.pid + '|' + o.model) ? ' · đã có bản' : ''}</span></button>`).join('')}</div>`

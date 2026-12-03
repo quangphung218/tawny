@@ -50,7 +50,8 @@ export interface RecordingSettings {
   diarizeLocal: boolean;
   [k: string]: any;
 }
-export interface PrivacySettings { localOnly: boolean; cloudSpeech: 'ask' | 'always' | 'never'; persistAsked: boolean }
+/** blockedModel: model Ollama remote bị bỏ chọn khi bật Chỉ trên máy (#92); còn thì báo người dùng chọn lại, xoá khi lưu model mới hay tắt Chỉ trên máy */
+export interface PrivacySettings { localOnly: boolean; cloudSpeech: 'ask' | 'always' | 'never'; persistAsked: boolean; blockedModel?: string }
 export interface AiSlot { provider: string; model: string; key: string; endpoint: string; [k: string]: any }
 export interface AiSettings {
   stt: AiSlot;

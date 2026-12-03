@@ -1,4 +1,4 @@
-import { completeAI, defaultDetect, defaultRecCfg, dropUntestedDefaultModel, ensurePrivacy, isCloud } from '../config/defaults';
+import { completeAI, defaultDetect, defaultRecCfg, dropRemoteModels, dropUntestedDefaultModel, ensurePrivacy, isCloud } from '../config/defaults';
 import { completeShortcut } from '../config/shortcut';
 import { todayISO } from '../core/clock';
 import { deleteKey, hasKey, keysInKeychain, setKey } from '../platform/secrets';
@@ -9,7 +9,7 @@ import type { AppState } from './types';
 /* ---------- Phiên bản dữ liệu lưu ở localStorage ----------
    Mỗi migration nâng từ phiên bản `to - 1` lên `to`, chạy tuần tự. Dữ liệu không có schemaVersion là v0
    (prototype). Thêm phiên bản mới: tăng DATA_VERSION và thêm một mục vào cuối MIGRATIONS. */
-export const DATA_VERSION = 7;
+export const DATA_VERSION = 8;
 
 interface Migration { to: number; up(s: any): void }
 
@@ -109,6 +109,17 @@ export const MIGRATIONS: Migration[] = [
     // v6 → v7: phím tắt toàn cục (settings.shortcut {enabled, accelerator}); dữ liệu cũ thiếu thì về mặc định, trường hỏng sửa từng trường
     to: 7,
     up(s) { if (s.settings) s.settings.shortcut = completeShortcut(s.settings.shortcut); },
+  },
+  {
+    // v7 → v8 (#92): Chỉ trên máy đang bật mà Tóm tắt, Hỏi đáp hay hồ sơ Ollama đang chọn model Ollama chạy ở ollama.com
+    // (tên -cloud/:cloud): bỏ chọn, ghi privacy.blockedModel để báo người dùng chọn lại. Chỉ trên máy tắt thì giữ nguyên.
+    to: 8,
+    up(s) {
+      const st = s.settings;
+      if (!st || !st.privacy || !st.privacy.localOnly || !st.ai) return;
+      completeAI(st.ai);
+      dropRemoteModels(st);
+    },
   },
 ];
 
