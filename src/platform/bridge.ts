@@ -97,6 +97,8 @@ export interface CuNotBridge {
     set(id: string, value: string): boolean;
     delete(id: string): void;
   };
+  /** Xoá toàn bộ dữ liệu (#93): tiến trình chính xoá localStorage, IndexedDB, bộ nhớ đệm khỏi đĩa (session.clearStorageData) và cắt log */
+  wipe?(): Promise<boolean>;
   sysAudio?: {
     /** Thử tạo tap rồi xoá ngay, kiểm quyền thu âm thanh hệ thống */
     probe(): Promise<{ ok: true } | { ok: false; kind: SysAudioKind }>;
