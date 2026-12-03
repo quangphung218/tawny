@@ -9,6 +9,11 @@ export const DEFAULT_SETTINGS: Settings = {
 
 /* ---------- STATE ---------- */
 export const STORE_KEY = 'hat-ghi-chu-proto-v1';
+/** Nháp của ô tiêu đề, ô ghi chú tay chưa vào lần lưu gộp (data/save.ts saveSoon): { edits: [{ id, field, value }] }.
+    Ghi mỗi phím, chỉ chứa ô đang sửa nên nhỏ. Renderer crash trước lần lưu gộp thì load() áp nháp vào ghi chú (#71).
+    Tên không bắt đầu bằng STORE_KEY để không lẫn với bản sao lưu `<STORE_KEY>-corrupt-*`. */
+export const DRAFT_KEY = 'hat-ghi-chu-draft-v1';
+const DRAFT_FIELDS = ['title', 'raw'] as const;
 /** Sự cố lúc đọc dữ liệu, để báo người dùng một lần lúc mở app (data/save.ts announceStoreIssue):
     backup: dữ liệu hỏng đã chép sang `key`; templates: đã thêm lại mẫu bị thiếu;
     blocked: dữ liệu hỏng mà không chép được (bộ nhớ đầy) nên khoá chính giữ nguyên, save() không ghi cho tới khi xử lý. */
@@ -30,7 +35,7 @@ export function load(): AppState {
     if (!p.settings || typeof p.settings !== 'object') p.settings = blank().settings;
     try { s = migrate(p); } catch (e) { s = null; fallback = blank; storeIssue.kind = ''; }
   }
-  if (s) return persist(s);
+  if (s) return persist(applyDraft(s));
   const key = `${STORE_KEY}-corrupt-${Date.now()}`;
   try { localStorage.setItem(key, raw); } catch (e) {
     // Bộ nhớ đầy: giữ nguyên khoá chính, chạy với dữ liệu tạm trong bộ nhớ
@@ -39,8 +44,19 @@ export function load(): AppState {
   storeIssue.kind = 'backup'; storeIssue.key = key;
   return persist(migrate(fallback()));
 }
-// Chưa dùng save() của data/save.ts: lúc này state chưa tạo xong.
-function persist(s: AppState) { try { localStorage.setItem(STORE_KEY, JSON.stringify(s)); } catch (e) { /* bộ nhớ đầy */ } return s; }
+/** Áp nháp còn lại từ lần chạy trước (renderer crash trước lần lưu gộp) rồi bỏ nháp. Nháp của ghi chú không còn
+    (đã xoá, dữ liệu đã đặt lại) hay sai dạng thì bỏ qua. Gọi trước persist() nên nháp vào khoá chính trước khi bị xoá. */
+function applyDraft(s: AppState): AppState {
+  let d: any = null;
+  try { const raw = localStorage.getItem(DRAFT_KEY); if (raw) d = JSON.parse(raw); } catch (e) { d = null; }
+  for (const e of (d && Array.isArray(d.edits) ? d.edits : [])) {
+    const n = e && s.notes.find(x => x.id === e.id);
+    if (n && DRAFT_FIELDS.includes(e.field) && typeof e.value === 'string') (n as any)[e.field] = e.value;
+  }
+  return s;
+}
+// Chưa dùng save() của data/save.ts: lúc này state chưa tạo xong. Ghi được khoá chính thì nháp đã nằm trong đó, bỏ nháp.
+function persist(s: AppState) { try { localStorage.setItem(STORE_KEY, JSON.stringify(s)); localStorage.removeItem(DRAFT_KEY); } catch (e) { /* bộ nhớ đầy: giữ nháp cho lần mở sau */ } return s; }
 /** Dữ liệu mẫu như prototype: ghi chú mẫu cùng bốn thư mục của chúng. */
 export function fresh(): AppState { return { ...blank(), notes: makeNotes(), folders: SAMPLE_FOLDERS.map(f => ({ ...f })) }; }
 /** Sau khi xoá toàn bộ dữ liệu: không ghi chú, không thư mục, mẫu có sẵn, cài đặt mặc định (onboarded false nên app hiện lại phần hướng dẫn người mới). */
