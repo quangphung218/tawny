@@ -1,0 +1,115 @@
+import { readFileSync } from 'node:fs';
+import path from 'node:path';
+import { describe, expect, it } from 'vitest';
+import { bundled, productionPackages, renderNotices } from '../../scripts/third-party-notices.mjs';
+
+/* Licence files for going public (#60, #94): the project's own LICENSE, and THIRD_PARTY_NOTICES.md kept in step with
+   package-lock.json and with what the fetch scripts download. */
+const ROOT = path.resolve(import.meta.dirname, '../..');
+const read = (f: string) => readFileSync(path.join(ROOT, f), 'utf8');
+const notices = read('THIRD_PARTY_NOTICES.md');
+
+/** Scripts that download something the packaged app ships. */
+const FETCH_SCRIPTS = ['scripts/fetch-whisper.sh', 'scripts/fetch-diarize.mjs', 'scripts/whisper-dev.mjs', 'scripts/whisper-dev-env.mjs'];
+
+/** Download URLs in a script, cut before the first shell or template variable (`${…}`, `$VAR`). */
+export function downloadUrls(src: string): string[] {
+  return [...src.matchAll(/https:\/\/(?:huggingface\.co|github\.com|modelscope\.cn)\/[^\s'"`)]+/g)]
+    .map(m => m[0].split('$')[0]);
+}
+/** A URL cut at a variable must still name the org and repo (https://host/org/repo/), or it matches every entry of that host. */
+export const tooShort = (u: string) => !/^https:\/\/[^/]+\/[^/]+\/[^/$]+/.test(u);
+/** File names of models and archives in a script: ggml-*.bin, *.onnx, *.tar.bz2. */
+function artefacts(src: string): string[] {
+  return [...new Set([...src.matchAll(/[\w.-]+\.(?:onnx|tar\.bz2)|ggml-[\w.-]+\.bin/g)].map(m => m[0]))];
+}
+
+describe('LICENSE', () => {
+  it('is the Apache License 2.0 with the project copyright', () => {
+    const t = read('LICENSE');
+    expect(t).toMatch(/^\s+Apache License\n\s+Version 2\.0, January 2004\n/);
+    expect(t).toContain('END OF TERMS AND CONDITIONS');
+    expect(t).toContain('Copyright 2026 Quang Phung');
+    expect(t).not.toContain('\r');
+  });
+
+  it('package.json says the same licence', () => {
+    expect(JSON.parse(read('package.json')).license).toBe('Apache-2.0');
+  });
+
+  it('NOTICE names the project and its copyright', () => {
+    const t = read('NOTICE');
+    expect(t).toMatch(/^Tawny\nCopyright 2026 Quang Phung\n/);
+    expect(t).toContain('THIRD_PARTY_NOTICES.md');
+  });
+});
+
+describe('THIRD_PARTY_NOTICES.md', () => {
+  it('is what npm run notices writes now (re-run it after changing dependencies or fetch scripts)', () => {
+    expect(notices).toBe(renderNotices());
+  });
+
+  it('lists every production package of package-lock.json with its version and licence', () => {
+    const lock = JSON.parse(read('package-lock.json'));
+    const pkgs = productionPackages(lock);
+    expect(pkgs.map(p => p.name)).toEqual(expect.arrayContaining(Object.keys(JSON.parse(read('package.json')).dependencies)));
+    for (const p of pkgs) {
+      expect(notices).toContain(`### ${p.name}@${p.version}`);
+      expect(notices).toContain(`| npm: \`${p.name}\` | ${p.version} | ${p.license} |`);
+    }
+  });
+
+  it('leaves dev packages out', () => {
+    const lock = JSON.parse(read('package-lock.json'));
+    const names = productionPackages(lock).map(p => p.name);
+    expect(names).not.toContain('electron');
+    expect(names).not.toContain('vitest');
+  });
+
+  for (const script of FETCH_SCRIPTS) {
+    it(`covers every model, archive and download URL in ${script}`, () => {
+      const src = read(script);
+      const urls = downloadUrls(src);
+      const files = artefacts(src);
+      expect(urls.length + files.length).toBeGreaterThan(0);
+      const covered = bundled().flatMap(c => [...c.urls, ...c.files, c.source]);
+      for (const u of urls) {
+        expect(tooShort(u), `${script}: ${u} is built from variables; add the full URL to BUNDLED.urls by hand`).toBe(false);
+        expect(covered.some(c => c.startsWith(u) || u.startsWith(c)), `${script}: ${u} is not in BUNDLED`).toBe(true);
+      }
+      // Every whisper model the scripts know is a ggml conversion from the same MIT repository: one entry covers them.
+      for (const f of files.filter(f => !/^ggml-(tiny|base|small|medium|large)/.test(f))) {
+        expect(notices, `${script}: ${f} is not in THIRD_PARTY_NOTICES.md`).toContain(f);
+      }
+    });
+  }
+
+  it('the URL scanner finds URLs, cuts at variables and flags host-only prefixes', () => {
+    expect(downloadUrls('curl -o x "https://huggingface.co/ggml-org/whisper-vad/resolve/main/$VAD_MODEL"')).toEqual(['https://huggingface.co/ggml-org/whisper-vad/resolve/main/']);
+    expect(downloadUrls('url: `https://github.com/k2-fsa/sherpa-onnx/releases/download/${v}/x.tar.bz2`')).toEqual(['https://github.com/k2-fsa/sherpa-onnx/releases/download/']);
+    expect(tooShort('https://huggingface.co/')).toBe(true);
+    expect(tooShort('https://huggingface.co/ggml-org/whisper-vad/')).toBe(false);
+    expect(tooShort('https://github.com/ggml-org/whisper.cpp.git')).toBe(false);
+    expect(tooShort('https://huggingface.co/ggml-org/')).toBe(true);
+    expect(artefacts("a ggml-small-q5_1.bin b model.onnx c sherpa.tar.bz2")).toEqual(['ggml-small-q5_1.bin', 'model.onnx', 'sherpa.tar.bz2']);
+  });
+
+  it('covers the whisper model release builds ship and the one the app prefers', () => {
+    expect(notices).toContain('`ggml-small-q5_1.bin`');
+    expect(notices).toContain('`ggml-large-v3-turbo-q5_0.bin`');
+  });
+
+  it('carries the licence texts the listed licences ask for', () => {
+    expect(notices).toContain('Permission is hereby granted, free of charge');
+    expect(notices).toContain('TERMS AND CONDITIONS FOR USE, REPRODUCTION, AND DISTRIBUTION');
+    expect(notices).toContain('SIL OPEN FONT LICENSE Version 1.1');
+    expect(notices).toContain('Zero-Clause BSD');
+    for (const c of bundled()) expect(c.copyright.length, c.name).toBeGreaterThan(0);
+  });
+
+  it('every bundled component uses a permissive licence', () => {
+    const PERMISSIVE = ['MIT', 'Apache-2.0', 'BSD-2-Clause', 'BSD-3-Clause', '0BSD', 'ISC', 'OFL-1.1'];
+    for (const c of bundled()) expect(PERMISSIVE, c.name).toContain(c.license);
+    for (const p of productionPackages(JSON.parse(read('package-lock.json')))) expect(PERMISSIVE, p.name).toContain(p.license);
+  });
+});

@@ -1,0 +1,41 @@
+# Changelog
+
+All notable changes to Tawny are recorded here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+
+## [Unreleased]
+
+### Added
+
+- Apache-2.0 `LICENSE`, `NOTICE` and `THIRD_PARTY_NOTICES.md` listing every bundled binary, model, font and npm package (`npm run notices` regenerates it).
+- Backup and restore of notes, folders, tags, templates and settings as one `.json` file (Settings › Data); subtitles (.srt) keep millisecond timing and the full Markdown export keeps owners, timestamps and tags.
+- English README, user guide, architecture overview, contributing guide, security policy, code of conduct, and GitHub issue and pull request templates.
+
+## [0.1.0]
+
+First version that records, transcribes and summarises real meetings end to end on a Mac. Packaged for Apple Silicon (`npm run dist:mac`), ad-hoc signed and not notarised. The interface is in Vietnamese and the app is named *Cú Nốt* in this version.
+
+### Added
+
+- **Recording:** microphone recording with a pre-recording check (level meter, source, consent notice), pause, bookmarks, a recording bar that follows you across screens, crash recovery of unsaved audio, and audio file import (mp3, m4a, wav, webm, ogg, aac up to 500 MB).
+- **System audio on macOS 14.2+:** the `cunot-helper` Swift helper captures system audio with a Core Audio tap, mixed with the microphone into two channels, so transcripts label "Me" and "Other side".
+- **Local transcription:** whisper.cpp `whisper-server` bundled and started by the app on `127.0.0.1` with a random request path, Silero VAD to skip silence, and filters for hallucinated or repeated segments.
+- **Speaker diarisation on device:** optional split of the other side into several speakers with sherpa-onnx (pyannote segmentation 3.0, 3D-Speaker CAM++), run as a separate process after transcription.
+- **Summaries and Q&A:** with Ollama, LM Studio or cloud providers (OpenAI, Anthropic, Google Gemini). Long transcripts are split, summarised by part and merged. Summary versions, comparison of two versions or two models, action items, open questions and an AI folder suggestion.
+- **Cloud provider keys** are encrypted with Electron `safeStorage` (macOS Keychain) and used only by the main process; a **Local only** switch, on by default, blocks cloud providers.
+- **Calendar:** meetings from the macOS Calendar app become notes, with a reminder before they start.
+- **Meeting detection:** a prompt when Zoom, Teams, Slack, Webex, FaceTime or a browser starts using the microphone, a floating popup when the main window is hidden, and auto-stop when the meeting app releases the microphone.
+- **Auto-stop** on long silence, after the calendar end time, at the maximum length, and when the Mac sleeps.
+- **Menu bar icon** with recording state and start/stop; the window hides on close so recording continues.
+- **Global shortcut** to start and stop recording, configurable in Settings.
+- **Notes:** folders, tags with suggestions, note templates, search and a ⌘K command palette, keyboard shortcuts, light and dark themes.
+- **Export:** copy for Slack, Markdown, full note, transcript (.txt), subtitles (.srt) and the audio file; export all notes as Markdown.
+- **Data control:** sample data that can be removed in one click, auto-delete of recordings after 7, 30 or 90 days, delete all data.
+
+### Security
+
+- Electron fuses disable `ELECTRON_RUN_AS_NODE`, `NODE_OPTIONS` and `--inspect`; the packaged app loads code only from a hash-checked `app.asar` and ignores development switches and environment variables.
+- Renderer messages are checked by sender; the renderer never receives API keys.
+- File and model names are escaped in notifications.
+
+[Unreleased]: https://github.com/quangphung218/hootnote/compare/v0.1.0...HEAD
+[0.1.0]: https://github.com/quangphung218/hootnote/releases/tag/v0.1.0

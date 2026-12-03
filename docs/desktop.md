@@ -1,6 +1,6 @@
 # Bản desktop: tham chiếu kỹ thuật
 
-Trang này mô tả chi tiết bản desktop (Electron) cho người phát triển: whisper.cpp đóng gói sẵn, cách đóng gói và kiểm bản `.app`, menubar và popup nổi, kết nối model AI trên mạng, `cunot-helper` (âm thanh của máy, lịch, phát hiện app họp), người nói trong lời thoại, cách kiểm thủ công. Cài đặt và các lệnh thường dùng nằm ở [README](../README.md); hướng dẫn cho người dùng ở [huong-dan-su-dung.md](huong-dan-su-dung.md).
+Trang này mô tả chi tiết bản desktop (Electron) cho người phát triển: whisper.cpp đóng gói sẵn, cách đóng gói và kiểm bản `.app`, menubar và popup nổi, kết nối model AI trên mạng, `cunot-helper` (âm thanh của máy, lịch, phát hiện app họp), người nói trong lời thoại, cách kiểm thủ công. Cài đặt và các lệnh thường dùng nằm ở [phat-trien.md](phat-trien.md); hướng dẫn cho người dùng ở [huong-dan-su-dung.md](huong-dan-su-dung.md).
 
 Bản desktop tự chạy `whisper-server` của whisper.cpp khi mở app và dùng nó làm cách tạo lời thoại mặc định, không cần cấu hình gì (docs/spec/ban-giao-dev.md mục 5, quyen-va-chinh-sach.md mục 3).
 
@@ -321,7 +321,7 @@ Helper giữ stdin mở và tự thoát khi tiến trình chính chết. Thoát 
 | Lịch | Lần đầu bật Cài đặt › Lịch › Lịch trên máy Mac | `NSCalendarsFullAccessUsageDescription` (macOS 13: `NSCalendarsUsageDescription`), `com.apple.security.personal-information.calendars` | `Calendar` |
 | Ghi màn hình | Chỉ khi rơi về đường getDisplayMedia (helper không thu được vì lý do khác thiếu quyền) | | `ScreenCapture` |
 
-Khoá `Info.plist` nằm trong `mac.extendInfo` của `electron-builder.yml`, entitlement trong `build/entitlements.mac.plist`. Chỉ bản đóng gói có các khoá này: kiểm quyền trên `CuNot.app`, không trên `npm run electron:dev`. Cách xoá quyền để macOS hỏi lại: [README](../README.md#lỗi-hay-gặp). Tên dịch vụ theo [Resetting access to protected resources in macOS](https://developer.apple.com/documentation/xcode/resetting-access-to-protected-resources-in-macos).
+Khoá `Info.plist` nằm trong `mac.extendInfo` của `electron-builder.yml`, entitlement trong `build/entitlements.mac.plist`. Chỉ bản đóng gói có các khoá này: kiểm quyền trên `CuNot.app`, không trên `npm run electron:dev`. Cách xoá quyền để macOS hỏi lại: [phat-trien.md](phat-trien.md#lỗi-hay-gặp). Tên dịch vụ theo [Resetting access to protected resources in macOS](https://developer.apple.com/documentation/xcode/resetting-access-to-protected-resources-in-macos).
 
 ### Âm thanh của máy
 
