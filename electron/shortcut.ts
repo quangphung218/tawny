@@ -2,13 +2,18 @@ import { app, globalShortcut, ipcMain } from 'electron';
 
 /* Phím tắt toàn cục bắt đầu/dừng ghi (chỉ desktop). Đăng ký bằng globalShortcut ở tiến trình chính; khi bấm thì onToggle
    gửi cu-not:shortcut-toggle cho cửa sổ chính, renderer tự quyết bắt đầu hay dừng (src/desktop/shortcut.ts).
-   IPC: cu-not:shortcut-get → ShortcutState; cu-not:shortcut-set (accelerator | null) → ShortcutResult. Khớp src/platform/bridge.ts. */
+   IPC: cu-not:shortcut-get → ShortcutState; cu-not:shortcut-set (accelerator | null) → ShortcutResult. Khớp src/platform/bridge.ts.
+   Lúc khởi động không đăng ký phím nào: renderer gửi phím đã lưu (applySavedShortcut), người đã tắt thì không lúc nào có phím (#83). */
 
-export const DEFAULT_ACCELERATOR = 'CommandOrControl+Shift+R';
+/** ⌘⌥⇧R / Ctrl+Alt+Shift+R. Không dùng ⌘⇧R: trình duyệt dùng để tải lại trang, VS Code dùng cho Refactor (#83).
+    Phải khớp DEFAULT_SHORTCUT của src/config/shortcut.ts */
+export const DEFAULT_ACCELERATOR = 'CommandOrControl+Alt+Shift+R';
+/** Mặc định trước #83; src/data/migrate.ts đổi sang mặc định mới */
+export const OLD_DEFAULT_ACCELERATOR = 'CommandOrControl+Shift+R';
 export interface ShortcutState { accelerator: string | null; registered: boolean }
 export type ShortcutResult = { ok: true; accelerator: string | null } | { ok: false; error: string; accelerator: string | null };
 
-const HINT = 'Hãy dùng ít nhất một phím Ctrl/Cmd/Alt/Shift cùng một phím chính, ví dụ Ctrl+Shift+R.';
+const HINT = 'Hãy dùng ít nhất một phím Ctrl/Cmd/Alt/Shift cùng một phím chính, ví dụ Ctrl+Alt+Shift+R.';
 const MODIFIERS: Record<string, string> = {
   command: 'Command', cmd: 'Command', control: 'Control', ctrl: 'Control', commandorcontrol: 'CommandOrControl', cmdorctrl: 'CommandOrControl',
   alt: 'Alt', option: 'Alt', altgr: 'AltGr', shift: 'Shift', super: 'Super', meta: 'Super',
@@ -103,9 +108,22 @@ export function createShortcutController(onToggle: () => void, initial: string |
   return ctl;
 }
 
-/** Đăng ký phím mặc định, mở IPC cho cửa sổ chính, gỡ phím khi app thoát */
+export interface ShortcutPressDeps {
+  /** Đang ghi theo trạng thái renderer gửi cho menubar (electron/tray.ts) */
+  recording(): boolean;
+  showWindow(): void;
+  send(): void;
+}
+/** Một lần bấm phím: sắp bắt đầu ghi thì hiện cửa sổ trước, để người dùng thấy đếm ngược, hộp xin quyền micro và lời nhắc báo
+    mọi người đang ghi; không ghi lặng lẽ trong cửa sổ ẩn (#83). Đang ghi thì dừng ngầm, không kéo cửa sổ lên. */
+export function onShortcutPress(d: ShortcutPressDeps) {
+  if (!d.recording()) d.showWindow();
+  d.send();
+}
+
+/** Mở IPC cho cửa sổ chính, gỡ phím khi app thoát. Chưa đăng ký phím nào cho tới khi renderer gửi phím đã lưu */
 export function setupShortcut(isAppUrl: (url: string) => boolean, onToggle: () => void): ShortcutController {
-  const ctl = createShortcutController(onToggle);
+  const ctl = createShortcutController(onToggle, null);
   ipcMain.handle('cu-not:shortcut-get', (e): ShortcutState => (isAppUrl(e.senderFrame?.url || '') ? ctl.state() : { accelerator: null, registered: false }));
   ipcMain.handle('cu-not:shortcut-set', (e, raw: unknown): ShortcutResult => {
     if (!isAppUrl(e.senderFrame?.url || '')) return { ok: false, error: 'Không đổi được phím tắt từ trang này.', accelerator: ctl.state().accelerator };

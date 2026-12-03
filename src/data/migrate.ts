@@ -1,5 +1,5 @@
 import { completeAI, defaultDetect, defaultRecCfg, dropRemoteModels, dropUntestedDefaultModel, ensurePrivacy, isCloud } from '../config/defaults';
-import { completeShortcut } from '../config/shortcut';
+import { completeShortcut, DEFAULT_SHORTCUT, OLD_DEFAULT_SHORTCUT } from '../config/shortcut';
 import { todayISO } from '../core/clock';
 import { deleteKey, hasKey, keysInKeychain, setKey } from '../platform/secrets';
 import { SAMPLE_FOLDERS } from './sample';
@@ -9,7 +9,7 @@ import type { AppState } from './types';
 /* ---------- Phiên bản dữ liệu lưu ở localStorage ----------
    Mỗi migration nâng từ phiên bản `to - 1` lên `to`, chạy tuần tự. Dữ liệu không có schemaVersion là v0
    (prototype). Thêm phiên bản mới: tăng DATA_VERSION và thêm một mục vào cuối MIGRATIONS. */
-export const DATA_VERSION = 8;
+export const DATA_VERSION = 9;
 
 interface Migration { to: number; up(s: any): void }
 
@@ -119,6 +119,15 @@ export const MIGRATIONS: Migration[] = [
       if (!st || !st.privacy || !st.privacy.localOnly || !st.ai) return;
       completeAI(st.ai);
       dropRemoteModels(st);
+    },
+  },
+  {
+    // v8 → v9 (#83): mặc định cũ ⌘⇧R trùng phím tải lại trang của trình duyệt. Máy còn mặc định cũ thì đổi sang ⌘⌥⇧R,
+    // giữ bật/tắt như cũ; phím người dùng tự đặt giữ nguyên.
+    to: 9,
+    up(s) {
+      const sc = s.settings && s.settings.shortcut;
+      if (sc && sc.accelerator === OLD_DEFAULT_SHORTCUT) sc.accelerator = DEFAULT_SHORTCUT;
     },
   },
 ];
