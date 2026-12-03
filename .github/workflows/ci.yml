@@ -16,6 +16,9 @@ permissions:
 
 env:
   NODE_VERSION: 22
+  # Fixed test clocks (new Date('2026-10-02T13:45:00') in tests/e2e) are written in the dev machine's local time;
+  # parity.spec.ts and first-run.spec.ts also pin the page to Asia/Ho_Chi_Minh. Keep Node and the browser on the same zone.
+  TZ: Asia/Ho_Chi_Minh
 
 jobs:
   # Docs-only PRs (docs/** except the prototype docs/spec/**, *.md) skip e2e. Pushes to main always run everything.
@@ -98,7 +101,8 @@ jobs:
   e2e-electron:
     needs: changes
     if: needs.changes.outputs.e2e == 'true'
-    runs-on: macos-14
+    # macos-14 is refused on this repo ("The configuration 'macos-14-arm64-us-xl' is not supported")
+    runs-on: macos-15
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
