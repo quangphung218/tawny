@@ -89,3 +89,37 @@ test('file WAV tạm của lần tách người nói bị buộc dừng được
     await a.app.close();
   } finally { rmSync(userData, { recursive: true, force: true }); rmSync(tmp, { recursive: true, force: true }); }
 });
+
+/** WAV 16 kHz mono, `ms` mili giây im lặng */
+function wav(ms = 1000) {
+  const n = 16 * ms; const b = Buffer.alloc(44 + n * 2);
+  b.write('RIFF', 0); b.writeUInt32LE(36 + n * 2, 4); b.write('WAVEfmt ', 8); b.writeUInt32LE(16, 16); b.writeUInt16LE(1, 20); b.writeUInt16LE(1, 22);
+  b.writeUInt32LE(16000, 24); b.writeUInt32LE(32000, 28); b.writeUInt16LE(2, 32); b.writeUInt16LE(16, 34); b.write('data', 36); b.writeUInt32LE(n * 2, 40);
+  return b;
+}
+
+test('sau Xoá toàn bộ, cùng phiên (không mở lại app): nhập file ghi âm vẫn lưu được vào IndexedDB', async () => {
+  test.setTimeout(120_000);
+  const run = await launchApp();
+  const { page } = run;
+  try {
+    // Dùng AudioDB trước khi xoá để app đang giữ sẵn một kết nối IndexedDB (như sau khi nghe lại hay ghi âm)
+    await page.evaluate(() => { location.hash = '#/settings'; });
+    await page.locator('#s-data [data-action="wipe-all"]').click();
+    await page.locator('#modal-root [data-action="confirm-ok"]').click();
+    await expect(page.locator('#toast-root')).toContainText('Đã xoá toàn bộ dữ liệu.');
+    // Nhập file như ô chọn file của app (pickAudioFile tạo input data-action="audio-import")
+    await page.evaluate(() => { const i = Object.assign(document.createElement('input'), { type: 'file', id: 'audio-import', hidden: true }); i.dataset.action = 'audio-import'; document.body.appendChild(i); });
+    await page.locator('#audio-import').setInputFiles({ name: 'hop-sau-khi-xoa.wav', mimeType: 'audio/wav', buffer: wav() });
+    await expect.poll(async () => (await page.evaluate(k => JSON.parse(localStorage.getItem(k) as string), STORE_KEY)).notes[0]?.audio?.id || '').not.toBe('');
+    await expect(page.locator('#toast-root')).not.toContainText('Không lưu được file');
+    const id = (await page.evaluate(k => JSON.parse(localStorage.getItem(k) as string), STORE_KEY)).notes[0].audio.id;
+    // Đọc lại thẳng từ IndexedDB bằng kết nối mới: file có trong kho
+    const size = await page.evaluate(key => new Promise<number>((res, rej) => {
+      const r = indexedDB.open('cu-not-audio', 1);
+      r.onsuccess = () => { const g = r.result.transaction('clips').objectStore('clips').get(key); g.onsuccess = () => { res(g.result ? (g.result as Blob).size : -1); r.result.close(); }; g.onerror = () => rej(g.error); };
+      r.onerror = () => rej(r.error);
+    }), id);
+    expect(size).toBe(wav().length);
+  } finally { await run.close(); }
+});
