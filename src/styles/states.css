@@ -110,3 +110,9 @@
 #transcript-list[data-win] > .t-line { animation: none; }
 /* Danh sách Ghi chú theo trang (#72): nút Xem thêm dưới nhóm cuối */
 .notes-more { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: var(--s3); margin-top: var(--s4); }
+/* i18n: nhãn tab của khung ghi chú bản English (My notes, Summary, Analysis) là từ đơn, không xuống dòng được như bản Việt,
+   nên ở 390px hàng tab rộng hơn khung và đẩy Bản tóm tắt tràn ngang. Hàng tab không được nới cột; dưới 480px bản English bớt
+   lề trong của tab cho vừa, còn thiếu chỗ thì hàng tự cuộn ngang. Bản Việt không đổi (vẫn khớp prototype). */
+.pane-head-tabs, .pane-head-tabs .tabs { min-width: 0; }
+.pane-head-tabs .tabs { overflow-x: auto; scrollbar-width: none; }
+@media (max-width: 480px) { :lang(en) .pane-head-tabs .tab { padding-inline: 8px; } }

@@ -265,7 +265,7 @@ describe('hỏi đáp qua đám mây', () => {
     // #84: máy chủ im lặng quá ngưỡng không phải lỗi mạng
     ['máy chủ im lặng', { ok: false, kind: 'timeout', status: 200, received: 42 } as AiChatResult, 'Anthropic stopped responding after sending 42 characters, so the incomplete answer wasn\'t saved. Try again, or pick another model in AI models.'],
     ['stream thiếu dấu kết thúc', { ok: false, kind: 'incomplete', status: 200, received: 9 } as AiChatResult, 'Anthropic stopped partway, so the incomplete answer wasn\'t saved. Try again.'],
-    ['chạm trần độ dài', { ok: false, kind: 'length', status: 200, received: 9 } as AiChatResult, 'The answer hit the model\'s length limit and was cut off, so it wasn\'t saved. Pick another model in AI models and try again.'],
+    ['chạm trần độ dài', { ok: false, kind: 'length', status: 200, received: 9 } as AiChatResult, 'The answer hit the model\'s length limit and was cut off, so it wasn\'t saved. Choose another model in AI models and try again.'],
   ])('lỗi %s: bong bóng "Chưa hỏi được model." kèm câu lỗi và link Kiểm tra Model AI, không lưu câu trả lời', async (_n, reply, msg) => {
     mockDesktop(reply);
     using('anthropic', 'claude-a');
