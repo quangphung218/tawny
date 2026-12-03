@@ -1,0 +1,77 @@
+name: Bug report
+description: Something in Tawny does not work as expected
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting. Security problems go through [SECURITY.md](https://github.com/quangphung218/hootnote/blob/main/SECURITY.md), not here.
+        Do not attach real meeting recordings, transcripts, calendar entries or API keys: use test data and blur names in screenshots.
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened
+      description: What you did, what you saw, and the exact error message if there was one.
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: What you expected
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. Open …
+        2. Click …
+        3. See …
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: App version or commit
+      placeholder: 0.1.0, or a commit SHA if built from source
+    validations:
+      required: true
+  - type: dropdown
+    id: os
+    attributes:
+      label: Operating system
+      options:
+        - macOS (Apple Silicon)
+        - Ubuntu / Linux
+        - Windows
+        - Web build in a browser
+    validations:
+      required: true
+  - type: input
+    id: os-version
+    attributes:
+      label: OS version
+      placeholder: macOS 15.2, Ubuntu 24.04, Windows 11 23H2…
+  - type: dropdown
+    id: area
+    attributes:
+      label: Area
+      options:
+        - Recording or system audio
+        - Transcript (whisper.cpp)
+        - Speaker separation
+        - Summary or Q&A (local model)
+        - Summary or Q&A (cloud provider)
+        - Calendar or meeting detection
+        - Notes, folders, tags, search
+        - Export or data
+        - Install or launch
+        - Other
+  - type: textarea
+    id: logs
+    attributes:
+      label: Logs
+      description: |
+        Optional. On macOS the app writes logs to `~/Library/Application Support/hootnote/logs/` (`whisper-server.log`, `diarize.log`). Remove anything private before pasting.
+      render: text

@@ -1,0 +1,96 @@
+# Architecture
+
+How Tawny is put together: which processes run, how they talk, where the audio goes from the microphone to a summary, and where data is stored. Written from the code at the time of the 0.1.0 release; file paths point to the source of truth. The Vietnamese [desktop reference](desktop.md) has more detail on each part.
+
+## Processes
+
+```mermaid
+flowchart LR
+  subgraph Electron app
+    R["Renderer<br/>index.html + src/<br/>(app://cu-not)"]
+    P["Preload<br/>electron/preload.ts<br/>window.cuNot"]
+    M["Main process<br/>electron/main.ts"]
+    PU["Meeting popup<br/>popup.html + src/popup/"]
+  end
+  W["whisper-server<br/>(whisper.cpp)<br/>127.0.0.1:port/&lt;secret&gt;"]
+  H["cunot-helper<br/>(Swift, macOS)"]
+  D["sherpa-onnx diarization<br/>(one process per job)"]
+  L["Ollama / LM Studio<br/>localhost"]
+  C["Cloud providers<br/>OpenAI, Anthropic, Google"]
+
+  R <-->|contextBridge| P
+  P <-->|IPC cu-not:*| M
+  PU <-->|IPC cu-not:popup-*| M
+  R -->|HTTP: transcribe WAV| W
+  M -->|spawn, restart, stop| W
+  M -->|spawn: audio-tap, events, mic-users| H
+  M -->|spawn per job| D
+  M -->|net.fetch, localhost only| L
+  M -->|net.fetch with stored key| C
+```
+
+| Process | Code | Role |
+| --- | --- | --- |
+| Renderer | `index.html`, `src/` (Vite + TypeScript, no framework; `idiomorph` morphs the DOM) | All screens and app state, recording (`MediaRecorder`, Web Audio), transcript assembly, summary prompts, storage. Loaded from the custom `app://cu-not` scheme so its storage origin is stable across builds. |
+| Preload | `electron/preload.ts` | Exposes a narrow `window.cuNot` API through `contextBridge`. The renderer has no Node.js access. |
+| Main | `electron/*.ts` | Window and menu, permissions, the custom protocol, whisper-server lifecycle, HTTP proxy to local AI servers, cloud provider calls, encrypted key storage, `cunot-helper` and diarisation child processes, menu bar tray, meeting popup, global shortcut, power events, launch guard. |
+| Meeting popup | `popup.html`, `src/popup/`, `electron/meeting-popup.ts`, `electron/popup-preload.ts` | Small always-on-top panel that offers to record when a meeting starts while the main window is hidden. |
+| whisper-server | built from whisper.cpp by `scripts/fetch-whisper.sh` or `npm run whisper:dev`; started by `electron/whisper.ts` | Speech to text on device (Metal GPU on macOS). |
+| cunot-helper | `native/cunot-helper/*.swift`; built by `scripts/build-native.mjs` | macOS APIs Electron lacks: system audio capture (Core Audio tap, macOS 14.2+), Calendar events (EventKit), which apps are using the microphone (macOS 14+). |
+| Diarisation | `sherpa-onnx-offline-speaker-diarization` from the sherpa-onnx release; `electron/diarize.ts`, `electron/diarize-worker.ts` | Splits the "other side" channel into several speakers (pyannote segmentation 3.0 + 3D-Speaker CAM++ embeddings). |
+
+## IPC
+
+All channels are named `cu-not:*`. The main process checks the sender of every message: app channels accept only frames loaded from `app://cu-not`, popup channels only the popup's own `webContents`. Payloads are type-checked and length-limited.
+
+| Area | Channels | Notes |
+| --- | --- | --- |
+| whisper | `cu-not:whisper` (sync) | Returns the endpoint with its secret path and the log file path. |
+| Local AI HTTP | `cu-not:http`, `cu-not:http-abort`, `cu-not:http-body` | `net.fetch` from main, `localhost`/`127.0.0.1` only, no redirects; the body streams back in pieces. Avoids CORS setup in Ollama and LM Studio. |
+| Cloud AI | `cu-not:ai-connect`, `cu-not:ai-chat`, `cu-not:ai-chat-abort` | Main lists models and streams chat with the stored key; the renderer gets text, error kinds and a `••••1234` hint, never the key. |
+| Keys | `cu-not:secret` (sync: `available`, `has`, `set`, `delete`) | No operation returns a key. |
+| Data | `cu-not:flush-storage`, `cu-not:wipe` | Flush localStorage to disk after a save; delete all app data. |
+| Microphone | `cu-not:ask-microphone` | macOS permission prompt. |
+| System audio | `cu-not:sysaudio-probe`, `-start`, `-stop` | PCM from `cunot-helper audio-tap` arrives over a `MessagePort` in ~100 ms chunks and is played into an `AudioWorkletNode`. |
+| Calendar | `cu-not:calendar` (`status`, `fetch`) | Runs `cunot-helper events`. |
+| Meeting detection | `cu-not:meeting-detect` | Runs `cunot-helper mic-users --watch`. |
+| Diarisation | `cu-not:diarize`, `cu-not:diarize-abort` | Renderer sends a 16 kHz mono WAV of the system channel. |
+| Menu bar, popup, shortcut, power | `cu-not:rec-state`, `cu-not:tray-action`, `cu-not:popup-*`, `cu-not:shortcut-get`, `-set`, `cu-not:power`, `cu-not:crash-notice` | Recording itself always stays in the main window's renderer; main only relays. |
+
+## From microphone to summary
+
+1. **Record** (`src/recording/`). The pre-recording check picks the microphone and the source. With *Microphone and system audio*, the renderer mixes the microphone and the helper's system audio into a two-channel recording (`capture.ts`, `sysaudio.ts`) and keeps a per-100 ms energy trace of each channel. Watchers stop the recording on long silence, after the calendar end time, at the maximum length, when the Mac sleeps, or when the meeting app releases the microphone (`src/detect/`).
+2. **Transcribe** (`src/transcript/whisper.ts`). The audio is converted to 16 kHz WAV and posted to `whisper-server` (`no_context`, `suppress_nst`; the server runs with Silero VAD). Segments with high no-speech probability and low log-probability, and segments repeating the previous one, are dropped.
+3. **Who spoke** (`src/transcript/channels.ts`). For two-channel recordings each segment goes to the channel with at least 1.5× the energy: microphone = the user, system = "Other side". Optional diarisation (`src/transcript/diarize.ts`) then splits the other side into "Other side 1, 2…".
+4. **Summarise** (`src/ai/`). `summary.ts` builds the prompt from notes and transcript, splitting long transcripts into chunks that are summarised and merged. `llm.ts` calls Ollama or an OpenAI-compatible local server through the main-process HTTP proxy, or a cloud provider through `cu-not:ai-chat`. The JSON reply becomes the overview, key points, decisions, action items, open questions and a folder suggestion. Each run is kept as a version (`versions.ts`).
+
+## Storage
+
+| Data | Where | Code |
+| --- | --- | --- |
+| Notes, transcripts, summaries, tasks, folders, settings | `localStorage` key `hat-ghi-chu-proto-v1`, versioned schema with migrations | `src/data/store.ts`, `src/data/migrate.ts` |
+| Unsaved typing (crash safety) | `localStorage` key `hat-ghi-chu-draft-v1` | `src/data/store.ts`, `src/data/save.ts` |
+| Audio recordings | IndexedDB database `cu-not-audio` | `src/data/audio-db.ts` |
+| Encrypted API keys | `<userData>/secrets.json`, encrypted with Electron `safeStorage` (Keychain on macOS) | `electron/main.ts` |
+| whisper port of the last run | `<userData>/whisper.json` | `electron/whisper-port.ts` |
+| Logs | `<userData>/logs/whisper-server.log`, `diarize.log` | `electron/whisper.ts`, `electron/diarize.ts` |
+
+`<userData>` is `~/Library/Application Support/hootnote/` on macOS (Electron names it after `name` in `package.json`). The browser storage lives inside it, under the `app://cu-not` origin for the packaged app and under the Vite address for `npm run electron:dev`, so the two do not share data. **Delete all data** in Settings asks main to clear storage, caches and logs (`electron/wipe.ts`).
+
+## Security boundaries
+
+- **Renderer isolation:** sandboxed renderers with context isolation, no Node.js integration and web security on, a narrow preload API, sender checks on every IPC channel.
+- **Keys:** sent from the renderer once when connecting, stored encrypted, used only in main; results and errors never echo the key or the raw provider reply.
+- **Local servers:** the main-process HTTP proxy only reaches `localhost`/`127.0.0.1` and refuses redirects. whisper-server listens on `127.0.0.1` behind a random request path per launch, because whisper.cpp answers any origin and has a `/load` endpoint.
+- **Packaged app hardening:** Electron fuses turn off `ELECTRON_RUN_AS_NODE`, `NODE_OPTIONS` and `--inspect` and enforce a hash-checked `app.asar`; `electron/launch-guard.ts` drops development switches and `CU_NOT_*` variables (`electron-builder.yml`, checked by `scripts/check-packaged-launch.mjs`).
+- **Child processes:** the helper and diarisation run with fixed arguments chosen by main; the helper exits when main's stdin closes.
+- **Cloud providers** are blocked while **Local only** is on (the default).
+
+## Build and packaging
+
+`npm run dist:mac` (see `package.json`) bundles whisper and its model (`scripts/whisper-bundle.mjs`), builds and signs `cunot-helper`, downloads and checks the diarisation models and sherpa-onnx by SHA-256 (`scripts/fetch-diarize.mjs`), builds the icons, the renderer and the main process, runs electron-builder (`electron-builder.yml`, ad-hoc signed, hardened runtime, not notarised), then checks the bundle and launches it once. Third-party components are listed in [THIRD_PARTY_NOTICES.md](../THIRD_PARTY_NOTICES.md).
+
+## Tests
+
+- `tests/unit/` (Vitest, jsdom): data, AI, recording, scripts, main-process modules with fakes.
+- `tests/e2e/` (Playwright): the web build against `vite preview`, parity screenshots against the prototype, an offline run, and Electron specs (`tests/e2e/electron/`) with a fake keychain, fake helper and fake whisper server.

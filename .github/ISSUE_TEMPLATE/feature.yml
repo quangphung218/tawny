@@ -1,0 +1,42 @@
+name: Feature request
+description: Suggest a new feature or a change to how Tawny works
+labels: [enhancement]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem
+      description: What are you trying to do, and what gets in the way today?
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposal
+      description: What should Tawny do? Screens, buttons, settings, behaviour.
+    validations:
+      required: true
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternatives you considered
+  - type: dropdown
+    id: privacy
+    attributes:
+      label: Does this send data off the computer?
+      description: Tawny keeps meeting data on the device by default; features that send data need an explicit opt-in.
+      options:
+        - "No"
+        - Yes, only when the user opts in
+        - Not sure
+    validations:
+      required: true
+  - type: dropdown
+    id: os
+    attributes:
+      label: Operating systems
+      multiple: true
+      options:
+        - macOS
+        - Ubuntu / Linux
+        - Windows
