@@ -6,6 +6,7 @@ import { noteForQuickRec } from '../detect';
 import { bridge, type TrayAction, type TrayRecState } from '../platform/bridge';
 import { recStop } from '../recording/capture';
 import { go } from '../router';
+import { t } from '../i18n';
 
 /* Icon menubar của bản desktop (electron/tray.ts): báo trạng thái ghi, nhận Bắt đầu/Dừng ghi.
    Đọc rec mỗi giây thay vì móc vào luồng ghi, nên bắt đầu/tạm dừng/dừng hiện trên menubar chậm nhất 1 giây. */
@@ -26,8 +27,8 @@ export function syncTray() {
 export function trayAction(a: TrayAction) {
   if (a === 'stop') { if (rec.active) recStop(); }
   else if (a === 'start' && !rec.active && !recOpening()) {
-    if (!state.settings.onboarded) toast('Hoàn tất phần làm quen trước khi ghi nhé.', 'info', 3500);
-    else go('note/' + noteForQuickRec(`Ghi nhanh ${nowHM()}`) + '?rec=1');
+    if (!state.settings.onboarded) toast(t('desktop.finishOnboarding'), 'info', 3500);
+    else go('note/' + noteForQuickRec(t('desktop.quickNote', { time: nowHM() })) + '?rec=1');
   }
   syncTray();
 }

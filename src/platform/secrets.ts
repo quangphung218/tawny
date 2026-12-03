@@ -1,3 +1,4 @@
+import { t } from '../i18n';
 import { bridge } from './bridge';
 
 /* =====================================================================
@@ -42,7 +43,7 @@ export function keyHint(profiles: Profiles, id: string): string {
   const mask = keyMask(profiles, id);
   if (!mask) return '';
   const tail = mask.replace(/^•+/, '');
-  return tail ? `Đã lưu key kết thúc bằng ${tail}` : 'Đã lưu key';
+  return tail ? t('platform.keySavedEnding', { tail }) : t('platform.keySaved');
 }
 
 export function setKey(profiles: Profiles, id: string, value: string) {

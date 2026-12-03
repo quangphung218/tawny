@@ -5,6 +5,7 @@ import { templateOf } from '../data/query';
 import { save } from '../data/save';
 import type { Note } from '../data/types';
 import { bridge, type CalendarEvent } from '../platform/bridge';
+import { t } from '../i18n';
 
 /* =====================================================================
    Lịch trên máy Mac (bản desktop, settings.calendars.macos): sự kiện hôm nay và ngày mai thành ghi chú calendar:true.
@@ -53,7 +54,7 @@ export function upsertEvents(notes: Note[], events: CalendarEvent[], days: strin
     if (Number.isNaN(start.getTime()) || Number.isNaN(end.getTime())) continue;
     const date = isoDay(start);
     if (!days.includes(date)) continue;
-    const fields = { title: ev.title.trim() || 'Cuộc họp không tên', start: hm(start), end: hm(end) };
+    const fields = { title: ev.title.trim() || t('calendar.untitledMeeting'), start: hm(start), end: hm(end) };
     items.push({ ev, id: calNoteId(ev.id, date, fields.start), date, fields });
   }
   const update = (n: Note, it: (typeof items)[number]) => {

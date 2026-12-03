@@ -1,4 +1,5 @@
 import type { ShortcutSettings } from '../data/types';
+import { t } from '../i18n';
 
 /* Phím tắt toàn cục bắt đầu/dừng ghi (bản desktop): cấu hình lưu, đổi tổ hợp phím sang accelerator của Electron, kiểm hợp lệ.
    Thuần, không đụng state: data/migrate.ts dùng lúc load(). */
@@ -21,15 +22,15 @@ const MAIN_MODS = new Set(['CommandOrControl', 'Control', 'Command', 'Super', 'A
 const NAMED_KEYS = new Set(['Space', 'Tab', 'Return', 'Backspace', 'Delete', 'Insert', 'Home', 'End', 'PageUp', 'PageDown', 'Up', 'Down', 'Left', 'Right']);
 const isKey = (k: string) => /^[A-Z0-9]$/.test(k) || /^F([1-9]|1\d|2[0-4])$/.test(k) || NAMED_KEYS.has(k);
 
-/** null nếu hợp lệ, không thì câu tiếng Việt báo lỗi. Cần ít nhất một phím bổ trợ (ngoài Shift) và đúng một phím chính. */
+/** null nếu hợp lệ, không thì câu báo lỗi (theo ngôn ngữ giao diện). Cần ít nhất một phím bổ trợ (ngoài Shift) và đúng một phím chính. */
 export function validateAccelerator(accel: string): string | null {
   const parts = (accel || '').split('+');
   const keys = parts.filter(p => !MODS.has(p));
-  if (keys.length === 0) return 'Cần thêm một phím chính (chữ, số hoặc F1–F24) ngoài các phím bổ trợ.';
-  if (keys.length > 1 || !isKey(keys[0])) return 'Tổ hợp này chưa dùng được. Hãy chọn một chữ, số hoặc phím F1–F24 kèm phím bổ trợ.';
+  if (keys.length === 0) return t('config.shortcut.noMainKey');
+  if (keys.length > 1 || !isKey(keys[0])) return t('config.shortcut.invalidCombo');
   const mods = parts.filter(p => MODS.has(p));
-  if (new Set(mods).size !== mods.length) return 'Tổ hợp phím bị lặp phím bổ trợ.';
-  if (!mods.some(m => MAIN_MODS.has(m))) return 'Cần giữ Ctrl, Alt hoặc ⌘ cùng với phím chính (chỉ Shift thì dễ trùng khi gõ chữ).';
+  if (new Set(mods).size !== mods.length) return t('config.shortcut.dupModifier');
+  if (!mods.some(m => MAIN_MODS.has(m))) return t('config.shortcut.needMainModifier');
   return null;
 }
 
@@ -57,7 +58,7 @@ export function captureAccelerator(e: KeyInfo, isMac: boolean): CaptureResult {
   if (e.shiftKey) mods.push('Shift');
   if (e.code === 'Escape' && !mods.length) return { kind: 'cancel' };
   const key = mainKeyOf(e.code);
-  if (!key) return { kind: 'invalid', error: 'Phím này chưa dùng được làm phím tắt. Hãy chọn chữ, số hoặc F1–F24.' };
+  if (!key) return { kind: 'invalid', error: t('config.shortcut.badKey') };
   const accelerator = [...mods, key].join('+');
   const error = validateAccelerator(accelerator);
   return error ? { kind: 'invalid', error } : { kind: 'ok', accelerator };

@@ -7,6 +7,7 @@ import type { ShortcutSettings } from '../data/types';
 import { bridge } from '../platform/bridge';
 import { render } from '../router';
 import { trayAction } from './menubar';
+import { t } from '../i18n';
 
 /* Phím tắt toàn cục (electron/shortcut.ts): mỗi lần bấm đảo trạng thái ghi qua đúng luồng của icon menubar (trayAction:
    recStop, hoặc ghi nhanh rồi recStart), nên kiểm tra chưa onboarding và đang ghi dùng chung với menubar. */
@@ -15,7 +16,7 @@ import { trayAction } from './menubar';
     Xét đang ghi trước: lúc đang ghi địa chỉ vẫn có thể còn ?rec=1 (router không xoá khi rec.active), recOpening() không được chặn nhánh dừng. */
 export function shortcutToggle() {
   if (rec.active) { trayAction('stop'); return; }
-  if (recOpening()) { toast('Đang chuẩn bị ghi. Chờ một chút nhé.', 'info', 2500); return; }
+  if (recOpening()) { toast(t('desktop.preparingRec'), 'info', 2500); return; }
   trayAction('start');
 }
 
@@ -36,7 +37,7 @@ export function shortcutCfg(): ShortcutSettings {
   return s.shortcut;
 }
 
-const FAIL_MSG = 'Chưa đổi được phím tắt. Phím cũ vẫn dùng được.';
+const failMsg = () => t('desktop.shortcutFailed');
 
 /** Áp `next` (bật thì accelerator, tắt thì null) lên tiến trình chính. Thành công thì lưu `next`. Thất bại thì toast và dòng lỗi
     tiếng Việt, còn cấu hình quay về phím vẫn đang hoạt động (phím cũ không mất). Trả true khi áp được. */
@@ -49,12 +50,12 @@ export async function applyShortcut(next: ShortcutSettings): Promise<boolean> {
     const r = await api.set(next.enabled ? next.accelerator : null);
     if (r.ok) { cfg.enabled = next.enabled; cfg.accelerator = next.accelerator; ok = true; }
     else {
-      error = (r as { error?: string }).error || FAIL_MSG;
+      error = (r as { error?: string }).error || failMsg();
       cfg.enabled = r.accelerator !== null;
       if (r.accelerator !== null) cfg.accelerator = r.accelerator;
     }
   } catch {
-    error = FAIL_MSG;
+    error = failMsg();
     try { const g = await api.get(); cfg.enabled = g.accelerator !== null; if (g.accelerator !== null) cfg.accelerator = g.accelerator; } catch { /* giữ cấu hình đang lưu */ }
   }
   shortcutUi.busy = false; shortcutUi.error = error;

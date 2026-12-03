@@ -1,4 +1,5 @@
 import type { AiSettings, DetectSettings, RecordingSettings, Settings } from '../data/types';
+import { t } from '../i18n';
 import { WEB_WHISPER_ENDPOINT } from './platform';
 
 /* Giá trị mặc định thuần, không đụng tới state: data/migrate.ts dùng lúc load() khi state chưa tạo xong. */
@@ -8,17 +9,18 @@ export const DEFAULT_CONSENT = 'Mình xin phép ghi âm cuộc họp này để 
 export function defaultRecCfg(): RecordingSettings { return { micId: 'default', source: 'mic', quality: 'standard', noise: true, echo: true, agc: true, precheck: true, countdown: true, silenceMin: 15, maxMin: 180, consentAsk: true, consentText: DEFAULT_CONSENT, keepDays: 0, diarize: true, diarizeLocal: false, vocab: '' }; }
 
 /* ---------- Model AI ----------
-   Không viết sẵn model nào: danh sách model chỉ có sau khi kết nối thật (pstatus[id].models, xem ai/providers.ts). */
+   Không viết sẵn model nào: danh sách model chỉ có sau khi kết nối thật (pstatus[id].models, xem ai/providers.ts).
+   name/desc có chữ giao diện là getter: tính theo ngôn ngữ lúc đọc, file khác vẫn đọc p.name, p.desc như cũ. */
 export const STT_PROVIDERS = [
-  { id: 'browser', name: 'Trình duyệt', desc: 'Chrome, Edge. Chạy thật, miễn phí', models: [], key: false, flow: 'mixed' },
-  { id: 'local-stt', name: 'whisper.cpp', desc: 'Chạy thật trên máy, offline', models: [], key: false, endpoint: WEB_WHISPER_ENDPOINT, flow: 'local' },
+  { id: 'browser', get name() { return t('config.stt.browserName'); }, get desc() { return t('config.stt.browserDesc'); }, models: [], key: false, flow: 'mixed' },
+  { id: 'local-stt', name: 'whisper.cpp', get desc() { return t('config.localDesc'); }, models: [], key: false, endpoint: WEB_WHISPER_ENDPOINT, flow: 'local' },
   // Ẩn: lời thoại qua OpenAI, Deepgram chưa nối. Giữ lại cho isCloud (migration key) và liệt kê model (electron/cloud-models.ts)
   { id: 'openai-stt', name: 'OpenAI', desc: 'Whisper', models: [], key: true, flow: 'cloud', hidden: true },
-  { id: 'deepgram', name: 'Deepgram', desc: 'Tách người nói', models: [], key: true, flow: 'cloud', hidden: true },
+  { id: 'deepgram', name: 'Deepgram', get desc() { return t('config.stt.deepgramDesc'); }, models: [], key: true, flow: 'cloud', hidden: true },
 ];
 export const LLM_PROVIDERS = [
-  { id: 'ollama', name: 'Ollama', desc: 'Chạy thật trên máy, offline', models: [], key: false, endpoint: 'http://localhost:11434', flow: 'local' },
-  { id: 'oai-local', name: 'LM Studio', desc: 'Hoặc llama.cpp, Jan. API tương thích OpenAI', models: [], key: false, endpoint: 'http://localhost:1234/v1', flow: 'local' },
+  { id: 'ollama', name: 'Ollama', get desc() { return t('config.localDesc'); }, models: [], key: false, endpoint: 'http://localhost:11434', flow: 'local' },
+  { id: 'oai-local', name: 'LM Studio', get desc() { return t('config.llm.oaiLocalDesc'); }, models: [], key: false, endpoint: 'http://localhost:1234/v1', flow: 'local' },
   { id: 'anthropic', name: 'Anthropic', desc: 'Claude', models: [], key: true, flow: 'cloud' },
   { id: 'openai', name: 'OpenAI', desc: 'GPT', models: [], key: true, flow: 'cloud' },
   { id: 'gemini', name: 'Google', desc: 'Gemini', models: [], key: true, flow: 'cloud' },
