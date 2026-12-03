@@ -2,7 +2,7 @@ import { chmodSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync 
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
-import { checkApp, checkLaunch, descendants, hasRenderer, LICENSE_FILES, licenseProblems, parsePs, summarizeIps } from '../../scripts/check-packaged-launch.mjs';
+import { checkApp, checkLaunch, descendants, hasRenderer, LICENSE_FILES, licenseProblems, parsePs, PS_WIN, psWinArgs, summarizeIps } from '../../scripts/check-packaged-launch.mjs';
 import { APP_PATH } from '../../scripts/whisper-bundle.mjs';
 
 /* npm run dist:mac: sau khi đóng gói, chạy thử .app; chết sớm hay không mở cửa sổ thì dừng (bản 09/10/2026 crash trace trap lúc khởi động). */
@@ -95,6 +95,12 @@ describe.runIf(process.platform === 'darwin')('check-packaged-launch: chạy th�
 });
 
 describe('check-packaged-launch: Linux, Windows', () => {
+  it('Windows: lệnh PowerShell gửi bằng -EncodedCommand (UTF-16LE base64), không qua -Command có dấu ngoặc kép', () => {
+    const a = psWinArgs();
+    expect(a).not.toContain('-Command');
+    expect(a[a.indexOf('-EncodedCommand') + 1]).toBe(Buffer.from(PS_WIN, 'utf16le').toString('base64'));
+    expect(Buffer.from(a[a.length - 1], 'base64').toString('utf16le')).toBe(PS_WIN);
+  });
   it('renderer nhận ra qua --type=renderer (Linux: tiến trình con của zygote; Windows: dòng lệnh từ Win32_Process)', () => {
     const lin = parsePs([
       '  10     1 /opt/Tawny/tawny',

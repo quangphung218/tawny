@@ -87,10 +87,12 @@ export async function checkFuses(app) {
 }
 
 const missingExe = app => (process.platform === 'darwin' ? `không đọc được CFBundleExecutable trong ${path.join(app, 'Contents', 'Info.plist')}` : `không có file chạy ${executableOf(app)}`);
-/* Windows không có ps: PowerShell in cùng định dạng "pid ppid dòng lệnh" để parsePs đọc chung */
-const PS_WIN = 'Get-CimInstance Win32_Process | ForEach-Object { "$($_.ProcessId) $($_.ParentProcessId) $($_.CommandLine)" }';
+/* Windows không có ps: PowerShell in cùng định dạng "pid ppid dòng lệnh" để parsePs đọc chung. Gửi lệnh bằng -EncodedCommand
+   (base64 UTF-16LE): dấu " trong -Command bị cách Windows tách tham số làm hỏng (package-smoke 03/12/2026 không thấy renderer). */
+export const PS_WIN = 'Get-CimInstance Win32_Process | ForEach-Object { "$($_.ProcessId) $($_.ParentProcessId) $($_.CommandLine)" }';
+export const psWinArgs = () => ['-NoProfile', '-NonInteractive', '-EncodedCommand', Buffer.from(PS_WIN, 'utf16le').toString('base64')];
 const listProcs = () => parsePs((process.platform === 'win32'
-  ? spawnSync('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', PS_WIN], { encoding: 'utf8', maxBuffer: 16 * 1024 * 1024 })
+  ? spawnSync('powershell.exe', psWinArgs(), { encoding: 'utf8', maxBuffer: 16 * 1024 * 1024, windowsHide: true })
   : spawnSync('ps', ['-A', '-o', 'pid=,ppid=,command='], { encoding: 'utf8', maxBuffer: 16 * 1024 * 1024 })).stdout || '');
 const alive = pid => { try { process.kill(pid, 0); return true; } catch { return false; } };
 
@@ -136,7 +138,9 @@ export async function checkLaunch(app, { seconds = DEFAULT_SECONDS, log = consol
       const [ips] = newCrashReports(path.basename(exe), started);
       if (ips) problems.push(`crash report ${ips}\n${summarizeIps(readFileSync(ips, 'utf8'))}`);
     } else if (!hasRenderer(listProcs(), proc.pid)) {
-      problems.push(`app còn chạy nhưng sau ${seconds} giây chưa có tiến trình renderer (${RENDERER}: chưa mở cửa sổ)`);
+      const procs = listProcs(); const kids = descendants(procs, proc.pid);
+      problems.push(`app còn chạy nhưng sau ${seconds} giây chưa có tiến trình renderer (${RENDERER}: chưa mở cửa sổ); đọc được ${procs.length} tiến trình, ${kids.length} tiến trình con của app`);
+      for (const k of kids.slice(0, 8)) problems.push(`tiến trình con: ${k.pid} ${k.command.slice(0, 160)}`);
       if (output.trim()) problems.push(`log:\n${output.trim()}`);
     }
   } finally {
