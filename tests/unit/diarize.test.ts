@@ -21,13 +21,13 @@ import { whisperTranscribe } from '../../src/transcript/whisper';
 /* Tách người nói trên máy: src/transcript/diarize.ts (gán spk, huỷ, lỗi) với bridge giả; electron/diarize.ts và
    electron/diarize-worker.ts với tiến trình con giả thay binary sherpa-onnx, không chạy model thật. */
 
-vi.mock('electron', () => ({ ipcMain: { handle: vi.fn(), on: vi.fn() }, app: { isPackaged: false, getAppPath: () => '/khong-co', getPath: () => tmpdir() } }));
+vi.mock('electron', () => ({ ipcMain: { handle: vi.fn(), on: vi.fn() }, app: { isPackaged: false, getAppPath: () => '/khong-co', getPath: () => tmpdir(), on: vi.fn() } }));
 // jsdom không có IndexedDB: kho file ghi âm trong bộ nhớ, cùng giao diện với AudioDB
 const db = vi.hoisted(() => new Map<string, Blob>());
 vi.mock('../../src/data/audio-db', () => ({
   AudioDB: { put: async (id: string, b: Blob) => { db.set(id, b); }, get: async (id: string) => db.get(id), del: async (id: string) => { db.delete(id); } },
 }));
-const { ipcMain } = await import('electron');
+const { app, ipcMain } = await import('electron');
 const { runDiarize, abortDiarize, setupDiarize, timeoutMs, findDiarizer, BINARY, DIARIZE_CONFIG, EMBEDDING_FILE, SEGMENTATION_FILE } = await import('../../electron/diarize');
 const { diarizeArgs, parseDuration, parseSegments, splitRusage, startJob } = await import('../../electron/diarize-worker');
 
@@ -291,6 +291,22 @@ describe('runDiarize (electron/diarize.ts)', () => {
     onAbort({ sender: { id: 7 }, senderFrame: { url: 'app://cu-not/index.html' } }, 9);
     expect(await p).toEqual({ ok: false, kind: 'cancel' });
     expect(w.killed).toBe(true);
+  });
+
+  // #87: renderer crash rồi nạp lại thì id việc đếm lại từ đầu; việc cũ còn chạy sẽ trùng khoá với việc mới
+  it('renderer của webContents 7 crash: huỷ việc 7:*, giữ việc của 17 và 70', async () => {
+    setupDiarize(url => url.startsWith('app://'));
+    const gone = (vi.mocked(app.on).mock.calls as unknown as [string, (e: any, wc: { id: number }) => void][]).find(c => c[0] === 'render-process-gone')![1];
+    const w7 = new FakeWorker(); const w17 = new FakeWorker(); const w70 = new FakeWorker();
+    const p7 = runDiarize('7:1', WAV.wav, 60, { diarizer: MODELS, start: w7.start, dir });
+    runDiarize('17:1', WAV.wav, 60, { diarizer: MODELS, start: w17.start, dir });
+    runDiarize('70:1', WAV.wav, 60, { diarizer: MODELS, start: w70.start, dir });
+    gone({}, { id: 7 });
+    expect(await p7).toEqual({ ok: false, kind: 'cancel' });
+    expect(w7.killed).toBe(true);
+    expect(w17.killed).toBe(false);
+    expect(w70.killed).toBe(false);
+    abortDiarize('17:1'); abortDiarize('70:1');
   });
 
   it('quá giờ theo độ dài audio', async () => {
