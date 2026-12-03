@@ -43,6 +43,35 @@ export function dropHiddenStt(ai: AiSettings) {
 }
 export function isCloud(slot: string, id: string) { const p = (slot === 'stt' ? STT_PROVIDERS : LLM_PROVIDERS).find(x => x.id === id); return !!(p && p.flow === 'cloud'); }
 
+/* ---------- Model Ollama chạy trên máy chủ khác (#92) ----------
+   Ollama liệt kê model cloud (ví dụ gpt-oss:120b-cloud) trong /api/tags cạnh model trên máy và chuyển mọi request
+   của chúng tới ollama.com. Nhận ra bằng tên (hậu tố -cloud, tag :cloud) hoặc trường remote_host/remote_model của /api/tags.
+   Danh sách remote lưu ở profiles.ollama.remote (chỉ Kết nối thành công mới ghi): pstatus bị ghi đè khi tóm tắt hay kết nối lỗi. */
+export const REMOTE_HOST_LABEL = 'ollama.com';
+const CLOUD_NAME = /[-:]cloud\b/i;
+/** Tên model Ollama báo là chạy ở máy khác trong một mục /api/tags */
+export function remoteTagNames(models: any[]): string[] { return (models || []).filter(m => m && m.name && (m.remote_host || m.remote_model || CLOUD_NAME.test(m.name))).map(m => m.name); }
+/** Model này có gửi dữ liệu ra khỏi máy dù nhà cung cấp chạy trên máy không */
+export function isRemoteModel(ai: AiSettings | undefined, provider: string, model: string): boolean {
+  if (provider !== 'ollama' || !model) return false;
+  if (CLOUD_NAME.test(model)) return true;
+  const pr = ai && ai.profiles && ai.profiles.ollama;
+  return !!(pr && Array.isArray(pr.remote) && pr.remote.includes(model));
+}
+/** Chỉ trên máy: bỏ chọn model Ollama remote ở Tóm tắt, Hỏi đáp và hồ sơ Ollama; ghi tên model vào privacy.blockedModel
+    để báo người dùng vì sao phải chọn lại. Trả tên model đã bỏ (rỗng nếu không có gì đổi). Người gọi tự save(). */
+export function dropRemoteModels(s: Settings): string {
+  const ai = s.ai; if (!ai || !ai.llm) return '';
+  let dropped = '';
+  if (isRemoteModel(ai, ai.llm.provider, ai.llm.model)) { dropped = ai.llm.model; ai.llm.model = ''; if (ai.status) ai.status.llm = null; }
+  const chat = ai.llm.chat;
+  if (chat && isRemoteModel(ai, ai.llm.provider, chat.model)) { dropped = dropped || chat.model; chat.model = ''; chat.on = false; }
+  const pr = ai.profiles && ai.profiles.ollama;
+  if (pr && isRemoteModel(ai, 'ollama', pr.model)) { dropped = dropped || pr.model; pr.model = ''; }
+  if (dropped && s.privacy) s.privacy.blockedModel = dropped;
+  return dropped;
+}
+
 const cloudId = (id: string) => isCloud('stt', id) || isCloud('llm', id);
 
 /** Dọn cấu hình AI của bản có kết nối mô phỏng. Bỏ mọi trạng thái có sim (không phải kết nối thật).

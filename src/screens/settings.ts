@@ -1,6 +1,7 @@
 import { llmLabel, sttLabel } from '../ai/providers';
 import { cal, type CalState } from '../calendar/sync';
 import { aiCfg } from '../config/ai';
+import { dropRemoteModels, REMOTE_HOST_LABEL } from '../config/defaults';
 import { detectCfg } from '../config/detect';
 import { acceleratorKeys, DEFAULT_SHORTCUT } from '../config/shortcut';
 import { shortcutCfg, shortcutUi } from '../desktop/shortcut';
@@ -224,7 +225,9 @@ export function enforceLocal() {
   const ai = aiCfg(); let moved = false;
   if (isCloud('stt', ai.stt.provider)) { ai.stt.provider = 'browser'; ai.stt.model = 'Mặc định'; ai.stt.endpoint = ''; moved = true; }
   if (isCloud('llm', ai.llm.provider)) { ai.llm.provider = 'ollama'; ai.llm.model = ''; ai.llm.endpoint = 'http://localhost:11434'; moved = true; }
-  if (moved) { save(); toast('Đã chuyển sang model chạy trên máy.', 'info', 3000); }
+  // Model Ollama chạy ở ollama.com (#92): bỏ chọn, ô model ở Model AI và hộp Tóm tắt nói lý do (privacy.blockedModel)
+  const dropped = dropRemoteModels(state.settings);
+  if (moved || dropped) { save(); toast(dropped ? `Đã bỏ chọn ${esc(dropped)} vì model này chạy trên ${REMOTE_HOST_LABEL}. Chọn model chạy trên máy trong Model AI.` : 'Đã chuyển sang model chạy trên máy.', 'info', dropped ? 5000 : 3000); }
 }
 export async function askPersist(silent) {
   if (!navigator.storage || !navigator.storage.persist) { if (!silent) toast('Trình duyệt này chưa hỗ trợ giữ dữ liệu lâu dài.', 'error', 3500); return false; }

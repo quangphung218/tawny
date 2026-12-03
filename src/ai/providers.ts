@@ -1,4 +1,5 @@
 import { aiCfg, LLM_PROVIDERS, STT_PROVIDERS } from '../config/ai';
+import { REMOTE_HOST_LABEL, remoteTagNames } from '../config/defaults';
 import { bundledWhisper, isDesktop } from '../config/platform';
 import { esc } from '../core/dom';
 import { SpeechRec } from '../transcript/speech';
@@ -51,7 +52,8 @@ export async function testProvider(slot, p, prof) {
   if (p.id === 'browser') return SpeechRec ? { ok: true, info: 'Trình duyệt có nhận dạng giọng nói.' } : { ok: false, error: 'Trình duyệt này chưa hỗ trợ nhận dạng giọng nói. Hãy dùng Chrome hoặc Edge.' };
   try {
     if (p.id === 'local-stt') { const ok = await whisperPing(base); return ok ? { ok: true, info: 'Server whisper.cpp đang chạy.' } : { ok: false, error: `Không gọi được ${esc(base)}. ` + corsHelp(p.id) }; }
-    if (p.id === 'ollama') { const d = await ollamaTags(base); const models = (d.models || []).map(m => m.name); return { ok: true, models }; }
+    // remote: model Ollama chạy ở ollama.com (#92), applyConnect cất vào profiles.ollama.remote
+    if (p.id === 'ollama') { const d = await ollamaTags(base); const models = (d.models || []).map(m => m.name); return { ok: true, models, remote: remoteTagNames(d.models) }; }
     if (p.id === 'oai-local') { const d = await openaiModels(base); const models = (d.data || []).map(m => m.id).filter(Boolean); return { ok: true, models }; }
   } catch (e) {
     if (e && e.status) return { ok: false, error: `Server trả về lỗi ${e.status}. Kiểm tra lại địa chỉ.` };
@@ -93,7 +95,7 @@ export function applyConnect(p, r, prevModel = ''): string {
   let model = prevModel;
   if (r.ok && Array.isArray(r.models)) {
     if (prevModel && !r.models.includes(prevModel)) { st.missing = prevModel; model = ''; }
-    a.profiles[p.id] = { ...(a.profiles[p.id] || {}), model };
+    a.profiles[p.id] = { ...(a.profiles[p.id] || {}), model, ...(Array.isArray(r.remote) ? { remote: r.remote } : {}) };
     if (c.provider === p.id && c.model && !r.models.includes(c.model)) c.model = '';
     if (c.provider === p.id && c.chat && c.chat.model && !r.models.includes(c.chat.model)) { st.chatMissing = c.chat.model; c.chat.model = ''; }
   }
@@ -113,10 +115,20 @@ export function removeKey(pid) {
   }
 }
 
+/** Câu báo khi Chỉ trên máy chặn model gửi dữ liệu ra ngoài (llmChat ném kind 'local-only'). HTML. */
+export function localOnlyText(model: string, provider = 'ollama') {
+  const to = provider === 'ollama' ? REMOTE_HOST_LABEL : (LLM_PROVIDERS.find(x => x.id === provider) || { name: provider }).name;
+  return `Model <code>${esc(model)}</code> gửi lời thoại tới ${esc(to)} nên bị khoá khi bật Chỉ trên máy. Chọn model chạy trên máy trong Model AI, hoặc tắt Chỉ trên máy.`;
+}
+/** Câu báo model Ollama remote đã bị bỏ chọn khi bật Chỉ trên máy (privacy.blockedModel). HTML. */
+export function blockedModelText(model: string) {
+  return `Model <code>${esc(model)}</code> chạy trên máy chủ ${REMOTE_HOST_LABEL} nên đã được bỏ chọn khi bật Chỉ trên máy. Chọn model chạy trên máy, hoặc tắt Chỉ trên máy để dùng lại.`;
+}
 export function llmErrorHtml(e) {
   const pid = aiCfg().llm.provider;
   // Nhà cung cấp đám mây: tiến trình chính đã phân loại lỗi, câu tiếng Việt đặt ở ai/cloud.ts
   if (e && e.cloud) return `<p>${esc(e.message)}</p>`;
+  if (e && e.kind === 'local-only') return `<p>${localOnlyText(e.model, e.provider)}</p>`;
   // llmChat chặn trước khi gửi để Ollama không âm thầm cắt phần đầu lời thoại
   if (e && e.kind === 'ctx') return `<p>Nội dung gửi model dài khoảng <strong>${e.tokens}</strong> token, vượt ngữ cảnh tối đa ${e.max} token, nên mình chưa gửi để model không bỏ sót phần đầu.</p><p class="small">Rút gọn Ghi chú tay của cuộc họp rồi thử lại.</p>`;
   if (e && e.kind === 'http') {
