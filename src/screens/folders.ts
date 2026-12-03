@@ -3,6 +3,7 @@ import { ui } from '../core/state';
 import { toast } from '../core/toast';
 import { createFolder, deleteFolder, folderCount, FOLDER_NAME_MAX, folderNameError, folders, moveNote, renameFolder, undeleteFolder } from '../data/folders';
 import { folderOf, noteById } from '../data/query';
+import { t } from '../i18n';
 import { save } from '../data/save';
 import type { Note } from '../data/types';
 import { closeMenu, type MenuItem, openMenu, relayoutMenu } from '../overlays/menu';
@@ -20,19 +21,19 @@ const editing = (): FolderEdit | null => ui.folderEdit || null;
 export function folderSectionHtml(onNotes: boolean) {
   const list = folders(); const edit = editing();
   const rows = list.map(f => edit && edit.id === f.id ? editRowHtml(f.id, f.name, f.color, edit.error) : `<div class="folder-row">
-      <button class="folder-item ${ui.notesFolder === f.id && onNotes ? 'is-active' : ''}" data-action="go-folder" data-folder="${f.id}" title="Nhấp đúp để đổi tên"><span class="dot" style="background:${f.color}"></span><span class="od-fill od-truncate">${esc(f.name)}</span><span class="small muted">${folderCount(f.id)}</span></button>
-      <button class="btn btn-icon btn-sm btn-ghost folder-more" data-action="folder-menu" data-folder="${f.id}" aria-label="Tuỳ chọn thư mục ${esc(f.name)}" aria-haspopup="menu">${icon('dots', 'icon icon-sm')}</button>
+      <button class="folder-item ${ui.notesFolder === f.id && onNotes ? 'is-active' : ''}" data-action="go-folder" data-folder="${f.id}" title="${t('folders.renameHint')}"><span class="dot" style="background:${f.color}"></span><span class="od-fill od-truncate">${esc(f.name)}</span><span class="small muted">${folderCount(f.id)}</span></button>
+      <button class="btn btn-icon btn-sm btn-ghost folder-more" data-action="folder-menu" data-folder="${f.id}" aria-label="${t('folders.moreLabel', { name: esc(f.name) })}" aria-haspopup="menu">${icon('dots', 'icon icon-sm')}</button>
     </div>`).join('');
   const adding = !!edit && edit.id === '';
   return `<div class="side-section">
-      <span class="side-label">Thư mục</span>
-      ${rows || (adding ? '' : '<p class="folder-hint">Gom ghi chú theo dự án, khách hàng hay chủ đề.</p>')}
-      ${adding ? editRowHtml('', '', '', edit!.error) : `<button class="folder-item folder-add" data-action="folder-new">${icon('plus', 'icon icon-sm')}<span class="od-fill">Thư mục mới</span></button>`}
+      <span class="side-label">${t('folders.section')}</span>
+      ${rows || (adding ? '' : `<p class="folder-hint">${t('folders.empty')}</p>`)}
+      ${adding ? editRowHtml('', '', '', edit!.error) : `<button class="folder-item folder-add" data-action="folder-new">${icon('plus', 'icon icon-sm')}<span class="od-fill">${t('folders.newFolder')}</span></button>`}
     </div>`;
 }
 /* Hàng đang sửa: ô nhập thế chỗ tên, lỗi ngay dưới ô (role=alert để trình đọc màn hình đọc khi lỗi hiện) */
 function editRowHtml(id: string, name: string, color: string, error = '') {
-  return `<div class="folder-row folder-row-edit"><div class="folder-edit-box">${color ? `<span class="dot" style="background:${color}"></span>` : icon('folder', 'icon icon-sm')}<input class="folder-inline-input" type="text" data-folder-edit="${id}" value="${esc(name)}" maxlength="${FOLDER_NAME_MAX}" placeholder="Tên thư mục" aria-label="${id ? 'Tên mới của thư mục' : 'Tên thư mục mới'}" autocomplete="off" spellcheck="false"${error ? ' aria-invalid="true"' : ''}></div><span class="folder-inline-error" role="alert" data-folder-error>${errorHtml(error)}</span></div>`;
+  return `<div class="folder-row folder-row-edit"><div class="folder-edit-box">${color ? `<span class="dot" style="background:${color}"></span>` : icon('folder', 'icon icon-sm')}<input class="folder-inline-input" type="text" data-folder-edit="${id}" value="${esc(name)}" maxlength="${FOLDER_NAME_MAX}" placeholder="${t('folders.placeholder')}" aria-label="${id ? t('folders.renameLabel') : t('folders.newLabel')}" autocomplete="off" spellcheck="false"${error ? ' aria-invalid="true"' : ''}></div><span class="folder-inline-error" role="alert" data-folder-error>${errorHtml(error)}</span></div>`;
 }
 const errorHtml = (err: string) => (err ? `${icon('alert', 'icon icon-sm')}<span>${esc(err)}</span>` : '');
 
@@ -55,7 +56,7 @@ export function commitFolderEdit(input: HTMLInputElement, viaBlur = false) {
   if (err) {
     if (!viaBlur) { showInlineError(input, err); return; }
     cancelFolderEdit(false);
-    if (name.trim()) toast(err, 'error', 3000);
+    if (name.trim()) toast(esc(err), 'error', 3000);
     return;
   }
   ui.folderEdit = null;
@@ -64,12 +65,12 @@ export function commitFolderEdit(input: HTMLInputElement, viaBlur = false) {
     const changed = f.name !== name.trim();
     if (changed) { renameFolder(f, name); save(); }
     render();
-    if (changed) toast(`Đã đổi tên thư mục thành “${esc(f.name)}”.`);
+    if (changed) toast(t('folders.renamed', { name: esc(f.name) }));
     if (!viaBlur) focusFolderMore(f.id);
     return;
   }
   const nf = createFolder(name); save(); render();
-  toast(`Đã tạo thư mục “${esc(nf.name)}”.`);
+  toast(t('folders.created', { name: esc(nf.name) }));
   if (!viaBlur) focusFolderMore(nf.id);
 }
 /** Esc hoặc rời ô khi tên lỗi: bỏ sửa, tên cũ giữ nguyên. focus: về nút … (đổi tên) hay nút Thư mục mới (tạo). */
@@ -99,9 +100,9 @@ export function clearInlineError(input: HTMLInputElement) {
 export function folderMenu(btn: HTMLElement) {
   const f = folderOf(btn.dataset.folder); if (!f) return;
   openMenu(btn, [
-    { label: 'Đổi tên', icon: 'edit', action: 'folder-rename', data: { folder: f.id } },
-    { label: 'Xoá thư mục', icon: 'trash', action: 'folder-delete', data: { folder: f.id }, danger: true },
-  ], { label: `Thư mục ${f.name}` });
+    { label: t('common.rename'), icon: 'edit', action: 'folder-rename', data: { folder: f.id } },
+    { label: t('folders.delete'), icon: 'trash', action: 'folder-delete', data: { folder: f.id }, danger: true },
+  ], { label: t('folders.menuLabel', { name: f.name }) });
 }
 /** Xoá thư mục ngay, không hỏi: ghi chú bên trong về không thư mục, Hoàn tác trên thông báo trả lại đúng chỗ và gán cũ. */
 export function removeFolder(id: string) {
@@ -112,7 +113,7 @@ export function removeFolder(id: string) {
   if (ui.notesFolder === f.id) ui.notesFolder = 'all';
   if (ui.folderEdit && ui.folderEdit.id === f.id) ui.folderEdit = null;
   save(); render(); focusVisible('[data-action="folder-new"]');
-  toast(`Đã xoá thư mục “${esc(f.name)}”.${count ? ` ${count} ghi chú về không thư mục.` : ''}`, 'info', 5000, () => { undeleteFolder(removed); save(); render(); focusFolderMore(f.id); });
+  toast(count ? t('folders.deletedMoved', { name: esc(f.name), count }) : t('folders.deleted', { name: esc(f.name) }), 'info', 5000, () => { undeleteFolder(removed); save(); render(); focusFolderMore(f.id); });
 }
 
 /* ---------- Menu con Chuyển vào thư mục (trong menu … của ghi chú) ---------- */
@@ -120,15 +121,15 @@ export function removeFolder(id: string) {
 export function noteFolderItems(n: Note): MenuItem[] {
   const cur = n.folder || '';
   return [
-    { label: 'Không thư mục', icon: 'notes', action: 'note-folder-pick', data: { note: n.id, folder: '' }, checked: cur === '' },
+    { label: t('folders.noFolder'), icon: 'notes', action: 'note-folder-pick', data: { note: n.id, folder: '' }, checked: cur === '' },
     ...folders().map(f => ({ label: f.name, dot: f.color, action: 'note-folder-pick', data: { note: n.id, folder: f.id }, checked: cur === f.id })),
-    { label: 'Thư mục mới', icon: 'plus', action: 'folder-new', data: { note: n.id }, keep: true, sepBefore: true },
+    { label: t('folders.newFolder'), icon: 'plus', action: 'folder-new', data: { note: n.id }, keep: true, sepBefore: true },
   ];
 }
 /** Mục Thư mục mới trong menu con đổi thành ô nhập tại chỗ; Enter tạo rồi chuyển ghi chú vào luôn, Esc trả lại mục. */
 export function menuNewFolder(btn: HTMLElement) {
   const box = document.createElement('div'); box.className = 'menu-inline';
-  box.innerHTML = `<input class="folder-inline-input" type="text" data-folder-menu-new="${esc(btn.dataset.note || '')}" maxlength="${FOLDER_NAME_MAX}" placeholder="Tên thư mục mới" aria-label="Tên thư mục mới" autocomplete="off" spellcheck="false"><span class="folder-inline-error" role="alert" data-folder-error></span>`;
+  box.innerHTML = `<input class="folder-inline-input" type="text" data-folder-menu-new="${esc(btn.dataset.note || '')}" maxlength="${FOLDER_NAME_MAX}" placeholder="${t('folders.newLabel')}" aria-label="${t('folders.newLabel')}" autocomplete="off" spellcheck="false"><span class="folder-inline-error" role="alert" data-folder-error></span>`;
   btn.replaceWith(box);
   (box as any)._item = btn;
   relayoutMenu();
@@ -140,7 +141,7 @@ export function menuNewFolderCommit(input: HTMLInputElement) {
   const nf = createFolder(name);
   const target = noteById(input.dataset.folderMenuNew || ''); if (target) { moveNote(target, nf.id); target.folderSuggest = null; }
   save(); closeMenu(true); render();
-  toast(target ? `Đã tạo thư mục “${esc(nf.name)}” và chuyển ghi chú vào.` : `Đã tạo thư mục “${esc(nf.name)}”.`);
+  toast(target ? t('folders.createdMoved', { name: esc(nf.name) }) : t('folders.created', { name: esc(nf.name) }));
 }
 export function menuNewFolderCancel(input: HTMLInputElement) {
   const box = input.closest('.menu-inline') as any; if (!box) return;

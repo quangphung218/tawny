@@ -3,6 +3,7 @@ import { announce } from '../core/announce';
 import { esc, icon } from '../core/dom';
 import { rec, state } from '../core/state';
 import { folders } from '../data/folders';
+import { t } from '../i18n';
 import { isSampleNote, makeNotes, SAMPLE_FOLDERS } from '../data/sample';
 import { save } from '../data/save';
 import type { Folder, Note } from '../data/types';
@@ -17,7 +18,7 @@ import { mascot } from '../shell/widgets';
    ===================================================================== */
 export type FirstRunStep = 'record' | 'summary' | 'tasks';
 const STEPS: FirstRunStep[] = ['record', 'summary', 'tasks'];
-const STEP_NAMES: Record<FirstRunStep, string> = { record: 'Ghi âm thử một cuộc họp', summary: 'Tóm tắt ghi chú vừa ghi', tasks: 'Xem việc cần làm' };
+const stepName = (s: FirstRunStep) => t(`firstRun.step.${s}` as const);
 
 export { isSampleNote };
 export function sampleNotes() { return state.notes.filter(n => isSampleNote(n.id)); }
@@ -78,8 +79,8 @@ export function markFirstRun(step: FirstRunStep) {
   if (!fr || fr.dismissed || fr.done[step]) return '';
   fr.done[step] = true;
   const d = firstRunDone();
-  if (STEPS.every(s => d[s])) return 'Xong cả 3 bước. Bạn đã sẵn sàng dùng Cú Nốt.';
-  return `Xong bước ${STEPS.indexOf(step) + 1} trên 3 của hướng dẫn Bắt đầu: ${STEP_NAMES[step]}.`;
+  if (STEPS.every(s => d[s])) return t('firstRun.allDone');
+  return t('firstRun.stepDone', { n: STEPS.indexOf(step) + 1, step: stepName(step) });
 }
 /* Câu tiến độ chờ ghép vào câu #sr-live kế tiếp của chính thao tác: announce() thay chữ cũ nên đọc riêng hai lần sẽ mất câu đầu. */
 let pendingStep = '';
@@ -104,34 +105,34 @@ export function markCelebrated() {
 
 export function sampleBanner() {
   const n = sampleNotes().length;
-  return `<div class="card card-soft card-sky sample-bar" role="region" aria-label="Dữ liệu mẫu">${icon('info')}<p class="od-field"><strong>Đang xem dữ liệu mẫu</strong><span>${n} ghi chú mẫu giúp bạn xem thử Cú Nốt. Ghi chú bạn tự tạo sẽ không bị xoá.</span></p><button type="button" class="btn btn-sm" data-action="sample-clear">${icon('trash', 'icon icon-sm')}Xoá dữ liệu mẫu</button></div>`;
+  return `<div class="card card-soft card-sky sample-bar" role="region" aria-label="${t('firstRun.sample.label')}">${icon('info')}<p class="od-field"><strong>${t('firstRun.sample.title')}</strong><span>${t('firstRun.sample.text', { count: n })}</span></p><button type="button" class="btn btn-sm" data-action="sample-clear">${icon('trash', 'icon icon-sm')}${t('firstRun.sample.clear')}</button></div>`;
 }
 
 export function firstRunCard() {
   const fr = state.settings.firstRun; if (!fr || fr.dismissed) return '';
   const d = firstRunDone(); const count = STEPS.filter(s => d[s]).length;
   if (count === 3 && fr.celebrated && !celebratedNow.has(fr)) return '';
-  if (count === 3) return `<section class="card card-mint start-card" aria-labelledby="start-title"><div class="start-done">${mascot('done')}<div class="od-stack" style="--od-gap:4px"><span class="eyebrow">Đã xong 3/3 bước</span><h2 id="start-title">Bạn đã sẵn sàng!</h2><p>Từ giờ, vào họp chỉ cần bấm Ghi âm ngay. Cú Nốt lo phần ghi chú và việc cần làm.</p></div><button type="button" class="btn" data-action="first-run-dismiss">${icon('check')}Đóng hướng dẫn</button></div></section>`;
+  if (count === 3) return `<section class="card card-mint start-card" aria-labelledby="start-title"><div class="start-done">${mascot('done')}<div class="od-stack" style="--od-gap:4px"><span class="eyebrow">${t('firstRun.progress', { count: 3 })}</span><h2 id="start-title">${t('firstRun.readyTitle')}</h2><p>${t('firstRun.readyText')}</p></div><button type="button" class="btn" data-action="first-run-dismiss">${icon('check')}${t('firstRun.closeGuide')}</button></div></section>`;
   // Bước tiếp theo: bước chưa xong có số nhỏ nhất mà làm được (bước 2 cần bước 1)
   const next = STEPS.find(s => !d[s] && (s !== 'summary' || d.record));
   const step = (s: FirstRunStep, n: number, desc: string, doneDesc: string, action: string, hint = '') => {
     const cls = d[s] ? 'is-done' : s === next ? 'is-next' : s === 'summary' && !d.record ? 'is-later' : '';
-    const badge = d[s] ? `<span class="badge badge-done">${icon('check', 'icon icon-sm')}Xong</span>` : s === next ? '<span class="badge badge-next">Tiếp theo</span>' : '';
-    return `<li class="start-step ${cls}"><div class="step-top"><span class="step-num" aria-hidden="true">${d[s] ? icon('check', 'icon icon-sm') : n}</span>${badge}</div><h3>${STEP_NAMES[s]}</h3><p>${d[s] ? doneDesc : desc}</p>${d[s] ? '' : hint + action}</li>`;
+    const badge = d[s] ? `<span class="badge badge-done">${icon('check', 'icon icon-sm')}${t('firstRun.badgeDone')}</span>` : s === next ? `<span class="badge badge-next">${t('firstRun.badgeNext')}</span>` : '';
+    return `<li class="start-step ${cls}"><div class="step-top"><span class="step-num" aria-hidden="true">${d[s] ? icon('check', 'icon icon-sm') : n}</span>${badge}</div><h3>${stepName(s)}</h3><p>${d[s] ? doneDesc : desc}</p>${d[s] ? '' : hint + action}</li>`;
   };
   const btn = (s: FirstRunStep) => `btn btn-sm${s === next ? ' btn-primary' : ''}`;
   // Ghi chú tự tạo mới nhất chưa tóm tắt
   const raw = state.notes.filter(n => !isSampleNote(n.id) && !n.enhanced && ((n.transcript && n.transcript.length) || n.audio || (n.raw && n.raw.trim())))
     .sort((a, b) => (b.date + b.start).localeCompare(a.date + a.start))[0];
-  const recBtn = `<button type="button" class="${btn('record')}" data-action="new-rec" ${rec.active ? 'aria-disabled="true" title="Đang ghi một cuộc họp khác"' : ''}>${icon('mic', 'icon icon-sm')}Ghi âm thử</button>`;
-  const sumAct = !d.record ? '<span class="step-hint">Cần xong bước 1 trước.</span>' : `<a class="${btn('summary')}" href="#/${raw ? 'note/' + esc(raw.id) + '?sum=1' : 'notes'}">${icon('sparkles', 'icon icon-sm')}Mở ghi chú để tóm tắt</a>`;
+  const recBtn = `<button type="button" class="${btn('record')}" data-action="new-rec" ${rec.active ? `aria-disabled="true" title="${t('firstRun.recBusy')}"` : ''}>${icon('mic', 'icon icon-sm')}${t('firstRun.tryRecord')}</button>`;
+  const sumAct = !d.record ? `<span class="step-hint">${t('firstRun.needStep1')}</span>` : `<a class="${btn('summary')}" href="#/${raw ? 'note/' + esc(raw.id) + '?sum=1' : 'notes'}">${icon('sparkles', 'icon icon-sm')}${t('firstRun.openToSummarize')}</a>`;
   // Chỉ đọc kết quả đã lưu (aiCfg().pstatus, ghi khi Kết nối hoặc khi tóm tắt), không gọi mạng lúc vẽ
   const llmDown = d.record && !d.summary && aiCfg().pstatus[aiCfg().llm.provider]?.ok === false;
-  const sumHint = llmDown ? '<p class="step-hint">Chưa kết nối được model tóm tắt. <a href="#/ai">Mở Model AI</a>, làm theo hướng dẫn cài Ollama rồi bấm Kết nối.</p>' : '';
-  const taskBtn =`<a class="${btn('tasks')}" href="#/tasks">${icon('tasks', 'icon icon-sm')}Mở Việc cần làm</a>`;
+  const sumHint = llmDown ? `<p class="step-hint">${t('firstRun.llmDown')}</p>` : '';
+  const taskBtn =`<a class="${btn('tasks')}" href="#/tasks">${icon('tasks', 'icon icon-sm')}${t('firstRun.openTasks')}</a>`;
   return `<section class="card start-card" aria-labelledby="start-title">
-    <div class="start-head"><div class="od-stack"><h2 id="start-title">Bắt đầu với Cú Nốt</h2><p>${count ? `Làm tốt lắm! Còn ${3 - count} bước nữa.` : 'Làm thử một lần để thấy Cú Nốt biến một cuộc họp thành ghi chú và việc cần làm.'}</p></div><button type="button" class="btn btn-sm btn-ghost" data-action="first-run-dismiss">${icon('x', 'icon icon-sm')}Ẩn hướng dẫn</button></div>
-    <div class="start-meter"><strong>Đã xong ${count}/3 bước</strong><span class="progress" aria-hidden="true"><span style="--p:${(count / 3).toFixed(4)}"></span></span></div>
-    <ol class="start-steps">${step('record', 1, 'Bấm ghi, nói vài câu rồi dừng. Không cần cuộc họp thật.', 'Đã lưu thành một ghi chú mới.', recBtn)}${step('summary', 2, 'Cú Nốt rút ra ý chính, quyết định và việc cần làm.', 'Đã có bản tóm tắt và việc cần làm.', sumAct, sumHint)}${step('tasks', 3, 'Việc từ mọi cuộc họp gom về một chỗ, tick khi xong.', 'Đã mở Việc cần làm.', taskBtn)}</ol>
+    <div class="start-head"><div class="od-stack"><h2 id="start-title">${t('firstRun.title')}</h2><p>${count ? t('firstRun.left', { count: 3 - count }) : t('firstRun.intro')}</p></div><button type="button" class="btn btn-sm btn-ghost" data-action="first-run-dismiss">${icon('x', 'icon icon-sm')}${t('firstRun.hide')}</button></div>
+    <div class="start-meter"><strong>${t('firstRun.progress', { count })}</strong><span class="progress" aria-hidden="true"><span style="--p:${(count / 3).toFixed(4)}"></span></span></div>
+    <ol class="start-steps">${step('record', 1, t('firstRun.record.desc'), t('firstRun.record.done'), recBtn)}${step('summary', 2, t('firstRun.summary.desc'), t('firstRun.summary.done'), sumAct, sumHint)}${step('tasks', 3, t('firstRun.tasks.desc'), t('firstRun.tasks.done'), taskBtn)}</ol>
   </section>`;
 }

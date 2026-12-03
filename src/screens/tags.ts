@@ -3,6 +3,7 @@ import { ui } from '../core/state';
 import { toast } from '../core/toast';
 import { addTag, matchTags, removeTag, restoreTag, TAG_MAX, tagError } from '../data/tags';
 import { noteById } from '../data/query';
+import { t } from '../i18n';
 import { save } from '../data/save';
 import type { Note } from '../data/types';
 import { closeMenu, inMenu, openMenu } from '../overlays/menu';
@@ -17,13 +18,13 @@ const SUGGEST_MAX = 6;
 
 /** Cụm nhãn ở .meta-row: từng nhãn kèm nút bỏ, cuối cùng là chip Thêm nhãn hoặc ô nhập đang mở. */
 export function tagClusterHtml(n: Note) {
-  const tags = (n.tags || []).map(t => `<span class="tag">${esc(t)}<button class="tag-remove" data-action="remove-tag" data-note="${n.id}" data-tag="${esc(t)}" aria-label="Bỏ nhãn ${esc(t)}">${icon('x', 'icon icon-sm')}</button></span>`).join('');
-  const tail = ui.tagEdit === n.id ? editHtml(n.id, ui.tagError || '') : `<button class="chip" data-action="add-tag" data-note="${n.id}">${icon('tag', 'icon icon-sm')}Thêm nhãn</button>`;
+  const tags = (n.tags || []).map(tg => `<span class="tag">${esc(tg)}<button class="tag-remove" data-action="remove-tag" data-note="${n.id}" data-tag="${esc(tg)}" aria-label="${t('tags.removeLabel', { name: esc(tg) })}">${icon('x', 'icon icon-sm')}</button></span>`).join('');
+  const tail = ui.tagEdit === n.id ? editHtml(n.id, ui.tagError || '') : `<button class="chip" data-action="add-tag" data-note="${n.id}">${icon('tag', 'icon icon-sm')}${t('tags.add')}</button>`;
   return `<span class="od-cluster" style="--od-gap:6px">${tags}${tail}</span>`;
 }
 /* id cố định để lần vẽ lại sau khi thêm nhãn (nhãn mới chen vào trước ô) vẫn giữ đúng node ô đang gõ */
 function editHtml(id: string, error: string) {
-  return `<span class="tag-edit" id="tag-edit"><input class="folder-inline-input" id="tag-edit-input" type="text" data-tag-edit="${id}" maxlength="${TAG_MAX}" placeholder="Tên nhãn" aria-label="Tên nhãn mới" aria-haspopup="menu" autocomplete="off" spellcheck="false"${error ? ' aria-invalid="true"' : ''}><span class="folder-inline-error" role="alert" data-tag-error>${errorHtml(error)}</span></span>`;
+  return `<span class="tag-edit" id="tag-edit"><input class="folder-inline-input" id="tag-edit-input" type="text" data-tag-edit="${id}" maxlength="${TAG_MAX}" placeholder="${t('tags.placeholder')}" aria-label="${t('tags.inputLabel')}" aria-haspopup="menu" autocomplete="off" spellcheck="false"${error ? ' aria-invalid="true"' : ''}><span class="folder-inline-error" role="alert" data-tag-error>${errorHtml(error)}</span></span>`;
 }
 const errorHtml = (err: string) => (err ? `${icon('alert', 'icon icon-sm')}<span>${esc(err)}</span>` : '');
 
@@ -54,12 +55,12 @@ function endTagEdit(focus: 'chip' | 'lost') {
 export const cancelTagEdit = () => endTagEdit('chip');
 
 /** Thêm nhãn t vào ghi chú, báo, ô vẫn mở và trống để thêm tiếp. */
-function added(n: Note, t: string) {
+function added(n: Note, tg: string) {
   save(); ui.tagError = ''; closeMenu(false);
   const i = tagInput(); if (i) { i.value = ''; i.removeAttribute('aria-invalid'); }
   render();
   const again = tagInput(); if (again) again.focus({ preventScroll: true });
-  toast(`Đã thêm nhãn “${esc(t)}”.`);
+  toast(t('tags.added', { name: esc(tg) }));
 }
 /** Enter trong ô (viaBlur = false) hoặc rời ô (true). Rời ô: chữ hợp lệ thì vẫn thêm rồi đóng; lỗi thì đóng, nhãn trùng có báo. */
 export function commitTagEdit(input: HTMLInputElement, viaBlur = false) {
@@ -72,16 +73,16 @@ export function commitTagEdit(input: HTMLInputElement, viaBlur = false) {
     if (v.trim()) toast(esc(err), 'error', 3000);
     return;
   }
-  const t = addTag(n, v);
-  if (!viaBlur) { added(n, t); return; }
+  const tg = addTag(n, v);
+  if (!viaBlur) { added(n, tg); return; }
   save(); endTagEdit('lost');
-  toast(`Đã thêm nhãn “${esc(t)}”.`);
+  toast(t('tags.added', { name: esc(tg) }));
 }
 /** Chọn một nhãn trong menu gợi ý (Enter hoặc bấm). Menu đã tự đóng và trả focus về ô. */
 export function pickTag(btn: HTMLElement) {
-  const n = noteById(btn.dataset.note); const t = btn.dataset.tag || ''; if (!n || ui.tagEdit !== n.id) return;
-  if (!addTag(n, t)) { const i = tagInput(); if (i) showTagError(i, tagError(n, t)); return; }
-  added(n, t);
+  const n = noteById(btn.dataset.note); const tg = btn.dataset.tag || ''; if (!n || ui.tagEdit !== n.id) return;
+  if (!addTag(n, tg)) { const i = tagInput(); if (i) showTagError(i, tagError(n, tg)); return; }
+  added(n, tg);
 }
 /** Focus rời ô: sang menu gợi ý (ArrowDown) thì ô vẫn mở, đi chỗ khác thì lưu như Enter nhưng không giữ ô lại. */
 export function tagEditFocusOut(input: HTMLInputElement, to: Element | null) {
@@ -125,7 +126,7 @@ function suggest(input: HTMLInputElement, all: boolean): HTMLElement | null {
   if (!hits.length) { if (open) closeMenu(false); return null; }
   const key = hits.join('\n');
   if (open && key === shownKey) return document.getElementById(input.getAttribute('aria-controls') || '');
-  openMenu(input, hits.map(t => ({ label: t, icon: 'tag', action: 'tag-pick', data: { note: n.id, tag: t } })), { label: 'Gợi ý nhãn', focus: false });
+  openMenu(input, hits.map(h => ({ label: h, icon: 'tag', action: 'tag-pick', data: { note: n.id, tag: h } })), { label: t('tags.suggestions'), focus: false });
   shownKey = key;
   const menu = document.getElementById(input.getAttribute('aria-controls') || '');
   if (open && menu) { menu.style.animation = 'none'; $$('.menu.is-leaving').forEach(el => el.remove()); }
@@ -133,8 +134,8 @@ function suggest(input: HTMLInputElement, all: boolean): HTMLElement | null {
 }
 
 /* Focus nút bỏ của nhãn t; không thấy (nhãn không hiện trên màn) thì về chip Thêm nhãn */
-function focusTag(noteId: string, t: string | undefined) {
-  const b = t !== undefined ? visible(`[data-action="remove-tag"][data-note="${CSS.escape(noteId)}"][data-tag="${CSS.escape(t)}"]`) : null;
+function focusTag(noteId: string, tg: string | undefined) {
+  const b = tg !== undefined ? visible(`[data-action="remove-tag"][data-note="${CSS.escape(noteId)}"][data-tag="${CSS.escape(tg)}"]`) : null;
   if (b) b.focus({ preventScroll: true }); else focusChip(noteId);
 }
 /** Bỏ nhãn, Hoàn tác trên thông báo trả lại đúng chỗ (đã thêm lại nhãn đó thì không thêm lần nữa) và focus nút bỏ của nhãn.
@@ -143,5 +144,5 @@ export function removeNoteTag(n: Note, tg: string) {
   const i = removeTag(n, tg); if (i < 0) return;
   save(); render();
   focusTag(n.id, n.tags[i]);
-  toast(`Đã bỏ nhãn “${esc(tg)}”.`, 'info', 5000, () => { if (restoreTag(n, tg, i)) save(); render(); focusTag(n.id, tg); });
+  toast(t('tags.removed', { name: esc(tg) }), 'info', 5000, () => { if (restoreTag(n, tg, i)) save(); render(); focusTag(n.id, tg); });
 }
