@@ -7,7 +7,7 @@ import { rec, replaceState, state } from '../../src/core/state';
 import { AudioDB } from '../../src/data/audio-db';
 import { blankNote } from '../../src/data/query';
 import { fresh } from '../../src/data/store';
-import { clearPending, media, PENDING_KEY, recStop, startCapture } from '../../src/recording/capture';
+import { clearPending, media, PENDING_KEY, recStart, recStop, startCapture } from '../../src/recording/capture';
 import { getMic, listMics } from '../../src/recording/devices';
 import { checkRecovery, recoverSave, recovery } from '../../src/recording/recovery';
 
@@ -151,3 +151,70 @@ describe('Bản ghi dở lưu từng mẩu', () => {
     expect(localStorage.getItem(PENDING_KEY)).toBeNull();
   });
 });
+
+/* #87: renderer crash (hết bộ nhớ) trong lúc Dừng ghi đang lưu file cuối (vài chục MB) thì pending-* là phần duy nhất còn lại.
+   Chỉ xoá chúng sau khi ghi chú đã trỏ tới file mới. */
+describe('Dừng ghi: giữ bản ghi dở tới khi file cuối đã lưu', () => {
+  const pendingKeys = () => [...db.keys()].filter(k => k.startsWith('pending')).sort();
+  /** Lần lưu file cuối (khoá không phải pending-*) treo tới khi gọi release() */
+  function holdFinalPut() {
+    const real = AudioDB.put; let release!: () => void;
+    const held = new Promise<void>(r => { release = r; });
+    vi.spyOn(AudioDB, 'put').mockImplementation(async (id, b) => { if (!String(id).startsWith('pending')) await held; return real(id, b); });
+    return () => release();
+  }
+
+  it('lưu file cuối còn dở: meta và pending-* vẫn còn; lưu xong mới xoá', async () => {
+    const n = newNote(); await startReal(n);
+    await vi.advanceTimersByTimeAsync(10_000);
+    expect(pendingKeys()).toEqual(['pending-0', 'pending-1']);
+    const release = holdFinalPut();
+    recStop({ silentReview: true }); await vi.advanceTimersByTimeAsync(10);
+    // Đã ngừng lưu mẩu mới; renderer crash lúc này thì lần mở sau vẫn hỏi khôi phục được 10 giây đã ghi
+    expect(media.persist).toBeNull();
+    expect(meta()).toMatchObject({ noteId: n.id, parts: 2 });
+    expect(pendingKeys()).toEqual(['pending-0', 'pending-1']);
+    expect(n.audio).toBeFalsy();
+    release(); await vi.advanceTimersByTimeAsync(10);
+    expect(n.audio).toMatchObject({ duration: 10 });
+    expect(db.get(n.audio.id)!.size).toBe(11 * 1024);
+    expect(localStorage.getItem(PENDING_KEY)).toBeNull();
+    expect(pendingKeys()).toEqual([]);
+    expect(JSON.parse(localStorage.getItem('hat-ghi-chu-proto-v1')!).notes.find((x: any) => x.id === n.id).audio.id).toBe(n.audio.id);
+  });
+
+  it('bắt đầu ghi mới ngay khi lần dừng trước còn đang lưu: không hỏi khôi phục nhầm, file cũ đầy đủ', async () => {
+    recCfg().precheck = false; recCfg().source = 'mic';
+    const a = newNote(); await startReal(a);
+    await vi.advanceTimersByTimeAsync(10_000);
+    const release = holdFinalPut();
+    recStop({ silentReview: true }); await vi.advanceTimersByTimeAsync(10);
+    const b = newNote();
+    const next = recStart(b.id, { confirmed: true });
+    await vi.advanceTimersByTimeAsync(100);
+    expect(modalTitle()).toBeNull();
+    expect(rec.active).toBe(false);
+    release(); await vi.advanceTimersByTimeAsync(3000); await next;
+    expect(modalTitle()).toBeNull();
+    expect(a.audio).toMatchObject({ duration: 10 });
+    expect(a.audio.recovered).toBeUndefined();
+    expect(db.get(a.audio.id)!.size).toBe(11 * 1024);
+    expect(rec.active).toBe(true);
+    expect(rec.noteId).toBe(b.id);
+    recStop({ silentReview: true }); await vi.advanceTimersByTimeAsync(10);
+  });
+
+  it('một mẩu pending đang lưu dở lúc dừng: chờ nó xong rồi mới xoá, không để lại mẩu hay meta', async () => {
+    const n = newNote(); await startReal(n);
+    let finishPart!: () => void;
+    vi.spyOn(AudioDB, 'put').mockImplementationOnce((id, b) => new Promise<void>(r => { finishPart = () => { db.set(id, b); r(); }; }));
+    await vi.advanceTimersByTimeAsync(5000);
+    recStop({ silentReview: true }); await vi.advanceTimersByTimeAsync(10);
+    expect(n.audio).toBeFalsy();
+    finishPart(); await vi.advanceTimersByTimeAsync(10);
+    expect(n.audio).toMatchObject({ duration: 5 });
+    expect(pendingKeys()).toEqual([]);
+    expect(localStorage.getItem(PENDING_KEY)).toBeNull();
+  });
+});
+

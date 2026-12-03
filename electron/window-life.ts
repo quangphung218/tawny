@@ -21,3 +21,55 @@ export function isAppUrl(url: string, { scheme, host, devUrl }: AppOrigin): bool
     return same && u.pathname !== POPUP_PATH;
   } catch { return false; }
 }
+
+/* ---------- Một instance (#81) ---------- */
+/** Phần của Electron.App mà claimSingleInstance dùng (unit test truyền app giả) */
+export interface LockApp {
+  requestSingleInstanceLock(): boolean;
+  quit(): void;
+  on(event: 'second-instance', listener: () => void): unknown;
+}
+/** Giữ khoá một instance theo userData (gọi sau app.setPath('userData')). Instance khác đang chạy thì thoát và trả false:
+    bản thứ hai chạy trên localStorage trống (instance đầu giữ khoá userData), mọi thứ làm ở đó sẽ mất. */
+export function claimSingleInstance(app: LockApp, onSecond: () => void): boolean {
+  if (!app.requestSingleInstanceLock()) { app.quit(); return false; }
+  app.on('second-instance', onSecond);
+  return true;
+}
+/** Mở lần hai khi instance đầu chưa tạo xong cửa sổ (đang chờ whisper-server): không tạo thêm, cửa sổ sắp tạo sẽ tự hiện */
+export function secondInstanceAction(windowCreated: boolean): 'show' | 'wait' {
+  return windowCreated ? 'show' : 'wait';
+}
+
+/* ---------- Renderer bị crash (#87) ---------- */
+/** Crash liên tục: tới lần thứ `limit` trong `windowMs` thì hỏi Tải lại / Thoát thay vì tải lại mãi */
+export function crashTracker({ limit = 3, windowMs = 5 * 60_000, now = () => Date.now() } = {}) {
+  let times: number[] = [];
+  return {
+    record(): 'reload' | 'ask' {
+      const t = now();
+      times = [...times.filter(x => t - x < windowMs), t];
+      return times.length >= limit ? 'ask' : 'reload';
+    },
+    /** Người dùng đã chọn Tải lại ở hộp hỏi: đếm lại từ đầu */
+    reset() { times = []; },
+  };
+}
+
+export interface CrashInfo { recording: boolean }
+/** Báo cho trang nạp lại sau crash, đúng một lần: take() trả rồi xoá */
+export function crashNotice() {
+  let info: CrashInfo | null = null;
+  return {
+    set(next: CrashInfo) { info = { recording: next.recording || !!info?.recording }; },
+    take(): CrashInfo | null { const i = info; info = null; return i; },
+  };
+}
+
+/** Việc chạy nền khoá theo `${webContents.id}:${id}` (id do renderer cấp). Renderer crash rồi nạp lại thì webContents giữ id
+    nhưng renderer mới đếm id lại từ đầu: huỷ hết việc của renderer cũ để kết quả không lẫn vào việc mới cùng khoá.
+    Hàm stop tự dọn khoá khỏi jobs (abort → finally, finish của diarize). */
+export function stopJobsOf<T>(jobs: Map<string, T>, senderId: number, stop: (job: T) => void) {
+  const prefix = `${senderId}:`;
+  for (const [key, job] of [...jobs]) if (key.startsWith(prefix)) stop(job);
+}

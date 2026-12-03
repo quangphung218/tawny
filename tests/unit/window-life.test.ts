@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { isAppUrl, shouldHideOnClose } from '../../electron/window-life';
+import { claimSingleInstance, crashNotice, crashTracker, isAppUrl, secondInstanceAction, shouldHideOnClose, stopJobsOf } from '../../electron/window-life';
 
 /* Bấm đóng cửa sổ chính trên macOS chỉ ẩn để ghi âm và phát hiện app họp chạy tiếp; thoát hẳn thì cho đóng. */
 
@@ -41,5 +41,89 @@ describe('isAppUrl', () => {
     expect(isAppUrl('app://cu-not/index.html', dev)).toBe(false);
     expect(isAppUrl('http://localhost:5174/', dev)).toBe(false);
     expect(isAppUrl('', prod)).toBe(false);
+  });
+});
+
+/* #81: một instance cho mỗi userData. Bản thứ hai chạy trên localStorage trống, mọi thứ làm ở đó mất khi thoát. */
+describe('claimSingleInstance', () => {
+  const fakeApp = (lock: boolean) => {
+    const on = new Map<string, () => void>(); let quit = 0;
+    return { app: { requestSingleInstanceLock: () => lock, quit: () => { quit++; }, on: (ev: string, fn: () => void) => on.set(ev, fn) }, on, quits: () => quit };
+  };
+
+  it('giữ được khoá: nghe second-instance, không thoát', () => {
+    const f = fakeApp(true); let shown = 0;
+    expect(claimSingleInstance(f.app, () => { shown++; })).toBe(true);
+    expect(f.quits()).toBe(0);
+    f.on.get('second-instance')!();
+    expect(shown).toBe(1);
+  });
+
+  it('instance khác đang giữ khoá: thoát ngay, không nghe gì', () => {
+    const f = fakeApp(false);
+    expect(claimSingleInstance(f.app, () => { throw new Error('không được gọi'); })).toBe(false);
+    expect(f.quits()).toBe(1);
+    expect(f.on.size).toBe(0);
+  });
+
+  it('mở lần hai trước khi cửa sổ đầu tạo xong (đang chờ whisper-server) thì chờ, không tạo cửa sổ thứ hai', () => {
+    expect(secondInstanceAction(false)).toBe('wait');
+    expect(secondInstanceAction(true)).toBe('show');
+  });
+});
+
+/* #87: renderer crash thì tải lại; crash lần thứ 3 trong 5 phút thì hỏi Tải lại / Thoát thay vì tải lại mãi */
+describe('crashTracker', () => {
+  it('hai lần đầu tải lại, lần thứ ba trong 5 phút thì hỏi', () => {
+    let t = 0; const c = crashTracker({ now: () => t });
+    expect(c.record()).toBe('reload');
+    t = 60_000; expect(c.record()).toBe('reload');
+    t = 4 * 60_000; expect(c.record()).toBe('ask');
+  });
+
+  it('lần crash cũ quá 5 phút không tính', () => {
+    let t = 0; const c = crashTracker({ now: () => t });
+    c.record(); t = 60_000; c.record();
+    t = 5 * 60_000; expect(c.record()).toBe('reload');
+    t = 6 * 60_000 - 1; expect(c.record()).toBe('ask');
+  });
+
+  it('reset (đã chọn Tải lại ở hộp hỏi) thì đếm lại từ đầu', () => {
+    const c = crashTracker({ now: () => 0 });
+    c.record(); c.record(); expect(c.record()).toBe('ask');
+    c.reset();
+    expect(c.record()).toBe('reload');
+  });
+});
+
+describe('crashNotice', () => {
+  it('trang nạp lại đọc được đúng một lần', () => {
+    const n = crashNotice();
+    expect(n.take()).toBeNull();
+    n.set({ recording: false });
+    expect(n.take()).toEqual({ recording: false });
+    expect(n.take()).toBeNull();
+  });
+
+  it('crash hai lần trước khi trang kịp đọc: giữ cờ đang ghi của lần trước', () => {
+    const n = crashNotice();
+    n.set({ recording: true }); n.set({ recording: false });
+    expect(n.take()).toEqual({ recording: true });
+  });
+});
+
+describe('stopJobsOf', () => {
+  it('chỉ dừng việc của đúng webContents (7:…, không phải 17:… hay 70:…)', () => {
+    const jobs = new Map([['7:1', 'a'], ['7:22', 'b'], ['17:1', 'c'], ['70:1', 'd']]);
+    const stopped: string[] = [];
+    stopJobsOf(jobs, 7, j => { stopped.push(j); });
+    expect(stopped).toEqual(['a', 'b']);
+  });
+
+  it('hàm stop tự xoá khoá khỏi map trong lúc duyệt vẫn dừng đủ', () => {
+    const jobs = new Map<string, () => void>();
+    for (const k of ['3:1', '3:2', '3:3']) jobs.set(k, () => { jobs.delete(k); });
+    stopJobsOf(jobs, 3, stop => stop());
+    expect(jobs.size).toBe(0);
   });
 });
