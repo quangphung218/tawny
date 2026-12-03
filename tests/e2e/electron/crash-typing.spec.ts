@@ -2,7 +2,7 @@ import { expect, test, type ElectronApplication } from '@playwright/test';
 import { launchApp, STORE_KEY, type Launched } from './launch';
 
 /* #71: ô tiêu đề và ô ghi chú tay lưu cả kho theo lưu gộp (400 ms sau phím cuối). Renderer crash (hết bộ nhớ, lỗi GPU) hay
-   "Reload" khi treo trong quãng chờ đó thì JS không chạy để lưu. Mỗi phím ghi khoá nháp nhỏ (data/save.ts DRAFT_KEY);
+   "Tải lại" khi treo trong quãng chờ đó thì JS không chạy để lưu. Mỗi phím ghi khoá nháp nhỏ (data/save.ts DRAFT_KEY);
    trang tải lại thì load() áp nháp vào ghi chú. Test gõ rồi crash ngay, chữ vừa gõ phải còn. */
 
 const NOTE = 'n-standup-0210';

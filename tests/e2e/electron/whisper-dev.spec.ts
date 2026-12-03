@@ -44,6 +44,10 @@ test('whisper:dev → electron:dev: file tiếng Việt tải lên thành lời 
   try {
     const { page } = run;
     expect(await page.evaluate(() => (window as any).cuNot.whisper?.endpoint)).toMatch(/^http:\/\/127\.0\.0\.1:\d+\/[0-9a-f]{32}$/);
+    // Cài mới theo giao diện English nên ngôn ngữ cuộc họp mặc định là en; file mẫu nói tiếng Việt nên chọn ngôn ngữ cuộc họp tiếng Việt
+    await page.evaluate(k => { const s = JSON.parse(localStorage.getItem(k) as string); s.settings.language = 'vi'; localStorage.setItem(k, JSON.stringify(s)); }, STORE_KEY);
+    await page.reload();
+    await expect(page.locator('#view h1').first()).toBeVisible();
 
     await page.evaluate(() => { location.hash = '#/recordings'; });
     const chooser = page.waitForEvent('filechooser');
@@ -62,7 +66,7 @@ test('whisper:dev → electron:dev: file tiếng Việt tải lên thành lời 
   }
 });
 
-test('file gần như im lặng (nhiễu rất nhỏ, 60 giây): whisper.cpp thật không bịa ra transcript segments nào', async () => {
+test('file gần như im lặng (nhiễu rất nhỏ, 60 giây): whisper.cpp thật không bịa ra đoạn lời thoại nào', async () => {
   test.skip(!state?.vad, 'Kết quả whisper:dev chưa có model VAD, chạy lại npm run whisper:dev');
   test.setTimeout(240_000);
   const tmp = mkdtempSync(path.join(tmpdir(), 'cu-not-whisper-dev-'));

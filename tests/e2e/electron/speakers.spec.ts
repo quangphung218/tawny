@@ -38,7 +38,7 @@ async function open() {
   await page.evaluate(k => {
     const s = JSON.parse(localStorage.getItem(k) as string);
     s.notes = [];
-    // Tên hiển thị trống: người dùng là 'Me' trong lời thoại
+    // Tên hiển thị trống: người dùng là 'Tôi' trong lời thoại
     s.settings.name = '';
     s.settings.calendars = { google: false, outlook: false, macos: false };
     s.settings.autoEnhance = false;
@@ -72,7 +72,7 @@ test('ghi micro và âm thanh của máy: lời thoại chia Tôi và Người b
   await recordFor(page, 6);
   await page.locator('[data-action="rec-stop"]').first().click();
 
-  // Review recording › Lưu: whisper.cpp đóng gói (giả) tạo lời thoại từ file 2 kênh
+  // Xem lại bản ghi › Lưu: whisper.cpp đóng gói (giả) tạo lời thoại từ file 2 kênh
   await expect(page.locator('.modal #modal-title')).toHaveText('Review recording', { timeout: 15_000 });
   await page.locator('.modal [data-action="review-save"][data-then="none"]').click();
   await expect.poll(async () => (await noteOf(page, id)).transcript?.length || 0, { timeout: 20_000 }).toBe(2);
@@ -86,12 +86,12 @@ test('ghi micro và âm thanh của máy: lời thoại chia Tôi và Người b
   await expect(page.locator('.modal')).toHaveCount(0);
   await expect(whoLines(page)).toHaveText(['Me', 'Other side']);
 
-  // Menu … › Name speakers mở lại hộp Xem lại; đổi tên Người bên kia
+  // Menu … › Đặt tên người nói mở lại hộp Xem lại; đổi tên Người bên kia
   await page.locator('[data-action="open-note-menu"]').first().click();
   await page.getByRole('menuitem', { name: 'Name speakers' }).click();
   await expect(page.locator('.modal #modal-title')).toHaveText('Review recording');
   const other = page.locator('#spk-spk2');
-  await expect(page.locator('label[for="spk-spk2"]')).toHaveText('Người bên kia · 1 đoạn');
+  await expect(page.locator('label[for="spk-spk2"]')).toHaveText('Other side · 1 segment');
   await expect(other).toHaveValue('Other side');
   await expect(page.locator('#spk-me')).toHaveValue('Me');
   await other.fill('Chị Lan');

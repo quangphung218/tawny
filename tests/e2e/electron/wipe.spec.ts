@@ -112,7 +112,7 @@ test('sau Xoá toàn bộ, cùng phiên (không mở lại app): nhập file ghi
     await page.evaluate(() => { const i = Object.assign(document.createElement('input'), { type: 'file', id: 'audio-import', hidden: true }); i.dataset.action = 'audio-import'; document.body.appendChild(i); });
     await page.locator('#audio-import').setInputFiles({ name: 'hop-sau-khi-xoa.wav', mimeType: 'audio/wav', buffer: wav() });
     await expect.poll(async () => (await page.evaluate(k => JSON.parse(localStorage.getItem(k) as string), STORE_KEY)).notes[0]?.audio?.id || '').not.toBe('');
-    await expect(page.locator('#toast-root')).not.toContainText('Không lưu được file');
+    await expect(page.locator('#toast-root')).not.toContainText(/Couldn’t save the (file|recording)/);
     const id = (await page.evaluate(k => JSON.parse(localStorage.getItem(k) as string), STORE_KEY)).notes[0].audio.id;
     // Đọc lại thẳng từ IndexedDB bằng kết nối mới: file có trong kho
     const size = await page.evaluate(key => new Promise<number>((res, rej) => {

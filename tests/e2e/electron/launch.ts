@@ -8,13 +8,21 @@ import { _electron as electron, type ElectronApplication, type Page } from '@pla
 export const STORE_KEY = 'hat-ghi-chu-proto-v1';
 export const ROOT = path.resolve(import.meta.dirname, '../../..');
 
+/** Đổi tên từng file (không đổi tên cả thư mục: thư mục con như i18n/ đã có ở đích thì rename báo ENOTEMPTY) */
+function moveFiles(from: string, to: string) {
+  mkdirSync(to, { recursive: true });
+  for (const e of readdirSync(from, { withFileTypes: true })) {
+    if (e.isDirectory()) moveFiles(path.join(from, e.name), path.join(to, e.name));
+    else renameSync(path.join(from, e.name), path.join(to, e.name));
+  }
+}
+
 /** Biên dịch electron/ ra thư mục tạm rồi đổi tên từng file vào dist-electron/: các file spec chạy song song không đọc phải file đang ghi dở. */
 function compileElectron() {
   const out = mkdtempSync(path.join(ROOT, 'dist-electron.tmp-'));
   try {
     execSync(`npx tsc -p electron --outDir "${out}"`, { cwd: ROOT, stdio: 'inherit' });
-    mkdirSync(path.join(ROOT, 'dist-electron'), { recursive: true });
-    for (const f of readdirSync(out)) renameSync(path.join(out, f), path.join(ROOT, 'dist-electron', f));
+    moveFiles(out, path.join(ROOT, 'dist-electron'));
   } finally { rmSync(out, { recursive: true, force: true }); }
 }
 

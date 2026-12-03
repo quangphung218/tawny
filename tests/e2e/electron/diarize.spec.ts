@@ -83,7 +83,7 @@ async function toggleDiarize(page: Page, on: boolean) {
   await page.evaluate(() => { location.hash = '#/settings'; });
   const input = page.locator('input[data-key="recording.diarizeLocal"]');
   const sw = page.locator('label.switch', { has: input });
-  await expect(sw).toContainText('Tách người nói');
+  await expect(sw).toContainText('Separate speakers');
   if ((await input.isChecked()) !== on) await sw.click();
   await expect(input).toBeChecked({ checked: on });
   expect(await page.evaluate(k => JSON.parse(localStorage.getItem(k) as string).settings.recording.diarizeLocal, STORE_KEY)).toBe(on);
@@ -113,22 +113,22 @@ async function recordAndSave(page: Page, keep: 'keep' | 'drop' = 'keep') {
 const procBar = (page: Page) => page.locator('.recbar.is-proc');
 const whoLines = (page: Page) => page.locator('.t-line .t-who strong');
 const whoOf = async (page: Page, id: string) => ((await noteOf(page, id)).transcript || []).map((l: any[]) => l[0]);
-/** Chờ whisper giả tạo xong 2 transcript segments */
+/** Chờ whisper giả tạo xong 2 đoạn lời thoại */
 const transcribed = (page: Page, id: string) => expect.poll(async () => (await noteOf(page, id)).transcript?.length || 0, { timeout: 20_000 }).toBe(2);
 
-test('bật Tách người nói: thanh xử lý có bước Separating speakers, lời thoại chia 2 người bên kia', async () => {
+test('bật Tách người nói: thanh xử lý có bước Đang tách người nói, lời thoại chia 2 người bên kia', async () => {
   test.setTimeout(120_000);
   const r = await open('ok', true);
   const { page } = r;
   const id = await recordAndSave(page);
   await expect(procBar(page)).toContainText('Separating speakers', { timeout: 20_000 });
   await expect(procBar(page).locator('[data-action="proc-cancel"]')).toBeVisible();
-  await expect(page.locator('#toast-root')).toContainText('Đã tách 2 người bên kia.', { timeout: 10_000 });
+  await expect(page.locator('#toast-root')).toContainText('Separated 2 people on the other side.', { timeout: 10_000 });
   await expect(procBar(page)).toHaveCount(0);
   expect(await whoOf(page, id)).toEqual(['spk2', 'spk3']);
   const n = await noteOf(page, id);
-  expect(n.speakers).toEqual(expect.objectContaining({ spk2: 'Người bên kia 1', spk3: 'Người bên kia 2' }));
-  await expect(whoLines(page)).toHaveText(['Người bên kia 1', 'Người bên kia 2']);
+  expect(n.speakers).toEqual(expect.objectContaining({ spk2: 'Other side 1', spk3: 'Other side 2' }));
+  await expect(whoLines(page)).toHaveText(['Other side 1', 'Other side 2']);
   const st = await stubStats(r);
   expect(st.calls).toBe(1);
   // WAV 16 kHz mono của kênh máy, khoảng 6 giây
@@ -173,17 +173,17 @@ test('tắt Tách người nói: không có bước tách, không gọi worker',
   const watch = setInterval(() => { procBar(page).textContent().then(t => { if (t?.includes('Separating speakers')) sawStep = true; }, () => {}); }, 100);
   try {
     await transcribed(page, id);
-    await expect(page.locator('#toast-root')).toContainText('Đã tạo 2 transcript segments bằng whisper.cpp', { timeout: 10_000 });
+    await expect(page.locator('#toast-root')).toContainText('Created 2 transcript segments with whisper.cpp', { timeout: 10_000 });
     // Chờ quá thời gian bản giả trả kết quả
     await page.waitForTimeout(3000);
   } finally { clearInterval(watch); }
   expect(sawStep).toBe(false);
   expect((await stubStats(r)).calls).toBe(0);
   expect(await whoOf(page, id)).toEqual(['spk2', 'spk2']);
-  await expect(page.locator('#toast-root')).not.toContainText('người bên kia.');
+  await expect(page.locator('#toast-root')).not.toContainText('on the other side.');
 });
 
-test('Keep transcript only khi đang bật tách: lời thoại vẫn được tách, file ghi âm bị xoá', async () => {
+test('Chỉ giữ lời thoại khi đang bật tách: lời thoại vẫn được tách, file ghi âm bị xoá', async () => {
   test.setTimeout(120_000);
   const r = await open('ok', true);
   const { page } = r;
@@ -192,10 +192,10 @@ test('Keep transcript only khi đang bật tách: lời thoại vẫn được t
   // File chưa bị xoá khi đang tách
   const audioId = (await noteOf(page, id)).audio?.id;
   expect(audioId).toBeTruthy();
-  await expect(page.locator('#toast-root')).toContainText('Đã tách 2 người bên kia.', { timeout: 10_000 });
+  await expect(page.locator('#toast-root')).toContainText('Separated 2 people on the other side.', { timeout: 10_000 });
   await expect.poll(async () => (await noteOf(page, id)).audio, { timeout: 5000 }).toBeUndefined();
   expect(await whoOf(page, id)).toEqual(['spk2', 'spk3']);
-  await expect(whoLines(page)).toHaveText(['Người bên kia 1', 'Người bên kia 2']);
+  await expect(whoLines(page)).toHaveText(['Other side 1', 'Other side 2']);
   expect((await stubStats(r)).calls).toBe(1);
   // File cũng không còn trong IndexedDB
   await expect.poll(() => page.evaluate(id => new Promise<boolean>((resolve, reject) => {
