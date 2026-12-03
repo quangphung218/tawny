@@ -7,6 +7,7 @@ All notable changes to Tawny are recorded here. The format follows [Keep a Chang
 ### Added
 
 - Apache-2.0 `LICENSE`, `NOTICE` and `THIRD_PARTY_NOTICES.md` listing every bundled binary, model, font and npm package (`npm run notices` regenerates it).
+- Backup and restore of notes, folders, tags, templates and settings as one `.json` file (Settings › Data); subtitles (.srt) keep millisecond timing and the full Markdown export keeps owners, timestamps and tags.
 - English README, user guide, architecture overview, contributing guide, security policy, code of conduct, and GitHub issue and pull request templates.
 
 ## [0.1.0]

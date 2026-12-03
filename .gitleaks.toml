@@ -1,0 +1,9 @@
+# gitleaks config: default rules plus an allowlist for the fake API keys used as test fixtures.
+# The tests check that keys are masked (••••1234), sent only from the main process and never written to logs
+# or exports, so they need key-shaped strings. Real keys never start with sk-SECRET or sk-test.
+[extend]
+useDefault = true
+
+[[allowlists]]
+description = "Fake API keys in tests (sk-SECRET…, sk-test…)"
+regexes = ['''^sk-(SECRET|test)[-A-Za-z0-9]*$''']

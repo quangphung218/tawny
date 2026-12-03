@@ -13,10 +13,12 @@ const notices = read('THIRD_PARTY_NOTICES.md');
 const FETCH_SCRIPTS = ['scripts/fetch-whisper.sh', 'scripts/fetch-diarize.mjs', 'scripts/whisper-dev.mjs', 'scripts/whisper-dev-env.mjs'];
 
 /** Download URLs in a script, cut before the first shell or template variable (`${…}`, `$VAR`). */
-function downloadUrls(src: string): string[] {
+export function downloadUrls(src: string): string[] {
   return [...src.matchAll(/https:\/\/(?:huggingface\.co|github\.com|modelscope\.cn)\/[^\s'"`)]+/g)]
     .map(m => m[0].split('$')[0]);
 }
+/** A URL cut at a variable must still name the org and repo (https://host/org/repo/), or it matches every entry of that host. */
+export const tooShort = (u: string) => !/^https:\/\/[^/]+\/[^/]+\/[^/$]+/.test(u);
 /** File names of models and archives in a script: ggml-*.bin, *.onnx, *.tar.bz2. */
 function artefacts(src: string): string[] {
   return [...new Set([...src.matchAll(/[\w.-]+\.(?:onnx|tar\.bz2)|ggml-[\w.-]+\.bin/g)].map(m => m[0]))];
@@ -71,13 +73,26 @@ describe('THIRD_PARTY_NOTICES.md', () => {
       const files = artefacts(src);
       expect(urls.length + files.length).toBeGreaterThan(0);
       const covered = bundled().flatMap(c => [...c.urls, ...c.files, c.source]);
-      for (const u of urls) expect(covered.some(c => c.startsWith(u) || u.startsWith(c)), `${script}: ${u} is not in BUNDLED`).toBe(true);
+      for (const u of urls) {
+        expect(tooShort(u), `${script}: ${u} is built from variables; add the full URL to BUNDLED.urls by hand`).toBe(false);
+        expect(covered.some(c => c.startsWith(u) || u.startsWith(c)), `${script}: ${u} is not in BUNDLED`).toBe(true);
+      }
       // Every whisper model the scripts know is a ggml conversion from the same MIT repository: one entry covers them.
       for (const f of files.filter(f => !/^ggml-(tiny|base|small|medium|large)/.test(f))) {
         expect(notices, `${script}: ${f} is not in THIRD_PARTY_NOTICES.md`).toContain(f);
       }
     });
   }
+
+  it('the URL scanner finds URLs, cuts at variables and flags host-only prefixes', () => {
+    expect(downloadUrls('curl -o x "https://huggingface.co/ggml-org/whisper-vad/resolve/main/$VAD_MODEL"')).toEqual(['https://huggingface.co/ggml-org/whisper-vad/resolve/main/']);
+    expect(downloadUrls('url: `https://github.com/k2-fsa/sherpa-onnx/releases/download/${v}/x.tar.bz2`')).toEqual(['https://github.com/k2-fsa/sherpa-onnx/releases/download/']);
+    expect(tooShort('https://huggingface.co/')).toBe(true);
+    expect(tooShort('https://huggingface.co/ggml-org/whisper-vad/')).toBe(false);
+    expect(tooShort('https://github.com/ggml-org/whisper.cpp.git')).toBe(false);
+    expect(tooShort('https://huggingface.co/ggml-org/')).toBe(true);
+    expect(artefacts("a ggml-small-q5_1.bin b model.onnx c sherpa.tar.bz2")).toEqual(['ggml-small-q5_1.bin', 'model.onnx', 'sherpa.tar.bz2']);
+  });
 
   it('covers the whisper model release builds ship and the one the app prefers', () => {
     expect(notices).toContain('`ggml-small-q5_1.bin`');
