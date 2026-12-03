@@ -9,14 +9,14 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } 
 const ROOT = path.resolve(import.meta.dirname, '../..');
 const FAKE = path.join(ROOT, 'tests/e2e/electron/fake-helper.mjs');
 
-const ipc = vi.hoisted(() => ({ handlers: new Map<string, (...a: any[]) => any>() }));
+const ipc = vi.hoisted(() => ({ handlers: new Map<string, (...a: any[]) => any>(), appOn: new Map<string, (...a: any[]) => any>() }));
 vi.mock('electron', () => {
   class MessageChannelMain {
     port1 = { postMessage: vi.fn(), close: vi.fn() };
     port2 = { close: vi.fn() };
   }
   return {
-    app: { getAppPath: () => '/khong-co' },
+    app: { getAppPath: () => '/khong-co', on: (ev: string, fn: (...a: any[]) => any) => ipc.appOn.set(ev, fn) },
     ipcMain: { handle: (ch: string, fn: (...a: any[]) => any) => ipc.handlers.set(ch, fn) },
     MessageChannelMain,
   };
@@ -215,5 +215,19 @@ describe('IPC cu-not:sysaudio-*', () => {
     expect(alive(second)).toBe(true);
     await ipc.handlers.get('cu-not:sysaudio-stop')!(event('app://cu-not/index.html', s));
     expect(alive(second)).toBe(false);
+  });
+
+  // #87: renderer crash không bắn 'destroyed' (webContents còn, chỉ renderer mất) nên helper thu tiếp âm thanh của máy
+  it('renderer của cửa sổ crash thì tắt helper của cửa sổ đó, helper cửa sổ khác chạy tiếp', async () => {
+    vi.stubEnv('CU_NOT_HELPER', FAKE);
+    const a = sender(); const b = { ...sender(), id: 11 };
+    await ipc.handlers.get('cu-not:sysaudio-start')!(event('app://cu-not/index.html', a));
+    await ipc.handlers.get('cu-not:sysaudio-start')!(event('app://cu-not/index.html', b));
+    const [pa, pb] = pids();
+    ipc.appOn.get('render-process-gone')!({}, { id: 1 }, { reason: 'crashed', exitCode: 1 });
+    await waitFor(() => !alive(pa));
+    expect(alive(pb)).toBe(true);
+    await ipc.handlers.get('cu-not:sysaudio-stop')!(event('app://cu-not/index.html', b));
+    expect(alive(pb)).toBe(false);
   });
 });
