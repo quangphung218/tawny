@@ -2,7 +2,7 @@ import { chmodSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync 
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
-import { checkLaunch, descendants, hasRenderer, LICENSE_FILES, licenseProblems, parsePs, summarizeIps } from '../../scripts/check-packaged-launch.mjs';
+import { checkApp, checkLaunch, descendants, hasRenderer, LICENSE_FILES, licenseProblems, parsePs, summarizeIps } from '../../scripts/check-packaged-launch.mjs';
 import { APP_PATH } from '../../scripts/whisper-bundle.mjs';
 
 /* npm run dist:mac: sau khi đóng gói, chạy thử .app; chết sớm hay không mở cửa sổ thì dừng (bản 09/10/2026 crash trace trap lúc khởi động). */
@@ -116,6 +116,11 @@ describe('check-packaged-launch: LICENSE và THIRD_PARTY_NOTICES.md trong bản 
     for (const [f, t] of Object.entries(files)) writeFileSync(path.join(res, f), t);
     return { app, res };
   };
+  it('checkApp gộp lỗi giấy phép với fuse và lần mở thử', async () => {
+    const { app, res } = make(process.platform, {});
+    const p = await checkApp(app, { launch: async () => [] });
+    for (const f of LICENSE_FILES) expect(p).toContain(`thiếu ${path.join(res, f)} (extraResources trong electron-builder.yml)`);
+  });
   it.each(['darwin', 'linux', 'win32'] as const)('%s: đủ hai file thì đạt; thiếu hay rỗng thì báo đúng file', platform => {
     let { app, res } = make(platform, { LICENSE: 'Apache', 'THIRD_PARTY_NOTICES.md': 'x' });
     expect(licenseProblems(app, platform)).toEqual([]);

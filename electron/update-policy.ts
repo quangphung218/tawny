@@ -113,6 +113,7 @@ export function createUpdateController(d: UpdateDeps) {
     if (every !== null) timers.clearInterval(every);
     first = every = null;
   }
+  /** Tắt công tắc thì gỡ hẹn giờ ngay (setAuto gọi lại hàm này): không lần tự kiểm nào chạy nữa */
   function schedule() {
     unschedule();
     if (!auto) return;
@@ -123,8 +124,6 @@ export function createUpdateController(d: UpdateDeps) {
   /** Một lần kiểm. manual: người dùng bấm Check now (báo "không có bản mới" và lỗi); tự kiểm thì lỗi im lặng, lần sau thử lại */
   async function run(manual: boolean) {
     if (busy) return;
-    // Tự kiểm khi đã tắt công tắc: bỏ qua (hẹn giờ cũ còn sót, hoặc vừa tắt)
-    if (!manual && !auto) return;
     // Đã tải xong hay đã báo bản mới: không hỏi lại tới khi người dùng xử lý
     if (status === 'ready' || (status === 'available' && !manual)) return;
     busy = true;
