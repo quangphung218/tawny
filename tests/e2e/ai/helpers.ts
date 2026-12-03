@@ -36,7 +36,7 @@ export type FakeServer = {
 };
 
 /* ---------- Nội dung model trả về ---------- */
-/** JSON tóm tắt theo SUM_SCHEMA. Mỗi model có một việc riêng để màn So sánh có mục "Only in this version". */
+/** JSON tóm tắt theo SUM_SCHEMA. Mỗi model có một việc riêng để màn So sánh có mục "Chỉ có ở bản này". */
 export function summaryOf(model: string, folder = '') {
   return {
     tong_quan: `Bản tóm tắt của ${model}: nhóm chốt phương án hai.`,
@@ -50,10 +50,14 @@ export function summaryOf(model: string, folder = '') {
 export const CHAT_ANSWER = 'Cuộc họp chốt dùng phương án hai cho bản phát hành tới.';
 const chunkText = (i: number) => `- [00:0${i}] Ý chính của phần ${i}\n- Việc cần làm của phần ${i}`;
 
+/* Prompt theo ngôn ngữ cuộc họp (src/ai/prompts.ts meetingLang): ghi chú mẫu English nhận prompt English,
+   ghi chú tiếng Việt tự seed (longNote) nhận prompt tiếng Việt. Nhận đầu câu của cả hai bộ (src/i18n/{en,vi}/prompts.ts). */
+export const CHUNK_SYS = /^(Summarise the meeting transcript part|Tóm tắt phần lời thoại)/;
+export const CHAT_SYS = /^(You answer questions about a meeting|Bạn trả lời câu hỏi)/;
 function kindOf(body: any): Kind {
   const sys = String((body.messages || [])[0]?.content || '');
-  if (sys.startsWith('Tóm tắt phần lời thoại')) return 'chunk';
-  if (sys.startsWith('Bạn trả lời câu hỏi')) return 'chat';
+  if (CHUNK_SYS.test(sys)) return 'chunk';
+  if (CHAT_SYS.test(sys)) return 'chat';
   return 'summary';
 }
 /** Cắt câu trả lời thành nhiều mẩu để app nhận dạng stream */
@@ -65,7 +69,7 @@ async function preflight(route: Route) { if (route.request().method() !== 'OPTIO
 export async function fakeServers(page: Page, init: Partial<FakeServer> = {}): Promise<FakeServer> {
   const srv: FakeServer = { down: false, missing: [], delay: 300, calls: [], ...init };
   const answer = (c: Call, body: any) => {
-    if (c.kind === 'chunk') { const m = /Lời thoại phần (\d+)\//.exec(String(body.messages[1]?.content || '')); return chunkText(m ? +m[1] : 0); }
+    if (c.kind === 'chunk') { const m = /(?:Transcript part|Lời thoại phần) (\d+)\//.exec(String(body.messages[1]?.content || '')); return chunkText(m ? +m[1] : 0); }
     if (c.kind === 'chat') return CHAT_ANSWER;
     return JSON.stringify(summaryOf(c.model || '', srv.folder));
   };
@@ -122,7 +126,7 @@ export async function seedNotes(page: Page, notes: any[]) {
   await expect(page.locator('#view h1').first()).toBeVisible();
 }
 
-/* ---------- Hộp Compare two summaries với tên model dài ---------- */
+/* ---------- Hộp So sánh hai bản tóm tắt với tên model dài ---------- */
 /** Tên model dài làm nhãn "Bản 2 · Google · gemini-3.6-flash (đang dùng)" rộng hơn một cột của hộp ở cửa sổ 1280px. */
 export const LONG_MODEL = 'gemini-3.6-flash';
 /** Ghi chú DONE_ID có hai bản: Bản 1 là bản mẫu có sẵn, Bản 2 do Google · LONG_MODEL tạo trong 5 giây và đang là bản dùng.

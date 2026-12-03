@@ -6,7 +6,7 @@ import { CHAT_ANSWER, DONE_ID, LLM_READY, SHORT_ID, SHORT_TITLE, chatCalls, fake
 
 const log = '#chat-log';
 
-test('HD-01 mở Hỏi đáp (nút hoặc phím C): khung "Ask about meeting", focus ô hỏi, lời chào nhắc tên và ghi chưa tóm tắt', async ({ page }) => {
+test('HD-01 mở Hỏi đáp (nút hoặc phím C): khung "Hỏi về cuộc họp", focus ô hỏi, lời chào nhắc tên và ghi chưa tóm tắt', async ({ page }) => {
   await openApp(page);
   await openNote(page, SHORT_ID);
   const toggle = page.locator('.toolbar [data-action="toggle-chat"]');
@@ -19,7 +19,7 @@ test('HD-01 mở Hỏi đáp (nút hoặc phím C): khung "Ask about meeting", f
   const hello = page.locator(`${log} .bubble-ai`);
   await expect(hello).toHaveCount(1);
   await expect(hello).toContainText(SHORT_TITLE);
-  await expect(hello).toContainText('(chưa tóm tắt nên trả lời sẽ ngắn hơn)');
+  await expect(hello).toContainText('(no summary yet, so answers will be shorter)');
 
   // Đóng rồi mở lại bằng phím C
   await side.locator('[data-action="toggle-chat"]').click();
@@ -44,7 +44,7 @@ test('HD-02 gợi ý, nhà cung cấp trên mạng (OpenAI): hiện câu hỏi v
   const answer = page.locator(`${log} .bubble-ai`).last();
   await expect(answer.locator('.bubble-by')).toHaveText('OpenAI · gpt-4.1', { timeout: 10_000 });
   await expect(answer).toContainText(CHAT_ANSWER);
-  await expect(answer).not.toContainText('kết quả mẫu');
+  await expect(answer).not.toContainText(/sample result/i);
   await expect(page.locator('#chat-typing')).toHaveCount(0);
   // Hiện dần từng mẩu: đầu câu trước, cả câu sau
   const seen = (await watched(page, '__answer')).filter(t => CHAT_ANSWER.startsWith(t));

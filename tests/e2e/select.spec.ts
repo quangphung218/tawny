@@ -43,7 +43,9 @@ test('chuột: bấm ô mở danh sách tự vẽ, bấm mục thì chọn và l
 });
 
 test('bàn phím: Enter/Space mở, mũi tên đi, Enter chọn và lưu, Esc đóng, focus luôn về ô', async ({ page }) => {
-  await openApp(page);
+  // Giao diện tiếng Việt, ngôn ngữ lời thoại tiếng Việt: phần gõ chữ cần hai mục cùng chữ đầu (Tiếng Việt, Tự nhận diện)
+  // để thử đi vòng; bản English (Tiếng Việt, English, Detect automatically) không có cặp nào như vậy.
+  await openApp(page, { settings: { uiLang: 'vi', language: 'vi' } });
   await page.goto('/#/settings');
   const b = box(page, 'lang-select');
   await b.focus();
@@ -62,7 +64,7 @@ test('bàn phím: Enter/Space mở, mũi tên đi, Enter chọn và lưu, Esc đ
   await page.keyboard.press('Space');
   await expect(pop(page)).toBeVisible();
   await page.keyboard.press('End');
-  expect(await activeText(page, b)).toBe('Detect automatically');
+  expect(await activeText(page, b)).toBe('Tự nhận diện');
   await page.keyboard.press('Home');
   expect(await activeText(page, b)).toBe('Tiếng Việt');
   await page.keyboard.press('Escape');
@@ -72,7 +74,7 @@ test('bàn phím: Enter/Space mở, mũi tên đi, Enter chọn và lưu, Esc đ
 
   // Gõ chữ để nhảy; phím chữ không chạy phím tắt của app (N = ghi chú mới)
   await page.keyboard.press('t');
-  expect(await activeText(page, b)).toBe('Detect automatically'); // mục chữ t kế tiếp sau English
+  expect(await activeText(page, b)).toBe('Tự nhận diện'); // mục chữ t kế tiếp sau English
   await page.keyboard.press('t');
   expect(await activeText(page, b)).toBe('Tiếng Việt'); // gõ lại cùng chữ: đi vòng
   await page.keyboard.press('Escape');
@@ -146,7 +148,8 @@ test('gần đáy cửa sổ thì danh sách lật lên trên, nằm trọn tron
 });
 
 test('vẽ lại màn khi đang mở: danh sách vẫn mở, focus và mục đang đứng giữ nguyên', async ({ page }) => {
-  await openApp(page);
+  // Ngôn ngữ lời thoại tiếng Việt (mục đầu) để mũi tên xuống đứng ở English như trước; cài mới English mặc định là English
+  await openApp(page, { settings: { language: 'vi' } });
   await page.goto('/#/settings');
   const b = box(page, 'lang-select');
   await b.focus();

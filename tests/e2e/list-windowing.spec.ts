@@ -60,7 +60,7 @@ test('mở Ghi chú với 1.010 ghi chú: không long task > 50 ms, #view dướ
   expect(Math.max(0, ...lt)).toBeLessThanOrEqual(50);
   expect(nodes).toBeLessThan(3000);
   await expect(page.locator('#view .note-row')).toHaveCount(100);
-  await expect(page.locator('#notes-shown')).toHaveText(/Đang hiện 100 trên 10\d\d ghi chú/);
+  await expect(page.locator('#notes-shown')).toHaveText(/Showing 100 of 10\d\d notes/);
   await page.locator('[data-action="notes-more"]').click();
   await expect(page.locator('#view .note-row')).toHaveCount(200);
   await expect(page.locator('[data-action="notes-more"]')).toBeFocused();

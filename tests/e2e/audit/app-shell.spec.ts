@@ -35,7 +35,7 @@ test('Việc cần làm: tick ở bộ lọc Đang mở thì việc rời danh s
   const first = (await page.locator('.task-row .check-text-main').first().textContent())!;
   await page.locator('.task-row').first().locator('[data-action="remove-action"]').click();
   await expect(page.locator('.task-row', { hasText: first })).toHaveCount(0);
-  await toastWith(page, 'Đã xoá việc').locator('[data-toast-undo]').click();
+  await toastWith(page, 'Removed task').locator('[data-toast-undo]').click();
   await expect(page.locator('.task-row', { hasText: first })).toHaveCount(1);
   await expectLayoutSane(page, errs);
 });
@@ -73,7 +73,7 @@ test('Tìm kiếm: không khớp thì trạng thái rỗng có Xoá bộ lọc; 
   await page.locator('#view').focus();
   await page.keyboard.press('ControlOrMeta+KeyK');
   await page.locator('#palette-input').fill('zzz-khong-co-dau');
-  await expect(page.locator('.palette-empty')).toContainText('Không tìm thấy kết quả cho “zzz-khong-co-dau”.');
+  await expect(page.locator('.palette-empty')).toContainText('No results for “zzz-khong-co-dau”.');
   await page.keyboard.press('Escape');
   await expect(page.locator('#palette-root')).toBeEmpty();
   await expectLayoutSane(page, errs);
@@ -96,7 +96,7 @@ test('Cài đặt: đổi tên hiển thị, đổi Chế độ màu sang Tối 
   await page.goto('/#/settings');
   await page.locator('#acc-name').fill('Minh Thư');
   await page.locator('[data-form="account"] button[type="submit"]').click();
-  await expect(toastWith(page, 'Đã đổi tên thành Minh Thư.')).toBeVisible();
+  await expect(toastWith(page, 'Name changed to Minh Thư.')).toBeVisible();
   await expect(page.locator('#sidebar .user-chip strong')).toHaveText('Minh Thư');
 
   await page.locator('#theme-select').selectOption('dark');
@@ -217,7 +217,7 @@ test('Mất kết nối mạng: các màn vẫn mở, tạo và sửa ghi chú �
   await page.locator('#notes-area').fill('- Chốt phương án hai\n- Minh gửi kế hoạch');
   await page.locator('.toolbar [data-action="enhance"]').click();
   await expect(modal(page).locator('#modal-title')).toHaveText('Couldn\'t summarize', { timeout: 10_000 });
-  await expect(modal(page)).toContainText('Không gọi được http://localhost:11434.');
+  await expect(modal(page)).toContainText("Couldn't reach http://localhost:11434.");
   await page.keyboard.press('Escape');
   await expectLayoutSane(page, errs);
   await context.setOffline(false);

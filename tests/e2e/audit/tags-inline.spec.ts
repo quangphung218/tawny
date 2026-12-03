@@ -30,7 +30,7 @@ test('Thêm nhãn tại chỗ: không mở hộp thoại, gợi ý bằng menu s
   await page.keyboard.press('ArrowDown');
   await expect(suggest(page).getByRole('menuitem', { name: 'sales' })).toBeFocused();
   await page.keyboard.press('Enter');
-  await expect(toastWith(page, 'Đã thêm nhãn “sales”.')).toBeVisible();
+  await expect(toastWith(page, 'Added tag “sales”.')).toBeVisible();
   expect(await tagsOf(page)).toEqual(['standup', 'sales']);
   await expect(input(page)).toHaveValue('');
   await expect(input(page)).toBeFocused();
@@ -39,7 +39,7 @@ test('Thêm nhãn tại chỗ: không mở hộp thoại, gợi ý bằng menu s
   // Enter trong ô thêm đúng chữ đã gõ (viết thường)
   await input(page).fill('Khẩn');
   await page.keyboard.press('Enter');
-  await expect(toastWith(page, 'Đã thêm nhãn “khẩn”.')).toBeVisible();
+  await expect(toastWith(page, 'Added tag “khẩn”.')).toBeVisible();
   expect(await tagsOf(page)).toEqual(['standup', 'sales', 'khẩn']);
   await expect(input(page)).toBeFocused();
 
@@ -52,7 +52,7 @@ test('Thêm nhãn tại chỗ: không mở hộp thoại, gợi ý bằng menu s
   await expect(input(page)).not.toHaveAttribute('aria-invalid', 'true');
   await expect(error(page)).toHaveText('');
   await page.keyboard.press('Enter');
-  await expect(error(page)).toHaveText('Ghi chú đã có nhãn “standup”.');
+  await expect(error(page)).toHaveText('This note already has the tag “standup”.');
   const box = (await input(page).boundingBox())!; const err = (await error(page).boundingBox())!;
   expect(err.y).toBeGreaterThanOrEqual(box.y + box.height);
 
@@ -72,7 +72,7 @@ test('Rời ô nhãn: chữ hợp lệ vẫn được thêm, chữ trùng thì b
   await input(page).fill('mới');
   await page.locator('#note-title-input').click();
   await expect(input(page)).toHaveCount(0);
-  await expect(toastWith(page, 'Đã thêm nhãn “mới”.')).toBeVisible();
+  await expect(toastWith(page, 'Added tag “mới”.')).toBeVisible();
   expect(await tagsOf(page)).toEqual(['standup', 'mới']);
   await expect(page.locator('#note-title-input')).toBeFocused();
 
@@ -80,7 +80,7 @@ test('Rời ô nhãn: chữ hợp lệ vẫn được thêm, chữ trùng thì b
   await input(page).fill('standup');
   await page.locator('#note-title-input').click();
   await expect(input(page)).toHaveCount(0);
-  await expect(toastWith(page, 'Ghi chú đã có nhãn “standup”.')).toBeVisible();
+  await expect(toastWith(page, 'This note already has the tag “standup”.')).toBeVisible();
   expect(await tagsOf(page)).toEqual(['standup', 'mới']);
 });
 
@@ -90,7 +90,7 @@ test('Gợi ý nhãn bằng chuột: bấm mục thì thêm, ô vẫn mở; vào
   await chip(page).click();
   await input(page).pressSequentially('sa');
   await suggest(page).getByRole('menuitem', { name: 'sales' }).click();
-  await expect(toastWith(page, 'Đã thêm nhãn “sales”.')).toBeVisible();
+  await expect(toastWith(page, 'Added tag “sales”.')).toBeVisible();
   expect(await tagsOf(page)).toEqual(['standup', 'sales']);
   await expect(input(page)).toBeFocused();
 
@@ -118,7 +118,7 @@ test('Bỏ nhãn: focus sang nhãn kế bên rồi về chip Thêm nhãn, Hoàn 
   await page.keyboard.press('Enter');
   expect(await tagsOf(page)).toEqual([]);
   await expect(chip(page)).toBeFocused();
-  await toastWith(page, 'Đã bỏ nhãn “a”.').locator('[data-toast-undo]').click();
+  await toastWith(page, 'Removed tag “a”.').locator('[data-toast-undo]').click();
   expect(await tagsOf(page)).toEqual(['a']);
 });
 

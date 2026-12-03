@@ -13,7 +13,7 @@ test('GA-02 chưa hỏi → Để sau: hộp đóng, không ghi, trình duyệt 
   const errs = watchConsole(page);
   await openApp(page, { settings: BASE_SETTINGS });
   await page.locator('[data-action="new-rec"]').first().click();
-  await expect(modal(page).locator('#modal-title')).toHaveText('Cho phép Cú Nốt dùng micro');
+  await expect(modal(page).locator('#modal-title')).toHaveText('Allow Tawny to use the microphone');
   await modal(page).locator('.modal-foot [data-action="close-modal"]', { hasText: 'Not now' }).click();
   await expect(page.locator('#modal-root')).toBeEmpty();
   await expect(page.locator('[data-action="rec-stop"]')).toHaveCount(0);
@@ -32,7 +32,7 @@ test('PH-23 chưa cấp quyền micro, cắm tai nghe: không thông báo, khôn
     (window as any).__plug({ id: 'usb-1', label: '' });
   });
   await page.waitForTimeout(500);
-  await expect(page.locator('#toast-root .toast', { hasText: 'micro mới' })).toHaveCount(0);
+  await expect(page.locator('#toast-root .toast', { hasText: /new microphone|from the next recording/ })).toHaveCount(0);
   await expect(page.locator('#mic-select')).toHaveValue('default');
 });
 
@@ -44,7 +44,7 @@ test.describe('micro đang bị chặn', () => {
     expect(await page.evaluate(async () => (await navigator.permissions.query({ name: 'microphone' as PermissionName })).state)).toBe('denied');
     await page.locator('[data-action="new-rec"]').first().click();
     await expect(modal(page).locator('#modal-title')).toHaveText('Mic is blocked');
-    await expect(modal(page)).toContainText('Chrome: bấm biểu tượng cạnh thanh địa chỉ');
+    await expect(modal(page)).toContainText('Chrome: click the icon next to the address bar');
     await expect(modal(page).locator('[data-action="rec-retry"]')).toBeVisible();
     expect(await page.evaluate(() => (window as any).__gum.calls)).toBe(0);
   });

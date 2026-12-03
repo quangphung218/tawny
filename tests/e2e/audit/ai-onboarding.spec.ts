@@ -33,10 +33,10 @@ test('AI-04 máy chưa có model: Ollama chạy nhưng chưa pull model nào, K�
   await openApp(page);
   await page.goto('/#/ai');
   await llmSlot(page).locator('[data-action="ai-test"]').click();
-  await expect(toastWith(page, 'Đã kết nối Ollama, tìm thấy 0 model.')).toBeVisible();
+  await expect(toastWith(page, 'Connected to Ollama, found 0 models.')).toBeVisible();
   await expect(page.locator('select#ai-llm-model')).toBeDisabled();
-  await expect(page.locator('#ai-llm-model-hint')).toContainText('Chưa có model nào. Cài một model bằng ollama pull <tên model> rồi bấm Thử lại.');
-  await expect(page.locator('#ai-llm-model-hint code')).toHaveText('ollama pull <tên model>');
+  await expect(page.locator('#ai-llm-model-hint')).toContainText('No models yet. Install one with ollama pull <model name>, then click Try again.');
+  await expect(page.locator('#ai-llm-model-hint code')).toHaveText('ollama pull <model name>');
   await expectLayoutSane(page);
 });
 
@@ -52,12 +52,12 @@ test('AI-07 nhớ cấu hình theo nhà cung cấp: LM Studio đổi cổng, chu
   await expect(page.locator('select#ai-llm-model')).toBeEnabled();
   await pickModel(page, LMSTUDIO_MODELS[0]);
   await llmSlot(page).locator('button[type="submit"]').click();
-  await expect(toastWith(page, 'Đang dùng LM Studio.')).toBeVisible();
+  await expect(toastWith(page, 'Now using LM Studio.')).toBeVisible();
 
   await card(page, 'ollama').click();
   await expect(page.locator('#ai-llm-endpoint')).toHaveValue(OLLAMA);
   await llmSlot(page).locator('button[type="submit"]').click();
-  await expect(toastWith(page, 'Đang dùng Ollama.')).toBeVisible();
+  await expect(toastWith(page, 'Now using Ollama.')).toBeVisible();
   await card(page, 'oai-local').click();
   await expect(page.locator('#ai-llm-endpoint')).toHaveValue('http://localhost:1235/v1');
   expect((await settingsOf(page)).ai.profiles['oai-local'].endpoint).toBe('http://localhost:1235/v1');
@@ -74,7 +74,7 @@ test('AI-10 thiếu API key: ô key báo lỗi, nhận focus, không gọi kết
   await llmSlot(page).locator('[data-action="ai-test"]').click();
   await expect(llmSlot(page).locator('[data-field="key"]')).toHaveClass(/has-error/);
   await expect(page.locator('#ai-llm-key')).toBeFocused();
-  await expect(page.locator('#ai-llm-key-err')).toContainText('Cần API key để dùng OpenAI.');
+  await expect(page.locator('#ai-llm-key-err')).toContainText('OpenAI needs an API key.');
   expect(calls).toEqual([]);
 
   const toggle = llmSlot(page).locator('[data-action="ai-key-toggle"]');
@@ -94,7 +94,7 @@ test('AI-11 whisper.cpp: không có ô sửa model mà có dòng giải thích t
   await expect(sttSlot(page).locator('.ai-static')).toContainText('-m');
   await expect(page.locator('#ai-stt-endpoint')).toHaveValue('http://127.0.0.1:17821');
   await sttSlot(page).locator('[data-action="ai-test"]').click();
-  await expect(toastWith(page, 'Đã kết nối whisper.cpp')).toBeVisible();
+  await expect(toastWith(page, 'Connected to whisper.cpp')).toBeVisible();
   expect(calls.length).toBeGreaterThan(0);
 });
 
@@ -116,10 +116,10 @@ test('AI-13 Nâng cao tự mở khi đã chỉnh: sửa câu lệnh, Lưu, tải
   await adv.locator('summary').click();
   await page.locator('#ai-llm-prompt').fill('Tóm tắt thật ngắn.');
   await llmSlot(page).locator('button[type="submit"]').click();
-  await expect(toastWith(page, 'Đang dùng Ollama.')).toBeVisible();
+  await expect(toastWith(page, 'Now using Ollama.')).toBeVisible();
   await page.reload();
   await expect(adv).toHaveAttribute('open', '');
-  await expect(adv.locator('summary')).toContainText('đã chỉnh');
+  await expect(adv.locator('summary')).toContainText('· changed');
   const reset = adv.locator('[data-action="ai-prompt-reset"]');
   await expect(reset).toHaveText('Restore the original prompt');
   await reset.click();
@@ -128,7 +128,7 @@ test('AI-13 Nâng cao tự mở khi đã chỉnh: sửa câu lệnh, Lưu, tải
   await llmSlot(page).locator('button[type="submit"]').click();
   await expect.poll(async () => (await settingsOf(page)).ai.llm.prompt).not.toBe('Tóm tắt thật ngắn.');
   await page.reload();
-  await expect(adv.locator('summary')).not.toContainText('đã chỉnh');
+  await expect(adv.locator('summary')).not.toContainText('· changed');
 });
 
 for (const width of [1100, 700, 390]) {
@@ -185,11 +185,11 @@ test('OB-03 bỏ trống tên: không báo lỗi, sang bước 2; vào app thì 
   const errs = watchConsole(page);
   await freshStart(page);
   await page.locator('[data-form="ob-name"] button[type="submit"]').click();
-  await expect(page.locator('.onboard .eyebrow')).toHaveText('Bước 2 / 2');
+  await expect(page.locator('.onboard .eyebrow')).toHaveText('Step 2 of 2');
   await page.locator('#ob-agree-field label.check').click();
   await page.locator('[data-action="ob-finish"]').click();
-  await expect(page.locator('#home-title')).toHaveText(/, bạn!$/);
-  await expect(toastWith(page, 'Chào mừng bạn!')).toBeVisible();
+  await expect(page.locator('#home-title')).toHaveText(/, you$/);
+  await expect(toastWith(page, 'Welcome, you.')).toBeVisible();
   await expectLayoutSane(page, errs);
 });
 
@@ -197,8 +197,8 @@ test('OB-06 Quay lại bước 1: tên đã nhập vẫn còn', async ({ page })
   await freshStart(page);
   await page.locator('#ob-name').fill('Alex Morgan');
   await page.keyboard.press('Enter');
-  await expect(page.locator('.onboard .eyebrow')).toHaveText('Bước 2 / 2');
+  await expect(page.locator('.onboard .eyebrow')).toHaveText('Step 2 of 2');
   await page.locator('[data-action="ob-back"]').click();
-  await expect(page.locator('.onboard .eyebrow')).toHaveText('Bước 1 / 2');
+  await expect(page.locator('.onboard .eyebrow')).toHaveText('Step 1 of 2');
   await expect(page.locator('#ob-name')).toHaveValue('Alex Morgan');
 });

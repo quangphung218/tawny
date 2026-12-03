@@ -106,7 +106,7 @@ test.describe('đồng hồ giả chạy nhanh', () => {
     await page.clock.fastForward('05:00');
     // fastForward chỉ chạy mỗi hẹn giờ một lần; rec.timer đo tiếng mỗi giây nên phải runFor
     await page.clock.runFor(5_000);
-    await expect(toastWith(page, 'Mình đã tự dừng vì 5 phút không có tiếng.')).toBeVisible();
+    await expect(toastWith(page, 'Stopped automatically after 5 minutes of silence.')).toBeVisible();
     await expect(page.locator('#sil-left')).toHaveCount(0);
     await expect(page.locator('[data-action="rec-stop"]')).toHaveCount(0);
     await expect.poll(async () => !!(await noteOf(page, id)).audio).toBe(true);
@@ -119,7 +119,7 @@ test.describe('đồng hồ giả chạy nhanh', () => {
 test('GA-22 đủ giới hạn mỗi lần ghi: tự dừng và lưu đúng ở mốc giới hạn', async ({ page }) => {
   await openApp(page, { settings: { ...BASE_SETTINGS, autoEnhance: false, recording: { maxMin: 0.05, silenceMin: 0 } } });
   const id = await recordFromHome(page);
-  await expect(toastWith(page, /^Đã ghi đủ .+ giờ theo giới hạn trong Cài đặt\. Mình dừng và lưu file\./)).toBeVisible({ timeout: 10_000 });
+  await expect(toastWith(page, /^Reached the .+-hour limit set in Settings\. Recording stopped and saved\./)).toBeVisible({ timeout: 10_000 });
   await expect(page.locator('[data-action="rec-stop"]')).toHaveCount(0);
   await expect.poll(async () => (await noteOf(page, id)).audio?.duration).toBe(3);
 });
@@ -139,7 +139,7 @@ test('GA-25 cắm micro mới khi đang ghi: ghi tiếp bằng micro cũ, báo m
   await recordFromHome(page);
   await recordFor(page, 1);
   await page.evaluate(() => (window as any).__plug({ id: 'usb-2', label: 'Tai nghe USB' }));
-  await expect(toastWith(page, 'Đã nhận “Tai nghe USB”. Micro này dùng từ lần ghi sau.')).toBeVisible();
+  await expect(toastWith(page, 'Found “Tai nghe USB”. It will be used from the next recording.')).toBeVisible();
   await expect(page.locator('[data-action="rec-stop"]').first()).toBeVisible();
   await recordFor(page, 3);
   expect(await page.evaluate(() => (window as any).__streams.flatMap((s: MediaStream) => s.getAudioTracks()).filter((t: MediaStreamTrack) => t.readyState === 'live').length)).toBeGreaterThan(0);
@@ -178,9 +178,9 @@ test('GA-29 rời màn khi đang xử lý: thanh vẫn hiện kèm Mở ghi chú
   await page.locator('#sidebar .nav-item[href="#/home"]').click();
   await expect(page).toHaveURL(/#\/home$/);
   await expect(procBar(page)).toBeVisible();
-  await expect(procBar(page).locator(`a[href="#/note/${id}"]`)).toContainText('Mở ghi chú');
+  await expect(procBar(page).locator(`a[href="#/note/${id}"]`)).toContainText('Open note');
   await expectLayoutSane(page);
-  await expect(toastWith(page, 'đã tóm tắt xong')).toBeVisible({ timeout: 15_000 });
+  await expect(toastWith(page, 'finished the summary')).toBeVisible({ timeout: 15_000 });
   await expect(procBar(page)).toHaveCount(0);
   await expect(page).toHaveURL(/#\/home$/);
   expect((await noteOf(page, id)).enhanced).toBeTruthy();
@@ -248,7 +248,7 @@ test('GA-34 Keep transcript only (whisper.cpp): file chỉ bị xoá sau khi t�
   await expect(modal(page).locator('#modal-title')).toHaveText('Creating transcript');
   // Creating transcript: file vẫn còn
   expect((await noteOf(page, id)).audio).toBeTruthy();
-  await expect(toastWith(page, /Đã tạo \d+ transcript segments bằng whisper\.cpp/)).toBeVisible({ timeout: 15_000 });
+  await expect(toastWith(page, /Created \d+ transcript segments with whisper\.cpp/)).toBeVisible({ timeout: 15_000 });
   const n = await noteOf(page, id);
   expect(n.transcript.length).toBeGreaterThan(0);
   expect(n.audio).toBeFalsy();

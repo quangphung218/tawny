@@ -42,7 +42,7 @@ test('GA-20 rút micro khi đang ghi: dừng ghi, hộp "Microphone disconnected
 
   const modal = page.locator('#modal-root .modal');
   await expect(modal.locator('#modal-title')).toHaveText('Microphone disconnected');
-  await expect(modal).toContainText('đã dừng và lưu phần đã ghi');
+  await expect(modal).toContainText('recording stopped and what was recorded was saved');
   await expect(modal).toContainText(new RegExp(`\\((${shown}|00:0\\d)\\)`));
   await expect(page.locator('[data-action="rec-stop"]')).toHaveCount(0);
 
@@ -73,7 +73,7 @@ test('GA-23 trình duyệt bị tắt đột ngột: mở lại app hỏi khôi 
   await again.goto('/#/home');
   const modal = again.locator('#modal-root .modal');
   await expect(modal.locator('#modal-title')).toHaveText('Recover the unfinished recording?');
-  await expect(modal).toContainText(`đang ghi “${title}”`);
+  await expect(modal).toContainText(`while recording “${title}”`);
   await expect(modal).toContainText(`00:${String(recorded).padStart(2, '0')}`);
   await modal.locator('[data-action="recover-save"]').click();
 

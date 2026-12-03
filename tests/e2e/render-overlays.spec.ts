@@ -38,7 +38,7 @@ test('onboarding: vẽ lại giữ ô tên đang gõ, focus, mascot; sang bướ
   await expect(name).toBeFocused();
   // Gõ tiếp vào đúng chỗ con trỏ
   await page.keyboard.type(' Anh');
-  await expect(name).toHaveValue('Alex Morgan');
+  await expect(name).toHaveValue('Tuấn Anh');
 
   await page.locator('[data-form="ob-name"] button[type="submit"]').click();
   await expect(page.locator('#ob-agree-field')).toBeVisible();
@@ -92,7 +92,7 @@ test('hộp thoại: "Running 2 models" chuyển sang "Compare" tại chỗ; đ�
   await expect(page.locator('#cmp-b')).toHaveValue(other);
   expect(await same(page, cmp)).toEqual(allTrue(cmp));
   await expect(page.locator('#cmp-b-cb')).toBeFocused();
-  await expect(page.locator('#cmp-body .cmp-col').nth(1)).toContainText('Standup 14 phút');
+  await expect(page.locator('#cmp-body .cmp-col').nth(1)).toContainText('A 14-minute standup');
   // Giữ chỗ cuộn; chỉ bị kẹp lại khi nội dung mới ngắn hơn
   const after = await body.evaluate(el => ({ top: el.scrollTop, max: el.scrollHeight - el.clientHeight }));
   expect(after.top).toBe(Math.min(y, after.max));
@@ -140,7 +140,7 @@ test.describe('khung lời thoại lúc đang ghi', () => {
 
     await expect(lines).toHaveCount(2, { timeout: 10_000 });
     expect(await same(page, keep)).toEqual(allTrue(keep));
-    await expect(page.locator('#side-pane .t-count')).toHaveText('2 đoạn');
+    await expect(page.locator('#side-pane .t-count')).toHaveText('2 segments');
 
     // Đủ dòng để khung cuộn được, đang ở cuối thì vẫn ở cuối
     const body = page.locator('#transcript-body');

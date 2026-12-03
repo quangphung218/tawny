@@ -27,18 +27,22 @@ async function createFolder(page: Page, name: string) {
   await expect(editInput(page)).toBeFocused();
   await editInput(page).fill(name);
   await page.keyboard.press('Enter');
-  await expect(toastWith(page, `Đã tạo thư mục “${name}”.`)).toBeVisible();
+  await expect(toastWith(page, `Created folder “${name}”.`)).toBeVisible();
 }
 /** Mở menu … của thư mục và chờ nó hiện */
 async function openFolderMenu(page: Page, name: string) {
   await folderBtn(page, name).locator('[data-action="folder-menu"]').click();
   await expect(menu(page)).toBeVisible();
 }
-/** Mở menu … của ghi chú rồi menu con Move to folder */
+/** Mở menu … của ghi chú rồi menu con Chuyển vào thư mục */
 async function openMove(page: Page) {
   await page.locator('.toolbar [data-action="open-note-menu"]').click();
   await expect(menu(page)).toBeVisible();
-  await menu(page).locator('[data-action="move-note"]').hover();
+  // Rê vào mép phải của mục cha: ở 390px menu con lật sang trái và che phần giữa của mục cha (chữ English ngắn hơn nên
+  // menu hẹp hơn), rê vào giữa thì Playwright thấy menu con nằm đè lên điểm đó và thử lại mãi.
+  const parent = menu(page).locator('[data-action="move-note"]');
+  const box = (await parent.boundingBox())!;
+  await parent.hover({ position: { x: box.width - 6, y: box.height / 2 } });
   await expect(menu(page, 1)).toBeVisible();
   return menu(page, 1).locator('[data-action="note-folder-pick"]');
 }
@@ -48,7 +52,7 @@ test('người dùng mới: mục Thư mục trống có gợi ý và nút tạo
   await userWithoutSample(page);
   await expect(section(page).locator('[data-action="go-folder"]')).toHaveCount(0);
   await expect(section(page)).toContainText('Group notes by project, client or topic.');
-  await expect(section(page).locator('[data-action="folder-new"]')).toHaveText(/Thư mục mới/);
+  await expect(section(page).locator('[data-action="folder-new"]')).toHaveText(/New folder/);
 
   // Tạo: dòng ô nhập thay nút; tên rỗng báo lỗi ngay dưới ô; rồi hai thư mục theo thứ tự tạo
   await section(page).locator('[data-action="folder-new"]').click();
@@ -61,20 +65,20 @@ test('người dùng mới: mục Thư mục trống có gợi ý và nút tạo
   await page.keyboard.press('Enter');
   await expect(folderBtn(page, 'Dự án Sao Mai')).toBeVisible();
   await expect(folderBtn(page, 'Dự án Sao Mai').locator('[data-action="folder-menu"]')).toBeFocused();
-  await createFolder(page, 'Customers');
-  await expect(section(page).locator('[data-action="go-folder"] .od-truncate')).toHaveText(['Dự án Sao Mai', 'Customers']);
+  await createFolder(page, 'Khách hàng');
+  await expect(section(page).locator('[data-action="go-folder"] .od-truncate')).toHaveText(['Dự án Sao Mai', 'Khách hàng']);
 
   // Trùng tên không phân biệt hoa thường; Esc bỏ dòng tạo
   await section(page).locator('[data-action="folder-new"]').click();
   await editInput(page).fill('khách HÀNG');
   await page.keyboard.press('Enter');
-  await expect(page.locator('#sidebar [data-folder-error]')).toHaveText('Đã có thư mục “Khách hàng”. Chọn tên khác.');
+  await expect(page.locator('#sidebar [data-folder-error]')).toHaveText('There’s already a folder named “Khách hàng”. Choose another name.');
   await page.keyboard.press('Escape');
   await expect(editInput(page)).toHaveCount(0);
   await expect(section(page).locator('[data-action="folder-new"]')).toBeFocused();
 
   await reload(page);
-  await expect(section(page).locator('[data-action="go-folder"] .od-truncate')).toHaveText(['Dự án Sao Mai', 'Customers']);
+  await expect(section(page).locator('[data-action="go-folder"] .od-truncate')).toHaveText(['Dự án Sao Mai', 'Khách hàng']);
 
   // Đổi tên qua menu …: ô nhập tại chỗ, chữ chọn sẵn, Enter lưu
   await openFolderMenu(page, 'Dự án Sao Mai');
@@ -86,15 +90,15 @@ test('người dùng mới: mục Thư mục trống có gợi ý và nút tạo
   expect(await editInput(page).evaluate((i: HTMLInputElement) => [i.selectionStart, i.selectionEnd])).toEqual([0, 'Dự án Sao Mai'.length]);
   await page.keyboard.type('Sao Mai 2026');
   await page.keyboard.press('Enter');
-  await expect(toastWith(page, 'Đã đổi tên thư mục thành “Sao Mai 2026”.')).toBeVisible();
+  await expect(toastWith(page, 'Renamed folder to “Sao Mai 2026”.')).toBeVisible();
   await expect(editInput(page)).toHaveCount(0);
 
   // Nhấp đúp tên cũng đổi tên; rời ô (bấm chỗ khác) lưu luôn
-  await folderBtn(page, 'Customers').locator('[data-action="go-folder"]').dblclick();
-  await expect(editInput(page)).toHaveValue('Customers');
+  await folderBtn(page, 'Khách hàng').locator('[data-action="go-folder"]').dblclick();
+  await expect(editInput(page)).toHaveValue('Khách hàng');
   await editInput(page).fill('Đối tác');
   await page.locator('#view').click();
-  await expect(toastWith(page, 'Đã đổi tên thư mục thành “Đối tác”.')).toBeVisible();
+  await expect(toastWith(page, 'Renamed folder to “Đối tác”.')).toBeVisible();
   await reload(page);
   await expect(section(page).locator('[data-action="go-folder"] .od-truncate')).toHaveText(['Sao Mai 2026', 'Đối tác']);
 
@@ -102,7 +106,7 @@ test('người dùng mới: mục Thư mục trống có gợi ý và nút tạo
   await openFolderMenu(page, 'Sao Mai 2026');
   await menu(page).locator('[data-action="folder-delete"]').click();
   await expect(page.locator('#modal-root')).toBeEmpty();
-  await expect(toastWith(page, 'Đã xoá thư mục “Sao Mai 2026”.')).toBeVisible();
+  await expect(toastWith(page, 'Deleted folder “Sao Mai 2026”.')).toBeVisible();
   await expect(section(page).locator('[data-action="go-folder"] .od-truncate')).toHaveText(['Đối tác']);
   await reload(page);
   expect((await stored(page)).folders).toEqual(['Đối tác']);
@@ -162,7 +166,7 @@ test('menu … của thư mục: neo cạnh nút, đóng khi bấm ra ngoài hay
 
 test('chuyển ghi chú vào/ra thư mục từ menu con: số đếm cập nhật ngay, lọc đúng, còn sau khi tải lại; Thư mục mới ngay trong menu', async ({ page }) => {
   await userWithoutSample(page);
-  await createFolder(page, 'Customers');
+  await createFolder(page, 'Khách hàng');
   await page.goto('/#/note/' + MINE.id);
   let picks = await openMove(page);
   await expect(page.locator('#modal-root')).toBeEmpty();
@@ -171,17 +175,17 @@ test('chuyển ghi chú vào/ra thư mục từ menu con: số đếm cập nh�
   await expect(picks.first()).toHaveAttribute('role', 'menuitemradio');
   await picks.last().click();
   await expect(menu(page)).toHaveCount(0);
-  await expect(toastWith(page, 'Đã chuyển vào thư mục “Khách hàng”.')).toBeVisible();
+  await expect(toastWith(page, 'Moved to folder “Khách hàng”.')).toBeVisible();
   await expect(page.locator('.toolbar [data-action="open-note-menu"]')).toBeFocused();
-  await expect(folderBtn(page, 'Customers').locator('[data-action="go-folder"] .small')).toHaveText('1');
-  await expect(page.locator('.editor-head .small').first()).toContainText('Customers');
+  await expect(folderBtn(page, 'Khách hàng').locator('[data-action="go-folder"] .small')).toHaveText('1');
+  await expect(page.locator('.editor-head .small').first()).toContainText('Khách hàng');
   await expect(page.locator('#folder-select')).toHaveValue(/^f-/);
 
   await reload(page);
   expect((await stored(page)).notes).toEqual([[MINE.id, expect.stringMatching(/^f-/)]]);
-  await folderBtn(page, 'Customers').locator('[data-action="go-folder"]').click();
+  await folderBtn(page, 'Khách hàng').locator('[data-action="go-folder"]').click();
   await expect(page).toHaveURL(/#\/notes$/);
-  await expect(page.locator('.folder-nav [aria-pressed="true"]')).toContainText('Customers');
+  await expect(page.locator('.folder-nav [aria-pressed="true"]')).toContainText('Khách hàng');
   await expect(page.locator('#view .note-row')).toHaveCount(1);
 
   // Bỏ khỏi thư mục bằng bàn phím: mũi tên phải mở menu con, Enter chọn
@@ -197,7 +201,7 @@ test('chuyển ghi chú vào/ra thư mục từ menu con: số đếm cập nh�
   await page.keyboard.press('ArrowRight');
   await page.keyboard.press('Enter');
   await expect(toastWith(page, 'Note removed from its folder.')).toBeVisible();
-  await expect(folderBtn(page, 'Customers').locator('[data-action="go-folder"] .small')).toHaveText('0');
+  await expect(folderBtn(page, 'Khách hàng').locator('[data-action="go-folder"] .small')).toHaveText('0');
 
   // Thư mục mới ngay trong menu con: tạo rồi chuyển vào luôn
   picks = await openMove(page);
@@ -209,12 +213,12 @@ test('chuyển ghi chú vào/ra thư mục từ menu con: số đếm cập nh�
   await inp.fill('Dự án B');
   await page.keyboard.press('Enter');
   await expect(menu(page)).toHaveCount(0);
-  await expect(toastWith(page, 'Đã tạo thư mục “Dự án B” và chuyển ghi chú vào.')).toBeVisible();
+  await expect(toastWith(page, 'Created folder “Dự án B” and moved the note into it.')).toBeVisible();
   await expect(folderBtn(page, 'Dự án B').locator('[data-action="go-folder"] .small')).toHaveText('1');
 
   // Ô chọn ở đầu ghi chú cũng dùng thư mục của người dùng
-  await page.locator('#folder-select').selectOption({ label: 'Customers' });
-  await expect(folderBtn(page, 'Customers').locator('[data-action="go-folder"] .small')).toHaveText('1');
+  await page.locator('#folder-select').selectOption({ label: 'Khách hàng' });
+  await expect(folderBtn(page, 'Khách hàng').locator('[data-action="go-folder"] .small')).toHaveText('1');
   await expect(folderBtn(page, 'Dự án B').locator('[data-action="go-folder"] .small')).toHaveText('0');
 });
 
@@ -262,7 +266,7 @@ test('xoá thư mục đang có ghi chú và đang lọc: xoá ngay, ghi chú v�
   await expect(section(page).locator('[data-action="folder-new"]')).toBeFocused();
   expect(await stored(page)).toEqual({ folders: [], notes: [[MINE.id, '']] });
 
-  const t = toastWith(page, 'Đã xoá thư mục “Dự án”. 1 ghi chú về không thư mục.');
+  const t = toastWith(page, 'Deleted folder “Dự án”. 1 note is now in no folder.');
   await t.getByRole('button', { name: 'Undo' }).click();
   await expect(folderBtn(page, 'Dự án').locator('[data-action="go-folder"] .small')).toHaveText('1');
   await expect(folderBtn(page, 'Dự án').locator('[data-action="folder-menu"]')).toBeFocused();
@@ -270,12 +274,12 @@ test('xoá thư mục đang có ghi chú và đang lọc: xoá ngay, ghi chú v�
   expect(await stored(page)).toEqual({ folders: ['Dự án'], notes: [[MINE.id, expect.stringMatching(/^f-/)]] });
 });
 
-test('dữ liệu mẫu có bốn thư mục riêng; Delete sample data thì thư mục mẫu không còn ghi chú cũng mất, thư mục tự tạo giữ nguyên', async ({ page }) => {
+test('dữ liệu mẫu có bốn thư mục riêng; Xoá dữ liệu mẫu thì thư mục mẫu không còn ghi chú cũng mất, thư mục tự tạo giữ nguyên', async ({ page }) => {
   await openApp(page);
   await expect(section(page).locator('[data-action="go-folder"] .od-truncate')).toHaveText(['Product', 'Hiring', 'Customers', 'Personal']);
   await createFolder(page, 'Của tôi');
   await page.locator('[data-action="sample-clear"]').click();
-  await expect(modal(page)).toContainText('Thư mục mẫu không còn ghi chú nào (Sản phẩm, Tuyển dụng, Khách hàng, Cá nhân) cũng được bỏ.');
+  await expect(modal(page)).toContainText('Sample folders left with no notes (Product, Hiring, Customers, Personal) will also be removed.');
   await modal(page).locator('[data-action="confirm-ok"]').click();
   await expect(section(page).locator('[data-action="go-folder"] .od-truncate')).toHaveText(['Của tôi']);
   await reload(page);
@@ -334,6 +338,7 @@ test('dữ liệu cũ (v3) gắn thư mục cố định: chỉ thư mục có g
     localStorage.setItem(k, JSON.stringify(s));
   }, { k: STORE_KEY, note: MINE });
   await reload(page);
-  await expect(section(page).locator('[data-action="go-folder"] .od-truncate')).toHaveText(['Customers', 'Personal']);
-  expect(await stored(page)).toEqual({ folders: ['Customers', 'Personal'], notes: [['n-old-1', 'ca-nhan'], ['n-old-2', 'khach-hang'], ['n-old-3', '']] });
+  // Dữ liệu v3 là của người dùng cũ (bản tiếng Việt): thư mục tạo lại lấy tên từ bộ thư mục cố định tiếng Việt, không dịch
+  await expect(section(page).locator('[data-action="go-folder"] .od-truncate')).toHaveText(['Khách hàng', 'Cá nhân']);
+  expect(await stored(page)).toEqual({ folders: ['Khách hàng', 'Cá nhân'], notes: [['n-old-1', 'ca-nhan'], ['n-old-2', 'khach-hang'], ['n-old-3', '']] });
 });
