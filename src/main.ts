@@ -26,6 +26,7 @@ import './styles/states.css';
 import { isDesktop } from './config/platform';
 import { state } from './core/state';
 import { initTheme } from './core/theme';
+import { recoverAfterBoot } from './desktop/crash';
 import { initMenubar } from './desktop/menubar';
 import { initShortcut } from './desktop/shortcut';
 import { PEOPLE } from './data/sample';
@@ -33,7 +34,6 @@ import { announceStoreIssue } from './data/save';
 import { installEvents } from './events';
 import './core/select';
 import './overlays/fields';
-import { checkRecovery } from './recording/recovery';
 import { listMics, perm } from './recording/devices';
 import { purgeOldAudio } from './recording/files';
 import { render } from './router';
@@ -53,4 +53,5 @@ announceStoreIssue();
 // Icon menubar (bản desktop): trạng thái ghi, Bắt đầu/Dừng ghi
 if (isDesktop()) { initMenubar(); initShortcut(); }
 purgeOldAudio();
-if (state.settings.onboarded) setTimeout(checkRecovery, 400);
+// Hỏi khôi phục bản ghi dở; trang nạp lại sau crash (bản desktop) thì báo thêm một dòng (desktop/crash.ts)
+setTimeout(() => { void recoverAfterBoot(!!state.settings.onboarded); }, 400);
