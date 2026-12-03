@@ -37,7 +37,7 @@ export function setupUpdater(o: { isAppUrl: (url: string) => boolean; recording:
   const disabled = (): UpdateState => ({ auto: readAuto(), mode, status: 'disabled', current: app.getVersion() });
 
   ipcMain.handle('cu-not:updates', async (e, op: unknown, arg?: unknown) => {
-    if (!o.isAppUrl(e.senderFrame?.url || '')) throw new Error('Không được phép');
+    if (!o.isAppUrl(e.senderFrame?.url || '')) throw new Error('Not allowed');
     const c = controller;
     if (op === 'state') return c ? c.state() : disabled();
     if (!c) return op === 'set-auto' ? (writeAuto(arg === true), disabled()) : disabled();
@@ -45,7 +45,7 @@ export function setupUpdater(o: { isAppUrl: (url: string) => boolean; recording:
     if (op === 'check') { await c.check(); return c.state(); }
     if (op === 'restart') return c.restart();
     if (op === 'download') return c.download();
-    throw new Error('Lệnh cập nhật không hợp lệ');
+    throw new Error('Unknown updates op');
   });
 
   if (!updatable()) return;

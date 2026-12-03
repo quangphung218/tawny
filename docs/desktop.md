@@ -109,7 +109,7 @@ Cập nhật trong app (`electron/updater.ts`, quyết định ở `electron/upd
 | macOS | Chỉ báo, nút Download mở trang release. Squirrel.Mac từ chối app chỉ ký ad-hoc, nên không gọi `quitAndInstall`. Khi có Developer ID và notarize: đổi `updateMode` cho `darwin` sang `install` (target `zip` đã có để sinh `latest-mac.yml`). |
 | Linux deb | Chỉ báo, nút Download. Không tự cài vì cần quyền root. |
 
-Kiểm 30 giây sau khi mở rồi mỗi 6 giờ, chỉ khi công tắc "Check for updates automatically" (Cài đặt › Updates, lưu ở `userData/updates.json`, mặc định bật) đang bật; "Check now" kiểm ngay. App chỉ gọi `https://github.com/quangphung218/hootnote/releases`, không gửi dữ liệu nào khác. electron-updater kiểm sha512 theo `latest*.yml`; bản bằng hay thấp hơn bản đang chạy bị bỏ qua (`isNewer`, `allowDowngrade: false`). Lỗi mạng lúc tự kiểm thì im lặng, lần sau thử lại. Chạy từ mã nguồn (không có `app-update.yml`) thì mục Updates hiện "not available". Chữ của mục này viết tiếng Anh ở `src/i18n/updates.ts`.
+Kiểm 30 giây sau khi mở rồi mỗi 6 giờ, chỉ khi công tắc "Check for updates automatically" (Cài đặt › Updates, lưu ở `userData/updates.json`, mặc định bật) đang bật; "Check now" kiểm ngay. App chỉ gọi `https://github.com/quangphung218/hootnote/releases`, không gửi dữ liệu nào khác. electron-updater kiểm sha512 theo `latest*.yml`; bản bằng hay thấp hơn bản đang chạy bị bỏ qua (`isNewer`, `allowDowngrade: false`). Lỗi mạng lúc tự kiểm thì im lặng, lần sau thử lại. Chạy từ mã nguồn (không có `app-update.yml`) thì mục Updates hiện "not available". Chữ của mục này nằm ở vùng `updates` của từ điển (`src/i18n/en/updates.ts`, `src/i18n/vi/updates.ts`), gọi qua `t()`.
 
 ## Icon app
 

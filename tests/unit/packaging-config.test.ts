@@ -197,8 +197,10 @@ describe('preload: API cần cunot-helper chỉ có trên macOS', () => {
 describe('chữ UI của phần cập nhật gom ở src/i18n', () => {
   it('src/desktop/updates.ts không có chữ hiển thị viết tay', () => {
     const src = read('src/desktop/updates.ts');
-    // Chữ nằm trong UPDATES_TEXT (src/i18n/updates.ts): button và hint chỉ dùng T.xxx
+    // Chữ nằm ở vùng "updates" của từ điển (src/i18n/en/updates.ts, src/i18n/vi/updates.ts), gọi qua t('updates.…')
     expect(src).not.toMatch(/>(Restart|Download|Check now|Updates)</);
-    expect(readdirSync(path.join(ROOT, 'src', 'i18n'))).toContain('updates.ts');
+    expect(src).not.toMatch(/['"`](Restart to update|Check now|Download)['"`]/);
+    expect(src).toMatch(/t\('updates\.checkNow'\)/);
+    for (const l of ['en', 'vi']) expect(readdirSync(path.join(ROOT, 'src', 'i18n', l)), l).toContain('updates.ts');
   });
 });

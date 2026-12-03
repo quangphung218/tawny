@@ -4,7 +4,7 @@ import { replaceState } from '../../src/core/state';
 import { fresh } from '../../src/data/store';
 import { renderSettings } from '../../src/screens/settings';
 import { updatesUi, updatesRestart } from '../../src/desktop/updates';
-import { UPDATES_TEXT } from '../../src/i18n/updates';
+import { setLocale, t } from '../../src/i18n';
 import type { UpdateState } from '../../src/platform/bridge';
 
 /* Bản desktop trên Windows, Linux: không có cunot-helper (lịch macOS, app họp dùng micro, âm thanh của máy qua Core Audio),
@@ -71,15 +71,15 @@ describe('Cài đặt › Updates', () => {
     expect(ids.indexOf('updates')).toBe(ids.indexOf('data') + 1);
     const sw = h.querySelector('[data-action="updates-toggle"]') as HTMLInputElement;
     expect(sw.checked).toBe(true);
-    expect(sw.closest('label')!.textContent).toContain(UPDATES_TEXT.autoLabel);
-    expect(h.querySelector('[data-action="updates-check"]')!.textContent).toContain(UPDATES_TEXT.checkNow);
+    expect(sw.closest('label')!.textContent).toContain(t('updates.autoLabel'));
+    expect(h.querySelector('[data-action="updates-check"]')!.textContent).toContain(t('updates.checkNow'));
     expect(h.querySelector('#s-updates')!.textContent).toContain('Version 0.1.0');
   });
   it('đã tải xong (install): nút Restart to update; đang kiểm thì Check now bị khoá', () => {
     desktop('win32', { updates: updates() });
     updatesUi.state = { auto: true, mode: 'install', status: 'ready', current: '0.1.0', version: '0.2.0' };
     let h = settings();
-    expect(h.querySelector('[data-action="updates-restart"]')!.textContent).toContain(UPDATES_TEXT.restart);
+    expect(h.querySelector('[data-action="updates-restart"]')!.textContent).toContain(t('updates.restart'));
     expect(h.querySelector('[data-action="updates-download"]')).toBeNull();
     updatesUi.state = { auto: true, mode: 'install', status: 'checking', current: '0.1.0' };
     h = settings();
@@ -89,9 +89,9 @@ describe('Cài đặt › Updates', () => {
     desktop('darwin', { updates: updates() });
     updatesUi.state = { auto: true, mode: 'notify', status: 'available', current: '0.1.0', version: '0.2.0' };
     const h = settings();
-    expect(h.querySelector('[data-action="updates-download"]')!.textContent).toContain(UPDATES_TEXT.download);
+    expect(h.querySelector('[data-action="updates-download"]')!.textContent).toContain(t('updates.download'));
     expect(h.querySelector('[data-action="updates-restart"]')).toBeNull();
-    expect(h.querySelector('#s-updates')!.textContent).toContain(UPDATES_TEXT.notifyHint.darwin);
+    expect(h.querySelector('#s-updates')!.textContent).toContain(t('updates.notifyHint.darwin'));
   });
   it('tắt công tắc: hiện đúng trạng thái đã lưu', () => {
     desktop('linux', { updates: updates() });
@@ -104,13 +104,24 @@ describe('Cài đặt › Updates', () => {
     const h = settings();
     expect((h.querySelector('[data-action="updates-toggle"]') as HTMLInputElement).disabled).toBe(true);
     expect(h.querySelector('[data-action="updates-check"]')!.getAttribute('aria-disabled')).toBe('true');
-    expect(h.querySelector('#s-updates')!.textContent).toContain(UPDATES_TEXT.status.disabled);
+    expect(h.querySelector('#s-updates')!.textContent).toContain(t('updates.status.disabled'));
+  });
+  it('giao diện tiếng Việt: mục Updates lấy chữ từ từ điển vi', () => {
+    desktop('darwin', { updates: updates() });
+    updatesUi.state = { auto: true, mode: 'notify', status: 'none', current: '0.1.0' };
+    setLocale('vi');
+    try {
+      const h = settings();
+      expect(h.querySelector('[data-target="updates"]')!.textContent).toBe('Cập nhật');
+      expect(h.querySelector('#s-updates')!.textContent).toContain('Phiên bản 0.1.0');
+      expect(h.querySelector('#s-updates')!.textContent).toContain('Đang dùng bản mới nhất');
+    } finally { setLocale('en'); }
   });
   it('bấm Restart khi đang ghi: tiến trình chính từ chối, renderer báo dừng ghi trước', async () => {
     const api = updates();
     desktop('win32', { updates: api });
     await updatesRestart();
     expect(api.restart).toHaveBeenCalledTimes(1);
-    expect(document.body.textContent).toContain(UPDATES_TEXT.recordingBlocked);
+    expect(document.body.textContent).toContain(t('updates.recordingBlocked'));
   });
 });

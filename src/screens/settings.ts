@@ -7,7 +7,6 @@ import { acceleratorKeys, DEFAULT_SHORTCUT } from '../config/shortcut';
 import { shortcutCfg, shortcutUi } from '../desktop/shortcut';
 import { desktopOs, isDesktop, macOnlyHidden, noSystemAudio } from '../config/platform';
 import { hasUpdates, updatesSectionHtml } from '../desktop/updates';
-import { UPDATES_TEXT } from '../i18n/updates';
 import { isCloud, privCfg } from '../config/privacy';
 import { consentShown, recCfg } from '../config/recording';
 import { $, $$, esc, icon, IS_MAC, MOD_LABEL } from '../core/dom';
@@ -39,7 +38,7 @@ export function renderSettings() {
   // Windows, Linux: không có Lịch trên máy Mac (cunot-helper). Bản desktop có thêm Updates (src/desktop/updates.ts)
   const noMac = macOnlyHidden();
   if (noMac) nav.splice(nav.findIndex(([id]) => id === 'calendar'), 1);
-  if (hasUpdates()) nav.splice(nav.findIndex(([id]) => id === 'data') + 1, 0, ['updates', UPDATES_TEXT.nav]);
+  if (hasUpdates()) nav.splice(nav.findIndex(([id]) => id === 'data') + 1, 0, ['updates', t('updates.nav')]);
   const advChanged = !rc.noise || !rc.echo || !rc.agc || !rc.precheck || !rc.countdown || rc.silenceMin !== 15 || rc.maxMin !== 180 || !rc.diarize || privCfg().cloudSpeech !== 'ask';
   const advOpen = ui.advOpen === undefined ? advChanged : ui.advOpen;
   const sel = (id, key, label, opts, cur) => `<label class="sr-only" for="${id}">${label}</label><select class="input select-inline" id="${id}" data-action="setting-select" data-key="${key}">${opts.map(([v, txt]) => `<option value="${v}" ${String(cur) === String(v) ? 'selected' : ''}>${txt}</option>`).join('')}</select>`;
