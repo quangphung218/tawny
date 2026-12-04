@@ -1,18 +1,21 @@
 // Tách người nói (sherpa-onnx) cho bản đóng gói, npm run dist:mac gọi hai lần:
 //   node scripts/fetch-diarize.mjs              trước electron-builder: tải model và binary sherpa-onnx-offline-speaker-diarization
-//                                               (bản macOS arm64 chính thức của k2-fsa/sherpa-onnx) nếu thiếu, luôn kiểm SHA-256,
-//                                               chép binary cùng thư viện nó cần vào resources/diarize/bin (không commit)
-//   node scripts/fetch-diarize.mjs --check-app  sau electron-builder: kiểm CuNot.app có model đúng SHA-256, binary arm64 đã ký và
-//                                               mọi thư viện nó cần ở Contents/Resources/diarize, rồi chạy binary đó trên 1 giây im lặng
-// electron-builder.yml chép resources/diarize vào Contents/Resources/diarize; electron/diarize.ts đọc từ đó.
+//                                               (bản dựng sẵn chính thức của k2-fsa/sherpa-onnx cho macOS arm64, Linux x64,
+//                                               Windows x64) nếu thiếu, luôn kiểm SHA-256, chép binary cùng thư viện nó cần
+//                                               vào resources/diarize/bin (không commit)
+//   node scripts/fetch-diarize.mjs --check-app  sau electron-builder: kiểm bản đóng gói (scripts/app-layout.mjs) có model đúng
+//                                               SHA-256, binary và mọi thư viện nó cần ở <tài nguyên>/diarize (macOS: arm64, đã ký),
+//                                               rồi chạy binary đó trên 1 giây im lặng
+// electron-builder.yml chép resources/diarize vào <tài nguyên>/diarize; electron/diarize.ts đọc từ đó. Model giống nhau trên mọi OS.
 // Không dùng addon sherpa-onnx-node: Electron chặn external buffer mà addon tạo ("External buffers are not allowed").
 // Chạy lại không tải lại: file đã khớp SHA-256 thì giữ nguyên. Sai SHA-256, không tải được hay .app thiếu gì thì dừng (exit 1).
 import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { accessSync, constants, createReadStream, existsSync, mkdirSync, mkdtempSync, readdirSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { accessSync, chmodSync, constants, copyFileSync, createReadStream, existsSync, mkdirSync, mkdtempSync, readdirSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
+import { resourcesDir } from './app-layout.mjs';
 import { APP_PATH, machoDeps, stageBinary } from './whisper-bundle.mjs';
 
 export const ROOT = path.resolve(import.meta.dirname, '..');
@@ -21,8 +24,11 @@ export const DIARIZE_DIR = path.join(ROOT, 'resources', 'diarize');
 export const SRC_DIR = path.join(ROOT, 'resources', 'diarize-src');
 /** Thư mục tách người nói trong .app: process.resourcesPath (Contents/Resources) + diarize, như diarizeRoot() ở electron/diarize.ts. */
 export const APP_DIARIZE = path.join('Contents', 'Resources', 'diarize');
-/** BINARY ở electron/diarize-worker.ts: binary nằm ở bin/ trong thư mục diarize, thư viện nằm cạnh nó. */
-export const BINARY = path.join('bin', 'sherpa-onnx-offline-speaker-diarization');
+/** binaryName ở electron/diarize-worker.ts: binary nằm ở bin/ trong thư mục diarize, thư viện nằm cạnh nó. */
+export const binaryName = (platform = process.platform) => path.join('bin', `sherpa-onnx-offline-speaker-diarization${platform === 'win32' ? '.exe' : ''}`);
+export const BINARY = binaryName();
+/** Thư mục tách người nói của một bản đóng gói */
+export const appDiarizeDir = (app, platform = process.platform) => path.join(resourcesDir(app, platform), 'diarize');
 const SYSTEM_LIB = /^(\/usr\/lib\/|\/System\/Library\/)/;
 /* Tên file khớp SEGMENTATION_FILE và EMBEDDING_FILE ở electron/diarize-worker.ts.
    URL ghim theo commit của repo Hugging Face (resolve/<commit>/), không theo main hay asset release: asset release của GitHub
@@ -45,14 +51,25 @@ export const MODELS = [
     sha256: '98daf9bcf1c8abf3db374fec4c27a5eda7c58705bb3f180d057b085a72a88bb5',
   },
 ];
-/* Bản dựng sẵn macOS arm64, thư viện động, không TTS (release v1.13.8 của k2-fsa/sherpa-onnx, SHA-256 theo digest của asset
-   trên GitHub). Có bin/sherpa-onnx-offline-speaker-diarization và lib/ (libonnxruntime…). */
-export const SHERPA = {
-  version: '1.13.8',
-  file: 'sherpa-onnx-v1.13.8-osx-arm64-shared-no-tts.tar.bz2',
-  url: 'https://github.com/k2-fsa/sherpa-onnx/releases/download/v1.13.8/sherpa-onnx-v1.13.8-osx-arm64-shared-no-tts.tar.bz2',
-  sha256: '91b96512c4fa1960f8a9ed5360a6c8dda53a4b5015d0590244f14086a234557a',
+/* Bản dựng sẵn, thư viện động, không TTS (release v1.13.8 của k2-fsa/sherpa-onnx, SHA-256 theo digest của asset trên GitHub,
+   kiểm lại bằng shasum 04/12/2026).
+   macOS arm64: bin/sherpa-onnx-offline-speaker-diarization và lib/ (libonnxruntime…), đổi sang @executable_path khi chép.
+   Linux x64: binary có RUNPATH $ORIGIN, nên chép lib/libonnxruntime.so cạnh binary trong bin/.
+   Windows x64 (MT: CRT tĩnh, không cần Visual C++ Redistributable): bin/ đã có .exe và onnxruntime*.dll nằm cạnh. */
+const SHERPA_VERSION = '1.13.8';
+const SHERPA_BUILDS = {
+  darwin: { name: 'osx-arm64-shared-no-tts', sha256: '91b96512c4fa1960f8a9ed5360a6c8dda53a4b5015d0590244f14086a234557a' },
+  linux: { name: 'linux-x64-shared-no-tts', sha256: 'd0f96c8b65c6cd0974fada22737e337de81bc8cd2abbec2e39caf358b1eec5fc' },
+  win32: { name: 'win-x64-shared-MT-Release-no-tts', sha256: '4b0a94f7b5c606b1b64a19a831c2127559e4b3d34e195465ebc7be73d9ed4783' },
 };
+/** Gói sherpa-onnx cho hệ điều hành platform; null nếu không có bản dựng sẵn */
+export function sherpaFor(platform = process.platform) {
+  const b = SHERPA_BUILDS[platform];
+  if (!b) return null;
+  const file = `sherpa-onnx-v${SHERPA_VERSION}-${b.name}.tar.bz2`;
+  return { version: SHERPA_VERSION, file, url: `https://github.com/k2-fsa/sherpa-onnx/releases/download/v${SHERPA_VERSION}/${file}`, sha256: b.sha256 };
+}
+export const SHERPA = sherpaFor('darwin');
 
 const rel = p => path.relative(ROOT, p) || p;
 const isExec = f => { try { accessSync(f, constants.X_OK); return statSync(f).isFile(); } catch { return false; } };
@@ -117,9 +134,14 @@ const signatureOf = file => { const r = run('codesign', ['--verify', '--strict',
  * mọi thư viện ngoài hệ thống mà binary và các .dylib trong bin/ cần đều là @executable_path|@loader_path/<tên> có file trong bin/,
  * và (khi signed) mọi file đều có chữ ký hợp lệ. Trả danh sách lỗi, rỗng là đủ.
  */
-export function checkBinary(dir, { depsOf = machoDeps, archs = archsOf, signed = null } = {}) {
-  const bin = path.join(dir, BINARY); const binDir = path.dirname(bin);
+export function checkBinary(dir, { depsOf = machoDeps, archs = archsOf, signed = null, platform = process.platform } = {}) {
+  const bin = path.join(dir, binaryName(platform)); const binDir = path.dirname(bin);
   if (!isExec(bin)) return [`thiếu ${bin} (hoặc không có quyền chạy)`];
+  // Linux, Windows: thư viện của bản dựng sẵn phải nằm cạnh binary (RUNPATH $ORIGIN, thư mục của .exe)
+  if (platform !== 'darwin') {
+    const lib = platform === 'win32' ? 'onnxruntime.dll' : 'libonnxruntime.so';
+    return existsSync(path.join(binDir, lib)) ? [] : [`thiếu ${path.join(binDir, lib)} (thư viện binary tách người nói cần)`];
+  }
   const problems = [];
   const a = archs(bin);
   if (!a.includes('arm64')) problems.push(`${BINARY} không có kiến trúc arm64 (lipo: ${a.join(' ') || 'không đọc được'})`);
@@ -164,19 +186,34 @@ export async function probeBinary(dir, { worker = path.join(ROOT, 'dist-electron
   } finally { rmSync(tmp, { recursive: true, force: true }); }
 }
 
-/** Giải nén gói sherpa-onnx, chép binary cùng thư viện nó cần vào resources/diarize/bin (đổi sang @executable_path, ký ad-hoc). */
-function stageSherpa(tarball) {
+/** Windows: tar của Git Bash (GNU) hiểu "D:\\…" là máy ở xa; dùng bsdtar của Windows */
+const TAR = process.platform === 'win32' ? path.join(process.env.SystemRoot || 'C:\\Windows', 'System32', 'tar.exe') : 'tar';
+
+/** Giải nén gói sherpa-onnx, chép binary cùng thư viện nó cần vào resources/diarize/bin.
+    macOS: đổi sang @executable_path, ký ad-hoc. Linux: chép libonnxruntime.so cạnh binary. Windows: chép .exe và mọi .dll trong bin/. */
+function stageSherpa(tarball, platform = process.platform) {
   const out = path.join(SRC_DIR, path.basename(tarball, '.tar.bz2'));
   rmSync(out, { recursive: true, force: true });
-  const x = spawnSync('tar', ['-xjf', tarball, '-C', SRC_DIR], { encoding: 'utf8' });
-  if (x.status !== 0) throw new Error(`Không giải nén được ${path.basename(tarball)}: ${(x.stderr || '').trim()}`);
-  const src = path.join(out, BINARY);
-  if (!isExec(src)) throw new Error(`Gói ${path.basename(tarball)} không có ${BINARY}.`);
+  const x = spawnSync(TAR, ['-xjf', tarball, '-C', SRC_DIR], { encoding: 'utf8' });
+  if (x.status !== 0) throw new Error(`Không giải nén được ${path.basename(tarball)}: ${(x.stderr || x.error?.message || '').trim()}`);
+  const name = binaryName(platform);
+  const src = path.join(out, name);
+  if (!isExec(src)) throw new Error(`Gói ${path.basename(tarball)} không có ${name}.`);
   const binDir = path.join(DIARIZE_DIR, 'bin');
   rmSync(binDir, { recursive: true, force: true }); mkdirSync(binDir, { recursive: true });
-  console.log(`${BINARY} ← ${rel(src)}`);
-  const lost = stageBinary(src, path.join(DIARIZE_DIR, BINARY));
-  if (lost.length) throw new Error(`Không tìm thấy thư viện ${lost.join(', ')}.`);
+  console.log(`${name} ← ${rel(src)}`);
+  if (platform === 'darwin') {
+    const lost = stageBinary(src, path.join(DIARIZE_DIR, name));
+    if (lost.length) throw new Error(`Không tìm thấy thư viện ${lost.join(', ')}.`);
+    return;
+  }
+  const copy = (from, to, mode) => { copyFileSync(from, to); chmodSync(to, mode); console.log(`  + ${path.basename(to)} ← ${rel(from)}`); };
+  copy(src, path.join(DIARIZE_DIR, name), 0o755);
+  const libs = platform === 'win32'
+    ? readdirSync(path.dirname(src)).filter(f => f.toLowerCase().endsWith('.dll')).map(f => path.join(path.dirname(src), f))
+    : readdirSync(path.join(out, 'lib')).filter(f => /^libonnxruntime\.so/.test(f)).map(f => path.join(out, 'lib', f));
+  if (!libs.length) throw new Error(`Gói ${path.basename(tarball)} không có thư viện onnxruntime.`);
+  for (const f of libs) copy(f, path.join(binDir, path.basename(f)), 0o644);
 }
 
 function failApp(lines, fix) {
@@ -187,15 +224,15 @@ function failApp(lines, fix) {
 }
 
 async function checkApp(app) {
-  if (!existsSync(app)) failApp([`không có ${rel(app)}`], ['chạy npm run dist:mac']);
-  const name = path.basename(app); const dir = path.join(app, APP_DIARIZE);
+  if (!existsSync(app)) failApp([`không có ${rel(app)}`], ['chạy npm run dist:mac (dist:linux, dist:win)']);
+  const name = path.basename(app); const dir = appDiarizeDir(app);
   const modelProblems = await checkModels(dir);
-  const binProblems = checkBinary(dir, { signed: signatureOf });
+  const binProblems = checkBinary(dir, { signed: process.platform === 'darwin' ? signatureOf : null });
   const problems = [...modelProblems, ...binProblems].map(p => `${name}: ${p}`);
   if (problems.length) failApp(problems, ['node scripts/fetch-diarize.mjs (tải model và binary vào resources/diarize), kiểm extraResources của diarize trong electron-builder.yml, rồi xoá release/ và chạy lại npm run dist:mac']);
   const { result, problem } = await probeBinary(dir);
   if (problem) failApp([`${name}: chạy thử ${BINARY} của app: ${problem}`], ['xem lỗi trên; thiếu thư viện thì node scripts/fetch-diarize.mjs rồi xoá release/ và chạy lại npm run dist:mac']);
-  console.log(`✓ ${rel(app)} có model tách người nói (SHA-256 khớp) và ${BINARY} đã ký ở ${APP_DIARIZE}`);
+  console.log(`✓ ${rel(app)} có model tách người nói (SHA-256 khớp) và ${BINARY}${process.platform === 'darwin' ? ' đã ký' : ''} ở ${rel(dir)}`);
   console.log(`  chạy được trên 1 giây im lặng: ${result.segments.length} khúc, đỉnh RSS ${Math.round(result.maxRss / 1048576)} MB`);
 }
 
@@ -203,12 +240,13 @@ if (import.meta.url === pathToFileURL(process.argv[1] || '').href && process.arg
   const i = process.argv.indexOf('--check-app');
   await checkApp(path.resolve(process.argv[i + 1] || APP_PATH));
 } else if (import.meta.url === pathToFileURL(process.argv[1] || '').href) {
-  if (process.platform !== 'darwin') fail('scripts/fetch-diarize.mjs cần macOS (otool, install_name_tool, codesign).', 'chạy trên máy Mac.');
+  const sherpa = sherpaFor();
+  if (!sherpa) fail(`sherpa-onnx chưa có bản dựng sẵn cho ${process.platform}.`, 'chạy trên macOS, Linux hoặc Windows.');
   for (const m of MODELS) {
     try { await fetchModel(m); } catch (e) { fail(e.message, e.fix); }
   }
-  try { stageSherpa(await fetchModel(SHERPA, { dir: SRC_DIR })); } catch (e) { fail(e.message, e.fix || 'xoá resources/diarize-src rồi chạy lại node scripts/fetch-diarize.mjs.'); }
+  try { stageSherpa(await fetchModel(sherpa, { dir: SRC_DIR })); } catch (e) { fail(e.message, e.fix || 'xoá resources/diarize-src rồi chạy lại node scripts/fetch-diarize.mjs.'); }
   const problems = checkBinary(DIARIZE_DIR);
   if (problems.length) fail(`Binary tách người nói chưa dùng được: ${problems.join('; ')}`, 'xoá resources/diarize-src rồi chạy lại node scripts/fetch-diarize.mjs.');
-  console.log(`\nModel và binary tách người nói (sherpa-onnx ${SHERPA.version}) sẵn sàng ở ${rel(DIARIZE_DIR)}.`);
+  console.log(`\nModel và binary tách người nói (sherpa-onnx ${sherpa.version}) sẵn sàng ở ${rel(DIARIZE_DIR)}.`);
 }

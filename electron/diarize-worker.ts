@@ -10,8 +10,10 @@ import path from 'node:path';
 // Khai ở đây (không import electron) để scripts/diarize-measure.mjs và scripts/fetch-diarize.mjs chạy được bằng node
 export const SEGMENTATION_FILE = 'pyannote-segmentation-3-0.onnx';
 export const EMBEDDING_FILE = '3dspeaker_speech_campplus_sv_en_voxceleb_16k.onnx';
-/** Binary trong thư mục diarize (resources/diarize hay Contents/Resources/diarize), thư viện nó cần nằm cùng bin/ */
-export const BINARY = path.join('bin', 'sherpa-onnx-offline-speaker-diarization');
+/** Binary trong thư mục diarize (resources/diarize hay Contents/Resources/diarize), thư viện nó cần nằm cùng bin/
+    (macOS: @executable_path, Linux: RUNPATH $ORIGIN của bản dựng sẵn, Windows: DLL cạnh .exe) */
+export const binaryName = (platform: NodeJS.Platform = process.platform) => path.join('bin', `sherpa-onnx-offline-speaker-diarization${platform === 'win32' ? '.exe' : ''}`);
+export const BINARY = binaryName();
 export const DIARIZE_CONFIG = { threshold: 0.5, minOn: 0.3, minOff: 0.5, threads: 2 };
 
 export interface DiarizeJob { wav: string; bin: string; segmentation: string; embedding: string; threshold: number; minOn: number; minOff: number; threads: number }
@@ -71,6 +73,8 @@ export interface StartOpts {
 
 /** RSS của tiến trình pid cộng các tiến trình con trực tiếp (binary chạy dưới /usr/bin/time) */
 const psRss = (pid: number) => new Promise<number>(resolve => {
+  // Windows không có ps: không đo RSS (log ghi 0 MB)
+  if (process.platform === 'win32') { resolve(0); return; }
   execFile('/bin/ps', ['-A', '-o', 'pid=,ppid=,rss='], (err, out) => {
     if (err) { resolve(0); return; }
     let kb = 0;

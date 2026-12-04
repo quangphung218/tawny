@@ -1,9 +1,13 @@
-# Đóng gói desktop Cú Nốt (docs/spec/quyen-va-chinh-sach.md mục 3). Chạy: npm run dist:mac
-appId: app.cunot.desktop
+# Đóng gói desktop Tawny (trước đây Cú Nốt; docs/spec/quyen-va-chinh-sach.md mục 3).
+# Chạy: npm run dist:mac | dist:linux | dist:win. Release tự động: .github/workflows/release.yml (tag v*).
+# Mã định danh nội bộ (kênh IPC cu-not:*, origin app://cu-not, khoá localStorage, biến CU_NOT_*) giữ nguyên khi đổi tên:
+# xem docs/desktop.md mục "Đổi tên thành Tawny".
+appId: app.tawny.desktop
 # Tên .app, file thực thi, helper và CFBundleName phải không dấu: với "Cú Nốt", bản đóng gói chết ngay
 # lúc nạp main (SIGTRAP), kể cả khi chỉ đổi file thực thi (scripts/diagnose-packaged-launch.sh, 09/10/2026).
-# Tên hiển thị vẫn là Cú Nốt qua mac.extendInfo.CFBundleDisplayName.
-productName: CuNot
+productName: Tawny
+# Tawny-0.1.0-mac-arm64.dmg, Tawny-0.1.0-linux-x64.AppImage, Tawny-0.1.0-linux-x64.deb, Tawny-0.1.0-win-x64.exe
+artifactName: Tawny-${version}-${os}-${arch}.${ext}
 directories:
   buildResources: build
   output: release
@@ -24,17 +28,18 @@ electronFuses:
   enableEmbeddedAsarIntegrityValidation: true
 # whisper-server, thư viện đi kèm và model do scripts/whisper-bundle.mjs chép vào (không commit), lấy từ
 # resources/whisper (fetch-whisper.sh) hoặc resources/whisper-dev (whisper:dev); nằm ở Contents/Resources/whisper
+# LICENSE và THIRD_PARTY_NOTICES.md (#94) nằm cạnh whisper/, diarize/ trong thư mục tài nguyên; check-packaged-launch.mjs kiểm.
 extraResources:
+  - from: LICENSE
+    to: LICENSE
+  - from: THIRD_PARTY_NOTICES.md
+    to: THIRD_PARTY_NOTICES.md
   - from: resources/whisper-bundle
     to: whisper
     filter:
       - bin/**/*
       - models/*.bin
       - vad/*.bin
-  # cunot-helper (Swift, native/cunot-helper) do scripts/build-native.mjs build và ký vào resources/native (không commit);
-  # nằm ở Contents/Resources/native/cunot-helper
-  - from: resources/native
-    to: native
   # Tách người nói (sherpa-onnx): model và bin/sherpa-onnx-offline-speaker-diarization cùng thư viện của nó do
   # scripts/fetch-diarize.mjs tải, kiểm SHA-256 vào resources/diarize (không commit); nằm ở Contents/Resources/diarize,
   # electron/diarize.ts chạy binary từ đó. electron-builder ký ad-hoc binary và thư viện cùng app.
@@ -44,9 +49,25 @@ extraResources:
       - '*.onnx'
       - bin/**/*
 
+# Cập nhật tự động (electron/updater.ts): electron-builder sinh app-update.yml trong app và latest*.yml cạnh file cài.
+# Workflow chạy electron-builder với --publish never; release.yml tự đính kèm file vào GitHub Release draft.
+publish:
+  provider: github
+  owner: quangphung218
+  repo: hootnote
+  releaseType: draft
+
 mac:
+  # cunot-helper (Swift, native/cunot-helper) do scripts/build-native.mjs build và ký vào resources/native (không commit);
+  # nằm ở Contents/Resources/native/cunot-helper. Chỉ bản macOS: Linux, Windows không có helper.
+  extraResources:
+    - from: resources/native
+      to: native
+  # zip chỉ để electron-builder ghi latest-mac.yml (app chỉ đọc để báo bản mới, không tự cài: electron/update-policy.ts)
   target:
     - target: dmg
+      arch: [arm64]
+    - target: zip
       arch: [arm64]
   category: public.app-category.productivity
   # Sinh từ assets/icon/*.svg bằng npm run icons:build
@@ -58,23 +79,34 @@ mac:
   entitlements: build/entitlements.mac.plist
   entitlementsInherit: build/entitlements.mac.plist
   notarize: false
+  # Câu xin quyền macOS viết tiếng Anh, không dấu (tests/unit/packaging-config.test.ts kiểm extendInfo)
   extendInfo:
-    CFBundleDisplayName: Cú Nốt
-    NSMicrophoneUsageDescription: Cú Nốt dùng micro để ghi âm cuộc họp của bạn. File chỉ lưu trên máy này.
-    NSAudioCaptureUsageDescription: Cú Nốt thu âm thanh của máy (Zoom, Meet, Teams…) khi bạn chọn nguồn Micro và âm thanh của máy. File chỉ lưu trên máy này.
-    NSCalendarsFullAccessUsageDescription: 'Cú Nốt đọc lịch trên máy để gợi ý ghi cuộc họp sắp diễn ra. Lịch không rời khỏi máy.'
-    NSCalendarsUsageDescription: 'Cú Nốt đọc lịch trên máy để gợi ý ghi cuộc họp sắp diễn ra. Lịch không rời khỏi máy.'
+    CFBundleDisplayName: Tawny
+    NSMicrophoneUsageDescription: Tawny uses the microphone to record your meetings. Recordings stay on this Mac.
+    NSAudioCaptureUsageDescription: Tawny captures your Mac's audio (Zoom, Meet, Teams…) when you record with the source "Microphone and system audio", so the other side of the call is in the recording. Recordings stay on this Mac.
+    NSCalendarsFullAccessUsageDescription: Tawny reads your calendars on this Mac to remind you to record upcoming meetings and to name notes after them. Calendar data never leaves this Mac.
+    NSCalendarsUsageDescription: Tawny reads your calendars on this Mac to remind you to record upcoming meetings and to name notes after them. Calendar data never leaves this Mac.
 
-dmg:
-  artifactName: Cu-Not-${version}-${arch}.dmg
-
-# Để sẵn cho Windows, chưa build trong giai đoạn này.
+# Windows x64: bộ cài NSIS, chưa ký (release notes ghi cách mở qua SmartScreen). Cập nhật: tải nền, hỏi khởi động lại.
 win:
   target:
     - target: nsis
       arch: [x64]
+  icon: build/icons/256x256.png
 nsis:
   oneClick: false
   perMachine: false
   allowToChangeInstallationDirectory: true
-  artifactName: Cu-Not-Setup-${version}.${ext}
+
+# Linux x64: AppImage (tự cập nhật) và deb (chỉ báo bản mới). Không có cunot-helper.
+linux:
+  target:
+    - target: AppImage
+      arch: [x64]
+    - target: deb
+      arch: [x64]
+  executableName: tawny
+  icon: build/icons
+  category: Office
+  synopsis: Personal meeting notes that stay on your computer
+  maintainer: Tawny <noreply@github.com>

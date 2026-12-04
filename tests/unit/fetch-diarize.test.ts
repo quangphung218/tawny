@@ -4,8 +4,8 @@ import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSyn
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
-import { APP_DIARIZE, BINARY, MODELS, SHERPA, checkBinary, checkModels, fetchModel, silentWav } from '../../scripts/fetch-diarize.mjs';
-import { BINARY as APP_BINARY, EMBEDDING_FILE, SEGMENTATION_FILE } from '../../electron/diarize-worker';
+import { APP_DIARIZE, BINARY, MODELS, SHERPA, appDiarizeDir, binaryName, checkBinary, checkModels, fetchModel, sherpaFor, silentWav } from '../../scripts/fetch-diarize.mjs';
+import { BINARY as APP_BINARY, binaryName as appBinaryName, EMBEDDING_FILE, SEGMENTATION_FILE } from '../../electron/diarize-worker';
 
 /* npm run dist:mac: fetch-diarize --check-app kiểm model và binary sherpa-onnx trong CuNot.app. Thư mục giả, không chạy otool hay binary thật. */
 const ROOT = path.resolve(import.meta.dirname, '../..');
@@ -21,7 +21,10 @@ describe('fetch-diarize: đường dẫn và cấu hình', () => {
   it('binary và model ở Contents/Resources/diarize, cùng tên với file app chạy', () => {
     expect(APP_DIARIZE).toBe(path.join('Contents', 'Resources', 'diarize'));
     expect(BINARY).toBe(APP_BINARY);
-    expect(BINARY).toBe(path.join('bin', 'sherpa-onnx-offline-speaker-diarization'));
+    for (const os of ['darwin', 'linux', 'win32'] as const) expect(binaryName(os), os).toBe(appBinaryName(os));
+    expect(binaryName('darwin')).toBe(path.join('bin', 'sherpa-onnx-offline-speaker-diarization'));
+    expect(binaryName('linux')).toBe(path.join('bin', 'sherpa-onnx-offline-speaker-diarization'));
+    expect(binaryName('win32')).toBe(path.join('bin', 'sherpa-onnx-offline-speaker-diarization.exe'));
     expect(MODELS.map(m => m.file)).toEqual([SEGMENTATION_FILE, EMBEDDING_FILE]);
   });
 
@@ -29,6 +32,18 @@ describe('fetch-diarize: đường dẫn và cấu hình', () => {
     expect(SHERPA.url).toBe(`https://github.com/k2-fsa/sherpa-onnx/releases/download/v${SHERPA.version}/${SHERPA.file}`);
     expect(SHERPA.file).toMatch(/osx-arm64-shared/);
     expect(SHERPA.sha256).toMatch(/^[0-9a-f]{64}$/);
+  });
+
+  it('Linux x64 và Windows x64 (CRT tĩnh MT) cùng phiên bản sherpa-onnx, có SHA-256; OS khác không có bản dựng sẵn', () => {
+    const lin = sherpaFor('linux')!, win = sherpaFor('win32')!;
+    expect(lin.file).toBe(`sherpa-onnx-v${SHERPA.version}-linux-x64-shared-no-tts.tar.bz2`);
+    expect(win.file).toBe(`sherpa-onnx-v${SHERPA.version}-win-x64-shared-MT-Release-no-tts.tar.bz2`);
+    for (const g of [lin, win]) {
+      expect(g.url).toBe(`https://github.com/k2-fsa/sherpa-onnx/releases/download/v${SHERPA.version}/${g.file}`);
+      expect(g.sha256).toMatch(/^[0-9a-f]{64}$/);
+    }
+    expect(new Set([SHERPA.sha256, lin.sha256, win.sha256]).size).toBe(3);
+    expect(sherpaFor('freebsd')).toBeNull();
   });
 
   it('electron-builder.yml chép model và bin/ vào diarize, không còn addon; dist:mac kiểm sau build-native --check-app', () => {
@@ -114,14 +129,14 @@ describe('checkBinary: binary arm64, thư viện nằm cạnh, đã ký', () => 
   it('thư viện @executable_path có file trong bin/ và bỏ qua thư viện hệ thống thì đạt', () => {
     const dir = setup();
     const depsOf = (f: string) => f.endsWith(BINARY) ? ['@executable_path/libonnxruntime.1.23.2.dylib', '/usr/lib/libc++.1.dylib', '/System/Library/Frameworks/Foundation.framework/Versions/C/Foundation'] : ['/usr/lib/libSystem.B.dylib'];
-    expect(checkBinary(dir, { depsOf, archs: arm, signed: () => '' })).toEqual([]);
+    expect(checkBinary(dir, { platform: 'darwin', depsOf, archs: arm, signed: () => '' })).toEqual([]);
   });
 
   it('báo thư viện không nằm cạnh binary, sai kiến trúc, chưa ký', () => {
     const dir = setup();
     const depsOf = (f: string) => f.endsWith(BINARY) ? ['@rpath/libsherpa-onnx-c-api.dylib', '@executable_path/libthieu.dylib'] : [];
     const signed = (f: string) => f.endsWith('.dylib') ? 'code object is not signed at all' : '';
-    expect(checkBinary(dir, { depsOf, archs: () => ['x86_64'], signed })).toEqual([
+    expect(checkBinary(dir, { platform: 'darwin', depsOf, archs: () => ['x86_64'], signed })).toEqual([
       `${BINARY} không có kiến trúc arm64 (lipo: x86_64)`,
       `sherpa-onnx-offline-speaker-diarization cần @rpath/libsherpa-onnx-c-api.dylib, không nằm trong ${path.join(dir, 'bin')}`,
       `sherpa-onnx-offline-speaker-diarization cần @executable_path/libthieu.dylib, không nằm trong ${path.join(dir, 'bin')}`,
@@ -131,7 +146,7 @@ describe('checkBinary: binary arm64, thư viện nằm cạnh, đã ký', () => 
 
   it('không có binary thì báo thiếu, không gọi otool', () => {
     const dir = mk();
-    const problems = checkBinary(dir, { depsOf: () => { throw new Error('không được gọi'); }, archs: arm });
+    const problems = checkBinary(dir, { platform: 'darwin', depsOf: () => { throw new Error('không được gọi'); }, archs: arm });
     expect(problems).toEqual([`thiếu ${path.join(dir, BINARY)} (hoặc không có quyền chạy)`]);
   });
 });
@@ -148,15 +163,31 @@ describe('chạy thử binary', () => {
   });
 });
 
+describe('checkBinary: Linux, Windows', () => {
+  it('Linux: binary và libonnxruntime.so cạnh nó (RUNPATH $ORIGIN) thì đạt, thiếu thư viện thì báo', () => {
+    const dir = mk();
+    put(path.join(dir, binaryName('linux')), 'bin', 0o755);
+    expect(checkBinary(dir, { platform: 'linux' })).toEqual([`thiếu ${path.join(dir, 'bin', 'libonnxruntime.so')} (thư viện binary tách người nói cần)`]);
+    put(path.join(dir, 'bin', 'libonnxruntime.so'));
+    expect(checkBinary(dir, { platform: 'linux', depsOf: () => { throw new Error('không gọi otool'); } })).toEqual([]);
+  });
+  it('Windows: .exe và onnxruntime.dll cạnh nó thì đạt; thiếu .exe thì báo đúng tên', () => {
+    const dir = mk();
+    expect(checkBinary(dir, { platform: 'win32' })).toEqual([`thiếu ${path.join(dir, binaryName('win32'))} (hoặc không có quyền chạy)`]);
+    put(path.join(dir, binaryName('win32')), 'exe', 0o755); put(path.join(dir, 'bin', 'onnxruntime.dll'));
+    expect(checkBinary(dir, { platform: 'win32' })).toEqual([]);
+  });
+});
+
 describe('node scripts/fetch-diarize.mjs --check-app trên .app thiếu', () => {
   it('thiếu model và binary: thoát mã 1, in thiếu gì và lệnh để có', () => {
     const app = path.join(mk(), 'CuNot.app');
-    put(path.join(app, APP_DIARIZE, MODELS[0].file), 'không phải model');
+    put(path.join(appDiarizeDir(app), MODELS[0].file), 'không phải model');
     const r = spawnSync(process.execPath, [SCRIPT, '--check-app', app], { encoding: 'utf8' });
     expect(r.status).toBe(1);
     expect(r.stderr).toContain(`${MODELS[0].file} sai SHA-256`);
     expect(r.stderr).toContain(`thiếu model ${MODELS[1].file}`);
-    expect(r.stderr).toContain(`thiếu ${path.join(app, APP_DIARIZE, BINARY)}`);
+    expect(r.stderr).toContain(`thiếu ${path.join(appDiarizeDir(app), BINARY)}`);
     expect(r.stderr).toContain('node scripts/fetch-diarize.mjs');
   });
 

@@ -1,0 +1,206 @@
+import { readdirSync, readFileSync } from 'node:fs';
+import path from 'node:path';
+import yaml from 'js-yaml';
+import { describe, expect, it } from 'vitest';
+import { defaultApp, executableOf, resourcesDir } from '../../scripts/app-layout.mjs';
+import { changelogSection, releaseNotes } from '../../scripts/release-notes.mjs';
+
+/* Đóng gói 3 OS, release tự động và cập nhật (brief cross-platform-update). Đọc cấu hình thật trong repo. */
+const ROOT = path.resolve(import.meta.dirname, '../..');
+const read = (f: string) => readFileSync(path.join(ROOT, f), 'utf8');
+const builder: any = yaml.load(read('electron-builder.yml'));
+const release: any = yaml.load(read('.github/workflows/release.yml'));
+const ci: any = yaml.load(read('.github/workflows/ci.yml'));
+const pkg = JSON.parse(read('package.json'));
+const targets = (os: any) => (os.target as any[]).map(t => `${t.target}:${(t.arch || []).join(',')}`);
+
+describe('electron-builder.yml: danh tính Tawny và đích 3 OS', () => {
+  it('productName Tawny, appId app.tawny.desktop, tên file Tawny-<version>-<os>-<arch>.<ext>', () => {
+    expect(builder.productName).toBe('Tawny');
+    expect(builder.appId).toBe('app.tawny.desktop');
+    expect(builder.artifactName).toBe('Tawny-${version}-${os}-${arch}.${ext}');
+    // Tên riêng của dmg/nsis cũ (Cu-Not-…) không còn đè lên artifactName chung
+    expect(read('electron-builder.yml')).not.toMatch(/Cu-Not/);
+    expect(builder.mac.extendInfo.CFBundleDisplayName).toBe('Tawny');
+  });
+  it('mac.extendInfo: tên hiển thị Tawny, câu xin quyền tiếng Anh nói rõ dùng mic/lịch để làm gì, không còn chữ có dấu tiếng Việt', () => {
+    const info = builder.mac.extendInfo as Record<string, string>;
+    expect(info.CFBundleDisplayName).toBe('Tawny');
+    for (const k of ['NSMicrophoneUsageDescription', 'NSCalendarsUsageDescription', 'NSCalendarsFullAccessUsageDescription', 'NSAudioCaptureUsageDescription']) {
+      expect(info[k], k).toMatch(/^Tawny /);
+    }
+    expect(info.NSMicrophoneUsageDescription).toMatch(/record your meetings/);
+    expect(info.NSCalendarsUsageDescription).toMatch(/remind you to record upcoming meetings/);
+    // Chữ có dấu tiếng Việt: ký tự Latin có dấu (U+00C0–U+024F, U+1E00–U+1EFF) hoặc dấu kết hợp (NFD)
+    for (const [k, v] of Object.entries(info)) expect(String(v).normalize('NFD'), k).not.toMatch(/[\u0300-\u036f\u00c0-\u024f\u1e00-\u1eff]/);
+  });
+  it('package.json: name tawny, productName Tawny, version 0.1.0, có dist:linux và dist:win', () => {
+    expect(pkg.name).toBe('tawny');
+    expect(pkg.productName).toBe('Tawny');
+    expect(pkg.version).toBe('0.1.0');
+    expect(pkg.scripts['dist:linux']).toContain('electron-builder --linux --x64 --publish never');
+    expect(pkg.scripts['dist:win']).toContain('electron-builder --win --x64 --publish never');
+    expect(pkg.dependencies['electron-updater']).toBeTruthy();
+  });
+  it('Linux: AppImage và deb x64; Windows: nsis x64; macOS: dmg (và zip để có latest-mac.yml) arm64', () => {
+    expect(targets(builder.linux)).toEqual(['AppImage:x64', 'deb:x64']);
+    expect(builder.linux.executableName).toBe('tawny');
+    expect(targets(builder.win)).toEqual(['nsis:x64']);
+    expect(targets(builder.mac)).toEqual(['dmg:arm64', 'zip:arm64']);
+    // Không đổi cách ký (CLAUDE.md)
+    expect(builder.mac.identity).toBe('-');
+    expect(builder.mac.notarize).toBe(false);
+  });
+  it('extraResources có LICENSE và THIRD_PARTY_NOTICES.md (#94); helper macOS chỉ ở bản mac', () => {
+    const top = (builder.extraResources as any[]).map(r => (typeof r === 'string' ? r : r.from));
+    expect(top).toContain('LICENSE');
+    expect(top).toContain('THIRD_PARTY_NOTICES.md');
+    for (const r of builder.extraResources as any[]) if (r.from === 'LICENSE' || r.from === 'THIRD_PARTY_NOTICES.md') expect(r.to).toBe(r.from);
+    expect(top).not.toContain('resources/native');
+    expect((builder.mac.extraResources as any[]).map(r => r.from)).toEqual(['resources/native']);
+    // Hai file phải có ở gốc repo để electron-builder chép
+    expect(read('LICENSE').length).toBeGreaterThan(0);
+    expect(read('THIRD_PARTY_NOTICES.md').length).toBeGreaterThan(0);
+  });
+  it('publish: GitHub Releases của repo này (electron-updater đọc), không có nguồn nào khác', () => {
+    expect(builder.publish).toEqual({ provider: 'github', owner: 'quangphung218', repo: 'hootnote', releaseType: 'draft' });
+    expect(read('electron/updater.ts')).toContain("export const REPO = { owner: 'quangphung218', repo: 'hootnote' };");
+  });
+});
+
+describe('scripts/app-layout.mjs: đường dẫn bản đóng gói theo OS', () => {
+  it('macOS Tawny.app, Linux linux-unpacked/tawny, Windows win-unpacked/Tawny.exe', () => {
+    expect(defaultApp('darwin', '/r')).toBe(path.join('/r', 'release', 'mac-arm64', 'Tawny.app'));
+    expect(defaultApp('linux', '/r')).toBe(path.join('/r', 'release', 'linux-unpacked'));
+    expect(defaultApp('win32', '/r')).toBe(path.join('/r', 'release', 'win-unpacked'));
+    expect(resourcesDir('/a/Tawny.app', 'darwin')).toBe(path.join('/a/Tawny.app', 'Contents', 'Resources'));
+    expect(resourcesDir('/a/linux-unpacked', 'linux')).toBe(path.join('/a/linux-unpacked', 'resources'));
+    expect(executableOf('/a/linux-unpacked', 'linux')).toBe(path.join('/a/linux-unpacked', 'tawny'));
+    expect(executableOf('/a/win-unpacked', 'win32')).toBe(path.join('/a/win-unpacked', 'Tawny.exe'));
+  });
+});
+
+const ACTION_SHA = /^[\w.-]+\/[\w.-]+(?:\/[\w./-]+)?@[0-9a-f]{40}$/;
+const usesOf = (wf: any) => Object.values(wf.jobs).flatMap((j: any) => (j.steps || []).map((s: any) => s.uses).filter(Boolean));
+
+describe('release.yml: tag v* → 3 OS song song → GitHub Release draft', () => {
+  it('chỉ chạy khi push tag v*, không chạy trên branch hay PR', () => {
+    expect(Object.keys(release.on)).toEqual(['push']);
+    expect(release.on.push).toEqual({ tags: ['v*'] });
+  });
+  it('quyền tối thiểu: mặc định không có quyền, contents: write chỉ ở job publish', () => {
+    expect(release.permissions).toEqual({});
+    for (const [name, job] of Object.entries<any>(release.jobs)) {
+      if (name === 'publish') expect(job.permissions).toEqual({ 'contents': 'write' });
+      else expect(JSON.stringify(job.permissions || {})).not.toMatch(/write/);
+    }
+  });
+  it('mọi action ghim theo SHA commit', () => {
+    const uses = usesOf(release);
+    expect(uses.length).toBeGreaterThan(3);
+    for (const u of uses) expect(u, u).toMatch(ACTION_SHA);
+  });
+  it('build song song trên macOS, Linux, Windows; publish chờ cả ba', () => {
+    const oses = release.jobs.build.strategy.matrix.include.map((m: any) => m.os);
+    expect(oses).toHaveLength(3);
+    expect(oses.some((o: string) => o.startsWith('macos'))).toBe(true);
+    expect(oses).toContain('ubuntu-22.04');
+    expect(oses).toContain('windows-latest');
+    expect(release.jobs.publish.needs).toBe('build');
+  });
+  it('tạo release draft, không dùng secret nào ngoài GITHUB_TOKEN', () => {
+    const text = read('.github/workflows/release.yml');
+    const create = release.jobs.publish.steps.find((s: any) => /gh release create/.test(s.run || ''));
+    expect(create.run).toContain('--draft');
+    expect(create.env).toEqual({ GH_TOKEN: '${{ github.token }}' });
+    expect(text).not.toMatch(/secrets\./);
+    // electron-builder không tự publish (sẽ cần token và bỏ qua bước draft của workflow)
+    expect(text).toMatch(/electron-builder \$\{\{ matrix\.builder \}\} --publish never/);
+  });
+  it('đính kèm DMG, AppImage, deb, exe, latest*.yml, .blockmap và SHA256SUMS.txt', () => {
+    const upload = release.jobs.build.steps.find((s: any) => /upload-artifact/.test(s.uses || ''));
+    const paths = upload.with.path.trim().split('\n').map((l: string) => l.trim());
+    for (const p of ['release/*.dmg', 'release/*.AppImage', 'release/*.deb', 'release/*.exe', 'release/*.blockmap', 'release/latest*.yml']) expect(paths).toContain(p);
+    const check = release.jobs.publish.steps.find((s: any) => /latest-mac\.yml/.test(s.run || ''));
+    for (const f of ['latest.yml', 'latest-mac.yml', 'latest-linux.yml', '*.blockmap']) expect(check.run).toContain(f);
+    const steps = release.jobs.publish.steps.map((s: any) => s.run || '').join('\n');
+    expect(steps).toMatch(/sha256sum -- \* > SHA256SUMS\.txt/);
+    expect(steps).toMatch(/gh release create "\$GITHUB_REF_NAME" dist\/\*/);
+  });
+  it('ghi chú lấy từ CHANGELOG.md mục của phiên bản; tag phải khớp version trong package.json', () => {
+    const runs = release.jobs.build.steps.map((s: any) => s.run || '').join('\n');
+    expect(runs).toContain('node scripts/release-notes.mjs "$GITHUB_REF_NAME"');
+    expect(runs).toContain("require('./package.json').version");
+    expect(release.jobs.publish.steps.map((s: any) => s.run || '').join('\n')).toContain('--notes-file notes.md');
+  });
+  it('whisper.cpp build từ mã nguồn, cùng một model cho mọi OS, kiểm bản đóng gói trước khi tải lên', () => {
+    expect(release.env.WHISPER_MODEL).toBe('ggml-small-q5_1.bin');
+    const runs = release.jobs.build.steps.map((s: any) => s.run || '').join('\n');
+    for (const c of ['bash scripts/fetch-whisper.sh', 'node scripts/whisper-bundle.mjs', 'node scripts/fetch-diarize.mjs', 'node scripts/whisper-bundle.mjs --check-app', 'node scripts/fetch-diarize.mjs --check-app', 'check-packaged-launch.mjs']) expect(runs).toContain(c);
+    expect(read('scripts/fetch-whisper.sh')).toContain('WHISPER_TAG="${WHISPER_TAG:-v1.7.6}"');
+  });
+});
+
+describe('release-notes.mjs', () => {
+  const CHANGELOG = '# Changelog\n\n## [Unreleased]\n\n- x\n\n## [0.2.0]\n\n### Added\n\n- Linux\n\n## [0.1.0]\n\n- first\n';
+  it('lấy đúng mục của phiên bản, dừng ở mục kế tiếp', () => {
+    expect(changelogSection(CHANGELOG, 'v0.2.0')).toBe('### Added\n\n- Linux');
+    expect(changelogSection(CHANGELOG, '0.1.0')).toBe('- first');
+    expect(changelogSection(CHANGELOG, 'v0.3.0')).toBe('');
+    expect(changelogSection(CHANGELOG, 'v0.2')).toBe('');
+  });
+  it('thêm cách mở bản chưa ký trên macOS và Windows; thiếu mục thì báo lỗi', () => {
+    const notes = releaseNotes(CHANGELOG, 'v0.2.0');
+    expect(notes).toContain('- Linux');
+    expect(notes).toContain('ad-hoc signed and not notarised');
+    expect(notes).toContain('More info');
+    expect(notes).toContain('Tawny-0.2.0-win-x64.exe');
+    expect(() => releaseNotes(CHANGELOG, 'v9.9.9')).toThrow(/no section/);
+  });
+  it('CHANGELOG.md thật có mục cho version trong package.json', () => {
+    expect(changelogSection(read('CHANGELOG.md'), pkg.version)).not.toBe('');
+  });
+});
+
+describe('ci.yml: package-smoke trên 3 OS', () => {
+  const job = ci.jobs['package-smoke'];
+  it('ma trận macOS, ubuntu-22.04, windows-latest; build --dir rồi chạy check-packaged-launch', () => {
+    expect(job.strategy.matrix.os).toHaveLength(3);
+    expect(job.strategy.matrix.os).toEqual(expect.arrayContaining(['ubuntu-22.04', 'windows-latest']));
+    expect(job.strategy.matrix.os.some((o: string) => o.startsWith('macos'))).toBe(true);
+    const runs = job.steps.map((s: any) => s.run || '').join('\n');
+    expect(runs).toContain('npx electron-builder --dir $target --publish never');
+    expect(runs).toContain('xvfb-run -a node scripts/check-packaged-launch.mjs');
+    for (const u of job.steps.map((s: any) => s.uses).filter(Boolean)) expect(u).toMatch(ACTION_SHA);
+  });
+  it('chạy khi push main hoặc PR đổi electron/**, scripts/**, electron-builder.yml, package*.json', () => {
+    expect(job.needs).toBe('changes');
+    expect(job.if).toBe("needs.changes.outputs.package == 'true'");
+    const out = ci.jobs.changes.outputs.package;
+    expect(out).toContain("github.event_name != 'pull_request'");
+    const filter = ci.jobs.changes.steps.find((s: any) => s.id === 'package');
+    const paths = yaml.load(filter.with.filters) as any;
+    expect(paths.package).toEqual(['electron/**', 'scripts/**', 'electron-builder.yml', 'package.json', 'package-lock.json']);
+    expect(ci.on.push.branches).toEqual(['main']);
+  });
+});
+
+describe('preload: API cần cunot-helper chỉ có trên macOS', () => {
+  it('sysAudio, calendar, meetingDetect nằm sau IS_MAC; diarize, updates có trên mọi OS', () => {
+    const pre = read('electron/preload.ts');
+    expect(pre).toContain("const IS_MAC = process.platform === 'darwin';");
+    for (const api of ['sysAudio', 'calendar', 'meetingDetect']) expect(pre, api).toMatch(new RegExp(`\\.\\.\\.\\(IS_MAC \\? \\{ ${api}: \\{`));
+    for (const api of ['diarize', 'updates']) expect(pre, api).toMatch(new RegExp(`\\n  ${api}: \\{`));
+  });
+});
+
+describe('chữ UI của phần cập nhật gom ở src/i18n', () => {
+  it('src/desktop/updates.ts không có chữ hiển thị viết tay', () => {
+    const src = read('src/desktop/updates.ts');
+    // Chữ nằm ở vùng "updates" của từ điển (src/i18n/en/updates.ts, src/i18n/vi/updates.ts), gọi qua t('updates.…')
+    expect(src).not.toMatch(/>(Restart|Download|Check now|Updates)</);
+    expect(src).not.toMatch(/['"`](Restart to update|Check now|Download)['"`]/);
+    expect(src).toMatch(/t\('updates\.checkNow'\)/);
+    for (const l of ['en', 'vi']) expect(readdirSync(path.join(ROOT, 'src', 'i18n', l)), l).toContain('updates.ts');
+  });
+});

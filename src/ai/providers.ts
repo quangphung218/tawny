@@ -4,7 +4,7 @@ import { bundledWhisper, isDesktop } from '../config/platform';
 import { esc } from '../core/dom';
 import { SpeechRec } from '../transcript/speech';
 import { WHISPER_CMD, whisperPing } from '../transcript/whisper';
-import { deleteKey, getWebKey, hasKey, keyHint, keysInKeychain, setKey } from '../platform/secrets';
+import { deleteKey, getWebKey, hasKey, keyHint, keysInKeychain, keyUnreadable, setKey } from '../platform/secrets';
 import { t } from '../i18n';
 import { connectCloud } from './cloud';
 import { ollamaTags, openaiModels } from './http';
@@ -40,7 +40,7 @@ export function corsHelp(pid) {
 export async function testProvider(slot, p, prof) {
   const base = (prof.endpoint || p.endpoint || '').trim().replace(/\/+$/, '');
   if (p.flow === 'cloud') {
-    if (!prof.key && !prof.hasKey) return { ok: false, kind: 'nokey', error: t('ai.cloud.nokey', { provider: esc(p.name) }) };
+    if (!prof.key && !prof.hasKey) return { ok: false, kind: 'nokey', error: t(keyUnreadable(p.id) ? 'ai.cloud.keyUnreadable' : 'ai.cloud.nokey', { provider: esc(p.name) }) };
     // prof.key là key vừa dán; rỗng thì tiến trình chính dùng key đã lưu trong Keychain.
     // Không mã hoá được thì main không giữ key nào: gửi key đang nằm trong hồ sơ như bản web
     const key = prof.key || (keysInKeychain() ? '' : getWebKey(aiCfg().profiles, p.id));

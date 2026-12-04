@@ -43,6 +43,7 @@ export default {
   locked: 'Locked',
   chooseModel: 'Choose a model',
   'key.saved': 'Saved key {mask}',
+  'key.unreadable': 'The key saved before the update can’t be read anymore. Paste it again.',
   'key.paste': 'Paste your {provider} API key',
   'key.hide': 'Hide key',
   'key.show': 'Show key',

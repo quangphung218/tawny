@@ -1,22 +1,28 @@
 // whisper.cpp cho bản đóng gói, npm run dist:mac gọi hai lần:
 //   node scripts/whisper-bundle.mjs              trước electron-builder: kiểm và chép whisper-server, thư viện đi kèm, model,
 //                                                model VAD vào resources/whisper-bundle (không commit)
-//   node scripts/whisper-bundle.mjs --check-app  sau electron-builder: kiểm CuNot.app có whisper ở đúng chỗ app đọc
+//   node scripts/whisper-bundle.mjs --check-app  sau electron-builder: kiểm bản đóng gói (Tawny.app, linux-unpacked,
+//                                                win-unpacked: scripts/app-layout.mjs) có whisper ở đúng chỗ app đọc
 // Thiếu thứ gì thì dừng (exit 1), in thiếu gì và lệnh để có. Model: WHISPER_MODEL, mặc định ggml-small-q5_1.bin.
-// electron-builder.yml chép resources/whisper-bundle vào Contents/Resources/whisper; electron/whisper.ts đọc
-// process.resourcesPath/whisper/bin/whisper-server và whisper/models/ggml-*.bin.
+// electron-builder.yml chép resources/whisper-bundle vào <tài nguyên>/whisper; electron/whisper.ts đọc
+// process.resourcesPath/whisper/bin/whisper-server(.exe) và whisper/models/ggml-*.bin.
+// macOS chép thêm thư viện ngoài hệ thống (otool, install_name_tool); Linux và Windows dùng binary link tĩnh của
+// fetch-whisper.sh, Linux kiểm thêm bằng ldd.
 import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { accessSync, chmodSync, constants, copyFileSync, createReadStream, existsSync, mkdirSync, readdirSync, realpathSync, rmSync, statSync } from 'node:fs';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
+import { defaultApp, exeName, resourcesDir } from './app-layout.mjs';
 import { DEFAULT_DEV_MODEL, MODEL_SHA256, ROOT, VAD_MODEL, VAD_SHA256 } from './whisper-dev-env.mjs';
 
 export const BUNDLE_DIR = path.join(ROOT, 'resources', 'whisper-bundle');
-// productName trong electron-builder.yml (không dấu, xem lý do ở đó)
-export const APP_PATH = path.join(ROOT, 'release', 'mac-arm64', 'CuNot.app');
+// Bản đóng gói của máy đang chạy (scripts/app-layout.mjs, productName trong electron-builder.yml)
+export const APP_PATH = defaultApp();
 /** Thư mục whisper trong .app: process.resourcesPath (Contents/Resources) + whisper, như whisperRoot() ở electron/whisper.ts. */
 export const APP_WHISPER = path.join('Contents', 'Resources', 'whisper');
+/** Thư mục whisper của một bản đóng gói trên hệ điều hành platform */
+export const appWhisperDir = (app, platform = process.platform) => path.join(resourcesDir(app, platform), 'whisper');
 // DEFAULT_MODEL của electron/whisper.ts: có file này thì app chọn nó trước mọi model khác
 export const APP_PREFERRED_MODEL = 'ggml-large-v3-turbo-q5_0.bin';
 // Thư viện có sẵn trên mọi máy Mac, không cần chép theo
@@ -34,9 +40,9 @@ export function fetchCmd(model) { return `WHISPER_MODEL=${model} bash scripts/fe
  * Chọn nguồn: resources/whisper (scripts/fetch-whisper.sh) rồi resources/whisper-dev (npm run whisper:dev).
  * Không lấy whisper-server trong PATH (Homebrew): bản đó link thư viện động của Homebrew.
  */
-export function findSources({ root = ROOT, model = bundleModel() } = {}) {
+export function findSources({ root = ROOT, model = bundleModel(), platform = process.platform } = {}) {
   const dirs = [path.join(root, 'resources', 'whisper'), path.join(root, 'resources', 'whisper-dev')];
-  const bins = dirs.map(d => path.join(d, 'bin', 'whisper-server'));
+  const bins = dirs.map(d => path.join(d, 'bin', exeName('whisper-server', platform)));
   const models = dirs.map(d => path.join(d, 'models', model));
   const vads = dirs.map(d => path.join(d, 'vad', VAD_MODEL));
   const bin = bins.find(isExec) || '';
@@ -88,16 +94,19 @@ export function appModelPick(dir) {
  * Kiểm một thư mục whisper như app đọc (resources/whisper-bundle hoặc Contents/Resources/whisper trong .app).
  * Trả danh sách lỗi, rỗng là đủ: có whisper-server chạy được, app chọn đúng model, mọi thư viện ngoài hệ thống nằm cạnh binary.
  */
-export function checkWhisperDir(dir, { model = bundleModel(), depsOf = machoDeps } = {}) {
+export function checkWhisperDir(dir, { model = bundleModel(), depsOf = machoDeps, platform = process.platform, lddOf = lddMissing } = {}) {
   const problems = [];
-  const binDir = path.join(dir, 'bin'); const bin = path.join(binDir, 'whisper-server');
-  if (!isExec(bin)) problems.push(`thiếu ${path.join(dir, 'bin', 'whisper-server')} (hoặc không có quyền chạy)`);
+  const binDir = path.join(dir, 'bin'); const bin = path.join(binDir, exeName('whisper-server', platform));
+  if (!isExec(bin)) problems.push(`thiếu ${bin} (hoặc không có quyền chạy)`);
   const pick = appModelPick(path.join(dir, 'models'));
   if (!pick) problems.push(`thiếu model ggml-*.bin trong ${path.join(dir, 'models')}`);
   else if (pick !== model) problems.push(`app sẽ chọn model ${pick}, không phải ${model}`);
   else if (!nonEmpty(path.join(dir, 'models', pick))) problems.push(`model ${pick} rỗng`);
   if (!nonEmpty(path.join(dir, 'vad', VAD_MODEL))) problems.push(`thiếu model VAD ${path.join(dir, 'vad', VAD_MODEL)}`);
   if (problems.length) return problems;
+  // Linux: binary link tĩnh với ggml/whisper, chỉ cần thư viện hệ thống; ldd báo "not found" là thiếu. Windows: link tĩnh cả CRT.
+  if (platform === 'linux') return lddOf(bin).map(l => `whisper-server cần ${l}, máy này không có`);
+  if (platform !== 'darwin') return problems;
   const machos = [bin, ...readdirSync(binDir).filter(f => /\.dylib$/.test(f)).map(f => path.join(binDir, f))];
   for (const f of machos) {
     let deps;
@@ -109,6 +118,16 @@ export function checkWhisperDir(dir, { model = bundleModel(), depsOf = machoDeps
     }
   }
   return problems;
+}
+
+/** Thư viện ldd báo "not found" (Linux) */
+export function parseLddMissing(out) {
+  return String(out || '').split('\n').map(l => l.match(/^\s*(\S+)\s+=>\s+not found/)).filter(Boolean).map(m => m[1]);
+}
+function lddMissing(file) {
+  const r = spawnSync('ldd', [file], { encoding: 'utf8' });
+  if (r.error) return [`(không chạy được ldd: ${r.error.message})`];
+  return parseLddMissing(r.stdout);
 }
 
 function sha256(file) {
@@ -160,7 +179,6 @@ function fail(lines, fix) {
 }
 
 async function prepare() {
-  if (process.platform !== 'darwin') fail(['scripts/whisper-bundle.mjs cần otool, install_name_tool của macOS.'], ['chạy npm run dist:mac trên máy Mac.']);
   const model = bundleModel();
   // WHISPER_BUNDLE_SRC: thư mục gốc khác để tìm resources/ (test)
   const src = findSources({ root: process.env.WHISPER_BUNDLE_SRC || ROOT, model });
@@ -175,8 +193,11 @@ async function prepare() {
   for (const sub of ['bin', 'models', 'vad']) mkdirSync(path.join(BUNDLE_DIR, sub), { recursive: true });
   console.log(`whisper.cpp cho bản đóng gói → ${rel(BUNDLE_DIR)}`);
   console.log(`  whisper-server ← ${rel(src.bin)}`);
-  const lost = stageBinary(src.bin, path.join(BUNDLE_DIR, 'bin', 'whisper-server'));
-  if (lost.length) fail(lost.map(l => `không tìm thấy thư viện ${l}`), [`build whisper-server tĩnh: ${fetchCmd(model)}`]);
+  const out = path.join(BUNDLE_DIR, 'bin', exeName('whisper-server'));
+  if (process.platform === 'darwin') {
+    const lost = stageBinary(src.bin, out);
+    if (lost.length) fail(lost.map(l => `không tìm thấy thư viện ${l}`), [`build whisper-server tĩnh: ${fetchCmd(model)}`]);
+  } else { copyFileSync(src.bin, out); chmodSync(out, 0o755); }
   copy(src.model, path.join(BUNDLE_DIR, 'models', model));
   console.log(`  model ${model} ← ${rel(src.model)}${expected ? ' (SHA-256 khớp)' : ''}`);
   copy(src.vad, path.join(BUNDLE_DIR, 'vad', VAD_MODEL));
@@ -187,12 +208,12 @@ async function prepare() {
 }
 
 function checkApp(app) {
-  if (!existsSync(app)) fail([`không có ${rel(app)}`], ['chạy npm run dist:mac']);
+  if (!existsSync(app)) fail([`không có ${rel(app)}`], ['chạy npm run dist:mac (dist:linux, dist:win)']);
   const model = bundleModel();
-  const dir = path.join(app, APP_WHISPER);
+  const dir = appWhisperDir(app);
   const problems = checkWhisperDir(dir, { model });
-  if (problems.length) fail(problems.map(p => `${path.basename(app)}: ${p}`), ['xoá release/ rồi chạy lại npm run dist:mac']);
-  console.log(`✓ ${rel(app)} có whisper-server, model ${model} và model VAD ${VAD_MODEL} ở ${APP_WHISPER}`);
+  if (problems.length) fail(problems.map(p => `${path.basename(app)}: ${p}`), ['xoá release/ rồi chạy lại npm run dist:mac (dist:linux, dist:win)']);
+  console.log(`✓ ${rel(app)} có whisper-server, model ${model} và model VAD ${VAD_MODEL} ở ${rel(dir)}`);
   for (const sub of ['bin', 'models', 'vad']) for (const f of readdirSync(path.join(dir, sub))) console.log(`  ${sub}/${f} (${statSync(path.join(dir, sub, f)).size} byte)`);
 }
 

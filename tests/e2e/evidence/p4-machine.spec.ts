@@ -15,7 +15,7 @@ test.skip(!process.env.P4_MACHINE, 'Chỉ chạy khi đặt P4_MACHINE=1');
 test.describe.configure({ mode: 'serial' });
 
 const OUT = path.join(ROOT, 'docs', 'p4-evidence');
-const APP = path.join(ROOT, 'release', 'mac-arm64', 'CuNot.app');
+const APP = path.join(ROOT, 'release', 'mac-arm64', 'Tawny.app');
 const STEP_MS = 60_000;
 const SAY_TEXT = 'Xin chào, đây là thử thu âm thanh của máy';
 const OLLAMA = 'http://127.0.0.1:11434';

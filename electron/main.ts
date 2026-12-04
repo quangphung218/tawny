@@ -6,6 +6,7 @@ import {
   type MenuItemConstructorOptions,
 } from 'electron';
 import { connect, keyHint } from './ai-connect.js';
+import { readStoredKey, unreadableIds } from './secret-read.js';
 import { setupCalendar } from './calendar.js';
 import { cloudChat, parseChatRequest } from './cloud-chat.js';
 import { listModels } from './cloud-models.js';
@@ -18,7 +19,8 @@ import { killWhisperNow, startWhisper, stopWhisper, whisperEndpoint, whisperLogF
 import { destroyPopup, hidePopup, isPopupAction, isPopupSender, popupHover, popupResize, refreshPopup, setupMeetingPopup, showPopup } from './meeting-popup.js';
 import { onShortcutPress, setupShortcut } from './shortcut.js';
 import { createTray, refreshTray, setTrayState, trayRecording, type TrayAction } from './tray.js';
-import { claimSingleInstance, crashNotice, crashTracker, isAppUrl as isAppPageUrl, secondInstanceAction, shouldHideOnClose, stopJobsOf } from './window-life.js';
+import { setupUpdater } from './updater.js';
+import { claimSingleInstance, crashNotice, crashTracker, isAppUrl as isAppPageUrl, legacyUserData, secondInstanceAction, shouldHideOnClose, stopJobsOf } from './window-life.js';
 import { wipeUserData } from './wipe.js';
 
 /* Vỏ desktop của Cú Nốt (docs/spec/quyen-va-chinh-sach.md mục 3, ban-giao-dev.md mục 9) */
@@ -49,7 +51,22 @@ const CSP = [
 
 // Test e2e dùng thư mục dữ liệu riêng để không đụng dữ liệu thật trên máy. Bản đóng gói bỏ qua (dùng --user-data-dir).
 const USER_DATA = devEnv('CU_NOT_USER_DATA');
+// Spec Electron của dữ liệu cũ (tests/e2e/electron/legacy-user-data.spec.ts) trỏ appData sang thư mục tạm
+const APP_DATA = devEnv('CU_NOT_APP_DATA');
+if (APP_DATA) app.setPath('appData', APP_DATA);
 if (USER_DATA) app.setPath('userData', USER_DATA);
+// --user-data-dir (scripts/check-packaged-launch.mjs mở bản đóng gói với thư mục tạm): giữ thư mục đó, không tìm dữ liệu cũ
+else if (!app.commandLine.hasSwitch('user-data-dir')) {
+  // Đổi tên Cú Nốt → Tawny: lần đầu mở Tawny trên máy đã có dữ liệu Cú Nốt thì dùng thẳng thư mục cũ (không chép).
+  // Áp cả khi chạy từ mã nguồn: electron:dev trước đây dùng chung thư mục "hootnote" với bản đóng gói, tạo thư mục Tawny
+  // lúc dev thì bản đóng gói sau đó sẽ không còn thấy dữ liệu cũ. Phải chạy trước claimSingleInstance (khoá theo userData).
+  // Không gọi app.getPath('userData') trước dòng này: lời gọi đó tạo thư mục mới (xem UserDataContext.current).
+  const appData = app.getPath('appData');
+  const current = path.join(appData, app.getName());
+  const legacy = legacyUserData({ platform: process.platform, appData, current, exists: existsSync });
+  if (legacy) app.setPath('userData', legacy);
+  else if (APP_DATA) app.setPath('userData', current);
+}
 
 // Một instance cho mỗi userData (#81): bản thứ hai chạy trên localStorage trống và mất mọi thứ làm ở đó.
 // Mở lần hai thì thoát, instance đang chạy hiện lại cửa sổ (kể cả khi đang ẩn ở menubar).
@@ -171,11 +188,9 @@ function writeSecrets() {
   renameSync(tmp, file);
 }
 
-function storedKey(id: string) {
-  const s = readSecrets();
-  if (!s[id] || !safeStorage.isEncryptionAvailable()) return '';
-  try { return safeStorage.decryptString(Buffer.from(s[id], 'base64')); } catch { return ''; }
-}
+const decryptKey = (data: Buffer) => safeStorage.decryptString(data);
+const keyState = (id: string) => readStoredKey(readSecrets()[id], safeStorage.isEncryptionAvailable(), decryptKey);
+function storedKey(id: string) { return keyState(id).key; }
 function saveKey(id: string, key: string) {
   readSecrets()[id] = safeStorage.encryptString(key).toString('base64');
   writeSecrets();
@@ -189,14 +204,16 @@ function setupSecrets() {
       if (!isAppUrl(e.senderFrame?.url || '')) { e.returnValue = null; return; }
       const ok = safeStorage.isEncryptionAvailable();
       if (op === 'available') { e.returnValue = ok; return; }
+      // Key đã lưu mà không giải mã được (đổi tên app, electron/secret-read.ts): renderer báo nhập lại lúc mở app
+      if (op === 'unreadable') { e.returnValue = unreadableIds(readSecrets(), ok, decryptKey); return; }
       if (!ok || typeof id !== 'string' || !id) { e.returnValue = op === 'has' ? { has: false, hint: '' } : false; return; }
       const s = readSecrets();
-      if (op === 'has') { const k = storedKey(id); e.returnValue = { has: !!k, hint: keyHint(k) }; return; }
+      if (op === 'has') { const k = keyState(id); e.returnValue = { has: !!k.key, hint: keyHint(k.key), ...(k.unreadable ? { unreadable: true } : {}) }; return; }
       if (op === 'set' && typeof value === 'string') { saveKey(id, value); e.returnValue = true; return; }
       if (op === 'delete') { if (id in s) { delete s[id]; writeSecrets(); } e.returnValue = true; return; }
       e.returnValue = false;
     } catch {
-      e.returnValue = op === 'has' ? { has: false, hint: '' } : false;
+      e.returnValue = op === 'has' ? { has: false, hint: '' } : op === 'unreadable' ? [] : false;
     }
   });
 
@@ -420,6 +437,8 @@ if (primary) app.whenReady().then(async () => {
   setupSecrets();
   setupMenu();
   setupCrashNotice();
+  // Cập nhật qua GitHub Releases (electron/updater.ts): kiểm sau 30 giây rồi mỗi 6 giờ; đang ghi âm thì không khởi động lại
+  setupUpdater({ isAppUrl, recording: trayRecording, window: () => mainWindow });
   // Âm thanh của máy qua cunot-helper; app thoát thì tắt helper
   setupSystemAudio(isAppUrl);
   app.on('will-quit', killSystemAudioNow);

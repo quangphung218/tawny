@@ -72,6 +72,12 @@ export type PopupAction = 'rec' | 'dismiss' | 'mute';
 export type DiarizeKind = 'missing' | 'cancel' | 'timeout' | 'error';
 export type DiarizeResult = { ok: true; segments: [number, number, number][] } | { ok: false; kind: DiarizeKind };
 
+/** Cập nhật tự động (electron/update-policy.ts): install = tải nền rồi hỏi khởi động lại (Windows, AppImage); notify = chỉ báo,
+    nút Download mở trang release (macOS, deb). disabled: bản này không cập nhật được (chạy từ mã nguồn, thiếu app-update.yml) */
+export type UpdateStatus = 'disabled' | 'idle' | 'checking' | 'none' | 'available' | 'downloading' | 'ready' | 'error';
+export interface UpdateState { auto: boolean; mode: 'install' | 'notify'; status: UpdateStatus; current: string; version?: string }
+export type UpdateRestart = 'restarting' | 'recording' | 'not-ready';
+
 export interface CuNotBridge {
   platform: string;
   /** Ngôn ngữ giao diện cho menubar, popup họp và hộp thoại của tiến trình chính (cu-not:set-locale) */
@@ -96,7 +102,9 @@ export interface CuNotBridge {
     /** safeStorage dùng được (Keychain trên macOS) */
     available(): boolean;
     /** Đã có key trong Keychain chưa; hint là '••••' + 4 ký tự cuối. Renderer không đọc được key. */
-    has(id: string): { has: boolean; hint: string };
+    has(id: string): { has: boolean; hint: string; unreadable?: boolean };
+    /** Id các key đã lưu mà không giải mã được (sau khi đổi tên app, Keychain đổi tên khoá): cần nhập lại. Bản cũ không có. */
+    unreadable?(): string[];
     /** Trả false khi không mã hoá được */
     set(id: string, value: string): boolean;
     delete(id: string): void;
@@ -140,6 +148,15 @@ export interface CuNotBridge {
     set(accelerator: string | null): Promise<ShortcutResult>;
     /** Nghe lần bấm phím tắt; gọi lại thì thay hàm nghe cũ */
     onToggle(cb: () => void): void;
+  };
+  updates?: {
+    state(): Promise<UpdateState>;
+    setAuto(on: boolean): Promise<UpdateState>;
+    check(): Promise<UpdateState>;
+    restart(): Promise<UpdateRestart>;
+    download(): Promise<boolean>;
+    /** Nghe trạng thái mới; gọi lại thì thay hàm nghe cũ */
+    onState(cb: (s: UpdateState) => void): void;
   };
   popup?: {
     /** Hiện popup ở góc phải trên màn hình chính mà không lấy focus; đang hiện thì thay thẻ. Tự ẩn sau 15 giây */

@@ -12,6 +12,7 @@ import { app } from 'electron';
 export const DEV_ENV = [
   'VITE_DEV_SERVER_URL',
   'CU_NOT_USER_DATA',
+  'CU_NOT_APP_DATA',
   'CU_NOT_HELPER',
   'CU_NOT_WHISPER_BIN',
   'CU_NOT_WHISPER_MODEL',
@@ -23,6 +24,13 @@ export type DevEnvName = (typeof DEV_ENV)[number];
 /** Giá trị biến dev; bản đóng gói luôn trả undefined. */
 export function devEnv(name: DevEnvName, { packaged = app.isPackaged, env = process.env }: { packaged?: boolean; env?: NodeJS.ProcessEnv } = {}): string | undefined {
   return packaged ? undefined : env[name];
+}
+
+/** Linux: đang chạy từ file .AppImage (runtime của AppImage đặt APPIMAGE = đường dẫn file). Chỉ dùng để chọn cách cập nhật
+    (electron/update-policy.ts updateMode): đặt giả biến này chỉ đổi từ "báo bản mới" sang "tải nền rồi hỏi khởi động lại",
+    file tải về vẫn bị electron-updater kiểm sha512 theo latest-linux.yml của GitHub Releases. Ngoài Linux luôn ''. */
+export function appImagePath({ platform = process.platform, env = process.env }: { platform?: NodeJS.Platform; env?: NodeJS.ProcessEnv } = {}): string {
+  return platform === 'linux' ? env.APPIMAGE || '' : '';
 }
 
 /** Switch bản đóng gói còn nhận. user-data-dir: scripts/check-packaged-launch.mjs mở app với thư mục dữ liệu tạm;

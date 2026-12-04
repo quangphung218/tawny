@@ -1,0 +1,122 @@
+name: Release
+
+# Push a tag v<version> (same as "version" in package.json) → build macOS, Linux and Windows in parallel → GitHub Release
+# draft with the installers, update files (latest*.yml, .blockmap) and SHA256SUMS.txt. Publishing the draft on GitHub is
+# what releases it: electron-updater (electron/updater.ts) does not see drafts.
+# macOS is ad-hoc signed (identity '-' in electron-builder.yml, not notarised) and Windows is unsigned; the release notes say
+# how to open them. No secret other than GITHUB_TOKEN; only the publish job can write.
+on:
+  push:
+    tags: ['v*']
+
+permissions: {}
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  NODE_VERSION: 22
+  # Same model on every OS (scripts/whisper-bundle.mjs checks its SHA-256)
+  WHISPER_MODEL: ggml-small-q5_1.bin
+
+jobs:
+  build:
+    name: build (${{ matrix.os }})
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: true
+      matrix:
+        include:
+          # macos-14 is refused on this repo (see ci.yml e2e-electron); macos-15 is Apple Silicon too
+          - os: macos-15
+            builder: --mac --arm64
+          - os: ubuntu-22.04
+            builder: --linux --x64
+          - os: windows-latest
+            builder: --win --x64
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 75
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+      - name: Tag matches package.json version
+        run: |
+          want="v$(node -p "require('./package.json').version")"
+          if [ "$want" != "$GITHUB_REF_NAME" ]; then echo "::error::tag $GITHUB_REF_NAME, package.json says $want"; exit 1; fi
+      - name: Release notes exist in CHANGELOG.md
+        run: node scripts/release-notes.mjs "$GITHUB_REF_NAME" > /dev/null
+      - run: npm ci
+      - name: Linux build tools
+        if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends cmake xvfb
+      - name: whisper.cpp v1.7.6 (cmake) and models
+        run: bash scripts/fetch-whisper.sh
+      - run: node scripts/whisper-bundle.mjs
+      # macOS builds cunot-helper; Linux and Windows print "skipped"
+      - run: node scripts/build-native.mjs
+      - run: node scripts/fetch-diarize.mjs
+      - run: npm run electron:build
+      - name: electron-builder
+        run: npx electron-builder ${{ matrix.builder }} --publish never
+      - name: Check the packaged app
+        run: |
+          node scripts/whisper-bundle.mjs --check-app
+          node scripts/build-native.mjs --check-app
+          node scripts/fetch-diarize.mjs --check-app
+          if [ "$RUNNER_OS" = Linux ]; then xvfb-run -a node scripts/check-packaged-launch.mjs --seconds 15
+          else node scripts/check-packaged-launch.mjs --seconds 15; fi
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: dist-${{ runner.os }}
+          if-no-files-found: error
+          retention-days: 7
+          path: |
+            release/*.dmg
+            release/*.zip
+            release/*.AppImage
+            release/*.deb
+            release/*.exe
+            release/*.blockmap
+            release/latest*.yml
+
+  publish:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    # The only job that can write: it creates the draft release
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          path: dist
+          pattern: dist-*
+          merge-multiple: true
+      - name: Installers and update files are all there
+        working-directory: dist
+        run: |
+          ls -la
+          for f in latest.yml latest-mac.yml latest-linux.yml; do test -s "$f" || { echo "::error::missing $f"; exit 1; }; done
+          for g in '*.dmg' '*.AppImage' '*.deb' '*.exe' '*.blockmap'; do compgen -G "$g" > /dev/null || { echo "::error::missing $g"; exit 1; }; done
+      - name: SHA256SUMS.txt
+        working-directory: dist
+        run: sha256sum -- * > SHA256SUMS.txt && cat SHA256SUMS.txt
+      - name: Release notes from CHANGELOG.md
+        run: node scripts/release-notes.mjs "$GITHUB_REF_NAME" > notes.md
+      - name: Create the draft release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "$GITHUB_REF_NAME" dist/* --repo "$GITHUB_REPOSITORY" --draft --verify-tag --title "Tawny ${GITHUB_REF_NAME#v}" --notes-file notes.md

@@ -108,7 +108,9 @@ describe('THIRD_PARTY_NOTICES.md', () => {
   });
 
   it('every bundled component uses a permissive licence', () => {
-    const PERMISSIVE = ['MIT', 'Apache-2.0', 'BSD-2-Clause', 'BSD-3-Clause', '0BSD', 'ISC', 'OFL-1.1'];
+    // Python-2.0 (PSF License, OSI-approved permissive): argparse via electron-updater → js-yaml.
+    // BlueOak-1.0.0 (Blue Oak Model License, permissive): sax via electron-updater → builder-util-runtime.
+    const PERMISSIVE = ['MIT', 'Apache-2.0', 'BSD-2-Clause', 'BSD-3-Clause', '0BSD', 'ISC', 'OFL-1.1', 'Python-2.0', 'BlueOak-1.0.0'];
     for (const c of bundled()) expect(PERMISSIVE, c.name).toContain(c.license);
     for (const p of productionPackages(JSON.parse(read('package-lock.json')))) expect(PERMISSIVE, p.name).toContain(p.license);
   });

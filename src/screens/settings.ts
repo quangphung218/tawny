@@ -5,7 +5,8 @@ import { dropRemoteModels, REMOTE_HOST_LABEL } from '../config/defaults';
 import { detectCfg } from '../config/detect';
 import { acceleratorKeys, DEFAULT_SHORTCUT } from '../config/shortcut';
 import { shortcutCfg, shortcutUi } from '../desktop/shortcut';
-import { isDesktop } from '../config/platform';
+import { desktopOs, isDesktop, macOnlyHidden, noSystemAudio } from '../config/platform';
+import { hasUpdates, updatesSectionHtml } from '../desktop/updates';
 import { isCloud, privCfg } from '../config/privacy';
 import { consentShown, recCfg } from '../config/recording';
 import { $, $$, esc, icon, IS_MAC, MOD_LABEL } from '../core/dom';
@@ -34,6 +35,10 @@ export function renderSettings() {
   const row = (title, hint, control) => `<div class="settings-row"><div class="od-field"><strong>${title}</strong><span>${hint}</span></div><div class="od-fixed">${control}</div></div>`;
   const rc = recCfg();
   const nav = [['account', t('settings.nav.account')], ['appearance', t('settings.nav.appearance')], ['mic', t('settings.nav.mic')], ['detect', t('settings.nav.detect')], ['transcript', t('settings.nav.transcript')], ['privacy', t('settings.nav.privacy')], ['calendar', t('settings.nav.calendar')], ['notes', t('settings.nav.notes')], ['shortcuts', t('settings.nav.shortcuts')], ['data', t('settings.nav.data')], ['advanced', t('settings.nav.advanced')]];
+  // Windows, Linux: không có Lịch trên máy Mac (cunot-helper). Bản desktop có thêm Updates (src/desktop/updates.ts)
+  const noMac = macOnlyHidden();
+  if (noMac) nav.splice(nav.findIndex(([id]) => id === 'calendar'), 1);
+  if (hasUpdates()) nav.splice(nav.findIndex(([id]) => id === 'data') + 1, 0, ['updates', t('updates.nav')]);
   const advChanged = !rc.noise || !rc.echo || !rc.agc || !rc.precheck || !rc.countdown || rc.silenceMin !== 15 || rc.maxMin !== 180 || !rc.diarize || privCfg().cloudSpeech !== 'ask';
   const advOpen = ui.advOpen === undefined ? advChanged : ui.advOpen;
   const sel = (id, key, label, opts, cur) => `<label class="sr-only" for="${id}">${label}</label><select class="input select-inline" id="${id}" data-action="setting-select" data-key="${key}">${opts.map(([v, txt]) => `<option value="${v}" ${String(cur) === String(v) ? 'selected' : ''}>${txt}</option>`).join('')}</select>`;
@@ -57,14 +62,14 @@ export function renderSettings() {
         <section class="card settings-section" id="s-mic"><h2>${icon('mic')}${t('settings.nav.mic')}</h2>
           ${row(t('settings.mic.title'), t('settings.mic.hint'), `<label class="sr-only" for="mic-select">${t('settings.mic.title')}</label><select class="input select-inline mic-select" id="mic-select" data-action="setting-select" data-key="recording.micId">${micOptions(rc.micId)}</select>`)}
           ${row(t('settings.mic.testTitle'), t('settings.mic.testHint'), `<span class="od-row" style="--od-gap:12px"><span class="mic-meter" id="mic-meter" aria-hidden="true" data-keep><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span><button class="btn btn-sm" data-action="mic-test" aria-pressed="false" data-keep>${icon('mic', 'icon icon-sm')}${t('settings.mic.testButton')}</button></span>`)}
-          ${row(t('settings.source.title'), isDesktop() ? t('settings.source.hintDesktop') : t('settings.source.hintWeb'), sel('source-select', 'recording.source', t('settings.source.title'), [['mic', t('settings.source.micOnly')], ['mic-tab', isDesktop() ? t('settings.source.micSystem') : t('settings.source.micTab')]], rc.source))}
+          ${noSystemAudio() ? '' : row(t('settings.source.title'), isDesktop() ? t('settings.source.hintDesktop') : t('settings.source.hintWeb'), sel('source-select', 'recording.source', t('settings.source.title'), [['mic', t('settings.source.micOnly')], ['mic-tab', isDesktop() ? t('settings.source.micSystem') : t('settings.source.micTab')]], rc.source))}
           ${row(t('settings.quality.title'), QUALITY[rc.quality].hint, sel('quality-select', 'recording.quality', t('settings.quality.title'), Object.entries(QUALITY).map(([k, q]) => [k, q.label]), rc.quality))}
         </section>
         <section class="card settings-section" id="s-detect"><h2>${icon('sparkles')}${t('settings.nav.detect')}</h2>
-          <div class="settings-row">${sw('detect.calendar', t('settings.detect.calendarTitle'), t('settings.detect.calendarHint'), d.calendar)}</div>
+          ${noMac ? '' : `<div class="settings-row">${sw('detect.calendar', t('settings.detect.calendarTitle'), t('settings.detect.calendarHint'), d.calendar)}</div>
           ${row(t('settings.detect.leadTitle'), t('settings.detect.leadHint'), sel('lead-select', 'detect.lead', t('settings.detect.leadLabel'), [1, 5, 15].map(m => [m, t('common.minutes', { count: m })]), d.lead))}
           <div class="settings-row">${sw('detect.apps', t('settings.detect.appsTitle'), isDesktop() ? 'Zoom, Meet, Teams, Slack, Webex, FaceTime' + meetStatus()[meet.status] : t('settings.detect.appsHintWeb'), d.apps)}</div>
-          ${isDesktop() ? `<div class="settings-row">${sw('detect.popup', t('settings.detect.popupTitle'), t('settings.detect.popupHint'), d.popup !== false)}</div>` : ''}
+          ${isDesktop() ? `<div class="settings-row">${sw('detect.popup', t('settings.detect.popupTitle'), t('settings.detect.popupHint'), d.popup !== false)}</div>` : ''}`}
           ${isDesktop() ? '' : row(t('settings.detect.simTitle'), t('settings.detect.simHint'), `<span class="od-cluster" style="--od-gap:8px"><label class="sr-only" for="detect-app">${t('settings.detect.simLabel')}</label><select class="input select-inline" id="detect-app">${DETECT_APPS.map(a => `<option>${a}</option>`).join('')}</select><button class="btn btn-sm" data-action="detect-sim">${t('settings.detect.simButton')}</button></span>`)}
           ${detectDismissed().ids.length ? row(t('settings.detect.dismissedTitle'), t('settings.detect.dismissedCount', { count: detectDismissed().ids.length }), `<button class="btn btn-sm btn-ghost" data-action="detect-undismiss">${t('settings.detect.undismiss')}</button>`) : ''}
           ${d.muted.length ? row(t('settings.detect.mutedTitle'), esc(d.muted.join(', ')), `<button class="btn btn-sm btn-ghost" data-action="detect-unmute">${t('settings.detect.unmute')}</button>`) : ''}
@@ -83,10 +88,10 @@ export function renderSettings() {
           <p class="small muted privacy-note">${icon('info', 'icon icon-sm')}<span>${isDesktop() ? t('settings.privacy.noteDesktop') : t('settings.privacy.noteWeb')}</span></p>
           ${policyHtml()}
         </section>
-        <section class="card settings-section" id="s-calendar"><h2>${icon('calendar')}${t('settings.nav.calendar')}</h2>
+        ${noMac ? '' : `<section class="card settings-section" id="s-calendar"><h2>${icon('calendar')}${t('settings.nav.calendar')}</h2>
           ${isDesktop() ? macCalendarHtml(sw, !!s.calendars.macos) : `<div class="settings-row">${sw('calendars.google', 'Google Calendar', t('settings.calendar.googleHint'), s.calendars.google)}</div>
           <div class="settings-row">${sw('calendars.outlook', 'Outlook', t('settings.calendar.outlookHint'), s.calendars.outlook)}</div>`}
-        </section>
+        </section>`}
         <section class="card settings-section" id="s-notes"><h2>${icon('notes')}${t('settings.nav.notes')}</h2>
           ${row(t('settings.notes.templateTitle'), t('settings.notes.templateHint'), `<label class="sr-only" for="tpl-select">${t('settings.notes.templateLabel')}</label><select class="input select-inline" id="tpl-select" data-action="setting-select" data-key="defaultTemplate">${state.templates.map(tp => `<option value="${tp.id}" ${tp.id === s.defaultTemplate ? 'selected' : ''}>${esc(tp.name)}</option>`).join('')}</select>`)}
           ${row(t('settings.notes.llmTitle'), esc(llmLabel()), `<a class="btn btn-sm" href="#/ai">${icon('sparkles', 'icon icon-sm')}${t('common.aiModels')}</a>`)}
@@ -102,13 +107,14 @@ export function renderSettings() {
     ? row(t('settings.data.wipeTitle'), t('settings.data.wipeHint'), `<button class="btn btn-sm btn-danger" data-action="wipe-all">${icon('trash', 'icon icon-sm')}${t('settings.data.wipeButton')}</button>`)
     : row(t('settings.data.resetTitle'), t('settings.data.resetHint'), `<button class="btn btn-sm btn-danger" data-action="reset-data">${icon('trash', 'icon icon-sm')}${t('settings.data.resetButton')}</button>`)}
         </section>
+        ${hasUpdates() ? updatesSectionHtml(row, desktopOs()) : ''}
         <details class="policy adv" id="s-advanced" ${advOpen ? 'open' : ''}><summary><span class="od-field od-fill"><strong>${t('settings.nav.advanced')}</strong><span>${t('settings.adv.hint')}${advChanged ? t('settings.adv.changed') : ''}</span></span>${icon('chevron', 'icon policy-chev')}</summary>
         <div class="adv-body">
         <section class="card settings-section" id="s-perms"><h2>${icon('lock-open')}${t('settings.perms.title')}</h2><p class="small muted adv-why">${isDesktop() ? t('settings.perms.whyDesktop') : t('settings.perms.whyWeb')}</p>
           <p class="small muted perm-env"><strong>${t('settings.perms.running')}</strong> ${runEnv()[0]}. ${runEnv()[1]}</p>
           ${row(t('settings.mic.title'), t('settings.perms.micHint'), `<span class="od-row" style="--od-gap:8px"><span id="perm-status" data-keep>${permBadge(perm.state)}</span><button class="btn btn-sm btn-primary" id="perm-ask" data-action="perm-ask" hidden data-keep>${icon('mic', 'icon icon-sm')}${t('common.allow')}</button><button class="btn btn-icon btn-sm btn-ghost" data-action="perm-refresh" aria-label="${t('settings.perms.recheck')}">${icon('refresh', 'icon icon-sm')}</button></span>`)}
           <div class="perm-help" id="perm-help" hidden data-keep>${icon('info', 'icon icon-sm')}<span class="small"><strong>${t('settings.perm.howTo')}</strong> <span data-guide></span></span></div>
-          ${isDesktop() ? sysAudioRowHtml(row) : row(t('settings.perms.tabTitle'), t('settings.perms.tabHint'), `<span id="cap-tab" data-keep></span>`)}
+          ${noSystemAudio() ? '' : isDesktop() ? sysAudioRowHtml(row) : row(t('settings.perms.tabTitle'), t('settings.perms.tabHint'), `<span id="cap-tab" data-keep></span>`)}
           ${row(t('settings.perms.wakeTitle'), t('settings.perms.wakeHint'), `<span id="cap-wake" data-keep></span>`)}
           ${row(t('settings.perms.persistTitle'), t('settings.perms.persistHint'), `<span class="od-row" style="--od-gap:8px"><span id="cap-persist" data-keep></span><button class="btn btn-sm" id="persist-ask" data-action="persist-ask" hidden data-keep>${t('settings.perms.persistButton')}</button></span>`)}
           <p class="small muted privacy-note">${icon('info', 'icon icon-sm')}<span>${isDesktop() ? t('settings.perms.noteDesktop') : t('settings.perms.noteWeb')}</span></p>

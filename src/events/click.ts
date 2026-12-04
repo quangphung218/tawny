@@ -19,6 +19,7 @@ import { migrate } from '../data/migrate';
 import { backupName, makeBackup } from '../data/backup';
 import { blank, clearStoreIssue, fresh, STORE_KEY } from '../data/store';
 import { applySavedShortcut, resetShortcut, startShortcutCapture, stopShortcutCapture } from '../desktop/shortcut';
+import { updatesCheck, updatesDownload, updatesRestart } from '../desktop/updates';
 import { closeDetect, det, detectDismissed, detectRec, detectSim, dismissDetect, muteDetect } from '../detect';
 import { getLocale, t, tIn } from '../i18n';
 import { closeDrawer, openDrawer } from '../overlays/drawer';
@@ -96,6 +97,10 @@ export function onClick(e) {
     case 'shortcut-record': startShortcutCapture(); break;
     case 'shortcut-cancel': stopShortcutCapture(); break;
     case 'shortcut-reset': if (btn.getAttribute('aria-disabled') !== 'true') void resetShortcut(); break;
+    // Cài đặt › Updates (src/desktop/updates.ts)
+    case 'updates-check': if (btn.getAttribute('aria-disabled') !== 'true') void updatesCheck(); break;
+    case 'updates-restart': void updatesRestart(); break;
+    case 'updates-download': void updatesDownload(); break;
     case 'detect-rec': detectRec(); break;
     case 'detect-dismiss': dismissDetect(); break;
     case 'detect-undismiss': detectDismissed().ids = []; det.seen.clear(); save(); render(); toast(t('events.detect.undismissed'), 'info', 2500); break;

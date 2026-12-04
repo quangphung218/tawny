@@ -18,7 +18,7 @@ describe('devEnv: biến dev và e2e', () => {
   const env = Object.fromEntries(DEV_ENV.map(n => [n, `/tmp/ke-gian/${n}`]));
 
   it('đủ 7 biến mà electron/ từng đọc', () => {
-    expect([...DEV_ENV].sort()).toEqual(['CU_NOT_DIARIZE_DIR', 'CU_NOT_HELPER', 'CU_NOT_USER_DATA', 'CU_NOT_WHISPER_BIN', 'CU_NOT_WHISPER_MODEL', 'CU_NOT_WHISPER_VAD', 'VITE_DEV_SERVER_URL']);
+    expect([...DEV_ENV].sort()).toEqual(['CU_NOT_APP_DATA', 'CU_NOT_DIARIZE_DIR', 'CU_NOT_HELPER', 'CU_NOT_USER_DATA', 'CU_NOT_WHISPER_BIN', 'CU_NOT_WHISPER_MODEL', 'CU_NOT_WHISPER_VAD', 'VITE_DEV_SERVER_URL']);
   });
 
   for (const name of DEV_ENV) {

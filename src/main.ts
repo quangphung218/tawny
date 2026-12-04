@@ -29,6 +29,8 @@ import { initTheme } from './core/theme';
 import { recoverAfterBoot } from './desktop/crash';
 import { initMenubar } from './desktop/menubar';
 import { initShortcut } from './desktop/shortcut';
+import { initUpdates } from './desktop/updates';
+import { initKeyNotice } from './desktop/key-notice';
 import { PEOPLE } from './data/sample';
 import { announceStoreIssue } from './data/save';
 import { installEvents } from './events';
@@ -59,7 +61,7 @@ if (navigator.mediaDevices && navigator.mediaDevices.enumerateDevices) listMics(
 render();
 announceStoreIssue();
 // Icon menubar (bản desktop): trạng thái ghi, Bắt đầu/Dừng ghi
-if (isDesktop()) { initMenubar(); initShortcut(); }
+if (isDesktop()) { initMenubar(); initShortcut(); initUpdates(); initKeyNotice(); }
 purgeOldAudio();
 // Hỏi khôi phục bản ghi dở; trang nạp lại sau crash (bản desktop) thì báo thêm một dòng (desktop/crash.ts)
 setTimeout(() => { void recoverAfterBoot(!!state.settings.onboarded); }, 400);
