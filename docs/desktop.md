@@ -145,6 +145,15 @@ Ghi âm, phát hiện app họp và hẹn giờ tự dừng đều chạy trong 
 - Renderer (`src/desktop/menubar.ts`) đọc trạng thái ghi mỗi giây và gửi khi đổi, nên menubar trễ tối đa 1 giây.
 - Bắt đầu ghi hiện cửa sổ chính rồi ghi vào cuộc họp trong lịch đang diễn ra; không có thì tạo ghi chú "Ghi nhanh <giờ>". Dừng ghi xử lý như bấm Dừng ghi trong app.
 
+### Menu ứng dụng, menu chuột phải, thông báo
+
+- Menu ứng dụng (`electron/app-menu.ts`): Tawny (Giới thiệu, Cài đặt… ⌘,, Ẩn, Thoát), Tệp (Ghi chú mới ⌘N, Ghi âm mới ⇧⌘R, Tải file ghi âm lên… ⌘O, Xuất ghi chú ▸ .md/.txt/.srt, Đóng cửa sổ ⌘W), Sửa (thêm Hoàn tác lần xoá gần nhất, Tìm… ⌘F), Xem, Đi tới (⌘1–⌘5, ⌘[ ⌘], Mở nhanh ⌘K), Ghi âm (Bắt đầu/Dừng ghi, Tạm dừng/Ghi tiếp, Đánh dấu, Tóm tắt ⌘↩, Hỏi về ghi chú, ⌘J), Cửa sổ, Trợ giúp (Phím tắt, Hướng dẫn sử dụng). Windows, Linux: Cài đặt và Thoát nằm trong Tệp.
+- Mọi item có `label` theo ngôn ngữ của tiến trình chính (`electron/i18n`): role của Electron không có label thì hiện chữ tiếng Anh. Menu dựng lại khi đổi ngôn ngữ và khi trạng thái ghi đổi (nhãn và trạng thái bật của menu Ghi âm, cùng nguồn `tawny:rec-state` với icon menubar).
+- Lệnh của app gửi renderer qua `tawny:menu-action` (`src/desktop/app-menu.ts`). Lệnh trùng phím tắt có ⌘ của trang (⌘K, ⌘↩, ⌘J) gửi lại đúng phím đó cho `src/events/keys.ts`. Trang nhận phím trước; phím trang đã `preventDefault` thì menu không chạy lần nữa.
+- Chuột phải: trong ô nhập có gợi ý chính tả (khi từ bị gạch), Hoàn tác, Làm lại, Cắt, Sao chép, Dán, Chọn tất cả; ngoài ô nhập mà có chữ đang chọn thì Sao chép. App không gọi `setSpellCheckerLanguages`: trên Windows, Linux lệnh đó tải từ điển từ máy chủ của Google.
+- Thông báo xử lý xong (`electron/notify.ts`, `src/desktop/notify.ts`): xử lý nền (tạo lời thoại, tóm tắt) xong hay lỗi thì renderer gửi chữ theo ngôn ngữ giao diện; tiến trình chính chỉ hiện khi cửa sổ ẩn, thu nhỏ hay không focus. Số trên icon Dock đếm từ lần focus cuối. Bấm thông báo thì hiện cửa sổ và mở ghi chú (tab Bản tóm tắt, hoặc ghi chú kèm hộp lỗi có Thử lại). Tắt ở Cài đặt › Ghi chú (`settings.notifyDone`, thiếu là bật).
+- File mở từ Finder (`electron/open-files.ts`): thả lên icon Dock, Mở bằng → Tawny. `fileAssociations` (m4a, mp3, wav, role Viewer, rank Alternate) trong `electron-builder.yml`. File đọc ở tiến trình chính (chỉ đuôi âm thanh, tối đa 500 MB) rồi gửi renderer khi trang đã báo sẵn sàng.
+
 ### Popup nổi khi vào họp
 
 `electron/meeting-popup.ts`, trang `popup.html` (`src/popup/main.ts`, preload `electron/popup-preload.ts`): thẻ nhỏ ở góc phải trên vùng làm việc của màn hình đang có con trỏ chuột, cách mép 12px, rộng 376px, cao theo nội dung trang báo.
