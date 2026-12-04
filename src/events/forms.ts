@@ -52,7 +52,7 @@ export function onChange(e) {
     case 'updates-toggle': void updatesToggle(el.checked); break; // Cài đặt › Updates: công tắc tự kiểm (electron/updater.ts)
     case 'cmp-sel': { const a = $('#cmp-a').value, b = $('#cmp-b').value; const body = $('#cmp-body'); if (body) morph(body, compareBody(n, a, b)); break; } // ô chọn giữ node nên giữ focus, hai cột giữ chỗ cuộn
     case 'chat-on': { const box = $('#ai-chat-model-wrap'); if (box) box.hidden = !el.checked; break; }
-    case 'ob-agree': { ob.agree = el.checked; ob.agreeError = false; const f = $('#ob-agree-field'); if (f) f.classList.remove('has-error'); const b = $('[data-action="ob-finish"]'); if (b) { if (el.checked) b.removeAttribute('aria-disabled'); else b.setAttribute('aria-disabled', 'true'); } break; }
+    case 'ob-agree': { ob.agree = el.checked; ob.agreeError = false; const f = $('#ob-agree-field'); if (f) f.classList.remove('has-error'); const b = $('[data-action="ob-agree-next"]'); if (b) { if (el.checked) b.removeAttribute('aria-disabled'); else b.setAttribute('aria-disabled', 'true'); } break; }
     case 'radio-card': { const grp = el.closest('.src-grid'); if (grp) grp.querySelectorAll('.src-card').forEach(c => c.classList.toggle('is-selected', c.contains(el))); break; }
     case 'pc-mic': precheckSwitchMic(el.value); break;
     case 'rec-speaker': rec.speaker = el.value; toast(t('events.speaker.changed'), 'info', 1200); break;

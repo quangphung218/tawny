@@ -23,7 +23,7 @@ async function openPage(browser: Browser, viewport = { width: 1280, height: 800 
   return { ctx, page, errors };
 }
 
-/** Qua onboarding như người mới: để trống tên, tích đồng ý, bấm "Agree and start". */
+/** Qua onboarding như người mới: để trống tên, tích đồng ý, "Agree and continue", rồi "Later" ở hai bước Micro và AI. */
 async function onboard(page: Page) {
   await page.goto('/#/home');
   await expect(page.locator('#ob-name')).toBeVisible();
@@ -31,7 +31,9 @@ async function onboard(page: Page) {
   // Ô tích thật bị ẩn sau .box, bấm vào nhãn như tests/e2e/recording/helpers.ts
   await page.locator('#ob-agree-field label.check').click();
   await expect(page.locator('#ob-agree')).toBeChecked();
-  await page.getByRole('button', { name: 'Agree and start' }).click();
+  await page.getByRole('button', { name: 'Agree and continue' }).click();
+  await page.getByRole('button', { name: 'Later', exact: true }).click();
+  await page.getByRole('button', { name: 'Later, start using Tawny' }).click();
   await expect(page.locator('.hero')).toBeVisible();
 }
 

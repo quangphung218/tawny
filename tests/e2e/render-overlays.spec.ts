@@ -52,7 +52,7 @@ test('onboarding: vẽ lại giữ ô tên đang gõ, focus, mascot; sang bướ
   await rerender(page);
   expect(await same(page, { agree: '#ob-agree' })).toEqual({ agree: true });
   await expect(page.locator('#ob-agree')).toBeChecked();
-  await expect(page.locator('[data-action="ob-finish"]')).not.toHaveAttribute('aria-disabled', 'true');
+  await expect(page.locator('[data-action="ob-agree-next"]')).not.toHaveAttribute('aria-disabled', 'true');
 });
 
 test('hộp thoại: "Running 2 models" chuyển sang "Compare" tại chỗ; đổi bản ở #cmp-body giữ ô chọn, focus và chỗ cuộn', async ({ page }) => {

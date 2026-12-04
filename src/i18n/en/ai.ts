@@ -143,4 +143,15 @@ export default {
   'noAi.title': 'No AI set up for summaries',
   'noAi.body': 'Pick a model running on this computer, then summarize. Or make a quick summary now: it picks key sentences from your notes and transcript, without AI.',
   'noAi.summarize': 'Summarize with AI',
+  // Pick a local AI in one click (onboarding and the dialog above)
+  'quick.find': 'Find AI on this computer',
+  'quick.notChecked': 'Tawny can look for Ollama and LM Studio running on this computer.',
+  'quick.checking': 'Looking for Ollama and LM Studio on this computer…',
+  'quick.notFound': 'Ollama and LM Studio aren’t running on this computer.',
+  'quick.noModels': 'Found a local AI app, but it has no models yet. Download a model in it, then click Try again.',
+  'quick.modelsOf': 'Models in {provider}',
+  'quick.using': 'Summaries use {model}.',
+  'quick.retry': 'Try again',
+  'quick.cloudHint': 'To use Anthropic, OpenAI or Google, open AI models.',
+  'quick.cloudLater': 'You can connect Anthropic, OpenAI or Google later in AI models.',
 } satisfies Record<string, string>;

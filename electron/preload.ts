@@ -79,6 +79,8 @@ contextBridge.exposeInMainWorld('tawny', {
   crashNotice: ipcRenderer.sendSync('tawny:crash-notice') as { recording: boolean } | null,
   // macOS: hiện hộp xin quyền micro của hệ điều hành (systemPreferences.askForMediaAccess). Trả về true nếu được phép.
   askMicrophone: (): Promise<boolean> => ipcRenderer.invoke('tawny:ask-microphone'),
+  // Mở mục quyền micro của macOS hay Windows (onboarding, #65). Linux không có trang chung: không có hàm này.
+  ...(process.platform === 'darwin' || process.platform === 'win32' ? { openMicSettings: (): Promise<boolean> => ipcRenderer.invoke('tawny:open-mic-settings') } : {}),
   // Ngôn ngữ giao diện cho menubar, popup họp và hộp thoại của tiến trình chính (electron/i18n.ts)
   locale: { set: (l: 'en' | 'vi') => ipcRenderer.send('tawny:set-locale', l) },
   // Gọi server AI trên máy qua tiến trình chính (net.fetch), không vướng CORS. Thân trả về gửi dần qua onBody.

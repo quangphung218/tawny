@@ -75,10 +75,13 @@ const BRAND = ['.brand-name'];
    tests/e2e/i18n.spec.ts kiểm. Câu chào ở bước 1 phần làm quen có tên Tawny: ẩn (giữ chỗ). */
 const UI_LANG_ROW = ['.settings-row:has(#ui-lang-select)'];
 const ONBOARD_HELLO = ['#onboard-root h1'];
+/* #65: onboarding có 4 bước (thêm Micro và AI sau Quyền riêng tư) thay cho 2 bước của prototype: dòng "Bước 1 / 4" và dãy
+   4 chấm cố ý khác. Ẩn (giữ chỗ) hai vùng này; hành vi do tests/e2e/first-run.spec.ts và ai/onboarding.spec.ts kiểm. */
+const ONBOARD_STEPS = ['.onboard-card > .od-stack .eyebrow', '.onboard-card .dots'];
 const SHOTS: Shot[] = [
   ...['#/home', '#/notes', '#/note/n-standup-0210', '#/tasks', '#/recordings', '#/templates', '#/ai', '#/settings']
     .map(hash => ({ name: hash.slice(2).replace(/\//g, '-'), hash, onboarded: true, hide: hash === '#/notes' ? FOLDERS_NOTES : hash.startsWith('#/note/') ? FOLDERS_EDITOR : hash === '#/settings' ? [...FOLDERS_SIDEBAR, ...UI_LANG_ROW] : FOLDERS_SIDEBAR, ...(hash === '#/ai' ? { skip: AI_P5_CHANGED } : {}), ...(hash === '#/notes' ? { skipNarrow: NOTES_390_FIXED } : {}) })),
-  { name: 'onboarding', hash: '#/home', onboarded: false, skip: ONBOARD_HELLO },
+  { name: 'onboarding', hash: '#/home', onboarded: false, skip: [...ONBOARD_HELLO, ...ONBOARD_STEPS] },
   { name: 'palette', hash: '#/home', onboarded: true, palette: true, hide: FOLDERS_SIDEBAR },
 ];
 

@@ -1,6 +1,6 @@
 /* English UI text, area "onboarding". Add every new key to ../vi/onboarding.ts too (TypeScript checks it). */
 export default {
-  step: 'Step {n} of 2',
+  step: 'Step {n} of 4',
   hello: 'Hi, I’m Tawny',
   lead: 'Your notes are ready when the meeting ends. No writing things up afterwards.',
   valueLabel: 'How Tawny helps',
@@ -20,6 +20,29 @@ export default {
   agree: '<strong>I have read and agree</strong> to the Tawny privacy policy',
   agreeHint: 'Review or download it any time in Settings › Privacy.',
   agreeError: 'Check this box to start using Tawny.',
-  finish: 'Agree and start',
+  agreeNext: 'Agree and continue',
+  later: 'Later',
+  laterStart: 'Later, start using Tawny',
+  start: 'Start using Tawny',
+  // Step 3: microphone (#65)
+  'mic.title': 'Test your microphone',
+  'mic.lead': 'Click Test microphone and say a sentence. Nothing is recorded or saved.',
+  'mic.test': 'Test microphone',
+  'mic.retry': 'Test again',
+  'mic.idle': 'Not tested yet.',
+  'mic.asking': 'Waiting for microphone access…',
+  'mic.listening': 'Listening. Say a sentence…',
+  'mic.heard': 'Tawny can hear you. The microphone works.',
+  'mic.silent': 'No sound yet. Check that the right microphone is selected in your system sound settings and isn’t muted, then test again.',
+  'mic.denied': 'Tawny isn’t allowed to use the microphone.',
+  'mic.unsupported': 'This browser can’t open the microphone.',
+  'mic.openSettings': 'Open microphone settings',
+  // Step 4: AI for summaries (#65)
+  'ai.title': 'Choose an AI for summaries',
+  'ai.lead': 'Tawny looks for AI apps running on this computer. Pick a model and summaries stay on this computer.',
+  'ai.stt': 'Transcript',
+  'ai.sttLocal': 'audio is processed on this computer',
+  'ai.sttBrowser': 'uses your browser’s speech recognition',
+  'ai.laterHint': 'No AI yet? Choose Later: after a meeting Tawny still makes a quick summary on this computer, without AI.',
   regionLabel: 'First-time setup',
 } satisfies Record<string, string>;

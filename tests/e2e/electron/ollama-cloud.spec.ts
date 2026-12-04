@@ -72,7 +72,7 @@ test('dữ liệu cũ đã lưu model cloud: mở app thì phải chọn lại, 
   chats.length = 0;
   await page.evaluate(() => { location.hash = '#/note/n-1on1-minh'; });
   await page.locator('[data-action="enhance"]').first().click();
-  await expect(page.locator('#modal-title')).toHaveText('No summary model selected');
+  await expect(page.locator('#modal-title')).toHaveText('No AI set up for summaries');
   await expect(page.locator('#modal-root .modal')).toContainText(`Model ${CLOUD} runs on the ollama.com server, so it was deselected when Local only was turned on`);
   await page.keyboard.press('Escape');
   expect(chats).toEqual([]);
@@ -94,7 +94,7 @@ test('đang dùng model cloud khi Chỉ trên máy tắt, rồi bật lại: mod
   chats.length = 0;
   await page.evaluate(() => { location.hash = '#/note/n-1on1-minh'; });
   await page.locator('[data-action="enhance"]').first().click();
-  await expect(page.locator('#modal-title')).toHaveText('No summary model selected');
+  await expect(page.locator('#modal-title')).toHaveText('No AI set up for summaries');
   await page.keyboard.press('Escape');
   expect(chats).toEqual([]);
   // Chọn model trên máy: chạy được, gửi đúng model đó

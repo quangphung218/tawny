@@ -49,7 +49,7 @@ test('ST-03 Xoá toàn bộ dữ liệu: hỏi xác nhận, focus ở Huỷ; xá
   await expect(p.locator('.modal-foot [data-action="close-modal"]')).toBeFocused();
   await p.locator('.modal-foot button', { hasText: 'Xoá toàn bộ' }).click();
   // Xoá xong app về như người mới: màn chào lần đầu
-  await expect(p.locator('#onboard-root')).toContainText('Bước 1 / 2');
+  await expect(p.locator('#onboard-root')).toContainText('Bước 1 / 4');
   await q.quitAndReopen({ onboarding: true });
   const s = await q.store();
   expect(s.notes.some((n: any) => n.title === 'Ghi chú sẽ bị xoá')).toBe(false);

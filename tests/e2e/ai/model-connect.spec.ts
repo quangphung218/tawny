@@ -262,6 +262,8 @@ test('MC-09 Ollama: chưa kết nối thì ô khoá; /api/tags rỗng thì hiệ
     return route.fulfill({ status: 200, json: { models: [] } });
   });
   await openApp(page);
+  // Bước AI của onboarding (#65) tự dò Ollama trên bản desktop nhưng không ghi trạng thái kết nối: Model AI vẫn "Not connected"
+  expect(tags).toEqual(['/api/tags']); tags.length = 0;
   await page.goto('/#/ai');
   await expect(card(page, 'ollama')).toHaveAttribute('aria-checked', 'true');
   await expect(badge(page)).toHaveText('Not connected');

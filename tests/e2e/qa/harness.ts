@@ -1,3 +1,4 @@
+import { skipSetupSteps } from '../onboard-steps';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { createServer, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
@@ -99,7 +100,7 @@ export class QaApp {
     await p.locator('[data-form="ob-name"] button[type="submit"]').click();
     await p.locator('#ob-agree-field label.check').click();
     await expect(p.locator('#ob-agree')).toBeChecked();
-    await p.locator('[data-action="ob-finish"]').click();
+    await skipSetupSteps(p);
   }
 
   /** Thoát êm như ⌘Q (before-quit chạy) rồi mở lại cùng dữ liệu */

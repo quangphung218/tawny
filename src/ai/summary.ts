@@ -23,6 +23,7 @@ import { effectivePrompt, meetingLang, outputRule, p } from './prompts';
 import type { Locale } from '../i18n';
 import { addVersion, openCompare, pushVersion, versionsOf } from './versions';
 import { canSummarizeLocally, isLocalSummary, LOCAL_PROVIDER, localSummary } from './local-summary';
+import { autoProbe, probeLocal, quickHtml, refreshQuick } from './quick-setup';
 
 /** Không có model mặc định: chưa chọn model tóm tắt thì mở hộp chỉ tới Model AI, không chạy kết quả mẫu.
     Trả true khi đã chặn (dùng cho Tóm tắt và Hỏi đáp). */
@@ -53,12 +54,14 @@ export function enhance(noteId, opts: Record<string, any> = {}) {
 /** Ghi chú đã có bản tóm tắt không phải tóm tắt nhanh (bản AI, hay bản có sẵn của dữ liệu mẫu) */
 export function hasAiSummary(n) { return !!(n.enhanced && !isLocalSummary(n.enhanced)) || versionsOf(n).some(v => v.provider !== LOCAL_PROVIDER && !(v.id === n.vActive && isLocalSummary(n.enhanced))); }
 
-/** Hộp khi chưa chọn model tóm tắt: mở Model AI hoặc tóm tắt nhanh. Giữ câu lý do của Chỉ trên máy (#92). */
+/** Hộp khi chưa chọn model tóm tắt: chọn model trên máy tại chỗ (quick-setup.ts) hoặc tóm tắt nhanh. Giữ câu lý do của Chỉ trên máy (#92). */
 export function noAiModal(n) {
   const blocked = state.settings.privacy && state.settings.privacy.localOnly ? state.settings.privacy.blockedModel : '';
   const local = canSummarizeLocally(n);
-  openModal({ title: t('ai.noAi.title'), size: '', body: `${blocked ? `<p>${blockedModelText(blocked)}</p>` : ''}<p>${t('ai.noAi.body')}</p>`,
-    foot: `${local ? `<button class="btn" data-action="sum-local" data-note="${n.id}">${icon('notes', 'icon icon-sm')}${t('ai.local.use')}</button>` : ''}<a class="btn btn-primary" href="#/ai" data-action="close-modal">${icon('settings', 'icon icon-sm')}${t('common.openAiModels')}</a>` });
+  openModal({ title: t('ai.noAi.title'), size: '', body: `${blocked ? `<p>${blockedModelText(blocked)}</p>` : ''}<p>${t('ai.noAi.body')}</p><div class="ai-quick" id="ai-quick">${quickHtml(true)}</div>`,
+    foot: `${local ? `<button class="btn" data-action="sum-local" data-note="${n.id}">${icon('notes', 'icon icon-sm')}${t('ai.local.use')}</button>` : ''}<button class="btn btn-primary" data-action="sum-after-pick" data-note="${n.id}"${aiCfg().llm.model ? '' : ' aria-disabled="true"'}>${icon('sparkles', 'icon icon-sm')}${t('ai.noAi.summarize')}</button>` });
+  const after = () => { refreshQuick(); const b = $('[data-action="sum-after-pick"]'); if (b) { if (aiCfg().llm.model) b.removeAttribute('aria-disabled'); else b.setAttribute('aria-disabled', 'true'); } };
+  if (autoProbe()) void probeLocal(after);
 }
 
 /** Tóm tắt nhanh trên máy (#66): không gọi model nào. Lưu thành phiên bản mới như bản AI. */

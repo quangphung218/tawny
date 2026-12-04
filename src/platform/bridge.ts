@@ -98,6 +98,8 @@ export interface TawnyBridge {
   /** Trang vừa được tải lại vì renderer cũ bị crash hay treo (electron/main.ts onRendererGone); recording: lúc đó đang ghi âm */
   crashNotice?: { recording: boolean } | null;
   askMicrophone(): Promise<boolean>;
+  /** Mở mục quyền micro của hệ điều hành (macOS, Windows); không có trên Linux và bản web */
+  openMicSettings?(): Promise<boolean>;
   http?: {
     /** Gọi bằng net.fetch ở tiến trình chính. `id` do renderer đặt, dùng để huỷ và nhận thân trả về. */
     fetch: (id: number, req: BridgeHttpRequest, onBody: (ev: BridgeHttpBody) => void) => Promise<BridgeHttpHead>;

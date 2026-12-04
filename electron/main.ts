@@ -125,7 +125,17 @@ function setupPermissions() {
     }
   });
   ipcMain.handle('tawny:ask-microphone', e => (isAppUrl(e.senderFrame?.url || '') ? askMic() : false));
+  // Bước micro ở onboarding (#65): mở đúng mục quyền micro của hệ điều hành. Đường dẫn cố định, renderer không truyền gì vào.
+  ipcMain.handle('tawny:open-mic-settings', async e => {
+    const url = MIC_SETTINGS_URL[process.platform as 'darwin' | 'win32'];
+    if (!isAppUrl(e.senderFrame?.url || '') || !url) return false;
+    await shell.openExternal(url); return true;
+  });
 }
+const MIC_SETTINGS_URL: Partial<Record<NodeJS.Platform, string>> = {
+  darwin: 'x-apple.systempreferences:com.apple.preference.security?Privacy_Microphone',
+  win32: 'ms-settings:privacy-microphone',
+};
 
 /* ---------- Gọi server AI trên máy (Ollama, LM Studio, whisper.cpp) thay cho fetch của renderer ----------
    net.fetch ở tiến trình chính không gửi Origin app://tawny nên Ollama không cần OLLAMA_ORIGINS, LM Studio không cần bật CORS. */

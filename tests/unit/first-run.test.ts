@@ -107,7 +107,8 @@ describe('first-run: chỉ ob-finish tạo settings.firstRun', () => {
     ob.agree = true;
     const b = document.createElement('button'); b.dataset.action = 'ob-finish'; document.body.appendChild(b);
     click(b);
-    expect(state.settings.firstRun).toEqual({ dismissed: false, done: {} });
+    // Hai bước thiết lập chưa làm (micro chưa thử, chưa chọn model): ghi là để sau (#65)
+    expect(state.settings.firstRun).toEqual({ dismissed: false, done: {}, setup: { mic: 'skipped', ai: 'skipped' } });
     open('#/home');
     expect($('.sample-bar')?.textContent).toContain(`${makeNotes().length} sample notes show you around Tawny`);
     expect(document.querySelectorAll('.start-card .start-step')).toHaveLength(3);

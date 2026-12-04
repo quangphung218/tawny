@@ -157,10 +157,11 @@ describe('enhance() khi chưa chọn model (#65, #66)', () => {
     expect(n.enhanced).not.toBe(before);
   });
 
-  it('bản AI đang mở mà bấm Tóm tắt lại bằng AI (sum-ai) khi chưa có model: hộp Chưa có AI', () => {
+  it('bản AI đang mở mà bấm Tóm tắt lại bằng AI (sum-ai) khi chưa có model: hộp Chưa có AI, nút Tóm tắt bằng AI mờ', () => {
     localVersion(); history.replaceState(null, '', `#/note/${n.id}`); ui.noteTab = 'enhanced'; render();
     click(document.querySelector('[data-action="sum-ai"]'));
     expect(modalTitle()).toBe('No AI set up for summaries');
+    expect(document.querySelector('[data-action="sum-after-pick"]')!.getAttribute('aria-disabled')).toBe('true');
   });
 
   it('chỉ toàn câu đệm: tự tóm tắt báo không đủ chữ, không tạo bản nào', () => {
