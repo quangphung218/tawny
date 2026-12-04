@@ -70,7 +70,7 @@ describe('sao lưu kèm ảnh và clip', () => {
         { id: 'm-extra', noteId: 'x', mime: 'image/png', size: 1, createdAt: 0, caption: '', data: btoa('\x01') }] };
     const r = readBackup(JSON.stringify(f)); expect(r.ok).toBe(true);
     const res = restoreBackup((r as any).data); expect(res).toBe('saved');
-    expect(await restoreMedia((r as any).data, res)).toBe(0);
+    expect(await restoreMedia((r as any).data, res as 'saved')).toBe(0);
     expect([...db.keys()].sort()).toEqual(['m-a', 'm-v']);
     expect(await bytesOf(db.get('m-a')!.blob)).toEqual([1, 2, 3]);
     expect(db.get('m-v')!.mime).toBe('video/webm');
@@ -84,7 +84,7 @@ describe('sao lưu kèm ảnh và clip', () => {
     vi.spyOn(saveMod, 'save').mockReturnValue(false);
     const data = (readBackup(JSON.stringify(f)) as any).data;
     const res = restoreBackup(data); expect(res).toBe('unsaved');
-    await restoreMedia(data, res);
+    await restoreMedia(data, res as 'unsaved');
     expect([...db.keys()].sort()).toEqual(['m-a', 'm-old']);
   });
   it('khôi phục: mục ghi kho lỗi thì đếm, các mục khác vẫn ghi', async () => {
