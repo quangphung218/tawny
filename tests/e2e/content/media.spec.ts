@@ -185,3 +185,23 @@ test('MED-09 thả file ghi âm vào ô ghi chú: vẫn đi đường nhập fil
   await expect(page.locator('#modal-root .modal')).toBeVisible();
   expect(await mediaCount(page)).toBe(0);
 });
+
+test('MED-10 dán clipboard có cả chữ và ảnh (ô bảng copy từ Excel, Numbers): để trình duyệt dán chữ, không thêm ảnh', async ({ page }) => {
+  await openApp(page, { settings: BASE_SETTINGS });
+  await page.goto('/#/note/' + NOTE);
+  const prevented = await page.evaluate(async () => {
+    const c = document.createElement('canvas'); c.width = 8; c.height = 8;
+    const b: Blob = await new Promise(r => c.toBlob(x => r(x!), 'image/png'));
+    const dt = new DataTransfer();
+    dt.setData('text/plain', 'Quý\tDoanh thu\nQ1\t120');
+    dt.items.add(new File([b], 'image.png', { type: 'image/png' }));
+    const ev = new ClipboardEvent('paste', { clipboardData: dt, bubbles: true, cancelable: true });
+    document.querySelector('#notes-area')!.dispatchEvent(ev);
+    return ev.defaultPrevented;
+  });
+  expect(prevented).toBe(false);
+  await page.waitForTimeout(300);
+  expect(await mediaCount(page)).toBe(0);
+  await expect(previewImgs(page)).toHaveCount(0);
+  await expect(area(page)).not.toHaveValue(/media:/);
+});

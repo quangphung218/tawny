@@ -38,7 +38,7 @@ export function onContentInput(e: Event) {
   if (el.id === 'notes-area') { const n = noteById(el.dataset.note || ''); if (n) onRawChanged(n); }
 }
 
-/* Dán (⌘V) và kéo thả ảnh vào ô ghi chú tay: lưu ảnh PNG/JPEG, chèn link tại con trỏ. Chữ dán vẫn đi đường thường.
+/* Dán (⌘V) và kéo thả ảnh vào ô ghi chú tay: lưu ảnh PNG/JPEG, chèn link tại con trỏ. Clipboard có chữ thì dán chữ như thường, bỏ qua ảnh đi kèm.
    Chỉ nhận file ảnh (image/*): file khác (ghi âm) để bộ thả file của cửa sổ (recording/drop.ts) nhập như cũ. Đã nhận ảnh thì
    preventDefault: bộ đó thấy defaultPrevented thì chỉ ẩn vùng thả, không nhập ảnh như file ghi âm. Ảnh GIF, WebP… báo chỉ nhận
    PNG, JPEG (media/view.ts addImages). */
@@ -49,6 +49,8 @@ function imageFiles(dt: DataTransfer | null): File[] {
 }
 export function onContentPaste(e: ClipboardEvent) {
   const area = e.target as HTMLTextAreaElement; if (!area || area.id !== 'notes-area') return;
+  // Clipboard có chữ (ô bảng copy từ Excel, Numbers, Word kèm ảnh PNG): để trình duyệt dán chữ, không thay bằng ảnh
+  if ((e.clipboardData?.getData('text/plain') || '').trim()) return;
   const files = imageFiles(e.clipboardData); if (!files.length) return;
   const n = noteById(area.dataset.note || ''); if (!n) return;
   e.preventDefault(); void addImages(n, files, area);
