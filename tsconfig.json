@@ -7,6 +7,7 @@
     "types": ["vite/client", "node"],
     "strict": false,
     "noImplicitAny": false,
+    "alwaysStrict": true,
     "skipLibCheck": true,
     "esModuleInterop": true,
     "resolveJsonModule": true,
