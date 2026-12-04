@@ -150,6 +150,14 @@ describe('release.yml: tag v* → 3 OS song song → GitHub Release draft', () =
     for (const c of ['bash scripts/fetch-whisper.sh', 'node scripts/whisper-bundle.mjs', 'node scripts/fetch-diarize.mjs', 'node scripts/whisper-bundle.mjs --check-app', 'node scripts/fetch-diarize.mjs --check-app', 'check-packaged-launch.mjs']) expect(runs).toContain(c);
     expect(read('scripts/fetch-whisper.sh')).toContain('WHISPER_TAG="${WHISPER_TAG:-v1.7.6}"');
   });
+  it('whisper.cpp không tối ưu theo CPU máy build trên OS nào (bản cài chạy trên máy khác; macos-15 còn lỗi i8mm)', () => {
+    const sh = read('scripts/fetch-whisper.sh');
+    const mac = sh.slice(sh.indexOf('if [ "$OS" = mac ]'), sh.indexOf('\nelse', sh.indexOf('if [ "$OS" = mac ]')));
+    expect(mac).toContain('-DGGML_NATIVE=OFF');
+    expect(mac).toMatch(/-DGGML_CPU_ARM_ARCH=armv8\.2-a\+dotprod/);
+    const other = sh.slice(sh.indexOf('\nelse', sh.indexOf('if [ "$OS" = mac ]')));
+    expect(other).toContain('-DGGML_NATIVE=OFF');
+  });
 });
 
 describe('release-notes.mjs', () => {
