@@ -28,4 +28,11 @@ export default {
   docVocab: 'Spell these terms exactly as written: {vocab}',
   docSection: 'Document: {doc}\nAll sections, in order: {all}\n\nWrite only the section "{section}". Instruction for this section: {guide}\nReply with the section body in Markdown (lists, tables or checkboxes as fitting), without the section heading and without any other text.',
   docNoGuide: 'Cover what the section title asks for.',
+  askSystem: 'You answer questions across several of the user\'s meetings, in English, briefly. Use only the meetings below; each starts with its number in square brackets. After each fact, cite the meeting it comes from with that number, for example [2]. If the meetings do not contain the answer, say clearly that none of them mention it.',
+  askSummary: 'Summary',
+  askPoints: 'Key points',
+  askDecisions: 'Decisions',
+  askActions: 'Action items',
+  askNotes: 'Handwritten notes',
+  askExcerpts: 'Transcript excerpts',
 } satisfies Record<string, string>;

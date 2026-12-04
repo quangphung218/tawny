@@ -350,6 +350,8 @@ Trong ghi chú, bấm **Hỏi về cuộc họp** (hoặc phím C). Khung bên p
 - Cần chọn model tóm tắt trước, giống như khi tóm tắt.
 - Bấm dấu X ở khung để đóng, quay lại Lời thoại.
 
+Hỏi nhiều cuộc họp một lúc: ở Trang chủ có khung **Hỏi nhiều cuộc họp**, tìm trong mọi ghi chú. Ở màn Ghi chú, khi chọn một thư mục hay một nhãn, khung này chỉ tìm trong các ghi chú đang hiện. Câu trả lời ghi tên và ngày của cuộc họp nguồn, bấm vào để mở ghi chú. Nhiều cuộc họp quá không vừa model thì câu trả lời ghi đã tìm bao nhiêu cuộc họp.
+
 ## Viết tài liệu
 
 Biến một cuộc họp thành tài liệu theo mẫu: biên bản họp, spec/PRD ngắn, decision record (ADR), báo cáo tuần hay ghi chú phỏng vấn. Mẫu ghi chú tự tạo cũng dùng được.

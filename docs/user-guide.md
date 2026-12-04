@@ -224,6 +224,8 @@ Every summary extracts action items; the **Action items** screen gathers them by
 
 In a note, click **Ask about the meeting** or press C. Pick a suggested question or type your own; answers are based on that meeting's notes and transcript and use the summary model. Close the panel with X to return to the transcript.
 
+To ask across meetings, use **Ask across meetings** on Home (all notes) or in Notes after picking a folder or tag (only the notes shown). Answers name the source meetings with links; when not every meeting fits in the model's context, the answer says how many were searched.
+
 ## Write a document
 
 Turn a meeting into a document that follows a template: meeting minutes, a short spec/PRD, a decision record (ADR), a weekly report or interview notes. Your own note templates work too.

@@ -59,6 +59,7 @@ import { pickBackupFile } from '../screens/restore';
 import { installPack, pickChoice } from '../transcript/pack';
 import { whisperTranscribe } from '../transcript/whisper';
 import { ensureLine, lineAt } from '../transcript/window';
+import { type AskKind, clearAsk, sendAsk } from '../screens/ask';
 
 /* =====================================================================
    EVENTS — một bộ lắng nghe click duy nhất, phân nhánh theo data-action
@@ -253,6 +254,8 @@ export function onClick(e) {
     case 'note-tab': ui.noteTab = btn.dataset.value; render(); break;
     case 'toggle-chat': ui.chatOpen = !ui.chatOpen; if (ui.chatOpen) ui.editorPane = 'side'; render(); if (ui.chatOpen) { const i = $('#chat-input'); if (i) i.focus(); } break;
     case 'chat-suggest': sendChat(noteId, btn.dataset.value); break;
+    case 'ask-suggest': sendAsk(btn.dataset.value as AskKind, btn.dataset.q); break;
+    case 'ask-clear': clearAsk(btn.dataset.value as AskKind); break;
     case 'open-share': exportMenu(noteId, btn); break;
     case 'open-note-menu': noteMenu(noteId, btn); break;
     case 'open-template-picker': templatePicker(noteId); break;

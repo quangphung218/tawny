@@ -11,6 +11,7 @@ All notable changes to Tawny are recorded here. The format follows [Keep a Chang
 - README and user guides show screenshots of the main screens and a demo GIF; `npm run docs:shots` regenerates them.
 - Onboarding has two new steps: test the microphone (with how to allow access if it is blocked) and pick an AI model running on this computer (Ollama, LM Studio) in one click. Skipped steps stay on the Home "Get started" card.
 - Quick on-device summary: without a summary model, a recording is summarized on the computer from its own sentences (key points, decisions, tasks, questions), labelled "no AI used", with "Summarize again with AI".
+- Ask across meetings from Home, or from Notes filtered by a folder or tag: answers cite the source meetings as links and say how many meetings were searched when not all fit in the model's context.
 - Desktop: AI models › Speech to text lists whisper.cpp models to download (pause, resume, SHA-256 check) and switch between; the next transcript uses the chosen model.
 
 ### Changed

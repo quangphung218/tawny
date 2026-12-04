@@ -144,3 +144,14 @@
    Chỉ dừng animation vô hạn: animation có hồi kết (toast, modal) vẫn chạy để animationend tới đúng lúc. */
 html.is-window-hidden .mascot *, html.is-window-hidden .rec-dot, html.is-window-hidden .proc-spin, html.is-window-hidden .btn.is-loading::after,
 html.is-window-hidden .t-typing i, html.is-window-hidden .mic-meter i, html.is-window-hidden .lvl i, html.is-window-hidden .w-steps li::before { animation-play-state: paused !important; }
+/* Hỏi nhiều cuộc họp (#64, screens/ask.ts): khung ở Trang chủ (dưới thẻ thống kê) và màn Ghi chú khi lọc thư mục, nhãn.
+   Prototype không có: tests/e2e/parity.spec.ts bỏ .ask-box. Link trích dẫn mở ghi chú nguồn. */
+.ask-box { display: grid; gap: var(--s3); margin-block: var(--s5) 0; }
+.notes-layout .ask-box { margin-block: var(--s3); }
+.ask-box .section-title { margin: 0; align-items: flex-start; }
+.ask-box h2 { display: inline-flex; align-items: center; gap: 6px; }
+.ask-log { max-height: 360px; }
+.ask-cite { display: inline; padding: 0 6px; border-radius: 6px; background: var(--sky-soft); color: inherit; font-size: var(--fs-xs); font-weight: 600; text-decoration: none; white-space: nowrap; }
+.ask-cite:hover, .ask-cite:focus-visible { text-decoration: underline; }
+.ask-cite.is-gone { background: none; color: var(--ink-2); font-weight: 400; }
+.ask-foot { display: block; margin-top: 6px; }

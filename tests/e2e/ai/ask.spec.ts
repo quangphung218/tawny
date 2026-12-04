@@ -1,0 +1,85 @@
+import { expect, test } from '@playwright/test';
+import { ASK_ANSWER, LLM_READY, chatCalls, fakeServers, openApp, seedNotes } from './helpers';
+
+/* #64 Hỏi nhiều cuộc họp: khung hỏi ở Trang chủ (mọi ghi chú) và ở màn Ghi chú khi lọc thư mục, nhãn (đúng các ghi chú đang hiện).
+   Ollama giả bằng page.route (helpers.ts), trả ASK_ANSWER có trích [1]. */
+
+const askCalls = (srv: Awaited<ReturnType<typeof fakeServers>>) => chatCalls(srv).filter(c => c.kind === 'ask');
+const sysOf = (c: { body?: any }) => String(c.body.messages[0].content);
+/** Tên các cuộc họp đã gói vào ngữ cảnh (dòng đầu khối "[k] Tên · ngày …") */
+const titlesIn = (sys: string) => [...sys.matchAll(/^\[\d+\] (.+?) · /gm)].map(m => m[1]);
+
+test('ASK-01 từ Trang chủ: câu trả lời trích cuộc họp bằng link, bấm link mở ghi chú nguồn; lịch sử còn sau khi tải lại', async ({ page }) => {
+  const srv = await fakeServers(page, { delay: 150 });
+  await openApp(page, { settings: LLM_READY });
+  const box = page.locator('#ask-box');
+  await expect(box.locator('#ask-title')).toHaveText('Ask across meetings');
+  await box.locator('#ask-input').fill('When is the launch?');
+  await box.locator('[data-form="ask"] button[type="submit"]').click();
+
+  await expect(box.locator('.bubble-me')).toHaveText('When is the launch?');
+  const answer = box.locator('.bubble-ai').last();
+  await expect(answer.locator('.bubble-by')).toHaveText('Ollama · qwen2.5:7b', { timeout: 10_000 });
+  await expect(answer).toContainText('The launch moves to March');
+  const calls = askCalls(srv);
+  expect(calls).toHaveLength(1);
+  const first = titlesIn(sysOf(calls[0]))[0];
+  const link = answer.locator('a.ask-cite');
+  await expect(link).toHaveCount(1);
+  await expect(link).toContainText(first);
+  // Không ghi vào Hỏi đáp của ghi chú nào
+  expect(await page.evaluate(() => JSON.parse(localStorage.getItem('tawny-v1') as string).notes.filter((n: any) => (n.chat || []).length).length)).toBe(0);
+
+  await page.reload();
+  await expect(page.locator('#ask-box .bubble-ai a.ask-cite')).toContainText(first);
+  await page.locator('#ask-box a.ask-cite').click();
+  await expect(page).toHaveURL(/#\/note\//);
+  await expect(page.locator('#note-title-input')).toHaveValue(first);
+  expect(ASK_ANSWER).toContain('[1]');
+});
+
+test('ASK-02 thư mục: khung hỏi chỉ hiện khi lọc, model chỉ nhận ghi chú của thư mục (kể cả khi lọc thêm nhãn)', async ({ page }) => {
+  const srv = await fakeServers(page, { delay: 100 });
+  await openApp(page, { settings: LLM_READY });
+  await page.evaluate(() => { location.hash = '#/notes'; });
+  await expect(page.locator('#ask-box')).toHaveCount(0);
+  await page.locator('.folder-nav [data-action="notes-folder"][data-value="khach-hang"]').click();
+  const box = page.locator('#ask-box');
+  await expect(box).toBeVisible();
+  const shown = await page.locator('#view .note-row').count();
+  await expect(box.locator('#ask-scope')).toContainText(`${shown} meeting`);
+  await box.locator('#ask-input').fill('What did the customer ask for?');
+  await box.locator('#ask-input').press('Enter');
+  await expect(box.locator('.bubble-ai .bubble-by')).toHaveText('Ollama · qwen2.5:7b', { timeout: 10_000 });
+  const folderTitles = await page.locator('#view .note-row strong').allTextContents();
+  const sent = titlesIn(sysOf(askCalls(srv)[0]));
+  expect(sent.length).toBeGreaterThan(0);
+  for (const title of sent) expect(folderTitles.map(t => t.trim())).toContain(title);
+
+  // Thư mục + nhãn: lịch sử riêng, chỉ các ghi chú đang hiện
+  await page.locator('.folder-nav [data-action="notes-tag"][data-value="demo"]').click();
+  await expect(box.locator('.bubble-me')).toHaveCount(0);
+  await expect(box.locator('#ask-scope')).toContainText('#demo · 1 meeting');
+  await box.locator('[data-action="ask-suggest"]').first().click();
+  await expect(box.locator('.bubble-ai .bubble-by')).toBeVisible({ timeout: 10_000 });
+  expect(titlesIn(sysOf(askCalls(srv)[1]))).toHaveLength(1);
+});
+
+test('ASK-03 nhiều cuộc họp dài: ngữ cảnh không vượt trần, câu trả lời ghi đã tìm bao nhiêu cuộc họp', async ({ page }) => {
+  const srv = await fakeServers(page, { delay: 50 });
+  await openApp(page, { settings: LLM_READY });
+  const line = 'We reviewed the launch plan, the marketing budget and the hiring plan for the backend team before the release.';
+  const notes = Array.from({ length: 30 }, (_, i) => ({ id: `n-long-${i}`, title: `Planning ${i}`, date: `2026-09-${String(i % 28 + 1).padStart(2, '0')}`, start: '09:00', end: '10:00', calendar: false, attendees: ['me'], folder: '', tags: [], template: 'general', duration: 60, raw: '', enhanced: null, transcript: Array.from({ length: 120 }, (_, k) => ['me', `${line} (${k})`, k * 20]) }));
+  await seedNotes(page, notes);
+  const box = page.locator('#ask-box');
+  await box.locator('#ask-input').fill('What did we decide about the launch plan?');
+  await box.locator('#ask-input').press('Enter');
+  const answer = box.locator('.bubble-ai').last();
+  await expect(answer.locator('.bubble-by')).toBeVisible({ timeout: 10_000 });
+  await expect(answer).toContainText(/Searched \d+ of \d+ meetings/);
+  const call = askCalls(srv)[0];
+  // Cùng ước lượng với src/ai/llm.ts: 2 ký tự một token, 8 token mỗi tin, chừa 2048 token trả lời, trần 16K
+  const tokens = Math.ceil(call.body.messages.reduce((s: number, m: any) => s + String(m.content).length, 0) / 2) + call.body.messages.length * 8;
+  expect(tokens + 2048).toBeLessThanOrEqual(16384);
+  expect(call.body.options.num_ctx).toBeLessThanOrEqual(16384);
+});

@@ -136,6 +136,16 @@ Model AI › Chuyển giọng nói thành chữ có bảng model whisper (#56, `
 - Onboarding 4 bước (#65): Tên, Quyền riêng tư, Thử micro, AI tóm tắt. Bước micro đạt khi đo được đủ 6 khung có tiếng; bị từ chối thì chỉ cách mở quyền (nút Mở Cài đặt hệ thống trên macOS và Windows). Bước AI dò Ollama và LM Studio trên máy (chỉ gọi `/api/tags` và `/v1/models`), bấm một model là dùng. Bỏ qua bước nào thì thẻ Bắt đầu ở Trang chủ ghi lại mục đó cho tới khi xong. Bản web không tự dò, có nút Tìm AI trên máy.
 - Tóm tắt nhanh khi chưa có AI (#66, `src/ai/local-summary.ts`): ghi xong mà chưa chọn model thì app tự tóm tắt bằng quy tắc trên máy (chọn câu, câu có chốt/quyết định, câu có việc cần làm và hạn), không gọi mạng. Bản này ghi `enhanced.by.provider = 'local'`, có nhãn "Tóm tắt nhanh trên máy, chưa dùng AI" và nút Tóm tắt lại bằng AI. Ghi chú đã có bản AI thì không tự thay bằng bản nhanh.
 
+## Hỏi nhiều cuộc họp
+
+Ngoài spec (`docs/spec/` chỉ có Hỏi đáp trong một ghi chú); anh giao qua issue #64. Có ở cả bản web và desktop.
+
+- Khung "Hỏi nhiều cuộc họp" ở Trang chủ (mọi ghi chú) và ở màn Ghi chú khi đang lọc thư mục hay nhãn (đúng các ghi chú đang hiện, cùng hàm lọc `notesInView()` với danh sách). Code ở `src/ai/ask.ts` (xếp hạng, gói ngữ cảnh) và `src/screens/ask.ts` (khung hỏi, gọi model).
+- Chọn ghi chú: khớp từ khoá của câu hỏi trên `noteSearchText` (tên cuộc họp nặng gấp 3) cộng điểm gần đây; câu không có từ khoá thì xếp theo ngày. Gói theo thứ hạng: lượt 1 lấy tóm tắt (hoặc ghi chú tay, hoặc vài dòng lời thoại khi chưa có gì khác), lượt 2 lấy đoạn lời thoại quanh chỗ khớp. Không vượt ngân sách: Ollama và nhà cung cấp trên mạng dùng trần 16K token của `llm.ts`, API tương thích OpenAI trên máy giữ 16 000 ký tự như Hỏi đáp trong ghi chú.
+- Câu trả lời trích `[k]`, app đổi thành link "Tên cuộc họp, ngày" mở ghi chú; không trích số nào thì ghi "Cuộc họp đã dùng". Bỏ bớt cuộc họp vì hết chỗ thì ghi "Đã tìm k/N cuộc họp". Ghi chú nguồn đã xoá thì hiện tên kèm "(đã xoá)", không link.
+- Lịch sử theo phạm vi ở `state.ask` (tối đa 40 tin mỗi phạm vi), không ghi vào Hỏi đáp của ghi chú nào. Dữ liệu cũ không có `ask` thì tạo khi hỏi.
+- Dùng model Hỏi đáp như trong ghi chú; Chỉ trên máy chặn model trên mạng ở `llmChat`. Chưa chọn model thì hộp chỉ tới Model AI. Chưa làm: trả lời bằng tìm từ khoá khi không có AI.
+
 ## Menubar, popup và chạy nền
 
 Ghi âm, phát hiện app họp và hẹn giờ tự dừng đều chạy trong renderer của cửa sổ chính. Tiến trình chính chỉ giữ cho renderer sống khi cửa sổ đóng, vẽ icon menubar, hiện popup và chuyển tiếp sự kiện máy ngủ.
