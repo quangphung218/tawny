@@ -1,9 +1,10 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
+import { Arch, getArtifactArchName } from 'builder-util';
 import yaml from 'js-yaml';
 import { describe, expect, it } from 'vitest';
 import { defaultApp, executableOf, resourcesDir } from '../../scripts/app-layout.mjs';
-import { changelogSection, releaseNotes } from '../../scripts/release-notes.mjs';
+import { changelogSection, INSTALL_NOTES, releaseNotes } from '../../scripts/release-notes.mjs';
 
 /* Đóng gói 3 OS, release tự động và cập nhật (brief cross-platform-update). Đọc cấu hình thật trong repo. */
 const ROOT = path.resolve(import.meta.dirname, '../..');
@@ -23,6 +24,26 @@ describe('electron-builder.yml: danh tính Tawny và đích 3 OS', () => {
     expect(builder.dmg?.artifactName).toBeUndefined();
     expect(builder.nsis?.artifactName).toBeUndefined();
     expect(builder.mac.extendInfo.CFBundleDisplayName).toBe('Tawny');
+  });
+  it('tên file cài của từng đích (dmg, exe, AppImage, deb) khớp đúng tên ghi trong INSTALL_NOTES', () => {
+    /* Tên electron-builder 26 sinh ra: artifactName của đích > của OS > chung (platformPackager artifactPatternConfig);
+       ${arch} theo getArtifactArchName của builder-util: x64 thành x86_64 ở AppImage, amd64 ở deb. */
+    const EXT: Record<string, string> = { dmg: 'dmg', nsis: 'exe', AppImage: 'AppImage', deb: 'deb' };
+    const files = (['mac', 'win', 'linux'] as const).flatMap(os => (builder[os].target as any[])
+      .filter(t => EXT[t.target])
+      .map(t => {
+        const ext = EXT[t.target];
+        const pattern: string = builder[t.target.charAt(0).toLowerCase() + t.target.slice(1)]?.artifactName || builder[os].artifactName || builder.artifactName;
+        const arch = getArtifactArchName(Arch[t.arch[0] as keyof typeof Arch], ext);
+        return pattern.replace('${version}', '<version>').replace('${os}', os).replace('${arch}', arch).replace('${ext}', ext);
+      }));
+    expect(files).toHaveLength(4);
+    const noted = [...new Set([...INSTALL_NOTES.matchAll(/`(Tawny-<version>-[^`\s]+)`/g)].map(m => m[1]))];
+    expect(files.sort()).toEqual(noted.sort());
+    expect(noted).toContain('Tawny-<version>-linux-x64.AppImage');
+    // release.yml dừng nếu thiếu đúng các tên này
+    const check = release.jobs.publish.steps.find((s: any) => /latest-mac\.yml/.test(s.run || '')).run as string;
+    for (const f of files) expect(check).toContain(`'${f.replace('<version>', '*')}'`);
   });
   it('mac.extendInfo: tên hiển thị Tawny, câu xin quyền tiếng Anh nói rõ dùng mic/lịch để làm gì, không còn chữ có dấu tiếng Việt', () => {
     const info = builder.mac.extendInfo as Record<string, string>;
