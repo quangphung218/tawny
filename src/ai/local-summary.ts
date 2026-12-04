@@ -35,7 +35,7 @@ const MAX = { summary: 2, points: 5, decisions: 5, actions: 8, questions: 5 };
 
 type Item = { text: string; speaker: string | null; order: number; tokens: string[] };
 
-const tokensOf = (s: string) => (s.toLowerCase().match(/[\p{L}\p{N}]+/gu) || []).filter(w => w.length > 1 && !STOP.has(w));
+const tokensOf = (s: string) => ((s.toLowerCase().match(/[\p{L}\p{N}]+/gu) || []) as string[]).filter(w => w.length > 1 && !STOP.has(w));
 const words = (s: string) => (s.match(/[\p{L}\p{N}]+/gu) || []).length;
 /** Câu chỉ có tiếng đệm (bỏ hết chữ đệm thì còn dưới 2 từ) hoặc quá ngắn */
 function isFiller(s: string) {

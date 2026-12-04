@@ -8,8 +8,9 @@ import { expect, test, type Page } from '@playwright/test';
 import { launchApp, type Launched } from './launch';
 
 /* #56 Model AI › whisper.cpp trên bản desktop: tải model từ máy chủ file giả trên 127.0.0.1 (danh mục thay thế
-   TAWNY_WHISPER_CATALOG), tạm dừng, tiếp tục (kể cả sau khi mở lại app), file hỏng bị loại, Dùng model này chạy lại
-   whisper-server giả với -m mới cùng địa chỉ, xoá model không dùng. Không đặt TAWNY_WHISPER_MODEL: biến này đè lựa chọn. */
+   TAWNY_WHISPER_CATALOG), tạm dừng, tiếp tục (kể cả sau khi mở lại app), file hỏng bị loại, Dùng model này: request sau chạy
+   whisper-server giả với -m mới cùng địa chỉ (server chạy theo nhu cầu, #88), xoá model không dùng.
+   Không đặt TAWNY_WHISPER_MODEL: biến này đè lựa chọn. */
 
 test.describe.configure({ mode: 'serial' });
 
@@ -77,6 +78,8 @@ test.afterAll(async () => {
 
 test('bảng model: model đang dùng, model chưa tải kèm cỡ và Nên dùng; tải, tạm dừng, tiếp tục; tắt app giữa chừng rồi mở lại vẫn tải tiếp', async () => {
   let page = await open();
+  // Server chạy ở request đầu tiên, với model người dùng đã chọn
+  expect(await ping(page, await endpoint(page))).toBe('200');
   expect(lines(MODELS)).toEqual([path.join(userData, 'models', 'whisper', 'ggml-seed.bin')]);
   await expect(row(page, 'seed')).toContainText('In use');
   await expect(row(page, 'test')).toContainText('Not downloaded');
@@ -107,15 +110,19 @@ test('file tải về sai SHA-256: báo hỏng, không giữ file', async () => 
   await expect(row(page, 'bad')).toContainText('Not downloaded');
 });
 
-test('Dùng model này: whisper-server chạy lại với -m mới, cùng địa chỉ; model cũ xoá được, model đang dùng thì không có nút Xoá', async () => {
+test('Dùng model này: request sau chạy whisper-server với -m mới, cùng địa chỉ; model cũ xoá được, model đang dùng thì không có nút Xoá', async () => {
   const page = run!.page;
   const ep = await endpoint(page);
+  expect(await ping(page, ep)).toBe('200');
+  const before = lines(MODELS).length;
   await row(page, 'test').getByRole('button', { name: 'Use this model' }).click();
   await expect(page.locator('#toast-root')).toContainText('Speech model changed. The next transcript uses it.');
   await expect(row(page, 'test')).toContainText('In use');
-  await expect.poll(() => lines(MODELS).at(-1), { timeout: 10_000 }).toBe(path.join(userData, 'models', 'whisper', 'ggml-test.bin'));
+  // Server model cũ đã dừng và không tự chạy lại
+  expect(lines(MODELS)).toHaveLength(before);
   expect(await endpoint(page)).toBe(ep);
-  await expect.poll(() => ping(page, ep), { timeout: 10_000 }).toBe('200');
+  expect(await ping(page, ep)).toBe('200');
+  expect(lines(MODELS).slice(before)).toEqual([path.join(userData, 'models', 'whisper', 'ggml-test.bin')]);
   expect(JSON.parse(readFileSync(path.join(userData, 'whisper-model.json'), 'utf8'))).toEqual({ file: 'ggml-test.bin' });
   await expect(row(page, 'test').getByRole('button', { name: 'Delete' })).toHaveCount(0);
 

@@ -120,6 +120,18 @@ describe('upsertEvents', () => {
     expect(notes.map(n => n.id).sort()).toEqual([calNoteId('b', TODAY, '16:00'), 'n-mau'].sort());
   });
 
+  it('sự kiện bị huỷ hay đổi giờ: ghi chú chỉ có tài liệu (#57) hoặc ảnh chụp màn hình (#58) vẫn là ghi chú có nội dung', () => {
+    const notes: Note[] = [];
+    upsertEvents(notes, [ev('a', `${TODAY}T14:00`, `${TODAY}T14:30`), ev('b', `${TODAY}T16:00`, `${TODAY}T16:30`)], DAYS);
+    const a = notes.find(n => n.id === calNoteId('a', TODAY, '14:00'))!;
+    const b = notes.find(n => n.id === calNoteId('b', TODAY, '16:00'))!;
+    a.doc = { tpl: 'doc-minutes', name: 'Biên bản', at: 0, sections: [{ title: 'Quyết định', body: 'Chốt ngày ra mắt' }] };
+    b.shots = [{ id: 'm-1', t: 30 }];
+    expect(upsertEvents(notes, [ev('a', `${TODAY}T15:00`, `${TODAY}T15:30`, { title: 'Khác' })], DAYS)).toBe(false);
+    expect(notes.map(n => n.id).sort()).toEqual([a.id, b.id].sort());
+    expect(a).toMatchObject({ title: 'Họp a', start: '14:00' });
+  });
+
   it('không đụng ghi chú đang ghi', () => {
     const notes: Note[] = [];
     upsertEvents(notes, [ev('a', `${TODAY}T14:00`, `${TODAY}T14:30`)], DAYS);

@@ -4,7 +4,16 @@ All notable changes to Tawny are recorded here. The format follows [Keep a Chang
 
 ## [Unreleased]
 
+### Added
+
+- Write document: turn a meeting into meeting minutes, a short spec/PRD, a decision record, a weekly report or interview notes from a template. Each section is written separately, sections the meeting did not cover are marked instead of invented, one section can be rewritten on its own, and the document exports to Markdown with front-matter or prints to PDF. Note templates take per-section AI instructions and a writing style.
+- Images in notes: paste or drag PNG/JPEG images into a note, take screenshots linked to the recording time, and draw Mermaid diagrams. Images are kept until no note uses them, are listed in Settings › Data, and export with the note as a .zip.
+- README and user guides show screenshots of the main screens and a demo GIF; `npm run docs:shots` regenerates them.
+
 ### Changed
+
+- The bundled whisper.cpp server no longer starts with the app: it starts on the first transcription (the processing bar shows "Loading model…" for about half a second) and stops after 10 minutes without use, so the 289–627 MB model is not kept in memory all day.
+- The owl mascot no longer animates while idle (it blinks once on hover), and animations pause while the window is hidden or minimised, so an idle Tawny stops waking the GPU about 120 times a second.
 
 - Linux installers are named `Tawny-<version>-linux-x64.AppImage` and `Tawny-<version>-linux-x64.deb`, as the install notes say (0.1.0 used `linux-x86_64` and `linux-amd64`). Updating from 0.1.0 is not affected.
 

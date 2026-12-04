@@ -1,15 +1,17 @@
-import { load } from '../data/store';
+import { load, useStoredPeople } from '../data/store';
 import { setLocale } from '../i18n';
 import type { AppState } from '../data/types';
 
 /* Các đối tượng dùng chung, mọi module cùng tham chiếu một bản. Không gán lại biến, chỉ sửa thuộc tính. */
 export const state: AppState = load();
 
-/** Thay toàn bộ nội dung state (đặt lại dữ liệu demo) mà vẫn giữ nguyên đối tượng đang được tham chiếu. */
+/** Thay toàn bộ nội dung state (đặt lại dữ liệu demo, khôi phục bản sao lưu) mà vẫn giữ nguyên đối tượng đang được tham chiếu.
+    Ngôn ngữ giao diện và tên người mẫu đặt lại theo state mới như load() lúc mở app. */
 export function replaceState(next: AppState) {
   Object.keys(state).forEach(k => { delete state[k]; });
   Object.assign(state, next);
   setLocale(state.settings?.uiLang);
+  useStoredPeople(state);
 }
 
 /* ---------- Trạng thái ghi âm (toàn cục, giữ khi chuyển màn) ---------- */

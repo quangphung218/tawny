@@ -9,6 +9,7 @@ import { save } from '../data/save';
 import type { Folder, Note } from '../data/types';
 import { proc } from '../processing';
 import { dropAudio } from '../recording/files';
+import { gcMedia } from '../media/store';
 import { mascot } from '../shell/widgets';
 
 /* =====================================================================
@@ -41,6 +42,7 @@ export function clearSample(): { index: number; note: Note }[] {
 export function dropSampleAudio(removed: { index: number; note: Note }[]) {
   const ids = new Set(state.notes.map(n => n.id));
   removed.forEach(x => { if (!ids.has(x.note.id)) dropAudio(x.note); });
+  void gcMedia(); // ảnh người dùng đã thêm vào ghi chú mẫu (#58)
 }
 /** Đưa ghi chú mẫu về đúng chỗ cũ (theo thứ tự tăng dần của vị trí, nên chèn lần lượt là khớp). */
 export function restoreSample(removed: { index: number; note: Note }[]) {

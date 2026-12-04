@@ -123,9 +123,10 @@ describe('copyRich', () => {
 
 describe('menu Xuất file', () => {
   const open = (n: any) => { state.notes.unshift(n); const b = document.createElement('button'); document.body.append(b); exportMenu(n.id, b); return [...document.querySelectorAll<HTMLElement>('.menu [role="menuitem"]')]; };
-  it('đủ 7 mục, không mở hộp thoại', () => {
-    const items = open(note({ audio: { id: 'a', mime: 'audio/webm', duration: 60, size: 1000 } }));
-    expect(items.map(b => b.querySelector('.menu-item-text')!.textContent)).toEqual(['Copy for Slack', 'Copy Markdown', 'Download summary (.md)', 'Full note (.md)', 'Transcript (.txt)', 'Subtitles (.srt)', 'Recording']);
+  it('đủ 8 mục, không mở hộp thoại', () => {
+    // #58: thêm "Markdown kèm ảnh (.zip)" ngay sau Ghi chú đầy đủ
+    const items = open(note({ audio: { id: 'a', mime: 'audio/webm', duration: 60, size: 1000 }, raw: 'Bảng\n![bảng](media:m-1)' }));
+    expect(items.map(b => b.querySelector('.menu-item-text')!.textContent)).toEqual(['Copy for Slack', 'Copy Markdown', 'Download summary (.md)', 'Full note (.md)', 'Markdown with images (.zip)', 'Transcript (.txt)', 'Subtitles (.srt)', 'Recording']);
     expect(items.every(b => b.getAttribute('aria-disabled') !== 'true')).toBe(true);
     expect(document.querySelector('#modal-root')!.innerHTML).toBe('');
   });
@@ -134,7 +135,8 @@ describe('menu Xuất file', () => {
     const hint = (i: number) => items[i].querySelector('.menu-item-hint')?.textContent;
     [0, 1, 2].forEach(i => { expect(items[i].getAttribute('aria-disabled')).toBe('true'); expect(hint(i)).toBe('Not summarized yet'); });
     expect(items[3].getAttribute('aria-disabled')).toBeNull();
-    [4, 5].forEach(i => expect(hint(i)).toBe('No transcript yet'));
-    expect(hint(6)).toBe('No recording yet');
+    expect(items[4].getAttribute('aria-disabled')).toBe('true'); expect(hint(4)).toBe('No images in this note');
+    [5, 6].forEach(i => expect(hint(i)).toBe('No transcript yet'));
+    expect(hint(7)).toBe('No recording yet');
   });
 });

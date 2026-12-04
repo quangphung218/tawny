@@ -71,6 +71,7 @@ export default {
   'whisper.replaceText': 'The current transcript ({count, plural, one {# segment} other {# segments}}) will be replaced by the whisper.cpp result.',
   'whisper.replaceOk': 'Replace transcript',
   'whisper.stepWav': 'Converting file to WAV…',
+  'whisper.stepLoad': 'Loading model…',
   'whisper.stepListen': 'whisper.cpp is listening to the file…',
   'whisper.stepJoin': 'Assembling transcript…',
   'whisper.stage': 'Creating transcript',

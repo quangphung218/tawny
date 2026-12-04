@@ -9,7 +9,7 @@ test.afterEach(async () => { await q?.close(); });
 test('FR-01 lần đầu mở: gõ tên, đồng ý chính sách, vào Trang chủ được chào đúng tên; mở lại không hỏi lại', async () => {
   q = await QaApp.open({ onboard: 'none' });
   const p = q.page;
-  await expect(p.locator('#onboard-root')).toContainText('Bước 1 / 2');
+  await expect(p.locator('#onboard-root')).toContainText('Bước 1 / 4');
   await q.onboardUi('Nguyễn Thị Hương');
   await expect(p.locator('#view h1').first()).toContainText('Nguyễn Thị Hương');
   await q.quitAndReopen();

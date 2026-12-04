@@ -73,7 +73,7 @@ export class QaApp {
     await this.page.waitForFunction(k => !!localStorage.getItem(k), STORE_KEY);
     if (!first) {
       if (onboarding === 'any') await expect(this.page.locator('#view h1, #onboard-root h1').first()).toBeVisible({ timeout: 15_000 });
-      else if (onboarding) await expect(this.page.locator('#onboard-root')).toContainText('Bước 1 / 2');
+      else if (onboarding) await expect(this.page.locator('#onboard-root')).toContainText('Bước 1 / 4');
       else await this.ready();
       return;
     }

@@ -15,6 +15,8 @@ Tawny ghi âm cuộc họp, chuyển lời nói thành chữ và tóm tắt thà
 - [Bản tóm tắt](#bản-tóm-tắt)
 - [Việc cần làm](#việc-cần-làm)
 - [Hỏi về cuộc họp](#hỏi-về-cuộc-họp)
+- [Viết tài liệu](#viết-tài-liệu)
+- [Ảnh và sơ đồ trong ghi chú](#ảnh-và-sơ-đồ-trong-ghi-chú)
 - [Thư mục, nhãn và mẫu ghi chú](#thư-mục-nhãn-và-mẫu-ghi-chú)
 - [Tìm kiếm và Tìm nhanh (⌘K)](#tìm-kiếm-và-tìm-nhanh-k)
 - [Phím tắt](#phím-tắt)
@@ -32,6 +34,8 @@ Tawny hiện là bản thử nghiệm cho Mac chip Apple (M1 trở lên). Bản 
 Trong thư mục Ứng dụng, app có tên `Tawny`. Khi mở, cửa sổ và các thông báo đều hiện tên Tawny.
 
 ## Mở lần đầu
+
+![Trang chủ: cuộc họp hôm nay, ghi chú gần đây và việc cần làm](media/vi-home.png)
 
 Mở `Tawny` trong thư mục Ứng dụng. Lần đầu có bốn bước:
 
@@ -83,6 +87,8 @@ Xem trạng thái quyền trong app: **Cài đặt** › **Nâng cao** › **Quy
 Lần đầu bật **Cài đặt** › **Lịch** › **Lịch trên máy Mac**, macOS hỏi Tawny có được truy cập lịch không. Chọn **Cho phép**. Lỡ bấm từ chối thì dòng dưới công tắc ghi "macOS đang chặn quyền đọc lịch": mở Cài đặt hệ thống › Quyền riêng tư và bảo mật › Lịch, bật Tawny rồi quay lại app. Cách dùng: [Lịch và nhắc ghi âm](#lịch-và-nhắc-ghi-âm).
 
 ## Chọn và kết nối model AI
+
+![Màn Model AI khi đã kết nối Ollama](media/vi-ai-models.png)
 
 Mở **Model AI** ở thanh bên. Màn này có hai khối:
 
@@ -163,6 +169,8 @@ Lần đầu (hoặc khi đổi micro), hộp **Kiểm tra trước khi ghi** hi
 Tích **Lần sau bỏ qua bước này** nếu không muốn thấy hộp này nữa.
 
 ### Trong lúc ghi
+
+![Ghi chú đang ghi: đồng hồ, Tạm dừng, Đánh dấu, Chụp màn hình và lời thoại trực tiếp](media/vi-recording.png)
 
 - Chấm đỏ và đồng hồ cho biết app đang ghi.
 - **Tạm dừng** / **Tiếp tục**: ngừng ghi một lúc.
@@ -270,6 +278,8 @@ Màn **Ghi âm** liệt kê mọi file: nghe lại, **Tạo lời thoại** (ho�
 
 ## Lời thoại
 
+![Ghi chú có lời thoại bên phải, mỗi dòng một người nói](media/vi-transcript.png)
+
 Mở một ghi chú. Khung **Lời thoại** nằm bên phải (trên màn hẹp, bấm nút **Lời thoại** ở trên để chuyển khung).
 
 - Mỗi đoạn có tên người nói và mốc thời gian. Có file ghi âm thì bấm mốc thời gian để nghe lại từ đó.
@@ -293,6 +303,8 @@ Cuộc họp online có nhiều người bên kia thì bật **Cài đặt** ›
 Ghi chỉ bằng micro (họp trực tiếp) thì không chia được người nói theo cách này.
 
 ## Bản tóm tắt
+
+![Tab Tóm tắt: tổng quan, điểm chính, quyết định, việc cần làm và câu hỏi còn mở](media/vi-summary.png)
 
 Trong ghi chú, bấm **Tóm tắt cuộc họp** (hoặc ⌘ Enter). Nút chỉ bấm được khi đã có ghi chú tay hoặc lời thoại, và không đang ghi.
 
@@ -318,6 +330,8 @@ Trang chủ và màn Việc cần làm có nút **Tóm tắt N cuộc họp còn
 
 ## Việc cần làm
 
+![Màn Việc cần làm, nhóm theo cuộc họp](media/vi-tasks.png)
+
 Mỗi bản tóm tắt rút ra việc cần làm. Tất cả gom về màn **Việc cần làm**, nhóm theo cuộc họp.
 
 - Tích ô để đánh dấu xong.
@@ -336,7 +350,36 @@ Trong ghi chú, bấm **Hỏi về cuộc họp** (hoặc phím C). Khung bên p
 - Cần chọn model tóm tắt trước, giống như khi tóm tắt.
 - Bấm dấu X ở khung để đóng, quay lại Lời thoại.
 
+## Viết tài liệu
+
+Biến một cuộc họp thành tài liệu theo mẫu: biên bản họp, spec/PRD ngắn, decision record (ADR), báo cáo tuần hay ghi chú phỏng vấn. Mẫu ghi chú tự tạo cũng dùng được.
+
+1. Trong ghi chú, mở **⋯** › **Viết tài liệu…** rồi chọn mẫu. Cần có ghi chú tay hoặc lời thoại, và đã chọn model tóm tắt (**Model AI**).
+2. Model viết từng mục riêng, từ ghi chú tay, lời thoại và bản tóm tắt. Mục nào cuộc họp không nói tới thì ghi "Chưa có thông tin trong cuộc họp.", không bịa.
+3. Kết quả nằm ở tab **Tài liệu**. Bấm vào một mục để sửa. Nút **Viết lại** cạnh mục chỉ viết lại mục đó, các mục khác giữ nguyên, kể cả chỗ đã sửa tay.
+4. **Xuất .md** tải file Markdown có khối front-matter (tiêu đề, ngày, người dự, mẫu, trạng thái, model). **In / PDF** mở hộp in, chọn lưu PDF ở đó. **Viết lại từ đầu…** chọn mẫu và viết lại cả tài liệu; nút thùng rác xoá tài liệu.
+
+Muốn dặn AI cách viết thì sửa mẫu ở **Mẫu ghi chú**: trong ô **Các mục**, thêm `|` và lời dặn sau tên mục, ví dụ `Quyết định | mỗi quyết định một dòng, ai chốt, vì sao`. Ô **Văn phong khi viết tài liệu** đặt giọng văn cho cả tài liệu. Từ trong **Model AI › Nâng cao › Từ điển riêng** được viết đúng như đã nhập.
+
+## Ảnh và sơ đồ trong ghi chú
+
+- **Dán** (⌘V) hoặc **kéo thả** ảnh PNG, JPEG vào ô **Ghi chú của tôi**, hoặc dùng **⋯** › **Chèn ảnh…**. Ảnh lưu trên máy, ghi chú có thêm dòng dạng `![bảng trắng](media:m-…)`. Ảnh lớn hơn 2560 px được thu nhỏ.
+- Nút **Chụp màn hình** trên thanh công cụ khi đang ghi chụp một màn hình hay cửa sổ (trình duyệt hỏi chọn cái nào; app desktop chụp màn hình chính) và gắn vào mốc thời gian đang ghi. Bấm mốc dưới ảnh để nghe lại từ đó.
+- Khối bắt đầu bằng ` ```mermaid ` được vẽ thành sơ đồ, ví dụ:
+
+  ````text
+  ```mermaid
+  graph TD
+    Ý tưởng --> Kế hoạch --> Phát hành
+  ```
+  ````
+
+- Ảnh, ảnh chụp và sơ đồ hiện ngay dưới ô ghi chú. **Xuất file** › **Markdown kèm ảnh (.zip)** tải `note.md` cùng thư mục `assets/`.
+- Ảnh bị xoá khi không còn ghi chú nào dùng (ghi chú nhân bản dùng chung ảnh với bản gốc). **Cài đặt › Dữ liệu › Ảnh trong ghi chú** cho biết số ảnh, dung lượng và xoá hết được. Bản sao lưu (**Cài đặt › Dữ liệu › Sao lưu**) chưa kèm ảnh.
+
 ## Thư mục, nhãn và mẫu ghi chú
+
+![Màn Mẫu ghi chú](media/vi-templates.png)
 
 **Thư mục.** Bạn tự tạo thư mục ở mục **Thư mục** trên thanh bên. Lúc đầu mục này trống; ghi chú mới không thuộc thư mục nào.
 

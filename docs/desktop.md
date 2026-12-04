@@ -2,7 +2,7 @@
 
 Trang này mô tả chi tiết bản desktop (Electron) cho người phát triển: whisper.cpp đóng gói sẵn, cách đóng gói và kiểm bản `.app`, menubar và popup nổi, kết nối model AI trên mạng, `tawny-helper` (âm thanh của máy, lịch, phát hiện app họp), người nói trong lời thoại, cách kiểm thủ công. Cài đặt và các lệnh thường dùng nằm ở [phat-trien.md](phat-trien.md); hướng dẫn cho người dùng ở [huong-dan-su-dung.md](huong-dan-su-dung.md).
 
-Bản desktop tự chạy `whisper-server` của whisper.cpp khi mở app và dùng nó làm cách tạo lời thoại mặc định, không cần cấu hình gì (docs/spec/ban-giao-dev.md mục 5, quyen-va-chinh-sach.md mục 3).
+Bản desktop đóng gói `whisper-server` của whisper.cpp và dùng nó làm cách tạo lời thoại mặc định, không cần cấu hình gì (docs/spec/ban-giao-dev.md mục 5, quyen-va-chinh-sach.md mục 3). Lúc mở app chỉ chọn cổng; server chạy khi có request đầu tiên (thanh xử lý báo "Đang nạp model…", khoảng 0,5 giây) và tắt sau 10 phút không có request, để model 289–627 MB không nằm trong bộ nhớ cả ngày (#88, `electron/whisper-demand.ts`).
 
 ## Build whisper.cpp và tải model
 
@@ -126,7 +126,7 @@ Model AI › Chuyển giọng nói thành chữ có bảng model whisper (#56, `
 
 - Danh mục cố định trong `electron/whisper-models.ts`: tên, cỡ, chất lượng, tốc độ, URL ở huggingface.co/ggerganov/whisper.cpp, SHA-256 (cùng bảng với `scripts/whisper-dev-env.mjs`). `small-q5_1` có nhãn Nên dùng.
 - Chỉ tải khi người dùng bấm Tải. Tải vào `<file>.part`, dùng `Range` để tiếp tục (Tạm dừng, mất mạng, hay tắt app giữa chừng). Tải xong thì kiểm SHA-256 rồi mới đổi tên; sai thì xoá và báo file hỏng. Mỗi model chỉ có một lượt tải.
-- Dùng model này: lưu lựa chọn vào `userData/whisper-model.json`, dừng server cũ (không tự chạy lại model cũ), chạy server mới cùng cổng, cùng `--request-path`. Model đóng gói vẫn chọn lại được, không xoá được.
+- Dùng model này: lưu lựa chọn vào `userData/whisper-model.json`. Server đang chạy model cũ thì dừng hẳn (không tự chạy lại) và giữ cổng như khi tắt vì rảnh; request sau chạy server với model mới, cùng cổng, cùng `--request-path`. Model đóng gói vẫn chọn lại được, không xoá được.
 - Đang tạo lời thoại thì app chặn Dùng model này và Xoá: request tới server đang chạy sẽ bị cắt. Model đang dùng không có nút Xoá.
 - Xoá toàn bộ dữ liệu: dừng lượt tải, bỏ lựa chọn, quay về model đóng gói. File model đã tải được giữ lại (không phải dữ liệu cá nhân).
 - Chưa làm: bỏ model khỏi bản đóng gói, tải model tách người nói, xếp hàng lời thoại khi chưa có model, tự tiếp tục tải khi mở app (#56).

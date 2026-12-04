@@ -17,13 +17,13 @@ async function summarize(p: Page, id: string) {
   await p.locator('.toolbar [data-action="enhance"]').click();
 }
 
-test('TT-Q01 bấm Tóm tắt khi chưa chọn model: hộp "Chưa chọn model tóm tắt", nút Mở Model AI dẫn đúng chỗ', async () => {
+test('TT-Q01 bấm Tóm tắt khi chưa chọn model: hộp "Chưa có AI để tóm tắt", nút Mở Model AI dẫn đúng chỗ', async () => {
   q = await QaApp.open();
   const p = q.page;
   const id = await newNote(q, 'Họp nhanh với phòng Nhân sự');
   await typeNotes(q, '\nTuyển thêm 2 kế toán trong tháng 11.');
   await p.locator('.toolbar [data-action="enhance"]').click();
-  await expect(modal(p).locator('#modal-title')).toHaveText('Chưa chọn model tóm tắt');
+  await expect(modal(p).locator('#modal-title')).toHaveText('Chưa có AI để tóm tắt');
   await modal(p).getByRole('link', { name: 'Mở Model AI' }).or(modal(p).getByRole('button', { name: 'Mở Model AI' })).click();
   await expect(p).toHaveURL(/#\/ai/);
   expect((await q.note(id)).raw).toContain('Tuyển thêm 2 kế toán');
@@ -113,7 +113,7 @@ test('TT-Q09 ghi xong, chưa có model: lời thoại tiếng Việt hiện đú
   q = await QaApp.open({ env: fakeWhisperEnv('ok') });
   const p = q.page;
   await recordAndStop(p);
-  // Chưa có model: hộp "Chưa chọn model tóm tắt", lời thoại vẫn được tạo
+  // Chưa có model: lời thoại vẫn được tạo, app tự tóm tắt nhanh trên máy (#66)
   await expect(p.locator('#transcript-list .t-line')).toHaveCount(WHISPER_TEXT.length, { timeout: 20_000 });
   for (const [i, t] of WHISPER_TEXT.entries()) await expect(p.locator('#transcript-list .t-line').nth(i)).toContainText(t);
 });

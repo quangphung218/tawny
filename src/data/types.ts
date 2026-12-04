@@ -4,7 +4,13 @@
 export interface Person { name: string; short: string; color: string; role: string }
 /** Thư mục do người dùng tự tạo (data/folders.ts). Dữ liệu mẫu có bốn thư mục riêng của nó (SAMPLE_FOLDERS). */
 export interface Folder { id: string; name: string; color: string }
-export interface Template { id: string; name: string; desc: string; sections: string[]; builtin?: boolean }
+/** guide: hướng dẫn cho AI theo tên mục, style: văn phong (#57, "Viết tài liệu" ở src/docs). Mẫu cũ không có hai trường này. */
+export interface Template { id: string; name: string; desc: string; sections: string[]; builtin?: boolean; guide?: Record<string, string>; style?: string }
+
+/** Một mục của tài liệu viết theo mẫu (#57). empty: model báo cuộc họp không có thông tin cho mục này (không bịa). */
+export interface DocSection { title: string; body: string; empty?: boolean }
+/** Tài liệu viết từ cuộc họp theo một mẫu (src/docs/write.ts). tpl: id mẫu; name: tên mẫu lúc viết; by: model đã viết. */
+export interface NoteDoc { tpl: string; name: string; sections: DocSection[]; by?: { provider: string; model: string }; at: number }
 
 /** Một dòng lời thoại: [người_nói, câu, giây_bắt_đầu, giây_kết_thúc]. Mốc giữ tới 0,01 giây; end chỉ có với lời thoại của whisper
     (#86), dòng cũ và lời thoại mẫu chỉ có 3 phần tử */
@@ -37,6 +43,10 @@ export interface Note {
   speakers?: Record<string, string>;
   chat?: any[];
   whisper?: any;
+  /** Tài liệu viết theo mẫu (#57); thiếu là chưa viết */
+  doc?: NoteDoc | null;
+  /** Ảnh chụp màn hình trong lúc ghi (#58): id trong kho ảnh (data/media-db.ts) và mốc giây của bản ghi */
+  shots?: { id: string; t: number }[];
   duration: number;
   /** Lời thoại mẫu phát khi ghi ở chế độ mô phỏng */
   script?: TranscriptLine[];

@@ -17,6 +17,7 @@ export const DEV_ENV = [
   'TAWNY_WHISPER_MODEL',
   'TAWNY_WHISPER_VAD',
   'TAWNY_WHISPER_CATALOG',
+  'TAWNY_WHISPER_IDLE_MS',
   'TAWNY_DIARIZE_DIR',
 ] as const;
 export type DevEnvName = (typeof DEV_ENV)[number];

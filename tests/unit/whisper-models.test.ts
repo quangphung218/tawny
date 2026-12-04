@@ -199,11 +199,13 @@ describe('quản lý model (whisper-download.ts)', () => {
   });
 });
 
-/* Đổi model chạy lại whisper-server (whisper-server giả). TAWNY_WHISPER_MODEL không đặt: lúc dev biến này đè lựa chọn của người dùng. */
-describe.runIf(process.platform !== 'win32')('đổi model: whisper-server chạy lại cùng cổng, cùng đường dẫn', () => {
+/* Đổi model (whisper-server giả). Server chạy theo nhu cầu (#88): đổi model thì dừng server đang chạy, request sau chạy model mới
+   cùng cổng, cùng đường dẫn. TAWNY_WHISPER_MODEL không đặt: lúc dev biến này đè lựa chọn của người dùng. */
+describe.runIf(process.platform !== 'win32')('đổi model: request sau chạy whisper-server với model mới, cùng địa chỉ', () => {
   const PIDS = path.join(tmp, 'pids'); const MODELS = path.join(tmp, 'models.log');
   const lines = (f: string) => { try { return readFileSync(f, 'utf8').split('\n').filter(Boolean); } catch { return []; } };
   const call = (url: string) => new Promise<string>(resolve => { const req = request(url, res => { res.resume(); resolve(String(res.statusCode)); }); req.on('error', () => resolve('down')); req.end(); });
+  const alive = (pid: number) => { try { process.kill(pid, 0); return true; } catch { return false; } };
   let endpoint = ''; let bundled = '';
   beforeAll(async () => {
     const fake = path.join(ROOT, 'tests/e2e/electron/fake-whisper-server.mjs'); chmodSync(fake, 0o755);
@@ -213,8 +215,8 @@ describe.runIf(process.platform !== 'win32')('đổi model: whisper-server chạ
     mkdirSync(path.join(tmp, 'resources', 'whisper', 'models'), { recursive: true });
     bundled = path.join(tmp, 'resources', 'whisper', 'models', 'ggml-bundled.bin'); writeFileSync(bundled, 'bundled');
     vi.stubEnv('TAWNY_WHISPER_BIN', bin); vi.stubEnv('FAKE_WHISPER_PIDS', PIDS); vi.stubEnv('FAKE_WHISPER_MODELS', MODELS);
-    endpoint = await whisper.startWhisper();
-    await vi.waitFor(async () => expect(await call(endpoint + '/')).toBe('200'), { timeout: 10_000, interval: 100 });
+    endpoint = await whisper.prepareWhisper();
+    expect(await whisper.warmWhisper()).toBe(true);
   }, 20_000);
   afterAll(async () => {
     await whisper.stopWhisper();
@@ -228,16 +230,23 @@ describe.runIf(process.platform !== 'win32')('đổi model: whisper-server chạ
     expect(whisper.whisperModelPath()).toBe(bundled);
   });
 
-  it('Dùng model đã tải: server cũ dừng hẳn (không tự chạy lại model cũ), server mới cùng địa chỉ chạy -m mới; lựa chọn được lưu', async () => {
+  it('Dùng model đã tải: server cũ dừng hẳn (không tự chạy lại model cũ); request sau chạy -m mới cùng địa chỉ; lựa chọn được lưu', async () => {
     mkdirSync(whisper.userModelDir(), { recursive: true });
     writeFileSync(path.join(whisper.userModelDir(), 'ggml-test.bin'), BYTES);
     const [first] = lines(PIDS).map(Number);
     expect(await dl.useModel('test')).toBe('ok');
     const mine = path.join(whisper.userModelDir(), 'ggml-test.bin');
-    await vi.waitFor(async () => expect(await call(endpoint + '/')).toBe('200'), { timeout: 10_000, interval: 100 });
-    expect(lines(MODELS)).toEqual([bundled, mine]);
-    expect(() => process.kill(first, 0)).toThrow();
+    expect(alive(first)).toBe(false);
+    expect(whisper.whisperModelPath()).toBe(mine);
     expect(whisper.selectedUserModel()).toBe(mine);
+    // Cổng vẫn được giữ (không app nào khác lấy được), server chưa chạy lại
+    await new Promise(r => setTimeout(r, 500));
+    expect(lines(MODELS)).toEqual([bundled]);
+    expect(await call(endpoint + '/')).toBe('down');
+    const u = await whisper.useWhisper(endpoint + '/inference');
+    expect(u?.ok).toBe(true); u?.release();
+    expect(lines(MODELS)).toEqual([bundled, mine]);
+    expect(await call(endpoint + '/')).toBe('200');
     // Đang dùng thì không xoá được
     expect(dl.removeModel('test')).toBe('active');
   }, 20_000);
@@ -254,6 +263,7 @@ describe.runIf(process.platform !== 'win32')('đổi model: whisper-server chạ
     dl.wipeModelChoice();
     await vi.waitFor(() => expect(whisper.whisperModelPath()).toBe(bundled), { timeout: 10_000, interval: 100 });
     expect(whisper.selectedUserModel()).toBe('');
-    await vi.waitFor(async () => expect(await call(endpoint + '/')).toBe('200'), { timeout: 10_000, interval: 100 });
+    expect(await whisper.warmWhisper()).toBe(true);
+    expect(lines(MODELS).at(-1)).toBe(bundled);
   }, 20_000);
 });

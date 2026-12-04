@@ -1,0 +1,91 @@
+import { state } from '../core/state';
+import { MediaDB, type MediaRecord } from '../data/media-db';
+import type { Note } from '../data/types';
+
+/* ---------- Ảnh trong ghi chú (#58) ----------
+   Ghi chú tay tham chiếu ảnh bằng `![chú thích](media:<id>)`; ảnh chụp màn hình khi ghi nằm trong n.shots kèm mốc giây.
+   Bất biến: ảnh còn trong kho khi và chỉ khi còn ít nhất một ghi chú dùng nó (ghi chú tay, ảnh chụp, tài liệu).
+   Nhân bản ghi chú dùng chung ảnh với bản gốc, nên xoá một bản không làm mất ảnh của bản kia. */
+
+export const MEDIA_RE = /!\[([^\]\n]*)\]\(media:([A-Za-z0-9_-]+)\)/g;
+/** Ảnh dán, kéo thả được */
+export const IMAGE_TYPES = ['image/png', 'image/jpeg'];
+/** Cạnh dài nhất của ảnh lưu: ảnh lớn hơn được thu nhỏ trước khi lưu để kho không phình */
+export const MAX_SIDE = 2560;
+
+/** Các ảnh được tham chiếu trong một đoạn chữ, theo thứ tự xuất hiện */
+export function mediaRefs(text: string): { caption: string; id: string }[] {
+  return [...String(text || '').matchAll(MEDIA_RE)].map(m => ({ caption: m[1], id: m[2] }));
+}
+/** Mọi id ảnh mà các ghi chú đang dùng */
+export function referencedIds(notes: Note[]): Set<string> {
+  const ids = new Set<string>();
+  for (const n of notes) {
+    mediaRefs(n.raw).forEach(r => ids.add(r.id));
+    (n.shots || []).forEach(s => ids.add(s.id));
+    (n.doc ? n.doc.sections : []).forEach(s => mediaRefs(s.body).forEach(r => ids.add(r.id)));
+  }
+  return ids;
+}
+/** Id ảnh trong kho không còn ghi chú nào dùng */
+export function unreferenced(recs: Pick<MediaRecord, 'id'>[], notes: Note[]): string[] {
+  const used = referencedIds(notes);
+  return recs.map(r => r.id).filter(id => !used.has(id));
+}
+/** Xoá ảnh không còn ghi chú nào dùng (sau khi xoá ghi chú). Trả số ảnh đã xoá; kho không mở được thì 0. */
+export async function gcMedia(notes: Note[] = state.notes): Promise<number> {
+  let recs: MediaRecord[] = [];
+  try { recs = await MediaDB.all(); } catch { return 0; }
+  const gone = unreferenced(recs, notes);
+  for (const id of gone) { revokeMedia(id); await MediaDB.del(id).catch(() => {}); }
+  return gone.length;
+}
+/** Khối ```mermaid trong ghi chú tay */
+export function mermaidBlocks(text: string): string[] {
+  return [...String(text || '').matchAll(/```mermaid[ \t]*\n([\s\S]*?)```/g)].map(m => m[1].trim()).filter(Boolean);
+}
+/** Ghi chú có gì để xem trước (ảnh, ảnh chụp, sơ đồ) */
+export function hasPreview(n: Note): boolean { return mediaRefs(n.raw).length > 0 || mermaidBlocks(n.raw).length > 0 || (n.shots || []).length > 0; }
+
+/** Cỡ sau khi thu nhỏ để cạnh dài nhất không quá max, giữ tỉ lệ; ảnh nhỏ hơn giữ nguyên */
+export function fitSize(w: number, h: number, max = MAX_SIDE): { w: number; h: number } {
+  const big = Math.max(w, h); if (!big || big <= max) return { w, h };
+  const k = max / big; return { w: Math.round(w * k), h: Math.round(h * k) };
+}
+/** Thu nhỏ ảnh quá cỡ bằng canvas; giữ định dạng (PNG ra PNG, JPEG ra JPEG). Không đọc được kích thước thì giữ nguyên file. */
+export async function prepareImage(blob: Blob): Promise<{ blob: Blob; w?: number; h?: number }> {
+  if (typeof createImageBitmap !== 'function') return { blob };
+  let bmp: ImageBitmap;
+  try { bmp = await createImageBitmap(blob); } catch { throw new Error('decode'); }
+  const { w, h } = fitSize(bmp.width, bmp.height);
+  if (w === bmp.width && h === bmp.height) { bmp.close(); return { blob, w, h }; }
+  const c = document.createElement('canvas'); c.width = w; c.height = h;
+  const ctx = c.getContext('2d'); if (!ctx) { bmp.close(); return { blob }; }
+  ctx.drawImage(bmp, 0, 0, w, h); bmp.close();
+  const type = blob.type === 'image/jpeg' ? 'image/jpeg' : 'image/png';
+  const out: Blob | null = await new Promise(res => c.toBlob(res, type, 0.9));
+  return { blob: out || blob, w, h };
+}
+/** Lưu ảnh vào kho cho ghi chú n, trả id */
+export async function addMedia(n: Note, file: Blob, { caption = '', t }: { caption?: string; t?: number } = {}): Promise<string> {
+  const { blob, w, h } = await prepareImage(file);
+  const id = 'm-' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+  await MediaDB.put({ id, noteId: n.id, mime: blob.type || file.type, size: blob.size, createdAt: Date.now(), caption, ...(t !== undefined ? { t } : {}), ...(w ? { w, h } : {}), blob });
+  return id;
+}
+
+/* URL blob của ảnh, giữ lại để vẽ lại màn không tạo URL mới */
+const urls: Record<string, string> = {};
+export async function mediaURL(id: string): Promise<string | null> {
+  if (urls[id]) return urls[id];
+  try { const r = await MediaDB.get(id); if (!r || !r.blob) return null; urls[id] = URL.createObjectURL(r.blob); return urls[id]; } catch { return null; }
+}
+export function revokeMedia(id?: string) {
+  for (const k of id ? [id] : Object.keys(urls)) { if (urls[k]) { URL.revokeObjectURL(urls[k]); delete urls[k]; } }
+}
+/** Số ảnh và tổng dung lượng trong kho (Cài đặt › Dữ liệu) */
+export async function mediaUsage(): Promise<{ count: number; size: number }> {
+  try { const all = await MediaDB.all(); return { count: all.length, size: all.reduce((s, r) => s + (r.size || 0), 0) }; } catch { return { count: 0, size: 0 }; }
+}
+/** Xoá mọi ảnh (Cài đặt, Xoá toàn bộ, Đặt lại dữ liệu mẫu) */
+export async function clearMedia() { revokeMedia(); await MediaDB.clear().catch(() => {}); }
