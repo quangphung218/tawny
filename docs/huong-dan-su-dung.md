@@ -260,6 +260,8 @@ Tắt popup: **Cài đặt** › **Tự phát hiện** › **Popup nổi khi và
 
 Trong một ghi chú chưa có lời thoại, khung Lời thoại cũng có nút **Tải file lên**. Ghi chú đã có file ghi âm thì app hỏi "Thay bằng file tải lên?"; bấm **Thay file** để thay cả file và lời thoại cũ.
 
+Cũng có thể kéo file từ Finder thả vào cửa sổ Tawny. Ở Trang chủ, Ghi âm hay danh sách ghi chú: mỗi file thành một ghi chú mới. Đang mở một ghi chú: file gắn vào ghi chú đó. Trên Mac, thả file lên icon Tawny ở Dock hay chọn **Mở bằng › Tawny** cũng được.
+
 Màn **Ghi âm** liệt kê mọi file: nghe lại, **Tạo lời thoại** (hoặc **Tạo lại lời thoại**), **Tải file**, **Xoá file**. Xoá file không xoá lời thoại và ghi chú.
 
 ## Lời thoại

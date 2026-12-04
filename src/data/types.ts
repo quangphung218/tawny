@@ -75,6 +75,8 @@ export interface Settings {
   sampleLang?: 'en' | 'vi';
   theme: 'system' | 'light' | 'dark' | string;
   defaultTemplate: string; autoEnhance: boolean; autoV2?: boolean; onboarded: boolean;
+  /** Thông báo hệ thống khi xử lý nền xong hay lỗi lúc cửa sổ ẩn (bản desktop, #76). Thiếu là bật */
+  notifyDone?: boolean;
   calendars: Record<string, boolean>;
   mic?: string; systemAudio?: boolean; integrations?: Record<string, boolean>;
   recording?: RecordingSettings;

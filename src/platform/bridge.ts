@@ -78,6 +78,19 @@ export type UpdateStatus = 'disabled' | 'idle' | 'checking' | 'none' | 'availabl
 export interface UpdateState { auto: boolean; mode: 'install' | 'notify'; status: UpdateStatus; current: string; version?: string }
 export type UpdateRestart = 'restarting' | 'recording' | 'not-ready';
 
+/** Lệnh từ menu ứng dụng (electron/app-menu.ts MENU_ACTIONS) */
+export type MenuAction =
+  | 'settings' | 'new-note' | 'new-recording' | 'import' | 'export-md' | 'export-txt' | 'export-srt' | 'find'
+  | 'go-home' | 'go-notes' | 'go-recordings' | 'go-tasks' | 'go-ai' | 'back' | 'forward' | 'palette'
+  | 'rec-toggle' | 'rec-pause' | 'rec-mark' | 'summarize' | 'chat' | 'jump' | 'undo-delete' | 'shortcuts';
+
+/** File mở từ Finder (thả lên Dock, Mở bằng → Tawny), electron/open-files.ts. data thiếu khi file quá lớn (size), không đọc được
+    hay không phải file âm thanh: renderer báo lỗi như khi chọn file. */
+export interface OpenedFile { name: string; size: number; data?: Uint8Array }
+
+/** Thông báo hệ thống khi xử lý nền xong hay lỗi lúc cửa sổ ẩn (electron/notify.ts) */
+export interface DoneNotice { noteId: string; title: string; body: string }
+
 export interface TawnyBridge {
   platform: string;
   /** Ngôn ngữ giao diện cho menubar, popup họp và hộp thoại của tiến trình chính (tawny:set-locale) */
@@ -164,6 +177,20 @@ export interface TawnyBridge {
     hide(): void;
     /** Nghe nút bấm trên popup ('rec' thì cửa sổ chính đã được hiện); gọi lại thì thay hàm nghe cũ */
     onAction(cb: (a: PopupAction) => void): void;
+  };
+  menu?: {
+    /** Nghe lệnh menu ứng dụng; gọi lại thì thay hàm nghe cũ */
+    onAction(cb: (a: MenuAction) => void): void;
+  };
+  files?: {
+    /** Nghe file mở từ Finder/Dock; file đến trước khi đăng ký nằm chờ rồi gửi ngay khi đăng ký */
+    onOpen(cb: (files: OpenedFile[]) => void): void;
+  };
+  notify?: {
+    /** Tiến trình chính chỉ hiện khi cửa sổ ẩn hoặc không focus; trả true nếu đã hiện */
+    show(n: DoneNotice): Promise<boolean>;
+    /** Bấm vào thông báo: cửa sổ đã hiện, renderer mở ghi chú */
+    onOpen(cb: (noteId: string) => void): void;
   };
   diarize?: {
     /** Chạy sherpa-onnx trên WAV 16 kHz mono (seconds: độ dài, để tính quá giờ). `id` do renderer đặt, dùng để huỷ */

@@ -3,7 +3,6 @@ import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import {
   app, BrowserWindow, desktopCapturer, dialog, ipcMain, Menu, net, powerMonitor, protocol, safeStorage, session, shell, systemPreferences,
-  type MenuItemConstructorOptions,
 } from 'electron';
 import { connect, keyHint } from './ai-connect.js';
 import { readStoredKey, unreadableIds } from './secret-read.js';
@@ -11,14 +10,17 @@ import { setupCalendar } from './calendar.js';
 import { cloudChat, parseChatRequest } from './cloud-chat.js';
 import { listModels } from './cloud-models.js';
 import { killDiarizeNow, setupDiarize } from './diarize.js';
-import { APP_NAME, onMainLocaleChange, setMainLocale, t } from './i18n.js';
+import { appMenuTemplate, contextMenuTemplate } from './app-menu.js';
+import { APP_NAME, getMainLocale, onMainLocaleChange, setMainLocale, t } from './i18n.js';
 import { devEnv, stripSwitches } from './launch-guard.js';
 import { killMeetingDetectNow, setupMeetingDetect } from './meeting-detect.js';
 import { killSystemAudioNow, setupSystemAudio } from './system-audio.js';
 import { killWhisperNow, startWhisper, stopWhisper, whisperEndpoint, whisperLogFile, whisperRunning } from './whisper.js';
 import { destroyPopup, hidePopup, isPopupAction, isPopupSender, popupHover, popupResize, refreshPopup, setupMeetingPopup, showPopup } from './meeting-popup.js';
+import { clearNotifyBadge, setupNotify } from './notify.js';
+import { queueOpenFile, setupOpenFiles } from './open-files.js';
 import { onShortcutPress, setupShortcut } from './shortcut.js';
-import { createTray, refreshTray, setTrayState, trayRecording, type TrayAction } from './tray.js';
+import { createTray, refreshTray, setTrayState, trayPaused, trayRecording, type TrayAction } from './tray.js';
 import { setupUpdater } from './updater.js';
 import { claimSingleInstance, crashNotice, crashTracker, isAppUrl as isAppPageUrl, secondInstanceAction, shouldHideOnClose, stopJobsOf } from './window-life.js';
 import { wipeUserData } from './wipe.js';
@@ -62,6 +64,9 @@ const primary = claimSingleInstance(app, () => {
   showMainWindow();
   if (IS_MAC) app.focus({ steal: true });
 });
+
+// File âm thanh thả lên Dock hay "Mở bằng → Tawny" (#75): macOS gửi open-file cả trước khi app ready, nên đăng ký ngay
+app.on('open-file', (e, file) => { e.preventDefault(); queueOpenFile(file); });
 
 // Origin cố định app://tawny để localStorage/IndexedDB giữ nguyên giữa các bản build.
 protocol.registerSchemesAsPrivileged([
@@ -258,21 +263,30 @@ function setupSecrets() {
   app.on('render-process-gone', (_e, wc) => stopJobsOf(chats, wc.id, c => c.abort()));
 }
 
-/* ---------- Menu riêng: bản build không có Reload/Force Reload (⌘R, F5 không tải lại giữa lúc ghi) ---------- */
+/* ---------- Menu ứng dụng (electron/app-menu.ts): bản build không có Reload/Force Reload (⌘R, F5 không tải lại giữa lúc ghi) ---------- */
+const GUIDE_URL = { vi: 'https://github.com/quangphung218/tawny/blob/main/docs/huong-dan-su-dung.md', en: 'https://github.com/quangphung218/tawny/blob/main/docs/user-guide.md' };
+let menuKey = '';
 function setupMenu() {
-  const template: MenuItemConstructorOptions[] = [];
-  if (IS_MAC) template.push({ role: 'appMenu', submenu: [{ role: 'about' }, { type: 'separator' }, { role: 'hide' }, { role: 'hideOthers' }, { role: 'unhide' }, { type: 'separator' }, { role: 'quit' }] });
-  else template.push({ role: 'fileMenu', submenu: [{ role: 'quit' }] });
-  template.push({ role: 'editMenu', submenu: [{ role: 'undo' }, { role: 'redo' }, { type: 'separator' }, { role: 'cut' }, { role: 'copy' }, { role: 'paste' }, { role: 'pasteAndMatchStyle' }, { role: 'delete' }, { role: 'selectAll' }] });
-  template.push({
-    label: 'View',
-    submenu: [
-      ...(DEV_URL ? [{ role: 'reload' }, { role: 'forceReload' }, { role: 'toggleDevTools' }, { type: 'separator' }] as MenuItemConstructorOptions[] : []),
-      { role: 'resetZoom' }, { role: 'zoomIn' }, { role: 'zoomOut' }, { type: 'separator' }, { role: 'togglefullscreen' },
-    ],
+  const rec = { active: trayRecording(), paused: trayPaused() };
+  // Đồng hồ ghi báo mỗi giây: chỉ dựng lại khi trạng thái hay ngôn ngữ đổi
+  const key = JSON.stringify([rec, getMainLocale()]); if (key === menuKey) return; menuKey = key;
+  Menu.setApplicationMenu(Menu.buildFromTemplate(appMenuTemplate({
+    mac: IS_MAC, dev: !!DEV_URL, rec, t,
+    run: a => {
+      // Lệnh cần cửa sổ (ghi âm, Cài đặt…): cửa sổ đang ẩn thì hiện trước
+      showMainWindow();
+      if (mainWindow && !mainWindow.isDestroyed()) mainWindow.webContents.send('tawny:menu-action', a);
+    },
+    openGuide: () => { void shell.openExternal(GUIDE_URL[getMainLocale()]); },
+  })));
+}
+
+/** Menu chuột phải: ô nhập có Cắt/Sao chép/Dán và gợi ý chính tả; chữ đang chọn ngoài ô nhập có Sao chép (#90) */
+function setupContextMenu(win: BrowserWindow) {
+  win.webContents.on('context-menu', (_e, p) => {
+    const items = contextMenuTemplate(p, win.webContents, t);
+    if (items.length) Menu.buildFromTemplate(items).popup({ window: win });
   });
-  template.push({ role: 'windowMenu' });
-  Menu.setApplicationMenu(Menu.buildFromTemplate(template));
 }
 
 /* ---------- Cửa sổ ---------- */
@@ -301,6 +315,8 @@ function createWindow() {
     },
   });
   win.once('ready-to-show', () => win.show());
+  // Người dùng đã nhìn cửa sổ: xoá số thông báo trên Dock (electron/notify.ts)
+  win.on('focus', clearNotifyBadge);
 
   // Bấm đóng (nút đỏ, ⌘W) chỉ ẩn cửa sổ: renderer sống tiếp để ghi âm và phát hiện app họp không bị huỷ
   win.on('close', e => {
@@ -318,6 +334,7 @@ function createWindow() {
     return { action: 'deny' };
   });
   win.webContents.on('will-navigate', (e, url) => { if (!isAppUrl(url)) e.preventDefault(); });
+  setupContextMenu(win);
 
   // Thoát app khi đang ghi (app chặn beforeunload): hỏi lại bằng hộp xác nhận của hệ điều hành (GA-24).
   win.webContents.on('will-prevent-unload', e => {
@@ -358,7 +375,7 @@ function onRendererGone(win: BrowserWindow, d: Electron.RenderProcessGoneDetails
   const recording = trayRecording();
   console.error(`[tawny] renderer gone (${d.reason}, code ${d.exitCode})${recording ? ' while recording' : ''}`);
   // Renderer đã mất: icon menubar và phím tắt không còn coi là đang ghi
-  setTrayState({ active: false });
+  setTrayState({ active: false }); setupMenu();
   notice.set({ recording });
   // Đang ghi mà cửa sổ ẩn: hiện cửa sổ để người dùng thấy báo lỗi và hộp Khôi phục
   if (recording && !win.isVisible()) win.show();
@@ -441,6 +458,9 @@ if (primary) app.whenReady().then(async () => {
   app.on('will-quit', killDiarizeNow);
   process.on('exit', killDiarizeNow);
   await setupWhisper();
+  // Báo xử lý nền xong khi cửa sổ ẩn (#76); file mở từ Finder/Dock (#75). Đăng ký trước khi tạo cửa sổ: trang báo sẵn sàng ngay lúc nạp
+  setupNotify({ isAppUrl, window: () => mainWindow, show: showMainWindow });
+  setupOpenFiles({ isAppUrl, show: showMainWindow });
   mainWindow = createWindow();
   // Bấm icon trên Dock: hiện lại cửa sổ đang ẩn, không tạo cửa sổ thứ hai
   app.on('activate', showMainWindow);
@@ -478,7 +498,8 @@ function setupPopup() {
 
 /* ---------- Icon menubar (macOS): trạng thái ghi từ renderer, Bắt đầu/Dừng ghi gửi lại cửa sổ chính ---------- */
 function setupTray() {
-  ipcMain.on('tawny:rec-state', (e, s: unknown) => { if (isAppUrl(e.senderFrame?.url || '')) setTrayState(s); });
+  // Menu Ghi âm đổi nhãn theo cùng trạng thái (setupMenu tự bỏ qua khi chỉ đồng hồ đổi)
+  ipcMain.on('tawny:rec-state', (e, s: unknown) => { if (isAppUrl(e.senderFrame?.url || '')) { setTrayState(s); setupMenu(); } });
   // electron:dev không có dist/ mới nhất: lấy thẳng public/tray
   const iconDir = DEV_URL ? path.join(app.getAppPath(), 'public', 'tray') : path.join(WEB_ROOT, 'tray');
   createTray({
@@ -498,8 +519,8 @@ function setupLocale() {
     if (!isAppUrl(e.senderFrame?.url || '') || isPopupSender(e.sender)) return;
     setMainLocale(l);
   });
-  // Đổi ngôn ngữ: dựng lại menu menubar và vẽ lại popup họp đang mở
-  onMainLocaleChange(() => { refreshTray(); refreshPopup(); });
+  // Đổi ngôn ngữ: dựng lại menu menubar, menu ứng dụng và vẽ lại popup họp đang mở
+  onMainLocaleChange(() => { refreshTray(); refreshPopup(); setupMenu(); });
 }
 
 /* ---------- Phím tắt toàn cục bắt đầu/dừng ghi (electron/shortcut.ts): renderer quyết bắt đầu hay dừng ---------- */

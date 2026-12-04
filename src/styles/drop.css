@@ -1,0 +1,13 @@
+/* Vùng thả file ghi âm (src/recording/drop.ts, #75), ngoài prototype. Không nhận chuột: sự kiện kéo vẫn tới window. */
+.drop-zone {
+  position: fixed; inset: 0; z-index: 90; pointer-events: none;
+  display: grid; place-items: center; padding: var(--s6);
+  background: var(--scrim);
+}
+.drop-card {
+  display: grid; justify-items: center; gap: var(--s2); max-width: 420px; padding: var(--s8) var(--s10);
+  text-align: center; color: var(--ink); background: var(--surface);
+  border: var(--bw) dashed var(--brand); border-radius: var(--r-hero); box-shadow: var(--hard-overlay);
+}
+.drop-card .icon { width: 40px; height: 40px; color: var(--brand); }
+.drop-card strong { font-family: var(--font-display); font-size: var(--fs-lg); }

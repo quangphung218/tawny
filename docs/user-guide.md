@@ -171,6 +171,8 @@ When the Tawny window is closed or behind another app, the prompts also appear a
 
 **Recordings** (*Ghi âm*) › **Upload file**: choose an `.mp3`, `.m4a`, `.wav`, `.webm`, `.ogg` or `.aac` file up to 500 MB. A new note named after the file is created and transcribed. A note without a transcript also has **Upload file** in its Transcript panel; if the note already has audio, the app asks before replacing it.
 
+You can also drag files from Finder onto the Tawny window. On Home, Recordings or the notes list each file becomes a new note; with a note open, the file is attached to that note. On a Mac you can also drop files on the Tawny icon in the Dock, or choose **Open With › Tawny**.
+
 The Recordings screen lists every file: play, **Transcribe** or **Transcribe again**, **Download**, **Delete file** (the transcript and note stay).
 
 ## Transcript

@@ -112,6 +112,8 @@ export default {
   'notes.llmTitle': 'Summary model',
   'notes.autoTitle': 'Process automatically after recording',
   'notes.autoHint': 'Create the transcript and summary, skip the Review screen',
+  'notes.notifyTitle': 'Notify when processing finishes',
+  'notes.notifyHint': 'A system notification when the transcript or summary is ready or fails while Tawny is in the background',
 
   'data.backupTitle': 'Back up',
   'data.backupHint': 'Notes, folders, tags, templates and settings in one file. Recordings and API keys aren’t included',

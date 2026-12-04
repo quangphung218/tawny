@@ -20,6 +20,8 @@ import './styles/first-run.css';
 // Thư mục người dùng tự quản ở thanh bên (ô sửa tại chỗ) và menu sổ cạnh nút …, ngoài prototype.
 import './styles/folders.css';
 import './styles/menu.css';
+// Vùng thả file ghi âm (#75), ngoài prototype.
+import './styles/drop.css';
 // Vòng focus, ô đang lỗi và control đang khoá, ngoài prototype. Nạp sau cùng.
 import './styles/states.css';
 
@@ -27,7 +29,9 @@ import { isDesktop } from './config/platform';
 import { state } from './core/state';
 import { initTheme } from './core/theme';
 import { recoverAfterBoot } from './desktop/crash';
+import { initAppMenu } from './desktop/app-menu';
 import { initMenubar } from './desktop/menubar';
+import { initNotify } from './desktop/notify';
 import { initShortcut } from './desktop/shortcut';
 import { initUpdates } from './desktop/updates';
 import { initKeyNotice } from './desktop/key-notice';
@@ -37,6 +41,7 @@ import { installEvents } from './events';
 import './core/select';
 import './overlays/fields';
 import { listMics, perm } from './recording/devices';
+import { installDrop } from './recording/drop';
 import { purgeOldAudio } from './recording/files';
 import { render } from './router';
 import { initLocale } from './core/locale';
@@ -61,7 +66,9 @@ if (navigator.mediaDevices && navigator.mediaDevices.enumerateDevices) listMics(
 render();
 announceStoreIssue();
 // Icon menubar (bản desktop): trạng thái ghi, Bắt đầu/Dừng ghi
-if (isDesktop()) { initMenubar(); initShortcut(); initUpdates(); initKeyNotice(); }
+if (isDesktop()) { initMenubar(); initShortcut(); initUpdates(); initKeyNotice(); initAppMenu(); initNotify(); }
+// Kéo thả file ghi âm vào cửa sổ; bản desktop nhận thêm file mở từ Finder/Dock (#75)
+installDrop();
 purgeOldAudio();
 // Hỏi khôi phục bản ghi dở; trang nạp lại sau crash (bản desktop) thì báo thêm một dòng (desktop/crash.ts)
 setTimeout(() => { void recoverAfterBoot(!!state.settings.onboarded); }, 400);
