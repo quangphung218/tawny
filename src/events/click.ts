@@ -16,7 +16,7 @@ import { moveNote } from '../data/folders';
 import { folderOf, noteById, sortedNotes, templateOf, uid, whoName } from '../data/query';
 import { dropDraft, save } from '../data/save';
 import { migrate } from '../data/migrate';
-import { backupName, makeBackup } from '../data/backup';
+import { backupName, makeBackupFull } from '../data/backup';
 import { blank, clearStoreIssue, fresh, STORE_KEY } from '../data/store';
 import { applySavedShortcut, resetShortcut, startShortcutCapture, stopShortcutCapture } from '../desktop/shortcut';
 import { updatesCheck, updatesDownload, updatesRestart } from '../desktop/updates';
@@ -267,7 +267,7 @@ export function onClick(e) {
     case 'export-summary-md': download(summaryFileName(slug(n.title)), summaryMarkdown(n)); toast(t('events.export.summaryDownloading')); break;
     case 'export-md': download(slug(n.title) + '.md', noteMarkdown(n)); toast(t('events.export.mdDownloading')); break;
     case 'export-all': download(allNotesFileName(), sortedNotes().map(noteMarkdown).join('\n\n---\n\n')); toast(t('events.export.allDownloading', { count: state.notes.length })); break;
-    case 'backup': download(backupName(), makeBackup(), 'application/json'); toast(t('events.export.backupDownloading', { count: state.notes.length })); break;
+    case 'backup': { const name = backupName(); toast(t('events.export.backupDownloading', { count: state.notes.length })); void makeBackupFull().then(text => download(name, text, 'application/json')); break; }
     case 'restore': pickBackupFile(); break;
     case 'share-send': {
       const key = btn.dataset.key; const err = $('#share-error');

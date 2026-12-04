@@ -2,7 +2,7 @@ import { existsSync, readFileSync, renameSync, statSync, writeFileSync } from 'n
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import {
-  app, BrowserWindow, desktopCapturer, dialog, ipcMain, Menu, net, powerMonitor, protocol, safeStorage, session, shell, systemPreferences,
+  app, BrowserWindow, desktopCapturer, dialog, ipcMain, Menu, net, powerMonitor, protocol, safeStorage, screen as displays, session, shell, systemPreferences,
 } from 'electron';
 import { connect, keyHint } from './ai-connect.js';
 import { readStoredKey, unreadableIds } from './secret-read.js';
@@ -21,7 +21,7 @@ import { killWhisperNow, prepareWhisper, stopWhisper, useWhisper, warmWhisper, w
 import { destroyPopup, hidePopup, isPopupAction, isPopupSender, popupHover, popupResize, refreshPopup, setupMeetingPopup, showPopup } from './meeting-popup.js';
 import { clearNotifyBadge, setupNotify } from './notify.js';
 import { queueOpenFile, setupOpenFiles } from './open-files.js';
-import { onShortcutPress, setupShortcut } from './shortcut.js';
+import { captureShot, createShotShortcut, onShortcutPress, setupShortcut, type ShortcutController } from './shortcut.js';
 import { createTray, refreshTray, setTrayState, trayPaused, trayRecording, type TrayAction } from './tray.js';
 import { setupUpdater } from './updater.js';
 import { claimSingleInstance, crashNotice, crashTracker, isAppUrl as isAppPageUrl, secondInstanceAction, shouldHideOnClose, stopJobsOf } from './window-life.js';
@@ -399,7 +399,7 @@ function onRendererGone(win: BrowserWindow, d: Electron.RenderProcessGoneDetails
   const recording = trayRecording();
   console.error(`[tawny] renderer gone (${d.reason}, code ${d.exitCode})${recording ? ' while recording' : ''}`);
   // Renderer đã mất: icon menubar và phím tắt không còn coi là đang ghi
-  setTrayState({ active: false }); setupMenu();
+  setTrayState({ active: false }); syncShotShortcut(); setupMenu();
   notice.set({ recording });
   // Đang ghi mà cửa sổ ẩn: hiện cửa sổ để người dùng thấy báo lỗi và hộp Khôi phục
   if (recording && !win.isVisible()) win.show();
@@ -528,7 +528,7 @@ function setupPopup() {
 /* ---------- Icon menubar (macOS): trạng thái ghi từ renderer, Bắt đầu/Dừng ghi gửi lại cửa sổ chính ---------- */
 function setupTray() {
   // Menu Ghi âm đổi nhãn theo cùng trạng thái (setupMenu tự bỏ qua khi chỉ đồng hồ đổi)
-  ipcMain.on('tawny:rec-state', (e, s: unknown) => { if (isAppUrl(e.senderFrame?.url || '')) { setTrayState(s); setupMenu(); } });
+  ipcMain.on('tawny:rec-state', (e, s: unknown) => { if (isAppUrl(e.senderFrame?.url || '')) { setTrayState(s); syncShotShortcut(); setupMenu(); } });
   // electron:dev không có dist/ mới nhất: lấy thẳng public/tray
   const iconDir = DEV_URL ? path.join(app.getAppPath(), 'public', 'tray') : path.join(WEB_ROOT, 'tray');
   createTray({
@@ -552,9 +552,25 @@ function setupLocale() {
   onMainLocaleChange(() => { refreshTray(); refreshPopup(); setupMenu(); });
 }
 
+/* ---------- Phím chụp màn hình khi đang ghi (#58, electron/shortcut.ts createShotShortcut) ---------- */
+const shotShortcut = createShotShortcut(() => { void takeShot(); });
+app.on('will-quit', () => shotShortcut.dispose());
+/** Gọi sau mỗi lần trạng thái ghi của tray đổi (rec-state, renderer mất) */
+function syncShotShortcut() { shotShortcut.sync(trayRecording(), recordShortcut ? recordShortcut.state().accelerator : null); }
+async function takeShot() {
+  if (!trayRecording() || !mainWindow || mainWindow.isDestroyed()) return;
+  const r = await captureShot({
+    screenAccess: () => (IS_MAC ? systemPreferences.getMediaAccessStatus('screen') : 'granted'),
+    primarySize: () => { const d = displays.getPrimaryDisplay(); return { width: Math.round(d.size.width * d.scaleFactor), height: Math.round(d.size.height * d.scaleFactor) }; },
+    sources: size => desktopCapturer.getSources({ types: ['screen'], thumbnailSize: size }),
+  });
+  if (mainWindow && !mainWindow.isDestroyed()) mainWindow.webContents.send('tawny:shot-taken', r);
+}
+
 /* ---------- Phím tắt toàn cục bắt đầu/dừng ghi (electron/shortcut.ts): renderer quyết bắt đầu hay dừng ---------- */
+let recordShortcut: ShortcutController | null = null;
 function setupGlobalShortcut() {
-  setupShortcut(isAppUrl, () => onShortcutPress({
+  recordShortcut = setupShortcut(isAppUrl, () => onShortcutPress({
     recording: trayRecording,
     showWindow: showMainWindow,
     send: () => { if (mainWindow && !mainWindow.isDestroyed()) mainWindow.webContents.send('tawny:shortcut-toggle'); },

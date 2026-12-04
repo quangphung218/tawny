@@ -32,7 +32,7 @@ import { noteFolderItems } from './folders';
 import { tagClusterHtml } from './tags';
 import { t } from '../i18n';
 import { docHtml, docTabButton } from '../docs/view';
-import { previewHtml } from '../media/view';
+import { CLIP_MAX_S, clipActive, clipLabel, previewHtml } from '../media/view';
 import { noteMediaIds } from '../media/export';
 
 /* =====================================================================
@@ -71,6 +71,7 @@ export function renderEditor(arg) {
           <button class="btn btn-sm" data-action="rec-toggle-pause">${icon(rec.paused ? 'play' : 'pause', 'icon icon-sm')}<span class="btn-text">${rec.paused ? t('editor.rec.resume') : t('editor.rec.pause')}</span><span class="sr-only"> ${t('editor.rec.srObject')}</span></button>
           <button class="btn btn-sm" data-action="rec-mark" title="${t('editor.rec.markTitle')}" aria-keyshortcuts="M">${icon('star', 'icon icon-sm')}<span class="btn-text">${t('editor.rec.mark')}</span></button>
           <button class="btn btn-sm" data-action="media-shot" data-note="${n.id}" title="${t('media.shot.title')}">${icon('plus', 'icon icon-sm')}<span class="btn-text">${t('media.shot.button')}</span></button>
+          <button class="btn btn-sm" data-action="media-clip" data-note="${n.id}" aria-pressed="${clipActive(n.id)}" title="${t('media.clip.title', { max: CLIP_MAX_S })}">${icon('play', 'icon icon-sm')}<span class="btn-text">${clipLabel()}</span></button>
           ${/^browser/.test(n.tsource || '') && recCfg().diarize ? `<label class="sr-only" for="spk-select">${t('editor.rec.speaker')}</label><select class="input select-inline spk-select" id="spk-select" data-action="rec-speaker" title="${t('editor.rec.speaker')}">${['me', 'spk2', 'spk3'].map(id => `<option value="${id}" ${rec.speaker === id ? 'selected' : ''}>${id === 'me' ? t('editor.rec.speakingMe') : t('editor.rec.speakingWho', { name: esc(whoName(n, id)) })}</option>`).join('')}</select>` : ''}
           <button class="btn btn-sm btn-danger" data-action="rec-stop">${icon('stop', 'icon icon-sm')}<span>${t('editor.rec.stop')}</span></button>`
         : `<button class="btn btn-sm btn-primary" data-action="rec-start" data-note="${n.id}" aria-keyshortcuts="R" ${otherRec ? `aria-disabled="true" title="${t('editor.rec.otherActive')}"` : ''}>${icon('mic', 'icon icon-sm')}<span>${t('editor.rec.start')}</span></button>`}
@@ -167,6 +168,7 @@ export function noteMenu(noteId, btn: HTMLElement) {
     // Agent CLI trên máy (#55): chỉ bản desktop
     ...(agentsAvailable() ? [{ label: t('agents.menu.send'), icon: 'send', action: 'agent-open', data, dialog: true }] : []),
     { label: t('media.menu.insert'), icon: 'upload', action: 'media-insert', data },
+    { label: t('media.diagram.menu'), icon: 'sparkles', action: 'media-diagram', data },
     { label: t('editor.menu.clearTranscript', { count: n.transcript.length }), icon: 'refresh', action: 'clear-transcript', data, disabled: !n.transcript.length },
     { label: t('editor.menu.delete'), icon: 'trash', action: 'delete-note', data, danger: true, dialog: true },
   ], { label: t('editor.menu.label'), subLabel: t('editor.menu.move') });

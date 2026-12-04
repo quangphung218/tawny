@@ -2,7 +2,7 @@ import { $ } from '../core/dom';
 import { rec, state } from '../core/state';
 import { applyTheme } from '../core/theme';
 import { toast } from '../core/toast';
-import { readBackup, restoreBackup } from '../data/backup';
+import { readBackup, restoreBackup, restoreMedia } from '../data/backup';
 import { applySavedShortcut } from '../desktop/shortcut';
 import { t } from '../i18n';
 import { confirmModal } from '../overlays/modal';
@@ -39,10 +39,16 @@ export async function restoreFromFile(file: File | null | undefined) {
     title: t('restore.title'),
     text: t('restore.text', { backup: r.notes, count: state.notes.length }),
     okLabel: t('restore.ok'), danger: true,
-    onOk() {
+    async onOk() {
       const busy = restoreBlocked(); if (busy) { toast(busy, 'info', 4000); return; }
       const res = restoreBackup(data);
       if (res === 'failed') { toast(t('restore.failed'), 'error', 6000); return; }
+      // Ảnh, clip (#58) ghi vào kho trước khi vẽ: khung xem trước điền ảnh một lần, vẽ trước thì ảnh hiện "không tìm thấy".
+      // File không kèm media (sao lưu cũ) thì vẽ ngay, chỉ dọn ảnh không ai dùng ở nền.
+      if (Array.isArray(data.media) && data.media.length) {
+        const lost = await restoreMedia(data, res).catch(() => -1);
+        if (lost) toast(t('restore.mediaFailed'), 'error', 6000);
+      } else void restoreMedia(data, res).catch(() => 0);
       applyTheme(); go('home'); render();
       // Phím tắt đang đăng ký theo cài đặt cũ: áp theo cài đặt vừa khôi phục (#82)
       void applySavedShortcut();

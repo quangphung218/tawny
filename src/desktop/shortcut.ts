@@ -7,6 +7,7 @@ import type { ShortcutSettings } from '../data/types';
 import { bridge } from '../platform/bridge';
 import { render } from '../router';
 import { trayAction } from './menubar';
+import { onDesktopShot } from '../media/view';
 import { t } from '../i18n';
 
 /* Phím tắt toàn cục (electron/shortcut.ts): mỗi lần bấm đảo trạng thái ghi qua đúng luồng của icon menubar (trayAction:
@@ -25,6 +26,7 @@ export function initShortcut() {
   const api = bridge()?.shortcut; if (!api || inited) return;
   inited = true;
   api.onToggle(shortcutToggle);
+  api.onShot?.(r => { void onDesktopShot(r); });
   void applySavedShortcut();
 }
 

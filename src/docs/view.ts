@@ -13,6 +13,8 @@ import { mascot } from '../shell/widgets';
 import { llmErrorHtml } from '../ai/providers';
 import { needLLMModel } from '../ai/summary';
 import { docMarkdown, docPrintHtml } from './export';
+import { printImages } from '../media/export';
+import { mediaRefs } from '../media/store';
 import { builtinDocTemplates, docTemplateOf } from './templates';
 import { docByLabel, writeDoc } from './write';
 
@@ -94,14 +96,17 @@ export function flushDocInput() { if (saveTimer) { clearTimeout(saveTimer); save
 
 export function exportDoc(n: Note) { download(`${slug(n.title)}-${t('docs.file.suffix')}.md`, docMarkdown(n)); toast(t('docs.exported')); }
 
-/** In hay lưu PDF: trang HTML của tài liệu trong iframe ẩn, gọi print() của iframe (trình duyệt và Electron đều có hộp in, lưu PDF) */
-export function printDoc(n: Note) {
+/** In hay lưu PDF: trang HTML của tài liệu trong iframe ẩn, gọi print() của iframe (trình duyệt và Electron đều có hộp in, lưu PDF).
+    Ảnh của mục và ảnh chụp màn hình (#58) nhúng bằng data URL; chờ mọi ảnh giải mã xong rồi mới in để PDF không có ô trống. */
+export async function printDoc(n: Note) {
+  const imgs = await printImages([...n.doc!.sections.flatMap(s => mediaRefs(s.body).map(r => r.id)), ...(n.shots || []).map(s => s.id)]).catch(() => ({}));
   const old = $('#doc-print-frame'); if (old) old.remove();
   const f = document.createElement('iframe'); f.id = 'doc-print-frame'; f.setAttribute('aria-hidden', 'true'); f.tabIndex = -1;
   f.style.cssText = 'position:fixed;right:0;bottom:0;width:0;height:0;border:0;visibility:hidden';
   document.body.appendChild(f);
   const w = f.contentWindow; if (!w) return;
-  w.document.open(); w.document.write(docPrintHtml(n)); w.document.close();
+  w.document.open(); w.document.write(docPrintHtml(n, imgs)); w.document.close();
+  await Promise.all([...w.document.images].map(i => i.decode().catch(() => {})));
   setTimeout(() => { try { w.focus(); w.print(); } catch { /* trình duyệt chặn in: bỏ qua */ } }, 50);
 }
 

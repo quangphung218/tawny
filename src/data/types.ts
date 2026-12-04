@@ -45,8 +45,9 @@ export interface Note {
   whisper?: any;
   /** Tài liệu viết theo mẫu (#57); thiếu là chưa viết */
   doc?: NoteDoc | null;
-  /** Ảnh chụp màn hình trong lúc ghi (#58): id trong kho ảnh (data/media-db.ts) và mốc giây của bản ghi */
-  shots?: { id: string; t: number }[];
+  /** Ảnh chụp và clip quay màn hình trong lúc ghi (#58): id trong kho ảnh (data/media-db.ts), mốc giây của bản ghi;
+      kind 'video' là clip WebM (thiếu là ảnh PNG) */
+  shots?: { id: string; t: number; kind?: 'video' }[];
   duration: number;
   /** Lời thoại mẫu phát khi ghi ở chế độ mô phỏng */
   script?: TranscriptLine[];
