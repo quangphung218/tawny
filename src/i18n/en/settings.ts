@@ -84,6 +84,11 @@ export default {
   'transcript.dmReady': 'Speaker separation model ready.',
   'transcript.dmGet': 'Download',
   'transcript.dmResume': 'Resume',
+  'transcript.dmImport': 'Import files…',
+  'transcript.dmImported': 'Speaker separation model imported.',
+  'transcript.dmImportPartial': '{n} file(s) imported. Import the other model file too.',
+  'transcript.dmImportFailed': 'These files are not the speaker separation model. Nothing was copied.',
+  'transcript.dmImportBusy': 'The model is downloading. Cancel the download first, or wait until it finishes.',
   'transcript.diarizeHint': 'Runs on this Mac after recording, adds a few minutes for long meetings',
 
   'privacy.localOnlyTitle': 'Local only',

@@ -1,5 +1,7 @@
 import { createHash } from 'node:crypto';
-import { createReadStream, createWriteStream, existsSync, renameSync, statSync, truncateSync, unlinkSync } from 'node:fs';
+import { constants, createReadStream, createWriteStream, existsSync, renameSync, rmSync, statSync, truncateSync, unlinkSync } from 'node:fs';
+import { copyFile } from 'node:fs/promises';
+import path from 'node:path';
 import { Readable } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
 
@@ -128,4 +130,37 @@ export function fileState(dir: string, model: WhisperModel, join: (...p: string[
   if (existsSync(dest)) return { state: 'ready' as const, have: sizeOf(dest) };
   const p = sizeOf(dest + '.part');
   return p ? { state: 'partial' as const, have: p } : { state: 'none' as const, have: 0 };
+}
+
+/* NHẬP FILE MODEL TỪ ĐĨA (#129): máy không có mạng chép file model người dùng đã có (USB, máy khác) vào thư mục model. */
+export type ImportResult = { result: 'ok' | 'exists' | 'checksum' | 'unknown' | 'error'; file: string };
+/** Tên file tạm trong thư mục đích: không khớp ggml-*.bin hay tên model nào nên app không bao giờ chọn nó */
+export const IMPORT_TMP = 'import.tmp';
+
+/** Chép file `src` vào `dir`. Chép vào `dir/import.tmp`, tính SHA-256 trên chính bản đã chép (bytes app sẽ dùng),
+    hợp lệ thì đổi tên sang tên thật; không hợp lệ thì xoá bản tạm, thư mục không thêm file nào.
+    - Tên file có trong `candidates`: SHA phải khớp mục đó, lệch thì `checksum`.
+    - Tên lạ mà SHA trùng một mục (người dùng đổi tên file): lưu theo tên của mục đó.
+    - Tên lạ, SHA lạ: nhận nếu `allowUnknown(tên)` (model whisper tự tìm), không thì `unknown`.
+    - File đích đã có: `exists`, không ghi đè. Không đọc hay ghi được: `error`. */
+export async function importModelFile(src: string, dir: string, candidates: { file: string; sha256: string }[], allowUnknown: (name: string) => boolean = () => false): Promise<ImportResult> {
+  const name = path.basename(src);
+  const known = candidates.find(c => c.file === name);
+  if (known && existsSync(path.join(dir, known.file))) return { result: 'exists', file: known.file };
+  const tmp = path.join(dir, IMPORT_TMP);
+  const drop = () => { try { rmSync(tmp, { force: true }); } catch { /* đã xoá */ } };
+  try {
+    // Bản tạm còn lại từ lần nhập bị ngắt, hay symlink đặt sẵn: xoá chính nó (không theo link), chép với EXCL
+    drop();
+    await copyFile(src, tmp, constants.COPYFILE_EXCL);
+    const sha = await sha256File(tmp);
+    const target = known ? (sha === known.sha256 ? known.file : '') : candidates.find(c => c.sha256 === sha)?.file || (allowUnknown(name) ? name : '');
+    if (!target) { drop(); return { result: known ? 'checksum' : 'unknown', file: name }; }
+    if (existsSync(path.join(dir, target))) { drop(); return { result: 'exists', file: target }; }
+    renameSync(tmp, path.join(dir, target));
+    return { result: 'ok', file: target };
+  } catch {
+    drop();
+    return { result: 'error', file: name };
+  }
 }

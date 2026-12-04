@@ -128,5 +128,14 @@ const vi: AreaShape<'aiScreen'> = {
   'wm.noServer': 'Đã lưu. Mở lại Tawny để whisper.cpp chạy với model này.',
   'wm.missing': 'File model này không còn trên máy.',
   'wm.noModel': 'Chưa có model chép lời. Tải một model để tạo lời thoại trên máy này. Vẫn ghi âm được: bản ghi chờ và được chép lời khi có model.',
+  'wm.import': 'Nhập file model…',
+  'wm.importHint': 'Máy không có mạng? Chép file ggml-*.bin từ máy khác vào đây.',
+  'wm.imported': 'Đã nhập {file}.',
+  'wm.importedUsed': 'Đã nhập {file}. Lời thoại từ giờ dùng model này.',
+  'wm.importExists': '{file} đã có trên máy.',
+  'wm.importChecksum': '{file} không khớp file gốc: có thể bị hỏng hoặc khác phiên bản. Chưa chép gì.',
+  'wm.importUnknown': '{file} không phải model chép lời. Chọn file ggml-*.bin. Chưa chép gì.',
+  'wm.importError': 'Không chép được {file}. Kiểm tra file mở được và ổ đĩa còn chỗ.',
+  'wm.importBusy': 'Model này đang tải hoặc đang nhập file khác. Thử lại khi xong.',
 };
 export default vi;

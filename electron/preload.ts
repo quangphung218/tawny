@@ -105,6 +105,8 @@ contextBridge.exposeInMainWorld('tawny', {
     cancel: (id: string) => ipcRenderer.invoke('tawny:wmodels-cancel', id),
     remove: (id: string) => ipcRenderer.invoke('tawny:wmodels-remove', id),
     use: (id: string) => ipcRenderer.invoke('tawny:wmodels-use', id),
+    // Nhập file model từ đĩa (#129): tiến trình chính mở hộp chọn file
+    import: () => ipcRenderer.invoke('tawny:wmodels-import'),
     onProgress: (cb: (row: unknown) => void) => { wmodelsListener = cb; },
   },
   // Mở mục quyền micro của macOS hay Windows (onboarding, #65). Linux không có trang chung: không có hàm này.
@@ -173,6 +175,7 @@ contextBridge.exposeInMainWorld('tawny', {
       state: () => ipcRenderer.invoke('tawny:dmodels-state'),
       download: () => ipcRenderer.invoke('tawny:dmodels-download'),
       cancel: () => ipcRenderer.invoke('tawny:dmodels-cancel'),
+      import: () => ipcRenderer.invoke('tawny:dmodels-import'),
       onProgress: (cb: (st: unknown) => void) => { dmodelsListener = cb; },
     },
   },

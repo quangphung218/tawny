@@ -86,6 +86,7 @@ Open **AI models** (*Model AI*) in the sidebar. It has two blocks:
 - **Step 1 · Speech to text:** whisper.cpp runs on your computer. The installer has no speech model: download one once from the list (**small-q5_1**, about 190 MB, is recommended; the Get started card on Home offers it too). The first model you download is used right away. Downloads can be paused and resumed, and a download you started continues when you reopen Tawny. To trade speed for quality, download another model, then click **Use this model**.
   - You can record before a model is downloaded: the note waits ("Waiting for speech model") and the transcript is created on its own once the download finishes.
   - Models are saved in `~/Library/Application Support/Tawny/models/whisper` (sizes: tiny 75 MB, base 60 MB, small 190 MB, medium 540 MB, large-v3-turbo-q5_0 550 MB, large-v3-turbo 1.6 GB). Delete one with **Delete** in the list; choose another model first if it is in use.
+  - **No internet on this computer?** Download the model file on another computer from the [whisper.cpp models page](https://huggingface.co/ggerganov/whisper.cpp/tree/main) (for example `ggml-small-q5_1.bin`), copy it over (USB drive, network share), then click **Import model file…** under the list. Tawny checks the file against the list (SHA-256) and copies it into the models folder; a damaged file or a different version is refused and nothing is copied. A file renamed on the way is recognised by its content. If no model is in use yet, the imported one is used right away. A `ggml-*.bin` model that is not in the list is copied too and used only when no other model is chosen.
 - **Step 2 · Summary and Q&A:** you choose. The app does not pick a model for you.
 
 <img src="media/en-whisper-models.png" width="390" alt="Desktop app, Step 1 › Model: the whisper models with size, quality, speed and a Download button">
@@ -374,6 +375,8 @@ All notes, transcripts and recordings are stored only on this computer.
 **The app keeps running after closing the window.** That is intended so it can prompt and record. Quit with ⌘Q or **Quit** in the menu bar.
 
 **"The speaker separation model isn’t downloaded yet".** Turning on **Separate speakers** in Settings downloads its model once (about 36 MB, saved in `~/Library/Application Support/Tawny/models/diarize`). If you turned it on in an older version, click **Download** under the switch. Until then the transcript still splits Me and Other side.
+
+**Speaker separation on a computer without internet.** Download the two model files on another computer: [pyannote segmentation 3.0](https://huggingface.co/csukuangfj/sherpa-onnx-pyannote-segmentation-3-0/resolve/9403a6902bb58e3d5ae8c7e77c3422de279db2e0/model.onnx) and [3D-Speaker CAM++](https://huggingface.co/csukuangfj/speaker-embedding-models/resolve/a8055d6daef723a6a4ecf4de233708575bf4994f/3dspeaker_speech_campplus_sv_en_voxceleb_16k.onnx). Copy them over, then click **Import files…** under the **Separate speakers** switch and choose both. Tawny recognises each file by its content (SHA-256), whatever its name, and refuses any other file.
 
 **No transcript; "the bundled whisper.cpp is not running".** Quit with ⌘Q and reopen. For a saved recording, open **Recordings** and click **Transcribe**.
 

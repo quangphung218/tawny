@@ -1,10 +1,11 @@
 import { existsSync, mkdirSync, readFileSync, rmSync, statSync } from 'node:fs';
 import path from 'node:path';
-import { app, ipcMain, net, type WebContents } from 'electron';
+import { app, BrowserWindow, dialog, ipcMain, net, type WebContents } from 'electron';
 import { EMBEDDING_FILE, SEGMENTATION_FILE } from './diarize-worker.js';
+import { t } from './i18n.js';
 import { devEnv } from './launch-guard.js';
 import { addIntent, dropIntent, keepIntent, readIntents } from './model-intent.js';
-import { DownloadError, downloadModel } from './whisper-models.js';
+import { DownloadError, downloadModel, importModelFile } from './whisper-models.js';
 
 /* =====================================================================
    MODEL TÁCH NGƯỜI NÓI TẢI THEO NHU CẦU (#56): hai file onnx của sherpa-onnx không còn trong bản cài.
@@ -106,11 +107,42 @@ export async function cancelDiarize(bundledDir: string) {
 /** Xoá toàn bộ dữ liệu (#93): dừng lượt tải; downloads.json do wipeModelChoice xoá */
 export function stopDiarizeDownload() { job?.ctrl.abort(); }
 
+/** Nhập file model từ đĩa (máy không có mạng, #129). Mỗi file khớp theo SHA-256 với DIARIZE_FILES và lưu theo tên đúng
+    (file tải từ Hugging Face tên là model.onnx). ok: số file đã chép; failed: file không phải model tách người nói hay không đọc
+    được; busy: đang tải hay đang nhập. */
+export type DiarizeImport = { ok: number; exists: number; failed: number; busy: boolean };
+let importing = false;
+export async function importDiarize(bundledDir: string, srcs: string[]): Promise<DiarizeImport> {
+  if (job || importing) return { ok: 0, exists: 0, failed: 0, busy: true };
+  importing = true;
+  try {
+    const dir = userDiarizeDir(); mkdirSync(dir, { recursive: true });
+    const r: DiarizeImport = { ok: 0, exists: 0, failed: 0, busy: false };
+    for (const src of srcs) {
+      const x = await importModelFile(src, dir, files());
+      if (x.result === 'ok') { r.ok++; rmSync(path.join(dir, x.file + '.part'), { force: true }); }
+      else if (x.result === 'exists') r.exists++;
+      else r.failed++;
+    }
+    if (diarizeModelState(bundledDir).state === 'ready') { dropIntent(modelsRoot(), 'diarize', INTENT_ID); lastError = ''; }
+    emit(bundledDir);
+    return r;
+  } finally { importing = false; }
+}
+
 export function setupDiarizeModels(isAppUrl: (url: string) => boolean, bundledDir: () => string) {
   const ok = (e: Electron.IpcMainInvokeEvent) => { if (!isAppUrl(e.senderFrame?.url || '')) throw new Error('Not allowed'); listener = e.sender; };
   ipcMain.handle('tawny:dmodels-state', e => { ok(e); return diarizeModelState(bundledDir()); });
   ipcMain.handle('tawny:dmodels-download', e => { ok(e); void downloadDiarize(bundledDir()); return diarizeModelState(bundledDir()); });
   ipcMain.handle('tawny:dmodels-cancel', async e => { ok(e); await cancelDiarize(bundledDir()); return diarizeModelState(bundledDir()); });
+  ipcMain.handle('tawny:dmodels-import', async e => {
+    ok(e);
+    const win = BrowserWindow.fromWebContents(e.sender);
+    const opts = { title: t('models.importDiarize'), properties: ['openFile', 'multiSelections'] as ('openFile' | 'multiSelections')[], filters: [{ name: t('models.diarizeFilter'), extensions: ['onnx'] }] };
+    const pick = win ? await dialog.showOpenDialog(win, opts) : await dialog.showOpenDialog(opts);
+    const r = pick.canceled || !pick.filePaths.length ? null : await importDiarize(bundledDir(), pick.filePaths);
+    return { result: r, state: diarizeModelState(bundledDir()) };
+  });
   // Mở app: tải tiếp lượt người dùng đã bấm mà chưa xong
   if (readIntents(modelsRoot()).diarize.includes(INTENT_ID)) {
     if (diarizeModelState(bundledDir()).state === 'ready') dropIntent(modelsRoot(), 'diarize', INTENT_ID);

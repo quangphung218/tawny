@@ -86,6 +86,11 @@ const vi: AreaShape<'settings'> = {
   'transcript.dmReady': 'Model tách người nói đã sẵn sàng.',
   'transcript.dmGet': 'Tải về',
   'transcript.dmResume': 'Tải tiếp',
+  'transcript.dmImport': 'Nhập file…',
+  'transcript.dmImported': 'Đã nhập model tách người nói.',
+  'transcript.dmImportPartial': 'Đã nhập {n} file. Nhập thêm file model còn lại.',
+  'transcript.dmImportFailed': 'Các file này không phải model tách người nói. Chưa chép gì.',
+  'transcript.dmImportBusy': 'Model đang tải. Huỷ lượt tải trước, hoặc chờ tải xong.',
   'transcript.diarizeHint': 'Chạy trên máy sau khi ghi, tốn thêm vài phút với cuộc họp dài',
 
   'privacy.localOnlyTitle': 'Chỉ trên máy',
