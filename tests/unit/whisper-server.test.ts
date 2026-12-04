@@ -20,6 +20,8 @@ const { portFree } = await import('../../electron/whisper-port');
 const { logArgs, newRequestPath, prepareWhisper, serverArgs, stopWhisper, useWhisper, warmWhisper, whisperLogFile, whisperRunning } = await import('../../electron/whisper');
 
 const PIDS = path.join(tmp, 'pids');
+/** Số lần spawn whisper-server: mỗi lần run() ghi dòng lệnh (đường dẫn bí mật đã che) vào whisper-server.log */
+const spawns = () => { try { return readFileSync(whisperLogFile(), 'utf8').split('--request-path /<hidden>').length - 1; } catch { return 0; } };
 const pids = () => { try { return readFileSync(PIDS, 'utf8').split('\n').filter(Boolean).map(Number); } catch { return []; } };
 /** Gọi HTTP thẳng tới server (như trang web khác trên máy), trả mã HTTP hoặc 'down' nếu không kết nối được */
 const call = (url: string, method = 'GET', body?: string) => new Promise<string>(resolve => {
@@ -119,14 +121,17 @@ describe.runIf(process.platform !== 'win32')('prepareWhisper, useWhisper với w
 
   it('#88: rảnh quá giờ thì tiến trình thoát; request sau chạy lại trên cùng cổng và đường dẫn', async () => {
     const first = pids().at(-1)!;
+    const spawned = spawns();
     await vi.waitFor(() => expect(whisperRunning()).toBe(false), { timeout: 5_000, interval: 50 });
     expect(() => process.kill(first, 0)).toThrow();
     expect(await call(endpoint + '/')).toBe('down');
     // Server tắt thì cổng lại được giữ
     expect(await portFree(Number(new URL(endpoint).port))).toBe(0);
-    // Tắt có chủ ý: không tự chạy lại
+    // Tắt có chủ ý: không tự chạy lại. Đếm số lần spawn trong log, không chỉ đọc trạng thái cuối: server chạy lại sẽ thua cổng
+    // (holdPort đã giữ) rồi thoát, nên whisperRunning() vẫn false dù đã nạp model thêm một lần
     await new Promise(r => setTimeout(r, 300));
     expect(whisperRunning()).toBe(false);
+    expect(spawns()).toBe(spawned);
     expect(await warmWhisper()).toBe(true);
     expect(pids().at(-1)).not.toBe(first);
     expect(await call(endpoint + '/')).toBe('200');
