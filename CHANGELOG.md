@@ -4,8 +4,13 @@ All notable changes to Tawny are recorded here. The format follows [Keep a Chang
 
 ## [Unreleased]
 
+## [0.1.0]
+
+First public release of **Tawny**: record a meeting, transcribe it on your computer with whisper.cpp and summarise it with a local or cloud model. Builds for macOS (Apple Silicon), Windows (x64) and Linux (x64, AppImage and deb). The interface is in English, with Vietnamese in Settings › Language. Installers are not signed with a paid certificate yet; the release notes say how to open them.
+
 ### Added
 
+- **English interface** by default with Vietnamese in Settings › Language; dates, numbers and AI prompts follow the language, and summaries follow the language of the meeting.
 - Apache-2.0 `LICENSE`, `NOTICE` and `THIRD_PARTY_NOTICES.md` listing every bundled binary, model, font and npm package (`npm run notices` regenerates it).
 - Backup and restore of notes, folders, tags, templates and settings as one `.json` file (Settings › Data); subtitles (.srt) keep millisecond timing and the full Markdown export keeps owners, timestamps and tags.
 - English README, user guide, architecture overview, contributing guide, security policy, code of conduct, and GitHub issue and pull request templates.
@@ -13,19 +18,12 @@ All notable changes to Tawny are recorded here. The format follows [Keep a Chang
 - Linux (AppImage, deb, x64) and Windows (NSIS installer, x64) builds with bundled whisper.cpp and speaker diarisation; macOS-only features (system audio via `cunot-helper`, Calendar, meeting app detection) are hidden there.
 - Automatic updates from GitHub Releases (Settings › Updates): Windows and AppImage download in the background and ask before restarting, never while recording; macOS and .deb show a notice with a Download button.
 - Release workflow: pushing a `v*` tag builds all three platforms and creates a draft GitHub Release with installers, update files and `SHA256SUMS.txt`. CI launches an unpacked build on macOS, Ubuntu and Windows.
-
-## [0.1.0]
-
-First version that records, transcribes and summarises real meetings end to end on a Mac. Packaged for Apple Silicon (`npm run dist:mac`), ad-hoc signed and not notarised. The interface is in Vietnamese and the app is named *Cú Nốt* in this version.
-
-### Added
-
 - **Recording:** microphone recording with a pre-recording check (level meter, source, consent notice), pause, bookmarks, a recording bar that follows you across screens, crash recovery of unsaved audio, and audio file import (mp3, m4a, wav, webm, ogg, aac up to 500 MB).
 - **System audio on macOS 14.2+:** the `cunot-helper` Swift helper captures system audio with a Core Audio tap, mixed with the microphone into two channels, so transcripts label "Me" and "Other side".
 - **Local transcription:** whisper.cpp `whisper-server` bundled and started by the app on `127.0.0.1` with a random request path, Silero VAD to skip silence, and filters for hallucinated or repeated segments.
 - **Speaker diarisation on device:** optional split of the other side into several speakers with sherpa-onnx (pyannote segmentation 3.0, 3D-Speaker CAM++), run as a separate process after transcription.
 - **Summaries and Q&A:** with Ollama, LM Studio or cloud providers (OpenAI, Anthropic, Google Gemini). Long transcripts are split, summarised by part and merged. Summary versions, comparison of two versions or two models, action items, open questions and an AI folder suggestion.
-- **Cloud provider keys** are encrypted with Electron `safeStorage` (macOS Keychain) and used only by the main process; a **Local only** switch, on by default, blocks cloud providers.
+- **Cloud provider keys** are encrypted with Electron `safeStorage` (macOS Keychain, Windows DPAPI, Linux libsecret) and used only by the main process; a **Local only** switch, on by default, blocks cloud providers.
 - **Calendar:** meetings from the macOS Calendar app become notes, with a reminder before they start.
 - **Meeting detection:** a prompt when Zoom, Teams, Slack, Webex, FaceTime or a browser starts using the microphone, a floating popup when the main window is hidden, and auto-stop when the meeting app releases the microphone.
 - **Auto-stop** on long silence, after the calendar end time, at the maximum length, and when the Mac sleeps.
@@ -34,6 +32,10 @@ First version that records, transcribes and summarises real meetings end to end 
 - **Notes:** folders, tags with suggestions, note templates, search and a ⌘K command palette, keyboard shortcuts, light and dark themes.
 - **Export:** copy for Slack, Markdown, full note, transcript (.txt), subtitles (.srt) and the audio file; export all notes as Markdown.
 - **Data control:** sample data that can be removed in one click, auto-delete of recordings after 7, 30 or 90 days, delete all data.
+
+### Changed
+
+- Coming from *Cú Nốt*: notes, recordings and settings carry over, but saved cloud API keys must be entered again (the app shows which ones), because the system keychain entry is tied to the app name.
 
 ### Security
 

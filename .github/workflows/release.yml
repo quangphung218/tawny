@@ -5,9 +5,12 @@ name: Release
 # what releases it: electron-updater (electron/updater.ts) does not see drafts.
 # macOS is ad-hoc signed (identity '-' in electron-builder.yml, not notarised) and Windows is unsigned; the release notes say
 # how to open them. No secret other than GITHUB_TOKEN; only the publish job can write.
+# Run workflow (workflow_dispatch) on a branch: build and check the three platforms without publishing, to try a release
+# before tagging it (whisper.cpp and sherpa-onnx are built only here, not in ci.yml).
 on:
   push:
     tags: ['v*']
+  workflow_dispatch:
 
 permissions: {}
 
@@ -50,11 +53,15 @@ jobs:
           node-version: ${{ env.NODE_VERSION }}
           cache: npm
       - name: Tag matches package.json version
+        if: github.ref_type == 'tag'
         run: |
           want="v$(node -p "require('./package.json').version")"
           if [ "$want" != "$GITHUB_REF_NAME" ]; then echo "::error::tag $GITHUB_REF_NAME, package.json says $want"; exit 1; fi
       - name: Release notes exist in CHANGELOG.md
-        run: node scripts/release-notes.mjs "$GITHUB_REF_NAME" > /dev/null
+        run: |
+          tag="$GITHUB_REF_NAME"
+          [ "$GITHUB_REF_TYPE" = tag ] || tag="v$(node -p "require('./package.json').version")"
+          node scripts/release-notes.mjs "$tag" > /dev/null
       - run: npm ci
       - name: Linux build tools
         if: runner.os == 'Linux'
@@ -75,6 +82,16 @@ jobs:
           node scripts/fetch-diarize.mjs --check-app
           if [ "$RUNNER_OS" = Linux ]; then xvfb-run -a node scripts/check-packaged-launch.mjs --seconds 15
           else node scripts/check-packaged-launch.mjs --seconds 15; fi
+      # AppImage and deb are built from the same linux-unpacked folder; the deb target writes resources/package-type=deb.
+      # If that file ends up inside the AppImage, electron-updater there picks DebUpdater and stops updating itself.
+      - name: AppImage is not marked as a deb
+        if: runner.os == 'Linux'
+        working-directory: release
+        run: |
+          app=$(ls *.AppImage) && chmod +x "$app" && "./$app" --appimage-extract 'resources/package-type' > /dev/null
+          f=squashfs-root/resources/package-type
+          if [ -f "$f" ] && [ "$(cat "$f")" != appimage ]; then echo "::error::$app contains package-type=$(cat "$f")"; exit 1; fi
+          rm -rf squashfs-root
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: dist-${{ runner.os }}
@@ -91,6 +108,8 @@ jobs:
 
   publish:
     needs: build
+    # Run workflow on a branch is a dry run: build only
+    if: github.ref_type == 'tag'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     # The only job that can write: it creates the draft release
