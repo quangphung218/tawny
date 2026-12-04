@@ -1,11 +1,13 @@
 import { expect, test, type Page } from '@playwright/test';
 import { FAKE_MEDIA_ARGS, STORE_KEY, noteOf, passPrecheck, waitRecording } from '../recording/helpers';
+import path from 'node:path';
 import { launchApp, type Launched } from './launch';
 
 /* #125 Hộp chọn màn hình hay cửa sổ cho Chụp màn hình và phím ⌘⌥⇧S trên desktop (src/media/picker.ts, electron/capture-source.ts).
-   desktopCapturer.getSources được thay bằng danh sách giả: một màn hình, một cửa sổ. Nguồn "cửa sổ" là khung trang của chính
-   app (WebFrameMain), để getDisplayMedia chụp được thật mà không cần quyền Ghi màn hình của máy chạy test. Mọi lần gọi
-   getSources ghi lại loại nguồn được xin. Phím chụp toàn cục được gọi qua hàm nghe đã đăng ký với globalShortcut. */
+   desktopCapturer.getSources được thay bằng danh sách giả: một màn hình, một cửa sổ. Mọi lần gọi getSources ghi lại loại nguồn
+   được xin. display-media-hook.cjs ghi lại nguồn mà setDisplayMediaRequestHandler của app trả (__answers) rồi cho Chromium chụp
+   khung trang của app thay cho nguồn giả: chụp thật 'window:42:0' cần cửa sổ đó có trên máy và quyền Ghi màn hình, máy CI
+   macOS không có cả hai. Phím chụp toàn cục được gọi qua hàm nghe đã đăng ký với globalShortcut. */
 
 test.describe.configure({ mode: 'serial' });
 
@@ -17,13 +19,14 @@ test.afterEach(async () => {
   await run?.close().catch(() => {}); run = null;
 });
 
+const HOOK = path.join(import.meta.dirname, 'display-media-hook.cjs');
 const SHOT_ACC = 'CommandOrControl+Alt+Shift+S';
 const shots = async (page: Page, id: string) => ((await noteOf(page, id)).shots || []).length;
 const errorToasts = (page: Page) => page.locator('#toast-root .toast-error');
 
 async function open() {
   // Không dùng --use-fake-ui-for-media-stream: cờ đó tự trả lời getDisplayMedia, bỏ qua setDisplayMediaRequestHandler
-  run = await launchApp({ args: FAKE_MEDIA_ARGS.filter(a => a !== '--use-fake-ui-for-media-stream') });
+  run = await launchApp({ args: ['-r', HOOK, ...FAKE_MEDIA_ARGS.filter(a => a !== '--use-fake-ui-for-media-stream')] });
   const { app, page } = run;
   await app.evaluate(({ desktopCapturer, dialog, globalShortcut, nativeImage, session, systemPreferences }) => {
     const g = globalThis as any;
@@ -55,15 +58,14 @@ async function open() {
   return run;
 }
 
-/** Nguồn giả không có hình thật: gọi getDisplayMedia thật (qua setDisplayMediaRequestHandler), ghi lại nguồn được trả
-    (deviceId, displaySurface, có âm thanh không) rồi trả luồng canvas 4×4 để renderer chụp được một khung hình */
+/** Gọi getDisplayMedia thật (qua setDisplayMediaRequestHandler và display-media-hook.cjs), ghi lại lần gọi
+    rồi trả luồng canvas 4×4 để renderer chụp được một khung hình */
 async function wrapDisplayMedia(page: Page) {
   await page.evaluate(() => {
     const md = navigator.mediaDevices; const real = md.getDisplayMedia.bind(md); const w = window as any; w.__got = [];
     md.getDisplayMedia = async (c?: DisplayMediaStreamOptions) => {
       const s = await real(c);
-      const tr = s.getVideoTracks()[0]; const st = tr.getSettings();
-      w.__got.push({ id: st.deviceId, surface: st.displaySurface, label: tr.label, audio: s.getAudioTracks().length });
+      w.__got.push({ video: s.getVideoTracks().length });
       s.getTracks().forEach(x => x.stop());
       const cv = document.createElement('canvas'); cv.width = 4; cv.height = 4;
       const g = cv.getContext('2d')!; const draw = () => { g.fillStyle = '#0a0'; g.fillRect(0, 0, 4, 4); }; draw(); setInterval(draw, 50);
@@ -71,7 +73,9 @@ async function wrapDisplayMedia(page: Page) {
     };
   });
 }
-const got = (page: Page) => page.evaluate(() => (window as any).__got as { id: string; surface: string; label: string; audio: number }[]);
+const got = (page: Page) => page.evaluate(() => (window as any).__got as { video: number }[]);
+/** Nguồn mà setDisplayMediaRequestHandler của app trả, theo thứ tự (display-media-hook.cjs) */
+const answers = (r: Launched) => r.app.evaluate(() => (globalThis as any).__answers as ({ id: string; name: string; audio: string | null } | null)[]);
 
 /** Trang chủ › Ghi âm ngay; hộp kiểm tra trước khi ghi chỉ hiện lần đầu */
 async function startRecording(page: Page, { precheck = true } = {}) {
@@ -135,7 +139,8 @@ test('WP-02 chọn cửa sổ: chụp đúng cửa sổ đó, phím chụp dùng
   // Lần liệt kê của hộp chọn, rồi lần của setDisplayMediaRequestHandler: có cả cửa sổ vì nguồn đã chọn là cửa sổ
   expect(await calls(r)).toEqual([['screen', 'window'], ['screen', 'window']]);
   await expect(page.locator('.media-preview .media-shot img')).toHaveCount(1);
-  expect(await got(page)).toEqual([{ id: 'window:42:0', surface: 'window', label: 'Design review — Slides', audio: 0 }]);
+  expect(await answers(r)).toEqual([{ id: 'window:42:0', name: 'Design review — Slides', audio: null }]);
+  expect(await got(page)).toEqual([{ video: 1 }]);
 
   // Phím ⌘⌥⇧S: chụp cửa sổ đã chọn (ảnh thu nhỏ màu xanh của nguồn giả), không phải màn hình chính
   await pressShot(r);
@@ -157,7 +162,7 @@ test('WP-02 chọn cửa sổ: chụp đúng cửa sổ đó, phím chụp dùng
   // màn hình chính kèm loopback, chỉ xin danh sách màn hình, không hỏi chọn nguồn
   const before = (await calls(r)).length;
   await page.evaluate(() => navigator.mediaDevices.getDisplayMedia({ video: true, audio: true }));
-  expect((await got(page)).at(-1)).toMatchObject({ id: 'screen:1:0', surface: 'monitor', audio: 1 });
+  expect((await answers(r)).at(-1)).toEqual({ id: 'screen:1:0', name: 'Entire screen', audio: 'loopback' });
   expect((await calls(r)).slice(before)).toEqual([['screen']]);
   await expect(page.locator('.modal')).toHaveCount(0);
 
