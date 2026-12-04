@@ -1,0 +1,120 @@
+import type { TranscriptLine } from '../data/types';
+import { type Segment, Segmenter } from './segmenter';
+
+/* =====================================================================
+   LỜI THOẠI TRỰC TIẾP (#61): chia đoạn (segmenter.ts), gửi từng đoạn đã đóng cho whisper-server, một request một lúc, theo thứ tự.
+   Hàng đợi rỗng thì mỗi ~1 giây gửi đoạn đang mở để xem trước (dòng xám). Không gọi mạng, không đụng DOM: recording/live-tap.ts
+   nối với whisper-server và khung lời thoại qua LiveDeps.
+   ===================================================================== */
+export interface LiveDeps {
+  /** Lời thoại của một đoạn, mốc tính từ đầu đoạn. prev: dòng cuối đã có (lọc câu lặp nối qua hai đoạn). Lỗi thì ném. */
+  transcribe(seg: Segment, prev: TranscriptLine | null, signal: AbortSignal): Promise<TranscriptLine[]>;
+  /** Chữ xem trước của đoạn đang mở */
+  preview(seg: Segment, signal: AbortSignal): Promise<string>;
+  /** Dòng mới, mốc đã cộng đầu đoạn (giây trong file ghi) */
+  onLine(line: TranscriptLine): void;
+  /** Chữ xem trước; '' là xoá */
+  onPartial(text: string): void;
+  now?(): number;
+}
+/** Xem trước mỗi chừng này mili giây khi rảnh */
+export const PARTIAL_MS = 1000;
+/** Xem trước chỉ gửi chừng này giây cuối của đoạn đang mở, để không giữ server lâu */
+export const PARTIAL_MAX_S = 12;
+/** Đoạn đang mở ngắn hơn chừng này giây thì chưa xem trước */
+const PARTIAL_MIN_S = 0.8;
+
+export type LiveResult = { ok: boolean; lines: number };
+
+export class LiveSession {
+  private seg = new Segmenter();
+  private queue: Segment[] = [];
+  private busy = false; private paused = false; private closing = false; private aborted = false;
+  private failed = false; private lines = 0; private last: TranscriptLine | null = null; private lastPartial = 0;
+  private ctrl = new AbortController();
+  private idle: (() => void)[] = [];
+  constructor(private deps: LiveDeps) {}
+  private now() { return this.deps.now ? this.deps.now() : Date.now(); }
+
+  /** Có lỗi (server không trả lời, HTTP lỗi): ngừng chép trực tiếp, phần sau dừng ghi chạy lại cả file */
+  get ok() { return !this.failed && !this.aborted; }
+  /** Giây đã nhận (mốc trong file ghi) */
+  get seconds() { return this.seg.seconds; }
+
+  /** Mẫu 16 kHz mới: micro và (nếu có) âm thanh máy. Tạm dừng, đã lỗi hay đang kết thúc thì bỏ qua (file ghi cũng không có phần này). */
+  feed(mic: Float32Array, sys: Float32Array | null = null) {
+    if (this.paused || this.closing || !this.ok) return;
+    for (const s of this.seg.push(mic, sys)) this.queue.push(s);
+    this.pump();
+  }
+  /** Tạm dừng: đóng đoạn đang mở để chép ngay, ngừng nhận mẫu. Mốc sau khi tiếp tục nối tiếp mốc trước (file ghi cũng thế). */
+  pause() { if (this.paused) return; this.paused = true; const s = this.seg.flush(); if (s) this.queue.push(s); this.deps.onPartial(''); this.pump(); }
+  resume() { this.paused = false; }
+  /** Dừng ghi: đóng đoạn cuối, chờ chép hết hàng đợi (tối đa timeoutMs). Quá giờ thì huỷ và coi như lỗi. */
+  async finish(timeoutMs = 60_000): Promise<LiveResult> {
+    this.closing = true;
+    const s = this.seg.flush(); if (s) this.queue.push(s);
+    this.pump();
+    if (this.busy || this.queue.length) {
+      let timer: ReturnType<typeof setTimeout> | undefined;
+      const late = await Promise.race([new Promise<boolean>(r => this.idle.push(() => r(false))), new Promise<boolean>(r => { timer = setTimeout(() => r(true), timeoutMs); })]);
+      clearTimeout(timer);
+      if (late) { this.failed = true; this.abort(); }
+    }
+    this.deps.onPartial('');
+    return { ok: this.ok, lines: this.lines };
+  }
+  /** Huỷ mọi request, không thêm dòng nào nữa (xoá dữ liệu, ghi chú bị xoá) */
+  abort() { this.aborted = true; this.queue = []; this.ctrl.abort(); this.wake(); }
+
+  private wake() { const w = this.idle; this.idle = []; w.forEach(f => f()); }
+  private async pump() {
+    if (this.busy || !this.ok) { if (!this.ok) this.wake(); return; }
+    const s = this.queue.shift();
+    if (!s) { this.maybePreview(); if (!this.busy) this.wake(); return; }
+    this.busy = true;
+    try {
+      const got = await this.deps.transcribe(s, this.last, this.ctrl.signal);
+      if (!this.ok) return;
+      if (got.length) this.deps.onPartial('');
+      for (const l of got) {
+        const line = [l[0], l[1], round(s.start + (l[2] || 0)), round(s.start + (l[3] ?? l[2] ?? 0))] as TranscriptLine;
+        this.last = line; this.lines++; this.deps.onLine(line);
+      }
+    } catch (e) {
+      this.failed = true; this.queue = [];
+    } finally {
+      this.busy = false;
+    }
+    this.pump();
+  }
+  private async maybePreview() {
+    if (this.busy || this.queue.length || this.closing || this.paused || !this.ok) return;
+    if (this.now() - this.lastPartial < PARTIAL_MS) return;
+    const open = this.seg.peek(PARTIAL_MAX_S);
+    if (!open || open.mic.length < PARTIAL_MIN_S * 16000) return;
+    this.lastPartial = this.now(); this.busy = true;
+    try { const text = await this.deps.preview(open, this.ctrl.signal); if (this.ok && !this.closing && text) this.deps.onPartial(text); }
+    catch (e) { /* xem trước lỗi thì bỏ qua, đoạn đã đóng sẽ báo lỗi nếu server thật sự hỏng */ }
+    finally { this.busy = false; }
+    this.pump();
+  }
+}
+const round = (t: number) => Math.max(0, Math.round(t * 100) / 100);
+
+/** Gộp các dòng liền nhau cùng người nói, cách nhau không quá gap giây (đoạn whisper ngắn không làm lời thoại vụn), như Minuta merge_turns */
+export function mergeTurns(lines: TranscriptLine[], gap = 1.5): TranscriptLine[] {
+  const out: TranscriptLine[] = [];
+  for (const l of lines) {
+    const p = out[out.length - 1];
+    const pEnd = p ? (p[3] ?? p[2] ?? 0) : 0;
+    if (p && p[0] === l[0] && l[2] != null && l[2] - pEnd <= gap) { out[out.length - 1] = [p[0], `${p[1]} ${l[1]}`.trim(), p[2], Math.max(pEnd, l[3] ?? l[2])]; continue; }
+    out.push([...l] as TranscriptLine);
+  }
+  return out;
+}
+
+/* Ghi chú còn đang chép phần cuối sau khi dừng ghi: chạy lại cả file lúc này sẽ ra dòng trùng (whisper.ts chặn) */
+const tails = new Set<string>();
+export function liveTailBusy(noteId: string) { return tails.has(noteId); }
+export function markLiveTail(noteId: string, busy: boolean) { if (busy) tails.add(noteId); else tails.delete(noteId); }

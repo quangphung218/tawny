@@ -8,7 +8,7 @@ import { save } from '../data/save';
 import { closeModal, openModal } from '../overlays/modal';
 import { render } from '../router';
 import { audioExt, dropAudio } from './files';
-import { whisperTranscribe } from '../transcript/whisper';
+import { postLive, whisperTranscribe } from '../transcript/whisper';
 import { OTHER_NAME, OTHER_SPEAKER } from '../transcript/channels';
 import { t } from '../i18n';
 
@@ -39,6 +39,8 @@ export function reviewSave(n, then) {
   $$('[data-spk]').forEach((inp: any) => { const v = inp.value.trim(); const id = inp.dataset.spk; if (v && v !== personName(id)) n.speakers[id] = v; else if (id === OTHER_SPEAKER) n.speakers[id] = OTHER_NAME; else delete n.speakers[id]; });
   const drop = ($('input[name="rv-keep"]:checked') || {} as any).value === 'drop';
   if (n.tsource === 'whisper-pending' && n.audio) { save(); closeModal(true); whisperTranscribe(n.id, { drop, then, confirmed: true }); return; }
+  // Lời thoại trực tiếp xong, còn tách người nói (#61): tách trước khi xoá file
+  if (n.whisper && n.whisper.post && n.audio) { save(); closeModal(true); postLive(n.id, { drop, then }); return; }
   if (drop) dropAudio(n);
   save(); closeModal(); render();
   if (then === 'enhance') enhance(n.id); else toast(drop ? t('recording.review.savedDropped') : t('recording.review.saved'), 'success');

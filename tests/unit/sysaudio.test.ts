@@ -65,7 +65,7 @@ class MixContext extends FakeAudioContext {
     if (o?.sampleRate && MixContext.rejectRate) throw new Error('rate');
     this.sampleRate = o?.sampleRate ?? 44100;
   }
-  createChannelMerger(n: number) { this.merger = { n, inputs: [] as any[], connect: (d: any) => { this.merger.out = d; } }; return this.merger; }
+  createChannelMerger(n: number) { this.merger = { n, inputs: [] as any[], outs: [] as any[], connect: (d: any) => { this.merger.outs.push(d); if (!this.merger.out) this.merger.out = d; } }; return this.merger; }
   createMediaStreamSource(stream: any) {
     const src = super.createMediaStreamSource(stream);
     // Âm thanh tab đi qua new MediaStream(tracks): lấy tên từ track
@@ -171,8 +171,13 @@ describe('startCapture desktop, nguồn Micro và âm thanh của máy', () => {
     expect(gdm).not.toHaveBeenCalled();
     const c = ctx(); const node = FakeWorkletNode.instances[0];
     expect(c.sampleRate).toBe(48000);
-    expect(MixContext.addModule).toHaveBeenCalledTimes(1);
+    // Hai worklet: âm thanh của máy, và lời thoại trực tiếp (#61) nghe đồ thị trộn 2 kênh
+    expect(MixContext.addModule).toHaveBeenCalledTimes(2);
+    expect(node.name).toBe('tawny-sysaudio');
     expect(node.opts).toMatchObject({ numberOfInputs: 0, outputChannelCount: [1], processorOptions: { sourceRate: 48000, contextRate: 48000 } });
+    const tap = FakeWorkletNode.instances.find(x => x.name === 'tawny-live-tap')!;
+    expect(tap.opts).toMatchObject({ numberOfInputs: 1, numberOfOutputs: 0, channelCount: 2, processorOptions: { stereoIsSys: true } });
+    expect(c.merger.outs).toEqual([c.dest, tap]);
     expect(c.merger.n).toBe(2);
     expect(c.merger.inputs[0]).toBe('default');
     expect(node.connected).toContainEqual([c.merger, 0, 1]);
@@ -218,7 +223,9 @@ describe('startCapture desktop, nguồn Micro và âm thanh của máy', () => {
     const { api } = fakeApi({ ok: false, kind: 'missing' }); desktop(api); const gdm = displayMedia(true);
     const n = newNote(); await start(n);
     expect(gdm).toHaveBeenCalledTimes(1);
-    expect(FakeWorkletNode.instances).toHaveLength(0);
+    // Không có worklet âm thanh của máy; chỉ worklet lời thoại trực tiếp (#61), nghe 2 kênh micro + tab
+    expect(FakeWorkletNode.instances.map(x => x.name)).toEqual(['tawny-live-tap']);
+    expect(FakeWorkletNode.instances[0].opts.processorOptions).toEqual({ stereoIsSys: true });
     const c = ctx(); expect(c.merger.inputs).toEqual(['default', 'tab']); expect(c.dest.channelCount).toBe(2);
     expect(toasts()).toContain('Recording started: mic and system audio.');
     await stop();

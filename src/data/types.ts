@@ -107,4 +107,5 @@ export interface Settings {
 }
 
 /** Nội dung lưu ở localStorage khoá `tawny-v1`. schemaVersion: xem DATA_VERSION trong data/migrate.ts, thiếu là v0. */
-export interface AppState { notes: Note[]; folders: Folder[]; templates: Template[]; settings: Settings; schemaVersion?: number }
+/** ask: lịch sử Hỏi nhiều cuộc họp theo phạm vi (screens/ask.ts, #64); thiếu là chưa hỏi gì */
+export interface AppState { notes: Note[]; folders: Folder[]; templates: Template[]; settings: Settings; schemaVersion?: number; ask?: Record<string, any[]> }

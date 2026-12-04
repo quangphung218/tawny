@@ -9,7 +9,7 @@ import pngjs from 'pngjs';
 
 const { PNG } = pngjs;
 const ROOT = process.cwd();
-const ORIGIN = 'http://localhost:4173';
+const ORIGIN = `http://localhost:${process.env.PW_PORT || 4173}`;
 const PROTO_URL = `${ORIGIN}/__spec__/index.html`;
 const APP_URL = `${ORIGIN}/`;
 const PROTO_HTML = readFileSync(path.join(ROOT, 'docs/spec/index.html'), 'utf8');
@@ -62,7 +62,10 @@ const FOLDERS_SIDEBAR = ['#sidebar .side-section'];
 const TAG_RAIL = '.tag-rail';
 const FOLDERS_NOTES = [...FOLDERS_SIDEBAR, '.folder-nav', TAG_RAIL];
 // Vùng chỉ app có: prototype không có nên không chờ (vẽ cùng lượt với .folder-nav, chờ .folder-nav là đủ)
-const APP_ONLY = new Set([TAG_RAIL, '.settings-row:has(#ui-lang-select)']);
+/* #64: Trang chủ có khung Hỏi nhiều cuộc họp dưới thẻ thống kê, prototype không có (ngoài spec, anh giao qua issue, docs/desktop.md).
+   Bỏ hẳn ở #/home và ảnh bảng lệnh (cũng mở trên #/home); hành vi do tests/e2e/ai/ask.spec.ts kiểm. */
+const ASK_BOX = '.ask-box';
+const APP_ONLY = new Set([TAG_RAIL, '.settings-row:has(#ui-lang-select)', ASK_BOX]);
 /* P9: cụm nhãn ở hàng meta của trình soạn (nhãn kèm nút bỏ, chip Thêm nhãn) do screens/tags.ts vẽ; bấm Thêm nhãn mở ô nhập
    tại chỗ có menu gợi ý thay cho hộp thoại của prototype. Bỏ vùng này; hành vi do tests/e2e/audit/tags-inline.spec.ts kiểm. */
 const TAGS_EDITOR = ['.meta-row > .od-cluster'];
@@ -80,9 +83,9 @@ const ONBOARD_HELLO = ['#onboard-root h1'];
 const ONBOARD_STEPS = ['.onboard-card > .od-stack .eyebrow', '.onboard-card .dots'];
 const SHOTS: Shot[] = [
   ...['#/home', '#/notes', '#/note/n-standup-0210', '#/tasks', '#/recordings', '#/templates', '#/ai', '#/settings']
-    .map(hash => ({ name: hash.slice(2).replace(/\//g, '-'), hash, onboarded: true, hide: hash === '#/notes' ? FOLDERS_NOTES : hash.startsWith('#/note/') ? FOLDERS_EDITOR : hash === '#/settings' ? [...FOLDERS_SIDEBAR, ...UI_LANG_ROW] : FOLDERS_SIDEBAR, ...(hash === '#/ai' ? { skip: AI_P5_CHANGED } : {}), ...(hash === '#/notes' ? { skipNarrow: NOTES_390_FIXED } : {}) })),
+    .map(hash => ({ name: hash.slice(2).replace(/\//g, '-'), hash, onboarded: true, hide: hash === '#/notes' ? FOLDERS_NOTES : hash.startsWith('#/note/') ? FOLDERS_EDITOR : hash === '#/settings' ? [...FOLDERS_SIDEBAR, ...UI_LANG_ROW] : hash === '#/home' ? [...FOLDERS_SIDEBAR, ASK_BOX] : FOLDERS_SIDEBAR, ...(hash === '#/ai' ? { skip: AI_P5_CHANGED } : {}), ...(hash === '#/notes' ? { skipNarrow: NOTES_390_FIXED } : {}) })),
   { name: 'onboarding', hash: '#/home', onboarded: false, skip: [...ONBOARD_HELLO, ...ONBOARD_STEPS] },
-  { name: 'palette', hash: '#/home', onboarded: true, palette: true, hide: FOLDERS_SIDEBAR },
+  { name: 'palette', hash: '#/home', onboarded: true, palette: true, hide: [...FOLDERS_SIDEBAR, ASK_BOX] },
 ];
 
 async function openPage(browser: Browser, kind: 'proto' | 'app', viewport: { width: number; height: number }, theme: 'light' | 'dark') {
@@ -136,6 +139,15 @@ async function seedVietnamese(page: Page) {
 
 /** Dữ liệu sạch (context mới), rồi đặt settings.onboarded như nhau ở cả hai bên. */
 async function prepare(page: Page, url: string, shot: Shot) {
+  // Vùng chỉ app có (APP_ONLY) ẩn ngay từ lúc tải: ẩn sau khi đã vẽ thì phần bên dưới dời lên vị trí lẻ pixel và Chromium
+  // vẽ lại lệch 1 px so với prototype (khung .ask-box ở Trang chủ, CI run 47337813910)
+  const early = (shot.hide || []).filter(sel => APP_ONLY.has(sel));
+  if (early.length) {
+    await page.addInitScript(css => {
+      const add = () => { const st = document.createElement('style'); st.textContent = css; document.head.appendChild(st); };
+      if (document.head) add(); else document.addEventListener('DOMContentLoaded', add, { once: true });
+    }, `${early.join(', ')} { display: none !important; }`);
+  }
   if (shot.onboarded) {
     await page.goto(url + '#/home');
     await page.waitForFunction(k => !!localStorage.getItem(k), STORE_KEY, { timeout: 5000 });

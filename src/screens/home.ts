@@ -7,6 +7,7 @@ import { rec, state } from '../core/state';
 import { allActions, greetName, greeting, meetingStatus, minutesOf, openActions, sortedNotes } from '../data/query';
 import { avatars, mascot, noteRow, sampleBadge, statusBadge } from '../shell/widgets';
 import { firstRunCard, sampleBanner, sampleNotes } from './first-run';
+import { askBoxHtml } from './ask';
 import { t } from '../i18n';
 
 /* =====================================================================
@@ -42,6 +43,7 @@ export function renderHome() {
       <a class="card card-soft stat-card" href="#/tasks" style="text-decoration:none;color:inherit"><span class="stat-icon" style="background:var(--sun-soft)">${icon('tasks')}</span><div class="od-stat"><strong>${acts.length}</strong><span>${t('home.stat.open')}</span></div></a>
       <div class="card card-soft stat-card"><span class="stat-icon" style="background:var(--pink-soft)">${icon('mic')}</span><div class="od-stat"><strong class="od-nowrap">${t('home.stat.minutes', { count: minutes })}</strong><span>${t('home.stat.recorded')}</span></div></div>
     </div>
+    ${askBoxHtml('home')}
     <div class="home-grid">
       <div>
         <div class="section-title"><h2>${t('home.today')}</h2>${calendarLinked(state.settings.calendars, isDesktop()) ? '' : `<a class="btn btn-sm" href="#/settings#calendar">${icon('calendar', 'icon icon-sm')}${t('home.connectCalendar')}</a>`}</div>

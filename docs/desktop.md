@@ -2,7 +2,7 @@
 
 Trang này mô tả chi tiết bản desktop (Electron) cho người phát triển: whisper.cpp đóng gói sẵn, cách đóng gói và kiểm bản `.app`, menubar và popup nổi, kết nối model AI trên mạng, `tawny-helper` (âm thanh của máy, lịch, phát hiện app họp), người nói trong lời thoại, agent CLI trên máy, cách kiểm thủ công. Cài đặt và các lệnh thường dùng nằm ở [phat-trien.md](phat-trien.md); hướng dẫn cho người dùng ở [huong-dan-su-dung.md](huong-dan-su-dung.md).
 
-Bản desktop đóng gói `whisper-server` của whisper.cpp và dùng nó làm cách tạo lời thoại mặc định, không cần cấu hình gì (docs/spec/ban-giao-dev.md mục 5, quyen-va-chinh-sach.md mục 3). Lúc mở app chỉ chọn cổng; server chạy khi có request đầu tiên (thanh xử lý báo "Đang nạp model…", khoảng 0,5 giây) và tắt sau 10 phút không có request, để model 289–627 MB không nằm trong bộ nhớ cả ngày (#88, `electron/whisper-demand.ts`).
+Bản desktop đóng gói `whisper-server` của whisper.cpp và dùng nó làm cách tạo lời thoại mặc định, không cần cấu hình gì (docs/spec/ban-giao-dev.md mục 5, quyen-va-chinh-sach.md mục 3). Lúc mở app chỉ chọn cổng; server chạy khi có request đầu tiên (bắt đầu ghi, hay Tạo lại lời thoại: thanh xử lý báo "Đang nạp model…", khoảng 0,5 giây) và tắt sau 10 phút không có request, để model 289–627 MB không nằm trong bộ nhớ cả ngày (#88, `electron/whisper-demand.ts`).
 
 ## Build whisper.cpp và tải model
 
@@ -120,6 +120,18 @@ Trong giao diện:
 - Ô địa chỉ whisper.cpp ở Model AI hiện địa chỉ server đóng gói. Server đóng gói không chạy trên cổng `17821` (cổng bận) thì ô hiện cổng app đã tự chọn. Người dùng tự đổi sang địa chỉ khác thì app gọi địa chỉ đó; để trống, để địa chỉ mặc định `http://127.0.0.1:17821`, địa chỉ mặc định của các bản trước (dữ liệu lưu từ bản cũ) hoặc đúng địa chỉ đóng gói thì gọi server đóng gói.
 - Bản web không có server đóng gói: ô địa chỉ whisper.cpp mặc định là `http://127.0.0.1:17821`, khớp lệnh hướng dẫn `whisper-server ... --host 127.0.0.1 --port 17821` hiện ngay dưới ô.
 
+## Lời thoại trực tiếp
+
+Bản desktop với whisper.cpp chép lời trong lúc ghi (#61), thay cho chép cả file sau khi dừng. Bản web giữ cách cũ.
+
+- `src/recording/live-tap-worklet.ts`: AudioWorklet nhận đồ thị trộn 2 kênh (micro, máy) hoặc chỉ micro, hạ về 16 kHz, gửi khối 100 ms về renderer. `src/recording/live-tap.ts` nối vào `capture.ts` và gửi từng đoạn tới whisper-server (`whisperSegment`, cùng form với chạy cả file).
+- `src/transcript/segmenter.ts` chia đoạn theo luật của Minuta: bước 32 ms, mở đoạn lùi 256 ms, đóng sau 800 ms im, bỏ đoạn dưới 192 ms tiếng, cắt ở 25 giây. Tiếng hay im theo RMS so với sàn tiếng ồn tự học (tối thiểu 0,01).
+- `src/transcript/live.ts` (`LiveSession`): một request một lúc, theo thứ tự. Hàng đợi rỗng thì mỗi giây gửi tối đa 12 giây cuối của đoạn đang mở để hiện dòng xám (`showInterim`). Mỗi đoạn qua `whisperLines` (lọc đoạn im, lọc câu lặp, kể cả câu lặp dòng cuối của đoạn trước) rồi `appendLine` với mốc trong file. Tạm dừng thì đóng đoạn đang mở và bỏ mẫu lúc dừng, nên mốc khớp file ghi.
+- Lúc bắt đầu ghi app nạp sẵn whisper-server. Dừng ghi: lưu file và xoá bản ghi dở như cũ, rồi chép đoạn cuối ("Đang chép đoạn cuối…", tối đa 60 giây) trước khi tóm tắt hay mở Xem lại. Trong lúc đó Tạo lại lời thoại bị chặn.
+- Xong mà không lỗi và có dòng: `tsource = 'whisper-local'`, `whisper.live = true`; dòng liền nhau cùng người nói cách ≤ 1,5 giây được gộp. Bật Tách người nói thì gộp sau khi tách (`whisper.post`, `postLive` trong `whisper.ts`: giải mã file lấy kênh máy, tách, gộp, xoá file nếu chọn, tóm tắt). Chép cả file (Tạo lại lời thoại, file tải lên) không gộp dòng.
+- Lỗi giữa chừng hay không ra dòng nào: giữ `whisper-pending`, sau khi dừng chạy cả file như trước.
+- Chưa làm: đo trên máy thật tiêu chí "dòng hiện trong khoảng 3 giây" và "dừng sau 30 phút ra đủ lời thoại trong 10 giây" (test chỉ dùng whisper-server giả); ưu tiên request trực tiếp khi đang chạy lại cả file cho ghi chú khác (whisper-server xử lý tuần tự).
+
 ## Model whisper tải thêm
 
 Model AI › Chuyển giọng nói thành chữ có bảng model whisper (#56, `electron/whisper-download.ts`, `src/desktop/whisper-models.ts`). Bảng chỉ hiện khi ô địa chỉ whisper.cpp đang trỏ tới server đóng gói.
@@ -135,6 +147,16 @@ Model AI › Chuyển giọng nói thành chữ có bảng model whisper (#56, `
 
 - Onboarding 4 bước (#65): Tên, Quyền riêng tư, Thử micro, AI tóm tắt. Bước micro đạt khi đo được đủ 6 khung có tiếng; bị từ chối thì chỉ cách mở quyền (nút Mở Cài đặt hệ thống trên macOS và Windows). Bước AI dò Ollama và LM Studio trên máy (chỉ gọi `/api/tags` và `/v1/models`), bấm một model là dùng. Bỏ qua bước nào thì thẻ Bắt đầu ở Trang chủ ghi lại mục đó cho tới khi xong. Bản web không tự dò, có nút Tìm AI trên máy.
 - Tóm tắt nhanh khi chưa có AI (#66, `src/ai/local-summary.ts`): ghi xong mà chưa chọn model thì app tự tóm tắt bằng quy tắc trên máy (chọn câu, câu có chốt/quyết định, câu có việc cần làm và hạn), không gọi mạng. Bản này ghi `enhanced.by.provider = 'local'`, có nhãn "Tóm tắt nhanh trên máy, chưa dùng AI" và nút Tóm tắt lại bằng AI. Ghi chú đã có bản AI thì không tự thay bằng bản nhanh.
+
+## Hỏi nhiều cuộc họp
+
+Ngoài spec (`docs/spec/` chỉ có Hỏi đáp trong một ghi chú); anh giao qua issue #64. Có ở cả bản web và desktop.
+
+- Khung "Hỏi nhiều cuộc họp" ở Trang chủ (mọi ghi chú) và ở màn Ghi chú khi đang lọc thư mục hay nhãn (đúng các ghi chú đang hiện, cùng hàm lọc `notesInView()` với danh sách). Code ở `src/ai/ask.ts` (xếp hạng, gói ngữ cảnh) và `src/screens/ask.ts` (khung hỏi, gọi model).
+- Chọn ghi chú: khớp từ khoá của câu hỏi trên `noteSearchText` (tên cuộc họp nặng gấp 3) cộng điểm gần đây; câu không có từ khoá thì xếp theo ngày. Gói theo thứ hạng: lượt 1 lấy tóm tắt (hoặc ghi chú tay, hoặc vài dòng lời thoại khi chưa có gì khác), lượt 2 lấy đoạn lời thoại quanh chỗ khớp. Không vượt ngân sách: Ollama và nhà cung cấp trên mạng dùng trần 16K token của `llm.ts`, API tương thích OpenAI trên máy giữ 16 000 ký tự như Hỏi đáp trong ghi chú.
+- Câu trả lời trích `[k]`, app đổi thành link "Tên cuộc họp, ngày" mở ghi chú; không trích số nào thì ghi "Cuộc họp đã dùng". Bỏ bớt cuộc họp vì hết chỗ thì ghi "Đã tìm k/N cuộc họp". Ghi chú nguồn đã xoá thì hiện tên kèm "(đã xoá)", không link.
+- Lịch sử theo phạm vi ở `state.ask` (tối đa 40 tin mỗi phạm vi), không ghi vào Hỏi đáp của ghi chú nào. Dữ liệu cũ không có `ask` thì tạo khi hỏi.
+- Dùng model Hỏi đáp như trong ghi chú; Chỉ trên máy chặn model trên mạng ở `llmChat`. Chưa chọn model thì hộp chỉ tới Model AI. Chưa làm: trả lời bằng tìm từ khoá khi không có AI.
 
 ## Menubar, popup và chạy nền
 
