@@ -13,6 +13,7 @@ import { $, $$, esc, icon, IS_MAC, MOD_LABEL } from '../core/dom';
 import { fmtBytes } from '../core/format';
 import { state, ui } from '../core/state';
 import { resolvedTheme } from '../core/theme';
+import { referencedIds } from '../media/store';
 import { toast } from '../core/toast';
 import { save } from '../data/save';
 import { keysInKeychain } from '../platform/secrets';
@@ -104,6 +105,7 @@ export function renderSettings() {
           ${row(t('settings.data.restoreTitle'), t('settings.data.restoreHint'), `<button class="btn btn-sm" data-action="restore">${icon('upload', 'icon icon-sm')}${t('settings.data.restoreButton')}</button>`)}
           ${row(t('settings.data.exportTitle'), t('settings.data.exportHint'), `<button class="btn btn-sm" data-action="export-all">${icon('download', 'icon icon-sm')}${t('settings.data.exportButton')}</button>`)}
           ${row(t('settings.data.audioTitle'), t(isDesktop() ? 'settings.data.audioHintDesktop' : 'settings.data.audioHintWeb', { count: audioCount, size: audioSize }),`<span class="od-row" style="--od-gap:8px"><a class="btn btn-sm" href="#/recordings">${icon('mic', 'icon icon-sm')}${t('settings.data.view')}</a><button class="btn btn-sm btn-ghost" data-action="clear-audio-all" ${state.notes.some(n => n.audio) ? '' : 'aria-disabled="true"'}>${icon('trash', 'icon icon-sm')}${t('settings.data.clearAudio')}</button></span>`)}
+          ${referencedIds(state.notes).size ? row(t('media.settings.title'), `<span data-media-usage>${t('settings.storage.calculating')}</span>`, `<button class="btn btn-sm btn-ghost" data-action="media-clear">${icon('trash', 'icon icon-sm')}${t('media.settings.clear')}</button>`) : ''}
           ${isDesktop()
     ? row(t('settings.data.wipeTitle'), t('settings.data.wipeHint'), `<button class="btn btn-sm btn-danger" data-action="wipe-all">${icon('trash', 'icon icon-sm')}${t('settings.data.wipeButton')}</button>`)
     : row(t('settings.data.resetTitle'), t('settings.data.resetHint'), `<button class="btn btn-sm btn-danger" data-action="reset-data">${icon('trash', 'icon icon-sm')}${t('settings.data.resetButton')}</button>`)}

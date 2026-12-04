@@ -24,6 +24,8 @@ import { closeDetect, det, detectDismissed, detectRec, detectSim, dismissDetect,
 import { getLocale, t, tIn } from '../i18n';
 import { closeDrawer, openDrawer } from '../overlays/drawer';
 import { closeModal, confirmModal, openModal } from '../overlays/modal';
+import { MediaDB } from '../data/media-db';
+import { clearMedia, gcMedia } from '../media/store';
 import { closePalette, openPalette, runPalette } from '../overlays/palette';
 import { bridge } from '../platform/bridge';
 import { deleteKey } from '../platform/secrets';
@@ -68,7 +70,7 @@ export function wipeAll(): Promise<boolean> {
   // Trước replaceState: deleteKey cần hồ sơ cũ, Keychain (bản desktop) vẫn giữ key sau khi state mới thay vào
   const profiles = aiCfg().profiles;
   [...STT_PROVIDERS, ...LLM_PROVIDERS].forEach(p => deleteKey(profiles, p.id));
-  const cleared = AudioDB.clear().catch(() => {});
+  const cleared = Promise.all([AudioDB.clear().catch(() => {}), clearMedia()]);
   Object.keys(audioURLs).forEach(k => { URL.revokeObjectURL(audioURLs[k]); delete audioURLs[k]; });
   localStorage.removeItem(STORE_KEY); localStorage.removeItem(PENDING_KEY); dropDraft();
   clearStoreIssue(); replaceState(migrate(blank())); save(); go('home'); render();
@@ -78,9 +80,9 @@ export function wipeAll(): Promise<boolean> {
   if (!wipe) return Promise.resolve(true);
   // clearStorageData đóng mọi kết nối IndexedDB của trang: bỏ handle AudioDB trước và sau, để ghi âm, nhập file
   // trong cùng phiên mở kết nối mới. Ghi lại trạng thái trống sau khi xoá trên đĩa: kho rỗng thì lần mở sau load() nạp dữ liệu mẫu
-  return cleared.then(() => { AudioDB.forget(); return wipe(); })
+  return cleared.then(() => { AudioDB.forget(); MediaDB.forget(); return wipe(); })
     .then(ok => ok !== false, () => false)
-    .then(ok => { AudioDB.forget(); save(); return ok; });
+    .then(ok => { AudioDB.forget(); MediaDB.forget(); save(); return ok; });
 }
 /* Bản desktop lưu file trong app, không có "trình duyệt" để nhắc tới */
 export function deleteAudioText(title: string) { return t(isDesktop() ? 'events.deleteAudio.textDesktop' : 'events.deleteAudio.textWeb', { title: esc(title) }); }
@@ -254,7 +256,7 @@ export function onClick(e) {
       break; }
     case 'duplicate-note': { const c = JSON.parse(JSON.stringify(n)); c.id = uid('n'); c.title = t('events.duplicate.title', { title: n.title }); c.calendar = false; delete c.chat; delete c.audio; delete c.folderSuggest; state.notes.unshift(c); save(); closeModal(); go('note/' + c.id); toast(t('events.duplicate.done')); break; }
     case 'clear-transcript': confirmModal({ title: t('events.clearTranscript.title'), text: t('events.clearTranscript.text', { count: n.transcript.length, title: esc(n.title) }), okLabel: t('events.clearTranscript.ok'), danger: true, onOk() { n.transcript = []; save(); render(); toast(t('events.clearTranscript.done')); } }); break;
-    case 'delete-note': confirmModal({ title: t('events.deleteNote.title'), text: t('events.deleteNote.text', { title: esc(n.title) }), okLabel: t('events.deleteNote.ok'), danger: true, onOk() { if (rec.active && rec.noteId === n.id) recStop({ silentReview: true, discard: true }); dropAudio(n); state.notes = state.notes.filter(x => x.id !== n.id); save(); go('notes'); toast(t('events.deleteNote.done'), 'info'); } }); break;
+    case 'delete-note': confirmModal({ title: t('events.deleteNote.title'), text: t('events.deleteNote.text', { title: esc(n.title) }), okLabel: t('events.deleteNote.ok'), danger: true, onOk() { if (rec.active && rec.noteId === n.id) recStop({ silentReview: true, discard: true }); dropAudio(n); state.notes = state.notes.filter(x => x.id !== n.id); save(); void gcMedia(); go('notes'); toast(t('events.deleteNote.done'), 'info'); } }); break;
     case 'add-tag': startTagEdit(n.id); break; // chip đổi thành ô nhập tại chỗ (screens/tags.ts)
     case 'tag-pick': pickTag(btn); break; // mục trong menu gợi ý nhãn
     case 'remove-tag': removeNoteTag(n, btn.dataset.tag); break;
@@ -269,7 +271,7 @@ export function onClick(e) {
     case 'tpl-delete': { const tp = templateOf(btn.dataset.id); const i = state.templates.indexOf(tp); const wasDefault = state.settings.defaultTemplate === tp.id; const near = state.templates[i + 1] || state.templates[i - 1]; state.templates.splice(i, 1); if (wasDefault) state.settings.defaultTemplate = 'general'; if (near) ui.tplFocus = near.id; save(); render(); const nc = near && $(`[data-tpl-card][data-id="${CSS.escape(near.id)}"]`); if (nc) focusTplCard(nc); toast(t('events.tpl.deleted', { name: esc(tp.name) }), 'info', 5000, () => { state.templates.splice(i, 0, tp); if (wasDefault) state.settings.defaultTemplate = tp.id; ui.tplFocus = tp.id; save(); render(); const rc = $(`[data-tpl-card][data-id="${CSS.escape(tp.id)}"]`); if (rc) focusTplCard(rc); toast(t('events.tpl.restored'), 'success', 1800); }); break; }
     case 'integration': { const key = btn.dataset.key; const on = btn.dataset.on === '1'; if (on) { btn.classList.add('is-loading'); setTimeout(() => { state.settings.integrations[key] = true; save(); render(); toast(t('events.integration.connected', { service: key === 'slack' ? 'Slack' : key === 'notion' ? 'Notion' : 'Email' })); }, 900); } else { state.settings.integrations[key] = false; save(); render(); toast(t('events.integration.disconnected'), 'info'); } break; }
     case 'mic-test': micTestToggle(btn); break;
-    case 'reset-data': confirmModal({ title: t('events.resetDemo.title'), text: t('events.resetDemo.text'), okLabel: t('events.resetDemo.ok'), danger: true, onOk() { if (rec.active) recStop({ silentReview: true, discard: true }); AudioDB.clear().catch(() => {}); Object.keys(audioURLs).forEach(k => { URL.revokeObjectURL(audioURLs[k]); delete audioURLs[k]; }); localStorage.removeItem(STORE_KEY); dropDraft(); clearStoreIssue(); replaceState(migrate(fresh())); save(); go('home'); render(); void applySavedShortcut(); toast(t('events.resetDemo.done'), 'info'); } }); break;
+    case 'reset-data': confirmModal({ title: t('events.resetDemo.title'), text: t('events.resetDemo.text'), okLabel: t('events.resetDemo.ok'), danger: true, onOk() { if (rec.active) recStop({ silentReview: true, discard: true }); AudioDB.clear().catch(() => {}); void clearMedia(); Object.keys(audioURLs).forEach(k => { URL.revokeObjectURL(audioURLs[k]); delete audioURLs[k]; }); localStorage.removeItem(STORE_KEY); dropDraft(); clearStoreIssue(); replaceState(migrate(fresh())); save(); go('home'); render(); void applySavedShortcut(); toast(t('events.resetDemo.done'), 'info'); } }); break;
     case 'wipe-all': {
       const count = state.notes.length; const files = state.notes.filter(x => x.audio).length;
       confirmModal({ title: t('events.wipe.title'), text: t('events.wipe.text', { count, audio: files }), okLabel: t('events.wipe.ok'), danger: true, onOk() { void wipeAll().then(ok => ok ? toast(t('events.wipe.done'), 'info') : toast(t('events.wipe.partial'), 'error', 8000)); } });

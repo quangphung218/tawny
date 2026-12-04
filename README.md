@@ -2,12 +2,17 @@
 
 Tawny records your meetings, turns speech into text and summarises them into key points, decisions and action items. Everything runs on your own computer: speech recognition uses [whisper.cpp](https://github.com/ggml-org/whisper.cpp) on your machine, notes and recordings stay on your disk, and there is no Tawny server.
 
+![Tawny: the summary of a meeting with key points, decisions and action items](docs/media/en-summary.png)
+
+**[Watch the demo (GIF, 10 s)](docs/media/demo.gif)**: Home → recording → transcript → summary → action items.
+
 > **Status: beta.** Tawny is a personal project in active development. The interface is in Vietnamese today; English is in progress. Expect rough edges and back up your notes with **Settings › Data › Backup**.
 
 ## Contents
 
 - [Privacy](#privacy)
 - [Install](#install)
+- [Screens](#screens)
 - [Features by operating system](#features-by-operating-system)
 - [Choose a summary model](#choose-a-summary-model)
 - [Build from source](#build-from-source)
@@ -49,6 +54,16 @@ Download the AppImage or the .deb from the [latest release](https://github.com/q
 
 Windows builds are being added; once a release lists them, run the `Setup` `.exe`. SmartScreen warns about an unrecognised app: click **More info › Run anyway**.
 
+## Screens
+
+| | | |
+| --- | --- | --- |
+| [<img src="docs/media/en-home.png" width="260" alt="Home">](docs/media/en-home.png)<br>Home | [<img src="docs/media/en-recording.png" width="260" alt="Recording">](docs/media/en-recording.png)<br>Recording | [<img src="docs/media/en-transcript.png" width="260" alt="Transcript">](docs/media/en-transcript.png)<br>Transcript |
+| [<img src="docs/media/en-summary.png" width="260" alt="Summary">](docs/media/en-summary.png)<br>Summary | [<img src="docs/media/en-tasks.png" width="260" alt="Action items">](docs/media/en-tasks.png)<br>Action items | [<img src="docs/media/en-ai-models.png" width="260" alt="AI models">](docs/media/en-ai-models.png)<br>AI models |
+| [<img src="docs/media/en-home-dark.png" width="260" alt="Home, dark theme">](docs/media/en-home-dark.png)<br>Dark theme | [<img src="docs/media/en-summary-dark.png" width="260" alt="Summary, dark theme">](docs/media/en-summary-dark.png)<br>Summary, dark | [<img src="docs/media/en-templates.png" width="260" alt="Templates">](docs/media/en-templates.png)<br>Templates |
+
+Screenshots use the app's sample data. `npm run docs:shots` regenerates them (and the demo GIF, with ffmpeg) in `docs/media/`; Vietnamese versions (`vi-*.png`) illustrate [the Vietnamese guide](docs/huong-dan-su-dung.md).
+
 ## Features by operating system
 
 | Feature | macOS | Ubuntu | Windows |
@@ -63,6 +78,8 @@ Windows builds are being added; once a release lists them, run the `Setup` `.exe
 | Prompt to record when a meeting app starts using the microphone | macOS 14+ | Not yet | Not yet |
 | Menu bar icon and floating meeting prompt | Yes | Not yet | Not yet |
 | Import audio files, export Markdown, text, subtitles (.srt) | Yes | In progress | In progress |
+| Write a document from a template (minutes, PRD, ADR, weekly report), export Markdown or PDF | Yes | In progress | In progress |
+| Images, screenshots during recording and Mermaid diagrams in notes, export as .zip | Yes | In progress | In progress |
 
 A web build (`npm run dev`) also runs in Chrome for trying the interface; it has no bundled whisper and cannot call cloud providers.
 

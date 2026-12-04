@@ -33,9 +33,9 @@ export const calNoteId = (eventId: string, date: string, start: string) => 'cal-
 // Id của bản trước, chưa có giờ bắt đầu; ghi chú đã tạo theo id này vẫn được tìm thấy
 const oldCalNoteId = (eventId: string, date: string) => 'cal-' + hash(eventId + '|' + date);
 
-/** Người dùng đã viết, ghi, tóm tắt hay sắp xếp ghi chú này */
+/** Người dùng đã viết, ghi, tóm tắt, viết tài liệu, chụp màn hình hay sắp xếp ghi chú này */
 export function hasContent(n: Note) {
-  return !!((n.raw || '').trim() || n.transcript?.length || n.audio || n.enhanced || n.versions?.length || n.chat?.length || n.marks?.length || n.folder || n.tags?.length);
+  return !!((n.raw || '').trim() || n.transcript?.length || n.audio || n.enhanced || n.versions?.length || n.chat?.length || n.marks?.length || n.doc || n.shots?.length || n.folder || n.tags?.length);
 }
 
 /**

@@ -9,6 +9,7 @@ import { recStart } from '../recording/capture';
 import { renderAI } from '../screens/ai';
 import { announceFirstRun, firstRunStep, markCelebrated } from '../screens/first-run';
 import { createNote, fillAudio, renderEditor } from '../screens/editor';
+import { fillMedia, fillMediaUsage } from '../media/view';
 import { renderHome } from '../screens/home';
 import { renderNotes } from '../screens/notes';
 import { renderOnboarding } from '../screens/onboarding';
@@ -86,12 +87,13 @@ export function afterRender(r, { entered = true, moved = true } = {}) {
     measureWindow();
     for (const el of [$('#transcript-body'), $('#chat-log')]) if (el && !el._pinned) { el._pinned = true; el.scrollTop = el.scrollHeight; }
     fillAudio();
+    void fillMedia();
   }
   // Thẻ chúc mừng vừa hiện: ghi celebrated sau khi vẽ (hàm vẽ màn không ghi state)
   if ($('#view .start-done')) markCelebrated();
   if (r.name === 'tasks' && entered) { firstRunStep('tasks'); announceFirstRun(); }
   if (r.name === 'recordings') fillListAudio();
-  if (r.name === 'settings') { refreshPermUI(); fillStorage(); fillPermPanel(); }
+  if (r.name === 'settings') { refreshPermUI(); fillStorage(); fillPermPanel(); void fillMediaUsage(); }
   if (r.name !== 'settings' && micTest.stream) micTestStop();
   if (r.name === 'settings' && (entered || moved) && location.hash.includes('#/settings#')) { const target = location.hash.split('#').pop(); const el = $('#s-' + target); if (el) { const d = el.closest('details'); if (d && !d.open) { d.open = true; ui.advOpen = true; } el.scrollIntoView({ block: 'start' }); } }
 }
