@@ -126,9 +126,13 @@ jobs:
         with:
           path: ~/.cache/ms-playwright
           key: playwright-${{ runner.os }}-${{ steps.pw.outputs.version }}-chromium
+      # apt mirror of the runner is sometimes very slow (run 47233692598: install-deps took 17 of the job's 20 minutes, the
+      # job was cancelled with no report). Fail this step after 10 minutes so the log names the step that hung.
       - if: steps.pw-cache.outputs.cache-hit != 'true'
+        timeout-minutes: 10
         run: npx playwright install --with-deps chromium
       - if: steps.pw-cache.outputs.cache-hit == 'true'
+        timeout-minutes: 10
         run: npx playwright install-deps chromium
       # --retries=1: a test that passes on retry is reported as "flaky" in the log; red twice still fails the job.
       # GA-08/GA-17 (meter level) are skipped on CI until #103: they stayed red even with a retry.
