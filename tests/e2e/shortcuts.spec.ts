@@ -3,7 +3,7 @@ import { watchExternal } from './offline';
 import { LLM_READY, mockOllama } from './recording/helpers';
 
 // Phím tắt sau khi tách src/events (docs/spec/ban-giao-dev.md mục 8).
-const STORE_KEY = 'hat-ghi-chu-proto-v1';
+const STORE_KEY = 'tawny-v1';
 
 test.use({
   permissions: ['microphone'],

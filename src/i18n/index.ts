@@ -18,7 +18,7 @@ export type { Key, Locale, Params };
 export const LOCALES: Locale[] = ['en', 'vi'];
 /** Tên ngôn ngữ viết bằng chính ngôn ngữ đó, giống nhau ở mọi giao diện */
 export const LANGUAGE_NAMES: Record<Locale, string> = { en: 'English', vi: 'Tiếng Việt' };
-/** Tên sản phẩm hiển thị (mã nội bộ vẫn là cu-not) */
+/** Tên sản phẩm hiển thị */
 export const APP_NAME = 'Tawny';
 
 const DICTS: Record<Locale, Dict> = { en, vi };

@@ -2,7 +2,7 @@
 //   node scripts/check-packaged-launch.mjs [Tawny.app | release/linux-unpacked | release/win-unpacked] [--seconds 10]
 // npm run dist:mac (dist:linux, dist:win) và job package-smoke của CI gọi sau electron-builder. Linux không màn hình: chạy
 // dưới xvfb-run. Chết sớm (crash lúc nạp main, ký sai…) hay chưa có renderer thì exit 1, in mã thoát, log và (macOS) crash
-// report mới nhất. Dữ liệu app ghi vào thư mục tạm (--user-data-dir: bản đóng gói bỏ qua CU_NOT_USER_DATA), không đụng dữ
+// report mới nhất. Dữ liệu app ghi vào thư mục tạm (--user-data-dir: bản đóng gói bỏ qua TAWNY_USER_DATA), không đụng dữ
 // liệu thật. Trước đó kiểm Electron fuses (electron-builder.yml electronFuses, #78) và LICENSE, THIRD_PARTY_NOTICES.md (#94).
 import { spawn, spawnSync } from 'node:child_process';
 import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync } from 'node:fs';

@@ -12,11 +12,11 @@ import { usesWhisper, whisperURL } from '../../src/transcript/whisper';
 /* Chọn cách tạo lời thoại theo nền tảng: bản desktop dùng whisper-server đóng gói (electron/whisper.ts), bản web như prototype. */
 const BUNDLED = 'http://127.0.0.1:51234';
 function desktop(whisper: { endpoint: string } | null = { endpoint: BUNDLED }) {
-  (window as any).cuNot = { platform: 'darwin', askMicrophone: async () => true, whisper };
+  (window as any).tawny = { platform: 'darwin', askMicrophone: async () => true, whisper };
 }
 
 beforeEach(() => { replaceState(fresh()); mountApp(); });
-afterEach(() => { delete (window as any).cuNot; });
+afterEach(() => { delete (window as any).tawny; });
 
 describe('config/platform: địa chỉ whisper.cpp', () => {
   it('chưa tự đổi địa chỉ (trống, mặc định của bản web, chính địa chỉ đóng gói) thì gọi server đóng gói', () => {
@@ -76,7 +76,7 @@ describe('config/platform: model chuyển giọng nói mặc định', () => {
 });
 
 describe('desktop: whisper.cpp đóng gói là mặc định', () => {
-  it('bản web: không có window.cuNot, Nhận dạng của trình duyệt, whisper.cpp ở 127.0.0.1:17821', () => {
+  it('bản web: không có window.tawny, Nhận dạng của trình duyệt, whisper.cpp ở 127.0.0.1:17821', () => {
     expect(isDesktop()).toBe(false);
     expect(bundledWhisper()).toBe('');
     expect(aiCfg().stt.provider).toBe('browser');
@@ -88,7 +88,7 @@ describe('desktop: whisper.cpp đóng gói là mặc định', () => {
     desktop();
     expect(usesWhisper()).toBe(true);
     expect(whisperURL()).toBe(BUNDLED);
-    expect(JSON.parse(localStorage.getItem('hat-ghi-chu-proto-v1') as string).settings.ai.stt.provider).toBe('local-stt');
+    expect(JSON.parse(localStorage.getItem('tawny-v1') as string).settings.ai.stt.provider).toBe('local-stt');
   });
   it('desktop: người dùng tự đổi địa chỉ whisper.cpp thì dùng địa chỉ đó', () => {
     desktop();

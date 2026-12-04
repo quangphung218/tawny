@@ -5,14 +5,14 @@ import { expect, test, type Page } from '@playwright/test';
 import { FAKE_MEDIA_ARGS, currentNoteId, noteOf, recordFor, waitRecording } from '../recording/helpers';
 import { launchApp, STORE_KEY, type Launched } from './launch';
 
-/* Âm thanh của máy trên desktop (electron/system-audio.ts → src/recording/sysaudio.ts → capture.ts): cunot-helper giả
+/* Âm thanh của máy trên desktop (electron/system-audio.ts → src/recording/sysaudio.ts → capture.ts): tawny-helper giả
    (fake-helper.mjs, sóng sin 440 Hz biên độ 0.5) thay cho Core Audio tap, micro giả của Chromium, không chạy whisper-server.
    File ghi có 2 kênh: kênh 0 là micro, kênh 1 là âm thanh của máy. */
 
 test.describe.configure({ mode: 'serial' });
 
 const FAKE_HELPER = path.join(import.meta.dirname, 'fake-helper.mjs');
-const tmp = mkdtempSync(path.join(tmpdir(), 'cu-not-sysaudio-'));
+const tmp = mkdtempSync(path.join(tmpdir(), 'tawny-sysaudio-'));
 let run: Launched | null = null;
 let pidsFile = '';
 let launches = 0;
@@ -24,7 +24,7 @@ const toasts = (page: Page) => page.locator('#toast-root');
 /** Mở app với helper giả ở chế độ `mode` (FAKE_HELPER_MODE), cho phép micro giả, tắt đếm ngược và tự xử lý sau ghi */
 async function open(mode = '') {
   pidsFile = path.join(tmp, `pids-${++launches}-${mode || 'ok'}`);
-  run = await launchApp({ args: FAKE_MEDIA_ARGS, env: { CU_NOT_HELPER: FAKE_HELPER, FAKE_HELPER_MODE: mode, FAKE_HELPER_PIDS: pidsFile } });
+  run = await launchApp({ args: FAKE_MEDIA_ARGS, env: { TAWNY_HELPER: FAKE_HELPER, FAKE_HELPER_MODE: mode, FAKE_HELPER_PIDS: pidsFile } });
   const { app, page } = run;
   // Đóng app khi đang ghi: hộp hỏi của macOS (will-prevent-unload) chọn Vẫn đóng, không treo test
   await app.evaluate(({ dialog, session }) => {
@@ -65,10 +65,10 @@ async function stopAndSaved(page: Page, id: string) {
   return (await noteOf(page, id)).audio;
 }
 
-/** Giải mã file ghi âm trong trang (IndexedDB cu-not-audio › clips) và đo RMS từng kênh, cả bài và 1 giây cuối */
+/** Giải mã file ghi âm trong trang (IndexedDB tawny-audio › clips) và đo RMS từng kênh, cả bài và 1 giây cuối */
 function analyse(page: Page, audioId: string) {
   return page.evaluate(id => new Promise<{ channels: number; duration: number; rms: number[]; tailRms: number[] }>((resolve, reject) => {
-    const r = indexedDB.open('cu-not-audio', 1);
+    const r = indexedDB.open('tawny-audio', 1);
     r.onerror = () => reject(r.error);
     r.onsuccess = () => {
       const get = r.result.transaction('clips', 'readonly').objectStore('clips').get(id);

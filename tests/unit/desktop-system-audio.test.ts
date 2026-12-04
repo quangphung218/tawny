@@ -6,7 +6,7 @@ import { recStartedText, sysAudioEndedText, sysAudioMixFailText } from '../../sr
 import { fillPermPanel, renderSettings } from '../../src/screens/settings';
 
 /* Desktop thu âm thanh của máy qua tiến trình chính, không có hộp chọn tab; bản web giữ nguyên chữ của prototype. */
-function desktop() { (window as any).cuNot = { platform: 'darwin', askMicrophone: async () => true, whisper: null }; }
+function desktop() { (window as any).tawny = { platform: 'darwin', askMicrophone: async () => true, whisper: null }; }
 const withDisplayMedia = () => Object.defineProperty(navigator, 'mediaDevices', { configurable: true, value: { getDisplayMedia: async () => null, enumerateDevices: async () => [] } });
 async function capBadge() {
   const host = document.createElement('div'); host.innerHTML = renderSettings(); document.body.appendChild(host);
@@ -16,7 +16,7 @@ async function capBadge() {
 const toasts = () => [recStartedText(true, false), recStartedText(true, true), sysAudioEndedText(), sysAudioMixFailText()];
 
 beforeEach(() => { replaceState(fresh()); mountApp(); });
-afterEach(() => { delete (window as any).cuNot; delete (navigator as any).mediaDevices; });
+afterEach(() => { delete (window as any).tawny; delete (navigator as any).mediaDevices; });
 
 describe('desktop: âm thanh của máy', () => {
   beforeEach(desktop);

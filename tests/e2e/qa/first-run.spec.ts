@@ -24,7 +24,7 @@ test('FR-02 bấm Đồng ý và bắt đầu khi chưa tích ô: không qua, b�
   await p.locator('[data-form="ob-name"] button[type="submit"]').click();
   await p.locator('[data-action="ob-finish"]').click({ force: true });
   await expect(p.locator('#ob-agree-field')).toHaveClass(/has-error/);
-  await expect(p.locator('#ob-agree-err')).toHaveText('Tích vào ô này để bắt đầu dùng Cú Nốt.');
+  await expect(p.locator('#ob-agree-err')).toHaveText('Tích vào ô này để bắt đầu dùng Tawny.');
   await expect(p.locator('#ob-agree')).toBeFocused();
   await expect(p.locator('#onboard-root')).toContainText('Bước 2 / 2');
 });

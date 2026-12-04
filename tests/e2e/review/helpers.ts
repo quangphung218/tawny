@@ -8,7 +8,7 @@ import { around, mark, RED, type Mark } from '../evidence/mark';
 /* Dùng chung cho spec thăm dò P28 (docs/reports/p28/): ảnh khoanh lỗi và số đo ghi vào docs/reports/p28/evidence/. */
 export const EVIDENCE = path.join(ROOT, 'docs', 'reports', 'p28', 'evidence');
 export const METRICS = path.join(EVIDENCE, 'metrics.json');
-const LOCK = path.join(tmpdir(), 'cu-not-p28-metrics.lock');
+const LOCK = path.join(tmpdir(), 'tawny-p28-metrics.lock');
 
 export type Theme = 'light' | 'dark';
 export const themeName = (t: Theme) => (t === 'dark' ? 'toi' : 'sang');

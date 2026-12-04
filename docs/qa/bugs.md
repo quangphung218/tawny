@@ -1,10 +1,10 @@
-# Lỗi QA: Cú Nốt bản desktop
+# Lỗi QA: Tawny bản desktop
 
 Lỗi tìm được khi chạy bộ QA (`npm run test:e2e:qa`, kịch bản ở [test-plan.md](test-plan.md)) trên app Electron, ngày 25/10/2026, commit `d1fdb55`. Test bắt lỗi được đánh dấu `knownBug('QA-NNN')` và giữ đỏ; sửa xong lỗi thì test chuyển sang nhóm "knownBug đã hết lỗi?", lúc đó bỏ `knownBug` ở test.
 
 Mức: 🔴 mất dữ liệu hoặc chặn luồng chính · 🟠 sai kết quả hoặc khó thoát · 🟡 thông báo kém, khó hiểu · 🔵 nhỏ.
 
-Đã đối chiếu với `tests/KNOWN_ISSUES.md`, bảng lỗi P28 (`docs/reports/p28/tong-hop.md`) và danh sách sửa ngày 23/10 (`~/Documents/CoE/deliverables/2026-10-23-hootnote-fixes-for-navi.md`). Lỗi đã có ở đó không lặp lại ở đây, xem mục cuối.
+Đã đối chiếu với `tests/KNOWN_ISSUES.md`, bảng lỗi P28 (`docs/reports/p28/tong-hop.md`) và danh sách sửa ngày 23/10 (danh sách nội bộ, không nằm trong repo). Lỗi đã có ở đó không lặp lại ở đây, xem mục cuối.
 
 ## Tóm tắt
 
@@ -26,11 +26,11 @@ Mức: 🔴 mất dữ liệu hoặc chặn luồng chính · 🟠 sai kết qu�
   2. Trong khoảng 1 giây sau phím cuối, tắt ngang app: Force Quit (⌥⌘⎋), máy hết pin, treo máy phải giữ nút nguồn. Test dùng `SIGKILL`.
   3. Mở lại app.
 - **Mong đợi**: ghi chú và chữ đã gõ còn nguyên. Ghi chú tay của người dùng là dữ liệu chính của app.
-- **Thực tế**: ghi chú vừa tạo không còn. Ở bộ test, app mở ra màn chào lần đầu "Xin chào, mình là Cú Nốt!": mất cả tên, đồng ý chính sách và mọi thay đổi trước đó. Khi khám phá bằng tay, một ghi chú tạo khoảng 4 phút trước khi tắt ngang cũng mất. Ghi chú gõ xong rồi chờ 10 giây mới tắt thì còn. Thoát êm bằng ⌘Q thì còn (NT-04 pass).
+- **Thực tế**: ghi chú vừa tạo không còn. Ở bộ test, app mở ra màn chào lần đầu "Xin chào, mình là Tawny!": mất cả tên, đồng ý chính sách và mọi thay đổi trước đó. Khi khám phá bằng tay, một ghi chú tạo khoảng 4 phút trước khi tắt ngang cũng mất. Ghi chú gõ xong rồi chờ 10 giây mới tắt thì còn. Thoát êm bằng ⌘Q thì còn (NT-04 pass).
 - **Bằng chứng**: [evidence/QA-001-sau-tat-ngang.png](evidence/QA-001-sau-tat-ngang.png), màn chào lần đầu sau khi mở lại. 4/4 lần chạy (2 lượt × 2 test).
 - **Nguyên nhân**: `save()` (`src/data/save.ts:9`) ghi cả state vào `localStorage` theo từng phím. Chromium chỉ ghi `localStorage` xuống đĩa sau một quãng trễ, và kéo dài quãng trễ khi có nhiều lần ghi liên tiếp. Tiến trình bị giết trước lúc đó thì mọi thay đổi trong quãng trễ mất hết. P28 R13 (mất bản ghi dở khi tắt ngang) cùng gốc này nhưng chỉ nói phần meta ghi âm.
 - **Gợi ý sửa**: lưu dữ liệu ghi chú ra file trong `userData` qua tiến trình chính (ghi file tạm rồi `rename`, gom phím trong 300–500 ms); hoặc tối thiểu gọi `session.defaultSession.flushStorageData()` từ tiến trình chính sau mỗi lần `save()` đã gom. Sửa cùng R13.
-- **Đã sửa (#71)**: ô tiêu đề và ô ghi chú tay lưu gộp (`saveSoon`, `src/data/save.ts`): 400 ms sau phím cuối, muộn nhất 2 giây khi gõ liên tục, lưu ngay khi rời ô, cửa sổ mất focus, bị ẩn hay trang đóng. Sau mỗi lần lưu gộp, renderer gọi `cu-not:flush-storage`, tiến trình chính chạy `flushStorageData()` để ghi xuống đĩa ngay. NT-03, NT-03b pass, đã bỏ `knownBug`. Còn lại: chữ gõ trong khoảng 400 ms (gõ liên tục: 2 giây) cuối trước khi tắt ngang vẫn mất; R13 (bản ghi dở) chưa sửa.
+- **Đã sửa (#71)**: ô tiêu đề và ô ghi chú tay lưu gộp (`saveSoon`, `src/data/save.ts`): 400 ms sau phím cuối, muộn nhất 2 giây khi gõ liên tục, lưu ngay khi rời ô, cửa sổ mất focus, bị ẩn hay trang đóng. Sau mỗi lần lưu gộp, renderer gọi `tawny:flush-storage`, tiến trình chính chạy `flushStorageData()` để ghi xuống đĩa ngay. NT-03, NT-03b pass, đã bỏ `knownBug`. Còn lại: chữ gõ trong khoảng 400 ms (gõ liên tục: 2 giây) cuối trước khi tắt ngang vẫn mất; R13 (bản ghi dở) chưa sửa.
 
 ## QA-002 🟠 Chữ tiếng Việt dạng tổ hợp (NFD) không khớp dạng dựng sẵn (NFC)
 
@@ -90,7 +90,7 @@ Mức: 🔴 mất dữ liệu hoặc chặn luồng chính · 🟠 sai kết qu�
 - **Mong đợi**: "Không đọc được file ghi âm" với lời của app desktop và việc cần làm tiếp.
 - **Thực tế**: nội dung "Trình duyệt không chuyển được file này sang WAV…" trong app desktop; chân hộp có nút Mở Model AI, không liên quan tới file hỏng. 2/2 lượt.
 - **Bằng chứng**: [evidence/QA-008-file-hong.png](evidence/QA-008-file-hong.png).
-- **Gợi ý sửa**: `src/transcript/whisper.ts:155`: dùng "Cú Nốt" khi `isDesktop()`; `fail()` chỉ thêm nút Mở Model AI cho lỗi kết nối.
+- **Gợi ý sửa**: `src/transcript/whisper.ts:155`: dùng "Tawny" khi `isDesktop()`; `fail()` chỉ thêm nút Mở Model AI cho lỗi kết nối.
 
 ## Lỗi đã biết, test bắt lại (không lập mã mới)
 

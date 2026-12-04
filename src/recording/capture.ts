@@ -120,7 +120,7 @@ async function capture(n, micStream) {
   // Linux không thu được âm thanh của máy (config/platform.ts noSystemAudio): nguồn đã lưu từ máy khác thì chỉ ghi micro
   if (c.source === 'mic-tab' && !noSystemAudio() && (sysApi || navigator.mediaDevices.getDisplayMedia)) {
     toast(desktop ? t('recording.sysHintDesktop') : t('recording.sysHintWeb'), 'info', 4500);
-    // Desktop: thử cunot-helper (Core Audio tap) trước. Không thu được thì quay về getDisplayMedia như bản 0.1, trừ khi thiếu quyền
+    // Desktop: thử tawny-helper (Core Audio tap) trước. Không thu được thì quay về getDisplayMedia như bản 0.1, trừ khi thiếu quyền
     let fail: SysAudioKind | '' = '';
     if (sysApi) { const r = await startSysAudio(sysApi); if ('kind' in r) fail = r.kind; else sys = r; }
     const fallback = !sysApi || (!!fail && tryDisplayMedia(fail));
@@ -188,7 +188,7 @@ export function beginRec(n, mode) {
 }
 
 /* ---------- Bảo vệ trong lúc ghi ---------- */
-export const PENDING_KEY = 'cu-not-pending-rec';
+export const PENDING_KEY = 'tawny-pending-rec';
 /** Khoá IndexedDB của mẩu thứ i trong bản ghi dở. Mẩu 0 chứa header webm nên khôi phục phải ghép từ mẩu 0. */
 export const pendingPart = (i: number) => `pending-${i}`;
 async function wakeOn() { try { if ('wakeLock' in navigator && document.visibilityState === 'visible') media.wake = await navigator.wakeLock.request('screen'); } catch (e) { media.wake = null; } }

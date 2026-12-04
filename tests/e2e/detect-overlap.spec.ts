@@ -3,7 +3,7 @@ import { fakeServers, pickFakeModel } from './ai/helpers';
 
 // Thẻ Sắp họp nổi ở góc dưới phải không được che ô chat, nút Gửi hay control khác của màn ghi chú.
 // 15:55: cuộc họp mẫu 16:00 (Sales call – Dawnlight Co.) chưa ghi nên thẻ hiện.
-const STORE_KEY = 'hat-ghi-chu-proto-v1';
+const STORE_KEY = 'tawny-v1';
 const NOW = new Date('2026-10-02T15:55:00');
 
 /** Model tóm tắt chọn sẵn là Ollama giả (page.route) để gửi câu hỏi được mà không gọi mạng thật. */

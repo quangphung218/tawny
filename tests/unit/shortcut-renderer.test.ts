@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { rec, replaceState, state } from '../../src/core/state';
 import { fresh } from '../../src/data/store';
 
-/* Phím tắt toàn cục phía renderer (src/desktop/shortcut.ts) với window.cuNot.shortcut giả: dùng chung luồng của menubar */
+/* Phím tắt toàn cục phía renderer (src/desktop/shortcut.ts) với window.tawny.shortcut giả: dùng chung luồng của menubar */
 
 const spies = vi.hoisted(() => ({ go: vi.fn(), recStop: vi.fn() }));
 vi.mock('../../src/router', async orig => ({ ...(await orig<typeof import('../../src/router')>()), go: spies.go }));
@@ -17,9 +17,9 @@ beforeEach(() => {
   Object.assign(rec, { active: false, paused: false, starting: false, opening: false, noteId: null, seconds: 0, mode: null });
   history.replaceState(null, '', '#/home');
   spies.go.mockClear(); spies.recStop.mockClear();
-  (window as any).cuNot = { platform: 'darwin', shortcut: { onToggle: (cb: () => void) => { onToggle = cb; } } };
+  (window as any).tawny = { platform: 'darwin', shortcut: { onToggle: (cb: () => void) => { onToggle = cb; } } };
 });
-afterEach(() => { delete (window as any).cuNot; vi.clearAllTimers(); vi.useRealTimers(); });
+afterEach(() => { delete (window as any).tawny; vi.clearAllTimers(); vi.useRealTimers(); });
 
 describe('shortcutToggle', () => {
   it('chưa ghi: vào ghi chú nhanh với ?rec=1 (luồng bắt đầu ghi hiện có)', () => {
@@ -81,7 +81,7 @@ describe('initShortcut', () => {
     expect(onToggle).toBe(shortcutToggle);
   });
   it('bản web không lỗi', () => {
-    delete (window as any).cuNot;
+    delete (window as any).tawny;
     expect(() => initShortcut()).not.toThrow();
   });
 });

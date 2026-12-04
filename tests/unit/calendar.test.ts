@@ -10,7 +10,7 @@ import { det, detectCheck } from '../../src/detect';
 import type { CalendarEvent, CalendarFetch, CalendarStatus } from '../../src/platform/bridge';
 import { renderSettings } from '../../src/screens/settings';
 
-/* Mac calendar: src/calendar/sync.ts (ghi chú theo sự kiện) và electron/calendar.ts (cunot-helper events, chạy với helper giả). */
+/* Mac calendar: src/calendar/sync.ts (ghi chú theo sự kiện) và electron/calendar.ts (tawny-helper events, chạy với helper giả). */
 
 vi.mock('electron', () => ({ ipcMain: { handle: vi.fn() }, app: { getAppPath: () => '/khong-co' } }));
 const { calendarFetch, calendarStatus } = await import('../../electron/calendar');
@@ -37,9 +37,9 @@ beforeEach(() => {
   status = { ok: true, status: 'granted', calendars: 2 };
   fetched = { ok: true, calendars: 2, events: [] };
   api.status.mockClear(); api.fetch.mockClear();
-  (window as any).cuNot = { platform: 'darwin', calendar: api };
+  (window as any).tawny = { platform: 'darwin', calendar: api };
 });
-afterEach(() => { delete (window as any).cuNot; vi.clearAllTimers(); vi.useRealTimers(); });
+afterEach(() => { delete (window as any).tawny; vi.clearAllTimers(); vi.useRealTimers(); });
 
 describe('upsertEvents', () => {
   it('tạo ghi chú calendar:true với id cố định theo sự kiện và ngày, chạy lại không đổi gì', () => {
@@ -138,7 +138,7 @@ describe('syncCalendar', () => {
     expect(new Date(to)).toEqual(new Date('2026-10-04T00:00'));
     expect(cal).toEqual({ state: 'ok', calendars: 3 });
     expect(calNotes().map(n => n.title)).toEqual(['Họp a']);
-    expect(JSON.parse(mem.get('hat-ghi-chu-proto-v1')!).notes.some((n: Note) => n.id === calNoteId('a', TODAY, '14:00'))).toBe(true);
+    expect(JSON.parse(mem.get('tawny-v1')!).notes.some((n: Note) => n.id === calNoteId('a', TODAY, '14:00'))).toBe(true);
     expect(renderSettings()).toContain('Connected · 3 calendars');
   });
 
@@ -172,7 +172,7 @@ describe('syncCalendar', () => {
   });
 
   it('bản web vẫn có Google Calendar, Outlook mô phỏng', () => {
-    delete (window as any).cuNot;
+    delete (window as any).tawny;
     const html = renderSettings();
     expect(html).toContain('data-key="calendars.google"');
     expect(html).not.toContain('calendars.macos');
@@ -186,7 +186,7 @@ describe('syncCalendar', () => {
   });
 });
 
-describe('electron/calendar với cunot-helper giả', () => {
+describe('electron/calendar với tawny-helper giả', () => {
   afterEach(() => { vi.unstubAllEnvs(); });
   const from = new Date(`${TODAY}T00:00`).toISOString(), to = new Date('2026-10-04T00:00').toISOString();
 

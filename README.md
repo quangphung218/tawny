@@ -2,7 +2,7 @@
 
 Tawny records your meetings, turns speech into text and summarises them into key points, decisions and action items. Everything runs on your own computer: speech recognition uses [whisper.cpp](https://github.com/ggml-org/whisper.cpp) on your machine, notes and recordings stay on your disk, and there is no Tawny server.
 
-> **Status: beta.** Tawny is a personal project in active development. The interface is in Vietnamese today (the app was first called *Cú Nốt*, and some screens and file names still use that name); English is in progress. Expect rough edges and back up your notes with **Settings › Data › Backup**.
+> **Status: beta.** Tawny is a personal project in active development. The interface is in Vietnamese today; English is in progress. Expect rough edges and back up your notes with **Settings › Data › Backup**.
 
 ## Contents
 
@@ -25,7 +25,7 @@ Tawny records your meetings, turns speech into text and summarises them into key
 
 ## Install
 
-Download the latest build from [GitHub Releases](https://github.com/quangphung218/hootnote/releases). Builds are **not signed** with a paid developer certificate yet, so your operating system warns you the first time you open them.
+Download the latest build from [GitHub Releases](https://github.com/quangphung218/tawny/releases). Builds are **not signed** with a paid developer certificate yet, so your operating system warns you the first time you open them.
 
 ### macOS (Apple Silicon, macOS 13 or later)
 
@@ -33,7 +33,7 @@ Download the latest build from [GitHub Releases](https://github.com/quangphung21
 2. The first time, macOS says the app "cannot be opened" or "is damaged". Open **System Settings › Privacy & Security**, scroll down and click **Open Anyway** next to the app's name, then confirm. If no button appears, run this once in Terminal (adjust the name to the app you installed) and open the app again:
 
    ```bash
-   xattr -dr com.apple.quarantine /Applications/CuNot.app
+   xattr -dr com.apple.quarantine /Applications/Tawny.app
    ```
 
 3. Allow the microphone when asked. To record the other side of an online meeting, choose **Microphone and system audio** as the source and allow system audio capture (macOS 14.2 or later).
@@ -80,8 +80,8 @@ Long meetings are split into parts, summarised part by part and merged. The [use
 You need Node.js 20+ and, for the desktop app on macOS, Xcode Command Line Tools (`xcode-select --install`) and cmake (`brew install cmake`).
 
 ```bash
-git clone https://github.com/quangphung218/hootnote.git
-cd hootnote
+git clone https://github.com/quangphung218/tawny.git
+cd tawny
 npm install
 npx playwright install chromium   # for end-to-end tests and icon generation
 

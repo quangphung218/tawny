@@ -9,12 +9,12 @@ import { launchApp, STORE_KEY, todayAt, type Launched } from './launch';
    Bấm đóng chỉ ẩn cửa sổ chính; app họp bật micro khi cửa sổ ẩn thì hiện popup.html không lấy focus;
    app họp nhả micro khi đang ghi thì tự dừng sau 3 giây, không có thẻ kết thúc.
    Helper giả mic-users đọc FAKE_MIC_FILE như meeting-detect.spec.ts. Giờ đóng băng 09:15, không có ghi chú mẫu và lịch.
-   Trạng thái menubar: nghe tin cu-not:rec-state renderer gửi cho tiến trình chính (globalThis.__recStates). */
+   Trạng thái menubar: nghe tin tawny:rec-state renderer gửi cho tiến trình chính (globalThis.__recStates). */
 
 test.describe.configure({ mode: 'serial' });
 
 const FAKE_HELPER = path.join(import.meta.dirname, 'fake-helper.mjs');
-const tmp = mkdtempSync(path.join(tmpdir(), 'cu-not-popup-'));
+const tmp = mkdtempSync(path.join(tmpdir(), 'tawny-popup-'));
 const ZOOM = [{ pid: 4242, bundleId: 'us.zoom.xos', name: 'zoom.us' }];
 let run: Launched | null = null;
 let micFile = '';
@@ -28,7 +28,7 @@ const isPopup = (url: string) => URL.canParse(url) && new URL(url).pathname.ends
 async function open() {
   micFile = path.join(tmp, `mic-${++launches}.json`);
   micUsers([]);
-  run = await launchApp({ now: todayAt(9, 15), args: FAKE_MEDIA_ARGS, env: { CU_NOT_HELPER: FAKE_HELPER, FAKE_HELPER_MODE: 'mic-users', FAKE_MIC_FILE: micFile } });
+  run = await launchApp({ now: todayAt(9, 15), args: FAKE_MEDIA_ARGS, env: { TAWNY_HELPER: FAKE_HELPER, FAKE_HELPER_MODE: 'mic-users', FAKE_MIC_FILE: micFile } });
   const { app, page } = run;
   // Thoát app khi đang ghi: beforeunload do Electron xử lý (will-prevent-unload, hộp hỏi đã thay ở dưới),
   // Playwright vẫn nhận sự kiện hộp thoại và tự dismiss thì báo "No dialog is showing"
@@ -38,7 +38,7 @@ async function open() {
     session.defaultSession.setPermissionCheckHandler((_wc, permission) => permission === 'media');
     dialog.showMessageBoxSync = () => 1;
     const g = globalThis as any; g.__recStates = [];
-    ipcMain.on('cu-not:rec-state', (_e, s) => g.__recStates.push(s));
+    ipcMain.on('tawny:rec-state', (_e, s) => g.__recStates.push(s));
   });
   await page.evaluate(k => {
     const s = JSON.parse(localStorage.getItem(k) as string);
@@ -84,7 +84,7 @@ async function unfocusPage(page: Page) {
     await page.evaluate(() => { document.hasFocus = () => false; });
   }
 }
-/** Tin cu-not:rec-state cuối cùng renderer gửi cho icon menubar */
+/** Tin tawny:rec-state cuối cùng renderer gửi cho icon menubar */
 const lastRecState = () => run!.app.evaluate(() => { const s = (globalThis as any).__recStates; return s[s.length - 1] ?? null; });
 const recording = (page: Page) => page.locator('[data-action="rec-stop"]').first();
 

@@ -2,8 +2,8 @@ import { execFile } from 'node:child_process';
 import { ipcMain } from 'electron';
 import { findHelper } from './system-audio.js';
 
-/* Lịch trên máy Mac qua cunot-helper events (native/cunot-helper/Calendar.swift, EventKit). Helper in đúng 1 dòng JSON ra stdout.
-   Lần đầu fetch thì macOS hiện hộp xin quyền lịch cho CuNot.app, nên chờ lâu hơn để người dùng kịp bấm. */
+/* Lịch trên máy Mac qua tawny-helper events (native/tawny-helper/Calendar.swift, EventKit). Helper in đúng 1 dòng JSON ra stdout.
+   Lần đầu fetch thì macOS hiện hộp xin quyền lịch cho Tawny.app, nên chờ lâu hơn để người dùng kịp bấm. */
 
 const STATUS_TIMEOUT_MS = 5000;
 const FETCH_TIMEOUT_MS = 120000;
@@ -51,7 +51,7 @@ export async function calendarFetch(bin: string | null, from: unknown, to: unkno
 
 export function setupCalendar(isAppUrl: (url: string) => boolean) {
   // op 'status': chỉ đọc trạng thái quyền; 'fetch': xin quyền nếu chưa hỏi rồi lấy sự kiện trong [from, to)
-  ipcMain.handle('cu-not:calendar', async (e, op: unknown, from?: unknown, to?: unknown) => {
+  ipcMain.handle('tawny:calendar', async (e, op: unknown, from?: unknown, to?: unknown) => {
     if (!isAppUrl(e.senderFrame?.url || '')) throw new Error('Not allowed');
     if (op === 'status') return calendarStatus(findHelper());
     if (op === 'fetch') return calendarFetch(findHelper(), from, to);

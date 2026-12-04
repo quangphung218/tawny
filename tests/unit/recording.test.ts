@@ -341,10 +341,10 @@ describe('recStop: sau khi dừng ghi theo settings.autoEnhance (mục 4.1 bư�
 });
 
 describe('recStop: không lưu được file ghi âm', () => {
-  afterEach(() => { delete (window as any).cuNot; });
+  afterEach(() => { delete (window as any).tawny; });
 
   it('desktop: câu báo lỗi đầy đủ, nói tải file về máy', async () => {
-    (window as any).cuNot = { platform: 'darwin', askMicrophone: async () => true };
+    (window as any).tawny = { platform: 'darwin', askMicrophone: async () => true };
     const put = vi.spyOn(AudioDB, 'put').mockRejectedValue(new Error('quota'));
     // jsdom không điều hướng được: chỉ ghi nhận việc tải file
     const dl = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {});

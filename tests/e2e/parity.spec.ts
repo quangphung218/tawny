@@ -13,7 +13,7 @@ const ORIGIN = 'http://localhost:4173';
 const PROTO_URL = `${ORIGIN}/__spec__/index.html`;
 const APP_URL = `${ORIGIN}/`;
 const PROTO_HTML = readFileSync(path.join(ROOT, 'docs/spec/index.html'), 'utf8');
-const STORE_KEY = 'hat-ghi-chu-proto-v1';
+const STORE_KEY = 'tawny-v1';
 const NOW = new Date('2026-10-02T13:45:00');
 const MAX_DIFF_RATIO = 0.001;
 
@@ -68,7 +68,7 @@ const APP_ONLY = new Set([TAG_RAIL, '.settings-row:has(#ui-lang-select)']);
 const TAGS_EDITOR = ['.meta-row > .od-cluster'];
 // Ô chọn tự vẽ (core/select.ts) đứng ngay sau select gốc, ẩn cả hai
 const FOLDERS_EDITOR = [...FOLDERS_SIDEBAR, '#folder-select', '#folder-select + .sel-box', ...TAGS_EDITOR];
-/* i18n: tên sản phẩm hiển thị đổi từ "Cú Nốt" thành "Tawny" (cả bản tiếng Việt), chữ ngắn hơn nên vùng tên cố ý khác.
+/* i18n: tên sản phẩm hiển thị đổi từ "Tawny" thành "Tawny" (cả bản tiếng Việt), chữ ngắn hơn nên vùng tên cố ý khác.
    Ẩn (giữ chỗ) ở mọi màn; tests/e2e/i18n.spec.ts kiểm tên Tawny. */
 const BRAND = ['.brand-name'];
 /* i18n: Cài đặt có thêm dòng Language (ngôn ngữ giao diện) ở mục Giao diện, prototype không có: bỏ hẳn dòng này; hành vi do

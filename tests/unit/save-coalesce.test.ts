@@ -34,7 +34,7 @@ beforeEach(() => {
   const set = localStorage.setItem;
   vi.spyOn(localStorage, 'setItem').mockImplementation((k, v) => { if (k === STORE_KEY) writes++; set(k, v); });
 });
-afterEach(() => { flushSave(); delete (window as any).cuNot; vi.restoreAllMocks(); vi.useRealTimers(); });
+afterEach(() => { flushSave(); delete (window as any).tawny; vi.restoreAllMocks(); vi.useRealTimers(); });
 
 describe('lưu gộp khi gõ', () => {
   it('gõ 20 phím vào ô ghi chú tay: không ghi theo phím, ghi một lần sau 400 ms ngừng gõ', () => {
@@ -151,9 +151,9 @@ describe('lưu gộp khi gõ', () => {
 });
 
 describe('bản desktop: ghi localStorage xuống đĩa sau lần lưu gộp (QA-001)', () => {
-  it('lưu gộp xong thì gọi cuNot.flushStorage một lần; save() thường không gọi', () => {
+  it('lưu gộp xong thì gọi tawny.flushStorage một lần; save() thường không gọi', () => {
     const flushStorage = vi.fn();
-    (window as any).cuNot = { platform: 'darwin', flushStorage };
+    (window as any).tawny = { platform: 'darwin', flushStorage };
     save();
     expect(flushStorage).not.toHaveBeenCalled();
     type(area(), ' gõ rồi tắt ngang');
@@ -165,7 +165,7 @@ describe('bản desktop: ghi localStorage xuống đĩa sau lần lưu gộp (QA
 
   it('lưu không được thì không gọi flushStorage', () => {
     const flushStorage = vi.fn();
-    (window as any).cuNot = { platform: 'darwin', flushStorage };
+    (window as any).tawny = { platform: 'darwin', flushStorage };
     storeIssue.kind = 'blocked';
     type(area(), ' x');
     vi.advanceTimersByTime(SAVE_IDLE_MS);

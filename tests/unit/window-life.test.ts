@@ -20,25 +20,25 @@ describe('shouldHideOnClose', () => {
 
 /* Trang popup cùng origin với app nhưng không được dùng IPC của cửa sổ chính (http, secret, quyền micro…) */
 describe('isAppUrl', () => {
-  const prod = { scheme: 'app', host: 'cu-not' };
+  const prod = { scheme: 'app', host: 'tawny' };
   const dev = { ...prod, devUrl: 'http://localhost:5173/' };
 
   it('nhận trang chính của app', () => {
-    expect(isAppUrl('app://cu-not/index.html', prod)).toBe(true);
-    expect(isAppUrl('app://cu-not/index.html#/settings', prod)).toBe(true);
-    expect(isAppUrl('app://cu-not', prod)).toBe(true);
+    expect(isAppUrl('app://tawny/index.html', prod)).toBe(true);
+    expect(isAppUrl('app://tawny/index.html#/settings', prod)).toBe(true);
+    expect(isAppUrl('app://tawny', prod)).toBe(true);
     expect(isAppUrl('http://localhost:5173/', dev)).toBe(true);
   });
 
   it('từ chối popup.html', () => {
-    expect(isAppUrl('app://cu-not/popup.html', prod)).toBe(false);
+    expect(isAppUrl('app://tawny/popup.html', prod)).toBe(false);
     expect(isAppUrl('http://localhost:5173/popup.html', dev)).toBe(false);
   });
 
   it('từ chối origin khác và URL hỏng', () => {
     expect(isAppUrl('app://khac/index.html', prod)).toBe(false);
-    expect(isAppUrl('https://cu-not/index.html', prod)).toBe(false);
-    expect(isAppUrl('app://cu-not/index.html', dev)).toBe(false);
+    expect(isAppUrl('https://tawny/index.html', prod)).toBe(false);
+    expect(isAppUrl('app://tawny/index.html', dev)).toBe(false);
     expect(isAppUrl('http://localhost:5174/', dev)).toBe(false);
     expect(isAppUrl('', prod)).toBe(false);
   });

@@ -28,7 +28,6 @@ Tawny records meetings, turns speech into text and summarises them into key poin
 
 Download the build for your system from the project's GitHub Releases page and follow the steps in the [README](../README.md#install). Builds are not signed with a paid certificate yet, so the first launch needs one extra confirmation (macOS: **System Settings › Privacy & Security › Open Anyway**; Windows: **More info › Run anyway**).
 
-On macOS the app may appear as `CuNot` in Applications (the app's earlier name). If an older app called "Cú Nốt" is still there, delete it: it no longer opens.
 
 ## First launch
 
@@ -263,7 +262,7 @@ All notes, transcripts and recordings are stored only on this computer.
 
 ## Troubleshooting
 
-**macOS will not open the app.** Use **System Settings › Privacy & Security › Open Anyway** once (see [Install](#install)). Delete any older "Cú Nốt" app.
+**macOS will not open the app.** Use **System Settings › Privacy & Security › Open Anyway** once (see [Install](#install)). Delete any older "Tawny" app.
 
 **Microphone blocked.** Turn the app on in **System Settings › Privacy & Security › Microphone** and reopen it. After installing a new version macOS may forget the permission: turn the app off and on again there.
 

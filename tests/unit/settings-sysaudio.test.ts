@@ -5,7 +5,7 @@ import { fresh } from '../../src/data/store';
 import { render } from '../../src/router';
 import { fillPermPanel, sysProbe } from '../../src/screens/settings';
 
-/* Cài đặt › Quyền của app, hàng "Âm thanh của máy" (desktop có cunot-helper): badge theo sysAudio.probe(), nhớ kết quả rồi vẽ lại bằng morph. */
+/* Cài đặt › Quyền của app, hàng "Âm thanh của máy" (desktop có tawny-helper): badge theo sysAudio.probe(), nhớ kết quả rồi vẽ lại bằng morph. */
 type Probe = { ok: true } | { ok: false; kind: 'missing' | 'permission' | 'unsupported' | 'nodata' | 'error' };
 const $ = (s: string) => document.querySelector<HTMLElement>(s);
 const badge = () => ($('#cap-tab')?.textContent || '').trim();
@@ -13,7 +13,7 @@ const flush = () => new Promise(r => setTimeout(r, 0));
 
 function desktop(probe?: () => Promise<Probe>) {
   const sysAudio = probe ? { probe: vi.fn(probe), start: vi.fn(), stop: vi.fn(async () => {}) } : undefined;
-  (window as any).cuNot = { platform: 'darwin', askMicrophone: async () => true, whisper: null, ...(sysAudio ? { sysAudio } : {}) };
+  (window as any).tawny = { platform: 'darwin', askMicrophone: async () => true, whisper: null, ...(sysAudio ? { sysAudio } : {}) };
   return sysAudio;
 }
 const withDisplayMedia = () => Object.defineProperty(navigator, 'mediaDevices', { configurable: true, value: { getDisplayMedia: async () => null, enumerateDevices: async () => [] } });
@@ -25,9 +25,9 @@ beforeEach(() => {
   Object.assign(sysProbe, { res: null, at: 0, pending: false });
   withDisplayMedia();
 });
-afterEach(() => { delete (window as any).cuNot; delete (navigator as any).mediaDevices; history.replaceState(null, '', '#/'); });
+afterEach(() => { delete (window as any).tawny; delete (navigator as any).mediaDevices; history.replaceState(null, '', '#/'); });
 
-describe('desktop có cunot-helper: badge theo probe', () => {
+describe('desktop có tawny-helper: badge theo probe', () => {
   it.each([
     [{ ok: true }, 'Records when this source is selected', 'badge-done'],
     [{ ok: false, kind: 'permission' }, 'Blocked', 'badge-raw'],

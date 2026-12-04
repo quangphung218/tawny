@@ -18,7 +18,7 @@ import { render } from '../../src/router';
 const anthropic = LLM_PROVIDERS.find(p => p.id === 'anthropic')!;
 const clone = <T>(x: T): T => JSON.parse(JSON.stringify(x));
 
-/** window.cuNot giả: Keychain trong bộ nhớ, ai.connect trả `reply` (hoặc ném lỗi IPC). */
+/** window.tawny giả: Keychain trong bộ nhớ, ai.connect trả `reply` (hoặc ném lỗi IPC). */
 function mockDesktop(reply: AiConnectResult | (() => never)) {
   const chain = new Map<string, string>();
   const connect = vi.fn(async (_pid: string, _key?: string) => (typeof reply === 'function' ? reply() : reply));
@@ -28,7 +28,7 @@ function mockDesktop(reply: AiConnectResult | (() => never)) {
     set: vi.fn((id: string, v: string) => { chain.set(id, v); return true; }),
     delete: vi.fn((id: string) => { chain.delete(id); }),
   };
-  (window as any).cuNot = { platform: 'darwin', askMicrophone: async () => true, secrets, ai: { connect } };
+  (window as any).tawny = { platform: 'darwin', askMicrophone: async () => true, secrets, ai: { connect } };
   resetSecretsForTest();
   return { chain, connect, secrets };
 }
@@ -48,7 +48,7 @@ async function connect(newKey = '') {
 }
 
 beforeEach(() => { freezeTime(); mem.clear(); mountApp(); replaceState(fresh()); state.settings.onboarded = true; });
-afterEach(() => { delete (window as any).cuNot; resetSecretsForTest(); vi.clearAllTimers(); vi.useRealTimers(); });
+afterEach(() => { delete (window as any).tawny; resetSecretsForTest(); vi.clearAllTimers(); vi.useRealTimers(); });
 
 describe('Model AI: không có model mặc định', () => {
   it('cấu hình mới chưa chọn model, nhà cung cấp không có model viết sẵn, không còn google-stt', () => {
@@ -111,14 +111,14 @@ describe('Model AI: các trường hợp biên khi kết nối nhà cung cấp �
   });
 
   it('IPC bị từ chối hoặc handler ném lỗi: không báo lỗi mạng, bảo thoát hẳn app rồi mở lại; giữ model đang dùng', async () => {
-    const { chain } = mockDesktop(() => { throw new Error("No handler registered for 'cu-not:ai-connect'"); });
+    const { chain } = mockDesktop(() => { throw new Error("No handler registered for 'tawny:ai-connect'"); });
     usingAnthropic(chain);
     const r = await connect('sk-ant-new-2222');
     expect(r).toEqual({ ok: false, kind: 'ipc', error: 'Couldn\'t connect to Anthropic. Quit Tawny (⌘Q) and open it again.' });
     expect(aiCfg().llm).toMatchObject({ provider: 'anthropic', model: 'claude-a' });
     expect(chain.get('anthropic')).toBe('sk-ant-old-1111');
 
-    (window as any).cuNot.ai.connect = vi.fn(() => Promise.reject(new Error('handler failed')));
+    (window as any).tawny.ai.connect = vi.fn(() => Promise.reject(new Error('handler failed')));
     const g = await connectCloud('gemini');
     expect(g).toEqual({ ok: false, kind: 'ipc', error: 'Couldn\'t connect to Google. Quit Tawny (⌘Q) and open it again.' });
     expect(g.ok === false && g.error).not.toMatch(/mạng|network|connection/i);

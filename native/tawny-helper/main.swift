@@ -1,14 +1,14 @@
-// cunot-helper: tiến trình con của CuNot.app cho các việc cần API macOS gốc.
-// Build: node scripts/build-native.mjs (swiftc, arm64, macOS 13.0) → resources/native/cunot-helper.
+// tawny-helper: tiến trình con của Tawny.app cho các việc cần API macOS gốc.
+// Build: node scripts/build-native.mjs (swiftc, arm64, macOS 13.0) → resources/native/tawny-helper.
 // API mới hơn 13.0 nằm sau #available/@available; máy cũ hơn thì lệnh con đó trả kind "unsupported".
 //
-//   cunot-helper audio-tap --probe   in 1 dòng JSON ra stdout: {"ok":true} hoặc {"ok":false,"kind":…,"detail":…}
-//   cunot-helper audio-tap           ghi PCM float32 LE mono 48000 Hz ra stdout, trạng thái/lỗi JSON từng dòng ra stderr
-//   cunot-helper events --status     in 1 dòng JSON trạng thái quyền lịch, không hỏi: {"ok":true,"status":"granted|prompt|denied","calendars"?:n}
-//   cunot-helper events --from <ISO> --to <ISO>
+//   tawny-helper audio-tap --probe   in 1 dòng JSON ra stdout: {"ok":true} hoặc {"ok":false,"kind":…,"detail":…}
+//   tawny-helper audio-tap           ghi PCM float32 LE mono 48000 Hz ra stdout, trạng thái/lỗi JSON từng dòng ra stderr
+//   tawny-helper events --status     in 1 dòng JSON trạng thái quyền lịch, không hỏi: {"ok":true,"status":"granted|prompt|denied","calendars"?:n}
+//   tawny-helper events --from <ISO> --to <ISO>
 //                                    chưa hỏi thì xin quyền lịch, in 1 dòng JSON {"ok":true,"calendars":n,"events":[…]}
 //                                    hoặc {"ok":false,"kind":"denied|error","detail":…}
-//   cunot-helper mic-users [--watch] in 1 dòng JSON {"apps":[{"pid":…,"bundleId":…,"name":…}]} các app đang thu micro;
+//   tawny-helper mic-users [--watch] in 1 dòng JSON {"apps":[{"pid":…,"bundleId":…,"name":…}]} các app đang thu micro;
 //                                    --watch: in ngay rồi mỗi lần danh sách đổi, tới khi SIGTERM/SIGINT hoặc stdin đóng.
 //                                    Dưới macOS 14: in {"ok":false,"kind":"unsupported","detail":…} rồi thoát 0
 import Foundation
@@ -43,6 +43,6 @@ case "mic-users":
   }
   MicUsers.run(Array(args.dropFirst()))
 default:
-  FileHandle.standardError.write("Cách dùng: cunot-helper audio-tap [--probe] | events --status | events --from <ISO> --to <ISO> | mic-users [--watch]\n".data(using: .utf8)!)
+  FileHandle.standardError.write("Cách dùng: tawny-helper audio-tap [--probe] | events --status | events --from <ISO> --to <ISO> | mic-users [--watch]\n".data(using: .utf8)!)
   exit(64)
 }

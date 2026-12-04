@@ -17,7 +17,7 @@ import { toast } from '../core/toast';
 import { save } from '../data/save';
 import { keysInKeychain } from '../platform/secrets';
 import { DETECT_APPS, detectDismissed, meet, syncMeetingWatch } from '../detect';
-import { bridge, type CuNotBridge, type MeetingWatchStatus } from '../platform/bridge';
+import { bridge, type TawnyBridge, type MeetingWatchStatus } from '../platform/bridge';
 import { render, route } from '../router';
 import { openModal } from '../overlays/modal';
 import { QUALITY } from '../recording/capture';
@@ -35,7 +35,7 @@ export function renderSettings() {
   const row = (title, hint, control) => `<div class="settings-row"><div class="od-field"><strong>${title}</strong><span>${hint}</span></div><div class="od-fixed">${control}</div></div>`;
   const rc = recCfg();
   const nav = [['account', t('settings.nav.account')], ['appearance', t('settings.nav.appearance')], ['mic', t('settings.nav.mic')], ['detect', t('settings.nav.detect')], ['transcript', t('settings.nav.transcript')], ['privacy', t('settings.nav.privacy')], ['calendar', t('settings.nav.calendar')], ['notes', t('settings.nav.notes')], ['shortcuts', t('settings.nav.shortcuts')], ['data', t('settings.nav.data')], ['advanced', t('settings.nav.advanced')]];
-  // Windows, Linux: không có Lịch trên máy Mac (cunot-helper). Bản desktop có thêm Updates (src/desktop/updates.ts)
+  // Windows, Linux: không có Lịch trên máy Mac (tawny-helper). Bản desktop có thêm Updates (src/desktop/updates.ts)
   const noMac = macOnlyHidden();
   if (noMac) nav.splice(nav.findIndex(([id]) => id === 'calendar'), 1);
   if (hasUpdates()) nav.splice(nav.findIndex(([id]) => id === 'data') + 1, 0, ['updates', t('updates.nav')]);
@@ -168,10 +168,10 @@ function macCalendarHtml(sw, on: boolean) {
     ${st === 'denied' ? `<div class="perm-help">${icon('info', 'icon icon-sm')}<span class="small"><strong>${t('settings.perm.howTo')}</strong> ${t('settings.calendar.deniedHelp')}</span></div>` : ''}`;
 }
 
-/* Âm thanh của máy qua cunot-helper: sysAudio.probe() khi vẽ Cài đặt, nhớ kết quả SYSPROBE_TTL_MS rồi vẽ lại (morph).
-   Probe ok gộp cả "đã cho phép" lẫn "chưa hỏi" (native/cunot-helper/AudioTap.swift), nên chỉ nói thu khi chọn nguồn này. */
+/* Âm thanh của máy qua tawny-helper: sysAudio.probe() khi vẽ Cài đặt, nhớ kết quả SYSPROBE_TTL_MS rồi vẽ lại (morph).
+   Probe ok gộp cả "đã cho phép" lẫn "chưa hỏi" (native/tawny-helper/AudioTap.swift), nên chỉ nói thu khi chọn nguồn này. */
 const SYSPROBE_TTL_MS = 30_000;
-type SysAudioProbe = Awaited<ReturnType<NonNullable<CuNotBridge['sysAudio']>['probe']>>;
+type SysAudioProbe = Awaited<ReturnType<NonNullable<TawnyBridge['sysAudio']>['probe']>>;
 export const sysProbe: { res: SysAudioProbe | null; at: number; pending: boolean } = { res: null, at: 0, pending: false };
 function probeSysAudio() {
   const api = bridge()?.sysAudio;

@@ -37,13 +37,13 @@ const importedNote = (page: Page, name: string) => page.evaluate(([k, f]) => {
 test('whisper:dev → electron:dev: file tiếng Việt tải lên thành lời thoại whisper.cpp thật', async () => {
   test.skip(!linh, 'macOS chưa có giọng tiếng Việt Linh cho say');
   test.setTimeout(240_000);
-  const tmp = mkdtempSync(path.join(tmpdir(), 'cu-not-whisper-dev-'));
+  const tmp = mkdtempSync(path.join(tmpdir(), 'tawny-whisper-dev-'));
   const wav = path.join(tmp, 'xin-chao.wav');
   execFileSync('say', ['-v', 'Linh', '-o', wav, '--file-format=WAVE', '--data-format=LEI16@16000', SENTENCE]);
   const run = await launchApp({ env: devWhisperEnv({}, { state }).env });
   try {
     const { page } = run;
-    expect(await page.evaluate(() => (window as any).cuNot.whisper?.endpoint)).toMatch(/^http:\/\/127\.0\.0\.1:\d+\/[0-9a-f]{32}$/);
+    expect(await page.evaluate(() => (window as any).tawny.whisper?.endpoint)).toMatch(/^http:\/\/127\.0\.0\.1:\d+\/[0-9a-f]{32}$/);
     // Cài mới theo giao diện English nên ngôn ngữ cuộc họp mặc định là en; file mẫu nói tiếng Việt nên chọn ngôn ngữ cuộc họp tiếng Việt
     await page.evaluate(k => { const s = JSON.parse(localStorage.getItem(k) as string); s.settings.language = 'vi'; localStorage.setItem(k, JSON.stringify(s)); }, STORE_KEY);
     await page.reload();
@@ -69,7 +69,7 @@ test('whisper:dev → electron:dev: file tiếng Việt tải lên thành lời 
 test('file gần như im lặng (nhiễu rất nhỏ, 60 giây): whisper.cpp thật không bịa ra đoạn lời thoại nào', async () => {
   test.skip(!state?.vad, 'Kết quả whisper:dev chưa có model VAD, chạy lại npm run whisper:dev');
   test.setTimeout(240_000);
-  const tmp = mkdtempSync(path.join(tmpdir(), 'cu-not-whisper-dev-'));
+  const tmp = mkdtempSync(path.join(tmpdir(), 'tawny-whisper-dev-'));
   const wav = path.join(tmp, 'im-lang.wav');
   noiseWav(wav, 60, 0.003);
   const run = await launchApp({ env: devWhisperEnv({}, { state }).env });

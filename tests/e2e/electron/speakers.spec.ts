@@ -6,14 +6,14 @@ import { FAKE_MEDIA_ARGS, currentNoteId, noteOf, recordFor, waitRecording } from
 import { launchApp, STORE_KEY, todayAt, type Launched } from './launch';
 
 /* Tôi / Người bên kia theo kênh (src/transcript/channels.ts): ghi "Micro và âm thanh của máy" với micro giả của Chromium (kênh 0)
-   và cunot-helper giả ở chế độ other-after-2s (kênh 1: im lặng 2 giây đầu, sau đó sóng sin 440 Hz).
+   và tawny-helper giả ở chế độ other-after-2s (kênh 1: im lặng 2 giây đầu, sau đó sóng sin 440 Hz).
    whisper-server giả (fake-whisper-server.mjs) trả 2 đoạn 0–2 giây và 2–4 giây: đoạn đầu micro trội, đoạn sau kênh máy trội.
    Giờ đóng băng 09:15, không chạy tóm tắt. */
 
 test.describe.configure({ mode: 'serial' });
 
 const FAKE_HELPER = path.join(import.meta.dirname, 'fake-helper.mjs');
-const tmp = mkdtempSync(path.join(tmpdir(), 'cu-not-speakers-'));
+const tmp = mkdtempSync(path.join(tmpdir(), 'tawny-speakers-'));
 let run: Launched | null = null;
 
 test.beforeAll(() => {
@@ -27,7 +27,7 @@ test.afterAll(() => { rmSync(tmp, { recursive: true, force: true }); });
 async function open() {
   run = await launchApp({
     now: todayAt(9, 15), args: FAKE_MEDIA_ARGS,
-    env: { CU_NOT_HELPER: FAKE_HELPER, FAKE_HELPER_MODE: 'other-after-2s', CU_NOT_WHISPER_BIN: path.join(tmp, 'whisper-server'), CU_NOT_WHISPER_MODEL: path.join(tmp, 'ggml-test.bin') },
+    env: { TAWNY_HELPER: FAKE_HELPER, FAKE_HELPER_MODE: 'other-after-2s', TAWNY_WHISPER_BIN: path.join(tmp, 'whisper-server'), TAWNY_WHISPER_MODEL: path.join(tmp, 'ggml-test.bin') },
   });
   const { app, page } = run;
   await app.evaluate(({ dialog, session }) => {

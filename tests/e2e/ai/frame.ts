@@ -3,7 +3,7 @@ import { CHAT_ANSWER, CHAT_SYS, LMSTUDIO, LMSTUDIO_MODELS, OLLAMA, OLLAMA_MODELS
 
 /* Dùng chung cho T101 (tests/e2e/ai/save-layout.spec.ts và ảnh trước/sau ở tests/e2e/evidence/t101-save-layout.spec.ts):
    kết nối một nhà cung cấp ở khối Tóm tắt và hỏi đáp của màn Model AI, chọn model rồi Lưu, và đo khung app desktop.
-   Nhà cung cấp đám mây: cầu nối desktop giả (window.cuNot), ai.connect gọi đúng API liệt kê model mà electron/cloud-models.ts gọi,
+   Nhà cung cấp đám mây: cầu nối desktop giả (window.tawny), ai.connect gọi đúng API liệt kê model mà electron/cloud-models.ts gọi,
    page.route trả danh sách giả; ai.chat (tóm tắt, hỏi đáp qua tiến trình chính, electron/cloud-chat.ts) trả chữ giả từng mẩu hoặc
    loại lỗi, ghi lại request vào window.__aiChat. Ollama, LM Studio: page.route giả server trên máy. Không gọi mạng thật, không dùng key thật. */
 
@@ -41,7 +41,7 @@ export async function fakeCloudDesktop(page: Page, chat: FakeChat = {}) {
     const hint = (k: string) => '••••' + k.slice(-4);
     const calls: AiChatCall[] = []; w.__aiChat = calls;
     const pause = (ms: number) => new Promise(r => setTimeout(r, ms));
-    w.cuNot = {
+    w.tawny = {
       platform: 'darwin', whisper: null, askMicrophone: async () => true,
       ai: {
         async connect(provider: string, key?: string) {

@@ -14,7 +14,7 @@ import { media, recStop, recTogglePause, startCapture } from '../../src/recordin
 import { getMic, listMics } from '../../src/recording/devices';
 
 /* Đang ghi mà app họp nhả micro: chờ 3 giây rồi tự dừng ghi, không hiện thẻ.
-   Bộ theo dõi micro giả (window.cuNot.meetingDetect) và đồng hồ giả. */
+   Bộ theo dõi micro giả (window.tawny.meetingDetect) và đồng hồ giả. */
 
 const db = vi.hoisted(() => new Map<string, Blob>());
 vi.mock('../../src/data/audio-db', () => ({
@@ -50,12 +50,12 @@ beforeEach(async () => {
   Object.assign(meet, { on: false, status: 'off', apps: new Set() });
   installMedia({ 'default': 0.05 });
   await listMics();
-  (window as any).cuNot = { platform: 'darwin', meetingDetect: { watch: vi.fn(async (on: boolean, cb?: (ev: MeetingWatchEvent) => void) => { if (on && cb) push = cb; return { status: on ? 'watching' : 'off', apps: [] }; }) } };
+  (window as any).tawny = { platform: 'darwin', meetingDetect: { watch: vi.fn(async (on: boolean, cb?: (ev: MeetingWatchEvent) => void) => { if (on && cb) push = cb; return { status: on ? 'watching' : 'off', apps: [] }; }) } };
   syncMeetingWatch(); await Promise.resolve(); await Promise.resolve();
 });
 afterEach(async () => {
   if (rec.active) { recStop({ silentReview: true }); await vi.advanceTimersByTimeAsync(10); }
-  delete (window as any).cuNot; vi.clearAllTimers(); vi.useRealTimers();
+  delete (window as any).tawny; vi.clearAllTimers(); vi.useRealTimers();
 });
 
 const autoStopped = (app: string) => toasts().some(t => t.includes(`Recording stopped because ${app} turned off the mic.`));

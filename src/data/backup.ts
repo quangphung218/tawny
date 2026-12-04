@@ -11,7 +11,7 @@ import { t } from '../i18n';
    Định dạng: { format: BACKUP_FORMAT, version: BACKUP_VERSION, createdAt, audio: false, state }. state.schemaVersion là
    phiên bản dữ liệu (data/migrate.ts); file cũ hơn được nâng qua migrate(), file từ bản mới hơn thì từ chối.
    ===================================================================== */
-export const BACKUP_FORMAT = 'cu-not-backup';
+export const BACKUP_FORMAT = 'tawny-backup';
 export const BACKUP_VERSION = 1;
 
 /** Bỏ mọi trường `key` trong settings.ai (key của hồ sơ nhà cung cấp, bản sao key ở stt/llm). Sửa trực tiếp object. */
@@ -30,7 +30,7 @@ export function makeBackup(s: AppState = state, now = new Date()): string {
   return JSON.stringify({ format: BACKUP_FORMAT, version: BACKUP_VERSION, createdAt: now.toISOString(), audio: false, state: copy }, null, 1);
 }
 
-/** Tên file sao lưu theo ngày trên máy: cu-not-sao-luu-2026-12-03.json */
+/** Tên file sao lưu theo ngày trên máy: tawny-backup-2026-12-03.json (giao diện tiếng Việt: tawny-sao-luu-…) */
 export function backupName(now = new Date()) {
   const p = (x: number) => String(x).padStart(2, '0');
   return t('data.backup.fileName', { date: `${now.getFullYear()}-${p(now.getMonth() + 1)}-${p(now.getDate())}` });

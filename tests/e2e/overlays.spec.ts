@@ -1,7 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 
 // Lớp phủ sau khi tách module: bảng lệnh Ctrl/⌘+K, hộp thoại, Tab chạy vòng trong hộp, Esc đóng và trả focus.
-const STORE_KEY = 'hat-ghi-chu-proto-v1';
+const STORE_KEY = 'tawny-v1';
 
 async function openApp(page: Page) {
   await page.clock.setFixedTime(new Date('2026-10-02T13:45:00'));

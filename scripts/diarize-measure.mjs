@@ -36,7 +36,7 @@ function wavFile(pcm, file) {
   Buffer.from(pcm.buffer).copy(b, 44); writeFileSync(file, b);
 }
 
-const dir = mkdtempSync(path.join(tmpdir(), 'cunot-diarize-measure-'));
+const dir = mkdtempSync(path.join(tmpdir(), 'tawny-diarize-measure-'));
 const wav = process.argv[2] || path.join(dir, 'gia-10-phut.wav');
 if (!process.argv[2]) wavFile(synth(10), wav);
 const t0 = Date.now();

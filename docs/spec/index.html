@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Cú Nốt — Ghi chú cuộc họp bằng AI</title>
+<title>Tawny — Ghi chú cuộc họp bằng AI</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@500;600;700&family=Quicksand:wght@400;500;600;700&display=swap" rel="stylesheet">
@@ -62,7 +62,7 @@
 /* /OD-LAYOUT-PRIMITIVES v1 */
 
 /* =====================================================================
-   CÚ NỐT — HỆ THIẾT KẾ "STICKER MỀM"
+   TAWNY — HỆ THIẾT KẾ "STICKER MỀM"
    4 vai trò bề mặt, mỗi vai trò một cách thể hiện:
    · Hành động  = viền mực 2px + bóng lệch cứng (nhấc khi hover, lún khi bấm)
    · Nội dung   = viền mực 2px + bóng mềm
@@ -1040,7 +1040,7 @@ body.has-detect .screen { padding-bottom: calc(var(--detect-clear) + var(--s6));
 </style>
 <script>
 /* Đặt theme trước khi vẽ để không nháy màu */
-(function () { try { var s = JSON.parse(localStorage.getItem('hat-ghi-chu-proto-v1') || '{}'); var t = (s.settings && s.settings.theme) || 'system'; if (t === 'system') t = matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'; document.documentElement.dataset.theme = t; } catch (e) { document.documentElement.dataset.theme = 'light'; } })();
+(function () { try { var s = JSON.parse(localStorage.getItem('tawny-v1') || '{}'); var t = (s.settings && s.settings.theme) || 'system'; if (t === 'system') t = matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'; document.documentElement.dataset.theme = t; } catch (e) { document.documentElement.dataset.theme = 'light'; } })();
 </script>
 </head>
 <body>
@@ -1146,7 +1146,7 @@ body.has-detect .screen { padding-bottom: calc(var(--detect-clear) + var(--s6));
   <div class="main">
     <header class="topbar">
       <button class="btn btn-icon btn-ghost" data-action="open-drawer" aria-label="Mở menu"><svg class="icon" aria-hidden="true"><use href="#i-menu"/></svg></button>
-      <a class="brand od-fill" href="#/home" aria-label="Về trang chủ"><span class="mascot-slot" data-mascot="idle"></span><span class="od-field"><strong class="brand-name">Cú Nốt</strong></span></a>
+      <a class="brand od-fill" href="#/home" aria-label="Về trang chủ"><span class="mascot-slot" data-mascot="idle"></span><span class="od-field"><strong class="brand-name">Tawny</strong></span></a>
       <button class="btn btn-icon btn-ghost" data-action="open-palette" aria-label="Tìm nhanh"><svg class="icon" aria-hidden="true"><use href="#i-search"/></svg></button>
       <a class="btn btn-icon btn-primary" href="#/new" aria-label="Ghi chú mới"><svg class="icon" aria-hidden="true"><use href="#i-plus"/></svg></a>
     </header>
@@ -1168,7 +1168,7 @@ body.has-detect .screen { padding-bottom: calc(var(--detect-clear) + var(--s6));
 
 <script>
 /* =====================================================================
-   Cú Nốt — prototype ghi chú cuộc họp bằng AI (mô phỏng, không backend)
+   Tawny — prototype ghi chú cuộc họp bằng AI (mô phỏng, không backend)
    Cấu trúc: DATA (dữ liệu mẫu) → STATE (lưu localStorage) → UI helpers → Router → Screens → Flows
    ===================================================================== */
 (function () {
@@ -1338,7 +1338,7 @@ const DEFAULT_SETTINGS = {
 };
 
 /* ---------- STATE ---------- */
-const STORE_KEY = 'hat-ghi-chu-proto-v1';
+const STORE_KEY = 'tawny-v1';
 let state = load();
 function load() {
   try {
@@ -1953,7 +1953,7 @@ function sidebarHtml() {
   const recNote = rec.active ? noteById(rec.noteId) : null;
   const dark = resolvedTheme() === 'dark';
   return `
-    <a class="brand" href="#/home"><span class="mascot-slot" data-mascot="${rec.active ? 'listening' : 'idle'}"></span><span class="od-field"><strong class="brand-name">Cú Nốt</strong><span class="brand-tag">Ghi chú họp bằng AI</span></span></a>
+    <a class="brand" href="#/home"><span class="mascot-slot" data-mascot="${rec.active ? 'listening' : 'idle'}"></span><span class="od-field"><strong class="brand-name">Tawny</strong><span class="brand-tag">Ghi chú họp bằng AI</span></span></a>
     <div class="od-stack" style="--od-gap:8px">
       <a class="btn btn-primary" href="#/new">${icon('plus')}<span>Ghi chú mới</span></a>
       <button class="search-trigger" data-action="open-palette">${icon('search', 'icon icon-sm')}<span>Tìm nhanh</span><span class="kbd">${MOD_LABEL} K</span></button>
@@ -2030,8 +2030,8 @@ function renderOnboarding() {
   const dots = `<div class="dots" aria-hidden="true">${[0, 1].map(i => `<i class="${i <= ob.step ? 'is-on' : ''}"></i>`).join('')}</div>`;
   let body = '';
   if (ob.step === 0) {
-    body = `${mascot('done')}<div class="od-stack" style="text-align:center;--od-gap:8px"><span class="eyebrow">Bước 1 / 2</span><h1>Xin chào, mình là Cú Nốt!</h1><p class="muted" style="max-width:46ch;margin:0 auto">Họp xong là có ghi chú, không phải ngồi chép lại.</p></div>
-      <ol class="value-steps" aria-label="Cú Nốt giúp bạn thế nào">${[['mic', 'Ghi âm', 'Bạn chỉ cần nghe và gõ vài ý'], ['sparkles', 'Tóm tắt', 'Có quyết định và việc cần làm sau vài giây'], ['tasks', 'Theo dõi việc', 'Mọi việc gom về một chỗ']].map(([ic, t, d], i) => `<li><span class="vs-icon" aria-hidden="true">${icon(ic)}</span><span class="od-field"><strong>${i + 1}. ${t}</strong><span>${d}</span></span></li>`).join('')}</ol>
+    body = `${mascot('done')}<div class="od-stack" style="text-align:center;--od-gap:8px"><span class="eyebrow">Bước 1 / 2</span><h1>Xin chào, mình là Tawny!</h1><p class="muted" style="max-width:46ch;margin:0 auto">Họp xong là có ghi chú, không phải ngồi chép lại.</p></div>
+      <ol class="value-steps" aria-label="Tawny giúp bạn thế nào">${[['mic', 'Ghi âm', 'Bạn chỉ cần nghe và gõ vài ý'], ['sparkles', 'Tóm tắt', 'Có quyết định và việc cần làm sau vài giây'], ['tasks', 'Theo dõi việc', 'Mọi việc gom về một chỗ']].map(([ic, t, d], i) => `<li><span class="vs-icon" aria-hidden="true">${icon(ic)}</span><span class="od-field"><strong>${i + 1}. ${t}</strong><span>${d}</span></span></li>`).join('')}</ol>
       <form class="od-stack" style="--od-gap:16px" data-form="ob-name" novalidate>
         <div class="field"><label for="ob-name">Mình nên gọi bạn là gì? <span class="small muted">(không bắt buộc)</span></label><input class="input" id="ob-name" name="name" value="${esc(ob.name)}" placeholder="Ví dụ: Tuấn Anh" autocomplete="name"></div>
         <div class="od-row" style="justify-content:center"><button type="submit" class="btn btn-primary btn-lg">Tiếp tục ${icon('chevron')}</button></div>
@@ -2039,8 +2039,8 @@ function renderOnboarding() {
   } else {
     body = `<div class="od-stack" style="--od-gap:8px"><span class="eyebrow">Bước 2 / 2</span><h2>Dữ liệu của bạn ở đâu</h2><p class="muted">Đọc nhanh 7 điều trước khi bắt đầu ghi âm.</p></div>
       <ol class="policy-list ob-policy" aria-label="Chính sách quyền riêng tư">${policyItems().map(([t, d]) => `<li><strong>${t}</strong><span>${d}</span></li>`).join('')}</ol>
-      <div class="field ob-agree ${ob.agreeError ? 'has-error' : ''}" id="ob-agree-field"><label class="check"><input type="checkbox" id="ob-agree" data-action="ob-agree" ${ob.agree ? 'checked' : ''} aria-describedby="ob-agree-err"><span class="box">${icon('check')}</span><span class="check-text"><span class="check-text-main"><strong>Tôi đã đọc và đồng ý</strong> với chính sách quyền riêng tư của Cú Nốt</span><span class="small muted">Xem lại hoặc tải về lúc nào cũng được ở Cài đặt › Quyền riêng tư.</span></span></label>
-        <span class="error" id="ob-agree-err">${icon('alert', 'icon icon-sm')}<span>Tích vào ô này để bắt đầu dùng Cú Nốt.</span></span></div>
+      <div class="field ob-agree ${ob.agreeError ? 'has-error' : ''}" id="ob-agree-field"><label class="check"><input type="checkbox" id="ob-agree" data-action="ob-agree" ${ob.agree ? 'checked' : ''} aria-describedby="ob-agree-err"><span class="box">${icon('check')}</span><span class="check-text"><span class="check-text-main"><strong>Tôi đã đọc và đồng ý</strong> với chính sách quyền riêng tư của Tawny</span><span class="small muted">Xem lại hoặc tải về lúc nào cũng được ở Cài đặt › Quyền riêng tư.</span></span></label>
+        <span class="error" id="ob-agree-err">${icon('alert', 'icon icon-sm')}<span>Tích vào ô này để bắt đầu dùng Tawny.</span></span></div>
       <div class="od-row" style="justify-content:space-between"><button type="button" class="btn" data-action="ob-back">${icon('back')}Quay lại</button><button type="button" class="btn btn-primary btn-lg" data-action="ob-finish" ${ob.agree ? '' : 'aria-disabled="true"'}>${icon('sparkles')}Đồng ý và bắt đầu</button></div>`;
   }
   root.innerHTML = `<div class="onboard"><div class="card onboard-card" role="region" aria-label="Thiết lập lần đầu">${dots}${body}</div></div>`;
@@ -2585,7 +2585,7 @@ const AudioDB = {
     return new Promise((res, rej) => {
       if (this.db) return res(this.db);
       if (!window.indexedDB) return rej(new Error('no-idb'));
-      const r = indexedDB.open('cu-not-audio', 1);
+      const r = indexedDB.open('tawny-audio', 1);
       r.onupgradeneeded = () => r.result.createObjectStore('clips');
       r.onsuccess = () => { this.db = r.result; res(this.db); };
       r.onerror = () => rej(r.error);
@@ -2705,7 +2705,7 @@ function stopStream(s) { if (s) s.getTracks().forEach(t => { t.onended = null; t
 
 /* ---------- Bước 1: giải thích trước khi trình duyệt hỏi quyền ---------- */
 function permExplainModal(noteId) {
-  openModal({ title: 'Cho phép Cú Nốt dùng micro', body: `<div class="od-row-top" style="--od-gap:16px">${mascot('listening', 'mascot-sm')}<div class="od-stack" style="--od-gap:12px">
+  openModal({ title: 'Cho phép Tawny dùng micro', body: `<div class="od-row-top" style="--od-gap:16px">${mascot('listening', 'mascot-sm')}<div class="od-stack" style="--od-gap:12px">
       <ul class="perm-list">
         <li>${icon('mic', 'icon icon-sm')}<span>Micro dùng để ghi cuộc họp thành file và tạo lời thoại.</span></li>
         <li>${icon('lock-open', 'icon icon-sm')}<span>File chỉ lưu trong trình duyệt trên máy này.</span></li>
@@ -2881,9 +2881,9 @@ async function fillPermPanel() {
 function policyItems() {
   const p = privCfg(); const days = recCfg().keepDays;
   return [
-    ['Chạy trên máy của bạn', 'Cú Nốt không có máy chủ riêng. File ghi âm, lời thoại và ghi chú chỉ lưu trên máy này.'],
+    ['Chạy trên máy của bạn', 'Tawny không có máy chủ riêng. File ghi âm, lời thoại và ghi chú chỉ lưu trên máy này.'],
     ['Micro chỉ bật khi bạn bấm Ghi âm', 'Khi đang ghi luôn có chấm đỏ và đồng hồ. Bấm Dừng ghi là micro tắt ngay.'],
-    ['Nhận dạng giọng nói', p.cloudSpeech === 'always' ? 'Bạn đã cho phép gửi âm thanh lên Google khi máy chưa có gói nhận dạng. Đổi lại ở mục Lời thoại.' : p.cloudSpeech === 'never' ? 'Không gửi âm thanh lên Google. Máy chưa có gói nhận dạng thì dùng lời thoại mẫu.' : 'Nếu máy chưa nhận dạng được, Cú Nốt hỏi trước khi gửi âm thanh lên Google. Bạn có thể từ chối.'],
+    ['Nhận dạng giọng nói', p.cloudSpeech === 'always' ? 'Bạn đã cho phép gửi âm thanh lên Google khi máy chưa có gói nhận dạng. Đổi lại ở mục Lời thoại.' : p.cloudSpeech === 'never' ? 'Không gửi âm thanh lên Google. Máy chưa có gói nhận dạng thì dùng lời thoại mẫu.' : 'Nếu máy chưa nhận dạng được, Tawny hỏi trước khi gửi âm thanh lên Google. Bạn có thể từ chối.'],
     ['Model AI trên mạng', p.localOnly ? 'Đang khoá vì Chỉ trên máy đang bật. Không có lời thoại hay ghi chú nào được gửi ra ngoài.' : 'Chỉ trên máy đang tắt. Khi bạn dùng model trên mạng, lời thoại và ghi chú được gửi tới nhà cung cấp bạn chọn.'],
     ['API key', 'Chỉ lưu trong trình duyệt trên máy này, không gửi đi đâu khác ngoài nhà cung cấp tương ứng.'],
     ['Người dự họp', 'Hãy báo cho mọi người trước khi ghi. Giọng nói của họ là dữ liệu cá nhân theo Luật Bảo vệ dữ liệu cá nhân 2025.'],
@@ -2891,12 +2891,12 @@ function policyItems() {
   ];
 }
 function policyHtml() {
-  return `<details class="policy" id="privacy-policy"><summary><span class="od-field od-fill"><strong>Chính sách quyền riêng tư</strong><span>${state.settings.policyAccepted ? `Bạn đã đồng ý ngày ${new Date(state.settings.policyAccepted.at).toLocaleDateString('vi-VN')}` : '7 điều Cú Nốt cam kết, cập nhật theo cài đặt hiện tại'}</span></span>${icon('chevron', 'icon icon-sm policy-chev')}</summary>
+  return `<details class="policy" id="privacy-policy"><summary><span class="od-field od-fill"><strong>Chính sách quyền riêng tư</strong><span>${state.settings.policyAccepted ? `Bạn đã đồng ý ngày ${new Date(state.settings.policyAccepted.at).toLocaleDateString('vi-VN')}` : '7 điều Tawny cam kết, cập nhật theo cài đặt hiện tại'}</span></span>${icon('chevron', 'icon icon-sm policy-chev')}</summary>
     <ol class="policy-list">${policyItems().map(([t, d]) => `<li><strong>${t}</strong><span>${d}</span></li>`).join('')}</ol>
     <div class="od-cluster" style="--od-gap:8px"><button class="btn btn-sm" data-action="policy-copy">${icon('copy', 'icon icon-sm')}Sao chép chính sách</button><button class="btn btn-sm btn-ghost" data-action="policy-download">${icon('download', 'icon icon-sm')}Tải .txt</button></div>
   </details>`;
 }
-function policyText() { return 'Cú Nốt — Chính sách quyền riêng tư\n\n' + policyItems().map(([t, d], i) => `${i + 1}. ${t}: ${d}`).join('\n'); }
+function policyText() { return 'Tawny — Chính sách quyền riêng tư\n\n' + policyItems().map(([t, d], i) => `${i + 1}. ${t}: ${d}`).join('\n'); }
 
 /* ---------- whisper.cpp chạy trên máy: tạo lời thoại thật từ file ghi âm ---------- */
 const WHISPER_CMD = './build/bin/whisper-server -m models/ggml-large-v3-turbo.bin --host 127.0.0.1 --port 8080';
@@ -2960,7 +2960,7 @@ async function whisperTranscribe(noteId, opts = {}) {
   if (ctrl.signal.aborted) return;
   step(2);
   const fd = new FormData(); const c = aiCfg().stt;
-  fd.append('file', wav, 'cu-not.wav'); fd.append('response_format', 'verbose_json'); fd.append('temperature', '0');
+  fd.append('file', wav, 'tawny.wav'); fd.append('response_format', 'verbose_json'); fd.append('temperature', '0');
   const lg = state.settings.language; fd.append('language', lg === 'auto' ? 'auto' : lg === 'en' ? 'en' : 'vi');
   const vocab = recCfg().vocab.split('\n').map(x => x.trim()).filter(Boolean).join(', '); if (vocab) fd.append('prompt', vocab);
   let data;
@@ -3051,7 +3051,7 @@ function beginRec(n, mode) {
 }
 
 /* ---------- Bảo vệ trong lúc ghi ---------- */
-const PENDING_KEY = 'cu-not-pending-rec';
+const PENDING_KEY = 'tawny-pending-rec';
 async function wakeOn() { try { if ('wakeLock' in navigator && document.visibilityState === 'visible') media.wake = await navigator.wakeLock.request('screen'); } catch (e) { media.wake = null; } }
 function guardsOn(n) {
   wakeOn();
@@ -3994,7 +3994,7 @@ document.addEventListener('click', e => {
     case 'whisper-run': closeModal(true); whisperTranscribe(noteId); break;
     case 'choice': if (modalChoice) { const f = modalChoice; modalChoice = null; closeModal(true); f(btn.dataset.value); } break;
     case 'policy-copy': copyText(policyText(), 'Đã sao chép chính sách quyền riêng tư.'); break;
-    case 'policy-download': download('cu-not-chinh-sach-quyen-rieng-tu.txt', policyText(), 'text/plain'); toast('Đang tải chính sách.'); break;
+    case 'policy-download': download('tawny-chinh-sach-quyen-rieng-tu.txt', policyText(), 'text/plain'); toast('Đang tải chính sách.'); break;
     case 'persist-ask': askPersist(false); break;
     case 'pack-install': { btn.classList.add('is-loading'); btn.setAttribute('aria-disabled', 'true'); installPack().then(ok => { toast(ok ? 'Đã tải gói nhận dạng. Lời thoại sẽ chạy trên máy.' : 'Chưa tải được gói nhận dạng.', ok ? 'success' : 'error', 3500); fillPermPanel(); btn.classList.remove('is-loading'); btn.removeAttribute('aria-disabled'); }); break; }
     case 'perm-continue': closeModal(true); recStart(noteId, { confirmed: true, explained: true }); break;
@@ -4066,7 +4066,7 @@ document.addEventListener('click', e => {
     case 'copy-transcript': copyText(n.transcript.map(t => `${whoName(n, t[0])}: ${t[1]}`).join('\n'), 'Đã sao chép lời thoại.'); break;
     case 'copy-enhanced': copyText(noteToMarkdown(n), 'Đã sao chép toàn bộ ghi chú.'); break;
     case 'export-md': download(slug(n.title) + '.md', noteToMarkdown(n)); toast('Đang tải file Markdown.'); break;
-    case 'export-all': download('cu-not-tat-ca.md', sortedNotes().map(noteToMarkdown).join('\n\n---\n\n')); toast(`Đang tải ${state.notes.length} ghi chú.`); break;
+    case 'export-all': download('tawny-tat-ca.md', sortedNotes().map(noteToMarkdown).join('\n\n---\n\n')); toast(`Đang tải ${state.notes.length} ghi chú.`); break;
     case 'share-send': {
       const key = btn.dataset.key; const err = $('#share-error');
       if (!state.settings.integrations[key]) { err.style.display = 'flex'; err.innerHTML = `${icon('alert', 'icon icon-sm')}<span>Chưa kết nối ${key === 'slack' ? 'Slack' : key === 'notion' ? 'Notion' : 'Email'}. <a href="#/settings#integrations" data-action="close-modal">Vào Cài đặt › Tích hợp</a> để kết nối rồi gửi lại.</span>`; return; }

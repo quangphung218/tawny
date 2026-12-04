@@ -10,7 +10,7 @@ import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
    Chạy với whisper-server giả tests/e2e/electron/fake-whisper-server.mjs, nó nhận --request-path như whisper.cpp v1.7.6. */
 
 const ROOT = path.resolve(import.meta.dirname, '../..');
-const tmp = mkdtempSync(path.join(tmpdir(), 'cu-not-whisper-server-'));
+const tmp = mkdtempSync(path.join(tmpdir(), 'tawny-whisper-server-'));
 vi.mock('electron', () => ({ app: { isPackaged: false, getPath: () => tmp, getAppPath: () => tmp } }));
 
 const { logArgs, newRequestPath, serverArgs, startWhisper, stopWhisper, whisperLogFile } = await import('../../electron/whisper');
@@ -56,8 +56,8 @@ describe.runIf(process.platform !== 'win32')('startWhisper với whisper-server 
     const bin = path.join(tmp, 'whisper-server');
     writeFileSync(bin, `#!/bin/sh\nexec "${process.execPath}" "${fake}" "$@"\n`, { mode: 0o755 });
     writeFileSync(path.join(tmp, 'ggml-test.bin'), 'fake model');
-    vi.stubEnv('CU_NOT_WHISPER_BIN', bin);
-    vi.stubEnv('CU_NOT_WHISPER_MODEL', path.join(tmp, 'ggml-test.bin'));
+    vi.stubEnv('TAWNY_WHISPER_BIN', bin);
+    vi.stubEnv('TAWNY_WHISPER_MODEL', path.join(tmp, 'ggml-test.bin'));
     vi.stubEnv('FAKE_WHISPER_PIDS', PIDS);
     endpoint = await startWhisper();
     await vi.waitFor(async () => expect(await call(endpoint + '/')).toBe('200'), { timeout: 10_000, interval: 100 });

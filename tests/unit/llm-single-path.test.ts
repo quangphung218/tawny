@@ -11,9 +11,9 @@ const SRC = path.resolve(import.meta.dirname, '../../src');
 export const PATTERNS: Record<string, RegExp> = {
   chatRequest: /\bchatRequest\b/, // gửi POST tới server trên máy (src/ai/http.ts)
   chatCloud: /\bchatCloud\b/, // gửi qua tiến trình chính tới nhà cung cấp đám mây (src/ai/cloud.ts)
-  // gọi thẳng cuNot.ai.chat; bỏ qua key từ điển trong chuỗi như t('ai.chat.failed') (vùng "ai" của src/i18n)
+  // gọi thẳng tawny.ai.chat; bỏ qua key từ điển trong chuỗi như t('ai.chat.failed') (vùng "ai" của src/i18n)
   bridgeChat: /(?<!['"`])\bai\s*[!?]?\s*\.\s*chat\b|\[\s*['"]chat['"]\s*\]/,
-  ipcChat: /cu-not:ai-chat/,
+  ipcChat: /tawny:ai-chat/,
   ollamaEndpoint: /\/api\/(chat|generate)\b/,
   openaiEndpoint: /\/(chat\/)?completions\b|\/v1\/responses\b/,
 };
@@ -23,7 +23,7 @@ export const ALLOW: Record<string, { patterns: string[]; why: string }> = {
   'ai/llm.ts': { patterns: ['chatRequest', 'chatCloud'], why: 'llmChat: chỗ duy nhất gọi model, có chốt Chỉ trên máy' },
   'ai/http.ts': { patterns: ['chatRequest', 'ollamaEndpoint', 'openaiEndpoint'], why: 'định nghĩa chatRequest, chỉ llm.ts được gọi' },
   'ai/cloud.ts': { patterns: ['chatCloud', 'bridgeChat', 'ipcChat'], why: 'định nghĩa chatCloud, chỉ llm.ts được gọi' },
-  'platform/bridge.ts': { patterns: ['ipcChat'], why: 'chỉ khai báo kiểu kết quả của cu-not:ai-chat' },
+  'platform/bridge.ts': { patterns: ['ipcChat'], why: 'chỉ khai báo kiểu kết quả của tawny:ai-chat' },
 };
 
 function files(dir: string): string[] {
@@ -62,14 +62,14 @@ describe('guard #92: mọi request tới model đi qua llmChat', () => {
     ['await httpFetch(`${base}/api/generate`, init);', 'ollamaEndpoint'],
     ["await httpFetch(base + '/chat/completions', init);", 'openaiEndpoint'],
     ["await httpFetch(base + '/completions', init);", 'openaiEndpoint'],
-    ["ipcRenderer.invoke('cu-not:ai-chat', id, req);", 'ipcChat'],
+    ["ipcRenderer.invoke('tawny:ai-chat', id, req);", 'ipcChat'],
     ['// gọi chatRequest cho nhanh', 'chatRequest'],
   ])('bắt được: %s', (code, kind) => {
     expect(violations('ai/folder-suggest.ts', code).some(v => v.endsWith(kind))).toBe(true);
   });
   it('mã bình thường không bị bắt nhầm', () => {
     expect(violations('screens/editor.ts', "chatReal(n, q); const chat = n.chat || []; ui.chatOpen = true; sendChat(id, q);")).toEqual([]);
-    // Key từ điển vùng "ai" (src/i18n/<locale>/ai.ts) không phải lời gọi cuNot.ai.chat
+    // Key từ điển vùng "ai" (src/i18n/<locale>/ai.ts) không phải lời gọi tawny.ai.chat
     expect(violations('ai/chat.ts', "t('ai.chat.failed'); t(\"ai.chat.noReply\"); t(`ai.chat.ctx`, { max });")).toEqual([]);
   });
 });

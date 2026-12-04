@@ -1,4 +1,4 @@
-/* File ghi âm lưu trong IndexedDB `cu-not-audio`, store `clips`, khoá là audio.id
+/* File ghi âm lưu trong IndexedDB `tawny-audio`, store `clips`, khoá là audio.id
    (bản ghi dở lưu từng mẩu dưới khoá `pending-0`, `pending-1`…; bản cũ dùng một khoá `pending`). */
 export const AudioDB = {
   db: null as IDBDatabase | null,
@@ -6,7 +6,7 @@ export const AudioDB = {
     return new Promise((res, rej) => {
       if (this.db) return res(this.db);
       if (!window.indexedDB) return rej(new Error('no-idb'));
-      const r = indexedDB.open('cu-not-audio', 1);
+      const r = indexedDB.open('tawny-audio', 1);
       r.onupgradeneeded = () => r.result.createObjectStore('clips');
       // Kết nối bị đóng từ ngoài (Xoá toàn bộ ở bản desktop: session.clearStorageData đóng mọi kết nối, #93) thì bỏ handle,
       // lần gọi sau mở kết nối mới thay vì dùng handle đã đóng (InvalidStateError)

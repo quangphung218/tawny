@@ -10,11 +10,11 @@ export const DEFAULT_SETTINGS: Settings = {
 };
 
 /* ---------- STATE ---------- */
-export const STORE_KEY = 'hat-ghi-chu-proto-v1';
+export const STORE_KEY = 'tawny-v1';
 /** Nháp của ô tiêu đề, ô ghi chú tay chưa vào lần lưu gộp (data/save.ts saveSoon): { edits: [{ id, field, value }] }.
     Ghi mỗi phím, chỉ chứa ô đang sửa nên nhỏ. Renderer crash trước lần lưu gộp thì load() áp nháp vào ghi chú (#71).
     Tên không bắt đầu bằng STORE_KEY để không lẫn với bản sao lưu `<STORE_KEY>-corrupt-*`. */
-export const DRAFT_KEY = 'hat-ghi-chu-draft-v1';
+export const DRAFT_KEY = 'tawny-draft-v1';
 const DRAFT_FIELDS = ['title', 'raw'] as const;
 /** Sự cố lúc đọc dữ liệu, để báo người dùng một lần lúc mở app (data/save.ts announceStoreIssue):
     backup: dữ liệu hỏng đã chép sang `key`; templates: đã thêm lại mẫu bị thiếu;

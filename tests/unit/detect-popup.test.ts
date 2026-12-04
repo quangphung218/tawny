@@ -7,7 +7,7 @@ import { fresh } from '../../src/data/store';
 import type { PopupAction, PopupCard } from '../../src/platform/bridge';
 import { proc } from '../../src/processing';
 
-/* Thẻ phát hiện họp gửi popup nổi (window.cuNot.popup giả) khi cửa sổ chính không ở trước mặt; nút trên popup đi cùng luồng với thẻ. */
+/* Thẻ phát hiện họp gửi popup nổi (window.tawny.popup giả) khi cửa sổ chính không ở trước mặt; nút trên popup đi cùng luồng với thẻ. */
 
 import { det, detectCheck, meet, onMicApps } from '../../src/detect';
 import { render } from '../../src/router';
@@ -32,12 +32,12 @@ beforeEach(() => {
   Object.assign(meet, { on: false, status: 'off', apps: new Set() });
   history.replaceState(null, '', '#/');
   shown = []; hide = vi.fn(); onAction = null;
-  (window as any).cuNot = { platform: 'darwin', popup: { show: (c: PopupCard) => shown.push(c), hide, onAction: (cb: (a: PopupAction) => void) => { onAction = cb; } } };
+  (window as any).tawny = { platform: 'darwin', popup: { show: (c: PopupCard) => shown.push(c), hide, onAction: (cb: (a: PopupAction) => void) => { onAction = cb; } } };
   Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => visible ? 'visible' : 'hidden' });
   vi.spyOn(document, 'hasFocus').mockImplementation(() => focused);
   win(false, false);
 });
-afterEach(() => { delete (window as any).cuNot; delete (document as any).visibilityState; vi.restoreAllMocks(); vi.clearAllTimers(); vi.useRealTimers(); });
+afterEach(() => { delete (window as any).tawny; delete (document as any).visibilityState; vi.restoreAllMocks(); vi.clearAllTimers(); vi.useRealTimers(); });
 
 describe('popup nổi khi phát hiện họp', () => {
   it('cửa sổ chính đang ẩn: hiện popup cùng chữ với thẻ trong app, thẻ trong app vẫn giữ', () => {
@@ -116,7 +116,7 @@ describe('Cài đặt › Tự phát hiện: công tắc popup', () => {
   });
 
   it('bản web: không có dòng popup', () => {
-    delete (window as any).cuNot;
+    delete (window as any).tawny;
     openSettings();
     expect(toggle()).toBeNull();
   });

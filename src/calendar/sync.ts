@@ -14,7 +14,7 @@ import { t } from '../i18n';
 const EVERY_MS = 10 * 60 * 1000;
 const DAYS = 2;
 
-/** idle: đã bật, chưa đồng bộ lần nào; asking: macOS đang hỏi quyền; missing: app không có cunot-helper */
+/** idle: đã bật, chưa đồng bộ lần nào; asking: macOS đang hỏi quyền; missing: app không có tawny-helper */
 export type CalState = 'off' | 'idle' | 'asking' | 'ok' | 'denied' | 'missing' | 'error';
 export const cal: { state: CalState; calendars: number } = { state: 'off', calendars: 0 };
 

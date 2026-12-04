@@ -25,10 +25,10 @@ async function fakeDisplayAudio(page: Page) {
   });
 }
 
-/** Chạy trong trang: kích thước blob đã lưu trong IndexedDB cu-not-audio/clips theo id, -1 nếu không có */
+/** Chạy trong trang: kích thước blob đã lưu trong IndexedDB tawny-audio/clips theo id, -1 nếu không có */
 function storedBlobSize(page: Page, id: string) {
   return page.evaluate(id => new Promise<number>((res, rej) => {
-    const r = indexedDB.open('cu-not-audio', 1);
+    const r = indexedDB.open('tawny-audio', 1);
     r.onerror = () => rej(r.error);
     r.onsuccess = () => {
       const get = r.result.transaction('clips', 'readonly').objectStore('clips').get(id);

@@ -1,4 +1,4 @@
-# Trải nghiệm lần đầu của Cú Nốt: vì sao thiết kế như vậy
+# Trải nghiệm lần đầu của Tawny: vì sao thiết kế như vậy
 
 Tài liệu giải thích (explanation) cho bản mockup `index.html` cùng thư mục. Câu chữ chốt, quy tắc hiện/ẩn và hành vi focus cho dev nằm ở `../first-run.md`.
 

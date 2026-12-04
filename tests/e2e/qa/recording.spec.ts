@@ -130,7 +130,7 @@ test('GA-Q09 xoá ghi chú đang ghi: ghi dừng, thanh Đang ghi biến mất, 
   expect(await q.note(id)).toBeUndefined();
   // onstop lưu file bất đồng bộ: chờ một nhịp rồi kiểm không có file nào không thuộc ghi chú
   await p.waitForTimeout(1500);
-  const keys = await p.evaluate(() => new Promise<string[]>(res => { const r = indexedDB.open('cu-not-audio', 1); r.onsuccess = () => { const g = r.result.transaction('clips').objectStore('clips').getAllKeys(); g.onsuccess = () => { r.result.close(); res(g.result.map(String)); }; }; }));
+  const keys = await p.evaluate(() => new Promise<string[]>(res => { const r = indexedDB.open('tawny-audio', 1); r.onsuccess = () => { const g = r.result.transaction('clips').objectStore('clips').getAllKeys(); g.onsuccess = () => { r.result.close(); res(g.result.map(String)); }; }; }));
   const owned = (await q.store()).notes.flatMap((n: any) => n.audio ? [n.audio.id] : []);
   expect(keys.filter(k => !owned.includes(k))).toEqual([]);
 });

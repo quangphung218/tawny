@@ -1,5 +1,5 @@
 // events: đọc lịch trên máy bằng EventKit (quyền "Toàn quyền truy cập" lịch từ macOS 14; macOS 13 dùng quyền lịch cũ).
-// Quyền tính cho app chịu trách nhiệm (CuNot.app, cần NSCalendarsFullAccessUsageDescription, NSCalendarsUsageDescription
+// Quyền tính cho app chịu trách nhiệm (Tawny.app, cần NSCalendarsFullAccessUsageDescription, NSCalendarsUsageDescription
 // cho macOS 13, và entitlement com.apple.security.personal-information.calendars khi bật hardened runtime).
 // Tài liệu: https://developer.apple.com/documentation/technotes/tn3152-migrating-to-the-latest-calendar-access-levels
 import EventKit

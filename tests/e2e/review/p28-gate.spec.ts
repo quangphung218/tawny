@@ -1,6 +1,6 @@
 import { rmSync } from 'node:fs';
 import { _electron as electron, expect, test, type ElectronApplication, type Page } from '@playwright/test';
-import { launchApp, ROOT, STORE_KEY } from '../electron/launch';
+import { assertTempUserData, launchApp, ROOT, STORE_KEY } from '../electron/launch';
 import { FAKE_MEDIA_ARGS, PENDING_KEY, recordFor, recordFromHome } from '../recording/helpers';
 import { median, note, seedNotes } from './helpers';
 
@@ -13,11 +13,12 @@ import { median, note, seedNotes } from './helpers';
 test.describe.configure({ mode: 'default' });
 
 const MINE = 'Ghi chú của tôi (P28 gate)';
-const REC_ENV = { CU_NOT_WHISPER_BIN: 'off', CU_NOT_HELPER: `${ROOT}/tests/e2e/electron/fake-helper.mjs` };
+const REC_ENV = { TAWNY_WHISPER_BIN: 'off', TAWNY_HELPER: `${ROOT}/tests/e2e/electron/fake-helper.mjs` };
 
 /** Mở lại app trên thư mục dữ liệu có sẵn, không qua launchApp (launchApp tạo thư mục mới và bỏ onboarding) */
-async function reopen(userData: string, args: string[] = [], env: Record<string, string> = { CU_NOT_WHISPER_BIN: 'off' }) {
-  const app = await electron.launch({ args: ['--use-mock-keychain', ...args, ROOT], cwd: ROOT, env: { ...process.env, CU_NOT_USER_DATA: userData, VITE_DEV_SERVER_URL: '', ...env } });
+async function reopen(userData: string, args: string[] = [], env: Record<string, string> = { TAWNY_WHISPER_BIN: 'off' }) {
+  const app = await electron.launch({ args: ['--use-mock-keychain', ...args, ROOT], cwd: ROOT, env: { ...process.env, TAWNY_USER_DATA: userData, VITE_DEV_SERVER_URL: '', ...env } });
+  await assertTempUserData(app);
   return { app, page: await app.firstWindow() };
 }
 const quiet = async (p: Promise<unknown>) => { await p.catch(() => {}); };
@@ -80,7 +81,7 @@ test('@p28-gate D2 thiếu settings: app mở được tới màn chính và gi�
 });
 
 /* ---------- R14: thoát app khi đang ghi; R13: tắt ngang khi đang ghi ---------- */
-/** Cho micro giả không cần hộp xin quyền; hộp "Cú Nốt đang ghi âm" khi thoát chọn Vẫn đóng */
+/** Cho micro giả không cần hộp xin quyền; hộp "Tawny đang ghi âm" khi thoát chọn Vẫn đóng */
 async function allowMedia(app: ElectronApplication, page: Page) {
   page.on('dialog', d => { d.accept().catch(() => {}); });
   await app.evaluate(({ dialog, session }) => {

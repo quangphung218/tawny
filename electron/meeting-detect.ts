@@ -3,13 +3,13 @@ import { app, ipcMain, type WebContents } from 'electron';
 import { t } from './i18n.js';
 import { findHelper } from './system-audio.js';
 
-/* Tự phát hiện app họp đang dùng micro qua cunot-helper mic-users --watch (native/cunot-helper/MicUsers.swift, Core Audio, macOS 14+).
+/* Tự phát hiện app họp đang dùng micro qua tawny-helper mic-users --watch (native/tawny-helper/MicUsers.swift, Core Audio, macOS 14+).
    Helper in một dòng JSON {apps:[{pid, bundleId, name}]} mỗi khi danh sách app đang thu micro đổi. Renderer bật theo dõi khi
    settings.detect.apps bật và đã qua onboarding (src/detect/index.ts); tiến trình chính chỉ chạy một helper cho mọi cửa sổ đã bật. */
 
-/** watching: helper đang chạy; unsupported: không có helper (không phải macOS, thiếu file, CU_NOT_HELPER=off); error: helper thoát ngang */
+/** watching: helper đang chạy; unsupported: không có helper (không phải macOS, thiếu file, TAWNY_HELPER=off); error: helper thoát ngang */
 export type MeetingWatchStatus = 'off' | 'watching' | 'unsupported' | 'error';
-/** Tin gửi renderer qua cu-not:meeting-apps: tên các app họp đang dùng micro (không trùng). */
+/** Tin gửi renderer qua tawny:meeting-apps: tên các app họp đang dùng micro (không trùng). */
 export interface MeetingWatchEvent { status: MeetingWatchStatus; apps: string[] }
 export interface MicUser { pid: number; bundleId: string; name: string }
 
@@ -51,7 +51,7 @@ export function parseMicUsers(line: string): MicUser[] | null {
     .map((a: any) => ({ pid: a.pid, bundleId: a.bundleId, name: typeof a.name === 'string' ? a.name : '' }));
 }
 
-/** Tên các app họp trong danh sách, bỏ tiến trình của chính Cú Nốt và helper (`ownPids`), mỗi tên một lần. */
+/** Tên các app họp trong danh sách, bỏ tiến trình của chính Tawny và helper (`ownPids`), mỗi tên một lần. */
 export function meetingApps(users: MicUser[], ownPids: Set<number>): string[] {
   const names = users.filter(u => !ownPids.has(u.pid)).map(u => meetingAppName(u.bundleId)).filter(Boolean);
   return [...new Set(names)];
@@ -104,7 +104,7 @@ export function setupMeetingDetect(isAppUrl: (url: string) => boolean) {
   let last: MeetingWatchEvent = { status: 'off', apps: [] };
   const send = (ev: MeetingWatchEvent) => {
     last = ev;
-    for (const wc of subscribers.values()) if (!wc.isDestroyed()) wc.send('cu-not:meeting-apps', ev);
+    for (const wc of subscribers.values()) if (!wc.isDestroyed()) wc.send('tawny:meeting-apps', ev);
   };
   const ownPids = () => new Set([process.pid, ...app.getAppMetrics().map(m => m.pid), ...(current?.pid ? [current.pid] : [])]);
 
@@ -133,8 +133,8 @@ export function setupMeetingDetect(isAppUrl: (url: string) => boolean) {
     if (!subscribers.size) stop();
   };
 
-  // on: bật/tắt theo dõi cho cửa sổ gửi lệnh. Trả trạng thái hiện tại; thay đổi sau đó tới qua cu-not:meeting-apps.
-  ipcMain.handle('cu-not:meeting-detect', (e, on: unknown): MeetingWatchEvent => {
+  // on: bật/tắt theo dõi cho cửa sổ gửi lệnh. Trả trạng thái hiện tại; thay đổi sau đó tới qua tawny:meeting-apps.
+  ipcMain.handle('tawny:meeting-detect', (e, on: unknown): MeetingWatchEvent => {
     if (!isAppUrl(e.senderFrame?.url || '')) throw new Error('Not allowed');
     const id = e.sender.id;
     if (on !== true) { unsubscribe(id); return { status: 'off', apps: [] }; }

@@ -11,10 +11,10 @@ let tmp = '';
 afterEach(() => { if (tmp) rmSync(tmp, { recursive: true, force: true }); tmp = ''; });
 
 const PS = [
-  '  100     1 /Applications/Cú Nốt.app/Contents/MacOS/Cú Nốt',
-  '  101   100 /Applications/Cú Nốt.app/Contents/Frameworks/Cú Nốt Helper (GPU).app/Contents/MacOS/Cú Nốt Helper (GPU) --type=gpu-process',
-  '  102   100 /Applications/Cú Nốt.app/Contents/Resources/whisper/bin/whisper-server -m x --host 127.0.0.1 --port 17821',
-  '  103   101 /Applications/Cú Nốt.app/Contents/Frameworks/Cú Nốt Helper (Renderer).app/Contents/MacOS/Cú Nốt Helper (Renderer) --type=renderer',
+  '  100     1 /Applications/Tawny.app/Contents/MacOS/Tawny',
+  '  101   100 /Applications/Tawny.app/Contents/Frameworks/Tawny Helper (GPU).app/Contents/MacOS/Tawny Helper (GPU) --type=gpu-process',
+  '  102   100 /Applications/Tawny.app/Contents/Resources/whisper/bin/whisper-server -m x --host 127.0.0.1 --port 17821',
+  '  103   101 /Applications/Tawny.app/Contents/Frameworks/Tawny Helper (Renderer).app/Contents/MacOS/Tawny Helper (Renderer) --type=renderer',
   '  200     1 /bin/zsh',
 ].join('\n');
 
@@ -37,13 +37,13 @@ describe('check-packaged-launch: tiến trình của app', () => {
   it('tóm tắt crash report .ips: loại lỗi, thread, frame', () => {
     const body = {
       exception: { type: 'EXC_BREAKPOINT', signal: 'SIGTRAP' },
-      usedImages: [{ name: 'Cú Nốt' }, { name: 'Electron Framework' }],
+      usedImages: [{ name: 'Tawny' }, { name: 'Electron Framework' }],
       threads: [{ name: 'Other', frames: [] }, { triggered: true, name: 'CrBrowserMain', frames: [{ imageIndex: 1, symbol: 'ElectronMain' }, { imageIndex: 0, imageOffset: 42 }] }],
     };
-    const s = summarizeIps(`{"app_name":"Cú Nốt"}\n${JSON.stringify(body)}`);
+    const s = summarizeIps(`{"app_name":"Tawny"}\n${JSON.stringify(body)}`);
     expect(s).toContain('EXC_BREAKPOINT (SIGTRAP) trên thread CrBrowserMain');
     expect(s).toContain('Electron Framework ElectronMain');
-    expect(s).toContain('Cú Nốt +42');
+    expect(s).toContain('Tawny +42');
     expect(summarizeIps('hỏng')).toBe('');
   });
 
@@ -56,7 +56,7 @@ describe('check-packaged-launch: tiến trình của app', () => {
     if (process.platform === 'darwin') expect(path.basename(APP_PATH)).toBe(`${productName}.app`);
   });
 
-  it('dist:mac chạy thử app sau khi kiểm whisper, cunot-helper và tách người nói', () => {
+  it('dist:mac chạy thử app sau khi kiểm whisper, tawny-helper và tách người nói', () => {
     const dist = JSON.parse(readFileSync(path.join(ROOT, 'package.json'), 'utf8')).scripts['dist:mac'];
     expect(dist.endsWith('node scripts/whisper-bundle.mjs --check-app && node scripts/build-native.mjs --check-app && node scripts/fetch-diarize.mjs --check-app && node scripts/check-packaged-launch.mjs')).toBe(true);
   });
@@ -64,18 +64,18 @@ describe('check-packaged-launch: tiến trình của app', () => {
 
 /** .app giả: Info.plist trỏ tới một script shell làm file thực thi. */
 function fakeApp(script: string) {
-  tmp = mkdtempSync(path.join(tmpdir(), 'cu-not-launch-test-'));
-  const app = path.join(tmp, 'Cú Nốt.app');
+  tmp = mkdtempSync(path.join(tmpdir(), 'tawny-launch-test-'));
+  const app = path.join(tmp, 'Tawny.app');
   mkdirSync(path.join(app, 'Contents', 'MacOS'), { recursive: true });
-  writeFileSync(path.join(app, 'Contents', 'Info.plist'), '<?xml version="1.0" encoding="UTF-8"?>\n<plist version="1.0"><dict><key>CFBundleExecutable</key><string>Cú Nốt</string></dict></plist>\n');
-  const exe = path.join(app, 'Contents', 'MacOS', 'Cú Nốt');
+  writeFileSync(path.join(app, 'Contents', 'Info.plist'), '<?xml version="1.0" encoding="UTF-8"?>\n<plist version="1.0"><dict><key>CFBundleExecutable</key><string>Tawny</string></dict></plist>\n');
+  const exe = path.join(app, 'Contents', 'MacOS', 'Tawny');
   writeFileSync(exe, `#!/bin/sh\n${script}\n`); chmodSync(exe, 0o755);
   return app;
 }
 
 describe.runIf(process.platform === 'darwin')('check-packaged-launch: chạy thử .app', () => {
   it('không có app: báo lỗi', async () => {
-    expect(await checkLaunch('/khong/co/Cú Nốt.app', { log: () => {} })).toEqual(['không có /khong/co/Cú Nốt.app']);
+    expect(await checkLaunch('/khong/co/Tawny.app', { log: () => {} })).toEqual(['không có /khong/co/Tawny.app']);
   });
 
   // Lần đầu chạy một file thực thi mới, macOS có thể quét nó vài giây: chờ dư, app chết thì checkLaunch dừng chờ ngay
@@ -86,11 +86,11 @@ describe.runIf(process.platform === 'darwin')('check-packaged-launch: chạy th�
   }, 20000);
 
   it('app còn sống nhưng không có renderer: báo chưa mở cửa sổ, rồi tắt app', async () => {
-    // Bản đóng gói bỏ qua CU_NOT_USER_DATA (#78): thư mục tạm đi qua switch --user-data-dir của Chromium
+    // Bản đóng gói bỏ qua TAWNY_USER_DATA (#78): thư mục tạm đi qua switch --user-data-dir của Chromium
     const p = await checkLaunch(fakeApp('echo "$1" > "$(dirname "$0")/userdata"; exec sleep 30'), { seconds: 5, log: () => {} });
     expect(p[0]).toContain('chưa có tiến trình renderer (--type=renderer');
     // Dữ liệu app ghi vào thư mục tạm, không phải userData thật
-    expect(readFileSync(path.join(tmp, 'Cú Nốt.app', 'Contents', 'MacOS', 'userdata'), 'utf8')).toMatch(/^--user-data-dir=.*tawny-launch-/);
+    expect(readFileSync(path.join(tmp, 'Tawny.app', 'Contents', 'MacOS', 'userdata'), 'utf8')).toMatch(/^--user-data-dir=.*tawny-launch-/);
   }, 20000);
 });
 

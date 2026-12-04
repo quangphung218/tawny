@@ -160,7 +160,7 @@ export async function whisperTranscribe(noteId, opts: Record<string, any> = {}) 
   if (ctrl.signal.aborted) return;
   step(2);
   const fd = new FormData(); const c = aiCfg().stt;
-  fd.append('file', wav, 'cu-not.wav'); fd.append('response_format', 'verbose_json'); fd.append('temperature', '0');
+  fd.append('file', wav, 'tawny.wav'); fd.append('response_format', 'verbose_json'); fd.append('temperature', '0');
   // Cả với server người dùng tự chạy: không nạp chữ đoạn trước làm ngữ cảnh (gây lặp câu), chặn token không phải lời nói
   fd.append('no_context', 'true'); fd.append('suppress_nst', 'true');
   const lg = state.settings.language; fd.append('language', lg === 'auto' ? 'auto' : lg === 'en' ? 'en' : 'vi');

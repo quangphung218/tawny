@@ -5,7 +5,7 @@ body:
   - type: markdown
     attributes:
       value: |
-        Thanks for reporting. Security problems go through [SECURITY.md](https://github.com/quangphung218/hootnote/blob/main/SECURITY.md), not here.
+        Thanks for reporting. Security problems go through [SECURITY.md](https://github.com/quangphung218/tawny/blob/main/SECURITY.md), not here.
         Do not attach real meeting recordings, transcripts, calendar entries or API keys: use test data and blur names in screenshots.
   - type: textarea
     id: what
@@ -73,5 +73,5 @@ body:
     attributes:
       label: Logs
       description: |
-        Optional. On macOS the app writes logs to `~/Library/Application Support/hootnote/logs/` (`whisper-server.log`, `diarize.log`). Remove anything private before pasting.
+        Optional. On macOS the app writes logs to `~/Library/Application Support/Tawny/logs/` (`whisper-server.log`, `diarize.log`). Remove anything private before pasting.
       render: text

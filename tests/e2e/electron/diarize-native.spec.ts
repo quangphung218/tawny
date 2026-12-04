@@ -6,7 +6,7 @@ import { expect, test } from '@playwright/test';
 import { launchApp, ROOT, type Launched } from './launch';
 
 /* Tách người nói thật trong Electron (không phải Node): app chạy binary sherpa-onnx-offline-speaker-diarization và model
-   ở resources/diarize (npm run diarize:fetch) qua đúng IPC cu-not:diarize mà renderer gọi. Addon sherpa-onnx-node từng chạy
+   ở resources/diarize (npm run diarize:fetch) qua đúng IPC tawny:diarize mà renderer gọi. Addon sherpa-onnx-node từng chạy
    được bằng Node nhưng hỏng trong Electron ("External buffers are not allowed"), nên test này phải chạy qua app thật.
    Audio: hai câu tiếng Anh do `say` đọc bằng hai giọng khác nhau, ghép thành WAV 16 kHz mono 16 bit như renderer gửi. */
 
@@ -19,7 +19,7 @@ test.skip(process.platform !== 'darwin' || !ready, 'Chưa có binary và model t
 
 const RATE = 16000;
 let run: Launched | null = null;
-const tmp = mkdtempSync(path.join(tmpdir(), 'cu-not-diarize-native-'));
+const tmp = mkdtempSync(path.join(tmpdir(), 'tawny-diarize-native-'));
 test.afterEach(async () => { await run?.close().catch(() => {}); run = null; });
 test.afterAll(() => { rmSync(tmp, { recursive: true, force: true }); });
 
@@ -52,15 +52,15 @@ function speech() {
   return wav(Buffer.concat([parts[0], Buffer.alloc(RATE * 2), parts[1]]));
 }
 
-test('Electron chạy binary sherpa-onnx qua cu-not:diarize: trả khúc người nói và ghi diarize.log', async () => {
+test('Electron chạy binary sherpa-onnx qua tawny:diarize: trả khúc người nói và ghi diarize.log', async () => {
   test.setTimeout(180_000);
   const audio = speech();
   const seconds = (audio.length - 44) / 2 / RATE;
-  run = await launchApp({ env: { CU_NOT_DIARIZE_DIR: DIR } });
+  run = await launchApp({ env: { TAWNY_DIARIZE_DIR: DIR } });
   const { app, page, userData } = run;
   // Tiến trình chính là Electron, không phải Node
   expect(await app.evaluate(() => process.versions.electron)).toBeTruthy();
-  const r = await page.evaluate(([bytes, s]) => (window as any).cuNot.diarize.run(1, new Uint8Array(bytes), s), [[...audio], seconds] as const);
+  const r = await page.evaluate(([bytes, s]) => (window as any).tawny.diarize.run(1, new Uint8Array(bytes), s), [[...audio], seconds] as const);
   expect(r.ok).toBe(true);
   expect(r.segments.length).toBeGreaterThan(0);
   for (const [start, end, speaker] of r.segments) {
@@ -81,9 +81,9 @@ test('audio 1 giây xong trước lần lấy mẫu ps đầu tiên: diarize.log
   const out = path.join(tmp, 'ngan.wav');
   execFileSync('say', ['-o', out, '--file-format=WAVE', `--data-format=LEI16@${RATE}`, 'Hello everyone.']);
   const pcm = Buffer.alloc(RATE * 2); pcmOf(out).copy(pcm);
-  run = await launchApp({ env: { CU_NOT_DIARIZE_DIR: DIR } });
+  run = await launchApp({ env: { TAWNY_DIARIZE_DIR: DIR } });
   const { page, userData } = run;
-  const r = await page.evaluate(bytes => (window as any).cuNot.diarize.run(2, new Uint8Array(bytes), 1), [...wav(pcm)]);
+  const r = await page.evaluate(bytes => (window as any).tawny.diarize.run(2, new Uint8Array(bytes), 1), [...wav(pcm)]);
   expect(r.ok).toBe(true);
   const log = readFileSync(path.join(userData, 'logs', 'diarize.log'), 'utf8');
   const peak = Number(log.match(/peak RSS (\d+) MB/)?.[1]);

@@ -20,17 +20,17 @@ import { destroyPopup, hidePopup, isPopupAction, isPopupSender, popupHover, popu
 import { onShortcutPress, setupShortcut } from './shortcut.js';
 import { createTray, refreshTray, setTrayState, trayRecording, type TrayAction } from './tray.js';
 import { setupUpdater } from './updater.js';
-import { claimSingleInstance, crashNotice, crashTracker, isAppUrl as isAppPageUrl, legacyUserData, secondInstanceAction, shouldHideOnClose, stopJobsOf } from './window-life.js';
+import { claimSingleInstance, crashNotice, crashTracker, isAppUrl as isAppPageUrl, secondInstanceAction, shouldHideOnClose, stopJobsOf } from './window-life.js';
 import { wipeUserData } from './wipe.js';
 
-/* Vỏ desktop của Cú Nốt (docs/spec/quyen-va-chinh-sach.md mục 3, ban-giao-dev.md mục 9) */
+/* Vỏ desktop của Tawny (docs/spec/quyen-va-chinh-sach.md mục 3, ban-giao-dev.md mục 9) */
 
 // Bản đóng gói: gỡ switch Chromium do tiến trình khác truyền vào (--remote-debugging-port, --gpu-launcher…) trước khi
 // Chromium mở cổng DevTools hay tiến trình GPU (electron/launch-guard.ts, #78)
 stripSwitches(process.argv, app.commandLine, app.isPackaged);
 
 const SCHEME = 'app';
-const HOST = 'cu-not';
+const HOST = 'tawny';
 const APP_ORIGIN = `${SCHEME}://${HOST}`;
 // Có biến này (npm run electron:dev) thì nạp Vite dev server, giữ DevTools và tải lại. Bản đóng gói bỏ qua.
 const DEV_URL = devEnv('VITE_DEV_SERVER_URL');
@@ -50,23 +50,10 @@ const CSP = [
 ].join('; ');
 
 // Test e2e dùng thư mục dữ liệu riêng để không đụng dữ liệu thật trên máy. Bản đóng gói bỏ qua (dùng --user-data-dir).
-const USER_DATA = devEnv('CU_NOT_USER_DATA');
-// Spec Electron của dữ liệu cũ (tests/e2e/electron/legacy-user-data.spec.ts) trỏ appData sang thư mục tạm
-const APP_DATA = devEnv('CU_NOT_APP_DATA');
-if (APP_DATA) app.setPath('appData', APP_DATA);
+// Không đặt thì userData là thư mục mặc định của Electron theo productName: ~/Library/Application Support/Tawny,
+// %APPDATA%\Tawny, ~/.config/Tawny.
+const USER_DATA = devEnv('TAWNY_USER_DATA');
 if (USER_DATA) app.setPath('userData', USER_DATA);
-// --user-data-dir (scripts/check-packaged-launch.mjs mở bản đóng gói với thư mục tạm): giữ thư mục đó, không tìm dữ liệu cũ
-else if (!app.commandLine.hasSwitch('user-data-dir')) {
-  // Đổi tên Cú Nốt → Tawny: lần đầu mở Tawny trên máy đã có dữ liệu Cú Nốt thì dùng thẳng thư mục cũ (không chép).
-  // Áp cả khi chạy từ mã nguồn: electron:dev trước đây dùng chung thư mục "hootnote" với bản đóng gói, tạo thư mục Tawny
-  // lúc dev thì bản đóng gói sau đó sẽ không còn thấy dữ liệu cũ. Phải chạy trước claimSingleInstance (khoá theo userData).
-  // Không gọi app.getPath('userData') trước dòng này: lời gọi đó tạo thư mục mới (xem UserDataContext.current).
-  const appData = app.getPath('appData');
-  const current = path.join(appData, app.getName());
-  const legacy = legacyUserData({ platform: process.platform, appData, current, exists: existsSync });
-  if (legacy) app.setPath('userData', legacy);
-  else if (APP_DATA) app.setPath('userData', current);
-}
 
 // Một instance cho mỗi userData (#81): bản thứ hai chạy trên localStorage trống và mất mọi thứ làm ở đó.
 // Mở lần hai thì thoát, instance đang chạy hiện lại cửa sổ (kể cả khi đang ẩn ở menubar).
@@ -76,7 +63,7 @@ const primary = claimSingleInstance(app, () => {
   if (IS_MAC) app.focus({ steal: true });
 });
 
-// Origin cố định app://cu-not để localStorage/IndexedDB giữ nguyên giữa các bản build.
+// Origin cố định app://tawny để localStorage/IndexedDB giữ nguyên giữa các bản build.
 protocol.registerSchemesAsPrivileged([
   { scheme: SCHEME, privileges: { standard: true, secure: true, supportFetchAPI: true, stream: true, codeCache: true } },
 ]);
@@ -122,7 +109,7 @@ function setupPermissions() {
     const st = micStatus();
     return st !== 'denied' && st !== 'restricted';
   });
-  // Nguồn "Micro và âm thanh tab": lấy âm thanh hệ thống bằng loopback. Đường dự phòng khi không có cunot-helper (system-audio.ts).
+  // Nguồn "Micro và âm thanh tab": lấy âm thanh hệ thống bằng loopback. Đường dự phòng khi không có tawny-helper (system-audio.ts).
   ses.setDisplayMediaRequestHandler(async (request, callback) => {
     if (!isAppUrl(request.securityOrigin || request.frame?.url || '')) { callback({}); return; }
     try {
@@ -132,11 +119,11 @@ function setupPermissions() {
       callback({});
     }
   });
-  ipcMain.handle('cu-not:ask-microphone', e => (isAppUrl(e.senderFrame?.url || '') ? askMic() : false));
+  ipcMain.handle('tawny:ask-microphone', e => (isAppUrl(e.senderFrame?.url || '') ? askMic() : false));
 }
 
 /* ---------- Gọi server AI trên máy (Ollama, LM Studio, whisper.cpp) thay cho fetch của renderer ----------
-   net.fetch ở tiến trình chính không gửi Origin app://cu-not nên Ollama không cần OLLAMA_ORIGINS, LM Studio không cần bật CORS. */
+   net.fetch ở tiến trình chính không gửi Origin app://tawny nên Ollama không cần OLLAMA_ORIGINS, LM Studio không cần bật CORS. */
 const LOCAL_HOSTS = new Set(['localhost', '127.0.0.1']);
 interface HttpRequest { url: string; method: string; headers: [string, string][]; body?: Uint8Array }
 // Chỉ cho gọi http(s) tới chính máy này: mọi endpoint chạy thật trong Model AI đều là localhost/127.0.0.1.
@@ -146,12 +133,12 @@ function isLocalUrl(raw: string) {
 
 function setupHttp() {
   const jobs = new Map<string, AbortController>();
-  ipcMain.handle('cu-not:http', async (e, id: number, req: HttpRequest) => {
+  ipcMain.handle('tawny:http', async (e, id: number, req: HttpRequest) => {
     if (!isAppUrl(e.senderFrame?.url || '')) throw new Error('Not allowed');
     if (!req || typeof req.url !== 'string' || !isLocalUrl(req.url)) throw new Error('Only servers on this machine can be called (localhost, 127.0.0.1)');
     const key = `${e.sender.id}:${id}`;
     const ctrl = new AbortController(); jobs.set(key, ctrl);
-    const send = (ev: unknown) => { if (!e.sender.isDestroyed()) e.sender.send('cu-not:http-body', id, ev); };
+    const send = (ev: unknown) => { if (!e.sender.isDestroyed()) e.sender.send('tawny:http-body', id, ev); };
     let res: Response;
     try {
       // Không theo chuyển hướng: tránh bị dẫn ra máy khác.
@@ -170,7 +157,7 @@ function setupHttp() {
     })();
     return { status: res.status, statusText: res.statusText, headers: [...res.headers] };
   });
-  ipcMain.on('cu-not:http-abort', (e, id: number) => { jobs.get(`${e.sender.id}:${id}`)?.abort(); });
+  ipcMain.on('tawny:http-abort', (e, id: number) => { jobs.get(`${e.sender.id}:${id}`)?.abort(); });
   // Renderer crash rồi nạp lại: webContents giữ id, renderer mới đếm id lại từ 0, stream cũ không được gửi lẫn vào request mới
   app.on('render-process-gone', (_e, wc) => stopJobsOf(jobs, wc.id, c => c.abort()));
 }
@@ -199,7 +186,7 @@ function saveKey(id: string, key: string) {
 function setupSecrets() {
   // Gọi đồng bộ (sendSync): màn Model AI cần biết đã có key hay chưa ngay lúc vẽ.
   // 'set'/'delete' còn dùng cho chuyển dữ liệu cũ (data/migrate.ts) và Xoá toàn bộ dữ liệu; không có op đọc key.
-  ipcMain.on('cu-not:secret', (e, op: string, id?: string, value?: string) => {
+  ipcMain.on('tawny:secret', (e, op: string, id?: string, value?: string) => {
     try {
       if (!isAppUrl(e.senderFrame?.url || '')) { e.returnValue = null; return; }
       const ok = safeStorage.isEncryptionAvailable();
@@ -218,14 +205,14 @@ function setupSecrets() {
   });
 
   // Lưu gộp khi gõ (#71, QA-001): renderer vừa ghi localStorage, ghi xuống đĩa ngay thay vì chờ Chromium tự ghi sau vài giây
-  ipcMain.on('cu-not:flush-storage', e => {
+  ipcMain.on('tawny:flush-storage', e => {
     if (!isAppUrl(e.senderFrame?.url || '')) return;
     e.sender.session.flushStorageData();
   });
 
   // Xoá toàn bộ dữ liệu (#93): renderer đã xoá key qua 'delete' ở trên, rồi gọi đây để xoá kho lưu của trang khỏi đĩa
   // (electron/wipe.ts). Xong thì renderer ghi trạng thái trống (không có dữ liệu mẫu).
-  ipcMain.handle('cu-not:wipe', async e => {
+  ipcMain.handle('tawny:wipe', async e => {
     if (!isAppUrl(e.senderFrame?.url || '')) throw new Error('Not allowed');
     await wipeUserData({
       clearStorageData: o => session.defaultSession.clearStorageData(o as Electron.ClearStorageDataOptions),
@@ -237,7 +224,7 @@ function setupSecrets() {
   });
 
   // Kết nối nhà cung cấp đám mây: gọi API ở đây, quy tắc lưu key nằm ở ai-connect.ts.
-  ipcMain.handle('cu-not:ai-connect', async (e, provider: unknown, newKey?: unknown) => {
+  ipcMain.handle('tawny:ai-connect', async (e, provider: unknown, newKey?: unknown) => {
     if (!isAppUrl(e.senderFrame?.url || '')) throw new Error('Not allowed');
     return connect(provider, newKey, {
       listModels: (id, key) => listModels(id, key, (url, init) => net.fetch(url, init)),
@@ -248,9 +235,9 @@ function setupSecrets() {
   });
 
   // Tóm tắt và hỏi đáp qua nhà cung cấp đám mây: gọi API ở đây bằng key đã lưu (hoặc key renderer giữ khi máy không mã hoá được).
-  // Từng mẩu văn bản gửi về qua cu-not:ai-chat-text; kết quả không bao giờ chứa key.
+  // Từng mẩu văn bản gửi về qua tawny:ai-chat-text; kết quả không bao giờ chứa key.
   const chats = new Map<string, AbortController>();
-  ipcMain.handle('cu-not:ai-chat', async (e, id: number, raw: unknown, fresh?: unknown) => {
+  ipcMain.handle('tawny:ai-chat', async (e, id: number, raw: unknown, fresh?: unknown) => {
     if (!isAppUrl(e.senderFrame?.url || '')) throw new Error('Not allowed');
     const req = parseChatRequest(raw);
     if (!req) return { ok: false, kind: 'unsupported' };
@@ -261,13 +248,13 @@ function setupSecrets() {
     try {
       return await cloudChat(req, key, (url, init) => net.fetch(url, init), {
         signal: ctrl.signal,
-        onText: piece => { if (!e.sender.isDestroyed()) e.sender.send('cu-not:ai-chat-text', id, piece); },
+        onText: piece => { if (!e.sender.isDestroyed()) e.sender.send('tawny:ai-chat-text', id, piece); },
         // Máy chủ quá tải, đang chờ gọi lại: renderer hiện "Đang thử lại…" ở hộp tiến trình
-        onRetry: ({ attempt, max }) => { if (!e.sender.isDestroyed()) e.sender.send('cu-not:ai-chat-retry', id, attempt, max); },
+        onRetry: ({ attempt, max }) => { if (!e.sender.isDestroyed()) e.sender.send('tawny:ai-chat-retry', id, attempt, max); },
       });
     } finally { chats.delete(job); }
   });
-  ipcMain.on('cu-not:ai-chat-abort', (e, id: number) => { chats.get(`${e.sender.id}:${id}`)?.abort(); });
+  ipcMain.on('tawny:ai-chat-abort', (e, id: number) => { chats.get(`${e.sender.id}:${id}`)?.abort(); });
   app.on('render-process-gone', (_e, wc) => stopJobsOf(chats, wc.id, c => c.abort()));
 }
 
@@ -359,7 +346,7 @@ function createWindow() {
 
 /* ---------- Renderer crash hay treo (#87) ---------- */
 const crashes = crashTracker();
-// Trang nạp lại sau crash đọc một lần qua cu-not:crash-notice (preload), rồi báo bằng toast
+// Trang nạp lại sau crash đọc một lần qua tawny:crash-notice (preload), rồi báo bằng toast
 const notice = crashNotice();
 // Người dùng đã chọn Tải lại ở hộp "không phản hồi": lần crash do forcefullyCrashRenderer tải lại luôn, không hỏi thêm
 let reloadChosen = false;
@@ -369,7 +356,7 @@ function onRendererGone(win: BrowserWindow, d: Electron.RenderProcessGoneDetails
   if (d.reason === 'clean-exit' || quitting || win.isDestroyed()) return;
   hangAsk?.abort();
   const recording = trayRecording();
-  console.error(`[cu-not] renderer gone (${d.reason}, code ${d.exitCode})${recording ? ' while recording' : ''}`);
+  console.error(`[tawny] renderer gone (${d.reason}, code ${d.exitCode})${recording ? ' while recording' : ''}`);
   // Renderer đã mất: icon menubar và phím tắt không còn coi là đang ghi
   setTrayState({ active: false });
   notice.set({ recording });
@@ -408,14 +395,14 @@ async function askWhenUnresponsive(win: BrowserWindow) {
 }
 
 function setupCrashNotice() {
-  // Gọi đồng bộ lúc preload chạy, như cu-not:whisper: null nếu lần nạp này không phải sau crash
-  ipcMain.on('cu-not:crash-notice', e => { e.returnValue = isAppUrl(e.senderFrame?.url || '') ? notice.take() : null; });
+  // Gọi đồng bộ lúc preload chạy, như tawny:whisper: null nếu lần nạp này không phải sau crash
+  ipcMain.on('tawny:crash-notice', e => { e.returnValue = isAppUrl(e.senderFrame?.url || '') ? notice.take() : null; });
 }
 
 /* ---------- whisper.cpp đóng gói: chạy trước khi mở cửa sổ để preload có sẵn địa chỉ ---------- */
 function setupWhisper() {
   // Gọi đồng bộ (sendSync) lúc preload chạy: rỗng nếu app không có whisper.cpp. log là đường dẫn thật trong userData.
-  ipcMain.on('cu-not:whisper', e => { e.returnValue = isAppUrl(e.senderFrame?.url || '') && whisperEndpoint() ? { endpoint: whisperEndpoint(), log: whisperLogFile() } : null; });
+  ipcMain.on('tawny:whisper', e => { e.returnValue = isAppUrl(e.senderFrame?.url || '') && whisperEndpoint() ? { endpoint: whisperEndpoint(), log: whisperLogFile() } : null; });
   // Thoát app thì tắt server, chờ nó thoát hẳn rồi mới thoát tiếp
   let stopped = false;
   app.on('will-quit', e => {
@@ -429,7 +416,7 @@ function setupWhisper() {
 
 // Instance thứ hai: đang thoát, không mở cửa sổ, tray hay phím tắt
 if (primary) app.whenReady().then(async () => {
-  // Chạy bằng electron:dev thì Dock hiện icon của Electron, thay bằng icon Cú Nốt.
+  // Chạy bằng electron:dev thì Dock hiện icon của Electron, thay bằng icon Tawny.
   if (DEV_URL && IS_MAC && existsSync(ICON)) app.dock?.setIcon(ICON);
   serveApp();
   setupPermissions();
@@ -439,13 +426,13 @@ if (primary) app.whenReady().then(async () => {
   setupCrashNotice();
   // Cập nhật qua GitHub Releases (electron/updater.ts): kiểm sau 30 giây rồi mỗi 6 giờ; đang ghi âm thì không khởi động lại
   setupUpdater({ isAppUrl, recording: trayRecording, window: () => mainWindow });
-  // Âm thanh của máy qua cunot-helper; app thoát thì tắt helper
+  // Âm thanh của máy qua tawny-helper; app thoát thì tắt helper
   setupSystemAudio(isAppUrl);
   app.on('will-quit', killSystemAudioNow);
   process.on('exit', killSystemAudioNow);
-  // Lịch trên máy Mac qua cunot-helper events
+  // Lịch trên máy Mac qua tawny-helper events
   setupCalendar(isAppUrl);
-  // App họp đang dùng micro qua cunot-helper mic-users --watch
+  // App họp đang dùng micro qua tawny-helper mic-users --watch
   setupMeetingDetect(isAppUrl);
   app.on('will-quit', killMeetingDetectNow);
   process.on('exit', killMeetingDetectNow);
@@ -458,7 +445,7 @@ if (primary) app.whenReady().then(async () => {
   // Bấm icon trên Dock: hiện lại cửa sổ đang ẩn, không tạo cửa sổ thứ hai
   app.on('activate', showMainWindow);
   // Máy ngủ/thức: renderer tự dừng ghi khi máy ngủ
-  const sendPower = (ev: 'suspend' | 'resume') => { if (mainWindow && !mainWindow.isDestroyed()) mainWindow.webContents.send('cu-not:power', ev); };
+  const sendPower = (ev: 'suspend' | 'resume') => { if (mainWindow && !mainWindow.isDestroyed()) mainWindow.webContents.send('tawny:power', ev); };
   powerMonitor.on('suspend', () => sendPower('suspend'));
   powerMonitor.on('resume', () => sendPower('resume'));
   setupTray();
@@ -475,23 +462,23 @@ function setupPopup() {
   });
   // Chỉ cửa sổ chính được hiện/ẩn popup (isAppUrl đã loại popup.html, so thêm webContents cho chắc)
   const fromMain = (e: Electron.IpcMainEvent) => isAppUrl(e.senderFrame?.url || '') && !isPopupSender(e.sender);
-  ipcMain.on('cu-not:popup-show', (e, card: unknown) => { if (fromMain(e)) showPopup(card); });
-  ipcMain.on('cu-not:popup-hide', e => { if (fromMain(e)) hidePopup(); });
+  ipcMain.on('tawny:popup-show', (e, card: unknown) => { if (fromMain(e)) showPopup(card); });
+  ipcMain.on('tawny:popup-hide', e => { if (fromMain(e)) hidePopup(); });
   // Tin từ trang popup: chỉ nhận từ đúng webContents của popup
-  ipcMain.on('cu-not:popup-size', (e, h: unknown) => { if (isPopupSender(e.sender)) popupResize(h); });
-  ipcMain.on('cu-not:popup-hover', (e, on: unknown) => { if (isPopupSender(e.sender)) popupHover(on); });
-  ipcMain.on('cu-not:popup-act', (e, a: unknown) => {
+  ipcMain.on('tawny:popup-size', (e, h: unknown) => { if (isPopupSender(e.sender)) popupResize(h); });
+  ipcMain.on('tawny:popup-hover', (e, on: unknown) => { if (isPopupSender(e.sender)) popupHover(on); });
+  ipcMain.on('tawny:popup-act', (e, a: unknown) => {
     if (!isPopupSender(e.sender) || !isPopupAction(a)) return;
     hidePopup();
     // Ghi âm cần cửa sổ (hộp xin quyền micro, màn ghi chú) nên hiện cửa sổ trước
     if (a === 'rec') showMainWindow();
-    if (mainWindow && !mainWindow.isDestroyed()) mainWindow.webContents.send('cu-not:popup-action', a);
+    if (mainWindow && !mainWindow.isDestroyed()) mainWindow.webContents.send('tawny:popup-action', a);
   });
 }
 
 /* ---------- Icon menubar (macOS): trạng thái ghi từ renderer, Bắt đầu/Dừng ghi gửi lại cửa sổ chính ---------- */
 function setupTray() {
-  ipcMain.on('cu-not:rec-state', (e, s: unknown) => { if (isAppUrl(e.senderFrame?.url || '')) setTrayState(s); });
+  ipcMain.on('tawny:rec-state', (e, s: unknown) => { if (isAppUrl(e.senderFrame?.url || '')) setTrayState(s); });
   // electron:dev không có dist/ mới nhất: lấy thẳng public/tray
   const iconDir = DEV_URL ? path.join(app.getAppPath(), 'public', 'tray') : path.join(WEB_ROOT, 'tray');
   createTray({
@@ -500,14 +487,14 @@ function setupTray() {
     onAction(a: TrayAction) {
       // Bắt đầu ghi cần cửa sổ (hộp xin quyền micro, màn ghi chú) nên hiện cửa sổ trước
       if (a === 'start') showMainWindow();
-      if (mainWindow && !mainWindow.isDestroyed()) mainWindow.webContents.send('cu-not:tray-action', a);
+      if (mainWindow && !mainWindow.isDestroyed()) mainWindow.webContents.send('tawny:tray-action', a);
     },
   });
 }
 /* ---------- Ngôn ngữ giao diện (electron/i18n.ts): renderer báo lúc khởi động và mỗi lần đổi ở Cài đặt ---------- */
 function setupLocale() {
   // Chỉ cửa sổ chính (isAppUrl đã loại popup.html, so thêm webContents cho chắc), chỉ 'en' | 'vi'
-  ipcMain.on('cu-not:set-locale', (e, l: unknown) => {
+  ipcMain.on('tawny:set-locale', (e, l: unknown) => {
     if (!isAppUrl(e.senderFrame?.url || '') || isPopupSender(e.sender)) return;
     setMainLocale(l);
   });
@@ -520,7 +507,7 @@ function setupGlobalShortcut() {
   setupShortcut(isAppUrl, () => onShortcutPress({
     recording: trayRecording,
     showWindow: showMainWindow,
-    send: () => { if (mainWindow && !mainWindow.isDestroyed()) mainWindow.webContents.send('cu-not:shortcut-toggle'); },
+    send: () => { if (mainWindow && !mainWindow.isDestroyed()) mainWindow.webContents.send('tawny:shortcut-toggle'); },
   }));
 }
 app.on('window-all-closed', () => { if (!IS_MAC) app.quit(); });

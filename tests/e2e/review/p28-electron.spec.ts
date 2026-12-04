@@ -2,7 +2,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { _electron as electron, expect, test, type ElectronApplication, type Page } from '@playwright/test';
-import { launchApp, ROOT, STORE_KEY, type Launched } from '../electron/launch';
+import { assertTempUserData, launchApp, ROOT, STORE_KEY, type Launched } from '../electron/launch';
 import { around, GREEN, mark } from '../evidence/mark';
 import { FAKE_MEDIA_ARGS, PENDING_KEY, recordFor, recordFromHome, watchModals, watchProcBar } from '../recording/helpers';
 import { EVIDENCE, markBlank, markShot, median, note, putMetric, round, seedNotes } from './helpers';
@@ -19,17 +19,19 @@ test.describe.configure({ mode: 'serial' });
 
 const FAKE_HELPER = path.join(ROOT, 'tests', 'e2e', 'electron', 'fake-helper.mjs');
 const BAD_WHISPER = path.join(import.meta.dirname, 'fake-whisper-bad.mjs');
-const BASE_ENV = { CU_NOT_WHISPER_BIN: 'off' };
+const BASE_ENV = { TAWNY_WHISPER_BIN: 'off' };
 
 type Opened = { app: ElectronApplication; page: Page; firstWindowMs: number; t0: number };
 /** Mở lại app trên thư mục dữ liệu có sẵn (launchApp đã biên dịch electron/), không đụng tới dữ liệu */
 async function reopen(userData: string, args: string[] = [], env: Record<string, string> = BASE_ENV): Promise<Opened> {
   const t0 = performance.now();
-  const app = await electron.launch({ args: ['--use-mock-keychain', ...args, ROOT], cwd: ROOT, env: { ...process.env, CU_NOT_USER_DATA: userData, VITE_DEV_SERVER_URL: '', ...env } });
+  const app = await electron.launch({ args: ['--use-mock-keychain', ...args, ROOT], cwd: ROOT, env: { ...process.env, TAWNY_USER_DATA: userData, VITE_DEV_SERVER_URL: '', ...env } });
   const page = await app.firstWindow();
-  return { app, page, firstWindowMs: performance.now() - t0, t0 };
+  const firstWindowMs = performance.now() - t0;
+  await assertTempUserData(app);
+  return { app, page, firstWindowMs, t0 };
 }
-/** Cho micro giả không cần hộp xin quyền; hộp "Cú Nốt đang ghi âm" khi thoát chọn Vẫn đóng */
+/** Cho micro giả không cần hộp xin quyền; hộp "Tawny đang ghi âm" khi thoát chọn Vẫn đóng */
 async function allowMedia(app: ElectronApplication, page: Page) {
   page.on('dialog', d => { d.accept().catch(() => {}); });
   await app.evaluate(({ dialog, session }) => {
@@ -237,7 +239,7 @@ test('@p28 (c) mở app với dữ liệu hỏng trong STORE_KEY: JSON bị cắ
 });
 
 /* ---------- (d) bản ghi dở khi đóng cửa sổ, thoát app, tắt ngang ---------- */
-const REC_ENV = { CU_NOT_WHISPER_BIN: 'off', CU_NOT_HELPER: FAKE_HELPER };
+const REC_ENV = { TAWNY_WHISPER_BIN: 'off', TAWNY_HELPER: FAKE_HELPER };
 /** Không có lịch họp chen thẻ, không hỏi gửi âm thanh lên Google, ghi ngay không hộp kiểm tra và đếm ngược */
 const recSettings = (source: string, autoEnhance: boolean) => (s: any) => {
   s.notes = s.notes.filter((n: any) => !n.calendar);
@@ -271,7 +273,7 @@ async function checkRecovery(userData: string, id: string, label: string) {
     const shown = await expect(title).toHaveText('Khôi phục bản ghi dang dở?', { timeout: 8000 }).then(() => true, () => false);
     const state = await page.evaluate(async ({ k, pk, id }) => {
       const parts: string[] = await new Promise(res => {
-        const r = indexedDB.open('cu-not-audio');
+        const r = indexedDB.open('tawny-audio');
         r.onerror = () => res([]);
         r.onsuccess = () => {
           const db = r.result;
@@ -359,14 +361,14 @@ test('@p28 (d3) đang ghi, app bị tắt ngang (SIGKILL): mở lại có khôi 
 for (const mode of ['error', 'slow'] as const) {
   test(`@p28 (e) whisper-server giả ${mode === 'error' ? 'trả lỗi 500' : 'không trả lời'}: giao diện báo gì sau khi dừng ghi`, async () => {
     test.setTimeout(180_000);
-    const tmp = mkdtempSync(path.join(tmpdir(), 'cu-not-p28-whisper-'));
+    const tmp = mkdtempSync(path.join(tmpdir(), 'tawny-p28-whisper-'));
     const bin = path.join(tmp, 'whisper-server');
     writeFileSync(bin, `#!/bin/sh\nexec "${process.execPath}" "${BAD_WHISPER}" "$@"\n`, { mode: 0o755 });
     const model = path.join(tmp, 'ggml-test.bin');
     writeFileSync(model, 'fake model');
     let run: Launched | null = null;
     try {
-      run = await launchApp({ args: FAKE_MEDIA_ARGS, env: { CU_NOT_WHISPER_BIN: bin, CU_NOT_WHISPER_MODEL: model, FAKE_WHISPER_MODE: mode, FAKE_WHISPER_DELAY_MS: '120000' } });
+      run = await launchApp({ args: FAKE_MEDIA_ARGS, env: { TAWNY_WHISPER_BIN: bin, TAWNY_WHISPER_MODEL: model, FAKE_WHISPER_MODE: mode, FAKE_WHISPER_DELAY_MS: '120000' } });
       const { app, page } = run;
       await allowMedia(app, page);
       // Tự xử lý sau khi ghi (mặc định), chưa chọn model tóm tắt như người mới

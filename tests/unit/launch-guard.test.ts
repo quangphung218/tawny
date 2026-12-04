@@ -18,7 +18,7 @@ describe('devEnv: biến dev và e2e', () => {
   const env = Object.fromEntries(DEV_ENV.map(n => [n, `/tmp/ke-gian/${n}`]));
 
   it('đủ 7 biến mà electron/ từng đọc', () => {
-    expect([...DEV_ENV].sort()).toEqual(['CU_NOT_APP_DATA', 'CU_NOT_DIARIZE_DIR', 'CU_NOT_HELPER', 'CU_NOT_USER_DATA', 'CU_NOT_WHISPER_BIN', 'CU_NOT_WHISPER_MODEL', 'CU_NOT_WHISPER_VAD', 'VITE_DEV_SERVER_URL']);
+    expect([...DEV_ENV].sort()).toEqual(['TAWNY_DIARIZE_DIR', 'TAWNY_HELPER', 'TAWNY_USER_DATA', 'TAWNY_WHISPER_BIN', 'TAWNY_WHISPER_MODEL', 'TAWNY_WHISPER_VAD', 'VITE_DEV_SERVER_URL']);
   });
 
   for (const name of DEV_ENV) {
@@ -29,10 +29,10 @@ describe('devEnv: biến dev và e2e', () => {
   }
 
   it('mặc định lấy app.isPackaged và process.env', () => {
-    vi.stubEnv('CU_NOT_HELPER', '/bin/sh');
-    expect(devEnv('CU_NOT_HELPER')).toBe('/bin/sh');
+    vi.stubEnv('TAWNY_HELPER', '/bin/sh');
+    expect(devEnv('TAWNY_HELPER')).toBe('/bin/sh');
     el.packaged = true;
-    expect(devEnv('CU_NOT_HELPER')).toBeUndefined();
+    expect(devEnv('TAWNY_HELPER')).toBeUndefined();
   });
 });
 
@@ -40,7 +40,7 @@ describe('stripSwitches: switch Chromium', () => {
   // Switch chạy được lệnh hay mở cổng điều khiển mà fuse không chặn; inspect: fuse đã chặn, gỡ thêm cho chắc
   const DANGEROUS = ['--remote-debugging-port=9222', '--remote-debugging-pipe', '--gpu-launcher=/tmp/x.sh', '--renderer-cmd-prefix=/tmp/x.sh',
     '--utility-cmd-prefix=/tmp/x.sh', '--inspect=9229', '--inspect-brk', '--remote-allow-origins=*', '--disable-web-security', '--no-sandbox', '-js-flags=--x'];
-  const argv = ['/Applications/CuNot.app/Contents/MacOS/CuNot', ...DANGEROUS, '--user-data-dir=/tmp/u'];
+  const argv = ['/Applications/Tawny.app/Contents/MacOS/Tawny', ...DANGEROUS, '--user-data-dir=/tmp/u'];
   const names = (a: string[]) => a.map(x => /^--?([^=]+)/.exec(x)![1]);
 
   it('đọc tên switch: --a, --a=b, -a; bỏ tham số thường và phần sau "--"', () => {
@@ -102,7 +102,7 @@ describe('guard: electron/*.ts chỉ đọc biến môi trường qua devEnv', (
 
   it('bộ quét bắt mọi cách viết', () => {
     for (const src of [
-      'const a = process.env.CU_NOT_HELPER;',
+      'const a = process.env.TAWNY_HELPER;',
       'const a = process.env["X"];',
       'const a = process\n  .env.X;',
       "const a = process['env'].X;",
@@ -115,7 +115,7 @@ describe('guard: electron/*.ts chỉ đọc biến môi trường qua devEnv', (
       "const p = require('node:process');",
       'f(process.env);',
     ]) expect(envReads(src), src).not.toEqual([]);
-    for (const src of ['// process.env.X trong comment', '/* process.env.X */', "const s = devEnv('CU_NOT_HELPER');", 'const url = "http://x"; // process.env']) {
+    for (const src of ['// process.env.X trong comment', '/* process.env.X */', "const s = devEnv('TAWNY_HELPER');", 'const url = "http://x"; // process.env']) {
       expect(envReads(src), src).toEqual([]);
     }
   });

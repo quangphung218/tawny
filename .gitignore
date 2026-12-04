@@ -13,7 +13,7 @@ resources/whisper/src
 resources/whisper-dev
 # whisper.cpp đã kiểm, chép để electron-builder đóng gói (scripts/whisper-bundle.mjs)
 resources/whisper-bundle
-# cunot-helper đã build và ký (scripts/build-native.mjs)
+# tawny-helper đã build và ký (scripts/build-native.mjs)
 resources/native
 # model, binary tách người nói và gói sherpa-onnx tải về (scripts/fetch-diarize.mjs)
 resources/diarize

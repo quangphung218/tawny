@@ -10,13 +10,13 @@ import { renderAI } from '../../src/screens/ai';
 
 /* Lời thoại qua OpenAI (Whisper), Deepgram chưa nối: ẩn khỏi Model AI, cấu hình cũ đang chọn chúng chuyển sang whisper.cpp. */
 const HIDDEN = ['openai-stt', 'deepgram'];
-const desktop = () => { (window as any).cuNot = { platform: 'darwin', askMicrophone: async () => true, whisper: { endpoint: 'http://127.0.0.1:51234' } }; };
+const desktop = () => { (window as any).tawny = { platform: 'darwin', askMicrophone: async () => true, whisper: { endpoint: 'http://127.0.0.1:51234' } }; };
 const sttCards = () => [...document.querySelectorAll('[data-action="ai-provider"][data-slot="stt"]')].map(b => (b as HTMLElement).dataset.value);
 const sttBlock = () => (document.querySelector('section.ai-slot[aria-labelledby="ai-stt-title"]') as HTMLElement).textContent || '';
-const stored = () => JSON.parse(localStorage.getItem('hat-ghi-chu-proto-v1') as string).settings.ai;
+const stored = () => JSON.parse(localStorage.getItem('tawny-v1') as string).settings.ai;
 
 beforeEach(() => { replaceState(fresh()); mountApp(); ui.aiDraft = null; });
-afterEach(() => { delete (window as any).cuNot; });
+afterEach(() => { delete (window as any).tawny; });
 
 describe('danh sách nguồn lời thoại', () => {
   it('giữ OpenAI, Deepgram trong STT_PROVIDERS (isCloud, migration key) nhưng provList bỏ', () => {

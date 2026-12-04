@@ -2,8 +2,8 @@ import { app, globalShortcut, ipcMain } from 'electron';
 import { t } from './i18n.js';
 
 /* Phím tắt toàn cục bắt đầu/dừng ghi (chỉ desktop). Đăng ký bằng globalShortcut ở tiến trình chính; khi bấm thì onToggle
-   gửi cu-not:shortcut-toggle cho cửa sổ chính, renderer tự quyết bắt đầu hay dừng (src/desktop/shortcut.ts).
-   IPC: cu-not:shortcut-get → ShortcutState; cu-not:shortcut-set (accelerator | null) → ShortcutResult. Khớp src/platform/bridge.ts.
+   gửi tawny:shortcut-toggle cho cửa sổ chính, renderer tự quyết bắt đầu hay dừng (src/desktop/shortcut.ts).
+   IPC: tawny:shortcut-get → ShortcutState; tawny:shortcut-set (accelerator | null) → ShortcutResult. Khớp src/platform/bridge.ts.
    Lúc khởi động không đăng ký phím nào: renderer gửi phím đã lưu (applySavedShortcut), người đã tắt thì không lúc nào có phím (#83). */
 
 /** ⌘⌥⇧R / Ctrl+Alt+Shift+R. Không dùng ⌘⇧R: trình duyệt dùng để tải lại trang, VS Code dùng cho Refactor (#83).
@@ -124,8 +124,8 @@ export function onShortcutPress(d: ShortcutPressDeps) {
 /** Mở IPC cho cửa sổ chính, gỡ phím khi app thoát. Chưa đăng ký phím nào cho tới khi renderer gửi phím đã lưu */
 export function setupShortcut(isAppUrl: (url: string) => boolean, onToggle: () => void): ShortcutController {
   const ctl = createShortcutController(onToggle, null);
-  ipcMain.handle('cu-not:shortcut-get', (e): ShortcutState => (isAppUrl(e.senderFrame?.url || '') ? ctl.state() : { accelerator: null, registered: false }));
-  ipcMain.handle('cu-not:shortcut-set', (e, raw: unknown): ShortcutResult => {
+  ipcMain.handle('tawny:shortcut-get', (e): ShortcutState => (isAppUrl(e.senderFrame?.url || '') ? ctl.state() : { accelerator: null, registered: false }));
+  ipcMain.handle('tawny:shortcut-set', (e, raw: unknown): ShortcutResult => {
     if (!isAppUrl(e.senderFrame?.url || '')) return { ok: false, error: t('shortcut.notAllowed'), accelerator: ctl.state().accelerator };
     return ctl.set(raw);
   });

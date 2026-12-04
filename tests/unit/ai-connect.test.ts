@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { connect, keyHint, type ConnectDeps } from '../../electron/ai-connect';
 import type { ListResult } from '../../electron/cloud-models';
 
-/* Quy tắc kết nối ở tiến trình chính (handler cu-not:ai-connect): Keychain là Map trong bộ nhớ, listModels là mock. */
+/* Quy tắc kết nối ở tiến trình chính (handler tawny:ai-connect): Keychain là Map trong bộ nhớ, listModels là mock. */
 
 const OLD = 'sk-OLD-saved-key-1111';
 const NEW = 'sk-NEW-fresh-key-2222';

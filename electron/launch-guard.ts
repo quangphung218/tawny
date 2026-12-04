@@ -1,7 +1,7 @@
 import { app } from 'electron';
 
-/* Bản đóng gói không nhận đầu vào lúc khởi động từ tiến trình khác trên máy (#78). Tiến trình nào mở được CuNot.app với
-   biến môi trường hay switch của nó cũng được macOS tính quyền Micro, Âm thanh của máy, Lịch của Cú Nốt.
+/* Bản đóng gói không nhận đầu vào lúc khởi động từ tiến trình khác trên máy (#78). Tiến trình nào mở được Tawny.app với
+   biến môi trường hay switch của nó cũng được macOS tính quyền Micro, Âm thanh của máy, Lịch của Tawny.
    - Node (ELECTRON_RUN_AS_NODE, NODE_OPTIONS, --inspect): chặn bằng Electron fuses trong electron-builder.yml.
    - Biến môi trường dev và e2e: devEnv() trả undefined khi app.isPackaged. Mọi chỗ trong electron/ đọc biến qua đây
      (tests/unit/launch-guard.test.ts quét để không ai đọc process.env trực tiếp).
@@ -11,13 +11,12 @@ import { app } from 'electron';
 /** Biến chỉ dành cho electron:dev và test e2e chạy từ mã nguồn */
 export const DEV_ENV = [
   'VITE_DEV_SERVER_URL',
-  'CU_NOT_USER_DATA',
-  'CU_NOT_APP_DATA',
-  'CU_NOT_HELPER',
-  'CU_NOT_WHISPER_BIN',
-  'CU_NOT_WHISPER_MODEL',
-  'CU_NOT_WHISPER_VAD',
-  'CU_NOT_DIARIZE_DIR',
+  'TAWNY_USER_DATA',
+  'TAWNY_HELPER',
+  'TAWNY_WHISPER_BIN',
+  'TAWNY_WHISPER_MODEL',
+  'TAWNY_WHISPER_VAD',
+  'TAWNY_DIARIZE_DIR',
 ] as const;
 export type DevEnvName = (typeof DEV_ENV)[number];
 

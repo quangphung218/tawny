@@ -8,7 +8,7 @@ Tawny handles meeting audio, transcripts and API keys on people's own computers,
 
 Report it privately through GitHub Security Advisories:
 
-1. Go to <https://github.com/quangphung218/hootnote/security/advisories/new> (repository **Security** tab › **Report a vulnerability**).
+1. Go to <https://github.com/quangphung218/tawny/security/advisories/new> (repository **Security** tab › **Report a vulnerability**).
 2. Describe the problem, the affected version or commit, steps to reproduce, and what an attacker could do.
 3. Do not include real meeting recordings, transcripts or working API keys. Use test data.
 

@@ -78,7 +78,7 @@ describe('isNewer: chỉ nhận bản mới hơn', () => {
 
 describe('releaseUrl', () => {
   it('trang release HTTPS của đúng tag', () => {
-    expect(releaseUrl('quangphung218', 'hootnote', '0.2.0')).toBe('https://github.com/quangphung218/hootnote/releases/tag/v0.2.0');
+    expect(releaseUrl('quangphung218', 'tawny', '0.2.0')).toBe('https://github.com/quangphung218/tawny/releases/tag/v0.2.0');
     expect(releaseUrl('o', 'r', 'v1.0.0')).toBe('https://github.com/o/r/releases/tag/v1.0.0');
   });
 });

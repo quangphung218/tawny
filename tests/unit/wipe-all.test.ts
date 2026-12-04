@@ -12,7 +12,7 @@ import { audioURLs } from '../../src/recording/files';
 import { render } from '../../src/router';
 import { policyItems } from '../../src/screens/settings';
 
-/* Bản desktop (có window.cuNot): Cài đặt › Dữ liệu có Xoá toàn bộ dữ liệu thay cho Đặt lại dữ liệu demo. */
+/* Bản desktop (có window.tawny): Cài đặt › Dữ liệu có Xoá toàn bộ dữ liệu thay cho Đặt lại dữ liệu demo. */
 function click(el: Element | null) { expect(el).not.toBeNull(); onClick({ target: el, preventDefault() {} }); }
 function open(hash: string) { history.replaceState(null, '', hash); render(); }
 const $ = (s: string) => document.querySelector<HTMLElement>(s);
@@ -25,10 +25,10 @@ beforeEach(() => {
   Object.assign(rec, { active: false, noteId: null });
   vi.spyOn(AudioDB, 'clear').mockResolvedValue(undefined);
 });
-afterEach(() => { closeModal(true); delete (window as any).cuNot; resetSecretsForTest(); vi.restoreAllMocks(); });
+afterEach(() => { closeModal(true); delete (window as any).tawny; resetSecretsForTest(); vi.restoreAllMocks(); });
 
 describe('desktop: Xoá toàn bộ dữ liệu', () => {
-  beforeEach(() => { (window as any).cuNot = { platform: 'darwin', askMicrophone: async () => true }; });
+  beforeEach(() => { (window as any).tawny = { platform: 'darwin', askMicrophone: async () => true }; });
 
   it('Cài đặt › Dữ liệu có nút Xoá toàn bộ, không còn Đặt lại dữ liệu demo', () => {
     open('#/settings');
@@ -87,7 +87,7 @@ describe('desktop: Xoá toàn bộ dữ liệu', () => {
       set: vi.fn((id: string, v: string) => { chain.set(id, v); return true; }),
       delete: vi.fn((id: string) => { chain.delete(id); }),
     };
-    (window as any).cuNot.secrets = secrets; resetSecretsForTest();
+    (window as any).tawny.secrets = secrets; resetSecretsForTest();
     setKey(aiCfg().profiles, 'openai', 'sk-openai'); setKey(aiCfg().profiles, 'anthropic', 'sk-ant');
     expect(hasKey(aiCfg().profiles, 'openai')).toBe(true);
     wipeAll();
@@ -111,11 +111,11 @@ describe('desktop: Xoá toàn bộ dữ liệu', () => {
     expect(state.notes).toEqual([]);
   });
 
-  it('#93: tiến trình chính xoá kho lưu trên đĩa (cu-not:wipe), xong mới ghi lại trạng thái trống, rồi mới báo đã xoá', async () => {
+  it('#93: tiến trình chính xoá kho lưu trên đĩa (tawny:wipe), xong mới ghi lại trạng thái trống, rồi mới báo đã xoá', async () => {
     let done!: (v: boolean) => void;
     const order: string[] = [];
     const wipe = vi.fn(() => { order.push('wipe'); mem.clear(); return new Promise<boolean>(r => { done = r; }); });
-    (window as any).cuNot.wipe = wipe;
+    (window as any).tawny.wipe = wipe;
     // clearStorageData đóng kết nối IndexedDB: AudioDB bỏ handle trước và sau khi main xoá (vòng sửa 1)
     vi.spyOn(AudioDB, 'forget').mockImplementation(() => { order.push('forget'); });
     open('#/settings');
@@ -137,8 +137,8 @@ describe('desktop: Xoá toàn bộ dữ liệu', () => {
   it.each([
     ['ném lỗi', async () => { throw new Error('ipc'); }],
     ['trả false', async () => false],
-  ])('#93: cu-not:wipe %s: vẫn ghi trạng thái trống, về người mới, nhưng không báo đã xoá mà báo cách xoá lại', async (_, impl) => {
-    (window as any).cuNot.wipe = vi.fn(impl);
+  ])('#93: tawny:wipe %s: vẫn ghi trạng thái trống, về người mới, nhưng không báo đã xoá mà báo cách xoá lại', async (_, impl) => {
+    (window as any).tawny.wipe = vi.fn(impl);
     open('#/settings');
     click($('[data-action="wipe-all"]'));
     $('#modal-root [data-action="confirm-ok"]')!.click();
@@ -151,8 +151,8 @@ describe('desktop: Xoá toàn bộ dữ liệu', () => {
     expect(await wipeAll()).toBe(false);
   });
 
-  it('bản web (không có cu-not:wipe): wipeAll trả true', async () => {
-    delete (window as any).cuNot;
+  it('bản web (không có tawny:wipe): wipeAll trả true', async () => {
+    delete (window as any).tawny;
     expect(await wipeAll()).toBe(true);
   });
 

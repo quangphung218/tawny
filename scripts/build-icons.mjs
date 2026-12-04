@@ -1,15 +1,15 @@
 // npm run icons:build: sinh icon app từ một file SVG 1024×1024 (docs/icon-preview.html so các mẫu).
 // Vẽ bằng Chromium của Playwright để mỗi cỡ được vẽ lại từ vector (16px vẫn nét), đóng icns bằng iconutil của macOS.
-// Đổi mẫu: sửa SOURCE, hoặc chạy `npm run icons:build -- assets/icon/cunot-a-face.svg`.
+// Đổi mẫu: sửa SOURCE, hoặc chạy `npm run icons:build -- assets/icon/tawny-a-face.svg`.
 import { execFileSync } from 'node:child_process';
 import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { chromium } from '@playwright/test';
 
-const SOURCE = process.argv[2] || 'assets/icon/cunot-d-wave-note.svg';
+const SOURCE = process.argv[2] || 'assets/icon/tawny-d-wave-note.svg';
 // Ở 16 và 32px sóng âm và dòng kẻ của mẫu D nhoè nên dùng bản giản lược; truyền mẫu khác qua argv thì dùng chung một file.
-const SMALL_SOURCE = process.argv[2] ? SOURCE : 'assets/icon/cunot-d-wave-note-small.svg';
+const SMALL_SOURCE = process.argv[2] ? SOURCE : 'assets/icon/tawny-d-wave-note-small.svg';
 const SMALL_MAX = 32;
 const SIZES = [16, 32, 64, 128, 256, 512, 1024];
 // Favicon và apple-touch-icon cắt sát khung bo góc (bỏ lề và bóng của lưới macOS) để hình to nhất trong tab và trên iOS.
@@ -65,7 +65,7 @@ try {
   }
 
   // Bộ iconset chuẩn của macOS: mỗi cỡ một bản @1x và @2x
-  const dir = mkdtempSync(path.join(tmpdir(), 'cunot-icon-'));
+  const dir = mkdtempSync(path.join(tmpdir(), 'tawny-icon-'));
   const iconset = path.join(dir, 'icon.iconset');
   mkdirSync(iconset);
   for (const size of [16, 32, 128, 256, 512]) {

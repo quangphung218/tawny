@@ -6,15 +6,15 @@ import { FAKE_MEDIA_ARGS, currentNoteId, noteOf, recordFor, waitRecording } from
 import { launchApp, STORE_KEY, todayAt, type Launched } from './launch';
 
 /* Tách người nói (src/transcript/diarize.ts, electron/diarize.ts): ghi "Micro và âm thanh của máy" với micro giả của Chromium
-   và cunot-helper giả (kênh máy là sóng sin 440 Hz từ đầu), whisper-server giả trả 2 đoạn 0–2 giây và 2–4 giây, cả hai đều
-   thuộc Người bên kia vì kênh máy trội (ca Huỷ và lỗi dùng chế độ other-after-2s: đoạn đầu là Tôi). Không chạy sherpa-onnx: tiến trình chính thay handler IPC cu-not:diarize bằng bản giả
+   và tawny-helper giả (kênh máy là sóng sin 440 Hz từ đầu), whisper-server giả trả 2 đoạn 0–2 giây và 2–4 giây, cả hai đều
+   thuộc Người bên kia vì kênh máy trội (ca Huỷ và lỗi dùng chế độ other-after-2s: đoạn đầu là Tôi). Không chạy sherpa-onnx: tiến trình chính thay handler IPC tawny:diarize bằng bản giả
    (stubDiarize), trả người nói 0 cho 0–2 giây và người nói 1 từ giây thứ 2, hoặc treo tới khi Huỷ, hoặc báo lỗi như worker.
    Giờ đóng băng 09:15, không chạy tóm tắt. */
 
 test.describe.configure({ mode: 'serial' });
 
 const FAKE_HELPER = path.join(import.meta.dirname, 'fake-helper.mjs');
-const tmp = mkdtempSync(path.join(tmpdir(), 'cu-not-diarize-'));
+const tmp = mkdtempSync(path.join(tmpdir(), 'tawny-diarize-'));
 let run: Launched | null = null;
 
 type StubMode = 'ok' | 'hang' | 'error';
@@ -27,14 +27,14 @@ test.afterEach(async () => { await run?.close().catch(() => {}); run = null; });
 test.afterAll(() => { rmSync(tmp, { recursive: true, force: true }); });
 
 /** Thay worker tách người nói ở tiến trình chính. ok: trả kết quả sau 2 giây (kịp thấy bước trên thanh xử lý);
-    hang: chờ tới khi renderer gửi cu-not:diarize-abort; error: như worker báo lỗi. Đếm số lần gọi và số lần huỷ. */
+    hang: chờ tới khi renderer gửi tawny:diarize-abort; error: như worker báo lỗi. Đếm số lần gọi và số lần huỷ. */
 async function stubDiarize(r: Launched, mode: StubMode) {
   await r.app.evaluate(({ ipcMain }, mode) => {
     const g = (globalThis as any).__diarize = { mode, calls: 0, aborts: 0, wavBytes: 0 };
     const pending = new Map<number, (v: unknown) => void>();
-    ipcMain.removeHandler('cu-not:diarize');
-    ipcMain.removeAllListeners('cu-not:diarize-abort');
-    ipcMain.handle('cu-not:diarize', (_e, id: number, wav: Uint8Array) => {
+    ipcMain.removeHandler('tawny:diarize');
+    ipcMain.removeAllListeners('tawny:diarize-abort');
+    ipcMain.handle('tawny:diarize', (_e, id: number, wav: Uint8Array) => {
       g.calls++; g.wavBytes = wav?.length || 0;
       if (g.mode === 'error') return { ok: false, kind: 'error' };
       return new Promise(resolve => {
@@ -42,7 +42,7 @@ async function stubDiarize(r: Launched, mode: StubMode) {
         if (g.mode === 'ok') setTimeout(() => { pending.delete(id); resolve({ ok: true, segments: [[0, 2, 0], [2, 600, 1]] }); }, 2000);
       });
     });
-    ipcMain.on('cu-not:diarize-abort', (_e, id: number) => {
+    ipcMain.on('tawny:diarize-abort', (_e, id: number) => {
       g.aborts++;
       const done = pending.get(id); pending.delete(id);
       done?.({ ok: false, kind: 'cancel' });
@@ -54,7 +54,7 @@ const stubStats = (r: Launched) => r.app.evaluate(() => { const g = (globalThis 
 async function open(mode: StubMode, diarizeOn: boolean, helperMode = '') {
   run = await launchApp({
     now: todayAt(9, 15), args: FAKE_MEDIA_ARGS,
-    env: { CU_NOT_HELPER: FAKE_HELPER, FAKE_HELPER_MODE: helperMode, CU_NOT_WHISPER_BIN: path.join(tmp, 'whisper-server'), CU_NOT_WHISPER_MODEL: path.join(tmp, 'ggml-test.bin') },
+    env: { TAWNY_HELPER: FAKE_HELPER, FAKE_HELPER_MODE: helperMode, TAWNY_WHISPER_BIN: path.join(tmp, 'whisper-server'), TAWNY_WHISPER_MODEL: path.join(tmp, 'ggml-test.bin') },
   });
   const { app, page } = run;
   await app.evaluate(({ dialog, session }) => {
@@ -199,7 +199,7 @@ test('Chỉ giữ lời thoại khi đang bật tách: lời thoại vẫn đư�
   expect((await stubStats(r)).calls).toBe(1);
   // File cũng không còn trong IndexedDB
   await expect.poll(() => page.evaluate(id => new Promise<boolean>((resolve, reject) => {
-    const req = indexedDB.open('cu-not-audio', 1);
+    const req = indexedDB.open('tawny-audio', 1);
     req.onerror = () => reject(req.error);
     req.onsuccess = () => { const g = req.result.transaction('clips', 'readonly').objectStore('clips').get(id); g.onsuccess = () => resolve(!!g.result); g.onerror = () => reject(g.error); };
   }), audioId)).toBe(false);

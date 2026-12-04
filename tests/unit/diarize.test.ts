@@ -50,9 +50,9 @@ beforeEach(() => {
   Object.assign(proc, { noteId: null, stage: '', detail: '', ctrl: null });
   recCfg().diarizeLocal = true;
   api.run.mockClear(); api.abort.mockClear();
-  (window as any).cuNot = { platform: 'darwin', diarize: api };
+  (window as any).tawny = { platform: 'darwin', diarize: api };
 });
-afterEach(() => { delete (window as any).cuNot; vi.clearAllTimers(); vi.useRealTimers(); });
+afterEach(() => { delete (window as any).tawny; vi.clearAllTimers(); vi.useRealTimers(); });
 
 describe('assignSpeakers: chia lại đoạn của người bên kia theo chồng lấn', () => {
   it('đoạn spk2 nhận người nói chồng lấn nhiều nhất, người gặp trước là spk2, đoạn của Tôi giữ nguyên', () => {
@@ -204,7 +204,7 @@ describe('whisper.cpp rồi tách người nói, Chỉ giữ lời thoại (drop
     expect(n.transcript.map((l: TranscriptLine) => l[0])).toEqual(['me', 'spk2', 'spk3']);
     expect(n.audio).toBeUndefined();
     await vi.waitFor(() => expect(db.has('a-2')).toBe(false));
-    expect(JSON.parse(mem.get('hat-ghi-chu-proto-v1')!).notes.find((x: any) => x.id === n.id).audio).toBeUndefined();
+    expect(JSON.parse(mem.get('tawny-v1')!).notes.find((x: any) => x.id === n.id).audio).toBeUndefined();
   });
 
   it('tách lỗi: vẫn xoá file như đã chọn, giữ Tôi / Người bên kia và báo lý do', async () => {
@@ -239,7 +239,7 @@ describe('Cài đặt: Tách người nói', () => {
   });
 
   it('bản web không có công tắc', () => {
-    delete (window as any).cuNot;
+    delete (window as any).tawny;
     const box = document.createElement('div'); box.innerHTML = renderSettings();
     expect(box.querySelector('input[data-key="recording.diarizeLocal"]')).toBeNull();
   });
@@ -257,7 +257,7 @@ const MODELS = { bin: '/m/bin/sherpa-onnx-offline-speaker-diarization', segmenta
 
 describe('runDiarize (electron/diarize.ts)', () => {
   let dir: string;
-  beforeEach(() => { vi.useRealTimers(); dir = mkdtempSync(path.join(tmpdir(), 'cunot-diarize-test-')); });
+  beforeEach(() => { vi.useRealTimers(); dir = mkdtempSync(path.join(tmpdir(), 'tawny-diarize-test-')); });
   afterEach(() => { rmSync(dir, { recursive: true, force: true }); });
 
   it('ghi WAV ra file tạm, chạy binary với cấu hình, trả đoạn rồi xoá file và kết thúc tiến trình', async () => {
@@ -280,15 +280,15 @@ describe('runDiarize (electron/diarize.ts)', () => {
     expect(readdirSync(dir)).toEqual([]);
   });
 
-  it('cu-not:diarize-abort chỉ nhận từ trang của app', async () => {
+  it('tawny:diarize-abort chỉ nhận từ trang của app', async () => {
     setupDiarize(url => url.startsWith('app://'));
-    const onAbort = vi.mocked(ipcMain.on).mock.calls.find(c => c[0] === 'cu-not:diarize-abort')![1] as (e: any, id: number) => void;
+    const onAbort = vi.mocked(ipcMain.on).mock.calls.find(c => c[0] === 'tawny:diarize-abort')![1] as (e: any, id: number) => void;
     const w = new FakeWorker();
     const p = runDiarize('7:9', WAV.wav, 60, { diarizer: MODELS, start: w.start, dir });
     onAbort({ sender: { id: 7 }, senderFrame: { url: 'https://la.example/' } }, 9);
     onAbort({ sender: { id: 7 }, senderFrame: null }, 9);
     expect(w.killed).toBe(false);
-    onAbort({ sender: { id: 7 }, senderFrame: { url: 'app://cu-not/index.html' } }, 9);
+    onAbort({ sender: { id: 7 }, senderFrame: { url: 'app://tawny/index.html' } }, 9);
     expect(await p).toEqual({ ok: false, kind: 'cancel' });
     expect(w.killed).toBe(true);
   });
@@ -304,18 +304,18 @@ describe('runDiarize (electron/diarize.ts)', () => {
     expect(existsSync(w.job.wav)).toBe(false);
   });
 
-  it('#93: mở app xoá file tạm cunot-diarize-*.wav lần trước để lại (app bị buộc thoát), không đụng file khác', () => {
-    const other = mkdtempSync(path.join(tmpdir(), 'cunot-sweep-'));
+  it('#93: mở app xoá file tạm tawny-diarize-*.wav lần trước để lại (app bị buộc thoát), không đụng file khác', () => {
+    const other = mkdtempSync(path.join(tmpdir(), 'tawny-sweep-'));
     try {
-      for (const d of [dir, other]) { writeFileSync(path.join(d, 'cunot-diarize-aaa.wav'), 'RIFF'); writeFileSync(path.join(d, 'ghi-chu.wav'), 'x'); writeFileSync(path.join(d, 'cunot-diarize-aaa.txt'), 'x'); }
+      for (const d of [dir, other]) { writeFileSync(path.join(d, 'tawny-diarize-aaa.wav'), 'RIFF'); writeFileSync(path.join(d, 'ghi-chu.wav'), 'x'); writeFileSync(path.join(d, 'tawny-diarize-aaa.txt'), 'x'); }
       expect(sweepTempAudio([dir, other, path.join(dir, 'khong-co')])).toBe(2);
-      for (const d of [dir, other]) expect(readdirSync(d).sort()).toEqual(['cunot-diarize-aaa.txt', 'ghi-chu.wav']);
+      for (const d of [dir, other]) expect(readdirSync(d).sort()).toEqual(['ghi-chu.wav', 'tawny-diarize-aaa.txt']);
     } finally { rmSync(other, { recursive: true, force: true }); }
   });
 
   it('#93: setupDiarize dọn file tạm trong userData/tmp lúc mở app', () => {
     mkdirSync(tempDir(), { recursive: true });
-    const left = path.join(tempDir(), 'cunot-diarize-left.wav'); writeFileSync(left, 'RIFF');
+    const left = path.join(tempDir(), 'tawny-diarize-left.wav'); writeFileSync(left, 'RIFF');
     setupDiarize(url => url.startsWith('app://'));
     expect(existsSync(left)).toBe(false);
   });
@@ -439,7 +439,7 @@ describe('binary sherpa-onnx-offline-speaker-diarization (electron/diarize-worke
 
   // Tiến trình thật: script shell đóng vai binary, chạy qua spawn mặc định (macOS: dưới /usr/bin/time -l)
   it.runIf(process.platform === 'darwin')('tiến trình thật xong ngay: đỉnh RSS > 0 từ rusage; kill() kết thúc cả binary chạy dưới time', async () => {
-    const dir = mkdtempSync(path.join(tmpdir(), 'cu-not-fake-diarize-'));
+    const dir = mkdtempSync(path.join(tmpdir(), 'tawny-fake-diarize-'));
     try {
       const quick = path.join(dir, 'quick'); writeFileSync(quick, '#!/bin/sh\necho "0.000 -- 1.000 speaker_00"\necho "Duration : 1.000 s" >&2\n'); chmodSync(quick, 0o755);
       const r = await startJob({ ...job, bin: quick }).done;

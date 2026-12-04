@@ -1,8 +1,8 @@
-import { bridge, type BridgeHttpBody, type CuNotBridge } from '../platform/bridge';
+import { bridge, type BridgeHttpBody, type TawnyBridge } from '../platform/bridge';
 
 /* =====================================================================
    Mọi lời gọi HTTP tới server chạy trên máy (Ollama, LM Studio và API tương thích OpenAI, whisper.cpp) đi qua đây.
-   Bản desktop (có window.cuNot) gọi qua tiến trình chính bằng net.fetch: không vướng CORS, không cần OLLAMA_ORIGINS.
+   Bản desktop (có window.tawny) gọi qua tiến trình chính bằng net.fetch: không vướng CORS, không cần OLLAMA_ORIGINS.
    ===================================================================== */
 export function httpFetch(url: string, init?: RequestInit): Promise<Response> {
   const http = bridge()?.http;
@@ -14,7 +14,7 @@ const abortError = () => new DOMException('The operation was aborted.', 'AbortEr
 const NULL_BODY = [101, 204, 205, 304];
 
 /** Như fetch(): trả Response có body dạng stream, huỷ bằng signal, lỗi mạng là TypeError. */
-async function ipcFetch(http: NonNullable<CuNotBridge['http']>, url: string, init: RequestInit = {}): Promise<Response> {
+async function ipcFetch(http: NonNullable<TawnyBridge['http']>, url: string, init: RequestInit = {}): Promise<Response> {
   const { signal, ...rest } = init;
   if (signal?.aborted) throw abortError();
   // Request đọc body (chuỗi, FormData có file) thành byte và đặt Content-Type (kể cả boundary của form).

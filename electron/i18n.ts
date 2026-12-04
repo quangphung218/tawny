@@ -5,13 +5,13 @@ import { en } from './i18n/en.js';
 import { vi } from './i18n/vi.js';
 
 /* Ngôn ngữ giao diện của tiến trình chính: menu menubar, hộp thoại, thông báo lỗi gửi về renderer.
-   Renderer báo ngôn ngữ qua cu-not:set-locale (main.ts) lúc khởi động và mỗi lần đổi; giá trị lưu ở userData/ui-locale.json
+   Renderer báo ngôn ngữ qua tawny:set-locale (main.ts) lúc khởi động và mỗi lần đổi; giá trị lưu ở userData/ui-locale.json
    để hộp thoại hiện trước khi renderer báo (crash lúc mở app) vẫn đúng ngôn ngữ. Thiếu file hay giá trị lạ thì English.
    File đọc lười lần đầu cần, mọi chỗ gọi app bọc try: test không có Electron (trayModel, shortcut) vẫn import được. */
 
 export type MainLocale = 'en' | 'vi';
 export type MainKey = keyof typeof en;
-/** Tên sản phẩm hiển thị (mã nội bộ vẫn là cu-not) */
+/** Tên sản phẩm hiển thị */
 export const APP_NAME = 'Tawny';
 
 const DICTS: Record<MainLocale, Record<MainKey, string>> = { en, vi };

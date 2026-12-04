@@ -56,7 +56,7 @@ beforeEach(async () => {
 });
 afterEach(async () => {
   if (rec.active) { recStop({ silentReview: true }); await vi.advanceTimersByTimeAsync(10); }
-  closeModal(true); delete (window as any).cuNot; vi.clearAllTimers(); vi.useRealTimers(); vi.restoreAllMocks();
+  closeModal(true); delete (window as any).tawny; vi.clearAllTimers(); vi.useRealTimers(); vi.restoreAllMocks();
 });
 
 describe('#1 bắt đầu ghi lần hai trong lúc lần một còn đang chuẩn bị', () => {

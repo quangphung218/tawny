@@ -6,7 +6,7 @@ import { INTERVIEW_ID, noteOf, passPrecheck } from '../recording/helpers';
 import { launchApp, ROOT, STORE_KEY } from '../electron/launch';
 
 /* Thử trên máy thật P4 (docs/p4-evidence/README.md): âm thanh của máy, whisper và Ollama thật, không có server giả hay micro giả.
-   System audio thử theo đúng thứ tự của app: cunot-helper (audio-tap qua window.cuNot.sysAudio) trước, rồi getDisplayMedia.
+   System audio thử theo đúng thứ tự của app: tawny-helper (audio-tap qua window.tawny.sysAudio) trước, rồi getDisplayMedia.
    Mỗi bước giới hạn 60 giây; lỗi, hết giờ hay bị quyền macOS chặn thì ghi kết quả rồi đi tiếp, không thử lại.
    Kết quả ghi vào docs/p4-evidence/results.json, ảnh có khung đỏ như p3-before.spec.ts.
    Chỉ chạy khi gọi đích danh: P4_MACHINE=1 npx playwright test tests/e2e/evidence/p4-machine.spec.ts */
@@ -30,8 +30,8 @@ const results: Record<string, StepResult> = {};
 const B_STARTED = 'Đã bắt đầu ghi micro và âm thanh của máy';
 const B_FAILED = ['Không thu được âm thanh của máy', 'Không trộn được âm thanh của máy'];
 /** Chấm bước (b) chỉ qua toast: 'Đạt' khi có toast bắt đầu ghi kèm âm thanh của máy và không có toast thất bại.
-    Toast gợi ý 'Cú Nốt thu thêm âm thanh của máy (Zoom, Meet…).' hiện trước khi thu nên không tính.
-    Ví dụ: ['Cú Nốt thu thêm âm thanh của máy (Zoom, Meet…).', 'Couldn’t capture system audio. Recording from the mic only.']
+    Toast gợi ý 'Tawny thu thêm âm thanh của máy (Zoom, Meet…).' hiện trước khi thu nên không tính.
+    Ví dụ: ['Tawny thu thêm âm thanh của máy (Zoom, Meet…).', 'Couldn’t capture system audio. Recording from the mic only.']
     → 'Không đạt' (có toast thất bại, không có toast bắt đầu ghi kèm âm thanh của máy). */
 function judgeB(toasts: string[]): { result: Verdict; reason: string } {
   const failed = toasts.filter(t => B_FAILED.some(f => t.includes(f)));
@@ -117,10 +117,10 @@ async function go(hash: string) { await page.evaluate(h => { location.hash = h; 
 /** Chạy từ mã nguồn như các test Electron khác. Bản đóng gói không mở được bằng Playwright từ #78: fuse tắt --inspect và
     app gỡ --remote-debugging-port mà electron.launch cần (electron-builder.yml electronFuses, electron/launch-guard.ts). */
 async function open() {
-  const whisperBin = process.env.CU_NOT_WHISPER_BIN || (existsSync(path.join(ROOT, 'resources', 'whisper', 'bin', 'whisper-server')) ? path.join(ROOT, 'resources', 'whisper', 'bin', 'whisper-server') : '');
+  const whisperBin = process.env.TAWNY_WHISPER_BIN || (existsSync(path.join(ROOT, 'resources', 'whisper', 'bin', 'whisper-server')) ? path.join(ROOT, 'resources', 'whisper', 'bin', 'whisper-server') : '');
   env.build = 'Chưa đóng gói (launchApp, chạy Electron từ mã nguồn): thiếu NSAudioCaptureUsageDescription trong Info.plist nên kết quả âm thanh của máy chưa đại diện cho bản phát hành. Bản đóng gói kiểm tay theo docs/desktop.md';
   // Không có micro giả: dùng micro và quyền thật của macOS qua handler trong electron/main.ts
-  const run = await launchApp({ env: { CU_NOT_WHISPER_BIN: whisperBin || 'off' } });
+  const run = await launchApp({ env: { TAWNY_WHISPER_BIN: whisperBin || 'off' } });
   ({ app, page, userData } = run);
   await expect(page.locator('#view h1').first()).toBeVisible();
 }
@@ -139,20 +139,20 @@ test.beforeAll(async () => {
     const sources = await desktopCapturer.getSources({ types: ['screen'] }).then(s => String(s.length), e => `lỗi ${(e as Error).message}`);
     return `micro: ${systemPreferences.getMediaAccessStatus('microphone')}, ghi màn hình: ${systemPreferences.getMediaAccessStatus('screen')}, desktopCapturer screen: ${sources}`;
   });
-  env.whisper = (await page.evaluate(() => (window as any).cuNot?.whisper?.endpoint as string | undefined)) || 'không có (thiếu resources/whisper và CU_NOT_WHISPER_BIN)';
+  env.whisper = (await page.evaluate(() => (window as any).tawny?.whisper?.endpoint as string | undefined)) || 'không có (thiếu resources/whisper và TAWNY_WHISPER_BIN)';
   env.helper = helperPath();
 });
 
-/** cunot-helper mà tiến trình chính sẽ chạy (findHelper trong electron/system-audio.ts) */
+/** tawny-helper mà tiến trình chính sẽ chạy (findHelper trong electron/system-audio.ts) */
 function helperPath() {
-  const set = process.env.CU_NOT_HELPER;
-  if (set === 'off') return 'tắt (CU_NOT_HELPER=off)';
-  const file = set || (existsSync(APP) ? path.join(APP, 'Contents', 'Resources', 'native', 'cunot-helper') : path.join(ROOT, 'resources', 'native', 'cunot-helper'));
+  const set = process.env.TAWNY_HELPER;
+  if (set === 'off') return 'tắt (TAWNY_HELPER=off)';
+  const file = set || (existsSync(APP) ? path.join(APP, 'Contents', 'Resources', 'native', 'tawny-helper') : path.join(ROOT, 'resources', 'native', 'tawny-helper'));
   return existsSync(file) ? path.relative(ROOT, file) : `không có ${path.relative(ROOT, file)} (npm run dist:mac hoặc node scripts/build-native.mjs)`;
 }
 
 const STEPS: [string, string][] = [
-  ['a-helper', '(a) System audio qua cunot-helper: `audio-tap --probe`, đo RMS 5 giây khi phát `say`'],
+  ['a-helper', '(a) System audio qua tawny-helper: `audio-tap --probe`, đo RMS 5 giây khi phát `say`'],
   ['a', '(a) System audio qua getDisplayMedia (đường dự phòng), đo RMS 5 giây khi phát `say`'],
   ['b', '(b) Ghi qua giao diện: Micro và âm thanh của máy, 15 giây, Dừng'],
   ['b-whisper', '(b) Lời thoại bằng whisper thật'],
@@ -198,7 +198,7 @@ Kết quả chạy \`tests/e2e/evidence/p4-machine.spec.ts\` trên máy thật, 
 - Electron: ${env.electron || 'chưa đọc được'}
 - Bản chạy: ${env.build}
 - Quyền macOS lúc mở app: ${env.permissions || 'chưa đọc được'}
-- cunot-helper: ${env.helper || 'chưa đọc được'}
+- tawny-helper: ${env.helper || 'chưa đọc được'}
 - whisper: ${env.whisper || 'chưa đọc được'}
 - Giọng \`say\`: ${env.voice}
 - Thời điểm chạy: ${new Date().toISOString()}
@@ -225,7 +225,7 @@ ${shots.join('\n')}
 P4_MACHINE=1 npx playwright test tests/e2e/evidence/p4-machine.spec.ts
 \`\`\`
 
-Cần loa bật tiếng (bước a, b phát \`say\`), quyền Micro và Ghi màn hình và âm thanh hệ thống cho app chạy test (bản đóng gói: \`CuNot.app\`; chạy từ mã nguồn: Electron và app Terminal) trong Cài đặt hệ thống › Privacy và bảo mật. Bước (a) thử \`cunot-helper\` trước như app, rồi getDisplayMedia; helper lấy từ \`CU_NOT_HELPER\`, từ \`CuNot.app\`, hoặc từ \`resources/native\` (\`node scripts/build-native.mjs\`). Có \`release/mac-arm64/CuNot.app\` (\`npm run dist:mac\`) thì spec mở bản đóng gói, không thì chạy Electron từ mã nguồn như \`tests/e2e/electron/launch.ts\`. whisper thật lấy từ \`resources/whisper\` (\`bash scripts/fetch-whisper.sh\`) hoặc \`CU_NOT_WHISPER_BIN\`/\`CU_NOT_WHISPER_MODEL\`. Ollama thật ở \`${OLLAMA}\`, dùng model đầu tiên trong \`/api/tags\`. Các bước kiểm tay xem [docs/desktop.md](../desktop.md#kiểm-tra-âm-thanh-của-máy).
+Cần loa bật tiếng (bước a, b phát \`say\`), quyền Micro và Ghi màn hình và âm thanh hệ thống cho app chạy test (bản đóng gói: \`Tawny.app\`; chạy từ mã nguồn: Electron và app Terminal) trong Cài đặt hệ thống › Privacy và bảo mật. Bước (a) thử \`tawny-helper\` trước như app, rồi getDisplayMedia; helper lấy từ \`TAWNY_HELPER\`, từ \`Tawny.app\`, hoặc từ \`resources/native\` (\`node scripts/build-native.mjs\`). Có \`release/mac-arm64/Tawny.app\` (\`npm run dist:mac\`) thì spec mở bản đóng gói, không thì chạy Electron từ mã nguồn như \`tests/e2e/electron/launch.ts\`. whisper thật lấy từ \`resources/whisper\` (\`bash scripts/fetch-whisper.sh\`) hoặc \`TAWNY_WHISPER_BIN\`/\`TAWNY_WHISPER_MODEL\`. Ollama thật ở \`${OLLAMA}\`, dùng model đầu tiên trong \`/api/tags\`. Các bước kiểm tay xem [docs/desktop.md](../desktop.md#kiểm-tra-âm-thanh-của-máy).
 `);
 }
 
@@ -237,17 +237,17 @@ test.afterAll(async () => {
   if (userData) rmSync(userData, { recursive: true, force: true });
 });
 
-test('(a) âm thanh của máy: cunot-helper rồi getDisplayMedia, RMS vượt ngưỡng khi phát say', async () => {
+test('(a) âm thanh của máy: tawny-helper rồi getDisplayMedia, RMS vượt ngưỡng khi phát say', async () => {
   test.setTimeout(STEP_MS * 2 + 30_000);
-  // Đường chính: tiến trình chính chạy cunot-helper (con của app, nên macOS tính quyền cho app), PCM về qua MessagePort
+  // Đường chính: tiến trình chính chạy tawny-helper (con của app, nên macOS tính quyền cho app), PCM về qua MessagePort
   await step('a-helper', async r => {
-    if (!(await page.evaluate(() => !!(window as any).cuNot?.sysAudio))) { r.result = 'Chưa thử'; r.reason = 'Bản chạy không có window.cuNot.sysAudio'; return; }
-    const probe = await page.evaluate(() => (window as any).cuNot.sysAudio.probe() as Promise<{ ok: boolean; kind?: string }>);
+    if (!(await page.evaluate(() => !!(window as any).tawny?.sysAudio))) { r.result = 'Chưa thử'; r.reason = 'Bản chạy không có window.tawny.sysAudio'; return; }
+    const probe = await page.evaluate(() => (window as any).tawny.sysAudio.probe() as Promise<{ ok: boolean; kind?: string }>);
     r.measure = `audio-tap --probe: ${JSON.stringify(probe)}`;
     if (!probe?.ok) { r.reason = `--probe báo ${probe?.kind || 'lỗi'}`; return; }
     speak(2);
     const got = await page.evaluate(async () => {
-      const api = (window as any).cuNot.sysAudio;
+      const api = (window as any).tawny.sysAudio;
       let max = 0, chunks = 0, ended = false, rate = 0;
       const res = await api.start((port: any) => {
         rate = port.sampleRate;
@@ -321,7 +321,7 @@ test('(b) ghi qua giao diện: Micro và âm thanh của máy, 15 giây có say,
     const title = page.locator('#modal-root #modal-title');
     await expect(stopBtn.or(title)).toBeVisible({ timeout: 30_000 });
     alive(signal);
-    if (await title.isVisible() && (await title.innerText()) === 'Cho phép Cú Nốt dùng micro') await page.locator('[data-action="perm-continue"]').click();
+    if (await title.isVisible() && (await title.innerText()) === 'Cho phép Tawny dùng micro') await page.locator('[data-action="perm-continue"]').click();
     await expect(stopBtn.or(title)).toBeVisible({ timeout: 30_000 });
     alive(signal);
     if (await title.isVisible() && (await title.innerText()) === 'Check before recording') await passPrecheck(page);
@@ -362,7 +362,7 @@ test('(b) ghi qua giao diện: Micro và âm thanh của máy, 15 giây có say,
 
   await step('b-whisper', async r => {
     if (!noteId || !results.b?.measure.includes('audio:')) { r.result = 'Chưa thử'; r.reason = 'Bước (b) chưa tạo được file ghi âm'; return; }
-    if (!(await page.evaluate(() => (window as any).cuNot?.whisper?.endpoint))) { r.result = 'Chưa thử'; r.reason = 'Không có whisper thật (resources/whisper hoặc CU_NOT_WHISPER_BIN/CU_NOT_WHISPER_MODEL)'; return; }
+    if (!(await page.evaluate(() => (window as any).tawny?.whisper?.endpoint))) { r.result = 'Chưa thử'; r.reason = 'Không có whisper thật (resources/whisper hoặc TAWNY_WHISPER_BIN/TAWNY_WHISPER_MODEL)'; return; }
     await expect.poll(async () => { const n = await noteOf(page, noteId); return n.tsource === 'whisper-local' && n.transcript.length > 0; }, { timeout: STEP_MS - 5000 }).toBe(true);
     const n = await noteOf(page, noteId);
     r.measure = `${n.transcript.length} đoạn; đoạn đầu: "${n.transcript[0][1]}"`;

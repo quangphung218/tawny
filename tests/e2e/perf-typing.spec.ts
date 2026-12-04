@@ -3,7 +3,7 @@ import { expect, test } from '@playwright/test';
 /* #71: gõ ô ghi chú tay khi kho đã có 30 cuộc họp một giờ (khoảng 3,2 M ký tự).
    Trước đây mỗi phím gọi save() đồng bộ: JSON.stringify cả kho rồi localStorage.setItem, 19,6 ms/phím ở bản Electron.
    Tiêu chí của issue: phần đồng bộ của mỗi phím có median ≤ 2 ms, không phím nào quá 8 ms; lần lưu gộp chạy ngoài handler input. */
-const STORE_KEY = 'hat-ghi-chu-proto-v1';
+const STORE_KEY = 'tawny-v1';
 const NOTE = 'n-standup-0210';
 const KEYS = 30;
 

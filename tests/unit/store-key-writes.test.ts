@@ -5,9 +5,9 @@ import { describe, expect, it } from 'vitest';
 /* #71: chỉ data/save.ts ghi khoá STORE_KEY. Ghi ở chỗ khác thì đi vòng qua lưu gộp: lần lưu gộp đang chờ sẽ ghi đè
    bằng state trong bộ nhớ, hoặc chỗ đó ghi đè chữ vừa gõ chưa lưu. Muốn ghi thì gọi save() hay saveSoon().
    Quét thô theo file: file nào vừa nhắc tới khoá (tên STORE_KEY, kể cả alias khi import, hay chuỗi khoá) vừa gọi setItem là vi phạm. */
-const KEY = 'hat-ghi-chu-proto-v1';
+const KEY = 'tawny-v1';
 /** Khoá nháp khi gõ (store.ts DRAFT_KEY): cũng chỉ save.ts ghi */
-const DRAFT = 'hat-ghi-chu-draft-v1';
+const DRAFT = 'tawny-draft-v1';
 /** File được phép, kèm lý do */
 const ALLOWED: Record<string, string> = {
   'src/data/save.ts': 'chỗ ghi duy nhất khi app đang chạy (save, saveSoon, flushSave)',

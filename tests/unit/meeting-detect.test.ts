@@ -9,7 +9,7 @@ import { det, detectRec, meet, onMicApps, ongoingCalNote, renderDetect, syncMeet
 import type { MeetingWatchEvent } from '../../src/platform/bridge';
 import { renderSettings } from '../../src/screens/settings';
 
-/* Phát hiện app họp thật: electron/meeting-detect.ts (cunot-helper mic-users --watch, chạy với helper giả) và luồng thẻ ở src/detect. */
+/* Phát hiện app họp thật: electron/meeting-detect.ts (tawny-helper mic-users --watch, chạy với helper giả) và luồng thẻ ở src/detect. */
 
 vi.mock('electron', () => ({ ipcMain: { handle: vi.fn() }, app: { getAppPath: () => '/khong-co', getAppMetrics: () => [] } }));
 const { meetingAppName, meetingApps, parseMicUsers, watchMicUsers } = await import('../../electron/meeting-detect');
@@ -31,9 +31,9 @@ beforeEach(() => {
   det.card = null; det.seen = new Set();
   Object.assign(meet, { on: false, status: 'off', apps: new Set() });
   watch = vi.fn(async (on: boolean, cb?: (ev: MeetingWatchEvent) => void) => { if (on && cb) push = cb; return { status: on ? 'watching' : 'off', apps: [] } as MeetingWatchEvent; });
-  (window as any).cuNot = { platform: 'darwin', meetingDetect: { watch } };
+  (window as any).tawny = { platform: 'darwin', meetingDetect: { watch } };
 });
-afterEach(() => { delete (window as any).cuNot; vi.clearAllTimers(); vi.useRealTimers(); });
+afterEach(() => { delete (window as any).tawny; vi.clearAllTimers(); vi.useRealTimers(); });
 
 describe('meetingAppName', () => {
   it('map bundleId sang tên, kể cả tiến trình phụ; app khác trả rỗng', () => {
@@ -61,7 +61,7 @@ describe('meetingAppName', () => {
 
   it('bỏ tiến trình của chính Tawny và helper, app không phải app họp, và tên trùng', () => {
     const users = [
-      { pid: 10, bundleId: 'app.cunot.desktop.helper', name: 'CuNot Helper' },
+      { pid: 10, bundleId: 'app.tawny.desktop.helper', name: 'Tawny Helper' },
       { pid: 11, bundleId: 'us.zoom.xos', name: 'zoom.us' },
       { pid: 12, bundleId: 'com.google.Chrome', name: 'Google Chrome' },
       { pid: 13, bundleId: 'com.google.Chrome.helper', name: 'Google Chrome Helper' },

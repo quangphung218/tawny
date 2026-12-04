@@ -2,7 +2,7 @@ import { expect, test, type Page } from '@playwright/test';
 import { OLLAMA, modal, openApp, settingsOf, toastWith } from './helpers';
 
 /* Màn Model AI, khối Tóm tắt và hỏi đáp: kết nối thật nhà cung cấp đám mây qua tiến trình chính và các trường hợp biên.
-   Bản desktop được giả bằng window.cuNot (addInitScript): ai.connect trả kết quả theo kịch bản của từng ca,
+   Bản desktop được giả bằng window.tawny (addInitScript): ai.connect trả kết quả theo kịch bản của từng ca,
    secrets chạy trong bộ nhớ (giữ qua tải lại trang bằng sessionStorage), http chuyển sang fetch để page.route bắt được.
    Không gọi mạng thật, không dùng key thật. */
 
@@ -27,7 +27,7 @@ async function fakeDesktop(page: Page, opts: FakeOpts = {}) {
     const put = (k: Record<string, string>) => sessionStorage.setItem(KEYS, JSON.stringify(k));
     const hint = (k: string) => '••••' + (k.length >= 8 ? k.slice(-4) : '');
     w.__cuCalls = []; w.__cuSecretCalls = []; w.__cuNext = null;
-    w.cuNot = {
+    w.tawny = {
       platform: 'darwin',
       whisper: null,
       askMicrophone: async () => true,
@@ -242,9 +242,9 @@ test('MC-07 xoá key: hỏi xác nhận, về Chưa kết nối', async ({ page 
   expect(ai.pstatus.gemini).toBeUndefined();
 });
 
-test('MC-08 bản web không có cuNot: nút Kết nối của nhà cung cấp đám mây khoá, ghi "Cần bản desktop"', async ({ page }) => {
+test('MC-08 bản web không có tawny: nút Kết nối của nhà cung cấp đám mây khoá, ghi "Cần bản desktop"', async ({ page }) => {
   await openApp(page, { settings: CLOUD_OK });
-  expect(await page.evaluate(() => 'cuNot' in window)).toBe(false);
+  expect(await page.evaluate(() => 'tawny' in window)).toBe(false);
   await openGemini(page);
 
   await expect(connectBtn(page)).toBeDisabled();

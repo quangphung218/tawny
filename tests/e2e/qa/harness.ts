@@ -4,12 +4,13 @@ import type { AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { _electron as electron, expect, test, type ElectronApplication, type Page } from '@playwright/test';
+import { assertTempUserData } from '../electron/launch';
 
 /* Hạ tầng bộ QA (docs/qa/test-plan.md): mở app Electron thật với thư mục dữ liệu riêng, mở lại cùng dữ liệu,
    tắt ngang (SIGKILL), ghi file tải về, whisper-server và Ollama giả. dist/ và dist-electron/ do global-setup.ts dựng. */
 
 export const ROOT = path.resolve(import.meta.dirname, '../../..');
-export const STORE_KEY = 'hat-ghi-chu-proto-v1';
+export const STORE_KEY = 'tawny-v1';
 export const FAKE_MEDIA_ARGS = ['--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream'];
 
 /** Lỗi sản phẩm đã biết: test giữ đỏ (expected fail). Mã QA-NNN ở docs/qa/bugs.md; P28-xx ở docs/reports/p28/tong-hop.md; NAVI-n ở danh sách sửa 23/10. */
@@ -41,7 +42,7 @@ function merge(dst: Record<string, any>, src: Record<string, any>) {
 export class QaApp {
   app!: ElectronApplication;
   page!: Page;
-  readonly userData = mkdtempSync(path.join(tmpdir(), 'cu-not-qa-'));
+  readonly userData = mkdtempSync(path.join(tmpdir(), 'tawny-qa-'));
   readonly downloadDir = path.join(this.userData, '..', path.basename(this.userData) + '-dl');
   readonly downloads: Download[] = [];
   readonly pageErrors: string[] = [];
@@ -53,8 +54,9 @@ export class QaApp {
     const o = this.opts;
     this.app = await electron.launch({
       args: ['--use-mock-keychain', ...FAKE_MEDIA_ARGS, ...(o.args || []), ROOT], cwd: ROOT,
-      env: { ...process.env, CU_NOT_USER_DATA: this.userData, VITE_DEV_SERVER_URL: '', CU_NOT_WHISPER_BIN: 'off', ...o.env } as Record<string, string>,
+      env: { ...process.env, TAWNY_USER_DATA: this.userData, VITE_DEV_SERVER_URL: '', TAWNY_WHISPER_BIN: 'off', ...o.env } as Record<string, string>,
     });
+    await assertTempUserData(this.app);
     this.page = await this.app.firstWindow();
     this.page.on('pageerror', e => this.pageErrors.push(e.message));
     mkdirSync(this.downloadDir, { recursive: true });
@@ -197,12 +199,12 @@ export async function timerSec(p: Page) {
 
 /** whisper-server giả: FAKE_WHISPER_MODE ok | fail (500) | slow (20 giây). Trả env cho QaApp. */
 export function fakeWhisperEnv(mode: 'ok' | 'fail' | 'slow' = 'ok') {
-  const dir = mkdtempSync(path.join(tmpdir(), 'cu-not-qa-whisper-'));
+  const dir = mkdtempSync(path.join(tmpdir(), 'tawny-qa-whisper-'));
   process.once('exit', () => rmSync(dir, { recursive: true, force: true }));
   const bin = path.join(dir, 'whisper-server');
   writeFileSync(bin, `#!/bin/sh\nexec "${process.execPath}" "${path.join(import.meta.dirname, 'fake-whisper.mjs')}" "$@"\n`, { mode: 0o755 });
   const model = path.join(dir, 'ggml-test.bin'); writeFileSync(model, 'fake model');
-  return { CU_NOT_WHISPER_BIN: bin, CU_NOT_WHISPER_MODEL: model, FAKE_WHISPER_MODE: mode };
+  return { TAWNY_WHISPER_BIN: bin, TAWNY_WHISPER_MODEL: model, FAKE_WHISPER_MODE: mode };
 }
 export const WHISPER_TEXT = ['Xin chào mọi người, hôm nay mình chốt ngân sách quý IV.', 'Chị Hương gửi báo cáo trước thứ Sáu nhé.'];
 

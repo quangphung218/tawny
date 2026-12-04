@@ -28,7 +28,7 @@ npm run dev             # web build only, http://localhost:5173
 - **Do not edit `docs/spec/`.** It is the source of truth. Where the desktop app deliberately differs from the browser-based spec, document it in `docs/desktop.md`.
 - **Intentional differences from the prototype** go into the ignore lists in `tests/e2e/parity.spec.ts` with a reason, rather than changing the app to match the prototype.
 - **Never run `npm run extract:prototype`** on an existing checkout: it overwrites `index.html` and `src/styles/*.css`.
-- **API keys never touch disk in plain text, logs or tests.** Keys live in the OS keychain; Electron specs use a fake keychain and a temporary `CU_NOT_USER_DATA` folder.
+- **API keys never touch disk in plain text, logs or tests.** Keys live in the OS keychain; Electron specs use a fake keychain and a temporary `TAWNY_USER_DATA` folder.
 - **Signing and publishing settings** in `electron-builder.yml` (`identity: '-'`, `notarize: false`) are not changed in feature PRs.
 - **New dependencies or bundled binaries/models:** run `npm run notices` and commit the updated `THIRD_PARTY_NOTICES.md`. Only permissive licences (MIT, Apache-2.0, BSD, ISC, 0BSD, OFL-1.1) can ship; `tests/unit/third-party-notices.test.ts` fails otherwise.
 

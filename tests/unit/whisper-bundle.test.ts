@@ -12,7 +12,7 @@ const read = (f: string) => readFileSync(path.join(ROOT, f), 'utf8');
 const MODEL = 'ggml-small-q5_1.bin';
 let tmp = '';
 afterEach(() => { if (tmp) rmSync(tmp, { recursive: true, force: true }); tmp = ''; });
-const mk = () => (tmp = mkdtempSync(path.join(tmpdir(), 'cu-not-bundle-')));
+const mk = () => (tmp = mkdtempSync(path.join(tmpdir(), 'tawny-bundle-')));
 function put(file: string, body = 'x', exec = false) { mkdirSync(path.dirname(file), { recursive: true }); writeFileSync(file, body); if (exec) chmodSync(file, 0o755); }
 /** Thư mục whisper giống Contents/Resources/whisper: bin/whisper-server, models/<model> và vad/<model VAD>. */
 function whisperDir(models = [MODEL], libs: string[] = []) {
@@ -159,7 +159,7 @@ describe('whisper-bundle: kiểm thư mục whisper như app đọc', () => {
   });
 
   it('--check-app với .app thiếu whisper: thoát mã 1, in thiếu gì và lệnh chạy lại', () => {
-    const app = path.join(mk(), 'Cú Nốt.app');
+    const app = path.join(mk(), 'Tawny.app');
     mkdirSync(path.join(app, 'Contents', 'Resources'), { recursive: true });
     const r = spawnSync(process.execPath, [path.join(ROOT, 'scripts/whisper-bundle.mjs'), '--check-app', app], { encoding: 'utf8', env: { ...process.env, WHISPER_MODEL: MODEL } });
     expect(r.status).toBe(1);

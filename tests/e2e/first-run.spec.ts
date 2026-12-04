@@ -2,7 +2,7 @@ import { expect, test, type Browser, type Page } from '@playwright/test';
 
 // Luồng người mới (design/first-run.md): thẻ Bắt đầu, dải dữ liệu mẫu, xoá mẫu và trạng thái rỗng.
 // Mở trang như parity.spec.ts: giờ cố định, vi-VN, giảm chuyển động, mỗi test một context sạch.
-const STORE_KEY = 'hat-ghi-chu-proto-v1';
+const STORE_KEY = 'tawny-v1';
 const NOW = new Date('2026-10-02T13:45:00');
 
 async function openPage(browser: Browser, viewport = { width: 1280, height: 800 }) {

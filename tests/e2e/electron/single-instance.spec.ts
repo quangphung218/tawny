@@ -30,7 +30,7 @@ test('mở lần hai cùng userData khi cửa sổ đang ẩn: bản thứ hai t
 
   second = spawn(ELECTRON, ['--use-mock-keychain', ROOT], {
     cwd: ROOT, stdio: 'ignore',
-    env: { ...process.env, CU_NOT_USER_DATA: run.userData, VITE_DEV_SERVER_URL: '', CU_NOT_WHISPER_BIN: 'off' },
+    env: { ...process.env, TAWNY_USER_DATA: run.userData, VITE_DEV_SERVER_URL: '', TAWNY_WHISPER_BIN: 'off' },
   });
   const exit = new Promise<number | null>(r => second!.once('exit', code => r(code)));
   // Không có khoá một instance thì bản thứ hai mở cửa sổ riêng và chạy mãi: quá 15 giây là đỏ

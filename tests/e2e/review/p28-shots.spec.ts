@@ -231,12 +231,12 @@ test('@p28 U6b nút gỡ nhãn 26 px', async ({ page }) => {
   await shoot(page, 'U6b', 1280, 'light', [{ el: page.locator('.meta-row .tag-remove'), text: 'U6 · nút gỡ nhãn 26 px', below: true }]);
 });
 
-/** popup.html của bản desktop chạy trong trình duyệt: giả window.cuNotPopup của electron/popup-preload.ts rồi gửi thẻ */
+/** popup.html của bản desktop chạy trong trình duyệt: giả window.tawnyPopup của electron/popup-preload.ts rồi gửi thẻ */
 async function openPopup(page: Page, theme: Theme = 'light') {
   await size(page, 360, theme);
   await page.addInitScript(() => {
     const w = window as any; w.__acts = [];
-    w.cuNotPopup = { onShow(cb: (c: unknown) => void) { w.__show = cb; }, onLeave() {}, act(a: string) { w.__acts.push(a); }, hover() {}, resize() {} };
+    w.tawnyPopup = { onShow(cb: (c: unknown) => void) { w.__show = cb; }, onLeave() {}, act(a: string) { w.__acts.push(a); }, hover() {}, resize() {} };
   });
   await page.goto('/popup.html');
   await page.waitForFunction(() => typeof (window as any).__show === 'function');
@@ -299,7 +299,7 @@ test('@p28 U10a hộp Kiểm tra trước khi ghi: ô tích xưng "Mình"', asyn
 test('@p28 U10b người mới bỏ trống tên: ô Tên hiển thị là "bạn"', async ({ page }) => {
   await size(page, 1280, 'light');
   await page.goto('/#/home');
-  await page.evaluate(() => new Promise<void>(res => { localStorage.clear(); const r = indexedDB.deleteDatabase('cu-not-audio'); r.onsuccess = r.onerror = r.onblocked = () => res(); }));
+  await page.evaluate(() => new Promise<void>(res => { localStorage.clear(); const r = indexedDB.deleteDatabase('tawny-audio'); r.onsuccess = r.onerror = r.onblocked = () => res(); }));
   await page.reload();
   await page.locator('#ob-name').fill('');
   await page.locator('[data-form="ob-name"] button[type="submit"]').click();
@@ -426,7 +426,7 @@ async function newNoteAsNewUser(page: Page, recording: Record<string, any>, cloc
 async function onboardingStep2(page: Page) {
   await size(page, 1280, 'light');
   await page.goto('/#/home');
-  await page.evaluate(() => new Promise<void>(res => { localStorage.clear(); const r = indexedDB.deleteDatabase('cu-not-audio'); r.onsuccess = r.onerror = r.onblocked = () => res(); }));
+  await page.evaluate(() => new Promise<void>(res => { localStorage.clear(); const r = indexedDB.deleteDatabase('tawny-audio'); r.onsuccess = r.onerror = r.onblocked = () => res(); }));
   await page.reload();
   await page.locator('#ob-name').fill('Người thử');
   await page.locator('[data-form="ob-name"] button[type="submit"]').click();

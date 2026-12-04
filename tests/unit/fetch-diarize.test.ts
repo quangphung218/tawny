@@ -7,12 +7,12 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { APP_DIARIZE, BINARY, MODELS, SHERPA, appDiarizeDir, binaryName, checkBinary, checkModels, fetchModel, sherpaFor, silentWav } from '../../scripts/fetch-diarize.mjs';
 import { BINARY as APP_BINARY, binaryName as appBinaryName, EMBEDDING_FILE, SEGMENTATION_FILE } from '../../electron/diarize-worker';
 
-/* npm run dist:mac: fetch-diarize --check-app kiểm model và binary sherpa-onnx trong CuNot.app. Thư mục giả, không chạy otool hay binary thật. */
+/* npm run dist:mac: fetch-diarize --check-app kiểm model và binary sherpa-onnx trong Tawny.app. Thư mục giả, không chạy otool hay binary thật. */
 const ROOT = path.resolve(import.meta.dirname, '../..');
 const SCRIPT = path.join(ROOT, 'scripts', 'fetch-diarize.mjs');
 let tmp = '';
 afterEach(() => { if (tmp) rmSync(tmp, { recursive: true, force: true }); tmp = ''; });
-const mk = () => (tmp = mkdtempSync(path.join(tmpdir(), 'cu-not-diarize-')));
+const mk = () => (tmp = mkdtempSync(path.join(tmpdir(), 'tawny-diarize-')));
 const put = (file: string, data: string | Buffer = 'x', mode = 0o644) => { mkdirSync(path.dirname(file), { recursive: true }); writeFileSync(file, data, { mode }); return file; };
 const sha = (s: string) => createHash('sha256').update(s).digest('hex');
 const fakeModels = [{ file: 'seg.onnx', url: '', sha256: sha('seg') }, { file: 'emb.onnx', url: '', sha256: sha('emb') }];
@@ -181,7 +181,7 @@ describe('checkBinary: Linux, Windows', () => {
 
 describe('node scripts/fetch-diarize.mjs --check-app trên .app thiếu', () => {
   it('thiếu model và binary: thoát mã 1, in thiếu gì và lệnh để có', () => {
-    const app = path.join(mk(), 'CuNot.app');
+    const app = path.join(mk(), 'Tawny.app');
     put(path.join(appDiarizeDir(app), MODELS[0].file), 'không phải model');
     const r = spawnSync(process.execPath, [SCRIPT, '--check-app', app], { encoding: 'utf8' });
     expect(r.status).toBe(1);
@@ -192,7 +192,7 @@ describe('node scripts/fetch-diarize.mjs --check-app trên .app thiếu', () => 
   });
 
   it('không có .app: thoát mã 1', () => {
-    const r = spawnSync(process.execPath, [SCRIPT, '--check-app', path.join(mk(), 'CuNot.app')], { encoding: 'utf8' });
+    const r = spawnSync(process.execPath, [SCRIPT, '--check-app', path.join(mk(), 'Tawny.app')], { encoding: 'utf8' });
     expect(r.status).toBe(1);
     expect(r.stderr).toContain('chạy npm run dist:mac');
   });

@@ -8,17 +8,17 @@
   type PopupAction = 'rec' | 'dismiss' | 'mute';
   let showListener: ((card: unknown) => void) | null = null;
   let leaveListener: (() => void) | null = null;
-  ipcRenderer.on('cu-not:popup-show', (_e, card: unknown) => { showListener?.(card); });
-  ipcRenderer.on('cu-not:popup-leave', () => { leaveListener?.(); });
+  ipcRenderer.on('tawny:popup-show', (_e, card: unknown) => { showListener?.(card); });
+  ipcRenderer.on('tawny:popup-leave', () => { leaveListener?.(); });
 
-  contextBridge.exposeInMainWorld('cuNotPopup', {
+  contextBridge.exposeInMainWorld('tawnyPopup', {
     // Thẻ mới cần vẽ; gọi lại thì thay hàm nghe cũ
     onShow(cb: (card: unknown) => void) { showListener = cb; },
     // Cửa sổ sắp ẩn: chạy hiệu ứng mờ ra
     onLeave(cb: () => void) { leaveListener = cb; },
-    act(action: PopupAction) { ipcRenderer.send('cu-not:popup-act', action); },
-    hover(on: boolean) { ipcRenderer.send('cu-not:popup-hover', on === true); },
+    act(action: PopupAction) { ipcRenderer.send('tawny:popup-act', action); },
+    hover(on: boolean) { ipcRenderer.send('tawny:popup-hover', on === true); },
     // Chiều cao thật của thẻ (px CSS) để tiến trình chính đặt lại khung cửa sổ
-    resize(height: number) { ipcRenderer.send('cu-not:popup-size', height); },
+    resize(height: number) { ipcRenderer.send('tawny:popup-size', height); },
   });
 }

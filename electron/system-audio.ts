@@ -4,11 +4,11 @@ import path from 'node:path';
 import { app, ipcMain, MessageChannelMain, type MessagePortMain } from 'electron';
 import { devEnv } from './launch-guard.js';
 
-/* Âm thanh của máy (giọng người bên kia trong Zoom/Meet/Teams) qua cunot-helper audio-tap (native/cunot-helper, Core Audio tap, macOS 14.2+).
+/* Âm thanh của máy (giọng người bên kia trong Zoom/Meet/Teams) qua tawny-helper audio-tap (native/tawny-helper, Core Audio tap, macOS 14.2+).
    Helper ghi PCM float32 LE mono ra stdout, trạng thái/lỗi JSON từng dòng ra stderr. Tiến trình chính chia PCM thành mẩu ~100 ms
    rồi gửi thẳng sang renderer qua MessagePortMain, không giữ lại. Không có helper thì renderer quay về getDisplayMedia (setDisplayMediaRequestHandler). */
 
-const HELPER_NAME = 'cunot-helper';
+const HELPER_NAME = 'tawny-helper';
 // Không có mẩu PCM nào sau chừng này thì coi như không thu được
 const NO_DATA_MS = 2000;
 // Chờ helper tự thoát (dọn tap, aggregate device) trước khi buộc dừng
@@ -24,9 +24,9 @@ export type SysAudioMessage = { pcm: ArrayBuffer } | { ended: true };
 
 interface HelperPaths { env?: string; resourcesPath?: string; appPath?: string }
 
-/** Thứ tự: CU_NOT_HELPER (off = tắt hẳn; test e2e trỏ tới fake-helper.mjs; bản đóng gói bỏ qua), bản đóng gói (Contents/Resources/native), chạy từ mã nguồn (resources/native trong repo). */
+/** Thứ tự: TAWNY_HELPER (off = tắt hẳn; test e2e trỏ tới fake-helper.mjs; bản đóng gói bỏ qua), bản đóng gói (Contents/Resources/native), chạy từ mã nguồn (resources/native trong repo). */
 export function findHelper(o: HelperPaths = {}): string | null {
-  const env = 'env' in o ? o.env : devEnv('CU_NOT_HELPER');
+  const env = 'env' in o ? o.env : devEnv('TAWNY_HELPER');
   if (env === 'off') return null;
   if (env) return existsSync(env) ? env : null;
   const resources = 'resourcesPath' in o ? o.resourcesPath : process.resourcesPath;
@@ -154,13 +154,13 @@ export function setupSystemAudio(isAppUrl: (url: string) => boolean) {
   };
   const allowed = (e: Electron.IpcMainInvokeEvent) => { if (!isAppUrl(e.senderFrame?.url || '')) throw new Error('Not allowed'); };
 
-  ipcMain.handle('cu-not:sysaudio-probe', async (e): Promise<SysAudioProbe> => {
+  ipcMain.handle('tawny:sysaudio-probe', async (e): Promise<SysAudioProbe> => {
     allowed(e);
     const bin = findHelper();
     return bin ? probeHelper(bin) : { ok: false, kind: 'missing' };
   });
 
-  ipcMain.handle('cu-not:sysaudio-start', async (e): Promise<SysAudioResult> => {
+  ipcMain.handle('tawny:sysaudio-start', async (e): Promise<SysAudioResult> => {
     allowed(e);
     const id = e.sender.id;
     await stopFor(id);
@@ -179,11 +179,11 @@ export function setupSystemAudio(isAppUrl: (url: string) => boolean) {
     }
     sessions.set(id, { session, port: port1 });
     e.sender.once('destroyed', () => { void stopFor(id); });
-    e.sender.postMessage('cu-not:sysaudio-port', { sampleRate: result.sampleRate }, [port2]);
+    e.sender.postMessage('tawny:sysaudio-port', { sampleRate: result.sampleRate }, [port2]);
     return result;
   });
 
-  ipcMain.handle('cu-not:sysaudio-stop', async e => { allowed(e); await stopFor(e.sender.id); });
+  ipcMain.handle('tawny:sysaudio-stop', async e => { allowed(e); await stopFor(e.sender.id); });
   // Renderer crash: webContents vẫn còn (không có 'destroyed') nên helper sẽ thu tiếp âm thanh của máy cho tới lần ghi sau. Dừng ngay.
   app.on('render-process-gone', (_e, wc) => { void stopFor(wc.id); });
 }

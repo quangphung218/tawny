@@ -1,6 +1,6 @@
 # Ảnh bằng chứng P13: menubar, popup nổi và tự dừng ghi
 
-Ảnh chụp từ vỏ Electron (`CU_NOT_HELPER` trỏ tới helper giả, Zoom giả bật/tắt micro, micro giả, giờ đóng băng 09:15), cửa sổ chính 1280x820. Khung nét đứt đỏ là chỗ đã đổi; khung xanh là phần mới trong ảnh trước/sau.
+Ảnh chụp từ vỏ Electron (`TAWNY_HELPER` trỏ tới helper giả, Zoom giả bật/tắt micro, micro giả, giờ đóng băng 09:15), cửa sổ chính 1280x820. Khung nét đứt đỏ là chỗ đã đổi; khung xanh là phần mới trong ảnh trước/sau.
 
 | Ảnh | Đã sửa gì |
 | --- | --- |

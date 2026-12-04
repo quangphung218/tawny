@@ -4,7 +4,7 @@ import { rec, replaceState, state } from '../../src/core/state';
 import { fresh } from '../../src/data/store';
 import type { TrayAction, TrayRecState } from '../../src/platform/bridge';
 
-/* Icon menubar phía renderer (src/desktop/menubar.ts) với window.cuNot.tray giả: Bắt đầu/Dừng ghi và trạng thái gửi lên. */
+/* Icon menubar phía renderer (src/desktop/menubar.ts) với window.tawny.tray giả: Bắt đầu/Dừng ghi và trạng thái gửi lên. */
 
 const spies = vi.hoisted(() => ({ go: vi.fn(), recStop: vi.fn(), quick: vi.fn() }));
 vi.mock('../../src/router', async orig => ({ ...(await orig<typeof import('../../src/router')>()), go: spies.go }));
@@ -27,9 +27,9 @@ beforeEach(() => {
   Object.assign(rec, { active: false, paused: false, noteId: null, seconds: 0, mode: null });
   spies.go.mockClear(); spies.recStop.mockClear(); spies.quick.mockClear();
   sent = [];
-  (window as any).cuNot = { platform: 'darwin', tray: { state: (s: TrayRecState) => sent.push(s), onAction: (cb: (a: TrayAction) => void) => { onAction = cb; } } };
+  (window as any).tawny = { platform: 'darwin', tray: { state: (s: TrayRecState) => sent.push(s), onAction: (cb: (a: TrayAction) => void) => { onAction = cb; } } };
 });
-afterEach(() => { delete (window as any).cuNot; vi.clearAllTimers(); vi.useRealTimers(); });
+afterEach(() => { delete (window as any).tawny; vi.clearAllTimers(); vi.useRealTimers(); });
 
 describe('menubar: Bắt đầu/Dừng ghi', () => {
   it('Bắt đầu ghi khi không có họp trong lịch: tạo ghi chú “Quick note <giờ>” rồi vào ghi chú với ?rec=1', () => {
@@ -95,8 +95,8 @@ describe('menubar: trạng thái ghi', () => {
     expect(sent.at(-1)).toEqual({ active: false, paused: false, seconds: 0, title: '' });
   });
 
-  it('bản web (không có window.cuNot.tray) không gửi gì', () => {
-    delete (window as any).cuNot;
+  it('bản web (không có window.tawny.tray) không gửi gì', () => {
+    delete (window as any).tawny;
     Object.assign(rec, { active: true, noteId: 'web', seconds: 99 });
     expect(() => syncTray()).not.toThrow();
     expect(sent).toHaveLength(0);

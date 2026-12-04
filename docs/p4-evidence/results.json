@@ -6,7 +6,7 @@
     "build": "Chưa đóng gói (launchApp, chạy Electron từ mã nguồn): thiếu NSAudioCaptureUsageDescription trong Info.plist nên kết quả âm thanh của máy chưa đại diện cho bản phát hành",
     "electron": "44.6.0",
     "permissions": "micro: not-determined, ghi màn hình: denied, desktopCapturer screen: lỗi undefined",
-    "whisper": "không có (thiếu resources/whisper và CU_NOT_WHISPER_BIN)"
+    "whisper": "không có (thiếu resources/whisper và TAWNY_WHISPER_BIN)"
   },
   "results": {
     "a": {

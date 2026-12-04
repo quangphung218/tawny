@@ -1,9 +1,8 @@
 /* Đọc một API key đã lưu trong userData/secrets.json (electron/main.ts). Tách khỏi main.ts để test không cần Electron.
 
-   unreadable: có mục đã lưu mà không giải mã được. Gặp sau khi đổi tên Cú Nốt → Tawny trên macOS và Linux: safeStorage đặt
-   tên khoá trong Keychain/libsecret theo tên app ("hootnote Safe Storage" → "Tawny Safe Storage"), nên key cũ không giải mã
-   được nữa (anh chốt 04/12/2026: chấp nhận nhập lại key). Renderer dùng cờ này để báo người dùng nhập lại key ở màn
-   AI models, thay vì hiện như chưa từng có key. Mục trong secrets.json để nguyên tới khi người dùng lưu key mới hay xoá. */
+   unreadable: có mục đã lưu mà không giải mã được, ví dụ khi khoá safeStorage trong Keychain/libsecret bị xoá hay tạo lại
+   (đặt lại Keychain, đổi máy, tên khoá "<tên app> Safe Storage" đổi). Renderer dùng cờ này để báo người dùng nhập lại key
+   ở màn AI models, thay vì hiện như chưa từng có key. Mục trong secrets.json để nguyên tới khi người dùng lưu key mới hay xoá. */
 
 export interface StoredKey { key: string; unreadable: boolean }
 

@@ -20,9 +20,9 @@ export const timeoutMs = (seconds: number) => 120_000 + Math.max(0, seconds) * 5
 export type DiarizeKind = 'missing' | 'cancel' | 'timeout' | 'error';
 export type DiarizeResult = { ok: true; segments: [number, number, number][] } | { ok: false; kind: DiarizeKind };
 
-/** Bản đóng gói: Contents/Resources/diarize. Chạy từ mã nguồn: resources/diarize. CU_NOT_DIARIZE_DIR đè lên (test, chạy thử; bản đóng gói bỏ qua). */
+/** Bản đóng gói: Contents/Resources/diarize. Chạy từ mã nguồn: resources/diarize. TAWNY_DIARIZE_DIR đè lên (test, chạy thử; bản đóng gói bỏ qua). */
 function diarizeRoot() {
-  return devEnv('CU_NOT_DIARIZE_DIR') || (app.isPackaged ? path.join(process.resourcesPath, 'diarize') : path.join(app.getAppPath(), 'resources', 'diarize'));
+  return devEnv('TAWNY_DIARIZE_DIR') || (app.isPackaged ? path.join(process.resourcesPath, 'diarize') : path.join(app.getAppPath(), 'resources', 'diarize'));
 }
 const isExec = (f: string) => { try { accessSync(f, constants.X_OK); return true; } catch { return false; } };
 /** Binary và hai model; thiếu thứ nào thì null */
@@ -45,10 +45,10 @@ function log(line: string) {
 /* ---------- File tạm (#93) ----------
    WAV kênh máy (lời trong cuộc họp) ghi vào userData/tmp (0700), không vào TMPDIR chung. Tiến trình chính chết giữa chừng
    (crash, buộc thoát) thì finish() không chạy: lần mở app sau sweepTempAudio xoá file còn lại, cả file bản cũ để ở TMPDIR. */
-const TEMP_PREFIX = 'cunot-diarize-';
+const TEMP_PREFIX = 'tawny-diarize-';
 export function tempDir() { return path.join(app.getPath('userData'), 'tmp'); }
 function ensureTempDir(dir: string) { mkdirSync(dir, { recursive: true, mode: 0o700 }); chmodSync(dir, 0o700); return dir; }
-/** Xoá cunot-diarize-*.wav trong các thư mục cho trước. Gọi lúc mở app, trước khi có việc tách nào chạy. Trả số file đã xoá. */
+/** Xoá tawny-diarize-*.wav trong các thư mục cho trước. Gọi lúc mở app, trước khi có việc tách nào chạy. Trả số file đã xoá. */
 export function sweepTempAudio(dirs: string[] = [tempDir(), tmpdir()]) {
   let n = 0;
   for (const dir of dirs) {
@@ -104,11 +104,11 @@ export function setupDiarize(isAppUrl: (url: string) => boolean) {
   // File tạm lần chạy trước để lại (app bị buộc thoát giữa lúc tách)
   const n = sweepTempAudio();
   if (n) log(`removed ${n} temp files from the previous run`);
-  ipcMain.handle('cu-not:diarize', (e, id: number, wav: unknown, seconds: unknown) => {
+  ipcMain.handle('tawny:diarize', (e, id: number, wav: unknown, seconds: unknown) => {
     if (!isAppUrl(e.senderFrame?.url || '')) throw new Error('Not allowed');
     if (!(wav instanceof Uint8Array) || !wav.length) return { ok: false, kind: 'error' };
     return runDiarize(`${e.sender.id}:${id}`, wav, Number(seconds) || 0);
   });
-  ipcMain.on('cu-not:diarize-abort', (e, id: number) => { if (isAppUrl(e.senderFrame?.url || '')) abortDiarize(`${e.sender.id}:${id}`); });
+  ipcMain.on('tawny:diarize-abort', (e, id: number) => { if (isAppUrl(e.senderFrame?.url || '')) abortDiarize(`${e.sender.id}:${id}`); });
   app.on('render-process-gone', (_e, wc) => abortDiarizeOf(wc.id));
 }

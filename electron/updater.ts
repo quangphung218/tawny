@@ -13,7 +13,7 @@ import { createUpdateController, releaseUrl, updateMode, type UpdateController, 
    - macOS chỉ báo có bản mới: Squirrel.Mac từ chối app ký ad-hoc. Lý do và cách bật cập nhật thật ở update-policy.ts. */
 
 // Khớp publish trong electron-builder.yml (nút Download mở trang release ở đây)
-export const REPO = { owner: 'quangphung218', repo: 'hootnote' };
+export const REPO = { owner: 'quangphung218', repo: 'tawny' };
 
 const settingsFile = () => path.join(app.getPath('userData'), 'updates.json');
 /** Mặc định bật; file hỏng hay chưa có thì coi như bật */
@@ -33,10 +33,10 @@ function updatable() {
 
 export function setupUpdater(o: { isAppUrl: (url: string) => boolean; recording: () => boolean; window: () => BrowserWindow | null }) {
   const mode = updateMode(process.platform, { APPIMAGE: appImagePath() });
-  const send = (s: UpdateState) => { const w = o.window(); if (w && !w.isDestroyed()) w.webContents.send('cu-not:updates-state', s); };
+  const send = (s: UpdateState) => { const w = o.window(); if (w && !w.isDestroyed()) w.webContents.send('tawny:updates-state', s); };
   const disabled = (): UpdateState => ({ auto: readAuto(), mode, status: 'disabled', current: app.getVersion() });
 
-  ipcMain.handle('cu-not:updates', async (e, op: unknown, arg?: unknown) => {
+  ipcMain.handle('tawny:updates', async (e, op: unknown, arg?: unknown) => {
     if (!o.isAppUrl(e.senderFrame?.url || '')) throw new Error('Not allowed');
     const c = controller;
     if (op === 'state') return c ? c.state() : disabled();

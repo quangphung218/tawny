@@ -14,7 +14,7 @@ import { firstRunCard } from '../../src/screens/first-run';
 const text = (html: string) => { const d = document.createElement('div'); d.innerHTML = html; return d.textContent || ''; };
 
 beforeEach(() => { replaceState(fresh()); mountApp(); });
-afterEach(() => { delete (window as any).cuNot; resetSecretsForTest(); });
+afterEach(() => { delete (window as any).tawny; resetSecretsForTest(); });
 
 describe('llmErrorHtml: không gọi được Ollama', () => {
   it('chỉ 3 bước cài Ollama, tải model, mở app; chưa chọn model thì lệnh chung, không gợi ý model nào', () => {
@@ -32,7 +32,7 @@ describe('llmErrorHtml: không gọi được Ollama', () => {
     expect(llmErrorHtml({})).toContain('ollama pull llama3.2:3b');
   });
   it('desktop: không lặp câu mở Ollama, không nhắc CORS', () => {
-    (window as any).cuNot = { platform: 'darwin', secrets: { available: () => false, get: () => '', set: () => true, delete: () => {} } };
+    (window as any).tawny = { platform: 'darwin', secrets: { available: () => false, get: () => '', set: () => true, delete: () => {} } };
     resetSecretsForTest();
     const h = llmErrorHtml({});
     expect(h).not.toContain('OLLAMA_ORIGINS');
@@ -54,7 +54,7 @@ describe('Model AI: Kết nối Ollama không gọi được server', () => {
   const down = () => vi.spyOn(globalThis, 'fetch').mockImplementation(async () => netError());
 
   it('desktop: chỉ các bước cài Ollama với model của profile, không nhắc CORS', async () => {
-    (window as any).cuNot = { platform: 'darwin', secrets: { available: () => false, get: () => '', set: () => true, delete: () => {} } };
+    (window as any).tawny = { platform: 'darwin', secrets: { available: () => false, get: () => '', set: () => true, delete: () => {} } };
     resetSecretsForTest();
     const f = down();
     const r = await testProvider('llm', ollama, prof);

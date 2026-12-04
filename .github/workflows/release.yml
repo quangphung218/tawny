@@ -69,7 +69,7 @@ jobs:
       - name: whisper.cpp v1.7.6 (cmake) and models
         run: bash scripts/fetch-whisper.sh
       - run: node scripts/whisper-bundle.mjs
-      # macOS builds cunot-helper; Linux and Windows print "skipped"
+      # macOS builds tawny-helper; Linux and Windows print "skipped"
       - run: node scripts/build-native.mjs
       - run: node scripts/fetch-diarize.mjs
       - run: npm run electron:build

@@ -86,9 +86,9 @@ describe('áp phím qua bridge (giả)', () => {
     toastMock.mockClear();
     shortcutUi.error = ''; shortcutUi.busy = false; shortcutUi.capturing = false;
     set = vi.fn(); get = vi.fn();
-    (window as any).cuNot = { platform: 'darwin', shortcut: { set, get, onToggle: vi.fn() } };
+    (window as any).tawny = { platform: 'darwin', shortcut: { set, get, onToggle: vi.fn() } };
   });
-  afterEach(() => { delete (window as any).cuNot; });
+  afterEach(() => { delete (window as any).tawny; });
 
   it('thiếu cấu hình thì dùng mặc định', () => {
     expect(shortcutCfg()).toEqual({ enabled: true, accelerator: DEFAULT_SHORTCUT });
@@ -146,7 +146,7 @@ describe('áp phím qua bridge (giả)', () => {
     expect(set).toHaveBeenLastCalledWith(DEFAULT_SHORTCUT);
   });
   it('bản web (không có bridge) không làm gì', async () => {
-    delete (window as any).cuNot;
+    delete (window as any).tawny;
     expect(await applyShortcut({ enabled: true, accelerator: 'Alt+F6' })).toBe(false);
   });
 });

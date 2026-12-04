@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Cú Nốt — so mẫu icon app</title>
+<title>Tawny — so mẫu icon app</title>
 <!-- Mở bằng npm run dev rồi vào /docs/icon-preview.html (hoặc mở thẳng file này trong trình duyệt). -->
 <style>
   :root { --ink: #2F2838; --ink-2: #574E63; --line: #E4DEEC; --font: "Quicksand", "Segoe UI", system-ui, -apple-system, sans-serif; }
@@ -53,13 +53,13 @@
 </style>
 </head>
 <body>
-<h1>Icon app Cú Nốt: so 4 mẫu</h1>
+<h1>Icon app Tawny: so 4 mẫu</h1>
 <p class="lead">Nguồn SVG 1024×1024 trong <code>assets/icon/</code>, khung bo góc 824px theo lưới icon macOS. Sinh bộ icon: <code>npm run icons:build</code>.</p>
 
 <div class="choice">
-  <p><strong>Chọn mẫu D, cú, sóng âm và ghi chú</strong> (<code>assets/icon/cunot-d-wave-note.svg</code>): giữ nguyên mẫu B (cú đeo tai nghe giữa hai cụm sóng âm trên nền đêm), thêm tờ ghi chú dán nghiêng ở góc dưới phải. Sóng âm nói việc ghi âm cuộc họp, tờ giấy nói chữ "Nốt" (ghi chú). Cú và sóng âm nhích lên một chút để tờ giấy không che mắt, mỏ.</p>
-  <p>Ở 16px và 32px dòng kẻ và bốn vạch sóng nhoè, nên hai cỡ này (cả favicon) dùng bản giản lược <code>assets/icon/cunot-d-wave-note-small.svg</code>: dựa trên bản nhỏ của B (cú to hơn, mỗi bên một vạch sóng dày, nét viền dày, bỏ chấm sáng trong mắt), thêm một ô giấy trắng viền mực, không dòng kẻ. Hàng B và D bên dưới vẽ 16 và 32 từ bản giản lược, giống bộ icon sinh ra.</p>
-  <p>A (mặt cú) rõ nhất ở cỡ nhỏ nhưng ít gợi việc ghi âm. B chỉ nói việc ghi âm. C nhiều lớp (giấy, dòng kẻ, cánh), ở 16px chỉ còn một khối vàng có vệt trắng. Đổi mẫu: sửa <code>SOURCE</code> trong <code>scripts/build-icons.mjs</code> hoặc chạy <code>npm run icons:build -- assets/icon/cunot-a-face.svg</code>.</p>
+  <p><strong>Chọn mẫu D, cú, sóng âm và ghi chú</strong> (<code>assets/icon/tawny-d-wave-note.svg</code>): giữ nguyên mẫu B (cú đeo tai nghe giữa hai cụm sóng âm trên nền đêm), thêm tờ ghi chú dán nghiêng ở góc dưới phải. Sóng âm nói việc ghi âm cuộc họp, tờ giấy nói chữ "Nốt" (ghi chú). Cú và sóng âm nhích lên một chút để tờ giấy không che mắt, mỏ.</p>
+  <p>Ở 16px và 32px dòng kẻ và bốn vạch sóng nhoè, nên hai cỡ này (cả favicon) dùng bản giản lược <code>assets/icon/tawny-d-wave-note-small.svg</code>: dựa trên bản nhỏ của B (cú to hơn, mỗi bên một vạch sóng dày, nét viền dày, bỏ chấm sáng trong mắt), thêm một ô giấy trắng viền mực, không dòng kẻ. Hàng B và D bên dưới vẽ 16 và 32 từ bản giản lược, giống bộ icon sinh ra.</p>
+  <p>A (mặt cú) rõ nhất ở cỡ nhỏ nhưng ít gợi việc ghi âm. B chỉ nói việc ghi âm. C nhiều lớp (giấy, dòng kẻ, cánh), ở 16px chỉ còn một khối vàng có vệt trắng. Đổi mẫu: sửa <code>SOURCE</code> trong <code>scripts/build-icons.mjs</code> hoặc chạy <code>npm run icons:build -- assets/icon/tawny-a-face.svg</code>.</p>
 </div>
 
 <h2>Các cỡ 16, 32, 64, 128 trên nền sáng và tối, kèm pixel thật</h2>
@@ -83,10 +83,10 @@
 
 <script>
   const DESIGNS = [
-    { id: 'A', file: '../assets/icon/cunot-a-face.svg', name: 'A. Mặt cú', note: 'mặt cú to' },
-    { id: 'B', file: '../assets/icon/cunot-b-wave.svg', small: '../assets/icon/cunot-b-wave-small.svg', name: 'B. Cú và sóng âm', note: 'nền đêm' },
-    { id: 'C', file: '../assets/icon/cunot-c-note.svg', name: 'C. Cú trên tờ ghi chú', note: 'nền vàng' },
-    { id: 'D', file: '../assets/icon/cunot-d-wave-note.svg', small: '../assets/icon/cunot-d-wave-note-small.svg', name: 'D. Cú, sóng âm và ghi chú', note: 'đã chọn' },
+    { id: 'A', file: '../assets/icon/tawny-a-face.svg', name: 'A. Mặt cú', note: 'mặt cú to' },
+    { id: 'B', file: '../assets/icon/tawny-b-wave.svg', small: '../assets/icon/tawny-b-wave-small.svg', name: 'B. Cú và sóng âm', note: 'nền đêm' },
+    { id: 'C', file: '../assets/icon/tawny-c-note.svg', name: 'C. Cú trên tờ ghi chú', note: 'nền vàng' },
+    { id: 'D', file: '../assets/icon/tawny-d-wave-note.svg', small: '../assets/icon/tawny-d-wave-note-small.svg', name: 'D. Cú, sóng âm và ghi chú', note: 'đã chọn' },
   ];
   const SIZES = [16, 32, 64, 128];
   // Cỡ ≤32px dùng bản giản lược nếu mẫu có, như scripts/build-icons.mjs
@@ -131,7 +131,7 @@
   for (const tabs of document.querySelectorAll('[data-tabs]')) {
     for (const d of DESIGNS) {
       const box = el('span', 'fav'); box.append(img(fileFor(d, 16), 20));
-      const t = el('div', 'tab'); t.append(box, el('span', '', `Cú Nốt (${d.id})`));
+      const t = el('div', 'tab'); t.append(box, el('span', '', `Tawny (${d.id})`));
       tabs.append(t);
     }
   }

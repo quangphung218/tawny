@@ -14,12 +14,12 @@ First public release of **Tawny**: record a meeting, transcribe it on your compu
 - Apache-2.0 `LICENSE`, `NOTICE` and `THIRD_PARTY_NOTICES.md` listing every bundled binary, model, font and npm package (`npm run notices` regenerates it).
 - Backup and restore of notes, folders, tags, templates and settings as one `.json` file (Settings › Data); subtitles (.srt) keep millisecond timing and the full Markdown export keeps owners, timestamps and tags.
 - English README, user guide, architecture overview, contributing guide, security policy, code of conduct, and GitHub issue and pull request templates.
-- The app is renamed **Tawny** (`productName`, `appId app.tawny.desktop`, installers `Tawny-<version>-<os>-<arch>.<ext>`). Existing *Cú Nốt* data is used in place on first launch; internal identifiers (`app://cu-not`, `cu-not:*` IPC, `CU_NOT_*`) are unchanged.
-- Linux (AppImage, deb, x64) and Windows (NSIS installer, x64) builds with bundled whisper.cpp and speaker diarisation; macOS-only features (system audio via `cunot-helper`, Calendar, meeting app detection) are hidden there.
+- The app is renamed **Tawny** (`productName`, `appId app.tawny.desktop`, installers `Tawny-<version>-<os>-<arch>.<ext>`). Internal identifiers follow the new name: `app://tawny`, `tawny:*` IPC, `TAWNY_*` variables, `tawny-helper`.
+- Linux (AppImage, deb, x64) and Windows (NSIS installer, x64) builds with bundled whisper.cpp and speaker diarisation; macOS-only features (system audio via `tawny-helper`, Calendar, meeting app detection) are hidden there.
 - Automatic updates from GitHub Releases (Settings › Updates): Windows and AppImage download in the background and ask before restarting, never while recording; macOS and .deb show a notice with a Download button.
 - Release workflow: pushing a `v*` tag builds all three platforms and creates a draft GitHub Release with installers, update files and `SHA256SUMS.txt`. CI launches an unpacked build on macOS, Ubuntu and Windows.
 - **Recording:** microphone recording with a pre-recording check (level meter, source, consent notice), pause, bookmarks, a recording bar that follows you across screens, crash recovery of unsaved audio, and audio file import (mp3, m4a, wav, webm, ogg, aac up to 500 MB).
-- **System audio on macOS 14.2+:** the `cunot-helper` Swift helper captures system audio with a Core Audio tap, mixed with the microphone into two channels, so transcripts label "Me" and "Other side".
+- **System audio on macOS 14.2+:** the `tawny-helper` Swift helper captures system audio with a Core Audio tap, mixed with the microphone into two channels, so transcripts label "Me" and "Other side".
 - **Local transcription:** whisper.cpp `whisper-server` bundled and started by the app on `127.0.0.1` with a random request path, Silero VAD to skip silence, and filters for hallucinated or repeated segments.
 - **Speaker diarisation on device:** optional split of the other side into several speakers with sherpa-onnx (pyannote segmentation 3.0, 3D-Speaker CAM++), run as a separate process after transcription.
 - **Summaries and Q&A:** with Ollama, LM Studio or cloud providers (OpenAI, Anthropic, Google Gemini). Long transcripts are split, summarised by part and merged. Summary versions, comparison of two versions or two models, action items, open questions and an AI folder suggestion.
@@ -33,15 +33,11 @@ First public release of **Tawny**: record a meeting, transcribe it on your compu
 - **Export:** copy for Slack, Markdown, full note, transcript (.txt), subtitles (.srt) and the audio file; export all notes as Markdown.
 - **Data control:** sample data that can be removed in one click, auto-delete of recordings after 7, 30 or 90 days, delete all data.
 
-### Changed
-
-- Coming from *Cú Nốt*: notes, recordings and settings carry over, but saved cloud API keys must be entered again (the app shows which ones), because the system keychain entry is tied to the app name.
-
 ### Security
 
 - Electron fuses disable `ELECTRON_RUN_AS_NODE`, `NODE_OPTIONS` and `--inspect`; the packaged app loads code only from a hash-checked `app.asar` and ignores development switches and environment variables.
 - Renderer messages are checked by sender; the renderer never receives API keys.
 - File and model names are escaped in notifications.
 
-[Unreleased]: https://github.com/quangphung218/hootnote/compare/v0.1.0...HEAD
-[0.1.0]: https://github.com/quangphung218/hootnote/releases/tag/v0.1.0
+[Unreleased]: https://github.com/quangphung218/tawny/compare/v0.1.0...HEAD
+[0.1.0]: https://github.com/quangphung218/tawny/releases/tag/v0.1.0

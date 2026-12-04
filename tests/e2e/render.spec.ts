@@ -3,7 +3,7 @@ import { expectInstantSwitch, stopFrames, watchFrames } from './frames';
 
 // Vẽ lại từng phần (src/core/morph.ts): sau một thao tác, node không đổi vẫn là node cũ,
 // vị trí cuộn và focus giữ nguyên, mascot không bị gắn lại. Đổi bộ lọc thì danh sách đổi ngay, không chuyển động dòng (T114).
-const STORE_KEY = 'hat-ghi-chu-proto-v1';
+const STORE_KEY = 'tawny-v1';
 
 // Cửa sổ thấp để màn nào cũng cuộn được
 test.use({ viewport: { width: 1280, height: 520 } });
