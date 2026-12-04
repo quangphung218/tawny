@@ -55,6 +55,11 @@ ipcRenderer.on('tawny:updates-state', (_e, s: UpdateState) => { updatesListener?
 // Menu ứng dụng (electron/app-menu.ts): tiến trình chính gửi lệnh người dùng chọn
 let menuListener: ((a: string) => void) | null = null;
 ipcRenderer.on('tawny:menu-action', (_e, a: string) => { menuListener?.(a); });
+// File mở từ Finder/Dock (electron/open-files.ts): tới trước khi renderer đăng ký thì giữ lại
+type OpenedFile = { name: string; size: number; data?: Uint8Array };
+let filesListener: ((f: OpenedFile[]) => void) | null = null;
+let filesWaiting: OpenedFile[] = [];
+ipcRenderer.on('tawny:open-files', (_e, f: OpenedFile[]) => { if (filesListener) filesListener(f); else filesWaiting.push(...f); });
 const chatRetries = new Map<number, (attempt: number, max: number) => void>();
 ipcRenderer.on('tawny:ai-chat-retry', (_e, id: number, attempt: number, max: number) => { chatRetries.get(id)?.(attempt, max); });
 
@@ -163,6 +168,14 @@ contextBridge.exposeInMainWorld('tawny', {
   // Menu ứng dụng: onAction nhận lệnh ('new-note', 'go-home'…)
   menu: {
     onAction(cb: (a: string) => void) { menuListener = cb; },
+  },
+  // File âm thanh mở từ Finder/Dock: onOpen nhận { name, size, data? }; file tới trước lúc đăng ký gửi ngay khi đăng ký
+  files: {
+    onOpen(cb: (f: OpenedFile[]) => void) {
+      filesListener = cb;
+      if (filesWaiting.length) { const f = filesWaiting; filesWaiting = []; cb(f); }
+      ipcRenderer.send('tawny:open-files-ready');
+    },
   },
   // Popup nổi mời ghi khi phát hiện cuộc họp (electron/meeting-popup.ts): show hiện thẻ ở góc phải trên mà không lấy focus,
   // hide ẩn; onAction nhận nút bấm trên popup

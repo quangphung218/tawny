@@ -84,6 +84,10 @@ export type MenuAction =
   | 'go-home' | 'go-notes' | 'go-recordings' | 'go-tasks' | 'go-ai' | 'back' | 'forward' | 'palette'
   | 'rec-toggle' | 'rec-pause' | 'rec-mark' | 'summarize' | 'chat' | 'jump' | 'undo-delete' | 'shortcuts';
 
+/** File mở từ Finder (thả lên Dock, Mở bằng → Tawny), electron/open-files.ts. data thiếu khi file quá lớn (size), không đọc được
+    hay không phải file âm thanh: renderer báo lỗi như khi chọn file. */
+export interface OpenedFile { name: string; size: number; data?: Uint8Array }
+
 export interface TawnyBridge {
   platform: string;
   /** Ngôn ngữ giao diện cho menubar, popup họp và hộp thoại của tiến trình chính (tawny:set-locale) */
@@ -174,6 +178,10 @@ export interface TawnyBridge {
   menu?: {
     /** Nghe lệnh menu ứng dụng; gọi lại thì thay hàm nghe cũ */
     onAction(cb: (a: MenuAction) => void): void;
+  };
+  files?: {
+    /** Nghe file mở từ Finder/Dock; file đến trước khi đăng ký nằm chờ rồi gửi ngay khi đăng ký */
+    onOpen(cb: (files: OpenedFile[]) => void): void;
   };
   diarize?: {
     /** Chạy sherpa-onnx trên WAV 16 kHz mono (seconds: độ dài, để tính quá giờ). `id` do renderer đặt, dùng để huỷ */

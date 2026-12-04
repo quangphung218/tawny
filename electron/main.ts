@@ -17,6 +17,7 @@ import { killMeetingDetectNow, setupMeetingDetect } from './meeting-detect.js';
 import { killSystemAudioNow, setupSystemAudio } from './system-audio.js';
 import { killWhisperNow, startWhisper, stopWhisper, whisperEndpoint, whisperLogFile, whisperRunning } from './whisper.js';
 import { destroyPopup, hidePopup, isPopupAction, isPopupSender, popupHover, popupResize, refreshPopup, setupMeetingPopup, showPopup } from './meeting-popup.js';
+import { queueOpenFile, setupOpenFiles } from './open-files.js';
 import { onShortcutPress, setupShortcut } from './shortcut.js';
 import { createTray, refreshTray, setTrayState, trayPaused, trayRecording, type TrayAction } from './tray.js';
 import { setupUpdater } from './updater.js';
@@ -62,6 +63,9 @@ const primary = claimSingleInstance(app, () => {
   showMainWindow();
   if (IS_MAC) app.focus({ steal: true });
 });
+
+// File âm thanh thả lên Dock hay "Mở bằng → Tawny" (#75): macOS gửi open-file cả trước khi app ready, nên đăng ký ngay
+app.on('open-file', (e, file) => { e.preventDefault(); queueOpenFile(file); });
 
 // Origin cố định app://tawny để localStorage/IndexedDB giữ nguyên giữa các bản build.
 protocol.registerSchemesAsPrivileged([
@@ -451,6 +455,8 @@ if (primary) app.whenReady().then(async () => {
   app.on('will-quit', killDiarizeNow);
   process.on('exit', killDiarizeNow);
   await setupWhisper();
+  // File mở từ Finder/Dock (#75). Đăng ký trước khi tạo cửa sổ: trang báo sẵn sàng ngay lúc nạp
+  setupOpenFiles({ isAppUrl, show: showMainWindow });
   mainWindow = createWindow();
   // Bấm icon trên Dock: hiện lại cửa sổ đang ẩn, không tạo cửa sổ thứ hai
   app.on('activate', showMainWindow);

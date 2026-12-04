@@ -69,6 +69,13 @@ mac:
     - target: zip
       arch: [arm64]
   category: public.app-category.productivity
+  # File âm thanh mở bằng Tawny (thả lên Dock, Mở bằng → Tawny): electron/open-files.ts nhận open-file (#75).
+  # role Viewer: Tawny chỉ đọc file để nhập, không ghi lại, và không thành app mặc định của các đuôi này.
+  fileAssociations:
+    - ext: [m4a, mp3, wav]
+      name: Audio recording
+      role: Viewer
+      rank: Alternate
   # Sinh từ assets/icon/*.svg bằng npm run icons:build
   icon: build/icon.icns
   # Chưa có chứng chỉ: ký ad-hoc để áp entitlements và hardened runtime, chạy được trên máy build.
