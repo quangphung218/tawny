@@ -1,12 +1,10 @@
 import { expect, test } from '@playwright/test';
-import { BASE_SETTINGS, CAL_ID, CAL_ON, FAKE_MEDIA_ARGS, meterSample, seedCalendarMeeting, openApp, recordFor, recordFromHome, waitRecording, watchModals } from './helpers';
+import { BASE_SETTINGS, CAL_ID, CAL_ON, FAKE_MEDIA_ARGS, meterPeak, seedCalendarMeeting, openApp, recordFor, recordFromHome, waitRecording, watchModals } from './helpers';
 
 // 10.2 Check before recording và micro có tiếng: quyền micro đã cấp qua context.
 test.use({ permissions: ['microphone'], launchOptions: { args: FAKE_MEDIA_ARGS } });
 
 test('GA-08 lần ghi đầu: hộp Check before recording hiện, thanh mức âm nhảy theo tiếng', async ({ page }) => {
-  // Trên runner CI thanh mức âm đọc được 0,17–0,29 < 0,3 (3/5 lần chạy, #103). Vẫn chạy trên máy dev.
-  test.fixme(!!process.env.CI, 'Mức âm của micro giả chập chờn trên runner CI (#103)');
   await openApp(page, { settings: BASE_SETTINGS });
   await page.locator('[data-action="new-rec"]').first().click();
   await expect(page.locator('.modal #modal-title')).toHaveText('Check before recording');
@@ -14,9 +12,7 @@ test('GA-08 lần ghi đầu: hộp Check before recording hiện, thanh mức �
   await expect(page.locator('[data-storage]')).not.toHaveText('Calculating…');
 
   // Micro giả của Chromium phát tiếng bíp: thanh mức âm phải đổi độ cao, không đứng ở mức nền 0,15
-  const m = await page.evaluate(meterSample, '#pc-meter');
-  expect(m.max).toBeGreaterThan(0.3);
-  expect(m.distinct).toBeGreaterThan(2);
+  await meterPeak(page, '#pc-meter');
 });
 
 test('GA-09 chưa tích "đã báo mọi người": không ghi, ô tích báo lỗi, focus về ô tích, trình đọc màn hình đọc câu lỗi', async ({ page }) => {
