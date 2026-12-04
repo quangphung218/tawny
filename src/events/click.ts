@@ -16,7 +16,7 @@ import { moveNote } from '../data/folders';
 import { folderOf, noteById, sortedNotes, templateOf, uid, whoName } from '../data/query';
 import { dropDraft, save } from '../data/save';
 import { migrate } from '../data/migrate';
-import { backupName, makeBackup } from '../data/backup';
+import { backupName, makeBackupFull } from '../data/backup';
 import { blank, clearStoreIssue, fresh, STORE_KEY } from '../data/store';
 import { applySavedShortcut, resetShortcut, startShortcutCapture, stopShortcutCapture } from '../desktop/shortcut';
 import { updatesCheck, updatesDownload, updatesRestart } from '../desktop/updates';
@@ -59,6 +59,7 @@ import { pickAudioFile } from '../transcript/import';
 import { pickBackupFile } from '../screens/restore';
 import { installPack, pickChoice } from '../transcript/pack';
 import { whisperTranscribe } from '../transcript/whisper';
+import { openMicPrivacy, openSoundSettings } from '../recording/mic-warn';
 import { ensureLine, lineAt } from '../transcript/window';
 import { type AskKind, clearAsk, sendAsk } from '../screens/ask';
 
@@ -128,7 +129,7 @@ export function onClick(e) {
     case 'redo-go': { const picked = redoPicked(); if (!picked.length) break; closeModal(true); if (picked.length === 2) enhancePair(n, picked.map(p => useFor(p.provider, p.model))); else enhanceReal(n, useFor(picked[0].provider, picked[0].model)); break; }
     case 'cmp-use': useVersion(n, btn.dataset.id); save(); closeModal(true); render(); toast(t('events.version.used'), 'success', 3500); break;
     case 'ver-redo-run': closeModal(true); enhanceReal(n, useFor(btn.dataset.provider, btn.dataset.model)); break;
-    case 'whisper-run': closeModal(true); whisperTranscribe(noteId); break;
+    case 'whisper-run': closeModal(true); whisperTranscribe(noteId, btn.dataset.lang ? { lang: btn.dataset.lang } : {}); break;
     case 'choice': pickChoice(btn.dataset.value); break;
     case 'policy-copy': copyText(policyText(), t('events.policy.copied')); break;
     case 'policy-download': download(t('events.file.policy') + '.txt', policyText(), 'text/plain'); toast(t('events.policy.downloading')); break;
@@ -208,6 +209,8 @@ export function onClick(e) {
     case 'ob-next': case 'ob-skip': obGo(ob.step + 1); break;
     case 'ob-mic-test': void obMicTest(); break;
     case 'ob-mic-settings': obOpenMicSettings(); break;
+    case 'mic-open-privacy': openMicPrivacy(); break;
+    case 'mic-open-sound': openSoundSettings(); break;
     case 'ai-quick-retry': void probeLocal(); break;
     case 'ai-quick-pick': { if (!pickQuick(btn.dataset.provider, btn.dataset.model)) break;
       announce(t('ai.quick.using', { model: esc(quickInUse()) }));
@@ -272,7 +275,7 @@ export function onClick(e) {
     case 'export-summary-md': download(summaryFileName(slug(n.title)), summaryMarkdown(n)); toast(t('events.export.summaryDownloading')); break;
     case 'export-md': download(slug(n.title) + '.md', noteMarkdown(n)); toast(t('events.export.mdDownloading')); break;
     case 'export-all': download(allNotesFileName(), sortedNotes().map(noteMarkdown).join('\n\n---\n\n')); toast(t('events.export.allDownloading', { count: state.notes.length })); break;
-    case 'backup': download(backupName(), makeBackup(), 'application/json'); toast(t('events.export.backupDownloading', { count: state.notes.length })); break;
+    case 'backup': { const name = backupName(); toast(t('events.export.backupDownloading', { count: state.notes.length })); void makeBackupFull().then(text => download(name, text, 'application/json')); break; }
     case 'restore': pickBackupFile(); break;
     case 'share-send': {
       const key = btn.dataset.key; const err = $('#share-error');

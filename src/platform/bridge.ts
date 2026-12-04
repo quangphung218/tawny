@@ -63,6 +63,8 @@ export type TrayAction = 'start' | 'stop';
 
 /** Phím tắt toàn cục bắt đầu/dừng ghi (electron/shortcut.ts). accelerator null = đang tắt; registered=false nếu hệ điều hành không giữ phím.
     Thất bại thì ok:false, error là câu tiếng Việt hiện cho người dùng, accelerator là phím vẫn đang dùng (giữ nguyên). */
+/** Kết quả phím chụp màn hình (electron/shortcut.ts ShotResult) */
+export type ShotTaken = { ok: true; png: Uint8Array } | { ok: false; error: string };
 export interface ShortcutState { accelerator: string | null; registered: boolean }
 export type ShortcutResult = { ok: true; accelerator: string | null } | { ok: false; error: string; accelerator: string | null };
 
@@ -129,6 +131,8 @@ export interface TawnyBridge {
   };
   /** Mở mục quyền micro của hệ điều hành (macOS, Windows); không có trên Linux và bản web */
   openMicSettings?(): Promise<boolean>;
+  /** Mở mục Âm thanh của hệ điều hành (macOS, Windows) khi micro gửi im lặng lúc ghi (#67) */
+  openSoundSettings?(): Promise<boolean>;
   http?: {
     /** Gọi bằng net.fetch ở tiến trình chính. `id` do renderer đặt, dùng để huỷ và nhận thân trả về. */
     fetch: (id: number, req: BridgeHttpRequest, onBody: (ev: BridgeHttpBody) => void) => Promise<BridgeHttpHead>;
@@ -196,6 +200,8 @@ export interface TawnyBridge {
     set(accelerator: string | null): Promise<ShortcutResult>;
     /** Nghe lần bấm phím tắt; gọi lại thì thay hàm nghe cũ */
     onToggle(cb: () => void): void;
+    /** Phím chụp màn hình khi đang ghi (#58, ⌘⌥⇧S / Ctrl+Alt+Shift+S): tiến trình chính gửi PNG đã chụp hoặc lỗi */
+    onShot?(cb: (r: ShotTaken) => void): void;
   };
   updates?: {
     state(): Promise<UpdateState>;

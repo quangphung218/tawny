@@ -178,12 +178,15 @@ Spec tự bỏ qua, chỉ chạy khi có điều kiện:
 | Spec | Điều kiện |
 | --- | --- |
 | `tests/e2e/electron/whisper-dev.spec.ts` | macOS, đã chạy `npm run whisper:dev`, có giọng tiếng Việt "Linh" cho lệnh `say` |
+| `tests/wer/wer.test.ts` (`npm run test:wer`) | Đã chạy `npm run whisper:dev` và có `ggml-large-v3-turbo-q5_0.bin` (thêm `ggml-large-v3-q5_0.bin` nếu muốn so) trong `resources/whisper-dev/models` hoặc `WER_MODELS_DIR` |
 
 Ví dụ kiểm lời thoại thật với whisper của `whisper:dev`:
 
 ```bash
 npx playwright test tests/e2e/electron/whisper-dev.spec.ts
 ```
+
+Đo WER whisper tiếng Việt (#62): `npm run test:wer` chạy 5 câu `say -v Linh` trong `tests/wer/fixtures/` (sạch và có nhiễu giả lập) qua từng cấu hình model, ngôn ngữ, VAD, từ vựng, in bảng WER và RTF, đỏ khi cấu hình mặc định tăng quá 5 điểm so với `tests/wer/baseline.json`. Kết quả và nhận xét: [reports/wer-2026-12-04.md](reports/wer-2026-12-04.md). Tạo lại fixture: `say -v Linh -o tests/wer/fixtures/<tên>.wav --file-format=WAVE --data-format=LEI16@16000 "$(cat tests/wer/fixtures/<tên>.txt)"`.
 
 Ca kiểm thử gốc là `docs/spec/ca-kiem-thu.csv` (118 ca). Bảng đối chiếu ca với test: `tests/TRACEABILITY.md`.
 

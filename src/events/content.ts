@@ -8,7 +8,8 @@ import { docPicker, exportDoc, flushDocInput, onDocInput, printDoc, removeDoc, r
 import { t } from '../i18n';
 import { exportNoteZip } from '../media/export';
 import { clearMedia } from '../media/store';
-import { addImages, captureScreen, onRawChanged, pickImages } from '../media/view';
+import { addImages, captureScreen, onRawChanged, pickImages, toggleClip } from '../media/view';
+import { drawDiagram } from '../ai/diagram';
 import { confirmModal } from '../overlays/modal';
 import { render } from '../router';
 
@@ -26,10 +27,12 @@ export function onContentClick(e: MouseEvent) {
     case 'doc-write': if (n) void runDoc(n.id, btn.dataset.id || ''); break;
     case 'doc-regen': if (n && n.doc) void runDoc(n.id, n.doc.tpl, [Number(btn.dataset.index)]); break;
     case 'doc-export': if (n && n.doc) { flushDocInput(); exportDoc(n); } break;
-    case 'doc-print': if (n && n.doc) { flushDocInput(); printDoc(n); } break;
+    case 'doc-print': if (n && n.doc) { flushDocInput(); void printDoc(n); } break;
     case 'doc-remove': if (n && n.doc) confirmModal({ title: t('docs.remove'), text: esc(n.doc.name), okLabel: t('docs.remove'), danger: true, onOk() { removeDoc(n); } }); break;
     case 'media-insert': if (n) pickImages(n.id); break;
     case 'media-shot': if (n) void captureScreen(n.id); break;
+    case 'media-clip': if (n) void toggleClip(n.id); break;
+    case 'media-diagram': if (n) void drawDiagram(n.id); break;
     case 'export-zip': if (n) { void exportNoteZip(n); toast(t('media.export.zipDownloading')); } break;
     case 'media-clear': confirmModal({ title: t('media.clear.title'), text: t('media.clear.text'), okLabel: t('media.clear.ok'), danger: true, onOk() { state.notes.forEach(x => { if (x.shots) delete x.shots; }); save(); void clearMedia().then(() => { render(); toast(t('media.clear.done'), 'info'); }); } }); break;
   }

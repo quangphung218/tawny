@@ -24,7 +24,7 @@ vi.mock('electron', () => ({
   globalShortcut: gs,
   ipcMain: { handle: (ch: string, cb: (...a: any[]) => any) => gs.handlers.set(ch, cb) },
 }));
-const { DEFAULT_ACCELERATOR, canonicalAccelerator, createShortcutController, setupShortcut, validateAccelerator } = await import('../../electron/shortcut');
+const { DEFAULT_ACCELERATOR, SHOT_ACCELERATOR, canonicalAccelerator, captureShot, createShortcutController, createShotShortcut, setupShortcut, validateAccelerator } = await import('../../electron/shortcut');
 
 beforeEach(() => {
   gs.held.clear(); gs.taken.clear(); gs.throwOn.clear(); gs.handlers.clear(); gs.quit.length = 0;
@@ -167,5 +167,56 @@ describe('setupShortcut: IPC và will-quit', () => {
     expect(gs.held.size).toBe(1);
     gs.quit.forEach(f => f());
     expect(gs.held.size).toBe(0);
+  });
+});
+
+describe('#58 phím chụp màn hình khi đang ghi', () => {
+  it('chỉ đổi phím ở cạnh bắt đầu/dừng ghi: trạng thái tới mỗi giây không đăng ký lại', () => {
+    const press = vi.fn();
+    const shot = createShotShortcut(press);
+    shot.sync(false, DEFAULT_ACCELERATOR);
+    expect(gs.register).not.toHaveBeenCalled();
+    shot.sync(true, DEFAULT_ACCELERATOR); shot.sync(true, DEFAULT_ACCELERATOR); shot.sync(true, DEFAULT_ACCELERATOR);
+    expect(gs.register).toHaveBeenCalledTimes(1);
+    expect(gs.held.has(SHOT_ACCELERATOR)).toBe(true);
+    gs.held.get(SHOT_ACCELERATOR)!();
+    expect(press).toHaveBeenCalledTimes(1);
+    shot.sync(false, DEFAULT_ACCELERATOR); shot.sync(false, DEFAULT_ACCELERATOR);
+    expect(gs.unregister).toHaveBeenCalledTimes(1);
+    expect(gs.held.has(SHOT_ACCELERATOR)).toBe(false);
+    expect(shot.registered()).toBe(false);
+  });
+  it('phím ghi người dùng đặt trùng phím chụp (viết khác): không đăng ký phím chụp, không gỡ phím ghi', () => {
+    const shot = createShotShortcut(() => {});
+    gs.held.set('Alt+Shift+CmdOrCtrl+S', () => {});
+    shot.sync(true, 'Alt+Shift+CmdOrCtrl+S');
+    expect(gs.register).not.toHaveBeenCalled();
+    shot.sync(false, 'Alt+Shift+CmdOrCtrl+S');
+    expect(gs.unregister).not.toHaveBeenCalled();
+    expect(gs.held.has('Alt+Shift+CmdOrCtrl+S')).toBe(true);
+  });
+  it('app khác giữ phím: không đăng ký được thì không thử lại mỗi giây và không gỡ phím của app khác', () => {
+    gs.taken.add(SHOT_ACCELERATOR);
+    const shot = createShotShortcut(() => {});
+    shot.sync(true, null); shot.sync(true, null);
+    expect(gs.register).toHaveBeenCalledTimes(1);
+    shot.sync(false, null);
+    expect(gs.unregister).not.toHaveBeenCalled();
+  });
+  it('dispose (app thoát) gỡ phím đang giữ', () => {
+    const shot = createShotShortcut(() => {});
+    shot.sync(true, null); shot.dispose();
+    expect(gs.held.has(SHOT_ACCELERATOR)).toBe(false);
+  });
+  it('captureShot: chưa cấp quyền Ghi màn hình thì báo lỗi quyền, không chụp; chụp được thì trả PNG cỡ màn hình chính', async () => {
+    const sources = vi.fn(async () => [{ thumbnail: { isEmpty: () => false, toPNG: () => new Uint8Array([0x89, 0x50]) } }]);
+    expect(await captureShot({ screenAccess: () => 'denied', primarySize: () => ({ width: 10, height: 5 }), sources })).toEqual({ ok: false, error: 'permission' });
+    expect(sources).not.toHaveBeenCalled();
+    const r = await captureShot({ screenAccess: () => 'granted', primarySize: () => ({ width: 3024, height: 1964 }), sources });
+    expect(r).toEqual({ ok: true, png: new Uint8Array([0x89, 0x50]) });
+    expect(sources).toHaveBeenCalledWith({ width: 3024, height: 1964 });
+    expect(await captureShot({ screenAccess: () => 'granted', primarySize: () => ({ width: 1, height: 1 }), sources: async () => [] })).toEqual({ ok: false, error: 'capture' });
+    expect(await captureShot({ screenAccess: () => 'granted', primarySize: () => ({ width: 1, height: 1 }), sources: async () => [{ thumbnail: { isEmpty: () => true, toPNG: () => new Uint8Array() } }] })).toEqual({ ok: false, error: 'capture' });
+    expect(await captureShot({ screenAccess: () => 'granted', primarySize: () => ({ width: 1, height: 1 }), sources: async () => { throw new Error('x'); } })).toEqual({ ok: false, error: 'capture' });
   });
 });

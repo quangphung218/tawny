@@ -202,6 +202,7 @@ Ghi âm, phát hiện app họp và hẹn giờ tự dừng đều chạy trong 
 
 - Renderer (`src/desktop/menubar.ts`) đọc trạng thái ghi mỗi giây và gửi khi đổi, nên menubar trễ tối đa 1 giây.
 - Bắt đầu ghi hiện cửa sổ chính rồi ghi vào cuộc họp trong lịch đang diễn ra; không có thì tạo ghi chú "Ghi nhanh <giờ>". Dừng ghi xử lý như bấm Dừng ghi trong app.
+- Phím chụp màn hình ⌘⌥⇧S / Ctrl+Alt+Shift+S (#58, `electron/shortcut.ts` `createShotShortcut`): đăng ký khi `tawny:rec-state` đổi từ không ghi sang đang ghi, gỡ khi dừng ghi, khi renderer mất và khi app thoát. Trùng phím bắt đầu/dừng ghi thì không đăng ký. Bấm thì tiến trình chính chụp màn hình chính bằng `desktopCapturer` (macOS cần quyền Ghi màn hình, chưa có thì báo lỗi) và gửi PNG qua `tawny:shot-taken`; renderer lưu vào ghi chú đang ghi tại mốc giây hiện tại. Chưa có bộ chọn cửa sổ: nút Chụp màn hình và Quay màn hình cũng dùng màn hình chính.
 
 ### Menu ứng dụng, menu chuột phải, thông báo
 

@@ -18,11 +18,14 @@ import { procEnd, procSet, procStart } from '../processing';
 import { dropAudio } from '../recording/files';
 import { mascot } from '../shell/widgets';
 import { render } from '../router';
-import { type ChannelEnergy, channelEnergy, channelSpeaker, OTHER_NAME, OTHER_SPEAKER } from './channels';
+import { type ChannelEnergy, channelEnergy, OTHER_NAME, OTHER_SPEAKER } from './channels';
+import { whisperLines } from './whisper-lines';
+
+export { whisperLines };
 import { canDiarize, diarizeNote, shouldDiarize } from './diarize';
 import { liveTailBusy, mergeTurns } from './live';
-import type { TranscriptLine } from '../data/types';
 import { t } from '../i18n';
+import { DETECT_SECONDS, inferenceFields, langCode, pickLang, planLang, firstSpeech, type WhisperLang } from './whisper-lang';
 
 /* ---------- whisper.cpp chạy trên máy: tạo lời thoại thật từ file ghi âm ---------- */
 export const WHISPER_CMD = './build/bin/whisper-server -m models/ggml-large-v3-turbo.bin --host 127.0.0.1 --port 17821';
@@ -34,14 +37,16 @@ export function usesWhisper() { return aiCfg().stt.provider === 'local-stt'; }
    (60 phút stereo 48 kHz là khoảng 1,4 GB Float32). Không tạo được context 16 kHz, hoặc kết quả không ra 16 kHz,
    thì quay về đường cũ: giải mã ở tần số mặc định rồi lấy mẫu lại bằng OfflineAudioContext.
    onChannels: file 2 kênh thì nhận năng lượng từng kênh (transcript/channels.ts), tính trên chính bản đã giải mã.
-   onSystem: file 2 kênh thì nhận WAV 16 kHz mono của kênh máy (kênh 1) cho Tách người nói (transcript/diarize.ts), cũng từ bản này. */
-export async function toWav16k(blob, onChannels?: (e: ChannelEnergy) => void, onSystem?: (s: { wav: Uint8Array; seconds: number }) => void) {
+   onSystem: file 2 kênh thì nhận WAV 16 kHz mono của kênh máy (kênh 1) cho Tách người nói (transcript/diarize.ts), cũng từ bản này.
+   onLead: nhận WAV DETECT_SECONDS giây bắt đầu ở chỗ có tiếng đầu tiên, để dò ngôn ngữ (#63). */
+export async function toWav16k(blob, onChannels?: (e: ChannelEnergy) => void, onSystem?: (s: { wav: Uint8Array; seconds: number }) => void, onLead?: (wav: Blob) => void) {
   const AC = window.AudioContext || (window as any).webkitAudioContext; const rate = 16000;
   let ctx; try { ctx = new AC({ sampleRate: rate }); } catch (e) { ctx = new AC(); }
   let audio; try { audio = await ctx.decodeAudioData(await blob.arrayBuffer()); } finally { ctx.close().catch(() => {}); }
   if (onChannels) { const chans = []; for (let c = 0; c < audio.numberOfChannels; c++) chans.push(audio.getChannelData(c)); const e = channelEnergy(chans, audio.sampleRate); if (e) onChannels(e); }
   if (onSystem && audio.numberOfChannels >= 2) { const s = await mono16k(audio, 1); onSystem({ wav: wavBytes(s.n, rate, s.at), seconds: s.n / rate }); }
   const m = await mono16k(audio);
+  if (onLead) { const s0 = firstSpeech(m.n, m.at, rate); onLead(wavBlob(Math.min(m.n - s0, DETECT_SECONDS * rate), rate, i => m.at(s0 + i))); }
   return wavBlob(m.n, rate, m.at);
 }
 /* Mẫu 16 kHz mono từ bản đã giải mã: channel thì lấy riêng kênh đó, không thì trộn đều các kênh. Đã ở 16 kHz thì đọc thẳng,
@@ -66,50 +71,6 @@ function wavBytes(n, rate, sample) {
   v.setUint32(24, rate, true); v.setUint32(28, rate * 2, true); v.setUint16(32, 2, true); v.setUint16(34, 16, true); w(36, 'data'); v.setUint32(40, n * 2, true);
   for (let i = 0; i < n; i++) { const s = Math.max(-1, Math.min(1, sample(i))); v.setInt16(44 + i * 2, s < 0 ? s * 0x8000 : s * 0x7fff, true); }
   return new Uint8Array(ab);
-}
-/* Token BPE của whisper mở đầu chữ mới bằng khoảng trắng. whisper.cpp cắt đoạn ở mốc thời gian, mốc có thể rơi giữa một chữ
-   có dấu ("… về k" | "ế hoạch …"): token đầu của đoạn sau không có khoảng trắng thì đó là phần còn lại của chữ cuối đoạn trước.
-   Dựa vào words (verbose_json của whisper.cpp, mỗi phần tử là một token), không đoán trên chữ đã ghép. */
-function continuesWord(s) {
-  const w = Array.isArray(s.words) ? s.words.find(x => x && String(x.word || '')) : null;
-  return !!w && !/^\s/.test(String(w.word));
-}
-/* Đoạn whisper tự đánh giá là im lặng: xác suất không có lời nói cao và độ tin thấp (cùng ngưỡng mặc định của whisper,
-   no_speech_prob > 0,6 và avg_logprob < -1). Server không trả hai số này thì giữ đoạn. */
-function silentSeg(s) {
-  const p = Number(s.no_speech_prob); const lp = Number(s.avg_logprob);
-  return Number.isFinite(p) && Number.isFinite(lp) && p > 0.6 && lp < -1;
-}
-/* Khoá so trùng: chữ thường, bỏ dấu câu, ký hiệu và chữ số ("…trước thứ 7." và "…trước thứ 8." là một câu lặp) */
-const dupKey = (t: string) => t.normalize('NFC').toLowerCase().replace(/[\p{P}\p{S}\p{N}]+/gu, ' ').replace(/\s+/g, ' ').trim();
-// Câu ngắn hơn số chữ này ("Vâng.", "Ok ok") lặp lại vẫn có thể là lời thật nên giữ
-const DUP_MIN_WORDS = 3;
-/* Bỏ đoạn im lặng và đoạn lặp lại gần nguyên văn đoạn liền trước (whisper bịa trên tiếng ồn rồi lặp theo ngữ cảnh), giữ đoạn đầu.
-   energy (file 'mic+system'): mỗi đoạn gán 'me' hoặc người bên kia theo kênh trội trong khoảng thời gian của đoạn; không có thì mọi đoạn là 'me' */
-/** Giây của mốc lời thoại, giữ tới 0,01 giây (#86: không làm tròn giây) */
-const sec = (t: number) => Math.max(0, Math.round(t * 100) / 100);
-/** prev: dòng cuối đã có trước lần này (lời thoại trực tiếp gửi từng đoạn, transcript/live.ts): dùng để lọc câu lặp nối qua hai đoạn
-    và làm người nói mặc định; không ghép chữ vào dòng đó. */
-export function whisperLines(data, energy?: ChannelEnergy | null, prev?: TranscriptLine | null) {
-  const segs = Array.isArray(data && data.segments) ? data.segments : [];
-  const lines = [];
-  // Đoạn trước đã bị bỏ thì phần chữ nối tiếp của nó cũng bỏ, không ghép nhầm vào dòng trước nữa
-  let dropped = false;
-  for (const s of segs) {
-    const text = String(s.text || '').trim(); if (!text) continue;
-    const last = lines[lines.length - 1]; const ref = last || prev;
-    const from = +s.start || (s.offsets ? s.offsets.from / 1000 : 0); const to = +s.end || (s.offsets ? s.offsets.to / 1000 : 0) || from;
-    // Chữ nối tiếp kéo dài dòng trước tới hết đoạn này (#86: phụ đề hết đúng lúc người nói dừng)
-    if (continuesWord(s) && (dropped || last)) { if (!dropped) { last[1] += text; last[3] = Math.max(last[3], sec(to)); } continue; }
-    const key = dupKey(text);
-    dropped = silentSeg(s) || (!!ref && key.split(' ').length >= DUP_MIN_WORDS && key === dupKey(ref[1]));
-    if (dropped) continue;
-    const who = energy ? channelSpeaker(energy, from, to, ref ? ref[0] : 'me') : 'me';
-    lines.push([who, text, sec(from), Math.max(sec(from), sec(to))]);
-  }
-  // Chỉ dùng text khi server không trả segments; mọi đoạn đều bị bỏ (im lặng) thì không lấy lại chữ bịa ở text
-  if (!segs.length && data && data.text && data.text.trim() && !(prev && dupKey(data.text) === dupKey(prev[1]))) lines.push(['me', data.text.trim(), 0]);
-  return lines;
 }
 export async function whisperPing(url) {
   const ctrl = new AbortController(); const t = setTimeout(() => ctrl.abort(), 3000);
@@ -138,13 +99,12 @@ export function whisperHelpHtml(reason) {
     </ol></div>`;
 }
 /** Form gửi POST /inference: cả file (whisperTranscribe) và từng đoạn của lời thoại trực tiếp (transcript/live.ts) */
+/** Form gửi một đoạn của lời thoại trực tiếp: cùng trường với request cả file (inferenceFields). Tự nhận diện gửi 'auto'
+    vì đoạn ngắn chưa đủ để dò một lần rồi khoá như whisperTranscribe. */
 export function whisperForm(wav: Blob) {
-  const fd = new FormData();
-  fd.append('file', wav, 'tawny.wav'); fd.append('response_format', 'verbose_json'); fd.append('temperature', '0');
-  // Cả với server người dùng tự chạy: không nạp chữ đoạn trước làm ngữ cảnh (gây lặp câu), chặn token không phải lời nói
-  fd.append('no_context', 'true'); fd.append('suppress_nst', 'true');
-  const lg = state.settings.language; fd.append('language', lg === 'auto' ? 'auto' : lg === 'en' ? 'en' : 'vi');
-  const vocab = recCfg().vocab.split('\n').map(x => x.trim()).filter(Boolean).join(', '); if (vocab) fd.append('prompt', vocab);
+  const fd = new FormData(); fd.append('file', wav, 'tawny.wav');
+  const lg = state.settings.language; const vocab = recCfg().vocab.split('\n').map(x => x.trim()).filter(Boolean).join(', ');
+  for (const [k, v] of inferenceFields(lg === 'auto' ? 'auto' : lg === 'en' ? 'en' : 'vi', vocab)) fd.append(k, v);
   return fd;
 }
 /** Gửi một đoạn của lời thoại trực tiếp; đếm vào whisperBusy() như request cả file (#56). Lỗi HTTP thì ném. */
@@ -183,11 +143,13 @@ export async function whisperTranscribe(noteId, opts: Record<string, any> = {}) 
     foot: `<button class="btn" data-action="close-modal">${t('common.cancel')}</button>`,
     onClose() { if (!done) ctrl.abort(); clearInterval(wjob.timer); } });
   clearInterval(wjob.timer); wjob.timer = setInterval(() => { const el = $('#w-elapsed'); if (el) el.textContent = fmtTimer(Math.round((Date.now() - t0) / 1000)); }, 1000);
-  const fail = (title, html) => { done = true; clearInterval(wjob.timer); if (opts.bg) { procEnd(); notifyDone(n, 'transcriptFail'); } openModal({ title, body: html, foot: `<a class="btn" href="#/ai" data-action="close-modal">${icon('settings', 'icon icon-sm')}${t('common.openAiModels')}</a><button class="btn btn-primary" data-action="whisper-run" data-note="${n.id}">${icon('refresh', 'icon icon-sm')}${t('common.retry')}</button>` }); };
+  const fail = (title, html) => { done = true; clearInterval(wjob.timer); if (opts.bg) { procEnd(); notifyDone(n, 'transcriptFail'); } openModal({ title, body: html, foot: `<a class="btn" href="#/ai" data-action="close-modal">${icon('settings', 'icon icon-sm')}${t('common.openAiModels')}</a><button class="btn btn-primary" data-action="whisper-run" data-note="${n.id}"${opts.lang ? ` data-lang="${esc(opts.lang)}"` : ''}>${icon('refresh', 'icon icon-sm')}${t('common.retry')}</button>` }); };
   let wav; let energy: ChannelEnergy | null = null;
+  // Ngôn ngữ: ép (nút Chép lại bằng …) → Cài đặt → đã khoá cho ghi chú → dò trên đoạn có tiếng đầu tiên (#63)
+  const plan = planLang(state.settings.language, n.whisper, opts.lang); let lead: Blob | null = null;
   // Kênh máy cho Tách người nói lấy ngay lúc giải mã, không giải mã file lần hai; bỏ tham chiếu ngay khi dùng xong
   let sys: { wav: Uint8Array; seconds: number } | null = null;
-  try { const blob = await AudioDB.get(n.audio.id); if (!blob) throw new Error('missing'); wav = await toWav16k(blob, n.audio.channels === 'mic+system' ? e => { energy = e; } : undefined, canDiarize(n) ? s => { sys = s; } : undefined); }
+  try { const blob = await AudioDB.get(n.audio.id); if (!blob) throw new Error('missing'); wav = await toWav16k(blob, n.audio.channels === 'mic+system' ? e => { energy = e; } : undefined, canDiarize(n) ? s => { sys = s; } : undefined, plan === 'detect' ? b => { lead = b; } : undefined); }
   catch (e) { if (ctrl.signal.aborted) return; fail(t('transcript.whisper.readFailTitle'), t('transcript.whisper.readFail')); return; }
   if (ctrl.signal.aborted) return;
   // whisper-server đóng gói chỉ chạy khi cần (#88): lần đầu sau khi mở app hay sau 10 phút rảnh phải nạp model (khoảng 0,5 giây)
@@ -201,10 +163,22 @@ export async function whisperTranscribe(noteId, opts: Record<string, any> = {}) 
     if (ctrl.signal.aborted) return;
   }
   step(2);
-  const fd = whisperForm(wav);
-  let data;
+  const vocab = recCfg().vocab.split('\n').map(x => x.trim()).filter(Boolean).join(', ');
+  let data; let lang: WhisperLang | 'auto' = plan === 'detect' ? 'auto' : plan;
   wjob.inflight++;
   try {
+    // Dò ngôn ngữ trong cùng inflight và cùng signal: đổi model (#56) không cắt giữa chừng, Huỷ thì dừng hẳn.
+    // Server lỗi hay trả dữ liệu lạ thì gửi 'auto' như trước.
+    if (plan === 'detect' && lead) {
+      try {
+        const dfd = new FormData(); dfd.append('file', lead, 'tawny-lang.wav'); for (const [k, v] of inferenceFields('auto', '', true)) dfd.append(k, v);
+        const dr = await whisperInference(whisperURL(), dfd, ctrl.signal);
+        if (dr.ok) lang = pickLang(await dr.json());
+      } catch (e) { if (ctrl.signal.aborted) throw e; }
+      lead = null;
+    }
+    // Cả với server người dùng tự chạy: không nạp chữ đoạn trước làm ngữ cảnh (gây lặp câu), chặn token không phải lời nói
+    const fd = new FormData(); fd.append('file', wav, 'tawny.wav'); for (const [k, v] of inferenceFields(lang, vocab)) fd.append(k, v);
     const res = await whisperInference(whisperURL(), fd, ctrl.signal);
     if (!res.ok) { const body = (await res.text().catch(() => '')).slice(0, 200); fail(t('transcript.whisper.serverErrTitle'), `${t('transcript.whisper.serverErr', { status: res.status })}${body ? `<pre class="w-err">${esc(body)}</pre>` : ''}${whisperHelpHtml(usesBundled() ? t('transcript.whisper.seeLog') : t('transcript.whisper.seeWindow'))}`); return; }
     data = await res.json();
@@ -219,7 +193,9 @@ export async function whisperTranscribe(noteId, opts: Record<string, any> = {}) 
   n.transcript = lines; n.tsource = 'whisper-local'; n.attendees = [...new Set(['me', ...n.attendees])];
   // Tên mặc định của người bên kia; tên người dùng đã đặt ở hộp Xem lại thì giữ khi chạy lại whisper
   if (lines.some(l => l[0] === OTHER_SPEAKER)) { n.speakers = n.speakers || {}; if (!n.speakers[OTHER_SPEAKER]) n.speakers[OTHER_SPEAKER] = OTHER_NAME; }
-  n.whisper = { at: Date.now(), model: data.model || '', seconds: Math.round((Date.now() - t0) / 1000), lang: data.language || state.settings.language };
+  // lang: mã vi/en, ưu tiên ngôn ngữ server báo như trước (ai/prompts.ts meetingLang đọc để chọn ngôn ngữ tóm tắt). Cài đặt Tự nhận diện: auto: true khoá ngôn ngữ cho ghi chú (dò ra, hoặc người dùng
+  // chọn lại bằng nút Chép lại bằng …), lần chạy sau dùng lại, không dò lại
+  n.whisper = { at: Date.now(), model: data.model || '', seconds: Math.round((Date.now() - t0) / 1000), lang: langCode(data.language) || (lang === 'auto' ? data.language || 'auto' : lang), ...(state.settings.language === 'auto' && lang !== 'auto' ? { auto: true } : {}), ...(langCode(opts.lang) ? { chosen: true } : {}) };
   aiCfg().status.stt = { ok: true, at: Date.now() };
   save(); render();
   toast(t('transcript.whisper.done', { count: lines.length, time: fmtTimer(n.whisper.seconds) }), 'success', 4500);

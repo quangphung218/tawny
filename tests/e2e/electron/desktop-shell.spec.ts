@@ -74,6 +74,18 @@ test('menu Ghi âm theo trạng thái ghi: đang ghi thì Dừng ghi, Tạm dừ
   await expect.poll(rec).toEqual([['Start Recording', true], ['Pause', false], ['Add Mark', false]]);
 });
 
+test('phím chụp màn hình ⌘⌥⇧S chỉ đăng ký khi đang ghi, gỡ khi dừng; trạng thái tới mỗi giây không đổi phím (#58)', async () => {
+  const send = (s: object) => app.evaluate(({ ipcMain, BrowserWindow }, st) => { const wc = BrowserWindow.getAllWindows()[0].webContents; ipcMain.emit('tawny:rec-state', { sender: wc, senderFrame: { url: wc.getURL() } }, st); }, s);
+  const held = () => app.evaluate(({ globalShortcut }) => globalShortcut.isRegistered('CommandOrControl+Alt+Shift+S'));
+  expect(await held()).toBe(false);
+  await send({ active: true, paused: false, seconds: 1, title: 'x' });
+  await expect.poll(held).toBe(true);
+  await send({ active: true, paused: false, seconds: 2, title: 'x' });
+  expect(await held()).toBe(true);
+  await send({ active: false, paused: false, seconds: 0, title: '' });
+  await expect.poll(held).toBe(false);
+});
+
 test('chuột phải trong ô ghi chú: menu Cắt/Sao chép/Dán tiếng Việt, Dán chèn chữ trong clipboard (#90)', async () => {
   await page.evaluate(() => (window as any).tawny.locale.set('vi'));
   const id = await firstNoteId();

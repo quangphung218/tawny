@@ -11,6 +11,7 @@ Mục lục mọi tài liệu trong `docs/`: trang nào đang dùng để làm g
 | [phat-trien.md](phat-trien.md) | Người phát triển | Yêu cầu, cài đặt, lệnh dev, whisper.cpp, model tóm tắt, đóng gói macOS, kiểm thử, cấu trúc thư mục, lỗi hay gặp (trước đây là README) |
 | [huong-dan-su-dung.md](huong-dan-su-dung.md) | Người dùng | Cài app, cấp quyền (micro, âm thanh của máy, lịch), chọn model AI, ghi âm, lịch và thẻ app họp, người nói, tóm tắt, xuất, phím tắt, xử lý sự cố |
 | [desktop.md](desktop.md) | Người phát triển | Tham chiếu kỹ thuật bản desktop: whisper.cpp đóng gói, `dist:mac`, model AI trên mạng và cách lưu key, `tawny-helper` và quyền macOS, tách người nói, các bước kiểm thủ công |
+| [reports/wer-2026-12-04.md](reports/wer-2026-12-04.md) | Người phát triển | Đo WER whisper.cpp tiếng Việt (`npm run test:wer`): model, ngôn ngữ, VAD, từ vựng; lý do giữ model và ngôn ngữ mặc định |
 | [qa/test-plan.md](qa/test-plan.md), [qa/bugs.md](qa/bugs.md) | Người phát triển, QA | Kịch bản E2E theo nghiệp vụ trên bản desktop (`npm run test:e2e:qa`) và lỗi tìm được, mã QA-NNN |
 | [icon-preview.html](icon-preview.html) | Người phát triển | So 3 mẫu icon trong `assets/icon/` |
 

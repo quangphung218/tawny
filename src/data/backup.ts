@@ -4,11 +4,15 @@ import { dropDraft, save } from './save';
 import { clearStoreIssue } from './store';
 import type { AppState } from './types';
 import { t } from '../i18n';
+import { MediaDB, type MediaRecord } from './media-db';
+import { baseMime, gcMedia, MEDIA_MIMES, referencedIds, revokeMedia } from '../media/store';
 
 /* =====================================================================
    SAO LƯU / KHÔI PHỤC (#91): một file JSON chứa cả kho (ghi chú, thư mục, nhãn, mẫu, cài đặt) để chép sang máy khác
    hay giữ trước khi Xoá toàn bộ. Không kèm file ghi âm (nằm trong IndexedDB) và không kèm API key.
-   Định dạng: { format: BACKUP_FORMAT, version: BACKUP_VERSION, createdAt, audio: false, state }. state.schemaVersion là
+   Định dạng: { format: BACKUP_FORMAT, version: BACKUP_VERSION, createdAt, audio: false, state, media? }.
+   media (#58, tuỳ chọn): ảnh và clip mà các ghi chú đang dùng, mỗi mục là thông tin của MediaRecord kèm data base64.
+   Không tăng version: bản cũ đọc file mới bỏ qua media; file cũ không có media thì ảnh hiện "không tìm thấy". state.schemaVersion là
    phiên bản dữ liệu (data/migrate.ts); file cũ hơn được nâng qua migrate(), file từ bản mới hơn thì từ chối.
    ===================================================================== */
 export const BACKUP_FORMAT = 'tawny-backup';
@@ -28,6 +32,34 @@ export function makeBackup(s: AppState = state, now = new Date()): string {
   const copy = JSON.parse(JSON.stringify(s));
   stripKeys(copy);
   return JSON.stringify({ format: BACKUP_FORMAT, version: BACKUP_VERSION, createdAt: now.toISOString(), audio: false, state: copy }, null, 1);
+}
+
+/** Một mục media trong file sao lưu: MediaRecord bỏ blob, thêm data base64 */
+export type BackupMedia = Omit<MediaRecord, 'blob'> & { data: string };
+
+function b64(bytes: Uint8Array): string {
+  let s = ''; for (let i = 0; i < bytes.length; i += 0x8000) s += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+  return btoa(s);
+}
+function unb64(s: string): Uint8Array { const bin = atob(s); const out = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i); return out; }
+
+/** Media các ghi chú đang dùng, đọc từ kho (thiếu trong kho thì bỏ qua) */
+export async function backupMedia(s: AppState = state): Promise<BackupMedia[]> {
+  const out: BackupMedia[] = [];
+  for (const id of referencedIds(s.notes)) {
+    const r = await MediaDB.get(id).catch(() => undefined);
+    if (!r || !r.blob) continue;
+    const { blob, ...meta } = r;
+    out.push({ ...meta, mime: baseMime(meta.mime), data: b64(new Uint8Array(await blob.arrayBuffer())) });
+  }
+  return out;
+}
+/** File sao lưu kèm ảnh và clip (nút Sao lưu ở Cài đặt) */
+export async function makeBackupFull(s: AppState = state, now = new Date()): Promise<string> {
+  const media = await backupMedia(s).catch(() => [] as BackupMedia[]);
+  const f = JSON.parse(makeBackup(s, now));
+  if (media.length) f.media = media;
+  return JSON.stringify(f, null, 1);
 }
 
 /** Tên file sao lưu theo ngày trên máy: tawny-backup-2026-12-03.json (giao diện tiếng Việt: tawny-sao-luu-…) */
@@ -55,6 +87,21 @@ function notesOk(notes: unknown): boolean {
   }
   return true;
 }
+const ID_RE = /^[A-Za-z0-9_-]+$/;
+const B64_RE = /^[A-Za-z0-9+/]*={0,2}$/;
+/** media tuỳ chọn: id hợp lệ, không trùng, loại file kho nhận (bỏ tham số codecs), data base64 */
+function mediaOk(media: unknown): boolean {
+  if (media === undefined) return true;
+  if (!Array.isArray(media)) return false;
+  const ids = new Set<string>();
+  for (const m of media) {
+    if (!isObj(m) || !isStr(m.id) || !ID_RE.test(m.id) || ids.has(m.id)) return false;
+    ids.add(m.id);
+    if (!isStr(m.mime) || !MEDIA_MIMES.includes(baseMime(m.mime)) || !isStr(m.data) || m.data.length % 4 !== 0 || !B64_RE.test(m.data)) return false;
+    if (m.t !== undefined && typeof m.t !== 'number') return false;
+  }
+  return true;
+}
 const listOk = (arr: unknown, extra: (x: any) => boolean = () => true) => Array.isArray(arr) && arr.every(x => isObj(x) && isStr(x.id) && isStr(x.name) && extra(x));
 
 /** Đọc và kiểm file sao lưu, chưa đổi gì trong app. Lỗi thì trả câu báo người dùng. */
@@ -66,7 +113,7 @@ export function readBackup(text: string): BackupRead {
   const sv = s.schemaVersion === undefined ? 0 : s.schemaVersion;
   if (typeof f.version !== 'number' || typeof sv !== 'number') return { ok: false, msg: BAD() };
   if (f.version > BACKUP_VERSION || sv > DATA_VERSION) return { ok: false, msg: t('data.backup.newer') };
-  if (f.version < 1 || !notesOk(s.notes) || !listOk(s.folders) || !listOk(s.templates, tp => Array.isArray(tp.sections)) || !isObj(s.settings)) return { ok: false, msg: BAD() };
+  if (f.version < 1 || !notesOk(s.notes) || !listOk(s.folders) || !listOk(s.templates, tp => Array.isArray(tp.sections)) || !isObj(s.settings) || !mediaOk(f.media)) return { ok: false, msg: BAD() };
   return { ok: true, data: f, notes: s.notes.length };
 }
 
@@ -89,6 +136,22 @@ export function restoreBackup(data: any): 'saved' | 'unsaved' | 'failed' {
   clearStoreIssue();
   replaceState(next);
   return save() ? 'saved' : 'unsaved';
+}
+
+/** Ghi ảnh và clip của file sao lưu (đã qua readBackup) vào kho, chỉ mục mà ghi chú khôi phục dùng. Gọi sau restoreBackup.
+    Chỉ dọn ảnh không ai dùng (gcMedia) khi dữ liệu khôi phục đã ghi xuống bộ nhớ (res 'saved'): 'unsaved' nghĩa là bộ nhớ vẫn
+    giữ ghi chú cũ, lần mở sau chúng quay lại và vẫn cần ảnh của mình. Trả số mục không ghi được. */
+export async function restoreMedia(data: any, res: 'saved' | 'unsaved'): Promise<number> {
+  const used = referencedIds(state.notes);
+  let failed = 0;
+  for (const m of (Array.isArray(data.media) ? data.media : []) as BackupMedia[]) {
+    if (!used.has(m.id)) continue;
+    const { data: b, ...meta } = m;
+    const mime = baseMime(meta.mime);
+    try { await MediaDB.put({ ...meta, mime, blob: new Blob([unb64(b) as BlobPart], { type: mime }) }); revokeMedia(m.id); } catch { failed++; }
+  }
+  if (res === 'saved') await gcMedia(state.notes);
+  return failed;
 }
 
 /** settings.agents (thư mục làm việc theo thư mục ghi chú, agent chọn lần trước) giữ của máy này. Lệnh agent và cờ đã đồng ý
