@@ -1,0 +1,177 @@
+import { freezeTime, mem, mountApp } from './helpers/env';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { aiCfg } from '../../src/config/ai';
+import { replaceState, state } from '../../src/core/state';
+import { blankNote } from '../../src/data/query';
+import { fresh } from '../../src/data/store';
+import { isHallucination } from '../../src/transcript/hallucination';
+import { inferenceFields, langCode, lockedLang, pickLang, planLang, firstSpeech } from '../../src/transcript/whisper-lang';
+import { whisperBusy, whisperLines, whisperTranscribe } from '../../src/transcript/whisper';
+
+/* #63: lọc câu bịa của whisper, Tự nhận diện nghiêng tiếng Việt và khoá ngôn ngữ theo cuộc họp */
+
+const db = vi.hoisted(() => new Map<string, Blob>());
+vi.mock('../../src/data/audio-db', () => ({
+  AudioDB: { put: async (id: string, b: Blob) => { db.set(id, b); }, get: async (id: string) => db.get(id), del: async (id: string) => { db.delete(id); } },
+}));
+
+describe('isHallucination: câu kết video, nhãn âm thanh, chỉ dấu câu', () => {
+  it.each([
+    ['rỗng', ''], ['chỉ dấu câu', '...'], ['chỉ ký hiệu', '♪ ♪'], ['gạch', ' - '],
+    ['nhãn []', '[Music]'], ['nhãn [] tiếng Việt', '[Âm nhạc]'], ['nhãn ()', '(cười)'], ['nhãn **', '**Applause**'],
+    ['mở đầu ♪', '♪ la la la'],
+    ['đăng ký kênh', 'Hãy đăng ký kênh để ủng hộ mình nhé!'], ['nhớ like', 'Nhớ like và share video.'], ['bấm chuông', 'Bấm chuông để nhận thông báo.'], ['bấm chuông đứng riêng', 'Nhớ bấm chuông nhé!'],
+    ['ghiền mì gõ', 'Hãy subscribe cho kênh Ghiền Mì Gõ để không bỏ lỡ những video hấp dẫn'],
+    ['subtitles by', 'Subtitles by the Amara.org community'], ['thanks for watching', 'Thanks for watching!'], ['thank you for watching', 'Thank you for watching.'],
+    ['subscribe đứng riêng', 'Subscribe!'], ['phụ đề đứng riêng', 'Phụ đề bởi'], ['cảm ơn đã theo dõi', 'Cảm ơn các bạn đã theo dõi.'],
+    ['cảm ơn đã theo dõi + 1 chữ', 'Cảm ơn các bạn đã theo dõi nhé!'], ['hẹn gặp lại', 'Hẹn gặp lại các bạn trong những video tiếp theo.'],
+    ['hoa thường, NFD', 'ĐĂNG KÝ KÊNH'.normalize('NFD')],
+  ])('bỏ: %s', (_name, text) => { expect(isHallucination(text)).toBe(true); });
+
+  it.each([
+    ['đăng ký tài khoản', 'Mọi người nhớ đăng ký tài khoản trước thứ Sáu.'],
+    ['subscribe trong câu họp', 'Bên mình subscribe gói Pro từ tháng sau.'],
+    ['phụ đề trong câu họp', 'Nhớ thêm phụ đề cho video giới thiệu sản phẩm.'],
+    ['cảm ơn đã theo dõi buổi demo', 'Cảm ơn các bạn đã theo dõi buổi demo hôm nay của nhóm.'],
+    ['bấm chuông cửa', 'Ai vừa bấm chuông cửa vậy?'],
+    ['ngoặc trong câu', 'Doanh thu (quý ba) tăng mười phần trăm.'],
+    ['số', '2024'], ['câu thường', 'Xin chào mọi người.'], ['tiếng Anh thường', 'We will ship on Friday.'],
+  ])('giữ: %s', (_name, text) => { expect(isHallucination(text)).toBe(false); });
+
+  it('whisperLines bỏ câu bịa và phần chữ nối tiếp của nó; nhánh text (server không trả segments) cũng lọc', () => {
+    const seg = (start: number, text: string) => ({ start, text, words: text.split(/(?= )/).map(word => ({ word })) });
+    const data = { segments: [seg(0, ' Xin chào mọi người.'), seg(2, ' Hãy đăng ký kênh'), { start: 3, text: 'để ủng hộ.', words: [{ word: 'để' }] }, seg(4, ' [Music]'), seg(5, ' Hết.')] };
+    expect(whisperLines(data).map(l => l[1])).toEqual(['Xin chào mọi người.', 'Hết.']);
+    expect(whisperLines({ segments: [], text: ' Thanks for watching! ' })).toEqual([]);
+    expect(whisperLines({ segments: [], text: ' Mình đăng ký tài khoản rồi. ' })).toEqual([['me', 'Mình đăng ký tài khoản rồi.', 0]]);
+  });
+});
+
+describe('chọn ngôn ngữ (#63)', () => {
+  it('langCode đọc mã và tên đầy đủ whisper trả', () => {
+    expect([langCode('vi'), langCode('Vietnamese'), langCode('en'), langCode('english'), langCode('chinese'), langCode('auto'), langCode(undefined)]).toEqual(['vi', 'vi', 'en', 'en', '', '', '']);
+  });
+
+  it('pickLang: en chỉ thắng khi gấp đôi vi; khoá thiếu là 0; không có xác suất thì theo tên; lạ thì vi', () => {
+    expect(pickLang({ language_probabilities: { vi: 0.3, en: 0.6 } })).toBe('en');
+    expect(pickLang({ language_probabilities: { vi: 0.31, en: 0.6 } })).toBe('vi');
+    expect(pickLang({ language_probabilities: { en: 0.9 } })).toBe('en');
+    expect(pickLang({ language_probabilities: { vi: 0.2 } })).toBe('vi');
+    // Chỉ ngôn ngữ khác (ja) trong bảng xác suất: không có vi/en thì xét tên, tên lạ thì vi
+    expect(pickLang({ language_probabilities: { ja: 0.9 }, detected_language: 'japanese' })).toBe('vi');
+    expect(pickLang({ language_probabilities: { ja: 0.9 }, detected_language: 'english' })).toBe('en');
+    expect(pickLang({ detected_language: 'english' })).toBe('en');
+    expect(pickLang({ language: 'vietnamese' })).toBe('vi');
+    expect(pickLang({ language_probabilities: { vi: 'x', en: NaN } })).toBe('vi');
+    expect(pickLang(null)).toBe('vi');
+  });
+
+  // Cài đặt × ghi chú đã có (n.whisper) × ép ngôn ngữ (nút Chép lại bằng …)
+  const NOTE = { none: undefined, lockVi: { lang: 'vi', auto: true }, lockEn: { lang: 'en', auto: true }, oldName: { lang: 'english' }, oldAuto: { lang: 'auto' }, fixedEn: { lang: 'en' } };
+  it.each([
+    ['vi', 'none', undefined, 'vi'], ['en', 'none', undefined, 'en'], ['vi', 'lockEn', undefined, 'vi'], ['en', 'lockVi', undefined, 'en'],
+    ['auto', 'none', undefined, 'detect'], ['auto', 'lockVi', undefined, 'vi'], ['auto', 'lockEn', undefined, 'en'],
+    // Ghi chú cũ: lang là tên đầy đủ hay 'auto', không có cờ auto → dò lại, không khoá theo dữ liệu cũ
+    ['auto', 'oldName', undefined, 'detect'], ['auto', 'oldAuto', undefined, 'detect'], ['auto', 'fixedEn', undefined, 'detect'],
+    ['auto', 'lockVi', 'en', 'en'], ['vi', 'none', 'en', 'en'], ['en', 'lockEn', 'vi', 'vi'], ['auto', 'none', 'xx', 'detect'],
+  ])('cài đặt %s, ghi chú %s, ép %s → %s', (setting, note, force, want) => {
+    expect(planLang(setting, NOTE[note as keyof typeof NOTE], force)).toBe(want);
+  });
+
+  it('lockedLang chỉ nhận khi có cờ auto', () => {
+    expect([lockedLang({ lang: 'vi', auto: true }), lockedLang({ lang: 'vietnamese', auto: true }), lockedLang({ lang: 'en' }), lockedLang(null)]).toEqual(['vi', 'vi', '', '']);
+  });
+
+  it('firstSpeech: bỏ qua khoảng im đầu file; không có tiếng thì 0', () => {
+    const quiet = 16000 * 5; const at = (i: number) => (i < quiet ? 0.0005 * Math.sin(i) : 0.2 * Math.sin(i / 3));
+    const s = firstSpeech(16000 * 8, at);
+    expect(s).toBeGreaterThanOrEqual(quiet - 480); expect(s).toBeLessThanOrEqual(quiet);
+    expect(firstSpeech(16000, () => 0)).toBe(0);
+  });
+
+  it('inferenceFields: request dò có detect_language, không có prompt; request chép có prompt', () => {
+    expect(Object.fromEntries(inferenceFields('auto', 'Tawny', true))).toEqual({ response_format: 'verbose_json', temperature: '0', no_context: 'true', suppress_nst: 'true', language: 'auto', detect_language: 'true' });
+    expect(Object.fromEntries(inferenceFields('vi', 'Tawny'))).toMatchObject({ language: 'vi', prompt: 'Tawny' });
+  });
+});
+
+describe('whisperTranscribe: dò rồi chép bằng một ngôn ngữ cố định', () => {
+  const RATE = 16000; const LEN = RATE * 6;
+  // 2 giây im rồi tiếng: đoạn dò phải bắt đầu ở giây 2
+  const pcm = Float32Array.from({ length: LEN }, (_, i) => (i < 2 * RATE ? 0 : 0.3 * Math.sin(i / 5)));
+  let calls: Record<string, string>[] = []; let leadBytes = 0; let detectReply: () => Response; let busyDuring: boolean[] = [];
+
+  beforeEach(() => {
+    freezeTime(); mem.clear(); mountApp(); replaceState(fresh()); state.settings.onboarded = true; db.clear(); calls = []; busyDuring = [];
+    aiCfg().stt.provider = 'local-stt';
+    class AC { decodeAudioData() { return Promise.resolve({ sampleRate: RATE, numberOfChannels: 1, length: LEN, duration: 6, getChannelData: () => pcm }); } close() { return Promise.resolve(); } }
+    vi.stubGlobal('AudioContext', AC);
+    if (!globalThis.CSS?.escape) vi.stubGlobal('CSS', { escape: (x: string) => x });
+    detectReply = () => new Response(JSON.stringify({ language: 'english', detected_language: 'english', language_probabilities: { en: 0.55, vi: 0.4 } }), { status: 200 });
+    vi.stubGlobal('fetch', vi.fn(async (_url: string, init: RequestInit) => {
+      const f = init.body as FormData; const o: Record<string, string> = {}; f.forEach((v, k) => { o[k] = typeof v === 'string' ? v : `<file ${(v as File).size}>`; });
+      calls.push(o); busyDuring.push(whisperBusy());
+      if (o.detect_language) { leadBytes = (f.get('file') as Blob).size; return detectReply(); }
+      return new Response(JSON.stringify({ language: o.language === 'en' ? 'english' : 'vietnamese', segments: [{ start: 2, end: 4, text: 'Xin chào mọi người.' }] }), { status: 200 });
+    }));
+  });
+  afterEach(() => { vi.unstubAllGlobals(); vi.useRealTimers(); });
+
+  function recorded(whisper?: any) {
+    const n: any = blankNote('Họp'); n.audio = { id: 'a-1', mime: 'audio/webm', size: 10, duration: 6, createdAt: 0 }; n.tsource = 'whisper-pending';
+    if (whisper) n.whisper = whisper; state.notes.unshift(n); db.set('a-1', new Blob(['x'])); return n;
+  }
+
+  it('auto: một request dò (đoạn từ chỗ có tiếng), en không gấp đôi vi nên chép bằng vi và khoá', async () => {
+    state.settings.language = 'auto'; const n = recorded();
+    await whisperTranscribe(n.id, { confirmed: true, bg: true });
+    expect(calls.map(c => [c.language, c.detect_language || ''])).toEqual([['auto', 'true'], ['vi', '']]);
+    // Đoạn dò bắt đầu ở khung 30 ms (480 mẫu) chứa tiếng đầu tiên, tức trong vòng một khung trước giây 2
+    expect(leadBytes).toBeGreaterThan(44 + (LEN - 2 * RATE) * 2); expect(leadBytes).toBeLessThanOrEqual(44 + (LEN - 2 * RATE + 480) * 2);
+    expect(busyDuring).toEqual([true, true]);
+    expect(n.whisper).toMatchObject({ lang: 'vi', auto: true });
+  });
+
+  it('auto, ghi chú đã khoá: không dò lại, chép bằng ngôn ngữ đã khoá', async () => {
+    state.settings.language = 'auto'; const n = recorded({ lang: 'en', auto: true });
+    await whisperTranscribe(n.id, { confirmed: true, bg: true });
+    expect(calls.map(c => c.language)).toEqual(['en']);
+    expect(n.whisper).toMatchObject({ lang: 'en', auto: true });
+  });
+
+  it('auto, nút Chép lại bằng English: không dò, chép bằng en và khoá en', async () => {
+    state.settings.language = 'auto'; const n = recorded({ lang: 'vi', auto: true });
+    await whisperTranscribe(n.id, { confirmed: true, bg: true, lang: 'en' });
+    expect(calls.map(c => c.language)).toEqual(['en']);
+    expect(n.whisper).toMatchObject({ lang: 'en', auto: true, chosen: true });
+  });
+
+  it('auto, request dò lỗi HTTP hay lỗi mạng: chép bằng auto như trước, không khoá', async () => {
+    state.settings.language = 'auto'; const n = recorded();
+    detectReply = () => new Response('bad', { status: 500 });
+    await whisperTranscribe(n.id, { confirmed: true, bg: true });
+    expect(calls.map(c => c.language)).toEqual(['auto', 'auto']);
+    expect(n.whisper.auto).toBeUndefined();
+    expect(n.whisper.lang).toBe('vi');
+    calls = []; detectReply = () => { throw new TypeError('Failed to fetch'); };
+    const m = recorded(); await whisperTranscribe(m.id, { confirmed: true, bg: true });
+    expect(calls.map(c => c.language)).toEqual(['auto', 'auto']);
+  });
+
+  it('huỷ trong lúc dò: dừng hẳn, không gửi request chép', async () => {
+    state.settings.language = 'auto'; const n = recorded();
+    const { proc } = await import('../../src/processing');
+    detectReply = () => { proc.ctrl!.abort(); throw new DOMException('aborted', 'AbortError'); };
+    await whisperTranscribe(n.id, { confirmed: true, bg: true });
+    expect(calls.length).toBe(1);
+    expect(n.tsource).toBe('whisper-pending');
+    expect(whisperBusy()).toBe(false);
+  });
+
+  it('cài đặt vi: không dò, không có cờ auto', async () => {
+    state.settings.language = 'vi'; const n = recorded();
+    await whisperTranscribe(n.id, { confirmed: true, bg: true });
+    expect(calls.map(c => c.language)).toEqual(['vi']);
+    expect(n.whisper).toMatchObject({ lang: 'vi' }); expect(n.whisper.auto).toBeUndefined();
+  });
+});

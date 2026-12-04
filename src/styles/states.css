@@ -150,3 +150,8 @@ html.is-window-hidden .t-typing i, html.is-window-hidden .mic-meter i, html.is-w
 .ai-agents { margin-top: 16px; }
 .agent-row + .agent-row { border-top: 1px solid var(--surface-3); }
 .agent-presets { border: 0; padding: 0; margin: 0; display: grid; gap: 6px; }
+
+/* Ngôn ngữ whisper đã dùng, dưới dòng Nguồn của lời thoại (#63) */
+.t-lang { display: flex; align-items: center; gap: var(--s2); padding: var(--s1) var(--s4); border-bottom: 1px solid var(--line); font-size: var(--fs-xs); color: var(--ink-2); }
+.t-lang .btn { min-height: 28px; }
+

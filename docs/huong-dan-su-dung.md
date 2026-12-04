@@ -209,6 +209,7 @@ Mức im lặng mặc định là 15 phút. Máy đang để 10 phút (mặc đ�
 
 Đổi hay tắt mức im lặng và giới hạn 3 giờ ở **Cài đặt** › **Nâng cao** › **Hành vi ghi**. Lúc nào cũng dừng tay được bằng **Dừng ghi** trong app hoặc trên menubar.
 
+
 ### Sau khi dừng
 
 Bấm **Dừng ghi**. Mặc định app tự xử lý: thanh dưới hiện "Đang tạo lời thoại", rồi "Đang tóm tắt". Bạn có thể làm việc khác trong lúc chờ, hoặc bấm **Huỷ**.
@@ -287,6 +288,8 @@ Mở một ghi chú. Khung **Lời thoại** nằm bên phải (trên màn hẹp
 - Dùng phím mũi tên lên, xuống để đi từng đoạn, Enter để nghe đoạn đang chọn.
 - Dòng "Nguồn" cho biết lời thoại tạo bằng gì, ví dụ "whisper.cpp trên máy" kèm nhãn "Trên máy".
 - **Tạo lại lời thoại**: chạy whisper.cpp lại trên file ghi âm.
+- Dưới dòng "Nguồn" là ngôn ngữ whisper.cpp đã dùng. Chọn **Ngôn ngữ cuộc họp: Tự nhận diện** thì app nghe 30 giây đầu có tiếng một lần, chọn tiếng Việt trừ khi tiếng Anh rõ ràng hơn hẳn, rồi giữ ngôn ngữ đó cho cả cuộc họp (cả khi tạo lại lời thoại). Nhận sai thì bấm **Chép lại bằng English** hoặc **Chép lại bằng tiếng Việt**.
+- Câu whisper hay tự bịa khi nghe tiếng ồn hay im lặng bị bỏ: câu kết video YouTube ("Hãy đăng ký kênh", "Thanks for watching"), nhãn âm thanh như "[Music]", dòng chỉ có dấu câu.
 - **Tải file ghi âm**: lưu file về máy.
 - Nút sao chép cạnh tiêu đề khung: sao chép toàn bộ lời thoại.
 

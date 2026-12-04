@@ -149,6 +149,7 @@ The app stops, saves and tells you why, without asking:
 
 Change or turn off the limits in **Settings › Advanced › Recording behaviour**.
 
+
 ### After stopping
 
 By default the app processes the recording: the bottom bar shows "Transcribing", then "Summarising". You can keep working or click **Cancel**. Without a summary model the app asks you to choose one; the transcript is still made.
@@ -197,6 +198,8 @@ Open a note; the **Transcript** panel is on the right (on narrow windows, switch
 - Each segment shows the speaker and a timestamp; click a timestamp to play from there. Arrow keys move between segments, Enter plays.
 - "Source" says how the transcript was made, e.g. "whisper.cpp on this computer".
 - **Transcribe again**, **Download recording**, and a copy button for the whole transcript.
+- Under "Source", the language whisper.cpp used. With **Meeting language: Detect automatically**, Tawny listens to the first 30 seconds of speech once, picks Vietnamese unless English is clearly more likely, and keeps that language for the whole meeting (also when you transcribe it again). If it is wrong, click **Transcribe again in English** or **Transcribe again in Vietnamese**.
+- Lines whisper often invents on silence or noise are dropped: YouTube outros ("Thanks for watching", "subscribe to the channel"), sound labels like "[Music]", and lines with only punctuation.
 - Rename speakers: the note's **⋯** menu › **Name speakers**. **Delete transcript** is in the same menu.
 
 ### Who said what

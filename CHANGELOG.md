@@ -13,9 +13,12 @@ All notable changes to Tawny are recorded here. The format follows [Keep a Chang
 - Onboarding has two new steps: test the microphone (with how to allow access if it is blocked) and pick an AI model running on this computer (Ollama, LM Studio) in one click. Skipped steps stay on the Home "Get started" card.
 - Quick on-device summary: without a summary model, a recording is summarized on the computer from its own sentences (key points, decisions, tasks, questions), labelled "no AI used", with "Summarize again with AI".
 - Desktop: AI models › Speech to text lists whisper.cpp models to download (pause, resume, SHA-256 check) and switch between; the next transcript uses the chosen model.
+- The transcript shows the language whisper.cpp used, with "Transcribe again in English / Vietnamese".
 
 ### Changed
 
+- Meeting language "Detect automatically" listens to the first 30 seconds of speech once, picks Vietnamese unless English is at least twice as likely, and keeps that language for the whole meeting, including later re-runs.
+- Transcripts drop lines whisper.cpp invents on silence or noise: YouTube outros ("Thanks for watching", "Hãy đăng ký kênh"), sound labels like "[Music]", and punctuation-only lines.
 - The bundled whisper.cpp server no longer starts with the app: it starts on the first transcription (the processing bar shows "Loading model…" for about half a second) and stops after 10 minutes without use, so the 289–627 MB model is not kept in memory all day.
 - The owl mascot no longer animates while idle (it blinks once on hover), and animations pause while the window is hidden or minimised, so an idle Tawny stops waking the GPU about 120 times a second.
 
