@@ -88,7 +88,7 @@ jobs:
         if: runner.os == 'Linux'
         working-directory: release
         run: |
-          app=$(ls *.AppImage) && chmod +x "$app" && "./$app" --appimage-extract 'resources/package-type' > /dev/null
+          app=$(ls ./*.AppImage) && chmod +x "$app" && "$app" --appimage-extract 'resources/package-type' > /dev/null
           f=squashfs-root/resources/package-type
           if [ -f "$f" ] && [ "$(cat "$f")" != appimage ]; then echo "::error::$app contains package-type=$(cat "$f")"; exit 1; fi
           rm -rf squashfs-root
