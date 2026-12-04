@@ -1,4 +1,5 @@
 import { app, globalShortcut, ipcMain } from 'electron';
+import { kindOf, pickVideo } from './capture-source.js';
 import { t } from './i18n.js';
 
 /* Phím tắt toàn cục bắt đầu/dừng ghi (chỉ desktop). Đăng ký bằng globalShortcut ở tiến trình chính; khi bấm thì onToggle
@@ -136,7 +137,7 @@ export function setupShortcut(isAppUrl: (url: string) => boolean, onToggle: () =
 /* ---------- Phím chụp màn hình toàn cục (#58), chỉ khi đang ghi ----------
    Đăng ký ở cạnh bắt đầu ghi và gỡ ở cạnh dừng ghi theo trạng thái tray (tawny:rec-state tới mỗi giây vì đồng hồ đổi, chỉ
    cạnh false→true / true→false mới đổi phím). Trùng phím bắt đầu/dừng ghi người dùng đặt thì không đăng ký (phím ghi được ưu tiên).
-   Bấm thì tiến trình chính chụp màn hình chính bằng desktopCapturer (không cần cử chỉ người dùng như getDisplayMedia)
+   Bấm thì tiến trình chính chụp nguồn đã chọn ở hộp chọn trong bản ghi này (#125), chưa chọn thì màn hình chính, bằng desktopCapturer (không cần cử chỉ người dùng như getDisplayMedia)
    rồi gửi PNG cho renderer qua tawny:shot-taken; renderer lưu vào ghi chú đang ghi (src/media/view.ts onDesktopShot). */
 export const SHOT_ACCELERATOR = 'CommandOrControl+Alt+Shift+S';
 export interface ShotShortcut {
@@ -168,13 +169,18 @@ export interface ShotDeps {
   screenAccess(): string;
   /** Cỡ điểm ảnh thật của màn hình chính */
   primarySize(): { width: number; height: number };
-  sources(size: { width: number; height: number }): Promise<{ thumbnail: { isEmpty(): boolean; toPNG(): Uint8Array } }[]>;
+  /** Nguồn đã chọn ở hộp chọn trong bản ghi này (#125, electron/capture-source.ts), hoặc null */
+  chosen?(): string | null;
+  /** withWindows: có lấy cả cửa sổ (chỉ khi nguồn đã chọn là cửa sổ, để không chụp ảnh mọi cửa sổ ở cỡ màn hình) */
+  sources(size: { width: number; height: number }, withWindows: boolean): Promise<{ id: string; thumbnail: { isEmpty(): boolean; toPNG(): Uint8Array } }[]>;
 }
-/** Chụp màn hình chính. macOS chưa cấp quyền Ghi màn hình thì desktopCapturer chỉ trả hình nền: báo lỗi quyền, không chụp. */
+/** Chụp nguồn đã chọn trong bản ghi này; chưa chọn hay nguồn không còn (cửa sổ đã đóng) thì chụp màn hình chính.
+    macOS chưa cấp quyền Ghi màn hình thì desktopCapturer chỉ trả hình nền: báo lỗi quyền, không chụp. */
 export async function captureShot(d: ShotDeps): Promise<ShotResult> {
   if (d.screenAccess() !== 'granted') return { ok: false, error: 'permission' };
   try {
-    const [src] = await d.sources(d.primarySize());
+    const chosen = d.chosen?.() ?? null;
+    const src = pickVideo(await d.sources(d.primarySize(), !!chosen && kindOf(chosen) === 'window'), chosen);
     if (!src || src.thumbnail.isEmpty()) return { ok: false, error: 'capture' };
     return { ok: true, png: new Uint8Array(src.thumbnail.toPNG()) };
   } catch { return { ok: false, error: 'capture' }; }

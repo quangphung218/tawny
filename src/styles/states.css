@@ -174,3 +174,12 @@ html.is-window-hidden .t-typing i, html.is-window-hidden .mic-meter i, html.is-w
 .mic-warn .od-field { gap: var(--s1); }
 .mic-warn.is-bar { position: fixed; left: 50%; bottom: calc(var(--s5) + var(--safe-b) + 72px); transform: translateX(-50%); z-index: 50; width: min(560px, calc(100vw - 32px)); border: var(--bw) solid var(--outline); border-radius: var(--r-ctl); box-shadow: var(--hard-overlay); }
 @media (max-width: 767px) { .mic-warn.is-bar { bottom: calc(var(--bottom-h) + var(--s3) + var(--safe-b) + 72px); } }
+
+/* Hộp chọn màn hình hay cửa sổ cho Chụp/Quay màn hình trên desktop (#125, src/media/picker.ts) */
+.cap-group { margin: var(--s3) 0 var(--s2); }
+.cap-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); gap: var(--s3); }
+.cap-src { display: flex; flex-direction: column; gap: var(--s1); padding: var(--s2); border: var(--bw) solid var(--line); border-radius: var(--r-ctl); background: var(--surface); color: var(--ink); text-align: left; cursor: pointer; min-width: 0; }
+.cap-src:hover { border-color: var(--outline); }
+.cap-src[aria-pressed="true"] { border-color: var(--outline); box-shadow: var(--hard-overlay); }
+.cap-src img { width: 100%; aspect-ratio: 16 / 10; object-fit: contain; background: var(--surface-3); border-radius: 4px; }
+.cap-src-name { font-size: var(--fs-xs); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }

@@ -414,7 +414,7 @@ Khi bật **Chỉ trên máy**, agent không chạy vì có thể gửi ghi chú
 ![Ghi chú có ảnh bảng trắng dán vào và sơ đồ mermaid vẽ bên dưới](media/vi-media.png)
 
 - **Dán** (⌘V) hoặc **kéo thả** ảnh PNG, JPEG vào ô **Ghi chú của tôi**, hoặc dùng **⋯** › **Chèn ảnh…**. Ảnh lưu trên máy, ghi chú có thêm dòng dạng `![bảng trắng](media:m-…)`. Ảnh lớn hơn 2560 px được thu nhỏ.
-- Nút **Chụp màn hình** trên thanh công cụ khi đang ghi chụp một màn hình hay cửa sổ (trình duyệt hỏi chọn cái nào; app desktop chụp màn hình chính) và gắn vào mốc thời gian đang ghi. Bấm mốc dưới ảnh để nghe lại từ đó.
+- Nút **Chụp màn hình** trên thanh công cụ khi đang ghi chụp một màn hình hay cửa sổ (trình duyệt hỏi chọn cái nào; app desktop mở hộp chọn màn hình hay cửa sổ, phím ⌘⌥⇧S chụp lại đúng chỗ đó cho tới khi dừng ghi) và gắn vào mốc thời gian đang ghi. Bấm mốc dưới ảnh để nghe lại từ đó.
 - Khối bắt đầu bằng ` ```mermaid ` được vẽ thành sơ đồ, ví dụ:
 
   ````text

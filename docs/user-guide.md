@@ -286,7 +286,7 @@ Agents are off while **Local only** is on, because they may send the note out. O
 ![A note with a pasted whiteboard image and a mermaid diagram drawn under it](media/en-media.png)
 
 - **Paste** (⌘V) or **drag** a PNG or JPEG into **My notes**, or use **⋯** › **Insert image…**. The image is stored on this computer and the note gets a line like `![whiteboard](media:m-…)`. Images larger than 2560 px are scaled down.
-- **Screenshot** in the toolbar while recording captures a screen or window (the browser asks which one; the desktop app captures the main screen) and links it to the current recording time. Click the time under a screenshot to play from there.
+- **Screenshot** in the toolbar while recording captures a screen or window (the browser asks which one; the desktop app shows a picker of screens and windows, and ⌘⌥⇧S captures the same one until the recording ends) and links it to the current recording time. Click the time under a screenshot to play from there.
 - A block that starts with ` ```mermaid ` is drawn as a diagram, for example:
 
   ````text

@@ -209,14 +209,27 @@ describe('#58 phím chụp màn hình khi đang ghi', () => {
     expect(gs.held.has(SHOT_ACCELERATOR)).toBe(false);
   });
   it('captureShot: chưa cấp quyền Ghi màn hình thì báo lỗi quyền, không chụp; chụp được thì trả PNG cỡ màn hình chính', async () => {
-    const sources = vi.fn(async () => [{ thumbnail: { isEmpty: () => false, toPNG: () => new Uint8Array([0x89, 0x50]) } }]);
+    const sources = vi.fn(async () => [{ id: 'screen:1:0', thumbnail: { isEmpty: () => false, toPNG: () => new Uint8Array([0x89, 0x50]) } }]);
     expect(await captureShot({ screenAccess: () => 'denied', primarySize: () => ({ width: 10, height: 5 }), sources })).toEqual({ ok: false, error: 'permission' });
     expect(sources).not.toHaveBeenCalled();
     const r = await captureShot({ screenAccess: () => 'granted', primarySize: () => ({ width: 3024, height: 1964 }), sources });
     expect(r).toEqual({ ok: true, png: new Uint8Array([0x89, 0x50]) });
-    expect(sources).toHaveBeenCalledWith({ width: 3024, height: 1964 });
+    expect(sources).toHaveBeenCalledWith({ width: 3024, height: 1964 }, false);
     expect(await captureShot({ screenAccess: () => 'granted', primarySize: () => ({ width: 1, height: 1 }), sources: async () => [] })).toEqual({ ok: false, error: 'capture' });
-    expect(await captureShot({ screenAccess: () => 'granted', primarySize: () => ({ width: 1, height: 1 }), sources: async () => [{ thumbnail: { isEmpty: () => true, toPNG: () => new Uint8Array() } }] })).toEqual({ ok: false, error: 'capture' });
+    expect(await captureShot({ screenAccess: () => 'granted', primarySize: () => ({ width: 1, height: 1 }), sources: async () => [{ id: 'screen:1:0', thumbnail: { isEmpty: () => true, toPNG: () => new Uint8Array() } }] })).toEqual({ ok: false, error: 'capture' });
     expect(await captureShot({ screenAccess: () => 'granted', primarySize: () => ({ width: 1, height: 1 }), sources: async () => { throw new Error('x'); } })).toEqual({ ok: false, error: 'capture' });
+  });
+  it('captureShot (#125): chụp nguồn đã chọn trong bản ghi; cửa sổ thì lấy cả cửa sổ; nguồn không còn thì màn hình chính', async () => {
+    const png = (n: number) => ({ isEmpty: () => false, toPNG: () => new Uint8Array([n]) });
+    const list = [{ id: 'screen:1:0', thumbnail: png(1) }, { id: 'screen:2:0', thumbnail: png(2) }, { id: 'window:42:0', thumbnail: png(3) }];
+    const sources = vi.fn(async (_size: { width: number; height: number }, withWindows: boolean) => list.filter(s => withWindows || s.id.startsWith('screen:')));
+    const base = { screenAccess: () => 'granted', primarySize: () => ({ width: 8, height: 6 }), sources };
+    expect(await captureShot({ ...base, chosen: () => 'window:42:0' })).toEqual({ ok: true, png: new Uint8Array([3]) });
+    expect(sources).toHaveBeenLastCalledWith({ width: 8, height: 6 }, true);
+    expect(await captureShot({ ...base, chosen: () => 'screen:2:0' })).toEqual({ ok: true, png: new Uint8Array([2]) });
+    expect(sources).toHaveBeenLastCalledWith({ width: 8, height: 6 }, false);
+    // Cửa sổ đã đóng: màn hình chính
+    expect(await captureShot({ ...base, chosen: () => 'window:99:0' })).toEqual({ ok: true, png: new Uint8Array([1]) });
+    expect(await captureShot({ ...base, chosen: () => null })).toEqual({ ok: true, png: new Uint8Array([1]) });
   });
 });
