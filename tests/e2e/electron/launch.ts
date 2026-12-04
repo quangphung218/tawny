@@ -60,11 +60,12 @@ export interface LaunchOpts {
 export function todayAt(hh: number, mm: number): Date { const d = new Date(); d.setHours(hh, mm, 0, 0); return d; }
 
 /** Mở app với thư mục dữ liệu riêng, bỏ qua onboarding. Dùng Keychain giả của Chromium để không đụng Keychain thật.
-    Mặc định không chạy whisper-server (TAWNY_WHISPER_BIN=off), kể cả khi máy đã có resources/whisper từ fetch-whisper.sh. */
+    Mặc định không chạy whisper-server (TAWNY_WHISPER_BIN=off), kể cả khi máy đã có resources/whisper từ fetch-whisper.sh.
+    Mặc định không thấy agent CLI nào (TAWNY_AGENT_PATH rỗng): mục Agent trên máy không chạy `claude --version` thật của máy dev. */
 export async function launchApp(opts: LaunchOpts = {}): Promise<Launched> {
   compileElectron();
   const userData = mkdtempSync(path.join(tmpdir(), 'tawny-e2e-'));
-  const env = { ...process.env, TAWNY_USER_DATA: userData, VITE_DEV_SERVER_URL: '', TAWNY_WHISPER_BIN: 'off', ...opts.env };
+  const env = { ...process.env, TAWNY_USER_DATA: userData, VITE_DEV_SERVER_URL: '', TAWNY_WHISPER_BIN: 'off', TAWNY_AGENT_PATH: '', ...opts.env };
   const app = await electron.launch({ args: ['--use-mock-keychain', ...(opts.args || []), ROOT], cwd: ROOT, env });
   await assertTempUserData(app);
   const page = await app.firstWindow();

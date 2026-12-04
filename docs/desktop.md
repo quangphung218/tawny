@@ -1,6 +1,6 @@
 # Bản desktop: tham chiếu kỹ thuật
 
-Trang này mô tả chi tiết bản desktop (Electron) cho người phát triển: whisper.cpp đóng gói sẵn, cách đóng gói và kiểm bản `.app`, menubar và popup nổi, kết nối model AI trên mạng, `tawny-helper` (âm thanh của máy, lịch, phát hiện app họp), người nói trong lời thoại, cách kiểm thủ công. Cài đặt và các lệnh thường dùng nằm ở [phat-trien.md](phat-trien.md); hướng dẫn cho người dùng ở [huong-dan-su-dung.md](huong-dan-su-dung.md).
+Trang này mô tả chi tiết bản desktop (Electron) cho người phát triển: whisper.cpp đóng gói sẵn, cách đóng gói và kiểm bản `.app`, menubar và popup nổi, kết nối model AI trên mạng, `tawny-helper` (âm thanh của máy, lịch, phát hiện app họp), người nói trong lời thoại, agent CLI trên máy, cách kiểm thủ công. Cài đặt và các lệnh thường dùng nằm ở [phat-trien.md](phat-trien.md); hướng dẫn cho người dùng ở [huong-dan-su-dung.md](huong-dan-su-dung.md).
 
 Bản desktop đóng gói `whisper-server` của whisper.cpp và dùng nó làm cách tạo lời thoại mặc định, không cần cấu hình gì (docs/spec/ban-giao-dev.md mục 5, quyen-va-chinh-sach.md mục 3). Lúc mở app chỉ chọn cổng; server chạy khi có request đầu tiên (bắt đầu ghi, hay Tạo lại lời thoại: thanh xử lý báo "Đang nạp model…", khoảng 0,5 giây) và tắt sau 10 phút không có request, để model 289–627 MB không nằm trong bộ nhớ cả ngày (#88, `electron/whisper-demand.ts`).
 
@@ -461,6 +461,33 @@ Bật Cài đặt › Tự phát hiện › App họp dùng micro (`settings.det
 - App vừa bật micro thì thẻ "<tên app> đang dùng micro" hiện ở góc màn hình, mỗi lần app đó bật micro một lần; không hiện khi đang ghi. Thẻ có Bỏ qua, "Không hỏi với <tên app>", Ghi âm. Đang có cuộc họp trong lịch thì Ghi âm ghi vào ghi chú của cuộc họp đó, không thì tạo ghi chú "Họp <tên app> <giờ>". Cửa sổ chính đang ẩn hay không có focus thì thẻ hiện thêm thành [popup nổi](#popup-nổi-khi-vào-họp).
 - Đang ghi mà app họp nhả micro thì 3 giây sau tự dừng ghi, xem [Tự dừng ghi](#tự-dừng-ghi).
 - Dòng phụ của công tắc: "đang theo dõi", "máy này không hỗ trợ" (không có helper), "lỗi khi theo dõi, tắt rồi bật lại để thử lại" (helper thoát ngang).
+
+## Agent CLI trên máy (#55)
+
+Tính năng ngoài spec (`docs/spec/` không có), anh giao qua issue #55 ngày 04/12/2026; đây là chỗ cố ý khác spec. Chỉ bản desktop, macOS và Linux. Windows chưa hỗ trợ: shim `.cmd` của npm cần `cmd.exe`, không truyền prompt nguyên văn được; màn Model AI ghi "Chưa hỗ trợ trên Windows".
+
+- **Model AI › Agent trên máy** (`src/agents/view.ts`): liệt kê Claude Code, Codex CLI, Gemini CLI, Aider kèm phiên bản (`<cli> --version`), "Không tìm thấy" kèm lệnh cài; thêm, sửa, xoá lệnh tự thêm. Mẫu lệnh là dữ liệu (`BUILTIN_AGENTS` trong `electron/agent-runner.ts`), không cờ bỏ qua quyền nào: `claude -p {prompt} --output-format stream-json --verbose`, `codex exec {prompt}`, `gemini -p {prompt}`, `aider --message {prompt}`.
+- **Gửi cho agent…** (menu **⋯** của ghi chú): chọn agent, thư mục làm việc (nhớ theo thư mục của ghi chú, `settings.agents.dirs`), việc cần làm (viết tài liệu nháp, tạo task từ việc cần làm, tự viết yêu cầu), có kèm lời thoại không (mặc định không). Prompt là yêu cầu cộng bản Markdown của Xuất file (`noteMarkdown`).
+- Output hiện dần trong hộp (issue đề xuất drawer; `overlays/drawer.ts` của app là menu thanh bên nên dùng hộp `modal-lg`). Đóng hộp khi đang chạy là Dừng, như Viết tài liệu. **Lưu vào ghi chú** thêm mục `## Agent: <tên>` vào cuối ghi chú tay: câu trả lời cuối (`result` của stream-json), không có thì toàn bộ stdout. Danh sách file đổi trong thư mục làm việc kèm **Mở trong thư mục**.
+- **Chỉ trên máy** đang bật thì không chạy agent: agent có thể gửi ghi chú lên dịch vụ đám mây của nó. Hộp ghi lý do kèm nút mở Model AI.
+
+Tiến trình chính (`electron/agents.ts`) quyết cái gì được chạy, renderer chỉ gửi id agent, thư mục và prompt:
+
+| Chốt | Ở đâu | Vì sao |
+| --- | --- | --- |
+| Lệnh tự thêm chỉ vào kho sau khi bấm **Lưu lệnh** trên hộp native hiện đúng lệnh | `saveCustom` | Trang bị chèn mã không bấm được hộp native, nên không tự thêm lệnh được |
+| Thư mục làm việc phải chọn qua hộp chọn thư mục native (so đường dẫn thật) | `allowedDir` | Trang không tự chọn thư mục cho agent ghi |
+| Lần chạy đầu: hộp cảnh báo native (agent đọc, ghi file trong thư mục, có thể gửi nội dung lên cloud của nó) | `warn` | Đồng ý một lần, ghi `warned` vào kho |
+| **Mở trong thư mục** chỉ mở file trong danh sách file đổi của đúng lần chạy đó | `reveal` | Không mở đường dẫn tuỳ ý |
+| Kho (`userData/agents.json`, 0600) không nằm trong localStorage | | File sao lưu không mang lệnh, thư mục hay cờ đồng ý từ máy khác; khôi phục giữ `settings.agents` của máy này (`src/data/backup.ts keepAgents`) |
+
+Chạy: tách mẫu lệnh thành argv (`splitTemplate`, nháy như shell, không mở rộng `$`, `~`, glob), `{prompt}` thành đúng một tham số, mẫu không có `{prompt}` thì prompt đi qua stdin, `{cwd}` là thư mục làm việc. Prompt quá 100 KB không đưa vào argv (Linux giới hạn một tham số 128 KB): báo tắt lời thoại hoặc dùng lệnh qua stdin. Agent chạy qua login shell (`<shell> -lc 'exec "$0" "$@"' <đường dẫn tuyệt đối> <tham số>`, shell từ `os.userInfo()`, fish và shell không POSIX dùng `/bin/zsh`) với env tối thiểu (HOME, USER, LOGNAME, SHELL, LANG, TERM, NO_COLOR): agent nhận PATH và biến trong `.zprofile`/`.bash_profile` như ở Terminal, không nhận env của Tawny. PATH để tìm CLI dò một lần mỗi phiên, lúc mục Agent cần lần đầu (không lúc mở app), cộng các thư mục hay gặp (`/opt/homebrew/bin`, `~/.local/bin`, `~/.npm-global/bin`, `~/.bun/bin`, `~/.volta/bin`, `~/.cargo/bin`). Agent là nhóm tiến trình riêng: **Dừng** gửi SIGINT cả nhóm, 5 giây chưa thoát thì SIGKILL; quá 30 phút tự dừng. App thoát, renderer crash, Xoá toàn bộ dữ liệu đều dừng agent đang chạy; Xoá toàn bộ dữ liệu xoá cả `agents.json`.
+
+File đổi: liệt kê thư mục làm việc trước và sau khi chạy (mtime và cỡ, bỏ `.git`, `node_modules`, `dist`…, tối đa 20 000 mục, sâu 8 tầng, dùng `fs/promises` để không chặn tiến trình chính). Chạm giới hạn thì báo "danh sách có thể thiếu" và không suy ra file đã xoá.
+
+Log `userData/logs/agent.log`: agent, tên file lệnh, thư mục, mã thoát, thời gian. Không ghi prompt hay output (nội dung cuộc họp). Agent dùng đăng nhập của chính CLI; Tawny không đọc hay lưu.
+
+IPC `tawny:agents` (invoke, chỉ trang `app://tawny`): `list`, `save`, `remove`, `pick-dir`, `dir-ok`, `warn`, `run`, `stop`, `reveal`; output về qua `tawny:agent-out` (`window.tawny.agents`). Dev và e2e: `TAWNY_AGENT_PATH` (bản đóng gói bỏ qua) thay PATH và chạy thẳng không qua login shell; `tests/e2e/electron/launch.ts` đặt rỗng để spec không thấy CLI thật của máy. Agent giả: `tests/e2e/electron/fake-agent.mjs`.
 
 ## Người nói trong lời thoại
 

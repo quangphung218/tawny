@@ -144,6 +144,12 @@
    Chỉ dừng animation vô hạn: animation có hồi kết (toast, modal) vẫn chạy để animationend tới đúng lúc. */
 html.is-window-hidden .mascot *, html.is-window-hidden .rec-dot, html.is-window-hidden .proc-spin, html.is-window-hidden .btn.is-loading::after,
 html.is-window-hidden .t-typing i, html.is-window-hidden .mic-meter i, html.is-window-hidden .lvl i, html.is-window-hidden .w-steps li::before { animation-play-state: paused !important; }
+/* Agent trên máy (#55, src/agents/view.ts): output của agent và danh sách lệnh, file đổi */
+.agent-out { max-height: min(48vh, 420px); min-height: 120px; overflow: auto; margin: 8px 0 12px; padding: 10px 12px; background: var(--surface-2); border: 1px solid var(--surface-3); border-radius: 8px; white-space: pre-wrap; overflow-wrap: anywhere; font: 12.5px/1.5 ui-monospace, SFMono-Regular, Menlo, monospace; }
+.agent-cmd, .agent-dir { font: 12px/1.4 ui-monospace, SFMono-Regular, Menlo, monospace; overflow-wrap: anywhere; }
+.ai-agents { margin-top: 16px; }
+.agent-row + .agent-row { border-top: 1px solid var(--surface-3); }
+.agent-presets { border: 0; padding: 0; margin: 0; display: grid; gap: 6px; }
 /* Hỏi nhiều cuộc họp (#64, screens/ask.ts): khung ở Trang chủ (dưới thẻ thống kê) và màn Ghi chú khi lọc thư mục, nhãn.
    Prototype không có: tests/e2e/parity.spec.ts bỏ .ask-box. Link trích dẫn mở ghi chú nguồn. */
 .ask-box { display: grid; gap: var(--s3); margin-block: var(--s5) 0; }

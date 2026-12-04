@@ -16,6 +16,7 @@ Tawny ghi âm cuộc họp, chuyển lời nói thành chữ và tóm tắt thà
 - [Việc cần làm](#việc-cần-làm)
 - [Hỏi về cuộc họp](#hỏi-về-cuộc-họp)
 - [Viết tài liệu](#viết-tài-liệu)
+- [Gửi ghi chú cho agent trên máy](#gửi-ghi-chú-cho-agent-trên-máy)
 - [Ảnh và sơ đồ trong ghi chú](#ảnh-và-sơ-đồ-trong-ghi-chú)
 - [Thư mục, nhãn và mẫu ghi chú](#thư-mục-nhãn-và-mẫu-ghi-chú)
 - [Tìm kiếm và Tìm nhanh (⌘K)](#tìm-kiếm-và-tìm-nhanh-k)
@@ -363,6 +364,17 @@ Biến một cuộc họp thành tài liệu theo mẫu: biên bản họp, spec
 4. **Xuất .md** tải file Markdown có khối front-matter (tiêu đề, ngày, người dự, mẫu, trạng thái, model). **In / PDF** mở hộp in, chọn lưu PDF ở đó. **Viết lại từ đầu…** chọn mẫu và viết lại cả tài liệu; nút thùng rác xoá tài liệu.
 
 Muốn dặn AI cách viết thì sửa mẫu ở **Mẫu ghi chú**: trong ô **Các mục**, thêm `|` và lời dặn sau tên mục, ví dụ `Quyết định | mỗi quyết định một dòng, ai chốt, vì sao`. Ô **Văn phong khi viết tài liệu** đặt giọng văn cho cả tài liệu. Từ trong **Model AI › Nâng cao › Từ điển riêng** được viết đúng như đã nhập.
+
+## Gửi ghi chú cho agent trên máy
+
+Bản desktop trên macOS và Linux. Máy đã cài agent lập trình như Claude Code, Codex CLI, Gemini CLI hay Aider thì Tawny gửi được ghi chú cuộc họp cho agent đó, ví dụ để chuyển việc cần làm thành task trong thư mục dự án. Agent chạy trên máy bằng đăng nhập của chính nó; Tawny không đọc.
+
+1. **Model AI** › **Agent trên máy** liệt kê agent tìm thấy kèm phiên bản. Agent chưa cài hiện **Không tìm thấy** kèm lệnh cài. Cài xong thì bấm **Dò lại**. **Thêm lệnh** thêm lệnh riêng, ví dụ `claude --model sonnet -p {prompt}`: `{prompt}` là yêu cầu cộng ghi chú, `{cwd}` là thư mục làm việc; không có `{prompt}` thì ghi chú đi qua standard input. Tawny hiện đúng lệnh và hỏi xác nhận trước khi lưu.
+2. Trong ghi chú, mở **⋯** › **Gửi cho agent…**. Chọn agent, **Chọn thư mục…** làm thư mục làm việc (app nhớ theo thư mục của ghi chú), và việc cần làm: viết tài liệu nháp, tạo task hoặc issue từ việc cần làm, hay tự viết yêu cầu. **Gửi kèm lời thoại** mặc định tắt; bản tóm tắt, việc cần làm và ghi chú tay luôn được gửi.
+3. Lần đầu, Tawny cảnh báo agent đọc, sửa được file trong thư mục đó, chạy lệnh ở đó và có thể gửi nội dung lên dịch vụ đám mây của nó. Agent chạy ở chế độ mặc định an toàn nhất; Tawny không thêm cờ bỏ qua bước xin quyền của agent.
+4. Output của agent hiện dần trong lúc chạy. **Dừng** ngắt agent, giữ output tới lúc đó. Xong thì hộp hiện các file agent đã đổi trong thư mục (**Mở trong thư mục**) và nút **Lưu vào ghi chú**, thêm câu trả lời vào cuối ghi chú tay dưới tiêu đề "Agent: <tên>".
+
+Khi bật **Chỉ trên máy**, agent không chạy vì có thể gửi ghi chú ra ngoài. Windows chưa có tính năng này.
 
 ## Ảnh và sơ đồ trong ghi chú
 

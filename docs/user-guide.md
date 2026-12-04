@@ -18,6 +18,7 @@ Tawny records meetings, turns speech into text and summarises them into key poin
 - [Action items](#action-items)
 - [Ask about a meeting](#ask-about-a-meeting)
 - [Write a document](#write-a-document)
+- [Send a note to a local agent](#send-a-note-to-a-local-agent)
 - [Images and diagrams in notes](#images-and-diagrams-in-notes)
 - [Folders, tags and templates](#folders-tags-and-templates)
 - [Search and Quick find (⌘K)](#search-and-quick-find-k)
@@ -236,6 +237,17 @@ Turn a meeting into a document that follows a template: meeting minutes, a short
 4. **Export .md** downloads Markdown with a front-matter block (title, date, attendees, template, status, model). **Print / PDF** opens the print dialog, where you can save a PDF. **Write again…** starts over with a template; the bin removes the document.
 
 To guide the AI, edit a template in **Templates**: in **Sections**, add `|` and an instruction after a section name, for example `Decisions | one bullet per decision, who decided and why`. **Writing style for documents** sets the tone for the whole document. Words in **AI models › Advanced › Custom vocabulary** are spelled as written.
+
+## Send a note to a local agent
+
+Desktop app on macOS and Linux. If a coding agent such as Claude Code, Codex CLI, Gemini CLI or Aider is installed on your computer, Tawny can hand it a meeting note, for example to turn the action items into tasks in a project folder. The agent runs on your computer with its own sign-in; Tawny never reads it.
+
+1. **AI models** › **Local agents** lists the agents found, with their version. An agent that is missing shows **Not found** and the command to install it. **Detect again** looks again after you install one. **Add command** adds your own command, for example `claude --model sonnet -p {prompt}`: `{prompt}` becomes the request and the note, `{cwd}` the working folder; without `{prompt}` the note is sent on standard input. Tawny shows the exact command and asks you to confirm before saving it.
+2. In a note, open **⋯** › **Send to agent…**. Pick the agent, **Choose folder…** for the working folder (remembered for the note's folder), and the task: draft a document, create tasks or issues from the action items, or your own request. **Include the transcript** is off by default; the summary, action items and your notes are always sent.
+3. The first time, Tawny warns that the agent can read and change files in that folder, run commands there and send content to its own cloud provider. Agents run in their default, safest mode; Tawny never adds flags that skip their permission checks.
+4. The agent's output appears as it works. **Stop** interrupts it and keeps the output so far. When it ends you see the files it changed in the folder (**Show in folder**) and **Save to note**, which adds the answer to the end of your notes under "Agent: <name>".
+
+Agents are off while **Local only** is on, because they may send the note out. On Windows this feature is not available yet.
 
 ## Images and diagrams in notes
 

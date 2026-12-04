@@ -101,4 +101,15 @@ export const en = {
   'menu.help': 'Help',
   'menu.shortcuts': 'Keyboard Shortcuts',
   'menu.guide': 'User Guide',
+
+  // Local agents (#55): native dialogs
+  'agents.pickDir': 'Choose the working folder for the agent',
+  'agents.save.ok': 'Save command',
+  'agents.save.cancel': 'Cancel',
+  'agents.save.message': 'Save the agent command “{name}”?',
+  'agents.save.detail': 'Tawny will run this command on your computer when you send a note to this agent:\n\n{command}\n\nOnly save commands you trust.',
+  'agents.warn.ok': 'I understand, continue',
+  'agents.warn.cancel': 'Cancel',
+  'agents.warn.message': 'The agent can read and change files',
+  'agents.warn.detail': 'The agent runs on your computer with your account. It can read and write files in the folder you choose and run commands there. It may send the note and those files to its own cloud provider. Tawny does not limit what it does.',
 } satisfies Record<string, string>;
