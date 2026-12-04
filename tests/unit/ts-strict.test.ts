@@ -1,6 +1,8 @@
-import { readFileSync } from 'node:fs';
+import { execFile } from 'node:child_process';
+import { mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
-import { describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { BASELINE, compare, countByFolder, folderOf, parseTsc } from '../../scripts/ts-strict.mjs';
 
 /* #100: số lỗi `tsc --strict` của renderer chỉ được giảm. CI chạy `npm run typecheck:strict`. */
@@ -71,4 +73,40 @@ describe('ts-strict: mốc đã commit', () => {
     const check = ci.slice(ci.indexOf('\n  check:'), ci.indexOf('\n  e2e-web:'));
     expect(check).toContain('npm run typecheck:strict');
   });
+});
+
+/* Chạy thật script như CI (`npm run typecheck:strict`): mã thoát là thứ làm job check đỏ. Mỗi lần chạy gọi tsc thật (~20 s). */
+describe('ts-strict: chạy như tiến trình con', () => {
+  const SCRIPT = path.resolve(import.meta.dirname, '../../scripts/ts-strict.mjs');
+  const committed = JSON.parse(readFileSync(BASELINE, 'utf8')) as { total: number; folders: Record<string, number> };
+  let dir = '';
+  beforeAll(() => { dir = mkdtempSync(path.join(os.tmpdir(), 'ts-strict-')); });
+  afterAll(() => { rmSync(dir, { recursive: true, force: true }); });
+  const run = (script: string, baseline: object | null) => new Promise<{ code: number; out: string }>(resolve => {
+    const args = [script];
+    if (baseline) { const f = path.join(dir, `base-${Math.random().toString(36).slice(2)}.json`); writeFileSync(f, JSON.stringify(baseline)); args.push('--baseline', f); }
+    execFile(process.execPath, args, { cwd: path.resolve(import.meta.dirname, '../..') }, (err, stdout, stderr) => {
+      resolve({ code: err ? (typeof err.code === 'number' ? err.code : -1) : 0, out: `${stdout}${stderr}` });
+    });
+  });
+
+  it('mốc nhỏ hơn số lỗi thật: thoát 1 và in thư mục tăng (gọi qua symlink như /tmp trên macOS)', async () => {
+    const link = path.join(dir, 'ts-strict.mjs'); symlinkSync(SCRIPT, link);
+    const r = await run(link, { total: 0, folders: {} });
+    expect(r.code).toBe(1);
+    expect(r.out).toContain('Lỗi strict tăng so với mốc');
+    expect(r.out).toMatch(/total: 0 → [1-9]\d*/);
+  }, 120_000);
+  it('mốc đã commit (bằng số lỗi thật): thoát 0', async () => {
+    const r = await run(SCRIPT, null);
+    expect(r.out).toContain(`mốc ${committed.total}`);
+    expect(r.code).toBe(0);
+  }, 120_000);
+  it('mốc lớn hơn: thoát 0, nhắc ghi mốc mới, không ghi đè file mốc', async () => {
+    const bigger = { total: committed.total + 5, folders: Object.fromEntries(Object.entries(committed.folders).map(([k, n]) => [k, n + 1])) };
+    const r = await run(SCRIPT, bigger);
+    expect(r.code).toBe(0);
+    expect(r.out).toContain('Ít lỗi hơn mốc');
+    expect(JSON.parse(readFileSync(BASELINE, 'utf8'))).toEqual(committed);
+  }, 120_000);
 });

@@ -2,9 +2,10 @@
 //   node scripts/ts-strict.mjs                    so với mốc: tổng hay một thư mục nhiều lỗi hơn mốc thì thoát 1
 //   node scripts/ts-strict.mjs --update           ghi số hiện tại làm mốc (chỉ khi không tăng)
 //   node scripts/ts-strict.mjs --update --allow-increase   ghi cả khi tăng (phải nêu lý do trong PR)
+//   --baseline <file>                             dùng file mốc khác (test)
 // Thư mục không có trong mốc là thư mục đã sạch: thêm một lỗi strict vào đó là CI đỏ.
 import { spawnSync } from 'node:child_process';
-import { readFileSync, writeFileSync } from 'node:fs';
+import { readFileSync, realpathSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -64,22 +65,25 @@ const fmt = list => list.map(x => `  ${x.key}: ${x.was} → ${x.now}`).join('\n'
 
 function main(argv) {
   const update = argv.includes('--update'); const allowIncrease = argv.includes('--allow-increase');
+  const at = argv.indexOf('--baseline'); const file = at >= 0 ? path.resolve(argv[at + 1] || '') : BASELINE;
   const current = countByFolder(runTsc());
-  const baseline = JSON.parse(readFileSync(BASELINE, 'utf8'));
+  const baseline = JSON.parse(readFileSync(file, 'utf8'));
   const { grown, shrunk } = compare(baseline, current);
   console.log(`tsc --strict (renderer): ${current.total} lỗi, mốc ${baseline.total}`);
   if (update) {
     if (grown.length && !allowIncrease) { console.error(`Không ghi mốc: số lỗi tăng\n${fmt(grown)}\nCố ý tăng thì thêm --allow-increase và ghi lý do trong PR.`); return 1; }
-    writeFileSync(BASELINE, JSON.stringify({ total: current.total, folders: current.folders }, null, 2) + '\n');
-    console.log(`Đã ghi ${path.relative(ROOT, BASELINE)}`);
+    writeFileSync(file, JSON.stringify({ total: current.total, folders: current.folders }, null, 2) + '\n');
+    console.log(`Đã ghi ${path.relative(ROOT, file)}`);
     return 0;
   }
   if (grown.length) {
-    console.error(`Lỗi strict tăng so với mốc ${path.relative(ROOT, BASELINE)}:\n${fmt(grown)}\nSửa lỗi mới (xem: npx tsc --noEmit --strict); thư mục không có trong mốc phải sạch.`);
+    console.error(`Lỗi strict tăng so với mốc ${path.relative(ROOT, file)}:\n${fmt(grown)}\nSửa lỗi mới (xem: npx tsc --noEmit --strict); thư mục không có trong mốc phải sạch.`);
     return 1;
   }
   if (shrunk.length) console.log(`Ít lỗi hơn mốc, chạy \`npm run typecheck:strict -- --update\` để giữ mức mới:\n${fmt(shrunk)}`);
   return 0;
 }
 
-if (import.meta.url === pathToFileURL(process.argv[1] || '').href) process.exitCode = main(process.argv.slice(2));
+// realpath: gọi qua đường có symlink (macOS /tmp → /private/tmp) thì import.meta.url là đường thật
+const entry = process.argv[1] ? pathToFileURL(realpathSync(process.argv[1])).href : '';
+if (import.meta.url === entry) process.exitCode = main(process.argv.slice(2));
