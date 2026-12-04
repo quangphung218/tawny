@@ -13,7 +13,8 @@ import { viSample } from '../../src/i18n/vi/sample-data';
 import { closeModal } from '../../src/overlays/modal';
 import { proc } from '../../src/processing';
 import { render } from '../../src/router';
-import { srtTime, transcriptSrt } from '../../src/screens/editor';
+import { srtTime, transcriptSrt, transcriptTxt } from '../../src/screens/editor';
+import { parseTimePrefix } from '../../src/transcript/times';
 import { restoreFromFile } from '../../src/screens/restore';
 import { whisperLines } from '../../src/transcript/whisper';
 
@@ -67,6 +68,11 @@ describe('#86 SRT', () => {
   it('fmtTimer với mốc lẻ lấy giây nguyên', () => {
     expect(fmtTimer(1.25)).toBe('00:01');
     expect(fmtTimer(75.99)).toBe('01:15');
+  });
+  it('#68: lời thoại quá một giờ ghi H:MM:SS trong .txt và đọc lại được', () => {
+    const n = { transcript: [['me', 'Mở đầu', 4], ['me', 'Chốt lại', 7184.4]], speakers: {}, attendees: ['me'] };
+    expect(transcriptTxt(n).split('\n').map(l => l.slice(0, l.indexOf(']') + 1))).toEqual(['[00:04]', '[1:59:44]']);
+    expect(parseTimePrefix('[1:59:44] Chốt lại').t).toBe(7184);
   });
 });
 

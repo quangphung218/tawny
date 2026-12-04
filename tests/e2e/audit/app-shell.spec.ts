@@ -63,7 +63,7 @@ test('Tìm kiếm: không khớp thì trạng thái rỗng có Xoá bộ lọc; 
   await openApp(page);
   await page.goto('/#/notes');
   await page.locator('#notes-search').fill('zzz-khong-co-dau');
-  await expect(page.locator('#view .empty h3')).toHaveText('No notes found');
+  await expect(page.locator('#view .empty h2')).toHaveText('No notes found');
   await expect(page.locator('#notes-search')).toBeFocused();
   await page.locator('[data-action="notes-clear"]').click();
   await expect(page.locator('#notes-search')).toHaveValue('');
@@ -183,7 +183,7 @@ test('Trạng thái rỗng: Ghi âm chưa có file, Việc cần làm lọc Đã
   const errs = watchConsole(page);
   await openApp(page);
   await page.goto('/#/recordings');
-  await expect(page.locator('#view .empty h3')).toHaveText('No recordings yet');
+  await expect(page.locator('#view .empty h2')).toHaveText('No recordings yet');
   await expectLayoutSane(page);
   await page.goto('/#/tasks');
   // Đánh dấu mở lại mọi việc đã xong để lọc Đã xong trống
@@ -195,7 +195,7 @@ test('Trạng thái rỗng: Ghi âm chưa có file, Việc cần làm lọc Đã
     await page.waitForTimeout(600);
   }
   await page.locator('[data-action="tasks-status"][data-value="done"]').click();
-  await expect(page.locator('#view .empty h3')).toHaveText('No completed tasks yet');
+  await expect(page.locator('#view .empty h2')).toHaveText('No completed tasks yet');
   await page.locator('#view .empty [data-action="tasks-status"][data-value="all"]').click();
   await expect(page.locator('.task-row').first()).toBeVisible();
   await expectLayoutSane(page, errs);

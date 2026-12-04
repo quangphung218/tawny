@@ -71,7 +71,7 @@ describe('Ghi chú', () => {
     state.notes = []; open('#/notes');
     const empty = $('.empty');
     expect(empty?.querySelector('.mascot')).not.toBeNull();
-    expect(empty?.querySelector('h3')?.textContent).toBe('No notes yet');
+    expect(empty?.querySelector('h2')?.textContent).toBe('No notes yet');
     expect(empty?.textContent).toContain('Every meeting you record or take notes in is saved here, grouped by date.');
     expect(empty?.querySelector('a[href="#/new"]')?.textContent).toContain('New note');
     expect(empty?.querySelector('[data-action="new-rec"]')?.textContent).toContain('Record now');
@@ -83,7 +83,7 @@ describe('Ghi chú', () => {
 
   it('tìm không ra: giữ nguyên câu cũ và nút Xoá bộ lọc', () => {
     ui.searchQuery = 'không-khớp-gì-cả'; open('#/notes');
-    expect($('.empty h3')?.textContent).toBe('No notes found');
+    expect($('.empty h2')?.textContent).toBe('No notes found');
     expect(text('.empty p')).toBe('No notes match “không-khớp-gì-cả”. Try different keywords or clear the filters.');
     expect($('.empty [data-action="notes-clear"]')?.textContent).toContain('Clear filters');
     expect($('#notes-search')).not.toBeNull();
@@ -92,7 +92,7 @@ describe('Ghi chú', () => {
   it('bộ lọc không khớp: giữ nguyên câu cũ', () => {
     state.notes = [own('n-raw')] as any;
     ui.notesFilter = 'enhanced'; open('#/notes');
-    expect($('.empty h3')?.textContent).toBe('No notes found');
+    expect($('.empty h2')?.textContent).toBe('No notes found');
     expect(text('.empty p')).toBe('No notes in the current filter. Try different keywords or clear the filters.');
     expect($('.filters')).not.toBeNull();
   });
@@ -101,7 +101,7 @@ describe('Ghi chú', () => {
 describe('Việc cần làm', () => {
   it('không có ghi chú nào: câu mời và nút Ghi âm ngay, ẩn chip trạng thái', () => {
     state.notes = []; open('#/tasks');
-    expect($('.empty h3')?.textContent).toBe('No action items yet');
+    expect($('.empty h2')?.textContent).toBe('No action items yet');
     expect(text('.empty p')).toBe('Each time you summarize a meeting, Tawny pulls out the action items and collects them here so you can check them off.');
     expect($('.empty [data-action="new-rec"]')?.textContent).toContain('Record now');
     expect($('.empty .mascot')).not.toBeNull();
@@ -111,7 +111,7 @@ describe('Việc cần làm', () => {
 
   it('có ghi chú nhưng chưa có việc: nút Mở ghi chú', () => {
     state.notes = [own('n-raw')] as any; open('#/tasks');
-    expect($('.empty h3')?.textContent).toBe('No action items yet');
+    expect($('.empty h2')?.textContent).toBe('No action items yet');
     expect($('.empty a[href="#/notes"]')?.textContent).toContain('Open notes');
     expect($('.empty [data-action="new-rec"]')).toBeNull();
   });
@@ -119,7 +119,7 @@ describe('Việc cần làm', () => {
   it('có việc nhưng bộ lọc không khớp: giữ nguyên câu cũ theo bộ lọc', () => {
     for (const n of state.notes) n.enhanced?.actions.forEach(a => { a.done = true; });
     ui.tasksStatus = 'open'; open('#/tasks');
-    expect($('.empty h3')?.textContent).toBe('No open tasks');
+    expect($('.empty h2')?.textContent).toBe('No open tasks');
     expect(text('.empty p')).toBe('Everything in this filter is done.');
     expect($('.task-toolbar')).not.toBeNull();
   });

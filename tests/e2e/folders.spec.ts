@@ -150,16 +150,30 @@ test('menu … của thư mục: neo cạnh nút, đóng khi bấm ra ngoài hay
   await more.click(); await expect(menu(page)).toBeVisible();
   await more.click(); await expect(menu(page)).toHaveCount(0);
 
-  // Cửa sổ thấp vừa đủ để nút … cách đáy 40px: menu lật lên trên và nằm trọn trong cửa sổ
-  await page.setViewportSize({ width: 1280, height: 520 });
+  // Cửa sổ thấp, nút … thấp nhất có thể: menu nằm trọn trong cửa sổ và không che nút.
+  // #68: phần dưới thanh bên (đổi giao diện, hồ sơ) ghim ở đáy nên nút … thấp nhất nằm ngay trên phần đó, dưới nút luôn còn
+  // đủ chỗ cho menu: phần lật lên khi sát đáy kiểm bằng nút … của trình soạn ngay dưới đây (cùng overlays/menu.ts)
+  await page.setViewportSize({ width: 1280, height: 300 });
   await page.evaluate(() => document.querySelector('#sidebar')!.scrollTo(0, 10_000));
-  const at = (await more.boundingBox())!;
-  await page.setViewportSize({ width: 1280, height: Math.round(at.y + at.height + 40) });
   await more.click();
+  await expect(menu(page)).toBeVisible();
+  const low = (await more.boundingBox())!; const lowMenu = (await menu(page).boundingBox())!;
+  expect(lowMenu.y).toBeGreaterThanOrEqual(0);
+  expect(lowMenu.y + lowMenu.height).toBeLessThanOrEqual(300);
+  expect(lowMenu.y >= low.y + low.height || lowMenu.y + lowMenu.height <= low.y, 'menu không che nút …').toBe(true);
+  await page.keyboard.press('Escape');
+
+  // Cửa sổ thấp vừa đủ để nút … của trình soạn cách đáy 40px: menu lật lên trên và nằm trọn trong cửa sổ
+  await page.setViewportSize({ width: 1280, height: 520 });
+  await page.goto('/#/note/' + MINE.id);
+  const noteMore = page.locator('[data-action="open-note-menu"]');
+  const at = (await noteMore.boundingBox())!;
+  await page.setViewportSize({ width: 1280, height: Math.round(at.y + at.height + 40) });
+  await noteMore.click();
   await expect(menu(page)).toBeVisible();
   const box = (await menu(page).boundingBox())!;
   expect(box.y).toBeGreaterThanOrEqual(0);
-  expect(box.y + box.height).toBeLessThanOrEqual(at.y);
+  expect(box.y + box.height).toBeLessThanOrEqual((await noteMore.boundingBox())!.y);
   await expect(menu(page)).toHaveClass(/is-up/);
   await page.keyboard.press('Escape');
 });

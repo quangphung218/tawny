@@ -1,0 +1,32 @@
+/* Sửa bố cục và a11y theo QA (#68, #69, #74). Năm file CSS gốc giữ nguyên văn prototype nên sửa ở đây. */
+
+/* #69: tiêu đề của trạng thái trống ngay dưới h1 là h2 (không nhảy cấp), giữ cỡ chữ h3 như prototype */
+.empty > h2 { font-size: var(--fs-lg); }
+/* #69: trình soạn có h1 (ẩn, tên ghi chú) nên tiêu đề khung Lời thoại / Hỏi về cuộc họp là h2, giữ cỡ của .pane-head h3 */
+.pane-head h2 { font-size: var(--fs-md); flex: 1; min-width: 0; }
+/* #69: mục của Bản tóm tắt, Phân tích, tài liệu là h3 (dưới h2 ẩn của khung), giữ kiểu .enh-section h4 của prototype */
+.enh-section h3 { display: flex; align-items: center; gap: var(--s2); font-size: var(--fs-md); }
+.enh-section h3 .dot { width: 14px; height: 14px; border-radius: 5px; border: 1.5px solid var(--outline); flex: none; }
+
+/* #68: avatar chồng nhau đè 10px lên chữ viết tắt của avatar trước ("TH" thành "TH(") — chồng 6px, chữ hai bên đều đủ */
+.avatar-stack .avatar { margin-left: -6px; }
+.avatar-stack .avatar:first-child { margin-left: 0; }
+
+/* #68: từ 1024px tab của trình soạn không xuống dòng (QA thấy "Ghi chú của tôi" gãy hai dòng ở 1280px, thanh tab cao 67px);
+   không vừa thì thanh tab cuộn ngang (states.css). Khổ điện thoại giữ cách xuống dòng như prototype */
+@media (min-width: 1024px) { .pane-head-tabs .tab { white-space: nowrap; flex: none; } }
+
+/* #68: #view (tabindex -1) chỉ nhận focus bằng code sau khi đổi màn (router restoreFocus), không phải control: không vẽ vòng
+   focus quanh cả vùng nội dung (chỉ cạnh dưới lộ ra thành một vạch tím) */
+#view:focus, #view:focus-visible { outline: none; }
+
+/* #68: cửa sổ thấp (1280×820) thì phần dưới thanh bên (đổi giao diện, phím tắt, hồ sơ) nằm dưới mép: ghim ở đáy khung
+   thanh bên, phần trên cuộn bên dưới nó */
+.side-foot { position: sticky; bottom: calc(-1 * var(--s5)); z-index: 1; margin-bottom: calc(-1 * var(--s5)); padding: var(--s2) 0 var(--s5); background: var(--surface-2); }
+
+/* #74: chỗ khớp dưới kết quả tìm (mục khớp, mốc giờ, đoạn trích) và chữ khớp tô đậm trong lời thoại */
+.search-hit { display: flex; align-items: center; gap: var(--s2); margin-top: 2px; font-size: var(--fs-xs); color: var(--ink-2); min-width: 0; }
+.search-hit .search-field { min-height: 22px; padding: 0 8px; border-width: 1.5px; background: var(--surface-2); flex: none; }
+.search-hit .search-time { font-variant-numeric: tabular-nums; font-weight: 700; flex: none; }
+.search-hit .search-snippet { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+.note-row mark, .t-line mark { background: var(--sun-soft); color: inherit; border-radius: 3px; padding: 0 1px; box-shadow: inset 0 -2px 0 var(--sun); }

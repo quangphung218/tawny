@@ -126,7 +126,7 @@ export function renderOnboarding() {
   else body = aiStepHtml();
   // Vẽ lại (đổi bước, đổi giao diện sáng/tối…) chỉ đổi phần khác: mascot, ô tên đang gõ và focus được giữ
   const entered = !root.firstElementChild || shownStep !== ob.step; shownStep = ob.step;
-  morph(root, `<div class="onboard"><div class="card onboard-card" role="region" aria-label="${t('onboarding.regionLabel')}">${dots}${body}</div></div>`);
+  morph(root, `<main class="onboard"><div class="card onboard-card" role="region" aria-label="${t('onboarding.regionLabel')}">${dots}${body}</div></main>`);
   const inp = $('#ob-name'); if (inp && ob.step === 0 && entered) inp.focus();
   // Vừa tới bước AI (bản desktop): dò Ollama, LM Studio trên máy (chỉ localhost)
   if (ob.step === 3 && entered && !quick.checking && !quick.found && autoProbe()) void probeLocal();

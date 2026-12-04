@@ -8,6 +8,13 @@ export default {
   folderHint: 'Create folders in the sidebar to group notes.',
   searchLabel: 'Search notes',
   searchPlaceholder: 'Search titles, content, attendees…',
+  // #74: which part of a note a search matched
+  'hit.title': 'Title',
+  'hit.notes': 'Notes',
+  'hit.summary': 'Summary',
+  'hit.tags': 'Tag',
+  'hit.people': 'Attendee',
+  'hit.transcript': 'Transcript',
   filters: 'Filters',
   'filter.raw': 'Not summarized',
   'filter.enhanced': 'Summarized',
