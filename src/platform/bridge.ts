@@ -78,6 +78,12 @@ export type UpdateStatus = 'disabled' | 'idle' | 'checking' | 'none' | 'availabl
 export interface UpdateState { auto: boolean; mode: 'install' | 'notify'; status: UpdateStatus; current: string; version?: string }
 export type UpdateRestart = 'restarting' | 'recording' | 'not-ready';
 
+/** Lệnh từ menu ứng dụng (electron/app-menu.ts MENU_ACTIONS) */
+export type MenuAction =
+  | 'settings' | 'new-note' | 'new-recording' | 'import' | 'export-md' | 'export-txt' | 'export-srt' | 'find'
+  | 'go-home' | 'go-notes' | 'go-recordings' | 'go-tasks' | 'go-ai' | 'back' | 'forward' | 'palette'
+  | 'rec-toggle' | 'rec-pause' | 'rec-mark' | 'summarize' | 'chat' | 'jump' | 'undo-delete' | 'shortcuts';
+
 export interface TawnyBridge {
   platform: string;
   /** Ngôn ngữ giao diện cho menubar, popup họp và hộp thoại của tiến trình chính (tawny:set-locale) */
@@ -164,6 +170,10 @@ export interface TawnyBridge {
     hide(): void;
     /** Nghe nút bấm trên popup ('rec' thì cửa sổ chính đã được hiện); gọi lại thì thay hàm nghe cũ */
     onAction(cb: (a: PopupAction) => void): void;
+  };
+  menu?: {
+    /** Nghe lệnh menu ứng dụng; gọi lại thì thay hàm nghe cũ */
+    onAction(cb: (a: MenuAction) => void): void;
   };
   diarize?: {
     /** Chạy sherpa-onnx trên WAV 16 kHz mono (seconds: độ dài, để tính quá giờ). `id` do renderer đặt, dùng để huỷ */

@@ -52,6 +52,9 @@ ipcRenderer.on('tawny:shortcut-toggle', () => { shortcutListener?.(); });
 type UpdateState = { auto: boolean; mode: 'install' | 'notify'; status: string; current: string; version?: string };
 let updatesListener: ((s: UpdateState) => void) | null = null;
 ipcRenderer.on('tawny:updates-state', (_e, s: UpdateState) => { updatesListener?.(s); });
+// Menu ứng dụng (electron/app-menu.ts): tiến trình chính gửi lệnh người dùng chọn
+let menuListener: ((a: string) => void) | null = null;
+ipcRenderer.on('tawny:menu-action', (_e, a: string) => { menuListener?.(a); });
 const chatRetries = new Map<number, (attempt: number, max: number) => void>();
 ipcRenderer.on('tawny:ai-chat-retry', (_e, id: number, attempt: number, max: number) => { chatRetries.get(id)?.(attempt, max); });
 
@@ -156,6 +159,10 @@ contextBridge.exposeInMainWorld('tawny', {
     restart: () => ipcRenderer.invoke('tawny:updates', 'restart'),
     download: () => ipcRenderer.invoke('tawny:updates', 'download'),
     onState(cb: (s: UpdateState) => void) { updatesListener = cb; },
+  },
+  // Menu ứng dụng: onAction nhận lệnh ('new-note', 'go-home'…)
+  menu: {
+    onAction(cb: (a: string) => void) { menuListener = cb; },
   },
   // Popup nổi mời ghi khi phát hiện cuộc họp (electron/meeting-popup.ts): show hiện thẻ ở góc phải trên mà không lấy focus,
   // hide ẩn; onAction nhận nút bấm trên popup

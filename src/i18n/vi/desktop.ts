@@ -9,5 +9,6 @@ const vi: AreaShape<'desktop'> = {
   quickNote: 'Ghi nhanh {time}',
   preparingRec: 'Đang chuẩn bị ghi. Chờ một chút nhé.',
   shortcutFailed: 'Chưa đổi được phím tắt. Phím cũ vẫn dùng được.',
+  'menu.openNoteFirst': 'Hãy mở một ghi chú trước.',
 };
 export default vi;

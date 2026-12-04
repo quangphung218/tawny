@@ -7,4 +7,5 @@ export default {
   quickNote: 'Quick note {time}',
   preparingRec: 'Getting ready to record. One moment.',
   shortcutFailed: 'Couldn’t change the shortcut. The old one still works.',
+  'menu.openNoteFirst': 'Open a note first.',
 } satisfies Record<string, string>;

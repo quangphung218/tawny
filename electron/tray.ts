@@ -74,6 +74,8 @@ export function refreshTray() { shownMenu = ''; apply(); }
 
 /** Renderer đang ghi (theo trạng thái cuối cùng đã báo) */
 export const trayRecording = () => current.active;
+/** Bản ghi đang tạm dừng (menu Ghi âm) */
+export const trayPaused = () => current.active && current.paused;
 
 /** Renderer báo trạng thái ghi; dữ liệu sai kiểu thì coi như không ghi */
 export function setTrayState(raw: unknown) {
