@@ -177,15 +177,6 @@ Spec tự bỏ qua, chỉ chạy khi có điều kiện:
 | Spec | Điều kiện |
 | --- | --- |
 | `tests/e2e/electron/whisper-dev.spec.ts` | macOS, đã chạy `npm run whisper:dev`, có giọng tiếng Việt "Linh" cho lệnh `say` |
-| `tests/e2e/evidence/p4-machine.spec.ts` | `P4_MACHINE=1`, máy thật có loa, quyền micro và âm thanh hệ thống |
-| `tests/e2e/evidence/p3-before.spec.ts` | `P3_EVIDENCE=1` |
-| `tests/e2e/evidence/p5-model-ai.spec.ts` | `P5_SHOT=before` hoặc `P5_SHOT=after` |
-| `tests/e2e/evidence/p9-tags-suggest.spec.ts` | `P9_SHOT=before` hoặc `P9_SHOT=after` |
-| `tests/e2e/evidence/t96-interactive-states.spec.ts` | `T96_SHOT=before` hoặc `T96_SHOT=after` |
-| `tests/e2e/evidence/t101-save-layout.spec.ts` | `T101_SHOT=before` hoặc `T101_SHOT=after` |
-| `tests/e2e/evidence/t111-compare-modal.spec.ts` | `T111_SHOT=before` hoặc `T111_SHOT=after` |
-| `tests/e2e/evidence/t114-folder-switch.spec.ts` | `T114_SHOT=before` hoặc `T114_SHOT=after` |
-| `tests/e2e/evidence/t115-sidebar-folder.spec.ts` | `T115_SHOT=before` hoặc `T115_SHOT=after` |
 
 Ví dụ kiểm lời thoại thật với whisper của `whisper:dev`:
 

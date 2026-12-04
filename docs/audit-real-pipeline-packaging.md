@@ -20,7 +20,7 @@ Cách đọc trạng thái:
 ## Tóm tắt
 
 - **Chưa chạy được luồng thật nào trong phiên này.** Phiên điều tra chỉ được chạy `npm run typecheck`, `npm test`, `npm run build`. Các lệnh chạy whisper, gọi Ollama, build Electron, `electron-builder`, `say`, `curl`, `which` đều bị chặn quyền (bảng ở mục [Lệnh đã chạy](#lệnh-đã-chạy)). Vì vậy mọi kết quả về độ trễ và chất lượng lời thoại ở đây là **chưa xác minh**. Script `scripts/audit-pipeline.mjs` và checklist ở cuối để anh tự đo.
-- Bằng chứng chạy thật gần nhất là lần chạy P4 ngày 08/10/2026 ([docs/p4-evidence/README.md](p4-evidence/README.md)): micro và âm thanh máy bị quyền macOS chặn, máy không có whisper (`resources/whisper` trống) và không có Ollama ở cổng `11434`. Bước whisper và Ollama thật chưa từng chạy tới.
+- Bằng chứng chạy thật gần nhất là lần chạy P4 ngày 08/10/2026: micro và âm thanh máy bị quyền macOS chặn, máy không có whisper (`resources/whisper` trống) và không có Ollama ở cổng `11434`. Bước whisper và Ollama thật chưa từng chạy tới.
 - Đọc code thấy luồng nối đủ các bước. Cấu hình quyền micro của bản đóng gói đúng và đủ.
 - Lỗi nặng nhất tìm được: `npm run dist:mac` vẫn đóng gói khi thiếu `resources/whisper`. Máy chỉ chạy `npm run whisper:dev` thì whisper nằm ở `resources/whisper-dev`, thư mục này không vào `.app`. Kết quả là app đóng gói không có whisper mà không báo gì lúc build. **Đã sửa ở T99** (lỗi 1).
 - Bản `.app` ký ad-hoc, không notarize: chạy được trên máy build. Chép sang máy khác thì macOS chặn.
@@ -240,7 +240,7 @@ Xếp từ nặng tới nhẹ. Cột Căn cứ ghi lỗi đã thấy thật hay 
    *Đề xuất:* đo mức âm của luồng loopback vài giây đầu; im lặng hoàn toàn thì báo "Chưa thu được âm thanh của máy" kèm hướng dẫn quyền.
 6. **Model small nghe sai dấu tiếng Việt.** Căn cứ: đã thấy thật ở các lần trước ("họp" thành "hợp", ghi trong `tests/e2e/electron/whisper-dev.spec.ts`). Lúc dev dùng small, bản đóng gói mặc định large-v3-turbo-q5_0, nên chất lượng thấy lúc dev không đại diện cho bản phát hành.
    *Đề xuất:* đánh giá chất lượng bằng `WHISPER_MODEL=ggml-large-v3-turbo-q5_0.bin npm run whisper:dev`; thử thêm "họp" vào Từ vựng (gửi qua `prompt`) rồi đo lại bằng checklist bước 3.
-7. **Giao diện báo micro "Đã cho phép" khi macOS chưa hỏi.** Căn cứ: đã thấy thật ở lần P4 (ảnh `docs/p4-evidence/d1-badge-am-thanh-cua-may.png`). `setPermissionCheckHandler` coi `not-determined` là được để `getUserMedia` mở hộp của macOS.
+7. **Giao diện báo micro "Đã cho phép" khi macOS chưa hỏi.** Căn cứ: đã thấy thật ở lần P4. `setPermissionCheckHandler` coi `not-determined` là được để `getUserMedia` mở hộp của macOS.
    *Đề xuất:* trả trạng thái riêng cho `not-determined` qua preload để hàng Micro hiện "Chưa cho phép".
 
 ### Nhẹ

@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 
-/* Guard đổi tên: app tên Tawny, repo không còn tên cũ nào ngoài các thư mục lịch sử.
+/* Guard đổi tên: app tên Tawny, repo không còn tên cũ nào ngoài các mục phát hành cũ của CHANGELOG.md.
    Quét mọi file đã track hoặc mới thêm (git ls-files, bỏ file nhị phân), mỗi dòng chuẩn hoá NFC rồi về chữ thường trước
    khi so, nên bắt được cả chữ có dấu viết hoa và chuỗi NFD (git grep -i bỏ sót hai kiểu này). Mẫu ghép từ nhiều mảnh
    để chính file này không khớp. */
@@ -19,13 +19,18 @@ export const OLD_NAME = new RegExp([
   'hat-ghi' + '-chu',
 ].join('|'));
 
-/** Thư mục lịch sử: nội dung quá khứ, không viết lại (anh chốt 04/12). Ngoài các chỗ này không dòng nào được giữ tên cũ. */
-export const HISTORY: [RegExp, string][] = [
-  [/^CHANGELOG\.md$/, 'các mục phát hành cũ ghi đúng tên lúc đó'],
-  [/^docs\/reports\//, 'báo cáo theo pha'],
-  [/^docs\/thu-nghiem\//, 'ghi chép thử nghiệm'],
-  [/^tests\/e2e\/evidence\//, 'spec ghi bằng chứng theo pha; định danh chạy đã đổi, chữ mô tả giữ nguyên'],
-];
+/** Chỗ duy nhất được giữ tên cũ: các mục phát hành cũ của CHANGELOG.md ở gốc repo, từ tiêu đề 0.1.0 trở xuống (ghi đúng
+    tên lúc phát hành, không viết lại). Mục Unreleased và các bản sau 0.1.0 nằm phía trên tiêu đề đó nên vẫn bị quét. */
+export const HISTORY_FILE = 'CHANGELOG.md';
+/** "## [0.1.0]", "## 0.1.0", "## [0.1.0] - 2026-12-04" */
+const HISTORY_FROM = /^## \[?0\.1\.0\]?(?:\s.*)?$/;
+
+/** Chỉ số dòng (từ 0) mà từ đó trở xuống được bỏ qua. File khác, hay CHANGELOG không có tiêu đề 0.1.0, thì quét cả file. */
+export function historyStart(file: string, lines: string[]): number {
+  if (file !== HISTORY_FILE) return Infinity;
+  const i = lines.findIndex(l => HISTORY_FROM.test(l.trimEnd()));
+  return i < 0 ? Infinity : i;
+}
 
 export interface OldNameHit { file: string; line: number; text: string }
 
@@ -33,10 +38,11 @@ export interface OldNameHit { file: string; line: number; text: string }
 export function oldNames(files: Iterable<[string, string]>): OldNameHit[] {
   const hits: OldNameHit[] = [];
   for (const [file, text] of files) {
-    if (HISTORY.some(([re]) => re.test(file))) continue;
     if (OLD_NAME.test(file.normalize('NFC').toLowerCase())) hits.push({ file, line: 0, text: file });
-    text.split('\n').forEach((raw, i) => {
-      if (!OLD_NAME.test(raw.normalize('NFC').toLowerCase())) return;
+    const lines = text.split('\n');
+    const from = historyStart(file, lines);
+    lines.forEach((raw, i) => {
+      if (i >= from || !OLD_NAME.test(raw.normalize('NFC').toLowerCase())) return;
       hits.push({ file, line: i + 1, text: raw.trim() });
     });
   }
@@ -65,7 +71,7 @@ export function ipcChannels(files: Iterable<[string, string]>): string[] {
 }
 
 describe('không còn tên cũ trong repo', () => {
-  it('quét mọi file ngoài thư mục lịch sử: không dòng nào còn tên cũ', () => {
+  it('quét mọi file ngoài các mục cũ của CHANGELOG: không dòng nào còn tên cũ', () => {
     const files = repoFiles();
     expect(files.length).toBeGreaterThan(100);
     expect(oldNames(files).map(h => `${h.file}:${h.line}: ${h.text}`)).toEqual([]);
@@ -118,10 +124,24 @@ describe('bộ quét bắt mọi cách viết tên cũ', () => {
     expect(oldNames([[J('assets/icon/cu', 'not-a.svg'), '<svg/>']]).map(h => h.line)).toEqual([0]);
   });
 
-  it('thư mục lịch sử bỏ qua, file cùng tên ở chỗ khác thì không', () => {
+  describe('CHANGELOG.md: chỉ các mục từ 0.1.0 trở xuống được giữ tên cũ', () => {
     const old = J('C', 'ú Nốt');
-    expect(oldNames([['docs/reports/p28/a.md', old], ['CHANGELOG.md', old], ['tests/e2e/evidence/a.spec.ts', old], ['docs/thu-nghiem/a.md', old]])).toEqual([]);
-    expect(oldNames([['docs/a/CHANGELOG.md', old], ['docs/reportsx/a.md', old], ['docs/spec/index.html', old], ['docs/p13-evidence/README.md', old], ['src/docs/reports/a.md', old], ['x/tests/e2e/evidence/a.ts', old]])).toHaveLength(6);
+    const log = (head: string) => ['# Changelog', '', '## [Unreleased]', '', `- ${old} mới`, `- ngay trên ${old}`, head, '', `- ${old} cũ`, '## [0.0.9]', `- ${old} cũ hơn`].join('\n');
+    const lines = (file: string, text: string) => oldNames([[file, text]]).map(h => h.line);
+    it.each(['## [0.1.0]', '## 0.1.0', '## [0.1.0] - 2026-12-04', '## [0.1.0]  '])('tiêu đề "%s": quét Unreleased và dòng ngay trên, bỏ qua từ tiêu đề trở xuống', head => {
+      expect(lines('CHANGELOG.md', log(head))).toEqual([5, 6]);
+    });
+    it('không có tiêu đề 0.1.0 (đổi tên, xoá): quét cả file', () => {
+      expect(lines('CHANGELOG.md', log('## [0.1.1]'))).toEqual([5, 6, 9, 11]);
+      expect(lines('CHANGELOG.md', log('### [0.1.0]'))).toEqual([5, 6, 9, 11]);
+      expect(lines('CHANGELOG.md', old)).toEqual([1]);
+    });
+    it('CHANGELOG ở thư mục khác và các thư mục báo cáo đã bỏ: quét như file thường', () => {
+      expect(lines('docs/a/CHANGELOG.md', log('## [0.1.0]'))).toEqual([5, 6, 9, 11]);
+      for (const f of ['docs/reports/p28/a.md', 'tests/e2e/evidence/a.spec.ts', 'docs/thu-nghiem/a.md', 'docs/p13-evidence/README.md']) {
+        expect(lines(f, old), f).toEqual([1]);
+      }
+    });
   });
 
   it('chữ thường gặp không bị bắt nhầm', () => {

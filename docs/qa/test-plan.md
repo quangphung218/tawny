@@ -4,7 +4,7 @@ Bản đồ nghiệp vụ → kịch bản E2E, viết từ góc nhìn người 
 
 - Bản test: app Electron (`dist/` + `dist-electron/`) lái bằng Playwright `_electron`. Không có kịch bản nào chạy trên bản web.
 - Lệnh chạy: `npm run test:e2e:qa` (config `playwright.qa.config.ts`, 2 worker). Không nằm trong `npm run test:e2e`.
-- Lỗi tìm được: `docs/qa/bugs.md`. Test đỏ vì lỗi sản phẩm giữ đỏ, đánh dấu `knownBug('QA-NNN')` (lỗi mới) hoặc `knownBug('P28-xx')` / `knownBug('NAVI-n')` (lỗi đã có trong `docs/reports/p28/tong-hop.md` hay danh sách sửa ngày 23/10).
+- Lỗi tìm được: `docs/qa/bugs.md`. Test đỏ vì lỗi sản phẩm giữ đỏ, đánh dấu `knownBug('QA-NNN')` (lỗi mới) hoặc `knownBug('P28-xx')` / `knownBug('NAVI-n')` (lỗi đã có trong bảng lỗi P28 hay danh sách sửa ngày 23/10, tài liệu nội bộ không nằm trong repo).
 
 ## Ưu tiên
 
@@ -141,7 +141,7 @@ Bản đồ nghiệp vụ → kịch bản E2E, viết từ góc nhìn người 
 
 | Việc | Lý do | Cách kiểm |
 | --- | --- | --- |
-| Hộp xin quyền micro, âm thanh hệ thống, lịch của macOS | Hộp của hệ điều hành, Playwright không bấm được | Checklist `docs/thu-nghiem/v02-may-that.md` |
+| Hộp xin quyền micro, âm thanh hệ thống, lịch của macOS | Hộp của hệ điều hành, Playwright không bấm được | Thử tay trên máy thật |
 | Gõ bằng bộ gõ tiếng Việt (Telex/VNI qua IME) | Playwright gõ thẳng ký tự đã dựng, không qua IME; `compositionstart/end` không chạy | Gõ tay trên máy thật, đặc biệt ô nhãn, ô thư mục, ô tìm khi nhấn Enter giữa lúc đang dựng chữ |
 | Ổ đĩa thật đầy | Chỉ giả được lỗi `QuotaExceededError` của IndexedDB | Tạo ổ RAM nhỏ, trỏ `TAWNY_USER_DATA` vào đó |
 | Máy ngủ, rút tai nghe USB thật, họp 60 phút | Cần phần cứng và thời gian thật | Checklist P28 ca 1, 4, 5 |

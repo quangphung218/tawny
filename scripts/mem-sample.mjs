@@ -1,4 +1,4 @@
-// Đo bộ nhớ renderer của Tawny.app trong buổi thử họp dài (docs/thu-nghiem/hop-60-phut.md).
+// Đo bộ nhớ renderer của Tawny.app trong buổi thử họp dài (60 phút).
 //   node scripts/mem-sample.mjs [--every 60] [--out mem.csv]
 // Cứ N giây chạy `ps -axo pid=,rss=,comm=`, lấy tiến trình 'Tawny Helper (Renderer)', in ra và ghi CSV
 // `phut,pid,rss_mb`. Ctrl+C để dừng.

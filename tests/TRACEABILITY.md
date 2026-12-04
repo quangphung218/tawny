@@ -69,7 +69,7 @@ Chạy: `npm run test:e2e -- tests/e2e/p3/`. Dùng lại `openApp`, `freshStart`
 
 ## P13 · Menubar, popup nổi và tự dừng ghi
 
-Chạy: `npm run test:e2e -- tests/e2e/electron/menubar-popup.spec.ts tests/e2e/audit/recording.spec.ts` và `npm test`. Spec Electron dùng helper giả `fake-helper.mjs` (`FAKE_HELPER_MODE=mic-users`, app giữ micro đọc từ `FAKE_MIC_FILE`), micro giả, giờ đóng băng 09:15, không có ghi chú mẫu và lịch. Trạng thái menubar đọc từ tin `tawny:rec-state` trong tiến trình chính. Ảnh bằng chứng: `docs/p13-evidence/`.
+Chạy: `npm run test:e2e -- tests/e2e/electron/menubar-popup.spec.ts tests/e2e/audit/recording.spec.ts` và `npm test`. Spec Electron dùng helper giả `fake-helper.mjs` (`FAKE_HELPER_MODE=mic-users`, app giữ micro đọc từ `FAKE_MIC_FILE`), micro giả, giờ đóng băng 09:15, không có ghi chú mẫu và lịch. Trạng thái menubar đọc từ tin `tawny:rec-state` trong tiến trình chính.
 
 | Mã ca | Nhánh | Test | Còn thủ công |
 |---|---|---|---|

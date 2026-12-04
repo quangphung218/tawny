@@ -386,8 +386,6 @@ Thu được thì file ghi có 2 kênh: kênh 0 là micro, kênh 1 là âm thanh
 5. Ghi khoảng 15 giây rồi Dừng. Mở Ghi âm, nghe lại file: phải có cả tiếng từ loa, không chỉ tiếng micro.
 6. Thông báo "Không thu được âm thanh của máy. Mình chỉ ghi từ micro." hoặc file không có tiếng loa: mở Cài đặt hệ thống › Quyền riêng tư và bảo mật › Ghi màn hình và âm thanh hệ thống, bật Tawny (có thể hiện là Tawny), thoát hẳn app (⌘Q) rồi mở lại.
 
-Kiểm tự động trên máy thật: `P4_MACHINE=1 npx playwright test tests/e2e/evidence/p4-machine.spec.ts`. Bước (a) thử `audio-tap --probe` và đo mức âm của helper khi phát `say`, rồi thử getDisplayMedia; sau đó ghi qua giao diện, thử whisper và Ollama thật nếu có. Kết quả ở [docs/p4-evidence/README.md](p4-evidence/README.md) và `docs/p4-evidence/results.json`. Checklist thử tay cho cả gói tính năng: [thu-nghiem/v02-may-that.md](thu-nghiem/v02-may-that.md).
-
 ### Lịch trên máy Mac
 
 Công tắc Cài đặt › Lịch › Lịch trên máy Mac (`settings.calendars.macos`, chỉ bản desktop) đọc lịch qua EventKit (`events`), gồm cả tài khoản Google, Exchange đã thêm vào app Lịch. `src/calendar/sync.ts`:
@@ -443,7 +441,7 @@ npm run diarize:measure                 # audio giả 10 phút
 npm run diarize:measure -- họp.wav      # WAV 16 kHz mono của bạn
 ```
 
-Lệnh in thời gian, số người, số khúc, RSS lần đo cuối và đỉnh RSS của tiến trình tách. Đo trên `Tawny.app` khi họp 60 phút: [thu-nghiem/v02-may-that.md](thu-nghiem/v02-may-that.md).
+Lệnh in thời gian, số người, số khúc, RSS lần đo cuối và đỉnh RSS của tiến trình tách.
 
 ## Lưu ghi chú khi gõ
 

@@ -3,7 +3,7 @@ import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { csvRows, DEFAULT_EVERY, parseArgs, parsePsRss, rendererSamples } from '../../scripts/mem-sample.mjs';
 
-/* Buổi thử họp 60 phút: đo RSS renderer của Tawny.app theo phút (docs/thu-nghiem/hop-60-phut.md). */
+/* Buổi thử họp 60 phút: đo RSS renderer của Tawny.app theo phút. */
 const SCRIPT = path.resolve(import.meta.dirname, '../../scripts/mem-sample.mjs');
 const APP ='/Applications/Tawny.app/Contents';
 const PS = [
