@@ -23,6 +23,8 @@ const ALLOW: [string, string, string][] = [
   ['src/i18n/index.ts', 'Tiếng Việt', 'Tên ngôn ngữ viết bằng chính ngôn ngữ đó (endonym), giống nhau ở mọi giao diện'],
   ['src/ai/local-summary.ts', 'và là của có', 'Từ dừng tiếng Việt để chấm điểm câu của người dùng khi tóm tắt nhanh (#66), không phải chữ hiển thị'],
   ['src/screens/editor.ts', 'và của là có', 'Từ dừng tiếng Việt để lọc từ khoá trong lời thoại của người dùng (tab Phân tích), không phải chữ hiển thị'],
+  // Đoạn rỗng: cả file. File chỉ chứa dữ liệu so khớp, không có chữ hiển thị nào
+  ['src/transcript/hallucination.ts', '', 'Cụm câu bịa tiếng Việt của whisper ("đăng ký kênh", "phụ đề"…) để so với lời thoại (#63), không phải chữ hiển thị'],
 ];
 
 export interface Hit { line: number; text: string }

@@ -164,14 +164,32 @@ export async function recordFor(page: Page, sec: number) {
   }, { timeout: (sec + 10) * 1000 }).toBeGreaterThanOrEqual(sec);
 }
 
-/** Chạy trong trang: lấy mẫu độ cao các vạch của thanh mức âm trong 2 giây */
-export async function meterSample(sel: string) {
-  const vals: number[] = [];
-  for (let k = 0; k < 20; k++) {
-    document.querySelectorAll(`${sel} i`).forEach(i => { const m = /scaleY\(([\d.]+)\)/.exec((i as HTMLElement).style.transform); if (m) vals.push(+m[1]); });
-    await new Promise(r => setTimeout(r, 100));
-  }
-  return { max: Math.max(0, ...vals), distinct: new Set(vals.map(v => v.toFixed(2))).size };
+/** Theo dõi độ cao các vạch của thanh mức âm `sel` cho tới khi thấy đỉnh của tiếng bíp (micro giả của Chromium).
+    Không lấy mẫu trong một cửa sổ cố định (#103): runner tải cao làm rAF chậm, 2 giây có khi không trúng tiếng bíp nào.
+    Observer gắn ở document.body (subtree + attributes) nên vẫn đọc khi render() thay node của thanh mức âm. */
+export async function meterPeak(page: Page, sel: string, timeout = 15_000) {
+  await page.evaluate(s => {
+    const w = window as any; w.__meter = { max: 0, seen: new Set<string>() };
+    const read = () => document.querySelectorAll(`${s} i`).forEach(i => { const m = /scaleY\(([\d.]+)\)/.exec((i as HTMLElement).style.transform); if (m) { w.__meter.max = Math.max(w.__meter.max, +m[1]); w.__meter.seen.add((+m[1]).toFixed(2)); } });
+    read(); new MutationObserver(read).observe(document.body, { subtree: true, childList: true, attributes: true, attributeFilter: ['style'] });
+  }, sel);
+  const peak = () => page.evaluate(() => { const m = (window as any).__meter; return { max: m.max as number, distinct: m.seen.size as number }; });
+  await expect.poll(async () => (await peak()).max, { timeout }).toBeGreaterThan(0.3);
+  await expect.poll(async () => (await peak()).distinct, { timeout }).toBeGreaterThan(2);
+}
+
+/** Trong trang: ghi lúc banner "im lặng tuyệt đối" vào DOM (__warnAt) và lúc cuối cùng micro còn gửi mẫu khác 0 (__lastSound),
+    đo bằng analyser riêng 10 ms một lần trên luồng micro đang ghi */
+export async function watchSilence(page: Page) {
+  await page.evaluate(() => {
+    const w = window as any; w.__warnAt = 0; w.__lastSound = 0;
+    new MutationObserver(() => { if (!w.__warnAt && document.querySelector('[data-mic-warn="zero"]')) w.__warnAt = performance.now(); }).observe(document.body, { subtree: true, childList: true });
+    const s = w.__streams[w.__streams.length - 1] as MediaStream; const ctx = new AudioContext(); void ctx.resume(); const an = ctx.createAnalyser(); an.fftSize = 1024;
+    ctx.createMediaStreamSource(s).connect(an); const buf = new Float32Array(an.fftSize);
+    setInterval(() => { an.getFloatTimeDomainData(buf); if (buf.some(v => v !== 0)) w.__lastSound = performance.now(); }, 10);
+  });
+  // Analyser đo đã nghe thấy tiếng bíp: từ đây mới tắt track
+  await expect.poll(() => page.evaluate(() => (window as any).__lastSound)).toBeGreaterThan(0);
 }
 
 /** Ghi lại mọi hộp thoại mở ra từ giờ (window.__modals) */
