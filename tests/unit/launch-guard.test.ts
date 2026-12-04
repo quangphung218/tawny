@@ -18,7 +18,7 @@ describe('devEnv: biến dev và e2e', () => {
   const env = Object.fromEntries(DEV_ENV.map(n => [n, `/tmp/ke-gian/${n}`]));
 
   it('đủ 7 biến mà electron/ từng đọc', () => {
-    expect([...DEV_ENV].sort()).toEqual(['TAWNY_DIARIZE_DIR', 'TAWNY_HELPER', 'TAWNY_USER_DATA', 'TAWNY_WHISPER_BIN', 'TAWNY_WHISPER_MODEL', 'TAWNY_WHISPER_VAD', 'VITE_DEV_SERVER_URL']);
+    expect([...DEV_ENV].sort()).toEqual(['TAWNY_DIARIZE_DIR', 'TAWNY_HELPER', 'TAWNY_USER_DATA', 'TAWNY_WHISPER_BIN', 'TAWNY_WHISPER_IDLE_MS', 'TAWNY_WHISPER_MODEL', 'TAWNY_WHISPER_VAD', 'VITE_DEV_SERVER_URL']);
   });
 
   for (const name of DEV_ENV) {

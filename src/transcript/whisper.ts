@@ -1,5 +1,5 @@
 import { aiCfg, STT_PROVIDERS } from '../config/ai';
-import { bundledWhisper, bundledWhisperLog, isDesktop, whisperEndpoint } from '../config/platform';
+import { bundledWhisper, bundledWhisperLog, isDesktop, startBundledWhisper, whisperEndpoint } from '../config/platform';
 import { recCfg } from '../config/recording';
 import { $, esc, icon } from '../core/dom';
 import { fmtTimer } from '../core/format';
@@ -159,6 +159,16 @@ export async function whisperTranscribe(noteId, opts: Record<string, any> = {}) 
   try { const blob = await AudioDB.get(n.audio.id); if (!blob) throw new Error('missing'); wav = await toWav16k(blob, n.audio.channels === 'mic+system' ? e => { energy = e; } : undefined, canDiarize(n) ? s => { sys = s; } : undefined); }
   catch (e) { if (ctrl.signal.aborted) return; fail(t('transcript.whisper.readFailTitle'), t('transcript.whisper.readFail')); return; }
   if (ctrl.signal.aborted) return;
+  // whisper-server đóng gói chỉ chạy khi cần (#88): lần đầu sau khi mở app hay sau 10 phút rảnh phải nạp model (khoảng 0,5 giây)
+  const warm = usesBundled() ? startBundledWhisper() : null;
+  if (warm) {
+    if (opts.bg) procSet(t('transcript.whisper.stepLoad'));
+    const s2 = $('#w-s2'); const label = s2?.innerHTML;
+    if (s2) { s2.textContent = t('transcript.whisper.stepLoad'); s2.classList.add('is-active'); $('#w-s1')?.classList.replace('is-active', 'is-done'); }
+    await warm;
+    if (s2 && label != null) s2.innerHTML = label;
+    if (ctrl.signal.aborted) return;
+  }
   step(2);
   const fd = new FormData(); const c = aiCfg().stt;
   fd.append('file', wav, 'tawny.wav'); fd.append('response_format', 'verbose_json'); fd.append('temperature', '0');

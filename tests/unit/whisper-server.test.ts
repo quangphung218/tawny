@@ -12,8 +12,12 @@ import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 const ROOT = path.resolve(import.meta.dirname, '../..');
 const tmp = mkdtempSync(path.join(tmpdir(), 'tawny-whisper-server-'));
 vi.mock('electron', () => ({ app: { isPackaged: false, getPath: () => tmp, getAppPath: () => tmp } }));
+// Tắt server sau 400 ms rảnh thay cho 10 phút (#88); đọc một lần lúc nạp module
+const IDLE = 400;
+vi.stubEnv('TAWNY_WHISPER_IDLE_MS', String(IDLE));
 
-const { logArgs, newRequestPath, serverArgs, startWhisper, stopWhisper, whisperLogFile } = await import('../../electron/whisper');
+const { portFree } = await import('../../electron/whisper-port');
+const { logArgs, newRequestPath, prepareWhisper, serverArgs, stopWhisper, useWhisper, warmWhisper, whisperLogFile, whisperRunning } = await import('../../electron/whisper');
 
 const PIDS = path.join(tmp, 'pids');
 const pids = () => { try { return readFileSync(PIDS, 'utf8').split('\n').filter(Boolean).map(Number); } catch { return []; } };
@@ -48,7 +52,7 @@ describe('serverArgs, newRequestPath', () => {
   });
 });
 
-describe.runIf(process.platform !== 'win32')('startWhisper với whisper-server giả', () => {
+describe.runIf(process.platform !== 'win32')('prepareWhisper, useWhisper với whisper-server giả', () => {
   let endpoint = '';
   beforeAll(async () => {
     const fake = path.join(ROOT, 'tests/e2e/electron/fake-whisper-server.mjs');
@@ -59,8 +63,7 @@ describe.runIf(process.platform !== 'win32')('startWhisper với whisper-server 
     vi.stubEnv('TAWNY_WHISPER_BIN', bin);
     vi.stubEnv('TAWNY_WHISPER_MODEL', path.join(tmp, 'ggml-test.bin'));
     vi.stubEnv('FAKE_WHISPER_PIDS', PIDS);
-    endpoint = await startWhisper();
-    await vi.waitFor(async () => expect(await call(endpoint + '/')).toBe('200'), { timeout: 10_000, interval: 100 });
+    endpoint = await prepareWhisper();
   }, 20_000);
   afterAll(async () => {
     await stopWhisper();
@@ -73,7 +76,37 @@ describe.runIf(process.platform !== 'win32')('startWhisper với whisper-server 
     expect(endpoint).toMatch(/^http:\/\/127\.0\.0\.1:\d+\/[0-9a-f]{32}$/);
   });
 
+  it('#88: mở app chỉ chọn cổng, chưa chạy whisper-server', async () => {
+    expect(pids()).toEqual([]);
+    expect(whisperRunning()).toBe(false);
+    expect(await call(endpoint + '/')).toBe('down');
+  });
+
+  it('#88: cổng đã chọn được giữ khi server chưa chạy: app khác (Tawny thứ hai) thấy bận và chọn cổng khác', async () => {
+    expect(await portFree(Number(new URL(endpoint).port))).toBe(0);
+  });
+
+  it('#88: request không phải của server đóng gói (Ollama, server tự chạy, cùng cổng khác đường dẫn) không chạy server', async () => {
+    const origin = new URL(endpoint).origin;
+    for (const u of ['http://127.0.0.1:11434/api/chat', origin + '/inference', endpoint + 'ff/inference', '']) expect(await useWhisper(u), u).toBeNull();
+    expect(pids()).toEqual([]);
+  });
+
+  it('#88: request đầu tiên chạy server và chờ nó trả lời; hai request cùng lúc chỉ chạy một tiến trình', async () => {
+    const [a, b] = await Promise.all([useWhisper(endpoint + '/inference'), useWhisper(endpoint + '/')]);
+    expect(a?.ok).toBe(true); expect(b?.ok).toBe(true);
+    expect(await call(endpoint + '/')).toBe('200');
+    expect(pids()).toHaveLength(1);
+    // Còn giữ: quá giờ rảnh vẫn không tắt
+    await new Promise(r => setTimeout(r, IDLE * 2));
+    a!.release(); a!.release();
+    await new Promise(r => setTimeout(r, IDLE * 2));
+    expect(whisperRunning()).toBe(true);
+    b!.release();
+  });
+
   it('gọi thiếu đường dẫn bí mật (trang web khác): /, /inference, /load, /health đều 404, server vẫn chạy', async () => {
+    const hold = await useWhisper(endpoint + '/');
     const origin = new URL(endpoint).origin;
     expect(await call(origin + '/')).toBe('404');
     expect(await call(origin + '/health')).toBe('404');
@@ -81,14 +114,43 @@ describe.runIf(process.platform !== 'win32')('startWhisper với whisper-server 
     expect(await call(origin + '/load', 'POST', LOAD)).toBe('404');
     expect(await call(origin + '/' + 'a'.repeat(32) + '/inference', 'POST', LOAD)).toBe('404');
     expect(await call(endpoint + '/')).toBe('200');
-    expect(pids()).toHaveLength(1);
+    hold!.release();
   });
 
+  it('#88: rảnh quá giờ thì tiến trình thoát; request sau chạy lại trên cùng cổng và đường dẫn', async () => {
+    const first = pids().at(-1)!;
+    await vi.waitFor(() => expect(whisperRunning()).toBe(false), { timeout: 5_000, interval: 50 });
+    expect(() => process.kill(first, 0)).toThrow();
+    expect(await call(endpoint + '/')).toBe('down');
+    // Server tắt thì cổng lại được giữ
+    expect(await portFree(Number(new URL(endpoint).port))).toBe(0);
+    // Tắt có chủ ý: không tự chạy lại
+    await new Promise(r => setTimeout(r, 300));
+    expect(whisperRunning()).toBe(false);
+    expect(await warmWhisper()).toBe(true);
+    expect(pids().at(-1)).not.toBe(first);
+    expect(await call(endpoint + '/')).toBe('200');
+  }, 15_000);
+
   it('server thoát giữa chừng: chạy lại một lần với cùng cổng và cùng đường dẫn (renderer giữ địa chỉ cũ)', async () => {
-    const [first] = pids();
-    process.kill(first, 'SIGKILL');
-    await vi.waitFor(() => expect(pids()).toHaveLength(2), { timeout: 10_000, interval: 100 });
+    const hold = await useWhisper(endpoint + '/inference');
+    const n = pids().length;
+    process.kill(pids().at(-1)!, 'SIGKILL');
+    await vi.waitFor(() => expect(pids()).toHaveLength(n + 1), { timeout: 10_000, interval: 100 });
     await vi.waitFor(async () => expect(await call(endpoint + '/')).toBe('200'), { timeout: 10_000, interval: 100 });
+    hold!.release();
+  }, 25_000);
+
+  it('#88: mỗi lần chạy theo nhu cầu lại được tự chạy lại một lần (đếm lần chạy lại về 0)', async () => {
+    // Lần chạy lại ở ca trước đã dùng hết lượt; tắt vì rảnh rồi chạy lại theo nhu cầu
+    await vi.waitFor(() => expect(whisperRunning()).toBe(false), { timeout: 5_000, interval: 50 });
+    const hold = await useWhisper(endpoint + '/inference');
+    expect(hold?.ok).toBe(true);
+    const n = pids().length;
+    process.kill(pids().at(-1)!, 'SIGKILL');
+    await vi.waitFor(() => expect(pids()).toHaveLength(n + 1), { timeout: 10_000, interval: 100 });
+    await vi.waitFor(async () => expect(await call(endpoint + '/')).toBe('200'), { timeout: 10_000, interval: 100 });
+    hold!.release();
   }, 25_000);
 
   it('whisper-server.log không có đường dẫn bí mật', () => {

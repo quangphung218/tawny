@@ -1,15 +1,18 @@
 import { spawn, type ChildProcess } from 'node:child_process';
+import { createServer, type Server } from 'node:net';
 import { randomBytes } from 'node:crypto';
 import { createWriteStream, existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync, type WriteStream } from 'node:fs';
 import path from 'node:path';
 import { app } from 'electron';
 import { devEnv } from './launch-guard.js';
 import { choosePort, HOST } from './whisper-port.js';
+import { IDLE_MS, onDemand } from './whisper-demand.js';
 
 export { PREFERRED_PORT } from './whisper-port.js';
 
 /* whisper.cpp đóng gói trong app (scripts/fetch-whisper.sh → resources/whisper, electron-builder.yml extraResources).
-   Tiến trình chính chạy whisper-server trên 127.0.0.1, renderer gọi POST {endpoint}/inference (src/transcript/whisper.ts). */
+   Tiến trình chính chạy whisper-server trên 127.0.0.1, renderer gọi POST {endpoint}/inference (src/transcript/whisper.ts) qua tawny:http.
+   Lúc mở app chỉ chọn cổng (renderer đọc địa chỉ đồng bộ); server chạy khi có request đầu tiên và tắt sau 10 phút rảnh (#88, whisper-demand.ts). */
 
 export const DEFAULT_MODEL = 'ggml-large-v3-turbo-q5_0.bin';
 // Model VAD (Silero) ở whisper/vad/, cùng tên VAD_MODEL ở scripts/whisper-dev-env.mjs
@@ -72,25 +75,103 @@ let logFile = '';
 let quitting = false;
 let restarts = 0;
 let log: WriteStream | null = null;
+let server: { bin: string; model: string; vad: string; port: number; requestPath: string } | null = null;
+// Tiến trình được dừng có chủ ý (tắt vì rảnh): thoát thì không tự chạy lại
+const planned = new WeakSet<ChildProcess>();
+// Chờ server nạp model và trả lời GET /: model lớn trên máy chậm có thể mất vài giây, quá hạn thì báo không chạy được
+const READY_TIMEOUT_MS = 120_000;
+const READY_POLL_MS = 50;
+const stamp = () => `[${new Date().toISOString()}]`;
 
 function run(bin: string, model: string, port: number, requestPath: string, vad: string) {
   const args = serverArgs(model, port, requestPath, vad);
-  log?.write(`\n[${new Date().toISOString()}] ${bin} ${logArgs(args).join(' ')}\n`);
+  log?.write(`\n${stamp()} ${bin} ${logArgs(args).join(' ')}\n`);
   const proc = spawn(bin, args, { cwd: path.dirname(bin), stdio: ['ignore', 'pipe', 'pipe'], windowsHide: true });
   child = proc;
-  proc.stdout?.pipe(log!, { end: false });
-  proc.stderr?.pipe(log!, { end: false });
-  proc.on('error', err => log?.write(`[${new Date().toISOString()}] could not start whisper-server: ${err.message}\n`));
+  if (log) { proc.stdout?.pipe(log, { end: false }); proc.stderr?.pipe(log, { end: false }); }
+  proc.on('error', err => log?.write(`${stamp()} could not start whisper-server: ${err.message}\n`));
   proc.on('exit', (code, signal) => {
     if (child === proc) child = null;
-    log?.write(`[${new Date().toISOString()}] whisper-server exited (code ${code}, signal ${signal})\n`);
-    // Tự khởi động lại một lần nếu server chết khi app vẫn chạy, cùng cổng và đường dẫn để renderer không phải đổi địa chỉ
-    if (!quitting && restarts < 1) { restarts++; run(bin, model, port, requestPath, vad); }
+    log?.write(`${stamp()} whisper-server exited (code ${code}, signal ${signal})\n`);
+    // Tự khởi động lại một lần nếu server chết khi app vẫn chạy, cùng cổng và đường dẫn để renderer không phải đổi địa chỉ.
+    // Tắt vì rảnh thì không chạy lại: request sau tự chạy (demand.use).
+    if (!quitting && !planned.has(proc) && restarts < 1) { restarts++; run(bin, model, port, requestPath, vad); }
+  });
+  return proc;
+}
+
+/** GET {endpoint}/ trả lời (whisper-server nạp model xong mới mở cổng). false nếu tiến trình thoát hay quá hạn. */
+async function waitReady(proc: ChildProcess): Promise<boolean> {
+  const until = Date.now() + READY_TIMEOUT_MS;
+  while (Date.now() < until) {
+    if (proc.exitCode !== null || proc.signalCode !== null) return false;
+    try {
+      const res = await fetch(endpoint + '/', { signal: AbortSignal.timeout(2000) });
+      await res.body?.cancel();
+      if (res.ok) return true;
+    } catch { /* chưa mở cổng */ }
+    await new Promise(r => setTimeout(r, READY_POLL_MS));
+  }
+  log?.write(`${stamp()} whisper-server not ready after ${READY_TIMEOUT_MS / 1000} s\n`);
+  return false;
+}
+
+/* Giữ cổng khi whisper-server không chạy (#88): socket nghe trên đúng cổng đó để app khác (hay Tawny thứ hai với userData khác)
+   thấy cổng bận và chọn cổng khác, như khi server chạy suốt. Nhả ra ngay trước khi chạy server, giữ lại sau khi server tắt vì rảnh.
+   Không ai gọi tới đây: renderer chỉ gọi qua tawny:http, mà useWhisper chạy server trước. Kết nối lạc thì đóng ngay. */
+let hold: Server | null = null;
+function holdPort(port: number): Promise<void> {
+  if (hold) return Promise.resolve();
+  return new Promise(resolve => {
+    const srv = createServer(sock => sock.destroy());
+    srv.once('error', err => { log?.write(`${stamp()} could not hold port ${port}: ${err.message}\n`); resolve(); });
+    srv.listen(port, HOST, () => { hold = srv; resolve(); });
+  });
+}
+function releasePort(): Promise<void> {
+  const srv = hold; hold = null;
+  return srv ? new Promise(resolve => srv.close(() => resolve())) : Promise.resolve();
+}
+
+/** Dừng một tiến trình: SIGTERM, quá hạn thì SIGKILL; xong khi nó đã thoát. */
+function stopProc(proc: ChildProcess): Promise<void> {
+  if (proc.exitCode !== null || proc.signalCode !== null) return Promise.resolve();
+  return new Promise(resolve => {
+    const timer = setTimeout(() => { proc.kill('SIGKILL'); }, STOP_GRACE_MS);
+    proc.once('exit', () => { clearTimeout(timer); resolve(); });
+    proc.kill('SIGTERM');
   });
 }
 
-/** Chạy whisper-server đóng gói. Trả về địa chỉ (http://127.0.0.1:cổng/<đường dẫn bí mật>) hoặc rỗng nếu app không có whisper.cpp. */
-export async function startWhisper(): Promise<string> {
+const demand = onDemand({
+  running: () => whisperRunning(),
+  async start() {
+    if (!server || quitting) return false;
+    // Mỗi lần chạy theo nhu cầu lại được tự chạy lại một lần nếu server chết
+    restarts = 0;
+    const t0 = Date.now();
+    await releasePort();
+    const proc = run(server.bin, server.model, server.port, server.requestPath, server.vad);
+    const ok = await waitReady(proc);
+    if (ok) log?.write(`${stamp()} whisper-server ready in ${Date.now() - t0} ms\n`);
+    return ok;
+  },
+  async stop() {
+    const proc = child;
+    if (!proc) return;
+    planned.add(proc);
+    log?.write(`${stamp()} stopping whisper-server: no requests for ${Math.round(idleMs() / 1000)} s\n`);
+    await stopProc(proc);
+    if (!quitting && server) await holdPort(server.port);
+  },
+  idleMs: idleMs(),
+});
+/** Thời gian rảnh trước khi tắt: TAWNY_WHISPER_IDLE_MS cho e2e (bản đóng gói luôn 10 phút) */
+function idleMs() { const v = Number(devEnv('TAWNY_WHISPER_IDLE_MS')); return Number.isFinite(v) && v > 0 ? v : IDLE_MS; }
+
+/** Chuẩn bị whisper-server đóng gói: chọn cổng và đường dẫn bí mật, chưa chạy (chạy khi có request đầu tiên, #88).
+    Trả về địa chỉ (http://127.0.0.1:cổng/<đường dẫn bí mật>) hoặc rỗng nếu app không có whisper.cpp. */
+export async function prepareWhisper(): Promise<string> {
   const found = findServer();
   if (!found) return '';
   const userData = app.getPath('userData');
@@ -102,9 +183,25 @@ export async function startWhisper(): Promise<string> {
   // Mọi cổng đều bận: choosePort đã ghi lý do vào whisper-server.log
   if (!port) return '';
   const requestPath = newRequestPath();
-  run(found.bin, found.model, port, requestPath, found.vad);
+  server = { ...found, port, requestPath };
+  // pickPort chỉ thử mở rồi đóng: giữ cổng tới khi server chạy
+  await holdPort(port);
   endpoint = `http://${HOST}:${port}${requestPath}`;
   return endpoint;
+}
+
+/** Request tới whisper-server đóng gói (url bắt đầu bằng địa chỉ của nó): chạy server nếu chưa chạy và giữ nó tới khi gọi release.
+    null nếu url không phải của server đóng gói (Ollama, server người dùng tự chạy). */
+export async function useWhisper(url: string): Promise<{ ok: boolean; release: () => void } | null> {
+  if (!endpoint || !server || (url !== endpoint && !url.startsWith(endpoint + '/'))) return null;
+  return demand.use();
+}
+/** Chạy sẵn server (renderer báo "Đang nạp model…" trong lúc chờ); đếm giờ rảnh từ lúc xong. false nếu không chạy được. */
+export async function warmWhisper(): Promise<boolean> {
+  if (!endpoint || !server) return false;
+  const { ok, release } = await demand.use();
+  release();
+  return ok;
 }
 
 export function whisperEndpoint() { return endpoint; }
@@ -115,13 +212,11 @@ export function whisperRunning() { return !!child && child.exitCode === null && 
 /** Tắt server khi thoát app: SIGTERM, quá hạn thì SIGKILL. */
 export function stopWhisper(): Promise<void> {
   quitting = true;
+  demand.cancel();
+  void releasePort();
   const proc = child;
-  if (!proc || proc.exitCode !== null || proc.signalCode !== null) { child = null; return Promise.resolve(); }
-  return new Promise(resolve => {
-    const timer = setTimeout(() => { proc.kill('SIGKILL'); }, STOP_GRACE_MS);
-    proc.once('exit', () => { clearTimeout(timer); child = null; log?.end(); log = null; resolve(); });
-    proc.kill('SIGTERM');
-  });
+  if (!proc) { log?.end(); log = null; return Promise.resolve(); }
+  return stopProc(proc).then(() => { if (child === proc) child = null; log?.end(); log = null; });
 }
 /** Dọn đồng bộ khi tiến trình chính thoát bất ngờ (process 'exit'). */
-export function killWhisperNow() { quitting = true; try { child?.kill('SIGKILL'); } catch { /* đã thoát */ } }
+export function killWhisperNow() { quitting = true; demand.cancel(); try { child?.kill('SIGKILL'); } catch { /* đã thoát */ } }
