@@ -17,6 +17,7 @@ import { killMeetingDetectNow, setupMeetingDetect } from './meeting-detect.js';
 import { killSystemAudioNow, setupSystemAudio } from './system-audio.js';
 import { killWhisperNow, startWhisper, stopWhisper, whisperEndpoint, whisperLogFile, whisperRunning } from './whisper.js';
 import { destroyPopup, hidePopup, isPopupAction, isPopupSender, popupHover, popupResize, refreshPopup, setupMeetingPopup, showPopup } from './meeting-popup.js';
+import { clearNotifyBadge, setupNotify } from './notify.js';
 import { queueOpenFile, setupOpenFiles } from './open-files.js';
 import { onShortcutPress, setupShortcut } from './shortcut.js';
 import { createTray, refreshTray, setTrayState, trayPaused, trayRecording, type TrayAction } from './tray.js';
@@ -314,6 +315,8 @@ function createWindow() {
     },
   });
   win.once('ready-to-show', () => win.show());
+  // Người dùng đã nhìn cửa sổ: xoá số thông báo trên Dock (electron/notify.ts)
+  win.on('focus', clearNotifyBadge);
 
   // Bấm đóng (nút đỏ, ⌘W) chỉ ẩn cửa sổ: renderer sống tiếp để ghi âm và phát hiện app họp không bị huỷ
   win.on('close', e => {
@@ -455,7 +458,8 @@ if (primary) app.whenReady().then(async () => {
   app.on('will-quit', killDiarizeNow);
   process.on('exit', killDiarizeNow);
   await setupWhisper();
-  // File mở từ Finder/Dock (#75). Đăng ký trước khi tạo cửa sổ: trang báo sẵn sàng ngay lúc nạp
+  // Báo xử lý nền xong khi cửa sổ ẩn (#76); file mở từ Finder/Dock (#75). Đăng ký trước khi tạo cửa sổ: trang báo sẵn sàng ngay lúc nạp
+  setupNotify({ isAppUrl, window: () => mainWindow, show: showMainWindow });
   setupOpenFiles({ isAppUrl, show: showMainWindow });
   mainWindow = createWindow();
   // Bấm icon trên Dock: hiện lại cửa sổ đang ẩn, không tạo cửa sổ thứ hai

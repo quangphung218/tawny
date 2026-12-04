@@ -31,6 +31,7 @@ import { initTheme } from './core/theme';
 import { recoverAfterBoot } from './desktop/crash';
 import { initAppMenu } from './desktop/app-menu';
 import { initMenubar } from './desktop/menubar';
+import { initNotify } from './desktop/notify';
 import { initShortcut } from './desktop/shortcut';
 import { initUpdates } from './desktop/updates';
 import { initKeyNotice } from './desktop/key-notice';
@@ -65,7 +66,7 @@ if (navigator.mediaDevices && navigator.mediaDevices.enumerateDevices) listMics(
 render();
 announceStoreIssue();
 // Icon menubar (bản desktop): trạng thái ghi, Bắt đầu/Dừng ghi
-if (isDesktop()) { initMenubar(); initShortcut(); initUpdates(); initKeyNotice(); initAppMenu(); }
+if (isDesktop()) { initMenubar(); initShortcut(); initUpdates(); initKeyNotice(); initAppMenu(); initNotify(); }
 // Kéo thả file ghi âm vào cửa sổ; bản desktop nhận thêm file mở từ Finder/Dock (#75)
 installDrop();
 purgeOldAudio();

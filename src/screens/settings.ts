@@ -96,6 +96,7 @@ export function renderSettings() {
           ${row(t('settings.notes.templateTitle'), t('settings.notes.templateHint'), `<label class="sr-only" for="tpl-select">${t('settings.notes.templateLabel')}</label><select class="input select-inline" id="tpl-select" data-action="setting-select" data-key="defaultTemplate">${state.templates.map(tp => `<option value="${tp.id}" ${tp.id === s.defaultTemplate ? 'selected' : ''}>${esc(tp.name)}</option>`).join('')}</select>`)}
           ${row(t('settings.notes.llmTitle'), esc(llmLabel()), `<a class="btn btn-sm" href="#/ai">${icon('sparkles', 'icon icon-sm')}${t('common.aiModels')}</a>`)}
           <div class="settings-row">${sw('autoEnhance', t('settings.notes.autoTitle'), t('settings.notes.autoHint'), s.autoEnhance)}</div>
+          ${isDesktop() ? `<div class="settings-row">${sw('notifyDone', t('settings.notes.notifyTitle'), t('settings.notes.notifyHint'), s.notifyDone !== false)}</div>` : ''}
         </section>
         <section class="card settings-section" id="s-shortcuts"><h2>${icon('keyboard')}${t('settings.nav.shortcuts')}</h2>${isDesktop() ? globalShortcutHtml(row) : ''}${shortcutsHtml()}</section>
         <section class="card settings-section" id="s-data"><h2>${icon('download')}${t('settings.nav.data')}</h2>

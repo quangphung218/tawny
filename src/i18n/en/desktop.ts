@@ -8,4 +8,9 @@ export default {
   preparingRec: 'Getting ready to record. One moment.',
   shortcutFailed: 'Couldn’t change the shortcut. The old one still works.',
   'menu.openNoteFirst': 'Open a note first.',
+  'notify.transcript': 'Transcript ready',
+  'notify.summary': 'Summary ready',
+  'notify.transcriptFail': 'Couldn’t create the transcript',
+  'notify.summaryFail': 'Couldn’t create the summary',
+  'notify.untitled': 'Untitled note',
 } satisfies Record<string, string>;

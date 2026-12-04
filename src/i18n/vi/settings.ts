@@ -114,6 +114,8 @@ const vi: AreaShape<'settings'> = {
   'notes.llmTitle': 'Model tóm tắt',
   'notes.autoTitle': 'Tự xử lý sau khi ghi',
   'notes.autoHint': 'Tạo lời thoại, tóm tắt, bỏ qua màn Xem lại',
+  'notes.notifyTitle': 'Báo khi xử lý xong',
+  'notes.notifyHint': 'Hiện thông báo của máy khi lời thoại hay bản tóm tắt xong hoặc lỗi lúc Tawny chạy nền',
 
   'data.backupTitle': 'Sao lưu',
   'data.backupHint': 'Ghi chú, thư mục, nhãn, mẫu và cài đặt trong một file. Không gồm file ghi âm và API key',

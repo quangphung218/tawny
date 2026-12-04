@@ -10,5 +10,10 @@ const vi: AreaShape<'desktop'> = {
   preparingRec: 'Đang chuẩn bị ghi. Chờ một chút nhé.',
   shortcutFailed: 'Chưa đổi được phím tắt. Phím cũ vẫn dùng được.',
   'menu.openNoteFirst': 'Hãy mở một ghi chú trước.',
+  'notify.transcript': 'Đã có lời thoại',
+  'notify.summary': 'Đã có bản tóm tắt',
+  'notify.transcriptFail': 'Chưa tạo được lời thoại',
+  'notify.summaryFail': 'Chưa tạo được bản tóm tắt',
+  'notify.untitled': 'Ghi chú không có tiêu đề',
 };
 export default vi;

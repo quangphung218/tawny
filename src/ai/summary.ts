@@ -9,6 +9,7 @@ import { folders } from '../data/folders';
 import { noteById, whoName } from '../data/query';
 import { save } from '../data/save';
 import { closeModal, openModal } from '../overlays/modal';
+import { notifyDone } from '../desktop/notify';
 import { procEnd, procSet, procStart } from '../processing';
 import { go, render, route } from '../router';
 import { announceFirstRun, firstRunStep } from '../screens/first-run';
@@ -157,13 +158,14 @@ export async function enhanceReal(n, use, opts: Record<string, any> = {}) {
   const setC = (i, st) => { if (opts.bg) { if (st === 'active') procSet(steps[i] + '…'); return; } const el = $('#cs-' + i); if (!el) return; el.classList.toggle('is-active', st === 'active'); if (st === 'done') { el.classList.remove('is-active'); el.classList.add('is-done'); } };
   try {
     const r = await runSummary(n, use, { signal: ctrl.signal, onProgress: setP, onChunk: setC });
-    pushVersion(n, r.e, r.meta); if (r.suggestion) n.folderSuggest = r.suggestion; markLLM(use, { ok: true }); save(); firstRunStep('summary', n.id); done = true; if (opts.bg) procEnd(); else closeModal(true);
+    pushVersion(n, r.e, r.meta); if (r.suggestion) n.folderSuggest = r.suggestion; markLLM(use, { ok: true }); save(); firstRunStep('summary', n.id); done = true; if (opts.bg) { procEnd(); notifyDone(n, 'summary'); } else closeModal(true);
     ui.noteTab = 'enhanced'; if (opts.bg || (route().name === 'note' && route().arg.split('?')[0] === n.id)) render(); else go('note/' + n.id);
     // Dải gợi ý thư mục vừa hiện: đọc cùng câu tiến độ Bắt đầu (một lần announce, không đè nhau)
     announceFirstRun(r.suggestion ? folderSuggestAnnounce(n) : '');
     toast((r.multi ? t('ai.sum.doneParts', { model: esc(label), parts: r.chunks, count: r.e.actions.length }) : t('ai.sum.done', { model: esc(label), count: r.e.actions.length })) + (opts.bg && r.suggestion && !n.folder ? ' ' + t('ai.sum.folderSuggested') : ''), 'success', 5000);
   } catch (err) {
     done = true; if (opts.bg) procEnd(); if (ctrl.signal.aborted) { toast(err.kept ? t('ai.sum.cancelledKept') : t('ai.sum.cancelled'), 'info', 3000); return; }
+    if (opts.bg) notifyDone(n, 'summaryFail');
     const kept = err.kept || 0;
     // Lỗi ctx chưa gửi request nào: model vẫn kết nối được
     if (err.kind !== 'json' && err.kind !== 'ctx' && err.kind !== 'local-only') { markLLM(use, { ok: false, error: err.cloud ? t('ai.sum.fail', { reason: esc(err.message) }) : streamErrorText(err, pname) ? t('ai.sum.fail', { reason: streamErrorText(err, pname) }) : err.kind === 'http' ? t('ai.sum.failHttp', { status: err.status }) : t('ai.sum.failNet', { url: esc(useBase(use)) }) }); save(); }

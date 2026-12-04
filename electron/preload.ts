@@ -60,6 +60,9 @@ type OpenedFile = { name: string; size: number; data?: Uint8Array };
 let filesListener: ((f: OpenedFile[]) => void) | null = null;
 let filesWaiting: OpenedFile[] = [];
 ipcRenderer.on('tawny:open-files', (_e, f: OpenedFile[]) => { if (filesListener) filesListener(f); else filesWaiting.push(...f); });
+// Bấm thông báo xử lý xong (electron/notify.ts)
+let notifyListener: ((noteId: string) => void) | null = null;
+ipcRenderer.on('tawny:notify-open', (_e, id: string) => { notifyListener?.(id); });
 const chatRetries = new Map<number, (attempt: number, max: number) => void>();
 ipcRenderer.on('tawny:ai-chat-retry', (_e, id: number, attempt: number, max: number) => { chatRetries.get(id)?.(attempt, max); });
 
@@ -176,6 +179,11 @@ contextBridge.exposeInMainWorld('tawny', {
       if (filesWaiting.length) { const f = filesWaiting; filesWaiting = []; cb(f); }
       ipcRenderer.send('tawny:open-files-ready');
     },
+  },
+  // Thông báo hệ thống khi xử lý nền xong hay lỗi: show chỉ hiện khi cửa sổ ẩn hoặc không focus; onOpen nhận ghi chú cần mở khi bấm
+  notify: {
+    show: (n: { noteId: string; title: string; body: string }) => ipcRenderer.invoke('tawny:notify', n),
+    onOpen(cb: (noteId: string) => void) { notifyListener = cb; },
   },
   // Popup nổi mời ghi khi phát hiện cuộc họp (electron/meeting-popup.ts): show hiện thẻ ở góc phải trên mà không lấy focus,
   // hide ẩn; onAction nhận nút bấm trên popup

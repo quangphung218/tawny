@@ -88,6 +88,9 @@ export type MenuAction =
     hay không phải file âm thanh: renderer báo lỗi như khi chọn file. */
 export interface OpenedFile { name: string; size: number; data?: Uint8Array }
 
+/** Thông báo hệ thống khi xử lý nền xong hay lỗi lúc cửa sổ ẩn (electron/notify.ts) */
+export interface DoneNotice { noteId: string; title: string; body: string }
+
 export interface TawnyBridge {
   platform: string;
   /** Ngôn ngữ giao diện cho menubar, popup họp và hộp thoại của tiến trình chính (tawny:set-locale) */
@@ -182,6 +185,12 @@ export interface TawnyBridge {
   files?: {
     /** Nghe file mở từ Finder/Dock; file đến trước khi đăng ký nằm chờ rồi gửi ngay khi đăng ký */
     onOpen(cb: (files: OpenedFile[]) => void): void;
+  };
+  notify?: {
+    /** Tiến trình chính chỉ hiện khi cửa sổ ẩn hoặc không focus; trả true nếu đã hiện */
+    show(n: DoneNotice): Promise<boolean>;
+    /** Bấm vào thông báo: cửa sổ đã hiện, renderer mở ghi chú */
+    onOpen(cb: (noteId: string) => void): void;
   };
   diarize?: {
     /** Chạy sherpa-onnx trên WAV 16 kHz mono (seconds: độ dài, để tính quá giờ). `id` do renderer đặt, dùng để huỷ */
