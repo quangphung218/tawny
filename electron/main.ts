@@ -15,7 +15,7 @@ import { APP_NAME, getMainLocale, onMainLocaleChange, setMainLocale, t } from '.
 import { devEnv, stripSwitches } from './launch-guard.js';
 import { killMeetingDetectNow, setupMeetingDetect } from './meeting-detect.js';
 import { killSystemAudioNow, setupSystemAudio } from './system-audio.js';
-import { killWhisperNow, startWhisper, stopWhisper, whisperEndpoint, whisperLogFile, whisperRunning } from './whisper.js';
+import { killWhisperNow, prepareWhisper, stopWhisper, useWhisper, warmWhisper, whisperEndpoint, whisperLogFile, whisperRunning } from './whisper.js';
 import { destroyPopup, hidePopup, isPopupAction, isPopupSender, popupHover, popupResize, refreshPopup, setupMeetingPopup, showPopup } from './meeting-popup.js';
 import { clearNotifyBadge, setupNotify } from './notify.js';
 import { queueOpenFile, setupOpenFiles } from './open-files.js';
@@ -147,11 +147,15 @@ function setupHttp() {
     const ctrl = new AbortController(); jobs.set(key, ctrl);
     const send = (ev: unknown) => { if (!e.sender.isDestroyed()) e.sender.send('tawny:http-body', id, ev); };
     let res: Response;
+    // whisper-server đóng gói chạy theo nhu cầu (#88): chạy nếu chưa chạy, giữ tới khi đọc xong thân trả về
+    let whisper: Awaited<ReturnType<typeof useWhisper>> = null;
     try {
+      whisper = await useWhisper(req.url);
       // Không theo chuyển hướng: tránh bị dẫn ra máy khác.
       res = await net.fetch(req.url, { method: req.method, headers: req.headers, body: req.body, signal: ctrl.signal, redirect: 'error' });
     } catch (err) {
       jobs.delete(key);
+      whisper?.release();
       throw err;
     }
     (async () => {
@@ -160,7 +164,7 @@ function setupHttp() {
         send({ done: true });
       } catch (err) {
         send({ error: String((err as Error)?.message || err) });
-      } finally { jobs.delete(key); }
+      } finally { jobs.delete(key); whisper?.release(); }
     })();
     return { status: res.status, statusText: res.statusText, headers: [...res.headers] };
   });
@@ -319,6 +323,10 @@ function createWindow() {
   win.once('ready-to-show', () => win.show());
   // Người dùng đã nhìn cửa sổ: xoá số thông báo trên Dock (electron/notify.ts)
   win.on('focus', clearNotifyBadge);
+  // backgroundThrottling: false giữ document.visibilityState = visible cả khi cửa sổ ẩn: báo renderer để dừng chuyển động lặp mãi (#70)
+  const sendShown = () => { if (!win.webContents.isDestroyed()) win.webContents.send('tawny:window-shown', win.isVisible() && !win.isMinimized()); };
+  for (const ev of ['show', 'hide', 'minimize', 'restore'] as const) win.on(ev as 'show', sendShown);
+  win.webContents.on('did-finish-load', sendShown);
 
   // Bấm đóng (nút đỏ, ⌘W) chỉ ẩn cửa sổ: renderer sống tiếp để ghi âm và phát hiện app họp không bị huỷ
   win.on('close', e => {
@@ -418,10 +426,12 @@ function setupCrashNotice() {
   ipcMain.on('tawny:crash-notice', e => { e.returnValue = isAppUrl(e.senderFrame?.url || '') ? notice.take() : null; });
 }
 
-/* ---------- whisper.cpp đóng gói: chạy trước khi mở cửa sổ để preload có sẵn địa chỉ ---------- */
+/* ---------- whisper.cpp đóng gói: chọn cổng trước khi mở cửa sổ để preload có sẵn địa chỉ; server chạy khi có request (#88) ---------- */
 function setupWhisper() {
   // Gọi đồng bộ (sendSync) lúc preload chạy: rỗng nếu app không có whisper.cpp. log là đường dẫn thật trong userData.
   ipcMain.on('tawny:whisper', e => { e.returnValue = isAppUrl(e.senderFrame?.url || '') && whisperEndpoint() ? { endpoint: whisperEndpoint(), log: whisperLogFile() } : null; });
+  // Chạy sẵn server trước /inference để renderer báo "Đang nạp model…" trong lúc chờ
+  ipcMain.handle('tawny:whisper-start', e => (isAppUrl(e.senderFrame?.url || '') ? warmWhisper() : false));
   // Thoát app thì tắt server, chờ nó thoát hẳn rồi mới thoát tiếp
   let stopped = false;
   app.on('will-quit', e => {
@@ -430,7 +440,7 @@ function setupWhisper() {
     stopWhisper().finally(() => { stopped = true; setImmediate(() => app.quit()); });
   });
   process.on('exit', killWhisperNow);
-  return startWhisper().catch(() => '');
+  return prepareWhisper().catch(() => '');
 }
 
 // Instance thứ hai: đang thoát, không mở cửa sổ, tray hay phím tắt

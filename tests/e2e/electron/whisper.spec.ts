@@ -80,12 +80,15 @@ test.afterAll(async () => {
   rmSync(tmp, { recursive: true, force: true });
 });
 
-test('khởi động: whisper-server chạy trên 127.0.0.1 với -m model, báo địa chỉ và đường dẫn log cho renderer, ghi log vào userData/logs', async () => {
+test('khởi động: chỉ chọn cổng, chưa chạy whisper-server (#88); request đầu chạy nó trên 127.0.0.1 với -m model, ghi log vào userData/logs', async () => {
   const base = await endpoint();
   // Địa chỉ có đường dẫn bí mật mỗi lần mở app (#77): gọi thiếu đường dẫn thì 404
   expect(base).toMatch(/^http:\/\/127\.0\.0\.1:\d+\/[0-9a-f]{32}$/);
-  await expect.poll(pids).toHaveLength(1);
-  await expect.poll(() => ping(base!)).toBe('200');
+  // Mở app mà chưa tạo lời thoại: không có tiến trình whisper-server giữ model trong bộ nhớ
+  await page.waitForTimeout(1000);
+  expect(pids()).toEqual([]);
+  expect(await ping(base!)).toBe('200');
+  expect(pids()).toHaveLength(1);
   expect(await ping(new URL(base!).origin)).toBe('404');
   const logFile = path.join(run.userData, 'logs', 'whisper-server.log');
   // Hộp lỗi whisper lấy đường dẫn này, đúng userData thật của Electron (không viết cứng tên thư mục)

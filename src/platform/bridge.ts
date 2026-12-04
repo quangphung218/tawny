@@ -144,6 +144,10 @@ export interface TawnyBridge {
     /** Bật/tắt theo dõi cho cửa sổ này. Trả trạng thái hiện tại; thay đổi sau đó (danh sách app, lỗi) tới qua onEvent */
     watch(on: boolean, onEvent?: (ev: MeetingWatchEvent) => void): Promise<MeetingWatchEvent>;
   };
+  window?: {
+    /** Cửa sổ chính hiện (true) hay ẩn, thu nhỏ (false); gọi ngay khi trang nạp xong. Gọi lại thì thay hàm nghe cũ */
+    onShown(cb: (shown: boolean) => void): void;
+  };
   power?: {
     /** Nghe máy ngủ/thức; gọi lại thì thay hàm nghe cũ */
     onEvent(cb: (ev: PowerEvent) => void): void;

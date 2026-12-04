@@ -71,7 +71,7 @@ Lần đầu chạy bản desktop từ mã nguồn:
 
 ## whisper.cpp (lời thoại)
 
-Bản desktop tự chạy `whisper-server` của whisper.cpp khi mở app. Lúc dev, whisper.cpp chạy thẳng trên Mac, không qua Docker: Docker trên Mac chạy trong máy ảo Linux, không dùng được micro và GPU Metal.
+Bản desktop tự chạy `whisper-server` của whisper.cpp khi cần tạo lời thoại và tắt sau 10 phút rảnh (biến dev `TAWNY_WHISPER_IDLE_MS` rút ngắn cho e2e). Lúc dev, whisper.cpp chạy thẳng trên Mac, không qua Docker: Docker trên Mac chạy trong máy ảo Linux, không dùng được micro và GPU Metal.
 
 Có hai cách lấy whisper.cpp:
 

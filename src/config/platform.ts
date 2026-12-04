@@ -10,7 +10,7 @@ export const WEB_WHISPER_ENDPOINT = 'http://127.0.0.1:17821';
 /** Địa chỉ mặc định cũ (cổng hay trùng app khác): dữ liệu đã lưu còn địa chỉ này vẫn coi là chưa tự đổi */
 export const LEGACY_WHISPER_ENDPOINT = 'http://localhost:8080';
 
-type DesktopBridge = TawnyBridge & { whisper?: { endpoint: string; log?: string } | null };
+type DesktopBridge = TawnyBridge & { whisper?: { endpoint: string; log?: string } | null; whisperStart?: () => Promise<boolean> };
 export function isDesktop() { return !!bridge(); }
 /** Hệ điều hành của bản desktop ('darwin', 'win32', 'linux'); bản web trả '' */
 export function desktopOs() { return bridge()?.platform || ''; }
@@ -21,6 +21,8 @@ export function macOnlyHidden() { return isDesktop() && desktopOs() !== 'darwin'
 export function noSystemAudio() { return isDesktop() && desktopOs() === 'linux'; }
 /** Địa chỉ whisper-server do tiến trình chính chạy, rỗng nếu bản desktop không đóng gói whisper.cpp hoặc là bản web */
 export function bundledWhisper() { return ((bridge() as DesktopBridge | undefined)?.whisper?.endpoint || '').replace(/\/+$/, ''); }
+/** whisper-server đóng gói chạy theo nhu cầu (#88): chạy sẵn và chờ nạp model xong. null nếu không có server đóng gói. */
+export function startBundledWhisper(): Promise<boolean> | null { const b = bridge() as DesktopBridge | undefined; return b?.whisper?.endpoint && b.whisperStart ? b.whisperStart().catch(() => false) : null; }
 /** Đường dẫn thật của whisper-server.log (tiến trình chính lấy từ app.getPath('userData')), rỗng nếu không có server đóng gói */
 export function bundledWhisperLog() { return (bridge() as DesktopBridge | undefined)?.whisper?.log || ''; }
 

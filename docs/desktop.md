@@ -2,7 +2,7 @@
 
 Trang này mô tả chi tiết bản desktop (Electron) cho người phát triển: whisper.cpp đóng gói sẵn, cách đóng gói và kiểm bản `.app`, menubar và popup nổi, kết nối model AI trên mạng, `tawny-helper` (âm thanh của máy, lịch, phát hiện app họp), người nói trong lời thoại, cách kiểm thủ công. Cài đặt và các lệnh thường dùng nằm ở [phat-trien.md](phat-trien.md); hướng dẫn cho người dùng ở [huong-dan-su-dung.md](huong-dan-su-dung.md).
 
-Bản desktop tự chạy `whisper-server` của whisper.cpp khi mở app và dùng nó làm cách tạo lời thoại mặc định, không cần cấu hình gì (docs/spec/ban-giao-dev.md mục 5, quyen-va-chinh-sach.md mục 3).
+Bản desktop đóng gói `whisper-server` của whisper.cpp và dùng nó làm cách tạo lời thoại mặc định, không cần cấu hình gì (docs/spec/ban-giao-dev.md mục 5, quyen-va-chinh-sach.md mục 3). Lúc mở app chỉ chọn cổng; server chạy khi có request đầu tiên (thanh xử lý báo "Đang nạp model…", khoảng 0,5 giây) và tắt sau 10 phút không có request, để model 289–627 MB không nằm trong bộ nhớ cả ngày (#88, `electron/whisper-demand.ts`).
 
 ## Build whisper.cpp và tải model
 

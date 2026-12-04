@@ -73,6 +73,7 @@ const vi: AreaShape<'transcript'> = {
   'whisper.replaceText': 'Lời thoại hiện có ({count} đoạn) sẽ được thay bằng kết quả của whisper.cpp.',
   'whisper.replaceOk': 'Thay lời thoại',
   'whisper.stepWav': 'Chuyển file sang WAV…',
+  'whisper.stepLoad': 'Đang nạp model…',
   'whisper.stepListen': 'whisper.cpp đang nghe file…',
   'whisper.stepJoin': 'Ghép lời thoại…',
   'whisper.stage': 'Đang tạo lời thoại',

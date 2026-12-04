@@ -88,8 +88,8 @@ describe('bản đóng gói nhận biến dev và switch từ tiến trình khá
   });
 
   it('whisper: TAWNY_WHISPER_BIN/MODEL không được chạy (bản đóng gói không có whisper thì không có địa chỉ)', async () => {
-    const { startWhisper } = await import('../../electron/whisper');
-    expect(await startWhisper()).toBe('');
+    const { prepareWhisper } = await import('../../electron/whisper');
+    expect(await prepareWhisper()).toBe('');
   });
 
   it('diarize: TAWNY_DIARIZE_DIR không được dùng', async () => {

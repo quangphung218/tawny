@@ -12,6 +12,9 @@ All notable changes to Tawny are recorded here. The format follows [Keep a Chang
 
 ### Changed
 
+- The bundled whisper.cpp server no longer starts with the app: it starts on the first transcription (the processing bar shows "Loading model…" for about half a second) and stops after 10 minutes without use, so the 289–627 MB model is not kept in memory all day.
+- The owl mascot no longer animates while idle (it blinks once on hover), and animations pause while the window is hidden or minimised, so an idle Tawny stops waking the GPU about 120 times a second.
+
 - Linux installers are named `Tawny-<version>-linux-x64.AppImage` and `Tawny-<version>-linux-x64.deb`, as the install notes say (0.1.0 used `linux-x86_64` and `linux-amd64`). Updating from 0.1.0 is not affected.
 
 ### Fixed

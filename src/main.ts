@@ -35,6 +35,7 @@ import { initNotify } from './desktop/notify';
 import { initShortcut } from './desktop/shortcut';
 import { initUpdates } from './desktop/updates';
 import { initKeyNotice } from './desktop/key-notice';
+import { initWindowShown } from './desktop/window-shown';
 import { PEOPLE } from './data/sample';
 import { announceStoreIssue } from './data/save';
 import { installEvents } from './events';
@@ -69,6 +70,8 @@ announceStoreIssue();
 if (isDesktop()) { initMenubar(); initShortcut(); initUpdates(); initKeyNotice(); initAppMenu(); initNotify(); }
 // Kéo thả file ghi âm vào cửa sổ; bản desktop nhận thêm file mở từ Finder/Dock (#75)
 installDrop();
+// Cửa sổ ẩn thì dừng chuyển động lặp mãi (#70)
+initWindowShown();
 purgeOldAudio();
 // Hỏi khôi phục bản ghi dở; trang nạp lại sau crash (bản desktop) thì báo thêm một dòng (desktop/crash.ts)
 setTimeout(() => { void recoverAfterBoot(!!state.settings.onboarded); }, 400);
