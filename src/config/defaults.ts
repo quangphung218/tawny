@@ -1,4 +1,4 @@
-import type { AiSettings, DetectSettings, RecordingSettings, Settings } from '../data/types';
+import type { AiSettings, DetectSettings, PrivacySettings, RecordingSettings, Settings } from '../data/types';
 import { allLocales, t } from '../i18n';
 import { WEB_WHISPER_ENDPOINT } from './platform';
 
@@ -115,12 +115,17 @@ export function dropUntestedDefaultModel(ai: AiSettings, oldDefaults: string[]):
 /** Tạo nhóm privacy nếu chưa có (bật Chỉ trên máy, chuyển model đám mây về chạy trên máy). Trả true khi có thay đổi. */
 export function ensurePrivacy(s: Settings): boolean {
   if (s.privacy) return false;
-  s.privacy = { localOnly: true, cloudSpeech: 'ask', persistAsked: false };
+  addPrivacy(s); return true;
+}
+/** Phần việc của ensurePrivacy khi chưa có nhóm privacy; trả về nhóm vừa tạo. */
+export function addPrivacy(s: Settings): PrivacySettings {
+  const p: PrivacySettings = { localOnly: true, cloudSpeech: 'ask', persistAsked: false };
+  s.privacy = p;
   if (!s.ai) s.ai = defaultAI();
   const ai = completeAI(s.ai);
   if (isCloud('stt', ai.stt.provider)) { ai.stt.provider = 'browser'; ai.stt.model = 'Mặc định'; }
   if (isCloud('llm', ai.llm.provider)) { ai.llm.provider = 'ollama'; ai.llm.model = ''; ai.llm.endpoint = 'http://localhost:11434'; }
-  return true;
+  return p;
 }
 
 /* ---------- Lịch ---------- */

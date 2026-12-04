@@ -70,7 +70,7 @@ export async function llmChat({ messages, json = false, onToken, onRetry, signal
   };
   for (;;) {
     const { value, done } = await reader.read(); if (done) break;
-    buf += dec.decode(value, { stream: true }); const parts = buf.split('\n'); buf = parts.pop();
+    buf += dec.decode(value, { stream: true }); const parts = buf.split('\n'); buf = parts.pop() ?? '';
     try { parts.forEach(take); } catch (e) { reader.cancel().catch(() => {}); throw e; }
   }
   // Server không kết thúc bằng xuống dòng: dòng cuối còn trong buf

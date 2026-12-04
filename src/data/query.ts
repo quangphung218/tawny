@@ -1,6 +1,7 @@
 import { dayOffsetISO, now, nowHM, nowMinutes, todayISO } from '../core/clock';
 import { rec, state } from '../core/state';
 import { PEOPLE } from './sample';
+import type { ActionItem, Note } from './types';
 import { allLocales, t } from '../i18n';
 
 /* ---------- Tra cứu và sắp xếp dữ liệu ---------- */
@@ -32,7 +33,7 @@ export function meetingStatus(n) {
   return 'later';
 }
 export function sortedNotes() { return [...state.notes].sort((a, b) => (b.date + (b.start || '00:00')).localeCompare(a.date + (a.start || '00:00'))); }
-export function allActions() { const out = []; sortedNotes().forEach(n => (n.enhanced ? n.enhanced.actions : []).forEach((a, i) => out.push({ note: n, action: a, index: i }))); return out; }
+export function allActions() { const out: { note: Note; action: ActionItem; index: number }[] = []; sortedNotes().forEach(n => (n.enhanced ? n.enhanced.actions : []).forEach((a, i) => out.push({ note: n, action: a, index: i }))); return out; }
 export function openActions() { return allActions().filter(x => !x.action.done); }
 export function greeting() { const h = now().getHours(); return h < 11 ? t('data.greet.morning') : h < 14 ? t('data.greet.noon') : h < 18 ? t('data.greet.afternoon') : t('data.greet.evening'); }
 export function whoName(n, id) { return (n && n.speakers && n.speakers[id]) || personName(id); }

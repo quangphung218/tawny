@@ -91,8 +91,8 @@ function focusKey(el) {
 export function restoreFocus(key) {
   const ae = document.activeElement;
   if (ae && ae !== document.body && ae.isConnected && !ae.closest('.is-row-leaving')) return; // một chỗ khác đã đặt focus có chủ đích
-  let el = null;
-  if (key) { try { el = Array.from(document.querySelectorAll(key)).find(x => !x.closest('.is-row-leaving')) || null; } catch (e) { el = null; } }
+  let el: HTMLElement | null = null;
+  if (key) { try { el = Array.from(document.querySelectorAll<HTMLElement>(key)).find(x => !x.closest('.is-row-leaving')) || null; } catch (e) { el = null; } }
   if (el && el.getClientRects().length) { el.focus({ preventScroll: true }); return; }
   const view = $('#view'); if (view) view.focus({ preventScroll: true });
 }

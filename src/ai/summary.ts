@@ -102,7 +102,7 @@ export function toEnhanced(j, n) {
 export const CHUNK_CHARS = 6000;
 export function transcriptChunks(n) {
   const lines = n.transcript.map((l, i) => `[${fmtTimer(lineTime(l, i))}] ${whoName(n, l[0])}: ${l[1]}`);
-  const chunks = []; let cur = '';
+  const chunks: string[] = []; let cur = '';
   lines.forEach(l => { if (cur && cur.length + l.length + 1 > CHUNK_CHARS) { chunks.push(cur); cur = ''; } cur += (cur ? '\n' : '') + l; });
   if (cur) chunks.push(cur); return chunks;
 }
@@ -201,8 +201,8 @@ export async function enhanceReal(n, use, opts: Record<string, any> = {}) {
     if (opts.bg) notifyDone(n, 'summaryFail');
     const kept = err.kept || 0;
     // Lỗi ctx chưa gửi request nào: model vẫn kết nối được
-    if (err.kind !== 'json' && err.kind !== 'ctx' && err.kind !== 'local-only') { markLLM(use, { ok: false, error: err.cloud ? t('ai.sum.fail', { reason: esc(err.message) }) : streamErrorText(err, pname) ? t('ai.sum.fail', { reason: streamErrorText(err, pname) }) : err.kind === 'http' ? t('ai.sum.failHttp', { status: err.status }) : t('ai.sum.failNet', { url: esc(useBase(use)) }) }); save(); }
-    openModal({ title: t('ai.sum.failTitle'), body: `${kept ? `<p class="small">${t('ai.sum.keptParts', { kept, total: err.chunks })}</p>` : ''}${err.kind === 'json' ? `<p>${t('ai.sum.badJson')}</p>${err.text ? `<pre class="w-err">${esc(err.text.slice(0, 300))}</pre>` : ''}` : llmErrorHtml(err)}`,
+    if (err.kind !== 'json' && err.kind !== 'ctx' && err.kind !== 'local-only') { markLLM(use, { ok: false, error: err.cloud ? t('ai.sum.fail', { reason: esc(err.message) }) : streamErrorText(err, pname) ? t('ai.sum.fail', { reason: streamErrorText(err, pname) }) : err.kind === 'http' ? t('ai.sum.failHttp', { status: err.status ?? '' }) : t('ai.sum.failNet', { url: esc(useBase(use)) }) }); save(); }
+    openModal({ title: t('ai.sum.failTitle'), body: `${kept ? `<p class="small">${t('ai.sum.keptParts', { kept, total: err.chunks ?? kept })}</p>` : ''}${err.kind === 'json' ? `<p>${t('ai.sum.badJson')}</p>${err.text ? `<pre class="w-err">${esc(err.text.slice(0, 300))}</pre>` : ''}` : llmErrorHtml(err)}`,
       foot: `<a class="btn" href="#/ai" data-action="close-modal">${icon('settings', 'icon icon-sm')}${t('common.openAiModels')}</a>${canSummarizeLocally(n) ? `<button class="btn" data-action="sum-local" data-note="${n.id}">${icon('notes', 'icon icon-sm')}${t('ai.local.use')}</button>` : ''}<button class="btn btn-primary" data-action="ver-redo-run" data-note="${n.id}" data-provider="${use.provider}" data-model="${esc(use.model)}">${icon('refresh', 'icon icon-sm')}${kept ? t('ai.sum.continue') : t('common.retry')}</button>` });
   }
 }

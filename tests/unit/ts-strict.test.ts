@@ -60,6 +60,12 @@ describe('ts-strict: mốc đã commit', () => {
     expect(Object.values(b.folders as Record<string, number>).reduce((s, n) => s + n, 0)).toBe(b.total);
     expect(Object.values(b.folders).every(n => typeof n === 'number' && n > 0)).toBe(true);
   });
+  it('src/data, src/ai, src/config, src/router sạch strict (#100: ít nhất một thư mục qua strictNullChecks)', () => {
+    expect(b.folders['src/data']).toBeUndefined();
+    expect(b.folders['src/ai']).toBeUndefined();
+    expect(b.folders['src/config']).toBeUndefined();
+    expect(b.folders['src/router']).toBeUndefined();
+  });
   it('CI chạy bước đếm trong job check', () => {
     const ci = readFileSync(path.resolve(import.meta.dirname, '../../.github/workflows/ci.yml'), 'utf8');
     const check = ci.slice(ci.indexOf('\n  check:'), ci.indexOf('\n  e2e-web:'));
