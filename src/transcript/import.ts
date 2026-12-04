@@ -1,6 +1,6 @@
 import { isDesktop } from '../config/platform';
 import { $, esc } from '../core/dom';
-import { state } from '../core/state';
+import { rec, state } from '../core/state';
 import { toast } from '../core/toast';
 import { AudioDB } from '../data/audio-db';
 import { blankNote, noteById, uid } from '../data/query';
@@ -34,6 +34,8 @@ export async function importAudio(file, opts: { target?: string | null; batch?: 
   const duration: number = await new Promise(res => { const a = new Audio(); const url = URL.createObjectURL(file); a.preload = 'metadata'; a.onloadedmetadata = () => { res(isFinite(a.duration) ? Math.round(a.duration) : 0); URL.revokeObjectURL(url); }; a.onerror = () => { res(0); URL.revokeObjectURL(url); }; a.src = url; });
   const target = 'target' in opts ? opts.target : importTarget;
   let n: any = target ? noteById(target) : null;
+  // Ghi chú đang ghi: nhập file sẽ xoá mốc và thay file đang ghi dở (nút Tải file lên ẩn khi đang ghi; file chọn trước lúc bắt đầu ghi cũng chặn ở đây)
+  if (n && rec.active && rec.noteId === n.id) { toast(t('transcript.drop.recording'), 'error', 4500); return null; }
   const run = async (): Promise<string | null> => {
     if (!n) { n = blankNote(file.name.replace(/\.[^.]+$/, '').slice(0, 80) || t('transcript.import.defaultTitle')); state.notes.unshift(n); }
     dropAudio(n); const id = uid('a');

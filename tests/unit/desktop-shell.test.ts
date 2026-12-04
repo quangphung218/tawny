@@ -32,6 +32,9 @@ const { menuAction } = await import('../../src/desktop/app-menu');
 const { importFiles, openedToFiles } = await import('../../src/recording/drop');
 const { notifyDone, initNotify } = await import('../../src/desktop/notify');
 const { whisperTranscribe } = await import('../../src/transcript/whisper');
+const { templateForm } = await import('../../src/screens/templates');
+const { importAudio } = await import('../../src/transcript/import');
+const { MENU_ACTIONS } = await import('../../electron/app-menu');
 
 const hash = () => location.hash;
 const wav = (name = 'hop.m4a') => new File([new Uint8Array([1, 2, 3])], name, { type: name.endsWith('.txt') ? 'text/plain' : 'audio/mp4' });
@@ -75,6 +78,77 @@ describe('menu ứng dụng → renderer (#73)', () => {
     state.settings.onboarded = false;
     menuAction('new-note');
     expect(hash()).toBe('#/home');
+  });
+});
+
+describe('menu theo luật chặn của phím tắt (vòng sửa 1)', () => {
+  it('hộp Tạo mẫu đang có chữ: mọi lệnh menu không đóng hộp, chữ còn nguyên, chỉ nhắc đóng hộp', () => {
+    history.replaceState(null, '', '#/templates'); render();
+    templateForm(null);
+    (document.getElementById('tpl-name') as HTMLInputElement).value = 'Mẫu đang gõ';
+    for (const a of MENU_ACTIONS) {
+      menuAction(a);
+      expect(modalTitle(), a).not.toBeNull();
+      expect((document.getElementById('tpl-name') as HTMLInputElement | null)?.value, a).toBe('Mẫu đang gõ');
+      expect(hash(), a).toBe('#/templates');
+    }
+    expect(toasts().join()).toContain('Close the open dialog first.');
+  });
+  it('bảng lệnh đang mở: chỉ ⌘K (đóng bảng) chạy, lệnh khác không chuyển màn', () => {
+    menuAction('palette');
+    menuAction('go-notes'); expect(hash()).toBe('#/home');
+    expect(document.querySelector('#palette-root')!.firstElementChild).not.toBeNull();
+    menuAction('palette'); expect(document.querySelector('#palette-root')!.firstElementChild).toBeNull();
+    menuAction('go-notes'); expect(hash()).toBe('#/notes');
+  });
+});
+
+describe('nhập file theo luật chặn của nút Tải file lên (vòng sửa 1)', () => {
+  const recording = () => {
+    const n: any = blankNote('Đang họp'); state.notes.unshift(n);
+    Object.assign(n, { tsource: 'whisper-pending', transcript: [], marks: [[10, 'Ý 1'], [20, 'Ý 2']] });
+    Object.assign(rec, { active: true, paused: false, noteId: n.id, seconds: 30, mode: 'real' });
+    history.replaceState(null, '', '#/note/' + n.id);
+    return n;
+  };
+  it('thả file vào ghi chú đang ghi: từ chối, giữ mốc, không lưu file, báo dừng ghi trước', async () => {
+    const n = recording();
+    await importFiles([wav('khac.m4a')], n.id);
+    expect(n.marks).toHaveLength(2);
+    expect(n.audio).toBeUndefined();
+    expect(db.size).toBe(0);
+    expect(toasts().join()).toContain('Stop recording before attaching a file to this note.');
+  });
+  it('đang ghi ghi chú khác mà thả vào trình soạn của ghi chú này: cũng từ chối (nút trong trình soạn ẩn khi đang ghi)', async () => {
+    recording();
+    const other: any = blankNote('Ghi chú khác'); state.notes.push(other);
+    history.replaceState(null, '', '#/note/' + other.id);
+    await importFiles([wav('khac.m4a')], other.id);
+    expect(other.audio).toBeUndefined();
+    expect(db.size).toBe(0);
+    expect(toasts().join()).toContain('Stop recording before attaching a file to this note.');
+  });
+  it('importAudio nhắm vào ghi chú đang ghi (file chọn trước lúc bắt đầu ghi): cũng từ chối', async () => {
+    const n = recording();
+    expect(await importAudio(wav('khac.m4a'), { target: n.id })).toBeNull();
+    expect(n.marks).toHaveLength(2);
+    expect(db.size).toBe(0);
+  });
+  it('đang ghi mà thả ở màn khác (Dock, Trang chủ): vẫn tạo ghi chú mới như nút ở màn Ghi âm', async () => {
+    const n = recording(); history.replaceState(null, '', '#/home');
+    const before = state.notes.length;
+    await importFiles([wav('khac.m4a')]);
+    expect(state.notes).toHaveLength(before + 1);
+    expect(n.marks).toHaveLength(2);
+  });
+  it('đang mở hộp thoại: thả file hay file từ Dock không mở hộp chồng lên, không tạo ghi chú', async () => {
+    history.replaceState(null, '', '#/templates'); render();
+    templateForm(null);
+    (document.getElementById('tpl-name') as HTMLInputElement).value = 'Mẫu đang gõ';
+    const before = state.notes.length;
+    await importFiles([wav('a.m4a')]);
+    expect(state.notes).toHaveLength(before);
+    expect((document.getElementById('tpl-name') as HTMLInputElement).value).toBe('Mẫu đang gõ');
   });
 });
 

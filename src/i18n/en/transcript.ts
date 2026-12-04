@@ -25,6 +25,7 @@ export default {
   'drop.types': '.mp3, .m4a, .wav, .webm, .ogg',
   'drop.skipped': 'Skipped {count, plural, one {# file that isn’t audio} other {# files that aren’t audio}}.',
   'drop.imported': 'Imported {count, plural, one {# file} other {# files}}, one note each.',
+  'drop.recording': 'Stop recording before attaching a file to this note.',
   'drop.unreadable': 'Couldn’t read “{file}”.',
   'pack.available': 'On this computer',
   'pack.downloadable': 'Not downloaded',

@@ -1,5 +1,5 @@
 import { esc, icon } from '../core/dom';
-import { state } from '../core/state';
+import { rec, state } from '../core/state';
 import { toast } from '../core/toast';
 import { noteById } from '../data/query';
 import { overlayState } from '../overlays/focus';
@@ -10,6 +10,8 @@ import { usesWhisper, whisperTranscribe } from '../transcript/whisper';
 import { t } from '../i18n';
 
 /* Kéo thả file ghi âm vào cửa sổ (#75), và file mở từ Finder/Dock ở bản desktop (electron/open-files.ts).
+   Điều kiện chặn giống đường cũ (nút Tải file lên, phím tắt): chưa làm quen; có hộp thoại, menu kéo, bảng lệnh hay đếm ngược;
+   gắn vào ghi chú khi đang ghi âm (nút trong trình soạn ẩn khi rec.active). Tạo ghi chú mới khi đang ghi thì được (nút ở màn Ghi âm).
    Chỉ xử lý khi kéo file (dataTransfer.types có 'Files'): kéo chữ hay kéo trong app không bị chặn.
    Ở màn ghi chú: một file thì gắn vào ghi chú đó (có hộp "Ghi đè" như khi chọn file). Còn lại: mỗi file một ghi chú mới,
    nhập lần lượt; nhiều file thì tạo lời thoại lần lượt ở thanh xử lý (whisper chạy nền, từng file một). */
@@ -38,6 +40,11 @@ const hasFiles = (e: DragEvent) => !!e.dataTransfer && Array.from(e.dataTransfer
 export async function importFiles(files: File[], target: string | null = null) {
   if (!files.length) return;
   if (!state.settings.onboarded) { toast(t('desktop.finishOnboarding'), 'info', 3500); return; }
+  // Như nút Tải file lên: đang có hộp thoại hay đếm ngược thì không mở thêm (hộp Ghi đè, hộp whisper thay hộp đang gõ dở)
+  const ov = overlayState();
+  if (ov.modal || ov.cd || ov.drawer || ov.pal) { toast(t('desktop.menu.closeDialogFirst'), 'info', 3500); return; }
+  // Như nút Tải file lên trong trình soạn (ẩn khi đang ghi): không gắn file vào ghi chú khi đang ghi; ghi chú mới thì vẫn được
+  if (target && rec.active) { toast(t('transcript.drop.recording'), 'error', 4500); return; }
   const audio = files.filter(isAudioFile);
   const rejected = files.length - audio.length;
   if (rejected) toast(audio.length ? t('transcript.drop.skipped', { count: rejected }) : t('transcript.import.notAudio'), 'error', 4500);
@@ -81,8 +88,6 @@ export function installDrop() {
   window.addEventListener('drop', e => {
     if (!hasFiles(e)) return;
     e.preventDefault(); depth = 0; zone(false);
-    // Đang có hộp thoại (xác nhận, đếm ngược): không nhập chồng lên
-    const ov = overlayState(); if (ov.modal || ov.cd) return;
     void importFiles(Array.from(e.dataTransfer!.files || []), dropTarget());
   });
   bridge()?.files?.onOpen(list => { void importFiles(openedToFiles(list)); });

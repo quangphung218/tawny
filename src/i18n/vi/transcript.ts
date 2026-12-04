@@ -27,6 +27,7 @@ const vi: AreaShape<'transcript'> = {
   'drop.types': '.mp3, .m4a, .wav, .webm, .ogg',
   'drop.skipped': 'Đã bỏ qua {count} file không phải âm thanh.',
   'drop.imported': 'Đã tải lên {count} file, mỗi file một ghi chú.',
+  'drop.recording': 'Hãy dừng ghi trước khi gắn file vào ghi chú này.',
   'drop.unreadable': 'Không đọc được “{file}”.',
   'pack.available': 'Đã có trên máy',
   'pack.downloadable': 'Chưa tải',

@@ -1,9 +1,7 @@
 import { $, IS_MAC } from '../core/dom';
 import { rec, state, ui } from '../core/state';
 import { toast } from '../core/toast';
-import { closeDrawer } from '../overlays/drawer';
 import { overlayState } from '../overlays/focus';
-import { closeModal } from '../overlays/modal';
 import { bridge, type MenuAction } from '../platform/bridge';
 import { recStart, recStop, recTogglePause } from '../recording/capture';
 import { addMark } from '../recording/live';
@@ -33,17 +31,26 @@ function clickAction(action: string, noteId: string) {
   document.body.appendChild(b); b.click(); b.remove();
 }
 
+/** Lệnh menu có chạy được không, theo đúng luật phím tắt của trang (src/events/keys.ts):
+    chưa qua làm quen thì nghỉ; đang có hộp thoại, menu kéo hay đếm ngược thì mọi lệnh nghỉ (đóng hộp sẽ mất chữ đang gõ, huỷ việc đang chạy);
+    bảng lệnh đang mở thì chỉ ⌘K (đóng nó) chạy. Trả lý do khi bị chặn. */
+export function menuBlocked(a: MenuAction): 'onboarding' | 'overlay' | null {
+  if (!state.settings.onboarded) return 'onboarding';
+  const ov = overlayState();
+  if (ov.modal || ov.drawer || ov.cd) return 'overlay';
+  if (ov.pal && a !== 'palette') return 'overlay';
+  return null;
+}
+
 export function menuAction(a: MenuAction) {
-  if (!state.settings.onboarded) { toast(t('desktop.finishOnboarding'), 'info', 3500); return; }
-  // Đếm ngược trước khi ghi: chờ xong, như phím tắt của trang
-  if (overlayState().cd) return;
+  const blocked = menuBlocked(a);
+  if (blocked === 'onboarding') { toast(t('desktop.finishOnboarding'), 'info', 3500); return; }
+  // Không đóng hộp thoại hộ người dùng: chỉ nhắc, chữ đang gõ trong hộp giữ nguyên
+  if (blocked) { toast(t('desktop.menu.closeDialogFirst'), 'info', 3000); return; }
   if (KEY[a]) {
     if ((a === 'summarize' || a === 'jump') && !openNoteId()) { toast(t('desktop.menu.openNoteFirst'), 'info', 3000); return; }
     pressMod(KEY[a]!); return;
   }
-  // Chọn lệnh từ menu là ý định rõ: đóng hộp thoại, menu kéo đang mở trước khi chuyển màn
-  const ov = overlayState();
-  if (a !== 'shortcuts' && a !== 'rec-pause' && a !== 'rec-mark') { if (ov.modal) closeModal(true); if (ov.drawer) closeDrawer(); }
   const note = openNoteId();
   if (GO[a]) { go(GO[a]!); return; }
   switch (a) {
@@ -72,7 +79,7 @@ export function menuAction(a: MenuAction) {
       ui.chatOpen = !ui.chatOpen; if (ui.chatOpen) ui.editorPane = 'side'; render();
       if (ui.chatOpen) ($('#chat-input') as HTMLElement | null)?.focus();
       return;
-    case 'shortcuts': if (!ov.modal) shortcutsModal(); return;
+    case 'shortcuts': shortcutsModal(); return;
   }
 }
 
