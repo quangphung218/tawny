@@ -17,6 +17,8 @@ Tawny records meetings, turns speech into text and summarises them into key poin
 - [Summary](#summary)
 - [Action items](#action-items)
 - [Ask about a meeting](#ask-about-a-meeting)
+- [Write a document](#write-a-document)
+- [Images and diagrams in notes](#images-and-diagrams-in-notes)
 - [Folders, tags and templates](#folders-tags-and-templates)
 - [Search and Quick find (⌘K)](#search-and-quick-find-k)
 - [Keyboard shortcuts](#keyboard-shortcuts)
@@ -30,6 +32,8 @@ Download the build for your system from the project's GitHub Releases page and f
 
 
 ## First launch
+
+![Home: today’s meetings, recent notes and open action items](media/en-home.png)
 
 1. **Step 1 of 2:** type the name the app should call you (optional) and click **Continue** (*Tiếp tục*).
 2. **Step 2 of 2:** "Where your data lives". Read the seven privacy points, tick **I have read and agree** (*Tôi đã đọc và đồng ý*) and click **Agree and start** (*Đồng ý và bắt đầu*).
@@ -61,6 +65,8 @@ If the app says it could not capture system audio and records the microphone onl
 The first time you turn on **Settings › Calendar › Mac calendar** (*Lịch trên máy Mac*), macOS asks for calendar access. If you denied it, the line under the switch says macOS is blocking calendar access: allow the app in **System Settings › Privacy & Security › Calendars** and come back.
 
 ## Choose and connect an AI model
+
+![AI models screen with Ollama connected](media/en-ai-models.png)
 
 Open **AI models** (*Model AI*) in the sidebar. It has two blocks:
 
@@ -112,6 +118,8 @@ The key is encrypted in your system keychain. The key field always stays empty; 
 The first time (or after changing microphone) the **Check before recording** dialog appears: pick the microphone and say something until it reports a good level, choose **Microphone only** (in-person) or **Microphone and system audio** (online), tell the participants (**Copy this text** gives you a notice for the meeting chat) and tick that they agreed, then **Start recording**. A 3-second countdown follows. **Skip this step next time** hides the dialog.
 
 ### While recording
+
+![A note while recording: timer, Pause, Bookmark, Screenshot and the live transcript](media/en-recording.png)
 
 - A red dot and a timer show the recording. **Pause** / **Resume**, **Bookmark** (M) marks a moment.
 - Type key points into the note while you listen.
@@ -177,6 +185,8 @@ The Recordings screen lists every file: play, **Transcribe** or **Transcribe aga
 
 ## Transcript
 
+![A note with the transcript on the right, one line per speaker](media/en-transcript.png)
+
 Open a note; the **Transcript** panel is on the right (on narrow windows, switch with the **Transcript** button).
 
 - Each segment shows the speaker and a timestamp; click a timestamp to play from there. Arrow keys move between segments, Enter plays.
@@ -190,6 +200,8 @@ With **Microphone and system audio**, speakers are split automatically: the micr
 
 ## Summary
 
+![The Summary tab: overview, key points, decisions, action items and open questions](media/en-summary.png)
+
 In a note, click **Summarise meeting** or press ⌘ Enter. It needs typed notes or a transcript, and no recording in progress. The **Summary** tab shows an overview, key points, decisions, action items and open questions.
 
 - Click text to edit it. Click a timestamp next to a point to hear it or see the original transcript.
@@ -200,13 +212,44 @@ The **My notes** tab holds what you typed. **Analysis** shows segments, words, s
 
 ## Action items
 
+![The Action items screen, grouped by meeting](media/en-tasks.png)
+
 Every summary extracts action items; the **Action items** screen gathers them by meeting. Tick to complete, filter **Open**, **Done**, **All**, delete with the bin (undo from the notification or ⌘Z), and add items in the Summary tab with **Add item**. Home shows open items on the right.
 
 ## Ask about a meeting
 
 In a note, click **Ask about the meeting** or press C. Pick a suggested question or type your own; answers are based on that meeting's notes and transcript and use the summary model. Close the panel with X to return to the transcript.
 
+## Write a document
+
+Turn a meeting into a document that follows a template: meeting minutes, a short spec/PRD, a decision record (ADR), a weekly report or interview notes. Your own note templates work too.
+
+1. In a note, open **⋯** › **Write document…** and pick a template. It needs typed notes or a transcript, and a summary model (**AI models**).
+2. The model writes each section separately, from your notes, the transcript and the summary. A section the meeting did not cover shows "No information in the meeting." instead of invented text.
+3. The **Document** tab shows the result. Click a section to edit it. **Rewrite** next to a section redoes only that section and keeps the others, including your edits.
+4. **Export .md** downloads Markdown with a front-matter block (title, date, attendees, template, status, model). **Print / PDF** opens the print dialog, where you can save a PDF. **Write again…** starts over with a template; the bin removes the document.
+
+To guide the AI, edit a template in **Templates**: in **Sections**, add `|` and an instruction after a section name, for example `Decisions | one bullet per decision, who decided and why`. **Writing style for documents** sets the tone for the whole document. Words in **AI models › Advanced › Custom vocabulary** are spelled as written.
+
+## Images and diagrams in notes
+
+- **Paste** (⌘V) or **drag** a PNG or JPEG into **My notes**, or use **⋯** › **Insert image…**. The image is stored on this computer and the note gets a line like `![whiteboard](media:m-…)`. Images larger than 2560 px are scaled down.
+- **Screenshot** in the toolbar while recording captures a screen or window (the browser asks which one; the desktop app captures the main screen) and links it to the current recording time. Click the time under a screenshot to play from there.
+- A block that starts with ` ```mermaid ` is drawn as a diagram, for example:
+
+  ````text
+  ```mermaid
+  graph TD
+    Idea --> Plan --> Ship
+  ```
+  ````
+
+- Images, screenshots and diagrams appear under the note. **Export** › **Markdown with images (.zip)** downloads `note.md` with an `assets/` folder.
+- An image is deleted when no note uses it any more (a duplicated note shares the images of the original). **Settings › Data › Images in notes** shows how many there are and deletes them all. Backups (**Settings › Data › Back up**) do not include images yet.
+
 ## Folders, tags and templates
+
+![The Templates screen](media/en-templates.png)
 
 **Folders.** Create them under **Folders** in the sidebar with **New folder** (up to 30 characters, unique). Rename or delete from the **…** menu next to a folder, or double-click the name. Deleting a folder keeps its notes (they become unfiled; undo is offered). Move a note from its toolbar **…** › **Move to folder**, or with the folder picker under the title. When the model summarises an unfiled note it may suggest a folder: **Accept** moves the note (creating the folder if needed), **Dismiss** hides the suggestion.
 

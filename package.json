@@ -37,7 +37,8 @@
     "dist:linux": "node scripts/whisper-bundle.mjs && node scripts/fetch-diarize.mjs && npm run electron:build && electron-builder --linux --x64 --publish never && node scripts/whisper-bundle.mjs --check-app && node scripts/build-native.mjs --check-app && node scripts/fetch-diarize.mjs --check-app && node scripts/check-packaged-launch.mjs",
     "dist:win": "node scripts/whisper-bundle.mjs && node scripts/fetch-diarize.mjs && npm run electron:build && electron-builder --win --x64 --publish never && node scripts/whisper-bundle.mjs --check-app && node scripts/build-native.mjs --check-app && node scripts/fetch-diarize.mjs --check-app && node scripts/check-packaged-launch.mjs",
     "test:e2e:qa": "playwright test --config playwright.qa.config.ts",
-    "notices": "node scripts/third-party-notices.mjs"
+    "notices": "node scripts/third-party-notices.mjs",
+    "docs:shots": "playwright test --config playwright.docs.config.ts && node scripts/docs-demo-gif.mjs"
   },
   "dependencies": {
     "@fontsource/baloo-2": "^5.2.0",
