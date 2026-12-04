@@ -1,5 +1,5 @@
 import { provList, provOf, removeKey, useFor } from '../ai/providers';
-import { enhance, enhancePair, enhanceReal } from '../ai/summary';
+import { enhance, enhanceLocal, enhancePair, enhanceReal } from '../ai/summary';
 import { openCompare, useVersion, versionsOf } from '../ai/versions';
 import { aiCfg, LLM_PROVIDERS, STT_PROVIDERS } from '../config/ai';
 import { detectCfg } from '../config/detect';
@@ -229,7 +229,8 @@ export function onClick(e) {
     case 'rec-start': recStart(noteId); break;
     case 'rec-toggle-pause': recTogglePause(); break;
     case 'rec-stop': recStop(); break;
-    case 'enhance': enhance(noteId); break;
+    case 'enhance': case 'sum-ai': enhance(noteId); break;
+    case 'sum-local': if (n) enhanceLocal(n); break;
     case 'note-tab': ui.noteTab = btn.dataset.value; render(); break;
     case 'toggle-chat': ui.chatOpen = !ui.chatOpen; if (ui.chatOpen) ui.editorPane = 'side'; render(); if (ui.chatOpen) { const i = $('#chat-input'); if (i) i.focus(); } break;
     case 'chat-suggest': sendChat(noteId, btn.dataset.value); break;

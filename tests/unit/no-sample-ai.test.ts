@@ -1,6 +1,9 @@
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { dirname, join, relative, resolve } from 'node:path';
+import ts from 'typescript';
 import { describe, expect, it } from 'vitest';
+import { localSummary, sentences } from '../../src/ai/local-summary';
+import { makeNotes } from '../../src/data/sample';
 
 // Canh đường trả kết quả mẫu đã xoá (src/ai/sample.ts) và test nháp không quay lại.
 // src/data/sample.ts là dữ liệu mẫu lần đầu mở app, được phép import.
@@ -46,5 +49,33 @@ describe('không còn module trả kết quả mẫu', () => {
     expect(importsAiSample('src/ai/chat.ts', './sample.js')).toBe(true);
     expect(importsAiSample('src/data/store.ts', './sample')).toBe(false);
     expect(importsAiSample('src/main.ts', './data/sample')).toBe(false);
+  });
+});
+
+/* #66: tóm tắt nhanh trên máy được phép, vì nó chỉ chọn lại câu của chính ghi chú. Chữ mẫu thì vẫn không. */
+describe('tóm tắt nhanh (src/ai/local-summary.ts) không có chữ mẫu', () => {
+  it('mọi câu ở kết quả là câu có thật trong ghi chú tay hoặc lời thoại (chạy trên mọi ghi chú mẫu)', () => {
+    let checked = 0;
+    for (const n of makeNotes()) {
+      const src = [n.raw, ...n.transcript.map(l => l[1])].join('\n');
+      const e = localSummary(n as any, 0);
+      for (const s of [...e.points, ...e.decisions, ...e.actions.map(a => a.text), ...e.questions]) { expect(src, n.id).toContain(s); checked++; }
+      // Tổng quan là vài câu của ghi chú nối bằng dấu cách: bỏ hết các câu đó thì không còn chữ nào
+      const rest = sentences(src).reduce((acc, s) => acc.replace(s, ' '), e.summary);
+      expect(rest.trim(), n.id).toBe(''); checked++;
+    }
+    expect(checked).toBeGreaterThan(10);
+  });
+
+  it('file không có chuỗi chữ nào dài như một câu (chỉ có danh sách từ dừng)', () => {
+    const code = readFileSync('src/ai/local-summary.ts', 'utf8');
+    const sf = ts.createSourceFile('local-summary.ts', code, ts.ScriptTarget.Latest, true);
+    const long: string[] = [];
+    const visit = (node: ts.Node) => {
+      if ((ts.isStringLiteral(node) || ts.isNoSubstitutionTemplateLiteral(node)) && /\p{L}{2,}(?:\s+\p{L}+){3,}/u.test(node.text) && !node.text.startsWith('và là của có')) long.push(node.text.slice(0, 60));
+      ts.forEachChild(node, visit);
+    };
+    visit(sf);
+    expect(long).toEqual([]);
   });
 });

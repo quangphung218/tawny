@@ -53,3 +53,6 @@
   .start-done .mascot { width: 72px; height: 72px; }
   .start-done .btn { grid-column: 1 / -1; }
 }
+/* #66 Nhãn bản tóm tắt nhanh (chưa dùng AI) trong khung Bản tóm tắt */
+.enh-local { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2); margin: 0 0 var(--s3); padding: var(--s2) var(--s3); border: 1.5px solid var(--line-strong); border-radius: var(--r-ctl); background: var(--surface-2); }
+.enh-local > span { flex: 1 1 28ch; min-width: 0; }

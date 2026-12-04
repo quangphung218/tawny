@@ -21,6 +21,7 @@ const ALLOW: [string, string, string][] = [
   ['src/config/defaults.ts', 'Mặc định', "Giá trị ai.stt.model đã lưu trong dữ liệu (dữ liệu cũ và test migrate so đúng chuỗi); STT trình duyệt không hiện model nên người dùng không thấy"],
   ['src/screens/settings.ts', 'Mặc định', 'Cùng giá trị ai.stt.model lưu trong dữ liệu như src/config/defaults.ts, không hiển thị'],
   ['src/i18n/index.ts', 'Tiếng Việt', 'Tên ngôn ngữ viết bằng chính ngôn ngữ đó (endonym), giống nhau ở mọi giao diện'],
+  ['src/ai/local-summary.ts', 'và là của có', 'Từ dừng tiếng Việt để chấm điểm câu của người dùng khi tóm tắt nhanh (#66), không phải chữ hiển thị'],
   ['src/screens/editor.ts', 'và của là có', 'Từ dừng tiếng Việt để lọc từ khoá trong lời thoại của người dùng (tab Phân tích), không phải chữ hiển thị'],
 ];
 

@@ -194,7 +194,7 @@ export async function whisperTranscribe(noteId, opts: Record<string, any> = {}) 
     sys = null;
     if (opts.drop) { dropAudio(n); save(); render(); }
   }
-  if (opts.then === 'enhance') enhance(n.id, { bg: opts.bg });
+  if (opts.then === 'enhance') enhance(n.id, { bg: opts.bg, auto: !!opts.bg });
   // Chỉ báo bước cuối: còn tóm tắt nối sau thì tóm tắt báo
   else if (opts.bg) notifyDone(n, 'transcript');
 }

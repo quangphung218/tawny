@@ -206,13 +206,15 @@ describe('dữ liệu cũ đang chọn model cloud', () => {
     const { calls } = stubOllama();
     replaceState(migrate(v7(true)));
     enhance(state.notes[0].id);
-    expect(calls).toHaveLength(0);
-    expect(modalTitle()).toBe('No summary model selected');
+    // Hộp "Chưa có AI" (#65) chỉ dò danh sách model của Ollama/LM Studio trên máy, không gửi nội dung cuộc họp
+    expect(chatCalls(calls)).toHaveLength(0);
+    expect(calls.every(c => /\/api\/tags$|\/v1\/models$/.test(c.url))).toBe(true);
+    expect(modalTitle()).toBe('No AI set up for summaries');
     expect($('#modal-root .modal')!.textContent).toContain(`Model ${CLOUD} runs on the ollama.com server, so it was deselected when Local only was turned on`);
     closeModal(true);
     sendChat(state.notes[0].id, 'Ai làm gì?');
     expect(modalTitle()).toBe('No summary model selected');
-    expect(calls).toHaveLength(0);
+    expect(chatCalls(calls)).toHaveLength(0);
   });
   it('bật Chỉ trên máy (enforceLocal) bỏ chọn model cloud, báo một câu; ô model ở Model AI nói lý do; tắt lại thì hết báo', async () => {
     stubOllama(); await connectOllama();

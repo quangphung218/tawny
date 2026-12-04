@@ -84,7 +84,7 @@ test('TT-02 key sai (401) qua nhà cung cấp trên mạng: hộp "Couldn’t su
   await enhanceBtn(page).click();
   await expect(modal(page).locator('#modal-title')).toHaveText('Couldn\'t summarize', { timeout: 10_000 });
   await expect(modal(page)).toContainText('The key is invalid or has been revoked.');
-  await expect(modal(page).locator('.modal-foot > *')).toHaveText(['Open AI models', 'Try again']);
+  await expect(modal(page).locator('.modal-foot > *')).toHaveText(['Open AI models', 'Make a quick summary', 'Try again']);
   const n = await noteOf(page, DONE_ID);
   expect(n.enhanced).toEqual(before.enhanced);
   expect((n.versions || []).length).toBeLessThanOrEqual(1);

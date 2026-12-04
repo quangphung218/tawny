@@ -132,4 +132,15 @@ export default {
   'cmp.title': 'Compare two summaries',
   // Background processing after recording
   'proc.saved': 'Recording saved.',
+  // Quick on-device summary without AI (#66)
+  'local.label': 'Quick on-device summary, no AI used. It picks sentences from your notes and transcript.',
+  'local.redo': 'Summarize again with AI',
+  'local.use': 'Make a quick summary',
+  'local.done': 'Quick summary ready, {count, plural, one {# task} other {# tasks}} found. No AI was used.',
+  'local.nothing': 'Not enough text for a quick summary yet. Type a few lines or record first.',
+  'local.ver': 'Quick summary (no AI)',
+  // No AI set up when summarizing (#65)
+  'noAi.title': 'No AI set up for summaries',
+  'noAi.body': 'Pick a model running on this computer, then summarize. Or make a quick summary now: it picks key sentences from your notes and transcript, without AI.',
+  'noAi.summarize': 'Summarize with AI',
 } satisfies Record<string, string>;

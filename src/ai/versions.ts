@@ -5,6 +5,7 @@ import { ui } from '../core/state';
 import { uid } from '../data/query';
 import { openModal } from '../overlays/modal';
 import { t } from '../i18n';
+import { LOCAL_PROVIDER } from './local-summary';
 
 /* ---------- Phiên bản tóm tắt: lưu, xem, dùng, so sánh ---------- */
 export const MAX_VERSIONS = 10;
@@ -40,7 +41,7 @@ export function useVersion(n, id) {
 export function verMeta(v) {
   const prov = (LLM_PROVIDERS.find(x => x.id === v.provider) || {} as any).name;
   const when = v.at ? new Date(v.at) : null;
-  return { who: v.sample ? t('ai.ver.sample') : `${prov || ''} · ${v.model || ''}`, when: when ? fmtTimeDate(when) : t('ai.ver.builtIn'), secs: v.seconds ? t('common.seconds', { count: v.seconds }) : '' };
+  return { who: v.sample ? t('ai.ver.sample') : v.provider === LOCAL_PROVIDER ? t('ai.local.ver') : `${prov || ''} · ${v.model || ''}`, when: when ? fmtTimeDate(when) : t('ai.ver.builtIn'), secs: v.seconds ? t('common.seconds', { count: v.seconds }) : '' };
 }
 function cmpList(arr, other, key?) {
   const norm = s => String(s).trim().toLowerCase(); const set = new Set((other || []).map(x => norm(key ? x[key] : x)));

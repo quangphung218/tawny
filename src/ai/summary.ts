@@ -21,7 +21,8 @@ import { blockedModelText, llmErrorHtml, localOnlyText, streamErrorText } from '
 import { folderPromptRule, suggestionFrom } from './folder-suggest';
 import { effectivePrompt, meetingLang, outputRule, p } from './prompts';
 import type { Locale } from '../i18n';
-import { addVersion, openCompare, pushVersion } from './versions';
+import { addVersion, openCompare, pushVersion, versionsOf } from './versions';
+import { canSummarizeLocally, isLocalSummary, LOCAL_PROVIDER, localSummary } from './local-summary';
 
 /** Không có model mặc định: chưa chọn model tóm tắt thì mở hộp chỉ tới Model AI, không chạy kết quả mẫu.
     Trả true khi đã chặn (dùng cho Tóm tắt và Hỏi đáp). */
@@ -34,13 +35,42 @@ export function needLLMModel(): boolean {
   return true;
 }
 
-/* ---------- Tóm tắt bằng model đang chọn: trên máy (Ollama, LM Studio) hay đám mây đều gọi thật, không có kết quả mẫu ---------- */
+/* ---------- Tóm tắt bằng model đang chọn: trên máy (Ollama, LM Studio) hay đám mây đều gọi thật, không có kết quả mẫu ----------
+   opts.auto: tự tóm tắt sau khi ghi (autoEnhance), không phải người dùng bấm. Chưa chọn model thì:
+   - tự tóm tắt, ghi chú chưa có bản AI nào: tóm tắt nhanh trên máy (#66), có nhãn "chưa dùng AI";
+   - còn lại (bấm Tóm tắt, hay ghi chú đã có bản AI): hộp "Chưa có AI" cho chọn model tại chỗ hoặc tóm tắt nhanh (#65).
+   Không bao giờ thay bản AI bằng tóm tắt nhanh mà người dùng không bấm. */
 export function enhance(noteId, opts: Record<string, any> = {}) {
   const n = noteById(noteId); if (!n) return;
   if (!(n.raw.trim() || n.transcript.length)) { toast(t('ai.sum.nothing'), 'error'); return; }
-  if (needLLMModel()) return;
+  if (!aiCfg().llm.model) {
+    if (opts.auto && !hasAiSummary(n)) { enhanceLocal(n, opts); return; }
+    noAiModal(n); return;
+  }
   if (!opts.bg) closeModal(true);
   enhanceReal(n, null, opts);
+}
+/** Ghi chú đã có bản tóm tắt không phải tóm tắt nhanh (bản AI, hay bản có sẵn của dữ liệu mẫu) */
+export function hasAiSummary(n) { return !!(n.enhanced && !isLocalSummary(n.enhanced)) || versionsOf(n).some(v => v.provider !== LOCAL_PROVIDER && !(v.id === n.vActive && isLocalSummary(n.enhanced))); }
+
+/** Hộp khi chưa chọn model tóm tắt: mở Model AI hoặc tóm tắt nhanh. Giữ câu lý do của Chỉ trên máy (#92). */
+export function noAiModal(n) {
+  const blocked = state.settings.privacy && state.settings.privacy.localOnly ? state.settings.privacy.blockedModel : '';
+  const local = canSummarizeLocally(n);
+  openModal({ title: t('ai.noAi.title'), size: '', body: `${blocked ? `<p>${blockedModelText(blocked)}</p>` : ''}<p>${t('ai.noAi.body')}</p>`,
+    foot: `${local ? `<button class="btn" data-action="sum-local" data-note="${n.id}">${icon('notes', 'icon icon-sm')}${t('ai.local.use')}</button>` : ''}<a class="btn btn-primary" href="#/ai" data-action="close-modal">${icon('settings', 'icon icon-sm')}${t('common.openAiModels')}</a>` });
+}
+
+/** Tóm tắt nhanh trên máy (#66): không gọi model nào. Lưu thành phiên bản mới như bản AI. */
+export function enhanceLocal(n, opts: Record<string, any> = {}) {
+  if (!canSummarizeLocally(n)) { if (!opts.bg) closeModal(true); toast(t('ai.local.nothing'), 'error'); return; }
+  const e = localSummary(n);
+  pushVersion(n, e, { provider: LOCAL_PROVIDER, model: '', seconds: 0, sample: false }); save();
+  firstRunStep('summary', n.id);
+  if (opts.bg) notifyDone(n, 'summary'); else closeModal(true);
+  ui.noteTab = 'enhanced'; if (opts.bg || (route().name === 'note' && route().arg.split('?')[0] === n.id)) render(); else go('note/' + n.id);
+  announceFirstRun();
+  toast(t('ai.local.done', { count: e.actions.length }), 'success', 5000);
 }
 
 export function meetingContext(n, max = 24000) {
@@ -170,7 +200,7 @@ export async function enhanceReal(n, use, opts: Record<string, any> = {}) {
     // Lỗi ctx chưa gửi request nào: model vẫn kết nối được
     if (err.kind !== 'json' && err.kind !== 'ctx' && err.kind !== 'local-only') { markLLM(use, { ok: false, error: err.cloud ? t('ai.sum.fail', { reason: esc(err.message) }) : streamErrorText(err, pname) ? t('ai.sum.fail', { reason: streamErrorText(err, pname) }) : err.kind === 'http' ? t('ai.sum.failHttp', { status: err.status }) : t('ai.sum.failNet', { url: esc(useBase(use)) }) }); save(); }
     openModal({ title: t('ai.sum.failTitle'), body: `${kept ? `<p class="small">${t('ai.sum.keptParts', { kept, total: err.chunks })}</p>` : ''}${err.kind === 'json' ? `<p>${t('ai.sum.badJson')}</p>${err.text ? `<pre class="w-err">${esc(err.text.slice(0, 300))}</pre>` : ''}` : llmErrorHtml(err)}`,
-      foot: `<a class="btn" href="#/ai" data-action="close-modal">${icon('settings', 'icon icon-sm')}${t('common.openAiModels')}</a><button class="btn btn-primary" data-action="ver-redo-run" data-note="${n.id}" data-provider="${use.provider}" data-model="${esc(use.model)}">${icon('refresh', 'icon icon-sm')}${kept ? t('ai.sum.continue') : t('common.retry')}</button>` });
+      foot: `<a class="btn" href="#/ai" data-action="close-modal">${icon('settings', 'icon icon-sm')}${t('common.openAiModels')}</a>${canSummarizeLocally(n) ? `<button class="btn" data-action="sum-local" data-note="${n.id}">${icon('notes', 'icon icon-sm')}${t('ai.local.use')}</button>` : ''}<button class="btn btn-primary" data-action="ver-redo-run" data-note="${n.id}" data-provider="${use.provider}" data-model="${esc(use.model)}">${icon('refresh', 'icon icon-sm')}${kept ? t('ai.sum.continue') : t('common.retry')}</button>` });
   }
 }
 
