@@ -7,7 +7,7 @@ const vi: AreaShape<'docs'> = {
   'pick.title': 'Viết tài liệu',
   'pick.intro': 'Chọn một mẫu. AI viết từng mục từ ghi chú tay và lời thoại. Mục nào cuộc họp không nói tới thì được đánh dấu, không bịa.',
   'pick.builtin': 'Mẫu tài liệu',
-  'pick.mine': 'Mẫu ghi chú của anh chị',
+  'pick.mine': 'Mẫu ghi chú đã tạo',
   'pick.replace': 'Tài liệu hiện có sẽ bị thay.',
   'pick.sections': '{count} mục',
   'run.title': 'Đang viết tài liệu',
