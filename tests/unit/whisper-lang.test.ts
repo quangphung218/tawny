@@ -20,11 +20,12 @@ describe('isHallucination: câu kết video, nhãn âm thanh, chỉ dấu câu',
     ['rỗng', ''], ['chỉ dấu câu', '...'], ['chỉ ký hiệu', '♪ ♪'], ['gạch', ' - '],
     ['nhãn []', '[Music]'], ['nhãn [] tiếng Việt', '[Âm nhạc]'], ['nhãn ()', '(cười)'], ['nhãn **', '**Applause**'],
     ['mở đầu ♪', '♪ la la la'],
-    ['đăng ký kênh', 'Hãy đăng ký kênh để ủng hộ mình nhé!'], ['nhớ like', 'Nhớ like và share video.'], ['bấm chuông', 'Bấm chuông để nhận thông báo.'], ['bấm chuông đứng riêng', 'Nhớ bấm chuông nhé!'],
+    ['đăng ký kênh', 'Hãy đăng ký kênh để ủng hộ mình nhé!'], ['nhớ like', 'Nhớ like và share video.'], ['bấm chuông', 'Bấm chuông để nhận thông báo.'],
     ['ghiền mì gõ', 'Hãy subscribe cho kênh Ghiền Mì Gõ để không bỏ lỡ những video hấp dẫn'],
     ['subtitles by', 'Subtitles by the Amara.org community'], ['thanks for watching', 'Thanks for watching!'], ['thank you for watching', 'Thank you for watching.'],
-    ['subscribe đứng riêng', 'Subscribe!'], ['phụ đề đứng riêng', 'Phụ đề bởi'], ['cảm ơn đã theo dõi', 'Cảm ơn các bạn đã theo dõi.'],
-    ['cảm ơn đã theo dõi + 1 chữ', 'Cảm ơn các bạn đã theo dõi nhé!'], ['hẹn gặp lại', 'Hẹn gặp lại các bạn trong những video tiếp theo.'],
+    ['cảm ơn đã theo dõi', 'Cảm ơn các bạn đã theo dõi.'],
+    ['cảm ơn đã theo dõi + chữ đệm', 'Cảm ơn các bạn đã theo dõi nhé!'], ['hẹn gặp lại trong video tiếp theo', 'Hẹn gặp lại các bạn trong những video tiếp theo.'],
+    ['subscribe lặp trong đoạn', 'Subscribe! Subscribe!'],
     ['hoa thường, NFD', 'ĐĂNG KÝ KÊNH'.normalize('NFD')],
   ])('bỏ: %s', (_name, text) => { expect(isHallucination(text)).toBe(true); });
 
@@ -36,7 +37,32 @@ describe('isHallucination: câu kết video, nhãn âm thanh, chỉ dấu câu',
     ['bấm chuông cửa', 'Ai vừa bấm chuông cửa vậy?'],
     ['ngoặc trong câu', 'Doanh thu (quý ba) tăng mười phần trăm.'],
     ['số', '2024'], ['câu thường', 'Xin chào mọi người.'], ['tiếng Anh thường', 'We will ship on Friday.'],
+    // Câu họp thật ngắn reviewer liệt kê (vòng sửa #124): có cụm nhưng còn chữ nội dung, hoặc chỉ có cụm mơ hồ mà whisper vẫn tin
+    ['hẹn gặp lại tuần sau', 'Ok, hẹn gặp lại các bạn tuần sau.'], ['hẹn gặp lại các bạn', 'Hẹn gặp lại các bạn.'],
+    ['mình subscribe rồi', 'Mình subscribe rồi.'], ['đã subscribe chưa', 'Đã subscribe chưa?'], ['subscribe đứng riêng', 'Subscribe!'],
+    ['phụ đề tiếng Việt', 'Phụ đề tiếng Việt.'], ['phụ đề bởi', 'Phụ đề bởi'], ['bấm chuông đi em', 'Bấm chuông đi em.'], ['nhớ bấm chuông', 'Nhớ bấm chuông nhé!'],
+    ['nhớ like bài công ty', 'Nhớ like bài của công ty nhé'], ['đăng ký kênh phân phối', 'Bên mình đăng ký kênh phân phối mới'],
+    ['đăng ký tài khoản ngắn', 'Đăng ký tài khoản đi.'],
   ])('giữ: %s', (_name, text) => { expect(isHallucination(text)).toBe(false); });
+
+  // Cụm mơ hồ chỉ bỏ khi có thêm tín hiệu: whisper kém tin (một trong hai số) hoặc đoạn lặp lại đoạn trước
+  it.each([
+    ['Subscribe!', { noSpeechProb: 0.8 }, true], ['Phụ đề bởi', { avgLogprob: -1.4 }, true], ['Nhớ bấm chuông nhé!', { repeated: true }, true],
+    ['Hẹn gặp lại các bạn.', { noSpeechProb: 0.7, avgLogprob: -0.2 }, true],
+    ['Subscribe!', { noSpeechProb: 0.1, avgLogprob: -0.3 }, false], ['Hẹn gặp lại các bạn.', { noSpeechProb: null, avgLogprob: undefined }, false],
+    // Câu có chữ nội dung thì tín hiệu nào cũng không bỏ
+    ['Ok, hẹn gặp lại các bạn tuần sau.', { noSpeechProb: 0.9, avgLogprob: -2, repeated: true }, false],
+    ['Mình subscribe rồi.', { noSpeechProb: 0.9 }, false],
+  ])('cụm mơ hồ "%s" với %o → bỏ %s', (text, sig, want) => { expect(isHallucination(text, sig)).toBe(want); });
+
+  it('whisperLines: cụm mơ hồ bỏ theo no_speech_prob/avg_logprob hay khi lặp; câu họp thật giữ', () => {
+    const seg = (start: number, text: string, extra = {}) => ({ start, text, words: text.split(/(?= )/).map(word => ({ word })), ...extra });
+    expect(whisperLines({ segments: [seg(0, ' Chốt vậy nhé.'), seg(2, ' Ok, hẹn gặp lại các bạn tuần sau.', { no_speech_prob: 0.1, avg_logprob: -0.3 })] }).map(l => l[1]))
+      .toEqual(['Chốt vậy nhé.', 'Ok, hẹn gặp lại các bạn tuần sau.']);
+    expect(whisperLines({ segments: [seg(0, ' Mình subscribe rồi.'), seg(2, ' Subscribe!', { no_speech_prob: 0.9, avg_logprob: -0.4 })] }).map(l => l[1]))
+      .toEqual(['Mình subscribe rồi.']);
+    expect(whisperLines({ segments: [seg(0, ' Subscribe!'), seg(2, ' Subscribe!'), seg(4, ' Hết.')] }).map(l => l[1])).toEqual(['Subscribe!', 'Hết.']);
+  });
 
   it('whisperLines bỏ câu bịa và phần chữ nối tiếp của nó; nhánh text (server không trả segments) cũng lọc', () => {
     const seg = (start: number, text: string) => ({ start, text, words: text.split(/(?= )/).map(word => ({ word })) });

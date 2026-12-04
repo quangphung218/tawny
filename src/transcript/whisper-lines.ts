@@ -29,6 +29,8 @@ export function whisperLines(data, energy?: ChannelEnergy | null) {
   const lines = [];
   // Đoạn trước đã bị bỏ thì phần chữ nối tiếp của nó cũng bỏ, không ghép nhầm vào dòng trước nữa
   let dropped = false;
+  // Chữ của đoạn liền trước (kể cả đoạn đã bỏ): đoạn lặp lại là một tín hiệu câu bịa
+  let prevKey = '';
   for (const s of segs) {
     const text = String(s.text || '').trim(); if (!text) continue;
     const last = lines[lines.length - 1];
@@ -36,7 +38,8 @@ export function whisperLines(data, energy?: ChannelEnergy | null) {
     // Chữ nối tiếp kéo dài dòng trước tới hết đoạn này (#86: phụ đề hết đúng lúc người nói dừng)
     if (continuesWord(s) && (dropped || last)) { if (!dropped) { last[1] += text; last[3] = Math.max(last[3], sec(to)); } continue; }
     const key = dupKey(text);
-    dropped = silentSeg(s) || isHallucination(text) || (!!last && key.split(' ').length >= DUP_MIN_WORDS && key === dupKey(last[1]));
+    const repeated = !!prevKey && key === prevKey; prevKey = key;
+    dropped = silentSeg(s) || isHallucination(text, { noSpeechProb: s.no_speech_prob, avgLogprob: s.avg_logprob, repeated }) || (!!last && key.split(' ').length >= DUP_MIN_WORDS && key === dupKey(last[1]));
     if (dropped) continue;
     const who = energy ? channelSpeaker(energy, from, to, last ? last[0] : 'me') : 'me';
     lines.push([who, text, sec(from), Math.max(sec(from), sec(to))]);
