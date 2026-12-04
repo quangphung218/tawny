@@ -4,7 +4,7 @@ Tawny records your meetings, turns speech into text and summarises them into key
 
 ![Tawny: the summary of a meeting with key points, decisions and action items](docs/media/en-summary.png)
 
-**[Watch the demo (GIF, 10 s)](docs/media/demo.gif)**: Home → recording → transcript → summary → action items.
+**[Watch the demo video (MP4, 37 s)](https://github.com/quangphung218/tawny/releases/latest/download/Tawny-demo.mp4)** · [GIF, 10 s](docs/media/demo.gif): Home → recording → transcript → summary → action items → ask across meetings → images and diagrams → AI models.
 
 > **Status: beta.** Tawny is a personal project in active development. The interface is in Vietnamese today; English is in progress. Expect rough edges and back up your notes with **Settings › Data › Backup**.
 
@@ -61,8 +61,10 @@ Windows builds are being added; once a release lists them, run the `Setup` `.exe
 | [<img src="docs/media/en-home.png" width="260" alt="Home">](docs/media/en-home.png)<br>Home | [<img src="docs/media/en-recording.png" width="260" alt="Recording">](docs/media/en-recording.png)<br>Recording | [<img src="docs/media/en-transcript.png" width="260" alt="Transcript">](docs/media/en-transcript.png)<br>Transcript |
 | [<img src="docs/media/en-summary.png" width="260" alt="Summary">](docs/media/en-summary.png)<br>Summary | [<img src="docs/media/en-tasks.png" width="260" alt="Action items">](docs/media/en-tasks.png)<br>Action items | [<img src="docs/media/en-ai-models.png" width="260" alt="AI models">](docs/media/en-ai-models.png)<br>AI models |
 | [<img src="docs/media/en-home-dark.png" width="260" alt="Home, dark theme">](docs/media/en-home-dark.png)<br>Dark theme | [<img src="docs/media/en-summary-dark.png" width="260" alt="Summary, dark theme">](docs/media/en-summary-dark.png)<br>Summary, dark | [<img src="docs/media/en-templates.png" width="260" alt="Templates">](docs/media/en-templates.png)<br>Templates |
+| [<img src="docs/media/en-ask.png" width="260" alt="Ask across meetings">](docs/media/en-ask.png)<br>Ask across meetings | [<img src="docs/media/en-media.png" width="260" alt="Images and diagrams in a note">](docs/media/en-media.png)<br>Images and diagrams | [<img src="docs/media/en-mic-warning.png" width="260" alt="Silent microphone warning">](docs/media/en-mic-warning.png)<br>Silent mic warning |
+| [<img src="docs/media/en-whisper-models.png" width="160" alt="Whisper models">](docs/media/en-whisper-models.png)<br>Whisper models (desktop) | [<img src="docs/media/en-agents.png" width="260" alt="Local agents">](docs/media/en-agents.png)<br>Local agents (desktop) | [<img src="docs/media/en-meeting-popup.png" width="220" alt="Floating meeting popup">](docs/media/en-meeting-popup.png)<br>Meeting popup (desktop) |
 
-Screenshots use the app's sample data. `npm run docs:shots` regenerates them (and the demo GIF, with ffmpeg) in `docs/media/`; Vietnamese versions (`vi-*.png`) illustrate [the Vietnamese guide](docs/huong-dan-su-dung.md).
+Screenshots use the app's sample data. `npm run docs:shots` regenerates them in `docs/media/` (desktop ones through Electron), then the demo GIF and, with ffmpeg, the demo MP4 in `release/docs/` (not committed: each tagged release attaches `Tawny-demo.mp4`); Vietnamese versions (`vi-*.png`) illustrate [the Vietnamese guide](docs/huong-dan-su-dung.md).
 
 ## Features by operating system
 

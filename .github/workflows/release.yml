@@ -1,7 +1,7 @@
 name: Release
 
 # Push a tag v<version> (same as "version" in package.json) → build macOS, Linux and Windows in parallel → GitHub Release
-# draft with the installers, update files (latest*.yml, .blockmap) and SHA256SUMS.txt. Publishing the draft on GitHub is
+# draft with the installers, update files (latest*.yml, .blockmap), the demo video (Tawny-demo.mp4) and SHA256SUMS.txt. Publishing the draft on GitHub is
 # what releases it: electron-updater (electron/updater.ts) does not see drafts.
 # macOS is ad-hoc signed (identity '-' in electron-builder.yml, not notarised) and Windows is unsigned; the release notes say
 # how to open them. No secret other than GITHUB_TOKEN; only the publish job can write.
@@ -130,6 +130,11 @@ jobs:
           ls -la
           for f in latest.yml latest-mac.yml latest-linux.yml; do test -s "$f" || { echo "::error::missing $f"; exit 1; }; done
           for g in 'Tawny-*-mac-arm64.dmg' 'Tawny-*-linux-x64.AppImage' 'Tawny-*-linux-x64.deb' 'Tawny-*-win-x64.exe' '*.blockmap'; do compgen -G "$g" > /dev/null || { echo "::error::missing $g"; exit 1; }; done
+      # Demo video (#59): stitched from the screenshots in docs/media/ (npm run docs:shots); attached to the release, never committed
+      - name: Demo video
+        run: |
+          command -v ffmpeg > /dev/null || { sudo apt-get update && sudo apt-get install -y --no-install-recommends ffmpeg; }
+          node scripts/docs-demo-video.mjs --require --out dist/Tawny-demo.mp4
       - name: SHA256SUMS.txt
         working-directory: dist
         run: sha256sum -- * > SHA256SUMS.txt && cat SHA256SUMS.txt

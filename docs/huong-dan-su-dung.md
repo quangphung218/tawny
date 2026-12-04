@@ -59,6 +59,14 @@ Chưa chọn model AI thì ghi xong Tawny tự làm **tóm tắt nhanh** ngay tr
 
 Lần đầu bạn ghi âm, macOS hỏi Tawny có được dùng micro không. Chọn **Cho phép**.
 
+Hộp này do macOS vẽ, script chụp ảnh không chụp được. Trên máy để tiếng Anh, hộp trông như sau (máy để tiếng Việt thì nút là **Không cho phép** và **Cho phép**):
+
+> **"Tawny" would like to access the microphone.**
+> Tawny uses the microphone to record your meetings. Recordings stay on this Mac.
+> [ Don't Allow ]  [ Allow ]
+
+Hộp xin quyền âm thanh của máy và lịch có cùng bố cục, chỉ khác câu giải thích: Tawny thu âm thanh của máy khi bạn ghi với nguồn "Micro và âm thanh của máy"; Tawny đọc lịch trên máy để nhắc ghi âm và đặt tên ghi chú.
+
 Lỡ bấm từ chối thì:
 
 1. Mở Cài đặt hệ thống › Quyền riêng tư và bảo mật › Micro.
@@ -95,6 +103,8 @@ Mở **Model AI** ở thanh bên. Màn này có hai khối:
 
 - **Bước 1 · Chuyển giọng nói thành chữ**: dùng whisper.cpp đi kèm app, chạy ngay trên máy, không cần mạng. Bạn không phải làm gì. Muốn chép lời chính xác hơn hay nhanh hơn thì tải model khác trong danh sách (tải, tạm dừng, tiếp tục), rồi bấm **Dùng model này**.
 - **Bước 2 · Tóm tắt và hỏi đáp**: bạn phải tự chọn. App không chọn sẵn model nào.
+
+<img src="media/vi-whisper-models.png" width="390" alt="Bản desktop, Bước 1 › Model: các model whisper kèm dung lượng, chất lượng, tốc độ và nút Tải về">
 
 Tawny hỗ trợ các nhà cung cấp sau cho tóm tắt và hỏi đáp:
 
@@ -191,6 +201,17 @@ Trên Mac, Tawny có icon con cú trên menubar (góc phải trên màn hình), 
 | Đang ghi | Con cú có chấm tròn, cạnh đó là đồng hồ `mm:ss` | Dòng "Đang ghi: <tiêu đề>", **Dừng ghi**, **Mở Tawny**, **Thoát Tawny** |
 | Tạm dừng | Như đang ghi, đồng hồ có thêm `⏸` | Dòng "Tạm dừng: <tiêu đề>", **Dừng ghi**, … |
 
+Menu này là menu gốc của macOS, script chụp ảnh không chụp được. Khi đang ghi, menu trông như sau:
+
+```text
+🦉● 12:34
+  Đang ghi: Standup nhóm sản phẩm
+  Dừng ghi
+  Mở Tawny
+  ─────────────
+  Thoát Tawny
+```
+
 - **Bắt đầu ghi**: mở cửa sổ và ghi vào cuộc họp trong lịch đang diễn ra; không có thì tạo ghi chú "Ghi nhanh <giờ>".
 - **Dừng ghi**: như bấm **Dừng ghi** trong app.
 
@@ -211,6 +232,8 @@ Mức im lặng mặc định là 15 phút. Máy đang để 10 phút (mặc đ�
 Đổi hay tắt mức im lặng và giới hạn 3 giờ ở **Cài đặt** › **Nâng cao** › **Hành vi ghi**. Lúc nào cũng dừng tay được bằng **Dừng ghi** trong app hoặc trên menubar.
 
 Micro gửi im lặng tuyệt đối trong lúc ghi (cấp quyền micro nhầm app, giao diện âm thanh bị tắt tiếng, micro USB rớt mà không ngắt) thì trong 3 giây app hiện cảnh báo "Micro đang gửi im lặng tuyệt đối" ở đầu khung lời thoại, hoặc ngay trên thanh ghi nếu bạn đang ở màn khác. Trên macOS và Windows, nút **Quyền micro** và **Cài đặt âm thanh** mở đúng mục của hệ thống; **Đổi micro** mở **Cài đặt** › **Micro và ghi âm**. Micro gần như không có tiếng hơn một phút thì app nhắc nhẹ. App vẫn ghi tiếp, có tiếng lại thì cảnh báo tự ẩn.
+
+![Cảnh báo micro im lặng ở đầu khung lời thoại khi đang ghi](media/vi-mic-warning.png)
 
 ### Sau khi dừng
 
@@ -251,6 +274,8 @@ Khi Zoom, Microsoft Teams, Slack (huddle), Webex, FaceTime hay trình duyệt (C
 Thẻ không hiện khi bạn đang ghi. App khác dùng micro (ghi âm, đọc chính tả…) không làm hiện thẻ.
 
 ### Popup nổi khi vào họp
+
+<img src="media/vi-meeting-popup.png" width="370" alt="Popup nổi: Zoom đang dùng micro, có nút Ghi âm, Bỏ qua và Không hỏi với Zoom">
 
 Trên Mac, khi cửa sổ Tawny đang đóng hoặc nằm sau app khác (bạn đang ở Zoom), thẻ "<tên app> đang dùng micro" hay "Sắp họp: …" còn hiện thành popup nhỏ ở góc phải trên màn hình, nổi trên cả app họp toàn màn hình:
 
@@ -358,6 +383,8 @@ Trong ghi chú, bấm **Hỏi về cuộc họp** (hoặc phím C). Khung bên p
 
 Hỏi nhiều cuộc họp một lúc: ở Trang chủ có khung **Hỏi nhiều cuộc họp**, tìm trong mọi ghi chú. Ở màn Ghi chú, khi chọn một thư mục hay một nhãn, khung này chỉ tìm trong các ghi chú đang hiện. Câu trả lời ghi tên và ngày của cuộc họp nguồn, bấm vào để mở ghi chú. Nhiều cuộc họp quá không vừa model thì câu trả lời ghi đã tìm bao nhiêu cuộc họp.
 
+![Hỏi nhiều cuộc họp ở Trang chủ: câu trả lời có link tới cuộc họp nguồn](media/vi-ask.png)
+
 ## Viết tài liệu
 
 Biến một cuộc họp thành tài liệu theo mẫu: biên bản họp, spec/PRD ngắn, decision record (ADR), báo cáo tuần hay ghi chú phỏng vấn. Mẫu ghi chú tự tạo cũng dùng được.
@@ -373,6 +400,8 @@ Muốn dặn AI cách viết thì sửa mẫu ở **Mẫu ghi chú**: trong ô *
 
 Bản desktop trên macOS và Linux. Máy đã cài agent lập trình như Claude Code, Codex CLI, Gemini CLI hay Aider thì Tawny gửi được ghi chú cuộc họp cho agent đó, ví dụ để chuyển việc cần làm thành task trong thư mục dự án. Agent chạy trên máy bằng đăng nhập của chính nó; Tawny không đọc.
 
+<img src="media/vi-agents.png" width="460" alt="Model AI › Agent trên máy: tìm thấy Claude Code kèm phiên bản, các agent khác chưa cài kèm lệnh cài">
+
 1. **Model AI** › **Agent trên máy** liệt kê agent tìm thấy kèm phiên bản. Agent chưa cài hiện **Không tìm thấy** kèm lệnh cài. Cài xong thì bấm **Dò lại**. **Thêm lệnh** thêm lệnh riêng, ví dụ `claude --model sonnet -p {prompt}`: `{prompt}` là yêu cầu cộng ghi chú, `{cwd}` là thư mục làm việc; không có `{prompt}` thì ghi chú đi qua standard input. Tawny hiện đúng lệnh và hỏi xác nhận trước khi lưu.
 2. Trong ghi chú, mở **⋯** › **Gửi cho agent…**. Chọn agent, **Chọn thư mục…** làm thư mục làm việc (app nhớ theo thư mục của ghi chú), và việc cần làm: viết tài liệu nháp, tạo task hoặc issue từ việc cần làm, hay tự viết yêu cầu. **Gửi kèm lời thoại** mặc định tắt; bản tóm tắt, việc cần làm và ghi chú tay luôn được gửi.
 3. Lần đầu, Tawny cảnh báo agent đọc, sửa được file trong thư mục đó, chạy lệnh ở đó và có thể gửi nội dung lên dịch vụ đám mây của nó. Agent chạy ở chế độ mặc định an toàn nhất; Tawny không thêm cờ bỏ qua bước xin quyền của agent.
@@ -381,6 +410,8 @@ Bản desktop trên macOS và Linux. Máy đã cài agent lập trình như Clau
 Khi bật **Chỉ trên máy**, agent không chạy vì có thể gửi ghi chú ra ngoài. Windows chưa có tính năng này.
 
 ## Ảnh và sơ đồ trong ghi chú
+
+![Ghi chú có ảnh bảng trắng dán vào và sơ đồ mermaid vẽ bên dưới](media/vi-media.png)
 
 - **Dán** (⌘V) hoặc **kéo thả** ảnh PNG, JPEG vào ô **Ghi chú của tôi**, hoặc dùng **⋯** › **Chèn ảnh…**. Ảnh lưu trên máy, ghi chú có thêm dòng dạng `![bảng trắng](media:m-…)`. Ảnh lớn hơn 2560 px được thu nhỏ.
 - Nút **Chụp màn hình** trên thanh công cụ khi đang ghi chụp một màn hình hay cửa sổ (trình duyệt hỏi chọn cái nào; app desktop chụp màn hình chính) và gắn vào mốc thời gian đang ghi. Bấm mốc dưới ảnh để nghe lại từ đó.
@@ -504,6 +535,12 @@ Mở **Cài đặt** ở thanh bên. Các mục:
 | Phím tắt | Bảng phím tắt |
 | Dữ liệu | Xuất, xoá file ghi âm, xoá toàn bộ |
 | Nâng cao | Quyền của app, lọc tiếng ồn, khử tiếng vọng, tự cân âm lượng, kiểm tra trước khi ghi, đếm ngược, tự dừng khi im lặng, giới hạn mỗi lần ghi, phân biệt người nói, bộ nhớ |
+
+Giao diện tối:
+
+| | |
+| --- | --- |
+| [<img src="media/vi-home-dark.png" width="360" alt="Trang chủ, giao diện tối">](media/vi-home-dark.png) | [<img src="media/vi-summary-dark.png" width="360" alt="Bản tóm tắt, giao diện tối">](media/vi-summary-dark.png) |
 
 ## Xử lý sự cố
 

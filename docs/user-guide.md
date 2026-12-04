@@ -51,7 +51,15 @@ Without an AI model, Tawny makes a **quick summary** on your computer after each
 
 ### Microphone
 
-The first time you record, macOS asks whether the app may use the microphone. Click **Allow**. If you clicked Don't Allow: open **System Settings › Privacy & Security › Microphone**, turn the app on, then quit it with ⌘Q and open it again.
+The first time you record, macOS asks whether the app may use the microphone. Click **Allow**.
+
+macOS draws this dialog itself, so it cannot be captured by the screenshot script. It looks like this:
+
+> **"Tawny" would like to access the microphone.**
+> Tawny uses the microphone to record your meetings. Recordings stay on this Mac.
+> [ Don't Allow ]  [ Allow ]
+
+The system audio and calendar dialogs have the same layout, with the reasons "Tawny captures your Mac's audio (Zoom, Meet, Teams…) when you record with the source "Microphone and system audio"…" and "Tawny reads your calendars on this Mac to remind you to record upcoming meetings…". If you clicked Don't Allow: open **System Settings › Privacy & Security › Microphone**, turn the app on, then quit it with ⌘Q and open it again.
 
 ### System audio (Zoom, Meet, Teams…)
 
@@ -77,6 +85,8 @@ Open **AI models** (*Model AI*) in the sidebar. It has two blocks:
 
 - **Step 1 · Speech to text:** whisper.cpp, bundled with the app and running on your computer. Nothing to set up. To trade speed for quality, download another speech model from the list (download, pause, resume), then click **Use this model**.
 - **Step 2 · Summary and Q&A:** you choose. The app does not pick a model for you.
+
+<img src="media/en-whisper-models.png" width="390" alt="Desktop app, Step 1 › Model: the whisper models with size, quality, speed and a Download button">
 
 | Provider | Runs where | You need |
 | --- | --- | --- |
@@ -133,7 +143,17 @@ The first time (or after changing microphone) the **Check before recording** dia
 
 ### Menu bar icon
 
-On macOS an owl icon sits in the menu bar even when the window is closed. While recording it shows a dot and an `mm:ss` timer (⏸ when paused). The menu has **Start recording** or **Stop recording**, **Open** and **Quit**. Start recording from the menu records into the calendar meeting happening now, or into a new "Quick recording" note.
+On macOS an owl icon sits in the menu bar even when the window is closed. While recording it shows a dot and an `mm:ss` timer (⏸ when paused). The menu has **Start recording** or **Stop recording**, **Open** and **Quit**. The menu is a native macOS menu that the screenshot script cannot capture; while recording it reads:
+
+```text
+🦉● 12:34
+  Recording: Product team standup
+  Stop recording
+  Open Tawny
+  ─────────────
+  Quit Tawny
+```
+ Start recording from the menu records into the calendar meeting happening now, or into a new "Quick recording" note.
 
 ### When recording stops by itself
 
@@ -150,6 +170,8 @@ The app stops, saves and tells you why, without asking:
 Change or turn off the limits in **Settings › Advanced › Recording behaviour**.
 
 If the microphone sends pure silence while recording (access given to the wrong app, a muted interface, a USB mic that dropped out), a warning appears within 3 seconds above the transcript, or above the recording bar on other screens: "The microphone is sending pure silence". On macOS and Windows its buttons open the system's microphone access and sound settings; **Change mic** opens **Settings › Microphone and recording**. A softer note appears after a minute of near silence. Recording keeps going, and the warning goes away as soon as sound comes back.
+
+![The silent-microphone warning above the transcript while recording](media/en-mic-warning.png)
 
 ### After stopping
 
@@ -179,6 +201,8 @@ Turn on **Settings › Auto-detect › Meeting app uses microphone** (macOS 14+)
 No prompt appears while you are recording, or for apps that are not meeting apps.
 
 ### Floating popup
+
+<img src="media/en-meeting-popup.png" width="370" alt="Floating popup: Zoom is using the mic, with Record, Dismiss and Don't ask for Zoom">
 
 When the Tawny window is closed or behind another app, the prompts also appear as a small popup in the top-right corner, above full-screen meeting apps. It does not take keyboard focus; click it, then Enter records and Esc dismisses. It hides after 15 seconds unless the pointer is over it. Turn it off with **Settings › Auto-detect › Floating popup when a meeting starts**.
 
@@ -231,6 +255,8 @@ In a note, click **Ask about the meeting** or press C. Pick a suggested question
 
 To ask across meetings, use **Ask across meetings** on Home (all notes) or in Notes after picking a folder or tag (only the notes shown). Answers name the source meetings with links; when not every meeting fits in the model's context, the answer says how many were searched.
 
+![Ask across meetings on Home: the answer links to the source meetings](media/en-ask.png)
+
 ## Write a document
 
 Turn a meeting into a document that follows a template: meeting minutes, a short spec/PRD, a decision record (ADR), a weekly report or interview notes. Your own note templates work too.
@@ -246,6 +272,8 @@ To guide the AI, edit a template in **Templates**: in **Sections**, add `|` and 
 
 Desktop app on macOS and Linux. If a coding agent such as Claude Code, Codex CLI, Gemini CLI or Aider is installed on your computer, Tawny can hand it a meeting note, for example to turn the action items into tasks in a project folder. The agent runs on your computer with its own sign-in; Tawny never reads it.
 
+<img src="media/en-agents.png" width="460" alt="AI models › Local agents: Claude Code found with its version, the others not found with their install command">
+
 1. **AI models** › **Local agents** lists the agents found, with their version. An agent that is missing shows **Not found** and the command to install it. **Detect again** looks again after you install one. **Add command** adds your own command, for example `claude --model sonnet -p {prompt}`: `{prompt}` becomes the request and the note, `{cwd}` the working folder; without `{prompt}` the note is sent on standard input. Tawny shows the exact command and asks you to confirm before saving it.
 2. In a note, open **⋯** › **Send to agent…**. Pick the agent, **Choose folder…** for the working folder (remembered for the note's folder), and the task: draft a document, create tasks or issues from the action items, or your own request. **Include the transcript** is off by default; the summary, action items and your notes are always sent.
 3. The first time, Tawny warns that the agent can read and change files in that folder, run commands there and send content to its own cloud provider. Agents run in their default, safest mode; Tawny never adds flags that skip their permission checks.
@@ -254,6 +282,8 @@ Desktop app on macOS and Linux. If a coding agent such as Claude Code, Codex CLI
 Agents are off while **Local only** is on, because they may send the note out. On Windows this feature is not available yet.
 
 ## Images and diagrams in notes
+
+![A note with a pasted whiteboard image and a mermaid diagram drawn under it](media/en-media.png)
 
 - **Paste** (⌘V) or **drag** a PNG or JPEG into **My notes**, or use **⋯** › **Insert image…**. The image is stored on this computer and the note gets a line like `![whiteboard](media:m-…)`. Images larger than 2560 px are scaled down.
 - **Screenshot** in the toolbar while recording captures a screen or window (the browser asks which one; the desktop app captures the main screen) and links it to the current recording time. Click the time under a screenshot to play from there.
