@@ -78,13 +78,15 @@ Mã định danh nội bộ **giữ nguyên**, không đổi theo tên mới:
 
 Bản Cú Nốt không có `productName` trong `package.json`, nên Electron lưu dữ liệu ở thư mục tên `hootnote` (đã kiểm trên máy dev ngày 04/12/2026: `~/Library/Application Support/hootnote`). Lần đầu mở Tawny, `legacyUserData` (`electron/window-life.ts`) chọn thư mục như sau, trước khi giữ khoá một instance:
 
-- Thư mục mới `<appData>/Tawny` đã có: dùng thư mục mới.
-- Chưa có, mà có `<appData>/hootnote` (hoặc `<appData>/CuNot`): dùng thẳng thư mục cũ bằng `app.setPath('userData', …)`. Không chép, không di chuyển; ghi chú, ghi âm, log, `secrets.json` ở nguyên chỗ.
-- Không có thư mục nào: dùng thư mục mới.
+- Thư mục mới `<appData>/Tawny` đã có dữ liệu (có thư mục con `Local Storage`): dùng thư mục mới.
+- Chưa có dữ liệu (không có thư mục hay chỉ có cache Electron tạo sẵn), mà có `<appData>/hootnote` (hoặc `<appData>/CuNot`): dùng thẳng thư mục cũ bằng `app.setPath('userData', …)`. Không chép, không di chuyển; ghi chú, ghi âm, log, `secrets.json` ở nguyên chỗ. Thư mục `Tawny` chỉ có cache thì để nguyên.
+- Không có thư mục cũ nào: dùng thư mục mới.
 
-`<appData>` là `~/Library/Application Support` (macOS), `~/.config` (Linux), `%APPDATA%` (Windows). Có `CU_NOT_USER_DATA` (e2e, dev) thì bỏ qua bước này. Áp cả khi chạy `npm run electron:dev`: trước đây dev và bản đóng gói dùng chung thư mục `hootnote`, tạo thư mục Tawny lúc dev thì bản đóng gói sau đó không thấy dữ liệu cũ nữa. Test: `tests/unit/user-data-legacy.test.ts` (3 OS, fs giả).
+Thư mục mới tính bằng `path.join(app.getPath('appData'), app.getName())`. Không được gọi `app.getPath('userData')` trước bước này: lời gọi đó tạo thư mục mới, nên thư mục cũ không bao giờ được chọn (lỗi review 04/12/2026).
 
-Còn mở: API key của nhà cung cấp trên mạng mã hoá bằng `safeStorage`. Trên macOS và Linux, khoá giải mã nằm trong Keychain (libsecret) theo tên app: bản cũ là `hootnote Safe Storage`, bản mới là `Tawny Safe Storage`. Người dùng cũ phải nhập lại key ở Model AI; ghi chú và ghi âm không bị ảnh hưởng. Windows (DPAPI, khoá nằm trong `Local State` của userData) không bị.
+`<appData>` là `~/Library/Application Support` (macOS), `~/.config` (Linux), `%APPDATA%` (Windows). Có `CU_NOT_USER_DATA` (e2e, dev) hay switch `--user-data-dir` (`scripts/check-packaged-launch.mjs`) thì bỏ qua bước này. Áp cả khi chạy `npm run electron:dev`: trước đây dev và bản đóng gói dùng chung thư mục `hootnote`. Test: `tests/unit/user-data-legacy.test.ts` (3 OS, fs giả) và `tests/e2e/electron/legacy-user-data.spec.ts` (Electron thật, `CU_NOT_APP_DATA` trỏ appData sang thư mục tạm).
+
+API key của nhà cung cấp trên mạng mã hoá bằng `safeStorage`. Trên macOS và Linux, khoá giải mã nằm trong Keychain (libsecret) theo tên app: bản cũ là `hootnote Safe Storage`, bản mới là `Tawny Safe Storage`, nên key cũ không giải mã được. Anh chốt 04/12/2026: chấp nhận nhập lại key. App báo rõ (`electron/secret-read.ts`, `src/desktop/key-notice.ts`): thông báo lúc mở app nêu tên nhà cung cấp và link tới Model AI; ô API key ở Model AI ghi key cũ không đọc được nữa; kiểm kết nối báo cùng lý do. Lưu key mới thì hết báo. Ghi chú và ghi âm không bị ảnh hưởng. Windows (DPAPI, khoá nằm trong `Local State` của userData) không bị.
 
 ## Linux và Windows
 
