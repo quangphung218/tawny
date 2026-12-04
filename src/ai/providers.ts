@@ -57,7 +57,8 @@ export async function testProvider(slot, p, prof) {
     if (p.id === 'ollama') { const d = await ollamaTags(base); const models = (d.models || []).map(m => m.name); return { ok: true, models, remote: remoteTagNames(d.models) }; }
     if (p.id === 'oai-local') { const d = await openaiModels(base); const models = (d.data || []).map(m => m.id).filter(Boolean); return { ok: true, models }; }
   } catch (e) {
-    if (e && e.status) return { ok: false, error: t('ai.test.serverError', { status: e.status }) };
+    const status = (e as { status?: number } | null)?.status;
+    if (status) return { ok: false, error: t('ai.test.serverError', { status }) };
     // Desktop không vướng CORS: không gọi được Ollama thường là máy chưa cài, nên chỉ đủ các bước cài
     if (p.id === 'ollama' && isDesktop()) return { ok: false, error: `<p>${t('ai.err.cantReach', { url: esc(base) })}</p>${ollamaSetupHtml(prof.model)}` };
     return { ok: false, error: t('ai.err.cantReach', { url: esc(base) }) + ' ' + corsHelp(p.id) };

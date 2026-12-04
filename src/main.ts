@@ -66,7 +66,8 @@ initLocale();
 /* ---------- BOOT ---------- */
 // Nâng cấp dữ liệu cũ (nhóm cấu hình, autoV2…) đã chạy trong load(), xem data/migrate.ts.
 if (!location.hash) location.replace('#/home');
-if (navigator.mediaDevices && navigator.mediaDevices.enumerateDevices) listMics().then(() => { perm.known = new Set(perm.devices.map(d => d.deviceId)); });
+// mediaDevices chỉ có trong secure context (https, localhost): kiểu DOM coi như luôn có
+if (typeof navigator.mediaDevices?.enumerateDevices === 'function') listMics().then(() => { perm.known = new Set(perm.devices.map(d => d.deviceId)); });
 render();
 announceStoreIssue();
 // Icon menubar (bản desktop): trạng thái ghi, Bắt đầu/Dừng ghi

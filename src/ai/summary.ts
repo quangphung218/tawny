@@ -16,7 +16,7 @@ import { announceFirstRun, firstRunStep } from '../screens/first-run';
 import { folderSuggestAnnounce } from '../screens/folder-suggest';
 import { mascot } from '../shell/widgets';
 import { attachTimes, lineTime, parseTimePrefix } from '../transcript/times';
-import { CHARS_PER_TOKEN, llmChat, PROMPT_CHARS_MAX, REPLY_TOKENS } from './llm';
+import { CHARS_PER_TOKEN, llmChat, type LlmError, PROMPT_CHARS_MAX, REPLY_TOKENS } from './llm';
 import { blockedModelText, llmErrorHtml, localOnlyText, streamErrorText } from './providers';
 import { folderPromptRule, suggestionFrom } from './folder-suggest';
 import { effectivePrompt, meetingLang, outputRule, p } from './prompts';
@@ -102,7 +102,7 @@ export function toEnhanced(j, n) {
 export const CHUNK_CHARS = 6000;
 export function transcriptChunks(n) {
   const lines = n.transcript.map((l, i) => `[${fmtTimer(lineTime(l, i))}] ${whoName(n, l[0])}: ${l[1]}`);
-  const chunks = []; let cur = '';
+  const chunks: string[] = []; let cur = '';
   lines.forEach(l => { if (cur && cur.length + l.length + 1 > CHUNK_CHARS) { chunks.push(cur); cur = ''; } cur += (cur ? '\n' : '') + l; });
   if (cur) chunks.push(cur); return chunks;
 }
@@ -167,8 +167,8 @@ export async function runSummary(n, use, { signal, onProgress = (_t: string) => 
     e.generated = true; e.by = { provider: use.provider, model: use.model, at: Date.now() };
     delete n.chunkCache[key];
     return { e, suggestion: suggestionFrom(j, n, use), meta: { provider: use.provider, model: use.model, seconds: Math.round((Date.now() - t0) / 1000), sample: false, chunks: multi ? chunks.length : 0 }, multi, chunks: chunks.length };
-  } catch (err) {
-    err.text = text; err.kept = multi ? parts.filter(Boolean).length : 0; err.chunks = chunks.length; throw err;
+  } catch (e) {
+    const err = e as LlmError; err.text = text; err.kept = multi ? parts.filter(Boolean).length : 0; err.chunks = chunks.length; throw err;
   }
 }
 /* Ghi kết quả tóm tắt vào pstatus như Kết nối, để thẻ Bắt đầu và màn Model AI biết model đang lỗi.
@@ -196,13 +196,13 @@ export async function enhanceReal(n, use, opts: Record<string, any> = {}) {
     // Dải gợi ý thư mục vừa hiện: đọc cùng câu tiến độ Bắt đầu (một lần announce, không đè nhau)
     announceFirstRun(r.suggestion ? folderSuggestAnnounce(n) : '');
     toast((r.multi ? t('ai.sum.doneParts', { model: esc(label), parts: r.chunks, count: r.e.actions.length }) : t('ai.sum.done', { model: esc(label), count: r.e.actions.length })) + (opts.bg && r.suggestion && !n.folder ? ' ' + t('ai.sum.folderSuggested') : ''), 'success', 5000);
-  } catch (err) {
-    done = true; if (opts.bg) procEnd(); if (ctrl.signal.aborted) { toast(err.kept ? t('ai.sum.cancelledKept') : t('ai.sum.cancelled'), 'info', 3000); return; }
+  } catch (e) {
+    const err = e as LlmError; done = true; if (opts.bg) procEnd(); if (ctrl.signal.aborted) { toast(err.kept ? t('ai.sum.cancelledKept') : t('ai.sum.cancelled'), 'info', 3000); return; }
     if (opts.bg) notifyDone(n, 'summaryFail');
     const kept = err.kept || 0;
     // Lỗi ctx chưa gửi request nào: model vẫn kết nối được
-    if (err.kind !== 'json' && err.kind !== 'ctx' && err.kind !== 'local-only') { markLLM(use, { ok: false, error: err.cloud ? t('ai.sum.fail', { reason: esc(err.message) }) : streamErrorText(err, pname) ? t('ai.sum.fail', { reason: streamErrorText(err, pname) }) : err.kind === 'http' ? t('ai.sum.failHttp', { status: err.status }) : t('ai.sum.failNet', { url: esc(useBase(use)) }) }); save(); }
-    openModal({ title: t('ai.sum.failTitle'), body: `${kept ? `<p class="small">${t('ai.sum.keptParts', { kept, total: err.chunks })}</p>` : ''}${err.kind === 'json' ? `<p>${t('ai.sum.badJson')}</p>${err.text ? `<pre class="w-err">${esc(err.text.slice(0, 300))}</pre>` : ''}` : llmErrorHtml(err)}`,
+    if (err.kind !== 'json' && err.kind !== 'ctx' && err.kind !== 'local-only') { markLLM(use, { ok: false, error: err.cloud ? t('ai.sum.fail', { reason: esc(err.message) }) : streamErrorText(err, pname) ? t('ai.sum.fail', { reason: streamErrorText(err, pname) }) : err.kind === 'http' ? t('ai.sum.failHttp', { status: err.status ?? '' }) : t('ai.sum.failNet', { url: esc(useBase(use)) }) }); save(); }
+    openModal({ title: t('ai.sum.failTitle'), body: `${kept ? `<p class="small">${t('ai.sum.keptParts', { kept, total: err.chunks ?? kept })}</p>` : ''}${err.kind === 'json' ? `<p>${t('ai.sum.badJson')}</p>${err.text ? `<pre class="w-err">${esc(err.text.slice(0, 300))}</pre>` : ''}` : llmErrorHtml(err)}`,
       foot: `<a class="btn" href="#/ai" data-action="close-modal">${icon('settings', 'icon icon-sm')}${t('common.openAiModels')}</a>${canSummarizeLocally(n) ? `<button class="btn" data-action="sum-local" data-note="${n.id}">${icon('notes', 'icon icon-sm')}${t('ai.local.use')}</button>` : ''}<button class="btn btn-primary" data-action="ver-redo-run" data-note="${n.id}" data-provider="${use.provider}" data-model="${esc(use.model)}">${icon('refresh', 'icon icon-sm')}${kept ? t('ai.sum.continue') : t('common.retry')}</button>` });
   }
 }

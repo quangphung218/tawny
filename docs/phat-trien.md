@@ -163,6 +163,7 @@ Chi tiết từng bước và cách kiểm thủ công trên bản đóng gói: 
 | Lệnh | Làm gì |
 | --- | --- |
 | `npm run typecheck` | `tsc --noEmit` |
+| `npm run typecheck:strict` | Đếm lỗi `tsc --strict` của renderer theo thư mục, so với mốc `scripts/ts-strict-baseline.json` (#100): tăng thì thoát 1 (CI chạy trong job `check`), thư mục không có trong mốc phải sạch. Sửa bớt lỗi thì `-- --update` để ghi mốc mới |
 | `npm test` | Test đơn vị (Vitest, jsdom) trong `tests/unit/` |
 | `npm run test:e2e` | Toàn bộ Playwright trong `tests/e2e/`, kể cả spec Electron |
 | `npm run test:e2e:offline` | Chạy toàn bộ Playwright như khi mất mạng: request ra ngoài localhost đi qua proxy chết (`playwright.offline.config.ts`) |
