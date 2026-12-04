@@ -16,6 +16,12 @@ vi.mock('electron', () => ({ app: { isPackaged: false, getPath: () => tmp, getAp
 const IDLE = 400;
 vi.stubEnv('TAWNY_WHISPER_IDLE_MS', String(IDLE));
 
+// Cổng 17821 dùng chung cho cả máy: test khác (hay worktree khác) chạy cùng lúc giành mất cổng giữa lúc kiểm và lúc server mở,
+// server giả thoát, warmWhisper trả false. File này luôn lấy một cổng trống bất kỳ; cách chọn cổng có test riêng ở whisper-port.
+vi.mock('../../electron/whisper-port', async orig => {
+  const m: any = await orig();
+  return { ...m, choosePort: () => m.portFree(0) };
+});
 const { portFree } = await import('../../electron/whisper-port');
 const { logArgs, newRequestPath, prepareWhisper, serverArgs, stopWhisper, useWhisper, warmWhisper, whisperLogFile, whisperRunning } = await import('../../electron/whisper');
 
