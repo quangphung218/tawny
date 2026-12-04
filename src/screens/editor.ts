@@ -1,7 +1,7 @@
 import { chatReal } from '../ai/chat';
 import { liveOn } from '../recording/live-tap';
 import { whisperModelMissingNow } from '../desktop/model-status';
-import { usesBundled } from '../transcript/whisper';
+import { usesBundled, whisperRunning } from '../transcript/whisper';
 import { llmLabel, sttLabel } from '../ai/providers';
 import { needLLMModel } from '../ai/summary';
 import { isLocalSummary } from '../ai/local-summary';
@@ -216,7 +216,7 @@ function tLangHtml(n) {
   return `<div class="t-lang" data-lang="${code}">${icon('globe', 'icon icon-sm')}<span class="od-fill od-truncate">${t(n.whisper.auto && !n.whisper.chosen ? 'editor.lang.auto' : 'editor.lang.fixed', { lang: LANGUAGE_NAMES[code] })}</span>${can ? `<button class="btn btn-sm btn-ghost" data-action="whisper-run" data-note="${n.id}" data-lang="${other}">${icon('refresh', 'icon icon-sm')}${t(other === 'en' ? 'editor.lang.redoEn' : 'editor.lang.redoVi')}</button>` : ''}</div>`;
 }
 function audioStripHtml(n) {
-  if (n.audio) return `<div class="audio-strip"><audio id="note-audio" controls preload="metadata" data-audio-id="${n.audio.id}" aria-label="${t('editor.audio.label', { title: esc(n.title) })}"></audio><div class="audio-meta"><span class="small muted od-nowrap">${fmtTimer(n.audio.duration)} · ${fmtBytes(n.audio.size)} · .${audioExt(n.audio.mime)}</span><span class="od-cluster" style="--od-gap:8px">${n.whisperQueue ? `<span class="badge badge-soon" data-queued>${icon('clock', 'icon icon-sm')}${t('editor.audio.queued')}</span>` : ''}<button class="btn btn-sm" data-action="whisper-run" data-note="${n.id}" ${rec.active && rec.noteId === n.id ? 'aria-disabled="true"' : ''}>${icon('sparkles', 'icon icon-sm')}${n.tsource === 'whisper-local' ? t('editor.audio.retranscribe') : t('editor.audio.transcribe')}</button><button class="btn btn-sm" data-action="download-audio" data-note="${n.id}">${icon('download', 'icon icon-sm')}${t('editor.audio.download')}</button></span></div></div>`;
+  if (n.audio) return `<div class="audio-strip"><audio id="note-audio" controls preload="metadata" data-audio-id="${n.audio.id}" aria-label="${t('editor.audio.label', { title: esc(n.title) })}"></audio><div class="audio-meta"><span class="small muted od-nowrap">${fmtTimer(n.audio.duration)} · ${fmtBytes(n.audio.size)} · .${audioExt(n.audio.mime)}</span><span class="od-cluster" style="--od-gap:8px">${n.whisperQueue && !whisperRunning(n.id) ? `<span class="badge badge-soon" data-queued>${icon('clock', 'icon icon-sm')}${t('editor.audio.queued')}</span>` : ''}<button class="btn btn-sm" data-action="whisper-run" data-note="${n.id}" ${rec.active && rec.noteId === n.id ? 'aria-disabled="true"' : ''}>${icon('sparkles', 'icon icon-sm')}${n.tsource === 'whisper-local' ? t('editor.audio.retranscribe') : t('editor.audio.transcribe')}</button><button class="btn btn-sm" data-action="download-audio" data-note="${n.id}">${icon('download', 'icon icon-sm')}${t('editor.audio.download')}</button></span></div></div>`;
   if (n.transcript.length && !(rec.active && rec.noteId === n.id)) return `<div class="audio-strip audio-empty">${icon('info', 'icon icon-sm')}<span class="small">${t('editor.audio.none')}</span></div>`;
   return '';
 }

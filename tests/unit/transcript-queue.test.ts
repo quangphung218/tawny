@@ -53,6 +53,8 @@ beforeEach(() => {
   vi.stubGlobal('AudioContext', AC);
   // unstubAllGlobals ở afterEach gỡ cả CSS.escape mà helpers/env đặt (router giữ focus khi render)
   vi.stubGlobal('CSS', { escape: (x: string) => String(x).replace(/["\\]/g, '\\$&') });
+  // localStorage của helpers/env cũng bị gỡ: đặt lại để kiểm bản lưu (tawny-v1)
+  vi.stubGlobal('localStorage', { getItem: (k: string) => (mem.has(k) ? mem.get(k)! : null), setItem: (k: string, v: string) => { mem.set(k, String(v)); }, removeItem: (k: string) => { mem.delete(k); }, clear: () => mem.clear() });
   vi.stubGlobal('fetch', vi.fn(async (url: string) => { calls.push(url); return url.endsWith('/inference') ? new Response(JSON.stringify({ segments: [{ start: 0, end: 1, text: 'Xin chào cả nhóm.' }] }), { status: 200 }) : new Response('', { status: 404 }); }));
   bridgeWith(false);
 });
@@ -164,6 +166,79 @@ describe('model sẵn sàng: chạy hàng chờ', () => {
     await p;
     expect(calls).toEqual([EP + '/inference']);
     expect(n.whisperQueue).toBeUndefined();
+  });
+});
+
+describe('hàng chờ không ghi đè lời thoại, không làm mất file ghi âm (review #127)', () => {
+  // Gán thẳng, không qua setList: test trước đã đăng ký initTranscriptQueue, setList sẽ chạy thêm một lượt hàng chờ song song
+  const ready = () => { models.list = list(true); };
+  it('người dùng tự chép lời một ghi chú đang chờ rồi sửa dòng: hàng chờ không chép lại, lời thoại giữ nguyên', async () => {
+    const n = recorded(); n.whisperQueue = { at: 1, then: 'enhance' };
+    bridgeWith(true); ready();
+    await whisperTranscribe(n.id, {});
+    expect(n.whisperQueue).toBeUndefined();
+    n.transcript[0][1] = 'Dòng người dùng đã sửa.';
+    await drainQueue();
+    expect(calls).toEqual([EP + '/inference']);
+    expect(n.transcript[0][1]).toBe('Dòng người dùng đã sửa.');
+  });
+
+  it('người dùng đang tự chép lời một ghi chú đang chờ: hàng chờ không chạy song song ghi chú đó', async () => {
+    const n = recorded(); n.whisperQueue = { at: 1 };
+    let release: (r: Response) => void = () => {};
+    vi.stubGlobal('fetch', vi.fn((url: string) => { calls.push(url); return new Promise<Response>(r => { release = r; }); }));
+    ready();
+    const manual = whisperTranscribe(n.id, {});
+    await vi.waitFor(() => expect(calls).toHaveLength(1));
+    await drainQueue();
+    expect(calls).toHaveLength(1);
+    release(new Response(JSON.stringify({ segments: [{ start: 0, end: 1, text: 'Xin chào cả nhóm.' }] }), { status: 200 }));
+    await manual;
+    expect(n.whisperQueue).toBeUndefined();
+  });
+
+  it('ghi chú chờ đã có lời thoại (nhập từ chỗ khác): bỏ khỏi hàng, không gọi whisper', async () => {
+    const n = recorded(); n.whisperQueue = { at: 1 };
+    n.transcript = [['me', 'Lời thoại có sẵn.', 0]]; n.tsource = 'browser';
+    ready();
+    await drainQueue();
+    expect(calls).toEqual([]);
+    expect(n.whisperQueue).toBeUndefined();
+    expect(n.transcript[0][1]).toBe('Lời thoại có sẵn.');
+  });
+
+  it('chép lời từ hàng chờ lỗi (server 500): ghi chú vẫn chờ, Tự xoá không xoá file; không thử lại liên tục trong phiên', async () => {
+    recCfg().keepDays = 7;
+    const old = Date.now() - 30 * 864e5;
+    const n = recorded('Họp cũ', old);
+    await whisperTranscribe(n.id, { confirmed: true, bg: true });
+    expect(n.whisperQueue).toBeTruthy();
+    vi.stubGlobal('fetch', vi.fn(async (url: string) => { calls.push(url); return new Response('boom', { status: 500 }); }));
+    ready();
+    await drainQueue();
+    expect(calls).toEqual([EP + '/inference']);
+    expect(n.whisperQueue).toBeTruthy();
+    expect(n.transcript).toEqual([]);
+    expect(JSON.parse(mem.get('tawny-v1')!).notes.find((x: any) => x.id === n.id).whisperQueue).toBeTruthy();
+    purgeOldAudio();
+    expect(n.audio).toBeTruthy();
+    await drainQueue();
+    expect(calls).toHaveLength(1);
+  });
+
+  it('app tắt giữa lúc chép lời từ hàng chờ: cờ chờ vẫn nằm trong bản lưu', async () => {
+    const n = recorded();
+    await whisperTranscribe(n.id, { confirmed: true, bg: true });
+    let release: (r: Response) => void = () => {};
+    vi.stubGlobal('fetch', vi.fn((url: string) => { calls.push(url); return new Promise<Response>(r => { release = r; }); }));
+    ready();
+    const p = drainQueue();
+    await vi.waitFor(() => expect(calls).toHaveLength(1));
+    expect(JSON.parse(mem.get('tawny-v1')!).notes.find((x: any) => x.id === n.id).whisperQueue).toBeTruthy();
+    release(new Response(JSON.stringify({ segments: [{ start: 0, end: 1, text: 'Xin chào cả nhóm.' }] }), { status: 200 }));
+    await p;
+    expect(n.whisperQueue).toBeUndefined();
+    expect(JSON.parse(mem.get('tawny-v1')!).notes.find((x: any) => x.id === n.id).whisperQueue).toBeUndefined();
   });
 });
 
