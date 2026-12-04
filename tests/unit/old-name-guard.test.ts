@@ -56,6 +56,14 @@ function repoFiles(): [string, string][] {
   return out;
 }
 
+/** Tên kênh IPC trong các lời gọi ipcMain/ipcRenderer/webContents (chuỗi literal), theo thứ tự gặp, không trùng */
+export function ipcChannels(files: Iterable<[string, string]>): string[] {
+  const call = /\b(?:ipcMain\.(?:handle|on)|ipcRenderer\.(?:send|sendSync|invoke|on)|webContents\.send|sender\.send|sender\.postMessage|wc\.send)\(\s*['"`]([^'"`]+)['"`]/g;
+  const out = new Set<string>();
+  for (const [, text] of files) for (const m of text.matchAll(call)) out.add(m[1]);
+  return [...out];
+}
+
 describe('không còn tên cũ trong repo', () => {
   it('quét mọi file ngoài thư mục lịch sử: không dòng nào còn tên cũ', () => {
     const files = repoFiles();
@@ -65,11 +73,18 @@ describe('không còn tên cũ trong repo', () => {
 
   it('kênh IPC trong electron/ và src/ đều bắt đầu bằng tawny:', () => {
     const code = repoFiles().filter(([f]) => /^(electron|src)\/.*\.ts$/.test(f));
-    const channels = new Set<string>();
-    const call = /\b(?:ipcMain\.(?:handle|on)|ipcRenderer\.(?:send|sendSync|invoke|on)|webContents\.send|sender\.send|sender\.postMessage|wc\.send)\(\s*['"`]([^'"`]+)['"`]/g;
-    for (const [, text] of code) for (const m of text.matchAll(call)) channels.add(m[1]);
-    expect(channels.size).toBeGreaterThan(30);
-    expect([...channels].filter(c => !c.startsWith('tawny:'))).toEqual([]);
+    const channels = ipcChannels(code);
+    expect(channels.length).toBeGreaterThan(30);
+    expect(channels.filter(c => !c.startsWith('tawny:'))).toEqual([]);
+  });
+
+  it('bộ quét kênh IPC bắt mọi cách gửi, kể cả xuống dòng', () => {
+    const sample = [
+      "ipcMain.handle('a:1', f); ipcMain.on(\"a:2\", f);",
+      "ipcRenderer.send('a:3'); ipcRenderer.sendSync('a:4'); ipcRenderer.invoke('a:5'); ipcRenderer.on('a:6', f);",
+      "win.webContents.send(\n  'a:7', x); e.sender.send('a:8'); e.sender.postMessage('a:9', {}, [p]); wc.send(`a:10`);",
+    ].join('\n');
+    expect(ipcChannels([['electron/x.ts', sample]])).toEqual(['a:1', 'a:2', 'a:3', 'a:4', 'a:5', 'a:6', 'a:7', 'a:8', 'a:9', 'a:10']);
   });
 });
 
