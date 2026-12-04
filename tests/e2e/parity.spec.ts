@@ -9,7 +9,7 @@ import pngjs from 'pngjs';
 
 const { PNG } = pngjs;
 const ROOT = process.cwd();
-const ORIGIN = 'http://localhost:4173';
+const ORIGIN = `http://localhost:${process.env.PW_PORT || 4173}`;
 const PROTO_URL = `${ORIGIN}/__spec__/index.html`;
 const APP_URL = `${ORIGIN}/`;
 const PROTO_HTML = readFileSync(path.join(ROOT, 'docs/spec/index.html'), 'utf8');
@@ -139,6 +139,15 @@ async function seedVietnamese(page: Page) {
 
 /** Dữ liệu sạch (context mới), rồi đặt settings.onboarded như nhau ở cả hai bên. */
 async function prepare(page: Page, url: string, shot: Shot) {
+  // Vùng chỉ app có (APP_ONLY) ẩn ngay từ lúc tải: ẩn sau khi đã vẽ thì phần bên dưới dời lên vị trí lẻ pixel và Chromium
+  // vẽ lại lệch 1 px so với prototype (khung .ask-box ở Trang chủ, CI run 47337813910)
+  const early = (shot.hide || []).filter(sel => APP_ONLY.has(sel));
+  if (early.length) {
+    await page.addInitScript(css => {
+      const add = () => { const st = document.createElement('style'); st.textContent = css; document.head.appendChild(st); };
+      if (document.head) add(); else document.addEventListener('DOMContentLoaded', add, { once: true });
+    }, `${early.join(', ')} { display: none !important; }`);
+  }
   if (shot.onboarded) {
     await page.goto(url + '#/home');
     await page.waitForFunction(k => !!localStorage.getItem(k), STORE_KEY, { timeout: 5000 });
