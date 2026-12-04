@@ -43,7 +43,7 @@ test('DOC-01 chưa có tài liệu thì không có tab Tài liệu; Viết tài 
 
   await writeMinutes(page);
   expect(fake.asked).toEqual(MINUTES);
-  await expect(page.locator('.doc-section h4')).toHaveText(MINUTES);
+  await expect(page.locator('.doc-section h3')).toHaveText(MINUTES);
   await expect(page.locator('[data-doc-sec="0"]')).toHaveText('- Purpose from the meeting');
   const last = page.locator('.doc-section').nth(5);
   await expect(last).toHaveClass(/is-empty/);
@@ -119,7 +119,7 @@ test('DOC-04 Mẫu ghi chú: hướng dẫn từng mục và văn phong lưu đ�
   await page.locator('[data-action="open-note-menu"]').click();
   await page.locator('[role="menu"] [data-action="doc-open"]').click();
   await modal(page).locator('[data-action="doc-write"]', { hasText: 'Client call' }).click();
-  await expect(page.locator('.doc-section h4')).toHaveText(['Context', 'Decisions'], { timeout: 10_000 });
+  await expect(page.locator('.doc-section h3')).toHaveText(['Context', 'Decisions'], { timeout: 10_000 });
   expect(fake.asked).toEqual(['Context', 'Decisions']);
   expect(prompts[1]).toContain('one bullet per decision, who decided');
   expect(prompts[0]).toContain('Formal and brief');

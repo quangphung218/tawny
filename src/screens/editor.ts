@@ -61,6 +61,7 @@ export function renderEditor(arg) {
     <div class="editor">
       <div class="editor-head">
         <div class="od-row" style="--od-gap:12px"><a class="btn btn-sm" href="#/notes">${icon('back', 'icon icon-sm')}${t('editor.back')}</a><span class="small muted od-truncate">${[f ? esc(f.name) : '', fmtDate(n.date), n.start].filter(Boolean).join(' · ')}</span><span class="od-fill"></span>${statusBadge(n)}</div>
+        <h1 class="sr-only" id="note-h1">${esc(n.title || t('editor.titlePlaceholder'))}</h1>
         <label class="sr-only" for="note-title-input">${t('editor.titleLabel')}</label>
         <input class="title-input" id="note-title-input" value="${esc(n.title)}" data-bind="title" data-note="${n.id}" placeholder="${t('editor.titlePlaceholder')}">
         <div class="meta-row">
@@ -99,7 +100,8 @@ export function renderEditor(arg) {
             <button class="tab" role="tab" aria-selected="${tab === 'analysis'}" tabindex="${tab === 'analysis' ? 0 : -1}" data-action="note-tab" data-value="analysis">${icon('tasks', 'icon icon-sm')}${t('editor.tab.analysis')}</button>
             ${docTabButton(n, tab)}
           </div></div>
-          <div class="pane-body" style="padding:0">${tab === 'enhanced' ? enhancedHtml(n) : tab === 'analysis' ? analysisHtml(n) : tab === 'doc' ? docHtml(n) : `<label class="sr-only" for="notes-area">${t('editor.notesArea.label')}</label><textarea class="notes-area" id="notes-area" data-bind="raw" data-note="${n.id}" placeholder="${t('editor.notesArea.placeholder')}">${esc(n.raw)}</textarea>${previewHtml(n)}`}</div>
+          ${tab === 'mine' ? '' : `<h2 class="sr-only" id="note-pane-h">${tab === 'enhanced' ? t('editor.tab.summary') : tab === 'analysis' ? t('editor.tab.analysis') : t('docs.tab')}</h2>`}
+          <div class="pane-body" style="padding:0" ${tab === 'mine' ? '' : 'tabindex="0" role="region" aria-labelledby="note-pane-h"'}>${tab === 'enhanced' ? enhancedHtml(n) : tab === 'analysis' ? analysisHtml(n) : tab === 'doc' ? docHtml(n) : `<label class="sr-only" for="notes-area">${t('editor.notesArea.label')}</label><textarea class="notes-area" id="notes-area" data-bind="raw" data-note="${n.id}" placeholder="${t('editor.notesArea.placeholder')}">${esc(n.raw)}</textarea>${previewHtml(n)}`}</div>
         </div>
         ${sidePaneHtml(n)}
       </div>
@@ -113,11 +115,11 @@ export function transcriptPaneHtml(n) {
   const body = lines ? `<div class="transcript" id="transcript-list" role="list" aria-label="${t('editor.t.listLabel')}" ${windowAttrs(n, w)}>${lines}${isRec && !rec.paused ? `<div class="t-line t-live"><span></span><span class="od-field"><span class="t-typing" aria-label="${t('editor.t.listening')}"><i></i><i></i><i></i></span><span class="t-interim" id="t-interim" aria-live="polite"></span></span></div>` : ''}</div>`
     : isRec ? `<div class="listen-state">${mascot(rec.paused ? 'idle' : 'listening')}<strong>${rec.paused ? t('editor.t.paused') : t('editor.t.listeningNow')}</strong><span class="small">${n.tsource === 'whisper-pending' && !liveOn() ? (usesBundled() && whisperModelMissingNow() ? t('editor.t.whisperNoModel') : t('editor.t.whisperAfter')) : t('editor.t.appearsHere')}</span><span class="t-interim" id="t-interim" aria-live="polite"></span></div>`
     : `<div class="listen-state">${mascot('sleep')}<strong>${t('editor.t.none')}</strong><span class="small">${t('editor.t.noneHint')}</span>${rec.active ? '' : `<span class="od-cluster" style="--od-gap:8px;justify-content:center"><button class="btn btn-primary btn-sm" data-action="rec-start" data-note="${n.id}">${icon('mic', 'icon icon-sm')}${t('editor.t.recordNow')}</button><button class="btn btn-sm" data-action="import-audio" data-note="${n.id}">${icon('download', 'icon icon-sm')}${t('editor.t.upload')}</button></span>`}</div>`;
-  return `<div class="pane-head"><h3>${t('editor.t.heading')}</h3>${n.transcript.length ? `<span class="small muted od-nowrap t-count">${t('editor.t.count', { count: n.transcript.length })}</span><button class="btn btn-icon btn-sm" data-action="copy-transcript" data-note="${n.id}" aria-label="${t('editor.t.copy')}">${icon('copy', 'icon icon-sm')}</button>` : ''}</div>${isRec ? micWarnHtml('pane') : ''}${audioStripHtml(n)}${tSourceHtml(n)}${marksHtml(n)}<div class="pane-body" id="transcript-body">${body}</div>`;
+  return `<div class="pane-head"><h2>${t('editor.t.heading')}</h2>${n.transcript.length ? `<span class="small muted od-nowrap t-count">${t('editor.t.count', { count: n.transcript.length })}</span><button class="btn btn-icon btn-sm" data-action="copy-transcript" data-note="${n.id}" aria-label="${t('editor.t.copy')}">${icon('copy', 'icon icon-sm')}</button>` : ''}</div>${isRec ? micWarnHtml('pane') : ''}${audioStripHtml(n)}${tSourceHtml(n)}${marksHtml(n)}<div class="pane-body" id="transcript-body">${body}</div>`;
 }
 function enhancedHtml(n) {
   const vs = versionsOf(n); const viewId = (ui.viewVer || {})[n.id] || n.vActive; let vi = vs.findIndex(v => v.id === viewId); if (vi < 0) vi = vs.length - 1;
-  const ver = vs[vi]; const e = (ver && versionData(n, ver)) || n.enhanced; const old = ver && ver.id !== n.vActive; const ce = old ? 'false' : 'true'; const sec = (color, title, inner) => `<section class="enh-section"><h4><span class="dot" style="background:${color}"></span>${title}</h4>${inner}</section>`;
+  const ver = vs[vi]; const e = (ver && versionData(n, ver)) || n.enhanced; const old = ver && ver.id !== n.vActive; const ce = old ? 'false' : 'true'; const sec = (color, title, inner) => `<section class="enh-section"><h3><span class="dot" style="background:${color}"></span>${title}</h3>${inner}</section>`;
   if (!e.times) attachTimes(n, e);
   const bullets = (arr, key) => arr.length ? `<ul class="bullets">${arr.map((x, i) => `<li><span class="enh-item"><span contenteditable="${ce}" data-enh="${key}" data-index="${i}" data-note="${n.id}" spellcheck="false">${esc(x)}</span>${timeBtn(n, e, key, i)}</span></li>`).join('')}</ul>` : `<p class="muted small">${t('editor.enh.empty')}</p>`;
   const owners = Object.keys(PEOPLE).filter(id => n.attendees.includes(id) || id === 'me');
@@ -135,7 +137,7 @@ function enhancedHtml(n) {
 function chatPaneHtml(n) {
   const log = (n.chat || []);
   const suggestions = [t('editor.chat.suggest1'), t('editor.chat.suggest2'), t('editor.chat.suggest3'), t('editor.chat.suggest4'), t('editor.chat.suggest5')];
-  return `<div class="pane-head"><h3>${t('editor.askMeeting')}</h3><button class="btn btn-icon btn-sm" data-action="toggle-chat" aria-label="${t('editor.chat.close')}">${icon('x', 'icon icon-sm')}</button></div>
+  return `<div class="pane-head"><h2>${t('editor.askMeeting')}</h2><button class="btn btn-icon btn-sm" data-action="toggle-chat" aria-label="${t('editor.chat.close')}">${icon('x', 'icon icon-sm')}</button></div>
   <div class="pane-body"><div class="chat-panel">
     <div class="chat-log" id="chat-log" aria-live="polite">
       ${log.length ? log.map(m => `<div class="bubble ${m.role === 'me' ? 'bubble-me' : 'bubble-ai'}">${m.html || esc(m.text)}</div>`).join('') : `<div class="bubble bubble-ai">${t(n.enhanced ? 'editor.chat.welcome' : 'editor.chat.welcomeNoSummary', { title: esc(n.title) })}</div>`}
@@ -287,9 +289,9 @@ function analysisHtml(n) {
       <div class="od-stat"><strong class="od-nowrap">${total}</strong><span>${t('editor.ana.words')}</span></div>
       <div class="od-stat"><strong class="od-nowrap">${wpm ? t('editor.ana.wpm', { n: wpm }) : '—'}</strong><span>${t('editor.ana.pace')}</span></div>
     </div>
-    ${share.length ? `<section class="enh-section"><h4><span class="dot" style="background:var(--c-sky)"></span>${t('editor.ana.share')}</h4><ul class="ana-bars">${share.map(([who, c]: [string, any]) => { const p = Math.round(c / total * 100); return `<li><span class="ana-name od-truncate">${esc(whoName(n, who))}</span><span class="ana-track" aria-hidden="true"><span style="transform:scaleX(${p / 100})"></span></span><span class="ana-pct od-nowrap">${p}%</span></li>`; }).join('')}</ul></section>` : ''}
-    ${keys.length ? `<section class="enh-section"><h4><span class="dot" style="background:var(--sun)"></span>${t('editor.ana.keywords')}</h4><div class="od-cluster" style="--od-gap:6px">${keys.map(([w, c]) => `<span class="tag">${esc(w)}<span class="chip-count">${c}</span></span>`).join('')}</div></section>` : ''}
-    <section class="enh-section"><h4><span class="dot" style="background:var(--accent)"></span>${t('editor.ana.reminders')}</h4>${reminders.length ? `<ul class="bullets">${reminders.map(l => `<li><span>${esc(l[1])}</span></li>`).join('')}</ul>` : `<p class="muted small">${t('editor.ana.noReminders')}</p>`}</section>
+    ${share.length ? `<section class="enh-section"><h3><span class="dot" style="background:var(--c-sky)"></span>${t('editor.ana.share')}</h3><ul class="ana-bars">${share.map(([who, c]: [string, any]) => { const p = Math.round(c / total * 100); return `<li><span class="ana-name od-truncate">${esc(whoName(n, who))}</span><span class="ana-track" aria-hidden="true"><span style="transform:scaleX(${p / 100})"></span></span><span class="ana-pct od-nowrap">${p}%</span></li>`; }).join('')}</ul></section>` : ''}
+    ${keys.length ? `<section class="enh-section"><h3><span class="dot" style="background:var(--sun)"></span>${t('editor.ana.keywords')}</h3><div class="od-cluster" style="--od-gap:6px">${keys.map(([w, c]) => `<span class="tag">${esc(w)}<span class="chip-count">${c}</span></span>`).join('')}</div></section>` : ''}
+    <section class="enh-section"><h3><span class="dot" style="background:var(--accent)"></span>${t('editor.ana.reminders')}</h3>${reminders.length ? `<ul class="bullets">${reminders.map(l => `<li><span>${esc(l[1])}</span></li>`).join('')}</ul>` : `<p class="muted small">${t('editor.ana.noReminders')}</p>`}</section>
   </div>`;
 }
 

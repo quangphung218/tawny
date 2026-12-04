@@ -57,12 +57,12 @@ export function renderNotes() {
         ${tagRail}
         ${askInNotes() ? askBoxHtml('notes') : ''}
         ${groups.length ? groups.map(g => `<h2 class="group-label">${g.label}</h2><div class="list stagger">${g.items.map(noteRow).join('')}</div>`).join('') + moreBtn
-          : `<div class="empty">${mascot('sleep')}<h3>${t('notes.noMatch.title')}</h3><p>${emptyText} ${t('notes.noMatch.hint')}</p><button class="btn" data-action="notes-clear">${icon('x')}${t('notes.clearFilters')}</button></div>`}
+          : `<div class="empty">${mascot('sleep')}<h2>${t('notes.noMatch.title')}</h2><p>${emptyText} ${t('notes.noMatch.hint')}</p><button class="btn" data-action="notes-clear">${icon('x')}${t('notes.clearFilters')}</button></div>`}
       </div>
     </div>`}
   </section>`;
 }
 /* Kho trống: không có gì để tìm hay lọc nên ẩn ô tìm, chip và thư mục, mời tạo ghi chú đầu tiên. */
 function notesEmpty() {
-  return `<div class="empty">${mascot('idle')}<h3>${t('notes.empty.title')}</h3><p>${t('notes.empty.body')}</p><div class="od-cluster" style="--od-gap:8px;justify-content:center"><a class="btn" href="#/new">${icon('plus')}${t('notes.newNote')}</a><button class="btn" data-action="new-rec" ${rec.active ? `aria-disabled="true" title="${t('notes.otherActive')}"` : ''}>${icon('mic')}${t('notes.recordNow')}</button></div></div>`;
+  return `<div class="empty">${mascot('idle')}<h2>${t('notes.empty.title')}</h2><p>${t('notes.empty.body')}</p><div class="od-cluster" style="--od-gap:8px;justify-content:center"><a class="btn" href="#/new">${icon('plus')}${t('notes.newNote')}</a><button class="btn" data-action="new-rec" ${rec.active ? `aria-disabled="true" title="${t('notes.otherActive')}"` : ''}>${icon('mic')}${t('notes.recordNow')}</button></div></div>`;
 }

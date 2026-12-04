@@ -130,7 +130,7 @@
 /* Tài liệu viết theo mẫu (#57) */
 .doc-bar { flex-wrap: wrap; }
 .doc-pick-h { margin: var(--s4) 0 var(--s2); }
-.doc-section .od-row h4 { margin: 0; }
+.doc-section .od-row h3 { margin: 0; }
 .doc-body { white-space: pre-wrap; font-size: var(--fs-sm); line-height: 1.65; padding: var(--s2) var(--s3); border-radius: var(--r-sm); min-height: 2.2em; }
 .doc-body:hover { background: var(--surface-2); }
 .doc-body:focus-visible { outline: var(--ring); outline-offset: var(--ring-gap); }

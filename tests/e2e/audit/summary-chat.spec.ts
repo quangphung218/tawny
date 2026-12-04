@@ -223,9 +223,9 @@ test('TT-14 mốc thời gian, không có file: khung Lời thoại cuộn tới
   await expect(page.locator('#transcript-list .t-line.is-flash')).toHaveCount(0, { timeout: 5_000 });
   // Đang mở Hỏi đáp
   await page.locator('.toolbar [data-action="toggle-chat"]').click();
-  await expect(page.locator('#side-pane .pane-head h3')).toHaveText('Ask about meeting');
+  await expect(page.locator('#side-pane .pane-head h2')).toHaveText('Ask about meeting');
   await seek.click();
-  await expect(page.locator('#side-pane .pane-head h3')).toHaveText('Transcript');
+  await expect(page.locator('#side-pane .pane-head h2')).toHaveText('Transcript');
   const line = page.locator('#transcript-list .t-line.is-flash');
   await expect(line).toHaveCount(1);
   await expect(line).toHaveAttribute('data-t', '78');
@@ -439,7 +439,7 @@ test('HD-08 giữ lịch sử hỏi đáp: sang Trang chủ rồi mở lại, v�
 test('HD-09 + HD-10 Đóng hỏi đáp bằng nút và Esc; ⌘/Ctrl+J nhảy giữa ô ghi chú và ô hỏi', async ({ page }) => {
   await openApp(page, { settings: LLM_READY });
   await openNote(page, SHORT_ID);
-  const head = page.locator('#side-pane .pane-head h3');
+  const head = page.locator('#side-pane .pane-head h2');
   await openChat(page);
   await page.locator('#side-pane [data-action="toggle-chat"][aria-label="Close Q&A"]').click();
   await expect(head).toHaveText('Transcript');

@@ -1,0 +1,9 @@
+/* Sửa bố cục và a11y theo QA (#68, #69, #74). Năm file CSS gốc giữ nguyên văn prototype nên sửa ở đây. */
+
+/* #69: tiêu đề của trạng thái trống ngay dưới h1 là h2 (không nhảy cấp), giữ cỡ chữ h3 như prototype */
+.empty > h2 { font-size: var(--fs-lg); }
+/* #69: trình soạn có h1 (ẩn, tên ghi chú) nên tiêu đề khung Lời thoại / Hỏi về cuộc họp là h2, giữ cỡ của .pane-head h3 */
+.pane-head h2 { font-size: var(--fs-md); flex: 1; min-width: 0; }
+/* #69: mục của Bản tóm tắt, Phân tích, tài liệu là h3 (dưới h2 ẩn của khung), giữ kiểu .enh-section h4 của prototype */
+.enh-section h3 { display: flex; align-items: center; gap: var(--s2); font-size: var(--fs-md); }
+.enh-section h3 .dot { width: 14px; height: 14px; border-radius: 5px; border: 1.5px solid var(--outline); flex: none; }

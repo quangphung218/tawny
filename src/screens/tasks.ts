@@ -27,12 +27,12 @@ export function renderTasks() {
       <div class="filters" role="group" aria-label="${t('tasks.status')}" style="margin:0">${stChip('open', t('tasks.status.open'), scoped.filter(x => !x.action.done).length)}${stChip('done', t('tasks.status.done'), scoped.filter(x => x.action.done).length)}${stChip('all', t('tasks.status.all'), scoped.length)}</div>
     </div>
     ${groups.length ? groups.map(g => `<div class="task-group-title"><h2 class="od-fill"><a class="group-link" href="#/note/${g.note.id}">${esc(g.note.title)}</a></h2>${sampleBadge(g.note)}<span class="small muted od-nowrap">${fmtDate(g.note.date)}</span></div><ul class="list stagger">${g.items.map(row).join('')}</ul>`).join('')
-      : `<div class="empty">${mascot(ui.tasksStatus === 'open' ? 'done' : 'sleep')}<h3>${emptyText[0]}</h3><p>${emptyText[1]}</p>${ui.tasksStatus !== 'all' ? `<button class="btn" data-action="tasks-status" data-value="all">${t('tasks.showAll')}</button>` : `<a class="btn btn-primary" href="#/notes">${t('tasks.openNotes')}</a>`}</div>`}`}
+      : `<div class="empty">${mascot(ui.tasksStatus === 'open' ? 'done' : 'sleep')}<h2>${emptyText[0]}</h2><p>${emptyText[1]}</p>${ui.tasksStatus !== 'all' ? `<button class="btn" data-action="tasks-status" data-value="all">${t('tasks.showAll')}</button>` : `<a class="btn btn-primary" href="#/notes">${t('tasks.openNotes')}</a>`}</div>`}`}
   </section>`;
 }
 /* Chưa từng có việc: câu theo bộ lọc ("Không còn việc nào đang mở") sẽ sai nghĩa, nên ẩn chip và mời tóm tắt. */
 function tasksEmpty() {
   const cta = state.notes.length ? `<a class="btn" href="#/notes">${icon('notes')}${t('tasks.openNotes')}</a>`
     : `<button class="btn" data-action="new-rec" ${rec.active ? `aria-disabled="true" title="${t('tasks.otherActive')}"` : ''}>${icon('mic')}${t('tasks.recordNow')}</button>`;
-  return `<div class="empty">${mascot('idle')}<h3>${t('tasks.empty.allTitle')}</h3><p>${t('tasks.none.body')}</p>${cta}</div>`;
+  return `<div class="empty">${mascot('idle')}<h2>${t('tasks.empty.allTitle')}</h2><p>${t('tasks.none.body')}</p>${cta}</div>`;
 }
