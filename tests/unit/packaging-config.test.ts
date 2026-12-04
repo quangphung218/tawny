@@ -44,6 +44,14 @@ describe('electron-builder.yml: danh tính Tawny và đích 3 OS', () => {
     // release.yml dừng nếu thiếu đúng các tên này
     const check = release.jobs.publish.steps.find((s: any) => /latest-mac\.yml/.test(s.run || '')).run as string;
     for (const f of files) expect(check).toContain(`'${f.replace('<version>', '*')}'`);
+    // Lệnh cài trong README (Tawny-*.AppImage, ./Tawny-*.deb…) phải khớp ít nhất một tên file thật
+    const globs = [...read('README.md').matchAll(/\b([Tt]awny[-_][^`\s]*\*[^`\s]*\.(?:AppImage|deb|dmg|exe))\b/g)].map(m => m[1]);
+    expect(globs.length).toBeGreaterThanOrEqual(2);
+    const real = files.map(f => f.replace('<version>', '0.2.0'));
+    for (const g of globs) {
+      const re = new RegExp(`^${g.replace(/[.+?^${}()|[\]\\]/g, '\\$&').replace(/\*/g, '.*')}$`);
+      expect(real.some(f => re.test(f)), g).toBe(true);
+    }
   });
   it('mac.extendInfo: tên hiển thị Tawny, câu xin quyền tiếng Anh nói rõ dùng mic/lịch để làm gì, không còn chữ có dấu tiếng Việt', () => {
     const info = builder.mac.extendInfo as Record<string, string>;
