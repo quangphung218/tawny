@@ -126,5 +126,27 @@ const vi: AreaShape<'ai'> = {
   'cmp.questions': 'Câu hỏi còn mở',
   'cmp.title': 'So sánh hai bản tóm tắt',
   'proc.saved': 'Đã lưu bản ghi.',
+  // Tóm tắt nhanh trên máy, không dùng AI (#66)
+  'local.label': 'Tóm tắt nhanh trên máy, chưa dùng AI. Các câu được chọn từ ghi chú và lời thoại của bạn.',
+  'local.redo': 'Tóm tắt lại bằng AI',
+  'local.use': 'Tóm tắt nhanh',
+  'local.done': 'Đã có bản tóm tắt nhanh, gom được {count} việc cần làm. Chưa dùng AI.',
+  'local.nothing': 'Chưa đủ chữ để tóm tắt nhanh. Gõ vài dòng hoặc ghi âm trước.',
+  'local.ver': 'Tóm tắt nhanh (chưa dùng AI)',
+  // Chưa có AI khi tóm tắt (#65)
+  'noAi.title': 'Chưa có AI để tóm tắt',
+  'noAi.body': 'Chọn một model đang chạy trên máy rồi tóm tắt. Hoặc tóm tắt nhanh ngay: Tawny chọn các câu chính trong ghi chú và lời thoại, không dùng AI.',
+  'noAi.summarize': 'Tóm tắt bằng AI',
+  // Chọn AI trên máy bằng một lần bấm (onboarding và hộp trên)
+  'quick.find': 'Tìm AI trên máy',
+  'quick.notChecked': 'Tawny có thể tìm Ollama và LM Studio đang chạy trên máy này.',
+  'quick.checking': 'Đang tìm Ollama và LM Studio trên máy…',
+  'quick.notFound': 'Chưa thấy Ollama hay LM Studio chạy trên máy này.',
+  'quick.noModels': 'Đã thấy app AI trên máy nhưng chưa có model. Tải một model trong app đó rồi bấm Thử lại.',
+  'quick.modelsOf': 'Model trong {provider}',
+  'quick.using': 'Tóm tắt bằng {model}.',
+  'quick.retry': 'Thử lại',
+  'quick.cloudHint': 'Muốn dùng Anthropic, OpenAI hay Google thì mở Model AI.',
+  'quick.cloudLater': 'Có thể kết nối Anthropic, OpenAI hay Google sau, ở Model AI.',
 };
 export default vi;

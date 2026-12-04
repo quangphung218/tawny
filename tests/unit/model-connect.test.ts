@@ -274,13 +274,14 @@ describe('Model AI: bản web', () => {
 });
 
 describe('Chưa chọn model tóm tắt', () => {
-  it('Tóm tắt: mở hộp có nút Mở Model AI, không chạy kết quả mẫu', () => {
+  it('Tóm tắt: mở hộp "Chưa có AI" có link Mở Model AI và nút Tóm tắt nhanh, không tự chạy kết quả nào (#65, #66)', () => {
     const n: any = state.notes.find(x => x.id === 'n-retro'); n.enhanced = null; delete n.versions;
     aiCfg().llm.model = '';
     enhance(n.id);
     vi.advanceTimersByTime(5000);
-    expect(modalTitle()).toBe('No summary model selected');
-    expect(document.querySelector('.modal-foot a[href="#/ai"]')!.textContent).toContain('Open AI models');
+    expect(modalTitle()).toBe('No AI set up for summaries');
+    expect(document.querySelector('.modal a[href="#/ai"]')!.textContent).toContain('Open AI models');
+    expect(document.querySelector('.modal-foot [data-action="sum-local"]')!.textContent).toContain('Make a quick summary');
     expect(n.enhanced).toBeNull();
   });
   it('Hỏi đáp: mở cùng hộp, không thêm câu hỏi hay câu trả lời mẫu', () => {

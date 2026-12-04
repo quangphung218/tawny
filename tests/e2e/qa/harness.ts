@@ -1,3 +1,4 @@
+import { skipSetupSteps } from '../onboard-steps';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { createServer, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
@@ -72,7 +73,7 @@ export class QaApp {
     await this.page.waitForFunction(k => !!localStorage.getItem(k), STORE_KEY);
     if (!first) {
       if (onboarding === 'any') await expect(this.page.locator('#view h1, #onboard-root h1').first()).toBeVisible({ timeout: 15_000 });
-      else if (onboarding) await expect(this.page.locator('#onboard-root')).toContainText('Bước 1 / 2');
+      else if (onboarding) await expect(this.page.locator('#onboard-root')).toContainText('Bước 1 / 4');
       else await this.ready();
       return;
     }
@@ -99,7 +100,7 @@ export class QaApp {
     await p.locator('[data-form="ob-name"] button[type="submit"]').click();
     await p.locator('#ob-agree-field label.check').click();
     await expect(p.locator('#ob-agree')).toBeChecked();
-    await p.locator('[data-action="ob-finish"]').click();
+    await skipSetupSteps(p);
   }
 
   /** Thoát êm như ⌘Q (before-quit chạy) rồi mở lại cùng dữ liệu */

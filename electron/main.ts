@@ -15,6 +15,7 @@ import { APP_NAME, getMainLocale, onMainLocaleChange, setMainLocale, t } from '.
 import { devEnv, stripSwitches } from './launch-guard.js';
 import { killMeetingDetectNow, setupMeetingDetect } from './meeting-detect.js';
 import { killSystemAudioNow, setupSystemAudio } from './system-audio.js';
+import { setupWhisperModels, wipeModelChoice } from './whisper-download.js';
 import { killWhisperNow, prepareWhisper, stopWhisper, useWhisper, warmWhisper, whisperEndpoint, whisperLogFile, whisperRunning } from './whisper.js';
 import { destroyPopup, hidePopup, isPopupAction, isPopupSender, popupHover, popupResize, refreshPopup, setupMeetingPopup, showPopup } from './meeting-popup.js';
 import { clearNotifyBadge, setupNotify } from './notify.js';
@@ -127,7 +128,17 @@ function setupPermissions() {
     }
   });
   ipcMain.handle('tawny:ask-microphone', e => (isAppUrl(e.senderFrame?.url || '') ? askMic() : false));
+  // Bước micro ở onboarding (#65): mở đúng mục quyền micro của hệ điều hành. Đường dẫn cố định, renderer không truyền gì vào.
+  ipcMain.handle('tawny:open-mic-settings', async e => {
+    const url = MIC_SETTINGS_URL[process.platform as 'darwin' | 'win32'];
+    if (!isAppUrl(e.senderFrame?.url || '') || !url) return false;
+    await shell.openExternal(url); return true;
+  });
 }
+const MIC_SETTINGS_URL: Partial<Record<NodeJS.Platform, string>> = {
+  darwin: 'x-apple.systempreferences:com.apple.preference.security?Privacy_Microphone',
+  win32: 'ms-settings:privacy-microphone',
+};
 
 /* ---------- Gọi server AI trên máy (Ollama, LM Studio, whisper.cpp) thay cho fetch của renderer ----------
    net.fetch ở tiến trình chính không gửi Origin app://tawny nên Ollama không cần OLLAMA_ORIGINS, LM Studio không cần bật CORS. */
@@ -228,7 +239,7 @@ function setupSecrets() {
     await wipeUserData({
       clearStorageData: o => session.defaultSession.clearStorageData(o as Electron.ClearStorageDataOptions),
       clearCache: () => session.defaultSession.clearCache(),
-      stopJobs: killDiarizeNow,
+      stopJobs: () => { killDiarizeNow(); wipeModelChoice(); },
       userData: app.getPath('userData'),
     });
     return true;
@@ -470,6 +481,7 @@ if (primary) app.whenReady().then(async () => {
   app.on('will-quit', killDiarizeNow);
   process.on('exit', killDiarizeNow);
   await setupWhisper();
+  setupWhisperModels(isAppUrl);
   // Báo xử lý nền xong khi cửa sổ ẩn (#76); file mở từ Finder/Dock (#75). Đăng ký trước khi tạo cửa sổ: trang báo sẵn sàng ngay lúc nạp
   setupNotify({ isAppUrl, window: () => mainWindow, show: showMainWindow });
   setupOpenFiles({ isAppUrl, show: showMainWindow });

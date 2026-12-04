@@ -37,16 +37,20 @@ Trong thư mục Ứng dụng, app có tên `Tawny`. Khi mở, cửa sổ và c�
 
 ![Trang chủ: cuộc họp hôm nay, ghi chú gần đây và việc cần làm](media/vi-home.png)
 
-Mở `Tawny` trong thư mục Ứng dụng. Lần đầu có hai bước:
+Mở `Tawny` trong thư mục Ứng dụng. Lần đầu có bốn bước:
 
-1. **Bước 1 / 2**: "Xin chào, mình là Tawny!". Gõ tên vào ô "Mình nên gọi bạn là gì?" (không bắt buộc), bấm **Tiếp tục**.
-2. **Bước 2 / 2**: "Dữ liệu của bạn ở đâu". Đọc 7 điều về quyền riêng tư, tích ô **Tôi đã đọc và đồng ý**, rồi bấm **Đồng ý và bắt đầu**.
+1. **Bước 1 / 4**: "Xin chào, mình là Tawny!". Gõ tên vào ô "Mình nên gọi bạn là gì?" (không bắt buộc), bấm **Tiếp tục**.
+2. **Bước 2 / 4**: "Dữ liệu của bạn ở đâu". Đọc 7 điều về quyền riêng tư, tích ô **Tôi đã đọc và đồng ý**, rồi bấm **Đồng ý và tiếp tục**.
+3. **Bước 3 / 4**: thử micro. Bấm **Thử micro** rồi nói vài câu. Micro bị chặn thì app chỉ chỗ bật quyền. Bấm **Để sau** để bỏ qua.
+4. **Bước 4 / 4**: AI tóm tắt. App tìm Ollama hoặc LM Studio trên máy; bấm một model để dùng. Bấm **Bắt đầu dùng Tawny**, hoặc **Để sau, bắt đầu dùng Tawny** nếu muốn chọn model sau.
+
+Bước nào bỏ qua thì thẻ "Bắt đầu với Tawny" ở Trang chủ ghi lại cho tới khi bạn làm xong.
 
 Sau đó app mở Trang chủ với vài ghi chú mẫu để bạn xem thử. Dải "Đang xem dữ liệu mẫu" ở đầu trang có nút **Xoá dữ liệu mẫu**. Ghi chú bạn tự tạo không bị xoá.
 
 Thẻ "Bắt đầu với Tawny" dẫn bạn qua 3 bước: ghi âm thử, tóm tắt ghi chú vừa ghi, xem việc cần làm. Bấm **Ẩn hướng dẫn** nếu không cần.
 
-Trước khi tóm tắt được, bạn cần chọn một model AI. Xem [Chọn và kết nối model AI](#chọn-và-kết-nối-model-ai).
+Chưa chọn model AI thì ghi xong Tawny tự làm **tóm tắt nhanh** ngay trên máy: chọn câu chính, quyết định và việc cần làm từ lời thoại, có nhãn "Tóm tắt nhanh trên máy, chưa dùng AI". Muốn tóm tắt tốt hơn thì chọn model AI ([Chọn và kết nối model AI](#chọn-và-kết-nối-model-ai)) rồi bấm **Tóm tắt lại bằng AI**.
 
 ## Cấp quyền micro và âm thanh của máy
 
@@ -88,7 +92,7 @@ Lần đầu bật **Cài đặt** › **Lịch** › **Lịch trên máy Mac**,
 
 Mở **Model AI** ở thanh bên. Màn này có hai khối:
 
-- **Bước 1 · Chuyển giọng nói thành chữ**: dùng whisper.cpp đi kèm app, chạy ngay trên máy, không cần mạng. Bạn không phải làm gì.
+- **Bước 1 · Chuyển giọng nói thành chữ**: dùng whisper.cpp đi kèm app, chạy ngay trên máy, không cần mạng. Bạn không phải làm gì. Muốn chép lời chính xác hơn hay nhanh hơn thì tải model khác trong danh sách (tải, tạm dừng, tiếp tục), rồi bấm **Dùng model này**.
 - **Bước 2 · Tóm tắt và hỏi đáp**: bạn phải tự chọn. App không chọn sẵn model nào.
 
 Tawny hỗ trợ các nhà cung cấp sau cho tóm tắt và hỏi đáp:

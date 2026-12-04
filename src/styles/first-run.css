@@ -53,3 +53,31 @@
   .start-done .mascot { width: 72px; height: 72px; }
   .start-done .btn { grid-column: 1 / -1; }
 }
+/* #65 Mục "Đã để sau lúc thiết lập" trong thẻ Bắt đầu: micro chưa thử, chưa chọn AI */
+.start-setup { display: grid; gap: var(--s2); }
+.start-setup ul { display: grid; gap: var(--s2); margin: 0; padding: 0; list-style: none; }
+.start-setup li { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2) var(--s3); padding: var(--s2) var(--s3); border: 1.5px dashed var(--line-strong); border-radius: var(--r-ctl); }
+.start-setup li > span { flex: 1 1 24ch; min-width: 0; }
+/* #65 Onboarding bước Micro và AI */
+.ob-mic { display: grid; gap: var(--s3); }
+.ob-mic .pc-level { min-width: 0; }
+.ob-mic #ob-mic-status { display: inline-flex; align-items: center; gap: var(--s2); min-width: 0; }
+.ob-mic #ob-mic-status.is-warn { color: var(--danger); font-weight: 700; }
+.ob-facts { margin: 0; }
+/* Chọn AI nhanh (ai/quick-setup.ts): onboarding và hộp "Chưa có AI" */
+.ai-quick { display: grid; gap: var(--s3); padding: var(--s3); border: 1.5px solid var(--line-strong); border-radius: var(--r-ctl); background: var(--surface-2); }
+.quick-prov { display: grid; gap: var(--s2); }
+.quick-models .btn { max-width: 100%; overflow-wrap: anywhere; }
+.quick-using { display: flex; align-items: center; gap: var(--s2); margin: 0; font-weight: 700; }
+/* #66 Nhãn bản tóm tắt nhanh (chưa dùng AI) trong khung Bản tóm tắt */
+.enh-local { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2); margin: 0 0 var(--s3); padding: var(--s2) var(--s3); border: 1.5px solid var(--line-strong); border-radius: var(--r-ctl); background: var(--surface-2); }
+.enh-local > span { flex: 1 1 28ch; min-width: 0; }
+/* #56 Model AI › whisper.cpp: bảng model tải theo nhu cầu (src/desktop/whisper-models.ts) */
+.wm-table { display: grid; gap: var(--s2); }
+.wm-list { display: grid; gap: var(--s2); margin: 0; padding: 0; list-style: none; }
+.wm-row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2) var(--s3); padding: var(--s2) var(--s3); border: 1.5px solid var(--line-strong); border-radius: var(--r-ctl); background: var(--surface-2); }
+.wm-row.is-active { border-color: var(--brand); }
+.wm-row .od-field { min-width: 18ch; }
+.wm-row .progress { display: block; max-width: 280px; }
+.wm-err { display: inline-flex; align-items: center; gap: var(--s1); color: var(--danger); }
+.wm-acts { flex: none; }

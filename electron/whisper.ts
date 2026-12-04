@@ -1,7 +1,7 @@
 import { spawn, type ChildProcess } from 'node:child_process';
 import { createServer, type Server } from 'node:net';
 import { randomBytes } from 'node:crypto';
-import { createWriteStream, existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync, type WriteStream } from 'node:fs';
+import { createWriteStream, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync, type WriteStream } from 'node:fs';
 import path from 'node:path';
 import { app } from 'electron';
 import { devEnv } from './launch-guard.js';
@@ -24,19 +24,43 @@ const STOP_GRACE_MS = 2000;
 /** Bản đóng gói: Contents/Resources/whisper. Chạy từ mã nguồn (electron:dev, e2e): resources/whisper trong repo. */
 function whisperRoot() { return app.isPackaged ? path.join(process.resourcesPath, 'whisper') : path.join(app.getAppPath(), 'resources', 'whisper'); }
 
-/** Biến môi trường (test e2e, chạy thử từ mã nguồn) đè lên resources/whisper: TAWNY_WHISPER_BIN=off để tắt hẳn. Bản đóng gói bỏ qua. */
+/** Thư mục model người dùng tải về (#56): <userData>/models/whisper */
+export function userModelDir() { return path.join(app.getPath('userData'), 'models', 'whisper'); }
+/** File ghi model người dùng chọn ({ file: 'ggml-….bin' }); không có hay file đã bị xoá thì dùng model đóng gói */
+function selectionFile() { return path.join(app.getPath('userData'), 'whisper-model.json'); }
+export function selectedUserModel(): string {
+  try {
+    const f = String(JSON.parse(readFileSync(selectionFile(), 'utf8')).file || '');
+    if (!/^ggml-[A-Za-z0-9._-]+\.bin$/.test(f)) return '';
+    const p = path.join(userModelDir(), f);
+    return existsSync(p) ? p : '';
+  } catch { return ''; }
+}
+/** Ghi model người dùng chọn; '' là quay về model đóng gói */
+export function saveSelection(file: string) {
+  if (!file) { try { rmSync(selectionFile(), { force: true }); } catch { /* không có */ } return; }
+  writeFileSync(selectionFile(), JSON.stringify({ file }));
+}
+/** Model đóng gói trong app (resources/whisper/models), '' nếu không có */
+export function bundledModel(): string {
+  const dir = path.join(whisperRoot(), 'models');
+  // Ưu tiên model mặc định, không có thì lấy file ggml-*.bin đầu tiên (fetch-whisper.sh tải theo WHISPER_MODEL)
+  const files = existsSync(dir) ? readdirSync(dir).filter(f => /^ggml-.*\.bin$/.test(f)).sort() : [];
+  const pick = files.includes(DEFAULT_MODEL) ? DEFAULT_MODEL : files[0];
+  return pick ? path.join(dir, pick) : '';
+}
+
+/** Biến môi trường (test e2e, chạy thử từ mã nguồn) đè lên resources/whisper: TAWNY_WHISPER_BIN=off để tắt hẳn. Bản đóng gói bỏ qua.
+    Thứ tự chọn model: TAWNY_WHISPER_MODEL (whisper:dev, electron:dev luôn đặt, nên lúc dev chọn model trong app không có tác dụng)
+    > model người dùng chọn (#56) > model đóng gói. */
 function findServer(): { bin: string; model: string; vad: string } | null {
   const envBin = devEnv('TAWNY_WHISPER_BIN');
   if (envBin === 'off') return null;
   const root = whisperRoot();
   const bin = envBin || path.join(root, 'bin', BIN_NAME);
-  let model = devEnv('TAWNY_WHISPER_MODEL') || '';
+  let model = devEnv('TAWNY_WHISPER_MODEL') || selectedUserModel();
   if (!model) {
-    const dir = path.join(root, 'models');
-    // Ưu tiên model mặc định, không có thì lấy file ggml-*.bin đầu tiên (fetch-whisper.sh tải theo WHISPER_MODEL)
-    const files = existsSync(dir) ? readdirSync(dir).filter(f => /^ggml-.*\.bin$/.test(f)).sort() : [];
-    const pick = files.includes(DEFAULT_MODEL) ? DEFAULT_MODEL : files[0];
-    if (pick) model = path.join(dir, pick);
+    model = bundledModel();
   }
   if (!existsSync(bin) || !model || !existsSync(model)) return null;
   // Không có model VAD (whisper:dev cũ) thì vẫn chạy, chỉ không có --vad
@@ -196,6 +220,29 @@ export async function useWhisper(url: string): Promise<{ ok: boolean; release: (
   if (!endpoint || !server || (url !== endpoint && !url.startsWith(endpoint + '/'))) return null;
   return demand.use();
 }
+/** Model whisper-server dùng (đang chạy, hay sẽ chạy ở request sau), '' nếu app không có whisper.cpp */
+export function whisperModelPath() { return server ? server.model : ''; }
+
+/** Đổi model (#56): request sau chạy whisper-server với model mới, cùng cổng và cùng đường dẫn (renderer giữ địa chỉ cũ).
+    Server đang chạy model cũ thì dừng hẳn (không tự chạy lại) và giữ cổng như khi tắt vì rảnh. Renderer chặn đổi model khi
+    đang tạo lời thoại (whisperBusy), nên không có request nào bị cắt. false khi app không có whisper.cpp, đang thoát hay thiếu file. */
+let switching: Promise<boolean> = Promise.resolve(true);
+export function restartWhisper(model: string): Promise<boolean> {
+  switching = switching.then(async () => {
+    if (!server || quitting || !existsSync(model)) return false;
+    server = { ...server, model };
+    const old = child;
+    if (old) {
+      planned.add(old);
+      log?.write(`${stamp()} stopping whisper-server: speech model changed\n`);
+      await stopProc(old);
+      if (!quitting && server) await holdPort(server.port);
+    }
+    return !quitting;
+  }, () => false);
+  return switching;
+}
+
 /** Chạy sẵn server (renderer báo "Đang nạp model…" trong lúc chờ); đếm giờ rảnh từ lúc xong. false nếu không chạy được. */
 export async function warmWhisper(): Promise<boolean> {
   if (!endpoint || !server) return false;

@@ -105,6 +105,17 @@ export function markCelebrated() {
   fr.celebrated = true; celebratedNow.add(fr); save();
 }
 
+/** Bước thiết lập đã "Để sau" ở onboarding (#65) mà vẫn còn mở: micro chưa thử và chưa ghi âm lần nào, chưa chọn model tóm tắt.
+    Dữ liệu cũ (firstRun không có setup) coi như không bỏ qua bước nào. Chỉ hiện trong thẻ Bắt đầu khi thẻ còn hiện; thẻ đã xong
+    hay đã ẩn thì hộp "Chưa có AI" lúc tóm tắt và Kiểm tra trước khi ghi đảm nhận hai việc này. */
+export function setupOpen(): ('mic' | 'ai')[] {
+  const fr = state.settings.firstRun; const s = fr && fr.setup; if (!s) return [];
+  const out: ('mic' | 'ai')[] = [];
+  if (s.mic === 'skipped' && !firstRunDone().record) out.push('mic');
+  if (s.ai === 'skipped' && !aiCfg().llm.model) out.push('ai');
+  return out;
+}
+
 export function sampleBanner() {
   const n = sampleNotes().length;
   return `<div class="card card-soft card-sky sample-bar" role="region" aria-label="${t('firstRun.sample.label')}">${icon('info')}<p class="od-field"><strong>${t('firstRun.sample.title')}</strong><span>${t('firstRun.sample.text', { count: n })}</span></p><button type="button" class="btn btn-sm" data-action="sample-clear">${icon('trash', 'icon icon-sm')}${t('firstRun.sample.clear')}</button></div>`;
@@ -132,9 +143,14 @@ export function firstRunCard() {
   const llmDown = d.record && !d.summary && aiCfg().pstatus[aiCfg().llm.provider]?.ok === false;
   const sumHint = llmDown ? `<p class="step-hint">${t('firstRun.llmDown')}</p>` : '';
   const taskBtn =`<a class="${btn('tasks')}" href="#/tasks">${icon('tasks', 'icon icon-sm')}${t('firstRun.openTasks')}</a>`;
+  const setup = setupOpen();
+  const setupHtml = setup.length ? `<div class="start-setup" role="group" aria-label="${t('firstRun.setup.label')}"><span class="eyebrow">${t('firstRun.setup.label')}</span><ul>${setup.map(s => s === 'mic'
+    ? `<li>${icon('mic', 'icon icon-sm')}<span>${t('firstRun.setup.mic')}</span></li>`
+    : `<li>${icon('sparkles', 'icon icon-sm')}<span>${t('firstRun.setup.ai')}</span><a class="btn btn-sm" href="#/ai">${t('firstRun.setup.aiAction')}</a></li>`).join('')}</ul></div>` : '';
   return `<section class="card start-card" aria-labelledby="start-title">
     <div class="start-head"><div class="od-stack"><h2 id="start-title">${t('firstRun.title')}</h2><p>${count ? t('firstRun.left', { count: 3 - count }) : t('firstRun.intro')}</p></div><button type="button" class="btn btn-sm btn-ghost" data-action="first-run-dismiss">${icon('x', 'icon icon-sm')}${t('firstRun.hide')}</button></div>
     <div class="start-meter"><strong>${t('firstRun.progress', { count })}</strong><span class="progress" aria-hidden="true"><span style="--p:${(count / 3).toFixed(4)}"></span></span></div>
+    ${setupHtml}
     <ol class="start-steps">${step('record', 1, t('firstRun.record.desc'), t('firstRun.record.done'), recBtn)}${step('summary', 2, t('firstRun.summary.desc'), t('firstRun.summary.done'), sumAct, sumHint)}${step('tasks', 3, t('firstRun.tasks.desc'), t('firstRun.tasks.done'), taskBtn)}</ol>
   </section>`;
 }

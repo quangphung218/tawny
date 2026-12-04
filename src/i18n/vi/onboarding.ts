@@ -2,7 +2,7 @@ import type { AreaShape } from '../types';
 
 /* Chữ tiếng Việt, vùng "onboarding". Đủ key như ../en/onboarding.ts (thiếu hay thừa key là lỗi TypeScript). */
 const vi: AreaShape<'onboarding'> = {
-  step: 'Bước {n} / 2',
+  step: 'Bước {n} / 4',
   hello: 'Xin chào, mình là Tawny!',
   lead: 'Họp xong là có ghi chú, không phải ngồi chép lại.',
   valueLabel: 'Tawny giúp bạn thế nào',
@@ -22,7 +22,30 @@ const vi: AreaShape<'onboarding'> = {
   agree: '<strong>Tôi đã đọc và đồng ý</strong> với chính sách quyền riêng tư của Tawny',
   agreeHint: 'Xem lại hoặc tải về lúc nào cũng được ở Cài đặt › Quyền riêng tư.',
   agreeError: 'Tích vào ô này để bắt đầu dùng Tawny.',
-  finish: 'Đồng ý và bắt đầu',
+  agreeNext: 'Đồng ý và tiếp tục',
+  later: 'Để sau',
+  laterStart: 'Để sau, bắt đầu dùng Tawny',
+  start: 'Bắt đầu dùng Tawny',
+  // Bước 3: micro (#65)
+  'mic.title': 'Thử micro',
+  'mic.lead': 'Bấm Thử micro rồi nói một câu. Không ghi âm, không lưu gì.',
+  'mic.test': 'Thử micro',
+  'mic.retry': 'Thử lại',
+  'mic.idle': 'Chưa thử.',
+  'mic.asking': 'Đang chờ quyền dùng micro…',
+  'mic.listening': 'Đang nghe. Bạn nói một câu nhé…',
+  'mic.heard': 'Tawny nghe rõ. Micro dùng được.',
+  'mic.silent': 'Chưa nghe thấy tiếng. Kiểm tra micro đang chọn trong cài đặt âm thanh của máy và micro không bị tắt tiếng, rồi thử lại.',
+  'mic.denied': 'Tawny chưa được phép dùng micro.',
+  'mic.unsupported': 'Trình duyệt này không mở được micro.',
+  'mic.openSettings': 'Mở cài đặt micro',
+  // Bước 4: AI để tóm tắt (#65)
+  'ai.title': 'Chọn AI để tóm tắt',
+  'ai.lead': 'Tawny tìm app AI đang chạy trên máy. Chọn một model thì bản tóm tắt được làm ngay trên máy này.',
+  'ai.stt': 'Lời thoại',
+  'ai.sttLocal': 'âm thanh được xử lý trên máy này',
+  'ai.sttBrowser': 'dùng nhận dạng giọng nói của trình duyệt',
+  'ai.laterHint': 'Chưa có AI? Chọn Để sau: họp xong Tawny vẫn tóm tắt nhanh trên máy, không cần AI.',
   regionLabel: 'Thiết lập lần đầu',
 };
 export default vi;

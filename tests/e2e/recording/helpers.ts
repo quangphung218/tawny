@@ -1,3 +1,4 @@
+import { skipSetupSteps } from '../onboard-steps';
 import { expect, type BrowserContext, type Page, type Route } from '@playwright/test';
 
 /* Môi trường dùng chung cho E2E ghi âm và tự phát hiện (docs/spec/ban-giao-dev.md mục 10.1–10.5). */
@@ -62,7 +63,7 @@ export async function openApp(page: Page, opts: OpenOpts = {}) {
   await page.locator('[data-form="ob-name"] button[type="submit"]').click();
   await page.locator('#ob-agree-field label.check').click();
   await expect(page.locator('#ob-agree')).toBeChecked();
-  await page.locator('[data-action="ob-finish"]').click();
+  await skipSetupSteps(page);
   await expect(page.locator('#view h1').first()).toBeVisible();
 
   await page.evaluate(({ k, patch }) => {
@@ -216,7 +217,10 @@ export async function mockOllama(page: Page, delay = 1500) {
   const calls: string[] = [];
   await page.route(OLLAMA_URL + '/**', async route => {
     if (await preflight(route)) return;
-    calls.push(new URL(route.request().url()).pathname);
+    const path = new URL(route.request().url()).pathname;
+    // Bước AI của onboarding (#65) tự dò danh sách model: trả ngay, không tính là lần gọi tóm tắt
+    if (path === '/api/tags') return route.fulfill({ status: 200, headers: CORS, contentType: 'application/json', body: JSON.stringify({ models: OLLAMA_MODELS.map(name => ({ name })) }) });
+    calls.push(path);
     await pause(delay);
     const body = JSON.stringify({ model: 'qwen2.5:7b', message: { role: 'assistant', content: JSON.stringify(SUMMARY) }, done: false }) + '\n' + JSON.stringify({ model: 'qwen2.5:7b', message: { role: 'assistant', content: '' }, done: true }) + '\n';
     await route.fulfill({ status: 200, headers: CORS, contentType: 'application/x-ndjson', body });

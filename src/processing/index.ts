@@ -20,6 +20,6 @@ export function procSet(detail) { proc.detail = detail; const el = $('#proc-deta
 export function procEnd() { clearInterval(proc.timer); Object.assign(proc, { noteId: null, ctrl: null, detail: '' }); renderRecbar(); renderDetect(); }
 export function autoProcess(n) {
   if (n.tsource === 'whisper-pending') { whisperTranscribe(n.id, { then: 'enhance', confirmed: true, bg: true }); return; }
-  if (n.raw.trim() || n.transcript.length) { enhance(n.id, { bg: true }); return; }
+  if (n.raw.trim() || n.transcript.length) { enhance(n.id, { bg: true, auto: true }); return; }
   toast(t('ai.proc.saved'), 'success');
 }

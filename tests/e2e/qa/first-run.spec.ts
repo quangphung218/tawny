@@ -9,7 +9,7 @@ test.afterEach(async () => { await q?.close(); });
 test('FR-01 lần đầu mở: gõ tên, đồng ý chính sách, vào Trang chủ được chào đúng tên; mở lại không hỏi lại', async () => {
   q = await QaApp.open({ onboard: 'none' });
   const p = q.page;
-  await expect(p.locator('#onboard-root')).toContainText('Bước 1 / 2');
+  await expect(p.locator('#onboard-root')).toContainText('Bước 1 / 4');
   await q.onboardUi('Nguyễn Thị Hương');
   await expect(p.locator('#view h1').first()).toContainText('Nguyễn Thị Hương');
   await q.quitAndReopen();
@@ -17,16 +17,16 @@ test('FR-01 lần đầu mở: gõ tên, đồng ý chính sách, vào Trang ch�
   await expect(q.page.locator('#view h1').first()).toContainText('Nguyễn Thị Hương');
 });
 
-test('FR-02 bấm Đồng ý và bắt đầu khi chưa tích ô: không qua, báo lỗi và đưa focus về ô tích', async () => {
+test('FR-02 bấm Đồng ý và tiếp tục khi chưa tích ô: không qua, báo lỗi và đưa focus về ô tích', async () => {
   q = await QaApp.open({ onboard: 'none' });
   const p = q.page;
   await p.locator('#ob-name').fill('Lan');
   await p.locator('[data-form="ob-name"] button[type="submit"]').click();
-  await p.locator('[data-action="ob-finish"]').click({ force: true });
+  await p.locator('[data-action="ob-agree-next"]').click({ force: true });
   await expect(p.locator('#ob-agree-field')).toHaveClass(/has-error/);
   await expect(p.locator('#ob-agree-err')).toHaveText('Tích vào ô này để bắt đầu dùng Tawny.');
   await expect(p.locator('#ob-agree')).toBeFocused();
-  await expect(p.locator('#onboard-root')).toContainText('Bước 2 / 2');
+  await expect(p.locator('#onboard-root')).toContainText('Bước 2 / 4');
 });
 
 test('FR-03 tên có dấu, emoji và khoảng trắng thừa: lưu gọn, hiện nguyên văn', async () => {

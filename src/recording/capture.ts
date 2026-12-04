@@ -277,7 +277,7 @@ export function recStop(opts: Record<string, any> = {}) {
   Object.assign(rec, { active: false, paused: false, noteId: null, seconds: 0, lineIdx: 0, mode: null });
   const next = () => {
     if (n && mode === 'real' && n.audio) { if (opts.silentReview) return; if (state.settings.autoEnhance) autoProcess(n); else reviewModal(n); return; }
-    if (n && (n.raw.trim() || n.transcript.length) && state.settings.autoEnhance) enhance(n.id);
+    if (n && (n.raw.trim() || n.transcript.length) && state.settings.autoEnhance) enhance(n.id, { auto: true });
     else if (mode !== 'real') toast(t('recording.stopped'), 'info');
   };
   const finish = () => {

@@ -1,25 +1,26 @@
+import { skipSetupSteps } from '../onboard-steps';
 import { expect, test, type Page } from '@playwright/test';
 import { freshStart, modal, openApp, settingsOf, toastWith } from './helpers';
 
 // 10.10 Onboarding. freshStart: giờ đóng băng 2026-10-02 13:45, xoá dữ liệu rồi mở app như lần đầu.
 
 const card = (page: Page) => page.locator('#onboard-root .onboard-card');
-const finish = (page: Page) => page.locator('[data-action="ob-finish"]');
+const finish = (page: Page) => page.locator('[data-action="ob-agree-next"]');
 
 async function toStep2(page: Page) {
   await page.locator('#ob-name').fill('Alex Morgan');
   await page.locator('[data-form="ob-name"] button[type="submit"]').click();
-  await expect(card(page).locator('.eyebrow')).toHaveText('Step 2 of 2');
+  await expect(card(page).locator('.eyebrow')).toHaveText('Step 2 of 4');
 }
 async function expectStep1(page: Page) {
-  await expect(card(page).locator('.eyebrow')).toHaveText('Step 1 of 2');
-  await expect(card(page).locator('.dots i')).toHaveCount(2);
+  await expect(card(page).locator('.eyebrow')).toHaveText('Step 1 of 4');
+  await expect(card(page).locator('.dots i')).toHaveCount(4);
   await expect(card(page).locator('.dots i.is-on')).toHaveCount(1);
   await expect(page.locator('#ob-name')).toBeFocused();
   await expect(page.locator('#app')).toBeHidden();
 }
 
-test('OB-01 lần đầu mở app: "Bước 1 / 2", 2 chấm tiến độ, focus ở ô tên', async ({ page }) => {
+test('OB-01 lần đầu mở app: "Bước 1 / 4", 4 chấm tiến độ, focus ở ô tên', async ({ page }) => {
   await freshStart(page);
   await expectStep1(page);
 });
@@ -51,18 +52,18 @@ test('OB-04 chưa tích đồng ý: không vào app, lỗi đỏ, focus về ô 
   expect(r).toBeGreaterThan(b + 40);
   await expect(page.locator('#ob-agree')).toBeFocused();
   await expect(page.locator('#ob-agree')).toHaveAccessibleDescription('Check this box to start using Tawny.');
-  await expect(card(page).locator('.eyebrow')).toHaveText('Step 2 of 2');
+  await expect(card(page).locator('.eyebrow')).toHaveText('Step 2 of 4');
   await expect(page.locator('#app')).toBeHidden();
   expect((await settingsOf(page)).onboarded).toBe(false);
 });
 
-test('OB-05 tích đồng ý rồi bắt đầu: nút hết mờ, vào Trang chủ, lời chào, Quyền riêng tư ghi ngày đồng ý', async ({ page }) => {
+test('OB-05 tích đồng ý, Để sau ở Micro và AI: nút hết mờ, vào Trang chủ, lời chào, Quyền riêng tư ghi ngày đồng ý', async ({ page }) => {
   await freshStart(page);
   await toStep2(page);
   await page.locator('#ob-agree-field label.check').click();
   await expect(page.locator('#ob-agree')).toBeChecked();
   await expect(finish(page)).not.toHaveAttribute('aria-disabled', /.*/);
-  await finish(page).click();
+  await skipSetupSteps(page);
 
   await expect(page).toHaveURL(/#\/home$/);
   await expect(page.locator('#app')).toBeVisible();

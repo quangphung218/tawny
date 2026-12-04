@@ -73,11 +73,11 @@ test('KB-04 Esc đóng menu Xuất file, focus trở về nút Xuất file', asy
   await expect(share).toBeFocused();
 });
 
-test('KB-05 ⌘Enter khi chưa có model: hộp "Chưa chọn model tóm tắt" như bấm nút', async () => {
+test('KB-05 ⌘Enter khi chưa có model: hộp "Chưa có AI để tóm tắt" như bấm nút', async () => {
   q = await QaApp.open();
   const p = q.page;
   await q.go('#/note/n-1on1-minh');
   await p.locator('#notes-area').click();
   await p.keyboard.press('Meta+Enter');
-  await expect(p.locator('.modal #modal-title')).toHaveText('Chưa chọn model tóm tắt');
+  await expect(p.locator('.modal #modal-title')).toHaveText('Chưa có AI để tóm tắt');
 });

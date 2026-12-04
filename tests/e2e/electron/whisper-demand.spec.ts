@@ -53,11 +53,9 @@ async function transcribeOnce(first: boolean) {
   await recordFor(page, 2);
   await page.locator('[data-action="rec-stop"]').first().click();
   await expect.poll(async () => (await noteOf(page, id)).tsource, { timeout: 30_000 }).toBe('whisper-local');
-  // Spec không cài model tóm tắt: đóng hộp "No summary model selected" hiện sau lời thoại
-  const dialog = page.locator('#modal-root [role="dialog"], #modal-root .modal');
-  await expect(dialog.first()).toBeVisible();
-  await page.locator('#modal-root [data-action="close-modal"]').first().click();
-  await expect(dialog).toHaveCount(0);
+  // Spec không cài model tóm tắt: sau lời thoại app tự tóm tắt nhanh trên máy (#66), không mở hộp nào
+  await expect.poll(async () => (await noteOf(page, id)).enhanced?.by?.provider, { timeout: 15_000 }).toBe('local');
+  await expect(page.locator('#modal-root .modal')).toHaveCount(0);
   return id;
 }
 

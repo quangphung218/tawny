@@ -1,6 +1,7 @@
 import { chatReal } from '../ai/chat';
 import { llmLabel, sttLabel } from '../ai/providers';
 import { needLLMModel } from '../ai/summary';
+import { isLocalSummary } from '../ai/local-summary';
 import { verMeta, versionData, versionsOf } from '../ai/versions';
 import { aiCfg, LLM_PROVIDERS } from '../config/ai';
 import { isRemoteModel, REMOTE_HOST_LABEL } from '../config/defaults';
@@ -114,6 +115,7 @@ function enhancedHtml(n) {
   const owners = Object.keys(PEOPLE).filter(id => n.attendees.includes(id) || id === 'me');
   return `<div class="enhanced ${old ? 'is-old' : ''}">
     ${ver ? versionBarHtml(n, ver, vi, vs.length) : ''}
+    ${isLocalSummary(e) ? `<p class="enh-local small" role="note">${icon('info', 'icon icon-sm')}<span>${t('ai.local.label')}</span>${old ? '' : `<button type="button" class="btn btn-sm btn-ghost" data-action="sum-ai" data-note="${n.id}">${icon('sparkles', 'icon icon-sm')}${t('ai.local.redo')}</button>`}</p>` : ''}
     <p class="small muted enh-hint">${[old ? t('editor.enh.hintOld') : t('editor.enh.hintEdit'), e.by ? '' : t('editor.enh.hintSample'), (e.times && TIME_KEYS.some(k => (e.times[k] || []).some(x => x !== null && x !== undefined))) ? (n.audio ? t('editor.enh.hintSeekPlay') : t('editor.enh.hintSeekView')) : ''].filter(Boolean).join(' ')}</p>
     ${sec('var(--sun)', t('editor.enh.overview'), `<p contenteditable="${ce}" data-enh="summary" data-note="${n.id}" spellcheck="false">${esc(e.summary)}</p>`)}
     ${sec('var(--c-sky)', t('editor.enh.points'), bullets(e.points, 'points'))}

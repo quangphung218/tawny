@@ -107,7 +107,7 @@ Icon menubar vẽ từ `assets/icon/tray.svg` (không ghi) và `assets/icon/tray
 ## App làm gì khi khởi động
 
 - Tiến trình chính (`electron/whisper.ts`) chọn cổng trống trên `127.0.0.1` theo thứ tự: cổng `17821`, cổng lần trước (lưu ở `userData/whisper.json`), cổng trống bất kỳ. `17821` trống lại thì lần mở sau quay về `17821`. Phải bỏ cổng ưu tiên thì log ghi lý do và cổng đã chọn. Mọi cổng đều bận thì log ghi rõ đã thử những cổng nào, app không chạy server. Sau đó chạy `whisper-server -m <model> --host 127.0.0.1 --port <cổng> --request-path /<32 ký tự hex> -nc --suppress-nst --vad -vm <model VAD>`. Đường dẫn `--request-path` sinh ngẫu nhiên mỗi lần mở app, giữ nguyên khi server tự khởi động lại; địa chỉ báo cho renderer là `http://127.0.0.1:<cổng>/<đường dẫn>`, log ghi `/<ẩn>` thay cho đường dẫn. whisper.cpp trả `Access-Control-Allow-Origin: *` và có `/load` nạp model từ đường dẫn bất kỳ, nên không có đường dẫn này thì trang web khác không gọi được server (#77). Không có `vad/ggml-silero-v5.1.2.bin` (hay file ở `TAWNY_WHISPER_VAD`) thì bỏ `--vad -vm`.
-- Có nhiều model trong `models/` thì dùng `ggml-large-v3-turbo-q5_0.bin` nếu có, không thì file `ggml-*.bin` đầu tiên theo tên. Model VAD nằm ở `vad/`, không đặt vào `models/`.
+- Chọn model theo thứ tự: `TAWNY_WHISPER_MODEL` (chỉ khi chạy từ mã nguồn), model người dùng chọn ở Model AI (`userData/whisper-model.json`, file nằm trong `userData/models/whisper/`, xem [Model whisper tải thêm](#model-whisper-tải-thêm)), rồi model đóng gói. Có nhiều model trong `models/` đóng gói thì dùng `ggml-large-v3-turbo-q5_0.bin` nếu có, không thì file `ggml-*.bin` đầu tiên theo tên. Model VAD nằm ở `vad/`, không đặt vào `models/`.
 - Mỗi lần tạo lời thoại, renderer gửi thêm `no_context=true`, `suppress_nst=true` (có tác dụng cả với server người dùng tự chạy). Khi ghép lời thoại (`whisperLines`, `src/transcript/whisper.ts`), app bỏ đoạn có `no_speech_prob > 0.6` và `avg_logprob < -1`, và bỏ đoạn lặp lại đoạn liền trước (so không kể hoa thường, dấu câu, chữ số; câu từ 3 chữ trở lên). File im lặng thì không có đoạn nào.
 - Log của server: `<userData>/logs/whisper-server.log`. Electron đặt `userData` theo `productName` trong `package.json` (`Tawny`), không có thì theo `name`. Máy mới: `~/Library/Application Support/Tawny/logs/whisper-server.log` (Linux `~/.config/Tawny`, Windows `%APPDATA%\Tawny`). Hộp lỗi whisper trong app lấy đường dẫn này từ tiến trình chính (`window.tawny.whisper.log`).
 - Server chết khi app đang chạy thì tự khởi động lại một lần trên cùng cổng. Thoát app (⌘Q) thì server bị tắt (SIGTERM, sau 2 giây là SIGKILL).
@@ -119,6 +119,22 @@ Trong giao diện:
 - Model chuyển giọng nói mặc định là whisper.cpp; không có lựa chọn Nhận dạng của trình duyệt (Web Speech không chạy trong Electron).
 - Ô địa chỉ whisper.cpp ở Model AI hiện địa chỉ server đóng gói. Server đóng gói không chạy trên cổng `17821` (cổng bận) thì ô hiện cổng app đã tự chọn. Người dùng tự đổi sang địa chỉ khác thì app gọi địa chỉ đó; để trống, để địa chỉ mặc định `http://127.0.0.1:17821`, địa chỉ mặc định của các bản trước (dữ liệu lưu từ bản cũ) hoặc đúng địa chỉ đóng gói thì gọi server đóng gói.
 - Bản web không có server đóng gói: ô địa chỉ whisper.cpp mặc định là `http://127.0.0.1:17821`, khớp lệnh hướng dẫn `whisper-server ... --host 127.0.0.1 --port 17821` hiện ngay dưới ô.
+
+## Model whisper tải thêm
+
+Model AI › Chuyển giọng nói thành chữ có bảng model whisper (#56, `electron/whisper-download.ts`, `src/desktop/whisper-models.ts`). Bảng chỉ hiện khi ô địa chỉ whisper.cpp đang trỏ tới server đóng gói.
+
+- Danh mục cố định trong `electron/whisper-models.ts`: tên, cỡ, chất lượng, tốc độ, URL ở huggingface.co/ggerganov/whisper.cpp, SHA-256 (cùng bảng với `scripts/whisper-dev-env.mjs`). `small-q5_1` có nhãn Nên dùng.
+- Chỉ tải khi người dùng bấm Tải. Tải vào `<file>.part`, dùng `Range` để tiếp tục (Tạm dừng, mất mạng, hay tắt app giữa chừng). Tải xong thì kiểm SHA-256 rồi mới đổi tên; sai thì xoá và báo file hỏng. Mỗi model chỉ có một lượt tải.
+- Dùng model này: lưu lựa chọn vào `userData/whisper-model.json`. Server đang chạy model cũ thì dừng hẳn (không tự chạy lại) và giữ cổng như khi tắt vì rảnh; request sau chạy server với model mới, cùng cổng, cùng `--request-path`. Model đóng gói vẫn chọn lại được, không xoá được.
+- Đang tạo lời thoại thì app chặn Dùng model này và Xoá: request tới server đang chạy sẽ bị cắt. Model đang dùng không có nút Xoá.
+- Xoá toàn bộ dữ liệu: dừng lượt tải, bỏ lựa chọn, quay về model đóng gói. File model đã tải được giữ lại (không phải dữ liệu cá nhân).
+- Chưa làm: bỏ model khỏi bản đóng gói, tải model tách người nói, xếp hàng lời thoại khi chưa có model, tự tiếp tục tải khi mở app (#56).
+
+## Onboarding và tóm tắt nhanh
+
+- Onboarding 4 bước (#65): Tên, Quyền riêng tư, Thử micro, AI tóm tắt. Bước micro đạt khi đo được đủ 6 khung có tiếng; bị từ chối thì chỉ cách mở quyền (nút Mở Cài đặt hệ thống trên macOS và Windows). Bước AI dò Ollama và LM Studio trên máy (chỉ gọi `/api/tags` và `/v1/models`), bấm một model là dùng. Bỏ qua bước nào thì thẻ Bắt đầu ở Trang chủ ghi lại mục đó cho tới khi xong. Bản web không tự dò, có nút Tìm AI trên máy.
+- Tóm tắt nhanh khi chưa có AI (#66, `src/ai/local-summary.ts`): ghi xong mà chưa chọn model thì app tự tóm tắt bằng quy tắc trên máy (chọn câu, câu có chốt/quyết định, câu có việc cần làm và hạn), không gọi mạng. Bản này ghi `enhanced.by.provider = 'local'`, có nhãn "Tóm tắt nhanh trên máy, chưa dùng AI" và nút Tóm tắt lại bằng AI. Ghi chú đã có bản AI thì không tự thay bằng bản nhanh.
 
 ## Menubar, popup và chạy nền
 

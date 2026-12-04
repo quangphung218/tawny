@@ -100,6 +100,8 @@ export interface Settings {
     done: { record?: boolean; summary?: boolean; tasks?: boolean };
     /** Đã vẽ thẻ chúc mừng 3/3; từ lần mở app sau thẻ không hiện nữa */
     celebrated?: boolean;
+    /** Kết quả hai bước thiết lập ở onboarding (#65); thiếu ở dữ liệu cũ (coi như không bỏ qua bước nào) */
+    setup?: { mic: 'ok' | 'skipped'; ai: 'ok' | 'skipped' };
   };
   [k: string]: any;
 }

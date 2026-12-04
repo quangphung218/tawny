@@ -1,3 +1,4 @@
+import { skipSetupSteps } from '../onboard-steps';
 import { expect, test, type Page } from '@playwright/test';
 import { SHORT_ID, SHORT_TITLE, enhancedTab, freshStart, openNote } from '../ai/helpers';
 import { BASE_SETTINGS, CAL_ON, FAKE_MEDIA_ARGS, LLM_READY, mockOllama, noteOf, openApp, recordFromHome, seedCalendarMeeting, settingsOf } from '../recording/helpers';
@@ -30,7 +31,7 @@ test('OB-02 onboarding nhập "Quang Phùng": lời thoại của "me" trong ghi
   await page.locator('#ob-name').fill('Quang Phùng');
   await page.locator('[data-form="ob-name"] button[type="submit"]').click();
   await page.locator('#ob-agree-field label.check').click();
-  await page.locator('[data-action="ob-finish"]').click();
+  await skipSetupSteps(page);
   await expect(page.locator('#home-title')).toContainText('Quang Phùng');
   expect((await settingsOf(page)).name).toBe('Quang Phùng');
 

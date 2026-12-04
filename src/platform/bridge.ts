@@ -3,6 +3,10 @@
    ===================================================================== */
 
 /** Request gửi sang tiến trình chính: body đã đọc thành byte (chuỗi JSON hoặc form có file WAV). */
+/** Một model whisper trong danh mục (electron/whisper-download.ts ModelRow) */
+export interface WModelRow { id: string; file: string; sizeMB: number; quality: number; speed: number; recommended?: boolean; state: 'none' | 'partial' | 'ready' | 'downloading'; have: number; total: number; active: boolean; error?: string }
+export interface WModelsList { models: WModelRow[]; bundled: { file: string; active: boolean } | null; free: number | null; dir: string }
+
 export interface BridgeHttpRequest { url: string; method: string; headers: [string, string][]; body?: Uint8Array }
 export interface BridgeHttpHead { status: number; statusText: string; headers: [string, string][] }
 /** Phần thân trả về từng mẩu, để chat hiện dần từng chữ (HD-05). */
@@ -98,6 +102,18 @@ export interface TawnyBridge {
   /** Trang vừa được tải lại vì renderer cũ bị crash hay treo (electron/main.ts onRendererGone); recording: lúc đó đang ghi âm */
   crashNotice?: { recording: boolean } | null;
   askMicrophone(): Promise<boolean>;
+  /** Model whisper tải theo nhu cầu (#56); chỉ bản desktop */
+  whisperModels?: {
+    list(): Promise<WModelsList>;
+    download(id: string): Promise<WModelsList>;
+    pause(id: string): Promise<WModelsList>;
+    cancel(id: string): Promise<WModelsList>;
+    remove(id: string): Promise<{ result: 'ok' | 'active' | 'busy' | 'missing'; list: WModelsList }>;
+    use(id: string): Promise<{ result: 'ok' | 'missing' | 'no-server'; list: WModelsList }>;
+    onProgress(cb: (row: WModelRow) => void): void;
+  };
+  /** Mở mục quyền micro của hệ điều hành (macOS, Windows); không có trên Linux và bản web */
+  openMicSettings?(): Promise<boolean>;
   http?: {
     /** Gọi bằng net.fetch ở tiến trình chính. `id` do renderer đặt, dùng để huỷ và nhận thân trả về. */
     fetch: (id: number, req: BridgeHttpRequest, onBody: (ev: BridgeHttpBody) => void) => Promise<BridgeHttpHead>;

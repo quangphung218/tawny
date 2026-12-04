@@ -78,3 +78,20 @@ test('GA-32 tắt tự xử lý → Lưu: tên người nói mới hiện trong 
   await expect(enhancedTab(page)).toHaveAttribute('aria-disabled', 'true');
   expect(ollama).toEqual([]);
 });
+
+test('GA-26b tự xử lý, chưa chọn model tóm tắt (#66): tạo lời thoại rồi tóm tắt nhanh trên máy, có nhãn, không hộp nào', async ({ page }) => {
+  const whisper = await mockWhisper(page);
+  await openApp(page, { settings: { ...BASE_SETTINGS, ai: { stt: { provider: 'local-stt', model: '', endpoint: 'http://127.0.0.1:17821' } } } });
+  const id = await recordFromHome(page);
+  await recordFor(page, 3);
+  await watchModals(page);
+  await page.locator('[data-action="rec-stop"]').first().click();
+
+  await expect(enhancedTab(page)).toHaveAttribute('aria-selected', 'true', { timeout: 15_000 });
+  await expect(page.locator('.enh-local')).toContainText('Quick on-device summary, no AI used.');
+  expect(await page.evaluate(() => (window as any).__modals)).toEqual([]);
+  expect(whisper).toEqual(['/inference']);
+  const n = await noteOf(page, id);
+  expect(n.enhanced.by.provider).toBe('local');
+  expect(n.enhanced.decisions).toEqual([WHISPER_SEGMENTS[1].text]);
+});
