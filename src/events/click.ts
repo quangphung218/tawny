@@ -49,7 +49,8 @@ import { allNotesFileName, noteMarkdown, slackText, summaryFileName, summaryHtml
 import { NOTES_PAGE } from '../screens/notes';
 import { ob, obGo, obMicStop, obMicTest, obOpenMicSettings, obSetup, renderOnboarding, resetOnboarding } from '../screens/onboarding';
 import { pickQuick, probeLocal, quickInUse, refreshQuick } from '../ai/quick-setup';
-import { modelAction } from '../desktop/whisper-models';
+import { downloadRecommended, modelAction } from '../desktop/whisper-models';
+import { cancelDiarizeModels, getDiarizeModels } from '../desktop/diarize-models';
 import { announce } from '../core/announce';
 import { askPersist, fillPermPanel, micTestToggle, policyText, refreshPermUI, shortcutsModal } from '../screens/settings';
 import { pickTag, removeNoteTag, startTagEdit } from '../screens/tags';
@@ -216,6 +217,10 @@ export function onClick(e) {
     case 'sum-after-pick': if (n) { closeModal(true); enhance(n.id); } break;
     case 'sum-local': if (n) enhanceLocal(n); break;
     case 'wm-download': case 'wm-pause': case 'wm-cancel': case 'wm-remove': case 'wm-use': void modelAction(a, btn.dataset.model); break;
+    // Tải model chép lời nên dùng (#56): thẻ Bắt đầu, hộp hàng chờ chép lời
+    case 'wm-get': if (btn.closest('.modal')) closeModal(true); void downloadRecommended(); break;
+    case 'dm-get': void getDiarizeModels(); break;
+    case 'dm-cancel': void cancelDiarizeModels(); break;
     case 'ob-finish': { obMicStop(); state.settings.policyAccepted = { at: Date.now(), version: 1 }; state.settings.onboarded = true; state.settings.name = ob.name || ''; state.settings.language = state.settings.language || getLocale(); state.settings.defaultTemplate = state.settings.defaultTemplate || 'general'; state.settings.firstRun = { dismissed: false, done: {}, setup: obSetup() }; state.settings.calendars = { google: false, outlook: false }; save(); go('home'); render(); toast(t('events.welcome', { name: esc(state.settings.name || t('common.you')) }), 'success', 5000); break; }
     case 'first-run-dismiss': {
       const fr = state.settings.firstRun; if (!fr) break;

@@ -13,7 +13,6 @@ import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { MODELS, SHERPA } from './fetch-diarize.mjs';
 import { DEFAULT_DEV_MODEL, VAD_MODEL } from './whisper-dev-env.mjs';
-import { APP_PREFERRED_MODEL } from './whisper-bundle.mjs';
 
 export const ROOT = path.resolve(import.meta.dirname, '..');
 export const OUT = path.join(ROOT, 'THIRD_PARTY_NOTICES.md');
@@ -94,11 +93,12 @@ export function bundled() {
       license: 'MIT',
       copyright: ['Copyright (c) 2022 OpenAI'],
       source: 'https://huggingface.co/ggerganov/whisper.cpp',
-      where: 'Contents/Resources/whisper/models/',
-      files: [DEFAULT_DEV_MODEL, APP_PREFERRED_MODEL],
+      where: 'not in the installer: downloaded in the app into <app data>/models/whisper/',
+      // Danh mục model tải trong app (CATALOG ở electron/whisper-models.ts; tests/unit/third-party-notices.test.ts so)
+      files: ['ggml-tiny.bin', 'ggml-base-q5_1.bin', DEFAULT_DEV_MODEL, 'ggml-medium-q5_0.bin', 'ggml-large-v3-turbo-q5_0.bin', 'ggml-large-v3-turbo.bin'],
       urls: ['https://huggingface.co/ggerganov/whisper.cpp/resolve/main/'],
       checked: 'https://huggingface.co/ggerganov/whisper.cpp (license: mit), https://github.com/openai/whisper/blob/main/LICENSE',
-      note: `Release builds ship one model: \`${DEFAULT_DEV_MODEL}\` by default, or \`${APP_PREFERRED_MODEL}\` when built with \`WHISPER_MODEL\`.`,
+      note: `Release builds ship no speech model. The user picks one under AI models › Speech to text (\`${DEFAULT_DEV_MODEL}\` is recommended) and Tawny downloads it from the URL above, checked against a SHA-256 list.`,
     },
     {
       name: 'Silero VAD, ggml format',
@@ -140,7 +140,7 @@ export function bundled() {
       license: 'MIT',
       copyright: ['Copyright (c) 2022 CNRS'],
       source: 'https://huggingface.co/pyannote/segmentation-3.0',
-      where: `Contents/Resources/diarize/${segmentation.file}`,
+      where: `not in the installer: downloaded in the app into <app data>/models/diarize/${segmentation.file}`,
       files: [segmentation.file],
       urls: [segmentation.url],
       checked: 'https://huggingface.co/csukuangfj/sherpa-onnx-pyannote-segmentation-3-0/blob/main/LICENSE, https://huggingface.co/pyannote/segmentation-3.0 (license: mit)',
@@ -151,7 +151,7 @@ export function bundled() {
       license: 'Apache-2.0',
       copyright: ['Copyright the 3D-Speaker authors (modelscope/3D-Speaker)'],
       source: 'https://modelscope.cn/models/iic/speech_campplus_sv_en_voxceleb_16k',
-      where: `Contents/Resources/diarize/${embedding.file}`,
+      where: `not in the installer: downloaded in the app into <app data>/models/diarize/${embedding.file}`,
       files: [embedding.file],
       urls: [embedding.url],
       checked: 'ModelScope API for iic/speech_campplus_sv_en_voxceleb_16k (License: Apache License 2.0), https://github.com/modelscope/3D-Speaker/blob/main/LICENSE',

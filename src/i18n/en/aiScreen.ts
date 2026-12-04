@@ -125,4 +125,5 @@ export default {
   'wm.switched': 'Speech model changed. The next transcript uses it.',
   'wm.noServer': 'Saved. Reopen Tawny to start whisper.cpp with this model.',
   'wm.missing': 'This model file is no longer on this computer.',
+  'wm.noModel': 'No speech model yet. Download one to create transcripts on this computer. You can record now: recordings wait and are transcribed once a model is ready.',
 } satisfies Record<string, string>;

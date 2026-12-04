@@ -13,6 +13,7 @@ import { noteById } from '../data/query';
 import { save } from '../data/save';
 import { closeModal, confirmModal, openModal } from '../overlays/modal';
 import { notifyDone } from '../desktop/notify';
+import { downloadingModel, recommendedModel, whisperModelMissing } from '../desktop/model-status';
 import { procEnd, procSet, procStart } from '../processing';
 import { dropAudio } from '../recording/files';
 import { mascot } from '../shell/widgets';
@@ -171,6 +172,9 @@ export async function whisperTranscribe(noteId, opts: Record<string, any> = {}) 
   }
   const real = /^(browser|browser-local|whisper-local)$/.test(n.tsource || '') && n.transcript.length;
   if (real && !opts.confirmed) { confirmModal({ title: t('transcript.whisper.replaceTitle'), text: t('transcript.whisper.replaceText', { count: n.transcript.length }), okLabel: t('transcript.whisper.replaceOk'), onOk() { setTimeout(() => whisperTranscribe(noteId, { ...opts, confirmed: true }), 160); } }); return; }
+  // Bản cài không có model (#56): chưa tải model nào thì ghi chú vào hàng chờ, tải xong tự chạy (transcript/queue.ts).
+  // Sau hộp hỏi thay lời thoại cũ: lúc chạy từ hàng chờ không hỏi lại
+  if (usesBundled() && (await whisperModelMissing())) { queueTranscript(n, opts); return; }
   const ctrl = new AbortController(); wjob.ctrl = ctrl; const t0 = Date.now(); let done = false;
   const step = (i) => { if (opts.bg) procSet(['', t('transcript.whisper.stepWav'), t('transcript.whisper.stepListen'), t('transcript.whisper.stepJoin')][i]); [1, 2, 3].forEach(k => { const el = $('#w-s' + k); if (el) { el.classList.toggle('is-done', k < i); el.classList.toggle('is-active', k === i); } }); };
   if (opts.bg) procStart(n, t('transcript.whisper.stage'), t('transcript.whisper.stepWav'), ctrl); else openModal({ title: t('transcript.whisper.stage'), body: `<div class="od-row-top" style="--od-gap:16px">${mascot('processing', 'mascot-sm')}<div class="od-stack od-fill" style="--od-gap:12px">
@@ -221,6 +225,18 @@ export async function whisperTranscribe(noteId, opts: Record<string, any> = {}) 
   toast(t('transcript.whisper.done', { count: lines.length, time: fmtTimer(n.whisper.seconds) }), 'success', 4500);
   await afterTranscript(n, opts, async () => { const s = sys; sys = null; if (!s) throw new Error('mono'); return s; });
   sys = null;
+}
+/** Ghi chú vào hàng chờ model (#56): giữ lựa chọn của lần chạy này (tóm tắt sau, xoá file sau), báo cho người dùng và mời tải
+    model nên dùng. Đang tải rồi thì chỉ báo sẽ tự chạy. */
+export function queueTranscript(n, opts: Record<string, any> = {}) {
+  n.whisperQueue = { ...(opts.then ? { then: String(opts.then) } : {}), ...(opts.drop ? { drop: true } : {}), at: Date.now() };
+  if (!n.transcript.length && n.tsource !== 'whisper-pending') n.tsource = 'whisper-pending';
+  save(); render();
+  const going = downloadingModel(); const rec = recommendedModel();
+  const text = going ? t('transcript.queue.downloading', { title: esc(n.title) }) : t('transcript.queue.text', { title: esc(n.title) });
+  const get = !going && rec ? `<button class="btn btn-primary" data-action="wm-get">${icon('download', 'icon icon-sm')}${t('transcript.queue.get', { size: rec.sizeMB })}</button>` : '';
+  openModal({ title: t('transcript.queue.title'), body: `<div class="od-row-top" style="--od-gap:16px">${mascot('idle', 'mascot-sm')}<p class="od-fill">${text}</p></div>`,
+    foot: `<a class="btn" href="#/ai" data-action="close-modal">${icon('settings', 'icon icon-sm')}${t('transcript.queue.choose')}</a><button class="btn" data-action="close-modal">${t('transcript.queue.later')}</button>${get}` });
 }
 /* Tách người nói (tuỳ chọn) chạy sau whisper, trước tóm tắt và trước khi xoá file (Chỉ giữ lời thoại);
    lỗi hay huỷ thì giữ Tôi / Người bên kia và vẫn xoá file như đã chọn. after: việc làm ngay sau tách người nói (gộp dòng của lời thoại trực tiếp). */

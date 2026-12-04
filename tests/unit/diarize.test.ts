@@ -130,7 +130,7 @@ describe('diarizeNote', () => {
 
   it.each([
     ['error', 'Couldn’t separate speakers.'],
-    ['missing', 'This version of Tawny doesn’t include speaker separation.'],
+    ['missing', 'The speaker separation model isn’t downloaded yet'],
     ['timeout', 'Speaker separation took too long and was stopped.'],
   ] as const)('lỗi %s: giữ kết quả theo kênh và báo lý do', async (kind, msg) => {
     const n = newNote();

@@ -76,7 +76,9 @@ test.afterAll(async () => {
   rmSync(tmp, { recursive: true, force: true });
 });
 
-test('bảng model: model đang dùng, model chưa tải kèm cỡ và Nên dùng; tải, tạm dừng, tiếp tục; tắt app giữa chừng rồi mở lại vẫn tải tiếp', async () => {
+test('bảng model: model đang dùng, model chưa tải kèm cỡ và Nên dùng; tải, tạm dừng, tiếp tục; tắt app giữa chừng rồi mở lại tự tải tiếp; Tạm dừng rồi tắt app thì không', async () => {
+  // Ba lần mở app
+  test.setTimeout(90_000);
   let page = await open();
   // Server chạy ở request đầu tiên, với model người dùng đã chọn
   expect(await ping(page, await endpoint(page))).toBe('200');
@@ -92,12 +94,21 @@ test('bảng model: model đang dùng, model chưa tải kèm cỡ và Nên dùn
   await expect(row(page, 'test')).toContainText('Paused');
   await row(page, 'test').getByRole('button', { name: 'Resume' }).click();
   await expect(row(page, 'test')).toContainText(/Downloading/);
-  // Tắt app giữa chừng: .part còn trên đĩa, mở lại thì hiện Tạm dừng và tải tiếp bằng Range
+  // Tạm dừng rồi tắt app: mở lại vẫn Tạm dừng, không tự tải (người dùng đã dừng)
+  await row(page, 'test').getByRole('button', { name: 'Pause' }).click();
+  await expect(row(page, 'test')).toContainText('Paused');
   await run!.app.close(); run = null;
+  let before = hits.length;
   page = await open();
   await expect(row(page, 'test')).toContainText('Paused');
-  const before = hits.length;
+  await page.waitForTimeout(1000);
+  expect(hits.slice(before)).toEqual([]);
+  // Tiếp tục rồi tắt app giữa chừng (#56): .part còn trên đĩa, mở lại thì tự tải tiếp bằng Range, không cần bấm
   await row(page, 'test').getByRole('button', { name: 'Resume' }).click();
+  await expect(row(page, 'test')).toContainText(/Downloading/);
+  await run!.app.close(); run = null;
+  before = hits.length;
+  page = await open();
   await expect(row(page, 'test')).toContainText('Downloaded', { timeout: 30_000 });
   expect(hits.slice(before)).toEqual([expect.stringMatching(/^\/file\.bin bytes=[1-9]\d*-$/)]);
   expect(readFileSync(path.join(userData, 'models', 'whisper', 'ggml-test.bin')).equals(BYTES)).toBe(true);

@@ -127,5 +127,6 @@ const vi: AreaShape<'aiScreen'> = {
   'wm.switched': 'Đã đổi model nhận giọng nói. Lần tạo lời thoại tới sẽ dùng model này.',
   'wm.noServer': 'Đã lưu. Mở lại Tawny để whisper.cpp chạy với model này.',
   'wm.missing': 'File model này không còn trên máy.',
+  'wm.noModel': 'Chưa có model chép lời. Tải một model để tạo lời thoại trên máy này. Vẫn ghi âm được: bản ghi chờ và được chép lời khi có model.',
 };
 export default vi;

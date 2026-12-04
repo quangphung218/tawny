@@ -10,7 +10,8 @@ import { setupCalendar } from './calendar.js';
 import { cloudChat, parseChatRequest } from './cloud-chat.js';
 import { listModels } from './cloud-models.js';
 import { killAgentsNow, resetAgentStore, setupAgents } from './agents.js';
-import { killDiarizeNow, setupDiarize } from './diarize.js';
+import { diarizeRoot, killDiarizeNow, setupDiarize } from './diarize.js';
+import { setupDiarizeModels, stopDiarizeDownload } from './diarize-models.js';
 import { appMenuTemplate, contextMenuTemplate } from './app-menu.js';
 import { APP_NAME, getMainLocale, onMainLocaleChange, setMainLocale, t } from './i18n.js';
 import { devEnv, stripSwitches } from './launch-guard.js';
@@ -240,7 +241,7 @@ function setupSecrets() {
     await wipeUserData({
       clearStorageData: o => session.defaultSession.clearStorageData(o as Electron.ClearStorageDataOptions),
       clearCache: () => session.defaultSession.clearCache(),
-      stopJobs: () => { killDiarizeNow(); wipeModelChoice(); killAgentsNow(); },
+      stopJobs: () => { killDiarizeNow(); stopDiarizeDownload(); wipeModelChoice(); killAgentsNow(); },
       userData: app.getPath('userData'),
     });
     // Lệnh agent tự thêm, thư mục đã chọn, cờ đã cảnh báo (electron/agents.ts)
@@ -487,6 +488,8 @@ if (primary) app.whenReady().then(async () => {
   setupAgents(isAppUrl);
   await setupWhisper();
   setupWhisperModels(isAppUrl);
+  // Model tách người nói tải theo nhu cầu (#56); lượt tải dở người dùng đã bấm thì tải tiếp
+  setupDiarizeModels(isAppUrl, diarizeRoot);
   // Báo xử lý nền xong khi cửa sổ ẩn (#76); file mở từ Finder/Dock (#75). Đăng ký trước khi tạo cửa sổ: trang báo sẵn sàng ngay lúc nạp
   setupNotify({ isAppUrl, window: () => mainWindow, show: showMainWindow });
   setupOpenFiles({ isAppUrl, show: showMainWindow });

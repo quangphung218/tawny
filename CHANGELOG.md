@@ -17,6 +17,7 @@ All notable changes to Tawny are recorded here. The format follows [Keep a Chang
 
 ### Changed
 
+- Desktop: the installer no longer includes a speech model or the speaker separation model (about 225 MB smaller). The Get started card and AI models › Speech to text offer the recommended model (about 190 MB); the first one downloaded is used right away. Recordings made before a model is ready wait and are transcribed once the download finishes. A download you started continues when Tawny reopens (a paused one stays paused). Turning on Separate speakers downloads its model (about 36 MB).
 - Desktop with whisper.cpp: the transcript appears while you record, segment by segment, with a grey preview of the sentence being spoken. Stopping only transcribes the last part before diarisation and the summary; if live transcription fails, the whole file is transcribed after stopping as before.
 - The bundled whisper.cpp server no longer starts with the app: it starts on the first transcription (the processing bar shows "Loading model…" for about half a second) and stops after 10 minutes without use, so the 289–627 MB model is not kept in memory all day.
 - The owl mascot no longer animates while idle (it blinks once on hover), and animations pause while the window is hidden or minimised, so an idle Tawny stops waking the GPU about 120 times a second.

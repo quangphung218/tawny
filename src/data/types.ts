@@ -43,6 +43,9 @@ export interface Note {
   speakers?: Record<string, string>;
   chat?: any[];
   whisper?: any;
+  /** Chờ model chép lời (#56): ghi xong khi máy chưa có model whisper; tải xong model thì chạy lại với các lựa chọn này.
+      Ghi chú đang chờ không bị Tự xoá file ghi âm (recording/files.ts purgeOldAudio): đó là bản duy nhất của cuộc họp. */
+  whisperQueue?: { then?: string; drop?: boolean; at: number };
   /** Tài liệu viết theo mẫu (#57); thiếu là chưa viết */
   doc?: NoteDoc | null;
   /** Ảnh chụp màn hình trong lúc ghi (#58): id trong kho ảnh (data/media-db.ts) và mốc giây của bản ghi */
