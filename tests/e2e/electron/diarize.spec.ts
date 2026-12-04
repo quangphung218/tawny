@@ -172,14 +172,14 @@ test('tắt Tách người nói: không có bước tách, không gọi worker',
   const id = await recordAndSave(page);
   const watch = setInterval(() => { procBar(page).textContent().then(t => { if (t?.includes('Separating speakers')) sawStep = true; }, () => {}); }, 100);
   try {
-    await transcribed(page, id);
-    await expect(page.locator('#toast-root')).toContainText('Created 2 transcript segments with whisper.cpp', { timeout: 10_000 });
+    // Chép trực tiếp (#61) xong mà không cần tách: hai đoạn liền nhau của cùng người bên kia gộp thành một dòng ngay
+    await expect.poll(async () => (await noteOf(page, id)).whisper?.live, { timeout: 20_000 }).toBe(true);
     // Chờ quá thời gian bản giả trả kết quả
     await page.waitForTimeout(3000);
   } finally { clearInterval(watch); }
   expect(sawStep).toBe(false);
   expect((await stubStats(r)).calls).toBe(0);
-  expect(await whoOf(page, id)).toEqual(['spk2', 'spk2']);
+  expect(await whoOf(page, id)).toEqual(['spk2']);
   await expect(page.locator('#toast-root')).not.toContainText('on the other side.');
 });
 

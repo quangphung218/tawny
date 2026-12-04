@@ -77,6 +77,8 @@ const vi: AreaShape<'transcript'> = {
   'whisper.stepListen': 'whisper.cpp đang nghe file…',
   'whisper.stepJoin': 'Ghép lời thoại…',
   'whisper.stage': 'Đang tạo lời thoại',
+  'live.tail': 'Đang chép đoạn cuối…',
+  'live.tailBusy': 'Lời thoại đang chép nốt đoạn cuối. Thử lại sau giây lát.',
   'whisper.s1': 'Chuyển file sang WAV 16 kHz',
   'whisper.s2': 'whisper.cpp đang nghe file {duration}',
   'whisper.s3': 'Ghép lời thoại theo mốc thời gian',

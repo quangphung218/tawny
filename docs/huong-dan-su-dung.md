@@ -176,6 +176,7 @@ Tích **Lần sau bỏ qua bước này** nếu không muốn thấy hộp này 
 - **Tạm dừng** / **Tiếp tục**: ngừng ghi một lúc.
 - **Đánh dấu** (phím M): đánh dấu khoảnh khắc quan trọng để nghe lại sau.
 - Gõ ý chính vào ô ghi chú ("Gõ vài ý chính trong lúc họp…").
+- Bản desktop: lời thoại hiện dần trong lúc họp, vài giây sau mỗi câu. Dòng chữ xám cuối khung là câu đang nói, được thay bằng chữ chính thức khi người nói ngừng.
 - Rời sang màn khác vẫn ghi tiếp. Thanh "Đang ghi" ở dưới có nút **Quay lại** và **Dừng**.
 - Bấm đóng cửa sổ (nút đỏ hoặc ⌘W) chỉ ẩn cửa sổ, app vẫn ghi. Mở lại bằng icon trên Dock hoặc menubar. Thoát hẳn bằng ⌘Q; đang ghi thì app hỏi **Ở lại** hay **Vẫn đóng**.
 
@@ -210,7 +211,7 @@ Mức im lặng mặc định là 15 phút. Máy đang để 10 phút (mặc đ�
 
 ### Sau khi dừng
 
-Bấm **Dừng ghi**. Mặc định app tự xử lý: thanh dưới hiện "Đang tạo lời thoại", rồi "Đang tóm tắt". Bạn có thể làm việc khác trong lúc chờ, hoặc bấm **Huỷ**.
+Bấm **Dừng ghi**. Mặc định app tự xử lý: thanh dưới hiện "Đang tạo lời thoại", rồi "Đang tóm tắt". Trên bản desktop, lời thoại đã chép trong lúc họp nên app chỉ chép nốt đoạn cuối ("Đang chép đoạn cuối…"); muốn chép lại cả file thì bấm **Tạo lại lời thoại**. Bạn có thể làm việc khác trong lúc chờ, hoặc bấm **Huỷ**.
 
 Chưa chọn model tóm tắt thì app hiện hộp "Chưa chọn model tóm tắt" với nút **Mở Model AI**. Lời thoại vẫn được tạo.
 

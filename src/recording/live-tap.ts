@@ -1,0 +1,55 @@
+import { isDesktop, startBundledWhisper } from '../config/platform';
+import type { TranscriptLine } from '../data/types';
+import { channelEnergy } from '../transcript/channels';
+import { LiveSession } from '../transcript/live';
+import type { Segment } from '../transcript/segmenter';
+import { usesBundled, usesWhisper, wavBlob, whisperLines, whisperSegment } from '../transcript/whisper';
+import workletUrl from './live-tap-worklet.ts?worker&url';
+import { LIVE_RATE, LIVE_TAP_WORKLET, type LiveTapOptions } from './live-tap-worklet';
+
+/* =====================================================================
+   Nối lời thoại trực tiếp (#61) vào đồ thị âm thanh lúc ghi: AudioWorklet lấy mẫu 16 kHz → LiveSession → whisper-server.
+   Chỉ bản desktop với whisper.cpp; bản web giữ chép cả file sau khi dừng.
+   ===================================================================== */
+/** Có chép trực tiếp không: desktop và nhận dạng bằng whisper.cpp */
+export function liveOn() { return isDesktop() && usesWhisper(); }
+
+export interface LiveTap { session: LiveSession; node: AudioWorkletNode }
+
+const toWav = (a: Float32Array) => wavBlob(a.length, LIVE_RATE, (i: number) => a[i]);
+/** Đoạn 2 kênh: trộn đều cho whisper; năng lượng từng kênh để gán Tôi / Người bên kia như whisperLines làm với cả file */
+function mono(s: Segment) { if (!s.sys) return s.mic; const out = new Float32Array(s.mic.length); for (let i = 0; i < out.length; i++) out[i] = (s.mic[i] + s.sys[i]) / 2; return out; }
+
+/** Bắt đầu chép trực tiếp từ `src` (đồ thị trộn 2 kênh khi stereoIsSys, không thì micro). Không tạo được worklet thì null
+    (ghi vẫn chạy, chép cả file sau khi dừng như cũ). */
+export async function startLiveTap(ctx: AudioContext, src: AudioNode, stereoIsSys: boolean, sink: { onLine(l: TranscriptLine): void; onPartial(t: string): void }): Promise<LiveTap | null> {
+  try {
+    await ctx.audioWorklet.addModule(workletUrl);
+    const processorOptions: LiveTapOptions = { stereoIsSys };
+    const node = new AudioWorkletNode(ctx, LIVE_TAP_WORKLET, { numberOfInputs: 1, numberOfOutputs: 0, channelCount: stereoIsSys ? 2 : 1, channelCountMode: 'explicit', channelInterpretation: stereoIsSys ? 'discrete' : 'speakers', processorOptions });
+    // whisper-server đóng gói chỉ chạy khi cần (#88): nạp model ngay lúc bắt đầu ghi để đoạn đầu không phải chờ
+    if (usesBundled()) startBundledWhisper();
+    const session = new LiveSession({
+      async transcribe(s, prev, signal) {
+        const data = await whisperSegment(toWav(mono(s)), signal);
+        return whisperLines(data, s.sys ? channelEnergy([s.mic, s.sys], LIVE_RATE) : null, prev);
+      },
+      async preview(s, signal) {
+        const data = await whisperSegment(toWav(mono(s)), signal);
+        return whisperLines(data, null).map(l => l[1]).join(' ');
+      },
+      onLine: sink.onLine,
+      onPartial: sink.onPartial,
+    });
+    node.port.onmessage = (e: MessageEvent) => { const d = e.data; if (d && d.mic) session.feed(d.mic, d.sys || null); };
+    src.connect(node);
+    return { session, node };
+  } catch (e) {
+    return null;
+  }
+}
+/** Tháo worklet khỏi đồ thị (trước khi đóng AudioContext); session vẫn chép nốt phần đã nhận */
+export function stopLiveTap(tap: LiveTap | null) {
+  if (!tap) return;
+  try { tap.node.port.postMessage('stop'); tap.node.port.onmessage = null; tap.node.disconnect(); } catch (e) { /* context đã đóng */ }
+}

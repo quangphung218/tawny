@@ -136,11 +136,15 @@ test('GA-26 trên desktop: ghi rồi dừng, thanh dưới hiện Đang tạo l�
   expect(await page.evaluate(() => (window as any).__modals)).toEqual([]);
   expect(await page.evaluate(() => (window as any).__speech)).toBe(0);
   // Cài mới theo giao diện English: ngôn ngữ cuộc họp mặc định là en (src/data/store.ts blank())
-  expect(lines(CALLS).map(l => JSON.parse(l))).toEqual([{ wav: true, lang: 'en', format: 'verbose_json' }]);
+  // Chép trực tiếp (#61): các request là từng đoạn trong lúc ghi (cả xem trước) và đoạn cuối lúc dừng, không chạy lại cả file
+  const sent = lines(CALLS).map(l => JSON.parse(l));
+  expect(sent.length).toBeGreaterThanOrEqual(1);
+  for (const c of sent) expect(c).toEqual({ wav: true, lang: 'en', format: 'verbose_json' });
   expect(ollamaCalls).toEqual(['/api/chat']);
   const n = await noteOf(page, id);
   expect(n.tsource).toBe('whisper-local');
-  expect(n.transcript[0][1]).toBe('Xin chào mọi người, mình bắt đầu nhé.');
+  expect(n.whisper.live).toBe(true);
+  expect(n.transcript[0][1]).toMatch(/^Xin chào mọi người, mình bắt đầu nhé\./);
   expect(n.enhanced.summary).toBe(SUMMARY.tong_quan);
 });
 

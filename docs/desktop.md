@@ -2,7 +2,7 @@
 
 Trang này mô tả chi tiết bản desktop (Electron) cho người phát triển: whisper.cpp đóng gói sẵn, cách đóng gói và kiểm bản `.app`, menubar và popup nổi, kết nối model AI trên mạng, `tawny-helper` (âm thanh của máy, lịch, phát hiện app họp), người nói trong lời thoại, cách kiểm thủ công. Cài đặt và các lệnh thường dùng nằm ở [phat-trien.md](phat-trien.md); hướng dẫn cho người dùng ở [huong-dan-su-dung.md](huong-dan-su-dung.md).
 
-Bản desktop đóng gói `whisper-server` của whisper.cpp và dùng nó làm cách tạo lời thoại mặc định, không cần cấu hình gì (docs/spec/ban-giao-dev.md mục 5, quyen-va-chinh-sach.md mục 3). Lúc mở app chỉ chọn cổng; server chạy khi có request đầu tiên (thanh xử lý báo "Đang nạp model…", khoảng 0,5 giây) và tắt sau 10 phút không có request, để model 289–627 MB không nằm trong bộ nhớ cả ngày (#88, `electron/whisper-demand.ts`).
+Bản desktop đóng gói `whisper-server` của whisper.cpp và dùng nó làm cách tạo lời thoại mặc định, không cần cấu hình gì (docs/spec/ban-giao-dev.md mục 5, quyen-va-chinh-sach.md mục 3). Lúc mở app chỉ chọn cổng; server chạy khi có request đầu tiên (bắt đầu ghi, hay Tạo lại lời thoại: thanh xử lý báo "Đang nạp model…", khoảng 0,5 giây) và tắt sau 10 phút không có request, để model 289–627 MB không nằm trong bộ nhớ cả ngày (#88, `electron/whisper-demand.ts`).
 
 ## Build whisper.cpp và tải model
 
@@ -119,6 +119,18 @@ Trong giao diện:
 - Model chuyển giọng nói mặc định là whisper.cpp; không có lựa chọn Nhận dạng của trình duyệt (Web Speech không chạy trong Electron).
 - Ô địa chỉ whisper.cpp ở Model AI hiện địa chỉ server đóng gói. Server đóng gói không chạy trên cổng `17821` (cổng bận) thì ô hiện cổng app đã tự chọn. Người dùng tự đổi sang địa chỉ khác thì app gọi địa chỉ đó; để trống, để địa chỉ mặc định `http://127.0.0.1:17821`, địa chỉ mặc định của các bản trước (dữ liệu lưu từ bản cũ) hoặc đúng địa chỉ đóng gói thì gọi server đóng gói.
 - Bản web không có server đóng gói: ô địa chỉ whisper.cpp mặc định là `http://127.0.0.1:17821`, khớp lệnh hướng dẫn `whisper-server ... --host 127.0.0.1 --port 17821` hiện ngay dưới ô.
+
+## Lời thoại trực tiếp
+
+Bản desktop với whisper.cpp chép lời trong lúc ghi (#61), thay cho chép cả file sau khi dừng. Bản web giữ cách cũ.
+
+- `src/recording/live-tap-worklet.ts`: AudioWorklet nhận đồ thị trộn 2 kênh (micro, máy) hoặc chỉ micro, hạ về 16 kHz, gửi khối 100 ms về renderer. `src/recording/live-tap.ts` nối vào `capture.ts` và gửi từng đoạn tới whisper-server (`whisperSegment`, cùng form với chạy cả file).
+- `src/transcript/segmenter.ts` chia đoạn theo luật của Minuta: bước 32 ms, mở đoạn lùi 256 ms, đóng sau 800 ms im, bỏ đoạn dưới 192 ms tiếng, cắt ở 25 giây. Tiếng hay im theo RMS so với sàn tiếng ồn tự học (tối thiểu 0,01).
+- `src/transcript/live.ts` (`LiveSession`): một request một lúc, theo thứ tự. Hàng đợi rỗng thì mỗi giây gửi tối đa 12 giây cuối của đoạn đang mở để hiện dòng xám (`showInterim`). Mỗi đoạn qua `whisperLines` (lọc đoạn im, lọc câu lặp, kể cả câu lặp dòng cuối của đoạn trước) rồi `appendLine` với mốc trong file. Tạm dừng thì đóng đoạn đang mở và bỏ mẫu lúc dừng, nên mốc khớp file ghi.
+- Lúc bắt đầu ghi app nạp sẵn whisper-server. Dừng ghi: lưu file và xoá bản ghi dở như cũ, rồi chép đoạn cuối ("Đang chép đoạn cuối…", tối đa 60 giây) trước khi tóm tắt hay mở Xem lại. Trong lúc đó Tạo lại lời thoại bị chặn.
+- Xong mà không lỗi và có dòng: `tsource = 'whisper-local'`, `whisper.live = true`; dòng liền nhau cùng người nói cách ≤ 1,5 giây được gộp. Bật Tách người nói thì gộp sau khi tách (`whisper.post`, `postLive` trong `whisper.ts`: giải mã file lấy kênh máy, tách, gộp, xoá file nếu chọn, tóm tắt). Chép cả file (Tạo lại lời thoại, file tải lên) không gộp dòng.
+- Lỗi giữa chừng hay không ra dòng nào: giữ `whisper-pending`, sau khi dừng chạy cả file như trước.
+- Chưa làm: đo trên máy thật tiêu chí "dòng hiện trong khoảng 3 giây" và "dừng sau 30 phút ra đủ lời thoại trong 10 giây" (test chỉ dùng whisper-server giả); ưu tiên request trực tiếp khi đang chạy lại cả file cho ghi chú khác (whisper-server xử lý tuần tự).
 
 ## Model whisper tải thêm
 

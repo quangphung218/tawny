@@ -150,7 +150,7 @@ Change or turn off the limits in **Settings › Advanced › Recording behaviour
 
 ### After stopping
 
-By default the app processes the recording: the bottom bar shows "Transcribing", then "Summarising". You can keep working or click **Cancel**. Without a summary model the app asks you to choose one; the transcript is still made.
+By default the app processes the recording: the bottom bar shows "Transcribing", then "Summarising". In the desktop app the transcript is written during the meeting, a few seconds after each sentence (a grey line shows the sentence being spoken), so stopping only transcribes the last part; **Transcribe again** re-runs the whole file. You can keep working or click **Cancel**. Without a summary model the app asks you to choose one; the transcript is still made.
 
 To review first, turn off **Process after recording** in **Settings › Notes**. Stopping then opens **Review recording**: name each speaker, choose **Keep file** or **Keep transcript only**, then **Save** or **Save and summarise**.
 
