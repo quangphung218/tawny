@@ -42,7 +42,8 @@ test('đổi Language sang Tiếng Việt: Home, Cài đặt, trình soạn đ�
   await page.locator('#ui-lang-select').selectOption('vi');
   await expect(page.locator('#settings-title')).toHaveText('Cài đặt');
   await expect(page.locator('html')).toHaveAttribute('lang', 'vi');
-  await expect(page).toHaveTitle('Tawny — Ghi chú cuộc họp bằng AI');
+  // #68: tiêu đề cửa sổ theo màn đang xem
+  await expect(page).toHaveTitle('Cài đặt · Tawny');
   expect(await uiLang(page)).toBe('vi');
 
   await page.goto('/#/home');

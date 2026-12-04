@@ -1,4 +1,5 @@
 import { $ } from '../core/dom';
+import { APP_NAME, t } from '../i18n';
 import { morph } from '../core/morph';
 import { scrollPos, scrollSet } from '../core/scroll';
 import { rec, state, ui } from '../core/state';
@@ -50,8 +51,18 @@ export function render() {
   if (entered) scrollSet(ui.scroll[location.hash] || 0);
   afterRender(r, { entered, moved });
   restoreFocus(focusWas);
+  document.title = docTitle(r);
 }
 window.addEventListener('hashchange', render);
+
+/** Tiêu đề cửa sổ theo màn đang xem (#68): "<tên ghi chú hoặc tên màn> · Tawny", để Mission Control, menu Window và trình
+    đọc màn hình phân biệt được các màn. Màn lạ rơi về Trang chủ như render(). */
+export function docTitle(r: { name: string; arg: string }) {
+  const names = { home: 'shell.nav.home', notes: 'shell.nav.notes', tasks: 'shell.nav.tasks', recordings: 'shell.nav.recordings', templates: 'shell.nav.templates', ai: 'common.aiModels', settings: 'shell.nav.settings' } as const;
+  const n = r.name === 'note' ? noteById(r.arg.split('?')[0]) : null;
+  const screen = n ? (n.title || t('editor.titlePlaceholder')) : t(names[r.name] || names.home);
+  return `${screen} · ${APP_NAME}`;
+}
 /* Giữ focus qua mỗi lần vẽ lại màn: control đang focus được nhận lại bằng id hoặc bộ data-attribute của nó.
    Không tìm thấy thì focus vào vùng nội dung, để phím Tab tiếp theo bắt đầu từ đầu màn chứ không nhảy về thanh bên. */
 const FOCUS_ATTRS = ['data-action', 'data-value', 'data-note', 'data-tag', 'data-index', 'data-dir', 'data-id', 'data-t', 'data-key', 'data-folder', 'data-slot', 'data-field', 'href', 'name'];

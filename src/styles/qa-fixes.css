@@ -7,3 +7,19 @@
 /* #69: mục của Bản tóm tắt, Phân tích, tài liệu là h3 (dưới h2 ẩn của khung), giữ kiểu .enh-section h4 của prototype */
 .enh-section h3 { display: flex; align-items: center; gap: var(--s2); font-size: var(--fs-md); }
 .enh-section h3 .dot { width: 14px; height: 14px; border-radius: 5px; border: 1.5px solid var(--outline); flex: none; }
+
+/* #68: avatar chồng nhau đè 10px lên chữ viết tắt của avatar trước ("TH" thành "TH(") — chồng 6px, chữ hai bên đều đủ */
+.avatar-stack .avatar { margin-left: -6px; }
+.avatar-stack .avatar:first-child { margin-left: 0; }
+
+/* #68: từ 1024px tab của trình soạn không xuống dòng (QA thấy "Ghi chú của tôi" gãy hai dòng ở 1280px, thanh tab cao 67px);
+   không vừa thì thanh tab cuộn ngang (states.css). Khổ điện thoại giữ cách xuống dòng như prototype */
+@media (min-width: 1024px) { .pane-head-tabs .tab { white-space: nowrap; flex: none; } }
+
+/* #68: #view (tabindex -1) chỉ nhận focus bằng code sau khi đổi màn (router restoreFocus), không phải control: không vẽ vòng
+   focus quanh cả vùng nội dung (chỉ cạnh dưới lộ ra thành một vạch tím) */
+#view:focus, #view:focus-visible { outline: none; }
+
+/* #68: cửa sổ thấp (1280×820) thì phần dưới thanh bên (đổi giao diện, phím tắt, hồ sơ) nằm dưới mép: ghim ở đáy khung
+   thanh bên, phần trên cuộn bên dưới nó */
+.side-foot { position: sticky; bottom: calc(-1 * var(--s5)); z-index: 1; margin-bottom: calc(-1 * var(--s5)); padding: var(--s2) 0 var(--s5); background: var(--surface-2); }

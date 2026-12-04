@@ -20,18 +20,21 @@ export const sidebarScrollTop = (page: Page) => page.evaluate(() => document.que
 export async function placeClipped(page: Page, id: string, clip = 20) {
   return page.evaluate(([sel, clip]) => {
     const sb = document.querySelector('#sidebar') as HTMLElement; const b = sb.querySelector(sel) as HTMLElement;
-    const r = b.getBoundingClientRect(); const s = sb.getBoundingClientRect();
-    const want = sb.scrollTop + (r.bottom - s.bottom) - clip; // đáy nút nằm dưới đáy thanh bên `clip` px
+    // #68: phần dưới thanh bên (.side-foot) ghim ở đáy, danh sách cuộn bên dưới nó: mép dưới phần thấy được là mép trên của nó
+    const foot = sb.querySelector('.side-foot'); const bottom = () => Math.min(sb.getBoundingClientRect().bottom, foot ? foot.getBoundingClientRect().top : Infinity);
+    const r = b.getBoundingClientRect();
+    const want = sb.scrollTop + (r.bottom - bottom()) - clip; // đáy nút nằm dưới mép dưới phần thấy được `clip` px
     sb.scrollTop = Math.max(0, Math.min(want, sb.scrollHeight - sb.clientHeight));
-    const r2 = b.getBoundingClientRect();
-    return { top: sb.scrollTop, clipped: r2.bottom > s.bottom + 1 && r2.top < s.bottom - 8 };
+    const r2 = b.getBoundingClientRect(); const s = bottom();
+    return { top: sb.scrollTop, clipped: r2.bottom > s + 1 && r2.top < s - 8 };
   }, [btnSel(id), clip] as const);
 }
 
 /** Bấm chuột vào phần đang thấy của nút. (locator.click() tự cuộn nút vào khung trước khi bấm nên không tái hiện được.) */
 export async function clickVisible(page: Page, id: string) {
   const b = (await page.locator(btnSel(id)).boundingBox())!; const s = (await page.locator('#sidebar').boundingBox())!;
-  const top = Math.max(b.y, s.y); const bottom = Math.min(b.y + b.height, s.y + s.height);
+  const foot = await page.locator('#sidebar .side-foot').boundingBox();
+  const top = Math.max(b.y, s.y); const bottom = Math.min(b.y + b.height, s.y + s.height, foot ? foot.y : Infinity);
   expect(bottom - top, `${id} phải có phần đang thấy để bấm`).toBeGreaterThan(4);
   await page.mouse.click(b.x + 40, (top + bottom) / 2);
 }

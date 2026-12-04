@@ -51,7 +51,7 @@ describe('runSummary: cuộc họp 60 phút', () => {
     const chunks = transcriptChunks(n);
     expect(chunks.length).toBeGreaterThan(1);
     chunks.forEach(c => expect(c.length).toBeLessThanOrEqual(CHUNK_CHARS));
-    expect(chunks[chunks.length - 1]).toContain('[60:00]');
+    expect(chunks[chunks.length - 1]).toContain('[1:00:00]');
   });
 
   it('Ollama: mọi request có num_ctx trong {4096, 8192, 16384}, số request phần bằng số phần, kết quả có việc cần làm', async () => {

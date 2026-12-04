@@ -15,8 +15,12 @@ function numFmt(locale: string, digits: number) {
 }
 
 export function pad(n: number) { return String(n).padStart(2, '0'); }
-/** mm:ss; mốc lẻ (lời thoại whisper giữ 0,01 giây, #86) lấy phần giây nguyên */
-export function fmtTimer(s: number) { return pad(Math.floor(s / 60)) + ':' + pad(Math.floor(s % 60)); }
+/** mm:ss, từ một giờ trở lên H:MM:SS (#68: họp 2 giờ hiện 1:59:44, không phải 119:44); mốc lẻ (lời thoại whisper giữ
+    0,01 giây, #86) lấy phần giây nguyên */
+export function fmtTimer(s: number) {
+  const sec = Math.floor(s); const h = Math.floor(sec / 3600); const ms = pad(Math.floor(sec % 3600 / 60)) + ':' + pad(sec % 60);
+  return h ? h + ':' + ms : ms;
+}
 /** Ngày YYYY-MM-DD theo ngôn ngữ giao diện (Intl): en "Wednesday, Dec 2" / "Dec 2", vi "Thứ Tư, 2/12" / "2/12" */
 export function fmtDate(iso: string, withWeekday = true) {
   const d = new Date(iso + 'T00:00:00'); const vi = intlLocale() === 'vi-VN';

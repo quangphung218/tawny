@@ -24,6 +24,12 @@ describe('core: định dạng và DOM', () => {
   it('fmtTimer, fmtDate, fmtBytes giữ cách hiển thị của prototype', () => {
     expect(fmtTimer(0)).toBe('00:00');
     expect(fmtTimer(754)).toBe('12:34');
+    // #68: từ một giờ trở lên là H:MM:SS
+    expect(fmtTimer(3599)).toBe('59:59');
+    expect(fmtTimer(3600)).toBe('1:00:00');
+    expect(fmtTimer(7184)).toBe('1:59:44');
+    expect(fmtTimer(7184.7)).toBe('1:59:44');
+    expect(fmtTimer(36000)).toBe('10:00:00');
     expect(fmtDate('2026-10-02')).toBe('Friday, Oct 2');
     expect(fmtDate('2026-10-02', false)).toBe('Oct 2');
     expect(fmtBytes(0)).toBe('0 KB');
