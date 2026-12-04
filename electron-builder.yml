@@ -4,7 +4,8 @@ appId: app.tawny.desktop
 # Tên .app, file thực thi, helper và CFBundleName phải không dấu: với tên có dấu, bản đóng gói thoát ngay
 # lúc nạp main (SIGTRAP), kể cả khi chỉ đổi file thực thi (scripts/diagnose-packaged-launch.sh, 09/10/2026).
 productName: Tawny
-# Tawny-0.1.0-mac-arm64.dmg, Tawny-0.1.0-linux-x64.AppImage, Tawny-0.1.0-linux-x64.deb, Tawny-0.1.0-win-x64.exe
+# Tawny-0.2.0-mac-arm64.dmg, Tawny-0.2.0-win-x64.exe; Linux đặt tên riêng ở mục linux bên dưới.
+# Tên phải khớp INSTALL_NOTES trong scripts/release-notes.mjs (tests/unit/packaging-config.test.ts kiểm).
 artifactName: Tawny-${version}-${os}-${arch}.${ext}
 directories:
   buildResources: build
@@ -98,6 +99,10 @@ nsis:
 
 # Linux x64: AppImage (tự cập nhật) và deb (chỉ báo bản mới). Không có tawny-helper.
 linux:
+  # ${arch} ở AppImage ra x86_64, ở deb ra amd64 (bản 0.1.0 tên Tawny-0.1.0-linux-x86_64.AppImage, ...-linux-amd64.deb).
+  # Ghi cứng x64 để tên khớp ghi chú cài đặt: Tawny-0.2.0-linux-x64.AppImage, Tawny-0.2.0-linux-x64.deb. Đổi tên không ảnh
+  # hưởng cập nhật: electron-updater đọc tên file mới từ latest-linux.yml.
+  artifactName: Tawny-${version}-linux-x64.${ext}
   target:
     - target: AppImage
       arch: [x64]

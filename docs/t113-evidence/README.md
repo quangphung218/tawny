@@ -21,12 +21,3 @@
 
 - `tests/unit/folders.test.ts`: menu sổ (mở, phím, đóng, menu con), đổi tên / tạo tại chỗ, xoá có Hoàn tác, chuyển ghi chú.
 - `tests/e2e/folders.spec.ts`: cùng các luồng trên trình duyệt thật, kèm bấm ra ngoài, không bị cắt mép ở khổ hẹp và khi sát đáy.
-
-## Chụp lại
-
-```sh
-npm run test:e2e --t113_shot=before -- tests/e2e/evidence/t113-folder-menus.spec.ts   # ảnh trước, vào before/ (chỉ xanh trên mã T112)
-npm run test:e2e --t113_shot=after -- tests/e2e/evidence/t113-folder-menus.spec.ts    # ảnh sau, vào after/
-```
-
-Có thể dùng biến môi trường `T113_SHOT=before` hoặc `T113_SHOT=after` thay cho `--t113_shot`. Không đặt thì spec bị skip, nên `npm run test:e2e` không chạy nó.

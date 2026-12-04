@@ -13,7 +13,7 @@ export const ROOT = path.resolve(import.meta.dirname, '../../..');
 export const STORE_KEY = 'tawny-v1';
 export const FAKE_MEDIA_ARGS = ['--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream'];
 
-/** Lỗi sản phẩm đã biết: test giữ đỏ (expected fail). Mã QA-NNN ở docs/qa/bugs.md; P28-xx ở docs/reports/p28/tong-hop.md; NAVI-n ở danh sách sửa 23/10. */
+/** Lỗi sản phẩm đã biết: test giữ đỏ (expected fail). Mã QA-NNN ở docs/qa/bugs.md; P28-xx ở bảng lỗi P28, NAVI-n ở danh sách sửa 23/10 (hai tài liệu nội bộ, không nằm trong repo). */
 export function knownBug(id: string) {
   test.info().annotations.push({ type: 'knownBug', description: id });
   test.fail(true, `knownBug ${id}`);

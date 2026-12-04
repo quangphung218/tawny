@@ -7,7 +7,7 @@ import { pendingPart, QUALITY } from '../../src/recording/capture';
 import { wavBlob } from '../../src/transcript/whisper';
 
 /* P28 (review bản 0.1): ghi lại HÀNH VI HIỆN TẠI của luồng ghi âm, lời thoại, tóm tắt. Test xanh nghĩa là hành vi
-   (kể cả lỗi) vẫn còn, không phải là hành vi đúng. Báo cáo: docs/reports/p28/ghi-am.md. */
+   (kể cả lỗi) vẫn còn, không phải là hành vi đúng. */
 
 const MB = 1e6;
 const HOUR = 3600;

@@ -133,6 +133,48 @@ describe('macOS và deb (notify): chỉ báo, nút Download mở trang release',
     expect(c.download()).toBe(true);
     expect(deps.openUrl).toHaveBeenCalledWith('https://github.com/o/r/releases/tag/v0.2.0');
   });
+  /* Đã báo 0.2.0 (available), lần tự kiểm sau nguồn trả gì: chỉ bản mới hơn 0.2.0 mới báo lại */
+  const shownThen = (next: () => Promise<{ version: string } | null>) => {
+    const check = vi.fn().mockResolvedValueOnce({ version: '0.2.0' }).mockImplementation(next);
+    return setup({ mode: 'notify', check });
+  };
+  it('đã báo 0.2.0, nguồn lên 0.3.0: lần tự kiểm sau báo 0.3.0, Download mở trang 0.3.0', async () => {
+    const { c, deps, t, states } = shownThen(async () => ({ version: '0.3.0' }));
+    c.start();
+    await t.advance(FIRST_CHECK_MS);
+    expect(c.state()).toMatchObject({ status: 'available', version: '0.2.0' });
+    await t.advance(CHECK_EVERY_MS);
+    expect(deps.check).toHaveBeenCalledTimes(2);
+    expect(c.state()).toMatchObject({ status: 'available', version: '0.3.0' });
+    expect(states.map(s => `${s.status}:${s.version ?? ''}`)).toEqual(['idle:', 'available:0.2.0', 'available:0.3.0']);
+    expect(c.download()).toBe(true);
+    expect(deps.openUrl).toHaveBeenCalledWith('https://github.com/o/r/releases/tag/v0.3.0');
+  });
+  it.each([
+    ['vẫn 0.2.0', async () => ({ version: '0.2.0' })],
+    ['bản thấp hơn bản đã báo (0.1.5)', async () => ({ version: '0.1.5' })],
+    ['không có bản nào', async () => null],
+    ['lỗi mạng', async () => { throw new Error('offline'); }],
+  ] as const)('đã báo 0.2.0, tự kiểm sau đó %s: giữ available 0.2.0, không phát lại', async (_n, next) => {
+    const { c, deps, t, states } = shownThen(next as () => Promise<{ version: string } | null>);
+    c.start();
+    await t.advance(FIRST_CHECK_MS + CHECK_EVERY_MS);
+    expect(deps.check).toHaveBeenCalledTimes(2);
+    expect(c.state()).toMatchObject({ status: 'available', version: '0.2.0' });
+    expect(states).toHaveLength(2);
+  });
+  it.each([
+    ['bản mới hơn (0.3.0)', async () => ({ version: '0.3.0' }), { status: 'available', version: '0.3.0' }],
+    ['vẫn 0.2.0', async () => ({ version: '0.2.0' }), { status: 'available', version: '0.2.0' }],
+    ['không có bản nào', async () => null, { status: 'none', version: '0.2.0' }],
+    ['lỗi mạng', async () => { throw new Error('offline'); }, { status: 'error', version: '0.2.0' }],
+  ] as const)('đã báo 0.2.0, bấm Check now và nguồn trả %s', async (_n, next, want) => {
+    const { c } = shownThen(next as () => Promise<{ version: string } | null>);
+    await c.check();
+    expect(c.state().status).toBe('available');
+    await c.check();
+    expect(c.state()).toMatchObject(want);
+  });
   it('chưa có bản mới thì Download không mở gì', async () => {
     const { c, deps } = setup({ mode: 'notify', remote: '0.1.0' });
     await c.check();

@@ -7,7 +7,7 @@ import { blank, DEFAULT_SETTINGS, fresh, load, STORE_KEY } from '../../src/data/
 import type { Note, TranscriptLine } from '../../src/data/types';
 
 /* P28 (review bản 0.1): đo và ghi lại HÀNH VI HIỆN TẠI của tầng lưu dữ liệu. Test xanh nghĩa là lỗi vẫn còn,
-   không phải là hành vi đúng. Báo cáo: docs/reports/p28/du-lieu.md. */
+   không phải là hành vi đúng. */
 
 const clone = <T>(x: T): T => JSON.parse(JSON.stringify(x));
 const quota = () => { throw new DOMException('The quota has been exceeded.', 'QuotaExceededError'); };

@@ -124,8 +124,10 @@ export function createUpdateController(d: UpdateDeps) {
   /** Một lần kiểm. manual: người dùng bấm Check now (báo "không có bản mới" và lỗi); tự kiểm thì lỗi im lặng, lần sau thử lại */
   async function run(manual: boolean) {
     if (busy) return;
-    // Đã tải xong hay đã báo bản mới: không hỏi lại tới khi người dùng xử lý
-    if (status === 'ready' || (status === 'available' && !manual)) return;
+    // Đã tải xong: không hỏi lại tới khi người dùng khởi động lại
+    if (status === 'ready') return;
+    // Đã báo bản mới (notify): tự kiểm vẫn hỏi, chỉ báo lại khi có bản mới hơn bản đã báo
+    const shown = status === 'available' && !manual ? version : undefined;
     busy = true;
     if (manual) set('checking');
     try {
@@ -134,6 +136,7 @@ export function createUpdateController(d: UpdateDeps) {
         if (manual) set('none');
         return;
       }
+      if (shown && !isNewer(found.version, shown)) return;
       version = found.version;
       if (d.mode === 'notify') { set('available'); return; }
       set('downloading');

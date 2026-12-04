@@ -40,10 +40,10 @@ Download the latest build from [GitHub Releases](https://github.com/quangphung21
 
 ### Ubuntu (22.04 or later, x64)
 
-Linux builds are being added; once a release lists them:
+Download the AppImage or the .deb from the [latest release](https://github.com/quangphung218/tawny/releases/latest):
 
 - **AppImage:** `chmod +x Tawny-*.AppImage`, then run it. Ubuntu 22.04+ may need `sudo apt install libfuse2`.
-- **.deb:** `sudo apt install ./tawny_*.deb`.
+- **.deb:** `sudo apt install ./Tawny-*.deb`.
 
 ### Windows (10 or 11, x64)
 

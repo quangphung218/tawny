@@ -26,13 +26,12 @@ Phát triển:
 Kiểm tra:
 
 - `npm run typecheck`, `npm test` (Vitest, jsdom, `tests/unit/`)
-- `npm run test:e2e`: toàn bộ Playwright trong `tests/e2e/` (cả spec Electron), trừ `tests/e2e/review/`. Tự `npm run build` rồi `vite preview` cổng 4173.
+- `npm run test:e2e`: toàn bộ Playwright trong `tests/e2e/` (cả spec Electron), trừ `tests/e2e/qa/`. Tự `npm run build` rồi `vite preview` cổng 4173.
 - `npm run test:e2e -- <đường/dẫn/spec>`: chạy một spec
 - `npm run test:parity`: so ảnh prototype với bản build (10 màn × 3 độ rộng × sáng/tối)
 - `npm run test:e2e:offline`: Playwright như khi mất mạng, request ra ngoài localhost đi qua proxy chết (`playwright.offline.config.ts`)
-- `npm run test:e2e:review`: bộ review P28 (`playwright.review.config.ts`); `p28-shots`, `p28-electron` ghi ảnh và số đo vào `docs/reports/p28/evidence/`, `p28-gate` là cổng nghiệm thu
 
-Spec trong `tests/e2e/evidence/` và `whisper-dev.spec.ts` tự bỏ qua nếu thiếu điều kiện; bảng điều kiện ở `docs/phat-trien.md` mục "Kiểm thử".
+`whisper-dev.spec.ts` tự bỏ qua nếu thiếu điều kiện; bảng điều kiện ở `docs/phat-trien.md` mục "Kiểm thử".
 
 ## Cấu trúc
 
@@ -42,7 +41,7 @@ electron/     tiến trình chính: cửa sổ, quyền, whisper-server, key (Ke
 native/       tawny-helper (Swift): âm thanh của máy, lịch macOS, app đang dùng micro
 scripts/      whisper, build helper, tải model, kiểm bản đóng gói, icon
 tests/unit/   Vitest        tests/e2e/   Playwright (electron/, evidence/, review/, recording/, ai/…)
-docs/         spec/ (gốc), desktop.md, báo cáo và evidence theo pha (p*/t*-evidence/, reports/)
+docs/         spec/ (gốc), desktop.md, ảnh trước/sau theo pha (p*/t*-evidence/)
 resources/, release/, dist*/   do script sinh ra, không commit
 ```
 
@@ -67,7 +66,7 @@ Phiên claude-bridge chặn một số lệnh (ghi nhận 2026-10, T115/T177/T18
 | Bị chặn | Dùng thay |
 | --- | --- |
 | `npx playwright test <spec>` | `npm run test:e2e -- <spec>` |
-| `ENV=x npm run …` | flag npm: `npm run test:e2e --t115_shot=before -- <spec>` (spec đọc `npm_config_*`) |
+| `ENV=x npm run …` | flag npm: `npm run test:e2e --my_flag=x -- <spec>` (spec đọc `npm_config_*`) |
 | `npm run electron:build` | `npx tsc -p electron` rồi `npm run build` |
 | `git fetch/merge/cherry-pick`, `git checkout <rev> -- path`, `git restore --source` | lấy file từ branch khác bằng `git show <rev>:path` rồi ghi lại (file nhị phân không chép được) |
 | `rm`, `git rm` | đề xuất `{"type":"run","command":"git rm …"}` cho chủ máy duyệt |

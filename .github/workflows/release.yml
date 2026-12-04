@@ -129,7 +129,7 @@ jobs:
         run: |
           ls -la
           for f in latest.yml latest-mac.yml latest-linux.yml; do test -s "$f" || { echo "::error::missing $f"; exit 1; }; done
-          for g in '*.dmg' '*.AppImage' '*.deb' '*.exe' '*.blockmap'; do compgen -G "$g" > /dev/null || { echo "::error::missing $g"; exit 1; }; done
+          for g in 'Tawny-*-mac-arm64.dmg' 'Tawny-*-linux-x64.AppImage' 'Tawny-*-linux-x64.deb' 'Tawny-*-win-x64.exe' '*.blockmap'; do compgen -G "$g" > /dev/null || { echo "::error::missing $g"; exit 1; }; done
       - name: SHA256SUMS.txt
         working-directory: dist
         run: sha256sum -- * > SHA256SUMS.txt && cat SHA256SUMS.txt

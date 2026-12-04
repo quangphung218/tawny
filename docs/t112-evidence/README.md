@@ -22,12 +22,3 @@
 
 - `tests/unit/folders.test.ts`: dữ liệu, migration, dọn thư mục mẫu, tạo/đổi tên/xoá ở thanh bên, chuyển ghi chú.
 - `tests/e2e/folders.spec.ts`: người dùng mới, còn sau khi tải lại, xoá khi đang lọc, dữ liệu mẫu, dữ liệu cũ v3.
-
-## Chụp lại
-
-```sh
-npm run test:e2e --t112_shot=before -- tests/e2e/evidence/t112-folders.spec.ts   # ảnh trước, vào before/ (chỉ xanh trên mã trước T112)
-npm run test:e2e --t112_shot=after -- tests/e2e/evidence/t112-folders.spec.ts    # ảnh sau, vào after/
-```
-
-Có thể dùng biến môi trường `T112_SHOT=before` hoặc `T112_SHOT=after` thay cho `--t112_shot`. Không đặt thì spec bị skip, nên `npm run test:e2e` không chạy nó.

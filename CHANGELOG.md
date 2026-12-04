@@ -4,6 +4,14 @@ All notable changes to Tawny are recorded here. The format follows [Keep a Chang
 
 ## [Unreleased]
 
+### Changed
+
+- Linux installers are named `Tawny-<version>-linux-x64.AppImage` and `Tawny-<version>-linux-x64.deb`, as the install notes say (0.1.0 used `linux-x86_64` and `linux-amd64`). Updating from 0.1.0 is not affected.
+
+### Fixed
+
+- macOS and .deb: after the app showed a new version, later automatic checks no longer skip an even newer release; the notice and the Download button move to the newest version.
+
 ## [0.1.0]
 
 First public release of **Tawny**: record a meeting, transcribe it on your computer with whisper.cpp and summarise it with a local or cloud model. Builds for macOS (Apple Silicon), Windows (x64) and Linux (x64, AppImage and deb). The interface is in English, with Vietnamese in Settings › Language. Installers are not signed with a paid certificate yet; the release notes say how to open them.

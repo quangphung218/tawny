@@ -4,7 +4,7 @@ Lỗi tìm được khi chạy bộ QA (`npm run test:e2e:qa`, kịch bản ở 
 
 Mức: 🔴 mất dữ liệu hoặc chặn luồng chính · 🟠 sai kết quả hoặc khó thoát · 🟡 thông báo kém, khó hiểu · 🔵 nhỏ.
 
-Đã đối chiếu với `tests/KNOWN_ISSUES.md`, bảng lỗi P28 (`docs/reports/p28/tong-hop.md`) và danh sách sửa ngày 23/10 (danh sách nội bộ, không nằm trong repo). Lỗi đã có ở đó không lặp lại ở đây, xem mục cuối.
+Đã đối chiếu với `tests/KNOWN_ISSUES.md`, bảng lỗi P28 và danh sách sửa ngày 23/10 (cả hai là tài liệu nội bộ, không nằm trong repo). Lỗi đã có ở đó không lặp lại ở đây, xem mục cuối.
 
 ## Tóm tắt
 

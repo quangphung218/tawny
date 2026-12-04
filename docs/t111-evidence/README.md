@@ -21,12 +21,3 @@ Năm file CSS tách từ prototype giữ nguyên văn (xem `tests/unit/prototype
 ## Kiểm thử
 
 `tests/e2e/ai/compare.spec.ts` (ca "hộp So sánh với tên model dài") mở hộp ở cửa sổ 1280px và 1000px, giao diện sáng và tối, rồi đo khung: hai cột nằm trong lề của hộp và không chồng nhau, ô chọn, hàng nút và đoạn Tổng quan không rộng hơn cột, "5 giây" không bị phần tử khác che, nhãn dài có `…` và `title` đầy đủ. Trên mã trước T111, cả bốn ca đều fail.
-
-## Chụp lại
-
-```sh
-npm run test:e2e --t111_shot=before -- tests/e2e/evidence/t111-compare-modal.spec.ts   # ảnh trước, vào before/ (chỉ xanh trên mã trước T111)
-npm run test:e2e --t111_shot=after -- tests/e2e/evidence/t111-compare-modal.spec.ts    # ảnh sau, vào after/
-```
-
-Có thể dùng biến môi trường `T111_SHOT=before` hoặc `T111_SHOT=after` thay cho `--t111_shot`. Không đặt thì spec bị skip, nên `npm run test:e2e` không chạy nó.
