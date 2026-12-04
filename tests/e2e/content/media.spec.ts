@@ -1,0 +1,187 @@
+import { expect, test, type Page } from '@playwright/test';
+import { readFile } from 'node:fs/promises';
+import { BASE_SETTINGS, FAKE_MEDIA_ARGS, STORE_KEY, noteOf, openApp, recordFor, recordFromHome } from '../recording/helpers';
+
+/* #58 Ảnh, ảnh chụp màn hình và sơ đồ trong ghi chú. Ảnh tạo bằng canvas trong trang; dán và thả gửi đúng sự kiện
+   paste/drop với DataTransfer chứa file như khi người dùng ⌘V hay kéo file vào. */
+
+test.use({ permissions: ['microphone'], launchOptions: { args: [...FAKE_MEDIA_ARGS, '--auto-select-desktop-capture-source=Entire screen'] } });
+
+const NOTE = 'n-1on1-minh';
+const area = (page: Page) => page.locator('#notes-area');
+const previewImgs = (page: Page) => page.locator('.media-preview img[data-media-id]');
+
+/** Gửi một ảnh PNG w×h vào ô ghi chú bằng sự kiện paste hoặc drop */
+async function sendImage(page: Page, how: 'paste' | 'drop', { w = 40, h = 30, name = 'whiteboard.png', type = 'image/png' } = {}) {
+  await page.evaluate(async ({ how, w, h, name, type }) => {
+    const c = document.createElement('canvas'); c.width = w; c.height = h;
+    const g = c.getContext('2d')!; g.fillStyle = '#c33'; g.fillRect(0, 0, w, h);
+    const blob: Blob = await new Promise(r => c.toBlob(b => r(b!), type === 'image/gif' ? 'image/png' : type));
+    const dt = new DataTransfer(); dt.items.add(new File([blob], name, { type }));
+    const el = document.querySelector('#notes-area') as HTMLTextAreaElement;
+    el.focus(); el.setSelectionRange(el.value.length, el.value.length);
+    el.dispatchEvent(how === 'paste' ? new ClipboardEvent('paste', { clipboardData: dt, bubbles: true, cancelable: true }) : new DragEvent('drop', { dataTransfer: dt, bubbles: true, cancelable: true }));
+  }, { how, w, h, name, type });
+}
+const mediaCount = (page: Page) => page.evaluate(() => new Promise<number>(res => {
+  const r = indexedDB.open('tawny-media', 1);
+  r.onupgradeneeded = () => r.result.createObjectStore('items', { keyPath: 'id' });
+  r.onsuccess = () => { const q = r.result.transaction('items').objectStore('items').count(); q.onsuccess = () => { r.result.close(); res(q.result); }; };
+}));
+/** Bấm nút xoá của hộp xác nhận. Chuột còn nằm đúng chỗ nút vừa hiện (mục menu vừa bấm) thì transition hover của nút
+    không chạy hết khi giờ bị đóng băng, Playwright chờ "stable" mãi: đưa chuột ra chỗ khác trước. */
+async function confirmDanger(page: Page) { await page.mouse.move(1, 1); await page.locator('.modal [data-action="confirm-ok"]').click(); }
+const loaded = (page: Page) => previewImgs(page).evaluateAll(imgs => imgs.map(i => (i as HTMLImageElement).complete && (i as HTMLImageElement).naturalWidth));
+
+test('MED-01 dán ảnh PNG: lưu, chèn link tại con trỏ, hiện trong khung xem trước, còn sau khi tải lại', async ({ page }) => {
+  await openApp(page, { settings: BASE_SETTINGS });
+  await page.goto('/#/note/' + NOTE);
+  await expect(page.locator('.media-preview')).toHaveCount(0);
+  await sendImage(page, 'paste');
+  await expect(area(page)).toHaveValue(/!\[whiteboard\]\(media:m-[a-z0-9]+\)\n$/);
+  await expect(previewImgs(page)).toHaveCount(1);
+  await expect.poll(() => loaded(page)).toEqual([40]);
+  await expect(page.locator('#toast-root .toast', { hasText: 'Image added to the note.' })).toBeVisible();
+  expect(await mediaCount(page)).toBe(1);
+  await page.reload();
+  await expect.poll(() => loaded(page)).toEqual([40]);
+  expect((await noteOf(page, NOTE)).raw).toMatch(/media:m-/);
+});
+
+test('MED-02 kéo thả ảnh JPEG lớn: thu nhỏ còn cạnh dài 2560 px; file không phải PNG/JPEG bị từ chối', async ({ page }) => {
+  await openApp(page, { settings: BASE_SETTINGS });
+  await page.goto('/#/note/' + NOTE);
+  await sendImage(page, 'drop', { w: 3000, h: 1500, name: 'big.jpg', type: 'image/jpeg' });
+  await expect.poll(() => loaded(page)).toEqual([2560]);
+  await sendImage(page, 'drop', { name: 'anim.gif', type: 'image/gif' });
+  await expect(page.locator('#toast-root .toast', { hasText: 'Only PNG and JPEG images can be added.' })).toBeVisible();
+  expect(await mediaCount(page)).toBe(1);
+});
+
+test('MED-03 khối mermaid được vẽ thành sơ đồ trong khung xem trước; khối sai cú pháp báo không vẽ được', async ({ page }) => {
+  await openApp(page, { settings: BASE_SETTINGS });
+  await page.goto('/#/note/' + NOTE);
+  await area(page).click();
+  await page.keyboard.press('ControlOrMeta+End');
+  await area(page).pressSequentially('\n```mermaid\ngraph TD\nA[Plan] --> B[Ship]\n```\n');
+  await expect(page.locator('.mermaid-box svg')).toBeVisible({ timeout: 15_000 });
+  await expect(page.locator('.mermaid-box svg')).toContainText('Ship');
+  await area(page).pressSequentially('```mermaid\nthis is not a diagram\n```\n');
+  await expect(page.locator('.mermaid-box.is-failed')).toHaveText('Could not draw this diagram.', { timeout: 15_000 });
+  // Gõ chữ thường không vẽ lại sơ đồ
+  const svg = await page.locator('.mermaid-box svg').first().elementHandle();
+  await area(page).pressSequentially('more text');
+  expect(await svg!.evaluate(el => el.isConnected)).toBe(true);
+});
+
+test('MED-04 xuất Markdown kèm ảnh: zip có note.md với link tương đối và file ảnh', async ({ page }) => {
+  await openApp(page, { settings: BASE_SETTINGS });
+  await page.goto('/#/note/' + NOTE);
+  await page.locator('[data-action="open-share"]').click();
+  await expect(page.locator('[role="menu"] [data-action="export-zip"]')).toHaveAttribute('aria-disabled', 'true');
+  await page.keyboard.press('Escape');
+  await sendImage(page, 'paste');
+  await expect(previewImgs(page)).toHaveCount(1);
+  await page.locator('[data-action="open-share"]').click();
+  const [dl] = await Promise.all([page.waitForEvent('download'), page.locator('[role="menu"] [data-action="export-zip"]').click()]);
+  expect(dl.suggestedFilename()).toMatch(/\.zip$/);
+  const zip = await readFile((await dl.path())!);
+  const text = zip.toString('latin1');
+  expect(zip.readUInt32LE(0)).toBe(0x04034b50);
+  expect(text).toContain('note.md');
+  const asset = /assets\/m-[a-z0-9]+\.png/.exec(text)![0];
+  expect(text).toContain(`![whiteboard](${asset})`);
+  expect(text).toContain('\x89PNG');
+});
+
+test('MED-05 xoá ghi chú xoá ảnh của nó; ảnh bản sao còn dùng thì giữ; Cài đặt hiện số ảnh và xoá được', async ({ page }) => {
+  await openApp(page, { settings: BASE_SETTINGS });
+  await page.goto('/#/note/' + NOTE);
+  await sendImage(page, 'paste');
+  await expect(previewImgs(page)).toHaveCount(1);
+  await page.goto('/#/settings');
+  await expect(page.locator('[data-media-usage]')).toHaveText(/^1 image · \d+ KB\. /);
+  // Nhân bản rồi xoá bản gốc: ảnh còn vì bản sao còn dùng
+  await page.goto('/#/note/' + NOTE);
+  await page.locator('[data-action="open-note-menu"]').click();
+  await page.locator('[role="menu"] [data-action="duplicate-note"]').click();
+  await expect(page).not.toHaveURL(new RegExp(NOTE));
+  const copyId = await page.evaluate(() => location.hash.split('/').pop());
+  await page.goto('/#/note/' + NOTE);
+  await page.locator('[data-action="open-note-menu"]').click();
+  await page.locator('[role="menu"] [data-action="delete-note"]').click();
+  await confirmDanger(page);
+  await expect(page).toHaveURL(/#\/notes/);
+  await page.waitForTimeout(300);
+  expect(await mediaCount(page)).toBe(1);
+  // Xoá bản sao: không còn ghi chú nào dùng ảnh
+  await page.goto('/#/note/' + copyId);
+  await expect.poll(() => loaded(page)).toEqual([40]);
+  await page.locator('[data-action="open-note-menu"]').click();
+  await page.locator('[role="menu"] [data-action="delete-note"]').click();
+  await confirmDanger(page);
+  await expect.poll(() => mediaCount(page)).toBe(0);
+});
+
+test('MED-06 Cài đặt › Xoá ảnh xoá cả kho; link trong chữ giữ, khung xem trước báo không tìm thấy ảnh', async ({ page }) => {
+  await openApp(page, { settings: BASE_SETTINGS });
+  await page.goto('/#/note/' + NOTE);
+  await sendImage(page, 'paste');
+  await expect(previewImgs(page)).toHaveCount(1);
+  await page.goto('/#/settings');
+  await page.locator('[data-action="media-clear"]').click();
+  await confirmDanger(page);
+  await expect.poll(() => mediaCount(page)).toBe(0);
+  await page.goto('/#/note/' + NOTE);
+  await expect(page.locator('.media-preview .media-missing')).toHaveText('Image not found on this device.');
+  expect((await noteOf(page, NOTE)).raw).toMatch(/media:m-/);
+});
+
+test('MED-07 chụp màn hình khi đang ghi: lưu ảnh kèm mốc giây của bản ghi, hiện trong khung xem trước', async ({ page }) => {
+  await openApp(page, { clock: 'flow', settings: BASE_SETTINGS });
+  const id = await recordFromHome(page);
+  await recordFor(page, 2);
+  await page.locator('[data-action="media-shot"]').click();
+  await expect(page.locator('#toast-root .toast', { hasText: /Screenshot saved at 00:0\d\./ })).toBeVisible({ timeout: 10_000 });
+  const n = await page.evaluate(({ k, id }) => JSON.parse(localStorage.getItem(k) as string).notes.find((x: any) => x.id === id), { k: STORE_KEY, id });
+  expect(n.shots).toHaveLength(1);
+  expect(n.shots[0].t).toBeGreaterThanOrEqual(2);
+  await expect(page.locator('.media-preview .media-shot img')).toHaveCount(1);
+  expect(await mediaCount(page)).toBe(1);
+});
+
+/** Kéo file vào ô ghi chú tay như người dùng: dragenter, dragover, drop đều bắn trên #notes-area và nổi lên window */
+async function dragOnNotes(page: Page, file: { name: string; type: string; bytes: number[] }) {
+  await page.evaluate(f => {
+    const dt = new DataTransfer(); dt.items.add(new File([new Uint8Array(f.bytes)], f.name, { type: f.type }));
+    const el = document.querySelector('#notes-area')!;
+    for (const type of ['dragenter', 'dragover', 'drop']) el.dispatchEvent(new DragEvent(type, { dataTransfer: dt, bubbles: true, cancelable: true }));
+  }, file);
+}
+/** WAV 0,1 giây im lặng */
+const WAV = (() => { const n = 800; const b = new Uint8Array(44 + n); const v = new DataView(b.buffer); const s = (o: number, t: string) => [...t].forEach((c, i) => v.setUint8(o + i, c.charCodeAt(0)));
+  s(0, 'RIFF'); v.setUint32(4, 36 + n, true); s(8, 'WAVE'); s(12, 'fmt '); v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true); v.setUint32(24, 8000, true); v.setUint32(28, 8000, true); v.setUint16(32, 1, true); v.setUint16(34, 8, true); s(36, 'data'); v.setUint32(40, n, true); b.fill(128, 44); return [...b]; })();
+
+test('MED-08 thả ảnh vào ô ghi chú: thành ảnh của ghi chú, không bị nhập như file ghi âm; vùng thả file ẩn đi', async ({ page }) => {
+  await openApp(page, { settings: BASE_SETTINGS });
+  await page.goto('/#/note/' + NOTE);
+  const png = await page.evaluate(async () => { const c = document.createElement('canvas'); c.width = 8; c.height = 8; const b: Blob = await new Promise(r => c.toBlob(x => r(x!), 'image/png')); return [...new Uint8Array(await b.arrayBuffer())]; });
+  // Ghi mọi thông báo hiện ra (thông báo sau có thể thay thông báo trước)
+  await page.evaluate(() => { const w = window as any; w.__toasts = []; new MutationObserver(() => document.querySelectorAll('#toast-root .toast').forEach(t => { if (!w.__toasts.includes(t.textContent)) w.__toasts.push(t.textContent); })).observe(document.querySelector('#toast-root')!, { childList: true, subtree: true, characterData: true }); });
+  await dragOnNotes(page, { name: 'sketch.png', type: 'image/png', bytes: png });
+  await expect(previewImgs(page)).toHaveCount(1);
+  await expect(page.locator('#drop-root')).toHaveCount(0);
+  await expect.poll(() => page.evaluate(() => (window as any).__toasts.join(' | '))).toContain('Image added to the note.');
+  expect(await page.evaluate(() => (window as any).__toasts.join(' | '))).not.toMatch(/audio/i);
+  expect((await noteOf(page, NOTE)).audio).toBeUndefined();
+});
+
+test('MED-09 thả file ghi âm vào ô ghi chú: vẫn đi đường nhập file ghi âm (hỏi ghi đè hoặc gắn vào ghi chú), không thành ảnh', async ({ page }) => {
+  await openApp(page, { settings: BASE_SETTINGS });
+  await page.goto('/#/note/' + NOTE);
+  await dragOnNotes(page, { name: 'call.wav', type: 'audio/wav', bytes: WAV });
+  await expect(page.locator('#toast-root')).not.toContainText('Only PNG and JPEG images can be added.');
+  // Ghi chú mẫu đã có lời thoại: nhập file hỏi ghi đè (như nút Tải file lên)
+  await expect(page.locator('#modal-root .modal')).toBeVisible();
+  expect(await mediaCount(page)).toBe(0);
+});

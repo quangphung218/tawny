@@ -87,7 +87,10 @@ export function installDrop() {
   });
   window.addEventListener('drop', e => {
     if (!hasFiles(e)) return;
+    // Ảnh thả vào ô ghi chú tay đã được events/content.ts nhận (#58): chỉ ẩn vùng thả
+    const taken = e.defaultPrevented;
     e.preventDefault(); depth = 0; zone(false);
+    if (taken) return;
     void importFiles(Array.from(e.dataTransfer!.files || []), dropTarget());
   });
   bridge()?.files?.onOpen(list => { void importFiles(openedToFiles(list)); });

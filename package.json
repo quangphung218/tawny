@@ -43,7 +43,8 @@
     "@fontsource/baloo-2": "^5.2.0",
     "@fontsource/quicksand": "^5.2.0",
     "electron-updater": "^6.8.11",
-    "idiomorph": "^0.8.0"
+    "idiomorph": "^0.8.0",
+    "mermaid": "^11.17.2"
   },
   "devDependencies": {
     "@electron/fuses": "^1.8.0",

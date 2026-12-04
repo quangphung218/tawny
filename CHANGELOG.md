@@ -7,6 +7,7 @@ All notable changes to Tawny are recorded here. The format follows [Keep a Chang
 ### Added
 
 - Write document: turn a meeting into meeting minutes, a short spec/PRD, a decision record, a weekly report or interview notes from a template. Each section is written separately, sections the meeting did not cover are marked instead of invented, one section can be rewritten on its own, and the document exports to Markdown with front-matter or prints to PDF. Note templates take per-section AI instructions and a writing style.
+- Images in notes: paste or drag PNG/JPEG images into a note, take screenshots linked to the recording time, and draw Mermaid diagrams. Images are kept until no note uses them, are listed in Settings › Data, and export with the note as a .zip.
 
 ### Changed
 

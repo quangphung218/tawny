@@ -160,11 +160,17 @@ export function bundled() {
   ];
 }
 
+/** Packages whose package.json declares no licence (so package-lock.json has none): the licence of their LICENSE file. */
+const LICENSE_OF = {
+  // mermaid dependency; node_modules/khroma/license is the MIT License text
+  'node_modules/khroma': 'MIT',
+};
+
 /** npm packages the app ships: every package in package-lock.json not marked dev (the root project excluded). */
 export function productionPackages(lockJson = lock()) {
   return Object.entries(lockJson.packages)
     .filter(([key, p]) => key && !p.dev && !p.link)
-    .map(([key, p]) => ({ name: key.replace(/^.*node_modules\//, ''), version: p.version, license: p.license || 'UNKNOWN', dir: key }))
+    .map(([key, p]) => ({ name: key.replace(/^.*node_modules\//, ''), version: p.version, license: p.license || LICENSE_OF[key] || 'UNKNOWN', dir: key }))
     .sort((a, b) => a.name.localeCompare(b.name));
 }
 
@@ -177,6 +183,10 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
 const MANUAL_LICENSES = {
   // electron-updater dependency; package.json: "license": "MIT", "author": "Vladimir Krivosheev"
   'node_modules/lazy-val': `MIT License\n\nCopyright (c) Vladimir Krivosheev\n\n${MIT_TERMS}`,
+  // mermaid dependency; package.json: "license": "MIT", "author": "Wilson Page"
+  'node_modules/fastdom': `MIT License\n\nCopyright (c) Wilson Page\n\n${MIT_TERMS}`,
+  // fastdom dependency; package.json: "license": "MIT", "author": "Wilson Page"
+  'node_modules/strictdom': `MIT License\n\nCopyright (c) Wilson Page\n\n${MIT_TERMS}`,
 };
 
 function licenseFile(dir) {

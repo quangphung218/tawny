@@ -26,6 +26,6 @@ export function installEvents() {
   document.addEventListener('keydown', onTagEditKey); // trước onShortcutKey: Esc trong ô nhãn không đóng thông báo
   document.addEventListener('keydown', onShortcutKey);
   window.addEventListener('beforeunload', () => { if (ui.current) { ui.scroll[ui.current] = scrollPos(); } });
-  installContentEvents(); // sau bộ chung: Viết tài liệu (#57)
+  installContentEvents(); // sau bộ chung: Viết tài liệu, ảnh và sơ đồ (#57, #58)
   installSaveFlush();
 }
