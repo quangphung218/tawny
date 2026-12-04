@@ -5,7 +5,10 @@
 /** Request gửi sang tiến trình chính: body đã đọc thành byte (chuỗi JSON hoặc form có file WAV). */
 /** Một model whisper trong danh mục (electron/whisper-download.ts ModelRow) */
 export interface WModelRow { id: string; file: string; sizeMB: number; quality: number; speed: number; recommended?: boolean; state: 'none' | 'partial' | 'ready' | 'downloading'; have: number; total: number; active: boolean; error?: string }
-export interface WModelsList { models: WModelRow[]; bundled: { file: string; active: boolean } | null; free: number | null; dir: string }
+/** ready: whisper-server đóng gói đã có model (chưa có thì ghi chú vào hàng chờ, #56) */
+export interface WModelsList { models: WModelRow[]; bundled: { file: string; active: boolean } | null; free: number | null; dir: string; ready: boolean }
+/** Model tách người nói tải theo nhu cầu (#56, electron/diarize-models.ts) */
+export interface DModelState { state: 'none' | 'partial' | 'downloading' | 'ready'; have: number; total: number; error?: string }
 
 export interface BridgeHttpRequest { url: string; method: string; headers: [string, string][]; body?: Uint8Array }
 export interface BridgeHttpHead { status: number; statusText: string; headers: [string, string][] }
@@ -252,6 +255,12 @@ export interface TawnyBridge {
     /** Chạy sherpa-onnx trên WAV 16 kHz mono (seconds: độ dài, để tính quá giờ). `id` do renderer đặt, dùng để huỷ */
     run(id: number, wav: Uint8Array, seconds: number): Promise<DiarizeResult>;
     abort(id: number): void;
+    models?: {
+      state(): Promise<DModelState>;
+      download(): Promise<DModelState>;
+      cancel(): Promise<DModelState>;
+      onProgress(cb: (st: DModelState) => void): void;
+    };
   };
 }
 

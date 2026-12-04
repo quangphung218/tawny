@@ -79,6 +79,13 @@ const vi: AreaShape<'settings'> = {
   'transcript.langAuto': 'Tự nhận diện',
   'transcript.sttTitle': 'Model nhận dạng',
   'transcript.diarizeTitle': 'Tách người nói',
+  'transcript.dmNone': 'Chưa tải model tách người nói (~{size} MB).',
+  'transcript.dmPartial': 'Đã tạm dừng tải.',
+  'transcript.dmFailed': 'Tải bị dừng.',
+  'transcript.dmGetting': 'Đang tải model tách người nói… {pct}%',
+  'transcript.dmReady': 'Model tách người nói đã sẵn sàng.',
+  'transcript.dmGet': 'Tải về',
+  'transcript.dmResume': 'Tải tiếp',
   'transcript.diarizeHint': 'Chạy trên máy sau khi ghi, tốn thêm vài phút với cuộc họp dài',
 
   'privacy.localOnlyTitle': 'Chỉ trên máy',

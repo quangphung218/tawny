@@ -46,9 +46,10 @@ describe('fetch-diarize: đường dẫn và cấu hình', () => {
     expect(sherpaFor('freebsd')).toBeNull();
   });
 
-  it('electron-builder.yml chép model và bin/ vào diarize, không còn addon; dist:mac kiểm sau build-native --check-app', () => {
+  it('electron-builder.yml chỉ chép bin/ vào diarize (#56: model tải trong app), không còn addon; dist:mac kiểm sau build-native --check-app', () => {
     const yml = readFileSync(path.join(ROOT, 'electron-builder.yml'), 'utf8');
-    expect(yml).toMatch(/from: resources\/diarize\s*\n\s*to: diarize\s*\n\s*filter:\s*\n\s*- '\*\.onnx'\s*\n\s*- bin\/\*\*\/\*/);
+    expect(yml).toMatch(/from: resources\/diarize\s*\n\s*to: diarize\s*\n\s*filter:\s*\n\s*- bin\/\*\*\/\*\n/);
+    expect(yml).not.toContain("'*.onnx'");
     expect(yml).not.toContain('sherpa-onnx-*');
     const pkg = JSON.parse(readFileSync(path.join(ROOT, 'package.json'), 'utf8'));
     expect(pkg.dependencies['sherpa-onnx-node']).toBeUndefined();
@@ -180,13 +181,13 @@ describe('checkBinary: Linux, Windows', () => {
 });
 
 describe('node scripts/fetch-diarize.mjs --check-app trên .app thiếu', () => {
-  it('thiếu model và binary: thoát mã 1, in thiếu gì và lệnh để có', () => {
+  it('bản cài có model onnx và thiếu binary: thoát mã 1, in từng lỗi và lệnh để có (#56)', () => {
     const app = path.join(mk(), 'Tawny.app');
     put(path.join(appDiarizeDir(app), MODELS[0].file), 'không phải model');
     const r = spawnSync(process.execPath, [SCRIPT, '--check-app', app], { encoding: 'utf8' });
     expect(r.status).toBe(1);
-    expect(r.stderr).toContain(`${MODELS[0].file} sai SHA-256`);
-    expect(r.stderr).toContain(`thiếu model ${MODELS[1].file}`);
+    expect(r.stderr).toContain(`bản cài không được có model tách người nói (#56, người dùng tải trong app): ${path.join(appDiarizeDir(app), MODELS[0].file)}`);
+    expect(r.stderr).not.toContain(path.join(appDiarizeDir(app), MODELS[1].file));
     expect(r.stderr).toContain(`thiếu ${path.join(appDiarizeDir(app), BINARY)}`);
     expect(r.stderr).toContain('node scripts/fetch-diarize.mjs');
   });

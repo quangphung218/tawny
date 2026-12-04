@@ -83,7 +83,9 @@ The first time you turn on **Settings › Calendar › Mac calendar** (*Lịch t
 
 Open **AI models** (*Model AI*) in the sidebar. It has two blocks:
 
-- **Step 1 · Speech to text:** whisper.cpp, bundled with the app and running on your computer. Nothing to set up. To trade speed for quality, download another speech model from the list (download, pause, resume), then click **Use this model**.
+- **Step 1 · Speech to text:** whisper.cpp runs on your computer. The installer has no speech model: download one once from the list (**small-q5_1**, about 190 MB, is recommended; the Get started card on Home offers it too). The first model you download is used right away. Downloads can be paused and resumed, and a download you started continues when you reopen Tawny. To trade speed for quality, download another model, then click **Use this model**.
+  - You can record before a model is downloaded: the note waits ("Waiting for speech model") and the transcript is created on its own once the download finishes.
+  - Models are saved in `~/Library/Application Support/Tawny/models/whisper` (sizes: tiny 75 MB, base 60 MB, small 190 MB, medium 540 MB, large-v3-turbo-q5_0 550 MB, large-v3-turbo 1.6 GB). Delete one with **Delete** in the list; choose another model first if it is in use.
 - **Step 2 · Summary and Q&A:** you choose. The app does not pick a model for you.
 
 <img src="media/en-whisper-models.png" width="390" alt="Desktop app, Step 1 › Model: the whisper models with size, quality, speed and a Download button">
@@ -371,7 +373,7 @@ All notes, transcripts and recordings are stored only on this computer.
 
 **The app keeps running after closing the window.** That is intended so it can prompt and record. Quit with ⌘Q or **Quit** in the menu bar.
 
-**"This version has no speaker separation".** The transcript still splits Me and Other side; install the latest version to get separation.
+**"The speaker separation model isn’t downloaded yet".** Turning on **Separate speakers** in Settings downloads its model once (about 36 MB, saved in `~/Library/Application Support/Tawny/models/diarize`). If you turned it on in an older version, click **Download** under the switch. Until then the transcript still splits Me and Other side.
 
 **No transcript; "the bundled whisper.cpp is not running".** Quit with ⌘Q and reopen. For a saved recording, open **Recordings** and click **Transcribe**.
 

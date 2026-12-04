@@ -1,3 +1,4 @@
+import { getDiarizeModels } from '../desktop/diarize-models';
 import { provList } from '../ai/providers';
 import { compareBody } from '../ai/versions';
 import { detectCfg } from '../config/detect';
@@ -46,7 +47,10 @@ export function onChange(e) {
   switch (a) {
     case 'toggle-action': { const act = n.enhanced.actions[+el.dataset.index]; act.done = el.checked; save(); (el.closest('.task-row') || el.closest('.action-row, .check')).classList.toggle('is-done', el.checked); if (route().name === 'home') { const badge = $('#todo-count'); if (badge) badge.textContent = t('events.todo.open', { count: openActions().length }); } if (route().name === 'tasks' && ui.tasksStatus !== 'all') setTimeout(render, 450); renderSidebar(); toast(el.checked ? t('events.action.done') : t('events.action.reopened'), 'info', 1500); break; }
     case 'set-owner': n.enhanced.actions[+el.dataset.index].owner = el.value; save(); break;
-    case 'setting-toggle': { const key = el.dataset.key; if (key.includes('.')) { const [g, k] = key.split('.'); (g === 'privacy' ? privCfg() : g === 'recording' ? recCfg() : g === 'detect' ? detectCfg() : state.settings[g])[k] = el.checked; } else state.settings[key] = el.checked; save(); if (key === 'privacy.localOnly') { if (el.checked) enforceLocal(); else if (privCfg().blockedModel) { delete privCfg().blockedModel; save(); } render(); const lo = $(`[data-key="privacy.localOnly"]`); if (lo) lo.focus(); } toast(t('common.settingSaved'), 'info', 1500); break; }
+    case 'setting-toggle': { const key = el.dataset.key; if (key.includes('.')) { const [g, k] = key.split('.'); (g === 'privacy' ? privCfg() : g === 'recording' ? recCfg() : g === 'detect' ? detectCfg() : state.settings[g])[k] = el.checked; } else state.settings[key] = el.checked; save();
+      // Bật Tách người nói (#56): model không có trong bản cài, tải lần đầu bật; vẽ lại để hiện dòng trạng thái tải
+      if (key === 'recording.diarizeLocal') { if (el.checked) void getDiarizeModels(); render(); const sw = $(`[data-key="recording.diarizeLocal"]`); if (sw) sw.focus(); }
+      if (key === 'privacy.localOnly') { if (el.checked) enforceLocal(); else if (privCfg().blockedModel) { delete privCfg().blockedModel; save(); } render(); const lo = $(`[data-key="privacy.localOnly"]`); if (lo) lo.focus(); } toast(t('common.settingSaved'), 'info', 1500); break; }
     case 'audio-import': importAudio(el.files && el.files[0]); break;
     case 'backup-import': void restoreFromFile(el.files && el.files[0]); break; // Cài đặt › Dữ liệu › Khôi phục (#91)
     case 'shortcut-toggle': void toggleShortcut(el.checked); break; // Cài đặt › Phím tắt: bật/tắt đăng ký ở tiến trình chính (#82)

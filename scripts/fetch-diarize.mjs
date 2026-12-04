@@ -3,10 +3,12 @@
 //                                               (bản dựng sẵn chính thức của k2-fsa/sherpa-onnx cho macOS arm64, Linux x64,
 //                                               Windows x64) nếu thiếu, luôn kiểm SHA-256, chép binary cùng thư viện nó cần
 //                                               vào resources/diarize/bin (không commit)
-//   node scripts/fetch-diarize.mjs --check-app  sau electron-builder: kiểm bản đóng gói (scripts/app-layout.mjs) có model đúng
-//                                               SHA-256, binary và mọi thư viện nó cần ở <tài nguyên>/diarize (macOS: arm64, đã ký),
-//                                               rồi chạy binary đó trên 1 giây im lặng
-// electron-builder.yml chép resources/diarize vào <tài nguyên>/diarize; electron/diarize.ts đọc từ đó. Model giống nhau trên mọi OS.
+//   node scripts/fetch-diarize.mjs --check-app  sau electron-builder: kiểm bản đóng gói (scripts/app-layout.mjs) có binary và mọi
+//                                               thư viện nó cần ở <tài nguyên>/diarize (macOS: arm64, đã ký), không có model onnx
+//                                               (#56: người dùng tải trong app, electron/diarize-models.ts), rồi chạy binary đó
+//                                               trên 1 giây im lặng với model ở resources/diarize của máy build
+// electron-builder.yml chép binary trong resources/diarize vào <tài nguyên>/diarize; model chỉ dùng lúc dev và lúc kiểm.
+// electron/diarize.ts tìm model ở <tài nguyên>/diarize rồi ở <userData>/models/diarize. Model giống nhau trên mọi OS.
 // Không dùng addon sherpa-onnx-node: Electron chặn external buffer mà addon tạo ("External buffers are not allowed").
 // Chạy lại không tải lại: file đã khớp SHA-256 thì giữ nguyên. Sai SHA-256, không tải được hay .app thiếu gì thì dừng (exit 1).
 import { spawnSync } from 'node:child_process';
@@ -172,14 +174,14 @@ export function silentWav(seconds = 1, rate = 16000) {
  * Chạy binary trong thư mục diarize trên 1 giây im lặng bằng đúng startJob mà app dùng (dist-electron/diarize-worker.js, có sau
  * npm run electron:build). Trả { result, problem }: problem rỗng là chạy được.
  */
-export async function probeBinary(dir, { worker = path.join(ROOT, 'dist-electron', 'diarize-worker.js') } = {}) {
+export async function probeBinary(dir, { worker = path.join(ROOT, 'dist-electron', 'diarize-worker.js'), models = dir } = {}) {
   let m;
   try { m = await import(pathToFileURL(worker).href); } catch (e) { return { result: null, problem: `không nạp được ${rel(worker)} (chạy npm run electron:build): ${e.message}` }; }
   const tmp = mkdtempSync(path.join(tmpdir(), 'tawny-diarize-check-'));
   try {
     const wav = path.join(tmp, 'im-lang-1s.wav');
     writeFileSync(wav, silentWav(1));
-    const job = m.startJob({ ...m.DIARIZE_CONFIG, wav, bin: path.join(dir, m.BINARY), segmentation: path.join(dir, m.SEGMENTATION_FILE), embedding: path.join(dir, m.EMBEDDING_FILE) });
+    const job = m.startJob({ ...m.DIARIZE_CONFIG, wav, bin: path.join(dir, m.BINARY), segmentation: path.join(models, m.SEGMENTATION_FILE), embedding: path.join(models, m.EMBEDDING_FILE) });
     const timer = setTimeout(() => job.kill(), 120_000);
     const r = await job.done.finally(() => clearTimeout(timer));
     return r.ok ? { result: r, problem: '' } : { result: r, problem: `tách người nói lỗi (${r.kind}): ${r.message}` };
@@ -223,16 +225,24 @@ function failApp(lines, fix) {
   process.exit(1);
 }
 
+/** Model onnx trong thư mục diarize của bản đóng gói: phải rỗng (#56, người dùng tải trong app) */
+export function bundledModelProblems(dir) {
+  let names = [];
+  try { names = readdirSync(dir); } catch { return []; }
+  return names.filter(f => f.endsWith('.onnx')).map(f => `bản cài không được có model tách người nói (#56, người dùng tải trong app): ${path.join(dir, f)}`);
+}
+
 async function checkApp(app) {
   if (!existsSync(app)) failApp([`không có ${rel(app)}`], ['chạy npm run dist:mac (dist:linux, dist:win)']);
   const name = path.basename(app); const dir = appDiarizeDir(app);
-  const modelProblems = await checkModels(dir);
   const binProblems = checkBinary(dir, { signed: process.platform === 'darwin' ? signatureOf : null });
-  const problems = [...modelProblems, ...binProblems].map(p => `${name}: ${p}`);
-  if (problems.length) failApp(problems, ['node scripts/fetch-diarize.mjs (tải model và binary vào resources/diarize), kiểm extraResources của diarize trong electron-builder.yml, rồi xoá release/ và chạy lại npm run dist:mac']);
-  const { result, problem } = await probeBinary(dir);
+  // Model để chạy thử: bản ở resources/diarize của máy build (fetch-diarize.mjs đã tải, kiểm SHA-256)
+  const localModels = await checkModels(DIARIZE_DIR);
+  const problems = [...bundledModelProblems(dir), ...binProblems].map(p => `${name}: ${p}`).concat(localModels);
+  if (problems.length) failApp(problems, ['node scripts/fetch-diarize.mjs (tải model và binary vào resources/diarize), kiểm extraResources của diarize trong electron-builder.yml (chỉ bin/), rồi xoá release/ và chạy lại npm run dist:mac']);
+  const { result, problem } = await probeBinary(dir, { models: DIARIZE_DIR });
   if (problem) failApp([`${name}: chạy thử ${BINARY} của app: ${problem}`], ['xem lỗi trên; thiếu thư viện thì node scripts/fetch-diarize.mjs rồi xoá release/ và chạy lại npm run dist:mac']);
-  console.log(`✓ ${rel(app)} có model tách người nói (SHA-256 khớp) và ${BINARY}${process.platform === 'darwin' ? ' đã ký' : ''} ở ${rel(dir)}`);
+  console.log(`✓ ${rel(app)} có ${BINARY}${process.platform === 'darwin' ? ' đã ký' : ''} ở ${rel(dir)}, không có model tách người nói`);
   console.log(`  chạy được trên 1 giây im lặng: ${result.segments.length} khúc, đỉnh RSS ${Math.round(result.maxRss / 1048576)} MB`);
 }
 

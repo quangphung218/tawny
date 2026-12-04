@@ -59,9 +59,11 @@ else
   echo "whisper-server ($WHISPER_TAG) → $OUT/bin/whisper-server"
 fi
 
-# 3) Model (bỏ qua nếu đã tải đủ)
+# 3) Model (bỏ qua nếu đã tải đủ). WHISPER_MODEL=none: không tải (đóng gói, #56: bản cài không có model whisper)
 MODEL_FILE="$OUT/models/$WHISPER_MODEL"
-if [ -s "$MODEL_FILE" ]; then
+if [ "$WHISPER_MODEL" = none ]; then
+  echo "Bỏ qua model whisper (WHISPER_MODEL=none)"
+elif [ -s "$MODEL_FILE" ]; then
   echo "Đã có model $WHISPER_MODEL"
 else
   curl -fL --retry 3 -o "$MODEL_FILE.part" "$MODEL_URL"

@@ -77,6 +77,13 @@ export default {
   'transcript.langAuto': 'Detect automatically',
   'transcript.sttTitle': 'Speech recognition model',
   'transcript.diarizeTitle': 'Separate speakers',
+  'transcript.dmNone': 'Speaker separation model not downloaded (~{size} MB).',
+  'transcript.dmPartial': 'Download paused.',
+  'transcript.dmFailed': 'The download stopped.',
+  'transcript.dmGetting': 'Downloading the speaker separation model… {pct}%',
+  'transcript.dmReady': 'Speaker separation model ready.',
+  'transcript.dmGet': 'Download',
+  'transcript.dmResume': 'Resume',
   'transcript.diarizeHint': 'Runs on this Mac after recording, adds a few minutes for long meetings',
 
   'privacy.localOnlyTitle': 'Local only',

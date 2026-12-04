@@ -4,12 +4,12 @@ import { t } from '../i18n';
 import { confirmModal } from '../overlays/modal';
 import { bridge, type WModelRow, type WModelsList } from '../platform/bridge';
 import { whisperBusy } from '../transcript/whisper';
+import { models, onModels, recommendedModel, refreshModels, setList } from './model-status';
 
 /* =====================================================================
    MODEL AI › whisper.cpp (#56): bảng model whisper, tải nền có tiến độ, tạm dừng, tiếp tục, huỷ, xoá, dùng model này.
    Chỉ bản desktop (bridge().whisperModels). Tiến trình chính giữ trạng thái thật; ở đây chỉ vẽ lại bảng #wm-table.
    ===================================================================== */
-const wm: { list: WModelsList | null; loading: boolean; hooked: boolean } = { list: null, loading: false, hooked: false };
 export const hasModelManager = () => !!bridge()?.whisperModels;
 
 const mb = (bytes: number) => Math.round(bytes / 1e6);
@@ -36,41 +36,45 @@ function rowHtml(r: WModelRow) {
     <div class="od-cluster wm-acts" style="--od-gap:6px">${acts}</div></li>`;
 }
 export function modelsTableHtml() {
-  const l = wm.list;
+  const l = models.list;
   if (!l) { void loadModels(); return `<div id="wm-table" class="wm-table"><p class="small muted">${t('aiScreen.wm.loading')}</p></div>`; }
   return `<div id="wm-table" class="wm-table">${tableInner(l)}</div>`;
 }
 function tableInner(l: WModelsList) {
   const bundled = l.bundled ? `<li class="wm-row${l.bundled.active ? ' is-active' : ''}" data-wm="bundled"><div class="od-field od-fill"><strong>${esc(l.bundled.file.replace(/^ggml-|\.bin$/g, ''))}</strong><span class="small muted">${t('aiScreen.wm.bundled')}</span><span class="small wm-state">${l.bundled.active ? t('aiScreen.wm.inUse') : t('aiScreen.wm.ready')}</span></div><div class="od-cluster wm-acts">${l.bundled.active ? '' : `<button type="button" class="btn btn-sm btn-primary" data-action="wm-use" data-model="bundled">${icon('check', 'icon icon-sm')}${t('aiScreen.wm.use')}</button>`}</div></li>` : '';
-  return `<ul class="wm-list" aria-label="${t('aiScreen.wm.label')}">${bundled}${l.models.map(rowHtml).join('')}</ul>
+  const none = l.ready ? '' : `<p class="small wm-none" role="status">${icon('info', 'icon icon-sm')}${t('aiScreen.wm.noModel')}</p>`;
+  return `${none}<ul class="wm-list" aria-label="${t('aiScreen.wm.label')}">${bundled}${l.models.map(rowHtml).join('')}</ul>
     <p class="small muted">${l.free !== null ? t('aiScreen.wm.free', { size: fmtSize(l.free) }) + ' · ' : ''}${t('aiScreen.wm.where', { dir: esc(l.dir) })}</p>`;
 }
-function paint() { const el = $('#wm-table'); if (el && wm.list) el.innerHTML = tableInner(wm.list); }
+function paint() { const el = $('#wm-table'); if (el && models.list) el.innerHTML = tableInner(models.list); }
+// Bảng chỉ vá #wm-table khi có thay đổi (không render lại màn)
+onModels(paint);
 
-export async function loadModels() {
-  const api = bridge()?.whisperModels; if (!api || wm.loading) return;
-  if (!wm.hooked) { wm.hooked = true; api.onProgress(row => { if (!wm.list) return; wm.list.models = wm.list.models.map(r => (r.id === row.id ? row : r)); paint(); }); }
-  wm.loading = true;
-  try { wm.list = await api.list(); } finally { wm.loading = false; }
-  paint();
-}
+export async function loadModels() { await refreshModels(); }
+const take = (l: WModelsList) => setList(l);
 
 /** Nút trong bảng (events/click.ts). Đổi hay xoá model khi đang tạo lời thoại thì chặn: request đang chạy sẽ bị cắt. */
 export async function modelAction(action: string, id: string) {
   const api = bridge()?.whisperModels; if (!api || !id) return;
   if ((action === 'wm-use' || action === 'wm-remove') && whisperBusy()) { toast(t('aiScreen.wm.busy'), 'error', 4000); return; }
-  if (action === 'wm-download') wm.list = await api.download(id);
-  else if (action === 'wm-pause') wm.list = await api.pause(id);
-  else if (action === 'wm-cancel') wm.list = await api.cancel(id);
+  if (action === 'wm-download') take(await api.download(id));
+  else if (action === 'wm-pause') take(await api.pause(id));
+  else if (action === 'wm-cancel') take(await api.cancel(id));
   else if (action === 'wm-remove') {
-    const r = wm.list?.models.find(x => x.id === id);
+    const r = models.list?.models.find(x => x.id === id);
     confirmModal({ title: t('aiScreen.wm.removeTitle'), text: t('aiScreen.wm.removeText', { name: esc(r ? r.file : id) }), okLabel: t('common.delete'), danger: true,
-      async onOk() { const res = await api.remove(id); wm.list = res.list; paint(); if (res.result !== 'ok') toast(t(res.result === 'active' ? 'aiScreen.wm.removeActive' : 'aiScreen.wm.busy'), 'error', 4000); } });
+      async onOk() { const res = await api.remove(id); take(res.list); if (res.result !== 'ok') toast(t(res.result === 'active' ? 'aiScreen.wm.removeActive' : 'aiScreen.wm.busy'), 'error', 4000); } });
     return;
   } else if (action === 'wm-use') {
-    const res = await api.use(id); wm.list = res.list;
+    const res = await api.use(id); take(res.list);
     if (res.result === 'ok') toast(t('aiScreen.wm.switched'), 'success', 3500);
     else toast(t(res.result === 'no-server' ? 'aiScreen.wm.noServer' : 'aiScreen.wm.missing'), 'error', 5000);
   }
-  paint();
+}
+/** Tải model nên dùng (thẻ Bắt đầu, hộp hàng chờ chép lời): chưa đọc danh mục thì đọc trước */
+export async function downloadRecommended() {
+  const api = bridge()?.whisperModels; if (!api) return;
+  if (!models.list) await refreshModels();
+  const r = recommendedModel(); if (!r) return;
+  if (r.state !== 'downloading' && r.state !== 'ready') take(await api.download(r.id));
 }

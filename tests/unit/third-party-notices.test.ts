@@ -94,9 +94,11 @@ describe('THIRD_PARTY_NOTICES.md', () => {
     expect(artefacts("a ggml-small-q5_1.bin b model.onnx c sherpa.tar.bz2")).toEqual(['ggml-small-q5_1.bin', 'model.onnx', 'sherpa.tar.bz2']);
   });
 
-  it('covers the whisper model release builds ship and the one the app prefers', () => {
-    expect(notices).toContain('`ggml-small-q5_1.bin`');
-    expect(notices).toContain('`ggml-large-v3-turbo-q5_0.bin`');
+  it('covers every whisper model the app can download (#56: none ship in the installer)', () => {
+    const catalog = [...readFileSync(path.join(ROOT, 'electron/whisper-models.ts'), 'utf8').matchAll(/'(ggml-[\w.-]+\.bin)'/g)].map(m => m[1]);
+    expect(catalog.length).toBeGreaterThanOrEqual(6);
+    for (const f of catalog) expect(notices, f).toContain(`\`${f}\``);
+    expect(notices).toContain('Release builds ship no speech model.');
   });
 
   it('carries the licence texts the listed licences ask for', () => {

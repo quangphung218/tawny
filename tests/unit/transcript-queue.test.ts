@@ -1,0 +1,296 @@
+import { freezeTime, mem, modalTitle, mountApp } from './helpers/env';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { aiCfg } from '../../src/config/ai';
+import { recCfg } from '../../src/config/recording';
+import { replaceState, state } from '../../src/core/state';
+import { blankNote } from '../../src/data/query';
+import { fresh } from '../../src/data/store';
+import { models, setList, setRow } from '../../src/desktop/model-status';
+import { proc } from '../../src/processing';
+import { purgeOldAudio } from '../../src/recording/files';
+import { liveOn } from '../../src/recording/live-tap';
+import { firstRunCard, patchModelItem } from '../../src/screens/first-run';
+import { drainQueue, initTranscriptQueue, queuedNotes } from '../../src/transcript/queue';
+import { whisperTranscribe } from '../../src/transcript/whisper';
+import type { WModelRow, WModelsList } from '../../src/platform/bridge';
+
+/* #56 bản cài không có model whisper: ghi xong khi chưa có model thì ghi chú vào hàng chờ (không lỗi, không mất file),
+   tải xong model thì tự chép lời lần lượt; thẻ Bắt đầu mời tải model, tiến độ chỉ vá đúng khung của nó. */
+
+const db = vi.hoisted(() => new Map<string, Blob>());
+vi.mock('../../src/data/audio-db', () => ({
+  AudioDB: { put: async (id: string, b: Blob) => { db.set(id, b); }, get: async (id: string) => db.get(id), del: async (id: string) => { db.delete(id); } },
+}));
+
+const EP = 'http://127.0.0.1:17821/' + 'a'.repeat(32);
+const row = (o: Partial<WModelRow> = {}): WModelRow => ({ id: 'small-q5_1', file: 'ggml-small-q5_1.bin', sizeMB: 190, quality: 3, speed: 4, recommended: true, state: 'none', have: 0, total: 0, active: false, ...o });
+const list = (ready: boolean, r = row()): WModelsList => ({ models: [r], bundled: null, free: 1e10, dir: '/tmp/models/whisper', ready });
+const calls: string[] = [];
+let api: any;
+function bridgeWith(ready: boolean) {
+  api = {
+    list: vi.fn(async () => list(ready)),
+    download: vi.fn(async () => list(false, row({ state: 'downloading', total: 190e6 }))),
+    pause: vi.fn(), cancel: vi.fn(), remove: vi.fn(), use: vi.fn(), onProgress: vi.fn(),
+  };
+  (window as any).tawny = { platform: 'darwin', whisper: { endpoint: EP, log: '/tmp/w.log' }, whisperStart: async () => true, whisperModels: api };
+}
+function recorded(title = 'Họp nhóm', at = 0) {
+  const n: any = blankNote(title);
+  const id = 'a-' + Math.random().toString(36).slice(2);
+  n.audio = { id, mime: 'audio/webm', size: 10, duration: 4, createdAt: at, channels: 'mic' };
+  n.tsource = 'whisper-pending'; n.transcript = []; state.notes.unshift(n); db.set(id, new Blob(['x']));
+  return n;
+}
+
+beforeEach(() => {
+  freezeTime(); mem.clear(); mountApp(); db.clear(); calls.length = 0;
+  replaceState(fresh()); state.settings.onboarded = true;
+  Object.assign(proc, { noteId: null, stage: '', detail: '', ctrl: null });
+  aiCfg().stt.provider = 'local-stt'; aiCfg().stt.endpoint = '';
+  models.list = null; models.diarize = null;
+  class AC { decodeAudioData() { return Promise.resolve({ sampleRate: 16000, numberOfChannels: 1, length: 16000, duration: 1, getChannelData: () => new Float32Array(16000) }); } close() { return Promise.resolve(); } }
+  vi.stubGlobal('AudioContext', AC);
+  // unstubAllGlobals ở afterEach gỡ cả CSS.escape mà helpers/env đặt (router giữ focus khi render)
+  vi.stubGlobal('CSS', { escape: (x: string) => String(x).replace(/["\\]/g, '\\$&') });
+  // localStorage của helpers/env cũng bị gỡ: đặt lại để kiểm bản lưu (tawny-v1)
+  vi.stubGlobal('localStorage', { getItem: (k: string) => (mem.has(k) ? mem.get(k)! : null), setItem: (k: string, v: string) => { mem.set(k, String(v)); }, removeItem: (k: string) => { mem.delete(k); }, clear: () => mem.clear() });
+  vi.stubGlobal('fetch', vi.fn(async (url: string) => { calls.push(url); return url.endsWith('/inference') ? new Response(JSON.stringify({ segments: [{ start: 0, end: 1, text: 'Xin chào cả nhóm.' }] }), { status: 200 }) : new Response('', { status: 404 }); }));
+  bridgeWith(false);
+});
+afterEach(() => { delete (window as any).tawny; vi.unstubAllGlobals(); vi.useRealTimers(); });
+
+describe('chưa có model: ghi chú vào hàng chờ', () => {
+  it('Tạo lời thoại: không gọi whisper-server, ghi chú chờ (giữ lựa chọn tóm tắt sau, xoá file sau), hộp mời tải model nên dùng', async () => {
+    const n = recorded();
+    await whisperTranscribe(n.id, { confirmed: true, bg: true, then: 'enhance', drop: true });
+    expect(calls).toEqual([]);
+    expect(n.whisperQueue).toEqual({ then: 'enhance', drop: true, at: expect.any(Number) });
+    expect(n.tsource).toBe('whisper-pending');
+    expect(n.audio).toBeTruthy();
+    expect(proc.noteId).toBeNull();
+    expect(modalTitle()).toBe('No speech model yet');
+    expect(document.querySelector('.modal [data-action="wm-get"]')?.textContent).toContain('Download model (~190 MB)');
+    // Lưu xuống đĩa: mở lại app vẫn còn hàng chờ
+    expect(JSON.parse(mem.get('tawny-v1')!).notes.find((x: any) => x.id === n.id).whisperQueue).toMatchObject({ then: 'enhance', drop: true });
+  });
+
+  it('đang tải model: hộp chỉ báo sẽ tự chạy, không mời tải thêm', async () => {
+    setList(list(false, row({ state: 'downloading', have: 10e6, total: 190e6 })));
+    const n = recorded();
+    await whisperTranscribe(n.id, { confirmed: true, bg: true });
+    expect(n.whisperQueue).toBeTruthy();
+    expect(document.querySelector('.modal')?.textContent).toContain('A speech model is downloading');
+    expect(document.querySelector('.modal [data-action="wm-get"]')).toBeNull();
+  });
+
+  it('đã có model: chạy whisper như cũ, không vào hàng chờ', async () => {
+    bridgeWith(true);
+    const n = recorded();
+    await whisperTranscribe(n.id, { confirmed: true, bg: true });
+    expect(calls).toEqual([EP + '/inference']);
+    expect(n.whisperQueue).toBeUndefined();
+    expect(n.tsource).toBe('whisper-local');
+  });
+
+  it('server tự chạy (không phải whisper-server đóng gói): không vào hàng chờ dù app chưa có model', async () => {
+    aiCfg().stt.endpoint = 'http://127.0.0.1:9999';
+    const n = recorded();
+    await whisperTranscribe(n.id, { confirmed: true, bg: true });
+    expect(calls).toEqual(['http://127.0.0.1:9999/inference']);
+    expect(n.whisperQueue).toBeUndefined();
+  });
+
+  it('lời thoại trực tiếp không bật khi chưa có model (cả file vào hàng chờ sau khi dừng)', async () => {
+    setList(list(false));
+    expect(liveOn()).toBe(false);
+    setList(list(true));
+    expect(liveOn()).toBe(true);
+  });
+});
+
+describe('model sẵn sàng: chạy hàng chờ', () => {
+  it('tải xong (sự kiện tiến độ với model đang dùng): chép lời lần lượt, cũ trước, bỏ khỏi hàng chờ', async () => {
+    const a = recorded('Cũ', 1); const b = recorded('Mới', 2);
+    a.whisperQueue = { at: 1 }; b.whisperQueue = { at: 2 };
+    initTranscriptQueue();
+    await vi.waitFor(() => expect(models.list?.ready).toBe(false));
+    expect(calls).toEqual([]);
+    setRow(row({ state: 'ready', active: true }));
+    await vi.waitFor(() => expect(queuedNotes()).toEqual([]));
+    await vi.waitFor(() => expect(b.tsource).toBe('whisper-local'));
+    expect(calls).toEqual([EP + '/inference', EP + '/inference']);
+    expect(a.tsource).toBe('whisper-local');
+    expect(a.transcript[0][1]).toBe('Xin chào cả nhóm.');
+  });
+
+  it('người dùng đã đổi sang whisper-server tự chạy: không chạy, không mở hộp, giữ hàng chờ', async () => {
+    const n = recorded(); n.whisperQueue = { at: 1 };
+    aiCfg().stt.endpoint = 'http://127.0.0.1:9999';
+    setList(list(true));
+    await drainQueue();
+    expect(calls).toEqual([]);
+    expect(n.whisperQueue).toBeTruthy();
+    expect(modalTitle()).toBeNull();
+  });
+
+  it('chưa có model: không chạy, không mở hộp, giữ hàng chờ', async () => {
+    const n = recorded(); n.whisperQueue = { at: 1 };
+    setList(list(false));
+    await drainQueue();
+    expect(calls).toEqual([]);
+    expect(n.whisperQueue).toBeTruthy();
+    expect(modalTitle()).toBeNull();
+  });
+
+  it('ghi chú đã mất file ghi âm: bỏ khỏi hàng chờ, không gọi whisper, không báo lỗi lúc mở app', async () => {
+    const n = recorded(); n.whisperQueue = { at: 1 }; delete n.audio;
+    setList(list(true));
+    await drainQueue();
+    expect(n.whisperQueue).toBeUndefined();
+    expect(calls).toEqual([]);
+    expect(document.querySelectorAll('#toast-root .toast')).toHaveLength(0);
+  });
+
+  it('đang xử lý ghi chú khác: chờ xong rồi mới chạy', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout'] });
+    const n = recorded(); n.whisperQueue = { at: 1 };
+    proc.noteId = 'khac';
+    setList(list(true));
+    const p = drainQueue();
+    await vi.advanceTimersByTimeAsync(3500);
+    expect(calls).toEqual([]);
+    proc.noteId = null;
+    await vi.advanceTimersByTimeAsync(3500);
+    vi.useRealTimers();
+    await p;
+    expect(calls).toEqual([EP + '/inference']);
+    expect(n.whisperQueue).toBeUndefined();
+  });
+});
+
+describe('hàng chờ không ghi đè lời thoại, không làm mất file ghi âm (review #127)', () => {
+  // Gán thẳng, không qua setList: test trước đã đăng ký initTranscriptQueue, setList sẽ chạy thêm một lượt hàng chờ song song
+  const ready = () => { models.list = list(true); };
+  it('người dùng tự chép lời một ghi chú đang chờ rồi sửa dòng: hàng chờ không chép lại, lời thoại giữ nguyên', async () => {
+    const n = recorded(); n.whisperQueue = { at: 1, then: 'enhance' };
+    bridgeWith(true); ready();
+    await whisperTranscribe(n.id, {});
+    expect(n.whisperQueue).toBeUndefined();
+    n.transcript[0][1] = 'Dòng người dùng đã sửa.';
+    await drainQueue();
+    expect(calls).toEqual([EP + '/inference']);
+    expect(n.transcript[0][1]).toBe('Dòng người dùng đã sửa.');
+  });
+
+  it('người dùng đang tự chép lời một ghi chú đang chờ: hàng chờ không chạy song song ghi chú đó', async () => {
+    const n = recorded(); n.whisperQueue = { at: 1 };
+    let release: (r: Response) => void = () => {};
+    vi.stubGlobal('fetch', vi.fn((url: string) => { calls.push(url); return new Promise<Response>(r => { release = r; }); }));
+    ready();
+    const manual = whisperTranscribe(n.id, {});
+    await vi.waitFor(() => expect(calls).toHaveLength(1));
+    await drainQueue();
+    expect(calls).toHaveLength(1);
+    release(new Response(JSON.stringify({ segments: [{ start: 0, end: 1, text: 'Xin chào cả nhóm.' }] }), { status: 200 }));
+    await manual;
+    expect(n.whisperQueue).toBeUndefined();
+  });
+
+  it('ghi chú chờ đã có lời thoại (nhập từ chỗ khác): bỏ khỏi hàng, không gọi whisper', async () => {
+    const n = recorded(); n.whisperQueue = { at: 1 };
+    n.transcript = [['me', 'Lời thoại có sẵn.', 0]]; n.tsource = 'browser';
+    ready();
+    await drainQueue();
+    expect(calls).toEqual([]);
+    expect(n.whisperQueue).toBeUndefined();
+    expect(n.transcript[0][1]).toBe('Lời thoại có sẵn.');
+  });
+
+  it('chép lời từ hàng chờ lỗi (server 500): ghi chú vẫn chờ, Tự xoá không xoá file; không thử lại liên tục trong phiên', async () => {
+    recCfg().keepDays = 7;
+    const old = Date.now() - 30 * 864e5;
+    const n = recorded('Họp cũ', old);
+    await whisperTranscribe(n.id, { confirmed: true, bg: true });
+    expect(n.whisperQueue).toBeTruthy();
+    vi.stubGlobal('fetch', vi.fn(async (url: string) => { calls.push(url); return new Response('boom', { status: 500 }); }));
+    ready();
+    await drainQueue();
+    expect(calls).toEqual([EP + '/inference']);
+    expect(n.whisperQueue).toBeTruthy();
+    expect(n.transcript).toEqual([]);
+    expect(JSON.parse(mem.get('tawny-v1')!).notes.find((x: any) => x.id === n.id).whisperQueue).toBeTruthy();
+    purgeOldAudio();
+    expect(n.audio).toBeTruthy();
+    await drainQueue();
+    expect(calls).toHaveLength(1);
+  });
+
+  it('app tắt giữa lúc chép lời từ hàng chờ: cờ chờ vẫn nằm trong bản lưu', async () => {
+    const n = recorded();
+    await whisperTranscribe(n.id, { confirmed: true, bg: true });
+    let release: (r: Response) => void = () => {};
+    vi.stubGlobal('fetch', vi.fn((url: string) => { calls.push(url); return new Promise<Response>(r => { release = r; }); }));
+    ready();
+    const p = drainQueue();
+    await vi.waitFor(() => expect(calls).toHaveLength(1));
+    expect(JSON.parse(mem.get('tawny-v1')!).notes.find((x: any) => x.id === n.id).whisperQueue).toBeTruthy();
+    release(new Response(JSON.stringify({ segments: [{ start: 0, end: 1, text: 'Xin chào cả nhóm.' }] }), { status: 200 }));
+    await p;
+    expect(n.whisperQueue).toBeUndefined();
+    expect(JSON.parse(mem.get('tawny-v1')!).notes.find((x: any) => x.id === n.id).whisperQueue).toBeUndefined();
+  });
+});
+
+describe('Tự xoá file ghi âm quá hạn', () => {
+  it('không xoá file của ghi chú đang chờ model (bản duy nhất của cuộc họp)', () => {
+    recCfg().keepDays = 7;
+    const old = Date.now() - 30 * 864e5;
+    const waiting = recorded('Chờ', old); waiting.whisperQueue = { at: old };
+    const done = recorded('Xong', old); done.tsource = 'whisper-local';
+    purgeOldAudio();
+    expect(waiting.audio).toBeTruthy();
+    expect(done.audio).toBeUndefined();
+  });
+});
+
+describe('thẻ Bắt đầu: mời tải model chép lời', () => {
+  const card = () => { const d = document.createElement('div'); d.innerHTML = firstRunCard(); document.body.append(d); return d; };
+  beforeEach(() => { state.settings.firstRun = { dismissed: false, done: {} } as any; });
+
+  it('chưa có model: có mục tải model nên dùng kèm cỡ; bấm thì nút đổi thành tiến độ; tải xong thì ẩn', () => {
+    setList(list(false));
+    const d = card();
+    const box = d.querySelector<HTMLElement>('#start-model')!;
+    expect(box.hidden).toBe(false);
+    expect(box.textContent).toContain('Download the recommended one (~190 MB) once.');
+    expect(box.querySelector('[data-action="wm-get"]')).not.toBeNull();
+    setRow(row({ state: 'downloading', have: 95e6, total: 190e6 }));
+    expect(box.textContent).toContain('Downloading the speech model… 50%');
+    expect(box.querySelector('button')).toBeNull();
+    setRow(row({ state: 'ready', active: true }));
+    expect(box.hidden).toBe(true);
+  });
+
+  it('tiến độ chỉ vá khung model: phần còn lại của thẻ (và chữ đang gõ ở chỗ khác) giữ nguyên node', () => {
+    setList(list(false, row({ state: 'downloading', have: 1e6, total: 190e6 })));
+    const d = card();
+    const input = document.createElement('input'); document.body.append(input); input.value = 'đang gõ dở'; input.focus();
+    const steps = d.querySelector('.start-steps'); const status = d.querySelector('#start-model [role="status"]');
+    for (let i = 2; i < 6; i++) setRow(row({ state: 'downloading', have: i * 10e6, total: 190e6 }));
+    expect(d.querySelector('.start-steps')).toBe(steps);
+    expect(d.querySelector('#start-model [role="status"]')).toBe(status);
+    expect(status?.textContent).toContain('26%');
+    expect(document.activeElement).toBe(input);
+    expect(input.value).toBe('đang gõ dở');
+  });
+
+  it('đã có model, hay bản web: không có mục tải', () => {
+    setList(list(true));
+    expect(card().querySelector<HTMLElement>('#start-model')!.hidden).toBe(true);
+    delete (window as any).tawny;
+    setList(list(false));
+    expect(card().querySelector('#start-model')).toBeNull();
+    expect(() => patchModelItem()).not.toThrow();
+  });
+});

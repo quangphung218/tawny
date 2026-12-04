@@ -22,6 +22,7 @@ All notable changes to Tawny are recorded here. The format follows [Keep a Chang
 
 ### Changed
 
+- Desktop: the installer no longer includes a speech model or the speaker separation model (about 225 MB smaller). The Get started card and AI models › Speech to text offer the recommended model (about 190 MB); the first one downloaded is used right away. Recordings made before a model is ready wait and are transcribed once the download finishes. A download you started continues when Tawny reopens (a paused one stays paused). Turning on Separate speakers downloads its model (about 36 MB).
 - Meeting language "Detect automatically" listens to the first 30 seconds of speech once, picks Vietnamese unless English is at least twice as likely, and keeps that language for the whole meeting, including later re-runs.
 - Transcripts drop lines whisper.cpp invents on silence or noise: YouTube outros ("Thanks for watching", "Hãy đăng ký kênh"), sound labels like "[Music]", and punctuation-only lines.
 - Desktop with whisper.cpp: the transcript appears while you record, segment by segment, with a grey preview of the sentence being spoken. Stopping only transcribes the last part before diarisation and the summary; if live transcription fails, the whole file is transcribed after stopping as before.

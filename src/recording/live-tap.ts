@@ -4,6 +4,7 @@ import { channelEnergy } from '../transcript/channels';
 import { LiveSession } from '../transcript/live';
 import type { Segment } from '../transcript/segmenter';
 import { usesBundled, usesWhisper, wavBlob, whisperLines, whisperSegment } from '../transcript/whisper';
+import { whisperModelMissingNow } from '../desktop/model-status';
 import workletUrl from './live-tap-worklet.ts?worker&url';
 import { LIVE_RATE, LIVE_TAP_WORKLET, type LiveTapOptions } from './live-tap-worklet';
 
@@ -11,8 +12,8 @@ import { LIVE_RATE, LIVE_TAP_WORKLET, type LiveTapOptions } from './live-tap-wor
    Nối lời thoại trực tiếp (#61) vào đồ thị âm thanh lúc ghi: AudioWorklet lấy mẫu 16 kHz → LiveSession → whisper-server.
    Chỉ bản desktop với whisper.cpp; bản web giữ chép cả file sau khi dừng.
    ===================================================================== */
-/** Có chép trực tiếp không: desktop và nhận dạng bằng whisper.cpp */
-export function liveOn() { return isDesktop() && usesWhisper(); }
+/** Chép trực tiếp khi ghi: bản desktop dùng whisper.cpp, và whisper-server đóng gói đã có model (#56: chưa có thì cả file vào hàng chờ) */
+export function liveOn() { return isDesktop() && usesWhisper() && !(usesBundled() && whisperModelMissingNow()); }
 
 export interface LiveTap { session: LiveSession; node: AudioWorkletNode }
 

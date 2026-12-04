@@ -20,8 +20,8 @@ concurrency:
 
 env:
   NODE_VERSION: 22
-  # Same model on every OS (scripts/whisper-bundle.mjs checks its SHA-256)
-  WHISPER_MODEL: ggml-small-q5_1.bin
+  # No speech model in the installer on any OS (#56): users download one in the app; fetch-whisper.sh skips it
+  WHISPER_MODEL: none
 
 jobs:
   build:
@@ -66,7 +66,7 @@ jobs:
       - name: Linux build tools
         if: runner.os == 'Linux'
         run: sudo apt-get update && sudo apt-get install -y --no-install-recommends cmake xvfb
-      - name: whisper.cpp v1.7.6 (cmake) and models
+      - name: whisper.cpp v1.7.6 (cmake) and VAD model
         run: bash scripts/fetch-whisper.sh
       - run: node scripts/whisper-bundle.mjs
       # macOS builds tawny-helper; Linux and Windows print "skipped"
