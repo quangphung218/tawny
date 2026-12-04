@@ -25,8 +25,9 @@ electronFuses:
   enableNodeCliInspectArguments: false
   onlyLoadAppFromAsar: true
   enableEmbeddedAsarIntegrityValidation: true
-# whisper-server, thư viện đi kèm và model do scripts/whisper-bundle.mjs chép vào (không commit), lấy từ
-# resources/whisper (fetch-whisper.sh) hoặc resources/whisper-dev (whisper:dev); nằm ở Contents/Resources/whisper
+# whisper-server, thư viện đi kèm và model VAD do scripts/whisper-bundle.mjs chép vào (không commit), lấy từ
+# resources/whisper (fetch-whisper.sh) hoặc resources/whisper-dev (whisper:dev); nằm ở Contents/Resources/whisper.
+# Không có model whisper (#56): người dùng tải trong app vào <userData>/models/whisper; --check-app báo lỗi nếu có.
 # LICENSE và THIRD_PARTY_NOTICES.md (#94) nằm cạnh whisper/, diarize/ trong thư mục tài nguyên; check-packaged-launch.mjs kiểm.
 extraResources:
   - from: LICENSE
@@ -37,15 +38,14 @@ extraResources:
     to: whisper
     filter:
       - bin/**/*
-      - models/*.bin
       - vad/*.bin
-  # Tách người nói (sherpa-onnx): model và bin/sherpa-onnx-offline-speaker-diarization cùng thư viện của nó do
+  # Tách người nói (sherpa-onnx): bin/sherpa-onnx-offline-speaker-diarization cùng thư viện của nó do
   # scripts/fetch-diarize.mjs tải, kiểm SHA-256 vào resources/diarize (không commit); nằm ở Contents/Resources/diarize,
   # electron/diarize.ts chạy binary từ đó. electron-builder ký ad-hoc binary và thư viện cùng app.
+  # Model onnx không đóng gói (#56): người dùng tải trong app vào <userData>/models/diarize (electron/diarize-models.ts).
   - from: resources/diarize
     to: diarize
     filter:
-      - '*.onnx'
       - bin/**/*
 
 # Cập nhật tự động (electron/updater.ts): electron-builder sinh app-update.yml trong app và latest*.yml cạnh file cài.

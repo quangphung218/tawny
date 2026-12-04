@@ -71,7 +71,7 @@ Screenshots use the app's sample data. `npm run docs:shots` regenerates them in 
 | Feature | macOS | Ubuntu | Windows |
 | --- | --- | --- | --- |
 | Record from the microphone, pause, bookmarks | Yes | In progress | In progress |
-| Local transcription (whisper.cpp, bundled) | Yes (Metal GPU) | In progress | In progress |
+| Local transcription (whisper.cpp; speech model downloaded in the app, 60 MB–1.6 GB) | Yes (Metal GPU) | In progress | In progress |
 | Summaries, action items, Q&A with Ollama, LM Studio or cloud providers | Yes | In progress | In progress |
 | Record system audio (the other side of Zoom, Meet, Teams) | macOS 14.2+ | Not yet | Not yet |
 | "You" / "Other side" speaker split for mic + system audio recordings | Yes | Not yet | Not yet |

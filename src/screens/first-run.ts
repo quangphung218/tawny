@@ -1,4 +1,6 @@
 import { aiCfg } from '../config/ai';
+import { bundledWhisper } from '../config/platform';
+import { onModels, pct, recommendedModel, whisperModelMissingNow } from '../desktop/model-status';
 import { announce } from '../core/announce';
 import { esc, icon } from '../core/dom';
 import { rec, state } from '../core/state';
@@ -116,6 +118,38 @@ export function setupOpen(): ('mic' | 'ai')[] {
   return out;
 }
 
+/* Model chép lời (#56): bản cài không có model whisper. Bản desktop dùng whisper.cpp đóng gói mà chưa có model thì thẻ Bắt đầu
+   mời tải model nên dùng, kèm tiến độ. Khung #start-model luôn được vẽ (ẩn khi không cần) để sự kiện tiến độ vá đúng phần tử
+   này (patchModelItem), không render lại màn chính. */
+const wantsModel = () => !!bundledWhisper() && aiCfg().stt.provider === 'local-stt';
+export function modelItemInner() {
+  if (!wantsModel() || !whisperModelMissingNow()) return '';
+  const r = recommendedModel(); if (!r) return '';
+  const going = r.state === 'downloading';
+  const text = going ? t('firstRun.model.getting', { pct: pct(r.have, r.total) })
+    : r.error ? t('firstRun.model.failed') : t('firstRun.model.text', { size: r.sizeMB });
+  const btn = going ? '' : `<button type="button" class="btn btn-sm btn-primary" data-action="wm-get">${icon('download', 'icon icon-sm')}${r.state === 'partial' || r.error ? t('firstRun.model.resume') : t('firstRun.model.get')}</button>`;
+  return `<span class="eyebrow">${t('firstRun.model.label')}</span><ul><li>${icon('mic', 'icon icon-sm')}<span role="status">${text}</span>${btn}</li></ul>`;
+}
+function modelItem() {
+  if (!wantsModel()) return '';
+  const inner = modelItemInner();
+  return `<div class="start-setup" id="start-model" role="group" aria-label="${t('firstRun.model.label')}"${inner ? '' : ' hidden'}>${inner}</div>`;
+}
+/** Vá khung model của thẻ Bắt đầu khi trạng thái model đổi. Nút đang có focus thì giữ (chỉ đổi chữ trạng thái). */
+export function patchModelItem() {
+  const el = typeof document === 'undefined' ? null : document.getElementById('start-model'); if (!el) return;
+  const inner = modelItemInner();
+  el.hidden = !inner;
+  const status = el.querySelector('[role="status"]'); const btn = el.querySelector('button');
+  const next = document.createElement('div'); next.innerHTML = inner;
+  const nStatus = next.querySelector('[role="status"]'); const nBtn = next.querySelector('button');
+  // Cùng nút (hay cùng không có nút): chỉ thay chữ, giữ focus
+  if (status && nStatus && !!btn === !!nBtn && (!btn || btn.textContent === nBtn!.textContent)) { if (status.textContent !== nStatus.textContent) status.textContent = nStatus.textContent; return; }
+  el.innerHTML = inner;
+}
+onModels(patchModelItem);
+
 export function sampleBanner() {
   const n = sampleNotes().length;
   return `<div class="card card-soft card-sky sample-bar" role="region" aria-label="${t('firstRun.sample.label')}">${icon('info')}<p class="od-field"><strong>${t('firstRun.sample.title')}</strong><span>${t('firstRun.sample.text', { count: n })}</span></p><button type="button" class="btn btn-sm" data-action="sample-clear">${icon('trash', 'icon icon-sm')}${t('firstRun.sample.clear')}</button></div>`;
@@ -150,7 +184,7 @@ export function firstRunCard() {
   return `<section class="card start-card" aria-labelledby="start-title">
     <div class="start-head"><div class="od-stack"><h2 id="start-title">${t('firstRun.title')}</h2><p>${count ? t('firstRun.left', { count: 3 - count }) : t('firstRun.intro')}</p></div><button type="button" class="btn btn-sm btn-ghost" data-action="first-run-dismiss">${icon('x', 'icon icon-sm')}${t('firstRun.hide')}</button></div>
     <div class="start-meter"><strong>${t('firstRun.progress', { count })}</strong><span class="progress" aria-hidden="true"><span style="--p:${(count / 3).toFixed(4)}"></span></span></div>
-    ${setupHtml}
+    ${setupHtml}${modelItem()}
     <ol class="start-steps">${step('record', 1, t('firstRun.record.desc'), t('firstRun.record.done'), recBtn)}${step('summary', 2, t('firstRun.summary.desc'), t('firstRun.summary.done'), sumAct, sumHint)}${step('tasks', 3, t('firstRun.tasks.desc'), t('firstRun.tasks.done'), taskBtn)}</ol>
   </section>`;
 }

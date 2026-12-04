@@ -56,12 +56,26 @@ function leave(el: HTMLElement) {
 }
 const isTyping = (el: Element) => el === document.activeElement && (el instanceof HTMLTextAreaElement || (el instanceof HTMLInputElement && !['checkbox', 'radio'].includes(el.type)) || (el as HTMLElement).isContentEditable);
 
+/* #69: trong div rời (chưa gắn vào trang) sel.labels rỗng, nên combobox vừa dựng không có aria-label và idiomorph gỡ tên của
+   combobox đang hiện (Cài đặt vẽ lại thì 8 ô chọn mất tên). Lấy tên từ <label for> trong chính HTML mới. core/select.ts
+   giữ nguyên văn prototype (tests/unit/select.test.ts) nên sửa ở đây. */
+function nameDetachedBoxes(box: Element) {
+  box.querySelectorAll<HTMLElement>('select.input + .sel-box:not([aria-label])').forEach(cb => {
+    const sel = cb.previousElementSibling as HTMLSelectElement;
+    if (sel.getAttribute('aria-label') || !sel.id) return;
+    const lab = box.querySelector(`label[for="${CSS.escape(sel.id)}"]`);
+    const name = lab ? (lab.textContent || '').replace(/\s+/g, ' ').trim() : '';
+    if (name) cb.setAttribute('aria-label', name);
+  });
+}
+
 /** Cập nhật nội dung của root cho khớp html, chỉ đụng tới phần khác. animate: thêm/xoá dòng danh sách có chuyển động. */
 export function morph(root: Element, html: string, { animate = false }: Opts = {}) {
   root.querySelectorAll('.is-row-leaving').forEach(el => el.remove()); // lần vẽ trước còn dòng đang rời: gỡ hẳn để không bị khớp nhầm
   const box = document.createElement('div'); box.innerHTML = html;
   // Ô chọn tự vẽ và ô gõ có gợi ý: HTML mới cũng phải có combobox như cây đang hiện, nếu không idiomorph gỡ nó đi rồi gắn lại (mất focus, đóng danh sách)
   selEnhance(box);
+  nameDetachedBoxes(box);
   unwireFields(root);
   const ids = new Map<string, string>(); keyItems(root, ids); keyItems(box, ids);
   const motion = animate && !reducedMotion() && viewKey(root) === viewKey(box);

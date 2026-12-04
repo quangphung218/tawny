@@ -1,5 +1,6 @@
 import { $, $$, esc, icon } from '../core/dom';
-import { fmtDate } from '../core/format';
+import { fmtDate, fmtTimer } from '../core/format';
+import { highlight, noteHit, snippetParts, type Hit, type SearchQuery } from '../data/search';
 import { folderOf, meetingStatus, myName } from '../data/query';
 import { PEOPLE } from '../data/sample';
 import { state } from '../core/state';
@@ -7,6 +8,11 @@ import { isSampleNote } from '../screens/first-run';
 import { t } from '../i18n';
 
 /* ---------- Thành phần dùng chung giữa các màn ---------- */
+/** Dòng chỗ khớp dưới kết quả tìm (#74): nhãn mục (Ghi chú, Tóm tắt, Lời thoại…), mốc giờ nếu là lời thoại, đoạn trích có tô đậm. */
+export function searchHitHtml(hit: Hit) {
+  const { pre, match, post } = snippetParts(hit);
+  return `<span class="search-hit od-truncate"><span class="badge search-field">${t(('notes.hit.' + hit.field) as any)}</span>${hit.t != null ? `<span class="search-time">${fmtTimer(hit.t)}</span>` : ''}<span class="search-snippet">${esc(pre)}<mark>${esc(match)}</mark>${esc(post)}</span></span>`;
+}
 export function mascot(mode = 'idle', cls = '') { const t = $('#tpl-mascot').content.firstElementChild.cloneNode(true); t.classList.add('mascot--' + mode); if (cls) t.classList.add(cls); return t.outerHTML; }
 /* Chữ viết tắt: chữ đầu của 2 từ cuối ("Quang Phùng" → "QP", "Nguyễn Văn An" → "VA"); NFC để chữ có dấu gõ kiểu tổ hợp không bị tách */
 export function initials(name) { return String(name).normalize('NFC').trim().split(/\s+/).filter(Boolean).slice(-2).map(w => Array.from(w)[0]).join('').toLocaleUpperCase('vi'); }
@@ -22,12 +28,16 @@ export function statusBadge(n, status?: string) {
 export function mountMascots(root) { $$('.mascot-slot', root).forEach(s => { const mode = s.dataset.mascot || 'idle'; if (s.firstElementChild && s.firstElementChild.classList.contains('mascot--' + mode)) return; s.innerHTML = mascot(mode); }); }
 /* Nhãn "Mẫu" chỉ khi đã qua ob-finish (có firstRun): dữ liệu cũ và fixture parity giữ nguyên HTML */
 export function sampleBadge(n) { return state.settings.firstRun && isSampleNote(n.id) ? `<span class="badge badge-sample">${t('shell.sampleBadge')}</span>` : ''; }
-export function noteRow(n) {
+/** q: từ khoá đang tìm ở màn Ghi chú (#74): dòng kèm chỗ khớp (mục, đoạn trích có tô đậm) và mở ghi chú ở dòng lời thoại khớp.
+    Gọi qua Array.map thì tham số thứ hai là số thứ tự, bỏ qua. */
+export function noteRow(n, q?: SearchQuery | null | number) {
   const f = folderOf(n.folder);
   const sample = sampleBadge(n);
-  return `<a class="list-row note-row" href="#/note/${n.id}">
+  const sq = q && typeof q === 'object' ? q : null; const hit = sq ? noteHit(n, sq) : null;
+  const href = `#/note/${n.id}${sq ? '?q=' + encodeURIComponent(sq.text) : ''}`;
+  return `<a class="list-row note-row" href="${href}">
     <span class="row-icon" style="background:${f ? f.color : '#EAE5F1'}" aria-hidden="true">${icon(n.calendar ? 'calendar' : 'notes', 'icon icon-sm')}</span>
-    <span class="od-field od-fill"><strong class="od-truncate">${esc(n.title)}</strong><span class="od-truncate">${fmtDate(n.date)}${n.start ? ' · ' + n.start : ''} · ${f ? esc(f.name) : t('shell.noFolder')} · ${t('shell.people', { count: n.attendees.length })}</span></span>
+    <span class="od-field od-fill"><strong class="od-truncate">${hit && hit.field === 'title' ? highlight(n.title, sq) : esc(n.title)}</strong><span class="od-truncate">${fmtDate(n.date)}${n.start ? ' · ' + n.start : ''} · ${f ? esc(f.name) : t('shell.noFolder')} · ${t('shell.people', { count: n.attendees.length })}</span>${hit && hit.field !== 'title' ? searchHitHtml(hit) : ''}</span>
     ${sample ? `<span class="od-fixed row-badges">${sample}${statusBadge(n)}</span>` : `<span class="od-fixed">${statusBadge(n)}</span>`}
   </a>`;
 }

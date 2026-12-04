@@ -3,6 +3,7 @@ import { accessSync, appendFileSync, chmodSync, constants, existsSync, mkdirSync
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { app, ipcMain } from 'electron';
+import { userDiarizeDir } from './diarize-models.js';
 import { devEnv } from './launch-guard.js';
 import { stopJobsOf } from './window-life.js';
 import { BINARY, DIARIZE_CONFIG, EMBEDDING_FILE, SEGMENTATION_FILE, startJob, type DiarizeJob, type DiarizeReply } from './diarize-worker.js';
@@ -21,14 +22,17 @@ export type DiarizeKind = 'missing' | 'cancel' | 'timeout' | 'error';
 export type DiarizeResult = { ok: true; segments: [number, number, number][] } | { ok: false; kind: DiarizeKind };
 
 /** Bản đóng gói: Contents/Resources/diarize. Chạy từ mã nguồn: resources/diarize. TAWNY_DIARIZE_DIR đè lên (test, chạy thử; bản đóng gói bỏ qua). */
-function diarizeRoot() {
+export function diarizeRoot() {
   return devEnv('TAWNY_DIARIZE_DIR') || (app.isPackaged ? path.join(process.resourcesPath, 'diarize') : path.join(app.getAppPath(), 'resources', 'diarize'));
 }
 const isExec = (f: string) => { try { accessSync(f, constants.X_OK); return true; } catch { return false; } };
-/** Binary và hai model; thiếu thứ nào thì null */
-export function findDiarizer(root = diarizeRoot()) {
-  const bin = path.join(root, BINARY), segmentation = path.join(root, SEGMENTATION_FILE), embedding = path.join(root, EMBEDDING_FILE);
-  return isExec(bin) && existsSync(segmentation) && existsSync(embedding) ? { bin, segmentation, embedding } : null;
+/** Binary (đóng gói) và hai model; thiếu thứ nào thì null. Model lấy ở thư mục đóng gói nếu đủ (chạy từ mã nguồn, bản cũ),
+    không thì ở thư mục model tải về (#56, electron/diarize-models.ts). */
+export function findDiarizer(root = diarizeRoot(), models = userDiarizeDir()) {
+  const bin = path.join(root, BINARY);
+  const has = (dir: string) => existsSync(path.join(dir, SEGMENTATION_FILE)) && existsSync(path.join(dir, EMBEDDING_FILE));
+  const dir = has(root) ? root : has(models) ? models : '';
+  return isExec(bin) && dir ? { bin, segmentation: path.join(dir, SEGMENTATION_FILE), embedding: path.join(dir, EMBEDDING_FILE) } : null;
 }
 
 /** Việc tách đang chạy mà runDiarize cần; startJob trả kiểu này */

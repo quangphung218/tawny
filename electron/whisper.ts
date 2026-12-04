@@ -41,28 +41,30 @@ export function saveSelection(file: string) {
   if (!file) { try { rmSync(selectionFile(), { force: true }); } catch { /* không có */ } return; }
   writeFileSync(selectionFile(), JSON.stringify({ file }));
 }
-/** Model đóng gói trong app (resources/whisper/models), '' nếu không có */
-export function bundledModel(): string {
-  const dir = path.join(whisperRoot(), 'models');
-  // Ưu tiên model mặc định, không có thì lấy file ggml-*.bin đầu tiên (fetch-whisper.sh tải theo WHISPER_MODEL)
-  const files = existsSync(dir) ? readdirSync(dir).filter(f => /^ggml-.*\.bin$/.test(f)).sort() : [];
+/** File ggml-*.bin app sẽ chọn trong một thư mục: model mặc định nếu có, không thì file đầu tiên theo tên; '' nếu không có.
+    `.part` (tải dở) không khớp nên không bao giờ được chọn. */
+export function pickModelIn(dir: string): string {
+  let files: string[] = [];
+  try { files = readdirSync(dir).filter(f => /^ggml-[A-Za-z0-9._-]+\.bin$/.test(f)).sort(); } catch { /* chưa có thư mục */ }
   const pick = files.includes(DEFAULT_MODEL) ? DEFAULT_MODEL : files[0];
   return pick ? path.join(dir, pick) : '';
 }
+/** Model đóng gói trong app (resources/whisper/models), '' nếu không có. Bản cài từ #56 không đóng gói model; còn đọc để
+    chạy từ mã nguồn với resources/whisper (fetch-whisper.sh) và cho bản dựng cũ. */
+export function bundledModel(): string { return pickModelIn(path.join(whisperRoot(), 'models')); }
 
 /** Biến môi trường (test e2e, chạy thử từ mã nguồn) đè lên resources/whisper: TAWNY_WHISPER_BIN=off để tắt hẳn. Bản đóng gói bỏ qua.
     Thứ tự chọn model: TAWNY_WHISPER_MODEL (whisper:dev, electron:dev luôn đặt, nên lúc dev chọn model trong app không có tác dụng)
-    > model người dùng chọn (#56) > model đóng gói. */
+    > model người dùng chọn (#56) > model đóng gói > model đã tải về (lựa chọn bị xoá, vd. Xoá toàn bộ dữ liệu #93).
+    Có binary mà chưa có model nào: vẫn chuẩn bị địa chỉ (model ''), server chỉ chạy sau khi có model (restartWhisper). */
 function findServer(): { bin: string; model: string; vad: string } | null {
   const envBin = devEnv('TAWNY_WHISPER_BIN');
   if (envBin === 'off') return null;
   const root = whisperRoot();
   const bin = envBin || path.join(root, 'bin', BIN_NAME);
-  let model = devEnv('TAWNY_WHISPER_MODEL') || selectedUserModel();
-  if (!model) {
-    model = bundledModel();
-  }
-  if (!existsSync(bin) || !model || !existsSync(model)) return null;
+  let model = devEnv('TAWNY_WHISPER_MODEL') || selectedUserModel() || bundledModel() || pickModelIn(userModelDir());
+  if (model && !existsSync(model)) model = '';
+  if (!existsSync(bin)) return null;
   // Không có model VAD (whisper:dev cũ) thì vẫn chạy, chỉ không có --vad
   const vad = devEnv('TAWNY_WHISPER_VAD') || path.join(root, 'vad', VAD_MODEL);
   return { bin, model, vad: existsSync(vad) ? vad : '' };
@@ -170,7 +172,8 @@ function stopProc(proc: ChildProcess): Promise<void> {
 const demand = onDemand({
   running: () => whisperRunning(),
   async start() {
-    if (!server || quitting) return false;
+    // Chưa có model (#56): không chạy server; renderer xếp ghi chú vào hàng chờ tới khi tải xong
+    if (!server || quitting || !server.model) return false;
     // Mỗi lần chạy theo nhu cầu lại được tự chạy lại một lần nếu server chết
     restarts = 0;
     const t0 = Date.now();
@@ -220,7 +223,7 @@ export async function useWhisper(url: string): Promise<{ ok: boolean; release: (
   if (!endpoint || !server || (url !== endpoint && !url.startsWith(endpoint + '/'))) return null;
   return demand.use();
 }
-/** Model whisper-server dùng (đang chạy, hay sẽ chạy ở request sau), '' nếu app không có whisper.cpp */
+/** Model whisper-server dùng (đang chạy, hay sẽ chạy ở request sau), '' nếu app không có whisper.cpp hay chưa có model */
 export function whisperModelPath() { return server ? server.model : ''; }
 
 /** Đổi model (#56): request sau chạy whisper-server với model mới, cùng cổng và cùng đường dẫn (renderer giữ địa chỉ cũ).

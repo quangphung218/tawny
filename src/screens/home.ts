@@ -52,7 +52,7 @@ export function renderHome() {
         <div class="section-title section-gap"><h2>${t('home.recent')}</h2>${recent.length ? `<a class="btn btn-sm" href="#/notes">${t('home.all')} ${icon('chevron', 'icon icon-sm')}</a>` : ''}</div>
         ${recent.length ? `<div class="list stagger">${recent.map(noteRow).join('')}</div>` : recentEmpty()}
       </div>
-      <aside class="side-stack" aria-labelledby="todo-title"><div>
+      <section class="side-stack" aria-labelledby="todo-title"><div>
         <div class="section-title"><h2 id="todo-title">${t('home.tasks')}</h2>${noActions ? '' : `<a class="btn btn-sm" href="#/tasks">${t('home.all')} ${icon('chevron', 'icon icon-sm')}</a>`}</div>
         <div class="card">
           ${acts.length ? `<ul class="action-list">${acts.map(({ note, action, index }) => actionCheck(note, action, index, true)).join('')}</ul>`
@@ -60,7 +60,7 @@ export function renderHome() {
             : `<div class="od-stack" style="align-items:center;text-align:center;--od-gap:8px">${mascot('done')}<strong>${t('home.allDone.title')}</strong><span class="muted small">${t('home.allDone.body')}</span></div>`}
         </div></div>
         <div class="card card-yellow card-soft tip-card"><div class="od-row-top" style="--od-gap:12px">${icon('info')}<div class="od-field"><strong>${t('home.tip.title')}</strong><span class="small">${t('home.tip.body', { mod: MOD_LABEL })}</span></div></div></div>
-      </aside>
+      </section>
     </div>
   </section>`;
 }

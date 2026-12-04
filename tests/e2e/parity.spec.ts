@@ -74,6 +74,11 @@ const FOLDERS_EDITOR = [...FOLDERS_SIDEBAR, '#folder-select', '#folder-select + 
 /* i18n: tên sản phẩm hiển thị đổi từ "Tawny" thành "Tawny" (cả bản tiếng Việt), chữ ngắn hơn nên vùng tên cố ý khác.
    Ẩn (giữ chỗ) ở mọi màn; tests/e2e/i18n.spec.ts kiểm tên Tawny. */
 const BRAND = ['.brand-name'];
+/* #68: hai chỗ app cố ý khác prototype. Chồng avatar đè 6px thay vì 10px để chữ viết tắt không bị che: ẩn (giữ chỗ) mọi
+   .avatar-stack (và dòng tên người dự ngay sau nó ở trình soạn, dời trái theo). Sau khi đổi màn, prototype vẽ vòng focus quanh #view (chỉ lộ cạnh dưới thành vạch tím), app thì không: bỏ
+   vòng này ở cả hai trang. Hành vi do tests/e2e/layout-qa.spec.ts kiểm. */
+const AVATARS_68 = ['.avatar-stack', '.meta-row > .avatar-stack + .small'];
+const VIEW_RING_68 = '#view { outline: none !important; }';
 /* i18n: Cài đặt có thêm dòng Language (ngôn ngữ giao diện) ở mục Giao diện, prototype không có: bỏ hẳn dòng này; hành vi do
    tests/e2e/i18n.spec.ts kiểm. Câu chào ở bước 1 phần làm quen có tên Tawny: ẩn (giữ chỗ). */
 const UI_LANG_ROW = ['.settings-row:has(#ui-lang-select)'];
@@ -169,7 +174,7 @@ async function prepare(page: Page, url: string, shot: Shot) {
     await page.locator('#palette-root .palette').waitFor();
   }
   if (shot.skip) for (const sel of shot.skip) await page.locator(sel).first().waitFor();
-  await page.addStyleTag({ content: `${[...(shot.skip || []), ...BRAND].join(', ')} { visibility: hidden !important; }` });
+  await page.addStyleTag({ content: `${[...(shot.skip || []), ...BRAND, ...AVATARS_68].join(', ')} { visibility: hidden !important; } ${VIEW_RING_68}` });
   if (shot.hide) {
     // Thanh bên ẩn ở khổ hẹp (menu kéo) nên chỉ chờ phần tử có trong DOM
     for (const sel of shot.hide) if (!APP_ONLY.has(sel)) await page.locator(sel).first().waitFor({ state: 'attached' });

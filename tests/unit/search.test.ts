@@ -41,7 +41,7 @@ describe('Ô tìm ở màn Ghi chú', () => {
   it('từ khoá không có thì báo Không tìm thấy', () => {
     const box = notesHtml('xyz không tồn tại 123');
     expect(box.querySelector('.list')).toBeNull();
-    expect(box.querySelector('.empty h3')?.textContent).toBe('No notes found');
+    expect(box.querySelector('.empty h2')?.textContent).toBe('No notes found');
   });
 });
 

@@ -39,7 +39,11 @@ describe('trayModel', () => {
   it('ghi chú không có tiêu đề và cuộc ghi quá 1 giờ', () => {
     const m = trayModel({ active: true, paused: false, seconds: 3725, title: '  ' });
     expect(m.items[0].label).toBe('Recording: Untitled');
-    expect(m.title).toBe('62:05');
+    expect(m.title).toBe('1:02:05');
     expect(trayTimer(-3)).toBe('00:00');
+    // #68: cùng luật với fmtTimer của renderer
+    expect(trayTimer(3599)).toBe('59:59');
+    expect(trayTimer(3600)).toBe('1:00:00');
+    expect(trayTimer(7184.7)).toBe('1:59:44');
   });
 });

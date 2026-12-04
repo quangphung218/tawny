@@ -19,6 +19,12 @@ vi.mock('electron', () => ({
   ipcMain: { handle: () => {}, on: () => {} },
   net: { fetch: (u: string, i: any) => fetch(u, i) },
 }));
+// Cổng 17821 dùng chung cho cả máy: test khác (hay worktree khác) chạy cùng lúc giành mất cổng giữa lúc kiểm và lúc server mở,
+// server giả thoát, warmWhisper trả false. File này luôn lấy một cổng trống bất kỳ; cách chọn cổng có test riêng ở whisper-port.
+vi.mock('../../electron/whisper-port', async orig => {
+  const m: any = await orig();
+  return { ...m, choosePort: () => m.portFree(0) };
+});
 const { CATALOG, DownloadError, downloadModel, parseCatalog, HF_BASE } = await import('../../electron/whisper-models');
 const dl = await import('../../electron/whisper-download');
 const whisper = await import('../../electron/whisper');

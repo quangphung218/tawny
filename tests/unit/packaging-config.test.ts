@@ -81,6 +81,12 @@ describe('electron-builder.yml: danh tính Tawny và đích 3 OS', () => {
     expect(builder.mac.identity).toBe('-');
     expect(builder.mac.notarize).toBe(false);
   });
+  it('bản cài không có model whisper hay model tách người nói (#56): chỉ binary và model VAD', () => {
+    const byFrom = (f: string) => (builder.extraResources as any[]).find(r => r.from === f);
+    expect(byFrom('resources/whisper-bundle')).toMatchObject({ to: 'whisper', filter: ['bin/**/*', 'vad/*.bin'] });
+    expect(byFrom('resources/diarize')).toMatchObject({ to: 'diarize', filter: ['bin/**/*'] });
+    expect(JSON.stringify(builder)).not.toMatch(/models\/|\.onnx/);
+  });
   it('extraResources có LICENSE và THIRD_PARTY_NOTICES.md (#94); helper macOS chỉ ở bản mac', () => {
     const top = (builder.extraResources as any[]).map(r => (typeof r === 'string' ? r : r.from));
     expect(top).toContain('LICENSE');
@@ -174,8 +180,9 @@ describe('release.yml: tag v* → 3 OS song song → GitHub Release draft', () =
     expect(runs).toContain("require('./package.json').version");
     expect(release.jobs.publish.steps.map((s: any) => s.run || '').join('\n')).toContain('--notes-file notes.md');
   });
-  it('whisper.cpp build từ mã nguồn, cùng một model cho mọi OS, kiểm bản đóng gói trước khi tải lên', () => {
-    expect(release.env.WHISPER_MODEL).toBe('ggml-small-q5_1.bin');
+  it('whisper.cpp build từ mã nguồn, không tải model whisper trên OS nào (#56), kiểm bản đóng gói trước khi tải lên', () => {
+    expect(release.env.WHISPER_MODEL).toBe('none');
+    expect(read('scripts/fetch-whisper.sh')).toMatch(/if \[ "\$WHISPER_MODEL" = none \]; then/);
     const runs = release.jobs.build.steps.map((s: any) => s.run || '').join('\n');
     for (const c of ['bash scripts/fetch-whisper.sh', 'node scripts/whisper-bundle.mjs', 'node scripts/fetch-diarize.mjs', 'node scripts/whisper-bundle.mjs --check-app', 'node scripts/fetch-diarize.mjs --check-app', 'check-packaged-launch.mjs']) expect(runs).toContain(c);
     expect(read('scripts/fetch-whisper.sh')).toContain('WHISPER_TAG="${WHISPER_TAG:-v1.7.6}"');

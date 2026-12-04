@@ -14,8 +14,12 @@ export interface TrayModel { icon: 'trayTemplate.png' | 'trayRecTemplate.png'; t
 
 const IDLE: TrayRecState = { active: false, paused: false, seconds: 0, title: '' };
 const pad = (n: number) => String(n).padStart(2, '0');
-/** Giống fmtTimer của renderer (src/core/format.ts): phút không giới hạn ở 59 */
-export function trayTimer(s: number) { const t = Math.max(0, Math.floor(s)); return pad(Math.floor(t / 60)) + ':' + pad(t % 60); }
+/** Cùng luật với fmtTimer của renderer (src/core/format.ts; electron/ không import được src/): mm:ss, từ một giờ trở lên
+    H:MM:SS (#68: cuộc ghi 1 giờ 2 phút hiện 1:02:05, không phải 62:05) */
+export function trayTimer(s: number) {
+  const t = Math.max(0, Math.floor(s)); const h = Math.floor(t / 3600); const ms = pad(Math.floor(t % 3600 / 60)) + ':' + pad(t % 60);
+  return h ? h + ':' + ms : ms;
+}
 
 /** Mô hình thuần của icon và menu cho một trạng thái ghi, để test không cần Electron */
 export function trayModel(s: TrayRecState): TrayModel {

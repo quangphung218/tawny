@@ -13,7 +13,7 @@ test('HD-01 mở Hỏi đáp (nút hoặc phím C): khung "Hỏi về cuộc h�
   await toggle.click();
 
   const side = page.locator('#side-pane');
-  await expect(side.locator('.pane-head h3')).toHaveText('Ask about meeting');
+  await expect(side.locator('.pane-head h2')).toHaveText('Ask about meeting');
   await expect(page.locator('#chat-input')).toBeFocused();
   await expect(toggle).toHaveAttribute('aria-pressed', 'true');
   const hello = page.locator(`${log} .bubble-ai`);
@@ -23,10 +23,10 @@ test('HD-01 mở Hỏi đáp (nút hoặc phím C): khung "Hỏi về cuộc h�
 
   // Đóng rồi mở lại bằng phím C
   await side.locator('[data-action="toggle-chat"]').click();
-  await expect(side.locator('.pane-head h3')).toHaveText('Transcript');
+  await expect(side.locator('.pane-head h2')).toHaveText('Transcript');
   await page.locator('body').click({ position: { x: 1, y: 1 } });
   await page.keyboard.press('c');
-  await expect(side.locator('.pane-head h3')).toHaveText('Ask about meeting');
+  await expect(side.locator('.pane-head h2')).toHaveText('Ask about meeting');
   await expect(page.locator('#chat-input')).toBeFocused();
 });
 

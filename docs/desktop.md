@@ -27,12 +27,12 @@ npm run dist:win        # release/Tawny-<version>-win-x64.exe (chạy trên Wind
 
 `npm run dist:mac` chạy `scripts/whisper-bundle.mjs`, `scripts/build-native.mjs` và `scripts/fetch-diarize.mjs` mỗi script hai lần (trước và sau `electron-builder`), rồi chạy thử app:
 
-1. Trước khi build: lấy `whisper-server` từ `resources/whisper/bin` (`fetch-whisper.sh`), không có thì từ `resources/whisper-dev/bin` (`whisper:dev`). Lấy model `WHISPER_MODEL` (mặc định `ggml-small-q5_1.bin`) từ `resources/whisper/models`, không có thì từ `resources/whisper-dev/models`, và kiểm SHA-256. Lấy model VAD từ `vad/` theo cùng thứ tự, kiểm SHA-256. Chép binary, các thư viện ngoài hệ thống mà binary cần (ví dụ `libomp` của Homebrew, đổi đường dẫn sang `@executable_path` rồi ký ad-hoc lại), đúng một model và model VAD vào `resources/whisper-bundle/` (không commit).
+1. Trước khi build: lấy `whisper-server` từ `resources/whisper/bin` (`fetch-whisper.sh`), không có thì từ `resources/whisper-dev/bin` (`whisper:dev`). Lấy model VAD từ `vad/` theo cùng thứ tự, kiểm SHA-256. Chép binary, các thư viện ngoài hệ thống mà binary cần (ví dụ `libomp` của Homebrew, đổi đường dẫn sang `@executable_path` rồi ký ad-hoc lại) và model VAD vào `resources/whisper-bundle/` (không commit). Không chép model whisper (#56): người dùng tải trong app, xem [Model whisper tải thêm](#model-whisper-tải-thêm).
 2. Trước khi build: `scripts/build-native.mjs` build `tawny-helper` từ `native/tawny-helper/*.swift` (`xcrun swiftc`, `arm64-apple-macos13.0`), ký ad-hoc với hardened runtime và `build/entitlements.mac.plist` vào `resources/native/` (không commit), rồi chạy `tawny-helper audio-tap --probe`. Thiếu Xcode Command Line Tools hay `swiftc` thì dừng và in `xcode-select --install`.
-3. Trước khi build: `scripts/fetch-diarize.mjs` tải model segmentation pyannote-3.0 và embedding 3D-Speaker CAM++ của sherpa-onnx vào `resources/diarize/`, và gói `sherpa-onnx-v1.13.8-osx-arm64-shared-no-tts.tar.bz2` (release chính thức của k2-fsa/sherpa-onnx) vào `resources/diarize-src/`; cả hai không commit, kiểm SHA-256 cố định trong script, file đã khớp thì không tải lại. Script chép `bin/sherpa-onnx-offline-speaker-diarization` cùng các thư viện ngoài hệ thống mà nó cần vào `resources/diarize/bin/` (đổi đường dẫn sang `@executable_path`, ký ad-hoc lại). `electron-builder.yml` chép model và `bin/` vào `Tawny.app/Contents/Resources/diarize`.
-4. Sau `electron-builder`: kiểm `release/mac-arm64/Tawny.app/Contents/Resources/whisper` có `bin/whisper-server` chạy được, app sẽ chọn đúng model, có `vad/ggml-silero-v5.1.2.bin`, mọi thư viện ngoài hệ thống nằm cạnh binary, rồi in danh sách file.
+3. Trước khi build: `scripts/fetch-diarize.mjs` tải model segmentation pyannote-3.0 và embedding 3D-Speaker CAM++ của sherpa-onnx vào `resources/diarize/`, và gói `sherpa-onnx-v1.13.8-osx-arm64-shared-no-tts.tar.bz2` (release chính thức của k2-fsa/sherpa-onnx) vào `resources/diarize-src/`; cả hai không commit, kiểm SHA-256 cố định trong script, file đã khớp thì không tải lại. Script chép `bin/sherpa-onnx-offline-speaker-diarization` cùng các thư viện ngoài hệ thống mà nó cần vào `resources/diarize/bin/` (đổi đường dẫn sang `@executable_path`, ký ad-hoc lại). `electron-builder.yml` chỉ chép `bin/` vào `Tawny.app/Contents/Resources/diarize`; hai file model chỉ dùng lúc dev và lúc kiểm (#56).
+4. Sau `electron-builder`: kiểm `release/mac-arm64/Tawny.app/Contents/Resources/whisper` có `bin/whisper-server` chạy được, không có `ggml-*.bin` nào trong `models/` (#56), có `vad/ggml-silero-v5.1.2.bin`, mọi thư viện ngoài hệ thống nằm cạnh binary, rồi in danh sách file.
 5. Sau đó: kiểm `Tawny.app/Contents/Resources/native/tawny-helper` là arm64, in minos (`otool -l`) và dừng nếu lớn hơn 13.0, đã ký và `audio-tap --probe` in đúng một dòng JSON. Kết quả `{"ok":false,"kind":"permission",…}` vẫn đạt: quyền thu âm thanh hệ thống tính cho app chạy lệnh (Terminal), không phải `Tawny.app`.
-6. Sau đó: `scripts/fetch-diarize.mjs --check-app` kiểm `Tawny.app/Contents/Resources/diarize` có đủ hai file `.onnx` đúng SHA-256, `bin/sherpa-onnx-offline-speaker-diarization` là arm64, mọi thư viện ngoài hệ thống mà binary cần nằm trong `bin/` (`otool -L`) và mọi file có chữ ký hợp lệ (`codesign --verify --strict`). Rồi chạy binary đó trên 1 giây im lặng bằng đúng code của app (`dist-electron/diarize-worker.js`). Thiếu gì thì dừng (mã thoát 1), in thiếu gì và lệnh để có (`node scripts/fetch-diarize.mjs`).
+6. Sau đó: `scripts/fetch-diarize.mjs --check-app` kiểm `Tawny.app/Contents/Resources/diarize` không có file `.onnx` nào (#56), `bin/sherpa-onnx-offline-speaker-diarization` là arm64, mọi thư viện ngoài hệ thống mà binary cần nằm trong `bin/` (`otool -L`) và mọi file có chữ ký hợp lệ (`codesign --verify --strict`). Rồi chạy binary đó trên 1 giây im lặng bằng đúng code của app (`dist-electron/diarize-worker.js`), với model ở `resources/diarize` của máy build (kiểm SHA-256 trước). Thiếu gì thì dừng (mã thoát 1), in thiếu gì và lệnh để có (`node scripts/fetch-diarize.mjs`).
 7. Cuối cùng `scripts/check-packaged-launch.mjs` đọc Electron fuses của `Tawny.app` (phải tắt RunAsNode, NODE_OPTIONS, `--inspect`; bật OnlyLoadAppFromAsar và kiểm hash ASAR, xem `electronFuses` trong `electron-builder.yml`), lệch thì dừng. Rồi chạy file thực thi trong `Tawny.app` (dữ liệu ghi vào thư mục tạm qua `--user-data-dir`: bản đóng gói bỏ qua `TAWNY_USER_DATA`), đợi 10 giây, rồi tắt app. App phải còn chạy và đã có tiến trình `Helper (Renderer)` (cửa sổ đã mở). App chết sớm thì lệnh dừng (mã thoát 1), in mã thoát, log và tóm tắt crash report mới nhất trong `~/Library/Logs/DiagnosticReports`.
 
 Chạy thử riêng một bản đã có: `node scripts/check-packaged-launch.mjs /Applications/Tawny.app --seconds 10`.
@@ -107,7 +107,8 @@ Icon menubar vẽ từ `assets/icon/tray.svg` (không ghi) và `assets/icon/tray
 ## App làm gì khi khởi động
 
 - Tiến trình chính (`electron/whisper.ts`) chọn cổng trống trên `127.0.0.1` theo thứ tự: cổng `17821`, cổng lần trước (lưu ở `userData/whisper.json`), cổng trống bất kỳ. `17821` trống lại thì lần mở sau quay về `17821`. Phải bỏ cổng ưu tiên thì log ghi lý do và cổng đã chọn. Mọi cổng đều bận thì log ghi rõ đã thử những cổng nào, app không chạy server. Sau đó chạy `whisper-server -m <model> --host 127.0.0.1 --port <cổng> --request-path /<32 ký tự hex> -nc --suppress-nst --vad -vm <model VAD>`. Đường dẫn `--request-path` sinh ngẫu nhiên mỗi lần mở app, giữ nguyên khi server tự khởi động lại; địa chỉ báo cho renderer là `http://127.0.0.1:<cổng>/<đường dẫn>`, log ghi `/<ẩn>` thay cho đường dẫn. whisper.cpp trả `Access-Control-Allow-Origin: *` và có `/load` nạp model từ đường dẫn bất kỳ, nên không có đường dẫn này thì trang web khác không gọi được server (#77). Không có `vad/ggml-silero-v5.1.2.bin` (hay file ở `TAWNY_WHISPER_VAD`) thì bỏ `--vad -vm`.
-- Chọn model theo thứ tự: `TAWNY_WHISPER_MODEL` (chỉ khi chạy từ mã nguồn), model người dùng chọn ở Model AI (`userData/whisper-model.json`, file nằm trong `userData/models/whisper/`, xem [Model whisper tải thêm](#model-whisper-tải-thêm)), rồi model đóng gói. Có nhiều model trong `models/` đóng gói thì dùng `ggml-large-v3-turbo-q5_0.bin` nếu có, không thì file `ggml-*.bin` đầu tiên theo tên. Model VAD nằm ở `vad/`, không đặt vào `models/`.
+- Chọn model theo thứ tự: `TAWNY_WHISPER_MODEL` (chỉ khi chạy từ mã nguồn), model người dùng chọn ở Model AI (`userData/whisper-model.json`, file nằm trong `userData/models/whisper/`, xem [Model whisper tải thêm](#model-whisper-tải-thêm)), model đóng gói (bản cài từ #56 không có; còn khi chạy từ mã nguồn với `resources/whisper/models`), rồi model đã tải trong `userData/models/whisper/`. Trong một thư mục, dùng `ggml-large-v3-turbo-q5_0.bin` nếu có, không thì file `ggml-*.bin` đầu tiên theo tên (`.part` không tính). Model VAD nằm ở `vad/`, không đặt vào `models/`.
+- Chưa có model nào: vẫn chọn cổng và đường dẫn bí mật (renderer có địa chỉ), nhưng không chạy server; request tới server bị từ chối như khi server không lên. Renderer xếp ghi chú vào hàng chờ (mục [Model whisper tải thêm](#model-whisper-tải-thêm)).
 - Mỗi lần tạo lời thoại, renderer gửi thêm `no_context=true`, `suppress_nst=true` (có tác dụng cả với server người dùng tự chạy). Khi ghép lời thoại (`whisperLines`, `src/transcript/whisper.ts`), app bỏ đoạn có `no_speech_prob > 0.6` và `avg_logprob < -1`, và bỏ đoạn lặp lại đoạn liền trước (so không kể hoa thường, dấu câu, chữ số; câu từ 3 chữ trở lên). File im lặng thì không có đoạn nào.
 - Log của server: `<userData>/logs/whisper-server.log`. Electron đặt `userData` theo `productName` trong `package.json` (`Tawny`), không có thì theo `name`. Máy mới: `~/Library/Application Support/Tawny/logs/whisper-server.log` (Linux `~/.config/Tawny`, Windows `%APPDATA%\Tawny`). Hộp lỗi whisper trong app lấy đường dẫn này từ tiến trình chính (`window.tawny.whisper.log`).
 - Server chết khi app đang chạy thì tự khởi động lại một lần trên cùng cổng. Thoát app (⌘Q) thì server bị tắt (SIGTERM, sau 2 giây là SIGKILL).
@@ -134,14 +135,33 @@ Bản desktop với whisper.cpp chép lời trong lúc ghi (#61), thay cho chép
 
 ## Model whisper tải thêm
 
-Model AI › Chuyển giọng nói thành chữ có bảng model whisper (#56, `electron/whisper-download.ts`, `src/desktop/whisper-models.ts`). Bảng chỉ hiện khi ô địa chỉ whisper.cpp đang trỏ tới server đóng gói.
+Bản cài không có model whisper hay model tách người nói (#56). Spec viết cho bản có model đóng gói; bản desktop khác spec ở chỗ này.
+
+| Model | Cỡ | Nằm ở |
+| --- | --- | --- |
+| whisper `tiny`, `base-q5_1`, `small-q5_1` (Nên dùng), `medium-q5_0`, `large-v3-turbo-q5_0`, `large-v3-turbo` | 75 MB, 60 MB, 190 MB, 540 MB, 550 MB, 1,6 GB | `<userData>/models/whisper/ggml-*.bin` |
+| Tách người nói: pyannote segmentation-3.0 và 3D-Speaker CAM++ | khoảng 36 MB cả hai | `<userData>/models/diarize/*.onnx` |
+
+`<userData>` trên macOS là `~/Library/Application Support/Tawny`. Xoá model whisper bằng nút Xoá trong bảng (model đang dùng thì chọn model khác trước); model tách người nói thì xoá thư mục `models/diarize` khi app đã tắt.
+
+Model AI › Chuyển giọng nói thành chữ có bảng model whisper (#56, `electron/whisper-download.ts`, `src/desktop/whisper-models.ts`, trạng thái dùng chung ở `src/desktop/model-status.ts`). Bảng chỉ hiện khi ô địa chỉ whisper.cpp đang trỏ tới server đóng gói. Chưa có model thì bảng có dòng "Chưa có model chép lời".
 
 - Danh mục cố định trong `electron/whisper-models.ts`: tên, cỡ, chất lượng, tốc độ, URL ở huggingface.co/ggerganov/whisper.cpp, SHA-256 (cùng bảng với `scripts/whisper-dev-env.mjs`). `small-q5_1` có nhãn Nên dùng.
 - Chỉ tải khi người dùng bấm Tải. Tải vào `<file>.part`, dùng `Range` để tiếp tục (Tạm dừng, mất mạng, hay tắt app giữa chừng). Tải xong thì kiểm SHA-256 rồi mới đổi tên; sai thì xoá và báo file hỏng. Mỗi model chỉ có một lượt tải.
+- Tải tiếp khi mở app (`electron/model-intent.ts`): `userData/models/downloads.json` ghi lượt tải người dùng đã bấm mà chưa xong. Bỏ khỏi file khi Tạm dừng, Huỷ, tải xong, SHA-256 sai, máy chủ từ chối; giữ khi mất mạng hay tắt app giữa chừng. Mở app thì tải tiếp đúng các lượt còn trong file. Tạm dừng rồi tắt app thì mở lại vẫn Tạm dừng. File hỏng thì bỏ qua.
+- Tải xong model đầu tiên khi app chưa có model nào: tự dùng model đó. Hai lượt xong cùng lúc thì chỉ lượt xong trước được dùng.
 - Dùng model này: lưu lựa chọn vào `userData/whisper-model.json`. Server đang chạy model cũ thì dừng hẳn (không tự chạy lại) và giữ cổng như khi tắt vì rảnh; request sau chạy server với model mới, cùng cổng, cùng `--request-path`. Model đóng gói vẫn chọn lại được, không xoá được.
 - Đang tạo lời thoại thì app chặn Dùng model này và Xoá: request tới server đang chạy sẽ bị cắt. Model đang dùng không có nút Xoá.
-- Xoá toàn bộ dữ liệu: dừng lượt tải, bỏ lựa chọn, quay về model đóng gói. File model đã tải được giữ lại (không phải dữ liệu cá nhân).
-- Chưa làm: bỏ model khỏi bản đóng gói, tải model tách người nói, xếp hàng lời thoại khi chưa có model, tự tiếp tục tải khi mở app (#56).
+- Xoá toàn bộ dữ liệu: dừng lượt tải, xoá `downloads.json`, bỏ lựa chọn. Có model đóng gói thì quay về nó; không có thì lần mở sau dùng model đã tải trong `models/whisper`. File model đã tải được giữ lại (không phải dữ liệu cá nhân).
+
+Hàng chờ chép lời (`src/transcript/queue.ts`):
+
+- Dùng server đóng gói mà chưa có model: Tạo lời thoại (sau khi ghi, ở Xem lại, ở nút trong ghi chú, nhập file) không gọi server. Ghi chú giữ `tsource: 'whisper-pending'` và có `whisperQueue` (tóm tắt sau, xoá file sau). Hộp "Chưa có model chép lời" mời tải model nên dùng; đang tải thì chỉ báo sẽ tự chạy. Lời thoại trực tiếp (#61) không bật.
+- Model sẵn sàng (tải xong, chọn model, hay lúc mở app đã có): chép lời lần lượt, ghi chú cũ trước, chạy nền. Đang xử lý ghi chú khác thì chờ. Người dùng đã đổi sang server tự chạy thì để nguyên hàng chờ. Ghi chú mất file ghi âm thì bỏ khỏi hàng chờ.
+- Tự xoá file ghi âm quá hạn bỏ qua ghi chú đang chờ: đó là bản duy nhất của cuộc họp.
+- Thẻ Bắt đầu (first-run) có mục "Model chép lời" với nút Tải về và tiến độ. Tiến độ chỉ vá khung đó, không vẽ lại màn chính.
+
+Model tách người nói (`electron/diarize-models.ts`): bật Tách người nói ở Cài đặt thì tải hai file onnx bằng cùng trình tải (Range, SHA-256, `downloads.json`). Dòng trạng thái dưới công tắc có nút Tải về hay Huỷ. Người đã bật từ bản trước thấy "Chưa tải" kèm nút Tải về; không tự tải.
 
 ## Onboarding và tóm tắt nhanh
 
@@ -329,8 +349,8 @@ Bản web không kết nối nhà cung cấp trên mạng: nút Kết nối kho�
 
 ## Kiểm tra với whisper thật
 
-1. `WHISPER_MODEL=ggml-small-q5_1.bin bash scripts/fetch-whisper.sh` rồi `npm run dist:mac`, mở `release/mac-arm64/Tawny.app` (hoặc cài từ file .dmg).
-2. Kiểm tra server đã chạy: `pgrep -fl whisper-server`, và xem log ở trên có dòng `whisper server listening`.
+1. `WHISPER_MODEL=none bash scripts/fetch-whisper.sh` rồi `npm run dist:mac`, mở `release/mac-arm64/Tawny.app` (hoặc cài từ file .dmg). Bản cài không có model: ở thẻ Bắt đầu hay Model AI › Chuyển giọng nói thành chữ, tải `small-q5_1` (khoảng 190 MB); tải xong app tự dùng nó.
+2. Kiểm tra server đã chạy (sau lần tạo lời thoại đầu): `pgrep -fl whisper-server`, và xem log ở trên có dòng `whisper server listening`.
 3. Trong app: Ghi âm ngay, nói tiếng Việt khoảng 30 giây, Dừng ghi. Thanh dưới hiện "Đang tạo lời thoại", sau đó có lời thoại tiếng Việt thật (nguồn "whisper.cpp trên máy"). Bước "Đang tóm tắt" cần Ollama hoặc LM Studio đang chạy, đã Kết nối và chọn model trong Model AI (app không có model mặc định).
 4. Thoát app bằng ⌘Q, rồi `pgrep -fl whisper-server` không còn kết quả.
 
@@ -359,7 +379,7 @@ npm run electron:dev    # dòng đầu in whisper đang dùng
 
 Lệnh không tự cài gói hệ thống. Thiếu Xcode Command Line Tools thì chạy `xcode-select --install`, thiếu cmake thì `brew install cmake`, rồi chạy lại.
 
-`npm run electron:dev` (`electron/dev.mjs`) chọn whisper theo thứ tự: `TAWNY_WHISPER_BIN`/`TAWNY_WHISPER_MODEL` bạn tự đặt, kết quả của `whisper:dev` (đặt hai biến này và `TAWNY_WHISPER_VAD` cho Electron), rồi `resources/whisper`. App vẫn tìm whisper và chọn cổng như mục trên (`electron/whisper.ts`): mặc định `127.0.0.1:17821`, cổng bận thì tự lấy cổng khác. `resources/whisper-dev` không được commit. Bản `.app` chỉ nhận binary và đúng model `WHISPER_MODEL` qua `scripts/whisper-bundle.mjs` (mục [Đóng gói và chạy](#đóng-gói-và-chạy)).
+`npm run electron:dev` (`electron/dev.mjs`) chọn whisper theo thứ tự: `TAWNY_WHISPER_BIN`/`TAWNY_WHISPER_MODEL` bạn tự đặt, kết quả của `whisper:dev` (đặt hai biến này và `TAWNY_WHISPER_VAD` cho Electron), rồi `resources/whisper`. App vẫn tìm whisper và chọn cổng như mục trên (`electron/whisper.ts`): mặc định `127.0.0.1:17821`, cổng bận thì tự lấy cổng khác. `resources/whisper-dev` không được commit. Bản `.app` chỉ nhận binary và model VAD qua `scripts/whisper-bundle.mjs`, không có model whisper (#56) (mục [Đóng gói và chạy](#đóng-gói-và-chạy)).
 
 Kiểm lời thoại thật: `npx playwright test tests/e2e/electron/whisper-dev.spec.ts`. Spec đọc một câu tiếng Việt bằng `say -v Linh` ra file WAV, tải file lên bằng nút Tải file lên ở màn Ghi âm và chờ lời thoại từ whisper-server của `whisper:dev`. Spec thứ hai tải lên 60 giây nhiễu rất nhỏ tự sinh và chờ báo không nghe thấy lời nói nào (0 đoạn). Máy chưa chạy `whisper:dev`, kết quả `whisper:dev` chưa có model VAD, hoặc không có giọng Linh thì ca tương ứng tự bỏ qua.
 
@@ -506,7 +526,7 @@ Tách người nói (`src/transcript/diarize.ts`, `electron/diarize.ts`, `electr
 - Renderer gửi WAV 16 kHz mono của kênh máy; tiến trình chính ghi ra file tạm và xoá khi xong.
 - Quá giờ sau 120 giây cộng nửa độ dài audio. Huỷ, quá giờ, lỗi hay chỉ nghe thấy một người thì giữ Tôi / Người bên kia.
 - Tiến trình chính chạy binary C++ của sherpa-onnx, không dùng addon `sherpa-onnx-node`: Electron chặn external buffer mà addon tạo ("External buffers are not allowed").
-- Binary và model ở `resources/diarize` (`npm run diarize:fetch`), trong `.app` là `Contents/Resources/diarize`. `TAWNY_DIARIZE_DIR` trỏ tới thư mục khác có cùng cấu trúc (chỉ khi chạy từ mã nguồn). Thiếu binary hay model thì báo "Bản Tawny này chưa có bộ tách người nói. Lời thoại vẫn chia Tôi và Người bên kia.".
+- Binary ở `resources/diarize` (`npm run diarize:fetch`), trong `.app` là `Contents/Resources/diarize`. Model lấy ở đó nếu đủ (chạy từ mã nguồn), không thì ở `<userData>/models/diarize` (tải trong app, #56). `TAWNY_DIARIZE_DIR` trỏ tới thư mục khác có cùng cấu trúc, `TAWNY_DIARIZE_CATALOG` đổi URL và SHA-256 để test (chỉ khi chạy từ mã nguồn). Thiếu model thì báo "Chưa tải model tách người nói: tải ở Cài đặt › Tách người nói. Lời thoại vẫn chia Tôi và Người bên kia.".
 - Mỗi lần chạy ghi một dòng vào `<userData>/logs/diarize.log`: độ dài audio, thời gian, số người, RSS (lần đo cuối, `ps` mỗi nửa giây) và đỉnh RSS của tiến trình tách. Đỉnh RSS là số lớn hơn giữa `ps` và rusage lúc tiến trình thoát (trên macOS binary chạy dưới `/usr/bin/time -l`), nên audio ngắn vẫn có số.
 
 Đo bộ nhớ trên máy dev với model thật:

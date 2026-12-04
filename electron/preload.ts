@@ -73,6 +73,9 @@ ipcRenderer.on('tawny:notify-open', (_e, id: string) => { notifyListener?.(id); 
 // Model whisper (#56): tiến độ tải từ electron/whisper-download.ts
 let wmodelsListener: ((row: unknown) => void) | null = null;
 ipcRenderer.on('tawny:wmodels-progress', (_e, row: unknown) => { wmodelsListener?.(row); });
+// Model tách người nói (#56): tiến độ tải từ electron/diarize-models.ts
+let dmodelsListener: ((st: unknown) => void) | null = null;
+ipcRenderer.on('tawny:dmodels-progress', (_e, st: unknown) => { dmodelsListener?.(st); });
 // Agent trên máy (electron/agents.ts): output của lần chạy id tới dần qua tawny:agent-out
 const agentOuts = new Map<number, (text: string, stream: 'out' | 'err') => void>();
 ipcRenderer.on('tawny:agent-out', (_e, id: number, text: string, stream: 'out' | 'err') => { agentOuts.get(id)?.(text, stream); });
@@ -102,6 +105,8 @@ contextBridge.exposeInMainWorld('tawny', {
     cancel: (id: string) => ipcRenderer.invoke('tawny:wmodels-cancel', id),
     remove: (id: string) => ipcRenderer.invoke('tawny:wmodels-remove', id),
     use: (id: string) => ipcRenderer.invoke('tawny:wmodels-use', id),
+    // Nhập file model từ đĩa (#129): tiến trình chính mở hộp chọn file
+    import: () => ipcRenderer.invoke('tawny:wmodels-import'),
     onProgress: (cb: (row: unknown) => void) => { wmodelsListener = cb; },
   },
   // Mở mục quyền micro của macOS hay Windows (onboarding, #65). Linux không có trang chung: không có hàm này.
@@ -165,6 +170,14 @@ contextBridge.exposeInMainWorld('tawny', {
   diarize: {
     run: (id: number, wav: Uint8Array, seconds: number) => ipcRenderer.invoke('tawny:diarize', id, wav, seconds),
     abort: (id: number) => { ipcRenderer.send('tawny:diarize-abort', id); },
+    // Model tải theo nhu cầu (#56): trạng thái, tải (hay tải tiếp), huỷ; tiến độ qua onProgress
+    models: {
+      state: () => ipcRenderer.invoke('tawny:dmodels-state'),
+      download: () => ipcRenderer.invoke('tawny:dmodels-download'),
+      cancel: () => ipcRenderer.invoke('tawny:dmodels-cancel'),
+      import: () => ipcRenderer.invoke('tawny:dmodels-import'),
+      onProgress: (cb: (st: unknown) => void) => { dmodelsListener = cb; },
+    },
   },
   // Theo dõi app họp dùng micro qua tawny-helper mic-users --watch. watch(true, cb) trả trạng thái hiện tại, thay đổi sau đó tới qua cb.
   ...(IS_MAC ? { meetingDetect: {

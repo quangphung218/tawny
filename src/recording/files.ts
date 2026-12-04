@@ -29,6 +29,7 @@ export async function downloadAudio(n) {
 export function purgeOldAudio() {
   const d = recCfg().keepDays; if (!d) return;
   const cut = Date.now() - d * 864e5; let k = 0;
-  state.notes.forEach((n: any) => { if (n.audio && n.audio.createdAt && n.audio.createdAt < cut) { dropAudio(n); k++; } });
+  // Ghi chú chờ model chép lời (#56): file là bản duy nhất của cuộc họp, giữ tới khi chép lời xong
+  state.notes.forEach((n: any) => { if (n.audio && n.audio.createdAt && n.audio.createdAt < cut && !n.whisperQueue) { dropAudio(n); k++; } });
   if (k) { save(); toast(t('recording.files.purged', { count: k, days: d }), 'info', 5000); }
 }

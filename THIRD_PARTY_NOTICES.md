@@ -12,12 +12,12 @@ The native helper `tawny-helper` (`native/tawny-helper/`) is part of this projec
 | --- | --- | --- | --- |
 | Electron (includes Chromium, Node.js and their third-party code) | 44.12.0 | MIT | the whole application bundle (Electron Framework) |
 | whisper.cpp / ggml (`whisper-server`) | v1.7.6 | MIT | Contents/Resources/whisper/bin/whisper-server |
-| Whisper speech recognition models, ggml format | ggml conversion on huggingface.co/ggerganov/whisper.cpp | MIT | Contents/Resources/whisper/models/ |
+| Whisper speech recognition models, ggml format | ggml conversion on huggingface.co/ggerganov/whisper.cpp | MIT | not in the installer: downloaded in the app into <app data>/models/whisper/ |
 | Silero VAD, ggml format | v5.1.2 | MIT | Contents/Resources/whisper/vad/ggml-silero-v5.1.2.bin |
 | sherpa-onnx (`sherpa-onnx-offline-speaker-diarization` and its libraries) | 1.13.8 | Apache-2.0 | Contents/Resources/diarize/bin/ |
 | ONNX Runtime (`libonnxruntime.dylib`, shipped inside the sherpa-onnx release) | as bundled with sherpa-onnx 1.13.8 | MIT | Contents/Resources/diarize/bin/libonnxruntime.dylib |
-| pyannote segmentation-3.0 (sherpa-onnx export) | commit 9403a69 | MIT | Contents/Resources/diarize/pyannote-segmentation-3-0.onnx |
-| 3D-Speaker CAM++ speaker embedding (speech_campplus_sv_en_voxceleb_16k, sherpa-onnx export) | commit a8055d6 | Apache-2.0 | Contents/Resources/diarize/3dspeaker_speech_campplus_sv_en_voxceleb_16k.onnx |
+| pyannote segmentation-3.0 (sherpa-onnx export) | commit 9403a69 | MIT | not in the installer: downloaded in the app into <app data>/models/diarize/pyannote-segmentation-3-0.onnx |
+| 3D-Speaker CAM++ speaker embedding (speech_campplus_sv_en_voxceleb_16k, sherpa-onnx export) | commit a8055d6 | Apache-2.0 | not in the installer: downloaded in the app into <app data>/models/diarize/3dspeaker_speech_campplus_sv_en_voxceleb_16k.onnx |
 | npm: `@antfu/install-pkg` | 2.1.0 | MIT | renderer bundle (`app.asar`) |
 | npm: `@braintree/sanitize-url` | 7.1.2 | MIT | renderer bundle (`app.asar`) |
 | npm: `@chevrotain/types` | 11.1.2 | Apache-2.0 | renderer bundle (`app.asar`) |
@@ -181,12 +181,16 @@ Chromium and the libraries it bundles (including FFmpeg parts under LGPL-2.1, us
 - Licence: MIT
 - Source: https://huggingface.co/ggerganov/whisper.cpp
 - Downloaded from: https://huggingface.co/ggerganov/whisper.cpp/resolve/main/
+- File: `ggml-tiny.bin`
+- File: `ggml-base-q5_1.bin`
 - File: `ggml-small-q5_1.bin`
+- File: `ggml-medium-q5_0.bin`
 - File: `ggml-large-v3-turbo-q5_0.bin`
+- File: `ggml-large-v3-turbo.bin`
 - Licence checked at: https://huggingface.co/ggerganov/whisper.cpp (license: mit), https://github.com/openai/whisper/blob/main/LICENSE
 - Copyright (c) 2022 OpenAI
 
-Release builds ship one model: `ggml-small-q5_1.bin` by default, or `ggml-large-v3-turbo-q5_0.bin` when built with `WHISPER_MODEL`.
+Release builds ship no speech model. The user picks one under AI models › Speech to text (`ggml-small-q5_1.bin` is recommended) and Tawny downloads it from the URL above, checked against a SHA-256 list.
 
 ### Silero VAD, ggml format
 

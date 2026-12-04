@@ -24,6 +24,8 @@ import './styles/menu.css';
 import './styles/drop.css';
 // Vòng focus, ô đang lỗi và control đang khoá, ngoài prototype. Nạp sau cùng.
 import './styles/states.css';
+// Sửa bố cục và a11y theo QA (#68, #69, #74): cấp tiêu đề, chồng avatar, tab một dòng, chân thanh bên, kết quả tìm. Nạp sau states.css.
+import './styles/qa-fixes.css';
 
 import { isDesktop } from './config/platform';
 import { state } from './core/state';
@@ -36,6 +38,7 @@ import { initShortcut } from './desktop/shortcut';
 import { initUpdates } from './desktop/updates';
 import { initKeyNotice } from './desktop/key-notice';
 import { initWindowShown } from './desktop/window-shown';
+import { initTranscriptQueue } from './transcript/queue';
 import { PEOPLE } from './data/sample';
 import { announceStoreIssue } from './data/save';
 import { installEvents } from './events';
@@ -67,7 +70,7 @@ if (navigator.mediaDevices && navigator.mediaDevices.enumerateDevices) listMics(
 render();
 announceStoreIssue();
 // Icon menubar (bản desktop): trạng thái ghi, Bắt đầu/Dừng ghi
-if (isDesktop()) { initMenubar(); initShortcut(); initUpdates(); initKeyNotice(); initAppMenu(); initNotify(); }
+if (isDesktop()) { initMenubar(); initShortcut(); initUpdates(); initKeyNotice(); initAppMenu(); initNotify(); initTranscriptQueue(); }
 // Kéo thả file ghi âm vào cửa sổ; bản desktop nhận thêm file mở từ Finder/Dock (#75)
 installDrop();
 // Cửa sổ ẩn thì dừng chuyển động lặp mãi (#70)

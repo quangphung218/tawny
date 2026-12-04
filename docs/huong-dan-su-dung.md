@@ -101,7 +101,10 @@ Lần đầu bật **Cài đặt** › **Lịch** › **Lịch trên máy Mac**,
 
 Mở **Model AI** ở thanh bên. Màn này có hai khối:
 
-- **Bước 1 · Chuyển giọng nói thành chữ**: dùng whisper.cpp đi kèm app, chạy ngay trên máy, không cần mạng. Bạn không phải làm gì. Muốn chép lời chính xác hơn hay nhanh hơn thì tải model khác trong danh sách (tải, tạm dừng, tiếp tục), rồi bấm **Dùng model này**.
+- **Bước 1 · Chuyển giọng nói thành chữ**: dùng whisper.cpp chạy ngay trên máy. Bản cài không kèm model chép lời: tải một model trong danh sách một lần (nên dùng **small-q5_1**, khoảng 190 MB; thẻ Bắt đầu ở Trang chủ cũng có nút tải). Model tải đầu tiên được dùng ngay. Tải được tạm dừng và tiếp tục; đang tải mà tắt app thì mở lại app tải tiếp. Muốn chép lời chính xác hơn hay nhanh hơn thì tải model khác, rồi bấm **Dùng model này**.
+  - Chưa tải model vẫn ghi âm được: ghi chú chờ ("Chờ model chép lời") và tự có lời thoại khi tải xong.
+  - Model nằm ở `~/Library/Application Support/Tawny/models/whisper` (cỡ: tiny 75 MB, base 60 MB, small 190 MB, medium 540 MB, large-v3-turbo-q5_0 550 MB, large-v3-turbo 1,6 GB). Xoá bằng nút **Xoá** trong danh sách; model đang dùng thì chọn model khác trước.
+  - **Máy không có mạng?** Tải file model ở máy khác từ [trang model của whisper.cpp](https://huggingface.co/ggerganov/whisper.cpp/tree/main) (ví dụ `ggml-small-q5_1.bin`), chép sang (USB, thư mục chia sẻ), rồi bấm **Nhập file model…** dưới danh sách. Tawny so file với danh sách (SHA-256) rồi chép vào thư mục model; file hỏng hay khác phiên bản bị từ chối và không chép gì. File bị đổi tên khi chép vẫn được nhận ra theo nội dung. Chưa dùng model nào thì model vừa nhập được dùng ngay. Model `ggml-*.bin` không có trong danh sách vẫn được chép, và chỉ được dùng khi chưa chọn model nào khác.
 - **Bước 2 · Tóm tắt và hỏi đáp**: bạn phải tự chọn. App không chọn sẵn model nào.
 
 <img src="media/vi-whisper-models.png" width="390" alt="Bản desktop, Bước 1 › Model: các model whisper kèm dung lượng, chất lượng, tốc độ và nút Tải về">
@@ -562,7 +565,9 @@ Giao diện tối:
 
 **Đóng cửa sổ rồi mà app vẫn chạy.** Nút đỏ và ⌘W chỉ ẩn cửa sổ để app nhắc và ghi được. Thoát hẳn bằng ⌘Q hoặc **Thoát Tawny** trên menubar.
 
-**Tách người nói báo "Bản Tawny này chưa có bộ tách người nói."** Bản app đang dùng thiếu phần tách người nói. Lời thoại vẫn chia Tôi và Người bên kia; cài bản Tawny mới nhất để dùng tính năng này.
+**Tách người nói báo "Chưa tải model tách người nói".** Bật **Tách người nói** trong Cài đặt thì app tải model một lần (khoảng 36 MB, nằm ở `~/Library/Application Support/Tawny/models/diarize`). Đã bật từ bản cũ thì bấm **Tải về** dưới công tắc. Trong lúc chưa có model, lời thoại vẫn chia Tôi và Người bên kia.
+
+**Tách người nói trên máy không có mạng.** Tải hai file model ở máy khác: [pyannote segmentation 3.0](https://huggingface.co/csukuangfj/sherpa-onnx-pyannote-segmentation-3-0/resolve/9403a6902bb58e3d5ae8c7e77c3422de279db2e0/model.onnx) và [3D-Speaker CAM++](https://huggingface.co/csukuangfj/speaker-embedding-models/resolve/a8055d6daef723a6a4ecf4de233708575bf4994f/3dspeaker_speech_campplus_sv_en_voxceleb_16k.onnx). Chép sang, rồi bấm **Nhập file…** dưới công tắc **Tách người nói** và chọn cả hai. Tawny nhận ra từng file theo nội dung (SHA-256), tên gì cũng được, và từ chối file khác.
 
 **Không có lời thoại, app báo "whisper.cpp đi kèm app chưa chạy."** Thoát hẳn Tawny bằng ⌘Q rồi mở lại. Ghi âm đã lưu thì vào màn **Ghi âm**, bấm **Tạo lời thoại**.
 

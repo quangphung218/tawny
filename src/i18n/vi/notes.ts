@@ -10,6 +10,13 @@ const vi: AreaShape<'notes'> = {
   folderHint: 'Tạo thư mục ở thanh bên để gom ghi chú.',
   searchLabel: 'Tìm ghi chú',
   searchPlaceholder: 'Tìm theo tiêu đề, nội dung, người tham dự…',
+  // #74: mục của ghi chú khớp từ khoá tìm
+  'hit.title': 'Tiêu đề',
+  'hit.notes': 'Ghi chú',
+  'hit.summary': 'Tóm tắt',
+  'hit.tags': 'Nhãn',
+  'hit.people': 'Người dự',
+  'hit.transcript': 'Lời thoại',
   filters: 'Bộ lọc',
   'filter.raw': 'Chưa tóm tắt',
   'filter.enhanced': 'Đã tóm tắt',

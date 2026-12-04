@@ -1,3 +1,4 @@
+import { diarizeStatusHtml } from '../desktop/diarize-models';
 import { llmLabel, sttLabel } from '../ai/providers';
 import { cal, type CalState } from '../calendar/sync';
 import { aiCfg } from '../config/ai';
@@ -79,7 +80,7 @@ export function renderSettings() {
         <section class="card settings-section" id="s-transcript"><h2>${icon('notes')}${t('settings.nav.transcript')}</h2>
           ${row(t('settings.transcript.langTitle'), t('settings.transcript.langHint'), `<label class="sr-only" for="lang-select">${t('settings.transcript.langLabel')}</label><select class="input select-inline" id="lang-select" data-action="setting-select" data-key="language">${opt('vi', LANGUAGE_NAMES.vi, s.language)}${opt('en', LANGUAGE_NAMES.en, s.language)}${opt('auto', t('settings.transcript.langAuto'), s.language)}</select>`)}
           ${row(t('settings.transcript.sttTitle'), esc(sttLabel()), `<a class="btn btn-sm" href="#/ai">${icon('sparkles', 'icon icon-sm')}${t('common.aiModels')}</a>`)}
-          ${isDesktop() ? `<div class="settings-row">${sw('recording.diarizeLocal', t('settings.transcript.diarizeTitle'), t('settings.transcript.diarizeHint'), rc.diarizeLocal)}</div>` : ''}
+          ${isDesktop() ? `<div class="settings-row">${sw('recording.diarizeLocal', t('settings.transcript.diarizeTitle'), t('settings.transcript.diarizeHint'), rc.diarizeLocal)}${rc.diarizeLocal ? diarizeStatusHtml() : ''}</div>` : ''}
         </section>
         <section class="card settings-section" id="s-privacy"><h2>${icon('lock-open')}${t('settings.nav.privacy')}</h2>
           <div class="settings-row">${sw('privacy.localOnly', t('settings.privacy.localOnlyTitle'), t('settings.privacy.localOnlyHint'), privCfg().localOnly)}</div>
