@@ -32,5 +32,6 @@ import calendar from './calendar';
 import popup from './popup';
 import sample from './sample';
 import updates from './updates';
+import docs from './docs';
 
-export const vi: Dict = { common, shell, core, home, notes, editor, settings, aiScreen, templates, tags, tasks, folders, recordings, onboarding, firstRun, restore, folderSuggest, events, overlays, recording, transcript, ai, prompts, detect, exporter, desktop, data, config, platform, calendar, popup, sample, updates };
+export const vi: Dict = { common, shell, core, home, notes, editor, settings, aiScreen, templates, tags, tasks, folders, recordings, onboarding, firstRun, restore, folderSuggest, events, overlays, recording, transcript, ai, prompts, detect, exporter, desktop, data, config, platform, calendar, popup, sample, updates, docs };

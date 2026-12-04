@@ -116,3 +116,12 @@
 .pane-head-tabs, .pane-head-tabs .tabs { min-width: 0; }
 .pane-head-tabs .tabs { overflow-x: auto; scrollbar-width: none; }
 @media (max-width: 480px) { :lang(en) .pane-head-tabs .tab { padding-inline: 8px; } }
+
+/* Tài liệu viết theo mẫu (#57) */
+.doc-bar { flex-wrap: wrap; }
+.doc-pick-h { margin: var(--s4) 0 var(--s2); }
+.doc-section .od-row h4 { margin: 0; }
+.doc-body { white-space: pre-wrap; font-size: var(--fs-sm); line-height: 1.65; padding: var(--s2) var(--s3); border-radius: var(--r-sm); min-height: 2.2em; }
+.doc-body:hover { background: var(--surface-2); }
+.doc-body:focus-visible { outline: var(--ring); outline-offset: var(--ring-gap); }
+.doc-body:empty::before { content: attr(data-empty); color: var(--ink-3); font-style: italic; }

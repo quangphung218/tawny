@@ -28,6 +28,7 @@ import { folderSuggestHtml } from './folder-suggest';
 import { noteFolderItems } from './folders';
 import { tagClusterHtml } from './tags';
 import { t } from '../i18n';
+import { docHtml, docTabButton } from '../docs/view';
 
 /* =====================================================================
    EDITOR
@@ -43,7 +44,7 @@ export function renderEditor(arg) {
   const isRec = rec.active && rec.noteId === n.id;
   const otherRec = rec.active && rec.noteId !== n.id;
   const canEnhance = (n.raw.trim().length > 0 || n.transcript.length > 0) && !isRec;
-  const tab = ui.noteTab === 'enhanced' && !n.enhanced ? 'mine' : ui.noteTab;
+  const tab = (ui.noteTab === 'enhanced' && !n.enhanced) || (ui.noteTab === 'doc' && !n.doc) ? 'mine' : ui.noteTab;
   const lvl = `<span class="lvl ${rec.mode === 'sample' ? 'is-sim' : ''}" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span>`;
   const f = folderOf(n.folder);
   return `<section class="screen" aria-labelledby="note-title-input">
@@ -84,8 +85,9 @@ export function renderEditor(arg) {
             <button class="tab" role="tab" aria-selected="${tab === 'mine'}" tabindex="${tab === 'mine' ? 0 : -1}" data-action="note-tab" data-value="mine">${icon('edit', 'icon icon-sm')}${t('editor.tab.mine')}</button>
             <button class="tab" role="tab" aria-selected="${tab === 'enhanced'}" tabindex="${tab === 'enhanced' ? 0 : -1}" data-action="note-tab" data-value="enhanced" ${n.enhanced ? '' : 'aria-disabled="true"'}>${icon('sparkles', 'icon icon-sm')}${t('editor.tab.summary')} ${n.enhanced ? '<span class="tab-dot" aria-hidden="true"></span>' : ''}</button>
             <button class="tab" role="tab" aria-selected="${tab === 'analysis'}" tabindex="${tab === 'analysis' ? 0 : -1}" data-action="note-tab" data-value="analysis">${icon('tasks', 'icon icon-sm')}${t('editor.tab.analysis')}</button>
+            ${docTabButton(n, tab)}
           </div></div>
-          <div class="pane-body" style="padding:0">${tab === 'enhanced' ? enhancedHtml(n) : tab === 'analysis' ? analysisHtml(n) : `<label class="sr-only" for="notes-area">${t('editor.notesArea.label')}</label><textarea class="notes-area" id="notes-area" data-bind="raw" data-note="${n.id}" placeholder="${t('editor.notesArea.placeholder')}">${esc(n.raw)}</textarea>`}</div>
+          <div class="pane-body" style="padding:0">${tab === 'enhanced' ? enhancedHtml(n) : tab === 'analysis' ? analysisHtml(n) : tab === 'doc' ? docHtml(n) : `<label class="sr-only" for="notes-area">${t('editor.notesArea.label')}</label><textarea class="notes-area" id="notes-area" data-bind="raw" data-note="${n.id}" placeholder="${t('editor.notesArea.placeholder')}">${esc(n.raw)}</textarea>`}</div>
         </div>
         ${sidePaneHtml(n)}
       </div>
@@ -154,6 +156,7 @@ export function noteMenu(noteId, btn: HTMLElement) {
     ...(n.audio ? [{ label: t('editor.menu.speakers'), icon: 'user', action: 'open-review', data, dialog: true }] : []),
     { label: t('editor.menu.move'), icon: 'folder', action: 'move-note', data, sub: () => noteFolderItems(n) },
     { label: t('editor.menu.duplicate'), icon: 'copy', action: 'duplicate-note', data },
+    { label: t('docs.menu.write'), icon: 'sparkles', action: 'doc-open', data, dialog: true },
     { label: t('editor.menu.clearTranscript', { count: n.transcript.length }), icon: 'refresh', action: 'clear-transcript', data, disabled: !n.transcript.length },
     { label: t('editor.menu.delete'), icon: 'trash', action: 'delete-note', data, danger: true, dialog: true },
   ], { label: t('editor.menu.label'), subLabel: t('editor.menu.move') });

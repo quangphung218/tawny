@@ -24,5 +24,10 @@ const vi: AreaShape<'prompts'> = {
   currentSummary: 'Bản tóm tắt hiện có:\n{summary}',
   folderRuleSome: 'Trường thu_muc: các thư mục hiện có là {names}. Ghi đúng tên một thư mục có sẵn nếu cuộc họp hợp với thư mục đó, nếu không cái nào hợp thì ghi tên một thư mục mới ngắn gọn (tối đa {max} ký tự) cho cuộc họp, không chắc thì để chuỗi rỗng.',
   folderRuleNone: 'Trường thu_muc: chưa có thư mục nào. Ghi tên một thư mục mới ngắn gọn (tối đa {max} ký tự) cho cuộc họp, không chắc thì để chuỗi rỗng.',
+  docSystem: 'Bạn viết một mục của tài liệu từ một cuộc họp. Chỉ dùng thông tin có trong cuộc họp dưới đây: ghi chú tay, lời thoại và bản tóm tắt. Không bịa tên người, con số, ngày tháng hay quyết định. Nếu cuộc họp không có thông tin cho mục này, trả lời đúng một chữ NONE và không gì khác.',
+  docStyle: 'Văn phong của tài liệu: {style}',
+  docVocab: 'Viết đúng chính tả các từ sau: {vocab}',
+  docSection: 'Tài liệu: {doc}\nCác mục theo thứ tự: {all}\n\nChỉ viết mục "{section}". Hướng dẫn cho mục này: {guide}\nTrả lời bằng nội dung của mục dạng Markdown (danh sách, bảng hay ô đánh dấu nếu hợp), không kèm tiêu đề mục, không thêm chữ nào khác.',
+  docNoGuide: 'Viết đúng điều tên mục yêu cầu.',
 };
 export default vi;

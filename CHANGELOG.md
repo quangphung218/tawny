@@ -4,6 +4,10 @@ All notable changes to Tawny are recorded here. The format follows [Keep a Chang
 
 ## [Unreleased]
 
+### Added
+
+- Write document: turn a meeting into meeting minutes, a short spec/PRD, a decision record, a weekly report or interview notes from a template. Each section is written separately, sections the meeting did not cover are marked instead of invented, one section can be rewritten on its own, and the document exports to Markdown with front-matter or prints to PDF. Note templates take per-section AI instructions and a writing style.
+
 ### Changed
 
 - Linux installers are named `Tawny-<version>-linux-x64.AppImage` and `Tawny-<version>-linux-x64.deb`, as the install notes say (0.1.0 used `linux-x86_64` and `linux-amd64`). Updating from 0.1.0 is not affected.

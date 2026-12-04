@@ -3,6 +3,7 @@ import { scrollPos } from '../core/scroll';
 import { ui } from '../core/state';
 import { installSaveFlush } from '../data/save';
 import { onClick, onDblClick } from './click';
+import { installContentEvents } from './content';
 import { onChange, onFocusOut, onInput, onSubmit, onToggle } from './forms';
 import { onFolderEditKey, onShortcutKey, onTabKey, onTagEditKey, onTemplateKey, onTranscriptKey } from './keys';
 
@@ -25,5 +26,6 @@ export function installEvents() {
   document.addEventListener('keydown', onTagEditKey); // trước onShortcutKey: Esc trong ô nhãn không đóng thông báo
   document.addEventListener('keydown', onShortcutKey);
   window.addEventListener('beforeunload', () => { if (ui.current) { ui.scroll[ui.current] = scrollPos(); } });
+  installContentEvents(); // sau bộ chung: Viết tài liệu (#57)
   installSaveFlush();
 }
