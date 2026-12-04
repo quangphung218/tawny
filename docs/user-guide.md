@@ -153,7 +153,7 @@ If the microphone sends pure silence while recording (access given to the wrong 
 
 ### After stopping
 
-By default the app processes the recording: the bottom bar shows "Transcribing", then "Summarising". You can keep working or click **Cancel**. Without a summary model the app asks you to choose one; the transcript is still made.
+By default the app processes the recording: the bottom bar shows "Transcribing", then "Summarising". In the desktop app the transcript is written during the meeting, a few seconds after each sentence (a grey line shows the sentence being spoken), so stopping only transcribes the last part; **Transcribe again** re-runs the whole file. You can keep working or click **Cancel**. Without a summary model the app asks you to choose one; the transcript is still made.
 
 To review first, turn off **Process after recording** in **Settings › Notes**. Stopping then opens **Review recording**: name each speaker, choose **Keep file** or **Keep transcript only**, then **Save** or **Save and summarise**.
 
@@ -228,6 +228,8 @@ Every summary extracts action items; the **Action items** screen gathers them by
 ## Ask about a meeting
 
 In a note, click **Ask about the meeting** or press C. Pick a suggested question or type your own; answers are based on that meeting's notes and transcript and use the summary model. Close the panel with X to return to the transcript.
+
+To ask across meetings, use **Ask across meetings** on Home (all notes) or in Notes after picking a folder or tag (only the notes shown). Answers name the source meetings with links; when not every meeting fits in the model's context, the answer says how many were searched.
 
 ## Write a document
 

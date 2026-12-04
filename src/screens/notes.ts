@@ -5,13 +5,15 @@ import { dateGroup, noteSearchText, sortedNotes } from '../data/query';
 import { allTags } from '../data/tags';
 import { mascot, noteRow } from '../shell/widgets';
 import { t } from '../i18n';
+import { askBoxHtml, askInNotes } from './ask';
 
 /* =====================================================================
    NOTES LIST
    ===================================================================== */
 /** Số ghi chú vẽ mỗi trang ở màn Ghi chú (#72). */
 export const NOTES_PAGE = 100;
-export function renderNotes() {
+/** Ghi chú đang hiện ở màn Ghi chú (thư mục, nhãn, bộ lọc, từ khoá), mọi trang. Danh sách và khung Hỏi nhiều cuộc họp (#64) dùng chung. */
+export function notesInView() {
   const q = ui.searchQuery.trim().toLowerCase();
   const tags = allTags();
   // Nhãn đang lọc không còn ở ghi chú nào (bỏ nhãn, xoá ghi chú) thì thôi lọc
@@ -24,6 +26,10 @@ export function renderNotes() {
   if (ui.notesFilter === 'enhanced') list = list.filter(n => n.enhanced);
   if (ui.notesFilter === 'actions') list = list.filter(n => n.enhanced && n.enhanced.actions.some(a => !a.done));
   if (q) list = list.filter(n => noteSearchText(n).includes(q));
+  return { list, tags, tag, q };
+}
+export function renderNotes() {
+  const v = notesInView(); const { tags, tag, q } = v; let list = v.list;
   // Theo trang (#72): kho nghìn ghi chú chỉ vẽ NOTES_PAGE dòng đầu, Xem thêm vẽ thêm từng trang. Đổi góc nhìn thì về trang đầu;
   // vào ghi chú rồi quay lại thì giữ số trang để cuộn về đúng chỗ cũ
   const view = `${ui.notesFolder}|${ui.notesFilter}|${tag}|${q}`;
@@ -49,6 +55,7 @@ export function renderNotes() {
         <div class="search"><label class="sr-only" for="notes-search">${t('notes.searchLabel')}</label>${icon('search')}<input class="input" id="notes-search" type="search" placeholder="${t('notes.searchPlaceholder')}" value="${esc(ui.searchQuery)}" data-action="notes-search"></div>
         <div class="filters" role="group" aria-label="${t('notes.filters')}">${chip('all', t('notes.all'))}${chip('raw', t('notes.filter.raw'), state.notes.filter(n => !n.enhanced && (n.raw || n.transcript.length)).length)}${chip('enhanced', t('notes.filter.enhanced'), state.notes.filter(n => n.enhanced).length)}${chip('actions', t('notes.filter.actions'), state.notes.filter(n => n.enhanced && n.enhanced.actions.some(a => !a.done)).length)}</div>
         ${tagRail}
+        ${askInNotes() ? askBoxHtml('notes') : ''}
         ${groups.length ? groups.map(g => `<h2 class="group-label">${g.label}</h2><div class="list stagger">${g.items.map(noteRow).join('')}</div>`).join('') + moreBtn
           : `<div class="empty">${mascot('sleep')}<h3>${t('notes.noMatch.title')}</h3><p>${emptyText} ${t('notes.noMatch.hint')}</p><button class="btn" data-action="notes-clear">${icon('x')}${t('notes.clearFilters')}</button></div>`}
       </div>

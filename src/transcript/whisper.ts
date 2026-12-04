@@ -22,6 +22,7 @@ import { whisperLines } from './whisper-lines';
 
 export { whisperLines };
 import { canDiarize, diarizeNote, shouldDiarize } from './diarize';
+import { liveTailBusy, mergeTurns } from './live';
 import { t } from '../i18n';
 import { DETECT_SECONDS, inferenceFields, langCode, pickLang, planLang, firstSpeech, type WhisperLang } from './whisper-lang';
 
@@ -75,7 +76,7 @@ export async function whisperPing(url) {
   try { await whisperRoot(url || whisperURL(), ctrl.signal); return true; } catch (e) { return false; } finally { clearTimeout(t); }
 }
 // Desktop gọi whisper.cpp qua tiến trình chính nên không vướng CORS; server đóng gói tự chạy cùng app (electron/whisper.ts)
-const usesBundled = () => !!bundledWhisper() && whisperURL() === bundledWhisper();
+export const usesBundled = () => !!bundledWhisper() && whisperURL() === bundledWhisper();
 export function whisperHelpHtml(reason) {
   if (isDesktop()) {
     // Đường dẫn log do tiến trình chính báo (userData thật của Electron), không viết cứng
@@ -96,6 +97,24 @@ export function whisperHelpHtml(reason) {
       <li><strong>${t('transcript.whisper.corsTitle')}</strong><span>${t('transcript.whisper.cors')}</span></li>
     </ol></div>`;
 }
+/** Form gửi POST /inference: cả file (whisperTranscribe) và từng đoạn của lời thoại trực tiếp (transcript/live.ts) */
+/** Form gửi một đoạn của lời thoại trực tiếp: cùng trường với request cả file (inferenceFields). Tự nhận diện gửi 'auto'
+    vì đoạn ngắn chưa đủ để dò một lần rồi khoá như whisperTranscribe. */
+export function whisperForm(wav: Blob) {
+  const fd = new FormData(); fd.append('file', wav, 'tawny.wav');
+  const lg = state.settings.language; const vocab = recCfg().vocab.split('\n').map(x => x.trim()).filter(Boolean).join(', ');
+  for (const [k, v] of inferenceFields(lg === 'auto' ? 'auto' : lg === 'en' ? 'en' : 'vi', vocab)) fd.append(k, v);
+  return fd;
+}
+/** Gửi một đoạn của lời thoại trực tiếp; đếm vào whisperBusy() như request cả file (#56). Lỗi HTTP thì ném. */
+export async function whisperSegment(wav: Blob, signal?: AbortSignal) {
+  wjob.inflight++;
+  try {
+    const res = await whisperInference(whisperURL(), whisperForm(wav), signal);
+    if (!res.ok) throw Object.assign(new Error('http'), { status: res.status });
+    return await res.json();
+  } finally { wjob.inflight--; }
+}
 const wjob = { ctrl: null, timer: null, inflight: 0 };
 /** Đang gửi âm thanh cho whisper-server (#56: không đổi hay xoá model lúc này, request đang chạy sẽ bị cắt) */
 export function whisperBusy() { return wjob.inflight > 0; }
@@ -103,6 +122,8 @@ export async function whisperTranscribe(noteId, opts: Record<string, any> = {}) 
   const n = noteById(noteId);
   if (!n || !n.audio) { toast(t('recording.files.none'), 'error'); return; }
   if (rec.active && rec.noteId === n.id) { toast(t('transcript.whisper.stopFirst'), 'error'); return; }
+  // Lời thoại trực tiếp còn đang chép phần cuối (#61): chạy cả file lúc này sẽ ra dòng trùng
+  if (liveTailBusy(n.id)) { toast(t('transcript.live.tailBusy'), 'info', 3000); return; }
   if (!usesWhisper()) {
     confirmModal({ title: t('transcript.whisper.switchTitle'), text: t('transcript.whisper.switchText', { model: esc(sttLabel()) }), okLabel: t('transcript.whisper.switchOk'),
       onOk() { const c = aiCfg().stt; const p = STT_PROVIDERS.find(x => x.id === 'local-stt'); const pr = profileOf(p); c.provider = p.id; c.model = ''; c.endpoint = pr.endpoint || p.endpoint; save(); setTimeout(() => whisperTranscribe(noteId, opts), 160); } });
@@ -174,15 +195,33 @@ export async function whisperTranscribe(noteId, opts: Record<string, any> = {}) 
   aiCfg().status.stt = { ok: true, at: Date.now() };
   save(); render();
   toast(t('transcript.whisper.done', { count: lines.length, time: fmtTimer(n.whisper.seconds) }), 'success', 4500);
-  // Tách người nói (tuỳ chọn) chạy sau whisper, trước tóm tắt và trước khi xoá file (Chỉ giữ lời thoại);
-  // lỗi hay huỷ thì giữ Tôi / Người bên kia và vẫn xoá file như đã chọn
+  await afterTranscript(n, opts, async () => { const s = sys; sys = null; if (!s) throw new Error('mono'); return s; });
+  sys = null;
+}
+/* Tách người nói (tuỳ chọn) chạy sau whisper, trước tóm tắt và trước khi xoá file (Chỉ giữ lời thoại);
+   lỗi hay huỷ thì giữ Tôi / Người bên kia và vẫn xoá file như đã chọn. after: việc làm ngay sau tách người nói (gộp dòng của lời thoại trực tiếp). */
+async function afterTranscript(n, opts: Record<string, any>, loadSys: () => Promise<{ wav: Uint8Array; seconds: number }>, after?: () => void) {
   try {
-    if (shouldDiarize(n)) await diarizeNote(n.id, async () => { const s = sys; sys = null; if (!s) throw new Error('mono'); return s; });
+    if (shouldDiarize(n)) await diarizeNote(n.id, loadSys);
   } finally {
-    sys = null;
+    if (after) after();
     if (opts.drop) { dropAudio(n); save(); render(); }
   }
   if (opts.then === 'enhance') enhance(n.id, { bg: opts.bg, auto: !!opts.bg });
   // Chỉ báo bước cuối: còn tóm tắt nối sau thì tóm tắt báo
   else if (opts.bg) notifyDone(n, 'transcript');
+}
+/** Lời thoại trực tiếp đã xong nhưng còn bước sau (n.whisper.post, #61): tách người nói (giải mã file chỉ để lấy kênh máy),
+    rồi gộp dòng cùng người nói, rồi xoá file nếu chọn Chỉ giữ lời thoại, rồi tóm tắt. autoProcess và Xem lại gọi thay whisperTranscribe. */
+export async function postLive(noteId, opts: Record<string, any> = {}) {
+  const n = noteById(noteId); if (!n) return;
+  if (n.whisper) delete n.whisper.post;
+  save();
+  await afterTranscript(n, opts, async () => {
+    const blob = n.audio ? await AudioDB.get(n.audio.id) : null; if (!blob) throw new Error('missing');
+    let sys: { wav: Uint8Array; seconds: number } | null = null;
+    await toWav16k(blob, undefined, s => { sys = s; });
+    if (!sys) throw new Error('mono');
+    return sys;
+  }, () => { const cur = noteById(noteId); if (cur) { cur.transcript = mergeTurns(cur.transcript); save(); render(); } });
 }

@@ -18,6 +18,7 @@ import { purgeOldAudio } from '../recording/files';
 import { precheckSwitchMic } from '../recording/precheck';
 import { render, route } from '../router';
 import { saveAIForm } from '../screens/ai';
+import { sendAsk } from '../screens/ask';
 import { sendChat } from '../screens/editor';
 import { clearInlineError, commitFolderEdit } from '../screens/folders';
 import { ob, renderOnboarding } from '../screens/onboarding';
@@ -97,6 +98,12 @@ export function onSubmit(e) {
     case 'ob-name': ob.name = f.name.value.trim(); ob.step = 1; renderOnboarding(); break;
     case 'account': { const v = f.name.value.trim(); f.querySelector('[data-field="name"]').classList.toggle('has-error', !v); if (!v) { f.name.focus(); return; } const b = f.querySelector('button'); b.classList.add('is-loading'); setTimeout(() => { state.settings.name = v; save(); renderSidebar(); b.classList.remove('is-loading'); toast(t('events.account.renamed', { name: esc(v) })); }, 600); break; }
     case 'ai': { const pv = provList(f.dataset.slot).find(x => x.id === f.dataset.provider); if (saveAIForm(f)) { render(); toast(t('events.ai.using', { name: esc(pv.name) })); } break; }
+    case 'ask': {
+      // Xoá ô trước khi gửi (vẽ lại khung sau khi gửi không còn chữ cũ); chưa gửi được (đang trả lời câu trước, chưa chọn model) thì trả chữ lại
+      const q = f.q.value; f.q.value = '';
+      if (!sendAsk(f.dataset.scope, q)) { f.q.value = q; const now = document.getElementById('ask-input') as HTMLInputElement | null; if (now && now !== f.q) now.value = q; }
+      break;
+    }
     case 'chat': { const q = f.q.value; f.q.value = ''; sendChat(f.dataset.note, q); break; }
     case 'template': { const btn = $('[data-action="tpl-save"]'); if (btn) btn.click(); break; }
   }

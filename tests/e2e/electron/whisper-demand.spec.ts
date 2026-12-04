@@ -5,8 +5,9 @@ import { expect, test, type ElectronApplication, type Page } from '@playwright/t
 import { FAKE_MEDIA_ARGS, noteOf, recordFor, recordFromHome } from '../recording/helpers';
 import { launchApp, type Launched } from './launch';
 
-/* #88: whisper-server đóng gói không chạy lúc mở app; lần tạo lời thoại đầu chạy nó (thanh dưới báo "Loading model…"),
-   rảnh quá giờ thì tiến trình thoát, lần sau chạy lại. Giờ rảnh rút còn 3 giây (TAWNY_WHISPER_IDLE_MS), server giả nạp "model" 800 ms. */
+/* #88: whisper-server đóng gói không chạy lúc mở app; lần đầu cần lời thoại thì chạy nó, rảnh quá giờ thì tiến trình thoát, lần sau chạy lại.
+   Từ #61 lần đầu cần là lúc bắt đầu ghi (chép trực tiếp); Tạo lại lời thoại từ file vẫn báo "Loading model…" khi server chưa chạy.
+   Giờ rảnh rút còn 3 giây (TAWNY_WHISPER_IDLE_MS), server giả nạp "model" 800 ms. */
 
 test.describe.configure({ mode: 'serial' });
 
@@ -45,12 +46,15 @@ test.afterAll(async () => {
   rmSync(tmp, { recursive: true, force: true });
 });
 
+let lastId = '';
 /** Ghi 2 giây rồi dừng, chờ lời thoại từ whisper-server */
 async function transcribeOnce(first: boolean) {
   await page.evaluate(() => { location.hash = '#/home'; });
   // Hộp Kiểm tra trước khi ghi chỉ hiện lần đầu
-  const id = await recordFromHome(page, { precheck: first });
+  const id = lastId = await recordFromHome(page, { precheck: first });
   await recordFor(page, 2);
+  // Chép trực tiếp (#61): server chạy ngay trong lúc ghi, trước khi dừng
+  if (first) await expect.poll(() => pids().length, { timeout: 10_000 }).toBe(1);
   await page.locator('[data-action="rec-stop"]').first().click();
   await expect.poll(async () => (await noteOf(page, id)).tsource, { timeout: 30_000 }).toBe('whisper-local');
   // Spec không cài model tóm tắt: sau lời thoại app tự tóm tắt nhanh trên máy (#66), không mở hộp nào
@@ -64,27 +68,42 @@ test('mở app, chưa tạo lời thoại: không có tiến trình whisper-serv
   expect(pids()).toEqual([]);
 });
 
-test('lần tạo lời thoại đầu: chạy whisper-server, thanh dưới báo Loading model… rồi whisper nghe file', async () => {
+test('lần ghi đầu: bắt đầu ghi thì chạy whisper-server để chép trực tiếp, dừng thì chỉ chép đoạn cuối', async () => {
   test.setTimeout(60_000);
   const id = await transcribeOnce(true);
   expect(pids()).toHaveLength(1);
   const sub: string[] = await page.evaluate(() => (window as any).__sub);
-  expect(sub).toContain('Loading model…');
-  expect(sub.indexOf('Loading model…')).toBeLessThan(sub.indexOf('whisper.cpp is listening to the file…'));
-  expect((await noteOf(page, id)).transcript[0][1]).toBe('Xin chào mọi người, mình bắt đầu nhé.');
+  expect(sub).toContain('Transcribing the last part…');
+  expect(sub).not.toContain('whisper.cpp is listening to the file…');
+  const n = await noteOf(page, id);
+  expect(n.whisper.live).toBe(true);
+  expect(n.transcript[0][1]).toMatch(/^Xin chào mọi người, mình bắt đầu nhé\./);
 });
 
-test('rảnh quá giờ: tiến trình thoát; lần tạo lời thoại sau chạy lại và vẫn ra lời thoại', async () => {
+test('rảnh quá giờ: tiến trình thoát; Tạo lại lời thoại từ file chạy lại server (Loading model…) và vẫn ra lời thoại', async () => {
   test.setTimeout(60_000);
   const [first] = pids();
   await expect.poll(() => alive(first), { timeout: IDLE_MS + 5000 }).toBe(false);
   // Tắt vì rảnh thì không tự chạy lại
   await page.waitForTimeout(1000);
   expect(pids()).toHaveLength(1);
-  const id = await transcribeOnce(false);
+  // Tạo lại lời thoại mở hộp các bước: ghi lại mọi chữ của bước 2 (#w-s2)
+  await page.evaluate(() => {
+    const w = window as any; w.__steps = [];
+    new MutationObserver(() => { const v = document.querySelector('#w-s2')?.textContent || ''; if (v && w.__steps[w.__steps.length - 1] !== v) w.__steps.push(v); })
+      .observe(document.getElementById('modal-root') as HTMLElement, { childList: true, subtree: true, characterData: true });
+  });
+  await page.evaluate(id => { location.hash = '#/note/' + id; }, lastId);
+  await page.locator('[data-action="whisper-run"]').first().click();
+  await page.locator('#modal-root [data-action="confirm-ok"]').click();
+  await expect.poll(async () => (await noteOf(page, lastId)).whisper?.live, { timeout: 30_000 }).toBeUndefined();
+  await expect.poll(async () => (await noteOf(page, lastId)).transcript.length, { timeout: 30_000 }).toBe(2);
   expect(pids()).toHaveLength(2);
   expect(alive(pids()[1])).toBe(true);
-  expect((await noteOf(page, id)).transcript).toHaveLength(2);
+  const steps: string[] = await page.evaluate(() => (window as any).__steps);
+  // Bước 2 đổi thành Loading model… trong lúc server nạp model, rồi về lại chữ whisper nghe file
+  expect(steps).toContain('Loading model…');
+  expect(steps.indexOf('Loading model…')).toBeLessThan(steps.map(x => x.startsWith('whisper.cpp is listening to the')).lastIndexOf(true));
 });
 
 test('thoát app khi server đang chạy: không còn tiến trình whisper-server', async () => {

@@ -75,6 +75,8 @@ export default {
   'whisper.stepListen': 'whisper.cpp is listening to the file…',
   'whisper.stepJoin': 'Assembling transcript…',
   'whisper.stage': 'Creating transcript',
+  'live.tail': 'Transcribing the last part…',
+  'live.tailBusy': 'The transcript is still being finished. Try again in a moment.',
   'whisper.s1': 'Converting file to 16 kHz WAV',
   'whisper.s2': 'whisper.cpp is listening to the {duration} file',
   'whisper.s3': 'Assembling transcript by timestamp',

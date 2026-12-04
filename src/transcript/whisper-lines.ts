@@ -1,5 +1,6 @@
 import { type ChannelEnergy, channelSpeaker } from './channels';
 import { isHallucination } from './hallucination';
+import type { TranscriptLine } from '../data/types';
 
 /* ---------- verbose_json của whisper.cpp → dòng lời thoại ----------
    Không phụ thuộc DOM: benchmark WER (tests/wer) dùng đúng hàm này để lọc như app. src/transcript/whisper.ts export lại. */
@@ -24,27 +25,29 @@ const DUP_MIN_WORDS = 3;
    energy (file 'mic+system'): mỗi đoạn gán 'me' hoặc người bên kia theo kênh trội trong khoảng thời gian của đoạn; không có thì mọi đoạn là 'me' */
 /** Giây của mốc lời thoại, giữ tới 0,01 giây (#86: không làm tròn giây) */
 const sec = (t: number) => Math.max(0, Math.round(t * 100) / 100);
-export function whisperLines(data, energy?: ChannelEnergy | null) {
+/** prev: dòng cuối đã có trước lần này (lời thoại trực tiếp gửi từng đoạn, transcript/live.ts): dùng để lọc câu lặp nối qua hai đoạn
+    và làm người nói mặc định; không ghép chữ vào dòng đó. */
+export function whisperLines(data, energy?: ChannelEnergy | null, prev?: TranscriptLine | null) {
   const segs = Array.isArray(data && data.segments) ? data.segments : [];
   const lines = [];
   // Đoạn trước đã bị bỏ thì phần chữ nối tiếp của nó cũng bỏ, không ghép nhầm vào dòng trước nữa
   let dropped = false;
   // Chữ của đoạn liền trước (kể cả đoạn đã bỏ): đoạn lặp lại là một tín hiệu câu bịa
-  let prevKey = '';
+  let prevKey = prev ? dupKey(prev[1]) : '';
   for (const s of segs) {
     const text = String(s.text || '').trim(); if (!text) continue;
-    const last = lines[lines.length - 1];
+    const last = lines[lines.length - 1]; const ref = last || prev;
     const from = +s.start || (s.offsets ? s.offsets.from / 1000 : 0); const to = +s.end || (s.offsets ? s.offsets.to / 1000 : 0) || from;
     // Chữ nối tiếp kéo dài dòng trước tới hết đoạn này (#86: phụ đề hết đúng lúc người nói dừng)
     if (continuesWord(s) && (dropped || last)) { if (!dropped) { last[1] += text; last[3] = Math.max(last[3], sec(to)); } continue; }
     const key = dupKey(text);
     const repeated = !!prevKey && key === prevKey; prevKey = key;
-    dropped = silentSeg(s) || isHallucination(text, { noSpeechProb: s.no_speech_prob, avgLogprob: s.avg_logprob, repeated }) || (!!last && key.split(' ').length >= DUP_MIN_WORDS && key === dupKey(last[1]));
+    dropped = silentSeg(s) || isHallucination(text, { noSpeechProb: s.no_speech_prob, avgLogprob: s.avg_logprob, repeated }) || (!!ref && key.split(' ').length >= DUP_MIN_WORDS && key === dupKey(ref[1]));
     if (dropped) continue;
-    const who = energy ? channelSpeaker(energy, from, to, last ? last[0] : 'me') : 'me';
+    const who = energy ? channelSpeaker(energy, from, to, ref ? ref[0] : 'me') : 'me';
     lines.push([who, text, sec(from), Math.max(sec(from), sec(to))]);
   }
   // Chỉ dùng text khi server không trả segments; mọi đoạn đều bị bỏ (im lặng) thì không lấy lại chữ bịa ở text
-  if (!segs.length && data && data.text && data.text.trim() && !isHallucination(data.text)) lines.push(['me', data.text.trim(), 0]);
+  if (!segs.length && data && data.text && data.text.trim() && !isHallucination(data.text) && !(prev && dupKey(data.text) === dupKey(prev[1]))) lines.push(['me', data.text.trim(), 0]);
   return lines;
 }

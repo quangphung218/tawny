@@ -19,7 +19,7 @@ export const DONE_ID = 'n-standup-0210';
 const CORS = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': '*', 'Access-Control-Allow-Methods': 'GET, POST, OPTIONS' };
 const pause = (ms: number) => new Promise(r => setTimeout(r, ms));
 
-export type Kind = 'summary' | 'chunk' | 'chat';
+export type Kind = 'summary' | 'chunk' | 'chat' | 'ask';
 export type Call = { server: 'ollama' | 'lmstudio'; path: string; kind?: Kind; model?: string; stream?: boolean; body?: any };
 export type FakeServer = {
   /** Server tắt: mọi request bị huỷ (route.abort) */
@@ -54,8 +54,13 @@ const chunkText = (i: number) => `- [00:0${i}] Ý chính của phần ${i}\n- Vi
    ghi chú tiếng Việt tự seed (longNote) nhận prompt tiếng Việt. Nhận đầu câu của cả hai bộ (src/i18n/{en,vi}/prompts.ts). */
 export const CHUNK_SYS = /^(Summarise the meeting transcript part|Tóm tắt phần lời thoại)/;
 export const CHAT_SYS = /^(You answer questions about a meeting|Bạn trả lời câu hỏi)/;
+/** Hỏi nhiều cuộc họp (#64, src/screens/ask.ts); xét trước CHAT_SYS vì câu tiếng Việt có cùng đầu câu */
+export const ASK_SYS = /^(You answer questions across several|Bạn trả lời câu hỏi về nhiều cuộc họp)/;
+/** Câu trả lời giả của Hỏi nhiều cuộc họp: trích cuộc họp số 1 */
+export const ASK_ANSWER = 'The launch moves to March [1].';
 function kindOf(body: any): Kind {
   const sys = String((body.messages || [])[0]?.content || '');
+  if (ASK_SYS.test(sys)) return 'ask';
   if (CHUNK_SYS.test(sys)) return 'chunk';
   if (CHAT_SYS.test(sys)) return 'chat';
   return 'summary';
@@ -71,6 +76,7 @@ export async function fakeServers(page: Page, init: Partial<FakeServer> = {}): P
   const answer = (c: Call, body: any) => {
     if (c.kind === 'chunk') { const m = /(?:Transcript part|Lời thoại phần) (\d+)\//.exec(String(body.messages[1]?.content || '')); return chunkText(m ? +m[1] : 0); }
     if (c.kind === 'chat') return CHAT_ANSWER;
+    if (c.kind === 'ask') return ASK_ANSWER;
     return JSON.stringify(summaryOf(c.model || '', srv.folder));
   };
   const handle = (server: Call['server']) => async (route: Route) => {

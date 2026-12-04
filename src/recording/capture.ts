@@ -13,7 +13,6 @@ import { downloadBlob, slug } from '../core/files';
 import { minutesOf, noteById, uid } from '../data/query';
 import { syncInert } from '../overlays/focus';
 import { confirmModal, openModal } from '../overlays/modal';
-import { autoProcess } from '../processing';
 import { render } from '../router';
 import { announceFirstRun, firstRunStep } from '../screens/first-run';
 import { askPersist } from '../screens/settings';
@@ -23,7 +22,12 @@ import { usesWhisper } from '../transcript/whisper';
 import { ensureLiveMic, getMic, listMics, micErrKind, micPermState, needCheck, perm, stopStream } from './devices';
 import { micProblemModal, permExplainModal } from './errors';
 import { audioExt, dropAudio, pickMime } from './files';
-import { scheduleLine } from './live';
+import { appendLine, scheduleLine, showInterim } from './live';
+import { liveOn, startLiveTap, stopLiveTap } from './live-tap';
+import { type LiveResult, markLiveTail, mergeTurns } from '../transcript/live';
+import { OTHER_NAME, OTHER_SPEAKER } from '../transcript/channels';
+import { shouldDiarize } from '../transcript/diarize';
+import { autoProcess, procEnd, procStart } from '../processing';
 import { bridge, type SysAudioKind } from '../platform/bridge';
 import { startSysAudio, stopSysAudio, SYSAUDIO_PERM_GUIDE, sysAudioNode, tryDisplayMedia, type SysAudioSession } from './sysaudio';
 import { precheckModal } from './precheck';
@@ -116,6 +120,8 @@ export async function startCapture(n, micStream) {
 }
 async function capture(n, micStream) {
   const c = recCfg(); let disp = null; let sys: SysAudioSession | null = null; let recStream = micStream;
+  // Nguồn cho lời thoại trực tiếp (#61): đồ thị trộn 2 kênh (micro, máy) hoặc chỉ micro
+  let tapSrc: AudioNode | null = null; let tapStereo = false;
   media.speech = await resolveSpeech();
   const desktop = isDesktop(); const sysApi = desktop ? bridge()?.sysAudio : undefined;
   // Linux không thu được âm thanh của máy (config/platform.ts noSystemAudio): nguồn đã lưu từ máy khác thì chỉ ghi micro
@@ -140,7 +146,7 @@ async function capture(n, micStream) {
     const AC = window.AudioContext || (window as any).webkitAudioContext;
     try { media.ctx = sys ? new AC({ sampleRate: sys.sampleRate }) : new AC(); } catch (e) { media.ctx = new AC(); }
     media.analyser = media.ctx.createAnalyser(); media.analyser.fftSize = 512;
-    const micSrc = media.ctx.createMediaStreamSource(micStream); micSrc.connect(media.analyser);
+    const micSrc = media.ctx.createMediaStreamSource(micStream); micSrc.connect(media.analyser); tapSrc = micSrc;
     // Chỉ nghe micro (analyser trên nghe cả âm thanh của máy): phát hiện micro gửi im lặng (#67)
     media.micAnalyser = media.ctx.createAnalyser(); media.micAnalyser.fftSize = MIC_WINDOW; micSrc.connect(media.micAnalyser);
     const ended = () => { if (rec.active) toast(sysAudioEndedText(), 'info', 4000); };
@@ -148,6 +154,7 @@ async function capture(n, micStream) {
     if (other) {
       // 2 kênh: kênh 0 là micro, kênh 1 là âm thanh của máy/tab. Analyser nghe cả hai để mức âm và phát hiện im lặng tính cả người bên kia
       const merger = media.ctx.createChannelMerger(2); micSrc.connect(merger, 0, 0); other.connect(merger, 0, 1); other.connect(media.analyser);
+      tapSrc = merger; tapStereo = true;
       const dest = media.ctx.createMediaStreamDestination(); dest.channelCount = 2; merger.connect(dest);
       recStream = dest.stream;
       if (disp) disp.getTracks().forEach(t => t.onended = ended);
@@ -160,11 +167,12 @@ async function capture(n, micStream) {
     try {
       const AC = window.AudioContext || (window as any).webkitAudioContext;
       media.ctx = new AC(); media.analyser = media.ctx.createAnalyser(); media.analyser.fftSize = 512;
-      const src = media.ctx.createMediaStreamSource(micStream); src.connect(media.analyser);
-      media.micAnalyser = media.ctx.createAnalyser(); media.micAnalyser.fftSize = MIC_WINDOW; src.connect(media.micAnalyser);
+      const micOnly = media.ctx.createMediaStreamSource(micStream); micOnly.connect(media.analyser);
+      media.micAnalyser = media.ctx.createAnalyser(); media.micAnalyser.fftSize = MIC_WINDOW; micOnly.connect(media.micAnalyser);
+      tapSrc = micOnly; tapStereo = false;
     } catch (e2) {
       if (media.ctx) media.ctx.close().catch(() => {});
-      media.ctx = null; media.analyser = null; media.micAnalyser = null;
+      media.ctx = null; media.analyser = null; media.micAnalyser = null; tapSrc = null;
     }
   }
   media.stream = micStream; media.display = disp; media.sys = sys; media.channels = disp || sys ? 'mic+system' : ''; media.mime = pickMime(); media.chunks = []; media.dirty = false;
@@ -175,6 +183,17 @@ async function capture(n, micStream) {
   // Lỗi encoder: MediaRecorder tự dừng, recStop lưu phần đã có
   media.recorder.onerror = () => { if (!rec.active || rec.mode !== 'real') return; recStop(); toast(t('recording.recorderError'), 'error', 6000); };
   micStream.getAudioTracks().forEach(t => t.onended = micLost);
+  // Lời thoại trực tiếp (#61, desktop + whisper.cpp): bắt đầu cùng lúc với recorder để mốc khớp file ghi.
+  // Không tạo được thì ghi như cũ, phần sau dừng ghi chép cả file
+  media.live = null;
+  if (liveOn() && media.ctx && tapSrc) {
+    const live = await startLiveTap(media.ctx, tapSrc, tapStereo, {
+      // Ghi chú bị xoá (hay dữ liệu bị đặt lại) giữa chừng: không ghi vào object đã rời khỏi state
+      onLine: line => { if (noteById(n.id) === n) appendLine(n, line); },
+      onPartial: text => { if (rec.active && rec.noteId === n.id) showInterim(text); },
+    });
+    if (live && media.ctx) media.live = live;
+  }
   media.recorder.start(1000);
   media.lastVoice = Date.now(); rec.speaker = 'me';
   bridge()?.power?.onEvent(powerStop);
@@ -281,9 +300,30 @@ export function recTogglePause() {
   const n = noteById(rec.noteId);
   // Tạm dừng: ẩn cảnh báo micro im lặng, tiếp tục thì đếm lại từ 0
   media.micSilence = micSilenceStart(); rec.micWarn = '';
+  if (media.live) { if (rec.paused) media.live.session.pause(); else media.live.session.resume(); }
   if (rec.paused) { speechStop(); clearTimeout(rec.lineTimer); }
   else { media.lastVoice = Date.now(); if (n && /^browser/.test(n.tsource)) speechStart(n, n.tsource === 'browser-local'); else if (!n || n.tsource !== 'whisper-pending') scheduleLine(); }
   toast(rec.paused ? t('recording.paused') : t('recording.resumed'), 'info', 1800); render();
+}
+
+/* ---------- Lời thoại trực tiếp sau khi dừng (#61) ----------
+   Chép xong mà không lỗi và có ít nhất một dòng: lời thoại đã xong, không chạy lại cả file. Cần tách người nói thì để bước đó
+   (whisper.ts postLive, gọi từ autoProcess hay Xem lại) gộp dòng sau khi tách; không thì gộp ngay.
+   Lỗi giữa chừng hay không ra dòng nào: giữ whisper-pending, phần sau dừng ghi chạy cả file như trước (thay các dòng đã có). */
+export async function liveDone(n, tail: Promise<LiveResult>) {
+  const t0 = Date.now();
+  procStart(n, t('transcript.whisper.stage'), t('transcript.live.tail'));
+  let r: LiveResult = { ok: false, lines: 0 };
+  try { r = await tail; } catch (e) { /* coi như lỗi */ }
+  procEnd(); markLiveTail(n.id, false);
+  if (noteById(n.id) !== n) return;
+  if (r.ok && r.lines && n.transcript.length && n.tsource === 'whisper-pending') {
+    n.tsource = 'whisper-local'; n.attendees = [...new Set(['me', ...n.attendees])];
+    if (n.transcript.some(l => l[0] === OTHER_SPEAKER)) { n.speakers = n.speakers || {}; if (!n.speakers[OTHER_SPEAKER]) n.speakers[OTHER_SPEAKER] = OTHER_NAME; }
+    n.whisper = { at: Date.now(), model: '', seconds: Math.round((Date.now() - t0) / 1000), lang: state.settings.language, live: true };
+    if (shouldDiarize(n)) n.whisper.post = true; else n.transcript = mergeTurns(n.transcript);
+  }
+  save(); render();
 }
 
 /* ---------- Dừng ghi và lưu ---------- */
@@ -296,12 +336,21 @@ export function recStop(opts: Record<string, any> = {}) {
     if (n && (n.raw.trim() || n.transcript.length) && state.settings.autoEnhance) enhance(n.id, { auto: true });
     else if (mode !== 'real') toast(t('recording.stopped'), 'info');
   };
+  // Lời thoại trực tiếp: tháo worklet ngay, chép nốt đoạn cuối song song với lúc lưu file
+  const live = media.live; media.live = null;
+  stopLiveTap(live);
+  const tail = live && n && !opts.discard ? live.session.finish() : null;
+  if (live && !tail) live.session.abort();
+  if (tail && n) markLiveTail(n.id, true);
   const finish = () => {
     if (n) { n.duration = (n.duration || 0) + Math.max(1, Math.round(seconds / 60)); save(); }
     // Ngay sau khi ghi chú (n.audio) đã lưu: bản ghi dở không còn cần, xoá trước khi xử lý nền (giải mã cho whisper) bắt đầu
     clearPending();
     if (n && (n.audio || n.transcript.length)) firstRunStep('record', n.id);
-    render(); next();
+    render();
+    // Chờ chép xong đoạn cuối rồi mới tóm tắt hay mở Xem lại; media.stopping không chờ phần này (khôi phục bản ghi dở chỉ
+    // dựa vào file đã lưu và pending-* đã xoá ở trên)
+    if (tail && n) liveDone(n, tail).then(next); else next();
     // Xử lý nền (procStart) đã ghép câu tiến độ vào câu của nó; còn lại thì đọc riêng
     announceFirstRun();
   };
@@ -320,7 +369,7 @@ export function recStop(opts: Record<string, any> = {}) {
       const channels = media.channels;
       Object.assign(media, { stream: null, display: null, sys: null, channels: '', recorder: null, chunks: [], ctx: null, analyser: null, micAnalyser: null, micSilence: null });
       // Xoá toàn bộ dữ liệu: onstop chạy sau AudioDB.clear(), lưu lúc này sẽ để lại file không thuộc ghi chú nào
-      if (opts.discard) { clearPending(); return; }
+      if (opts.discard) { clearPending(); if (tail) live.session.abort(); return; }
       // Lần lưu mẩu đang dở phải xong trước, không thì nó ghi một mẩu sau khi finish() đã xoá
       await media.persistJob;
       if (n && blob.size) {

@@ -29,5 +29,12 @@ const vi: AreaShape<'prompts'> = {
   docVocab: 'Viết đúng chính tả các từ sau: {vocab}',
   docSection: 'Tài liệu: {doc}\nCác mục theo thứ tự: {all}\n\nChỉ viết mục "{section}". Hướng dẫn cho mục này: {guide}\nTrả lời bằng nội dung của mục dạng Markdown (danh sách, bảng hay ô đánh dấu nếu hợp), không kèm tiêu đề mục, không thêm chữ nào khác.',
   docNoGuide: 'Viết đúng điều tên mục yêu cầu.',
+  askSystem: 'Bạn trả lời câu hỏi về nhiều cuộc họp của người dùng, bằng tiếng Việt, ngắn gọn. Chỉ dựa trên các cuộc họp dưới đây; mỗi cuộc họp mở đầu bằng số trong ngoặc vuông. Sau mỗi ý, ghi số của cuộc họp chứa ý đó, ví dụ [2]. Nếu các cuộc họp không có thông tin thì nói rõ là không cuộc họp nào nhắc tới.',
+  askSummary: 'Tóm tắt',
+  askPoints: 'Điểm chính',
+  askDecisions: 'Quyết định',
+  askActions: 'Việc cần làm',
+  askNotes: 'Ghi chú tay',
+  askExcerpts: 'Đoạn lời thoại',
 };
 export default vi;
