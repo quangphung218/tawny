@@ -104,7 +104,8 @@ jobs:
     name: e2e-web (${{ matrix.shard }}/3)
     needs: changes
     if: needs.changes.outputs.e2e == 'true'
-    runs-on: ubuntu-latest
+    # ubuntu-latest (26.04) took 13–17 min in playwright install-deps (apt mirror), tests ran 3 min (#115)
+    runs-on: ubuntu-24.04
     timeout-minutes: 20
     strategy:
       fail-fast: false
