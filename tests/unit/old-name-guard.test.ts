@@ -121,7 +121,7 @@ describe('bộ quét bắt mọi cách viết tên cũ', () => {
   it('thư mục lịch sử bỏ qua, file cùng tên ở chỗ khác thì không', () => {
     const old = J('C', 'ú Nốt');
     expect(oldNames([['docs/reports/p28/a.md', old], ['CHANGELOG.md', old], ['tests/e2e/evidence/a.spec.ts', old], ['docs/thu-nghiem/a.md', old]])).toEqual([]);
-    expect(oldNames([['docs/a/CHANGELOG.md', old], ['docs/reportsx/a.md', old], ['docs/spec/index.html', old], ['docs/p13-evidence/README.md', old]])).toHaveLength(4);
+    expect(oldNames([['docs/a/CHANGELOG.md', old], ['docs/reportsx/a.md', old], ['docs/spec/index.html', old], ['docs/p13-evidence/README.md', old], ['src/docs/reports/a.md', old], ['x/tests/e2e/evidence/a.ts', old]])).toHaveLength(6);
   });
 
   it('chữ thường gặp không bị bắt nhầm', () => {
