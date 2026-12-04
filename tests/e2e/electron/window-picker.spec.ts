@@ -153,6 +153,14 @@ test('WP-02 chọn cửa sổ: chụp đúng cửa sổ đó, phím chụp dùng
   }, { k: STORE_KEY, id });
   expect(px.slice(0, 3)).toEqual([0, 0, 255]);
 
+  // Đường âm thanh của máy dự phòng (src/recording/capture.ts, getDisplayMedia có audio) giữ hành vi cũ dù đã chọn cửa sổ:
+  // màn hình chính kèm loopback, chỉ xin danh sách màn hình, không hỏi chọn nguồn
+  const before = (await calls(r)).length;
+  await page.evaluate(() => navigator.mediaDevices.getDisplayMedia({ video: true, audio: true }));
+  expect((await got(page)).at(-1)).toMatchObject({ id: 'screen:1:0', surface: 'monitor', audio: 1 });
+  expect((await calls(r)).slice(before)).toEqual([['screen']]);
+  await expect(page.locator('.modal')).toHaveCount(0);
+
   // Mở lại hộp chọn: cửa sổ đã chọn được đánh dấu
   await page.locator('[data-action="media-shot"]').click();
   await expect(page.locator('.modal .cap-src[aria-pressed="true"]')).toHaveAttribute('data-cap-src', 'window:42:0');
