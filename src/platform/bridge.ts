@@ -126,6 +126,8 @@ export interface TawnyBridge {
   };
   /** Mở mục quyền micro của hệ điều hành (macOS, Windows); không có trên Linux và bản web */
   openMicSettings?(): Promise<boolean>;
+  /** Mở mục Âm thanh của hệ điều hành (macOS, Windows) khi micro gửi im lặng lúc ghi (#67) */
+  openSoundSettings?(): Promise<boolean>;
   http?: {
     /** Gọi bằng net.fetch ở tiến trình chính. `id` do renderer đặt, dùng để huỷ và nhận thân trả về. */
     fetch: (id: number, req: BridgeHttpRequest, onBody: (ev: BridgeHttpBody) => void) => Promise<BridgeHttpHead>;

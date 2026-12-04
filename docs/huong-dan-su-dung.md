@@ -209,6 +209,7 @@ Mức im lặng mặc định là 15 phút. Máy đang để 10 phút (mặc đ�
 
 Đổi hay tắt mức im lặng và giới hạn 3 giờ ở **Cài đặt** › **Nâng cao** › **Hành vi ghi**. Lúc nào cũng dừng tay được bằng **Dừng ghi** trong app hoặc trên menubar.
 
+Micro gửi im lặng tuyệt đối trong lúc ghi (cấp quyền micro nhầm app, giao diện âm thanh bị tắt tiếng, micro USB rớt mà không ngắt) thì trong 3 giây app hiện cảnh báo "Micro đang gửi im lặng tuyệt đối" ở đầu khung lời thoại, hoặc ngay trên thanh ghi nếu bạn đang ở màn khác. Trên macOS và Windows, nút **Quyền micro** và **Cài đặt âm thanh** mở đúng mục của hệ thống; **Đổi micro** mở **Cài đặt** › **Micro và ghi âm**. Micro gần như không có tiếng hơn một phút thì app nhắc nhẹ. App vẫn ghi tiếp, có tiếng lại thì cảnh báo tự ẩn.
 
 ### Sau khi dừng
 

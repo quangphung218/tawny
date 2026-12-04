@@ -178,6 +178,20 @@ export async function meterPeak(page: Page, sel: string, timeout = 15_000) {
   await expect.poll(async () => (await peak()).distinct, { timeout }).toBeGreaterThan(2);
 }
 
+/** Trong trang: ghi lúc banner "im lặng tuyệt đối" vào DOM (__warnAt) và lúc cuối cùng micro còn gửi mẫu khác 0 (__lastSound),
+    đo bằng analyser riêng 10 ms một lần trên luồng micro đang ghi */
+export async function watchSilence(page: Page) {
+  await page.evaluate(() => {
+    const w = window as any; w.__warnAt = 0; w.__lastSound = 0;
+    new MutationObserver(() => { if (!w.__warnAt && document.querySelector('[data-mic-warn="zero"]')) w.__warnAt = performance.now(); }).observe(document.body, { subtree: true, childList: true });
+    const s = w.__streams[w.__streams.length - 1] as MediaStream; const ctx = new AudioContext(); void ctx.resume(); const an = ctx.createAnalyser(); an.fftSize = 1024;
+    ctx.createMediaStreamSource(s).connect(an); const buf = new Float32Array(an.fftSize);
+    setInterval(() => { an.getFloatTimeDomainData(buf); if (buf.some(v => v !== 0)) w.__lastSound = performance.now(); }, 10);
+  });
+  // Analyser đo đã nghe thấy tiếng bíp: từ đây mới tắt track
+  await expect.poll(() => page.evaluate(() => (window as any).__lastSound)).toBeGreaterThan(0);
+}
+
 /** Ghi lại mọi hộp thoại mở ra từ giờ (window.__modals) */
 export async function watchModals(page: Page) {
   await page.evaluate(() => {

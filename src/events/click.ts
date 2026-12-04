@@ -58,6 +58,7 @@ import { pickAudioFile } from '../transcript/import';
 import { pickBackupFile } from '../screens/restore';
 import { installPack, pickChoice } from '../transcript/pack';
 import { whisperTranscribe } from '../transcript/whisper';
+import { openMicPrivacy, openSoundSettings } from '../recording/mic-warn';
 import { ensureLine, lineAt } from '../transcript/window';
 
 /* =====================================================================
@@ -206,6 +207,8 @@ export function onClick(e) {
     case 'ob-next': case 'ob-skip': obGo(ob.step + 1); break;
     case 'ob-mic-test': void obMicTest(); break;
     case 'ob-mic-settings': obOpenMicSettings(); break;
+    case 'mic-open-privacy': openMicPrivacy(); break;
+    case 'mic-open-sound': openSoundSettings(); break;
     case 'ai-quick-retry': void probeLocal(); break;
     case 'ai-quick-pick': { if (!pickQuick(btn.dataset.provider, btn.dataset.model)) break;
       announce(t('ai.quick.using', { model: esc(quickInUse()) }));

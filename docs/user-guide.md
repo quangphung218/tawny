@@ -149,6 +149,7 @@ The app stops, saves and tells you why, without asking:
 
 Change or turn off the limits in **Settings › Advanced › Recording behaviour**.
 
+If the microphone sends pure silence while recording (access given to the wrong app, a muted interface, a USB mic that dropped out), a warning appears within 3 seconds above the transcript, or above the recording bar on other screens: "The microphone is sending pure silence". On macOS and Windows its buttons open the system's microphone access and sound settings; **Change mic** opens **Settings › Microphone and recording**. A softer note appears after a minute of near silence. Recording keeps going, and the warning goes away as soon as sound comes back.
 
 ### After stopping
 

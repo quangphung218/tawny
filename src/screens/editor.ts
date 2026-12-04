@@ -31,6 +31,7 @@ import { noteFolderItems } from './folders';
 import { tagClusterHtml } from './tags';
 import { LANGUAGE_NAMES } from '../i18n';
 import { langCode } from '../transcript/whisper-lang';
+import { micWarnHtml } from '../recording/mic-warn';
 import { t } from '../i18n';
 import { docHtml, docTabButton } from '../docs/view';
 import { previewHtml } from '../media/view';
@@ -108,7 +109,7 @@ export function transcriptPaneHtml(n) {
   const body = lines ? `<div class="transcript" id="transcript-list" role="list" aria-label="${t('editor.t.listLabel')}" ${windowAttrs(n, w)}>${lines}${isRec && !rec.paused ? `<div class="t-line t-live"><span></span><span class="od-field"><span class="t-typing" aria-label="${t('editor.t.listening')}"><i></i><i></i><i></i></span><span class="t-interim" id="t-interim" aria-live="polite"></span></span></div>` : ''}</div>`
     : isRec ? `<div class="listen-state">${mascot(rec.paused ? 'idle' : 'listening')}<strong>${rec.paused ? t('editor.t.paused') : t('editor.t.listeningNow')}</strong><span class="small">${n.tsource === 'whisper-pending' ? t('editor.t.whisperAfter') : t('editor.t.appearsHere')}</span><span class="t-interim" id="t-interim" aria-live="polite"></span></div>`
     : `<div class="listen-state">${mascot('sleep')}<strong>${t('editor.t.none')}</strong><span class="small">${t('editor.t.noneHint')}</span>${rec.active ? '' : `<span class="od-cluster" style="--od-gap:8px;justify-content:center"><button class="btn btn-primary btn-sm" data-action="rec-start" data-note="${n.id}">${icon('mic', 'icon icon-sm')}${t('editor.t.recordNow')}</button><button class="btn btn-sm" data-action="import-audio" data-note="${n.id}">${icon('download', 'icon icon-sm')}${t('editor.t.upload')}</button></span>`}</div>`;
-  return `<div class="pane-head"><h3>${t('editor.t.heading')}</h3>${n.transcript.length ? `<span class="small muted od-nowrap t-count">${t('editor.t.count', { count: n.transcript.length })}</span><button class="btn btn-icon btn-sm" data-action="copy-transcript" data-note="${n.id}" aria-label="${t('editor.t.copy')}">${icon('copy', 'icon icon-sm')}</button>` : ''}</div>${audioStripHtml(n)}${tSourceHtml(n)}${marksHtml(n)}<div class="pane-body" id="transcript-body">${body}</div>`;
+  return `<div class="pane-head"><h3>${t('editor.t.heading')}</h3>${n.transcript.length ? `<span class="small muted od-nowrap t-count">${t('editor.t.count', { count: n.transcript.length })}</span><button class="btn btn-icon btn-sm" data-action="copy-transcript" data-note="${n.id}" aria-label="${t('editor.t.copy')}">${icon('copy', 'icon icon-sm')}</button>` : ''}</div>${isRec ? micWarnHtml('pane') : ''}${audioStripHtml(n)}${tSourceHtml(n)}${marksHtml(n)}<div class="pane-body" id="transcript-body">${body}</div>`;
 }
 function enhancedHtml(n) {
   const vs = versionsOf(n); const viewId = (ui.viewVer || {})[n.id] || n.vActive; let vi = vs.findIndex(v => v.id === viewId); if (vi < 0) vi = vs.length - 1;

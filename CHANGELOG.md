@@ -13,6 +13,7 @@ All notable changes to Tawny are recorded here. The format follows [Keep a Chang
 - Onboarding has two new steps: test the microphone (with how to allow access if it is blocked) and pick an AI model running on this computer (Ollama, LM Studio) in one click. Skipped steps stay on the Home "Get started" card.
 - Quick on-device summary: without a summary model, a recording is summarized on the computer from its own sentences (key points, decisions, tasks, questions), labelled "no AI used", with "Summarize again with AI".
 - Desktop: AI models › Speech to text lists whisper.cpp models to download (pause, resume, SHA-256 check) and switch between; the next transcript uses the chosen model.
+- While recording, a warning appears within 3 seconds when the microphone sends pure silence (access given to the wrong app, a muted interface, a USB mic that dropped out), with buttons for microphone access and sound settings (macOS, Windows) and Change mic; a softer note after a minute of near silence. It goes away when sound returns.
 - The transcript shows the language whisper.cpp used, with "Transcribe again in English / Vietnamese".
 
 ### Changed

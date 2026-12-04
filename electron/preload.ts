@@ -102,7 +102,11 @@ contextBridge.exposeInMainWorld('tawny', {
     onProgress: (cb: (row: unknown) => void) => { wmodelsListener = cb; },
   },
   // Mở mục quyền micro của macOS hay Windows (onboarding, #65). Linux không có trang chung: không có hàm này.
-  ...(process.platform === 'darwin' || process.platform === 'win32' ? { openMicSettings: (): Promise<boolean> => ipcRenderer.invoke('tawny:open-mic-settings') } : {}),
+  // Mục Âm thanh (thiết bị vào, mức micro) khi micro gửi im lặng trong lúc ghi (#67), cùng điều kiện nền tảng.
+  ...(process.platform === 'darwin' || process.platform === 'win32' ? {
+    openMicSettings: (): Promise<boolean> => ipcRenderer.invoke('tawny:open-mic-settings'),
+    openSoundSettings: (): Promise<boolean> => ipcRenderer.invoke('tawny:open-sound-settings'),
+  } : {}),
   // Ngôn ngữ giao diện cho menubar, popup họp và hộp thoại của tiến trình chính (electron/i18n.ts)
   locale: { set: (l: 'en' | 'vi') => ipcRenderer.send('tawny:set-locale', l) },
   // Gọi server AI trên máy qua tiến trình chính (net.fetch), không vướng CORS. Thân trả về gửi dần qua onBody.

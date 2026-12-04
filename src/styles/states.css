@@ -155,3 +155,11 @@ html.is-window-hidden .t-typing i, html.is-window-hidden .mic-meter i, html.is-w
 .t-lang { display: flex; align-items: center; gap: var(--s2); padding: var(--s1) var(--s4); border-bottom: 1px solid var(--line); font-size: var(--fs-xs); color: var(--ink-2); }
 .t-lang .btn { min-height: 28px; }
 
+/* Micro gửi im lặng trong lúc ghi (#67): đầu pane lời thoại, hoặc nổi ngay trên thanh ghi khi ở màn khác */
+.mic-warn { display: flex; align-items: flex-start; gap: var(--s2); padding: var(--s3) var(--s4); background: var(--danger-soft); color: var(--ink); border-bottom: 1px solid var(--line); }
+.mic-warn.is-quiet { background: var(--sun-soft); }
+.mic-warn > .icon { flex: none; margin-top: 2px; color: var(--danger); }
+.mic-warn.is-quiet > .icon { color: var(--ink-2); }
+.mic-warn .od-field { gap: var(--s1); }
+.mic-warn.is-bar { position: fixed; left: 50%; bottom: calc(var(--s5) + var(--safe-b) + 72px); transform: translateX(-50%); z-index: 50; width: min(560px, calc(100vw - 32px)); border: var(--bw) solid var(--outline); border-radius: var(--r-ctl); box-shadow: var(--hard-overlay); }
+@media (max-width: 767px) { .mic-warn.is-bar { bottom: calc(var(--bottom-h) + var(--s3) + var(--safe-b) + 72px); } }

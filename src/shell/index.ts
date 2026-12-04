@@ -9,6 +9,7 @@ import { proc } from '../processing';
 import { route } from '../router';
 import { folderSectionHtml } from '../screens/folders';
 import { avatar, mountMascots } from './widgets';
+import { micWarnHtml } from '../recording/mic-warn';
 import { APP_NAME, t } from '../i18n';
 
 /* =====================================================================
@@ -70,7 +71,7 @@ export function renderRecbar() {
   const show = !!n && !onNote && state.settings.onboarded;
   document.body.classList.toggle('has-recbar', show);
   if (!show) { morph(root, ''); return; }
-  morph(root, `<div class="recbar ${rec.paused ? 'is-paused' : ''}" role="region" aria-label="${t('shell.recbar.region')}">
+  morph(root, `${micWarnHtml('bar')}<div class="recbar ${rec.paused ? 'is-paused' : ''}" role="region" aria-label="${t('shell.recbar.region')}">
     <span class="rec-dot" aria-hidden="true"></span>${rec.mode === 'real' ? '<span class="lvl" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span>' : ''}
     <span class="rb-title od-fill"><strong class="od-truncate">${rec.paused ? t('shell.rec.paused') : t('shell.rec.recording')} · ${esc(n.title)}</strong><span data-rec-timer>${fmtTimer(rec.seconds)}</span></span>
     <button class="btn btn-icon btn-sm" data-action="rec-toggle-pause" aria-label="${rec.paused ? t('shell.recbar.resume') : t('shell.recbar.pause')}">${icon(rec.paused ? 'play' : 'pause', 'icon icon-sm')}</button>
