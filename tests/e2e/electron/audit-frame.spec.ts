@@ -2,7 +2,7 @@ import { expect, test, type Page } from '@playwright/test';
 import { expectLayoutSane, watchConsole } from '../audit/guard';
 import { launchApp, STORE_KEY, todayAt, type Launched } from './launch';
 
-// T104: kiểm tra chung của docs/e2e-gap-audit.md trên vỏ Electron (app://tawny): đi qua mọi màn ở giao diện sáng và tối,
+// T104: kiểm tra chung của tests/e2e/audit/guard.ts trên vỏ Electron (app://tawny): đi qua mọi màn ở giao diện sáng và tối,
 // khung app không cuộn lệch, không dải trắng, không lỗi console. whisper-server tắt (TAWNY_WHISPER_BIN=off), không gọi mạng.
 
 test.describe.configure({ mode: 'serial' });

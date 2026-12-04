@@ -1,6 +1,6 @@
 # Tài liệu Tawny
 
-Mục lục mọi tài liệu trong `docs/`: trang nào đang dùng để làm gì, trang nào chỉ là spec gốc hay báo cáo lịch sử. Cài đặt và lệnh phát triển nằm ở [phat-trien.md](phat-trien.md) (tiếng Việt) và [README của repo](../README.md) (tiếng Anh).
+Mục lục mọi tài liệu trong `docs/`: trang nào đang dùng để làm gì, trang nào chỉ là spec gốc. Cài đặt và lệnh phát triển nằm ở [phat-trien.md](phat-trien.md) (tiếng Việt) và [README của repo](../README.md) (tiếng Anh).
 
 ## Tài liệu đang dùng
 
@@ -29,23 +29,6 @@ Nguồn sự thật cho giao diện và hành vi. Không sửa các file này.
 
 Spec viết cho prototype mở bằng Chrome, trước khi có bản desktop. Chỗ nào spec nói về trình duyệt, bản desktop có thể đã khác; hành vi hiện tại của bản desktop xem [desktop.md](desktop.md).
 
-## Báo cáo và bằng chứng (lịch sử)
+## Truy vết ca kiểm thử
 
-Ghi lại kết quả của từng việc tại thời điểm làm. Không cập nhật theo code mới; muốn biết hành vi hiện tại, đọc tài liệu đang dùng ở trên.
-
-| Trang | Việc | Nội dung |
-| --- | --- | --- |
-| [e2e-gap-audit.md](e2e-gap-audit.md) | T104 đến T106 | Đối chiếu 118 ca CSV với test e2e, lỗi tìm được và trạng thái sửa |
-| [audit-real-pipeline-packaging.md](audit-real-pipeline-packaging.md) | T99, T100 | Rà luồng ghi âm → whisper → tóm tắt và bản đóng gói macOS, checklist kiểm tay |
-| [NOTES-refactor.md](NOTES-refactor.md) | Giai đoạn 1 | Ghi chú khi tách module từ prototype, các điểm nghi là lỗi lúc đó |
-| [p3-evidence/README.md](p3-evidence/README.md) | P3 | Ảnh lỗi bản desktop trước khi sửa |
-| [p5-evidence/README.md](p5-evidence/README.md) | P5 | Ảnh trước, sau của màn Model AI (bỏ model mặc định) |
-| [p9-evidence/README.md](p9-evidence/README.md) | P9 | Ảnh trước, sau của nhãn nhập tại chỗ, dải AI gợi ý thư mục và mục Nhãn ở màn Ghi chú |
-| [t96-evidence/README.md](t96-evidence/README.md) | T96 | Ảnh trước, sau của trạng thái focus và viền (`src/styles/states.css`) |
-| [t111-evidence/README.md](t111-evidence/README.md) | T111 | Ảnh trước, sau của hộp So sánh hai bản tóm tắt bị tràn cột khi tên model dài |
-| [t112-evidence/README.md](t112-evidence/README.md) | T112 | Ảnh trước, sau khi thay bốn thư mục cố định bằng thư mục người dùng tự tạo |
-| [t113-evidence/README.md](t113-evidence/README.md) | T113 | Ảnh trước, sau khi thao tác thư mục chuyển từ hộp thoại sang menu sổ cạnh nút … và sửa tại chỗ |
-| [t114-evidence/README.md](t114-evidence/README.md) | T114 | Dãy khung hình trước, sau khi chuyển thư mục ở màn Ghi chú không còn chớp trắng hay giật danh sách |
-| [t115-evidence/README.md](t115-evidence/README.md) | T115 | Dãy khung hình trước, sau khi bấm thư mục ở thanh bên từ Trang chủ: danh sách hiện đủ ngay, không so le từng dòng |
-
-Truy vết ca kiểm thử với test nằm ngoài `docs/`: `tests/TRACEABILITY.md` và `tests/KNOWN_ISSUES.md`.
+Bảng ca kiểm thử với test và lỗi đã biết nằm ngoài `docs/`: [tests/TRACEABILITY.md](../tests/TRACEABILITY.md) và [tests/KNOWN_ISSUES.md](../tests/KNOWN_ISSUES.md).

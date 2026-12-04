@@ -232,7 +232,7 @@ test('TT-14 mốc thời gian, không có file: khung Lời thoại cuộn tới
   await expect(line).toBeInViewport();
 });
 
-// TT-14-B (docs/e2e-gap-audit.md): mốc sớm hơn dòng lời thoại đầu tiên (model ghi [00:02], dòng đầu ở 00:06) thì nhảy tới dòng đầu.
+// TT-14-B: mốc sớm hơn dòng lời thoại đầu tiên (model ghi [00:02], dòng đầu ở 00:06) thì nhảy tới dòng đầu.
 test('TT-14 mốc sớm hơn dòng lời thoại đầu tiên: cuộn tới và nháy dòng đầu tiên', async ({ page }) => {
   await ollamaReplies(page, [summaryAt('00:02')]);
   await openApp(page, { settings: LLM_READY });

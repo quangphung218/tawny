@@ -184,7 +184,7 @@ Ví dụ kiểm lời thoại thật với whisper của `whisper:dev`:
 npx playwright test tests/e2e/electron/whisper-dev.spec.ts
 ```
 
-Ca kiểm thử gốc là `docs/spec/ca-kiem-thu.csv` (118 ca). Bảng đối chiếu ca với test: [docs/e2e-gap-audit.md](e2e-gap-audit.md) và `tests/TRACEABILITY.md`.
+Ca kiểm thử gốc là `docs/spec/ca-kiem-thu.csv` (118 ca). Bảng đối chiếu ca với test: `tests/TRACEABILITY.md`.
 
 ## Cấu trúc thư mục
 

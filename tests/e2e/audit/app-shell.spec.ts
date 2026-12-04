@@ -7,7 +7,7 @@ import { NET_ABORT, expectLayoutSane, watchConsole } from './guard';
 
 const SCREENS = ['#/home', '#/notes', '#/recordings', '#/tasks', '#/templates', '#/ai', '#/settings', `#/note/${DONE_ID}`];
 const navCount = (page: Page, href: string) => page.locator(`#sidebar .nav-item[href="${href}"] .nav-count`);
-// NOTES-390 (docs/e2e-gap-audit.md, đã sửa): .filters từng kéo cột của .notes-layout rộng theo cả dải chip, trang cuộn ngang ở 390px.
+// NOTES-390 (đã sửa): .filters từng kéo cột của .notes-layout rộng theo cả dải chip, trang cuộn ngang ở 390px.
 test('Ghi chú ở 390px: không cuộn ngang, dải lọc tự cuộn bên trong', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await openApp(page);
@@ -79,7 +79,7 @@ test('Tìm kiếm: không khớp thì trạng thái rỗng có Xoá bộ lọc; 
   await expectLayoutSane(page, errs);
 });
 
-// ST-01 (docs/e2e-gap-audit.md, đã sửa): rời ô tên trống sang nút "Save name" từng hiện dòng lỗi ngay (onFocusOut) và đẩy nút xuống,
+// ST-01 (đã sửa): rời ô tên trống sang nút "Save name" từng hiện dòng lỗi ngay (onFocusOut) và đẩy nút xuống,
 // nên lần bấm đầu nhả chuột ngoài nút: form không gửi, focus không về ô tên.
 test('Cài đặt › Tên hiển thị trống: bấm Lưu tên một lần thì báo lỗi và focus về ô tên', async ({ page }) => {
   await openApp(page);

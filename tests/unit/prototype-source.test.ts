@@ -25,7 +25,7 @@ const EXTRACTED = [
   'enhance', 'enhanceReal', 'runSummary', 'transcriptChunks', 'parseJSONLoose', 'toEnhanced', 'enhancePair', 'llmChat', 'chatReal',
   'pushVersion', 'addVersion', 'openCompare', 'SUM_SCHEMA', 'CHUNK_CHARS', 'MAX_VERSIONS', 'fetchJSON',
 ];
-// Hàm của prototype đã được thay bằng hàm khác khi tách (ghi trong docs/NOTES-refactor.md).
+// Hàm của prototype đã được thay bằng hàm khác khi tách.
 const REPLACED = ['fetchJSON', 'shareModal'];
 // Hàm trả kết quả mẫu của prototype, app thật không dùng nên đã xoá. silencePrompt: im lặng lâu thì dừng thẳng, không hỏi.
 const REMOVED = ['buildEnhanced', 'chatAnswer', 'silencePrompt'];

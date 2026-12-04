@@ -119,7 +119,7 @@ test('SS-12 Dùng bản này ở màn So sánh: mục chỉ có một bên nền
 });
 
 /* Bố cục hộp So sánh khi một nhãn dài hơn cột ("Bản 2 · Google · gemini-3.6-flash (đang dùng)"): trước đây cột ngầm của .cmp-col
-   nở theo nhãn, ô chọn và chữ tràn sang cột bên và ra ngoài mép hộp (docs/t111-evidence/README.md). */
+   nở theo nhãn, ô chọn và chữ tràn sang cột bên và ra ngoài mép hộp. */
 for (const theme of ['light', 'dark'] as const) {
   for (const width of [1280, 1000]) {
     test(`hộp So sánh với tên model dài (${theme}, ${width}px): hai cột nằm trong hộp, không đè nhau, ô chọn rút gọn nhãn, "5 giây" không bị che`, async ({ page }) => {

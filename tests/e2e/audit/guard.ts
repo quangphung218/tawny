@@ -1,7 +1,7 @@
 import { expect, type Page } from '@playwright/test';
 import { expectFrameIntact } from '../ai/frame';
 
-/* Kiểm tra chung sau mỗi thao tác chính (T104, docs/e2e-gap-audit.md): T101 cho thấy bố cục có thể vỡ mà không test nào bắt.
+/* Kiểm tra chung sau mỗi thao tác chính (T104): T101 cho thấy bố cục có thể vỡ mà không test nào bắt.
    - Màn rộng (≥ 1024px, có thanh bên): khung app phủ đủ cửa sổ, trang không cuộn (expectFrameIntact của T101).
    - Màn hẹp (thanh dưới): không cuộn ngang, vùng nội dung phủ hết bề ngang và chạm đáy cửa sổ (không có dải trắng).
    - Không có lỗi console hay lỗi JS chưa bắt. Ca giả lập server tắt bỏ qua dòng "Failed to load resource" do route.abort sinh ra. */
