@@ -1,7 +1,7 @@
 import { mem, mountApp } from './helpers/env';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-/* #82, #83: phím đăng ký ở tiến trình chính phải khớp điều Cài đặt đang hiện. Nối renderer (window.cuNot.shortcut) thẳng vào
+/* #82, #83: phím đăng ký ở tiến trình chính phải khớp điều Cài đặt đang hiện. Nối renderer (window.tawny.shortcut) thẳng vào
    IPC của electron/shortcut.ts với globalShortcut giả, để test đi đúng đường người dùng bấm (công tắc, Xoá toàn bộ). */
 
 const gs = vi.hoisted(() => {
@@ -33,14 +33,14 @@ const { closeModal } = await import('../../src/overlays/modal');
 const { render } = await import('../../src/router');
 
 const clone = <T>(x: T): T => JSON.parse(JSON.stringify(x));
-const frame = { senderFrame: { url: 'app://cu-not/index.html' } };
+const frame = { senderFrame: { url: 'app://tawny/index.html' } };
 const until = async (ok: () => boolean) => { for (let i = 0; i < 50 && !ok(); i++) await new Promise(r => setTimeout(r, 0)); };
 
 /** Tiến trình chính như lúc app mở, renderer gọi qua IPC thật của setupShortcut */
 function boot() {
-  setupShortcut(u => u.startsWith('app://cu-not'), vi.fn());
-  const get = gs.handlers.get('cu-not:shortcut-get')!, set = gs.handlers.get('cu-not:shortcut-set')!;
-  (window as any).cuNot = {
+  setupShortcut(u => u.startsWith('app://tawny'), vi.fn());
+  const get = gs.handlers.get('tawny:shortcut-get')!, set = gs.handlers.get('tawny:shortcut-set')!;
+  (window as any).tawny = {
     platform: 'darwin', askMicrophone: async () => true, wipe: async () => true,
     shortcut: { get: async () => get(frame), set: async (a: string | null) => set(frame, a), onToggle: vi.fn() },
   };
@@ -54,7 +54,7 @@ beforeEach(() => {
   Object.assign(shortcutUi, { busy: false, capturing: false, error: '' });
   vi.spyOn(AudioDB, 'clear').mockResolvedValue(undefined);
 });
-afterEach(() => { closeModal(true); delete (window as any).cuNot; vi.restoreAllMocks(); });
+afterEach(() => { closeModal(true); delete (window as any).tawny; vi.restoreAllMocks(); });
 
 describe('#83: mặc định không còn ⌘⇧R', () => {
   it('cài mới: phím mặc định khác CommandOrControl+Shift+R, hai phía khớp nhau', () => {

@@ -42,7 +42,7 @@ Chạy: `npm run test:e2e -- tests/e2e/ai/`. Môi trường chung ở `tests/e2e
 | SS-09 | Một bên lỗi | `e2e/ai/compare.spec.ts` | `ollama rm` thật (test trả 404 "model not found" cho model đó) |
 | SS-12 | Chọn bản ở màn So sánh | `e2e/ai/compare.spec.ts` | Bấm Dùng bản này thì hộp So sánh đóng; nhãn Đang dùng kiểm khi mở lại So sánh |
 | HD-01 | Mở Hỏi đáp | `e2e/ai/chat.spec.ts` | Nghe trình đọc màn hình đọc lời chào |
-| HD-02 | Gợi ý, nhà cung cấp trên mạng | `e2e/ai/chat.spec.ts` | OpenAI thật (test giả tiến trình chính bằng `window.cuNot.ai.chat`, không gọi mạng) |
+| HD-02 | Gợi ý, nhà cung cấp trên mạng | `e2e/ai/chat.spec.ts` | OpenAI thật (test giả tiến trình chính bằng `window.tawny.ai.chat`, không gọi mạng) |
 | HD-05 | Ollama thật | `e2e/ai/chat.spec.ts` | Nhìn chữ hiện dần với Ollama thật (test ghi lại từng đoạn chữ dài dần trong bong bóng) |
 | AI-01 | Chọn nhà cung cấp, chưa áp dụng | `e2e/ai/ai-settings.spec.ts` | |
 | AI-03 | Kết nối thành công | `e2e/ai/ai-settings.spec.ts` | Ollama thật chạy với `OLLAMA_ORIGINS="*"` |
@@ -69,7 +69,7 @@ Chạy: `npm run test:e2e -- tests/e2e/p3/`. Dùng lại `openApp`, `freshStart`
 
 ## P13 · Menubar, popup nổi và tự dừng ghi
 
-Chạy: `npm run test:e2e -- tests/e2e/electron/menubar-popup.spec.ts tests/e2e/audit/recording.spec.ts` và `npm test`. Spec Electron dùng helper giả `fake-helper.mjs` (`FAKE_HELPER_MODE=mic-users`, app giữ micro đọc từ `FAKE_MIC_FILE`), micro giả, giờ đóng băng 09:15, không có ghi chú mẫu và lịch. Trạng thái menubar đọc từ tin `cu-not:rec-state` trong tiến trình chính. Ảnh bằng chứng: `docs/p13-evidence/`.
+Chạy: `npm run test:e2e -- tests/e2e/electron/menubar-popup.spec.ts tests/e2e/audit/recording.spec.ts` và `npm test`. Spec Electron dùng helper giả `fake-helper.mjs` (`FAKE_HELPER_MODE=mic-users`, app giữ micro đọc từ `FAKE_MIC_FILE`), micro giả, giờ đóng băng 09:15, không có ghi chú mẫu và lịch. Trạng thái menubar đọc từ tin `tawny:rec-state` trong tiến trình chính. Ảnh bằng chứng: `docs/p13-evidence/`.
 
 | Mã ca | Nhánh | Test | Còn thủ công |
 |---|---|---|---|

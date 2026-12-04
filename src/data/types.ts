@@ -92,5 +92,5 @@ export interface Settings {
   [k: string]: any;
 }
 
-/** Nội dung lưu ở localStorage khoá `hat-ghi-chu-proto-v1`. schemaVersion: xem DATA_VERSION trong data/migrate.ts, thiếu là v0. */
+/** Nội dung lưu ở localStorage khoá `tawny-v1`. schemaVersion: xem DATA_VERSION trong data/migrate.ts, thiếu là v0. */
 export interface AppState { notes: Note[]; folders: Folder[]; templates: Template[]; settings: Settings; schemaVersion?: number }

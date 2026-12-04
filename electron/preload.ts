@@ -4,19 +4,19 @@ const { contextBridge, ipcRenderer } = require('electron') as typeof import('ele
 // Kiểu dữ liệu khớp với src/platform/bridge.ts
 type HttpBody = { chunk: Uint8Array } | { done: true } | { error: string };
 const bodies = new Map<number, (ev: HttpBody) => void>();
-ipcRenderer.on('cu-not:http-body', (_e, id: number, ev: HttpBody) => {
+ipcRenderer.on('tawny:http-body', (_e, id: number, ev: HttpBody) => {
   const cb = bodies.get(id); if (!cb) return;
   if (!('chunk' in ev)) bodies.delete(id);
   cb(ev);
 });
 const chatTexts = new Map<number, (piece: string) => void>();
-ipcRenderer.on('cu-not:ai-chat-text', (_e, id: number, piece: string) => { chatTexts.get(id)?.(piece); });
-// Âm thanh của máy: tiến trình chính gửi MessagePort sau khi cunot-helper có dữ liệu. MessagePort không qua được contextBridge
+ipcRenderer.on('tawny:ai-chat-text', (_e, id: number, piece: string) => { chatTexts.get(id)?.(piece); });
+// Âm thanh của máy: tiến trình chính gửi MessagePort sau khi tawny-helper có dữ liệu. MessagePort không qua được contextBridge
 // nên bọc lại bằng hàm; tin trên port là { pcm: ArrayBuffer float32 mono } hoặc { ended: true }.
 type SysAudioMessage = { pcm: ArrayBuffer } | { ended: true };
 let sysAudioOnPort: ((port: { sampleRate: number; onMessage(cb: (m: SysAudioMessage) => void): void; close(): void }) => void) | null = null;
 let sysAudioPort: { close(): void } | null = null;
-ipcRenderer.on('cu-not:sysaudio-port', (e, info: { sampleRate: number }) => {
+ipcRenderer.on('tawny:sysaudio-port', (e, info: { sampleRate: number }) => {
   const port = e.ports[0]; if (!port) return;
   sysAudioPort?.close();
   sysAudioPort = port;
@@ -32,103 +32,103 @@ ipcRenderer.on('cu-not:sysaudio-port', (e, info: { sampleRate: number }) => {
 // App họp đang dùng micro: tiến trình chính gửi { status, apps } mỗi khi trạng thái hay danh sách đổi
 type MeetingWatchEvent = { status: 'off' | 'watching' | 'unsupported' | 'error'; apps: string[] };
 let meetingListener: ((ev: MeetingWatchEvent) => void) | null = null;
-ipcRenderer.on('cu-not:meeting-apps', (_e, ev: MeetingWatchEvent) => { meetingListener?.(ev); });
+ipcRenderer.on('tawny:meeting-apps', (_e, ev: MeetingWatchEvent) => { meetingListener?.(ev); });
 // Máy ngủ/thức: tiến trình chính gửi 'suspend' hoặc 'resume' theo powerMonitor
 type PowerEvent = 'suspend' | 'resume';
 let powerListener: ((ev: PowerEvent) => void) | null = null;
-ipcRenderer.on('cu-not:power', (_e, ev: PowerEvent) => { powerListener?.(ev); });
+ipcRenderer.on('tawny:power', (_e, ev: PowerEvent) => { powerListener?.(ev); });
 // Icon menubar: tiến trình chính gửi 'start' hoặc 'stop' khi bấm Bắt đầu/Dừng ghi
 type TrayAction = 'start' | 'stop';
 let trayListener: ((a: TrayAction) => void) | null = null;
-ipcRenderer.on('cu-not:tray-action', (_e, a: TrayAction) => { trayListener?.(a); });
+ipcRenderer.on('tawny:tray-action', (_e, a: TrayAction) => { trayListener?.(a); });
 // Popup họp nổi: tiến trình chính gửi nút người dùng bấm trên popup ('rec', 'dismiss', 'mute')
 type PopupAction = 'rec' | 'dismiss' | 'mute';
 let popupListener: ((a: PopupAction) => void) | null = null;
-ipcRenderer.on('cu-not:popup-action', (_e, a: PopupAction) => { popupListener?.(a); });
+ipcRenderer.on('tawny:popup-action', (_e, a: PopupAction) => { popupListener?.(a); });
 // Phím tắt toàn cục: tiến trình chính gửi khi người dùng bấm phím (electron/shortcut.ts)
 let shortcutListener: (() => void) | null = null;
-ipcRenderer.on('cu-not:shortcut-toggle', () => { shortcutListener?.(); });
+ipcRenderer.on('tawny:shortcut-toggle', () => { shortcutListener?.(); });
 // Cập nhật tự động (electron/updater.ts): tiến trình chính gửi trạng thái mới mỗi khi kiểm, tải xong hay đổi công tắc
 type UpdateState = { auto: boolean; mode: 'install' | 'notify'; status: string; current: string; version?: string };
 let updatesListener: ((s: UpdateState) => void) | null = null;
-ipcRenderer.on('cu-not:updates-state', (_e, s: UpdateState) => { updatesListener?.(s); });
+ipcRenderer.on('tawny:updates-state', (_e, s: UpdateState) => { updatesListener?.(s); });
 const chatRetries = new Map<number, (attempt: number, max: number) => void>();
-ipcRenderer.on('cu-not:ai-chat-retry', (_e, id: number, attempt: number, max: number) => { chatRetries.get(id)?.(attempt, max); });
+ipcRenderer.on('tawny:ai-chat-retry', (_e, id: number, attempt: number, max: number) => { chatRetries.get(id)?.(attempt, max); });
 
-// cunot-helper (âm thanh của máy qua Core Audio tap, lịch EventKit, app họp dùng micro) chỉ có trên macOS. Windows, Linux không
+// tawny-helper (âm thanh của máy qua Core Audio tap, lịch EventKit, app họp dùng micro) chỉ có trên macOS. Windows, Linux không
 // có các API này: renderer không vẽ nút, không hỏi lịch định kỳ, nguồn "Micro và âm thanh của máy" quay về getDisplayMedia.
 const IS_MAC = process.platform === 'darwin';
 
-contextBridge.exposeInMainWorld('cuNot', {
+contextBridge.exposeInMainWorld('tawny', {
   platform: process.platform,
   // whisper-server đóng gói do tiến trình chính chạy ({ endpoint: 'http://127.0.0.1:cổng/<đường dẫn bí mật>', log: '<userData>/logs/whisper-server.log' }),
   // null nếu app không có whisper.cpp
-  whisper: ipcRenderer.sendSync('cu-not:whisper') as { endpoint: string; log: string } | null,
+  whisper: ipcRenderer.sendSync('tawny:whisper') as { endpoint: string; log: string } | null,
   // Lần nạp này là sau khi renderer cũ bị crash hay treo ({ recording: lúc đó đang ghi }); null nếu không. Tiến trình chính chỉ trả một lần.
-  crashNotice: ipcRenderer.sendSync('cu-not:crash-notice') as { recording: boolean } | null,
+  crashNotice: ipcRenderer.sendSync('tawny:crash-notice') as { recording: boolean } | null,
   // macOS: hiện hộp xin quyền micro của hệ điều hành (systemPreferences.askForMediaAccess). Trả về true nếu được phép.
-  askMicrophone: (): Promise<boolean> => ipcRenderer.invoke('cu-not:ask-microphone'),
+  askMicrophone: (): Promise<boolean> => ipcRenderer.invoke('tawny:ask-microphone'),
   // Ngôn ngữ giao diện cho menubar, popup họp và hộp thoại của tiến trình chính (electron/i18n.ts)
-  locale: { set: (l: 'en' | 'vi') => ipcRenderer.send('cu-not:set-locale', l) },
+  locale: { set: (l: 'en' | 'vi') => ipcRenderer.send('tawny:set-locale', l) },
   // Gọi server AI trên máy qua tiến trình chính (net.fetch), không vướng CORS. Thân trả về gửi dần qua onBody.
   http: {
     fetch(id: number, req: unknown, onBody: (ev: HttpBody) => void) {
       bodies.set(id, onBody);
-      return ipcRenderer.invoke('cu-not:http', id, req).catch(e => { bodies.delete(id); throw e; });
+      return ipcRenderer.invoke('tawny:http', id, req).catch(e => { bodies.delete(id); throw e; });
     },
-    abort(id: number) { bodies.delete(id); ipcRenderer.send('cu-not:http-abort', id); },
+    abort(id: number) { bodies.delete(id); ipcRenderer.send('tawny:http-abort', id); },
   },
   // Kết nối nhà cung cấp đám mây: tiến trình chính gọi API bằng key (mới hoặc đã lưu), trả danh sách model, không trả key.
   // Tóm tắt và hỏi đáp qua đám mây cũng gọi ở tiến trình chính; từng mẩu văn bản về qua onText, mỗi lần tự thử lại vì máy chủ quá tải báo qua onRetry.
   ai: {
-    connect: (provider: string, key?: string) => ipcRenderer.invoke('cu-not:ai-connect', provider, key),
+    connect: (provider: string, key?: string) => ipcRenderer.invoke('tawny:ai-connect', provider, key),
     chat(id: number, req: unknown, onText: (piece: string) => void, key?: string, onRetry?: (attempt: number, max: number) => void) {
       chatTexts.set(id, onText);
       if (onRetry) chatRetries.set(id, onRetry);
-      return ipcRenderer.invoke('cu-not:ai-chat', id, req, key).finally(() => { chatTexts.delete(id); chatRetries.delete(id); });
+      return ipcRenderer.invoke('tawny:ai-chat', id, req, key).finally(() => { chatTexts.delete(id); chatRetries.delete(id); });
     },
-    abortChat(id: number) { chatTexts.delete(id); chatRetries.delete(id); ipcRenderer.send('cu-not:ai-chat-abort', id); },
+    abortChat(id: number) { chatTexts.delete(id); chatRetries.delete(id); ipcRenderer.send('tawny:ai-chat-abort', id); },
   },
   // API key mã hoá bằng safeStorage (Keychain trên macOS). Không có cách đọc key ra renderer; gọi đồng bộ vì màn Model AI cần biết đã có key lúc vẽ.
   secrets: {
-    available: (): boolean => ipcRenderer.sendSync('cu-not:secret', 'available'),
-    has: (id: string): { has: boolean; hint: string; unreadable?: boolean } => ipcRenderer.sendSync('cu-not:secret', 'has', id),
-    unreadable: (): string[] => ipcRenderer.sendSync('cu-not:secret', 'unreadable'),
-    set: (id: string, value: string): boolean => ipcRenderer.sendSync('cu-not:secret', 'set', id, value),
-    delete: (id: string): void => { ipcRenderer.sendSync('cu-not:secret', 'delete', id); },
+    available: (): boolean => ipcRenderer.sendSync('tawny:secret', 'available'),
+    has: (id: string): { has: boolean; hint: string; unreadable?: boolean } => ipcRenderer.sendSync('tawny:secret', 'has', id),
+    unreadable: (): string[] => ipcRenderer.sendSync('tawny:secret', 'unreadable'),
+    set: (id: string, value: string): boolean => ipcRenderer.sendSync('tawny:secret', 'set', id, value),
+    delete: (id: string): void => { ipcRenderer.sendSync('tawny:secret', 'delete', id); },
   },
   // Xoá toàn bộ dữ liệu: tiến trình chính xoá localStorage, IndexedDB, bộ nhớ đệm khỏi đĩa và cắt log (electron/wipe.ts)
-  wipe: (): Promise<boolean> => ipcRenderer.invoke('cu-not:wipe'),
+  wipe: (): Promise<boolean> => ipcRenderer.invoke('tawny:wipe'),
   // Ghi localStorage xuống đĩa ngay sau lần lưu gộp khi gõ (#71, QA-001): Chromium tự ghi sau một quãng trễ, tắt ngang trong quãng đó là mất chữ
-  flushStorage: (): void => { ipcRenderer.send('cu-not:flush-storage'); },
-  // Âm thanh của máy qua cunot-helper (Core Audio tap). start trả { ok, sampleRate } hoặc { ok:false, kind }; port tới qua onPort.
+  flushStorage: (): void => { ipcRenderer.send('tawny:flush-storage'); },
+  // Âm thanh của máy qua tawny-helper (Core Audio tap). start trả { ok, sampleRate } hoặc { ok:false, kind }; port tới qua onPort.
   ...(IS_MAC ? { sysAudio: {
-    probe: () => ipcRenderer.invoke('cu-not:sysaudio-probe'),
+    probe: () => ipcRenderer.invoke('tawny:sysaudio-probe'),
     start(onPort: NonNullable<typeof sysAudioOnPort>) {
       sysAudioOnPort = onPort;
-      return ipcRenderer.invoke('cu-not:sysaudio-start');
+      return ipcRenderer.invoke('tawny:sysaudio-start');
     },
     stop() {
       sysAudioOnPort = null;
       sysAudioPort?.close(); sysAudioPort = null;
-      return ipcRenderer.invoke('cu-not:sysaudio-stop');
+      return ipcRenderer.invoke('tawny:sysaudio-stop');
     },
   } } : {}),
-  // Lịch trên máy Mac qua cunot-helper events (EventKit). fetch xin quyền lịch nếu chưa hỏi rồi trả sự kiện trong [from, to).
+  // Lịch trên máy Mac qua tawny-helper events (EventKit). fetch xin quyền lịch nếu chưa hỏi rồi trả sự kiện trong [from, to).
   ...(IS_MAC ? { calendar: {
-    status: () => ipcRenderer.invoke('cu-not:calendar', 'status'),
-    fetch: (from: string, to: string) => ipcRenderer.invoke('cu-not:calendar', 'fetch', from, to),
+    status: () => ipcRenderer.invoke('tawny:calendar', 'status'),
+    fetch: (from: string, to: string) => ipcRenderer.invoke('tawny:calendar', 'fetch', from, to),
   } } : {}),
   // Tách người nói trên máy (electron/diarize.ts): wav là WAV 16 kHz mono của kênh máy. abort(id) dừng việc đang chạy.
   diarize: {
-    run: (id: number, wav: Uint8Array, seconds: number) => ipcRenderer.invoke('cu-not:diarize', id, wav, seconds),
-    abort: (id: number) => { ipcRenderer.send('cu-not:diarize-abort', id); },
+    run: (id: number, wav: Uint8Array, seconds: number) => ipcRenderer.invoke('tawny:diarize', id, wav, seconds),
+    abort: (id: number) => { ipcRenderer.send('tawny:diarize-abort', id); },
   },
-  // Theo dõi app họp dùng micro qua cunot-helper mic-users --watch. watch(true, cb) trả trạng thái hiện tại, thay đổi sau đó tới qua cb.
+  // Theo dõi app họp dùng micro qua tawny-helper mic-users --watch. watch(true, cb) trả trạng thái hiện tại, thay đổi sau đó tới qua cb.
   ...(IS_MAC ? { meetingDetect: {
     watch(on: boolean, onEvent?: (ev: MeetingWatchEvent) => void): Promise<MeetingWatchEvent> {
       meetingListener = on ? onEvent || null : null;
-      return ipcRenderer.invoke('cu-not:meeting-detect', on);
+      return ipcRenderer.invoke('tawny:meeting-detect', on);
     },
   } } : {}),
   // Máy ngủ/thức (powerMonitor). Gọi lại thì thay hàm nghe cũ.
@@ -137,31 +137,31 @@ contextBridge.exposeInMainWorld('cuNot', {
   },
   // Icon menubar (electron/tray.ts): state báo trạng thái ghi { active, paused, seconds, title }; onAction nhận Bắt đầu/Dừng ghi
   tray: {
-    state(s: { active: boolean; paused: boolean; seconds: number; title: string }) { ipcRenderer.send('cu-not:rec-state', s); },
+    state(s: { active: boolean; paused: boolean; seconds: number; title: string }) { ipcRenderer.send('tawny:rec-state', s); },
     onAction(cb: (a: TrayAction) => void) { trayListener = cb; },
   },
   // Phím tắt toàn cục bắt đầu/dừng ghi (electron/shortcut.ts). get: phím đang đăng ký; set(phím | null): đổi hoặc tắt (null),
   // thất bại thì giữ phím cũ và trả error tiếng Việt; onToggle nhận lần bấm phím
   shortcut: {
-    get: () => ipcRenderer.invoke('cu-not:shortcut-get'),
-    set: (accelerator: string | null) => ipcRenderer.invoke('cu-not:shortcut-set', accelerator),
+    get: () => ipcRenderer.invoke('tawny:shortcut-get'),
+    set: (accelerator: string | null) => ipcRenderer.invoke('tawny:shortcut-set', accelerator),
     onToggle(cb: () => void) { shortcutListener = cb; },
   },
   // Cập nhật qua GitHub Releases (electron/updater.ts): state đọc trạng thái; setAuto bật/tắt tự kiểm; check kiểm ngay;
   // restart cài bản đã tải (trả 'recording' khi đang ghi âm); download mở trang release (macOS, deb); onState nhận thay đổi
   updates: {
-    state: () => ipcRenderer.invoke('cu-not:updates', 'state'),
-    setAuto: (on: boolean) => ipcRenderer.invoke('cu-not:updates', 'set-auto', on),
-    check: () => ipcRenderer.invoke('cu-not:updates', 'check'),
-    restart: () => ipcRenderer.invoke('cu-not:updates', 'restart'),
-    download: () => ipcRenderer.invoke('cu-not:updates', 'download'),
+    state: () => ipcRenderer.invoke('tawny:updates', 'state'),
+    setAuto: (on: boolean) => ipcRenderer.invoke('tawny:updates', 'set-auto', on),
+    check: () => ipcRenderer.invoke('tawny:updates', 'check'),
+    restart: () => ipcRenderer.invoke('tawny:updates', 'restart'),
+    download: () => ipcRenderer.invoke('tawny:updates', 'download'),
     onState(cb: (s: UpdateState) => void) { updatesListener = cb; },
   },
   // Popup nổi mời ghi khi phát hiện cuộc họp (electron/meeting-popup.ts): show hiện thẻ ở góc phải trên mà không lấy focus,
   // hide ẩn; onAction nhận nút bấm trên popup
   popup: {
-    show(card: unknown) { ipcRenderer.send('cu-not:popup-show', card); },
-    hide() { ipcRenderer.send('cu-not:popup-hide'); },
+    show(card: unknown) { ipcRenderer.send('tawny:popup-show', card); },
+    hide() { ipcRenderer.send('tawny:popup-hide'); },
     onAction(cb: (a: PopupAction) => void) { popupListener = cb; },
   },
 });

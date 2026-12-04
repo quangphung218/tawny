@@ -4,7 +4,7 @@
 
 | Ảnh | Trước | Sau |
 | --- | --- | --- |
-| `gemini-luu-1280x800.png` | Cả khung app bị cuộn lên 464px: thanh bên cắt ngang ở 336px, phía dưới là mảng trống không cuộn về được (giống ảnh lỗi từ bản đóng gói `CuNot.app`). | Thanh bên và vùng nội dung kéo tới đáy cửa sổ, trang không bị cuộn. |
+| `gemini-luu-1280x800.png` | Cả khung app bị cuộn lên 464px: thanh bên cắt ngang ở 336px, phía dưới là mảng trống không cuộn về được (giống ảnh lỗi từ bản đóng gói `Tawny.app`). | Thanh bên và vùng nội dung kéo tới đáy cửa sổ, trang không bị cuộn. |
 
 ## Nguyên nhân
 
@@ -12,7 +12,7 @@
 
 `overflow: hidden` chỉ chặn người dùng cuộn. Khi select ẩn nhận focus, trình duyệt vẫn cuộn trang để đưa nó vào tầm nhìn. Select ẩn nhận focus khi người dùng bấm nhãn "Model" (nhãn `for=` trỏ vào select), trước khi `core/select.ts` chuyển focus sang combobox. Trang cuộn tới hết phần thừa (464px) và ở yên đó sau khi Lưu.
 
-Đã tái hiện trên cả Chromium (Playwright, bản web với cầu nối desktop giả) và Electron (`electron/main.ts`, handler `cu-not:ai-connect` giả). Lỗi xảy ra với mọi nhà cung cấp có ô Model: Google, OpenAI, Anthropic, Ollama, LM Studio. Bấm Lưu bằng chuột hay bàn phím mà không bấm nhãn "Model" không làm trang cuộn trong các lần chạy thử, nhưng trang vẫn thừa 464px để cuộn tới.
+Đã tái hiện trên cả Chromium (Playwright, bản web với cầu nối desktop giả) và Electron (`electron/main.ts`, handler `tawny:ai-connect` giả). Lỗi xảy ra với mọi nhà cung cấp có ô Model: Google, OpenAI, Anthropic, Ollama, LM Studio. Bấm Lưu bằng chuột hay bàn phím mà không bấm nhãn "Model" không làm trang cuộn trong các lần chạy thử, nhưng trang vẫn thừa 464px để cuộn tới.
 
 ## Cách sửa
 

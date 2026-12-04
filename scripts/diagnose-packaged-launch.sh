@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Chẩn đoán bản Cú Nốt đóng gói không mở được (crash ngay lúc khởi động).
+# Chẩn đoán bản Tawny đóng gói không mở được (crash ngay lúc khởi động).
 #   bash scripts/diagnose-packaged-launch.sh [đường/dẫn/Tawny.app]
 # Không truyền app thì dùng release/mac-arm64/Tawny.app, chưa có thì build nhanh bằng electron-builder --dir.
 # Mỗi giả thuyết chạy trên một bản sao của app trong thư mục tạm (không sửa app gốc), khởi động bằng
@@ -116,14 +116,14 @@ A="$(fresh nowhisper)"; rm -rf "$A/Contents/Resources/whisper"; resign "$A"
 launch "GT3. bỏ Contents/Resources/whisper rồi ký lại" "$A"
 
 A="$(fresh asciiexe)"
-mv "$A/Contents/MacOS/$EXE_NAME" "$A/Contents/MacOS/CuNot"
-plutil -replace CFBundleExecutable -string CuNot "$A/Contents/Info.plist"; resign "$A"
-launch "GT4a. đổi file thực thi chính sang tên không dấu CuNot" "$A"
+mv "$A/Contents/MacOS/$EXE_NAME" "$A/Contents/MacOS/TawnyAscii"
+plutil -replace CFBundleExecutable -string TawnyAscii "$A/Contents/Info.plist"; resign "$A"
+launch "GT4a. đổi file thực thi chính sang tên không dấu TawnyAscii" "$A"
 
 if [ -f "$ROOT/dist-electron/main.js" ] && [ "${SKIP_REBUILD:-0}" != 1 ]; then
-  say "GT4b. build lại với productName không dấu (CuNot), ra $WORK/build-ascii"
-  if (cd "$ROOT" && npx electron-builder --mac --arm64 --dir -c.productName=CuNot -c.directories.output="$WORK/build-ascii" >"$WORK/build-ascii.log" 2>&1); then
-    launch "GT4b. build lại toàn bộ với productName CuNot (app, helper đều không dấu)" "$WORK/build-ascii/mac-arm64/CuNot.app"
+  say "GT4b. build lại với productName không dấu (TawnyAscii), ra $WORK/build-ascii"
+  if (cd "$ROOT" && npx electron-builder --mac --arm64 --dir -c.productName=TawnyAscii -c.directories.output="$WORK/build-ascii" >"$WORK/build-ascii.log" 2>&1); then
+    launch "GT4b. build lại toàn bộ với productName TawnyAscii (app, helper đều không dấu)" "$WORK/build-ascii/mac-arm64/TawnyAscii.app"
   else
     record "LỖI" "GT4b. build lại thất bại, xem $WORK/build-ascii.log"
   fi
@@ -138,6 +138,6 @@ cat <<'EOF'
 - Đối chứng LỖI, GT1 ĐẠT: fuse ASAR integrity (xem hash KHỚP/LỆCH ở trên).
 - Đối chứng LỖI, GT2a hoặc GT2b ĐẠT: hardened runtime thiếu entitlement.
 - Đối chứng LỖI, GT3 ĐẠT: whisper-server hoặc thư viện của nó.
-- Đối chứng LỖI, GT4a hoặc GT4b ĐẠT: tên có dấu; sửa bằng tên file thực thi không dấu, giữ tên hiển thị Cú Nốt.
+- Đối chứng LỖI, GT4a hoặc GT4b ĐẠT: tên có dấu; sửa bằng tên file thực thi không dấu, giữ tên hiển thị.
 EOF
 echo "Bản thử nằm ở $WORK (xoá bằng: rm -rf \"$WORK\")"

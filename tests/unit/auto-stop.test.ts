@@ -52,11 +52,11 @@ beforeEach(async () => {
   Object.assign(proc, { noteId: null, stage: '', detail: '' });
   installMedia({ 'default': 0.05 });
   await listMics();
-  (window as any).cuNot = { platform: 'darwin', power: { onEvent: vi.fn((cb: (ev: PowerEvent) => void) => { power = cb; }) } };
+  (window as any).tawny = { platform: 'darwin', power: { onEvent: vi.fn((cb: (ev: PowerEvent) => void) => { power = cb; }) } };
 });
 afterEach(async () => {
   if (rec.active) { recStop({ silentReview: true }); await vi.advanceTimersByTimeAsync(10); }
-  delete (window as any).cuNot; vi.clearAllTimers(); vi.useRealTimers();
+  delete (window as any).tawny; vi.clearAllTimers(); vi.useRealTimers();
 });
 
 describe('im lặng lâu', () => {
@@ -187,7 +187,7 @@ describe('trộn âm lỗi', () => {
 describe('máy ngủ', () => {
   it.each(['suspend', 'resume'] as PowerEvent[])('%s khi đang ghi thật: dừng, lưu file và báo', async ev => {
     const n = await startRec();
-    expect((window as any).cuNot.power.onEvent).toHaveBeenCalled();
+    expect((window as any).tawny.power.onEvent).toHaveBeenCalled();
     power(ev);
     expect(rec.active).toBe(false);
     expect(has(SLEEP)).toBe(true);

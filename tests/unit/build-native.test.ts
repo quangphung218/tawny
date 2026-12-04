@@ -5,12 +5,12 @@ import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import { APP_HELPER, CLT_FIX, MIN_MACOS, OUT_BIN, SRC_DIR, TARGET, checkHelper, codesignArgs, compareVersions, findToolchain, parseMinos, parseProbe, probePasses, swiftSources, swiftcArgs } from '../../scripts/build-native.mjs';
 
-/* npm run dist:mac: build cunot-helper (Swift) trước electron-builder, kiểm helper trong .app sau đó. Không build thật. */
+/* npm run dist:mac: build tawny-helper (Swift) trước electron-builder, kiểm helper trong .app sau đó. Không build thật. */
 const ROOT = path.resolve(import.meta.dirname, '../..');
 const read = (f: string) => readFileSync(path.join(ROOT, f), 'utf8');
 let tmp = '';
 afterEach(() => { if (tmp) rmSync(tmp, { recursive: true, force: true }); tmp = ''; });
-const mk = () => (tmp = mkdtempSync(path.join(tmpdir(), 'cu-not-native-')));
+const mk = () => (tmp = mkdtempSync(path.join(tmpdir(), 'tawny-native-')));
 type Res = { status: number | null; stdout?: string; stderr?: string; error?: Error };
 /** spawnSync giả: trả theo tên lệnh, ghi lại các lần gọi. */
 function fakeRun(table: Record<string, Res>) {
@@ -20,10 +20,10 @@ function fakeRun(table: Record<string, Res>) {
 }
 
 describe('build-native: đường dẫn và lệnh build', () => {
-  it('nguồn ở native/cunot-helper, ra resources/native/cunot-helper, trong .app ở Contents/Resources/native', () => {
-    expect(SRC_DIR).toBe(path.join(ROOT, 'native', 'cunot-helper'));
-    expect(OUT_BIN).toBe(path.join(ROOT, 'resources', 'native', 'cunot-helper'));
-    expect(APP_HELPER).toBe(path.join('Contents', 'Resources', 'native', 'cunot-helper'));
+  it('nguồn ở native/tawny-helper, ra resources/native/tawny-helper, trong .app ở Contents/Resources/native', () => {
+    expect(SRC_DIR).toBe(path.join(ROOT, 'native', 'tawny-helper'));
+    expect(OUT_BIN).toBe(path.join(ROOT, 'resources', 'native', 'tawny-helper'));
+    expect(APP_HELPER).toBe(path.join('Contents', 'Resources', 'native', 'tawny-helper'));
   });
 
   it('lấy mọi file .swift của helper, có main.swift làm điểm vào', () => {
@@ -36,8 +36,8 @@ describe('build-native: đường dẫn và lệnh build', () => {
   it('swiftc build arm64 cho macOS 13.0 (đích thấp nhất của Electron 44), ký ad-hoc với hardened runtime và entitlements của app', () => {
     expect(MIN_MACOS).toBe('13.0');
     expect(TARGET).toBe('arm64-apple-macos13.0');
-    expect(swiftcArgs(['/a/main.swift'], '/o/cunot-helper')).toEqual(['swiftc', '-O', '-target', 'arm64-apple-macos13.0', '-o', '/o/cunot-helper', '/a/main.swift']);
-    expect(codesignArgs('/o/cunot-helper', '/e.plist')).toEqual(['--force', '--sign', '-', '--options', 'runtime', '--entitlements', '/e.plist', '/o/cunot-helper']);
+    expect(swiftcArgs(['/a/main.swift'], '/o/tawny-helper')).toEqual(['swiftc', '-O', '-target', 'arm64-apple-macos13.0', '-o', '/o/tawny-helper', '/a/main.swift']);
+    expect(codesignArgs('/o/tawny-helper', '/e.plist')).toEqual(['--force', '--sign', '-', '--options', 'runtime', '--entitlements', '/e.plist', '/o/tawny-helper']);
   });
 });
 
@@ -105,7 +105,7 @@ describe('build-native: đọc kết quả audio-tap --probe', () => {
   });
 
   it('checkHelper: helper arm64, đã ký, probe báo permission thì đạt; probe báo error thì không', () => {
-    const bin = path.join(mk(), 'cunot-helper');
+    const bin = path.join(mk(), 'tawny-helper');
     mkdirSync(path.dirname(bin), { recursive: true }); writeFileSync(bin, 'x'); chmodSync(bin, 0o755);
     const base = { lipo: { status: 0, stdout: 'arm64\n' }, otool: { status: 0, stdout: otoolOut('13.0') }, codesign: { status: 0 } };
     const ok = checkHelper(bin, { run: fakeRun({ ...base, [bin]: { status: 0, stdout: '{"ok":false,"kind":"permission","detail":"x"}\n' } }).run });
@@ -119,7 +119,7 @@ describe('build-native: đọc kết quả audio-tap --probe', () => {
 });
 
 /** Một đoạn `otool -l` thật của binary arm64 (LC_BUILD_VERSION) */
-const otoolOut = (minos: string) => `cunot-helper:\nLoad command 9\n      cmd LC_BUILD_VERSION\n  cmdsize 32\n platform 1\n    minos ${minos}\n      sdk 26.0\n   ntools 1\n     tool 3\n  version 1230.3\nLoad command 10\n      cmd LC_SOURCE_VERSION\n  cmdsize 16\n  version 0.0\n`;
+const otoolOut = (minos: string) => `tawny-helper:\nLoad command 9\n      cmd LC_BUILD_VERSION\n  cmdsize 32\n platform 1\n    minos ${minos}\n      sdk 26.0\n   ntools 1\n     tool 3\n  version 1230.3\nLoad command 10\n      cmd LC_SOURCE_VERSION\n  cmdsize 16\n  version 0.0\n`;
 
 describe('build-native: minos của helper', () => {
   it('đọc minos từ LC_BUILD_VERSION, hoặc version từ LC_VERSION_MIN_MACOSX; không có thì rỗng', () => {
@@ -138,15 +138,15 @@ describe('build-native: minos của helper', () => {
   });
 
   it('checkHelper: minos lớn hơn đích hoặc không đọc được thì báo lỗi; nhỏ hơn hay bằng thì đạt', () => {
-    const bin = path.join(mk(), 'cunot-helper');
+    const bin = path.join(mk(), 'tawny-helper');
     writeFileSync(bin, 'x'); chmodSync(bin, 0o755);
     const base = { lipo: { status: 0, stdout: 'arm64\n' }, codesign: { status: 0 }, [bin]: { status: 0, stdout: '{"ok":true}\n' } };
     const high = checkHelper(bin, { run: fakeRun({ ...base, otool: { status: 0, stdout: otoolOut('14.2') } }).run });
     expect(high.minos).toBe('14.2');
-    expect(high.problems).toEqual([`cunot-helper có minos 14.2, lớn hơn đích ${MIN_MACOS} (${TARGET}): máy macOS ${MIN_MACOS} không chạy được`]);
+    expect(high.problems).toEqual([`tawny-helper có minos 14.2, lớn hơn đích ${MIN_MACOS} (${TARGET}): máy macOS ${MIN_MACOS} không chạy được`]);
     expect(checkHelper(bin, { run: fakeRun({ ...base, otool: { status: 0, stdout: otoolOut('12.0') } }).run }).problems).toEqual([]);
     const none = checkHelper(bin, { run: fakeRun({ ...base, otool: { status: 1, stderr: 'not an object file' } }).run });
-    expect(none.problems).toEqual(['không đọc được minos của cunot-helper (otool -l: not an object file)']);
+    expect(none.problems).toEqual(['không đọc được minos của tawny-helper (otool -l: not an object file)']);
   });
 });
 
@@ -164,11 +164,11 @@ describe('build-native: cấu hình đóng gói', () => {
   });
 
   it.runIf(process.platform === 'darwin')('--check-app với .app thiếu helper: thoát mã 1, in đường dẫn thiếu và lệnh chạy lại', () => {
-    const app = path.join(mk(), 'CuNot.app');
+    const app = path.join(mk(), 'Tawny.app');
     mkdirSync(path.join(app, 'Contents', 'Resources'), { recursive: true });
     const r = spawnSync(process.execPath, [path.join(ROOT, 'scripts/build-native.mjs'), '--check-app', app], { encoding: 'utf8' });
     expect(r.status).toBe(1);
-    expect(r.stderr).toContain('thiếu cunot-helper');
+    expect(r.stderr).toContain('thiếu tawny-helper');
     expect(r.stderr).toContain(path.join(app, APP_HELPER));
     expect(r.stderr).toContain('npm run dist:mac');
   });
@@ -190,9 +190,34 @@ describe('build-native trên Linux, Windows', () => {
     let r = spawnSync(process.execPath, [path.join(ROOT, 'scripts/build-native.mjs'), '--check-app', app], { encoding: 'utf8' });
     expect(r.status).toBe(0);
     mkdirSync(path.join(app, 'resources', 'native'), { recursive: true });
-    writeFileSync(path.join(app, 'resources', 'native', 'cunot-helper'), 'x');
+    writeFileSync(path.join(app, 'resources', 'native', 'tawny-helper'), 'x');
     r = spawnSync(process.execPath, [path.join(ROOT, 'scripts/build-native.mjs'), '--check-app', app], { encoding: 'utf8' });
     expect(r.status).toBe(1);
-    expect(r.stderr).toContain('không dùng cunot-helper của macOS');
+    expect(r.stderr).toContain('không dùng helper của macOS');
+  });
+});
+
+describe('build-native: thư mục native của app chỉ có helper hiện tại', () => {
+  it('strayNative: macOS chỉ nhận tawny-helper; Linux, Windows không nhận file nào; thiếu thư mục thì rỗng', async () => {
+    const { strayNative } = await import('../../scripts/build-native.mjs');
+    const dir = path.join(mk(), 'native');
+    expect(strayNative(dir, 'darwin')).toEqual([]);
+    mkdirSync(dir);
+    writeFileSync(path.join(dir, 'tawny-helper'), 'x');
+    expect(strayNative(dir, 'darwin')).toEqual([]);
+    expect(strayNative(dir, 'linux')).toEqual(['tawny-helper']);
+    writeFileSync(path.join(dir, 'old-helper'), 'x');
+    expect(strayNative(dir, 'darwin')).toEqual(['old-helper']);
+    expect(strayNative(dir, 'win32')).toEqual(['old-helper', 'tawny-helper']);
+  });
+  it.runIf(process.platform === 'darwin')('--check-app trên macOS: helper tên cũ còn trong app thì báo, chưa chạy helper', () => {
+    const app = path.join(mk(), 'Tawny.app');
+    const native = path.join(app, 'Contents', 'Resources', 'native');
+    mkdirSync(native, { recursive: true });
+    writeFileSync(path.join(native, 'tawny-helper'), 'x');
+    writeFileSync(path.join(native, 'old-helper'), 'x');
+    const r = spawnSync(process.execPath, [path.join(ROOT, 'scripts/build-native.mjs'), '--check-app', app], { encoding: 'utf8' });
+    expect(r.status).toBe(1);
+    expect(r.stderr).toContain('old-helper: không phải tawny-helper');
   });
 });

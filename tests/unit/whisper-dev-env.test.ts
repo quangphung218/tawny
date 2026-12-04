@@ -11,7 +11,7 @@ let tmp = '';
 afterEach(() => { if (tmp) rmSync(tmp, { recursive: true, force: true }); tmp = ''; });
 
 function devState() {
-  tmp = mkdtempSync(path.join(tmpdir(), 'cu-not-whisper-dev-'));
+  tmp = mkdtempSync(path.join(tmpdir(), 'tawny-whisper-dev-'));
   const bin = path.join(tmp, 'whisper-server'); const model = path.join(tmp, 'ggml-small-q5_1.bin');
   writeFileSync(bin, ''); writeFileSync(model, '');
   const file = path.join(tmp, 'whisper-dev.json');
@@ -20,29 +20,29 @@ function devState() {
 }
 
 describe('whisper.cpp cho electron:dev', () => {
-  it('có kết quả whisper:dev: đặt CU_NOT_WHISPER_BIN/MODEL và in bin, model, Metal', () => {
+  it('có kết quả whisper:dev: đặt TAWNY_WHISPER_BIN/MODEL và in bin, model, Metal', () => {
     const { bin, model, file } = devState();
     const r = devWhisperEnv({}, { state: readDevWhisper(file), bundleBin: '/khong-co' });
-    expect(r.env).toEqual({ CU_NOT_WHISPER_BIN: bin, CU_NOT_WHISPER_MODEL: model });
+    expect(r.env).toEqual({ TAWNY_WHISPER_BIN: bin, TAWNY_WHISPER_MODEL: model });
     expect(r.line).toBe(`whisper.cpp: ${bin} · model ggml-small-q5_1.bin · Metal (Apple M2) (npm run whisper:dev)`);
   });
 
-  it('kết quả whisper:dev có model VAD: đặt thêm CU_NOT_WHISPER_VAD; file VAD đã bị xoá thì bỏ biến này', () => {
+  it('kết quả whisper:dev có model VAD: đặt thêm TAWNY_WHISPER_VAD; file VAD đã bị xoá thì bỏ biến này', () => {
     const { bin, model } = devState();
     const vad = path.join(tmp, VAD_MODEL); writeFileSync(vad, '');
     const state = { bin, model, vad, backend: 'Metal', device: '' };
-    expect(devWhisperEnv({}, { state }).env).toEqual({ CU_NOT_WHISPER_BIN: bin, CU_NOT_WHISPER_MODEL: model, CU_NOT_WHISPER_VAD: vad });
+    expect(devWhisperEnv({}, { state }).env).toEqual({ TAWNY_WHISPER_BIN: bin, TAWNY_WHISPER_MODEL: model, TAWNY_WHISPER_VAD: vad });
     rmSync(vad);
-    expect(devWhisperEnv({}, { state }).env).toEqual({ CU_NOT_WHISPER_BIN: bin, CU_NOT_WHISPER_MODEL: model });
+    expect(devWhisperEnv({}, { state }).env).toEqual({ TAWNY_WHISPER_BIN: bin, TAWNY_WHISPER_MODEL: model });
     expect(VAD_SHA256).toMatch(/^[0-9a-f]{64}$/);
   });
 
   it('biến môi trường tự đặt thắng kết quả whisper:dev, off thì tắt', () => {
     const { file } = devState();
     const state = readDevWhisper(file);
-    expect(devWhisperEnv({ CU_NOT_WHISPER_BIN: '/x/whisper-server' }, { state }).env).toEqual({});
-    expect(devWhisperEnv({ CU_NOT_WHISPER_BIN: '/x/whisper-server' }, { state }).line).toContain('/x/whisper-server');
-    expect(devWhisperEnv({ CU_NOT_WHISPER_BIN: 'off' }, { state })).toEqual({ env: {}, line: 'whisper.cpp: tắt (CU_NOT_WHISPER_BIN=off)' });
+    expect(devWhisperEnv({ TAWNY_WHISPER_BIN: '/x/whisper-server' }, { state }).env).toEqual({});
+    expect(devWhisperEnv({ TAWNY_WHISPER_BIN: '/x/whisper-server' }, { state }).line).toContain('/x/whisper-server');
+    expect(devWhisperEnv({ TAWNY_WHISPER_BIN: 'off' }, { state })).toEqual({ env: {}, line: 'whisper.cpp: tắt (TAWNY_WHISPER_BIN=off)' });
   });
 
   it('file của whisper:dev đã bị xoá thì bỏ qua; không có gì thì nhắc chạy whisper:dev', () => {

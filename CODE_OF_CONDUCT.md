@@ -36,7 +36,7 @@ This Code of Conduct applies within all community spaces, and also applies when 
 
 ## Enforcement
 
-Instances of abusive, harassing, or otherwise unacceptable behavior may be reported to the community leaders responsible for enforcement privately through the maintainer of this repository: open a private report at <https://github.com/quangphung218/hootnote/security/advisories/new> and start the title with "Conduct", or use GitHub's "Report abuse" for content on GitHub. All complaints will be reviewed and investigated promptly and fairly.
+Instances of abusive, harassing, or otherwise unacceptable behavior may be reported to the community leaders responsible for enforcement privately through the maintainer of this repository: open a private report at <https://github.com/quangphung218/tawny/security/advisories/new> and start the title with "Conduct", or use GitHub's "Report abuse" for content on GitHub. All complaints will be reviewed and investigated promptly and fairly.
 
 All community leaders are obligated to respect the privacy and security of the reporter of any incident.
 

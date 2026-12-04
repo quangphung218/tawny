@@ -1,4 +1,4 @@
-# Rà soát E2E Cú Nốt (T104)
+# Rà soát E2E Tawny (T104)
 
 Ngày rà: 09/10/2026. Đối chiếu 118 ca trong `docs/spec/ca-kiem-thu.csv` với test hiện có, viết test cho ca thiếu, ghi lại lỗi tìm được. Không sửa code app (`src/`).
 

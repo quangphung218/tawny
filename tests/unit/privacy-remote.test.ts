@@ -99,11 +99,11 @@ describe('llmChat: Chỉ trên máy chặn trước mọi request', () => {
   });
   it('nhà cung cấp đám mây (Thử lại trên bản tạo bằng Anthropic) cũng bị chặn khi Chỉ trên máy bật', async () => {
     const chat = vi.fn();
-    (window as any).cuNot = { platform: 'darwin', ai: { chat } };
+    (window as any).tawny = { platform: 'darwin', ai: { chat } };
     try {
       await expect(llmChat({ messages: [{ role: 'user', content: 'x' }], use: { provider: 'anthropic', model: 'claude-a' } })).rejects.toMatchObject({ kind: 'local-only', provider: 'anthropic' });
       expect(chat).not.toHaveBeenCalled();
-    } finally { delete (window as any).cuNot; }
+    } finally { delete (window as any).tawny; }
   });
   it('model trên máy vẫn chạy khi Chỉ trên máy bật', async () => {
     const { calls } = stubOllama();

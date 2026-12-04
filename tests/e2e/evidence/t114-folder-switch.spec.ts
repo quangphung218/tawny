@@ -17,7 +17,7 @@ const SHOT = MODE === 'before' || MODE === 'after' ? MODE : '';
 test.skip(!SHOT, 'chỉ chạy khi đặt T114_SHOT=before hoặc T114_SHOT=after');
 const DIR = path.join(process.cwd(), 'docs', 't114-evidence');
 const OUT = path.join(DIR, SHOT || 'none');
-const STORE_KEY = 'hat-ghi-chu-proto-v1';
+const STORE_KEY = 'tawny-v1';
 const SLOTS = [0, 33, 67, 100, 133, 167, 200, 300];
 const SWITCHES: [string, string][] = [['khach-hang', 'Tất cả → Khách hàng'], ['all', 'Khách hàng → Tất cả']];
 

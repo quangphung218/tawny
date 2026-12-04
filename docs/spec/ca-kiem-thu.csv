@@ -112,7 +112,7 @@ AI-14,P3,Model AI,10.9 Màn Model AI,Cửa sổ hẹp,"Thu cửa sổ dưới 11
 OB-01,P1,Onboarding,10.10 Onboarding,Lần đầu mở app,Cài đặt › Dữ liệu › Đặt lại dữ liệu demo,Tải lại trang,"Hiện ""Bước 1 / 2"", 2 chấm tiến độ, focus ở ô tên",
 OB-02,P2,Onboarding,10.10 Onboarding,Có nhập tên,Như OB-01,"Gõ ""Tuấn Anh"", bấm Tiếp tục (hoặc Enter)","Sang ""Bước 2 / 2"". Vào app xong, lời chào trên Trang chủ dùng tên Tuấn Anh",
 OB-03,P2,Onboarding,10.10 Onboarding,Bỏ trống tên,Như OB-01,"Để trống ô tên, bấm Tiếp tục","Không báo lỗi, sang bước 2. Vào app xong, app gọi ""bạn""",
-OB-04,P1,Onboarding,10.10 Onboarding,Chưa tích đồng ý,Đang ở bước 2,Bấm Đồng ý và bắt đầu khi chưa tích,"Không vào app. Lỗi đỏ ""Tích vào ô này để bắt đầu dùng Cú Nốt."", focus về ô tích, trình đọc màn hình đọc câu lỗi",
+OB-04,P1,Onboarding,10.10 Onboarding,Chưa tích đồng ý,Đang ở bước 2,Bấm Đồng ý và bắt đầu khi chưa tích,"Không vào app. Lỗi đỏ ""Tích vào ô này để bắt đầu dùng Tawny."", focus về ô tích, trình đọc màn hình đọc câu lỗi",
 OB-05,P1,Onboarding,10.10 Onboarding,Tích đồng ý rồi bắt đầu,Đang ở bước 2,"Tích ô, bấm Đồng ý và bắt đầu","Nút hết mờ khi tích. Vào Trang chủ, thông báo ""Chào mừng …! Lịch, mẫu ghi chú và ngôn ngữ đổi được trong Cài đặt."" Cài đặt › Quyền riêng tư ghi ""Bạn đã đồng ý ngày …""",
 OB-06,P3,Onboarding,10.10 Onboarding,Quay lại bước 1,"Đã nhập tên, đang ở bước 2",Bấm Quay lại,"Về bước 1, tên đã nhập vẫn còn",
 OB-07,P2,Onboarding,10.10 Onboarding,Giá trị mặc định,Vừa xong OB-05,Xem Cài đặt và Trang chủ,"Ngôn ngữ tiếng Việt, mẫu mặc định Chung, lịch chưa kết nối, không có thẻ Sắp họp",

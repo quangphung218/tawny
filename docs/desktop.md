@@ -1,6 +1,6 @@
 # Bản desktop: tham chiếu kỹ thuật
 
-Trang này mô tả chi tiết bản desktop (Electron) cho người phát triển: whisper.cpp đóng gói sẵn, cách đóng gói và kiểm bản `.app`, menubar và popup nổi, kết nối model AI trên mạng, `cunot-helper` (âm thanh của máy, lịch, phát hiện app họp), người nói trong lời thoại, cách kiểm thủ công. Cài đặt và các lệnh thường dùng nằm ở [phat-trien.md](phat-trien.md); hướng dẫn cho người dùng ở [huong-dan-su-dung.md](huong-dan-su-dung.md).
+Trang này mô tả chi tiết bản desktop (Electron) cho người phát triển: whisper.cpp đóng gói sẵn, cách đóng gói và kiểm bản `.app`, menubar và popup nổi, kết nối model AI trên mạng, `tawny-helper` (âm thanh của máy, lịch, phát hiện app họp), người nói trong lời thoại, cách kiểm thủ công. Cài đặt và các lệnh thường dùng nằm ở [phat-trien.md](phat-trien.md); hướng dẫn cho người dùng ở [huong-dan-su-dung.md](huong-dan-su-dung.md).
 
 Bản desktop tự chạy `whisper-server` của whisper.cpp khi mở app và dùng nó làm cách tạo lời thoại mặc định, không cần cấu hình gì (docs/spec/ban-giao-dev.md mục 5, quyen-va-chinh-sach.md mục 3).
 
@@ -28,16 +28,16 @@ npm run dist:win        # release/Tawny-<version>-win-x64.exe (chạy trên Wind
 `npm run dist:mac` chạy `scripts/whisper-bundle.mjs`, `scripts/build-native.mjs` và `scripts/fetch-diarize.mjs` mỗi script hai lần (trước và sau `electron-builder`), rồi chạy thử app:
 
 1. Trước khi build: lấy `whisper-server` từ `resources/whisper/bin` (`fetch-whisper.sh`), không có thì từ `resources/whisper-dev/bin` (`whisper:dev`). Lấy model `WHISPER_MODEL` (mặc định `ggml-small-q5_1.bin`) từ `resources/whisper/models`, không có thì từ `resources/whisper-dev/models`, và kiểm SHA-256. Lấy model VAD từ `vad/` theo cùng thứ tự, kiểm SHA-256. Chép binary, các thư viện ngoài hệ thống mà binary cần (ví dụ `libomp` của Homebrew, đổi đường dẫn sang `@executable_path` rồi ký ad-hoc lại), đúng một model và model VAD vào `resources/whisper-bundle/` (không commit).
-2. Trước khi build: `scripts/build-native.mjs` build `cunot-helper` từ `native/cunot-helper/*.swift` (`xcrun swiftc`, `arm64-apple-macos13.0`), ký ad-hoc với hardened runtime và `build/entitlements.mac.plist` vào `resources/native/` (không commit), rồi chạy `cunot-helper audio-tap --probe`. Thiếu Xcode Command Line Tools hay `swiftc` thì dừng và in `xcode-select --install`.
+2. Trước khi build: `scripts/build-native.mjs` build `tawny-helper` từ `native/tawny-helper/*.swift` (`xcrun swiftc`, `arm64-apple-macos13.0`), ký ad-hoc với hardened runtime và `build/entitlements.mac.plist` vào `resources/native/` (không commit), rồi chạy `tawny-helper audio-tap --probe`. Thiếu Xcode Command Line Tools hay `swiftc` thì dừng và in `xcode-select --install`.
 3. Trước khi build: `scripts/fetch-diarize.mjs` tải model segmentation pyannote-3.0 và embedding 3D-Speaker CAM++ của sherpa-onnx vào `resources/diarize/`, và gói `sherpa-onnx-v1.13.8-osx-arm64-shared-no-tts.tar.bz2` (release chính thức của k2-fsa/sherpa-onnx) vào `resources/diarize-src/`; cả hai không commit, kiểm SHA-256 cố định trong script, file đã khớp thì không tải lại. Script chép `bin/sherpa-onnx-offline-speaker-diarization` cùng các thư viện ngoài hệ thống mà nó cần vào `resources/diarize/bin/` (đổi đường dẫn sang `@executable_path`, ký ad-hoc lại). `electron-builder.yml` chép model và `bin/` vào `Tawny.app/Contents/Resources/diarize`.
 4. Sau `electron-builder`: kiểm `release/mac-arm64/Tawny.app/Contents/Resources/whisper` có `bin/whisper-server` chạy được, app sẽ chọn đúng model, có `vad/ggml-silero-v5.1.2.bin`, mọi thư viện ngoài hệ thống nằm cạnh binary, rồi in danh sách file.
-5. Sau đó: kiểm `Tawny.app/Contents/Resources/native/cunot-helper` là arm64, in minos (`otool -l`) và dừng nếu lớn hơn 13.0, đã ký và `audio-tap --probe` in đúng một dòng JSON. Kết quả `{"ok":false,"kind":"permission",…}` vẫn đạt: quyền thu âm thanh hệ thống tính cho app chạy lệnh (Terminal), không phải `Tawny.app`.
+5. Sau đó: kiểm `Tawny.app/Contents/Resources/native/tawny-helper` là arm64, in minos (`otool -l`) và dừng nếu lớn hơn 13.0, đã ký và `audio-tap --probe` in đúng một dòng JSON. Kết quả `{"ok":false,"kind":"permission",…}` vẫn đạt: quyền thu âm thanh hệ thống tính cho app chạy lệnh (Terminal), không phải `Tawny.app`.
 6. Sau đó: `scripts/fetch-diarize.mjs --check-app` kiểm `Tawny.app/Contents/Resources/diarize` có đủ hai file `.onnx` đúng SHA-256, `bin/sherpa-onnx-offline-speaker-diarization` là arm64, mọi thư viện ngoài hệ thống mà binary cần nằm trong `bin/` (`otool -L`) và mọi file có chữ ký hợp lệ (`codesign --verify --strict`). Rồi chạy binary đó trên 1 giây im lặng bằng đúng code của app (`dist-electron/diarize-worker.js`). Thiếu gì thì dừng (mã thoát 1), in thiếu gì và lệnh để có (`node scripts/fetch-diarize.mjs`).
-7. Cuối cùng `scripts/check-packaged-launch.mjs` đọc Electron fuses của `Tawny.app` (phải tắt RunAsNode, NODE_OPTIONS, `--inspect`; bật OnlyLoadAppFromAsar và kiểm hash ASAR, xem `electronFuses` trong `electron-builder.yml`), lệch thì dừng. Rồi chạy file thực thi trong `Tawny.app` (dữ liệu ghi vào thư mục tạm qua `--user-data-dir`: bản đóng gói bỏ qua `CU_NOT_USER_DATA`), đợi 10 giây, rồi tắt app. App phải còn chạy và đã có tiến trình `Helper (Renderer)` (cửa sổ đã mở). App chết sớm thì lệnh dừng (mã thoát 1), in mã thoát, log và tóm tắt crash report mới nhất trong `~/Library/Logs/DiagnosticReports`.
+7. Cuối cùng `scripts/check-packaged-launch.mjs` đọc Electron fuses của `Tawny.app` (phải tắt RunAsNode, NODE_OPTIONS, `--inspect`; bật OnlyLoadAppFromAsar và kiểm hash ASAR, xem `electronFuses` trong `electron-builder.yml`), lệch thì dừng. Rồi chạy file thực thi trong `Tawny.app` (dữ liệu ghi vào thư mục tạm qua `--user-data-dir`: bản đóng gói bỏ qua `TAWNY_USER_DATA`), đợi 10 giây, rồi tắt app. App phải còn chạy và đã có tiến trình `Helper (Renderer)` (cửa sổ đã mở). App chết sớm thì lệnh dừng (mã thoát 1), in mã thoát, log và tóm tắt crash report mới nhất trong `~/Library/Logs/DiagnosticReports`.
 
 Chạy thử riêng một bản đã có: `node scripts/check-packaged-launch.mjs /Applications/Tawny.app --seconds 10`.
 
-Tên gói là `Tawny.app` (`productName: Tawny` trong `electron-builder.yml`), file thực thi `Contents/MacOS/Tawny`, helper `Tawny Helper …`, tên hiển thị Tawny (`CFBundleDisplayName`). Đừng đặt `productName` có dấu: với `Cú Nốt`, bản đóng gói chết ngay lúc nạp main (SIGTRAP). Chỉ đổi tên file thực thi thì chưa đủ. Bản `CuNot.app` cũ trong `/Applications` xoá đi rồi cài `Tawny.app`; dữ liệu vẫn giữ (mục [Đổi tên thành Tawny](#đổi-tên-thành-tawny)).
+Tên gói là `Tawny.app` (`productName: Tawny` trong `electron-builder.yml`), file thực thi `Contents/MacOS/Tawny`, helper `Tawny Helper …`, tên hiển thị Tawny (`CFBundleDisplayName`). Đừng đặt `productName` có dấu: bản đóng gói thoát ngay lúc nạp main (SIGTRAP). Chỉ đổi tên file thực thi thì chưa đủ.
 
 App đóng gói không mở được (crash ngay lúc khởi động) thì chạy:
 
@@ -60,33 +60,11 @@ Thiếu binary, thiếu model, model sai SHA-256 hay thư viện không tìm th�
 
 `electron-builder.yml` chép `resources/whisper-bundle` vào `Tawny.app/Contents/Resources/whisper`. Chạy từ mã nguồn (`npm run electron:dev`) thì app dùng bản của `npm run whisper:dev` nếu có (mục [Chạy dev với whisper.cpp trên máy](#chạy-dev-với-whispercpp-trên-máy)), không thì dùng thẳng `resources/whisper` trong repo.
 
-## Đổi tên thành Tawny
+## Thư mục dữ liệu và key
 
-Từ bản 0.1.0 đóng gói, app tên Tawny: `productName: Tawny`, `appId: app.tawny.desktop` (`electron-builder.yml`), `package.json` có `name: tawny`, `productName: Tawny`. File cài: `Tawny-<version>-<os>-<arch>.<ext>`. Icon giữ nguyên.
+Tawny dùng origin `app://tawny`, khoá localStorage `tawny-v1`, IndexedDB `tawny-audio` và thư mục dữ liệu mặc định của Electron theo `productName`: `~/Library/Application Support/Tawny` (Linux `~/.config/Tawny`, Windows `%APPDATA%\Tawny`).
 
-Mã định danh nội bộ **giữ nguyên**, không đổi theo tên mới:
-
-| Giữ nguyên | Lý do |
-| --- | --- |
-| Origin `app://cu-not` (`electron/main.ts`) | localStorage và IndexedDB khoá theo origin. Đổi origin thì ghi chú, cài đặt, file ghi âm trong IndexedDB của người dùng cũ không đọc được nữa. |
-| Khoá localStorage (`hat-ghi-chu-proto-v1` và các khoá phụ, `src/data/store.ts`) | Cùng lý do: dữ liệu đã lưu dưới các khoá này. |
-| Kênh IPC `cu-not:*`, `window.cuNot` | Chỉ là tên nội bộ giữa preload và tiến trình chính, người dùng không thấy. Đổi thì phải sửa đồng loạt preload, main, renderer, test mà không được gì. |
-| Biến môi trường `CU_NOT_*` | Dùng trong script dev, e2e và CI. Đổi tên làm hỏng lệnh đang dùng, bản đóng gói đã bỏ qua các biến này (`electron/launch-guard.ts`). |
-| `cunot-helper` | Tên file của helper Swift, nằm trong app; đổi tên không mang lại gì. |
-
-### Dữ liệu người dùng cũ
-
-Bản Cú Nốt không có `productName` trong `package.json`, nên Electron lưu dữ liệu ở thư mục tên `hootnote` (đã kiểm trên máy dev ngày 04/12/2026: `~/Library/Application Support/hootnote`). Lần đầu mở Tawny, `legacyUserData` (`electron/window-life.ts`) chọn thư mục như sau, trước khi giữ khoá một instance:
-
-- Thư mục mới `<appData>/Tawny` đã có dữ liệu (có thư mục con `Local Storage`): dùng thư mục mới.
-- Chưa có dữ liệu (không có thư mục hay chỉ có cache Electron tạo sẵn), mà có `<appData>/hootnote` (hoặc `<appData>/CuNot`): dùng thẳng thư mục cũ bằng `app.setPath('userData', …)`. Không chép, không di chuyển; ghi chú, ghi âm, log, `secrets.json` ở nguyên chỗ. Thư mục `Tawny` chỉ có cache thì để nguyên.
-- Không có thư mục cũ nào: dùng thư mục mới.
-
-Thư mục mới tính bằng `path.join(app.getPath('appData'), app.getName())`. Không được gọi `app.getPath('userData')` trước bước này: lời gọi đó tạo thư mục mới, nên thư mục cũ không bao giờ được chọn (lỗi review 04/12/2026).
-
-`<appData>` là `~/Library/Application Support` (macOS), `~/.config` (Linux), `%APPDATA%` (Windows). Có `CU_NOT_USER_DATA` (e2e, dev) hay switch `--user-data-dir` (`scripts/check-packaged-launch.mjs`) thì bỏ qua bước này. Áp cả khi chạy `npm run electron:dev`: trước đây dev và bản đóng gói dùng chung thư mục `hootnote`. Test: `tests/unit/user-data-legacy.test.ts` (3 OS, fs giả) và `tests/e2e/electron/legacy-user-data.spec.ts` (Electron thật, `CU_NOT_APP_DATA` trỏ appData sang thư mục tạm).
-
-API key của nhà cung cấp trên mạng mã hoá bằng `safeStorage`. Trên macOS và Linux, khoá giải mã nằm trong Keychain (libsecret) theo tên app: bản cũ là `hootnote Safe Storage`, bản mới là `Tawny Safe Storage`, nên key cũ không giải mã được. Anh chốt 04/12/2026: chấp nhận nhập lại key. App báo rõ (`electron/secret-read.ts`, `src/desktop/key-notice.ts`): thông báo lúc mở app nêu tên nhà cung cấp và link tới Model AI; ô API key ở Model AI ghi key cũ không đọc được nữa; kiểm kết nối báo cùng lý do. Lưu key mới thì hết báo. Ghi chú và ghi âm không bị ảnh hưởng. Windows (DPAPI, khoá nằm trong `Local State` của userData) không bị.
+API key của nhà cung cấp trên mạng mã hoá bằng `safeStorage`. Trên macOS và Linux, khoá giải mã nằm trong Keychain (libsecret) tên `<productName> Safe Storage`. Khoá đó bị xoá hay tạo lại (đặt lại Keychain, đổi tên app) thì key đã lưu không giải mã được. App báo rõ (`electron/secret-read.ts`, `src/desktop/key-notice.ts`): thông báo lúc mở app nêu tên nhà cung cấp và link tới Model AI; ô API key ở Model AI ghi key cũ không đọc được nữa; kiểm kết nối báo cùng lý do. Lưu key mới thì hết báo. Windows (DPAPI, khoá nằm trong `Local State` của userData) không bị.
 
 ## Linux và Windows
 
@@ -94,7 +72,7 @@ API key của nhà cung cấp trên mạng mã hoá bằng `safeStorage`. Trên 
 
 - whisper.cpp: `bash scripts/fetch-whisper.sh` build `whisper-server` v1.7.6 bằng cmake, link tĩnh, tắt `GGML_NATIVE` (bản build chạy trên CPU có AVX2, không phụ thuộc CPU của máy build) và OpenMP (không cần `libgomp`). Windows dùng CRT tĩnh (`/MT`), không cần Visual C++ Redistributable; script chạy trong Git Bash. `whisper-bundle.mjs` chép binary tĩnh, Linux kiểm thêm bằng `ldd`.
 - Tách người nói: `fetch-diarize.mjs` tải bản dựng sẵn sherpa-onnx v1.13.8 của k2-fsa cho từng OS (`linux-x64-shared-no-tts`, `win-x64-shared-MT-Release-no-tts`), kiểm SHA-256, chép binary và thư viện onnxruntime cạnh nó vào `resources/diarize/bin` (Linux đọc thư viện qua RUNPATH `$ORIGIN`, Windows đọc DLL cạnh `.exe`). Model giống hệt bản macOS.
-- `cunot-helper` chỉ có trên macOS. `build-native.mjs` in "bỏ qua" trên OS khác; `--check-app` kiểm bản đóng gói không chứa helper (`extraResources` của helper nằm trong `mac:`). Preload chỉ đưa `sysAudio`, `calendar`, `meetingDetect` cho renderer trên macOS, nên app không gọi helper, không hỏi lịch định kỳ, không ghi log lỗi lặp. Cài đặt ẩn mục Lịch, Cuộc họp trong lịch, Nhắc trước, App họp dùng micro, Popup nổi (`macOnlyHidden`, `src/config/platform.ts`). Windows vẫn thu âm thanh của máy qua `getDisplayMedia` (loopback); Linux không có loopback trong Chromium nên ẩn thêm lựa chọn "Micro và âm thanh của máy".
+- `tawny-helper` chỉ có trên macOS. `build-native.mjs` in "bỏ qua" trên OS khác; `--check-app` kiểm bản đóng gói không chứa helper (`extraResources` của helper nằm trong `mac:`). Preload chỉ đưa `sysAudio`, `calendar`, `meetingDetect` cho renderer trên macOS, nên app không gọi helper, không hỏi lịch định kỳ, không ghi log lỗi lặp. Cài đặt ẩn mục Lịch, Cuộc họp trong lịch, Nhắc trước, App họp dùng micro, Popup nổi (`macOnlyHidden`, `src/config/platform.ts`). Windows vẫn thu âm thanh của máy qua `getDisplayMedia` (loopback); Linux không có loopback trong Chromium nên ẩn thêm lựa chọn "Micro và âm thanh của máy".
 - Kiểm bản đóng gói: `whisper-bundle.mjs`, `build-native.mjs`, `fetch-diarize.mjs --check-app` và `check-packaged-launch.mjs` đọc đường dẫn theo OS từ `scripts/app-layout.mjs` (`release/linux-unpacked/tawny`, `release/win-unpacked/Tawny.exe`). `check-packaged-launch.mjs` kiểm fuse, `LICENSE` và `THIRD_PARTY_NOTICES.md` trong thư mục tài nguyên, rồi mở app; Linux không màn hình chạy dưới `xvfb-run -a`, Windows đọc tiến trình qua PowerShell.
 
 CI: job `package-smoke` (`.github/workflows/ci.yml`) build `--dir` trên macOS, Ubuntu 22.04, Windows rồi chạy `check-packaged-launch.mjs`, khi push main hoặc PR đổi `electron/**`, `scripts/**`, `electron-builder.yml`, `package*.json`. Bản smoke không có whisper và model (app chạy được khi thiếu chúng).
@@ -111,7 +89,7 @@ Cập nhật trong app (`electron/updater.ts`, quyết định ở `electron/upd
 | macOS | Chỉ báo, nút Download mở trang release. Squirrel.Mac từ chối app chỉ ký ad-hoc, nên không gọi `quitAndInstall`. Khi có Developer ID và notarize: đổi `updateMode` cho `darwin` sang `install` (target `zip` đã có để sinh `latest-mac.yml`). |
 | Linux deb | Chỉ báo, nút Download. Không tự cài vì cần quyền root. |
 
-Kiểm 30 giây sau khi mở rồi mỗi 6 giờ, chỉ khi công tắc "Check for updates automatically" (Cài đặt › Updates, lưu ở `userData/updates.json`, mặc định bật) đang bật; "Check now" kiểm ngay. App chỉ gọi `https://github.com/quangphung218/hootnote/releases`, không gửi dữ liệu nào khác. electron-updater kiểm sha512 theo `latest*.yml`; bản bằng hay thấp hơn bản đang chạy bị bỏ qua (`isNewer`, `allowDowngrade: false`). Lỗi mạng lúc tự kiểm thì im lặng, lần sau thử lại. Chạy từ mã nguồn (không có `app-update.yml`) thì mục Updates hiện "not available". Chữ của mục này nằm ở vùng `updates` của từ điển (`src/i18n/en/updates.ts`, `src/i18n/vi/updates.ts`), gọi qua `t()`.
+Kiểm 30 giây sau khi mở rồi mỗi 6 giờ, chỉ khi công tắc "Check for updates automatically" (Cài đặt › Updates, lưu ở `userData/updates.json`, mặc định bật) đang bật; "Check now" kiểm ngay. App chỉ gọi `https://github.com/quangphung218/tawny/releases`, không gửi dữ liệu nào khác. electron-updater kiểm sha512 theo `latest*.yml`; bản bằng hay thấp hơn bản đang chạy bị bỏ qua (`isNewer`, `allowDowngrade: false`). Lỗi mạng lúc tự kiểm thì im lặng, lần sau thử lại. Chạy từ mã nguồn (không có `app-update.yml`) thì mục Updates hiện "not available". Chữ của mục này nằm ở vùng `updates` của từ điển (`src/i18n/en/updates.ts`, `src/i18n/vi/updates.ts`), gọi qua `t()`.
 
 ## Icon app
 
@@ -119,7 +97,7 @@ Nguồn là SVG 1024×1024 trong `assets/icon/` (3 mẫu, so ở `docs/icon-prev
 
 ```bash
 npm run icons:build                                   # mẫu mặc định (SOURCE trong scripts/build-icons.mjs)
-npm run icons:build -- assets/icon/cunot-b-wave.svg   # thử mẫu khác
+npm run icons:build -- assets/icon/tawny-b-wave.svg   # thử mẫu khác
 ```
 
 Script cần Chromium của Playwright và `iconutil` (macOS), sinh ra `build/icon.icns` (`mac.icon`), `build/icon.png` (cửa sổ và Dock khi `npm run electron:dev`), `build/icons/<cỡ>x<cỡ>.png` từ 16 đến 1024, `public/favicon-16.png`, `public/favicon-32.png`, `public/apple-touch-icon.png`.
@@ -128,12 +106,12 @@ Icon menubar vẽ từ `assets/icon/tray.svg` (không ghi) và `assets/icon/tray
 
 ## App làm gì khi khởi động
 
-- Tiến trình chính (`electron/whisper.ts`) chọn cổng trống trên `127.0.0.1` theo thứ tự: cổng `17821`, cổng lần trước (lưu ở `userData/whisper.json`), cổng trống bất kỳ. `17821` trống lại thì lần mở sau quay về `17821`. Phải bỏ cổng ưu tiên thì log ghi lý do và cổng đã chọn. Mọi cổng đều bận thì log ghi rõ đã thử những cổng nào, app không chạy server. Sau đó chạy `whisper-server -m <model> --host 127.0.0.1 --port <cổng> --request-path /<32 ký tự hex> -nc --suppress-nst --vad -vm <model VAD>`. Đường dẫn `--request-path` sinh ngẫu nhiên mỗi lần mở app, giữ nguyên khi server tự khởi động lại; địa chỉ báo cho renderer là `http://127.0.0.1:<cổng>/<đường dẫn>`, log ghi `/<ẩn>` thay cho đường dẫn. whisper.cpp trả `Access-Control-Allow-Origin: *` và có `/load` nạp model từ đường dẫn bất kỳ, nên không có đường dẫn này thì trang web khác không gọi được server (#77). Không có `vad/ggml-silero-v5.1.2.bin` (hay file ở `CU_NOT_WHISPER_VAD`) thì bỏ `--vad -vm`.
+- Tiến trình chính (`electron/whisper.ts`) chọn cổng trống trên `127.0.0.1` theo thứ tự: cổng `17821`, cổng lần trước (lưu ở `userData/whisper.json`), cổng trống bất kỳ. `17821` trống lại thì lần mở sau quay về `17821`. Phải bỏ cổng ưu tiên thì log ghi lý do và cổng đã chọn. Mọi cổng đều bận thì log ghi rõ đã thử những cổng nào, app không chạy server. Sau đó chạy `whisper-server -m <model> --host 127.0.0.1 --port <cổng> --request-path /<32 ký tự hex> -nc --suppress-nst --vad -vm <model VAD>`. Đường dẫn `--request-path` sinh ngẫu nhiên mỗi lần mở app, giữ nguyên khi server tự khởi động lại; địa chỉ báo cho renderer là `http://127.0.0.1:<cổng>/<đường dẫn>`, log ghi `/<ẩn>` thay cho đường dẫn. whisper.cpp trả `Access-Control-Allow-Origin: *` và có `/load` nạp model từ đường dẫn bất kỳ, nên không có đường dẫn này thì trang web khác không gọi được server (#77). Không có `vad/ggml-silero-v5.1.2.bin` (hay file ở `TAWNY_WHISPER_VAD`) thì bỏ `--vad -vm`.
 - Có nhiều model trong `models/` thì dùng `ggml-large-v3-turbo-q5_0.bin` nếu có, không thì file `ggml-*.bin` đầu tiên theo tên. Model VAD nằm ở `vad/`, không đặt vào `models/`.
 - Mỗi lần tạo lời thoại, renderer gửi thêm `no_context=true`, `suppress_nst=true` (có tác dụng cả với server người dùng tự chạy). Khi ghép lời thoại (`whisperLines`, `src/transcript/whisper.ts`), app bỏ đoạn có `no_speech_prob > 0.6` và `avg_logprob < -1`, và bỏ đoạn lặp lại đoạn liền trước (so không kể hoa thường, dấu câu, chữ số; câu từ 3 chữ trở lên). File im lặng thì không có đoạn nào.
-- Log của server: `<userData>/logs/whisper-server.log`. Electron đặt `userData` theo `productName` trong `package.json` (`Tawny`), không có thì theo `name`. Máy mới: `~/Library/Application Support/Tawny/logs/whisper-server.log` (Linux `~/.config/Tawny`, Windows `%APPDATA%\Tawny`). Máy đã dùng Cú Nốt thì vẫn là thư mục cũ (mục [Đổi tên thành Tawny](#đổi-tên-thành-tawny)). Hộp lỗi whisper trong app lấy đường dẫn này từ tiến trình chính (`window.cuNot.whisper.log`).
+- Log của server: `<userData>/logs/whisper-server.log`. Electron đặt `userData` theo `productName` trong `package.json` (`Tawny`), không có thì theo `name`. Máy mới: `~/Library/Application Support/Tawny/logs/whisper-server.log` (Linux `~/.config/Tawny`, Windows `%APPDATA%\Tawny`). Hộp lỗi whisper trong app lấy đường dẫn này từ tiến trình chính (`window.tawny.whisper.log`).
 - Server chết khi app đang chạy thì tự khởi động lại một lần trên cùng cổng. Thoát app (⌘Q) thì server bị tắt (SIGTERM, sau 2 giây là SIGKILL).
-- Địa chỉ server và đường dẫn log được báo cho giao diện qua preload (`window.cuNot.whisper.endpoint`, `window.cuNot.whisper.log`).
+- Địa chỉ server và đường dẫn log được báo cho giao diện qua preload (`window.tawny.whisper.endpoint`, `window.tawny.whisper.log`).
 - Trên macOS app chạy nền khi đóng cửa sổ, có icon menubar và popup nổi, xem [Menubar, popup và chạy nền](#menubar-popup-và-chạy-nền).
 
 Trong giao diện:
@@ -149,8 +127,8 @@ Ghi âm, phát hiện app họp và hẹn giờ tự dừng đều chạy trong 
 ### Cửa sổ chính ẩn khi đóng
 
 - Trên macOS, bấm đóng (nút đỏ, ⌘W) chỉ ẩn cửa sổ (`shouldHideOnClose`, `electron/window-life.ts`); renderer không bị huỷ. Cửa sổ đang toàn màn hình thì thoát toàn màn hình rồi mới ẩn.
-- Cờ `quitting` (`electron/main.ts`) bật ở `before-quit` (⌘Q, Thoát Cú Nốt trên menubar, `app.quit()`): khi đó cửa sổ đóng thật. Đang ghi thì `will-prevent-unload` hỏi "Ở lại / Vẫn đóng"; chọn Ở lại thì `quitting` về `false`, lần đóng sau lại chỉ ẩn.
-- Bấm icon trên Dock (`activate`) hay Mở Cú Nốt trên menubar gọi `showMainWindow()`: hiện lại đúng cửa sổ đang ẩn, không tạo cửa sổ thứ hai.
+- Cờ `quitting` (`electron/main.ts`) bật ở `before-quit` (⌘Q, Thoát Tawny trên menubar, `app.quit()`): khi đó cửa sổ đóng thật. Đang ghi thì `will-prevent-unload` hỏi "Ở lại / Vẫn đóng"; chọn Ở lại thì `quitting` về `false`, lần đóng sau lại chỉ ẩn.
+- Bấm icon trên Dock (`activate`) hay Mở Tawny trên menubar gọi `showMainWindow()`: hiện lại đúng cửa sổ đang ẩn, không tạo cửa sổ thứ hai.
 - Cửa sổ chính đặt `backgroundThrottling: false` để hẹn giờ (đồng hồ ghi, tự dừng 3 giây, đếm im lặng) không bị Chromium hãm khi cửa sổ ẩn. Mức âm cho phần đếm im lặng đo trong `rec.timer` mỗi giây (`src/recording/capture.ts`), không dựa vào `requestAnimationFrame`.
 - Windows và Linux: đóng cửa sổ cuối là thoát app như cũ.
 
@@ -160,8 +138,8 @@ Ghi âm, phát hiện app họp và hẹn giờ tự dừng đều chạy trong 
 
 | Trạng thái | Icon và chữ cạnh icon | Menu |
 | --- | --- | --- |
-| Không ghi | Cú, không có chữ | Không ghi · Bắt đầu ghi · Mở Cú Nốt · Thoát Cú Nốt |
-| Đang ghi | Cú có chấm tròn, đồng hồ `mm:ss` | Đang ghi: <tiêu đề> · Dừng ghi · Mở Cú Nốt · Thoát Cú Nốt |
+| Không ghi | Cú, không có chữ | Không ghi · Bắt đầu ghi · Mở Tawny · Thoát Tawny |
+| Đang ghi | Cú có chấm tròn, đồng hồ `mm:ss` | Đang ghi: <tiêu đề> · Dừng ghi · Mở Tawny · Thoát Tawny |
 | Tạm dừng | Như đang ghi, đồng hồ thêm `⏸` | Tạm dừng: <tiêu đề> · Dừng ghi · … |
 
 - Renderer (`src/desktop/menubar.ts`) đọc trạng thái ghi mỗi giây và gửi khi đổi, nên menubar trễ tối đa 1 giây.
@@ -198,16 +176,16 @@ Renderer tự dừng (như bấm Dừng ghi) và báo lý do bằng toast, khôn
 
 | Kênh | Chiều | Nội dung | Trong renderer |
 | --- | --- | --- | --- |
-| `cu-not:rec-state` | cửa sổ chính → chính | `{ active, paused, seconds, title }` | `window.cuNot.tray.state` |
-| `cu-not:tray-action` | chính → cửa sổ chính | `'start'`, `'stop'` | `window.cuNot.tray.onAction` |
-| `cu-not:popup-show` | cửa sổ chính → chính | thẻ `{ kind: 'app', app, short }` hoặc `{ kind: 'cal', title, start, left }`, kèm `consent`, `theme` | `window.cuNot.popup.show` |
-| `cu-not:popup-hide` | cửa sổ chính → chính | | `window.cuNot.popup.hide` |
-| `cu-not:popup-show`, `cu-not:popup-leave` | chính → popup | thẻ cần vẽ; sắp ẩn (chạy hiệu ứng mờ ra) | `window.cuNotPopup.onShow`, `onLeave` |
-| `cu-not:popup-size`, `cu-not:popup-hover`, `cu-not:popup-act` | popup → chính | chiều cao thật; rê chuột; `'rec'`, `'dismiss'`, `'mute'` | `window.cuNotPopup.resize`, `hover`, `act` |
-| `cu-not:popup-action` | chính → cửa sổ chính | `'rec'`, `'dismiss'`, `'mute'` | `window.cuNot.popup.onAction` |
-| `cu-not:power` | chính → cửa sổ chính | `'suspend'`, `'resume'` | `window.cuNot.power.onEvent` |
+| `tawny:rec-state` | cửa sổ chính → chính | `{ active, paused, seconds, title }` | `window.tawny.tray.state` |
+| `tawny:tray-action` | chính → cửa sổ chính | `'start'`, `'stop'` | `window.tawny.tray.onAction` |
+| `tawny:popup-show` | cửa sổ chính → chính | thẻ `{ kind: 'app', app, short }` hoặc `{ kind: 'cal', title, start, left }`, kèm `consent`, `theme` | `window.tawny.popup.show` |
+| `tawny:popup-hide` | cửa sổ chính → chính | | `window.tawny.popup.hide` |
+| `tawny:popup-show`, `tawny:popup-leave` | chính → popup | thẻ cần vẽ; sắp ẩn (chạy hiệu ứng mờ ra) | `window.tawnyPopup.onShow`, `onLeave` |
+| `tawny:popup-size`, `tawny:popup-hover`, `tawny:popup-act` | popup → chính | chiều cao thật; rê chuột; `'rec'`, `'dismiss'`, `'mute'` | `window.tawnyPopup.resize`, `hover`, `act` |
+| `tawny:popup-action` | chính → cửa sổ chính | `'rec'`, `'dismiss'`, `'mute'` | `window.tawny.popup.onAction` |
+| `tawny:power` | chính → cửa sổ chính | `'suspend'`, `'resume'` | `window.tawny.power.onEvent` |
 
-Tiến trình chính kiểm nơi gửi: `rec-state` và `popup-show`/`popup-hide` chỉ nhận từ trang `app://cu-not` không phải popup; tin của popup chỉ nhận từ đúng `webContents` của popup. Thẻ được kiểm kiểu và cắt độ dài (`parsePopupCard`).
+Tiến trình chính kiểm nơi gửi: `rec-state` và `popup-show`/`popup-hide` chỉ nhận từ trang `app://tawny` không phải popup; tin của popup chỉ nhận từ đúng `webContents` của popup. Thẻ được kiểm kiểu và cắt độ dài (`parsePopupCard`).
 
 ## Model AI trên mạng (OpenAI, Anthropic, Google, Deepgram)
 
@@ -235,7 +213,7 @@ Mỗi lần gọi hết giờ sau 10 giây. Gặp 429 hoặc 503, Kết nối t�
 
 ### Tóm tắt và hỏi đáp qua nhà cung cấp trên mạng
 
-Renderer gửi `cu-not:ai-chat` (provider, model, messages, json, temperature) sang tiến trình chính; `electron/cloud-chat.ts` dựng request bằng key đã lưu, đọc stream và gửi từng mẩu chữ về qua `cu-not:ai-chat-text`. Prompt tóm tắt, hỏi đáp và bộ phân tích JSON dùng chung với Ollama, LM Studio (`src/ai/summary.ts`, `src/ai/chat.ts`).
+Renderer gửi `tawny:ai-chat` (provider, model, messages, json, temperature) sang tiến trình chính; `electron/cloud-chat.ts` dựng request bằng key đã lưu, đọc stream và gửi từng mẩu chữ về qua `tawny:ai-chat-text`. Prompt tóm tắt, hỏi đáp và bộ phân tích JSON dùng chung với Ollama, LM Studio (`src/ai/summary.ts`, `src/ai/chat.ts`).
 
 | Nhà cung cấp | API | Request |
 | --- | --- | --- |
@@ -244,8 +222,8 @@ Renderer gửi `cu-not:ai-chat` (provider, model, messages, json, temperature) s
 | Google | `POST https://generativelanguage.googleapis.com/v1beta/models/<model>:streamGenerateContent?alt=sse` (`x-goog-api-key`) | `systemInstruction`, `contents` với vai `user`/`model`, `generationConfig.temperature`; tóm tắt thêm `responseMimeType: application/json` |
 
 - Model không nhận `temperature` hoặc `response_format` (HTTP 400 nhắc tên tham số): gửi lại một lần không có tham số đó.
-- Máy chủ quá tải hoặc gọi quá nhanh (HTTP 408, 429, 500, 502, 503, 504, 529 của Anthropic), hoặc đứt mạng trước khi nhận chữ nào: tiến trình chính tự gọi lại tối đa 3 lần, chờ khoảng 1, 2, 4 giây (có jitter, mỗi lần không quá 8 giây, tổng không quá 30 giây); máy chủ gửi `Retry-After` thì chờ đúng bấy nhiêu, quá trần thì báo lỗi ngay. Trong lúc chờ, hộp tiến trình ghi "Máy chủ <tên> đang bận. Đang thử lại (n/3)…" (`cu-not:ai-chat-retry`). Không gọi lại khi 429 vì hết hạn mức (OpenAI `insufficient_quota`, Google hạn mức theo ngày), khi 400, 401, 403, 404, khi đã nhận một phần câu trả lời, hay khi người dùng bấm Huỷ.
-- Hết giờ tính theo lúc im lặng, không theo tổng thời gian: máy chủ không gửi byte nào trong 120 giây (chờ phần đầu, hoặc giữa hai mẩu stream) thì huỷ request. Câu trả lời dài vẫn stream tiếp miễn còn chữ về; trần tổng 10 phút chỉ chặn stream không bao giờ kết thúc. Bấm Huỷ ở hộp tóm tắt thì tiến trình chính huỷ request (`cu-not:ai-chat-abort`).
+- Máy chủ quá tải hoặc gọi quá nhanh (HTTP 408, 429, 500, 502, 503, 504, 529 của Anthropic), hoặc đứt mạng trước khi nhận chữ nào: tiến trình chính tự gọi lại tối đa 3 lần, chờ khoảng 1, 2, 4 giây (có jitter, mỗi lần không quá 8 giây, tổng không quá 30 giây); máy chủ gửi `Retry-After` thì chờ đúng bấy nhiêu, quá trần thì báo lỗi ngay. Trong lúc chờ, hộp tiến trình ghi "Máy chủ <tên> đang bận. Đang thử lại (n/3)…" (`tawny:ai-chat-retry`). Không gọi lại khi 429 vì hết hạn mức (OpenAI `insufficient_quota`, Google hạn mức theo ngày), khi 400, 401, 403, 404, khi đã nhận một phần câu trả lời, hay khi người dùng bấm Huỷ.
+- Hết giờ tính theo lúc im lặng, không theo tổng thời gian: máy chủ không gửi byte nào trong 120 giây (chờ phần đầu, hoặc giữa hai mẩu stream) thì huỷ request. Câu trả lời dài vẫn stream tiếp miễn còn chữ về; trần tổng 10 phút chỉ chặn stream không bao giờ kết thúc. Bấm Huỷ ở hộp tóm tắt thì tiến trình chính huỷ request (`tawny:ai-chat-abort`).
 - Câu trả lời chỉ tính là xong khi stream có dấu kết thúc (OpenAI `finish_reason`, Anthropic `message_stop`, Google `finishReason`). Thiếu dấu kết thúc, dừng vì trần token (`length`, `max_tokens`, `MAX_TOKENS`) hay vì bộ lọc nội dung (`content_filter`, `refusal`, `SAFETY`…) thì báo lỗi, không lưu bản cụt. Ollama và LM Studio theo cùng luật (`done: true`, `finish_reason`); dòng `error` giữa stream thì báo lời của server.
 - Giới hạn đầu vào: cùng trần ước lượng 16K token như Ollama (`src/ai/llm.ts`). Lời thoại dài được chia phần, tóm tắt từng phần rồi gộp; Ghi chú tay quá dài thì chặn trước khi gửi, không tốn phí. Nhà cung cấp vẫn trả lỗi quá dài thì báo như bảng dưới.
 - Lỗi về renderer chỉ gồm loại lỗi và mã HTTP, không có key hay body thô.
@@ -264,14 +242,14 @@ Renderer gửi `cu-not:ai-chat` (provider, model, messages, json, temperature) s
 | Máy chủ vẫn quá tải sau khi đã tự gọi lại (500, 502, 503, 504, 529) | Máy chủ <tên> đang quá tải (mã <mã HTTP>), đã tự thử lại nhưng chưa được. Đợi vài phút rồi thử lại, hoặc đổi sang model khác (ví dụ bản Flash / bản mini / bản Haiku). |
 | Máy chủ lỗi (mã khác, 400 khác) | Máy chủ <tên> đang lỗi (mã <mã HTTP>). |
 | Chưa có key | Cần API key của <tên>. |
-| Bản web, hoặc tiến trình chính không nhận lệnh | Kết nối <tên> cần bản desktop Cú Nốt. / Chưa kết nối được <tên>. Thoát hẳn Cú Nốt (⌘Q) rồi mở lại. |
+| Bản web, hoặc tiến trình chính không nhận lệnh | Kết nối <tên> cần bản desktop Tawny. / Chưa kết nối được <tên>. Thoát hẳn Tawny (⌘Q) rồi mở lại. |
 
 Tóm tắt lỗi (trừ nội dung quá dài và JSON sai định dạng) ghi vào `pstatus` của nhà cung cấp để màn Model AI hiện "Lỗi" như khi Kết nối thất bại. Không bao giờ rơi về kết quả mẫu.
 
 ### Key ở đâu
 
 - Key được mã hoá bằng Electron `safeStorage` (Keychain trên macOS) và lưu trong `userData`, không nằm trong `localStorage`.
-- Renderer gửi key sang tiến trình chính đúng một lần, lúc bấm Kết nối (`cu-not:ai-connect`). Tiến trình chính gọi API bằng `net.fetch`, rồi chỉ trả về danh sách model, loại lỗi và gợi ý `••••` + 4 ký tự cuối. Không có lệnh IPC nào trả key về renderer.
+- Renderer gửi key sang tiến trình chính đúng một lần, lúc bấm Kết nối (`tawny:ai-connect`). Tiến trình chính gọi API bằng `net.fetch`, rồi chỉ trả về danh sách model, loại lỗi và gợi ý `••••` + 4 ký tự cuối. Không có lệnh IPC nào trả key về renderer.
 - Ô API key luôn để trống; đã có key thì ô ghi "Đã lưu key ••••1234", dòng gợi ý dưới ô ghi "Đã lưu key kết thúc bằng 1234", ô không còn đánh dấu bắt buộc và có nút Xoá key.
 - Key mới chỉ được lưu khi kết nối thành công. Kết nối thất bại thì key cũ (nếu có) giữ nguyên.
 - Bỏ trống ô key rồi bấm Kết nối lại thì tiến trình chính dùng key đã lưu.
@@ -287,7 +265,7 @@ Tóm tắt lỗi (trừ nội dung quá dài và JSON sai định dạng) ghi v�
 | Mất mạng, hết giờ | Không tới được <tên>. Kiểm tra mạng rồi thử lại. | Kiểm tra mạng, proxy, VPN rồi bấm Kết nối lại. |
 | Máy chủ lỗi (HTTP khác, trả về không phải JSON) | Máy chủ <tên> đang lỗi (mã <mã HTTP>). | Thử lại sau. |
 | Chưa có key | Cần API key của <tên>. | Dán key rồi bấm Kết nối. |
-| Tiến trình chính không nhận lệnh kết nối (IPC bị từ chối, handler lỗi) | Chưa kết nối được <tên>. Thoát hẳn Cú Nốt (⌘Q) rồi mở lại. | Thoát hẳn app bằng ⌘Q rồi mở lại. |
+| Tiến trình chính không nhận lệnh kết nối (IPC bị từ chối, handler lỗi) | Chưa kết nối được <tên>. Thoát hẳn Tawny (⌘Q) rồi mở lại. | Thoát hẳn app bằng ⌘Q rồi mở lại. |
 | Tài khoản không có model nào dùng được | Tài khoản <tên> chưa có model nào dùng được. | Kiểm tra quyền của key hoặc dự án trên trang nhà cung cấp. |
 
 Khi kết nối thất bại, nhãn khối chuyển "Lỗi", lỗi hiện ngay dưới ô key, ô Model khoá. Nhà cung cấp và model đang dùng không đổi.
@@ -298,7 +276,7 @@ Các trường hợp khác:
 - **Model đã chọn không còn trong danh sách**: app bỏ chọn, ô Model ghi "Model <tên> không còn trong danh sách. Chọn model khác."; không tự chọn model khác.
 - **Xoá key**: hộp xác nhận, rồi xoá key khỏi Keychain cùng trạng thái kết nối và model đã chọn của nhà cung cấp đó. Đang dùng nhà cung cấp này thì phải dán key mới, kết nối và chọn lại model.
 
-Bản web không kết nối nhà cung cấp trên mạng: nút Kết nối khoá kèm "Cần bản desktop", ô Model ghi "Kết nối <tên> cần bản desktop Cú Nốt.". Bản web chỉ kết nối được Chrome, whisper.cpp, Ollama, LM Studio.
+Bản web không kết nối nhà cung cấp trên mạng: nút Kết nối khoá kèm "Cần bản desktop", ô Model ghi "Kết nối <tên> cần bản desktop Tawny.". Bản web chỉ kết nối được Chrome, whisper.cpp, Ollama, LM Studio.
 
 ## Kiểm tra với whisper thật
 
@@ -311,8 +289,8 @@ Chạy không đóng gói: `npm run electron:dev` sau bước 1 cũng tự chạ
 
 Biến môi trường dùng khi thử hoặc test, chỉ khi chạy từ mã nguồn (bản đóng gói bỏ qua):
 
-- `CU_NOT_WHISPER_BIN`: đường dẫn whisper-server khác; `off` để không chạy server.
-- `CU_NOT_WHISPER_MODEL`: đường dẫn file model.
+- `TAWNY_WHISPER_BIN`: đường dẫn whisper-server khác; `off` để không chạy server.
+- `TAWNY_WHISPER_MODEL`: đường dẫn file model.
 
 ## Chạy dev với whisper.cpp trên máy
 
@@ -332,34 +310,34 @@ npm run electron:dev    # dòng đầu in whisper đang dùng
 
 Lệnh không tự cài gói hệ thống. Thiếu Xcode Command Line Tools thì chạy `xcode-select --install`, thiếu cmake thì `brew install cmake`, rồi chạy lại.
 
-`npm run electron:dev` (`electron/dev.mjs`) chọn whisper theo thứ tự: `CU_NOT_WHISPER_BIN`/`CU_NOT_WHISPER_MODEL` bạn tự đặt, kết quả của `whisper:dev` (đặt hai biến này và `CU_NOT_WHISPER_VAD` cho Electron), rồi `resources/whisper`. App vẫn tìm whisper và chọn cổng như mục trên (`electron/whisper.ts`): mặc định `127.0.0.1:17821`, cổng bận thì tự lấy cổng khác. `resources/whisper-dev` không được commit. Bản `.app` chỉ nhận binary và đúng model `WHISPER_MODEL` qua `scripts/whisper-bundle.mjs` (mục [Đóng gói và chạy](#đóng-gói-và-chạy)).
+`npm run electron:dev` (`electron/dev.mjs`) chọn whisper theo thứ tự: `TAWNY_WHISPER_BIN`/`TAWNY_WHISPER_MODEL` bạn tự đặt, kết quả của `whisper:dev` (đặt hai biến này và `TAWNY_WHISPER_VAD` cho Electron), rồi `resources/whisper`. App vẫn tìm whisper và chọn cổng như mục trên (`electron/whisper.ts`): mặc định `127.0.0.1:17821`, cổng bận thì tự lấy cổng khác. `resources/whisper-dev` không được commit. Bản `.app` chỉ nhận binary và đúng model `WHISPER_MODEL` qua `scripts/whisper-bundle.mjs` (mục [Đóng gói và chạy](#đóng-gói-và-chạy)).
 
 Kiểm lời thoại thật: `npx playwright test tests/e2e/electron/whisper-dev.spec.ts`. Spec đọc một câu tiếng Việt bằng `say -v Linh` ra file WAV, tải file lên bằng nút Tải file lên ở màn Ghi âm và chờ lời thoại từ whisper-server của `whisper:dev`. Spec thứ hai tải lên 60 giây nhiễu rất nhỏ tự sinh và chờ báo không nghe thấy lời nói nào (0 đoạn). Máy chưa chạy `whisper:dev`, kết quả `whisper:dev` chưa có model VAD, hoặc không có giọng Linh thì ca tương ứng tự bỏ qua.
 
-## cunot-helper: âm thanh của máy, lịch, app họp
+## tawny-helper: âm thanh của máy, lịch, app họp
 
-`cunot-helper` là chương trình Swift (`native/cunot-helper/`) gọi API gốc của macOS mà Electron không có. Tiến trình chính chạy helper làm tiến trình con, nên macOS hỏi và nhớ quyền cho `Tawny.app`. Chạy helper tay trong Terminal thì quyền tính cho Terminal.
+`tawny-helper` là chương trình Swift (`native/tawny-helper/`) gọi API gốc của macOS mà Electron không có. Tiến trình chính chạy helper làm tiến trình con, nên macOS hỏi và nhớ quyền cho `Tawny.app`. Chạy helper tay trong Terminal thì quyền tính cho Terminal.
 
 | Mục | Giá trị |
 | --- | --- |
-| Mã nguồn | `native/cunot-helper/*.swift` (`main.swift`, `AudioTap.swift`, `Calendar.swift`, `MicUsers.swift`, `Output.swift`) |
+| Mã nguồn | `native/tawny-helper/*.swift` (`main.swift`, `AudioTap.swift`, `Calendar.swift`, `MicUsers.swift`, `Output.swift`) |
 | Build | `node scripts/build-native.mjs` (`dist:mac` tự chạy): `xcrun swiftc -O -target arm64-apple-macos13.0` (macOS thấp nhất của Electron 44), ký ad-hoc với hardened runtime và `build/entitlements.mac.plist` |
-| Kết quả build | `resources/native/cunot-helper` (không commit) |
-| Trong `.app` | `Tawny.app/Contents/Resources/native/cunot-helper` (`extraResources` trong `electron-builder.yml`) |
+| Kết quả build | `resources/native/tawny-helper` (không commit) |
+| Trong `.app` | `Tawny.app/Contents/Resources/native/tawny-helper` (`extraResources` trong `electron-builder.yml`) |
 | Kiểm bản đóng gói | `node scripts/build-native.mjs --check-app [đường/dẫn/Tawny.app]`: in minos, báo lỗi nếu lớn hơn 13.0 |
 | Cần | Chạy: macOS 13 trở lên, chip Apple (`audio-tap` cần 14.2, `mic-users` cần 14). Build: Xcode Command Line Tools |
 
 Tiến trình chính tìm helper theo thứ tự (`findHelper` trong `electron/system-audio.ts`):
 
-1. `CU_NOT_HELPER` (chỉ khi chạy từ mã nguồn): đường dẫn helper khác (test e2e trỏ tới `tests/e2e/electron/fake-helper.mjs`); `off` để tắt hẳn. Đường dẫn không tồn tại thì coi như không có helper.
-2. `Contents/Resources/native/cunot-helper` của bản đóng gói.
-3. `resources/native/cunot-helper` trong repo (chạy `npm run electron:dev` sau khi build helper).
+1. `TAWNY_HELPER` (chỉ khi chạy từ mã nguồn): đường dẫn helper khác (test e2e trỏ tới `tests/e2e/electron/fake-helper.mjs`); `off` để tắt hẳn. Đường dẫn không tồn tại thì coi như không có helper.
+2. `Contents/Resources/native/tawny-helper` của bản đóng gói.
+3. `resources/native/tawny-helper` trong repo (chạy `npm run electron:dev` sau khi build helper).
 
 ### Lệnh con
 
 | Lệnh | Dùng ở | Kết quả |
 | --- | --- | --- |
-| `audio-tap --probe` | `dist:mac`, `cu-not:sysaudio-probe` | Một dòng JSON ra stdout: `{"ok":true}` hoặc `{"ok":false,"kind":"permission\|unsupported\|error","detail":…}`; dưới macOS 14.2 là `unsupported` |
+| `audio-tap --probe` | `dist:mac`, `tawny:sysaudio-probe` | Một dòng JSON ra stdout: `{"ok":true}` hoặc `{"ok":false,"kind":"permission\|unsupported\|error","detail":…}`; dưới macOS 14.2 là `unsupported` |
 | `audio-tap` | `electron/system-audio.ts` | PCM float32 LE mono 48000 Hz ra stdout; trạng thái và lỗi JSON từng dòng ra stderr (`{"event":"started","sampleRate":…}`, `{"event":"error","kind":…}`) |
 | `events --status` | `electron/calendar.ts` | Trạng thái quyền lịch, không hỏi: `{"ok":true,"status":"granted\|prompt\|denied","calendars"?:n}` |
 | `events --from <ISO> --to <ISO>` | `electron/calendar.ts` | Chưa hỏi thì macOS hiện hộp xin quyền Lịch, rồi `{"ok":true,"calendars":n,"events":[…]}` hoặc `{"ok":false,"kind":"denied\|error"}` |
@@ -382,11 +360,11 @@ Khoá `Info.plist` nằm trong `mac.extendInfo` của `electron-builder.yml`, en
 
 Nguồn thu "Micro và âm thanh của máy" (`recording.source = 'mic-tab'`) thử lần lượt (`startCapture` trong `src/recording/capture.ts`):
 
-1. `cunot-helper audio-tap` (Core Audio tap): renderer gọi `cu-not:sysaudio-start`, tiến trình chính chạy helper, chia PCM thành mẩu khoảng 100 ms và gửi qua `MessagePortMain`; renderer phát qua `AudioWorkletNode` (`src/recording/sysaudio.ts`).
+1. `tawny-helper audio-tap` (Core Audio tap): renderer gọi `tawny:sysaudio-start`, tiến trình chính chạy helper, chia PCM thành mẩu khoảng 100 ms và gửi qua `MessagePortMain`; renderer phát qua `AudioWorkletNode` (`src/recording/sysaudio.ts`).
 2. `getDisplayMedia`, khi helper không thu được: không có helper (`missing`), helper không chạy được trên máy này (`unsupported`: macOS dưới 14.2, sai kiến trúc, dyld lỗi hoặc thoát mà không in gì), lỗi (`error`) hay 2 giây không có mẩu PCM (`nodata`). Tiến trình chính (`setDisplayMediaRequestHandler` trong `electron/main.ts`) trả màn hình đầu tiên kèm `audio: 'loopback'`, không có hộp chọn. Đường này cần quyền Ghi màn hình.
 3. Chỉ micro, kèm thông báo "Không thu được âm thanh của máy. Mình chỉ ghi từ micro.", khi getDisplayMedia cũng không thu được. Helper báo thiếu quyền (`permission`) thì vào thẳng bước này, thông báo kèm cách mở Cài đặt hệ thống › Quyền riêng tư và bảo mật › Ghi màn hình và âm thanh hệ thống.
 
-Cài đặt › Nâng cao › Quyền của app, hàng "Âm thanh của máy" gọi `cu-not:sysaudio-probe` khi mở màn Cài đặt (nhớ kết quả 30 giây):
+Cài đặt › Nâng cao › Quyền của app, hàng "Âm thanh của máy" gọi `tawny:sysaudio-probe` khi mở màn Cài đặt (nhớ kết quả 30 giây):
 
 | Kết quả probe | Badge |
 | --- | --- |
@@ -406,7 +384,7 @@ Thu được thì file ghi có 2 kênh: kênh 0 là micro, kênh 1 là âm thanh
 3. Mở một video hoặc cuộc họp có tiếng, hoặc chạy `say "Xin chào, đây là thử thu âm thanh của máy"` trong Terminal.
 4. Trang chủ › Ghi âm ngay. Lần đầu macOS hỏi quyền Micro, sau đó hỏi quyền thu âm thanh hệ thống; chọn Cho phép. Thông báo phải là "Đã bắt đầu ghi micro và âm thanh của máy."
 5. Ghi khoảng 15 giây rồi Dừng. Mở Ghi âm, nghe lại file: phải có cả tiếng từ loa, không chỉ tiếng micro.
-6. Thông báo "Không thu được âm thanh của máy. Mình chỉ ghi từ micro." hoặc file không có tiếng loa: mở Cài đặt hệ thống › Quyền riêng tư và bảo mật › Ghi màn hình và âm thanh hệ thống, bật Cú Nốt (có thể hiện là CuNot), thoát hẳn app (⌘Q) rồi mở lại.
+6. Thông báo "Không thu được âm thanh của máy. Mình chỉ ghi từ micro." hoặc file không có tiếng loa: mở Cài đặt hệ thống › Quyền riêng tư và bảo mật › Ghi màn hình và âm thanh hệ thống, bật Tawny (có thể hiện là Tawny), thoát hẳn app (⌘Q) rồi mở lại.
 
 Kiểm tự động trên máy thật: `P4_MACHINE=1 npx playwright test tests/e2e/evidence/p4-machine.spec.ts`. Bước (a) thử `audio-tap --probe` và đo mức âm của helper khi phát `say`, rồi thử getDisplayMedia; sau đó ghi qua giao diện, thử whisper và Ollama thật nếu có. Kết quả ở [docs/p4-evidence/README.md](p4-evidence/README.md) và `docs/p4-evidence/results.json`. Checklist thử tay cho cả gói tính năng: [thu-nghiem/v02-may-that.md](thu-nghiem/v02-may-that.md).
 
@@ -434,7 +412,7 @@ Bật Cài đặt › Tự phát hiện › App họp dùng micro (`settings.det
 | `com.apple.FaceTime` | FaceTime |
 | `com.google.Chrome`, `com.microsoft.edgemac`, `com.apple.Safari`, `company.thebrowser.Browser`, `org.mozilla.firefox`, `com.brave.Browser` | Google Chrome, Microsoft Edge, Safari, Arc, Firefox, Brave, kèm "(có thể là Google Meet)" |
 
-- Tiến trình của Cú Nốt và helper bị bỏ qua.
+- Tiến trình của Tawny và helper bị bỏ qua.
 - App vừa bật micro thì thẻ "<tên app> đang dùng micro" hiện ở góc màn hình, mỗi lần app đó bật micro một lần; không hiện khi đang ghi. Thẻ có Bỏ qua, "Không hỏi với <tên app>", Ghi âm. Đang có cuộc họp trong lịch thì Ghi âm ghi vào ghi chú của cuộc họp đó, không thì tạo ghi chú "Họp <tên app> <giờ>". Cửa sổ chính đang ẩn hay không có focus thì thẻ hiện thêm thành [popup nổi](#popup-nổi-khi-vào-họp).
 - Đang ghi mà app họp nhả micro thì 3 giây sau tự dừng ghi, xem [Tự dừng ghi](#tự-dừng-ghi).
 - Dòng phụ của công tắc: "đang theo dõi", "máy này không hỗ trợ" (không có helper), "lỗi khi theo dõi, tắt rồi bật lại để thử lại" (helper thoát ngang).
@@ -454,7 +432,7 @@ Tách người nói (`src/transcript/diarize.ts`, `electron/diarize.ts`, `electr
 - Renderer gửi WAV 16 kHz mono của kênh máy; tiến trình chính ghi ra file tạm và xoá khi xong.
 - Quá giờ sau 120 giây cộng nửa độ dài audio. Huỷ, quá giờ, lỗi hay chỉ nghe thấy một người thì giữ Tôi / Người bên kia.
 - Tiến trình chính chạy binary C++ của sherpa-onnx, không dùng addon `sherpa-onnx-node`: Electron chặn external buffer mà addon tạo ("External buffers are not allowed").
-- Binary và model ở `resources/diarize` (`npm run diarize:fetch`), trong `.app` là `Contents/Resources/diarize`. `CU_NOT_DIARIZE_DIR` trỏ tới thư mục khác có cùng cấu trúc (chỉ khi chạy từ mã nguồn). Thiếu binary hay model thì báo "Bản Cú Nốt này chưa có bộ tách người nói. Lời thoại vẫn chia Tôi và Người bên kia.".
+- Binary và model ở `resources/diarize` (`npm run diarize:fetch`), trong `.app` là `Contents/Resources/diarize`. `TAWNY_DIARIZE_DIR` trỏ tới thư mục khác có cùng cấu trúc (chỉ khi chạy từ mã nguồn). Thiếu binary hay model thì báo "Bản Tawny này chưa có bộ tách người nói. Lời thoại vẫn chia Tôi và Người bên kia.".
 - Mỗi lần chạy ghi một dòng vào `<userData>/logs/diarize.log`: độ dài audio, thời gian, số người, RSS (lần đo cuối, `ps` mỗi nửa giây) và đỉnh RSS của tiến trình tách. Đỉnh RSS là số lớn hơn giữa `ps` và rusage lúc tiến trình thoát (trên macOS binary chạy dưới `/usr/bin/time -l`), nên audio ngắn vẫn có số.
 
 Đo bộ nhớ trên máy dev với model thật:
@@ -471,16 +449,16 @@ Lệnh in thời gian, số người, số khúc, RSS lần đo cuối và đỉ
 
 - Ô tiêu đề và ô ghi chú tay không ghi `localStorage` theo từng phím (#71): ghi cả kho mỗi phím tốn khoảng 20 ms khi kho có 30 cuộc họp một giờ. State trong bộ nhớ đổi ngay; lần ghi gộp lại, chạy 400 ms sau phím cuối, muộn nhất 2 giây khi gõ liên tục (`saveSoon`, `src/data/save.ts`). Mọi thao tác khác (bấm nút, đổi cài đặt, dòng lời thoại) vẫn gọi `save()` ghi ngay, kèm luôn chữ đang chờ.
 - Lưu ngay khi rời ô, cửa sổ mất focus, bị ẩn, tải lại hay thoát (⌘Q).
-- Sau mỗi lần lưu gộp, renderer gọi `cu-not:flush-storage`; tiến trình chính chạy `session.flushStorageData()` để Chromium ghi `localStorage` xuống đĩa ngay, không chờ vài giây (QA-001). App bị tắt ngang thì chỉ mất chữ gõ trong quãng chờ lưu gộp.
-- Mỗi phím còn ghi khoá nháp nhỏ `hat-ghi-chu-draft-v1` (`DRAFT_KEY`, `src/data/store.ts`): chỉ các ô đang chờ lưu gộp (`{ edits: [{ id, field, value }] }`), không ghi cả kho. Lưu gộp hay `save()` thành công thì bỏ nháp; Xoá toàn bộ và Đặt lại cũng bỏ nháp.
+- Sau mỗi lần lưu gộp, renderer gọi `tawny:flush-storage`; tiến trình chính chạy `session.flushStorageData()` để Chromium ghi `localStorage` xuống đĩa ngay, không chờ vài giây (QA-001). App bị tắt ngang thì chỉ mất chữ gõ trong quãng chờ lưu gộp.
+- Mỗi phím còn ghi khoá nháp nhỏ `tawny-draft-v1` (`DRAFT_KEY`, `src/data/store.ts`): chỉ các ô đang chờ lưu gộp (`{ edits: [{ id, field, value }] }`), không ghi cả kho. Lưu gộp hay `save()` thành công thì bỏ nháp; Xoá toàn bộ và Đặt lại cũng bỏ nháp.
 - Renderer crash hay treo rồi tải lại (#87) trước lần lưu gộp: nháp đã nằm ở tiến trình storage của Chromium nên còn. Lúc mở, `load()` áp nháp vào ghi chú, ghi vào khoá chính rồi bỏ nháp. Nháp của ghi chú không còn (đã xoá, dữ liệu đã đặt lại) thì bỏ qua.
 
 ## Test tự động
 
-`tests/e2e/electron/whisper.spec.ts` chạy app với whisper-server giả (`fake-whisper-server.mjs`, nhận cùng tham số và trả JSON như `/inference`) và Ollama giả: ghi rồi dừng thấy "Đang tạo lời thoại" rồi "Đang tóm tắt" (GA-26), server tự khởi động lại khi chết, thoát app thì không còn tiến trình. Các test Electron khác chạy với `CU_NOT_WHISPER_BIN=off`.
+`tests/e2e/electron/whisper.spec.ts` chạy app với whisper-server giả (`fake-whisper-server.mjs`, nhận cùng tham số và trả JSON như `/inference`) và Ollama giả: ghi rồi dừng thấy "Đang tạo lời thoại" rồi "Đang tóm tắt" (GA-26), server tự khởi động lại khi chết, thoát app thì không còn tiến trình. Các test Electron khác chạy với `TAWNY_WHISPER_BIN=off`.
 
-`diarize-native.spec.ts` chạy tách người nói thật trong Electron: app chạy binary và model ở `resources/diarize` trên WAV do `say` đọc bằng hai giọng, qua IPC `cu-not:diarize`, rồi kiểm khúc người nói và `diarize.log`. Chưa chạy `npm run diarize:fetch` thì spec tự bỏ qua.
+`diarize-native.spec.ts` chạy tách người nói thật trong Electron: app chạy binary và model ở `resources/diarize` trên WAV do `say` đọc bằng hai giọng, qua IPC `tawny:diarize`, rồi kiểm khúc người nói và `diarize.log`. Chưa chạy `npm run diarize:fetch` thì spec tự bỏ qua.
 
-`system-audio.spec.ts`, `calendar.spec.ts`, `meeting-detect.spec.ts` và `speakers.spec.ts` trong `tests/e2e/electron/` chạy app với `CU_NOT_HELPER` trỏ tới `fake-helper.mjs`: helper giả nhận cùng lệnh con, `FAKE_HELPER_MODE` giả lỗi quyền, helper chết, kênh máy im lặng, lịch bị chặn hay Zoom bật micro.
+`system-audio.spec.ts`, `calendar.spec.ts`, `meeting-detect.spec.ts` và `speakers.spec.ts` trong `tests/e2e/electron/` chạy app với `TAWNY_HELPER` trỏ tới `fake-helper.mjs`: helper giả nhận cùng lệnh con, `FAKE_HELPER_MODE` giả lỗi quyền, helper chết, kênh máy im lặng, lịch bị chặn hay Zoom bật micro.
 
-`menubar-popup.spec.ts` dùng cùng helper giả (`FAKE_HELPER_MODE=mic-users`, danh sách app giữ micro đọc từ `FAKE_MIC_FILE`): đóng cửa sổ chính thì renderer vẫn sống và `activate` hiện lại cửa sổ đó; cửa sổ ẩn mà Zoom bật micro thì popup hiện không lấy focus, Ghi âm trên popup mở cửa sổ chính và ghi; Zoom nhả micro thì tự dừng sau 3 giây, nhả rồi bật lại trong 1 giây thì vẫn ghi; tắt Popup nổi khi vào họp thì không có popup. Icon menubar không chụp hay bấm được bằng Playwright: spec chỉ kiểm tin `cu-not:rec-state`, menu kiểm bằng `tests/unit/tray-model.test.ts`.
+`menubar-popup.spec.ts` dùng cùng helper giả (`FAKE_HELPER_MODE=mic-users`, danh sách app giữ micro đọc từ `FAKE_MIC_FILE`): đóng cửa sổ chính thì renderer vẫn sống và `activate` hiện lại cửa sổ đó; cửa sổ ẩn mà Zoom bật micro thì popup hiện không lấy focus, Ghi âm trên popup mở cửa sổ chính và ghi; Zoom nhả micro thì tự dừng sau 3 giây, nhả rồi bật lại trong 1 giây thì vẫn ghi; tắt Popup nổi khi vào họp thì không có popup. Icon menubar không chụp hay bấm được bằng Playwright: spec chỉ kiểm tin `tawny:rec-state`, menu kiểm bằng `tests/unit/tray-model.test.ts`.

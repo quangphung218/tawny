@@ -7,23 +7,23 @@ import { updatesUi, updatesRestart } from '../../src/desktop/updates';
 import { setLocale, t } from '../../src/i18n';
 import type { UpdateState } from '../../src/platform/bridge';
 
-/* Bản desktop trên Windows, Linux: không có cunot-helper (lịch macOS, app họp dùng micro, âm thanh của máy qua Core Audio),
+/* Bản desktop trên Windows, Linux: không có tawny-helper (lịch macOS, app họp dùng micro, âm thanh của máy qua Core Audio),
    nên Cài đặt không hiện các mục đó. Linux còn không thu được âm thanh của máy. Cài đặt › Updates có trên mọi bản desktop. */
 const updates = (over: Partial<UpdateState> = {}) => ({
   state: vi.fn(async () => ({ auto: true, mode: 'install', status: 'idle', current: '0.1.0', ...over })),
   setAuto: vi.fn(), check: vi.fn(), restart: vi.fn(async () => 'recording'), download: vi.fn(), onState: vi.fn(),
 });
 function desktop(platform: string, extra: Record<string, unknown> = {}) {
-  (window as any).cuNot = { platform, askMicrophone: async () => true, whisper: null, ...extra };
+  (window as any).tawny = { platform, askMicrophone: async () => true, whisper: null, ...extra };
 }
 function settings() { const host = document.createElement('div'); host.innerHTML = renderSettings(); return host; }
 const navIds = (h: HTMLElement) => [...h.querySelectorAll('[data-action="settings-jump"]')].map(a => (a as HTMLElement).dataset.target);
 const keys = (h: HTMLElement) => [...h.querySelectorAll('[data-key]')].map(e => (e as HTMLElement).dataset.key);
 
 beforeEach(() => { replaceState(fresh()); mountApp(); updatesUi.state = null; });
-afterEach(() => { delete (window as any).cuNot; updatesUi.state = null; });
+afterEach(() => { delete (window as any).tawny; updatesUi.state = null; });
 
-describe('Cài đặt trên Windows và Linux: ẩn mục cần cunot-helper', () => {
+describe('Cài đặt trên Windows và Linux: ẩn mục cần tawny-helper', () => {
   it.each(['win32', 'linux'])('%s: không có mục Lịch, Cuộc họp trong lịch, App họp dùng micro, Popup', platform => {
     desktop(platform);
     const h = settings();

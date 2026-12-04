@@ -1,5 +1,5 @@
 /* =====================================================================
-   AudioWorklet phát âm thanh của máy (PCM float32 mono từ cunot-helper) vào đồ thị âm thanh.
+   AudioWorklet phát âm thanh của máy (PCM float32 mono từ tawny-helper) vào đồ thị âm thanh.
    Nạp bằng `?worker&url` (src/recording/sysaudio.ts) để Vite biên dịch TypeScript khi build.
    ===================================================================== */
 
@@ -40,7 +40,7 @@ export class SampleRing {
 
 /** Tuỳ chọn của processor: nguồn gửi mẩu ~100 ms nên giữ trễ trong khoảng [low, high] giây, chứa tối đa ~1 giây. */
 export interface SysAudioWorkletOptions { sourceRate: number; contextRate: number; seconds?: number; low?: number; high?: number }
-export const SYSAUDIO_WORKLET = 'cu-not-sysaudio';
+export const SYSAUDIO_WORKLET = 'tawny-sysaudio';
 
 const scope = globalThis as any;
 if (typeof scope.registerProcessor === 'function' && typeof scope.AudioWorkletProcessor === 'function') {

@@ -18,11 +18,11 @@ import type { AiChatResult } from '../../src/platform/bridge';
 import { resetSecretsForTest } from '../../src/platform/secrets';
 import { sendChat } from '../../src/screens/editor';
 
-/* Tóm tắt và hỏi đáp qua OpenAI, Anthropic, Google: renderer gọi tiến trình chính qua cầu nối giả (window.cuNot.ai.chat),
+/* Tóm tắt và hỏi đáp qua OpenAI, Anthropic, Google: renderer gọi tiến trình chính qua cầu nối giả (window.tawny.ai.chat),
    không gọi mạng, không dùng key thật. Lỗi phải thành câu dễ hiểu (theo ngôn ngữ giao diện) ở đúng chỗ, không bao giờ rơi về kết quả mẫu. */
 
 type Reply = AiChatResult | ((req: any) => AiChatResult);
-/** window.cuNot giả: ai.chat trả `reply`, chữ thành công gửi dần từng mẩu qua onText. */
+/** window.tawny giả: ai.chat trả `reply`, chữ thành công gửi dần từng mẩu qua onText. */
 function mockDesktop(reply: Reply, { keychain = true, chat = true } = {}) {
   const chatFn = vi.fn(async (_id: number, req: any, onText: (p: string) => void, _key?: string) => {
     const r = typeof reply === 'function' ? reply(req) : reply;
@@ -33,7 +33,7 @@ function mockDesktop(reply: Reply, { keychain = true, chat = true } = {}) {
   });
   const abortChat = vi.fn();
   const secrets = { available: () => keychain, has: () => ({ has: keychain, hint: keychain ? '••••1234' : '' }), set: () => keychain, delete: () => {} };
-  (window as any).cuNot = { platform: 'darwin', askMicrophone: async () => true, secrets, ai: { connect: vi.fn(), ...(chat ? { chat: chatFn, abortChat } : {}) } };
+  (window as any).tawny = { platform: 'darwin', askMicrophone: async () => true, secrets, ai: { connect: vi.fn(), ...(chat ? { chat: chatFn, abortChat } : {}) } };
   resetSecretsForTest();
   return { chat: chatFn, abortChat };
 }
@@ -50,7 +50,7 @@ const modalText = () => document.querySelector('#modal-root')!.textContent || ''
 const ok = (text: string): AiChatResult => ({ ok: true, text });
 
 beforeEach(() => { freezeTime(); mem.clear(); mountApp(); replaceState(fresh()); state.settings.onboarded = true; privCfg().localOnly = false; ui.noteTab = 'mine'; ui.viewVer = {}; history.replaceState(null, '', '#/note/n-retro'); });
-afterEach(() => { delete (window as any).cuNot; resetSecretsForTest(); vi.clearAllTimers(); vi.useRealTimers(); });
+afterEach(() => { delete (window as any).tawny; resetSecretsForTest(); vi.clearAllTimers(); vi.useRealTimers(); });
 
 describe('runSummary qua nhà cung cấp đám mây', () => {
   it.each([['openai', 'gpt-4.1'], ['anthropic', 'claude-sonnet-5-5'], ['gemini', 'gemini-2.5-flash']])('%s: gọi ai.chat với đúng provider, model, prompt tóm tắt, json, temperature; không gửi key; kết quả đi qua cùng bộ phân tích', async (pid, model) => {

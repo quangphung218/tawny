@@ -50,7 +50,7 @@ export function detectSim(app) {
   showDetect({ kind: 'app', app });
 }
 
-/* ---------- App họp thật (bản desktop): cunot-helper mic-users --watch qua electron/meeting-detect.ts ---------- */
+/* ---------- App họp thật (bản desktop): tawny-helper mic-users --watch qua electron/meeting-detect.ts ---------- */
 /** on: đã bật theo dõi; apps: app họp đang dùng micro theo tin gần nhất, để mỗi phiên dùng micro chỉ nhắc một lần */
 export const meet: { on: boolean; status: MeetingWatchStatus; apps: Set<string> } = { on: false, status: 'off', apps: new Set() };
 

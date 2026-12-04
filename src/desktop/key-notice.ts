@@ -4,7 +4,7 @@ import { toast } from '../core/toast';
 import { t } from '../i18n';
 import { unreadableKeys } from '../platform/secrets';
 
-/* Báo một lần lúc mở app khi có API key đã lưu mà không đọc được nữa (đổi tên Cú Nốt → Tawny, electron/secret-read.ts).
+/* Báo một lần lúc mở app khi có API key đã lưu mà không đọc được nữa (khoá safeStorage đổi, electron/secret-read.ts).
    Không báo thì màn AI models hiện như chưa từng có key và tóm tắt báo "cần API key", người dùng không biết vì sao.
    Thông báo chỉ hiện khi còn key chưa nhập lại: lưu key mới thì main ghi đè mục cũ, lần mở sau hết báo. */
 

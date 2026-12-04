@@ -14,7 +14,7 @@ export function keysInKeychain(): boolean {
   if (inKeychain === null) { const s = bridge()?.secrets; inKeychain = !!s && s.available(); }
   return inKeychain;
 }
-/** Chỉ dùng trong test: đọc lại window.cuNot */
+/** Chỉ dùng trong test: đọc lại window.tawny */
 export function resetSecretsForTest() { inKeychain = null; }
 
 /** Key nằm trong hồ sơ: bản web, hoặc desktop chưa mã hoá được. Key trong Keychain không đọc được từ renderer. */
@@ -28,7 +28,7 @@ function keychainState(id: string): { has: boolean; hint: string; unreadable?: b
   return keysInKeychain() ? bridge()!.secrets!.has(id) : { has: false, hint: '' };
 }
 
-/** Key đã lưu trong Keychain mà không giải mã được nữa (đổi tên Cú Nốt → Tawny đổi tên khoá safeStorage, electron/secret-read.ts):
+/** Key đã lưu trong Keychain mà không giải mã được nữa (khoá safeStorage đổi, electron/secret-read.ts):
     người dùng cần nhập lại. Lưu key mới thì main ghi đè mục cũ, cờ này hết (main không trả has và unreadable cùng lúc). */
 export function keyUnreadable(id: string): boolean {
   return !!keychainState(id).unreadable;

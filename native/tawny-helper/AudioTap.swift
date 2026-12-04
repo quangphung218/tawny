@@ -36,7 +36,7 @@ func processObject(pid: pid_t) -> AudioObjectID? {
 enum CapturePermission { case authorized, denied, unknown }
 
 /**
- * Quyền "thu âm thanh hệ thống" (TCC kTCCServiceAudioCapture) của app chịu trách nhiệm (CuNot.app khi helper là tiến trình con).
+ * Quyền "thu âm thanh hệ thống" (TCC kTCCServiceAudioCapture) của app chịu trách nhiệm (Tawny.app khi helper là tiến trình con).
  * Apple không có API công khai để đọc quyền này; dùng TCCAccessPreflight như mẫu AudioCap. Không đọc được thì unknown.
  * Bị từ chối thì tap vẫn chạy nhưng chỉ nhận im lặng, nên phải kiểm trước.
  */
@@ -121,7 +121,7 @@ final class AudioTap {
     do {
       // muteBehavior mặc định là không tắt tiếng: người dùng vẫn nghe loa như thường
       let desc = CATapDescription(stereoGlobalTapButExcludeProcesses: pids.compactMap(processObject(pid:)))
-      desc.name = "Cu Not audio tap"
+      desc.name = "Tawny audio tap"
       desc.isPrivate = true
       try check(AudioHardwareCreateProcessTap(desc, &tapID), "AudioHardwareCreateProcessTap")
 
@@ -134,8 +134,8 @@ final class AudioTap {
 
       // Không gắn thiết bị con: input của aggregate chỉ có kênh của tap, không lẫn micro của tai nghe.
       let config: [String: Any] = [
-        kAudioAggregateDeviceNameKey: "Cu Not audio tap",
-        kAudioAggregateDeviceUIDKey: "app.cunot.helper.tap.\(UUID().uuidString)",
+        kAudioAggregateDeviceNameKey: "Tawny audio tap",
+        kAudioAggregateDeviceUIDKey: "app.tawny.helper.tap.\(UUID().uuidString)",
         kAudioAggregateDeviceIsPrivateKey: true,
         kAudioAggregateDeviceIsStackedKey: false,
         kAudioAggregateDeviceTapAutoStartKey: true,
@@ -227,7 +227,7 @@ final class AudioTap {
       let rate = tap.format.mSampleRate
       let resampler = rate == OUTPUT_RATE ? nil : Resampler(from: rate)
       if rate != OUTPUT_RATE && resampler == nil { throw TapError(kind: "error", detail: "Không đổi được \(rate) Hz sang 48000 Hz") }
-      let queue = DispatchQueue(label: "app.cunot.helper.audio-tap", qos: .userInitiated)
+      let queue = DispatchQueue(label: "app.tawny.helper.audio-tap", qos: .userInitiated)
       try tap.start(queue: queue) { input in
         var mono = downmix(input)
         if let r = resampler { mono = r.convert(mono) }

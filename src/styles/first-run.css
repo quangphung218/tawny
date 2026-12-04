@@ -7,7 +7,7 @@
 .sample-bar > .od-field { flex: 1 1 280px; }
 .sample-bar > .od-field > span { font-size: var(--fs-xs); color: var(--ink-2); }
 
-/* Thẻ Bắt đầu với Cú Nốt */
+/* Thẻ Bắt đầu với Tawny */
 .start-card { display: grid; gap: var(--s4); padding: var(--s5) var(--s6) var(--s6); margin-bottom: var(--s6); }
 .start-head { display: flex; align-items: flex-start; justify-content: space-between; flex-wrap: wrap; gap: var(--s2) var(--s4); }
 .start-head > .od-stack { flex: 1 1 320px; --od-gap: var(--s1); }

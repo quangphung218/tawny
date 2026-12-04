@@ -23,14 +23,14 @@ import { vi as viDict } from '../../src/i18n/vi';
 import { en as mainEn } from '../../electron/i18n/en';
 import { vi as mainVi } from '../../electron/i18n/vi';
 
-/* Bản desktop (có window.cuNot) không nói tới trình duyệt, index.html hay CORS; bản web giữ nguyên chữ của prototype.
+/* Bản desktop (có window.tawny) không nói tới trình duyệt, index.html hay CORS; bản web giữ nguyên chữ của prototype.
    Chữ nằm trong từ điển src/i18n/{en,vi} và electron/i18n/{en,vi}: luật áp cho cả hai ngôn ngữ.
    Bản desktop kiểm ở cả en và vi (chữ tiếng Việt là câu chữ đã duyệt); bản web kiểm ở en. */
 const BUNDLED = 'http://127.0.0.1:51234';
-// Đường dẫn do tiến trình chính báo (app.getPath('userData') theo name trong package.json), hộp lỗi không được viết cứng
-const LOG = '/Users/test/Library/Application Support/hootnote/logs/whisper-server.log';
+// Đường dẫn do tiến trình chính báo (app.getPath('userData'), có thể là TAWNY_USER_DATA), hộp lỗi không được viết cứng theo tên app
+const LOG = '/Users/test/tawny-data-rieng/logs/whisper-server.log';
 function desktop(whisper: { endpoint: string; log?: string } | null = { endpoint: BUNDLED, log: LOG }) {
-  (window as any).cuNot = { platform: 'darwin', askMicrophone: async () => true, whisper };
+  (window as any).tawny = { platform: 'darwin', askMicrophone: async () => true, whisper };
 }
 const WEB_ONLY = /trình duyệt|browser|index\.html|Chrome|CORS/i;
 const KINDS = ['unsupported', 'denied', 'nomic', 'busy', 'insecure'];
@@ -99,7 +99,7 @@ const DESK: Record<Locale, {
 };
 
 beforeEach(() => { replaceState(fresh()); mountApp(); });
-afterEach(() => { closeModal(true); delete (window as any).cuNot; setLocale('en'); });
+afterEach(() => { closeModal(true); delete (window as any).tawny; setLocale('en'); });
 
 describe('từ điển: chữ chỉ dành cho bản desktop không nhắc trình duyệt', () => {
   /* Chuỗi chỉ hiện ở bản desktop: key có chữ desktop (…Desktop, guide.desktop), cả vùng desktop, và mọi chữ của tiến trình chính.
@@ -145,17 +145,17 @@ describe.each(['en', 'vi'] as const)('desktop (%s): chữ ghi âm và whisper.cp
     expect(h).not.toContain(WHISPER_CMD);
     expect(h).toContain(L.reopen);
     expect(h).toContain(L.logAt);
-    expect(h).not.toMatch(/(Cú Nốt|Tawny)\/logs/);
+    expect(h).not.toMatch(/Tawny\/logs/);
     expect(h).toContain(`${BUNDLED}/inference`);
   });
   it('whisper.cpp lỗi, tiến trình chính không báo đường dẫn log: không bịa đường dẫn', () => {
-    delete (window as any).cuNot; desktop({ endpoint: BUNDLED });
+    delete (window as any).tawny; desktop({ endpoint: BUNDLED });
     const h = whisperHelpHtml('Couldn\'t reach the server.');
     expect(h).toContain(L.quit);
     expect(h).not.toContain(L.logAt.split('<code>')[0] + '<code>');
   });
   it('desktop không đóng gói whisper.cpp: không bảo mở lại app, vẫn không nhắc CORS hay lệnh build', () => {
-    delete (window as any).cuNot; desktop(null);
+    delete (window as any).tawny; desktop(null);
     const h = whisperHelpHtml('Couldn\'t reach the server.');
     expect(h).not.toMatch(WEB_ONLY);
     expect(h).not.toContain(WHISPER_CMD);

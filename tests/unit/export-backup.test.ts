@@ -2,7 +2,7 @@ import { mem, modalTitle, mountApp, toasts } from './helpers/env';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { fmtTimer } from '../../src/core/format';
 import { rec, replaceState, state } from '../../src/core/state';
-import { BACKUP_FORMAT, backupName, makeBackup, readBackup, restoreBackup } from '../../src/data/backup';
+import { BACKUP_FORMAT, BACKUP_VERSION, backupName, makeBackup, readBackup, restoreBackup } from '../../src/data/backup';
 import { DATA_VERSION, migrate } from '../../src/data/migrate';
 import { DRAFT_KEY, blank, fresh, load, STORE_KEY } from '../../src/data/store';
 import { noteMarkdown } from '../../src/export';
@@ -156,8 +156,36 @@ describe('#91 sao lưu / khôi phục', () => {
     expect(state.settings.shortcut).toBeTruthy();
   });
 
+  it('định dạng file sao lưu là tawny-backup', () => {
+    expect(BACKUP_FORMAT).toBe('tawny-backup');
+    expect(JSON.parse(makeBackup()).format).toBe(BACKUP_FORMAT);
+  });
+
+  /* Chỉ nhận đúng định dạng tawny-backup; file định dạng khác (kể cả của bản trước khi đổi tên) báo không phải bản sao lưu */
+  const formats: [string, string, boolean][] = [['tawny-backup', BACKUP_FORMAT, true], ['khác', 'other-backup', false], ['không có', '', false]];
+  const versions: [string, number][] = [['version 1', 1], ['version mới hơn', BACKUP_VERSION + 1]];
+  const schemas: [string, number][] = [['schemaVersion cũ', 5], ['schemaVersion mới hơn', DATA_VERSION + 1]];
+  for (const [fname, format, known] of formats) for (const [vname, version] of versions) for (const [sname, sv] of schemas) {
+    const newer = version > BACKUP_VERSION || sv > DATA_VERSION;
+    const want = !known ? 'bad' : newer ? 'newer' : 'ok';
+    it(`format ${fname} × ${vname} × ${sname}: ${want}`, () => {
+      const f = JSON.parse(makeBackup());
+      f.format = format; f.version = version; f.state.schemaVersion = sv; f.state.settings.recording.silenceMin = 10;
+      const r = readBackup(JSON.stringify(f));
+      if (want === 'ok') {
+        expect(r.ok).toBe(true);
+        expect(restoreBackup((r as any).data)).toBe('saved');
+        expect(state.schemaVersion).toBe(DATA_VERSION);
+        expect(state.settings.recording!.silenceMin).toBe(15);
+      } else {
+        expect(r.ok).toBe(false);
+        expect((r as any).msg).toMatch(want === 'newer' ? /newer version of Tawny/ : /isn’t a Tawny backup/);
+      }
+    });
+  }
+
   const bad: [string, (f: any) => string][] = [
-    ['JSON hỏng', () => '{"format": "cu-not-backup", "ver'],
+    ['JSON hỏng', () => '{"format": "tawny-backup", "ver'],
     ['không phải bản sao lưu', () => JSON.stringify({ notes: [] })],
     ['version file mới hơn', f => JSON.stringify({ ...f, version: 2 })],
     ['schemaVersion mới hơn', f => JSON.stringify({ ...f, state: { ...f.state, schemaVersion: DATA_VERSION + 1 } })],

@@ -1,4 +1,4 @@
-# Quyền và chính sách — Cú Nốt chạy trên máy
+# Quyền và chính sách — Tawny chạy trên máy
 
 Ngày: 05/10/2026 · Phạm vi: app cá nhân, không có server · Sau này đóng gói desktop (Tauri hoặc Electron)
 
@@ -45,7 +45,7 @@ Hai điểm này chỉ ảnh hưởng ở giai đoạn thử nghiệm. Khi đón
 
 | Mục | Bắt buộc khi | Ghi chú |
 |---|---|---|
-| `NSMicrophoneUsageDescription` trong Info.plist | Luôn luôn | Thiếu mục này thì macOS không hỏi quyền, app không ghi âm được. Gợi ý nội dung: "Cú Nốt dùng micro để ghi âm cuộc họp của bạn. File chỉ lưu trên máy này." |
+| `NSMicrophoneUsageDescription` trong Info.plist | Luôn luôn | Thiếu mục này thì macOS không hỏi quyền, app không ghi âm được. Gợi ý nội dung: "Tawny dùng micro để ghi âm cuộc họp của bạn. File chỉ lưu trên máy này." |
 | Entitlement `com.apple.security.device.audio-input` | Bật Hardened Runtime (cần để notarize) | |
 | `com.apple.security.app-sandbox` và `network.client` | Phát hành qua App Store | `network.client` cần cả khi gọi Ollama ở `localhost` |
 | `files.user-selected.read-write` | App Store, để tải file lên và xuất file | |
@@ -94,12 +94,12 @@ Hai điểm này chỉ ảnh hưởng ở giai đoạn thử nghiệm. Khi đón
 
 ## 5. Bản nháp chính sách quyền riêng tư
 
-> **Cú Nốt và dữ liệu của bạn**
+> **Tawny và dữ liệu của bạn**
 >
-> - Cú Nốt chạy trên máy của bạn và không có máy chủ riêng.
+> - Tawny chạy trên máy của bạn và không có máy chủ riêng.
 > - File ghi âm, lời thoại và ghi chú chỉ lưu trên máy này.
-> - Cú Nốt chỉ dùng micro khi bạn bấm Ghi âm. Khi đang ghi luôn có chấm đỏ và đồng hồ.
-> - Khi máy chưa nhận dạng được giọng nói, Cú Nốt sẽ hỏi trước khi gửi âm thanh lên Google để chuyển thành chữ. Bạn có thể từ chối và dùng ghi chú tay.
+> - Tawny chỉ dùng micro khi bạn bấm Ghi âm. Khi đang ghi luôn có chấm đỏ và đồng hồ.
+> - Khi máy chưa nhận dạng được giọng nói, Tawny sẽ hỏi trước khi gửi âm thanh lên Google để chuyển thành chữ. Bạn có thể từ chối và dùng ghi chú tay.
 > - Model AI trên mạng chỉ được dùng khi bạn tắt "Chỉ trên máy" và tự nhập API key. Lúc đó, lời thoại và ghi chú được gửi tới nhà cung cấp bạn chọn.
 > - Hãy báo cho người dự họp trước khi ghi âm.
 > - Bạn có thể xoá từng file, xoá tất cả, hoặc đặt lịch tự xoá trong Cài đặt › Quyền riêng tư.

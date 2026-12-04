@@ -1,5 +1,5 @@
 import type { AiSettings } from '../data/types';
-import { bridge, type CuNotBridge } from '../platform/bridge';
+import { bridge, type TawnyBridge } from '../platform/bridge';
 
 /* =====================================================================
    Bản desktop: whisper.cpp đóng gói sẵn (electron/whisper.ts) là cách tạo lời thoại mặc định.
@@ -10,11 +10,11 @@ export const WEB_WHISPER_ENDPOINT = 'http://127.0.0.1:17821';
 /** Địa chỉ mặc định cũ (cổng hay trùng app khác): dữ liệu đã lưu còn địa chỉ này vẫn coi là chưa tự đổi */
 export const LEGACY_WHISPER_ENDPOINT = 'http://localhost:8080';
 
-type DesktopBridge = CuNotBridge & { whisper?: { endpoint: string; log?: string } | null };
+type DesktopBridge = TawnyBridge & { whisper?: { endpoint: string; log?: string } | null };
 export function isDesktop() { return !!bridge(); }
 /** Hệ điều hành của bản desktop ('darwin', 'win32', 'linux'); bản web trả '' */
 export function desktopOs() { return bridge()?.platform || ''; }
-/** Bản desktop không phải macOS: không có cunot-helper (âm thanh của máy qua Core Audio, lịch trên máy Mac, app họp dùng micro),
+/** Bản desktop không phải macOS: không có tawny-helper (âm thanh của máy qua Core Audio, lịch trên máy Mac, app họp dùng micro),
     nên ẩn các mục đó thay vì hiện nút không dùng được. Bản web giữ phần mô phỏng của prototype. */
 export function macOnlyHidden() { return isDesktop() && desktopOs() !== 'darwin'; }
 /** Linux: Chromium không thu được âm thanh của máy (getDisplayMedia loopback chỉ có trên macOS và Windows) */

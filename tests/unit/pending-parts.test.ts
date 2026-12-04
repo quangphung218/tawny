@@ -180,7 +180,7 @@ describe('Dừng ghi: giữ bản ghi dở tới khi file cuối đã lưu', () 
     expect(db.get(n.audio.id)!.size).toBe(11 * 1024);
     expect(localStorage.getItem(PENDING_KEY)).toBeNull();
     expect(pendingKeys()).toEqual([]);
-    expect(JSON.parse(localStorage.getItem('hat-ghi-chu-proto-v1')!).notes.find((x: any) => x.id === n.id).audio.id).toBe(n.audio.id);
+    expect(JSON.parse(localStorage.getItem('tawny-v1')!).notes.find((x: any) => x.id === n.id).audio.id).toBe(n.audio.id);
   });
 
   it('bắt đầu ghi mới ngay khi lần dừng trước còn đang lưu: không hỏi khôi phục nhầm, file cũ đầy đủ', async () => {

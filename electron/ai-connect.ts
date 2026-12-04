@@ -1,6 +1,6 @@
 import type { ListFail, ListResult } from './cloud-models.js';
 
-/* Quy tắc kết nối nhà cung cấp đám mây (handler cu-not:ai-connect ở main.ts).
+/* Quy tắc kết nối nhà cung cấp đám mây (handler tawny:ai-connect ở main.ts).
    Module thuần, không import 'electron': Keychain và API truyền vào qua deps để test bằng mock. */
 
 export interface ConnectDeps {

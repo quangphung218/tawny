@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-/* cunot-helper giả cho test (CU_NOT_HELPER trỏ tới file này): nhận lệnh con như native/cunot-helper.
+/* tawny-helper giả cho test (TAWNY_HELPER trỏ tới file này): nhận lệnh con như native/tawny-helper.
    FAKE_HELPER_MODE=permission|unsupported|die-after-2s|silent|cal-denied để giả lỗi, mic-users để giả Zoom bật micro, other-after-2s để kênh máy im 2 giây đầu;
    ghi pid vào $FAKE_HELPER_PIDS để test kiểm không còn tiến trình mồ côi. */
 import { appendFileSync, readFileSync } from 'node:fs';
@@ -102,7 +102,7 @@ const COMMANDS = { 'audio-tap': audioTap, events, 'mic-users': micUsers };
 
 const [cmd, ...rest] = process.argv.slice(2);
 if (!COMMANDS[cmd]) {
-  process.stderr.write(`Cách dùng: cunot-helper ${Object.keys(COMMANDS).join('|')}\n`);
+  process.stderr.write(`Cách dùng: tawny-helper ${Object.keys(COMMANDS).join('|')}\n`);
   process.exit(64);
 }
 COMMANDS[cmd](rest);

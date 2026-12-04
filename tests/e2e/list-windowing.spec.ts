@@ -3,7 +3,7 @@ import { expect, test, type Page } from '@playwright/test';
 /* #72: kho nặng (1.000 ghi chú × 40 transcript segments + một cuộc họp 2 giờ 1.800 đoạn, 400 dòng ghi chú tay).
    Màn Ghi chú chỉ vẽ trang đầu, lời thoại chỉ render một cửa sổ dòng. Đo long task bằng PerformanceObserver như issue.
    Không bật reduced motion: cuộn mượt tới dòng ngoài cửa sổ là chỗ dễ hỏng nhất (cửa sổ dời giữa chừng). */
-const STORE_KEY = 'hat-ghi-chu-proto-v1';
+const STORE_KEY = 'tawny-v1';
 const LONG = 'n-perf-long';
 const BULK = 1000;
 

@@ -1,12 +1,12 @@
-import { bridge, type CuNotBridge, type SysAudioKind, type SysAudioPort, type SysAudioResult } from '../platform/bridge';
+import { bridge, type TawnyBridge, type SysAudioKind, type SysAudioPort, type SysAudioResult } from '../platform/bridge';
 import workletUrl from './sysaudio-worklet.ts?worker&url';
 import { SYSAUDIO_WORKLET, type SysAudioWorkletOptions } from './sysaudio-worklet';
 import { onLocaleChange, t } from '../i18n';
 
 /* =====================================================================
-   Âm thanh của máy qua cunot-helper (bản desktop, electron/system-audio.ts): PCM qua MessagePort → AudioWorkletNode.
+   Âm thanh của máy qua tawny-helper (bản desktop, electron/system-audio.ts): PCM qua MessagePort → AudioWorkletNode.
    ===================================================================== */
-type SysAudioApi = NonNullable<CuNotBridge['sysAudio']>;
+type SysAudioApi = NonNullable<TawnyBridge['sysAudio']>;
 export interface SysAudioSession { api: SysAudioApi; port: SysAudioPort; sampleRate: number; node: AudioWorkletNode | null }
 
 export type SysAudioFail = { ok: false; kind: SysAudioKind };

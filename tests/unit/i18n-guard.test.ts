@@ -107,7 +107,7 @@ describe('guard i18n: không còn chữ Việt ngoài từ điển tiếng Việ
   });
 
   it('HTML: bắt chữ và thuộc tính, bỏ comment HTML và comment JS trong <script>', () => {
-    const html = '<!DOCTYPE html>\n<!-- Ghi chú -->\n<title>Cú Nốt</title>\n<button aria-label="Mở menu"></button>\n<script>\n/* Đặt theme */ var a = "Lưu";\n</script>\n<p>ok</p>';
-    expect(viHtml(html).map(h => `${h.line}:${h.text}`)).toEqual(['3:<title>Cú Nốt</title>', '4:<button aria-label="Mở menu"></button>', '6:Lưu']);
+    const html = '<!DOCTYPE html>\n<!-- Ghi chú -->\n<title>Cuộc họp</title>\n<button aria-label="Mở menu"></button>\n<script>\n/* Đặt theme */ var a = "Lưu";\n</script>\n<p>ok</p>';
+    expect(viHtml(html).map(h => `${h.line}:${h.text}`)).toEqual(['3:<title>Cuộc họp</title>', '4:<button aria-label="Mở menu"></button>', '6:Lưu']);
   });
 });

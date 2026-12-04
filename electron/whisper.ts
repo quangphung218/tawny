@@ -21,13 +21,13 @@ const STOP_GRACE_MS = 2000;
 /** Bản đóng gói: Contents/Resources/whisper. Chạy từ mã nguồn (electron:dev, e2e): resources/whisper trong repo. */
 function whisperRoot() { return app.isPackaged ? path.join(process.resourcesPath, 'whisper') : path.join(app.getAppPath(), 'resources', 'whisper'); }
 
-/** Biến môi trường (test e2e, chạy thử từ mã nguồn) đè lên resources/whisper: CU_NOT_WHISPER_BIN=off để tắt hẳn. Bản đóng gói bỏ qua. */
+/** Biến môi trường (test e2e, chạy thử từ mã nguồn) đè lên resources/whisper: TAWNY_WHISPER_BIN=off để tắt hẳn. Bản đóng gói bỏ qua. */
 function findServer(): { bin: string; model: string; vad: string } | null {
-  const envBin = devEnv('CU_NOT_WHISPER_BIN');
+  const envBin = devEnv('TAWNY_WHISPER_BIN');
   if (envBin === 'off') return null;
   const root = whisperRoot();
   const bin = envBin || path.join(root, 'bin', BIN_NAME);
-  let model = devEnv('CU_NOT_WHISPER_MODEL') || '';
+  let model = devEnv('TAWNY_WHISPER_MODEL') || '';
   if (!model) {
     const dir = path.join(root, 'models');
     // Ưu tiên model mặc định, không có thì lấy file ggml-*.bin đầu tiên (fetch-whisper.sh tải theo WHISPER_MODEL)
@@ -37,7 +37,7 @@ function findServer(): { bin: string; model: string; vad: string } | null {
   }
   if (!existsSync(bin) || !model || !existsSync(model)) return null;
   // Không có model VAD (whisper:dev cũ) thì vẫn chạy, chỉ không có --vad
-  const vad = devEnv('CU_NOT_WHISPER_VAD') || path.join(root, 'vad', VAD_MODEL);
+  const vad = devEnv('TAWNY_WHISPER_VAD') || path.join(root, 'vad', VAD_MODEL);
   return { bin, model, vad: existsSync(vad) ? vad : '' };
 }
 

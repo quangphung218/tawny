@@ -1,6 +1,6 @@
-# Hướng dẫn sử dụng Cú Nốt
+# Hướng dẫn sử dụng Tawny
 
-Cú Nốt ghi âm cuộc họp, chuyển lời nói thành chữ và tóm tắt thành ý chính, quyết định, việc cần làm. Trang này hướng dẫn cài app trên Mac, cấp quyền, chọn model AI và dùng từng màn hình.
+Tawny ghi âm cuộc họp, chuyển lời nói thành chữ và tóm tắt thành ý chính, quyết định, việc cần làm. Trang này hướng dẫn cài app trên Mac, cấp quyền, chọn model AI và dùng từng màn hình.
 
 ## Mục lục
 
@@ -24,24 +24,23 @@ Cú Nốt ghi âm cuộc họp, chuyển lời nói thành chữ và tóm tắt 
 
 ## Cài app
 
-Cú Nốt hiện là bản thử nghiệm cho Mac chip Apple (M1 trở lên). Bản này chưa được Apple xác nhận, nên chỉ mở được trên chính máy đã tạo ra file cài. Chép file cài sang máy khác thì macOS sẽ chặn.
+Tawny hiện là bản thử nghiệm cho Mac chip Apple (M1 trở lên). Bản này chưa được Apple xác nhận, nên chỉ mở được trên chính máy đã tạo ra file cài. Chép file cài sang máy khác thì macOS sẽ chặn.
 
-1. Mở file `Cu-Not-<phiên bản>-arm64.dmg`. Một cửa sổ hiện ra có biểu tượng app.
-2. Kéo biểu tượng `CuNot` vào thư mục Ứng dụng (Applications).
-3. Nếu trong Ứng dụng còn app tên "Cú Nốt" của bản cũ, xoá app đó. Bản cũ không mở được nữa.
+1. Mở file `Tawny-<phiên bản>-mac-arm64.dmg`. Một cửa sổ hiện ra có biểu tượng app.
+2. Kéo biểu tượng `Tawny` vào thư mục Ứng dụng (Applications).
 
-Trong thư mục Ứng dụng, app có tên `CuNot`. Khi mở, cửa sổ và các thông báo đều hiện tên Cú Nốt.
+Trong thư mục Ứng dụng, app có tên `Tawny`. Khi mở, cửa sổ và các thông báo đều hiện tên Tawny.
 
 ## Mở lần đầu
 
-Mở `CuNot` trong thư mục Ứng dụng. Lần đầu có hai bước:
+Mở `Tawny` trong thư mục Ứng dụng. Lần đầu có hai bước:
 
-1. **Bước 1 / 2**: "Xin chào, mình là Cú Nốt!". Gõ tên vào ô "Mình nên gọi bạn là gì?" (không bắt buộc), bấm **Tiếp tục**.
+1. **Bước 1 / 2**: "Xin chào, mình là Tawny!". Gõ tên vào ô "Mình nên gọi bạn là gì?" (không bắt buộc), bấm **Tiếp tục**.
 2. **Bước 2 / 2**: "Dữ liệu của bạn ở đâu". Đọc 7 điều về quyền riêng tư, tích ô **Tôi đã đọc và đồng ý**, rồi bấm **Đồng ý và bắt đầu**.
 
 Sau đó app mở Trang chủ với vài ghi chú mẫu để bạn xem thử. Dải "Đang xem dữ liệu mẫu" ở đầu trang có nút **Xoá dữ liệu mẫu**. Ghi chú bạn tự tạo không bị xoá.
 
-Thẻ "Bắt đầu với Cú Nốt" dẫn bạn qua 3 bước: ghi âm thử, tóm tắt ghi chú vừa ghi, xem việc cần làm. Bấm **Ẩn hướng dẫn** nếu không cần.
+Thẻ "Bắt đầu với Tawny" dẫn bạn qua 3 bước: ghi âm thử, tóm tắt ghi chú vừa ghi, xem việc cần làm. Bấm **Ẩn hướng dẫn** nếu không cần.
 
 Trước khi tóm tắt được, bạn cần chọn một model AI. Xem [Chọn và kết nối model AI](#chọn-và-kết-nối-model-ai).
 
@@ -49,26 +48,26 @@ Trước khi tóm tắt được, bạn cần chọn một model AI. Xem [Chọn
 
 ### Micro
 
-Lần đầu bạn ghi âm, macOS hỏi Cú Nốt có được dùng micro không. Chọn **Cho phép**.
+Lần đầu bạn ghi âm, macOS hỏi Tawny có được dùng micro không. Chọn **Cho phép**.
 
 Lỡ bấm từ chối thì:
 
 1. Mở Cài đặt hệ thống › Quyền riêng tư và bảo mật › Micro.
-2. Bật Cú Nốt (có thể hiện là CuNot).
-3. Thoát hẳn Cú Nốt bằng ⌘Q rồi mở lại.
+2. Bật Tawny.
+3. Thoát hẳn Tawny bằng ⌘Q rồi mở lại.
 
 ### Âm thanh của máy (Zoom, Meet, Teams…)
 
-Mặc định Cú Nốt chỉ ghi từ micro. Với cuộc họp online, bạn có thể thu thêm tiếng của người khác phát ra từ loa:
+Mặc định Tawny chỉ ghi từ micro. Với cuộc họp online, bạn có thể thu thêm tiếng của người khác phát ra từ loa:
 
 1. Vào **Cài đặt** › **Micro và ghi âm** › **Nguồn thu**, chọn **Micro và âm thanh của máy**. Bạn cũng chọn được ngay trong hộp "Kiểm tra trước khi ghi".
-2. Lần đầu ghi với nguồn này, macOS hỏi Cú Nốt có được thu âm thanh hệ thống không. Chọn **Cho phép**.
+2. Lần đầu ghi với nguồn này, macOS hỏi Tawny có được thu âm thanh hệ thống không. Chọn **Cho phép**.
 3. Khi ghi đúng, app báo "Đã bắt đầu ghi micro và âm thanh của máy.".
 
 Cần macOS 14.2 trở lên. App báo "Không thu được âm thanh của máy. Mình chỉ ghi từ micro." thì:
 
 1. Mở Cài đặt hệ thống › Quyền riêng tư và bảo mật › Ghi màn hình và âm thanh hệ thống.
-2. Bật Cú Nốt (có thể hiện là CuNot). Kiểm tra Cú Nốt cũng đang bật ở mục Micro.
+2. Bật Tawny. Kiểm tra Tawny cũng đang bật ở mục Micro.
 3. Thoát hẳn app (⌘Q) rồi mở lại.
 
 Đang ghi mà âm thanh của máy bị ngắt thì app báo "Âm thanh của máy bị ngắt. Vẫn ghi tiếp từ micro." và vẫn ghi tiếp.
@@ -77,7 +76,7 @@ Xem trạng thái quyền trong app: **Cài đặt** › **Nâng cao** › **Quy
 
 ### Lịch
 
-Lần đầu bật **Cài đặt** › **Lịch** › **Lịch trên máy Mac**, macOS hỏi Cú Nốt có được truy cập lịch không. Chọn **Cho phép**. Lỡ bấm từ chối thì dòng dưới công tắc ghi "macOS đang chặn quyền đọc lịch": mở Cài đặt hệ thống › Quyền riêng tư và bảo mật › Lịch, bật Cú Nốt rồi quay lại app. Cách dùng: [Lịch và nhắc ghi âm](#lịch-và-nhắc-ghi-âm).
+Lần đầu bật **Cài đặt** › **Lịch** › **Lịch trên máy Mac**, macOS hỏi Tawny có được truy cập lịch không. Chọn **Cho phép**. Lỡ bấm từ chối thì dòng dưới công tắc ghi "macOS đang chặn quyền đọc lịch": mở Cài đặt hệ thống › Quyền riêng tư và bảo mật › Lịch, bật Tawny rồi quay lại app. Cách dùng: [Lịch và nhắc ghi âm](#lịch-và-nhắc-ghi-âm).
 
 ## Chọn và kết nối model AI
 
@@ -86,7 +85,7 @@ Mở **Model AI** ở thanh bên. Màn này có hai khối:
 - **Bước 1 · Chuyển giọng nói thành chữ**: dùng whisper.cpp đi kèm app, chạy ngay trên máy, không cần mạng. Bạn không phải làm gì.
 - **Bước 2 · Tóm tắt và hỏi đáp**: bạn phải tự chọn. App không chọn sẵn model nào.
 
-Cú Nốt hỗ trợ các nhà cung cấp sau cho tóm tắt và hỏi đáp:
+Tawny hỗ trợ các nhà cung cấp sau cho tóm tắt và hỏi đáp:
 
 | Nhà cung cấp | Chạy ở đâu | Cần gì |
 | --- | --- | --- |
@@ -111,7 +110,7 @@ Công tắc **Chỉ trên máy** ở đầu màn Model AI bật sẵn. Khi bật
    ```
 
 3. Mở app Ollama và để nó chạy.
-4. Trong Cú Nốt, vào **Model AI**, ở khối Tóm tắt và hỏi đáp chọn **Ollama**.
+4. Trong Tawny, vào **Model AI**, ở khối Tóm tắt và hỏi đáp chọn **Ollama**.
 5. Bấm **Kết nối**. Thành công thì nhãn đổi thành "Đã kết nối · N model".
 6. Mở ô **Model**, chọn một model.
 7. Bấm **Lưu** (hoặc **Lưu và dùng Ollama** nếu trước đó bạn dùng nhà cung cấp khác).
@@ -148,7 +147,7 @@ Có nhiều cách:
 - Trong một ghi chú: bấm **Ghi âm** trên thanh công cụ, hoặc nhấn phím R.
 - Thẻ cuộc họp sắp diễn ra ở Trang chủ: bấm **Ghi âm**.
 - Thẻ hay popup "<tên app> đang dùng micro" khi vào họp: bấm **Ghi âm**, xem [Thẻ app họp đang dùng micro](#thẻ-app-họp-đang-dùng-micro).
-- Icon Cú Nốt trên menubar: chọn **Bắt đầu ghi**, xem [Icon trên menubar](#icon-trên-menubar).
+- Icon Tawny trên menubar: chọn **Bắt đầu ghi**, xem [Icon trên menubar](#icon-trên-menubar).
 
 Lần đầu (hoặc khi đổi micro), hộp **Kiểm tra trước khi ghi** hiện ra:
 
@@ -170,12 +169,12 @@ Tích **Lần sau bỏ qua bước này** nếu không muốn thấy hộp này 
 
 ### Icon trên menubar
 
-Trên Mac, Cú Nốt có icon con cú trên menubar (góc phải trên màn hình), kể cả khi cửa sổ đã đóng.
+Trên Mac, Tawny có icon con cú trên menubar (góc phải trên màn hình), kể cả khi cửa sổ đã đóng.
 
 | Lúc | Icon | Menu khi bấm vào icon |
 | --- | --- | --- |
-| Không ghi | Con cú | **Bắt đầu ghi**, **Mở Cú Nốt**, **Thoát Cú Nốt** |
-| Đang ghi | Con cú có chấm tròn, cạnh đó là đồng hồ `mm:ss` | Dòng "Đang ghi: <tiêu đề>", **Dừng ghi**, **Mở Cú Nốt**, **Thoát Cú Nốt** |
+| Không ghi | Con cú | **Bắt đầu ghi**, **Mở Tawny**, **Thoát Tawny** |
+| Đang ghi | Con cú có chấm tròn, cạnh đó là đồng hồ `mm:ss` | Dòng "Đang ghi: <tiêu đề>", **Dừng ghi**, **Mở Tawny**, **Thoát Tawny** |
 | Tạm dừng | Như đang ghi, đồng hồ có thêm `⏸` | Dòng "Tạm dừng: <tiêu đề>", **Dừng ghi**, … |
 
 - **Bắt đầu ghi**: mở cửa sổ và ghi vào cuộc họp trong lịch đang diễn ra; không có thì tạo ghi chú "Ghi nhanh <giờ>".
@@ -213,7 +212,7 @@ Muốn xem lại trước khi xử lý, tắt **Tự xử lý sau khi ghi** ở 
 
 ### Lịch trên máy Mac
 
-Cú Nốt đọc lịch trong app Lịch của Mac, gồm cả tài khoản Google hay Outlook bạn đã thêm vào app Lịch. Lịch không rời khỏi máy.
+Tawny đọc lịch trong app Lịch của Mac, gồm cả tài khoản Google hay Outlook bạn đã thêm vào app Lịch. Lịch không rời khỏi máy.
 
 1. Vào **Cài đặt** › **Lịch**, bật **Lịch trên máy Mac**.
 2. Cho phép khi macOS hỏi quyền lịch. Dòng dưới công tắc đổi thành "Đã kết nối · N lịch".
@@ -237,9 +236,9 @@ Thẻ không hiện khi bạn đang ghi. App khác dùng micro (ghi âm, đọc 
 
 ### Popup nổi khi vào họp
 
-Trên Mac, khi cửa sổ Cú Nốt đang đóng hoặc nằm sau app khác (bạn đang ở Zoom), thẻ "<tên app> đang dùng micro" hay "Sắp họp: …" còn hiện thành popup nhỏ ở góc phải trên màn hình, nổi trên cả app họp toàn màn hình:
+Trên Mac, khi cửa sổ Tawny đang đóng hoặc nằm sau app khác (bạn đang ở Zoom), thẻ "<tên app> đang dùng micro" hay "Sắp họp: …" còn hiện thành popup nhỏ ở góc phải trên màn hình, nổi trên cả app họp toàn màn hình:
 
-- Nút giống thẻ trong app: **Ghi âm**, **Bỏ qua**, và **Không hỏi với <tên app>** cho app họp. **Ghi âm** mở cửa sổ Cú Nốt rồi bắt đầu ghi.
+- Nút giống thẻ trong app: **Ghi âm**, **Bỏ qua**, và **Không hỏi với <tên app>** cho app họp. **Ghi âm** mở cửa sổ Tawny rồi bắt đầu ghi.
 - Popup không lấy bàn phím của app họp. Muốn dùng phím, bấm vào popup rồi nhấn Enter (Ghi âm) hoặc Esc (Bỏ qua).
 - Popup tự ẩn sau 15 giây; rê chuột vào thì giữ nguyên.
 
@@ -409,7 +408,7 @@ Mọi ghi chú, lời thoại và file ghi âm chỉ lưu trên máy này.
 Mục chưa dùng được thì mờ đi, kèm lý do: **Chưa tóm tắt**, **Chưa có lời thoại** hay **Chưa có file ghi âm**.
 
 **Sao lưu và khôi phục.** **Cài đặt** › **Dữ liệu** › **Sao lưu** tải một file `.json` gồm ghi chú, thư mục, nhãn, mẫu và cài đặt. File không gồm file ghi âm và API key.
-Để khôi phục, bấm **Khôi phục…** và chọn file đó. Cú Nốt hỏi lại trước khi thay dữ liệu hiện có. File hỏng hay làm từ bản Cú Nốt mới hơn thì Cú Nốt báo lỗi và giữ nguyên dữ liệu.
+Để khôi phục, bấm **Khôi phục…** và chọn file đó. Tawny hỏi lại trước khi thay dữ liệu hiện có. File hỏng hay làm từ bản Tawny mới hơn thì Tawny báo lỗi và giữ nguyên dữ liệu.
 
 **Xuất tất cả.** **Cài đặt** › **Dữ liệu** › **Xuất Markdown**: một file để đọc, không khôi phục được.
 
@@ -440,27 +439,27 @@ Mở **Cài đặt** ở thanh bên. Các mục:
 
 ## Xử lý sự cố
 
-**macOS báo không mở được app.** Bản hiện tại chỉ chạy trên máy đã tạo ra file cài. Nếu đó đúng là máy tạo file cài, kiểm tra bạn đã xoá app "Cú Nốt" cũ và đang mở `CuNot`.
+**macOS báo không mở được app.** Bản hiện tại chỉ chạy trên máy đã tạo ra file cài. Nếu đó đúng là máy tạo file cài, kiểm tra bạn đã xoá app bản cũ và đang mở `Tawny`.
 
-**Micro bị chặn.** Mở Cài đặt hệ thống › Quyền riêng tư và bảo mật › Micro, bật Cú Nốt rồi mở lại app. Sau khi cài bản mới, macOS có thể quên quyền đã cấp; khi đó tắt rồi bật lại Cú Nốt trong mục Micro.
+**Micro bị chặn.** Mở Cài đặt hệ thống › Quyền riêng tư và bảo mật › Micro, bật Tawny rồi mở lại app. Sau khi cài bản mới, macOS có thể quên quyền đã cấp; khi đó tắt rồi bật lại Tawny trong mục Micro.
 
 **Micro đang được app khác dùng.** Đóng app đang giữ micro (ví dụ app họp khác) rồi thử lại.
 
 **Chỉ ghi được tiếng mình, không có tiếng người khác trong cuộc họp online.** Chọn nguồn **Micro và âm thanh của máy** và cấp quyền như ở mục [Âm thanh của máy](#âm-thanh-của-máy-zoom-meet-teams).
 
-**Lịch báo "macOS đang chặn quyền đọc lịch".** Mở Cài đặt hệ thống › Quyền riêng tư và bảo mật › Lịch, bật Cú Nốt rồi quay lại app.
+**Lịch báo "macOS đang chặn quyền đọc lịch".** Mở Cài đặt hệ thống › Quyền riêng tư và bảo mật › Lịch, bật Tawny rồi quay lại app.
 
-**Sau khi cài bản mới, app không thu được âm thanh của máy hay không đọc được lịch nữa.** macOS có thể quên quyền đã cấp. Trong Cài đặt hệ thống › Quyền riêng tư và bảo mật, tắt rồi bật lại Cú Nốt ở mục tương ứng (Ghi màn hình và âm thanh hệ thống, Lịch), rồi thoát hẳn app (⌘Q) và mở lại.
+**Sau khi cài bản mới, app không thu được âm thanh của máy hay không đọc được lịch nữa.** macOS có thể quên quyền đã cấp. Trong Cài đặt hệ thống › Quyền riêng tư và bảo mật, tắt rồi bật lại Tawny ở mục tương ứng (Ghi màn hình và âm thanh hệ thống, Lịch), rồi thoát hẳn app (⌘Q) và mở lại.
 
 **Không thấy thẻ "… đang dùng micro" khi vào họp.** Kiểm tra **Cài đặt** › **Tự phát hiện** › **App họp dùng micro** đang bật và ghi "đang theo dõi", và app họp không nằm trong **Không hỏi với**. Dòng ghi "lỗi khi theo dõi" thì tắt rồi bật lại công tắc.
 
-**Không thấy popup nổi khi vào họp.** Popup chỉ hiện khi cửa sổ Cú Nốt đang đóng hoặc nằm sau app khác, và khi chưa ghi. Kiểm tra **Cài đặt** › **Tự phát hiện** › **Popup nổi khi vào họp** đang bật.
+**Không thấy popup nổi khi vào họp.** Popup chỉ hiện khi cửa sổ Tawny đang đóng hoặc nằm sau app khác, và khi chưa ghi. Kiểm tra **Cài đặt** › **Tự phát hiện** › **Popup nổi khi vào họp** đang bật.
 
-**Đóng cửa sổ rồi mà app vẫn chạy.** Nút đỏ và ⌘W chỉ ẩn cửa sổ để app nhắc và ghi được. Thoát hẳn bằng ⌘Q hoặc **Thoát Cú Nốt** trên menubar.
+**Đóng cửa sổ rồi mà app vẫn chạy.** Nút đỏ và ⌘W chỉ ẩn cửa sổ để app nhắc và ghi được. Thoát hẳn bằng ⌘Q hoặc **Thoát Tawny** trên menubar.
 
-**Tách người nói báo "Bản Cú Nốt này chưa có bộ tách người nói."** Bản app đang dùng thiếu phần tách người nói. Lời thoại vẫn chia Tôi và Người bên kia; cài bản Cú Nốt mới nhất để dùng tính năng này.
+**Tách người nói báo "Bản Tawny này chưa có bộ tách người nói."** Bản app đang dùng thiếu phần tách người nói. Lời thoại vẫn chia Tôi và Người bên kia; cài bản Tawny mới nhất để dùng tính năng này.
 
-**Không có lời thoại, app báo "whisper.cpp đi kèm app chưa chạy."** Thoát hẳn Cú Nốt bằng ⌘Q rồi mở lại. Ghi âm đã lưu thì vào màn **Ghi âm**, bấm **Tạo lời thoại**.
+**Không có lời thoại, app báo "whisper.cpp đi kèm app chưa chạy."** Thoát hẳn Tawny bằng ⌘Q rồi mở lại. Ghi âm đã lưu thì vào màn **Ghi âm**, bấm **Tạo lời thoại**.
 
 **Bấm Tóm tắt thì hiện "Chưa chọn model tóm tắt".** Làm theo [Chọn và kết nối model AI](#chọn-và-kết-nối-model-ai).
 
@@ -472,7 +471,7 @@ Mở **Cài đặt** ở thanh bên. Các mục:
 
 **Kết nối báo "Hết hạn mức hoặc gọi quá nhanh."** Đợi một lúc, hoặc kiểm tra hạn mức của tài khoản.
 
-**Kết nối báo "Chưa kết nối được … Thoát hẳn Cú Nốt (⌘Q) rồi mở lại."** Làm đúng như vậy.
+**Kết nối báo "Chưa kết nối được … Thoát hẳn Tawny (⌘Q) rồi mở lại."** Làm đúng như vậy.
 
 **Tóm tắt hoặc hỏi đáp qua Gemini, OpenAI hay Anthropic báo "Key không hợp lệ", "Hết hạn mức" hay "Không tới được …".** Vào Model AI: dán key đúng rồi bấm **Kết nối lại**; hết hạn mức thì nạp thêm hoặc đợi; mất mạng thì kiểm tra mạng rồi bấm **Thử lại**. Bản tóm tắt cũ vẫn giữ nguyên.
 

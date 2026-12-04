@@ -158,7 +158,7 @@ test.describe('lần app khác: crash khi mới ghi, treo, stream đang chạy, 
     });
     await new Promise<void>(r => server!.listen(0, '127.0.0.1', () => r()));
     const url = `http://127.0.0.1:${(server.address() as AddressInfo).port}/stream`;
-    await js(app, `void window.cuNot.http.fetch(1, { url: ${JSON.stringify(url)}, method: 'GET', headers: [] }, () => {}); 0`);
+    await js(app, `void window.tawny.http.fetch(1, { url: ${JSON.stringify(url)}, method: 'GET', headers: [] }, () => {}); 0`);
     await expect.poll(() => got).toBe(1);
     await new Promise(r => setTimeout(r, 300));
     expect(closedAt).toBe(0);

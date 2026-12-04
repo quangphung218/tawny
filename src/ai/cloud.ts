@@ -5,8 +5,8 @@ import { getWebKey, keysInKeychain } from '../platform/secrets';
 import { t } from '../i18n';
 
 /* =====================================================================
-   Nhà cung cấp đám mây: tiến trình chính gọi API liệt kê model (cu-not:ai-connect, electron/cloud-models.ts)
-   và API tóm tắt/hỏi đáp (cu-not:ai-chat, electron/cloud-chat.ts). Renderer chỉ gửi key mới một lần lúc bấm Kết nối,
+   Nhà cung cấp đám mây: tiến trình chính gọi API liệt kê model (tawny:ai-connect, electron/cloud-models.ts)
+   và API tóm tắt/hỏi đáp (tawny:ai-chat, electron/cloud-chat.ts). Renderer chỉ gửi key mới một lần lúc bấm Kết nối,
    không nhận lại key; lỗi là loại lỗi, đổi thành câu tiếng Việt ở đây.
    ===================================================================== */
 export type CloudConnect =

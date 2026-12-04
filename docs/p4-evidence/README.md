@@ -9,7 +9,7 @@ Kết quả chạy `tests/e2e/evidence/p4-machine.spec.ts` trên máy thật, kh
 - Electron: 44.6.0
 - Bản chạy: Chưa đóng gói (launchApp, chạy Electron từ mã nguồn): thiếu NSAudioCaptureUsageDescription trong Info.plist nên kết quả âm thanh của máy chưa đại diện cho bản phát hành
 - Quyền macOS lúc mở app: micro: not-determined, ghi màn hình: denied, desktopCapturer screen: lỗi undefined
-- whisper: không có (thiếu resources/whisper và CU_NOT_WHISPER_BIN)
+- whisper: không có (thiếu resources/whisper và TAWNY_WHISPER_BIN)
 - Giọng `say`: Linh
 - Thời điểm chạy: 2026-10-08T15:19:05.337Z
 
@@ -51,4 +51,4 @@ Mỗi bước giới hạn 60 giây. Bước lỗi, hết giờ hoặc bị quy�
 P4_MACHINE=1 npx playwright test tests/e2e/evidence/p4-machine.spec.ts
 ```
 
-Cần loa bật tiếng (bước a, b phát `say`), quyền Micro và Ghi màn hình và âm thanh hệ thống cho app chạy test trong Cài đặt hệ thống › Quyền riêng tư và bảo mật. Có `release/mac-arm64/CuNot.app` (`npm run dist:mac`) thì spec mở bản đóng gói, không thì chạy Electron từ mã nguồn như `tests/e2e/electron/launch.ts`. whisper thật lấy từ `resources/whisper` (`bash scripts/fetch-whisper.sh`) hoặc `CU_NOT_WHISPER_BIN`/`CU_NOT_WHISPER_MODEL`. Ollama thật ở `http://127.0.0.1:11434`, dùng model đầu tiên trong `/api/tags`. Các bước kiểm tay xem [docs/desktop.md](../desktop.md#kiểm-tra-âm-thanh-của-máy).
+Cần loa bật tiếng (bước a, b phát `say`), quyền Micro và Ghi màn hình và âm thanh hệ thống cho app chạy test trong Cài đặt hệ thống › Quyền riêng tư và bảo mật. Có `release/mac-arm64/Tawny.app` (`npm run dist:mac`) thì spec mở bản đóng gói, không thì chạy Electron từ mã nguồn như `tests/e2e/electron/launch.ts`. whisper thật lấy từ `resources/whisper` (`bash scripts/fetch-whisper.sh`) hoặc `TAWNY_WHISPER_BIN`/`TAWNY_WHISPER_MODEL`. Ollama thật ở `http://127.0.0.1:11434`, dùng model đầu tiên trong `/api/tags`. Các bước kiểm tay xem [docs/desktop.md](../desktop.md#kiểm-tra-âm-thanh-của-máy).

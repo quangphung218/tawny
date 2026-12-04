@@ -1,4 +1,4 @@
-# Ghi âm và quyền ghi âm — nghiên cứu cho Cú Nốt
+# Ghi âm và quyền ghi âm — nghiên cứu cho Tawny
 
 Ngày: 05/10/2026 · Phạm vi: bản cá nhân, chạy trên trình duyệt · File thiết kế: `index.html`
 
@@ -14,7 +14,7 @@ Ngày: 05/10/2026 · Phạm vi: bản cá nhân, chạy trên trình duyệt · 
 | Otter | | Mặc định tự vào và ghi mọi cuộc họp trong lịch, gửi bản ghi cho mọi người. Nhiều trường đại học đã cảnh báo |
 | Plaud | Chế độ ghi trực tiếp và ghi cuộc gọi; từ điển theo ngành; tách người nói; tự nhận ngôn ngữ | |
 
-**Bài học cho Cú Nốt**
+**Bài học cho Tawny**
 
 - Quyền riêng tư phải là **mặc định**, không phải tuỳ chọn ẩn.
 - Người dùng cần biết rõ **đang thu tiếng từ đâu**, **file nằm ở đâu**, **bao giờ thì file bị xoá**.

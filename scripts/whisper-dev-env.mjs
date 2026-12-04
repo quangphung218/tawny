@@ -1,6 +1,6 @@
 // whisper.cpp cho lúc dev: phần dùng chung giữa npm run whisper:dev (scripts/whisper-dev.mjs),
 // npm run electron:dev (electron/dev.mjs) và test. App vẫn tìm whisper như cũ (electron/whisper.ts):
-// ở đây chỉ chọn CU_NOT_WHISPER_BIN/CU_NOT_WHISPER_MODEL cho tiến trình Electron chạy từ mã nguồn.
+// ở đây chỉ chọn TAWNY_WHISPER_BIN/TAWNY_WHISPER_MODEL cho tiến trình Electron chạy từ mã nguồn.
 import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 
@@ -60,17 +60,17 @@ export function readDevWhisper(file = STATE_FILE) {
  * Thứ tự: biến môi trường anh tự đặt → kết quả whisper:dev → resources/whisper (fetch-whisper.sh) → không có.
  */
 export function devWhisperEnv(env = process.env, { state = readDevWhisper(), bundleBin = BUNDLE_BIN } = {}) {
-  if (env.CU_NOT_WHISPER_BIN === 'off') return { env: {}, line: 'whisper.cpp: tắt (CU_NOT_WHISPER_BIN=off)' };
-  if (env.CU_NOT_WHISPER_BIN) {
-    return { env: {}, line: `whisper.cpp: ${env.CU_NOT_WHISPER_BIN} · model ${env.CU_NOT_WHISPER_MODEL || 'theo resources/whisper/models'} (biến môi trường)` };
+  if (env.TAWNY_WHISPER_BIN === 'off') return { env: {}, line: 'whisper.cpp: tắt (TAWNY_WHISPER_BIN=off)' };
+  if (env.TAWNY_WHISPER_BIN) {
+    return { env: {}, line: `whisper.cpp: ${env.TAWNY_WHISPER_BIN} · model ${env.TAWNY_WHISPER_MODEL || 'theo resources/whisper/models'} (biến môi trường)` };
   }
   if (state) {
     const backend = state.backend + (state.device ? ` (${state.device})` : '');
     // Kết quả whisper:dev cũ chưa có model VAD thì app chạy server không có --vad
-    const vad = typeof state.vad === 'string' && existsSync(state.vad) ? { CU_NOT_WHISPER_VAD: state.vad } : {};
+    const vad = typeof state.vad === 'string' && existsSync(state.vad) ? { TAWNY_WHISPER_VAD: state.vad } : {};
     return {
-      env: { CU_NOT_WHISPER_BIN: state.bin, CU_NOT_WHISPER_MODEL: env.CU_NOT_WHISPER_MODEL || state.model, ...vad },
-      line: `whisper.cpp: ${state.bin} · model ${path.basename(env.CU_NOT_WHISPER_MODEL || state.model)} · ${backend} (npm run whisper:dev)`,
+      env: { TAWNY_WHISPER_BIN: state.bin, TAWNY_WHISPER_MODEL: env.TAWNY_WHISPER_MODEL || state.model, ...vad },
+      line: `whisper.cpp: ${state.bin} · model ${path.basename(env.TAWNY_WHISPER_MODEL || state.model)} · ${backend} (npm run whisper:dev)`,
     };
   }
   if (existsSync(bundleBin)) return { env: {}, line: `whisper.cpp: ${bundleBin} (scripts/fetch-whisper.sh)` };

@@ -144,13 +144,13 @@ describe('createShortcutController', () => {
 });
 
 describe('setupShortcut: IPC và will-quit', () => {
-  const ok = { senderFrame: { url: 'app://cu-not/index.html' } };
+  const ok = { senderFrame: { url: 'app://tawny/index.html' } };
   const evil = { senderFrame: { url: 'https://evil.example/' } };
-  const isApp = (u: string) => u.startsWith('app://cu-not');
+  const isApp = (u: string) => u.startsWith('app://tawny');
 
   it('get/set qua IPC, chỉ nhận từ trang của app', () => {
     setupShortcut(isApp, vi.fn());
-    const get = gs.handlers.get('cu-not:shortcut-get')!, set = gs.handlers.get('cu-not:shortcut-set')!;
+    const get = gs.handlers.get('tawny:shortcut-get')!, set = gs.handlers.get('tawny:shortcut-set')!;
     // Chưa đăng ký gì cho tới khi renderer gửi phím đã lưu (#83)
     expect(get(ok)).toEqual({ accelerator: null, registered: false });
     expect(gs.register).not.toHaveBeenCalled();
@@ -163,7 +163,7 @@ describe('setupShortcut: IPC và will-quit', () => {
 
   it('will-quit gỡ phím', () => {
     setupShortcut(isApp, vi.fn());
-    gs.handlers.get('cu-not:shortcut-set')!(ok, DEFAULT_ACCELERATOR);
+    gs.handlers.get('tawny:shortcut-set')!(ok, DEFAULT_ACCELERATOR);
     expect(gs.held.size).toBe(1);
     gs.quit.forEach(f => f());
     expect(gs.held.size).toBe(0);

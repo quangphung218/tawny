@@ -5,19 +5,19 @@ import { expect, test, type Page } from '@playwright/test';
 import { FAKE_MEDIA_ARGS, noteOf } from '../recording/helpers';
 import { launchApp, STORE_KEY, todayAt, type Launched } from './launch';
 
-/* Lịch trên máy Mac (src/calendar/sync.ts → electron/calendar.ts → cunot-helper events). Helper giả (fake-helper.mjs) trả 2 lịch:
+/* Lịch trên máy Mac (src/calendar/sync.ts → electron/calendar.ts → tawny-helper events). Helper giả (fake-helper.mjs) trả 2 lịch:
    hôm nay "Họp nhóm sáng" 09:30–10:00 và một sự kiện cả ngày, ngày mai "Review thiết kế" 14:00. Giờ đóng băng 09:15 (nhắc trước 15 phút).
    Bỏ ghi chú mẫu và lịch mô phỏng để chỉ còn cuộc họp từ lịch giả. */
 
 test.describe.configure({ mode: 'serial' });
 
 const FAKE_HELPER = path.join(import.meta.dirname, 'fake-helper.mjs');
-const tmp = mkdtempSync(path.join(tmpdir(), 'cu-not-calendar-'));
+const tmp = mkdtempSync(path.join(tmpdir(), 'tawny-calendar-'));
 const STANDUP = 'Họp nhóm sáng';
 let run: Launched | null = null;
 
 async function open(mode = '') {
-  run = await launchApp({ now: todayAt(9, 15), args: FAKE_MEDIA_ARGS, env: { CU_NOT_HELPER: FAKE_HELPER, FAKE_HELPER_MODE: mode, FAKE_HELPER_PIDS: path.join(tmp, 'pids') } });
+  run = await launchApp({ now: todayAt(9, 15), args: FAKE_MEDIA_ARGS, env: { TAWNY_HELPER: FAKE_HELPER, FAKE_HELPER_MODE: mode, FAKE_HELPER_PIDS: path.join(tmp, 'pids') } });
   const { app, page } = run;
   // Micro giả của Chromium cho hộp Kiểm tra trước khi ghi, không cần hộp xin quyền của macOS
   await app.evaluate(({ session }) => {

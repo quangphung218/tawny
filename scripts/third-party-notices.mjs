@@ -214,7 +214,7 @@ export function renderNotices() {
 
 Tawny is licensed under the Apache License 2.0 (see [LICENSE](LICENSE) and [NOTICE](NOTICE)). The packaged app also ships the third-party components below. Each keeps its own licence; the full licence texts follow the list.
 
-The native helper \`cunot-helper\` (\`native/cunot-helper/\`) is part of this project and only links Apple system frameworks.
+The native helper \`tawny-helper\` (\`native/tawny-helper/\`) is part of this project and only links Apple system frameworks.
 
 ## Summary
 

@@ -77,7 +77,7 @@ class MixContext extends FakeAudioContext {
 const ctx = () => FakeAudioContext.instances[FakeAudioContext.instances.length - 1] as MixContext;
 const recorder = () => FakeMediaRecorder.instances[FakeMediaRecorder.instances.length - 1];
 
-function desktop(api?: any) { (window as any).cuNot = { platform: 'darwin', askMicrophone: async () => true, whisper: null, ...(api ? { sysAudio: api } : {}) }; }
+function desktop(api?: any) { (window as any).tawny = { platform: 'darwin', askMicrophone: async () => true, whisper: null, ...(api ? { sysAudio: api } : {}) }; }
 function displayMedia(withAudio: boolean | 'throw') {
   const gdm = vi.fn(async () => {
     if (withAudio === 'throw') throw Object.assign(new Error('denied'), { name: 'NotAllowedError' });
@@ -104,7 +104,7 @@ beforeEach(async () => {
   FakeWorkletNode.instances = []; MixContext.addModule.mockReset(); MixContext.addModule.mockResolvedValue(undefined); MixContext.rejectRate = false;
   await listMics();
 });
-afterEach(() => { if (rec.active) recStop({ discard: true }); delete (window as any).cuNot; vi.clearAllTimers(); vi.useRealTimers(); });
+afterEach(() => { if (rec.active) recStop({ discard: true }); delete (window as any).tawny; vi.clearAllTimers(); vi.useRealTimers(); });
 
 describe('SampleRing: ring buffer của worklet', () => {
   it('lấy ra đúng thứ tự, thiếu dữ liệu thì phần còn lại là im lặng', () => {
@@ -164,7 +164,7 @@ describe('tryDisplayMedia: kind của helper → có thử getDisplayMedia khôn
 });
 
 describe('startCapture desktop, nguồn Micro và âm thanh của máy', () => {
-  it('cunot-helper chạy được: không gọi getDisplayMedia, ghi 2 kênh (0 micro, 1 máy)', async () => {
+  it('tawny-helper chạy được: không gọi getDisplayMedia, ghi 2 kênh (0 micro, 1 máy)', async () => {
     const { api, port } = fakeApi({ ok: true, sampleRate: 48000 }); desktop(api); const gdm = displayMedia(true);
     await start(newNote());
     expect(api.start).toHaveBeenCalledTimes(1);

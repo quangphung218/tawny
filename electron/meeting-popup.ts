@@ -3,7 +3,7 @@ import { getMainLocale } from './i18n.js';
 
 /* Popup nổi kiểu Granola mời ghi âm khi phát hiện cuộc họp (app họp bật micro, lịch họp tới giờ).
    Cửa sổ panel trên macOS: nổi trên app toàn màn hình, hiện ở mọi Space, showInactive nên không giành focus của Zoom.
-   Cửa sổ chính gửi thẻ qua cu-not:popup-show; trang popup (popup.html, src/popup/main.ts) báo chiều cao thật,
+   Cửa sổ chính gửi thẻ qua tawny:popup-show; trang popup (popup.html, src/popup/main.ts) báo chiều cao thật,
    rê chuột và nút bấm qua electron/popup-preload.ts. Tự ẩn sau AUTO_HIDE_MS, tạm dừng khi rê chuột. */
 
 /** Thẻ cửa sổ chính gửi; khớp PopupCard ở src/platform/bridge.ts */
@@ -116,7 +116,7 @@ function ensureWindow() {
 const activeWorkArea = (): Rect => screen.getDisplayNearestPoint(screen.getCursorScreenPoint()).workArea;
 
 // Thẻ kèm ngôn ngữ giao diện: trang popup không có state của app nên lấy ngôn ngữ từ đây
-function send() { if (win && !win.isDestroyed() && card) win.webContents.send('cu-not:popup-show', { ...card, locale: getMainLocale() }); }
+function send() { if (win && !win.isDestroyed() && card) win.webContents.send('tawny:popup-show', { ...card, locale: getMainLocale() }); }
 
 /** Đổi ngôn ngữ: popup đang có thẻ thì gửi lại thẻ để vẽ lại chữ (trang báo lại chiều cao, khung tự khớp) */
 export function refreshPopup() { if (card && loaded) send(); }
@@ -149,7 +149,7 @@ export function popupHover(on: unknown) { timer.hover(on === true); }
 export function hidePopup() {
   timer.stop(); card = null; waitingSize = false;
   if (!win || win.isDestroyed() || !win.isVisible() || leaveTimer) return;
-  win.webContents.send('cu-not:popup-leave');
+  win.webContents.send('tawny:popup-leave');
   const w = win;
   leaveTimer = setTimeout(() => { leaveTimer = null; if (!w.isDestroyed() && !card) w.hide(); }, LEAVE_MS);
 }

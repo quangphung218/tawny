@@ -2,7 +2,7 @@ import { expect, test } from '@playwright/test';
 import { passPrecheck } from './recording/helpers';
 
 // Ghi âm thật sau khi tách src/recording: micro giả của Chromium (tiếng bíp) → MediaRecorder → IndexedDB → nghe lại.
-const STORE_KEY = 'hat-ghi-chu-proto-v1';
+const STORE_KEY = 'tawny-v1';
 
 test.use({
   permissions: ['microphone'],

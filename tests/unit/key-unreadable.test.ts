@@ -13,8 +13,8 @@ import { LLM_PROVIDERS } from '../../src/config/defaults';
 import { setLocale, t } from '../../src/i18n';
 import { keyUnreadable, resetSecretsForTest, unreadableKeys } from '../../src/platform/secrets';
 
-/* Đổi tên Cú Nốt → Tawny: trên macOS, Linux safeStorage đặt tên khoá theo tên app, nên key lưu trước khi đổi tên không giải mã
-   được nữa. Anh chốt 04/12/2026: chấp nhận nhập lại key, nhưng app phải báo rõ, không hiện như chưa từng có key. */
+/* Khoá safeStorage trong Keychain/libsecret đổi (đặt lại Keychain, tên khoá theo tên app đổi) thì key đã lưu không giải mã
+   được nữa. Người dùng nhập lại key, nhưng app phải báo rõ, không hiện như chưa từng có key. */
 
 const enc = (s: string) => Buffer.from(s).toString('base64');
 /** decrypt giả: chỉ giải mã được chuỗi bắt đầu bằng "ok:", còn lại ném lỗi như safeStorage với khoá khác */
@@ -25,7 +25,7 @@ describe('electron/secret-read: đọc key đã lưu', () => {
     expect(readStoredKey(enc('ok:sk-123'), true, decrypt)).toEqual({ key: 'sk-123', unreadable: false });
   });
   it('giải mã lỗi (khoá Keychain khác tên): key rỗng, đánh dấu unreadable', () => {
-    expect(readStoredKey(enc('hootnote-cipher'), true, decrypt)).toEqual({ key: '', unreadable: true });
+    expect(readStoredKey(enc('tawny-cipher'), true, decrypt)).toEqual({ key: '', unreadable: true });
   });
   it('giải mã ra chuỗi rỗng: cũng là không đọc được', () => {
     expect(readStoredKey(enc('ok:'), true, decrypt)).toEqual({ key: '', unreadable: true });
@@ -33,7 +33,7 @@ describe('electron/secret-read: đọc key đã lưu', () => {
   it('chưa lưu key, hay máy không mã hoá được: không đánh dấu', () => {
     for (const entry of [undefined, '', null, 42]) expect(readStoredKey(entry, true, decrypt)).toEqual({ key: '', unreadable: false });
     const spy = vi.fn(decrypt);
-    expect(readStoredKey(enc('hootnote-cipher'), false, spy)).toEqual({ key: '', unreadable: false });
+    expect(readStoredKey(enc('tawny-cipher'), false, spy)).toEqual({ key: '', unreadable: false });
     expect(spy).not.toHaveBeenCalled();
   });
   it('unreadableIds: chỉ các mục không giải mã được', () => {
@@ -42,7 +42,7 @@ describe('electron/secret-read: đọc key đã lưu', () => {
   });
 });
 
-describe('electron/main.ts nối secret-read vào IPC cu-not:secret', () => {
+describe('electron/main.ts nối secret-read vào IPC tawny:secret', () => {
   const main = readFileSync(path.resolve(import.meta.dirname, '../../electron/main.ts'), 'utf8');
   it("op 'has' trả thêm unreadable: true chỉ khi key hỏng (giữ nguyên { has, hint } như cũ); op 'unreadable' trả danh sách id", () => {
     expect(main).toMatch(/op === 'has'\) \{ const k = keyState\(id\); e\.returnValue = \{ has: !!k\.key, hint: keyHint\(k\.key\), \.\.\.\(k\.unreadable \? \{ unreadable: true \} : \{\}\) \}/);
@@ -52,7 +52,7 @@ describe('electron/main.ts nối secret-read vào IPC cu-not:secret', () => {
   });
 });
 
-/** window.cuNot.secrets giả: unreadable là các id có mục cũ không giải mã được, has trả như electron/main.ts */
+/** window.tawny.secrets giả: unreadable là các id có mục cũ không giải mã được, has trả như electron/main.ts */
 function bridgeWith(unreadable: string[], saved: Record<string, string> = {}) {
   const secrets = {
     available: () => true,
@@ -60,13 +60,13 @@ function bridgeWith(unreadable: string[], saved: Record<string, string> = {}) {
     unreadable: vi.fn(() => unreadable.filter(id => !saved[id])),
     set: vi.fn(() => true), delete: vi.fn(),
   };
-  (window as any).cuNot = { platform: 'darwin', askMicrophone: async () => true, secrets };
+  (window as any).tawny = { platform: 'darwin', askMicrophone: async () => true, secrets };
   resetSecretsForTest();
   return secrets;
 }
 const toasts = () => [...document.querySelectorAll('#toast-root .toast')] as HTMLElement[];
 
-afterEach(() => { delete (window as any).cuNot; resetSecretsForTest(); setLocale('en'); vi.useRealTimers(); });
+afterEach(() => { delete (window as any).tawny; resetSecretsForTest(); setLocale('en'); vi.useRealTimers(); });
 
 describe('renderer: báo nhập lại key', () => {
   it('lúc mở app: một thông báo lỗi nêu nhà cung cấp, có link tới AI models, hiện đủ lâu', () => {
@@ -91,8 +91,8 @@ describe('renderer: báo nhập lại key', () => {
   it('không có key hỏng, bản web, hay bản desktop cũ thiếu op unreadable: không báo', () => {
     mountApp();
     bridgeWith([]); initKeyNotice();
-    delete (window as any).cuNot; resetSecretsForTest(); initKeyNotice();
-    (window as any).cuNot = { platform: 'darwin', secrets: { available: () => true, has: () => ({ has: false, hint: '' }) } }; resetSecretsForTest();
+    delete (window as any).tawny; resetSecretsForTest(); initKeyNotice();
+    (window as any).tawny = { platform: 'darwin', secrets: { available: () => true, has: () => ({ has: false, hint: '' }) } }; resetSecretsForTest();
     expect(unreadableKeys()).toEqual([]);
     initKeyNotice();
     expect(toasts()).toHaveLength(0);

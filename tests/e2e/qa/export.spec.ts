@@ -90,7 +90,7 @@ test('EX-05 Cài đặt › Dữ liệu › Xuất Markdown: một file gồm m�
   await q.go('#/settings');
   await p.locator('[data-action="export-all"]').click();
   const { name, text } = await lastDownload(q);
-  expect(name).toBe('cu-not-tat-ca.md');
+  expect(name).toBe('tawny-tat-ca.md');
   for (const n of s.notes) expect(text).toContain(n.title);
 });
 

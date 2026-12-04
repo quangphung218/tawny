@@ -1,8 +1,8 @@
 import { expect, type BrowserContext, type Page, type Route } from '@playwright/test';
 
 /* Môi trường dùng chung cho E2E ghi âm và tự phát hiện (docs/spec/ban-giao-dev.md mục 10.1–10.5). */
-export const STORE_KEY = 'hat-ghi-chu-proto-v1';
-export const PENDING_KEY = 'cu-not-pending-rec';
+export const STORE_KEY = 'tawny-v1';
+export const PENDING_KEY = 'tawny-pending-rec';
 export const NOW = new Date('2026-10-02T13:45:00');
 export const FAKE_MEDIA_ARGS = ['--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream'];
 export const INTERVIEW_ID = 'n-interview-lananh';
@@ -54,7 +54,7 @@ export async function openApp(page: Page, opts: OpenOpts = {}) {
   if (opts.clock === 'flow') await ctx.clock.install({ time: NOW }); else await ctx.clock.setFixedTime(NOW);
   await installFakes(ctx, opts.mics || []);
   await page.goto('/#/home');
-  await page.evaluate(() => new Promise<void>(res => { localStorage.clear(); const r = indexedDB.deleteDatabase('cu-not-audio'); r.onsuccess = r.onerror = r.onblocked = () => res(); }));
+  await page.evaluate(() => new Promise<void>(res => { localStorage.clear(); const r = indexedDB.deleteDatabase('tawny-audio'); r.onsuccess = r.onerror = r.onblocked = () => res(); }));
   await page.reload();
 
   // Onboarding: tên, rồi đồng ý chính sách

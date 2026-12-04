@@ -3,10 +3,10 @@ import { app, Menu, nativeImage, Tray, type MenuItemConstructorOptions } from 'e
 import { APP_NAME, t } from './i18n.js';
 
 /* Icon menubar của macOS: trạng thái ghi, Bắt đầu/Dừng ghi, mở cửa sổ chính, thoát app.
-   Renderer báo trạng thái ghi qua cu-not:rec-state (setTrayState); bấm Bắt đầu/Dừng thì onAction gửi lại cho cửa sổ chính.
+   Renderer báo trạng thái ghi qua tawny:rec-state (setTrayState); bấm Bắt đầu/Dừng thì onAction gửi lại cho cửa sổ chính.
    Ảnh template (tên kết thúc bằng Template, có bản @2x) trong public/tray, sinh bằng npm run icons:build. */
 
-/** Trạng thái ghi renderer gửi qua cu-not:rec-state; khớp TrayRecState ở src/platform/bridge.ts */
+/** Trạng thái ghi renderer gửi qua tawny:rec-state; khớp TrayRecState ở src/platform/bridge.ts */
 export interface TrayRecState { active: boolean; paused: boolean; seconds: number; title: string }
 export type TrayAction = 'start' | 'stop';
 export interface TrayItem { label?: string; enabled?: boolean; separator?: true; action?: TrayAction | 'open' | 'quit' }

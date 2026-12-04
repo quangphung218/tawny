@@ -1,11 +1,11 @@
 import { execSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, readdirSync, renameSync, rmSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readdirSync, realpathSync, renameSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { _electron as electron, type ElectronApplication, type Page } from '@playwright/test';
 
 /* Mở vỏ Electron (electron/main.ts) cho test e2e. dist/ do webServer trong playwright.config.ts build sẵn; ở đây chỉ biên dịch electron/. */
-export const STORE_KEY = 'hat-ghi-chu-proto-v1';
+export const STORE_KEY = 'tawny-v1';
 export const ROOT = path.resolve(import.meta.dirname, '../../..');
 
 /** Đổi tên từng file (không đổi tên cả thư mục: thư mục con như i18n/ đã có ở đích thì rename báo ENOTEMPTY) */
@@ -26,10 +26,29 @@ export function compileElectron() {
   } finally { rmSync(out, { recursive: true, force: true }); }
 }
 
+/** true khi dir nằm trong thư mục tạm của máy (so đường dẫn thật: /var → /private/var trên macOS) */
+export function insideTmp(dir: string, tmp = tmpdir()): boolean {
+  const real = (p: string) => { try { return realpathSync(p); } catch { return path.resolve(p); } };
+  const rel = path.relative(real(tmp), real(dir));
+  return !!rel && !rel.startsWith('..') && !path.isAbsolute(rel);
+}
+
+/** Spec Electron không bao giờ chạy trên dữ liệu thật của người dùng (~/Library/Application Support/Tawny): userData phải nằm
+    trong thư mục tạm. Gọi ngay sau electron.launch, trước khi test bấm gì; sai thì đóng app và dừng spec. Thiếu hay gõ sai
+    biến TAWNY_USER_DATA thì app dùng thư mục mặc định, spec như wipe.spec.ts sẽ xoá dữ liệu thật. */
+export async function assertTempUserData(app: ElectronApplication): Promise<string> {
+  const dir = await app.evaluate(({ app: a }) => a.getPath('userData'));
+  if (!insideTmp(dir)) {
+    await app.close().catch(() => {});
+    throw new Error(`userData của app không nằm trong thư mục tạm: ${dir}. Đặt TAWNY_USER_DATA trỏ tới thư mục tạm.`);
+  }
+  return dir;
+}
+
 export interface Launched { app: ElectronApplication; page: Page; userData: string; close(): Promise<void> }
 
 export interface LaunchOpts {
-  /** Biến môi trường thêm cho tiến trình chính, ví dụ CU_NOT_WHISPER_BIN trỏ tới whisper-server giả */
+  /** Biến môi trường thêm cho tiến trình chính, ví dụ TAWNY_WHISPER_BIN trỏ tới whisper-server giả */
   env?: Record<string, string>;
   /** Tham số Chromium thêm, ví dụ micro giả */
   args?: string[];
@@ -41,12 +60,13 @@ export interface LaunchOpts {
 export function todayAt(hh: number, mm: number): Date { const d = new Date(); d.setHours(hh, mm, 0, 0); return d; }
 
 /** Mở app với thư mục dữ liệu riêng, bỏ qua onboarding. Dùng Keychain giả của Chromium để không đụng Keychain thật.
-    Mặc định không chạy whisper-server (CU_NOT_WHISPER_BIN=off), kể cả khi máy đã có resources/whisper từ fetch-whisper.sh. */
+    Mặc định không chạy whisper-server (TAWNY_WHISPER_BIN=off), kể cả khi máy đã có resources/whisper từ fetch-whisper.sh. */
 export async function launchApp(opts: LaunchOpts = {}): Promise<Launched> {
   compileElectron();
-  const userData = mkdtempSync(path.join(tmpdir(), 'cu-not-e2e-'));
-  const env = { ...process.env, CU_NOT_USER_DATA: userData, VITE_DEV_SERVER_URL: '', CU_NOT_WHISPER_BIN: 'off', ...opts.env };
+  const userData = mkdtempSync(path.join(tmpdir(), 'tawny-e2e-'));
+  const env = { ...process.env, TAWNY_USER_DATA: userData, VITE_DEV_SERVER_URL: '', TAWNY_WHISPER_BIN: 'off', ...opts.env };
   const app = await electron.launch({ args: ['--use-mock-keychain', ...(opts.args || []), ROOT], cwd: ROOT, env });
+  await assertTempUserData(app);
   const page = await app.firstWindow();
   await page.waitForFunction(k => !!localStorage.getItem(k), STORE_KEY);
   await page.evaluate(k => {

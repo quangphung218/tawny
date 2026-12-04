@@ -14,7 +14,7 @@ import type { PopupAction, PopupCard } from '../platform/bridge';
 const esc = (s: unknown) => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]!));
 const icon = (name: string, cls = 'icon') => `<svg class="${cls}" aria-hidden="true"><use href="#i-${name}"/></svg>`;
 
-/** window.cuNotPopup của electron/popup-preload.ts */
+/** window.tawnyPopup của electron/popup-preload.ts */
 export interface PopupApi {
   onShow(cb: (card: unknown) => void): void;
   onLeave?(cb: () => void): void;
@@ -78,6 +78,6 @@ export function mountPopup(api: PopupApi, root: HTMLElement, doc: Document = doc
   });
 }
 
-const api = typeof window !== 'undefined' ? (window as any).cuNotPopup as PopupApi | undefined : undefined;
+const api = typeof window !== 'undefined' ? (window as any).tawnyPopup as PopupApi | undefined : undefined;
 const rootEl = typeof document !== 'undefined' ? document.getElementById('popup-root') : null;
 if (api && rootEl) mountPopup(api, rootEl);

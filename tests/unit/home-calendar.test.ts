@@ -18,7 +18,7 @@ beforeEach(() => {
   replaceState(fresh()); state.settings.onboarded = true;
 });
 const scrollIntoView = Element.prototype.scrollIntoView;
-afterEach(() => { delete (window as any).cuNot; Element.prototype.scrollIntoView = scrollIntoView; vi.clearAllTimers(); vi.useRealTimers(); });
+afterEach(() => { delete (window as any).tawny; Element.prototype.scrollIntoView = scrollIntoView; vi.clearAllTimers(); vi.useRealTimers(); });
 
 describe('calendarLinked', () => {
   it('desktop: chỉ tính Lịch trên máy Mac', () => {
@@ -40,7 +40,7 @@ describe('calendarLinked', () => {
 
 describe('Trang chủ, nút Kết nối lịch', () => {
   describe('bản desktop', () => {
-    beforeEach(() => { (window as any).cuNot = { platform: 'darwin' }; });
+    beforeEach(() => { (window as any).tawny = { platform: 'darwin' }; });
 
     it('Google bật sẵn (mặc định cũ) nhưng Lịch trên máy Mac tắt: vẫn hiện nút, dẫn tới Cài đặt › Lịch', () => {
       home({ google: true, outlook: false });

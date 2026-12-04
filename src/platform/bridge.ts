@@ -1,5 +1,5 @@
 /* =====================================================================
-   window.cuNot: cầu nối preload của bản desktop (electron/preload.ts). Bản web không có.
+   window.tawny: cầu nối preload của bản desktop (electron/preload.ts). Bản web không có.
    ===================================================================== */
 
 /** Request gửi sang tiến trình chính: body đã đọc thành byte (chuỗi JSON hoặc form có file WAV). */
@@ -8,7 +8,7 @@ export interface BridgeHttpHead { status: number; statusText: string; headers: [
 /** Phần thân trả về từng mẩu, để chat hiện dần từng chữ (HD-05). */
 export type BridgeHttpBody = { chunk: Uint8Array } | { done: true } | { error: string };
 
-/** Kết quả cu-not:ai-connect (electron/main.ts, lỗi lấy từ electron/cloud-models.ts). Không bao giờ chứa key.
+/** Kết quả tawny:ai-connect (electron/main.ts, lỗi lấy từ electron/cloud-models.ts). Không bao giờ chứa key.
     stored=false: kết nối được bằng key mới nhưng không mã hoá để lưu được. */
 export type AiConnectResult =
   | { ok: true; models: string[]; hint: string; stored: boolean }
@@ -16,12 +16,12 @@ export type AiConnectResult =
 
 /** Request tóm tắt/hỏi đáp gửi sang tiến trình chính (electron/cloud-chat.ts). Không có key: main dùng key đã lưu. */
 export interface AiChatRequest { provider: string; model: string; messages: { role: string; content: string }[]; json?: boolean; temperature?: number }
-/** Kết quả cu-not:ai-chat. Không bao giờ chứa key hay body thô của nhà cung cấp. */
+/** Kết quả tawny:ai-chat. Không bao giờ chứa key hay body thô của nhà cung cấp. */
 export type AiChatResult =
   | { ok: true; text: string }
   | { ok: false; kind: 'nokey' | 'auth' | 'quota' | 'net' | 'server' | 'busy' | 'ctx' | 'model' | 'unsupported' | 'timeout' | 'incomplete' | 'length' | 'filtered'; status?: number; received?: number };
 
-/** Âm thanh của máy qua cunot-helper (electron/system-audio.ts). missing: app không có helper (quay về getDisplayMedia);
+/** Âm thanh của máy qua tawny-helper (electron/system-audio.ts). missing: app không có helper (quay về getDisplayMedia);
     nodata: helper chạy mà 2 giây không có dữ liệu. */
 export type SysAudioKind = 'missing' | 'permission' | 'unsupported' | 'nodata' | 'error';
 export type SysAudioResult = { ok: true; sampleRate: number } | { ok: false; kind: SysAudioKind };
@@ -34,14 +34,14 @@ export interface SysAudioPort {
   close(): void;
 }
 
-/** Lịch trên máy Mac qua cunot-helper events (electron/calendar.ts). missing: app không có helper; denied: macOS chặn quyền lịch. */
+/** Lịch trên máy Mac qua tawny-helper events (electron/calendar.ts). missing: app không có helper; denied: macOS chặn quyền lịch. */
 export type CalendarKind = 'missing' | 'denied' | 'error';
 /** Một sự kiện: id là calendarItemExternalIdentifier (sự kiện lặp lại dùng chung id), start/end dạng ISO 8601. */
 export interface CalendarEvent { id: string; title: string; start: string; end: string; allDay: boolean; calendar: string; attendees: string[] }
 export type CalendarStatus = { ok: true; status: 'granted' | 'prompt' | 'denied'; calendars?: number } | { ok: false; kind: CalendarKind };
 export type CalendarFetch = { ok: true; calendars: number; events: CalendarEvent[] } | { ok: false; kind: CalendarKind };
 
-/** Theo dõi app họp dùng micro (electron/meeting-detect.ts). unsupported: app không có cunot-helper; error: helper thoát ngang.
+/** Theo dõi app họp dùng micro (electron/meeting-detect.ts). unsupported: app không có tawny-helper; error: helper thoát ngang.
     apps: tên hiện cho người dùng, ví dụ 'Zoom', 'Google Chrome (có thể là Google Meet)'. */
 export type MeetingWatchStatus = 'off' | 'watching' | 'unsupported' | 'error';
 export interface MeetingWatchEvent { status: MeetingWatchStatus; apps: string[] }
@@ -78,9 +78,9 @@ export type UpdateStatus = 'disabled' | 'idle' | 'checking' | 'none' | 'availabl
 export interface UpdateState { auto: boolean; mode: 'install' | 'notify'; status: UpdateStatus; current: string; version?: string }
 export type UpdateRestart = 'restarting' | 'recording' | 'not-ready';
 
-export interface CuNotBridge {
+export interface TawnyBridge {
   platform: string;
-  /** Ngôn ngữ giao diện cho menubar, popup họp và hộp thoại của tiến trình chính (cu-not:set-locale) */
+  /** Ngôn ngữ giao diện cho menubar, popup họp và hộp thoại của tiến trình chính (tawny:set-locale) */
   locale?: { set(l: 'en' | 'vi'): void };
   /** Trang vừa được tải lại vì renderer cũ bị crash hay treo (electron/main.ts onRendererGone); recording: lúc đó đang ghi âm */
   crashNotice?: { recording: boolean } | null;
@@ -103,7 +103,7 @@ export interface CuNotBridge {
     available(): boolean;
     /** Đã có key trong Keychain chưa; hint là '••••' + 4 ký tự cuối. Renderer không đọc được key. */
     has(id: string): { has: boolean; hint: string; unreadable?: boolean };
-    /** Id các key đã lưu mà không giải mã được (sau khi đổi tên app, Keychain đổi tên khoá): cần nhập lại. Bản cũ không có. */
+    /** Id các key đã lưu mà không giải mã được (khoá safeStorage trong Keychain đổi): cần nhập lại. Bản cũ không có. */
     unreadable?(): string[];
     /** Trả false khi không mã hoá được */
     set(id: string, value: string): boolean;
@@ -172,6 +172,6 @@ export interface CuNotBridge {
   };
 }
 
-export function bridge(): CuNotBridge | undefined {
-  return typeof window === 'undefined' ? undefined : (window as any).cuNot;
+export function bridge(): TawnyBridge | undefined {
+  return typeof window === 'undefined' ? undefined : (window as any).tawny;
 }

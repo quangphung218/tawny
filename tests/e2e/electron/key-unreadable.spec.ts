@@ -4,9 +4,9 @@ import path from 'node:path';
 import { expect, test } from '@playwright/test';
 import { launchApp, type Launched } from './launch';
 
-/* Key lưu trước khi đổi tên Cú Nốt → Tawny (electron/secret-read.ts): mục trong secrets.json được mã hoá bằng khoá Keychain
-   tên cũ, khoá mới không giải mã được. Ở đây ghi một mục "v10" + 32 byte (định dạng safeStorage trên macOS) mà Keychain giả
-   của Chromium không giải mã được, như máy đã dùng Cú Nốt. App phải báo nhập lại key, không hiện như chưa từng có key. */
+/* Key lưu khi khoá safeStorage còn là khoá cũ (electron/secret-read.ts): mục trong secrets.json được mã hoá bằng khoá Keychain
+   đã mất, khoá hiện tại không giải mã được. Ở đây ghi một mục "v10" + 32 byte (định dạng safeStorage trên macOS) mà Keychain giả
+   của Chromium không giải mã được, như máy vừa đặt lại Keychain. App phải báo nhập lại key, không hiện như chưa từng có key. */
 
 let run: Launched | null = null;
 let userData = '';
@@ -17,7 +17,7 @@ test('secrets.json có key không giải mã được: thông báo lúc mở app
   userData = mkdtempSync(path.join(tmpdir(), 'tawny-keys-'));
   const old = Buffer.concat([Buffer.from('v10'), Buffer.alloc(32, 7)]).toString('base64');
   writeFileSync(path.join(userData, 'secrets.json'), JSON.stringify({ anthropic: old }));
-  run = await launchApp({ env: { CU_NOT_USER_DATA: userData } });
+  run = await launchApp({ env: { TAWNY_USER_DATA: userData } });
   const { app, page } = run;
 
   // Đúng là không giải mã được với khoá hiện tại (không thì spec này không thử được gì)

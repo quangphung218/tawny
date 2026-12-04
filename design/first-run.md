@@ -37,7 +37,7 @@ Trang chủ, từ trên xuống:
 
 1. Dải dữ liệu mẫu (trên cùng, trước hero)
 2. Hero (không đổi)
-3. **Thẻ Bắt đầu với Cú Nốt**: dưới hero, trên khối số liệu
+3. **Thẻ Bắt đầu với Tawny**: dưới hero, trên khối số liệu
 4. Số liệu, Hôm nay, Gần đây, Việc cần làm (không đổi bố cục)
 
 Thẻ chỉ có ở Trang chủ. Dải mẫu chỉ có ở Trang chủ; các màn khác dùng nhãn **Mẫu**.
@@ -49,7 +49,7 @@ Thẻ chỉ có ở Trang chủ. Dải mẫu chỉ có ở Trang chủ; các mà
 | Phần | Chữ |
 |---|---|
 | Tiêu đề | Đang xem dữ liệu mẫu |
-| Mô tả | {n} ghi chú mẫu giúp bạn xem thử Cú Nốt. Ghi chú bạn tự tạo sẽ không bị xoá. |
+| Mô tả | {n} ghi chú mẫu giúp bạn xem thử Tawny. Ghi chú bạn tự tạo sẽ không bị xoá. |
 | Nút | Xoá dữ liệu mẫu |
 | Nhãn trên hàng | Mẫu |
 | Tên vùng (aria-label) | Dữ liệu mẫu |
@@ -59,25 +59,25 @@ Thẻ chỉ có ở Trang chủ. Dải mẫu chỉ có ở Trang chủ; các mà
 | Phần | Chữ |
 |---|---|
 | Tiêu đề | Xoá dữ liệu mẫu? |
-| Đoạn 1 | Cú Nốt sẽ xoá {n} ghi chú mẫu, kèm bản tóm tắt và việc cần làm của chúng. |
+| Đoạn 1 | Tawny sẽ xoá {n} ghi chú mẫu, kèm bản tóm tắt và việc cần làm của chúng. |
 | Đoạn 2 | Ghi chú bạn tự tạo vẫn giữ nguyên. Ngay sau khi xoá, bạn vẫn bấm Hoàn tác được. |
 | Nút | Huỷ · Xoá dữ liệu mẫu (nút đỏ `btn-danger`) |
 | Thông báo xong | Đã xoá {n} ghi chú mẫu. + Hoàn tác |
 | Thông báo lỗi | Chưa xoá được dữ liệu mẫu. Thử lại sau ít phút. |
 
-### Thẻ Bắt đầu với Cú Nốt
+### Thẻ Bắt đầu với Tawny
 
 | Phần | 0 bước | 1–2 bước |
 |---|---|---|
-| Tiêu đề | Bắt đầu với Cú Nốt | Bắt đầu với Cú Nốt |
-| Mô tả | Làm thử một lần để thấy Cú Nốt biến một cuộc họp thành ghi chú và việc cần làm. | Làm tốt lắm! Còn {3 − n} bước nữa. |
+| Tiêu đề | Bắt đầu với Tawny | Bắt đầu với Tawny |
+| Mô tả | Làm thử một lần để thấy Tawny biến một cuộc họp thành ghi chú và việc cần làm. | Làm tốt lắm! Còn {3 − n} bước nữa. |
 | Tiến độ | Đã xong {n}/3 bước | |
 | Nút góc | Ẩn hướng dẫn | |
 
 | Bước | Tiêu đề | Mô tả khi chưa xong | Nút | Mô tả khi xong |
 |---|---|---|---|---|
 | 1 | Ghi âm thử một cuộc họp | Bấm ghi, nói vài câu rồi dừng. Không cần cuộc họp thật. | Ghi âm thử (`data-action="new-rec"`) | Đã lưu thành một ghi chú mới. |
-| 2 | Tóm tắt ghi chú vừa ghi | Cú Nốt rút ra ý chính, quyết định và việc cần làm. | Mở ghi chú để tóm tắt (mở ghi chú tự tạo mới nhất chưa tóm tắt, focus nút Tóm tắt cuộc họp). Khi bước 1 chưa xong: không có nút, thay bằng dòng "Cần xong bước 1 trước." | Đã có bản tóm tắt và việc cần làm. |
+| 2 | Tóm tắt ghi chú vừa ghi | Tawny rút ra ý chính, quyết định và việc cần làm. | Mở ghi chú để tóm tắt (mở ghi chú tự tạo mới nhất chưa tóm tắt, focus nút Tóm tắt cuộc họp). Khi bước 1 chưa xong: không có nút, thay bằng dòng "Cần xong bước 1 trước." | Đã có bản tóm tắt và việc cần làm. |
 | 3 | Xem việc cần làm | Việc từ mọi cuộc họp gom về một chỗ, tick khi xong. | Mở Việc cần làm (`#/tasks`) | Đã mở Việc cần làm. |
 
 Nhãn trạng thái của bước: **Tiếp theo** (bước chưa xong có số nhỏ nhất mà làm được) và **Xong**. Bước khác không có nhãn.
@@ -88,7 +88,7 @@ Nhãn trạng thái của bước: **Tiếp theo** (bước chưa xong có số 
 |---|---|
 | Dòng trên | Đã xong 3/3 bước |
 | Tiêu đề | Bạn đã sẵn sàng! |
-| Mô tả | Từ giờ, vào họp chỉ cần bấm Ghi âm ngay. Cú Nốt lo phần ghi chú và việc cần làm. |
+| Mô tả | Từ giờ, vào họp chỉ cần bấm Ghi âm ngay. Tawny lo phần ghi chú và việc cần làm. |
 | Nút | Đóng hướng dẫn |
 | Thông báo sau khi bấm Ẩn hướng dẫn | Đã ẩn hướng dẫn Bắt đầu. + Hoàn tác |
 
@@ -116,7 +116,7 @@ Thẻ là `<section aria-labelledby>` có tiêu đề `h2`; các bước là `<o
 |---|---|---|
 | Thẻ xuất hiện lần đầu sau `ob-finish` | Không giành focus | Không đọc thêm (đã có thông báo Chào mừng) |
 | Một bước vừa xong (thường ở màn khác) | Không đổi | `#sr-live`: "Xong bước {n} trên 3 của hướng dẫn Bắt đầu: {tên bước}." Ghép vào sau câu thông báo của chính thao tác (ví dụ sau câu báo đã lưu bản ghi) trong cùng một lần `announce()`, vì `announce()` thay chữ cũ |
-| Xong cả 3 bước | Không đổi | `#sr-live`: "Xong cả 3 bước. Bạn đã sẵn sàng dùng Cú Nốt." |
+| Xong cả 3 bước | Không đổi | `#sr-live`: "Xong cả 3 bước. Bạn đã sẵn sàng dùng Tawny." |
 | Bấm Ẩn hướng dẫn / Đóng hướng dẫn | Về nút **Ghi âm ngay** trong hero | Thông báo (toast có `role="status"` trong `#toast-root` polite). Không đọc lặp qua `#sr-live` |
 | Hoàn tác ẩn | Về nút **Ẩn hướng dẫn** | Thẻ hiện lại, không đọc thêm |
 | Bấm Xoá dữ liệu mẫu (dải) | Hộp mở, focus vào **Huỷ** | Tiêu đề và mô tả hộp (`aria-describedby`) |
@@ -136,7 +136,7 @@ Phím tắt: không thêm phím mới. Tab đi theo thứ tự đọc: dải →
 | Trang chủ › Việc cần làm | `allActions()` rỗng | **Chưa có việc nào** · Việc cần làm sẽ hiện ở đây sau khi bạn tóm tắt một cuộc họp. | Thay "Xong hết việc!" chỉ khi chưa từng có việc; còn việc nhưng đã tick hết thì giữ "Xong hết việc!". Ẩn nút "Tất cả" |
 | Trang chủ › hero | 0 cuộc họp hôm nay | Hôm nay chưa có cuộc họp nào trong lịch. | Tuỳ chọn, thay cho "Hôm nay có 0 cuộc họp trong lịch." |
 | Ghi chú | `state.notes.length === 0` | Mascot idle · **Chưa có ghi chú nào** · Mỗi cuộc họp bạn ghi âm hoặc gõ ghi chú sẽ được lưu ở đây, nhóm theo ngày. · nút **Ghi âm ngay** | Ẩn ô tìm, chip lọc và cột thư mục. Trạng thái "lọc không ra kết quả" giữ nguyên |
-| Việc cần làm | `allActions()` rỗng (bất kể bộ lọc) | Mascot idle · **Chưa có việc cần làm** · Mỗi lần tóm tắt một cuộc họp, Cú Nốt rút ra việc cần làm và gom về đây để bạn tick khi xong. · nút **Ghi âm ngay** nếu chưa có ghi chú, **Mở ghi chú** nếu đã có | Ẩn chip trạng thái |
+| Việc cần làm | `allActions()` rỗng (bất kể bộ lọc) | Mascot idle · **Chưa có việc cần làm** · Mỗi lần tóm tắt một cuộc họp, Tawny rút ra việc cần làm và gom về đây để bạn tick khi xong. · nút **Ghi âm ngay** nếu chưa có ghi chú, **Mở ghi chú** nếu đã có | Ẩn chip trạng thái |
 
 ## 7. Trên mobile (dưới 768 px)
 

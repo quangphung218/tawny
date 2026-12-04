@@ -16,7 +16,7 @@ import { policyText, renderSettings } from '../../src/screens/settings';
 const BUNDLED = 'http://127.0.0.1:51234';
 function desktop({ keychain = true, whisper = { endpoint: BUNDLED } as { endpoint: string } | null } = {}) {
   const secrets = { available: () => keychain, has: () => ({ has: false, hint: '' }), set: () => true, delete: () => {} };
-  (window as any).cuNot = { platform: 'darwin', askMicrophone: async () => true, whisper, secrets };
+  (window as any).tawny = { platform: 'darwin', askMicrophone: async () => true, whisper, secrets };
   resetSecretsForTest();
 }
 const WEB_ONLY = /trình duyệt|browser|index\.html|Chrome|CORS|OLLAMA_ORIGINS/i;
@@ -25,7 +25,7 @@ const text = (html: string) => { const d = document.createElement('div'); d.inne
 const withCloudLlm = () => { privCfg().localOnly = false; ui.aiDraft = { llm: 'openai' }; };
 
 beforeEach(() => { replaceState(fresh()); mountApp(); });
-afterEach(() => { delete (window as any).cuNot; resetSecretsForTest(); ui.aiDraft = undefined; });
+afterEach(() => { delete (window as any).tawny; resetSecretsForTest(); ui.aiDraft = undefined; });
 
 describe('desktop: Model AI, Cài đặt, Ghi âm', () => {
   beforeEach(() => desktop());
@@ -38,7 +38,7 @@ describe('desktop: Model AI, Cài đặt, Ghi âm', () => {
     expect(corsHelp('local-stt')).toContain('Quit Tawny (⌘Q) and open it again.');
   });
   it('whisper.cpp không đóng gói: không bảo mở lại app', () => {
-    delete (window as any).cuNot; desktop({ whisper: null });
+    delete (window as any).tawny; desktop({ whisper: null });
     expect(corsHelp('local-stt')).not.toMatch(WEB_ONLY);
     expect(corsHelp('local-stt')).not.toMatch(/đi kèm app|bundled/i);
   });
@@ -47,7 +47,7 @@ describe('desktop: Model AI, Cài đặt, Ghi âm', () => {
     expect(policyText()).toContain('API key: Stored in this Mac’s Keychain');
   });
   it('desktop không có Keychain: key vẫn chỉ lưu trên máy', () => {
-    delete (window as any).cuNot; desktop({ keychain: false });
+    delete (window as any).tawny; desktop({ keychain: false });
     expect(policyText()).not.toMatch(BROWSER);
     expect(policyText()).toContain('API key: Stored only on this Mac');
   });
@@ -79,7 +79,7 @@ describe('Model AI: ô model khoá kèm lý do, key che, Xoá key', () => {
   const llm = (d: HTMLElement) => d.querySelector('section[aria-labelledby="ai-llm-title"]') as HTMLElement;
   function desktopWithKey(has = true) {
     const secrets = { available: () => true, has: () => ({ has, hint: has ? '••••1234' : '' }), set: () => true, delete: () => {} };
-    (window as any).cuNot = { platform: 'darwin', askMicrophone: async () => true, whisper: { endpoint: BUNDLED }, secrets, ai: { connect: async () => ({ ok: true, models: [], stored: true }) } };
+    (window as any).tawny = { platform: 'darwin', askMicrophone: async () => true, whisper: { endpoint: BUNDLED }, secrets, ai: { connect: async () => ({ ok: true, models: [], stored: true }) } };
     resetSecretsForTest();
   }
 

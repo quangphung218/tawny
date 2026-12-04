@@ -5,14 +5,14 @@ import { expect, test, type Page } from '@playwright/test';
 import { FAKE_MEDIA_ARGS, currentNoteId, noteOf, recordFromHome, settingsOf } from '../recording/helpers';
 import { launchApp, STORE_KEY, todayAt, type Launched } from './launch';
 
-/* Phát hiện app họp thật trên desktop (src/detect/index.ts → electron/meeting-detect.ts → cunot-helper mic-users --watch).
+/* Phát hiện app họp thật trên desktop (src/detect/index.ts → electron/meeting-detect.ts → tawny-helper mic-users --watch).
    Helper giả ở chế độ mic-users đọc danh sách app đang dùng micro từ FAKE_MIC_FILE: test ghi Zoom vào file là Zoom vừa bật micro.
    Giờ đóng băng 09:15. Bỏ ghi chú mẫu và lịch để không có thẻ Sắp họp chen vào. */
 
 test.describe.configure({ mode: 'serial' });
 
 const FAKE_HELPER = path.join(import.meta.dirname, 'fake-helper.mjs');
-const tmp = mkdtempSync(path.join(tmpdir(), 'cu-not-meet-'));
+const tmp = mkdtempSync(path.join(tmpdir(), 'tawny-meet-'));
 const ZOOM = [{ pid: 4242, bundleId: 'us.zoom.xos', name: 'zoom.us' }];
 let run: Launched | null = null;
 let micFile = '';
@@ -27,7 +27,7 @@ const card = (page: Page) => page.locator('#detect-root .detect-card');
 async function open() {
   micFile = path.join(tmp, `mic-${++launches}.json`);
   micUsers([]);
-  run = await launchApp({ now: todayAt(9, 15), args: FAKE_MEDIA_ARGS, env: { CU_NOT_HELPER: FAKE_HELPER, FAKE_HELPER_MODE: 'mic-users', FAKE_MIC_FILE: micFile } });
+  run = await launchApp({ now: todayAt(9, 15), args: FAKE_MEDIA_ARGS, env: { TAWNY_HELPER: FAKE_HELPER, FAKE_HELPER_MODE: 'mic-users', FAKE_MIC_FILE: micFile } });
   const { app, page } = run;
   await app.evaluate(({ dialog, session }) => {
     session.defaultSession.setPermissionRequestHandler((_wc, permission, cb) => cb(permission === 'media'));

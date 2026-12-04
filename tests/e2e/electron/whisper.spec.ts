@@ -19,18 +19,18 @@ let page: Page;
 let ollama: Server;
 let ollamaBase: string;
 const ollamaCalls: string[] = [];
-const tmp = mkdtempSync(path.join(tmpdir(), 'cu-not-whisper-'));
+const tmp = mkdtempSync(path.join(tmpdir(), 'tawny-whisper-'));
 const PIDS = path.join(tmp, 'pids');
 const CALLS = path.join(tmp, 'calls');
 
 const lines = (f: string) => { try { return readFileSync(f, 'utf8').split('\n').filter(Boolean); } catch { return []; } };
 const pids = () => lines(PIDS).map(Number);
 const alive = (pid: number) => { try { process.kill(pid, 0); return true; } catch { return false; } };
-const endpoint = () => page.evaluate(() => (window as any).cuNot.whisper?.endpoint as string | undefined);
-const logPath = () => page.evaluate(() => (window as any).cuNot.whisper?.log as string | undefined);
+const endpoint = () => page.evaluate(() => (window as any).tawny.whisper?.endpoint as string | undefined);
+const logPath = () => page.evaluate(() => (window as any).tawny.whisper?.log as string | undefined);
 /** GET / tới whisper-server qua tiến trình chính, trả mã HTTP hoặc lỗi */
 const ping = (base: string) => page.evaluate(u => new Promise<string>(resolve => {
-  (window as any).cuNot.http.fetch(Math.floor(Math.random() * 1e6) + 5000, { url: u + '/', method: 'GET', headers: [] }, () => {}).then((h: any) => resolve(String(h.status)), (e: Error) => resolve('error: ' + e.message));
+  (window as any).tawny.http.fetch(Math.floor(Math.random() * 1e6) + 5000, { url: u + '/', method: 'GET', headers: [] }, () => {}).then((h: any) => resolve(String(h.status)), (e: Error) => resolve('error: ' + e.message));
 }), base);
 
 test.beforeAll(async () => {
@@ -56,7 +56,7 @@ test.beforeAll(async () => {
   const model = path.join(tmp, 'ggml-test.bin');
   writeFileSync(model, 'fake model');
 
-  run = await launchApp({ args: FAKE_MEDIA_ARGS, env: { CU_NOT_WHISPER_BIN: bin, CU_NOT_WHISPER_MODEL: model, FAKE_WHISPER_PIDS: PIDS, FAKE_WHISPER_CALLS: CALLS } });
+  run = await launchApp({ args: FAKE_MEDIA_ARGS, env: { TAWNY_WHISPER_BIN: bin, TAWNY_WHISPER_MODEL: model, FAKE_WHISPER_PIDS: PIDS, FAKE_WHISPER_CALLS: CALLS } });
   ({ app, page } = run);
   // Micro giả của Chromium: cho phép không cần hộp xin quyền của macOS
   await app.evaluate(({ session }) => {

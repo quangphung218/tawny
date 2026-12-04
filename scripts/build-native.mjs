@@ -1,12 +1,12 @@
-// cunot-helper (Swift, native/cunot-helper) cho bản đóng gói, npm run dist:mac gọi hai lần:
+// tawny-helper (Swift, native/tawny-helper) cho bản đóng gói, npm run dist:mac gọi hai lần:
 //   node scripts/build-native.mjs              trước electron-builder: build bằng swiftc (arm64, macOS 13.0), ký ad-hoc
-//                                              ra resources/native/cunot-helper (không commit), chạy thử audio-tap --probe
-//   node scripts/build-native.mjs --check-app  sau electron-builder: kiểm CuNot.app có helper ở Contents/Resources/native,
+//                                              ra resources/native/tawny-helper (không commit), chạy thử audio-tap --probe
+//   node scripts/build-native.mjs --check-app  sau electron-builder: kiểm Tawny.app có helper ở Contents/Resources/native,
 //                                              in minos (otool -l, không được lớn hơn MIN_MACOS) và chạy được --probe
 //                                              (kind=permission vẫn đạt: quyền tính theo app chạy helper)
 // Thiếu swiftc hay Xcode Command Line Tools thì dừng (exit 1), in lệnh để có.
 // electron-builder.yml chép resources/native vào Contents/Resources/native (chỉ bản macOS).
-// Linux, Windows: không có cunot-helper (thu âm thanh của máy, lịch, app họp dùng micro chỉ có trên macOS). Cả hai lệnh in
+// Linux, Windows: không có tawny-helper (thu âm thanh của máy, lịch, app họp dùng micro chỉ có trên macOS). Cả hai lệnh in
 // "bỏ qua" và thoát 0; --check-app kiểm bản đóng gói không chứa helper.
 import { spawnSync } from 'node:child_process';
 import { accessSync, constants, existsSync, mkdirSync, readdirSync, rmSync, statSync } from 'node:fs';
@@ -16,7 +16,7 @@ import { ROOT } from './whisper-dev-env.mjs';
 import { resourcesDir } from './app-layout.mjs';
 import { APP_PATH } from './whisper-bundle.mjs';
 
-export const HELPER_NAME = 'cunot-helper';
+export const HELPER_NAME = 'tawny-helper';
 export const SRC_DIR = path.join(ROOT, 'native', HELPER_NAME);
 export const OUT_DIR = path.join(ROOT, 'resources', 'native');
 export const OUT_BIN = path.join(OUT_DIR, HELPER_NAME);
@@ -51,7 +51,7 @@ export function codesignArgs(file, entitlements = ENTITLEMENTS) {
  * Trả { swiftc, missing }: missing rỗng là đủ, không thì mỗi mục có what (thiếu gì) và fix (lệnh để có).
  */
 export function findToolchain({ run = spawn, platform = process.platform } = {}) {
-  if (platform !== 'darwin') return { swiftc: '', missing: [{ what: 'cunot-helper chỉ build được trên macOS (cần swiftc của Xcode)', fix: 'chạy npm run dist:mac trên máy Mac' }] };
+  if (platform !== 'darwin') return { swiftc: '', missing: [{ what: 'tawny-helper chỉ build được trên macOS (cần swiftc của Xcode)', fix: 'chạy npm run dist:mac trên máy Mac' }] };
   const sel = run('xcode-select', ['-p']);
   if (sel.error || sel.status !== 0) return { swiftc: '', missing: [{ what: 'chưa cài Xcode Command Line Tools', fix: CLT_FIX }] };
   const r = run('xcrun', ['--find', 'swiftc']);
@@ -101,7 +101,7 @@ function spawn(cmd, args, opts = {}) {
 }
 
 function fail(lines, fix) {
-  console.error('\n✗ Chưa đóng gói được: thiếu cunot-helper cho bản desktop.');
+  console.error('\n✗ Chưa đóng gói được: thiếu tawny-helper cho bản desktop.');
   for (const l of lines) console.error(`  - ${l}`);
   if (fix.length) { console.error('  Cách sửa:'); for (const f of fix) console.error(`    ${f}`); }
   process.exit(1);
@@ -140,13 +140,13 @@ function printMinos(minos) {
 
 function printProbe(result) {
   console.log(`  audio-tap --probe: ${JSON.stringify(result)}`);
-  if (result && !result.ok && result.kind === 'permission') console.log('  (thiếu quyền tính cho app đang chạy lệnh này; CuNot.app sẽ được macOS hỏi riêng)');
+  if (result && !result.ok && result.kind === 'permission') console.log('  (thiếu quyền tính cho app đang chạy lệnh này; Tawny.app sẽ được macOS hỏi riêng)');
 }
 
 /** Linux, Windows: không build helper. Trả true nếu đã bỏ qua. */
 export function skipOnOtherOs(platform = process.platform, log = console.log) {
   if (platform === 'darwin') return false;
-  log(`✓ Bỏ qua cunot-helper: chỉ có trên macOS (máy này là ${platform}). App tắt các tính năng cần helper.`);
+  log(`✓ Bỏ qua tawny-helper: chỉ có trên macOS (máy này là ${platform}). App tắt các tính năng cần helper.`);
   return true;
 }
 
@@ -158,29 +158,37 @@ function build() {
   if (!sources.length) fail([`không có file .swift trong ${rel(SRC_DIR)}`], []);
   rmSync(OUT_DIR, { recursive: true, force: true });
   mkdirSync(OUT_DIR, { recursive: true });
-  console.log(`cunot-helper → ${rel(OUT_BIN)} (${TARGET}, swiftc ${tc.swiftc})`);
+  console.log(`tawny-helper → ${rel(OUT_BIN)} (${TARGET}, swiftc ${tc.swiftc})`);
   const [cmd, ...args] = ['xcrun', ...swiftcArgs(sources)];
   tool(cmd, args);
   tool('codesign', codesignArgs(OUT_BIN));
   const { problems, result, minos } = checkHelper(OUT_BIN);
-  if (problems.length) fail(problems, ['sửa lỗi ở native/cunot-helper rồi chạy lại node scripts/build-native.mjs']);
+  if (problems.length) fail(problems, ['sửa lỗi ở native/tawny-helper rồi chạy lại node scripts/build-native.mjs']);
   printMinos(minos);
   printProbe(result);
-  console.log('✓ cunot-helper sẵn sàng để đóng gói');
+  console.log('✓ tawny-helper sẵn sàng để đóng gói');
+}
+
+/** File thừa trong thư mục native của app: macOS chỉ được có HELPER_NAME (helper tên cũ còn trong resources/native bị
+    electron-builder chép theo cả thư mục); Linux, Windows không được có file nào (extraResources native chỉ ở mac:). */
+export function strayNative(dir, platform = process.platform) {
+  if (!existsSync(dir)) return [];
+  return readdirSync(dir).filter(f => platform !== 'darwin' || f !== HELPER_NAME).sort();
 }
 
 function checkApp(app) {
   if (!existsSync(app)) fail([`không có ${rel(app)}`], ['chạy npm run dist:mac (dist:linux, dist:win)']);
+  const nativeDir = path.join(resourcesDir(app), 'native');
+  const stray = strayNative(nativeDir);
   if (process.platform !== 'darwin') {
-    // Bản Linux, Windows không được chứa helper macOS (electron-builder.yml: extraResources native chỉ ở mac)
-    const stray = path.join(resourcesDir(app), 'native', HELPER_NAME);
-    if (existsSync(stray)) fail([`${rel(stray)}: bản ${process.platform} không dùng cunot-helper của macOS`], ['kiểm extraResources native trong electron-builder.yml (chỉ đặt ở mac:)']);
+    if (stray.length) fail(stray.map(f => `${rel(path.join(nativeDir, f))}: bản ${process.platform} không dùng helper của macOS`), ['kiểm extraResources native trong electron-builder.yml (chỉ đặt ở mac:)']);
     skipOnOtherOs();
     return;
   }
+  if (stray.length) fail(stray.map(f => `${rel(path.join(nativeDir, f))}: không phải ${HELPER_NAME}`), ['node scripts/build-native.mjs (xoá resources/native rồi build lại helper), rồi đóng gói lại']);
   const { problems, result, minos } = checkHelper(path.join(app, APP_HELPER));
   if (problems.length) fail(problems.map(p => `${path.basename(app)}: ${p}`), ['xoá release/ rồi chạy lại npm run dist:mac']);
-  console.log(`✓ ${rel(app)} có cunot-helper ở ${APP_HELPER}`);
+  console.log(`✓ ${rel(app)} có tawny-helper ở ${APP_HELPER}`);
   printMinos(minos);
   printProbe(result);
 }

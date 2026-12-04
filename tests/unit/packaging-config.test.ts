@@ -19,8 +19,9 @@ describe('electron-builder.yml: danh tính Tawny và đích 3 OS', () => {
     expect(builder.productName).toBe('Tawny');
     expect(builder.appId).toBe('app.tawny.desktop');
     expect(builder.artifactName).toBe('Tawny-${version}-${os}-${arch}.${ext}');
-    // Tên riêng của dmg/nsis cũ (Cu-Not-…) không còn đè lên artifactName chung
-    expect(read('electron-builder.yml')).not.toMatch(/Cu-Not/);
+    // dmg/nsis không đặt tên file riêng đè lên artifactName chung
+    expect(builder.dmg?.artifactName).toBeUndefined();
+    expect(builder.nsis?.artifactName).toBeUndefined();
     expect(builder.mac.extendInfo.CFBundleDisplayName).toBe('Tawny');
   });
   it('mac.extendInfo: tên hiển thị Tawny, câu xin quyền tiếng Anh nói rõ dùng mic/lịch để làm gì, không còn chữ có dấu tiếng Việt', () => {
@@ -63,8 +64,8 @@ describe('electron-builder.yml: danh tính Tawny và đích 3 OS', () => {
     expect(read('THIRD_PARTY_NOTICES.md').length).toBeGreaterThan(0);
   });
   it('publish: GitHub Releases của repo này (electron-updater đọc), không có nguồn nào khác', () => {
-    expect(builder.publish).toEqual({ provider: 'github', owner: 'quangphung218', repo: 'hootnote', releaseType: 'draft' });
-    expect(read('electron/updater.ts')).toContain("export const REPO = { owner: 'quangphung218', repo: 'hootnote' };");
+    expect(builder.publish).toEqual({ provider: 'github', owner: 'quangphung218', repo: 'tawny', releaseType: 'draft' });
+    expect(read('electron/updater.ts')).toContain("export const REPO = { owner: 'quangphung218', repo: 'tawny' };");
   });
 });
 
@@ -179,10 +180,11 @@ describe('release-notes.mjs', () => {
   it('CHANGELOG.md thật có mục cho version trong package.json', () => {
     expect(changelogSection(read('CHANGELOG.md'), pkg.version)).not.toBe('');
   });
-  it('mục của version hiện tại nói đúng bản sắp phát hành: tên Tawny, đủ 3 OS (review #111: ghi chú cũ nói "chỉ Mac, tên Cú Nốt")', () => {
+  it('mục của version hiện tại nói đúng bản sắp phát hành: tên Tawny, đủ 3 OS (review #111: ghi chú cũ nói "chỉ Mac, tên Tawny")', () => {
     const sec = changelogSection(read('CHANGELOG.md'), pkg.version);
     for (const w of ['Tawny', 'macOS', 'Windows', 'Linux']) expect(sec, w).toContain(w);
-    expect(sec).not.toMatch(/named \*Cú Nốt\*/);
+    // CHANGELOG nằm ngoài guard tên cũ (mục cũ giữ nguyên), nên mục của bản sắp phát hành tự kiểm; chuỗi ghép từ mảnh
+    expect(sec).not.toMatch(new RegExp('C' + 'ú Nốt'));
   });
 });
 
@@ -209,7 +211,7 @@ describe('ci.yml: package-smoke trên 3 OS', () => {
   });
 });
 
-describe('preload: API cần cunot-helper chỉ có trên macOS', () => {
+describe('preload: API cần tawny-helper chỉ có trên macOS', () => {
   it('sysAudio, calendar, meetingDetect nằm sau IS_MAC; diarize, updates có trên mọi OS', () => {
     const pre = read('electron/preload.ts');
     expect(pre).toContain("const IS_MAC = process.platform === 'darwin';");

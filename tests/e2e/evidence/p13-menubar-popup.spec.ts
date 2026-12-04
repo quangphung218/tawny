@@ -24,7 +24,7 @@ test.describe.configure({ mode: 'serial' });
 
 const OUT = path.join(ROOT, 'docs', 'p13-evidence');
 const FAKE_HELPER = path.join(ROOT, 'tests', 'e2e', 'electron', 'fake-helper.mjs');
-const tmp = mkdtempSync(path.join(tmpdir(), 'cu-not-p13-shot-'));
+const tmp = mkdtempSync(path.join(tmpdir(), 'tawny-p13-shot-'));
 const ZOOM = [{ pid: 4242, bundleId: 'us.zoom.xos', name: 'zoom.us' }];
 let run: Launched | null = null;
 let micFile = '';
@@ -36,7 +36,7 @@ const isPopup = (url: string) => URL.canParse(url) && new URL(url).pathname.ends
 async function open(theme: 'light' | 'dark' = 'light') {
   micFile = path.join(tmp, `mic-${++launches}.json`);
   micUsers([]);
-  run = await launchApp({ now: todayAt(9, 15), args: FAKE_MEDIA_ARGS, env: { CU_NOT_HELPER: FAKE_HELPER, FAKE_HELPER_MODE: 'mic-users', FAKE_MIC_FILE: micFile } });
+  run = await launchApp({ now: todayAt(9, 15), args: FAKE_MEDIA_ARGS, env: { TAWNY_HELPER: FAKE_HELPER, FAKE_HELPER_MODE: 'mic-users', FAKE_MIC_FILE: micFile } });
   const { app, page } = run;
   page.on('dialog', d => { d.accept().catch(() => {}); });
   await app.evaluate(({ dialog, session }) => {
@@ -166,7 +166,7 @@ for (const theme of ['light', 'dark'] as const) {
     // Popup rộng 376px nên Bỏ qua và Ghi âm xuống hai dòng: nhãn Bỏ qua ở trên, Ghi âm ở dưới để không đè lên nhau
     const boxes = [await box('[data-act="dismiss"]', RED, 'Bỏ qua'), await box('[data-act="rec"]', RED, 'Ghi âm', true)];
     const png = await popup.screenshot({ omitBackground: true });
-    await compose(browser, `popup-${theme === 'dark' ? 'toi' : 'sang'}.png`, `Sau · Popup nổi góc phải trên khi Zoom bật micro, Cú Nốt đang ẩn (giao diện ${name}, phóng 2 lần)`,
+    await compose(browser, `popup-${theme === 'dark' ? 'toi' : 'sang'}.png`, `Sau · Popup nổi góc phải trên khi Zoom bật micro, Tawny đang ẩn (giao diện ${name}, phóng 2 lần)`,
       [{ png, ...size, label: 'Cửa sổ popup.html', color: '#111', bg: theme === 'dark' ? '#2b2d33' : '#dfe3ea', boxes }], 2);
   });
 }

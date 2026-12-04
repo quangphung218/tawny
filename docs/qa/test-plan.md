@@ -1,4 +1,4 @@
-# Test plan QA: Cú Nốt bản desktop
+# Test plan QA: Tawny bản desktop
 
 Bản đồ nghiệp vụ → kịch bản E2E, viết từ góc nhìn người dùng văn phòng không dùng Terminal. Kết quả mong đợi lấy từ `docs/spec/`, `docs/huong-dan-su-dung.md` (hành vi bản desktop) và quyết định của anh ngày 23/10 (bước "Kết nối model" lúc mở lần đầu), không lấy từ code hiện tại.
 
@@ -17,10 +17,10 @@ Bản đồ nghiệp vụ → kịch bản E2E, viết từ góc nhìn người 
 | Thứ | Cách giả | Ghi chú |
 | --- | --- | --- |
 | Micro | Cờ Chromium `--use-fake-device-for-media-stream` (tiếng bíp) | Từ chối quyền: `getUserMedia` ném `NotAllowedError` |
-| whisper.cpp đóng gói | `CU_NOT_WHISPER_BIN` trỏ tới whisper-server giả (`tests/e2e/electron/fake-whisper-server.mjs`, bản lỗi ở `tests/e2e/qa/fake-whisper.mjs`) | Không chạy whisper thật |
+| whisper.cpp đóng gói | `TAWNY_WHISPER_BIN` trỏ tới whisper-server giả (`tests/e2e/electron/fake-whisper-server.mjs`, bản lỗi ở `tests/e2e/qa/fake-whisper.mjs`) | Không chạy whisper thật |
 | Ollama | Server HTTP thật trên `127.0.0.1` cổng ngẫu nhiên (`tests/e2e/qa/fake-ollama.ts`): bình thường, chưa có model, model bị xoá (404), trả sai định dạng, tắt | Người dùng gõ địa chỉ vào ô **Địa chỉ máy chủ** |
 | Mất mạng | `net.fetch` của tiến trình chính chỉ cho qua `127.0.0.1` | Như `tests/e2e/electron/local-ai.spec.ts` |
-| Tắt ngang | `SIGKILL` tiến trình Electron rồi mở lại cùng `CU_NOT_USER_DATA` | Như Force Quit, hết pin, kernel panic |
+| Tắt ngang | `SIGKILL` tiến trình Electron rồi mở lại cùng `TAWNY_USER_DATA` | Như Force Quit, hết pin, kernel panic |
 | Ổ đầy | `IDBObjectStore.put` của kho `clips` ném `QuotaExceededError` | Chỉ giả được ổ đầy phía IndexedDB |
 | Tải file về | `will-download` của session ghi tên file và lưu vào thư mục tạm | Không có hộp Lưu của macOS |
 
@@ -29,7 +29,7 @@ Bản đồ nghiệp vụ → kịch bản E2E, viết từ góc nhìn người 
 | Mã | Ưu tiên | Mục tiêu người dùng | Điều kiện đầu | Bước | Kết quả mong đợi | Tự động |
 | --- | --- | --- | --- | --- | --- | --- |
 | FR-01 | P0 | Bắt đầu dùng app | Dữ liệu trống | Gõ tên "Nguyễn Thị Hương", Tiếp tục, tích đồng ý, Đồng ý và bắt đầu | Trang chủ chào "Nguyễn Thị Hương"; mở lại app không hỏi lại | `first-run.spec.ts` |
-| FR-02 | P1 | Bấm bắt đầu khi chưa tích đồng ý | Bước 2 / 2 | Bấm Đồng ý và bắt đầu | Không qua; dòng "Tích vào ô này để bắt đầu dùng Cú Nốt." hiện, focus vào ô tích | `first-run.spec.ts` |
+| FR-02 | P1 | Bấm bắt đầu khi chưa tích đồng ý | Bước 2 / 2 | Bấm Đồng ý và bắt đầu | Không qua; dòng "Tích vào ô này để bắt đầu dùng Tawny." hiện, focus vào ô tích | `first-run.spec.ts` |
 | FR-03 | P2 | Tên có dấu, emoji, khoảng trắng thừa | Bước 1 / 2 | Gõ "  Nguyễn Thị Hương 🌸  " | Lưu "Nguyễn Thị Hương 🌸", không có ký tự vỡ | `first-run.spec.ts` |
 | FR-04 | P1 | Bỏ trống tên | Bước 1 / 2 | Không gõ tên, đi tiếp | Trang chủ không gọi người dùng là "bạn" như tên riêng; Cài đặt › Tài khoản không có chữ "bạn" | `first-run.spec.ts` (P28-D5) |
 | FR-05 | P0 | Biết phải kết nối model trước khi tóm tắt | Vừa qua onboarding, chưa có model | Xem Trang chủ, thẻ Bắt đầu | Có bước/nhắc "Kết nối model" dẫn tới Model AI (quyết định 23/10) | `first-run.spec.ts` (NAVI-2) |
@@ -143,7 +143,7 @@ Bản đồ nghiệp vụ → kịch bản E2E, viết từ góc nhìn người 
 | --- | --- | --- |
 | Hộp xin quyền micro, âm thanh hệ thống, lịch của macOS | Hộp của hệ điều hành, Playwright không bấm được | Checklist `docs/thu-nghiem/v02-may-that.md` |
 | Gõ bằng bộ gõ tiếng Việt (Telex/VNI qua IME) | Playwright gõ thẳng ký tự đã dựng, không qua IME; `compositionstart/end` không chạy | Gõ tay trên máy thật, đặc biệt ô nhãn, ô thư mục, ô tìm khi nhấn Enter giữa lúc đang dựng chữ |
-| Ổ đĩa thật đầy | Chỉ giả được lỗi `QuotaExceededError` của IndexedDB | Tạo ổ RAM nhỏ, trỏ `CU_NOT_USER_DATA` vào đó |
+| Ổ đĩa thật đầy | Chỉ giả được lỗi `QuotaExceededError` của IndexedDB | Tạo ổ RAM nhỏ, trỏ `TAWNY_USER_DATA` vào đó |
 | Máy ngủ, rút tai nghe USB thật, họp 60 phút | Cần phần cứng và thời gian thật | Checklist P28 ca 1, 4, 5 |
 | Hộp Lưu file của macOS khi xuất | Test thay bằng `will-download` | Bấm tay một lần |
 | Whisper và Ollama thật | Test dùng server giả cùng API | `tests/e2e/electron/whisper-dev.spec.ts` khi máy có whisper:dev |

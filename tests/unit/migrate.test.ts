@@ -102,7 +102,7 @@ describe('data/migrate', () => {
       };
       return s;
     }
-    afterEach(() => { delete (window as any).cuNot; resetSecretsForTest(); });
+    afterEach(() => { delete (window as any).tawny; resetSecretsForTest(); });
 
     it('trạng thái sim:true bị xoá (về Chưa kết nối), model gemini-2.5-pro tự điền thành rỗng', () => {
       const ai: any = migrate(v2Sim()).settings.ai;
@@ -139,7 +139,7 @@ describe('data/migrate', () => {
         set: vi.fn((id: string, v: string) => { chain.set(id, v); return true; }),
         delete: vi.fn((id: string) => { chain.delete(id); }),
       };
-      (window as any).cuNot = { platform: 'darwin', secrets };
+      (window as any).tawny = { platform: 'darwin', secrets };
       resetSecretsForTest();
       const s = v2Sim();
       s.settings.ai.stt = { provider: 'google-stt', model: 'chirp_2', key: '', endpoint: '' };

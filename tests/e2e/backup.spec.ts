@@ -55,3 +55,4 @@ test('Sao lưu tải file; sửa dữ liệu; Khôi phục từ file đó qua h�
   expect(await store(page)).toEqual(want);
   await expect(page.locator('#view')).toBeVisible();
 });
+

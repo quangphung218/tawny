@@ -1,11 +1,11 @@
-# Cú Nốt (hootnote)
+# Tawny
 
 App ghi chú cuộc họp cá nhân chạy trên máy, giao diện tiếng Việt: ghi âm, chép lời bằng whisper.cpp, tách người nói, tóm tắt bằng LLM (Ollama hoặc nhà cung cấp trên mạng).
 Vite + TypeScript cho renderer, đã đóng gói Electron cho macOS arm64 (`dist:mac`). Prototype đã tách xong, `src/legacy/` đã xoá (xem `docs/NOTES-refactor.md`).
 
 ## Nguồn sự thật
 
-- Giao diện và hành vi: `docs/spec/index.html` (prototype) và các file trong `docs/spec/`. Không sửa `docs/spec/`. Không thêm tính năng ngoài spec.
+- Giao diện và hành vi: `docs/spec/index.html` (prototype) và các file trong `docs/spec/`. Không sửa `docs/spec/` (ngoại lệ 04/12/2026: đổi tên app sang Tawny và khoá localStorage `tawny-v1` trong prototype, anh duyệt). Không thêm tính năng ngoài spec.
 - Chỗ bản desktop đã khác spec (spec viết cho Chrome): xem `docs/desktop.md`. Mục lục tài liệu: `docs/README.md`.
 - Năm file CSS gốc `src/styles/{layout,tokens,components,screens,overrides}.css` giữ nguyên văn prototype; `tests/unit/prototype-source.test.ts` so chúng với `docs/spec/index.html`. Sửa giao diện thì thêm vào `src/styles/states.css` (hoặc file CSS mới).
 - Chỗ app cố ý khác prototype: thêm selector vào danh sách bỏ qua trong `tests/e2e/parity.spec.ts` (`AI_P5_CHANGED`, `NOTES_390_FIXED`, `FOLDERS_*`) kèm lý do. Không sửa app cho giống prototype.
@@ -20,7 +20,7 @@ Phát triển:
 - `npm run whisper:dev`: chuẩn bị whisper.cpp + model cho desktop lúc dev (chạy một lần trước `electron:dev`)
 - `npm run electron:dev`: biên dịch `electron/`, chạy Vite rồi mở Electron
 - `npm run build`: bản web ra `dist/`; `npm run electron:build`: `vite build` + `tsc -p electron` ra `dist-electron/`
-- `npm run dist:mac`: đóng gói `release/mac-arm64/CuNot.app` + `.dmg` (bundle whisper, build `cunot-helper`, tải model tách người nói, ký ad-hoc, tự kiểm app). Chạy lâu, chỉ chạy khi việc cần.
+- `npm run dist:mac`: đóng gói `release/mac-arm64/Tawny.app` + `.dmg` (bundle whisper, build `tawny-helper`, tải model tách người nói, ký ad-hoc, tự kiểm app). Chạy lâu, chỉ chạy khi việc cần.
 - `npm run diarize:fetch`, `npm run diarize:measure`: tải và đo model tách người nói
 
 Kiểm tra:
@@ -39,7 +39,7 @@ Spec trong `tests/e2e/evidence/` và `whisper-dev.spec.ts` tự bỏ qua nếu t
 ```text
 src/          renderer: screens/, recording/, transcript/, ai/, data/, events/, overlays/, shell/, popup/, desktop/, styles/
 electron/     tiến trình chính: cửa sổ, quyền, whisper-server, key (Keychain), API nhà cung cấp, tray, popup họp, tách người nói
-native/       cunot-helper (Swift): âm thanh của máy, lịch macOS, app đang dùng micro
+native/       tawny-helper (Swift): âm thanh của máy, lịch macOS, app đang dùng micro
 scripts/      whisper, build helper, tải model, kiểm bản đóng gói, icon
 tests/unit/   Vitest        tests/e2e/   Playwright (electron/, evidence/, review/, recording/, ai/…)
 docs/         spec/ (gốc), desktop.md, báo cáo và evidence theo pha (p*/t*-evidence/, reports/)
@@ -57,7 +57,7 @@ resources/, release/, dist*/   do script sinh ra, không commit
 - Không chạy `npm run extract:prototype`, nhất là với `--force`: nó ghi đè `index.html` và `src/styles/*.css` đã sửa nhiều commit.
 - Không đổi cách ký trong `electron-builder.yml` (`identity: '-'`, `notarize: false`), không publish bản build. Repo không có bước deploy.
 - Không commit `resources/`, `release/`, `dist/`, `dist-electron/`, model hay binary tải về.
-- Không đọc hay ghi key API ra file, log, test: key nằm trong Keychain; spec Electron dùng Keychain giả và `CU_NOT_USER_DATA` tạm.
+- Không đọc hay ghi key API ra file, log, test: key nằm trong Keychain; spec Electron dùng Keychain giả và `TAWNY_USER_DATA` tạm.
 - Không merge vào `main` khi chưa được duyệt.
 
 ## Chạy qua claude-bridge

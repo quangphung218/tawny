@@ -5,7 +5,7 @@ import { deleteKey, getWebKey, hasKey, keyHint, keyMask, keysInKeychain, resetSe
 
 const clone = <T>(x: T): T => JSON.parse(JSON.stringify(x));
 
-/** window.cuNot.secrets giả: Keychain là một Map trong bộ nhớ. Như electron/main.ts, không có cách đọc key ra. */
+/** window.tawny.secrets giả: Keychain là một Map trong bộ nhớ. Như electron/main.ts, không có cách đọc key ra. */
 function mockBridge(available = true, setOk = true) {
   const chain = new Map<string, string>();
   const secrets = {
@@ -14,7 +14,7 @@ function mockBridge(available = true, setOk = true) {
     set: vi.fn((id: string, v: string) => { if (!setOk) return false; chain.set(id, v); return true; }),
     delete: vi.fn((id: string) => { chain.delete(id); }),
   };
-  (window as any).cuNot = { platform: 'darwin', askMicrophone: async () => true, secrets };
+  (window as any).tawny = { platform: 'darwin', askMicrophone: async () => true, secrets };
   resetSecretsForTest();
   return { chain, secrets };
 }
@@ -34,9 +34,9 @@ function v1WithKeys() {
   return s;
 }
 
-afterEach(() => { delete (window as any).cuNot; resetSecretsForTest(); });
+afterEach(() => { delete (window as any).tawny; resetSecretsForTest(); });
 
-describe('platform/secrets: bản web (không có window.cuNot)', () => {
+describe('platform/secrets: bản web (không có window.tawny)', () => {
   beforeEach(() => resetSecretsForTest());
 
   it('giữ key trong settings.ai.profiles như cũ', () => {

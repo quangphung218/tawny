@@ -6,7 +6,7 @@ import { truncateLogs, WIPE_STORAGES, wipeUserData } from '../../electron/wipe';
 
 /* #93: Xoá toàn bộ ở tiến trình chính. Bằng chứng chữ không còn trong LevelDB nằm ở tests/e2e/electron/wipe.spec.ts (Electron thật). */
 let dir: string;
-beforeEach(() => { dir = mkdtempSync(path.join(tmpdir(), 'cunot-wipe-test-')); });
+beforeEach(() => { dir = mkdtempSync(path.join(tmpdir(), 'tawny-wipe-test-')); });
 afterEach(() => { rmSync(dir, { recursive: true, force: true }); });
 
 describe('wipeUserData (electron/wipe.ts)', () => {

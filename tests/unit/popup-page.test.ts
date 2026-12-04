@@ -66,7 +66,7 @@ describe('popupHtml', () => {
   });
 
   it('thẻ kèm locale vi (giao diện tiếng Việt): vẽ chữ tiếng Việt đã duyệt', () => {
-    // Giữ câu chữ tiếng Việt của popup: tiến trình chính gửi locale trong payload cu-not:popup-show
+    // Giữ câu chữ tiếng Việt của popup: tiến trình chính gửi locale trong payload tawny:popup-show
     try {
       const { root, show } = setup(); show({ ...CAL, locale: 'vi' });
       expect(root.querySelector('#popup-title')!.textContent).toBe('Sắp họp: Họp sprint');

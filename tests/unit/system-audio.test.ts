@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
-/* System audio qua cunot-helper (electron/system-audio.ts), chạy với helper giả tests/e2e/electron/fake-helper.mjs. */
+/* System audio qua tawny-helper (electron/system-audio.ts), chạy với helper giả tests/e2e/electron/fake-helper.mjs. */
 
 const ROOT = path.resolve(import.meta.dirname, '../..');
 const FAKE = path.join(ROOT, 'tests/e2e/electron/fake-helper.mjs');
@@ -33,7 +33,7 @@ const waitFor = async (cond: () => boolean, ms = 3000) => { const t = Date.now()
 
 beforeAll(() => { chmodSync(FAKE, 0o755); });
 beforeEach(() => {
-  dir = mkdtempSync(path.join(tmpdir(), 'cu-not-sysaudio-'));
+  dir = mkdtempSync(path.join(tmpdir(), 'tawny-sysaudio-'));
   pidsFile = path.join(dir, 'pids');
   writeFileSync(pidsFile, '');
   vi.stubEnv('FAKE_HELPER_PIDS', pidsFile);
@@ -49,20 +49,20 @@ afterEach(async () => {
 afterAll(() => { ipc.handlers.clear(); });
 
 describe('findHelper', () => {
-  it('CU_NOT_HELPER=off thì tắt hẳn, kể cả khi có bản đóng gói', () => {
+  it('TAWNY_HELPER=off thì tắt hẳn, kể cả khi có bản đóng gói', () => {
     mkdirSync(path.join(dir, 'res/native'), { recursive: true });
-    writeFileSync(path.join(dir, 'res/native/cunot-helper'), '');
+    writeFileSync(path.join(dir, 'res/native/tawny-helper'), '');
     expect(findHelper({ env: 'off', resourcesPath: path.join(dir, 'res'), appPath: dir })).toBeNull();
   });
 
-  it('CU_NOT_HELPER trỏ tới file có thật thì dùng nó, không có file thì null', () => {
+  it('TAWNY_HELPER trỏ tới file có thật thì dùng nó, không có file thì null', () => {
     expect(findHelper({ env: FAKE })).toBe(FAKE);
     expect(findHelper({ env: path.join(dir, 'khong-co') })).toBeNull();
   });
 
   it('ưu tiên bản đóng gói (resourcesPath/native), rồi tới resources/native trong appPath', () => {
-    const packaged = path.join(dir, 'res/native/cunot-helper');
-    const dev = path.join(dir, 'app/resources/native/cunot-helper');
+    const packaged = path.join(dir, 'res/native/tawny-helper');
+    const dev = path.join(dir, 'app/resources/native/tawny-helper');
     mkdirSync(path.dirname(dev), { recursive: true });
     writeFileSync(dev, '');
     expect(findHelper({ env: undefined, resourcesPath: path.join(dir, 'res'), appPath: path.join(dir, 'app') })).toBe(dev);
@@ -175,59 +175,59 @@ describe('startTap', () => {
   });
 });
 
-describe('IPC cu-not:sysaudio-*', () => {
+describe('IPC tawny:sysaudio-*', () => {
   const sender = () => ({ id: 1, isDestroyed: () => false, once: vi.fn(), postMessage: vi.fn() });
   const event = (url: string, s = sender()) => ({ senderFrame: { url }, sender: s });
-  beforeAll(() => { setupSystemAudio(url => url.startsWith('app://cu-not')); });
+  beforeAll(() => { setupSystemAudio(url => url.startsWith('app://tawny')); });
 
   it('chỉ nhận từ trang của app', async () => {
-    vi.stubEnv('CU_NOT_HELPER', FAKE);
-    for (const ch of ['cu-not:sysaudio-probe', 'cu-not:sysaudio-start', 'cu-not:sysaudio-stop']) {
+    vi.stubEnv('TAWNY_HELPER', FAKE);
+    for (const ch of ['tawny:sysaudio-probe', 'tawny:sysaudio-start', 'tawny:sysaudio-stop']) {
       await expect(ipc.handlers.get(ch)!(event('https://evil.example/'))).rejects.toThrow('Not allowed');
     }
     expect(pids()).toEqual([]);
   });
 
   it('không có helper thì probe và start trả kind missing', async () => {
-    vi.stubEnv('CU_NOT_HELPER', 'off');
-    expect(await ipc.handlers.get('cu-not:sysaudio-probe')!(event('app://cu-not/index.html'))).toEqual({ ok: false, kind: 'missing' });
-    expect(await ipc.handlers.get('cu-not:sysaudio-start')!(event('app://cu-not/index.html'))).toEqual({ ok: false, kind: 'missing' });
+    vi.stubEnv('TAWNY_HELPER', 'off');
+    expect(await ipc.handlers.get('tawny:sysaudio-probe')!(event('app://tawny/index.html'))).toEqual({ ok: false, kind: 'missing' });
+    expect(await ipc.handlers.get('tawny:sysaudio-start')!(event('app://tawny/index.html'))).toEqual({ ok: false, kind: 'missing' });
   });
 
   it('start gửi port kèm sampleRate cho renderer, PCM đi qua port; stop tắt helper', async () => {
-    vi.stubEnv('CU_NOT_HELPER', FAKE);
+    vi.stubEnv('TAWNY_HELPER', FAKE);
     const s = sender();
-    expect(await ipc.handlers.get('cu-not:sysaudio-start')!(event('app://cu-not/index.html', s))).toEqual({ ok: true, sampleRate: 48000 });
-    expect(s.postMessage).toHaveBeenCalledWith('cu-not:sysaudio-port', { sampleRate: 48000 }, [expect.anything()]);
+    expect(await ipc.handlers.get('tawny:sysaudio-start')!(event('app://tawny/index.html', s))).toEqual({ ok: true, sampleRate: 48000 });
+    expect(s.postMessage).toHaveBeenCalledWith('tawny:sysaudio-port', { sampleRate: 48000 }, [expect.anything()]);
     const [pid] = pids();
     expect(alive(pid)).toBe(true);
-    await ipc.handlers.get('cu-not:sysaudio-stop')!(event('app://cu-not/index.html', s));
+    await ipc.handlers.get('tawny:sysaudio-stop')!(event('app://tawny/index.html', s));
     expect(alive(pid)).toBe(false);
   });
 
   it('start lần nữa thì dừng helper cũ, chỉ còn một helper', async () => {
-    vi.stubEnv('CU_NOT_HELPER', FAKE);
+    vi.stubEnv('TAWNY_HELPER', FAKE);
     const s = sender();
-    await ipc.handlers.get('cu-not:sysaudio-start')!(event('app://cu-not/index.html', s));
-    await ipc.handlers.get('cu-not:sysaudio-start')!(event('app://cu-not/index.html', s));
+    await ipc.handlers.get('tawny:sysaudio-start')!(event('app://tawny/index.html', s));
+    await ipc.handlers.get('tawny:sysaudio-start')!(event('app://tawny/index.html', s));
     const [first, second] = pids();
     expect(alive(first)).toBe(false);
     expect(alive(second)).toBe(true);
-    await ipc.handlers.get('cu-not:sysaudio-stop')!(event('app://cu-not/index.html', s));
+    await ipc.handlers.get('tawny:sysaudio-stop')!(event('app://tawny/index.html', s));
     expect(alive(second)).toBe(false);
   });
 
   // #87: renderer crash không bắn 'destroyed' (webContents còn, chỉ renderer mất) nên helper thu tiếp âm thanh của máy
   it('renderer của cửa sổ crash thì tắt helper của cửa sổ đó, helper cửa sổ khác chạy tiếp', async () => {
-    vi.stubEnv('CU_NOT_HELPER', FAKE);
+    vi.stubEnv('TAWNY_HELPER', FAKE);
     const a = sender(); const b = { ...sender(), id: 11 };
-    await ipc.handlers.get('cu-not:sysaudio-start')!(event('app://cu-not/index.html', a));
-    await ipc.handlers.get('cu-not:sysaudio-start')!(event('app://cu-not/index.html', b));
+    await ipc.handlers.get('tawny:sysaudio-start')!(event('app://tawny/index.html', a));
+    await ipc.handlers.get('tawny:sysaudio-start')!(event('app://tawny/index.html', b));
     const [pa, pb] = pids();
     ipc.appOn.get('render-process-gone')!({}, { id: 1 }, { reason: 'crashed', exitCode: 1 });
     await waitFor(() => !alive(pa));
     expect(alive(pb)).toBe(true);
-    await ipc.handlers.get('cu-not:sysaudio-stop')!(event('app://cu-not/index.html', b));
+    await ipc.handlers.get('tawny:sysaudio-stop')!(event('app://tawny/index.html', b));
     expect(alive(pb)).toBe(false);
   });
 });

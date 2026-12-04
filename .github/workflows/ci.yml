@@ -206,7 +206,7 @@ jobs:
             Windows) target="--win --x64" ;;
           esac
           npx electron-builder --dir $target --publish never
-      # macOS: this smoke build has no cunot-helper (release.yml builds it), so only check Linux and Windows
+      # macOS: this smoke build has no tawny-helper (release.yml builds it), so only check Linux and Windows
       - name: The packaged app has no macOS helper off macOS
         if: runner.os != 'macOS'
         run: node scripts/build-native.mjs --check-app

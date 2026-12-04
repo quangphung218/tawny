@@ -3,7 +3,7 @@ import { expectInstantSwitch, stopFrames, watchFrames } from '../frames';
 import { runSidebarFolderScenario } from '../sidebar-folders';
 import { launchApp, todayAt, type Launched } from './launch';
 
-// T114 trên vỏ Electron (app://cu-not): chuyển qua lại Tất cả và các thư mục ở màn Ghi chú, sáng rồi tối,
+// T114 trên vỏ Electron (app://tawny): chuyển qua lại Tất cả và các thư mục ở màn Ghi chú, sáng rồi tối,
 // danh sách đổi ngay trong một khung hình, không dòng mờ hay chuyển động chạy lại, ghi chú chung giữ node (xem ../frames.ts).
 
 test.describe.configure({ mode: 'serial' });

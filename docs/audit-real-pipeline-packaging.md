@@ -103,7 +103,7 @@ Script chưa chạy lần nào (bị chặn quyền), anh chạy lần đầu th
 
 ## Điểm 3: Bản đóng gói macOS
 
-Công cụ: `electron-builder` 26.15.3, cấu hình ở `electron-builder.yml`, lệnh `npm run dist:mac` ra `release/Cu-Not-<version>-arm64.dmg` và `release/mac-arm64/CuNot.app` (tên hiển thị Cú Nốt). Electron 44.6.0.
+Công cụ: `electron-builder` 26.15.3, cấu hình ở `electron-builder.yml`, lệnh `npm run dist:mac` ra `release/Tawny-<version>-mac-arm64.dmg` và `release/mac-arm64/Tawny.app` (tên hiển thị Tawny). Electron 44.6.0.
 
 | Hạng mục | Cấu hình hiện tại | Trạng thái |
 | --- | --- | --- |
@@ -120,8 +120,8 @@ Công cụ: `electron-builder` 26.15.3, cấu hình ở `electron-builder.yml`, 
 | Notarize | `notarize: false` | Đã xác minh bằng đọc cấu hình |
 | whisper-server trong `.app` có được ký kèm hardened runtime không | — | Chưa xác minh. Lệnh kiểm ở checklist bước 6 |
 | whisper-server có phụ thuộc thư viện ngoài hệ thống không | Build tĩnh, Metal nhúng shader. Từ T99, thư viện ngoài hệ thống (ví dụ `libomp`) được chép cạnh binary và `--check-app` kiểm lại | Chưa xác minh trên binary thật. Lỗi 9 |
-| Web trong `app.asar` phục vụ qua `app://cu-not` (`net.fetch` tới `file://` trong asar) | `asar: true` | Chưa xác minh. Test e2e chạy Electron từ mã nguồn, không qua asar. Mở `.app` thấy màn trắng là lỗi ở đây |
-| Build thử và mở `.app` | Từ T100: `productName: CuNot`, `CFBundleDisplayName: Cú Nốt`; `dist:mac` chạy thử app 10 giây (`scripts/check-packaged-launch.mjs`) | Với `productName: Cú Nốt`, app chết ngay lúc nạp main (SIGTRAP). `scripts/diagnose-packaged-launch.sh` (09/10/2026): mọi biến thể giữ tên có dấu đều chết, kể cả ký lại, tắt fuse, bỏ hardened runtime, bỏ whisper, chỉ đổi file thực thi; build lại với `productName` không dấu thì sống quá 10 giây và mở cửa sổ. `npm run dist:mac` với cấu hình mới: `CuNot.app` còn chạy sau 10 giây và đã mở cửa sổ (09/10/2026) |
+| Web trong `app.asar` phục vụ qua `app://tawny` (`net.fetch` tới `file://` trong asar) | `asar: true` | Chưa xác minh. Test e2e chạy Electron từ mã nguồn, không qua asar. Mở `.app` thấy màn trắng là lỗi ở đây |
+| Build thử và mở `.app` | Từ T100: `productName` không dấu, `CFBundleDisplayName` là tên hiển thị; `dist:mac` chạy thử app 10 giây (`scripts/check-packaged-launch.mjs`) | Với `productName` có dấu, app thoát ngay lúc nạp main (SIGTRAP). `scripts/diagnose-packaged-launch.sh` (09/10/2026): mọi biến thể giữ tên có dấu đều chết, kể cả ký lại, tắt fuse, bỏ hardened runtime, bỏ whisper, chỉ đổi file thực thi; build lại với `productName` không dấu thì sống quá 10 giây và mở cửa sổ. `npm run dist:mac` với cấu hình mới: `Tawny.app` còn chạy sau 10 giây và đã mở cửa sổ (09/10/2026) |
 
 ## Checklist để anh tự thử
 
@@ -184,7 +184,7 @@ Làm theo thứ tự. Mỗi bước ghi lại kết quả (đạt, lỗi, số g
 
    ```bash
    npm run dist:mac
-   APP="release/mac-arm64/CuNot.app"
+   APP="release/mac-arm64/Tawny.app"
    plutil -p "$APP/Contents/Info.plist" | grep UsageDescription
    codesign -d --entitlements - "$APP"
    codesign -dv --verbose=2 "$APP/Contents/Resources/whisper/bin/whisper-server"
@@ -197,12 +197,12 @@ Làm theo thứ tự. Mỗi bước ghi lại kết quả (đạt, lỗi, số g
 7. Mở app, kiểm whisper-server chạy:
 
    ```bash
-   open "release/mac-arm64/CuNot.app"
+   open "release/mac-arm64/Tawny.app"
    pgrep -fl whisper-server
    tail -n 30 ~/Library/Application\ Support/Cú\ Nốt/logs/whisper-server.log
    ```
 
-   App mở ra màn trắng thì chụp màn hình và gửi em log trong `Console.app` lọc theo "CuNot". Bản đóng gói không có DevTools.
+   App mở ra màn trắng thì chụp màn hình và gửi em log trong `Console.app` lọc theo "Tawny". Bản đóng gói không có DevTools.
 
 **Micro thật, chỉ anh làm được**
 
@@ -213,8 +213,8 @@ Làm theo thứ tự. Mỗi bước ghi lại kết quả (đạt, lỗi, số g
 
 10. Bấm Dừng. Kỳ vọng: thanh dưới hiện "Đang tạo lời thoại" rồi "Đang tóm tắt", sau đó mở tab Bản tóm tắt có 2 việc cần làm. Ghi lại số giây trong hai toast "Đã tạo … đoạn lời thoại bằng whisper.cpp trong …" và "… đã tóm tắt xong".
 11. Âm thanh của máy: làm theo [docs/desktop.md › Kiểm tra âm thanh của máy](desktop.md#kiểm-tra-âm-thanh-của-máy). Nghe lại file, phải có tiếng loa.
-12. Thử từ chối quyền: `tccutil reset Microphone app.cunot.desktop`, mở lại app, Ghi âm ngay, chọn Không cho phép. Kỳ vọng: hộp hướng dẫn mở Cài đặt hệ thống, không treo.
-13. Cuộc họp dài: ghi 30 phút, hoặc Tải file lên một file 60 phút. Mở Activity Monitor, xem bộ nhớ của "CuNot Helper (Renderer)" lúc "Đang tạo lời thoại" (lỗi 3).
+12. Thử từ chối quyền: `tccutil reset Microphone app.tawny.desktop`, mở lại app, Ghi âm ngay, chọn Không cho phép. Kỳ vọng: hộp hướng dẫn mở Cài đặt hệ thống, không treo.
+13. Cuộc họp dài: ghi 30 phút, hoặc Tải file lên một file 60 phút. Mở Activity Monitor, xem bộ nhớ của "Tawny Helper (Renderer)" lúc "Đang tạo lời thoại" (lỗi 3).
 14. ⌘Q, rồi `pgrep -fl whisper-server` không còn kết quả.
 
 ## Lỗi tìm được và đề xuất sửa
@@ -247,5 +247,5 @@ Xếp từ nặng tới nhẹ. Cột Căn cứ ghi lỗi đã thấy thật hay 
 
 8. **`fetch-whisper.sh` không kiểm SHA-256 của model**, khác `whisper:dev`. File tải dở mà không rỗng thì được coi là đã có. *Đề xuất:* dùng chung bảng `MODEL_SHA256` của `scripts/whisper-dev-env.mjs`.
 9. **whisper-server có thể link `libomp` của Homebrew.** Căn cứ: chưa xác minh. cmake của whisper.cpp tìm OpenMP mặc định; máy build có `brew install libomp` thì binary phụ thuộc `/opt/homebrew/…`, máy khác không chạy được. *Đề xuất:* thêm `-DGGML_OPENMP=OFF` vào `fetch-whisper.sh` và `whisper-dev.mjs`, kiểm bằng `otool -L` (checklist bước 6). Từ T99, `dist:mac` chép `libomp` (và thư viện ngoài hệ thống khác) vào cạnh binary trong `.app`, nên app vẫn chạy được trên máy khác; tắt OpenMP lúc build vẫn gọn hơn.
-10. **Mỗi lần build lại bản ad-hoc, macOS có thể không nhận quyền đã cấp.** Căn cứ: chưa xác minh. Quyền gắn với chữ ký, chữ ký ad-hoc đổi sau mỗi lần build. Micro bỗng bị chặn sau khi build lại thì chạy `tccutil reset Microphone app.cunot.desktop` rồi mở lại app.
-11. **`window.cuNot.askMicrophone` không được dùng ở renderer.** Căn cứ: đọc code. Quyền đã đi qua `getUserMedia`, nên không sai hành vi. *Đề xuất:* dùng nó để hỏi quyền trước khi ghi, hoặc bỏ khỏi preload.
+10. **Mỗi lần build lại bản ad-hoc, macOS có thể không nhận quyền đã cấp.** Căn cứ: chưa xác minh. Quyền gắn với chữ ký, chữ ký ad-hoc đổi sau mỗi lần build. Micro bỗng bị chặn sau khi build lại thì chạy `tccutil reset Microphone app.tawny.desktop` rồi mở lại app.
+11. **`window.tawny.askMicrophone` không được dùng ở renderer.** Căn cứ: đọc code. Quyền đã đi qua `getUserMedia`, nên không sai hành vi. *Đề xuất:* dùng nó để hỏi quyền trước khi ghi, hoặc bỏ khỏi preload.

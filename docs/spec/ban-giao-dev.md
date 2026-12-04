@@ -1,4 +1,4 @@
-# Cú Nốt: tài liệu bàn giao cho dev
+# Tawny: tài liệu bàn giao cho dev
 
 Cập nhật: 11/10/2026 · Bản prototype: `index.html` (khoảng 387 KB, một file)
 
@@ -336,9 +336,9 @@ Ghi chú khi đọc sơ đồ:
 
 | Nơi lưu | Khoá | Nội dung |
 |---|---|---|
-| localStorage | `hat-ghi-chu-proto-v1` | `{ notes, folders, templates, settings, schemaVersion }` |
-| localStorage | `cu-not-pending-rec` | Thông tin bản ghi đang dở, dùng để khôi phục: `noteId`, `title`, `mime`, `seconds`, `parts` (số mẩu đã lưu), `at` |
-| IndexedDB | `cu-not-audio` | File ghi âm (Blob) theo `audio.id`. Bản ghi dở lưu từng mẩu 5 giây với khoá `pending-0`, `pending-1`…; khôi phục ghép lại từ mẩu 0. Bản ghi dở không có `parts` đọc khoá `pending` |
+| localStorage | `tawny-v1` | `{ notes, folders, templates, settings, schemaVersion }` |
+| localStorage | `tawny-pending-rec` | Thông tin bản ghi đang dở, dùng để khôi phục: `noteId`, `title`, `mime`, `seconds`, `parts` (số mẩu đã lưu), `at` |
+| IndexedDB | `tawny-audio` | File ghi âm (Blob) theo `audio.id`. Bản ghi dở lưu từng mẩu 5 giây với khoá `pending-0`, `pending-1`…; khôi phục ghép lại từ mẩu 0. Bản ghi dở không có `parts` đọc khoá `pending` |
 
 **Một ghi chú (`note`):**
 
@@ -406,7 +406,7 @@ Ghi chú khi đọc sơ đồ:
 | Bóng | `--hard-1/2/3`, `--hard-overlay`, `--hard-press`, `--soft` |
 | Trạng thái | `--hover-bg`, `--press-bg`, `--brand-press`. Vòng focus dùng `--ring` và `--ring-gap` |
 | Chuyển động | `--t-fast`, `--t-base`, `--t-slow`, `--t-screen`. Có xử lý `prefers-reduced-motion` |
-| Linh vật | Cú Nốt, SVG trong `#tpl-mascot`, 5 trạng thái: `idle`, `listening`, `processing`, `done`, `sleep` |
+| Linh vật | Tawny, SVG trong `#tpl-mascot`, 5 trạng thái: `idle`, `listening`, `processing`, `done`, `sleep` |
 | Breakpoint | Từ 1024px là bố cục desktop (thanh bên cố định, vùng nội dung cuộn riêng). Dưới 1024px có thanh điều hướng dưới. Dưới 768px là bố cục mobile |
 
 ## 8. Bàn phím và hỗ trợ tiếp cận
@@ -646,7 +646,7 @@ Cắm hoặc rút micro trong lúc đang ghi đã có ở GA-20 và GA-25.
 | OB-01 | P1 | Lần đầu mở app | Cài đặt › Dữ liệu › Đặt lại dữ liệu demo | Tải lại trang | Hiện "Bước 1 / 2", 2 chấm tiến độ, focus ở ô tên | |
 | OB-02 | P2 | Có nhập tên | Như OB-01 | Gõ "Tuấn Anh", bấm Tiếp tục (hoặc Enter) | Sang "Bước 2 / 2". Vào app xong, lời chào trên Trang chủ dùng tên Tuấn Anh | |
 | OB-03 | P2 | Bỏ trống tên | Như OB-01 | Để trống ô tên, bấm Tiếp tục | Không báo lỗi, sang bước 2. Vào app xong, app gọi "bạn" | |
-| OB-04 | P1 | Chưa tích đồng ý | Đang ở bước 2 | Bấm Đồng ý và bắt đầu khi chưa tích | Không vào app. Lỗi đỏ "Tích vào ô này để bắt đầu dùng Cú Nốt.", focus về ô tích, trình đọc màn hình đọc câu lỗi | |
+| OB-04 | P1 | Chưa tích đồng ý | Đang ở bước 2 | Bấm Đồng ý và bắt đầu khi chưa tích | Không vào app. Lỗi đỏ "Tích vào ô này để bắt đầu dùng Tawny.", focus về ô tích, trình đọc màn hình đọc câu lỗi | |
 | OB-05 | P1 | Tích đồng ý rồi bắt đầu | Đang ở bước 2 | Tích ô, bấm Đồng ý và bắt đầu | Nút hết mờ khi tích. Vào Trang chủ, thông báo "Chào mừng …! Lịch, mẫu ghi chú và ngôn ngữ đổi được trong Cài đặt." Cài đặt › Quyền riêng tư ghi "Bạn đã đồng ý ngày …" | |
 | OB-06 | P3 | Quay lại bước 1 | Đã nhập tên, đang ở bước 2 | Bấm Quay lại | Về bước 1, tên đã nhập vẫn còn | |
 | OB-07 | P2 | Giá trị mặc định | Vừa xong OB-05 | Xem Cài đặt và Trang chủ | Ngôn ngữ tiếng Việt, mẫu mặc định Chung, lịch chưa kết nối, không có thẻ Sắp họp | |

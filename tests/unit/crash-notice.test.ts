@@ -18,7 +18,7 @@ vi.mock('../../src/data/audio-db', () => ({
   },
 }));
 
-const setNotice = (n: { recording: boolean } | null) => { (window as any).cuNot = { platform: 'darwin', crashNotice: n }; };
+const setNotice = (n: { recording: boolean } | null) => { (window as any).tawny = { platform: 'darwin', crashNotice: n }; };
 function pending() {
   const n = state.notes[0];
   db.set('pending-0', new Blob(['HEAD']));
@@ -26,7 +26,7 @@ function pending() {
 }
 
 beforeEach(() => { mem.clear(); db.clear(); mountApp(); replaceState(fresh()); state.settings.onboarded = true; });
-afterEach(() => { closeModal(true); delete (window as any).cuNot; });
+afterEach(() => { closeModal(true); delete (window as any).tawny; });
 
 describe('recoverAfterBoot', () => {
   it('crash khi đang ghi, đã lưu được mẩu: hộp Khôi phục mở và toast nói phần đã ghi được giữ lại', async () => {

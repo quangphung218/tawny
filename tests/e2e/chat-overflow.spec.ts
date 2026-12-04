@@ -3,7 +3,7 @@ import { fakeServers, pickFakeModel } from './ai/helpers';
 
 // Khung Hỏi đáp của màn ghi chú không được giãn rộng hơn cột chứa nó: trước đây hàng câu hỏi gợi ý không xuống dòng
 // ép cột ngầm của .chat-panel (và .editor/.editor-grid ở khổ hẹp) rộng theo tổng chiều dài chip, đẩy nút Gửi ra ngoài màn.
-const STORE_KEY = 'hat-ghi-chu-proto-v1';
+const STORE_KEY = 'tawny-v1';
 const LONG_SUGGESTIONS = [
   'Ai chịu trách nhiệm cho từng việc cần làm sau cuộc họp hôm nay và hạn chót của mỗi việc là khi nào?',
   'Những rủi ro nào đã được nêu ra nhưng chưa có phương án xử lý cụ thể trong buổi trao đổi này?',

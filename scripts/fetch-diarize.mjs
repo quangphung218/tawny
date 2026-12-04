@@ -175,7 +175,7 @@ export function silentWav(seconds = 1, rate = 16000) {
 export async function probeBinary(dir, { worker = path.join(ROOT, 'dist-electron', 'diarize-worker.js') } = {}) {
   let m;
   try { m = await import(pathToFileURL(worker).href); } catch (e) { return { result: null, problem: `không nạp được ${rel(worker)} (chạy npm run electron:build): ${e.message}` }; }
-  const tmp = mkdtempSync(path.join(tmpdir(), 'cunot-diarize-check-'));
+  const tmp = mkdtempSync(path.join(tmpdir(), 'tawny-diarize-check-'));
   try {
     const wav = path.join(tmp, 'im-lang-1s.wav');
     writeFileSync(wav, silentWav(1));

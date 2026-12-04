@@ -125,7 +125,7 @@ test('trò chuyện trả về dạng stream: các mẩu tới dần trước kh
   const got = await page.evaluate(u => new Promise<{ status: number; type: string | null; parts: { text: string; at: number }[]; doneAt: number }>((resolve, reject) => {
     const parts: { text: string; at: number }[] = []; const t0 = performance.now(); const dec = new TextDecoder();
     const req = { url: u + '/api/chat', method: 'POST', headers: [['content-type', 'application/json']], body: new TextEncoder().encode(JSON.stringify({ model: 'qwen2.5:7b', stream: true })) };
-    (window as any).cuNot.http.fetch(1001, req, (ev: any) => {
+    (window as any).tawny.http.fetch(1001, req, (ev: any) => {
       if (ev.chunk) parts.push({ text: dec.decode(ev.chunk), at: performance.now() - t0 });
       else if (ev.done) resolve({ ...head, parts, doneAt: performance.now() - t0 });
       else reject(new Error(ev.error));
@@ -143,7 +143,7 @@ test('trò chuyện trả về dạng stream: các mẩu tới dần trước kh
 test('huỷ giữa chừng: tiến trình chính đóng kết nối tới server', async () => {
   seen.length = 0;
   await page.evaluate(u => new Promise<void>(resolve => {
-    const http = (window as any).cuNot.http;
+    const http = (window as any).tawny.http;
     const req = { url: u + '/api/chat', method: 'POST', headers: [['content-type', 'application/json']], body: new TextEncoder().encode('{"slow":true}') };
     http.fetch(1002, req, (ev: any) => { if (ev.chunk) { http.abort(1002); resolve(); } });
   }), base);
@@ -151,14 +151,14 @@ test('huỷ giữa chừng: tiến trình chính đóng kết nối tới server
 });
 
 test('chỉ gọi được server trên máy: host khác bị từ chối', async () => {
-  const err = await page.evaluate(() => (window as any).cuNot.http.fetch(1003, { url: 'http://example.com/api/tags', method: 'GET', headers: [] }, () => {}).then(() => '', (e: Error) => e.message));
+  const err = await page.evaluate(() => (window as any).tawny.http.fetch(1003, { url: 'http://example.com/api/tags', method: 'GET', headers: [] }, () => {}).then(() => '', (e: Error) => e.message));
   expect(err).toContain('Only servers on this machine can be called');
 });
 
 // Key giả, không phải key thật; 4 ký tự cuối khác nhau để biết key nào đang lưu
 const OLD = 'sk-old-plain-e2e-1111'; const NEW = 'sk-new-plain-e2e-2222';
-const keyState = () => page.evaluate(() => (window as any).cuNot.secrets.has('openai') as { has: boolean; hint: string });
-/** secrets.json trong CU_NOT_USER_DATA chỉ chứa bản đã mã hoá */
+const keyState = () => page.evaluate(() => (window as any).tawny.secrets.has('openai') as { has: boolean; hint: string });
+/** secrets.json trong TAWNY_USER_DATA chỉ chứa bản đã mã hoá */
 function expectSecretsFileEncrypted() {
   const file = readFileSync(path.join(run.userData, 'secrets.json'), 'utf8');
   expect(Object.keys(JSON.parse(file))).toEqual(['openai']);
@@ -179,7 +179,7 @@ test('nâng cấp dữ liệu: API key cũ chuyển vào Keychain, localStorage 
   await page.waitForFunction(([k, v]) => JSON.parse(localStorage.getItem(k as string) as string).schemaVersion >= (v as number), [STORE_KEY, MIN_DATA_VERSION] as const);
   expect(await page.evaluate(k => localStorage.getItem(k), STORE_KEY)).not.toContain(OLD);
   // Renderer không đọc được key, chỉ biết đã có key và 4 ký tự cuối
-  expect(await page.evaluate(() => typeof (window as any).cuNot.secrets.get)).toBe('undefined');
+  expect(await page.evaluate(() => typeof (window as any).tawny.secrets.get)).toBe('undefined');
   expect(await keyState()).toEqual({ has: true, hint: '••••1111' });
   expectSecretsFileEncrypted();
 
@@ -219,11 +219,11 @@ test('đổi key: phải Kết nối trước khi Lưu; kết nối thất bại
   expectSecretsFileEncrypted();
 });
 
-test('cu-not:ai-chat với OpenAI (key đã lưu): tiến trình chính gọi api.openai.com bằng net.fetch, mất mạng thì tự gọi lại 3 lần (báo onRetry) rồi trả kind net, không có key trong kết quả', async () => {
+test('tawny:ai-chat với OpenAI (key đã lưu): tiến trình chính gọi api.openai.com bằng net.fetch, mất mạng thì tự gọi lại 3 lần (báo onRetry) rồi trả kind net, không có key trong kết quả', async () => {
   const before = (await blocked()).length;
   const r = await page.evaluate(async () => {
     const w = window as any; const retries: [number, number][] = [];
-    const res = await w.cuNot.ai.chat(2001, { provider: 'openai', model: 'gpt-4.1', messages: [{ role: 'system', content: 'Tóm tắt.' }, { role: 'user', content: 'Xin chào' }], json: true, temperature: 0.3 }, () => {}, undefined, (a: number, m: number) => retries.push([a, m]));
+    const res = await w.tawny.ai.chat(2001, { provider: 'openai', model: 'gpt-4.1', messages: [{ role: 'system', content: 'Tóm tắt.' }, { role: 'user', content: 'Xin chào' }], json: true, temperature: 0.3 }, () => {}, undefined, (a: number, m: number) => retries.push([a, m]));
     return { res, retries };
   });
   expect(r.res).toEqual({ ok: false, kind: 'net' });
@@ -235,16 +235,16 @@ test('cu-not:ai-chat với OpenAI (key đã lưu): tiến trình chính gọi ap
   expect((await blocked()).slice(before)).toEqual(['api.openai.com', 'api.openai.com', 'api.openai.com', 'api.openai.com']);
 });
 
-test('cu-not:ai-chat với Google khi chưa có key: trả kind nokey, không gọi API; request sai dạng trả unsupported', async () => {
+test('tawny:ai-chat với Google khi chưa có key: trả kind nokey, không gọi API; request sai dạng trả unsupported', async () => {
   const before = (await blocked()).length;
-  expect(await page.evaluate(() => (window as any).cuNot.ai.chat(2002, { provider: 'gemini', model: 'gemini-2.5-flash', messages: [{ role: 'user', content: 'hi' }] }, () => {}))).toEqual({ ok: false, kind: 'nokey' });
-  expect(await page.evaluate(() => (window as any).cuNot.ai.chat(2003, { provider: 'openai' }, () => {}))).toEqual({ ok: false, kind: 'unsupported' });
+  expect(await page.evaluate(() => (window as any).tawny.ai.chat(2002, { provider: 'gemini', model: 'gemini-2.5-flash', messages: [{ role: 'user', content: 'hi' }] }, () => {}))).toEqual({ ok: false, kind: 'nokey' });
+  expect(await page.evaluate(() => (window as any).tawny.ai.chat(2003, { provider: 'openai' }, () => {}))).toEqual({ ok: false, kind: 'unsupported' });
   expect((await blocked()).length).toBe(before);
 });
 
-test('cu-not:ai-connect với Google khi chưa có key: trả kind nokey, không gọi API, không có key trong kết quả', async () => {
+test('tawny:ai-connect với Google khi chưa có key: trả kind nokey, không gọi API, không có key trong kết quả', async () => {
   const before = (await blocked()).length;
-  const r = await page.evaluate(() => (window as any).cuNot.ai.connect('gemini'));
+  const r = await page.evaluate(() => (window as any).tawny.ai.connect('gemini'));
   expect(r).toEqual({ ok: false, kind: 'nokey', hint: '' });
   const text = JSON.stringify(r);
   expect(text).not.toContain(OLD);

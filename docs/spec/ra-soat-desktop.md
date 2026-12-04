@@ -1,4 +1,4 @@
-# Rà soát Cú Nốt theo chuẩn app desktop
+# Rà soát Tawny theo chuẩn app desktop
 
 Ngày rà: 6/10/2026. Rà bằng cách đọc mã nguồn `index.html`, chưa mở preview.
 

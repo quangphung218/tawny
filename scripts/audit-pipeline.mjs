@@ -26,7 +26,7 @@ const SUM_SCHEMA = '{"tong_quan":"3 câu","diem_chinh":["..."],"quyet_dinh":["..
 const PROMPT = 'Bạn là trợ lý ghi chú cuộc họp. Dựa trên ghi chú tay và lời thoại, viết bằng tiếng Việt: tổng quan 3 câu, các điểm chính, quyết định, việc cần làm kèm hạn chót, câu hỏi còn mở. Ngắn gọn, không bịa thông tin.';
 
 const sec = ms => `${(ms / 1000).toFixed(1)} giây`;
-const tmp = mkdtempSync(path.join(tmpdir(), 'cu-not-audit-'));
+const tmp = mkdtempSync(path.join(tmpdir(), 'tawny-audit-'));
 
 /** Đọc WAV PCM 16-bit: trả header fmt và phần data (bỏ qua các chunk khác như FLLR của say) */
 function readWav(file) {
@@ -59,7 +59,7 @@ function sampleWav() {
 
 async function whisper(wav) {
   const fd = new FormData();
-  fd.append('file', new Blob([writeWav(wav)], { type: 'audio/wav' }), 'cu-not.wav');
+  fd.append('file', new Blob([writeWav(wav)], { type: 'audio/wav' }), 'tawny.wav');
   fd.append('response_format', 'verbose_json'); fd.append('temperature', '0'); fd.append('language', 'vi');
   const t0 = Date.now();
   const res = await fetch(`${opt.whisper}/inference`, { method: 'POST', body: fd });

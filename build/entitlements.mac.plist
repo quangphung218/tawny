@@ -9,7 +9,7 @@
   <true/>
   <key>com.apple.security.device.audio-input</key>
   <true/>
-  <!-- Hardened runtime: thiếu entitlement này thì macOS không hỏi quyền lịch (cunot-helper events, EventKit) -->
+  <!-- Hardened runtime: thiếu entitlement này thì macOS không hỏi quyền lịch (tawny-helper events, EventKit) -->
   <key>com.apple.security.personal-information.calendars</key>
   <true/>
 </dict>
