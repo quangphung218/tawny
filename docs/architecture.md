@@ -37,6 +37,7 @@ flowchart LR
 | Meeting popup | `popup.html`, `src/popup/`, `electron/meeting-popup.ts`, `electron/popup-preload.ts` | Small always-on-top panel that offers to record when a meeting starts while the main window is hidden. |
 | whisper-server | built from whisper.cpp by `scripts/fetch-whisper.sh` or `npm run whisper:dev`; started by `electron/whisper.ts` | Speech to text on device (Metal GPU on macOS). |
 | tawny-helper | `native/tawny-helper/*.swift`; built by `scripts/build-native.mjs` | macOS APIs Electron lacks: system audio capture (Core Audio tap, macOS 14.2+), Calendar events (EventKit), which apps are using the microphone (macOS 14+). |
+| Local agents (#55) | user-installed CLIs (Claude Code, Codex CLI, Gemini CLI, Aider, custom commands); `electron/agents.ts`, `electron/agent-runner.ts`, `src/agents/` | Runs a coding agent on a meeting note in a working folder the user picked. The main process decides what runs: custom commands and the first-run warning go through native dialogs, the folder through the native folder picker. See `docs/desktop.md`. |
 | Diarisation | `sherpa-onnx-offline-speaker-diarization` from the sherpa-onnx release; `electron/diarize.ts`, `electron/diarize-worker.ts` | Splits the "other side" channel into several speakers (pyannote segmentation 3.0 + 3D-Speaker CAM++ embeddings). |
 
 ## IPC
@@ -73,7 +74,8 @@ All channels are named `tawny:*`. The main process checks the sender of every me
 | Audio recordings | IndexedDB database `tawny-audio` | `src/data/audio-db.ts` |
 | Encrypted API keys | `<userData>/secrets.json`, encrypted with Electron `safeStorage` (Keychain on macOS) | `electron/main.ts` |
 | whisper port of the last run | `<userData>/whisper.json` | `electron/whisper-port.ts` |
-| Logs | `<userData>/logs/whisper-server.log`, `diarize.log` | `electron/whisper.ts`, `electron/diarize.ts` |
+| Logs | `<userData>/logs/whisper-server.log`, `diarize.log`, `agent.log` | `electron/whisper.ts`, `electron/diarize.ts`, `electron/agents.ts` |
+| Local agents: custom commands, approved folders, first-run consent | `<userData>/agents.json` (0600, not in localStorage so backups never carry it) | `electron/agents.ts` |
 
 `<userData>` is `~/Library/Application Support/Tawny/` on macOS (Electron names it after `productName` in `package.json`). The browser storage lives inside it, under the `app://tawny` origin for the packaged app and under the Vite address for `npm run electron:dev`, so the two do not share data. **Delete all data** in Settings asks main to clear storage, caches and logs (`electron/wipe.ts`).
 

@@ -70,6 +70,9 @@ ipcRenderer.on('tawny:notify-open', (_e, id: string) => { notifyListener?.(id); 
 // Model whisper (#56): tiến độ tải từ electron/whisper-download.ts
 let wmodelsListener: ((row: unknown) => void) | null = null;
 ipcRenderer.on('tawny:wmodels-progress', (_e, row: unknown) => { wmodelsListener?.(row); });
+// Agent trên máy (electron/agents.ts): output của lần chạy id tới dần qua tawny:agent-out
+const agentOuts = new Map<number, (text: string, stream: 'out' | 'err') => void>();
+ipcRenderer.on('tawny:agent-out', (_e, id: number, text: string, stream: 'out' | 'err') => { agentOuts.get(id)?.(text, stream); });
 const chatRetries = new Map<number, (attempt: number, max: number) => void>();
 ipcRenderer.on('tawny:ai-chat-retry', (_e, id: number, attempt: number, max: number) => { chatRetries.get(id)?.(attempt, max); });
 
@@ -209,6 +212,22 @@ contextBridge.exposeInMainWorld('tawny', {
   notify: {
     show: (n: { noteId: string; title: string; body: string }) => ipcRenderer.invoke('tawny:notify', n),
     onOpen(cb: (noteId: string) => void) { notifyListener = cb; },
+  },
+  // Agent CLI trên máy (#55, electron/agents.ts): dò CLI, lệnh tự thêm (Lưu qua hộp xác nhận native), chọn thư mục, chạy và dừng.
+  // run trả kết quả khi agent thoát; output tới dần qua onOut. Windows chưa hỗ trợ (list trả supported:false).
+  agents: {
+    list: (refresh?: boolean) => ipcRenderer.invoke('tawny:agents', 'list', refresh === true),
+    save: (a: unknown) => ipcRenderer.invoke('tawny:agents', 'save', a),
+    remove: (id: string) => ipcRenderer.invoke('tawny:agents', 'remove', id),
+    pickDir: () => ipcRenderer.invoke('tawny:agents', 'pick-dir'),
+    dirOk: (dir: string) => ipcRenderer.invoke('tawny:agents', 'dir-ok', dir),
+    warn: () => ipcRenderer.invoke('tawny:agents', 'warn'),
+    run(id: number, req: unknown, onOut: (text: string, stream: 'out' | 'err') => void) {
+      agentOuts.set(id, onOut);
+      return ipcRenderer.invoke('tawny:agents', 'run', id, req).finally(() => { agentOuts.delete(id); });
+    },
+    stop: (id: number) => ipcRenderer.invoke('tawny:agents', 'stop', id),
+    reveal: (id: number, file: string) => ipcRenderer.invoke('tawny:agents', 'reveal', id, file),
   },
   // Popup nổi mời ghi khi phát hiện cuộc họp (electron/meeting-popup.ts): show hiện thẻ ở góc phải trên mà không lấy focus,
   // hide ẩn; onAction nhận nút bấm trên popup

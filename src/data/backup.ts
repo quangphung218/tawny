@@ -82,11 +82,21 @@ export function restoreBackup(data: any): 'saved' | 'unsaved' | 'failed' {
     next = migrate(copy);
   } catch (e) { return 'failed'; }
   keepKeys(next);
+  // Agent trên máy (#55): thư mục làm việc đã nhớ là đường dẫn của máy này, không lấy từ file sao lưu
+  keepAgents(next);
   // Nháp ô tiêu đề/ghi chú tay của dữ liệu cũ: load() lần sau sẽ áp vào ghi chú khôi phục cùng id
   dropDraft();
   clearStoreIssue();
   replaceState(next);
   return save() ? 'saved' : 'unsaved';
+}
+
+/** settings.agents (thư mục làm việc theo thư mục ghi chú, agent chọn lần trước) giữ của máy này. Lệnh agent và cờ đã đồng ý
+    cảnh báo không nằm trong settings mà ở userData/agents.json của tiến trình chính (electron/agents.ts). */
+function keepAgents(next: AppState) {
+  if (!next.settings) return;
+  const cur = state.settings && (state.settings as any).agents;
+  if (cur) (next.settings as any).agents = JSON.parse(JSON.stringify(cur)); else delete (next.settings as any).agents;
 }
 
 /** Bản web: key nằm trong settings.ai.profiles của state đang dùng; chép sang dữ liệu khôi phục */

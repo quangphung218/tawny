@@ -95,6 +95,18 @@ export interface OpenedFile { name: string; size: number; data?: Uint8Array }
 /** Thông báo hệ thống khi xử lý nền xong hay lỗi lúc cửa sổ ẩn (electron/notify.ts) */
 export interface DoneNotice { noteId: string; title: string; body: string }
 
+/** Agent CLI trên máy (#55, electron/agents.ts). found null: không tìm thấy lệnh. install: lệnh cài gợi ý (agent có sẵn). */
+export interface AgentInfo { id: string; name: string; template: string; builtin?: boolean; install?: string; found: { path: string; version: string } | null }
+export interface AgentList { supported: boolean; warned: boolean; agents: AgentInfo[] }
+export interface AgentChanged { path: string; kind: 'added' | 'modified' | 'deleted' }
+/** Kết quả một lần chạy. ok: agent đã chạy và thoát (code khác 0, kind stopped/timeout vẫn là ok, output dở vẫn lưu được).
+    result: câu trả lời cuối (Claude Code stream-json), rỗng thì dùng toàn bộ output. complete=false: thư mục quá lớn, danh sách file đổi có thể thiếu.
+    Lỗi: missing (lệnh không còn), template (lệnh mẫu hỏng), too-long (prompt quá dài cho tham số dòng lệnh), dir (thư mục chưa chọn qua hộp
+    chọn thư mục), warn (chưa đồng ý cảnh báo), busy (id đang chạy), stopped (dừng trước khi agent kịp chạy). */
+export type AgentRunResult =
+  | { ok: true; code: number | null; kind?: 'stopped' | 'timeout'; result: string; changed: AgentChanged[]; complete: boolean }
+  | { ok: false; kind: 'missing' | 'template' | 'too-long' | 'dir' | 'warn' | 'busy' | 'error' | 'stopped' };
+
 export interface TawnyBridge {
   platform: string;
   /** Ngôn ngữ giao diện cho menubar, popup họp và hộp thoại của tiến trình chính (tawny:set-locale) */
@@ -211,6 +223,24 @@ export interface TawnyBridge {
     show(n: DoneNotice): Promise<boolean>;
     /** Bấm vào thông báo: cửa sổ đã hiện, renderer mở ghi chú */
     onOpen(cb: (noteId: string) => void): void;
+  };
+  agents?: {
+    /** Danh sách agent có sẵn và tự thêm kèm kết quả dò (dò một lần mỗi phiên; refresh để dò lại) */
+    list(refresh?: boolean): Promise<AgentList>;
+    /** Thêm (không id) hoặc sửa lệnh tự thêm; tiến trình chính hỏi xác nhận bằng hộp native hiện đúng lệnh */
+    save(a: { id?: string; name: string; template: string }): Promise<{ ok: boolean; id?: string; kind?: 'invalid' | 'cancel' }>;
+    remove(id: string): Promise<boolean>;
+    /** Hộp chọn thư mục native; thư mục đã chọn mới được dùng làm thư mục làm việc */
+    pickDir(): Promise<string | null>;
+    /** Thư mục đã được chọn qua pickDir và còn tồn tại */
+    dirOk(dir: string): Promise<boolean>;
+    /** Cảnh báo lần chạy đầu (hộp native); true khi đã đồng ý, lần này hay trước đó */
+    warn(): Promise<boolean>;
+    run(id: number, req: { agent: string; cwd: string; prompt: string }, onOut: (text: string, stream: 'out' | 'err') => void): Promise<AgentRunResult>;
+    /** Dừng: SIGINT cả nhóm tiến trình của agent, 5 giây sau SIGKILL */
+    stop(id: number): Promise<boolean>;
+    /** Mở trong Finder một file trong danh sách file đổi của lần chạy id */
+    reveal(id: number, file: string): Promise<boolean>;
   };
   diarize?: {
     /** Chạy sherpa-onnx trên WAV 16 kHz mono (seconds: độ dài, để tính quá giờ). `id` do renderer đặt, dùng để huỷ */
