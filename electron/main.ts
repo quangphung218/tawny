@@ -22,6 +22,7 @@ import { killWhisperNow, prepareWhisper, stopWhisper, useWhisper, warmWhisper, w
 import { destroyPopup, hidePopup, isPopupAction, isPopupSender, popupHover, popupResize, refreshPopup, setupMeetingPopup, showPopup } from './meeting-popup.js';
 import { clearNotifyBadge, setupNotify } from './notify.js';
 import { queueOpenFile, setupOpenFiles } from './open-files.js';
+import { answerDisplayMedia, createCaptureChoice, setupCapturePicker } from './capture-source.js';
 import { captureShot, createShotShortcut, onShortcutPress, setupShortcut, type ShortcutController } from './shortcut.js';
 import { createTray, refreshTray, setTrayState, trayPaused, trayRecording, type TrayAction } from './tray.js';
 import { setupUpdater } from './updater.js';
@@ -97,6 +98,9 @@ function serveApp() {
 }
 
 /* ---------- Quyền ---------- */
+const screenAccess = () => (IS_MAC ? systemPreferences.getMediaAccessStatus('screen') : 'granted');
+/** Màn hình hay cửa sổ đã chọn cho Chụp/Quay màn hình và phím chụp, nhớ trong một bản ghi (#125) */
+const captureChoice = createCaptureChoice();
 const micStatus = () => (IS_MAC ? systemPreferences.getMediaAccessStatus('microphone') : 'granted');
 async function askMic() {
   if (!IS_MAC) return true;
@@ -119,16 +123,22 @@ function setupPermissions() {
     const st = micStatus();
     return st !== 'denied' && st !== 'restricted';
   });
-  // Nguồn "Micro và âm thanh tab": lấy âm thanh hệ thống bằng loopback. Đường dự phòng khi không có tawny-helper (system-audio.ts).
+  // getDisplayMedia của app (electron/capture-source.ts answerDisplayMedia). Có âm thanh: nguồn "Micro và âm thanh của máy" lấy
+  // âm thanh hệ thống bằng loopback, đường dự phòng khi không có tawny-helper (system-audio.ts). Chỉ hình: Chụp, Quay màn hình
+  // dùng nguồn người dùng vừa chọn ở hộp chọn (#125).
   ses.setDisplayMediaRequestHandler(async (request, callback) => {
     if (!isAppUrl(request.securityOrigin || request.frame?.url || '')) { callback({}); return; }
     try {
-      const [screen] = await desktopCapturer.getSources({ types: ['screen'] });
-      callback(screen ? { video: screen, audio: 'loopback' } : {});
+      callback(await answerDisplayMedia(request, types => desktopCapturer.getSources({ types, thumbnailSize: { width: 0, height: 0 } }), captureChoice.get()));
     } catch {
       callback({});
     }
   });
+  setupCapturePicker({
+    isAppUrl,
+    screenAccess: screenAccess,
+    sources: () => desktopCapturer.getSources({ types: ['screen', 'window'], thumbnailSize: { width: 320, height: 200 } }),
+  }, captureChoice);
   ipcMain.handle('tawny:ask-microphone', e => (isAppUrl(e.senderFrame?.url || '') ? askMic() : false));
   // Bước micro ở onboarding (#65): mở đúng mục quyền micro của hệ điều hành. Đường dẫn cố định, renderer không truyền gì vào.
   ipcMain.handle('tawny:open-mic-settings', async e => {
@@ -569,13 +579,17 @@ function setupLocale() {
 const shotShortcut = createShotShortcut(() => { void takeShot(); });
 app.on('will-quit', () => shotShortcut.dispose());
 /** Gọi sau mỗi lần trạng thái ghi của tray đổi (rec-state, renderer mất) */
-function syncShotShortcut() { shotShortcut.sync(trayRecording(), recordShortcut ? recordShortcut.state().accelerator : null); }
+function syncShotShortcut() {
+  captureChoice.sync(trayRecording());
+  shotShortcut.sync(trayRecording(), recordShortcut ? recordShortcut.state().accelerator : null);
+}
 async function takeShot() {
   if (!trayRecording() || !mainWindow || mainWindow.isDestroyed()) return;
   const r = await captureShot({
-    screenAccess: () => (IS_MAC ? systemPreferences.getMediaAccessStatus('screen') : 'granted'),
+    screenAccess,
     primarySize: () => { const d = displays.getPrimaryDisplay(); return { width: Math.round(d.size.width * d.scaleFactor), height: Math.round(d.size.height * d.scaleFactor) }; },
-    sources: size => desktopCapturer.getSources({ types: ['screen'], thumbnailSize: size }),
+    chosen: captureChoice.get,
+    sources: (size, withWindows) => desktopCapturer.getSources({ types: withWindows ? ['screen', 'window'] : ['screen'], thumbnailSize: size }),
   });
   if (mainWindow && !mainWindow.isDestroyed()) mainWindow.webContents.send('tawny:shot-taken', r);
 }

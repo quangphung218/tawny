@@ -65,6 +65,9 @@ export type TrayAction = 'start' | 'stop';
     Thất bại thì ok:false, error là câu tiếng Việt hiện cho người dùng, accelerator là phím vẫn đang dùng (giữ nguyên). */
 /** Kết quả phím chụp màn hình (electron/shortcut.ts ShotResult) */
 export type ShotTaken = { ok: true; png: Uint8Array } | { ok: false; error: string };
+/** Một màn hình hay cửa sổ chụp được (electron/capture-source.ts); thumb là data URL PNG */
+export interface CaptureSource { id: string; name: string; kind: 'screen' | 'window'; thumb: string }
+export type CaptureList = { ok: true; sources: CaptureSource[]; chosen: string | null } | { ok: false; error: 'permission' | 'capture' };
 export interface ShortcutState { accelerator: string | null; registered: boolean }
 export type ShortcutResult = { ok: true; accelerator: string | null } | { ok: false; error: string; accelerator: string | null };
 
@@ -204,6 +207,13 @@ export interface TawnyBridge {
     onToggle(cb: () => void): void;
     /** Phím chụp màn hình khi đang ghi (#58, ⌘⌥⇧S / Ctrl+Alt+Shift+S): tiến trình chính gửi PNG đã chụp hoặc lỗi */
     onShot?(cb: (r: ShotTaken) => void): void;
+  };
+  /** Hộp chọn màn hình hay cửa sổ cho Chụp/Quay màn hình (#125). Không có (bản web) thì trình duyệt tự hỏi */
+  capture?: {
+    /** Nguồn chụp được kèm ảnh thu nhỏ, và nguồn đã chọn trong bản ghi này */
+    sources(): Promise<CaptureList>;
+    /** Chọn nguồn cho getDisplayMedia chỉ hình kế tiếp và phím chụp; false nếu id không có trong lần liệt kê gần nhất */
+    choose(id: string): Promise<boolean>;
   };
   updates?: {
     state(): Promise<UpdateState>;

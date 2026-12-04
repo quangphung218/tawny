@@ -6,6 +6,7 @@ import { noteById } from '../data/query';
 import { save, saveSoon } from '../data/save';
 import type { Note } from '../data/types';
 import { t } from '../i18n';
+import { pickCaptureSource } from './picker';
 import { addMedia, addShot, hasPreview, IMAGE_TYPES, mediaRefs, mediaURL, mediaUsage, mermaidBlocks } from './store';
 
 /* ---------- Ảnh và sơ đồ trong ghi chú (#58): khung xem trước dưới ô ghi chú tay, dán/kéo thả ảnh, chụp màn hình ----------
@@ -102,10 +103,12 @@ export function pickImages(noteId: string) {
 }
 
 /** Chụp một khung hình màn hình đang ghi (#58) và gắn vào mốc giây hiện tại của bản ghi. Trình duyệt hỏi chọn màn hình,
-    cửa sổ hay tab; bản desktop dùng bộ chọn nguồn có sẵn (electron/main.ts setDisplayMediaRequestHandler). */
+    cửa sổ hay tab; bản desktop mở hộp chọn của app (src/media/picker.ts, #125). */
 export async function captureScreen(noteId: string) {
   const n = noteById(noteId); if (!n) return;
   const at = Math.max(0, Math.round(rec.active && rec.noteId === n.id ? rec.seconds : 0));
+  // Desktop: hộp chọn màn hình hay cửa sổ (#125); huỷ thì không chụp, không báo lỗi
+  if (!(await pickCaptureSource())) return;
   let stream: MediaStream | null = null;
   try {
     stream = await navigator.mediaDevices.getDisplayMedia({ video: true, audio: false });
@@ -160,6 +163,8 @@ export async function toggleClip(noteId: string) {
   const n = noteById(noteId); if (!n || !rec.active || rec.noteId !== n.id) return;
   const mime = clipMime(); if (!mime) { toast(t('media.clip.unsupported'), 'error', 4000); return; }
   const at = Math.max(0, Math.round(rec.seconds));
+  if (!(await pickCaptureSource())) return;
+  if (clip || !rec.active || rec.noteId !== noteId) return;
   let display: MediaStream;
   try { display = await navigator.mediaDevices.getDisplayMedia({ video: true, audio: false }); } catch { toast(t('media.clip.fail'), 'error', 3500); return; }
   // Bản desktop trả cả âm thanh máy (loopback): clip chỉ lấy hình

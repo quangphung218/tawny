@@ -207,6 +207,12 @@ contextBridge.exposeInMainWorld('tawny', {
     onToggle(cb: () => void) { shortcutListener = cb; },
     onShot(cb: (r: unknown) => void) { shotListener = cb; },
   },
+  // Hộp chọn màn hình hay cửa sổ cho Chụp/Quay màn hình (#125, electron/capture-source.ts): sources liệt kê nguồn kèm ảnh thu nhỏ
+  // và nguồn đã chọn trong bản ghi này; choose(id) chọn nguồn cho getDisplayMedia kế tiếp và phím chụp
+  capture: {
+    sources: () => ipcRenderer.invoke('tawny:capture-sources'),
+    choose: (id: string) => ipcRenderer.invoke('tawny:capture-choose', id),
+  },
   // Cập nhật qua GitHub Releases (electron/updater.ts): state đọc trạng thái; setAuto bật/tắt tự kiểm; check kiểm ngay;
   // restart cài bản đã tải (trả 'recording' khi đang ghi âm); download mở trang release (macOS, deb); onState nhận thay đổi
   updates: {
