@@ -16,7 +16,7 @@ import { announceFirstRun, firstRunStep } from '../screens/first-run';
 import { folderSuggestAnnounce } from '../screens/folder-suggest';
 import { mascot } from '../shell/widgets';
 import { attachTimes, lineTime, parseTimePrefix } from '../transcript/times';
-import { CHARS_PER_TOKEN, llmChat, PROMPT_CHARS_MAX, REPLY_TOKENS } from './llm';
+import { CHARS_PER_TOKEN, llmChat, type LlmError, PROMPT_CHARS_MAX, REPLY_TOKENS } from './llm';
 import { blockedModelText, llmErrorHtml, localOnlyText, streamErrorText } from './providers';
 import { folderPromptRule, suggestionFrom } from './folder-suggest';
 import { effectivePrompt, meetingLang, outputRule, p } from './prompts';
@@ -167,8 +167,8 @@ export async function runSummary(n, use, { signal, onProgress = (_t: string) => 
     e.generated = true; e.by = { provider: use.provider, model: use.model, at: Date.now() };
     delete n.chunkCache[key];
     return { e, suggestion: suggestionFrom(j, n, use), meta: { provider: use.provider, model: use.model, seconds: Math.round((Date.now() - t0) / 1000), sample: false, chunks: multi ? chunks.length : 0 }, multi, chunks: chunks.length };
-  } catch (err) {
-    err.text = text; err.kept = multi ? parts.filter(Boolean).length : 0; err.chunks = chunks.length; throw err;
+  } catch (e) {
+    const err = e as LlmError; err.text = text; err.kept = multi ? parts.filter(Boolean).length : 0; err.chunks = chunks.length; throw err;
   }
 }
 /* Ghi kết quả tóm tắt vào pstatus như Kết nối, để thẻ Bắt đầu và màn Model AI biết model đang lỗi.
@@ -196,8 +196,8 @@ export async function enhanceReal(n, use, opts: Record<string, any> = {}) {
     // Dải gợi ý thư mục vừa hiện: đọc cùng câu tiến độ Bắt đầu (một lần announce, không đè nhau)
     announceFirstRun(r.suggestion ? folderSuggestAnnounce(n) : '');
     toast((r.multi ? t('ai.sum.doneParts', { model: esc(label), parts: r.chunks, count: r.e.actions.length }) : t('ai.sum.done', { model: esc(label), count: r.e.actions.length })) + (opts.bg && r.suggestion && !n.folder ? ' ' + t('ai.sum.folderSuggested') : ''), 'success', 5000);
-  } catch (err) {
-    done = true; if (opts.bg) procEnd(); if (ctrl.signal.aborted) { toast(err.kept ? t('ai.sum.cancelledKept') : t('ai.sum.cancelled'), 'info', 3000); return; }
+  } catch (e) {
+    const err = e as LlmError; done = true; if (opts.bg) procEnd(); if (ctrl.signal.aborted) { toast(err.kept ? t('ai.sum.cancelledKept') : t('ai.sum.cancelled'), 'info', 3000); return; }
     if (opts.bg) notifyDone(n, 'summaryFail');
     const kept = err.kept || 0;
     // Lỗi ctx chưa gửi request nào: model vẫn kết nối được

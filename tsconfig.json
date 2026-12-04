@@ -7,6 +7,7 @@
     "types": ["vite/client", "node"],
     "strict": false,
     "noImplicitAny": false,
+    "useUnknownInCatchVariables": true,
     "strictFunctionTypes": true,
     "strictBuiltinIteratorReturn": true,
     "strictBindCallApply": true,

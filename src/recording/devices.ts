@@ -39,7 +39,8 @@ export function micConstraints() { const c = recCfg(); const a: Record<string, a
 export async function getMic() {
   try { return await navigator.mediaDevices.getUserMedia(micConstraints()); }
   catch (err) {
-    if (err && (err.name === 'OverconstrainedError' || err.name === 'NotFoundError') && recCfg().micId !== 'default') { recCfg().micId = 'default'; save(); toast(t('recording.mic.fallbackDefault'), 'info', 3500); return navigator.mediaDevices.getUserMedia(micConstraints()); }
+    const name = (err as { name?: string } | null)?.name;
+    if ((name === 'OverconstrainedError' || name === 'NotFoundError') && recCfg().micId !== 'default') { recCfg().micId = 'default'; save(); toast(t('recording.mic.fallbackDefault'), 'info', 3500); return navigator.mediaDevices.getUserMedia(micConstraints()); }
     throw err;
   }
 }

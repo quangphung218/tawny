@@ -1,14 +1,14 @@
 {
-  "total": 433,
+  "total": 415,
   "folders": {
     "src/agents": 1,
-    "src/ai": 25,
+    "src/ai": 9,
     "src/core": 108,
     "src/data": 2,
     "src/events": 95,
     "src/main.ts": 1,
     "src/overlays": 30,
-    "src/recording": 13,
+    "src/recording": 11,
     "src/router": 2,
     "src/screens": 91,
     "src/transcript": 31,

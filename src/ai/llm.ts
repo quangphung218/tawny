@@ -5,6 +5,9 @@ import { chatCloud } from './cloud';
 import { chatRequest } from './http';
 import { llmBase } from './providers';
 
+/** Lỗi khi gọi model: Error kèm các trường mà chỗ ném gắn thêm bằng Object.assign (llm.ts, cloud.ts, http.ts, summary.ts). */
+export type LlmError = Error & { kind?: string; status?: number; body?: string; cloud?: boolean; received?: number; text?: string; kept?: number; chunks?: number };
+
 /* ---------- Ngữ cảnh của Ollama ----------
    Ollama mặc định 4096 token ngữ cảnh và tự cắt phần đầu prompt khi vượt, không báo lỗi (docs.ollama.com/faq).
    Mỗi request đặt options.num_ctx theo độ dài prompt. Làm tròn lên luỹ thừa 2 vì đổi num_ctx thì Ollama nạp lại model.
