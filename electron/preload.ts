@@ -37,6 +37,10 @@ ipcRenderer.on('tawny:meeting-apps', (_e, ev: MeetingWatchEvent) => { meetingLis
 type PowerEvent = 'suspend' | 'resume';
 let powerListener: ((ev: PowerEvent) => void) | null = null;
 ipcRenderer.on('tawny:power', (_e, ev: PowerEvent) => { powerListener?.(ev); });
+// Cửa sổ chính hiện hay ẩn (#70): tiến trình chính gửi khi show/hide/minimize/restore và khi trang nạp xong
+let shownListener: ((shown: boolean) => void) | null = null;
+let lastShown: boolean | null = null;
+ipcRenderer.on('tawny:window-shown', (_e, shown: boolean) => { lastShown = shown; shownListener?.(shown); });
 // Icon menubar: tiến trình chính gửi 'start' hoặc 'stop' khi bấm Bắt đầu/Dừng ghi
 type TrayAction = 'start' | 'stop';
 let trayListener: ((a: TrayAction) => void) | null = null;
@@ -142,6 +146,10 @@ contextBridge.exposeInMainWorld('tawny', {
       return ipcRenderer.invoke('tawny:meeting-detect', on);
     },
   } } : {}),
+  // Cửa sổ chính hiện hay ẩn: onShown nhận ngay trạng thái đã biết, rồi mỗi lần đổi. Gọi lại thì thay hàm nghe cũ.
+  window: {
+    onShown(cb: (shown: boolean) => void) { shownListener = cb; if (lastShown !== null) cb(lastShown); },
+  },
   // Máy ngủ/thức (powerMonitor). Gọi lại thì thay hàm nghe cũ.
   power: {
     onEvent(cb: (ev: PowerEvent) => void) { powerListener = cb; },

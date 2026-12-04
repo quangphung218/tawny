@@ -116,3 +116,11 @@
 .pane-head-tabs, .pane-head-tabs .tabs { min-width: 0; }
 .pane-head-tabs .tabs { overflow-x: auto; scrollbar-width: none; }
 @media (max-width: 480px) { :lang(en) .pane-head-tabs .tab { padding-inline: 8px; } }
+/* Mascot lúc rảnh không chạy vòng lặp mãi (#70): bob/blink của idle, sleep, done giữ GPU thức ~120 lần/giây trên mọi màn.
+   Đứng yên ở khung đầu (giống khi tắt chuyển động); rê chuột vào thì chớp mắt một lần. listening, processing vẫn chuyển động vì mang nghĩa. */
+.mascot--idle .m-body, .mascot--idle .m-eye, .mascot--sleep .m-body, .mascot--done .m-spark path, .mascot--done .m-wing-r { animation: none; }
+.mascot--idle:hover .m-eye, .brand:hover .mascot--idle .m-eye { animation: blink .6s ease-in-out 1; }
+/* Cửa sổ ẩn hay thu nhỏ (desktop/window-shown.ts): dừng mọi chuyển động lặp mãi, không ai thấy mà vẫn tốn CPU, GPU.
+   Chỉ dừng animation vô hạn: animation có hồi kết (toast, modal) vẫn chạy để animationend tới đúng lúc. */
+html.is-window-hidden .mascot *, html.is-window-hidden .rec-dot, html.is-window-hidden .proc-spin, html.is-window-hidden .btn.is-loading::after,
+html.is-window-hidden .t-typing i, html.is-window-hidden .mic-meter i, html.is-window-hidden .lvl i, html.is-window-hidden .w-steps li::before { animation-play-state: paused !important; }

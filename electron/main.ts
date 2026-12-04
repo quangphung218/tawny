@@ -317,6 +317,10 @@ function createWindow() {
   win.once('ready-to-show', () => win.show());
   // Người dùng đã nhìn cửa sổ: xoá số thông báo trên Dock (electron/notify.ts)
   win.on('focus', clearNotifyBadge);
+  // backgroundThrottling: false giữ document.visibilityState = visible cả khi cửa sổ ẩn: báo renderer để dừng chuyển động lặp mãi (#70)
+  const sendShown = () => { if (!win.webContents.isDestroyed()) win.webContents.send('tawny:window-shown', win.isVisible() && !win.isMinimized()); };
+  for (const ev of ['show', 'hide', 'minimize', 'restore'] as const) win.on(ev as 'show', sendShown);
+  win.webContents.on('did-finish-load', sendShown);
 
   // Bấm đóng (nút đỏ, ⌘W) chỉ ẩn cửa sổ: renderer sống tiếp để ghi âm và phát hiện app họp không bị huỷ
   win.on('close', e => {
