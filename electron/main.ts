@@ -15,6 +15,7 @@ import { APP_NAME, getMainLocale, onMainLocaleChange, setMainLocale, t } from '.
 import { devEnv, stripSwitches } from './launch-guard.js';
 import { killMeetingDetectNow, setupMeetingDetect } from './meeting-detect.js';
 import { killSystemAudioNow, setupSystemAudio } from './system-audio.js';
+import { setupWhisperModels, wipeModelChoice } from './whisper-download.js';
 import { killWhisperNow, startWhisper, stopWhisper, whisperEndpoint, whisperLogFile, whisperRunning } from './whisper.js';
 import { destroyPopup, hidePopup, isPopupAction, isPopupSender, popupHover, popupResize, refreshPopup, setupMeetingPopup, showPopup } from './meeting-popup.js';
 import { clearNotifyBadge, setupNotify } from './notify.js';
@@ -232,7 +233,7 @@ function setupSecrets() {
     await wipeUserData({
       clearStorageData: o => session.defaultSession.clearStorageData(o as Electron.ClearStorageDataOptions),
       clearCache: () => session.defaultSession.clearCache(),
-      stopJobs: killDiarizeNow,
+      stopJobs: () => { killDiarizeNow(); wipeModelChoice(); },
       userData: app.getPath('userData'),
     });
     return true;
@@ -468,6 +469,7 @@ if (primary) app.whenReady().then(async () => {
   app.on('will-quit', killDiarizeNow);
   process.on('exit', killDiarizeNow);
   await setupWhisper();
+  setupWhisperModels(isAppUrl);
   // Báo xử lý nền xong khi cửa sổ ẩn (#76); file mở từ Finder/Dock (#75). Đăng ký trước khi tạo cửa sổ: trang báo sẵn sàng ngay lúc nạp
   setupNotify({ isAppUrl, window: () => mainWindow, show: showMainWindow });
   setupOpenFiles({ isAppUrl, show: showMainWindow });

@@ -13,6 +13,7 @@ import { bridge } from '../platform/bridge';
 import { keyMask, keysInKeychain, keyUnreadable } from '../platform/secrets';
 import { render } from '../router';
 import { getLocale, LANGUAGE_NAMES, t } from '../i18n';
+import { hasModelManager, modelsTableHtml } from '../desktop/whisper-models';
 
 /* ---------- Chỉ trên máy: luồng dữ liệu ---------- */
 const flowBadges = () => ({ local: ['badge-done', t('aiScreen.flow.local')], cloud: ['badge-raw', t('aiScreen.flow.cloud')], mixed: ['badge-soon', t('aiScreen.flow.mixed')] });
@@ -72,7 +73,7 @@ export function renderAI() {
     const isActive = p.id === active.id; const found = st && st.ok && Array.isArray(st.models) ? st.models : null;
     const lock = checking ? { locked: true, reason: t('aiScreen.checkingConn') } : modelLock(slot, p, prof, st);
     const modelField = p.id === 'browser' ? ''
-      : p.id === 'local-stt' ? `<div class="field"><span class="label">${t('aiScreen.modelLabel')}</span><p class="ai-static">${t('aiScreen.localSttModel')}</p></div>`
+      : p.id === 'local-stt' ? (hasModelManager() && !(prof.endpoint && !isDefaultWhisper(prof.endpoint, bundledWhisper())) ? `<div class="field"><span class="label">${t('aiScreen.modelLabel')}</span>${modelsTableHtml()}</div>` : `<div class="field"><span class="label">${t('aiScreen.modelLabel')}</span><p class="ai-static">${t('aiScreen.localSttModel')}</p></div>`)
       : `<div class="field" data-field="model"><label for="ai-${slot}-model">${t('aiScreen.modelLabel')}${found && found.length ? ` <span class="small muted">· ${modelCount(p, found)}</span>` : ''}</label>${modelSelect(`ai-${slot}-model`, 'model', p, lock, st, prof.model, found)}</div>`;
     const connectBtn = `<button type="button" class="btn" data-action="ai-test" data-slot="${slot}"${needsDesktop(p) ? ` disabled aria-describedby="ai-${slot}-connect-why"` : ''}${checking ? ' aria-busy="true" aria-disabled="true"' : ''}>${icon(checking ? 'refresh' : 'link', 'icon icon-sm')}${checking ? t('aiScreen.connect.checking') : cfg.pstatus[p.id] ? t('aiScreen.connect.again') : t('aiScreen.connect.button')}</button>${needsDesktop(p) ? `<span class="small muted" id="ai-${slot}-connect-why">${t('aiScreen.connect.needsDesktop')}</span>` : ''}`;
     return `<section class="card ai-slot" aria-labelledby="ai-${slot}-title">

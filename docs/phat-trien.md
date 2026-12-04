@@ -94,7 +94,8 @@ Biến môi trường cho tiến trình Electron khi chạy từ mã nguồn (`e
 | Biến | Ý nghĩa |
 | --- | --- |
 | `TAWNY_WHISPER_BIN` | Đường dẫn `whisper-server` khác. `off` để không chạy server. |
-| `TAWNY_WHISPER_MODEL` | Đường dẫn file model. |
+| `TAWNY_WHISPER_MODEL` | Đường dẫn file model. Đặt biến này thì app bỏ qua model chọn ở Model AI (#56); `whisper:dev` đặt sẵn biến này cho `electron:dev`. |
+| `TAWNY_WHISPER_CATALOG` | File JSON danh mục model thay cho danh mục có sẵn (`electron/whisper-models.ts`), e2e dùng để tải từ máy chủ file giả. |
 | `TAWNY_WHISPER_VAD` | Đường dẫn model VAD. Không có file thì server chạy không có `--vad`. |
 | `TAWNY_USER_DATA` | Thư mục dữ liệu riêng thay cho thư mục mặc định (test dùng để không đụng dữ liệu thật). |
 | `TAWNY_HELPER` | Đường dẫn `tawny-helper` khác (test trỏ tới `tests/e2e/electron/fake-helper.mjs`). `off` để không dùng helper: không thu âm thanh của máy qua Core Audio, không đọc lịch, không phát hiện app họp. |

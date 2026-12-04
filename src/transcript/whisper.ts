@@ -132,7 +132,9 @@ export function whisperHelpHtml(reason) {
       <li><strong>${t('transcript.whisper.corsTitle')}</strong><span>${t('transcript.whisper.cors')}</span></li>
     </ol></div>`;
 }
-const wjob = { ctrl: null, timer: null };
+const wjob = { ctrl: null, timer: null, inflight: 0 };
+/** Đang gửi âm thanh cho whisper-server (#56: không đổi hay xoá model lúc này, request đang chạy sẽ bị cắt) */
+export function whisperBusy() { return wjob.inflight > 0; }
 export async function whisperTranscribe(noteId, opts: Record<string, any> = {}) {
   const n = noteById(noteId);
   if (!n || !n.audio) { toast(t('recording.files.none'), 'error'); return; }
@@ -167,6 +169,7 @@ export async function whisperTranscribe(noteId, opts: Record<string, any> = {}) 
   const lg = state.settings.language; fd.append('language', lg === 'auto' ? 'auto' : lg === 'en' ? 'en' : 'vi');
   const vocab = recCfg().vocab.split('\n').map(x => x.trim()).filter(Boolean).join(', '); if (vocab) fd.append('prompt', vocab);
   let data;
+  wjob.inflight++;
   try {
     const res = await whisperInference(whisperURL(), fd, ctrl.signal);
     if (!res.ok) { const body = (await res.text().catch(() => '')).slice(0, 200); fail(t('transcript.whisper.serverErrTitle'), `${t('transcript.whisper.serverErr', { status: res.status })}${body ? `<pre class="w-err">${esc(body)}</pre>` : ''}${whisperHelpHtml(usesBundled() ? t('transcript.whisper.seeLog') : t('transcript.whisper.seeWindow'))}`); return; }
@@ -174,7 +177,7 @@ export async function whisperTranscribe(noteId, opts: Record<string, any> = {}) 
   } catch (e) {
     if (ctrl.signal.aborted) { toast(t('transcript.whisper.cancelled'), 'info', 2000); return; }
     fail(t('transcript.whisper.connectTitle'), whisperHelpHtml(t('transcript.whisper.connect', { url: esc(whisperURL()) }))); return;
-  }
+  } finally { wjob.inflight--; }
   step(3);
   const lines = whisperLines(data, energy); energy = null;
   done = true; clearInterval(wjob.timer); if (opts.bg) procEnd(); else closeModal(true);

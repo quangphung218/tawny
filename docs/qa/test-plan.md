@@ -28,10 +28,10 @@ Bản đồ nghiệp vụ → kịch bản E2E, viết từ góc nhìn người 
 
 | Mã | Ưu tiên | Mục tiêu người dùng | Điều kiện đầu | Bước | Kết quả mong đợi | Tự động |
 | --- | --- | --- | --- | --- | --- | --- |
-| FR-01 | P0 | Bắt đầu dùng app | Dữ liệu trống | Gõ tên "Nguyễn Thị Hương", Tiếp tục, tích đồng ý, Đồng ý và bắt đầu | Trang chủ chào "Nguyễn Thị Hương"; mở lại app không hỏi lại | `first-run.spec.ts` |
-| FR-02 | P1 | Bấm bắt đầu khi chưa tích đồng ý | Bước 2 / 2 | Bấm Đồng ý và bắt đầu | Không qua; dòng "Tích vào ô này để bắt đầu dùng Tawny." hiện, focus vào ô tích | `first-run.spec.ts` |
-| FR-03 | P2 | Tên có dấu, emoji, khoảng trắng thừa | Bước 1 / 2 | Gõ "  Nguyễn Thị Hương 🌸  " | Lưu "Nguyễn Thị Hương 🌸", không có ký tự vỡ | `first-run.spec.ts` |
-| FR-04 | P1 | Bỏ trống tên | Bước 1 / 2 | Không gõ tên, đi tiếp | Trang chủ không gọi người dùng là "bạn" như tên riêng; Cài đặt › Tài khoản không có chữ "bạn" | `first-run.spec.ts` (P28-D5) |
+| FR-01 | P0 | Bắt đầu dùng app | Dữ liệu trống | Gõ tên "Nguyễn Thị Hương", Tiếp tục, tích đồng ý, Đồng ý và tiếp tục, Để sau (micro), Để sau, bắt đầu dùng Tawny | Trang chủ chào "Nguyễn Thị Hương"; mở lại app không hỏi lại | `first-run.spec.ts` |
+| FR-02 | P1 | Bấm tiếp khi chưa tích đồng ý | Bước 2 / 4 | Bấm Đồng ý và tiếp tục | Không qua; dòng "Tích vào ô này để bắt đầu dùng Tawny." hiện, focus vào ô tích | `first-run.spec.ts` |
+| FR-03 | P2 | Tên có dấu, emoji, khoảng trắng thừa | Bước 1 / 4 | Gõ "  Nguyễn Thị Hương 🌸  " | Lưu "Nguyễn Thị Hương 🌸", không có ký tự vỡ | `first-run.spec.ts` |
+| FR-04 | P1 | Bỏ trống tên | Bước 1 / 4 | Không gõ tên, đi tiếp | Trang chủ không gọi người dùng là "bạn" như tên riêng; Cài đặt › Tài khoản không có chữ "bạn" | `first-run.spec.ts` (P28-D5) |
 | FR-05 | P0 | Biết phải kết nối model trước khi tóm tắt | Vừa qua onboarding, chưa có model | Xem Trang chủ, thẻ Bắt đầu | Có bước/nhắc "Kết nối model" dẫn tới Model AI (quyết định 23/10) | `first-run.spec.ts` (NAVI-2) |
 | FR-06 | P0 | Kết nối Ollama đang chạy | Ollama giả có 2 model | Model AI › Ollama › sửa địa chỉ › Kết nối › chọn model › Lưu | Nhãn "Đã kết nối · 2 model"; mở lại app vẫn giữ model | `model-connect.spec.ts` |
 | FR-07 | P1 | Kết nối khi Ollama chưa mở | Không có server | Bấm Kết nối | Báo lỗi bằng lời người thường hiểu, có việc cần làm tiếp; không treo | `model-connect.spec.ts` |

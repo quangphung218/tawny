@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /* whisper-server giả cho e2e Electron: nhận cùng tham số với whisper.cpp (-m, --host, --port, --request-path), trả JSON như /inference của whisper.cpp.
-   Ghi pid vào $FAKE_WHISPER_PIDS và mỗi lần gọi /inference vào $FAKE_WHISPER_CALLS để test kiểm tra. */
+   Ghi pid vào $FAKE_WHISPER_PIDS, model (-m) vào $FAKE_WHISPER_MODELS và mỗi lần gọi /inference vào $FAKE_WHISPER_CALLS để test kiểm tra. */
 import { appendFileSync, existsSync } from 'node:fs';
 import { createServer } from 'node:http';
 
@@ -33,6 +33,8 @@ const server = createServer(async (req, res) => {
 });
 server.listen(port, host, () => {
   if (process.env.FAKE_WHISPER_PIDS) appendFileSync(process.env.FAKE_WHISPER_PIDS, process.pid + '\n');
+  // Model của từng lần chạy (#56: đổi model thì chạy lại với -m mới)
+  if (process.env.FAKE_WHISPER_MODELS) appendFileSync(process.env.FAKE_WHISPER_MODELS, model + '\n');
   console.log(`whisper server listening at http://${host}:${port}`);
 });
 process.on('SIGTERM', () => server.close(() => process.exit(0)));

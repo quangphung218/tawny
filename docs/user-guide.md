@@ -31,12 +31,16 @@ Download the build for your system from the project's GitHub Releases page and f
 
 ## First launch
 
-1. **Step 1 of 2:** type the name the app should call you (optional) and click **Continue** (*Tiếp tục*).
-2. **Step 2 of 2:** "Where your data lives". Read the seven privacy points, tick **I have read and agree** (*Tôi đã đọc và đồng ý*) and click **Agree and start** (*Đồng ý và bắt đầu*).
+1. **Step 1 of 4:** type the name the app should call you (optional) and click **Continue** (*Tiếp tục*).
+2. **Step 2 of 4:** "Where your data lives". Read the seven privacy points, tick **I have read and agree** (*Tôi đã đọc và đồng ý*) and click **Agree and continue** (*Đồng ý và tiếp tục*).
+3. **Step 3 of 4:** test the microphone. Click **Test microphone** and say a few words. If access is blocked, the app tells you where to turn it on. **Later** (*Để sau*) skips this step.
+4. **Step 4 of 4:** AI for summaries. The app looks for Ollama or LM Studio on this computer; click a model to use it. Click **Start using Tawny**, or **Later, start using Tawny** to choose a model later.
+
+Steps you skipped stay on the "Get started" card until you finish them.
 
 The Home screen opens with a few sample notes. The "Viewing sample data" banner has **Delete sample data** (*Xoá dữ liệu mẫu*); notes you create yourself are never removed by it. The "Get started" card walks you through three steps: record a test, summarise it, look at the action items. **Hide guide** (*Ẩn hướng dẫn*) dismisses it.
 
-You need to choose an AI model before you can summarise: see [Choose and connect an AI model](#choose-and-connect-an-ai-model).
+Without an AI model, Tawny makes a **quick summary** on your computer after each recording: key sentences, decisions and action items picked from the transcript, labelled "Quick on-device summary, no AI used". For a better summary, choose an AI model ([Choose and connect an AI model](#choose-and-connect-an-ai-model)) and click **Summarize again with AI**.
 
 ## Permissions: microphone, system audio, calendar
 
@@ -64,7 +68,7 @@ The first time you turn on **Settings › Calendar › Mac calendar** (*Lịch t
 
 Open **AI models** (*Model AI*) in the sidebar. It has two blocks:
 
-- **Step 1 · Speech to text:** whisper.cpp, bundled with the app and running on your computer. Nothing to set up.
+- **Step 1 · Speech to text:** whisper.cpp, bundled with the app and running on your computer. Nothing to set up. To trade speed for quality, download another speech model from the list (download, pause, resume), then click **Use this model**.
 - **Step 2 · Summary and Q&A:** you choose. The app does not pick a model for you.
 
 | Provider | Runs where | You need |
