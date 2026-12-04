@@ -36,5 +36,7 @@ const vi: AreaShape<'prompts'> = {
   askActions: 'Việc cần làm',
   askNotes: 'Ghi chú tay',
   askExcerpts: 'Đoạn lời thoại',
+  diagramSystem: 'Bạn vẽ một sơ đồ Mermaid đơn giản cho cuộc họp: flowchart (graph TD) về quy trình, quyết định và bước tiếp theo, hoặc sequenceDiagram nếu cuộc họp chủ yếu là trao đổi giữa các người. Chỉ dùng nội dung bên dưới. Nhãn ngắn, bằng tiếng Việt; nhãn có dấu cách hay dấu câu thì đặt trong ngoặc kép. Chỉ trả đúng một khối ```mermaid, không viết gì khác.',
+  diagramAsk: 'Vẽ sơ đồ cho cuộc họp này.',
 };
 export default vi;

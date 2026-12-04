@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
-import { BASE_SETTINGS, FAKE_MEDIA_ARGS, STORE_KEY, noteOf, openApp, recordFor, recordFromHome } from '../recording/helpers';
+import { BASE_SETTINGS, FAKE_MEDIA_ARGS, LLM_READY, OLLAMA_URL, STORE_KEY, noteOf, openApp, recordFor, recordFromHome } from '../recording/helpers';
 
 /* #58 Ảnh, ảnh chụp màn hình và sơ đồ trong ghi chú. Ảnh tạo bằng canvas trong trang; dán và thả gửi đúng sự kiện
    paste/drop với DataTransfer chứa file như khi người dùng ⌘V hay kéo file vào. */
@@ -204,4 +204,138 @@ test('MED-10 dán clipboard có cả chữ và ảnh (ô bảng copy từ Excel,
   expect(await mediaCount(page)).toBe(0);
   await expect(previewImgs(page)).toHaveCount(0);
   await expect(area(page)).not.toHaveValue(/media:/);
+});
+
+/* ---------- #58 phần còn lại: sao lưu kèm ảnh, PDF có ảnh, Vẽ sơ đồ, quay màn hình ---------- */
+const toastHas = (page: Page, text: string | RegExp) => page.locator('#toast-root .toast', { hasText: text });
+const imgId = async (page: Page) => /media:(m-[a-z0-9]+)/.exec((await noteOf(page, NOTE)).raw)![1];
+
+test('MED-11 sao lưu kèm ảnh; khôi phục ghi ảnh vào máy và hiện ngay, không cần tải lại', async ({ page }, info) => {
+  await openApp(page, { settings: BASE_SETTINGS });
+  await page.goto('/#/note/' + NOTE);
+  await sendImage(page, 'paste');
+  await expect.poll(() => loaded(page)).toEqual([40]);
+  const id = await imgId(page);
+  await page.goto('/#/settings');
+  const [dl] = await Promise.all([page.waitForEvent('download'), page.locator('#s-data [data-action="backup"]').click()]);
+  const file = info.outputPath('backup.json'); await dl.saveAs(file);
+  const f = JSON.parse(await readFile(file, 'utf8'));
+  expect(f.media.map((m: any) => [m.id, m.mime])).toEqual([[id, 'image/png']]);
+  expect(Buffer.from(f.media[0].data, 'base64').subarray(1, 4).toString()).toBe('PNG');
+  // Xoá cả kho ảnh rồi khôi phục: ảnh quay lại từ file
+  await page.locator('[data-action="media-clear"]').click();
+  await confirmDanger(page);
+  await expect.poll(() => mediaCount(page)).toBe(0);
+  const [fc] = await Promise.all([page.waitForEvent('filechooser'), page.locator('#s-data [data-action="restore"]').click()]);
+  await fc.setFiles(file);
+  await page.locator('#modal-root [data-action="confirm-ok"]').click();
+  await expect(toastHas(page, /^Restored \d+ notes\.$/)).toBeVisible();
+  expect(await mediaCount(page)).toBe(1);
+  await page.goto('/#/note/' + NOTE);
+  await expect.poll(() => loaded(page)).toEqual([40]);
+  await expect(page.locator('.media-preview .media-missing')).toHaveCount(0);
+});
+
+test('MED-12 in PDF tài liệu: ảnh trong mục được nhúng (data URL) và đã giải mã trước khi in', async ({ page }) => {
+  await openApp(page, { settings: BASE_SETTINGS });
+  await page.goto('/#/note/' + NOTE);
+  await sendImage(page, 'paste');
+  await expect(previewImgs(page)).toHaveCount(1);
+  const id = await imgId(page);
+  await page.evaluate(({ k, note, id }) => {
+    const s = JSON.parse(localStorage.getItem(k) as string); const n = s.notes.find((x: any) => x.id === note);
+    n.doc = { tpl: 'minutes', name: 'Minutes', at: 0, sections: [{ title: 'Whiteboard', body: `Before\n![Board photo](media:${id})\nAfter` }] };
+    localStorage.setItem(k, JSON.stringify(s));
+  }, { k: STORE_KEY, note: NOTE, id });
+  await page.reload();
+  await page.locator('[data-action="note-tab"][data-value="doc"]').click();
+  await page.locator('[data-action="doc-print"]').click();
+  const frame = page.frameLocator('#doc-print-frame');
+  const img = frame.locator('img[alt="Board photo"]');
+  await expect(img).toHaveCount(1);
+  expect(await img.evaluate(i => [(i as HTMLImageElement).src.slice(0, 22), (i as HTMLImageElement).naturalWidth])).toEqual(['data:image/png;base64,', 40]);
+  await expect(frame.locator('body')).not.toContainText('media:');
+});
+
+/** Ollama giả trả một câu trả lời (stream ndjson) sau delay ms */
+async function ollamaReplies(page: Page, reply: string, delay = 0) {
+  const calls: any[] = [];
+  await page.unroute(OLLAMA_URL + '/api/chat').catch(() => {});
+  await page.route(OLLAMA_URL + '/api/chat', async route => {
+    const cors = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': '*' };
+    if (route.request().method() === 'OPTIONS') return route.fulfill({ status: 204, headers: cors });
+    calls.push(route.request().postDataJSON());
+    if (delay) await new Promise(r => setTimeout(r, delay));
+    const lines = [JSON.stringify({ message: { content: reply }, done: false }), JSON.stringify({ message: { content: '' }, done: true, done_reason: 'stop' })];
+    await route.fulfill({ status: 200, headers: cors, contentType: 'application/x-ndjson', body: lines.join('\n') + '\n' });
+  });
+  return calls;
+}
+const drawFromMenu = async (page: Page) => { await page.locator('[data-action="open-note-menu"]').click(); await page.locator('[role="menu"] [data-action="media-diagram"]').click(); };
+
+test('MED-13 AI Vẽ sơ đồ: chèn khối mermaid hợp lệ vào cuối ghi chú, giữ chữ gõ trong lúc chờ; sai cú pháp thì báo, không chèn', async ({ page }) => {
+  await openApp(page, { settings: { ...BASE_SETTINGS, ...LLM_READY } });
+  await page.goto('/#/note/' + NOTE);
+  const before = await area(page).inputValue();
+  const calls = await ollamaReplies(page, 'Here it is:\n```mermaid\ngraph TD\nA[Plan] --> B[Ship]\n```', 1500);
+  await drawFromMenu(page);
+  // Gõ trong lúc model đang trả lời: chữ vừa gõ không mất khi sơ đồ được thêm
+  await area(page).evaluate(el => { const a = el as HTMLTextAreaElement; a.focus(); a.setSelectionRange(a.value.length, a.value.length); });
+  await area(page).pressSequentially('typed while waiting');
+  await expect(toastHas(page, 'Diagram added to your notes.')).toBeVisible({ timeout: 10_000 });
+  expect(calls).toHaveLength(1);
+  expect(calls[0].messages[0].content).toContain('Mermaid');
+  const v = await area(page).inputValue();
+  expect(v.startsWith(before)).toBe(true);
+  expect(v).toContain('typed while waiting');
+  expect(v.endsWith('```mermaid\ngraph TD\nA[Plan] --> B[Ship]\n```\n')).toBe(true);
+  await expect(page.locator('.mermaid-box svg')).toContainText('Ship', { timeout: 15_000 });
+  await page.reload();
+  const raw = (await noteOf(page, NOTE)).raw;
+  expect(raw).toContain('typed while waiting');
+  expect(raw).toContain('```mermaid\ngraph TD');
+
+  await ollamaReplies(page, '```mermaid\ngraph TD\nA[Plan --> ((\n```');
+  await drawFromMenu(page);
+  await expect(toastHas(page, 'The model returned a diagram with a syntax error, so nothing was added.')).toBeVisible({ timeout: 10_000 });
+  expect((await noteOf(page, NOTE)).raw).toBe(raw);
+});
+
+test('MED-14 AI Vẽ sơ đồ khi chưa chọn model: mở hộp chọn model, không gọi model', async ({ page }) => {
+  await openApp(page, { settings: BASE_SETTINGS });
+  await page.goto('/#/note/' + NOTE);
+  const calls = await ollamaReplies(page, '```mermaid\ngraph TD\nA-->B\n```');
+  await drawFromMenu(page);
+  await expect(page.locator('#modal-title')).toHaveText('No summary model selected');
+  expect(calls).toHaveLength(0);
+});
+
+test('MED-15 quay màn hình khi đang ghi: bấm lần nữa để dừng, lưu clip WebM kèm mốc giây; dừng ghi thì clip đang quay tự lưu', async ({ page }) => {
+  await openApp(page, { clock: 'flow', settings: BASE_SETTINGS });
+  const id = await recordFromHome(page);
+  await recordFor(page, 2);
+  const btn = page.locator('[data-action="media-clip"]');
+  await expect(btn).toHaveText('Record screen');
+  await btn.click();
+  await expect(btn).toHaveAttribute('aria-pressed', 'true');
+  await expect(btn).toContainText('Stop clip');
+  await page.waitForTimeout(1500);
+  await btn.click();
+  await expect(toastHas(page, /Screen recording saved at 00:0\d\./)).toBeVisible({ timeout: 10_000 });
+  await expect(btn).toHaveText('Record screen');
+  const shots = async () => (await page.evaluate(({ k, id }) => JSON.parse(localStorage.getItem(k) as string).notes.find((x: any) => x.id === id), { k: STORE_KEY, id })).shots || [];
+  const s1 = await shots();
+  expect(s1).toHaveLength(1);
+  expect(s1[0].kind).toBe('video');
+  expect(s1[0].t).toBeGreaterThanOrEqual(2);
+  await expect(page.locator('.media-preview video[data-media-id]')).toHaveCount(1);
+  const mime = await page.evaluate(sid => new Promise<string>(res => { const r = indexedDB.open('tawny-media', 1); r.onsuccess = () => { const q = r.result.transaction('items').objectStore('items').get(sid); q.onsuccess = () => { r.result.close(); res(q.result.mime + ' ' + q.result.size); }; }; }), s1[0].id);
+  expect(mime).toMatch(/^video\/webm [1-9]\d*$/);
+  // Đang quay mà dừng ghi: clip tự dừng và lưu
+  await btn.click();
+  await expect(btn).toHaveAttribute('aria-pressed', 'true');
+  await page.waitForTimeout(1200);
+  await page.locator('[data-action="rec-stop"]').click();
+  await expect.poll(async () => (await shots()).length, { timeout: 10_000 }).toBe(2);
+  expect((await shots())[1].kind).toBe('video');
 });

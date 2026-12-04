@@ -49,6 +49,9 @@ ipcRenderer.on('tawny:tray-action', (_e, a: TrayAction) => { trayListener?.(a); 
 type PopupAction = 'rec' | 'dismiss' | 'mute';
 let popupListener: ((a: PopupAction) => void) | null = null;
 ipcRenderer.on('tawny:popup-action', (_e, a: PopupAction) => { popupListener?.(a); });
+// Phím chụp màn hình khi đang ghi (#58): tiến trình chính gửi PNG đã chụp hoặc lỗi (electron/shortcut.ts captureShot)
+let shotListener: ((r: unknown) => void) | null = null;
+ipcRenderer.on('tawny:shot-taken', (_e, r: unknown) => { shotListener?.(r); });
 // Phím tắt toàn cục: tiến trình chính gửi khi người dùng bấm phím (electron/shortcut.ts)
 let shortcutListener: (() => void) | null = null;
 ipcRenderer.on('tawny:shortcut-toggle', () => { shortcutListener?.(); });
@@ -189,6 +192,7 @@ contextBridge.exposeInMainWorld('tawny', {
     get: () => ipcRenderer.invoke('tawny:shortcut-get'),
     set: (accelerator: string | null) => ipcRenderer.invoke('tawny:shortcut-set', accelerator),
     onToggle(cb: () => void) { shortcutListener = cb; },
+    onShot(cb: (r: unknown) => void) { shotListener = cb; },
   },
   // Cập nhật qua GitHub Releases (electron/updater.ts): state đọc trạng thái; setAuto bật/tắt tự kiểm; check kiểm ngay;
   // restart cài bản đã tải (trả 'recording' khi đang ghi âm); download mở trang release (macOS, deb); onState nhận thay đổi

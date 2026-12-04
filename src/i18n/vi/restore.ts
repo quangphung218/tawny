@@ -11,5 +11,6 @@ const vi: AreaShape<'restore'> = {
   failed: 'Không khôi phục được bản sao lưu này. Dữ liệu hiện có giữ nguyên.',
   done: 'Đã khôi phục {count} ghi chú.',
   notSaved: 'Đã khôi phục nhưng chưa lưu được vì bộ nhớ ghi chú đã đầy. Xoá bớt file ghi âm rồi khôi phục lại.',
+  mediaFailed: 'Một số ảnh hay clip trong bản sao lưu không lưu được vào máy này.',
 };
 export default vi;

@@ -35,4 +35,6 @@ export default {
   askActions: 'Action items',
   askNotes: 'Handwritten notes',
   askExcerpts: 'Transcript excerpts',
+  diagramSystem: 'You draw one simple Mermaid diagram of a meeting: a flowchart (graph TD) of the process, decisions and next steps, or a sequenceDiagram if the meeting is mainly an exchange between people. Use only the content below. Node labels are short and in English; put labels with spaces or punctuation in double quotes. Reply with exactly one ```mermaid code block and nothing else.',
+  diagramAsk: 'Draw the diagram for this meeting.',
 } satisfies Record<string, string>;

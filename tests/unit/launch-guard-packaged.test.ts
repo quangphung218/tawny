@@ -53,7 +53,7 @@ vi.mock('electron', () => {
 // Phần còn lại của whenReady (tray, popup, phím tắt) không thuộc bài này
 vi.mock('../../electron/tray', () => ({ createTray: () => {}, setTrayState: () => {}, trayRecording: () => false, trayPaused: () => false }));
 vi.mock('../../electron/meeting-popup', () => ({ destroyPopup() {}, hidePopup() {}, isPopupAction: () => false, isPopupSender: () => false, popupHover() {}, popupResize() {}, setupMeetingPopup() {}, showPopup() {} }));
-vi.mock('../../electron/shortcut', () => ({ setupShortcut() {} }));
+vi.mock('../../electron/shortcut', () => ({ setupShortcut() {}, createShotShortcut: () => ({ sync() {}, registered: () => false, dispose() {} }), captureShot: async () => ({ ok: false, error: 'capture' }) }));
 vi.mock('../../electron/calendar', () => ({ setupCalendar() {} }));
 vi.mock('../../electron/meeting-detect', () => ({ setupMeetingDetect() {}, killMeetingDetectNow() {} }));
 

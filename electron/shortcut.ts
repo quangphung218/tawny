@@ -132,3 +132,50 @@ export function setupShortcut(isAppUrl: (url: string) => boolean, onToggle: () =
   app.on('will-quit', ctl.dispose);
   return ctl;
 }
+
+/* ---------- Phím chụp màn hình toàn cục (#58), chỉ khi đang ghi ----------
+   Đăng ký ở cạnh bắt đầu ghi và gỡ ở cạnh dừng ghi theo trạng thái tray (tawny:rec-state tới mỗi giây vì đồng hồ đổi, chỉ
+   cạnh false→true / true→false mới đổi phím). Trùng phím bắt đầu/dừng ghi người dùng đặt thì không đăng ký (phím ghi được ưu tiên).
+   Bấm thì tiến trình chính chụp màn hình chính bằng desktopCapturer (không cần cử chỉ người dùng như getDisplayMedia)
+   rồi gửi PNG cho renderer qua tawny:shot-taken; renderer lưu vào ghi chú đang ghi (src/media/view.ts onDesktopShot). */
+export const SHOT_ACCELERATOR = 'CommandOrControl+Alt+Shift+S';
+export interface ShotShortcut {
+  /** Trạng thái ghi vừa báo và phím ghi đang dùng */
+  sync(recording: boolean, recordAccelerator: string | null): void;
+  registered(): boolean;
+  dispose(): void;
+}
+export function createShotShortcut(onPress: () => void, acc = SHOT_ACCELERATOR): ShotShortcut {
+  let recording = false; let held = false; let lastFire = 0;
+  const handler = () => { const now = Date.now(); if (now - lastFire < REPEAT_MS) return; lastFire = now; onPress(); };
+  const release = () => { if (!held) return; try { globalShortcut.unregister(acc); } catch { /* đã gỡ */ } held = false; };
+  return {
+    sync(on, recordAcc) {
+      if (on === recording) return;
+      recording = on;
+      if (!on) { release(); return; }
+      if (recordAcc && canonicalAccelerator(recordAcc) === canonicalAccelerator(acc)) return;
+      try { held = globalShortcut.register(acc, handler); } catch { held = false; }
+    },
+    registered: () => held,
+    dispose: release,
+  };
+}
+
+export type ShotResult = { ok: true; png: Uint8Array } | { ok: false; error: 'permission' | 'capture' };
+export interface ShotDeps {
+  /** macOS: getMediaAccessStatus('screen'); nền khác 'granted' */
+  screenAccess(): string;
+  /** Cỡ điểm ảnh thật của màn hình chính */
+  primarySize(): { width: number; height: number };
+  sources(size: { width: number; height: number }): Promise<{ thumbnail: { isEmpty(): boolean; toPNG(): Uint8Array } }[]>;
+}
+/** Chụp màn hình chính. macOS chưa cấp quyền Ghi màn hình thì desktopCapturer chỉ trả hình nền: báo lỗi quyền, không chụp. */
+export async function captureShot(d: ShotDeps): Promise<ShotResult> {
+  if (d.screenAccess() !== 'granted') return { ok: false, error: 'permission' };
+  try {
+    const [src] = await d.sources(d.primarySize());
+    if (!src || src.thumbnail.isEmpty()) return { ok: false, error: 'capture' };
+    return { ok: true, png: new Uint8Array(src.thumbnail.toPNG()) };
+  } catch { return { ok: false, error: 'capture' }; }
+}

@@ -6,7 +6,7 @@ import { noteById } from '../data/query';
 import { save, saveSoon } from '../data/save';
 import type { Note } from '../data/types';
 import { t } from '../i18n';
-import { addMedia, hasPreview, IMAGE_TYPES, mediaRefs, mediaURL, mediaUsage, mermaidBlocks } from './store';
+import { addMedia, addShot, hasPreview, IMAGE_TYPES, mediaRefs, mediaURL, mediaUsage, mermaidBlocks } from './store';
 
 /* ---------- Ảnh và sơ đồ trong ghi chú (#58): khung xem trước dưới ô ghi chú tay, dán/kéo thả ảnh, chụp màn hình ----------
    Khung xem trước chỉ có khi ghi chú có ảnh, ảnh chụp hay khối ```mermaid, nên màn ghi chú của dữ liệu mẫu không đổi. */
@@ -16,7 +16,9 @@ export function previewHtml(n: Note): string {
   if (!hasPreview(n)) return '';
   const imgs = mediaRefs(n.raw).map(r => `<figure class="media-fig"><img data-media-id="${esc(r.id)}" alt="${esc(r.caption || t('media.caption.default'))}" loading="lazy"><figcaption class="small muted">${esc(r.caption)}</figcaption></figure>`);
   const dias = mermaidBlocks(n.raw).map((src, i) => `<figure class="media-fig media-diagram" aria-label="${t('media.diagram.label')} ${i + 1}"><div class="mermaid-box" data-mermaid="${esc(src)}"></div></figure>`);
-  const shots = (n.shots || []).map(s => `<figure class="media-fig media-shot"><img data-media-id="${esc(s.id)}" alt="${esc(t('media.shot.open', { time: fmtTimer(s.t) }))}" loading="lazy"><figcaption class="small muted">${n.audio ? `<button class="t-seek" data-action="seek" data-t="${s.t}">${icon('play', 'icon icon-xs')}${fmtTimer(s.t)}</button>` : `<span class="t-seek is-static">${fmtTimer(s.t)}</span>`}</figcaption></figure>`);
+  const shots = (n.shots || []).map(s => `<figure class="media-fig media-shot${s.kind === 'video' ? ' media-clip' : ''}">${s.kind === 'video'
+    ? `<video data-media-id="${esc(s.id)}" controls preload="metadata" aria-label="${esc(t('media.clip.open', { time: fmtTimer(s.t) }))}"></video>`
+    : `<img data-media-id="${esc(s.id)}" alt="${esc(t('media.shot.open', { time: fmtTimer(s.t) }))}" loading="lazy">`}<figcaption class="small muted">${n.audio ? `<button class="t-seek" data-action="seek" data-t="${s.t}">${icon('play', 'icon icon-xs')}${fmtTimer(s.t)}</button>` : `<span class="t-seek is-static">${fmtTimer(s.t)}</span>`}</figcaption></figure>`);
   return `<div class="media-preview" role="group" aria-label="${t('media.preview.label')}" data-note="${n.id}" data-sig="${esc(previewSig(n))}">${[...imgs, ...dias, ...shots].join('')}</div>`;
 }
 /** Dấu của nội dung khung xem trước: đổi khi ảnh, sơ đồ hay ảnh chụp đổi; gõ chữ thường không đổi */
@@ -39,7 +41,7 @@ export function onRawChanged(n: Note) {
 
 /** Gắn file vào ảnh và vẽ sơ đồ trong khung xem trước. Gọi sau mỗi lần vẽ màn ghi chú (router afterRender). */
 export async function fillMedia() {
-  for (const img of $$('img[data-media-id]') as HTMLImageElement[]) {
+  for (const img of $$('img[data-media-id], video[data-media-id]') as (HTMLImageElement | HTMLVideoElement)[]) {
     if ((img as any)._filled) continue; (img as any)._filled = true;
     const url = await mediaURL(img.dataset.mediaId!);
     if (url) { img.src = url; continue; }
@@ -108,13 +110,81 @@ export async function captureScreen(noteId: string) {
   try {
     stream = await navigator.mediaDevices.getDisplayMedia({ video: true, audio: false });
     const blob = await frameOf(stream);
-    const id = await addMedia(n, blob, { caption: t('media.shot.caption', { time: fmtTimer(at) }), t: at });
-    n.shots = [...(n.shots || []), { id, t: at }]; save();
-    refreshPreview(n);
-    toast(t('media.shot.saved', { time: fmtTimer(at) }), 'success', 2500);
+    await saveShot(noteId, blob, at);
   } catch { toast(t('media.shot.fail'), 'error', 3500); }
   finally { stream?.getTracks().forEach(tr => tr.stop()); }
 }
+/** Lưu ảnh chụp hay clip vào ghi chú (addShot lấy lại ghi chú sau khi ghi kho), vẽ lại khung xem trước, báo đã lưu */
+async function saveShot(noteId: string, blob: Blob, at: number) {
+  const video = blob.type.startsWith('video/');
+  const id = await addShot(noteId, blob, at, t(video ? 'media.clip.caption' : 'media.shot.caption', { time: fmtTimer(at) }));
+  const n = id && noteById(noteId); if (!n) return;
+  refreshPreview(n);
+  toast(t(video ? 'media.clip.saved' : 'media.shot.saved', { time: fmtTimer(at) }), 'success', 2500);
+}
+/** Phím chụp toàn cục của bản desktop (electron/shortcut.ts createShotShortcut): tiến trình chính đã chụp màn hình chính
+    và gửi PNG. Chỉ lưu khi đang ghi, vào ghi chú đang ghi, tại mốc giây của bản ghi; không đang ghi thì bỏ qua. */
+export async function onDesktopShot(r: { ok: true; png: Uint8Array } | { ok: false; error: string }) {
+  if (!rec.active || !rec.noteId) return;
+  if (r.ok === false) { toast(r.error === 'permission' ? t('media.shot.permission') : t('media.shot.fail'), 'error', 5000); return; }
+  const at = Math.max(0, Math.round(rec.seconds));
+  try { await saveShot(rec.noteId, new Blob([r.png as BlobPart], { type: 'image/png' }), at); } catch { toast(t('media.shot.fail'), 'error', 3500); }
+}
+
+/* ---------- Quay màn hình ngắn (#58): tối đa CLIP_MAX_S giây, WebM, chỉ hình (không âm thanh), gắn mốc giây như ảnh chụp ----------
+   Bấm nút lần nữa để dừng. Tự dừng khi đủ thời lượng, khi người dùng dừng chia sẻ màn hình, khi bản ghi của ghi chú dừng. */
+export const CLIP_MAX_S = 60;
+type ClipStop = 'user' | 'max' | 'ended' | 'rec';
+let clip: { noteId: string; started: number; stop: (why: ClipStop) => void } | null = null;
+export const clipActive = (noteId?: string) => !!clip && (!noteId || clip.noteId === noteId);
+/** Lý do phải dừng clip ở lần kiểm này, hoặc null khi quay tiếp */
+export function clipStopReason(c: { noteId: string; started: number }, now: number, r: { active: boolean; noteId: string | null }): ClipStop | null {
+  if (!r.active || r.noteId !== c.noteId) return 'rec';
+  if (now - c.started >= CLIP_MAX_S * 1000) return 'max';
+  return null;
+}
+/** Mime WebM mà MediaRecorder hỗ trợ; rỗng là không quay được */
+export function clipMime(MR: any = (globalThis as any).MediaRecorder): string {
+  if (!MR || typeof MR.isTypeSupported !== 'function') return '';
+  return ['video/webm;codecs=vp9', 'video/webm;codecs=vp8', 'video/webm'].find(m => MR.isTypeSupported(m)) || '';
+}
+/** Chữ của nút quay: "Quay màn hình", hoặc "Dừng quay 00:12" khi đang quay */
+export function clipLabel() { return clip ? t('media.clip.stop', { time: fmtTimer(Math.max(0, Math.floor((Date.now() - clip.started) / 1000))) }) : t('media.clip.button'); }
+function clipButton() {
+  const b = $('[data-action="media-clip"]'); if (!b) return;
+  b.setAttribute('aria-pressed', String(!!clip));
+  const label = b.querySelector('.btn-text'); if (label) label.textContent = clipLabel();
+}
+export async function toggleClip(noteId: string) {
+  if (clip) { clip.stop('user'); return; }
+  const n = noteById(noteId); if (!n || !rec.active || rec.noteId !== n.id) return;
+  const mime = clipMime(); if (!mime) { toast(t('media.clip.unsupported'), 'error', 4000); return; }
+  const at = Math.max(0, Math.round(rec.seconds));
+  let display: MediaStream;
+  try { display = await navigator.mediaDevices.getDisplayMedia({ video: true, audio: false }); } catch { toast(t('media.clip.fail'), 'error', 3500); return; }
+  // Bản desktop trả cả âm thanh máy (loopback): clip chỉ lấy hình
+  const stopTracks = () => display.getTracks().forEach(tr => tr.stop());
+  let mr: MediaRecorder;
+  try { mr = new MediaRecorder(new MediaStream(display.getVideoTracks()), { mimeType: mime }); } catch { stopTracks(); toast(t('media.clip.fail'), 'error', 3500); return; }
+  if (clip || !rec.active || rec.noteId !== noteId) { stopTracks(); return; }
+  const chunks: Blob[] = [];
+  mr.ondataavailable = e => { if (e.data && e.data.size) chunks.push(e.data); };
+  const cur = { noteId, started: Date.now(), stop: (_why: ClipStop) => { clearInterval(timer); if (mr.state !== 'inactive') mr.stop(); } };
+  mr.onstop = () => {
+    stopTracks(); if (clip === cur) clip = null; clipButton();
+    const blob = new Blob(chunks, { type: 'video/webm' });
+    if (!blob.size) { toast(t('media.clip.fail'), 'error', 3500); return; }
+    if (blob.size > CLIP_WARN_BYTES) toast(t('media.clip.large'), 'info', 4000);
+    saveShot(noteId, blob, at).catch(() => toast(t('media.clip.fail'), 'error', 3500));
+  };
+  const timer = setInterval(() => { const why = clipStopReason(cur, Date.now(), { active: !!rec.active, noteId: rec.noteId || null }); if (why) cur.stop(why); else clipButton(); }, 500);
+  display.getVideoTracks()[0]?.addEventListener('ended', () => cur.stop('ended'));
+  clip = cur;
+  mr.start(1000);
+  clipButton();
+}
+/** Clip lớn hơn chừng này thì nhắc (kho trên máy phình nhanh) */
+export const CLIP_WARN_BYTES = 50 * 1024 * 1024;
 /** Một khung hình PNG từ luồng video */
 async function frameOf(stream: MediaStream): Promise<Blob> {
   const v = document.createElement('video'); v.muted = true; v.playsInline = true; v.srcObject = stream;

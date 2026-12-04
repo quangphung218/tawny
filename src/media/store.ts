@@ -1,5 +1,7 @@
 import { state } from '../core/state';
 import { MediaDB, type MediaRecord } from '../data/media-db';
+import { noteById } from '../data/query';
+import { save } from '../data/save';
 import type { Note } from '../data/types';
 
 /* ---------- Ảnh trong ghi chú (#58) ----------
@@ -10,6 +12,11 @@ import type { Note } from '../data/types';
 export const MEDIA_RE = /!\[([^\]\n]*)\]\(media:([A-Za-z0-9_-]+)\)/g;
 /** Ảnh dán, kéo thả được */
 export const IMAGE_TYPES = ['image/png', 'image/jpeg'];
+/** Loại file kho nhận: ảnh và clip quay màn hình (WebM). Sao lưu chỉ nhận các loại này (data/backup.ts). */
+export const MEDIA_MIMES = ['image/png', 'image/jpeg', 'video/webm'];
+/** Mime bỏ tham số (`video/webm;codecs=vp9` → `video/webm`), chữ thường */
+export const baseMime = (m: string) => String(m || '').split(';')[0].trim().toLowerCase();
+export const isVideoMime = (m: string) => baseMime(m).startsWith('video/');
 /** Cạnh dài nhất của ảnh lưu: ảnh lớn hơn được thu nhỏ trước khi lưu để kho không phình */
 export const MAX_SIDE = 2560;
 
@@ -66,11 +73,23 @@ export async function prepareImage(blob: Blob): Promise<{ blob: Blob; w?: number
   const out: Blob | null = await new Promise(res => c.toBlob(res, type, 0.9));
   return { blob: out || blob, w, h };
 }
-/** Lưu ảnh vào kho cho ghi chú n, trả id */
-export async function addMedia(n: Note, file: Blob, { caption = '', t }: { caption?: string; t?: number } = {}): Promise<string> {
-  const { blob, w, h } = await prepareImage(file);
+/** Lưu ảnh (thu nhỏ nếu quá cỡ) hay clip (giữ nguyên) vào kho cho ghi chú n, trả id. Mime lưu đã bỏ tham số codecs. */
+export async function addMedia(n: Pick<Note, 'id'>, file: Blob, { caption = '', t }: { caption?: string; t?: number } = {}): Promise<string> {
+  const video = isVideoMime(file.type);
+  const { blob, w, h } = video ? { blob: file, w: 0, h: 0 } : await prepareImage(file);
   const id = 'm-' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
-  await MediaDB.put({ id, noteId: n.id, mime: blob.type || file.type, size: blob.size, createdAt: Date.now(), caption, ...(t !== undefined ? { t } : {}), ...(w ? { w, h } : {}), blob });
+  await MediaDB.put({ id, noteId: n.id, mime: baseMime(blob.type || file.type), size: blob.size, createdAt: Date.now(), caption, ...(t !== undefined ? { t } : {}), ...(w ? { w, h } : {}), blob });
+  return id;
+}
+/** Lưu ảnh chụp hay clip quay màn hình của ghi chú noteId tại mốc `at` giây, thêm vào n.shots. Lấy lại ghi chú sau khi ghi kho:
+    ghi chú đã bị xoá trong lúc chờ (hộp chọn màn hình, clip đang quay) thì xoá bản ghi vừa thêm để kho không giữ file không ai dùng
+    (bất biến ở đầu file). Trả id, hoặc null khi ghi chú không còn. */
+export async function addShot(noteId: string, blob: Blob, at: number, caption: string): Promise<string | null> {
+  const id = await addMedia({ id: noteId }, blob, { caption, t: at });
+  const n = noteById(noteId);
+  if (!n) { await MediaDB.del(id).catch(() => {}); return null; }
+  n.shots = [...(n.shots || []), { id, t: at, ...(isVideoMime(blob.type) ? { kind: 'video' as const } : {}) }];
+  save();
   return id;
 }
 

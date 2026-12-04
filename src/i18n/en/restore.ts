@@ -9,4 +9,5 @@ export default {
   failed: 'Couldn’t restore this backup. Your current data is unchanged.',
   done: 'Restored {count, plural, one {# note} other {# notes}}.',
   notSaved: 'Restored but not saved because note storage is full. Delete some recording files, then restore again.',
+  mediaFailed: 'Some images or screen recordings from the backup could not be saved on this device.',
 } satisfies Record<string, string>;
