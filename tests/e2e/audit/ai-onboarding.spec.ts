@@ -132,7 +132,7 @@ test('AI-13 Nâng cao tự mở khi đã chỉnh: sửa câu lệnh, Lưu, tải
 });
 
 for (const width of [1100, 700, 390]) {
-  // AI-14 (docs/e2e-gap-audit.md, đã sửa): ở 1100px nhãn "On device or Google" từng tràn ra ngoài thẻ "Browser" (khối Chuyển giọng nói).
+  // AI-14 (đã sửa): ở 1100px nhãn "On device or Google" từng tràn ra ngoài thẻ "Browser" (khối Chuyển giọng nói).
   test(`AI-14 cửa sổ hẹp ${width}px: hai khối xếp dọc, không cuộn ngang, chữ trong thẻ nhà cung cấp không tràn`, async ({ page }) => {
     const errs = watchConsole(page);
     await page.setViewportSize({ width, height: 900 });

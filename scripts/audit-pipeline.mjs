@@ -1,4 +1,4 @@
-// Đo luồng thật whisper.cpp → Ollama trên máy, không qua giao diện (docs/audit-real-pipeline-packaging.md).
+// Đo luồng thật whisper.cpp → Ollama trên máy, không qua giao diện.
 //   node scripts/audit-pipeline.mjs                                  # câu họp mẫu đọc bằng say -v Linh
 //   node scripts/audit-pipeline.mjs --minutes 60                     # nối file mẫu thành 60 phút để thử file dài
 //   node scripts/audit-pipeline.mjs --wav ~/ghi-am.wav               # file WAV của bạn (PCM 16-bit)

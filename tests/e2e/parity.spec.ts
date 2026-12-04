@@ -44,7 +44,7 @@ type Shot = { name: string; hash: string; onboarded: boolean; palette?: boolean;
    model-connect.spec.ts kiểm. Ở đây vẫn so thanh bên, đầu màn, thẻ Chỉ trên máy và thẻ Sắp họp. */
 const AI_P5_CHANGED = ['.ai-real-note', '.ai-flow', '.ai-grid'];
 /* Màn Ghi chú dưới 768px: prototype để dải lọc kéo cột danh sách rộng theo cả dải chip nên trang cuộn ngang và thẻ ghi chú
-   bị cắt (lỗi NOTES-390, docs/e2e-gap-audit.md). App đã sửa nên vùng này cố ý khác; tests/e2e/audit/app-shell.spec.ts kiểm.
+   bị cắt (lỗi NOTES-390). App đã sửa nên vùng này cố ý khác; tests/e2e/audit/app-shell.spec.ts kiểm.
    Ở đây vẫn so đầu màn, nút Ghi chú mới, ô tìm và thanh dưới. */
 const NOTES_390_FIXED = ['.notes-layout'];
 /* T106 làm theo CSV ở bốn chỗ prototype khác: thanh phiên bản ghi "Tạo bởi …" (TT-03) và ẩn "Thử model khác" khi chưa

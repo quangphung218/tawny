@@ -5,9 +5,9 @@ khi sửa xong lỗi, bỏ đánh dấu để test chạy bình thường.
 
 ## Lỗi tìm được khi rà E2E (T104)
 
-Đã sửa hết ở T105 và T106, không còn test `test.fail` hay `test.fixme` trong `tests/e2e/audit/` và `tests/e2e/ai/`. Chi tiết ở `docs/e2e-gap-audit.md`.
+Đã sửa hết ở T105 và T106, không còn test `test.fail` hay `test.fixme` trong `tests/e2e/audit/` và `tests/e2e/ai/`.
 
-## Mục nghi là lỗi trong docs/NOTES-refactor.md
+## Mục nghi là lỗi ghi lại khi tách module từ prototype
 
 Đã sửa: 1 (thời lượng cộng dồn khi ghi đè), 4 (mất dòng cuối của stream), 8 (phím C trên màn hẹp), 12 (hẹn giờ phím G). Mục 5 đã xong ở w5 (đồng hồ thật). Các mục 6, 9, 10, 11, 13 là code thừa hoặc tài liệu, không đổi hành vi nên chưa đụng. Còn lại, chưa có test đánh dấu:
 

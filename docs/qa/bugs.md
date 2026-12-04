@@ -4,7 +4,7 @@ Lỗi tìm được khi chạy bộ QA (`npm run test:e2e:qa`, kịch bản ở 
 
 Mức: 🔴 mất dữ liệu hoặc chặn luồng chính · 🟠 sai kết quả hoặc khó thoát · 🟡 thông báo kém, khó hiểu · 🔵 nhỏ.
 
-Đã đối chiếu với `tests/KNOWN_ISSUES.md`, bảng lỗi P28 và danh sách sửa ngày 23/10 (cả hai là tài liệu nội bộ, không nằm trong repo). Lỗi đã có ở đó không lặp lại ở đây, xem mục cuối.
+Đã đối chiếu với `tests/KNOWN_ISSUES.md` và các lỗi đã ghi trước đợt QA này (mã `P28-xx`, `NAVI-n`). Lỗi đã có không lặp lại ở đây, xem mục cuối.
 
 ## Tóm tắt
 
@@ -101,4 +101,4 @@ Mức: 🔴 mất dữ liệu hoặc chặn luồng chính · 🟠 sai kết qu�
 | P28-D5 | Bỏ trống tên thì app lưu chữ "bạn" làm tên | `first-run.spec.ts` › FR-04 |
 | P28-U5 | Ghi chú rác: thêm đường Huỷ ở hộp Kiểm tra trước khi ghi cũng để lại ghi chú "Ghi âm hh:mm" rỗng | `recording.spec.ts` › GA-Q03 |
 
-Thấy thêm khi khám phá, đã có trong danh sách 23/10 nên không lập mã: "còn trống khoảng 62844,9 MB" ở hộp kiểm tra (mục 8), "Hôm nay có 4 cuộc họp trong lịch" với dữ liệu mẫu (mục 7), ghi xong vẫn hiện "Chưa có lời thoại · Bấm Ghi âm khi cuộc họp bắt đầu" dù đã có file (mục 3), thuật ngữ `ollama serve`, tham số `-m` ở màn Model AI (P28 U2).
+Thấy thêm khi khám phá, đã ghi từ trước nên không lập mã: "còn trống khoảng 62844,9 MB" ở hộp kiểm tra, "Hôm nay có 4 cuộc họp trong lịch" với dữ liệu mẫu, ghi xong vẫn hiện "Chưa có lời thoại · Bấm Ghi âm khi cuộc họp bắt đầu" dù đã có file, thuật ngữ `ollama serve`, tham số `-m` ở màn Model AI (P28-U2).
