@@ -167,6 +167,7 @@ Chi tiết từng bước và cách kiểm thủ công trên bản đóng gói: 
 | `npm run test:e2e` | Toàn bộ Playwright trong `tests/e2e/`, kể cả spec Electron |
 | `npm run test:e2e:offline` | Chạy toàn bộ Playwright như khi mất mạng: request ra ngoài localhost đi qua proxy chết (`playwright.offline.config.ts`) |
 | `npm run test:parity` | So ảnh prototype với bản build (`tests/e2e/parity.spec.ts`) |
+| `npm run docs:shots` | Chụp lại ảnh trong `docs/media/` cho README và hai hướng dẫn: màn web (`tests/docs/shots.spec.ts`) và phần chỉ có ở desktop qua Electron (`tests/docs/desktop.spec.ts`), rồi ghép `demo.gif` và video `release/docs/Tawny-demo.mp4` (cần ffmpeg; MP4 không commit, `release.yml` tạo lại và đính vào bản phát hành). Mỗi PNG ≤ 300 KB. `npm run docs:video` chỉ ghép lại MP4 |
 | `npm run test:e2e:qa` | Bộ QA theo nghiệp vụ trên app Electron (`tests/e2e/qa/`, kịch bản ở `docs/qa/test-plan.md`, lỗi ở `docs/qa/bugs.md`). Không nằm trong `test:e2e`; test đỏ vì lỗi đã biết được đánh dấu `knownBug` |
 
 - Playwright tự `npm run build` rồi chạy `vite preview` ở cổng `4173` trước khi test.
