@@ -37,6 +37,7 @@ npm run dev             # web build only, http://localhost:5173
 | Command | What it runs |
 | --- | --- |
 | `npm run typecheck` | `tsc --noEmit` |
+| `npm run typecheck:strict` | Counts renderer `tsc --strict` errors per folder against `scripts/ts-strict-baseline.json`; fails when any count grows. After fixing errors, `-- --update` records the lower count |
 | `npm test` | Vitest unit tests in `tests/unit/` (jsdom) |
 | `npm run test:e2e` | All Playwright specs in `tests/e2e/` (builds, then serves on port 4173) |
 | `npm run test:e2e -- <path/to/spec>` | One spec |

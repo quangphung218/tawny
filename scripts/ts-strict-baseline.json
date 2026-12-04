@@ -1,0 +1,18 @@
+{
+  "total": 435,
+  "folders": {
+    "src/agents": 1,
+    "src/ai": 25,
+    "src/core": 108,
+    "src/data": 2,
+    "src/events": 95,
+    "src/main.ts": 1,
+    "src/overlays": 30,
+    "src/recording": 13,
+    "src/router": 2,
+    "src/screens": 91,
+    "src/transcript": 31,
+    "tests/e2e": 1,
+    "tests/unit": 35
+  }
+}

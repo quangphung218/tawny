@@ -26,6 +26,7 @@ Phát triển:
 Kiểm tra:
 
 - `npm run typecheck`, `npm test` (Vitest, jsdom, `tests/unit/`)
+- `npm run typecheck:strict`: số lỗi `tsc --strict` của renderer chỉ được giảm (mốc `scripts/ts-strict-baseline.json`, CI kiểm). Sửa bớt lỗi thì `-- --update`
 - `npm run test:e2e`: toàn bộ Playwright trong `tests/e2e/` (cả spec Electron), trừ `tests/e2e/qa/`. Tự `npm run build` rồi `vite preview` cổng 4173.
 - `npm run test:e2e -- <đường/dẫn/spec>`: chạy một spec
 - `npm run test:parity`: so ảnh prototype với bản build (10 màn × 3 độ rộng × sáng/tối)
