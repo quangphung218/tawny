@@ -102,6 +102,12 @@ export const en = {
   'menu.shortcuts': 'Keyboard Shortcuts',
   'menu.guide': 'User Guide',
 
+  // Import model files without internet (#129): file picker
+  'models.importWhisper': 'Choose a speech model file (ggml-*.bin)',
+  'models.whisperFilter': 'Whisper model',
+  'models.importDiarize': 'Choose the speaker separation model files (.onnx)',
+  'models.diarizeFilter': 'Speaker separation model',
+
   // Local agents (#55): native dialogs
   'agents.pickDir': 'Choose the working folder for the agent',
   'agents.save.ok': 'Save command',

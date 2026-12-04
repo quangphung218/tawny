@@ -127,6 +127,8 @@ export interface TawnyBridge {
     cancel(id: string): Promise<WModelsList>;
     remove(id: string): Promise<{ result: 'ok' | 'active' | 'busy' | 'missing'; list: WModelsList }>;
     use(id: string): Promise<{ result: 'ok' | 'missing' | 'no-server'; list: WModelsList }>;
+    /** Nhập file model từ đĩa (#129, electron/whisper-download.ts importModel); used: app vừa chuyển sang dùng file này */
+    import?(): Promise<{ result: 'ok' | 'exists' | 'checksum' | 'unknown' | 'error' | 'busy' | 'canceled'; file: string; used: boolean; list: WModelsList }>;
     onProgress(cb: (row: WModelRow) => void): void;
   };
   /** Mở mục quyền micro của hệ điều hành (macOS, Windows); không có trên Linux và bản web */
@@ -259,6 +261,8 @@ export interface TawnyBridge {
       state(): Promise<DModelState>;
       download(): Promise<DModelState>;
       cancel(): Promise<DModelState>;
+      /** Nhập file .onnx từ đĩa (#129); result null khi người dùng đóng hộp chọn file */
+      import?(): Promise<{ result: { ok: number; exists: number; failed: number; busy: boolean } | null; state: DModelState }>;
       onProgress(cb: (st: DModelState) => void): void;
     };
   };

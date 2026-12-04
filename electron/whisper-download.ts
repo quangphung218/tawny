@@ -1,10 +1,11 @@
 import { existsSync, mkdirSync, readFileSync, rmSync, statfsSync } from 'node:fs';
 import path from 'node:path';
-import { ipcMain, net, type WebContents } from 'electron';
+import { BrowserWindow, dialog, ipcMain, net, type WebContents } from 'electron';
+import { t } from './i18n.js';
 import { devEnv } from './launch-guard.js';
 import { addIntent, clearIntents, dropIntent, keepIntent, readIntents } from './model-intent.js';
 import { bundledModel, restartWhisper, saveSelection, userModelDir, whisperModelPath } from './whisper.js';
-import { CATALOG, DownloadError, downloadModel, fileState, parseCatalog, type WhisperModel } from './whisper-models.js';
+import { CATALOG, DownloadError, downloadModel, fileState, importModelFile, isModelFile, parseCatalog, type ImportResult, type WhisperModel } from './whisper-models.js';
 
 /* =====================================================================
    QUẢN LÝ MODEL WHISPER (#56): liệt kê, tải nền (tạm dừng, tiếp tục, huỷ), xoá, chọn model cho whisper-server.
@@ -116,6 +117,37 @@ export async function useModel(id: unknown): Promise<'ok' | 'missing' | 'no-serv
   saveSelection(file);
   return (await restartWhisper(full)) ? 'ok' : 'no-server';
 }
+/** Kết quả nhập file model (#129). used: app vừa chuyển sang dùng model này (trước đó chưa có model nào); busy: đang nhập
+    hay model này đang tải; canceled: người dùng đóng hộp chọn file */
+export type ImportReply = { result: ImportResult['result'] | 'busy' | 'canceled'; file: string; used: boolean };
+let importing = false;
+/** Nhập một file model whisper từ đĩa (máy không có mạng, #129). Tên có trong danh mục thì SHA-256 phải khớp; file ggml-*.bin
+    ngoài danh mục vẫn nhận (whisper-server chạy được mọi model ggml). Chép xong: bỏ lượt tải dở của model đó, chưa có model nào
+    thì dùng luôn. */
+export async function importModel(src: string): Promise<ImportReply> {
+  const cat = catalog();
+  const named = cat.find(m => m.file === path.basename(src));
+  if (importing || (named && jobs.has(named.id))) return { result: 'busy', file: path.basename(src), used: false };
+  importing = true;
+  try {
+    const dir = userModelDir(); mkdirSync(dir, { recursive: true });
+    const r = await importModelFile(src, dir, cat, isModelFile);
+    if (r.result !== 'ok') return { ...r, used: false };
+    const m = cat.find(x => x.file === r.file);
+    // Tên lạ mà trùng SHA một model đang tải: file đã đủ, dừng lượt tải và bỏ `.part`
+    if (m) { await cancelDownload(m.id); dropIntent(modelsRoot(), 'whisper', m.id); }
+    const full = path.join(dir, r.file);
+    let used = false;
+    autoUse = autoUse.then(async () => {
+      if (whisperModelPath()) return;
+      saveSelection(r.file); used = true;
+      await restartWhisper(full);
+    }).catch(() => {});
+    await autoUse;
+    return { ...r, used };
+  } finally { importing = false; }
+}
+
 /** Xoá toàn bộ dữ liệu (#93): dừng mọi lượt tải (giữ `.part` và model đã tải: không phải dữ liệu cá nhân), bỏ lựa chọn model,
     quay về model đóng gói. */
 export function wipeModelChoice() {
@@ -144,5 +176,14 @@ export function setupWhisperModels(isAppUrl: (url: string) => boolean) {
   ipcMain.handle('tawny:wmodels-cancel', async (e, id: unknown) => { ok(e); await cancelDownload(id); return listModels(); });
   ipcMain.handle('tawny:wmodels-remove', (e, id: unknown) => { ok(e); return { result: removeModel(id), list: listModels() }; });
   ipcMain.handle('tawny:wmodels-use', async (e, id: unknown) => { ok(e); return { result: await useModel(id), list: listModels() }; });
+  ipcMain.handle('tawny:wmodels-import', async e => {
+    ok(e);
+    const win = BrowserWindow.fromWebContents(e.sender);
+    const opts = { title: t('models.importWhisper'), properties: ['openFile'] as 'openFile'[], filters: [{ name: t('models.whisperFilter'), extensions: ['bin'] }] };
+    const pick = win ? await dialog.showOpenDialog(win, opts) : await dialog.showOpenDialog(opts);
+    const src = pick.canceled ? '' : pick.filePaths[0] || '';
+    const reply: ImportReply = src ? await importModel(src) : { result: 'canceled', file: '', used: false };
+    return { ...reply, list: listModels() };
+  });
   resumeDownloads();
 }

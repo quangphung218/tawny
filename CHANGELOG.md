@@ -19,6 +19,7 @@ All notable changes to Tawny are recorded here. The format follows [Keep a Chang
 - While recording, a warning appears within 3 seconds when the microphone sends pure silence (access given to the wrong app, a muted interface, a USB mic that dropped out), with buttons for microphone access and sound settings (macOS, Windows) and Change mic; a softer note after a minute of near silence. It goes away when sound returns.
 - The transcript shows the language whisper.cpp used, with "Transcribe again in English / Vietnamese".
 - `npm run test:wer`: a word-error-rate benchmark on generated Vietnamese clips (clean and with simulated USB-mic noise) across whisper models and language modes, with a stored baseline; results in `docs/reports/wer-2026-12-04.md`.
+- Desktop, computers without internet: **Import model file…** in AI models › Speech to text and **Import files…** under Separate speakers copy a model file you already have into the models folder. Each file is checked against the model list (SHA-256) before it is kept; a damaged file or a different version is refused and nothing is copied. The first speech model imported is used right away. The user guides explain the offline path.
 
 ### Changed
 

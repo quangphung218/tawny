@@ -96,6 +96,12 @@ export const vi: Record<keyof typeof en, string> = {
   'menu.shortcuts': 'Phím tắt',
   'menu.guide': 'Hướng dẫn sử dụng',
 
+  // Nhập file model khi không có mạng (#129): hộp chọn file
+  'models.importWhisper': 'Chọn file model chép lời (ggml-*.bin)',
+  'models.whisperFilter': 'Model whisper',
+  'models.importDiarize': 'Chọn các file model tách người nói (.onnx)',
+  'models.diarizeFilter': 'Model tách người nói',
+
   'agents.pickDir': 'Chọn thư mục làm việc cho agent',
   'agents.save.ok': 'Lưu lệnh',
   'agents.save.cancel': 'Huỷ',
