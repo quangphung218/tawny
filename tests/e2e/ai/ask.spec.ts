@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { ASK_ANSWER, LLM_READY, chatCalls, fakeServers, openApp, seedNotes } from './helpers';
+import { ASK_ANSWER, LLM_READY, chatCalls, fakeServers, openApp, seedNotes, toastWith } from './helpers';
 
 /* #64 Hỏi nhiều cuộc họp: khung hỏi ở Trang chủ (mọi ghi chú) và ở màn Ghi chú khi lọc thư mục, nhãn (đúng các ghi chú đang hiện).
    Ollama giả bằng page.route (helpers.ts), trả ASK_ANSWER có trích [1]. */
@@ -82,4 +82,26 @@ test('ASK-03 nhiều cuộc họp dài: ngữ cảnh không vượt trần, câu
   const tokens = Math.ceil(call.body.messages.reduce((s: number, m: any) => s + String(m.content).length, 0) / 2) + call.body.messages.length * 8;
   expect(tokens + 2048).toBeLessThanOrEqual(16384);
   expect(call.body.options.num_ctx).toBeLessThanOrEqual(16384);
+});
+
+test('ASK-04 đang chờ câu trả lời: gõ câu thứ hai rồi Enter thì chữ còn nguyên trong ô, có thông báo; trả lời xong gửi được', async ({ page }) => {
+  const srv = await fakeServers(page, { delay: 2500 });
+  await openApp(page, { settings: LLM_READY });
+  const box = page.locator('#ask-box');
+  await box.locator('#ask-input').fill('When is the launch?');
+  await box.locator('#ask-input').press('Enter');
+  await expect(box.locator('#ask-typing')).toBeVisible();
+  await box.locator('#ask-input').fill('Who owns the budget?');
+  await box.locator('#ask-input').press('Enter');
+  await expect(toastWith(page, 'Still answering your last question.')).toBeVisible();
+  await expect(box.locator('#ask-input')).toHaveValue('Who owns the budget?');
+  await expect(box.locator('.bubble-me')).toHaveCount(1);
+  // Câu trả lời về, khung vẽ lại: câu đang gõ vẫn còn, gửi lại được
+  await expect(box.locator('.bubble-ai .bubble-by')).toHaveCount(1, { timeout: 10_000 });
+  await expect(box.locator('#ask-input')).toHaveValue('Who owns the budget?');
+  await box.locator('#ask-input').press('Enter');
+  await expect(box.locator('.bubble-me')).toHaveCount(2);
+  await expect(box.locator('.bubble-me').last()).toHaveText('Who owns the budget?');
+  await expect(box.locator('#ask-input')).toHaveValue('');
+  await expect.poll(() => askCalls(srv).length, { timeout: 10_000 }).toBe(2);
 });

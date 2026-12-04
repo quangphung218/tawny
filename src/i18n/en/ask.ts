@@ -18,5 +18,6 @@ export default {
   deleted: '(deleted)',
   /** Từ phổ biến bỏ qua khi tìm cuộc họp (src/ai/ask.ts), cách nhau bằng dấu cách; không hiện ra giao diện */
   stopwords: 'the a an and or of to in on for with about what which who whom when where why how did do does is are was were be been this that these those i we you me my our your it its any all from at by as have has had will would can could should',
+  busy: 'Still answering your last question. Your question is still in the box: send it when the answer is done.',
   noReply: '(the model returned no answer)',
 };

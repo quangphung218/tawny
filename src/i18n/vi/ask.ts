@@ -19,6 +19,7 @@ const vi: AreaShape<'ask'> = {
   deleted: '(đã xoá)',
   /** Từ phổ biến bỏ qua khi tìm cuộc họp (src/ai/ask.ts), cách nhau bằng dấu cách; không hiện ra giao diện */
   stopwords: 'là và của cho với về gì nào ai khi đâu sao thế có không đã đang sẽ được bị này kia đó những các một trong ngoài tôi mình bạn anh chị em họ thì mà nhé nhỉ ạ à ra vào lên xuống rồi',
+  busy: 'Đang trả lời câu trước. Câu này vẫn giữ trong ô: gửi lại khi có câu trả lời.',
   noReply: '(model không trả lời)',
 };
 export default vi;

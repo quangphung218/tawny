@@ -1,6 +1,7 @@
 import { isCloud } from '../config/defaults';
 import { todayISO } from '../core/clock';
 import { $, esc, icon } from '../core/dom';
+import { toast } from '../core/toast';
 import { fmtDate } from '../core/format';
 import { state, ui } from '../core/state';
 import { askBudget, askLang, citedIndexes, packContext, rankNotes } from '../ai/ask';
@@ -91,15 +92,18 @@ export function clearAsk(kind: AskKind) {
   save(); render();
 }
 
-/** Gửi câu hỏi của khung kind. Một câu một lúc; chưa chọn model thì hộp chỉ tới Model AI như Hỏi đáp trong ghi chú. */
-export function sendAsk(kind: AskKind, q: string) {
-  const text = String(q || '').trim(); if (!text || pending) return;
-  if (needLLMModel()) return;
-  const sc = scopeOf(kind); if (!sc.notes.length) return;
+/** Gửi câu hỏi của khung kind. Một câu một lúc; chưa chọn model thì hộp chỉ tới Model AI như Hỏi đáp trong ghi chú.
+    Trả true khi đã gửi: form chỉ xoá ô nhập lúc đó, không thì câu đang gõ còn nguyên. */
+export function sendAsk(kind: AskKind, q: string): boolean {
+  const text = String(q || '').trim(); if (!text) return false;
+  if (pending) { toast(t('ask.busy'), 'info', 3000); return false; }
+  if (needLLMModel()) return false;
+  const sc = scopeOf(kind); if (!sc.notes.length) return false;
   const log = askLog(sc.key); log.push({ role: 'me', text }); if (log.length > LOG_MAX) log.splice(0, log.length - LOG_MAX);
   pending = { key: sc.key, text: '' }; lastErr = null;
   save(); render(); scrollLog();
   runAsk(sc, text);
+  return true;
 }
 async function runAsk(sc: Scope, q: string) {
   // Mọi bước trong try: lỗi khi gói ngữ cảnh cũng phải nhả pending, không thì khung kẹt ở "Đang trả lời"
