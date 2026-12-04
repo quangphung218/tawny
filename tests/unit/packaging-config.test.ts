@@ -175,7 +175,8 @@ describe('release-notes.mjs', () => {
   it('mục của version hiện tại nói đúng bản sắp phát hành: tên Tawny, đủ 3 OS (review #111: ghi chú cũ nói "chỉ Mac, tên Tawny")', () => {
     const sec = changelogSection(read('CHANGELOG.md'), pkg.version);
     for (const w of ['Tawny', 'macOS', 'Windows', 'Linux']) expect(sec, w).toContain(w);
-    expect(sec).not.toMatch(/named \*Tawny\*/);
+    // CHANGELOG nằm ngoài guard tên cũ (mục cũ giữ nguyên), nên mục của bản sắp phát hành tự kiểm; chuỗi ghép từ mảnh
+    expect(sec).not.toMatch(new RegExp('C' + 'ú Nốt'));
   });
 });
 

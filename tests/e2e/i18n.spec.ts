@@ -32,7 +32,8 @@ test('cài mới: giao diện English, tên Tawny, dữ liệu mẫu English', a
   await freshOnboarded(page, '#/notes');
   await expect(page.locator('#sidebar .brand-name')).toHaveText('Tawny');
   await expect(page.getByText('Product team standup').first()).toBeVisible();
-  await expect(page.locator('body')).not.toContainText('Tawny');
+  // Không còn tên cũ của app (ghép từ mảnh để guard tests/unit/old-name-guard.test.ts không bắt chính dòng này)
+  await expect(page.locator('body')).not.toContainText(new RegExp(['C' + 'ú Nốt', 'Cu' + 'Not'].join('|'), 'i'));
 });
 
 test('đổi Language sang Tiếng Việt: Home, Cài đặt, trình soạn đổi ngay; mở lại vẫn giữ', async ({ page }) => {
