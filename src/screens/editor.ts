@@ -16,6 +16,7 @@ import { $, $$, esc, icon, IS_MAC, MOD_LABEL } from '../core/dom';
 import { nowHM, todayISO } from '../core/clock';
 import { fmtBytes, fmtDate, fmtTimer, pad } from '../core/format';
 import { rec, state, ui } from '../core/state';
+import { highlight } from '../data/search';
 import { folders } from '../data/folders';
 import { folderOf, noteById, personName, templateOf, uid, whoName } from '../data/query';
 import { PEOPLE } from '../data/sample';
@@ -196,7 +197,7 @@ export function tLine(line, i, n, tab = 0) {
   const [who, text] = line; const tm = lineTime(line, i); const seek = n && n.audio;
   const time = seek ? `<button class="t-time t-seek" data-action="seek" data-t="${tm}" tabindex="-1" aria-label="${t('editor.line.play', { time: fmtTimer(tm) })}">${icon('play', 'icon icon-xs')}${fmtTimer(tm)}</button>` : `<span class="t-time">${fmtTimer(tm)}</span>`;
   const size = n ? n.transcript.length : 0;
-  return `<div class="t-line" role="listitem" tabindex="${i === tab ? 0 : -1}" data-t="${tm}" data-i="${i}"${size ? ` aria-posinset="${i + 1}" aria-setsize="${size}"` : ''}>${avatar(who)}<div class="od-field"><span class="t-who"><strong>${esc(whoName(n, who))}</strong>${time}</span><span>${esc(text)}</span></div></div>`;
+  return `<div class="t-line" role="listitem" tabindex="${i === tab ? 0 : -1}" data-t="${tm}" data-i="${i}"${size ? ` aria-posinset="${i + 1}" aria-setsize="${size}"` : ''}>${avatar(who)}<div class="od-field"><span class="t-who"><strong>${esc(whoName(n, who))}</strong>${time}</span><span>${n && ui.tFind && ui.tFind.id === n.id ? highlight(text, ui.tFind.sq) : esc(text)}</span></div></div>`;
 }
 function tSourceHtml(n) {
   if (!n.transcript.length && !(rec.active && rec.noteId === n.id)) return '';

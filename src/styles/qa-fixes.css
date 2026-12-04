@@ -23,3 +23,10 @@
 /* #68: cửa sổ thấp (1280×820) thì phần dưới thanh bên (đổi giao diện, phím tắt, hồ sơ) nằm dưới mép: ghim ở đáy khung
    thanh bên, phần trên cuộn bên dưới nó */
 .side-foot { position: sticky; bottom: calc(-1 * var(--s5)); z-index: 1; margin-bottom: calc(-1 * var(--s5)); padding: var(--s2) 0 var(--s5); background: var(--surface-2); }
+
+/* #74: chỗ khớp dưới kết quả tìm (mục khớp, mốc giờ, đoạn trích) và chữ khớp tô đậm trong lời thoại */
+.search-hit { display: flex; align-items: center; gap: var(--s2); margin-top: 2px; font-size: var(--fs-xs); color: var(--ink-2); min-width: 0; }
+.search-hit .search-field { min-height: 22px; padding: 0 8px; border-width: 1.5px; background: var(--surface-2); flex: none; }
+.search-hit .search-time { font-variant-numeric: tabular-nums; font-weight: 700; flex: none; }
+.search-hit .search-snippet { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+.note-row mark, .t-line mark { background: var(--sun-soft); color: inherit; border-radius: 3px; padding: 0 1px; box-shadow: inset 0 -2px 0 var(--sun); }

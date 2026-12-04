@@ -9,7 +9,8 @@ import { detectCheck, renderDetect } from '../detect';
 import { recStart } from '../recording/capture';
 import { renderAI } from '../screens/ai';
 import { announceFirstRun, firstRunStep, markCelebrated } from '../screens/first-run';
-import { createNote, fillAudio, renderEditor } from '../screens/editor';
+import { createNote, fillAudio, focusTLine, renderEditor } from '../screens/editor';
+import { searchQuery, transcriptHit } from '../data/search';
 import { fillMedia, fillMediaUsage } from '../media/view';
 import { renderHome } from '../screens/home';
 import { renderNotes } from '../screens/notes';
@@ -20,7 +21,7 @@ import { renderTasks } from '../screens/tasks';
 import { renderTemplates } from '../screens/templates';
 import { renderBottomNav, renderRecbar, renderSidebar } from '../shell';
 import { mountMascots } from '../shell/widgets';
-import { measureWindow } from '../transcript/window';
+import { ensureLine, measureWindow } from '../transcript/window';
 
 /* ---------- ROUTER ---------- */
 export function route() { const h = location.hash.replace(/^#\/?/, '') || 'home'; const [name, ...rest] = h.split('#')[0].split('/'); return { name, arg: rest.join('/') }; }
@@ -37,6 +38,7 @@ export function render() {
   renderBottomNav(); renderRecbar(); detectCheck(); renderDetect();
   const screens = { home: renderHome, notes: renderNotes, note: renderEditor, new: createNote, tasks: renderTasks, recordings: renderRecordings, ai: renderAI, templates: renderTemplates, settings: renderSettings };
   const fn = screens[r.name] || renderHome;
+  syncFind(r);
   const html = fn(r.arg);
   if (html === undefined) return; // chuyển hướng
   const key = (screens[r.name] ? r.name : 'home') + '/' + r.arg.split('?')[0];
@@ -63,6 +65,19 @@ export function docTitle(r: { name: string; arg: string }) {
   const screen = n ? (n.title || t('editor.titlePlaceholder')) : t(names[r.name] || names.home);
   return `${screen} · ${APP_NAME}`;
 }
+/* Từ khoá tìm khi mở ghi chú từ kết quả tìm (#74, #/note/<id>?q=…): ui.tFind = { id, sq, line }. Lời thoại tô đậm mọi chỗ
+   khớp (screens/editor.ts tLine) tới khi rời ghi chú đó; line là dòng khớp đầu tiên (-1 nếu chỉ khớp tiêu đề, ghi chú…). */
+function syncFind(r) {
+  if (r.name !== 'note') { ui.tFind = null; return; }
+  const [id, qs] = r.arg.split('?'); const m = qs && /(?:^|&)q=([^&]*)/.exec(qs);
+  if (!m) { if (ui.tFind && ui.tFind.id !== id) ui.tFind = null; return; }
+  let q = ''; try { q = decodeURIComponent(m[1]); } catch { q = ''; }
+  const sq = searchQuery(q); const n = noteById(id); const line = n && sq ? transcriptHit(n, sq) : -1;
+  ui.tFind = sq ? { id, sq, line } : null;
+  // Khung bên phải phải là lời thoại (không phải hỏi đáp); khổ hẹp một cột thì hiện khung lời thoại
+  if (line >= 0) { ui.chatOpen = false; ui.editorPane = 'side'; }
+}
+
 /* Giữ focus qua mỗi lần vẽ lại màn: control đang focus được nhận lại bằng id hoặc bộ data-attribute của nó.
    Không tìm thấy thì focus vào vùng nội dung, để phím Tab tiếp theo bắt đầu từ đầu màn chứ không nhảy về thanh bên. */
 const FOCUS_ATTRS = ['data-action', 'data-value', 'data-note', 'data-tag', 'data-index', 'data-dir', 'data-id', 'data-t', 'data-key', 'data-folder', 'data-slot', 'data-field', 'href', 'name'];
@@ -97,6 +112,12 @@ export function afterRender(r, { entered = true, moved = true } = {}) {
     // Lời thoại dài: đo chiều cao dòng trước để khoảng trống thay phần chưa render đúng cỡ (transcript/window.ts)
     measureWindow();
     for (const el of [$('#transcript-body'), $('#chat-log')]) if (el && !el._pinned) { el._pinned = true; el.scrollTop = el.scrollHeight; }
+    // Mở từ kết quả tìm (?q=, #74): bỏ ?q khỏi địa chỉ, đưa dòng lời thoại khớp đầu tiên vào khung, cuộn tới, focus và nháy
+    if (qs && /(?:^|&)q=/.test(qs)) {
+      history.replaceState(null, '', '#/note/' + id); ui.current = location.hash;
+      const f = ui.tFind; const line = n && f && f.id === id && f.line >= 0 ? ensureLine(n, f.line).line : null;
+      if (line) { line.scrollIntoView({ block: 'center' }); focusTLine(line, false); line.classList.add('is-flash'); setTimeout(() => line.classList.remove('is-flash'), 2200); }
+    }
     fillAudio();
     void fillMedia();
   }

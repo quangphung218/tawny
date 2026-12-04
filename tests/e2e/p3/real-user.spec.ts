@@ -116,7 +116,8 @@ test('Tìm kiếm theo lời thoại: "two hours a day" ở ô tìm ghi chú và
   const rows = page.locator('#view a.note-row');
   await expect(rows).toHaveCount(1);
   await expect(rows.first()).toContainText(SHORT_TITLE);
-  await expect(rows.first()).toHaveAttribute('href', `#/note/${SHORT_ID}`);
+  // #74: kết quả tìm mở ghi chú kèm từ khoá để đến đúng dòng lời thoại khớp
+  await expect(rows.first()).toHaveAttribute('href', `#/note/${SHORT_ID}?q=two%20hours%20a%20day`);
 
   await page.locator(`#sidebar .nav-item[href="#/home"]`).click();
   await expect(page.locator('#home-title')).toBeVisible();

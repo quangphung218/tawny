@@ -6,7 +6,10 @@ import { rec, ui } from '../core/state';
 import { detectSim } from '../detect';
 import { resolvedTheme, toggleTheme } from '../core/theme';
 import { t } from '../i18n';
-import { noteSearchText, openActions, sortedNotes } from '../data/query';
+import { openActions, sortedNotes } from '../data/query';
+import { foldVi } from '../core/fold';
+import { fmtTimer } from '../core/format';
+import { noteHit, noteMatches, searchQuery, snippetParts } from '../data/search';
 import { recStop } from '../recording/capture';
 import { recNow } from '../recording/live';
 import { go } from '../router';
@@ -22,9 +25,14 @@ import { closeModal } from './modal';
 export const pal = { q: '', idx: 0, items: [], focus: null };
 export function paletteItems(q: string) {
   const ql = q.trim().toLowerCase(); const dark = resolvedTheme() === 'dark';
-  const notes = sortedNotes().filter(n => !ql || noteSearchText(n).includes(ql)).slice(0, ql ? 6 : 4)
-    .map(n => ({ group: t('overlays.palette.groupNotes'), icon: n.calendar ? 'calendar' : 'notes', title: n.title, sub: `${fmtDate(n.date)}${n.start ? ' · ' + n.start : ''} · ${t('overlays.palette.people', { count: n.attendees.length })}`, run: () => go('note/' + n.id) }));
-  const tasks = openActions().filter(x => !ql || (x.action.text + ' ' + x.note.title).toLowerCase().includes(ql)).slice(0, ql ? 5 : 3)
+  // Từ khoá không dấu khớp cả chữ có dấu (#74). Ghi chú khớp ngoài tiêu đề: dòng phụ là mục khớp và đoạn trích; mở thì đến dòng lời thoại khớp
+  const sq = searchQuery(ql); const has = (s: string) => !sq || (sq.folded ? foldVi(s) : s.normalize('NFC').toLowerCase()).includes(sq.needle);
+  const notes = sortedNotes().filter(n => noteMatches(n, sq)).slice(0, ql ? 6 : 4)
+    .map(n => { const hit = noteHit(n, sq); const snip = hit && hit.field !== 'title' ? snippetParts(hit, 20, 60) : null;
+      return { group: t('overlays.palette.groupNotes'), icon: n.calendar ? 'calendar' : 'notes', title: n.title,
+        sub: snip ? `${t(('notes.hit.' + hit.field) as any)}${hit.t != null ? ' ' + fmtTimer(hit.t) : ''} · ${snip.pre}${snip.match}${snip.post}` : `${fmtDate(n.date)}${n.start ? ' · ' + n.start : ''} · ${t('overlays.palette.people', { count: n.attendees.length })}`,
+        run: () => go('note/' + n.id + (sq ? '?q=' + encodeURIComponent(sq.text) : '')) }; });
+  const tasks = openActions().filter(x => has(x.action.text + ' ' + x.note.title)).slice(0, ql ? 5 : 3)
     .map(x => ({ group: t('overlays.palette.groupTasks'), icon: 'tasks', title: x.action.text, sub: x.note.title, run: () => { ui.noteTab = 'enhanced'; go('note/' + x.note.id); } }));
   const cmds = ([
     rec.active ? ['stop', t('overlays.palette.stopRec'), '', recStop] : ['mic', t('overlays.palette.recNow'), '', recNow],
@@ -40,7 +48,7 @@ export function paletteItems(q: string) {
     // Đang ghi vẫn có lệnh này; chạy thì detectSim báo "Đang ghi rồi…" (PH-19)
     detectCfg().apps ?['sparkles', t('overlays.palette.detectSim'), '', () => detectSim('Zoom')] : null,
     ['keyboard', t('overlays.palette.shortcuts'), '?', shortcutsModal],
-  ] as any[]).filter(Boolean).filter(c => !ql || c[1].toLowerCase().includes(ql)).map(([ic, title, kbd, run]) => ({ group: t('overlays.palette.groupCommands'), icon: ic, title, sub: '', kbd, run }));
+  ] as any[]).filter(Boolean).filter(c => has(c[1])).map(([ic, title, kbd, run]) => ({ group: t('overlays.palette.groupCommands'), icon: ic, title, sub: '', kbd, run }));
   return ql ? [...notes, ...tasks, ...cmds] : [...cmds.slice(0, 4), ...notes, ...tasks];
 }
 export function paletteListHtml() {
