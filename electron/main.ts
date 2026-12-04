@@ -48,6 +48,8 @@ const CSP = [
   "font-src 'self'",
   // Phát lại file ghi âm lưu trong IndexedDB qua URL.createObjectURL.
   "media-src 'self' blob:",
+  // Ảnh trong ghi chú (#58) lưu trong IndexedDB, hiện qua URL.createObjectURL.
+  "img-src 'self' blob: data:",
   "connect-src 'self' http://localhost:* http://127.0.0.1:*",
 ].join('; ');
 

@@ -28,6 +28,9 @@ import { folderSuggestHtml } from './folder-suggest';
 import { noteFolderItems } from './folders';
 import { tagClusterHtml } from './tags';
 import { t } from '../i18n';
+import { docHtml, docTabButton } from '../docs/view';
+import { previewHtml } from '../media/view';
+import { noteMediaIds } from '../media/export';
 
 /* =====================================================================
    EDITOR
@@ -43,7 +46,7 @@ export function renderEditor(arg) {
   const isRec = rec.active && rec.noteId === n.id;
   const otherRec = rec.active && rec.noteId !== n.id;
   const canEnhance = (n.raw.trim().length > 0 || n.transcript.length > 0) && !isRec;
-  const tab = ui.noteTab === 'enhanced' && !n.enhanced ? 'mine' : ui.noteTab;
+  const tab = (ui.noteTab === 'enhanced' && !n.enhanced) || (ui.noteTab === 'doc' && !n.doc) ? 'mine' : ui.noteTab;
   const lvl = `<span class="lvl ${rec.mode === 'sample' ? 'is-sim' : ''}" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span>`;
   const f = folderOf(n.folder);
   return `<section class="screen" aria-labelledby="note-title-input">
@@ -64,6 +67,7 @@ export function renderEditor(arg) {
         ${isRec ? `<span class="rec-timer ${rec.paused ? 'is-paused' : ''}" aria-live="off"><span class="rec-dot"></span><span data-rec-timer>${fmtTimer(rec.seconds)}</span></span>${lvl}${rec.mode === 'sample' ? `<span class="badge badge-later">${t('editor.rec.sample')}</span>` : ''}
           <button class="btn btn-sm" data-action="rec-toggle-pause">${icon(rec.paused ? 'play' : 'pause', 'icon icon-sm')}<span class="btn-text">${rec.paused ? t('editor.rec.resume') : t('editor.rec.pause')}</span><span class="sr-only"> ${t('editor.rec.srObject')}</span></button>
           <button class="btn btn-sm" data-action="rec-mark" title="${t('editor.rec.markTitle')}" aria-keyshortcuts="M">${icon('star', 'icon icon-sm')}<span class="btn-text">${t('editor.rec.mark')}</span></button>
+          <button class="btn btn-sm" data-action="media-shot" data-note="${n.id}" title="${t('media.shot.title')}">${icon('plus', 'icon icon-sm')}<span class="btn-text">${t('media.shot.button')}</span></button>
           ${/^browser/.test(n.tsource || '') && recCfg().diarize ? `<label class="sr-only" for="spk-select">${t('editor.rec.speaker')}</label><select class="input select-inline spk-select" id="spk-select" data-action="rec-speaker" title="${t('editor.rec.speaker')}">${['me', 'spk2', 'spk3'].map(id => `<option value="${id}" ${rec.speaker === id ? 'selected' : ''}>${id === 'me' ? t('editor.rec.speakingMe') : t('editor.rec.speakingWho', { name: esc(whoName(n, id)) })}</option>`).join('')}</select>` : ''}
           <button class="btn btn-sm btn-danger" data-action="rec-stop">${icon('stop', 'icon icon-sm')}<span>${t('editor.rec.stop')}</span></button>`
         : `<button class="btn btn-sm btn-primary" data-action="rec-start" data-note="${n.id}" aria-keyshortcuts="R" ${otherRec ? `aria-disabled="true" title="${t('editor.rec.otherActive')}"` : ''}>${icon('mic', 'icon icon-sm')}<span>${t('editor.rec.start')}</span></button>`}
@@ -84,8 +88,9 @@ export function renderEditor(arg) {
             <button class="tab" role="tab" aria-selected="${tab === 'mine'}" tabindex="${tab === 'mine' ? 0 : -1}" data-action="note-tab" data-value="mine">${icon('edit', 'icon icon-sm')}${t('editor.tab.mine')}</button>
             <button class="tab" role="tab" aria-selected="${tab === 'enhanced'}" tabindex="${tab === 'enhanced' ? 0 : -1}" data-action="note-tab" data-value="enhanced" ${n.enhanced ? '' : 'aria-disabled="true"'}>${icon('sparkles', 'icon icon-sm')}${t('editor.tab.summary')} ${n.enhanced ? '<span class="tab-dot" aria-hidden="true"></span>' : ''}</button>
             <button class="tab" role="tab" aria-selected="${tab === 'analysis'}" tabindex="${tab === 'analysis' ? 0 : -1}" data-action="note-tab" data-value="analysis">${icon('tasks', 'icon icon-sm')}${t('editor.tab.analysis')}</button>
+            ${docTabButton(n, tab)}
           </div></div>
-          <div class="pane-body" style="padding:0">${tab === 'enhanced' ? enhancedHtml(n) : tab === 'analysis' ? analysisHtml(n) : `<label class="sr-only" for="notes-area">${t('editor.notesArea.label')}</label><textarea class="notes-area" id="notes-area" data-bind="raw" data-note="${n.id}" placeholder="${t('editor.notesArea.placeholder')}">${esc(n.raw)}</textarea>`}</div>
+          <div class="pane-body" style="padding:0">${tab === 'enhanced' ? enhancedHtml(n) : tab === 'analysis' ? analysisHtml(n) : tab === 'doc' ? docHtml(n) : `<label class="sr-only" for="notes-area">${t('editor.notesArea.label')}</label><textarea class="notes-area" id="notes-area" data-bind="raw" data-note="${n.id}" placeholder="${t('editor.notesArea.placeholder')}">${esc(n.raw)}</textarea>${previewHtml(n)}`}</div>
         </div>
         ${sidePaneHtml(n)}
       </div>
@@ -154,6 +159,8 @@ export function noteMenu(noteId, btn: HTMLElement) {
     ...(n.audio ? [{ label: t('editor.menu.speakers'), icon: 'user', action: 'open-review', data, dialog: true }] : []),
     { label: t('editor.menu.move'), icon: 'folder', action: 'move-note', data, sub: () => noteFolderItems(n) },
     { label: t('editor.menu.duplicate'), icon: 'copy', action: 'duplicate-note', data },
+    { label: t('docs.menu.write'), icon: 'sparkles', action: 'doc-open', data, dialog: true },
+    { label: t('media.menu.insert'), icon: 'upload', action: 'media-insert', data },
     { label: t('editor.menu.clearTranscript', { count: n.transcript.length }), icon: 'refresh', action: 'clear-transcript', data, disabled: !n.transcript.length },
     { label: t('editor.menu.delete'), icon: 'trash', action: 'delete-note', data, danger: true, dialog: true },
   ], { label: t('editor.menu.label'), subLabel: t('editor.menu.move') });
@@ -229,6 +236,7 @@ export function exportMenu(noteId, btn: HTMLElement) {
     { label: t('editor.exp.copyMd'), icon: 'copy', action: 'copy-summary-md', data, disabled: !!noSum, hint: noSum },
     { label: t('editor.exp.summaryMd'), icon: 'download', action: 'export-summary-md', data, disabled: !!noSum, hint: noSum },
     { label: t('editor.exp.fullMd'), icon: 'notes', action: 'export-md', data, sepBefore: true },
+    { label: t('media.export.zip'), icon: 'download', action: 'export-zip', data, disabled: !noteMediaIds(n).length, hint: noteMediaIds(n).length ? '' : t('media.export.noImages') },
     { label: t('editor.exp.txt'), icon: 'notes', action: 'export-txt', data, disabled: !!noT, hint: noT },
     { label: t('editor.exp.srt'), icon: 'clock', action: 'export-srt', data, disabled: !!noT, hint: noT },
     { label: t('editor.exp.audio'), icon: 'mic', action: 'download-audio', data, disabled: !n.audio, hint: n.audio ? '' : t('editor.exp.noAudio') },

@@ -5,7 +5,11 @@ import { rec, replaceState, state } from '../../src/core/state';
 import { BACKUP_FORMAT, BACKUP_VERSION, backupName, makeBackup, readBackup, restoreBackup } from '../../src/data/backup';
 import { DATA_VERSION, migrate } from '../../src/data/migrate';
 import { DRAFT_KEY, blank, fresh, load, STORE_KEY } from '../../src/data/store';
+import { PEOPLE, usePeople } from '../../src/data/sample';
+import { personName } from '../../src/data/query';
 import { noteMarkdown } from '../../src/export';
+import { enSample } from '../../src/i18n/en/sample-data';
+import { viSample } from '../../src/i18n/vi/sample-data';
 import { closeModal } from '../../src/overlays/modal';
 import { proc } from '../../src/processing';
 import { render } from '../../src/router';
@@ -155,6 +159,27 @@ describe('#91 sao lưu / khôi phục', () => {
     expect(state.settings.recording!.silenceMin).toBe(15);
     expect(state.settings.shortcut).toBeTruthy();
   });
+
+  /* Tên người mẫu (PEOPLE) theo bộ dữ liệu mẫu trong bản khôi phục, không đợi lần mở app sau.
+     Bản sao lưu không có sampleLang là dữ liệu cũ: bộ tiếng Việt, như load(). */
+  const ids = Object.keys(viSample.people).filter(id => id !== 'me' && enSample.people[id] && enSample.people[id].name !== viSample.people[id].name);
+  const sets = { en: enSample.people, vi: viSample.people } as const;
+  for (const before of ['en', 'vi'] as const) for (const [bname, lang, want] of [['en', 'en', 'en'], ['vi', 'vi', 'vi'], ['không có sampleLang', undefined, 'vi']] as const) {
+    it(`khôi phục bản sao lưu dữ liệu mẫu ${bname} khi đang dùng tên mẫu ${before}: tên người mẫu theo bộ ${want}`, () => {
+      expect(ids.length).toBeGreaterThan(0);
+      const f = JSON.parse(makeBackup());
+      if (lang) f.state.settings.sampleLang = lang; else delete f.state.settings.sampleLang;
+      usePeople(before);
+      expect(restoreBackup((readBackup(JSON.stringify(f)) as any).data)).toBe('saved');
+      for (const id of ids) {
+        expect(PEOPLE[id].name).toBe(sets[want][id].name);
+        expect(personName(id)).toBe(sets[want][id].name);
+      }
+      // Sau khi mở lại app vẫn là bộ đó
+      load();
+      for (const id of ids) expect(PEOPLE[id].name).toBe(sets[want][id].name);
+    });
+  }
 
   it('định dạng file sao lưu là tawny-backup', () => {
     expect(BACKUP_FORMAT).toBe('tawny-backup');

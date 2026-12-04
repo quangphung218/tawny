@@ -116,6 +116,25 @@
 .pane-head-tabs, .pane-head-tabs .tabs { min-width: 0; }
 .pane-head-tabs .tabs { overflow-x: auto; scrollbar-width: none; }
 @media (max-width: 480px) { :lang(en) .pane-head-tabs .tab { padding-inline: 8px; } }
+
+/* Ảnh và sơ đồ trong ghi chú (#58): khung xem trước dưới ô ghi chú tay, chỉ có khi ghi chú có ảnh hay sơ đồ */
+.pane-body:has(.media-preview) .notes-area { height: auto; }
+.media-preview { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: var(--s4); padding: var(--s4) var(--s6) var(--s6); border-top: var(--bw) solid var(--line); background: var(--surface); }
+.media-fig { margin: 0; display: flex; flex-direction: column; gap: var(--s2); min-width: 0; }
+.media-fig img { display: block; max-width: 100%; height: auto; border: var(--bw) solid var(--line); border-radius: var(--r-sm); background: var(--surface-2); }
+.media-diagram { grid-column: 1 / -1; }
+.mermaid-box { overflow-x: auto; padding: var(--s3); border: var(--bw) solid var(--line); border-radius: var(--r-sm); background: #fff; color: #111; }
+.mermaid-box svg { max-width: 100%; height: auto; }
+.mermaid-box.is-failed { background: transparent; color: var(--ink-3); font-size: var(--fs-sm); }
+
+/* Tài liệu viết theo mẫu (#57) */
+.doc-bar { flex-wrap: wrap; }
+.doc-pick-h { margin: var(--s4) 0 var(--s2); }
+.doc-section .od-row h4 { margin: 0; }
+.doc-body { white-space: pre-wrap; font-size: var(--fs-sm); line-height: 1.65; padding: var(--s2) var(--s3); border-radius: var(--r-sm); min-height: 2.2em; }
+.doc-body:hover { background: var(--surface-2); }
+.doc-body:focus-visible { outline: var(--ring); outline-offset: var(--ring-gap); }
+.doc-body:empty::before { content: attr(data-empty); color: var(--ink-3); font-style: italic; }
 /* Mascot idle (sidebar trên mọi màn, Trang chủ) không chạy vòng lặp mãi (#70): bob/blink giữ GPU thức ~120 lần/giây.
    Đứng yên ở khung đầu; rê chuột vào thì chớp mắt một lần. sleep, done (màn rỗng, onboarding) giữ nguyên như prototype:
    dừng done làm lệch ảnh parity onboarding trên Linux, sleep không có màn parity để kiểm. */

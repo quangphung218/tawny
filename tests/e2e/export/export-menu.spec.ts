@@ -7,7 +7,7 @@ import { INTERVIEW_ID } from '../recording/helpers';
    DONE_ID (Product team standup) đã tóm tắt, có lời thoại; INTERVIEW_ID chưa tóm tắt, chưa có lời thoại. */
 test.use({ permissions: ['clipboard-read', 'clipboard-write'] });
 
-const ITEMS = ['Copy for Slack', 'Copy Markdown', 'Download summary (.md)', 'Full note (.md)', 'Transcript (.txt)', 'Subtitles (.srt)', 'Recording'];
+const ITEMS = ['Copy for Slack', 'Copy Markdown', 'Download summary (.md)', 'Full note (.md)', 'Markdown with images (.zip)', 'Transcript (.txt)', 'Subtitles (.srt)', 'Recording'];
 const exportBtn = (page: Page) => page.locator('.toolbar [data-action="open-share"]');
 const menu = (page: Page) => page.getByRole('menu', { name: 'Export' });
 const item = (page: Page, name: string) => menu(page).getByRole('menuitem', { name });

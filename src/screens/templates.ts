@@ -2,6 +2,7 @@ import { $$, esc, icon } from '../core/dom';
 import { state, ui } from '../core/state';
 import { t } from '../i18n';
 import { openModal } from '../overlays/modal';
+import { parseSectionLines, sectionLines } from '../docs/templates';
 
 /* =====================================================================
    TEMPLATES
@@ -36,12 +37,15 @@ export function templateForm(tp) {
   openModal({ title: isNew ? t('templates.form.titleNew') : t('templates.form.titleEdit'), body: `<form class="od-stack" style="--od-gap:16px" data-form="template" data-id="${tp.id}" novalidate>
       <div class="field" data-field="name"><label for="tpl-name">${t('templates.form.name')}<span class="req" aria-hidden="true">*</span></label><input class="input" id="tpl-name" name="name" value="${esc(tp.name)}" maxlength="40" placeholder="${t('templates.form.namePlaceholder')}" required><span class="hint">${t('templates.form.nameHint')}</span><span class="error">${icon('alert', 'icon icon-sm')}<span>${t('templates.form.nameError')}</span></span></div>
       <div class="field"><label for="tpl-desc">${t('templates.form.desc')}</label><input class="input" id="tpl-desc" name="desc" value="${esc(tp.desc || '')}" maxlength="60" placeholder="${t('templates.form.descPlaceholder')}"></div>
-      <div class="field" data-field="sections"><label for="tpl-sections">${t('templates.form.sections')}<span class="req" aria-hidden="true">*</span></label><textarea class="input" id="tpl-sections" name="sections" placeholder="${t('templates.form.sectionsPlaceholder')}" required>${esc(tp.sections.join('\n'))}</textarea><span class="hint">${t('templates.form.sectionsHint')}</span><span class="error">${icon('alert', 'icon icon-sm')}<span>${t('templates.form.sectionsError')}</span></span></div>
+      <div class="field" data-field="sections"><label for="tpl-sections">${t('templates.form.sections')}<span class="req" aria-hidden="true">*</span></label><textarea class="input" id="tpl-sections" name="sections" placeholder="${t('templates.form.sectionsPlaceholder')}" required>${esc(sectionLines(tp))}</textarea><span class="hint">${t('docs.tpl.guideHint')}</span><span class="error">${icon('alert', 'icon icon-sm')}<span>${t('templates.form.sectionsError')}</span></span></div>
+      <div class="field"><label for="tpl-style">${t('docs.tpl.style')}</label><textarea class="input" id="tpl-style" name="style" rows="2" maxlength="400" placeholder="${t('docs.tpl.stylePlaceholder')}">${esc(tp.style || '')}</textarea><span class="hint">${t('docs.tpl.styleHint')}</span></div>
     </form>`, foot: `<button class="btn" data-action="close-modal">${t('common.cancel')}</button><button class="btn btn-primary" data-action="tpl-save" data-id="${tp.id}">${icon('check')}${isNew ? t('templates.form.create') : t('templates.form.save')}</button>` });
 }
 export function validateTemplateForm(form) {
-  const name = form.name.value.trim(); const sections = form.sections.value.split('\n').map(s => s.trim()).filter(Boolean);
+  const name = form.name.value.trim(); const { sections, guide } = parseSectionLines(form.sections.value);
   form.querySelector('[data-field="name"]').classList.toggle('has-error', !name);
   form.querySelector('[data-field="sections"]').classList.toggle('has-error', !sections.length);
-  return name && sections.length ? { name, desc: form.desc.value.trim(), sections } : null;
+  // Hướng dẫn từng mục và văn phong cho Viết tài liệu (#57); form cũ không có ô style thì bỏ qua
+  const styleEl = form.elements.namedItem('style') as HTMLTextAreaElement | null; const style = styleEl ? styleEl.value.trim() : '';
+  return name && sections.length ? { name, desc: form.desc.value.trim(), sections, guide, style } : null;
 }

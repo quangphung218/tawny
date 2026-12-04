@@ -23,4 +23,9 @@ export default {
   currentSummary: 'Current summary:\n{summary}',
   folderRuleSome: 'Field thu_muc: the existing folders are {names}. Write the exact name of an existing folder if the meeting fits it; if none fits, write a short name for a new folder (at most {max} characters). If unsure, use an empty string.',
   folderRuleNone: 'Field thu_muc: there are no folders yet. Write a short name for a new folder for the meeting (at most {max} characters). If unsure, use an empty string.',
+  docSystem: 'You write one section of a document from a meeting. Use only facts from the meeting below: the handwritten notes, the transcript and the summary. Do not invent names, numbers, dates or decisions. If the meeting has no information for this section, reply with exactly NONE and nothing else.',
+  docStyle: 'Writing style for this document: {style}',
+  docVocab: 'Spell these terms exactly as written: {vocab}',
+  docSection: 'Document: {doc}\nAll sections, in order: {all}\n\nWrite only the section "{section}". Instruction for this section: {guide}\nReply with the section body in Markdown (lists, tables or checkboxes as fitting), without the section heading and without any other text.',
+  docNoGuide: 'Cover what the section title asks for.',
 } satisfies Record<string, string>;

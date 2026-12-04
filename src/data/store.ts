@@ -30,10 +30,12 @@ export function load(): AppState {
   const s = loadState();
   // Ngôn ngữ giao diện theo dữ liệu đã lưu; dữ liệu cũ chưa có uiLang thì English (cài mới: dữ liệu mẫu đã dựng bằng English)
   setLocale(s.settings.uiLang);
-  // Tên người trong dữ liệu mẫu theo bộ đang nằm trong kho (dữ liệu cũ: bộ tiếng Việt)
-  usePeople(s.settings.sampleLang === 'en' ? 'en' : 'vi');
+  useStoredPeople(s);
   return s;
 }
+/** Tên người trong dữ liệu mẫu theo bộ đang nằm trong kho (dữ liệu cũ không có sampleLang: bộ tiếng Việt).
+    Gọi mỗi khi state đổi cả kho: mở app (load), đặt lại, khôi phục bản sao lưu (core/state replaceState). */
+export function useStoredPeople(s: AppState) { usePeople(s.settings?.sampleLang === 'en' ? 'en' : 'vi'); }
 function loadState(): AppState {
   clearStoreIssue();
   let raw: string | null = null; let p: any = null;
