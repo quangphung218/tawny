@@ -1,0 +1,1 @@
+Chào cả nhóm, hôm nay mình họp nhanh về tiến độ tuần này. Bên thiết kế đã xong màn hình đăng nhập, còn bên phát triển đang sửa lỗi đồng bộ dữ liệu.

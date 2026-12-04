@@ -135,10 +135,20 @@ function setupPermissions() {
     if (!isAppUrl(e.senderFrame?.url || '') || !url) return false;
     await shell.openExternal(url); return true;
   });
+  // Micro gửi im lặng khi đang ghi (#67): mở mục Âm thanh (thiết bị vào, mức micro). Cũng đường dẫn cố định.
+  ipcMain.handle('tawny:open-sound-settings', async e => {
+    const url = SOUND_SETTINGS_URL[process.platform as 'darwin' | 'win32'];
+    if (!isAppUrl(e.senderFrame?.url || '') || !url) return false;
+    await shell.openExternal(url); return true;
+  });
 }
 const MIC_SETTINGS_URL: Partial<Record<NodeJS.Platform, string>> = {
   darwin: 'x-apple.systempreferences:com.apple.preference.security?Privacy_Microphone',
   win32: 'ms-settings:privacy-microphone',
+};
+export const SOUND_SETTINGS_URL: Partial<Record<NodeJS.Platform, string>> = {
+  darwin: 'x-apple.systempreferences:com.apple.Sound-Settings.extension',
+  win32: 'ms-settings:sound',
 };
 
 /* ---------- Gọi server AI trên máy (Ollama, LM Studio, whisper.cpp) thay cho fetch của renderer ----------

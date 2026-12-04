@@ -30,6 +30,9 @@ import { avatar, avatars, mascot, statusBadge } from '../shell/widgets';
 import { folderSuggestHtml } from './folder-suggest';
 import { noteFolderItems } from './folders';
 import { tagClusterHtml } from './tags';
+import { LANGUAGE_NAMES } from '../i18n';
+import { langCode } from '../transcript/whisper-lang';
+import { micWarnHtml } from '../recording/mic-warn';
 import { t } from '../i18n';
 import { docHtml, docTabButton } from '../docs/view';
 import { previewHtml } from '../media/view';
@@ -107,7 +110,7 @@ export function transcriptPaneHtml(n) {
   const body = lines ? `<div class="transcript" id="transcript-list" role="list" aria-label="${t('editor.t.listLabel')}" ${windowAttrs(n, w)}>${lines}${isRec && !rec.paused ? `<div class="t-line t-live"><span></span><span class="od-field"><span class="t-typing" aria-label="${t('editor.t.listening')}"><i></i><i></i><i></i></span><span class="t-interim" id="t-interim" aria-live="polite"></span></span></div>` : ''}</div>`
     : isRec ? `<div class="listen-state">${mascot(rec.paused ? 'idle' : 'listening')}<strong>${rec.paused ? t('editor.t.paused') : t('editor.t.listeningNow')}</strong><span class="small">${n.tsource === 'whisper-pending' && !liveOn() ? t('editor.t.whisperAfter') : t('editor.t.appearsHere')}</span><span class="t-interim" id="t-interim" aria-live="polite"></span></div>`
     : `<div class="listen-state">${mascot('sleep')}<strong>${t('editor.t.none')}</strong><span class="small">${t('editor.t.noneHint')}</span>${rec.active ? '' : `<span class="od-cluster" style="--od-gap:8px;justify-content:center"><button class="btn btn-primary btn-sm" data-action="rec-start" data-note="${n.id}">${icon('mic', 'icon icon-sm')}${t('editor.t.recordNow')}</button><button class="btn btn-sm" data-action="import-audio" data-note="${n.id}">${icon('download', 'icon icon-sm')}${t('editor.t.upload')}</button></span>`}</div>`;
-  return `<div class="pane-head"><h3>${t('editor.t.heading')}</h3>${n.transcript.length ? `<span class="small muted od-nowrap t-count">${t('editor.t.count', { count: n.transcript.length })}</span><button class="btn btn-icon btn-sm" data-action="copy-transcript" data-note="${n.id}" aria-label="${t('editor.t.copy')}">${icon('copy', 'icon icon-sm')}</button>` : ''}</div>${audioStripHtml(n)}${tSourceHtml(n)}${marksHtml(n)}<div class="pane-body" id="transcript-body">${body}</div>`;
+  return `<div class="pane-head"><h3>${t('editor.t.heading')}</h3>${n.transcript.length ? `<span class="small muted od-nowrap t-count">${t('editor.t.count', { count: n.transcript.length })}</span><button class="btn btn-icon btn-sm" data-action="copy-transcript" data-note="${n.id}" aria-label="${t('editor.t.copy')}">${icon('copy', 'icon icon-sm')}</button>` : ''}</div>${isRec ? micWarnHtml('pane') : ''}${audioStripHtml(n)}${tSourceHtml(n)}${marksHtml(n)}<div class="pane-body" id="transcript-body">${body}</div>`;
 }
 function enhancedHtml(n) {
   const vs = versionsOf(n); const viewId = (ui.viewVer || {})[n.id] || n.vActive; let vi = vs.findIndex(v => v.id === viewId); if (vi < 0) vi = vs.length - 1;
@@ -198,7 +201,15 @@ function tSourceHtml(n) {
     : n.tsource === 'browser-local' ? [icon('mic', 'icon icon-sm'), t('editor.src.browserLocal'), t('editor.src.onDevice'), 'badge-done']
     : n.tsource === 'browser' ? [icon('globe', 'icon icon-sm'), t('editor.src.browser'), t('editor.src.sentOut'), 'badge-raw']
     : n.tsource === 'model-sample' ? [icon('sparkles', 'icon icon-sm'), sttLabel(), t('editor.src.sample'), 'badge-later'] : [icon('notes', 'icon icon-sm'), t('editor.src.builtIn'), t('editor.src.sampleBadge'), 'badge-later'];
-  return `<div class="t-source">${src[0]}<span class="od-fill od-truncate">${t('editor.src.line', { src: esc(src[1]) })}${live ? ' · ' + t('editor.src.live') : ''}</span><span class="badge ${src[3]}">${src[2]}</span></div>`;
+  return `<div class="t-source">${src[0]}<span class="od-fill od-truncate">${t('editor.src.line', { src: esc(src[1]) })}${live ? ' · ' + t('editor.src.live') : ''}</span><span class="badge ${src[3]}">${src[2]}</span></div>${tLangHtml(n)}`;
+}
+/* Ngôn ngữ whisper đã dùng và nút chép lại bằng ngôn ngữ kia (#63). Không còn file ghi âm hay đang ghi thì không có nút. */
+function tLangHtml(n) {
+  if (n.tsource !== 'whisper-local' || !n.whisper) return '';
+  const code = langCode(n.whisper.lang); if (!code) return '';
+  const other = code === 'vi' ? 'en' : 'vi';
+  const can = !!n.audio && !(rec.active && rec.noteId === n.id);
+  return `<div class="t-lang" data-lang="${code}">${icon('globe', 'icon icon-sm')}<span class="od-fill od-truncate">${t(n.whisper.auto && !n.whisper.chosen ? 'editor.lang.auto' : 'editor.lang.fixed', { lang: LANGUAGE_NAMES[code] })}</span>${can ? `<button class="btn btn-sm btn-ghost" data-action="whisper-run" data-note="${n.id}" data-lang="${other}">${icon('refresh', 'icon icon-sm')}${t(other === 'en' ? 'editor.lang.redoEn' : 'editor.lang.redoVi')}</button>` : ''}</div>`;
 }
 function audioStripHtml(n) {
   if (n.audio) return `<div class="audio-strip"><audio id="note-audio" controls preload="metadata" data-audio-id="${n.audio.id}" aria-label="${t('editor.audio.label', { title: esc(n.title) })}"></audio><div class="audio-meta"><span class="small muted od-nowrap">${fmtTimer(n.audio.duration)} · ${fmtBytes(n.audio.size)} · .${audioExt(n.audio.mime)}</span><span class="od-cluster" style="--od-gap:8px"><button class="btn btn-sm" data-action="whisper-run" data-note="${n.id}" ${rec.active && rec.noteId === n.id ? 'aria-disabled="true"' : ''}>${icon('sparkles', 'icon icon-sm')}${n.tsource === 'whisper-local' ? t('editor.audio.retranscribe') : t('editor.audio.transcribe')}</button><button class="btn btn-sm" data-action="download-audio" data-note="${n.id}">${icon('download', 'icon icon-sm')}${t('editor.audio.download')}</button></span></div></div>`;

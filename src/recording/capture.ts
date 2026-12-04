@@ -31,6 +31,7 @@ import { autoProcess, procEnd, procStart } from '../processing';
 import { bridge, type SysAudioKind } from '../platform/bridge';
 import { startSysAudio, stopSysAudio, SYSAUDIO_PERM_GUIDE, sysAudioNode, tryDisplayMedia, type SysAudioSession } from './sysaudio';
 import { precheckModal } from './precheck';
+import { frameLevel, MIC_WINDOW, micSilenceStart, micSilenceStep } from './mic-silence';
 import { reviewModal } from './review';
 import { checkRecovery } from './recovery';
 import { t } from '../i18n';
@@ -146,6 +147,8 @@ async function capture(n, micStream) {
     try { media.ctx = sys ? new AC({ sampleRate: sys.sampleRate }) : new AC(); } catch (e) { media.ctx = new AC(); }
     media.analyser = media.ctx.createAnalyser(); media.analyser.fftSize = 512;
     const micSrc = media.ctx.createMediaStreamSource(micStream); micSrc.connect(media.analyser); tapSrc = micSrc;
+    // Chỉ nghe micro (analyser trên nghe cả âm thanh của máy): phát hiện micro gửi im lặng (#67)
+    media.micAnalyser = media.ctx.createAnalyser(); media.micAnalyser.fftSize = MIC_WINDOW; micSrc.connect(media.micAnalyser);
     const ended = () => { if (rec.active) toast(sysAudioEndedText(), 'info', 4000); };
     const other = sys ? await sysAudioNode(media.ctx, sys, ended) : disp ? media.ctx.createMediaStreamSource(new MediaStream(disp.getAudioTracks())) : null;
     if (other) {
@@ -158,17 +161,18 @@ async function capture(n, micStream) {
     }
   } catch (e) {
     if (media.ctx) media.ctx.close().catch(() => {});
-    media.ctx = null; media.analyser = null; recStream = micStream;
+    media.ctx = null; media.analyser = null; media.micAnalyser = null; recStream = micStream;
     if (disp || sys) { stopStream(disp); disp = null; stopSysAudio(sys); sys = null; toast(sysAudioMixFailText(), 'error', 4000); }
     // Chỉ ghi micro: dựng lại analyser nghe micro để mức âm và phát hiện im lặng vẫn chạy. Lỗi nữa thì để null, recWatch bỏ qua phần đo tiếng
     try {
       const AC = window.AudioContext || (window as any).webkitAudioContext;
       media.ctx = new AC(); media.analyser = media.ctx.createAnalyser(); media.analyser.fftSize = 512;
       const micOnly = media.ctx.createMediaStreamSource(micStream); micOnly.connect(media.analyser);
+      media.micAnalyser = media.ctx.createAnalyser(); media.micAnalyser.fftSize = MIC_WINDOW; micOnly.connect(media.micAnalyser);
       tapSrc = micOnly; tapStereo = false;
     } catch (e2) {
       if (media.ctx) media.ctx.close().catch(() => {});
-      media.ctx = null; media.analyser = null; tapSrc = null;
+      media.ctx = null; media.analyser = null; media.micAnalyser = null; tapSrc = null;
     }
   }
   media.stream = micStream; media.display = disp; media.sys = sys; media.channels = disp || sys ? 'mic+system' : ''; media.mime = pickMime(); media.chunks = []; media.dirty = false;
@@ -196,8 +200,8 @@ async function capture(n, micStream) {
   levelLoop(); beginRec(n, 'real'); guardsOn(n);
 }
 export function beginRec(n, mode) {
-  Object.assign(rec, { noteId: n.id, active: true, paused: false, seconds: 0, lineIdx: 0, mode, speaker: 'me' });
-  rec.timer = setInterval(() => { if (rec.paused) return; rec.seconds++; $$('[data-rec-timer]').forEach(el => el.textContent = fmtTimer(rec.seconds)); hearTick(); recWatch(); }, 1000);
+  Object.assign(rec, { noteId: n.id, active: true, paused: false, seconds: 0, lineIdx: 0, mode, speaker: 'me', micWarn: '' }); media.micSilence = micSilenceStart();
+  rec.timer = setInterval(() => { if (rec.paused) return; rec.seconds++; $$('[data-rec-timer]').forEach(el => el.textContent = fmtTimer(rec.seconds)); hearTick(); micTick(); recWatch(); }, 1000);
   const sp = mode === 'real' ? media.speech : 'sample';
   n.tsource = sp === 'local' ? 'browser-local' : sp === 'cloud' ? 'browser' : (mode === 'real' ? (usesWhisper() ? 'whisper-pending' : 'model-sample') : 'sample'); save();
   if (sp === 'local' || sp === 'cloud') speechStart(n, sp === 'local'); else if (n.tsource !== 'whisper-pending') scheduleLine();
@@ -269,6 +273,16 @@ function readLevel() {
 }
 /* Đo tiếng mỗi giây trong rec.timer: cửa sổ ẩn thì requestAnimationFrame ngừng, levelLoop không chạy */
 function hearTick() { if (readLevel() > 0.08) media.lastVoice = Date.now(); }
+/** Micro gửi im lặng (#67): đo khung mới nhất của analyser chỉ nghe micro. Không đo được (ghi mẫu, không có analyser,
+    context không chạy) thì không báo và đếm lại từ đầu, như ensureLiveMic coi micro là ổn khi không đo được. */
+export function micTick(now = Date.now()) {
+  const an = media.micAnalyser;
+  if (rec.mode !== 'real' || !an || !media.ctx || media.ctx.state !== 'running') { media.micSilence = micSilenceStart(); setMicWarn(''); return; }
+  if (!media.micSilence) media.micSilence = micSilenceStart();
+  const l = frameLevel(an);
+  setMicWarn(micSilenceStep(media.micSilence, l.peak, l.rms, now));
+}
+function setMicWarn(w: string) { if ((rec.micWarn || '') === w) return; rec.micWarn = w; render(); }
 function levelLoop() {
   cancelAnimationFrame(media.raf);
   if (!media.analyser) return;
@@ -284,6 +298,8 @@ export function recTogglePause() {
   rec.paused = !rec.paused;
   if (media.recorder && media.recorder.state !== 'inactive') { try { rec.paused ? media.recorder.pause() : media.recorder.resume(); } catch (e) { /* không hỗ trợ tạm dừng */ } }
   const n = noteById(rec.noteId);
+  // Tạm dừng: ẩn cảnh báo micro im lặng, tiếp tục thì đếm lại từ 0
+  media.micSilence = micSilenceStart(); rec.micWarn = '';
   if (media.live) { if (rec.paused) media.live.session.pause(); else media.live.session.resume(); }
   if (rec.paused) { speechStop(); clearTimeout(rec.lineTimer); }
   else { media.lastVoice = Date.now(); if (n && /^browser/.test(n.tsource)) speechStart(n, n.tsource === 'browser-local'); else if (!n || n.tsource !== 'whisper-pending') scheduleLine(); }
@@ -314,7 +330,7 @@ export async function liveDone(n, tail: Promise<LiveResult>) {
 export function recStop(opts: Record<string, any> = {}) {
   const n = noteById(rec.noteId); const seconds = rec.seconds; const mode = rec.mode;
   clearInterval(rec.timer); clearTimeout(rec.lineTimer); speechStop(); cancelAnimationFrame(media.raf);
-  Object.assign(rec, { active: false, paused: false, noteId: null, seconds: 0, lineIdx: 0, mode: null });
+  Object.assign(rec, { active: false, paused: false, noteId: null, seconds: 0, lineIdx: 0, mode: null, micWarn: '' });
   const next = () => {
     if (n && mode === 'real' && n.audio) { if (opts.silentReview) return; if (state.settings.autoEnhance) autoProcess(n); else reviewModal(n); return; }
     if (n && (n.raw.trim() || n.transcript.length) && state.settings.autoEnhance) enhance(n.id, { auto: true });
@@ -351,7 +367,7 @@ export function recStop(opts: Record<string, any> = {}) {
       // finish() xoá ngay sau khi ghi chú trỏ tới file mới đã lưu
       guardsPause();
       const channels = media.channels;
-      Object.assign(media, { stream: null, display: null, sys: null, channels: '', recorder: null, chunks: [], ctx: null, analyser: null });
+      Object.assign(media, { stream: null, display: null, sys: null, channels: '', recorder: null, chunks: [], ctx: null, analyser: null, micAnalyser: null, micSilence: null });
       // Xoá toàn bộ dữ liệu: onstop chạy sau AudioDB.clear(), lưu lúc này sẽ để lại file không thuộc ghi chú nào
       if (opts.discard) { clearPending(); if (tail) live.session.abort(); return; }
       // Lần lưu mẩu đang dở phải xong trước, không thì nó ghi một mẩu sau khi finish() đã xoá
