@@ -26,6 +26,7 @@
     "test:e2e:electron": "playwright test tests/e2e/electron",
     "test:e2e:offline": "playwright test --config playwright.offline.config.ts",
     "test:parity": "playwright test tests/e2e/parity.spec.ts",
+    "test:wer": "vitest run --config tests/wer/vitest.config.ts",
     "extract:prototype": "node scripts/extract-prototype.mjs",
     "icons:build": "node scripts/build-icons.mjs",
     "electron:dev": "tsc -p electron && node electron/dev.mjs",
