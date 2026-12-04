@@ -44,8 +44,8 @@ describe('electron/secret-read: đọc key đã lưu', () => {
 
 describe('electron/main.ts nối secret-read vào IPC cu-not:secret', () => {
   const main = readFileSync(path.resolve(import.meta.dirname, '../../electron/main.ts'), 'utf8');
-  it("op 'has' trả thêm unreadable; op 'unreadable' trả danh sách id", () => {
-    expect(main).toMatch(/op === 'has'\) \{ const k = keyState\(id\); e\.returnValue = \{ has: !!k\.key, hint: keyHint\(k\.key\), unreadable: k\.unreadable \}/);
+  it("op 'has' trả thêm unreadable: true chỉ khi key hỏng (giữ nguyên { has, hint } như cũ); op 'unreadable' trả danh sách id", () => {
+    expect(main).toMatch(/op === 'has'\) \{ const k = keyState\(id\); e\.returnValue = \{ has: !!k\.key, hint: keyHint\(k\.key\), \.\.\.\(k\.unreadable \? \{ unreadable: true \} : \{\}\) \}/);
     expect(main).toMatch(/op === 'unreadable'\) \{ e\.returnValue = unreadableIds\(readSecrets\(\), ok, decryptKey\)/);
     // storedKey (dùng khi gọi API) đi qua cùng hàm đọc
     expect(main).toMatch(/function storedKey\(id: string\) \{ return keyState\(id\)\.key; \}/);

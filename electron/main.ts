@@ -208,7 +208,7 @@ function setupSecrets() {
       if (op === 'unreadable') { e.returnValue = unreadableIds(readSecrets(), ok, decryptKey); return; }
       if (!ok || typeof id !== 'string' || !id) { e.returnValue = op === 'has' ? { has: false, hint: '' } : false; return; }
       const s = readSecrets();
-      if (op === 'has') { const k = keyState(id); e.returnValue = { has: !!k.key, hint: keyHint(k.key), unreadable: k.unreadable }; return; }
+      if (op === 'has') { const k = keyState(id); e.returnValue = { has: !!k.key, hint: keyHint(k.key), ...(k.unreadable ? { unreadable: true } : {}) }; return; }
       if (op === 'set' && typeof value === 'string') { saveKey(id, value); e.returnValue = true; return; }
       if (op === 'delete') { if (id in s) { delete s[id]; writeSecrets(); } e.returnValue = true; return; }
       e.returnValue = false;
