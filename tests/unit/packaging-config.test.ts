@@ -84,9 +84,19 @@ const ACTION_SHA = /^[\w.-]+\/[\w.-]+(?:\/[\w./-]+)?@[0-9a-f]{40}$/;
 const usesOf = (wf: any) => Object.values(wf.jobs).flatMap((j: any) => (j.steps || []).map((s: any) => s.uses).filter(Boolean));
 
 describe('release.yml: tag v* → 3 OS song song → GitHub Release draft', () => {
-  it('chỉ chạy khi push tag v*, không chạy trên branch hay PR', () => {
-    expect(Object.keys(release.on)).toEqual(['push']);
+  it('chạy khi push tag v* hay bấm Run workflow (build thử); không chạy trên push branch hay PR', () => {
+    expect(Object.keys(release.on).sort()).toEqual(['push', 'workflow_dispatch']);
     expect(release.on.push).toEqual({ tags: ['v*'] });
+  });
+  it('build thử (Run workflow) không publish: job publish và bước so tag chỉ chạy khi có tag', () => {
+    expect(release.jobs.publish.if).toBe("github.ref_type == 'tag'");
+    const tagCheck = release.jobs.build.steps.find((s: any) => s.name === 'Tag matches package.json version');
+    expect(tagCheck.if).toBe("github.ref_type == 'tag'");
+  });
+  it('kiểm AppImage không mang package-type=deb (electron-updater sẽ chọn sai DebUpdater)', () => {
+    const step = release.jobs.build.steps.find((s: any) => /appimage-extract/.test(s.run || ''));
+    expect(step.if).toBe("runner.os == 'Linux'");
+    expect(step.run).toContain('package-type');
   });
   it('quyền tối thiểu: mặc định không có quyền, contents: write chỉ ở job publish', () => {
     expect(release.permissions).toEqual({});
@@ -129,7 +139,8 @@ describe('release.yml: tag v* → 3 OS song song → GitHub Release draft', () =
   });
   it('ghi chú lấy từ CHANGELOG.md mục của phiên bản; tag phải khớp version trong package.json', () => {
     const runs = release.jobs.build.steps.map((s: any) => s.run || '').join('\n');
-    expect(runs).toContain('node scripts/release-notes.mjs "$GITHUB_REF_NAME"');
+    expect(runs).toContain('node scripts/release-notes.mjs "$tag"');
+    expect(runs).toContain('tag="$GITHUB_REF_NAME"');
     expect(runs).toContain("require('./package.json').version");
     expect(release.jobs.publish.steps.map((s: any) => s.run || '').join('\n')).toContain('--notes-file notes.md');
   });
@@ -159,6 +170,11 @@ describe('release-notes.mjs', () => {
   });
   it('CHANGELOG.md thật có mục cho version trong package.json', () => {
     expect(changelogSection(read('CHANGELOG.md'), pkg.version)).not.toBe('');
+  });
+  it('mục của version hiện tại nói đúng bản sắp phát hành: tên Tawny, đủ 3 OS (review #111: ghi chú cũ nói "chỉ Mac, tên Cú Nốt")', () => {
+    const sec = changelogSection(read('CHANGELOG.md'), pkg.version);
+    for (const w of ['Tawny', 'macOS', 'Windows', 'Linux']) expect(sec, w).toContain(w);
+    expect(sec).not.toMatch(/named \*Cú Nốt\*/);
   });
 });
 
