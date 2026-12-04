@@ -1,5 +1,5 @@
 {
-  "total": 435,
+  "total": 433,
   "folders": {
     "src/agents": 1,
     "src/ai": 25,
@@ -12,7 +12,6 @@
     "src/router": 2,
     "src/screens": 91,
     "src/transcript": 31,
-    "tests/e2e": 1,
-    "tests/unit": 35
+    "tests/unit": 34
   }
 }

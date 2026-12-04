@@ -94,7 +94,7 @@ test.describe('đồng hồ giả chạy nhanh', () => {
   test.beforeEach(async ({ page }) => {
     await page.addInitScript(() => {
       const orig = AnalyserNode.prototype.getByteTimeDomainData;
-      AnalyserNode.prototype.getByteTimeDomainData = function (this: AnalyserNode, b: Uint8Array) { if ((window as any).__silent) { b.fill(128); return; } return orig.call(this, b); } as any;
+      AnalyserNode.prototype.getByteTimeDomainData = function (this: AnalyserNode, b: Uint8Array<ArrayBuffer>) { if ((window as any).__silent) { b.fill(128); return; } return orig.call(this, b); } as any;
     });
   });
 

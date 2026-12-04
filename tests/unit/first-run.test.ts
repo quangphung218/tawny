@@ -1,6 +1,6 @@
 import { freezeTime, mem, modalTitle, mountApp, toasts } from './helpers/env';
 import { ollamaStream, sumJSON } from './helpers/llm';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, type MockInstance, vi } from 'vitest';
 // save() thật nuốt lỗi bộ nhớ; bật saveFails để giả lần lưu ném lỗi
 const saveFails = vi.hoisted(() => ({ on: false }));
 vi.mock('../../src/data/save', async orig => {
@@ -316,7 +316,7 @@ describe('first-run: đọc tiến độ qua #sr-live ở đúng chỗ bước x
   const sr = () => $('#sr-live')?.textContent;
   // Mọi nhà cung cấp đều tóm tắt thật: Ollama giả bằng fetch mock, không gọi mạng.
   // Không còn model mặc định nên đặt sẵn một model như người dùng đã chọn sau khi kết nối.
-  let fetchMock: ReturnType<typeof vi.spyOn>;
+  let fetchMock: MockInstance<typeof fetch>;
   beforeEach(() => { state.settings.firstRun = { dismissed: false, done: {} }; Object.assign(aiCfg().llm, { provider: 'ollama', model: 'qwen2.5:7b' }); fetchMock = vi.spyOn(globalThis, 'fetch').mockImplementation(async () => ollamaStream(sumJSON('A'))); open('#/home'); });
   afterEach(() => { fetchMock.mockRestore(); });
 
