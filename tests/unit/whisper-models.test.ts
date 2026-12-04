@@ -243,6 +243,11 @@ describe.runIf(process.platform !== 'win32')('đổi model: request sau chạy w
     await new Promise(r => setTimeout(r, 500));
     expect(lines(MODELS)).toEqual([bundled]);
     expect(await call(endpoint + '/')).toBe('down');
+    // Log: sau khi dừng vì đổi model, không có lần chạy nào với model cũ
+    const log = readFileSync(whisper.whisperLogFile(), 'utf8');
+    const after = log.slice(log.lastIndexOf('stopping whisper-server: speech model changed'));
+    expect(after).toContain('speech model changed');
+    expect(after).not.toContain(`-m ${bundled}`);
     const u = await whisper.useWhisper(endpoint + '/inference');
     expect(u?.ok).toBe(true); u?.release();
     expect(lines(MODELS)).toEqual([bundled, mine]);
