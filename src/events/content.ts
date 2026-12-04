@@ -3,6 +3,7 @@ import { state } from '../core/state';
 import { toast } from '../core/toast';
 import { noteById } from '../data/query';
 import { save } from '../data/save';
+import { onAgentClick } from '../agents/view';
 import { docPicker, exportDoc, flushDocInput, onDocInput, printDoc, removeDoc, runDoc } from '../docs/view';
 import { t } from '../i18n';
 import { exportNoteZip } from '../media/export';
@@ -17,6 +18,8 @@ import { render } from '../router';
 export function onContentClick(e: MouseEvent) {
   const btn = (e.target as HTMLElement).closest('[data-action]') as HTMLElement | null; if (!btn) return;
   if (btn.getAttribute('aria-disabled') === 'true') return;
+  // Agent trên máy (#55, src/agents/view.ts)
+  if (onAgentClick(btn)) return;
   const a = btn.dataset.action; const n = btn.dataset.note ? noteById(btn.dataset.note) : null;
   switch (a) {
     case 'doc-open': if (n) docPicker(n.id); break;

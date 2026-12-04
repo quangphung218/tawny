@@ -95,4 +95,14 @@ export const vi: Record<keyof typeof en, string> = {
   'menu.help': 'Trợ giúp',
   'menu.shortcuts': 'Phím tắt',
   'menu.guide': 'Hướng dẫn sử dụng',
+
+  'agents.pickDir': 'Chọn thư mục làm việc cho agent',
+  'agents.save.ok': 'Lưu lệnh',
+  'agents.save.cancel': 'Huỷ',
+  'agents.save.message': 'Lưu lệnh agent “{name}”?',
+  'agents.save.detail': 'Mỗi lần gửi ghi chú cho agent này, Tawny chạy lệnh sau trên máy:\n\n{command}\n\nChỉ lưu lệnh đáng tin.',
+  'agents.warn.ok': 'Đã hiểu, tiếp tục',
+  'agents.warn.cancel': 'Huỷ',
+  'agents.warn.message': 'Agent đọc và sửa được file',
+  'agents.warn.detail': 'Agent chạy trên máy bằng tài khoản đang đăng nhập. Agent đọc, ghi được file trong thư mục đã chọn và chạy lệnh ở đó. Agent có thể gửi ghi chú và các file đó lên dịch vụ đám mây của chính nó. Tawny không giới hạn việc agent làm.',
 };

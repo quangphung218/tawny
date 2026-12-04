@@ -20,6 +20,7 @@ import { save } from '../data/save';
 import { noteMarkdown } from '../export';
 import { focusables } from '../overlays/focus';
 import { openMenu } from '../overlays/menu';
+import { agentsAvailable } from '../agents/view';
 import { openModal } from '../overlays/modal';
 import { audioExt, audioURL } from '../recording/files';
 import { attachTimes, lineTime, TIME_KEYS } from '../transcript/times';
@@ -162,6 +163,8 @@ export function noteMenu(noteId, btn: HTMLElement) {
     { label: t('editor.menu.move'), icon: 'folder', action: 'move-note', data, sub: () => noteFolderItems(n) },
     { label: t('editor.menu.duplicate'), icon: 'copy', action: 'duplicate-note', data },
     { label: t('docs.menu.write'), icon: 'sparkles', action: 'doc-open', data, dialog: true },
+    // Agent CLI trên máy (#55): chỉ bản desktop
+    ...(agentsAvailable() ? [{ label: t('agents.menu.send'), icon: 'send', action: 'agent-open', data, dialog: true }] : []),
     { label: t('media.menu.insert'), icon: 'upload', action: 'media-insert', data },
     { label: t('editor.menu.clearTranscript', { count: n.transcript.length }), icon: 'refresh', action: 'clear-transcript', data, disabled: !n.transcript.length },
     { label: t('editor.menu.delete'), icon: 'trash', action: 'delete-note', data, danger: true, dialog: true },

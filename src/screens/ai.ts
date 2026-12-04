@@ -14,6 +14,7 @@ import { keyMask, keysInKeychain, keyUnreadable } from '../platform/secrets';
 import { render } from '../router';
 import { getLocale, LANGUAGE_NAMES, t } from '../i18n';
 import { hasModelManager, modelsTableHtml } from '../desktop/whisper-models';
+import { agentsSection } from '../agents/view';
 
 /* ---------- Chỉ trên máy: luồng dữ liệu ---------- */
 const flowBadges = () => ({ local: ['badge-done', t('aiScreen.flow.local')], cloud: ['badge-raw', t('aiScreen.flow.cloud')], mixed: ['badge-soon', t('aiScreen.flow.mixed')] });
@@ -122,6 +123,7 @@ export function renderAI() {
       <li><span class="vs-icon" aria-hidden="true">${icon('sparkles')}</span><span class="od-field"><strong>${t('aiScreen.flow.llm')}</strong><span>${esc(llmLabel())}${cfg.llm.chat && cfg.llm.chat.on ? t('aiScreen.flow.chat', { model: esc(cfg.llm.chat.model) }) : ''} · ${realLlm ? t('aiScreen.flow.live') : llmNote()}</span></span></li>
     </ol>
     <div class="ai-grid">${slotHtml('stt', t('aiScreen.slot.sttTitle'), t('aiScreen.slot.sttSub'))}${slotHtml('llm', t('aiScreen.slot.llmTitle'), t('aiScreen.slot.llmSub'))}</div>
+    ${agentsSection()}
   </section>`;
 }
 function readAIForm(f) {

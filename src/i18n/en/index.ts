@@ -33,6 +33,7 @@ import sample from './sample';
 import updates from './updates';
 import docs from './docs';
 import media from './media';
+import agents from './agents';
 
 /* Từ điển nguồn: kiểu của mọi key lấy từ đây (src/i18n/types.ts). */
-export const en = { common, shell, core, home, notes, editor, settings, aiScreen, templates, tags, tasks, folders, recordings, onboarding, firstRun, restore, folderSuggest, events, overlays, recording, transcript, ai, prompts, detect, exporter, desktop, data, config, platform, calendar, popup, sample, updates, docs, media };
+export const en = { common, shell, core, home, notes, editor, settings, aiScreen, templates, tags, tasks, folders, recordings, onboarding, firstRun, restore, folderSuggest, events, overlays, recording, transcript, ai, prompts, detect, exporter, desktop, data, config, platform, calendar, popup, sample, updates, docs, media, agents };
