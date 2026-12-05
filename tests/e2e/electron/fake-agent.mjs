@@ -7,7 +7,7 @@
    - FAKE_AGENT_MODE=stubborn: bỏ qua SIGINT (test SIGKILL).
    - FAKE_AGENT_MODE=fail: in chữ thường rồi thoát mã 3.
    - FAKE_AGENT_MODE=plain: in chữ thường (không JSON), prompt lấy từ stdin nếu không có tham số.
-   FAKE_AGENT_LOG: ghi argv (JSON) và prompt nhận được, và mỗi lần --version ({ version: true }), để test kiểm. */
+   FAKE_AGENT_LOG: ghi argv (JSON), prompt nhận được, biến GEMINI_CLI_TRUST_WORKSPACE (trust), và mỗi lần --version ({ version: true }), để test kiểm. */
 import { appendFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 
@@ -30,7 +30,7 @@ async function readPrompt() {
 }
 
 const prompt = await readPrompt();
-if (process.env.FAKE_AGENT_LOG) appendFileSync(process.env.FAKE_AGENT_LOG, JSON.stringify({ args, prompt, cwd: process.cwd(), pid: process.pid }) + '\n');
+if (process.env.FAKE_AGENT_LOG) appendFileSync(process.env.FAKE_AGENT_LOG, JSON.stringify({ args, prompt, cwd: process.cwd(), pid: process.pid, trust: process.env.GEMINI_CLI_TRUST_WORKSPACE ?? null }) + '\n');
 
 if (MODE === 'slow' || MODE === 'stubborn') {
   process.on('SIGINT', () => { if (MODE === 'stubborn') return; process.stdout.write('interrupted\n'); process.exit(130); });

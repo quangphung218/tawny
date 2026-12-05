@@ -3,7 +3,7 @@ import { tmpdir, userInfo } from 'node:os';
 import path from 'node:path';
 import { afterAll, describe, expect, it } from 'vitest';
 import {
-  agentText, baseEnv, buildArgs, commandOk, diffSnapshots, findOnPath, loginArgv, loginPath, MAX_ARG_BYTES, posixShell, readVersion,
+  agentText, baseEnv, BUILTIN_AGENTS, buildArgs, commandOk, diffSnapshots, findOnPath, loginArgv, loginPath, MAX_ARG_BYTES, posixShell, readVersion,
   snapshot, splitTemplate, startAgent, type RunEnd,
 } from '../../electron/agent-runner';
 
@@ -52,6 +52,18 @@ describe('buildArgs', () => {
   });
   it('lệnh hỏng: template', () => {
     for (const tpl of ['', '   ', `a 'b`, './rel/agent {prompt}', 'sh;rm {prompt}', '{prompt}']) expect(buildArgs(tpl, 'p', '/w'), tpl).toEqual({ ok: false, kind: 'template' });
+  });
+  it('mẫu có sẵn chạy được ở thư mục thường: Codex kèm --skip-git-repo-check, Gemini kèm biến trust; không cờ bỏ qua quyền', () => {
+    const tpl = (id: string) => BUILTIN_AGENTS.find(a => a.id === id)!;
+    // codex exec từ chối chạy ngoài git repo nếu thiếu cờ này
+    expect(buildArgs(tpl('codex').template, 'p', '/w')).toEqual({ ok: true, cmd: 'codex', args: ['exec', '--skip-git-repo-check', 'p'], stdin: null });
+    // Gemini ≥ 0.40 thoát lỗi ở thư mục chưa trust; --skip-trust làm bản < 0.40 báo tham số lạ nên đi qua biến môi trường
+    expect(buildArgs(tpl('gemini').template, 'p', '/w')).toEqual({ ok: true, cmd: 'gemini', args: ['-p', 'p'], stdin: null });
+    expect(tpl('gemini').env).toEqual({ GEMINI_CLI_TRUST_WORKSPACE: 'true' });
+    for (const a of BUILTIN_AGENTS) {
+      expect(a.template, a.id).not.toMatch(/dangerously|bypass|full-auto|yolo|--yes|approval-mode|--sandbox|skip-trust/);
+      if (a.id !== 'gemini') expect(a.env, a.id).toBeUndefined();
+    }
   });
   it('commandOk: tên trần hoặc đường dẫn tuyệt đối', () => {
     expect(commandOk('claude')).toBe(true); expect(commandOk('/opt/x/claude')).toBe(true);
