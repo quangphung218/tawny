@@ -115,13 +115,13 @@ export function whisperForm(wav: Blob) {
 export async function whisperSegment(wav: Blob, signal?: AbortSignal, kind: 'live' | 'preview' = 'live') {
   wjob.inflight++;
   try {
-    const send = async () => {
-      const res = await whisperInference(whisperURL(), whisperForm(wav), signal);
-      if (!res.ok) throw Object.assign(new Error('http'), { status: res.status });
-      return await res.json();
-    };
-    return kind === 'preview' ? await whisperGate.tryRun(send) : await whisperGate.run('live', signal, send);
+    if (kind === 'preview') return await whisperGate.tryRun(async () => segmentJson(await whisperInference(whisperURL(), whisperForm(wav), signal)));
+    return await whisperGate.run('live', signal, async () => segmentJson(await whisperInference(whisperURL(), whisperForm(wav), signal)));
   } finally { wjob.inflight--; }
+}
+async function segmentJson(res: Response) {
+  if (!res.ok) throw Object.assign(new Error('http'), { status: res.status });
+  return await res.json();
 }
 const wjob = { ctrl: null, timer: null, inflight: 0 };
 /** whisper-server trả HTTP lỗi cho một request của lượt chép cả file */
