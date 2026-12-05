@@ -2,7 +2,7 @@
 export default {
   docTitle: '{app} — AI meeting notes',
   'top.openMenu': 'Open menu',
-  'top.home': 'Go to home',
+  'top.home': 'Tawny, go to home',
   'top.search': 'Quick search',
   'top.newNote': 'New note',
   'nav.main': 'Main navigation',

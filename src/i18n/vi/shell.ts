@@ -4,7 +4,7 @@ import type { AreaShape } from '../types';
 const vi: AreaShape<'shell'> = {
   docTitle: '{app} — Ghi chú cuộc họp bằng AI',
   'top.openMenu': 'Mở menu',
-  'top.home': 'Về trang chủ',
+  'top.home': 'Tawny, về trang chủ',
   'top.search': 'Tìm nhanh',
   'top.newNote': 'Ghi chú mới',
   'nav.main': 'Điều hướng chính',

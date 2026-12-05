@@ -44,7 +44,7 @@ function tableInner(l: WModelsList) {
   const bundled = l.bundled ? `<li class="wm-row${l.bundled.active ? ' is-active' : ''}" data-wm="bundled"><div class="od-field od-fill"><strong>${esc(l.bundled.file.replace(/^ggml-|\.bin$/g, ''))}</strong><span class="small muted">${t('aiScreen.wm.bundled')}</span><span class="small wm-state">${l.bundled.active ? t('aiScreen.wm.inUse') : t('aiScreen.wm.ready')}</span></div><div class="od-cluster wm-acts">${l.bundled.active ? '' : `<button type="button" class="btn btn-sm btn-primary" data-action="wm-use" data-model="bundled">${icon('check', 'icon icon-sm')}${t('aiScreen.wm.use')}</button>`}</div></li>` : '';
   const none = l.ready ? '' : `<p class="small wm-none" role="status">${icon('info', 'icon icon-sm')}${t('aiScreen.wm.noModel')}</p>`;
   return `${none}<ul class="wm-list" aria-label="${t('aiScreen.wm.label')}">${bundled}${l.models.map(rowHtml).join('')}</ul>
-    <p class="small muted">${l.free !== null ? t('aiScreen.wm.free', { size: fmtSize(l.free) }) + ' · ' : ''}${t('aiScreen.wm.where', { dir: esc(l.dir) })}</p>${importHtml()}`;
+    <p class="small muted wm-where">${l.free !== null ? t('aiScreen.wm.free', { size: fmtSize(l.free) }) + ' · ' : ''}${t('aiScreen.wm.where', { dir: esc(l.dir) })}</p>${importHtml()}`;
 }
 /** Nhập file model (#129): máy không có mạng chép file ggml-*.bin có sẵn. Bridge cũ không có import thì không vẽ. */
 function importHtml() {
