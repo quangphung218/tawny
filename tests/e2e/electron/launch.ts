@@ -1,8 +1,8 @@
 import { execSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, readdirSync, realpathSync, renameSync, rmSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, renameSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { _electron as electron, test, type ElectronApplication, type Page } from '@playwright/test';
+import { _electron as electron, expect, test, type ElectronApplication, type Page } from '@playwright/test';
 
 /* Mở vỏ Electron (electron/main.ts) cho test e2e. dist/ do webServer trong playwright.config.ts build sẵn; ở đây chỉ biên dịch electron/. */
 export const STORE_KEY = 'tawny-v1';
@@ -78,7 +78,7 @@ export async function launchApp(opts: LaunchOpts = {}): Promise<Launched> {
   }, STORE_KEY);
   if (opts.now) await app.context().clock.setFixedTime(opts.now);
   await page.reload();
-  return { app, page, userData, async close() { await closeApp(app); rmSync(userData, { recursive: true, force: true }); } };
+  return { app, page, userData, async close() { await closeApp(app, { userData }); rmSync(userData, { recursive: true, force: true }); } };
 }
 
 /** Đóng app khi đang ghi: trang chặn beforeunload, tiến trình chính hỏi bằng hộp của hệ điều hành (will-prevent-unload) rồi
@@ -88,16 +88,32 @@ export function acceptDialogs(page: Page) {
   page.on('dialog', d => { d.accept().catch(() => {}); });
 }
 
-/** app.close() của Playwright, giới hạn 30 giây. Trên máy CI macOS, tiến trình Electron thỉnh thoảng không thoát sau app.quit()
-    (#137: wipe.spec, menubar-popup.spec chạy tới hết thời gian của test, lần chạy lại thì qua). Quá hạn thì kill tiến trình và
-    ghi cảnh báo vào log, test không đợi tới hết giờ. */
-export async function closeApp(app: ElectronApplication, ms = 30_000) {
+/** Nội dung userData/logs/quit.log: app ghi khi lần thoát vượt hạn chót và bị buộc thoát (#137, #147: electron/main.ts QUIT_LIMIT_MS) */
+export function quitLog(userData: string): string {
+  const f = path.join(userData, 'logs', 'quit.log');
+  return existsSync(f) ? readFileSync(f, 'utf8') : '';
+}
+/** Mọi lần đóng app trong test thoát bình thường, không đi đường quá hạn chót. expect.soft: lỗi vẫn làm test đỏ (in nội dung
+    quit.log, tức bước đang dừng) kể cả khi gọi trong `run?.close().catch(() => {})` của afterEach, afterAll. */
+export function noForcedQuit(userData: string) {
+  expect.soft(quitLog(userData), 'app bị buộc thoát sau hạn chót: bước đang dừng ghi trong userData/logs/quit.log').toBe('');
+}
+
+/** app.close() của Playwright, giới hạn 30 giây, rồi kiểm app không bị buộc thoát (noForcedQuit). Trên máy CI macOS, tiến trình
+    Electron thỉnh thoảng không thoát sau app.quit() (#137: wipe.spec, menubar-popup.spec chạy tới hết thời gian của test, lần
+    chạy lại thì qua). Quá hạn thì kill tiến trình và ghi cảnh báo vào log, test không đợi tới hết giờ.
+    userData: thư mục dữ liệu của app; bỏ trống thì hỏi app trước khi đóng (app đã thoát thì không kiểm được, bỏ qua). */
+export async function closeApp(app: ElectronApplication, opts: { ms?: number; userData?: string } = {}) {
+  const ms = opts.ms ?? 30_000;
+  const userData = opts.userData ?? await app.evaluate(({ app: a }) => a.getPath('userData')).catch(() => '');
   let timer: ReturnType<typeof setTimeout> | undefined;
   const late = new Promise<'late'>(res => { timer = setTimeout(() => res('late'), ms); });
   const r = await Promise.race([app.close().then(() => 'closed' as const), late]).finally(() => clearTimeout(timer));
-  if (r === 'closed') return;
-  const msg = `app.close() quá ${ms / 1000} giây: kill tiến trình Electron (pid ${app.process().pid}) (#137)`;
-  console.warn(msg);
-  try { test.info().annotations.push({ type: 'warning', description: msg }); } catch { /* gọi ngoài test */ }
-  app.process().kill('SIGKILL');
+  if (r !== 'closed') {
+    const msg = `app.close() quá ${ms / 1000} giây: kill tiến trình Electron (pid ${app.process().pid}) (#137)`;
+    console.warn(msg);
+    try { test.info().annotations.push({ type: 'warning', description: msg }); } catch { /* gọi ngoài test */ }
+    app.process().kill('SIGKILL');
+  }
+  if (userData) noForcedQuit(userData);
 }

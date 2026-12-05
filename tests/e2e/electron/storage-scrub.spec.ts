@@ -1,7 +1,7 @@
 import { existsSync, readdirSync, readFileSync, rmSync, statSync } from 'node:fs';
 import path from 'node:path';
 import { _electron as electron, expect, test, type ElectronApplication, type Page } from '@playwright/test';
-import { assertTempUserData, launchApp, ROOT, STORE_KEY } from './launch';
+import { assertTempUserData, closeApp, launchApp, ROOT, STORE_KEY } from './launch';
 
 /* #136: Xoá một ghi chú (hay Xoá lời thoại) rồi thoát: không file nào dưới userData còn tiêu đề hay lời thoại đã xoá
    (localStorage.setItem để bản cũ trong Local Storage/leveldb/*.log tới lần compaction). Ghi chú khác, cài đặt và khoá khác
@@ -32,11 +32,6 @@ async function relaunch(userData: string): Promise<{ app: ElectronApplication; p
   await page.waitForFunction(k => !!localStorage.getItem(k), STORE_KEY);
   return { app, page };
 }
-/** Mọi lần đóng app trong test thoát bình thường, không đi đường quá hạn chót (#137, electron/main.ts QUIT_LIMIT_MS ghi userData/logs/quit.log) */
-function noForcedQuit(userData: string) {
-  const log = path.join(userData, 'logs', 'quit.log');
-  expect(existsSync(log) ? readFileSync(log, 'utf8') : '', 'app bị buộc thoát sau hạn chót: bước đang dừng ghi trong quit.log').toBe('');
-}
 const store = (page: Page) => page.evaluate(k => JSON.parse(localStorage.getItem(k) as string), STORE_KEY);
 
 /** App có ghi chú 1 mang chữ đánh dấu, ghi chú 2 tiêu đề KEEP, một khoá localStorage khác; đã thoát nên dữ liệu nằm trên đĩa */
@@ -50,7 +45,7 @@ async function seeded(): Promise<{ userData: string; id: string; keepId: string 
     return [s.notes[0].id, s.notes[1].id];
   }, [STORE_KEY, TITLE, WORD, KEEP, OTHER_KEY]);
   await run.page.reload();
-  await run.app.close();
+  await closeApp(run.app, { userData: run.userData });
   // Đối chứng: chữ đánh dấu đang nằm trên đĩa, cách quét tìm được
   expect(scan(run.userData, [TITLE, WORD]).length).toBeGreaterThan(0);
   return { userData: run.userData, id: ids[0], keepId: ids[1] };
@@ -68,7 +63,7 @@ async function intactAfterRelaunch(userData: string, keepId: string) {
   expect(s.notes.find((n: any) => n.id === keepId)?.title).toBe(KEEP);
   expect(s.settings.onboarded).toBe(true);
   expect(await b.page.evaluate(k => localStorage.getItem(k), OTHER_KEY)).toBe('keep-me');
-  await b.app.close();
+  await closeApp(b.app, { userData });
   return s;
 }
 
@@ -79,7 +74,7 @@ test('Xoá ghi chú rồi thoát ngay: không file nào dưới userData còn ti
     const a = await relaunch(userData);
     await noteMenu(a.page, id, 'delete-note');
     await expect(a.page.locator('#toast-root')).toContainText('Note deleted.');
-    await a.app.close();
+    await closeApp(a.app, { userData });
     expect(scan(userData, [TITLE, WORD])).toEqual([]);
     expect(existsSync(path.join(userData, RESCUE))).toBe(false);
     const s = await intactAfterRelaunch(userData, keepId);
@@ -95,7 +90,7 @@ test('Xoá lời thoại rồi thoát ngay: lời thoại không còn trên đĩ
     const a = await relaunch(userData);
     await noteMenu(a.page, id, 'clear-transcript');
     await expect(a.page.locator('#toast-root')).toContainText('Transcript deleted.');
-    await a.app.close();
+    await closeApp(a.app, { userData });
     expect(scan(userData, [WORD])).toEqual([]);
     const s = await intactAfterRelaunch(userData, keepId);
     const n = s.notes.find((x: any) => x.id === id);
@@ -126,7 +121,7 @@ test('App bị tắt ngang sau khi localStorage đã bị xoá, trước khi ghi
     expect(s.notes.find((n: any) => n.id === keepId).title).toBe(KEEP);
     expect(await b.page.evaluate(k => localStorage.getItem(k), OTHER_KEY)).toBe('keep-me');
     await expect.poll(() => existsSync(path.join(userData, RESCUE))).toBe(false);
-    await b.app.close();
+    await closeApp(b.app, { userData });
     await intactAfterRelaunch(userData, keepId);
   } finally { rmSync(userData, { recursive: true, force: true }); }
 });
@@ -141,14 +136,13 @@ test('Xoá ghi chú rồi Xoá toàn bộ ngay: sau khi thoát không còn chữ
     await a.page.locator('#s-data [data-action="wipe-all"]').click();
     await a.page.locator('#modal-root [data-action="confirm-ok"]').click();
     await expect(a.page.locator('#toast-root')).toContainText('All data deleted.');
-    await a.app.close();
+    await closeApp(a.app, { userData });
     expect(scan(userData, [TITLE, WORD, KEEP])).toEqual([]);
     expect(existsSync(path.join(userData, RESCUE))).toBe(false);
     const b = await relaunch(userData);
     expect((await store(b.page)).notes).toEqual([]);
-    await b.app.close();
+    await closeApp(b.app, { userData });
     expect(scan(userData, [TITLE, WORD, KEEP])).toEqual([]);
-    noForcedQuit(userData);
   } finally { rmSync(userData, { recursive: true, force: true }); }
 });
 
@@ -165,9 +159,8 @@ test('Thoát app (⌘Q) giữa lúc viết lại: app chờ renderer ghi lại x
       await t.compactStorage(snap);
       setTimeout(() => { for (const k of Object.keys(snap)) localStorage.setItem(k, snap[k]); t.flushStorage(); void t.compactDone(); }, 800);
     });
-    await a.app.close();
+    await closeApp(a.app, { userData });
     expect(existsSync(path.join(userData, RESCUE))).toBe(false);
     await intactAfterRelaunch(userData, keepId);
-    noForcedQuit(userData);
   } finally { rmSync(userData, { recursive: true, force: true }); }
 });

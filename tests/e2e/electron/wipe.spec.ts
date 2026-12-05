@@ -45,7 +45,7 @@ test('Xoá toàn bộ: sau khi thoát, không file nào dưới userData còn ti
     }, [STORE_KEY, TITLE, WORD]);
     await run.page.reload();
     await run.page.evaluate(() => (window as any).tawny.secrets.set('openai', 'sk-test-zebra-0000'));
-    await closeApp(run.app);
+    await closeApp(run.app, { userData });
     // Đối chứng: chữ đánh dấu đang nằm trên đĩa, cách quét tìm được
     expect(scan(userData, [TITLE, WORD]).length).toBeGreaterThan(0);
 
@@ -56,7 +56,7 @@ test('Xoá toàn bộ: sau khi thoát, không file nào dưới userData còn ti
     await a.page.locator('#modal-root [data-action="confirm-ok"]').click();
     await expect(a.page.locator('#toast-root')).toContainText('All data deleted.');
     expect(await a.page.evaluate(() => (window as any).tawny.secrets.has('openai').has)).toBe(false);
-    await closeApp(a.app);
+    await closeApp(a.app, { userData });
     expect(scan(userData, [TITLE, WORD])).toEqual([]);
 
     // Mở lại: trạng thái trống (không nạp ghi chú mẫu, thư mục mẫu), vào onboarding
@@ -67,7 +67,7 @@ test('Xoá toàn bộ: sau khi thoát, không file nào dưới userData còn ti
     expect(s.settings.onboarded).toBe(false);
     await expect(b.page.locator('#onboard-root')).not.toBeEmpty();
     expect(await b.page.evaluate(() => (window as any).tawny.secrets.has('openai').has)).toBe(false);
-    await closeApp(b.app);
+    await closeApp(b.app, { userData });
     expect(scan(userData, [TITLE, WORD])).toEqual([]);
   } finally { rmSync(userData, { recursive: true, force: true }); }
 });
@@ -78,7 +78,7 @@ test('file WAV tạm của lần tách người nói bị buộc dừng được
   const { userData } = run;
   const tmp = mkdtempSync(path.join(tmpdir(), 'tawny-e2e-tmp-'));
   try {
-    await closeApp(run.app);
+    await closeApp(run.app, { userData });
     mkdirSync(path.join(userData, 'tmp'), { recursive: true });
     const inData = path.join(userData, 'tmp', 'tawny-diarize-f3007b6b.wav');
     const inTmp = path.join(tmp, 'tawny-diarize-0a1b2c3d.wav');
@@ -88,7 +88,7 @@ test('file WAV tạm của lần tách người nói bị buộc dừng được
     expect(existsSync(inData)).toBe(false);
     expect(existsSync(inTmp)).toBe(false);
     expect(existsSync(other)).toBe(true);
-    await closeApp(a.app);
+    await closeApp(a.app, { userData });
   } finally { rmSync(userData, { recursive: true, force: true }); rmSync(tmp, { recursive: true, force: true }); }
 });
 
