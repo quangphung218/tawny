@@ -35,9 +35,10 @@ export async function startLiveTap(ctx: AudioContext, src: AudioNode, stereoIsSy
         const data = await whisperSegment(toWav(mono(s)), signal);
         return whisperLines(data, s.sys ? channelEnergy([s.mic, s.sys], LIVE_RATE) : null, prev);
       },
+      // Xem trước chỉ gửi khi whisper-server rảnh (không có đoạn live hay đoạn của lượt chép cả file đang chờ, #61)
       async preview(s, signal) {
-        const data = await whisperSegment(toWav(mono(s)), signal);
-        return whisperLines(data, null).map(l => l[1]).join(' ');
+        const data = await whisperSegment(toWav(mono(s)), signal, 'preview');
+        return data ? whisperLines(data, null).map(l => l[1]).join(' ') : '';
       },
       onLine: sink.onLine,
       onPartial: sink.onPartial,
