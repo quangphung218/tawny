@@ -91,6 +91,21 @@ describe('packContext', () => {
     expect(p.ctx.indexOf('Retro said')).toBeGreaterThan(p.ctx.indexOf('Transcript excerpts'));
     expect(p.ctx.length).toBeLessThanOrEqual(1500);
   });
+  it('lượt 2 (lời thoại của ghi chú đã tóm tắt) cũng không vượt ngân sách, kể cả khi nhiều ghi chú cùng có đoạn khớp', () => {
+    const sum = (s: string) => ({ summary: s, points: [], decisions: [], actions: [], questions: [] });
+    const notes = Array.from({ length: 8 }, (_, k) => note('s' + k, {
+      title: `Launch sync ${k}`, date: `2026-09-${String(k + 1).padStart(2, '0')}`, enhanced: sum(`Summary ${k}: launch plan.`),
+      transcript: Array.from({ length: 200 }, (_, i) => ['me', `launch item ${i} of meeting ${k}, with words to fill the line`, i]) as any,
+    }));
+    const ranked = rankNotes(notes, 'launch', TODAY);
+    for (const budget of [1500, 3000, 8000, 14000, 30000]) {
+      const p = packContext(ranked, 'launch', budget, 'en');
+      expect(p.ctx.length, `budget ${budget}`).toBeLessThanOrEqual(budget);
+      // Lượt 2 thật sự chạy: có đoạn lời thoại; ngân sách hơn một cuộc họp (NOTE_MAX 6000) thì nhiều ghi chú cùng có
+      const excerpts = p.ctx.split('Transcript excerpts:').length - 1;
+      expect(excerpts, `budget ${budget}`).toBeGreaterThanOrEqual(budget > 6000 ? 2 : 1);
+    }
+  });
   it('gói với ngân sách askBudget thì Ollama nhận được (numCtxFor > 0), kể cả có lịch sử dài', () => {
     const sys = 'x'.repeat(400); const hist = Array.from({ length: 6 }, () => ({ role: 'user', content: 'y'.repeat(900) })); const q = 'budget roadmap?';
     const budget = askBudget(true, sys.length + hist.reduce((s, m) => s + m.content.length, 0) + q.length, hist.length + 2);
