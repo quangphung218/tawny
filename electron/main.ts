@@ -1,4 +1,4 @@
-import { existsSync, readFileSync, renameSync, statSync, writeFileSync } from 'node:fs';
+import { appendFileSync, existsSync, mkdirSync, readFileSync, renameSync, statSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import {
@@ -26,7 +26,7 @@ import { answerDisplayMedia, createCaptureChoice, setupCapturePicker } from './c
 import { captureShot, createShotShortcut, onShortcutPress, setupShortcut, type ShortcutController } from './shortcut.js';
 import { createTray, refreshTray, setTrayState, trayPaused, trayRecording, type TrayAction } from './tray.js';
 import { setupUpdater } from './updater.js';
-import { claimSingleInstance, crashNotice, crashTracker, isAppUrl as isAppPageUrl, secondInstanceAction, shouldHideOnClose, stopJobsOf } from './window-life.js';
+import { claimSingleInstance, crashNotice, crashTracker, createQuitDeadline, isAppUrl as isAppPageUrl, secondInstanceAction, shouldHideOnClose, stopJobsOf } from './window-life.js';
 import { wipeUserData } from './wipe.js';
 import { createCompactor, readRescue } from './storage-compact.js';
 
@@ -360,7 +360,25 @@ function setupContextMenu(win: BrowserWindow) {
 let mainWindow: BrowserWindow | null = null;
 // Bật trong before-quit (⌘Q, Thoát, app.quit() của Playwright): cửa sổ đóng thật thay vì ẩn
 let quitting = false;
-app.on('before-quit', () => { quitting = true; });
+/* Thoát luôn xong trong QUIT_LIMIT_MS (#137, electron/window-life.ts createQuitDeadline): renderer không trả lời beforeunload hay một
+   bước will-quit không xong thì ghi bước đang dừng vào userData/logs/quit.log rồi buộc thoát. Hạn đủ cho các bước chờ có sẵn:
+   viết lại Local Storage (tối đa 5 giây) và tắt whisper-server (SIGTERM, 2 giây rồi SIGKILL). */
+const QUIT_LIMIT_MS = 10_000;
+const QUIT_LOG = 'quit.log';
+const quitDeadline = createQuitDeadline({
+  ms: QUIT_LIMIT_MS,
+  log(stage, ms) {
+    const line = `${new Date().toISOString()} quit stalled ${ms} ms at: ${stage}; forcing exit`;
+    console.error(`[tawny] ${line}`);
+    const dir = path.join(app.getPath('userData'), 'logs');
+    mkdirSync(dir, { recursive: true });
+    appendFileSync(path.join(dir, QUIT_LOG), line + '\n');
+  },
+  flush: () => session.defaultSession.flushStorageData(),
+  exit: () => app.exit(0),
+});
+app.on('before-quit', () => { quitting = true; quitDeadline.arm('before-quit'); });
+app.on('will-quit', () => quitDeadline.stage('will-quit'));
 
 /** Hiện lại cửa sổ chính đang ẩn (Dock, menubar); chưa có cửa sổ thì tạo mới. */
 export function showMainWindow() {
@@ -391,13 +409,13 @@ function createWindow() {
 
   // Bấm đóng (nút đỏ, ⌘W) chỉ ẩn cửa sổ: renderer sống tiếp để ghi âm và phát hiện app họp không bị huỷ
   win.on('close', e => {
-    if (!shouldHideOnClose({ quitting, platform: process.platform })) return;
+    if (!shouldHideOnClose({ quitting, platform: process.platform })) { quitDeadline.stage('closing main window (beforeunload)'); return; }
     e.preventDefault();
     // Ẩn cửa sổ toàn màn hình thì macOS để lại màn đen: thoát toàn màn hình trước
     if (win.isFullScreen()) { win.once('leave-full-screen', () => win.hide()); win.setFullScreen(false); }
     else win.hide();
   });
-  win.on('closed', () => { if (mainWindow === win) { mainWindow = null; destroyPopup(); } });
+  win.on('closed', () => { quitDeadline.stage('main window closed'); if (mainWindow === win) { mainWindow = null; destroyPopup(); } });
 
   // Không mở cửa sổ mới, không điều hướng ra ngoài app. Link http(s) mở bằng trình duyệt.
   win.webContents.setWindowOpenHandler(({ url }) => {
@@ -409,6 +427,10 @@ function createWindow() {
 
   // Thoát app khi đang ghi (app chặn beforeunload): hỏi lại bằng hộp xác nhận của hệ điều hành (GA-24).
   win.webContents.on('will-prevent-unload', e => {
+    // Hộp hỏi chờ người dùng bao lâu cũng được: dừng hạn chót. Hộp này cũng hiện khi tải lại trang hay đóng cửa sổ ngoài macOS:
+    // chỉ đếm lại khi đang thoát thật
+    const wasQuitting = quitting;
+    quitDeadline.disarm();
     // Thoát từ menubar khi cửa sổ đang ẩn: hộp gắn vào cửa sổ ẩn có thể không hiện và app treo, nên hiện cửa sổ trước
     if (!win.isVisible()) {
       win.show(); win.focus();
@@ -418,7 +440,7 @@ function createWindow() {
       type: 'warning', buttons: [t('closeRec.stay'), t('closeRec.close')], defaultId: 0, cancelId: 0,
       message: t('closeRec.message'), detail: t('closeRec.detail'),
     });
-    if (choice === 1) e.preventDefault(); // bỏ qua beforeunload, cho đóng
+    if (choice === 1) { e.preventDefault(); if (wasQuitting) quitDeadline.arm('closing main window (after quit-while-recording dialog)'); } // bỏ qua beforeunload, cho đóng
     else quitting = false; // Ở lại: huỷ thoát, lần bấm đóng sau lại chỉ ẩn
   });
 

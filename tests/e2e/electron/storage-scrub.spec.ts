@@ -32,6 +32,11 @@ async function relaunch(userData: string): Promise<{ app: ElectronApplication; p
   await page.waitForFunction(k => !!localStorage.getItem(k), STORE_KEY);
   return { app, page };
 }
+/** Mọi lần đóng app trong test thoát bình thường, không đi đường quá hạn chót (#137, electron/main.ts QUIT_LIMIT_MS ghi userData/logs/quit.log) */
+function noForcedQuit(userData: string) {
+  const log = path.join(userData, 'logs', 'quit.log');
+  expect(existsSync(log) ? readFileSync(log, 'utf8') : '', 'app bị buộc thoát sau hạn chót: bước đang dừng ghi trong quit.log').toBe('');
+}
 const store = (page: Page) => page.evaluate(k => JSON.parse(localStorage.getItem(k) as string), STORE_KEY);
 
 /** App có ghi chú 1 mang chữ đánh dấu, ghi chú 2 tiêu đề KEEP, một khoá localStorage khác; đã thoát nên dữ liệu nằm trên đĩa */
@@ -143,6 +148,7 @@ test('Xoá ghi chú rồi Xoá toàn bộ ngay: sau khi thoát không còn chữ
     expect((await store(b.page)).notes).toEqual([]);
     await b.app.close();
     expect(scan(userData, [TITLE, WORD, KEEP])).toEqual([]);
+    noForcedQuit(userData);
   } finally { rmSync(userData, { recursive: true, force: true }); }
 });
 
@@ -162,5 +168,6 @@ test('Thoát app (⌘Q) giữa lúc viết lại: app chờ renderer ghi lại x
     await a.app.close();
     expect(existsSync(path.join(userData, RESCUE))).toBe(false);
     await intactAfterRelaunch(userData, keepId);
+    noForcedQuit(userData);
   } finally { rmSync(userData, { recursive: true, force: true }); }
 });
