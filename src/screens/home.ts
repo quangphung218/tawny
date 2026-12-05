@@ -4,7 +4,7 @@ import { nowHM, nowMinutes, todayISO } from '../core/clock';
 import { esc, icon, MOD_LABEL } from '../core/dom';
 import { fmtDate } from '../core/format';
 import { rec, state } from '../core/state';
-import { allActions, greetName, greeting, meetingStatus, minutesOf, openActions, sortedNotes } from '../data/query';
+import { allActions, greetName, greeting, meetingStatus, minutesOf, sortedNotes } from '../data/query';
 import { avatars, mascot, noteRow, sampleBadge, statusBadge } from '../shell/widgets';
 import { firstRunCard, sampleBanner, sampleNotes } from './first-run';
 import { askBoxHtml } from './ask';
@@ -13,15 +13,17 @@ import { t } from '../i18n';
 /* =====================================================================
    HOME
    ===================================================================== */
+/** Số việc đang mở hiện ở thẻ Việc cần làm của Trang chủ; phần còn lại xem ở #/tasks (#138), như "Gần đây" chỉ 5 dòng. */
+export const HOME_TASKS = 5;
 export function renderHome() {
   const TODAY = todayISO();
   const today = sortedNotes().filter(n => n.date === TODAY && n.calendar).sort((a, b) => a.start.localeCompare(b.start));
   // Ghi chú tự tạo hôm nay (ghi âm ngay, ghi chú mới) không thuộc lịch và không vào "Gần đây", nên phải hiện dưới timeline
   const todayOwn = sortedNotes().filter(n => n.date === TODAY && !n.calendar);
   const recent = sortedNotes().filter(n => n.date !== TODAY).slice(0, 5);
-  const acts = openActions();
+  const all = allActions(); const acts = all.filter(x => !x.action.done); const shownActs = acts.slice(0, HOME_TASKS);
   // "Xong hết việc!" chỉ đúng khi đã từng có việc; chưa có việc nào thì dùng câu mời
-  const noActions = !allActions().length;
+  const noActions = !all.length;
   const rawCount = state.notes.filter(n => !n.enhanced && (n.raw.trim() || n.transcript.length)).length;
   const weekNotes = state.notes.filter(n => ((new Date(TODAY) as any) - (new Date(n.date) as any)) / 86400000 <= 7).length;
   const minutes = state.notes.reduce((s, n) => s + (n.duration || 0), 0);
@@ -55,7 +57,7 @@ export function renderHome() {
       <section class="side-stack" aria-labelledby="todo-title"><div>
         <div class="section-title"><h2 id="todo-title">${t('home.tasks')}</h2>${noActions ? '' : `<a class="btn btn-sm" href="#/tasks">${t('home.all')} ${icon('chevron', 'icon icon-sm')}</a>`}</div>
         <div class="card">
-          ${acts.length ? `<ul class="action-list">${acts.map(({ note, action, index }) => actionCheck(note, action, index, true)).join('')}</ul>`
+          ${acts.length ? `<ul class="action-list">${shownActs.map(({ note, action, index }) => actionCheck(note, action, index, true)).join('')}</ul>${acts.length > shownActs.length ? `<a class="btn btn-sm btn-ghost action-more" href="#/tasks">${t('home.moreTasks', { count: acts.length - shownActs.length })}</a>` : ''}`
             : noActions ? `<div class="od-stack" style="align-items:center;text-align:center;--od-gap:8px"><strong>${t('home.noTasks.title')}</strong><span class="muted small">${t('home.noTasks.body')}</span></div>`
             : `<div class="od-stack" style="align-items:center;text-align:center;--od-gap:8px">${mascot('done')}<strong>${t('home.allDone.title')}</strong><span class="muted small">${t('home.allDone.body')}</span></div>`}
         </div></div>

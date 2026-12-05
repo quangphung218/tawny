@@ -18,6 +18,7 @@ const vi: AreaShape<'home'> = {
   recent: 'Gần đây',
   all: 'Tất cả',
   tasks: 'Việc cần làm',
+  moreTasks: '+ {count} việc nữa',
   'noTasks.title': 'Chưa có việc nào',
   'noTasks.body': 'Việc cần làm sẽ hiện ở đây sau khi bạn tóm tắt một cuộc họp.',
   'allDone.title': 'Xong hết việc!',

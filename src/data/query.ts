@@ -35,6 +35,8 @@ export function meetingStatus(n) {
 export function sortedNotes() { return [...state.notes].sort((a, b) => (b.date + (b.start || '00:00')).localeCompare(a.date + (a.start || '00:00'))); }
 export function allActions() { const out: { note: Note; action: ActionItem; index: number }[] = []; sortedNotes().forEach(n => (n.enhanced ? n.enhanced.actions : []).forEach((a, i) => out.push({ note: n, action: a, index: i }))); return out; }
 export function openActions() { return allActions().filter(x => !x.action.done); }
+/** Số việc đang mở, không sắp xếp ghi chú: thanh bên, Trang chủ và màn Việc cần làm gọi mỗi lần vẽ (#138). */
+export function openActionCount() { let c = 0; for (const n of state.notes) if (n.enhanced) for (const a of n.enhanced.actions) if (!a.done) c++; return c; }
 export function greeting() { const h = now().getHours(); return h < 11 ? t('data.greet.morning') : h < 14 ? t('data.greet.noon') : h < 18 ? t('data.greet.afternoon') : t('data.greet.evening'); }
 export function whoName(n, id) { return (n && n.speakers && n.speakers[id]) || personName(id); }
 /* Chuỗi để tìm ghi chú (ô tìm ở Ghi chú và bảng lệnh ⌘K). Lời thoại có thể dài nên chỉ gọi khi đã có từ khoá. */

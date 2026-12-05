@@ -29,6 +29,7 @@ import { OTHER_NAME, OTHER_SPEAKER } from '../transcript/channels';
 import { shouldDiarize } from '../transcript/diarize';
 import { autoProcess, procEnd, procStart } from '../processing';
 import { bridge, type SysAudioKind } from '../platform/bridge';
+import { onWindowShown, windowHidden } from '../desktop/window-shown';
 import { startSysAudio, stopSysAudio, SYSAUDIO_PERM_GUIDE, sysAudioNode, tryDisplayMedia, type SysAudioSession } from './sysaudio';
 import { precheckModal } from './precheck';
 import { frameLevel, MIC_WINDOW, micSilenceStart, micSilenceStep } from './mic-silence';
@@ -272,7 +273,7 @@ function readLevel() {
   let sum = 0; for (let i = 0; i < buf.length; i++) { const v = (buf[i] - 128) / 128; sum += v * v; }
   return Math.min(1, Math.sqrt(sum / buf.length) * 4);
 }
-/* Đo tiếng mỗi giây trong rec.timer: cửa sổ ẩn thì requestAnimationFrame ngừng, levelLoop không chạy */
+/* Đo tiếng mỗi giây trong rec.timer, kể cả khi cửa sổ ẩn: lúc đó levelLoop đã dừng (meterVisible), chỉ còn hearTick cập nhật lastVoice */
 function hearTick() { if (readLevel() > 0.08) media.lastVoice = Date.now(); }
 /** Micro gửi im lặng (#67): đo khung mới nhất của analyser chỉ nghe micro. Không đo được (ghi mẫu, không có analyser,
     context không chạy) thì không báo và đếm lại từ đầu, như ensureLiveMic coi micro là ổn khi không đo được. */
@@ -285,8 +286,9 @@ export function micTick(now = Date.now()) {
 }
 function setMicWarn(w: string) { if ((rec.micWarn || '') === w) return; rec.micWarn = w; render(); }
 function levelLoop() {
-  cancelAnimationFrame(media.raf);
-  if (!media.analyser) return;
+  cancelAnimationFrame(media.raf); media.raf = null;
+  // Bản desktop đặt backgroundThrottling: false nên rAF vẫn chạy 60 khung/giây khi cửa sổ ẩn: không vẽ thanh mức âm không ai thấy (#140)
+  if (!media.analyser || windowHidden()) return;
   const tick = () => {
     const lvl = rec.paused ? 0 : readLevel();
     if (lvl > 0.08) media.lastVoice = Date.now();
@@ -295,6 +297,12 @@ function levelLoop() {
   };
   tick();
 }
+/** Cửa sổ ẩn thì dừng vẽ thanh mức âm; hiện lại trong lúc đang ghi thật thì vẽ tiếp (#140). Im lặng vẫn đo trong rec.timer. */
+export function meterVisible(on: boolean) {
+  if (!on) { cancelAnimationFrame(media.raf); media.raf = null; return; }
+  if (rec.active && rec.mode === 'real') levelLoop();
+}
+onWindowShown(meterVisible);
 export function recTogglePause() {
   rec.paused = !rec.paused;
   if (media.recorder && media.recorder.state !== 'inactive') { try { rec.paused ? media.recorder.pause() : media.recorder.resume(); } catch (e) { /* không hỗ trợ tạm dừng */ } }

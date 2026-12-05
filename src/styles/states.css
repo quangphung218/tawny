@@ -195,3 +195,6 @@ html.is-window-hidden .t-typing i, html.is-window-hidden .mic-meter i, html.is-w
 /* Cùng lớp: đường dẫn whisper-server.log trong hộp lỗi whisper (transcript/whisper.ts whisperHelpHtml) */
 .w-help li { grid-template-columns: minmax(0, 1fr); }
 .w-help li > span { overflow-wrap: anywhere; }
+
+/* Trang chủ, thẻ Việc cần làm: dòng "+ N việc nữa" dưới 5 việc đầu (#138) */
+.action-more { margin-top: var(--s2); }

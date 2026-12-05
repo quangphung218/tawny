@@ -7,7 +7,8 @@ const STORE_KEY = 'tawny-v1';
 const LONG = 'n-perf-long';
 const BULK = 1000;
 
-async function openHeavy(page: Page) {
+/** actions: số việc đang mở trong enhanced.actions của mỗi ghi chú hàng loạt (#138); 0 là ghi chú chưa tóm tắt như #72. */
+async function openHeavy(page: Page, actions = 0) {
   await page.clock.setFixedTime(new Date('2026-10-02T13:45:00'));
   await page.addInitScript(() => {
     const w = window as any;
@@ -15,18 +16,20 @@ async function openHeavy(page: Page) {
   });
   await page.goto('/#/home');
   await page.waitForFunction(k => !!localStorage.getItem(k), STORE_KEY);
-  await page.evaluate(({ k, LONG, BULK }) => {
+  await page.evaluate(({ k, LONG, BULK, actions }) => {
     const s = JSON.parse(localStorage.getItem(k) as string);
     s.settings.onboarded = true;
     const who = ['me', 'minh', 'thu'];
     const say = (i: number) => `Đoạn ${i}: mình thống nhất phần việc tuần này và ghi lại các điểm cần theo dõi.`;
     const note = (id: string, title: string, date: string, lines: number, raw: string) => ({ id, title, date, start: '09:00', end: '10:00', calendar: false, attendees: ['me', 'minh', 'thu'], folder: '', tags: [], template: 'general', duration: Math.round(lines * 4 / 60), raw,
       transcript: Array.from({ length: lines }, (_, i) => [who[i % 3], say(i + 1), i * 4]), enhanced: null });
-    const bulk = Array.from({ length: BULK }, (_, i) => { const d = new Date(Date.UTC(2026, 8, 30) - i * 86400000 / 3); return note('n-perf-' + i, 'Họp định kỳ số ' + i, d.toISOString().slice(0, 10), 40, 'Your notes'); });
+    const bulk = Array.from({ length: BULK }, (_, i) => { const d = new Date(Date.UTC(2026, 8, 30) - i * 86400000 / 3); const n: any = note('n-perf-' + i, 'Họp định kỳ số ' + i, d.toISOString().slice(0, 10), 40, 'Your notes');
+      if (actions) n.enhanced = { summary: 'Tóm tắt ' + i, points: [], decisions: [], questions: [], actions: Array.from({ length: actions }, (_, j) => ({ text: `Việc ${j + 1} của họp ${i}`, owner: 'me', done: false })) };
+      return n; });
     const long = note(LONG, 'Họp dài 2 giờ', '2026-10-02', 1800, Array.from({ length: 400 }, (_, i) => '- ý ' + (i + 1)).join('\n'));
     s.notes = [long, ...s.notes, ...bulk];
     localStorage.setItem(k, JSON.stringify(s));
-  }, { k: STORE_KEY, LONG, BULK });
+  }, { k: STORE_KEY, LONG, BULK, actions });
   await page.reload();
   await page.locator('#view h1').first().waitFor();
 }
@@ -172,3 +175,87 @@ for (const [w, h] of [[390, 844], [1024, 768], [1180, 800]] as const) {
     expect(await page.locator('#transcript-list .t-line').count()).toBeLessThanOrEqual(400);
   });
 }
+
+/* #138: 1.000 ghi chú đã tóm tắt × 3 việc đang mở (cộng việc của dữ liệu mẫu). Trang chủ chỉ hiện vài việc đầu và link sang
+   Việc cần làm; màn Việc cần làm vẽ từng trang 100 việc. Số đếm (thẻ thống kê, chip, eyebrow, thanh bên) vẫn là tổng. */
+const openTotal = (page: Page) => page.evaluate(k => (JSON.parse(localStorage.getItem(k) as string).notes as any[])
+  .reduce((c, n) => c + (n.enhanced ? n.enhanced.actions.filter((a: any) => !a.done).length : 0), 0), STORE_KEY);
+
+test('Trang chủ với 3.000+ việc đang mở: 5 việc đầu, link "+ N việc nữa", không long task > 50 ms, #view dưới 3.000 node', async ({ page }) => {
+  await openHeavy(page, 3);
+  const total = await openTotal(page);
+  expect(total).toBeGreaterThanOrEqual(3000);
+  await page.evaluate(() => { location.hash = '#/notes'; });
+  await page.locator('#view .note-row').first().waitFor();
+  const lt = await longTasksDuring(page, '#/home', '#view .action-list li');
+  const nodes = await page.locator('#view *').count();
+  console.log(`home: longtasks=${JSON.stringify(lt)} nodes=${nodes}`);
+  expect(Math.max(0, ...lt)).toBeLessThanOrEqual(50);
+  expect(nodes).toBeLessThan(3000);
+  await expect(page.locator('#view .action-list li')).toHaveCount(5);
+  // Việc của cuộc họp mới nhất lên đầu (cùng thứ tự với màn Việc cần làm)
+  const firstSix = await page.evaluate(k => (JSON.parse(localStorage.getItem(k) as string).notes as any[])
+    .sort((a, b) => (b.date + (b.start || '00:00')).localeCompare(a.date + (a.start || '00:00')))
+    .flatMap(n => n.enhanced ? n.enhanced.actions.filter((a: any) => !a.done).map((a: any) => a.text as string) : []).slice(0, 6), STORE_KEY);
+  await expect(page.locator('#view .action-list .check-text-main')).toHaveText(firstSix.slice(0, 5));
+  await expect(page.locator('#view .stat-card[href="#/tasks"] strong')).toHaveText(String(total));
+  const more = page.locator('#view a.action-more');
+  await expect(more).toHaveText(/^\+ [\d,.]+ more action items$/);
+  expect(Number((await more.textContent())!.replace(/\D/g, ''))).toBe(total - 5);
+  await expect(more).toHaveAttribute('href', '#/tasks');
+  // Tick một việc: việc đó mờ đi, lần vẽ sau có việc khác vào chỗ, vẫn chỉ 5 dòng
+  await page.locator('#view .action-list li').first().locator('label.check').click();
+  await expect(page.locator('#view .action-list li').first().locator('label')).toHaveClass(/is-done/);
+  await page.evaluate(() => { location.hash = '#/notes'; });
+  await page.locator('#view .note-row').first().waitFor();
+  await page.evaluate(() => { location.hash = '#/home'; });
+  await expect(page.locator('#view .action-list li')).toHaveCount(5);
+  await expect(page.locator('#view .action-list .check-text-main')).toHaveText(firstSix.slice(1, 6));
+  await expect(page.locator('#view .stat-card[href="#/tasks"] strong')).toHaveText(String(total - 1));
+  await more.click();
+  await expect(page.locator('#tasks-title')).toBeVisible();
+});
+
+test('Việc cần làm với 3.000+ việc: không long task > 100 ms, dưới 5.000 node; Xem thêm tới hết; tick và xoá có Hoàn tác', async ({ page }) => {
+  await openHeavy(page, 3);
+  const total = await openTotal(page);
+  const lt = await longTasksDuring(page, '#/tasks', '#view .task-row');
+  const nodes = await page.locator('#view *').count();
+  console.log(`tasks: longtasks=${JSON.stringify(lt)} nodes=${nodes}`);
+  expect(Math.max(0, ...lt)).toBeLessThanOrEqual(100);
+  expect(nodes).toBeLessThan(5000);
+  const rows = page.locator('#view .task-row');
+  await expect(rows).toHaveCount(100);
+  await expect(page.locator('#view [data-action="tasks-status"][data-value="open"] .chip-count')).toHaveText(String(total));
+  await expect(page.locator('#view .eyebrow')).toHaveText(`${total} open`);
+  await expect(page.locator('#tasks-shown')).toHaveText(`Showing 100 of ${total} tasks`);
+
+  // Tick việc đầu: dòng rời bộ lọc "Đang mở", đếm giảm 1, số dòng đang hiện giữ 100
+  const firstText = await rows.first().locator('.check-text-main').textContent();
+  await rows.first().locator('label.check').click();
+  await expect(rows.first().locator('.check-text-main')).not.toHaveText(firstText!);
+  await expect(page.locator('#view .eyebrow')).toHaveText(`${total - 1} open`);
+  await expect(rows).toHaveCount(100);
+
+  // Xoá một việc: thông báo có Hoàn tác, bấm thì việc trở lại
+  const second = await rows.first().locator('.check-text-main').textContent();
+  await rows.first().locator('[data-action="remove-action"]').click();
+  await expect(rows.first().locator('.check-text-main')).not.toHaveText(second!);
+  await page.locator('[data-toast-undo]').first().click();
+  await expect(rows.first().locator('.check-text-main')).toHaveText(second!);
+
+  // Xem thêm tới khi hết nút: đủ mọi việc đang mở, focus ở nút (còn trang) như màn Ghi chú
+  const more = page.locator('[data-action="tasks-more"]');
+  await more.click();
+  await expect(rows).toHaveCount(200);
+  await expect(more).toBeFocused();
+  while (await more.count()) await more.click();
+  await expect(rows).toHaveCount(total - 1);
+  await expect(page.locator('#tasks-shown')).toHaveCount(0);
+
+  // Đổi bộ lọc rồi quay lại: về trang đầu
+  await page.locator('[data-action="tasks-status"][data-value="all"]').click();
+  await expect(rows).toHaveCount(100);
+  const all = await page.locator('#view [data-action="tasks-status"][data-value="all"] .chip-count').textContent();
+  await expect(page.locator('#tasks-shown')).toHaveText(`Showing 100 of ${all} tasks`);
+});

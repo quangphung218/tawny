@@ -17,6 +17,8 @@ const vi: AreaShape<'tasks'> = {
   'empty.doneBody': 'Đánh dấu một việc là xong để thấy ở đây.',
   'empty.allTitle': 'Chưa có việc cần làm',
   'empty.allBody': 'Tóm tắt một cuộc họp để gom việc vào đây.',
+  shown: 'Đang hiện {shown} trên {total} việc',
+  more: 'Xem thêm {count} việc',
   showAll: 'Xem tất cả việc',
   openNotes: 'Mở ghi chú',
   recordNow: 'Ghi âm ngay',

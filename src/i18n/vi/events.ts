@@ -52,6 +52,7 @@ const vi: AreaShape<'events'> = {
   'folder.moved': 'Đã chuyển vào thư mục “{name}”.',
   'folder.removed': 'Đã bỏ ghi chú khỏi thư mục.',
   'notes.shown': 'Đang hiện {count} ghi chú',
+  'tasks.shown': 'Đang hiện {count} việc',
   'file.policy': 'tawny-chinh-sach-quyen-rieng-tu',
   'file.transcriptSuffix': 'loi-thoai',
   'welcome': 'Chào mừng {name}! Lịch, mẫu ghi chú và ngôn ngữ đổi được trong Cài đặt.',
