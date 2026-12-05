@@ -24,7 +24,18 @@ const h = vi.hoisted(() => ({
   handlers: new Map<string, (...a: any[]) => any>(),
   appOn: new Map<string, (...a: any[]) => void>(),
   box: [] as any[], boxAnswer: 1, openDir: '' as string, revealed: [] as string[],
+  /** Đặt thì snapshot (liệt kê file trước khi chạy) chờ promise này; snaps đếm số lần gọi */
+  snapGate: null as Promise<void> | null, snaps: 0,
 }));
+// Bản thật của agent-runner, chỉ bọc snapshot (để làm chậm) và startAgent (để đếm)
+vi.mock('../../electron/agent-runner', async orig => {
+  const real = await orig<typeof import('../../electron/agent-runner')>();
+  return {
+    ...real,
+    snapshot: vi.fn(async (...a: Parameters<typeof real.snapshot>) => { h.snaps++; if (h.snapGate) await h.snapGate; return real.snapshot(...a); }),
+    startAgent: vi.fn(real.startAgent),
+  };
+});
 vi.mock('electron', () => ({
   app: { isPackaged: false, getPath: () => userData, on: (ev: string, f: any) => h.appOn.set(ev, f) },
   ipcMain: { handle: (ch: string, f: any) => h.handlers.set(ch, f), on: vi.fn() },
@@ -133,6 +144,22 @@ describe('tawny:agents', () => {
     const r = await p;
     expect(r).toMatchObject({ ok: true, kind: 'stopped', code: 130 });
     expect(sent.filter(x => x.id === 9).map(x => x.text).join('')).toContain('interrupted');
+  });
+
+  it('Dừng trong lúc đang liệt kê file (trước khi agent chạy): stopped, không chạy agent', async () => {
+    const runner = await import('../../electron/agent-runner');
+    await warnOk(); const d = work('w-stop-early'); await pick(d);
+    let open!: () => void; h.snapGate = new Promise(r => { open = r; }); h.snaps = 0;
+    vi.mocked(runner.startAgent).mockClear();
+    try {
+      const p = call('run', 10, { agent: 'claude', cwd: d, prompt: 'x' });
+      for (let i = 0; i < 100 && h.snaps === 0; i++) await new Promise(r => setTimeout(r, 10));
+      expect(h.snaps).toBe(1);
+      await call('stop', 10);
+      open();
+      expect(await p).toEqual({ ok: false, kind: 'stopped' });
+      expect(runner.startAgent).not.toHaveBeenCalled();
+    } finally { h.snapGate = null; open(); }
   });
 
   it('renderer crash: dừng agent của webContents đó', async () => {
