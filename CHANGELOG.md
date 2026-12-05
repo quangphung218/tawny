@@ -4,12 +4,17 @@ All notable changes to Tawny are recorded here. The format follows [Keep a Chang
 
 ## [Unreleased]
 
+## [0.2.1] - 2026-12-05
+
 ### Changed
 
-- Smaller downloads: the app no longer ships a second, unused copy of the diagram library and fonts (they were already built into the app), so installers are about 30 MB smaller and the installed app about 130 MB smaller.
+- Faster with many tasks: Home shows the first 5 open action items with a link to the rest, and Action items shows 100 at a time with "Show more" (#138).
+- Recording with the window hidden: the level meter stops redrawing, halving CPU use (#140).
+- Smaller downloads: the app no longer ships a second, unused copy of the diagram library and fonts (they were already built into the app), so Tawny installers for macOS, Windows and Linux are about 30 MB smaller and the installed app about 130 MB smaller.
 
 ### Fixed
 
+- Quitting (⌘Q, Quit in the menu bar) always finishes within 10 seconds; before, Tawny could keep running when the window did not respond (#137).
 - Narrow windows (360–520 px): a long speech model folder path no longer pushes the AI models page sideways, the Home summarize button is no longer cut off, bottom nav labels stay on one line, and the top bar Tawny link's accessible name now starts with "Tawny".
 - The silent-microphone warning no longer shows a second late on busy computers: it now appears within 3 seconds of the microphone sending pure silence.
 - Restoring a backup refuses a file whose note, folder or template ids, folder colours or transcript rows are not in the format Tawny writes ("isn't a Tawny backup"), so a backup from someone else cannot add markup to the app. Every value placed in an HTML attribute is now escaped.
@@ -84,6 +89,7 @@ First public release of **Tawny**: record a meeting, transcribe it on your compu
 - Renderer messages are checked by sender; the renderer never receives API keys.
 - File and model names are escaped in notifications.
 
-[Unreleased]: https://github.com/quangphung218/tawny/compare/v0.2.0...HEAD
+[Unreleased]: https://github.com/quangphung218/tawny/compare/v0.2.1...HEAD
+[0.2.1]: https://github.com/quangphung218/tawny/compare/v0.2.0...v0.2.1
 [0.2.0]: https://github.com/quangphung218/tawny/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/quangphung218/tawny/releases/tag/v0.1.0
