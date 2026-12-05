@@ -165,18 +165,18 @@ export function firstRunCard() {
   const step = (s: FirstRunStep, n: number, desc: string, doneDesc: string, action: string, hint = '') => {
     const cls = d[s] ? 'is-done' : s === next ? 'is-next' : s === 'summary' && !d.record ? 'is-later' : '';
     const badge = d[s] ? `<span class="badge badge-done">${icon('check', 'icon icon-sm')}${t('firstRun.badgeDone')}</span>` : s === next ? `<span class="badge badge-next">${t('firstRun.badgeNext')}</span>` : '';
-    return `<li class="start-step ${cls}"><div class="step-top"><span class="step-num" aria-hidden="true">${d[s] ? icon('check', 'icon icon-sm') : n}</span>${badge}</div><h3>${stepName(s)}</h3><p>${d[s] ? doneDesc : desc}</p>${d[s] ? '' : hint + action}</li>`;
+    return `<li class="start-step ${esc(cls)}"><div class="step-top"><span class="step-num" aria-hidden="true">${d[s] ? icon('check', 'icon icon-sm') : n}</span>${badge}</div><h3>${stepName(s)}</h3><p>${d[s] ? doneDesc : desc}</p>${d[s] ? '' : hint + action}</li>`;
   };
   const btn = (s: FirstRunStep) => `btn btn-sm${s === next ? ' btn-primary' : ''}`;
   // Ghi chú tự tạo mới nhất chưa tóm tắt
   const raw = state.notes.filter(n => !isSampleNote(n.id) && !n.enhanced && ((n.transcript && n.transcript.length) || n.audio || (n.raw && n.raw.trim())))
     .sort((a, b) => (b.date + b.start).localeCompare(a.date + a.start))[0];
-  const recBtn = `<button type="button" class="${btn('record')}" data-action="new-rec" ${rec.active ? `aria-disabled="true" title="${t('firstRun.recBusy')}"` : ''}>${icon('mic', 'icon icon-sm')}${t('firstRun.tryRecord')}</button>`;
-  const sumAct = !d.record ? `<span class="step-hint">${t('firstRun.needStep1')}</span>` : `<a class="${btn('summary')}" href="#/${raw ? 'note/' + esc(raw.id) + '?sum=1' : 'notes'}">${icon('sparkles', 'icon icon-sm')}${t('firstRun.openToSummarize')}</a>`;
+  const recBtn = `<button type="button" class="${esc(btn('record'))}" data-action="new-rec" ${rec.active ? `aria-disabled="true" title="${t('firstRun.recBusy')}"` : ''}>${icon('mic', 'icon icon-sm')}${t('firstRun.tryRecord')}</button>`;
+  const sumAct = !d.record ? `<span class="step-hint">${t('firstRun.needStep1')}</span>` : `<a class="${esc(btn('summary'))}" href="#/${esc(raw ? 'note/' + esc(raw.id) + '?sum=1' : 'notes')}">${icon('sparkles', 'icon icon-sm')}${t('firstRun.openToSummarize')}</a>`;
   // Chỉ đọc kết quả đã lưu (aiCfg().pstatus, ghi khi Kết nối hoặc khi tóm tắt), không gọi mạng lúc vẽ
   const llmDown = d.record && !d.summary && aiCfg().pstatus[aiCfg().llm.provider]?.ok === false;
   const sumHint = llmDown ? `<p class="step-hint">${t('firstRun.llmDown')}</p>` : '';
-  const taskBtn =`<a class="${btn('tasks')}" href="#/tasks">${icon('tasks', 'icon icon-sm')}${t('firstRun.openTasks')}</a>`;
+  const taskBtn =`<a class="${esc(btn('tasks'))}" href="#/tasks">${icon('tasks', 'icon icon-sm')}${t('firstRun.openTasks')}</a>`;
   const setup = setupOpen();
   const setupHtml = setup.length ? `<div class="start-setup" role="group" aria-label="${t('firstRun.setup.label')}"><span class="eyebrow">${t('firstRun.setup.label')}</span><ul>${setup.map(s => s === 'mic'
     ? `<li>${icon('mic', 'icon icon-sm')}<span>${t('firstRun.setup.mic')}</span></li>`

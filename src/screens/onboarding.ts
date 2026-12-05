@@ -84,7 +84,7 @@ function micStepHtml() {
   const bad = st === 'denied' || st === 'nomic' || st === 'busy' || st === 'silent' || st === 'unsupported';
   const canSettings = !!bridge()?.openMicSettings && (st === 'denied' || st === 'silent');
   return `<div class="od-stack" style="--od-gap:8px"><span class="eyebrow">${t('onboarding.step', { n: 3 })}</span><h2>${t('onboarding.mic.title')}</h2><p class="muted">${t('onboarding.mic.lead')}</p></div>
-    <div class="ob-mic ${bad ? 'is-warn' : ''}" data-mic="${st}">
+    <div class="ob-mic ${bad ? 'is-warn' : ''}" data-mic="${esc(st)}">
       <div class="pc-level"><span class="mic-meter" id="ob-meter" aria-hidden="true"${live ? '' : ' hidden'}><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span>
         <span class="small${bad ? ' is-warn' : ''}" id="ob-mic-status" role="status">${st === 'heard' ? icon('check', 'icon icon-sm') : bad ? icon('alert', 'icon icon-sm') : ''}${msg[st]}</span></div>
       <div class="od-cluster" style="--od-gap:8px">${st === 'heard' ? '' : `<button type="button" class="btn${st === 'idle' ? ' btn-primary' : ''}" data-action="ob-mic-test"${st === 'asking' ? ' aria-disabled="true"' : ''}>${icon(st === 'idle' ? 'mic' : 'refresh', 'icon icon-sm')}${st === 'idle' || st === 'asking' ? t('onboarding.mic.test') : t('onboarding.mic.retry')}</button>`}${canSettings ? `<button type="button" class="btn" data-action="ob-mic-settings">${icon('settings', 'icon icon-sm')}${t('onboarding.mic.openSettings')}</button>` : ''}</div>

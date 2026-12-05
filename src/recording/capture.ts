@@ -35,6 +35,7 @@ import { frameLevel, MIC_WINDOW, micSilenceStart, micSilenceStep } from './mic-s
 import { reviewModal } from './review';
 import { checkRecovery } from './recovery';
 import { t } from '../i18n';
+import { scrubStorage } from '../data/compact';
 
 /* =====================================================================
    GHI ÂM THẬT — MediaRecorder + IndexedDB + nhận dạng giọng nói của trình duyệt
@@ -43,7 +44,7 @@ export const media: Record<string, any> = { stream: null, recorder: null, chunks
 
 function askReplace(n, then) {
   if (!n.audio && !n.transcript.length) { then(); return; }
-  confirmModal({ title: n.audio ? t('recording.replace.overwriteTitle') : t('recording.replace.newTitle'), text: n.audio ? t('recording.replace.overwriteText', { title: esc(n.title), duration: fmtTimer(n.audio.duration) }) : t('recording.replace.newText', { count: n.transcript.length }), okLabel: t('recording.replace.ok'), onOk() { dropAudio(n); n.transcript = []; n.tsource = null; n.duration = 0; save(); then(); } });
+  confirmModal({ title: n.audio ? t('recording.replace.overwriteTitle') : t('recording.replace.newTitle'), text: n.audio ? t('recording.replace.overwriteText', { title: esc(n.title), duration: fmtTimer(n.audio.duration) }) : t('recording.replace.newText', { count: n.transcript.length }), okLabel: t('recording.replace.ok'), onOk() { dropAudio(n); n.transcript = []; n.tsource = null; n.duration = 0; save(); void scrubStorage(); then(); } });
 }
 
 /* ---------- Cấu hình ghi âm ---------- */

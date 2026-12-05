@@ -1,5 +1,6 @@
 import { readdirSync, lstatSync, truncateSync } from 'node:fs';
 import path from 'node:path';
+import { dropRescue } from './storage-compact.js';
 
 /* Xoá toàn bộ dữ liệu (#93, src/events/click.ts wipeAll). localStorage.removeItem chỉ ghi lệnh xoá vào LevelDB:
    bản cũ của ghi chú vẫn nằm trong Local Storage/leveldb/*.log tới lần compaction, có khi sau nhiều lần mở app.
@@ -32,6 +33,8 @@ export function truncateLogs(userData: string) {
 export async function wipeUserData(d: WipeDeps) {
   d.stopJobs();
   await d.clearStorageData({ storages: [...WIPE_STORAGES] });
+  // Bản chụp của lần viết lại sau khi xoá ghi chú (#136, electron/storage-compact.ts) chứa cả kho
+  dropRescue(d.userData);
   await d.clearCache();
   truncateLogs(d.userData);
 }

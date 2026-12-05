@@ -71,11 +71,11 @@ function recentEmpty() {
 }
 function meetingCard(n) {
   const s = meetingStatus(n);
-  const cta = s === 'done' ? `<a class="btn btn-sm" href="#/note/${n.id}">${t('home.card.view')} ${icon('chevron', 'icon icon-sm')}</a>`
-    : s === 'raw' ? `<a class="btn btn-sm btn-accent" href="#/note/${n.id}">${icon('sparkles', 'icon icon-sm')}${t('home.card.summarize')}</a>`
-    : s === 'live' ? `<a class="btn btn-sm btn-primary" href="#/note/${n.id}">${icon('mic', 'icon icon-sm')}${t('home.card.resume')}</a>`
-    : s === 'soon' ? `<a class="btn btn-sm btn-primary" href="#/note/${n.id}?rec=1">${icon('mic', 'icon icon-sm')}${t('home.card.record')}</a>`
-    : `<a class="btn btn-sm" href="#/note/${n.id}">${icon('edit', 'icon icon-sm')}${t('home.card.prepare')}</a>`;
+  const cta = s === 'done' ? `<a class="btn btn-sm" href="#/note/${esc(n.id)}">${t('home.card.view')} ${icon('chevron', 'icon icon-sm')}</a>`
+    : s === 'raw' ? `<a class="btn btn-sm btn-accent" href="#/note/${esc(n.id)}">${icon('sparkles', 'icon icon-sm')}${t('home.card.summarize')}</a>`
+    : s === 'live' ? `<a class="btn btn-sm btn-primary" href="#/note/${esc(n.id)}">${icon('mic', 'icon icon-sm')}${t('home.card.resume')}</a>`
+    : s === 'soon' ? `<a class="btn btn-sm btn-primary" href="#/note/${esc(n.id)}?rec=1">${icon('mic', 'icon icon-sm')}${t('home.card.record')}</a>`
+    : `<a class="btn btn-sm" href="#/note/${esc(n.id)}">${icon('edit', 'icon icon-sm')}${t('home.card.prepare')}</a>`;
   const left = s === 'soon' ? `<span class="small muted">${t('home.card.startsIn', { count: minutesOf(n.start) - nowMinutes() })}</span>` : `<span class="small muted">${t('home.card.until', { time: n.end })}</span>`;
   return cardMarkup(n, s, left, cta);
 }
@@ -85,10 +85,10 @@ function ownCard(n) {
   const s = rec.active && rec.noteId === n.id ? 'live'
     : n.enhanced ? 'done'
     : n.raw.trim() || n.transcript.length || n.audio ? 'raw' : 'empty';
-  const cta = s === 'live' ? `<a class="btn btn-sm btn-primary" href="#/note/${n.id}">${icon('mic', 'icon icon-sm')}${t('home.card.resume')}</a>`
-    : s === 'done' ? `<a class="btn btn-sm" href="#/note/${n.id}">${t('home.card.view')} ${icon('chevron', 'icon icon-sm')}</a>`
-    : s === 'raw' ? `<a class="btn btn-sm btn-accent" href="#/note/${n.id}">${icon('sparkles', 'icon icon-sm')}${t('home.card.summarize')}</a>`
-    : `<a class="btn btn-sm" href="#/note/${n.id}">${icon('edit', 'icon icon-sm')}${t('home.card.open')}</a>`;
+  const cta = s === 'live' ? `<a class="btn btn-sm btn-primary" href="#/note/${esc(n.id)}">${icon('mic', 'icon icon-sm')}${t('home.card.resume')}</a>`
+    : s === 'done' ? `<a class="btn btn-sm" href="#/note/${esc(n.id)}">${t('home.card.view')} ${icon('chevron', 'icon icon-sm')}</a>`
+    : s === 'raw' ? `<a class="btn btn-sm btn-accent" href="#/note/${esc(n.id)}">${icon('sparkles', 'icon icon-sm')}${t('home.card.summarize')}</a>`
+    : `<a class="btn btn-sm" href="#/note/${esc(n.id)}">${icon('edit', 'icon icon-sm')}${t('home.card.open')}</a>`;
   return cardMarkup(n, s, `<span class="small muted">${n.duration ? t('home.card.duration', { count: n.duration }) : ''}</span>`, cta, statusBadge(n, s));
 }
 function cardMarkup(n, s, left, cta, badge = statusBadge(n)) {
@@ -100,5 +100,5 @@ function cardMarkup(n, s, left, cta, badge = statusBadge(n)) {
   </article>`;
 }
 function actionCheck(note, a, index, withNote) {
-  return `<li><label class="check ${a.done ? 'is-done' : ''}"><input type="checkbox" data-action="toggle-action" data-note="${note.id}" data-index="${index}" ${a.done ? 'checked' : ''}><span class="box">${icon('check')}</span><span class="check-text"><span class="check-text-main">${esc(a.text)}</span>${withNote ? `<small>${esc(note.title)}</small>` : ''}</span></label></li>`;
+  return `<li><label class="check ${a.done ? 'is-done' : ''}"><input type="checkbox" data-action="toggle-action" data-note="${esc(note.id)}" data-index="${esc(index)}" ${a.done ? 'checked' : ''}><span class="box">${icon('check')}</span><span class="check-text"><span class="check-text-main">${esc(a.text)}</span>${withNote ? `<small>${esc(note.title)}</small>` : ''}</span></label></li>`;
 }

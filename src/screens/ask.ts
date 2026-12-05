@@ -79,9 +79,9 @@ export function askBoxHtml(kind: AskKind) {
     + (lastErr && lastErr.key === sc.key ? `<div class="bubble bubble-ai">${lastErr.html}</div>` : '');
   const suggestions = [t('ask.suggest1'), t('ask.suggest2'), t('ask.suggest3')];
   return `<section class="card ask-box" id="ask-box" data-scope="${esc(sc.key)}" aria-labelledby="ask-title">
-    <div class="section-title"><div class="od-stack" style="--od-gap:2px"><h2 id="ask-title">${icon('chat', 'icon icon-sm')} ${t('ask.title')}</h2><span class="small muted" id="ask-scope">${sc.label}</span></div>${log.length ? `<button class="btn btn-sm btn-ghost" data-action="ask-clear" data-value="${kind}">${t('ask.clear')}</button>` : ''}</div>
-    ${bubbles ? `<div class="chat-log ask-log" id="ask-log" aria-live="polite">${bubbles}</div>` : `<div class="od-rail suggest-rail" aria-label="${t('ask.suggestLabel')}">${suggestions.map(s => `<button class="chip" data-action="ask-suggest" data-value="${kind}" data-q="${esc(s)}"><span>${esc(s)}</span></button>`).join('')}</div>`}
-    <form class="chat-form" data-form="ask" data-scope="${kind}"><label class="sr-only" for="ask-input">${t('ask.label')}</label><input class="input" id="ask-input" name="q" placeholder="${t('ask.placeholder')}" autocomplete="off"><button class="btn btn-icon btn-primary" type="submit" aria-label="${t('ask.send')}">${icon('send')}</button></form>
+    <div class="section-title"><div class="od-stack" style="--od-gap:2px"><h2 id="ask-title">${icon('chat', 'icon icon-sm')} ${t('ask.title')}</h2><span class="small muted" id="ask-scope">${sc.label}</span></div>${log.length ? `<button class="btn btn-sm btn-ghost" data-action="ask-clear" data-value="${esc(kind)}">${t('ask.clear')}</button>` : ''}</div>
+    ${bubbles ? `<div class="chat-log ask-log" id="ask-log" aria-live="polite">${bubbles}</div>` : `<div class="od-rail suggest-rail" aria-label="${t('ask.suggestLabel')}">${suggestions.map(s => `<button class="chip" data-action="ask-suggest" data-value="${esc(kind)}" data-q="${esc(s)}"><span>${esc(s)}</span></button>`).join('')}</div>`}
+    <form class="chat-form" data-form="ask" data-scope="${esc(kind)}"><label class="sr-only" for="ask-input">${t('ask.label')}</label><input class="input" id="ask-input" name="q" placeholder="${t('ask.placeholder')}" autocomplete="off"><button class="btn btn-icon btn-primary" type="submit" aria-label="${t('ask.send')}">${icon('send')}</button></form>
   </section>`;
 }
 

@@ -39,7 +39,7 @@ export function precheckModal(n, stream) {
   const c = recCfg(); pre.stream = stream; pre.noteId = n.id;
   // Linux: Chromium không thu được âm thanh của máy, thẻ này hiện "Chưa dùng được trên máy này"
   const tabOk = !noSystemAudio() && !!(navigator.mediaDevices && navigator.mediaDevices.getDisplayMedia);
-  const src = (v, title, sub, disabled?) => `<label class="option-card src-card ${c.source === v && !disabled ? 'is-selected' : ''} ${disabled ? 'is-disabled' : ''}"><input class="sr-only" type="radio" name="pc-source" value="${v}" data-action="radio-card" ${c.source === v && !disabled ? 'checked' : ''} ${disabled ? 'disabled' : ''}><strong>${title}</strong><span>${sub}</span></label>`;
+  const src = (v, title, sub, disabled?) => `<label class="option-card src-card ${c.source === v && !disabled ? 'is-selected' : ''} ${disabled ? 'is-disabled' : ''}"><input class="sr-only" type="radio" name="pc-source" value="${esc(v)}" data-action="radio-card" ${c.source === v && !disabled ? 'checked' : ''} ${disabled ? 'disabled' : ''}><strong>${title}</strong><span>${sub}</span></label>`;
   const vocab = c.vocab.split('\n').map(x => x.trim()).filter(Boolean).length;
   openModal({ title: t('recording.pre.title'), size: 'modal-lg', body: `<div class="precheck">
       <div class="pc-mic">

@@ -14,10 +14,10 @@ export function renderTasks() {
   const scoped = list;
   if (ui.tasksStatus === 'open') list = list.filter(x => !x.action.done); else if (ui.tasksStatus === 'done') list = list.filter(x => x.action.done);
   const groups = []; list.forEach(x => { let g = groups.find(y => y.note.id === x.note.id); if (!g) { g = { note: x.note, items: [] }; groups.push(g); } g.items.push(x); });
-  const stChip = (id, label, count) => `<button class="chip ${ui.tasksStatus === id ? 'is-active' : ''}" data-action="tasks-status" data-value="${id}" aria-pressed="${ui.tasksStatus === id}">${label}<span class="chip-count">${count}</span></button>`;
+  const stChip = (id, label, count) => `<button class="chip ${ui.tasksStatus === id ? 'is-active' : ''}" data-action="tasks-status" data-value="${esc(id)}" aria-pressed="${ui.tasksStatus === id}">${label}<span class="chip-count">${count}</span></button>`;
   const row = ({ note, action, index }) => `<li class="task-row ${action.done ? 'is-done' : ''}">
-      <label class="check"><input type="checkbox" data-action="toggle-action" data-note="${note.id}" data-index="${index}" ${action.done ? 'checked' : ''}><span class="box">${icon('check')}</span><span class="check-text"><span class="check-text-main">${esc(action.text)}</span></span></label>
-      <span class="task-meta"><button class="btn btn-icon btn-sm btn-ghost" data-action="remove-action" data-note="${note.id}" data-index="${index}" aria-label="${t('tasks.remove', { text: esc(action.text) })}">${icon('trash', 'icon icon-sm')}</button></span>
+      <label class="check"><input type="checkbox" data-action="toggle-action" data-note="${esc(note.id)}" data-index="${esc(index)}" ${action.done ? 'checked' : ''}><span class="box">${icon('check')}</span><span class="check-text"><span class="check-text-main">${esc(action.text)}</span></span></label>
+      <span class="task-meta"><button class="btn btn-icon btn-sm btn-ghost" data-action="remove-action" data-note="${esc(note.id)}" data-index="${esc(index)}" aria-label="${t('tasks.remove', { text: esc(action.text) })}">${icon('trash', 'icon icon-sm')}</button></span>
     </li>`;
   const emptyText = ui.tasksStatus === 'open' ? [t('tasks.empty.openTitle'), t('tasks.empty.openBody')] : ui.tasksStatus === 'done' ? [t('tasks.empty.doneTitle'), t('tasks.empty.doneBody')] : [t('tasks.empty.allTitle'), t('tasks.empty.allBody')];
   // data-view: bộ lọc trạng thái đang xem. Đổi là morph thay cả danh sách ngay, không chuyển động dòng (core/morph.ts)
@@ -26,7 +26,7 @@ export function renderTasks() {
     ${!all.length ? tasksEmpty() : `<div class="task-toolbar">
       <div class="filters" role="group" aria-label="${t('tasks.status')}" style="margin:0">${stChip('open', t('tasks.status.open'), scoped.filter(x => !x.action.done).length)}${stChip('done', t('tasks.status.done'), scoped.filter(x => x.action.done).length)}${stChip('all', t('tasks.status.all'), scoped.length)}</div>
     </div>
-    ${groups.length ? groups.map(g => `<div class="task-group-title"><h2 class="od-fill"><a class="group-link" href="#/note/${g.note.id}">${esc(g.note.title)}</a></h2>${sampleBadge(g.note)}<span class="small muted od-nowrap">${fmtDate(g.note.date)}</span></div><ul class="list stagger">${g.items.map(row).join('')}</ul>`).join('')
+    ${groups.length ? groups.map(g => `<div class="task-group-title"><h2 class="od-fill"><a class="group-link" href="#/note/${esc(g.note.id)}">${esc(g.note.title)}</a></h2>${sampleBadge(g.note)}<span class="small muted od-nowrap">${fmtDate(g.note.date)}</span></div><ul class="list stagger">${g.items.map(row).join('')}</ul>`).join('')
       : `<div class="empty">${mascot(ui.tasksStatus === 'open' ? 'done' : 'sleep')}<h2>${emptyText[0]}</h2><p>${emptyText[1]}</p>${ui.tasksStatus !== 'all' ? `<button class="btn" data-action="tasks-status" data-value="all">${t('tasks.showAll')}</button>` : `<a class="btn btn-primary" href="#/notes">${t('tasks.openNotes')}</a>`}</div>`}`}
   </section>`;
 }

@@ -11,6 +11,8 @@ All notable changes to Tawny are recorded here. The format follows [Keep a Chang
 ### Fixed
 
 - The silent-microphone warning no longer shows a second late on busy computers: it now appears within 3 seconds of the microphone sending pure silence.
+- Restoring a backup refuses a file whose note, folder or template ids, folder colours or transcript rows are not in the format Tawny writes ("isn't a Tawny backup"), so a backup from someone else cannot add markup to the app. Every value placed in an HTML attribute is now escaped.
+- Desktop: after deleting a note, clearing a transcript, replacing a recording, resetting the sample data or restoring a backup, the old text is removed from the Local Storage files on disk instead of staying readable there until a later compaction.
 
 ## [0.2.0] - 2026-12-05
 
