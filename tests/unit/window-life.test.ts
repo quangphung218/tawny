@@ -1,5 +1,5 @@
-import { describe, expect, it } from 'vitest';
-import { claimSingleInstance, crashNotice, crashTracker, isAppUrl, secondInstanceAction, shouldHideOnClose, stopJobsOf } from '../../electron/window-life';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { claimSingleInstance, crashNotice, crashTracker, createQuitDeadline, isAppUrl, secondInstanceAction, shouldHideOnClose, stopJobsOf } from '../../electron/window-life';
 
 /* Bấm đóng cửa sổ chính trên macOS chỉ ẩn để ghi âm và phát hiện app họp chạy tiếp; thoát hẳn thì cho đóng. */
 
@@ -125,5 +125,82 @@ describe('stopJobsOf', () => {
     for (const k of ['3:1', '3:2', '3:3']) jobs.set(k, () => { jobs.delete(k); });
     stopJobsOf(jobs, 3, stop => stop());
     expect(jobs.size).toBe(0);
+  });
+});
+
+/* #137: thoát luôn xong trong hạn; quá hạn thì ghi bước đang dừng rồi buộc thoát */
+describe('createQuitDeadline', () => {
+  beforeEach(() => { vi.useFakeTimers(); });
+  afterEach(() => { vi.useRealTimers(); });
+  const make = (over: Partial<Parameters<typeof createQuitDeadline>[0]> = {}) => {
+    const calls: string[] = [];
+    const d = createQuitDeadline({
+      ms: 10_000,
+      log: (stage, ms) => calls.push(`log ${stage} ${ms}`),
+      flush: () => calls.push('flush'),
+      exit: () => calls.push('exit'),
+      now: () => Date.now(),
+      ...over,
+    });
+    return { d, calls };
+  };
+
+  it('quá hạn: ghi bước cuối cùng đã tới, flush, rồi thoát', () => {
+    const { d, calls } = make();
+    d.arm('before-quit');
+    vi.advanceTimersByTime(3_000);
+    d.stage('closing main window (beforeunload)');
+    vi.advanceTimersByTime(6_999);
+    expect(calls).toEqual([]);
+    vi.advanceTimersByTime(1);
+    expect(calls).toEqual(['log closing main window (beforeunload) 10000', 'flush', 'exit']);
+    expect(d.armed()).toBe(false);
+  });
+
+  it('arm lần hai (before-quit bị chặn lúc viết lại Local Storage rồi gọi lại quit) không đặt lại giờ', () => {
+    const { d, calls } = make();
+    d.arm('before-quit');
+    vi.advanceTimersByTime(5_000);
+    d.arm('before-quit');
+    vi.advanceTimersByTime(5_000);
+    expect(calls).toContain('exit');
+  });
+
+  it('disarm (Ở lại ở hộp hỏi khi đang ghi): không thoát', () => {
+    const { d, calls } = make();
+    d.arm('before-quit');
+    vi.advanceTimersByTime(9_000);
+    d.disarm();
+    vi.advanceTimersByTime(60_000);
+    expect(calls).toEqual([]);
+  });
+
+  it('Ở lại rồi ⌘Q lần hai, hay Vẫn đóng sau hộp hỏi: arm lại đếm lại đủ hạn (còn đủ 10 s cho whisper-server 2 s)', () => {
+    const { d, calls } = make();
+    d.arm('before-quit');
+    vi.advanceTimersByTime(9_000);
+    d.disarm();
+    d.arm('closing main window (after quit-while-recording dialog)');
+    vi.advanceTimersByTime(9_999);
+    expect(calls).toEqual([]);
+    vi.advanceTimersByTime(1);
+    expect(calls[0]).toBe('log closing main window (after quit-while-recording dialog) 10000');
+    expect(calls.at(-1)).toBe('exit');
+  });
+
+  it('stage khi chưa arm không bắt đầu đếm', () => {
+    const { d, calls } = make();
+    d.stage('main window closed');
+    vi.advanceTimersByTime(60_000);
+    expect(calls).toEqual([]);
+    expect(d.armed()).toBe(false);
+  });
+
+  it('log hay flush ném lỗi (chưa ready, ổ đầy) thì vẫn thoát', () => {
+    const exit = vi.fn();
+    const { d } = make({ log: () => { throw new Error('ENOSPC'); }, flush: () => { throw new Error('no session'); }, exit });
+    d.arm('before-quit');
+    vi.advanceTimersByTime(10_000);
+    expect(exit).toHaveBeenCalledTimes(1);
   });
 });

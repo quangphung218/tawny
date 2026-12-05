@@ -22,6 +22,46 @@ export function isAppUrl(url: string, { scheme, host, devUrl }: AppOrigin): bool
   } catch { return false; }
 }
 
+/* ---------- Hạn chót khi thoát (#137) ---------- */
+/** Thoát (⌘Q, Thoát, app.quit()) đi qua before-quit → đóng cửa sổ (renderer chạy beforeunload) → will-quit → thoát. Bước nào không
+    xong (renderer không trả lời beforeunload, listener will-quit chặn mà không gọi lại quit) thì tiến trình chạy mãi. Đo trên
+    Electron 44: renderer bận thì app.quit() chờ quá 20 giây vẫn không thoát. Hạn chót đếm từ before-quit đầu tiên; quá hạn thì ghi
+    bước đang dừng rồi buộc thoát. disarm khi lần thoát bị huỷ (Ở lại ở hộp hỏi khi đang ghi); arm lại thì đếm lại đủ hạn. */
+export interface QuitDeadlineDeps {
+  ms: number;
+  /** Ghi bước đang dừng (log file, stderr); ném lỗi thì vẫn thoát */
+  log(stage: string, ms: number): void;
+  /** Ghi Local Storage xuống đĩa trước khi buộc thoát; ném lỗi (chưa ready) thì vẫn thoát */
+  flush(): void;
+  /** app.exit(0): không chạy will-quit; các hàm dọn tiến trình con đã đăng ký process.on('exit') */
+  exit(): void;
+  now?: () => number;
+}
+export function createQuitDeadline(d: QuitDeadlineDeps) {
+  const now = d.now ?? Date.now;
+  let timer: ReturnType<typeof setTimeout> | null = null;
+  let at = '';
+  let since = 0;
+  const fire = () => {
+    timer = null;
+    try { d.log(at, now() - since); } catch { /* không ghi được log: vẫn thoát */ }
+    try { d.flush(); } catch { /* chưa có session: vẫn thoát */ } finally { d.exit(); }
+  };
+  return {
+    /** Bắt đầu đếm nếu chưa đếm; đang đếm thì chỉ ghi bước */
+    arm(stage: string) {
+      at = stage;
+      if (timer) return;
+      since = now();
+      timer = setTimeout(fire, d.ms);
+    },
+    /** Ghi bước đang tới, chỉ khi đang đếm */
+    stage(stage: string) { if (timer) at = stage; },
+    disarm() { if (timer) { clearTimeout(timer); timer = null; } },
+    armed: () => timer !== null,
+  };
+}
+
 /* ---------- Một instance (#81) ---------- */
 /** Phần của Electron.App mà claimSingleInstance dùng (unit test truyền app giả) */
 export interface LockApp {
