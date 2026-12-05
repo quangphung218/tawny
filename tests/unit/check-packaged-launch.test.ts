@@ -127,10 +127,11 @@ describe('check-packaged-launch: LICENSE và THIRD_PARTY_NOTICES.md trong bản 
     for (const [f, t] of Object.entries(files)) writeFileSync(path.join(res, f), t);
     return { app, res };
   };
-  it('checkApp gộp lỗi giấy phép với fuse và lần mở thử', async () => {
+  it('checkApp gộp lỗi giấy phép, app.asar (#141) với fuse và lần mở thử', async () => {
     const { app, res } = make(process.platform, {});
     const p = await checkApp(app, { launch: async () => [] });
     for (const f of LICENSE_FILES) expect(p).toContain(`thiếu ${path.join(res, f)} (extraResources trong electron-builder.yml)`);
+    expect(p).toContain(`không có ${path.join(res, 'app.asar')}`);
   });
   it.each(['darwin', 'linux', 'win32'] as const)('%s: đủ hai file thì đạt; thiếu hay rỗng thì báo đúng file', platform => {
     let { app, res } = make(platform, { LICENSE: 'Apache', 'THIRD_PARTY_NOTICES.md': 'x' });
