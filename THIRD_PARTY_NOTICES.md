@@ -18,138 +18,138 @@ The native helper `tawny-helper` (`native/tawny-helper/`) is part of this projec
 | ONNX Runtime (`libonnxruntime.dylib`, shipped inside the sherpa-onnx release) | as bundled with sherpa-onnx 1.13.8 | MIT | Contents/Resources/diarize/bin/libonnxruntime.dylib |
 | pyannote segmentation-3.0 (sherpa-onnx export) | commit 9403a69 | MIT | not in the installer: downloaded in the app into <app data>/models/diarize/pyannote-segmentation-3-0.onnx |
 | 3D-Speaker CAM++ speaker embedding (speech_campplus_sv_en_voxceleb_16k, sherpa-onnx export) | commit a8055d6 | Apache-2.0 | not in the installer: downloaded in the app into <app data>/models/diarize/3dspeaker_speech_campplus_sv_en_voxceleb_16k.onnx |
-| npm: `@antfu/install-pkg` | 2.1.0 | MIT | renderer bundle (`app.asar`) |
-| npm: `@braintree/sanitize-url` | 7.1.2 | MIT | renderer bundle (`app.asar`) |
-| npm: `@chevrotain/types` | 11.1.2 | Apache-2.0 | renderer bundle (`app.asar`) |
-| npm: `@fontsource/baloo-2` | 5.3.0 | OFL-1.1 | renderer bundle (`app.asar`) |
-| npm: `@fontsource/quicksand` | 5.3.0 | OFL-1.1 | renderer bundle (`app.asar`) |
-| npm: `@iconify/types` | 2.0.0 | MIT | renderer bundle (`app.asar`) |
-| npm: `@iconify/utils` | 3.1.7 | MIT | renderer bundle (`app.asar`) |
-| npm: `@mermaid-js/parser` | 1.2.1 | MIT | renderer bundle (`app.asar`) |
-| npm: `@types/d3` | 7.4.3 | MIT | renderer bundle (`app.asar`) |
-| npm: `@types/d3-array` | 3.2.2 | MIT | renderer bundle (`app.asar`) |
-| npm: `@types/d3-axis` | 3.0.6 | MIT | renderer bundle (`app.asar`) |
-| npm: `@types/d3-brush` | 3.0.6 | MIT | renderer bundle (`app.asar`) |
-| npm: `@types/d3-chord` | 3.0.6 | MIT | renderer bundle (`app.asar`) |
-| npm: `@types/d3-color` | 3.1.3 | MIT | renderer bundle (`app.asar`) |
-| npm: `@types/d3-contour` | 3.0.6 | MIT | renderer bundle (`app.asar`) |
-| npm: `@types/d3-delaunay` | 6.0.4 | MIT | renderer bundle (`app.asar`) |
-| npm: `@types/d3-dispatch` | 3.0.7 | MIT | renderer bundle (`app.asar`) |
-| npm: `@types/d3-drag` | 3.0.7 | MIT | renderer bundle (`app.asar`) |
-| npm: `@types/d3-dsv` | 3.0.7 | MIT | renderer bundle (`app.asar`) |
-| npm: `@types/d3-ease` | 3.0.2 | MIT | renderer bundle (`app.asar`) |
-| npm: `@types/d3-fetch` | 3.0.7 | MIT | renderer bundle (`app.asar`) |
-| npm: `@types/d3-force` | 3.0.10 | MIT | renderer bundle (`app.asar`) |
-| npm: `@types/d3-format` | 3.0.4 | MIT | renderer bundle (`app.asar`) |
-| npm: `@types/d3-geo` | 3.1.1 | MIT | renderer bundle (`app.asar`) |
-| npm: `@types/d3-hierarchy` | 3.1.7 | MIT | renderer bundle (`app.asar`) |
-| npm: `@types/d3-interpolate` | 3.0.4 | MIT | renderer bundle (`app.asar`) |
-| npm: `@types/d3-path` | 3.1.1 | MIT | renderer bundle (`app.asar`) |
-| npm: `@types/d3-polygon` | 3.0.2 | MIT | renderer bundle (`app.asar`) |
-| npm: `@types/d3-quadtree` | 3.0.6 | MIT | renderer bundle (`app.asar`) |
-| npm: `@types/d3-random` | 3.0.4 | MIT | renderer bundle (`app.asar`) |
-| npm: `@types/d3-scale` | 4.0.9 | MIT | renderer bundle (`app.asar`) |
-| npm: `@types/d3-scale-chromatic` | 3.1.0 | MIT | renderer bundle (`app.asar`) |
-| npm: `@types/d3-selection` | 3.0.13 | MIT | renderer bundle (`app.asar`) |
-| npm: `@types/d3-shape` | 3.2.0 | MIT | renderer bundle (`app.asar`) |
-| npm: `@types/d3-time` | 3.0.4 | MIT | renderer bundle (`app.asar`) |
-| npm: `@types/d3-time-format` | 4.0.3 | MIT | renderer bundle (`app.asar`) |
-| npm: `@types/d3-timer` | 3.0.2 | MIT | renderer bundle (`app.asar`) |
-| npm: `@types/d3-transition` | 3.0.9 | MIT | renderer bundle (`app.asar`) |
-| npm: `@types/d3-zoom` | 3.0.9 | MIT | renderer bundle (`app.asar`) |
-| npm: `@types/geojson` | 7946.0.16 | MIT | renderer bundle (`app.asar`) |
-| npm: `@types/trusted-types` | 2.0.7 | MIT | renderer bundle (`app.asar`) |
-| npm: `@upsetjs/venn.js` | 2.0.0 | MIT | renderer bundle (`app.asar`) |
-| npm: `argparse` | 2.0.1 | Python-2.0 | renderer bundle (`app.asar`) |
-| npm: `builder-util-runtime` | 9.7.0 | MIT | renderer bundle (`app.asar`) |
-| npm: `commander` | 7.2.0 | MIT | renderer bundle (`app.asar`) |
-| npm: `commander` | 8.3.0 | MIT | renderer bundle (`app.asar`) |
-| npm: `cose-base` | 1.0.3 | MIT | renderer bundle (`app.asar`) |
-| npm: `cose-base` | 2.2.0 | MIT | renderer bundle (`app.asar`) |
-| npm: `cytoscape` | 3.35.0 | MIT | renderer bundle (`app.asar`) |
-| npm: `cytoscape-cose-bilkent` | 4.1.0 | MIT | renderer bundle (`app.asar`) |
-| npm: `cytoscape-fcose` | 2.2.0 | MIT | renderer bundle (`app.asar`) |
-| npm: `d3` | 7.9.2 | ISC | renderer bundle (`app.asar`) |
-| npm: `d3-array` | 3.2.5 | ISC | renderer bundle (`app.asar`) |
-| npm: `d3-array` | 2.12.1 | BSD-3-Clause | renderer bundle (`app.asar`) |
-| npm: `d3-axis` | 3.0.1 | ISC | renderer bundle (`app.asar`) |
-| npm: `d3-brush` | 3.0.1 | ISC | renderer bundle (`app.asar`) |
-| npm: `d3-chord` | 3.0.2 | ISC | renderer bundle (`app.asar`) |
-| npm: `d3-color` | 3.1.1 | ISC | renderer bundle (`app.asar`) |
-| npm: `d3-contour` | 4.0.3 | ISC | renderer bundle (`app.asar`) |
-| npm: `d3-delaunay` | 6.0.6 | ISC | renderer bundle (`app.asar`) |
-| npm: `d3-dispatch` | 3.0.2 | ISC | renderer bundle (`app.asar`) |
-| npm: `d3-drag` | 3.0.1 | ISC | renderer bundle (`app.asar`) |
-| npm: `d3-dsv` | 3.0.2 | ISC | renderer bundle (`app.asar`) |
-| npm: `d3-ease` | 3.0.2 | BSD-3-Clause | renderer bundle (`app.asar`) |
-| npm: `d3-fetch` | 3.0.2 | ISC | renderer bundle (`app.asar`) |
-| npm: `d3-force` | 3.0.1 | ISC | renderer bundle (`app.asar`) |
-| npm: `d3-format` | 3.1.3 | ISC | renderer bundle (`app.asar`) |
-| npm: `d3-geo` | 3.1.2 | ISC | renderer bundle (`app.asar`) |
-| npm: `d3-hierarchy` | 3.1.3 | ISC | renderer bundle (`app.asar`) |
-| npm: `d3-interpolate` | 3.0.2 | ISC | renderer bundle (`app.asar`) |
-| npm: `d3-path` | 3.1.1 | ISC | renderer bundle (`app.asar`) |
-| npm: `d3-path` | 1.0.9 | BSD-3-Clause | renderer bundle (`app.asar`) |
-| npm: `d3-polygon` | 3.0.2 | ISC | renderer bundle (`app.asar`) |
-| npm: `d3-quadtree` | 3.0.2 | ISC | renderer bundle (`app.asar`) |
-| npm: `d3-random` | 3.0.2 | ISC | renderer bundle (`app.asar`) |
-| npm: `d3-sankey` | 0.12.3 | BSD-3-Clause | renderer bundle (`app.asar`) |
-| npm: `d3-scale` | 4.0.3 | ISC | renderer bundle (`app.asar`) |
-| npm: `d3-scale-chromatic` | 3.1.1 | ISC | renderer bundle (`app.asar`) |
-| npm: `d3-selection` | 3.0.1 | ISC | renderer bundle (`app.asar`) |
-| npm: `d3-shape` | 1.3.7 | BSD-3-Clause | renderer bundle (`app.asar`) |
-| npm: `d3-shape` | 3.2.1 | ISC | renderer bundle (`app.asar`) |
-| npm: `d3-time` | 3.1.1 | ISC | renderer bundle (`app.asar`) |
-| npm: `d3-time-format` | 4.1.1 | ISC | renderer bundle (`app.asar`) |
-| npm: `d3-timer` | 3.0.2 | ISC | renderer bundle (`app.asar`) |
-| npm: `d3-transition` | 3.0.2 | ISC | renderer bundle (`app.asar`) |
-| npm: `d3-zoom` | 3.0.1 | ISC | renderer bundle (`app.asar`) |
-| npm: `dagre-d3-es` | 7.0.14 | MIT | renderer bundle (`app.asar`) |
-| npm: `dayjs` | 1.11.23 | MIT | renderer bundle (`app.asar`) |
-| npm: `debug` | 4.4.3 | MIT | renderer bundle (`app.asar`) |
-| npm: `delaunator` | 5.1.0 | ISC | renderer bundle (`app.asar`) |
-| npm: `dompurify` | 3.5.1 | (MPL-2.0 OR Apache-2.0) | renderer bundle (`app.asar`) |
-| npm: `electron-updater` | 6.8.11 | MIT | renderer bundle (`app.asar`) |
-| npm: `es-toolkit` | 1.53.2 | MIT | renderer bundle (`app.asar`) |
-| npm: `fastdom` | 1.0.12 | MIT | renderer bundle (`app.asar`) |
-| npm: `fs-extra` | 10.1.0 | MIT | renderer bundle (`app.asar`) |
-| npm: `graceful-fs` | 4.2.11 | ISC | renderer bundle (`app.asar`) |
-| npm: `hachure-fill` | 0.5.2 | MIT | renderer bundle (`app.asar`) |
-| npm: `iconv-lite` | 0.6.3 | MIT | renderer bundle (`app.asar`) |
-| npm: `idiomorph` | 0.8.0 | 0BSD | renderer bundle (`app.asar`) |
-| npm: `import-meta-resolve` | 4.2.0 | MIT | renderer bundle (`app.asar`) |
-| npm: `internmap` | 1.0.1 | ISC | renderer bundle (`app.asar`) |
-| npm: `internmap` | 2.0.3 | ISC | renderer bundle (`app.asar`) |
-| npm: `js-yaml` | 4.3.2 | MIT | renderer bundle (`app.asar`) |
-| npm: `jsonfile` | 6.2.1 | MIT | renderer bundle (`app.asar`) |
-| npm: `katex` | 0.16.47 | MIT | renderer bundle (`app.asar`) |
-| npm: `khroma` | 2.1.0 | MIT | renderer bundle (`app.asar`) |
-| npm: `layout-base` | 2.0.1 | MIT | renderer bundle (`app.asar`) |
-| npm: `layout-base` | 1.0.2 | MIT | renderer bundle (`app.asar`) |
-| npm: `lazy-val` | 1.0.5 | MIT | renderer bundle (`app.asar`) |
-| npm: `lodash-es` | 4.18.1 | MIT | renderer bundle (`app.asar`) |
-| npm: `lodash.escaperegexp` | 4.1.2 | MIT | renderer bundle (`app.asar`) |
-| npm: `lodash.isequal` | 4.5.0 | MIT | renderer bundle (`app.asar`) |
-| npm: `marked` | 16.4.2 | MIT | renderer bundle (`app.asar`) |
-| npm: `mermaid` | 11.17.2 | MIT | renderer bundle (`app.asar`) |
-| npm: `ms` | 2.1.3 | MIT | renderer bundle (`app.asar`) |
-| npm: `package-manager-detector` | 1.10.0 | MIT | renderer bundle (`app.asar`) |
-| npm: `path-data-parser` | 0.1.0 | MIT | renderer bundle (`app.asar`) |
-| npm: `points-on-curve` | 0.2.0 | MIT | renderer bundle (`app.asar`) |
-| npm: `points-on-path` | 0.2.1 | MIT | renderer bundle (`app.asar`) |
-| npm: `robust-predicates` | 3.0.3 | Unlicense | renderer bundle (`app.asar`) |
-| npm: `roughjs` | 4.6.6 | MIT | renderer bundle (`app.asar`) |
-| npm: `rw` | 1.3.3 | BSD-3-Clause | renderer bundle (`app.asar`) |
-| npm: `safer-buffer` | 2.1.2 | MIT | renderer bundle (`app.asar`) |
-| npm: `sax` | 1.6.1 | BlueOak-1.0.0 | renderer bundle (`app.asar`) |
-| npm: `semver` | 7.7.4 | ISC | renderer bundle (`app.asar`) |
-| npm: `strictdom` | 1.0.1 | MIT | renderer bundle (`app.asar`) |
-| npm: `stylis` | 4.4.0 | MIT | renderer bundle (`app.asar`) |
-| npm: `tiny-typed-emitter` | 2.1.0 | MIT | renderer bundle (`app.asar`) |
-| npm: `tinyexec` | 1.4.0 | MIT | renderer bundle (`app.asar`) |
-| npm: `ts-dedent` | 2.3.0 | MIT | renderer bundle (`app.asar`) |
-| npm: `universalify` | 2.0.1 | MIT | renderer bundle (`app.asar`) |
-| npm: `uuid` | 14.0.3 | MIT | renderer bundle (`app.asar`) |
+| npm: `@antfu/install-pkg` | 2.1.0 | MIT | renderer bundle (`dist/assets` in `app.asar`) |
+| npm: `@braintree/sanitize-url` | 7.1.2 | MIT | renderer bundle (`dist/assets` in `app.asar`) |
+| npm: `@chevrotain/types` | 11.1.2 | Apache-2.0 | renderer bundle (`dist/assets` in `app.asar`) |
+| npm: `@fontsource/baloo-2` | 5.3.0 | OFL-1.1 | renderer bundle (`dist/assets` in `app.asar`) |
+| npm: `@fontsource/quicksand` | 5.3.0 | OFL-1.1 | renderer bundle (`dist/assets` in `app.asar`) |
+| npm: `@iconify/types` | 2.0.0 | MIT | renderer bundle (`dist/assets` in `app.asar`) |
+| npm: `@iconify/utils` | 3.1.7 | MIT | renderer bundle (`dist/assets` in `app.asar`) |
+| npm: `@mermaid-js/parser` | 1.2.1 | MIT | renderer bundle (`dist/assets` in `app.asar`) |
+| npm: `@types/d3` | 7.4.3 | MIT | renderer bundle (`dist/assets` in `app.asar`) |
+| npm: `@types/d3-array` | 3.2.2 | MIT | renderer bundle (`dist/assets` in `app.asar`) |
+| npm: `@types/d3-axis` | 3.0.6 | MIT | renderer bundle (`dist/assets` in `app.asar`) |
+| npm: `@types/d3-brush` | 3.0.6 | MIT | renderer bundle (`dist/assets` in `app.asar`) |
+| npm: `@types/d3-chord` | 3.0.6 | MIT | renderer bundle (`dist/assets` in `app.asar`) |
+| npm: `@types/d3-color` | 3.1.3 | MIT | renderer bundle (`dist/assets` in `app.asar`) |
+| npm: `@types/d3-contour` | 3.0.6 | MIT | renderer bundle (`dist/assets` in `app.asar`) |
+| npm: `@types/d3-delaunay` | 6.0.4 | MIT | renderer bundle (`dist/assets` in `app.asar`) |
+| npm: `@types/d3-dispatch` | 3.0.7 | MIT | renderer bundle (`dist/assets` in `app.asar`) |
+| npm: `@types/d3-drag` | 3.0.7 | MIT | renderer bundle (`dist/assets` in `app.asar`) |
+| npm: `@types/d3-dsv` | 3.0.7 | MIT | renderer bundle (`dist/assets` in `app.asar`) |
+| npm: `@types/d3-ease` | 3.0.2 | MIT | renderer bundle (`dist/assets` in `app.asar`) |
+| npm: `@types/d3-fetch` | 3.0.7 | MIT | renderer bundle (`dist/assets` in `app.asar`) |
+| npm: `@types/d3-force` | 3.0.10 | MIT | renderer bundle (`dist/assets` in `app.asar`) |
+| npm: `@types/d3-format` | 3.0.4 | MIT | renderer bundle (`dist/assets` in `app.asar`) |
+| npm: `@types/d3-geo` | 3.1.1 | MIT | renderer bundle (`dist/assets` in `app.asar`) |
+| npm: `@types/d3-hierarchy` | 3.1.7 | MIT | renderer bundle (`dist/assets` in `app.asar`) |
+| npm: `@types/d3-interpolate` | 3.0.4 | MIT | renderer bundle (`dist/assets` in `app.asar`) |
+| npm: `@types/d3-path` | 3.1.1 | MIT | renderer bundle (`dist/assets` in `app.asar`) |
+| npm: `@types/d3-polygon` | 3.0.2 | MIT | renderer bundle (`dist/assets` in `app.asar`) |
+| npm: `@types/d3-quadtree` | 3.0.6 | MIT | renderer bundle (`dist/assets` in `app.asar`) |
+| npm: `@types/d3-random` | 3.0.4 | MIT | renderer bundle (`dist/assets` in `app.asar`) |
+| npm: `@types/d3-scale` | 4.0.9 | MIT | renderer bundle (`dist/assets` in `app.asar`) |
+| npm: `@types/d3-scale-chromatic` | 3.1.0 | MIT | renderer bundle (`dist/assets` in `app.asar`) |
+| npm: `@types/d3-selection` | 3.0.13 | MIT | renderer bundle (`dist/assets` in `app.asar`) |
+| npm: `@types/d3-shape` | 3.2.0 | MIT | renderer bundle (`dist/assets` in `app.asar`) |
+| npm: `@types/d3-time` | 3.0.4 | MIT | renderer bundle (`dist/assets` in `app.asar`) |
+| npm: `@types/d3-time-format` | 4.0.3 | MIT | renderer bundle (`dist/assets` in `app.asar`) |
+| npm: `@types/d3-timer` | 3.0.2 | MIT | renderer bundle (`dist/assets` in `app.asar`) |
+| npm: `@types/d3-transition` | 3.0.9 | MIT | renderer bundle (`dist/assets` in `app.asar`) |
+| npm: `@types/d3-zoom` | 3.0.9 | MIT | renderer bundle (`dist/assets` in `app.asar`) |
+| npm: `@types/geojson` | 7946.0.16 | MIT | renderer bundle (`dist/assets` in `app.asar`) |
+| npm: `@types/trusted-types` | 2.0.7 | MIT | renderer bundle (`dist/assets` in `app.asar`) |
+| npm: `@upsetjs/venn.js` | 2.0.0 | MIT | renderer bundle (`dist/assets` in `app.asar`) |
+| npm: `argparse` | 2.0.1 | Python-2.0 | main process (`app.asar/node_modules`) |
+| npm: `builder-util-runtime` | 9.7.0 | MIT | main process (`app.asar/node_modules`) |
+| npm: `commander` | 7.2.0 | MIT | renderer bundle (`dist/assets` in `app.asar`) |
+| npm: `commander` | 8.3.0 | MIT | renderer bundle (`dist/assets` in `app.asar`) |
+| npm: `cose-base` | 1.0.3 | MIT | renderer bundle (`dist/assets` in `app.asar`) |
+| npm: `cose-base` | 2.2.0 | MIT | renderer bundle (`dist/assets` in `app.asar`) |
+| npm: `cytoscape` | 3.35.0 | MIT | renderer bundle (`dist/assets` in `app.asar`) |
+| npm: `cytoscape-cose-bilkent` | 4.1.0 | MIT | renderer bundle (`dist/assets` in `app.asar`) |
+| npm: `cytoscape-fcose` | 2.2.0 | MIT | renderer bundle (`dist/assets` in `app.asar`) |
+| npm: `d3` | 7.9.2 | ISC | renderer bundle (`dist/assets` in `app.asar`) |
+| npm: `d3-array` | 3.2.5 | ISC | renderer bundle (`dist/assets` in `app.asar`) |
+| npm: `d3-array` | 2.12.1 | BSD-3-Clause | renderer bundle (`dist/assets` in `app.asar`) |
+| npm: `d3-axis` | 3.0.1 | ISC | renderer bundle (`dist/assets` in `app.asar`) |
+| npm: `d3-brush` | 3.0.1 | ISC | renderer bundle (`dist/assets` in `app.asar`) |
+| npm: `d3-chord` | 3.0.2 | ISC | renderer bundle (`dist/assets` in `app.asar`) |
+| npm: `d3-color` | 3.1.1 | ISC | renderer bundle (`dist/assets` in `app.asar`) |
+| npm: `d3-contour` | 4.0.3 | ISC | renderer bundle (`dist/assets` in `app.asar`) |
+| npm: `d3-delaunay` | 6.0.6 | ISC | renderer bundle (`dist/assets` in `app.asar`) |
+| npm: `d3-dispatch` | 3.0.2 | ISC | renderer bundle (`dist/assets` in `app.asar`) |
+| npm: `d3-drag` | 3.0.1 | ISC | renderer bundle (`dist/assets` in `app.asar`) |
+| npm: `d3-dsv` | 3.0.2 | ISC | renderer bundle (`dist/assets` in `app.asar`) |
+| npm: `d3-ease` | 3.0.2 | BSD-3-Clause | renderer bundle (`dist/assets` in `app.asar`) |
+| npm: `d3-fetch` | 3.0.2 | ISC | renderer bundle (`dist/assets` in `app.asar`) |
+| npm: `d3-force` | 3.0.1 | ISC | renderer bundle (`dist/assets` in `app.asar`) |
+| npm: `d3-format` | 3.1.3 | ISC | renderer bundle (`dist/assets` in `app.asar`) |
+| npm: `d3-geo` | 3.1.2 | ISC | renderer bundle (`dist/assets` in `app.asar`) |
+| npm: `d3-hierarchy` | 3.1.3 | ISC | renderer bundle (`dist/assets` in `app.asar`) |
+| npm: `d3-interpolate` | 3.0.2 | ISC | renderer bundle (`dist/assets` in `app.asar`) |
+| npm: `d3-path` | 3.1.1 | ISC | renderer bundle (`dist/assets` in `app.asar`) |
+| npm: `d3-path` | 1.0.9 | BSD-3-Clause | renderer bundle (`dist/assets` in `app.asar`) |
+| npm: `d3-polygon` | 3.0.2 | ISC | renderer bundle (`dist/assets` in `app.asar`) |
+| npm: `d3-quadtree` | 3.0.2 | ISC | renderer bundle (`dist/assets` in `app.asar`) |
+| npm: `d3-random` | 3.0.2 | ISC | renderer bundle (`dist/assets` in `app.asar`) |
+| npm: `d3-sankey` | 0.12.3 | BSD-3-Clause | renderer bundle (`dist/assets` in `app.asar`) |
+| npm: `d3-scale` | 4.0.3 | ISC | renderer bundle (`dist/assets` in `app.asar`) |
+| npm: `d3-scale-chromatic` | 3.1.1 | ISC | renderer bundle (`dist/assets` in `app.asar`) |
+| npm: `d3-selection` | 3.0.1 | ISC | renderer bundle (`dist/assets` in `app.asar`) |
+| npm: `d3-shape` | 1.3.7 | BSD-3-Clause | renderer bundle (`dist/assets` in `app.asar`) |
+| npm: `d3-shape` | 3.2.1 | ISC | renderer bundle (`dist/assets` in `app.asar`) |
+| npm: `d3-time` | 3.1.1 | ISC | renderer bundle (`dist/assets` in `app.asar`) |
+| npm: `d3-time-format` | 4.1.1 | ISC | renderer bundle (`dist/assets` in `app.asar`) |
+| npm: `d3-timer` | 3.0.2 | ISC | renderer bundle (`dist/assets` in `app.asar`) |
+| npm: `d3-transition` | 3.0.2 | ISC | renderer bundle (`dist/assets` in `app.asar`) |
+| npm: `d3-zoom` | 3.0.1 | ISC | renderer bundle (`dist/assets` in `app.asar`) |
+| npm: `dagre-d3-es` | 7.0.14 | MIT | renderer bundle (`dist/assets` in `app.asar`) |
+| npm: `dayjs` | 1.11.23 | MIT | renderer bundle (`dist/assets` in `app.asar`) |
+| npm: `debug` | 4.4.3 | MIT | main process (`app.asar/node_modules`) |
+| npm: `delaunator` | 5.1.0 | ISC | renderer bundle (`dist/assets` in `app.asar`) |
+| npm: `dompurify` | 3.5.1 | (MPL-2.0 OR Apache-2.0) | renderer bundle (`dist/assets` in `app.asar`) |
+| npm: `electron-updater` | 6.8.11 | MIT | main process (`app.asar/node_modules`) |
+| npm: `es-toolkit` | 1.53.2 | MIT | renderer bundle (`dist/assets` in `app.asar`) |
+| npm: `fastdom` | 1.0.12 | MIT | renderer bundle (`dist/assets` in `app.asar`) |
+| npm: `fs-extra` | 10.1.0 | MIT | main process (`app.asar/node_modules`) |
+| npm: `graceful-fs` | 4.2.11 | ISC | main process (`app.asar/node_modules`) |
+| npm: `hachure-fill` | 0.5.2 | MIT | renderer bundle (`dist/assets` in `app.asar`) |
+| npm: `iconv-lite` | 0.6.3 | MIT | renderer bundle (`dist/assets` in `app.asar`) |
+| npm: `idiomorph` | 0.8.0 | 0BSD | renderer bundle (`dist/assets` in `app.asar`) |
+| npm: `import-meta-resolve` | 4.2.0 | MIT | renderer bundle (`dist/assets` in `app.asar`) |
+| npm: `internmap` | 1.0.1 | ISC | renderer bundle (`dist/assets` in `app.asar`) |
+| npm: `internmap` | 2.0.3 | ISC | renderer bundle (`dist/assets` in `app.asar`) |
+| npm: `js-yaml` | 4.3.2 | MIT | main process (`app.asar/node_modules`) |
+| npm: `jsonfile` | 6.2.1 | MIT | main process (`app.asar/node_modules`) |
+| npm: `katex` | 0.16.47 | MIT | renderer bundle (`dist/assets` in `app.asar`) |
+| npm: `khroma` | 2.1.0 | MIT | renderer bundle (`dist/assets` in `app.asar`) |
+| npm: `layout-base` | 2.0.1 | MIT | renderer bundle (`dist/assets` in `app.asar`) |
+| npm: `layout-base` | 1.0.2 | MIT | renderer bundle (`dist/assets` in `app.asar`) |
+| npm: `lazy-val` | 1.0.5 | MIT | main process (`app.asar/node_modules`) |
+| npm: `lodash-es` | 4.18.1 | MIT | renderer bundle (`dist/assets` in `app.asar`) |
+| npm: `lodash.escaperegexp` | 4.1.2 | MIT | main process (`app.asar/node_modules`) |
+| npm: `lodash.isequal` | 4.5.0 | MIT | main process (`app.asar/node_modules`) |
+| npm: `marked` | 16.4.2 | MIT | renderer bundle (`dist/assets` in `app.asar`) |
+| npm: `mermaid` | 11.17.2 | MIT | renderer bundle (`dist/assets` in `app.asar`) |
+| npm: `ms` | 2.1.3 | MIT | main process (`app.asar/node_modules`) |
+| npm: `package-manager-detector` | 1.10.0 | MIT | renderer bundle (`dist/assets` in `app.asar`) |
+| npm: `path-data-parser` | 0.1.0 | MIT | renderer bundle (`dist/assets` in `app.asar`) |
+| npm: `points-on-curve` | 0.2.0 | MIT | renderer bundle (`dist/assets` in `app.asar`) |
+| npm: `points-on-path` | 0.2.1 | MIT | renderer bundle (`dist/assets` in `app.asar`) |
+| npm: `robust-predicates` | 3.0.3 | Unlicense | renderer bundle (`dist/assets` in `app.asar`) |
+| npm: `roughjs` | 4.6.6 | MIT | renderer bundle (`dist/assets` in `app.asar`) |
+| npm: `rw` | 1.3.3 | BSD-3-Clause | renderer bundle (`dist/assets` in `app.asar`) |
+| npm: `safer-buffer` | 2.1.2 | MIT | renderer bundle (`dist/assets` in `app.asar`) |
+| npm: `sax` | 1.6.1 | BlueOak-1.0.0 | main process (`app.asar/node_modules`) |
+| npm: `semver` | 7.7.4 | ISC | main process (`app.asar/node_modules`) |
+| npm: `strictdom` | 1.0.1 | MIT | renderer bundle (`dist/assets` in `app.asar`) |
+| npm: `stylis` | 4.4.0 | MIT | renderer bundle (`dist/assets` in `app.asar`) |
+| npm: `tiny-typed-emitter` | 2.1.0 | MIT | main process (`app.asar/node_modules`) |
+| npm: `tinyexec` | 1.4.0 | MIT | renderer bundle (`dist/assets` in `app.asar`) |
+| npm: `ts-dedent` | 2.3.0 | MIT | renderer bundle (`dist/assets` in `app.asar`) |
+| npm: `universalify` | 2.0.1 | MIT | main process (`app.asar/node_modules`) |
+| npm: `uuid` | 14.0.3 | MIT | renderer bundle (`dist/assets` in `app.asar`) |
 
 ## Binaries, models and Electron
 
@@ -247,7 +247,7 @@ The mirror on huggingface.co/csukuangfj/speaker-embedding-models states no licen
 
 ## npm production packages
 
-Generated from `package-lock.json` (packages not marked `dev`). Licence text copied from each package.
+Generated from `package-lock.json`: the dependency tree of `dependencies` (main process, in `app.asar/node_modules`) and of every package `src/` imports (bundled by Vite into `dist/assets`). Licence text copied from each package.
 
 ### @antfu/install-pkg@2.1.0
 

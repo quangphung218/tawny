@@ -4,6 +4,10 @@ All notable changes to Tawny are recorded here. The format follows [Keep a Chang
 
 ## [Unreleased]
 
+### Changed
+
+- Smaller downloads: the app no longer ships a second, unused copy of the diagram library and fonts (they were already built into the app), so installers are about 30 MB smaller and the installed app about 130 MB smaller.
+
 ### Fixed
 
 - Restoring a backup refuses a file whose note, folder or template ids, folder colours or transcript rows are not in the format Tawny writes ("isn't a Tawny backup"), so a backup from someone else cannot add markup to the app. Every value placed in an HTML attribute is now escaped.
