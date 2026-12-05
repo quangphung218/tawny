@@ -16,6 +16,8 @@ export default {
   'empty.allTitle': 'No action items yet',
   'empty.allBody': 'Summarize a meeting to collect its tasks here.',
   showAll: 'Show all tasks',
+  shown: 'Showing {shown} of {total} tasks',
+  more: '{count, plural, one {Show # more task} other {Show # more tasks}}',
   openNotes: 'Open notes',
   recordNow: 'Record now',
   otherActive: 'Another meeting is being recorded',

@@ -50,6 +50,7 @@ export default {
   'folder.moved': 'Moved to folder “{name}”.',
   'folder.removed': 'Note removed from its folder.',
   'notes.shown': '{count, plural, one {Showing # note} other {Showing # notes}}',
+  'tasks.shown': '{count, plural, one {Showing # task} other {Showing # tasks}}',
   'file.policy': 'tawny-privacy-policy',
   'file.transcriptSuffix': 'transcript',
   'welcome': 'Welcome, {name}. You can change calendars, note templates and language in Settings.',

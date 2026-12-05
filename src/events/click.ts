@@ -47,6 +47,7 @@ import {
 } from '../screens/editor';
 import { allNotesFileName, noteMarkdown, slackText, summaryFileName, summaryHtml, summaryMarkdown } from '../export';
 import { NOTES_PAGE } from '../screens/notes';
+import { TASKS_PAGE } from '../screens/tasks';
 import { ob, obGo, obMicStop, obMicTest, obOpenMicSettings, obSetup, renderOnboarding, resetOnboarding } from '../screens/onboarding';
 import { pickQuick, probeLocal, quickInUse, refreshQuick } from '../ai/quick-setup';
 import { downloadRecommended, importModel, modelAction } from '../desktop/whisper-models';
@@ -205,6 +206,11 @@ export function onClick(e) {
       const before = $$('#view .note-row').length; ui.notesPage = { ...ui.notesPage, n: (ui.notesPage ? ui.notesPage.n : NOTES_PAGE) + NOTES_PAGE }; render();
       const rows = $$('#view .note-row'); if (!$('[data-action="notes-more"]') && rows[before]) rows[before].focus();
       announce(t('events.notes.shown', { count: rows.length })); break; }
+    case 'tasks-more': { // Trang tiếp theo của màn Việc cần làm (#138). Hết trang thì nút mất: focus sang ô của việc đầu vừa thêm
+      const before = $$('#view .task-row').length; ui.tasksPage = { ...ui.tasksPage, n: (ui.tasksPage ? ui.tasksPage.n : TASKS_PAGE) + TASKS_PAGE }; render();
+      const rows = $$('#view .task-row'); const first = rows[before] && rows[before].querySelector('input');
+      if (!$('[data-action="tasks-more"]') && first) first.focus();
+      announce(t('events.tasks.shown', { count: rows.length })); break; }
     case 'notes-clear': ui.searchQuery = ''; ui.notesFilter = 'all'; ui.notesFolder = 'all'; ui.notesTag = ''; render(); break;
     case 'ob-back': obGo(ob.step - 1); break;
     // Quyền riêng tư (bước 2) → Micro; Micro → AI ("Để sau" bỏ qua bước micro, kết quả ghi ở ob-finish)

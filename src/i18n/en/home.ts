@@ -16,6 +16,7 @@ export default {
   recent: 'Recent',
   all: 'All',
   tasks: 'Action items',
+  moreTasks: '{count, plural, one {+ # more action item} other {+ # more action items}}',
   'noTasks.title': 'No tasks yet',
   'noTasks.body': 'Action items appear here after you summarize a meeting.',
   'allDone.title': 'All done',

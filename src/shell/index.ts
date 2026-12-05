@@ -4,7 +4,7 @@ import { fmtTimer } from '../core/format';
 import { morph } from '../core/morph';
 import { rec, state, ui } from '../core/state';
 import { resolvedTheme } from '../core/theme';
-import { myName, noteById, openActions } from '../data/query';
+import { myName, noteById, openActionCount } from '../data/query';
 import { proc } from '../processing';
 import { route } from '../router';
 import { folderSectionHtml } from '../screens/folders';
@@ -18,7 +18,7 @@ import { APP_NAME, t } from '../i18n';
 export function sidebarHtml() {
   const r = route(); const cur = n => (r.name === n || (n === 'notes' && r.name === 'note') ? 'aria-current="page"' : '');
   const today = todayISO(); const todayCount = state.notes.filter(n => n.date === today).length;
-  const openCount = openActions().length;
+  const openCount = openActionCount();
   const recNote = rec.active ? noteById(rec.noteId) : null;
   const dark = resolvedTheme() === 'dark';
   return `
