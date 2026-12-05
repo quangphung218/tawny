@@ -3,7 +3,8 @@
 // npm run dist:mac (dist:linux, dist:win) và job package-smoke của CI gọi sau electron-builder. Linux không màn hình: chạy
 // dưới xvfb-run. Chết sớm (crash lúc nạp main, ký sai…) hay chưa có renderer thì exit 1, in mã thoát, log và (macOS) crash
 // report mới nhất. Dữ liệu app ghi vào thư mục tạm (--user-data-dir: bản đóng gói bỏ qua TAWNY_USER_DATA), không đụng dữ
-// liệu thật. Trước đó kiểm Electron fuses (electron-builder.yml electronFuses, #78) và LICENSE, THIRD_PARTY_NOTICES.md (#94).
+// liệu thật. Trước đó kiểm Electron fuses (electron-builder.yml electronFuses, #78), LICENSE, THIRD_PARTY_NOTICES.md (#94) và
+// app.asar (#141): dưới MAX_ASAR_BYTES, node_modules chỉ có cây `dependencies` (gói renderer do Vite gộp ở devDependencies).
 import { spawn, spawnSync } from 'node:child_process';
 import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync } from 'node:fs';
 import { homedir, tmpdir } from 'node:os';
@@ -11,6 +12,7 @@ import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { FuseV1Options, getCurrentFuseWire } from '@electron/fuses';
 import { executableOf, resourcesDir } from './app-layout.mjs';
+import { asarProblems } from './shipped-packages.mjs';
 import { APP_PATH } from './whisper-bundle.mjs';
 
 export const DEFAULT_SECONDS = 10;
@@ -153,9 +155,14 @@ export async function checkLaunch(app, { seconds = DEFAULT_SECONDS, log = consol
   return problems;
 }
 
-/** Mọi kiểm tra của bản đóng gói: fuse (#78), giấy phép (#94) rồi mở thử. `launch` thay được trong test. */
+/** app.asar trong thư mục tài nguyên: cỡ và gói trong node_modules (#141); trả danh sách lỗi. */
+export function appAsarProblems(app, platform = process.platform, opts = {}) {
+  return asarProblems(path.join(resourcesDir(app, platform), 'app.asar'), opts);
+}
+
+/** Mọi kiểm tra của bản đóng gói: fuse (#78), giấy phép (#94), app.asar (#141) rồi mở thử. `launch` thay được trong test. */
 export async function checkApp(app, { seconds = DEFAULT_SECONDS, launch = checkLaunch } = {}) {
-  const problems = existsSync(app) ? [...await checkFuses(app), ...licenseProblems(app)] : [];
+  const problems = existsSync(app) ? [...await checkFuses(app), ...licenseProblems(app), ...appAsarProblems(app)] : [];
   problems.push(...await launch(app, { seconds }));
   return problems;
 }

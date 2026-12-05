@@ -4,6 +4,10 @@ All notable changes to Tawny are recorded here. The format follows [Keep a Chang
 
 ## [Unreleased]
 
+### Changed
+
+- Smaller downloads: the app no longer ships a second, unused copy of the diagram library and fonts (they were already built into the app), so installers are about 30 MB smaller and the installed app about 130 MB smaller.
+
 ### Fixed
 
 - Narrow windows (360–520 px): a long speech model folder path no longer pushes the AI models page sideways, the Home summarize button is no longer cut off, bottom nav labels stay on one line, and the top bar Tawny link's accessible name now starts with "Tawny".
