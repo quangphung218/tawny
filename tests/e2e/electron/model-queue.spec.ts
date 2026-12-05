@@ -6,7 +6,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { expect, test, type Page } from '@playwright/test';
 import { FAKE_MEDIA_ARGS, noteOf, recordFor, recordFromHome } from '../recording/helpers';
-import { launchApp, STORE_KEY, type Launched } from './launch';
+import { closeApp, launchApp, STORE_KEY, type Launched } from './launch';
 
 /* #56 bản cài không có model: app có whisper-server (giả) nhưng chưa có model nào.
    - Thẻ Bắt đầu mời tải model nên dùng.
@@ -70,7 +70,7 @@ test.beforeAll(async () => {
   await expect(page.locator('#view h1').first()).toBeVisible();
 });
 test.afterAll(async () => {
-  await run?.app.close().catch(() => {});
+  if (run) await closeApp(run.app).catch(() => {});
   server?.close();
   for (const pid of lines(PIDS).map(Number)) try { process.kill(pid, 'SIGKILL'); } catch { /* đã thoát */ }
   rmSync(tmp, { recursive: true, force: true });

@@ -30,6 +30,24 @@ describe('micSilenceStep: bộ đếm theo từng lần đo', () => {
     expect(micSilenceStep(st, 0, 0, 7000)).toBe('zero');
   });
 
+  // #137: Chromium canh setInterval theo lịch gốc. Đo trên Chromium: tick trễ 150 ms thì tick sau cách 849 ms, không trễ vẫn có
+  // 997–998 ms. Lần đo thứ hai toàn số 0 phải báo ngay, không chờ thêm một tick (cảnh báo muộn 1 giây, 3,6 giây trên máy CI)
+  it('hai tick liên tiếp của rec.timer cách nhau dưới 1000 ms (997, 849): báo ở tick thứ hai', () => {
+    for (const gap of [997, 849]) {
+      const st = micSilenceStart();
+      expect(micSilenceStep(st, 0.02, 0.01, 10_000)).toBe('');
+      expect(micSilenceStep(st, 0, 0, 11_000)).toBe('');
+      expect(micSilenceStep(st, 0, 0, 11_000 + gap), `cách ${gap} ms`).toBe('zero');
+    }
+  });
+
+  it('hai lần đo sát nhau (cửa sổ 0,7 s gần trùng nhau) chưa đủ để báo', () => {
+    const st = micSilenceStart();
+    expect(micSilenceStep(st, 0, 0, 1000)).toBe('');
+    expect(micSilenceStep(st, 0, 0, 1200)).toBe('');
+    expect(ZERO_MS).toBeGreaterThanOrEqual(500);
+  });
+
   it('gần im (RMS < 0,0015 nhưng không phải 0) 60 giây thì quiet; phòng yên tĩnh có tiếng nền ≥ ngưỡng thì không báo', () => {
     const st = micSilenceStart(); const low = QUIET_RMS / 3;
     for (let t = 0; t < QUIET_MS; t += 1000) expect(micSilenceStep(st, low * 2, low, t)).toBe('');

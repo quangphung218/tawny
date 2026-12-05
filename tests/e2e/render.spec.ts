@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { expectInstantSwitch, stopFrames, watchFrames } from './frames';
+import { expectInstantSwitch, settleView, stopFrames, watchFrames } from './frames';
 
 // Vẽ lại từng phần (src/core/morph.ts): sau một thao tác, node không đổi vẫn là node cũ,
 // vị trí cuộn và focus giữ nguyên, mascot không bị gắn lại. Đổi bộ lọc thì danh sách đổi ngay, không chuyển động dòng (T114).
@@ -88,11 +88,12 @@ test('Việc cần làm: tick một việc, dòng khác, màn và mascot giữ n
 
 test('Việc cần làm: đổi bộ lọc Đang mở / Đã xong / Tất cả thì danh sách đổi ngay trong một khung hình, việc chung giữ node', async ({ page }) => {
   await openApp(page, '#/tasks');
-  await page.waitForTimeout(500);
+  await settleView(page);
   // Đánh dấu xong một việc để Đã xong có dòng
   await page.locator('#view .task-row').last().locator('label.check').click();
   await page.waitForTimeout(600);
   for (const [i, id] of ['done', 'all', 'open', 'all', 'done', 'open'].entries()) {
+    await settleView(page);
     await watchFrames(page);
     await page.locator(`.filters [data-action="tasks-status"][data-value="${id}"]`).click();
     await expect(page.locator(`.filters [data-action="tasks-status"][data-value="${id}"]`)).toHaveAttribute('aria-pressed', 'true');
