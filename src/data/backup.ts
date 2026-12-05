@@ -6,6 +6,7 @@ import type { AppState } from './types';
 import { t } from '../i18n';
 import { MediaDB, type MediaRecord } from './media-db';
 import { baseMime, gcMedia, MEDIA_MIMES, referencedIds, revokeMedia } from '../media/store';
+import { scrubStorage, staleScrub } from './compact';
 
 /* =====================================================================
    SAO LƯU / KHÔI PHỤC (#91): một file JSON chứa cả kho (ghi chú, thư mục, nhãn, mẫu, cài đặt) để chép sang máy khác
@@ -71,23 +72,35 @@ export function backupName(now = new Date()) {
 export type BackupRead = { ok: true; data: any; notes: number } | { ok: false; msg: string };
 
 const BAD = () => t('data.backup.bad');
-const isStr = (x: unknown) => typeof x === 'string';
+const isStr = (x: unknown): x is string => typeof x === 'string';
 const isObj = (x: unknown) => !!x && typeof x === 'object' && !Array.isArray(x);
-/** Mỗi ghi chú đủ các trường màn hình đọc thẳng (n.raw.trim(), n.transcript.length…), id không trùng */
+/** Id ghi chú, thư mục, mẫu, media: chữ, số, gạch nối, gạch dưới (uid(), id mẫu, calNoteId). Id đi vào thuộc tính HTML
+    (data-note, data-folder, href) nên file sao lưu không được mang ký tự khác (#135). */
+const ID_RE = /^[A-Za-z0-9_-]{1,64}$/;
+/** Màu chấm thư mục: mã hex (FOLDER_COLORS, dữ liệu mẫu). Màu đi vào style="background:…" */
+const COLOR_RE = /^#[0-9a-fA-F]{3,8}$/;
+const isId = (x: unknown) => isStr(x) && ID_RE.test(x);
+const optId = (x: unknown) => x === undefined || x === null || x === '' || isId(x);
+const strList = (x: unknown) => Array.isArray(x) && x.every(isStr);
+const optTime = (x: unknown) => x === undefined || x === null || typeof x === 'number';
+/** Dòng lời thoại [người nói, câu, giây bắt đầu?, giây kết thúc?]: lời thoại mẫu chỉ có 2 phần tử, whisper có 4;
+    mốc có thể là null (NaN của whisper-lines qua JSON) */
+const lineOk = (l: unknown) => Array.isArray(l) && l.length >= 2 && l.length <= 4 && isStr(l[0]) && isStr(l[1]) && optTime(l[2]) && optTime(l[3]);
+/** Mỗi ghi chú đủ các trường màn hình đọc thẳng (n.raw.trim(), n.transcript.length…), đúng dạng, id không trùng */
 function notesOk(notes: unknown): boolean {
   if (!Array.isArray(notes)) return false;
   const ids = new Set<string>();
   for (const n of notes) {
-    if (!isObj(n) || !isStr(n.id) || !n.id || ids.has(n.id)) return false;
+    if (!isObj(n) || !isId(n.id) || ids.has(n.id)) return false;
     ids.add(n.id);
     if (!isStr(n.title) || !isStr(n.raw) || !isStr(n.date)) return false;
-    if (!Array.isArray(n.transcript) || !Array.isArray(n.attendees)) return false;
-    if (n.tags !== undefined && !Array.isArray(n.tags)) return false;
+    if (!Array.isArray(n.transcript) || !n.transcript.every(lineOk) || !strList(n.attendees)) return false;
+    if (n.tags !== undefined && !strList(n.tags)) return false;
+    if (!optId(n.folder) || !optId(n.template) || (isObj(n.folderSuggest) && !optId(n.folderSuggest.folderId))) return false;
     if (n.enhanced != null && !isObj(n.enhanced)) return false;
   }
   return true;
 }
-const ID_RE = /^[A-Za-z0-9_-]+$/;
 const B64_RE = /^[A-Za-z0-9+/]*={0,2}$/;
 /** media tuỳ chọn: id hợp lệ, không trùng, loại file kho nhận (bỏ tham số codecs), data base64 */
 function mediaOk(media: unknown): boolean {
@@ -102,7 +115,12 @@ function mediaOk(media: unknown): boolean {
   }
   return true;
 }
-const listOk = (arr: unknown, extra: (x: any) => boolean = () => true) => Array.isArray(arr) && arr.every(x => isObj(x) && isStr(x.id) && isStr(x.name) && extra(x));
+/** Thư mục, mẫu: id hợp lệ không trùng, có tên */
+function listOk(arr: unknown, extra: (x: any) => boolean = () => true): boolean {
+  if (!Array.isArray(arr)) return false;
+  const ids = new Set<string>();
+  return arr.every(x => { if (!isObj(x) || !isId(x.id) || ids.has(x.id) || !isStr(x.name)) return false; ids.add(x.id); return extra(x); });
+}
 
 /** Đọc và kiểm file sao lưu, chưa đổi gì trong app. Lỗi thì trả câu báo người dùng. */
 export function readBackup(text: string): BackupRead {
@@ -113,7 +131,7 @@ export function readBackup(text: string): BackupRead {
   const sv = s.schemaVersion === undefined ? 0 : s.schemaVersion;
   if (typeof f.version !== 'number' || typeof sv !== 'number') return { ok: false, msg: BAD() };
   if (f.version > BACKUP_VERSION || sv > DATA_VERSION) return { ok: false, msg: t('data.backup.newer') };
-  if (f.version < 1 || !notesOk(s.notes) || !listOk(s.folders) || !listOk(s.templates, tp => Array.isArray(tp.sections)) || !isObj(s.settings) || !mediaOk(f.media)) return { ok: false, msg: BAD() };
+  if (f.version < 1 || !notesOk(s.notes) || !listOk(s.folders, fo => isStr(fo.color) && COLOR_RE.test(fo.color)) || !listOk(s.templates, tp => strList(tp.sections)) || !isObj(s.settings) || !mediaOk(f.media)) return { ok: false, msg: BAD() };
   return { ok: true, data: f, notes: s.notes.length };
 }
 
@@ -135,7 +153,10 @@ export function restoreBackup(data: any): 'saved' | 'unsaved' | 'failed' {
   dropDraft();
   clearStoreIssue();
   replaceState(next);
-  return save() ? 'saved' : 'unsaved';
+  const saved = save();
+  // Ghi chú cũ không còn trong kho: viết lại Local Storage để chữ của chúng không còn trên đĩa (#136)
+  staleScrub(); if (saved) void scrubStorage();
+  return saved ? 'saved' : 'unsaved';
 }
 
 /** Ghi ảnh và clip của file sao lưu (đã qua readBackup) vào kho, chỉ mục mà ghi chú khôi phục dùng. Gọi sau restoreBackup.

@@ -1,4 +1,4 @@
-import { icon } from '../core/dom';
+import { esc, icon } from '../core/dom';
 import { rec } from '../core/state';
 import { bridge } from '../platform/bridge';
 import { t } from '../i18n';
@@ -14,7 +14,7 @@ export function micWarnHtml(where: 'pane' | 'bar') {
     b?.openSoundSettings ? `<button type="button" class="btn btn-sm" data-action="mic-open-sound">${icon('settings', 'icon icon-sm')}${t('recording.micWarn.sound')}</button>` : '',
     `<a class="btn btn-sm" href="#/settings#mic">${icon('mic', 'icon icon-sm')}${t('recording.micWarn.change')}</a>`,
   ].join('');
-  return `<div class="mic-warn is-${w} is-${where}" role="status" data-mic-warn="${w}">${icon('alert', 'icon icon-sm')}<div class="od-field od-fill"><strong>${t(w === 'zero' ? 'recording.micWarn.zeroTitle' : 'recording.micWarn.quietTitle')}</strong><span class="small">${t(w === 'zero' ? 'recording.micWarn.zeroBody' : 'recording.micWarn.quietBody')}</span><span class="od-cluster" style="--od-gap:8px">${btns}</span></div></div>`;
+  return `<div class="mic-warn is-${esc(w)} is-${esc(where)}" role="status" data-mic-warn="${esc(w)}">${icon('alert', 'icon icon-sm')}<div class="od-field od-fill"><strong>${t(w === 'zero' ? 'recording.micWarn.zeroTitle' : 'recording.micWarn.quietTitle')}</strong><span class="small">${t(w === 'zero' ? 'recording.micWarn.zeroBody' : 'recording.micWarn.quietBody')}</span><span class="od-cluster" style="--od-gap:8px">${btns}</span></div></div>`;
 }
 export function openMicPrivacy() { void bridge()?.openMicSettings?.(); }
 export function openSoundSettings() { void bridge()?.openSoundSettings?.(); }

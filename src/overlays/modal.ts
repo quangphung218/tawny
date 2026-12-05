@@ -1,4 +1,4 @@
-import { $, icon } from '../core/dom';
+import { $, esc, icon } from '../core/dom';
 import { morph } from '../core/morph';
 import { t } from '../i18n';
 import { focusBack, syncInert } from './focus';
@@ -16,7 +16,7 @@ const firstControl = (root: HTMLElement): HTMLElement | null => root.querySelect
 export function openModal({ title, body, foot = '', size = '', onOpen, onClose, describe = false }: ModalOptions) {
   const root = $('#modal-root'); const cur = root.firstElementChild;
   const html = `<div class="scrim" data-scrim>
-    <div class="modal ${size}" role="dialog" aria-modal="true" aria-labelledby="modal-title"${describe ? ' aria-describedby="modal-desc"' : ''}>
+    <div class="modal ${esc(size)}" role="dialog" aria-modal="true" aria-labelledby="modal-title"${describe ? ' aria-describedby="modal-desc"' : ''}>
       <div class="modal-head"><h2 id="modal-title">${title}</h2><button class="btn btn-icon btn-ghost" data-action="close-modal" aria-label="${t('common.close')}">${icon('x')}</button></div>
       <div class="modal-body" id="modal-desc">${body}</div>
       ${foot ? `<div class="modal-foot">${foot}</div>` : ''}

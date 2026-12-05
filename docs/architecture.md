@@ -76,8 +76,9 @@ All channels are named `tawny:*`. The main process checks the sender of every me
 | whisper port of the last run | `<userData>/whisper.json` | `electron/whisper-port.ts` |
 | Logs | `<userData>/logs/whisper-server.log`, `diarize.log`, `agent.log` | `electron/whisper.ts`, `electron/diarize.ts`, `electron/agents.ts` |
 | Local agents: custom commands, approved folders, first-run consent | `<userData>/agents.json` (0600, not in localStorage so backups never carry it) | `electron/agents.ts` |
+| Snapshot of every `localStorage` key while Local Storage is rewritten after a delete (removed when the rewrite finishes; read back on the next launch if the app stopped half-way) | `<userData>/storage-rescue.json` (0600) | `electron/storage-compact.ts`, `src/data/compact.ts` |
 
-`<userData>` is `~/Library/Application Support/Tawny/` on macOS (Electron names it after `productName` in `package.json`). The browser storage lives inside it, under the `app://tawny` origin for the packaged app and under the Vite address for `npm run electron:dev`, so the two do not share data. **Delete all data** in Settings asks main to clear storage, caches and logs (`electron/wipe.ts`).
+`<userData>` is `~/Library/Application Support/Tawny/` on macOS (Electron names it after `productName` in `package.json`). The browser storage lives inside it, under the `app://tawny` origin for the packaged app and under the Vite address for `npm run electron:dev`, so the two do not share data. **Delete all data** in Settings asks main to clear storage, caches and logs (`electron/wipe.ts`). Deleting a note, clearing a transcript, replacing a recording, resetting the sample data or restoring a backup asks main to rewrite Local Storage (`clearStorageData`, then the renderer writes the remaining keys back), because `localStorage.setItem` leaves the old text in the LevelDB log until a compaction (`src/data/compact.ts`).
 
 ## Security boundaries
 
