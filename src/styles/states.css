@@ -183,3 +183,15 @@ html.is-window-hidden .t-typing i, html.is-window-hidden .mic-meter i, html.is-w
 .cap-src[aria-pressed="true"] { border-color: var(--outline); box-shadow: var(--hard-overlay); }
 .cap-src img { width: 100%; aspect-ratio: 16 / 10; object-fit: contain; background: var(--surface-3); border-radius: 4px; }
 .cap-src-name { font-size: var(--fs-xs); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* #139 Cửa sổ hẹp (360–520 px) */
+/* Đường dẫn thư mục model không có dấu cách (Windows, Linux) không được kéo rộng bảng và cả trang */
+.wm-table { grid-template-columns: minmax(0, 1fr); }
+.wm-where { overflow-wrap: anywhere; }
+/* Nút của hero xuống dòng thay vì bị .hero (overflow: hidden) cắt mất phần phải */
+@media (max-width: 767px) { .hero .btn { white-space: normal; max-width: 100%; text-align: left; } }
+/* Thanh điều hướng dưới: mỗi nhãn một dòng ("Trang chủ" ở 360 px) */
+.bn-item > span { white-space: nowrap; max-width: 100%; }
+@media (max-width: 400px) { .bn-item { padding-inline: 0; } }
+/* Cùng lớp: đường dẫn whisper-server.log trong hộp lỗi whisper (transcript/whisper.ts whisperHelpHtml) */
+.w-help li { grid-template-columns: minmax(0, 1fr); }
+.w-help li > span { overflow-wrap: anywhere; }
