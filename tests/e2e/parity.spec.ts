@@ -145,13 +145,24 @@ async function seedVietnamese(page: Page) {
 /** Dữ liệu sạch (context mới), rồi đặt settings.onboarded như nhau ở cả hai bên. */
 async function prepare(page: Page, url: string, shot: Shot) {
   // Vùng chỉ app có (APP_ONLY) ẩn ngay từ lúc tải: ẩn sau khi đã vẽ thì phần bên dưới dời lên vị trí lẻ pixel và Chromium
-  // vẽ lại lệch 1 px so với prototype (khung .ask-box ở Trang chủ, CI run 47337813910)
+  // vẽ lại lệch 1 px so với prototype (khung .ask-box ở Trang chủ, CI run 47337813910). Style gắn qua adoptedStyleSheets ngay
+  // khi tài liệu được tạo: bản cũ chờ DOMContentLoaded (lúc init script chạy chưa có <head>), còn app render() đồng bộ trong
+  // module, chạy trước DOMContentLoaded, nên .ask-box có lúc kịp vẽ một khung rồi mới ẩn (#137, CI run 47524481641).
+  // MutationObserver ghi lại mọi vùng APP_ONLY được chèn vào mà chưa bị ẩn; có là đỏ, không chờ ảnh lệch.
   const early = (shot.hide || []).filter(sel => APP_ONLY.has(sel));
   if (early.length) {
-    await page.addInitScript(css => {
-      const add = () => { const st = document.createElement('style'); st.textContent = css; document.head.appendChild(st); };
-      if (document.head) add(); else document.addEventListener('DOMContentLoaded', add, { once: true });
-    }, `${early.join(', ')} { display: none !important; }`);
+    await page.addInitScript(({ sel }) => {
+      const w = window as any;
+      w.__appOnlyShown = [];
+      new MutationObserver(() => {
+        for (const el of document.querySelectorAll(sel)) {
+          if (getComputedStyle(el).display !== 'none' && !w.__appOnlyShown.includes(el.className)) w.__appOnlyShown.push(el.className);
+        }
+      }).observe(document, { childList: true, subtree: true });
+      const sheet = new CSSStyleSheet();
+      sheet.replaceSync(`${sel} { display: none !important; }`);
+      document.adoptedStyleSheets = [...document.adoptedStyleSheets, sheet];
+    }, { sel: early.join(', ') });
   }
   if (shot.onboarded) {
     await page.goto(url + '#/home');
@@ -184,6 +195,7 @@ async function prepare(page: Page, url: string, shot: Shot) {
     if (shot.hide.some(sel => UI_LANG_ROW.includes(sel))) await page.addStyleTag({ content: `${UI_LANG_ROW[0]} + .settings-row { border-top: 0 !important; }` });
   }
   await page.waitForTimeout(200);
+  if (early.length) expect(await page.evaluate(() => (window as any).__appOnlyShown), 'vùng chỉ app có đã hiện trước khi bị ẩn').toEqual([]);
   return page.screenshot({ animations: 'disabled', caret: 'hide' });
 }
 
