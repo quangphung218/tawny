@@ -18,13 +18,13 @@ const SUGGEST_MAX = 6;
 
 /** Cụm nhãn ở .meta-row: từng nhãn kèm nút bỏ, cuối cùng là chip Thêm nhãn hoặc ô nhập đang mở. */
 export function tagClusterHtml(n: Note) {
-  const tags = (n.tags || []).map(tg => `<span class="tag">${esc(tg)}<button class="tag-remove" data-action="remove-tag" data-note="${n.id}" data-tag="${esc(tg)}" aria-label="${t('tags.removeLabel', { name: esc(tg) })}">${icon('x', 'icon icon-sm')}</button></span>`).join('');
-  const tail = ui.tagEdit === n.id ? editHtml(n.id, ui.tagError || '') : `<button class="chip" data-action="add-tag" data-note="${n.id}">${icon('tag', 'icon icon-sm')}${t('tags.add')}</button>`;
+  const tags = (n.tags || []).map(tg => `<span class="tag">${esc(tg)}<button class="tag-remove" data-action="remove-tag" data-note="${esc(n.id)}" data-tag="${esc(tg)}" aria-label="${t('tags.removeLabel', { name: esc(tg) })}">${icon('x', 'icon icon-sm')}</button></span>`).join('');
+  const tail = ui.tagEdit === n.id ? editHtml(n.id, ui.tagError || '') : `<button class="chip" data-action="add-tag" data-note="${esc(n.id)}">${icon('tag', 'icon icon-sm')}${t('tags.add')}</button>`;
   return `<span class="od-cluster" style="--od-gap:6px">${tags}${tail}</span>`;
 }
 /* id cố định để lần vẽ lại sau khi thêm nhãn (nhãn mới chen vào trước ô) vẫn giữ đúng node ô đang gõ */
 function editHtml(id: string, error: string) {
-  return `<span class="tag-edit" id="tag-edit"><input class="folder-inline-input" id="tag-edit-input" type="text" data-tag-edit="${id}" maxlength="${TAG_MAX}" placeholder="${t('tags.placeholder')}" aria-label="${t('tags.inputLabel')}" aria-haspopup="menu" autocomplete="off" spellcheck="false"${error ? ' aria-invalid="true"' : ''}><span class="folder-inline-error" role="alert" data-tag-error>${errorHtml(error)}</span></span>`;
+  return `<span class="tag-edit" id="tag-edit"><input class="folder-inline-input" id="tag-edit-input" type="text" data-tag-edit="${esc(id)}" maxlength="${TAG_MAX}" placeholder="${t('tags.placeholder')}" aria-label="${t('tags.inputLabel')}" aria-haspopup="menu" autocomplete="off" spellcheck="false"${error ? ' aria-invalid="true"' : ''}><span class="folder-inline-error" role="alert" data-tag-error>${errorHtml(error)}</span></span>`;
 }
 const errorHtml = (err: string) => (err ? `${icon('alert', 'icon icon-sm')}<span>${esc(err)}</span>` : '');
 

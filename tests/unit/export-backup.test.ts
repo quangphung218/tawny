@@ -215,6 +215,24 @@ describe('#91 sao lưu / khôi phục', () => {
     });
   }
 
+  /* #135: dữ liệu chính app tạo ra vẫn khôi phục được sau khi readBackup kiểm chặt hơn */
+  it('file thật vẫn nhận: dữ liệu mẫu en và vi, dòng 2 phần tử, dòng whisper 4 phần tử, mốc null', async () => {
+    const { setLocale } = await import('../../src/i18n');
+    for (const l of ['en', 'vi'] as const) {
+      setLocale(l);
+      const s = migrate(fresh());
+      expect(readBackup(makeBackup(s)).ok).toBe(true);
+    }
+    setLocale('en');
+    const f = JSON.parse(makeBackup());
+    f.state.notes[0].transcript = [['me', 'hai phần tử'], ['p1', 'whisper', 1.25, 3.5], ['me', 'mốc null', null, null], ['me', 'ba phần tử', 6]];
+    f.state.notes[0].folder = ''; f.state.notes[1].folder = f.state.folders[0].id; f.state.notes[0].template = undefined;
+    f.state.folders.push({ id: 'f-abc123', name: 'Mới', color: '#FAE3D4' });
+    const r = readBackup(JSON.stringify(f));
+    expect(r.ok).toBe(true);
+    expect(restoreBackup((r as any).data)).toBe('saved');
+  });
+
   const bad: [string, (f: any) => string][] = [
     ['JSON hỏng', () => '{"format": "tawny-backup", "ver'],
     ['không phải bản sao lưu', () => JSON.stringify({ notes: [] })],
@@ -227,6 +245,23 @@ describe('#91 sao lưu / khôi phục', () => {
     ['thư mục sai kiểu', f => JSON.stringify({ ...f, state: { ...f.state, folders: {} } })],
     ['mẫu thiếu sections', f => JSON.stringify({ ...f, state: { ...f.state, templates: [{ id: 't', name: 'T' }] } })],
     ['thiếu settings', f => JSON.stringify({ ...f, state: { ...f.state, settings: null } })],
+    // #135: dữ liệu đi thẳng vào HTML (style, data-folder, data-note, href) phải đúng dạng app tự tạo
+    ['màu thư mục chứa HTML', f => JSON.stringify({ ...f, state: { ...f.state, folders: [{ ...f.state.folders[0], color: '#fff"><b id="inj">X</b>' }] } })],
+    ['màu thư mục không phải mã hex', f => JSON.stringify({ ...f, state: { ...f.state, folders: [{ ...f.state.folders[0], color: 'red' }] } })],
+    ['id thư mục chứa HTML', f => JSON.stringify({ ...f, state: { ...f.state, folders: [{ ...f.state.folders[0], id: 'a"><b>X</b>' }] } })],
+    ['thư mục trùng id', f => JSON.stringify({ ...f, state: { ...f.state, folders: [f.state.folders[0], f.state.folders[0]] } })],
+    ['id ghi chú chứa HTML', f => JSON.stringify({ ...f, state: { ...f.state, notes: [{ ...f.state.notes[0], id: 'n"><img src=x>' }] } })],
+    ['id ghi chú quá dài', f => JSON.stringify({ ...f, state: { ...f.state, notes: [{ ...f.state.notes[0], id: 'n'.repeat(65) }] } })],
+    ['note.folder chứa HTML', f => JSON.stringify({ ...f, state: { ...f.state, notes: [{ ...f.state.notes[0], folder: '"><b>X</b>' }] } })],
+    ['note.template chứa HTML', f => JSON.stringify({ ...f, state: { ...f.state, notes: [{ ...f.state.notes[0], template: '"><b>X</b>' }] } })],
+    ['gợi ý thư mục trỏ id chứa HTML', f => JSON.stringify({ ...f, state: { ...f.state, notes: [{ ...f.state.notes[0], folderSuggest: { folderId: '"><b>X</b>', name: 'A', at: 1 } }] } })],
+    ['id mẫu chứa HTML', f => JSON.stringify({ ...f, state: { ...f.state, templates: [{ ...f.state.templates[0], id: 't"><b>X</b>' }] } })],
+    ['dòng lời thoại là object', f => JSON.stringify({ ...f, state: { ...f.state, notes: [{ ...f.state.notes[0], transcript: [{ who: 'me', text: 'hi', t: 1 }] }] } })],
+    ['dòng lời thoại thiếu câu', f => JSON.stringify({ ...f, state: { ...f.state, notes: [{ ...f.state.notes[0], transcript: [['me']] }] } })],
+    ['dòng lời thoại mốc là chữ', f => JSON.stringify({ ...f, state: { ...f.state, notes: [{ ...f.state.notes[0], transcript: [['me', 'hi', '1']] }] } })],
+    ['dòng lời thoại người nói là số', f => JSON.stringify({ ...f, state: { ...f.state, notes: [{ ...f.state.notes[0], transcript: [[1, 'hi', 1]] }] } })],
+    ['nhãn không phải chữ', f => JSON.stringify({ ...f, state: { ...f.state, notes: [{ ...f.state.notes[0], tags: [{ x: 1 }] }] } })],
+    ['người dự không phải chữ', f => JSON.stringify({ ...f, state: { ...f.state, notes: [{ ...f.state.notes[0], attendees: [1] }] } })],
   ];
   for (const [name, make] of bad) {
     it(`file ${name}: báo lỗi, không đổi state lẫn bộ nhớ`, async () => {

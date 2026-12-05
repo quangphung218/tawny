@@ -41,6 +41,8 @@ import { initWindowShown } from './desktop/window-shown';
 import { initTranscriptQueue } from './transcript/queue';
 import { PEOPLE } from './data/sample';
 import { announceStoreIssue } from './data/save';
+import { scrubStorage } from './data/compact';
+import { hadRescue } from './data/store';
 import { installEvents } from './events';
 import './core/select';
 import './overlays/fields';
@@ -70,6 +72,8 @@ if (!location.hash) location.replace('#/home');
 if (typeof navigator.mediaDevices?.enumerateDevices === 'function') listMics().then(() => { perm.known = new Set(perm.devices.map(d => d.deviceId)); });
 render();
 announceStoreIssue();
+// Lần viết lại Local Storage trước bị ngắt (#136): viết lại một lần để xoá file rescue sau khi kho đã ghi lại
+if (hadRescue()) void scrubStorage();
 // Icon menubar (bản desktop): trạng thái ghi, Bắt đầu/Dừng ghi
 if (isDesktop()) { initMenubar(); initShortcut(); initUpdates(); initKeyNotice(); initAppMenu(); initNotify(); initTranscriptQueue(); }
 // Kéo thả file ghi âm vào cửa sổ; bản desktop nhận thêm file mở từ Finder/Dock (#75)

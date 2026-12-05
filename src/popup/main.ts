@@ -12,7 +12,7 @@ import type { PopupAction, PopupCard } from '../platform/bridge';
 // Giống esc/icon của src/core/dom.ts, chép lại để popup không kéo theo dom.ts. Từ điển (src/i18n) thì dùng chung: Vite tách
 // thành chunk chung và thêm modulepreload vào dist/index.html, không đổi hành vi
 const esc = (s: unknown) => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]!));
-const icon = (name: string, cls = 'icon') => `<svg class="${cls}" aria-hidden="true"><use href="#i-${name}"/></svg>`;
+const icon = (name: string, cls = 'icon') => `<svg class="${esc(cls)}" aria-hidden="true"><use href="#i-${esc(name)}"/></svg>`;
 
 /** window.tawnyPopup của electron/popup-preload.ts */
 export interface PopupApi {

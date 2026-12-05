@@ -25,7 +25,7 @@ export function micOptions(sel) {
   return `<option value="default" ${sel === 'default' ? 'selected' : ''}>${t('recording.mic.systemDefault')}</option>` + list.map((d, i) => `<option value="${esc(d.deviceId)}" ${d.deviceId === sel ? 'selected' : ''}>${esc(d.label || t('recording.mic.n', { n: i + 1 }))}</option>`).join('');
 }
 const PERM_TEXT = () => ({ granted: ['badge-done', 'check', t('recording.perm.granted')], prompt: ['badge-soon', 'info', t('recording.perm.prompt')], denied: ['badge-raw', 'alert', t('recording.perm.denied')], unsupported: ['badge-raw', 'alert', t('recording.perm.unsupported')], unknown: ['badge-later', 'clock', t('recording.perm.unknown')] });
-export function permBadge(st) { const texts = PERM_TEXT(); const [c, ic, label] = texts[st] || texts.unknown; return `<span class="badge ${c}">${icon(ic, 'icon icon-sm')}${label}</span>`; }
+export function permBadge(st) { const texts = PERM_TEXT(); const [c, ic, label] = texts[st] || texts.unknown; return `<span class="badge ${esc(c)}">${icon(ic, 'icon icon-sm')}${label}</span>`; }
 export function browserGuide() {
   if (isDesktop()) return t('recording.guide.desktop');
   const ua = navigator.userAgent;

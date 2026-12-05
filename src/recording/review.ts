@@ -26,13 +26,13 @@ export function reviewModal(n) {
         <div class="od-stat"><strong class="od-nowrap">${fmtBytes(n.audio.size)}</strong><span>.${audioExt(n.audio.mime)}</span></div>
         <div class="od-stat"><strong class="od-nowrap">${n.transcript.length} · ${(n.marks || []).length}</strong><span>${t('recording.review.counts')}</span></div>
       </div>
-      ${speakers.length ? `<fieldset class="pc-group"><legend>${t('recording.review.who')}</legend><p class="small muted">${t('recording.review.whoHint')}</p><div class="spk-grid">${speakers.map(id => `<div class="field"><label for="spk-${id}">${esc(defaultName(id))} · ${t('recording.segments', { count: count(id) })}</label><input class="input" id="spk-${id}" data-spk="${id}" value="${esc(whoName(n, id))}" maxlength="40"></div>`).join('')}</div></fieldset>` : ''}
+      ${speakers.length ? `<fieldset class="pc-group"><legend>${t('recording.review.who')}</legend><p class="small muted">${t('recording.review.whoHint')}</p><div class="spk-grid">${speakers.map(id => `<div class="field"><label for="spk-${esc(id)}">${esc(defaultName(id))} · ${t('recording.segments', { count: count(id) })}</label><input class="input" id="spk-${esc(id)}" data-spk="${esc(id)}" value="${esc(whoName(n, id))}" maxlength="40"></div>`).join('')}</div></fieldset>` : ''}
       <fieldset class="pc-group"><legend>${t('recording.review.keepTitle')}</legend><div class="src-grid">
         <label class="option-card src-card is-selected"><input class="sr-only" type="radio" name="rv-keep" value="keep" data-action="radio-card" checked><strong>${t('recording.review.keep')}</strong><span>${t('recording.review.keepSub')}${days ? `. ${t('recording.review.keepDays', { days })}` : ''}</span></label>
         <label class="option-card src-card"><input class="sr-only" type="radio" name="rv-keep" value="drop" data-action="radio-card"><strong>${t('recording.review.drop')}</strong><span>${t('recording.review.dropSub')}</span></label>
       </div></fieldset>
     </div>`,
-    foot: `<button class="btn" data-action="review-save" data-note="${n.id}" data-then="none">${t('common.save')}</button><button class="btn btn-primary" data-action="review-save" data-note="${n.id}" data-then="enhance" ${n.raw.trim() || n.transcript.length || n.tsource === 'whisper-pending' ? '' : 'aria-disabled="true"'}>${icon('sparkles', 'icon icon-sm')}${t('recording.review.saveSummarize')}</button>` });
+    foot: `<button class="btn" data-action="review-save" data-note="${esc(n.id)}" data-then="none">${t('common.save')}</button><button class="btn btn-primary" data-action="review-save" data-note="${esc(n.id)}" data-then="enhance" ${n.raw.trim() || n.transcript.length || n.tsource === 'whisper-pending' ? '' : 'aria-disabled="true"'}>${icon('sparkles', 'icon icon-sm')}${t('recording.review.saveSummarize')}</button>` });
 }
 export function reviewSave(n, then) {
   n.speakers = n.speakers || {};

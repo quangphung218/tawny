@@ -65,7 +65,7 @@ export function quickHtml(inModal = !!$('.modal #ai-quick')) {
     body = withModels.length
       ? withModels.map(f => `<div class="quick-prov"><strong>${esc(f.name)}</strong><div class="od-cluster quick-models" style="--od-gap:8px" role="group" aria-label="${t('ai.quick.modelsOf', { provider: esc(f.name) })}">${f.models.map(m => {
         const on = c.provider === f.id && c.model === m;
-        return `<button type="button" class="btn btn-sm${on ? ' btn-primary' : ''}" data-action="ai-quick-pick" data-provider="${f.id}" data-model="${esc(m)}" aria-pressed="${on}">${on ? icon('check', 'icon icon-sm') : ''}${esc(m)}</button>`;
+        return `<button type="button" class="btn btn-sm${on ? ' btn-primary' : ''}" data-action="ai-quick-pick" data-provider="${esc(f.id)}" data-model="${esc(m)}" aria-pressed="${esc(on)}">${on ? icon('check', 'icon icon-sm') : ''}${esc(m)}</button>`;
       }).join('')}</div></div>`).join('')
       : `<p class="small">${quick.found.some(f => f.ok) ? t('ai.quick.noModels') : t('ai.quick.notFound')}</p>`;
   }

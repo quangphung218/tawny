@@ -27,7 +27,7 @@ export function sidebarHtml() {
       <a class="btn btn-primary" href="#/new">${icon('plus')}<span>${t('shell.top.newNote')}</span></a>
       <button class="search-trigger" data-action="open-palette">${icon('search', 'icon icon-sm')}<span>${t('shell.top.search')}</span><span class="kbd">${MOD_LABEL} K</span></button>
     </div>
-    ${recNote ? `<a class="rec-pill" href="#/note/${recNote.id}"><span class="rec-dot"></span><span class="od-field od-fill"><strong class="od-truncate small">${rec.paused ? t('shell.rec.paused') : t('shell.rec.recording')}: ${esc(recNote.title)}</strong><span class="small" data-rec-timer>${fmtTimer(rec.seconds)}</span></span></a>` : ''}
+    ${recNote ? `<a class="rec-pill" href="#/note/${esc(recNote.id)}"><span class="rec-dot"></span><span class="od-field od-fill"><strong class="od-truncate small">${rec.paused ? t('shell.rec.paused') : t('shell.rec.recording')}: ${esc(recNote.title)}</strong><span class="small" data-rec-timer>${fmtTimer(rec.seconds)}</span></span></a>` : ''}
     <nav class="nav" aria-label="${t('shell.nav.screens')}">
       <a class="nav-item" href="#/home" ${cur('home')}>${icon('home')}<span>${t('shell.nav.home')}</span>${todayCount ? `<span class="nav-count">${todayCount}</span>` : ''}</a>
       <a class="nav-item" href="#/notes" ${cur('notes')}>${icon('notes')}<span>${t('shell.nav.notes')}</span><span class="nav-count">${state.notes.length}</span></a>
@@ -49,7 +49,7 @@ export function sidebarHtml() {
 export function renderBottomNav() {
   const r = route(); const cur = n => (r.name === n || (n === 'notes' && r.name === 'note') ? 'aria-current="page"' : '');
   const items = [['home', 'home', t('shell.nav.home')], ['notes', 'notes', t('shell.nav.notes')], ['recordings', 'mic', t('shell.nav.recordings')], ['tasks', 'tasks', t('shell.nav.tasksShort')], ['settings', 'settings', t('shell.nav.settings')]];
-  morph($('#bottom-nav'), items.map(([n, ic, l]) => `<a class="bn-item" href="#/${n}" ${cur(n)}>${icon(ic)}<span>${l}</span></a>`).join(''));
+  morph($('#bottom-nav'), items.map(([n, ic, l]) => `<a class="bn-item" href="#/${esc(n)}" ${cur(n)}>${icon(ic)}<span>${l}</span></a>`).join(''));
 }
 export function renderRecbar() {
   const root = $('#recbar-root'); const r = route();
@@ -63,7 +63,7 @@ export function renderRecbar() {
     morph(root, `<div class="recbar is-proc" role="region" aria-label="${t('shell.proc.region')}">
       <span class="proc-spin" aria-hidden="true"></span>
       <span class="rb-title od-fill"><strong class="od-truncate">${esc(proc.stage)} · ${esc(pn.title)}</strong><span><span id="proc-detail">${esc(proc.detail)}</span> · <span id="proc-time" class="od-nowrap">${fmtTimer(Math.round((Date.now() - proc.t0) / 1000))}</span></span></span>
-      ${onPn ? '' : `<a class="btn btn-sm" href="#/note/${pn.id}" aria-label="${t('shell.proc.openNote', { title: esc(pn.title) })}">${icon('edit', 'icon icon-sm')}<span class="rb-label">${t('shell.proc.openNoteShort')}</span></a>`}
+      ${onPn ? '' : `<a class="btn btn-sm" href="#/note/${esc(pn.id)}" aria-label="${t('shell.proc.openNote', { title: esc(pn.title) })}">${icon('edit', 'icon icon-sm')}<span class="rb-label">${t('shell.proc.openNoteShort')}</span></a>`}
       ${proc.ctrl ? `<button class="btn btn-sm" data-action="proc-cancel">${icon('x', 'icon icon-sm')}<span>${t('common.cancel')}</span><span class="sr-only"> ${esc(proc.stage.toLowerCase())}</span></button>` : ''}
     </div>`);
     return;
@@ -76,7 +76,7 @@ export function renderRecbar() {
     <span class="rb-title od-fill"><strong class="od-truncate">${rec.paused ? t('shell.rec.paused') : t('shell.rec.recording')} · ${esc(n.title)}</strong><span data-rec-timer>${fmtTimer(rec.seconds)}</span></span>
     <button class="btn btn-icon btn-sm" data-action="rec-toggle-pause" aria-label="${rec.paused ? t('shell.recbar.resume') : t('shell.recbar.pause')}">${icon(rec.paused ? 'play' : 'pause', 'icon icon-sm')}</button>
     <button class="btn btn-icon btn-sm" data-action="rec-mark" aria-label="${t('shell.recbar.mark')}">${icon('star', 'icon icon-sm')}</button>
-    <a class="btn btn-sm" href="#/note/${n.id}" aria-label="${t('shell.recbar.backEditor')}">${icon('edit', 'icon icon-sm')}<span class="rb-label">${t('common.back')}</span></a>
+    <a class="btn btn-sm" href="#/note/${esc(n.id)}" aria-label="${t('shell.recbar.backEditor')}">${icon('edit', 'icon icon-sm')}<span class="rb-label">${t('common.back')}</span></a>
     <button class="btn btn-sm btn-danger" data-action="rec-stop" aria-label="${t('shell.recbar.stopRec')}">${icon('stop', 'icon icon-sm')}<span class="rb-label">${t('shell.recbar.stop')}</span></button>
   </div>`);
 }

@@ -1,4 +1,5 @@
 import { getLocale, setLocale } from '../i18n';
+import { bridge } from '../platform/bridge';
 import { migrate } from './migrate';
 import { builtinTemplates, makeNotes, sampleSet, usePeople } from './sample';
 import type { AppState, Settings } from './types';
@@ -36,8 +37,29 @@ export function load(): AppState {
 /** Tên người trong dữ liệu mẫu theo bộ đang nằm trong kho (dữ liệu cũ không có sampleLang: bộ tiếng Việt).
     Gọi mỗi khi state đổi cả kho: mở app (load), đặt lại, khôi phục bản sao lưu (core/state replaceState). */
 export function useStoredPeople(s: AppState) { usePeople(s.settings?.sampleLang === 'en' ? 'en' : 'vi'); }
+/* #136 (src/data/compact.ts, electron/storage-compact.ts): lần viết lại Local Storage trước bị ngắt (app tắt sau khi xoá localStorage,
+   trước khi ghi lại xong) thì preload có bản chụp từ file rescue. Khoá đang có trong kho là bản mới hơn (ghi sau lúc xoá), giữ nguyên;
+   khoá thiếu thì ghi lại từ bản chụp. Còn khoá chính nghĩa là state đã lưu sau lúc chụp: không ghi lại nháp (DRAFT_KEY, đã cũ hơn
+   khoá chính). Mất khoá chính thì ghi khoá chính của bản chụp, sau cùng. File rescue chỉ bị xoá sau khi app viết lại xong một lần
+   nữa (hadRescue, src/main.ts). Không suy "còn khoá chính" là "đã ghi lại xong": save() (rời cửa sổ, lưu gộp) có thể chạy giữa lúc
+   xoá và lúc ghi lại. */
+let rescueSeen = false;
+/** Lần mở này có bản chụp còn lại từ lần viết lại bị ngắt */
+export function hadRescue() { return rescueSeen; }
+function applyRescue() {
+  const r = bridge()?.storageRescue;
+  if (!r || typeof r !== 'object') return;
+  rescueSeen = true;
+  const hasStore = localStorage.getItem(STORE_KEY) !== null;
+  for (const k of Object.keys(r)) {
+    if (k === STORE_KEY || (hasStore && k === DRAFT_KEY) || typeof r[k] !== 'string' || localStorage.getItem(k) !== null) continue;
+    try { localStorage.setItem(k, r[k]); } catch (e) { /* bộ nhớ đầy: khoá phụ mất, khoá chính thử dưới đây */ }
+  }
+  if (!hasStore && typeof r[STORE_KEY] === 'string') { try { localStorage.setItem(STORE_KEY, r[STORE_KEY]); } catch (e) { /* file rescue còn nguyên cho lần mở sau */ } }
+}
 function loadState(): AppState {
   clearStoreIssue();
+  try { applyRescue(); } catch (e) { /* đọc localStorage lỗi: đi tiếp như thường, file rescue còn nguyên */ }
   let raw: string | null = null; let p: any = null;
   try { raw = localStorage.getItem(STORE_KEY); if (raw) p = JSON.parse(raw); } catch (e) { p = null; }
   if (!raw) return persist(migrate(fresh()));
