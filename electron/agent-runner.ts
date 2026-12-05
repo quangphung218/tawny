@@ -13,12 +13,20 @@ import path from 'node:path';
      (`<shell> -lc 'exec "$0" "$@"' <đường dẫn tuyệt đối> <tham số>`), nên có PATH và biến trong .zprofile/.bash_profile như
      khi gõ ở Terminal. Env truyền vào chỉ gồm HOME, USER… lấy từ os.userInfo(). */
 
-/** Agent có sẵn. install: lệnh cài gợi ý khi không tìm thấy */
-export interface AgentDef { id: string; name: string; template: string; builtin?: boolean; install?: string }
+/** Agent có sẵn. install: lệnh cài gợi ý khi không tìm thấy. env: biến thêm cho tiến trình agent, chỉ agent có sẵn có
+    (kho lệnh tự thêm không giữ trường này) */
+export interface AgentDef { id: string; name: string; template: string; builtin?: boolean; install?: string; env?: Record<string, string> }
+/* Mẫu lệnh phải chạy được trong thư mục thường mà người dùng vừa chọn (chưa là git repo, CLI chưa từng mở ở đó):
+   - Codex: `codex exec` từ chối chạy ngoài git repo nếu thiếu --skip-git-repo-check. Cờ này chỉ bỏ bước kiểm git repo;
+     sandbox và hỏi quyền giữ mặc định.
+   - Gemini ≥ 0.40: chạy không tương tác ở thư mục chưa trust thì thoát lỗi (FatalUntrustedWorkspaceError). Cờ --skip-trust
+     có từ 0.40 nhưng bản cũ hơn (yargs strict) báo lỗi tham số lạ, nên dùng biến GEMINI_CLI_TRUST_WORKSPACE=true, đúng biến mà
+     --skip-trust đặt và thông báo lỗi của Gemini hướng dẫn; bản cũ bỏ qua biến này. Trust chỉ cho phiên này, không ghi vào
+     trustedFolders.json; approval mode vẫn mặc định. Biến đặt trong .zprofile (=false) vẫn thắng vì login shell đọc sau. */
 export const BUILTIN_AGENTS: AgentDef[] = [
   { id: 'claude', name: 'Claude Code', template: 'claude -p {prompt} --output-format stream-json --verbose', builtin: true, install: 'npm install -g @anthropic-ai/claude-code' },
-  { id: 'codex', name: 'Codex CLI', template: 'codex exec {prompt}', builtin: true, install: 'npm install -g @openai/codex' },
-  { id: 'gemini', name: 'Gemini CLI', template: 'gemini -p {prompt}', builtin: true, install: 'npm install -g @google/gemini-cli' },
+  { id: 'codex', name: 'Codex CLI', template: 'codex exec --skip-git-repo-check {prompt}', builtin: true, install: 'npm install -g @openai/codex' },
+  { id: 'gemini', name: 'Gemini CLI', template: 'gemini -p {prompt}', builtin: true, install: 'npm install -g @google/gemini-cli', env: { GEMINI_CLI_TRUST_WORKSPACE: 'true' } },
   { id: 'aider', name: 'Aider', template: 'aider --message {prompt}', builtin: true, install: 'python -m pip install aider-install && aider-install' },
 ];
 

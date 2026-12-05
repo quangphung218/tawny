@@ -131,7 +131,7 @@ async function run(key: string, send: (text: string, stream: 'out' | 'err') => v
     log(`start ${a.id} (${path.basename(file)}) in ${cwd}`);
     const onLine = (line: string) => { const r = agentText(line); if (r.result !== undefined) result = r.result; if (r.text) send(r.text + '\n', 'out'); };
     job.handle = startAgent({
-      argv: argvFor(e, file, built.args), cwd, env: e.env, stdin: built.stdin,
+      argv: argvFor(e, file, built.args), cwd, env: a.env ? { ...e.env, ...a.env } : e.env, stdin: built.stdin,
       onOut(text, stream) {
         if (stream === 'err') { send(text, 'err'); return; }
         buf += text; const lines = buf.split('\n'); buf = lines.pop() || '';
