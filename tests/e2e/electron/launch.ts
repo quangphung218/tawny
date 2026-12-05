@@ -2,7 +2,7 @@ import { execSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, readdirSync, realpathSync, renameSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { _electron as electron, type ElectronApplication, type Page } from '@playwright/test';
+import { _electron as electron, test, type ElectronApplication, type Page } from '@playwright/test';
 
 /* Mở vỏ Electron (electron/main.ts) cho test e2e. dist/ do webServer trong playwright.config.ts build sẵn; ở đây chỉ biên dịch electron/. */
 export const STORE_KEY = 'tawny-v1';
@@ -69,6 +69,7 @@ export async function launchApp(opts: LaunchOpts = {}): Promise<Launched> {
   const app = await electron.launch({ args: ['--use-mock-keychain', ...(opts.args || []), ROOT], cwd: ROOT, env });
   await assertTempUserData(app);
   const page = await app.firstWindow();
+  acceptDialogs(page);
   await page.waitForFunction(k => !!localStorage.getItem(k), STORE_KEY);
   await page.evaluate(k => {
     const s = JSON.parse(localStorage.getItem(k) as string);
@@ -77,5 +78,26 @@ export async function launchApp(opts: LaunchOpts = {}): Promise<Launched> {
   }, STORE_KEY);
   if (opts.now) await app.context().clock.setFixedTime(opts.now);
   await page.reload();
-  return { app, page, userData, async close() { await app.close(); rmSync(userData, { recursive: true, force: true }); } };
+  return { app, page, userData, async close() { await closeApp(app); rmSync(userData, { recursive: true, force: true }); } };
+}
+
+/** Đóng app khi đang ghi: trang chặn beforeunload, tiến trình chính hỏi bằng hộp của hệ điều hành (will-prevent-unload) rồi
+    quyết định. Playwright vẫn nhận sự kiện hộp beforeunload; không có listener thì nó tự dismiss hộp đã không còn và báo
+    "Page.handleJavaScriptDialog: No dialog is showing" (#137, khi test đỏ giữa lúc ghi). Renderer không dùng alert/confirm. */
+export function acceptDialogs(page: Page) {
+  page.on('dialog', d => { d.accept().catch(() => {}); });
+}
+
+/** app.close() của Playwright, giới hạn 30 giây. Trên máy CI macOS, tiến trình Electron thỉnh thoảng không thoát sau app.quit()
+    (#137: wipe.spec, menubar-popup.spec chạy tới hết thời gian của test, lần chạy lại thì qua). Quá hạn thì kill tiến trình và
+    ghi cảnh báo vào log, test không đợi tới hết giờ. */
+export async function closeApp(app: ElectronApplication, ms = 30_000) {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const late = new Promise<'late'>(res => { timer = setTimeout(() => res('late'), ms); });
+  const r = await Promise.race([app.close().then(() => 'closed' as const), late]).finally(() => clearTimeout(timer));
+  if (r === 'closed') return;
+  const msg = `app.close() quá ${ms / 1000} giây: kill tiến trình Electron (pid ${app.process().pid}) (#137)`;
+  console.warn(msg);
+  try { test.info().annotations.push({ type: 'warning', description: msg }); } catch { /* gọi ngoài test */ }
+  app.process().kill('SIGKILL');
 }

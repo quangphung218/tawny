@@ -2,7 +2,7 @@ import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, 
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { _electron as electron, expect, test, type ElectronApplication, type Page } from '@playwright/test';
-import { assertTempUserData, launchApp, ROOT, STORE_KEY } from './launch';
+import { acceptDialogs, assertTempUserData, closeApp, launchApp, ROOT, STORE_KEY } from './launch';
 
 /* #93: Xoá toàn bộ không để lại lời thoại đọc được dưới userData (localStorage.removeItem để bản cũ trong
    Local Storage/leveldb/*.log tới lần compaction), và file WAV tạm của việc tách người nói bị dọn khi app mở lại.
@@ -27,6 +27,7 @@ async function relaunch(userData: string, env: Record<string, string> = {}): Pro
   const app = await electron.launch({ args: ['--use-mock-keychain', ROOT], cwd: ROOT, env: { ...process.env, TAWNY_USER_DATA: userData, VITE_DEV_SERVER_URL: '', TAWNY_WHISPER_BIN: 'off', ...env } as Record<string, string> });
   await assertTempUserData(app);
   const page = await app.firstWindow();
+  acceptDialogs(page);
   await page.waitForFunction(k => !!localStorage.getItem(k), STORE_KEY);
   return { app, page };
 }
@@ -44,7 +45,7 @@ test('Xoá toàn bộ: sau khi thoát, không file nào dưới userData còn ti
     }, [STORE_KEY, TITLE, WORD]);
     await run.page.reload();
     await run.page.evaluate(() => (window as any).tawny.secrets.set('openai', 'sk-test-zebra-0000'));
-    await run.app.close();
+    await closeApp(run.app);
     // Đối chứng: chữ đánh dấu đang nằm trên đĩa, cách quét tìm được
     expect(scan(userData, [TITLE, WORD]).length).toBeGreaterThan(0);
 
@@ -55,7 +56,7 @@ test('Xoá toàn bộ: sau khi thoát, không file nào dưới userData còn ti
     await a.page.locator('#modal-root [data-action="confirm-ok"]').click();
     await expect(a.page.locator('#toast-root')).toContainText('All data deleted.');
     expect(await a.page.evaluate(() => (window as any).tawny.secrets.has('openai').has)).toBe(false);
-    await a.app.close();
+    await closeApp(a.app);
     expect(scan(userData, [TITLE, WORD])).toEqual([]);
 
     // Mở lại: trạng thái trống (không nạp ghi chú mẫu, thư mục mẫu), vào onboarding
@@ -66,7 +67,7 @@ test('Xoá toàn bộ: sau khi thoát, không file nào dưới userData còn ti
     expect(s.settings.onboarded).toBe(false);
     await expect(b.page.locator('#onboard-root')).not.toBeEmpty();
     expect(await b.page.evaluate(() => (window as any).tawny.secrets.has('openai').has)).toBe(false);
-    await b.app.close();
+    await closeApp(b.app);
     expect(scan(userData, [TITLE, WORD])).toEqual([]);
   } finally { rmSync(userData, { recursive: true, force: true }); }
 });
@@ -77,7 +78,7 @@ test('file WAV tạm của lần tách người nói bị buộc dừng được
   const { userData } = run;
   const tmp = mkdtempSync(path.join(tmpdir(), 'tawny-e2e-tmp-'));
   try {
-    await run.app.close();
+    await closeApp(run.app);
     mkdirSync(path.join(userData, 'tmp'), { recursive: true });
     const inData = path.join(userData, 'tmp', 'tawny-diarize-f3007b6b.wav');
     const inTmp = path.join(tmp, 'tawny-diarize-0a1b2c3d.wav');
@@ -87,7 +88,7 @@ test('file WAV tạm của lần tách người nói bị buộc dừng được
     expect(existsSync(inData)).toBe(false);
     expect(existsSync(inTmp)).toBe(false);
     expect(existsSync(other)).toBe(true);
-    await a.app.close();
+    await closeApp(a.app);
   } finally { rmSync(userData, { recursive: true, force: true }); rmSync(tmp, { recursive: true, force: true }); }
 });
 
