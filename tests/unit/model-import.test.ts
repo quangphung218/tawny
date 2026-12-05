@@ -14,6 +14,13 @@ vi.mock('electron', () => ({
   ipcMain: { handle: () => {}, on: () => {} },
   net: { fetch: (u: string, i: any) => fetch(u, i) },
 }));
+// whisperModelPath() là model của whisper-server đang chạy; test không có server nên restartWhisper giả ghi lại model được chạy
+const ws = vi.hoisted(() => ({ model: '' }));
+vi.mock('../../electron/whisper', async orig => ({
+  ...await orig<typeof import('../../electron/whisper')>(),
+  whisperModelPath: () => ws.model,
+  restartWhisper: async (model: string) => { ws.model = model; return true; },
+}));
 const { importModelFile, IMPORT_TMP, isModelFile } = await import('../../electron/whisper-models');
 const dl = await import('../../electron/whisper-download');
 const whisper = await import('../../electron/whisper');
@@ -86,7 +93,7 @@ describe('importModel (whisper-download.ts)', () => {
     // Danh mục thật: tên ggml-tiny.bin mà bytes sai thì bị từ chối
     const p = path.join(src, 'ggml-tiny.bin'); writeFileSync(p, 'not tiny'); return p;
   };
-  beforeEach(() => { rmSync(path.join(tmp, 'models'), { recursive: true, force: true }); rmSync(path.join(tmp, 'whisper-model.json'), { force: true }); });
+  beforeEach(() => { rmSync(path.join(tmp, 'models'), { recursive: true, force: true }); rmSync(path.join(tmp, 'whisper-model.json'), { force: true }); ws.model = ''; });
 
   it('tên trong danh mục mà SHA lệch: checksum, thư mục model không có file, không đổi lựa chọn', async () => {
     const r = await dl.importModel(tiny());
@@ -99,6 +106,14 @@ describe('importModel (whisper-download.ts)', () => {
     expect(r).toEqual({ result: 'ok', file: 'ggml-custom.bin', used: true });
     expect(existsSync(path.join(userDir(), 'ggml-custom.bin'))).toBe(true);
     expect(sel()).toBe('ggml-custom.bin');
+  });
+  it('đã có model đang dùng: nhập model thứ hai thì chép vào nhưng không đổi model đang dùng', async () => {
+    expect(await dl.importModel(put('ggml-first.bin', A))).toEqual({ result: 'ok', file: 'ggml-first.bin', used: true });
+    expect(ws.model).toBe(path.join(userDir(), 'ggml-first.bin'));
+    expect(await dl.importModel(put('ggml-second.bin', B))).toEqual({ result: 'ok', file: 'ggml-second.bin', used: false });
+    expect(readdirSync(userDir()).sort()).toEqual(['ggml-first.bin', 'ggml-second.bin']);
+    expect(sel()).toBe('ggml-first.bin');
+    expect(ws.model).toBe(path.join(userDir(), 'ggml-first.bin'));
   });
   it('model trong danh mục (tên lạ, SHA khớp): xoá `.part` của lượt tải dở; bảng thấy model đã có', async () => {
     const cat = path.join(tmp, 'wcat.json');
