@@ -33,7 +33,7 @@ import { getLocale, intlLocale, LANGUAGE_NAMES, LOCALES, t } from '../i18n';
    ===================================================================== */
 export function renderSettings() {
   const s = state.settings;
-  const sw = (key, label, hint, checked) => `<label class="switch"><input type="checkbox" data-action="setting-toggle" data-key="${key}" ${checked ? 'checked' : ''}><span class="track"></span><span class="sw-text"><strong>${label}</strong><span>${hint}</span></span></label>`;
+  const sw = (key, label, hint, checked) => `<label class="switch"><input type="checkbox" data-action="setting-toggle" data-key="${esc(key)}" ${checked ? 'checked' : ''}><span class="track"></span><span class="sw-text"><strong>${label}</strong><span>${hint}</span></span></label>`;
   const row = (title, hint, control) => `<div class="settings-row"><div class="od-field"><strong>${title}</strong><span>${hint}</span></div><div class="od-fixed">${control}</div></div>`;
   const rc = recCfg();
   const nav = [['account', t('settings.nav.account')], ['appearance', t('settings.nav.appearance')], ['mic', t('settings.nav.mic')], ['detect', t('settings.nav.detect')], ['transcript', t('settings.nav.transcript')], ['privacy', t('settings.nav.privacy')], ['calendar', t('settings.nav.calendar')], ['notes', t('settings.nav.notes')], ['shortcuts', t('settings.nav.shortcuts')], ['data', t('settings.nav.data')], ['advanced', t('settings.nav.advanced')]];
@@ -43,8 +43,8 @@ export function renderSettings() {
   if (hasUpdates()) nav.splice(nav.findIndex(([id]) => id === 'data') + 1, 0, ['updates', t('updates.nav')]);
   const advChanged = !rc.noise || !rc.echo || !rc.agc || !rc.precheck || !rc.countdown || rc.silenceMin !== 15 || rc.maxMin !== 180 || !rc.diarize || privCfg().cloudSpeech !== 'ask';
   const advOpen = ui.advOpen === undefined ? advChanged : ui.advOpen;
-  const sel = (id, key, label, opts, cur) => `<label class="sr-only" for="${id}">${label}</label><select class="input select-inline" id="${id}" data-action="setting-select" data-key="${key}">${opts.map(([v, txt]) => `<option value="${v}" ${String(cur) === String(v) ? 'selected' : ''}>${txt}</option>`).join('')}</select>`;
-  const opt = (v: string, label: string, cur: string) => `<option value="${v}" ${cur === v ? 'selected' : ''}>${label}</option>`;
+  const sel = (id, key, label, opts, cur) => `<label class="sr-only" for="${esc(id)}">${label}</label><select class="input select-inline" id="${esc(id)}" data-action="setting-select" data-key="${esc(key)}">${opts.map(([v, txt]) => `<option value="${esc(v)}" ${String(cur) === String(v) ? 'selected' : ''}>${txt}</option>`).join('')}</select>`;
+  const opt = (v: string, label: string, cur: string) => `<option value="${esc(v)}" ${cur === v ? 'selected' : ''}>${label}</option>`;
   syncMeetingWatch();
   const d = detectCfg();
   const audioCount = state.notes.filter(n => n.audio).length;
@@ -52,7 +52,7 @@ export function renderSettings() {
   return `<section class="screen" aria-labelledby="settings-title">
     <div class="screen-head"><div class="od-stack"><span class="eyebrow">${t('settings.eyebrow')}</span><h1 id="settings-title">${t('settings.title')}</h1></div></div>
     <div class="settings-layout">
-      <nav class="settings-nav" aria-label="${t('settings.nav.label')}">${nav.map(([id, l]) => `<a class="nav-item" href="#/settings#${id}" data-action="settings-jump" data-target="${id}">${l}</a>`).join('')}</nav>
+      <nav class="settings-nav" aria-label="${t('settings.nav.label')}">${nav.map(([id, l]) => `<a class="nav-item" href="#/settings#${esc(id)}" data-action="settings-jump" data-target="${esc(id)}">${l}</a>`).join('')}</nav>
       <div class="od-stack" style="--od-gap:24px">
         <section class="card settings-section" id="s-account"><h2>${icon('user')}${t('settings.nav.account')}</h2>
           <form class="od-stack" data-form="account" novalidate style="--od-gap:12px"><div class="field" data-field="name"><label for="acc-name">${t('settings.account.nameLabel')}<span class="req" aria-hidden="true">*</span></label><input class="input" id="acc-name" name="name" value="${esc(s.name)}" required><span class="error">${icon('alert', 'icon icon-sm')}<span>${t('settings.account.nameMissing')}</span></span></div><div><button class="btn btn-sm btn-primary" type="submit">${icon('check', 'icon icon-sm')}${t('settings.account.saveName')}</button></div></form>
@@ -95,7 +95,7 @@ export function renderSettings() {
           <div class="settings-row">${sw('calendars.outlook', 'Outlook', t('settings.calendar.outlookHint'), s.calendars.outlook)}</div>`}
         </section>`}
         <section class="card settings-section" id="s-notes"><h2>${icon('notes')}${t('settings.nav.notes')}</h2>
-          ${row(t('settings.notes.templateTitle'), t('settings.notes.templateHint'), `<label class="sr-only" for="tpl-select">${t('settings.notes.templateLabel')}</label><select class="input select-inline" id="tpl-select" data-action="setting-select" data-key="defaultTemplate">${state.templates.map(tp => `<option value="${tp.id}" ${tp.id === s.defaultTemplate ? 'selected' : ''}>${esc(tp.name)}</option>`).join('')}</select>`)}
+          ${row(t('settings.notes.templateTitle'), t('settings.notes.templateHint'), `<label class="sr-only" for="tpl-select">${t('settings.notes.templateLabel')}</label><select class="input select-inline" id="tpl-select" data-action="setting-select" data-key="defaultTemplate">${state.templates.map(tp => `<option value="${esc(tp.id)}" ${tp.id === s.defaultTemplate ? 'selected' : ''}>${esc(tp.name)}</option>`).join('')}</select>`)}
           ${row(t('settings.notes.llmTitle'), esc(llmLabel()), `<a class="btn btn-sm" href="#/ai">${icon('sparkles', 'icon icon-sm')}${t('common.aiModels')}</a>`)}
           <div class="settings-row">${sw('autoEnhance', t('settings.notes.autoTitle'), t('settings.notes.autoHint'), s.autoEnhance)}</div>
           ${isDesktop() ? `<div class="settings-row">${sw('notifyDone', t('settings.notes.notifyTitle'), t('settings.notes.notifyHint'), s.notifyDone !== false)}</div>` : ''}
@@ -186,7 +186,7 @@ function probeSysAudio() {
     if (route().name === 'settings') render();
   });
 }
-const sysBadge = (c: string, ic: string, txt: string) => `<span class="badge ${c}">${icon(ic, 'icon icon-sm')}${txt}</span>`;
+const sysBadge = (c: string, ic: string, txt: string) => `<span class="badge ${esc(c)}">${icon(ic, 'icon icon-sm')}${txt}</span>`;
 const probeKind = (res: SysAudioProbe | null) => (res && 'kind' in res ? res.kind : '');
 export function sysAudioBadge(res: SysAudioProbe | null) {
   if (!res) return permBadge('unknown');
@@ -264,7 +264,7 @@ function runEnv() {
 }
 export async function fillPermPanel() {
   const set = (id, html) => { const el = $('#' + id); if (el) setHtml(el, html); };
-  const b = (c, txt) => `<span class="badge ${c}">${txt}</span>`;
+  const b = (c, txt) => `<span class="badge ${esc(c)}">${txt}</span>`;
   if (!$('#cap-tab[data-probe]')) set('cap-tab', navigator.mediaDevices && navigator.mediaDevices.getDisplayMedia ? (isDesktop() ? b('badge-done', t('settings.badge.recordsOnSource')) : b('badge-soon', t('settings.badge.askEach'))) : b('badge-raw', t('settings.badge.unsupported')));
   set('cap-wake', 'wakeLock' in navigator ? b('badge-done', t('settings.badge.autoOn')) : b('badge-raw', t('settings.badge.unsupported')));
   let persisted = false; try { persisted = !!(navigator.storage && navigator.storage.persisted && await navigator.storage.persisted()); } catch (e) { /* bỏ qua */ }

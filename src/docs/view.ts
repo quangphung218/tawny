@@ -25,18 +25,18 @@ import { docByLabel, writeDoc } from './write';
 export function docTabButton(n: Note, tab: string) {
   if (!n.doc) return '';
   const on = tab === 'doc';
-  return `<button class="tab" role="tab" aria-selected="${on}" tabindex="${on ? 0 : -1}" data-action="note-tab" data-value="doc">${icon('notes', 'icon icon-sm')}${t('docs.tab')}</button>`;
+  return `<button class="tab" role="tab" aria-selected="${esc(on)}" tabindex="${on ? 0 : -1}" data-action="note-tab" data-value="doc">${icon('notes', 'icon icon-sm')}${t('docs.tab')}</button>`;
 }
 
 /** Nội dung tab Tài liệu: thanh nút (Xuất .md, In/PDF, Viết lại từ đầu, Xoá) và các mục theo thứ tự của mẫu */
 export function docHtml(n: Note) {
   const d = n.doc!; const by = docByLabel(d);
-  return `<div class="enhanced doc-view" data-doc="${n.id}">
+  return `<div class="enhanced doc-view" data-doc="${esc(n.id)}">
     <div class="doc-bar od-row" style="--od-gap:8px"><div class="od-field od-fill"><strong class="od-truncate">${esc(d.name)}</strong>${by ? `<span class="small muted od-truncate">${t('docs.by', { who: esc(by) })}</span>` : ''}</div>
-      <span class="od-cluster" style="--od-gap:8px"><button class="btn btn-sm" data-action="doc-export" data-note="${n.id}">${icon('download', 'icon icon-sm')}${t('docs.exportMd')}</button><button class="btn btn-sm" data-action="doc-print" data-note="${n.id}">${icon('notes', 'icon icon-sm')}${t('docs.print')}</button><button class="btn btn-sm" data-action="doc-open" data-note="${n.id}" aria-haspopup="dialog">${icon('sparkles', 'icon icon-sm')}${t('docs.again')}</button><button class="btn btn-icon btn-sm btn-ghost" data-action="doc-remove" data-note="${n.id}" aria-label="${t('docs.remove')}" title="${t('docs.remove')}">${icon('trash', 'icon icon-sm')}</button></span></div>
+      <span class="od-cluster" style="--od-gap:8px"><button class="btn btn-sm" data-action="doc-export" data-note="${esc(n.id)}">${icon('download', 'icon icon-sm')}${t('docs.exportMd')}</button><button class="btn btn-sm" data-action="doc-print" data-note="${esc(n.id)}">${icon('notes', 'icon icon-sm')}${t('docs.print')}</button><button class="btn btn-sm" data-action="doc-open" data-note="${esc(n.id)}" aria-haspopup="dialog">${icon('sparkles', 'icon icon-sm')}${t('docs.again')}</button><button class="btn btn-icon btn-sm btn-ghost" data-action="doc-remove" data-note="${esc(n.id)}" aria-label="${t('docs.remove')}" title="${t('docs.remove')}">${icon('trash', 'icon icon-sm')}</button></span></div>
     <p class="small muted enh-hint">${t('docs.hint')}</p>
-    ${d.sections.map((s, i) => `<section class="enh-section doc-section ${s.empty ? 'is-empty' : ''}" data-doc-index="${i}"><div class="od-row" style="--od-gap:8px"><h3 class="od-fill">${esc(s.title)}</h3><button class="btn btn-sm btn-ghost" data-action="doc-regen" data-note="${n.id}" data-index="${i}" aria-label="${t('docs.regenLabel', { title: esc(s.title) })}">${icon('refresh', 'icon icon-sm')}${t('docs.regen')}</button></div>
-      <div class="doc-body" contenteditable="plaintext-only" role="textbox" aria-multiline="true" aria-label="${t('docs.sectionLabel', { title: esc(s.title) })}" data-doc-sec="${i}" data-note="${n.id}" spellcheck="false" data-empty="${esc(t('docs.empty'))}">${s.empty ? '' : esc(s.body)}</div></section>`).join('')}
+    ${d.sections.map((s, i) => `<section class="enh-section doc-section ${s.empty ? 'is-empty' : ''}" data-doc-index="${esc(i)}"><div class="od-row" style="--od-gap:8px"><h3 class="od-fill">${esc(s.title)}</h3><button class="btn btn-sm btn-ghost" data-action="doc-regen" data-note="${esc(n.id)}" data-index="${esc(i)}" aria-label="${t('docs.regenLabel', { title: esc(s.title) })}">${icon('refresh', 'icon icon-sm')}${t('docs.regen')}</button></div>
+      <div class="doc-body" contenteditable="plaintext-only" role="textbox" aria-multiline="true" aria-label="${t('docs.sectionLabel', { title: esc(s.title) })}" data-doc-sec="${esc(i)}" data-note="${esc(n.id)}" spellcheck="false" data-empty="${esc(t('docs.empty'))}">${s.empty ? '' : esc(s.body)}</div></section>`).join('')}
   </div>`;
 }
 
@@ -45,7 +45,7 @@ export function docPicker(noteId: string) {
   const n = noteById(noteId); if (!n) return;
   if (!(n.raw.trim() || n.transcript.length)) { toast(t('docs.run.nothing'), 'error'); return; }
   if (needLLMModel()) return;
-  const card = (tp: Template) => `<button class="card card-soft card-link option-card" data-action="doc-write" data-note="${n.id}" data-id="${esc(tp.id)}"><strong>${esc(tp.name)}</strong><span>${esc(tp.sections.join(' · '))}</span></button>`;
+  const card = (tp: Template) => `<button class="card card-soft card-link option-card" data-action="doc-write" data-note="${esc(n.id)}" data-id="${esc(tp.id)}"><strong>${esc(tp.name)}</strong><span>${esc(tp.sections.join(' · '))}</span></button>`;
   openModal({ title: t('docs.pick.title'), body: `<p class="small muted">${t('docs.pick.intro')}${n.doc ? ' ' + t('docs.pick.replace') : ''}</p>
     <h3 class="small doc-pick-h">${t('docs.pick.builtin')}</h3><div class="od-stack" style="--od-gap:8px">${builtinDocTemplates().map(card).join('')}</div>
     ${state.templates.length ? `<h3 class="small doc-pick-h">${t('docs.pick.mine')}</h3><div class="od-stack" style="--od-gap:8px">${state.templates.map(card).join('')}</div>` : ''}` });
@@ -63,7 +63,7 @@ export async function runDoc(noteId: string, tplId: string, only?: number[]) {
   const ctrl = new AbortController(); let done = false;
   closeModal(true);
   openModal({ title: t('docs.run.title'), body: `<div class="process-card">${mascot('processing')}<div class="od-stack" style="--od-gap:4px"><strong id="process-title">${t('docs.run.writing', { model: esc(`${pname} · ${use.model}`), name: esc(only && n.doc ? n.doc.name : tpl.name) })}</strong><span class="small muted" id="llm-progress"></span></div>
-      <ol class="chunk-steps" aria-label="${t('docs.run.progress')}">${steps.map(i => `<li id="ds-${i}">${esc(titles[i])}</li>`).join('')}</ol></div>`,
+      <ol class="chunk-steps" aria-label="${t('docs.run.progress')}">${steps.map(i => `<li id="ds-${esc(i)}">${esc(titles[i])}</li>`).join('')}</ol></div>`,
     foot: `<button class="btn" data-action="close-modal">${t('common.cancel')}</button>`, onClose() { if (!done) ctrl.abort(); } });
   const setS = (i: number, st: string) => { const el = $('#ds-' + i); if (!el) return; el.classList.toggle('is-active', st === 'active'); if (st === 'done') el.classList.add('is-done'); };
   const setP = (i: number, count: number) => { const el = $('#llm-progress'); if (el) el.textContent = t('docs.run.received', { i: steps.indexOf(i) + 1, total: steps.length, count }); };

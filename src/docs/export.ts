@@ -50,7 +50,7 @@ export function docPrintHtml(n: Note, imgs: Record<string, string> = {}): string
   const d = n.doc; if (!d) return '';
   const people = (n.attendees || []).map(id => whoName(n, id)).join(', ');
   const sec = d.sections.map(s => `<section><h2>${esc(s.title)}</h2>${s.empty || !s.body.trim() ? `<p class="empty">${esc(t('docs.empty'))}</p>` : `<div class="body">${bodyHtml(s.body.trim(), imgs)}</div>`}</section>`).join('') + shotsHtml(n, imgs);
-  return `<!DOCTYPE html><html lang="${document.documentElement.lang || 'en'}"><head><meta charset="utf-8"><title>${esc(n.title)}</title><style>
+  return `<!DOCTYPE html><html lang="${esc(document.documentElement.lang || 'en')}"><head><meta charset="utf-8"><title>${esc(n.title)}</title><style>
 body{font:11pt/1.5 -apple-system,"Segoe UI",Roboto,sans-serif;color:#111;margin:18mm}
 h1{font-size:20pt;margin:0 0 4pt}.meta{color:#555;margin:0 0 14pt}h2{font-size:13pt;margin:14pt 0 4pt;border-bottom:1px solid #ccc;padding-bottom:2pt}
 .body{white-space:pre-wrap}.empty{color:#777;font-style:italic}section{break-inside:avoid}

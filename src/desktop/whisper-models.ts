@@ -23,7 +23,7 @@ function stateText(r: WModelRow) {
   return t('aiScreen.wm.none');
 }
 function rowHtml(r: WModelRow) {
-  const btn = (action: string, label: string, ic: string, primary = false) => `<button type="button" class="btn btn-sm${primary ? ' btn-primary' : ''}" data-action="${action}" data-model="${esc(r.id)}">${icon(ic, 'icon icon-sm')}${label}</button>`;
+  const btn = (action: string, label: string, ic: string, primary = false) => `<button type="button" class="btn btn-sm${primary ? ' btn-primary' : ''}" data-action="${esc(action)}" data-model="${esc(r.id)}">${icon(ic, 'icon icon-sm')}${label}</button>`;
   const acts = r.state === 'downloading' ? btn('wm-pause', t('aiScreen.wm.pause'), 'pause') + btn('wm-cancel', t('common.cancel'), 'x')
     : r.state === 'partial' ? btn('wm-download', t('aiScreen.wm.resume'), 'download', true) + btn('wm-cancel', t('common.cancel'), 'x')
     : r.state === 'ready' ? (r.active ? '' : btn('wm-use', t('aiScreen.wm.use'), 'check', true) + btn('wm-remove', t('common.delete'), 'trash'))

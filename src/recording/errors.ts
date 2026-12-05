@@ -1,5 +1,5 @@
 import { isDesktop } from '../config/platform';
-import { icon } from '../core/dom';
+import { esc, icon } from '../core/dom';
 import { openModal } from '../overlays/modal';
 import { mascot } from '../shell/widgets';
 import { browserGuide } from './devices';
@@ -17,7 +17,7 @@ export function micProblemModal(kind, noteId) {
   };
   const [title, text] = map[kind] || map.denied;
   openModal({ title, body: `<div class="od-row-top" style="--od-gap:16px">${mascot('sleep', 'mascot-sm')}<div class="od-stack" style="--od-gap:8px"><p>${text}</p><p class="small muted">${t('recording.err.sampleHint')}</p></div></div>`,
-    foot: `<button class="btn" data-action="rec-sample" data-note="${noteId}">${icon('play', 'icon icon-sm')}${t('recording.useSample')}</button>${kind === 'unsupported' || kind === 'insecure' ? '' : `<button class="btn btn-primary" data-action="rec-retry" data-note="${noteId}">${icon('refresh', 'icon icon-sm')}${t('common.retry')}</button>`}` });
+    foot: `<button class="btn" data-action="rec-sample" data-note="${esc(noteId)}">${icon('play', 'icon icon-sm')}${t('recording.useSample')}</button>${kind === 'unsupported' || kind === 'insecure' ? '' : `<button class="btn btn-primary" data-action="rec-retry" data-note="${esc(noteId)}">${icon('refresh', 'icon icon-sm')}${t('common.retry')}</button>`}` });
 }
 
 /* ---------- Bước 1: giải thích trước khi trình duyệt hỏi quyền ---------- */
@@ -33,5 +33,5 @@ export function permExplainModal(noteId) {
         <li>${icon('settings', 'icon icon-sm')}<span>${off}</span></li>
       </ul>
       <p class="small muted">${next}</p></div></div>`,
-    foot: `<button class="btn" data-action="close-modal">${t('recording.explain.later')}</button><button class="btn btn-primary" data-action="perm-continue" data-note="${noteId}">${icon('mic', 'icon icon-sm')}${t('recording.explain.continue')}</button>` });
+    foot: `<button class="btn" data-action="close-modal">${t('recording.explain.later')}</button><button class="btn btn-primary" data-action="perm-continue" data-note="${esc(noteId)}">${icon('mic', 'icon icon-sm')}${t('recording.explain.continue')}</button>` });
 }

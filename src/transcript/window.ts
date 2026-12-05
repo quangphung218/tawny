@@ -1,4 +1,4 @@
-import { $ } from '../core/dom';
+import { $, esc } from '../core/dom';
 import { noteById } from '../data/query';
 import { tLine } from '../screens/editor';
 import { lineTime } from './times';
@@ -67,8 +67,9 @@ const pad = (rows: number, h: number) => rows > 0 ? `${Math.round(rows * h)}px` 
 /** Thuộc tính của #transcript-list theo cửa sổ (đi kèm id, role, aria-label do editor vẽ). */
 export function windowAttrs(n: Note, w: TWin) {
   const h = w.h ?? ROW_H; const top = pad(w.start, h), bottom = pad(w.len - w.end, h);
-  const style = top || bottom ? ` style="${top ? `padding-top:${top};` : ''}${bottom ? `padding-bottom:${bottom};` : ''}"` : '';
-  return `data-note="${n.id}" data-start="${w.start}" data-end="${w.end}" data-len="${w.len}" data-cur="${w.cur}"${w.h !== null ? ` data-h="${w.h}"` : ''}${w.playing >= 0 ? ` data-playing="${w.playing}"` : ''}${w.len > T_WIN ? ' data-win' : ''}${style}`;
+  const css = (top ? `padding-top:${top};` : '') + (bottom ? `padding-bottom:${bottom};` : '');
+  const style = css ? ` style="${esc(css)}"` : '';
+  return `data-note="${esc(n.id)}" data-start="${esc(w.start)}" data-end="${esc(w.end)}" data-len="${esc(w.len)}" data-cur="${esc(w.cur)}"${w.h !== null ? ` data-h="${esc(w.h)}"` : ''}${w.playing >= 0 ? ` data-playing="${esc(w.playing)}"` : ''}${w.len > T_WIN ? ' data-win' : ''}${style}`;
 }
 export function windowLines(n: Note, w: TWin, from = w.start, to = w.end) {
   let s = ''; for (let i = from; i < to; i++) s += tLine(n.transcript[i], i, n, w.tab);
@@ -139,7 +140,7 @@ export function ensureLine(n: Note, i: number): { line: HTMLElement | null; jump
   i = clamp(i, 0, len - 1);
   const jumped = i < num(list.dataset.start, 0) || i >= num(list.dataset.end, 0);
   if (jumped) shiftWindow(n, i - T_WIN / 2, i);
-  return { line: list.querySelector<HTMLElement>(`.t-line[data-i="${i}"]`), jumped };
+  return { line: list.querySelector<HTMLElement>(`.t-line[data-i="${esc(i)}"]`), jumped };
 }
 
 /** Thêm một dòng mới vào cuối lời thoại đang hiện (ghi âm): cửa sổ đang ở cuối thì bám cuối, không thì chỉ thêm padding dưới. */

@@ -121,7 +121,7 @@ export function onClick(e) {
     case 'open-review': reviewModal(n); break;
     case 'open-palette': openPalette(); break;
     case 'new-rec': recNow(); break;
-    case 'ver-step': { const vs = versionsOf(n); const cur = (ui.viewVer || {})[n.id] || n.vActive; let i = vs.findIndex(v => v.id === cur) + (+btn.dataset.dir); i = Math.max(0, Math.min(vs.length - 1, i)); ui.viewVer = { ...(ui.viewVer || {}), [n.id]: vs[i].id === n.vActive ? null : vs[i].id }; render(); const b = $(`[data-action="ver-step"][data-dir="${btn.dataset.dir}"]`); if (b && b.getAttribute('aria-disabled') !== 'true') b.focus(); break; }
+    case 'ver-step': { const vs = versionsOf(n); const cur = (ui.viewVer || {})[n.id] || n.vActive; let i = vs.findIndex(v => v.id === cur) + (+btn.dataset.dir); i = Math.max(0, Math.min(vs.length - 1, i)); ui.viewVer = { ...(ui.viewVer || {}), [n.id]: vs[i].id === n.vActive ? null : vs[i].id }; render(); const b = $(`[data-action="ver-step"][data-dir="${esc(btn.dataset.dir)}"]`); if (b && b.getAttribute('aria-disabled') !== 'true') b.focus(); break; }
     case 'ver-use': useVersion(n, btn.dataset.id); save(); render(); toast(t('events.version.used'), 'success', 3500); break;
     case 'ver-compare': openCompare(n); break;
     case 'ver-redo': redoModal(n); break;
@@ -168,7 +168,7 @@ export function onClick(e) {
     case 'export-srt': download(slug(n.title) + '.srt', transcriptSrt(n), 'text/plain'); toast(t('events.export.srtDownloading')); break;
     case 'delete-audio': confirmModal({ title: t('events.deleteAudio.title'), text: deleteAudioText(n.title), okLabel: t('events.deleteAudio.ok'), danger: true, onOk() { dropAudio(n); save(); render(); toast(t('events.deleteAudio.done'), 'info'); } }); break;
     case 'clear-audio-all': confirmModal({ title: t('events.clearAudioAll.title'), text: clearAudioAllText(), okLabel: t('events.clearAudioAll.ok'), danger: true, onOk() { state.notes.forEach(dropAudio); AudioDB.clear().catch(() => {}); save(); render(); toast(t('events.clearAudioAll.done'), 'info'); } }); break;
-    case 'ai-provider': { const slot = btn.dataset.slot; const pid = btn.dataset.value; const pv = provList(slot).find(x => x.id === pid); const pick = () => { ui.aiDraft = { ...(ui.aiDraft || {}), [slot]: pid === provOf(slot).id ? null : pid }; render(); const f = $(`[data-action="ai-provider"][data-slot="${slot}"][data-value="${pid}"]`); if (f) f.focus(); };
+    case 'ai-provider': { const slot = btn.dataset.slot; const pid = btn.dataset.value; const pv = provList(slot).find(x => x.id === pid); const pick = () => { ui.aiDraft = { ...(ui.aiDraft || {}), [slot]: pid === provOf(slot).id ? null : pid }; render(); const f = $(`[data-action="ai-provider"][data-slot="${esc(slot)}"][data-value="${esc(pid)}"]`); if (f) f.focus(); };
       if (privCfg().localOnly && pv.flow === 'cloud') { confirmModal({ title: t('events.localOnly.title'), text: t('events.localOnly.text', { name: esc(pv.name) }), okLabel: t('events.localOnly.ok'), onOk() { privCfg().localOnly = false; save(); pick(); } }); break; }
       pick(); break; }
     case 'ai-draft-cancel': ui.aiDraft = { ...(ui.aiDraft || {}), [btn.dataset.slot]: null }; render(); break;

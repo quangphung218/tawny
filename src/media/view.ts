@@ -19,8 +19,8 @@ export function previewHtml(n: Note): string {
   const dias = mermaidBlocks(n.raw).map((src, i) => `<figure class="media-fig media-diagram" aria-label="${t('media.diagram.label')} ${i + 1}"><div class="mermaid-box" data-mermaid="${esc(src)}"></div></figure>`);
   const shots = (n.shots || []).map(s => `<figure class="media-fig media-shot${s.kind === 'video' ? ' media-clip' : ''}">${s.kind === 'video'
     ? `<video data-media-id="${esc(s.id)}" controls preload="metadata" aria-label="${esc(t('media.clip.open', { time: fmtTimer(s.t) }))}"></video>`
-    : `<img data-media-id="${esc(s.id)}" alt="${esc(t('media.shot.open', { time: fmtTimer(s.t) }))}" loading="lazy">`}<figcaption class="small muted">${n.audio ? `<button class="t-seek" data-action="seek" data-t="${s.t}">${icon('play', 'icon icon-xs')}${fmtTimer(s.t)}</button>` : `<span class="t-seek is-static">${fmtTimer(s.t)}</span>`}</figcaption></figure>`);
-  return `<div class="media-preview" role="group" aria-label="${t('media.preview.label')}" data-note="${n.id}" data-sig="${esc(previewSig(n))}">${[...imgs, ...dias, ...shots].join('')}</div>`;
+    : `<img data-media-id="${esc(s.id)}" alt="${esc(t('media.shot.open', { time: fmtTimer(s.t) }))}" loading="lazy">`}<figcaption class="small muted">${n.audio ? `<button class="t-seek" data-action="seek" data-t="${esc(s.t)}">${icon('play', 'icon icon-xs')}${fmtTimer(s.t)}</button>` : `<span class="t-seek is-static">${fmtTimer(s.t)}</span>`}</figcaption></figure>`);
+  return `<div class="media-preview" role="group" aria-label="${t('media.preview.label')}" data-note="${esc(n.id)}" data-sig="${esc(previewSig(n))}">${[...imgs, ...dias, ...shots].join('')}</div>`;
 }
 /** Dấu của nội dung khung xem trước: đổi khi ảnh, sơ đồ hay ảnh chụp đổi; gõ chữ thường không đổi */
 export function previewSig(n: Note): string { return JSON.stringify([mediaRefs(n.raw), mermaidBlocks(n.raw), (n.shots || []).map(s => s.id)]); }

@@ -5,4 +5,4 @@ export const $$ = (s: string, r: ParentNode = document): any[] => Array.from(r.q
 export const IS_MAC = /Mac|iPhone|iPad|iPod/.test(navigator.platform || '');
 export const MOD_LABEL = IS_MAC ? '⌘' : 'Ctrl';
 export function esc(s: unknown) { return String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])); }
-export function icon(name: string, cls = 'icon') { return `<svg class="${cls}" aria-hidden="true"><use href="#i-${name}"/></svg>`; }
+export function icon(name: string, cls = 'icon') { return `<svg class="${esc(cls)}" aria-hidden="true"><use href="#i-${esc(name)}"/></svg>`; }
