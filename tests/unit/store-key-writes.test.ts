@@ -12,6 +12,7 @@ const DRAFT = 'tawny-draft-v1';
 const ALLOWED: Record<string, string> = {
   'src/data/save.ts': 'chỗ ghi duy nhất khi app đang chạy (save, saveSoon, flushSave)',
   'src/data/store.ts': 'persist() trong load(): chạy lúc core/state tạo state, trước khi có state và trước mọi hẹn lưu gộp',
+  'src/data/compact.ts': '#136 ghi lại các khoá sau khi tiến trình chính xoá localStorage: khoá chính qua save(); chỉ ghi thẳng bản chụp khi save() không ghi được (kho đang trống)',
 };
 
 export function storeKeyWriters(files: Record<string, string>): string[] {

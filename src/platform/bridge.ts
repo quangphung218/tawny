@@ -164,6 +164,12 @@ export interface TawnyBridge {
   };
   /** Xoá toàn bộ dữ liệu (#93): tiến trình chính xoá localStorage, IndexedDB, bộ nhớ đệm khỏi đĩa (session.clearStorageData) và cắt log */
   wipe?(): Promise<boolean>;
+  /** #136 (electron/storage-compact.ts): bản chụp localStorage còn lại khi lần viết lại trước bị ngắt, null là không có */
+  storageRescue?: Record<string, string> | null;
+  /** Ghi bản chụp vào file rescue rồi xoá localStorage khỏi đĩa; renderer ghi lại các khoá rồi gọi compactDone */
+  compactStorage?(snap: Record<string, string>): Promise<boolean>;
+  /** Đã ghi lại: flush xuống đĩa và xoá file rescue */
+  compactDone?(): Promise<boolean>;
   /** Ghi localStorage xuống đĩa ngay (session.flushStorageData), gọi sau mỗi lần lưu gộp khi gõ (#71, QA-001) */
   flushStorage?(): void;
   sysAudio?: {

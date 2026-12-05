@@ -6,6 +6,7 @@ import type { AppState } from './types';
 import { t } from '../i18n';
 import { MediaDB, type MediaRecord } from './media-db';
 import { baseMime, gcMedia, MEDIA_MIMES, referencedIds, revokeMedia } from '../media/store';
+import { scrubStorage, staleScrub } from './compact';
 
 /* =====================================================================
    SAO LƯU / KHÔI PHỤC (#91): một file JSON chứa cả kho (ghi chú, thư mục, nhãn, mẫu, cài đặt) để chép sang máy khác
@@ -152,7 +153,10 @@ export function restoreBackup(data: any): 'saved' | 'unsaved' | 'failed' {
   dropDraft();
   clearStoreIssue();
   replaceState(next);
-  return save() ? 'saved' : 'unsaved';
+  const saved = save();
+  // Ghi chú cũ không còn trong kho: viết lại Local Storage để chữ của chúng không còn trên đĩa (#136)
+  staleScrub(); if (saved) void scrubStorage();
+  return saved ? 'saved' : 'unsaved';
 }
 
 /** Ghi ảnh và clip của file sao lưu (đã qua readBackup) vào kho, chỉ mục mà ghi chú khôi phục dùng. Gọi sau restoreBackup.

@@ -28,6 +28,7 @@ import { createTray, refreshTray, setTrayState, trayPaused, trayRecording, type 
 import { setupUpdater } from './updater.js';
 import { claimSingleInstance, crashNotice, crashTracker, isAppUrl as isAppPageUrl, secondInstanceAction, shouldHideOnClose, stopJobsOf } from './window-life.js';
 import { wipeUserData } from './wipe.js';
+import { createCompactor, readRescue } from './storage-compact.js';
 
 /* Vỏ desktop của Tawny (docs/spec/quyen-va-chinh-sach.md mục 3, ban-giao-dev.md mục 9) */
 
@@ -252,6 +253,31 @@ function setupSecrets() {
   ipcMain.on('tawny:flush-storage', e => {
     if (!isAppUrl(e.senderFrame?.url || '')) return;
     e.sender.session.flushStorageData();
+  });
+
+  // Viết lại Local Storage sau khi xoá ghi chú / xoá lời thoại (#136, electron/storage-compact.ts, src/data/compact.ts)
+  const compactor = createCompactor({
+    userData: app.getPath('userData'),
+    clearLocalStorage: () => session.defaultSession.clearStorageData({ storages: ['localstorage'] }),
+    flush: () => session.defaultSession.flushStorageData(),
+  });
+  ipcMain.on('tawny:storage-rescue', e => { e.returnValue = isAppUrl(e.senderFrame?.url || '') ? readRescue(app.getPath('userData')) : null; });
+  ipcMain.handle('tawny:compact-storage', async (e, snap: unknown) => {
+    if (!isAppUrl(e.senderFrame?.url || '')) throw new Error('Not allowed');
+    await compactor.begin(snap);
+    return true;
+  });
+  ipcMain.handle('tawny:compact-done', e => {
+    if (!isAppUrl(e.senderFrame?.url || '')) throw new Error('Not allowed');
+    compactor.end();
+    return true;
+  });
+  // Thoát giữa lúc viết lại: chờ renderer ghi lại các khoá (cửa sổ còn mở ở before-quit), tối đa 5 giây; quá thì lần mở sau dùng file rescue
+  let compactWaited = false;
+  app.on('before-quit', e => {
+    if (compactWaited || !compactor.busy()) return;
+    e.preventDefault();
+    void compactor.idle(5000).then(() => { compactWaited = true; app.quit(); });
   });
 
   // Xoá toàn bộ dữ liệu (#93): renderer đã xoá key qua 'delete' ở trên, rồi gọi đây để xoá kho lưu của trang khỏi đĩa

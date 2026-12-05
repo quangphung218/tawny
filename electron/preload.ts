@@ -146,6 +146,10 @@ contextBridge.exposeInMainWorld('tawny', {
   },
   // Xoá toàn bộ dữ liệu: tiến trình chính xoá localStorage, IndexedDB, bộ nhớ đệm khỏi đĩa và cắt log (electron/wipe.ts)
   wipe: (): Promise<boolean> => ipcRenderer.invoke('tawny:wipe'),
+  // Viết lại Local Storage sau khi xoá ghi chú (#136, electron/storage-compact.ts): bản chụp còn lại từ lần viết lại bị ngắt (đọc một lần lúc mở)
+  storageRescue: ipcRenderer.sendSync('tawny:storage-rescue') as Record<string, string> | null,
+  compactStorage: (snap: Record<string, string>): Promise<boolean> => ipcRenderer.invoke('tawny:compact-storage', snap),
+  compactDone: (): Promise<boolean> => ipcRenderer.invoke('tawny:compact-done'),
   // Ghi localStorage xuống đĩa ngay sau lần lưu gộp khi gõ (#71, QA-001): Chromium tự ghi sau một quãng trễ, tắt ngang trong quãng đó là mất chữ
   flushStorage: (): void => { ipcRenderer.send('tawny:flush-storage'); },
   // Âm thanh của máy qua tawny-helper (Core Audio tap). start trả { ok, sampleRate } hoặc { ok:false, kind }; port tới qua onPort.
