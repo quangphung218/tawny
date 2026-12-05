@@ -3,7 +3,7 @@ import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, 
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { expect, test, type Page } from '@playwright/test';
-import { launchApp, type Launched } from './launch';
+import { closeApp, launchApp, type Launched } from './launch';
 
 /* #129 Máy không có mạng: nhập file model từ đĩa. Hộp chọn file của hệ điều hành được thay bằng hàm trả đường dẫn sẵn.
    - AI models › Speech to text: file mang tên model trong danh mục mà bytes sai thì báo, không chép; file đúng (tên tuỳ ý) được
@@ -52,7 +52,7 @@ test.beforeAll(async () => {
   page = run.page;
 });
 test.afterAll(async () => {
-  await run?.app.close().catch(() => {});
+  if (run) await closeApp(run.app).catch(() => {});
   for (const pid of lines(PIDS).map(Number)) try { process.kill(pid, 'SIGKILL'); } catch { /* đã thoát */ }
   rmSync(tmp, { recursive: true, force: true });
 });

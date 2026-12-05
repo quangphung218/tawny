@@ -1,5 +1,5 @@
 import { expect, type Page } from '@playwright/test';
-import { expectInstantSwitch, stopFrames, watchFrames } from './frames';
+import { expectInstantSwitch, settleView, stopFrames, watchFrames } from './frames';
 
 /* T115: bấm thư mục ở THANH BÊN TRÁI (không phải cột Thư mục của màn Ghi chú) ở cửa sổ thấp nơi thanh bên phải cuộn.
    Video của T115 (Electron, cửa sổ 1917x864): bấm "Khách hàng" nằm sát mép dưới thanh bên làm cả thanh bên nhảy lên ~75px
@@ -60,7 +60,7 @@ export async function runSidebarFolderScenario(page: Page, label: string) {
   for (const id of FOLDERS) {
     await page.evaluate(() => { location.hash = '#/home'; });
     await expect(page.locator('#sidebar .nav-item[aria-current="page"]')).toHaveText(/Home/);
-    await page.waitForTimeout(600); // chuyển động vào Trang chủ (stagger tới 460 ms) xong hẳn
+    await settleView(page); // chuyển động vào Trang chủ (stagger tới 460 ms) xong hẳn
     const { top, clipped } = await placeClipped(page, id); clippedOnce ||= clipped;
     await watchFrames(page);
     await clickVisible(page, id);
@@ -77,6 +77,7 @@ export async function runSidebarFolderScenario(page: Page, label: string) {
   // 2. Đang ở Ghi chú, bấm qua lại giữa các thư mục (nút bị cắt): danh sách đổi ngay, thanh bên đứng yên
   for (const [i, id] of ['san-pham', 'khach-hang', 'tuyen-dung', 'san-pham', 'ca-nhan', 'khach-hang'].entries()) {
     const { top } = await placeClipped(page, id);
+    await settleView(page);
     await watchFrames(page);
     await clickVisible(page, id);
     await expectPicked(page, id, counts[id], `${label}: lần ${i + 1} → ${id}`);

@@ -5,7 +5,7 @@ import type { AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { expect, test, type Page } from '@playwright/test';
-import { launchApp, type Launched } from './launch';
+import { closeApp, launchApp, type Launched } from './launch';
 
 /* #56 Model AI › whisper.cpp trên bản desktop: tải model từ máy chủ file giả trên 127.0.0.1 (danh mục thay thế
    TAWNY_WHISPER_CATALOG), tạm dừng, tiếp tục (kể cả sau khi mở lại app), file hỏng bị loại, Dùng model này: request sau chạy
@@ -70,7 +70,7 @@ test.beforeAll(async () => {
   writeFileSync(path.join(userData, 'whisper-model.json'), JSON.stringify({ file: 'ggml-seed.bin' }));
 });
 test.afterAll(async () => {
-  await run?.app.close().catch(() => {});
+  if (run) await closeApp(run.app).catch(() => {});
   server?.close();
   for (const pid of lines(PIDS).map(Number)) try { process.kill(pid, 'SIGKILL'); } catch { /* đã thoát */ }
   rmSync(tmp, { recursive: true, force: true });
@@ -97,7 +97,7 @@ test('bảng model: model đang dùng, model chưa tải kèm cỡ và Nên dùn
   // Tạm dừng rồi tắt app: mở lại vẫn Tạm dừng, không tự tải (người dùng đã dừng)
   await row(page, 'test').getByRole('button', { name: 'Pause' }).click();
   await expect(row(page, 'test')).toContainText('Paused');
-  await run!.app.close(); run = null;
+  await closeApp(run!.app); run = null;
   let before = hits.length;
   page = await open();
   await expect(row(page, 'test')).toContainText('Paused');
@@ -106,7 +106,7 @@ test('bảng model: model đang dùng, model chưa tải kèm cỡ và Nên dùn
   // Tiếp tục rồi tắt app giữa chừng (#56): .part còn trên đĩa, mở lại thì tự tải tiếp bằng Range, không cần bấm
   await row(page, 'test').getByRole('button', { name: 'Resume' }).click();
   await expect(row(page, 'test')).toContainText(/Downloading/);
-  await run!.app.close(); run = null;
+  await closeApp(run!.app); run = null;
   before = hits.length;
   page = await open();
   await expect(row(page, 'test')).toContainText('Downloaded', { timeout: 30_000 });

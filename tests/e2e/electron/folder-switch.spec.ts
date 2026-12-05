@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { expectInstantSwitch, stopFrames, watchFrames } from '../frames';
+import { expectInstantSwitch, settleView, stopFrames, watchFrames } from '../frames';
 import { runSidebarFolderScenario } from '../sidebar-folders';
 import { launchApp, todayAt, type Launched } from './launch';
 
@@ -22,10 +22,11 @@ test.afterAll(async () => { await run?.close(); });
 async function switchFolders(label: string) {
   await page.evaluate(() => { location.hash = '#/notes'; });
   await expect(page.locator('#view .note-row').first()).toBeVisible();
-  await page.waitForTimeout(500);
+  await settleView(page);
   const total = await page.locator('#view .note-row').count();
   for (const [i, id] of ['san-pham', 'all', 'khach-hang', 'all', 'tuyen-dung', 'ca-nhan', 'all', 'khach-hang', 'san-pham', 'all'].entries()) {
     const want = id === 'all' ? total : Number(await page.locator(`.folder-nav [data-value="${id}"] .small`).textContent());
+    await settleView(page);
     await watchFrames(page);
     await page.locator(`.folder-nav [data-action="notes-folder"][data-value="${id}"]`).click();
     await expect(page.locator('#view .note-row')).toHaveCount(want);

@@ -15,6 +15,19 @@ export type SwitchReport = {
   states: string[];
 };
 
+/** Chờ mọi chuyển động có hạn trong #view chạy xong (nhịp so le .stagger lúc vào màn, tới 460 ms), trước khi đo khung hình.
+    Không chờ mốc cố định: máy CI chậm thì nhịp vào màn còn chạy sau 500 ms và khung đầu của lần đổi thư mục thấy dòng row-in
+    (#137, folder-switch.spec.ts). Bỏ qua chuyển động lặp mãi và chuyển động theo thanh cuộn (rail-fade, không bao giờ xong). Chờ promise finished của từng chuyển động, không dùng
+    waitForFunction: openApp cài đồng hồ giả của Playwright, requestAnimationFrame không chạy nên waitForFunction không kiểm lại. */
+export async function settleView(page: Page) {
+  await page.evaluate(async () => {
+    const running = () => document.querySelector('#view')!.getAnimations({ subtree: true })
+      .filter(a => a.timeline === document.timeline && a.playState === 'running' && a.effect?.getComputedTiming().endTime !== Infinity);
+    // Chuyển động xong có thể làm dòng sau bắt đầu (nhịp so le): kiểm lại vài lượt
+    for (let i = 0; i < 5; i++) { const r = running(); if (!r.length) return; await Promise.all(r.map(a => a.finished.catch(() => {}))); }
+  });
+}
+
 /** Bắt đầu quan sát: ghi node các dòng đang hiện, rồi đo mỗi khung hình. */
 export async function watchFrames(page: Page) {
   await page.evaluate(() => {

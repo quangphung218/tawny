@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { modal, openApp, STORE_KEY, toastWith } from './ai/helpers';
-import { expectInstantSwitch, stopFrames, watchFrames } from './frames';
+import { expectInstantSwitch, settleView, stopFrames, watchFrames } from './frames';
 import { runSidebarFolderScenario } from './sidebar-folders';
 
 /* Thư mục do người dùng tự quản (T112) với thao tác bằng menu sổ và ô sửa tại chỗ (T113): tạo, đổi tên, xoá ở thanh bên;
@@ -311,7 +311,7 @@ for (const theme of ['light', 'dark'] as const) {
     await page.goto('/#/notes');
     await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
     await expect(page.locator('#view .note-row').first()).toBeVisible();
-    await page.waitForTimeout(500); // chuyển động vào màn (stagger) xong hẳn
+    await settleView(page); // chuyển động vào màn (stagger) xong hẳn
     const total = await page.locator('#view .note-row').count();
     expect(total).toBe(9);
 
@@ -321,6 +321,7 @@ for (const theme of ['light', 'dark'] as const) {
       // Lần chẵn bấm ở cột Thư mục của màn, lần lẻ bấm ở thanh bên (cùng vẽ lại màn Ghi chú)
       const btn = i % 2 || id === 'all' ? page.locator(`.folder-nav [data-action="notes-folder"][data-value="${id}"]`) : page.locator(`#sidebar [data-action="go-folder"][data-folder="${id}"]`);
       const want = id === 'all' ? total : Number(await page.locator(`.folder-nav [data-value="${id}"] .small`).textContent());
+      await settleView(page);
       await watchFrames(page);
       await btn.click();
       await expect(page.locator('.folder-nav [aria-pressed="true"]')).toHaveAttribute('data-value', id);

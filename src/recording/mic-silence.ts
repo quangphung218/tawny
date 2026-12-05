@@ -3,10 +3,13 @@
    Trước đây chỉ tự dừng sau silenceMin (15 phút) không có tiếng. Đo trong tick 1 giây của rec.timer, trên analyser chỉ nghe micro. */
 
 export type MicWarn = '' | 'zero' | 'quiet';
-/** Hai lần đo cách nhau từng này ms đều toàn mẫu 0 thì báo "im lặng tuyệt đối". Mỗi lần đo phủ MIC_WINDOW mẫu (~0,7 s)
-    nên đó là khoảng 1,7 giây âm thanh liên tục bằng 0 (Minuta: 1,5 s). Chậm nhất: 0,7 s cửa sổ còn tiếng cũ + 1 s lệch tick
-    + 1 s = 2,7 giây, trong tiêu chí 3 giây. */
-export const ZERO_MS = 1000;
+/** Hai lần đo liên tiếp toàn mẫu 0, cách nhau ít nhất từng này ms, thì báo "im lặng tuyệt đối". Mỗi lần đo phủ MIC_WINDOW mẫu
+    (~0,7 s), nên đó là ít nhất 1,3 giây âm thanh liên tục bằng 0 (Minuta: 1,5 s), thường là 1,7 giây.
+    Lần đo chạy trong tick 1 giây của rec.timer, nhưng hai tick liên tiếp không cách nhau đúng 1000 ms: Chromium canh setInterval
+    theo lịch gốc, tick trước trễ 150 ms thì tick sau chỉ cách 850 ms, và cả khi không trễ vẫn đo được 997–998 ms theo Date.now.
+    Mốc 1000 ms làm cảnh báo lỡ tick thứ hai và hiện muộn thêm 1 giây (#137: 3,6 giây trên máy CI). Mốc 600 ms chịu được tick trễ
+    tới 400 ms. Chậm nhất: 0,7 s cửa sổ còn tiếng cũ + 1 s lệch tick + 1 tick = 2,7 giây, trong tiêu chí 3 giây của #67. */
+export const ZERO_MS = 600;
 /** RMS dưới ngưỡng của ensureLiveMic (recording/devices.ts) liên tục từng này ms thì nhắc nhẹ */
 export const QUIET_MS = 60_000;
 export const QUIET_RMS = 0.0015;
