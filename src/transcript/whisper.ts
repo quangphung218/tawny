@@ -20,6 +20,8 @@ import { mascot } from '../shell/widgets';
 import { render } from '../router';
 import { type ChannelEnergy, channelEnergy, OTHER_NAME, OTHER_SPEAKER } from './channels';
 import { whisperLines } from './whisper-lines';
+import { chunkWav, mergeChunks, wavChunks, wavSamples } from './whisper-chunks';
+import { whisperGate } from './whisper-gate';
 
 export { whisperLines };
 import { canDiarize, diarizeNote, shouldDiarize } from './diarize';
@@ -107,16 +109,23 @@ export function whisperForm(wav: Blob) {
   for (const [k, v] of inferenceFields(lg === 'auto' ? 'auto' : lg === 'en' ? 'en' : 'vi', vocab)) fd.append(k, v);
   return fd;
 }
-/** Gửi một đoạn của lời thoại trực tiếp; đếm vào whisperBusy() như request cả file (#56). Lỗi HTTP thì ném. */
-export async function whisperSegment(wav: Blob, signal?: AbortSignal) {
+/** Gửi một đoạn của lời thoại trực tiếp; đếm vào whisperBusy() như request cả file (#56). Lỗi HTTP thì ném.
+    Đoạn đã đóng ('live') được gửi trước đoạn của lượt chép cả file (whisper-gate.ts). Xem trước ('preview') chỉ gửi khi
+    không request nào đang chạy hay đang chờ, không thì trả null (bỏ lượt xem trước đó). */
+export async function whisperSegment(wav: Blob, signal?: AbortSignal, kind: 'live' | 'preview' = 'live') {
   wjob.inflight++;
   try {
-    const res = await whisperInference(whisperURL(), whisperForm(wav), signal);
-    if (!res.ok) throw Object.assign(new Error('http'), { status: res.status });
-    return await res.json();
+    if (kind === 'preview') return await whisperGate.tryRun(async () => segmentJson(await whisperInference(whisperURL(), whisperForm(wav), signal)));
+    return await whisperGate.run('live', signal, async () => segmentJson(await whisperInference(whisperURL(), whisperForm(wav), signal)));
   } finally { wjob.inflight--; }
 }
+async function segmentJson(res: Response) {
+  if (!res.ok) throw Object.assign(new Error('http'), { status: res.status });
+  return await res.json();
+}
 const wjob = { ctrl: null, timer: null, inflight: 0 };
+/** whisper-server trả HTTP lỗi cho một request của lượt chép cả file */
+class ServerError extends Error { constructor(public status: number, public body: string) { super('http'); } }
 /** Đang gửi âm thanh cho whisper-server (#56: không đổi hay xoá model lúc này, request đang chạy sẽ bị cắt) */
 export function whisperBusy() { return wjob.inflight > 0; }
 export async function whisperTranscribe(noteId, opts: Record<string, any> = {}) {
@@ -180,18 +189,33 @@ async function runWhisper(n, opts: Record<string, any>) {
     if (plan === 'detect' && lead) {
       try {
         const dfd = new FormData(); dfd.append('file', lead, 'tawny-lang.wav'); for (const [k, v] of inferenceFields('auto', '', true)) dfd.append(k, v);
-        const dr = await whisperInference(whisperURL(), dfd, ctrl.signal);
-        if (dr.ok) lang = pickLang(await dr.json());
+        const picked = await whisperGate.run('file', ctrl.signal, async () => { const dr = await whisperInference(whisperURL(), dfd, ctrl.signal); return dr.ok ? pickLang(await dr.json()) : null; });
+        if (picked) lang = picked;
       } catch (e) { if (ctrl.signal.aborted) throw e; }
       lead = null;
     }
-    // Cả với server người dùng tự chạy: không nạp chữ đoạn trước làm ngữ cảnh (gây lặp câu), chặn token không phải lời nói
-    const fd = new FormData(); fd.append('file', wav, 'tawny.wav'); for (const [k, v] of inferenceFields(lang, vocab)) fd.append(k, v);
-    const res = await whisperInference(whisperURL(), fd, ctrl.signal);
-    if (!res.ok) { const body = (await res.text().catch(() => '')).slice(0, 200); fail(t('transcript.whisper.serverErrTitle'), `${t('transcript.whisper.serverErr', { status: res.status })}${body ? `<pre class="w-err">${esc(body)}</pre>` : ''}${whisperHelpHtml(usesBundled() ? t('transcript.whisper.seeLog') : t('transcript.whisper.seeWindow'))}`); return; }
-    data = await res.json();
+    // Bản desktop chia file thành đoạn ≤ 30 giây (#61): giữa hai đoạn, đoạn của lời thoại trực tiếp được gửi trước (whisper-gate.ts).
+    // Bản web không có lời thoại trực tiếp: một request cả file như trước.
+    const chunks = isDesktop() ? await wavChunks(wav) : [{ from: 0, to: wavSamples(wav) }];
+    // Dò lỗi ('auto'): đoạn sau dùng ngôn ngữ server báo ở đoạn đầu nếu là vi/en, như whisper dò một lần ở 30 giây đầu khi chép cả file.
+    // Biến riêng: không đổi lang, để lượt dò lỗi không khoá ngôn ngữ cho ghi chú (n.whisper.auto)
+    let chunkLang: WhisperLang | 'auto' = lang;
+    const parts: { at: number; data: any }[] = [];
+    for (const c of chunks) {
+      // Cả với server người dùng tự chạy: không nạp chữ đoạn trước làm ngữ cảnh (gây lặp câu), chặn token không phải lời nói
+      const fd = new FormData(); fd.append('file', chunks.length > 1 ? chunkWav(wav, c) : wav, 'tawny.wav'); for (const [k, v] of inferenceFields(chunkLang, vocab)) fd.append(k, v);
+      const part = await whisperGate.run('file', ctrl.signal, async () => {
+        const res = await whisperInference(whisperURL(), fd, ctrl.signal);
+        if (!res.ok) throw new ServerError(res.status, (await res.text().catch(() => '')).slice(0, 200));
+        return await res.json();
+      });
+      parts.push({ at: c.from / 16000, data: part });
+      if (chunkLang === 'auto') chunkLang = langCode(part?.language) || 'auto';
+    }
+    data = parts.length === 1 ? parts[0].data : mergeChunks(parts);
   } catch (e) {
     if (ctrl.signal.aborted) { toast(t('transcript.whisper.cancelled'), 'info', 2000); return; }
+    if (e instanceof ServerError) { fail(t('transcript.whisper.serverErrTitle'), `${t('transcript.whisper.serverErr', { status: e.status })}${e.body ? `<pre class="w-err">${esc(e.body)}</pre>` : ''}${whisperHelpHtml(usesBundled() ? t('transcript.whisper.seeLog') : t('transcript.whisper.seeWindow'))}`); return; }
     fail(t('transcript.whisper.connectTitle'), whisperHelpHtml(t('transcript.whisper.connect', { url: esc(whisperURL()) }))); return;
   } finally { wjob.inflight--; }
   step(3);
