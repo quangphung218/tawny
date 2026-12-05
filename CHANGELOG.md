@@ -4,6 +4,10 @@ All notable changes to Tawny are recorded here. The format follows [Keep a Chang
 
 ## [Unreleased]
 
+### Changed
+
+- Smaller downloads: the app no longer ships a second, unused copy of the diagram library and fonts (they were already built into the app), so installers are about 30 MB smaller and the installed app about 130 MB smaller.
+
 ### Fixed
 
 - The silent-microphone warning no longer shows a second late on busy computers: it now appears within 3 seconds of the microphone sending pure silence.

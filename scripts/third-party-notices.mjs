@@ -3,7 +3,8 @@
 //   npm run notices            regenerate THIRD_PARTY_NOTICES.md
 //   npm run notices -- --check exit 1 if THIRD_PARTY_NOTICES.md is out of date (tests/unit/third-party-notices.test.ts does the same)
 // Two parts:
-//   - npm production packages: read from package-lock.json (packages not marked dev) and their LICENSE files in node_modules.
+//   - npm packages: the main-process tree of `dependencies` and the renderer tree of what src/ imports (Vite bundles it), read
+//     from package-lock.json (productionPackages), and their LICENSE files in node_modules.
 //     Adding a dependency without re-running this script makes the unit test fail.
 //   - binaries and models downloaded by scripts/fetch-whisper.sh, scripts/whisper-dev*.mjs and scripts/fetch-diarize.mjs, and
 //     Electron itself: kept by hand in BUNDLED below. Licences checked at the source on 2026-12-03 (see each `checked` field).
@@ -12,6 +13,7 @@ import { existsSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { MODELS, SHERPA } from './fetch-diarize.mjs';
+import { lockTree, rendererPackages } from './shipped-packages.mjs';
 import { DEFAULT_DEV_MODEL, VAD_MODEL } from './whisper-dev-env.mjs';
 
 export const ROOT = path.resolve(import.meta.dirname, '..');
@@ -166,11 +168,22 @@ const LICENSE_OF = {
   'node_modules/khroma': 'MIT',
 };
 
-/** npm packages the app ships: every package in package-lock.json not marked dev (the root project excluded). */
-export function productionPackages(lockJson = lock()) {
-  return Object.entries(lockJson.packages)
-    .filter(([key, p]) => key && !p.dev && !p.link)
-    .map(([key, p]) => ({ name: key.replace(/^.*node_modules\//, ''), version: p.version, license: p.license || LICENSE_OF[key] || 'UNKNOWN', dir: key }))
+/**
+ * npm packages the app ships (scripts/shipped-packages.mjs, #141): the dependency tree of package.json `dependencies`, which
+ * electron-builder copies into app.asar/node_modules for the main process, plus the tree of every package src/ imports, which
+ * Vite bundles into dist/assets (these are devDependencies, so the lockfile marks them dev). The root project is excluded.
+ */
+export function productionPackages(lockJson = lock(), dependencies = Object.keys(JSON.parse(read('package.json')).dependencies || {}), renderer = rendererPackages()) {
+  const main = new Set(lockTree(lockJson, dependencies));
+  const bundle = new Set(lockTree(lockJson, renderer));
+  return [...new Set([...main, ...bundle])]
+    .filter(key => !lockJson.packages[key].link)
+    .map(key => {
+      const p = lockJson.packages[key];
+      const where = main.has(key) && bundle.has(key) ? 'main process (`app.asar/node_modules`) and renderer bundle'
+        : main.has(key) ? 'main process (`app.asar/node_modules`)' : 'renderer bundle (`dist/assets` in `app.asar`)';
+      return { name: key.replace(/^.*node_modules\//, ''), version: p.version, license: p.license || LICENSE_OF[key] || 'UNKNOWN', dir: key, where };
+    })
     .sort((a, b) => a.name.localeCompare(b.name));
 }
 
@@ -231,7 +244,7 @@ The native helper \`tawny-helper\` (\`native/tawny-helper/\`) is part of this pr
 | Component | Version | Licence | Where in the app |
 | --- | --- | --- | --- |`);
   for (const c of parts) out.push(`| ${c.name} | ${c.version} | ${c.license} | ${c.where} |`);
-  for (const p of npm) out.push(`| npm: \`${p.name}\` | ${p.version} | ${p.license} | renderer bundle (\`app.asar\`) |`);
+  for (const p of npm) out.push(`| npm: \`${p.name}\` | ${p.version} | ${p.license} | ${p.where} |`);
 
   out.push('\n## Binaries, models and Electron\n');
   for (const c of parts) {
@@ -248,7 +261,7 @@ The native helper \`tawny-helper\` (\`native/tawny-helper/\`) is part of this pr
   }
 
   out.push('## npm production packages\n');
-  out.push('Generated from `package-lock.json` (packages not marked `dev`). Licence text copied from each package.\n');
+  out.push('Generated from `package-lock.json`: the dependency tree of `dependencies` (main process, in `app.asar/node_modules`) and of every package `src/` imports (bundled by Vite into `dist/assets`). Licence text copied from each package.\n');
   for (const p of npm) {
     out.push(`### ${p.name}@${p.version}\n`);
     out.push(`- Licence: ${p.license}`);

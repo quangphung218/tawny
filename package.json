@@ -44,21 +44,21 @@
     "docs:video": "node scripts/docs-demo-video.mjs"
   },
   "dependencies": {
-    "@fontsource/baloo-2": "^5.2.0",
-    "@fontsource/quicksand": "^5.2.0",
-    "electron-updater": "^6.8.11",
-    "idiomorph": "^0.8.0",
-    "mermaid": "^11.17.2"
+    "electron-updater": "^6.8.11"
   },
   "devDependencies": {
     "@electron/fuses": "^1.8.0",
+    "@fontsource/baloo-2": "^5.2.0",
+    "@fontsource/quicksand": "^5.2.0",
     "@playwright/test": "^1.55.0",
     "@types/node": "^22.0.0",
     "@types/pngjs": "^6.0.5",
     "axe-core": "^4.14.1",
     "electron": "^44.12.0",
     "electron-builder": "^26.15.3",
+    "idiomorph": "^0.8.0",
     "jsdom": "^26.1.0",
+    "mermaid": "^11.17.2",
     "pixelmatch": "^7.1.0",
     "pngjs": "^7.0.0",
     "typescript": "^5.9.0",
