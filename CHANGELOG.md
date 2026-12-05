@@ -4,6 +4,10 @@ All notable changes to Tawny are recorded here. The format follows [Keep a Chang
 
 ## [Unreleased]
 
+### Fixed
+
+- The silent-microphone warning no longer shows a second late on busy computers: it now appears within 3 seconds of the microphone sending pure silence.
+
 ## [0.2.0] - 2026-12-05
 
 ### Added
