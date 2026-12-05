@@ -64,10 +64,11 @@ describe('electron-builder.yml: danh tính Tawny và đích 3 OS', () => {
     // Chữ có dấu tiếng Việt: ký tự Latin có dấu (U+00C0–U+024F, U+1E00–U+1EFF) hoặc dấu kết hợp (NFD)
     for (const [k, v] of Object.entries(info)) expect(String(v).normalize('NFD'), k).not.toMatch(/[\u0300-\u036f\u00c0-\u024f\u1e00-\u1eff]/);
   });
-  it('package.json: name tawny, productName Tawny, version 0.1.0, có dist:linux và dist:win', () => {
+  it('package.json: name tawny, productName Tawny, version bằng bản mới nhất trong CHANGELOG, có dist:linux và dist:win', () => {
     expect(pkg.name).toBe('tawny');
     expect(pkg.productName).toBe('Tawny');
-    expect(pkg.version).toBe('0.1.0');
+    const latest = readFileSync(path.join(process.cwd(), 'CHANGELOG.md'), 'utf8').match(/^## \[(\d+\.\d+\.\d+)\]/m)?.[1];
+    expect(pkg.version).toBe(latest);
     expect(pkg.scripts['dist:linux']).toContain('electron-builder --linux --x64 --publish never');
     expect(pkg.scripts['dist:win']).toContain('electron-builder --win --x64 --publish never');
     expect(pkg.dependencies['electron-updater']).toBeTruthy();

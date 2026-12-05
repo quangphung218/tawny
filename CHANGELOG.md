@@ -4,6 +4,8 @@ All notable changes to Tawny are recorded here. The format follows [Keep a Chang
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-05
+
 ### Added
 
 - Write document: turn a meeting into meeting minutes, a short spec/PRD, a decision record, a weekly report or interview notes from a template. Each section is written separately, sections the meeting did not cover are marked instead of invented, one section can be rewritten on its own, and the document exports to Markdown with front-matter or prints to PDF. Note templates take per-section AI instructions and a writing style.
@@ -30,7 +32,6 @@ All notable changes to Tawny are recorded here. The format follows [Keep a Chang
 - Desktop with whisper.cpp: the transcript appears while you record, segment by segment, with a grey preview of the sentence being spoken. Stopping only transcribes the last part before diarisation and the summary; if live transcription fails, the whole file is transcribed after stopping as before.
 - The bundled whisper.cpp server no longer starts with the app: it starts on the first transcription (the processing bar shows "Loading model…" for about half a second) and stops after 10 minutes without use, so the 289–627 MB model is not kept in memory all day.
 - The owl mascot no longer animates while idle (it blinks once on hover), and animations pause while the window is hidden or minimised, so an idle Tawny stops waking the GPU about 120 times a second.
-
 - Linux installers are named `Tawny-<version>-linux-x64.AppImage` and `Tawny-<version>-linux-x64.deb`, as the install notes say (0.1.0 used `linux-x86_64` and `linux-amd64`). Updating from 0.1.0 is not affected.
 
 ### Fixed
@@ -72,5 +73,6 @@ First public release of **Tawny**: record a meeting, transcribe it on your compu
 - Renderer messages are checked by sender; the renderer never receives API keys.
 - File and model names are escaped in notifications.
 
-[Unreleased]: https://github.com/quangphung218/tawny/compare/v0.1.0...HEAD
+[Unreleased]: https://github.com/quangphung218/tawny/compare/v0.2.0...HEAD
+[0.2.0]: https://github.com/quangphung218/tawny/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/quangphung218/tawny/releases/tag/v0.1.0
