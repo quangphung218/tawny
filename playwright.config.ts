@@ -8,9 +8,10 @@ export default defineConfig({
   testIgnore: ['**/qa/**'],
   fullyParallel: true,
   forbidOnly: !!process.env.CI,
-  // CI: cả lượt chạy quá 15 phút thì Playwright dừng và báo test đang chạy dở (job e2e có timeout 20 phút; bị huỷ thì
-  // không có báo cáo). Lượt chạy thường 3–9 phút một shard. Local không giới hạn.
-  globalTimeout: process.env.CI ? 15 * 60_000 : 0,
+  // CI: cả lượt chạy quá 25 phút thì Playwright dừng và báo test đang chạy dở. Job e2e-electron có timeout 30 phút
+  // (bị huỷ thì không có báo cáo); suite này chạy 13 phút trên main, 15 phút khi runner chậm. Shard e2e-web chạy 3–6 phút,
+  // job timeout 20 phút. Local không giới hạn.
+  globalTimeout: process.env.CI ? 25 * 60_000 : 0,
   retries: 0,
   reporter: [['list'], ['html', { open: 'never' }]],
   use: {
