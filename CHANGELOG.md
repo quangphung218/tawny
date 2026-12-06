@@ -4,6 +4,16 @@ All notable changes to Tawny are recorded here. The format follows [Keep a Chang
 
 ## [Unreleased]
 
+## [0.2.2] - 2026-12-06
+
+### Changed
+
+- Live transcription in Tawny on macOS, Windows and Linux no longer slows down while another note is being transcribed again: long files are transcribed in 30-second parts and the meeting you are recording always goes first (#61).
+
+### Fixed
+
+- Local agents: the built-in Codex CLI and Gemini CLI commands now run in a plain folder you pick (not a git repository, not yet trusted), with their approval and sandbox settings unchanged.
+
 ## [0.2.1] - 2026-12-05
 
 ### Changed
@@ -89,7 +99,8 @@ First public release of **Tawny**: record a meeting, transcribe it on your compu
 - Renderer messages are checked by sender; the renderer never receives API keys.
 - File and model names are escaped in notifications.
 
-[Unreleased]: https://github.com/quangphung218/tawny/compare/v0.2.1...HEAD
+[Unreleased]: https://github.com/quangphung218/tawny/compare/v0.2.2...HEAD
+[0.2.2]: https://github.com/quangphung218/tawny/compare/v0.2.1...v0.2.2
 [0.2.1]: https://github.com/quangphung218/tawny/compare/v0.2.0...v0.2.1
 [0.2.0]: https://github.com/quangphung218/tawny/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/quangphung218/tawny/releases/tag/v0.1.0
