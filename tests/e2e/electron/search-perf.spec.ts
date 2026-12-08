@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { launchApp, STORE_KEY, type Launched } from './launch';
+import { launchApp, readStore, writeStore, type Launched } from './launch';
 
 /* #152: gõ ô tìm của ⌘K với kho 1.010 ghi chú (979 ghi chú ngắn nhân từ dữ liệu mẫu, 30 cuộc họp 1 giờ × 900 dòng, một cuộc họp
    2 giờ × 1.800 dòng, khoảng 5 M ký tự). ⌘K tính lại danh sách đồng bộ ở mỗi sự kiện input (events/forms.ts).
@@ -14,8 +14,8 @@ test('⌘K với 1.010 ghi chú: mỗi phím median ≤ 5 ms, p90 ≤ 16 ms; s�
   test.setTimeout(120_000);
   run = await launchApp();
   const { page } = run;
-  const chars = await page.evaluate(k => {
-    const s = JSON.parse(localStorage.getItem(k) as string);
+  const s = await readStore(page);
+  {
     const base = s.notes; const out: any[] = [];
     for (let i = 0; out.length < 979; i++) { const b = base[i % base.length]; out.push({ ...JSON.parse(JSON.stringify(b)), id: `${b.id}-c${i}`, title: `${b.title} ${i}` }); }
     const say = ['Mình thống nhất phần việc tuần này và ghi lại các điểm cần theo dõi, tuần sau sẽ chạy thử với khách hàng',
@@ -29,8 +29,10 @@ test('⌘K với 1.010 ghi chú: mỗi phím median ≤ 5 ms, p90 ≤ 16 ms; s�
     for (let k = 0; k < 30; k++) out.push(meeting(`n-hour-${k}`, 900, k));
     out.push(meeting('n-two-hours', 1800, 99));
     s.notes = out;
-    const raw = JSON.stringify(s); localStorage.setItem(k, raw); return raw.length;
-  }, STORE_KEY);
+  }
+  // #160: ghi chú nằm trong userData/notes/ ở bản desktop, ghi qua writeStore chứ không qua localStorage
+  await writeStore(page, s);
+  const chars = JSON.stringify(s).length;
   expect(chars).toBeGreaterThan(4_500_000);
   await page.reload();
   await page.locator('#view h1').first().waitFor();
