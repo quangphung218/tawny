@@ -23,8 +23,11 @@ function flowBadge(flow) { const FLOW = flowBadges(); const [c, txt] = FLOW[flow
 /* =====================================================================
    MODEL AI — cấu hình (kết quả AI vẫn là dữ liệu mẫu)
    ===================================================================== */
-// Tên ngôn ngữ trong câu ("tiếng Việt", không phải tên gọi của ô chọn "Tiếng Việt"/"English", #177)
-const langName = (l: string) => (l === 'auto' ? t('aiScreen.langAuto') : t(`editor.lang.name.${l === 'en' ? 'en' : 'vi'}`));
+// Tên ngôn ngữ theo giao diện ("Tiếng Anh", không phải tên gọi của ô chọn "English", #177). Tên đứng đầu dòng gợi ý nên viết hoa chữ đầu.
+const langName = (l: string) => {
+  const name = l === 'auto' ? t('aiScreen.langAuto') : t(`editor.lang.name.${l === 'en' ? 'en' : 'vi'}`);
+  return name.charAt(0).toLocaleUpperCase(getLocale()) + name.slice(1);
+};
 export let aiKeyVisible = { stt: false, llm: false };
 // Đang chờ Kết nối: khối vẽ lại ở trạng thái Đang kiểm tra, ô model khoá cho tới khi có kết quả
 const aiChecking = { stt: false, llm: false };

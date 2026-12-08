@@ -81,7 +81,12 @@ describe('tên ngôn ngữ trong câu theo ngôn ngữ giao diện', () => {
   it('Model AI: câu ngôn ngữ dùng tên trong câu', () => {
     setLocale('vi'); state.settings.language = 'en';
     document.querySelector('#view')!.innerHTML = renderAI();
-    expect(document.querySelector('#view')!.textContent).toContain('tiếng Anh · dùng chung cho mọi cách nhận dạng');
+    expect(document.querySelector('#view')!.textContent).toContain('Tiếng Anh · dùng chung cho mọi cách nhận dạng');
+  });
+  it('Model AI: giao diện tiếng Việt, ngôn ngữ tiếng Việt vẫn đúng chữ prototype', () => {
+    setLocale('vi'); state.settings.language = 'vi';
+    document.querySelector('#view')!.innerHTML = renderAI();
+    expect(document.querySelector('#view')!.textContent).toContain('Tiếng Việt · dùng chung cho mọi cách nhận dạng');
   });
 });
 
