@@ -20,6 +20,13 @@ export default {
   'form.sectionsPlaceholder': 'One section per line, e.g.:&#10;Context&#10;Decisions&#10;Tasks',
   'form.sectionsHint': 'One section per line.',
   'form.sectionsError': 'Add at least one section, e.g. “Key points”.',
+  'form.match': 'Use automatically when the title contains',
+  'form.matchPlaceholder': 'E.g. 1:1, interview',
+  'form.matchHint': 'Comma-separated words. Case and accents don’t matter.',
+  'form.folder': 'Or when the note is in folder',
+  'form.folderNone': 'No folder',
+  'auto': 'Used automatically for {rules}.',
+  'autoFolder': 'notes in {name}',
   'form.create': 'Create template',
   'form.save': 'Save changes',
 } satisfies Record<string, string>;

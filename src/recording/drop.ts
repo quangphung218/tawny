@@ -5,8 +5,9 @@ import { noteById } from '../data/query';
 import { overlayState } from '../overlays/focus';
 import { bridge, type OpenedFile } from '../platform/bridge';
 import { go, route } from '../router';
-import { importAudio, isAudioFile } from '../transcript/import';
+import { importFile, importMaxBytes, isImportFile, tooBigText } from '../transcript/import';
 import { usesWhisper, whisperTranscribe } from '../transcript/whisper';
+import { enhance } from '../ai/summary';
 import { t } from '../i18n';
 
 /* Kéo thả file ghi âm vào cửa sổ (#75), và file mở từ Finder/Dock ở bản desktop (electron/open-files.ts).
@@ -14,9 +15,12 @@ import { t } from '../i18n';
    gắn vào ghi chú khi đang ghi âm (nút trong trình soạn ẩn khi rec.active). Tạo ghi chú mới khi đang ghi thì được (nút ở màn Ghi âm).
    Chỉ xử lý khi kéo file (dataTransfer.types có 'Files'): kéo chữ hay kéo trong app không bị chặn.
    Ở màn ghi chú: một file thì gắn vào ghi chú đó (có hộp "Ghi đè" như khi chọn file). Còn lại: mỗi file một ghi chú mới,
-   nhập lần lượt; nhiều file thì tạo lời thoại lần lượt ở thanh xử lý (whisper chạy nền, từng file một). */
+   nhập lần lượt; nhiều file thì tạo lời thoại lần lượt ở thanh xử lý (whisper chạy nền, từng file một).
+   File nhận: âm thanh, video (chỉ lấy tiếng) và lời thoại .vtt/.srt/.txt (#164). Trộn nhiều loại thì mỗi file vẫn một ghi chú riêng,
+   không ghép lời thoại vào bản ghi. */
 
-const MIME: Record<string, string> = { m4a: 'audio/mp4', mp3: 'audio/mpeg', wav: 'audio/wav', webm: 'audio/webm', ogg: 'audio/ogg', aac: 'audio/aac' };
+const MIME: Record<string, string> = { m4a: 'audio/mp4', mp3: 'audio/mpeg', wav: 'audio/wav', webm: 'audio/webm', ogg: 'audio/ogg', aac: 'audio/aac',
+  mp4: 'video/mp4', m4v: 'video/x-m4v', mov: 'video/quicktime', vtt: 'text/vtt', srt: 'application/x-subrip', txt: 'text/plain' };
 
 /** Ghi chú đang mở để gắn file vào, hoặc null (tạo ghi chú mới) */
 function dropTarget(): string | null {
@@ -36,7 +40,7 @@ function zone(show: boolean) {
 
 const hasFiles = (e: DragEvent) => !!e.dataTransfer && Array.from(e.dataTransfer.types || []).includes('Files');
 
-/** Nhập các file đã thả/mở. target: ghi chú để gắn (chỉ khi đúng một file âm thanh) */
+/** Nhập các file đã thả/mở. target: ghi chú để gắn (chỉ khi đúng một file nhập được) */
 export async function importFiles(files: File[], target: string | null = null) {
   if (!files.length) return;
   if (!state.settings.onboarded) { toast(t('desktop.finishOnboarding'), 'info', 3500); return; }
@@ -45,18 +49,23 @@ export async function importFiles(files: File[], target: string | null = null) {
   if (ov.modal || ov.cd || ov.drawer || ov.pal) { toast(t('desktop.menu.closeDialogFirst'), 'info', 3500); return; }
   // Như nút Tải file lên trong trình soạn (ẩn khi đang ghi): không gắn file vào ghi chú khi đang ghi; ghi chú mới thì vẫn được
   if (target && rec.active) { toast(t('transcript.drop.recording'), 'error', 4500); return; }
-  const audio = files.filter(isAudioFile);
-  const rejected = files.length - audio.length;
-  if (rejected) toast(audio.length ? t('transcript.drop.skipped', { count: rejected }) : t('transcript.import.notAudio'), 'error', 4500);
-  if (!audio.length) return;
-  if (audio.length === 1) { await importAudio(audio[0], { target }); return; }
+  const ok = files.filter(isImportFile);
+  const rejected = files.length - ok.length;
+  if (rejected) toast(ok.length ? t('transcript.drop.skipped', { count: rejected }) : t('transcript.import.notAudio'), 'error', 4500);
+  if (!ok.length) return;
+  if (ok.length === 1) { await importFile(ok[0], { target }); return; }
   const ids: string[] = [];
-  for (const f of audio) { const id = await importAudio(f, { target: null, batch: true }); if (id) ids.push(id); }
+  for (const f of ok) { const id = await importFile(f, { target: null, batch: true }); if (id) ids.push(id); }
   if (!ids.length) return;
   go('note/' + ids[0]);
   toast(t('transcript.drop.imported', { count: ids.length }), 'success', 4500);
-  // Tạo lời thoại lần lượt ở thanh xử lý; ghi chú nào lỗi thì hộp lỗi hiện, các file sau vẫn chạy
-  if (usesWhisper()) for (const id of ids) await whisperTranscribe(id, { confirmed: true, bg: true });
+  // Tạo lời thoại lần lượt ở thanh xử lý; ghi chú nào lỗi thì hộp lỗi hiện, các file sau vẫn chạy.
+  // Ghi chú nhập từ file lời thoại đã có lời thoại: tự tóm tắt như sau khi ghi (autoEnhance)
+  for (const id of ids) {
+    const n = noteById(id); if (!n) continue;
+    if (n.tsource === 'file') { if (state.settings.autoEnhance) await enhance(id, { auto: true }); continue; }
+    if (usesWhisper()) await whisperTranscribe(id, { confirmed: true, bg: true });
+  }
 }
 
 /** File từ tiến trình chính (Finder/Dock): đổi thành File như khi chọn file; file không đọc được thì báo lý do */
@@ -64,8 +73,9 @@ export function openedToFiles(list: OpenedFile[]): File[] {
   const out: File[] = [];
   for (const f of list) {
     if (f.data) { const ext = (f.name.split('.').pop() || '').toLowerCase(); out.push(new File([f.data as BlobPart], f.name, { type: MIME[ext] || '' })); continue; }
-    if (!isAudioFile({ name: f.name })) out.push(new File([], f.name));
-    else toast(f.size > 500 * 1024 * 1024 ? t('transcript.import.tooBig') : t('transcript.drop.unreadable', { file: esc(f.name) }), 'error', 4500);
+    // Không có byte: file lạ (đi đường báo lỗi chung bằng File rỗng), quá lớn, hay không đọc được (kể cả file 0 byte)
+    if (!isImportFile({ name: f.name })) out.push(new File([], f.name));
+    else toast(f.size > importMaxBytes({ name: f.name }) ? tooBigText({ name: f.name }) : t('transcript.drop.unreadable', { file: esc(f.name) }), 'error', 4500);
   }
   return out;
 }

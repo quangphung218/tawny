@@ -1,7 +1,7 @@
 import { dayOffsetISO, now } from '../core/clock';
 import { pad } from '../core/format';
 import { rec, state } from '../core/state';
-import { templateOf } from '../data/query';
+import { pickTemplate } from '../docs/templates';
 import { save } from '../data/save';
 import type { Note } from '../data/types';
 import { bridge, type CalendarEvent } from '../platform/bridge';
@@ -73,8 +73,9 @@ export function upsertEvents(notes: Note[], events: CalendarEvent[], days: strin
     const old = notes.filter(x => x.calendar && x.date === it.date && !seen.has(x.id) && (x.id === oldCalNoteId(it.ev.id, it.date) || x.id === calNoteId(it.ev.id, it.date, x.start)));
     const n = old.find(x => x.start === it.fields.start) || old[0];
     if (n) { update(n, it); seen.add(n.id); continue; }
-    const tpl = templateOf(state.settings.defaultTemplate);
-    notes.unshift({ id: it.id, ...it.fields, date: it.date, calendar: true, attendees: ['me', ...new Set(it.ev.attendees)], folder: '', tags: [], template: tpl ? tpl.id : 'general', duration: 0, raw: '', transcript: [], enhanced: null });
+    // Mẫu theo tiêu đề sự kiện (luật của mẫu, cuộc họp lặp), không thì mặc định (#159)
+    const tpl = pickTemplate(it.fields.title);
+    notes.unshift({ id: it.id, ...it.fields, date: it.date, calendar: true, attendees: ['me', ...new Set(it.ev.attendees)], folder: '', tags: [], template: tpl.id, tplBy: tpl.by, duration: 0, raw: '', transcript: [], enhanced: null });
     seen.add(it.id);
     changed = true;
   }

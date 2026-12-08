@@ -1,5 +1,6 @@
 import { state } from '../core/state';
 import { uid } from './query';
+import { repickOnMove } from '../docs/templates';
 import type { Folder, FolderSuggest, Note } from './types';
 import { t } from '../i18n';
 
@@ -35,14 +36,17 @@ export function createFolder(name: string): Folder {
 }
 export function renameFolder(f: Folder, name: string) { f.name = name.trim(); }
 
-export interface RemovedFolder { index: number; folder: Folder; noteIds: string[] }
+export interface RemovedFolder { index: number; folder: Folder; noteIds: string[]; tplIds?: string[] }
 /** Xoá thư mục: ghi chú bên trong KHÔNG bị xoá, chỉ về không thư mục. Trả về dữ liệu để hoàn tác bằng undeleteFolder(). */
 export function deleteFolder(id: string): RemovedFolder | null {
   const list = folders(); const index = list.findIndex(f => f.id === id); if (index < 0) return null;
   const [folder] = list.splice(index, 1);
   const noteIds = state.notes.filter(n => n.folder === id).map(n => n.id);
   state.notes.forEach(n => { if (n.folder === id) n.folder = ''; });
-  return { index, folder, noteIds };
+  // Mẫu tự áp dụng cho thư mục này (#159) không còn thư mục để khớp
+  const tplIds = state.templates.filter(tp => tp.folder === id).map(tp => tp.id);
+  state.templates.forEach(tp => { if (tp.folder === id) delete tp.folder; });
+  return { index, folder, noteIds, tplIds };
 }
 /** Đưa thư mục đã xoá về chỗ cũ và gắn lại những ghi chú vẫn chưa thuộc thư mục nào. */
 export function undeleteFolder(r: RemovedFolder) {
@@ -50,9 +54,15 @@ export function undeleteFolder(r: RemovedFolder) {
   if (!list.some(f => f.id === r.folder.id)) list.splice(Math.min(r.index, list.length), 0, r.folder);
   const ids = new Set(r.noteIds);
   state.notes.forEach(n => { if (ids.has(n.id) && !n.folder) n.folder = r.folder.id; });
+  const tpls = new Set(r.tplIds || []);
+  state.templates.forEach(tp => { if (tpls.has(tp.id) && !tp.folder) tp.folder = r.folder.id; });
 }
 /** Chuyển ghi chú vào thư mục (id) hoặc ra khỏi thư mục (rỗng). Id không tồn tại coi như không thư mục. */
-export function moveNote(n: Note, folderId: string) { n.folder = folderId && folders().some(f => f.id === folderId) ? folderId : ''; }
+export function moveNote(n: Note, folderId: string) {
+  n.folder = folderId && folders().some(f => f.id === folderId) ? folderId : '';
+  // Ghi chú còn trống, mẫu do mặc định chọn: mẫu gắn với thư mục này áp vào (#159)
+  repickOnMove(n);
+}
 
 /* ---------- Gợi ý thư mục sau khi tóm tắt (note.folderSuggest) ---------- */
 const sameName = (a: string, b: string) => a.trim().toLocaleLowerCase('vi') === b.trim().toLocaleLowerCase('vi');

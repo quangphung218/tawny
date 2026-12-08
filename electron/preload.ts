@@ -271,6 +271,13 @@ contextBridge.exposeInMainWorld('tawny', {
     stop: (id: number) => ipcRenderer.invoke('tawny:agents', 'stop', id),
     reveal: (id: number, file: string) => ipcRenderer.invoke('tawny:agents', 'reveal', id, file),
   },
+  // Bản Markdown của ghi chú trong thư mục người dùng chọn (#165, electron/md-folder.ts)
+  mdFolder: {
+    pick: () => ipcRenderer.invoke('tawny:md-folder', 'pick'),
+    state: () => ipcRenderer.invoke('tawny:md-folder', 'state'),
+    sync: (dir: string, notes: unknown[], allowTrash?: boolean) => ipcRenderer.invoke('tawny:md-folder', 'sync', dir, notes, allowTrash === true),
+    wipe: (deleteFiles: boolean) => ipcRenderer.invoke('tawny:md-folder', 'wipe', deleteFiles === true),
+  },
   // Popup nổi mời ghi khi phát hiện cuộc họp (electron/meeting-popup.ts): show hiện thẻ ở góc phải trên mà không lấy focus,
   // hide ẩn; onAction nhận nút bấm trên popup
   popup: {

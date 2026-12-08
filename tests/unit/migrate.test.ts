@@ -192,6 +192,20 @@ describe('data/migrate', () => {
     });
   });
 
+  describe('v9 → v10 (#155): bỏ settings.integrations của prototype', () => {
+    it('dữ liệu cũ có integrations thì bỏ, cài đặt khác giữ nguyên', () => {
+      const s: any = migrate(clone(fresh())); s.schemaVersion = 9;
+      s.settings.integrations = { slack: true, notion: false, email: true }; s.settings.autoEnhance = false;
+      const m: any = migrate(s);
+      expect(m.schemaVersion).toBe(DATA_VERSION);
+      expect(m.settings).not.toHaveProperty('integrations');
+      expect(m.settings.autoEnhance).toBe(false);
+    });
+    it('dữ liệu không có settings thì không lỗi', () => {
+      expect(() => migrate({ notes: [], templates: [], schemaVersion: 9 })).not.toThrow();
+    });
+  });
+
   it('dữ liệu từ phiên bản mới hơn giữ nguyên', () => {
     const future: any = { ...clone(fresh()), schemaVersion: DATA_VERSION + 5 };
     expect(migrate(clone(future))).toEqual(future);

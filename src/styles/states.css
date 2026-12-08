@@ -265,3 +265,9 @@ body.has-recbar .main { scroll-padding-bottom: calc(var(--s5) + 72px + var(--s3)
     .settings-nav { -webkit-mask-image: linear-gradient(to right, transparent, #000 var(--rail-fade-l), #000 calc(100% - var(--rail-fade-r)), transparent); mask-image: linear-gradient(to right, transparent, #000 var(--rail-fade-l), #000 calc(100% - var(--rail-fade-r)), transparent); animation: rail-fade linear both; animation-timeline: scroll(self inline); }
   }
 }
+
+/* Cài đặt › Dữ liệu › Bản Markdown trong thư mục (#165): đường dẫn dài xuống dòng, cảnh báo thư mục không còn */
+.settings-row .md-dir { font-size: 0.92em; word-break: break-all; }
+.settings-row .md-warn { color: var(--danger); }
+/* Thẻ mẫu: dòng "Tự áp dụng cho …" (#159) */
+.template-card .tpl-auto { margin: 0; }

@@ -9,7 +9,7 @@ import type { AppState, Settings } from './types';
 export const DEFAULT_SETTINGS: Settings = {
   // Dữ liệu prototype (tên người dùng mẫu tiếng Việt); blank() đặt tên và ngôn ngữ theo ngôn ngữ giao diện lúc tạo
   name: sampleSet('vi').people.me.name, language: 'vi', mic: 'built-in', systemAudio: true, autoEnhance: true, autoV2: true, defaultTemplate: 'general',
-  calendars: { google: true, outlook: false }, integrations: { slack: true, notion: false, email: true }, onboarded: false, theme: 'system',
+  calendars: { google: true, outlook: false }, onboarded: false, theme: 'system',
 };
 
 /* ---------- STATE ---------- */
@@ -191,5 +191,5 @@ export function fresh(): AppState {
     Mẫu ghi chú, tên mặc định, ngôn ngữ giao diện và ngôn ngữ cuộc họp mặc định theo ngôn ngữ giao diện lúc tạo. */
 export function blank(): AppState {
   const l = getLocale();
-  return { notes: [], folders: [], ask: {}, templates: builtinTemplates(l), settings: { ...DEFAULT_SETTINGS, name: sampleSet(l).people.me.name, language: l, uiLang: l, calendars: { ...DEFAULT_SETTINGS.calendars }, integrations: { ...DEFAULT_SETTINGS.integrations } } };
+  return { notes: [], folders: [], ask: {}, templates: builtinTemplates(l), settings: { ...DEFAULT_SETTINGS, name: sampleSet(l).people.me.name, language: l, uiLang: l, calendars: { ...DEFAULT_SETTINGS.calendars } } };
 }

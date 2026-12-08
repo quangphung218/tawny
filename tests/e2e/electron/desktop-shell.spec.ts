@@ -193,7 +193,7 @@ test('file thả lên Dock (open-file): tạo ghi chú mới có file đó; file
     await expect(page).toHaveURL(/#\/note\//);
     await expect(page.locator('#view .title-input')).toHaveValue('Gọi điện thoại');
     await app.evaluate(({ app: a }, f) => { a.emit('open-file', { preventDefault() {} }, f); }, pdf);
-    await expect(page.locator('#toast-root')).toContainText('This isn’t an audio file');
+    await expect(page.locator('#toast-root')).toContainText('Tawny can’t import this file');
     expect(await noteCount()).toBe(before + 1);
   } finally { rmSync(dir, { recursive: true, force: true }); }
 });

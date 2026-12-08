@@ -19,6 +19,7 @@ import { rec, state, ui } from '../core/state';
 import { highlight } from '../data/search';
 import { folders } from '../data/folders';
 import { folderOf, noteById, personName, templateOf, uid, whoName } from '../data/query';
+import { pickTemplate } from '../docs/templates';
 import { PEOPLE } from '../data/sample';
 import { save } from '../data/save';
 import { noteMarkdown } from '../export';
@@ -45,8 +46,9 @@ import { noteMediaIds } from '../media/export';
    EDITOR
    ===================================================================== */
 export function createNote() {
-  const tpl = templateOf(state.settings.defaultTemplate);
-  const n = { id: uid('n'), title: t('editor.newNoteTitle'), date: todayISO(), start: nowHM(), end: '', calendar: false, attendees: ['me'], folder: '', tags: [], template: tpl ? tpl.id : 'general', duration: 0, raw: tpl ? tpl.sections.map(s => s + '\n- ').join('\n\n') : '', transcript: [], enhanced: null, fresh: true };
+  // Cùng thứ tự chọn mẫu như ghi chú từ lịch, ghi âm (#159); các mục chèn sẵn là của đúng mẫu đã chọn
+  const title = t('editor.newNoteTitle'); const pick = pickTemplate(title); const tpl = templateOf(pick.id);
+  const n = { id: uid('n'), title, date: todayISO(), start: nowHM(), end: '', calendar: false, attendees: ['me'], folder: '', tags: [], template: tpl ? tpl.id : 'general', tplBy: pick.by, duration: 0, raw: tpl ? tpl.sections.map(s => s + '\n- ').join('\n\n') : '', transcript: [], enhanced: null, fresh: true };
   state.notes.unshift(n); save(); location.replace('#/note/' + n.id); return undefined;
 }
 export function renderEditor(arg) {
@@ -82,7 +84,7 @@ export function renderEditor(arg) {
           ${/^browser/.test(n.tsource || '') && recCfg().diarize ? `<label class="sr-only" for="spk-select">${t('editor.rec.speaker')}</label><select class="input select-inline spk-select" id="spk-select" data-action="rec-speaker" title="${t('editor.rec.speaker')}">${['me', 'spk2', 'spk3'].map(id => `<option value="${esc(id)}" ${rec.speaker === id ? 'selected' : ''}>${id === 'me' ? t('editor.rec.speakingMe') : t('editor.rec.speakingWho', { name: esc(whoName(n, id)) })}</option>`).join('')}</select>` : ''}
           <button class="btn btn-sm btn-danger" data-action="rec-stop">${icon('stop', 'icon icon-sm')}<span>${t('editor.rec.stop')}</span></button>`
         : `<button class="btn btn-sm btn-primary" data-action="rec-start" data-note="${esc(n.id)}" aria-keyshortcuts="R" ${otherRec ? `aria-disabled="true" title="${t('editor.rec.otherActive')}"` : ''}>${icon('mic', 'icon icon-sm')}<span>${t('editor.rec.start')}</span></button>`}
-        <button class="btn btn-sm" data-action="open-template-picker" data-note="${esc(n.id)}">${icon('template', 'icon icon-sm')}<span class="btn-text">${t('editor.template')}</span></button>
+        <button class="btn btn-sm" data-action="open-template-picker" data-note="${esc(n.id)}">${icon('template', 'icon icon-sm')}<span class="btn-text">${templateButtonText(n)}</span></button>
         <span class="spacer"></span>
         <button class="btn btn-sm" data-action="toggle-chat" data-note="${esc(n.id)}" aria-pressed="${esc(ui.chatOpen)}" aria-keyshortcuts="C">${icon('chat', 'icon icon-sm')}<span class="btn-text">${t('editor.askMeeting')}</span></button>
         <button class="btn btn-sm" data-action="open-share" data-note="${esc(n.id)}" aria-haspopup="menu">${icon('download', 'icon icon-sm')}<span class="btn-text">${t('editor.export')}</span></button>
@@ -197,6 +199,12 @@ export function noteMenu(noteId, btn: HTMLElement) {
     { label: t('editor.menu.delete'), icon: 'trash', action: 'delete-note', data, danger: true, dialog: true },
   ], { label: t('editor.menu.label'), subLabel: t('editor.menu.move') });
 }
+/** Nút Mẫu: mẫu tự chọn theo luật hay cuộc họp lặp thì hiện tên mẫu và lý do (#159), bấm để đổi; còn lại giữ chữ "Mẫu" như prototype */
+export function templateButtonText(n) {
+  const tp = templateOf(n.template);
+  const why = n.tplBy === 'title' ? t('editor.tpl.byTitle') : n.tplBy === 'folder' ? t('editor.tpl.byFolder') : n.tplBy === 'recurring' ? t('editor.tpl.byRecurring') : '';
+  return tp && why ? t('editor.tpl.auto', { name: esc(tp.name), why }) : t('editor.template');
+}
 export function templatePicker(noteId) {
   const n = noteById(noteId);
   openModal({ title: t('editor.tpl.title'), body: `<p class="small muted">${n.raw.trim() ? t('editor.tpl.append') : t('editor.tpl.insert')}</p><div class="od-stack" style="--od-gap:8px">${state.templates.map(t => `<button class="card card-soft card-link option-card" data-action="tpl-insert" data-note="${esc(n.id)}" data-id="${esc(t.id)}"><strong>${esc(t.name)}</strong><span>${t.sections.join(' · ')}</span></button>`).join('')}</div>` });
@@ -228,6 +236,7 @@ function tSourceHtml(n) {
   // File tải lên, mở từ Finder hay Chép lại không phải chép trực tiếp (#177)
   const live = /^browser/.test(n.tsource || '') || (n.tsource === 'whisper-local' && !!(n.whisper && n.whisper.live));
   const src = n.tsource === 'import' ? [icon('download', 'icon icon-sm'), t('editor.src.upload', { stt: sttLabel() }), t('editor.src.sample'), 'badge-later']
+    : n.tsource === 'file' ? [icon('download', 'icon icon-sm'), t('editor.src.file', { file: esc((n.transcriptFile && n.transcriptFile.name) || '') }), t('editor.src.onDevice'), 'badge-done']
     : n.tsource === 'whisper-local' ? [icon('mic', 'icon icon-sm'), `${t('editor.src.whisperLocal')}${n.whisper && n.whisper.model ? ' · ' + n.whisper.model : ''}`, t('editor.src.onDevice'), 'badge-done']
     : n.tsource === 'whisper-pending' ? [icon('clock', 'icon icon-sm'), t('editor.src.whisperPending'), t('editor.src.onDevice'), 'badge-soon']
     : n.tsource === 'browser-local' ? [icon('mic', 'icon icon-sm'), t('editor.src.browserLocal'), t('editor.src.onDevice'), 'badge-done']

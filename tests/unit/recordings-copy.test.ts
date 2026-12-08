@@ -7,7 +7,7 @@ describe('màn Ghi âm trống: định dạng file khớp nhập file', () => {
   for (const l of ['en', 'vi'] as const) {
     it(l, () => {
       const types = tIn(l, 'transcript.drop.types').split(',').map(s => s.trim());
-      expect(types.length).toBe(5);
+      expect(types.length).toBe(10);
       const body = tIn(l, 'recordings.empty.body');
       for (const ext of types) expect(body).toContain(ext);
     });

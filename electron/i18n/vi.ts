@@ -103,6 +103,8 @@ export const vi: Record<keyof typeof en, string> = {
   'models.diarizeFilter': 'Model tách người nói',
 
   'agents.pickDir': 'Chọn thư mục làm việc cho agent',
+  'mdFolder.pick': 'Chọn thư mục để lưu bản Markdown của ghi chú',
+  'mdFolder.pickButton': 'Dùng thư mục này',
   'agents.save.ok': 'Lưu lệnh',
   'agents.save.cancel': 'Huỷ',
   'agents.save.message': 'Lưu lệnh agent “{name}”?',

@@ -37,7 +37,7 @@ const { importAudio } = await import('../../src/transcript/import');
 const { MENU_ACTIONS } = await import('../../electron/app-menu');
 
 const hash = () => location.hash;
-const wav = (name = 'hop.m4a') => new File([new Uint8Array([1, 2, 3])], name, { type: name.endsWith('.txt') ? 'text/plain' : 'audio/mp4' });
+const wav = (name = 'hop.m4a') => new File([new Uint8Array([1, 2, 3])], name, { type: name.endsWith('.txt') ? 'text/plain' : name.endsWith('.pdf') ? 'application/pdf' : 'audio/mp4' });
 let shown: { noteId: string; title: string; body: string }[] = [];
 let openCb: ((id: string) => void) | null = null;
 
@@ -169,9 +169,9 @@ describe('thả file ghi âm (#75)', () => {
   });
   it('file không phải âm thanh: báo rõ, không tạo ghi chú', async () => {
     const before = state.notes.length;
-    await importFiles([wav('ghi-chu.txt')]);
+    await importFiles([wav('ghi-chu.pdf')]);
     expect(state.notes).toHaveLength(before);
-    expect(toasts().join()).toContain('This isn’t an audio file');
+    expect(toasts().join()).toContain('Tawny can’t import this file');
   });
   it('trong ghi chú đang có lời thoại: hỏi ghi đè, đồng ý thì gắn file vào đúng ghi chú đó', async () => {
     const n: any = state.notes.find(x => x.transcript.length)!;
@@ -185,9 +185,9 @@ describe('thả file ghi âm (#75)', () => {
   });
   it('nhiều file: mỗi file một ghi chú, bỏ qua file lạ và báo số file đã bỏ', async () => {
     const before = state.notes.length;
-    await importFiles([wav('a.m4a'), wav('b.mp3'), wav('c.txt')]);
+    await importFiles([wav('a.m4a'), wav('b.mp3'), wav('c.pdf')]);
     expect(state.notes).toHaveLength(before + 2);
-    expect(toasts().join()).toContain('Skipped 1 file that isn’t audio');
+    expect(toasts().join()).toContain('Skipped 1 file Tawny can’t import');
     expect(toasts().join()).toContain('Imported 2 files, one note each.');
   });
   it('file từ Finder/Dock: có byte thì thành File; quá lớn thì báo, không phải âm thanh thì đi đường báo lỗi chung', () => {

@@ -1,0 +1,94 @@
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
+import { expect, test, type ElectronApplication, type Page } from '@playwright/test';
+import { launchApp, STORE_KEY, type Launched } from './launch';
+
+/* Nhập video và lời thoại có sẵn (#164) trên bản desktop: Electron giải mã được H.264 + AAC (Chromium của Playwright thì không),
+   nên phần video chỉ kiểm ở đây. Fixture trong fixtures/ (2 giây, 32×32, vài KB) tạo bằng:
+     ffmpeg -f lavfi -i color=c=black:s=32x32:r=5:d=2 -f lavfi -i sine=frequency=440:duration=2:sample_rate=16000 \
+       -c:v libx264 -pix_fmt yuv420p -c:a aac -b:a 24k -ac 1 -shortest tone-2s.mp4
+     ffmpeg -i tone-2s.mp4 -c copy -f mov tone-2s.mov
+     ffmpeg -f lavfi -i color=c=black:s=32x32:r=5:d=2 -c:v libx264 -pix_fmt yuv420p -an no-audio.mp4 */
+
+const FIX = path.join(import.meta.dirname, 'fixtures');
+test.describe.configure({ mode: 'serial' });
+
+let run: Launched;
+let app: ElectronApplication;
+let page: Page;
+
+test.beforeAll(async () => {
+  test.setTimeout(180_000);
+  run = await launchApp();
+  ({ app, page } = run);
+  // Không chạy whisper sau khi nhập (bản e2e không có whisper-server): lời thoại mẫu như bản web, không tự tóm tắt
+  await page.evaluate(k => {
+    const s = JSON.parse(localStorage.getItem(k) as string);
+    s.settings.ai = { ...(s.settings.ai || {}), stt: { provider: 'browser', model: '', key: '', endpoint: '' } };
+    s.settings.autoEnhance = false;
+    localStorage.setItem(k, JSON.stringify(s));
+  }, STORE_KEY);
+  await page.reload();
+  await page.locator('#view h1, #view .title-input').first().waitFor();
+});
+test.afterAll(async () => { await run?.close(); });
+
+// #160: ghi chú nằm trong userData/notes/ ở bản desktop, đọc qua kho ghi chú chứ không qua localStorage
+const notes = () => page.evaluate(() => (window as any).tawny.notes.load().notes as any[]);
+/** Chọn file như ô Tải file lên của app (pickAudioFile tạo input data-action="audio-import") */
+async function pick(name: string, mimeType: string, buffer: Buffer) {
+  await page.goto(page.url().replace(/#.*$/, '#/home'));
+  await page.evaluate(() => {
+    document.getElementById('audio-import')?.remove();
+    const i = Object.assign(document.createElement('input'), { type: 'file', id: 'audio-import', hidden: true }); i.dataset.action = 'audio-import'; document.body.appendChild(i);
+  });
+  await page.locator('#audio-import').setInputFiles({ name, mimeType, buffer });
+}
+
+for (const [file, mime] of [['tone-2s.mp4', 'video/mp4'], ['tone-2s.mov', 'video/quicktime']] as const) {
+  test(`${file}: tạo ghi chú, lưu tiếng WAV 16 kHz (không lưu video), độ dài và trình phát đúng`, async () => {
+    const before = (await notes()).length;
+    await pick(file, mime, readFileSync(path.join(FIX, file)));
+    await expect.poll(async () => (await notes()).length, { timeout: 20_000 }).toBe(before + 1);
+    const n = (await notes())[0];
+    expect(n.title).toBe('tone-2s');
+    expect(n.audio).toMatchObject({ mime: 'audio/wav', name: file, imported: true, duration: 2 });
+    // 2 giây 16 kHz mono 16 bit: khoảng 64 KB, không phải byte của video
+    expect(n.audio.size).toBeGreaterThan(60_000);
+    expect(n.audio.size).toBeLessThan(70_000);
+    await expect(page).toHaveURL(new RegExp(`#/note/${n.id}`));
+    const dur = await page.locator('#note-audio').evaluate((a: HTMLAudioElement) => new Promise<number>(res => {
+      if (isFinite(a.duration) && a.duration > 0) res(a.duration); else a.addEventListener('loadedmetadata', () => res(a.duration), { once: true });
+    }));
+    expect(dur).toBeGreaterThan(1.8);
+    expect(dur).toBeLessThan(2.3);
+  });
+}
+
+test('video không có tiếng: báo rõ, không tạo ghi chú', async () => {
+  const before = (await notes()).length;
+  await pick('no-audio.mp4', 'video/mp4', readFileSync(path.join(FIX, 'no-audio.mp4')));
+  await expect(page.locator('#toast-root')).toContainText('“no-audio.mp4” has no audio track Tawny can read', { timeout: 20_000 });
+  expect((await notes()).length).toBe(before);
+});
+
+test('file lời thoại mở từ Finder/Dock (open-file): ghi chú có lời thoại theo người nói; file 0 byte thì báo', async () => {
+  const dir = mkdtempSync(path.join(tmpdir(), 'tawny-open-vtt-'));
+  try {
+    const vtt = path.join(dir, 'Zoom họp tuần.vtt');
+    writeFileSync(vtt, 'WEBVTT\n\n1\n00:00:01.000 --> 00:00:03.500\nMinh: Chào cả nhà\n\n2\n00:00:04.000 --> 00:00:06.000\nLan: Bắt đầu nhé\n');
+    const empty = path.join(dir, 'rong.srt'); writeFileSync(empty, '');
+    // Runner CI không có whisper-server: video nhập ở test trước để lại hộp lỗi whisper; đóng nó như người dùng trước khi mở file từ Finder
+    if (await page.locator('.modal').count()) { await page.keyboard.press('Escape'); await expect(page.locator('.modal')).toHaveCount(0); }
+    const before = (await notes()).length;
+    await app.evaluate(({ app: a }, f) => { a.emit('open-file', { preventDefault() {} }, f); }, vtt);
+    await expect.poll(async () => (await notes()).length).toBe(before + 1);
+    const n = (await notes())[0];
+    expect(n).toMatchObject({ title: 'Zoom họp tuần', tsource: 'file', transcript: [['imp1', 'Chào cả nhà', 1, 3.5], ['imp2', 'Bắt đầu nhé', 4, 6]], speakers: { imp1: 'Minh', imp2: 'Lan' } });
+    await expect(page.locator('#view .t-line').first()).toContainText('Minh');
+    await app.evaluate(({ app: a }, f) => { a.emit('open-file', { preventDefault() {} }, f); }, empty);
+    await expect(page.locator('#toast-root')).toContainText('Couldn’t read “rong.srt”');
+    expect((await notes()).length).toBe(before + 1);
+  } finally { rmSync(dir, { recursive: true, force: true }); }
+});

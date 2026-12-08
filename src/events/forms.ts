@@ -27,7 +27,7 @@ import { enforceLocal } from '../screens/settings';
 import { tagEditFocusOut, tagEditInput, tagMenuFocusOut } from '../screens/tags';
 import { validateTemplateForm } from '../screens/templates';
 import { renderSidebar } from '../shell';
-import { importAudio } from '../transcript/import';
+import { importFile } from '../transcript/import';
 import { editFocusOut, findInput, newSpeakerSubmit } from '../transcript/edit';
 import { restoreFromFile } from '../screens/restore';
 import { toggleShortcut } from '../desktop/shortcut';
@@ -52,7 +52,7 @@ export function onChange(e) {
       // Bật Tách người nói (#56): model không có trong bản cài, tải lần đầu bật; vẽ lại để hiện dòng trạng thái tải
       if (key === 'recording.diarizeLocal') { if (el.checked) void getDiarizeModels(); render(); const sw = $(`[data-key="recording.diarizeLocal"]`); if (sw) sw.focus(); }
       if (key === 'privacy.localOnly') { if (el.checked) enforceLocal(); else if (privCfg().blockedModel) { delete privCfg().blockedModel; save(); } render(); const lo = $(`[data-key="privacy.localOnly"]`); if (lo) lo.focus(); } toast(t('common.settingSaved'), 'info', 1500); break; }
-    case 'audio-import': importAudio(el.files && el.files[0]); break;
+    case 'audio-import': importFile(el.files && el.files[0]); break;
     case 'backup-import': void restoreFromFile(el.files && el.files[0]); break; // Cài đặt › Dữ liệu › Khôi phục (#91)
     case 'shortcut-toggle': void toggleShortcut(el.checked); break; // Cài đặt › Phím tắt: bật/tắt đăng ký ở tiến trình chính (#82)
     case 'updates-toggle': void updatesToggle(el.checked); break; // Cài đặt › Updates: công tắc tự kiểm (electron/updater.ts)

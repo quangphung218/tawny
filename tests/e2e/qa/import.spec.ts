@@ -38,7 +38,7 @@ test('IM-02 chọn nhầm file PDF: báo không phải file âm thanh, không t�
   const p = q.page;
   const before = (await q.store()).notes.length;
   await upload(p, fileIn(q, 'Biên bản họp.pdf', '%PDF-1.4 giả'));
-  await expect(p.locator('#toast-root')).toContainText('File này không phải file âm thanh');
+  await expect(p.locator('#toast-root')).toContainText('Tawny không nhập được file này');
   expect((await q.store()).notes.length).toBe(before);
 });
 

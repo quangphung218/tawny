@@ -5,7 +5,9 @@ export interface Person { name: string; short: string; color: string; role: stri
 /** Thư mục do người dùng tự tạo (data/folders.ts). Dữ liệu mẫu có bốn thư mục riêng của nó (SAMPLE_FOLDERS). */
 export interface Folder { id: string; name: string; color: string }
 /** guide: hướng dẫn cho AI theo tên mục, style: văn phong (#57, "Viết tài liệu" ở src/docs). Mẫu cũ không có hai trường này. */
-export interface Template { id: string; name: string; desc: string; sections: string[]; builtin?: boolean; guide?: Record<string, string>; style?: string }
+export interface Template { id: string; name: string; desc: string; sections: string[]; builtin?: boolean; guide?: Record<string, string>; style?: string;
+  /** Tự áp dụng cho ghi chú mới khi tiêu đề chứa một từ khoá (so không dấu) hoặc ghi chú nằm trong thư mục này (#159, docs/templates.ts pickTemplate) */
+  match?: string[]; folder?: string }
 
 /** Một mục của tài liệu viết theo mẫu (#57). empty: model báo cuộc họp không có thông tin cho mục này (không bịa). */
 export interface DocSection { title: string; body: string; empty?: boolean }
@@ -16,7 +18,8 @@ export interface NoteDoc { tpl: string; name: string; sections: DocSection[]; by
     (#86), dòng cũ và lời thoại mẫu chỉ có 3 phần tử */
 /** edit: cờ sửa tay (#153, transcript/edit.ts): 1 chữ đã sửa, 2 người nói đã đổi */
 export type TranscriptLine = [speaker: string, text: string, t?: number, end?: number, edit?: number];
-export type TranscriptSource = 'browser-local' | 'browser' | 'whisper-local' | 'whisper-pending' | 'model-sample' | 'sample';
+/** import: file ghi âm tải lên ở bản web (lời thoại mẫu); file: lời thoại nhập từ file .vtt/.srt/.txt (#164, note.transcriptFile) */
+export type TranscriptSource = 'browser-local' | 'browser' | 'whisper-local' | 'whisper-pending' | 'model-sample' | 'sample' | 'import' | 'file';
 
 export interface NoteAudio { id: string; mime: string; size: number; duration: number; createdAt: number | string; imported?: boolean; recovered?: boolean;
   /** 'mic+system': kênh 0 là micro, kênh 1 là âm thanh của máy (recording/capture.ts); thiếu là file mono hoặc file cũ */
@@ -32,11 +35,15 @@ export interface Note {
   /** folder: id trong state.folders; rỗng là không thư mục.
       tags: nhãn chữ thường, không trùng, tối đa 20 ký tự (data/tags.ts) */
   attendees: string[]; folder: string; tags: string[]; template: string;
+  /** Lý do mẫu được chọn lúc tạo (#159): từ khoá trong tiêu đề, thư mục của mẫu, mẫu đã nhớ cho cuộc họp lặp, mẫu mặc định. Thiếu: ghi chú cũ hoặc người dùng tự chọn */
+  tplBy?: 'title' | 'folder' | 'recurring' | 'default';
   /** Gợi ý thư mục đang chờ người dùng nhận hoặc bỏ; null hoặc thiếu là không có gợi ý */
   folderSuggest?: FolderSuggest | null;
   raw: string;
   transcript: TranscriptLine[];
   tsource?: TranscriptSource | null;
+  /** File lời thoại đã nhập (#164): tên file gốc */
+  transcriptFile?: { name: string; at: number };
   audio?: NoteAudio;
   enhanced: Enhanced | null;
   versions?: any[]; vActive?: number;
@@ -95,7 +102,11 @@ export interface Settings {
   /** Thông báo hệ thống khi xử lý nền xong hay lỗi lúc cửa sổ ẩn (bản desktop, #76). Thiếu là bật */
   notifyDone?: boolean;
   calendars: Record<string, boolean>;
-  mic?: string; systemAudio?: boolean; integrations?: Record<string, boolean>;
+  /** Bản Markdown của ghi chú trong thư mục (#165, bản desktop): thư mục đã chọn; thiếu là tắt */
+  mdFolder?: { dir: string };
+  /** Mẫu đã nhớ cho cuộc họp lặp (#159): tiêu đề đã chuẩn hoá (docs/templates.ts titleKey) → id mẫu */
+  tplRecurring?: Record<string, string>;
+  mic?: string; systemAudio?: boolean;
   recording?: RecordingSettings;
   privacy?: PrivacySettings;
   ai?: AiSettings;

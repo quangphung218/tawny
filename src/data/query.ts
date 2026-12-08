@@ -3,6 +3,7 @@ import { rec, state } from '../core/state';
 import { PEOPLE } from './sample';
 import type { ActionItem, Note } from './types';
 import { allLocales, t } from '../i18n';
+import { pickTemplate } from '../docs/templates';
 
 /* ---------- Tra cứu và sắp xếp dữ liệu ---------- */
 /* 'me' là người dùng máy này (whisper gán mọi câu cho 'me'), nên lấy Tên hiển thị trong Cài đặt thay vì tên mẫu.
@@ -81,6 +82,7 @@ export function noteSearchText(n: any): string {
 
 /* ---------- Ghi chú trống cho ghi âm mới, file tải lên, bản khôi phục ---------- */
 export function blankNote(title) {
-  const tpl = templateOf(state.settings.defaultTemplate);
-  return { id: uid('n'), title, date: todayISO(), start: nowHM(), end: '', calendar: false, attendees: ['me'], folder: '', tags: [], template: tpl ? tpl.id : 'general', duration: 0, raw: '', transcript: [], enhanced: null };
+  // Mẫu theo luật của mẫu, cuộc họp lặp, rồi mặc định (#159)
+  const tpl = pickTemplate(title);
+  return { id: uid('n'), title, date: todayISO(), start: nowHM(), end: '', calendar: false, attendees: ['me'], folder: '', tags: [], template: tpl.id, tplBy: tpl.by, duration: 0, raw: '', transcript: [], enhanced: null };
 }

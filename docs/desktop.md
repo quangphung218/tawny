@@ -255,6 +255,7 @@ Renderer tự dừng (như bấm Dừng ghi) và báo lý do bằng toast, khôn
 | `tawny:popup-size`, `tawny:popup-hover`, `tawny:popup-act` | popup → chính | chiều cao thật; rê chuột; `'rec'`, `'dismiss'`, `'mute'` | `window.tawnyPopup.resize`, `hover`, `act` |
 | `tawny:popup-action` | chính → cửa sổ chính | `'rec'`, `'dismiss'`, `'mute'` | `window.tawny.popup.onAction` |
 | `tawny:power` | chính → cửa sổ chính | `'suspend'`, `'resume'` | `window.tawny.power.onEvent` |
+| `tawny:md-folder` | cửa sổ chính → chính | `pick`, `state`, `sync` (ghi chú kèm hash; lượt hai kèm nội dung các file chính trả về trong `need`), `wipe` | `window.tawny.mdFolder` |
 
 Tiến trình chính kiểm nơi gửi: `rec-state` và `popup-show`/`popup-hide` chỉ nhận từ trang `app://tawny` không phải popup; tin của popup chỉ nhận từ đúng `webContents` của popup. Thẻ được kiểm kiểu và cắt độ dài (`parsePopupCard`).
 

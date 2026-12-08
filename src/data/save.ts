@@ -42,6 +42,10 @@ function cancelScheduled() {
   idleTimer = maxTimer = null;
 }
 
+/** Chạy sau mỗi lần save() ghi được xuống bộ nhớ (#165: hẹn đồng bộ bản Markdown, src/export/md-folder.ts) */
+const savedListeners: (() => void)[] = [];
+export function onSaved(cb: () => void) { savedListeners.push(cb); }
+
 // Tách khỏi store.ts để core/state.ts gọi load() lúc khởi tạo mà không tạo import vòng.
 /** Ghi cả state vào localStorage ngay (đồng bộ). Huỷ lần lưu gộp đang chờ vì lần ghi này đã gồm thay đổi đó.
     Trả true khi đã ghi. */
@@ -51,13 +55,16 @@ function write(sync: boolean, narrow: boolean): boolean {
   cancelScheduled();
   // Dữ liệu hỏng chưa sao lưu được: không ghi đè bản cũ cho tới khi người dùng Đặt lại hay Xoá toàn bộ dữ liệu
   if (storeIssue.kind === 'blocked') return false;
-  if (notesOnFiles()) return saveFiles(sync, narrow);
-  try { localStorage.setItem(STORE_KEY, JSON.stringify(state)); warned = false; dirty = false; dirtyIds = new Set(); dropDraft(); return true; } catch (e) {
+  if (notesOnFiles()) { const ok = saveFiles(sync, narrow); if (ok) fireSaved(); return ok; }
+  try { localStorage.setItem(STORE_KEY, JSON.stringify(state)); warned = false; dirty = false; dirtyIds = new Set(); dropDraft(); } catch (e) {
     // Ghi không được thì giữ cờ dirty: lần flush sau (rời ô, ẩn cửa sổ, đóng trang) thử lại
     warnFull();
     return false;
   }
+  fireSaved();
+  return true;
 }
+function fireSaved() { for (const cb of savedListeners) { try { cb(); } catch (e) { /* người nghe lỗi không làm hỏng lần lưu */ } } }
 function warnFull(key: 'data.save.full' | 'data.save.diskFail' = 'data.save.full') {
   if (warned) return;
   warned = true;

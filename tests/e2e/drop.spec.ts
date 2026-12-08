@@ -47,7 +47,7 @@ test('thả .wav ở Bản ghi âm: hiện vùng thả, rồi tạo ghi chú m�
   await openApp(page, '#/recordings');
   const before = await noteCount(page);
   await drag(page, [{ name: 'Họp với khách.wav', type: 'audio/wav', bytes: wavBytes() }], false);
-  await expect(page.locator('#drop-root')).toContainText('Drop audio files to create new notes');
+  await expect(page.locator('#drop-root')).toContainText('Drop recordings or transcripts to create new notes');
   await page.evaluate(() => document.body.dispatchEvent(new DragEvent('dragleave', { dataTransfer: (() => { const d = new DataTransfer(); d.items.add(new File([''], 'x.wav')); return d; })(), bubbles: true })));
   await expect(page.locator('#drop-root')).toHaveCount(0);
   await drag(page, [{ name: 'Họp với khách.wav', type: 'audio/wav', bytes: wavBytes() }]);
@@ -78,7 +78,7 @@ test('thả file không phải âm thanh: báo rõ, không làm gì khác; kéo 
   await openApp(page);
   const before = await noteCount(page);
   await drag(page, [{ name: 'bao-cao.pdf', type: 'application/pdf', bytes: [37, 80, 68, 70] }]);
-  await expect(page.locator('#toast-root')).toContainText('This isn’t an audio file');
+  await expect(page.locator('#toast-root')).toContainText('Tawny can’t import this file');
   await expect(page).toHaveURL(/#\/home$/);
   expect(await noteCount(page)).toBe(before);
   const prevented = await page.evaluate(() => {

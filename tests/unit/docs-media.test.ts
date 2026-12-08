@@ -23,7 +23,10 @@ describe('docs/media', () => {
     expect(files.length).toBeGreaterThan(0);
     for (const f of files.filter(f => f.endsWith('.png'))) expect(statSync(path.join(ROOT, f)).size, f).toBeLessThanOrEqual(300 * 1024);
     expect(statSync(path.join(ROOT, 'docs/media/demo.gif')).size).toBeLessThanOrEqual(5 * 1024 * 1024);
-    expect(tracked().filter(f => /\.(mp4|mov|webm)$/i.test(f))).toEqual([]);
+    // Ngoại lệ: video vài KB làm fixture cho spec nhập video (#164) trong tests/e2e/**/fixtures/, mỗi file ≤ 64 KB
+    const videos = tracked().filter(f => /\.(mp4|mov|webm)$/i.test(f));
+    const fixture = (f: string) => /^tests\/e2e\/(.+\/)?fixtures\//.test(f) && statSync(path.join(ROOT, f)).size <= 64 * 1024;
+    expect(videos.filter(f => !fixture(f))).toEqual([]);
   });
 
   it('kịch bản docs:shots chụp mọi ảnh có trong docs/media, đủ hai ngôn ngữ; không có ảnh thừa', () => {

@@ -302,12 +302,16 @@ Tắt popup: **Cài đặt** › **Tự phát hiện** › **Popup nổi khi và
 ## Tải file ghi âm có sẵn lên
 
 1. Vào màn **Ghi âm** ở thanh bên, bấm **Tải file lên**.
-2. Chọn file `.mp3`, `.m4a`, `.wav`, `.webm`, `.ogg` hoặc `.aac`, tối đa 500 MB.
+2. Chọn file `.mp3`, `.m4a`, `.wav`, `.webm`, `.ogg` hoặc `.aac`, tối đa 500 MB (video và file lời thoại: xem dưới).
 3. App tạo ghi chú mới mang tên file và tự tạo lời thoại bằng whisper.cpp.
 
 Trong một ghi chú chưa có lời thoại, khung Lời thoại cũng có nút **Tải file lên**. Ghi chú đã có file ghi âm thì app hỏi "Thay bằng file tải lên?"; bấm **Thay file** để thay cả file và lời thoại cũ.
 
-Cũng có thể kéo file từ Finder thả vào cửa sổ Tawny. Ở Trang chủ, Ghi âm hay danh sách ghi chú: mỗi file thành một ghi chú mới. Đang mở một ghi chú: file gắn vào ghi chú đó. Trên Mac, thả file lên icon Tawny ở Dock hay chọn **Mở bằng › Tawny** cũng được.
+**Video cuộc họp** của Zoom, Teams hay Meet (`.mp4`, `.mov`, tối đa 1 GB) nhập như file ghi âm. Tawny chỉ giữ phần tiếng (file WAV, khoảng 115 MB mỗi giờ) rồi tạo lời thoại. Video không có tiếng thì app báo và không tạo ghi chú.
+
+**Lời thoại có sẵn**: tải lên hay thả file `.vtt` (Zoom, Teams, Meet), `.srt` hoặc `.txt`. Mỗi đoạn phụ đề thành một dòng lời thoại kèm mốc bắt đầu và kết thúc. Tên người nói lấy từ thẻ giọng của Teams (`<v Tên>`) hoặc tiền tố `Tên: câu` (Zoom, và file `.srt` do Tawny xuất). File `.txt` thì mỗi dòng chữ là một dòng lời thoại, không có mốc. Sau đó app tự tóm tắt như sau khi ghi.
+
+Cũng có thể kéo file từ Finder thả vào cửa sổ Tawny. Ở Trang chủ, Ghi âm hay danh sách ghi chú: mỗi file thành một ghi chú mới. Đang mở một ghi chú: file gắn vào ghi chú đó. Trên Mac, thả file ghi âm lên icon Tawny ở Dock hay chọn **Mở bằng › Tawny** cũng được.
 
 Màn **Ghi âm** liệt kê mọi file: nghe lại, **Tạo lời thoại** (hoặc **Tạo lại lời thoại**), **Tải file**, **Xoá file**. Xoá file không xoá lời thoại và ghi chú.
 
@@ -463,10 +467,18 @@ Dữ liệu mẫu có bốn thư mục riêng (Sản phẩm, Tuyển dụng, Kh�
 - **Bỏ**: bấm dấu X trên nhãn; bấm **Hoàn tác** trên thông báo nếu lỡ tay.
 - **Lọc theo nhãn**: ở màn **Ghi chú**, mục **Nhãn** trong cột trái liệt kê mọi nhãn đang dùng kèm số ghi chú. Bấm một nhãn để chỉ xem ghi chú có nhãn đó, bấm lại để bỏ lọc. Lọc nhãn kết hợp được với thư mục, trạng thái và ô tìm.
 
-**Mẫu ghi chú.** Mẫu là bộ mục có sẵn để gõ nhanh khi họp, ví dụ "Standup hằng ngày". Ghi chú mới dùng mẫu mặc định.
+**Mẫu ghi chú.** Mẫu là bộ mục có sẵn để gõ nhanh khi họp, ví dụ "Standup hằng ngày".
 
 - Màn **Mẫu ghi chú**: **Tạo mẫu**, **Sửa**, **Xoá** (với mẫu tự tạo), **Đặt mặc định**.
 - Trong ghi chú, bấm **Mẫu** để chèn các mục của một mẫu vào ghi chú.
+
+Ghi chú mới chọn mẫu theo thứ tự:
+
+1. Mẫu có từ trong ô **Tự áp dụng khi tiêu đề chứa** xuất hiện trong tiêu đề (không phân biệt dấu và hoa thường: "phong van" khớp "Phỏng vấn"), hoặc mẫu gắn với thư mục của ghi chú. Ghi chú còn trống chuyển vào thư mục đó cũng đổi sang mẫu của thư mục.
+2. Mẫu đã chọn lần trước cho cuộc họp cùng tiêu đề. Đổi mẫu ở cuộc họp lặp thì app hỏi có dùng mẫu này cho các lần sau không.
+3. Mẫu mặc định.
+
+Nút **Mẫu** trong ghi chú hiện mẫu và lý do chọn, ví dụ "Mẫu: Họp 1:1 · theo tiêu đề". Bấm vào để đổi.
 
 ## Tìm kiếm và Tìm nhanh (⌘K)
 
@@ -517,11 +529,19 @@ Mục chưa dùng được thì mờ đi, kèm lý do: **Chưa tóm tắt**, **C
 
 **Xuất tất cả.** **Cài đặt** › **Dữ liệu** › **Xuất Markdown**: một file để đọc, không khôi phục được.
 
+**Bản Markdown trong thư mục (bản desktop).** **Cài đặt** › **Dữ liệu** › **Bản Markdown trong thư mục** › **Chọn thư mục…**: mỗi ghi chú có một file `.md` trong thư mục bạn chọn, ví dụ vault Obsidian.
+
+- Đầu file là front matter (tiêu đề, ngày, người dự, nhãn, thư mục, nguồn), tiếp theo là bản tóm tắt, ghi chú tay và lời thoại.
+- Tawny ghi khoảng 5 giây sau khi ghi chú thay đổi. Đổi tên ghi chú thì file đổi tên theo. Xoá ghi chú thì file chuyển vào `.trash/` trong thư mục đó.
+- Tawny ghi đè các file này, nên hãy sửa ghi chú trong Tawny. Ghi chú mẫu không được ghi.
+- Nhiều ghi chú biến mất cùng lúc (ví dụ sau khi khôi phục bản sao lưu cũ) thì Tawny hỏi trước khi chuyển file của chúng vào `.trash/`.
+- Thư mục do iCloud Drive, Dropbox, Google Drive hay OneDrive đồng bộ thì Tawny báo bản sao sẽ rời khỏi máy. **Tắt** dừng ghi, các file đã có vẫn giữ.
+
 **Xoá.**
 
 - Một ghi chú: nút ba chấm › **Xoá ghi chú**, rồi xác nhận. Ghi chú bị xoá cùng lời thoại, file ghi âm và bản tóm tắt, không hoàn tác được.
 - Mọi file ghi âm: **Cài đặt** › **Dữ liệu** › **Xoá hết**. Lời thoại và ghi chú vẫn giữ.
-- Toàn bộ dữ liệu: **Cài đặt** › **Dữ liệu** › **Xoá toàn bộ**. Muốn giữ ghi chú thì bấm **Sao lưu** trước.
+- Toàn bộ dữ liệu: **Cài đặt** › **Dữ liệu** › **Xoá toàn bộ**. Muốn giữ ghi chú thì bấm **Sao lưu** trước. Đánh dấu **Xoá cả các bản Markdown Tawny đã ghi** thì các file Tawny đã ghi trong thư mục Markdown cũng bị xoá; file khác của bạn trong thư mục đó vẫn giữ.
 - Tự xoá file ghi âm sau 7, 30 hoặc 90 ngày: **Cài đặt** › **Quyền riêng tư** › **Tự xoá file ghi âm**.
 
 ## Cài đặt

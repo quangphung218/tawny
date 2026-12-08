@@ -10,6 +10,7 @@ import { setupCalendar } from './calendar.js';
 import { cloudChat, parseChatRequest } from './cloud-chat.js';
 import { listModels } from './cloud-models.js';
 import { killAgentsNow, resetAgentStore, setupAgents } from './agents.js';
+import { resetMdFolder, setupMdFolder } from './md-folder.js';
 import { diarizeRoot, killDiarizeNow, setupDiarize } from './diarize.js';
 import { setupDiarizeModels, stopDiarizeDownload } from './diarize-models.js';
 import { appMenuTemplate, contextMenuTemplate } from './app-menu.js';
@@ -305,6 +306,8 @@ function setupSecrets() {
     });
     // Lệnh agent tự thêm, thư mục đã chọn, cờ đã cảnh báo (electron/agents.ts)
     resetAgentStore();
+    // Chỉ mục thư mục Markdown (#165): chứa tiêu đề ghi chú. File trong thư mục do renderer quyết (md-folder 'wipe') trước bước này
+    resetMdFolder();
     return true;
   });
 
@@ -569,6 +572,7 @@ if (primary) app.whenReady().then(async () => {
   process.on('exit', killDiarizeNow);
   // Agent CLI trên máy (#55): dò CLI lúc mục Agent cần lần đầu, không lúc mở app; app thoát thì dừng agent đang chạy
   setupAgents(isAppUrl);
+  setupMdFolder(isAppUrl);
   await setupWhisper();
   setupWhisperModels(isAppUrl);
   // Model tách người nói tải theo nhu cầu (#56); lượt tải dở người dùng đã bấm thì tải tiếp
