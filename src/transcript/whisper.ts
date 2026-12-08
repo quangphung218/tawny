@@ -169,7 +169,7 @@ async function runWhisper(n, opts: Record<string, any>) {
     foot: `<button class="btn" data-action="close-modal">${t('common.cancel')}</button>`,
     onClose() { if (!done) ctrl.abort(); clearInterval(wjob.timer); } });
   clearInterval(wjob.timer); wjob.timer = setInterval(() => { const el = $('#w-elapsed'); if (el) el.textContent = fmtTimer(Math.round((Date.now() - t0) / 1000)); }, 1000);
-  const fail = (title, html) => { done = true; clearInterval(wjob.timer); if (opts.bg) { procEnd(); notifyDone(n, 'transcriptFail'); } openModal({ title, body: html, foot: `<a class="btn" href="#/ai" data-action="close-modal">${icon('settings', 'icon icon-sm')}${t('common.openAiModels')}</a><button class="btn btn-primary" data-action="whisper-run" data-note="${esc(n.id)}"${opts.lang ? ` data-lang="${esc(opts.lang)}"` : ''}>${icon('refresh', 'icon icon-sm')}${t('common.retry')}</button>` }); };
+  const fail = (title, html) => { done = true; clearInterval(wjob.timer); if (opts.bg) procEnd(); notifyDone(n, 'transcriptFail'); openModal({ title, body: html, foot: `<a class="btn" href="#/ai" data-action="close-modal">${icon('settings', 'icon icon-sm')}${t('common.openAiModels')}</a><button class="btn btn-primary" data-action="whisper-run" data-note="${esc(n.id)}"${opts.lang ? ` data-lang="${esc(opts.lang)}"` : ''}>${icon('refresh', 'icon icon-sm')}${t('common.retry')}</button>` }); };
   let wav; let energy: ChannelEnergy | null = null;
   // Ngôn ngữ: ép (nút Chép lại bằng …) → Cài đặt → đã khoá cho ghi chú → dò trên đoạn có tiếng đầu tiên (#63)
   const plan = planLang(state.settings.language, n.whisper, opts.lang); let lead: Blob | null = null;
@@ -230,7 +230,7 @@ async function runWhisper(n, opts: Record<string, any>) {
   step(3);
   const lines = whisperLines(data, energy); energy = null;
   done = true; clearInterval(wjob.timer); if (opts.bg) procEnd(); else closeModal(true);
-  if (!lines.length) { toast(t('transcript.whisper.noSpeech'), 'info', 4500); if (opts.bg) notifyDone(n, 'transcriptFail'); return; }
+  if (!lines.length) { toast(t('transcript.whisper.noSpeech'), 'info', 4500); notifyDone(n, 'transcriptFail'); return; }
   // Lời thoại đã có: hết chờ. Lỗi, huỷ, không nghe thấy tiếng hay app tắt giữa chừng thì giữ cờ chờ để Tự xoá không xoá file ghi âm (#56)
   delete n.whisperQueue;
   n.transcript = lines; n.tsource = 'whisper-local'; n.attendees = [...new Set(['me', ...n.attendees])];
@@ -266,9 +266,10 @@ async function afterTranscript(n, opts: Record<string, any>, loadSys: () => Prom
     if (after) after();
     if (opts.drop) { dropAudio(n); save(); render(); }
   }
-  if (opts.then === 'enhance') enhance(n.id, { bg: opts.bg, auto: !!opts.bg });
-  // Chỉ báo bước cuối: còn tóm tắt nối sau thì tóm tắt báo
-  else if (opts.bg) notifyDone(n, 'transcript');
+  // Chỉ báo bước cuối: còn tóm tắt nối sau thì tóm tắt báo. Tóm tắt không chạy (chưa chọn model: hộp Chưa có AI) thì báo lời thoại đã xong.
+  // Báo cả khi người dùng bấm tay (#173): tiến trình chính chỉ hiện khi cửa sổ ẩn, thu nhỏ hay không focus (electron/notify.ts)
+  if (opts.then === 'enhance' && enhance(n.id, { bg: opts.bg, auto: !!opts.bg })) return;
+  notifyDone(n, 'transcript');
 }
 /** Lời thoại trực tiếp đã xong nhưng còn bước sau (n.whisper.post, #61): tách người nói (giải mã file chỉ để lấy kênh máy),
     rồi gộp dòng cùng người nói, rồi xoá file nếu chọn Chỉ giữ lời thoại, rồi tóm tắt. autoProcess và Xem lại gọi thay whisperTranscribe. */

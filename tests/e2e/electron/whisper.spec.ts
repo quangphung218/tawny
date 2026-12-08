@@ -152,6 +152,25 @@ test('GA-26 trên desktop: ghi rồi dừng, thanh dưới hiện Đang tạo l�
   expect(n.enhanced.summary).toBe(SUMMARY.tong_quan);
 });
 
+test('Tạo lời thoại bấm tay (#173, #178): hộp tiến trình không có đường dẫn bí mật; cửa sổ ẩn thì có thông báo và số trên Dock', async () => {
+  test.setTimeout(60_000);
+  const base = (await endpoint())!;
+  const id = await page.evaluate(k => JSON.parse(localStorage.getItem(k) as string).notes.find((n: any) => n.audio && n.tsource === 'whisper-local').id as string, STORE_KEY);
+  await app.evaluate(({ Notification }) => { const g = globalThis as any; g.__notes = []; Notification.prototype.show = function () { g.__notes.push(this.title); }; });
+  await page.evaluate(n => { location.hash = '#/note/' + n; }, id);
+  await page.locator('.audio-strip [data-action="whisper-run"]').click();
+  // Đã có lời thoại thật: hỏi thay
+  await page.locator('#modal-root .modal-foot .btn-primary').click();
+  const modal = page.locator('#modal-root .modal');
+  await expect(modal).toContainText('Audio stays on this computer (127.0.0.1)');
+  expect(await modal.innerHTML()).not.toContain(new URL(base).pathname.slice(1));
+  // Người dùng đóng cửa sổ (ẩn) khi còn đang chép
+  await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].hide());
+  await expect.poll(() => app.evaluate(() => (globalThis as any).__notes), { timeout: 20_000 }).toEqual(['Transcript ready']);
+  if (process.platform === 'darwin') expect(await app.evaluate(({ app: a }) => a.getBadgeCount())).toBe(1);
+  await app.evaluate(({ BrowserWindow }) => { const w = BrowserWindow.getAllWindows()[0]; w.show(); w.focus(); w.emit('focus'); });
+});
+
 test('whisper-server chết: tự khởi động lại một lần trên cùng cổng', async () => {
   const base = (await endpoint())!;
   const [first] = pids();
