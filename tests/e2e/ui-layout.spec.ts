@@ -25,6 +25,49 @@ async function openApp(page: Page, hash: string, viewport: { width: number; heig
 }
 const noSideScroll = (page: Page) => page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
 
+test.describe('#169 focus không nằm dưới thanh dính', () => {
+  test('1280×820: Tab qua danh sách thư mục, control được focus luôn nằm trên phần dưới thanh bên', async ({ page }) => {
+    await openApp(page, '#/home', { width: 1280, height: 820 });
+    await page.locator('#sidebar a, #sidebar button').first().focus();
+    const hidden: string[] = []; let sawNewFolder = false;
+    for (let i = 0; i < 40; i++) {
+      await page.keyboard.press('Tab');
+      const r = await page.evaluate(() => {
+        const el = document.activeElement as HTMLElement; const side = el?.closest('.sidebar');
+        if (!side || el.closest('.side-foot')) return null;
+        const foot = document.querySelector('.side-foot')!.getBoundingClientRect(); const b = el.getBoundingClientRect();
+        return { label: el.getAttribute('aria-label') || el.textContent!.trim().slice(0, 30), bottom: b.bottom, footTop: foot.top };
+      });
+      if (!r) { if (i > 5) break; continue; }
+      if (/New folder/.test(r.label)) sawNewFolder = true;
+      if (r.bottom > r.footTop + 0.5) hidden.push(`${r.label}: đáy ${r.bottom.toFixed(0)} > ${r.footTop.toFixed(0)}`);
+    }
+    expect(sawNewFolder).toBe(true);
+    expect(hidden).toEqual([]);
+  });
+
+  test('360×560: Tab trên Trang chủ, control được focus không nằm dưới thanh điều hướng dưới hay thanh trên', async ({ page }) => {
+    await openApp(page, '#/home', { width: 360, height: 560 });
+    await page.evaluate(() => scrollTo(0, 0));
+    await page.locator('.topbar a, .topbar button').first().focus();
+    const hidden: string[] = []; let checked = 0;
+    for (let i = 0; i < 30; i++) {
+      await page.keyboard.press('Tab');
+      const r = await page.evaluate(() => {
+        const el = document.activeElement as HTMLElement;
+        if (!el || el === document.body || el.closest('.bottom-nav, .topbar') || !el.getClientRects().length) return null;
+        const nav = document.querySelector('.bottom-nav')!.getBoundingClientRect(); const top = document.querySelector('.topbar')!.getBoundingClientRect(); const b = el.getBoundingClientRect();
+        return { label: el.getAttribute('aria-label') || el.textContent!.trim().slice(0, 30), top: b.top, bottom: b.bottom, navTop: nav.top, barBottom: top.bottom };
+      });
+      if (!r) continue;
+      checked++;
+      if (r.bottom > r.navTop + 0.5 || r.top < r.barBottom - 0.5) hidden.push(`${r.label}: ${r.top.toFixed(0)}–${r.bottom.toFixed(0)}, khung ${r.barBottom.toFixed(0)}–${r.navTop.toFixed(0)}`);
+    }
+    expect(checked).toBeGreaterThan(10);
+    expect(hidden).toEqual([]);
+  });
+});
+
 test('#170 khung Hỏi nhiều cuộc họp cách phần dưới như thẻ thống kê cách khung Hỏi', async ({ page }) => {
   for (const width of [360, 1280]) {
     await openApp(page, '#/home', { width, height: 820 });
