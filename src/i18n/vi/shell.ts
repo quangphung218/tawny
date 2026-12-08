@@ -40,6 +40,7 @@ const vi: AreaShape<'shell'> = {
   'status.raw': 'Chưa tóm tắt',
   'status.live': 'Đang ghi',
   'status.soon': 'Sắp bắt đầu',
+  'status.ongoing': 'Đang diễn ra',
   'status.later': 'Lúc {time}',
   'status.empty': 'Trống',
   sampleBadge: 'Mẫu',

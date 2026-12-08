@@ -34,6 +34,7 @@ export default {
   'card.prepare': 'Prepare',
   'card.open': 'Open note',
   'card.startsIn': 'in {count} min',
+  'card.startedAgo': '{count, plural, =0 {started just now} other {started # min ago}}',
   'card.until': 'until {time}',
   'card.duration': '{count} min',
   'card.meta': '{count, plural, one {# task} other {# tasks}} · {minutes} min',

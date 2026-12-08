@@ -5,6 +5,8 @@ import { rec, replaceState, state, ui } from '../../src/core/state';
 import { makeNotes } from '../../src/data/sample';
 import { fresh } from '../../src/data/store';
 import { render } from '../../src/router';
+import { meetingStatus } from '../../src/data/query';
+import { setLocale } from '../../src/i18n';
 
 function open(hash: string) { history.replaceState(null, '', hash); render(); }
 const own = (id: string, extra: Record<string, any> = {}) => ({ ...makeNotes()[0], id, title: 'Họp của tôi', transcript: [], enhanced: null, raw: 'vài dòng', calendar: false, ...extra });
@@ -127,5 +129,50 @@ describe('Trang chủ, mục Hôm nay', () => {
     expect(badge.classList.contains('badge-raw')).toBe(true);
     expect(badge.textContent).toBe('Not summarized');
     expect(card.textContent).not.toContain('Empty');
+  });
+});
+
+/* #168: giờ đông cứng 13:45. Cuộc họp đã bắt đầu, chưa kết thúc, chưa ghi thì "Đang diễn ra", không đếm ngược số âm. */
+describe('Trang chủ, cuộc họp đang diễn ra (#168)', () => {
+  const cardOf = (id: string) => Array.from(document.querySelectorAll('.timeline .meeting-card')).find(c => c.querySelector(`a[href^="#/note/${id}"]`))!;
+  afterEach(() => setLocale('en'));
+
+  it('meetingStatus: đã qua giờ bắt đầu, chưa tới giờ kết thúc thì ongoing; đúng giờ bắt đầu cũng ongoing', () => {
+    expect(meetingStatus(cal('a', { start: '13:33', end: '14:15' }))).toBe('ongoing');
+    expect(meetingStatus(cal('b', { start: '13:45', end: '14:15' }))).toBe('ongoing');
+    expect(meetingStatus(cal('c', { start: '13:55', end: '14:15' }))).toBe('soon');
+    expect(meetingStatus(cal('d', { start: '13:00', end: '13:45', enhanced: null }))).toBe('raw');
+    Object.assign(rec, { active: true, noteId: 'a' });
+    expect(meetingStatus(cal('a', { start: '13:33', end: '14:15' }))).toBe('live');
+  });
+
+  it('thẻ đang diễn ra: "started 12 min ago", nhãn In progress, vẫn có nút Record; không còn số âm', () => {
+    state.notes = [cal('n-on', { start: '13:33', end: '14:15', enhanced: null })] as any;
+    open('#/home');
+    const card = cardOf('n-on');
+    expect(card.querySelector('.meeting-time span')?.textContent).toBe('started 12 min ago');
+    const badge = card.querySelector('.badge')!;
+    expect(badge.textContent).toBe('In progress');
+    expect(badge.classList.contains('badge-soon')).toBe(false);
+    expect(card.querySelector('a.btn-primary')?.getAttribute('href')).toBe('#/note/n-on?rec=1');
+    expect(card.textContent).not.toMatch(/-\d/);
+    expect(card.textContent).not.toContain('Starting soon');
+  });
+
+  it('tiếng Việt: "bắt đầu 12 phút trước" và nhãn Đang diễn ra; đúng giờ bắt đầu thì "vừa bắt đầu"', () => {
+    setLocale('vi');
+    state.notes = [cal('n-on', { start: '13:33', end: '14:15', enhanced: null }), cal('n-now', { start: '13:45', end: '14:30', enhanced: null })] as any;
+    open('#/home');
+    expect(cardOf('n-on').querySelector('.meeting-time span')?.textContent).toBe('bắt đầu 12 phút trước');
+    expect(cardOf('n-on').querySelector('.badge')?.textContent).toBe('Đang diễn ra');
+    expect(cardOf('n-now').querySelector('.meeting-time span')?.textContent).toBe('vừa bắt đầu');
+    expect(document.querySelector('.timeline')?.textContent).not.toContain('còn -');
+  });
+
+  it('sắp bắt đầu vẫn đếm ngược số dương', () => {
+    state.notes = [cal('n-soon', { start: '13:55', end: '14:30', enhanced: null })] as any;
+    open('#/home');
+    expect(cardOf('n-soon').querySelector('.meeting-time span')?.textContent).toBe('in 10 min');
+    expect(cardOf('n-soon').querySelector('.badge')?.textContent).toBe('Starting soon');
   });
 });
