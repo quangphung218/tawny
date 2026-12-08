@@ -214,7 +214,11 @@ When the Tawny window is closed or behind another app, the prompts also appear a
 
 **Recordings** (*Ghi âm*) › **Upload file**: choose an `.mp3`, `.m4a`, `.wav`, `.webm`, `.ogg` or `.aac` file up to 500 MB. A new note named after the file is created and transcribed. A note without a transcript also has **Upload file** in its Transcript panel; if the note already has audio, the app asks before replacing it.
 
-You can also drag files from Finder onto the Tawny window. On Home, Recordings or the notes list each file becomes a new note; with a note open, the file is attached to that note. On a Mac you can also drop files on the Tawny icon in the Dock, or choose **Open With › Tawny**.
+**Meeting videos** from Zoom, Teams or Meet (`.mp4`, `.mov`, up to 1 GB) work the same way. Tawny keeps only the sound (as a WAV file, about 115 MB per hour) and transcribes it. A video without sound is refused with a message.
+
+**Existing transcripts**: upload or drop a `.vtt` (Zoom, Teams, Meet), `.srt` or `.txt` file. Each subtitle cue becomes one transcript line with its start and end time. Speaker names come from Teams voice tags (`<v Name>`) or a `Name: text` prefix (Zoom, and `.srt` files exported by Tawny). A `.txt` file gives one line per text line, without times. The summary then runs as after a recording.
+
+You can also drag files from Finder onto the Tawny window. On Home, Recordings or the notes list each file becomes a new note; with a note open, the file is attached to that note. On a Mac you can also drop audio files on the Tawny icon in the Dock, or choose **Open With › Tawny**.
 
 The Recordings screen lists every file: play, **Transcribe** or **Transcribe again**, **Download**, **Delete file** (the transcript and note stay).
 
@@ -311,7 +315,15 @@ Agents are off while **Local only** is on, because they may send the note out. O
 
 **Tags.** Lowercase, up to 20 characters. In a note, **Add tag**, type and press Enter; suggestions come from tags used elsewhere. Remove with the X on the tag. In **Notes**, the **Tags** list on the left filters by tag, combined with folder, status and search.
 
-**Templates.** Sections to fill in during a meeting, e.g. "Daily standup". New notes use the default template. The **Templates** screen creates, edits, deletes and sets the default; **Template** in a note inserts one.
+**Templates.** Sections to fill in during a meeting, e.g. "Daily standup". The **Templates** screen creates, edits, deletes and sets the default; **Template** in a note inserts one.
+
+New notes pick their template in this order:
+
+1. A template whose **Use automatically when the title contains** words appear in the title (accents and case don't matter, so "phong van" matches "Phỏng vấn"), or whose folder matches. A blank note moved into that folder also gets the folder's template.
+2. The template you chose last time for a meeting with the same title. When you change the template of a recurring meeting, Tawny asks whether to use it next time.
+3. The default template.
+
+The **Template** button in the note shows the template and why it was picked, for example "Template: 1:1 meeting · from title". Click it to change.
 
 ## Search and Quick find (⌘K)
 
