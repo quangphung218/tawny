@@ -2,7 +2,7 @@ import { applyConnect, blockedModelText, isLocalLLM, llmLabel, modelLock, profil
 import { aiCfg } from '../config/ai';
 import { effectivePrompt, isDefaultPrompt } from '../ai/prompts';
 import { isRemoteModel, REMOTE_HOST_LABEL } from '../config/defaults';
-import { bundledWhisper, isDefaultWhisper, isDesktop, whisperEndpoint } from '../config/platform';
+import { bundledWhisper, isDefaultWhisper, isDesktop, shownWhisperURL } from '../config/platform';
 import { privCfg } from '../config/privacy';
 import { recCfg } from '../config/recording';
 import { $, esc, icon } from '../core/dom';
@@ -70,7 +70,9 @@ export function renderAI() {
     const p = list.find(x => x.id === did) || active; const prof = profileOf(p);
     // Đang kiểm tra: chưa có kết quả mới, không hiện lỗi hay danh sách model của lần trước
     const checking = aiChecking[slot]; const st = checking ? null : cfg.pstatus[p.id];
-    if (p.id === 'local-stt' && bundledWhisper()) prof.endpoint = whisperEndpoint(prof.endpoint, bundledWhisper());
+    // whisper.cpp đóng gói (desktop): ô địa chỉ để trống, gợi ý chỉ máy và cổng; địa chỉ thật có đường dẫn bí mật (#77) không hiện ra màn hình (#178)
+    const bundledDefault = p.id === 'local-stt' && !!bundledWhisper() && isDefaultWhisper(prof.endpoint, bundledWhisper());
+    if (bundledDefault) prof.endpoint = '';
     const isActive = p.id === active.id; const found = st && st.ok && Array.isArray(st.models) ? st.models : null;
     const lock = checking ? { locked: true, reason: t('aiScreen.checkingConn') } : modelLock(slot, p, prof, st);
     const modelField = p.id === 'browser' ? ''
@@ -85,7 +87,7 @@ export function renderAI() {
       <form class="ai-form" data-form="ai" data-slot="${esc(slot)}" data-provider="${esc(p.id)}" novalidate>
         ${p.id === 'browser' ? '' : `<ol class="ai-steps" start="2"><li><strong>${t('aiScreen.connect.button')}</strong></li></ol>`}
         ${p.key ? `<div class="field" data-field="key"><label for="ai-${esc(slot)}-key">API key${prof.hasKey ? '' : '<span class="req" aria-hidden="true">*</span>'}</label><div class="key-row"><input class="input" id="ai-${esc(slot)}-key" name="key" type="${aiKeyVisible[slot] ? 'text' : 'password'}" value="" autocomplete="off"${prof.hasKey ? '' : ' aria-required="true"'} aria-describedby="ai-${esc(slot)}-key-hint ai-${esc(slot)}-key-err" placeholder="${prof.hasKey ? t('aiScreen.key.saved', { mask: esc(keyMask(aiCfg().profiles, p.id)) }) : t('aiScreen.key.paste', { provider: esc(p.name) })}"><button type="button" class="btn btn-icon" data-action="ai-key-toggle" data-slot="${esc(slot)}" aria-label="${aiKeyVisible[slot] ? t('aiScreen.key.hide') : t('aiScreen.key.show')}">${icon(aiKeyVisible[slot] ? 'x' : 'search', 'icon icon-sm')}</button>${prof.hasKey ? `<button type="button" class="btn" data-action="ai-key-remove" data-slot="${esc(slot)}" data-provider="${esc(p.id)}">${icon('trash', 'icon icon-sm')}${t('aiScreen.key.remove')}</button>` : ''}</div><span class="hint" id="ai-${esc(slot)}-key-hint">${prof.hasKey ? `${esc(prof.hint)}. ` : keyUnreadable(p.id) ? `<strong data-key-unreadable>${t('aiScreen.key.unreadable')}</strong> ` : ''}${keysInKeychain() ? t('aiScreen.key.keychain') : isDesktop() ? t('aiScreen.key.desktop') : t('aiScreen.key.web')}</span><span class="error" id="ai-${esc(slot)}-key-err">${icon('alert', 'icon icon-sm')}<span data-key-err>${t('aiScreen.key.required', { provider: esc(p.name) })}</span></span></div>` : ''}
-        ${p.endpoint ? `<div class="field"><label for="ai-${esc(slot)}-endpoint">${t('aiScreen.endpoint')}</label><input class="input" id="ai-${esc(slot)}-endpoint" name="endpoint" value="${esc(prof.endpoint)}" placeholder="${esc(p.endpoint)}"><span class="hint">${corsHelp(p.id)}</span></div>` : ''}
+        ${p.endpoint ? `<div class="field"><label for="ai-${esc(slot)}-endpoint">${t('aiScreen.endpoint')}</label><input class="input" id="ai-${esc(slot)}-endpoint" name="endpoint" value="${esc(prof.endpoint)}" placeholder="${esc(bundledDefault ? shownWhisperURL(bundledWhisper()) : p.endpoint)}"><span class="hint">${corsHelp(p.id)}</span></div>` : ''}
         ${st && !st.ok ? `<div class="ai-err" role="alert">${icon('alert', 'icon icon-sm')}<div>${st.error}</div></div>` : st && st.ok && st.info ? `<p class="small muted">${esc(st.info)}</p>` : ''}
         ${p.id === 'browser' ? '' : `<ol class="ai-steps" start="3"><li><strong>${p.id === 'local-stt' ? t('aiScreen.modelLabel') : t('aiScreen.chooseModel')}</strong></li></ol>`}
         ${modelField}

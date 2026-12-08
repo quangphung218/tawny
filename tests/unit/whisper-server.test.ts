@@ -23,7 +23,7 @@ vi.mock('../../electron/whisper-port', async orig => {
   return { ...m, choosePort: () => m.portFree(0) };
 });
 const { portFree } = await import('../../electron/whisper-port');
-const { logArgs, newRequestPath, prepareWhisper, serverArgs, stopWhisper, useWhisper, warmWhisper, whisperLogFile, whisperRunning } = await import('../../electron/whisper');
+const { hideRequestPath, logArgs, newRequestPath, prepareWhisper, serverArgs, stopWhisper, useWhisper, warmWhisper, whisperLogFile, whisperRunning } = await import('../../electron/whisper');
 
 const PIDS = path.join(tmp, 'pids');
 /** Số lần spawn whisper-server: mỗi lần run() ghi dòng lệnh (đường dẫn bí mật đã che) vào whisper-server.log */
@@ -57,6 +57,28 @@ describe('serverArgs, newRequestPath', () => {
     const line = logArgs(serverArgs('/m.bin', 1, p)).join(' ');
     expect(line).toContain('--request-path /<hidden>');
     expect(line).not.toContain(p);
+  });
+  it('stdout/stderr của whisper-server vào log: thay đường dẫn bí mật bằng /<hidden>, kể cả khi bị cắt giữa hai lần đọc (#178)', async () => {
+    const p = newRequestPath();
+    const run = async (chunks: string[]) => {
+      const t = hideRequestPath(p); const out: string[] = [];
+      t.on('data', d => out.push(d.toString()));
+      const done = new Promise(r => t.on('end', r));
+      for (const c of chunks) t.write(c);
+      t.end(); await done; return out.join('');
+    };
+    const text = `whisper server listening at http://127.0.0.1:1${p}\nReceived request: tawny.wav\nGET ${p}/inference\nkhông xuống dòng ${p}`;
+    for (const at of [0, 30, text.indexOf(p) + 5, text.lastIndexOf(p) + 10]) {
+      const got = await run([text.slice(0, at), text.slice(at)]);
+      expect(got).not.toContain(p);
+      expect(got).toBe(text.split(p).join('/<hidden>'));
+    }
+    // Từng byte một
+    expect(await run([...text])).toBe(text.split(p).join('/<hidden>'));
+    // Một dòng rất dài không có xuống dòng, đường dẫn nằm ở chỗ cắt 4096
+    const long = 'x'.repeat(4090) + p + 'y'.repeat(5000);
+    const parts = []; for (let i = 0; i < long.length; i += 1000) parts.push(long.slice(i, i + 1000));
+    expect(await run(parts)).toBe(long.split(p).join('/<hidden>'));
   });
 });
 
@@ -168,5 +190,8 @@ describe.runIf(process.platform !== 'win32')('prepareWhisper, useWhisper với w
     const log = readFileSync(whisperLogFile(), 'utf8');
     expect(log).toContain('--request-path /<hidden>');
     expect(log).not.toContain(new URL(endpoint).pathname);
+    // Server giả in đường dẫn ra stdout và stderr (#178): log chỉ có bản đã che
+    expect(log).toContain('request path: /<hidden>');
+    expect(log).toContain('routes: /<hidden>/inference /<hidden>/load');
   });
 });

@@ -104,7 +104,11 @@ test('mặc định lời thoại bằng whisper.cpp đóng gói, không có Nh�
   const stt = page.locator('section.ai-slot[aria-labelledby="ai-stt-title"]');
   await expect(stt.locator('[data-action="ai-provider"][data-value="local-stt"]')).toHaveAttribute('aria-checked', 'true');
   await expect(stt.locator('[data-action="ai-provider"][data-value="browser"]')).toHaveCount(0);
-  await expect(stt.locator('#ai-stt-endpoint')).toHaveValue((await endpoint())!);
+  // #178: ô trống, gợi ý chỉ máy và cổng; đường dẫn bí mật không có ở đâu trên màn
+  const base = (await endpoint())!;
+  await expect(stt.locator('#ai-stt-endpoint')).toHaveValue('');
+  await expect(stt.locator('#ai-stt-endpoint')).toHaveAttribute('placeholder', new URL(base).origin);
+  expect(await page.content()).not.toContain(new URL(base).pathname);
   await stt.locator('[data-action="ai-test"]').click();
   await expect(page.locator('#toast-root')).toContainText('Connected to whisper.cpp.');
   await page.evaluate(() => { location.hash = '#/settings'; });
