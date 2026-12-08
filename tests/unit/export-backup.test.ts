@@ -292,6 +292,8 @@ describe('#91 sao lưu / khôi phục', () => {
     await restoreFromFile(file(text)); await settle();
     $('#modal-root [data-action="confirm-ok"]')!.click();
     expect(state.notes.map(n => n.title)).toEqual(backupTitles);
+    // Báo đã khôi phục sau khi dữ liệu tới bộ nhớ lưu (saved(), #160)
+    await settle();
     expect(toasts().join(' ')).toContain(`Restored ${backupTitles.length} notes.`);
   });
 

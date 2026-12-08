@@ -65,7 +65,8 @@ async function open(mode: StubMode, diarizeOn: boolean, helperMode = '') {
   await stubDiarize(run, mode);
   await page.evaluate(k => {
     const s = JSON.parse(localStorage.getItem(k) as string);
-    s.notes = [];
+    // Ghi chú nằm trong userData/notes/ (#160): xoá hết qua cầu nối
+    { const nb = (window as any).tawny.notes; const cur = nb.load(); nb.writeSync({ put: [], del: cur.kind === 'ok' ? cur.notes.map((n: any) => n.id) : [], order: [] }); }
     s.settings.name = '';
     s.settings.calendars = { google: false, outlook: false, macos: false };
     s.settings.autoEnhance = false;

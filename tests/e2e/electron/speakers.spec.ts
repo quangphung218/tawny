@@ -37,7 +37,8 @@ async function open() {
   });
   await page.evaluate(k => {
     const s = JSON.parse(localStorage.getItem(k) as string);
-    s.notes = [];
+    // Ghi chú nằm trong userData/notes/ (#160): xoá hết qua cầu nối
+    { const nb = (window as any).tawny.notes; const cur = nb.load(); nb.writeSync({ put: [], del: cur.kind === 'ok' ? cur.notes.map((n: any) => n.id) : [], order: [] }); }
     // Tên hiển thị trống: người dùng là 'Tôi' trong lời thoại
     s.settings.name = '';
     s.settings.calendars = { google: false, outlook: false, macos: false };

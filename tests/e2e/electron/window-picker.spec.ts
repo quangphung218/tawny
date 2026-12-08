@@ -147,7 +147,7 @@ test('WP-02 chọn cửa sổ: chụp đúng cửa sổ đó, phím chụp dùng
   await expect.poll(() => shots(page, id)).toBe(2);
   expect((await calls(r)).at(-1)).toEqual(['screen', 'window']);
   const px = await page.evaluate(async ({ k, id }) => {
-    const n = JSON.parse(localStorage.getItem(k) as string).notes.find((x: any) => x.id === id);
+    const n = (window as any).tawny.notes.load().notes.find((x: any) => x.id === id);
     const mid = n.shots[1].id as string;
     const blob: Blob = await new Promise((res, rej) => {
       const o = indexedDB.open('tawny-media', 1);

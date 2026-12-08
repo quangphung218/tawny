@@ -10,7 +10,7 @@ import { enhance } from '../ai/summary';
 import { AudioDB } from '../data/audio-db';
 import { profileOf, sttLabel } from '../ai/providers';
 import { noteById } from '../data/query';
-import { save } from '../data/save';
+import { save, saved, saveResult } from '../data/save';
 import { closeModal, confirmModal, openModal } from '../overlays/modal';
 import { notifyDone } from '../desktop/notify';
 import { downloadingModel, recommendedModel, whisperModelMissing } from '../desktop/model-status';
@@ -240,7 +240,8 @@ async function runWhisper(n, opts: Record<string, any>) {
   // chọn lại bằng nút Chép lại bằng …), lần chạy sau dùng lại, không dò lại
   n.whisper = { at: Date.now(), model: data.model || '', seconds: Math.round((Date.now() - t0) / 1000), lang: langCode(data.language) || (lang === 'auto' ? data.language || 'auto' : lang), ...(state.settings.language === 'auto' && lang !== 'auto' ? { auto: true } : {}), ...(langCode(opts.lang) ? { chosen: true } : {}) };
   aiCfg().status.stt = { ok: true, at: Date.now() };
-  save(); render();
+  // Lưu hỏng (bộ nhớ đầy, #160): báo mỗi lần, và afterTranscript không xoá file ghi âm
+  saveResult(); render();
   toast(t('transcript.whisper.done', { count: lines.length, time: fmtTimer(n.whisper.seconds) }), 'success', 4500);
   await afterTranscript(n, opts, async () => { const s = sys; sys = null; if (!s) throw new Error('mono'); return s; });
   sys = null;
@@ -258,13 +259,15 @@ export function queueTranscript(n, opts: Record<string, any> = {}) {
     foot: `<a class="btn" href="#/ai" data-action="close-modal">${icon('settings', 'icon icon-sm')}${t('transcript.queue.choose')}</a><button class="btn" data-action="close-modal">${t('transcript.queue.later')}</button>${get}` });
 }
 /* Tách người nói (tuỳ chọn) chạy sau whisper, trước tóm tắt và trước khi xoá file (Chỉ giữ lời thoại);
-   lỗi hay huỷ thì giữ Tôi / Người bên kia và vẫn xoá file như đã chọn. after: việc làm ngay sau tách người nói (gộp dòng của lời thoại trực tiếp). */
+   lỗi hay huỷ thì giữ Tôi / Người bên kia và vẫn xoá file như đã chọn. after: việc làm ngay sau tách người nói (gộp dòng của lời thoại trực tiếp).
+   Chỉ giữ lời thoại: lời thoại phải lưu được trước (saveResult true) mới xoá file; lưu hỏng thì giữ file, vì app tắt lúc đó mất cả hai (#160). */
 async function afterTranscript(n, opts: Record<string, any>, loadSys: () => Promise<{ wav: Uint8Array; seconds: number }>, after?: () => void) {
   try {
     if (shouldDiarize(n)) await diarizeNote(n.id, loadSys);
   } finally {
     if (after) after();
-    if (opts.drop) { dropAudio(n); save(); render(); }
+    // Bản desktop: lời thoại phải tới file trên đĩa (saved) rồi mới xoá file ghi âm
+    if (opts.drop && saveResult() && await saved()) { dropAudio(n); save(); render(); }
   }
   // Chỉ báo bước cuối: còn tóm tắt nối sau thì tóm tắt báo. Tóm tắt không chạy (chưa chọn model: hộp Chưa có AI) thì báo lời thoại đã xong.
   // Báo cả khi người dùng bấm tay (#173): tiến trình chính chỉ hiện khi cửa sổ ẩn, thu nhỏ hay không focus (electron/notify.ts)

@@ -2,7 +2,7 @@ import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, 
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { _electron as electron, expect, test, type ElectronApplication, type Page } from '@playwright/test';
-import { acceptDialogs, assertTempUserData, closeApp, launchApp, ROOT, STORE_KEY } from './launch';
+import { acceptDialogs, assertTempUserData, closeApp, launchApp, ROOT, STORE_KEY, editStore, readStore } from './launch';
 
 /* #93: Xoá toàn bộ không để lại lời thoại đọc được dưới userData (localStorage.removeItem để bản cũ trong
    Local Storage/leveldb/*.log tới lần compaction), và file WAV tạm của việc tách người nói bị dọn khi app mở lại.
@@ -38,11 +38,8 @@ test('Xoá toàn bộ: sau khi thoát, không file nào dưới userData còn ti
   const { userData } = run;
   try {
     // Ghi chú 1 có tiêu đề và lời thoại đánh dấu, như người dùng sửa rồi app lưu lại
-    await run.page.evaluate(([k, title, word]) => {
-      const s = JSON.parse(localStorage.getItem(k) as string);
-      s.notes[0].title = title; s.notes[0].transcript = [['me', `Luong cua Lan la ${word} trieu`, 6]];
-      localStorage.setItem(k, JSON.stringify(s));
-    }, [STORE_KEY, TITLE, WORD]);
+    // Ghi chú nằm trong userData/notes/ (#160): sửa qua cầu nối như app lưu
+    await editStore(run.page, s => { s.notes[0].title = TITLE; s.notes[0].transcript = [['me', `Luong cua Lan la ${WORD} trieu`, 6]]; });
     await run.page.reload();
     await run.page.evaluate(() => (window as any).tawny.secrets.set('openai', 'sk-test-zebra-0000'));
     await closeApp(run.app, { userData });
@@ -61,8 +58,10 @@ test('Xoá toàn bộ: sau khi thoát, không file nào dưới userData còn ti
 
     // Mở lại: trạng thái trống (không nạp ghi chú mẫu, thư mục mẫu), vào onboarding
     const b = await relaunch(userData);
-    const s = await b.page.evaluate(k => JSON.parse(localStorage.getItem(k) as string), STORE_KEY);
+    const s = await readStore(b.page);
     expect(s.notes).toEqual([]);
+    // Kho file trống nhưng có (Xoá toàn bộ ghi lại index): lần mở này không bị chặn lưu
+    expect(existsSync(path.join(userData, 'notes', 'index.json'))).toBe(true);
     expect(s.folders).toEqual([]);
     expect(s.settings.onboarded).toBe(false);
     await expect(b.page.locator('#onboard-root')).not.toBeEmpty();
@@ -113,9 +112,9 @@ test('sau Xoá toàn bộ, cùng phiên (không mở lại app): nhập file ghi
     // Nhập file như ô chọn file của app (pickAudioFile tạo input data-action="audio-import")
     await page.evaluate(() => { const i = Object.assign(document.createElement('input'), { type: 'file', id: 'audio-import', hidden: true }); i.dataset.action = 'audio-import'; document.body.appendChild(i); });
     await page.locator('#audio-import').setInputFiles({ name: 'hop-sau-khi-xoa.wav', mimeType: 'audio/wav', buffer: wav() });
-    await expect.poll(async () => (await page.evaluate(k => JSON.parse(localStorage.getItem(k) as string), STORE_KEY)).notes[0]?.audio?.id || '').not.toBe('');
+    await expect.poll(async () => (await readStore(page)).notes[0]?.audio?.id || '').not.toBe('');
     await expect(page.locator('#toast-root')).not.toContainText(/Couldn’t save the (file|recording)/);
-    const id = (await page.evaluate(k => JSON.parse(localStorage.getItem(k) as string), STORE_KEY)).notes[0].audio.id;
+    const id = (await readStore(page)).notes[0].audio.id;
     // Đọc lại thẳng từ IndexedDB bằng kết nối mới: file có trong kho
     const size = await page.evaluate(key => new Promise<number>((res, rej) => {
       const r = indexedDB.open('tawny-audio', 1);
