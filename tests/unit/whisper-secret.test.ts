@@ -14,9 +14,9 @@ import { whisperHelpHtml, whisperWhereText } from '../../src/transcript/whisper'
 import { setLocale } from '../../src/i18n';
 
 /* #178: đường dẫn bí mật của whisper-server đóng gói (#77) không hiện trên màn hình, trong câu lỗi đã lưu hay file sao lưu. */
-const SECRET = '0123456789abcdef'.repeat(2);
+const REQ_PATH = '0123456789abcdef'.repeat(2);
 const ORIGIN = 'http://127.0.0.1:51234';
-const BUNDLED = `${ORIGIN}/${SECRET}`;
+const BUNDLED = `${ORIGIN}/${REQ_PATH}`;
 function desktop() { (window as any).tawny = { platform: 'darwin', askMicrophone: async () => true, whisper: { endpoint: BUNDLED, log: '/tmp/whisper-server.log' } }; }
 
 beforeEach(() => { replaceState(fresh()); mountApp(); setLocale('en'); });
@@ -43,7 +43,7 @@ describe('desktop, server đóng gói: không chữ nào có đường dẫn bí
 
   it('hộp đang chép: nói âm thanh ở trên máy này (127.0.0.1), không có đường dẫn', () => {
     const html = whisperWhereText('00:05');
-    expect(html).not.toContain(SECRET);
+    expect(html).not.toContain(REQ_PATH);
     expect(html).toContain('Audio stays on this computer (<code>127.0.0.1</code>)');
     setLocale('vi');
     expect(whisperWhereText('00:05')).toContain('Âm thanh chỉ ở trên máy này (<code>127.0.0.1</code>)');
@@ -51,7 +51,7 @@ describe('desktop, server đóng gói: không chữ nào có đường dẫn bí
 
   it('hộp lỗi whisper: dòng địa chỉ chỉ có máy và cổng', () => {
     const html = whisperHelpHtml('x');
-    expect(html).not.toContain(SECRET);
+    expect(html).not.toContain(REQ_PATH);
     expect(html).toContain(`<code>${ORIGIN}</code>`);
   });
 
@@ -60,8 +60,8 @@ describe('desktop, server đóng gói: không chữ nào có đường dẫn bí
     const html = whisperWhereText('00:05');
     expect(html).toContain('Audio only goes to <code>http://192.168.1.5:8080</code>');
     // Địa chỉ tự đặt có đoạn dạng bí mật: vẫn che
-    aiCfg().stt.endpoint = `http://192.168.1.5:8080/${SECRET}`;
-    expect(whisperWhereText('00:05')).not.toContain(SECRET);
+    aiCfg().stt.endpoint = `http://192.168.1.5:8080/${REQ_PATH}`;
+    expect(whisperWhereText('00:05')).not.toContain(REQ_PATH);
   });
 
   it('màn Model AI: ô địa chỉ whisper.cpp trống, gợi ý máy và cổng; cả màn không có đường dẫn', () => {
@@ -69,7 +69,7 @@ describe('desktop, server đóng gói: không chữ nào có đường dẫn bí
     const input = document.querySelector('#ai-stt-endpoint') as HTMLInputElement;
     expect(input.value).toBe('');
     expect(input.placeholder).toBe(ORIGIN);
-    expect(document.body.innerHTML).not.toContain(SECRET);
+    expect(document.body.innerHTML).not.toContain(REQ_PATH);
   });
 
   it('Kết nối lỗi: câu lỗi (lưu vào pstatus) không có đường dẫn, vẫn kiểm server đóng gói khi ô trống', async () => {
@@ -77,7 +77,7 @@ describe('desktop, server đóng gói: không chữ nào có đường dẫn bí
     const r = await testProvider('stt', p, { endpoint: '' });
     expect(r.ok).toBe(false);
     expect(r.error).toContain(ORIGIN);
-    expect(r.error).not.toContain(SECRET);
+    expect(r.error).not.toContain(REQ_PATH);
   });
 
   it('dữ liệu cũ đã lưu địa chỉ hay câu lỗi có đường dẫn: aiCfg() xoá đi; file sao lưu không có đường dẫn', () => {
@@ -85,7 +85,7 @@ describe('desktop, server đóng gói: không chữ nào có đường dẫn bí
     ai.profiles['local-stt'] = { ...(ai.profiles['local-stt'] || {}), endpoint: BUNDLED };
     ai.pstatus['local-stt'] = { ok: false, error: `Couldn't reach ${BUNDLED}.` };
     // Sao lưu trước khi aiCfg() kịp dọn: makeBackup tự che
-    expect(makeBackup(state)).not.toContain(SECRET);
+    expect(makeBackup(state)).not.toContain(REQ_PATH);
     aiCfg();
     expect(state.settings.ai!.profiles['local-stt'].endpoint).toBe('');
     expect(state.settings.ai!.pstatus['local-stt'].error).toBe(`Couldn't reach ${ORIGIN}.`);
