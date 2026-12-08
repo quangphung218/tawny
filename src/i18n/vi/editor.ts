@@ -103,6 +103,7 @@ const vi: AreaShape<'editor'> = {
   'marks.play': 'Nghe {label} ở {time}',
   'line.play': 'Nghe từ {time}',
   'src.upload': 'File tải lên · {stt}',
+  'src.file': 'Nhập từ {file}',
   'src.sample': 'Lời thoại mẫu',
   'src.whisperLocal': 'whisper.cpp trên máy',
   'src.onDevice': 'Trên máy',

@@ -101,6 +101,7 @@ export default {
   'marks.play': 'Play {label} at {time}',
   'line.play': 'Play from {time}',
   'src.upload': 'Uploaded file · {stt}',
+  'src.file': 'Imported from {file}',
   'src.sample': 'Sample transcript',
   'src.whisperLocal': 'whisper.cpp on device',
   'src.onDevice': 'On device',

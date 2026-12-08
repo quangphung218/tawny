@@ -17,7 +17,8 @@ export interface NoteDoc { tpl: string; name: string; sections: DocSection[]; by
 /** Một dòng lời thoại: [người_nói, câu, giây_bắt_đầu, giây_kết_thúc]. Mốc giữ tới 0,01 giây; end chỉ có với lời thoại của whisper
     (#86), dòng cũ và lời thoại mẫu chỉ có 3 phần tử */
 export type TranscriptLine = [speaker: string, text: string, t?: number, end?: number];
-export type TranscriptSource = 'browser-local' | 'browser' | 'whisper-local' | 'whisper-pending' | 'model-sample' | 'sample';
+/** import: file ghi âm tải lên ở bản web (lời thoại mẫu); file: lời thoại nhập từ file .vtt/.srt/.txt (#164, note.transcriptFile) */
+export type TranscriptSource = 'browser-local' | 'browser' | 'whisper-local' | 'whisper-pending' | 'model-sample' | 'sample' | 'import' | 'file';
 
 export interface NoteAudio { id: string; mime: string; size: number; duration: number; createdAt: number | string; imported?: boolean; recovered?: boolean;
   /** 'mic+system': kênh 0 là micro, kênh 1 là âm thanh của máy (recording/capture.ts); thiếu là file mono hoặc file cũ */
@@ -40,6 +41,8 @@ export interface Note {
   raw: string;
   transcript: TranscriptLine[];
   tsource?: TranscriptSource | null;
+  /** File lời thoại đã nhập (#164): tên file gốc */
+  transcriptFile?: { name: string; at: number };
   audio?: NoteAudio;
   enhanced: Enhanced | null;
   versions?: any[]; vActive?: number;

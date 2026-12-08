@@ -4,19 +4,22 @@ import { ipcMain, type WebContents } from 'electron';
 
 /* File âm thanh mở từ Finder: thả lên icon Dock, "Mở bằng → Tawny", bấm đúp file đã gắn với app (fileAssociations trong
    electron-builder.yml) (#75). macOS gửi open-file, kể cả trước khi app ready, nên main.ts đăng ký ngay lúc nạp module.
-   File đọc ở đây rồi gửi byte cho renderer; renderer nhập như khi chọn file (src/transcript/import.ts importAudio).
-   File không phải âm thanh hay quá lớn thì không đọc, chỉ gửi tên và cỡ để renderer báo lỗi. */
+   File đọc ở đây rồi gửi byte cho renderer; renderer nhập như khi chọn file (src/transcript/import.ts importFile).
+   File app không nhận hay quá lớn thì không đọc, chỉ gửi tên và cỡ để renderer báo lỗi. */
 
 export interface OpenedFile { name: string; size: number; data?: Uint8Array }
-export const OPEN_AUDIO = /\.(m4a|mp3|wav|webm|ogg|aac)$/i;
-/** Cùng giới hạn với importAudio */
-export const OPEN_MAX_BYTES = 500 * 1024 * 1024;
+/** Âm thanh, video (#164) và lời thoại .vtt/.srt/.txt: cùng danh sách với src/transcript/import.ts isImportFile */
+export const OPEN_IMPORT = /\.(m4a|mp3|wav|webm|ogg|aac|mp4|mov|m4v|vtt|srt|txt)$/i;
+const MB = 1024 * 1024;
+/** Cùng giới hạn với importMaxBytes (src/transcript/import.ts): âm thanh 500 MB, video 1 GB, lời thoại 20 MB */
+export function openMaxBytes(name: string): number { return /\.(mp4|mov|m4v)$/i.test(name) ? 1024 * MB : /\.(vtt|srt|txt)$/i.test(name) ? 20 * MB : 500 * MB; }
 
 export function readOpened(file: string): OpenedFile {
   const name = path.basename(file);
   let size = 0;
   try { const st = statSync(file); if (!st.isFile()) return { name, size: 0 }; size = st.size; } catch { return { name, size: 0 }; }
-  if (!OPEN_AUDIO.test(name) || size > OPEN_MAX_BYTES) return { name, size };
+  // File 0 byte: không gửi byte, renderer báo không đọc được (File rỗng sẽ thành ghi chú không có gì)
+  if (!OPEN_IMPORT.test(name) || size > openMaxBytes(name) || size === 0) return { name, size };
   try { return { name, size, data: new Uint8Array(readFileSync(file)) }; } catch { return { name, size }; }
 }
 

@@ -212,6 +212,7 @@ function tSourceHtml(n) {
   // File tải lên, mở từ Finder hay Chép lại không phải chép trực tiếp (#177)
   const live = /^browser/.test(n.tsource || '') || (n.tsource === 'whisper-local' && !!(n.whisper && n.whisper.live));
   const src = n.tsource === 'import' ? [icon('download', 'icon icon-sm'), t('editor.src.upload', { stt: sttLabel() }), t('editor.src.sample'), 'badge-later']
+    : n.tsource === 'file' ? [icon('download', 'icon icon-sm'), t('editor.src.file', { file: (n.transcriptFile && n.transcriptFile.name) || '' }), t('editor.src.onDevice'), 'badge-done']
     : n.tsource === 'whisper-local' ? [icon('mic', 'icon icon-sm'), `${t('editor.src.whisperLocal')}${n.whisper && n.whisper.model ? ' · ' + n.whisper.model : ''}`, t('editor.src.onDevice'), 'badge-done']
     : n.tsource === 'whisper-pending' ? [icon('clock', 'icon icon-sm'), t('editor.src.whisperPending'), t('editor.src.onDevice'), 'badge-soon']
     : n.tsource === 'browser-local' ? [icon('mic', 'icon icon-sm'), t('editor.src.browserLocal'), t('editor.src.onDevice'), 'badge-done']
