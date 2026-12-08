@@ -112,6 +112,9 @@ export default {
   'lang.fixed': 'Language: {lang}',
   'lang.redoEn': 'Transcribe again in English',
   'lang.redoVi': 'Transcribe again in Vietnamese',
+  // Tên ngôn ngữ trong câu (#177); ô chọn ngôn ngữ dùng LANGUAGE_NAMES
+  'lang.name.en': 'English',
+  'lang.name.vi': 'Vietnamese',
   'audio.label': 'Recording of {title}',
   'audio.retranscribe': 'Transcribe again',
   'audio.transcribe': 'Transcribe',

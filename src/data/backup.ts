@@ -1,3 +1,4 @@
+import { scrubWhisperSecret } from '../config/platform';
 import { replaceState, state } from '../core/state';
 import { DATA_VERSION, migrate } from './migrate';
 import { dropDraft, save } from './save';
@@ -26,6 +27,8 @@ function stripKeys(s: any) {
     for (const k of Object.keys(o)) { if (k === 'key') o[k] = ''; else walk(o[k]); }
   };
   walk(s && s.settings && s.settings.ai);
+  // Địa chỉ và câu lỗi có đường dẫn bí mật của whisper-server đóng gói (#178) không đi vào file sao lưu
+  if (s && s.settings && s.settings.ai) scrubWhisperSecret(s.settings.ai);
 }
 
 /** Nội dung file sao lưu của state (chuỗi JSON). State đang dùng không bị sửa. */

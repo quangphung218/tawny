@@ -49,7 +49,8 @@ test('#63 Tự nhận diện: dò một lần rồi chép bằng tiếng Việt,
   await expect(lines.first()).toContainText('Xin chào mọi người.');
   expect(calls.map(c => [c.language, c.detect_language || ''])).toEqual([['auto', 'true'], ['vi', '']]);
   const lang = page.locator('#side-pane .t-lang');
-  await expect(lang).toContainText('Language: Tiếng Việt (detected)');
+  // #177: tên ngôn ngữ trong câu theo ngôn ngữ giao diện (không phải tên gọi của ô chọn "Tiếng Việt")
+  await expect(lang).toContainText('Language: Vietnamese (detected)');
   expect(await noteOf(page, id).then(n => n.whisper)).toMatchObject({ lang: 'vi', auto: true });
 
   // Chạy lại bằng nút thường: dùng ngôn ngữ đã khoá, không dò lại

@@ -131,6 +131,34 @@ test('Tìm… ở màn Ghi chú focus ô tìm; Đi tới ⌘3 mở Bản ghi âm
   await expect(page).toHaveURL(/#\/recordings$/);
 });
 
+test('#177 menu: Xuất, Tóm tắt, Hỏi về ghi chú, Chuyển ghi chú/lời thoại tắt khi không mở ghi chú; popup không đổi được', async () => {
+  const enabled = () => app.evaluate(({ Menu }) => {
+    const m = Menu.getApplicationMenu()!;
+    const exp = m.items.find(i => i.label === 'File')!.submenu!.items.find(i => i.label === 'Export Note')!;
+    return { export: exp.enabled, summarize: m.getMenuItemById('summarize')!.enabled, chat: m.getMenuItemById('chat')!.enabled, jump: m.getMenuItemById('jump')!.enabled, newNote: m.getMenuItemById('new-note')!.enabled };
+  });
+  const OFF = { export: false, summarize: false, chat: false, jump: false, newNote: true };
+  const ON = { export: true, summarize: true, chat: true, jump: true, newNote: true };
+  await page.evaluate(() => { location.hash = '#/home'; });
+  await expect.poll(enabled).toEqual(OFF);
+  const id = await firstNoteId();
+  await page.evaluate(n => { location.hash = '#/note/' + n; }, id);
+  await expect.poll(enabled).toEqual(ON);
+  await page.evaluate(() => { location.hash = '#/notes'; });
+  await expect.poll(enabled).toEqual(OFF);
+  // Tin từ trang popup (popup.html) bị bỏ qua
+  await app.evaluate(({ ipcMain }) => { ipcMain.emit('tawny:menu-context', { sender: {}, senderFrame: { url: 'app://tawny/popup.html' } }, { note: true }); });
+  await page.waitForTimeout(200);
+  expect(await enabled()).toEqual(OFF);
+  // Trang nạp lại khi đang mở ghi chú rồi về Home: menu theo trang mới
+  await page.evaluate(n => { location.hash = '#/note/' + n; }, id);
+  await expect.poll(enabled).toEqual(ON);
+  await page.evaluate(() => { history.replaceState(null, '', '#/home'); });
+  await page.reload();
+  await expect(page.locator('#view h1').first()).toBeVisible();
+  await expect.poll(enabled).toEqual(OFF);
+});
+
 test('thông báo xử lý xong: cửa sổ đang dùng thì không báo; ẩn thì báo, bấm mở ghi chú và xoá số trên Dock (#76)', async () => {
   const id = await firstNoteId();
   await page.evaluate(() => { location.hash = '#/home'; });

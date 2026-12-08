@@ -22,6 +22,8 @@ export interface AppMenuOpts {
   dev: boolean;
   /** Trạng thái ghi (electron/tray.ts) */
   rec: { active: boolean; paused: boolean };
+  /** Đang mở một ghi chú (renderer báo qua tawny:menu-context, #177): lệnh cần ghi chú tắt khi không có */
+  note: boolean;
   t: (key: MainKey, params?: Record<string, string | number>) => string;
   /** Gửi lệnh cho renderer */
   run: (a: MenuAction) => void;
@@ -57,7 +59,7 @@ export function appMenuTemplate(o: AppMenuOpts): MenuItemConstructorOptions[] {
       cmd('new-note', 'menu.newNote', 'CmdOrCtrl+N'),
       cmd('new-recording', 'menu.newRecording', 'Shift+CmdOrCtrl+R'),
       cmd('import', 'menu.import', 'CmdOrCtrl+O'),
-      { label: t('menu.export'), submenu: [cmd('export-md', 'menu.exportMd'), cmd('export-txt', 'menu.exportTxt'), cmd('export-srt', 'menu.exportSrt')] },
+      { label: t('menu.export'), enabled: o.note, submenu: [cmd('export-md', 'menu.exportMd'), cmd('export-txt', 'menu.exportTxt'), cmd('export-srt', 'menu.exportSrt')] },
       SEP,
       { role: 'close', label: t('menu.closeWindow') },
       ...(o.mac ? [] : [SEP, settings, SEP, quit]),
@@ -103,9 +105,10 @@ export function appMenuTemplate(o: AppMenuOpts): MenuItemConstructorOptions[] {
       cmd('rec-toggle', r.active ? 'menu.recStop' : 'menu.recStart'),
       cmd('rec-pause', r.paused ? 'menu.recResume' : 'menu.recPause', undefined, { enabled: r.active }),
       cmd('rec-mark', 'menu.recMark', undefined, { enabled: r.active && !r.paused }), SEP,
-      cmd('summarize', 'menu.summarize', 'CmdOrCtrl+Enter'),
-      cmd('chat', 'menu.chat'),
-      cmd('jump', 'menu.jump', 'CmdOrCtrl+J'),
+      // Cần ghi chú đang mở (#177): không có thì tắt thay vì chỉ báo "Mở một ghi chú trước"
+      cmd('summarize', 'menu.summarize', 'CmdOrCtrl+Enter', { enabled: o.note }),
+      cmd('chat', 'menu.chat', undefined, { enabled: o.note }),
+      cmd('jump', 'menu.jump', 'CmdOrCtrl+J', { enabled: o.note }),
     ],
   });
 

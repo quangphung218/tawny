@@ -112,8 +112,11 @@ const vi: AreaShape<'editor'> = {
   'src.live': 'chạy thật',
   'lang.auto': 'Ngôn ngữ: {lang} (tự nhận)',
   'lang.fixed': 'Ngôn ngữ: {lang}',
-  'lang.redoEn': 'Chép lại bằng English',
+  'lang.redoEn': 'Chép lại bằng tiếng Anh',
   'lang.redoVi': 'Chép lại bằng tiếng Việt',
+  // Tên ngôn ngữ trong câu (#177); ô chọn ngôn ngữ dùng LANGUAGE_NAMES
+  'lang.name.en': 'tiếng Anh',
+  'lang.name.vi': 'tiếng Việt',
   'audio.label': 'File ghi âm của {title}',
   'audio.retranscribe': 'Tạo lại lời thoại',
   'audio.transcribe': 'Tạo lời thoại',

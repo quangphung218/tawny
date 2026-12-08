@@ -1,0 +1,3 @@
+/* Set theme and language before first paint so colours do not flash.
+   A classic script file (not inline): the desktop app's Content-Security-Policy allows scripts from 'self' only (#171). */
+(function () { try { var s = JSON.parse(localStorage.getItem('tawny-v1') || '{}'); if (s.settings && s.settings.uiLang === 'vi') document.documentElement.lang = 'vi'; var t = (s.settings && s.settings.theme) || 'system'; if (t === 'system') t = matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'; document.documentElement.dataset.theme = t; } catch (e) { document.documentElement.dataset.theme = 'light'; } })();

@@ -1,5 +1,5 @@
 import { aiCfg, STT_PROVIDERS } from '../config/ai';
-import { bundledWhisper, bundledWhisperLog, isDesktop, startBundledWhisper, whisperEndpoint } from '../config/platform';
+import { bundledWhisper, bundledWhisperLog, hideWhisperSecret, isDesktop, shownWhisperURL, startBundledWhisper, whisperEndpoint, whisperHost, whisperOnDevice } from '../config/platform';
 import { recCfg } from '../config/recording';
 import { $, esc, icon } from '../core/dom';
 import { fmtTimer } from '../core/format';
@@ -80,6 +80,15 @@ export async function whisperPing(url) {
 }
 // Desktop gọi whisper.cpp qua tiến trình chính nên không vướng CORS; server đóng gói tự chạy cùng app (electron/whisper.ts)
 export const usesBundled = () => !!bundledWhisper() && whisperURL() === bundledWhisper();
+/** Dòng "Kiểm tra địa chỉ" của hộp lỗi: server đóng gói chỉ hiện máy và cổng, không hiện đường dẫn bí mật (#178) */
+function whisperAddressText() {
+  return usesBundled() ? t('transcript.whisper.addressBundled', { url: esc(shownWhisperURL(whisperURL())) }) : t('transcript.whisper.address', { url: esc(shownWhisperURL(whisperURL())) });
+}
+/** Câu "âm thanh đi tới đâu" của hộp đang chép (#178): server trên máy này thì nói rõ không rời máy, chỉ kèm tên máy */
+export function whisperWhereText(elapsed: string) {
+  const url = whisperURL();
+  return whisperOnDevice(url) ? t('transcript.whisper.elapsedLocal', { elapsed, host: esc(whisperHost(url)) }) : t('transcript.whisper.elapsed', { elapsed, url: esc(shownWhisperURL(url)) });
+}
 export function whisperHelpHtml(reason) {
   if (isDesktop()) {
     // Đường dẫn log do tiến trình chính báo (userData thật của Electron), không viết cứng
@@ -90,13 +99,13 @@ export function whisperHelpHtml(reason) {
     return `<div class="od-stack" style="--od-gap:12px"><p>${reason}</p>
     <ol class="w-help">
       ${run}
-      <li><strong>${t('transcript.whisper.addressTitle')}</strong><span>${t('transcript.whisper.address', { url: esc(whisperURL()) })}</span></li>
+      <li><strong>${t('transcript.whisper.addressTitle')}</strong><span>${whisperAddressText()}</span></li>
     </ol></div>`;
   }
   return `<div class="od-stack" style="--od-gap:12px"><p>${reason}</p>
     <ol class="w-help">
       <li><strong>${t('transcript.whisper.runTitle')}</strong><code class="w-cmd">${esc(WHISPER_CMD)}</code><span>${PORT_BUSY()}</span></li>
-      <li><strong>${t('transcript.whisper.addressTitle')}</strong><span>${t('transcript.whisper.address', { url: esc(whisperURL()) })}</span></li>
+      <li><strong>${t('transcript.whisper.addressTitle')}</strong><span>${whisperAddressText()}</span></li>
       <li><strong>${t('transcript.whisper.corsTitle')}</strong><span>${t('transcript.whisper.cors')}</span></li>
     </ol></div>`;
 }
@@ -155,12 +164,12 @@ async function runWhisper(n, opts: Record<string, any>) {
   const ctrl = new AbortController(); wjob.ctrl = ctrl; const t0 = Date.now(); let done = false;
   const step = (i) => { if (opts.bg) procSet(['', t('transcript.whisper.stepWav'), t('transcript.whisper.stepListen'), t('transcript.whisper.stepJoin')][i]); [1, 2, 3].forEach(k => { const el = $('#w-s' + k); if (el) { el.classList.toggle('is-done', k < i); el.classList.toggle('is-active', k === i); } }); };
   if (opts.bg) procStart(n, t('transcript.whisper.stage'), t('transcript.whisper.stepWav'), ctrl); else openModal({ title: t('transcript.whisper.stage'), body: `<div class="od-row-top" style="--od-gap:16px">${mascot('processing', 'mascot-sm')}<div class="od-stack od-fill" style="--od-gap:12px">
-      <ol class="w-steps" aria-live="polite"><li id="w-s1" class="is-active">${t('transcript.whisper.s1')}</li><li id="w-s2">${t('transcript.whisper.s2', { duration: `<span class="od-nowrap">${fmtTimer(n.audio.duration)}</span>` })}</li><li id="w-s3">${t('transcript.whisper.s3')}</li></ol>
-      <p class="small muted">${t('transcript.whisper.elapsed', { elapsed: '<span id="w-elapsed" class="od-nowrap">00:00</span>', url: esc(whisperURL()) })}</p></div></div>`,
+      <ol class="w-steps" aria-live="polite"><li id="w-s1" class="is-active">${t('transcript.whisper.s1')}</li><li id="w-s2"><span>${t('transcript.whisper.s2', { duration: `<span class="od-nowrap">${fmtTimer(n.audio.duration)}</span>` })}</span></li><li id="w-s3">${t('transcript.whisper.s3')}</li></ol>
+      <p class="small muted">${whisperWhereText('<span id="w-elapsed" class="od-nowrap">00:00</span>')}</p></div></div>`,
     foot: `<button class="btn" data-action="close-modal">${t('common.cancel')}</button>`,
     onClose() { if (!done) ctrl.abort(); clearInterval(wjob.timer); } });
   clearInterval(wjob.timer); wjob.timer = setInterval(() => { const el = $('#w-elapsed'); if (el) el.textContent = fmtTimer(Math.round((Date.now() - t0) / 1000)); }, 1000);
-  const fail = (title, html) => { done = true; clearInterval(wjob.timer); if (opts.bg) { procEnd(); notifyDone(n, 'transcriptFail'); } openModal({ title, body: html, foot: `<a class="btn" href="#/ai" data-action="close-modal">${icon('settings', 'icon icon-sm')}${t('common.openAiModels')}</a><button class="btn btn-primary" data-action="whisper-run" data-note="${esc(n.id)}"${opts.lang ? ` data-lang="${esc(opts.lang)}"` : ''}>${icon('refresh', 'icon icon-sm')}${t('common.retry')}</button>` }); };
+  const fail = (title, html) => { done = true; clearInterval(wjob.timer); if (opts.bg) procEnd(); notifyDone(n, 'transcriptFail'); openModal({ title, body: html, foot: `<a class="btn" href="#/ai" data-action="close-modal">${icon('settings', 'icon icon-sm')}${t('common.openAiModels')}</a><button class="btn btn-primary" data-action="whisper-run" data-note="${esc(n.id)}"${opts.lang ? ` data-lang="${esc(opts.lang)}"` : ''}>${icon('refresh', 'icon icon-sm')}${t('common.retry')}</button>` }); };
   let wav; let energy: ChannelEnergy | null = null;
   // Ngôn ngữ: ép (nút Chép lại bằng …) → Cài đặt → đã khoá cho ghi chú → dò trên đoạn có tiếng đầu tiên (#63)
   const plan = planLang(state.settings.language, n.whisper, opts.lang); let lead: Blob | null = null;
@@ -206,7 +215,7 @@ async function runWhisper(n, opts: Record<string, any>) {
       const fd = new FormData(); fd.append('file', chunks.length > 1 ? chunkWav(wav, c) : wav, 'tawny.wav'); for (const [k, v] of inferenceFields(chunkLang, vocab)) fd.append(k, v);
       const part = await whisperGate.run('file', ctrl.signal, async () => {
         const res = await whisperInference(whisperURL(), fd, ctrl.signal);
-        if (!res.ok) throw new ServerError(res.status, (await res.text().catch(() => '')).slice(0, 200));
+        if (!res.ok) throw new ServerError(res.status, hideWhisperSecret((await res.text().catch(() => '')).slice(0, 200)));
         return await res.json();
       });
       parts.push({ at: c.from / 16000, data: part });
@@ -216,12 +225,12 @@ async function runWhisper(n, opts: Record<string, any>) {
   } catch (e) {
     if (ctrl.signal.aborted) { toast(t('transcript.whisper.cancelled'), 'info', 2000); return; }
     if (e instanceof ServerError) { fail(t('transcript.whisper.serverErrTitle'), `${t('transcript.whisper.serverErr', { status: e.status })}${e.body ? `<pre class="w-err">${esc(e.body)}</pre>` : ''}${whisperHelpHtml(usesBundled() ? t('transcript.whisper.seeLog') : t('transcript.whisper.seeWindow'))}`); return; }
-    fail(t('transcript.whisper.connectTitle'), whisperHelpHtml(t('transcript.whisper.connect', { url: esc(whisperURL()) }))); return;
+    fail(t('transcript.whisper.connectTitle'), whisperHelpHtml(t('transcript.whisper.connect', { url: esc(shownWhisperURL(whisperURL())) }))); return;
   } finally { wjob.inflight--; }
   step(3);
   const lines = whisperLines(data, energy); energy = null;
   done = true; clearInterval(wjob.timer); if (opts.bg) procEnd(); else closeModal(true);
-  if (!lines.length) { toast(t('transcript.whisper.noSpeech'), 'info', 4500); if (opts.bg) notifyDone(n, 'transcriptFail'); return; }
+  if (!lines.length) { toast(t('transcript.whisper.noSpeech'), 'info', 4500); notifyDone(n, 'transcriptFail'); return; }
   // Lời thoại đã có: hết chờ. Lỗi, huỷ, không nghe thấy tiếng hay app tắt giữa chừng thì giữ cờ chờ để Tự xoá không xoá file ghi âm (#56)
   delete n.whisperQueue;
   n.transcript = lines; n.tsource = 'whisper-local'; n.attendees = [...new Set(['me', ...n.attendees])];
@@ -257,9 +266,10 @@ async function afterTranscript(n, opts: Record<string, any>, loadSys: () => Prom
     if (after) after();
     if (opts.drop) { dropAudio(n); save(); render(); }
   }
-  if (opts.then === 'enhance') enhance(n.id, { bg: opts.bg, auto: !!opts.bg });
-  // Chỉ báo bước cuối: còn tóm tắt nối sau thì tóm tắt báo
-  else if (opts.bg) notifyDone(n, 'transcript');
+  // Chỉ báo bước cuối: còn tóm tắt nối sau thì tóm tắt báo. Tóm tắt không chạy (chưa chọn model: hộp Chưa có AI) thì báo lời thoại đã xong.
+  // Báo cả khi người dùng bấm tay (#173): tiến trình chính chỉ hiện khi cửa sổ ẩn, thu nhỏ hay không focus (electron/notify.ts)
+  if (opts.then === 'enhance' && enhance(n.id, { bg: opts.bg, auto: !!opts.bg })) return;
+  notifyDone(n, 'transcript');
 }
 /** Lời thoại trực tiếp đã xong nhưng còn bước sau (n.whisper.post, #61): tách người nói (giải mã file chỉ để lấy kênh máy),
     rồi gộp dòng cùng người nói, rồi xoá file nếu chọn Chỉ giữ lời thoại, rồi tóm tắt. autoProcess và Xem lại gọi thay whisperTranscribe. */

@@ -1,7 +1,7 @@
 import { state } from '../core/state';
 import { save } from '../data/save';
 import { completeAI, defaultAI, dropHiddenStt } from './defaults';
-import { desktopStt, isDesktop } from './platform';
+import { desktopStt, isDesktop, scrubWhisperSecret } from './platform';
 
 /* =====================================================================
    MODEL AI — cấu hình
@@ -15,5 +15,7 @@ export function aiCfg() {
   if (dropHiddenStt(a)) save();
   // Desktop: lời thoại mặc định bằng whisper.cpp đóng gói, không có Nhận dạng của trình duyệt
   if (desktopStt(a, isDesktop())) save();
+  // Địa chỉ có đường dẫn bí mật của whisper-server đóng gói lỡ lưu từ bản trước (#178): không giữ trong dữ liệu và file sao lưu
+  if (scrubWhisperSecret(a)) save();
   return a;
 }

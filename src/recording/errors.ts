@@ -1,4 +1,5 @@
-import { isDesktop } from '../config/platform';
+import { desktopOs, isDesktop } from '../config/platform';
+import { bridge } from '../platform/bridge';
 import { esc, icon } from '../core/dom';
 import { openModal } from '../overlays/modal';
 import { mascot } from '../shell/widgets';
@@ -16,8 +17,14 @@ export function micProblemModal(kind, noteId) {
     insecure: desktop ? [t('recording.err.insecureDesktopTitle'), t('recording.err.insecureDesktop')] : [t('recording.err.insecureWebTitle'), t('recording.err.insecureWeb')],
   };
   const [title, text] = map[kind] || map.denied;
+  // Bị chặn trên macOS/Windows (#174): hệ điều hành không hỏi lại, Thử lại chỉ hiện lại hộp này. Nút chính mở đúng mục quyền micro
+  // (cùng handler với làm quen và cảnh báo micro im lặng); Thử lại thành nút phụ, dùng sau khi đã bật quyền. Linux không có mục để mở.
+  const os = desktopOs();
+  const settings = (kind === 'denied' || !map[kind]) && !!bridge()?.openMicSettings && (os === 'darwin' || os === 'win32');
+  const retry = kind === 'unsupported' || kind === 'insecure' ? '' : `<button class="btn${settings ? '' : ' btn-primary'}" data-action="rec-retry" data-note="${esc(noteId)}">${icon('refresh', 'icon icon-sm')}${t('common.retry')}</button>`;
+  const open = settings ? `<button class="btn btn-primary" data-action="mic-open-privacy">${icon('settings', 'icon icon-sm')}${t(os === 'win32' ? 'recording.err.openSettingsWin' : 'recording.err.openSettingsMac')}</button>` : '';
   openModal({ title, body: `<div class="od-row-top" style="--od-gap:16px">${mascot('sleep', 'mascot-sm')}<div class="od-stack" style="--od-gap:8px"><p>${text}</p><p class="small muted">${t('recording.err.sampleHint')}</p></div></div>`,
-    foot: `<button class="btn" data-action="rec-sample" data-note="${esc(noteId)}">${icon('play', 'icon icon-sm')}${t('recording.useSample')}</button>${kind === 'unsupported' || kind === 'insecure' ? '' : `<button class="btn btn-primary" data-action="rec-retry" data-note="${esc(noteId)}">${icon('refresh', 'icon icon-sm')}${t('common.retry')}</button>`}` });
+    foot: `<button class="btn" data-action="rec-sample" data-note="${esc(noteId)}">${icon('play', 'icon icon-sm')}${t('recording.useSample')}</button>${retry}${open}` });
 }
 
 /* ---------- Bước 1: giải thích trước khi trình duyệt hỏi quyền ---------- */

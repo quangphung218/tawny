@@ -22,8 +22,10 @@ body.popup-body { padding: 8px 14px 14px 8px; overflow: hidden; transition: none
 .popup-consent { display: flex; align-items: flex-start; gap: var(--s2); padding: var(--s2) var(--s3); border-radius: 12px; background: var(--surface-2); overflow-wrap: anywhere; }
 .popup-actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2); justify-content: flex-end; }
 .popup-actions .btn { max-width: 100%; white-space: normal; text-align: center; overflow-wrap: anywhere; }
-/* Nút "Không hỏi với …" nhỏ, nằm bên trái */
-.popup-actions .popup-mute { margin-right: auto; min-height: 32px; padding: 2px 8px; color: var(--ink-2); font-weight: 600; }
+/* Cùng thứ tự với thẻ trong cửa sổ (src/detect/index.ts): Bỏ qua · Không hỏi với … · Ghi âm (#177).
+   Nút "Không hỏi với …" co giãn (flex-basis 0, tối thiểu 7em): thiếu chỗ thì chữ của nó xuống dòng trong nút,
+   không đẩy Ghi âm xuống một hàng riêng ở 376 px */
+.popup-actions .popup-mute { flex: 1 1 0; min-width: 7em; min-height: 32px; padding: 2px 8px; color: var(--ink-2); font-weight: 600; }
 /* Trạng thái nút như trong app (src/styles/overrides.css), trang popup không nạp file đó */
 @media (hover: hover) {
   .popup-actions .btn:hover:not(.btn-ghost) { transform: translate(-1px, -1px); box-shadow: var(--hard-3); }
