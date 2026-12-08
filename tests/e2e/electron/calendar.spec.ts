@@ -26,7 +26,8 @@ async function open(mode = '') {
   });
   await page.evaluate(k => {
     const s = JSON.parse(localStorage.getItem(k) as string);
-    s.notes = [];
+    // Ghi chú nằm trong userData/notes/ (#160): xoá hết qua cầu nối
+    { const nb = (window as any).tawny.notes; const cur = nb.load(); nb.writeSync({ put: [], del: cur.kind === 'ok' ? cur.notes.map((n: any) => n.id) : [], order: [] }); }
     s.settings.calendars = { google: false, outlook: false, macos: false };
     s.settings.detect = { ...(s.settings.detect || {}), apps: false };
     localStorage.setItem(k, JSON.stringify(s));
@@ -47,7 +48,7 @@ async function turnOnMacCalendar(page: Page) {
   return row;
 }
 
-const calNotes = (page: Page) => page.evaluate(k => JSON.parse(localStorage.getItem(k) as string).notes.filter((n: any) => n.calendar), STORE_KEY);
+const calNotes = (page: Page) => page.evaluate(k => (window as any).tawny.notes.load().notes.filter((n: any) => n.calendar), STORE_KEY);
 
 test.afterEach(async () => { await run?.close().catch(() => {}); run = null; });
 test.afterAll(() => { rmSync(tmp, { recursive: true, force: true }); });
@@ -109,12 +110,14 @@ test('đồng bộ lại: không tạo trùng, không ghi đè ghi chú đã có
   const standup = first.find((n: any) => n.title === STANDUP);
 
   // Ghi chú của cuộc họp đã có nội dung: người dùng đổi tên và viết ghi chú. Ghi thẳng vào dữ liệu đã lưu rồi mở lại app (đồng bộ khi mở)
-  await page.evaluate(([k, id]) => {
-    const s = JSON.parse(localStorage.getItem(k) as string);
-    const n = s.notes.find((x: any) => x.id === id);
+  await page.evaluate(id => {
+    // Ghi chú nằm trong userData/notes/ (#160): ghi qua cầu nối
+    const nb = (window as any).tawny.notes; const all = nb.load().notes;
+    const n = all.find((x: any) => x.id === id);
     n.title = 'Họp nhóm sáng – chốt sprint'; n.raw = 'Chốt phạm vi sprint 12';
-    localStorage.setItem(k, JSON.stringify(s));
-  }, [STORE_KEY, standup.id]);
+    const { transcript: _t, ...meta } = n;
+    nb.writeSync({ put: [{ id, meta }], del: [], order: all.map((x: any) => x.id) });
+  }, standup.id);
   await page.reload();
   await expect(page.locator('#view h1').first()).toBeVisible();
 

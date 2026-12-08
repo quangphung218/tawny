@@ -1,6 +1,6 @@
 import { bridge } from '../platform/bridge';
 import { save } from './save';
-import { STORE_KEY, storeIssue } from './store';
+import { PREMIGRATE_KEY, STORE_KEY, storeIssue } from './store';
 
 /* =====================================================================
    Viết lại Local Storage sau khi xoá chữ của người dùng (#136), chỉ bản desktop. localStorage.setItem chỉ ghi bản mới vào LevelDB:
@@ -59,6 +59,9 @@ async function once() {
   // Dữ liệu hỏng chưa chép được (save() bị chặn): không xoá gì cho tới khi người dùng xử lý
   if (!b || !b.compactStorage || storeIssue.kind === 'blocked') return;
   const my = gen;
+  // Bản cũ trước khi chuyển ghi chú sang file (#160) còn chữ của ghi chú vừa xoá: bỏ luôn (kho file đã đếm lại lúc chuyển)
+  try { localStorage.removeItem(PREMIGRATE_KEY); } catch (e) { /* bỏ qua */ }
+  try { b.notes?.dropPremigrate(); } catch (e) { /* lần mở sau bỏ */ }
   const snap = snapshot();
   if (snap[STORE_KEY] === undefined) return;
   // Lỗi ở tiến trình chính (ghi file rescue, xoá) vẫn ghi lại: các khoá còn nguyên thì writeBack chỉ save() như thường

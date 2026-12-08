@@ -19,5 +19,8 @@ export default {
   'save.full': 'Changes weren’t saved because note storage is full. Back up in Settings › Data, then delete some old notes or transcripts.',
   'save.corruptBackup': 'Your note data was damaged and couldn’t be opened. The old copy is kept under the key {key}, and fresh data was opened.',
   'save.templatesRestored': 'Missing note templates were added back. Your notes are unchanged.',
+  'save.diskFail': 'Changes couldn’t be written to disk. Check that the Mac has free space; Tawny will try again.',
+  'save.legacy': 'Notes saved by an older version of Tawny were kept under the key {key}. Your current notes are unchanged.',
+  'save.filesBlocked': 'Tawny couldn’t read your notes on disk. Saving is paused so nothing is overwritten. Quit and reopen Tawny; if this keeps happening, restore a backup.',
   'save.blocked': 'Your note data is damaged and storage is full, so it couldn’t be backed up. Saving is paused to keep the old copy.',
 } satisfies Record<string, string>;

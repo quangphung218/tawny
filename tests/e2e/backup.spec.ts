@@ -107,3 +107,19 @@ test('#135: màu và id thư mục có HTML đã nằm sẵn trong kho vẫn kh�
   await expect(page.locator('#inj135, [data-x]')).toHaveCount(0);
   await expect(page.locator('body')).not.toContainText('INJECTED');
 });
+
+/* #160: Cài đặt › Dữ liệu có đồng hồ bộ nhớ ghi chú (số ký tự localStorage / 5,2 triệu); từ 90% thì thêm câu nhắc sao lưu. */
+test('Đồng hồ bộ nhớ ghi chú: hiện số ký tự đang dùng; gần đầy thì nhắc sao lưu', async ({ page }, info) => {
+  await openApp(page);
+  await page.goto('/#/settings');
+  const meter = page.locator('#s-data [data-store-meter]');
+  await expect(meter).toContainText(/\d\.\d \/ 5\.2 million characters \(\d+%\)/);
+  await expect(page.locator('#s-data [data-store-warn]')).toHaveCount(0);
+  await page.locator('#s-data').screenshot({ path: info.outputPath('store-meter.png') });
+  // Một khoá lớn chiếm ~4,8 triệu ký tự: lần vẽ lại sau báo gần đầy
+  await page.evaluate(() => localStorage.setItem('tawny-e2e-filler', 'x'.repeat(4_800_000)));
+  await page.goto('/#/home'); await page.goto('/#/settings');
+  await expect(page.locator('#s-data [data-store-warn]')).toHaveText('Almost full: back up, then delete old notes or transcripts');
+  await page.locator('#s-data').screenshot({ path: info.outputPath('store-meter-full.png') });
+  await page.evaluate(() => localStorage.removeItem('tawny-e2e-filler'));
+});

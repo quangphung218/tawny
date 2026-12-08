@@ -15,6 +15,8 @@ export interface WipeDeps {
   clearCache(): Promise<void>;
   /** Dừng việc đang ghi file trong userData (tách người nói ghi log, file tạm) trước khi dọn */
   stopJobs(): void;
+  /** Xoá kho ghi chú dạng file (userData/notes, bản chuyển dở, bản cũ trước khi chuyển; #160, electron/notes-store.ts) */
+  wipeNotes?(): void;
   userData: string;
 }
 
@@ -32,6 +34,8 @@ export function truncateLogs(userData: string) {
 
 export async function wipeUserData(d: WipeDeps) {
   d.stopJobs();
+  // Kho ghi chú dạng file xoá đồng bộ: lô ghi của renderer chạy đồng bộ trong handler nên không có lô nào đang ghi dở lúc này
+  d.wipeNotes?.();
   await d.clearStorageData({ storages: [...WIPE_STORAGES] });
   // Bản chụp của lần viết lại sau khi xoá ghi chú (#136, electron/storage-compact.ts) chứa cả kho
   dropRescue(d.userData);
