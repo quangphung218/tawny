@@ -79,6 +79,8 @@ test('file lời thoại mở từ Finder/Dock (open-file): ghi chú có lời t
     const vtt = path.join(dir, 'Zoom họp tuần.vtt');
     writeFileSync(vtt, 'WEBVTT\n\n1\n00:00:01.000 --> 00:00:03.500\nMinh: Chào cả nhà\n\n2\n00:00:04.000 --> 00:00:06.000\nLan: Bắt đầu nhé\n');
     const empty = path.join(dir, 'rong.srt'); writeFileSync(empty, '');
+    // Runner CI không có whisper-server: video nhập ở test trước để lại hộp lỗi whisper; đóng nó như người dùng trước khi mở file từ Finder
+    if (await page.locator('.modal').count()) { await page.keyboard.press('Escape'); await expect(page.locator('.modal')).toHaveCount(0); }
     const before = (await notes()).length;
     await app.evaluate(({ app: a }, f) => { a.emit('open-file', { preventDefault() {} }, f); }, vtt);
     await expect.poll(async () => (await notes()).length).toBe(before + 1);
