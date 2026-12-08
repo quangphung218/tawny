@@ -24,6 +24,9 @@ export function searchQuery(q: string): SearchQuery | null {
 function mapped(s: string, fold: boolean) {
   const src = String(s || '').normalize('NFC'); let out = ''; const map: number[] = [];
   for (let i = 0; i < src.length;) {
+    // ASCII (phần lớn chữ của lời thoại): viết thường là đủ, không cần tách dấu (Thay tất cả 900 dòng < 50 ms, #153)
+    const c = src.charCodeAt(i);
+    if (c < 128) { map.push(i); out += c >= 65 && c <= 90 ? String.fromCharCode(c + 32) : src[i]; i++; continue; }
     const ch = String.fromCodePoint(src.codePointAt(i)!); const f = fold ? foldVi(ch) : ch.toLowerCase();
     for (let k = 0; k < f.length; k++) map.push(i);
     out += f; i += ch.length;
