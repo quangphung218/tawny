@@ -166,6 +166,10 @@ html.is-window-hidden .t-typing i, html.is-window-hidden .mic-meter i, html.is-w
 /* Ngôn ngữ whisper đã dùng, dưới dòng Nguồn của lời thoại (#63) */
 .t-lang { display: flex; align-items: center; gap: var(--s2); padding: var(--s1) var(--s4); border-bottom: 1px solid var(--line); font-size: var(--fs-xs); color: var(--ink-2); }
 .t-lang .btn { min-height: 28px; }
+/* #175: nhãn ngôn ngữ (và dòng Nguồn) không bị nút bên cạnh ép tới "Langu…": thiếu chỗ thì nút xuống dòng dưới;
+   chỉ cắt khi chính dòng chữ dài hơn cả khung */
+.t-lang, .t-source { flex-wrap: wrap; row-gap: var(--s1); }
+.t-lang > .od-truncate, .t-source > .od-truncate { flex: 1 0 auto; max-width: 100%; }
 
 /* Micro gửi im lặng trong lúc ghi (#67): đầu pane lời thoại, hoặc nổi ngay trên thanh ghi khi ở màn khác */
 .mic-warn { display: flex; align-items: flex-start; gap: var(--s2); padding: var(--s3) var(--s4); background: var(--danger-soft); color: var(--ink); border-bottom: 1px solid var(--line); }

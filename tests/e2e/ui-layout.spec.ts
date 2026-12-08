@@ -38,3 +38,18 @@ test('#170 khung Hỏi nhiều cuộc họp cách phần dưới như thẻ th�
   }
 });
 
+test('#175 nhãn ngôn ngữ của lời thoại whisper không bị cắt ở 1280×820', async ({ page }) => {
+  const prep = 'const n=s.notes[0]; n.tsource="whisper-local"; n.whisper={at:1,model:"base",seconds:3,lang:"en",auto:true}; n.audio={id:"a-x",mime:"audio/wav",size:1000,duration:30,createdAt:1};';
+  for (const lang of ['en', 'vi']) {
+    await openApp(page, '#/home', { width: 1280, height: 820 }, lang, prep);
+    const id = await page.evaluate(k => JSON.parse(localStorage.getItem(k)!).notes[0].id, STORE_KEY);
+    await page.evaluate(i => { location.hash = '#/note/' + i; }, id);
+    const label = page.locator('.t-lang .od-truncate');
+    await expect(label).toBeVisible();
+    await expect(page.locator('.t-lang .btn')).toBeVisible();
+    for (const sel of ['.t-lang .od-truncate', '.t-source .od-truncate']) {
+      const w = await page.locator(sel).evaluate(el => [el.scrollWidth, el.clientWidth]);
+      expect(w[0], `${lang} ${sel}`).toBeLessThanOrEqual(w[1]);
+    }
+  }
+});
