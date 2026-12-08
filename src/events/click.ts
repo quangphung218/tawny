@@ -14,6 +14,7 @@ import { toast } from '../core/toast';
 import { AudioDB } from '../data/audio-db';
 import { moveNote } from '../data/folders';
 import { folderOf, noteById, sortedNotes, templateOf, uid, whoName } from '../data/query';
+import { isRecurring, rememberRecurring, titleKey } from '../docs/templates';
 import { dropDraft, save } from '../data/save';
 import { migrate } from '../data/migrate';
 import { backupName, makeBackupFull } from '../data/backup';
@@ -94,6 +95,17 @@ export function wipeAll(): Promise<boolean> {
   return cleared.then(() => { AudioDB.forget(); MediaDB.forget(); return wipe(); })
     .then(ok => ok !== false, () => false)
     .then(ok => { AudioDB.forget(); MediaDB.forget(); save(); return ok; });
+}
+/** Hỏi nhớ mẫu cho các lần sau của cuộc họp lặp (#159). Đồng ý thì áp luôn cho ghi chú cùng tiêu đề còn trống (lịch tạo sẵn). */
+function askRecurringTemplate(n, tp) {
+  confirmModal({ title: t('events.tpl.recurringTitle'), text: t('events.tpl.recurringText', { name: esc(tp.name), title: esc(n.title) }), okLabel: t('events.tpl.recurringOk'),
+    onOk() { const changed = rememberRecurring(n, tp.id); save(); render(); toast(t('events.tpl.recurringSaved', { count: changed })); } });
+}
+/** Xoá mẫu: bỏ các cuộc họp lặp đang nhớ mẫu đó; trả lại các mục đã bỏ để Hoàn tác */
+function dropRecurring(id: string): Record<string, string> {
+  const all = state.settings.tplRecurring || {}; const removed: Record<string, string> = {};
+  for (const k of Object.keys(all)) if (all[k] === id) { removed[k] = all[k]; delete all[k]; }
+  return removed;
 }
 /* Bản desktop lưu file trong app, không có "trình duyệt" để nhắc tới */
 export function deleteAudioText(title: string) { return t(isDesktop() ? 'events.deleteAudio.textDesktop' : 'events.deleteAudio.textWeb', { title: esc(title) }); }
@@ -278,7 +290,13 @@ export function onClick(e) {
     case 'open-share': exportMenu(noteId, btn); break;
     case 'open-note-menu': noteMenu(noteId, btn); break;
     case 'open-template-picker': templatePicker(noteId); break;
-    case 'tpl-insert': { const tp = templateOf(btn.dataset.id); const block = tp.sections.map(s => s + '\n- ').join('\n\n'); n.raw = n.raw.trim() ? n.raw.replace(/\s+$/, '') + '\n\n' + block : block; n.template = tp.id; save(); closeModal(); ui.noteTab = 'mine'; render(); toast(t('events.tpl.inserted', { name: esc(tp.name) })); break; }
+    case 'tpl-insert': {
+      const tp = templateOf(btn.dataset.id); if (!tp || !n) break;
+      const block = tp.sections.map(s => s + '\n- ').join('\n\n'); const prev = n.template;
+      n.raw = n.raw.trim() ? n.raw.replace(/\s+$/, '') + '\n\n' + block : block; n.template = tp.id; delete n.tplBy; save(); closeModal(); ui.noteTab = 'mine'; render(); toast(t('events.tpl.inserted', { name: esc(tp.name) }));
+      // Cuộc họp lặp đổi sang mẫu khác (#159): hỏi có dùng mẫu này cho các lần sau không
+      if (prev !== tp.id && isRecurring(n) && (state.settings.tplRecurring || {})[titleKey(n.title)] !== tp.id) askRecurringTemplate(n, tp);
+      break; }
     case 'copy-link': copyText(btn.dataset.link, t('events.copy.link')); break;
     case 'copy-transcript': copyText(n.transcript.map(x => `${whoName(n, x[0])}: ${x[1]}`).join('\n'), t('events.copy.transcript')); break;
     case 'copy-slack': copyRich(summaryHtml(n), slackText(n), t('events.copy.slack')); break;
@@ -302,7 +320,7 @@ export function onClick(e) {
     case 'tpl-edit': templateForm(templateOf(btn.dataset.id)); break;
     case 'tpl-save': { const f = $('[data-form="template"]'); const v = validateTemplateForm(f); if (!v) { (f.querySelector('.has-error input, .has-error textarea') || f.name).focus(); return; } const id = btn.dataset.id; if (id) { Object.assign(templateOf(id), v); } else { state.templates.push({ id: uid('tpl'), ...v, builtin: false }); } save(); closeModal(); render(); toast(id ? t('events.tpl.saved') : t('events.tpl.created', { name: esc(v.name) })); break; }
     case 'tpl-default': { const id = btn.dataset.id; state.settings.defaultTemplate = id; save(); render(); const c = $(`[data-tpl-card][data-id="${CSS.escape(id)}"]`); if (c) focusTplCard(c); toast(t('events.tpl.defaultSet')); break; }
-    case 'tpl-delete': { const tp = templateOf(btn.dataset.id); const i = state.templates.indexOf(tp); const wasDefault = state.settings.defaultTemplate === tp.id; const near = state.templates[i + 1] || state.templates[i - 1]; state.templates.splice(i, 1); if (wasDefault) state.settings.defaultTemplate = 'general'; if (near) ui.tplFocus = near.id; save(); render(); const nc = near && $(`[data-tpl-card][data-id="${CSS.escape(near.id)}"]`); if (nc) focusTplCard(nc); toast(t('events.tpl.deleted', { name: esc(tp.name) }), 'info', 5000, () => { state.templates.splice(i, 0, tp); if (wasDefault) state.settings.defaultTemplate = tp.id; ui.tplFocus = tp.id; save(); render(); const rc = $(`[data-tpl-card][data-id="${CSS.escape(tp.id)}"]`); if (rc) focusTplCard(rc); toast(t('events.tpl.restored'), 'success', 1800); }); break; }
+    case 'tpl-delete': { const tp = templateOf(btn.dataset.id); const i = state.templates.indexOf(tp); const wasDefault = state.settings.defaultTemplate === tp.id; const near = state.templates[i + 1] || state.templates[i - 1]; state.templates.splice(i, 1); if (wasDefault) state.settings.defaultTemplate = 'general'; const mem = dropRecurring(tp.id); if (near) ui.tplFocus = near.id; save(); render(); const nc = near && $(`[data-tpl-card][data-id="${CSS.escape(near.id)}"]`); if (nc) focusTplCard(nc); toast(t('events.tpl.deleted', { name: esc(tp.name) }), 'info', 5000, () => { state.templates.splice(i, 0, tp); if (wasDefault) state.settings.defaultTemplate = tp.id; state.settings.tplRecurring = { ...(state.settings.tplRecurring || {}), ...mem }; ui.tplFocus = tp.id; save(); render(); const rc = $(`[data-tpl-card][data-id="${CSS.escape(tp.id)}"]`); if (rc) focusTplCard(rc); toast(t('events.tpl.restored'), 'success', 1800); }); break; }
     case 'mic-test': micTestToggle(btn); break;
     case 'reset-data': confirmModal({ title: t('events.resetDemo.title'), text: t('events.resetDemo.text'), okLabel: t('events.resetDemo.ok'), danger: true, onOk() { if (rec.active) recStop({ silentReview: true, discard: true }); AudioDB.clear().catch(() => {}); void clearMedia(); Object.keys(audioURLs).forEach(k => { URL.revokeObjectURL(audioURLs[k]); delete audioURLs[k]; }); localStorage.removeItem(STORE_KEY); dropDraft(); clearStoreIssue(); replaceState(migrate(fresh())); save(); staleScrub(); void scrubStorage(); go('home'); render(); void applySavedShortcut(); toast(t('events.resetDemo.done'), 'info'); } }); break;
     case 'wipe-all': {

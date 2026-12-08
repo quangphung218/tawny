@@ -9,7 +9,7 @@ import type { AppState } from './types';
 /* ---------- Phiên bản dữ liệu lưu ở localStorage ----------
    Mỗi migration nâng từ phiên bản `to - 1` lên `to`, chạy tuần tự. Dữ liệu không có schemaVersion là v0
    (prototype). Thêm phiên bản mới: tăng DATA_VERSION và thêm một mục vào cuối MIGRATIONS. */
-export const DATA_VERSION = 10;
+export const DATA_VERSION = 11;
 
 interface Migration { to: number; up(s: any): void }
 
@@ -135,6 +135,26 @@ export const MIGRATIONS: Migration[] = [
     // hai handler giả (share-send, integration) báo "Đã gửi" mà không gửi gì đã bị xoá cùng lúc.
     to: 10,
     up(s) { if (s.settings) delete s.settings.integrations; },
+  },
+  {
+    // v10 → v11 (#159): mẫu tự áp dụng (template.match: từ khoá trong tiêu đề, template.folder) và mẫu đã nhớ cho cuộc họp lặp
+    // (settings.tplRecurring). Mẫu không có luật thì không thêm trường; trường hỏng bỏ; luật trỏ tới thư mục hay mẫu không còn thì bỏ.
+    to: 11,
+    up(s) {
+      const folders = new Set((Array.isArray(s.folders) ? s.folders : []).map(f => f && f.id));
+      const tpls = Array.isArray(s.templates) ? s.templates : [];
+      for (const tp of tpls) {
+        if (!tp || typeof tp !== 'object') continue;
+        if (Array.isArray(tp.match)) tp.match = tp.match.filter(k => typeof k === 'string' && k.trim()); else delete tp.match;
+        if (tp.folder !== undefined && (typeof tp.folder !== 'string' || !folders.has(tp.folder))) delete tp.folder;
+      }
+      if (!s.settings) return;
+      const ids = new Set(tpls.map(tp => tp && tp.id));
+      const mem = s.settings.tplRecurring;
+      const out: Record<string, string> = {};
+      if (mem && typeof mem === 'object' && !Array.isArray(mem)) for (const k of Object.keys(mem)) if (typeof mem[k] === 'string' && ids.has(mem[k])) out[k] = mem[k];
+      s.settings.tplRecurring = out;
+    },
   },
 ];
 

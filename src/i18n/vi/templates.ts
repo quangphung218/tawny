@@ -22,6 +22,13 @@ const vi: AreaShape<'templates'> = {
   'form.sectionsPlaceholder': 'Mỗi dòng là một mục, ví dụ:&#10;Bối cảnh&#10;Quyết định&#10;Việc cần làm',
   'form.sectionsHint': 'Mỗi dòng một mục.',
   'form.sectionsError': 'Cần ít nhất một mục, ví dụ “Nội dung chính”.',
+  'form.match': 'Tự áp dụng khi tiêu đề chứa',
+  'form.matchPlaceholder': 'Ví dụ: 1:1, phỏng vấn',
+  'form.matchHint': 'Các từ cách nhau dấu phẩy. Không phân biệt dấu: “phong van” khớp “Phỏng vấn”.',
+  'form.folder': 'Hoặc khi ghi chú nằm trong thư mục',
+  'form.folderNone': 'Không thư mục',
+  'auto': 'Tự áp dụng cho {rules}.',
+  'autoFolder': 'ghi chú trong {name}',
   'form.create': 'Tạo mẫu',
   'form.save': 'Lưu thay đổi',
 };

@@ -5,7 +5,9 @@ export interface Person { name: string; short: string; color: string; role: stri
 /** Thư mục do người dùng tự tạo (data/folders.ts). Dữ liệu mẫu có bốn thư mục riêng của nó (SAMPLE_FOLDERS). */
 export interface Folder { id: string; name: string; color: string }
 /** guide: hướng dẫn cho AI theo tên mục, style: văn phong (#57, "Viết tài liệu" ở src/docs). Mẫu cũ không có hai trường này. */
-export interface Template { id: string; name: string; desc: string; sections: string[]; builtin?: boolean; guide?: Record<string, string>; style?: string }
+export interface Template { id: string; name: string; desc: string; sections: string[]; builtin?: boolean; guide?: Record<string, string>; style?: string;
+  /** Tự áp dụng cho ghi chú mới khi tiêu đề chứa một từ khoá (so không dấu) hoặc ghi chú nằm trong thư mục này (#159, docs/templates.ts pickTemplate) */
+  match?: string[]; folder?: string }
 
 /** Một mục của tài liệu viết theo mẫu (#57). empty: model báo cuộc họp không có thông tin cho mục này (không bịa). */
 export interface DocSection { title: string; body: string; empty?: boolean }
@@ -31,6 +33,8 @@ export interface Note {
   /** folder: id trong state.folders; rỗng là không thư mục.
       tags: nhãn chữ thường, không trùng, tối đa 20 ký tự (data/tags.ts) */
   attendees: string[]; folder: string; tags: string[]; template: string;
+  /** Lý do mẫu được chọn lúc tạo (#159): từ khoá trong tiêu đề, thư mục của mẫu, mẫu đã nhớ cho cuộc họp lặp, mẫu mặc định. Thiếu: ghi chú cũ hoặc người dùng tự chọn */
+  tplBy?: 'title' | 'folder' | 'recurring' | 'default';
   /** Gợi ý thư mục đang chờ người dùng nhận hoặc bỏ; null hoặc thiếu là không có gợi ý */
   folderSuggest?: FolderSuggest | null;
   raw: string;
@@ -92,6 +96,8 @@ export interface Settings {
   /** Thông báo hệ thống khi xử lý nền xong hay lỗi lúc cửa sổ ẩn (bản desktop, #76). Thiếu là bật */
   notifyDone?: boolean;
   calendars: Record<string, boolean>;
+  /** Mẫu đã nhớ cho cuộc họp lặp (#159): tiêu đề đã chuẩn hoá (docs/templates.ts titleKey) → id mẫu */
+  tplRecurring?: Record<string, string>;
   mic?: string; systemAudio?: boolean;
   recording?: RecordingSettings;
   privacy?: PrivacySettings;
