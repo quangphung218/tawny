@@ -20,7 +20,7 @@ export const STORE_KEY = 'tawny-v1';
 export const DRAFT_KEY = 'tawny-draft-v1';
 /** Chuỗi tawny-v1 cũ (cả ghi chú) giữ lại sau lần chuyển ghi chú sang file (#160), tới lần mở thành công kế tiếp.
     Không bắt đầu bằng `<STORE_KEY>-corrupt-`. Tiến trình chính còn một bản ở userData/notes-premigrate.json (localStorage có thể đầy). */
-export const PREMIGRATE_KEY = 'tawny-v1-premigrate';
+export const PREMIGRATE_KEY = `${STORE_KEY}-premigrate`;
 const DRAFT_FIELDS = ['title', 'raw'] as const;
 /** Sự cố lúc đọc dữ liệu, để báo người dùng một lần lúc mở app (data/save.ts announceStoreIssue):
     backup: dữ liệu hỏng đã chép sang `key`; templates: đã thêm lại mẫu bị thiếu;

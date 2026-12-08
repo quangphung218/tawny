@@ -6,7 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createNotesStore, fileId, NOTES_DIR, PREMIGRATE_FILE, type NotesStore } from '../../electron/notes-store';
 import { replaceState, state } from '../../src/core/state';
 import { notesDiskCleared, notesOnFiles, stopNoteFiles, takeBatch, useNoteFiles } from '../../src/data/notes-store';
-import { announceStoreIssue, flushSave, save, saved, saveSoon } from '../../src/data/save';
+import { announceStoreIssue, flushSave, save, SAVE_IDLE_MS, saved, saveResult, saveSoon } from '../../src/data/save';
 import { blank, DRAFT_KEY, load, PREMIGRATE_KEY, STORE_KEY, storeIssue } from '../../src/data/store';
 import type { Note } from '../../src/data/types';
 
@@ -198,9 +198,12 @@ describe('renderer: lưu theo từng ghi chú', () => {
     state.notes[0].raw = 'đang gõ';
     saveSoon({ id: 'n1', field: 'raw', value: 'đang gõ' });
     expect(mem.has(DRAFT_KEY)).toBe(true);
-    flushSave();
+    // đổi ghi chú khác không qua saveSoon: lần lưu gộp do timer không so tới (đó là phần tiết kiệm), lần lưu trực tiếp sau sẽ ghi
+    state.notes[1].title = 'B2';
+    vi.advanceTimersByTime(SAVE_IDLE_MS);
     await saved();
     expect(JSON.parse(readFileSync(path.join(dir(), 'n1.json'), 'utf8')).raw).toBe('đang gõ');
+    expect(JSON.parse(readFileSync(path.join(dir(), 'n2.json'), 'utf8')).title).toBe('B');
     expect(mem.has(DRAFT_KEY)).toBe(false);
     // tawny-v1 chỉ còn phần nhỏ
     expect(slimLS().notes).toBeUndefined();
@@ -221,6 +224,41 @@ describe('renderer: lưu theo từng ghi chú', () => {
     expect(JSON.parse(readFileSync(path.join(dir(), 'n1.json'), 'utf8')).raw).toBe('chữ mới');
     expect(JSON.parse(readFileSync(path.join(dir(), 'n1.t.json'), 'utf8'))).toEqual([['me', 'x', 0]]);
     expect(mem.has(DRAFT_KEY)).toBe(false);
+  });
+  // Reviewer 🔴1: đang gõ ghi chú A (saveSoon hẹn lưu gộp, dirtyIds = {A}) thì kết quả họp của ghi chú B phải tới đĩa.
+  const transcriptOf = (id: string) => { const r = store.load(); return r.kind === 'ok' ? r.notes.find(n => n.id === id)!.transcript : null; };
+  const metaOf = (id: string) => JSON.parse(readFileSync(path.join(dir(), `${id}.json`), 'utf8'));
+  function typing(text: string) { state.notes[0].raw = text; saveSoon({ id: 'n1', field: 'raw', value: text }); }
+  it('whisper xong ghi chú B trong lúc gõ ghi chú A: saveResult() ghi lời thoại B, saved() true', async () => {
+    onFiles([note('n1', 'A'), note('n2', 'B')]);
+    typing('đang gõ');
+    state.notes[1].transcript = [['me', 'lời thoại whisper', 0]];   // whisper.ts runWhisper
+    expect(saveResult()).toBe(true);
+    expect(await saved()).toBe(true);
+    expect(transcriptOf('n2')).toEqual([['me', 'lời thoại whisper', 0]]);
+    expect(metaOf('n1').raw).toBe('đang gõ');
+  });
+  it('tóm tắt xong ghi chú B trong lúc gõ ghi chú A: save()/saveResult() ghi bản tóm tắt B', async () => {
+    onFiles([note('n1', 'A'), note('n2', 'B')]);
+    typing('đang gõ');
+    state.notes[1].enhanced = { html: '<p>tóm tắt</p>' } as any;   // summary.ts pushVersion rồi saveResult()
+    expect(saveResult()).toBe(true);
+    expect(await saved()).toBe(true);
+    expect(metaOf('n2').enhanced).toEqual({ html: '<p>tóm tắt</p>' });
+    // save() gọi trực tiếp (tóm tắt lỗi, đổi mẫu…) cũng so cả kho
+    typing('gõ tiếp');
+    state.notes[1].title = 'B đã đổi';
+    expect(save()).toBe(true);
+    expect(await saved()).toBe(true);
+    expect(metaOf('n2').title).toBe('B đã đổi');
+  });
+  it('đóng trang (pagehide) trong lúc gõ ghi chú A: flushSave(true) ghi cả thay đổi chưa lưu của ghi chú B', () => {
+    onFiles([note('n1', 'A'), note('n2', 'B')]);
+    typing('đang gõ');
+    state.notes[1].transcript = [['me', 'lời thoại chưa lưu', 0]];
+    flushSave(true);
+    expect(transcriptOf('n2')).toEqual([['me', 'lời thoại chưa lưu', 0]]);
+    expect(metaOf('n1').raw).toBe('đang gõ');
   });
   it('đóng trang (pagehide): lô ghi đồng bộ, xong mới trả', () => {
     onFiles([note('n1', 'A')]);

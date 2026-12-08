@@ -45,11 +45,13 @@ function cancelScheduled() {
 // Tách khỏi store.ts để core/state.ts gọi load() lúc khởi tạo mà không tạo import vòng.
 /** Ghi cả state vào localStorage ngay (đồng bộ). Huỷ lần lưu gộp đang chờ vì lần ghi này đã gồm thay đổi đó.
     Trả true khi đã ghi. */
-export function save(opts: { sync?: boolean } = {}): boolean {
+export function save(opts: { sync?: boolean } = {}): boolean { return write(!!opts.sync, false); }
+/** narrow: lần lưu gộp do saveSoon hẹn (timer, rời ô, ẩn cửa sổ), chỉ so các ghi chú có ô đang chờ. Mọi lần lưu khác so cả kho (#160). */
+function write(sync: boolean, narrow: boolean): boolean {
   cancelScheduled();
   // Dữ liệu hỏng chưa sao lưu được: không ghi đè bản cũ cho tới khi người dùng Đặt lại hay Xoá toàn bộ dữ liệu
   if (storeIssue.kind === 'blocked') return false;
-  if (notesOnFiles()) return saveFiles(!!opts.sync);
+  if (notesOnFiles()) return saveFiles(sync, narrow);
   try { localStorage.setItem(STORE_KEY, JSON.stringify(state)); warned = false; dirty = false; dirtyIds = new Set(); dropDraft(); return true; } catch (e) {
     // Ghi không được thì giữ cờ dirty: lần flush sau (rời ô, ẩn cửa sổ, đóng trang) thử lại
     warnFull();
@@ -63,11 +65,12 @@ function warnFull(key: 'data.save.full' | 'data.save.diskFail' = 'data.save.full
 }
 
 /** Bản desktop đã chuyển ghi chú sang file (#160): localStorage chỉ nhận phần nhỏ (cài đặt, mẫu, thư mục); ghi chú đổi đi thành một lô
-    xuống tiến trình chính. Lưu gộp khi gõ chỉ so các ghi chú có ô đang chờ. Nháp gõ phím chỉ bỏ khi lô chứa nó đã tới đĩa.
+    xuống tiến trình chính. Chỉ lần lưu gộp do saveSoon hẹn mới so riêng các ghi chú có ô đang chờ; save() gọi trực tiếp, saveResult() và
+    flush lúc đóng trang luôn so cả kho, vì ghi chú khác có thể đã đổi mà chưa lưu (kết quả whisper, tóm tắt). Nháp gõ phím chỉ bỏ khi lô chứa nó đã tới đĩa.
     sync (lúc đóng trang): ghi lô đồng bộ, xong mới trả. Trả true khi phần localStorage đã ghi và lô đã gửi (sync: đã ghi). */
-function saveFiles(sync: boolean): boolean {
+function saveFiles(sync: boolean, narrow: boolean): boolean {
   try { localStorage.setItem(STORE_KEY, slimState(state)); } catch (e) { warnFull(); return false; }
-  const only = dirty && dirtyIds && dirtyIds.size ? dirtyIds : undefined;
+  const only = narrow && dirty && dirtyIds && dirtyIds.size ? dirtyIds : undefined;
   const batch = takeBatch(state.notes, only);
   const list = [...drafts.values()];
   dirty = false; dirtyIds = new Set();
@@ -122,10 +125,11 @@ export function saveSoon(draft?: { id: string; field: DraftField; value: string 
 }
 
 /** Có thay đổi chưa lưu thì lưu ngay. Bản desktop còn nhờ tiến trình chính ghi localStorage xuống đĩa ngay (QA-001):
-    Chromium tự ghi sau một quãng trễ, app bị tắt ngang trong quãng đó thì mất chữ vừa gõ. */
+    Chromium tự ghi sau một quãng trễ, app bị tắt ngang trong quãng đó thì mất chữ vừa gõ.
+    sync (đóng trang) so cả kho; lần lưu gộp thường (timer, rời ô, ẩn cửa sổ) chỉ so các ghi chú trong dirtyIds để giữ ngân sách 2 ms. */
 export function flushSave(sync = false) {
   if (!dirty) { cancelScheduled(); return; }
-  if (save({ sync })) bridge()?.flushStorage?.();
+  if (write(sync, !sync)) bridge()?.flushStorage?.();
 }
 
 /** Có lần lưu gộp đang chờ không (test, và chỗ cần biết state chưa xuống localStorage) */
