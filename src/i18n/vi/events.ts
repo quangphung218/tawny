@@ -106,6 +106,7 @@ const vi: AreaShape<'events'> = {
   'wipe.title': 'Xoá toàn bộ dữ liệu?',
   'wipe.text': 'Tawny sẽ xoá {count} ghi chú và {audio} file ghi âm, kèm lời thoại, tóm tắt, việc cần làm, mẫu và cài đặt trên máy này.</p><p>Không thể hoàn tác. Muốn giữ ghi chú thì bấm Sao lưu trước.',
   'wipe.ok': 'Xoá toàn bộ',
+  'wipe.mdFiles': 'Xoá cả các bản Markdown Tawny đã ghi trong {dir}',
   'wipe.done': 'Đã xoá toàn bộ dữ liệu.',
   'wipe.partial': 'Đã xoá trong app nhưng chưa xoá hết trên đĩa. Thoát hẳn Tawny, mở lại rồi bấm Xoá toàn bộ lần nữa.',
   'speaker.changed': 'Đã đổi người đang nói.',

@@ -103,6 +103,9 @@ export interface OpenedFile { name: string; size: number; data?: Uint8Array }
 /** Thông báo hệ thống khi xử lý nền xong hay lỗi lúc cửa sổ ẩn (electron/notify.ts) */
 export interface DoneNotice { noteId: string; title: string; body: string }
 
+/** Một ghi chú gửi cho tiến trình chính (#165): content và assets chỉ có khi tiến trình chính cần ghi (need) */
+export interface MdSyncNote { id: string; date: string; title: string; hash: string; content?: string; assets?: { name: string; data: Uint8Array }[] }
+export type MdSyncResult = { ok: true; written: string[]; renamed: string[]; trashed: string[]; need: string[]; held: number; failed: string[] } | { ok: false; kind: 'not-picked' | 'missing' | 'unsafe' };
 /** Agent CLI trên máy (#55, electron/agents.ts). found null: không tìm thấy lệnh. install: lệnh cài gợi ý (agent có sẵn). */
 export interface AgentInfo { id: string; name: string; template: string; builtin?: boolean; install?: string; found: { path: string; version: string } | null }
 export interface AgentList { supported: boolean; warned: boolean; agents: AgentInfo[] }
@@ -270,6 +273,15 @@ export interface TawnyBridge {
     stop(id: number): Promise<boolean>;
     /** Mở trong Finder một file trong danh sách file đổi của lần chạy id */
     reveal(id: number, file: string): Promise<boolean>;
+  };
+  /** Bản Markdown trong thư mục (#165, electron/md-folder.ts) */
+  mdFolder?: {
+    /** Hộp chọn thư mục native; null khi đóng hộp; error 'app-data' khi chọn thư mục dữ liệu của app */
+    pick(): Promise<{ dir: string } | { error: 'app-data' } | null>;
+    state(): Promise<{ dir: string; missing: boolean } | null>;
+    sync(dir: string, notes: MdSyncNote[], allowTrash?: boolean): Promise<MdSyncResult>;
+    /** Xoá toàn bộ dữ liệu: deleteFiles thì xoá các file app đã ghi; luôn bỏ chỉ mục. Trả số file đã xoá. */
+    wipe(deleteFiles: boolean): Promise<number>;
   };
   diarize?: {
     /** Chạy sherpa-onnx trên WAV 16 kHz mono (seconds: độ dài, để tính quá giờ). `id` do renderer đặt, dùng để huỷ */

@@ -56,8 +56,9 @@ export function closeModal(immediate?: boolean) {
   syncInert();
   const back = lastFocus; lastFocus = null; focusBack(back);
 }
-export function confirmModal({ title, text, okLabel = t('overlays.confirm'), danger = false, onOk }: { title: string; text: string; okLabel?: string; danger?: boolean; onOk: () => void }) {
+/** onOk nhận gốc của hộp (đã đóng): đọc ô chọn trong text, ví dụ "Xoá cả bản Markdown" của Xoá toàn bộ dữ liệu (#165) */
+export function confirmModal({ title, text, okLabel = t('overlays.confirm'), danger = false, onOk }: { title: string; text: string; okLabel?: string; danger?: boolean; onOk: (root: HTMLElement) => void }) {
   openModal({ title, describe: true, body: `<p>${text}</p>`, foot: `<button class="btn" data-action="close-modal">${t('common.cancel')}</button><button class="btn ${danger ? 'btn-danger' : 'btn-primary'}" data-action="confirm-ok">${okLabel}</button>`,
     // Gán onclick (không addEventListener): nút có thể là node còn giữ từ hộp trước khi đổi tại chỗ, phải thay hẳn hành động cũ
-    onOpen(root) { root.querySelector<HTMLElement>('[data-action="confirm-ok"]').onclick = () => { closeModal(); onOk(); }; } });
+    onOpen(root) { root.querySelector<HTMLElement>('[data-action="confirm-ok"]').onclick = () => { closeModal(); onOk(root); }; } });
 }

@@ -1,0 +1,117 @@
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, statSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
+import { expect, test, type ElectronApplication, type Page } from '@playwright/test';
+import { launchApp, STORE_KEY, type Launched } from './launch';
+import { skipSetupSteps } from '../onboard-steps';
+
+/* Bản Markdown trong thư mục (#165) trên bản desktop: thư mục tạm, userData tạm. Hộp chọn thư mục native thay bằng hàm trả thư mục tạm.
+   Tạo, sửa, đổi tên, xoá ghi chú thì file theo kịp trong 10 giây; file không đổi giữ mtime; kho hỏng thì thư mục giữ nguyên;
+   Xoá toàn bộ có ô xoá cả bản Markdown. */
+
+test.describe.configure({ mode: 'serial' });
+// Mỗi bước chờ một lượt đồng bộ (hẹn 5 giây sau lần lưu): một test có tới 4 bước
+test.setTimeout(90_000);
+
+let run: Launched;
+let app: ElectronApplication;
+let page: Page;
+let tmp = '', dir = '';
+const DAY = () => page.evaluate(() => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; });
+const mds = () => (existsSync(dir) ? readdirSync(dir).filter(n => n.endsWith('.md')).sort() : []);
+const SYNC = { timeout: 10_000 };
+
+test.beforeAll(async () => {
+  test.setTimeout(180_000);
+  tmp = realpathSync(mkdtempSync(path.join(tmpdir(), 'tawny-md-e2e-')));
+  dir = path.join(tmp, 'Obsidian vault'); mkdirSync(dir);
+  run = await launchApp();
+  ({ app, page } = run);
+  await app.evaluate(({ dialog }, d) => { (dialog as any).showOpenDialog = async () => ({ canceled: false, filePaths: [d] }); }, dir);
+});
+test.afterAll(async () => { await run?.close(); rmSync(tmp, { recursive: true, force: true }); });
+
+async function newNote(title: string) {
+  await page.evaluate(() => { location.hash = '#/new'; });
+  const t = page.locator('#note-title-input');
+  await t.waitFor();
+  await t.fill(title); await t.blur();
+}
+
+test('bật ở Cài đặt › Dữ liệu: chọn thư mục; ghi chú mẫu không được ghi', async () => {
+  await page.evaluate(() => { location.hash = '#/settings'; });
+  await page.locator('#s-data [data-action="md-folder-pick"]').click();
+  await expect(page.locator('#s-data [data-md-folder]')).toContainText(dir);
+  await page.waitForTimeout(1000);
+  expect(mds()).toEqual([]);
+});
+
+test('tạo, sửa, đổi tên, xoá: file theo kịp trong 10 giây; ghi chú không đổi giữ mtime', async () => {
+  const day = await DAY();
+  await newNote('Họp tuần: kế hoạch/Q1');
+  await expect.poll(mds, SYNC).toEqual([`${day} Họp tuần- kế hoạch-Q1.md`]);
+  const first = path.join(dir, `${day} Họp tuần- kế hoạch-Q1.md`);
+  const text = readFileSync(first, 'utf8');
+  expect(text).toMatch(/^---\ntawny_id: "n-[a-z0-9]+"\ntitle: "Họp tuần: kế hoạch\/Q1"\n/);
+
+  await newNote('Gọi khách');
+  await expect.poll(mds, SYNC).toHaveLength(2);
+  const mtime = statSync(first).mtimeMs;
+
+  // Sửa ghi chú thứ hai: chỉ file của nó đổi
+  await page.locator('#notes-area').fill('Khách cần báo giá trước thứ Sáu');
+  await page.locator('#note-title-input').focus();
+  const second = path.join(dir, `${day} Gọi khách.md`);
+  await expect.poll(() => readFileSync(second, 'utf8'), SYNC).toContain('Khách cần báo giá trước thứ Sáu');
+  expect(statSync(first).mtimeMs).toBe(mtime);
+
+  // Đổi tên
+  await page.locator('#note-title-input').fill('Gọi khách Minh'); await page.locator('#note-title-input').blur();
+  await expect.poll(mds, SYNC).toEqual([`${day} Gọi khách Minh.md`, `${day} Họp tuần- kế hoạch-Q1.md`]);
+
+  // Xoá: file chuyển vào .trash
+  await page.locator('[data-action="open-note-menu"]').click();
+  await page.locator('[data-action="delete-note"]').click();
+  await page.locator('#modal-root [data-action="confirm-ok"]').click();
+  await expect.poll(mds, SYNC).toEqual([`${day} Họp tuần- kế hoạch-Q1.md`]);
+  expect(readdirSync(path.join(dir, '.trash'))).toEqual([`${day} Gọi khách Minh.md`]);
+  expect(readdirSync(dir).filter(n => n.startsWith('.tawny-'))).toEqual([]);
+});
+
+test('kho hỏng (mở bằng dữ liệu mẫu): thư mục Markdown giữ nguyên, không file nào vào .trash', async () => {
+  const before = mds(); const trash = readdirSync(path.join(dir, '.trash'));
+  await page.evaluate(k => { localStorage.setItem(k, '{hỏng'); }, STORE_KEY);
+  await page.reload();
+  // App mở bằng dữ liệu mẫu (kho cũ chép sang tawny-v1-corrupt-*), cài đặt về mặc định nên hiện onboarding. Người dùng đi hết onboarding rồi
+  // vào Cài đặt chọn lại thư mục Markdown ngay trong phiên đó: không đồng bộ dữ liệu dự phòng, ghi chú thật trong thư mục không vào .trash
+  await page.locator('[data-form="ob-name"] button[type="submit"]').click();
+  await page.locator('#ob-agree-field label.check').click();
+  await skipSetupSteps(page);
+  await page.evaluate(() => { location.hash = '#/settings'; });
+  await page.locator('#s-data [data-action="md-folder-pick"]').click();
+  await expect(page.locator('#s-data [data-md-folder]')).toContainText(dir);
+  await page.waitForTimeout(7000);
+  expect(mds()).toEqual(before);
+  expect(readdirSync(path.join(dir, '.trash'))).toEqual(trash);
+});
+
+test('Xoá toàn bộ, chọn xoá cả bản Markdown: file app đã ghi bị xoá, file khác và thư mục giữ; chỉ mục trong userData không còn', async () => {
+  // Mở lại dữ liệu bình thường có thư mục Markdown
+  await page.evaluate(k => { localStorage.removeItem(k); }, STORE_KEY);
+  await page.reload();
+  await page.evaluate(k => { const s = JSON.parse(localStorage.getItem(k) as string); s.settings.onboarded = true; localStorage.setItem(k, JSON.stringify(s)); }, STORE_KEY);
+  await page.reload();
+  await page.evaluate(() => { location.hash = '#/settings'; });
+  await page.locator('#s-data [data-action="md-folder-pick"]').click();
+  await newNote('Ghi chú sẽ xoá');
+  await expect.poll(() => mds().length, SYNC).toBeGreaterThan(0);
+  expect(existsSync(path.join(run.userData, 'md-folder.json'))).toBe(true);
+  await page.evaluate(() => { location.hash = '#/settings'; });
+  await page.locator('#s-data [data-action="wipe-all"]').click();
+  await page.locator('#wipe-md-files').check();
+  await page.locator('#modal-root [data-action="confirm-ok"]').click();
+  await expect(page.locator('#toast-root')).toContainText('All data deleted.');
+  expect(mds()).toEqual([]);
+  expect(existsSync(dir)).toBe(true);
+  expect(existsSync(path.join(run.userData, 'md-folder.json'))).toBe(false);
+});

@@ -110,6 +110,8 @@ export const en = {
 
   // Local agents (#55): native dialogs
   'agents.pickDir': 'Choose the working folder for the agent',
+  'mdFolder.pick': 'Choose a folder for the Markdown copies of your notes',
+  'mdFolder.pickButton': 'Use this folder',
   'agents.save.ok': 'Save command',
   'agents.save.cancel': 'Cancel',
   'agents.save.message': 'Save the agent command “{name}”?',

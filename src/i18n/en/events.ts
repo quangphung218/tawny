@@ -104,6 +104,7 @@ export default {
   'wipe.title': 'Delete all data?',
   'wipe.text': 'Tawny will delete {count, plural, one {# note} other {# notes}} and {audio, plural, one {# recording file} other {# recording files}}, along with transcripts, summaries, tasks, templates and settings on this computer.</p><p>This can’t be undone. To keep your notes, click Back up first.',
   'wipe.ok': 'Delete everything',
+  'wipe.mdFiles': 'Also delete the Markdown copies Tawny wrote in {dir}',
   'wipe.done': 'All data deleted.',
   'wipe.partial': 'Deleted in the app but not fully from disk. Quit Tawny completely, reopen it and click Delete everything again.',
   'speaker.changed': 'Current speaker changed.',

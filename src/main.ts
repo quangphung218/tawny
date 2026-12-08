@@ -48,6 +48,8 @@ import './core/select';
 import './overlays/fields';
 import { listMics, perm } from './recording/devices';
 import { installDrop } from './recording/drop';
+import { onSaved } from './data/save';
+import { scheduleMdSync } from './export/md-folder';
 import { purgeOldAudio } from './recording/files';
 import { render } from './router';
 import { initLocale } from './core/locale';
@@ -78,6 +80,9 @@ if (hadRescue()) void scrubStorage();
 if (isDesktop()) { initMenubar(); initShortcut(); initUpdates(); initKeyNotice(); initAppMenu(); initNotify(); initTranscriptQueue(); }
 // Kéo thả file ghi âm vào cửa sổ; bản desktop nhận thêm file mở từ Finder/Dock (#75)
 installDrop();
+// Bản Markdown trong thư mục (#165): đồng bộ sau mỗi lần lưu, và một lần lúc mở app
+onSaved(() => scheduleMdSync());
+scheduleMdSync();
 // Cửa sổ ẩn thì dừng chuyển động lặp mãi (#70)
 initWindowShown();
 purgeOldAudio();

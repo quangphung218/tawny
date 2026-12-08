@@ -1,0 +1,247 @@
+// @vitest-environment node
+import { existsSync, lstatSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, statSync, symlinkSync, unlinkSync, utimesSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { fileBase, idOfFile, MdFolder, stemOf, type MdSyncNote } from '../../electron/md-folder-core';
+
+/* Bản Markdown trong thư mục (#165), phía tiến trình chính: tên file an toàn, ghi tạm rồi rename, không đi theo symlink,
+   không ghi đè file lạ, nhận lại file theo tawny_id, giữ lại khi một lần đồng bộ chuyển quá nhiều file vào .trash/. */
+
+let tmp = '', dir = '', storeFile = '', md: MdFolder;
+beforeEach(() => {
+  tmp = realpathSync(mkdtempSync(path.join(tmpdir(), 'tawny-md-')));
+  dir = path.join(tmp, 'vault'); mkdirSync(dir);
+  storeFile = path.join(tmp, 'userData', 'md-folder.json');
+  md = new MdFolder(storeFile); md.pick(dir);
+});
+afterEach(() => { rmSync(tmp, { recursive: true, force: true }); });
+
+const fm = (id: string) => `---\ntawny_id: "${id}"\n---\n`;
+const note = (id: string, title: string, body = 'nội dung', date = '2026-12-08'): MdSyncNote => {
+  const content = fm(id) + `# ${title}\n\n${body}\n`;
+  return { id, date, title, hash: `${content.length}:${content}`, content };
+};
+const meta = (n: MdSyncNote): MdSyncNote => ({ id: n.id, date: n.date, title: n.title, hash: n.hash });
+const ls = (d = dir) => readdirSync(d).filter(n => !n.startsWith('.tawny-')).sort();
+const sync = (notes: MdSyncNote[], allowTrash = false) => { const r = md.sync(dir, notes, allowTrash); if (r.ok === false) throw new Error(r.kind); return r; };
+/** Như renderer: lần đầu chỉ gửi hash, lần hai gửi nội dung của ghi chú cần ghi */
+const twoPass = (notes: MdSyncNote[], allowTrash = false) => {
+  const r1 = sync(notes.map(meta), allowTrash);
+  const need = new Set(r1.need);
+  const r2 = sync(notes.map(n => (need.has(n.id) ? n : meta(n))), allowTrash);
+  return { r1, r2 };
+};
+
+describe('tên file', () => {
+  it('ký tự đường dẫn, "..", dấu chấm đầu, emoji, NFD: một tên an toàn nằm ngay trong thư mục', () => {
+    expect(fileBase('2026-12-08', 'Kế hoạch Q1/Q2: bản nháp')).toBe('2026-12-08 Kế hoạch Q1-Q2- bản nháp');
+    expect(fileBase('2026-12-08', '../../etc/passwd')).toBe('2026-12-08 etc-passwd');
+    expect(fileBase('', '..')).toBe('Untitled');
+    expect(fileBase('x', '.hidden')).toBe('hidden');
+    expect(fileBase('2026-12-08', 'Họp 🎉 team')).toBe('2026-12-08 Họp 🎉 team');
+    expect(fileBase('2026-12-08', 'Phỏng vấn'.normalize('NFD'))).toBe('2026-12-08 ' + 'Phỏng vấn'.normalize('NFC'));
+    expect(fileBase('2026-12-08', 'a\u0000b\nc\td')).toBe('2026-12-08 a-b-c-d');
+    // dài: tối đa 200 byte UTF-8, không cắt giữa emoji
+    const long = fileBase('2026-12-08', '🎉'.repeat(100));
+    expect(Buffer.byteLength(long)).toBeLessThanOrEqual(200);
+    expect(long.endsWith('\uD83C')).toBe(false);
+    for (const b of [fileBase('2026-12-08', '../../x'), fileBase('', '/'), fileBase('', '\\..\\..')]) {
+      expect(b).not.toMatch(/[/\\]/); expect(b.startsWith('.')).toBe(false);
+    }
+  });
+
+  it('ghi chú tiêu đề xấu: file nằm ngay trong thư mục, không ra ngoài', () => {
+    twoPass([note('n1', '../../thoat-ra'), note('n2', '/etc/passwd'), note('n3', 'C:\\Windows\\x'), note('n4', '..')]);
+    expect(ls(tmp).sort()).toEqual(['userData', 'vault']);
+    expect(ls()).toHaveLength(4);
+    for (const f of ls()) expect(lstatSync(path.join(dir, f)).isFile()).toBe(true);
+  });
+
+  it('hai ghi chú cùng tiêu đề và ngày: hai tên khác nhau; chỉ khác hoa thường cũng khác nhau (macOS không phân biệt)', () => {
+    twoPass([note('a', 'Standup'), note('b', 'Standup'), note('c', 'STANDUP')]);
+    expect(ls()).toEqual(['2026-12-08 STANDUP (3).md', '2026-12-08 Standup (2).md', '2026-12-08 Standup.md']);
+    expect(idOfFile(path.join(dir, '2026-12-08 Standup.md'))).toBe('a');
+  });
+});
+
+describe('tạo, sửa, đổi tên, xoá', () => {
+  it('tạo: lần đầu cần nội dung (need), lần hai ghi file', () => {
+    const { r1, r2 } = twoPass([note('n1', 'Họp tuần')]);
+    expect(r1.need).toEqual(['n1']);
+    expect(r2.written).toEqual(['n1']);
+    expect(readFileSync(path.join(dir, '2026-12-08 Họp tuần.md'), 'utf8')).toContain('# Họp tuần');
+  });
+
+  it('không đổi: không ghi lại, mtime giữ nguyên; sửa: chỉ ghi file của ghi chú đã sửa', () => {
+    twoPass([note('n1', 'A'), note('n2', 'B')]);
+    const a = path.join(dir, '2026-12-08 A.md'), b = path.join(dir, '2026-12-08 B.md');
+    const old = new Date('2026-01-01T00:00:00Z'); utimesSync(a, old, old); utimesSync(b, old, old);
+    const same = twoPass([note('n1', 'A'), note('n2', 'B')]);
+    expect(same.r1.need).toEqual([]);
+    expect(statSync(a).mtime.getTime()).toBe(old.getTime());
+    const edit = twoPass([note('n1', 'A', 'đã sửa'), note('n2', 'B')]);
+    expect(edit.r2.written).toEqual(['n1']);
+    expect(readFileSync(a, 'utf8')).toContain('đã sửa');
+    expect(statSync(b).mtime.getTime()).toBe(old.getTime());
+  });
+
+  it('đổi tiêu đề: đổi tên file (tìm theo id), không để lại file cũ', () => {
+    twoPass([note('n1', 'Cũ')]);
+    const { r1 } = twoPass([note('n1', 'Mới')]);
+    expect(r1.renamed).toEqual(['n1']);
+    expect(ls()).toEqual(['2026-12-08 Mới.md']);
+  });
+
+  it('xoá ghi chú: file chuyển vào .trash/, không xoá; trùng tên trong .trash thì thêm số', () => {
+    twoPass([note('n1', 'X'), note('n2', 'Y'), note('n3', 'Z'), note('n4', 'W')]);
+    const { r1 } = twoPass([note('n2', 'Y'), note('n3', 'Z'), note('n4', 'W')]);
+    expect(r1.trashed).toEqual(['n1']);
+    expect(ls()).not.toContain('2026-12-08 X.md');
+    expect(ls(path.join(dir, '.trash'))).toEqual(['2026-12-08 X.md']);
+    twoPass([note('n5', 'X'), note('n2', 'Y'), note('n3', 'Z'), note('n4', 'W')]);
+    twoPass([note('n2', 'Y'), note('n3', 'Z'), note('n4', 'W')]);
+    expect(ls(path.join(dir, '.trash'))).toEqual(['2026-12-08 X (2).md', '2026-12-08 X.md']);
+  });
+
+  it('.trash đã có file lạ cùng tên (không phải của app): không ghi đè, thêm số', () => {
+    twoPass([note('n1', 'X'), note('n2', 'Y'), note('n3', 'Z')]);
+    mkdirSync(path.join(dir, '.trash')); writeFileSync(path.join(dir, '.trash', '2026-12-08 X.md'), 'của tôi');
+    twoPass([note('n2', 'Y'), note('n3', 'Z')]);
+    expect(readFileSync(path.join(dir, '.trash', '2026-12-08 X.md'), 'utf8')).toBe('của tôi');
+    expect(ls(path.join(dir, '.trash'))).toEqual(['2026-12-08 X (2).md', '2026-12-08 X.md']);
+  });
+
+  it('file bị xoá ngoài app: lần sau ghi lại', () => {
+    twoPass([note('n1', 'A')]);
+    unlinkSync(path.join(dir, '2026-12-08 A.md'));
+    const { r1, r2 } = twoPass([note('n1', 'A')]);
+    expect(r1.need).toEqual(['n1']); expect(r2.written).toEqual(['n1']);
+    expect(ls()).toEqual(['2026-12-08 A.md']);
+  });
+});
+
+describe('không ghi đè, không đi theo symlink', () => {
+  it('file lạ của người dùng trùng tên: giữ nguyên, ghi chú lấy tên " (2)"', () => {
+    writeFileSync(path.join(dir, '2026-12-08 A.md'), 'của tôi');
+    twoPass([note('n1', 'A')]);
+    expect(readFileSync(path.join(dir, '2026-12-08 A.md'), 'utf8')).toBe('của tôi');
+    expect(ls()).toEqual(['2026-12-08 A (2).md', '2026-12-08 A.md']);
+  });
+
+  it('tên đích là symlink trỏ ra ngoài: thay chính link, file ngoài thư mục không đổi', () => {
+    const outside = path.join(tmp, 'outside.txt'); writeFileSync(outside, 'bí mật');
+    twoPass([note('n1', 'A')]);
+    unlinkSync(path.join(dir, '2026-12-08 A.md'));
+    symlinkSync(outside, path.join(dir, '2026-12-08 A.md'));
+    twoPass([note('n1', 'A', 'mới')]);
+    expect(readFileSync(outside, 'utf8')).toBe('bí mật');
+    expect(lstatSync(path.join(dir, '2026-12-08 A.md')).isSymbolicLink()).toBe(false);
+    expect(readFileSync(path.join(dir, '2026-12-08 A.md'), 'utf8')).toContain('mới');
+  });
+
+  it('symlink lạ trùng tên lúc tạo mới: không coi là file của mình, không ghi qua link', () => {
+    const outside = path.join(tmp, 'outside.md'); writeFileSync(outside, fm('n1'));
+    symlinkSync(outside, path.join(dir, '2026-12-08 A.md'));
+    twoPass([note('n1', 'A', 'mới')]);
+    expect(readFileSync(outside, 'utf8')).toBe(fm('n1'));
+    expect(ls()).toContain('2026-12-08 A (2).md');
+  });
+
+  it('thư mục bị thay bằng symlink, hay bị xoá: không ghi gì (missing)', () => {
+    twoPass([note('n1', 'A')]);
+    const other = path.join(tmp, 'other'); mkdirSync(other);
+    rmSync(dir, { recursive: true }); symlinkSync(other, dir);
+    expect(md.sync(dir, [note('n1', 'A', 'mới')])).toEqual({ ok: false, kind: 'missing' });
+    expect(readdirSync(other)).toEqual([]);
+    unlinkSync(dir);
+    expect(md.sync(dir, [note('n1', 'A')])).toEqual({ ok: false, kind: 'missing' });
+    expect(md.state()).toEqual({ dir, missing: true });
+  });
+
+  it('.trash là symlink: không chuyển file vào đó, file giữ nguyên chỗ cũ', () => {
+    twoPass([note('n1', 'A'), note('n2', 'B'), note('n3', 'C')]);
+    const outside = path.join(tmp, 'outside-trash'); mkdirSync(outside);
+    symlinkSync(outside, path.join(dir, '.trash'));
+    const { r1 } = twoPass([note('n2', 'B'), note('n3', 'C')]);
+    expect(r1.failed).toEqual(['n1']);
+    expect(readdirSync(outside)).toEqual([]);
+    expect(ls()).toContain('2026-12-08 A.md');
+  });
+
+  it('assets là symlink: không ghi ảnh; tên ảnh lạ (đường dẫn) bị bỏ', () => {
+    const outside = path.join(tmp, 'outside-assets'); mkdirSync(outside);
+    symlinkSync(outside, path.join(dir, 'assets'));
+    const n = { ...note('n1', 'A'), assets: [{ name: 'img-1.png', data: new Uint8Array([1]) }] };
+    md.sync(dir, [n]);
+    expect(readdirSync(outside)).toEqual([]);
+    unlinkSync(path.join(dir, 'assets'));
+    md.sync(dir, [{ ...note('n1', 'A', 'khác'), assets: [{ name: '../thoat.png', data: new Uint8Array([1]) }, { name: 'ok_1.png', data: new Uint8Array([2]) }] }]);
+    expect(ls(path.join(dir, 'assets'))).toEqual(['ok_1.png']);
+    expect(existsSync(path.join(dir, 'thoat.png'))).toBe(false);
+  });
+
+  it('thư mục khác thư mục đã chọn: từ chối (not-picked)', () => {
+    expect(md.sync(tmp, [note('n1', 'A')])).toEqual({ ok: false, kind: 'not-picked' });
+  });
+});
+
+describe('chỉ mục mất, tắt rồi bật lại, dữ liệu dự phòng', () => {
+  it('chỉ mục mất (cài lại app, Xoá toàn bộ mà giữ file): nhận lại file theo tawny_id, không sinh " (2)"', () => {
+    twoPass([note('n1', 'A'), note('n2', 'B')]);
+    md.reset(); md = new MdFolder(storeFile); md.pick(dir);
+    twoPass([note('n1', 'A', 'mới'), note('n2', 'B')]);
+    expect(ls()).toEqual(['2026-12-08 A.md', '2026-12-08 B.md']);
+    expect(readFileSync(path.join(dir, '2026-12-08 A.md'), 'utf8')).toContain('mới');
+  });
+
+  it('chọn lại cùng thư mục giữ chỉ mục (bật lại không ghi lại file không đổi); thư mục khác thì chỉ mục mới', () => {
+    twoPass([note('n1', 'A')]);
+    md.pick(dir);
+    expect(sync([meta(note('n1', 'A'))]).need).toEqual([]);
+    const d2 = path.join(tmp, 'vault2'); mkdirSync(d2); md.pick(d2);
+    expect(md.sync(d2, [meta(note('n1', 'A'))])).toMatchObject({ ok: true, need: ['n1'] });
+  });
+
+  it('một lần đồng bộ chuyển hơn nửa chỉ mục vào .trash/: giữ lại, báo held; allowTrash thì chuyển', () => {
+    twoPass([note('n1', 'A'), note('n2', 'B'), note('n3', 'C'), note('n4', 'D')]);
+    const { r1 } = twoPass([note('s1', 'Dữ liệu mẫu')]);
+    expect(r1.held).toBe(4);
+    expect(ls()).toEqual(['2026-12-08 A.md', '2026-12-08 B.md', '2026-12-08 C.md', '2026-12-08 D.md', '2026-12-08 Dữ liệu mẫu.md']);
+    const again = twoPass([note('s1', 'Dữ liệu mẫu')], true);
+    expect(again.r1.trashed.sort()).toEqual(['n1', 'n2', 'n3', 'n4']);
+  });
+
+  it('xoá ít ghi chú (không quá nửa, hay chỉ 1–2 file) thì chuyển ngay', () => {
+    twoPass([note('n1', 'A'), note('n2', 'B')]);
+    expect(twoPass([]).r1.trashed.sort()).toEqual(['n1', 'n2']);
+  });
+});
+
+describe('Xoá toàn bộ dữ liệu', () => {
+  it('deleteFiles: xoá đúng file app đã ghi (ghi chú, ảnh, .trash), giữ file khác và thư mục của người dùng; bỏ chỉ mục', () => {
+    writeFileSync(path.join(dir, 'ghi-chu-rieng.md'), 'của tôi');
+    md.sync(dir, [{ ...note('n1', 'A'), assets: [{ name: 'img-1.png', data: new Uint8Array([1]) }] }, note('n2', 'B'), note('n3', 'C')]);
+    twoPass([note('n1', 'A'), note('n3', 'C')]);
+    expect(md.wipe(true)).toBe(4);
+    expect(ls()).toEqual(['ghi-chu-rieng.md']);
+    expect(existsSync(storeFile)).toBe(false);
+  });
+
+  it('không chọn xoá file: file giữ nguyên, chỉ mục (chứa tiêu đề) bị bỏ', () => {
+    twoPass([note('n1', 'Họp mật')]);
+    expect(md.wipe(false)).toBe(0);
+    expect(ls()).toEqual(['2026-12-08 Họp mật.md']);
+    expect(existsSync(storeFile)).toBe(false);
+    expect(md.state()).toBeNull();
+  });
+});
+
+describe('ghi an toàn', () => {
+  it('không để lại file tạm; chỉ mục ghi bằng rename (JSON đọc được)', () => {
+    twoPass([note('n1', 'A')]);
+    expect(readdirSync(dir).filter(n => n.startsWith('.tawny-'))).toEqual([]);
+    expect(JSON.parse(readFileSync(storeFile, 'utf8')).files.n1.name).toBe('2026-12-08 A.md');
+    expect(stemOf('2026-12-08 A (12).md')).toBe('2026-12-08 A');
+  });
+});

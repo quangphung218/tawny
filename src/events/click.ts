@@ -15,6 +15,7 @@ import { AudioDB } from '../data/audio-db';
 import { moveNote } from '../data/folders';
 import { folderOf, noteById, sortedNotes, templateOf, uid, whoName } from '../data/query';
 import { isRecurring, rememberRecurring, titleKey } from '../docs/templates';
+import { cancelMdSync, mdFolderDir, pickMdFolder, turnOffMdFolder } from '../export/md-folder';
 import { dropDraft, save } from '../data/save';
 import { migrate } from '../data/migrate';
 import { backupName, makeBackupFull } from '../data/backup';
@@ -73,8 +74,10 @@ import { scrubStorage, staleScrub } from '../data/compact';
 /** Xoá ghi chú, lời thoại, file ghi âm và cài đặt trên máy rồi về trạng thái người mới (không nạp dữ liệu mẫu).
     Bản desktop (#93): tiến trình chính xoá thêm kho lưu khỏi đĩa (localStorage.removeItem để lại bản cũ trong file LevelDB);
     Promise trả false khi tiến trình chính chưa xoá được trên đĩa (người gọi báo lỗi thay vì báo đã xoá). */
-export function wipeAll(): Promise<boolean> {
+export function wipeAll(opts: { mdFiles?: boolean } = {}): Promise<boolean> {
   if (rec.active) recStop({ silentReview: true, discard: true });
+  // Bản Markdown (#165): huỷ lần đồng bộ đang hẹn để lô cũ không ghi lại sau khi xoá
+  cancelMdSync(); const md = bridge()?.mdFolder;
   // Trước replaceState: deleteKey cần hồ sơ cũ, Keychain (bản desktop) vẫn giữ key sau khi state mới thay vào
   const profiles = aiCfg().profiles;
   [...STT_PROVIDERS, ...LLM_PROVIDERS].forEach(p => deleteKey(profiles, p.id));
@@ -92,7 +95,9 @@ export function wipeAll(): Promise<boolean> {
   if (!wipe) return Promise.resolve(true);
   // clearStorageData đóng mọi kết nối IndexedDB của trang: bỏ handle AudioDB trước và sau, để ghi âm, nhập file
   // trong cùng phiên mở kết nối mới. Ghi lại trạng thái trống sau khi xoá trên đĩa: kho rỗng thì lần mở sau load() nạp dữ liệu mẫu
-  return cleared.then(() => { AudioDB.forget(); MediaDB.forget(); return wipe(); })
+  // Thư mục Markdown: xoá các file app đã ghi nếu người dùng chọn, rồi bỏ chỉ mục (cần chỉ mục để biết file nào), trước tawny:wipe
+  return cleared.then(() => md ? md.wipe(!!opts.mdFiles).catch(() => 0) : 0)
+    .then(() => { AudioDB.forget(); MediaDB.forget(); return wipe(); })
     .then(ok => ok !== false, () => false)
     .then(ok => { AudioDB.forget(); MediaDB.forget(); save(); return ok; });
 }
@@ -306,6 +311,8 @@ export function onClick(e) {
     case 'export-all': download(allNotesFileName(), sortedNotes().map(noteMarkdown).join('\n\n---\n\n')); toast(t('events.export.allDownloading', { count: state.notes.length })); break;
     case 'backup': { const name = backupName(); toast(t('events.export.backupDownloading', { count: state.notes.length })); void makeBackupFull().then(text => download(name, text, 'application/json')); break; }
     case 'restore': pickBackupFile(); break;
+    case 'md-folder-pick': void pickMdFolder().then(ok => { if (ok) render(); }); break;
+    case 'md-folder-off': turnOffMdFolder(); render(); break;
     case 'duplicate-note': { const c = JSON.parse(JSON.stringify(n)); c.id = uid('n'); c.title = t('events.duplicate.title', { title: n.title }); c.calendar = false; delete c.chat; delete c.audio; delete c.folderSuggest; state.notes.unshift(c); save(); closeModal(); go('note/' + c.id); toast(t('events.duplicate.done')); break; }
     case 'clear-transcript': confirmModal({ title: t('events.clearTranscript.title'), text: t('events.clearTranscript.text', { count: n.transcript.length, title: esc(n.title) }), okLabel: t('events.clearTranscript.ok'), danger: true, onOk() { n.transcript = []; save(); void scrubStorage(); render(); toast(t('events.clearTranscript.done')); } }); break;
     case 'delete-note': confirmModal({ title: t('events.deleteNote.title'), text: t('events.deleteNote.text', { title: esc(n.title) }), okLabel: t('events.deleteNote.ok'), danger: true, onOk() { if (rec.active && rec.noteId === n.id) recStop({ silentReview: true, discard: true }); dropAudio(n); state.notes = state.notes.filter(x => x.id !== n.id); save(); void scrubStorage(); void gcMedia(); go('notes'); toast(t('events.deleteNote.done'), 'info'); } }); break;
@@ -325,7 +332,10 @@ export function onClick(e) {
     case 'reset-data': confirmModal({ title: t('events.resetDemo.title'), text: t('events.resetDemo.text'), okLabel: t('events.resetDemo.ok'), danger: true, onOk() { if (rec.active) recStop({ silentReview: true, discard: true }); AudioDB.clear().catch(() => {}); void clearMedia(); Object.keys(audioURLs).forEach(k => { URL.revokeObjectURL(audioURLs[k]); delete audioURLs[k]; }); localStorage.removeItem(STORE_KEY); dropDraft(); clearStoreIssue(); replaceState(migrate(fresh())); save(); staleScrub(); void scrubStorage(); go('home'); render(); void applySavedShortcut(); toast(t('events.resetDemo.done'), 'info'); } }); break;
     case 'wipe-all': {
       const count = state.notes.length; const files = state.notes.filter(x => x.audio).length;
-      confirmModal({ title: t('events.wipe.title'), text: t('events.wipe.text', { count, audio: files }), okLabel: t('events.wipe.ok'), danger: true, onOk() { void wipeAll().then(ok => ok ? toast(t('events.wipe.done'), 'info') : toast(t('events.wipe.partial'), 'error', 8000)); } });
+      // Đang lưu bản Markdown (#165): hỏi có xoá cả các file trong thư mục không (mặc định giữ)
+      const mdDir = mdFolderDir();
+      const mdAsk = mdDir ? `</p><p><label class="od-row" style="--od-gap:8px"><input type="checkbox" id="wipe-md-files"><span>${t('events.wipe.mdFiles', { dir: esc(mdDir) })}</span></label>` : '';
+      confirmModal({ title: t('events.wipe.title'), text: t('events.wipe.text', { count, audio: files }) + mdAsk, okLabel: t('events.wipe.ok'), danger: true, onOk(root) { const mdFiles = !!root.querySelector<HTMLInputElement>('#wipe-md-files')?.checked; void wipeAll({ mdFiles }).then(ok => ok ? toast(t('events.wipe.done'), 'info') : toast(t('events.wipe.partial'), 'error', 8000)); } });
       // Hộp xoá: focus vào Huỷ (nút đầu của chân hộp) thay vì nút xác nhận
       { const c = $('#modal-root .modal-foot [data-action="close-modal"]'); if (c) c.focus(); }
       break;

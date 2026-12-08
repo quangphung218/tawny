@@ -99,6 +99,8 @@ export interface Settings {
   /** Thông báo hệ thống khi xử lý nền xong hay lỗi lúc cửa sổ ẩn (bản desktop, #76). Thiếu là bật */
   notifyDone?: boolean;
   calendars: Record<string, boolean>;
+  /** Bản Markdown của ghi chú trong thư mục (#165, bản desktop): thư mục đã chọn; thiếu là tắt */
+  mdFolder?: { dir: string };
   /** Mẫu đã nhớ cho cuộc họp lặp (#159): tiêu đề đã chuẩn hoá (docs/templates.ts titleKey) → id mẫu */
   tplRecurring?: Record<string, string>;
   mic?: string; systemAudio?: boolean;

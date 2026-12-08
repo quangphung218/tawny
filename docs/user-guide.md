@@ -355,7 +355,9 @@ All notes, transcripts and recordings are stored only on this computer.
 
 **Backup and restore:** **Settings › Data › Backup** downloads a `.json` file with your notes, folders, tags, templates and settings. It does not include audio files or API keys. **Restore…** reads that file back; Tawny asks before replacing what you have, and keeps your data untouched if the file is damaged or comes from a newer version.
 
-**Delete:** a note from its **⋯** menu (with its transcript, audio and summary; cannot be undone); all recordings from **Settings › Data › Delete all** (notes and transcripts stay); everything from **Settings › Data › Delete everything**. **Settings › Privacy › Auto-delete recordings** removes audio after 7, 30 or 90 days.
+**Markdown copy in a folder (desktop):** **Settings › Data › Markdown copy in a folder › Choose folder…** keeps one `.md` file per note in a folder you pick, such as an Obsidian vault. Each file starts with front matter (title, date, attendees, tags, folder, source) followed by the summary, your notes and the transcript. Tawny writes about 5 seconds after a change, renames the file when you rename the note, and moves the file of a deleted note to `.trash/` inside that folder. Tawny overwrites these files, so edit notes in Tawny. Sample notes are not written. If many notes disappear at once (for example after restoring an older backup), Tawny asks before moving their files. A warning appears when the folder is synced by iCloud Drive, Dropbox, Google Drive or OneDrive. **Turn off** stops writing and leaves the files in place.
+
+**Delete:** a note from its **⋯** menu (with its transcript, audio and summary; cannot be undone); all recordings from **Settings › Data › Delete all** (notes and transcripts stay); everything from **Settings › Data › Delete everything** (tick **Also delete the Markdown copies** to remove the files Tawny wrote in the Markdown folder; your other files there stay). **Settings › Privacy › Auto-delete recordings** removes audio after 7, 30 or 90 days.
 
 ## Settings
 

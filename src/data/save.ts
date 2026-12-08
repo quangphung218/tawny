@@ -29,6 +29,10 @@ function cancelScheduled() {
   idleTimer = maxTimer = null;
 }
 
+/** Chạy sau mỗi lần save() ghi được xuống bộ nhớ (#165: hẹn đồng bộ bản Markdown, src/export/md-folder.ts) */
+const savedListeners: (() => void)[] = [];
+export function onSaved(cb: () => void) { savedListeners.push(cb); }
+
 // Tách khỏi store.ts để core/state.ts gọi load() lúc khởi tạo mà không tạo import vòng.
 /** Ghi cả state vào localStorage ngay (đồng bộ). Huỷ lần lưu gộp đang chờ vì lần ghi này đã gồm thay đổi đó.
     Trả true khi đã ghi. */
@@ -36,13 +40,15 @@ export function save(): boolean {
   cancelScheduled();
   // Dữ liệu hỏng chưa sao lưu được: không ghi đè bản cũ cho tới khi người dùng Đặt lại hay Xoá toàn bộ dữ liệu
   if (storeIssue.kind === 'blocked') return false;
-  try { localStorage.setItem(STORE_KEY, JSON.stringify(state)); warned = false; dirty = false; dropDraft(); return true; } catch (e) {
+  try { localStorage.setItem(STORE_KEY, JSON.stringify(state)); warned = false; dirty = false; dropDraft(); } catch (e) {
     // Ghi không được thì giữ cờ dirty: lần flush sau (rời ô, ẩn cửa sổ, đóng trang) thử lại
     if (warned) return false;
     warned = true;
     toast(t('data.save.full'), 'error', 8000);
     return false;
   }
+  for (const cb of savedListeners) { try { cb(); } catch (e) { /* người nghe lỗi không làm hỏng lần lưu */ } }
+  return true;
 }
 
 /** Đánh dấu state đã đổi, hẹn lưu gộp. Dùng cho chỗ chạy theo từng phím gõ (ô tiêu đề, ô ghi chú tay): ghi cả kho mỗi phím tốn

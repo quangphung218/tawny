@@ -529,11 +529,19 @@ Mục chưa dùng được thì mờ đi, kèm lý do: **Chưa tóm tắt**, **C
 
 **Xuất tất cả.** **Cài đặt** › **Dữ liệu** › **Xuất Markdown**: một file để đọc, không khôi phục được.
 
+**Bản Markdown trong thư mục (bản desktop).** **Cài đặt** › **Dữ liệu** › **Bản Markdown trong thư mục** › **Chọn thư mục…**: mỗi ghi chú có một file `.md` trong thư mục bạn chọn, ví dụ vault Obsidian.
+
+- Đầu file là front matter (tiêu đề, ngày, người dự, nhãn, thư mục, nguồn), tiếp theo là bản tóm tắt, ghi chú tay và lời thoại.
+- Tawny ghi khoảng 5 giây sau khi ghi chú thay đổi. Đổi tên ghi chú thì file đổi tên theo. Xoá ghi chú thì file chuyển vào `.trash/` trong thư mục đó.
+- Tawny ghi đè các file này, nên hãy sửa ghi chú trong Tawny. Ghi chú mẫu không được ghi.
+- Nhiều ghi chú biến mất cùng lúc (ví dụ sau khi khôi phục bản sao lưu cũ) thì Tawny hỏi trước khi chuyển file của chúng vào `.trash/`.
+- Thư mục do iCloud Drive, Dropbox, Google Drive hay OneDrive đồng bộ thì Tawny báo bản sao sẽ rời khỏi máy. **Tắt** dừng ghi, các file đã có vẫn giữ.
+
 **Xoá.**
 
 - Một ghi chú: nút ba chấm › **Xoá ghi chú**, rồi xác nhận. Ghi chú bị xoá cùng lời thoại, file ghi âm và bản tóm tắt, không hoàn tác được.
 - Mọi file ghi âm: **Cài đặt** › **Dữ liệu** › **Xoá hết**. Lời thoại và ghi chú vẫn giữ.
-- Toàn bộ dữ liệu: **Cài đặt** › **Dữ liệu** › **Xoá toàn bộ**. Muốn giữ ghi chú thì bấm **Sao lưu** trước.
+- Toàn bộ dữ liệu: **Cài đặt** › **Dữ liệu** › **Xoá toàn bộ**. Muốn giữ ghi chú thì bấm **Sao lưu** trước. Đánh dấu **Xoá cả các bản Markdown Tawny đã ghi** thì các file Tawny đã ghi trong thư mục Markdown cũng bị xoá; file khác của bạn trong thư mục đó vẫn giữ.
 - Tự xoá file ghi âm sau 7, 30 hoặc 90 ngày: **Cài đặt** › **Quyền riêng tư** › **Tự xoá file ghi âm**.
 
 ## Cài đặt

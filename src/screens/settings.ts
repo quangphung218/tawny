@@ -27,6 +27,7 @@ import { browserGuide, getMic, listMics, micErrKind, micOptions, micPermState, p
 import { SYSAUDIO_PERM_GUIDE } from '../recording/sysaudio';
 import { packState, PACK_TEXT } from '../transcript/pack';
 import { settingsSection } from './settings-nav';
+import { cloudFolder, mdFolderAvailable, mdFolderDir, mdStatus } from '../export/md-folder';
 import { getLocale, intlLocale, LANGUAGE_NAMES, LOCALES, t } from '../i18n';
 
 /* =====================================================================
@@ -106,6 +107,7 @@ export function renderSettings() {
           ${row(t('settings.data.backupTitle'), t('settings.data.backupHint'), `<button class="btn btn-sm" data-action="backup">${icon('download', 'icon icon-sm')}${t('settings.data.backupButton')}</button>`)}
           ${row(t('settings.data.restoreTitle'), t('settings.data.restoreHint'), `<button class="btn btn-sm" data-action="restore">${icon('upload', 'icon icon-sm')}${t('settings.data.restoreButton')}</button>`)}
           ${row(t('settings.data.exportTitle'), t('settings.data.exportHint'), `<button class="btn btn-sm" data-action="export-all">${icon('download', 'icon icon-sm')}${t('settings.data.exportButton')}</button>`)}
+          ${mdFolderAvailable() ? mdFolderRow(row) : ''}
           ${row(t('settings.data.audioTitle'), t(isDesktop() ? 'settings.data.audioHintDesktop' : 'settings.data.audioHintWeb', { count: audioCount, size: audioSize }),`<span class="od-row" style="--od-gap:8px"><a class="btn btn-sm" href="#/recordings">${icon('mic', 'icon icon-sm')}${t('settings.data.view')}</a><button class="btn btn-sm btn-ghost" data-action="clear-audio-all" ${state.notes.some(n => n.audio) ? '' : 'aria-disabled="true"'}>${icon('trash', 'icon icon-sm')}${t('settings.data.clearAudio')}</button></span>`)}
           ${referencedIds(state.notes).size ? row(t('media.settings.title'), `<span data-media-usage>${t('settings.storage.calculating')}</span>`, `<button class="btn btn-sm btn-ghost" data-action="media-clear">${icon('trash', 'icon icon-sm')}${t('media.settings.clear')}</button>`) : ''}
           ${isDesktop()
@@ -311,3 +313,13 @@ export async function micTestToggle(btn) {
   tick(); btn.setAttribute('aria-pressed', 'true'); btn.innerHTML = `${icon('stop', 'icon icon-sm')}${t('settings.mic.stopTest')}`; toast(t('settings.mic.testToast'), 'info', 2500);
 }
 export function micTestStop() { cancelAnimationFrame(micTest.raf); if (micTest.stream) micTest.stream.getTracks().forEach(tr => tr.stop()); if (micTest.ctx) micTest.ctx.close().catch(() => {}); Object.assign(micTest, { stream: null, ctx: null, raf: null }); }
+
+/** Cài đặt › Dữ liệu › Bản Markdown trong thư mục (#165, bản desktop): chọn, đổi, tắt; báo thư mục nằm trong dịch vụ đồng bộ đám mây */
+function mdFolderRow(row: (title: string, hint: string, control: string) => string): string {
+  const dir = mdFolderDir();
+  if (!dir) return row(t('settings.data.mdTitle'), t('settings.data.mdHintOff'), `<button class="btn btn-sm" data-action="md-folder-pick">${icon('folder', 'icon icon-sm')}${t('settings.data.mdPick')}</button>`);
+  const notes = [t('settings.data.mdHintOn', { dir: `<code class="md-dir">${esc(dir)}</code>` })];
+  if (mdStatus.kind === 'missing' || mdStatus.kind === 'not-picked') notes.push(`<span class="md-warn">${t('settings.data.mdMissing')}</span>`);
+  if (cloudFolder(dir)) notes.push(`<span class="md-cloud">${t('settings.data.mdCloud')}</span>`);
+  return `<div data-md-folder>${row(t('settings.data.mdTitle'), notes.join('<br>'), `<span class="od-row" style="--od-gap:8px"><button class="btn btn-sm" data-action="md-folder-pick">${icon('folder', 'icon icon-sm')}${t('settings.data.mdChange')}</button><button class="btn btn-sm btn-ghost" data-action="md-folder-off">${t('settings.data.mdOff')}</button></span>`)}</div>`;
+}
