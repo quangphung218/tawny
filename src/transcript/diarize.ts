@@ -36,7 +36,8 @@ export function shouldDiarize(n: Note) {
 export function assignSpeakers(lines: TranscriptLine[], segs: DiarizeSegment[], duration: number): TranscriptLine[] {
   const ids = new Map<number, string>();
   return lines.map((l, i) => {
-    if (l[0] !== OTHER_SPEAKER) return l;
+    // Người nói đã đổi tay (#153, cờ 2 ở phần tử thứ 5, transcript/edit.ts EDIT_SPK): giữ nguyên
+    if (l[0] !== OTHER_SPEAKER || ((typeof l[4] === 'number' ? l[4] : 0) & 2)) return l;
     const from = l[2] || 0; const next = i + 1 < lines.length ? lines[i + 1][2] || 0 : duration; const to = Math.max(from + 1, next);
     const ov = new Map<number, number>();
     for (const [s, e, k] of segs) { const d = Math.min(e, to) - Math.max(s, from); if (d > 0) ov.set(k, (ov.get(k) || 0) + d); }
@@ -49,12 +50,19 @@ export function assignSpeakers(lines: TranscriptLine[], segs: DiarizeSegment[], 
 }
 
 let lastId = 0;
+/** Ghi chú đang tách người nói: lời thoại sắp được chia lại, chưa cho sửa (transcript/edit.ts) */
+const active = new Set<string>();
+export const diarizeRunning = (noteId: string) => active.has(noteId);
 /** Chạy tách người nói cho ghi chú, hiện bước 'Đang tách người nói' trên thanh xử lý (Huỷ được). Trả true khi đã chia lại lời thoại.
     load trả WAV 16 kHz mono của kênh máy (kênh 1 của file 'mic+system', recording/capture.ts) và độ dài (giây);
     whisper.ts lấy từ bản đã giải mã cho whisper.cpp (toWav16k), không giải mã file lần hai. */
 export async function diarizeNote(noteId: string, load: (n: Note) => Promise<{ wav: Uint8Array; seconds: number }>): Promise<boolean> {
   const n = noteById(noteId); const api = bridge()?.diarize;
   if (!n || !api || !shouldDiarize(n)) return false;
+  active.add(noteId);
+  try { return await runDiarize(noteId, n, api, load); } finally { active.delete(noteId); }
+}
+async function runDiarize(noteId: string, n: Note, api: NonNullable<NonNullable<ReturnType<typeof bridge>>['diarize']>, load: (n: Note) => Promise<{ wav: Uint8Array; seconds: number }>): Promise<boolean> {
   const id = ++lastId; const ctrl = new AbortController();
   ctrl.signal.addEventListener('abort', () => api.abort(id));
   procStart(n, t('transcript.diarize.stage'), t('transcript.diarize.loading'), ctrl);

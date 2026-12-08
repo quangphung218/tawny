@@ -108,7 +108,12 @@ export function mergeTurns(lines: TranscriptLine[], gap = 1.5): TranscriptLine[]
   for (const l of lines) {
     const p = out[out.length - 1];
     const pEnd = p ? (p[3] ?? p[2] ?? 0) : 0;
-    if (p && p[0] === l[0] && l[2] != null && l[2] - pEnd <= gap) { out[out.length - 1] = [p[0], `${p[1]} ${l[1]}`.trim(), p[2], Math.max(pEnd, l[3] ?? l[2])]; continue; }
+    if (p && p[0] === l[0] && l[2] != null && l[2] - pEnd <= gap) {
+      // Cờ sửa tay (#153, phần tử thứ 5) của dòng gộp: có ở dòng nào thì giữ
+      const f = (p[4] || 0) | (l[4] || 0);
+      const m: TranscriptLine = [p[0], `${p[1]} ${l[1]}`.trim(), p[2], Math.max(pEnd, l[3] ?? l[2])]; if (f) m[4] = f;
+      out[out.length - 1] = m; continue;
+    }
     out.push([...l] as TranscriptLine);
   }
   return out;

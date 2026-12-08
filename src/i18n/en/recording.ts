@@ -166,4 +166,6 @@ export default {
   'review.savedDropped': 'Transcript saved and audio file deleted.',
   'review.saved': 'Recording saved.',
   'sysPermGuide': 'Open System Settings › Privacy & Security › Screen & System Audio Recording, turn on Tawny, then record again.',
+  'speakers.title': 'Speakers',
+  'speakers.saved': 'Speaker names saved.',
 } satisfies Record<string, string>;

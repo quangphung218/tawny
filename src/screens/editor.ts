@@ -30,6 +30,7 @@ import { audioExt, audioURL } from '../recording/files';
 import { attachTimes, lineTime, TIME_KEYS } from '../transcript/times';
 import { ensureLine, markPlaying, tWindow, windowAttrs, windowLines } from '../transcript/window';
 import { avatar, avatars, mascot, statusBadge } from '../shell/widgets';
+import { barCurLine, barMatches, editingLine, lineEdited, summaryStale } from '../transcript/edit';
 import { folderSuggestHtml } from './folder-suggest';
 import { noteFolderItems } from './folders';
 import { tagClusterHtml } from './tags';
@@ -116,7 +117,21 @@ export function transcriptPaneHtml(n) {
   const body = lines ? `<div class="transcript" id="transcript-list" role="list" aria-label="${t('editor.t.listLabel')}" ${windowAttrs(n, w)}>${lines}${isRec && !rec.paused ? `<div class="t-line t-live"><span></span><span class="od-field"><span class="t-typing" aria-label="${t('editor.t.listening')}"><i></i><i></i><i></i></span><span class="t-interim" id="t-interim" aria-live="polite"></span></span></div>` : ''}</div>`
     : isRec ? `<div class="listen-state">${mascot(rec.paused ? 'idle' : 'listening')}<strong>${rec.paused ? t('editor.t.paused') : t('editor.t.listeningNow')}</strong><span class="small">${n.tsource === 'whisper-pending' && !liveOn() ? (usesBundled() && whisperModelMissingNow() ? t('editor.t.whisperNoModel') : t('editor.t.whisperAfter')) : t('editor.t.appearsHere')}</span><span class="t-interim" id="t-interim" aria-live="polite"></span></div>`
     : `<div class="listen-state">${mascot('sleep')}<strong>${t('editor.t.none')}</strong><span class="small">${t('editor.t.noneHint')}</span>${rec.active ? '' : `<span class="od-cluster" style="--od-gap:8px;justify-content:center"><button class="btn btn-primary btn-sm" data-action="rec-start" data-note="${esc(n.id)}">${icon('mic', 'icon icon-sm')}${t('editor.t.recordNow')}</button><button class="btn btn-sm" data-action="import-audio" data-note="${esc(n.id)}">${icon('download', 'icon icon-sm')}${t('editor.t.upload')}</button></span>`}</div>`;
-  return `<div class="pane-head"><h2>${t('editor.t.heading')}</h2>${n.transcript.length ? `<span class="small muted od-nowrap t-count">${t('editor.t.count', { count: n.transcript.length })}</span><button class="btn btn-icon btn-sm" data-action="copy-transcript" data-note="${esc(n.id)}" aria-label="${t('editor.t.copy')}">${icon('copy', 'icon icon-sm')}</button>` : ''}</div>${isRec ? micWarnHtml('pane') : ''}${audioStripHtml(n)}${tSourceHtml(n)}${marksHtml(n)}<div class="pane-body" id="transcript-body">${body}</div>`;
+  return `<div class="pane-head"><h2>${t('editor.t.heading')}</h2>${n.transcript.length ? `<span class="small muted od-nowrap t-count">${t('editor.t.count', { count: n.transcript.length })}</span><button class="btn btn-icon btn-sm" data-action="t-find-open" data-note="${esc(n.id)}" aria-label="${t('transcript.find.open')}" aria-keyshortcuts="${IS_MAC ? 'Meta+F' : 'Control+F'}" aria-expanded="${ui.tBar && ui.tBar.id === n.id ? 'true' : 'false'}" aria-controls="t-find">${icon('search', 'icon icon-sm')}</button><button class="btn btn-icon btn-sm" data-action="copy-transcript" data-note="${esc(n.id)}" aria-label="${t('editor.t.copy')}">${icon('copy', 'icon icon-sm')}</button>` : ''}</div>${findBarHtml(n)}${isRec ? micWarnHtml('pane') : ''}${audioStripHtml(n)}${tSourceHtml(n)}${marksHtml(n)}<div class="pane-body" id="transcript-body">${body}</div>`;
+}
+/* Thanh tìm và thay của lời thoại (#153, transcript/edit.ts) */
+function findBarHtml(n) {
+  const b = ui.tBar && ui.tBar.id === n.id ? ui.tBar : null; if (!b || !n.transcript.length) return '';
+  const ms = barMatches(n); const cur = ms.length ? Math.min(b.cur, ms.length - 1) + 1 : 0;
+  const none = !ms.length ? 'aria-disabled="true"' : '';
+  return `<div class="t-find" id="t-find" role="search" aria-label="${t('transcript.find.label')}">
+    <div class="t-find-row"><label class="sr-only" for="t-find-q">${t('transcript.find.q')}</label><input class="input od-fill" id="t-find-q" data-tfind="q" value="${esc(b.q)}" placeholder="${t('transcript.find.q')}" autocomplete="off" spellcheck="false">
+      <span class="small muted od-nowrap t-find-count" aria-live="polite">${b.q.trim() ? t('transcript.find.count', { cur, total: ms.length }) : ''}</span>
+      <button type="button" class="btn btn-icon btn-sm" data-action="t-find-prev" aria-label="${t('transcript.find.prev')}" ${none}>${icon('chevron', 'icon icon-sm t-find-up')}</button><button type="button" class="btn btn-icon btn-sm" data-action="t-find-next" aria-label="${t('transcript.find.next')}" ${none}>${icon('chevron', 'icon icon-sm t-find-down')}</button><button type="button" class="btn btn-icon btn-sm btn-ghost" data-action="t-find-close" aria-label="${t('transcript.find.close')}">${icon('x', 'icon icon-sm')}</button></div>
+    <div class="t-find-row"><label class="sr-only" for="t-find-rep">${t('transcript.find.rep')}</label><input class="input od-fill" id="t-find-rep" data-tfind="rep" value="${esc(b.rep)}" placeholder="${t('transcript.find.rep')}" autocomplete="off" spellcheck="false">
+      <button type="button" class="btn btn-sm" data-action="t-replace-one" ${none}>${t('transcript.find.replace')}</button><button type="button" class="btn btn-sm" data-action="t-replace-all" ${none}>${t('transcript.find.replaceAll')}</button></div>
+    ${b.offer ? `<div class="t-find-row t-find-offer"><span class="small od-fill">${t('transcript.find.offerText')}</span><button type="button" class="btn btn-sm btn-accent" data-action="t-vocab-add" data-value="${esc(b.offer)}">${icon('plus', 'icon icon-sm')}${t('transcript.find.offer', { word: esc(b.offer) })}</button></div>` : ''}
+  </div>`;
 }
 function enhancedHtml(n) {
   const vs = versionsOf(n); const viewId = (ui.viewVer || {})[n.id] || n.vActive; let vi = vs.findIndex(v => v.id === viewId); if (vi < 0) vi = vs.length - 1;
@@ -126,6 +141,7 @@ function enhancedHtml(n) {
   const owners = Object.keys(PEOPLE).filter(id => n.attendees.includes(id) || id === 'me');
   return `<div class="enhanced ${old ? 'is-old' : ''}">
     ${ver ? versionBarHtml(n, ver, vi, vs.length) : ''}
+    ${!old && summaryStale(n) ? `<p class="enh-local enh-stale small" role="note">${icon('info', 'icon icon-sm')}<span>${t('transcript.edit.stale')}</span><button type="button" class="btn btn-sm btn-ghost" data-action="t-stale-redo" data-note="${esc(n.id)}">${icon('sparkles', 'icon icon-sm')}${t('transcript.edit.staleRedo')}</button></p>` : ''}
     ${isLocalSummary(e) ? `<p class="enh-local small" role="note">${icon('info', 'icon icon-sm')}<span>${t('ai.local.label')}</span>${old ? '' : `<button type="button" class="btn btn-sm btn-ghost" data-action="sum-ai" data-note="${esc(n.id)}">${icon('sparkles', 'icon icon-sm')}${t('ai.local.redo')}</button>`}</p>` : ''}
     <p class="small muted enh-hint">${[old ? t('editor.enh.hintOld') : t('editor.enh.hintEdit'), e.by ? '' : t('editor.enh.hintSample'), (e.times && TIME_KEYS.some(k => (e.times[k] || []).some(x => x !== null && x !== undefined))) ? (n.audio ? t('editor.enh.hintSeekPlay') : t('editor.enh.hintSeekView')) : ''].filter(Boolean).join(' ')}</p>
     ${sec('var(--sun)', t('editor.enh.overview'), `<p contenteditable="${esc(ce)}" data-enh="summary" data-note="${esc(n.id)}" spellcheck="false">${esc(e.summary)}</p>`)}
@@ -169,7 +185,8 @@ export function noteToMarkdown(n) { return noteMarkdown(n); }
 export function noteMenu(noteId, btn: HTMLElement) {
   const n = noteById(noteId); const data = { note: n.id };
   openMenu(btn, [
-    ...(n.audio ? [{ label: t('editor.menu.speakers'), icon: 'user', action: 'open-review', data, dialog: true }] : []),
+    // Đặt tên người nói: có lời thoại là mở được, kể cả khi đã xoá file ghi âm (#153)
+    ...(n.transcript.length ? [{ label: t('editor.menu.speakers'), icon: 'user', action: 'open-speakers', data, dialog: true }] : []),
     { label: t('editor.menu.move'), icon: 'folder', action: 'move-note', data, sub: () => noteFolderItems(n) },
     { label: t('editor.menu.duplicate'), icon: 'copy', action: 'duplicate-note', data },
     { label: t('docs.menu.write'), icon: 'sparkles', action: 'doc-open', data, dialog: true },
@@ -196,8 +213,15 @@ export function marksHtml(n) {
 export function tLine(line, i, n, tab = 0) {
   const [who, text] = line; const tm = lineTime(line, i); const seek = n && n.audio;
   const time = seek ? `<button class="t-time t-seek" data-action="seek" data-t="${esc(tm)}" tabindex="-1" aria-label="${t('editor.line.play', { time: fmtTimer(tm) })}">${icon('play', 'icon icon-xs')}${fmtTimer(tm)}</button>` : `<span class="t-time">${fmtTimer(tm)}</span>`;
-  const size = n ? n.transcript.length : 0;
-  return `<div class="t-line" role="listitem" tabindex="${i === tab ? 0 : -1}" data-t="${esc(tm)}" data-i="${esc(i)}"${size ? ` aria-posinset="${i + 1}" aria-setsize="${esc(size)}"` : ''}>${avatar(who)}<div class="od-field"><span class="t-who"><strong>${esc(whoName(n, who))}</strong>${time}</span><span>${n && ui.tFind && ui.tFind.id === n.id ? highlight(text, ui.tFind.sq) : esc(text)}</span></div></div>`;
+  const size = n ? n.transcript.length : 0; const name = esc(whoName(n, who)); const who0 = whoName(n, who);
+  // Sửa lời thoại (#153): tên người nói mở menu đổi người nói của dòng; dòng đang sửa có ô sửa tại chỗ
+  const whoHtml = n ? `<button type="button" class="t-spk" data-action="t-speaker" data-note="${esc(n.id)}" data-i="${esc(i)}" tabindex="-1" aria-haspopup="menu" aria-label="${t('transcript.edit.speakerBtn', { name: esc(who0) })}"><strong>${name}</strong></button>` : `<strong>${name}</strong>`;
+  const edited = lineEdited(line) ? `<span class="t-edited">${t('transcript.edit.edited')}</span>` : '';
+  const body = editingLine(n, line)
+    ? `<span class="t-text is-editing" contenteditable="plaintext-only" tabindex="-1" role="textbox" aria-multiline="false" aria-label="${t('transcript.edit.fieldLabel', { n: i + 1, name: esc(who0) })}" aria-describedby="t-edit-hint" data-tedit="${esc(i)}" spellcheck="false">${esc(text)}</span><span class="sr-only" id="t-edit-hint">${t('transcript.edit.hint')}</span>`
+    : `<span class="t-text">${n && ui.tFind && ui.tFind.id === n.id ? highlight(text, ui.tFind.sq) : esc(text)}</span>`;
+  const cur = n && barCurLine(n) === i ? ' is-find-cur' : '';
+  return `<div class="t-line${esc(cur)}" role="listitem" tabindex="${i === tab ? 0 : -1}" data-t="${esc(tm)}" data-i="${esc(i)}"${size ? ` aria-posinset="${i + 1}" aria-setsize="${esc(size)}"` : ''}>${avatar(who)}<div class="od-field"><span class="t-who">${whoHtml}${time}${edited}</span>${body}</div></div>`;
 }
 function tSourceHtml(n) {
   if (!n.transcript.length && !(rec.active && rec.noteId === n.id)) return '';

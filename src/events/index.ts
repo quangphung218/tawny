@@ -5,7 +5,7 @@ import { installSaveFlush } from '../data/save';
 import { onClick, onDblClick } from './click';
 import { installContentEvents } from './content';
 import { onChange, onFocusOut, onInput, onSubmit, onToggle } from './forms';
-import { onFolderEditKey, onShortcutKey, onTabKey, onTagEditKey, onTemplateKey, onTranscriptKey } from './keys';
+import { onFindKey, onFolderEditKey, onShortcutKey, onTabKey, onTagEditKey, onTemplateKey, onTranscriptEditKey, onTranscriptKey } from './keys';
 
 /** Đăng ký mọi bộ lắng nghe của app, đúng thứ tự gốc trong prototype. Gọi một lần lúc khởi động. */
 export function installEvents() {
@@ -20,6 +20,8 @@ export function installEvents() {
   document.addEventListener('focusout', onFocusOut);
   document.addEventListener('submit', onSubmit);
   document.addEventListener('keydown', onTranscriptKey);
+  document.addEventListener('keydown', onTranscriptEditKey); // trước onShortcutKey: Esc trong ô sửa dòng chỉ huỷ sửa (#153)
+  document.addEventListener('keydown', onFindKey); // trước onShortcutKey: Esc trong thanh tìm chỉ đóng thanh
   document.addEventListener('keydown', onTemplateKey);
   document.addEventListener('keydown', onTabKey);
   document.addEventListener('keydown', onFolderEditKey); // trước onShortcutKey: Esc trong ô tên thư mục không đóng menu kéo

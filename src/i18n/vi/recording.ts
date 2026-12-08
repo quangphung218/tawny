@@ -168,5 +168,7 @@ const vi: AreaShape<'recording'> = {
   'review.savedDropped': 'Đã lưu lời thoại và xoá file ghi âm.',
   'review.saved': 'Đã lưu bản ghi.',
   'sysPermGuide': 'Mở Cài đặt hệ thống › Quyền riêng tư và bảo mật › Ghi màn hình và âm thanh hệ thống, bật Tawny rồi ghi lại.',
+  'speakers.title': 'Người nói',
+  'speakers.saved': 'Đã lưu tên người nói.',
 };
 export default vi;

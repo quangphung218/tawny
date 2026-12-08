@@ -18,6 +18,7 @@ import { shortcutsModal } from '../screens/settings';
 import { cancelTagEdit, commitTagEdit, tagEditArrowDown } from '../screens/tags';
 import { focusTplCard, tplCols } from '../screens/templates';
 import { ensureLine } from '../transcript/window';
+import { cancelEdit, closeFindBar, commitEdit, findStep, openFindBar, replaceAll, replaceOne, startEdit } from '../transcript/edit';
 
 /* Lời thoại: mũi tên lên/xuống đi từng đoạn, Home/End về đầu/cuối, Enter hoặc Space nghe lại đoạn đang đứng */
 export function onTranscriptKey(e) {
@@ -27,7 +28,27 @@ export function onTranscriptKey(e) {
   const last = n.transcript.length - 1;
   const j = e.key === 'ArrowDown' ? Math.min(i + 1, last) : e.key === 'ArrowUp' ? Math.max(i - 1, 0) : e.key === 'Home' ? 0 : e.key === 'End' ? last : null;
   if (j !== null) { e.preventDefault(); focusTLine(ensureLine(n, j).line, true); }
-  else if (e.key === 'Enter' || e.key === ' ') { const b = line.querySelector('[data-action="seek"]'); if (b) { e.preventDefault(); b.click(); } }
+  // Enter sửa chữ của dòng, Space nghe lại, S đổi người nói (#153)
+  else if (e.key === 'Enter' && !e.altKey && !e.ctrlKey && !e.metaKey && !e.shiftKey) { e.preventDefault(); startEdit(n.id, i); }
+  else if (e.key === ' ') { const b = line.querySelector('[data-action="seek"]'); if (b) { e.preventDefault(); b.click(); } }
+  else if (e.key.toLowerCase() === 's' && !e.altKey && !e.ctrlKey && !e.metaKey) { const b = line.querySelector('[data-action="t-speaker"]'); if (b) { e.preventDefault(); e.stopImmediatePropagation(); b.click(); } }
+}
+/* Ô sửa dòng lời thoại (#153): Enter lưu, Esc huỷ. Đăng ký trước onShortcutKey và chặn các bộ sau, để Esc không đóng thông báo
+   hay hỏi đáp và Enter không chỉ blur. Đang gõ dấu (IME đang ghép chữ) thì để trình duyệt xử lý. */
+export function onTranscriptEditKey(e) {
+  const el = e.target; if (!el || !el.dataset || el.dataset.tedit === undefined) return;
+  if (e.isComposing || e.keyCode === 229) return;
+  if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); e.stopImmediatePropagation(); commitEdit(); }
+  else if (e.key === 'Escape') { e.preventDefault(); e.stopImmediatePropagation(); cancelEdit(); }
+  else if (e.key === 'Enter') { e.preventDefault(); e.stopImmediatePropagation(); } // một dòng: không xuống dòng
+}
+/* Thanh tìm và thay (#153): Enter ở ô Tìm sang chỗ khớp sau (Shift: trước), Enter ở ô Thay bằng thay chỗ đang chọn, Esc đóng thanh */
+export function onFindKey(e) {
+  const el = e.target; if (!el || !el.dataset || !el.dataset.tfind) return;
+  if (e.isComposing || e.keyCode === 229) return;
+  if (e.key === 'Escape') { e.preventDefault(); e.stopImmediatePropagation(); closeFindBar(); }
+  else if (e.key === 'Enter' && el.dataset.tfind === 'q') { e.preventDefault(); e.stopImmediatePropagation(); findStep(e.shiftKey ? -1 : 1); }
+  else if (e.key === 'Enter' && el.dataset.tfind === 'rep') { e.preventDefault(); e.stopImmediatePropagation(); if (IS_MAC ? e.metaKey : e.ctrlKey) replaceAll(); else replaceOne(); }
 }
 /* Thẻ mẫu: mũi tên đi giữa các thẻ, Enter sửa, Delete/Backspace xoá */
 export function onTemplateKey(e) {
@@ -102,6 +123,11 @@ export function onShortcutKey(e) {
     return; }
   if (mod && !e.shiftKey && !e.altKey && e.key.toLowerCase() === 'k') { e.preventDefault(); if (state.settings.onboarded) openPalette(); return; }
   if (mod && !e.shiftKey && !e.altKey && e.key.toLowerCase() === 'j' && route().name === 'note' && !$('#app').hasAttribute('inert')) { e.preventDefault(); jumpPane(); return; }
+  // Ctrl/⌘ + F ở màn ghi chú có lời thoại: mở thanh tìm và thay của lời thoại (#153). Bản desktop đi qua menu Edit › Find (desktop/app-menu.ts)
+  if (mod && !e.shiftKey && !e.altKey && e.key.toLowerCase() === 'f' && route().name === 'note' && !$('#app').hasAttribute('inert')) {
+    const n = noteById(route().arg.split('?')[0]); if (n && n.transcript.length) { e.preventDefault(); openFindBar(n.id); }
+    return;
+  }
   /* Ctrl/⌘ + Z: hoàn tác lần xoá gần nhất còn trên thanh thông báo. Khi đang gõ chữ thì nhường cho hoàn tác chữ của trình duyệt */
   if (mod && !e.shiftKey && !e.altKey && e.key.toLowerCase() === 'z' && !typing && !$('#app').hasAttribute('inert')) {
     const t = $$('.toast[data-undo]').filter(x => !x.classList.contains('is-leaving')).pop();

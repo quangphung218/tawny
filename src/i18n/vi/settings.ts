@@ -283,5 +283,7 @@ const vi: AreaShape<'settings'> = {
   'policy.deleteTitle': 'Xoá dữ liệu',
   'policy.deleteDesktop': 'Xoá từng file, xoá mọi file ghi âm hoặc xoá toàn bộ dữ liệu ở mục Dữ liệu, hoặc đặt tự xoá. Hiện tại: {days, plural, =0 {không tự xoá} other {tự xoá file ghi âm sau # ngày}}.',
   'policy.deleteWeb': 'Xoá từng file, xoá tất cả ở mục Dữ liệu, hoặc đặt tự xoá. Hiện tại: {days, plural, =0 {không tự xoá} other {tự xoá file ghi âm sau # ngày}}.',
+  'keys.findTranscript': 'Tìm và thay trong lời thoại',
+  'keys.editLine': 'Sửa dòng lời thoại đang chọn (Space để nghe)',
 };
 export default vi;

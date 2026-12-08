@@ -12,13 +12,38 @@ import { postLive, whisperTranscribe } from '../transcript/whisper';
 import { OTHER_NAME, OTHER_SPEAKER } from '../transcript/channels';
 import { t } from '../i18n';
 
-// Người bên kia (kênh âm thanh của máy) không có trong danh bạ: tên mặc định là 'Người bên kia', để trống thì quay về tên này
-const defaultName = id => id === OTHER_SPEAKER ? OTHER_NAME : personName(id);
+// Người bên kia (kênh âm thanh của máy) không có trong danh bạ: tên mặc định là 'Người bên kia', để trống thì quay về tên này.
+// Người nói tự thêm ở lời thoại (#153, id 'u-…') không có tên mặc định: nhãn ô là tên đang đặt, để trống thì giữ tên đó
+const custom = (id: string) => id.startsWith('u-');
+const defaultName = (id, n?) => id === OTHER_SPEAKER ? OTHER_NAME : custom(id) && n ? whoName(n, id) : personName(id);
+
+/** Ô đổi tên từng người nói có trong lời thoại: hộp Xem lại sau khi ghi và hộp Người nói (menu … của ghi chú, #153) */
+function speakerFields(n) {
+  const speakers = [...new Set(n.transcript.map(l => l[0]))] as string[];
+  const count = id => n.transcript.filter(l => l[0] === id).length;
+  return speakers.length ? `<fieldset class="pc-group"><legend>${t('recording.review.who')}</legend><p class="small muted">${t('recording.review.whoHint')}</p><div class="spk-grid">${speakers.map(id => `<div class="field"><label for="spk-${esc(id)}">${esc(defaultName(id, n))} · ${t('recording.segments', { count: count(id) })}</label><input class="input" id="spk-${esc(id)}" data-spk="${esc(id)}" value="${esc(whoName(n, id))}" maxlength="40"></div>`).join('')}</div></fieldset>` : '';
+}
+/** Áp tên trong các ô [data-spk] vào n.speakers; tên đổi thì bản tóm tắt từng phần đã nhớ (ai/summary.ts) không còn đúng */
+function applySpeakerNames(n) {
+  n.speakers = n.speakers || {}; let changed = false;
+  $$('[data-spk]').forEach((inp: any) => {
+    const v = inp.value.trim(); const id = inp.dataset.spk; const was = n.speakers[id];
+    if (v && v !== personName(id)) n.speakers[id] = v; else if (id === OTHER_SPEAKER) n.speakers[id] = OTHER_NAME; else if (!custom(id)) delete n.speakers[id];
+    if (n.speakers[id] !== was) changed = true;
+  });
+  if (changed) delete n.chunkCache;
+}
+/** Hộp Người nói (#153): chỉ đổi tên, mở được cả khi ghi chú không còn file ghi âm */
+export function speakersModal(n) {
+  openModal({ title: t('recording.speakers.title'), size: 'modal-lg', body: `<div class="review od-stack" style="--od-gap:20px">${speakerFields(n)}</div>`,
+    foot: `<button class="btn" data-action="close-modal">${t('common.cancel')}</button><button class="btn btn-primary" data-action="speakers-save" data-note="${esc(n.id)}">${t('common.save')}</button>` });
+}
+export function speakersSave(n) {
+  applySpeakerNames(n); save(); closeModal(); render(); toast(t('recording.speakers.saved'), 'success');
+}
 
 /* ---------- Bước 5: xem lại sau khi ghi ---------- */
 export function reviewModal(n) {
-  const speakers = [...new Set(n.transcript.map(l => l[0]))];
-  const count = id => n.transcript.filter(l => l[0] === id).length;
   const days = recCfg().keepDays;
   openModal({ title: t('recording.review.title'), size: 'modal-lg', body: `<div class="review od-stack" style="--od-gap:20px">
       <div class="ana-stats">
@@ -26,7 +51,7 @@ export function reviewModal(n) {
         <div class="od-stat"><strong class="od-nowrap">${fmtBytes(n.audio.size)}</strong><span>.${audioExt(n.audio.mime)}</span></div>
         <div class="od-stat"><strong class="od-nowrap">${n.transcript.length} · ${(n.marks || []).length}</strong><span>${t('recording.review.counts')}</span></div>
       </div>
-      ${speakers.length ? `<fieldset class="pc-group"><legend>${t('recording.review.who')}</legend><p class="small muted">${t('recording.review.whoHint')}</p><div class="spk-grid">${speakers.map(id => `<div class="field"><label for="spk-${esc(id)}">${esc(defaultName(id))} · ${t('recording.segments', { count: count(id) })}</label><input class="input" id="spk-${esc(id)}" data-spk="${esc(id)}" value="${esc(whoName(n, id))}" maxlength="40"></div>`).join('')}</div></fieldset>` : ''}
+      ${speakerFields(n)}
       <fieldset class="pc-group"><legend>${t('recording.review.keepTitle')}</legend><div class="src-grid">
         <label class="option-card src-card is-selected"><input class="sr-only" type="radio" name="rv-keep" value="keep" data-action="radio-card" checked><strong>${t('recording.review.keep')}</strong><span>${t('recording.review.keepSub')}${days ? `. ${t('recording.review.keepDays', { days })}` : ''}</span></label>
         <label class="option-card src-card"><input class="sr-only" type="radio" name="rv-keep" value="drop" data-action="radio-card"><strong>${t('recording.review.drop')}</strong><span>${t('recording.review.dropSub')}</span></label>
@@ -35,8 +60,7 @@ export function reviewModal(n) {
     foot: `<button class="btn" data-action="review-save" data-note="${esc(n.id)}" data-then="none">${t('common.save')}</button><button class="btn btn-primary" data-action="review-save" data-note="${esc(n.id)}" data-then="enhance" ${n.raw.trim() || n.transcript.length || n.tsource === 'whisper-pending' ? '' : 'aria-disabled="true"'}>${icon('sparkles', 'icon icon-sm')}${t('recording.review.saveSummarize')}</button>` });
 }
 export function reviewSave(n, then) {
-  n.speakers = n.speakers || {};
-  $$('[data-spk]').forEach((inp: any) => { const v = inp.value.trim(); const id = inp.dataset.spk; if (v && v !== personName(id)) n.speakers[id] = v; else if (id === OTHER_SPEAKER) n.speakers[id] = OTHER_NAME; else delete n.speakers[id]; });
+  applySpeakerNames(n);
   const drop = ($('input[name="rv-keep"]:checked') || {} as any).value === 'drop';
   if (n.tsource === 'whisper-pending' && n.audio) { save(); closeModal(true); whisperTranscribe(n.id, { drop, then, confirmed: true }); return; }
   // Lời thoại trực tiếp xong, còn tách người nói (#61): tách trước khi xoá file
