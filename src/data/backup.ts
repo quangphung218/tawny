@@ -1,7 +1,7 @@
 import { scrubWhisperSecret } from '../config/platform';
 import { replaceState, state } from '../core/state';
 import { DATA_VERSION, migrate } from './migrate';
-import { dropDraft, save } from './save';
+import { dropDraft, save, saved } from './save';
 import { clearStoreIssue } from './store';
 import type { AppState } from './types';
 import { t } from '../i18n';
@@ -176,7 +176,8 @@ export async function restoreMedia(data: any, res: 'saved' | 'unsaved'): Promise
     const mime = baseMime(meta.mime);
     try { await MediaDB.put({ ...meta, mime, blob: new Blob([unb64(b) as BlobPart], { type: mime }) }); revokeMedia(m.id); } catch { failed++; }
   }
-  if (res === 'saved') await gcMedia(state.notes);
+  // Bản desktop (#160): ghi chú khôi phục phải tới đĩa trước khi xoá ảnh của ghi chú cũ, không thì lần mở sau ghi chú cũ quay lại thiếu ảnh
+  if (res === 'saved' && await saved()) await gcMedia(state.notes);
   return failed;
 }
 

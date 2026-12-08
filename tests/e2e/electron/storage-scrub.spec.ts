@@ -1,7 +1,7 @@
 import { existsSync, readdirSync, readFileSync, rmSync, statSync } from 'node:fs';
 import path from 'node:path';
 import { _electron as electron, expect, test, type ElectronApplication, type Page } from '@playwright/test';
-import { assertTempUserData, closeApp, launchApp, ROOT, STORE_KEY } from './launch';
+import { assertTempUserData, closeApp, editStore, launchApp, readStore, ROOT, STORE_KEY } from './launch';
 
 /* #136: Xoá một ghi chú (hay Xoá lời thoại) rồi thoát: không file nào dưới userData còn tiêu đề hay lời thoại đã xoá
    (localStorage.setItem để bản cũ trong Local Storage/leveldb/*.log tới lần compaction). Ghi chú khác, cài đặt và khoá khác
@@ -32,18 +32,18 @@ async function relaunch(userData: string): Promise<{ app: ElectronApplication; p
   await page.waitForFunction(k => !!localStorage.getItem(k), STORE_KEY);
   return { app, page };
 }
-const store = (page: Page) => page.evaluate(k => JSON.parse(localStorage.getItem(k) as string), STORE_KEY);
+const store = (page: Page) => readStore(page);
 
 /** App có ghi chú 1 mang chữ đánh dấu, ghi chú 2 tiêu đề KEEP, một khoá localStorage khác; đã thoát nên dữ liệu nằm trên đĩa */
 async function seeded(): Promise<{ userData: string; id: string; keepId: string }> {
   const run = await launchApp();
-  const ids = await run.page.evaluate(([k, title, word, keep, other]) => {
-    const s = JSON.parse(localStorage.getItem(k) as string);
-    s.notes[0].title = title; s.notes[0].transcript = [['me', `Luong cua Lan la ${word} trieu`, 6]];
-    s.notes[1].title = keep;
-    localStorage.setItem(k, JSON.stringify(s)); localStorage.setItem(other, 'keep-me');
-    return [s.notes[0].id, s.notes[1].id];
-  }, [STORE_KEY, TITLE, WORD, KEEP, OTHER_KEY]);
+  // Ghi chú nằm trong userData/notes/ (#160): sửa qua cầu nối như app lưu
+  const s = await editStore(run.page, st => {
+    st.notes[0].title = TITLE; st.notes[0].transcript = [['me', `Luong cua Lan la ${WORD} trieu`, 6]];
+    st.notes[1].title = KEEP;
+  });
+  await run.page.evaluate(other => localStorage.setItem(other, 'keep-me'), OTHER_KEY);
+  const ids = [s.notes[0].id, s.notes[1].id];
   await run.page.reload();
   await closeApp(run.app, { userData: run.userData });
   // Đối chứng: chữ đánh dấu đang nằm trên đĩa, cách quét tìm được
@@ -162,5 +162,41 @@ test('Thoát app (⌘Q) giữa lúc viết lại: app chờ renderer ghi lại x
     await closeApp(a.app, { userData });
     expect(existsSync(path.join(userData, RESCUE))).toBe(false);
     await intactAfterRelaunch(userData, keepId);
+  } finally { rmSync(userData, { recursive: true, force: true }); }
+});
+
+/* #160: dữ liệu từ bản trước (cả ghi chú trong tawny-v1) được chuyển sang file lúc mở; bản cũ giữ ở tawny-v1-premigrate và
+   notes-premigrate.json. Xoá một ghi chú ngay trong phiên vừa chuyển: bản cũ cũng bị bỏ, sau khi thoát không file nào còn chữ của nó. */
+test('Chuyển từ bản cũ rồi xoá ghi chú ngay trong phiên đó: không còn chữ trong bản cũ giữ lại; ghi chú khác còn nguyên', async () => {
+  test.setTimeout(180_000);
+  const run = await launchApp();
+  const userData = run.userData;
+  try {
+    // Dựng dữ liệu kiểu bản 0.2.2: xoá kho file, tawny-v1 chứa cả ghi chú
+    const old = await readStore(run.page);
+    old.notes[0].title = TITLE; old.notes[0].transcript = [['me', `Luong cua Lan la ${WORD} trieu`, 6]];
+    old.notes[1].title = KEEP;
+    const id = old.notes[0].id; const keepId = old.notes[1].id;
+    await closeApp(run.app, { userData });
+    rmSync(path.join(userData, 'notes'), { recursive: true, force: true });
+    const a = await relaunch(userData);
+    await a.page.evaluate(([k, s]) => { localStorage.setItem(k, s); }, [STORE_KEY, JSON.stringify(old)] as const);
+    await closeApp(a.app, { userData });
+    const b = await relaunch(userData);
+    // Lần mở này chuyển: ghi chú vào file, bản cũ giữ lại
+    expect(existsSync(path.join(userData, 'notes', 'index.json'))).toBe(true);
+    expect(existsSync(path.join(userData, 'notes-premigrate.json'))).toBe(true);
+    expect(await b.page.evaluate(() => localStorage.getItem('tawny-v1-premigrate') !== null)).toBe(true);
+    expect((await store(b.page)).notes.find((n: any) => n.id === keepId)?.title).toBe(KEEP);
+    await noteMenu(b.page, id, 'delete-note');
+    await expect(b.page.locator('#toast-root')).toContainText('Note deleted.');
+    await closeApp(b.app, { userData });
+    expect(scan(userData, [TITLE, WORD])).toEqual([]);
+    expect(existsSync(path.join(userData, 'notes-premigrate.json'))).toBe(false);
+    const c = await relaunch(userData);
+    const s = await store(c.page);
+    expect(s.notes.some((n: any) => n.id === id)).toBe(false);
+    expect(s.notes.find((n: any) => n.id === keepId)?.title).toBe(KEEP);
+    await closeApp(c.app, { userData });
   } finally { rmSync(userData, { recursive: true, force: true }); }
 });

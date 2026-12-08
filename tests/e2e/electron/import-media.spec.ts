@@ -34,7 +34,8 @@ test.beforeAll(async () => {
 });
 test.afterAll(async () => { await run?.close(); });
 
-const notes = () => page.evaluate(k => JSON.parse(localStorage.getItem(k) as string).notes as any[], STORE_KEY);
+// #160: ghi chú nằm trong userData/notes/ ở bản desktop, đọc qua kho ghi chú chứ không qua localStorage
+const notes = () => page.evaluate(() => (window as any).tawny.notes.load().notes as any[]);
 /** Chọn file như ô Tải file lên của app (pickAudioFile tạo input data-action="audio-import") */
 async function pick(name: string, mimeType: string, buffer: Buffer) {
   await page.goto(page.url().replace(/#.*$/, '#/home'));

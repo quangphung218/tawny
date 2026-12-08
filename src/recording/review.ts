@@ -4,7 +4,7 @@ import { fmtBytes, fmtTimer } from '../core/format';
 import { toast } from '../core/toast';
 import { enhance } from '../ai/summary';
 import { personName, whoName } from '../data/query';
-import { save } from '../data/save';
+import { save, saved, saveResult } from '../data/save';
 import { closeModal, openModal } from '../overlays/modal';
 import { render } from '../router';
 import { audioExt, dropAudio } from './files';
@@ -41,7 +41,12 @@ export function reviewSave(n, then) {
   if (n.tsource === 'whisper-pending' && n.audio) { save(); closeModal(true); whisperTranscribe(n.id, { drop, then, confirmed: true }); return; }
   // Lời thoại trực tiếp xong, còn tách người nói (#61): tách trước khi xoá file
   if (n.whisper && n.whisper.post && n.audio) { save(); closeModal(true); postLive(n.id, { drop, then }); return; }
-  if (drop) dropAudio(n);
-  save(); closeModal(); render();
-  if (then === 'enhance') enhance(n.id); else toast(drop ? t('recording.review.savedDropped') : t('recording.review.saved'), 'success');
+  // Chỉ giữ lời thoại: lời thoại và tên người nói phải lưu được trước rồi mới xoá file (#160); lưu hỏng thì giữ file, saveResult đã báo
+  const ok = saveResult();
+  closeModal(); render();
+  if (!ok) return;
+  // Bản desktop: lời thoại tới file trên đĩa rồi mới xoá file ghi âm; ghi hỏng thì giữ file (save đã báo lỗi)
+  const done = (dropped: boolean) => { if (then === 'enhance') enhance(n.id); else toast(dropped ? t('recording.review.savedDropped') : t('recording.review.saved'), 'success'); };
+  if (!drop) { done(false); return; }
+  void saved().then(onDisk => { if (onDisk) { dropAudio(n); save(); render(); } done(onDisk); });
 }

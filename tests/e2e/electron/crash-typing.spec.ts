@@ -19,7 +19,7 @@ async function crash(app: ElectronApplication) {
     w.webContents.forcefullyCrashRenderer();
   });
 }
-const storedNote = (app: ElectronApplication) => js<any>(app, `JSON.parse(localStorage.getItem(${JSON.stringify(STORE_KEY)})).notes.find(n => n.id === ${JSON.stringify(NOTE)})`);
+const storedNote = (app: ElectronApplication) => js<any>(app, `window.tawny.notes.load().notes.find(n => n.id === ${JSON.stringify(NOTE)})`);
 
 let run: Launched;
 test.afterEach(async () => { await run?.close().catch(() => {}); });

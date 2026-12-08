@@ -21,7 +21,7 @@ test.beforeAll(async () => {
 test.afterAll(async () => { await run?.close(); });
 
 async function walk() {
-  const noteId = await page.evaluate(k => JSON.parse(localStorage.getItem(k) as string).notes[0].id, STORE_KEY);
+  const noteId = await page.evaluate(k => (window as any).tawny.notes.load().notes[0].id, STORE_KEY);
   for (const hash of ['#/home', '#/notes', '#/recordings', '#/tasks', '#/templates', '#/ai', '#/settings', `#/note/${noteId}`]) {
     await page.evaluate(h => { location.hash = h; }, hash);
     await expect(page.locator('#view h1, #view .title-input').first()).toBeVisible();

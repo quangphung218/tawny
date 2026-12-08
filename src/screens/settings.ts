@@ -16,7 +16,7 @@ import { state, ui } from '../core/state';
 import { resolvedTheme } from '../core/theme';
 import { referencedIds } from '../media/store';
 import { toast } from '../core/toast';
-import { save } from '../data/save';
+import { save, STORAGE_LIMIT, storageUsed } from '../data/save';
 import { keysInKeychain } from '../platform/secrets';
 import { DETECT_APPS, detectDismissed, meet, syncMeetingWatch } from '../detect';
 import { bridge, type TawnyBridge, type MeetingWatchStatus } from '../platform/bridge';
@@ -108,6 +108,7 @@ export function renderSettings() {
           ${row(t('settings.data.restoreTitle'), t('settings.data.restoreHint'), `<button class="btn btn-sm" data-action="restore">${icon('upload', 'icon icon-sm')}${t('settings.data.restoreButton')}</button>`)}
           ${row(t('settings.data.exportTitle'), t('settings.data.exportHint'), `<button class="btn btn-sm" data-action="export-all">${icon('download', 'icon icon-sm')}${t('settings.data.exportButton')}</button>`)}
           ${mdFolderAvailable() ? mdFolderRow(row) : ''}
+          ${storeMeterRow(row)}
           ${row(t('settings.data.audioTitle'), t(isDesktop() ? 'settings.data.audioHintDesktop' : 'settings.data.audioHintWeb', { count: audioCount, size: audioSize }),`<span class="od-row" style="--od-gap:8px"><a class="btn btn-sm" href="#/recordings">${icon('mic', 'icon icon-sm')}${t('settings.data.view')}</a><button class="btn btn-sm btn-ghost" data-action="clear-audio-all" ${state.notes.some(n => n.audio) ? '' : 'aria-disabled="true"'}>${icon('trash', 'icon icon-sm')}${t('settings.data.clearAudio')}</button></span>`)}
           ${referencedIds(state.notes).size ? row(t('media.settings.title'), `<span data-media-usage>${t('settings.storage.calculating')}</span>`, `<button class="btn btn-sm btn-ghost" data-action="media-clear">${icon('trash', 'icon icon-sm')}${t('media.settings.clear')}</button>`) : ''}
           ${isDesktop()
@@ -322,4 +323,15 @@ function mdFolderRow(row: (title: string, hint: string, control: string) => stri
   if (mdStatus.kind === 'missing' || mdStatus.kind === 'not-picked') notes.push(`<span class="md-warn">${t('settings.data.mdMissing')}</span>`);
   if (cloudFolder(dir)) notes.push(`<span class="md-cloud">${t('settings.data.mdCloud')}</span>`);
   return `<div data-md-folder>${row(t('settings.data.mdTitle'), notes.join('<br>'), `<span class="od-row" style="--od-gap:8px"><button class="btn btn-sm" data-action="md-folder-pick">${icon('folder', 'icon icon-sm')}${t('settings.data.mdChange')}</button><button class="btn btn-sm btn-ghost" data-action="md-folder-off">${t('settings.data.mdOff')}</button></span>`)}</div>`;
+}
+
+/** Đồng hồ bộ nhớ ghi chú ở Cài đặt › Dữ liệu (#160): số ký tự localStorage đang dùng trên hạn mức đo được (STORAGE_LIMIT).
+    Từ 90% thì thêm câu nhắc sao lưu và xoá bớt. */
+export function storeMeterRow(row: (title: string, hint: string, control: string) => string): string {
+  const used = storageUsed();
+  const pct = Math.min(100, Math.round(used / STORAGE_LIMIT * 100));
+  const nf = new Intl.NumberFormat(intlLocale(), { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+  const usage = t('settings.data.storeUsage', { used: nf.format(used / 1e6), limit: nf.format(STORAGE_LIMIT / 1e6), pct });
+  const hint = pct >= 90 ? `${t('settings.data.storeHint')}. <span class="store-meter-warn" data-store-warn>${t('settings.data.storeAlmostFull')}</span>` : t('settings.data.storeHint');
+  return row(t('settings.data.storeTitle'), hint, `<span class="store-meter" data-store-meter><meter min="0" max="${STORAGE_LIMIT}" low="${esc(String(Math.round(STORAGE_LIMIT * 0.7)))}" high="${esc(String(Math.round(STORAGE_LIMIT * 0.9)))}" optimum="0" value="${esc(String(Math.min(used, STORAGE_LIMIT)))}" aria-label="${esc(t('settings.data.storeTitle'))}"></meter><span class="small od-nowrap">${usage}</span></span>`);
 }

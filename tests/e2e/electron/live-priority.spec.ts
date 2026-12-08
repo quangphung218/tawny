@@ -51,8 +51,8 @@ async function burstMic(page: Page) {
 }
 
 const importedNote = (page: Page, name: string) => page.evaluate(([k, f]) => {
-  const s = JSON.parse(localStorage.getItem(k) as string);
-  return s.notes.find((n: any) => n.audio && n.audio.name === f) || null;
+  void k;
+  return (window as any).tawny.notes.load().notes.find((n: any) => n.audio && n.audio.name === f) || null;
 }, [STORE_KEY, name]);
 
 test.beforeAll(async () => {

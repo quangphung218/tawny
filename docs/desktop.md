@@ -559,3 +559,11 @@ Lệnh in thời gian, số người, số khúc, RSS lần đo cuối và đỉ
 `system-audio.spec.ts`, `calendar.spec.ts`, `meeting-detect.spec.ts` và `speakers.spec.ts` trong `tests/e2e/electron/` chạy app với `TAWNY_HELPER` trỏ tới `fake-helper.mjs`: helper giả nhận cùng lệnh con, `FAKE_HELPER_MODE` giả lỗi quyền, helper chết, kênh máy im lặng, lịch bị chặn hay Zoom bật micro.
 
 `menubar-popup.spec.ts` dùng cùng helper giả (`FAKE_HELPER_MODE=mic-users`, danh sách app giữ micro đọc từ `FAKE_MIC_FILE`): đóng cửa sổ chính thì renderer vẫn sống và `activate` hiện lại cửa sổ đó; cửa sổ ẩn mà Zoom bật micro thì popup hiện không lấy focus, Ghi âm trên popup mở cửa sổ chính và ghi; Zoom nhả micro thì tự dừng sau 3 giây, nhả rồi bật lại trong 1 giây thì vẫn ghi; tắt Popup nổi khi vào họp thì không có popup. Icon menubar không chụp hay bấm được bằng Playwright: spec chỉ kiểm tin `tawny:rec-state`, menu kiểm bằng `tests/unit/tray-model.test.ts`.
+
+## Kho ghi chú dạng file (#160)
+
+- Bản desktop giữ mỗi ghi chú thành hai file trong `userData/notes/`: `<id>.json` (ghi chú bỏ lời thoại) và `<id>.t.json` (lời thoại); `index.json` giữ thứ tự. `localStorage` `tawny-v1` chỉ còn cài đặt, mẫu, thư mục, kèm `notesStore: 'files'`. Spec viết cho Chrome giữ cả kho trong `tawny-v1`; bản web vẫn như vậy.
+- Lý do: `localStorage` của trang chỉ chứa khoảng 5,2 triệu ký tự (50–60 giờ lời thoại). Không dùng IndexedDB vì LevelDB của nó giữ bản ghi đã xoá trong file `.ldb` tới lần compaction (đo trên Electron 44), phá bảo đảm #136; `clearStorageData` thì xoá luôn file ghi âm.
+- Mỗi lần lưu chỉ gửi ghi chú đổi (`src/data/notes-store.ts`); tiến trình chính ghi journal, ghi từng file (tmp + fsync + rename), ghi index rồi xoá journal. Lần lưu cuối lúc đóng trang ghi đồng bộ (`sendSync`).
+- Lần mở đầu tiên sau khi cập nhật: chuyển ghi chú từ `tawny-v1` sang file (ghi vào thư mục tạm, đếm lại rồi mới đổi tên). Bản cũ giữ ở `tawny-v1-premigrate` và `notes-premigrate.json` tới lần mở thành công sau, hay tới khi xoá một ghi chú.
+- Đĩa là nguồn sự thật: đã có `notes/index.json` thì app luôn đọc từ đó; `tawny-v1` dạng cũ (bản Tawny cũ ghi lại) được chép sang khoá `tawny-v1-legacy-<thời điểm>`. Có `tawny-v1` rút gọn mà không có kho trên đĩa, hay kho đọc lỗi: app không lưu gì cho tới khi người dùng Xoá toàn bộ dữ liệu.

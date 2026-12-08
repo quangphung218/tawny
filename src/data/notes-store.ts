@@ -1,0 +1,105 @@
+import { bridge, type NotesBatch } from '../platform/bridge';
+import type { Note } from './types';
+
+/* =====================================================================
+   Kho ghi chú dạng file của bản desktop (#160), phía renderer. Tiến trình chính (electron/notes-store.ts) giữ mỗi ghi chú thành
+   hai file (meta, lời thoại) trong userData/notes/. localStorage `tawny-v1` chỉ còn cài đặt, mẫu, thư mục (data/save.ts).
+   Ở đây nhớ bản đã gửi xuống đĩa của từng ghi chú để mỗi lần lưu chỉ gửi ghi chú đổi, không stringify cả kho:
+   - meta: JSON của ghi chú bỏ transcript (vài KB), so chuỗi;
+   - lời thoại: bản chép nông từng dòng, so từng phần tử bằng === (chuỗi cùng tham chiếu nên rẻ, kể cả 900 dòng một cuộc họp).
+   Bản đã gửi cập nhật ngay lúc gửi; lô hỏng thì bỏ bản nhớ của các ghi chú trong lô (lần lưu sau gửi lại cả ghi chú) và nhớ id bị xoá
+   để gửi lại lệnh xoá.
+   ===================================================================== */
+type Line = unknown[] | unknown;
+interface Sent { meta: string; lines: Line[] }
+
+let on = false;
+const sent = new Map<string, Sent>();
+let order: string[] = [];
+/** Id đã gửi lệnh xoá mà lô hỏng: gửi lại ở lô sau */
+const delRetry = new Set<string>();
+/** Lô kế tiếp phải ghi index dù không có gì đổi (sau Xoá toàn bộ: thư mục notes/ đã bị xoá) */
+let force = false;
+const inflight = new Set<Promise<boolean>>();
+let failed = false;
+
+/** Ghi chú của lần chạy này nằm trong file (đã chuyển xong hay đọc từ file lúc mở) */
+export function notesOnFiles() { return on; }
+/** Bắt đầu dùng kho file với bản trên đĩa là `notes` (đọc lúc mở, hay vừa chuyển xong) */
+export function useNoteFiles(notes: Note[]) { on = true; remember(notes); }
+/** Chỉ cho test: về chế độ localStorage */
+export function stopNoteFiles() { on = false; sent.clear(); order = []; delRetry.clear(); force = false; failed = false; inflight.clear(); }
+/** Thư mục notes/ vừa bị xoá (Xoá toàn bộ): lô sau ghi lại index và mọi ghi chú đang có */
+export function notesDiskCleared() { sent.clear(); order = []; delRetry.clear(); force = true; }
+
+function remember(notes: Note[]) {
+  sent.clear(); delRetry.clear();
+  for (const n of notes) sent.set(n.id, snap(n));
+  order = notes.map(n => n.id);
+}
+export function metaOf(n: Note): Record<string, unknown> { const { transcript: _t, ...m } = n; return m; }
+const copyLines = (t: unknown): Line[] => Array.isArray(t) ? t.map(l => Array.isArray(l) ? l.slice() : l) : [];
+function snap(n: Note): Sent { return { meta: JSON.stringify(metaOf(n)), lines: copyLines(n.transcript) }; }
+function sameLines(a: Line[], b: unknown): boolean {
+  if (!Array.isArray(b) || a.length !== b.length) return false;
+  for (let i = 0; i < a.length; i++) {
+    const x = a[i]; const y = b[i];
+    if (x === y) continue;
+    if (!Array.isArray(x) || !Array.isArray(y) || x.length !== y.length) return false;
+    for (let j = 0; j < x.length; j++) if (x[j] !== y[j]) return false;
+  }
+  return true;
+}
+
+/** Lô thay đổi so với bản đã gửi; không đổi gì thì null. only: chỉ so nội dung các ghi chú này (lưu gộp khi gõ biết ô nào đổi);
+    xoá và thứ tự vẫn so đủ (một Set và một mảng id, rẻ). Cập nhật bản đã gửi theo lô trả về. */
+export function takeBatch(notes: Note[], only?: Set<string>): NotesBatch | null {
+  const ids = notes.map(n => n.id);
+  const put: NotesBatch['put'] = [];
+  for (const n of notes) {
+    if (only && !only.has(n.id) && sent.has(n.id)) continue;
+    const prev = sent.get(n.id);
+    const meta = JSON.stringify(metaOf(n));
+    const tx = !prev || !sameLines(prev.lines, n.transcript);
+    if (prev && !tx && prev.meta === meta) continue;
+    put.push({ id: n.id, ...(!prev || prev.meta !== meta ? { meta: metaOf(n) } : {}), ...(tx ? { transcript: Array.isArray(n.transcript) ? n.transcript : [] } : {}) });
+    sent.set(n.id, { meta, lines: copyLines(n.transcript) });
+  }
+  const keep = new Set(ids);
+  const del = [...delRetry];
+  for (const id of sent.keys()) if (!keep.has(id)) { del.push(id); sent.delete(id); }
+  delRetry.clear();
+  const reordered = ids.length !== order.length || ids.some((id, i) => order[i] !== id);
+  if (!put.length && !del.length && !reordered && !force) return null;
+  order = ids; force = false;
+  return { put, del: [...new Set(del)].filter(id => !keep.has(id)), order: ids };
+}
+
+/** Lô không ghi được: ghi chú trong lô coi như chưa có trên đĩa (lần sau gửi lại đủ meta và lời thoại), lệnh xoá gửi lại, index ghi lại */
+function undo(b: NotesBatch) {
+  for (const p of b.put) sent.delete(p.id);
+  for (const id of b.del) delRetry.add(id);
+  force = true; failed = true;
+}
+
+/** Gửi lô. sync: ghi đồng bộ (lúc đóng trang), trả kết quả ghi; không sync: trả true khi đã gửi, onDone báo kết quả ghi */
+export function sendBatch(b: NotesBatch, sync: boolean, onDone?: (ok: boolean) => void): boolean {
+  const nb = bridge()?.notes;
+  if (!nb) { undo(b); return false; }
+  if (sync) {
+    let ok = false; try { ok = nb.writeSync(b) === true; } catch { ok = false; }
+    if (!ok) undo(b);
+    onDone?.(ok);
+    return ok;
+  }
+  const p: Promise<boolean> = nb.write(b).then(ok => ok === true, () => false).then(ok => { if (!ok) undo(b); onDone?.(ok); return ok; });
+  inflight.add(p); void p.finally(() => inflight.delete(p));
+  return true;
+}
+
+/** Chờ mọi lô đã gửi ghi xong. Trả true khi không lô nào hỏng kể từ lần gọi trước (lô hỏng thì ghi chú của nó chờ lần lưu sau) */
+export async function notesWritten(): Promise<boolean> {
+  while (inflight.size) await Promise.all([...inflight]);
+  const ok = !failed; failed = false;
+  return ok;
+}

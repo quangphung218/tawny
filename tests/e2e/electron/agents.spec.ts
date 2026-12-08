@@ -80,7 +80,7 @@ test('thêm, sửa lệnh tự thêm: hộp native hiện đúng lệnh', async 
 });
 
 async function openSend() {
-  const noteId = await page.evaluate(k => JSON.parse(localStorage.getItem(k) as string).notes[0].id, STORE_KEY);
+  const noteId = await page.evaluate(k => (window as any).tawny.notes.load().notes[0].id, STORE_KEY);
   await page.evaluate(id => { location.hash = '#/note/' + id; }, noteId);
   await page.getByRole('button', { name: 'More note options' }).click();
   await page.getByRole('menuitem', { name: 'Send to agent…' }).click();
@@ -90,7 +90,7 @@ async function openSend() {
 
 test('gửi ghi chú cho agent: cảnh báo lần đầu, output hiện dần, file đổi, Mở trong Finder, Lưu vào ghi chú còn sau khi gõ tiếp và tải lại', async () => {
   const noteId = await openSend();
-  const title = await page.evaluate(([k, id]) => JSON.parse(localStorage.getItem(k) as string).notes.find((n: any) => n.id === id).title, [STORE_KEY, noteId]);
+  const title = await page.evaluate(([k, id]) => (window as any).tawny.notes.load().notes.find((n: any) => n.id === id).title, [STORE_KEY, noteId]);
   await page.getByRole('button', { name: 'Choose folder…' }).click();
   await expect(page.locator('#agent-dir')).toHaveText(work);
   await page.getByRole('button', { name: 'Run', exact: true }).click();
@@ -115,7 +115,7 @@ test('gửi ghi chú cho agent: cảnh báo lần đầu, output hiện dần, f
   await area.click(); await page.keyboard.press('Meta+ArrowDown'); await page.keyboard.type('Z');
   await page.waitForTimeout(800);
   await page.reload();
-  const raw = await page.evaluate(([k, id]) => JSON.parse(localStorage.getItem(k) as string).notes.find((n: any) => n.id === id).raw, [STORE_KEY, noteId]);
+  const raw = await page.evaluate(([k, id]) => (window as any).tawny.notes.load().notes.find((n: any) => n.id === id).raw, [STORE_KEY, noteId]);
   expect(raw).toContain('## Agent: Claude Code\nDone: wrote agent-note.md with the draft.');
   expect(raw.endsWith('Z')).toBe(true);
   // Log không chứa nội dung ghi chú

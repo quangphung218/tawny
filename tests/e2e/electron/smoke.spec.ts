@@ -36,7 +36,7 @@ test('menu b岷 build kh么ng c贸 Reload, 鈱楻 kh么ng t岷 l岷 v脿 kh么ng b岷
   expect(roles).toContain('copy');
   expect(roles).toContain('paste');
 
-  const noteId = await page.evaluate(k => JSON.parse(localStorage.getItem(k) as string).notes[0].id, STORE_KEY);
+  const noteId = await page.evaluate(k => (window as any).tawny.notes.load().notes[0].id, STORE_KEY);
   await page.evaluate(id => { location.hash = '#/note/' + id; (window as any).__notReloaded = true; }, noteId);
   await page.locator('#view .title-input').first().waitFor();
   await page.locator('#view').focus();

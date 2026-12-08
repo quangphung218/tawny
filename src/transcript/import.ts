@@ -4,7 +4,7 @@ import { rec, state } from '../core/state';
 import { toast } from '../core/toast';
 import { AudioDB } from '../data/audio-db';
 import { blankNote, noteById, uid } from '../data/query';
-import { save } from '../data/save';
+import { saveResult } from '../data/save';
 import { confirmModal } from '../overlays/modal';
 import { dropAudio } from '../recording/files';
 import { genericScript } from '../recording/live';
@@ -73,7 +73,7 @@ export async function importAudio(file, opts: { target?: string | null; batch?: 
     const script = genericScript(); const step = duration ? Math.max(4, Math.floor(duration / script.length)) : 20;
     n.marks = []; n.duration = Math.max(1, Math.round(duration / 60));
     if (usesWhisper()) { n.transcript = []; n.tsource = 'whisper-pending'; } else { n.transcript = script.map((l, i) => [l[0], l[1], i * step]); n.tsource = 'import'; }
-    save(); if (replacing) void scrubStorage(); firstRunStep('record', n.id);
+    saveResult(); if (replacing) void scrubStorage(); firstRunStep('record', n.id);
     if (opts.batch) { render(); return n.id; }
     if (route().name === 'note' && route().arg.split('?')[0] === n.id) render(); else go('note/' + n.id);
     announceFirstRun();
@@ -112,7 +112,7 @@ export async function importTranscriptFile(file, opts: { target?: string | null;
     n.transcript = parsed.lines; n.speakers = parsed.speakers; n.tsource = 'file'; n.transcriptFile = { name: file.name, at: Date.now() };
     n.marks = []; delete n.whisper; delete n.whisperQueue;
     n.duration = Math.max(1, Math.round(parsed.end / 60));
-    save(); if (replacing) void scrubStorage(); firstRunStep('record', n.id);
+    saveResult(); if (replacing) void scrubStorage(); firstRunStep('record', n.id);
     if (opts.batch) { render(); return n.id; }
     if (route().name === 'note' && route().arg.split('?')[0] === n.id) render(); else go('note/' + n.id);
     announceFirstRun();
