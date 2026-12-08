@@ -7,21 +7,28 @@ export function parseTimePrefix(str) {
   return { t, text: String(str).slice(m[0].length) };
 }
 function tokens(str) { return String(str || '').toLowerCase().replace(/[^\p{L}\p{N}\s]/gu, ' ').split(/\s+/).filter(w => w.length >= 3); }
-function guessTime(n, text) {
+/** toks(): từ của từng dòng lời thoại, tách một lần cho cả lượt attachTimes (#162); chỉ tách khi có ý cần đoán. */
+function guessTime(n, text, toks: () => string[][]) {
   if (!n.transcript.length) return null;
   const want = tokens(text); if (want.length < 2) return null; const set = new Set(want);
+  const lines = toks(); const div = Math.max(want.length, 3);
   let best = null, bestScore = 0;
-  n.transcript.forEach((l, i) => { const have = tokens(l[1]); if (!have.length) return; let hit = 0; have.forEach(w => { if (set.has(w)) hit++; }); const score = hit / Math.max(want.length, 3); if (hit >= 2 && score > bestScore) { bestScore = score; best = lineTime(l, i); } });
+  for (let i = 0; i < lines.length; i++) {
+    const have = lines[i]; if (!have.length) continue;
+    let hit = 0; for (const w of have) if (set.has(w)) hit++;
+    const score = hit / div; if (hit >= 2 && score > bestScore) { bestScore = score; best = lineTime(n.transcript[i], i); }
+  }
   return bestScore >= 0.34 ? best : null;
 }
 export function attachTimes(n, e) {
   if (!e) return e; e.times = e.times || {};
+  let cache: string[][] | null = null; const toks = () => cache || (cache = n.transcript.map(l => tokens(l[1])));
   TIME_KEYS.forEach(key => {
     const arr = e[key] || []; const out = [];
     arr.forEach((item, i) => {
       const isObj = typeof item === 'object' && item; const raw = isObj ? item.text : item;
       const p = parseTimePrefix(raw); if (p.t !== null) { if (isObj) item.text = p.text; else arr[i] = p.text; }
-      out[i] = p.t !== null ? p.t : guessTime(n, p.text);
+      out[i] = p.t !== null ? p.t : guessTime(n, p.text, toks);
     });
     e.times[key] = out;
   });
