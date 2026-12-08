@@ -45,6 +45,27 @@ export function save(): boolean {
   }
 }
 
+/** Lưu kết quả cuộc họp (lời thoại whisper, lời thoại trực tiếp, tóm tắt, Xem lại, nhập lời thoại): lưu hỏng thì báo **mỗi lần**,
+    không qua cờ `warned` của lưu gộp, vì kết quả này chỉ còn trong bộ nhớ tới khi thoát app (#160). Trả true khi đã ghi.
+    Chỗ gọi xoá dữ liệu nguồn (file ghi âm, bản ghi dở) chỉ khi được true. */
+export function saveResult(): boolean {
+  const before = warned;
+  if (save()) return true;
+  // save() vừa báo lần đầu thì không báo trùng
+  if (before) toast(t('data.save.full'), 'error', 8000);
+  return false;
+}
+
+/** Số ký tự localStorage đang dùng (khoá + giá trị, đơn vị UTF-16 như Chromium tính hạn mức) và hạn mức đo được (#160) */
+export const STORAGE_LIMIT = 5_234_375;
+export function storageUsed(): number {
+  let n = 0;
+  try {
+    for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (k === null) continue; n += k.length + (localStorage.getItem(k) || '').length; }
+  } catch (e) { /* không đọc được: trả số đã đếm */ }
+  return n;
+}
+
 /** Đánh dấu state đã đổi, hẹn lưu gộp. Dùng cho chỗ chạy theo từng phím gõ (ô tiêu đề, ô ghi chú tay): ghi cả kho mỗi phím tốn
     hàng chục ms khi kho vài MB. State trong bộ nhớ đã đổi ngay; chỉ lần ghi xuống localStorage bị hoãn. */
 export function saveSoon(draft?: { id: string; field: DraftField; value: string }) {

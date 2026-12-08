@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, type MockInstance, vi } fr
 const saveFails = vi.hoisted(() => ({ on: false }));
 vi.mock('../../src/data/save', async orig => {
   const m = await orig<typeof import('../../src/data/save')>();
-  return { save: () => { if (saveFails.on) throw new Error('quota'); m.save(); } };
+  return { save: () => { if (saveFails.on) throw new Error('quota'); m.save(); }, saveResult: () => { if (saveFails.on) throw new Error('quota'); return m.saveResult(); } };
 });
 import { enhanceReal } from '../../src/ai/summary';
 import { AudioDB } from '../../src/data/audio-db';

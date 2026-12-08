@@ -198,3 +198,8 @@ html.is-window-hidden .t-typing i, html.is-window-hidden .mic-meter i, html.is-w
 
 /* Trang chủ, thẻ Việc cần làm: dòng "+ N việc nữa" dưới 5 việc đầu (#138) */
 .action-more { margin-top: var(--s2); }
+
+/* Đồng hồ bộ nhớ ghi chú ở Cài đặt › Dữ liệu (#160) */
+.store-meter { display: inline-flex; flex-direction: column; align-items: flex-end; gap: 4px; }
+.store-meter meter { width: 160px; height: 8px; }
+.store-meter-warn { color: var(--danger); font-weight: 600; }

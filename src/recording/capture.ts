@@ -8,7 +8,7 @@ import { rec, state } from '../core/state';
 import { toast } from '../core/toast';
 import { enhance } from '../ai/summary';
 import { AudioDB } from '../data/audio-db';
-import { save } from '../data/save';
+import { save, saveResult } from '../data/save';
 import { downloadBlob, slug } from '../core/files';
 import { minutesOf, noteById, uid } from '../data/query';
 import { syncInert } from '../overlays/focus';
@@ -332,7 +332,7 @@ export async function liveDone(n, tail: Promise<LiveResult>) {
     n.whisper = { at: Date.now(), model: '', seconds: Math.round((Date.now() - t0) / 1000), lang: state.settings.language, live: true };
     if (shouldDiarize(n)) n.whisper.post = true; else n.transcript = mergeTurns(n.transcript);
   }
-  save(); render();
+  saveResult(); render();
 }
 
 /* ---------- Dừng ghi và lưu ---------- */
@@ -352,9 +352,10 @@ export function recStop(opts: Record<string, any> = {}) {
   if (live && !tail) live.session.abort();
   if (tail && n) markLiveTail(n.id, true);
   const finish = () => {
-    if (n) { n.duration = (n.duration || 0) + Math.max(1, Math.round(seconds / 60)); save(); }
-    // Ngay sau khi ghi chú (n.audio) đã lưu: bản ghi dở không còn cần, xoá trước khi xử lý nền (giải mã cho whisper) bắt đầu
-    clearPending();
+    const saved = n ? (n.duration = (n.duration || 0) + Math.max(1, Math.round(seconds / 60)), saveResult()) : true;
+    // Ngay sau khi ghi chú (n.audio) đã lưu: bản ghi dở không còn cần, xoá trước khi xử lý nền (giải mã cho whisper) bắt đầu.
+    // Lưu hỏng (#160): giữ bản ghi dở, lần mở sau hỏi khôi phục, vì ghi chú trong bộ nhớ chưa có n.audio trên đĩa
+    if (saved) clearPending();
     if (n && (n.audio || n.transcript.length)) firstRunStep('record', n.id);
     render();
     // Chờ chép xong đoạn cuối rồi mới tóm tắt hay mở Xem lại; media.stopping không chờ phần này (khôi phục bản ghi dở chỉ
