@@ -36,6 +36,7 @@ const vi: AreaShape<'home'> = {
   'card.prepare': 'Chuẩn bị trước',
   'card.open': 'Mở ghi chú',
   'card.startsIn': 'còn {count} phút',
+  'card.startedAgo': '{count, plural, =0 {vừa bắt đầu} other {bắt đầu # phút trước}}',
   'card.until': 'đến {time}',
   'card.duration': '{count} phút',
   'card.meta': '{count} việc · {minutes} phút',

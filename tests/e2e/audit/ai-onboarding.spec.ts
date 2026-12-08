@@ -22,7 +22,7 @@ test('AI-02 Huỷ lựa chọn: về lại Ollama, các ô của Ollama giữ ng
   await expect(llmSlot(page).locator('.ai-slot-head')).toContainText('Not applied');
   await llmSlot(page).locator('[data-action="ai-draft-cancel"]').click();
   await expect(card(page, 'ollama')).toHaveAttribute('aria-checked', 'true');
-  await expect(llmSlot(page).locator('.ai-slot-head')).toContainText('In use');
+  await expect(llmSlot(page).locator('.ai-slot-head')).toContainText('Applied');
   await expect(page.locator('#ai-llm-endpoint')).toHaveValue('http://localhost:11500');
   await expect(page.locator('select#ai-llm-model')).toHaveValue('qwen2.5:7b');
   await expectLayoutSane(page);

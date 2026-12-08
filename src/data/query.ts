@@ -29,6 +29,8 @@ export function meetingStatus(n) {
   const cur = nowMinutes();
   if (rec.active && rec.noteId === n.id) return 'live';
   if (minutesOf(n.end) <= cur) return n.enhanced ? 'done' : 'raw';
+  /* Đã tới giờ bắt đầu, chưa tới giờ kết thúc, chưa ghi: 'ongoing' (#168), để "Sắp bắt đầu" không đếm ngược ra số âm */
+  if (minutesOf(n.start) <= cur) return 'ongoing';
   if (minutesOf(n.start) - cur <= 20) return 'soon';
   return 'later';
 }

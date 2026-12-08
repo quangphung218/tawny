@@ -86,9 +86,14 @@ const ONBOARD_HELLO = ['#onboard-root h1'];
 /* #65: onboarding có 4 bước (thêm Micro và AI sau Quyền riêng tư) thay cho 2 bước của prototype: dòng "Bước 1 / 4" và dãy
    4 chấm cố ý khác. Ẩn (giữ chỗ) hai vùng này; hành vi do tests/e2e/first-run.spec.ts và ai/onboarding.spec.ts kiểm. */
 const ONBOARD_STEPS = ['.onboard-card > .od-stack .eyebrow', '.onboard-card .dots'];
+/* #172: hai chỗ cố ý khác prototype. Màn Ghi âm trống liệt kê đủ 5 định dạng nhập file được (.webm, .ogg), chữ dài hơn và xuống dòng:
+   bỏ hẳn đoạn chữ ở cả hai trang; tests/unit/recordings-copy.test.ts kiểm. Thanh mục Cài đặt đánh dấu mục đang xem
+   (aria-current="location", nền và viền) và có mép mờ khi cuộn ngang: ẩn (giữ chỗ) thanh mục; tests/e2e/ui-layout.spec.ts kiểm. */
+const RECORDINGS_EMPTY_172 = ['.screen .empty p'];
+const SETTINGS_NAV_172 = ['.settings-nav'];
 const SHOTS: Shot[] = [
   ...['#/home', '#/notes', '#/note/n-standup-0210', '#/tasks', '#/recordings', '#/templates', '#/ai', '#/settings']
-    .map(hash => ({ name: hash.slice(2).replace(/\//g, '-'), hash, onboarded: true, hide: hash === '#/notes' ? FOLDERS_NOTES : hash.startsWith('#/note/') ? FOLDERS_EDITOR : hash === '#/settings' ? [...FOLDERS_SIDEBAR, ...UI_LANG_ROW] : hash === '#/home' ? [...FOLDERS_SIDEBAR, ASK_BOX] : FOLDERS_SIDEBAR, ...(hash === '#/ai' ? { skip: AI_P5_CHANGED } : {}), ...(hash === '#/notes' ? { skipNarrow: NOTES_390_FIXED } : {}) })),
+    .map(hash => ({ name: hash.slice(2).replace(/\//g, '-'), hash, onboarded: true, hide: hash === '#/notes' ? FOLDERS_NOTES : hash.startsWith('#/note/') ? FOLDERS_EDITOR : hash === '#/settings' ? [...FOLDERS_SIDEBAR, ...UI_LANG_ROW] : hash === '#/home' ? [...FOLDERS_SIDEBAR, ASK_BOX] : hash === '#/recordings' ? [...FOLDERS_SIDEBAR, ...RECORDINGS_EMPTY_172] : FOLDERS_SIDEBAR, ...(hash === '#/ai' ? { skip: AI_P5_CHANGED } : hash === '#/settings' ? { skip: SETTINGS_NAV_172 } : {}), ...(hash === '#/notes' ? { skipNarrow: NOTES_390_FIXED } : {}) })),
   { name: 'onboarding', hash: '#/home', onboarded: false, skip: [...ONBOARD_HELLO, ...ONBOARD_STEPS] },
   { name: 'palette', hash: '#/home', onboarded: true, palette: true, hide: [...FOLDERS_SIDEBAR, ASK_BOX] },
 ];

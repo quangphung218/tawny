@@ -28,12 +28,12 @@ for (const id of HIDDEN) {
 
     const whisper = cards(page, 'stt').and(page.locator('[data-value="local-stt"]'));
     await expect(whisper).toContainText('whisper.cpp');
-    await expect(whisper).toContainText('· in use');
+    await expect(whisper).toContainText('In use');
     for (const h of HIDDEN) await expect(cards(page, 'stt').and(page.locator(`[data-value="${h}"]`))).toHaveCount(0);
     expect((await settingsOf(page)).ai.stt.provider).toBe('local-stt');
 
     await page.reload();
-    await expect(whisper).toContainText('· in use');
+    await expect(whisper).toContainText('In use');
     expect((await settingsOf(page)).ai.stt.provider).toBe('local-stt');
   });
 }
