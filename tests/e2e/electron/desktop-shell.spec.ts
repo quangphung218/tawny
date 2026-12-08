@@ -35,8 +35,8 @@ const menuLabels = () => app.evaluate(({ Menu }) => {
   walk(Menu.getApplicationMenu());
   return out;
 });
-const firstNoteId = () => page.evaluate(k => JSON.parse(localStorage.getItem(k) as string).notes[0].id as string, STORE_KEY);
-const noteCount = () => page.evaluate(k => JSON.parse(localStorage.getItem(k) as string).notes.length as number, STORE_KEY);
+const firstNoteId = () => page.evaluate(k => (window as any).tawny.notes.load().notes[0].id as string, STORE_KEY);
+const noteCount = () => page.evaluate(k => (window as any).tawny.notes.load().notes.length as number, STORE_KEY);
 
 test('menu ứng dụng tiếng Việt khi giao diện tiếng Việt: không còn nhãn tiếng Anh (#90)', async () => {
   const enLabels = new Set(Object.values(en).map(s => s.replace('{app}', 'Tawny')));

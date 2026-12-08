@@ -30,8 +30,8 @@ function noiseWav(file: string, seconds: number, amp: number) {
 
 /** Ghi chú có file tải lên tên `name` trong dữ liệu đã lưu */
 const importedNote = (page: Page, name: string) => page.evaluate(([k, f]) => {
-  const s = JSON.parse(localStorage.getItem(k) as string);
-  return s.notes.find((n: any) => n.audio && n.audio.name === f) || null;
+  void k;
+  return (window as any).tawny.notes.load().notes.find((n: any) => n.audio && n.audio.name === f) || null;
 }, [STORE_KEY, name]);
 
 test('whisper:dev → electron:dev: file tiếng Việt tải lên thành lời thoại whisper.cpp thật', async () => {

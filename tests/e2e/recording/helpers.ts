@@ -90,6 +90,14 @@ export async function seedCalendarMeeting(page: Page) {
   const note = { id: CAL_ID, title: CAL_TITLE, date: '2026-10-02', start: '14:00', end: '14:30', calendar: true, attendees: ['me', 'thu'], folder: 'san-pham', tags: [], template: 'general', duration: 0, raw: '', transcript: [], enhanced: null };
   await page.addInitScript(({ k, note }) => {
     const raw = localStorage.getItem(k); if (!raw) return;
+    // Bản desktop giữ ghi chú trong userData/notes/ (#160): thêm qua cầu nối
+    const nb = (window as any).tawny?.notes;
+    if (nb) {
+      const cur = nb.load(); if (cur.kind !== 'ok' || cur.notes.some((x: any) => x.id === note.id)) return;
+      const { transcript, ...meta } = note;
+      nb.writeSync({ put: [{ id: note.id, meta, transcript }], del: [], order: [note.id, ...cur.notes.map((x: any) => x.id)] });
+      return;
+    }
     const s = JSON.parse(raw);
     if (!s.notes.some((x: any) => x.id === note.id)) { s.notes.unshift(note); localStorage.setItem(k, JSON.stringify(s)); }
   }, { k: STORE_KEY, note });
@@ -128,8 +136,13 @@ export async function pickFakeModel(page: Page) {
 export function settingsOf(page: Page) {
   return page.evaluate(k => JSON.parse(localStorage.getItem(k) as string).settings, STORE_KEY);
 }
+/** Ghi chú đã lưu. Bản desktop giữ ghi chú trong userData/notes/ (#160): đọc qua cầu nối; bản web: trong tawny-v1 */
 export function noteOf(page: Page, id: string) {
-  return page.evaluate(({ k, id }) => JSON.parse(localStorage.getItem(k) as string).notes.find((n: any) => n.id === id), { k: STORE_KEY, id });
+  return page.evaluate(({ k, id }) => {
+    const nb = (window as any).tawny?.notes;
+    const notes = nb ? nb.load().notes : JSON.parse(localStorage.getItem(k) as string).notes;
+    return notes.find((n: any) => n.id === id);
+  }, { k: STORE_KEY, id });
 }
 export function currentNoteId(page: Page) {
   return page.evaluate(() => location.hash.replace(/^#\/note\//, '').split('?')[0]);

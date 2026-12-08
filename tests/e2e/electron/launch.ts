@@ -81,6 +81,37 @@ export async function launchApp(opts: LaunchOpts = {}): Promise<Launched> {
   return { app, page, userData, async close() { await closeApp(app, { userData }); rmSync(userData, { recursive: true, force: true }); } };
 }
 
+/** tawny-v1 kèm ghi chú. Bản desktop giữ ghi chú thành file trong userData/notes/ (#160, electron/notes-store.ts); tawny-v1 chỉ còn
+    cài đặt, mẫu, thư mục. Đọc kho qua cầu nối của preload như lúc app mở. */
+export function readStore(page: Page): Promise<any> {
+  return page.evaluate(k => {
+    const s = JSON.parse(localStorage.getItem(k) as string);
+    const r = (window as any).tawny.notes.load();
+    s.notes = r.kind === 'ok' ? r.notes : (s.notes || []);
+    delete s.notesStore;
+    return s;
+  }, STORE_KEY);
+}
+/** Ghi cả kho (ghi chú vào file, phần còn lại vào tawny-v1 rút gọn) như app lưu; gọi page.reload() sau đó để app đọc lại */
+export function writeStore(page: Page, s: any): Promise<void> {
+  return page.evaluate(([k, st]) => {
+    const nb = (window as any).tawny.notes;
+    const cur = nb.load();
+    const keep = new Set(st.notes.map((n: any) => n.id));
+    const ok = nb.writeSync({
+      put: st.notes.map((n: any) => { const { transcript, ...meta } = n; return { id: n.id, meta, transcript: transcript || [] }; }),
+      del: cur.kind === 'ok' ? cur.notes.map((n: any) => n.id).filter((id: string) => !keep.has(id)) : [],
+      order: st.notes.map((n: any) => n.id),
+    });
+    if (!ok) throw new Error('writeStore: ghi kho ghi chú lỗi');
+    localStorage.setItem(k, JSON.stringify({ ...st, notes: undefined, notesStore: 'files' }));
+  }, [STORE_KEY, s] as const);
+}
+/** Đọc, sửa trong tiến trình test, ghi lại. Không reload */
+export async function editStore(page: Page, fn: (s: any) => void): Promise<any> {
+  const s = await readStore(page); fn(s); await writeStore(page, s); return s;
+}
+
 /** Đóng app khi đang ghi: trang chặn beforeunload, tiến trình chính hỏi bằng hộp của hệ điều hành (will-prevent-unload) rồi
     quyết định. Playwright vẫn nhận sự kiện hộp beforeunload; không có listener thì nó tự dismiss hộp đã không còn và báo
     "Page.handleJavaScriptDialog: No dialog is showing" (#137, khi test đỏ giữa lúc ghi). Renderer không dùng alert/confirm. */

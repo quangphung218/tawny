@@ -1,7 +1,7 @@
 import { existsSync, readFileSync, rmSync } from 'node:fs';
 import path from 'node:path';
 import { _electron as electron, expect, test, type ElectronApplication, type Page } from '@playwright/test';
-import { assertTempUserData, launchApp, ROOT, STORE_KEY } from './launch';
+import { assertTempUserData, launchApp, readStore, ROOT, STORE_KEY } from './launch';
 
 /* #137: thoát app luôn xong trong hạn chót (electron/main.ts QUIT_LIMIT_MS, electron/window-life.ts createQuitDeadline).
    Trước bản sửa, renderer không trả lời beforeunload (hay một bước will-quit không xong) thì app.quit() không bao giờ thoát:
@@ -124,7 +124,7 @@ test('đang viết lại Local Storage mà renderer không trả lời: buộc t
   const { userData } = run;
   try {
     await run.page.evaluate(k => { localStorage.setItem('tawny-e2e-other', 'keep-me'); return k; }, STORE_KEY);
-    const before = await run.page.evaluate(k => JSON.parse(localStorage.getItem(k) as string), STORE_KEY);
+    const before = await readStore(run.page);
     // Bước 1 của lần viết lại (ghi rescue, xoá localStorage), rồi renderer không trả lời nữa, không ghi lại
     await run.page.evaluate(async () => {
       const snap: Record<string, string> = {};
@@ -140,7 +140,7 @@ test('đang viết lại Local Storage mà renderer không trả lời: buộc t
     expect(existsSync(path.join(userData, RESCUE))).toBe(true);
     rmSync(quitLog(userData));
     const b = await relaunch(userData);
-    const s = await b.page.evaluate(k => JSON.parse(localStorage.getItem(k) as string), STORE_KEY);
+    const s = await readStore(b.page);
     expect(s.notes.map((n: any) => n.id)).toEqual(before.notes.map((n: any) => n.id));
     expect(s.settings.onboarded).toBe(true);
     expect(await b.page.evaluate(() => localStorage.getItem('tawny-e2e-other'))).toBe('keep-me');
