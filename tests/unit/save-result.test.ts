@@ -13,6 +13,7 @@ import { media, PENDING_KEY, recStop, startCapture } from '../../src/recording/c
 import { getMic, listMics } from '../../src/recording/devices';
 import { reviewModal, reviewSave } from '../../src/recording/review';
 import { storeMeterRow } from '../../src/screens/settings';
+import { stopNoteFiles, useNoteFiles } from '../../src/data/notes-store';
 import { whisperTranscribe } from '../../src/transcript/whisper';
 import type { WModelRow } from '../../src/platform/bridge';
 
@@ -86,6 +87,31 @@ describe('Chỉ giữ lời thoại khi bộ nhớ đầy', () => {
     expect(n.audio?.id).toBe(id);
     expect(db.has(id)).toBe(true);
     expect(errors()).toBeGreaterThanOrEqual(1);
+  });
+
+  it('bản desktop (kho file): lời thoại gửi đi nhưng ghi xuống đĩa hỏng: giữ file ghi âm', async () => {
+    const n = recorded(); const id = n.audio.id;
+    let writes = 0;
+    (window as any).tawny.notes = { write: async () => { writes++; return false; }, writeSync: () => false };
+    useNoteFiles(JSON.parse(JSON.stringify(state.notes)));
+    try {
+      await whisperTranscribe(n.id, { confirmed: true, bg: true, drop: true });
+      expect(writes).toBeGreaterThan(0);
+      expect(n.transcript.length).toBe(1);
+      expect(n.audio?.id).toBe(id);
+      expect(db.has(id)).toBe(true);
+    } finally { stopNoteFiles(); }
+  });
+
+  it('bản desktop (kho file): ghi xuống đĩa xong thì xoá file ghi âm như đã chọn', async () => {
+    const n = recorded(); const id = n.audio.id;
+    (window as any).tawny.notes = { write: async () => true, writeSync: () => true };
+    useNoteFiles(JSON.parse(JSON.stringify(state.notes)));
+    try {
+      await whisperTranscribe(n.id, { confirmed: true, bg: true, drop: true });
+      expect(n.audio).toBeUndefined();
+      expect(db.has(id)).toBe(false);
+    } finally { stopNoteFiles(); }
   });
 
   it('hai cuộc họp lưu hỏng liên tiếp: báo lỗi cả hai lần (không chỉ lần đầu trong phiên)', async () => {

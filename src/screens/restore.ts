@@ -3,6 +3,7 @@ import { rec, state } from '../core/state';
 import { applyTheme } from '../core/theme';
 import { toast } from '../core/toast';
 import { readBackup, restoreBackup, restoreMedia } from '../data/backup';
+import { saved } from '../data/save';
 import { applySavedShortcut } from '../desktop/shortcut';
 import { t } from '../i18n';
 import { confirmModal } from '../overlays/modal';
@@ -52,7 +53,8 @@ export async function restoreFromFile(file: File | null | undefined) {
       applyTheme(); go('home'); render();
       // Phím tắt đang đăng ký theo cài đặt cũ: áp theo cài đặt vừa khôi phục (#82)
       void applySavedShortcut();
-      if (res === 'saved') toast(t('restore.done', { count: state.notes.length }), 'success');
+      // Bản desktop (#160): ghi chú ghi xuống file sau khi gửi; báo đã khôi phục khi đã tới đĩa
+      if (res === 'saved' && await saved()) toast(t('restore.done', { count: state.notes.length }), 'success');
       else toast(t('restore.notSaved'), 'error', 8000);
     },
   });

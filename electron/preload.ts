@@ -150,6 +150,15 @@ contextBridge.exposeInMainWorld('tawny', {
   storageRescue: ipcRenderer.sendSync('tawny:storage-rescue') as Record<string, string> | null,
   compactStorage: (snap: Record<string, string>): Promise<boolean> => ipcRenderer.invoke('tawny:compact-storage', snap),
   compactDone: (): Promise<boolean> => ipcRenderer.invoke('tawny:compact-done'),
+  // Kho ghi chú dạng file (#160, electron/notes-store.ts): đọc cả kho lúc mở (đồng bộ), ghi từng lô, lô cuối lúc đóng trang ghi đồng bộ
+  notes: {
+    load: () => ipcRenderer.sendSync('tawny:notes-load'),
+    write: (b: unknown): Promise<boolean> => ipcRenderer.invoke('tawny:notes-write', b),
+    writeSync: (b: unknown): boolean => ipcRenderer.sendSync('tawny:notes-write-sync', b),
+    importAll: (list: unknown[], raw: string): boolean => ipcRenderer.sendSync('tawny:notes-import', list, raw),
+    premigrateIs: (raw: string): boolean => ipcRenderer.sendSync('tawny:notes-premigrate-is', raw),
+    dropPremigrate: (): boolean => ipcRenderer.sendSync('tawny:notes-drop-premigrate'),
+  },
   // Ghi localStorage xuống đĩa ngay sau lần lưu gộp khi gõ (#71, QA-001): Chromium tự ghi sau một quãng trễ, tắt ngang trong quãng đó là mất chữ
   flushStorage: (): void => { ipcRenderer.send('tawny:flush-storage'); },
   // Âm thanh của máy qua tawny-helper (Core Audio tap). start trả { ok, sampleRate } hoặc { ok:false, kind }; port tới qua onPort.

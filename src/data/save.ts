@@ -2,6 +2,8 @@ import { state } from '../core/state';
 import { toast } from '../core/toast';
 import { bridge } from '../platform/bridge';
 import { DRAFT_KEY, STORE_KEY, storeIssue } from './store';
+import { notesOnFiles, notesWritten, sendBatch, takeBatch } from './notes-store';
+import type { AppState } from './types';
 import { t } from '../i18n';
 
 // Báo một lần cho tới khi lưu lại được: lưu gộp khi gõ vẫn chạy nhiều lần liên tiếp, báo mỗi lần sẽ phủ kín màn bằng thông báo.
@@ -17,11 +19,22 @@ let maxTimer: ReturnType<typeof setTimeout> | null = null;
 type DraftField = 'title' | 'raw';
 const drafts = new Map<string, { id: string; field: DraftField; value: string }>();
 
+/** Ghi chú có ô đang chờ lưu gộp: lưu gộp khi gõ chỉ so các ghi chú này (kho file, #160). null: có thay đổi không rõ ghi chú nào */
+let dirtyIds: Set<string> | null = new Set();
+
 /** Bỏ nháp (trong bộ nhớ và localStorage): dữ liệu đã vào khoá chính, hay người dùng Xoá toàn bộ / Đặt lại */
 export function dropDraft() {
   drafts.clear();
   try { localStorage.removeItem(DRAFT_KEY); } catch (e) { /* không xoá được thì load() lần sau áp nháp đã cũ: chỉ ghi lại đúng giá trị đã lưu */ }
 }
+/** Kho file: bỏ các nháp đã nằm trong lô vừa ghi xuống đĩa (giá trị không đổi từ lúc gửi); nháp gõ thêm sau đó giữ lại */
+function dropSentDrafts(list: { id: string; field: DraftField; value: string }[]) {
+  for (const d of list) { const k = `${d.id}:${d.field}`; if (drafts.get(k)?.value === d.value) drafts.delete(k); }
+  try { if (drafts.size) localStorage.setItem(DRAFT_KEY, JSON.stringify({ edits: [...drafts.values()] })); else localStorage.removeItem(DRAFT_KEY); } catch (e) { /* giữ nháp cũ: lần mở sau áp lại đúng giá trị đã lưu */ }
+}
+
+/** Phần state ghi vào localStorage khi ghi chú nằm trong file (#160): mọi thứ trừ notes, kèm dấu notesStore */
+export function slimState(s: AppState): string { return JSON.stringify({ ...s, notes: undefined, notesStore: 'files' }); }
 
 function cancelScheduled() {
   if (idleTimer) clearTimeout(idleTimer);
@@ -32,18 +45,44 @@ function cancelScheduled() {
 // Tách khỏi store.ts để core/state.ts gọi load() lúc khởi tạo mà không tạo import vòng.
 /** Ghi cả state vào localStorage ngay (đồng bộ). Huỷ lần lưu gộp đang chờ vì lần ghi này đã gồm thay đổi đó.
     Trả true khi đã ghi. */
-export function save(): boolean {
+export function save(opts: { sync?: boolean } = {}): boolean {
   cancelScheduled();
   // Dữ liệu hỏng chưa sao lưu được: không ghi đè bản cũ cho tới khi người dùng Đặt lại hay Xoá toàn bộ dữ liệu
   if (storeIssue.kind === 'blocked') return false;
-  try { localStorage.setItem(STORE_KEY, JSON.stringify(state)); warned = false; dirty = false; dropDraft(); return true; } catch (e) {
+  if (notesOnFiles()) return saveFiles(!!opts.sync);
+  try { localStorage.setItem(STORE_KEY, JSON.stringify(state)); warned = false; dirty = false; dirtyIds = new Set(); dropDraft(); return true; } catch (e) {
     // Ghi không được thì giữ cờ dirty: lần flush sau (rời ô, ẩn cửa sổ, đóng trang) thử lại
-    if (warned) return false;
-    warned = true;
-    toast(t('data.save.full'), 'error', 8000);
+    warnFull();
     return false;
   }
 }
+function warnFull(key: 'data.save.full' | 'data.save.diskFail' = 'data.save.full') {
+  if (warned) return;
+  warned = true;
+  toast(t(key), 'error', 8000);
+}
+
+/** Bản desktop đã chuyển ghi chú sang file (#160): localStorage chỉ nhận phần nhỏ (cài đặt, mẫu, thư mục); ghi chú đổi đi thành một lô
+    xuống tiến trình chính. Lưu gộp khi gõ chỉ so các ghi chú có ô đang chờ. Nháp gõ phím chỉ bỏ khi lô chứa nó đã tới đĩa.
+    sync (lúc đóng trang): ghi lô đồng bộ, xong mới trả. Trả true khi phần localStorage đã ghi và lô đã gửi (sync: đã ghi). */
+function saveFiles(sync: boolean): boolean {
+  try { localStorage.setItem(STORE_KEY, slimState(state)); } catch (e) { warnFull(); return false; }
+  const only = dirty && dirtyIds && dirtyIds.size ? dirtyIds : undefined;
+  const batch = takeBatch(state.notes, only);
+  const list = [...drafts.values()];
+  dirty = false; dirtyIds = new Set();
+  if (!batch) { dropSentDrafts(list); warned = false; return true; }
+  const ok = sendBatch(batch, sync, done => {
+    if (done) { dropSentDrafts(list); warned = false; return; }
+    // Ghi xuống đĩa hỏng: ghi chú trong lô chờ lần lưu sau (notes-store undo); lần flush sau thử lại
+    dirty = true; dirtyIds = null; warnFull('data.save.diskFail');
+  });
+  return ok;
+}
+
+/** Chờ các lần lưu đã gửi ghi xong xuống đĩa. Kho localStorage ghi đồng bộ nên luôn true. Chỗ xoá dữ liệu nguồn (file ghi âm) sau khi lưu
+    kết quả cuộc họp chờ hàm này (#160). */
+export function saved(): Promise<boolean> { return notesOnFiles() ? notesWritten() : Promise.resolve(true); }
 
 /** Lưu kết quả cuộc họp (lời thoại whisper, lời thoại trực tiếp, tóm tắt, Xem lại, nhập lời thoại): lưu hỏng thì báo **mỗi lần**,
     không qua cờ `warned` của lưu gộp, vì kết quả này chỉ còn trong bộ nhớ tới khi thoát app (#160). Trả true khi đã ghi.
@@ -70,6 +109,7 @@ export function storageUsed(): number {
     hàng chục ms khi kho vài MB. State trong bộ nhớ đã đổi ngay; chỉ lần ghi xuống localStorage bị hoãn. */
 export function saveSoon(draft?: { id: string; field: DraftField; value: string }) {
   dirty = true;
+  if (!draft) dirtyIds = null; else if (dirtyIds) dirtyIds.add(draft.id);
   // Nháp chỉ gồm các ô đang chờ lưu (vài KB), không stringify cả kho: vẫn trong ngân sách 2 ms mỗi phím.
   // setItem đồng bộ sang tiến trình storage của trình duyệt, nên còn lại khi renderer crash trước lần lưu gộp.
   if (draft) {
@@ -83,9 +123,9 @@ export function saveSoon(draft?: { id: string; field: DraftField; value: string 
 
 /** Có thay đổi chưa lưu thì lưu ngay. Bản desktop còn nhờ tiến trình chính ghi localStorage xuống đĩa ngay (QA-001):
     Chromium tự ghi sau một quãng trễ, app bị tắt ngang trong quãng đó thì mất chữ vừa gõ. */
-export function flushSave() {
+export function flushSave(sync = false) {
   if (!dirty) { cancelScheduled(); return; }
-  if (save()) bridge()?.flushStorage?.();
+  if (save({ sync })) bridge()?.flushStorage?.();
 }
 
 /** Có lần lưu gộp đang chờ không (test, và chỗ cần biết state chưa xuống localStorage) */
@@ -93,9 +133,10 @@ export function savePending() { return dirty; }
 
 /** Lưu ngay khi cửa sổ mất focus, bị ẩn hay trang sắp đóng (⌘Q, tải lại): không để chữ vừa gõ nằm chờ hẹn lưu. Gọi một lần lúc khởi động. */
 export function installSaveFlush() {
-  window.addEventListener('blur', flushSave);
-  window.addEventListener('pagehide', flushSave);
-  window.addEventListener('beforeunload', flushSave);
+  window.addEventListener('blur', () => flushSave());
+  // Đóng trang: kho file ghi lô đồng bộ, không thì cửa sổ đóng trước khi lô tới đĩa (#160)
+  window.addEventListener('pagehide', () => flushSave(true));
+  window.addEventListener('beforeunload', () => flushSave(true));
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') flushSave(); });
 }
 
@@ -104,5 +145,6 @@ export function announceStoreIssue() {
   const { kind, key } = storeIssue;
   if (kind === 'backup') toast(t('data.save.corruptBackup', { key }), 'error', 10000);
   else if (kind === 'templates') toast(t('data.save.templatesRestored'), 'info', 6000);
-  else if (kind === 'blocked') toast(t('data.save.blocked'), 'error', 12000);
+  else if (kind === 'blocked') toast(t(key === 'files' ? 'data.save.filesBlocked' : 'data.save.blocked'), 'error', 12000);
+  else if (kind === 'legacy') toast(t('data.save.legacy', { key }), 'info', 10000);
 }

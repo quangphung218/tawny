@@ -10,7 +10,7 @@ import { enhance } from '../ai/summary';
 import { AudioDB } from '../data/audio-db';
 import { profileOf, sttLabel } from '../ai/providers';
 import { noteById } from '../data/query';
-import { save, saveResult } from '../data/save';
+import { save, saved, saveResult } from '../data/save';
 import { closeModal, confirmModal, openModal } from '../overlays/modal';
 import { notifyDone } from '../desktop/notify';
 import { downloadingModel, recommendedModel, whisperModelMissing } from '../desktop/model-status';
@@ -257,7 +257,8 @@ async function afterTranscript(n, opts: Record<string, any>, loadSys: () => Prom
     if (shouldDiarize(n)) await diarizeNote(n.id, loadSys);
   } finally {
     if (after) after();
-    if (opts.drop && saveResult()) { dropAudio(n); save(); render(); }
+    // Bản desktop: lời thoại phải tới file trên đĩa (saved) rồi mới xoá file ghi âm
+    if (opts.drop && saveResult() && await saved()) { dropAudio(n); save(); render(); }
   }
   if (opts.then === 'enhance') enhance(n.id, { bg: opts.bg, auto: !!opts.bg });
   // Chỉ báo bước cuối: còn tóm tắt nối sau thì tóm tắt báo

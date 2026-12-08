@@ -29,6 +29,7 @@ import { setupUpdater } from './updater.js';
 import { claimSingleInstance, crashNotice, crashTracker, createQuitDeadline, isAppUrl as isAppPageUrl, secondInstanceAction, shouldHideOnClose, stopJobsOf } from './window-life.js';
 import { wipeUserData } from './wipe.js';
 import { createCompactor, readRescue } from './storage-compact.js';
+import { createNotesStore } from './notes-store.js';
 
 /* Vỏ desktop của Tawny (docs/spec/quyen-va-chinh-sach.md mục 3, ban-giao-dev.md mục 9) */
 
@@ -261,6 +262,27 @@ function setupSecrets() {
     clearLocalStorage: () => session.defaultSession.clearStorageData({ storages: ['localstorage'] }),
     flush: () => session.defaultSession.flushStorageData(),
   });
+  // Kho ghi chú dạng file (#160, electron/notes-store.ts). Mọi lần ghi đồng bộ trong handler: lô của renderer, Xoá toàn bộ, lần lưu
+  // cuối lúc đóng trang (sendSync) không xen nhau và theo đúng thứ tự renderer gửi.
+  const notes = createNotesStore(app.getPath('userData'));
+  ipcMain.on('tawny:notes-load', e => { e.returnValue = isAppUrl(e.senderFrame?.url || '') ? notes.load() : { kind: 'error', message: 'Not allowed' }; });
+  ipcMain.handle('tawny:notes-write', (e, b: unknown) => {
+    if (!isAppUrl(e.senderFrame?.url || '')) throw new Error('Not allowed');
+    notes.write(b); return true;
+  });
+  ipcMain.on('tawny:notes-write-sync', (e, b: unknown) => {
+    if (!isAppUrl(e.senderFrame?.url || '')) { e.returnValue = false; return; }
+    try { notes.write(b); e.returnValue = true; } catch { e.returnValue = false; }
+  });
+  ipcMain.on('tawny:notes-import', (e, list: unknown, raw: unknown) => {
+    if (!isAppUrl(e.senderFrame?.url || '')) { e.returnValue = false; return; }
+    try { notes.importAll(list, raw); e.returnValue = true; } catch { e.returnValue = false; }
+  });
+  ipcMain.on('tawny:notes-premigrate-is', (e, raw: unknown) => { e.returnValue = isAppUrl(e.senderFrame?.url || '') && notes.premigrateIs(raw); });
+  ipcMain.on('tawny:notes-drop-premigrate', e => {
+    if (!isAppUrl(e.senderFrame?.url || '')) { e.returnValue = false; return; }
+    try { notes.dropPremigrate(); e.returnValue = true; } catch { e.returnValue = false; }
+  });
   ipcMain.on('tawny:storage-rescue', e => { e.returnValue = isAppUrl(e.senderFrame?.url || '') ? readRescue(app.getPath('userData')) : null; });
   ipcMain.handle('tawny:compact-storage', async (e, snap: unknown) => {
     if (!isAppUrl(e.senderFrame?.url || '')) throw new Error('Not allowed');
@@ -288,6 +310,7 @@ function setupSecrets() {
       clearStorageData: o => session.defaultSession.clearStorageData(o as Electron.ClearStorageDataOptions),
       clearCache: () => session.defaultSession.clearCache(),
       stopJobs: () => { killDiarizeNow(); stopDiarizeDownload(); wipeModelChoice(); killAgentsNow(); },
+      wipeNotes: () => notes.wipe(),
       userData: app.getPath('userData'),
     });
     // Lệnh agent tự thêm, thư mục đã chọn, cờ đã cảnh báo (electron/agents.ts)

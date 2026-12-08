@@ -1,6 +1,8 @@
 import { getLocale, setLocale } from '../i18n';
 import { bridge } from '../platform/bridge';
 import { migrate } from './migrate';
+import { sendBatch, takeBatch, useNoteFiles } from './notes-store';
+import type { NotesLoad } from '../platform/bridge';
 import { builtinTemplates, makeNotes, sampleSet, usePeople } from './sample';
 import type { AppState, Settings } from './types';
 
@@ -16,11 +18,14 @@ export const STORE_KEY = 'tawny-v1';
     Ghi mỗi phím, chỉ chứa ô đang sửa nên nhỏ. Renderer crash trước lần lưu gộp thì load() áp nháp vào ghi chú (#71).
     Tên không bắt đầu bằng STORE_KEY để không lẫn với bản sao lưu `<STORE_KEY>-corrupt-*`. */
 export const DRAFT_KEY = 'tawny-draft-v1';
+/** Chuỗi tawny-v1 cũ (cả ghi chú) giữ lại sau lần chuyển ghi chú sang file (#160), tới lần mở thành công kế tiếp.
+    Không bắt đầu bằng `<STORE_KEY>-corrupt-`. Tiến trình chính còn một bản ở userData/notes-premigrate.json (localStorage có thể đầy). */
+export const PREMIGRATE_KEY = 'tawny-v1-premigrate';
 const DRAFT_FIELDS = ['title', 'raw'] as const;
 /** Sự cố lúc đọc dữ liệu, để báo người dùng một lần lúc mở app (data/save.ts announceStoreIssue):
     backup: dữ liệu hỏng đã chép sang `key`; templates: đã thêm lại mẫu bị thiếu;
     blocked: dữ liệu hỏng mà không chép được (bộ nhớ đầy) nên khoá chính giữ nguyên, save() không ghi cho tới khi xử lý. */
-export const storeIssue: { kind: '' | 'backup' | 'templates' | 'blocked'; key: string } = { kind: '', key: '' };
+export const storeIssue: { kind: '' | 'backup' | 'templates' | 'blocked' | 'legacy'; key: string } = { kind: '', key: '' };
 /** Người dùng đã xử lý (Đặt lại, Xoá toàn bộ dữ liệu): bỏ chặn save() */
 export function clearStoreIssue() { storeIssue.kind = ''; storeIssue.key = ''; }
 /** Đọc dữ liệu đã lưu, nâng lên DATA_VERSION rồi lưu lại (kế hoạch P28 D1/D2).
@@ -44,8 +49,10 @@ export function useStoredPeople(s: AppState) { usePeople(s.settings?.sampleLang 
    nữa (hadRescue, src/main.ts). Không suy "còn khoá chính" là "đã ghi lại xong": save() (rời cửa sổ, lưu gộp) có thể chạy giữa lúc
    xoá và lúc ghi lại. */
 let rescueSeen = false;
-/** Lần mở này có bản chụp còn lại từ lần viết lại bị ngắt */
-export function hadRescue() { return rescueSeen; }
+/** Lần mở này cần viết lại Local Storage một lần (#136): có bản chụp còn lại từ lần viết lại bị ngắt, hay vừa bỏ bản cũ trước khi
+    chuyển ghi chú sang file (#160: chữ của bản cũ còn trong Local Storage/leveldb tới lần viết lại) */
+export function hadRescue() { return rescueSeen || premigrateDropped; }
+let premigrateDropped = false;
 function applyRescue() {
   const r = bridge()?.storageRescue;
   if (!r || typeof r !== 'object') return;
@@ -58,25 +65,84 @@ function applyRescue() {
   if (!hasStore && typeof r[STORE_KEY] === 'string') { try { localStorage.setItem(STORE_KEY, r[STORE_KEY]); } catch (e) { /* file rescue còn nguyên cho lần mở sau */ } }
 }
 function loadState(): AppState {
-  clearStoreIssue();
+  clearStoreIssue(); premigrateDropped = false;
   try { applyRescue(); } catch (e) { /* đọc localStorage lỗi: đi tiếp như thường, file rescue còn nguyên */ }
   let raw: string | null = null; let p: any = null;
   try { raw = localStorage.getItem(STORE_KEY); if (raw) p = JSON.parse(raw); } catch (e) { p = null; }
-  if (!raw) return persist(migrate(fresh()));
+  // Bản desktop (#160): ghi chú nằm trong userData/notes/. Đĩa là nguồn sự thật: đã có kho thì luôn dùng, dù tawny-v1 thiếu, rút gọn
+  // hay dạng cũ (bản cũ của app ghi lại). Chỉ chuyển khi đĩa chưa có kho.
+  const disk = readDisk();
+  if (disk?.kind === 'ok') return fromDisk(raw, p, disk);
+  if (disk?.kind === 'error' || (disk?.kind === 'none' && isSlim(p))) return blockedFiles(p);
+  if (!raw) return persist(migrate(fresh()), '');
   let s: AppState | null = null; let fallback = fresh;
   if (p && typeof p === 'object' && Array.isArray(p.notes)) {
     if (!Array.isArray(p.templates)) { p.templates = blank().templates; storeIssue.kind = 'templates'; }
     if (!p.settings || typeof p.settings !== 'object') p.settings = blank().settings;
     try { s = migrate(p); } catch (e) { s = null; fallback = blank; storeIssue.kind = ''; }
   }
-  if (s) return persist(applyDraft(s));
+  if (s) return persist(applyDraft(s), raw);
   const key = `${STORE_KEY}-corrupt-${Date.now()}`;
   try { localStorage.setItem(key, raw); } catch (e) {
     // Bộ nhớ đầy: giữ nguyên khoá chính, chạy với dữ liệu tạm trong bộ nhớ
     storeIssue.kind = 'blocked'; return migrate(fallback());
   }
   storeIssue.kind = 'backup'; storeIssue.key = key;
-  return persist(migrate(fallback()));
+  return persist(migrate(fallback()), '');
+}
+
+function readDisk(): NotesLoad | null {
+  const nb = bridge()?.notes;
+  if (!nb) return null;
+  try { const r = nb.load(); return r && typeof r === 'object' && typeof r.kind === 'string' ? r : { kind: 'error', message: 'Bad reply' }; }
+  catch (e) { return { kind: 'error', message: String(e) }; }
+}
+/** tawny-v1 dạng rút gọn: ghi chú nằm trong file */
+const isSlim = (p: any) => !!p && typeof p === 'object' && p.notesStore === 'files';
+/** Phần cài đặt của tawny-v1 (rút gọn hay dạng cũ); thiếu thì như blank(). Thiếu mẫu thì thêm lại như load() dạng cũ. */
+function shell(p: any): AppState {
+  const b = blank();
+  if (!p || typeof p !== 'object' || Array.isArray(p)) return { ...b, notes: [] };
+  const s: AppState = { ...p, notes: [] };
+  delete (s as any).notesStore;
+  if (!Array.isArray(s.templates)) { s.templates = b.templates; storeIssue.kind = 'templates'; }
+  if (!s.settings || typeof s.settings !== 'object') s.settings = b.settings;
+  if (!Array.isArray(s.folders)) s.folders = [];
+  return s;
+}
+/** Đã có kho file: ghép cài đặt từ tawny-v1 với ghi chú trên đĩa. tawny-v1 dạng cũ (có notes) là do bản cũ của app hay dữ liệu
+    ghi lại sau lần chuyển: không chuyển đè lên kho, chép chuỗi sang khoá `<STORE_KEY>-legacy-<thời điểm>` rồi báo. */
+function fromDisk(raw: string | null, p: any, disk: Extract<NotesLoad, { kind: 'ok' }>): AppState {
+  // App tắt sau khi chuyển xong, trước khi ghi tawny-v1 rút gọn: chuỗi cũ chính là bản đã giữ lúc chuyển, chỉ cần rút gọn
+  const interrupted = raw !== null && !!p && typeof p === 'object' && Array.isArray(p.notes) && disk.premigrate && premigrateIs(raw);
+  if (raw !== null && !interrupted && (!p || typeof p !== 'object' || Array.isArray(p.notes))) {
+    const key = `${STORE_KEY}-${p && typeof p === 'object' ? 'legacy' : 'corrupt'}-${Date.now()}`;
+    try { localStorage.setItem(key, raw); storeIssue.kind = p && typeof p === 'object' ? 'legacy' : 'backup'; storeIssue.key = key; } catch (e) { /* đầy: bỏ bản cũ, ghi chú trên đĩa còn nguyên */ }
+  }
+  const base = shell(p);
+  let s: AppState;
+  try { s = migrate({ ...base, notes: disk.notes }); } catch (e) { return blockedFiles(p); }
+  // Bản đã gửi là bản trên đĩa (trước nháp và migrate): thay đổi của nháp, migrate đi vào lô đầu
+  useNoteFiles(disk.notes.map((n: any) => JSON.parse(JSON.stringify(n))));
+  applyDraft(s);
+  // Nháp còn lại từ lần crash và thay đổi của migrate ghi xuống đĩa ngay (như persist() của dạng cũ); ghi xong mới bỏ nháp
+  const b = takeBatch(s.notes);
+  if (!b) { try { localStorage.removeItem(DRAFT_KEY); } catch (e) { /* bỏ qua */ } }
+  else sendBatch(b, true, ok => { if (ok) { try { localStorage.removeItem(DRAFT_KEY); } catch (e) { /* bỏ qua */ } } });
+  // tawny-v1 thiếu, hỏng hay dạng cũ: ghi lại dạng rút gọn ngay, lần mở sau không chép bản cũ lần nữa
+  if (!isSlim(p)) { try { localStorage.setItem(STORE_KEY, JSON.stringify({ ...s, notes: undefined, notesStore: 'files' })); } catch (e) { /* lần lưu sau ghi */ } }
+  // Lần mở sau lần chuyển đã thành công: bỏ bản cũ, viết lại Local Storage một lần (main.ts) để chữ của nó không còn trên đĩa
+  let pre = disk.premigrate;
+  try { if (localStorage.getItem(PREMIGRATE_KEY) !== null) { localStorage.removeItem(PREMIGRATE_KEY); pre = true; } } catch (e) { /* bỏ qua */ }
+  if (pre) { try { bridge()?.notes?.dropPremigrate(); } catch (e) { /* lần mở sau thử lại */ } premigrateDropped = true; }
+  return s;
+}
+function premigrateIs(raw: string) { try { return bridge()?.notes?.premigrateIs(raw) === true; } catch (e) { return false; } }
+/** Kho file có mà đọc lỗi, hay tawny-v1 nói ghi chú nằm trong file mà đĩa không có: không ghi đè gì (save() bị chặn) tới khi người dùng
+    Xoá toàn bộ dữ liệu. Mở với cài đặt đã lưu và không ghi chú. */
+function blockedFiles(p: any): AppState {
+  storeIssue.kind = 'blocked'; storeIssue.key = 'files';
+  try { return migrate(shell(p)); } catch (e) { return migrate(blank()); }
 }
 /** Áp nháp còn lại từ lần chạy trước (renderer crash trước lần lưu gộp) rồi bỏ nháp. Nháp của ghi chú không còn
     (đã xoá, dữ liệu đã đặt lại) hay sai dạng thì bỏ qua. Gọi trước persist() nên nháp vào khoá chính trước khi bị xoá. */
@@ -90,7 +156,30 @@ function applyDraft(s: AppState): AppState {
   return s;
 }
 // Chưa dùng save() của data/save.ts: lúc này state chưa tạo xong. Ghi được khoá chính thì nháp đã nằm trong đó, bỏ nháp.
-function persist(s: AppState) { try { localStorage.setItem(STORE_KEY, JSON.stringify(s)); localStorage.removeItem(DRAFT_KEY); } catch (e) { /* bộ nhớ đầy: giữ nháp cho lần mở sau */ } return s; }
+// Bản desktop chưa có kho file: chuyển ghi chú sang file (#160) trước. raw: chuỗi tawny-v1 cũ ('' khi cài mới hay dữ liệu hỏng đã chép đi).
+function persist(s: AppState, raw: string) {
+  if (bridge()?.notes && toFiles(s, raw)) return s;
+  try { localStorage.setItem(STORE_KEY, JSON.stringify(s)); localStorage.removeItem(DRAFT_KEY); } catch (e) { /* bộ nhớ đầy: giữ nháp cho lần mở sau */ }
+  return s;
+}
+/** Chuyển một lần (#160 bước 3). Tiến trình chính ghi cả kho vào thư mục tạm, đếm lại rồi mới đổi tên thành notes/, giữ chuỗi cũ ở
+    notes-premigrate.json. Rồi giữ chuỗi cũ ở PREMIGRATE_KEY (localStorage đầy thì ghi tawny-v1 rút gọn trước để có chỗ) và ghi
+    tawny-v1 rút gọn: lần ghi này là điểm chuyển. App tắt trước đó thì lần mở sau đọc được kho trên đĩa (fromDisk), không chuyển lại.
+    Không chuyển được thì false: chạy tiếp với localStorage như cũ, lần mở sau thử lại. */
+function toFiles(s: AppState, raw: string): boolean {
+  let ok = false;
+  try { ok = bridge()!.notes!.importAll(s.notes, raw) === true; } catch (e) { ok = false; }
+  if (!ok) return false;
+  useNoteFiles(s.notes);
+  const slim = JSON.stringify({ ...s, notes: undefined, notesStore: 'files' });
+  let kept = !raw;
+  if (raw) { try { localStorage.setItem(PREMIGRATE_KEY, raw); kept = true; } catch (e) { kept = false; } }
+  try { localStorage.setItem(STORE_KEY, slim); localStorage.removeItem(DRAFT_KEY); } catch (e) { /* kho file đã có: lần mở sau đọc từ đĩa */ }
+  if (!kept) { try { localStorage.setItem(PREMIGRATE_KEY, raw); } catch (e) { /* bản cũ còn ở notes-premigrate.json */ } }
+  // #160 bước 5: xin trình duyệt giữ kho (IndexedDB của file ghi âm, ảnh) không bị dọn khi máy thiếu chỗ
+  try { void navigator.storage?.persist?.().catch(() => false); } catch (e) { /* không hỗ trợ */ }
+  return true;
+}
 /** Dữ liệu mẫu như prototype, theo ngôn ngữ giao diện lúc tạo: ghi chú mẫu cùng bốn thư mục của chúng.
     settings.sampleLang ghi bộ dữ liệu mẫu đã dùng để tên người trong lời thoại mẫu khớp về sau (usePeople). */
 export function fresh(): AppState {

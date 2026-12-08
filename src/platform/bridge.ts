@@ -172,6 +172,8 @@ export interface TawnyBridge {
   compactDone?(): Promise<boolean>;
   /** Ghi localStorage xuống đĩa ngay (session.flushStorageData), gọi sau mỗi lần lưu gộp khi gõ (#71, QA-001) */
   flushStorage?(): void;
+  /** Kho ghi chú dạng file của bản desktop (#160, electron/notes-store.ts, src/data/notes-store.ts) */
+  notes?: NotesBridge;
   sysAudio?: {
     /** Thử tạo tap rồi xoá ngay, kiểm quyền thu âm thanh hệ thống */
     probe(): Promise<{ ok: true } | { ok: false; kind: SysAudioKind }>;
@@ -286,4 +288,23 @@ export interface TawnyBridge {
 
 export function bridge(): TawnyBridge | undefined {
   return typeof window === 'undefined' ? undefined : (window as any).tawny;
+}
+
+/** Một lô ghi ghi chú (electron/notes-store.ts Batch) */
+export interface NotesBatch { put: { id: string; meta?: Record<string, unknown>; transcript?: unknown[] }[]; del: string[]; order: string[] }
+export type NotesLoad =
+  | { kind: 'none' }
+  | { kind: 'ok'; notes: any[]; premigrate: boolean; dropped: number }
+  | { kind: 'error'; message: string };
+export interface NotesBridge {
+  /** Đọc cả kho, đồng bộ. none: chưa chuyển sang file; error: có mà đọc lỗi (không được ghi đè) */
+  load(): NotesLoad;
+  write(b: NotesBatch): Promise<boolean>;
+  /** Ghi đồng bộ (sendSync): lần lưu cuối lúc đóng trang */
+  writeSync(b: NotesBatch): boolean;
+  /** Chuyển một lần từ tawny-v1 cũ: ghi, đếm lại rồi mới dùng. raw: chuỗi tawny-v1 cũ, giữ ở notes-premigrate.json */
+  importAll(list: unknown[], raw: string): boolean;
+  /** raw đúng là chuỗi tawny-v1 cũ đã giữ lúc chuyển (app tắt giữa lúc chuyển và lúc ghi tawny-v1 rút gọn) */
+  premigrateIs(raw: string): boolean;
+  dropPremigrate(): boolean;
 }
