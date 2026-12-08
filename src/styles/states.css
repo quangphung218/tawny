@@ -152,7 +152,8 @@ html.is-window-hidden .t-typing i, html.is-window-hidden .mic-meter i, html.is-w
 .agent-presets { border: 0; padding: 0; margin: 0; display: grid; gap: 6px; }
 /* Hỏi nhiều cuộc họp (#64, screens/ask.ts): khung ở Trang chủ (dưới thẻ thống kê) và màn Ghi chú khi lọc thư mục, nhãn.
    Prototype không có: tests/e2e/parity.spec.ts bỏ .ask-box. Link trích dẫn mở ghi chú nguồn. */
-.ask-box { display: grid; gap: var(--s3); margin-block: var(--s5) 0; }
+/* #170: khoảng dưới bằng khoảng thẻ thống kê → khung Hỏi (--s10), để tiêu đề Hôm nay, Việc cần làm không dính viền khung */
+.ask-box { display: grid; gap: var(--s3); margin-block: var(--s5) var(--s10); }
 .notes-layout .ask-box { margin-block: var(--s3); }
 .ask-box .section-title { margin: 0; align-items: flex-start; }
 .ask-box h2 { display: inline-flex; align-items: center; gap: 6px; }
