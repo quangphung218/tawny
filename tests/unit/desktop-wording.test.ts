@@ -146,7 +146,8 @@ describe.each(['en', 'vi'] as const)('desktop (%s): chữ ghi âm và whisper.cp
     expect(h).toContain(L.reopen);
     expect(h).toContain(L.logAt);
     expect(h).not.toMatch(/Tawny\/logs/);
-    expect(h).toContain(`${BUNDLED}/inference`);
+    // #178: server đóng gói chỉ hiện máy và cổng
+    expect(h).toContain(`<code>${BUNDLED}</code>`);
   });
   it('whisper.cpp lỗi, tiến trình chính không báo đường dẫn log: không bịa đường dẫn', () => {
     delete (window as any).tawny; desktop({ endpoint: BUNDLED });

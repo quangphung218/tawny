@@ -87,8 +87,8 @@ describe('desktop, server đóng gói: không chữ nào có đường dẫn bí
     // Sao lưu trước khi aiCfg() kịp dọn: makeBackup tự che
     expect(makeBackup(state)).not.toContain(SECRET);
     aiCfg();
-    expect(state.settings.ai.profiles['local-stt'].endpoint).toBe('');
-    expect(state.settings.ai.pstatus['local-stt'].error).toBe(`Couldn't reach ${ORIGIN}.`);
+    expect(state.settings.ai!.profiles['local-stt'].endpoint).toBe('');
+    expect(state.settings.ai!.pstatus['local-stt'].error).toBe(`Couldn't reach ${ORIGIN}.`);
   });
 
   it('scrubWhisperSecret giữ địa chỉ người dùng tự đặt', () => {

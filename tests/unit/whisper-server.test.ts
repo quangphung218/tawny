@@ -77,7 +77,7 @@ describe('serverArgs, newRequestPath', () => {
     expect(await run([...text])).toBe(text.split(p).join('/<hidden>'));
     // Một dòng rất dài không có xuống dòng, đường dẫn nằm ở chỗ cắt 4096
     const long = 'x'.repeat(4090) + p + 'y'.repeat(5000);
-    const parts = []; for (let i = 0; i < long.length; i += 1000) parts.push(long.slice(i, i + 1000));
+    const parts: string[] = []; for (let i = 0; i < long.length; i += 1000) parts.push(long.slice(i, i + 1000));
     expect(await run(parts)).toBe(long.split(p).join('/<hidden>'));
   });
 });
