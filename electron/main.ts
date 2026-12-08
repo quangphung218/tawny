@@ -28,6 +28,7 @@ import { createTray, refreshTray, setTrayState, trayPaused, trayRecording, type 
 import { setupUpdater } from './updater.js';
 import { claimSingleInstance, crashNotice, crashTracker, createQuitDeadline, isAppUrl as isAppPageUrl, secondInstanceAction, shouldHideOnClose, stopJobsOf } from './window-life.js';
 import { wipeUserData } from './wipe.js';
+import { CSP } from './csp.js';
 import { createCompactor, readRescue } from './storage-compact.js';
 
 /* Vỏ desktop của Tawny (docs/spec/quyen-va-chinh-sach.md mục 3, ban-giao-dev.md mục 9) */
@@ -46,17 +47,6 @@ const IS_MAC = process.platform === 'darwin';
 const WEB_ROOT = path.join(app.getAppPath(), 'dist');
 // Icon cho cửa sổ và Dock khi chạy từ mã nguồn (npm run icons:build). Bản đóng gói dùng build/icon.icns trong .app.
 const ICON = path.join(app.getAppPath(), 'build', 'icon.png');
-
-const CSP = [
-  "default-src 'self'",
-  "style-src 'self' 'unsafe-inline'",
-  "font-src 'self'",
-  // Phát lại file ghi âm lưu trong IndexedDB qua URL.createObjectURL.
-  "media-src 'self' blob:",
-  // Ảnh trong ghi chú (#58) lưu trong IndexedDB, hiện qua URL.createObjectURL.
-  "img-src 'self' blob: data:",
-  "connect-src 'self' http://localhost:* http://127.0.0.1:*",
-].join('; ');
 
 // Test e2e dùng thư mục dữ liệu riêng để không đụng dữ liệu thật trên máy. Bản đóng gói bỏ qua (dùng --user-data-dir).
 // Không đặt thì userData là thư mục mặc định của Electron theo productName: ~/Library/Application Support/Tawny,
