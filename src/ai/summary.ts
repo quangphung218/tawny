@@ -41,15 +41,16 @@ export function needLLMModel(): boolean {
    - tự tóm tắt, ghi chú chưa có bản AI nào: tóm tắt nhanh trên máy (#66), có nhãn "chưa dùng AI";
    - còn lại (bấm Tóm tắt, hay ghi chú đã có bản AI): hộp "Chưa có AI" cho chọn model tại chỗ hoặc tóm tắt nhanh (#65).
    Không bao giờ thay bản AI bằng tóm tắt nhanh mà người dùng không bấm. */
-export function enhance(noteId, opts: Record<string, any> = {}) {
-  const n = noteById(noteId); if (!n) return;
-  if (!(n.raw.trim() || n.transcript.length)) { toast(t('ai.sum.nothing'), 'error'); return; }
+export function enhance(noteId, opts: Record<string, any> = {}): boolean {
+  const n = noteById(noteId); if (!n) return false;
+  if (!(n.raw.trim() || n.transcript.length)) { toast(t('ai.sum.nothing'), 'error'); return false; }
   if (!aiCfg().llm.model) {
-    if (opts.auto && !hasAiSummary(n)) { enhanceLocal(n, opts); return; }
-    noAiModal(n); return;
+    if (opts.auto && !hasAiSummary(n)) return enhanceLocal(n, opts);
+    noAiModal(n); return false;
   }
   if (!opts.bg) closeModal(true);
-  enhanceReal(n, null, opts);
+  void enhanceReal(n, null, opts);
+  return true;
 }
 /** Ghi chú đã có bản tóm tắt không phải tóm tắt nhanh (bản AI, hay bản có sẵn của dữ liệu mẫu) */
 export function hasAiSummary(n) { return !!(n.enhanced && !isLocalSummary(n.enhanced)) || versionsOf(n).some(v => v.provider !== LOCAL_PROVIDER && !(v.id === n.vActive && isLocalSummary(n.enhanced))); }
@@ -65,15 +66,16 @@ export function noAiModal(n) {
 }
 
 /** Tóm tắt nhanh trên máy (#66): không gọi model nào. Lưu thành phiên bản mới như bản AI. */
-export function enhanceLocal(n, opts: Record<string, any> = {}) {
-  if (!canSummarizeLocally(n)) { if (!opts.bg) closeModal(true); toast(t('ai.local.nothing'), 'error'); return; }
+export function enhanceLocal(n, opts: Record<string, any> = {}): boolean {
+  if (!canSummarizeLocally(n)) { if (!opts.bg) closeModal(true); toast(t('ai.local.nothing'), 'error'); return false; }
   const e = localSummary(n);
   pushVersion(n, e, { provider: LOCAL_PROVIDER, model: '', seconds: 0, sample: false }); save();
   firstRunStep('summary', n.id);
-  if (opts.bg) notifyDone(n, 'summary'); else closeModal(true);
+  notifyDone(n, 'summary'); if (!opts.bg) closeModal(true);
   ui.noteTab = 'enhanced'; if (opts.bg || (route().name === 'note' && route().arg.split('?')[0] === n.id)) render(); else go('note/' + n.id);
   announceFirstRun();
   toast(t('ai.local.done', { count: e.actions.length }), 'success', 5000);
+  return true;
 }
 
 export function meetingContext(n, max = 24000) {
@@ -191,14 +193,14 @@ export async function enhanceReal(n, use, opts: Record<string, any> = {}) {
   const setC = (i, st) => { if (opts.bg) { if (st === 'active') procSet(steps[i] + '…'); return; } const el = $('#cs-' + i); if (!el) return; el.classList.toggle('is-active', st === 'active'); if (st === 'done') { el.classList.remove('is-active'); el.classList.add('is-done'); } };
   try {
     const r = await runSummary(n, use, { signal: ctrl.signal, onProgress: setP, onChunk: setC });
-    pushVersion(n, r.e, r.meta); if (r.suggestion) n.folderSuggest = r.suggestion; markLLM(use, { ok: true }); saveResult(); firstRunStep('summary', n.id); done = true; if (opts.bg) { procEnd(); notifyDone(n, 'summary'); } else closeModal(true);
+    pushVersion(n, r.e, r.meta); if (r.suggestion) n.folderSuggest = r.suggestion; markLLM(use, { ok: true }); saveResult(); firstRunStep('summary', n.id); done = true; if (opts.bg) procEnd(); else closeModal(true); notifyDone(n, 'summary');
     ui.noteTab = 'enhanced'; if (opts.bg || (route().name === 'note' && route().arg.split('?')[0] === n.id)) render(); else go('note/' + n.id);
     // Dải gợi ý thư mục vừa hiện: đọc cùng câu tiến độ Bắt đầu (một lần announce, không đè nhau)
     announceFirstRun(r.suggestion ? folderSuggestAnnounce(n) : '');
     toast((r.multi ? t('ai.sum.doneParts', { model: esc(label), parts: r.chunks, count: r.e.actions.length }) : t('ai.sum.done', { model: esc(label), count: r.e.actions.length })) + (opts.bg && r.suggestion && !n.folder ? ' ' + t('ai.sum.folderSuggested') : ''), 'success', 5000);
   } catch (e) {
     const err = e as LlmError; done = true; if (opts.bg) procEnd(); if (ctrl.signal.aborted) { toast(err.kept ? t('ai.sum.cancelledKept') : t('ai.sum.cancelled'), 'info', 3000); return; }
-    if (opts.bg) notifyDone(n, 'summaryFail');
+    notifyDone(n, 'summaryFail');
     const kept = err.kept || 0;
     // Lỗi ctx chưa gửi request nào: model vẫn kết nối được
     if (err.kind !== 'json' && err.kind !== 'ctx' && err.kind !== 'local-only') { markLLM(use, { ok: false, error: err.cloud ? t('ai.sum.fail', { reason: esc(err.message) }) : streamErrorText(err, pname) ? t('ai.sum.fail', { reason: streamErrorText(err, pname) }) : err.kind === 'http' ? t('ai.sum.failHttp', { status: err.status ?? '' }) : t('ai.sum.failNet', { url: esc(useBase(use)) }) }); save(); }
@@ -222,6 +224,8 @@ export async function enhancePair(n, uses) {
   done = true;
   if (ctrl.signal.aborted) { toast(t('ai.pair.cancelled'), 'info', 3000); return; }
   const ok = results.map((r, k) => r.status === 'fulfilled' ? r.value : null);
+  // Cửa sổ ẩn hay không focus thì báo (#173): một bên xong là đã có bản tóm tắt mới
+  notifyDone(n, ok[0] || ok[1] ? 'summary' : 'summaryFail');
   const ids = ok.map(r => r ? addVersion(n, r.e, r.meta) : null);
   // Gợi ý thư mục lấy theo bên xong đầu tiên có gợi ý (Bản 1 trước), không bên nào có thì giữ gợi ý cũ
   const sug = ok.find(r => r?.suggestion)?.suggestion; if (sug) n.folderSuggest = sug;

@@ -146,11 +146,12 @@ The first time (or after changing microphone) the **Check before recording** dia
 
 ### Menu bar icon
 
-On macOS an owl icon sits in the menu bar even when the window is closed. While recording it shows a dot and an `mm:ss` timer (⏸ when paused). The menu has **Start recording** or **Stop recording**, **Open** and **Quit**. The menu is a native macOS menu that the screenshot script cannot capture; while recording it reads:
+On macOS an owl icon sits in the menu bar even when the window is closed. While recording it shows a dot and an `mm:ss` timer (⏸ when paused). The menu has **Start recording**, or while recording **Pause** (**Resume** when paused) and **Stop recording**, plus **Open** and **Quit**. Long note titles are shortened to about 40 characters. The menu is a native macOS menu that the screenshot script cannot capture; while recording it reads:
 
 ```text
 🦉● 12:34
   Recording: Product team standup
+  Pause
   Stop recording
   Open Tawny
   ─────────────

@@ -8,7 +8,8 @@ import { APP_NAME, t } from './i18n.js';
 
 /** Trạng thái ghi renderer gửi qua tawny:rec-state; khớp TrayRecState ở src/platform/bridge.ts */
 export interface TrayRecState { active: boolean; paused: boolean; seconds: number; title: string }
-export type TrayAction = 'start' | 'stop';
+/** pause/resume là ý định, không phải lệnh đảo: menu dựng theo trạng thái báo mỗi giây có thể đã cũ (#176) */
+export type TrayAction = 'start' | 'stop' | 'pause' | 'resume';
 export interface TrayItem { label?: string; enabled?: boolean; separator?: true; action?: TrayAction | 'open' | 'quit' }
 export interface TrayModel { icon: 'trayTemplate.png' | 'trayRecTemplate.png'; title: string; tooltip: string; items: TrayItem[] }
 
@@ -21,9 +22,20 @@ export function trayTimer(s: number) {
   return h ? h + ':' + ms : ms;
 }
 
+/** Tiêu đề trong menu (#176): tối đa max ký tự, cắt ở ranh giới từ và thêm "…" để menu giữ độ rộng bình thường.
+    Từ đầu tiên đã dài hơn max thì cắt giữa từ. Đếm theo ký tự (code point), không theo đơn vị UTF-16. */
+export function shortTitle(text: string, max = 40) {
+  const chars = Array.from(text.trim().replace(/\s+/g, ' '));
+  if (chars.length <= max) return chars.join('');
+  const head = chars.slice(0, max).join('');
+  // Ký tự ngay sau chỗ cắt là khoảng trắng hay dấu câu: chỗ cắt đã ở ranh giới từ
+  const cut = /[\s,.;:!?)]/u.test(chars[max]) ? head : head.slice(0, Math.max(0, head.lastIndexOf(' ')));
+  return (cut.trim() || head).replace(/[\s,.;:–—-]+$/u, '') + '…';
+}
+
 /** Mô hình thuần của icon và menu cho một trạng thái ghi, để test không cần Electron */
 export function trayModel(s: TrayRecState): TrayModel {
-  const title = s.title.trim() || t('tray.untitled');
+  const title = shortTitle(s.title) || t('tray.untitled');
   const status = s.active ? t(s.paused ? 'tray.paused' : 'tray.recording', { title }) : '';
   return {
     icon: s.active ? 'trayRecTemplate.png' : 'trayTemplate.png',
@@ -31,6 +43,8 @@ export function trayModel(s: TrayRecState): TrayModel {
     tooltip: s.active ? `${APP_NAME} · ${status}` : APP_NAME,
     items: [
       { label: s.active ? status : t('tray.idle'), enabled: false },
+      // Cùng nhãn với menu Ghi âm (menu.recPause, menu.recResume)
+      ...(s.active ? [s.paused ? { label: t('menu.recResume'), action: 'resume' as const } : { label: t('menu.recPause'), action: 'pause' as const }] : []),
       s.active ? { label: t('tray.stop'), action: 'stop' } : { label: t('tray.start'), action: 'start' },
       { label: t('tray.open'), action: 'open' },
       { separator: true },

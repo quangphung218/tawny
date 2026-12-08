@@ -39,7 +39,7 @@ export function popupHtml(c: PopupCard) {
   return `<aside class="popup-card" role="region" aria-labelledby="popup-title">
     <div class="popup-head"><span class="popup-icon" aria-hidden="true">${icon(ic)}</span><div class="popup-text"><strong id="popup-title">${title}</strong><span class="small muted">${sub}</span></div></div>
     ${c.consent ? `<p class="small popup-consent">${icon('info', 'icon icon-sm')}<span>${t('popup.consent')}</span></p>` : ''}
-    <div class="popup-actions">${mute}<button type="button" class="btn btn-sm btn-ghost" data-act="dismiss">${t('popup.dismiss')}</button><button type="button" class="btn btn-sm btn-primary" data-act="rec">${icon('mic', 'icon icon-sm')}${t('popup.record')}</button></div>
+    <div class="popup-actions"><button type="button" class="btn btn-sm btn-ghost" data-act="dismiss">${t('popup.dismiss')}</button>${mute}<button type="button" class="btn btn-sm btn-primary" data-act="rec">${icon('mic', 'icon icon-sm')}${t('popup.record')}</button></div>
   </aside>`;
 }
 

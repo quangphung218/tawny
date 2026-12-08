@@ -165,7 +165,7 @@ describe('whisperTranscribe: dò rồi chép bằng một ngôn ngữ cố đị
     expect(n.whisper).toMatchObject({ lang: 'en', auto: true });
   });
 
-  it('auto, nút Chép lại bằng English: không dò, chép bằng en và khoá en', async () => {
+  it('auto, nút Chép lại bằng tiếng Anh: không dò, chép bằng en và khoá en', async () => {
     state.settings.language = 'auto'; const n = recorded({ lang: 'vi', auto: true });
     await whisperTranscribe(n.id, { confirmed: true, bg: true, lang: 'en' });
     expect(calls.map(c => c.language)).toEqual(['en']);

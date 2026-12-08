@@ -26,6 +26,7 @@ import { QUALITY } from '../recording/capture';
 import { browserGuide, getMic, listMics, micErrKind, micOptions, micPermState, perm, permBadge } from '../recording/devices';
 import { SYSAUDIO_PERM_GUIDE } from '../recording/sysaudio';
 import { packState, PACK_TEXT } from '../transcript/pack';
+import { settingsSection } from './settings-nav';
 import { getLocale, intlLocale, LANGUAGE_NAMES, LOCALES, t } from '../i18n';
 
 /* =====================================================================
@@ -52,7 +53,7 @@ export function renderSettings() {
   return `<section class="screen" aria-labelledby="settings-title">
     <div class="screen-head"><div class="od-stack"><span class="eyebrow">${t('settings.eyebrow')}</span><h1 id="settings-title">${t('settings.title')}</h1></div></div>
     <div class="settings-layout">
-      <nav class="settings-nav" aria-label="${t('settings.nav.label')}">${nav.map(([id, l]) => `<a class="nav-item" href="#/settings#${esc(id)}" data-action="settings-jump" data-target="${esc(id)}">${l}</a>`).join('')}</nav>
+      <nav class="settings-nav" aria-label="${t('settings.nav.label')}">${nav.map(([id, l]) => `<a class="nav-item" href="#/settings#${esc(id)}" data-action="settings-jump" data-target="${esc(id)}"${id === (settingsSection() || nav[0][0]) ? ' aria-current="location"' : ''}>${l}</a>`).join('')}</nav>
       <div class="od-stack" style="--od-gap:24px">
         <section class="card settings-section" id="s-account"><h2>${icon('user')}${t('settings.nav.account')}</h2>
           <form class="od-stack" data-form="account" novalidate style="--od-gap:12px"><div class="field" data-field="name"><label for="acc-name">${t('settings.account.nameLabel')}<span class="req" aria-hidden="true">*</span></label><input class="input" id="acc-name" name="name" value="${esc(s.name)}" required><span class="error">${icon('alert', 'icon icon-sm')}<span>${t('settings.account.nameMissing')}</span></span></div><div><button class="btn btn-sm btn-primary" type="submit">${icon('check', 'icon icon-sm')}${t('settings.account.saveName')}</button></div></form>

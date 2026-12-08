@@ -16,7 +16,7 @@ export default {
   delete: 'Delete',
   srRecording: 'recording: {title}',
   'empty.title': 'No recordings yet',
-  'empty.body': 'Make a new recording, or upload an .mp3, .m4a or .wav file.',
+  'empty.body': 'Make a new recording, or upload an .mp3, .m4a, .wav, .webm or .ogg file.',
   missingDesktop: 'File not found on this computer.',
   missingWeb: 'File not found in this browser.',
 } satisfies Record<string, string>;

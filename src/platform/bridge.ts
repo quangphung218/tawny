@@ -58,8 +58,8 @@ export type PowerEvent = 'suspend' | 'resume';
 
 /** Trạng thái ghi gửi icon menubar (electron/tray.ts); title là tiêu đề ghi chú đang ghi. */
 export interface TrayRecState { active: boolean; paused: boolean; seconds: number; title: string }
-/** Bấm Bắt đầu ghi / Dừng ghi trên icon menubar */
-export type TrayAction = 'start' | 'stop';
+/** Bấm Bắt đầu ghi / Dừng ghi / Tạm dừng / Ghi tiếp trên icon menubar. pause/resume là trạng thái muốn có, không phải lệnh đảo. */
+export type TrayAction = 'start' | 'stop' | 'pause' | 'resume';
 
 /** Phím tắt toàn cục bắt đầu/dừng ghi (electron/shortcut.ts). accelerator null = đang tắt; registered=false nếu hệ điều hành không giữ phím.
     Thất bại thì ok:false, error là câu tiếng Việt hiện cho người dùng, accelerator là phím vẫn đang dùng (giữ nguyên). */
@@ -242,6 +242,8 @@ export interface TawnyBridge {
   menu?: {
     /** Nghe lệnh menu ứng dụng; gọi lại thì thay hàm nghe cũ */
     onAction(cb: (a: MenuAction) => void): void;
+    /** Báo có đang mở ghi chú không (#177): menu tắt Xuất, Tóm tắt, Hỏi về ghi chú, Chuyển ghi chú/lời thoại khi không có */
+    context?(c: { note: boolean }): void;
   };
   files?: {
     /** Nghe file mở từ Finder/Dock; file đến trước khi đăng ký nằm chờ rồi gửi ngay khi đăng ký */

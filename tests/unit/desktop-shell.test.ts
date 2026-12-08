@@ -201,12 +201,12 @@ describe('thông báo xử lý xong (#76)', () => {
     expect(shown).toEqual([{ noteId: n.id, title: 'Couldn’t create the transcript', body: 'Họp khách hàng' }]);
     expect(document.querySelector('#modal-root [data-action="whisper-run"]')).not.toBeNull();
   });
-  it('chạy không nền (hộp tiến trình đang mở trước mặt): không báo', async () => {
+  it('chạy không nền (bấm tay, hộp tiến trình) cũng gửi (#173): tiến trình chính chỉ hiện khi cửa sổ ẩn, thu nhỏ hay không focus', async () => {
     aiCfg().stt.provider = 'local-stt';
     const n: any = blankNote('Họp'); state.notes.unshift(n);
     n.audio = { id: 'a-missing', mime: 'audio/wav', size: 1, duration: 3, createdAt: 1 };
     await whisperTranscribe(n.id, { confirmed: true });
-    expect(shown).toEqual([]);
+    expect(shown).toEqual([{ noteId: n.id, title: 'Couldn’t create the transcript', body: 'Họp' }]);
   });
   it('tắt ở Cài đặt thì không báo; bản web không có cầu nối thì không lỗi', () => {
     const n: any = state.notes[0];
