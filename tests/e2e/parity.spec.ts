@@ -65,12 +65,16 @@ const FOLDERS_NOTES = [...FOLDERS_SIDEBAR, '.folder-nav', TAG_RAIL];
 /* #64: Trang chủ có khung Hỏi nhiều cuộc họp dưới thẻ thống kê, prototype không có (ngoài spec, anh giao qua issue, docs/desktop.md).
    Bỏ hẳn ở #/home và ảnh bảng lệnh (cũng mở trên #/home); hành vi do tests/e2e/ai/ask.spec.ts kiểm. */
 const ASK_BOX = '.ask-box';
-const APP_ONLY = new Set([TAG_RAIL, '.settings-row:has(#ui-lang-select)', ASK_BOX]);
+/* #153: đầu khung lời thoại có thêm nút Tìm và thay (kính lúp) trước nút Chép, prototype không có. Bỏ hẳn nút này; tên người
+   nói trong từng dòng thành nút (.t-spk) nhưng vẽ như chữ đậm cũ nên không cần bỏ. Hành vi do tests/e2e/transcript-edit.spec.ts kiểm. */
+const T_FIND_153 = '[data-action="t-find-open"]';
+const TRANSCRIPT_FIND_153 = [T_FIND_153];
+const APP_ONLY = new Set([TAG_RAIL, '.settings-row:has(#ui-lang-select)', ASK_BOX, T_FIND_153]);
 /* P9: cụm nhãn ở hàng meta của trình soạn (nhãn kèm nút bỏ, chip Thêm nhãn) do screens/tags.ts vẽ; bấm Thêm nhãn mở ô nhập
    tại chỗ có menu gợi ý thay cho hộp thoại của prototype. Bỏ vùng này; hành vi do tests/e2e/audit/tags-inline.spec.ts kiểm. */
 const TAGS_EDITOR = ['.meta-row > .od-cluster'];
 // Ô chọn tự vẽ (core/select.ts) đứng ngay sau select gốc, ẩn cả hai
-const FOLDERS_EDITOR = [...FOLDERS_SIDEBAR, '#folder-select', '#folder-select + .sel-box', ...TAGS_EDITOR];
+const FOLDERS_EDITOR = [...FOLDERS_SIDEBAR, '#folder-select', '#folder-select + .sel-box', ...TAGS_EDITOR, ...TRANSCRIPT_FIND_153];
 /* i18n: tên sản phẩm hiển thị đổi từ "Tawny" thành "Tawny" (cả bản tiếng Việt), chữ ngắn hơn nên vùng tên cố ý khác.
    Ẩn (giữ chỗ) ở mọi màn; tests/e2e/i18n.spec.ts kiểm tên Tawny. */
 const BRAND = ['.brand-name'];

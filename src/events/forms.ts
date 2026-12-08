@@ -28,6 +28,7 @@ import { tagEditFocusOut, tagEditInput, tagMenuFocusOut } from '../screens/tags'
 import { validateTemplateForm } from '../screens/templates';
 import { renderSidebar } from '../shell';
 import { importAudio } from '../transcript/import';
+import { editFocusOut, findInput, newSpeakerSubmit } from '../transcript/edit';
 import { restoreFromFile } from '../screens/restore';
 import { toggleShortcut } from '../desktop/shortcut';
 import { updatesToggle } from '../desktop/updates';
@@ -76,6 +77,8 @@ export function onInput(e) {
   if (el.dataset && (el.dataset.folderEdit !== undefined || el.dataset.folderMenuNew !== undefined)) { clearInlineError(el); return; }
   // Ô nhập nhãn tại chỗ: bỏ lỗi, cập nhật menu gợi ý
   if (el.dataset && el.dataset.tagEdit !== undefined) { tagEditInput(el); return; }
+  // Thanh tìm và thay của lời thoại (#153)
+  if (el.dataset && el.dataset.tfind) { findInput(el); return; }
   if (el.id === 'palette-input') { pal.q = el.value; pal.idx = 0; pal.items = paletteItems(pal.q); renderPaletteList(); return; } const bind = el.dataset.bind; const n = el.dataset.note ? noteById(el.dataset.note) : null;
   // Hai ô này chạy theo từng phím: lưu gộp (#71), rời ô hay đóng trang thì lưu ngay (data/save.ts)
   if (bind === 'title' && n) { n.title = el.value.trim() || t('common.untitledNote'); saveSoon({ id: n.id, field: 'title', value: n.title }); return; }
@@ -86,6 +89,8 @@ export function onFocusOut(e) {
   const el = e.target; if (!el.dataset) return;
   // Rời ô tiêu đề hay ô ghi chú tay: lưu ngay phần vừa gõ đang chờ lưu gộp
   if (el.dataset.bind === 'title' || el.dataset.bind === 'raw') { flushSave(); return; }
+  // Rời ô sửa dòng lời thoại (#153): lưu (đổi app thì giữ ô sửa, chữ rỗng thì huỷ)
+  if (el.dataset.tedit !== undefined) { editFocusOut(); return; }
   // Rời ô đổi tên / tạo thư mục ở thanh bên: tên hợp lệ thì lưu, không thì bỏ (screens/folders.ts)
   if (el.dataset.folderEdit !== undefined) { commitFolderEdit(el, true); return; }
   // Rời ô nhãn (hoặc rời menu gợi ý của nó): chữ hợp lệ thì vẫn thêm, rồi đóng ô (screens/tags.ts)
@@ -108,6 +113,7 @@ export function onSubmit(e) {
       if (!sendAsk(f.dataset.scope, q)) { f.q.value = q; const now = document.getElementById('ask-input') as HTMLInputElement | null; if (now && now !== f.q) now.value = q; }
       break;
     }
+    case 't-spk-new': newSpeakerSubmit(f); break;
     case 'chat': { const q = f.q.value; f.q.value = ''; sendChat(f.dataset.note, q); break; }
     case 'template': { const btn = $('[data-action="tpl-save"]'); if (btn) btn.click(); break; }
   }

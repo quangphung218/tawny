@@ -26,10 +26,11 @@ function listOf(n: Note): HTMLElement | null {
   return list && list.dataset.note === n.id ? list : null;
 }
 const rendered = (list: Element) => Array.from(list.querySelectorAll<HTMLElement>('.t-line[data-i]'));
-/** Chỉ số của dòng lời thoại đang có focus, -1 nếu focus ở chỗ khác. */
+/** Chỉ số của dòng lời thoại đang có focus (kể cả focus ở ô sửa chữ bên trong dòng, #153), -1 nếu focus ở chỗ khác. */
 function activeIndex(list: Element) {
   const a = document.activeElement as HTMLElement | null;
-  return a && a.parentElement === list && a.dataset.i !== undefined ? +a.dataset.i : -1;
+  const line = a && a.closest ? a.closest<HTMLElement>('.t-line[data-i]') : null;
+  return line && line.parentElement === list ? +line.dataset.i! : -1;
 }
 
 /** Cửa sổ [start, end) cho len dòng, bắt đầu gần want, tối đa T_WIN dòng. Dòng keep (đang focus) luôn nằm trong cửa sổ

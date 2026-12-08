@@ -25,6 +25,7 @@ import { audioExt, dropAudio, pickMime } from './files';
 import { appendLine, scheduleLine, showInterim } from './live';
 import { liveOn, startLiveTap, stopLiveTap } from './live-tap';
 import { type LiveResult, markLiveTail, mergeTurns } from '../transcript/live';
+import { editedCount } from '../transcript/edit';
 import { OTHER_NAME, OTHER_SPEAKER } from '../transcript/channels';
 import { shouldDiarize } from '../transcript/diarize';
 import { autoProcess, procEnd, procStart } from '../processing';
@@ -45,7 +46,7 @@ export const media: Record<string, any> = { stream: null, recorder: null, chunks
 
 function askReplace(n, then) {
   if (!n.audio && !n.transcript.length) { then(); return; }
-  confirmModal({ title: n.audio ? t('recording.replace.overwriteTitle') : t('recording.replace.newTitle'), text: n.audio ? t('recording.replace.overwriteText', { title: esc(n.title), duration: fmtTimer(n.audio.duration) }) : t('recording.replace.newText', { count: n.transcript.length }), okLabel: t('recording.replace.ok'), onOk() { dropAudio(n); n.transcript = []; n.tsource = null; n.duration = 0; save(); void scrubStorage(); then(); } });
+  confirmModal({ title: n.audio ? t('recording.replace.overwriteTitle') : t('recording.replace.newTitle'), text: (n.audio ? t('recording.replace.overwriteText', { title: esc(n.title), duration: fmtTimer(n.audio.duration) }) : t('recording.replace.newText', { count: n.transcript.length })) + (editedCount(n) ? ' ' + t('transcript.edit.lostOnRecord', { count: editedCount(n) }) : ''), okLabel: t('recording.replace.ok'), onOk() { dropAudio(n); n.transcript = []; n.tsource = null; n.duration = 0; save(); void scrubStorage(); then(); } });
 }
 
 /* ---------- Cấu hình ghi âm ---------- */

@@ -1,0 +1,308 @@
+import { recCfg } from '../config/recording';
+import { announce } from '../core/announce';
+import { $, esc } from '../core/dom';
+import { foldVi } from '../core/fold';
+import { ui } from '../core/state';
+import { toast } from '../core/toast';
+import { noteById, uid, whoName } from '../data/query';
+import { save } from '../data/save';
+import { findAll, searchQuery, type SearchQuery } from '../data/search';
+import type { Note, TranscriptLine } from '../data/types';
+import { versionsOf } from '../ai/versions';
+import { closeModal, openModal } from '../overlays/modal';
+import { openMenu, type MenuItem } from '../overlays/menu';
+import { render } from '../router';
+import { focusTLine } from '../screens/editor';
+import { t } from '../i18n';
+import { diarizeRunning } from './diarize';
+import { liveTailBusy } from './live';
+import { whisperRunning } from './whisper';
+import { ensureLine } from './window';
+
+/* =====================================================================
+   SỬA LỜI THOẠI (#153): sửa chữ một dòng, đổi người nói từng dòng, tìm và thay, học từ vựng từ chỗ sửa.
+   Dòng sửa tại chỗ (đổi chính mảng dòng), nên mọi tham chiếu tới dòng (ô đang sửa, Hoàn tác) vẫn đúng khi có dòng mới nối thêm.
+   Lời thoại bị dựng lại (gộp dòng lúc dừng ghi, chép lại bằng whisper, tách người nói) thì tham chiếu cũ không còn:
+   lưu và Hoàn tác báo lỗi chứ không ghi nhầm chỗ.
+   Phần tử thứ 5 của dòng là cờ: EDIT_TEXT chữ đã sửa tay, EDIT_SPK người nói đã đổi tay (tách người nói bỏ qua dòng đó).
+   ===================================================================== */
+export const EDIT_TEXT = 1;
+export const EDIT_SPK = 2;
+/** Sửa hơn chừng này dòng sau bản tóm tắt thì tab Tóm tắt nhắc tóm tắt lại */
+export const STALE_LINES = 2;
+/** Từ vựng chỉ được gợi ý khi Thay tất cả đổi ít nhất chừng này chỗ */
+export const VOCAB_MIN = 2;
+
+type Line = TranscriptLine;
+const flags = (l: Line) => (typeof l[4] === 'number' ? l[4] : 0);
+function mark(l: Line, f: number) { l[4] = flags(l) | f; }
+/** Chữ một dòng: mọi khoảng trắng (kể cả xuống dòng khi dán) thành một dấu cách, bỏ đầu cuối */
+export function cleanText(s: string) { return String(s ?? '').replace(/\s+/g, ' ').trim(); }
+/** Số dòng đã sửa tay (chữ hoặc người nói) */
+export function editedCount(n: Pick<Note, 'transcript'>) { return (n.transcript || []).filter(l => flags(l)).length; }
+export const lineEdited = (l: Line) => (flags(l) & EDIT_TEXT) !== 0;
+
+/** Khoá của bản tóm tắt đang dùng: bản mới thì khoá khác, nên gợi ý tóm tắt lại tự hết */
+function staleKey(n: any) { versionsOf(n); return String(n.vActive || ''); }
+/** Lời thoại vừa đổi: bỏ bộ nhớ tạm tóm tắt từng phần (ai/summary.ts khoá theo số dòng, không theo chữ) và đếm dòng đã đổi sau bản tóm tắt */
+export function touched(n: any, lines: number) {
+  delete n.chunkCache;
+  if (!n.enhanced || lines <= 0) return;
+  const v = staleKey(n);
+  n.tStale = n.tStale && n.tStale.v === v ? { v, lines: n.tStale.lines + lines } : { v, lines };
+}
+export function summaryStale(n: any) { return !!(n.enhanced && n.tStale && n.tStale.v === staleKey(n) && n.tStale.lines > STALE_LINES); }
+
+/** Đang chép lời, chép phần cuối của lời thoại trực tiếp hay tách người nói: lời thoại sắp bị thay, chưa cho sửa */
+export function editBlocked(noteId: string) { return whisperRunning(noteId) || liveTailBusy(noteId) || diarizeRunning(noteId); }
+function blockedToast() { toast(t('transcript.edit.busy'), 'info', 3000); }
+
+/* ---------- Hoàn tác ----------
+   Mỗi thay đổi ghi lại bản cũ của từng dòng. Hoàn tác chỉ chạy khi mọi dòng còn trong lời thoại, không thì báo lỗi. */
+type Change = { ref: Line; before: Line };
+function snapshot(l: Line): Line { return [...l] as Line; }
+function restore(ref: Line, before: Line) { (ref as unknown[]).length = 0; before.forEach((v, k) => { (ref as unknown[])[k] = v; }); }
+function undoChanges(noteId: string, changes: Change[]) {
+  const n = noteById(noteId); if (!n) return;
+  if (!changes.every(c => n.transcript.includes(c.ref))) { toast(t('transcript.edit.undoLost'), 'error', 5000); return; }
+  changes.forEach(c => restore(c.ref, c.before));
+  touched(n, changes.length); save(); render(); announce(t('transcript.edit.undone'));
+}
+
+/* ---------- Sửa chữ một dòng ---------- */
+/** Dòng đang sửa: ui.tEdit = { id, line } (tham chiếu tới mảng dòng). tLine vẽ ô sửa cho dòng này. */
+export function editingLine(n: any, line: Line) { return !!(ui.tEdit && n && ui.tEdit.id === n.id && ui.tEdit.line === line); }
+let closing = false; // đang lưu hay huỷ: focusout do chính lần vẽ lại không lưu lần nữa
+
+export function startEdit(noteId: string, i: number) {
+  const n = noteById(noteId); const line = n && n.transcript[i]; if (!line) return;
+  if (editBlocked(n.id)) { blockedToast(); return; }
+  if (ui.tEdit) finishEdit(true);
+  ui.tEdit = { id: n.id, line };
+  render();
+  const el = editField();
+  if (!el) { ui.tEdit = null; return; }
+  el.focus();
+  const sel = window.getSelection(); if (sel) { sel.selectAllChildren(el); sel.collapseToEnd(); }
+  announce(t('transcript.edit.announce'));
+}
+export function editField() { return $('#transcript-list [data-tedit]') as HTMLElement | null; }
+
+/** Esc: huỷ */
+export function cancelEdit() { finishEdit(false); }
+/** Enter: lưu; chữ rỗng thì xoá dòng */
+export function commitEdit() { finishEdit(true, true); }
+/** Rời ô: cửa sổ mất focus (đổi app) thì giữ ô sửa; chữ rỗng thì huỷ chứ không xoá dòng */
+export function editFocusOut() {
+  if (closing || !ui.tEdit) return;
+  if (!document.hasFocus()) return;
+  finishEdit(true, false);
+}
+function focusLineOf(n: any, ref: Line) {
+  const i = n.transcript.indexOf(ref); if (i < 0) return;
+  const { line } = ensureLine(n, i); if (line) focusTLine(line, false);
+}
+function finishEdit(keep: boolean, enter = false) {
+  const cur = ui.tEdit; if (!cur) return;
+  const el = editField(); const text = el ? cleanText(el.textContent || '') : null;
+  ui.tEdit = null; closing = true;
+  // Bỏ focus khỏi ô trước khi vẽ lại: core/morph.ts giữ nguyên node đang gõ, ô sửa sẽ còn lại nếu vẫn focus
+  if (el && el === document.activeElement) el.blur();
+  try {
+    const n = noteById(cur.id);
+    if (!n) return;
+    const ref: Line = cur.line;
+    if (!keep || text === null || text === cleanText(ref[1])) { render(); focusLineOf(n, ref); announce(t('transcript.edit.cancelled')); return; }
+    if (!text) {
+      if (!enter) { render(); focusLineOf(n, ref); announce(t('transcript.edit.cancelled')); return; }
+      removeLine(n, ref); return;
+    }
+    let target = ref; let from = -1;
+    if (!n.transcript.includes(ref)) {
+      // Lời thoại vừa được dựng lại (gộp dòng lúc dừng ghi): tìm dòng mới chứa nguyên chữ cũ, cùng người nói
+      const old = cleanText(ref[1]);
+      const hit = old ? n.transcript.find(l => l[0] === ref[0] && cleanText(l[1]).includes(old)) : null;
+      if (!hit) { render(); toast(t('transcript.edit.lost', { text: esc(text) }), 'error', 8000); return; }
+      target = hit; from = cleanText(hit[1]).indexOf(old);
+    }
+    const before = snapshot(target);
+    const cur1 = cleanText(target[1]);
+    target[1] = from >= 0 ? cleanText(cur1.slice(0, from) + text + cur1.slice(from + cleanText(ref[1]).length)) : text;
+    mark(target, EDIT_TEXT); touched(n, 1); save(); render(); focusLineOf(n, target);
+    toast(t('transcript.edit.saved'), 'success', 3200, () => undoChanges(n.id, [{ ref: target, before }]));
+  } finally { closing = false; }
+}
+function removeLine(n: any, ref: Line) {
+  const i = n.transcript.indexOf(ref); if (i < 0) { render(); toast(t('transcript.edit.lost', { text: '' }), 'error', 5000); return; }
+  const prev = i > 0 ? n.transcript[i - 1] : null; const next = n.transcript[i + 1] || null;
+  n.transcript.splice(i, 1); touched(n, 1); save(); render();
+  const near = next || prev; if (near) focusLineOf(n, near);
+  toast(t('transcript.edit.removed'), 'info', 3200, () => {
+    const cur = noteById(n.id); if (!cur) return;
+    if (cur.transcript.includes(ref)) return;
+    // Chèn lại sau dòng đứng trước (hoặc trước dòng đứng sau); cả hai không còn thì báo lỗi, không chèn sai chỗ
+    let at = -1;
+    if (prev) { const p = cur.transcript.indexOf(prev); if (p >= 0) at = p + 1; }
+    else if (next) { const q = cur.transcript.indexOf(next); if (q >= 0) at = q; }
+    else if (!cur.transcript.length) at = 0;
+    if (at < 0) { toast(t('transcript.edit.undoLost'), 'error', 5000); return; }
+    cur.transcript.splice(at, 0, ref); touched(cur, 1); save(); render(); focusLineOf(cur, ref); announce(t('transcript.edit.undone'));
+  });
+}
+
+/* ---------- Người nói của từng dòng ---------- */
+/** Người nói của ghi chú: Tôi, người có trong lời thoại, người đã đặt tên; theo thứ tự xuất hiện */
+export function noteSpeakers(n: any): string[] {
+  return [...new Set(['me', ...n.transcript.map((l: Line) => l[0]), ...Object.keys(n.speakers || {})])];
+}
+/** Dòng i và dãy liền sau cùng người nói với dòng i */
+function runOf(n: any, i: number): number[] {
+  const who = n.transcript[i][0]; const out = [i];
+  for (let k = i + 1; k < n.transcript.length && n.transcript[k][0] === who; k++) out.push(k);
+  return out;
+}
+/** Đổi người nói: chỉ dòng i, hoặc (run) cả dãy liền sau cùng người nói cũ. Trả số dòng đã đổi. */
+export function setSpeaker(noteId: string, i: number, who: string, run = false) {
+  const n = noteById(noteId); const line = n && n.transcript[i]; if (!line) return 0;
+  if (editBlocked(n.id)) { blockedToast(); return 0; }
+  const idx = (run ? runOf(n, i) : [i]).filter(k => n.transcript[k][0] !== who);
+  if (!idx.length) return 0;
+  const changes = idx.map(k => ({ ref: n.transcript[k], before: snapshot(n.transcript[k]) }));
+  idx.forEach(k => { n.transcript[k][0] = who; mark(n.transcript[k], EDIT_SPK); });
+  touched(n, idx.length); save(); render(); focusLineOf(n, line);
+  toast(t('transcript.edit.speakerSet', { count: idx.length, name: esc(whoName(n, who)) }), 'success', 3200, () => undoChanges(n.id, changes));
+  return idx.length;
+}
+/** Người nói mới: id riêng 'u-…' (không trùng spk2, spk3… của tách người nói, transcript/diarize.ts) */
+export function addSpeaker(noteId: string, name: string) {
+  const n = noteById(noteId); const v = cleanText(name).slice(0, 40); if (!n || !v) return null;
+  const id = uid('u'); n.speakers = { ...(n.speakers || {}), [id]: v };
+  return id;
+}
+export function speakerMenu(noteId: string, i: number, btn: HTMLElement) {
+  const n = noteById(noteId); const line = n && n.transcript[i]; if (!line) return;
+  if (editBlocked(n.id)) { blockedToast(); return; }
+  const data = { note: n.id, i: String(i) };
+  const ids = noteSpeakers(n);
+  const items: MenuItem[] = [
+    ...ids.map(id => ({ label: whoName(n, id), checked: id === line[0], action: 't-spk-set', data: { ...data, who: id } })),
+    { label: t('transcript.edit.newSpeaker'), icon: 'plus', action: 't-spk-new', data, dialog: true, sepBefore: true },
+    { label: t('transcript.edit.applyRun'), icon: 'user', sub: () => ids.map(id => ({ label: whoName(n, id), icon: 'user', action: 't-spk-run', data: { ...data, who: id } })) },
+  ];
+  openMenu(btn, items, { label: t('transcript.edit.speakerMenu', { name: esc(whoName(n, line[0])) }), subLabel: t('transcript.edit.applyRun') });
+}
+export function newSpeakerModal(noteId: string, i: number) {
+  const n = noteById(noteId); if (!n || !n.transcript[i]) return;
+  openModal({ title: t('transcript.edit.newSpeakerTitle'), body: `<form class="od-stack" style="--od-gap:12px" data-form="t-spk-new" data-note="${esc(n.id)}" data-i="${esc(i)}" id="t-spk-form">
+      <div class="field"><label for="t-spk-name">${t('transcript.edit.newSpeakerName')}</label><input class="input" id="t-spk-name" name="name" maxlength="40" autocomplete="off" required></div>
+      <label class="check"><input type="checkbox" name="run"><span class="box" aria-hidden="true"></span><span>${t('transcript.edit.applyRun')}</span></label>
+    </form>`,
+  foot: `<button class="btn" data-action="close-modal">${t('common.cancel')}</button><button class="btn btn-primary" type="submit" form="t-spk-form">${t('common.save')}</button>`,
+  onOpen() { ($('#t-spk-name') as HTMLInputElement | null)?.focus(); } });
+}
+export function newSpeakerSubmit(f: HTMLFormElement) {
+  const name = (f.elements.namedItem('name') as HTMLInputElement).value; const run = (f.elements.namedItem('run') as HTMLInputElement).checked;
+  if (!cleanText(name)) { (f.elements.namedItem('name') as HTMLInputElement).focus(); return; }
+  const noteId = f.dataset.note!; const i = +f.dataset.i!;
+  const n = noteById(noteId); if (!n || !n.transcript[i]) { closeModal(true); return; }
+  if (editBlocked(n.id)) { closeModal(true); blockedToast(); return; }
+  const id = addSpeaker(noteId, name); closeModal(true);
+  if (id) setSpeaker(noteId, i, id, run);
+}
+
+/* ---------- Tìm và thay ----------
+   ui.tBar = { id, q, rep, cur, offer }: thanh tìm của khung lời thoại. Tô chỗ khớp dùng chung ui.tFind (#74) với
+   cùng luật gấp dấu như ô tìm ghi chú (data/search.ts). */
+export type TMatch = { line: number; start: number; end: number };
+/** Mọi chỗ khớp trong lời thoại. Lọc dòng bằng chữ đã gấp trước (rẻ) rồi mới tính vị trí (đắt) */
+export function transcriptMatches(lines: Line[], q: SearchQuery | null): TMatch[] {
+  const out: TMatch[] = []; if (!q || !q.needle) return out;
+  lines.forEach((l, i) => {
+    const s = String(l[1] || ''); const hay = q.folded ? foldVi(s.normalize('NFC')) : s.normalize('NFC').toLowerCase();
+    if (!hay.includes(q.needle)) return;
+    for (const [start, end] of findAll(s, q)) out.push({ line: i, start, end });
+  });
+  return out;
+}
+/** Thay mọi chỗ khớp trong các dòng (tại chỗ). Dòng mà thay xong thành rỗng thì giữ nguyên. Trả các thay đổi và số chỗ đã thay. */
+export function replaceIn(lines: Line[], q: SearchQuery, rep: string, only?: TMatch): { changes: Change[]; count: number } {
+  const byLine = new Map<number, TMatch[]>();
+  for (const m of only ? [only] : transcriptMatches(lines, q)) { const a = byLine.get(m.line) || []; a.push(m); byLine.set(m.line, a); }
+  const changes: Change[] = []; let count = 0;
+  for (const [i, ms] of byLine) {
+    const l = lines[i]; const src = String(l[1] || '').normalize('NFC'); let out = ''; let at = 0;
+    for (const m of ms) { out += src.slice(at, m.start) + rep; at = m.end; }
+    const next = cleanText(out + src.slice(at)); if (!next || next === l[1]) continue;
+    changes.push({ ref: l, before: snapshot(l) }); l[1] = next; mark(l, EDIT_TEXT); count += ms.length;
+  }
+  return { changes, count };
+}
+function bar(n: any) { return ui.tBar && ui.tBar.id === n.id ? ui.tBar : null; }
+function barQuery() { return ui.tBar ? searchQuery(ui.tBar.q) : null; }
+export function barMatches(n: any) { const b = bar(n); return b ? transcriptMatches(n.transcript, searchQuery(b.q)) : []; }
+/** Dòng của chỗ khớp đang chọn (tLine tô nền), -1 nếu không có */
+export function barCurLine(n: any) { const b = bar(n); if (!b) return -1; const ms = barMatches(n); return ms.length ? ms[Math.min(b.cur, ms.length - 1)].line : -1; }
+function syncHighlight(n: any) {
+  const q = barQuery(); ui.tFind = q ? { id: n.id, sq: q, line: -1 } : (ui.tFind && ui.tFind.id === n.id && ui.tBar ? null : ui.tFind);
+}
+export function openFindBar(noteId: string) {
+  const n = noteById(noteId); if (!n) return;
+  if (!bar(n)) ui.tBar = { id: n.id, q: ui.tFind && ui.tFind.id === n.id ? ui.tFind.sq.text : '', rep: '', cur: 0, offer: '' };
+  ui.chatOpen = false; ui.editorPane = 'side';
+  syncHighlight(n); render();
+  const q = $('#t-find-q') as HTMLInputElement | null; if (q) { q.focus(); q.select(); }
+}
+export function closeFindBar() {
+  if (!ui.tBar) return; const id = ui.tBar.id; ui.tBar = null;
+  if (ui.tFind && ui.tFind.id === id) ui.tFind = null;
+  render(); const b = $('[data-action="t-find-open"]') as HTMLElement | null; if (b) b.focus();
+}
+/** Gõ ô Tìm hoặc ô Thay bằng */
+export function findInput(el: HTMLInputElement) {
+  const b = ui.tBar; if (!b) return; const n = noteById(b.id); if (!n) return;
+  if (el.dataset.tfind === 'q') { b.q = el.value; b.cur = 0; b.offer = ''; syncHighlight(n); render(); revealCur(n, false); }
+  else b.rep = el.value;
+}
+function revealCur(n: any, focusLine: boolean) {
+  const ms = barMatches(n); if (!ms.length) return;
+  const m = ms[Math.min(ui.tBar.cur, ms.length - 1)]; const { line } = ensureLine(n, m.line);
+  if (line) { line.scrollIntoView({ block: 'nearest' }); if (focusLine) focusTLine(line, false); }
+}
+export function findStep(dir: 1 | -1) {
+  const b = ui.tBar; if (!b) return; const n = noteById(b.id); if (!n) return;
+  const ms = barMatches(n); if (!ms.length) return;
+  b.cur = (Math.min(b.cur, ms.length - 1) + dir + ms.length) % ms.length; render(); revealCur(n, false);
+}
+export function replaceOne() {
+  const b = ui.tBar; if (!b) return; const n = noteById(b.id); const q = barQuery(); if (!n || !q) return;
+  if (editBlocked(n.id)) { blockedToast(); return; }
+  const ms = transcriptMatches(n.transcript, q); if (!ms.length) return;
+  const m = ms[Math.min(b.cur, ms.length - 1)];
+  const { changes, count } = replaceIn(n.transcript, q, b.rep, m);
+  if (!count) { toast(t('transcript.find.emptyLine'), 'info', 3000); return; }
+  touched(n, changes.length); save(); render(); revealCur(n, false);
+  toast(t('transcript.find.replacedOne'), 'success', 3200, () => undoChanges(n.id, changes));
+}
+export function replaceAll() {
+  const b = ui.tBar; if (!b) return; const n = noteById(b.id); const q = barQuery(); if (!n || !q) return;
+  if (editBlocked(n.id)) { blockedToast(); return; }
+  const { changes, count } = replaceIn(n.transcript, q, b.rep);
+  if (!count) { toast(t('transcript.find.none'), 'info', 2500); return; }
+  touched(n, changes.length); save();
+  const word = cleanText(b.rep);
+  b.cur = 0; b.offer = count >= VOCAB_MIN && word && !inVocab(word) ? word : '';
+  render();
+  toast(t('transcript.find.replacedAll', { count, lines: changes.length }), 'success', 3200, () => undoChanges(n.id, changes));
+}
+
+/* ---------- Học từ chỗ sửa: thêm từ vào từ vựng của whisper (recording.vocab, gửi làm prompt) ---------- */
+function vocabList() { return String(recCfg().vocab || '').split('\n').map(x => x.trim()).filter(Boolean); }
+export function inVocab(word: string) { const w = word.toLowerCase(); return vocabList().some(x => x.toLowerCase() === w); }
+export function addVocab(word: string) {
+  const w = cleanText(word); if (!w) return false;
+  if (ui.tBar) ui.tBar.offer = '';
+  if (inVocab(w)) { render(); return false; }
+  recCfg().vocab = [...vocabList(), w].join('\n'); save(); render();
+  toast(t('transcript.find.vocabAdded', { word: esc(w), count: vocabList().length }), 'success', 3500);
+  return true;
+}

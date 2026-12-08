@@ -37,7 +37,8 @@ import { audioURLs, downloadAudio, dropAudio } from '../recording/files';
 import { addMark, recNow } from '../recording/live';
 import { pre, preStop } from '../recording/precheck';
 import { recoverSave, recovery } from '../recording/recovery';
-import { reviewModal, reviewSave } from '../recording/review';
+import { reviewSave, speakersModal, speakersSave } from '../recording/review';
+import { addVocab, closeFindBar, findStep, newSpeakerModal, openFindBar, replaceAll, replaceOne, setSpeaker, speakerMenu, startEdit } from '../transcript/edit';
 import { go, render, route } from '../router';
 import { aiKeyVisible, aiTest } from '../screens/ai';
 import { clearableSample, clearSample, clearSampleFolders, dropSampleAudio, restoreFolders, restoreSample, staleSampleFolders } from '../screens/first-run';
@@ -124,7 +125,21 @@ export function onClick(e) {
     case 'detect-sim': { const sel = $('#detect-app'); detectSim(sel ? sel.value : 'Zoom'); break; }
     case 'detect-open': { const id = det.card && det.card.noteId; closeDetect(); if (id) go('note/' + id); break; }
     case 'proc-cancel': if (proc.ctrl) proc.ctrl.abort(); procEnd(); break;
-    case 'open-review': reviewModal(n); break;
+    // Sửa lời thoại (#153, transcript/edit.ts)
+    case 'open-speakers': speakersModal(n); break;
+    case 'speakers-save': speakersSave(n); break;
+    case 't-speaker': speakerMenu(noteId, +btn.dataset.i, btn); break;
+    case 't-spk-set': setSpeaker(noteId, +btn.dataset.i, btn.dataset.who); break;
+    case 't-spk-run': setSpeaker(noteId, +btn.dataset.i, btn.dataset.who, true); break;
+    case 't-spk-new': newSpeakerModal(noteId, +btn.dataset.i); break;
+    case 't-find-open': openFindBar(noteId); break;
+    case 't-find-close': closeFindBar(); break;
+    case 't-find-prev': findStep(-1); break;
+    case 't-find-next': findStep(1); break;
+    case 't-replace-one': replaceOne(); break;
+    case 't-replace-all': replaceAll(); break;
+    case 't-vocab-add': addVocab(btn.dataset.value); break;
+    case 't-stale-redo': enhance(noteId); break;
     case 'open-palette': openPalette(); break;
     case 'new-rec': recNow(); break;
     case 'ver-step': { const vs = versionsOf(n); const cur = (ui.viewVer || {})[n.id] || n.vActive; let i = vs.findIndex(v => v.id === cur) + (+btn.dataset.dir); i = Math.max(0, Math.min(vs.length - 1, i)); ui.viewVer = { ...(ui.viewVer || {}), [n.id]: vs[i].id === n.vActive ? null : vs[i].id }; render(); const b = $(`[data-action="ver-step"][data-dir="${esc(btn.dataset.dir)}"]`); if (b && b.getAttribute('aria-disabled') !== 'true') b.focus(); break; }
@@ -326,6 +341,9 @@ export function onClick(e) {
 }
 /* Nhấp đúp tên thư mục ở thanh bên (hoặc menu kéo): đổi tên ngay tại chỗ */
 export function onDblClick(e) {
+  // Nhấp đúp vào chữ của một dòng lời thoại: sửa tại chỗ (#153)
+  const tx = e.target && e.target.closest ? e.target.closest('#transcript-list .t-line[data-i] .t-text:not(.is-editing)') : null;
+  if (tx) { const list = tx.closest('#transcript-list'); e.preventDefault(); startEdit(list.dataset.note, +tx.closest('.t-line').dataset.i); return; }
   const b = e.target && e.target.closest ? e.target.closest('[data-action="go-folder"]') : null;
   if (!b || !b.closest('#sidebar, #drawer')) return;
   e.preventDefault(); startFolderEdit(b.dataset.folder);
