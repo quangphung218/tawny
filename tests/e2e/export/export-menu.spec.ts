@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { expect, test, type Page } from '@playwright/test';
-import { DONE_ID, STORE_KEY, modal, openApp, openNote, toastWith } from '../ai/helpers';
+import { DONE_ID, modal, openApp, openNote, toastWith } from '../ai/helpers';
 import { INTERVIEW_ID } from '../recording/helpers';
 
 /* P10 · b2: menu Xuất file trên trình soạn (src/screens/editor.ts exportMenu, định dạng ở src/export).
@@ -150,21 +150,14 @@ test('(5) ghi chú chưa tóm tắt, chưa có lời thoại: mục tương ứn
 
 test('(6) đổi tên người nói rồi xuất ghi chú đầy đủ: lời thoại dùng tên mới', async ({ page }) => {
   await openApp(page);
-  // "Name speakers" chỉ có khi ghi chú có file ghi âm: gắn thông tin file (không cần dữ liệu âm thanh)
-  await page.evaluate(({ k, id }) => {
-    const s = JSON.parse(localStorage.getItem(k) as string);
-    const n = s.notes.find((x: any) => x.id === id);
-    n.audio = { id: 'a-export-e2e', mime: 'audio/webm', size: 120_000, duration: 840, createdAt: Date.now() };
-    localStorage.setItem(k, JSON.stringify(s));
-  }, { k: STORE_KEY, id: DONE_ID });
-  await page.reload();
+  // "Name speakers" mở hộp Người nói, có cả khi ghi chú không còn file ghi âm (#153)
   await openNote(page, DONE_ID);
 
   await page.locator('.toolbar [data-action="open-note-menu"]').click();
   await page.getByRole('menu', { name: 'Note options' }).getByRole('menuitem', { name: 'Name speakers' }).click();
-  await expect(modal(page).locator('#modal-title')).toHaveText('Review recording');
+  await expect(modal(page).locator('#modal-title')).toHaveText('Speakers');
   await modal(page).locator('#spk-minh').fill('Minh Béo');
-  await modal(page).locator('[data-action="review-save"][data-then="none"]').click();
+  await modal(page).locator('[data-action="speakers-save"]').click();
   await expect(page.locator('#modal-root')).toBeEmpty();
 
   await exportBtn(page).click();

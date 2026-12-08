@@ -70,6 +70,11 @@ describe('menu ứng dụng → renderer (#73)', () => {
     history.replaceState(null, '', '#/tasks'); render();
     menuAction('find'); expect(document.activeElement?.id).toBe('palette-input');
   });
+  it('Tìm ở màn ghi chú có lời thoại: mở thanh tìm và thay của lời thoại (#153)', () => {
+    const n = state.notes.find(x => x.transcript.length)!;
+    history.replaceState(null, '', '#/note/' + n.id); render();
+    menuAction('find'); expect(document.activeElement?.id).toBe('t-find-q');
+  });
   it('Xuất ghi chú khi chưa mở ghi chú: nhắc mở ghi chú, không tải gì', () => {
     menuAction('export-md');
     expect(toasts().join()).toContain('Open a note first.');

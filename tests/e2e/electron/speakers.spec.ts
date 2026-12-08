@@ -87,16 +87,16 @@ test('ghi micro và âm thanh của máy: lời thoại chia Tôi và Người b
   await expect(page.locator('.modal')).toHaveCount(0);
   await expect(whoLines(page)).toHaveText(['Me', 'Other side']);
 
-  // Menu … › Đặt tên người nói mở lại hộp Xem lại; đổi tên Người bên kia
+  // Menu … › Đặt tên người nói mở hộp Người nói (#153); đổi tên Người bên kia
   await page.locator('[data-action="open-note-menu"]').first().click();
   await page.getByRole('menuitem', { name: 'Name speakers' }).click();
-  await expect(page.locator('.modal #modal-title')).toHaveText('Review recording');
+  await expect(page.locator('.modal #modal-title')).toHaveText('Speakers');
   const other = page.locator('#spk-spk2');
   await expect(page.locator('label[for="spk-spk2"]')).toHaveText('Other side · 1 segment');
   await expect(other).toHaveValue('Other side');
   await expect(page.locator('#spk-me')).toHaveValue('Me');
   await other.fill('Chị Lan');
-  await page.locator('.modal [data-action="review-save"][data-then="none"]').click();
+  await page.locator('.modal [data-action="speakers-save"]').click();
   await expect(page.locator('.modal')).toHaveCount(0);
 
   await expect(whoLines(page)).toHaveText(['Me', 'Chị Lan']);

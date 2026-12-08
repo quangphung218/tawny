@@ -293,4 +293,6 @@ export default {
   'policy.deleteTitle': 'Deleting data',
   'policy.deleteDesktop': 'Delete single files, all recordings or all data in Data, or set auto-delete. Currently: {days, plural, =0 {no auto-delete} one {recordings are deleted after # day} other {recordings are deleted after # days}}.',
   'policy.deleteWeb': 'Delete single files or everything in Data, or set auto-delete. Currently: {days, plural, =0 {no auto-delete} one {recordings are deleted after # day} other {recordings are deleted after # days}}.',
+  'keys.findTranscript': 'Find and replace in the transcript',
+  'keys.editLine': 'Edit the focused transcript line (Space plays it)',
 } satisfies Record<string, string>;

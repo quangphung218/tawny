@@ -9,6 +9,7 @@ import { noteById } from '../data/query';
 import { go, render, route } from '../router';
 import { shortcutsModal } from '../screens/settings';
 import { pickAudioFile } from '../transcript/import';
+import { openFindBar } from '../transcript/edit';
 import { t } from '../i18n';
 import { trayAction } from './menubar';
 
@@ -61,6 +62,8 @@ export function menuAction(a: MenuAction) {
     case 'back': history.back(); return;
     case 'forward': history.forward(); return;
     case 'find': {
+      // Màn ghi chú có lời thoại: thanh tìm và thay của lời thoại (#153)
+      if (note && noteById(note)?.transcript.length) { openFindBar(note); return; }
       if (route().name !== 'notes') { pressMod('k'); return; }
       const s = $('#notes-search') as HTMLInputElement | null; if (s) { s.focus(); s.select(); }
       return;

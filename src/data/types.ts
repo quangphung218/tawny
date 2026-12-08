@@ -16,7 +16,8 @@ export interface NoteDoc { tpl: string; name: string; sections: DocSection[]; by
 
 /** Một dòng lời thoại: [người_nói, câu, giây_bắt_đầu, giây_kết_thúc]. Mốc giữ tới 0,01 giây; end chỉ có với lời thoại của whisper
     (#86), dòng cũ và lời thoại mẫu chỉ có 3 phần tử */
-export type TranscriptLine = [speaker: string, text: string, t?: number, end?: number];
+/** edit: cờ sửa tay (#153, transcript/edit.ts): 1 chữ đã sửa, 2 người nói đã đổi */
+export type TranscriptLine = [speaker: string, text: string, t?: number, end?: number, edit?: number];
 /** import: file ghi âm tải lên ở bản web (lời thoại mẫu); file: lời thoại nhập từ file .vtt/.srt/.txt (#164, note.transcriptFile) */
 export type TranscriptSource = 'browser-local' | 'browser' | 'whisper-local' | 'whisper-pending' | 'model-sample' | 'sample' | 'import' | 'file';
 
@@ -61,6 +62,8 @@ export interface Note {
   duration: number;
   /** Lời thoại mẫu phát khi ghi ở chế độ mô phỏng */
   script?: TranscriptLine[];
+  /** Số dòng lời thoại sửa sau bản tóm tắt v (#153): nhiều hơn STALE_LINES thì tab Tóm tắt nhắc tóm tắt lại */
+  tStale?: { v: string; lines: number };
   [k: string]: any;
 }
 

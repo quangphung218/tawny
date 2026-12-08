@@ -254,7 +254,7 @@ test('GA-34 Keep transcript only (whisper.cpp): file chỉ bị xoá sau khi t�
   expect(n.audio).toBeFalsy();
 });
 
-test('GA-35 Name speakers sau (menu ⋯): mở hộp Xem lại của bản ghi đó, lưu được tên mới', async ({ page }) => {
+test('GA-35 Name speakers sau (menu ⋯): mở hộp Người nói của bản ghi đó, lưu được tên mới', async ({ page }) => {
   await mockOllama(page, 300);
   await openApp(page, { settings: { ...BASE_SETTINGS, ...LLM_READY } });
   const id = await recordFromHome(page);
@@ -263,10 +263,11 @@ test('GA-35 Name speakers sau (menu ⋯): mở hộp Xem lại của bản ghi �
   await expect(page.locator('[data-action="note-tab"][data-value="enhanced"]')).toHaveAttribute('aria-selected', 'true', { timeout: 15_000 });
 
   await page.locator(`.toolbar [data-action="open-note-menu"]`).click();
-  await page.locator('[role="menu"] [data-action="open-review"]').click();
-  await expect(modal(page).locator('#modal-title')).toHaveText('Review recording');
+  // #153: mục Đặt tên người nói mở hộp Người nói (chỉ đổi tên, có cả khi đã xoá file ghi âm)
+  await page.locator('[role="menu"] [data-action="open-speakers"]').click();
+  await expect(modal(page).locator('#modal-title')).toHaveText('Speakers');
   await modal(page).locator('#spk-me').fill('Chị Hoa');
-  await modal(page).locator('[data-action="review-save"][data-then="none"]').click();
+  await modal(page).locator('[data-action="speakers-save"]').click();
   await expect(page.locator('#modal-root')).toBeEmpty();
   expect((await noteOf(page, id)).speakers).toEqual({ me: 'Chị Hoa' });
 });

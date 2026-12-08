@@ -86,9 +86,9 @@ const isId = (x: unknown) => isStr(x) && ID_RE.test(x);
 const optId = (x: unknown) => x === undefined || x === null || x === '' || isId(x);
 const strList = (x: unknown) => Array.isArray(x) && x.every(isStr);
 const optTime = (x: unknown) => x === undefined || x === null || typeof x === 'number';
-/** Dòng lời thoại [người nói, câu, giây bắt đầu?, giây kết thúc?]: lời thoại mẫu chỉ có 2 phần tử, whisper có 4;
-    mốc có thể là null (NaN của whisper-lines qua JSON) */
-const lineOk = (l: unknown) => Array.isArray(l) && l.length >= 2 && l.length <= 4 && isStr(l[0]) && isStr(l[1]) && optTime(l[2]) && optTime(l[3]);
+/** Dòng lời thoại [người nói, câu, giây bắt đầu?, giây kết thúc?, cờ sửa?]: lời thoại mẫu chỉ có 2 phần tử, whisper có 4,
+    dòng đã sửa tay có 5 (#153); mốc có thể là null (NaN của whisper-lines qua JSON, hay dòng mẫu được sửa) */
+const lineOk = (l: unknown) => Array.isArray(l) && l.length >= 2 && l.length <= 5 && isStr(l[0]) && isStr(l[1]) && optTime(l[2]) && optTime(l[3]) && optTime(l[4]);
 /** Mỗi ghi chú đủ các trường màn hình đọc thẳng (n.raw.trim(), n.transcript.length…), đúng dạng, id không trùng */
 function notesOk(notes: unknown): boolean {
   if (!Array.isArray(notes)) return false;
