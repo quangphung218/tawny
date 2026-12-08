@@ -157,6 +157,9 @@ test('Tạo lời thoại bấm tay (#173, #178): hộp tiến trình không có
   const base = (await endpoint())!;
   const id = await page.evaluate(k => JSON.parse(localStorage.getItem(k) as string).notes.find((n: any) => n.audio && n.tsource === 'whisper-local').id as string, STORE_KEY);
   await app.evaluate(({ Notification }) => { const g = globalThis as any; g.__notes = []; Notification.prototype.show = function () { g.__notes.push(this.title); }; });
+  // Ca GA-26 trước đã để lại số trên Dock (cửa sổ dưới Playwright không có focus thật): focus xoá số như người dùng nhìn cửa sổ
+  await app.evaluate(({ BrowserWindow }) => { BrowserWindow.getAllWindows()[0].emit('focus'); });
+  if (process.platform === 'darwin') expect(await app.evaluate(({ app: a }) => a.getBadgeCount())).toBe(0);
   await page.evaluate(n => { location.hash = '#/note/' + n; }, id);
   await page.locator('.audio-strip [data-action="whisper-run"]').click();
   // Đã có lời thoại thật: hỏi thay
