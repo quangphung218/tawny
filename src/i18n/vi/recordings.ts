@@ -18,7 +18,7 @@ const vi: AreaShape<'recordings'> = {
   delete: 'Xoá file',
   srRecording: 'ghi âm: {title}',
   'empty.title': 'Chưa có file ghi âm nào',
-  'empty.body': 'Ghi âm mới, hoặc tải lên file .mp3, .m4a, .wav.',
+  'empty.body': 'Ghi âm mới, hoặc tải lên file .mp3, .m4a, .wav, .webm hoặc .ogg.',
   missingDesktop: 'Không tìm thấy file trên máy này.',
   missingWeb: 'Không tìm thấy file trong trình duyệt này.',
 };

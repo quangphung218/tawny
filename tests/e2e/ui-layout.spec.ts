@@ -81,6 +81,56 @@ test('#170 khung Hỏi nhiều cuộc họp cách phần dưới như thẻ th�
   }
 });
 
+test.describe('#172', () => {
+  for (const lang of ['en', 'vi']) {
+    test(`Việc cần làm và Cài đặt ở 345px (${lang}): không cuộn ngang, nút đầu màn nằm trong khung`, async ({ page }) => {
+      await openApp(page, '#/tasks', { width: 345, height: 560 }, lang);
+      const btn = page.locator('.screen-head .btn').first();
+      await expect(btn).toBeVisible();
+      expect((await btn.boundingBox())!.x + (await btn.boundingBox())!.width).toBeLessThanOrEqual(345 - 16 + 0.5);
+      expect(await noSideScroll(page)).toBe(0);
+      await page.evaluate(() => { location.hash = '#/settings'; });
+      await page.locator('.settings-nav').waitFor();
+      expect(await noSideScroll(page)).toBe(0);
+    });
+  }
+
+  test('Cài đặt 1280: thanh mục đánh dấu mục đang xem, theo link vừa bấm và theo vị trí cuộn', async ({ page }) => {
+    await openApp(page, '#/settings', { width: 1280, height: 820 });
+    const current = () => page.locator('.settings-nav [aria-current="location"]');
+    await expect(current()).toHaveCount(1);
+    await expect(current()).toHaveAttribute('data-target', 'account');
+    await page.locator('.settings-nav a[data-target="data"]').click();
+    await expect(current()).toHaveAttribute('data-target', 'data');
+    await page.locator('.settings-nav a[data-target="mic"]').click();
+    await expect(current()).toHaveAttribute('data-target', 'mic');
+    // Cuộn tay tới mục Tự phát hiện: mục đang xem đổi theo
+    await page.evaluate(() => { const m = document.querySelector('.main')!; const s = document.getElementById('s-detect')!; m.scrollTop += s.getBoundingClientRect().top - 140; });
+    await expect(current()).toHaveAttribute('data-target', 'detect');
+    await expect(current()).toHaveCount(1);
+  });
+
+  test('Cài đặt 360: link mục đang xem nằm trong khung thanh mục cuộn ngang', async ({ page }) => {
+    await openApp(page, '#/settings', { width: 360, height: 560 });
+    await page.evaluate(() => { const s = document.getElementById('s-data')!; scrollTo(0, scrollY + s.getBoundingClientRect().top - 100); });
+    const cur = page.locator('.settings-nav [aria-current="location"]');
+    await expect(cur).toHaveAttribute('data-target', 'data');
+    const inView = await page.evaluate(() => { const n = document.querySelector('.settings-nav')!.getBoundingClientRect(); const a = document.querySelector('.settings-nav [aria-current]')!.getBoundingClientRect(); return a.left >= n.left - 0.5 && a.right <= n.right + 0.5; });
+    expect(inView).toBe(true);
+  });
+
+  test('Model AI: nhãn "In use" cạnh tên nhà cung cấp là một khối, không mở dòng bằng "·"', async ({ page }) => {
+    await openApp(page, '#/ai', { width: 1280, height: 820 });
+    const tags = page.locator('.provider-grid .in-use-tag');
+    expect(await tags.count()).toBeGreaterThan(0);
+    for (const tag of await tags.all()) {
+      expect(await tag.textContent()).toBe('In use');
+      expect(await tag.evaluate(el => el.getClientRects().length)).toBe(1);
+    }
+    await expect(page.locator('.ai-slot-head').first()).not.toContainText('In use');
+  });
+});
+
 test('#175 nhãn ngôn ngữ của lời thoại whisper không bị cắt ở 1280×820', async ({ page }) => {
   const prep = 'const n=s.notes[0]; n.tsource="whisper-local"; n.whisper={at:1,model:"base",seconds:3,lang:"en",auto:true}; n.audio={id:"a-x",mime:"audio/wav",size:1000,duration:30,createdAt:1};';
   for (const lang of ['en', 'vi']) {

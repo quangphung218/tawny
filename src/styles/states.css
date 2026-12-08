@@ -219,3 +219,27 @@ body.has-recbar .main { scroll-padding-bottom: calc(var(--s5) + 72px + var(--s3)
   }
   body.has-recbar .main :is(a[href], button, input, select, textarea, summary, [tabindex]:not([tabindex="-1"])) { scroll-margin-bottom: calc(var(--bottom-h) + var(--s3) + 72px + var(--s3) + var(--safe-b)); }
 }
+/* #172: hàng thư mục cuối bị phần dưới thanh bên cắt ngang: vạch và mép mờ cho thấy danh sách còn cuộn tiếp bên dưới */
+.side-foot { border-top: 1px solid var(--line); }
+.side-foot::before { content: ""; position: absolute; left: 0; right: 0; bottom: 100%; height: var(--s4); background: linear-gradient(to bottom, transparent, var(--surface-2)); pointer-events: none; }
+
+/* #172: Cài đặt, mục đang xem trên thanh mục (screens/settings-nav.ts) */
+.settings-nav .nav-item[aria-current="location"] { background: var(--surface); border-color: var(--outline); box-shadow: var(--hard-1); color: var(--ink); font-weight: 700; }
+/* #172: Model AI, nhãn "Đang dùng" cạnh tên nhà cung cấp: một khối không gãy, không mở dòng bằng dấu "·" */
+.in-use-tag { display: inline-block; margin-left: 4px; padding: 0 6px; border-radius: 6px; background: var(--mint-soft); color: var(--ink); font-size: var(--fs-xs); font-weight: 600; line-height: 1.6; white-space: nowrap; vertical-align: middle; }
+@media (max-width: 767px) {
+  /* #172: nút ở đầu màn (Tóm tắt N cuộc họp chưa xong ở Việc cần làm…) xuống dòng thay vì đẩy trang cuộn ngang, như .hero .btn (#139) */
+  .screen-head .btn { white-space: normal; max-width: 100%; text-align: left; }
+}
+@media (max-width: 1023px) {
+  /* #172: như .notes-layout: cột 1fr lấy bề rộng tối thiểu theo nội dung. Ô chọn micro tự vẽ rộng bằng tên thiết bị dài nhất
+     ("iPhone … Microphone" trên máy thật) kéo cột rộng hơn cửa sổ 360px và cả trang cuộn ngang (bản desktop, 417px) */
+  .settings-layout { grid-template-columns: minmax(0, 1fr); }
+  /* Thẻ mục (.settings-section) cũng là lưới một cột ngầm (auto): cùng ô chọn đó kéo cột trong thẻ ra ngoài viền thẻ (383px) */
+  .settings-section { grid-template-columns: minmax(0, 1fr); }
+  /* #172: thanh mục Cài đặt cuộn ngang: mép mờ ở phía còn mục bị khuất, như hàng gợi ý (.suggest-rail, screens.css) */
+  .settings-nav { scroll-padding-inline: 28px; }
+  @supports (animation-timeline: scroll()) {
+    .settings-nav { -webkit-mask-image: linear-gradient(to right, transparent, #000 var(--rail-fade-l), #000 calc(100% - var(--rail-fade-r)), transparent); mask-image: linear-gradient(to right, transparent, #000 var(--rail-fade-l), #000 calc(100% - var(--rail-fade-r)), transparent); animation: rail-fade linear both; animation-timeline: scroll(self inline); }
+  }
+}
