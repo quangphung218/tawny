@@ -92,7 +92,7 @@ export interface Settings {
   /** Thông báo hệ thống khi xử lý nền xong hay lỗi lúc cửa sổ ẩn (bản desktop, #76). Thiếu là bật */
   notifyDone?: boolean;
   calendars: Record<string, boolean>;
-  mic?: string; systemAudio?: boolean; integrations?: Record<string, boolean>;
+  mic?: string; systemAudio?: boolean;
   recording?: RecordingSettings;
   privacy?: PrivacySettings;
   ai?: AiSettings;

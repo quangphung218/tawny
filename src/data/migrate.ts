@@ -9,7 +9,7 @@ import type { AppState } from './types';
 /* ---------- Phiên bản dữ liệu lưu ở localStorage ----------
    Mỗi migration nâng từ phiên bản `to - 1` lên `to`, chạy tuần tự. Dữ liệu không có schemaVersion là v0
    (prototype). Thêm phiên bản mới: tăng DATA_VERSION và thêm một mục vào cuối MIGRATIONS. */
-export const DATA_VERSION = 9;
+export const DATA_VERSION = 10;
 
 interface Migration { to: number; up(s: any): void }
 
@@ -129,6 +129,12 @@ export const MIGRATIONS: Migration[] = [
       const sc = s.settings && s.settings.shortcut;
       if (sc && sc.accelerator === OLD_DEFAULT_SHORTCUT) sc.accelerator = DEFAULT_SHORTCUT;
     },
+  },
+  {
+    // v9 → v10 (#155): bỏ settings.integrations của prototype ({ slack, notion, email }). Không màn nào kết nối thật;
+    // hai handler giả (share-send, integration) báo "Đã gửi" mà không gửi gì đã bị xoá cùng lúc.
+    to: 10,
+    up(s) { if (s.settings) delete s.settings.integrations; },
   },
 ];
 

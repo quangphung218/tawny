@@ -125,8 +125,9 @@ describe('P28 · load() với dữ liệu hỏng', () => {
     // lỗi P28: tên mẫu và tích hợp mô phỏng bật sẵn, còn nguyên sau Xoá toàn bộ dữ liệu (blank())
     expect(DEFAULT_SETTINGS.name).toBe('Tuấn Anh');
     expect(DEFAULT_SETTINGS.calendars.google).toBe(true);
-    expect(DEFAULT_SETTINGS.integrations).toMatchObject({ slack: true, email: true });
-    expect(blank().settings.integrations).toMatchObject({ slack: true, email: true });
+    // #155: tích hợp mô phỏng đã bỏ hẳn, không còn mặc định "đã kết nối"
+    expect(DEFAULT_SETTINGS).not.toHaveProperty('integrations');
+    expect(blank().settings).not.toHaveProperty('integrations');
   });
 });
 
