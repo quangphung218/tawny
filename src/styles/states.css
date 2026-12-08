@@ -221,6 +221,11 @@ html.is-window-hidden .t-typing i, html.is-window-hidden .mic-meter i, html.is-w
 .t-find-down { transform: rotate(90deg); }
 .t-find-offer { padding: var(--s2); border-radius: var(--r-sm); background: var(--sun-soft); }
 
+/* Đồng hồ bộ nhớ ghi chú ở Cài đặt › Dữ liệu (#160) */
+.store-meter { display: inline-flex; flex-direction: column; align-items: flex-end; gap: 4px; }
+.store-meter meter { width: 160px; height: 8px; }
+.store-meter-warn { color: var(--danger); font-weight: 600; }
+
 /* #169: control được focus bằng Tab không nằm dưới thanh dính. Thanh bên: phần dưới ghim ở đáy (.side-foot, qa-fixes.css)
    cao khoảng 138px ở 1280×820, nên cuộn thanh bên tới khi control nằm trên nó. Cửa sổ hẹp: cả trang cuộn, thanh điều hướng
    dưới (fixed) che --bottom-h cuối màn, thanh trên (sticky) che --topbar-h đầu màn. Thanh "Đang họp" (.recbar, fixed) che

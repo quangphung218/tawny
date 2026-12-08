@@ -155,7 +155,7 @@ test('GA-26 trên desktop: ghi rồi dừng, thanh dưới hiện Đang tạo l�
 test('Tạo lời thoại bấm tay (#173, #178): hộp tiến trình không có đường dẫn bí mật; cửa sổ ẩn thì có thông báo và số trên Dock', async () => {
   test.setTimeout(60_000);
   const base = (await endpoint())!;
-  const id = await page.evaluate(k => JSON.parse(localStorage.getItem(k) as string).notes.find((n: any) => n.audio && n.tsource === 'whisper-local').id as string, STORE_KEY);
+  const id = await page.evaluate(() => (window as any).tawny.notes.load().notes.find((n: any) => n.audio && n.tsource === 'whisper-local').id as string);
   await app.evaluate(({ Notification }) => { const g = globalThis as any; g.__notes = []; Notification.prototype.show = function () { g.__notes.push(this.title); }; });
   // Ca GA-26 trước đã để lại số trên Dock (cửa sổ dưới Playwright không có focus thật): focus xoá số như người dùng nhìn cửa sổ
   await app.evaluate(({ BrowserWindow }) => { BrowserWindow.getAllWindows()[0].emit('focus'); });

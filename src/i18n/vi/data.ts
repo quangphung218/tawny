@@ -21,6 +21,9 @@ const vi: AreaShape<'data'> = {
   'save.full': 'Chưa lưu được thay đổi vì bộ nhớ ghi chú đã đầy. Sao lưu ở Cài đặt › Dữ liệu rồi xoá bớt ghi chú hoặc lời thoại cũ.',
   'save.corruptBackup': 'Dữ liệu ghi chú bị hỏng nên chưa mở được. Mình đã giữ bản cũ ở khoá {key} và mở dữ liệu mới.',
   'save.templatesRestored': 'Đã thêm lại các mẫu ghi chú bị thiếu. Ghi chú của bạn vẫn giữ nguyên.',
+  'save.diskFail': 'Chưa ghi được thay đổi xuống đĩa. Kiểm tra máy còn chỗ trống; Tawny sẽ thử lại.',
+  'save.legacy': 'Ghi chú do bản Tawny cũ lưu đã được giữ ở khoá {key}. Ghi chú hiện tại vẫn giữ nguyên.',
+  'save.filesBlocked': 'Tawny chưa đọc được ghi chú trên đĩa. Mình tạm không lưu để không ghi đè gì. Thoát rồi mở lại Tawny; vẫn lỗi thì khôi phục bản sao lưu.',
   'save.blocked': 'Dữ liệu ghi chú bị hỏng và bộ nhớ đầy nên chưa sao lưu được. Mình tạm không lưu thay đổi để giữ bản cũ.',
 };
 export default vi;

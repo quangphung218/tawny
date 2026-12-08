@@ -19,7 +19,8 @@ function js<T>(app: ElectronApplication, code: string): Promise<T> {
 }
 const text = (app: ElectronApplication, sel: string) => js<string>(app, `document.querySelector(${JSON.stringify(sel)})?.textContent ?? ''`);
 const click = (app: ElectronApplication, sel: string) => js<void>(app, `document.querySelector(${JSON.stringify(sel)}).click()`);
-const store = (app: ElectronApplication) => js<any>(app, `JSON.parse(localStorage.getItem(${JSON.stringify(STORE_KEY)}))`);
+// Ghi chú nằm trong userData/notes/ (#160): ghép tawny-v1 với kho đọc qua cầu nối
+const store = (app: ElectronApplication) => js<any>(app, `(() => { const s = JSON.parse(localStorage.getItem(${JSON.stringify(STORE_KEY)})); s.notes = window.tawny.notes.load().notes; return s; })()`);
 
 /** forcefullyCrashRenderer trên cửa sổ chính, như renderer bị macOS dừng vì hết bộ nhớ */
 async function crash(app: ElectronApplication) {

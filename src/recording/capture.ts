@@ -8,7 +8,7 @@ import { rec, state } from '../core/state';
 import { toast } from '../core/toast';
 import { enhance } from '../ai/summary';
 import { AudioDB } from '../data/audio-db';
-import { save } from '../data/save';
+import { save, saved as savedToDisk, saveResult } from '../data/save';
 import { downloadBlob, slug } from '../core/files';
 import { minutesOf, noteById, uid } from '../data/query';
 import { syncInert } from '../overlays/focus';
@@ -333,7 +333,7 @@ export async function liveDone(n, tail: Promise<LiveResult>) {
     n.whisper = { at: Date.now(), model: '', seconds: Math.round((Date.now() - t0) / 1000), lang: state.settings.language, live: true };
     if (shouldDiarize(n)) n.whisper.post = true; else n.transcript = mergeTurns(n.transcript);
   }
-  save(); render();
+  saveResult(); render();
 }
 
 /* ---------- Dừng ghi và lưu ---------- */
@@ -353,9 +353,11 @@ export function recStop(opts: Record<string, any> = {}) {
   if (live && !tail) live.session.abort();
   if (tail && n) markLiveTail(n.id, true);
   const finish = () => {
-    if (n) { n.duration = (n.duration || 0) + Math.max(1, Math.round(seconds / 60)); save(); }
-    // Ngay sau khi ghi chú (n.audio) đã lưu: bản ghi dở không còn cần, xoá trước khi xử lý nền (giải mã cho whisper) bắt đầu
-    clearPending();
+    const saved = n ? (n.duration = (n.duration || 0) + Math.max(1, Math.round(seconds / 60)), saveResult()) : true;
+    // Ngay sau khi ghi chú (n.audio) đã lưu: bản ghi dở không còn cần, xoá trước khi xử lý nền (giải mã cho whisper) bắt đầu.
+    // Lưu hỏng (#160): giữ bản ghi dở, lần mở sau hỏi khôi phục, vì ghi chú trong bộ nhớ chưa có n.audio trên đĩa
+    // Bản desktop: chờ ghi chú tới file trên đĩa; lần ghi mới chờ bước này (saveStopped await) nên không xoá nhầm mẩu của lần sau
+    const cleared = saved ? savedToDisk().then(ok => { if (ok) clearPending(); }) : Promise.resolve();
     if (n && (n.audio || n.transcript.length)) firstRunStep('record', n.id);
     render();
     // Chờ chép xong đoạn cuối rồi mới tóm tắt hay mở Xem lại; media.stopping không chờ phần này (khôi phục bản ghi dở chỉ
@@ -363,6 +365,7 @@ export function recStop(opts: Record<string, any> = {}) {
     if (tail && n) liveDone(n, tail).then(next); else next();
     // Xử lý nền (procStart) đã ghép câu tiến độ vào câu của nó; còn lại thì đọc riêng
     announceFirstRun();
+    return cleared;
   };
   if (mode === 'real' && media.recorder) {
     const recorder = media.recorder;
@@ -387,7 +390,7 @@ export function recStop(opts: Record<string, any> = {}) {
         try { await AudioDB.put(id, blob); n.audio = { id, mime: blob.type || 'audio/webm', size: blob.size, duration: seconds, createdAt: Date.now(), ...(channels ? { channels } : {}) }; if (!privCfg().persistAsked) askPersist(true); }
         catch (e) { toast(isDesktop() ? t('recording.saveFailDesktop') : t('recording.saveFailWeb'), 'error', 5000); downloadBlob(`${slug(n.title)}-${n.date}.${audioExt(blob.type)}`, blob); }
       }
-      finish();
+      await finish();
     };
     const done = () => saveStopped().finally(() => { if (media.stopping === stopping) media.stopping = null; settle(); });
     // Recorder đã tự dừng (micro bị rút, lỗi encoder) thì không còn sự kiện stop: lưu ngay các chunk đã có

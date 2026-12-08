@@ -51,6 +51,7 @@ All channels are named `tawny:*`. The main process checks the sender of every me
 | Cloud AI | `tawny:ai-connect`, `tawny:ai-chat`, `tawny:ai-chat-abort` | Main lists models and streams chat with the stored key; the renderer gets text, error kinds and a `••••1234` hint, never the key. |
 | Keys | `tawny:secret` (sync: `available`, `has`, `set`, `delete`) | No operation returns a key. |
 | Data | `tawny:flush-storage`, `tawny:wipe` | Flush localStorage to disk after a save; delete all app data. |
+| Notes on disk (#160) | `tawny:notes-load` (sync), `tawny:notes-write`, `tawny:notes-write-sync`, `tawny:notes-import` (sync), `tawny:notes-premigrate-is`, `tawny:notes-drop-premigrate` | Read the note store at launch, write one batch of changed notes, move notes out of `tawny-v1` once. |
 | Microphone | `tawny:ask-microphone` | macOS permission prompt. |
 | System audio | `tawny:sysaudio-probe`, `-start`, `-stop` | PCM from `tawny-helper audio-tap` arrives over a `MessagePort` in ~100 ms chunks and is played into an `AudioWorkletNode`. |
 | Calendar | `tawny:calendar` (`status`, `fetch`) | Runs `tawny-helper events`. |
@@ -70,7 +71,9 @@ All channels are named `tawny:*`. The main process checks the sender of every me
 
 | Data | Where | Code |
 | --- | --- | --- |
-| Notes, transcripts, summaries, tasks, folders, settings | `localStorage` key `tawny-v1`, versioned schema with migrations | `src/data/store.ts`, `src/data/migrate.ts` |
+| Notes, transcripts, summaries, tasks (desktop) | `<userData>/notes/`: `<id>.json` (note without transcript), `<id>.t.json` (transcript), `index.json` (order), `journal.json` (batch being applied). Each save sends only the notes that changed (#160) | `electron/notes-store.ts`, `src/data/notes-store.ts`, `src/data/save.ts` |
+| Folders, templates, settings (and notes in the web build) | `localStorage` key `tawny-v1`, versioned schema with migrations. On desktop it holds `notesStore: 'files'` and no notes | `src/data/store.ts`, `src/data/migrate.ts` |
+| Old `tawny-v1` with notes, kept until the next successful launch after moving notes to files | `localStorage` key `tawny-v1-premigrate` (when it fits) and `<userData>/notes-premigrate.json` | `src/data/store.ts`, `electron/notes-store.ts` |
 | Unsaved typing (crash safety) | `localStorage` key `tawny-draft-v1` | `src/data/store.ts`, `src/data/save.ts` |
 | Audio recordings | IndexedDB database `tawny-audio` | `src/data/audio-db.ts` |
 | Encrypted API keys | `<userData>/secrets.json`, encrypted with Electron `safeStorage` (Keychain on macOS) | `electron/main.ts` |

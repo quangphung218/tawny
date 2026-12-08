@@ -1,7 +1,7 @@
 import { recCfg } from '../config/recording';
 import { toast } from '../core/toast';
 import { noteById } from '../data/query';
-import { save } from '../data/save';
+import { saveResult } from '../data/save';
 import type { Note, TranscriptLine } from '../data/types';
 import { bridge, type DiarizeKind, type DiarizeResult } from '../platform/bridge';
 import { procEnd, procSet, procStart } from '../processing';
@@ -84,7 +84,7 @@ async function runDiarize(noteId: string, n: Note, api: NonNullable<NonNullable<
   // Tên mặc định Người bên kia 1, 2…; tên người dùng đã đặt thì giữ
   cur.speakers = cur.speakers || {};
   for (const w of others) if (!cur.speakers[w] || (w === OTHER_SPEAKER && isOtherName(cur.speakers[w]))) cur.speakers[w] = t('transcript.otherSideN', { n: Number(w.slice(3)) - 1 });
-  save(); render();
+  saveResult(); render();
   toast(t('transcript.diarize.done', { count: others.length }), 'success', 3500);
   return true;
 }
