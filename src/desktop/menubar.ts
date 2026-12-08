@@ -4,7 +4,7 @@ import { toast } from '../core/toast';
 import { noteById } from '../data/query';
 import { noteForQuickRec } from '../detect';
 import { bridge, type TrayAction, type TrayRecState } from '../platform/bridge';
-import { recStop } from '../recording/capture';
+import { recStop, recTogglePause } from '../recording/capture';
 import { go } from '../router';
 import { t } from '../i18n';
 
@@ -26,6 +26,9 @@ export function syncTray() {
     Chưa qua onboarding thì nhắc (tiến trình chính đã hiện cửa sổ chính). */
 export function trayAction(a: TrayAction) {
   if (a === 'stop') { if (rec.active) recStop(); }
+  // Tạm dừng/Ghi tiếp (#176): menu có thể dựng theo trạng thái cũ tới 1 giây, nên chỉ đảo khi trạng thái hiện tại khác trạng thái muốn có.
+  // Như Dừng ghi: không chặn khi có hộp thoại (không mở hộp nào, không mất chữ đang gõ)
+  else if (a === 'pause' || a === 'resume') { if (rec.active && !!rec.paused !== (a === 'pause')) recTogglePause(); }
   else if (a === 'start' && !rec.active && !recOpening()) {
     if (!state.settings.onboarded) toast(t('desktop.finishOnboarding'), 'info', 3500);
     else go('note/' + noteForQuickRec(t('desktop.quickNote', { time: nowHM() })) + '?rec=1');

@@ -6,9 +6,9 @@ import type { TrayAction, TrayRecState } from '../../src/platform/bridge';
 
 /* Icon menubar phía renderer (src/desktop/menubar.ts) với window.tawny.tray giả: Bắt đầu/Dừng ghi và trạng thái gửi lên. */
 
-const spies = vi.hoisted(() => ({ go: vi.fn(), recStop: vi.fn(), quick: vi.fn() }));
+const spies = vi.hoisted(() => ({ go: vi.fn(), recStop: vi.fn(), quick: vi.fn(), toggle: vi.fn() }));
 vi.mock('../../src/router', async orig => ({ ...(await orig<typeof import('../../src/router')>()), go: spies.go }));
-vi.mock('../../src/recording/capture', async orig => ({ ...(await orig<typeof import('../../src/recording/capture')>()), recStop: spies.recStop }));
+vi.mock('../../src/recording/capture', async orig => ({ ...(await orig<typeof import('../../src/recording/capture')>()), recStop: spies.recStop, recTogglePause: () => { spies.toggle(); rec.paused = !rec.paused; } }));
 // Giữ hàm thật, chỉ ghi lại lời gọi để chắc menubar dùng chung noteForQuickRec với thẻ phát hiện
 vi.mock('../../src/detect', async orig => {
   const m = await orig<typeof import('../../src/detect')>();
@@ -25,7 +25,7 @@ beforeEach(() => {
   freezeTime(); mem.clear(); mountApp();
   replaceState(fresh()); state.settings.onboarded = true; state.notes.length = 0;
   Object.assign(rec, { active: false, paused: false, noteId: null, seconds: 0, mode: null });
-  spies.go.mockClear(); spies.recStop.mockClear(); spies.quick.mockClear();
+  spies.go.mockClear(); spies.recStop.mockClear(); spies.quick.mockClear(); spies.toggle.mockClear();
   sent = [];
   (window as any).tawny = { platform: 'darwin', tray: { state: (s: TrayRecState) => sent.push(s), onAction: (cb: (a: TrayAction) => void) => { onAction = cb; } } };
 });
@@ -71,6 +71,30 @@ describe('menubar: Bắt đầu/Dừng ghi', () => {
     Object.assign(rec, { active: true, noteId: 'x' });
     trayAction('stop');
     expect(spies.recStop).toHaveBeenCalledTimes(1);
+  });
+
+  it('#176 Tạm dừng / Ghi tiếp là ý định: chỉ đảo khi trạng thái khác, không ghi thì bỏ qua', () => {
+    trayAction('pause'); trayAction('resume');
+    expect(spies.toggle).not.toHaveBeenCalled();
+    Object.assign(rec, { active: true, paused: false, noteId: 'x' });
+    trayAction('pause');
+    expect(spies.toggle).toHaveBeenCalledTimes(1); expect(rec.paused).toBe(true);
+    // Menu cũ (dựng trước khi người dùng tạm dừng trong cửa sổ) vẫn hiện Tạm dừng: bấm lần nữa không chạy lại bản ghi
+    trayAction('pause');
+    expect(spies.toggle).toHaveBeenCalledTimes(1); expect(rec.paused).toBe(true);
+    trayAction('resume');
+    expect(spies.toggle).toHaveBeenCalledTimes(2); expect(rec.paused).toBe(false);
+    trayAction('resume');
+    expect(spies.toggle).toHaveBeenCalledTimes(2); expect(rec.paused).toBe(false);
+    expect(spies.recStop).not.toHaveBeenCalled();
+  });
+
+  it('#176 Tạm dừng từ menubar khi có hộp thoại đang mở: vẫn chạy như Dừng ghi (không mở hộp, không đóng hộp đang gõ)', () => {
+    document.querySelector('#modal-root')!.innerHTML = '<div class="modal"><input id="typing" value="đang gõ"></div>';
+    Object.assign(rec, { active: true, paused: false, noteId: 'x' });
+    trayAction('pause');
+    expect(rec.paused).toBe(true);
+    expect((document.querySelector('#typing') as HTMLInputElement).value).toBe('đang gõ');
   });
 });
 

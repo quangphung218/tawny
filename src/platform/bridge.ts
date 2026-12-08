@@ -58,8 +58,8 @@ export type PowerEvent = 'suspend' | 'resume';
 
 /** Trạng thái ghi gửi icon menubar (electron/tray.ts); title là tiêu đề ghi chú đang ghi. */
 export interface TrayRecState { active: boolean; paused: boolean; seconds: number; title: string }
-/** Bấm Bắt đầu ghi / Dừng ghi trên icon menubar */
-export type TrayAction = 'start' | 'stop';
+/** Bấm Bắt đầu ghi / Dừng ghi / Tạm dừng / Ghi tiếp trên icon menubar. pause/resume là trạng thái muốn có, không phải lệnh đảo. */
+export type TrayAction = 'start' | 'stop' | 'pause' | 'resume';
 
 /** Phím tắt toàn cục bắt đầu/dừng ghi (electron/shortcut.ts). accelerator null = đang tắt; registered=false nếu hệ điều hành không giữ phím.
     Thất bại thì ok:false, error là câu tiếng Việt hiện cho người dùng, accelerator là phím vẫn đang dùng (giữ nguyên). */
