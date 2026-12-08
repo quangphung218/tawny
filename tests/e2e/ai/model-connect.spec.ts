@@ -176,7 +176,7 @@ test('MC-05 mất mạng khi đang dùng một model: báo lỗi mạng, model �
   await fakeDesktop(page, { keys: { gemini: OLD_KEY } });
   await openApp(page, { settings: GEMINI_IN_USE });
   await page.goto('/#/ai');
-  await expect(card(page, 'gemini')).toContainText('· in use');
+  await expect(card(page, 'gemini')).toContainText('In use');
   await expect(modelSel(page)).toHaveValue(OLD_MODEL);
 
   await nextConnect(page, { ok: false, kind: 'net', hint: '' });

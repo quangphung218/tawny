@@ -76,9 +76,11 @@ function meetingCard(n) {
   const cta = s === 'done' ? `<a class="btn btn-sm" href="#/note/${esc(n.id)}">${t('home.card.view')} ${icon('chevron', 'icon icon-sm')}</a>`
     : s === 'raw' ? `<a class="btn btn-sm btn-accent" href="#/note/${esc(n.id)}">${icon('sparkles', 'icon icon-sm')}${t('home.card.summarize')}</a>`
     : s === 'live' ? `<a class="btn btn-sm btn-primary" href="#/note/${esc(n.id)}">${icon('mic', 'icon icon-sm')}${t('home.card.resume')}</a>`
-    : s === 'soon' ? `<a class="btn btn-sm btn-primary" href="#/note/${esc(n.id)}?rec=1">${icon('mic', 'icon icon-sm')}${t('home.card.record')}</a>`
+    : s === 'soon' || s === 'ongoing' ? `<a class="btn btn-sm btn-primary" href="#/note/${esc(n.id)}?rec=1">${icon('mic', 'icon icon-sm')}${t('home.card.record')}</a>`
     : `<a class="btn btn-sm" href="#/note/${esc(n.id)}">${icon('edit', 'icon icon-sm')}${t('home.card.prepare')}</a>`;
-  const left = s === 'soon' ? `<span class="small muted">${t('home.card.startsIn', { count: minutesOf(n.start) - nowMinutes() })}</span>` : `<span class="small muted">${t('home.card.until', { time: n.end })}</span>`;
+  const left = s === 'soon' ? `<span class="small muted">${t('home.card.startsIn', { count: Math.max(0, minutesOf(n.start) - nowMinutes()) })}</span>`
+    : s === 'ongoing' ? `<span class="small muted">${t('home.card.startedAgo', { count: Math.max(0, nowMinutes() - minutesOf(n.start)) })}</span>`
+    : `<span class="small muted">${t('home.card.until', { time: n.end })}</span>`;
   return cardMarkup(n, s, left, cta);
 }
 /* Ghi chú tự ghi hôm nay: cùng thẻ với lịch để có nút Tóm tắt/Xem ngay ở Trang chủ.
@@ -95,7 +97,7 @@ function ownCard(n) {
 }
 function cardMarkup(n, s, left, cta, badge = statusBadge(n)) {
   const sample = sampleBadge(n);
-  return `<article class="card ${s === 'soon' ? 'card-yellow' : s === 'live' ? 'card-pink' : ''} meeting-card">
+  return `<article class="card ${s === 'soon' || s === 'ongoing' ? 'card-yellow' : s === 'live' ? 'card-pink' : ''} meeting-card">
     <div class="meeting-time"><strong class="od-nowrap">${n.start}</strong>${left}</div>
     <div class="meeting-body"><div class="od-row-top" style="justify-content:space-between"><h3 class="od-fill">${esc(n.title)}</h3>${sample ? `<span class="od-cluster" style="--od-gap:4px">${sample}${badge}</span>` : badge}</div>
       <div class="meeting-foot">${avatars(n.attendees)}<span class="od-cluster" style="--od-gap:8px">${n.enhanced ? `<span class="small muted">${t('home.card.meta', { count: n.enhanced.actions.length, minutes: n.duration })}</span>` : ''}${cta}</span></div></div>

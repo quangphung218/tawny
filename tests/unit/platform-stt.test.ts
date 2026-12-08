@@ -100,7 +100,7 @@ describe('desktop: whisper.cpp đóng gói là mặc định', () => {
     expect(usesWhisper()).toBe(true);
     expect(whisperURL()).toBe(WEB_WHISPER_ENDPOINT);
   });
-  it('Model AI trên desktop: ẩn Nhận dạng của trình duyệt, ô địa chỉ là server đóng gói, lưu thì không ghi cổng', async () => {
+  it('Model AI trên desktop: ẩn Nhận dạng của trình duyệt, ô địa chỉ trống, gợi ý server đóng gói, lưu thì không ghi cổng', async () => {
     desktop();
     document.querySelector('#view')!.innerHTML = renderAI();
     const cards = [...document.querySelectorAll('[data-action="ai-provider"][data-slot="stt"]')].map(b => (b as HTMLElement).dataset.value);
@@ -108,7 +108,9 @@ describe('desktop: whisper.cpp đóng gói là mặc định', () => {
     expect(cards).toContain('local-stt');
     const f = document.querySelector('[data-form="ai"][data-slot="stt"]') as HTMLFormElement;
     expect(f.dataset.provider).toBe('local-stt');
-    expect((f.querySelector('#ai-stt-endpoint') as HTMLInputElement).value).toBe(BUNDLED);
+    // #178: ô trống, gợi ý máy và cổng (địa chỉ thật có đường dẫn bí mật không hiện ra)
+    expect((f.querySelector('#ai-stt-endpoint') as HTMLInputElement).value).toBe('');
+    expect((f.querySelector('#ai-stt-endpoint') as HTMLInputElement).placeholder).toBe(BUNDLED);
     const { saveAIForm } = await import('../../src/screens/ai');
     expect(saveAIForm(f)).toBe(true);
     expect(aiCfg().stt.endpoint).toBe('');

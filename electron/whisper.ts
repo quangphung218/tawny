@@ -3,6 +3,7 @@ import { createServer, type Server } from 'node:net';
 import { randomBytes } from 'node:crypto';
 import { createWriteStream, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync, type WriteStream } from 'node:fs';
 import path from 'node:path';
+import { Transform } from 'node:stream';
 import { app } from 'electron';
 import { devEnv } from './launch-guard.js';
 import { choosePort, HOST } from './whisper-port.js';
@@ -86,6 +87,24 @@ export function logArgs(args: string[]) {
   return args.map((a, i) => (args[i - 1] === '--request-path' ? '/<hidden>' : a));
 }
 
+/** Ghi stdout/stderr của whisper-server vào log, thay đường dẫn bí mật bằng /<hidden> (#178). whisper.cpp 1.7.6 không in đường dẫn này,
+    lọc ở đây để bản sau đổi câu log cũng không lộ. Ghi theo dòng: đường dẫn không bị cắt đôi giữa hai lần đọc. */
+export function hideRequestPath(requestPath: string) {
+  let rest = '';
+  const hide = (s: string) => s.split(requestPath).join('/<hidden>');
+  return new Transform({
+    transform(chunk, _enc, cb) {
+      const text = rest + chunk.toString('utf8'); const cut = text.lastIndexOf('\n') + 1;
+      rest = text.slice(cut);
+      // Dòng quá dài không có xuống dòng: vẫn ghi, giữ lại phần cuối đủ dài để không cắt đôi đường dẫn
+      // (che trước rồi mới cắt: phần giữ lại ngắn hơn đường dẫn nên không chứa trọn một đường dẫn nào)
+      if (rest.length > 4096) { const h = hide(rest); const k = requestPath.length - 1; cb(null, hide(text.slice(0, cut)) + h.slice(0, -k)); rest = h.slice(-k); return; }
+      cb(null, hide(text.slice(0, cut)));
+    },
+    flush(cb) { cb(null, hide(rest)); },
+  });
+}
+
 /** Cổng lưu ở whisper.json để địa chỉ ổn định giữa các lần mở app; thứ tự chọn ở choosePort (whisper-port.ts). */
 async function pickPort(file: string) {
   let last = 0; try { last = Number(JSON.parse(readFileSync(file, 'utf8')).port) || 0; } catch { /* lần đầu */ }
@@ -114,7 +133,7 @@ function run(bin: string, model: string, port: number, requestPath: string, vad:
   log?.write(`\n${stamp()} ${bin} ${logArgs(args).join(' ')}\n`);
   const proc = spawn(bin, args, { cwd: path.dirname(bin), stdio: ['ignore', 'pipe', 'pipe'], windowsHide: true });
   child = proc;
-  if (log) { proc.stdout?.pipe(log, { end: false }); proc.stderr?.pipe(log, { end: false }); }
+  if (log) { proc.stdout?.pipe(hideRequestPath(requestPath)).pipe(log, { end: false }); proc.stderr?.pipe(hideRequestPath(requestPath)).pipe(log, { end: false }); }
   proc.on('error', err => log?.write(`${stamp()} could not start whisper-server: ${err.message}\n`));
   proc.on('exit', (code, signal) => {
     if (child === proc) child = null;

@@ -201,14 +201,17 @@ Trên Mac, Tawny có icon con cú trên menubar (góc phải trên màn hình), 
 | Lúc | Icon | Menu khi bấm vào icon |
 | --- | --- | --- |
 | Không ghi | Con cú | **Bắt đầu ghi**, **Mở Tawny**, **Thoát Tawny** |
-| Đang ghi | Con cú có chấm tròn, cạnh đó là đồng hồ `mm:ss` | Dòng "Đang ghi: <tiêu đề>", **Dừng ghi**, **Mở Tawny**, **Thoát Tawny** |
-| Tạm dừng | Như đang ghi, đồng hồ có thêm `⏸` | Dòng "Tạm dừng: <tiêu đề>", **Dừng ghi**, … |
+| Đang ghi | Con cú có chấm tròn, cạnh đó là đồng hồ `mm:ss` | Dòng "Đang ghi: <tiêu đề>", **Tạm dừng**, **Dừng ghi**, **Mở Tawny**, **Thoát Tawny** |
+| Tạm dừng | Như đang ghi, đồng hồ có thêm `⏸` | Dòng "Tạm dừng: <tiêu đề>", **Ghi tiếp**, **Dừng ghi**, … |
+
+Tiêu đề dài được rút còn khoảng 40 ký tự, cắt ở chỗ hết một từ và thêm "…".
 
 Menu này là menu gốc của macOS, script chụp ảnh không chụp được. Khi đang ghi, menu trông như sau:
 
 ```text
 🦉● 12:34
   Đang ghi: Standup nhóm sản phẩm
+  Tạm dừng
   Dừng ghi
   Mở Tawny
   ─────────────

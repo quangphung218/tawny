@@ -31,4 +31,5 @@ export function fmtDate(iso: string, withWeekday = true) {
 export function fmtTimeDate(d: Date) { return `${pad(d.getHours())}:${pad(d.getMinutes())} ${fmtDate(`${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`, false)}`; }
 /** Số theo ngôn ngữ giao diện, giữ đúng `digits` chữ số thập phân */
 export function fmtNumber(n: number, digits = 0) { return numFmt(intlLocale(), digits).format(n); }
-export function fmtBytes(b: number) { if (!b) return '0 KB'; if (b < 1024 * 1024) return fmtNumber(Math.max(1, Math.round(b / 1024))) + ' KB'; return fmtNumber(b / 1024 / 1024, 1) + ' MB'; }
+/** KB, MB như prototype; từ 1 GB (10^9 byte, như dung lượng đĩa ở Model AI, whisper-models.ts) đổi sang GB một chữ số thập phân (#177) */
+export function fmtBytes(b: number) { if (!b) return '0 KB'; if (b < 1024 * 1024) return fmtNumber(Math.max(1, Math.round(b / 1024))) + ' KB'; if (b >= 1e9) return fmtNumber(b / 1e9, 1) + ' GB'; return fmtNumber(b / 1024 / 1024, 1) + ' MB'; }

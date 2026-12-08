@@ -40,6 +40,32 @@ export function whisperEndpoint(endpoint: string, bundled: string) {
   if (bundled && isDefaultWhisper(endpoint, bundled)) return trimUrl(bundled);
   return trimUrl(endpoint) || WEB_WHISPER_ENDPOINT;
 }
+/* Đường dẫn bí mật của whisper-server đóng gói (#77) là thứ chặn trang web khác gọi /inference: không hiện ra màn hình, hộp lỗi,
+   trạng thái đã lưu hay file sao lưu (#178). Mọi chữ hiện cho người dùng có địa chỉ whisper đều đi qua hai hàm dưới. */
+const SECRET_SEGMENT = /\/[0-9a-f]{32}(?![0-9A-Za-z_-])/g;
+/** Bỏ mọi đoạn đường dẫn dạng /<32 ký tự hex> trong một chuỗi (địa chỉ, câu lỗi) */
+export function hideWhisperSecret(text: string) { return String(text ?? '').replace(SECRET_SEGMENT, ''); }
+/** Địa chỉ whisper để hiện: đã bỏ đường dẫn bí mật, bỏ / ở cuối */
+export function shownWhisperURL(url: string) { return trimUrl(hideWhisperSecret(url)); }
+/** Server chạy trên chính máy này (127.0.0.1, localhost, ::1): âm thanh không rời máy */
+export function whisperOnDevice(url: string) {
+  try { const h = new URL(url).hostname; return h === '127.0.0.1' || h === 'localhost' || h === '[::1]' || h === '::1'; } catch { return false; }
+}
+/** Phần máy chủ của địa chỉ (127.0.0.1, my-server.lan:8080) để hiện trong câu */
+export function whisperHost(url: string) { try { const u = new URL(url); return u.hostname; } catch { return ''; } }
+/** Bỏ địa chỉ đóng gói đã lỡ lưu (trạng thái Kết nối, ô địa chỉ) khi nạp dữ liệu (#178). Trả true khi có thay đổi. */
+export function scrubWhisperSecret(ai: AiSettings) {
+  let changed = false;
+  const prof = ai.profiles && ai.profiles['local-stt'];
+  if (prof && typeof prof.endpoint === 'string' && BUNDLED_SHAPE.test(trimUrl(prof.endpoint))) { prof.endpoint = ''; changed = true; }
+  if (typeof ai.stt?.endpoint === 'string' && BUNDLED_SHAPE.test(trimUrl(ai.stt.endpoint))) { ai.stt.endpoint = ''; changed = true; }
+  for (const st of Object.values(ai.pstatus || {}) as { error?: unknown }[]) {
+    if (st && typeof st.error === 'string') { const e = hideWhisperSecret(st.error); if (e !== st.error) { st.error = e; changed = true; } }
+  }
+  const s = ai.status?.stt as { error?: unknown } | undefined;
+  if (s && typeof s.error === 'string') { const e = hideWhisperSecret(s.error); if (e !== s.error) { s.error = e; changed = true; } }
+  return changed;
+}
 /** Desktop: đổi Nhận dạng của trình duyệt sang whisper.cpp. Trả true khi có thay đổi. */
 export function desktopStt(ai: AiSettings, desktop: boolean) {
   if (!desktop || ai.stt.provider !== 'browser') return false;

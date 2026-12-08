@@ -41,8 +41,8 @@ ipcRenderer.on('tawny:power', (_e, ev: PowerEvent) => { powerListener?.(ev); });
 let shownListener: ((shown: boolean) => void) | null = null;
 let lastShown: boolean | null = null;
 ipcRenderer.on('tawny:window-shown', (_e, shown: boolean) => { lastShown = shown; shownListener?.(shown); });
-// Icon menubar: tiến trình chính gửi 'start' hoặc 'stop' khi bấm Bắt đầu/Dừng ghi
-type TrayAction = 'start' | 'stop';
+// Icon menubar: tiến trình chính gửi 'start', 'stop', 'pause' hoặc 'resume' khi bấm Bắt đầu/Dừng/Tạm dừng/Ghi tiếp
+type TrayAction = 'start' | 'stop' | 'pause' | 'resume';
 let trayListener: ((a: TrayAction) => void) | null = null;
 ipcRenderer.on('tawny:tray-action', (_e, a: TrayAction) => { trayListener?.(a); });
 // Popup họp nổi: tiến trình chính gửi nút người dùng bấm trên popup ('rec', 'dismiss', 'mute')
@@ -230,6 +230,8 @@ contextBridge.exposeInMainWorld('tawny', {
   // Menu ứng dụng: onAction nhận lệnh ('new-note', 'go-home'…)
   menu: {
     onAction(cb: (a: string) => void) { menuListener = cb; },
+    // Đang mở một ghi chú hay không (#177): lệnh menu cần ghi chú tắt khi không có
+    context(c: { note: boolean }) { ipcRenderer.send('tawny:menu-context', { note: c?.note === true }); },
   },
   // File âm thanh mở từ Finder/Dock: onOpen nhận { name, size, data? }; file tới trước lúc đăng ký gửi ngay khi đăng ký
   files: {

@@ -51,5 +51,7 @@ setTimeout(() => server.listen(port, host, () => {
   // Model của từng lần chạy (#56: đổi model thì chạy lại với -m mới)
   if (process.env.FAKE_WHISPER_MODELS) appendFileSync(process.env.FAKE_WHISPER_MODELS, model + '\n');
   console.log(`whisper server listening at http://${host}:${port}`);
+  // whisper.cpp 1.7.6 không in --request-path; server giả in ra cả stdout và stderr để test kiểm log của app vẫn che nó (#178)
+  if (prefix) { console.log(`request path: ${prefix}`); console.error(`routes: ${prefix}/inference ${prefix}/load`); }
 }), Number(process.env.FAKE_WHISPER_LOAD_MS) || 0);
 process.on('SIGTERM', () => server.close(() => process.exit(0)));

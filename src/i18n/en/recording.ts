@@ -77,6 +77,8 @@ export default {
   'err.unsupportedWebTitle': 'This browser can’t record audio',
   'err.unsupportedWeb': 'Open Tawny in a recent version of Chrome, Edge, Firefox or Safari.',
   'err.deniedTitle': 'Mic is blocked',
+  'err.openSettingsMac': 'Open System Settings',
+  'err.openSettingsWin': 'Open Windows Settings',
   'err.deniedPreview': 'If you’re viewing this in a preview pane, open index.html directly in Chrome.',
   'err.nomicTitle': 'No microphone found',
   'err.nomic': 'Check that your mic or headset is plugged in, then try again.',

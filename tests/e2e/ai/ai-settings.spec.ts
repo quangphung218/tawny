@@ -37,7 +37,7 @@ test('AI-01 chọn LM Studio, chưa áp dụng: thẻ ghi "Chưa áp dụng", c�
   await expect(slot(page).locator('.ai-slot-head')).toContainText('Not applied');
   await expect(slot(page).locator('[data-action="ai-draft-cancel"]')).toHaveText('Cancel');
   await expect(slot(page).locator('button[type="submit"]')).toHaveText('Save and use LM Studio');
-  await expect(card(page, 'ollama')).toContainText('· in use');
+  await expect(card(page, 'ollama')).toContainText('In use');
   expect((await settingsOf(page)).ai.llm.provider).toBe('ollama');
 
   await summarize(page);
@@ -128,8 +128,8 @@ test('AI-06 Lưu và dùng LM Studio: chọn model rồi lưu, thông báo "Đan
   await slot(page).locator('button[type="submit"]').click();
 
   await expect(toastWith(page, 'Now using LM Studio.')).toBeVisible();
-  await expect(card(page, 'oai-local')).toContainText('· in use');
-  await expect(slot(page).locator('.ai-slot-head')).toContainText('In use');
+  await expect(card(page, 'oai-local')).toContainText('In use');
+  await expect(slot(page).locator('.ai-slot-head')).toContainText('Applied');
   expect((await settingsOf(page)).ai.llm).toMatchObject({ provider: 'oai-local', model: LMSTUDIO_MODELS[0], endpoint: 'http://localhost:1234/v1' });
 
   await summarize(page);

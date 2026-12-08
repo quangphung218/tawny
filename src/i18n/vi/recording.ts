@@ -79,6 +79,8 @@ const vi: AreaShape<'recording'> = {
   'err.unsupportedWebTitle': 'Trình duyệt chưa hỗ trợ ghi âm',
   'err.unsupportedWeb': 'Hãy mở bằng Chrome, Edge, Firefox hoặc Safari bản mới.',
   'err.deniedTitle': 'Mic đang bị chặn',
+  'err.openSettingsMac': 'Mở Cài đặt hệ thống',
+  'err.openSettingsWin': 'Mở Cài đặt Windows',
   'err.deniedPreview': 'Nếu đang xem trong khung preview, hãy mở file index.html trực tiếp bằng Chrome.',
   'err.nomicTitle': 'Không tìm thấy micro',
   'err.nomic': 'Kiểm tra lại micro hoặc tai nghe đã cắm chưa, rồi thử lại.',

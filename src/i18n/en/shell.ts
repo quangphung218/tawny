@@ -38,6 +38,7 @@ export default {
   'status.raw': 'Not summarized',
   'status.live': 'Recording',
   'status.soon': 'Starting soon',
+  'status.ongoing': 'In progress',
   'status.later': 'At {time}',
   'status.empty': 'Empty',
   sampleBadge: 'Sample',

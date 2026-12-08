@@ -104,7 +104,11 @@ test('mặc định lời thoại bằng whisper.cpp đóng gói, không có Nh�
   const stt = page.locator('section.ai-slot[aria-labelledby="ai-stt-title"]');
   await expect(stt.locator('[data-action="ai-provider"][data-value="local-stt"]')).toHaveAttribute('aria-checked', 'true');
   await expect(stt.locator('[data-action="ai-provider"][data-value="browser"]')).toHaveCount(0);
-  await expect(stt.locator('#ai-stt-endpoint')).toHaveValue((await endpoint())!);
+  // #178: ô trống, gợi ý chỉ máy và cổng; đường dẫn bí mật không có ở đâu trên màn
+  const base = (await endpoint())!;
+  await expect(stt.locator('#ai-stt-endpoint')).toHaveValue('');
+  await expect(stt.locator('#ai-stt-endpoint')).toHaveAttribute('placeholder', new URL(base).origin);
+  expect(await page.content()).not.toContain(new URL(base).pathname);
   await stt.locator('[data-action="ai-test"]').click();
   await expect(page.locator('#toast-root')).toContainText('Connected to whisper.cpp.');
   await page.evaluate(() => { location.hash = '#/settings'; });
@@ -146,6 +150,28 @@ test('GA-26 trên desktop: ghi rồi dừng, thanh dưới hiện Đang tạo l�
   expect(n.whisper.live).toBe(true);
   expect(n.transcript[0][1]).toMatch(/^Xin chào mọi người, mình bắt đầu nhé\./);
   expect(n.enhanced.summary).toBe(SUMMARY.tong_quan);
+});
+
+test('Tạo lời thoại bấm tay (#173, #178): hộp tiến trình không có đường dẫn bí mật; cửa sổ ẩn thì có thông báo và số trên Dock', async () => {
+  test.setTimeout(60_000);
+  const base = (await endpoint())!;
+  const id = await page.evaluate(k => JSON.parse(localStorage.getItem(k) as string).notes.find((n: any) => n.audio && n.tsource === 'whisper-local').id as string, STORE_KEY);
+  await app.evaluate(({ Notification }) => { const g = globalThis as any; g.__notes = []; Notification.prototype.show = function () { g.__notes.push(this.title); }; });
+  // Ca GA-26 trước đã để lại số trên Dock (cửa sổ dưới Playwright không có focus thật): focus xoá số như người dùng nhìn cửa sổ
+  await app.evaluate(({ BrowserWindow }) => { BrowserWindow.getAllWindows()[0].emit('focus'); });
+  if (process.platform === 'darwin') expect(await app.evaluate(({ app: a }) => a.getBadgeCount())).toBe(0);
+  await page.evaluate(n => { location.hash = '#/note/' + n; }, id);
+  await page.locator('.audio-strip [data-action="whisper-run"]').click();
+  // Đã có lời thoại thật: hỏi thay
+  await page.locator('#modal-root .modal-foot .btn-primary').click();
+  const modal = page.locator('#modal-root .modal');
+  await expect(modal).toContainText('Audio stays on this computer (127.0.0.1)');
+  expect(await modal.innerHTML()).not.toContain(new URL(base).pathname.slice(1));
+  // Người dùng đóng cửa sổ (ẩn) khi còn đang chép
+  await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].hide());
+  await expect.poll(() => app.evaluate(() => (globalThis as any).__notes), { timeout: 20_000 }).toEqual(['Transcript ready']);
+  if (process.platform === 'darwin') expect(await app.evaluate(({ app: a }) => a.getBadgeCount())).toBe(1);
+  await app.evaluate(({ BrowserWindow }) => { const w = BrowserWindow.getAllWindows()[0]; w.show(); w.focus(); w.emit('focus'); });
 });
 
 test('whisper-server chết: tự khởi động lại một lần trên cùng cổng', async () => {

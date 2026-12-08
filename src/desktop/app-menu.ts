@@ -5,11 +5,11 @@ import { overlayState } from '../overlays/focus';
 import { bridge, type MenuAction } from '../platform/bridge';
 import { recStart, recStop, recTogglePause } from '../recording/capture';
 import { addMark } from '../recording/live';
+import { noteById } from '../data/query';
 import { go, render, route } from '../router';
 import { shortcutsModal } from '../screens/settings';
 import { pickAudioFile } from '../transcript/import';
 import { openFindBar } from '../transcript/edit';
-import { noteById } from '../data/query';
 import { t } from '../i18n';
 import { trayAction } from './menubar';
 
@@ -87,6 +87,17 @@ export function menuAction(a: MenuAction) {
   }
 }
 
+let lastNote: boolean | null = null;
+/** Báo tiến trình chính có đang mở ghi chú không (#177), chỉ khi đổi. Gọi lúc khởi động (cả sau khi trang nạp lại) và mỗi lần đổi màn. */
+export function syncMenuContext() {
+  const api = bridge()?.menu; if (!api?.context) return;
+  const id = openNoteId(); const note = !!id && !!noteById(id);
+  if (note === lastNote) return;
+  lastNote = note; api.context({ note });
+}
+
 export function initAppMenu() {
   bridge()?.menu?.onAction(a => menuAction(a));
+  lastNote = null; syncMenuContext();
+  window.addEventListener('hashchange', syncMenuContext);
 }

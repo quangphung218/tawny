@@ -13,7 +13,7 @@ const tOf = (d: Dict) => (k: string, p?: Record<string, string | number>) => d[k
 const IDLE = { active: false, paused: false };
 function build(d: Dict, o: Partial<Parameters<typeof appMenuTemplate>[0]> = {}) {
   const run = vi.fn();
-  const tpl = appMenuTemplate({ mac: true, dev: false, rec: IDLE, t: tOf(d) as any, run, openGuide: vi.fn(), ...o });
+  const tpl = appMenuTemplate({ mac: true, dev: false, rec: IDLE, note: true, t: tOf(d) as any, run, openGuide: vi.fn(), ...o });
   return { tpl, run };
 }
 /** Mọi item không phải dấu ngăn, kể cả menu con */
@@ -83,6 +83,14 @@ describe('appMenuTemplate: lệnh và phím tắt (#73)', () => {
     expect(rec(false, false)).toEqual([['Bắt đầu ghi', true], ['Tạm dừng', false], ['Đánh dấu', false]]);
     expect(rec(true, false)).toEqual([['Dừng ghi', true], ['Tạm dừng', true], ['Đánh dấu', true]]);
     expect(rec(true, true)).toEqual([['Dừng ghi', true], ['Ghi tiếp', true], ['Đánh dấu', false]]);
+  });
+  it('#177 không mở ghi chú: Xuất, Tóm tắt, Hỏi về ghi chú, Chuyển ghi chú/lời thoại tắt; mở ghi chú thì bật; lệnh khác không đổi', () => {
+    const state = (note: boolean) => { const { tpl } = build(en, { note }); return Object.fromEntries(flat(tpl).filter(i => i.label).map(i => [i.id || i.label, i.enabled ?? true])); };
+    const off = state(false); const on = state(true);
+    for (const k of ['Export Note', 'summarize', 'chat', 'jump']) { expect(off[k], k).toBe(false); expect(on[k], k).toBe(true); }
+    // Lệnh không cần ghi chú giữ nguyên
+    const changed = Object.keys(on).filter(k => on[k] !== off[k]).sort();
+    expect(changed).toEqual(['Export Note', 'chat', 'jump', 'summarize']);
   });
   it('Trợ giúp: Phím tắt và Hướng dẫn sử dụng', () => {
     const openGuide = vi.fn();

@@ -17,6 +17,7 @@ import { renderNotes } from '../screens/notes';
 import { renderOnboarding } from '../screens/onboarding';
 import { fillListAudio, renderRecordings } from '../screens/recordings';
 import { fillPermPanel, fillStorage, micTest, micTestStop, refreshPermUI, renderSettings } from '../screens/settings';
+import { settingsNavJumped, syncSettingsNav } from '../screens/settings-nav';
 import { renderTasks } from '../screens/tasks';
 import { renderTemplates } from '../screens/templates';
 import { renderBottomNav, renderRecbar, renderSidebar } from '../shell';
@@ -125,7 +126,7 @@ export function afterRender(r, { entered = true, moved = true } = {}) {
   if ($('#view .start-done')) markCelebrated();
   if (r.name === 'tasks' && entered) { firstRunStep('tasks'); announceFirstRun(); }
   if (r.name === 'recordings') fillListAudio();
-  if (r.name === 'settings') { refreshPermUI(); fillStorage(); fillPermPanel(); void fillMediaUsage(); }
+  if (r.name === 'settings') { refreshPermUI(); fillStorage(); fillPermPanel(); void fillMediaUsage(); syncSettingsNav(); }
   if (r.name !== 'settings' && micTest.stream) micTestStop();
-  if (r.name === 'settings' && (entered || moved) && location.hash.includes('#/settings#')) { const target = location.hash.split('#').pop(); const el = $('#s-' + target); if (el) { const d = el.closest('details'); if (d && !d.open) { d.open = true; ui.advOpen = true; } el.scrollIntoView({ block: 'start' }); } }
+  if (r.name === 'settings' && (entered || moved) && location.hash.includes('#/settings#')) { const target = location.hash.split('#').pop(); const el = $('#s-' + target); if (el) { const d = el.closest('details'); if (d && !d.open) { d.open = true; ui.advOpen = true; } el.scrollIntoView({ block: 'start' }); settingsNavJumped(target!); } }
 }

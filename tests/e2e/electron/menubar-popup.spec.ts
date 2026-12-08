@@ -127,6 +127,11 @@ test('cửa sổ ẩn, Zoom bật micro: popup hiện không lấy focus; Ghi â
   const popup = app.windows().find(p => isPopup(p.url()));
   expect(popup).toBeTruthy();
   await expect(popup!.locator('#popup-title')).toHaveText('Zoom is using the mic');
+  // #177: cùng thứ tự với thẻ trong cửa sổ, Ghi âm không rơi một mình xuống hàng riêng
+  await expect(popup!.locator('.popup-actions button')).toHaveText(['Dismiss', 'Don’t ask for Zoom', 'Record']);
+  const tops = await popup!.locator('.popup-actions button').evaluateAll(bs => bs.map(b => Math.round(b.getBoundingClientRect().bottom)));
+  expect(new Set(tops).size, `đáy các nút: ${tops}`).toBeLessThanOrEqual(2);
+  expect(tops[2]).toBeLessThanOrEqual(Math.max(tops[0], tops[1]));
   // Thẻ trong cửa sổ chính vẫn có, popup chỉ là bản nổi của nó
   await expect(card(page).locator('#detect-title')).toHaveText('Zoom is using the mic');
 
@@ -158,6 +163,31 @@ test('đang ghi, Zoom nhả micro: tự dừng sau 3 giây, không có thẻ k�
   await expect(recording(page)).toBeHidden();
   await expect(page.locator('.detect-card').filter({ hasText: /ended|is over/i })).toHaveCount(0);
   await expect.poll(async () => (await lastRecState())?.active).toBe(false);
+});
+
+test('#176 menu icon menubar: Tạm dừng / Ghi tiếp khi cửa sổ ẩn, không hiện cửa sổ; tiêu đề dài cắt ở ranh giới từ', async () => {
+  test.skip(process.platform !== 'darwin', 'Icon menubar chỉ có trên macOS');
+  test.setTimeout(90_000);
+  const { app, page } = await open();
+  // Ghi lại menu mỗi lần tray dựng lại (menu thật không mở được trong test)
+  await app.evaluate(({ Tray }) => {
+    const g = globalThis as any; const orig = Tray.prototype.setContextMenu;
+    Tray.prototype.setContextMenu = function (m) { g.__trayMenu = m; return orig.call(this, m); };
+  });
+  const labels = () => app.evaluate(() => ((globalThis as any).__trayMenu?.items || []).filter((i: any) => i.type !== 'separator').map((i: any) => i.label as string));
+  const click = (label: string) => app.evaluate((_e, l) => (globalThis as any).__trayMenu.items.find((i: any) => i.label === l).click(), label);
+  await recordWithZoom(page);
+  await page.locator('#note-title-input').fill('Weekly product sync with the Dawnlight Co. design and engineering leads, Q1 roadmap review');
+  await expect.poll(labels).toEqual(['Recording: Weekly product sync with the Dawnlight…', 'Pause', 'Stop recording', 'Open Tawny', 'Quit Tawny']);
+  await closeMain();
+  await click('Pause');
+  await expect.poll(async () => (await lastRecState())?.paused).toBe(true);
+  await expect.poll(labels).toEqual(['Paused: Weekly product sync with the Dawnlight…', 'Resume', 'Stop recording', 'Open Tawny', 'Quit Tawny']);
+  expect((await windows()).main.map(w => w.visible)).toEqual([false]);
+  await click('Resume');
+  await expect.poll(async () => (await lastRecState())?.paused).toBe(false);
+  expect((await windows()).main.map(w => w.visible)).toEqual([false]);
+  await expect.poll(async () => (await lastRecState())?.active).toBe(true);
 });
 
 test('Zoom nhả rồi bật lại micro trong 1 giây: vẫn ghi', async () => {

@@ -1,6 +1,6 @@
 import { aiCfg, LLM_PROVIDERS, STT_PROVIDERS } from '../config/ai';
 import { REMOTE_HOST_LABEL, remoteTagNames } from '../config/defaults';
-import { bundledWhisper, isDesktop } from '../config/platform';
+import { bundledWhisper, isDesktop, shownWhisperURL, whisperEndpoint } from '../config/platform';
 import { esc } from '../core/dom';
 import { SpeechRec } from '../transcript/speech';
 import { WHISPER_CMD, whisperPing } from '../transcript/whisper';
@@ -52,7 +52,9 @@ export async function testProvider(slot, p, prof) {
   }
   if (p.id === 'browser') return SpeechRec ? { ok: true, info: t('ai.test.browserOk') } : { ok: false, error: t('ai.test.browserNo') };
   try {
-    if (p.id === 'local-stt') { const ok = await whisperPing(base); return ok ? { ok: true, info: t('ai.test.whisperOk') } : { ok: false, error: t('ai.err.cantReach', { url: esc(base) }) + ' ' + corsHelp(p.id) }; }
+    // Ô địa chỉ trống hay mặc định trên desktop: kiểm whisper-server đóng gói. Câu lỗi (lưu vào pstatus, vào file sao lưu)
+    // chỉ có máy và cổng, không có đường dẫn bí mật (#178)
+    if (p.id === 'local-stt') { const url = whisperEndpoint(base, bundledWhisper()); const ok = await whisperPing(url); return ok ? { ok: true, info: t('ai.test.whisperOk') } : { ok: false, error: t('ai.err.cantReach', { url: esc(shownWhisperURL(url)) }) + ' ' + corsHelp(p.id) }; }
     // remote: model Ollama chạy ở ollama.com (#92), applyConnect cất vào profiles.ollama.remote
     if (p.id === 'ollama') { const d = await ollamaTags(base); const models = (d.models || []).map(m => m.name); return { ok: true, models, remote: remoteTagNames(d.models) }; }
     if (p.id === 'oai-local') { const d = await openaiModels(base); const models = (d.data || []).map(m => m.id).filter(Boolean); return { ok: true, models }; }

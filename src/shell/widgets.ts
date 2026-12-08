@@ -21,7 +21,7 @@ export function avatars(ids, max = 4) { const list = ids.slice(0, max).map(id =>
 /* status: trạng thái nơi gọi đã tự tính (thẻ ghi chú tự ghi ở Trang chủ) để nhãn khớp nút; bỏ trống thì theo meetingStatus */
 export function statusBadge(n, status?: string) {
   const s = status || meetingStatus(n);
-  const map = { done: ['badge-done', 'check', t('shell.status.done')], raw: ['badge-raw', 'edit', t('shell.status.raw')], live: ['badge-live', 'mic', t('shell.status.live')], soon: ['badge-soon', 'clock', t('shell.status.soon')], later: ['badge-later', 'calendar', t('shell.status.later', { time: n.start })], empty: ['badge-later', 'notes', t('shell.status.empty')] };
+  const map = { done: ['badge-done', 'check', t('shell.status.done')], raw: ['badge-raw', 'edit', t('shell.status.raw')], live: ['badge-live', 'mic', t('shell.status.live')], soon: ['badge-soon', 'clock', t('shell.status.soon')], ongoing: ['badge-brand', 'clock', t('shell.status.ongoing')], later: ['badge-later', 'calendar', t('shell.status.later', { time: n.start })], empty: ['badge-later', 'notes', t('shell.status.empty')] };
   const [cls, ic, label] = map[s]; return `<span class="badge ${esc(cls)}">${icon(ic, 'icon icon-sm')}${label}</span>`;
 }
 /* Gắn mascot vào chỗ trống; chỗ đã có mascot đúng trạng thái thì để yên cho chuyển động chạy tiếp */
