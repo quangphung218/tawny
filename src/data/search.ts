@@ -21,11 +21,12 @@ export function searchQuery(q: string): SearchQuery | null {
 }
 
 /** Chữ đã gấp (hoặc chỉ viết thường) kèm bảng vị trí: map[j] là vị trí trong chữ gốc (NFC) của ký tự thứ j. */
-function mapped(s: string, fold: boolean) {
+type Mapped = { src: string; out: string; map: number[] };
+function mapped(s: string, fold: boolean, withMap = true): Mapped {
   const src = String(s || '').normalize('NFC'); let out = ''; const map: number[] = [];
   for (let i = 0; i < src.length;) {
     const ch = String.fromCodePoint(src.codePointAt(i)!); const f = fold ? foldVi(ch) : ch.toLowerCase();
-    for (let k = 0; k < f.length; k++) map.push(i);
+    if (withMap) for (let k = 0; k < f.length; k++) map.push(i);
     out += f; i += ch.length;
   }
   map.push(src.length);
@@ -34,7 +35,10 @@ function mapped(s: string, fold: boolean) {
 
 /** Mọi chỗ khớp của q trong text: [đầu, cuối) theo chữ gốc (NFC). */
 export function findAll(text: string, q: SearchQuery): Array<[number, number]> {
-  const m = mapped(text, q.folded); const res: Array<[number, number]> = [];
+  return matchesIn(mapped(text, q.folded), q);
+}
+function matchesIn(m: Mapped, q: SearchQuery): Array<[number, number]> {
+  const res: Array<[number, number]> = [];
   if (!q.needle) return res;
   for (let j = m.out.indexOf(q.needle); j >= 0; j = m.out.indexOf(q.needle, j + q.needle.length)) {
     const end = m.map[j + q.needle.length] ?? m.src.length;
@@ -59,29 +63,68 @@ export function noteMatches(n: any, q: SearchQuery | null): boolean {
 /** Chỗ khớp đầu tiên, theo thứ tự tiêu đề → ghi chú → tóm tắt → nhãn → người dự → lời thoại. null nếu không khớp. */
 export function noteHit(n: any, q: SearchQuery | null): Hit | null {
   if (!q) return null;
-  const e = n.enhanced || {};
-  const fields: Array<[HitField, string]> = [
-    ['title', n.title],
-    ['notes', n.raw],
-    ...[e.summary, ...(e.points || []), ...(e.decisions || []), ...(e.actions || []).map((a: any) => a.text), ...(e.questions || [])].map(s => ['summary', s] as [HitField, string]),
-    ...(n.tags || []).map((s: string) => ['tags', s] as [HitField, string]),
-    ...(n.attendees || []).map((id: string) => ['people', whoName(n, id)] as [HitField, string]),
-  ];
-  for (const [field, text] of fields) {
-    if (!text) continue;
-    const at = findAll(text, q)[0];
-    if (at) return { field, text: String(text).normalize('NFC'), start: at[0], end: at[1] };
-  }
+  const e = n.enhanced || {}; const own = fieldCache(n);
+  /* Đi từng mục theo thứ tự, dừng ở mục khớp đầu tiên: phần lớn ghi chú khớp ngay ở tiêu đề nên không cần dựng cả danh sách
+     (tên người dự, việc cần làm…). Mục nào không chứa từ khoá (so trên chữ gấp sẵn) thì không chạy findAll (#152). */
+  const at = (field: HitField, text: unknown): Hit | null => {
+    if (!text || !q.needle) return null;
+    const c = fieldFold(own, String(text));
+    if (!outOf(c, q.folded).includes(q.needle)) return null;
+    const m = firstIn(c, q);
+    return m ? { field, text: String(text).normalize('NFC'), start: m[0], end: m[1] } : null;
+  };
+  const each = (field: HitField, xs: unknown[] | undefined, f?: (x: any) => unknown) => { for (const x of xs || []) { const h = at(field, f ? f(x) : x); if (h) return h; } return null; };
+  const hit = at('title', n.title) || at('notes', n.raw) || at('summary', e.summary) || each('summary', e.points) || each('summary', e.decisions)
+    || each('summary', e.actions, (a: any) => a.text) || each('summary', e.questions) || each('tags', n.tags) || each('people', n.attendees, (id: string) => whoName(n, id));
+  if (hit) return hit;
   const line = transcriptHit(n, q);
   if (line < 0) return null;
-  const text = String(n.transcript[line][1]).normalize('NFC'); const at = findAll(text, q)[0];
-  return { field: 'transcript', text, start: at[0], end: at[1], line, t: lineTime(n.transcript[line], line) };
+  const src = String(n.transcript[line][1]); const m = firstIn(lineFolds.get(n.transcript)![line], q)!;
+  return { field: 'transcript', text: src.normalize('NFC'), start: m[0], end: m[1], line, t: lineTime(n.transcript[line], line) };
+}
+
+/* #152: chữ đã gấp / viết thường của từng dòng lời thoại, tính bằng đúng vòng của mapped() nên includes trên nó cho cùng kết quả
+   với findAll(). Mỗi ô giữ chuỗi gốc của dòng: dòng bị sửa (chuỗi khác) thì bỏ cả hai dạng; lời thoại ngắn lại thì các ô thừa
+   không bao giờ được đọc (chỉ đi tới transcript.length). */
+type LineFold = { src: string; low?: string; fold?: string; lowMap?: Mapped; foldMap?: Mapped };
+const lineFolds = new WeakMap<object, LineFold[]>();
+function outOf(c: LineFold, fold: boolean): string {
+  if (fold) return c.fold ?? (c.fold = mapped(c.src, true, false).out);
+  return c.low ?? (c.low = mapped(c.src, false, false).out);
+}
+/** Chỗ khớp đầu tiên trong chuỗi đã cache: bảng vị trí chỉ dựng cho mục thật sự khớp, rồi giữ lại cho các phím sau */
+function firstIn(c: LineFold, q: SearchQuery): [number, number] | undefined {
+  const m = q.folded ? (c.foldMap ??= mapped(c.src, true)) : (c.lowMap ??= mapped(c.src, false));
+  return matchesIn(m, q)[0];
+}
+function lineOut(cache: LineFold[], i: number, src: string, fold: boolean): string {
+  let c = cache[i];
+  if (!c || c.src !== src) c = cache[i] = { src };
+  return outOf(c, fold);
+}
+/* Cùng cách đó cho tiêu đề, ghi chú tay, tóm tắt, nhãn, tên người dự của từng ghi chú (noteHit chỉ chạy findAll ở mục khớp).
+   Tra theo chính chuỗi; chuỗi cũ sau mỗi lần sửa thì bỏ khi quá FIELD_MAX mục. */
+const FIELD_MAX = 64;
+const fieldFolds = new WeakMap<object, Map<string, LineFold>>();
+/** Số chuỗi đang cache cho một ghi chú (test giữ giới hạn bộ nhớ) */
+export function fieldCacheSize(n: object): number { return fieldFolds.get(n)?.size ?? 0; }
+function fieldCache(n: object): Map<string, LineFold> { let m = fieldFolds.get(n); if (!m) { m = new Map(); fieldFolds.set(n, m); } return m; }
+function fieldFold(m: Map<string, LineFold>, src: string): LineFold {
+  let c = m.get(src);
+  if (!c) { if (m.size >= FIELD_MAX) m.clear(); c = { src }; m.set(src, c); }
+  return c;
 }
 
 /** Chỉ số dòng lời thoại đầu tiên khớp, -1 nếu không có. */
 export function transcriptHit(n: any, q: SearchQuery | null): number {
-  if (!q || !n.transcript) return -1;
-  return n.transcript.findIndex((l: any) => l[1] && findAll(l[1], q).length > 0);
+  if (!q || !n.transcript || !q.needle) return -1;
+  const tr = n.transcript; let cache = lineFolds.get(tr);
+  if (!cache) { cache = []; lineFolds.set(tr, cache); }
+  for (let i = 0; i < tr.length; i++) {
+    const s = tr[i] && tr[i][1];
+    if (s && lineOut(cache, i, String(s), q.folded).includes(q.needle)) return i;
+  }
+  return -1;
 }
 
 /** HTML đã escape, mọi chỗ khớp bọc trong <mark>. */
