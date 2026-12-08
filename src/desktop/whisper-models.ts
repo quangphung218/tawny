@@ -1,4 +1,5 @@
 import { $, esc, icon } from '../core/dom';
+import { fmtBytes } from '../core/format';
 import { toast } from '../core/toast';
 import { t } from '../i18n';
 import { confirmModal } from '../overlays/modal';
@@ -13,7 +14,8 @@ import { models, onModels, recommendedModel, refreshModels, setList } from './mo
 export const hasModelManager = () => !!bridge()?.whisperModels;
 
 const mb = (bytes: number) => Math.round(bytes / 1e6);
-function fmtSize(bytes: number) { return bytes >= 1e9 ? `${(bytes / 1e9).toFixed(1)} GB` : `${mb(bytes)} MB`; }
+// Bậc GB dùng chung fmtBytes: cùng một máy, Model AI và Cài đặt › Lưu trữ đọc ra cùng một số, cùng cách viết số theo ngôn ngữ (#177)
+export function fmtSize(bytes: number) { return bytes >= 1e9 ? fmtBytes(bytes) : `${mb(bytes)} MB`; }
 const dots = (n: number) => '●'.repeat(n) + '○'.repeat(5 - n);
 
 function stateText(r: WModelRow) {

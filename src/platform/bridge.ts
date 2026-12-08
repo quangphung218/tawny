@@ -240,6 +240,8 @@ export interface TawnyBridge {
   menu?: {
     /** Nghe lệnh menu ứng dụng; gọi lại thì thay hàm nghe cũ */
     onAction(cb: (a: MenuAction) => void): void;
+    /** Báo có đang mở ghi chú không (#177): menu tắt Xuất, Tóm tắt, Hỏi về ghi chú, Chuyển ghi chú/lời thoại khi không có */
+    context?(c: { note: boolean }): void;
   };
   files?: {
     /** Nghe file mở từ Finder/Dock; file đến trước khi đăng ký nằm chờ rồi gửi ngay khi đăng ký */

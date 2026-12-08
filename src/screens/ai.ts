@@ -12,7 +12,7 @@ import { save } from '../data/save';
 import { bridge } from '../platform/bridge';
 import { keyMask, keysInKeychain, keyUnreadable } from '../platform/secrets';
 import { render } from '../router';
-import { getLocale, LANGUAGE_NAMES, t } from '../i18n';
+import { getLocale, t } from '../i18n';
 import { hasModelManager, modelsTableHtml } from '../desktop/whisper-models';
 import { agentsSection } from '../agents/view';
 
@@ -23,7 +23,8 @@ function flowBadge(flow) { const FLOW = flowBadges(); const [c, txt] = FLOW[flow
 /* =====================================================================
    MODEL AI — cấu hình (kết quả AI vẫn là dữ liệu mẫu)
    ===================================================================== */
-const langName = (l: string) => (l === 'auto' ? t('aiScreen.langAuto') : LANGUAGE_NAMES[l === 'en' ? 'en' : 'vi']);
+// Tên ngôn ngữ trong câu ("tiếng Việt", không phải tên gọi của ô chọn "Tiếng Việt"/"English", #177)
+const langName = (l: string) => (l === 'auto' ? t('aiScreen.langAuto') : t(`editor.lang.name.${l === 'en' ? 'en' : 'vi'}`));
 export let aiKeyVisible = { stt: false, llm: false };
 // Đang chờ Kết nối: khối vẽ lại ở trạng thái Đang kiểm tra, ô model khoá cho tới khi có kết quả
 const aiChecking = { stt: false, llm: false };

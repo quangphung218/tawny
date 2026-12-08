@@ -33,7 +33,8 @@ describe('popupHtml', () => {
     expect(root.querySelector('#popup-title')!.textContent).toBe('Zoom is using the mic');
     expect(root.textContent).toContain('Looks like you’re joining a meeting');
     expect(root.querySelector('.popup-consent')!.textContent).toContain('Remember to tell everyone before recording.');
-    expect(labels(root)).toEqual(['Don’t ask for Zoom', 'Dismiss', 'Record']);
+    expect(labels(root)).toEqual(['Dismiss', 'Don’t ask for Zoom', 'Record']);
+    // #177: cùng thứ tự với thẻ trong cửa sổ chính (tests/e2e/electron/meeting-detect.spec.ts)
     expect(root.querySelector('[data-act="rec"]')!.classList.contains('btn-primary')).toBe(true);
     expect(root.querySelector('[data-act="dismiss"]')!.classList.contains('btn-ghost')).toBe(true);
     expect(root.querySelector('use')!.getAttribute('href')).toBe('#i-mic');
@@ -59,7 +60,7 @@ describe('popupHtml', () => {
     show({ kind: 'app', app: '<img src=x onerror=alert(1)>', short: '"Zoom"&', consent: false, theme: 'light' });
     expect(root.querySelector('img')).toBeNull();
     expect(root.querySelector('#popup-title')!.textContent).toBe('<img src=x onerror=alert(1)> is using the mic');
-    expect(labels(root)[0]).toBe('Don’t ask for "Zoom"&');
+    expect(labels(root)[1]).toBe('Don’t ask for "Zoom"&');
     show({ kind: 'cal', title: '<b>x</b>', start: '<i>', left: 1, consent: false, theme: 'light' });
     expect(root.querySelector('b, i')).toBeNull();
     expect(root.textContent).toContain('Meeting soon: <b>x</b>');

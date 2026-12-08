@@ -323,12 +323,14 @@ function setupSecrets() {
 /* ---------- Menu ứng dụng (electron/app-menu.ts): bản build không có Reload/Force Reload (⌘R, F5 không tải lại giữa lúc ghi) ---------- */
 const GUIDE_URL = { vi: 'https://github.com/quangphung218/tawny/blob/main/docs/huong-dan-su-dung.md', en: 'https://github.com/quangphung218/tawny/blob/main/docs/user-guide.md' };
 let menuKey = '';
+// Cửa sổ chính đang mở một ghi chú (#177): renderer báo qua tawny:menu-context lúc khởi động và mỗi lần đổi màn
+let menuNote = false;
 function setupMenu() {
   const rec = { active: trayRecording(), paused: trayPaused() };
-  // Đồng hồ ghi báo mỗi giây: chỉ dựng lại khi trạng thái hay ngôn ngữ đổi
-  const key = JSON.stringify([rec, getMainLocale()]); if (key === menuKey) return; menuKey = key;
+  // Đồng hồ ghi báo mỗi giây: chỉ dựng lại khi trạng thái, ghi chú đang mở hay ngôn ngữ đổi
+  const key = JSON.stringify([rec, menuNote, getMainLocale()]); if (key === menuKey) return; menuKey = key;
   Menu.setApplicationMenu(Menu.buildFromTemplate(appMenuTemplate({
-    mac: IS_MAC, dev: !!DEV_URL, rec, t,
+    mac: IS_MAC, dev: !!DEV_URL, rec, note: menuNote, t,
     run: a => {
       // Lệnh cần cửa sổ (ghi âm, Cài đặt…): cửa sổ đang ẩn thì hiện trước
       showMainWindow();
@@ -457,8 +459,8 @@ function onRendererGone(win: BrowserWindow, d: Electron.RenderProcessGoneDetails
   hangAsk?.abort();
   const recording = trayRecording();
   console.error(`[tawny] renderer gone (${d.reason}, code ${d.exitCode})${recording ? ' while recording' : ''}`);
-  // Renderer đã mất: icon menubar và phím tắt không còn coi là đang ghi
-  setTrayState({ active: false }); syncShotShortcut(); setupMenu();
+  // Renderer đã mất: icon menubar và phím tắt không còn coi là đang ghi; không còn ghi chú nào đang mở (#177)
+  setTrayState({ active: false }); syncShotShortcut(); menuNote = false; setupMenu();
   notice.set({ recording });
   // Đang ghi mà cửa sổ ẩn: hiện cửa sổ để người dùng thấy báo lỗi và hộp Khôi phục
   if (recording && !win.isVisible()) win.show();
@@ -611,6 +613,12 @@ function setupLocale() {
   });
   // Đổi ngôn ngữ: dựng lại menu menubar, menu ứng dụng và vẽ lại popup họp đang mở
   onMainLocaleChange(() => { refreshTray(); refreshPopup(); setupMenu(); });
+  // Ghi chú đang mở (#177): chỉ cửa sổ chính, như tawny:set-locale (popup không đổi được menu)
+  ipcMain.on('tawny:menu-context', (e, raw: unknown) => {
+    if (!isAppUrl(e.senderFrame?.url || '') || isPopupSender(e.sender)) return;
+    menuNote = !!raw && typeof raw === 'object' && (raw as { note?: unknown }).note === true;
+    setupMenu();
+  });
 }
 
 /* ---------- Phím chụp màn hình khi đang ghi (#58, electron/shortcut.ts createShotShortcut) ---------- */

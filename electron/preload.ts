@@ -230,6 +230,8 @@ contextBridge.exposeInMainWorld('tawny', {
   // Menu ứng dụng: onAction nhận lệnh ('new-note', 'go-home'…)
   menu: {
     onAction(cb: (a: string) => void) { menuListener = cb; },
+    // Đang mở một ghi chú hay không (#177): lệnh menu cần ghi chú tắt khi không có
+    context(c: { note: boolean }) { ipcRenderer.send('tawny:menu-context', { note: c?.note === true }); },
   },
   // File âm thanh mở từ Finder/Dock: onOpen nhận { name, size, data? }; file tới trước lúc đăng ký gửi ngay khi đăng ký
   files: {

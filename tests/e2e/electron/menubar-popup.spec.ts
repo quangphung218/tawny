@@ -127,6 +127,11 @@ test('cửa sổ ẩn, Zoom bật micro: popup hiện không lấy focus; Ghi â
   const popup = app.windows().find(p => isPopup(p.url()));
   expect(popup).toBeTruthy();
   await expect(popup!.locator('#popup-title')).toHaveText('Zoom is using the mic');
+  // #177: cùng thứ tự với thẻ trong cửa sổ, Ghi âm không rơi một mình xuống hàng riêng
+  await expect(popup!.locator('.popup-actions button')).toHaveText(['Dismiss', 'Don’t ask for Zoom', 'Record']);
+  const tops = await popup!.locator('.popup-actions button').evaluateAll(bs => bs.map(b => Math.round(b.getBoundingClientRect().bottom)));
+  expect(new Set(tops).size, `đáy các nút: ${tops}`).toBeLessThanOrEqual(2);
+  expect(tops[2]).toBeLessThanOrEqual(Math.max(tops[0], tops[1]));
   // Thẻ trong cửa sổ chính vẫn có, popup chỉ là bản nổi của nó
   await expect(card(page).locator('#detect-title')).toHaveText('Zoom is using the mic');
 
