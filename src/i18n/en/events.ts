@@ -54,7 +54,6 @@ export default {
   'file.policy': 'tawny-privacy-policy',
   'file.transcriptSuffix': 'transcript',
   'welcome': 'Welcome, {name}. You can change calendars, note templates and language in Settings.',
-  'firstRun.hidden': 'Getting started guide hidden.',
   'sampleClear.title': 'Delete sample data?',
   'sampleClear.intro': 'Tawny will delete {count, plural, one {# sample note} other {# sample notes}}, along with their summaries and tasks.',
   'sampleClear.audio': '{count, plural, one {# sample note has} other {# sample notes have}} your recordings. The recordings will be deleted with the notes.',

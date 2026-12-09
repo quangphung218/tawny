@@ -32,20 +32,23 @@ describe('Trang chủ khi không có ghi chú nào', () => {
     expect(btn?.textContent).toBe('New note');
     expect(empty!.querySelector('[data-action="new-rec"]')).toBeNull();
     expect($('.home-grid a[href="#/notes"]')).toBeNull();
+    expect($('.home-grid [data-action="go-raw"]')).toBeNull();
   });
 
   it('Việc cần làm nói là chưa có việc, không nói "Xong hết việc!"', () => {
-    const side = text('.side-stack');
+    const side = text('.home-side');
     expect(side).toContain('No tasks yet');
     expect(side).toContain('Action items appear here after you summarize a meeting.');
     expect(side).not.toContain('All done');
-    expect($('.side-stack a[href="#/tasks"]')).toBeNull();
+    expect($('.home-side a[href="#/tasks"]')).toBeNull();
+    // Không có ghi chú nào để hỏi: không có dòng gợi ý hỏi qua ⌘K
+    expect($('.home-ask-hint')).toBeNull();
   });
 
-  it('số liệu về 0 và Hôm nay báo lịch trống', () => {
-    expect(text('.stats')).toContain('0notes in the last 7 days');
-    expect(text('.stats')).toContain('0open action items');
-    expect(text('.timeline')).toContain('Nothing on your calendar today');
+  it('Hôm nay báo lịch trống, không có dải Cuộc họp tiếp theo; nút Ghi âm ngay vẫn là nút chính duy nhất', () => {
+    expect(text('section[aria-labelledby="today-title"] .empty')).toContain('Nothing on your calendar today');
+    expect($('.next-strip')).toBeNull();
+    expect(document.querySelectorAll('#view .btn-primary')).toHaveLength(1);
   });
 });
 
@@ -61,8 +64,8 @@ describe('Trang chủ khi đã tick hết việc', () => {
   it('vẫn giữ "Xong hết việc!"', () => {
     for (const n of state.notes) n.enhanced?.actions.forEach(a => { a.done = true; });
     open('#/home');
-    expect(text('.side-stack')).toContain('All done');
-    expect($('.side-stack a[href="#/tasks"]')).not.toBeNull();
+    expect(text('.home-side')).toContain('All done');
+    expect($('.home-side a[href="#/tasks"]')).not.toBeNull();
   });
 });
 

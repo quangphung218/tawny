@@ -159,7 +159,8 @@ for (const lang of ['en', 'vi'] as const) {
   test(`${lang}: hỏi nhiều cuộc họp, ảnh và sơ đồ trong ghi chú`, async ({ page }) => {
     await prep(page, lang, 'light');
     await fakeAsk(page, ASK[lang].a);
-    await open(page, '#/home');
+    // #188: khung hỏi chuyển từ Trang chủ sang màn Hỏi Tawny (#/ask, mở bằng ⌘K)
+    await open(page, '#/ask');
     const box = page.locator('#ask-box');
     await box.locator('#ask-input').fill(ASK[lang].q);
     await box.locator('#ask-input').press('Enter');

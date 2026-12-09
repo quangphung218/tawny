@@ -8,9 +8,8 @@ import { replaceState, state } from '../../src/core/state';
 import { fresh, load } from '../../src/data/store';
 import { render } from '../../src/router';
 import { resetSecretsForTest } from '../../src/platform/secrets';
-import { firstRunCard } from '../../src/screens/first-run';
 
-/* Model tóm tắt mặc định là Ollama: máy chưa cài thì hộp lỗi và thẻ Bắt đầu chỉ đường cài. */
+/* Model tóm tắt mặc định là Ollama: máy chưa cài thì hộp lỗi chỉ đường cài. */
 const text = (html: string) => { const d = document.createElement('div'); d.innerHTML = html; return d.textContent || ''; };
 
 beforeEach(() => { replaceState(fresh()); mountApp(); });
@@ -81,39 +80,24 @@ describe('Model AI: Kết nối Ollama không gọi được server', () => {
   });
 });
 
-describe('thẻ Bắt đầu, bước 2: chưa kết nối model tóm tắt', () => {
-  const HINT = 'Can’t reach the summary model yet.';
-  beforeEach(() => { state.settings.firstRun = { dismissed: false, done: {} }; });
-
-  it('bước 1 xong, Ollama kết nối lỗi: có link Mở Model AI, gọi đúng tên nút Kết nối', () => {
-    state.settings.firstRun.done.record = true;
-    aiCfg().pstatus.ollama = { ok: false };
-    const h = firstRunCard();
-    expect(h).toContain('Open AI models');
-    expect(h).toContain(`<p class="step-hint">${HINT} <a href="#/ai">Open AI models</a>, follow the steps to install Ollama, then click Connect.</p>`);
-    expect(h).not.toMatch(/Thử kết nối|Test connection|Try connecting/);
-  });
-  it('tóm tắt lỗi mạng (chưa bấm Kết nối): ghi pstatus lỗi, thẻ Bắt đầu có gợi ý', async () => {
-    state.settings.firstRun.done.record = true;
+/* #190 bỏ thẻ Bắt đầu (và gợi ý "chưa kết nối model" ở bước 2 của nó). Kết quả tóm tắt vẫn ghi pstatus như nút Kết nối:
+   Model AI và hộp lỗi đọc trạng thái này. */
+describe('tóm tắt ghi trạng thái kết nối của model', () => {
+  it('tóm tắt lỗi mạng (chưa bấm Kết nối): ghi pstatus lỗi và lưu', async () => {
     const n = state.notes[0]; n.transcript = [['me', 'xin chào', 0]];
     const f = vi.spyOn(globalThis, 'fetch').mockImplementation(async () => netError());
     await enhanceReal(n, null);
     f.mockRestore();
     expect(aiCfg().pstatus.ollama).toMatchObject({ ok: false, error: 'Summary failed: couldn\'t reach http://localhost:11434.' });
     expect(load().settings.ai.pstatus.ollama.ok).toBe(false);
-    const h = firstRunCard();
-    expect(h).toContain(HINT);
-    expect(h).toContain('click Connect.');
   });
   it('tóm tắt thành công: pstatus ok, giữ danh sách models đã có', async () => {
-    state.settings.firstRun.done.record = true;
     aiCfg().pstatus.ollama = { ok: false, models: ['qwen2.5:7b', 'llama3.2:3b'] };
     const n = state.notes[0]; n.transcript = [['me', 'xin chào', 0]];
     const f = vi.spyOn(globalThis, 'fetch').mockImplementation(async () => ollamaStream(sumJSON('A')));
     await enhanceReal(n, null);
     f.mockRestore();
     expect(aiCfg().pstatus.ollama).toMatchObject({ ok: true, models: ['qwen2.5:7b', 'llama3.2:3b'] });
-    expect(firstRunCard()).not.toContain(HINT);
   });
   it('model trả sai định dạng JSON: không đổi pstatus', async () => {
     const n = state.notes[0]; n.transcript = [['me', 'xin chào', 0]];
@@ -121,23 +105,5 @@ describe('thẻ Bắt đầu, bước 2: chưa kết nối model tóm tắt', ()
     await enhanceReal(n, null);
     f.mockRestore();
     expect(aiCfg().pstatus.ollama).toBeUndefined();
-  });
-  it('chưa thử kết nối hoặc đã kết nối được: không có gợi ý', () => {
-    state.settings.firstRun.done.record = true;
-    expect(firstRunCard()).not.toContain(HINT);
-    aiCfg().pstatus.ollama = { ok: true, models: ['qwen2.5:7b'] };
-    expect(firstRunCard()).not.toContain(HINT);
-  });
-  it('bước 1 chưa xong hoặc bước 2 đã xong: không có gợi ý', () => {
-    aiCfg().pstatus.ollama = { ok: false };
-    expect(firstRunCard()).not.toContain(HINT);
-    state.settings.firstRun.done = { record: true, summary: true };
-    expect(firstRunCard()).not.toContain(HINT);
-  });
-  it('chỉ xét provider đang dùng', () => {
-    state.settings.firstRun.done.record = true;
-    aiCfg().pstatus.ollama = { ok: false };
-    aiCfg().llm.provider = 'oai-local';
-    expect(firstRunCard()).not.toContain(HINT);
   });
 });

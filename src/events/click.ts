@@ -52,7 +52,7 @@ import {
 import { allNotesFileName, noteMarkdown, slackText, summaryFileName, summaryHtml, summaryMarkdown } from '../export';
 import { NOTES_PAGE } from '../screens/notes';
 import { TASKS_PAGE } from '../screens/tasks';
-import { ob, obGo, obMicStop, obMicTest, obOpenMicSettings, obSetup, renderOnboarding, resetOnboarding } from '../screens/onboarding';
+import { obName, obPolicyModal, obSetup, resetOnboarding } from '../screens/onboarding';
 import { pickQuick, probeLocal, quickInUse, refreshQuick } from '../ai/quick-setup';
 import { downloadRecommended, importModel, modelAction } from '../desktop/whisper-models';
 import { cancelDiarizeModels, getDiarizeModels, importDiarizeModels } from '../desktop/diarize-models';
@@ -86,7 +86,7 @@ export function wipeAll(opts: { mdFiles?: boolean } = {}): Promise<boolean> {
   const cleared = Promise.all([AudioDB.clear().catch(() => {}), clearMedia()]);
   Object.keys(audioURLs).forEach(k => { URL.revokeObjectURL(audioURLs[k]); delete audioURLs[k]; });
   localStorage.removeItem(STORE_KEY); localStorage.removeItem(PENDING_KEY); dropDraft();
-  // Onboarding bắt đầu lại từ bước 1: không giữ tên, đồng ý, kết quả thử micro hay AI của lần trước
+  // Onboarding bắt đầu lại ở màn chào: không giữ tên hay kết quả dò AI của lần trước
   resetOnboarding();
   clearStoreIssue(); replaceState(migrate(blank())); save(); go('home'); render();
   // Lần viết lại Local Storage đang chạy (#136) không được ghi lại bản chụp cũ; file rescue do tawny:wipe xoá
@@ -118,11 +118,12 @@ function dropRecurring(id: string): Record<string, string> {
 /* Bản desktop lưu file trong app, không có "trình duyệt" để nhắc tới */
 export function deleteAudioText(title: string) { return t(isDesktop() ? 'events.deleteAudio.textDesktop' : 'events.deleteAudio.textWeb', { title: esc(title) }); }
 export function clearAudioAllText() { return t(isDesktop() ? 'events.clearAudioAll.textDesktop' : 'events.clearAudioAll.textWeb'); }
-function focusHeroRec() { const b = $('.hero [data-action="new-rec"]'); if (b) b.focus(); }
+/** Màn chào (#190): bấm Bắt đầu (hay Enter trong ô tên) là đồng ý chính sách, ghi policyAccepted như khi còn ô tích. Tên đọc thẳng từ ô nhập. */
+export function finishOnboarding() { state.settings.policyAccepted = { at: Date.now(), version: 1 }; state.settings.onboarded = true; state.settings.name = obName(); state.settings.language = state.settings.language || getLocale(); state.settings.defaultTemplate = state.settings.defaultTemplate || 'general'; state.settings.firstRun = { done: {}, setup: obSetup() }; state.settings.calendars = { google: false, outlook: false }; save(); go('home'); render(); toast(t('events.welcome', { name: esc(state.settings.name || t('common.you')) }), 'success', 5000); }
+function focusHeroRec() { const b = $('.home-head [data-action="new-rec"]'); if (b) b.focus(); }
 export function onClick(e) {
   const btn = e.target.closest('[data-action]'); if (!btn) return;
   if (btn.matches('input[type="checkbox"], input[type="radio"], select')) return; // xử lý ở change
-  if ((btn.dataset.action === 'ob-agree-next' || btn.dataset.action === 'ob-finish') && !ob.agree) { if (btn.dataset.action === 'ob-finish') { e.preventDefault(); obGo(1); return; } e.preventDefault(); ob.agreeError = true; const f = $('#ob-agree-field'); if (f) f.classList.add('has-error'); const c = $('#ob-agree'); if (c) c.focus(); return; }
   if (btn.getAttribute('aria-disabled') === 'true') { e.preventDefault(); return; }
   const a = btn.dataset.action; const noteId = btn.dataset.note; const n = noteId ? noteById(noteId) : null;
   switch (a) {
@@ -246,19 +247,13 @@ export function onClick(e) {
       if (!$('[data-action="tasks-more"]') && first) first.focus();
       announce(t('events.tasks.shown', { count: rows.length })); break; }
     case 'notes-clear': ui.searchQuery = ''; ui.notesFilter = 'all'; ui.notesFolder = 'all'; ui.notesTag = ''; render(); break;
-    case 'ob-back': obGo(ob.step - 1); break;
-    // Quyền riêng tư (bước 2) → Micro; Micro → AI ("Để sau" bỏ qua bước micro, kết quả ghi ở ob-finish)
-    case 'ob-agree-next': obGo(2); break;
-    case 'ob-next': case 'ob-skip': obGo(ob.step + 1); break;
-    case 'ob-mic-test': void obMicTest(); break;
-    case 'ob-mic-settings': obOpenMicSettings(); break;
+    case 'ob-policy': obPolicyModal(); break;
     case 'mic-open-privacy': openMicPrivacy(); break;
     case 'mic-open-sound': openSoundSettings(); break;
     case 'ai-quick-retry': void probeLocal(); break;
     case 'ai-quick-pick': { if (!pickQuick(btn.dataset.provider, btn.dataset.model)) break;
       announce(t('ai.quick.using', { model: esc(quickInUse()) }));
-      if (!state.settings.onboarded && ob.step === 3) renderOnboarding();
-      else { refreshQuick(); const b = $('[data-action="sum-after-pick"]'); if (b) b.removeAttribute('aria-disabled'); }
+      refreshQuick(); { const b = $('[data-action="sum-after-pick"]'); if (b) b.removeAttribute('aria-disabled'); }
       break; }
     case 'sum-after-pick': if (n) { closeModal(true); enhance(n.id); } break;
     case 'sum-local': if (n) enhanceLocal(n); break;
@@ -269,13 +264,7 @@ export function onClick(e) {
     case 'wm-import': void importModel(); break;
     case 'dm-import': void importDiarizeModels(); break;
     case 'dm-cancel': void cancelDiarizeModels(); break;
-    case 'ob-finish': { obMicStop(); state.settings.policyAccepted = { at: Date.now(), version: 1 }; state.settings.onboarded = true; state.settings.name = ob.name || ''; state.settings.language = state.settings.language || getLocale(); state.settings.defaultTemplate = state.settings.defaultTemplate || 'general'; state.settings.firstRun = { dismissed: false, done: {}, setup: obSetup() }; state.settings.calendars = { google: false, outlook: false }; save(); go('home'); render(); toast(t('events.welcome', { name: esc(state.settings.name || t('common.you')) }), 'success', 5000); break; }
-    case 'first-run-dismiss': {
-      const fr = state.settings.firstRun; if (!fr) break;
-      fr.dismissed = true; save(); render(); focusHeroRec();
-      toast(t('events.firstRun.hidden'), 'info', 4000, () => { fr.dismissed = false; save(); render(); const b = $('[data-action="first-run-dismiss"]'); if (b) b.focus(); });
-      break;
-    }
+    case 'ob-finish': finishOnboarding(); break;
     case 'sample-clear': {
       // Ghi chú mẫu đang ghi hoặc đang xử lý không bị xoá nên không đếm
       const list = clearableSample(); const count = list.length; if (!count) break;

@@ -18,8 +18,8 @@ import { t } from '../i18n';
 import { notesInView } from './notes';
 
 /* =====================================================================
-   HỎI NHIỀU CUỘC HỌP (#64): khung hỏi ở Trang chủ (mọi ghi chú) và ở màn Ghi chú khi đang lọc thư mục hay nhãn
-   (đúng các ghi chú đang hiện). Lịch sử theo phạm vi ở state.ask, không ghi vào ghi chú nào.
+   HỎI NHIỀU CUỘC HỌP (#64): khung hỏi ở màn Hỏi Tawny #/ask (mọi ghi chú) và ở màn Ghi chú khi đang lọc thư mục hay nhãn
+   (đúng các ghi chú đang hiện). #188: khung ở Trang chủ đã bỏ; câu hỏi gõ vào ⌘K (hàng "Hỏi Tawny") mở màn #/ask và gửi luôn. Lịch sử theo phạm vi ở state.ask, không ghi vào ghi chú nào.
    Chỉ trên máy: llmChat chặn model trên mạng như Hỏi đáp trong ghi chú.
    ===================================================================== */
 export type AskKind = 'home' | 'notes';
@@ -70,7 +70,7 @@ function answerHtml(m: Extract<AskMsg, { role: 'ai' }>) {
 }
 const typingHtml = () => `<span class="t-typing" aria-label="${t('ask.typing')}"><i></i><i></i><i></i></span>`;
 
-/** Khung hỏi; kind 'home' ở Trang chủ, 'notes' ở màn Ghi chú. Phạm vi không có ghi chú nào thì không vẽ. */
+/** Khung hỏi; kind 'home' ở màn Hỏi Tawny (tiêu đề là h1 của màn), 'notes' ở màn Ghi chú. Phạm vi không có ghi chú nào thì không vẽ. */
 export function askBoxHtml(kind: AskKind) {
   const sc = scopeOf(kind); if (!sc.notes.length) return '';
   const log = peekLog(sc.key);
@@ -79,7 +79,7 @@ export function askBoxHtml(kind: AskKind) {
     + (lastErr && lastErr.key === sc.key ? `<div class="bubble bubble-ai">${lastErr.html}</div>` : '');
   const suggestions = [t('ask.suggest1'), t('ask.suggest2'), t('ask.suggest3')];
   return `<section class="card ask-box" id="ask-box" data-scope="${esc(sc.key)}" aria-labelledby="ask-title">
-    <div class="section-title"><div class="od-stack" style="--od-gap:2px"><h2 id="ask-title">${icon('chat', 'icon icon-sm')} ${t('ask.title')}</h2><span class="small muted" id="ask-scope">${sc.label}</span></div>${log.length ? `<button class="btn btn-sm btn-ghost" data-action="ask-clear" data-value="${esc(kind)}">${t('ask.clear')}</button>` : ''}</div>
+    <div class="section-title"><div class="od-stack" style="--od-gap:2px">${kind === 'home' ? `<h1 id="ask-title">${t('ask.screenTitle')}</h1>` : `<h2 id="ask-title">${icon('chat', 'icon icon-sm')} ${t('ask.title')}</h2>`}<span class="small muted" id="ask-scope">${sc.label}</span></div>${log.length ? `<button class="btn btn-sm btn-ghost" data-action="ask-clear" data-value="${esc(kind)}">${t('ask.clear')}</button>` : ''}</div>
     ${bubbles ? `<div class="chat-log ask-log" id="ask-log" aria-live="polite">${bubbles}</div>` : `<div class="od-rail suggest-rail" aria-label="${t('ask.suggestLabel')}">${suggestions.map(s => `<button class="chip" data-action="ask-suggest" data-value="${esc(kind)}" data-q="${esc(s)}"><span>${esc(s)}</span></button>`).join('')}</div>`}
     <form class="chat-form" data-form="ask" data-scope="${esc(kind)}"><label class="sr-only" for="ask-input">${t('ask.label')}</label><input class="input" id="ask-input" name="q" placeholder="${t('ask.placeholder')}" autocomplete="off"><button class="btn btn-icon btn-primary" type="submit" aria-label="${t('ask.send')}">${icon('send')}</button></form>
   </section>`;
@@ -123,4 +123,30 @@ async function runAsk(sc: Scope, q: string) {
     lastErr = { key: sc.key, html: chatErrorHtml(err, pending ? pending.text : '') };
   }
   pending = null; render(); scrollLog();
+}
+
+/* ---------- Màn Hỏi Tawny (#188): mở từ hàng "Hỏi Tawny" của ⌘K ---------- */
+/** Câu hỏi chờ gửi khi màn #/ask vẽ xong (router afterRender gọi flushQueuedAsk). */
+let queued: string | null = null;
+export function queueAsk(q: string) { queued = String(q || '').trim() || null; }
+export function renderAsk() {
+  const box = askBoxHtml('home');
+  return `<section class="screen ask-screen" aria-labelledby="ask-title">${box || `<div class="screen-head"><h1 id="ask-title">${t('ask.screenTitle')}</h1></div><div class="empty"><h3>${t('ask.noNotes.title')}</h3><p>${t('ask.noNotes.body')}</p></div>`}</section>`;
+}
+/** Gửi câu chờ một lần. Không gửi được (chưa chọn model: hộp chọn AI đã mở; đang trả lời câu trước) thì để câu trong ô nhập. */
+export function flushQueuedAsk() {
+  if (queued == null) return;
+  const q = queued; queued = null;
+  if (sendAsk('home', q)) return;
+  const inp = $('#ask-input') as HTMLInputElement | null;
+  if (inp) { inp.value = q; if (!document.querySelector('#modal-root .modal')) inp.focus(); }
+}
+/** Chữ gõ ở ⌘K trông như câu hỏi: có dấu hỏi, hay mở đầu/kết thúc bằng từ để hỏi (en, vi). Khi đó hàng "Hỏi Tawny" lên đầu, Enter là hỏi. */
+const Q_START = /^(what|who|whom|whose|when|where|why|how|which|did|does|do|is|are|was|were|can|could|should|will|would|has|have|sao|tại sao|vì sao|khi nào|bao giờ|làm sao|làm thế nào|ở đâu|bao nhiêu)\b/i;
+const Q_END = /(?:^|\s)(gì|nào|ai|sao|đâu|không|chưa|chứ|bao nhiêu|bao giờ|thế nào)$/i;
+export function looksLikeQuestion(q: string) {
+  const s = String(q || '').normalize('NFC').trim().replace(/\s+/g, ' ');
+  if (!s) return false;
+  if (/[?？]$/.test(s)) return true;
+  return s.split(' ').length >= 2 && (Q_START.test(s) || Q_END.test(s));
 }

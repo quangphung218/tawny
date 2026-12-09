@@ -90,16 +90,17 @@ test.describe('#169 focus không nằm dưới thanh dính', () => {
   });
 });
 
-test('#170 khung Hỏi nhiều cuộc họp cách phần dưới như thẻ thống kê cách khung Hỏi', async ({ page }) => {
+/* #170 kiểm khoảng cách khung Hỏi ở Trang chủ. #188 bỏ khung này khỏi Trang chủ (hỏi qua ⌘K, màn #/ask):
+   giờ kiểm màn Hỏi Tawny có khung hỏi ở đầu màn, không cuộn ngang ở 360 và 1280. */
+test('#188 màn Hỏi Tawny: khung hỏi ở đầu màn, không cuộn ngang', async ({ page }) => {
   for (const width of [360, 1280]) {
-    await openApp(page, '#/home', { width, height: 820 });
+    await openApp(page, '#/ask', { width, height: 820 });
     const g = await page.evaluate(() => {
-      const ask = document.querySelector('.ask-box')!.getBoundingClientRect(); const grid = document.querySelector('.home-grid')!.getBoundingClientRect();
-      const stats = document.querySelector('.stats')!.getBoundingClientRect();
-      return { below: grid.top - ask.bottom, above: ask.top - stats.bottom };
+      const box = document.querySelector('#ask-box')!.getBoundingClientRect();
+      return { top: box.top, sw: document.documentElement.scrollWidth, cw: document.documentElement.clientWidth };
     });
-    expect(g.below, `khổ ${width}`).toBeGreaterThanOrEqual(24);
-    expect(Math.abs(g.below - g.above), `khổ ${width}`).toBeLessThanOrEqual(1);
+    expect(g.top, `khổ ${width}`).toBeLessThan(200);
+    expect(g.sw, `khổ ${width}`).toBeLessThanOrEqual(g.cw);
   }
 });
 

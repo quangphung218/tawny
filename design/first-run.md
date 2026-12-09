@@ -1,5 +1,7 @@
 # Trải nghiệm lần đầu: thẻ Bắt đầu, dữ liệu mẫu, trạng thái rỗng
 
+> Đã thay một phần (12/2026): #190 bỏ thẻ Bắt đầu và gộp onboarding thành một màn chào; #188 đổi dải dữ liệu mẫu thành một dòng. Dữ liệu mẫu và trạng thái rỗng vẫn theo tài liệu này. Hành vi hiện tại: `docs/desktop.md` mục "Onboarding và tóm tắt nhanh".
+
 Dự án P2 · hạng mục d1 · bản để anh duyệt trước khi code.
 
 - Mockup: `design/first-run/index.html` (lối vào: `design/first-run.html`)

@@ -1,4 +1,4 @@
-import { skipSetupSteps } from '../onboard-steps';
+import { finishWelcome } from '../onboard-steps';
 import { expect, type BrowserContext, type Page, type Route } from '@playwright/test';
 
 /* Môi trường dùng chung cho E2E ghi âm và tự phát hiện (docs/spec/ban-giao-dev.md mục 10.1–10.5). */
@@ -58,12 +58,8 @@ export async function openApp(page: Page, opts: OpenOpts = {}) {
   await page.evaluate(() => new Promise<void>(res => { localStorage.clear(); const r = indexedDB.deleteDatabase('tawny-audio'); r.onsuccess = r.onerror = r.onblocked = () => res(); }));
   await page.reload();
 
-  // Onboarding: tên, rồi đồng ý chính sách
-  await page.locator('#ob-name').fill('Alex Morgan');
-  await page.locator('[data-form="ob-name"] button[type="submit"]').click();
-  await page.locator('#ob-agree-field label.check').click();
-  await expect(page.locator('#ob-agree')).toBeChecked();
-  await skipSetupSteps(page);
+  // Onboarding (#190): màn chào, gõ tên rồi Bắt đầu dùng Tawny
+  await finishWelcome(page, 'Alex Morgan');
   await expect(page.locator('#view h1').first()).toBeVisible();
 
   await page.evaluate(({ k, patch }) => {

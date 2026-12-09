@@ -66,19 +66,23 @@ for (const width of [360, 400, 440, 480]) {
   });
 }
 
-test('Home: the hero buttons are fully visible at 360 px in English', async ({ page }) => {
-  await open(page, '#/home', { lang: 'en', width: 360 });
-  await expect(page.locator('.hero [data-action="go-raw"]')).toBeVisible();
-  const out = await page.evaluate(() => {
-    const hero = document.querySelector('.hero')!.getBoundingClientRect();
-    return Array.from(document.querySelectorAll<HTMLElement>('.hero .btn')).map(b => {
-      const r = b.getBoundingClientRect();
-      return { label: b.textContent, clipped: r.left < hero.left || r.right > hero.right || b.scrollWidth > b.clientWidth };
+for (const lang of ['en', 'vi'] as const) {
+  test(`Home: the header button, next-meeting button and section links are fully visible at 360 px (${lang})`, async ({ page }) => {
+    await open(page, '#/home', { lang, width: 360 });
+    await expect(page.locator('.home-head [data-action="new-rec"]')).toBeVisible();
+    const out = await page.evaluate(() => {
+      const view = document.querySelector('#view')!.getBoundingClientRect();
+      return Array.from(document.querySelectorAll<HTMLElement>('#view .home-head .btn, #view .next-strip .btn, #view .section-title a, #view .section-title .link-btn')).map(b => {
+        const r = b.getBoundingClientRect();
+        return { label: b.textContent, clipped: r.left < view.left || r.right > view.right || b.scrollWidth > b.clientWidth };
+      });
     });
+    // Ghi âm ngay luôn có; Hôm nay, Gần đây và Việc cần làm có link ở tiêu đề
+    expect(out.length).toBeGreaterThanOrEqual(3);
+    expect(out.filter(x => x.clipped)).toEqual([]);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
   });
-  expect(out.length).toBe(2);
-  expect(out.filter(x => x.clipped)).toEqual([]);
-});
+}
 
 test('Bottom nav: every label sits on one line at 360 px in Vietnamese', async ({ page }) => {
   await open(page, '#/home', { lang: 'vi', width: 360 });

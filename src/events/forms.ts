@@ -22,7 +22,8 @@ import { saveAIForm } from '../screens/ai';
 import { sendAsk } from '../screens/ask';
 import { sendChat } from '../screens/editor';
 import { clearInlineError, commitFolderEdit } from '../screens/folders';
-import { ob, renderOnboarding } from '../screens/onboarding';
+import { ob } from '../screens/onboarding';
+import { finishOnboarding } from './click';
 import { enforceLocal } from '../screens/settings';
 import { tagEditFocusOut, tagEditInput, tagMenuFocusOut } from '../screens/tags';
 import { validateTemplateForm } from '../screens/templates';
@@ -58,7 +59,6 @@ export function onChange(e) {
     case 'updates-toggle': void updatesToggle(el.checked); break; // Cài đặt › Updates: công tắc tự kiểm (electron/updater.ts)
     case 'cmp-sel': { const a = $('#cmp-a').value, b = $('#cmp-b').value; const body = $('#cmp-body'); if (body) morph(body, compareBody(n, a, b)); break; } // ô chọn giữ node nên giữ focus, hai cột giữ chỗ cuộn
     case 'chat-on': { const box = $('#ai-chat-model-wrap'); if (box) box.hidden = !el.checked; break; }
-    case 'ob-agree': { ob.agree = el.checked; ob.agreeError = false; const f = $('#ob-agree-field'); if (f) f.classList.remove('has-error'); const b = $('[data-action="ob-agree-next"]'); if (b) { if (el.checked) b.removeAttribute('aria-disabled'); else b.setAttribute('aria-disabled', 'true'); } break; }
     case 'radio-card': { const grp = el.closest('.src-grid'); if (grp) grp.querySelectorAll('.src-card').forEach(c => c.classList.toggle('is-selected', c.contains(el))); break; }
     case 'pc-mic': precheckSwitchMic(el.value); break;
     case 'rec-speaker': rec.speaker = el.value; toast(t('events.speaker.changed'), 'info', 1200); break;
@@ -79,6 +79,8 @@ export function onInput(e) {
   if (el.dataset && el.dataset.tagEdit !== undefined) { tagEditInput(el); return; }
   // Thanh tìm và thay của lời thoại (#153)
   if (el.dataset && el.dataset.tfind) { findInput(el); return; }
+  // Ô tên ở màn chào: ghi mỗi phím, để lần vẽ lại màn (đổi giao diện, đổi ngôn ngữ) không mất chữ đang gõ
+  if (el.id === 'ob-name') { ob.name = el.value; return; }
   if (el.id === 'palette-input') { pal.q = el.value; pal.idx = 0; pal.items = paletteItems(pal.q); renderPaletteList(); return; } const bind = el.dataset.bind; const n = el.dataset.note ? noteById(el.dataset.note) : null;
   // Hai ô này chạy theo từng phím: lưu gộp (#71), rời ô hay đóng trang thì lưu ngay (data/save.ts)
   if (bind === 'title' && n) { n.title = el.value.trim() || t('common.untitledNote'); saveSoon({ id: n.id, field: 'title', value: n.title }); return; }
@@ -104,7 +106,8 @@ export function onFocusOut(e) {
 export function onSubmit(e) {
   const f = e.target; e.preventDefault();
   switch (f.dataset.form) {
-    case 'ob-name': ob.name = f.name.value.trim(); ob.step = 1; renderOnboarding(); break;
+    // Enter trong ô tên của màn chào (#190) = bấm Bắt đầu dùng Tawny
+    case 'ob-name': finishOnboarding(); break;
     case 'account': { const v = f.name.value.trim(); f.querySelector('[data-field="name"]').classList.toggle('has-error', !v); if (!v) { f.name.focus(); return; } const b = f.querySelector('button'); b.classList.add('is-loading'); setTimeout(() => { state.settings.name = v; save(); renderSidebar(); b.classList.remove('is-loading'); toast(t('events.account.renamed', { name: esc(v) })); }, 600); break; }
     case 'ai': { const pv = provList(f.dataset.slot).find(x => x.id === f.dataset.provider); if (saveAIForm(f)) { render(); toast(t('events.ai.using', { name: esc(pv.name) })); } break; }
     case 'ask': {

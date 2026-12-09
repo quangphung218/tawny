@@ -6,7 +6,6 @@ import { fresh } from '../../src/data/store';
 import { det, detectCheck } from '../../src/detect';
 import { onClick } from '../../src/events/click';
 import { render } from '../../src/router';
-import { ob } from '../../src/screens/onboarding';
 
 const $ = (s: string) => document.querySelector<HTMLElement>(s);
 const at = (hm: string) => vi.setSystemTime(new Date(`2026-10-02T${hm}:00`));
@@ -50,9 +49,7 @@ describe('detect: thẻ Sắp họp bỏ qua ghi chú mẫu', () => {
 describe('ob-finish tắt lịch mô phỏng', () => {
   it('vừa qua onboarding thì Google và Outlook đều tắt, không có thẻ Sắp họp ở giờ nào', () => {
     state.settings.onboarded = false; render();
-    ob.agree = true;
-    const b = document.createElement('button'); b.dataset.action = 'ob-finish'; document.body.appendChild(b);
-    onClick({ target: b, preventDefault() {} });
+    onClick({ target: document.querySelector('[data-action="ob-finish"]'), preventDefault() {} });
     expect(state.settings.calendars).toEqual({ google: false, outlook: false });
     for (const hm of ['08:50', '10:20', '13:50', '15:50']) { at(hm); detectCheck(); expect(det.card).toBeNull(); }
   });

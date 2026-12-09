@@ -39,14 +39,13 @@ describe('có firstRun (vừa qua ob-finish)', () => {
     expect(ownRow().querySelector('.row-badges')).toBeNull();
   });
 
-  it('thẻ họp ở Trang chủ: thẻ mẫu có nhãn, thẻ tự tạo không', () => {
+  it('khối Hôm nay ở Trang chủ (#188): không dòng nào có nhãn Mẫu, dải dữ liệu mẫu ở đầu màn đã nói', () => {
     open('#/home');
-    const cards = $$('.meeting-card');
-    const mine = cards.find(c => c.textContent!.includes('Họp của tôi'))!;
-    const samples = cards.filter(c => c !== mine);
-    expect(samples.length).toBeGreaterThan(0);
-    for (const c of samples) expect(c.querySelector('.badge-sample')?.textContent).toBe('Sample');
-    expect(mine.querySelector('.badge-sample')).toBeNull();
+    const rows = $$('.today-row');
+    expect(rows.some(c => c.textContent!.includes('Họp của tôi'))).toBe(true);
+    expect(rows.length).toBeGreaterThan(1);
+    for (const c of rows) expect(c.querySelector('.badge-sample')).toBeNull();
+    expect(document.querySelector('.sample-bar')).not.toBeNull();
   });
 
   it('tiêu đề nhóm ở Việc cần làm: nhóm của ghi chú mẫu có nhãn, nhóm tự tạo không', () => {

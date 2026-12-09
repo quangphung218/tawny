@@ -1,10 +1,10 @@
 import { expect, type Page } from '@playwright/test';
 
-/* #65 Onboarding có thêm hai bước sau Quyền riêng tư: Micro và AI. Spec chỉ cần vào app thì đi qua cả hai bằng "Để sau"
-   (micro không mở, không dò gì thêm ngoài lần dò Ollama/LM Studio trên máy khi tới bước AI). */
-export async function skipSetupSteps(page: Page) {
-  await page.locator('[data-action="ob-agree-next"]').click();
-  await page.locator('[data-action="ob-skip"]').click();
-  await expect(page.locator('#ai-quick')).toBeVisible();
+/* #190 Onboarding là một màn chào: tên (không bắt buộc), hai thẻ tự dò, nút "Bắt đầu dùng Tawny" (bấm là đồng ý chính sách).
+   Spec chỉ cần vào app thì gõ tên (nếu muốn) rồi bấm nút đó. Bấm bằng chuột, không Enter: tên phải được lưu cả khi không submit form. */
+export async function finishWelcome(page: Page, name?: string) {
+  await expect(page.locator('#ob-name')).toBeVisible();
+  if (name !== undefined) await page.locator('#ob-name').fill(name);
   await page.locator('[data-action="ob-finish"]').click();
+  await expect(page.locator('#onboard-root')).toBeEmpty();
 }

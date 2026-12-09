@@ -62,14 +62,11 @@ const FOLDERS_SIDEBAR = ['#sidebar .side-section'];
 const TAG_RAIL = '.tag-rail';
 const FOLDERS_NOTES = [...FOLDERS_SIDEBAR, '.folder-nav', TAG_RAIL];
 // Vùng chỉ app có: prototype không có nên không chờ (vẽ cùng lượt với .folder-nav, chờ .folder-nav là đủ)
-/* #64: Trang chủ có khung Hỏi nhiều cuộc họp dưới thẻ thống kê, prototype không có (ngoài spec, anh giao qua issue, docs/desktop.md).
-   Bỏ hẳn ở #/home và ảnh bảng lệnh (cũng mở trên #/home); hành vi do tests/e2e/ai/ask.spec.ts kiểm. */
-const ASK_BOX = '.ask-box';
 /* #153: đầu khung lời thoại có thêm nút Tìm và thay (kính lúp) trước nút Chép, prototype không có. Bỏ hẳn nút này; tên người
    nói trong từng dòng thành nút (.t-spk) nhưng vẽ như chữ đậm cũ nên không cần bỏ. Hành vi do tests/e2e/transcript-edit.spec.ts kiểm. */
 const T_FIND_153 = '[data-action="t-find-open"]';
 const TRANSCRIPT_FIND_153 = [T_FIND_153];
-const APP_ONLY = new Set([TAG_RAIL, '.settings-row:has(#ui-lang-select)', ASK_BOX, T_FIND_153]);
+const APP_ONLY = new Set([TAG_RAIL, '.settings-row:has(#ui-lang-select)', T_FIND_153]);
 /* P9: cụm nhãn ở hàng meta của trình soạn (nhãn kèm nút bỏ, chip Thêm nhãn) do screens/tags.ts vẽ; bấm Thêm nhãn mở ô nhập
    tại chỗ có menu gợi ý thay cho hộp thoại của prototype. Bỏ vùng này; hành vi do tests/e2e/audit/tags-inline.spec.ts kiểm. */
 const TAGS_EDITOR = ['.meta-row > .od-cluster'];
@@ -84,12 +81,8 @@ const BRAND = ['.brand-name'];
 const AVATARS_68 = ['.avatar-stack', '.meta-row > .avatar-stack + .small'];
 const VIEW_RING_68 = '#view { outline: none !important; }';
 /* i18n: Cài đặt có thêm dòng Language (ngôn ngữ giao diện) ở mục Giao diện, prototype không có: bỏ hẳn dòng này; hành vi do
-   tests/e2e/i18n.spec.ts kiểm. Câu chào ở bước 1 phần làm quen có tên Tawny: ẩn (giữ chỗ). */
+   tests/e2e/i18n.spec.ts kiểm. */
 const UI_LANG_ROW = ['.settings-row:has(#ui-lang-select)'];
-const ONBOARD_HELLO = ['#onboard-root h1'];
-/* #65: onboarding có 4 bước (thêm Micro và AI sau Quyền riêng tư) thay cho 2 bước của prototype: dòng "Bước 1 / 4" và dãy
-   4 chấm cố ý khác. Ẩn (giữ chỗ) hai vùng này; hành vi do tests/e2e/first-run.spec.ts và ai/onboarding.spec.ts kiểm. */
-const ONBOARD_STEPS = ['.onboard-card > .od-stack .eyebrow', '.onboard-card .dots'];
 /* #172: hai chỗ cố ý khác prototype. Màn Ghi âm trống liệt kê đủ 5 định dạng nhập file được (.webm, .ogg), chữ dài hơn và xuống dòng:
    bỏ hẳn đoạn chữ ở cả hai trang; tests/unit/recordings-copy.test.ts kiểm. Thanh mục Cài đặt đánh dấu mục đang xem
    (aria-current="location", nền và viền) và có mép mờ khi cuộn ngang: ẩn (giữ chỗ) thanh mục; tests/e2e/ui-layout.spec.ts kiểm. */
@@ -107,11 +100,24 @@ async function dropCalmLayer(ctx: BrowserContext) {
     new MutationObserver(drop).observe(document, { childList: true, subtree: true, attributes: true, attributeFilter: ['data-ds'] });
   });
 }
+/* #188: Trang chủ dựng lại (đầu màn: ngày, lời chào, một nút Ghi âm; dải Cuộc họp tiếp theo; Hôm nay + Gần đây | Việc cần làm),
+   bỏ thẻ số liệu, Mẹo nhanh và khung Hỏi. Cả màn cố ý khác prototype: bỏ hẳn nội dung màn ở #/home và ảnh bảng lệnh (vẫn so thanh bên,
+   thanh dưới và khung). Hành vi do tests/unit/home-today.test.ts và tests/e2e/home.spec.ts kiểm, độ tương phản do a11y.spec.ts.
+   Ô nhập của bảng lệnh đổi chữ gợi ý ("Tìm hoặc hỏi…", vì ⌘K nhận cả câu hỏi): ẩn (giữ chỗ). */
+const HOME_188 = ['#view > .screen'];
+const PALETTE_INPUT_188 = ['#palette-root .palette-input'];
+/* #190: onboarding là một màn chào (tên, ba ý chính, hai thẻ trạng thái tự dò, nút Bắt đầu), thay cho bốn bước. Thẻ cố ý khác
+   prototype cả kích thước: bỏ hẳn thẻ, vẫn so lớp nền phía sau. Hành vi do tests/e2e/ai/onboarding.spec.ts kiểm.
+   Ẩn ngay từ lúc tải như vùng APP_ONLY: thẻ của app cao hơn khổ 390px, ẩn sau khi đã vẽ thì trang còn lệch 1 px và lưới chấm
+   nền dời theo. */
+const ONBOARD_CARD_190 = '#onboard-root .onboard-card';
+const ONBOARD_190 = [ONBOARD_CARD_190];
+APP_ONLY.add(ONBOARD_CARD_190);
 const SHOTS: Shot[] = [
   ...['#/home', '#/notes', '#/note/n-standup-0210', '#/tasks', '#/recordings', '#/templates', '#/ai', '#/settings']
-    .map(hash => ({ name: hash.slice(2).replace(/\//g, '-'), hash, onboarded: true, hide: hash === '#/notes' ? FOLDERS_NOTES : hash.startsWith('#/note/') ? FOLDERS_EDITOR : hash === '#/settings' ? [...FOLDERS_SIDEBAR, ...UI_LANG_ROW] : hash === '#/home' ? [...FOLDERS_SIDEBAR, ASK_BOX] : hash === '#/recordings' ? [...FOLDERS_SIDEBAR, ...RECORDINGS_EMPTY_172] : FOLDERS_SIDEBAR, ...(hash === '#/ai' ? { skip: AI_P5_CHANGED } : hash === '#/settings' ? { skip: SETTINGS_NAV_172 } : {}), ...(hash === '#/notes' ? { skipNarrow: NOTES_390_FIXED } : {}) })),
-  { name: 'onboarding', hash: '#/home', onboarded: false, skip: [...ONBOARD_HELLO, ...ONBOARD_STEPS] },
-  { name: 'palette', hash: '#/home', onboarded: true, palette: true, hide: [...FOLDERS_SIDEBAR, ASK_BOX] },
+    .map(hash => ({ name: hash.slice(2).replace(/\//g, '-'), hash, onboarded: true, hide: hash === '#/notes' ? FOLDERS_NOTES : hash.startsWith('#/note/') ? FOLDERS_EDITOR : hash === '#/settings' ? [...FOLDERS_SIDEBAR, ...UI_LANG_ROW] : hash === '#/home' ? [...FOLDERS_SIDEBAR, ...HOME_188] : hash === '#/recordings' ? [...FOLDERS_SIDEBAR, ...RECORDINGS_EMPTY_172] : FOLDERS_SIDEBAR, ...(hash === '#/ai' ? { skip: AI_P5_CHANGED } : hash === '#/settings' ? { skip: SETTINGS_NAV_172 } : {}), ...(hash === '#/notes' ? { skipNarrow: NOTES_390_FIXED } : {}) })),
+  { name: 'onboarding', hash: '#/home', onboarded: false, hide: ONBOARD_190 },
+  { name: 'palette', hash: '#/home', onboarded: true, palette: true, skip: PALETTE_INPUT_188, hide: [...FOLDERS_SIDEBAR, ...HOME_188] },
 ];
 
 async function openPage(browser: Browser, kind: 'proto' | 'app', viewport: { width: number; height: number }, theme: 'light' | 'dark') {

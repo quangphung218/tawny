@@ -19,8 +19,7 @@ import { onClick } from '../../src/events/click';
 import { render } from '../../src/router';
 import { procStart } from '../../src/processing';
 import { recStop } from '../../src/recording/capture';
-import { clearableSample, clearSample, dropSampleAudio, firstRunCard, firstRunDone, firstRunStep, isSampleNote, markFirstRun, restoreSample, sampleNotes } from '../../src/screens/first-run';
-import { ob } from '../../src/screens/onboarding';
+import { clearableSample, clearSample, dropSampleAudio, firstRunDone, firstRunStep, isSampleNote, markFirstRun, restoreSample, sampleNotes } from '../../src/screens/first-run';
 
 /** Bấm một nút có data-action như người dùng (đi qua bộ lắng nghe click duy nhất). */
 function click(el: Element | null) { expect(el).not.toBeNull(); onClick({ target: el, preventDefault() {} }); }
@@ -102,44 +101,52 @@ describe('first-run: chỉ ob-finish tạo settings.firstRun', () => {
     expect(load().settings.firstRun).toBeUndefined();
   });
 
-  it('bấm Đồng ý và bắt đầu thì có firstRun, Trang chủ hiện dải mẫu và thẻ 3 bước', () => {
+  it('bấm Bắt đầu dùng Tawny thì có firstRun, Trang chủ hiện dải mẫu một dòng, không có thẻ Bắt đầu (#190)', () => {
     state.settings.onboarded = false; render();
-    ob.agree = true;
-    const b = document.createElement('button'); b.dataset.action = 'ob-finish'; document.body.appendChild(b);
-    click(b);
-    // Hai bước thiết lập chưa làm (micro chưa thử, chưa chọn model): ghi là để sau (#65)
-    expect(state.settings.firstRun).toEqual({ dismissed: false, done: {}, setup: { mic: 'skipped', ai: 'skipped' } });
+    click($('[data-action="ob-finish"]'));
+    // Micro không còn thử ở màn chào, chưa chọn model: ghi là để sau (#65)
+    expect(state.settings.firstRun).toEqual({ done: {}, setup: { mic: 'skipped', ai: 'skipped' } });
     open('#/home');
-    expect($('.sample-bar')?.textContent).toContain(`${makeNotes().length} sample notes show you around Tawny`);
-    expect(document.querySelectorAll('.start-card .start-step')).toHaveLength(3);
-    // Thẻ nằm sau hero nên nút Ghi âm ngay vẫn là new-rec đầu tiên
-    expect($('[data-action="new-rec"]')?.closest('.hero')).not.toBeNull();
+    expect($('.sample-bar')?.textContent).toContain(`Viewing ${makeNotes().length} sample notes. Notes you create won’t be deleted.`);
+    expect($('.sample-bar [data-action="sample-clear"]')?.textContent).toBe('Delete sample data');
+    expect($('.start-card')).toBeNull();
+    expect($('[data-action="new-rec"]')?.closest('.home-head')).not.toBeNull();
   });
 
-  it('người dùng đã onboard từ trước không thấy dải mẫu hay thẻ', () => {
+  it('người dùng đã onboard từ trước không thấy dải mẫu', () => {
     open('#/home');
     expect($('.sample-bar')).toBeNull();
     expect($('.start-card')).toBeNull();
   });
+
+  it('dữ liệu cũ còn thẻ Bắt đầu đang hiện (dismissed: false, đã xong bước 1): Trang chủ không còn thẻ, vẫn có dải mẫu', () => {
+    mem.clear();
+    const old = fresh(); old.settings.onboarded = true; old.settings.firstRun = { dismissed: false, done: { record: true }, celebrated: false, setup: { mic: 'skipped', ai: 'skipped' } };
+    localStorage.setItem(STORE_KEY, JSON.stringify(old));
+    replaceState(load()); open('#/home');
+    expect($('.start-card, .start-steps, .start-setup, [data-action="first-run-dismiss"]')).toBeNull();
+    expect($('.sample-bar')).not.toBeNull();
+    expect(firstRunDone()).toEqual({ record: true, summary: false, tasks: false });
+  });
 });
 
-describe('first-run: đánh dấu bước', () => {
-  beforeEach(() => { state.settings.firstRun = { dismissed: false, done: {} }; });
+describe('first-run: ghi lần đầu làm', () => {
+  beforeEach(() => { state.settings.firstRun = { done: {} }; });
 
-  it('ghi chú mẫu không làm xong bước nào, kể cả khi tóm tắt chúng', () => {
+  it('ghi chú mẫu không ghi bước nào, kể cả khi tóm tắt chúng', () => {
     expect(firstRunDone()).toEqual({ record: false, summary: false, tasks: false });
-    expect(firstRunStep('summary', makeNotes()[0].id)).toBe('');
+    expect(firstRunStep('summary', makeNotes()[0].id)).toBe(false);
     expect(firstRunDone().summary).toBe(false);
+    expect(toasts()).toEqual([]);
   });
 
-  it('vẽ thẻ không tự chốt bước: ghi chú tự tạo có lời thoại vẫn chờ recStop đánh dấu', () => {
+  it('vẽ Trang chủ không tự ghi bước', () => {
     state.notes.push(own('n-a', { transcript: [['me', 'xin chào']], enhanced: makeNotes()[0].enhanced }) as any);
     open('#/home');
-    expect(firstRunDone()).toEqual({ record: false, summary: false, tasks: false });
     expect(state.settings.firstRun!.done).toEqual({});
   });
 
-  it('đã xong thì không quay lại khi xoá ghi chú', () => {
+  it('đã ghi thì không quay lại khi xoá ghi chú', () => {
     state.notes.push(own('n-a', { transcript: [['me', 'xin chào']] }) as any);
     firstRunStep('record', 'n-a');
     state.notes = state.notes.filter(n => n.id !== 'n-a');
@@ -147,54 +154,25 @@ describe('first-run: đánh dấu bước', () => {
     expect(load().settings.firstRun?.done.record).toBe(true);
   });
 
-  it('mở #/tasks đánh dấu bước 3 và đọc qua #sr-live', () => {
+  it('mở #/tasks ghi bước tasks, không đọc câu "bước n/3" nào', () => {
     open('#/tasks');
     expect(state.settings.firstRun!.done.tasks).toBe(true);
     vi.advanceTimersByTime(50);
-    expect($('#sr-live')?.textContent).toBe('Getting started step 3 of 3 done: Review tasks.');
-    expect(markFirstRun('tasks')).toBe('');
+    expect($('#sr-live')?.textContent || '').not.toMatch(/step|bước/i);
+    expect(markFirstRun('tasks')).toBe(false);
   });
 
-  it('xong cả 3 bước: câu thông báo riêng và thẻ chúc mừng', () => {
-    state.settings.firstRun!.done = { record: true, summary: true };
-    expect(markFirstRun('tasks')).toBe('All 3 steps done. You’re ready to use Tawny.');
-    open('#/home');
-    expect($('.start-card h2')?.textContent).toBe('You’re all set');
-  });
-
-  it('không có firstRun hoặc đã ẩn thì không đánh dấu', () => {
-    state.settings.firstRun!.dismissed = true;
-    expect(markFirstRun('tasks')).toBe('');
+  it('không có firstRun thì không ghi; dữ liệu cũ thiếu done thì tạo', () => {
     delete state.settings.firstRun;
-    expect(markFirstRun('tasks')).toBe('');
-  });
-
-  it('bước 1 chưa xong: bước 2 khoá, nút Ghi âm thử vô hiệu khi đang ghi', () => {
-    rec.active = true; open('#/home');
-    expect($('.start-step.is-later .step-hint')?.textContent).toBe('Finish step 1 first.');
-    const b = $('.start-card [data-action="new-rec"]');
-    expect(b?.getAttribute('aria-disabled')).toBe('true');
-    expect(b?.getAttribute('title')).toBe('Recording another meeting');
+    expect(markFirstRun('tasks')).toBe(false);
+    state.settings.firstRun = {} as any;
+    expect(markFirstRun('tasks')).toBe(true);
+    expect(state.settings.firstRun!.done).toEqual({ tasks: true });
   });
 });
 
-describe('first-run: Ẩn hướng dẫn và Xoá dữ liệu mẫu', () => {
-  beforeEach(() => { state.settings.firstRun = { dismissed: false, done: {} }; open('#/home'); });
-
-  it('Ẩn hướng dẫn: lưu dismissed, focus về Ghi âm ngay, không hiện lại sau tải lại', () => {
-    click($('[data-action="first-run-dismiss"]'));
-    expect($('.start-card')).toBeNull();
-    expect(document.activeElement?.closest('.hero')).not.toBeNull();
-    expect(toasts().join()).toContain('Getting started guide hidden.');
-    expect(load().settings.firstRun?.dismissed).toBe(true);
-  });
-
-  it('Hoàn tác ẩn: thẻ hiện lại', () => {
-    click($('[data-action="first-run-dismiss"]'));
-    $('#toast-root [data-toast-undo]')!.click();
-    expect($('.start-card')).not.toBeNull();
-    expect(state.settings.firstRun!.dismissed).toBe(false);
-  });
+describe('first-run: Xoá dữ liệu mẫu', () => {
+  beforeEach(() => { state.settings.firstRun = { done: {} }; open('#/home'); });
 
   it('Xoá dữ liệu mẫu: hỏi xác nhận (focus Huỷ), xoá, Hoàn tác khôi phục đúng thứ tự', () => {
     const before = state.notes.map(n => n.id);
@@ -282,42 +260,13 @@ describe('first-run: Ẩn hướng dẫn và Xoá dữ liệu mẫu', () => {
   });
 });
 
-describe('first-run: thẻ chúc mừng chỉ hiện trong lần mở app xong 3/3', () => {
-  it('ghi celebrated khi vẽ lần đầu, vẫn hiện khi vẽ lại, không hiện sau lần load() tiếp theo', () => {
-    state.settings.firstRun = { dismissed: false, done: { record: true, summary: true, tasks: true } };
-    open('#/home');
-    expect($('.start-card h2')?.textContent).toBe('You’re all set');
-    expect(state.settings.firstRun!.celebrated).toBe(true);
-    expect(load().settings.firstRun?.celebrated).toBe(true);
-    open('#/notes'); open('#/home');
-    expect($('.start-card h2')?.textContent).toBe('You’re all set');
-    // Mở app lần sau
-    replaceState(load()); open('#/notes'); open('#/home');
-    expect($('.start-card')).toBeNull();
-    expect($('.hero')).not.toBeNull();
-  });
-
-  it('vẽ firstRunCard() không sửa state hay ghi localStorage', () => {
-    state.settings.firstRun = { dismissed: false, done: { record: true, summary: true, tasks: true } };
-    const set = vi.spyOn(localStorage, 'setItem');
-    expect(firstRunCard()).toContain('You’re all set');
-    expect(set).not.toHaveBeenCalled();
-    expect(state.settings.firstRun!.celebrated).toBeUndefined();
-  });
-
-  it('chưa xong 3 bước thì không ghi celebrated', () => {
-    state.settings.firstRun = { dismissed: false, done: { record: true, tasks: true } };
-    open('#/home');
-    expect(state.settings.firstRun!.celebrated).toBeUndefined();
-  });
-});
-
-describe('first-run: đọc tiến độ qua #sr-live ở đúng chỗ bước xong', () => {
-  const sr = () => $('#sr-live')?.textContent;
+describe('first-run: lần tóm tắt đầu tiên có thông báo chúc mừng (#190)', () => {
+  const sr = () => $('#sr-live')?.textContent || '';
+  const FIRST = 'Your first summary is ready. Tasks from every meeting collect in Tasks.';
   // Mọi nhà cung cấp đều tóm tắt thật: Ollama giả bằng fetch mock, không gọi mạng.
   // Không còn model mặc định nên đặt sẵn một model như người dùng đã chọn sau khi kết nối.
   let fetchMock: MockInstance<typeof fetch>;
-  beforeEach(() => { state.settings.firstRun = { dismissed: false, done: {} }; Object.assign(aiCfg().llm, { provider: 'ollama', model: 'qwen2.5:7b' }); fetchMock = vi.spyOn(globalThis, 'fetch').mockImplementation(async () => ollamaStream(sumJSON('A'))); open('#/home'); });
+  beforeEach(() => { state.settings.firstRun = { done: {} }; Object.assign(aiCfg().llm, { provider: 'ollama', model: 'qwen2.5:7b' }); fetchMock = vi.spyOn(globalThis, 'fetch').mockImplementation(async () => ollamaStream(sumJSON('A'))); open('#/home'); });
   afterEach(() => { fetchMock.mockRestore(); });
 
   /** Dừng một lần ghi mẫu trên ghi chú tự tạo (tự tóm tắt bật: tóm tắt thật bằng Ollama giả). */
@@ -328,60 +277,51 @@ describe('first-run: đọc tiến độ qua #sr-live ở đúng chỗ bước x
   }
   const summarized = (id: string) => vi.waitFor(() => expect(state.notes.find(n => n.id === id)!.versions?.length).toBeGreaterThan(0));
 
-  it('thứ tự 3 → 1 → 2: mỗi bước đọc câu của nó, bước cuối đọc câu xong cả 3', async () => {
-    open('#/tasks'); vi.advanceTimersByTime(50);
-    expect(sr()).toBe('Getting started step 3 of 3 done: Review tasks.');
+  it('ghi xong rồi tự tóm tắt: ghi bước record và summary, một thông báo chúc mừng; lần tóm tắt sau không báo lại', async () => {
     stopRec('n-a'); vi.advanceTimersByTime(50);
-    expect(sr()).toBe('Getting started step 1 of 3 done: Record a test meeting.');
-    expect(firstRunDone()).toEqual({ record: true, summary: false, tasks: true });
-    await summarized('n-a'); vi.advanceTimersByTime(50);
-    expect(sr()).toBe('All 3 steps done. You’re ready to use Tawny.');
-    expect(load().settings.firstRun?.done).toEqual({ record: true, summary: true, tasks: true });
+    expect(sr()).not.toMatch(/step/i);
+    await summarized('n-a');
+    expect(firstRunDone()).toEqual({ record: true, summary: true, tasks: false });
+    expect(load().settings.firstRun?.done).toEqual({ record: true, summary: true });
+    expect(toasts().filter(x => x.includes(FIRST))).toHaveLength(1);
+    await enhanceReal(state.notes[0], null);
+    expect(toasts().filter(x => x.includes(FIRST))).toHaveLength(1);
   });
 
-  it('thứ tự 1 → 2 → 3: bước 2 đọc câu của nó, mở Việc cần làm đọc câu xong cả 3', async () => {
-    stopRec('n-a'); await summarized('n-a'); vi.advanceTimersByTime(50);
-    expect(sr()).toBe('Getting started step 2 of 3 done: Summarize the note you recorded.');
-    open('#/tasks'); vi.advanceTimersByTime(50);
-    expect(sr()).toBe('All 3 steps done. You’re ready to use Tawny.');
-  });
-
-  it('tóm tắt bằng model trên máy: pushVersion xong trên ghi chú tự tạo thì đọc câu bước 2', async () => {
-    const f = vi.spyOn(globalThis, 'fetch').mockImplementation(async () => ollamaStream(sumJSON('A')));
-    aiCfg().llm.provider = 'ollama';
+  it('tóm tắt bằng model trên máy: pushVersion xong trên ghi chú tự tạo thì có thông báo', async () => {
     state.settings.firstRun!.done = { record: true };
     const n = own('n-a', { transcript: [['me', 'xin chào']] }); state.notes.unshift(n as any);
     await enhanceReal(state.notes[0], null);
-    f.mockRestore();
-    vi.advanceTimersByTime(50);
     expect(state.notes[0].versions?.length).toBeGreaterThan(0);
-    expect(sr()).toBe('Getting started step 2 of 3 done: Summarize the note you recorded.');
+    expect(toasts().join()).toContain(FIRST);
   });
 
-  it('xử lý nền sau khi ghi: câu tiến độ ghép sau câu của thanh xử lý trong cùng một lần đọc', () => {
+  it('dữ liệu cũ (không qua màn chào, không có firstRun): tóm tắt không có thông báo', async () => {
+    delete state.settings.firstRun;
+    const n = own('n-a', { transcript: [['me', 'xin chào']] }); state.notes.unshift(n as any);
+    await enhanceReal(state.notes[0], null);
+    expect(toasts().join()).not.toContain(FIRST);
+  });
+
+  it('xử lý nền sau khi ghi: thanh xử lý chỉ đọc câu của nó', () => {
     state.notes.unshift(own('n-a', { transcript: [['me', 'xin chào']] }) as any);
     firstRunStep('record', 'n-a');
     procStart(state.notes[0], 'Summarizing', 'Nghe lại lời thoại…'); vi.advanceTimersByTime(50);
-    expect(sr()).toBe('Summarizing: Họp của tôi Getting started step 1 of 3 done: Record a test meeting.');
+    expect(sr()).toBe('Summarizing: Họp của tôi');
   });
 
-  it('dừng ghi trên ghi chú mẫu không đánh dấu và không đọc tiến độ', () => {
+  it('dừng ghi trên ghi chú mẫu không ghi bước', () => {
     const id = state.notes[0].id; state.notes[0].transcript = [['me', 'xin chào']] as any;
     Object.assign(rec, { active: true, noteId: id, mode: 'sample', seconds: 30 });
     recStop(); vi.advanceTimersByTime(4000);
     expect(firstRunDone()).toEqual({ record: false, summary: false, tasks: false });
-    expect(sr() || '').not.toContain('Getting started step');
   });
 });
 
-describe('first-run: nút bước 2 mở ghi chú và focus Tóm tắt cuộc họp', () => {
-  it('mở ghi chú tự tạo mới nhất chưa tóm tắt, focus nút enhance, bỏ ?sum=1 khỏi địa chỉ', () => {
-    state.settings.firstRun = { dismissed: false, done: { record: true } };
+describe('mở ghi chú kèm ?sum=1: focus Tóm tắt cuộc họp', () => {
+  it('focus nút enhance, bỏ ?sum=1 khỏi địa chỉ', () => {
     state.notes.unshift(own('n-a', { transcript: [['me', 'xin chào']] }) as any);
-    open('#/home');
-    const a = $('.start-card a[href^="#/note/"]');
-    expect(a?.textContent).toBe('Open note to summarize');
-    open(a!.getAttribute('href')!);
+    open('#/note/n-a?sum=1');
     expect(location.hash).toBe('#/note/n-a');
     const b = document.activeElement as HTMLElement;
     expect(b.dataset.action).toBe('enhance');

@@ -14,7 +14,8 @@ import { fresh } from '../../src/data/store';
 import type { Note } from '../../src/data/types';
 import { onClick } from '../../src/events/click';
 import { render } from '../../src/router';
-import { sendAsk } from '../../src/screens/ask';
+import { looksLikeQuestion, sendAsk } from '../../src/screens/ask';
+import { closePalette, openPalette, pal, paletteItems, runPalette } from '../../src/overlays/palette';
 import { ollamaStream } from './helpers/llm';
 
 const $ = (s: string) => document.querySelector<HTMLElement>(s);
@@ -38,6 +39,8 @@ beforeEach(() => {
   vi.spyOn(globalThis, 'fetch').mockImplementation(async (_u: any, init: any) => { llm.calls.push(JSON.parse(String(init?.body || '{}'))); return ollamaStream(llm.answer); });
 });
 afterEach(() => { vi.clearAllTimers(); vi.useRealTimers(); vi.restoreAllMocks(); });
+// jsdom không có scrollIntoView (bảng ⌘K cuộn tới hàng đang chọn)
+Element.prototype.scrollIntoView = Element.prototype.scrollIntoView || function () {};
 
 describe('askKeywords', () => {
   it('bỏ dấu câu và từ phổ biến (en, vi), giữ chữ có dấu, không trùng', () => {
@@ -124,9 +127,13 @@ describe('citedIndexes', () => {
 });
 
 describe('Khung hỏi ở màn', () => {
-  it('Trang chủ có khung hỏi trên mọi ghi chú; màn Ghi chú chỉ có khi lọc thư mục hay nhãn', () => {
+  it('màn Hỏi Tawny (#/ask) có khung hỏi trên mọi ghi chú, Trang chủ không còn khung; màn Ghi chú chỉ có khi lọc thư mục hay nhãn', () => {
     open('#/home');
+    expect($('#ask-box')).toBeNull();
+    open('#/ask');
     expect($('#ask-box')!.dataset.scope).toBe('home');
+    expect($('#ask-box h1#ask-title')!.textContent).toBe('Ask Tawny');
+    expect(document.title).toBe('Ask Tawny · Tawny');
     expect($('#ask-scope')!.textContent).toBe(`Searches your ${state.notes.length} meetings`);
     open('#/notes');
     expect($('#ask-box')).toBeNull();
@@ -161,13 +168,13 @@ describe('Khung hỏi ở màn', () => {
 
   it('câu trả lời không trích số nào: vẫn liệt kê cuộc họp đã dùng bằng link', async () => {
     llm.answer = 'Nothing about that.';
-    open('#/home'); sendAsk('home', 'anything?'); await flush();
+    open('#/ask'); sendAsk('home', 'anything?'); await flush();
     expect($('#ask-log .bubble-ai')!.textContent).toContain('Meetings used:');
     expect(document.querySelectorAll('#ask-log .bubble-ai a.ask-cite').length).toBeGreaterThan(0);
   });
 
   it('ghi chú nguồn đã xoá: hiện tên kèm (deleted), không còn link', async () => {
-    open('#/home'); sendAsk('home', 'standup?'); await flush();
+    open('#/ask'); sendAsk('home', 'standup?'); await flush();
     const src = (state as any).ask.home[1].src[0];
     state.notes = state.notes.filter(n => n.id !== src.id); render();
     expect($('#ask-log .ask-cite.is-gone')!.textContent).toContain(`${src.title}`);
@@ -176,7 +183,7 @@ describe('Khung hỏi ở màn', () => {
 
   it('dữ liệu cũ không có state.ask (bản sao lưu trước #64) vẫn hỏi được; Xoá các câu hỏi làm trống khung', async () => {
     delete (state as any).ask;
-    open('#/home'); sendAsk('home', 'launch?'); await flush();
+    open('#/ask'); sendAsk('home', 'launch?'); await flush();
     expect((state as any).ask.home).toHaveLength(2);
     onClick({ target: $('[data-action="ask-clear"]'), preventDefault() {} });
     expect((state as any).ask.home).toBeUndefined();
@@ -185,9 +192,83 @@ describe('Khung hỏi ở màn', () => {
 
   it('Chỉ trên máy chặn model trên mạng: bong bóng báo lỗi, không gửi request, không lưu câu trả lời', async () => {
     Object.assign(aiCfg().llm, { provider: 'ollama', model: 'gpt-oss:120b-cloud' }); privCfg().localOnly = true;
-    open('#/home'); sendAsk('home', 'launch?'); await flush();
+    open('#/ask'); sendAsk('home', 'launch?'); await flush();
     expect($('#ask-log')!.textContent).toContain("Couldn't ask the model");
     expect(llm.calls).toHaveLength(0);
     expect((state as any).ask.home).toHaveLength(1);
+  });
+});
+
+/* #188: ⌘K là một ô cho cả tìm và hỏi. Hàng "Hỏi Tawny: …" mở màn #/ask và gửi câu hỏi một lần. */
+describe('⌘K: hàng Hỏi Tawny', () => {
+  const askRow = () => pal.items.findIndex((i: any) => i.ask);
+  const type = (q: string) => { pal.q = q; pal.idx = 0; pal.items = paletteItems(q); };
+
+  it('looksLikeQuestion: dấu hỏi, từ để hỏi ở đầu (en) hay cuối (vi); tên cuộc họp thì không', () => {
+    for (const q of ['Tuần này đã chốt gì?', 'tuần này đã chốt gì', 'what did we decide', 'ai làm việc này?', 'họp với khách hàng nào', 'deadline là khi nào']) expect(looksLikeQuestion(q), q).toBe(true);
+    for (const q of ['', 'standup', 'Product team standup', 'họp với Thai', 'AI models', 'gì']) expect(looksLikeQuestion(q), q).toBe(false);
+  });
+
+  it('gõ câu hỏi: "Hỏi Tawny" là hàng đầu; gõ tên ghi chú: hàng này đứng cuối, Enter vẫn mở ghi chú khớp', () => {
+    type('Tuần này đã chốt gì?');
+    expect(askRow()).toBe(0);
+    expect(pal.items[0].title).toBe('Ask Tawny: Tuần này đã chốt gì?');
+    expect(pal.items[0].group).toBe('Ask');
+    type('standup');
+    expect(pal.items[0].group).toBe('Notes');
+    expect(askRow()).toBe(pal.items.length - 1);
+    type('');
+    expect(askRow()).toBe(-1);
+  });
+
+  it('không có ghi chú nào: không có hàng Hỏi', () => {
+    state.notes = [];
+    type('Tuần này đã chốt gì?');
+    expect(askRow()).toBe(-1);
+  });
+
+  it('Enter ở hàng Hỏi: đóng bảng, mở #/ask, gửi đúng một lần, câu trả lời có link trích dẫn', async () => {
+    open('#/home');
+    openPalette(); type('Tuần này đã chốt gì?');
+    runPalette(0);
+    expect($('#palette-root')!.innerHTML).toBe('');
+    expect(location.hash).toBe('#/ask');
+    render(); // hashchange trong jsdom: router vẽ màn như khi đổi địa chỉ
+    await flush();
+    expect(llm.calls).toHaveLength(1);
+    expect((state as any).ask.home[0]).toEqual({ role: 'me', text: 'Tuần này đã chốt gì?' });
+    expect($('#ask-log .bubble-ai a.ask-cite')).not.toBeNull();
+    // Vẽ lại màn không gửi lại
+    render(); await flush();
+    expect(llm.calls).toHaveLength(1);
+  });
+
+  it('đang ở #/ask: hỏi tiếp từ ⌘K vẫn gửi (không đổi địa chỉ)', async () => {
+    open('#/ask');
+    openPalette(); type('what about pricing?'); runPalette(0); await flush();
+    expect(llm.calls).toHaveLength(1);
+    expect((state as any).ask.home[0].text).toBe('what about pricing?');
+  });
+
+  it('chưa chọn model: mở hộp chọn AI, câu hỏi nằm lại trong ô hỏi, không gửi', async () => {
+    Object.assign(aiCfg().llm, { model: '' });
+    open('#/home');
+    openPalette(); type('Tuần này đã chốt gì?'); runPalette(0); render(); await flush();
+    expect(llm.calls).toHaveLength(0);
+    expect($('#modal-root .modal')).not.toBeNull();
+    expect(($('#ask-input') as HTMLInputElement).value).toBe('Tuần này đã chốt gì?');
+    expect((state as any).ask?.home || []).toHaveLength(0);
+  });
+
+  it('đang trả lời câu trước: câu mới nằm lại trong ô hỏi, không gửi thêm', async () => {
+    let release!: () => void; const gate = new Promise<void>(r => { release = r; });
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (_u: any, init: any) => { llm.calls.push(JSON.parse(String(init?.body || '{}'))); await gate; return ollamaStream(llm.answer); });
+    open('#/ask'); sendAsk('home', 'first?');
+    openPalette(); type('second question?'); runPalette(0);
+    expect(($('#ask-input') as HTMLInputElement).value).toBe('second question?');
+    release(); await flush();
+    expect(llm.calls).toHaveLength(1);
+    expect((state as any).ask.home.filter((m: any) => m.role === 'me').map((m: any) => m.text)).toEqual(['first?']);
+    closePalette();
   });
 });

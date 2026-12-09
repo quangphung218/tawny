@@ -1,4 +1,4 @@
-import { skipSetupSteps } from '../onboard-steps';
+import { finishWelcome } from '../onboard-steps';
 import { expect, test, type Page } from '@playwright/test';
 import { PROVIDERS, aiChatCalls, connectPickSave, fakeCloudDesktop, fakeModelEndpoints, isCloud, llmSlot } from '../ai/frame';
 import { LLM_READY, LMSTUDIO, LMSTUDIO_MODELS, OLLAMA, SHORT_ID, chatCalls, enhancedTab, fakeServers, freshStart, openApp, openNote, settingsOf, toastWith } from '../ai/helpers';
@@ -182,24 +182,11 @@ for (const p of PROVIDERS) {
 
 /* ---------- Onboarding ---------- */
 
-test('OB-03 bỏ trống tên: không báo lỗi, sang bước 2; vào app thì gọi "you"', async ({ page }) => {
+test('OB-03 bỏ trống tên: không báo lỗi; vào app thì gọi "you"', async ({ page }) => {
   const errs = watchConsole(page);
   await freshStart(page);
-  await page.locator('[data-form="ob-name"] button[type="submit"]').click();
-  await expect(page.locator('.onboard .eyebrow')).toHaveText('Step 2 of 4');
-  await page.locator('#ob-agree-field label.check').click();
-  await skipSetupSteps(page);
-  await expect(page.locator('#home-title')).toHaveText(/, you$/);
+  await finishWelcome(page);
+  await expect(page.locator('#home-title')).toHaveText(/, you!?$/);
   await expect(toastWith(page, 'Welcome, you.')).toBeVisible();
   await expectLayoutSane(page, errs);
-});
-
-test('OB-06 Quay lại bước 1: tên đã nhập vẫn còn', async ({ page }) => {
-  await freshStart(page);
-  await page.locator('#ob-name').fill('Alex Morgan');
-  await page.keyboard.press('Enter');
-  await expect(page.locator('.onboard .eyebrow')).toHaveText('Step 2 of 4');
-  await page.locator('[data-action="ob-back"]').click();
-  await expect(page.locator('.onboard .eyebrow')).toHaveText('Step 1 of 4');
-  await expect(page.locator('#ob-name')).toHaveValue('Alex Morgan');
 });

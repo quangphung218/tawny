@@ -112,11 +112,12 @@ export interface Settings {
   ai?: AiSettings;
   detect?: DetectSettings;
   shortcut?: ShortcutSettings;
-  /** Thẻ Bắt đầu: chỉ tạo ở ob-finish, nên dữ liệu cũ không có và không thấy thẻ */
+  /** Người dùng đã qua màn chào (ob-finish): dải dữ liệu mẫu, nhãn Mẫu. Chỉ tạo ở ob-finish, nên dữ liệu cũ không có.
+      done: lần đầu ghi âm, tóm tắt, mở Việc cần làm trên ghi chú tự tạo (lần tóm tắt đầu có thông báo chúc mừng). */
   firstRun?: {
-    dismissed: boolean;
+    /** Thẻ Bắt đầu 3 bước (bỏ ở #190): dữ liệu cũ còn hai trường này, không còn đọc */
+    dismissed?: boolean;
     done: { record?: boolean; summary?: boolean; tasks?: boolean };
-    /** Đã vẽ thẻ chúc mừng 3/3; từ lần mở app sau thẻ không hiện nữa */
     celebrated?: boolean;
     /** Kết quả hai bước thiết lập ở onboarding (#65); thiếu ở dữ liệu cũ (coi như không bỏ qua bước nào) */
     setup?: { mic: 'ok' | 'skipped'; ai: 'ok' | 'skipped' };

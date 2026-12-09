@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { expect, test, type ElectronApplication, type Page } from '@playwright/test';
 import { launchApp, STORE_KEY, type Launched, removeTempDir } from './launch';
-import { skipSetupSteps } from '../onboard-steps';
+import { finishWelcome } from '../onboard-steps';
 
 /* Bản Markdown trong thư mục (#165) trên bản desktop: thư mục tạm, userData tạm. Hộp chọn thư mục native thay bằng hàm trả thư mục tạm.
    Tạo, sửa, đổi tên, xoá ghi chú thì file theo kịp trong 10 giây; file không đổi giữ mtime; kho hỏng thì thư mục giữ nguyên;
@@ -104,9 +104,7 @@ test('kho hỏng (mở bằng dữ liệu mẫu): thư mục Markdown giữ nguy
   await page.reload();
   // App mở bằng dữ liệu mẫu (kho cũ chép sang tawny-v1-corrupt-*), cài đặt về mặc định nên hiện onboarding. Người dùng đi hết onboarding rồi
   // vào Cài đặt chọn lại thư mục Markdown ngay trong phiên đó: không đồng bộ dữ liệu dự phòng, ghi chú thật trong thư mục không vào .trash
-  await page.locator('[data-form="ob-name"] button[type="submit"]').click();
-  await page.locator('#ob-agree-field label.check').click();
-  await skipSetupSteps(page);
+  await finishWelcome(page);
   await page.evaluate(() => { location.hash = '#/settings'; });
   await page.locator('#s-data [data-action="md-folder-pick"]').click();
   await expect(page.locator('#s-data [data-md-folder]')).toContainText(dir);
