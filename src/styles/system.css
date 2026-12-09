@@ -10,6 +10,8 @@
    · Trạng thái = chấm màu + chữ, không viền, không nền.
    · Thẻ phẳng: viền 1px --line, bo 16, không bóng. Chỉ lớp nổi (menu, hộp thoại, bảng lệnh, thẻ báo) có --lift.
    · Chữ năm cỡ: 30 (tiêu đề màn) · 20 (mục) · 16 (đọc) · 15 (UI, nút) · 13 (meta). Không viết hoa toàn bộ.
+     Ngoại lệ: nhãn thanh điều hướng dưới (.bn-item, chỉ hiện ở khổ hẹp) giữ 12px của prototype. Ở 360px mỗi ô rộng 66px,
+     "Trang chủ" 13px tràn ô (narrow.spec.ts đỏ trên Linux CI, font fallback rộng hơn).
    · Bo góc: 10 (control) · 16 (thẻ) · tròn (avatar).
    · Màu: --brand = hành động chính và mục đang chọn; --sun = thời gian ("sắp", "tiếp theo"); --danger = ghi âm và xoá.
    ===================================================================== */
@@ -45,7 +47,6 @@
 :where([data-ds="calm"]) .eyebrow { color: var(--ink-2); }
 /* Chữ UI: nút, chip, mục điều hướng, tab, nhãn ô nhập, ô nhập */
 :where([data-ds="calm"]) .btn, :where([data-ds="calm"]) .btn-sm, :where([data-ds="calm"]) .chip, :where([data-ds="calm"]) .nav-item, :where([data-ds="calm"]) .folder-item, :where([data-ds="calm"]) .tab, :where([data-ds="calm"]) .search-trigger, :where([data-ds="calm"]) .input, :where([data-ds="calm"]) .field > label, :where([data-ds="calm"]) .field > .label, :where([data-ds="calm"]) .palette-input input, :where([data-ds="calm"]) .segmented button { font-size: var(--t-ui); }
-:where([data-ds="calm"]) .bn-item { font-size: var(--t-meta); }
 :where([data-ds="calm"]) .icon { width: 20px; height: 20px; }
 :where([data-ds="calm"]) .icon-sm { width: 18px; height: 18px; }
 
@@ -156,4 +157,4 @@
 :where([data-ds="calm"]) .toast-success { box-shadow: inset 4px 0 0 var(--dot-done), var(--lift); }
 :where([data-ds="calm"]) .toast-error { box-shadow: inset 4px 0 0 var(--danger), var(--lift); }
 :where([data-ds="calm"]) .toast-info { box-shadow: inset 4px 0 0 var(--brand), var(--lift); }
-/* Thanh Đang họp giữ sticker: khi đang ghi, nó là điểm nhấn duy nhất ngoài nút chính */
+/* Không đè .recbar: thanh Đang họp giữ sticker, khi đang ghi nó là điểm nhấn duy nhất ngoài nút chính */
