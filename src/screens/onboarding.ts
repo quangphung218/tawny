@@ -1,6 +1,6 @@
 import { autoProbe, probeLocal, quick, quickInUse } from '../ai/quick-setup';
 import { sttLabel } from '../ai/providers';
-import { aiCfg } from '../config/ai';
+import { aiCfg, peekAI } from '../config/ai';
 import { bundledWhisper } from '../config/platform';
 import { $, esc, icon } from '../core/dom';
 import { morph } from '../core/morph';
@@ -32,7 +32,8 @@ export function obSetup() { return { mic: 'skipped', ai: aiCfg().llm.model ? 'ok
 export function obName() { const inp = $('#ob-name') as HTMLInputElement | null; return (inp ? inp.value : ob.name).trim(); }
 
 /* ---------- Thẻ Lời thoại ---------- */
-const wantsModel = () => !!bundledWhisper() && aiCfg().stt.provider === 'local-stt';
+/* Hàm vẽ đọc cấu hình bằng peekAI, không ghi kho. obSetup (lúc bấm Bắt đầu) vẫn dùng aiCfg. */
+const wantsModel = () => !!bundledWhisper() && peekAI().stt.provider === 'local-stt';
 function sttStatus() {
   if (wantsModel() && whisperModelMissingNow()) {
     const r = recommendedModel();
@@ -43,12 +44,12 @@ function sttStatus() {
       return { ok: false, text, btn };
     }
   }
-  const local = aiCfg().stt.provider === 'local-stt';
-  return { ok: true, text: local ? t('onboarding.stt.ready', { name: esc(sttLabel()) }) : t('onboarding.stt.browser'), btn: '' };
+  const a = peekAI(); const local = a.stt.provider === 'local-stt';
+  return { ok: true, text: local ? t('onboarding.stt.ready', { name: esc(sttLabel(a)) }) : t('onboarding.stt.browser'), btn: '' };
 }
 /* ---------- Thẻ Tóm tắt ---------- */
 function llmStatus() {
-  const using = quickInUse();
+  const using = quickInUse(peekAI());
   if (using) return { ok: true, text: t('onboarding.llm.using', { model: esc(using) }) };
   if (!autoProbe()) return { ok: false, text: t('onboarding.llm.web') };
   if (quick.checking || !quick.found) return { ok: false, text: t('onboarding.llm.checking') };

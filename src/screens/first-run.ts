@@ -1,4 +1,4 @@
-import { aiCfg } from '../config/ai';
+import { peekAI } from '../config/ai';
 import { bundledWhisper } from '../config/platform';
 import { onModels, pct, recommendedModel, whisperModelMissingNow } from '../desktop/model-status';
 import { announce } from '../core/announce';
@@ -102,7 +102,7 @@ export function announceFirstRun(msg = '') { if (msg) announce(msg); }
    một dải mời tải model nên dùng, kèm tiến độ (trước #190 dải này nằm trong thẻ Bắt đầu). Màn chào có thẻ Lời thoại riêng
    (onboarding.ts). Khung #start-model luôn được vẽ (ẩn khi không cần) để sự kiện tiến độ vá đúng phần tử này (patchModelItem),
    không render lại màn chính. */
-const wantsModel = () => !!bundledWhisper() && aiCfg().stt.provider === 'local-stt';
+const wantsModel = () => !!bundledWhisper() && peekAI().stt.provider === 'local-stt';
 export function modelItemInner() {
   if (!wantsModel() || !whisperModelMissingNow()) return '';
   const r = recommendedModel(); if (!r) return '';

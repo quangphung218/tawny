@@ -2,7 +2,7 @@ import { freezeTime, mem, mountApp } from './helpers/env';
 import { netError, stubChat } from './helpers/llm';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { pickQuick, probeLocal, quick } from '../../src/ai/quick-setup';
-import { aiCfg } from '../../src/config/ai';
+import { aiCfg, defaultAI, peekAI } from '../../src/config/ai';
 import { replaceState, state } from '../../src/core/state';
 import { fresh } from '../../src/data/store';
 import { onClick, wipeAll } from '../../src/events/click';
@@ -129,6 +129,18 @@ describe('thẻ Tóm tắt: dò Ollama/LM Studio không khoá nút Bắt đầu'
     release();
     await vi.waitFor(() => expect(quick.checking).toBe(false));
     expect($('#onboard-root')!.innerHTML).toBe('');
+  });
+
+  it('vẽ màn chào và dò trên desktop không chuyển đổi hay ghi cấu hình AI (hàm vẽ không ghi kho)', async () => {
+    // Dữ liệu cũ: lời thoại còn "browser". aiCfg() đổi sang whisper.cpp và ghi cả kho; màn chào chỉ đọc qua peekAI()
+    state.settings.ai = defaultAI();
+    (window as any).tawny = { platform: 'darwin', http: { fetch: vi.fn(async () => { throw new TypeError('net'); }), abort: vi.fn() } };
+    resetOnboarding(); quick.found = null; render();
+    await vi.waitFor(() => expect(quick.checking).toBe(false));
+    expect(quick.found).not.toBeNull();
+    expect(state.settings.ai!.stt.provider).toBe('browser');
+    // Thẻ Lời thoại vẫn tả cấu hình sau chuyển đổi (whisper.cpp trên máy)
+    expect(peekAI().stt.provider).toBe('local-stt');
   });
 
   it('tìm thấy Ollama: thẻ báo tên, chọn model sau; dò không ghi gì vào cấu hình', () => {
