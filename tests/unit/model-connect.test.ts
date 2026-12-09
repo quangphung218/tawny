@@ -280,7 +280,7 @@ describe('Chưa chọn model tóm tắt', () => {
     enhance(n.id);
     vi.advanceTimersByTime(5000);
     expect(modalTitle()).toBe('No AI set up for summaries');
-    expect(document.querySelector('.modal a[href="#/settings/ai"]')!.textContent).toContain('Open AI models');
+    expect(document.querySelector('.modal a[href="#/settings/ai"]')!.textContent).toContain('Open Settings › AI models');
     expect(document.querySelector('.modal-foot [data-action="sum-local"]')!.textContent).toContain('Make a quick summary');
     expect(n.enhanced).toBeNull();
   });

@@ -29,7 +29,7 @@ const vi: AreaShape<'common'> = {
   me: 'Tôi',
   you: 'bạn',
   closeNotice: 'Đóng thông báo',
-  openAiModels: 'Mở Model AI',
+  openAiModels: 'Mở Cài đặt › Model AI',
   aiModels: 'Model AI',
   minutes: '{count} phút',
   seconds: '{count} giây',

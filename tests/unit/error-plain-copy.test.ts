@@ -89,6 +89,13 @@ describe('whisperHelpHtml', () => {
     expect(shown(whisperHelpHtml(reason))).toBe('Chưa kết nối được whisper.cpp trên máy này. Mở server rồi bấm Thử lại.');
   });
 
+  it('#208 server tự chạy ở máy khác: không nói "trên máy này"', () => {
+    desktop(null); aiCfg().stt.endpoint = 'http://192.168.1.20:8080';
+    expect(shown(whisperHelpHtml(reason))).toBe('Couldn’t connect to the whisper.cpp server. Check that the computer running it is on, then click Try again.');
+    aiCfg().stt.endpoint = 'http://127.0.0.1:8080';
+    expect(shown(whisperHelpHtml(reason))).toMatch(/on this computer/);
+  });
+
   it('lỗi server: mã lỗi và nội dung trả về nằm trong Chi tiết', () => {
     const h = whisperHelpHtml(reason, 'PLAIN', '<p>Error <strong>500</strong></p><pre class="w-err">boom</pre>');
     expect(shown(h)).toBe('PLAIN');

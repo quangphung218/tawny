@@ -236,7 +236,10 @@ export function onClick(e) {
     case 'folder-delete': removeFolder(btn.dataset.folder); break;
     case 'note-folder-pick': { const fid = btn.dataset.folder || ''; const f = folderOf(fid); moveNote(n, fid); n.folderSuggest = null; save(); render(); toast(f ? t('events.folder.moved', { name: esc(f.name) }) : t('events.folder.removed'), 'success', 2200); break; }
     case 'notes-filter': ui.notesFilter = btn.dataset.value; render(); break;
-    case 'notes-folder': ui.notesFolder = btn.dataset.value; render(); break;
+    case 'notes-folder': { // #208: bấm chip thư mục để bỏ lọc thì chip mất; focus về chip lọc đang chọn, không nhảy sang chip nhãn
+      const fromChip = btn.classList.contains('folder-chip'); ui.notesFolder = btn.dataset.value; render();
+      if (fromChip) ($('#view [data-action="notes-filter"].is-active') as HTMLElement | null)?.focus();
+      break; }
     case 'notes-tag': ui.notesTag = ui.notesTag === btn.dataset.value ? '' : btn.dataset.value; render(); break; // bấm lại nhãn đang lọc là bỏ lọc
     case 'notes-more': { // Trang tiếp theo của màn Ghi chú (#72). Hết trang thì nút mất: focus sang dòng đầu vừa thêm
       const before = $$('#view .note-row').length; ui.notesPage = { ...ui.notesPage, n: (ui.notesPage ? ui.notesPage.n : NOTES_PAGE) + NOTES_PAGE }; render();

@@ -28,7 +28,7 @@ export default {
   me: 'Me',
   you: 'you',
   closeNotice: 'Close notification',
-  openAiModels: 'Open AI models',
+  openAiModels: 'Open Settings › AI models',
   aiModels: 'AI models',
   minutes: '{count, plural, one {# minute} other {# minutes}}',
   seconds: '{count, plural, one {# second} other {# seconds}}',

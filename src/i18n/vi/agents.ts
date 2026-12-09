@@ -31,7 +31,7 @@ const vi: AreaShape<'agents'> = {
   'run.title': 'Gửi cho agent',
   'run.agent': 'Agent',
   'run.noAgents': 'Máy này chưa có agent nào. Cài một agent, hoặc thêm lệnh ở Model AI.',
-  'run.openAi': 'Mở Model AI',
+  'run.openAi': 'Mở Cài đặt › Model AI',
   'run.dir': 'Thư mục làm việc',
   'run.dirNone': 'Chưa chọn thư mục',
   'run.dirPick': 'Chọn thư mục…',

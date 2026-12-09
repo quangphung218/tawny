@@ -29,7 +29,7 @@ test('TT-Q01 bấm Tóm tắt khi chưa chọn model: hộp "Chưa có AI để 
   await typeNotes(q, '\nTuyển thêm 2 kế toán trong tháng 11.');
   await p.locator('.toolbar [data-action="enhance"]').click();
   await expect(modal(p).locator('#modal-title')).toHaveText('Chưa có AI để tóm tắt');
-  await modal(p).getByRole('link', { name: 'Mở Model AI' }).or(modal(p).getByRole('button', { name: 'Mở Model AI' })).click();
+  await modal(p).getByRole('link', { name: 'Mở Cài đặt › Model AI' }).or(modal(p).getByRole('button', { name: 'Mở Cài đặt › Model AI' })).click();
   await expect(p).toHaveURL(/#\/ai/);
   expect((await q.note(id)).raw).toContain('Tuyển thêm 2 kế toán');
 });

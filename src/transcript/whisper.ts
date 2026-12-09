@@ -94,8 +94,13 @@ export function whisperWhereText(elapsed: string) {
 /** Hộp lỗi whisper.cpp (#191): một câu cho người dùng và nút Thử lại ở chân hộp. Lý do kỹ thuật, cổng, lệnh chạy server và địa chỉ
     nằm trong phần Chi tiết thu gọn. plain: câu cho người dùng, mặc định theo server đóng gói hay server tự chạy;
     extra: HTML đặt đầu phần Chi tiết (mã lỗi, nội dung server trả về). */
-export function whisperHelpHtml(reason, plain = usesBundled() ? t('transcript.whisper.plainBundled') : t('transcript.whisper.plainOwn'), extra = '') {
+export function whisperHelpHtml(reason, plain = defaultPlain(), extra = '') {
   return `<div class="od-stack" style="--od-gap:12px"><p>${plain}</p>${detailsHtml(`${extra}<p>${reason}</p>${whisperStepsHtml()}`)}</div>`;
+}
+/** #208: server tự chạy ở máy khác thì không nói "trên máy này" */
+function defaultPlain() {
+  if (usesBundled()) return t('transcript.whisper.plainBundled');
+  return whisperOnDevice(whisperURL()) ? t('transcript.whisper.plainOwn') : t('transcript.whisper.plainRemote');
 }
 function whisperStepsHtml() {
   if (isDesktop()) {

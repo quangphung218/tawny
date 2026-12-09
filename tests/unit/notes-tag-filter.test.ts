@@ -47,6 +47,15 @@ describe('Mục Nhãn ở màn Ghi chú', () => {
     expect(rows()).toBe(total);
   });
 
+  it('#208 bấm chip thư mục để bỏ lọc: focus về chip lọc đang chọn, không sang chip nhãn', () => {
+    click(sideFolder('ca-nhan'));
+    const chip = $('#view .folder-chip') as HTMLElement; chip.focus();
+    click(chip);
+    expect(ui.notesFolder).toBe('all');
+    expect(document.activeElement?.getAttribute('data-action')).toBe('notes-filter');
+    expect(document.activeElement?.classList.contains('is-active')).toBe(true);
+  });
+
   it('kết hợp với thư mục; không còn ghi chú nào thì empty state nêu nhãn, Xoá bộ lọc bỏ cả nhãn', () => {
     click(tagBtn('ideas'));
     expect(rows()).toBe(2);
