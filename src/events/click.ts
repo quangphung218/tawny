@@ -47,7 +47,7 @@ import { clearableSample, clearSample, clearSampleFolders, dropSampleAudio, rest
 import { acceptNoteFolderSuggest, dismissNoteFolderSuggest } from '../screens/folder-suggest';
 import { folderMenu, menuNewFolder, removeFolder, startFolderEdit } from '../screens/folders';
 import {
-  exportMenu, focusTLine, tScrollBehavior, noteMenu, redoModal, redoPicked, redoRefresh, sendChat, templatePicker, transcriptSrt, transcriptTxt,
+  exportMenu, focusTLine, tScrollBehavior, noteMenu, redoModal, redoPicked, redoRefresh, sendChat, templatePicker, transcriptSrt, transcriptTxt, versionMenu,
 } from '../screens/editor';
 import { allNotesFileName, noteMarkdown, slackText, summaryFileName, summaryHtml, summaryMarkdown } from '../export';
 import { NOTES_PAGE } from '../screens/notes';
@@ -160,7 +160,8 @@ export function onClick(e) {
     case 't-stale-redo': enhance(noteId); break;
     case 'open-palette': openPalette(); break;
     case 'new-rec': recNow(); break;
-    case 'ver-step': { const vs = versionsOf(n); const cur = (ui.viewVer || {})[n.id] || n.vActive; let i = vs.findIndex(v => v.id === cur) + (+btn.dataset.dir); i = Math.max(0, Math.min(vs.length - 1, i)); ui.viewVer = { ...(ui.viewVer || {}), [n.id]: vs[i].id === n.vActive ? null : vs[i].id }; render(); const b = $(`[data-action="ver-step"][data-dir="${esc(btn.dataset.dir)}"]`); if (b && b.getAttribute('aria-disabled') !== 'true') b.focus(); break; }
+    case 'ver-menu': versionMenu(noteId, btn); break;
+    case 'ver-view': ui.viewVer = { ...(ui.viewVer || {}), [n.id]: btn.dataset.id === n.vActive ? null : btn.dataset.id }; render(); { const b = $('[data-action="ver-menu"]'); if (b) b.focus(); } break;
     case 'ver-use': useVersion(n, btn.dataset.id); save(); render(); toast(t('events.version.used'), 'success', 3500); break;
     case 'ver-compare': openCompare(n); break;
     case 'ver-redo': redoModal(n); break;

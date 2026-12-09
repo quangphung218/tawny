@@ -1,7 +1,7 @@
 import { expect, test, type Page, type Route } from '@playwright/test';
 import {
   CHAT_ANSWER, DONE_ID, LLM_READY, LMSTUDIO, LONG_ID, LONG_PARTS, OLLAMA, SHORT_ID, chatCalls, enhancedTab, fakeServers, longNote, modal, noteOf, openApp, openNote,
-  seedNotes, settingsOf, summaryOf, toastWith, watchTexts, watched,
+  seedNotes, settingsOf, summaryOf, toastWith, versionMenu, clickSummarize, watchTexts, watched,
 } from '../ai/helpers';
 import { aiChatCalls, fakeCloudDesktop } from '../ai/frame';
 import { NET_ABORT, expectLayoutSane, watchConsole } from './guard';
@@ -13,6 +13,7 @@ const A = 'qwen2.5:7b';
 const B = 'llama3.1:8b';
 const C = 'gemma2:9b';
 const enhanceBtn = (page: Page) => page.locator('.toolbar [data-action="enhance"]');
+const runSummary = (page: Page) => clickSummarize(page);
 /** Đang dùng OpenAI sau khi Kết nối và chọn model, như LLM_READY cho Ollama */
 const CLOUD_MODEL = 'gpt-4.1';
 const CLOUD_READY = { privacy: { localOnly: false }, ai: { llm: { provider: 'openai', model: CLOUD_MODEL, endpoint: '' }, profiles: { openai: { model: CLOUD_MODEL } }, pstatus: { openai: { ok: true, models: [CLOUD_MODEL, 'gpt-4o-mini'], at: 0 } } }, detect: { calendar: false } };
@@ -31,24 +32,24 @@ async function ollamaReplies(page: Page, replies: string[]) {
   return calls;
 }
 async function summarize(page: Page) {
-  await enhanceBtn(page).click();
+  await runSummary(page);
   await expect(enhancedTab(page)).toHaveAttribute('aria-selected', 'true', { timeout: 10_000 });
   await expect(page.locator('#modal-root')).toBeEmpty();
 }
 async function openRedo(page: Page) {
-  await page.locator('[data-action="ver-redo"]').click();
+  await versionMenu(page, 'ver-redo');
   await expect(modal(page).locator('#modal-title')).toHaveText('Try another model');
 }
 const pick = (page: Page, m: string) => modal(page).locator(`[data-action="redo-pick"][data-model="${m}"]`).click();
 
 /* ---------- Tóm tắt một model ---------- */
 
-test('TT-01 chưa có gì để tóm tắt: nút mờ có lý do đọc được; ⌘/Ctrl+Enter báo "Chưa có gì để tóm tắt…"', async ({ page }) => {
+test('TT-01 chưa có gì để tóm tắt: không có nút Tóm tắt, Ghi âm là nút chính (#186); ⌘/Ctrl+Enter báo "Chưa có gì để tóm tắt…"', async ({ page }) => {
   await openApp(page, { settings: LLM_READY });
   await seedNotes(page, [{ id: 'n-blank', title: 'Ghi chú trống', date: '2026-10-02', start: '13:40', end: '', calendar: false, attendees: ['me'], folder: 'ca-nhan', tags: [], template: 'general', duration: 0, raw: '', transcript: [], enhanced: null }]);
   await openNote(page, 'n-blank');
-  await expect(enhanceBtn(page)).toHaveAttribute('aria-disabled', 'true');
-  await expect(enhanceBtn(page).locator('.sr-only')).toHaveText('. Type notes or record first');
+  await expect(enhanceBtn(page)).toHaveCount(0);
+  await expect(page.locator('.toolbar [data-action="rec-start"]')).toHaveClass(/btn-primary/);
   await page.locator('#view').focus();
   await page.keyboard.press('ControlOrMeta+Enter');
   await expect(toastWith(page, 'Nothing to summarize yet. Type a few lines or record first.')).toBeVisible({ timeout: 2_000 });
@@ -59,14 +60,14 @@ test('TT-02 nhà cung cấp trên mạng (OpenAI): tóm tắt gọi thật qua t
   await fakeCloudDesktop(page, { delay: 30 });
   await openApp(page, { settings: CLOUD_READY });
   await openNote(page, SHORT_ID);
-  await enhanceBtn(page).click();
+  await runSummary(page);
   await expect(modal(page).locator('#modal-title')).toHaveText('Summarizing the meeting');
   await expect(modal(page).locator('#process-title')).toHaveText(`OpenAI · ${CLOUD_MODEL} is writing…`);
   await expect(modal(page).locator('#llm-progress')).toHaveText('Sending notes and transcript to OpenAI.');
   await expect(modal(page).locator('.process-step')).toHaveCount(0);
   await expect(enhancedTab(page)).toHaveAttribute('aria-selected', 'true', { timeout: 10_000 });
   await expect(page.locator('.enh-hint')).not.toContainText('Sample result');
-  await expect(page.locator('.ver-info')).toContainText(`Created by OpenAI · ${CLOUD_MODEL}`);
+  await expect(page.locator('.ver-pick')).toContainText(`OpenAI · ${CLOUD_MODEL}`);
   await expect(page.locator('[data-enh="summary"]')).toContainText(`Bản tóm tắt của ${CLOUD_MODEL}`);
   const calls = await aiChatCalls(page);
   expect(calls).toHaveLength(1);
@@ -81,7 +82,7 @@ test('TT-02 key sai (401) qua nhà cung cấp trên mạng: hộp "Couldn’t su
   await openApp(page, { settings: CLOUD_READY });
   await openNote(page, DONE_ID);
   const before = await noteOf(page, DONE_ID);
-  await enhanceBtn(page).click();
+  await runSummary(page);
   await expect(modal(page).locator('#modal-title')).toHaveText('Couldn\'t summarize', { timeout: 10_000 });
   await expect(modal(page)).toContainText('The key is invalid or has been revoked.');
   await expect(modal(page).locator('.modal-foot > *')).toHaveText(['Open AI models', 'Make a quick summary', 'Try again']);
@@ -96,7 +97,7 @@ test('TT-02 key sai (401) qua nhà cung cấp trên mạng: hộp "Couldn’t su
 test('TT-02 bản web (không có cầu nối desktop): tóm tắt qua nhà cung cấp trên mạng báo cần bản desktop, không có kết quả mẫu', async ({ page }) => {
   await openApp(page, { settings: CLOUD_READY });
   await openNote(page, SHORT_ID);
-  await enhanceBtn(page).click();
+  await runSummary(page);
   await expect(modal(page).locator('#modal-title')).toHaveText('Couldn\'t summarize', { timeout: 10_000 });
   await expect(modal(page)).toContainText('Connecting to OpenAI needs the Tawny desktop app.');
   expect((await noteOf(page, SHORT_ID)).enhanced).toBeNull();
@@ -107,12 +108,12 @@ test('TT-04 LM Studio, lời thoại ngắn: gọi một lần /v1/chat/completi
   const lms = { provider: 'oai-local', model: 'qwen2.5-7b-instruct', endpoint: LMSTUDIO + '/v1' };
   await openApp(page, { settings: { ai: { llm: lms, profiles: { 'oai-local': { model: lms.model, endpoint: lms.endpoint } }, pstatus: { 'oai-local': { ok: true, models: [lms.model], at: 0 } } } } });
   await openNote(page, SHORT_ID);
-  await enhanceBtn(page).click();
+  await runSummary(page);
   await expect(modal(page).locator('#process-title')).toHaveText('LM Studio · qwen2.5-7b-instruct is writing…');
   await expect(modal(page).locator('.chunk-steps')).toHaveCount(0);
   await expect(enhancedTab(page)).toHaveAttribute('aria-selected', 'true', { timeout: 10_000 });
   expect(chatCalls(srv).map(c => [c.server, c.path])).toEqual([['lmstudio', '/v1/chat/completions']]);
-  await expect(page.locator('.ver-info')).toContainText('LM Studio · qwen2.5-7b-instruct');
+  await expect(page.locator('.ver-pick')).toContainText('LM Studio · qwen2.5-7b-instruct');
 });
 
 test('TT-07 JSON sai, viết lại được: báo "The result wasn’t in the right format. Asking the model to rewrite it…", rồi lưu phiên bản', async ({ page }) => {
@@ -134,7 +135,7 @@ test('TT-08 JSON sai cả hai lần: hộp lỗi kèm ~300 ký tự đầu, bả
   await openApp(page, { settings: LLM_READY });
   await openNote(page, DONE_ID);
   const before = await noteOf(page, DONE_ID);
-  await enhanceBtn(page).click();
+  await runSummary(page);
   await expect(modal(page).locator('#modal-title')).toHaveText('Couldn\'t summarize', { timeout: 10_000 });
   await expect(modal(page)).toContainText('in the wrong format');
   await expect(modal(page).locator('pre.w-err')).toHaveText(bad.slice(0, 300));
@@ -153,7 +154,8 @@ test('TT-10 phiên bản thứ hai: "Phiên bản 2/2", việc đã tick vẫn t
   await task.locator('label.check').click();
   await expect(task.locator('input')).toBeChecked();
   await summarize(page);
-  await expect(page.locator('.ver-info')).toContainText('Version 2/2 · in use');
+  await expect(page.locator('.ver-pick')).toContainText('Version 2/2');
+  await expect(page.locator('.ver-old')).toHaveCount(0);
   await expect(page.locator('.action-row', { hasText: 'Gửi kế hoạch chi tiết' }).locator('input')).toBeChecked();
   await expectLayoutSane(page, errs);
 });
@@ -187,19 +189,21 @@ test('TT-12 + SS-03 Try another model với 1 model rồi dùng lại bản cũ:
   await expect(modal(page).locator('#redo-go')).toHaveText('Run with this model');
   srv.calls.length = 0;
   await modal(page).locator('#redo-go').click();
-  await expect(page.locator('.ver-info')).toContainText('Version 2/2 · in use', { timeout: 10_000 });
-  await expect(page.locator('.ver-info')).toContainText(`Ollama · ${B}`);
+  await expect(page.locator('.ver-pick')).toContainText('Version 2/2', { timeout: 10_000 });
+  await expect(page.locator('.ver-old')).toHaveCount(0);
+  await expect(page.locator('.ver-pick')).toContainText(`Ollama · ${B}`);
   expect(chatCalls(srv).map(c => c.model)).toEqual([B]);
 
   // TT-12: xem bản trước, chỉ xem
-  await page.locator('[data-action="ver-step"][data-dir="-1"]').click();
+  await versionMenu(page, 'ver-view'); // bản đầu trong menu là bản 1/2
   await expect(page.locator('.enhanced')).toHaveClass(/is-old/);
   await expect(page.locator('.enh-hint')).toContainText('Older version, view only.');
   await expect(page.locator('[data-enh="summary"]')).toHaveAttribute('contenteditable', 'false');
   await expect(page.locator('.action-row input').first()).toBeDisabled();
   await page.locator('[data-action="ver-use"]').click();
   await expect(toastWith(page, 'Set as the main version.')).toBeVisible();
-  await expect(page.locator('.ver-info')).toContainText('Version 1/2 · in use');
+  await expect(page.locator('.ver-pick')).toContainText('Version 1/2');
+  await expect(page.locator('.ver-old')).toHaveCount(0);
   await page.locator('#sidebar .nav-item[href="#/tasks"]').click();
   await expect(page.locator('.task-row', { hasText: `Việc riêng của ${A}` })).toHaveCount(1);
   await expect(page.locator('.task-row', { hasText: `Việc riêng của ${B}` })).toHaveCount(0);
@@ -222,7 +226,7 @@ test('TT-14 mốc thời gian, không có file: khung Lời thoại cuộn tới
   await expect(page.locator('#transcript-list .t-line.is-flash')).toHaveCount(1);
   await expect(page.locator('#transcript-list .t-line.is-flash')).toHaveCount(0, { timeout: 5_000 });
   // Đang mở Hỏi đáp
-  await page.locator('.toolbar [data-action="toggle-chat"]').click();
+  await page.locator('#side-pane [data-action="toggle-chat"]').click();
   await expect(page.locator('#side-pane .pane-head h2')).toHaveText('Ask about meeting');
   await seek.click();
   await expect(page.locator('#side-pane .pane-head h2')).toHaveText('Transcript');
@@ -252,9 +256,11 @@ test('SS-01 chưa thử kết nối: thanh phiên bản không có nút Try anot
   await openApp(page);
   await openNote(page, DONE_ID);
   await enhancedTab(page).click();
-  await expect(page.locator('.ver-bar')).toBeVisible();
-  await expect(page.locator('.ver-info')).toContainText('Sample');
+  await expect(page.locator('.ver-pick')).toContainText('Sample');
+  await page.locator('.ver-pick').click();
+  await expect(page.locator('[role="menu"] [data-action="ver-view"]')).toHaveCount(1);
   await expect(page.locator('[data-action="ver-redo"]')).toHaveCount(0);
+  await page.keyboard.press('Escape');
   await expectLayoutSane(page);
 });
 
@@ -262,7 +268,8 @@ test('SS-01 đã thử kết nối: thanh phiên bản có nút Try another mode
   await openApp(page, { settings: LLM_READY });
   await openNote(page, DONE_ID);
   await enhancedTab(page).click();
-  await expect(page.locator('.ver-bar [data-action="ver-redo"]')).toHaveText('Try another model');
+  await page.locator('.ver-pick').click();
+  await expect(page.locator('[role="menu"] [data-action="ver-redo"]')).toHaveText('Try another model');
 });
 
 test('SS-02 + SS-05 chưa tích gì: nút "Choose a model" bị vô hiệu; tích model thứ 3 thì không được và có thông báo', async ({ page }) => {
@@ -347,7 +354,7 @@ test('SS-11 Chạy lại bên lỗi sau khi cài lại model: chạy một model
 /* ---------- Hỏi đáp ---------- */
 
 async function openChat(page: Page) {
-  await page.locator('.toolbar [data-action="toggle-chat"]').click();
+  await page.locator('#side-pane [data-action="toggle-chat"]').click();
   await expect(page.locator('#chat-input')).toBeFocused();
 }
 async function ask(page: Page, q: string) {
@@ -395,7 +402,7 @@ test('HD-06 model riêng cho Hỏi đáp: câu trả lời ghi model nhỏ, tóm
   await ask(page, 'Cuộc họp chốt gì?');
   await expect(page.locator('#chat-log .bubble-ai .bubble-by').last()).toHaveText(`Ollama · ${C}`);
   await summarize(page);
-  await expect(page.locator('.ver-info')).toContainText(`Ollama · ${A}`);
+  await expect(page.locator('.ver-pick')).toContainText(`Ollama · ${A}`);
   expect(chatCalls(srv).map(c => [c.kind, c.model])).toEqual([['chat', C], ['summary', A]]);
 });
 

@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { DONE_ID, enhancedTab, fakeServers, freshStart, modal, openNote, testLlmConnection } from './ai/helpers';
+import { DONE_ID, enhancedTab, fakeServers, freshStart, modal, openNote, testLlmConnection, versionMenu } from './ai/helpers';
 import { BASE_SETTINGS, FAKE_MEDIA_ARGS, openApp, recordFromHome } from './recording/helpers';
 
 // Vẽ lại từng phần ở onboarding, hộp thoại, menu kéo, #cmp-body và khung lời thoại lúc đang ghi:
@@ -53,7 +53,7 @@ test('hộp thoại: "Running 2 models" chuyển sang "Compare" tại chỗ; đ�
   await testLlmConnection(page);
   await openNote(page, DONE_ID);
   await enhancedTab(page).click();
-  await page.locator('[data-action="ver-redo"]').click();
+  await versionMenu(page, 'ver-redo');
   await expect(modal(page).locator('#modal-title')).toHaveText('Try another model');
   for (const m of ['qwen2.5:7b', 'llama3.1:8b']) await modal(page).locator(`[data-action="redo-pick"][data-model="${m}"]`).click();
   await modal(page).locator('#redo-go').click();

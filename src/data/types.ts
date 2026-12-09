@@ -112,6 +112,8 @@ export interface Settings {
   ai?: AiSettings;
   detect?: DetectSettings;
   shortcut?: ShortcutSettings;
+  /** Đã thấy dòng gợi ý sửa bản tóm tắt (#186): từ lần sau không hiện */
+  enhHintSeen?: boolean;
   /** Người dùng đã qua màn chào (ob-finish): dải dữ liệu mẫu, nhãn Mẫu. Chỉ tạo ở ob-finish, nên dữ liệu cũ không có.
       done: lần đầu ghi âm, tóm tắt, mở Việc cần làm trên ghi chú tự tạo (lần tóm tắt đầu có thông báo chúc mừng). */
   firstRun?: {

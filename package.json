@@ -44,7 +44,8 @@
     "docs:video": "node scripts/docs-demo-video.mjs"
   },
   "dependencies": {
-    "electron-updater": "^6.8.11"
+    "electron-updater": "^6.8.11",
+    "js-yaml": "^4.1.0"
   },
   "devDependencies": {
     "@electron/fuses": "^1.8.0",

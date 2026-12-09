@@ -287,7 +287,7 @@ describe('tiến độ tải và bước kiểm (#198)', () => {
     await c.check();
     expect(states.filter(s => s.status === 'downloading').map(s => s.progress)).toEqual([undefined, 0, 100]);
   });
-  it.each([['verify', 'verify'], ['disk', 'disk'], ['install', 'install'], ['network', 'network']] as const)('UpdateError %s: lỗi mang lý do %s', async (kind, want) => {
+  it.each([['verify', 'verify'], ['disk', 'disk'], ['install', 'install'], ['network', 'network'], ['signature', 'signature']] as const)('UpdateError %s: lỗi mang lý do %s', async (kind, want) => {
     const { c } = setup({ mode: 'install', remote: '0.2.0', download: vi.fn().mockRejectedValue(new UpdateError(kind, 'x')) });
     await c.check();
     expect(c.state()).toMatchObject({ status: 'error', version: '0.2.0', error: want });
@@ -314,6 +314,49 @@ describe('tiến độ tải và bước kiểm (#198)', () => {
     expect(c.state()).toMatchObject({ status: 'error', version: '0.2.0' });
     expect(c.state().error).toBeUndefined();
     expect(c.download()).toBe(true);
+  });
+});
+
+describe('macOS: latest-mac.yml thiếu hay sai chữ ký (lỗi signature)', () => {
+  const unsigned = () => vi.fn().mockRejectedValue(new UpdateError('signature', 'missing signature'));
+  it('báo lỗi signature kèm phiên bản, Release page mở trang release', async () => {
+    const { c, deps } = setup({ mode: 'install', remote: '0.2.0', download: unsigned() });
+    await c.check();
+    expect(c.state()).toMatchObject({ status: 'error', version: '0.2.0', error: 'signature' });
+    expect(c.download()).toBe(true);
+    expect(deps.openUrl).toHaveBeenCalledTimes(1);
+  });
+  it('tự kiểm không tải lại cùng bản (giữ trạng thái báo); Check now thì thử lại', async () => {
+    const { c, t, deps } = setup({ mode: 'install', remote: '0.2.0', download: unsigned() });
+    c.start();
+    await t.advance(FIRST_CHECK_MS);
+    expect(deps.download).toHaveBeenCalledTimes(1);
+    await t.advance(CHECK_EVERY_MS);
+    await t.advance(CHECK_EVERY_MS);
+    expect(deps.download).toHaveBeenCalledTimes(1);
+    expect(c.state()).toMatchObject({ status: 'error', version: '0.2.0', error: 'signature' });
+    await c.check();
+    expect(deps.download).toHaveBeenCalledTimes(2);
+  });
+  it('tự kiểm thấy bản mới hơn bản không có chữ ký: tải bản mới', async () => {
+    const remote = { v: '0.2.0' };
+    const download = vi.fn().mockRejectedValueOnce(new UpdateError('signature', 'bad signature')).mockResolvedValue(undefined);
+    const { c, t } = setup({ mode: 'install', check: vi.fn(async () => ({ version: remote.v })), download });
+    c.start();
+    await t.advance(FIRST_CHECK_MS);
+    expect(c.state()).toMatchObject({ status: 'error', error: 'signature' });
+    remote.v = '0.3.0';
+    await t.advance(CHECK_EVERY_MS);
+    expect(download).toHaveBeenLastCalledWith('0.3.0', expect.any(Function));
+    expect(c.state()).toMatchObject({ status: 'ready', version: '0.3.0' });
+  });
+  it('lỗi khác (network): tự kiểm vẫn tải lại', async () => {
+    const download = vi.fn().mockRejectedValue(new UpdateError('network', 'x'));
+    const { c, t } = setup({ mode: 'install', remote: '0.2.0', download });
+    c.start();
+    await t.advance(FIRST_CHECK_MS);
+    await t.advance(CHECK_EVERY_MS);
+    expect(download).toHaveBeenCalledTimes(2);
   });
 });
 

@@ -35,6 +35,7 @@ import './styles/screen-onboarding.css';
 import './styles/screen-recording.css';
 // #189: thanh bên 3 mục + Cài đặt; Model AI, Mẫu ghi chú trong Cài đặt; bộ lọc Có ghi âm. Nạp sau system.css.
 import './styles/screen-settings.css';
+import './styles/screen-note.css';
 
 import { isDesktop } from './config/platform';
 import { state } from './core/state';

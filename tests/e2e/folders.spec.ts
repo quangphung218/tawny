@@ -163,13 +163,19 @@ test('menu … của thư mục: neo cạnh nút, đóng khi bấm ra ngoài hay
   expect(lowMenu.y >= low.y + low.height || lowMenu.y + lowMenu.height <= low.y, 'menu không che nút …').toBe(true);
   await page.keyboard.press('Escape');
 
-  // Cửa sổ thấp vừa đủ để nút … của trình soạn cách đáy 40px: menu lật lên trên và nằm trọn trong cửa sổ
+  // Nút … của trình soạn cách đáy 40px: menu lật lên trên và nằm trọn trong cửa sổ.
+  // #186: nút nằm ở dòng đầu trang, nên đẩy đầu trang xuống bằng đệm trên thay cho thu nhỏ cửa sổ
   await page.setViewportSize({ width: 1280, height: 520 });
   await page.goto('/#/note/' + MINE.id);
   const noteMore = page.locator('[data-action="open-note-menu"]');
-  const at = (await noteMore.boundingBox())!;
-  await page.setViewportSize({ width: 1280, height: Math.round(at.y + at.height + 40) });
-  await noteMore.click();
+  await noteMore.waitFor();
+  for (let i = 0; i < 3; i++) {
+    const at = (await noteMore.boundingBox())!;
+    await page.locator('.editor').evaluate((el, dy) => { const e = el as HTMLElement; e.style.marginTop = (parseFloat(e.style.marginTop || '0') + dy) + 'px'; }, Math.round(520 - 40 - at.y - at.height));
+  }
+  // Bàn phím thay cho cú bấm: thẻ báo "đã tạo thư mục" ở góc dưới phải che nút, Playwright sẽ cuộn trang trước khi bấm
+  await noteMore.focus();
+  await page.keyboard.press('Enter');
   await expect(menu(page)).toBeVisible();
   const box = (await menu(page).boundingBox())!;
   expect(box.y).toBeGreaterThanOrEqual(0);
@@ -205,6 +211,9 @@ test('chuyển ghi chú vào/ra thư mục từ menu con: số đếm cập nh�
   // Bỏ khỏi thư mục bằng bàn phím: mũi tên phải mở menu con, Enter chọn
   await page.goto('/#/note/' + MINE.id);
   await page.locator('.toolbar [data-action="open-note-menu"]').click();
+  // #186: mục đầu menu là Mẫu, Chuyển vào thư mục là mục thứ hai
+  await expect(menu(page).locator('[data-action="open-template-picker"]')).toBeFocused();
+  await page.keyboard.press('ArrowDown');
   await expect(menu(page).locator('[data-action="move-note"]')).toBeFocused();
   await page.keyboard.press('ArrowRight');
   await expect(menu(page, 1)).toBeVisible();

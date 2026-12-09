@@ -138,9 +138,17 @@ CI có job `package-smoke` (`.github/workflows/ci.yml`). Job chạy khi push mai
 
 ## Phát hành và cập nhật tự động
 
-Để phát hành, đẩy tag `v<version>`. Tag phải trùng `version` trong `package.json`. `CHANGELOG.md` phải có mục `## [<version>]`. Khi có tag, `.github/workflows/release.yml` build 3 OS song song và kiểm từng bản đóng gói. Sau đó workflow tạo GitHub Release **draft** kèm DMG, zip, AppImage, deb, exe, `latest*.yml`, `.blockmap` và `SHA256SUMS.txt`. Ghi chú phát hành lấy từ `CHANGELOG.md` (`scripts/release-notes.mjs`), cộng cách mở bản chưa ký.
+Để phát hành, đẩy tag `v<version>`. Tag phải trùng `version` trong `package.json`. `CHANGELOG.md` phải có mục `## [<version>]`. Khi có tag, `.github/workflows/release.yml` build 3 OS song song và kiểm từng bản đóng gói. Sau đó workflow tạo GitHub Release **draft** kèm DMG, zip, AppImage, deb, exe, `latest*.yml`, `latest-mac.yml.sig`, `.blockmap` và `SHA256SUMS.txt`. Ghi chú phát hành lấy từ `CHANGELOG.md` (`scripts/release-notes.mjs`), cộng cách mở bản chưa ký.
 
-Workflow không dùng secret nào ngoài `GITHUB_TOKEN`. Chỉ job publish có `contents: write`. Mọi action được ghim theo SHA. Bấm Publish trên GitHub để phát hành. App không thấy bản draft.
+Workflow dùng 2 secret: `GITHUB_TOKEN` và `TAWNY_UPDATE_SIGNING_KEY`. `TAWNY_UPDATE_SIGNING_KEY` là khoá bí mật Ed25519 (PEM PKCS#8) và chỉ nằm trong env của bước "Sign latest-mac.yml". Bước này chạy `scripts/sign-update-feed.mjs`:
+
+1. Ký đúng byte của `latest-mac.yml` bằng `crypto.sign(null, data, key)` và ghi chữ ký base64 vào `latest-mac.yml.sig`.
+2. Kiểm lại chữ ký bằng khoá công khai trong `electron/update-key.ts`. Nếu hai khoá không khớp, bước này báo `::error::` và dừng release.
+3. Nếu thiếu secret, bước này báo `::warning::` và release vẫn ra. Khi đó bản macOS chỉ báo có bản mới, không tự cài.
+
+Để đổi khoá, sửa `UPDATE_PUBLIC_KEY` trong `electron/update-key.ts` và secret cùng lúc. Bản đã cài chỉ nhận chữ ký của khoá cũ, nên các bản đó chỉ báo bản mới, không tự cài.
+
+Chỉ job publish có `contents: write`. Mọi action được ghim theo SHA. Bấm Publish trên GitHub để phát hành. App không thấy bản draft.
 
 Cập nhật trong app dùng electron-updater với `publish: github`. Code nằm ở `electron/updater.ts`, quyết định nằm ở `electron/update-policy.ts`. Cách xử lý khi có bản mới:
 
@@ -154,14 +162,16 @@ App kiểm bản mới 30 giây sau khi mở, rồi mỗi 6 giờ. App chỉ ki�
 
 Bộ cài macOS (`electron/mac-update.ts`) chạy theo thứ tự sau:
 
-1. Tải zip từ `https://github.com/quangphung218/tawny/releases/download/v<version>/` vào `userData/tawny-updater/`. Tên file lấy từ `latest-mac.yml`.
-2. So size và sha512 với `latest-mac.yml`. Giải nén bằng `ditto`, rồi chạy `codesign --verify --deep --strict`. Bundle id phải là `app.tawny.desktop`, phiên bản phải khớp. Sai một bước thì app báo lỗi kèm Retry và Release page.
-3. Lúc thoát, một script `sh` tách khỏi app chờ app thoát. Script đổi tên bản cũ thành `.Tawny.app.tawny-old` rồi đặt bản mới vào chỗ cũ. Nếu người dùng bấm Restart, script mở bản mới.
-4. Bản mới ghi file `started` khi chạy lên, rồi bản cũ mới bị xoá. Nếu một bước hỏng, hay bản mới không chạy lên trong 90 giây, script trả bản cũ về chỗ cũ. Lần mở sau, app báo lỗi cài và không tự tải lại phiên bản đó.
+1. Tải `latest-mac.yml` và `latest-mac.yml.sig` từ `https://github.com/quangphung218/tawny/releases/download/v<version>/`. Kiểm chữ ký Ed25519 trên đúng byte đã tải bằng khoá công khai trong `electron/update-key.ts`. Sau đó mới đọc YAML. `version` trong file đã ký phải bằng phiên bản đang tải. App không dùng `files` mà electron-updater đọc từ file chưa ký.
+2. Nếu thiếu `.sig` (404, rỗng) hay chữ ký sai, app không tải zip và không cài. Mục Updates báo bản này không có chữ ký cập nhật hợp lệ. Release page là nút chính, như chế độ chỉ báo. Lần tự kiểm sau không tải lại phiên bản đó, chỉ "Check now" thử lại. Lỗi mạng hay mã HTTP khác (5xx) là lỗi mạng, kèm Retry.
+3. Tải zip từ cùng thư mục release vào `userData/tawny-updater/`. Tên file lấy từ `latest-mac.yml` đã ký.
+4. So size và sha512 với `latest-mac.yml` đã ký. Giải nén bằng `ditto`, rồi chạy `codesign --verify --deep --strict`. Bundle id phải là `app.tawny.desktop`, phiên bản phải khớp. Sai một bước thì app báo lỗi kèm Retry và Release page.
+5. Lúc thoát, một script `sh` tách khỏi app chờ app thoát. Script đổi tên bản cũ thành `.Tawny.app.tawny-old` rồi đặt bản mới vào chỗ cũ. Nếu người dùng bấm Restart, script mở bản mới.
+6. Bản mới ghi file `started` khi chạy lên, rồi bản cũ mới bị xoá. Nếu một bước hỏng, hay bản mới không chạy lên trong 90 giây, script trả bản cũ về chỗ cũ. Lần mở sau, app báo lỗi cài và không tự tải lại phiên bản đó.
 
 Bản ký ad-hoc đổi mã băm sau mỗi lần cập nhật. Vì vậy macOS có thể hỏi lại quyền Micro, Âm thanh hệ thống, Lịch và mật khẩu Keychain. App báo trước điều này ở trạng thái "ready".
 
-App chỉ gọi `https://github.com/quangphung218/tawny/releases` và không gửi dữ liệu nào khác. electron-updater kiểm sha512 theo `latest*.yml`. Bản bằng hay thấp hơn bản đang chạy bị bỏ qua (`isNewer`, `allowDowngrade: false`). Nếu lỗi mạng lúc tự kiểm, app không báo và thử lại ở lần sau. Khi chạy từ mã nguồn (không có `app-update.yml`), mục Updates hiện "not available". Chữ của mục này nằm ở vùng `updates` của từ điển (`src/i18n/en/updates.ts`, `src/i18n/vi/updates.ts`) và được gọi qua `t()`.
+App chỉ gọi `https://github.com/quangphung218/tawny/releases` và không gửi dữ liệu nào khác. Trên Windows và Linux, electron-updater kiểm sha512 theo `latest.yml` và `latest-linux.yml`; hai file này chưa có chữ ký. Bản bằng hay thấp hơn bản đang chạy bị bỏ qua (`isNewer`, `allowDowngrade: false`). Nếu lỗi mạng lúc tự kiểm, app không báo và thử lại ở lần sau. Khi chạy từ mã nguồn (không có `app-update.yml`), mục Updates hiện "not available". e2e (`tests/e2e/electron/updates.spec.ts`) đặt `TAWNY_UPDATE_FEED`, `TAWNY_UPDATE_TARGET` và `TAWNY_UPDATE_PUBKEY` (khoá công khai thử, PEM). Spec sinh cặp khoá lúc chạy và ký feed giả. Bản đóng gói bỏ qua cả 3 biến. Chữ của mục này nằm ở vùng `updates` của từ điển (`src/i18n/en/updates.ts`, `src/i18n/vi/updates.ts`) và được gọi qua `t()`.
 
 ## Icon app
 

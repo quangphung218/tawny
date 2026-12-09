@@ -9,13 +9,14 @@ const log = '#chat-log';
 test('HD-01 mở Hỏi đáp (nút hoặc phím C): khung "Hỏi về cuộc họp", focus ô hỏi, lời chào nhắc tên và ghi chưa tóm tắt', async ({ page }) => {
   await openApp(page);
   await openNote(page, SHORT_ID);
-  const toggle = page.locator('.toolbar [data-action="toggle-chat"]');
+  const toggle = page.locator('#side-pane [data-action="toggle-chat"]');
   await toggle.click();
 
   const side = page.locator('#side-pane');
   await expect(side.locator('.pane-head h2')).toHaveText('Ask about meeting');
   await expect(page.locator('#chat-input')).toBeFocused();
-  await expect(toggle).toHaveAttribute('aria-pressed', 'true');
+  // #186: nút mở nằm ở đầu khung Lời thoại; khung Hỏi đáp có nút đóng ở cùng chỗ
+  await expect(toggle).toHaveAttribute('aria-label', 'Close Q&A');
   const hello = page.locator(`${log} .bubble-ai`);
   await expect(hello).toHaveCount(1);
   await expect(hello).toContainText(SHORT_TITLE);
@@ -35,7 +36,7 @@ test('HD-02 gợi ý, nhà cung cấp trên mạng (OpenAI): hiện câu hỏi v
   await fakeCloudDesktop(page, { delay: 60 });
   await openApp(page, { settings: { privacy: { localOnly: false }, ai: { llm: { provider: 'openai', model: 'gpt-4.1', endpoint: '' }, profiles: { openai: { model: 'gpt-4.1' } }, pstatus: { openai: { ok: true, models: ['gpt-4.1'], at: 0 } } }, detect: { calendar: false } } });
   await openNote(page, DONE_ID);
-  await page.locator('.toolbar [data-action="toggle-chat"]').click();
+  await page.locator('#side-pane [data-action="toggle-chat"]').click();
   await watchTexts(page, `${log} .bubble-ai`, '__answer');
   await page.locator('[data-action="chat-suggest"][data-value="Any action items?"]').click();
 
@@ -60,7 +61,7 @@ test('HD-05 Ollama thật: câu trả lời hiện dần từng chữ, cuối gh
   const srv = await fakeServers(page, { delay: 300 });
   await openApp(page, { settings: LLM_READY });
   await openNote(page, SHORT_ID);
-  await page.locator('.toolbar [data-action="toggle-chat"]').click();
+  await page.locator('#side-pane [data-action="toggle-chat"]').click();
   await watchTexts(page, `${log} .bubble-ai`, '__answer');
   await page.locator('#chat-input').fill('Cuộc họp chốt gì?');
   await page.locator('[data-form="chat"] button[type="submit"]').click();

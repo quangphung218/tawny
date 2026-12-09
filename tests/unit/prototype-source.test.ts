@@ -25,8 +25,8 @@ const EXTRACTED = [
   'enhance', 'enhanceReal', 'runSummary', 'transcriptChunks', 'parseJSONLoose', 'toEnhanced', 'enhancePair', 'llmChat', 'chatReal',
   'pushVersion', 'addVersion', 'openCompare', 'SUM_SCHEMA', 'CHUNK_CHARS', 'MAX_VERSIONS', 'fetchJSON',
 ];
-// Hàm của prototype đã được thay bằng hàm khác khi tách.
-const REPLACED = ['fetchJSON', 'shareModal'];
+// Hàm của prototype đã được thay bằng hàm khác khi tách. versionBarHtml: thẻ phiên bản thành nút chọn cạnh tab (versionPickHtml, #186).
+const REPLACED = ['fetchJSON', 'shareModal', 'versionBarHtml'];
 // Hàm trả kết quả mẫu của prototype, app thật không dùng nên đã xoá. silencePrompt: im lặng lâu thì dừng thẳng, không hỏi.
 // meetingCard: #188 thay thẻ họp ở Trang chủ bằng dòng gọn (screens/home.ts todayRow) và dải Cuộc họp tiếp theo.
 // #189: màn Ghi âm thành bộ lọc Có ghi âm của màn Ghi chú; Mẫu ghi chú thành một mục trong Cài đặt (templatesSectionHtml).

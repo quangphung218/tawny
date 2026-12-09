@@ -155,12 +155,24 @@ describe('release.yml: tag v* → 3 OS song song → GitHub Release draft', () =
     expect(oses).toContain('windows-latest');
     expect(release.jobs.publish.needs).toBe('build');
   });
-  it('tạo release draft, không dùng secret nào ngoài GITHUB_TOKEN', () => {
+  it('tạo release draft; secret duy nhất ngoài GITHUB_TOKEN là khoá ký latest-mac.yml, chỉ ở env của bước ký', () => {
     const text = read('.github/workflows/release.yml');
     const create = release.jobs.publish.steps.find((s: any) => /gh release create/.test(s.run || ''));
     expect(create.run).toContain('--draft');
     expect(create.env).toEqual({ GH_TOKEN: '${{ github.token }}' });
-    expect(text).not.toMatch(/secrets\./);
+    expect(text.match(/secrets\.[A-Za-z_]+/g)).toEqual(['secrets.TAWNY_UPDATE_SIGNING_KEY']);
+    const steps = release.jobs.publish.steps;
+    const signIdx = steps.findIndex((s: any) => s.name === 'Sign latest-mac.yml');
+    expect(steps[signIdx].env).toEqual({ TAWNY_UPDATE_SIGNING_KEY: '${{ secrets.TAWNY_UPDATE_SIGNING_KEY }}' });
+    expect(steps[signIdx].run).toBe('node scripts/sign-update-feed.mjs dist/latest-mac.yml');
+    // Không ở env của workflow hay job: bước khác (Demo video, gh release create) không thấy khoá
+    expect(JSON.stringify(release.env || {})).not.toMatch(/secrets/);
+    for (const job of Object.values<any>(release.jobs)) expect(JSON.stringify(job.env || {})).not.toMatch(/secrets/);
+    // Ký sau khi kiểm đủ file, trước SHA256SUMS.txt và trước khi tạo release (để .sig được tải lên)
+    const idx = (re: RegExp) => steps.findIndex((s: any) => re.test(s.run || ''));
+    expect(signIdx).toBeGreaterThan(idx(/latest-mac\.yml latest-linux\.yml/));
+    expect(signIdx).toBeLessThan(idx(/sha256sum/));
+    expect(signIdx).toBeLessThan(idx(/gh release create/));
     // electron-builder không tự publish (sẽ cần token và bỏ qua bước draft của workflow)
     expect(text).toMatch(/electron-builder \$\{\{ matrix\.builder \}\} --publish never/);
   });
