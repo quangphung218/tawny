@@ -25,7 +25,7 @@ const vi: AreaShape<'editor'> = {
   'rec.stop': 'Dừng ghi',
   'rec.otherActive': 'Đang ghi một cuộc họp khác',
   'rec.start': 'Ghi âm',
-  'rec.more': 'Ghi tiếp',
+  'rec.again': 'Ghi âm mới',
   template: 'Mẫu',
   askMeeting: 'Hỏi về cuộc họp',
   export: 'Xuất file',

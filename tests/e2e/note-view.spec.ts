@@ -57,7 +57,12 @@ for (const theme of ['light', 'dark'] as const) {
     expect(ctl.length, JSON.stringify(ctl)).toBeLessThanOrEqual(5);
     expect(ctl.filter(c => c.primary)).toEqual([]);
     expect(ctl.map(c => c.action)).toEqual(['#/notes', 'rec-start', 'open-share', 'open-note-menu']);
-    await expect(page.locator('.toolbar [data-action="rec-start"]')).toHaveText('Record more');
+    await expect(page.locator('.toolbar [data-action="rec-start"]')).toHaveText('Record again');
+    // Nhãn khớp việc nút làm: ghi mới thay bản cũ, hộp xác nhận cùng chữ (recording/capture.ts askReplace)
+    await page.locator('.toolbar [data-action="rec-start"]').click();
+    await expect(page.locator('#modal-title')).toHaveText('Record again?');
+    await page.keyboard.press('Escape');
+    await expect(page.locator('#modal-title')).toHaveCount(0);
     // Không còn thẻ phiên bản và dòng gợi ý đứng trước bản tóm tắt
     await expect(page.locator('.ver-bar')).toHaveCount(0);
   });

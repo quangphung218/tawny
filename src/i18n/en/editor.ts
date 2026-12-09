@@ -23,7 +23,7 @@ export default {
   'rec.stop': 'Stop recording',
   'rec.otherActive': 'Another meeting is being recorded',
   'rec.start': 'Record',
-  'rec.more': 'Record more',
+  'rec.again': 'Record again',
   template: 'Template',
   askMeeting: 'Ask about meeting',
   export: 'Export',

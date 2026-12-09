@@ -112,10 +112,12 @@ export function noteHasContent(n) {
    khác nằm trong menu ⋯. Hỏi về cuộc họp ở đầu khung Lời thoại. */
 function restToolsHtml(n, canEnhance, otherRec) {
   const empty = !noteHasContent(n) && !n.enhanced;
-  const recBtn = `<button class="btn ${empty ? 'btn-primary' : 'btn-ghost'}" data-action="rec-start" data-note="${esc(n.id)}" aria-keyshortcuts="R" ${otherRec ? `aria-disabled="true" title="${t('editor.rec.otherActive')}"` : ''}>${icon('mic', 'icon icon-sm')}<span${empty ? '' : ' class="btn-text"'}>${n.transcript.length ? t('editor.rec.more') : t('editor.rec.start')}</span></button>`;
+  // Ghi âm khi đã có bản ghi hoặc lời thoại là ghi mới, thay cái cũ (recording/capture.ts askReplace), nên nhãn cùng chữ với hộp xác nhận (Record again / Ghi âm mới)
+  const hasRecording = !!n.audio || n.transcript.length > 0;
+  const recBtn = `<button class="btn ${empty ? 'btn-primary' : 'btn-ghost'}" data-action="rec-start" data-note="${esc(n.id)}" aria-keyshortcuts="R" ${otherRec ? `aria-disabled="true" title="${t('editor.rec.otherActive')}"` : ''}>${icon('mic', 'icon icon-sm')}<span${empty ? '' : ' class="btn-text"'}>${hasRecording ? t('editor.rec.again') : t('editor.rec.start')}</span></button>`;
   const sumBtn = n.enhanced || empty ? ''
     : `<button class="btn ${canEnhance ? 'btn-primary' : ''}" data-action="enhance" data-note="${esc(n.id)}" aria-keyshortcuts="${IS_MAC ? 'Meta+Enter' : 'Control+Enter'}" ${canEnhance ? '' : 'aria-disabled="true"'} title="${canEnhance ? t('editor.enhance.title', { keys: MOD_LABEL }) : t('editor.enhance.needContent')}">${icon('sparkles', 'icon icon-sm')}<span>${t('editor.enhance.run')}</span>${canEnhance ? '' : `<span class="sr-only">. ${t('editor.enhance.needContent')}</span>`}</button>`;
-  const key = [empty, !!n.enhanced, canEnhance, otherRec, !!n.transcript.length].map(Number).join('');
+  const key = [empty, !!n.enhanced, canEnhance, otherRec, hasRecording].map(Number).join('');
   return `<div class="toolbar" role="toolbar" aria-label="${t('editor.toolbar')}" data-tools="${esc(key)}">${recBtn}${sumBtn}
     <button class="btn btn-ghost" data-action="open-share" data-note="${esc(n.id)}" aria-haspopup="menu">${icon('download', 'icon icon-sm')}<span class="btn-text">${t('editor.export')}</span></button>
     <button class="btn btn-icon btn-ghost" data-action="open-note-menu" data-note="${esc(n.id)}" aria-label="${t('editor.moreOptions')}" aria-haspopup="menu">${icon('dots', 'icon icon-sm')}</button></div>`;
