@@ -117,7 +117,8 @@ test('file mở đầu bằng 40 giây im lặng rồi mới nói: server không
     await expect.poll(async () => (await importedNote(page, 'wait-then-talk.wav'))?.tsource, { timeout: 180_000 }).toBe('whisper-local');
     const text = (await importedNote(page, 'wait-then-talk.wav')).transcript.map((l: any[]) => l[1]).join(' ').toLowerCase().replace(/\s+/g, ' ');
     expect(text).toContain('xin chào mọi người');
-    await expect(page.getByText(/Couldn.t connect to whisper\.cpp/)).toHaveCount(0);
+    // Server đóng gói lỗi thì tiêu đề là "Couldn’t create the transcript" (#191)
+    await expect(page.getByText(/Couldn.t connect to whisper\.cpp|Couldn.t create the transcript/)).toHaveCount(0);
     expect(readFileSync(path.join(run.userData, 'logs', 'whisper-server.log'), 'utf8')).not.toContain('SIGSEGV');
   } finally {
     await run.close();
