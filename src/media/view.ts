@@ -156,6 +156,8 @@ export function clipLabel() { return clip ? t('media.clip.stop', { time: fmtTime
 function clipButton() {
   const b = $('[data-action="media-clip"]'); if (!b) return;
   b.setAttribute('aria-pressed', String(!!clip));
+  // Thanh ghi âm (#187): nút Dừng quay chỉ hiện khi đang quay; bắt đầu quay từ menu "+"
+  if (b.classList.contains('rec-clip')) b.hidden = !clip;
   const label = b.querySelector('.btn-text'); if (label) label.textContent = clipLabel();
 }
 export async function toggleClip(noteId: string) {

@@ -133,6 +133,8 @@ test.describe('khung lời thoại lúc đang ghi', () => {
     test.setTimeout(90_000);
     await openApp(page, { settings: BASE_SETTINGS });
     await recordFromHome(page);
+    // #187 bỏ dòng nguồn khỏi panel lời thoại lúc ghi, khung lời thoại cao hơn: giới hạn chiều cao để vẫn cuộn được trước khi hết 6 dòng mẫu
+    await page.addStyleTag({ content: '#transcript-body { max-height: 180px; }' });
     const lines = page.locator('#transcript-list .t-line:not(.t-live)');
     await expect(lines).toHaveCount(1, { timeout: 10_000 });
     const keep = { head: '#side-pane .pane-head', body: '#transcript-body', list: '#transcript-list', first: '#transcript-list .t-line', marks: '#marks-row' };
