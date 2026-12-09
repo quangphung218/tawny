@@ -1,6 +1,7 @@
 import { aiCfg, LLM_PROVIDERS, STT_PROVIDERS } from '../config/ai';
 import { REMOTE_HOST_LABEL, remoteTagNames } from '../config/defaults';
 import { bundledWhisper, isDesktop, shownWhisperURL, whisperEndpoint, whisperOnDevice } from '../config/platform';
+import { detailsHtml } from '../core/details';
 import { esc } from '../core/dom';
 import { SpeechRec } from '../transcript/speech';
 import { WHISPER_CMD, whisperPing } from '../transcript/whisper';
@@ -23,10 +24,8 @@ export function isLocalLLM() { const id = aiCfg().llm.provider; return id === 'o
 export function llmLabel() { const p = provOf('llm'); return `${p.name} · ${aiCfg().llm.model || t('ai.noModel')}`; }
 export function llmBase() { return (aiCfg().llm.endpoint || provOf('llm').endpoint || '').trim().replace(/\/+$/, ''); }
 /** Không gọi được model tóm tắt (#191): câu cho người dùng, không có địa chỉ. Server trên máy này thì "Ollama chưa chạy trên máy này",
-    máy khác thì "Chưa kết nối được …". Địa chỉ thật để trong phần Chi tiết thu gọn (detailsHtml). */
+    máy khác thì "Chưa kết nối được …". Địa chỉ thật để trong phần Chi tiết thu gọn (core/details.ts). */
 export function unreachableText() { return t(whisperOnDevice(llmBase()) ? 'ai.err.notRunning' : 'ai.err.notReachable', { provider: esc(provOf('llm').name) }); }
-/** Phần Chi tiết thu gọn: chi tiết kỹ thuật (địa chỉ, cổng, lệnh) đứng sau câu cho người dùng */
-export function detailsHtml(inner: string) { return `<details class="err-details"><summary>${t('ai.err.details')}</summary>${inner}</details>`; }
 
 /* ---------- Kết nối thật tới server trên máy ---------- */
 export function corsHelp(pid) {

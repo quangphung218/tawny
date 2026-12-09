@@ -6,6 +6,7 @@ import { aiCfg } from '../../src/config/ai';
 import { replaceState } from '../../src/core/state';
 import { fresh } from '../../src/data/store';
 import { setLocale } from '../../src/i18n';
+import { WHISPER_CMD, whisperHelpHtml } from '../../src/transcript/whisper';
 
 /* #191: lỗi "không gọi được model" nói bằng lời người dùng. Câu hiện ra không có URL, cổng hay đường dẫn API;
    địa chỉ thật nằm trong phần Chi tiết thu gọn (<details>). */
@@ -54,4 +55,43 @@ describe.each(CASES)('%s', (_name, setup, en, vi) => {
 it('lỗi đã phân loại (HTTP, ngữ cảnh) không có phần Chi tiết', () => {
   expect(details(chatErrorHtml({ kind: 'http', status: 500 }))).toBeNull();
   expect(details(chatErrorHtml({ kind: 'ctx', max: 4096 }))).toBeNull();
+});
+
+/* #191: hộp lỗi whisper.cpp. Câu hiện ra không nói cổng, lệnh hay địa chỉ /inference; phần Chi tiết giữ đủ như trước. */
+describe('whisperHelpHtml', () => {
+  const BUNDLED = 'http://127.0.0.1:51234';
+  const desktop = (whisper: { endpoint: string; log?: string } | null) => { (window as any).tawny = { platform: 'darwin', askMicrophone: async () => true, whisper }; };
+  afterEach(() => { delete (window as any).tawny; });
+  const reason = 'REASON-TEXT';
+
+  it.each([
+    ['web', () => {}, /Couldn’t connect to whisper\.cpp on this computer\. Start the server, then click Try again\./, true],
+    ['desktop, whisper.cpp đi kèm app', () => desktop({ endpoint: BUNDLED, log: '/x/whisper-server.log' }), /Tawny couldn’t start transcription on this computer\. Click Try again\./, false],
+    ['desktop, server tự chạy', () => desktop(null), /Couldn’t connect to whisper\.cpp on this computer\./, false],
+  ] as const)('%s: một câu dễ hiểu, lý do và các bước trong Chi tiết đang đóng', (_n, setup, want, web) => {
+    setup();
+    const h = whisperHelpHtml(reason);
+    expect(shown(h)).toMatch(want);
+    expect(shown(h)).not.toMatch(URLISH);
+    expect(shown(h)).not.toContain(WHISPER_CMD);
+    expect(shown(h)).not.toContain('--port');
+    expect(shown(h)).not.toContain(reason);
+    const det = details(h)!;
+    expect(det.hasAttribute('open')).toBe(false);
+    expect(det.textContent).toContain(reason);
+    expect(det.querySelectorAll('.w-help > li').length).toBe(web ? 3 : 2);
+  });
+
+  it('bản tiếng Việt', () => {
+    setLocale('vi'); desktop({ endpoint: BUNDLED });
+    expect(shown(whisperHelpHtml(reason))).toBe('Tawny chưa chạy được phần chép lời trên máy này. Bấm Thử lại. Nếu vẫn lỗi, thoát hẳn Tawny (⌘Q) rồi mở lại.');
+    delete (window as any).tawny;
+    expect(shown(whisperHelpHtml(reason))).toBe('Chưa kết nối được whisper.cpp trên máy này. Mở server rồi bấm Thử lại.');
+  });
+
+  it('lỗi server: mã lỗi và nội dung trả về nằm trong Chi tiết', () => {
+    const h = whisperHelpHtml(reason, 'PLAIN', '<p>Error <strong>500</strong></p><pre class="w-err">boom</pre>');
+    expect(shown(h)).toBe('PLAIN');
+    expect(details(h)!.querySelector('pre.w-err')!.textContent).toBe('boom');
+  });
 });

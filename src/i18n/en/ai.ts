@@ -6,7 +6,6 @@ export default {
   'err.cantReachCode': "Couldn't reach <code>{url}</code>.",
   'err.notRunning': "{provider} isn't running on this computer.",
   'err.notReachable': "Couldn't connect to {provider}.",
-  'err.details': 'Details',
   'err.incomplete': "{provider} stopped partway, so the incomplete answer wasn't saved. Try again.",
   'err.length': "The answer hit the model's length limit and was cut off, so it wasn't saved. Choose another model in AI models and try again.",
   'err.filtered': "{provider} stopped the answer because of its content filter, so it wasn't saved. Rephrase the question, or pick another model in AI models.",

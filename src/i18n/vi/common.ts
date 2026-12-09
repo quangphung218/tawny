@@ -10,6 +10,7 @@ const vi: AreaShape<'common'> = {
   undo: 'Hoàn tác',
   undoShortcut: 'Hoàn tác ({keys})',
   retry: 'Thử lại',
+  details: 'Chi tiết',
   copy: 'Sao chép',
   copied: 'Đã sao chép',
   edit: 'Sửa',

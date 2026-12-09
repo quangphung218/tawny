@@ -3,7 +3,8 @@ import { $, esc } from '../core/dom';
 import { t } from '../i18n';
 import { save } from '../data/save';
 import { llmChat } from './llm';
-import { detailsHtml, llmBase, localOnlyText, provOf, streamErrorText, unreachableText } from './providers';
+import { detailsHtml } from '../core/details';
+import { llmBase, localOnlyText, provOf, streamErrorText, unreachableText } from './providers';
 import { meetingLang, p } from './prompts';
 import { meetingContext } from './summary';
 

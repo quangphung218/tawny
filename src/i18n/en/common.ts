@@ -9,6 +9,7 @@ export default {
   undo: 'Undo',
   undoShortcut: 'Undo ({keys})',
   retry: 'Try again',
+  details: 'Details',
   copy: 'Copy',
   copied: 'Copied',
   edit: 'Edit',

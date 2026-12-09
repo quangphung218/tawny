@@ -7,7 +7,6 @@ const vi: AreaShape<'ai'> = {
   'err.cantReachCode': 'Không gọi được <code>{url}</code>.',
   'err.notRunning': '{provider} chưa chạy trên máy này.',
   'err.notReachable': 'Chưa kết nối được {provider}.',
-  'err.details': 'Chi tiết',
   'err.incomplete': '{provider} dừng giữa chừng, câu trả lời chưa xong nên chưa lưu. Thử lại.',
   'err.length': 'Câu trả lời dài quá giới hạn của model nên bị cắt, chưa lưu. Chọn model khác trong Model AI rồi thử lại.',
   'err.filtered': '{provider} dừng câu trả lời vì bộ lọc nội dung, chưa lưu. Đổi câu hỏi, hoặc chọn model khác trong Model AI.',
