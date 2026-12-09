@@ -100,7 +100,7 @@ test('khởi động: chỉ chọn cổng, chưa chạy whisper-server (#88); re
 });
 
 test('mặc định lời thoại bằng whisper.cpp đóng gói, không có Nhận dạng của trình duyệt', async () => {
-  await page.evaluate(() => { location.hash = '#/ai'; });
+  await page.evaluate(() => { location.hash = '#/settings/ai'; });
   const stt = page.locator('section.ai-slot[aria-labelledby="ai-stt-title"]');
   await expect(stt.locator('[data-action="ai-provider"][data-value="local-stt"]')).toHaveAttribute('aria-checked', 'true');
   await expect(stt.locator('[data-action="ai-provider"][data-value="browser"]')).toHaveCount(0);

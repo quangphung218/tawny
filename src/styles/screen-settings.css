@@ -6,7 +6,7 @@
 /* ---------- Thanh bên: chân chỉ còn dòng Cài đặt ---------- */
 /* Dòng Cài đặt là .nav-item như ba mục trên, avatar nhỏ ở cuối thay cho thẻ tài khoản */
 .side-settings { width: 100%; }
-.side-settings .avatar { width: 24px; height: 24px; font-size: 11px; border-width: 1px; }
+.side-settings .avatar { width: 26px; height: 26px; font-size: 13px; border-width: 1px; }
 /* Chân thanh bên thấp hơn trước (một dòng, không còn nút giao diện và phím tắt): control được focus bằng Tab chỉ cần
    cách đáy chiều cao của dòng đó (states.css #169 tính 138px cho chân cũ) */
 .sidebar { scroll-padding-bottom: calc(72px + var(--s3)); }

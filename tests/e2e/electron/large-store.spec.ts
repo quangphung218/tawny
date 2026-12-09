@@ -64,10 +64,10 @@ test('200 cuộc họp một giờ (~18 triệu ký tự): mở, gõ ghi chú, �
     });
     // Một lần lưu cả kho (đổi cài đặt: save() so mọi ghi chú)
     await a.page.evaluate(() => { location.hash = '#/settings'; });
-    const toggle = a.page.locator('#s-notes input[type="checkbox"]').first();
+    const toggle = a.page.locator('#s-templates input[type="checkbox"]').first();
     await toggle.waitFor();
     const fullMs: number = await a.page.evaluate(() => new Promise<number>(res => {
-      const el = document.querySelector('#s-notes input[type="checkbox"]') as HTMLInputElement;
+      const el = document.querySelector('#s-templates input[type="checkbox"]') as HTMLInputElement;
       let t = 0;
       window.addEventListener('change', () => { t = performance.now(); }, { capture: true, once: true });
       window.addEventListener('change', () => res(performance.now() - t), { once: true });

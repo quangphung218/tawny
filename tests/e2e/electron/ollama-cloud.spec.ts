@@ -42,7 +42,7 @@ const store = () => page.evaluate(k => JSON.parse(localStorage.getItem(k) as str
 
 test('Kết nối Ollama có model cloud: Chỉ trên máy bật thì model cloud ghi rõ gửi ra ngoài, bị khoá, không lưu được', async () => {
   expect((await store()).settings.privacy.localOnly).toBe(true);
-  await page.evaluate(() => { location.hash = '#/ai'; });
+  await page.evaluate(() => { location.hash = '#/settings/ai'; });
   await slot().locator('#ai-llm-endpoint').fill(base);
   await slot().locator('[data-action="ai-test"]').click();
   await expect(page.locator('#toast-root')).toContainText('Connected to Ollama, found 3 models.');
@@ -86,8 +86,8 @@ test('đang dùng model cloud khi Chỉ trên máy tắt, rồi bật lại: mod
     localStorage.setItem(k, JSON.stringify(s));
   }, [STORE_KEY, CLOUD, base]);
   await page.reload();
-  await page.evaluate(() => { location.hash = '#/ai'; });
-  await expect(page.locator('.ai-flow li').nth(1)).toContainText('sends transcripts to ollama.com');
+  await page.evaluate(() => { location.hash = '#/settings/ai'; });
+  await expect(page.locator('[data-ai-note]')).toContainText('sends transcripts to ollama.com');
   await page.locator('.local-bar .switch').click();
   await expect(page.locator('#toast-root')).toContainText(`Deselected ${CLOUD} because it runs on ollama.com`);
   expect((await store()).settings.ai.llm.model).toBe('');
@@ -98,7 +98,7 @@ test('đang dùng model cloud khi Chỉ trên máy tắt, rồi bật lại: mod
   await page.keyboard.press('Escape');
   expect(chats).toEqual([]);
   // Chọn model trên máy: chạy được, gửi đúng model đó
-  await page.evaluate(() => { location.hash = '#/ai'; });
+  await page.evaluate(() => { location.hash = '#/settings/ai'; });
   await page.locator('#ai-llm-model-cb').click();
   await page.locator('.sel-pop[role="listbox"]').getByRole('option', { name: LOCAL, exact: true }).click();
   await slot().locator('button[type="submit"]').click();

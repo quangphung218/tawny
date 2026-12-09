@@ -81,7 +81,7 @@ If you clicked **Don't Allow**, do these steps:
 
 By default, the app records only the microphone. In online meetings, you can also record what the other people say through your speakers or headphones. This needs macOS 14.2 or later.
 
-1. Open **Settings › Microphone and recording › Source** (*Cài đặt › Micro và ghi âm › Nguồn thu*). Choose **Microphone and system audio** (*Micro và âm thanh của máy*). You can also choose this source in the pre-recording check.
+1. Open **Settings › Recording and microphone › Source** (*Cài đặt › Ghi âm và micro › Nguồn thu*). Choose **Microphone and system audio** (*Micro và âm thanh của máy*). You can also choose this source in the pre-recording check.
 2. Start the first recording with this source. The app asks for permission to capture system audio. Click **Allow**.
 3. Make sure that the app shows "Started recording microphone and system audio".
 
@@ -97,15 +97,15 @@ To see the current state of each permission, open **Settings › Advanced › Ap
 
 ### Calendar
 
-The first time you turn on **Settings › Calendar › Mac calendar** (*Lịch trên máy Mac*), macOS asks for calendar access. If you denied access, the line under the switch says that macOS blocks calendar access. To fix this, allow the app in **System Settings › Privacy & Security › Calendars**. Then come back to Tawny.
+The first time you turn on **Settings › Calendar and auto-detect › Mac calendar** (*Lịch trên máy Mac*), macOS asks for calendar access. If you denied access, the line under the switch says that macOS blocks calendar access. To fix this, allow the app in **System Settings › Privacy & Security › Calendars**. Then come back to Tawny.
 
 ## Choose and connect an AI model
 
-![AI models screen with Ollama connected](media/en-ai-models.png)
+![Settings › AI models with Ollama connected](media/en-ai-models.png)
 
-Open **AI models** (*Model AI*) in the sidebar. The screen has two blocks:
+Open **Settings › AI models** (*Cài đặt › Model AI*). The section has three rows, each with one status: **Local only**, **Transcription** (the speech model and the meeting language), and **Summary and Q&A**. To choose a provider or enter an address or API key, click **Change provider** (*Đổi nhà cung cấp*). The **AI models** page opens with two blocks. The **Settings** link at the top goes back.
 
-- **Step 1 · Speech to text:** whisper.cpp runs on your computer. The installer does not include a speech model. Download one model from the list one time. The recommended model is **small-q5_1** (about 190 MB). The Get started card on Home also offers it. The app uses the first model that you download immediately. You can pause and resume downloads. If you close Tawny during a download, the download continues when you open Tawny again. To change the balance of speed and quality, download a different model. Then click **Use this model**.
+- **Speech to text:** whisper.cpp runs on your computer. The installer does not include a speech model. Download one model from the list one time. The recommended model is **small-q5_1** (about 190 MB). The Get started card on Home also offers it. The app uses the first model that you download immediately. You can pause and resume downloads. If you close Tawny during a download, the download continues when you open Tawny again. To change the balance of speed and quality, download a different model. Then click **Use this model**.
   - You can record before the speech model download is complete. The note waits with the status "Waiting for speech model". The app makes the transcript automatically when the download is complete.
   - Tawny saves models in `~/Library/Application Support/Tawny/models/whisper`. Model sizes: tiny 75 MB, base 60 MB, small 190 MB, medium 540 MB, large-v3-turbo-q5_0 550 MB, large-v3-turbo 1.6 GB. To delete a model, click **Delete** in the list. If the model is in use, choose a different model first.
   - **No internet on this computer?** Do these steps:
@@ -136,7 +136,7 @@ The **Local only** switch (*Chỉ trên máy*) is at the top of the screen. It i
 1. Install Ollama from [ollama.com/download](https://ollama.com/download).
 2. Download a model in Terminal, for example `ollama pull qwen2.5:7b`.
 3. Keep the Ollama app running.
-4. In **AI models**, choose **Ollama** under Summary and Q&A. Click **Connect** (*Kết nối*). The label changes to "Connected · N models".
+4. In **Settings › AI models › Change provider**, choose **Ollama** under Summary and Q&A. Click **Connect** (*Kết nối*). The label changes to "Connected · N models".
 5. Select a model in **Model**. Click **Save** (*Lưu*).
 
 LM Studio works the same way. Its default address is `http://localhost:1234/v1`.
@@ -231,7 +231,7 @@ To change or turn off the limits, open **Settings › Advanced › Recording beh
 The microphone can send pure silence during a recording. Possible causes are access given to the wrong app, a muted interface, or a USB mic that disconnected. In this case, a warning shows within 3 seconds: "The microphone is sending pure silence". The warning is above the transcript, or above the recording bar on other screens.
 
 - On macOS and Windows, the warning buttons open the microphone access settings and the sound settings of the system.
-- **Change mic** opens **Settings › Microphone and recording**.
+- **Change mic** opens **Settings › Recording and microphone**.
 - After a minute of near silence, a softer note shows.
 - The recording continues. The warning goes away when sound comes back.
 
@@ -245,7 +245,7 @@ In the desktop app, Tawny writes the transcript during the meeting, a few second
 
 You can continue to work, or click **Cancel**. If you have no summary model, the app asks you to choose one. The app still makes the transcript.
 
-To review the recording first, turn off **Process after recording** in **Settings › Notes**. Then **Review recording** opens when you stop. Do these steps:
+To review the recording first, turn off **Process after recording** in **Settings › Templates**. Then **Review recording** opens when you stop. Do these steps:
 
 1. Name each speaker.
 2. Choose **Keep file** or **Keep transcript only**.
@@ -257,16 +257,16 @@ To review the recording first, turn off **Process after recording** in **Setting
 
 Tawny reads the macOS Calendar app. This includes Google or Outlook accounts that you added to it. Calendar data stays on the computer.
 
-1. Open **Settings › Calendar**.
+1. Open **Settings › Calendar and auto-detect**.
 2. Turn on **Mac calendar** and allow access.
 
 Today's and tomorrow's meetings show as notes on Home and in Notes. Tawny skips all-day events.
 
-Tawny reads the calendar again when the app opens, when you go back to its window, and every 10 minutes. If an event moves or is cancelled, Tawny never changes or removes the notes that you wrote, recorded, or summarised. To get a reminder before meetings, turn on **Settings › Auto-detect › Calendar meetings**. Then choose 1, 5, or 15 minutes.
+Tawny reads the calendar again when the app opens, when you go back to its window, and every 10 minutes. If an event moves or is cancelled, Tawny never changes or removes the notes that you wrote, recorded, or summarised. To get a reminder before meetings, turn on **Settings › Calendar and auto-detect › Calendar meetings**. Then choose 1, 5, or 15 minutes.
 
 ### Meeting app is using the microphone
 
-Turn on **Settings › Auto-detect › Meeting app uses microphone** (macOS 14+). Then a prompt shows when one of these apps starts to use the microphone:
+Turn on **Settings › Calendar and auto-detect › Meeting app uses microphone** (macOS 14+). Then a prompt shows when one of these apps starts to use the microphone:
 
 - Zoom, Microsoft Teams, Slack (huddles), Webex, or FaceTime
 - A browser: Chrome, Edge, Safari, Arc, Firefox, or Brave (usually for Google Meet)
@@ -275,7 +275,7 @@ The prompt has these buttons:
 
 - **Record** starts a recording. If a calendar meeting is in progress, the recording goes into its note.
 - **Dismiss** closes the prompt until the app uses the microphone again.
-- **Don't ask for <app>** stops prompts for that app, and also the auto-stop. To undo this, use **Settings › Auto-detect › Don't ask for › Ask again**.
+- **Don't ask for <app>** stops prompts for that app, and also the auto-stop. To undo this, use **Settings › Calendar and auto-detect › Don't ask for › Ask again**.
 
 No prompt shows during a recording. No prompt shows for apps that are not meeting apps.
 
@@ -287,11 +287,11 @@ If the Tawny window is closed or behind a different app, the prompts also show a
 
 - To use the keyboard, click the popup first. Then press Enter to record, or Esc to dismiss.
 - The popup closes after 15 seconds, unless the pointer is on it.
-- To turn off the popup, use **Settings › Auto-detect › Floating popup when a meeting starts**.
+- To turn off the popup, use **Settings › Calendar and auto-detect › Floating popup when a meeting starts**.
 
 ## Import an existing recording
 
-1. Open **Recordings** (*Ghi âm*) and click **Upload file**.
+1. Open **Notes** (*Ghi chú*) and click **Upload file** at the top of the screen.
 2. Choose an `.mp3`, `.m4a`, `.wav`, `.webm`, `.ogg` or `.aac` file up to 500 MB.
 
 Tawny makes a new note with the name of the file and transcribes it. A note without a transcript also has **Upload file** in its Transcript panel. If the note already has audio, the app asks before it replaces the audio.
@@ -302,12 +302,12 @@ Tawny makes a new note with the name of the file and transcribes it. A note with
 
 You can also drag files from Finder onto the Tawny window:
 
-- On Home, Recordings, or the notes list, each file becomes a new note.
+- On Home or the notes list, each file becomes a new note.
 - If a note is open, Tawny attaches the file to that note.
 
 On a Mac, you can also drop audio files on the Tawny icon in the Dock. Or choose **Open With › Tawny**.
 
-The Recordings screen lists all files. For each file, you can play it or use **Transcribe**, **Transcribe again**, **Download**, and **Delete file**. **Delete file** keeps the transcript and the note.
+To see all notes with a recording, click the **With recording** (*Có ghi âm*) filter on the Notes screen. In a note, the recording strip has play, **Transcribe**, **Transcribe again**, **Download**, and **Delete recording**. **Delete recording** keeps the transcript and the note.
 
 ## Use the transcript
 
@@ -330,10 +330,10 @@ Open a note. The **Transcript** panel is on the right. In a narrow window, click
 
 If you record with **Microphone and system audio**, Tawny splits the speakers automatically:
 
-- The microphone is you: the name in **Settings › Account**, or "Me".
+- The microphone is you: the name in **Settings › General**, or "Me".
 - The system audio is "Other side".
 
-A call can have several people on the other side. To split them, turn on **Settings › Transcript › Speaker separation** (off by default). After transcription, the bottom bar shows "Separating speakers". Then the other side becomes "Other side 1", "Other side 2", and so on.
+A call can have several people on the other side. To split them, turn on **Settings › AI models › Speaker separation** (off by default). After transcription, the bottom bar shows "Separating speakers". Then the other side becomes "Other side 1", "Other side 2", and so on.
 
 Speaker separation runs on your computer. It adds a few minutes for long meetings. **Cancel** keeps the Me / Other side split. Tawny cannot split recordings from the microphone only in this way.
 
@@ -384,7 +384,7 @@ Answers name the source meetings with links. Sometimes not all meetings fit in t
 
 You can make a document from a meeting with a template. The templates are meeting minutes, a short spec/PRD, a decision record (ADR), a weekly report, and interview notes. Your own note templates also work.
 
-1. In a note, open **⋯** › **Write document…** and select a template. You need typed notes or a transcript, and a summary model (**AI models**).
+1. In a note, open **⋯** › **Write document…** and select a template. You need typed notes or a transcript, and a summary model (**Settings › AI models**).
 2. The model writes each section separately from your notes, the transcript, and the summary. If the meeting did not cover a section, the section shows "No information in the meeting." The model does not invent text.
 3. The **Document** tab shows the result. To edit a section, click it. **Rewrite** next to a section writes only that section again. It keeps the other sections and your edits.
 4. Export or remove the document:
@@ -393,7 +393,7 @@ You can make a document from a meeting with a template. The templates are meetin
    - **Write again…** starts again with a template.
    - The bin removes the document.
 
-To guide the AI, edit a template in **Templates**. In **Sections**, add `|` and an instruction after a section name. For example: `Decisions | one bullet per decision, who decided and why`. **Writing style for documents** sets the tone for the full document. Words in **AI models › Advanced › Custom vocabulary** are spelled as you wrote them.
+To guide the AI, edit a template in **Settings › Templates**. In **Sections**, add `|` and an instruction after a section name. For example: `Decisions | one bullet per decision, who decided and why`. **Writing style for documents** sets the tone for the full document. Words in **AI models › Advanced › Custom vocabulary** are spelled as you wrote them.
 
 ## Send a note to a local agent
 
@@ -401,7 +401,7 @@ This feature is in the desktop app on macOS and Linux. You can have a coding age
 
 <img src="media/en-agents.png" width="460" alt="AI models › Local agents: Claude Code found with its version, the others not found with their install command">
 
-1. Open **AI models** › **Local agents**. The list shows the agents found, with their version.
+1. Open **Settings › AI models › Local agents** and click **Manage**. The list shows the agents found, with their version.
    - A missing agent shows **Not found** and the command to install it.
    - After you install an agent, click **Detect again**.
    - To add your own command, click **Add command**. An example is `claude --model sonnet -p {prompt}`.
@@ -437,11 +437,11 @@ Agents are off while **Local only** is on, because agents can send the note out.
 
 - Images, screenshots, and diagrams show under the note. **Export** › **Markdown with images (.zip)** downloads `note.md` with an `assets/` folder.
 - Tawny deletes an image when no note uses it any more. A duplicated note shares the images of the original note.
-- **Settings › Data › Images in notes** shows the number of images and deletes them all. Backups (**Settings › Data › Back up**) do not include images yet.
+- **Settings › Data and backup › Images in notes** shows the number of images and deletes them all. Backups (**Settings › Data and backup › Back up**) do not include images yet.
 
 ## Organise notes with folders, tags, and templates
 
-![The Templates screen](media/en-templates.png)
+![Settings › Templates](media/en-templates.png)
 
 **Folders.**
 
@@ -458,7 +458,7 @@ Agents are off while **Local only** is on, because agents can send the note out.
 - To remove a tag, click the X on the tag.
 - In **Notes**, the **Tags** list on the left filters notes by tag. This filter works together with the folder, status, and search filters.
 
-**Templates.** A template has sections to fill in during a meeting, for example "Daily standup". On the **Templates** screen, you can create, edit, and delete templates, and set the default. To insert a template in a note, use **Template**.
+**Templates.** A template has sections to fill in during a meeting, for example "Daily standup". In **Settings › Templates**, you can create, edit, and delete templates, and set the default. To insert a template in a note, use **Template**.
 
 New notes select their template in this order:
 
@@ -490,7 +490,7 @@ To see the shortcuts, press `?` at any time.
 | Ask about the meeting | C |
 | Jump between notes and transcript | ⌘ J |
 | Undo the last delete | ⌘ Z |
-| Home / Notes / Action items / Recordings / AI models | G then H / N / T / R / A |
+| Home / Notes / Action items / Notes with recording / Settings › AI models | G then H / N / T / R / A |
 | Show shortcuts | ? |
 | Close a dialog | Esc |
 
@@ -510,11 +510,11 @@ Tawny stores all notes, transcripts, and recordings only on this computer.
 
 Unavailable items are grey and show the reason.
 
-**Export everything:** Use **Settings › Data › Export Markdown**. The result is one file to read. You cannot restore data from it.
+**Export everything:** Use **Settings › Data and backup › Export Markdown**. The result is one file to read. You cannot restore data from it.
 
-**Backup and restore:** **Settings › Data › Backup** downloads a `.json` file. The file has your notes, folders, tags, templates, and settings. It does not include audio files or API keys. **Restore…** reads that file back. Tawny asks before it replaces your current data. If the file is damaged or comes from a newer version, Tawny does not change your data.
+**Backup and restore:** **Settings › Data and backup › Backup** downloads a `.json` file. The file has your notes, folders, tags, templates, and settings. It does not include audio files or API keys. **Restore…** reads that file back. Tawny asks before it replaces your current data. If the file is damaged or comes from a newer version, Tawny does not change your data.
 
-**Markdown copy in a folder (desktop):** Open **Settings › Data › Markdown copy in a folder › Choose folder…**. Select a folder, for example an Obsidian vault. Tawny then keeps one `.md` file for each note in that folder.
+**Markdown copy in a folder (desktop):** Open **Settings › Data and backup › Markdown copy in a folder › Choose folder…**. Select a folder, for example an Obsidian vault. Tawny then keeps one `.md` file for each note in that folder.
 
 - Each file starts with front matter (title, date, attendees, tags, folder, source). The summary, your notes, and the transcript follow.
 - Tawny writes the file about 5 seconds after a change.
@@ -528,8 +528,8 @@ Unavailable items are grey and show the reason.
 **Delete:**
 
 - To delete a note, use its **⋯** menu. This also deletes its transcript, audio, and summary. You cannot undo this.
-- To delete all recordings, use **Settings › Data › Delete all**. Notes and transcripts stay.
-- To delete everything, use **Settings › Data › Delete everything**.
+- To delete all recordings, use **Settings › Data and backup › Delete all**. Notes and transcripts stay.
+- To delete everything, use **Settings › Data and backup › Delete everything**.
   - To also remove the files that Tawny wrote in the Markdown folder, tick **Also delete the Markdown copies**.
   - Your other files in that folder stay.
 - **Settings › Privacy › Auto-delete recordings** removes audio after 7, 30, or 90 days.
@@ -540,17 +540,16 @@ The **Settings** screen has these sections:
 
 | Section | Contains |
 | --- | --- |
-| Account | Display name |
-| Appearance | Light, dark or system. The button at the bottom of the sidebar switches quickly. |
-| Microphone and recording | Microphone, test, source, quality |
-| Auto-detect | Calendar reminders, meeting app prompts, floating popup (desktop), switch to a newly connected microphone |
-| Transcript | Meeting language (Vietnamese, English, auto), recognition model, speaker separation |
-| Privacy | Local only, reminder to tell participants, notice text, auto-delete recordings, privacy policy |
-| Calendar | Mac calendar |
-| Notes | Default template, summary model, process after recording |
-| Shortcuts | Shortcut list and the global recording shortcut |
-| Data | Export, delete recordings, delete everything |
-| Advanced | App permissions, noise suppression, echo cancellation, auto gain, pre-recording check, countdown, silence auto-stop, maximum length, speaker labels, storage |
+| General | Display name, interface language, color mode (light, dark or system). On a Mac, **View › Toggle Light/Dark Appearance** switches quickly. |
+| Recording and microphone | Microphone, test, source, quality |
+| AI models | Local only, speech model and meeting language (Vietnamese, English, auto), summary and Q&A model, speaker separation, local agents, **Change provider** |
+| Templates | Templates, default template, process after recording |
+| Calendar and auto-detect | Mac calendar, calendar reminders, meeting app prompts, floating popup (desktop), switch to a newly connected microphone |
+| Privacy | Reminder to tell participants, notice text, auto-delete recordings, privacy policy |
+| Data and backup | Backup, restore, export, delete recordings, delete everything |
+| Shortcuts (Other) | Shortcut list and the global recording shortcut |
+| Updates (Other) | Desktop: check for and install new versions |
+| Advanced (Other) | App permissions, noise suppression, echo cancellation, auto gain, pre-recording check, countdown, silence auto-stop, maximum length, speaker labels, storage |
 
 ## Troubleshooting
 
@@ -576,13 +575,13 @@ The **Settings** screen has these sections:
 
 Tawny identifies each file by its content (SHA-256), whatever its name. Tawny refuses all other files.
 
-**No transcript; "the bundled whisper.cpp is not running".** Quit with ⌘Q and open the app again. For a saved recording, open **Recordings** and click **Transcribe**.
+**No transcript; "the bundled whisper.cpp is not running".** Quit with ⌘Q and open the app again. For a saved recording, open the note and click **Transcribe** in its recording strip.
 
 **"No summary model selected".** Follow the steps in [Choose and connect an AI model](#choose-and-connect-an-ai-model).
 
 **Cannot reach `http://localhost:11434`.** Ollama is not running. Open Ollama and try again. If Ollama has no model, run `ollama pull <model>`.
 
-**The model returned an invalid format.** Tawny keeps the previous summary. Try a larger model, or lower the creativity in **AI models › Advanced**.
+**The model returned an invalid format.** Tawny keeps the previous summary. Try a larger model, or lower the creativity in **Settings › AI models › Change provider › Advanced**.
 
 **Cloud provider: invalid key, quota exceeded, cannot reach, overloaded, or content too long.** Tawny always keeps the previous summary. Do the fix for your error:
 

@@ -263,7 +263,8 @@ export async function fillAudio() {
   const el = $('#note-audio'); if (!el || el._filled) return; // đã gắn file (vẽ lại giữ node): không nạp lại, không gắn listener lần nữa
   el._filled = true;
   const url = await audioURL(el.dataset.audioId);
-  if (!url) { el.closest('.audio-strip').innerHTML = `${icon('alert', 'icon icon-sm')}<span class="small">${audioMissingText()}</span>`; return; }
+  // Không có file: thay trình phát bằng câu báo, giữ nút Xoá ghi âm (#189: màn Ghi âm, nơi xoá từng file trước đây, đã bỏ)
+  if (!url) { const strip = el.closest('.audio-strip'); const del = strip.querySelector('[data-action="delete-audio"]'); strip.innerHTML = `${icon('alert', 'icon icon-sm')}<span class="small od-fill">${audioMissingText()}</span>`; if (del) strip.appendChild(del); return; }
   el.src = url;
   // Dòng đang phát tìm trên dữ liệu, không quét mọi node (lời thoại dài chỉ render một cửa sổ)
   el.addEventListener('timeupdate', () => markPlaying(el));

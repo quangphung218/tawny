@@ -13,7 +13,7 @@ for (const theme of ['light', 'dark'] as const) {
 
     test(`AI-THEME chữ trong thẻ nhà cung cấp đang chọn đủ tương phản (${theme})`, async ({ page }) => {
       await openApp(page);
-      await page.goto('/#/ai');
+      await page.goto('/#/settings/ai');
       await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
       const cards = page.locator('.provider-grid .option-card.is-selected');
       await expect(cards).toHaveCount(2);

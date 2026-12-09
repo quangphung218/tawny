@@ -10,13 +10,13 @@ const HIDDEN = ['openai-stt', 'deepgram'];
 
 test('Bước 1 không có thẻ OpenAI Whisper, Deepgram', async ({ page }) => {
   await openApp(page, { settings: { privacy: { localOnly: false } } });
-  await page.goto('/#/ai');
+  await page.goto('/#/settings/ai');
   await expect(cards(page, 'stt').first()).toBeVisible();
 
   const ids = await cards(page, 'stt').evaluateAll(els => els.map(e => e.getAttribute('data-value')));
   expect(ids).toContain('local-stt');
   for (const id of HIDDEN) expect(ids).not.toContain(id);
-  await expect(slot(page, 'stt')).toContainText('Step 1');
+  await expect(slot(page, 'stt')).toContainText('Speech to text'); // #189 bỏ nhãn "Step 1"
   await expect(slot(page, 'stt')).not.toContainText('Deepgram');
   await expect(slot(page, 'stt')).not.toContainText('Whisper');
 });
@@ -24,7 +24,7 @@ test('Bước 1 không có thẻ OpenAI Whisper, Deepgram', async ({ page }) => 
 for (const id of HIDDEN) {
   test(`cấu hình cũ chọn ${id} chuyển về whisper.cpp, tải lại vẫn vậy`, async ({ page }) => {
     await openApp(page, { settings: { privacy: { localOnly: false }, ai: { stt: { provider: id } } } });
-    await page.goto('/#/ai');
+    await page.goto('/#/settings/ai');
 
     const whisper = cards(page, 'stt').and(page.locator('[data-value="local-stt"]'));
     await expect(whisper).toContainText('whisper.cpp');
@@ -40,7 +40,7 @@ for (const id of HIDDEN) {
 
 test('Bước 2 vẫn có OpenAI: chỉ ẩn phần lời thoại', async ({ page }) => {
   await openApp(page, { settings: { privacy: { localOnly: false } } });
-  await page.goto('/#/ai');
+  await page.goto('/#/settings/ai');
 
   const openai = cards(page, 'llm').and(page.locator('[data-value="openai"]'));
   await expect(openai).toHaveCount(1);

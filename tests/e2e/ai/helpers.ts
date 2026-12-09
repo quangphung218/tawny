@@ -232,7 +232,7 @@ export async function openNote(page: Page, id: string) {
 }
 /** Màn Model AI › Tóm tắt › Kết nối, chờ có kết quả */
 export async function testLlmConnection(page: Page) {
-  await page.goto('/#/ai');
+  await page.goto('/#/settings/ai');
   await page.locator('[data-action="ai-test"][data-slot="llm"]').click();
   await expect(page.locator('#toast-root .toast').last()).toBeVisible();
 }

@@ -107,7 +107,7 @@ test('mũi tên căn giữa dọc (lệch ≤ 1px), chữ dài cắt bằng … 
 test('Model AI: chọn model bằng danh sách tự vẽ và lưu như cũ; ảnh sáng/tối khi mở', async ({ page }, testInfo) => {
   await fakeServers(page);
   await openApp(page);
-  await page.goto('/#/ai');
+  await page.goto('/#/settings/ai');
   const slot = page.locator('section.ai-slot[aria-labelledby="ai-llm-title"]');
   await slot.locator('[data-action="ai-test"]').click();
   const b = box(page, 'ai-llm-model');
