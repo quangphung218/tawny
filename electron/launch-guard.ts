@@ -22,6 +22,7 @@ export const DEV_ENV = [
   'TAWNY_DIARIZE_CATALOG',
   'TAWNY_AGENT_PATH',
   'TAWNY_UPDATE_FEED',
+  'TAWNY_UPDATE_PUBKEY',
   'TAWNY_UPDATE_TARGET',
 ] as const;
 export type DevEnvName = (typeof DEV_ENV)[number];

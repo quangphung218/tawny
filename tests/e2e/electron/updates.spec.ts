@@ -1,5 +1,5 @@
 import { execFileSync } from 'node:child_process';
-import { createHash, randomBytes } from 'node:crypto';
+import { createHash, generateKeyPairSync, randomBytes, sign } from 'node:crypto';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { createServer, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
@@ -11,6 +11,7 @@ import { closeApp, launchApp, removeTempDir } from './launch';
 /* #198 Cài đặt › Updates trên macOS: tải nền có %, kiểm, "Restart to update", cài lúc thoát. Feed giả trên 127.0.0.1
    (TAWNY_UPDATE_FEED, provider generic của electron-updater) phát latest-mac.yml và zip của một bundle giả ký ad-hoc.
    TAWNY_UPDATE_TARGET là bundle "đang cài" giả trong thư mục tạm: app không bao giờ thay Electron.app trong node_modules.
+   latest-mac.yml ký Ed25519 bằng khoá thử sinh lúc chạy; TAWNY_UPDATE_PUBKEY đưa khoá công khai thử cho app (#198 phần 2).
    Chỉ macOS: cần ditto, codesign, plutil thật. */
 test.skip(process.platform !== 'darwin', 'bộ cài riêng chỉ có trên macOS');
 test.describe.configure({ mode: 'serial' });
@@ -21,7 +22,11 @@ const tmp = mkdtempSync(path.join(tmpdir(), 'tawny-upd-'));
 let zip: Buffer;
 let server: Server; let feed = '';
 /** Kiểu phát của feed cho test đang chạy */
-const mode = { sha: '', dropFirst: 0 };
+const mode = { sha: '', dropFirst: 0, sig: 'ok' as 'ok' | 'none' | 'other' };
+const key = generateKeyPairSync('ed25519');
+const otherKey = generateKeyPairSync('ed25519');
+const PUBKEY = key.publicKey.export({ type: 'spki', format: 'pem' }) as string;
+const env = (target: string) => ({ TAWNY_UPDATE_FEED: feed, TAWNY_UPDATE_TARGET: target, TAWNY_UPDATE_PUBKEY: PUBKEY });
 const hits: string[] = [];
 
 /** Bundle giả: Info.plist có bundle id của Tawny và phiên bản, ký ad-hoc */
@@ -50,7 +55,10 @@ test.beforeAll(async () => {
   server = createServer((req, res) => {
     const p = new URL(req.url || '/', 'http://x').pathname;
     hits.push(p);
-    if (p === '/latest-mac.yml') { res.writeHead(200, { 'Content-Type': 'text/yaml' }); res.end(yml(mode.sha || createHash('sha512').update(zip).digest('base64'))); return; }
+    const body = Buffer.from(yml(mode.sha || createHash('sha512').update(zip).digest('base64')));
+    if (p === '/latest-mac.yml') { res.writeHead(200, { 'Content-Type': 'text/yaml' }); res.end(body); return; }
+    // Chữ ký của đúng byte vừa phát (mode.sha đổi nội dung); none: release không có .sig; other: ký bằng khoá khác
+    if (p === '/latest-mac.yml.sig' && mode.sig !== 'none') { res.writeHead(200); res.end(sign(null, body, (mode.sig === 'other' ? otherKey : key).privateKey).toString('base64')); return; }
     if (p !== '/' + ZIP_NAME) { res.writeHead(404); res.end(); return; }
     res.writeHead(200, { 'Content-Length': zip.length });
     // Mạng đứt giữa chừng ở lượt tải đầu
@@ -83,9 +91,9 @@ async function openUpdates(page: Page) {
 const section = (page: Page) => page.locator('#s-updates');
 
 test('có bản mới: tải có %, kiểm, Restart to update; thoát không bấm Restart thì cài lúc thoát', async () => {
-  mode.sha = ''; mode.dropFirst = 0;
+  mode.sha = ''; mode.dropFirst = 0; mode.sig = 'ok';
   const target = installed('ok');
-  const run = await launchApp({ env: { TAWNY_UPDATE_FEED: feed, TAWNY_UPDATE_TARGET: target } });
+  const run = await launchApp({ env: env(target) });
   const work = path.join(run.userData, 'tawny-updater');
   try {
     const page = run.page;
@@ -119,9 +127,9 @@ test('có bản mới: tải có %, kiểm, Restart to update; thoát không b�
 });
 
 test('sha512 sai: không cài, báo lỗi kiểm tra kèm Retry và Release page', async () => {
-  mode.sha = createHash('sha512').update('other').digest('base64'); mode.dropFirst = 0;
+  mode.sha = createHash('sha512').update('other').digest('base64'); mode.dropFirst = 0; mode.sig = 'ok';
   const target = installed('bad-sha');
-  const run = await launchApp({ env: { TAWNY_UPDATE_FEED: feed, TAWNY_UPDATE_TARGET: target } });
+  const run = await launchApp({ env: env(target) });
   const work = path.join(run.userData, 'tawny-updater');
   try {
     await openUpdates(run.page);
@@ -138,9 +146,9 @@ test('sha512 sai: không cài, báo lỗi kiểm tra kèm Retry và Release page
 });
 
 test('mạng đứt lúc tải: báo lỗi mạng kèm Retry; Retry tải lại từ đầu tới Restart to update', async () => {
-  mode.sha = ''; mode.dropFirst = 1;
+  mode.sha = ''; mode.dropFirst = 1; mode.sig = 'ok';
   const target = installed('drop');
-  const run = await launchApp({ env: { TAWNY_UPDATE_FEED: feed, TAWNY_UPDATE_TARGET: target } });
+  const run = await launchApp({ env: env(target) });
   try {
     await openUpdates(run.page);
     await section(run.page).locator('[data-action="updates-check"]').click();
@@ -149,3 +157,28 @@ test('mạng đứt lúc tải: báo lỗi mạng kèm Retry; Retry tải lại 
     await expect(section(run.page).locator('[data-action="updates-restart"]')).toBeVisible({ timeout: 30_000 });
   } finally { await run.close(); }
 });
+
+for (const [sig, what] of [['none', 'release không có latest-mac.yml.sig'], ['other', 'latest-mac.yml ký bằng khoá khác']] as const) {
+  test(`${what}: không tải zip, không cài; báo lý do chữ ký, Release page là nút chính, Check now`, async () => {
+    mode.sha = ''; mode.dropFirst = 0; mode.sig = sig;
+    const target = installed(`sig-${sig}`);
+    const zipHits = hits.filter(h => h === '/' + ZIP_NAME).length;
+    const run = await launchApp({ env: env(target) });
+    const work = path.join(run.userData, 'tawny-updater');
+    try {
+      await openUpdates(run.page);
+      await section(run.page).locator('[data-action="updates-check"]').click();
+      await expect(section(run.page)).toContainText(`Version ${VERSION} has no valid Tawny update signature, so it was not installed.`, { timeout: 30_000 });
+      await expect(section(run.page).locator('[data-action="updates-download"]')).toHaveText(/Release page/);
+      await expect(section(run.page).locator('[data-action="updates-download"]')).toHaveClass(/btn-primary/);
+      await expect(section(run.page).locator('[data-action="updates-check"]')).toHaveText(/Check now/);
+      await expect(section(run.page).locator('[data-action="updates-restart"]')).toHaveCount(0);
+      expect(hits).toContain('/latest-mac.yml.sig');
+      expect(hits.filter(h => h === '/' + ZIP_NAME).length).toBe(zipHits);
+    } finally { await run.close(); }
+    await new Promise(r => setTimeout(r, 1500));
+    expect(existsSync(path.join(work, 'result'))).toBe(false);
+    expect(existsSync(path.join(work, 'staged'))).toBe(false);
+    expect(readFileSync(path.join(target, 'Contents', 'version.txt'), 'utf8')).toBe('old');
+  });
+}

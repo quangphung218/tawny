@@ -21,6 +21,7 @@ const vi: AreaShape<'updates'> = {
   'error.verify': 'Phiên bản {version} không qua được bước kiểm tra nên chưa được cài.',
   'error.disk': 'Máy không đủ dung lượng trống để tải phiên bản {version}.',
   'error.install': 'Chưa cài được phiên bản {version}. Tawny giữ nguyên phiên bản đang dùng.',
+  'error.signature': 'Phiên bản {version} không có chữ ký cập nhật hợp lệ của Tawny nên chưa được cài. Tải bản này từ trang phát hành.',
   restart: 'Khởi động lại để cập nhật',
   retry: 'Thử lại',
   download: 'Trang phát hành',

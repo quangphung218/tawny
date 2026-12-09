@@ -88,7 +88,7 @@ export type DiarizeResult = { ok: true; segments: [number, number, number][] } |
     nút Download mở trang release (macOS, deb). disabled: bản này không cập nhật được (chạy từ mã nguồn, thiếu app-update.yml) */
 export type UpdateStatus = 'disabled' | 'idle' | 'checking' | 'none' | 'available' | 'downloading' | 'verifying' | 'ready' | 'error';
 /** electron/update-policy.ts UpdateState: progress là % nguyên lúc downloading; error là lý do lỗi tải hay cài */
-export interface UpdateState { auto: boolean; mode: 'install' | 'notify'; status: UpdateStatus; current: string; version?: string; progress?: number; error?: 'network' | 'verify' | 'disk' | 'install' }
+export interface UpdateState { auto: boolean; mode: 'install' | 'notify'; status: UpdateStatus; current: string; version?: string; progress?: number; error?: 'network' | 'verify' | 'disk' | 'install' | 'signature' }
 export type UpdateRestart = 'restarting' | 'recording' | 'not-ready';
 
 /** Lệnh từ menu ứng dụng (electron/app-menu.ts MENU_ACTIONS) */

@@ -1,14 +1,19 @@
 import { execFile, spawn } from 'node:child_process';
-import { createHash } from 'node:crypto';
+import { createHash, type KeyObject } from 'node:crypto';
 import { accessSync, constants, existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, statfsSync, unlinkSync, writeFileSync } from 'node:fs';
 import { open } from 'node:fs/promises';
 import path from 'node:path';
+import { JSON_SCHEMA, load } from 'js-yaml';
+import { SIG_SUFFIX, verifyFeed } from './update-key.js';
 import { UpdateError } from './update-policy.js';
 
 /* Bộ cài riêng cho macOS (#198). Tawny ký ad-hoc nên Squirrel.Mac (electron-updater quitAndInstall) từ chối mọi bản mới:
    requirement của chữ ký ad-hoc là đúng mã băm của bản đang chạy. Ở đây electron-updater chỉ kiểm có bản mới (latest-mac.yml);
    tải, kiểm và thay bundle làm như sau:
-   1. Tải file .zip trong latest-mac.yml từ https://github.com/<owner>/<repo>/releases/download/v<version>/ vào
+   0. Tải latest-mac.yml và latest-mac.yml.sig từ thư mục release của đúng tag, kiểm chữ ký Ed25519 (electron/update-key.ts),
+      version trong file đã ký phải là bản đang tải (fetchSignedFeed, updater.ts createMacInstaller). Chỉ dùng file đã ký,
+      không dùng updateInfo.files của electron-updater. Thiếu hay sai chữ ký: lỗi signature, không tải zip.
+   1. Tải file .zip trong latest-mac.yml đã ký từ https://github.com/<owner>/<repo>/releases/download/v<version>/ vào
       <userData>/tawny-updater/, băm sha512 trên đường, so size và sha512 với latest-mac.yml.
    2. ditto giải nén vào staged/, đúng một <X>.app; codesign --verify --deep --strict; CFBundleIdentifier là APP_ID;
       CFBundleShortVersionString là phiên bản đã báo. Sai một bước thì không cài, xoá file tải.
@@ -92,6 +97,59 @@ function withStall<T>(p: Promise<T>, ms: number, onStall: () => void): Promise<T
   return Promise.race([p, stall]).finally(() => clearTimeout(t));
 }
 const statfsFree = (dir: string) => { try { const s = statfsSync(dir); return Number(s.bavail) * Number(s.bsize); } catch { return null; } };
+
+/** Giới hạn cỡ latest-mac.yml và chữ ký: file thật vài trăm byte */
+export const FEED_MAX_BYTES = 256 * 1024;
+export const SIG_MAX_BYTES = 1024;
+
+/** Tải một file nhỏ vào bộ nhớ: hết giờ như downloadZip, quá limit thì dừng. Trả mã HTTP và byte (body khi res.ok).
+    Lỗi mạng, đứng: UpdateError network. Chuyển hướng sang http: verify. Quá limit: tooLarge. */
+async function fetchSmall(o: { url: string; fetch: (url: string) => Promise<Response>; allowHttp?: boolean; stallMs: number; limit: number }): Promise<{ status: number; bytes?: Uint8Array; tooLarge?: true }> {
+  const net = (e: unknown) => e instanceof UpdateError ? e : new UpdateError('network', String((e as Error)?.message || e));
+  let res: Response;
+  try { res = await withStall(o.fetch(o.url), o.stallMs, () => {}); } catch (e) { throw net(e); }
+  if (!res.ok || !res.body) { await res.body?.cancel().catch(() => {}); return { status: res.status }; }
+  const final = res.url || o.url;
+  if (!final.startsWith('https:') && !(o.allowHttp && final.startsWith('http:'))) { await res.body.cancel().catch(() => {}); throw new UpdateError('verify', `insecure URL ${final}`); }
+  const reader = res.body.getReader();
+  const parts: Uint8Array[] = [];
+  let got = 0;
+  for (;;) {
+    let chunk: { done: boolean; value?: Uint8Array };
+    try { chunk = await withStall(reader.read(), o.stallMs, () => { reader.cancel().catch(() => {}); }); } catch (e) { throw net(e); }
+    if (chunk.done) break;
+    got += chunk.value!.length;
+    if (got > o.limit) { await reader.cancel().catch(() => {}); return { status: res.status, tooLarge: true }; }
+    parts.push(chunk.value!);
+  }
+  return { status: res.status, bytes: Buffer.concat(parts) };
+}
+
+export interface SignedFeed { version: string; files: unknown }
+/** latest-mac.yml đã kiểm chữ ký, từ thư mục release base (kết thúc bằng /). Thứ tự: tải latest-mac.yml và latest-mac.yml.sig,
+    kiểm chữ ký trên đúng byte đã tải, rồi mới đọc YAML. Lỗi:
+    - signature: .sig 404, rỗng, quá cỡ, sai chữ ký hay khoá (key null: PEM dev hỏng). Không tự cài, chỉ báo và mở trang release.
+    - network: lỗi mạng, đứng, mã HTTP khác (5xx, 403, yml 404): Retry.
+    - verify: chuyển hướng sang http, yml quá cỡ hay không đọc được sau khi chữ ký đúng. */
+export async function fetchSignedFeed(o: { base: string; fetch: (url: string) => Promise<Response>; key: KeyObject | null; allowHttp?: boolean; stallMs?: number }): Promise<SignedFeed> {
+  const stallMs = o.stallMs ?? STALL_MS;
+  const name = 'latest-mac.yml';
+  const yml = await fetchSmall({ url: zipUrl(o.base, name), fetch: o.fetch, allowHttp: o.allowHttp, stallMs, limit: FEED_MAX_BYTES });
+  if (yml.tooLarge) throw new UpdateError('verify', `${name} larger than ${FEED_MAX_BYTES} bytes`);
+  if (!yml.bytes) throw new UpdateError('network', `${name}: HTTP ${yml.status}`);
+  const sig = await fetchSmall({ url: zipUrl(o.base, name + SIG_SUFFIX), fetch: o.fetch, allowHttp: o.allowHttp, stallMs, limit: SIG_MAX_BYTES });
+  if (sig.tooLarge) throw new UpdateError('signature', 'signature file too large');
+  if (sig.status === 404) throw new UpdateError('signature', 'missing signature');
+  if (!sig.bytes) throw new UpdateError('network', `${name}${SIG_SUFFIX}: HTTP ${sig.status}`);
+  // Rỗng, rác hay sai chữ ký đều là signature
+  if (!verifyFeed(yml.bytes, Buffer.from(sig.bytes).toString('latin1'), o.key)) throw new UpdateError('signature', 'bad signature');
+  // Chữ ký đúng: đọc đúng các byte vừa kiểm
+  let doc: unknown;
+  try { doc = load(new TextDecoder('utf-8', { fatal: true }).decode(yml.bytes), { schema: JSON_SCHEMA }); } catch (e) { throw new UpdateError('verify', `${name}: ${String(e)}`); }
+  const d = doc as { version?: unknown; files?: unknown } | null;
+  if (!d || typeof d !== 'object' || typeof d.version !== 'string' || !d.version) throw new UpdateError('verify', `${name}: no version`);
+  return { version: d.version, files: d.files };
+}
 
 /** Tải về dest (qua dest.part) và kiểm size, sha512 (base64, như latest-mac.yml). Lỗi: UpdateError network, disk, verify. */
 export async function downloadZip(o: DownloadOpts): Promise<void> {

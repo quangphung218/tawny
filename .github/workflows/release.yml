@@ -1,10 +1,11 @@
 name: Release
 
 # Push a tag v<version> (same as "version" in package.json) → build macOS, Linux and Windows in parallel → GitHub Release
-# draft with the installers, update files (latest*.yml, .blockmap), the demo video (Tawny-demo.mp4) and SHA256SUMS.txt. Publishing the draft on GitHub is
+# draft with the installers, update files (latest*.yml, latest-mac.yml.sig, .blockmap), the demo video (Tawny-demo.mp4) and SHA256SUMS.txt. Publishing the draft on GitHub is
 # what releases it: electron-updater (electron/updater.ts) does not see drafts.
 # macOS is ad-hoc signed (identity '-' in electron-builder.yml, not notarised) and Windows is unsigned; the release notes say
-# how to open them. No secret other than GITHUB_TOKEN; only the publish job can write.
+# how to open them. Secrets: GITHUB_TOKEN, and TAWNY_UPDATE_SIGNING_KEY in the step that signs latest-mac.yml only; only the
+# publish job can write.
 # Run workflow (workflow_dispatch) on a branch: build and check the three platforms without publishing, to try a release
 # before tagging it (whisper.cpp and sherpa-onnx are built only here, not in ci.yml).
 on:
@@ -130,6 +131,14 @@ jobs:
           ls -la
           for f in latest.yml latest-mac.yml latest-linux.yml; do test -s "$f" || { echo "::error::missing $f"; exit 1; }; done
           for g in 'Tawny-*-mac-arm64.dmg' 'Tawny-*-mac-arm64.zip' 'Tawny-*-linux-x64.AppImage' 'Tawny-*-linux-x64.deb' 'Tawny-*-win-x64.exe' '*.blockmap'; do compgen -G "$g" > /dev/null || { echo "::error::missing $g"; exit 1; }; done
+      # macOS updater (#198, electron/update-key.ts): sign the exact bytes of latest-mac.yml with the Ed25519 key, upload
+      # latest-mac.yml.sig with the release. The app installs only when the signature matches its built-in public key.
+      # Without the secret: a warning, and the release still goes out (macOS copies only announce it). The secret is in this
+      # step's env only.
+      - name: Sign latest-mac.yml
+        env:
+          TAWNY_UPDATE_SIGNING_KEY: ${{ secrets.TAWNY_UPDATE_SIGNING_KEY }}
+        run: node scripts/sign-update-feed.mjs dist/latest-mac.yml
       # Demo video (#59): stitched from the screenshots in docs/media/ (npm run docs:shots); attached to the release, never committed
       - name: Demo video
         run: |

@@ -40,13 +40,15 @@ export function updatesSectionHtml(row: (title: string, hint: string, control: s
   const s = updatesUi.state;
   const disabled = !s || s.status === 'disabled';
   const busy = s?.status === 'checking' || s?.status === 'downloading' || s?.status === 'verifying';
-  // Tải hay cài lỗi: Retry (kiểm và tải lại) thay cho Check now, kèm Release page làm đường dự phòng
-  const failed = s?.status === 'error' && !!s.version;
+  // Chữ ký latest-mac.yml thiếu hay sai: như chế độ báo, Release page là nút chính, kèm Check now (không Retry: tải lại vẫn sai)
+  const unsigned = s?.status === 'error' && !!s.version && s.error === 'signature';
+  // Tải hay cài lỗi khác: Retry (kiểm và tải lại) thay cho Check now, kèm Release page làm đường dự phòng
+  const failed = s?.status === 'error' && !!s.version && !unsigned;
   const toggle = `<label class="switch"><input type="checkbox" data-action="updates-toggle" ${s?.auto !== false ? 'checked' : ''} ${disabled ? 'disabled' : ''}><span class="track"></span><span class="sw-text"><strong>${t('updates.autoLabel')}</strong><span>${t('updates.autoHint')}</span></span></label>`;
   const releaseBtn = (primary: boolean) => `<button class="btn btn-sm${primary ? ' btn-primary' : ''}" data-action="updates-download">${icon('download', 'icon icon-sm')}${t('updates.download')}</button>`;
   const action = s?.status === 'ready'
     ? `<button class="btn btn-sm btn-primary" data-action="updates-restart">${icon('refresh', 'icon icon-sm')}${t('updates.restart')}</button>`
-    : s?.status === 'available' ? releaseBtn(true) : failed ? releaseBtn(false) : '';
+    : s?.status === 'available' || unsigned ? releaseBtn(true) : failed ? releaseBtn(false) : '';
   const check = failed
     ? `<button class="btn btn-sm btn-primary" data-action="updates-check">${icon('refresh', 'icon icon-sm')}${t('updates.retry')}</button>`
     : `<button class="btn btn-sm" data-action="updates-check" ${disabled || busy ? 'aria-disabled="true"' : ''}>${icon('refresh', 'icon icon-sm')}${t('updates.checkNow')}</button>`;
