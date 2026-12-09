@@ -17,6 +17,7 @@ import { resolvedTheme } from '../core/theme';
 import { referencedIds } from '../media/store';
 import { toast } from '../core/toast';
 import { save, STORAGE_LIMIT, storageUsed } from '../data/save';
+import { notesOnFiles } from '../data/notes-store';
 import { keysInKeychain } from '../platform/secrets';
 import { DETECT_APPS, detectDismissed, meet, syncMeetingWatch } from '../detect';
 import { bridge, type TawnyBridge, type MeetingWatchStatus } from '../platform/bridge';
@@ -326,8 +327,10 @@ function mdFolderRow(row: (title: string, hint: string, control: string) => stri
 }
 
 /** Đồng hồ bộ nhớ ghi chú ở Cài đặt › Dữ liệu (#160): số ký tự localStorage đang dùng trên hạn mức đo được (STORAGE_LIMIT).
-    Từ 90% thì thêm câu nhắc sao lưu và xoá bớt. */
+    Từ 90% thì thêm câu nhắc sao lưu và xoá bớt. Bản desktop đã chuyển ghi chú sang file (notesOnFiles, #194): mỗi ghi chú một file
+    trong userData/notes, không có hạn mức chung, localStorage chỉ còn cài đặt; hàng này nói đúng điều đó kèm số ghi chú. */
 export function storeMeterRow(row: (title: string, hint: string, control: string) => string): string {
+  if (notesOnFiles()) return row(t('settings.data.storeTitle'), t('settings.data.storeFilesHint'), `<span class="small od-nowrap" data-store-files>${t('settings.data.storeFilesCount', { count: state.notes.length })}</span>`);
   const used = storageUsed();
   const pct = Math.min(100, Math.round(used / STORAGE_LIMIT * 100));
   const nf = new Intl.NumberFormat(intlLocale(), { minimumFractionDigits: 1, maximumFractionDigits: 1 });

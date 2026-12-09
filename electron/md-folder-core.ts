@@ -45,8 +45,16 @@ export function fileBase(date: string, title: string): string {
   while (Buffer.byteLength(base) > NAME_MAX_BYTES) { cps.pop(); base = cps.join(''); }
   return base.replace(/[.\s]+$/, '');
 }
-/** Tên (không ".md", không hậu tố " (n)") để biết file đang đúng tên theo tiêu đề hay cần đổi */
+/** Tên bỏ ".md" và hậu tố " (n)" */
 export function stemOf(name: string): string { return name.replace(/\.md$/i, '').replace(/ \(\d+\)$/, ''); }
+/** Tên file hiện tại của ghi chú còn khớp tiêu đề không (#193), so đúng từng ký tự nên đổi chỉ hoa/thường cũng đổi tên file.
+    Khớp khi tên là `<base>.md`, hoặc `<base> (n).md` (hậu tố do trùng tên thật, giữ ổn định). Tiêu đề tự kết thúc bằng " (n)" thì
+    không đoán được hậu tố là của tiêu đề hay do trùng ("Sprint review (2) (2).md"): không khớp, sync tìm lại tên bằng freeName,
+    tên " (2)" do trùng thật vẫn ra đúng tên cũ. */
+export function nameFits(name: string, base: string): boolean {
+  if (name === `${base}.md`) return true;
+  return stemOf(name) === base && stemOf(`${base}.md`) === base;
+}
 const key = (name: string) => name.normalize('NFC').toLowerCase();
 
 function lst(p: string) { try { return lstatSync(p); } catch { return null; } }
@@ -121,11 +129,20 @@ export class MdFolder {
     return st.isDirectory() && !st.isSymbolicLink() ? p : null;
   }
   /** Tên trống trong dir cho base: không trùng file nào đang có, không trùng tên trong chỉ mục (so không phân biệt hoa thường và
-      dạng Unicode, như APFS). Chỉ gọi khi tên phải đổi (tên hiện tại có gốc khác base), nên tên của chính ghi chú không nằm trong các tên thử. */
-  private freeName(dir: string, base: string, taken: Map<string, string>, ext = '.md'): string {
+      dạng Unicode, như APFS). own: ghi chú đang tìm tên và file hiện tại của nó. Tên thử trùng (không phân biệt hoa thường) với chính
+      file đó vẫn là trống (#193: tiêu đề kết thúc bằng " (n)", đổi chỉ hoa/thường), nhưng chỉ khi trên đĩa là cùng một file hay
+      không có file: trên ổ phân biệt hoa thường, file "Weekly sync.md" khác của người dùng không bị đè. */
+  private freeName(dir: string, base: string, taken: Map<string, string>, ext = '.md', own?: { id: string; name: string }): string {
+    const mine = own ? lst(path.join(dir, own.name)) : null;
+    const free = (name: string) => {
+      const by = taken.get(key(name));
+      if (by !== undefined && by !== own?.id) return false;
+      const st = lst(path.join(dir, name));
+      return !st || (by !== undefined && !!mine && st.dev === mine.dev && st.ino === mine.ino);
+    };
     for (let i = 1; ; i++) {
       const name = i === 1 ? `${base}${ext}` : `${base} (${i})${ext}`;
-      if (!taken.has(key(name)) && !lst(path.join(dir, name))) return name;
+      if (free(name)) return name;
     }
   }
 
@@ -147,7 +164,8 @@ export class MdFolder {
         if (!st || !st.isFile()) { delete s.files[id]; continue; }
         if (!trash) { out.failed.push(id); continue; }
         try {
-          const tname = this.freeName(trash, stemOf(name), new Map());
+          // Giữ nguyên tên (bỏ ".md"): stemOf làm mất " (2)" của tiêu đề kiểu "Sprint review (2)" (#193)
+          const tname = this.freeName(trash, name.replace(/\.md$/i, ''), new Map());
           renameSync(from, path.join(trash, tname)); s.trashed.push(tname); delete s.files[id]; out.trashed.push(id);
         } catch { out.failed.push(id); }
       }
@@ -175,10 +193,11 @@ export class MdFolder {
           const found = adoptable().get(n.id);
           if (found && !taken.has(key(found))) { e = s.files[n.id] = { name: found, hash: '' }; taken.set(key(found), n.id); }
         }
-        if (!e || stemOf(e.name) !== base) {
-          const name = this.freeName(root, base, taken);
+        if (!e || !nameFits(e.name, base)) {
+          const name = this.freeName(root, base, taken, '.md', e ? { id: n.id, name: e.name } : undefined);
           const old = e && lst(path.join(root, e.name));
-          if (e && old && old.isFile() && key(e.name) !== key(name)) { renameSync(path.join(root, e.name), path.join(root, name)); out.renamed.push(n.id); }
+          // So đúng từng ký tự: đổi chỉ hoa/thường cũng rename (APFS đổi tại chỗ, cùng một file)
+          if (e && old && old.isFile() && e.name !== name) { renameSync(path.join(root, e.name), path.join(root, name)); out.renamed.push(n.id); }
           if (e) taken.delete(key(e.name));
           e = s.files[n.id] = { name, hash: e && old && old.isFile() ? e.hash : '' };
           taken.set(key(name), n.id);

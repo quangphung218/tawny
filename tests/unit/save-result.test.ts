@@ -218,4 +218,25 @@ describe('Đồng hồ bộ nhớ ghi chú (Cài đặt › Dữ liệu)', () =>
     document.body.innerHTML = storeMeterRow(row);
     expect(document.querySelector('[data-store-warn]')?.textContent).toBe('Almost full: back up, then delete old notes or transcripts');
   });
+  it('#194: bản desktop đã chuyển ghi chú sang file: không có meter 5,2 triệu, nói không có hạn mức chung, kèm số ghi chú', () => {
+    mem.clear(); mem.set(STORE_KEY, 'y'.repeat(Math.round(STORAGE_LIMIT * 0.95)));
+    const notes = [blankNote('A'), blankNote('B'), blankNote('C')];
+    replaceState({ ...state, notes });
+    useNoteFiles(notes);
+    try {
+      document.body.innerHTML = storeMeterRow(row);
+      expect(document.querySelector('meter')).toBeNull();
+      expect(document.querySelector('[data-store-meter]')).toBeNull();
+      expect(document.querySelector('[data-store-warn]')).toBeNull();
+      expect(document.body.textContent).not.toContain('5.2');
+      expect(document.body.textContent).toContain('Each note is saved as its own file on this computer. There’s no shared size limit');
+      expect(document.querySelector('[data-store-files]')?.textContent).toBe('3 notes');
+      replaceState({ ...state, notes: notes.slice(0, 1) });
+      document.body.innerHTML = storeMeterRow(row);
+      expect(document.querySelector('[data-store-files]')?.textContent).toBe('1 note');
+    } finally { stopNoteFiles(); }
+    // Chưa chuyển sang file (bản web, desktop chưa di chuyển): đồng hồ cũ
+    document.body.innerHTML = storeMeterRow(row);
+    expect(document.querySelector('[data-store-meter] meter')).not.toBeNull();
+  });
 });

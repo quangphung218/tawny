@@ -78,6 +78,26 @@ test('tạo, sửa, đổi tên, xoá: file theo kịp trong 10 giây; ghi chú 
   expect(readdirSync(dir).filter(n => n.startsWith('.tawny-'))).toEqual([]);
 });
 
+/* #193: tiêu đề kết thúc bằng "(n)" không bị thêm " (2)"; đổi chỉ hoa/thường đổi tên file tại chỗ (APFS không phân biệt hoa thường:
+   readdir trả đúng tên mới, không có bản " (2)"). */
+test('tiêu đề "Sprint review (2)": file đúng tên, sửa nội dung không đổi tên; đổi "weekly sync" thành "Weekly sync" đổi tại chỗ', async () => {
+  const day = await DAY();
+  const before = mds();
+  await newNote('Sprint review (2)');
+  const want = `${day} Sprint review (2).md`;
+  await expect.poll(mds, SYNC).toEqual([...before, want].sort());
+  await page.locator('#notes-area').fill('Demo xong, chốt sprint sau');
+  await page.locator('#note-title-input').focus();
+  await expect.poll(() => readFileSync(path.join(dir, want), 'utf8'), SYNC).toContain('Demo xong, chốt sprint sau');
+  expect(mds()).toEqual([...before, want].sort());
+
+  await page.locator('#note-title-input').fill('weekly sync'); await page.locator('#note-title-input').blur();
+  await expect.poll(mds, SYNC).toEqual([...before, `${day} weekly sync.md`].sort());
+  await page.locator('#note-title-input').fill('Weekly sync'); await page.locator('#note-title-input').blur();
+  await expect.poll(mds, SYNC).toEqual([...before, `${day} Weekly sync.md`].sort());
+  expect(readFileSync(path.join(dir, `${day} Weekly sync.md`), 'utf8')).toContain('Demo xong, chốt sprint sau');
+});
+
 test('kho hỏng (mở bằng dữ liệu mẫu): thư mục Markdown giữ nguyên, không file nào vào .trash', async () => {
   const before = mds(); const trash = readdirSync(path.join(dir, '.trash'));
   await page.evaluate(k => { localStorage.setItem(k, '{hỏng'); }, STORE_KEY);

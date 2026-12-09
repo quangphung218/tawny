@@ -3,7 +3,7 @@ import { existsSync, lstatSync, mkdirSync, mkdtempSync, readdirSync, readFileSyn
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { fileBase, idOfFile, MdFolder, stemOf, type MdSyncNote } from '../../electron/md-folder-core';
+import { fileBase, idOfFile, MdFolder, nameFits, stemOf, type MdSyncNote } from '../../electron/md-folder-core';
 
 /* Bản Markdown trong thư mục (#165), phía tiến trình chính: tên file an toàn, ghi tạm rồi rename, không đi theo symlink,
    không ghi đè file lạ, nhận lại file theo tawny_id, giữ lại khi một lần đồng bộ chuyển quá nhiều file vào .trash/. */
@@ -118,6 +118,107 @@ describe('tạo, sửa, đổi tên, xoá', () => {
     const { r1, r2 } = twoPass([note('n1', 'A')]);
     expect(r1.need).toEqual(['n1']); expect(r2.written).toEqual(['n1']);
     expect(ls()).toEqual(['2026-12-08 A.md']);
+  });
+});
+
+/** Ổ của thư mục tạm có phân biệt hoa thường không (APFS mặc định: không; ext4 trên CI Linux: có). Thử bằng file thật, không đoán theo
+    process.platform. */
+function caseSensitive(d: string) {
+  const p = path.join(d, '.case-probe'); writeFileSync(p, '');
+  try { return !existsSync(path.join(d, '.CASE-PROBE')); } finally { unlinkSync(p); }
+}
+/** Ghi chỉ mục trực tiếp (như bản trước #193 đã ghi) */
+const legacyIndex = (files: Record<string, string>) => writeFileSync(storeFile, JSON.stringify({ dir, files: Object.fromEntries(Object.entries(files).map(([id, name]) => [id, { name, hash: 'cũ' }])), assets: [], trashed: [] }));
+
+describe('#193: tiêu đề kết thúc bằng "(n)", đổi chỉ hoa/thường', () => {
+  it('"Sprint review (2)", "Kế hoạch (2026)": file đúng tên, đồng bộ lại (sửa nội dung, mở lại app) không đổi tên', () => {
+    twoPass([note('n1', 'Sprint review (2)'), note('n2', 'Kế hoạch (2026)')]);
+    const want = ['2026-12-08 Kế hoạch (2026).md', '2026-12-08 Sprint review (2).md'];
+    expect(ls()).toEqual(want);
+    const { r1 } = twoPass([note('n1', 'Sprint review (2)', 'sửa'), note('n2', 'Kế hoạch (2026)', 'sửa')]);
+    expect(r1.renamed).toEqual([]);
+    expect(ls()).toEqual(want);
+    // Mở lại app: chỉ mục đọc lại từ đĩa (base phải được giữ)
+    md = new MdFolder(storeFile);
+    expect(twoPass([note('n1', 'Sprint review (2)', 'sửa lần hai'), note('n2', 'Kế hoạch (2026)', 'sửa lần hai')]).r1.renamed).toEqual([]);
+    expect(ls()).toEqual(want);
+    expect(readFileSync(path.join(dir, want[1]), 'utf8')).toContain('sửa lần hai');
+  });
+
+  it('đổi chỉ hoa/thường: đổi tên file tại chỗ, không thêm " (2)", không để lại file cũ; nội dung giữ', () => {
+    twoPass([note('n1', 'weekly sync')]);
+    const { r1 } = twoPass([note('n1', 'Weekly sync')]);
+    expect(r1.renamed).toEqual(['n1']);
+    expect(ls()).toEqual(['2026-12-08 Weekly sync.md']);
+    expect(idOfFile(path.join(dir, '2026-12-08 Weekly sync.md'))).toBe('n1');
+    md = new MdFolder(storeFile);
+    expect(twoPass([note('n1', 'Weekly sync', 'sửa')]).r1.renamed).toEqual([]);
+    expect(ls()).toEqual(['2026-12-08 Weekly sync.md']);
+  });
+
+  it('trùng tên thật: " (2)" vẫn có và giữ ổn định qua nhiều lần đồng bộ và khi mở lại app', () => {
+    twoPass([note('a', 'Standup'), note('b', 'Standup'), note('c', 'Năm (2026)'), note('d', 'Năm (2026)')]);
+    const want = ['2026-12-08 Năm (2026) (2).md', '2026-12-08 Năm (2026).md', '2026-12-08 Standup (2).md', '2026-12-08 Standup.md'];
+    expect(ls()).toEqual(want);
+    twoPass([note('a', 'Standup', 'x'), note('b', 'Standup', 'y'), note('c', 'Năm (2026)', 'x'), note('d', 'Năm (2026)', 'y')]);
+    md = new MdFolder(storeFile);
+    expect(twoPass([note('a', 'Standup', 'z'), note('b', 'Standup', 'z'), note('c', 'Năm (2026)', 'z'), note('d', 'Năm (2026)', 'z')]).r1.renamed).toEqual([]);
+    expect(ls()).toEqual(want);
+    expect(idOfFile(path.join(dir, '2026-12-08 Standup (2).md'))).toBe('b');
+    expect(idOfFile(path.join(dir, '2026-12-08 Năm (2026) (2).md'))).toBe('d');
+  });
+
+  it('file lạ của người dùng chỉ khác hoa/thường: không bị đè (ổ không phân biệt hoa thường thì ghi chú lấy " (2)")', () => {
+    writeFileSync(path.join(dir, '2026-12-08 Weekly sync.md'), 'của tôi');
+    twoPass([note('n1', 'weekly sync')]);
+    twoPass([note('n1', 'Weekly sync')]);
+    expect(readFileSync(path.join(dir, '2026-12-08 Weekly sync.md'), 'utf8')).toBe('của tôi');
+    expect(ls()).toEqual(['2026-12-08 Weekly sync (2).md', '2026-12-08 Weekly sync.md']);
+    expect(idOfFile(path.join(dir, '2026-12-08 Weekly sync (2).md'))).toBe('n1');
+  });
+
+  // Chỉ dựng được trên ổ phân biệt hoa thường (CI Linux): hai file "weekly sync.md" và "Weekly sync.md" cùng có. Trên APFS bỏ qua;
+  // ca APFS thật (đổi tại chỗ) ở tests/e2e/electron/md-folder.spec.ts.
+  it.runIf(caseSensitive(tmpdir()))('ổ phân biệt hoa thường: ghi chú "weekly sync" đổi thành "Weekly sync" khi người dùng đã có file "Weekly sync.md": không đè', () => {
+    twoPass([note('n1', 'weekly sync')]);
+    writeFileSync(path.join(dir, '2026-12-08 Weekly sync.md'), 'của tôi');
+    twoPass([note('n1', 'Weekly sync')]);
+    expect(readFileSync(path.join(dir, '2026-12-08 Weekly sync.md'), 'utf8')).toBe('của tôi');
+    expect(ls()).toEqual(['2026-12-08 Weekly sync (2).md', '2026-12-08 Weekly sync.md']);
+  });
+
+  it('chỉ mục có tên sai từ trước bản sửa ("(2) (2)") "(2) (2)": lần đồng bộ sau sửa về đúng tên; tên " (2)" do trùng thật thì giữ', () => {
+    writeFileSync(path.join(dir, '2026-12-08 Sprint review (2) (2).md'), fm('n1') + '# cũ\n');
+    writeFileSync(path.join(dir, '2026-12-08 Standup.md'), fm('a') + '# cũ\n');
+    writeFileSync(path.join(dir, '2026-12-08 Standup (2).md'), fm('b') + '# cũ\n');
+    legacyIndex({ n1: '2026-12-08 Sprint review (2) (2).md', a: '2026-12-08 Standup.md', b: '2026-12-08 Standup (2).md' });
+    md = new MdFolder(storeFile);
+    const { r1 } = twoPass([note('n1', 'Sprint review (2)'), note('a', 'Standup'), note('b', 'Standup')]);
+    expect(r1.renamed).toEqual(['n1']);
+    expect(ls()).toEqual(['2026-12-08 Sprint review (2).md', '2026-12-08 Standup (2).md', '2026-12-08 Standup.md']);
+    expect(idOfFile(path.join(dir, '2026-12-08 Standup (2).md'))).toBe('b');
+  });
+
+  it('chỉ mục mất, nhận lại theo tawny_id file "Sprint review (2).md": không đổi tên', () => {
+    twoPass([note('n1', 'Sprint review (2)')]);
+    md.reset(); md = new MdFolder(storeFile); md.pick(dir);
+    expect(twoPass([note('n1', 'Sprint review (2)', 'mới')]).r1.renamed).toEqual([]);
+    expect(ls()).toEqual(['2026-12-08 Sprint review (2).md']);
+  });
+
+  it('xoá ghi chú "Sprint review (2)": file vào .trash/ giữ nguyên tên', () => {
+    twoPass([note('n1', 'Sprint review (2)'), note('n2', 'A'), note('n3', 'B')]);
+    twoPass([note('n2', 'A'), note('n3', 'B')]);
+    expect(ls(path.join(dir, '.trash'))).toEqual(['2026-12-08 Sprint review (2).md']);
+  });
+
+  it('nameFits: so đúng từng ký tự; hậu tố " (n)" do trùng chỉ nhận khi tiêu đề không tự kết thúc bằng " (n)"', () => {
+    expect(nameFits('A.md', 'A')).toBe(true);
+    expect(nameFits('A (2).md', 'A')).toBe(true);
+    expect(nameFits('A (2).md', 'A (2)')).toBe(true);
+    expect(nameFits('A (2) (2).md', 'A (2)')).toBe(false);
+    expect(nameFits('a.md', 'A')).toBe(false);
+    expect(nameFits('a (2).md', 'A')).toBe(false);
   });
 });
 

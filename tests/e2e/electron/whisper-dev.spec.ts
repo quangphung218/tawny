@@ -1,5 +1,5 @@
 import { execFileSync } from 'node:child_process';
-import { mkdtempSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { expect, test, type Page } from '@playwright/test';
@@ -83,6 +83,42 @@ test('file gần như im lặng (nhiễu rất nhỏ, 60 giây): whisper.cpp th�
     const note = await importedNote(page, 'im-lang.wav');
     expect(note.tsource).not.toBe('whisper-local');
     expect(note.transcript).toEqual([]);
+  } finally {
+    await run.close();
+    removeTempDir(tmp);
+  }
+});
+
+/* #192: file mở đầu bằng 40 giây gần như im lặng. Đoạn ≤ 30 giây đầu tiên không có tiếng (VAD không giữ gì); trước khi có request
+   làm nóng (electron/whisper.ts), whisper.cpp v1.7.6 chết (SIGSEGV) ở đoạn đó vì đó là request đầu tiên của server vừa chạy. */
+test('file mở đầu bằng 40 giây im lặng rồi mới nói: server không chết, có lời thoại', async () => {
+  test.skip(!linh, 'macOS chưa có giọng tiếng Việt Linh cho say');
+  test.skip(!state?.vad, 'Kết quả whisper:dev chưa có model VAD, chạy lại npm run whisper:dev');
+  test.setTimeout(240_000);
+  const tmp = mkdtempSync(path.join(tmpdir(), 'tawny-whisper-dev-'));
+  const speech = path.join(tmp, 'speech.wav'); const quiet = path.join(tmp, 'quiet.wav'); const wav = path.join(tmp, 'wait-then-talk.wav');
+  execFileSync('say', ['-v', 'Linh', '-o', speech, '--file-format=WAVE', '--data-format=LEI16@16000', SENTENCE]);
+  noiseWav(quiet, 40, 0.003);
+  // Ghép PCM: nhiễu 40 giây rồi câu nói (say ghi WAV có thể có chunk khác ngoài fmt/data: lấy đúng chunk data)
+  const pcmOf = (f: string) => { const b = readFileSync(f); let o = 12; while (o + 8 <= b.length) { const id = b.toString('latin1', o, o + 4); const len = b.readUInt32LE(o + 4); if (id === 'data') return b.subarray(o + 8, o + 8 + len); o += 8 + len + (len & 1); } throw new Error('no data chunk: ' + f); };
+  const pcm = Buffer.concat([pcmOf(quiet), pcmOf(speech)]);
+  const head = Buffer.from(readFileSync(quiet).subarray(0, 44)); head.writeUInt32LE(36 + pcm.length, 4); head.writeUInt32LE(pcm.length, 40);
+  writeFileSync(wav, Buffer.concat([head, pcm]));
+  const run = await launchApp({ env: devWhisperEnv({}, { state }).env });
+  try {
+    const { page } = run;
+    await page.evaluate(k => { const s = JSON.parse(localStorage.getItem(k) as string); s.settings.language = 'vi'; localStorage.setItem(k, JSON.stringify(s)); }, STORE_KEY);
+    await page.reload();
+    await expect(page.locator('#view h1').first()).toBeVisible();
+    await page.evaluate(() => { location.hash = '#/recordings'; });
+    const chooser = page.waitForEvent('filechooser');
+    await page.locator('[data-action="import-audio"]').first().click();
+    await (await chooser).setFiles(wav);
+    await expect.poll(async () => (await importedNote(page, 'wait-then-talk.wav'))?.tsource, { timeout: 180_000 }).toBe('whisper-local');
+    const text = (await importedNote(page, 'wait-then-talk.wav')).transcript.map((l: any[]) => l[1]).join(' ').toLowerCase().replace(/\s+/g, ' ');
+    expect(text).toContain('xin chào mọi người');
+    await expect(page.getByText(/Couldn.t connect to whisper\.cpp/)).toHaveCount(0);
+    expect(readFileSync(path.join(run.userData, 'logs', 'whisper-server.log'), 'utf8')).not.toContain('SIGSEGV');
   } finally {
     await run.close();
     removeTempDir(tmp);

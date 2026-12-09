@@ -150,6 +150,8 @@ const vi: AreaShape<'settings'> = {
   'data.storeHint': 'Ghi chú, lời thoại và bản tóm tắt dùng chung một kho khoảng 5,2 triệu ký tự. Kho đầy thì thay đổi mới không lưu được',
   'data.storeUsage': '{used} / {limit} triệu ký tự ({pct}%)',
   'data.storeAlmostFull': 'Sắp đầy: sao lưu rồi xoá bớt ghi chú hoặc lời thoại cũ',
+  'data.storeFilesHint': 'Mỗi ghi chú được lưu thành một file riêng trên máy này. Không có giới hạn dung lượng chung',
+  'data.storeFilesCount': '{count} ghi chú',
   'data.audioTitle': 'File ghi âm',
   'data.audioHintDesktop': '{count} file · {size} trên máy này',
   'data.audioHintWeb': '{count} file · {size} trong trình duyệt',

@@ -148,6 +148,8 @@ export default {
   'data.storeHint': 'Notes, transcripts and summaries share one store of about 5.2 million characters. When it’s full, changes can’t be saved',
   'data.storeUsage': '{used} / {limit} million characters ({pct}%)',
   'data.storeAlmostFull': 'Almost full: back up, then delete old notes or transcripts',
+  'data.storeFilesHint': 'Each note is saved as its own file on this computer. There’s no shared size limit',
+  'data.storeFilesCount': '{count, plural, one {# note} other {# notes}}',
   'data.audioTitle': 'Recordings',
   'data.audioHintDesktop': '{count, plural, one {# file} other {# files}} · {size} on this Mac',
   'data.audioHintWeb': '{count, plural, one {# file} other {# files}} · {size} in the browser',
