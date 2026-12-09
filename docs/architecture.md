@@ -97,14 +97,14 @@ All channels are named `tawny:*`. The main process checks the sender of every me
 
 `npm run dist:mac` (see `package.json`) does these steps in order:
 
-1. Bundle whisper and its model (`scripts/whisper-bundle.mjs`).
+1. Bundle `whisper-server`, its libraries, and the VAD model (`scripts/whisper-bundle.mjs`). The packaged app has no whisper model (#56).
 2. Build and sign `tawny-helper`.
-3. Download the diarisation models and sherpa-onnx, and check them by SHA-256 (`scripts/fetch-diarize.mjs`).
+3. Download the diarisation models and sherpa-onnx, and check them by SHA-256 (`scripts/fetch-diarize.mjs`). Only the sherpa-onnx binary goes into the app. The models are for development and checks only (#56).
 4. Build the icons, the renderer, and the main process.
 5. Run electron-builder (`electron-builder.yml`, ad-hoc signed, hardened runtime, not notarised).
 6. Check the bundle and launch it once.
 
- Third-party components are listed in [THIRD_PARTY_NOTICES.md](../THIRD_PARTY_NOTICES.md).
+The user downloads the whisper and diarisation models in the app, into `<userData>/models/whisper` and `<userData>/models/diarize`. The user can also import a model file from disk. Third-party components are listed in [THIRD_PARTY_NOTICES.md](../THIRD_PARTY_NOTICES.md).
 
 ## Tests
 

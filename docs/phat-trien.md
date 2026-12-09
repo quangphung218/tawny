@@ -80,9 +80,10 @@ Có hai cách lấy whisper.cpp:
 | Cách | Lệnh | Kết quả | Model mặc định |
 | --- | --- | --- | --- |
 | Cho dev | `npm run whisper:dev` | `resources/whisper-dev/` | `ggml-small-q5_1.bin` (khoảng 190 MB) |
-| Build tĩnh để đóng gói | `bash scripts/fetch-whisper.sh` | `resources/whisper/` | `ggml-large-v3-turbo-q5_0.bin` (khoảng 550 MB) |
+| Build tĩnh để đóng gói | `bash scripts/fetch-whisper.sh` | `resources/whisper/` | `ggml-large-v3-turbo-q5_0.bin` (khoảng 550 MB), chỉ dùng khi chạy từ mã nguồn. `WHISPER_MODEL=none` để không tải |
 
-- Đổi model bằng `WHISPER_MODEL`, ví dụ `WHISPER_MODEL=ggml-large-v3-turbo-q5_0.bin npm run whisper:dev`.
+- Đổi model bằng `WHISPER_MODEL`, ví dụ `WHISPER_MODEL=ggml-large-v3-turbo-q5_0.bin npm run whisper:dev`. Biến này chỉ có tác dụng với `whisper:dev` và `fetch-whisper.sh`, không có tác dụng với `dist:*`.
+- Bản đóng gói không chứa model whisper và model tách người nói (#56). Người dùng tải trong app vào `<userData>/models/whisper` và `<userData>/models/diarize`, hoặc nhập file model từ đĩa.
 - `whisper:dev` kiểm SHA-256 của model theo bảng trong `scripts/whisper-dev-env.mjs`. Model ngoài bảng cần thêm `WHISPER_MODEL_SHA256`.
 - Cả hai cách tải thêm model VAD `ggml-silero-v5.1.2.bin` (khoảng 900 KB) vào `vad/`. App chạy server với `--vad` để bỏ đoạn im lặng, cùng `-nc` và `--suppress-nst`.
 - whisper.cpp build theo tag cố định trong `scripts/fetch-whisper.sh` (hiện là `v1.7.6`). Đổi bằng `WHISPER_TAG`.
@@ -138,7 +139,7 @@ Nhà cung cấp trên mạng chỉ dùng được ở bản desktop. Tiến trì
 ## Đóng gói bản macOS
 
 ```bash
-WHISPER_MODEL=ggml-small-q5_1.bin bash scripts/fetch-whisper.sh   # hoặc npm run whisper:dev
+WHISPER_MODEL=none bash scripts/fetch-whisper.sh   # hoặc npm run whisper:dev
 npm run dist:mac
 ```
 
@@ -146,15 +147,15 @@ Kết quả: `release/Tawny-0.0.0-mac-arm64.dmg` (tên theo `version` trong `pac
 
 `npm run dist:mac` chạy lần lượt, dừng ngay ở bước lỗi:
 
-1. `node scripts/whisper-bundle.mjs`: lấy `whisper-server` từ `resources/whisper/bin`, không có thì từ `resources/whisper-dev/bin`. Lấy model `WHISPER_MODEL` (mặc định `ggml-small-q5_1.bin`) và model VAD, kiểm SHA-256. Chép binary, thư viện đi kèm, đúng một model và model VAD vào `resources/whisper-bundle/`. Thiếu gì thì in lệnh để có.
+1. `node scripts/whisper-bundle.mjs`: lấy `whisper-server` từ `resources/whisper/bin`, không có thì từ `resources/whisper-dev/bin`. Lấy model VAD và kiểm SHA-256. Chép binary, thư viện đi kèm và model VAD vào `resources/whisper-bundle/`. Script không chép model whisper (#56). Thiếu gì thì in lệnh để có.
 2. `node scripts/build-native.mjs`: build `tawny-helper` (Swift, `native/tawny-helper/`) bằng `swiftc` của Xcode Command Line Tools, ký ad-hoc vào `resources/native/`, chạy thử `audio-tap --probe`.
-3. `node scripts/fetch-diarize.mjs`: tải model và binary `sherpa-onnx-offline-speaker-diarization` (bản macOS arm64 chính thức của sherpa-onnx) vào `resources/diarize/`, kiểm SHA-256 (chạy riêng: `npm run diarize:fetch`).
+3. `node scripts/fetch-diarize.mjs`: tải model và binary `sherpa-onnx-offline-speaker-diarization` (bản macOS arm64 chính thức của sherpa-onnx) vào `resources/diarize/`, kiểm SHA-256 (chạy riêng: `npm run diarize:fetch`). Bản đóng gói chỉ nhận binary. Model chỉ dùng lúc dev và lúc kiểm (#56).
 4. `npm run icons:build`: sinh icon từ `assets/icon/*.svg`.
 5. `npm run electron:build`.
 6. `electron-builder --mac --arm64` theo `electron-builder.yml`.
-7. `node scripts/whisper-bundle.mjs --check-app`: kiểm `Tawny.app/Contents/Resources/whisper` có server chạy được, đúng model và model VAD.
+7. `node scripts/whisper-bundle.mjs --check-app`: kiểm `Tawny.app/Contents/Resources/whisper` có server chạy được và model VAD. Nếu có file `ggml-*.bin` trong `models/`, script báo lỗi (#56).
 8. `node scripts/build-native.mjs --check-app`: kiểm `Tawny.app/Contents/Resources/native/tawny-helper` chạy được `audio-tap --probe`.
-9. `node scripts/fetch-diarize.mjs --check-app`: kiểm model tách người nói (SHA-256) trong `.app`. Kiểm binary sherpa-onnx arm64 đã ký và thư viện của nó. Sau đó chạy thử binary trên 1 giây im lặng.
+9. `node scripts/fetch-diarize.mjs --check-app`: kiểm binary sherpa-onnx arm64 đã ký và thư viện của nó trong `.app`. Kiểm `.app` không có model onnx (#56). Sau đó chạy thử binary trên 1 giây im lặng, với model ở `resources/diarize` của máy build.
 10. `node scripts/check-packaged-launch.mjs`: mở app 10 giây với thư mục dữ liệu tạm. App phải còn chạy và đã mở cửa sổ. Nếu app thoát sớm, script in mã thoát, log và crash report mới nhất.
 
 Tên gói và chữ ký:

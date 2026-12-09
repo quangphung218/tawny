@@ -25,7 +25,7 @@ bash scripts/fetch-whisper.sh
 Script làm lần lượt các bước sau:
 
 - Build `whisper-server` từ whisper.cpp theo tag cố định (`WHISPER_TAG`, mặc định trong script). Bản build bật Metal trên macOS, link tĩnh và ra `resources/whisper/bin/whisper-server`.
-- Tải model theo `WHISPER_MODEL` vào `resources/whisper/models/`. Mặc định là `ggml-large-v3-turbo-q5_0.bin`, khoảng 550 MB. Để tải model khác, chạy `WHISPER_MODEL=ggml-small-q5_1.bin bash scripts/fetch-whisper.sh`.
+- Tải model theo `WHISPER_MODEL` vào `resources/whisper/models/`. Mặc định là `ggml-large-v3-turbo-q5_0.bin`, khoảng 550 MB. Model này chỉ dùng khi chạy từ mã nguồn. Bản đóng gói không chứa model whisper (#56). Để không tải model, chạy `WHISPER_MODEL=none bash scripts/fetch-whisper.sh`.
 - Tải model VAD `ggml-silero-v5.1.2.bin` (huggingface.co/ggml-org/whisper-vad) vào `resources/whisper/vad/`.
 
 Không commit binary, mã nguồn và model. `.gitignore` đã bỏ qua các file này.
@@ -96,16 +96,16 @@ Script in chữ ký, entitlements và fuse. Script so hash ASAR trong `Info.plis
 
 Cuối cùng script in bảng ĐẠT/LỖI và cách đọc bảng. Script không sửa app gốc.
 
-Nếu thiếu binary, thiếu model, model sai SHA-256 hay không tìm thấy thư viện, lệnh dừng với mã thoát 1. Lệnh in thứ còn thiếu và lệnh để có nó, ví dụ:
+Nếu thiếu binary, thiếu model VAD, model VAD sai SHA-256 hay không tìm thấy thư viện, lệnh dừng với mã thoát 1. Lệnh in thứ còn thiếu và lệnh để có nó, ví dụ:
 
 ```text
 ✗ Chưa đóng gói được: thiếu whisper.cpp cho bản desktop.
   - whisper-server (không có ở resources/whisper/bin/whisper-server hay resources/whisper-dev/bin/whisper-server)
   Cách sửa:
-    WHISPER_MODEL=ggml-small-q5_1.bin bash scripts/fetch-whisper.sh
+    WHISPER_MODEL=none bash scripts/fetch-whisper.sh
 ```
 
-`whisper:dev` không build binary khi `PATH` đã có `whisper-server` có Metal (Homebrew). Bản Homebrew đó không được đóng gói. Khi đó, chạy `fetch-whisper.sh` để có binary tĩnh trong `resources/whisper/bin`. Để đóng gói model khác, chạy `WHISPER_MODEL=ggml-large-v3-turbo-q5_0.bin npm run dist:mac`.
+`whisper:dev` không build binary khi `PATH` đã có `whisper-server` có Metal (Homebrew). Bản Homebrew đó không được đóng gói. Khi đó, chạy `fetch-whisper.sh` để có binary tĩnh trong `resources/whisper/bin`. `WHISPER_MODEL` không có tác dụng với `npm run dist:mac`, vì bản đóng gói không chứa model whisper (#56). Người dùng tải model trong app vào `<userData>/models/whisper`, hoặc nhập file model từ đĩa.
 
 `electron-builder.yml` chép `resources/whisper-bundle` vào `Tawny.app/Contents/Resources/whisper`. Khi chạy từ mã nguồn (`npm run electron:dev`), app dùng bản của `npm run whisper:dev` nếu có. Xem mục [Chạy dev với whisper.cpp trên máy](#chạy-dev-với-whispercpp-trên-máy). Nếu không có, app dùng thẳng `resources/whisper` trong repo.
 
