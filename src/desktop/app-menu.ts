@@ -11,12 +11,13 @@ import { shortcutsModal } from '../screens/settings';
 import { pickAudioFile } from '../transcript/import';
 import { openFindBar } from '../transcript/edit';
 import { t } from '../i18n';
+import { toggleTheme } from '../core/theme';
 import { trayAction } from './menubar';
 
 /* Menu ứng dụng của bản desktop (electron/app-menu.ts, #73): tiến trình chính gửi lệnh, ở đây làm như bấm nút hay phím tắt trong trang.
    Lệnh trùng phím tắt có Ctrl/⌘ của trang (⌘K, ⌘↩, ⌘J, ⌘Z) gửi lại đúng phím đó cho src/events/keys.ts, để chỉ có một chỗ xử lý. */
 
-const GO: Partial<Record<MenuAction, string>> = { 'go-home': 'home', 'go-notes': 'notes', 'go-recordings': 'recordings', 'go-tasks': 'tasks', 'go-ai': 'ai', settings: 'settings' };
+const GO: Partial<Record<MenuAction, string>> = { 'go-home': 'home', 'go-notes': 'notes', 'go-tasks': 'tasks', 'go-ai': 'settings#ai', settings: 'settings' };
 const KEY: Partial<Record<MenuAction, string>> = { palette: 'k', summarize: 'Enter', jump: 'j', 'undo-delete': 'z' };
 
 /** Ghi chú đang mở (màn note), hoặc null */
@@ -84,6 +85,7 @@ export function menuAction(a: MenuAction) {
       if (ui.chatOpen) ($('#chat-input') as HTMLElement | null)?.focus();
       return;
     case 'shortcuts': shortcutsModal(); return;
+    case 'toggle-theme': toggleTheme(); return;
   }
 }
 

@@ -94,7 +94,7 @@ export type UpdateRestart = 'restarting' | 'recording' | 'not-ready';
 /** Lệnh từ menu ứng dụng (electron/app-menu.ts MENU_ACTIONS) */
 export type MenuAction =
   | 'settings' | 'new-note' | 'new-recording' | 'import' | 'export-md' | 'export-txt' | 'export-srt' | 'find'
-  | 'go-home' | 'go-notes' | 'go-recordings' | 'go-tasks' | 'go-ai' | 'back' | 'forward' | 'palette'
+  | 'go-home' | 'go-notes' | 'go-tasks' | 'go-ai' | 'back' | 'forward' | 'palette' | 'toggle-theme'
   | 'rec-toggle' | 'rec-pause' | 'rec-mark' | 'summarize' | 'chat' | 'jump' | 'undo-delete' | 'shortcuts';
 
 /** File mở từ Finder (thả lên Dock, Mở bằng → Tawny), electron/open-files.ts. data thiếu khi file quá lớn (size), không đọc được

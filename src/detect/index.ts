@@ -13,7 +13,7 @@ import { isSampleNote } from '../data/sample';
 import { save } from '../data/save';
 import { focusBack } from '../overlays/focus';
 import { proc } from '../processing';
-import { go, render, route } from '../router';
+import { go, render, route, settingsHome } from '../router';
 import { startCalendarSync } from '../calendar/sync';
 import { bridge, type MeetingWatchEvent, type MeetingWatchStatus, type PopupAction } from '../platform/bridge';
 import { listMics, micLabel, perm, realMics, refreshMicSelects } from '../recording/devices';
@@ -201,8 +201,8 @@ export function closeDetect() { const had = $('#detect-root').contains(document.
 export function muteDetect() {
   const app = det.card && det.card.app; if (!app) return;
   const d = detectCfg(); if (!d.muted.includes(app)) d.muted.push(app); save(); closeDetect();
-  toast(t('detect.muted', { app: esc(app) }), 'info', 4000, () => { d.muted = d.muted.filter(x => x !== app); save(); if (route().name === 'settings') render(); });
-  if (route().name === 'settings') render();
+  toast(t('detect.muted', { app: esc(app) }), 'info', 4000, () => { d.muted = d.muted.filter(x => x !== app); save(); if (settingsHome()) render(); });
+  if (settingsHome()) render();
 }
 /** Ghi chú để bắt đầu ghi ngay (thẻ app họp, popup, menubar): cuộc họp trong lịch đang diễn ra, không có thì tạo ghi chú mới tên label */
 export function noteForQuickRec(label: string): string {

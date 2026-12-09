@@ -103,7 +103,7 @@ test('Việc cần làm: đổi bộ lọc Đang mở / Đã xong / Tất cả t
 });
 
 test('Model AI: chọn nhà cung cấp khác, thẻ vừa bấm giữ node và focus, cuộn giữ nguyên', async ({ page }) => {
-  await openApp(page, '#/ai');
+  await openApp(page, '#/settings/ai');
   const pick = '[data-action="ai-provider"][data-slot="llm"][data-value="oai-local"]';
   await mark(page, 'card', pick);
   await mark(page, 'other', '[data-action="ai-provider"][data-slot="llm"][data-value="ollama"]');
@@ -133,7 +133,7 @@ test('Cài đặt: bật/tắt Chỉ trên máy, công tắc giữ focus, mục 
   await openApp(page, '#/settings');
   const toggle = '[data-action="setting-toggle"][data-key="privacy.localOnly"]';
   await mark(page, 'toggle', toggle);
-  await mark(page, 'account', '#s-account');
+  await mark(page, 'account', '#s-general');
   await mark(page, 'storage', '[data-storage]');
   await mark(page, 'advanced', '#s-advanced');
   await page.locator(toggle).scrollIntoViewIfNeeded();
@@ -146,7 +146,7 @@ test('Cài đặt: bật/tắt Chỉ trên máy, công tắc giữ focus, mục 
   // Câu trong chính sách đổi theo cài đặt: màn đã được vẽ lại
   await expect(page.locator('#privacy-policy')).toContainText(was ? 'Local only is off' : 'Locked because Local only is on');
 
-  for (const [n, s] of [['toggle', toggle], ['account', '#s-account'], ['storage', '[data-storage]'], ['advanced', '#s-advanced']]) {
+  for (const [n, s] of [['toggle', toggle], ['account', '#s-general'], ['storage', '[data-storage]'], ['advanced', '#s-advanced']]) {
     expect(await sameNode(page, n, s), n).toBe(true);
   }
   expect(await page.evaluate(() => document.activeElement === (window as any).__marks.toggle)).toBe(true);

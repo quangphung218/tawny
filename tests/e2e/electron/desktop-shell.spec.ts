@@ -54,13 +54,15 @@ test('menu ứng dụng tiếng Việt khi giao diện tiếng Việt: không c�
   await expect.poll(menuLabels).toContain('Edit');
 });
 
-test('menu cấu trúc đủ: Cài đặt ⌘, Tệp, Đi tới ⌘1–5, Ghi âm, Trợ giúp (#73)', async () => {
+test('menu cấu trúc đủ: Cài đặt ⌘, Tệp, Đi tới ⌘1–3, Ghi âm, Trợ giúp (#73, #189)', async () => {
   const tree = await app.evaluate(({ Menu }) => Menu.getApplicationMenu()!.items.map(i => [i.label, i.submenu!.items.filter(x => x.type !== 'separator').map(x => `${x.label}${x.accelerator ? ' ' + x.accelerator : ''}`)]));
   const sub = Object.fromEntries(tree);
   expect(Object.keys(sub)).toEqual(expect.arrayContaining(['File', 'Edit', 'View', 'Go', 'Recording', 'Window', 'Help']));
   expect(sub.File).toEqual(expect.arrayContaining(['New Note CmdOrCtrl+N', 'Import Recording… CmdOrCtrl+O']));
   expect(sub.Edit).toContain('Find… CmdOrCtrl+F');
-  expect(sub.Go).toEqual(expect.arrayContaining(['Home CmdOrCtrl+1', 'AI Models CmdOrCtrl+5', 'Back CmdOrCtrl+[', 'Quick Open… CmdOrCtrl+K']));
+  // #189: Đi tới còn ⌘1–3 (Trang chủ, Ghi chú, Việc cần làm); Model AI mở Cài đặt › Model AI, không có phím
+  expect(sub.Go).toEqual(expect.arrayContaining(['Home CmdOrCtrl+1', 'Tasks CmdOrCtrl+3', 'AI Models', 'Back CmdOrCtrl+[', 'Quick Open… CmdOrCtrl+K']));
+  expect(sub.View).toContain('Toggle Light/Dark Appearance');
   expect(sub.Recording.slice(0, 3)).toEqual(['Start Recording', 'Pause', 'Add Mark']);
   expect(sub.Help).toEqual(['Keyboard Shortcuts', 'User Guide']);
 });
@@ -121,14 +123,15 @@ test('⌘N (Ghi chú mới) khi đang gõ trong ô ghi chú: tạo ghi chú mớ
   await expect(page).toHaveURL(/#\/note\//);
 });
 
-test('Tìm… ở màn Ghi chú focus ô tìm; Đi tới ⌘3 mở Bản ghi âm (#73)', async () => {
+test('Tìm… ở màn Ghi chú focus ô tìm; Đi tới › Model AI mở Cài đặt › Model AI (#73, #189)', async () => {
   const click = (id: string) => app.evaluate(({ Menu }, i) => Menu.getApplicationMenu()!.getMenuItemById(i)!.click(), id);
   await click('go-notes');
   await expect(page).toHaveURL(/#\/notes$/);
   await click('find');
   await expect(page.locator('#notes-search')).toBeFocused();
-  await click('go-recordings');
-  await expect(page).toHaveURL(/#\/recordings$/);
+  await click('go-ai');
+  await expect(page).toHaveURL(/#\/settings#ai$/);
+  await expect(page.locator('#s-ai')).toBeVisible();
 });
 
 test('#177 menu: Xuất, Tóm tắt, Hỏi về ghi chú, Chuyển ghi chú/lời thoại tắt khi không mở ghi chú; popup không đổi được', async () => {

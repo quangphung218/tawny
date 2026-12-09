@@ -28,8 +28,9 @@ const EXTRACTED = [
 // Hàm của prototype đã được thay bằng hàm khác khi tách.
 const REPLACED = ['fetchJSON', 'shareModal'];
 // Hàm trả kết quả mẫu của prototype, app thật không dùng nên đã xoá. silencePrompt: im lặng lâu thì dừng thẳng, không hỏi.
-const REMOVED = ['buildEnhanced', 'chatAnswer', 'silencePrompt'];
-const SCREENS = ['home', 'notes', 'editor', 'tasks', 'recordings', 'templates', 'settings', 'ai', 'onboarding'];
+// #189: màn Ghi âm thành bộ lọc Có ghi âm của màn Ghi chú; Mẫu ghi chú thành một mục trong Cài đặt (templatesSectionHtml).
+const REMOVED = ['buildEnhanced', 'chatAnswer', 'silencePrompt', 'renderRecordings', 'renderTemplates', 'fillListAudio', 'fileMissingText'];
+const SCREENS = ['home', 'notes', 'editor', 'tasks', 'templates', 'settings', 'ai', 'onboarding'];
 function tsFiles(dir: string): string[] {
   return readdirSync(dir).flatMap(f => { const p = join(dir, f); return statSync(p).isDirectory() ? tsFiles(p) : p.endsWith('.ts') ? [p] : []; });
 }

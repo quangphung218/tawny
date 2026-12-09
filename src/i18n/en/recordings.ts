@@ -1,22 +1,9 @@
 /* English UI text, area "recordings". Add every new key to ../vi/recordings.ts too (TypeScript checks it). */
 export default {
-  title: 'Recordings',
-  subtitleDesktop: 'Stored on this computer. Download the files you want to keep.',
-  subtitleWeb: 'Stored in this browser on this computer. Download the files you want to keep.',
   upload: 'Upload file',
   newRec: 'New recording',
   policy: 'Files are deleted automatically after {count, plural, one {# day} other {# days}}. <a href="#/settings#privacy">Change in Settings</a>',
-  segments: '{count, plural, one {# transcript segment} other {# transcript segments}}',
-  uploaded: 'uploaded',
-  recovered: 'recovered',
-  listen: 'Play {title}',
-  retranscribe: 'Transcribe again',
-  transcribe: 'Transcribe',
-  download: 'Download',
-  delete: 'Delete',
-  srRecording: 'recording: {title}',
+  delete: 'Delete recording',
   'empty.title': 'No recordings yet',
   'empty.body': 'Make a new recording, or upload an .mp3, .m4a, .wav, .webm, .ogg, .mp4 or .mov file, or a .vtt, .srt or .txt transcript.',
-  missingDesktop: 'File not found on this computer.',
-  missingWeb: 'File not found in this browser.',
 } satisfies Record<string, string>;

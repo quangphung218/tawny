@@ -15,11 +15,9 @@ import { fillMedia, fillMediaUsage } from '../media/view';
 import { renderHome } from '../screens/home';
 import { renderNotes } from '../screens/notes';
 import { renderOnboarding } from '../screens/onboarding';
-import { fillListAudio, renderRecordings } from '../screens/recordings';
 import { fillPermPanel, fillStorage, micTest, micTestStop, refreshPermUI, renderSettings } from '../screens/settings';
 import { settingsNavJumped, syncSettingsNav } from '../screens/settings-nav';
 import { renderTasks } from '../screens/tasks';
-import { renderTemplates } from '../screens/templates';
 import { renderBottomNav, renderRecbar, renderSidebar } from '../shell';
 import { mountMascots } from '../shell/widgets';
 import { ensureLine, measureWindow } from '../transcript/window';
@@ -27,17 +25,36 @@ import { ensureLine, measureWindow } from '../transcript/window';
 /* ---------- ROUTER ---------- */
 export function route() { const h = location.hash.replace(/^#\/?/, '') || 'home'; const [name, ...rest] = h.split('#')[0].split('/'); return { name, arg: rest.join('/') }; }
 export function go(path: string) { location.hash = '#/' + path; }
+/** Trang Cài đặt chính (không phải trang con #/settings/ai): chỗ vẽ lại khi trạng thái nền đổi (updater, tự phát hiện, quyền)
+    chỉ vẽ ở trang này, để không đè ô đang gõ trên form nhà cung cấp (#189) */
+export function settingsHome() { const r = route(); return r.name === 'settings' && !r.arg; }
+/** Trang con Model AI › nhà cung cấp (#189): địa chỉ #/settings/ai */
+export function aiPage() { const r = route(); return r.name === 'settings' && r.arg.split('?')[0] === 'ai'; }
+/* #189: ba màn cũ không còn ở thanh bên. Địa chỉ cũ (link ngoài, tài liệu, phím G R / G A, menu cũ) chuyển sang chỗ mới,
+   thay địa chỉ tại chỗ (replaceState) để nút Back không quay về địa chỉ cũ rồi bị đẩy tiếp. */
+const REDIRECTS: Record<string, string> = { ai: 'settings#ai', templates: 'settings#templates', recordings: 'notes' };
+/* Neo cũ của Cài đặt (trước #189) trỏ vào mục đã gộp */
+const SETTINGS_ALIASES: Record<string, string> = { account: 'general', appearance: 'general', transcript: 'ai', notes: 'templates', calendar: 'detect' };
+function redirectOld() {
+  const r = route(); let to = REDIRECTS[r.name];
+  if (!to && r.name === 'settings' && !r.arg) { const a = location.hash.split('#')[2]; if (a && SETTINGS_ALIASES[a]) to = 'settings#' + SETTINGS_ALIASES[a]; }
+  if (!to) return;
+  // Ghi âm thành bộ lọc "Có ghi âm" của màn Ghi chú: bỏ thư mục, nhãn, từ khoá đang lọc như nút go-raw, kẻo ra danh sách rỗng
+  if (r.name === 'recordings') { ui.notesFilter = 'audio'; ui.notesFolder = 'all'; ui.notesTag = ''; ui.searchQuery = ''; }
+  history.replaceState(history.state, '', '#/' + to);
+}
 /* Màn đang hiện trong #view (tên + tham số, bỏ ?query). Vẽ lại cùng màn thì so khác DOM; đổi màn thì thay hẳn nội dung. */
 let shown = '';
 export function render() {
   if (!state.settings.onboarded) { shown = ''; renderOnboarding(); return; }
   $('#onboard-root').innerHTML = ''; $('#app').classList.remove('hidden'); $('#bottom-nav').classList.remove('hidden');
+  redirectOld();
   const r = route(); const view = $('#view');
   const focusWas = focusKey(document.activeElement);
   if (ui.current) ui.scroll[ui.current] = scrollPos();
   renderSidebar();
   renderBottomNav(); renderRecbar(); detectCheck(); renderDetect();
-  const screens = { home: renderHome, notes: renderNotes, note: renderEditor, new: createNote, tasks: renderTasks, recordings: renderRecordings, ai: renderAI, templates: renderTemplates, settings: renderSettings };
+  const screens = { home: renderHome, notes: renderNotes, note: renderEditor, new: createNote, tasks: renderTasks, settings: arg => (arg.split('?')[0] === 'ai' ? renderAI() : renderSettings()) };
   const fn = screens[r.name] || renderHome;
   syncFind(r);
   const html = fn(r.arg);
@@ -61,9 +78,10 @@ window.addEventListener('hashchange', render);
 /** Tiêu đề cửa sổ theo màn đang xem (#68): "<tên ghi chú hoặc tên màn> · Tawny", để Mission Control, menu Window và trình
     đọc màn hình phân biệt được các màn. Màn lạ rơi về Trang chủ như render(). */
 export function docTitle(r: { name: string; arg: string }) {
-  const names = { home: 'shell.nav.home', notes: 'shell.nav.notes', tasks: 'shell.nav.tasks', recordings: 'shell.nav.recordings', templates: 'shell.nav.templates', ai: 'common.aiModels', settings: 'shell.nav.settings' } as const;
+  const names = { home: 'shell.nav.home', notes: 'shell.nav.notes', tasks: 'shell.nav.tasks', settings: 'shell.nav.settings' } as const;
   const n = r.name === 'note' ? noteById(r.arg.split('?')[0]) : null;
-  const screen = n ? (n.title || t('editor.titlePlaceholder')) : t(names[r.name] || names.home);
+  const ai = r.name === 'settings' && r.arg.split('?')[0] === 'ai';
+  const screen = n ? (n.title || t('editor.titlePlaceholder')) : ai ? t('common.aiModels') : t(names[r.name] || names.home);
   return `${screen} · ${APP_NAME}`;
 }
 /* Từ khoá tìm khi mở ghi chú từ kết quả tìm (#74, #/note/<id>?q=…): ui.tFind = { id, sq, line }. Lời thoại tô đậm mọi chỗ
@@ -125,8 +143,8 @@ export function afterRender(r, { entered = true, moved = true } = {}) {
   // Thẻ chúc mừng vừa hiện: ghi celebrated sau khi vẽ (hàm vẽ màn không ghi state)
   if ($('#view .start-done')) markCelebrated();
   if (r.name === 'tasks' && entered) { firstRunStep('tasks'); announceFirstRun(); }
-  if (r.name === 'recordings') fillListAudio();
-  if (r.name === 'settings') { refreshPermUI(); fillStorage(); fillPermPanel(); void fillMediaUsage(); syncSettingsNav(); }
-  if (r.name !== 'settings' && micTest.stream) micTestStop();
-  if (r.name === 'settings' && (entered || moved) && location.hash.includes('#/settings#')) { const target = location.hash.split('#').pop(); const el = $('#s-' + target); if (el) { const d = el.closest('details'); if (d && !d.open) { d.open = true; ui.advOpen = true; } el.scrollIntoView({ block: 'start' }); settingsNavJumped(target!); } }
+  const home = r.name === 'settings' && !r.arg;
+  if (home) { refreshPermUI(); fillStorage(); fillPermPanel(); void fillMediaUsage(); syncSettingsNav(); }
+  if (!home && micTest.stream) micTestStop();
+  if (home && (entered || moved) && location.hash.includes('#/settings#')) { const target = location.hash.split('#').pop(); const el = $('#s-' + target); if (el) { const d = el.closest('details'); if (d && !d.open) { d.open = true; ui.advOpen = true; } el.scrollIntoView({ block: 'start' }); settingsNavJumped(target!); } }
 }

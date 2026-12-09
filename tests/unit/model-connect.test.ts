@@ -187,7 +187,7 @@ describe('Model AI: key mới, key không mã hoá được, model Hỏi đáp, 
   const connectBtn = () => form().querySelector('[data-action="ai-test"]') as HTMLButtonElement;
   const flush = () => new Promise(r => queueMicrotask(() => r(null)));
   // Cho phép model trên mạng: thiếu nhóm privacy thì privCfg() bật Chỉ trên máy và chuyển về Ollama
-  beforeEach(() => { location.hash = '#/ai'; (state.settings as any).privacy = { localOnly: false, cloudSpeech: 'ask', persistAsked: false }; });
+  beforeEach(() => { location.hash = '#/settings/ai'; (state.settings as any).privacy = { localOnly: false, cloudSpeech: 'ask', persistAsked: false }; });
 
   it('dán key mới rồi Lưu: chặn, báo tại ô key, không toast; Kết nối thành công thì ô key trống và Lưu được', async () => {
     const { chain, connect: ipc } = mockDesktop({ ok: true, models: ['claude-a', 'claude-b'], hint: '••••2222', stored: true });
@@ -280,7 +280,7 @@ describe('Chưa chọn model tóm tắt', () => {
     enhance(n.id);
     vi.advanceTimersByTime(5000);
     expect(modalTitle()).toBe('No AI set up for summaries');
-    expect(document.querySelector('.modal a[href="#/ai"]')!.textContent).toContain('Open AI models');
+    expect(document.querySelector('.modal a[href="#/settings/ai"]')!.textContent).toContain('Open AI models');
     expect(document.querySelector('.modal-foot [data-action="sum-local"]')!.textContent).toContain('Make a quick summary');
     expect(n.enhanced).toBeNull();
   });
@@ -337,13 +337,15 @@ describe('data/migrate v2 → v3: bỏ model mặc định chưa từng kết n�
       status: { stt: null, llm: sim },
     }));
     s.settings.privacy.localOnly = false; s.settings.onboarded = true;
-    replaceState(s); location.hash = '#/ai'; render();
+    replaceState(s); location.hash = '#/settings/ai'; render();
     const head = document.querySelector('section[aria-labelledby="ai-llm-title"] .ai-slot-head [aria-live="polite"]')!;
     expect(head.textContent).toBe('Not connected');
     const sel = document.querySelector('select#ai-llm-model') as HTMLSelectElement;
     expect(sel.value).toBe('');
     expect(sel.disabled).toBe(true);
-    expect(document.querySelector('.ai-flow')!.textContent).not.toContain('gemini-2.5-pro');
+    // Cài đặt › Model AI (#189, trước là dải luồng dữ liệu ai-flow): không ghi model chưa từng kết nối
+    location.hash = '#/settings'; render();
+    expect(document.querySelector('[data-ai-row="llm"]')!.textContent).not.toContain('gemini-2.5-pro');
   });
 
   it('dropUntestedDefaultModel là hàm thuần trên cấu hình AI', () => {

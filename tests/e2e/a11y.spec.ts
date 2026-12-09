@@ -10,7 +10,7 @@ test.use({ viewport: { width: 1280, height: 820 } });
 
 type Screen = { name: string; hash: string; onboarded: boolean; palette?: boolean; tab?: string };
 const SCREENS: Screen[] = [
-  ...['#/home', '#/notes', '#/note/n-standup-0210', '#/tasks', '#/recordings', '#/templates', '#/ai', '#/settings']
+  ...['#/home', '#/notes', '#/note/n-standup-0210', '#/tasks', '#/recordings', '#/settings/ai', '#/settings']
     .map(hash => ({ name: hash.slice(2), hash, onboarded: true })),
   // Trình soạn: cả hai tab Bản tóm tắt và Phân tích (tiêu đề h4 của các mục nằm dưới h1 ẩn, h2 của khung)
   ...['enhanced', 'analysis'].map(tab => ({ name: 'note/' + tab, hash: '#/note/n-standup-0210', onboarded: true, tab })),

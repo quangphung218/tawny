@@ -26,5 +26,5 @@ test('secrets.json có key không giải mã được: thông báo lúc mở app
 
   const notice = page.locator('#toast-root .toast-error');
   await expect(notice).toContainText('couldn’t read the API keys saved before the update (Anthropic)');
-  await expect(notice.locator('a[href="#/ai"]')).toHaveText('AI models');
+  await expect(notice.locator('a[href="#/settings/ai"]')).toHaveText('AI models');
 });

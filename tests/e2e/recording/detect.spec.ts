@@ -42,7 +42,7 @@ test('PH-07 thẻ lịch → Bỏ qua: thẻ đóng và không hiện lại cho 
   await root.locator('[data-action="detect-dismiss"]').click();
   await expect(root).toBeEmpty();
 
-  for (const hash of ['#/notes', '#/tasks', '#/recordings', '#/settings', '#/home']) {
+  for (const hash of ['#/notes', '#/tasks', '#/settings', '#/home']) { // #189: thanh bên không còn Ghi âm
     await page.locator(`#sidebar .nav-item[href="${hash}"]`).click();
     await expect(page).toHaveURL(new RegExp(hash + '$'));
     await expect(root).toBeEmpty();

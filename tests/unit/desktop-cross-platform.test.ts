@@ -49,13 +49,15 @@ describe('Cài đặt trên Windows và Linux: ẩn mục cần tawny-helper', (
   it('macOS: giữ nguyên mọi mục', () => {
     desktop('darwin');
     const h = settings();
-    expect(navIds(h)).toContain('calendar');
+    // #189: Lịch gộp với Tự phát hiện thành một mục
+    expect(navIds(h)).toContain('detect');
+    expect(h.querySelector('[data-target="detect"]')!.textContent).toBe(t('settings.nav.detectCalendar'));
     for (const k of ['calendars.macos', 'detect.calendar', 'detect.apps', 'detect.popup']) expect(keys(h), k).toContain(k);
     expect(h.querySelector('#source-select')).not.toBeNull();
   });
   it('bản web giữ phần mô phỏng của prototype', () => {
     const h = settings();
-    expect(navIds(h)).toContain('calendar');
+    expect(h.querySelector('[data-target="detect"]')!.textContent).toBe(t('settings.nav.detectCalendar'));
     expect(navIds(h)).not.toContain('updates');
     expect(keys(h)).toContain('calendars.google');
     expect(keys(h)).toContain('detect.apps');
@@ -63,12 +65,12 @@ describe('Cài đặt trên Windows và Linux: ẩn mục cần tawny-helper', (
 });
 
 describe('Cài đặt › Updates', () => {
-  it('bản desktop có bridge.updates: mục Updates sau Dữ liệu, công tắc bật mặc định, nút Check now', () => {
+  it('bản desktop có bridge.updates: mục Updates trong nhóm Khác sau Phím tắt, công tắc bật mặc định, nút Check now', () => {
     desktop('win32', { updates: updates() });
     updatesUi.state = { auto: true, mode: 'install', status: 'idle', current: '0.1.0' };
     const h = settings();
     const ids = navIds(h);
-    expect(ids.indexOf('updates')).toBe(ids.indexOf('data') + 1);
+    expect(ids.indexOf('updates')).toBe(ids.indexOf('shortcuts') + 1);
     const sw = h.querySelector('[data-action="updates-toggle"]') as HTMLInputElement;
     expect(sw.checked).toBe(true);
     expect(sw.closest('label')!.textContent).toContain(t('updates.autoLabel'));

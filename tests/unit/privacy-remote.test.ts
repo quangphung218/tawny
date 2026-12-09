@@ -144,7 +144,7 @@ describe('Tóm tắt, Hỏi đáp, Thử model khác với model cloud đã lưu
 });
 
 describe('Model AI: danh sách model', () => {
-  const open = () => { history.replaceState(null, '', '#/ai'); render(); };
+  const open = () => { history.replaceState(null, '', '#/settings/ai'); render(); };
   const opt = (v: string) => document.querySelector<HTMLOptionElement>(`#ai-llm-model option[value="${v}"]`)!;
   beforeEach(async () => { stubOllama(); await connectOllama(); });
 
@@ -160,7 +160,7 @@ describe('Model AI: danh sách model', () => {
     lo(false); aiCfg().llm.model = CLOUD; open();
     expect(opt(CLOUD).disabled).toBe(false);
     expect(opt(CLOUD).textContent).toBe(`${CLOUD} · sends data out (ollama.com)`);
-    const flow = $('.ai-flow li:nth-child(2)')!.textContent!;
+    const flow = $('[data-ai-note]')!.textContent!;
     expect(flow).toContain('sends transcripts to ollama.com');
     expect(flow).not.toContain('live');
   });
@@ -223,7 +223,7 @@ describe('dữ liệu cũ đang chọn model cloud', () => {
     expect(aiCfg().llm.model).toBe('');
     expect(state.settings.privacy!.blockedModel).toBe(CLOUD);
     expect(toasts().join(' ')).toContain(`Deselected ${CLOUD} because it runs on ollama.com`);
-    history.replaceState(null, '', '#/ai'); render();
+    history.replaceState(null, '', '#/settings/ai'); render();
     expect($('#ai-llm-model-hint')!.textContent).toContain('was deselected when Local only was turned on');
     const t = $('[data-key="privacy.localOnly"]') as HTMLInputElement; t.checked = false;
     onChange({ target: t } as any);

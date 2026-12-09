@@ -40,17 +40,19 @@ test('Electron, giao diện sáng: 10 lần chuyển thư mục đổi ngay, kh�
 });
 
 test('Electron, giao diện tối: 10 lần chuyển thư mục đổi ngay, không chớp', async () => {
-  await page.locator('#sidebar [data-action="toggle-theme"]').click();
+  // #189: nút đổi giao diện ở thanh bên đã bỏ; đổi bằng menu Xem › Đổi giao diện sáng/tối
+  await run.app.evaluate(({ Menu }) => Menu.getApplicationMenu()!.getMenuItemById('toggle-theme')!.click());
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
   await switchFolders('tối');
 });
 
-// T115: cửa sổ 1280x700 (thanh bên phải cuộn), bấm thư mục ở thanh bên trái như trong video (xem ../sidebar-folders.ts)
-test('Electron, cửa sổ 1280x700, tối rồi sáng: bấm thư mục ở thanh bên không làm thanh bên tự cuộn, chọn đúng thư mục, danh sách đổi ngay', async () => {
+// T115: cửa sổ thấp (thanh bên phải cuộn; #189 bỏ 4 mục ở thanh bên nên 1280x700 không còn cuộn, dùng 1280x540), bấm thư mục ở thanh bên trái như trong video (xem ../sidebar-folders.ts)
+test('Electron, cửa sổ 1280x540, tối rồi sáng: bấm thư mục ở thanh bên không làm thanh bên tự cuộn, chọn đúng thư mục, danh sách đổi ngay', async () => {
   test.setTimeout(120_000);
-  await page.setViewportSize({ width: 1280, height: 700 });
+  await page.setViewportSize({ width: 1280, height: 540 });
   await runSidebarFolderScenario(page, 'Electron tối');
-  await page.locator('#sidebar [data-action="toggle-theme"]').click();
+  // #189: nút đổi giao diện ở thanh bên đã bỏ; đổi bằng menu Xem › Đổi giao diện sáng/tối
+  await run.app.evaluate(({ Menu }) => Menu.getApplicationMenu()!.getMenuItemById('toggle-theme')!.click());
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
   await runSidebarFolderScenario(page, 'Electron sáng');
 });

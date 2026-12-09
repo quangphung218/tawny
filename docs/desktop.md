@@ -381,6 +381,16 @@ Ghi âm, phát hiện app họp và hẹn giờ tự dừng đều chạy trong 
   - `setDisplayMediaRequestHandler` trả nguồn đã chọn cho yêu cầu chỉ có hình. Yêu cầu có âm thanh (đường âm thanh của máy dự phòng) vẫn lấy màn hình chính kèm loopback và không hỏi.
   - App nhớ nguồn đã chọn tới khi trạng thái ghi đổi (bắt đầu hay dừng ghi).
 
+### Điều hướng (#189)
+
+Prototype có 7 mục ở thanh bên. App chỉ giữ Trang chủ, Ghi chú, Việc cần làm, mục Thư mục, và dòng Cài đặt ở đáy thanh bên.
+
+- **Model AI** và **Mẫu ghi chú** là mục trong Cài đặt. Cài đặt có 10 mục, xem bảng mục Cài đặt trong `docs/huong-dan-su-dung.md`.
+- **Model AI** trong Cài đặt có ba dòng, mỗi dòng một trạng thái. Lưới nhà cung cấp, địa chỉ và key nằm ở trang con `#/settings/ai` (nút Đổi nhà cung cấp).
+- **Ghi âm** là bộ lọc Có ghi âm ở màn Ghi chú. Nút Tải file lên nằm ở đầu màn Ghi chú. Nút Xoá ghi âm nằm ở dải ghi âm của ghi chú.
+- **Địa chỉ cũ** chuyển hướng tại chỗ (`history.replaceState`, `src/router/index.ts`): `#/ai` → `#/settings#ai`, `#/templates` → `#/settings#templates`, `#/recordings` → `#/notes` lọc Có ghi âm. Neo cũ `#/settings#account`, `#appearance`, `#transcript`, `#notes`, `#calendar` trỏ vào mục đã gộp.
+- Chỗ vẽ lại theo trạng thái nền (updater, tự phát hiện, âm thanh của máy) chỉ vẽ ở trang Cài đặt chính (`settingsHome()`). Lý do: không đè ô đang gõ trên form nhà cung cấp.
+
 ### Menu ứng dụng, menu chuột phải, thông báo
 
 - **Menu ứng dụng** (`electron/app-menu.ts`) có các menu sau:
@@ -388,8 +398,8 @@ Ghi âm, phát hiện app họp và hẹn giờ tự dừng đều chạy trong 
   - Tawny: Giới thiệu, Cài đặt… ⌘,, Ẩn, Thoát.
   - Tệp: Ghi chú mới ⌘N, Ghi âm mới ⇧⌘R, Tải file ghi âm lên… ⌘O, Xuất ghi chú ▸ .md/.txt/.srt, Đóng cửa sổ ⌘W.
   - Sửa: thêm Hoàn tác lần xoá gần nhất, Tìm… ⌘F.
-  - Xem.
-  - Đi tới: ⌘1–⌘5, ⌘[ ⌘], Mở nhanh ⌘K.
+  - Xem: thêm Đổi giao diện sáng/tối (#189: nút đổi giao diện ở chân thanh bên đã bỏ).
+  - Đi tới: Trang chủ ⌘1, Ghi chú ⌘2, Việc cần làm ⌘3, Model AI (mở Cài đặt › Model AI), ⌘[ ⌘], Mở nhanh ⌘K.
   - Ghi âm: Bắt đầu/Dừng ghi, Tạm dừng/Ghi tiếp, Đánh dấu, Tóm tắt ⌘↩, Hỏi về ghi chú, ⌘J.
   - Cửa sổ.
   - Trợ giúp: Phím tắt, Hướng dẫn sử dụng.

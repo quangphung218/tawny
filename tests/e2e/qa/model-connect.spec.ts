@@ -11,7 +11,7 @@ test.afterEach(async () => { await q?.close(); await ollama?.stop(); ollama = un
 
 const slot = (p: Page) => p.locator('section.ai-slot[aria-labelledby="ai-llm-title"]');
 async function connect(p: Page, endpoint: string) {
-  await p.evaluate(() => { location.hash = '#/ai'; });
+  await p.evaluate(() => { location.hash = '#/settings/ai'; });
   await slot(p).locator('#ai-llm-endpoint').fill(endpoint);
   await slot(p).locator('[data-action="ai-test"]').click();
 }
@@ -72,7 +72,7 @@ test('FR-10 Google khi mất mạng: báo không tới được máy chủ, key 
   const p = q.page;
   const blocked = await goOffline(q);
   const KEY = 'AIza-qa-fake-key-9876';
-  await p.evaluate(() => { location.hash = '#/ai'; });
+  await p.evaluate(() => { location.hash = '#/settings/ai'; });
   // Tắt Chỉ trên máy rồi chọn Google
   const localOnly = p.locator('.local-bar input[data-key="privacy.localOnly"]');
   await expect(localOnly).toBeChecked();

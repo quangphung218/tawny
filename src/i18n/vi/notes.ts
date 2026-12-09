@@ -21,6 +21,7 @@ const vi: AreaShape<'notes'> = {
   'filter.raw': 'Chưa tóm tắt',
   'filter.enhanced': 'Đã tóm tắt',
   'filter.actions': 'Có việc mở',
+  'filter.audio': 'Có ghi âm',
   'empty.searchTag': 'Không có ghi chú nào có nhãn “{tag}” khớp với “{query}”.',
   'empty.search': 'Không có ghi chú nào khớp với “{query}”.',
   'empty.tag': 'Không có ghi chú nào có nhãn “{tag}” trong bộ lọc hiện tại.',
