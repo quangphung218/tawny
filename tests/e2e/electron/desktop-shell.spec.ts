@@ -1,9 +1,9 @@
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { expect, test, type ElectronApplication, type Page } from '@playwright/test';
 import { en } from '../../../electron/i18n/en';
-import { launchApp, STORE_KEY, type Launched } from './launch';
+import { launchApp, STORE_KEY, type Launched, removeTempDir } from './launch';
 
 /* Vỏ desktop (#90, #73, #76): menu ứng dụng theo ngôn ngữ, menu chuột phải trong ô nhập, ⌘N khi đang gõ, thông báo khi cửa sổ ẩn.
    Menu chuột phải: phát sự kiện context-menu như Chromium, Menu.popup thay bằng hàm ghi lại menu (không mở menu thật).
@@ -195,5 +195,5 @@ test('file thả lên Dock (open-file): tạo ghi chú mới có file đó; file
     await app.evaluate(({ app: a }, f) => { a.emit('open-file', { preventDefault() {} }, f); }, pdf);
     await expect(page.locator('#toast-root')).toContainText('Tawny can’t import this file');
     expect(await noteCount()).toBe(before + 1);
-  } finally { rmSync(dir, { recursive: true, force: true }); }
+  } finally { removeTempDir(dir); }
 });

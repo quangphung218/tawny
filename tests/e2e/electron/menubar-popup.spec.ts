@@ -1,9 +1,9 @@
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { expect, test, type Page } from '@playwright/test';
 import { FAKE_MEDIA_ARGS, passPrecheck, settingsOf, waitRecording } from '../recording/helpers';
-import { launchApp, STORE_KEY, todayAt, type Launched } from './launch';
+import { launchApp, STORE_KEY, todayAt, type Launched, removeTempDir } from './launch';
 
 /* Menubar và popup nổi kiểu Granola (electron/main.ts, electron/meeting-popup.ts, electron/tray.ts, src/detect/index.ts).
    Bấm đóng chỉ ẩn cửa sổ chính; app họp bật micro khi cửa sổ ẩn thì hiện popup.html không lấy focus;
@@ -102,7 +102,7 @@ test.afterEach(async () => {
   await run?.close().catch(() => {});
   run = null;
 });
-test.afterAll(() => { rmSync(tmp, { recursive: true, force: true }); });
+test.afterAll(() => { removeTempDir(tmp); });
 
 test('đóng cửa sổ chính: app vẫn chạy, cửa sổ ẩn; activate (bấm Dock) hiện lại đúng cửa sổ đó', async () => {
   test.setTimeout(90_000);

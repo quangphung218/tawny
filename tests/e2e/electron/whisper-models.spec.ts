@@ -1,11 +1,11 @@
 import { createHash } from 'node:crypto';
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { createServer, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { expect, test, type Page } from '@playwright/test';
-import { closeApp, launchApp, type Launched } from './launch';
+import { closeApp, launchApp, type Launched, removeTempDir } from './launch';
 
 /* #56 Model AI › whisper.cpp trên bản desktop: tải model từ máy chủ file giả trên 127.0.0.1 (danh mục thay thế
    TAWNY_WHISPER_CATALOG), tạm dừng, tiếp tục (kể cả sau khi mở lại app), file hỏng bị loại, Dùng model này: request sau chạy
@@ -73,7 +73,7 @@ test.afterAll(async () => {
   if (run) await closeApp(run.app).catch(() => {});
   server?.close();
   for (const pid of lines(PIDS).map(Number)) try { process.kill(pid, 'SIGKILL'); } catch { /* đã thoát */ }
-  rmSync(tmp, { recursive: true, force: true });
+  removeTempDir(tmp);
 });
 
 test('bảng model: model đang dùng, model chưa tải kèm cỡ và Nên dùng; tải, tạm dừng, tiếp tục; tắt app giữa chừng rồi mở lại tự tải tiếp; Tạm dừng rồi tắt app thì không', async () => {

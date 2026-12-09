@@ -1,9 +1,9 @@
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { expect, test, type Page } from '@playwright/test';
 import { FAKE_MEDIA_ARGS, currentNoteId, noteOf, recordFor, waitRecording } from '../recording/helpers';
-import { launchApp, STORE_KEY, todayAt, type Launched } from './launch';
+import { launchApp, STORE_KEY, todayAt, type Launched, removeTempDir } from './launch';
 
 /* Tôi / Người bên kia theo kênh (src/transcript/channels.ts): ghi "Micro và âm thanh của máy" với micro giả của Chromium (kênh 0)
    và tawny-helper giả ở chế độ other-after-2s (kênh 1: im lặng 2 giây đầu, sau đó sóng sin 440 Hz).
@@ -22,7 +22,7 @@ test.beforeAll(() => {
   writeFileSync(path.join(tmp, 'ggml-test.bin'), 'fake model');
 });
 test.afterEach(async () => { await run?.close().catch(() => {}); run = null; });
-test.afterAll(() => { rmSync(tmp, { recursive: true, force: true }); });
+test.afterAll(() => { removeTempDir(tmp); });
 
 async function open() {
   run = await launchApp({

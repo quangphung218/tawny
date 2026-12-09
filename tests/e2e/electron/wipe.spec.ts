@@ -1,8 +1,8 @@
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { _electron as electron, expect, test, type ElectronApplication, type Page } from '@playwright/test';
-import { acceptDialogs, assertTempUserData, closeApp, launchApp, ROOT, STORE_KEY, editStore, readStore } from './launch';
+import { expect, test } from '@playwright/test';
+import { closeApp, launchApp, editStore, readStore, removeTempDir, relaunchApp } from './launch';
 
 /* #93: Xoá toàn bộ không để lại lời thoại đọc được dưới userData (localStorage.removeItem để bản cũ trong
    Local Storage/leveldb/*.log tới lần compaction), và file WAV tạm của việc tách người nói bị dọn khi app mở lại.
@@ -22,15 +22,6 @@ function scan(dir: string, words: string[]) {
   };
   walk(dir); return hits;
 }
-/** Mở lại app với thư mục dữ liệu có sẵn (không onboarding lại như launchApp). electron/ đã được launchApp biên dịch. */
-async function relaunch(userData: string, env: Record<string, string> = {}): Promise<{ app: ElectronApplication; page: Page }> {
-  const app = await electron.launch({ args: ['--use-mock-keychain', ROOT], cwd: ROOT, env: { ...process.env, TAWNY_USER_DATA: userData, VITE_DEV_SERVER_URL: '', TAWNY_WHISPER_BIN: 'off', ...env } as Record<string, string> });
-  await assertTempUserData(app);
-  const page = await app.firstWindow();
-  acceptDialogs(page);
-  await page.waitForFunction(k => !!localStorage.getItem(k), STORE_KEY);
-  return { app, page };
-}
 
 test('Xoá toàn bộ: sau khi thoát, không file nào dưới userData còn tiêu đề hay lời thoại; mở lại là người mới, không dữ liệu mẫu, không còn key', async () => {
   test.setTimeout(180_000);
@@ -46,7 +37,7 @@ test('Xoá toàn bộ: sau khi thoát, không file nào dưới userData còn ti
     // Đối chứng: chữ đánh dấu đang nằm trên đĩa, cách quét tìm được
     expect(scan(userData, [TITLE, WORD]).length).toBeGreaterThan(0);
 
-    const a = await relaunch(userData);
+    const a = await relaunchApp(userData);
     await a.page.evaluate(() => { location.hash = '#/settings'; });
     await a.page.locator('#s-data [data-action="wipe-all"]').click();
     await expect(a.page.locator('#modal-title')).toHaveText('Delete all data?');
@@ -57,7 +48,7 @@ test('Xoá toàn bộ: sau khi thoát, không file nào dưới userData còn ti
     expect(scan(userData, [TITLE, WORD])).toEqual([]);
 
     // Mở lại: trạng thái trống (không nạp ghi chú mẫu, thư mục mẫu), vào onboarding
-    const b = await relaunch(userData);
+    const b = await relaunchApp(userData);
     const s = await readStore(b.page);
     expect(s.notes).toEqual([]);
     // Kho file trống nhưng có (Xoá toàn bộ ghi lại index): lần mở này không bị chặn lưu
@@ -68,7 +59,7 @@ test('Xoá toàn bộ: sau khi thoát, không file nào dưới userData còn ti
     expect(await b.page.evaluate(() => (window as any).tawny.secrets.has('openai').has)).toBe(false);
     await closeApp(b.app, { userData });
     expect(scan(userData, [TITLE, WORD])).toEqual([]);
-  } finally { rmSync(userData, { recursive: true, force: true }); }
+  } finally { removeTempDir(userData); }
 });
 
 test('file WAV tạm của lần tách người nói bị buộc dừng được xoá khi app mở lại (userData/tmp và TMPDIR của bản cũ)', async () => {
@@ -83,12 +74,12 @@ test('file WAV tạm của lần tách người nói bị buộc dừng được
     const inTmp = path.join(tmp, 'tawny-diarize-0a1b2c3d.wav');
     const other = path.join(tmp, 'khac.wav');
     for (const f of [inData, inTmp, other]) writeFileSync(f, 'RIFF....WAVE');
-    const a = await relaunch(userData, { TMPDIR: tmp });
+    const a = await relaunchApp(userData, { TMPDIR: tmp });
     expect(existsSync(inData)).toBe(false);
     expect(existsSync(inTmp)).toBe(false);
     expect(existsSync(other)).toBe(true);
     await closeApp(a.app, { userData });
-  } finally { rmSync(userData, { recursive: true, force: true }); rmSync(tmp, { recursive: true, force: true }); }
+  } finally { removeTempDir(userData); removeTempDir(tmp); }
 });
 
 /** WAV 16 kHz mono, `ms` mili giây im lặng */

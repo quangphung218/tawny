@@ -1,9 +1,9 @@
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { expect, test, type ElectronApplication, type Page } from '@playwright/test';
 import { FAKE_MEDIA_ARGS, noteOf, recordFromHome } from '../recording/helpers';
-import { launchApp, STORE_KEY, type Launched } from './launch';
+import { launchApp, STORE_KEY, type Launched, removeTempDir } from './launch';
 
 /* #61 Lời thoại trực tiếp được ưu tiên khi đang chép cả file ghi chú khác.
    whisper-server giả xử lý một request một lúc như whisper.cpp thật (FAKE_WHISPER_SERIAL=1), mỗi giây âm thanh tốn MS_PER_S mili giây.
@@ -75,7 +75,7 @@ test.beforeAll(async () => {
 test.afterAll(async () => {
   await run?.close().catch(() => {});
   for (const pid of lines(PIDS) as number[]) { try { process.kill(pid, 'SIGKILL'); } catch { /* đã thoát */ } }
-  rmSync(tmp, { recursive: true, force: true });
+  removeTempDir(tmp);
 });
 
 test('LIVE-02 thả 2 file khi đang ghi: dòng live vẫn đều đặn trong lúc chép cả file; file chép xong đủ dòng', async () => {

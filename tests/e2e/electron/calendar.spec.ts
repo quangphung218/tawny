@@ -1,9 +1,9 @@
-import { mkdtempSync, rmSync } from 'node:fs';
+import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { expect, test, type Page } from '@playwright/test';
 import { FAKE_MEDIA_ARGS, noteOf } from '../recording/helpers';
-import { launchApp, STORE_KEY, todayAt, type Launched } from './launch';
+import { launchApp, STORE_KEY, todayAt, type Launched, removeTempDir } from './launch';
 
 /* Lịch trên máy Mac (src/calendar/sync.ts → electron/calendar.ts → tawny-helper events). Helper giả (fake-helper.mjs) trả 2 lịch:
    hôm nay "Họp nhóm sáng" 09:30–10:00 và một sự kiện cả ngày, ngày mai "Review thiết kế" 14:00. Giờ đóng băng 09:15 (nhắc trước 15 phút).
@@ -51,7 +51,7 @@ async function turnOnMacCalendar(page: Page) {
 const calNotes = (page: Page) => page.evaluate(k => (window as any).tawny.notes.load().notes.filter((n: any) => n.calendar), STORE_KEY);
 
 test.afterEach(async () => { await run?.close().catch(() => {}); run = null; });
-test.afterAll(() => { rmSync(tmp, { recursive: true, force: true }); });
+test.afterAll(() => { removeTempDir(tmp); });
 
 test('bật Lịch trên máy Mac: Đã kết nối · 2 lịch, Trang chủ có cuộc họp, thẻ Sắp họp trước 15 phút, Ghi âm mở đúng ghi chú', async () => {
   test.setTimeout(90_000);
