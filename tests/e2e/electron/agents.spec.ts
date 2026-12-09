@@ -49,7 +49,7 @@ const boxes = () => run.app.evaluate(() => (globalThis as any).__boxes as { mess
 test('mở app không dò agent; Model AI liệt kê agent tìm thấy kèm version, không tìm thấy kèm lệnh cài; dò một lần mỗi phiên', async () => {
   await page.waitForTimeout(500);
   expect(versionCalls()).toBe(0);
-  await page.evaluate(() => { location.hash = '#/ai'; });
+  await page.evaluate(() => { location.hash = '#/settings/ai'; });
   const sec = page.locator('[data-agents]');
   await expect(sec.getByRole('heading', { name: 'Local agents' })).toBeVisible();
   await expect(sec.locator('[data-agent="claude"]')).toContainText('Found · 1.2.3 (Fake Agent)');
@@ -57,7 +57,7 @@ test('mở app không dò agent; Model AI liệt kê agent tìm thấy kèm vers
   await expect(sec.locator('[data-agent="codex"]')).toContainText('npm install -g @openai/codex');
   expect(versionCalls()).toBe(1);
   await page.evaluate(() => { location.hash = '#/home'; });
-  await page.evaluate(() => { location.hash = '#/ai'; });
+  await page.evaluate(() => { location.hash = '#/settings/ai'; });
   await expect(sec.locator('[data-agent="claude"]')).toContainText('Found');
   expect(versionCalls()).toBe(1);
 });
@@ -140,7 +140,7 @@ test('Dừng agent đang chạy: SIGINT tới agent, output tới lúc dừng c�
 });
 
 test('xoá lệnh tự thêm', async () => {
-  await page.evaluate(() => { location.hash = '#/ai'; });
+  await page.evaluate(() => { location.hash = '#/settings/ai'; });
   const sec = page.locator('[data-agents]');
   await sec.getByRole('button', { name: 'Remove command Slow agent 2' }).click();
   await page.locator('[data-action="confirm-ok"]').click();

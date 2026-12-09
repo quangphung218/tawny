@@ -7,12 +7,12 @@ import { folderOf } from '../data/query';
 import { folders } from '../data/folders';
 
 /* =====================================================================
-   TEMPLATES
+   MẪU GHI CHÚ (mục trong Cài đặt từ #189)
    ===================================================================== */
-export function renderTemplates() {
-  return `<section class="screen" aria-labelledby="tpl-title">
-    <div class="screen-head"><div class="od-stack"><span class="eyebrow">${t('templates.count', { count: state.templates.length })}</span><h1 id="tpl-title">${t('templates.title')}</h1><p class="muted">${t('templates.lead')}</p></div><button class="btn btn-primary" data-action="tpl-new" aria-haspopup="dialog">${icon('plus')}${t('templates.create')}</button></div>
-    <h2 class="sr-only" id="tpl-grid-title">${t('templates.gridLabel')}</h2><div class="template-grid stagger" role="list" aria-labelledby="tpl-grid-title">${state.templates.map(tp => `<div class="card template-card ${tp.id === state.settings.defaultTemplate ? 'card-yellow' : ''}" role="listitem" data-tpl-card data-id="${esc(tp.id)}" tabindex="${tp.id === tplRovingId() ? '0' : '-1'}" aria-labelledby="tpl-h-${esc(tp.id)}">
+/** Cài đặt › Mẫu ghi chú (#189, trước là màn riêng #/templates): lưới mẫu và nút Tạo mẫu */
+export function templatesSectionHtml() {
+  return `<div class="tpl-section-head"><p class="small muted od-fill">${t('templates.lead')}</p><button class="btn btn-sm" data-action="tpl-new" aria-haspopup="dialog">${icon('plus', 'icon icon-sm')}${t('templates.create')}</button></div>
+    <div class="template-grid" role="list" aria-label="${t('templates.gridLabel')}">${state.templates.map(tp => `<div class="card template-card ${tp.id === state.settings.defaultTemplate ? 'card-yellow' : ''}" role="listitem" data-tpl-card data-id="${esc(tp.id)}" tabindex="${tp.id === tplRovingId() ? '0' : '-1'}" aria-labelledby="tpl-h-${esc(tp.id)}">
       <div class="od-row-top" style="justify-content:space-between"><div class="od-field od-fill"><h3 id="tpl-h-${esc(tp.id)}">${esc(tp.name)}</h3><span class="small muted">${esc(tp.desc || '')}</span></div>${tp.id === state.settings.defaultTemplate ? `<span class="badge badge-soon">${icon('star', 'icon icon-sm')}${t('templates.default')}</span>` : ''}</div>
       <ul class="sections">${tp.sections.map(s => `<li>${esc(s)}</li>`).join('')}</ul>${autoLine(tp)}
       <div class="od-cluster" style="--od-gap:8px;margin-top:auto">
@@ -20,8 +20,7 @@ export function renderTemplates() {
         <button class="btn btn-sm" data-action="tpl-edit" data-id="${esc(tp.id)}" aria-haspopup="dialog">${icon('edit', 'icon icon-sm')}${t('common.edit')}<span class="sr-only">${t('templates.srName', { name: esc(tp.name) })}</span></button>
         ${tp.builtin ? '' : `<button class="btn btn-sm btn-ghost" data-action="tpl-delete" data-id="${esc(tp.id)}">${icon('trash', 'icon icon-sm')}${t('common.delete')}<span class="sr-only">${t('templates.srName', { name: esc(tp.name) })}</span></button>`}
       </div>
-    </div>`).join('')}</div>
-  </section>`;
+    </div>`).join('')}</div>`;
 }
 /** Dòng "Tự áp dụng: …" trên thẻ mẫu khi mẫu có luật (#159); mẫu không có luật thì không có dòng này (như prototype) */
 function autoLine(tp) {

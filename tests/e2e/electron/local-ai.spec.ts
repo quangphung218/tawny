@@ -83,7 +83,7 @@ test('Kết nối Ollama không cần OLLAMA_ORIGINS: gọi qua tiến trình ch
   expect(direct).toBe('blocked');
 
   seen.length = 0;
-  await page.evaluate(() => { location.hash = '#/ai'; });
+  await page.evaluate(() => { location.hash = '#/settings/ai'; });
   await slot().locator('#ai-llm-endpoint').fill(base);
   await slot().locator('[data-action="ai-test"]').click();
   await expect(page.locator('#toast-root')).toContainText(`Connected to Ollama, found ${MODELS.length} models. Choose a model to use.`);
@@ -184,7 +184,7 @@ test('nâng cấp dữ liệu: API key cũ chuyển vào Keychain, localStorage 
   expectSecretsFileEncrypted();
 
   // Màn Model AI: ô key luôn trống, chỉ báo đã lưu key
-  await page.evaluate(() => { location.hash = '#/ai'; });
+  await page.evaluate(() => { location.hash = '#/settings/ai'; });
   const key = slot().locator('#ai-llm-key');
   await expect(key).toHaveValue('');
   await expect(key).toHaveAttribute('placeholder', 'Saved key ••••1111');

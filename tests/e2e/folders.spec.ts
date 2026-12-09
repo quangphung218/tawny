@@ -342,11 +342,11 @@ for (const theme of ['light', 'dark'] as const) {
   });
 }
 
-/* T115: cửa sổ 1280x700, thanh bên phải cuộn. Bấm thư mục ở thanh bên (nút bị cắt ở mép dưới như trong video), từ Trang chủ
+/* T115: cửa sổ thấp, thanh bên phải cuộn. #189 bỏ 4 mục ở thanh bên nên 1280x700 không còn cuộn: dùng 1280x540. Bấm thư mục ở thanh bên (nút bị cắt ở mép dưới như trong video), từ Trang chủ
    và giữa các thư mục, bấm nhanh liên tiếp: chọn đúng thư mục, thanh bên không tự cuộn, danh sách đổi ngay (sidebar-folders.ts). */
 for (const theme of ['light', 'dark'] as const) {
-  test(`thanh bên ở cửa sổ 1280x700 (${theme === 'dark' ? 'tối' : 'sáng'}): bấm thư mục sát mép dưới không làm thanh bên tự cuộn, chọn đúng thư mục, danh sách đổi ngay`, async ({ page }) => {
-    await page.setViewportSize({ width: 1280, height: 700 });
+  test(`thanh bên ở cửa sổ 1280x540 (${theme === 'dark' ? 'tối' : 'sáng'}): bấm thư mục sát mép dưới không làm thanh bên tự cuộn, chọn đúng thư mục, danh sách đổi ngay`, async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 540 });
     await page.emulateMedia({ colorScheme: theme });
     await openApp(page);
     await expect(page.locator('html')).toHaveAttribute('data-theme', theme);

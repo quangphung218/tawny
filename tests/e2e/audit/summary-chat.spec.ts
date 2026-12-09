@@ -374,7 +374,7 @@ test('HD-03 hỏi đáp qua nhà cung cấp trên mạng lỗi hết hạn mức
   await page.locator('[data-form="chat"] button[type="submit"]').click();
   const b = page.locator('#chat-log .bubble-ai').last();
   await expect(b).toContainText("Couldn't ask the model. Quota used up or too many requests. Try again later.", { timeout: 10_000 });
-  await expect(b.locator('a[href="#/ai"]')).toHaveText('Check AI models');
+  await expect(b.locator('a[href="#/settings/ai"]')).toHaveText('Check AI models');
   await expect(b).not.toContainText('Không tìm thấy nội dung này');
   await expect(page.locator('#chat-typing')).toHaveCount(0);
   expect((await aiChatCalls(page)).map(c => [c.provider, c.model, c.json, c.last])).toEqual([['openai', CLOUD_MODEL, false, 'Paris Tokyo Berlin']]);
@@ -416,7 +416,7 @@ test('HD-07 không gọi được model: bong bóng "Chưa hỏi được model.
   await page.locator('[data-form="chat"] button[type="submit"]').click();
   const b = page.locator('#chat-log .bubble-ai').last();
   await expect(b).toContainText("Couldn't ask the model. Couldn't reach http://localhost:11434", { timeout: 10_000 });
-  await expect(b.locator('a[href="#/ai"]')).toHaveText('Check AI models');
+  await expect(b.locator('a[href="#/settings/ai"]')).toHaveText('Check AI models');
   await expect(page.locator('#chat-typing')).toHaveCount(0);
   await expectLayoutSane(page, errs);
 });

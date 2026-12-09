@@ -38,11 +38,6 @@ const THEMES = ['light', 'dark'] as const;
     skipNarrow: như skip nhưng chỉ ở khổ dưới 768px.
     hide: vùng app cố ý khác prototype cả về kích thước. Bỏ hẳn (display: none) ở cả hai trang rồi mới so. */
 type Shot = { name: string; hash: string; onboarded: boolean; palette?: boolean; skip?: string[]; skipNarrow?: string[]; hide?: string[] };
-/* Màn Model AI từ P5 (kết nối thật, không còn model mặc định hay kết nối mô phỏng) cố ý khác prototype:
-   dòng ghi chú chạy thật/mô phỏng, dãy "Model đang dùng" ("chưa chọn model") và hai khối nhà cung cấp (nhãn "Chưa kết nối",
-   bỏ "· mô phỏng", ô model khoá đến khi Kết nối). Hành vi của các vùng này do tests/e2e/ai/ai-settings.spec.ts và
-   model-connect.spec.ts kiểm. Ở đây vẫn so thanh bên, đầu màn, thẻ Chỉ trên máy và thẻ Sắp họp. */
-const AI_P5_CHANGED = ['.ai-real-note', '.ai-flow', '.ai-grid'];
 /* Màn Ghi chú dưới 768px: prototype để dải lọc kéo cột danh sách rộng theo cả dải chip nên trang cuộn ngang và thẻ ghi chú
    bị cắt (lỗi NOTES-390). App đã sửa nên vùng này cố ý khác; tests/e2e/audit/app-shell.spec.ts kiểm.
    Ở đây vẫn so đầu màn, nút Ghi chú mới, ô tìm và thanh dưới. */
@@ -95,11 +90,18 @@ const ONBOARD_HELLO = ['#onboard-root h1'];
 /* #65: onboarding có 4 bước (thêm Micro và AI sau Quyền riêng tư) thay cho 2 bước của prototype: dòng "Bước 1 / 4" và dãy
    4 chấm cố ý khác. Ẩn (giữ chỗ) hai vùng này; hành vi do tests/e2e/first-run.spec.ts và ai/onboarding.spec.ts kiểm. */
 const ONBOARD_STEPS = ['.onboard-card > .od-stack .eyebrow', '.onboard-card .dots'];
-/* #172: hai chỗ cố ý khác prototype. Màn Ghi âm trống liệt kê đủ 5 định dạng nhập file được (.webm, .ogg), chữ dài hơn và xuống dòng:
-   bỏ hẳn đoạn chữ ở cả hai trang; tests/unit/recordings-copy.test.ts kiểm. Thanh mục Cài đặt đánh dấu mục đang xem
-   (aria-current="location", nền và viền) và có mép mờ khi cuộn ngang: ẩn (giữ chỗ) thanh mục; tests/e2e/ui-layout.spec.ts kiểm. */
-const RECORDINGS_EMPTY_172 = ['.screen .empty p'];
-const SETTINGS_NAV_172 = ['.settings-nav'];
+/* #189: điều hướng gọn. Thanh bên còn Trang chủ, Ghi chú, Việc cần làm; chân thanh bên chỉ còn dòng Cài đặt (bỏ nút giao diện,
+   nút phím tắt, thẻ tài khoản); thanh dưới ở khổ hẹp còn 4 mục. Bỏ hẳn ba vùng này ở cả hai trang ở mọi màn; hành vi do
+   tests/e2e/nav-189.spec.ts kiểm. Màn Ghi âm, Mẫu ghi chú, Model AI không còn là màn riêng (#/recordings thành bộ lọc Có ghi âm
+   của màn Ghi chú, hai màn kia thành mục trong Cài đặt) nên không chụp; nav-189.spec.ts, ai/ai-settings.spec.ts kiểm.
+   Cài đặt gộp còn 10 mục (Chung, Model AI, Mẫu ghi chú…): ẩn (giữ chỗ) cả vùng thanh mục và các mục, vẫn so đầu màn. */
+const NAV_189 = ['#sidebar .nav', '#sidebar .side-foot', '#bottom-nav'];
+const SETTINGS_189 = ['.settings-layout'];
+/* #189: màn Ghi chú có thêm nút Tải file lên ở đầu màn và bộ lọc Có ghi âm (thay màn Ghi âm), prototype không có.
+   Nút ở đầu màn: ẩn, giữ chỗ (skip). Hàng bộ lọc có thêm một chip nên xuống thêm dòng ở cột danh sách hẹp: bỏ hẳn ở cả hai
+   trang (hide) để danh sách ghi chú bên dưới vẫn so được. Hành vi do tests/e2e/nav-189.spec.ts kiểm. */
+const NOTES_189 = ['#view .screen-head .od-cluster, #view .screen-head > .btn'];
+const NOTES_FILTERS_189 = ['#view .filters'];
 /* #185: hệ thiết kế dịu (src/styles/system.css) đổi mọi màn: nút ba cấp, trạng thái chấm + chữ, thẻ phẳng, năm cỡ chữ.
    Mọi luật của nó nằm dưới <html data-ds="calm">. Trang app bỏ thuộc tính này ngay khi <html> được tạo, nên ảnh app vẽ đúng
    CSS prototype cộng các chỗ khác có ghi ở trên: phần bố cục còn lại vẫn phải khớp. Giao diện dịu do
@@ -113,10 +115,10 @@ async function dropCalmLayer(ctx: BrowserContext) {
   });
 }
 const SHOTS: Shot[] = [
-  ...['#/home', '#/notes', '#/note/n-standup-0210', '#/tasks', '#/recordings', '#/templates', '#/ai', '#/settings']
-    .map(hash => ({ name: hash.slice(2).replace(/\//g, '-'), hash, onboarded: true, hide: hash === '#/notes' ? FOLDERS_NOTES : hash.startsWith('#/note/') ? FOLDERS_EDITOR : hash === '#/settings' ? [...FOLDERS_SIDEBAR, ...UI_LANG_ROW] : hash === '#/home' ? [...FOLDERS_SIDEBAR, ASK_BOX] : hash === '#/recordings' ? [...FOLDERS_SIDEBAR, ...RECORDINGS_EMPTY_172] : FOLDERS_SIDEBAR, ...(hash === '#/ai' ? { skip: AI_P5_CHANGED } : hash === '#/settings' ? { skip: SETTINGS_NAV_172 } : hash.startsWith('#/note/') ? { skip: NOTE_186_CHANGED } : {}), ...(hash === '#/notes' ? { skipNarrow: NOTES_390_FIXED } : {}) })),
+  ...['#/home', '#/notes', '#/note/n-standup-0210', '#/tasks', '#/settings']
+    .map(hash => ({ name: hash.slice(2).replace(/\//g, '-'), hash, onboarded: true, hide: [...NAV_189, ...(hash === '#/notes' ? [...FOLDERS_NOTES, ...NOTES_FILTERS_189] : hash.startsWith('#/note/') ? FOLDERS_EDITOR : hash === '#/home' ? [...FOLDERS_SIDEBAR, ASK_BOX] : FOLDERS_SIDEBAR)], ...(hash === '#/settings' ? { skip: SETTINGS_189 } : {}), ...(hash.startsWith('#/note/') ? { skip: NOTE_186_CHANGED } : {}), ...(hash === '#/notes' ? { skip: NOTES_189, skipNarrow: NOTES_390_FIXED } : {}) })),
   { name: 'onboarding', hash: '#/home', onboarded: false, skip: [...ONBOARD_HELLO, ...ONBOARD_STEPS] },
-  { name: 'palette', hash: '#/home', onboarded: true, palette: true, hide: [...FOLDERS_SIDEBAR, ASK_BOX] },
+  { name: 'palette', hash: '#/home', onboarded: true, palette: true, hide: [...NAV_189, ...FOLDERS_SIDEBAR, ASK_BOX] },
 ];
 
 async function openPage(browser: Browser, kind: 'proto' | 'app', viewport: { width: number; height: number }, theme: 'light' | 'dark') {

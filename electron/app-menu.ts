@@ -10,7 +10,7 @@ import { APP_NAME, type MainKey } from './i18n.js';
 /** Lệnh menu renderer thực hiện; khớp MenuAction ở src/platform/bridge.ts */
 export const MENU_ACTIONS = [
   'settings', 'new-note', 'new-recording', 'import', 'export-md', 'export-txt', 'export-srt', 'find',
-  'go-home', 'go-notes', 'go-recordings', 'go-tasks', 'go-ai', 'back', 'forward', 'palette',
+  'go-home', 'go-notes', 'go-tasks', 'go-ai', 'back', 'forward', 'palette', 'toggle-theme',
   'rec-toggle', 'rec-pause', 'rec-mark', 'summarize', 'chat', 'jump', 'undo-delete', 'shortcuts',
 ] as const;
 export type MenuAction = typeof MENU_ACTIONS[number];
@@ -83,6 +83,8 @@ export function appMenuTemplate(o: AppMenuOpts): MenuItemConstructorOptions[] {
     submenu: [
       ...(o.dev ? [{ role: 'reload', label: t('menu.reload') }, { role: 'forceReload', label: t('menu.forceReload') }, { role: 'toggleDevTools', label: t('menu.devTools') }, SEP] as MenuItemConstructorOptions[] : []),
       { role: 'resetZoom', label: t('menu.actualSize') }, { role: 'zoomIn', label: t('menu.zoomIn') }, { role: 'zoomOut', label: t('menu.zoomOut') }, SEP,
+      // Nút đổi giao diện ở chân thanh bên bỏ (#189): đổi ở đây hoặc Cài đặt › Chung
+      cmd('toggle-theme', 'menu.toggleTheme'), SEP,
       { role: 'togglefullscreen', label: t('menu.fullScreen') },
     ],
   });
@@ -90,8 +92,9 @@ export function appMenuTemplate(o: AppMenuOpts): MenuItemConstructorOptions[] {
   template.push({
     label: t('menu.go'),
     submenu: [
-      cmd('go-home', 'menu.home', 'CmdOrCtrl+1'), cmd('go-notes', 'menu.notes', 'CmdOrCtrl+2'), cmd('go-recordings', 'menu.recordings', 'CmdOrCtrl+3'),
-      cmd('go-tasks', 'menu.tasks', 'CmdOrCtrl+4'), cmd('go-ai', 'menu.ai', 'CmdOrCtrl+5'), SEP,
+      // #189: thanh bên còn Trang chủ, Ghi chú, Việc cần làm. Model AI nằm trong Cài đặt, không có phím số
+      cmd('go-home', 'menu.home', 'CmdOrCtrl+1'), cmd('go-notes', 'menu.notes', 'CmdOrCtrl+2'), cmd('go-tasks', 'menu.tasks', 'CmdOrCtrl+3'), SEP,
+      cmd('go-ai', 'menu.ai'), SEP,
       cmd('back', 'menu.back', 'CmdOrCtrl+['), cmd('forward', 'menu.forward', 'CmdOrCtrl+]'), SEP,
       cmd('palette', 'menu.quickOpen', 'CmdOrCtrl+K'),
     ],

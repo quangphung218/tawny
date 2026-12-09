@@ -273,7 +273,7 @@ describe('hỏi đáp qua đám mây', () => {
     const bubble = document.createElement('div');
     await chatReal(n, 'Hỏi?', bubble);
     expect(bubble.textContent).toContain('Couldn\'t ask the model. ' + msg);
-    expect(bubble.querySelector('a[href="#/ai"]')!.textContent).toBe('Check AI models');
+    expect(bubble.querySelector('a[href="#/settings/ai"]')!.textContent).toBe('Check AI models');
     expect(n.chat).toHaveLength(1);
   });
 

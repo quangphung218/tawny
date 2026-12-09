@@ -78,7 +78,7 @@ describe('renderer: báo nhập lại key', () => {
     expect(el.className).toContain('toast-error');
     expect(el.textContent).toContain('Anthropic, OpenAI');
     expect(el.textContent).toContain('Enter them again in AI models');
-    expect(el.querySelector('a')!.getAttribute('href')).toBe('#/ai');
+    expect(el.querySelector('a')!.getAttribute('href')).toBe('#/settings/ai');
     vi.advanceTimersByTime(KEY_NOTICE_MS - 500);
     expect(el.isConnected).toBe(true);
   });

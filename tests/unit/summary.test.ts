@@ -188,7 +188,7 @@ describe('llmChat: lỗi giữa stream và câu trả lời chưa xong (#85)', (
     expect(n.chat).toHaveLength(1);
     expect(bubble.textContent).toContain('Nhóm chốt');
     expect(bubble.textContent).toContain('The answer is incomplete. Ollama reported an error partway, so the answer is incomplete and wasn\'t saved: model crashed.');
-    expect(bubble.querySelector('a[href="#/ai"]')).not.toBeNull();
+    expect(bubble.querySelector('a[href="#/settings/ai"]')).not.toBeNull();
   });
   it('Hỏi đáp: SSE thiếu finish_reason → không lưu vào n.chat, báo chưa xong', async () => {
     const n: any = state.notes.find(x => x.id === 'n-retro'); n.chat = [{ role: 'me', text: 'Hỏi?' }];

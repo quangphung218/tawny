@@ -35,7 +35,6 @@ describe('danh sách nguồn lời thoại', () => {
       expect(cards).toEqual(want);
       for (const id of HIDDEN) expect(cards).not.toContain(id);
       expect(sttBlock()).not.toMatch(/Deepgram|Whisper/);
-      expect(document.querySelector('.ai-real-note')!.textContent).not.toContain('Deepgram');
     });
   }
   it('bản nháp trỏ tới mục ẩn thì bỏ qua, form vẫn là nhà cung cấp đang dùng', () => {

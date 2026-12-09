@@ -26,7 +26,6 @@ const ALLOW: Record<string, string> = {
   'ai/versions.ts|title|label(vs.find(v => v.id === cur) || vs[0], Math.max(0, vs.findIndex(v => v.id === cur)))': 'label() trả t() với tham số đã esc(); esc lần nữa sẽ hiện &amp;',
   'screens/ai.ts|placeholder|prof.hasKey ? t(\'aiScreen.key.saved\', { mask: esc(keyMask(aiCfg().profiles, p.id)) }) : t(\'aiScreen.key.paste\', { provider: esc(p.name) })': 'hai nhánh là t() với tham số đã esc()',
   'screens/ai.ts|aria-label|aiKeyVisible[slot] ? t(\'aiScreen.key.hide\') : t(\'aiScreen.key.show\')': 'hai nhánh là t() không tham số',
-  'shell/index.ts|aria-label|dark ? t(\'shell.theme.toLight\') : t(\'shell.theme.toDark\')': 'hai nhánh là t() không tham số',
   'shell/index.ts|aria-label|rec.paused ? t(\'shell.recbar.resume\') : t(\'shell.recbar.pause\')': 'hai nhánh là t() không tham số',
   'screens/editor.ts|aria-label|rec.paused ? t(\'shell.recbar.resume\') : t(\'shell.recbar.pause\')': 'hai nhánh là t() không tham số (thanh ghi âm #187)',
   'screens/folders.ts|aria-label|id ? t(\'folders.renameLabel\') : t(\'folders.newLabel\')': 'hai nhánh là t() không tham số',

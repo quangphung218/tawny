@@ -33,7 +33,6 @@ export default {
   seconds: '{count, plural, one {# second} other {# seconds}}',
   hours: '{count, plural, one {# hour} other {# hours}}',
   notes: '{count, plural, one {# note} other {# notes}}',
-  files: '{count, plural, one {# file} other {# files}}',
   speakerN: 'Speaker {n}',
   speakerShort: 'S{n}',
   on: 'On',

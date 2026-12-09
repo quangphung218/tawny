@@ -57,8 +57,13 @@ describe('menu ứng dụng → renderer (#73)', () => {
   it('Ghi chú mới, Cài đặt, Đi tới, Phím tắt', () => {
     menuAction('new-note'); expect(hash()).toBe('#/new');
     menuAction('settings'); expect(hash()).toBe('#/settings');
-    for (const [a, r] of [['go-home', 'home'], ['go-notes', 'notes'], ['go-recordings', 'recordings'], ['go-tasks', 'tasks'], ['go-ai', 'ai']] as const) { menuAction(a); expect(hash()).toBe('#/' + r); }
+    for (const [a, r] of [['go-home', 'home'], ['go-notes', 'notes'], ['go-tasks', 'tasks'], ['go-ai', 'settings#ai']] as const) { menuAction(a); expect(hash()).toBe('#/' + r); }
     menuAction('shortcuts'); expect(modalTitle()).toBe('Keyboard shortcuts');
+  });
+  it('Xem › Đổi giao diện sáng/tối (#189: nút ở chân thanh bên đã bỏ)', () => {
+    state.settings.theme = 'light';
+    menuAction('toggle-theme'); expect(state.settings.theme).toBe('dark');
+    menuAction('toggle-theme'); expect(state.settings.theme).toBe('light');
   });
   it('⌘K từ menu mở bảng lệnh qua cùng bộ phím tắt của trang; lần nữa thì đóng', () => {
     menuAction('palette'); expect(document.querySelector('#palette-root')!.firstElementChild).not.toBeNull();
@@ -88,14 +93,14 @@ describe('menu ứng dụng → renderer (#73)', () => {
 
 describe('menu theo luật chặn của phím tắt (vòng sửa 1)', () => {
   it('hộp Tạo mẫu đang có chữ: mọi lệnh menu không đóng hộp, chữ còn nguyên, chỉ nhắc đóng hộp', () => {
-    history.replaceState(null, '', '#/templates'); render();
+    history.replaceState(null, '', '#/settings#templates'); render();
     templateForm(null);
     (document.getElementById('tpl-name') as HTMLInputElement).value = 'Mẫu đang gõ';
     for (const a of MENU_ACTIONS) {
       menuAction(a);
       expect(modalTitle(), a).not.toBeNull();
       expect((document.getElementById('tpl-name') as HTMLInputElement | null)?.value, a).toBe('Mẫu đang gõ');
-      expect(hash(), a).toBe('#/templates');
+      expect(hash(), a).toBe('#/settings#templates');
     }
     expect(toasts().join()).toContain('Close the open dialog first.');
   });

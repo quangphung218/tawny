@@ -8,7 +8,6 @@ import { micProblemModal, permExplainModal } from '../../src/recording/errors';
 import { WHISPER_CMD, whisperHelpHtml } from '../../src/transcript/whisper';
 import { clearAudioAllText, deleteAudioText } from '../../src/events/click';
 import { audioMissingText } from '../../src/screens/editor';
-import { fileMissingText, renderRecordings } from '../../src/screens/recordings';
 import { renderSettings } from '../../src/screens/settings';
 import { recoverFailText } from '../../src/recording/recovery';
 import { importFailText } from '../../src/transcript/import';
@@ -40,8 +39,8 @@ const modalText = () => document.querySelector('#modal-root .modal')!.textConten
 const DESK: Record<Locale, {
   guide: string; whereFile: string; macAsks: string; privacyMic: string;
   reopen: string; quit: string; logAt: string; bundled: string;
-  onThisMachine: string; deleteAudio: string; clearAll: string; audioMissing: string; fileMissing: string; recoverFail: string; importFail: string;
-  micSystem: string; micSystemSub: string; micSystemOff: string; realNote: string;
+  onThisMachine: string; deleteAudio: string; clearAll: string; audioMissing: string; recoverFail: string; importFail: string;
+  micSystem: string; micSystemSub: string; micSystemOff: string;
   webPackNote: string; sourceHint: string; sourceMicSystem: string; sysAudioRow: string; permsNote: string;
 }> = {
   en: {
@@ -57,13 +56,11 @@ const DESK: Record<Locale, {
     deleteAudio: 'The recording file of “Họp nhóm” will be deleted from this computer. The transcript and notes stay. This can’t be undone.',
     clearAll: 'All recording files on this computer will be deleted. Transcripts and notes stay. This can’t be undone.',
     audioMissing: 'Recording not found on this computer.',
-    fileMissing: 'File not found on this computer.',
     recoverFail: 'Couldn’t save it back to Tawny. The file was downloaded to your computer.',
     importFail: 'Couldn’t save the file in Tawny. Storage may be full.',
     micSystem: 'Mic and system audio',
     micSystemSub: 'Also captures Zoom, Meet, Teams…',
     micSystemOff: 'Not available on this computer',
-    realNote: 'Live: whisper.cpp bundled with the app, Ollama, LM Studio · OpenAI, Anthropic, Google: summaries and Q&A make live calls, transcripts and notes are sent to the provider and billed to your account.',
     webPackNote: 'As a desktop app',
     sourceHint: 'Add sound from meeting apps',
     sourceMicSystem: 'Microphone and system audio',
@@ -83,13 +80,11 @@ const DESK: Record<Locale, {
     deleteAudio: 'File ghi âm của “Họp nhóm” sẽ bị xoá khỏi máy này. Lời thoại và ghi chú vẫn giữ nguyên. Không thể hoàn tác.',
     clearAll: 'Toàn bộ file ghi âm trên máy này sẽ bị xoá. Lời thoại và ghi chú vẫn giữ nguyên. Không thể hoàn tác.',
     audioMissing: 'Không tìm thấy file ghi âm trên máy này.',
-    fileMissing: 'Không tìm thấy file trên máy này.',
     recoverFail: 'Không lưu lại được vào Tawny. Mình đã tải file về máy.',
     importFail: 'Không lưu được file vào Tawny, có thể bộ nhớ đã đầy.',
     micSystem: 'Micro và âm thanh của máy',
     micSystemSub: 'Thu thêm tiếng từ Zoom, Meet, Teams…',
     micSystemOff: 'Chưa dùng được trên máy này',
-    realNote: 'Chạy thật: whisper.cpp đi kèm app, Ollama, LM Studio · OpenAI, Anthropic, Google: tóm tắt và hỏi đáp gọi thật, lời thoại và ghi chú gửi lên nhà cung cấp, tính phí theo tài khoản.',
     webPackNote: 'Khi đóng gói thành app desktop',
     sourceHint: 'Thêm tiếng từ app họp',
     sourceMicSystem: 'Micro và âm thanh của máy',
@@ -167,7 +162,7 @@ describe.each(['en', 'vi'] as const)('desktop (%s): chữ ghi âm và whisper.cp
 /* Một ghi chú có file ghi âm để màn Ghi âm vẽ danh sách và dòng File ghi âm có dung lượng */
 const withAudio = () => { state.notes[0].audio = { id: 'a1', mime: 'audio/webm', size: 2048, duration: 30, createdAt: Date.now() }; };
 const settingsData = () => { const d = document.createElement('div'); d.innerHTML = renderSettings(); return d.querySelector('#s-data')!.textContent || ''; };
-const storageTexts = () => [deleteAudioText('Họp nhóm'), clearAudioAllText(), audioMissingText(), fileMissingText(), recoverFailText(), importFailText()];
+const storageTexts = () => [deleteAudioText('Họp nhóm'), clearAudioAllText(), audioMissingText(), recoverFailText(), importFailText()];
 
 describe.each(['en', 'vi'] as const)('desktop (%s): chữ lưu trữ file ghi âm không nhắc trình duyệt', locale => {
   const L = DESK[locale];
@@ -178,15 +173,11 @@ describe.each(['en', 'vi'] as const)('desktop (%s): chữ lưu trữ file ghi â
     expect(t).not.toMatch(WEB_ONLY);
     expect(t).toContain(L.onThisMachine);
   });
-  it('màn Ghi âm', () => {
-    expect(renderRecordings()).not.toMatch(WEB_ONLY);
-  });
   it('hộp xoá file, mất file, lỗi khôi phục và tải lên', () => {
     for (const t of storageTexts()) expect(t).not.toMatch(WEB_ONLY);
     expect(deleteAudioText('Họp nhóm')).toBe(L.deleteAudio);
     expect(clearAudioAllText()).toBe(L.clearAll);
     expect(audioMissingText()).toBe(L.audioMissing);
-    expect(fileMissingText()).toBe(L.fileMissing);
     expect(recoverFailText()).toBe(L.recoverFail);
     expect(importFailText()).toBe(L.importFail);
   });
@@ -195,15 +186,13 @@ describe.each(['en', 'vi'] as const)('desktop (%s): chữ lưu trữ file ghi â
 describe('bản web giữ nguyên chữ lưu trữ cũ', () => {
   beforeEach(withAudio);
 
-  it('Cài đặt › Dữ liệu và màn Ghi âm', () => {
+  it('Cài đặt › Dữ liệu', () => {
     expect(settingsData()).toContain('in the browser');
-    expect(renderRecordings()).toContain('Stored in this browser on this computer');
   });
   it('hộp xoá file, mất file, lỗi khôi phục và tải lên', () => {
     expect(deleteAudioText('Họp nhóm')).toBe('The recording file of “Họp nhóm” will be deleted from the browser. The transcript and notes stay. This can’t be undone.');
     expect(clearAudioAllText()).toBe('All recording files in the browser will be deleted. Transcripts and notes stay. This can’t be undone.');
     expect(audioMissingText()).toBe('Recording not found in this browser (site data may have been cleared).');
-    expect(fileMissingText()).toBe('File not found in this browser.');
     expect(recoverFailText()).toBe('Couldn’t save it back to the browser. The file was downloaded to your computer.');
     expect(importFailText()).toBe('Couldn’t save the file in the browser. Storage may be full.');
   });
@@ -234,9 +223,8 @@ describe.each(['en', 'vi'] as const)('desktop (%s): kiểm tra trước khi ghi,
     expect(t).toContain(L.micSystemOff);
   });
   it('Model AI', () => {
-    const h = renderAI();
-    expect(h).not.toMatch(NO_BROWSER);
-    expect(h).toContain(L.realNote);
+    // #189: câu giải thích "Chạy thật: …" đầu trang bỏ; dữ liệu rời máy ghi ở dòng Tóm tắt (llmDataNote)
+    expect(renderAI()).not.toMatch(NO_BROWSER);
   });
   it('Cài đặt: Nguồn thu và Quyền của app', () => {
     const t = settingsText();
@@ -255,9 +243,6 @@ describe('bản web giữ nguyên chữ cũ', () => {
     withDisplayMedia();
     try { expect(precheckText()).toContain('Mic and tab audioMeet, Zoom, Teams on the web. Needs Chrome or Edge'); }
     finally { delete (navigator as any).mediaDevices; }
-  });
-  it('Model AI', () => {
-    expect(renderAI()).toContain('Live: Chrome, whisper.cpp, Ollama, LM Studio · OpenAI, Anthropic, Google: summaries and Q&A make live calls in the desktop app');
   });
   it('Cài đặt: Nguồn thu và Quyền của app', () => {
     const t = settingsText();

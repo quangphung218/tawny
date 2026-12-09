@@ -36,7 +36,7 @@ function catalog() {
 async function open() {
   const bin = path.join(tmp, 'whisper-server');
   run = await launchApp({ env: { TAWNY_USER_DATA: userData, TAWNY_WHISPER_BIN: bin, TAWNY_WHISPER_CATALOG: path.join(tmp, 'catalog.json'), FAKE_WHISPER_MODELS: MODELS, FAKE_WHISPER_PIDS: PIDS } });
-  await run.page.goto(run.page.url().replace(/#.*$/, '') + '#/ai');
+  await run.page.goto(run.page.url().replace(/#.*$/, '') + '#/settings/ai');
   await expect(row(run.page, 'test')).toBeVisible();
   return run.page;
 }

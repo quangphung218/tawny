@@ -19,7 +19,7 @@ export default {
   tryRecord: 'Try recording',
   needStep1: 'Finish step 1 first.',
   openToSummarize: 'Open note to summarize',
-  llmDown: 'Can’t reach the summary model yet. <a href="#/ai">Open AI models</a>, follow the steps to install Ollama, then click Connect.',
+  llmDown: 'Can’t reach the summary model yet. <a href="#/settings/ai">Open AI models</a>, follow the steps to install Ollama, then click Connect.',
   openTasks: 'Open Tasks',
   'setup.label': 'Skipped during setup',
   'setup.mic': 'Microphone not tested yet. Your first recording checks it.',

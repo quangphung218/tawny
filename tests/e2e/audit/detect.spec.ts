@@ -11,7 +11,7 @@ test.use({ permissions: ['microphone'], launchOptions: { args: FAKE_MEDIA_ARGS }
 const root = (page: Page) => page.locator('#detect-root');
 const card = (page: Page) => page.locator('#detect-root .detect-card');
 const toastWith = (page: Page, t: string | RegExp) => page.locator('#toast-root .toast', { hasText: t });
-const SCREENS = ['#/notes', '#/tasks', '#/recordings', '#/settings', '#/home'];
+const SCREENS = ['#/notes', '#/tasks', '#/settings', '#/home']; // #189: thanh bên không còn Ghi âm
 
 async function walkScreens(page: Page) {
   for (const hash of SCREENS) {

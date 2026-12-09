@@ -113,7 +113,7 @@ test('TT-09 không gọi được server: hộp lỗi hướng dẫn kiểm tra 
   await expect(modal(page).locator('#modal-title')).toHaveText('Couldn\'t summarize', { timeout: 10_000 });
   await expect(modal(page)).toContainText("Couldn't reach http://localhost:11434.");
   await expect(modal(page)).toContainText('OLLAMA_ORIGINS="*" ollama serve');
-  await expect(modal(page).locator('.modal-foot a[href="#/ai"]')).toHaveText('Open AI models');
+  await expect(modal(page).locator('.modal-foot a[href="#/settings/ai"]')).toHaveText('Open AI models');
   await expect(modal(page).locator('.modal-foot [data-action="ver-redo-run"]')).toHaveText('Try again');
   expect(chatCalls(srv)).toHaveLength(1);
   expect((await noteOf(page, SHORT_ID)).enhanced).toBeNull();

@@ -42,7 +42,7 @@ test('G rồi H/N/T/R/A chuyển màn, N tạo ghi chú, ? mở bảng phím t�
   page.on('pageerror', e => errors.push(e.message));
   await openApp(page);
 
-  for (const [k, hash] of [['n', '#/notes'], ['t', '#/tasks'], ['r', '#/recordings'], ['a', '#/ai'], ['h', '#/home']]) {
+  for (const [k, hash] of [['n', '#/notes'], ['t', '#/tasks'], ['r', '#/notes'], ['a', '#/settings#ai'], ['h', '#/home']]) {
     await focusView(page);
     await page.keyboard.press('g');
     await page.keyboard.press(k);
