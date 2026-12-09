@@ -26,6 +26,8 @@ import './styles/drop.css';
 import './styles/states.css';
 // Sửa bố cục và a11y theo QA (#68, #69, #74): cấp tiêu đề, chồng avatar, tab một dòng, chân thanh bên, kết quả tìm. Nạp sau states.css.
 import './styles/qa-fixes.css';
+// #185: hệ thiết kế dịu (ba cấp nút, trạng thái chấm + chữ, năm cỡ chữ, một sticker mỗi màn). Nạp sau cùng; chỉ áp khi <html data-ds="calm">.
+import './styles/system.css';
 
 import { isDesktop } from './config/platform';
 import { state } from './core/state';

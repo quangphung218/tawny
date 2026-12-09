@@ -1,0 +1,159 @@
+/* =====================================================================
+   #185 — HỆ THIẾT KẾ "STICKER DỊU": mỗi màn chỉ một sticker
+   Năm file CSS gốc giữ nguyên văn prototype, nên lớp này đè lên chúng. Nạp sau cùng.
+   Mọi luật nằm dưới <html data-ds="calm"> (index.html). Bọc trong :where() để không tăng độ ưu tiên:
+   luật ở đây thắng luật gốc cùng độ ưu tiên vì nạp sau. Bỏ thuộc tính data-ds là về đúng giao diện
+   prototype; tests/e2e/parity.spec.ts làm vậy để vẫn so được bố cục với prototype (CALM_185).
+
+   · Nút ba cấp: chính = sticker (44px, viền mực 2px, bóng lệch cứng), tối đa một nút mỗi màn;
+     phụ = 36px, viền mảnh 1px, không bóng; ẩn = không viền. Icon trong nút luôn 18px.
+   · Trạng thái = chấm màu + chữ, không viền, không nền.
+   · Thẻ phẳng: viền 1px --line, bo 16, không bóng. Chỉ lớp nổi (menu, hộp thoại, bảng lệnh, thẻ báo) có --lift.
+   · Chữ năm cỡ: 30 (tiêu đề màn) · 20 (mục) · 16 (đọc) · 15 (UI, nút) · 13 (meta). Không viết hoa toàn bộ.
+   · Bo góc: 10 (control) · 16 (thẻ) · tròn (avatar).
+   · Màu: --brand = hành động chính và mục đang chọn; --sun = thời gian ("sắp", "tiếp theo"); --danger = ghi âm và xoá.
+   ===================================================================== */
+:root[data-ds="calm"] {
+  /* chữ: bảy cỡ cũ dồn về năm cỡ */
+  --t-meta: 13px; --t-ui: 15px; --t-body: 16px; --t-h2: 20px; --t-h1: 30px;
+  --fs-xs: var(--t-meta); --fs-sm: var(--t-body); --fs-md: var(--t-body); --fs-lg: var(--t-h2); --fs-xl: var(--t-h2); --fs-2xl: var(--t-h1); --fs-3xl: var(--t-h1);
+  /* nhịp khoảng cách */
+  --g1: 8px; --g2: 16px; --g3: 24px; --g4: 40px;
+  /* bo góc */
+  --r-ctl: 10px; --r-card: 16px; --r-hero: 16px;
+  /* bóng: nội dung phẳng; bóng lệch nhỏ (control phụ) bỏ hẳn; lớp nổi dùng --lift */
+  --soft: none;
+  --hard-1: none;
+  --lift: 0 1px 2px rgba(47, 40, 56, .06), 0 8px 24px rgba(47, 40, 56, .10);
+  /* màu chấm trạng thái */
+  --dot-done: #3E9B6A; --dot-raw: var(--accent); --dot-soon: var(--sun); --dot-live: var(--danger); --dot-later: var(--ink-3); --dot-brand: var(--brand);
+}
+:root[data-ds="calm"][data-theme="dark"] {
+  --lift: 0 1px 2px rgba(0, 0, 0, .35), 0 10px 28px rgba(0, 0, 0, .40);
+  --dot-done: #6CC79A;
+}
+
+/* ===================== CHỮ ===================== */
+:where([data-ds="calm"]) h1 { font-size: var(--t-h1); }
+:where([data-ds="calm"]) h2 { font-size: var(--t-h2); }
+:where([data-ds="calm"]) h3 { font-size: var(--t-h2); }
+:where([data-ds="calm"]) h4 { font-size: var(--t-body); }
+:where([data-ds="calm"]) .hero h1, :where([data-ds="calm"]) .screen-head h1 { font-size: var(--t-h1); }
+:where([data-ds="calm"]) .stat-card .od-stat > strong { font-size: var(--t-h1); }
+/* Nhãn nhỏ phía trên tiêu đề: chữ thường như câu, cỡ meta, không giãn chữ */
+:where([data-ds="calm"]) .eyebrow, :where([data-ds="calm"]) .side-label, :where([data-ds="calm"]) .palette-group, :where([data-ds="calm"]) .sel-group { text-transform: none; letter-spacing: 0; font-size: var(--t-meta); font-weight: 600; color: var(--ink-2); }
+:where([data-ds="calm"]) .eyebrow { color: var(--ink-2); }
+/* Chữ UI: nút, chip, mục điều hướng, tab, nhãn ô nhập, ô nhập */
+:where([data-ds="calm"]) .btn, :where([data-ds="calm"]) .btn-sm, :where([data-ds="calm"]) .chip, :where([data-ds="calm"]) .nav-item, :where([data-ds="calm"]) .folder-item, :where([data-ds="calm"]) .tab, :where([data-ds="calm"]) .search-trigger, :where([data-ds="calm"]) .input, :where([data-ds="calm"]) .field > label, :where([data-ds="calm"]) .field > .label, :where([data-ds="calm"]) .palette-input input, :where([data-ds="calm"]) .segmented button { font-size: var(--t-ui); }
+:where([data-ds="calm"]) .bn-item { font-size: var(--t-meta); }
+:where([data-ds="calm"]) .icon { width: 20px; height: 20px; }
+:where([data-ds="calm"]) .icon-sm { width: 18px; height: 18px; }
+
+/* ===================== NÚT: BA CẤP ===================== */
+/* Phụ (mặc định): 36px, viền mảnh, không bóng */
+:where([data-ds="calm"]) .btn { min-height: 36px; padding: 6px 14px; border: 1px solid var(--line-strong); border-radius: var(--r-ctl); background: var(--surface); color: var(--ink); box-shadow: none; }
+:where([data-ds="calm"]) .btn-sm { min-height: 36px; padding: 4px 12px; border-radius: var(--r-ctl); box-shadow: none; }
+:where([data-ds="calm"]) .btn-lg { min-height: 44px; padding: 8px 20px; font-size: var(--t-body); }
+:where([data-ds="calm"]) .btn .icon { width: 18px; height: 18px; }
+:where([data-ds="calm"]) .btn-icon { width: 36px; height: 36px; min-height: 36px; padding: 0; }
+/* Màu hành động: nền thương hiệu, phẳng (nút nhỏ, nút icon, nút ở thanh bên) */
+:where([data-ds="calm"]) .btn-primary { background: var(--brand); color: var(--on-brand); border-color: var(--brand); }
+:where([data-ds="calm"]) .btn-danger { background: var(--danger); color: var(--on-danger); border-color: var(--danger); }
+/* --sun chỉ dành cho thời gian: nút nhấn mạnh phụ dùng nền tím nhạt */
+:where([data-ds="calm"]) .btn-accent { background: var(--brand-soft); color: var(--brand-strong); border-color: var(--brand-soft); }
+/* Ẩn: không viền, không nền */
+:where([data-ds="calm"]) .btn-ghost, :where([data-ds="calm"]) .btn-sm.btn-ghost { border-color: transparent; background: transparent; box-shadow: none; }
+/* Chính: sticker. Chỉ nút cỡ thường, không phải nút icon, và không nằm ở thanh bên (nút ở thanh bên lặp trên mọi màn) */
+:where([data-ds="calm"]) .btn-primary:not(.btn-sm):not(.btn-icon) { min-height: 44px; padding: 8px 20px; border: var(--bw) solid var(--outline); box-shadow: var(--hard-2); font-size: var(--t-body); }
+:where([data-ds="calm"]) .sidebar .btn-primary:not(.btn-sm):not(.btn-icon), :where([data-ds="calm"]) .drawer .btn-primary:not(.btn-sm):not(.btn-icon) { min-height: 40px; border: 1px solid var(--brand); box-shadow: none; font-size: var(--t-ui); }
+
+/* Trạng thái tương tác. Selector chép đúng overrides.css để cùng độ ưu tiên, nạp sau nên thắng. */
+:where([data-ds="calm"]) .btn:active:not(:disabled):not([aria-disabled="true"]):not(.btn-ghost) { transform: none; box-shadow: none; background: var(--press-bg); }
+:where([data-ds="calm"]) .btn-primary:active:not(:disabled):not([aria-disabled="true"]) { background: var(--brand-press); }
+:where([data-ds="calm"]) .btn-danger:active:not(:disabled):not([aria-disabled="true"]) { filter: brightness(.94); background: var(--danger); }
+:where([data-ds="calm"]) .btn-primary:not(.btn-sm):not(.btn-icon):active:not(:disabled):not([aria-disabled="true"]):not(.btn-ghost) { transform: translate(2px, 2px); box-shadow: var(--hard-press); }
+:where([data-ds="calm"]) .sidebar .btn-primary:not(.btn-sm):not(.btn-icon):active:not(:disabled):not([aria-disabled="true"]):not(.btn-ghost), :where([data-ds="calm"]) .drawer .btn-primary:not(.btn-sm):not(.btn-icon):active:not(:disabled):not([aria-disabled="true"]):not(.btn-ghost) { transform: none; box-shadow: none; }
+:where([data-ds="calm"]) .btn:disabled, :where([data-ds="calm"]) .btn[aria-disabled="true"] { box-shadow: none; }
+@media (hover: hover) {
+  :where([data-ds="calm"]) .btn:hover:not(:disabled):not([aria-disabled="true"]):not(.btn-ghost) { transform: none; box-shadow: none; background: var(--hover-bg); border-color: var(--ink-3); }
+  :where([data-ds="calm"]) .btn-sm:hover:not(:disabled):not([aria-disabled="true"]):not(.btn-ghost) { box-shadow: none; }
+  :where([data-ds="calm"]) .btn-primary:hover:not(:disabled):not([aria-disabled="true"]):not(.btn-ghost) { background: var(--brand-strong); border-color: var(--brand-strong); }
+  :where([data-ds="calm"]) .btn-danger:hover:not(:disabled):not([aria-disabled="true"]):not(.btn-ghost) { background: var(--danger); border-color: var(--danger); filter: brightness(.94); }
+  :where([data-ds="calm"]) .btn-accent:hover:not(:disabled):not([aria-disabled="true"]):not(.btn-ghost) { background: var(--brand-soft); border-color: var(--brand); }
+  :where([data-ds="calm"]) .btn-primary:not(.btn-sm):not(.btn-icon):hover:not(:disabled):not([aria-disabled="true"]):not(.btn-ghost) { transform: translate(-1px, -1px); box-shadow: var(--hard-3); background: var(--brand); border-color: var(--outline); }
+  :where([data-ds="calm"]) .sidebar .btn-primary:not(.btn-sm):not(.btn-icon):hover:not(:disabled):not([aria-disabled="true"]):not(.btn-ghost), :where([data-ds="calm"]) .drawer .btn-primary:not(.btn-sm):not(.btn-icon):hover:not(:disabled):not([aria-disabled="true"]):not(.btn-ghost) { transform: none; box-shadow: none; background: var(--brand-strong); border-color: var(--brand-strong); }
+}
+
+/* ===================== CHIP LỌC ===================== */
+:where([data-ds="calm"]) .chip { min-height: 36px; padding: 4px 12px; border: 1px solid var(--line-strong); box-shadow: none; }
+:where([data-ds="calm"]) .chip.is-active { background: var(--brand-soft); color: var(--brand-strong); border-color: var(--brand); box-shadow: none; }
+:where([data-ds="calm"]) .chip.is-active .chip-count { background: var(--surface); color: var(--brand-strong); }
+:where([data-ds="calm"]) .chip:active:not(.is-active) { transform: none; background: var(--press-bg); }
+@media (hover: hover) { :where([data-ds="calm"]) .chip:hover:not(.is-active) { transform: none; box-shadow: none; background: var(--hover-bg); border-color: var(--ink-3); } }
+
+/* ===================== ĐIỀU HƯỚNG ===================== */
+/* Mục đang chọn: nền bề mặt + viền mảnh + icon màu thương hiệu, thay cho sticker vàng */
+:where([data-ds="calm"]) .nav-item { min-height: 40px; border-width: 1px; border-radius: var(--r-ctl); color: var(--ink-2); font-weight: 600; }
+:where([data-ds="calm"]) .nav-item[aria-current="page"], :where([data-ds="calm"]) .settings-nav .nav-item[aria-current="location"] { background: var(--surface); color: var(--ink); border-color: var(--line-strong); box-shadow: none; font-weight: 700; }
+:where([data-ds="calm"]) .nav-item[aria-current="page"] .icon, :where([data-ds="calm"]) .settings-nav .nav-item[aria-current="location"] .icon { color: var(--brand); }
+:where([data-ds="calm"]) .nav-count { border: 0; background: transparent; color: var(--ink-2); font-size: var(--t-meta); font-variant-numeric: tabular-nums; padding: 0 4px; min-width: 0; text-align: right; }
+:where([data-ds="calm"]) .folder-item { min-height: 36px; border-width: 1px; border-radius: var(--r-ctl); }
+:where([data-ds="calm"]) .folder-item.is-active { background: var(--surface); border-color: var(--line-strong); box-shadow: none; }
+:where([data-ds="calm"]) .nav-item[aria-current="page"]:active, :where([data-ds="calm"]) .folder-item.is-active:active { transform: none; box-shadow: none; }
+:where([data-ds="calm"]) .bn-item[aria-current="page"] { background: transparent; color: var(--brand-strong); border-color: transparent; }
+:where([data-ds="calm"]) .search-trigger { min-height: 36px; border-width: 1px; border-radius: var(--r-ctl); }
+:where([data-ds="calm"]) .rec-pill { border: 1px solid var(--line-strong); box-shadow: none; }
+:where([data-ds="calm"]) .kbd { border: 1px solid var(--line-strong); border-bottom-width: 2px; color: var(--ink-2); font-family: var(--font-body); font-size: var(--t-meta); }
+
+/* ===================== THẺ VÀ KHUNG NỘI DUNG: PHẲNG ===================== */
+:where([data-ds="calm"]) .card, :where([data-ds="calm"]) .card.card-soft, :where([data-ds="calm"]) .card.card-soft.stat-card, :where([data-ds="calm"]) .card.card-soft.tip-card { border: 1px solid var(--line); border-radius: var(--r-card); box-shadow: none; }
+:where([data-ds="calm"]) .list, :where([data-ds="calm"]) .pane, :where([data-ds="calm"]) .hero, :where([data-ds="calm"]) .policy, :where([data-ds="calm"]) .ver-bar, :where([data-ds="calm"]) .pair-col, :where([data-ds="calm"]) .empty { border-width: 1px; border-color: var(--line); border-radius: var(--r-card); box-shadow: none; }
+:where([data-ds="calm"]) .empty { border-style: dashed; border-color: var(--line-strong); }
+:where([data-ds="calm"]) .hero h1 { font-size: var(--t-h1); }
+/* Thẻ bấm được: phẳng, hover đổi viền thay cho nhấc lên */
+:where([data-ds="calm"]) .option-card, :where([data-ds="calm"]) .card.card-link, :where([data-ds="calm"]) .card.card-soft.option-card { border: 1px solid var(--line-strong); box-shadow: none; }
+:where([data-ds="calm"]) .option-card.is-selected, :where([data-ds="calm"]) .card.card-soft.option-card.is-selected { background: var(--brand-soft); color: var(--ink); border-color: var(--brand); box-shadow: inset 0 0 0 1px var(--brand); }
+:where([data-ds="calm"]) .option-card.is-selected > span:not(.badge) { color: var(--ink-2); }
+:where([data-ds="calm"]) .option-card:active:not([aria-disabled="true"]), :where([data-ds="calm"]) .card-link:active { transform: none; box-shadow: none; background: var(--press-bg); }
+@media (hover: hover) {
+  :where([data-ds="calm"]) .option-card:hover:not(.is-selected):not([aria-disabled="true"]), :where([data-ds="calm"]) .card-link:hover { transform: none; box-shadow: none; border-color: var(--ink-3); }
+  :where([data-ds="calm"]) .option-card.is-selected:hover { box-shadow: inset 0 0 0 1px var(--brand); }
+}
+:where([data-ds="calm"]) .row-icon, :where([data-ds="calm"]) .stat-card .stat-icon, :where([data-ds="calm"]) .palette-item .pi-icon, :where([data-ds="calm"]) .export-item .pi-icon, :where([data-ds="calm"]) .detect-icon, :where([data-ds="calm"]) .value-steps .vs-icon, :where([data-ds="calm"]) .ai-flow .vs-icon { border: 1px solid var(--line); }
+
+/* ===================== TRẠNG THÁI: CHẤM + CHỮ ===================== */
+:where([data-ds="calm"]) .badge { min-height: 0; gap: 6px; padding: 0; border: 0; border-radius: 0; background: transparent; color: var(--ink-2); font-size: var(--t-meta); font-weight: 700; line-height: 1.4; }
+:where([data-ds="calm"]) .badge::before { content: ""; flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--dot, var(--dot-later)); }
+:where([data-ds="calm"]) .badge > .icon { display: none; }
+:where([data-ds="calm"]) .badge-done { --dot: var(--dot-done); } :where([data-ds="calm"]) .badge-raw { --dot: var(--dot-raw); } :where([data-ds="calm"]) .badge-soon, :where([data-ds="calm"]) .badge-next { --dot: var(--dot-soon); }
+:where([data-ds="calm"]) .badge-live { --dot: var(--dot-live); } :where([data-ds="calm"]) .badge-later { --dot: var(--dot-later); } :where([data-ds="calm"]) .badge-brand { --dot: var(--dot-brand); }
+:where([data-ds="calm"]) .badge-done, :where([data-ds="calm"]) .badge-raw, :where([data-ds="calm"]) .badge-soon, :where([data-ds="calm"]) .badge-next, :where([data-ds="calm"]) .badge-live, :where([data-ds="calm"]) .badge-later, :where([data-ds="calm"]) .badge-brand, :where([data-ds="calm"]) .badge-sample { background: transparent; color: var(--ink-2); }
+:where([data-ds="calm"]) .badge-sample { min-height: 0; padding: 0; border: 0; }
+:where([data-ds="calm"]) .search-hit .search-field { min-height: 0; padding: 0; border: 0; background: transparent; }
+:where([data-ds="calm"]) .tag { border: 1px solid var(--line); font-size: var(--t-meta); }
+
+/* ===================== Ô NHẬP ===================== */
+:where([data-ds="calm"]) .input { border-width: 1px; border-radius: var(--r-ctl); }
+:where([data-ds="calm"]) select.input, :where([data-ds="calm"]) .sel-box, :where([data-ds="calm"]) .search .input { border-color: var(--line-strong); box-shadow: none; }
+:where([data-ds="calm"]) select.input:focus, :where([data-ds="calm"]) select.input:focus-visible, :where([data-ds="calm"]) .sel-box:focus, :where([data-ds="calm"]) .sel-box:focus-visible, :where([data-ds="calm"]) .sel-box[aria-expanded="true"] { border-color: var(--focus); box-shadow: 0 0 0 3px var(--focus-ring); }
+@media (hover: hover) { :where([data-ds="calm"]) .sel-box:hover:not([aria-disabled="true"]):not([aria-expanded="true"]) { box-shadow: none; border-color: var(--ink-3); } }
+:where([data-ds="calm"]) .switch .track, :where([data-ds="calm"]) .switch .track::after { border-width: 1.5px; }
+:where([data-ds="calm"]) .switch .track { border-color: var(--ink-3); }
+:where([data-ds="calm"]) .switch .track::after { border-color: var(--ink-3); top: 4px; left: 4px; }
+:where([data-ds="calm"]) .switch input:checked + .track { border-color: var(--brand); }
+:where([data-ds="calm"]) .switch input:checked + .track::after { border-color: var(--brand); }
+:where([data-ds="calm"]) .check .box { border-width: 1.5px; border-color: var(--ink-3); border-radius: 6px; }
+:where([data-ds="calm"]) .check input:checked + .box { border-color: var(--brand); }
+:where([data-ds="calm"]) .progress, :where([data-ds="calm"]) .ana-track { border: 1px solid var(--line-strong); }
+:where([data-ds="calm"]) .segmented { border-width: 1px; border-color: var(--line-strong); }
+:where([data-ds="calm"]) .segmented button[aria-pressed="true"] { box-shadow: 0 0 0 1px var(--line-strong); }
+
+/* ===================== LỚP NỔI: MỘT BÓNG --lift ===================== */
+:where([data-ds="calm"]) .modal, :where([data-ds="calm"]) .palette, :where([data-ds="calm"]) .menu, :where([data-ds="calm"]) .sel-pop, :where([data-ds="calm"]) .toast, :where([data-ds="calm"]) .detect-card, :where([data-ds="calm"]) .cd-box, :where([data-ds="calm"]) .onboard-card, :where([data-ds="calm"]) .drawer { border: 1px solid var(--line-strong); box-shadow: var(--lift); }
+:where([data-ds="calm"]) .drawer { box-shadow: none; }
+:where([data-ds="calm"]) .palette-item.is-active { background: var(--hover-bg); border-color: transparent; }
+:where([data-ds="calm"]) .toast-success, :where([data-ds="calm"]) .toast-error, :where([data-ds="calm"]) .toast-info { background: var(--surface); }
+:where([data-ds="calm"]) .toast-success { box-shadow: inset 4px 0 0 var(--dot-done), var(--lift); }
+:where([data-ds="calm"]) .toast-error { box-shadow: inset 4px 0 0 var(--danger), var(--lift); }
+:where([data-ds="calm"]) .toast-info { box-shadow: inset 4px 0 0 var(--brand), var(--lift); }
+/* Thanh Đang họp giữ sticker: khi đang ghi, nó là điểm nhấn duy nhất ngoài nút chính */
