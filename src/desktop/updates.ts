@@ -27,24 +27,37 @@ export function initUpdates() {
 export const hasUpdates = () => !!bridge()?.updates;
 
 function statusText(s: UpdateState) {
-  return s.status === 'idle' ? '' : t(`updates.status.${s.status}`, { version: s.version || '' });
+  if (s.status === 'idle') return '';
+  const version = s.version || '';
+  if (s.status === 'downloading' && typeof s.progress === 'number') return t('updates.status.downloadingPct', { version, percent: String(s.progress) });
+  // Lỗi lúc tải hay cài (có phiên bản): nói rõ lý do; lỗi lúc kiểm thì câu chung
+  if (s.status === 'error' && s.version && s.error) return t(`updates.error.${s.error}`, { version });
+  return t(`updates.status.${s.status}`, { version });
 }
 
 /** Mục Updates trong Cài đặt; row là hàm dựng dòng của screens/settings.ts */
 export function updatesSectionHtml(row: (title: string, hint: string, control: string) => string, platform: string) {
   const s = updatesUi.state;
   const disabled = !s || s.status === 'disabled';
-  const busy = s?.status === 'checking' || s?.status === 'downloading';
+  const busy = s?.status === 'checking' || s?.status === 'downloading' || s?.status === 'verifying';
+  // Tải hay cài lỗi: Retry (kiểm và tải lại) thay cho Check now, kèm Release page làm đường dự phòng
+  const failed = s?.status === 'error' && !!s.version;
   const toggle = `<label class="switch"><input type="checkbox" data-action="updates-toggle" ${s?.auto !== false ? 'checked' : ''} ${disabled ? 'disabled' : ''}><span class="track"></span><span class="sw-text"><strong>${t('updates.autoLabel')}</strong><span>${t('updates.autoHint')}</span></span></label>`;
+  const releaseBtn = (primary: boolean) => `<button class="btn btn-sm${primary ? ' btn-primary' : ''}" data-action="updates-download">${icon('download', 'icon icon-sm')}${t('updates.download')}</button>`;
   const action = s?.status === 'ready'
     ? `<button class="btn btn-sm btn-primary" data-action="updates-restart">${icon('refresh', 'icon icon-sm')}${t('updates.restart')}</button>`
-    : s?.status === 'available'
-      ? `<button class="btn btn-sm btn-primary" data-action="updates-download">${icon('download', 'icon icon-sm')}${t('updates.download')}</button>`
-      : '';
-  const hint = s?.status === 'available' ? t(platform === 'darwin' ? 'updates.notifyHint.darwin' : 'updates.notifyHint.linux') : esc(s ? statusText(s) : t('updates.status.disabled'));
+    : s?.status === 'available' ? releaseBtn(true) : failed ? releaseBtn(false) : '';
+  const check = failed
+    ? `<button class="btn btn-sm btn-primary" data-action="updates-check">${icon('refresh', 'icon icon-sm')}${t('updates.retry')}</button>`
+    : `<button class="btn btn-sm" data-action="updates-check" ${disabled || busy ? 'aria-disabled="true"' : ''}>${icon('refresh', 'icon icon-sm')}${t('updates.checkNow')}</button>`;
+  const text = s ? esc(statusText(s)) : t('updates.status.disabled');
+  // macOS: bản ký ad-hoc đổi mã băm sau mỗi lần cập nhật, macOS có thể hỏi lại quyền và mật khẩu Keychain
+  const hint = s?.status === 'available' ? `${text}. ${t(platform === 'darwin' ? 'updates.notifyHint.darwin' : 'updates.notifyHint.linux')}`
+    : s?.status === 'ready' && platform === 'darwin' ? `${text}. ${t('updates.readyHint.darwin')}`
+      : text;
   return `<section class="card settings-section" id="s-updates"><h2>${icon('download')}${t('updates.title')}</h2>
     <div class="settings-row">${toggle}</div>
-    ${row(s ? t('updates.version', { version: esc(s.current) }) : t('updates.title'), s?.status === 'available' ? `${esc(statusText(s))}. ${hint}` : hint, `<span class="od-row" style="--od-gap:8px" role="status">${action}<button class="btn btn-sm" data-action="updates-check" ${disabled || busy ? 'aria-disabled="true"' : ''}>${icon('refresh', 'icon icon-sm')}${t('updates.checkNow')}</button></span>`)}
+    ${row(s ? t('updates.version', { version: esc(s.current) }) : t('updates.title'), hint, `<span class="od-row" style="--od-gap:8px" role="status">${action}${check}</span>`)}
   </section>`;
 }
 
