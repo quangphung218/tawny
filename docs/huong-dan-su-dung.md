@@ -527,6 +527,7 @@ Khi bật **Chỉ trên máy**, agent không chạy, vì agent có thể gửi g
 - **Chuyển ghi chú vào thư mục**: trong ghi chú, bấm nút **…** trên thanh công cụ. Trỏ vào **Chuyển vào thư mục**. Chọn một thư mục hoặc **Không thư mục**. Dòng **Thư mục mới** trong menu này tạo thư mục và chuyển ghi chú vào luôn. Ô chọn ở đầu ghi chú, ngay dưới tiêu đề, cũng đổi được thư mục.
 - Menu **…** đóng khi bấm ra ngoài hoặc nhấn Esc. Trong menu, dùng mũi tên lên, xuống để đi. Mũi tên phải mở menu con. Enter chọn mục.
 - Bấm tên thư mục ở thanh bên để xem các ghi chú trong đó. Số bên cạnh là số ghi chú.
+- Khi đang lọc theo thư mục, màn **Ghi chú** hiện một chip mang tên thư mục dưới dải lọc. Bấm chip này để xem lại mọi ghi chú.
 
 **Gợi ý thư mục từ AI.** Khi model tóm tắt ghi chú chưa thuộc thư mục nào, model gợi ý luôn một thư mục. Dải "AI gợi ý: …" hiện ngay cạnh ô chọn thư mục ở đầu ghi chú.
 
@@ -543,7 +544,7 @@ Dữ liệu mẫu có bốn thư mục riêng (Sản phẩm, Tuyển dụng, Kh�
 - **Chọn nhãn đã dùng**: khi gõ, menu dưới ô gợi ý nhãn có sẵn ở các ghi chú khác. Bấm vào nhãn, hoặc nhấn mũi tên xuống rồi Enter.
 - Nếu tên trống hoặc trùng nhãn ghi chú đã có, app báo lỗi ngay dưới ô.
 - **Bỏ**: bấm dấu X trên nhãn. Nếu lỡ tay, bấm **Hoàn tác** trên thông báo.
-- **Lọc theo nhãn**: ở màn **Ghi chú**, mục **Nhãn** trong cột trái liệt kê mọi nhãn đang dùng. Mỗi nhãn kèm số ghi chú. Bấm một nhãn để chỉ xem ghi chú có nhãn đó. Bấm lại để bỏ lọc. Lọc nhãn kết hợp được với thư mục, trạng thái và ô tìm.
+- **Lọc theo nhãn**: ở màn **Ghi chú**, dải chip **Nhãn** dưới dải lọc liệt kê mọi nhãn đang dùng. Mỗi nhãn kèm số ghi chú. Bấm một nhãn để chỉ xem ghi chú có nhãn đó. Bấm lại để bỏ lọc. Lọc nhãn kết hợp được với thư mục, trạng thái và ô tìm.
 
 **Mẫu ghi chú.** Mẫu là bộ mục có sẵn để gõ nhanh khi họp, ví dụ "Standup hằng ngày".
 
@@ -563,7 +564,7 @@ Nút **Mẫu** trong ghi chú hiện mẫu và lý do chọn, ví dụ "Mẫu: H
 
 ## Tìm kiếm và Tìm nhanh (⌘K)
 
-**Màn Ghi chú.** Gõ vào ô "Tìm theo tiêu đề, nội dung, người tham dự…". Để lọc thêm, chọn **Tất cả**, **Chưa tóm tắt**, **Đã tóm tắt** hoặc **Có việc mở**. Cũng có thể lọc theo thư mục và nhãn ở cột trái. Ô tìm cũng khớp theo tên nhãn. Bấm **Xoá bộ lọc** để xem lại tất cả.
+**Màn Ghi chú.** Gõ vào ô "Tìm theo tiêu đề, nội dung, người tham dự…". Để lọc thêm, chọn **Tất cả**, **Chưa tóm tắt**, **Đã tóm tắt** hoặc **Có việc mở**. Cũng có thể lọc theo thư mục ở thanh bên và theo nhãn ở dải chip dưới dải lọc. Ô tìm cũng khớp theo tên nhãn. Bấm **Xoá bộ lọc** để xem lại tất cả.
 
 **Tìm nhanh.** Ở bất cứ đâu, nhấn ⌘K hoặc bấm **Tìm nhanh** ở thanh bên. Gõ để tìm ghi chú, việc cần làm hoặc lệnh. Ví dụ, gõ "tạo" để thấy lệnh Tạo ghi chú mới. Dùng mũi tên lên, xuống để chọn. Nhấn Enter để mở, Esc để đóng.
 

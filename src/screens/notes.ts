@@ -1,7 +1,7 @@
 import { esc, icon } from '../core/dom';
 import { rec, state, ui } from '../core/state';
-import { folderCount, folders } from '../data/folders';
-import { dateGroup, sortedNotes } from '../data/query';
+import { folderCount } from '../data/folders';
+import { dateGroup, folderOf, sortedNotes } from '../data/query';
 import { noteMatches, searchQuery } from '../data/search';
 import { allTags } from '../data/tags';
 import { mascot, noteRow } from '../shell/widgets';
@@ -42,10 +42,10 @@ export function renderNotes() {
   const total = list.length; list = list.slice(0, ui.notesPage.n); const more = total - list.length;
   const groups = []; list.forEach(n => { const g = dateGroup(n.date); let grp = groups.find(x => x.label === g); if (!grp) { grp = { label: g, items: [] }; groups.push(grp); } grp.items.push(n); });
   const chip = (id, label, count?) => `<button class="chip ${ui.notesFilter === id ? 'is-active' : ''}" data-action="notes-filter" data-value="${esc(id)}" aria-pressed="${ui.notesFilter === id}">${label}${count != null ? `<span class="chip-count">${count}</span>` : ''}</button>`;
-  const folderBtn = (id, name, color) => `<button class="folder-item ${ui.notesFolder === id ? 'is-active' : ''}" data-action="notes-folder" data-value="${esc(id)}" aria-pressed="${ui.notesFolder === id}">${color ? `<span class="dot" style="background:${esc(color)}"></span>` : icon('notes', 'icon icon-sm')}<span class="od-fill od-truncate">${esc(name)}</span><span class="small muted">${id === 'all' ? state.notes.length : folderCount(id)}</span></button>`;
-  const tagBtn = (t: { name: string; count: number }) => `<button class="folder-item ${tag === t.name ? 'is-active' : ''}" data-action="notes-tag" data-value="${esc(t.name)}" aria-pressed="${tag === t.name}">${icon('tag', 'icon icon-sm')}<span class="od-fill od-truncate">${esc(t.name)}</span><span class="small muted">${t.count}</span></button>`;
-  const tagNav = tags.length ? `<div class="od-stack tag-nav" role="group" aria-label="${t('notes.tags')}" style="--od-gap:4px"><span class="side-label" aria-hidden="true">${t('notes.tags')}</span>${tags.map(tagBtn).join('')}</div>` : '';
-  // Dưới 1024px cột trái (.folder-nav) ẩn: nhãn hiện thành dải chip cuộn ngang dưới dải lọc. Mỗi khổ chỉ một bản hiện (states.css)
+  // #191: thư mục chọn ở thanh bên (màn này không lặp lại danh sách thư mục). Đang lọc thì hiện một chip; bấm chip là bỏ lọc
+  const f = ui.notesFolder !== 'all' ? folderOf(ui.notesFolder) : null;
+  const folderChip = f ? `<div class="od-cluster folder-scope"><button class="chip is-active folder-chip" data-action="notes-folder" data-value="all" data-folder="${esc(f.id)}" aria-label="${t('notes.folderClear', { name: esc(f.name) })}"><span class="dot" style="background:${esc(f.color)}" aria-hidden="true"></span><span class="od-truncate">${esc(f.name)}</span><span class="chip-count">${folderCount(f.id)}</span>${icon('x', 'icon icon-sm')}</button></div>` : '';
+  // Nhãn: dải chip cuộn ngang dưới dải lọc ở mọi khổ (#191 bỏ cột nhãn bên trái)
   const tagChip = (t: { name: string; count: number }) => `<button class="chip ${tag === t.name ? 'is-active' : ''}" data-action="notes-tag" data-value="${esc(t.name)}" aria-pressed="${tag === t.name}" title="${esc(t.name)}">${icon('tag', 'icon icon-sm')}<span>${esc(t.name)}</span><span class="chip-count">${t.count}</span></button>`;
   const tagRail = tags.length ? `<div class="od-rail tag-rail" role="group" aria-label="${t('notes.tags')}">${tags.map(tagChip).join('')}</div>` : '';
   const emptyText = q ? (tag ? t('notes.empty.searchTag', { tag: esc(tag), query: esc(ui.searchQuery) }) : t('notes.empty.search', { query: esc(ui.searchQuery) }))
@@ -55,12 +55,11 @@ export function renderNotes() {
   return `<section class="screen" aria-labelledby="notes-title" data-view="${esc(view)}|${esc(ui.notesPage.n)}">
     <div class="screen-head"><div class="od-stack"><span class="eyebrow">${t('common.notes', { count: state.notes.length })}</span><h1 id="notes-title">${t('notes.title')}</h1></div><div class="od-cluster" style="--od-gap:8px"><button class="btn" data-action="import-audio">${icon('upload')}${t('recordings.upload')}<span class="sr-only"> (.mp3, .m4a, .wav, .webm, .ogg)</span></button><a class="btn btn-primary" href="#/new">${icon('plus')}${t('notes.newNote')}</a></div></div>
     ${!state.notes.length ? notesEmpty() : `<div class="notes-layout">
-      <div class="od-stack folder-nav" style="--od-gap:4px"><nav class="od-stack" aria-label="${t('notes.folders')}" style="--od-gap:4px"><span class="side-label">${t('notes.folders')}</span>${folderBtn('all', t('notes.all'), null)}${folders().map(f => folderBtn(f.id, f.name, f.color)).join('')}${folders().length ? '' : `<p class="folder-hint">${t('notes.folderHint')}</p>`}</nav>${tagNav}</div>
       <div>
         <div class="search"><label class="sr-only" for="notes-search">${t('notes.searchLabel')}</label>${icon('search')}<input class="input" id="notes-search" type="search" placeholder="${t('notes.searchPlaceholder')}" value="${esc(ui.searchQuery)}" data-action="notes-search"></div>
         <div class="filters" role="group" aria-label="${t('notes.filters')}">${chip('all', t('notes.all'))}${chip('raw', t('notes.filter.raw'), state.notes.filter(n => !n.enhanced && (n.raw || n.transcript.length)).length)}${chip('enhanced', t('notes.filter.enhanced'), state.notes.filter(n => n.enhanced).length)}${chip('actions', t('notes.filter.actions'), state.notes.filter(n => n.enhanced && n.enhanced.actions.some(a => !a.done)).length)}${chip('audio', t('notes.filter.audio'), state.notes.filter(n => n.audio).length)}</div>
         ${ui.notesFilter === 'audio' && recCfg().keepDays ? `<p class="small muted rec-policy">${icon('clock', 'icon icon-sm')}<span>${t('recordings.policy', { count: recCfg().keepDays })}</span></p>` : ''}
-        ${tagRail}
+        ${folderChip}${tagRail}
         ${askInNotes() ? askBoxHtml('notes') : ''}
         ${groups.length ? groups.map(g => `<h2 class="group-label">${g.label}</h2><div class="list stagger">${g.items.map(n => noteRow(n, sq)).join('')}</div>`).join('') + moreBtn
           : ui.notesFilter === 'audio' && !q && !tag && ui.notesFolder === 'all' ? audioEmpty()

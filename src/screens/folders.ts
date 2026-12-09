@@ -21,7 +21,7 @@ const editing = (): FolderEdit | null => ui.folderEdit || null;
 export function folderSectionHtml(onNotes: boolean) {
   const list = folders(); const edit = editing();
   const rows = list.map(f => edit && edit.id === f.id ? editRowHtml(f.id, f.name, f.color, edit.error) : `<div class="folder-row">
-      <button class="folder-item ${ui.notesFolder === f.id && onNotes ? 'is-active' : ''}" data-action="go-folder" data-folder="${esc(f.id)}" title="${t('folders.renameHint')}"><span class="dot" style="background:${esc(f.color)}"></span><span class="od-fill od-truncate">${esc(f.name)}</span><span class="small muted">${folderCount(f.id)}</span></button>
+      <button class="folder-item ${ui.notesFolder === f.id && onNotes ? 'is-active' : ''}"${ui.notesFolder === f.id && onNotes ? ' aria-current="true"' : ''} data-action="go-folder" data-folder="${esc(f.id)}" title="${t('folders.renameHint')}"><span class="dot" style="background:${esc(f.color)}"></span><span class="od-fill od-truncate">${esc(f.name)}</span><span class="small muted">${folderCount(f.id)}</span></button>
       <button class="btn btn-icon btn-sm btn-ghost folder-more" data-action="folder-menu" data-folder="${esc(f.id)}" aria-label="${t('folders.moreLabel', { name: esc(f.name) })}" aria-haspopup="menu">${icon('dots', 'icon icon-sm')}</button>
     </div>`).join('');
   const adding = !!edit && edit.id === '';

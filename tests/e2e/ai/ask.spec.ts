@@ -52,7 +52,7 @@ test('ASK-02 thư mục: khung hỏi chỉ hiện khi lọc, model chỉ nhận 
   await openApp(page, { settings: LLM_READY });
   await page.evaluate(() => { location.hash = '#/notes'; });
   await expect(page.locator('#ask-box')).toHaveCount(0);
-  await page.locator('.folder-nav [data-action="notes-folder"][data-value="khach-hang"]').click();
+  await page.locator('#sidebar [data-action="go-folder"][data-folder="khach-hang"]').click();
   const box = page.locator('#ask-box');
   await expect(box).toBeVisible();
   const shown = await page.locator('#view .note-row').count();
@@ -66,7 +66,7 @@ test('ASK-02 thư mục: khung hỏi chỉ hiện khi lọc, model chỉ nhận 
   for (const title of sent) expect(folderTitles.map(t => t.trim())).toContain(title);
 
   // Thư mục + nhãn: lịch sử riêng, chỉ các ghi chú đang hiện
-  await page.locator('.folder-nav [data-action="notes-tag"][data-value="demo"]').click();
+  await page.locator('.tag-rail [data-action="notes-tag"][data-value="demo"]').click();
   await expect(box.locator('.bubble-me')).toHaveCount(0);
   await expect(box.locator('#ask-scope')).toContainText('#demo · 1 meeting');
   await box.locator('[data-action="ask-suggest"]').first().click();

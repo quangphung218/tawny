@@ -3,9 +3,8 @@ export default {
   title: 'Notes',
   newNote: 'New note',
   tags: 'Tags',
-  folders: 'Folders',
   all: 'All',
-  folderHint: 'Create folders in the sidebar to group notes.',
+  folderClear: 'Stop filtering by folder {name}',
   searchLabel: 'Search notes',
   searchPlaceholder: 'Search titles, content, attendees…',
   // #74: which part of a note a search matched

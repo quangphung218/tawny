@@ -47,7 +47,8 @@ test('Thư mục: chọn ở thanh bên lọc đúng ghi chú; đổi thư mục
   const before = Number(await folderBtn.locator('.small').textContent());
   await folderBtn.click();
   await expect(page).toHaveURL(/#\/notes$/);
-  await expect(page.locator('.folder-nav [data-value="khach-hang"]')).toHaveAttribute('aria-pressed', 'true');
+  await expect(folderBtn).toHaveAttribute('aria-current', 'true');
+  await expect(page.locator('#view .folder-chip')).toHaveAttribute('data-folder', 'khach-hang');
   const shown = await page.locator('#view .list-row, #view .list .note-row, #view .list > *').count();
   expect(shown).toBe(before);
   await expectLayoutSane(page);

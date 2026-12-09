@@ -7,10 +7,12 @@ import { removeTag } from '../../src/data/tags';
 import { onClick } from '../../src/events/click';
 import { render } from '../../src/router';
 
-/* Lọc theo nhãn ở cột trái màn Ghi chú (P9): mục Nhãn dưới các thư mục, bấm lại là bỏ lọc, kết hợp với thư mục / chip / từ khoá. */
+/* Lọc theo nhãn ở màn Ghi chú (P9; #191: dải chip .tag-rail ở mọi khổ, thư mục chọn ở thanh bên): bấm lại là bỏ lọc,
+   kết hợp với thư mục / chip / từ khoá. */
 const $ = (s: string) => document.querySelector<HTMLElement>(s);
 const rows = () => document.querySelectorAll('#view .note-row').length;
-const tagBtn = (t: string) => $(`.folder-nav [data-action="notes-tag"][data-value="${t}"]`);
+const tagBtn = (t: string) => $(`.tag-rail [data-action="notes-tag"][data-value="${t}"]`);
+const sideFolder = (id: string) => $(`#sidebar [data-action="go-folder"][data-folder="${id}"]`);
 function click(el: Element | null) { expect(el).not.toBeNull(); onClick({ target: el, preventDefault() {} }); }
 function open(hash: string) { history.replaceState(null, '', hash); render(); }
 
@@ -24,13 +26,13 @@ beforeEach(() => {
 afterEach(() => { vi.clearAllTimers(); vi.useRealTimers(); });
 
 describe('Mục Nhãn ở màn Ghi chú', () => {
-  it('liệt kê mọi nhãn đang dùng kèm số đếm, dưới các thư mục', () => {
-    const nav = $('.folder-nav')!;
-    expect(nav.querySelector('.tag-nav .side-label')!.textContent).toBe('Tags');
-    expect(tagBtn('sales')!.querySelector('.small')!.textContent).toBe('2');
+  it('liệt kê mọi nhãn đang dùng kèm số đếm; màn không lặp danh sách thư mục (#191)', () => {
+    expect($('.tag-rail')!.getAttribute('aria-label')).toBe('Tags');
+    expect(tagBtn('sales')!.querySelector('.chip-count')!.textContent).toBe('2');
     expect(tagBtn('standup')!.getAttribute('aria-pressed')).toBe('false');
-    const order = [...nav.querySelectorAll('[data-action]')].map(b => b.getAttribute('data-action'));
-    expect(order.lastIndexOf('notes-folder')).toBeLessThan(order.indexOf('notes-tag'));
+    expect($('#view .folder-nav')).toBeNull();
+    expect($('#view [data-action="notes-folder"]')).toBeNull();
+    expect($('#view .folder-chip')).toBeNull();
   });
 
   it('bấm nhãn thì chỉ còn ghi chú có nhãn đó, bấm lại thì về đủ', () => {
@@ -48,9 +50,9 @@ describe('Mục Nhãn ở màn Ghi chú', () => {
   it('kết hợp với thư mục; không còn ghi chú nào thì empty state nêu nhãn, Xoá bộ lọc bỏ cả nhãn', () => {
     click(tagBtn('ideas'));
     expect(rows()).toBe(2);
-    click($('.folder-nav [data-action="notes-folder"][data-value="ca-nhan"]'));
+    click(sideFolder('ca-nhan'));
     expect(rows()).toBe(1);
-    click($('.folder-nav [data-action="notes-folder"][data-value="khach-hang"]'));
+    click(sideFolder('khach-hang'));
     expect(rows()).toBe(0);
     expect($('#view .empty')!.textContent).toContain('tagged “ideas”');
     click($('#view [data-action="notes-clear"]'));
@@ -78,6 +80,29 @@ describe('Mục Nhãn ở màn Ghi chú', () => {
   it('chưa có nhãn nào thì không hiện mục Nhãn', () => {
     state.notes.forEach(n => { n.tags = []; });
     render();
-    expect($('.folder-nav .tag-nav')).toBeNull();
+    expect($('.tag-rail')).toBeNull();
+  });
+});
+
+/* #191: thư mục chọn ở thanh bên. Đang lọc thì màn có đúng một chip thư mục; bấm chip là bỏ lọc. */
+describe('Thư mục đang lọc ở màn Ghi chú', () => {
+  it('bấm thư mục ở thanh bên: thanh bên đánh dấu, màn hiện chip kèm số đếm; bấm chip thì về Tất cả', () => {
+    click(sideFolder('khach-hang'));
+    expect(ui.notesFolder).toBe('khach-hang');
+    expect(sideFolder('khach-hang')!.getAttribute('aria-current')).toBe('true');
+    const chip = $('#view .folder-chip')!;
+    expect(chip.dataset.folder).toBe('khach-hang');
+    expect(chip.getAttribute('aria-label')).toBe('Stop filtering by folder Customers');
+    expect(chip.querySelector('.chip-count')!.textContent).toBe(String(rows()));
+    click(chip);
+    expect(ui.notesFolder).toBe('all');
+    expect($('#view .folder-chip')).toBeNull();
+    expect(sideFolder('khach-hang')!.hasAttribute('aria-current')).toBe(false);
+    expect(rows()).toBe(state.notes.length);
+  });
+
+  it('thư mục đang lọc không còn (đã xoá ở nơi khác): không vẽ chip', () => {
+    ui.notesFolder = 'khong-co'; render();
+    expect($('#view .folder-chip')).toBeNull();
   });
 });

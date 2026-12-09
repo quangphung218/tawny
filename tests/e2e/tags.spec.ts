@@ -4,7 +4,7 @@ import { expectLayoutSane, watchConsole } from './audit/guard';
 import { expectInstantSwitch, stopFrames, watchFrames } from './frames';
 
 /* P9 · Nhãn: thêm tại chỗ ở .meta-row của trình soạn (ô nhập + menu sổ gợi ý nhãn đã dùng, lỗi ngay dưới ô, không hộp thoại),
-   bỏ nhãn có Hoàn tác, mục Nhãn ở cột trái màn Ghi chú để lọc (kết hợp với thư mục), dữ liệu cũ v4 được chuẩn hoá (migration v5).
+   bỏ nhãn có Hoàn tác, dải chip Nhãn ở màn Ghi chú để lọc (kết hợp với thư mục ở thanh bên, #191), dữ liệu cũ v4 được chuẩn hoá (migration v5).
    Dữ liệu mẫu: n-standup-0210 có "standup"; "sales" và "ideas" mỗi nhãn ở 2 ghi chú, sáu nhãn khác mỗi nhãn 1 ghi chú. */
 
 const chip = (page: Page) => page.locator(`.meta-row [data-action="add-tag"][data-note="${DONE_ID}"]`);
@@ -12,9 +12,11 @@ const input = (page: Page) => page.locator('.meta-row [data-tag-edit]');
 const error = (page: Page) => page.locator('.meta-row [data-tag-error]');
 const tagsOf = (page: Page) => page.locator('.meta-row .tag').allTextContents();
 const suggest = (page: Page) => page.getByRole('menu', { name: 'Tag suggestions' });
-const tagNav = (page: Page) => page.locator('.folder-nav .tag-nav');
+const tagNav = (page: Page) => page.locator('.tag-rail');
 const tagBtn = (page: Page, name: string) => tagNav(page).locator(`[data-action="notes-tag"][data-value="${name}"]`);
-const folderBtn = (page: Page, id: string) => page.locator(`.folder-nav [data-action="notes-folder"][data-value="${id}"]`);
+// #191: thư mục chọn ở thanh bên; đang lọc thì màn có chip .folder-chip, bấm chip là bỏ lọc
+const folderBtn = (page: Page, id: string) => page.locator(`#sidebar [data-action="go-folder"][data-folder="${id}"]`);
+const folderChip = (page: Page) => page.locator('#view .folder-chip');
 const rows = (page: Page) => page.locator('#view .note-row');
 const storedTags = (page: Page, id: string) => page.evaluate(({ k, id }) => JSON.parse(localStorage.getItem(k) as string).notes.find((n: any) => n.id === id).tags as string[], { k: STORE_KEY, id });
 async function reload(page: Page) { await page.reload(); await expect(page.locator('#view h1, #view .title-input').first()).toBeVisible(); }
@@ -131,18 +133,18 @@ test('bỏ nhãn, thêm lại đúng nhãn đó rồi Hoàn tác: chỉ còn m�
   await expect(page.locator('.meta-row [data-action="remove-tag"][data-tag="standup"]')).toBeFocused();
 });
 
-test('màn Ghi chú: mục Nhãn có số đếm; bấm lọc đúng, kết hợp thư mục, bấm lại bỏ lọc, Xoá bộ lọc về tất cả', async ({ page }) => {
+test('màn Ghi chú: dải Nhãn có số đếm; bấm lọc đúng, kết hợp thư mục, bấm lại bỏ lọc, Xoá bộ lọc về tất cả', async ({ page }) => {
   await openApp(page);
   await openNotes(page);
   const total = await rows(page).count();
   expect(total).toBe(9);
-  await expect(tagNav(page).locator('.side-label')).toHaveText('Tags');
+  await expect(tagNav(page)).toHaveAttribute('aria-label', 'Tags');
   // Nhiều ghi chú trước (bằng số thì theo tên): ideas và sales mỗi nhãn 2 ghi chú
   await expect(tagNav(page).locator('[data-action="notes-tag"]').nth(0)).toHaveAttribute('data-value', 'ideas');
   await expect(tagNav(page).locator('[data-action="notes-tag"]').nth(1)).toHaveAttribute('data-value', 'sales');
-  await expect(tagBtn(page, 'sales').locator('.small')).toHaveText('2');
-  await expect(tagBtn(page, 'ideas').locator('.small')).toHaveText('2');
-  await expect(tagBtn(page, 'standup').locator('.small')).toHaveText('1');
+  await expect(tagBtn(page, 'sales').locator('.chip-count')).toHaveText('2');
+  await expect(tagBtn(page, 'ideas').locator('.chip-count')).toHaveText('2');
+  await expect(tagBtn(page, 'standup').locator('.chip-count')).toHaveText('1');
   await expect(tagNav(page).locator('[data-action="notes-tag"]')).toHaveCount(8);
 
   // Lọc theo nhãn
@@ -161,7 +163,8 @@ test('màn Ghi chú: mục Nhãn có số đếm; bấm lọc đúng, kết hợ
   // Bấm lại nhãn đang lọc: bỏ lọc nhãn, giữ thư mục
   await tagBtn(page, 'ideas').click();
   await expect(tagBtn(page, 'ideas')).toHaveAttribute('aria-pressed', 'false');
-  await expect(folderBtn(page, 'san-pham')).toHaveAttribute('aria-pressed', 'true');
+  await expect(folderBtn(page, 'san-pham')).toHaveAttribute('aria-current', 'true');
+  await expect(folderChip(page)).toHaveAttribute('data-folder', 'san-pham');
   await expect(rows(page)).toHaveCount(Number(await folderBtn(page, 'san-pham').locator('.small').textContent()));
 
   // Thư mục và nhãn không chung ghi chú nào: trống, Xoá bộ lọc về Tất cả và bỏ cả nhãn
@@ -171,12 +174,12 @@ test('màn Ghi chú: mục Nhãn có số đếm; bấm lọc đúng, kết hợ
   await expect(page.locator('#view .empty')).toContainText('No notes tagged “sales” in the current filter.');
   await page.locator('[data-action="notes-clear"]').click();
   await expect(rows(page)).toHaveCount(total);
-  await expect(folderBtn(page, 'all')).toHaveAttribute('aria-pressed', 'true');
+  await expect(folderChip(page)).toHaveCount(0);
   await expect(tagNav(page).locator('[aria-pressed="true"]')).toHaveCount(0);
   await expect(page.locator('#modal-root')).toBeEmpty();
 });
 
-/* Đổi qua lại giữa các nhãn (và bỏ lọc) ở cột trái: danh sách đổi ngay trong một khung hình, dòng chung giữ node (frames.ts). */
+/* Đổi qua lại giữa các nhãn (và bỏ lọc) ở dải Nhãn: danh sách đổi ngay trong một khung hình, dòng chung giữ node (frames.ts). */
 for (const theme of ['light', 'dark'] as const) {
   test(`đổi nhãn qua lại (${theme === 'dark' ? 'tối' : 'sáng'}): danh sách đổi ngay, không chớp`, async ({ page }) => {
     await page.emulateMedia({ colorScheme: theme });
@@ -189,7 +192,7 @@ for (const theme of ['light', 'dark'] as const) {
     let cur = '';
     for (const [i, t] of seq.entries()) {
       const name = t || cur;
-      const want = t ? Number(await tagBtn(page, t).locator('.small').textContent()) : total;
+      const want = t ? Number(await tagBtn(page, t).locator('.chip-count').textContent()) : total;
       await watchFrames(page);
       await tagBtn(page, name).click();
       await expect(tagBtn(page, name)).toHaveAttribute('aria-pressed', String(!!t));
@@ -244,8 +247,8 @@ test('dữ liệu cũ v4 có nhãn viết hoa, trùng, rỗng: được chuẩn 
 
   await openNotes(page);
   await expect(tagNav(page).locator('[data-action="notes-tag"]')).toHaveCount(2);
-  await expect(tagBtn(page, 'sales').locator('.small')).toHaveText('2');
-  await expect(tagBtn(page, 'khẩn cấp').locator('.small')).toHaveText('1');
+  await expect(tagBtn(page, 'sales').locator('.chip-count')).toHaveText('2');
+  await expect(tagBtn(page, 'khẩn cấp').locator('.chip-count')).toHaveText('1');
   await tagBtn(page, 'khẩn cấp').click();
   await expect(rows(page)).toHaveCount(1);
 
@@ -262,16 +265,16 @@ test('dữ liệu cũ v4 có nhãn viết hoa, trùng, rỗng: được chuẩn 
   expect(s.notes.find((n: any) => n.id === ids[1]).tags).toEqual(['sales', 'mới']);
 });
 
-/* Dưới 1024px cột trái (.folder-nav) ẩn: nhãn hiện thành dải chip .tag-rail cuộn ngang dưới dải lọc, mỗi khổ một bản bấm được. */
+/* Nhãn là dải chip .tag-rail cuộn ngang dưới dải lọc ở mọi khổ (#191 bỏ cột trái .folder-nav). */
 const railBtn = (page: Page, name: string) => page.locator(`.tag-rail [data-action="notes-tag"][data-value="${name}"]`);
-for (const vp of [{ width: 390, height: 844 }, { width: 900, height: 800 }]) {
+for (const vp of [{ width: 390, height: 844 }, { width: 900, height: 800 }, { width: 1280, height: 820 }]) {
   test(`khổ ${vp.width}px: dải nhãn dưới dải lọc, lọc đúng, bấm lại bỏ lọc, trang không cuộn ngang`, async ({ page }) => {
     await page.setViewportSize(vp);
     const errs = watchConsole(page);
     await openApp(page);
     await openNotes(page);
     const total = await rows(page).count();
-    await expect(page.locator('.folder-nav')).toBeHidden();
+    await expect(page.locator('.folder-nav')).toHaveCount(0);
     // Đúng một nhóm Nhãn hiện ở khổ này, nằm ngay dưới dải lọc
     await expect(page.getByRole('group', { name: 'Tags' })).toHaveCount(1);
     await expect(page.locator('.tag-rail')).toBeVisible();
@@ -309,20 +312,26 @@ for (const vp of [{ width: 390, height: 844 }, { width: 900, height: 800 }]) {
   });
 }
 
-test('nhóm Nhãn có role=group tên "Tags", nằm ngoài nav Thư mục; desktop chỉ hiện bản ở cột trái', async ({ page }) => {
+test('#191 màn Ghi chú không lặp danh sách thư mục: một nhóm Nhãn, không có nav Thư mục trong màn; đang lọc thì có chip thư mục bỏ lọc được', async ({ page }) => {
   await openApp(page);
   await openNotes(page);
-  const nav = page.getByRole('navigation', { name: 'Folders' });
-  await expect(nav).toBeVisible();
-  await expect(nav.locator('[data-action="notes-tag"]')).toHaveCount(0);
-  await expect(nav.getByRole('group', { name: 'Tags' })).toHaveCount(0);
+  await expect(page.locator('#view').getByRole('navigation', { name: 'Folders' })).toHaveCount(0);
+  await expect(page.locator('#view [data-action="notes-folder"]')).toHaveCount(0);
   const group = page.getByRole('group', { name: 'Tags' });
   await expect(group).toHaveCount(1);
-  await expect(group).toHaveAttribute('aria-label', 'Tags');
-  await expect(group).toHaveClass(/tag-nav/);
-  await expect(page.locator('.tag-rail')).toBeHidden();
-  // Nhóm vẫn nằm dưới các thư mục ở cột trái
-  const nb = (await nav.boundingBox())!; const gb = (await group.boundingBox())!;
-  expect(gb.y).toBeGreaterThanOrEqual(nb.y + nb.height);
-  expect(Math.abs(gb.x - nb.x)).toBeLessThan(2);
+  await expect(group).toHaveClass(/tag-rail/);
+  await expect(group).toBeVisible();
+  // Danh sách chiếm cả bề rộng cột nội dung: thẳng hàng với ô tìm
+  const sb = (await page.locator('#view .search').boundingBox())!; const lb = (await rows(page).first().boundingBox())!;
+  expect(Math.abs(sb.x - lb.x)).toBeLessThan(2);
+  expect(Math.abs(sb.width - lb.width)).toBeLessThan(2);
+
+  await folderBtn(page, 'san-pham').click();
+  await expect(folderChip(page)).toBeVisible();
+  await expect(folderChip(page)).toHaveAccessibleName('Stop filtering by folder Product');
+  await expect(folderChip(page).locator('.chip-count')).toHaveText(await folderBtn(page, 'san-pham').locator('.small').textContent() as string);
+  await folderChip(page).click();
+  await expect(folderChip(page)).toHaveCount(0);
+  await expect(folderBtn(page, 'san-pham')).not.toHaveAttribute('aria-current', 'true');
+  await expect(rows(page)).toHaveCount(9);
 });

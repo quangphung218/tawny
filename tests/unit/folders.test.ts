@@ -392,7 +392,9 @@ describe('thanh bên: đổi tên, tạo, xoá thư mục tại chỗ', () => {
     expect(state.notes).toHaveLength(1);
     expect(state.notes[0].folder).toBe('');
     expect(ui.notesFolder).toBe('all');
-    expect($('.folder-nav [data-value="all"]')?.getAttribute('aria-pressed')).toBe('true');
+    // #191: về Tất cả thì màn không còn chip thư mục, thanh bên không đánh dấu thư mục nào
+    expect($('#view .folder-chip')).toBeNull();
+    expect($('#sidebar [data-action="go-folder"][aria-current]')).toBeNull();
     expect($$('#view .note-row')).toHaveLength(1);
     expect(document.activeElement).toBe($('#sidebar [data-action="folder-new"]'));
     const t = $('#toast-root .toast')!;
@@ -502,7 +504,7 @@ describe('bấm thư mục ở thanh bên từ màn khác', () => {
     expect(location.hash).toBe('#/notes');
     expect(ui.enterInstant).toBe(true);
     render(); // hashchange
-    expect($('.folder-nav [aria-pressed="true"]')?.dataset.value).toBe(a.id);
+    expect($('#view .folder-chip')?.dataset.folder).toBe(a.id);
     const lists = $$('#view .stagger');
     expect(lists.length).toBeGreaterThan(0);
     expect(lists.every(l => l.classList.contains('is-settled'))).toBe(true);
@@ -510,7 +512,7 @@ describe('bấm thư mục ở thanh bên từ màn khác', () => {
     // Đang ở Ghi chú bấm thư mục khác: vẽ lại tại chỗ, không đặt cờ
     click(sidebarFolder(b.id));
     expect(ui.enterInstant).toBe(false);
-    expect($('.folder-nav [aria-pressed="true"]')?.dataset.value).toBe(b.id);
+    expect($('#view .folder-chip')?.dataset.folder).toBe(b.id);
   });
   it('vào Ghi chú qua mục Ghi chú (không phải thư mục) thì nhịp so le của prototype vẫn chạy', () => {
     open('#/home'); open('#/notes');
