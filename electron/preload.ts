@@ -56,7 +56,7 @@ ipcRenderer.on('tawny:shot-taken', (_e, r: unknown) => { shotListener?.(r); });
 let shortcutListener: (() => void) | null = null;
 ipcRenderer.on('tawny:shortcut-toggle', () => { shortcutListener?.(); });
 // Cập nhật tự động (electron/updater.ts): tiến trình chính gửi trạng thái mới mỗi khi kiểm, tải xong hay đổi công tắc
-type UpdateState = { auto: boolean; mode: 'install' | 'notify'; status: string; current: string; version?: string };
+type UpdateState = { auto: boolean; mode: 'install' | 'notify'; status: string; current: string; version?: string; progress?: number; error?: string };
 let updatesListener: ((s: UpdateState) => void) | null = null;
 ipcRenderer.on('tawny:updates-state', (_e, s: UpdateState) => { updatesListener?.(s); });
 // Menu ứng dụng (electron/app-menu.ts): tiến trình chính gửi lệnh người dùng chọn

@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { CHECK_EVERY_MS, createUpdateController, FIRST_CHECK_MS, isNewer, releaseUrl, updateMode, type UpdateDeps, type UpdateMode, type UpdateState } from '../../electron/update-policy';
+import { CHECK_EVERY_MS, createUpdateController, errorKind, FIRST_CHECK_MS, isNewer, releaseUrl, UpdateError, updateMode, type DownloadReport, type UpdateDeps, type UpdateMode, type UpdateState } from '../../electron/update-policy';
 
 /* Cập nhật tự động (electron/updater.ts dùng phần này với electron-updater). Hẹn giờ giả để test lịch 30 giây / 6 giờ. */
 function fakeTimers() {
@@ -62,6 +62,12 @@ describe('updateMode: cách cập nhật theo bản cài', () => {
     // APPIMAGE chỉ có nghĩa trên Linux
     expect(updateMode('darwin', { APPIMAGE: '/x' })).toBe('notify');
   });
+  it('macOS (#198): tự cài khi app thay được bundle của nó (canSelfUpdate); chạy từ DMG hay thư mục chỉ đọc thì chỉ báo', () => {
+    expect(updateMode('darwin', {}, true)).toBe('install');
+    expect(updateMode('darwin', {}, false)).toBe('notify');
+    // Cờ của mac không đổi Linux deb
+    expect(updateMode('linux', {}, true)).toBe('notify');
+  });
 });
 
 describe('isNewer: chỉ nhận bản mới hơn', () => {
@@ -122,7 +128,7 @@ describe('lịch kiểm: 30 giây sau khi mở, rồi mỗi 6 giờ', () => {
   });
 });
 
-describe('macOS và deb (notify): chỉ báo, nút Download mở trang release', () => {
+describe('macOS không tự thay được và deb (notify): chỉ báo, nút Release page mở trang release', () => {
   it('có bản mới: báo available, không tải, không cài; Download mở đúng trang release', async () => {
     const { c, deps } = setup({ mode: 'notify', remote: '0.2.0' });
     await c.check();
@@ -217,16 +223,128 @@ describe('Windows và AppImage (install): tải nền rồi hỏi khởi động
     expect(deps.install).toHaveBeenCalledTimes(1);
   });
 
-  it('tải lỗi (mạng, sha512 không khớp): không ready, lần kiểm sau tải lại', async () => {
-    const download = vi.fn().mockRejectedValueOnce(new Error('sha512 checksum mismatch')).mockResolvedValue(undefined);
-    const { c, t } = setup({ mode: 'install', remote: '0.2.0', download });
+  it('tải lỗi lúc tự kiểm: báo lỗi kèm phiên bản (Retry, Release page), không ready; lần kiểm sau tải lại', async () => {
+    const download = vi.fn().mockRejectedValueOnce(new Error('net::ERR_CONNECTION_RESET')).mockResolvedValue(undefined);
+    const { c, t, deps } = setup({ mode: 'install', remote: '0.2.0', download });
     c.start();
     await t.advance(FIRST_CHECK_MS);
-    expect(c.state().status).toBe('idle');
+    expect(c.state()).toMatchObject({ status: 'error', version: '0.2.0', error: 'network' });
     expect(c.restart()).toBe('not-ready');
+    // Release page: đường dự phòng
+    expect(c.download()).toBe(true);
+    expect(deps.openUrl).toHaveBeenCalledWith('https://github.com/o/r/releases/tag/v0.2.0');
     await t.advance(CHECK_EVERY_MS);
     expect(download).toHaveBeenCalledTimes(2);
+    expect(c.state()).toMatchObject({ status: 'ready', version: '0.2.0' });
+    expect(c.state().error).toBeUndefined();
+  });
+
+  it('Release page chỉ mở khi có bản mới chưa tải hay lỗi; đang tải hay đã sẵn sàng thì không', async () => {
+    let finish: () => void = () => {};
+    const download = vi.fn(() => new Promise<void>(r => { finish = r; }));
+    const { c, deps } = setup({ mode: 'install', remote: '0.2.0', download });
+    const p = c.check();
+    await flush();
+    expect(c.state().status).toBe('downloading');
+    expect(c.download()).toBe(false);
+    finish(); await p;
     expect(c.state().status).toBe('ready');
+    expect(c.download()).toBe(false);
+    expect(deps.openUrl).not.toHaveBeenCalled();
+  });
+
+  it('Retry (Check now sau lỗi tải): kiểm và tải lại ngay', async () => {
+    const download = vi.fn().mockRejectedValueOnce(new UpdateError('network', 'closed early')).mockResolvedValue(undefined);
+    const { c } = setup({ mode: 'install', remote: '0.2.0', download });
+    await c.check();
+    expect(c.state()).toMatchObject({ status: 'error', error: 'network' });
+    await c.check();
+    expect(download).toHaveBeenCalledTimes(2);
+    expect(c.state().status).toBe('ready');
+  });
+});
+
+describe('tiến độ tải và bước kiểm (#198)', () => {
+  it('báo % nguyên, chỉ khi đổi; rồi verifying; rồi ready. progress chỉ có lúc downloading', async () => {
+    const download = vi.fn(async (_v: string, report: (r: DownloadReport) => void) => {
+      for (const p of [0, 0.4, 1.2, 1.9, 50, 99.99, 100, 100]) report({ percent: p });
+      report({ verifying: true });
+      // Báo % sau khi đã sang verifying: bỏ qua
+      report({ percent: 10 });
+    });
+    const { c, states } = setup({ mode: 'install', remote: '0.2.0', download });
+    await c.check();
+    expect(download).toHaveBeenCalledWith('0.2.0', expect.any(Function));
+    const dl = states.filter(s => s.status === 'downloading').map(s => s.progress);
+    expect(dl).toEqual([undefined, 0, 1, 50, 99, 100]);
+    expect(states.map(s => s.status).filter((s, i, a) => a[i - 1] !== s)).toEqual(['checking', 'downloading', 'verifying', 'ready']);
+    expect(states.find(s => s.status === 'verifying')!.progress).toBeUndefined();
+    expect(c.state().progress).toBeUndefined();
+  });
+  it('% lạ (NaN, âm, quá 100) bị kẹp hay bỏ', async () => {
+    const download = vi.fn(async (_v: string, report: (r: DownloadReport) => void) => { report({ percent: NaN }); report({ percent: -5 }); report({ percent: 250 }); });
+    const { c, states } = setup({ mode: 'install', remote: '0.2.0', download });
+    await c.check();
+    expect(states.filter(s => s.status === 'downloading').map(s => s.progress)).toEqual([undefined, 0, 100]);
+  });
+  it.each([['verify', 'verify'], ['disk', 'disk'], ['install', 'install'], ['network', 'network']] as const)('UpdateError %s: lỗi mang lý do %s', async (kind, want) => {
+    const { c } = setup({ mode: 'install', remote: '0.2.0', download: vi.fn().mockRejectedValue(new UpdateError(kind, 'x')) });
+    await c.check();
+    expect(c.state()).toMatchObject({ status: 'error', version: '0.2.0', error: want });
+  });
+  it('errorKind: lỗi không rõ lý do tính là network', () => {
+    expect(errorKind(new Error('x'))).toBe('network');
+    expect(errorKind({ kind: 'rm -rf' })).toBe('network');
+    expect(errorKind(null)).toBe('network');
+    expect(errorKind(new UpdateError('disk', 'x'))).toBe('disk');
+  });
+  it('Check now lỗi lúc kiểm: error không lý do (câu chung); chưa biết phiên bản thì không có Release page', async () => {
+    const { c } = setup({ mode: 'install', check: vi.fn().mockRejectedValue(new Error('offline')) });
+    await c.check();
+    expect(c.state().status).toBe('error');
+    expect(c.state().error).toBeUndefined();
+    expect(c.download()).toBe(false);
+  });
+  it('sau lỗi tải, Check now lỗi lúc kiểm: bỏ lý do cũ, giữ phiên bản cho Release page', async () => {
+    const check = vi.fn().mockResolvedValueOnce({ version: '0.2.0' }).mockRejectedValue(new Error('offline'));
+    const { c } = setup({ mode: 'install', check, download: vi.fn().mockRejectedValue(new UpdateError('verify', 'sha')) });
+    await c.check();
+    expect(c.state()).toMatchObject({ status: 'error', version: '0.2.0', error: 'verify' });
+    await c.check();
+    expect(c.state()).toMatchObject({ status: 'error', version: '0.2.0' });
+    expect(c.state().error).toBeUndefined();
+    expect(c.download()).toBe(true);
+  });
+});
+
+describe('macOS: lần cài trước bị quay lại (rolledBack)', () => {
+  it('mở app: báo lỗi cài với phiên bản đó, có Release page', () => {
+    const { c, deps } = setup({ mode: 'install', remote: '0.2.0', rolledBack: '0.2.0' });
+    expect(c.state()).toMatchObject({ status: 'error', version: '0.2.0', error: 'install' });
+    expect(c.download()).toBe(true);
+    expect(deps.openUrl).toHaveBeenCalledTimes(1);
+  });
+  it('tự kiểm không tải lại đúng bản đó (không cài lại mỗi lần thoát); Check now / Retry thì tải', async () => {
+    const { c, t, deps } = setup({ mode: 'install', remote: '0.2.0', rolledBack: '0.2.0' });
+    c.start();
+    await t.advance(FIRST_CHECK_MS);
+    await t.advance(CHECK_EVERY_MS);
+    expect(deps.download).not.toHaveBeenCalled();
+    expect(c.state()).toMatchObject({ status: 'error', error: 'install' });
+    await c.check();
+    expect(deps.download).toHaveBeenCalledTimes(1);
+    expect(c.state().status).toBe('ready');
+  });
+  it('tự kiểm thấy bản mới hơn bản bị quay lại: tải bản mới', async () => {
+    const { c, t, deps } = setup({ mode: 'install', remote: '0.3.0', rolledBack: '0.2.0' });
+    c.start();
+    await t.advance(FIRST_CHECK_MS);
+    expect(deps.download).toHaveBeenCalledWith('0.3.0', expect.any(Function));
+    expect(c.state()).toMatchObject({ status: 'ready', version: '0.3.0' });
+  });
+  it('rolledBack không mới hơn bản đang chạy (đã cài tay bản đó): bỏ qua', () => {
+    const { c } = setup({ mode: 'install', remote: null, rolledBack: '0.1.0' });
+    expect(c.state().status).toBe('idle');
   });
 });
 

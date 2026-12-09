@@ -85,13 +85,55 @@ describe('Cài đặt › Updates', () => {
     h = settings();
     expect(h.querySelector('[data-action="updates-check"]')!.getAttribute('aria-disabled')).toBe('true');
   });
-  it('macOS có bản mới (notify): nút Download và cách cài, không có Restart', () => {
+  it('macOS không tự thay được (notify): nút Release page và cách cài, không có Restart', () => {
     desktop('darwin', { updates: updates() });
     updatesUi.state = { auto: true, mode: 'notify', status: 'available', current: '0.1.0', version: '0.2.0' };
     const h = settings();
     expect(h.querySelector('[data-action="updates-download"]')!.textContent).toContain(t('updates.download'));
     expect(h.querySelector('[data-action="updates-restart"]')).toBeNull();
     expect(h.querySelector('#s-updates')!.textContent).toContain(t('updates.notifyHint.darwin'));
+  });
+  it('đang tải (#198): % nguyên trong câu trạng thái, Check now bị khoá; đang kiểm tra bản tải về cũng khoá', () => {
+    desktop('darwin', { updates: updates() });
+    updatesUi.state = { auto: true, mode: 'install', status: 'downloading', current: '0.1.0', version: '0.2.0', progress: 42 };
+    let h = settings();
+    expect(h.querySelector('#s-updates')!.textContent).toContain(t('updates.status.downloadingPct', { version: '0.2.0', percent: '42' }));
+    expect(h.querySelector('#s-updates')!.textContent).toContain('42%');
+    expect(h.querySelector('[data-action="updates-check"]')!.getAttribute('aria-disabled')).toBe('true');
+    updatesUi.state = { auto: true, mode: 'install', status: 'verifying', current: '0.1.0', version: '0.2.0' };
+    h = settings();
+    expect(h.querySelector('#s-updates')!.textContent).toContain(t('updates.status.verifying', { version: '0.2.0' }));
+    expect(h.querySelector('[data-action="updates-check"]')!.getAttribute('aria-disabled')).toBe('true');
+    expect(h.querySelector('[data-action="updates-restart"]')).toBeNull();
+  });
+  it.each(['network', 'verify', 'disk', 'install'] as const)('tải hay cài lỗi (%s): câu lý do, Retry và Release page', kind => {
+    desktop('darwin', { updates: updates() });
+    updatesUi.state = { auto: true, mode: 'install', status: 'error', current: '0.1.0', version: '0.2.0', error: kind };
+    const h = settings();
+    expect(h.querySelector('#s-updates')!.textContent).toContain(t(`updates.error.${kind}`, { version: '0.2.0' }));
+    const retry = h.querySelector('[data-action="updates-check"]')!;
+    expect(retry.textContent).toContain(t('updates.retry'));
+    expect(retry.getAttribute('aria-disabled')).toBeNull();
+    expect(h.querySelector('[data-action="updates-download"]')!.textContent).toContain(t('updates.download'));
+    expect(h.querySelector('[data-action="updates-restart"]')).toBeNull();
+  });
+  it('lỗi lúc kiểm, chưa biết phiên bản: câu chung, chỉ Check now', () => {
+    desktop('win32', { updates: updates() });
+    updatesUi.state = { auto: true, mode: 'install', status: 'error', current: '0.1.0' };
+    const h = settings();
+    expect(h.querySelector('#s-updates')!.textContent).toContain(t('updates.status.error'));
+    expect(h.querySelector('[data-action="updates-check"]')!.textContent).toContain(t('updates.checkNow'));
+    expect(h.querySelector('[data-action="updates-download"]')).toBeNull();
+  });
+  it('macOS đã tải xong: báo trước macOS có thể hỏi lại quyền; Windows không có câu này', () => {
+    desktop('darwin', { updates: updates() });
+    updatesUi.state = { auto: true, mode: 'install', status: 'ready', current: '0.1.0', version: '0.2.0' };
+    expect(settings().querySelector('#s-updates')!.textContent).toContain(t('updates.readyHint.darwin'));
+    desktop('win32', { updates: updates() });
+    expect(settings().querySelector('#s-updates')!.textContent).not.toContain(t('updates.readyHint.darwin'));
+  });
+  it('nhãn nút mở trang release là Release page, không phải Download (#198)', () => {
+    expect(t('updates.download')).toBe('Release page');
   });
   it('tắt công tắc: hiện đúng trạng thái đã lưu', () => {
     desktop('linux', { updates: updates() });
