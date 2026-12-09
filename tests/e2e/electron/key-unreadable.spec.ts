@@ -1,8 +1,8 @@
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { expect, test } from '@playwright/test';
-import { launchApp, type Launched } from './launch';
+import { launchApp, type Launched, removeTempDir } from './launch';
 
 /* Key lưu khi khoá safeStorage còn là khoá cũ (electron/secret-read.ts): mục trong secrets.json được mã hoá bằng khoá Keychain
    đã mất, khoá hiện tại không giải mã được. Ở đây ghi một mục "v10" + 32 byte (định dạng safeStorage trên macOS) mà Keychain giả
@@ -10,7 +10,7 @@ import { launchApp, type Launched } from './launch';
 
 let run: Launched | null = null;
 let userData = '';
-test.afterEach(async () => { await run?.close(); run = null; rmSync(userData, { recursive: true, force: true }); });
+test.afterEach(async () => { await run?.close(); run = null; removeTempDir(userData); });
 
 test('secrets.json có key không giải mã được: thông báo lúc mở app nêu nhà cung cấp, link tới AI models', async () => {
   test.setTimeout(120_000);

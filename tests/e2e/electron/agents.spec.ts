@@ -1,8 +1,8 @@
-import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { expect, test, type Page } from '@playwright/test';
-import { launchApp, STORE_KEY, type Launched } from './launch';
+import { launchApp, STORE_KEY, type Launched, removeTempDir } from './launch';
 
 /* Agent CLI trên máy (#55) trong bản desktop, với agent giả (fake-agent.mjs) thay Claude Code thật: không mạng, không model.
    TAWNY_AGENT_PATH trỏ thư mục tạm chỉ có các script giả, nên app không thấy CLI thật của máy chạy test.
@@ -42,7 +42,7 @@ test.beforeAll(async () => {
   await page.evaluate(k => { const s = JSON.parse(localStorage.getItem(k) as string); s.settings.privacy.localOnly = false; localStorage.setItem(k, JSON.stringify(s)); }, STORE_KEY);
   await page.reload();
 });
-test.afterAll(async () => { await run?.close().catch(() => {}); if (root) rmSync(root, { recursive: true, force: true }); });
+test.afterAll(async () => { await run?.close().catch(() => {}); if (root) removeTempDir(root); });
 
 const boxes = () => run.app.evaluate(() => (globalThis as any).__boxes as { message: string; detail: string }[]);
 

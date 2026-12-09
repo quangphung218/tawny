@@ -1,8 +1,8 @@
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { expect, test, type ElectronApplication, type Page } from '@playwright/test';
-import { launchApp, STORE_KEY, type Launched } from './launch';
+import { launchApp, STORE_KEY, type Launched, removeTempDir } from './launch';
 
 /* Nhập video và lời thoại có sẵn (#164) trên bản desktop: Electron giải mã được H.264 + AAC (Chromium của Playwright thì không),
    nên phần video chỉ kiểm ở đây. Fixture trong fixtures/ (2 giây, 32×32, vài KB) tạo bằng:
@@ -22,10 +22,10 @@ test.beforeAll(async () => {
   test.setTimeout(180_000);
   run = await launchApp();
   ({ app, page } = run);
-  // Không chạy whisper sau khi nhập (bản e2e không có whisper-server): lời thoại mẫu như bản web, không tự tóm tắt
+  // Không tự tóm tắt sau khi nhập. Lời thoại thì bản desktop luôn chép bằng whisper.cpp (config/platform.ts desktopStt đổi
+  // 'browser' thành 'local-stt'): mỗi video nhập xong chạy một lượt whisper, xem whisperSettled
   await page.evaluate(k => {
     const s = JSON.parse(localStorage.getItem(k) as string);
-    s.settings.ai = { ...(s.settings.ai || {}), stt: { provider: 'browser', model: '', key: '', endpoint: '' } };
     s.settings.autoEnhance = false;
     localStorage.setItem(k, JSON.stringify(s));
   }, STORE_KEY);
@@ -45,6 +45,17 @@ async function pick(name: string, mimeType: string, buffer: Buffer) {
   });
   await page.locator('#audio-import').setInputFiles({ name, mimeType, buffer });
 }
+/** Video nhập xong, app chạy whisper sau 300 ms (transcript/import.ts). Spec Electron không có whisper-server (TAWNY_WHISPER_BIN=off),
+    nên lượt đó kết thúc bằng hộp lỗi có nút Thử lại; có server thì ghi chú nhận lời thoại whisper-local. Chờ tới một trong hai
+    rồi đóng hộp lỗi, để test sau không gặp hộp lỗi của lượt whisper cũ hiện ra giữa chừng (CI #195: open-file thấy .modal sau Escape). */
+async function whisperSettled(id: string) {
+  await expect.poll(async () => {
+    if (await page.locator('#modal-root [data-action="whisper-run"]').count()) return 'failed';
+    return (await notes()).find(n => n.id === id)?.tsource === 'whisper-local' ? 'done' : 'running';
+  }, { timeout: 30_000 }).not.toBe('running');
+  if (await page.locator('#modal-root [data-action="whisper-run"]').count()) await page.locator('#modal-root .modal [data-action="close-modal"]').first().click();
+  await expect(page.locator('#modal-root .modal')).toHaveCount(0);
+}
 
 for (const [file, mime] of [['tone-2s.mp4', 'video/mp4'], ['tone-2s.mov', 'video/quicktime']] as const) {
   test(`${file}: tạo ghi chú, lưu tiếng WAV 16 kHz (không lưu video), độ dài và trình phát đúng`, async () => {
@@ -63,6 +74,7 @@ for (const [file, mime] of [['tone-2s.mp4', 'video/mp4'], ['tone-2s.mov', 'video
     }));
     expect(dur).toBeGreaterThan(1.8);
     expect(dur).toBeLessThan(2.3);
+    await whisperSettled(n.id);
   });
 }
 
@@ -79,8 +91,8 @@ test('file lời thoại mở từ Finder/Dock (open-file): ghi chú có lời t
     const vtt = path.join(dir, 'Zoom họp tuần.vtt');
     writeFileSync(vtt, 'WEBVTT\n\n1\n00:00:01.000 --> 00:00:03.500\nMinh: Chào cả nhà\n\n2\n00:00:04.000 --> 00:00:06.000\nLan: Bắt đầu nhé\n');
     const empty = path.join(dir, 'rong.srt'); writeFileSync(empty, '');
-    // Runner CI không có whisper-server: video nhập ở test trước để lại hộp lỗi whisper; đóng nó như người dùng trước khi mở file từ Finder
-    if (await page.locator('.modal').count()) { await page.keyboard.press('Escape'); await expect(page.locator('.modal')).toHaveCount(0); }
+    // Lượt whisper của video ở test trước đã xong và hộp lỗi đã đóng (whisperSettled)
+    await expect(page.locator('#modal-root .modal')).toHaveCount(0);
     const before = (await notes()).length;
     await app.evaluate(({ app: a }, f) => { a.emit('open-file', { preventDefault() {} }, f); }, vtt);
     await expect.poll(async () => (await notes()).length).toBe(before + 1);
@@ -90,5 +102,5 @@ test('file lời thoại mở từ Finder/Dock (open-file): ghi chú có lời t
     await app.evaluate(({ app: a }, f) => { a.emit('open-file', { preventDefault() {} }, f); }, empty);
     await expect(page.locator('#toast-root')).toContainText('Couldn’t read “rong.srt”');
     expect((await notes()).length).toBe(before + 1);
-  } finally { rmSync(dir, { recursive: true, force: true }); }
+  } finally { removeTempDir(dir); }
 });

@@ -243,10 +243,15 @@ describe('#152 benchmark kho 1.010 ghi chú', () => {
     // Làm ấm cả hai bản (cache gấp của cài cũ, cache mới), như issue đo "warm"
     run(100, 'old', 1); run(100, 'new', 1);
     const res: Record<string, number> = {};
+    // Hai cài đo xen kẽ từng vòng, đổi thứ tự mỗi vòng (như helpers/bench.ts): quãng máy bận không rơi trọn vào một cài
     for (const [name, rows] of [['notes', 100], ['palette', 6]] as const) {
-      const o = run(rows, 'old', 1); const n = run(rows, 'new', 3);
-      expect(n.out).toEqual(o.out);
-      res[`${name}.old.median`] = median(o.ms); res[`${name}.new.median`] = median(n.ms); res[`${name}.new.p90`] = p90(n.ms);
+      const o: number[] = []; const n: number[] = [];
+      for (let r = 0; r < 3; r++) {
+        const pair = r % 2 === 0 ? [run(rows, 'old', 1), run(rows, 'new', 1)] : [run(rows, 'new', 1), run(rows, 'old', 1)].reverse();
+        if (r === 0) expect(pair[1].out).toEqual(pair[0].out);
+        o.push(...pair[0].ms); n.push(...pair[1].ms);
+      }
+      res[`${name}.old.median`] = median(o); res[`${name}.new.median`] = median(n); res[`${name}.new.p90`] = p90(n);
     }
     const qs = ['ngân sách quý tới', 'hợp đồng pháp chế', 'phỏng vấn frontend', 'đồng bộ lịch thiết kế'];
     const today = state.notes[0].date; rankNotes(state.notes, qs[0], today);

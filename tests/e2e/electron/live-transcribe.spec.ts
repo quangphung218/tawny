@@ -1,9 +1,9 @@
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { expect, test, type ElectronApplication, type Page } from '@playwright/test';
 import { FAKE_MEDIA_ARGS, noteOf, recordFor, recordFromHome, watchProcBar } from '../recording/helpers';
-import { launchApp, STORE_KEY, type Launched } from './launch';
+import { launchApp, STORE_KEY, type Launched, removeTempDir } from './launch';
 
 /* #61 Lời thoại trực tiếp trên desktop: whisper-server giả (fake-whisper-server.mjs) nhận từng đoạn trong lúc ghi.
    Micro là sóng 220 Hz có 1,2 giây rồi im 1,4 giây, lặp lại (burstMic): mỗi lần "nói" thành một đoạn.
@@ -54,7 +54,7 @@ test.beforeAll(async () => {
 test.afterAll(async () => {
   await run?.close().catch(() => {});
   for (const pid of (() => { try { return readFileSync(PIDS, 'utf8').split('\n').filter(Boolean).map(Number); } catch { return []; } })()) { try { process.kill(pid, 'SIGKILL'); } catch { /* đã thoát */ } }
-  rmSync(tmp, { recursive: true, force: true });
+  removeTempDir(tmp);
 });
 
 test('LIVE-01 dòng lời thoại hiện trong lúc ghi; dừng thì chỉ chép đoạn cuối, không chạy lại cả file', async () => {
