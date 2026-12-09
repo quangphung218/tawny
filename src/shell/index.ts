@@ -18,7 +18,9 @@ export function sidebarHtml() {
   const r = route(); const cur = n => (r.name === n || (n === 'notes' && r.name === 'note') ? 'aria-current="page"' : '');
   const today = todayISO(); const todayCount = state.notes.filter(n => n.date === today).length;
   const openCount = openActionCount();
-  const recNote = rec.active ? noteById(rec.noteId) : null;
+  // Đang mở đúng ghi chú đang ghi thì thanh ghi âm của ghi chú đã có mốc giờ: bỏ ô "Đang ghi" trùng ở thanh bên (#187)
+  const onRecNote = r.name === 'note' && r.arg.split('?')[0] === rec.noteId;
+  const recNote = rec.active && !onRecNote ? noteById(rec.noteId) : null;
   return `
     <a class="brand" href="#/home"><span class="mascot-slot" data-mascot="${rec.active ? 'listening' : 'idle'}"></span><span class="od-field"><strong class="brand-name">${APP_NAME}</strong><span class="brand-tag">${t('shell.brandTag')}</span></span></a>
     <div class="od-stack" style="--od-gap:8px">

@@ -180,14 +180,19 @@ The **Check before recording** dialog opens the first time. It also opens after 
 
 **Skip this step next time** hides the dialog.
 
+The line under the notice shows the default quality, storage, transcript engine and auto-stop. To change them, click **Change**. It opens **Settings** › **Microphone and recording**.
+
 ### Control a recording
 
 ![A note while recording: timer, Pause, Bookmark, Screenshot and the live transcript](media/en-recording.png)
 
 - A red dot and a timer show that the recording is in progress.
-- Use **Pause** and **Resume** to stop and continue the recording.
-- To mark a moment, click **Bookmark** or press M.
+- **Stop recording** is the red button at the right end of the recording bar.
+- Use the pause button to stop and continue the recording.
+- To mark a moment, click **Mark** or press M. The mark shows above your notes, for example "Marked at 00:03".
+- To take a screenshot or record the screen, click **+**.
 - Type key points into the note while you listen.
+- **Ask**, **Export**, **Template** and **Summarize** are hidden during a recording. They come back when you stop.
 - You can go to other screens. The recording bar at the bottom has **Back** and **Stop**.
 - If you close the window (red button or ⌘W), the app only hides it. The recording continues. To show the window again, use the Dock or the menu bar.
 - ⌘Q quits the app. During a recording, the app asks first.
@@ -422,7 +427,7 @@ Agents are off while **Local only** is on, because agents can send the note out.
 ![A note with a pasted whiteboard image and a mermaid diagram drawn under it](media/en-media.png)
 
 - To add an image, paste (⌘V) or drag a PNG or JPEG into **My notes**. You can also use **⋯** › **Insert image…**. Tawny stores the image on this computer. The note gets a line such as `![whiteboard](media:m-…)`. Tawny scales down images larger than 2560 px.
-- During a recording, **Screenshot** in the toolbar captures a screen or window.
+- During a recording, click **+** › **Screenshot** in the recording bar to capture a screen or window.
   - The browser asks which one. The desktop app shows a list of screens and windows.
   - In the desktop app, ⌘⌥⇧S captures the same screen or window until the recording ends.
   - Tawny links each screenshot to the current recording time. To play from that time, click the time under the screenshot.

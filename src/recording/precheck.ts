@@ -41,7 +41,9 @@ export function precheckModal(n, stream) {
   const tabOk = !noSystemAudio() && !!(navigator.mediaDevices && navigator.mediaDevices.getDisplayMedia);
   const src = (v, title, sub, disabled?) => `<label class="option-card src-card ${c.source === v && !disabled ? 'is-selected' : ''} ${disabled ? 'is-disabled' : ''}"><input class="sr-only" type="radio" name="pc-source" value="${esc(v)}" data-action="radio-card" ${c.source === v && !disabled ? 'checked' : ''} ${disabled ? 'disabled' : ''}><strong>${title}</strong><span>${sub}</span></label>`;
   const vocab = c.vocab.split('\n').map(x => x.trim()).filter(Boolean).length;
-  openModal({ title: t('recording.pre.title'), size: 'modal-lg', body: `<div class="precheck">
+  // Chất lượng, bộ nhớ, lời thoại, tự dừng: mặc định đã đặt ở Cài đặt › Micro và ghi âm, chỉ hiện một dòng meta kèm "Đổi" (#187)
+  const fact = (label, value) => `${label}: <strong>${value}</strong>`;
+  openModal({ title: t('recording.pre.title'), body: `<div class="precheck pc-sheet">
       <div class="pc-mic">
         <div class="field"><label for="pc-mic">${t('recording.pre.mic')}</label><select class="input" id="pc-mic" data-action="pc-mic">${micOptions(c.micId)}</select></div>
         <div class="pc-level" aria-live="polite"><span class="mic-meter" id="pc-meter" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span><span class="small" id="pc-level-text">${t('recording.pre.sayLine')}</span></div>
@@ -52,19 +54,14 @@ export function precheckModal(n, stream) {
     ? src('mic-tab', t('recording.pre.micSystem'), tabOk ? t('recording.pre.micSystemSub') : t('recording.pre.micSystemOff'), !tabOk)
     : src('mic-tab', t('recording.pre.micTab'), tabOk ? t('recording.pre.micTabSub') : t('recording.pre.micTabOff'), !tabOk)}
       </div></fieldset>
-      <ul class="pc-facts">
-        <li><span>${t('recording.pre.quality')}</span><strong>${QUALITY[c.quality].label} · ${QUALITY[c.quality].size}</strong></li>
-        <li><span>${t('recording.pre.storage')}</span><strong data-storage>${t('recording.pre.calculating')}</strong></li>
-        <li><span>${t('recording.pre.transcript')}</span><strong>${esc(sttLabel())}${vocab ? ` · ${t('recording.pre.vocab', { count: vocab })}` : ''}</strong></li>
-        <li><span>${t('recording.pre.autoStop')}</span><strong>${c.silenceMin ? t('recording.pre.silence', { min: c.silenceMin }) : t('common.off')}${c.maxMin ? ` · ${t('recording.pre.max', { hours: c.maxMin / 60 })}` : ''}</strong></li>
-      </ul>
       ${c.consentAsk ? `<div class="pc-consent">
-        <div class="od-stack" style="--od-gap:8px"><strong>${t('recording.pre.consentTitle')}</strong><p class="consent-quote">${esc(consentShown(c.consentText))}</p>
-          <div><button type="button" class="btn btn-sm" data-action="consent-copy">${icon('copy', 'icon icon-sm')}${t('recording.pre.copyLine')}</button></div></div>
+        <strong>${t('recording.pre.consentTitle')}</strong>
+        <div class="pc-quote"><p class="consent-quote">${esc(consentShown(c.consentText))}</p><button type="button" class="btn btn-sm btn-ghost" data-action="consent-copy">${icon('copy', 'icon icon-sm')}${t('recording.pre.copyLine')}</button></div>
         <div class="field" id="pc-consent-field"><label class="check"><input type="checkbox" id="pc-consent"><span class="box">${icon('check')}</span><span class="check-text"><span>${t('recording.pre.consentCheck')}</span></span></label>
           <span class="error">${icon('alert', 'icon icon-sm')}<span>${t('recording.pre.consentError')}</span></span></div>
       </div>` : ''}
-      <p class="small muted pc-links"><a href="#/settings#recording" data-action="close-modal">${t('recording.pre.changeSettings')}</a></p>
+      <p class="small muted pc-defaults">${fact(t('recording.pre.quality'), `${QUALITY[c.quality].label} · ${QUALITY[c.quality].size}`)} · ${fact(t('recording.pre.storage'), `<span data-storage>${t('recording.pre.calculating')}</span>`)} · ${fact(t('recording.pre.transcript'), `${esc(sttLabel())}${vocab ? ` · ${t('recording.pre.vocab', { count: vocab })}` : ''}`)} · ${fact(t('recording.pre.autoStop'), `${c.silenceMin ? t('recording.pre.silence', { min: c.silenceMin }) : t('common.off')}${c.maxMin ? ` · ${t('recording.pre.max', { hours: c.maxMin / 60 })}` : ''}`)}
+        <a class="pc-change" href="#/settings#recording" data-action="close-modal" aria-label="${t('recording.pre.changeSettings')}">${t('recording.pre.change')}</a></p>
     </div>`,
     foot: `<label class="check pc-skip"><input type="checkbox" id="pc-skip"><span class="box">${icon('check')}</span><span class="check-text"><span>${t('recording.pre.skipNext')}</span></span></label><button class="btn" data-action="close-modal">${t('common.cancel')}</button><button class="btn btn-primary" data-action="pc-start">${icon('mic', 'icon icon-sm')}${t('recording.pre.start')}</button>`,
     onClose() { if (pre.stream) preStop(); } });

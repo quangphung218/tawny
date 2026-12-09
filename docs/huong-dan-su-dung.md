@@ -215,14 +215,19 @@ Lần đầu (hoặc khi đổi micro), hộp **Kiểm tra trước khi ghi** hi
 
 Nếu không muốn thấy hộp này nữa, tích **Lần sau bỏ qua bước này**.
 
+Dòng dưới câu thông báo ghi chất lượng, bộ nhớ, bộ chép lời và tự dừng đang dùng. Để đổi, bấm **Đổi**. App mở **Cài đặt** › **Micro và ghi âm**.
+
 ### Trong lúc ghi
 
 ![Ghi chú đang ghi: đồng hồ, Tạm dừng, Đánh dấu, Chụp màn hình và lời thoại trực tiếp](media/vi-recording.png)
 
 - Chấm đỏ và đồng hồ cho biết app đang ghi.
-- **Tạm dừng** / **Tiếp tục**: ngừng ghi một lúc.
-- **Đánh dấu** (phím M): đánh dấu khoảnh khắc quan trọng để nghe lại sau.
+- **Dừng ghi** là nút đỏ ở đầu phải thanh ghi âm.
+- Nút tạm dừng: ngừng ghi một lúc, bấm lần nữa để ghi tiếp.
+- **Đánh dấu** (phím M): đánh dấu khoảnh khắc quan trọng để nghe lại sau. Dấu hiện trên ô ghi chú, ví dụ "Đánh dấu lúc 00:03".
+- Nút **+**: chụp màn hình hoặc quay màn hình.
 - Gõ ý chính vào ô ghi chú ("Gõ vài ý chính trong lúc họp…").
+- Lúc đang ghi, app ẩn **Hỏi về cuộc họp**, **Xuất file**, **Mẫu** và **Tóm tắt cuộc họp**. Dừng ghi là các nút này hiện lại.
 - Bản desktop: lời thoại hiện dần trong lúc họp, vài giây sau mỗi câu. Dòng chữ xám cuối khung là câu đang nói. Khi người nói ngừng, app thay dòng này bằng chữ chính thức.
 - Rời sang màn khác vẫn ghi tiếp. Thanh "Đang ghi" ở dưới có nút **Quay lại** và **Dừng**.
 - Nút đóng cửa sổ (nút đỏ hoặc ⌘W) chỉ ẩn cửa sổ, app vẫn ghi. Để mở lại, bấm icon trên Dock hoặc menubar. Để thoát hẳn, nhấn ⌘Q. Nếu đang ghi, app hỏi **Ở lại** hay **Vẫn đóng**.
@@ -497,7 +502,7 @@ Khi bật **Chỉ trên máy**, agent không chạy, vì agent có thể gửi g
 ![Ghi chú có ảnh bảng trắng dán vào và sơ đồ mermaid vẽ bên dưới](media/vi-media.png)
 
 - Để chèn ảnh PNG, JPEG vào ô **Ghi chú của tôi**, **dán** (⌘V) hoặc **kéo thả** ảnh. Cũng có thể dùng **⋯** › **Chèn ảnh…**. Ảnh lưu trên máy. Ghi chú có thêm dòng dạng `![bảng trắng](media:m-…)`. Ảnh lớn hơn 2560 px được thu nhỏ.
-- Khi đang ghi, nút **Chụp màn hình** trên thanh công cụ chụp một màn hình hay cửa sổ. Ảnh gắn vào mốc thời gian đang ghi. Bấm mốc dưới ảnh để nghe lại từ đó.
+- Khi đang ghi, bấm **+** › **Chụp màn hình** trên thanh ghi âm để chụp một màn hình hay cửa sổ. Ảnh gắn vào mốc thời gian đang ghi. Bấm mốc dưới ảnh để nghe lại từ đó.
   - Trình duyệt hỏi chọn màn hình hay cửa sổ nào.
   - Bản desktop mở hộp chọn màn hình hay cửa sổ. Cho tới khi dừng ghi, phím ⌘⌥⇧S chụp lại đúng chỗ đó.
 - App vẽ khối bắt đầu bằng ` ```mermaid ` thành sơ đồ. Ví dụ:

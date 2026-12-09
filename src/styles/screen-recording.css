@@ -1,0 +1,60 @@
+/* =====================================================================
+   #187 — MÀN ĐANG GHI: một thanh ghi âm, "Dừng ghi" là sticker duy nhất
+   Dùng token và ba cấp nút của system.css (#185). Nạp sau system.css (src/main.ts).
+   · Thanh ghi âm (.rec-toolbar) là lớp nổi: nền --surface, viền 1px, bóng --lift, một hàng ở khổ ≥ 1024px.
+     Trái: chấm đỏ, mốc giờ lớn, mức âm. Phải: Đánh dấu (ẩn viền), "+" (chụp/quay), Tạm dừng, Dừng ghi (sticker --danger).
+   · Ô ghi chú không kẻ dòng khi đang ghi; dấu đánh dấu nằm ngay trên ô ghi chú.
+   · Panel lời thoại: tiêu đề "Lời thoại · Trực tiếp", một dòng "Đang nghe…", không có linh vật.
+   · Hộp kiểm tra trước khi ghi (.pc-sheet): micro + mức âm, nguồn, câu báo mọi người; mặc định gom vào một dòng meta.
+   ===================================================================== */
+
+/* ---------- Thanh ghi âm trong ghi chú ---------- */
+.rec-toolbar { flex-wrap: nowrap; gap: var(--g1, 8px); padding: 10px 12px 10px 16px; background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-card); box-shadow: var(--lift); }
+.rec-toolbar .rec-timer { flex: none; font-size: var(--t-h2, 20px); font-weight: 700; font-variant-numeric: tabular-nums; min-width: 0; padding: 0; }
+.rec-toolbar .rec-timer .rec-dot { width: 12px; height: 12px; box-shadow: 0 0 0 4px var(--danger-soft); }
+.rec-toolbar .lvl { flex: none; }
+.rec-toolbar .spk-select { max-width: 200px; }
+.rec-toolbar .btn-ghost { color: var(--ink-2); }
+.rec-toolbar .btn-ghost[aria-pressed="true"] { color: var(--danger); }
+/* Dừng ghi: sticker duy nhất của màn (viền mực 2px, bóng lệch cứng), màu --danger, ở mép phải */
+.rec-toolbar .rec-stop { min-height: 44px; padding: 8px 20px; border: var(--bw, 2px) solid var(--outline); border-radius: var(--r-ctl); background: var(--danger); color: var(--on-danger); box-shadow: var(--hard-2); font-size: var(--t-body, 16px); font-weight: 700; flex: none; }
+@media (hover: hover) {
+  .rec-toolbar .rec-stop:hover:not(:disabled):not([aria-disabled="true"]) { background: var(--danger); border-color: var(--outline); filter: brightness(.94); transform: translate(-1px, -1px); box-shadow: var(--hard-3, var(--hard-2)); }
+}
+.rec-toolbar .rec-stop:active:not(:disabled):not([aria-disabled="true"]) { background: var(--danger); transform: translate(2px, 2px); box-shadow: var(--hard-press, none); }
+.rec-stop-short { display: none; }
+.rec-after { margin: var(--g1, 8px) 0 0; color: var(--ink-2); font-size: var(--t-meta, 13px); }
+
+/* ---------- Ô ghi chú khi đang ghi: không kẻ dòng; dấu đánh dấu ngay trên ô ---------- */
+.editor.is-rec .notes-area { background: var(--surface); }
+.marks-inline { display: flex; flex-wrap: wrap; gap: 4px var(--g2, 16px); padding: var(--g1, 8px) var(--s6, 24px) 0; border-bottom: 0; }
+.marks-inline .mark-line { display: inline-flex; align-items: center; gap: 6px; color: var(--ink-2); }
+.marks-inline .t-seek.is-static { padding: 0; border: 0; background: none; color: inherit; font-variant-numeric: tabular-nums; }
+
+/* ---------- Panel lời thoại khi đang ghi ---------- */
+.t-live-tag { margin-right: auto; font-size: var(--t-meta, 13px); color: var(--ink-2); }
+.pane-head:has(.t-live-tag) h2 { margin-right: var(--g1, 8px); }
+.listen-state.is-live { justify-items: start; text-align: left; gap: 4px; padding: var(--g2, 16px); }
+.listen-state.is-live strong { font-family: inherit; font-size: var(--t-body, 16px); font-style: italic; font-weight: 600; color: var(--ink-2); }
+
+/* ---------- Hộp kiểm tra trước khi ghi ---------- */
+.pc-sheet { gap: var(--g2, 16px); }
+.pc-sheet .pc-level { min-height: 44px; }
+.pc-sheet .src-card { padding: 10px 14px; gap: 2px; }
+.pc-sheet .pc-consent { gap: var(--g1, 8px); padding: 12px var(--g2, 16px); border: 1px solid var(--line-strong); background: var(--surface-2); }
+.pc-sheet .pc-quote { display: flex; align-items: center; gap: var(--g1, 8px); }
+.pc-sheet .pc-quote .consent-quote { flex: 1; min-width: 0; }
+.pc-sheet .pc-quote .btn { flex: none; }
+.pc-defaults { margin: 0; line-height: 1.6; color: var(--ink-2); }
+.pc-defaults strong { font-weight: 600; color: var(--ink); }
+.pc-defaults .pc-change { margin-left: 4px; font-weight: 700; }
+
+/* Khổ hẹp: thanh ghi âm vẫn một hàng, chữ nút Đánh dấu ẩn (screens.css), câu báo mọi người xuống dòng */
+@media (max-width: 640px) {
+  .rec-toolbar { padding: 8px; gap: 4px; }
+  .rec-toolbar .rec-stop { padding: 8px 14px; }
+  .rec-toolbar .rec-stop-long, .rec-toolbar .lvl { display: none; }
+  .rec-toolbar .rec-stop-short { display: inline; }
+  .pc-sheet .pc-quote { flex-direction: column; align-items: stretch; }
+  .pc-sheet .pc-quote .btn { align-self: flex-start; }
+}

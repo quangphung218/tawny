@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { FAKE_MEDIA_ARGS, STORE_KEY, noteOf, passPrecheck, waitRecording } from '../recording/helpers';
+import { FAKE_MEDIA_ARGS, STORE_KEY, captureFromMenu, noteOf, passPrecheck, waitRecording } from '../recording/helpers';
 import path from 'node:path';
 import { launchApp, type Launched } from './launch';
 
@@ -91,7 +91,7 @@ const pressShot = (r: Launched) => r.app.evaluate((_e, acc) => { const cb = (glo
 test('WP-01 Chụp màn hình mở hộp chọn; Esc huỷ thì không chụp, không báo lỗi, không gọi getDisplayMedia', async () => {
   const r = await open(); const { page } = r;
   const id = await startRecording(page);
-  await page.locator('[data-action="media-shot"]').click();
+  await captureFromMenu(page, 'media-shot');
   const modal = page.locator('.modal');
   await expect(modal.locator('#modal-title')).toHaveText('Choose what to capture');
   await expect(modal.locator('.cap-src')).toHaveCount(2);
@@ -110,7 +110,7 @@ test('WP-01 Chụp màn hình mở hộp chọn; Esc huỷ thì không chụp, k
   expect(await got(page)).toEqual([]);
   expect(await calls(r)).toEqual([['screen', 'window']]);
   // Nút Huỷ cũng vậy
-  await page.locator('[data-action="media-shot"]').click();
+  await captureFromMenu(page, 'media-shot');
   await page.locator('.modal-foot [data-action="close-modal"]').click();
   await expect(page.locator('.modal')).toHaveCount(0);
   await page.waitForTimeout(300);
@@ -118,7 +118,7 @@ test('WP-01 Chụp màn hình mở hộp chọn; Esc huỷ thì không chụp, k
   await expect(errorToasts(page)).toHaveCount(0);
   expect(await calls(r)).toEqual([['screen', 'window'], ['screen', 'window']]);
   // Quay màn hình cũng hỏi chọn nguồn; Esc thì không quay
-  await page.locator('[data-action="media-clip"]').click();
+  await captureFromMenu(page, 'media-clip');
   await expect(page.locator('.modal #modal-title')).toHaveText('Choose what to capture');
   await page.keyboard.press('Escape');
   await expect(page.locator('.modal')).toHaveCount(0);
@@ -132,7 +132,7 @@ test('WP-02 chọn cửa sổ: chụp đúng cửa sổ đó, phím chụp dùng
   test.setTimeout(60_000);
   const r = await open(); const { page } = r;
   const id = await startRecording(page);
-  await page.locator('[data-action="media-shot"]').click();
+  await captureFromMenu(page, 'media-shot');
   await page.locator('.modal .cap-src[data-cap-src="window:42:0"]').click();
   await expect(page.locator('#toast-root .toast', { hasText: /Screenshot saved at/ })).toBeVisible({ timeout: 10_000 });
   await expect.poll(() => shots(page, id)).toBe(1);
@@ -167,7 +167,7 @@ test('WP-02 chọn cửa sổ: chụp đúng cửa sổ đó, phím chụp dùng
   await expect(page.locator('.modal')).toHaveCount(0);
 
   // Mở lại hộp chọn: cửa sổ đã chọn được đánh dấu
-  await page.locator('[data-action="media-shot"]').click();
+  await captureFromMenu(page, 'media-shot');
   await expect(page.locator('.modal .cap-src[aria-pressed="true"]')).toHaveAttribute('data-cap-src', 'window:42:0');
   await page.keyboard.press('Escape');
   await expect(page.locator('.modal')).toHaveCount(0);

@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
-import { BASE_SETTINGS, FAKE_MEDIA_ARGS, LLM_READY, OLLAMA_URL, STORE_KEY, noteOf, openApp, recordFor, recordFromHome } from '../recording/helpers';
+import { BASE_SETTINGS, FAKE_MEDIA_ARGS, LLM_READY, OLLAMA_URL, STORE_KEY, captureFromMenu, noteOf, openApp, recordFor, recordFromHome } from '../recording/helpers';
 
 /* #58 Ảnh, ảnh chụp màn hình và sơ đồ trong ghi chú. Ảnh tạo bằng canvas trong trang; dán và thả gửi đúng sự kiện
    paste/drop với DataTransfer chứa file như khi người dùng ⌘V hay kéo file vào. */
@@ -141,7 +141,7 @@ test('MED-07 chụp màn hình khi đang ghi: lưu ảnh kèm mốc giây của 
   await openApp(page, { clock: 'flow', settings: BASE_SETTINGS });
   const id = await recordFromHome(page);
   await recordFor(page, 2);
-  await page.locator('[data-action="media-shot"]').click();
+  await captureFromMenu(page, 'media-shot');
   await expect(page.locator('#toast-root .toast', { hasText: /Screenshot saved at 00:0\d\./ })).toBeVisible({ timeout: 10_000 });
   const n = await page.evaluate(({ k, id }) => JSON.parse(localStorage.getItem(k) as string).notes.find((x: any) => x.id === id), { k: STORE_KEY, id });
   expect(n.shots).toHaveLength(1);
@@ -314,15 +314,20 @@ test('MED-15 quay màn hình khi đang ghi: bấm lần nữa để dừng, lưu
   await openApp(page, { clock: 'flow', settings: BASE_SETTINGS });
   const id = await recordFromHome(page);
   await recordFor(page, 2);
-  const btn = page.locator('[data-action="media-clip"]');
-  await expect(btn).toHaveText('Record screen');
-  await btn.click();
+  // Thanh ghi âm (#187): bắt đầu quay từ menu "+"; nút Dừng quay chỉ hiện trên thanh khi đang quay
+  const btn = page.locator('#view .rec-clip');
+  await expect(btn).toBeHidden();
+  await page.locator('#view [data-action="rec-capture-menu"]').click();
+  await expect(page.locator('.menu [data-action="media-clip"]')).toHaveText('Record screen');
+  await page.locator('.menu [data-action="media-clip"]').click();
+  await expect(btn).toBeVisible();
   await expect(btn).toHaveAttribute('aria-pressed', 'true');
   await expect(btn).toContainText('Stop clip');
   await page.waitForTimeout(1500);
   await btn.click();
   await expect(toastHas(page, /Screen recording saved at 00:0\d\./)).toBeVisible({ timeout: 10_000 });
-  await expect(btn).toHaveText('Record screen');
+  await expect(btn).toBeHidden();
+  await expect(btn).toHaveAttribute('aria-pressed', 'false');
   const shots = async () => (await page.evaluate(({ k, id }) => JSON.parse(localStorage.getItem(k) as string).notes.find((x: any) => x.id === id), { k: STORE_KEY, id })).shots || [];
   const s1 = await shots();
   expect(s1).toHaveLength(1);
@@ -332,7 +337,7 @@ test('MED-15 quay màn hình khi đang ghi: bấm lần nữa để dừng, lưu
   const mime = await page.evaluate(sid => new Promise<string>(res => { const r = indexedDB.open('tawny-media', 1); r.onsuccess = () => { const q = r.result.transaction('items').objectStore('items').get(sid); q.onsuccess = () => { r.result.close(); res(q.result.mime + ' ' + q.result.size); }; }; }), s1[0].id);
   expect(mime).toMatch(/^video\/webm [1-9]\d*$/);
   // Đang quay mà dừng ghi: clip tự dừng và lưu
-  await btn.click();
+  await captureFromMenu(page, 'media-clip');
   await expect(btn).toHaveAttribute('aria-pressed', 'true');
   await page.waitForTimeout(1200);
   await page.locator('[data-action="rec-stop"]').click();
