@@ -7,7 +7,7 @@ import { render } from '../../src/router';
 
 /* Nút "Kết nối lịch" ở mục Hôm nay của Trang chủ (src/screens/home.ts, calendarLinked ở src/config/defaults.ts).
    Bản desktop chỉ có Lịch trên máy Mac; bản web còn Google/Outlook mô phỏng. */
-const cta = () => document.querySelector<HTMLAnchorElement>('.section-title a[href^="#/settings#calendar"]');
+const cta = () => document.querySelector<HTMLAnchorElement>('.section-title a[href^="#/settings#detect"]');
 function home(calendars: Record<string, boolean>) {
   state.settings.calendars = calendars;
   history.replaceState(null, '', '#/home'); render();
@@ -45,7 +45,7 @@ describe('Trang chủ, nút Kết nối lịch', () => {
     it('Google bật sẵn (mặc định cũ) nhưng Lịch trên máy Mac tắt: vẫn hiện nút, dẫn tới Cài đặt › Lịch', () => {
       home({ google: true, outlook: false });
       expect(cta()).not.toBeNull();
-      expect(cta()!.getAttribute('href')).toBe('#/settings#calendar');
+      expect(cta()!.getAttribute('href')).toBe('#/settings#detect');
       expect(cta()!.textContent).toContain('Connect calendar');
       // Không đổi dữ liệu đã lưu
       expect(state.settings.calendars).toEqual({ google: true, outlook: false });
@@ -59,7 +59,7 @@ describe('Trang chủ, nút Kết nối lịch', () => {
       Element.prototype.scrollIntoView = function (this: Element) { scrolled.push(this); };
       home({ google: true, outlook: false });
       history.replaceState(null, '', cta()!.getAttribute('href')); render();
-      // #189: Lịch gộp với Tự phát hiện (#/settings#calendar chuyển sang #/settings#detect)
+      // #189: Lịch gộp với Tự phát hiện, nút trỏ thẳng #/settings#detect
       expect(location.hash).toBe('#/settings#detect');
       const sec = document.querySelector('#s-detect');
       expect(scrolled).toContain(sec);
