@@ -322,7 +322,7 @@ test('#191 màn Ghi chú không lặp danh sách thư mục: một nhóm Nhãn, 
   await expect(group).toHaveClass(/tag-rail/);
   await expect(group).toBeVisible();
   // Danh sách chiếm cả bề rộng cột nội dung: thẳng hàng với ô tìm
-  const sb = (await page.locator('#view .search').boundingBox())!; const lb = (await rows(page).first().boundingBox())!;
+  const sb = (await page.locator('#view .search').boundingBox())!; const lb = (await page.locator('#view .list').first().boundingBox())!;
   expect(Math.abs(sb.x - lb.x)).toBeLessThan(2);
   expect(Math.abs(sb.width - lb.width)).toBeLessThan(2);
 
