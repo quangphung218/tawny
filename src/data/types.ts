@@ -112,6 +112,8 @@ export interface Settings {
   ai?: AiSettings;
   detect?: DetectSettings;
   shortcut?: ShortcutSettings;
+  /** Đã thấy dòng gợi ý sửa bản tóm tắt (#186): từ lần sau không hiện */
+  enhHintSeen?: boolean;
   /** Thẻ Bắt đầu: chỉ tạo ở ob-finish, nên dữ liệu cũ không có và không thấy thẻ */
   firstRun?: {
     dismissed: boolean;

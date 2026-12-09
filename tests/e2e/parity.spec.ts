@@ -42,6 +42,11 @@ type Shot = { name: string; hash: string; onboarded: boolean; palette?: boolean;
    bị cắt (lỗi NOTES-390). App đã sửa nên vùng này cố ý khác; tests/e2e/audit/app-shell.spec.ts kiểm.
    Ở đây vẫn so đầu màn, nút Ghi chú mới, ô tìm và thanh dưới. */
 const NOTES_390_FIXED = ['.notes-layout'];
+/* #186: màn ghi chú cố ý khác prototype ở cả vùng trình soạn: đầu trang một dòng (Quay lại · trạng thái · Ghi âm/Xuất/⋯ không
+   viền), thư mục và #nhãn là chữ trên dòng meta, không còn thanh công cụ riêng, chọn phiên bản cạnh tab gạch chân, khung Lời thoại
+   phẳng với một dòng nguồn. Đầu trang ngắn hơn nên mọi thứ bên dưới dời lên: ẩn (giữ chỗ) cả .editor. Vẫn so thanh bên,
+   thanh trên và thanh dưới. Hành vi do tests/e2e/note-view.spec.ts kiểm, axe do a11y.spec.ts kiểm. */
+const NOTE_186_CHANGED = ['.editor'];
 /* T106 làm theo CSV ở bốn chỗ prototype khác: thanh phiên bản ghi "Tạo bởi …" (TT-03) và ẩn "Thử model khác" khi chưa
    Kết nối (SS-01), bảng ⌘K có lệnh Chạy thử phát hiện khi đang ghi (PH-19), nút "Điền lại câu lệnh gốc" (AI-13).
    Không màn nào dưới đây chụp tới các vùng này (ghi chú mở tab Ghi chú tay, bảng ⌘K chưa gõ và không ghi, khối Nâng cao
@@ -111,7 +116,7 @@ async function dropCalmLayer(ctx: BrowserContext) {
 }
 const SHOTS: Shot[] = [
   ...['#/home', '#/notes', '#/note/n-standup-0210', '#/tasks', '#/settings']
-    .map(hash => ({ name: hash.slice(2).replace(/\//g, '-'), hash, onboarded: true, hide: [...NAV_189, ...(hash === '#/notes' ? [...FOLDERS_NOTES, ...NOTES_FILTERS_189] : hash.startsWith('#/note/') ? FOLDERS_EDITOR : hash === '#/home' ? [...FOLDERS_SIDEBAR, ASK_BOX] : FOLDERS_SIDEBAR)], ...(hash === '#/settings' ? { skip: SETTINGS_189 } : {}), ...(hash === '#/notes' ? { skip: NOTES_189, skipNarrow: NOTES_390_FIXED } : {}) })),
+    .map(hash => ({ name: hash.slice(2).replace(/\//g, '-'), hash, onboarded: true, hide: [...NAV_189, ...(hash === '#/notes' ? [...FOLDERS_NOTES, ...NOTES_FILTERS_189] : hash.startsWith('#/note/') ? FOLDERS_EDITOR : hash === '#/home' ? [...FOLDERS_SIDEBAR, ASK_BOX] : FOLDERS_SIDEBAR)], ...(hash === '#/settings' ? { skip: SETTINGS_189 } : {}), ...(hash.startsWith('#/note/') ? { skip: NOTE_186_CHANGED } : {}), ...(hash === '#/notes' ? { skip: NOTES_189, skipNarrow: NOTES_390_FIXED } : {}) })),
   { name: 'onboarding', hash: '#/home', onboarded: false, skip: [...ONBOARD_HELLO, ...ONBOARD_STEPS] },
   { name: 'palette', hash: '#/home', onboarded: true, palette: true, hide: [...NAV_189, ...FOLDERS_SIDEBAR, ASK_BOX] },
 ];

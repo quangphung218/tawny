@@ -420,7 +420,7 @@ describe('menu … của ghi chú và menu con Chuyển vào thư mục', () => 
     click(noteMore());
     expect($('#modal-root')!.children).toHaveLength(0);
     expect(menu()!.getAttribute('aria-label')).toBe('Note options');
-    expect($$('[role="menu"] [role="menuitem"]').map(b => b.textContent!.trim())).toEqual(['Move to folder', 'Duplicate note', 'Write document…', 'Insert image…', 'Draw diagram', 'Clear transcript (0 segments)', 'Delete note']);
+    expect($$('[role="menu"] [role="menuitem"]').map(b => b.textContent!.trim())).toEqual(['Template', 'Move to folder', 'Duplicate note', 'Write document…', 'Insert image…', 'Draw diagram', 'Clear transcript (0 segments)', 'Delete note']); // #186: Mẫu rời thanh công cụ vào menu
     const mv = $('[role="menu"] [data-action="move-note"]')!;
     expect(mv.getAttribute('aria-haspopup')).toBe('menu');
     expect($('[role="menu"] [data-action="clear-transcript"]')!.getAttribute('aria-disabled')).toBe('true');

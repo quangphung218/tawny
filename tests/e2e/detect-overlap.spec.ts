@@ -21,7 +21,10 @@ async function openNoteWithChat(page: Page) {
   await page.goto('/#/note/n-1on1-minh');
   await page.reload();
   await expect(page.locator('#detect-root #detect-title')).toHaveText('Meeting soon: Sales call – Dawnlight Co.');
-  await page.locator('.toolbar [data-action="toggle-chat"]').click();
+  // #186: Hỏi về cuộc họp nằm ở đầu khung Lời thoại; màn hẹp mở khung đó trước
+  const sw = page.locator('.pane-switch [data-value="side"]');
+  if (await sw.isVisible()) await sw.click();
+  await page.locator('#side-pane [data-action="toggle-chat"]').click();
   await expect(page.locator('#chat-input')).toBeFocused();
 }
 
@@ -45,7 +48,7 @@ for (const scheme of ['light', 'dark'] as const) {
       const send = page.locator('[data-form="chat"] button[type="submit"]');
       await expectClear(page, page.locator('#chat-input'));
       await expectClear(page, send);
-      await expectClear(page, page.locator('.toolbar [data-action="toggle-chat"]'));
+      await expectClear(page, page.locator('#side-pane [data-action="toggle-chat"]'));
       await expect(page.locator('#detect-root .detect-card')).toBeVisible();
 
       await page.locator('#chat-input').fill('Cuộc họp chốt gì?');

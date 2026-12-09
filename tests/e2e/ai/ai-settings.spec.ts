@@ -136,7 +136,7 @@ test('AI-06 Lưu và dùng LM Studio: chọn model rồi lưu, thông báo "Đan
   await summarize(page);
   const calls = chatCalls(srv);
   expect(calls.map(c => [c.server, c.path, c.model])).toEqual([['lmstudio', '/v1/chat/completions', LMSTUDIO_MODELS[0]]]);
-  await expect(page.locator('.ver-info')).toContainText(`LM Studio · ${LMSTUDIO_MODELS[0]}`);
+  await expect(page.locator('.ver-pick')).toContainText(`LM Studio · ${LMSTUDIO_MODELS[0]}`);
 });
 
 test('Model AI bản web,nhà cung cấp đám mây: Kết nối tắt kèm lý do Cần bản desktop; ô key che, Xoá key qua hộp xác nhận', async ({ page }) => {

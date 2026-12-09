@@ -166,11 +166,11 @@ for (const p of PROVIDERS) {
     await openNote(page, SHORT_ID);
     await page.locator('.toolbar [data-action="enhance"]').click();
     await expect(enhancedTab(page)).toHaveAttribute('aria-selected', 'true', { timeout: 10_000 });
-    await expect(page.locator('.ver-info')).toContainText(`${p.name} · ${p.model}`);
-    await expect(page.locator('.ver-info')).not.toContainText('Sample');
+    await expect(page.locator('.ver-pick')).toContainText(`${p.name} · ${p.model}`);
+    await expect(page.locator('.ver-pick')).not.toContainText('Sample');
     await expectLayoutSane(page);
 
-    await page.locator('.toolbar [data-action="toggle-chat"]').click();
+    await page.locator('#side-pane [data-action="toggle-chat"]').click();
     await page.locator('#chat-input').fill('Cuộc họp chốt gì?');
     await page.locator('[data-form="chat"] button[type="submit"]').click();
     await expect(page.locator('#chat-log .bubble-ai .bubble-by').last()).toHaveText(`${p.name} · ${p.model}`, { timeout: 10_000 });

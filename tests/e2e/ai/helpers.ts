@@ -154,10 +154,23 @@ export async function seedLongModelVersions(page: Page) {
   await expect(page.locator('#view h1').first()).toBeVisible();
 }
 /** Mở ghi chú DONE_ID, tab Bản tóm tắt, bấm So sánh; chờ hộp hiện. */
+/** #186: Tóm tắt là nút trên thanh công cụ khi chưa có bản tóm tắt; đã có thì Tóm tắt lại nằm trong menu ⋯. */
+export async function clickSummarize(page: Page) {
+  const btn = page.locator('.toolbar [data-action="enhance"]');
+  if (await btn.count()) { await btn.click(); return; }
+  await page.locator('.toolbar [data-action="open-note-menu"]').click();
+  await page.locator('[role="menu"] [data-action="enhance"]').click();
+}
+/** #186: phiên bản chọn ở nút cạnh tab Tóm tắt; So sánh, Thử model khác, các bản nằm trong menu của nút đó. */
+export async function versionMenu(page: Page, action: 'ver-redo' | 'ver-compare' | 'ver-view', id?: string) {
+  await page.locator('[data-action="ver-menu"]').click();
+  const item = page.locator(`[role="menu"] [data-action="${action}"]${id ? `[data-id="${id}"]` : ''}`).first();
+  await item.click();
+}
 export async function openCompareModal(page: Page) {
   await openNote(page, DONE_ID);
   await enhancedTab(page).click();
-  await page.locator('[data-action="ver-compare"]').click();
+  await versionMenu(page, 'ver-compare');
   await expect(modal(page).locator('#modal-title')).toHaveText('Compare two summaries');
   await expect(modal(page).locator('.cmp-col .sel-box')).toHaveCount(2);
   // Hiệu ứng mở hộp (pop-in, scrim mờ dần) xong rồi mới đo hay chụp

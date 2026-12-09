@@ -18,7 +18,7 @@ async function failMic(page: Page, name: string) {
   await page.evaluate(n => { navigator.mediaDevices.getUserMedia = async () => { (window as any).__gum.calls++; throw new DOMException('fake', n); }; }, name);
 }
 
-test('TT-01 đang ghi ghi chú này: ⌘/Ctrl+Enter báo "Stop recording before summarizing.", không mở hộp tóm tắt', async ({ page }) => {
+test('TT-01 đang ghi ghi chú này: không có nút Tóm tắt (#186), ⌘/Ctrl+Enter báo "Stop recording before summarizing.", không mở hộp tóm tắt', async ({ page }) => {
   await openApp(page, { settings: { ...BASE_SETTINGS, ...LLM_READY } });
   await recordFromHome(page);
   // #187: nút Tóm tắt không hiện lúc đang ghi; phím tắt vẫn báo lý do

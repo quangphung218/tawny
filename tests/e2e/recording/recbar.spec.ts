@@ -47,7 +47,11 @@ test('RB-02 Mẫu, Hỏi, Xuất, … và Tóm tắt không có lúc đang ghi, 
   await page.locator('[data-action="rec-stop"]').click();
   await expect(page.locator('.modal #modal-title')).toHaveText('Review recording');
   await page.locator('[data-action="review-save"][data-then="none"]').click();
-  for (const a of HIDDEN_WHILE_REC) await expect(page.locator(`#view [data-action="${a}"]`)).toHaveCount(1);
+  // #186: Mẫu nằm trong menu ⋯, các nút còn lại hiện lại trên trang
+  for (const a of HIDDEN_WHILE_REC.filter(a => a !== 'open-template-picker')) await expect(page.locator(`#view [data-action="${a}"]`)).toHaveCount(1);
+  await page.locator('#view [data-action="open-note-menu"]').click();
+  await expect(page.locator('.menu[role="menu"] [data-action="open-template-picker"]')).toHaveCount(1);
+  await page.keyboard.press('Escape');
   await expect(page.locator('.rec-after')).toHaveCount(0);
   await expect(page.locator('#view .toolbar [data-action="rec-start"]')).toBeVisible();
 });

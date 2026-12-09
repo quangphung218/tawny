@@ -105,7 +105,7 @@ test('HD-05 qua tiến trình chính: câu trả lời của Ollama hiện dần
   await slot().locator('button[type="submit"]').click();
   await expect(page.locator('#toast-root')).toContainText('Now using Ollama.');
   await page.evaluate(() => { location.hash = '#/note/n-1on1-minh'; });
-  await page.locator('.toolbar [data-action="toggle-chat"]').click();
+  await page.locator('#side-pane [data-action="toggle-chat"]').click();
   await page.evaluate(() => {
     const texts: string[] = []; (window as any).__answer = texts;
     new MutationObserver(() => { const b = [...document.querySelectorAll('#chat-log .bubble-ai')].pop(); const t = b?.querySelector('.bubble-text, p')?.textContent || b?.textContent || ''; if (texts.at(-1) !== t) texts.push(t); })
