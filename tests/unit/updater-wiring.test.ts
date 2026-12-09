@@ -118,7 +118,7 @@ describe('setupUpdater: macOS (#198)', () => {
     const states: any[] = [];
     const ipc = await start(() => false, states);
     expect(h.au!.autoInstallOnAppQuit).toBe(false);
-    // Mạng lỗi lúc tải zip: lỗi network kèm phiên bản, có Release page
+    // Mạng lỗi lúc tải (latest-mac.yml): lỗi network kèm phiên bản, có Release page
     expect(await ipc('check')).toMatchObject({ mode: 'install', status: 'error', version: '0.2.0', error: 'network' });
     expect(h.au!.downloadUpdate).not.toHaveBeenCalled();
     expect(await ipc('restart')).toBe('not-ready');
@@ -127,13 +127,28 @@ describe('setupUpdater: macOS (#198)', () => {
     // Cài lúc thoát qua will-quit
     expect(h.appOn.some(([ev]) => ev === 'will-quit')).toBe(true);
   });
-  it('tải đúng URL của release trên GitHub (https, tag v<version>, tên file trong latest-mac.yml)', async () => {
+  it('tải latest-mac.yml rồi .sig từ release trên GitHub (https, tag v<version>); release không có .sig: lỗi signature, không tải zip', async () => {
     macBundle();
     const urls: string[] = [];
-    h.fetch = async url => { urls.push(url); throw new Error('offline'); };
+    h.fetch = async url => { urls.push(url); return url.endsWith('/latest-mac.yml') ? new Response('version: 0.2.0\nfiles: []\n') : new Response(null, { status: 404 }); };
     const ipc = await start(() => false);
-    await ipc('check');
-    expect(urls).toEqual(['https://github.com/quangphung218/tawny/releases/download/v0.2.0/Tawny-0.2.0-mac-arm64.zip']);
+    expect(await ipc('check')).toMatchObject({ mode: 'install', status: 'error', version: '0.2.0', error: 'signature' });
+    const base = 'https://github.com/quangphung218/tawny/releases/download/v0.2.0/';
+    expect(urls).toEqual([base + 'latest-mac.yml', base + 'latest-mac.yml.sig']);
+    // Như chế độ báo: Release page mở trang release
+    expect(await ipc('download')).toBe(true);
+  });
+  it('bản đóng gói bỏ qua TAWNY_UPDATE_PUBKEY: feed ký bằng khoá thử vẫn bị từ chối (signature)', async () => {
+    macBundle();
+    const { generateKeyPairSync, sign } = await import('node:crypto');
+    const k = generateKeyPairSync('ed25519');
+    const yml = Buffer.from('version: 0.2.0\nfiles: []\n');
+    process.env.TAWNY_UPDATE_PUBKEY = k.publicKey.export({ type: 'spki', format: 'pem' }) as string;
+    try {
+      h.fetch = async url => new Response(url.endsWith('/latest-mac.yml') ? yml : url.endsWith('.sig') ? sign(null, yml, k.privateKey).toString('base64') : null);
+      const ipc = await start(() => false);
+      expect(await ipc('check')).toMatchObject({ status: 'error', error: 'signature' });
+    } finally { delete process.env.TAWNY_UPDATE_PUBKEY; }
   });
   it.runIf(process.getuid?.() !== 0)('chạy từ thư mục không ghi được (DMG, /Applications của tài khoản thường): chỉ báo, nút Release page', async () => {
     const apps = macBundle(false);
@@ -191,19 +206,29 @@ describe('electron/main.ts truyền trạng thái ghi thật', () => {
 });
 
 describe('createMacInstaller: chạy script cài đúng một lần lúc thoát (#198)', () => {
-  async function installer(o: { extractFails?: boolean } = {}) {
+  /** Feed của release v0.2.0: latest-mac.yml ký bằng khoá thử (sig: '' = không có .sig), zip */
+  async function installer(o: { extractFails?: boolean; files?: unknown[]; feedVersion?: string; sig?: 'ok' | 'none' | 'other' } = {}) {
     const { createMacInstaller } = await import('../../electron/updater');
-    const { createHash } = await import('node:crypto');
+    const { createHash, generateKeyPairSync, sign } = await import('node:crypto');
     const zip = Buffer.from('zip bytes');
-    const files = [{ url: 'Tawny-0.2.0-mac-arm64.zip', sha512: createHash('sha512').update(zip).digest('base64'), size: zip.length }];
+    const files = o.files ?? [{ url: 'Tawny-0.2.0-mac-arm64.zip', sha512: createHash('sha512').update(zip).digest('base64'), size: zip.length }];
+    const yml = Buffer.from(JSON.stringify({ version: o.feedVersion ?? '0.2.0', files }));
+    const k = generateKeyPairSync('ed25519'), other = generateKeyPairSync('ed25519');
+    const sig = sign(null, yml, (o.sig === 'other' ? other : k).privateKey).toString('base64');
     const spawned: any[] = [];
     const quit = vi.fn();
+    const fetched: string[] = [];
     const m = createMacInstaller({
       bundle: path.join(dir, 'Tawny.app'), work: path.join(dir, 'work'), base: v => `https://github.com/o/r/releases/download/v${v}/`, allowHttp: false,
-      fetch: async url => Object.defineProperty(new Response(zip), 'url', { value: url }), quit, spawn: a => { spawned.push(a); }, arch: 'arm64',
+      fetch: async url => {
+        fetched.push(url.replace(/^.*\//, ''));
+        const body = url.endsWith('/latest-mac.yml') ? yml : url.endsWith('.sig') ? (o.sig === 'none' ? null : sig) : zip;
+        return Object.defineProperty(new Response(body, { status: body === null ? 404 : 200 }), 'url', { value: url });
+      },
+      quit, spawn: a => { spawned.push(a); }, arch: 'arm64', key: k.publicKey,
       extract: async ({ stagedDir }) => { if (o.extractFails) throw Object.assign(new Error('codesign'), { kind: 'verify' }); return path.join(stagedDir, 'Tawny.app'); },
     });
-    return { m, files, spawned, quit };
+    return { m, spawned, quit, fetched };
   }
   it('chưa tải xong: thoát không chạy script, Restart không thoát', async () => {
     const { m, spawned, quit } = await installer();
@@ -212,9 +237,11 @@ describe('createMacInstaller: chạy script cài đúng một lần lúc thoát 
     expect(quit).not.toHaveBeenCalled();
   });
   it('will-quit phát hai lần (listener whisper gọi lại app.quit()): script chạy một lần, không mở lại app', async () => {
-    const { m, files, spawned } = await installer();
+    const { m, spawned, fetched } = await installer();
     const reports: unknown[] = [];
-    await m.download('0.2.0', files, r => reports.push(r));
+    await m.download('0.2.0', r => reports.push(r));
+    // latest-mac.yml và chữ ký trước, zip sau
+    expect(fetched).toEqual(['latest-mac.yml', 'latest-mac.yml.sig', 'Tawny-0.2.0-mac-arm64.zip']);
     expect(reports.at(-1)).toEqual({ verifying: true });
     m.onWillQuit(); m.onWillQuit();
     expect(spawned).toHaveLength(1);
@@ -223,29 +250,58 @@ describe('createMacInstaller: chạy script cài đúng một lần lúc thoát 
     expect(readdirSync(path.join(dir, 'work')).filter(n => n.endsWith('.zip'))).toEqual([]);
   });
   it('Restart to update: thoát, script mở lại app', async () => {
-    const { m, files, spawned, quit } = await installer();
-    await m.download('0.2.0', files, () => {});
+    const { m, spawned, quit } = await installer();
+    await m.download('0.2.0', () => {});
     m.restart();
     expect(quit).toHaveBeenCalledTimes(1);
     m.onWillQuit();
     expect(spawned[0]).toMatchObject({ relaunch: true });
   });
   it('tắt máy hay đăng xuất: không cài lúc thoát', async () => {
-    const { m, files, spawned } = await installer();
-    await m.download('0.2.0', files, () => {});
+    const { m, spawned } = await installer();
+    await m.download('0.2.0', () => {});
     m.onShutdown(); m.onWillQuit();
     expect(spawned).toEqual([]);
   });
   it('kiểm bundle hỏng: lỗi verify, không có gì để cài, xoá zip', async () => {
-    const { m, files, spawned } = await installer({ extractFails: true });
-    await expect(m.download('0.2.0', files, () => {})).rejects.toMatchObject({ kind: 'verify' });
+    const { m, spawned } = await installer({ extractFails: true });
+    await expect(m.download('0.2.0', () => {})).rejects.toMatchObject({ kind: 'verify' });
     m.onWillQuit();
     expect(spawned).toEqual([]);
     expect(readdirSync(path.join(dir, 'work'))).toEqual([]);
   });
-  it('latest-mac.yml không có zip hợp lệ: lỗi verify, không tải', async () => {
-    const { m } = await installer();
-    await expect(m.download('0.2.0', [{ url: '../x.zip', sha512: 'a', size: 1 }], () => {})).rejects.toMatchObject({ kind: 'verify' });
+  it('latest-mac.yml đã ký không có zip hợp lệ (../x.zip): lỗi verify, không tải', async () => {
+    const { m, fetched } = await installer({ files: [{ url: '../x.zip', sha512: 'a', size: 1 }] });
+    await expect(m.download('0.2.0', () => {})).rejects.toMatchObject({ kind: 'verify' });
+    expect(fetched).toEqual(['latest-mac.yml', 'latest-mac.yml.sig']);
+  });
+  it.each([['none', 'thiếu .sig'], ['other', 'ký bằng khoá khác']] as const)('chữ ký %s (%s): lỗi signature, không tải zip, không cài lúc thoát', async (sig, _why) => {
+    const { m, spawned, fetched } = await installer({ sig });
+    await expect(m.download('0.2.0', () => {})).rejects.toMatchObject({ kind: 'signature' });
+    expect(fetched).toEqual(['latest-mac.yml', 'latest-mac.yml.sig']);
+    m.onWillQuit();
+    expect(spawned).toEqual([]);
+  });
+  it('latest-mac.yml đã ký của bản khác (0.1.9 đặt trong release v0.2.0): lỗi verify, không tải zip', async () => {
+    const { m, fetched } = await installer({ feedVersion: '0.1.9' });
+    await expect(m.download('0.2.0', () => {})).rejects.toMatchObject({ kind: 'verify', message: expect.stringContaining('0.1.9') });
+    expect(fetched).toEqual(['latest-mac.yml', 'latest-mac.yml.sig']);
+  });
+  it('bỏ updateInfo.files của electron-updater: zip lấy từ file đã ký, sha512 sai trong file đã ký thì verify', async () => {
+    const { m } = await installer({ files: [{ url: 'Tawny-0.2.0-mac-arm64.zip', sha512: 'AAAA', size: 9 }] });
+    await expect(m.download('0.2.0', () => {})).rejects.toMatchObject({ kind: 'verify', message: 'sha512 mismatch' });
+  });
+});
+
+describe('updateKey: khoá kiểm chữ ký', () => {
+  it('mặc định khoá nhúng; TAWNY_UPDATE_PUBKEY (PEM) thay khi chạy từ mã nguồn; PEM hỏng thì null (mọi chữ ký sai)', async () => {
+    const { updateKey } = await import('../../electron/updater');
+    const { UPDATE_PUBLIC_KEY } = await import('../../electron/update-key');
+    const { createPublicKey, generateKeyPairSync } = await import('node:crypto');
+    expect(updateKey('')!.equals(createPublicKey(UPDATE_PUBLIC_KEY))).toBe(true);
+    const k = generateKeyPairSync('ed25519').publicKey;
+    expect(updateKey(k.export({ type: 'spki', format: 'pem' }) as string)!.equals(k)).toBe(true);
+    expect(updateKey('garbage')).toBeNull();
   });
 });
 

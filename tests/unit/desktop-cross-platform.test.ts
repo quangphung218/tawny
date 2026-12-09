@@ -117,6 +117,20 @@ describe('Cài đặt › Updates', () => {
     expect(h.querySelector('[data-action="updates-download"]')!.textContent).toContain(t('updates.download'));
     expect(h.querySelector('[data-action="updates-restart"]')).toBeNull();
   });
+  it('macOS, chữ ký latest-mac.yml thiếu hay sai (signature): câu lý do, Release page là nút chính, Check now thay Retry', () => {
+    desktop('darwin', { updates: updates() });
+    updatesUi.state = { auto: true, mode: 'install', status: 'error', current: '0.1.0', version: '0.2.0', error: 'signature' };
+    const h = settings();
+    expect(h.querySelector('#s-updates')!.textContent).toContain(t('updates.error.signature', { version: '0.2.0' }));
+    const release = h.querySelector('[data-action="updates-download"]')!;
+    expect(release.textContent).toContain(t('updates.download'));
+    expect(release.classList.contains('btn-primary')).toBe(true);
+    const check = h.querySelector('[data-action="updates-check"]')!;
+    expect(check.textContent).toContain(t('updates.checkNow'));
+    expect(check.textContent).not.toContain(t('updates.retry'));
+    expect(check.getAttribute('aria-disabled')).toBeNull();
+    expect(h.querySelector('[data-action="updates-restart"]')).toBeNull();
+  });
   it('lỗi lúc kiểm, chưa biết phiên bản: câu chung, chỉ Check now', () => {
     desktop('win32', { updates: updates() });
     updatesUi.state = { auto: true, mode: 'install', status: 'error', current: '0.1.0' };

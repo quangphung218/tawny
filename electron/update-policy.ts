@@ -13,8 +13,9 @@
 export type UpdateMode = 'install' | 'notify';
 export type UpdateStatus = 'disabled' | 'idle' | 'checking' | 'none' | 'available' | 'downloading' | 'verifying' | 'ready' | 'error';
 /** Lý do lỗi tải hay cài (status error có version). Không có: lỗi lúc kiểm (mạng, GitHub) */
-export type UpdateErrorKind = 'network' | 'verify' | 'disk' | 'install';
-export const UPDATE_ERROR_KINDS: readonly UpdateErrorKind[] = ['network', 'verify', 'disk', 'install'];
+/** signature: macOS, latest-mac.yml thiếu hay sai chữ ký (electron/update-key.ts). Không tự cài, chỉ báo và mở trang release */
+export type UpdateErrorKind = 'network' | 'verify' | 'disk' | 'install' | 'signature';
+export const UPDATE_ERROR_KINDS: readonly UpdateErrorKind[] = ['network', 'verify', 'disk', 'install', 'signature'];
 /** Lỗi có lý do; lỗi khác (mạng của electron-updater, lỗi lạ) tính là network */
 export class UpdateError extends Error {
   constructor(readonly kind: UpdateErrorKind, message: string) { super(message); this.name = 'UpdateError'; }
@@ -90,7 +91,8 @@ export interface UpdateDeps {
   current: string;
   /** Hỏi nguồn cập nhật; trả phiên bản mới nhất đã phát hành, null nếu không có. Lỗi mạng thì ném */
   check(): Promise<{ version: string } | null>;
-  /** Tải bản mới (chế độ install) và kiểm: sha512 theo latest*.yml (electron-updater, hay mac-update.ts trên macOS). report
+  /** Tải bản mới (chế độ install) và kiểm: sha512 theo latest*.yml (electron-updater, hay mac-update.ts trên macOS, sau khi
+      kiểm chữ ký latest-mac.yml). report
       báo % và lúc bắt đầu kiểm. Lỗi có lý do thì ném UpdateError */
   download(version: string, report: (r: DownloadReport) => void): Promise<void>;
   /** Thoát và cài bản đã tải */
@@ -184,6 +186,8 @@ export function createUpdateController(d: UpdateDeps) {
       if (shown && !isNewer(found.version, shown)) return;
       // Bản vừa cài hỏng: tự kiểm giữ lỗi cài, không tải lại; Check now / Retry thì thử lại
       if (blocked && !manual && !isNewer(found.version, blocked)) return;
+      // Bản này thiếu hay sai chữ ký: tự kiểm giữ trạng thái báo (Release page), không tải lại; Check now hay bản mới hơn thì thử
+      if (status === 'error' && error === 'signature' && version && !manual && !isNewer(found.version, version)) return;
       blocked = undefined;
       version = found.version;
       if (d.mode === 'notify') { set('available'); return; }

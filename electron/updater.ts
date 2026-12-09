@@ -2,7 +2,9 @@ import { existsSync, readFileSync, realpathSync, renameSync, rmSync, writeFileSy
 import path from 'node:path';
 import { app, ipcMain, net, powerMonitor, shell, type BrowserWindow } from 'electron';
 import { appImagePath, devEnv } from './launch-guard.js';
-import { canSelfUpdate, cleanupAfterInstall, downloadZip, extractAndCheck, githubBase, pickZip, spawnInstall, WORK_DIR, zipUrl, type InstallArgs, type SelfUpdate } from './mac-update.js';
+import type { KeyObject } from 'node:crypto';
+import { canSelfUpdate, cleanupAfterInstall, downloadZip, extractAndCheck, fetchSignedFeed, githubBase, pickZip, spawnInstall, WORK_DIR, zipUrl, type InstallArgs, type SelfUpdate } from './mac-update.js';
+import { publicKeyOf, UPDATE_PUBLIC_KEY } from './update-key.js';
 import { createUpdateController, releaseUrl, updateMode, UpdateError, type DownloadReport, type UpdateController, type UpdateState } from './update-policy.js';
 
 /* Cập nhật tự động qua GitHub Releases của repo này (electron-updater, provider github trong electron-builder.yml).
@@ -11,10 +13,12 @@ import { createUpdateController, releaseUrl, updateMode, UpdateError, type Downl
    - Release còn draft thì electron-updater không thấy; bấm Publish trên GitHub là phát hành.
    - Windows, AppImage: electron-updater tải và kiểm sha512 theo latest*.yml, cài bằng quitAndInstall (hay lúc thoát).
    - macOS: electron-updater chỉ kiểm có bản mới; electron/mac-update.ts tải zip, kiểm và thay bundle lúc thoát (#198), vì
-     Squirrel.Mac từ chối app ký ad-hoc. App chạy từ DMG hay thư mục không ghi được thì chỉ báo và mở trang release.
+     Squirrel.Mac từ chối app ký ad-hoc. Trước khi tải zip, kiểm chữ ký Ed25519 của latest-mac.yml (electron/update-key.ts).
+     App chạy từ DMG hay thư mục không ghi được, hay chữ ký thiếu hoặc sai, thì chỉ báo và mở trang release.
    - Không nhận bản thấp hơn (allowDowngrade false) hay bằng bản đang chạy (isNewer ở update-policy.ts).
    - e2e (chạy từ mã nguồn): TAWNY_UPDATE_FEED (http loopback chứa latest-mac.yml và zip) và TAWNY_UPDATE_TARGET (bundle giả để
-     thay). Thiếu một trong hai thì không bật: không bao giờ thay Electron.app trong node_modules. Bản đóng gói bỏ qua (devEnv). */
+     thay). Thiếu một trong hai thì không bật: không bao giờ thay Electron.app trong node_modules. TAWNY_UPDATE_PUBKEY: khoá công
+     khai thử (PEM) thay khoá nhúng, để e2e ký feed bằng khoá sinh lúc chạy. Bản đóng gói bỏ qua cả ba (devEnv). */
 
 // Khớp publish trong electron-builder.yml (nút Release page mở trang release ở đây)
 export const REPO = { owner: 'quangphung218', repo: 'tawny' };
@@ -45,6 +49,10 @@ export function testFeed(feed = devEnv('TAWNY_UPDATE_FEED'), target = devEnv('TA
   return { url: feed.replace(/\/?$/, '/'), target };
 }
 
+/** Khoá kiểm chữ ký latest-mac.yml: khoá nhúng trong app; chạy từ mã nguồn (dev, e2e) thì TAWNY_UPDATE_PUBKEY (PEM) nếu có.
+    Bản đóng gói bỏ qua biến (devEnv). */
+export function updateKey(pem = devEnv('TAWNY_UPDATE_PUBKEY')) { return publicKeyOf(pem || UPDATE_PUBLIC_KEY); }
+
 /** Bundle đang chạy (đường dẫn thật) hay bundle giả của e2e: thay được không */
 function macSelfUpdate(feed: ReturnType<typeof testFeed>): SelfUpdate {
   let exec = feed ? path.join(feed.target, 'Contents', 'MacOS', 'Tawny') : process.execPath;
@@ -57,13 +65,19 @@ export function createMacInstaller(o: {
   bundle: string; work: string; base: (version: string) => string; allowHttp: boolean;
   fetch: (url: string) => Promise<Response>; quit: () => void; spawn?: (a: InstallArgs) => void; arch?: string;
   extract?: typeof extractAndCheck;
+  /** Khoá công khai kiểm chữ ký latest-mac.yml; null (PEM dev hỏng) thì mọi chữ ký đều sai */
+  key: KeyObject | null;
 }) {
   let staged: { app: string; version: string } | null = null;
   let relaunch = false, spawned = false, shuttingDown = false;
   return {
-    async download(version: string, files: unknown, report: (r: DownloadReport) => void) {
+    /** Tải latest-mac.yml đã ký của version, rồi zip trong đó. Không dùng dữ liệu chưa ký của electron-updater */
+    async download(version: string, report: (r: DownloadReport) => void) {
       staged = null;
-      const file = pickZip(files, o.arch ?? process.arch);
+      const feed = await fetchSignedFeed({ base: o.base(version), fetch: o.fetch, key: o.key, allowHttp: o.allowHttp });
+      // File đã ký của bản khác (đặt nhầm vào release này): không cài
+      if (feed.version.replace(/^v/, '') !== version.replace(/^v/, '')) throw new UpdateError('verify', `signed latest-mac.yml is ${feed.version}, expected ${version}`);
+      const file = pickZip(feed.files, o.arch ?? process.arch);
       if (!file) throw new UpdateError('verify', 'no zip in latest-mac.yml');
       const zip = path.join(o.work, file.url);
       await downloadZip({ url: zipUrl(o.base(version), file.url), dest: zip, file, fetch: o.fetch, allowHttp: o.allowHttp, onPercent: p => report({ percent: p }) });
@@ -122,6 +136,7 @@ export function setupUpdater(o: { isAppUrl: (url: string) => boolean; recording:
       allowHttp: !!feed,
       fetch: url => net.fetch(url, { redirect: 'follow' }),
       quit: () => app.quit(),
+      key: updateKey(),
     }) : null;
     // Lần cài trước: bản này đã chạy lên (script bỏ bản cũ), hay script đã trả bản cũ về
     const after = mac?.ok ? cleanupAfterInstall({ work: path.join(app.getPath('userData'), WORK_DIR), bundle: mac.bundle, version: app.getVersion() }) : {};
@@ -138,18 +153,16 @@ export function setupUpdater(o: { isAppUrl: (url: string) => boolean; recording:
       app.on('will-quit', () => macInstall.onWillQuit());
       powerMonitor.on('shutdown', () => macInstall.onShutdown());
     }
-    let files: unknown = null;
     controller = createUpdateController({
       mode,
       current: app.getVersion(),
       rolledBack: after.rolledBack,
       async check() {
         const r = await autoUpdater.checkForUpdates();
-        files = r?.updateInfo?.files ?? null;
         return r?.updateInfo?.version ? { version: r.updateInfo.version } : null;
       },
       async download(version, report) {
-        if (macInstall) { await macInstall.download(version, files, report); return; }
+        if (macInstall) { await macInstall.download(version, report); return; }
         // Windows, AppImage: electron-updater báo % qua download-progress
         const onProgress = (p: { percent?: number }) => { if (typeof p?.percent === 'number') report({ percent: p.percent }); };
         autoUpdater.on('download-progress', onProgress);

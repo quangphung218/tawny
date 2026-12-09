@@ -20,6 +20,7 @@ export default {
   'error.verify': 'Version {version} failed verification and was not installed.',
   'error.disk': 'Not enough disk space to download version {version}.',
   'error.install': 'Couldn’t install version {version}. Tawny kept the current version.',
+  'error.signature': 'Version {version} has no valid Tawny update signature, so it was not installed. Download it from the release page.',
   restart: 'Restart to update',
   retry: 'Retry',
   download: 'Release page',
