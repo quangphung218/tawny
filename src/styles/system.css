@@ -128,8 +128,7 @@
 :where([data-ds="calm"]) .badge > .icon { display: none; }
 :where([data-ds="calm"]) .badge-done { --dot: var(--dot-done); } :where([data-ds="calm"]) .badge-raw { --dot: var(--dot-raw); } :where([data-ds="calm"]) .badge-soon, :where([data-ds="calm"]) .badge-next { --dot: var(--dot-soon); }
 :where([data-ds="calm"]) .badge-live { --dot: var(--dot-live); } :where([data-ds="calm"]) .badge-later { --dot: var(--dot-later); } :where([data-ds="calm"]) .badge-brand { --dot: var(--dot-brand); }
-:where([data-ds="calm"]) .badge-done, :where([data-ds="calm"]) .badge-raw, :where([data-ds="calm"]) .badge-soon, :where([data-ds="calm"]) .badge-next, :where([data-ds="calm"]) .badge-live, :where([data-ds="calm"]) .badge-later, :where([data-ds="calm"]) .badge-brand, :where([data-ds="calm"]) .badge-sample { background: transparent; color: var(--ink-2); }
-:where([data-ds="calm"]) .badge-sample { min-height: 0; padding: 0; border: 0; }
+:where([data-ds="calm"]) .badge-done, :where([data-ds="calm"]) .badge-raw, :where([data-ds="calm"]) .badge-soon, :where([data-ds="calm"]) .badge-next, :where([data-ds="calm"]) .badge-live, :where([data-ds="calm"]) .badge-later, :where([data-ds="calm"]) .badge-brand { background: transparent; color: var(--ink-2); }
 :where([data-ds="calm"]) .search-hit .search-field { min-height: 0; padding: 0; border: 0; background: transparent; }
 :where([data-ds="calm"]) .tag { border: 1px solid var(--line); font-size: var(--t-meta); }
 

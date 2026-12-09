@@ -2,7 +2,7 @@ import { esc, icon } from '../core/dom';
 import { fmtDate } from '../core/format';
 import { rec, state, ui } from '../core/state';
 import { allActions } from '../data/query';
-import { mascot, sampleBadge } from '../shell/widgets';
+import { mascot } from '../shell/widgets';
 import { t } from '../i18n';
 
 /* =====================================================================
@@ -33,7 +33,7 @@ export function renderTasks() {
     ${!all.length ? tasksEmpty() : `<div class="task-toolbar">
       <div class="filters" role="group" aria-label="${t('tasks.status')}" style="margin:0">${stChip('open', t('tasks.status.open'), openCount)}${stChip('done', t('tasks.status.done'), scoped.length - openCount)}${stChip('all', t('tasks.status.all'), scoped.length)}</div>
     </div>
-    ${groups.length ? groups.map(g => `<div class="task-group-title"><h2 class="od-fill"><a class="group-link" href="#/note/${esc(g.note.id)}">${esc(g.note.title)}</a></h2>${sampleBadge(g.note)}<span class="small muted od-nowrap">${fmtDate(g.note.date)}</span></div><ul class="list stagger">${g.items.map(row).join('')}</ul>`).join('') + moreBtn
+    ${groups.length ? groups.map(g => `<div class="task-group-title"><h2 class="od-fill"><a class="group-link" href="#/note/${esc(g.note.id)}">${esc(g.note.title)}</a></h2><span class="small muted od-nowrap">${fmtDate(g.note.date)}</span></div><ul class="list stagger">${g.items.map(row).join('')}</ul>`).join('') + moreBtn
       : `<div class="empty">${mascot(ui.tasksStatus === 'open' ? 'done' : 'sleep')}<h2>${emptyText[0]}</h2><p>${emptyText[1]}</p>${ui.tasksStatus !== 'all' ? `<button class="btn" data-action="tasks-status" data-value="all">${t('tasks.showAll')}</button>` : `<a class="btn btn-primary" href="#/notes">${t('tasks.openNotes')}</a>`}</div>`}`}
   </section>`;
 }

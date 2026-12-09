@@ -33,7 +33,6 @@ export default {
   'status.ongoing': 'In progress',
   'status.later': 'At {time}',
   'status.empty': 'Empty',
-  sampleBadge: 'Sample',
   noFolder: 'No folder',
   people: '{count, plural, one {# person} other {# people}}',
 } satisfies Record<string, string>;

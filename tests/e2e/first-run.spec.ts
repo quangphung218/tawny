@@ -105,24 +105,21 @@ test('Xoá dữ liệu mẫu: các màn hiện trạng thái rỗng, Hoàn tác 
   } finally { await ctx.close(); }
 });
 
-test('nhãn Mẫu hiện ở Ghi chú và Việc cần làm (Trang chủ đã có dải mẫu); xoá dữ liệu mẫu thì hết nhãn', async ({ browser }) => {
+test('dữ liệu mẫu chỉ báo một lần ở dải đầu Trang chủ, không gắn nhãn Mẫu từng dòng (#191); xoá dữ liệu mẫu thì hết dải', async ({ browser }) => {
   const { ctx, page, errors } = await openPage(browser);
   try {
     await onboard(page);
     const sample = page.locator('.badge-sample');
-    // #188: khối Hôm nay không lặp nhãn Mẫu ở từng dòng
     await expect(page.locator('.today-row').first()).toBeVisible();
-    await expect(page.locator('.today-row .badge-sample')).toHaveCount(0);
+    await expect(banner(page)).toBeVisible();
+    await expect(sample).toHaveCount(0);
 
-    await page.evaluate(() => { location.hash = '#/notes'; });
-    await expect(page.locator('.note-row .badge-sample').first()).toBeVisible();
-    // Mỗi hàng ghi chú mẫu đều có nhãn chữ "Mẫu"
-    const rows = await page.locator('.note-row').count();
-    await expect(page.locator('.note-row .badge-sample')).toHaveCount(rows);
-    await expect(page.locator('.note-row').first()).toContainText('Sample');
-
-    await page.evaluate(() => { location.hash = '#/tasks'; });
-    await expect(page.locator('.task-group-title .badge-sample').first()).toHaveText('Sample');
+    for (const [hash, row] of [['#/notes', '.note-row'], ['#/tasks', '.task-group-title']]) {
+      await page.evaluate(h => { location.hash = h; }, hash);
+      await expect(page.locator(row).first()).toBeVisible();
+      await expect(sample).toHaveCount(0);
+      await expect(page.locator(row).filter({ hasText: /\bSample\b/ })).toHaveCount(0);
+    }
 
     await page.evaluate(() => { location.hash = '#/home'; });
     await banner(page).getByRole('button', { name: 'Delete sample data' }).click();

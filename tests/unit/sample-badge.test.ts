@@ -5,77 +5,50 @@ import { rec, replaceState, state, ui } from '../../src/core/state';
 import { makeNotes } from '../../src/data/sample';
 import { fresh } from '../../src/data/store';
 import { render } from '../../src/router';
-import { noteRow, sampleBadge, statusBadge } from '../../src/shell/widgets';
+import { noteRow, statusBadge } from '../../src/shell/widgets';
 
-// Nhãn "Mẫu" (design/first-run.md mục 1, 3): chỉ trên ghi chú mẫu và chỉ khi có settings.firstRun.
+// #191: ghi chú mẫu không có nhãn "Mẫu" trên từng dòng. Dải dữ liệu mẫu ở Trang chủ nói một lần là đủ.
 function open(hash: string) { history.replaceState(null, '', hash); render(); }
-const $ = (s: string) => document.querySelector<HTMLElement>(s);
 const $$ = (s: string) => [...document.querySelectorAll<HTMLElement>(s)];
 const own = (id: string, extra: Record<string, any> = {}) => ({ ...makeNotes()[0], id, title: 'Họp của tôi', ...extra });
-const ownRow = () => $$('.note-row').find(r => r.getAttribute('href') === '#/note/n-mine')!;
 
 beforeEach(() => {
   freezeTime(); mem.clear(); mountApp();
   replaceState(fresh()); state.settings.onboarded = true;
   Object.assign(rec, { active: false, noteId: null, fromCard: false });
   Object.assign(ui, { current: null, scroll: {}, searchQuery: '', notesFilter: 'all', notesFolder: 'all', tasksStatus: 'all' });
-  // Ghi chú tự tạo có lịch hôm nay và có việc, để có mặt ở mọi chỗ gắn nhãn
+  // Ghi chú tự tạo có lịch hôm nay và có việc, để có mặt ở mọi chỗ từng gắn nhãn
   const base = makeNotes().find(n => n.enhanced && n.enhanced.actions.length)!;
   state.notes.push(own('n-mine', { date: todayISO(), calendar: true, start: '23:00', end: '23:30', enhanced: JSON.parse(JSON.stringify(base.enhanced)) }) as any);
 });
 afterEach(() => { vi.clearAllTimers(); vi.useRealTimers(); });
 
-describe('có firstRun (vừa qua ob-finish)', () => {
-  beforeEach(() => { state.settings.firstRun = { dismissed: false, done: {} }; });
+describe.each([
+  ['có firstRun (vừa qua ob-finish)', true],
+  ['không có firstRun (dữ liệu cũ)', false],
+])('%s', (_label, firstRun) => {
+  beforeEach(() => { if (firstRun) state.settings.firstRun = { dismissed: false, done: {} }; });
 
-  it('hàng ghi chú mẫu có nhãn chữ "Mẫu" đứng trước nhãn trạng thái; ghi chú tự tạo thì không', () => {
+  it('Trang chủ, Ghi chú, Việc cần làm: không dòng nào có nhãn Mẫu', () => {
+    for (const hash of ['#/home', '#/notes', '#/tasks']) {
+      open(hash);
+      expect($$('.note-row, .today-row, .task-group-title').length, hash).toBeGreaterThan(0);
+      expect(document.body.innerHTML, hash).not.toMatch(/badge-sample|row-badges/);
+    }
     open('#/notes');
-    const sampleRow = $$('.note-row').find(r => r !== ownRow())!;
-    const badges = sampleRow.querySelectorAll('.row-badges > .badge');
-    expect(badges[0].classList.contains('badge-sample')).toBe(true);
-    expect(badges[0].textContent).toBe('Sample');
-    expect(badges).toHaveLength(2);
-    expect(ownRow().querySelector('.badge-sample')).toBeNull();
-    expect(ownRow().querySelector('.row-badges')).toBeNull();
-  });
-
-  it('khối Hôm nay ở Trang chủ (#188): không dòng nào có nhãn Mẫu, dải dữ liệu mẫu ở đầu màn đã nói', () => {
-    open('#/home');
-    const rows = $$('.today-row');
-    expect(rows.some(c => c.textContent!.includes('Họp của tôi'))).toBe(true);
-    expect(rows.length).toBeGreaterThan(1);
-    for (const c of rows) expect(c.querySelector('.badge-sample')).toBeNull();
-    expect(document.querySelector('.sample-bar')).not.toBeNull();
-  });
-
-  it('tiêu đề nhóm ở Việc cần làm: nhóm của ghi chú mẫu có nhãn, nhóm tự tạo không', () => {
+    for (const r of $$('.note-row')) expect(r.querySelector('.od-fixed')!.textContent).not.toContain('Sample');
     open('#/tasks');
-    const groups = $$('.task-group-title');
-    const mine = groups.find(g => g.querySelector('a[href="#/note/n-mine"]'))!;
-    const samples = groups.filter(g => g !== mine);
-    expect(samples.length).toBeGreaterThan(0);
-    for (const g of samples) expect(g.querySelector('.badge-sample')?.textContent).toBe('Sample');
-    expect(mine.querySelector('.badge-sample')).toBeNull();
+    for (const g of $$('.task-group-title')) expect(g.textContent).not.toContain('Sample');
   });
 
-  it('sampleBadge chỉ trả nhãn cho ghi chú mẫu', () => {
-    expect(sampleBadge(makeNotes()[0])).toBe('<span class="badge badge-sample">Sample</span>');
-    expect(sampleBadge({ id: 'n-mine' })).toBe('');
+  it('noteRow của ghi chú mẫu: chỉ một nhãn trạng thái trong .od-fixed', () => {
+    const n = makeNotes()[0];
+    expect(noteRow(n)).toContain(`<span class="od-fixed">${statusBadge(n)}</span>`);
   });
 });
 
-describe('không có firstRun (dữ liệu cũ, fixture parity)', () => {
-  it('không màn nào có nhãn Mẫu', () => {
-    for (const hash of ['#/home', '#/notes', '#/tasks']) {
-      open(hash);
-      expect($('.badge-sample'), hash).toBeNull();
-      expect($('.row-badges'), hash).toBeNull();
-    }
-  });
-
-  it('noteRow giữ nguyên markup cũ: chỉ một nhãn trạng thái trong .od-fixed', () => {
-    const n = makeNotes()[0];
-    expect(sampleBadge(n)).toBe('');
-    expect(noteRow(n)).toContain(`<span class="od-fixed">${statusBadge(n)}</span>`);
-  });
+it('dải dữ liệu mẫu vẫn ở Trang chủ khi có firstRun', () => {
+  state.settings.firstRun = { dismissed: false, done: {} };
+  open('#/home');
+  expect(document.querySelector('.sample-bar')).not.toBeNull();
 });
