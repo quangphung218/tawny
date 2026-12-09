@@ -1,10 +1,10 @@
 # Phát triển Tawny
 
-Tawny là app ghi chú cuộc họp cá nhân, giao diện tiếng Việt. App ghi âm, chuyển giọng nói thành chữ bằng whisper.cpp chạy trên máy, rồi nhờ một model AI tóm tắt và rút ra việc cần làm. Dữ liệu lưu trên máy, không có máy chủ riêng.
+Tawny là app ghi chú cuộc họp cá nhân, giao diện tiếng Việt. App ghi âm và chuyển giọng nói thành chữ bằng whisper.cpp chạy trên máy. Sau đó một model AI tóm tắt và rút ra việc cần làm. Dữ liệu lưu trên máy, không có máy chủ riêng.
 
-Mã nguồn là một app web (Vite + TypeScript) bọc trong Electron để thành app macOS. Bản đóng gói hiện chỉ cho Mac chip Apple (arm64), ký ad-hoc, chưa notarize: chỉ chạy được trên máy đã build ra nó.
+Mã nguồn là một app web (Vite + TypeScript) bọc trong Electron để thành app macOS. Bản đóng gói hiện chỉ cho Mac chip Apple (arm64), ký ad-hoc, chưa notarize. Bản này chỉ chạy được trên máy đã build ra nó.
 
-Trang này dành cho người phát triển (tiếng Việt). Bản tiếng Anh ngắn hơn: [README](../README.md), [CONTRIBUTING](../CONTRIBUTING.md). Người dùng app đọc [Hướng dẫn sử dụng](huong-dan-su-dung.md).
+Trang này dành cho người phát triển: cài đặt, chạy, đóng gói và kiểm thử app. Bản tiếng Anh ngắn hơn: [README](../README.md), [CONTRIBUTING](../CONTRIBUTING.md). Người dùng app đọc [Hướng dẫn sử dụng](huong-dan-su-dung.md).
 
 ## Mục lục
 
@@ -28,7 +28,7 @@ Trang này dành cho người phát triển (tiếng Việt). Bản tiếng Anh 
 - `curl` (có sẵn trên macOS), cần cho `scripts/fetch-whisper.sh`.
 - Tuỳ chọn: [Ollama](https://ollama.com/download) hoặc LM Studio để tóm tắt thật.
 
-Chỉ chạy bản web (`npm run dev`) và test đơn vị thì chỉ cần Node.
+Nếu chỉ chạy bản web (`npm run dev`) và test đơn vị, chỉ cần Node.
 
 ## Cài đặt
 
@@ -71,23 +71,32 @@ Lần đầu chạy bản desktop từ mã nguồn:
 
 ## whisper.cpp (lời thoại)
 
-Bản desktop tự chạy `whisper-server` của whisper.cpp khi cần tạo lời thoại và tắt sau 10 phút rảnh (biến dev `TAWNY_WHISPER_IDLE_MS` rút ngắn cho e2e). Lúc dev, whisper.cpp chạy thẳng trên Mac, không qua Docker: Docker trên Mac chạy trong máy ảo Linux, không dùng được micro và GPU Metal.
+Bản desktop tự chạy `whisper-server` của whisper.cpp khi cần tạo lời thoại. Server tắt sau 10 phút rảnh (biến dev `TAWNY_WHISPER_IDLE_MS` rút ngắn thời gian này cho e2e).
+
+Lúc dev, whisper.cpp chạy thẳng trên Mac, không qua Docker. Docker trên Mac chạy trong máy ảo Linux, nên không dùng được micro và GPU Metal.
 
 Có hai cách lấy whisper.cpp:
 
 | Cách | Lệnh | Kết quả | Model mặc định |
 | --- | --- | --- | --- |
 | Cho dev | `npm run whisper:dev` | `resources/whisper-dev/` | `ggml-small-q5_1.bin` (khoảng 190 MB) |
-| Build tĩnh để đóng gói | `bash scripts/fetch-whisper.sh` | `resources/whisper/` | `ggml-large-v3-turbo-q5_0.bin` (khoảng 550 MB) |
+| Build tĩnh để đóng gói | `bash scripts/fetch-whisper.sh` | `resources/whisper/` | `ggml-large-v3-turbo-q5_0.bin` (khoảng 550 MB), chỉ dùng khi chạy từ mã nguồn. `WHISPER_MODEL=none` để không tải |
 
-- Đổi model bằng `WHISPER_MODEL`, ví dụ `WHISPER_MODEL=ggml-large-v3-turbo-q5_0.bin npm run whisper:dev`.
+- Đổi model bằng `WHISPER_MODEL`, ví dụ `WHISPER_MODEL=ggml-large-v3-turbo-q5_0.bin npm run whisper:dev`. Biến này chỉ có tác dụng với `whisper:dev` và `fetch-whisper.sh`, không có tác dụng với `dist:*`.
+- Bản đóng gói không chứa model whisper và model tách người nói (#56). Người dùng tải trong app vào `<userData>/models/whisper` và `<userData>/models/diarize`, hoặc nhập file model từ đĩa.
 - `whisper:dev` kiểm SHA-256 của model theo bảng trong `scripts/whisper-dev-env.mjs`. Model ngoài bảng cần thêm `WHISPER_MODEL_SHA256`.
 - Cả hai cách tải thêm model VAD `ggml-silero-v5.1.2.bin` (khoảng 900 KB) vào `vad/`. App chạy server với `--vad` để bỏ đoạn im lặng, cùng `-nc` và `--suppress-nst`.
 - whisper.cpp build theo tag cố định trong `scripts/fetch-whisper.sh` (hiện là `v1.7.6`). Đổi bằng `WHISPER_TAG`.
 - `whisper:dev` không tự cài gói hệ thống. Thiếu công cụ thì lệnh dừng và in lệnh cài.
 - Không thư mục nào trong `resources/` được commit.
 
-App chạy server ở `http://127.0.0.1:17821/<đường dẫn bí mật>`: mỗi lần mở app một đường dẫn ngẫu nhiên (`--request-path`), gọi thiếu đường dẫn thì server trả 404, để trang web khác trên máy không gọi được `/load`, `/inference` (#77). Cổng bận thì app lấy cổng lần trước, rồi một cổng trống bất kỳ (`electron/whisper-port.ts`).
+App chạy server ở `http://127.0.0.1:17821/<đường dẫn bí mật>`. Server bảo vệ `/load` và `/inference` như sau (#77):
+
+1. Mỗi lần mở, app tạo một đường dẫn ngẫu nhiên (`--request-path`).
+2. Nếu request thiếu đường dẫn này, server trả 404.
+3. Kết quả: trang web khác trên máy không gọi được `/load`, `/inference`.
+
+Nếu cổng bận, app lấy cổng lần trước, rồi một cổng trống bất kỳ (`electron/whisper-port.ts`).
 
 Biến môi trường cho tiến trình Electron khi chạy từ mã nguồn (`electron:dev`, test e2e). Bản đóng gói bỏ qua mọi biến này và mọi switch dòng lệnh trừ `--user-data-dir` (`electron/launch-guard.ts`, #78):
 
@@ -125,12 +134,12 @@ ollama pull qwen2.5:7b    # hoặc model khác
 
 Mở app Ollama, rồi trong Tawny vào Model AI › Ollama › Kết nối. Mỗi lần gọi, app đặt `num_ctx` (4096, 8192 hoặc 16384) theo độ dài nội dung (`src/ai/llm.ts`). Lời thoại dài được chia phần, tóm tắt từng phần rồi gộp.
 
-Nhà cung cấp trên mạng chỉ dùng được ở bản desktop: tiến trình chính gọi API bằng key mã hoá trong Keychain (Electron `safeStorage`), renderer không thấy key. Lời thoại dài đi qua cùng cơ chế chia phần và gộp như Ollama. Luồng kết nối, API tóm tắt, cách lưu key và bảng lỗi: [docs/desktop.md](desktop.md#model-ai-trên-mạng-openai-anthropic-google-deepgram).
+Nhà cung cấp trên mạng chỉ dùng được ở bản desktop. Tiến trình chính gọi API bằng key mã hoá trong Keychain (Electron `safeStorage`). Renderer không thấy key. Lời thoại dài đi qua cùng cơ chế chia phần và gộp như Ollama. Luồng kết nối, API tóm tắt, cách lưu key và bảng lỗi: [docs/desktop.md](desktop.md#model-ai-trên-mạng-openai-anthropic-google-deepgram).
 
 ## Đóng gói bản macOS
 
 ```bash
-WHISPER_MODEL=ggml-small-q5_1.bin bash scripts/fetch-whisper.sh   # hoặc npm run whisper:dev
+WHISPER_MODEL=none bash scripts/fetch-whisper.sh   # hoặc npm run whisper:dev
 npm run dist:mac
 ```
 
@@ -138,16 +147,16 @@ Kết quả: `release/Tawny-0.0.0-mac-arm64.dmg` (tên theo `version` trong `pac
 
 `npm run dist:mac` chạy lần lượt, dừng ngay ở bước lỗi:
 
-1. `node scripts/whisper-bundle.mjs`: lấy `whisper-server` từ `resources/whisper/bin`, không có thì từ `resources/whisper-dev/bin`. Lấy model `WHISPER_MODEL` (mặc định `ggml-small-q5_1.bin`) và model VAD, kiểm SHA-256. Chép binary, thư viện đi kèm, đúng một model và model VAD vào `resources/whisper-bundle/`. Thiếu gì thì in lệnh để có.
+1. `node scripts/whisper-bundle.mjs`: lấy `whisper-server` từ `resources/whisper/bin`, không có thì từ `resources/whisper-dev/bin`. Lấy model VAD và kiểm SHA-256. Chép binary, thư viện đi kèm và model VAD vào `resources/whisper-bundle/`. Script không chép model whisper (#56). Thiếu gì thì in lệnh để có.
 2. `node scripts/build-native.mjs`: build `tawny-helper` (Swift, `native/tawny-helper/`) bằng `swiftc` của Xcode Command Line Tools, ký ad-hoc vào `resources/native/`, chạy thử `audio-tap --probe`.
-3. `node scripts/fetch-diarize.mjs`: tải model và binary `sherpa-onnx-offline-speaker-diarization` (bản macOS arm64 chính thức của sherpa-onnx) vào `resources/diarize/`, kiểm SHA-256 (chạy riêng: `npm run diarize:fetch`).
+3. `node scripts/fetch-diarize.mjs`: tải model và binary `sherpa-onnx-offline-speaker-diarization` (bản macOS arm64 chính thức của sherpa-onnx) vào `resources/diarize/`, kiểm SHA-256 (chạy riêng: `npm run diarize:fetch`). Bản đóng gói chỉ nhận binary. Model chỉ dùng lúc dev và lúc kiểm (#56).
 4. `npm run icons:build`: sinh icon từ `assets/icon/*.svg`.
 5. `npm run electron:build`.
 6. `electron-builder --mac --arm64` theo `electron-builder.yml`.
-7. `node scripts/whisper-bundle.mjs --check-app`: kiểm `Tawny.app/Contents/Resources/whisper` có server chạy được, đúng model và model VAD.
+7. `node scripts/whisper-bundle.mjs --check-app`: kiểm `Tawny.app/Contents/Resources/whisper` có server chạy được và model VAD. Nếu có file `ggml-*.bin` trong `models/`, script báo lỗi (#56).
 8. `node scripts/build-native.mjs --check-app`: kiểm `Tawny.app/Contents/Resources/native/tawny-helper` chạy được `audio-tap --probe`.
-9. `node scripts/fetch-diarize.mjs --check-app`: kiểm model tách người nói (SHA-256), binary sherpa-onnx arm64 đã ký và thư viện của nó trong `.app`, rồi chạy thử binary trên 1 giây im lặng.
-10. `node scripts/check-packaged-launch.mjs`: mở app 10 giây với thư mục dữ liệu tạm. App phải còn chạy và đã mở cửa sổ. Chết sớm thì in mã thoát, log và crash report mới nhất.
+9. `node scripts/fetch-diarize.mjs --check-app`: kiểm binary sherpa-onnx arm64 đã ký và thư viện của nó trong `.app`. Kiểm `.app` không có model onnx (#56). Sau đó chạy thử binary trên 1 giây im lặng, với model ở `resources/diarize` của máy build.
+10. `node scripts/check-packaged-launch.mjs`: mở app 10 giây với thư mục dữ liệu tạm. App phải còn chạy và đã mở cửa sổ. Nếu app thoát sớm, script in mã thoát, log và crash report mới nhất.
 
 Tên gói và chữ ký:
 
@@ -166,7 +175,7 @@ Chi tiết từng bước và cách kiểm thủ công trên bản đóng gói: 
 | `npm run typecheck:strict` | Đếm lỗi `tsc --strict` của renderer theo thư mục, so với mốc `scripts/ts-strict-baseline.json` (#100): tăng thì thoát 1 (CI chạy trong job `check`), thư mục không có trong mốc phải sạch. Sửa bớt lỗi thì `-- --update` để ghi mốc mới |
 | `npm test` | Test đơn vị (Vitest, jsdom) trong `tests/unit/` |
 | `npm run test:e2e` | Toàn bộ Playwright trong `tests/e2e/`, kể cả spec Electron |
-| `npm run test:e2e:offline` | Chạy toàn bộ Playwright như khi mất mạng: request ra ngoài localhost đi qua proxy chết (`playwright.offline.config.ts`) |
+| `npm run test:e2e:offline` | Chạy toàn bộ Playwright như khi mất mạng: request ra ngoài localhost đi qua một proxy không kết nối được (`playwright.offline.config.ts`) |
 | `npm run test:parity` | So ảnh prototype với bản build (`tests/e2e/parity.spec.ts`) |
 | `npm run docs:shots` | Chụp lại ảnh trong `docs/media/` cho README và hai hướng dẫn: màn web (`tests/docs/shots.spec.ts`) và phần chỉ có ở desktop qua Electron (`tests/docs/desktop.spec.ts`), rồi ghép `demo.gif` và video `release/docs/Tawny-demo.mp4` (cần ffmpeg; MP4 không commit, `release.yml` tạo lại và đính vào bản phát hành). Mỗi PNG ≤ 300 KB. `npm run docs:video` chỉ ghép lại MP4 |
 | `npm run test:e2e:qa` | Bộ QA theo nghiệp vụ trên app Electron (`tests/e2e/qa/`, kịch bản ở `docs/qa/test-plan.md`, lỗi ở `docs/qa/bugs.md`). Không nằm trong `test:e2e`; test đỏ vì lỗi đã biết được đánh dấu `knownBug` |
@@ -188,7 +197,16 @@ Ví dụ kiểm lời thoại thật với whisper của `whisper:dev`:
 npx playwright test tests/e2e/electron/whisper-dev.spec.ts
 ```
 
-Đo WER whisper tiếng Việt (#62): `npm run test:wer` chạy 5 câu `say -v Linh` trong `tests/wer/fixtures/` (sạch và có nhiễu giả lập) qua từng cấu hình model, ngôn ngữ, VAD, từ vựng, in bảng WER và RTF, đỏ khi cấu hình mặc định tăng quá 5 điểm so với `tests/wer/baseline.json`. Kết quả và nhận xét: [reports/wer-2026-12-04.md](reports/wer-2026-12-04.md). Tạo lại fixture: `say -v Linh -o tests/wer/fixtures/<tên>.wav --file-format=WAVE --data-format=LEI16@16000 "$(cat tests/wer/fixtures/<tên>.txt)"`.
+Đo WER whisper tiếng Việt (#62) bằng `npm run test:wer`:
+
+1. Lệnh chạy 5 câu `say -v Linh` trong `tests/wer/fixtures/` (sạch và có nhiễu giả lập).
+2. Mỗi câu chạy qua từng cấu hình model, ngôn ngữ, VAD, từ vựng.
+3. Lệnh in bảng WER và RTF.
+4. Test đỏ khi WER của cấu hình mặc định tăng quá 5 điểm so với `tests/wer/baseline.json`.
+
+ Kết quả và nhận xét: [reports/wer-2026-12-04.md](reports/wer-2026-12-04.md).
+
+Tạo lại fixture: `say -v Linh -o tests/wer/fixtures/<tên>.wav --file-format=WAVE --data-format=LEI16@16000 "$(cat tests/wer/fixtures/<tên>.txt)"`.
 
 Ca kiểm thử gốc là `docs/spec/ca-kiem-thu.csv` (118 ca). Bảng đối chiếu ca với test: `tests/TRACEABILITY.md`.
 
@@ -225,15 +243,23 @@ resources/      whisper.cpp, tawny-helper, model whisper và model tách ngườ
 release/        Kết quả dist:mac (không commit)
 ```
 
-Menubar và popup: [Icon menubar](desktop.md#icon-menubar) (`electron/tray.ts`, `src/desktop/`), [Popup nổi khi vào họp](desktop.md#popup-nổi-khi-vào-họp) (`electron/meeting-popup.ts`, `popup.html`, `src/popup/`), [chạy nền khi đóng cửa sổ](desktop.md#menubar-popup-và-chạy-nền).
+Tài liệu về menubar và popup:
+
+- [Icon menubar](desktop.md#icon-menubar) (`electron/tray.ts`, `src/desktop/`).
+- [Popup nổi khi vào họp](desktop.md#popup-nổi-khi-vào-họp) (`electron/meeting-popup.ts`, `popup.html`, `src/popup/`).
+- [Chạy nền khi đóng cửa sổ](desktop.md#menubar-popup-và-chạy-nền).
 
 Quy ước khi sửa code nằm trong `CLAUDE.md`. Năm file CSS gốc (`layout.css` đến `overrides.css`) giữ nguyên văn prototype vì `tests/unit/prototype-source.test.ts` so chúng với `docs/spec/index.html`. Sửa giao diện thì thêm vào `src/styles/states.css`.
 
 ## Lỗi hay gặp
 
-**App đóng gói thoát ngay khi mở.** Đừng đặt `productName` có dấu trong `electron-builder.yml`: với tên có dấu, Electron 44 thoát lúc nạp main (SIGTRAP). Chẩn đoán: `bash scripts/diagnose-packaged-launch.sh`.
+**App đóng gói thoát ngay khi mở.** Không đặt `productName` có dấu trong `electron-builder.yml`. Với tên có dấu, Electron 44 thoát lúc nạp main (SIGTRAP). Chẩn đoán: `bash scripts/diagnose-packaged-launch.sh`.
 
-**Micro, âm thanh của máy hay Lịch bị chặn sau khi build lại.** Mỗi lần build, chữ ký ad-hoc đổi, macOS có thể không nhận quyền đã cấp. Thoát app (⌘Q), xoá quyền cũ rồi mở lại app để macOS hỏi lại:
+**Micro, âm thanh của máy hay Lịch bị chặn sau khi build lại.** Mỗi lần build, chữ ký ad-hoc đổi, nên macOS có thể không nhận quyền đã cấp. Làm theo các bước sau:
+
+1. Thoát app (⌘Q).
+2. Xoá quyền cũ bằng các lệnh dưới đây.
+3. Mở lại app. macOS hỏi lại quyền.
 
 ```bash
 tccutil reset Microphone app.tawny.desktop      # micro
@@ -257,11 +283,11 @@ Các lệnh dùng `appId` trong `electron-builder.yml`. Tên dịch vụ theo [t
 | Cổng whisper lần trước | `~/Library/Application Support/Tawny/whisper.json` |
 | API key đã mã hoá | `~/Library/Application Support/Tawny/secrets.json` |
 
-Ghi chú, lời thoại (localStorage) và file ghi âm (IndexedDB) nằm trong thư mục này nhưng tách theo origin: bản đóng gói dùng `app://tawny`, bản dev dùng địa chỉ Vite, nên hai bản không thấy dữ liệu của nhau. Hộp lỗi whisper trong app ghi đúng đường dẫn log của máy đang chạy.
+Ghi chú, lời thoại (localStorage) và file ghi âm (IndexedDB) nằm trong thư mục này, nhưng tách theo origin. Bản đóng gói dùng `app://tawny`, bản dev dùng địa chỉ Vite. Vì vậy hai bản không thấy dữ liệu của nhau. Hộp lỗi whisper trong app ghi đúng đường dẫn log của máy đang chạy.
 
-**Lời thoại không chạy khi `npm run electron:dev`.** Dòng đầu in `whisper.cpp: không có…` thì chạy `npm run whisper:dev`. Máy có `whisper-server` của Homebrew thì `whisper:dev` dùng bản đó, nhưng `dist:mac` không đóng gói bản Homebrew; khi đó chạy `bash scripts/fetch-whisper.sh`.
+**Lời thoại không chạy khi `npm run electron:dev`.** Nếu dòng đầu in `whisper.cpp: không có…`, chạy `npm run whisper:dev`. Nếu máy có `whisper-server` của Homebrew, `whisper:dev` dùng bản đó. `dist:mac` không đóng gói bản Homebrew. Khi đó, chạy `bash scripts/fetch-whisper.sh`.
 
-**Tóm tắt báo "Không gọi được http://localhost:11434".** Mở app Ollama hoặc chạy `ollama serve`. Chưa có model thì `ollama pull <tên model>`.
+**Tóm tắt báo "Không gọi được http://localhost:11434".** Mở app Ollama hoặc chạy `ollama serve`. Nếu chưa có model, chạy `ollama pull <tên model>`.
 
 ## Tài liệu khác
 

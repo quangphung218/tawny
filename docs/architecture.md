@@ -1,6 +1,6 @@
 # Architecture
 
-How Tawny is put together: which processes run, how they talk, where the audio goes from the microphone to a summary, and where data is stored. Written from the code at the time of the 0.1.0 release; file paths point to the source of truth. The Vietnamese [desktop reference](desktop.md) has more detail on each part.
+This page explains how Tawny is built, for developers who change the code. It shows which processes run and how they talk. It follows the audio from the microphone to a summary, and shows where data is stored. The page describes the code at the 0.1.0 release. File paths point to the source of truth. The Vietnamese [desktop reference](desktop.md) has more detail on each part.
 
 ## Processes
 
@@ -61,10 +61,10 @@ All channels are named `tawny:*`. The main process checks the sender of every me
 
 ## From microphone to summary
 
-1. **Record** (`src/recording/`). The pre-recording check picks the microphone and the source. With *Microphone and system audio*, the renderer mixes the microphone and the helper's system audio into a two-channel recording (`capture.ts`, `sysaudio.ts`) and keeps a per-100 ms energy trace of each channel. Watchers stop the recording on long silence, after the calendar end time, at the maximum length, when the Mac sleeps, or when the meeting app releases the microphone (`src/detect/`).
+1. **Record** (`src/recording/`). The pre-recording check picks the microphone and the source. With *Microphone and system audio*, the renderer mixes the microphone and the helper's system audio into a two-channel recording (`capture.ts`, `sysaudio.ts`). It also keeps a per-100 ms energy trace of each channel. Watchers in `src/detect/` stop the recording on long silence, at the calendar end time, or at the maximum length. They also stop it when the Mac sleeps or the meeting app releases the microphone.
 2. **Transcribe** (`src/transcript/whisper.ts`). The audio is converted to 16 kHz WAV and posted to `whisper-server` (`no_context`, `suppress_nst`; the server runs with Silero VAD). Segments with high no-speech probability and low log-probability, and segments repeating the previous one, are dropped.
 3. **Who spoke** (`src/transcript/channels.ts`). For two-channel recordings each segment goes to the channel with at least 1.5× the energy: microphone = the user, system = "Other side". Optional diarisation (`src/transcript/diarize.ts`) then splits the other side into "Other side 1, 2…".
-   **Corrections** (`src/transcript/edit.ts`, #153). The user can edit a line's text, change one line's speaker (or the run of following lines by the same speaker), add a speaker (id `u-…`, never `spkN`) and find & replace with the same diacritic folding as search. Edits change the line array in place and set a 5th tuple element (1 = text, 2 = speaker); merging turns keeps it, diarisation skips lines with flag 2, and re-transcribing asks before discarding edited lines. Edits drop the summary's chunk cache and, after more than 2 edited lines, the Summary tab offers to summarise again. A replace-all of 2 or more matches offers to add the word to `recording.vocab`, which whisper gets as its `prompt`.
+   **Corrections** (`src/transcript/edit.ts`, #153). The user can edit a line's text and change one line's speaker (or the run of following lines by the same speaker). The user can also add a speaker (id `u-…`, never `spkN`). Find & replace uses the same diacritic folding as search. Edits change the line array in place and set a 5th tuple element (1 = text, 2 = speaker). Merging turns keeps this element. Diarisation skips lines with flag 2. Re-transcribing asks before it discards edited lines. Edits drop the summary's chunk cache. After more than 2 edited lines, the Summary tab offers to summarise again. A replace-all of 2 or more matches offers to add the word to `recording.vocab`, which whisper gets as its `prompt`.
 4. **Summarise** (`src/ai/`). `summary.ts` builds the prompt from notes and transcript, splitting long transcripts into chunks that are summarised and merged. `llm.ts` calls Ollama or an OpenAI-compatible local server through the main-process HTTP proxy, or a cloud provider through `tawny:ai-chat`. The JSON reply becomes the overview, key points, decisions, action items, open questions and a folder suggestion. Each run is kept as a version (`versions.ts`).
 
 ## Storage
@@ -82,22 +82,31 @@ All channels are named `tawny:*`. The main process checks the sender of every me
 | Local agents: custom commands, approved folders, first-run consent | `<userData>/agents.json` (0600, not in localStorage so backups never carry it) | `electron/agents.ts` |
 | Snapshot of every `localStorage` key while Local Storage is rewritten after a delete (removed when the rewrite finishes; read back on the next launch if the app stopped half-way) | `<userData>/storage-rescue.json` (0600) | `electron/storage-compact.ts`, `src/data/compact.ts` |
 
-`<userData>` is `~/Library/Application Support/Tawny/` on macOS (Electron names it after `productName` in `package.json`). The browser storage lives inside it, under the `app://tawny` origin for the packaged app and under the Vite address for `npm run electron:dev`, so the two do not share data. **Delete all data** in Settings asks main to clear storage, caches and logs (`electron/wipe.ts`). Deleting a note, clearing a transcript, replacing a recording, resetting the sample data or restoring a backup asks main to rewrite Local Storage (`clearStorageData`, then the renderer writes the remaining keys back), because `localStorage.setItem` leaves the old text in the LevelDB log until a compaction (`src/data/compact.ts`).
+`<userData>` is `~/Library/Application Support/Tawny/` on macOS (Electron names it after `productName` in `package.json`). The browser storage is inside it. The packaged app uses the `app://tawny` origin, and `npm run electron:dev` uses the Vite address. Thus the two do not share data. **Delete all data** in Settings asks main to clear storage, caches and logs (`electron/wipe.ts`). Some actions ask main to rewrite Local Storage: delete a note, clear a transcript, replace a recording, reset the sample data, or restore a backup. Main calls `clearStorageData`, then the renderer writes the remaining keys back (`src/data/compact.ts`). This is necessary because `localStorage.setItem` leaves the old text in the LevelDB log until a compaction.
 
 ## Security boundaries
 
 - **Renderer isolation:** sandboxed renderers with context isolation, no Node.js integration and web security on, a narrow preload API, sender checks on every IPC channel.
-- **Keys:** sent from the renderer once when connecting, stored encrypted, used only in main; results and errors never echo the key or the raw provider reply.
+- **Keys:** the renderer sends a key once, when it connects. Main stores the key encrypted and is the only process that uses it. Results and errors never echo the key or the raw provider reply.
 - **Local servers:** the main-process HTTP proxy only reaches `localhost`/`127.0.0.1` and refuses redirects. whisper-server listens on `127.0.0.1` behind a random request path per launch, because whisper.cpp answers any origin and has a `/load` endpoint.
-- **Packaged app hardening:** Electron fuses turn off `ELECTRON_RUN_AS_NODE`, `NODE_OPTIONS` and `--inspect` and enforce a hash-checked `app.asar`; `electron/launch-guard.ts` drops development switches and `TAWNY_*` variables (`electron-builder.yml`, checked by `scripts/check-packaged-launch.mjs`).
+- **Packaged app hardening:** Electron fuses turn off `ELECTRON_RUN_AS_NODE`, `NODE_OPTIONS` and `--inspect`, and enforce a hash-checked `app.asar` (`electron-builder.yml`, checked by `scripts/check-packaged-launch.mjs`). `electron/launch-guard.ts` drops development switches and `TAWNY_*` variables.
 - **Child processes:** the helper and diarisation run with fixed arguments chosen by main; the helper exits when main's stdin closes.
 - **Cloud providers** are blocked while **Local only** is on (the default).
 
 ## Build and packaging
 
-`npm run dist:mac` (see `package.json`) bundles whisper and its model (`scripts/whisper-bundle.mjs`), builds and signs `tawny-helper`, downloads and checks the diarisation models and sherpa-onnx by SHA-256 (`scripts/fetch-diarize.mjs`), builds the icons, the renderer and the main process, runs electron-builder (`electron-builder.yml`, ad-hoc signed, hardened runtime, not notarised), then checks the bundle and launches it once. Third-party components are listed in [THIRD_PARTY_NOTICES.md](../THIRD_PARTY_NOTICES.md).
+`npm run dist:mac` (see `package.json`) does these steps in order:
+
+1. Bundle `whisper-server`, its libraries, and the VAD model (`scripts/whisper-bundle.mjs`). The packaged app has no whisper model (#56).
+2. Build and sign `tawny-helper`.
+3. Download the diarisation models and sherpa-onnx, and check them by SHA-256 (`scripts/fetch-diarize.mjs`). Only the sherpa-onnx binary goes into the app. The models are for development and checks only (#56).
+4. Build the icons, the renderer, and the main process.
+5. Run electron-builder (`electron-builder.yml`, ad-hoc signed, hardened runtime, not notarised).
+6. Check the bundle and launch it once.
+
+The user downloads the whisper and diarisation models in the app, into `<userData>/models/whisper` and `<userData>/models/diarize`. The user can also import a model file from disk. Third-party components are listed in [THIRD_PARTY_NOTICES.md](../THIRD_PARTY_NOTICES.md).
 
 ## Tests
 
 - `tests/unit/` (Vitest, jsdom): data, AI, recording, scripts, main-process modules with fakes.
-- `tests/e2e/` (Playwright): the web build against `vite preview`, parity screenshots against the prototype, an offline run, and Electron specs (`tests/e2e/electron/`) with a fake keychain, fake helper and fake whisper server.
+- `tests/e2e/` (Playwright): the web build against `vite preview`, parity screenshots against the prototype, and an offline run. It also has Electron specs (`tests/e2e/electron/`) with a fake keychain, fake helper, and fake whisper server.
