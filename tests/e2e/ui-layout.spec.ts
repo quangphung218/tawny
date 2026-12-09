@@ -25,6 +25,27 @@ async function openApp(page: Page, hash: string, viewport: { width: number; heig
 }
 const noSideScroll = (page: Page) => page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
 
+/** Tab qua Trang chủ khổ hẹp từ đầu trang: mọi control được focus nằm giữa đáy thanh trên và đỉnh thanh điều hướng dưới */
+async function tabStaysInFrame(page: Page) {
+  await page.evaluate(() => scrollTo(0, 0));
+  await page.locator('.topbar a, .topbar button').first().focus();
+  const hidden: string[] = []; let checked = 0;
+  for (let i = 0; i < 30; i++) {
+    await page.keyboard.press('Tab');
+    const r = await page.evaluate(() => {
+      const el = document.activeElement as HTMLElement;
+      if (!el || el === document.body || el.closest('.bottom-nav, .topbar') || !el.getClientRects().length) return null;
+      const nav = document.querySelector('.bottom-nav')!.getBoundingClientRect(); const top = document.querySelector('.topbar')!.getBoundingClientRect(); const b = el.getBoundingClientRect();
+      return { label: el.getAttribute('aria-label') || el.textContent!.trim().slice(0, 30), top: b.top, bottom: b.bottom, navTop: nav.top, barBottom: top.bottom };
+    });
+    if (!r) continue;
+    checked++;
+    if (r.bottom > r.navTop + 0.5 || r.top < r.barBottom - 0.5) hidden.push(`${r.label}: ${r.top.toFixed(0)}–${r.bottom.toFixed(0)}, khung ${r.barBottom.toFixed(0)}–${r.navTop.toFixed(0)}`);
+  }
+  expect(checked).toBeGreaterThan(10);
+  expect(hidden).toEqual([]);
+}
+
 test.describe('#169 focus không nằm dưới thanh dính', () => {
   test('1280×820: Tab qua danh sách thư mục, control được focus luôn nằm trên phần dưới thanh bên', async ({ page }) => {
     await openApp(page, '#/home', { width: 1280, height: 820 });
@@ -48,23 +69,18 @@ test.describe('#169 focus không nằm dưới thanh dính', () => {
 
   test('360×560: Tab trên Trang chủ, control được focus không nằm dưới thanh điều hướng dưới hay thanh trên', async ({ page }) => {
     await openApp(page, '#/home', { width: 360, height: 560 });
-    await page.evaluate(() => scrollTo(0, 0));
-    await page.locator('.topbar a, .topbar button').first().focus();
-    const hidden: string[] = []; let checked = 0;
-    for (let i = 0; i < 30; i++) {
-      await page.keyboard.press('Tab');
-      const r = await page.evaluate(() => {
-        const el = document.activeElement as HTMLElement;
-        if (!el || el === document.body || el.closest('.bottom-nav, .topbar') || !el.getClientRects().length) return null;
-        const nav = document.querySelector('.bottom-nav')!.getBoundingClientRect(); const top = document.querySelector('.topbar')!.getBoundingClientRect(); const b = el.getBoundingClientRect();
-        return { label: el.getAttribute('aria-label') || el.textContent!.trim().slice(0, 30), top: b.top, bottom: b.bottom, navTop: nav.top, barBottom: top.bottom };
-      });
-      if (!r) continue;
-      checked++;
-      if (r.bottom > r.navTop + 0.5 || r.top < r.barBottom - 0.5) hidden.push(`${r.label}: ${r.top.toFixed(0)}–${r.bottom.toFixed(0)}, khung ${r.barBottom.toFixed(0)}–${r.navTop.toFixed(0)}`);
-    }
-    expect(checked).toBeGreaterThan(10);
-    expect(hidden).toEqual([]);
+    await tabStaysInFrame(page);
+  });
+
+  /* 13:48: cuộc họp mẫu 14:00 ở trạng thái soon, thẻ báo cuộc họp (body.has-detect, cao khoảng 286px) chiếm đáy màn và :root có
+     scroll-padding-bottom bằng phần thẻ chiếm. Trước khi sửa, scroll-margin-bottom của control cộng thêm thanh dưới lần nữa:
+     thẻ "open action items" không vừa phần còn lại và bị đẩy lên dưới thanh trên (CI run 48246601751). */
+  test('360×560 lúc 13:48 (thẻ báo cuộc họp đang hiện): Tab trên Trang chủ, control được focus không nằm dưới thanh trên', async ({ page }) => {
+    const at = new Date(); at.setHours(13, 48, 0, 0);
+    await page.clock.setFixedTime(at);
+    await openApp(page, '#/home', { width: 360, height: 560 });
+    await expect(page.locator('body')).toHaveClass(/\bhas-detect\b/);
+    await tabStaysInFrame(page);
   });
 });
 

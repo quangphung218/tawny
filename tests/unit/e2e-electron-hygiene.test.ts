@@ -3,14 +3,15 @@ import { readdirSync, readFileSync, statSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 
-/* Hai lớp lỗi làm spec Electron chập chờn trên CI (#195, main 48054135873), quét cả tests/e2e/electron/:
+/* Hai lớp lỗi làm spec Electron chập chờn trên CI (#195, main 48054135873), quét cả tests/e2e/electron/ và tests/e2e/qa/
+   (harness.ts của bộ QA cũng gọi electron.launch):
    1. Xoá thư mục bằng rmSync/rm đệ quy không thử lại: tiến trình con của Chromium còn ghi vào userData sau app.close(), rmdir báo
       ENOTEMPTY. Dùng removeTempDir của launch.ts (maxRetries).
    2. Chờ app mở xong bằng "khoá localStorage đã có": mở lại userData có sẵn thì khoá có từ lần trước, lần chờ xong trước khi app
       đọc kho. Dùng waitBooted hay relaunchApp của launch.ts. Chờ theo giá trị (schemaVersion ≥ n) thì không thuộc lớp này. */
 
 const ROOT = path.resolve(import.meta.dirname, '../..');
-const DIR = path.join(ROOT, 'tests/e2e/electron');
+const DIRS = ['tests/e2e/electron', 'tests/e2e/qa'].map(d => path.join(ROOT, d));
 
 function tsFiles(dir: string): string[] {
   return readdirSync(dir).flatMap(f => { const p = path.join(dir, f); return statSync(p).isDirectory() ? tsFiles(p) : p.endsWith('.ts') ? [p] : []; });
@@ -42,8 +43,16 @@ export function existenceBootWaits(text: string): number[] {
   return out;
 }
 
+/** Thân hàm `export … function name(` tới dòng `}` đầu tiên ở đầu dòng; không có hàm thì '' */
+export function body(text: string, name: string): string {
+  const m = new RegExp(`^export (async )?function ${name}\\(`, 'm').exec(text);
+  if (!m) return '';
+  const end = text.indexOf('\n}', m.index);
+  return text.slice(m.index, end < 0 ? undefined : end);
+}
+
 describe('spec Electron: dọn thư mục tạm và chờ app mở theo điều kiện đúng', () => {
-  const files = tsFiles(DIR).map(f => [path.relative(ROOT, f), readFileSync(f, 'utf8')] as const);
+  const files = DIRS.flatMap(tsFiles).map(f => [path.relative(ROOT, f), readFileSync(f, 'utf8')] as const);
 
   it('không chỗ nào xoá thư mục đệ quy mà không thử lại (dùng removeTempDir)', () => {
     expect(files.length).toBeGreaterThan(20);
@@ -53,6 +62,14 @@ describe('spec Electron: dọn thư mục tạm và chờ app mở theo điều 
   });
   it('không chỗ nào chờ app mở bằng "khoá localStorage đã có" (dùng waitBooted, relaunchApp)', () => {
     expect(files.flatMap(([f, t]) => existenceBootWaits(t).map(l => `${f}:${l}`))).toEqual([]);
+  });
+  it('waitBooted chờ #view hay #onboard-root có con; launchApp, relaunchApp và harness QA đều chờ nó', () => {
+    const text = (f: string) => files.find(([p]) => p === f)?.[1] ?? '';
+    const launch = text('tests/e2e/electron/launch.ts');
+    expect(body(launch, 'waitBooted')).toMatch(/waitForFunction\([\s\S]*#view'\)\?\.firstElementChild[\s\S]*#onboard-root'\)\?\.firstElementChild/);
+    expect(body(launch, 'waitBooted')).toMatch(/__tawnyReloading/);
+    for (const fn of ['launchApp', 'relaunchApp']) expect(body(launch, fn), fn).toMatch(/await waitBooted\(page\)/);
+    expect(text('tests/e2e/qa/harness.ts')).toMatch(/await waitBooted\(this\.page\)/);
   });
 
   it('bộ quét rm bắt mọi cách viết', () => {

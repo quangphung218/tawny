@@ -240,6 +240,11 @@ body.has-recbar .main { scroll-padding-bottom: calc(var(--s5) + 72px + var(--s3)
     scroll-margin-bottom: calc(var(--bottom-h) + var(--safe-b) + var(--s3));
   }
   body.has-recbar .main :is(a[href], button, input, select, textarea, summary, [tabindex]:not([tabindex="-1"])) { scroll-margin-bottom: calc(var(--bottom-h) + var(--s3) + 72px + var(--s3) + var(--safe-b)); }
+  /* Thẻ báo cuộc họp (body.has-detect) đang hiện: :root đã có scroll-padding-bottom = --detect-clear, gồm thanh dưới và thẻ
+     (overrides.css). scroll-margin-bottom ở trên tính thanh dưới thêm lần nữa: ở 360×560 phần còn lại giữa thanh trên và thẻ
+     khoảng 118px, control cao (thẻ thống kê 90px) không vừa và trình duyệt đẩy nó lên dưới thanh trên (#169, lúc 13:48 với
+     dữ liệu mẫu). Bỏ phần trùng. Đang ghi (has-recbar) thì giữ luật trên. */
+  body.has-detect:not(.has-recbar) .main :is(a[href], button, input, select, textarea, summary, [tabindex]:not([tabindex="-1"])) { scroll-margin-bottom: 0; }
 }
 /* #172: hàng thư mục cuối bị phần dưới thanh bên cắt ngang: vạch và mép mờ cho thấy danh sách còn cuộn tiếp bên dưới */
 .side-foot { border-top: 1px solid var(--line); }
