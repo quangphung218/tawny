@@ -1,6 +1,7 @@
 import { aiCfg, LLM_PROVIDERS, STT_PROVIDERS } from '../config/ai';
 import { REMOTE_HOST_LABEL, remoteTagNames } from '../config/defaults';
-import { bundledWhisper, isDesktop, shownWhisperURL, whisperEndpoint } from '../config/platform';
+import { bundledWhisper, isDesktop, shownWhisperURL, whisperEndpoint, whisperOnDevice } from '../config/platform';
+import { detailsHtml } from '../core/details';
 import { esc } from '../core/dom';
 import { SpeechRec } from '../transcript/speech';
 import { WHISPER_CMD, whisperPing } from '../transcript/whisper';
@@ -22,6 +23,9 @@ export function profileOf(p, a = aiCfg()) { const pr = a.profiles[p.id] || {}; r
 export function isLocalLLM() { const id = aiCfg().llm.provider; return id === 'ollama' || id === 'oai-local'; }
 export function llmLabel() { const p = provOf('llm'); return `${p.name} · ${aiCfg().llm.model || t('ai.noModel')}`; }
 export function llmBase() { return (aiCfg().llm.endpoint || provOf('llm').endpoint || '').trim().replace(/\/+$/, ''); }
+/** Không gọi được model tóm tắt (#191): câu cho người dùng, không có địa chỉ. Server trên máy này thì "Ollama chưa chạy trên máy này",
+    máy khác thì "Chưa kết nối được …". Địa chỉ thật để trong phần Chi tiết thu gọn (core/details.ts). */
+export function unreachableText() { return t(whisperOnDevice(llmBase()) ? 'ai.err.notRunning' : 'ai.err.notReachable', { provider: esc(provOf('llm').name) }); }
 
 /* ---------- Kết nối thật tới server trên máy ---------- */
 export function corsHelp(pid) {
@@ -151,8 +155,10 @@ export function llmErrorHtml(e) {
     const nf = e.status === 404 || /not found|no such model|model/i.test(e.body || '');
     return `<p>${t('ai.err.httpHtml', { provider: esc(provOf('llm').name), status: e.status })}</p>${e.body ? `<pre class="w-err">${esc(e.body)}</pre>` : ''}${nf && pid === 'ollama' ? `<p class="small">${t('ai.err.ollamaNoModel', { model: esc(aiCfg().llm.model) })}</p>` : ''}`;
   }
-  if (pid === 'ollama') return `<p>${t('ai.err.cantReachCode', { url: esc(llmBase()) })}</p>${isDesktop() ? '' : `<p class="small">${corsHelp(pid)}</p>`}${ollamaSetupHtml()}`;
-  return `<p>${t('ai.err.cantReachCode', { url: esc(llmBase()) })}</p><p class="small">${corsHelp(pid)}</p>`;
+  // #191: câu cho người dùng trước, địa chỉ và CORS trong Chi tiết thu gọn. Các bước cài Ollama là việc người dùng làm nên vẫn hiện
+  const where = `<p>${t('ai.err.cantReachCode', { url: esc(llmBase()) })}</p>`;
+  if (pid === 'ollama') return `<p>${unreachableText()}</p>${ollamaSetupHtml()}${detailsHtml(where + (isDesktop() ? '' : `<p class="small">${corsHelp(pid)}</p>`))}`;
+  return `<p>${unreachableText()}</p>${detailsHtml(`${where}<p class="small">${corsHelp(pid)}</p>`)}`;
 }
 // Model tóm tắt mặc định là Ollama: máy mới thường chưa cài, nên chỉ đủ các bước thay vì chỉ bảo mở server.
 // Desktop bỏ đoạn corsHelp vì bước 3 đã nói mở app Ollama rồi bấm Thử lại.

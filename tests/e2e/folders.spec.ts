@@ -205,7 +205,7 @@ test('chuyển ghi chú vào/ra thư mục từ menu con: số đếm cập nh�
   expect((await stored(page)).notes).toEqual([[MINE.id, expect.stringMatching(/^f-/)]]);
   await folderBtn(page, 'Khách hàng').locator('[data-action="go-folder"]').click();
   await expect(page).toHaveURL(/#\/notes$/);
-  await expect(page.locator('.folder-nav [aria-pressed="true"]')).toContainText('Khách hàng');
+  await expect(page.locator('#view .folder-chip')).toContainText('Khách hàng');
   await expect(page.locator('#view .note-row')).toHaveCount(1);
 
   // Bỏ khỏi thư mục bằng bàn phím: mũi tên phải mở menu con, Enter chọn
@@ -278,12 +278,13 @@ test('xoá thư mục đang có ghi chú và đang lọc: xoá ngay, ghi chú v�
   const picks = await openMove(page);
   await picks.last().click();
   await folderBtn(page, 'Dự án').locator('[data-action="go-folder"]').click();
-  await expect(page.locator('.folder-nav [aria-pressed="true"]')).toContainText('Dự án');
+  await expect(page.locator('#view .folder-chip')).toContainText('Dự án');
 
   await openFolderMenu(page, 'Dự án');
   await menu(page).locator('[data-action="folder-delete"]').click();
   await expect(page.locator('#modal-root')).toBeEmpty();
-  await expect(page.locator('.folder-nav [aria-pressed="true"]')).toContainText('All');
+  // Về Tất cả: không còn chip thư mục (#191)
+  await expect(page.locator('#view .folder-chip')).toHaveCount(0);
   await expect(page.locator('#view .note-row')).toHaveCount(1);
   await expect(page.locator('#view .note-row')).toContainText('No folder');
   await expect(section(page).locator('[data-action="go-folder"]')).toHaveCount(0);
@@ -310,8 +311,8 @@ test('dữ liệu mẫu có bốn thư mục riêng; Xoá dữ liệu mẫu thì
   expect((await stored(page)).folders).toEqual(['Của tôi']);
 });
 
-/* T114: với dữ liệu mẫu (9 ghi chú, 4 thư mục, 3 nhóm ngày), bấm qua lại 12 lần giữa Tất cả và các thư mục ở cột Thư mục
-   của màn Ghi chú và ở thanh bên. Mỗi khung hình (requestAnimationFrame) được đo: không khung nào có dòng mờ, dòng cũ đang rời
+/* T114: với dữ liệu mẫu (9 ghi chú, 4 thư mục, 3 nhóm ngày), bấm qua lại 12 lần giữa Tất cả và các thư mục: thư mục bấm ở
+   thanh bên, Tất cả bấm chip thư mục đang lọc của màn Ghi chú (#191 bỏ cột Thư mục của màn). Mỗi khung hình (requestAnimationFrame) được đo: không khung nào có dòng mờ, dòng cũ đang rời
    hay dòng chạy lại chuyển động xuất hiện; danh sách chỉ có đúng hai trạng thái (trước và sau); ghi chú có ở cả hai thư mục
    giữ nguyên node. Chạy ở giao diện sáng và tối. */
 for (const theme of ['light', 'dark'] as const) {
@@ -328,13 +329,14 @@ for (const theme of ['light', 'dark'] as const) {
     // Có cả Tất cả ↔ thư mục (chung ghi chú) và thư mục ↔ thư mục (không chung ghi chú)
     const seq = ['san-pham', 'all', 'khach-hang', 'all', 'tuyen-dung', 'all', 'ca-nhan', 'khach-hang', 'san-pham', 'all', 'tuyen-dung', 'all'];
     for (const [i, id] of seq.entries()) {
-      // Lần chẵn bấm ở cột Thư mục của màn, lần lẻ bấm ở thanh bên (cùng vẽ lại màn Ghi chú)
-      const btn = i % 2 || id === 'all' ? page.locator(`.folder-nav [data-action="notes-folder"][data-value="${id}"]`) : page.locator(`#sidebar [data-action="go-folder"][data-folder="${id}"]`);
-      const want = id === 'all' ? total : Number(await page.locator(`.folder-nav [data-value="${id}"] .small`).textContent());
+      // Thư mục: nút ở thanh bên; Tất cả: chip thư mục đang lọc (bấm là bỏ lọc). Cả hai vẽ lại màn Ghi chú tại chỗ
+      const btn = id === 'all' ? page.locator('#view .folder-chip') : page.locator(`#sidebar [data-action="go-folder"][data-folder="${id}"]`);
+      const want = id === 'all' ? total : Number(await page.locator(`#sidebar [data-folder="${id}"] .small`).textContent());
       await settleView(page);
       await watchFrames(page);
       await btn.click();
-      await expect(page.locator('.folder-nav [aria-pressed="true"]')).toHaveAttribute('data-value', id);
+      if (id === 'all') await expect(page.locator('#view .folder-chip')).toHaveCount(0);
+      else await expect(page.locator('#view .folder-chip')).toHaveAttribute('data-folder', id);
       await expect(page.locator('#view .note-row')).toHaveCount(want);
       await page.waitForTimeout(450); // dài hơn mọi chuyển động dòng (220ms) và thời gian chờ gỡ dòng rời (400ms)
       expectInstantSwitch(await stopFrames(page), `lần ${i + 1}: → ${id}`);

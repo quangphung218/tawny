@@ -196,7 +196,12 @@ test('GA-30 whisper.cpp lỗi: thanh xử lý biến mất, hộp lỗi 3 bướ
   await page.locator('[data-action="rec-stop"]').first().click();
   await expect(modal(page).locator('#modal-title')).toHaveText('Couldn’t connect to whisper.cpp', { timeout: 10_000 });
   await expect(procBar(page)).toHaveCount(0);
+  // #191: một câu dễ hiểu; cổng, lệnh và địa chỉ trong Chi tiết thu gọn
+  await expect(modal(page).getByText('Couldn’t connect to whisper.cpp on this computer. Start the server, then click Try again.')).toBeVisible();
+  await expect(modal(page).locator('.w-help')).toBeHidden();
+  await modal(page).locator('details.err-details > summary').click();
   await expect(modal(page).locator('.w-help > li')).toHaveCount(3);
+  await expect(modal(page).locator('.w-help')).toBeVisible();
   await expect(modal(page).locator('[data-action="whisper-run"]')).toContainText('Try again');
   await expectLayoutSane(page, errs);
 });

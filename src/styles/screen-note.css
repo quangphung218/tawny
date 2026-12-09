@@ -52,6 +52,8 @@
 @media (hover: hover) { .ver-pick:hover { background: var(--hover-bg); color: var(--ink); } }
 .ver-pick .ver-pick-chev { width: 16px; height: 16px; flex: none; }
 :where([data-ds="calm"]) .pane-notes .notes-area { margin-top: var(--g2); border: 1px solid var(--line); border-radius: var(--r-card); }
+/* #191: Ghi chú của tôi nền trơn ở mọi lúc (trước chỉ khi đang ghi): dòng kẻ của screens.css tranh chỗ với chữ ở cả hai theme */
+.notes-area { background: var(--surface); }
 /* Bản tóm tắt: tài liệu, dòng tối đa 64ch */
 :where([data-ds="calm"]) .pane-notes .enhanced { gap: var(--g3); padding: var(--g3) 0; }
 :where([data-ds="calm"]) .pane-notes .enhanced > * { max-width: 64ch; }

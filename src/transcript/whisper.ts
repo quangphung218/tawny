@@ -1,6 +1,7 @@
 import { aiCfg, STT_PROVIDERS } from '../config/ai';
 import { bundledWhisper, bundledWhisperLog, hideWhisperSecret, isDesktop, shownWhisperURL, startBundledWhisper, whisperEndpoint, whisperHost, whisperOnDevice } from '../config/platform';
 import { recCfg } from '../config/recording';
+import { detailsHtml } from '../core/details';
 import { $, esc, icon } from '../core/dom';
 import { fmtTimer } from '../core/format';
 import { rec, state } from '../core/state';
@@ -90,25 +91,34 @@ export function whisperWhereText(elapsed: string) {
   const url = whisperURL();
   return whisperOnDevice(url) ? t('transcript.whisper.elapsedLocal', { elapsed, host: esc(whisperHost(url)) }) : t('transcript.whisper.elapsed', { elapsed, url: esc(shownWhisperURL(url)) });
 }
-export function whisperHelpHtml(reason) {
+/** Hộp lỗi whisper.cpp (#191): một câu cho người dùng và nút Thử lại ở chân hộp. Lý do kỹ thuật, cổng, lệnh chạy server và địa chỉ
+    nằm trong phần Chi tiết thu gọn. plain: câu cho người dùng, mặc định theo server đóng gói hay server tự chạy;
+    extra: HTML đặt đầu phần Chi tiết (mã lỗi, nội dung server trả về). */
+export function whisperHelpHtml(reason, plain = defaultPlain(), extra = '') {
+  return `<div class="od-stack" style="--od-gap:12px"><p>${plain}</p>${detailsHtml(`${extra}<p>${reason}</p>${whisperStepsHtml()}`)}</div>`;
+}
+/** #208: server tự chạy ở máy khác thì không nói "trên máy này" */
+function defaultPlain() {
+  if (usesBundled()) return t('transcript.whisper.plainBundled');
+  return whisperOnDevice(whisperURL()) ? t('transcript.whisper.plainOwn') : t('transcript.whisper.plainRemote');
+}
+function whisperStepsHtml() {
   if (isDesktop()) {
     // Đường dẫn log do tiến trình chính báo (userData thật của Electron), không viết cứng
     const logFile = bundledWhisperLog();
     const run = usesBundled()
       ? `<li><strong>${t('transcript.whisper.reopenTitle')}</strong><span>${t('transcript.whisper.reopen')}${logFile ? ` ${t('transcript.whisper.logAt', { file: esc(logFile) })}` : ''}</span></li>`
       : `<li><strong>${t('transcript.whisper.ownServerTitle')}</strong><span>${t('transcript.whisper.ownServer')} ${PORT_BUSY()}</span></li>`;
-    return `<div class="od-stack" style="--od-gap:12px"><p>${reason}</p>
-    <ol class="w-help">
+    return `<ol class="w-help">
       ${run}
       <li><strong>${t('transcript.whisper.addressTitle')}</strong><span>${whisperAddressText()}</span></li>
-    </ol></div>`;
+    </ol>`;
   }
-  return `<div class="od-stack" style="--od-gap:12px"><p>${reason}</p>
-    <ol class="w-help">
+  return `<ol class="w-help">
       <li><strong>${t('transcript.whisper.runTitle')}</strong><code class="w-cmd">${esc(WHISPER_CMD)}</code><span>${PORT_BUSY()}</span></li>
       <li><strong>${t('transcript.whisper.addressTitle')}</strong><span>${whisperAddressText()}</span></li>
       <li><strong>${t('transcript.whisper.corsTitle')}</strong><span>${t('transcript.whisper.cors')}</span></li>
-    </ol></div>`;
+    </ol>`;
 }
 /** Form gửi POST /inference: cả file (whisperTranscribe) và từng đoạn của lời thoại trực tiếp (transcript/live.ts) */
 /** Form gửi một đoạn của lời thoại trực tiếp: cùng trường với request cả file (inferenceFields). Tự nhận diện gửi 'auto'
@@ -228,8 +238,9 @@ async function runWhisper(n, opts: Record<string, any>) {
     data = parts.length === 1 ? parts[0].data : mergeChunks(parts);
   } catch (e) {
     if (ctrl.signal.aborted) { toast(t('transcript.whisper.cancelled'), 'info', 2000); return; }
-    if (e instanceof ServerError) { fail(t('transcript.whisper.serverErrTitle'), `${t('transcript.whisper.serverErr', { status: e.status })}${e.body ? `<pre class="w-err">${esc(e.body)}</pre>` : ''}${whisperHelpHtml(usesBundled() ? t('transcript.whisper.seeLog') : t('transcript.whisper.seeWindow'))}`); return; }
-    fail(t('transcript.whisper.connectTitle'), whisperHelpHtml(t('transcript.whisper.connect', { url: esc(shownWhisperURL(whisperURL())) }))); return;
+    if (e instanceof ServerError) { fail(t('transcript.whisper.serverErrTitle'), whisperHelpHtml(usesBundled() ? t('transcript.whisper.seeLog') : t('transcript.whisper.seeWindow'), t('transcript.whisper.plainServer'), `${t('transcript.whisper.serverErr', { status: e.status })}${e.body ? `<pre class="w-err">${esc(e.body)}</pre>` : ''}`)); return; }
+    // Server đóng gói: người dùng không tự chạy whisper.cpp nên tiêu đề nói việc chưa xong, không nói tên server
+    fail(usesBundled() ? t('transcript.whisper.connectTitleBundled') : t('transcript.whisper.connectTitle'), whisperHelpHtml(t('transcript.whisper.connect', { url: esc(shownWhisperURL(whisperURL())) }))); return;
   } finally { wjob.inflight--; }
   step(3);
   const lines = whisperLines(data, energy); energy = null;

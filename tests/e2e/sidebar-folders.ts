@@ -41,7 +41,7 @@ export async function clickVisible(page: Page, id: string) {
 
 async function expectPicked(page: Page, id: string, want: number, label: string) {
   await expect(page, label).toHaveURL(/#\/notes$/);
-  await expect(page.locator('.folder-nav [aria-pressed="true"]'), label).toHaveAttribute('data-value', id);
+  await expect(page.locator('#view .folder-chip'), label).toHaveAttribute('data-folder', id);
   await expect(page.locator('#sidebar .folder-item.is-active'), label).toHaveAttribute('data-folder', id);
   await expect(page.locator('#view .note-row'), label).toHaveCount(want);
 }

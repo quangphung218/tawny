@@ -31,7 +31,7 @@ export default {
   'run.title': 'Send to agent',
   'run.agent': 'Agent',
   'run.noAgents': 'No agent found on this computer. Install one, or add a command in AI Models.',
-  'run.openAi': 'Open AI Models',
+  'run.openAi': 'Open Settings › AI models',
   'run.dir': 'Working folder',
   'run.dirNone': 'No folder chosen',
   'run.dirPick': 'Choose folder…',

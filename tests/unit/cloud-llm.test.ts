@@ -266,14 +266,16 @@ describe('hỏi đáp qua đám mây', () => {
     ['máy chủ im lặng', { ok: false, kind: 'timeout', status: 200, received: 42 } as AiChatResult, 'Anthropic stopped responding after sending 42 characters, so the incomplete answer wasn\'t saved. Try again, or pick another model in AI models.'],
     ['stream thiếu dấu kết thúc', { ok: false, kind: 'incomplete', status: 200, received: 9 } as AiChatResult, 'Anthropic stopped partway, so the incomplete answer wasn\'t saved. Try again.'],
     ['chạm trần độ dài', { ok: false, kind: 'length', status: 200, received: 9 } as AiChatResult, 'The answer hit the model\'s length limit and was cut off, so it wasn\'t saved. Choose another model in AI models and try again.'],
-  ])('lỗi %s: bong bóng "Chưa hỏi được model." kèm câu lỗi và link Kiểm tra Model AI, không lưu câu trả lời', async (_n, reply, msg) => {
+  ])('lỗi %s: bong bóng "Chưa hỏi được model." kèm câu lỗi và link Mở Cài đặt › Model AI, không lưu câu trả lời', async (_n, reply, msg) => {
     mockDesktop(reply);
     using('anthropic', 'claude-a');
     const n = note(); n.chat = [{ role: 'me', text: 'Hỏi?' }];
     const bubble = document.createElement('div');
     await chatReal(n, 'Hỏi?', bubble);
     expect(bubble.textContent).toContain('Couldn\'t ask the model. ' + msg);
-    expect(bubble.querySelector('a[href="#/settings/ai"]')!.textContent).toBe('Check AI models');
+    expect(bubble.querySelector('a[href="#/settings/ai"]')!.textContent).toBe('Open Settings › AI models');
+    // Lỗi đã phân loại (hạn mức, key, mạng…) không có phần Chi tiết: chỉ lỗi không gọi được server mới có
+    expect(bubble.querySelector('details')).toBeNull();
     expect(n.chat).toHaveLength(1);
   });
 

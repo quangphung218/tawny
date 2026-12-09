@@ -5,9 +5,8 @@ const vi: AreaShape<'notes'> = {
   title: 'Ghi chú',
   newNote: 'Ghi chú mới',
   tags: 'Nhãn',
-  folders: 'Thư mục',
   all: 'Tất cả',
-  folderHint: 'Tạo thư mục ở thanh bên để gom ghi chú.',
+  folderClear: 'Bỏ lọc thư mục {name}',
   searchLabel: 'Tìm ghi chú',
   searchPlaceholder: 'Tìm theo tiêu đề, nội dung, người tham dự…',
   // #74: mục của ghi chú khớp từ khoá tìm

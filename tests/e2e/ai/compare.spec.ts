@@ -60,7 +60,7 @@ test('SS-09 một bên lỗi: "Xong 1 trong 2 model", bên lỗi có lý do và 
   await expect(modal(page).locator('#pair-0 .pair-ok')).toHaveText('Done · 2 tasks · saved as a version');
   await expect(modal(page).locator('#pair-1 .pair-err')).toHaveText('Error 404 from the server.');
   await expect(modal(page).locator('#pair-1 [data-action="ver-redo-run"]')).toHaveText('Run again');
-  await expect(modal(page).locator('.modal-foot')).toContainText('Open AI models');
+  await expect(modal(page).locator('.modal-foot')).toContainText('Open Settings › AI models');
   await expect(page.locator('#modal-title', { hasText: 'Compare two summaries' })).toHaveCount(0);
 
   const n = await noteOf(page, DONE_ID);

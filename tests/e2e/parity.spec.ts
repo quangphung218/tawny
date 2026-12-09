@@ -60,8 +60,13 @@ const FOLDERS_SIDEBAR = ['#sidebar .side-section'];
 /* P9: dưới 1024px cột trái ẩn nên nhãn hiện thành dải chip .tag-rail dưới dải lọc (screens/notes.ts), prototype không có.
    Dải này đẩy danh sách xuống ở 900px và 390px nên bỏ hẳn (desktop nó đã display: none); hành vi do tests/e2e/tags.spec.ts kiểm. */
 const TAG_RAIL = '.tag-rail';
-const FOLDERS_NOTES = [...FOLDERS_SIDEBAR, '.folder-nav', TAG_RAIL];
-// Vùng chỉ app có: prototype không có nên không chờ (vẽ cùng lượt với .folder-nav, chờ .folder-nav là đủ)
+/* #191: màn Ghi chú không lặp danh sách thư mục: bỏ cột .folder-nav (thư mục chọn ở thanh bên, đang lọc thì có chip bỏ lọc),
+   nhãn thành dải .tag-rail ở mọi khổ, danh sách một cột rộng hết vùng nội dung. Cả vùng .notes-layout cố ý khác prototype về
+   kích thước: bỏ hẳn ở cả hai trang, vẫn so đầu màn, thanh bên và thanh dưới. Hành vi do tests/e2e/tags.spec.ts,
+   folders.spec.ts và tests/unit/notes-tag-filter.test.ts kiểm. */
+const NOTES_191 = ['.notes-layout'];
+const FOLDERS_NOTES = [...FOLDERS_SIDEBAR, ...NOTES_191, TAG_RAIL];
+// Vùng chỉ app có: prototype không có nên không chờ (vẽ cùng lượt với .notes-layout, chờ .notes-layout là đủ)
 /* #153: đầu khung lời thoại có thêm nút Tìm và thay (kính lúp) trước nút Chép, prototype không có. Bỏ hẳn nút này; tên người
    nói trong từng dòng thành nút (.t-spk) nhưng vẽ như chữ đậm cũ nên không cần bỏ. Hành vi do tests/e2e/transcript-edit.spec.ts kiểm. */
 const T_FIND_153 = '[data-action="t-find-open"]';

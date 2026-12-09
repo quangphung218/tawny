@@ -62,10 +62,11 @@
    cột lưới trong thẻ bằng cả dòng chữ, max-width: 100% không chặn được lúc tính cột. Thẻ hẹp (cửa sổ 1100px) thì cột
    rộng hơn thẻ và nhãn tràn khỏi viền. width: auto cùng justify-self: start vẫn ôm vừa chữ nhưng được xuống dòng. */
 .provider-grid .flow-badge { width: auto; }
+/* Màn Ghi chú một cột ở mọi khổ (#191: thư mục chọn ở thanh bên, nhãn là dải chip). 1fr lấy bề rộng tối thiểu theo nội dung:
+   dải lọc .filters (cuộn ngang dưới 768px) kéo cột rộng theo cả dải chip và cả trang cuộn ngang. minmax(0, 1fr) giữ cột
+   trong khung để dải chip tự cuộn bên trong. */
+.notes-layout { grid-template-columns: minmax(0, 1fr); }
 @media (max-width: 1023px) {
-  /* 1fr lấy bề rộng tối thiểu theo nội dung: dải lọc .filters (cuộn ngang dưới 768px) kéo cột rộng theo cả dải chip
-     và cả trang cuộn ngang. minmax(0, 1fr) giữ cột trong khung để dải chip tự cuộn bên trong. */
-  .notes-layout { grid-template-columns: minmax(0, 1fr); }
   .settings-nav { padding-top: var(--ring-reach); margin-top: calc(-1 * var(--ring-reach)); }
 }
 @media (max-width: 767px) {
@@ -79,18 +80,21 @@
 .tag-edit { display: inline-flex; flex-direction: column; gap: var(--s1); max-width: 100%; }
 .tag-edit .folder-inline-input { width: 180px; max-width: 100%; min-height: 40px; padding: 4px 14px; border-radius: var(--r-pill); font-size: var(--fs-xs); }
 .tag-edit .folder-inline-error { padding: 0 var(--s1); }
-/* Mục Nhãn dưới các thư mục ở cột trái màn Ghi chú (screens/notes.ts, P9): nút dùng kiểu .folder-item, cách nhóm Thư mục
-   một khoảng như giữa hai mục ở thanh bên. Dưới 1024px cả .folder-nav ẩn (screens.css), nhãn chuyển sang dải .tag-rail. */
-.folder-nav .tag-nav { margin-top: var(--s4); min-width: 0; }
-/* Dải chip nhãn dưới dải lọc, chỉ hiện dưới 1024px (desktop dùng .tag-nav ở cột trái, mỗi khổ một bản để không đọc trùng).
+/* Dải chip nhãn dưới dải lọc, ở mọi khổ (#191 bỏ cột nhãn bên trái).
    Cuộn ngang trong khung; đệm --ring-reach và lề âm bằng đúng phần đệm để vòng focus của chip sát mép không bị cắt.
    Dưới 768px tràn ra sát mép màn như .filters. Không snap: snap theo đầu chip kéo chip đầu lệch vào phần đệm. */
 .tag-rail { --od-gap: var(--s2); --od-rail-pad: 0px; scroll-snap-type: none; padding: var(--ring-reach); margin: calc(-1 * var(--ring-reach)) calc(-1 * var(--ring-reach)) calc(var(--s2) - var(--ring-reach)); }
 .tag-rail > .chip { max-width: min(220px, 85%); }
 .tag-rail > .chip > span:not(.chip-count) { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .tag-rail > .chip > .icon { flex: none; }
-@media (min-width: 1024px) { .tag-rail { display: none; } }
+@media (min-width: 1024px) { .tag-rail { flex-wrap: wrap; overflow: visible; } } /* #208: desktop hiện đủ nhãn, không cắt */
 @media (max-width: 767px) { .tag-rail { margin-inline: calc(-1 * var(--s4)); padding-inline: var(--s4); } }
+/* Thư mục đang lọc (#191): một chip dưới dải lọc, bấm là bỏ lọc. Tên dài co lại (…) */
+.folder-scope { margin-bottom: var(--s2); }
+.folder-chip { max-width: min(320px, 100%); }
+.folder-chip > .od-truncate { min-width: 0; }
+.folder-chip > .dot, .folder-chip > .icon { flex: none; }
+.folder-chip > .dot { width: 10px; height: 10px; border-radius: 50%; border: 1.5px solid var(--outline); }
 /* Dải gợi ý thư mục ngay sau ô Thư mục (screens/folder-suggest.ts, P9): viền nét đứt nền vàng nhạt để khác hẳn nhãn đã gắn.
    Chữ dùng --ink trên --sun-soft nên đọc được cả sáng lẫn tối. Khổ hẹp: tên co lại (…), hai nút xuống dòng trong dải. */
 .folder-suggest { display: inline-flex; align-items: center; flex-wrap: wrap; gap: var(--s1) var(--s2); max-width: 100%; min-width: 0; padding: 2px 4px 2px 12px; border: 1.5px dashed var(--outline); border-radius: var(--r-pill); background: var(--sun-soft); color: var(--ink); font-size: var(--fs-xs); }
@@ -276,3 +280,16 @@ body.has-recbar .main { scroll-padding-bottom: calc(var(--s5) + 72px + var(--s3)
 .settings-row .md-warn { color: var(--danger); }
 /* Thẻ mẫu: dòng "Tự áp dụng cho …" (#159) */
 .template-card .tpl-auto { margin: 0; }
+
+/* #191: phần Chi tiết thu gọn trong lỗi (core/details.ts): địa chỉ, cổng, lệnh đứng sau câu cho người dùng */
+.err-details { margin-top: var(--s2); min-width: 0; overflow-wrap: anywhere; }
+.err-details > summary { display: inline-flex; align-items: center; min-height: 32px; cursor: pointer; color: var(--ink-2); font-size: var(--fs-xs); font-weight: 600; border-radius: var(--r-ctl); }
+.err-details > summary:focus-visible { outline: var(--ring); outline-offset: var(--ring-gap); }
+/* display: inline-flex bỏ mũi tên mặc định của <summary>: vẽ lại để người dùng thấy bấm được */
+.err-details > summary::-webkit-details-marker { display: none; }
+.err-details > summary::before { content: ''; width: 0; height: 0; margin-right: 6px; border-block: 4px solid transparent; border-left: 6px solid currentColor; transition: transform var(--t-fast); }
+@media (prefers-reduced-motion: reduce) { .err-details > summary::before { transition: none; } }
+.err-details[open] > summary::before { transform: rotate(90deg); }
+@media (hover: hover) { .err-details > summary:hover { color: var(--ink); } }
+.err-details[open] > summary { margin-bottom: var(--s2); }
+.err-details > :not(summary) { margin-block: 0 var(--s2); }

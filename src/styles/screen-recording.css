@@ -25,8 +25,7 @@
 .rec-stop-short { display: none; }
 .rec-after { margin: var(--g1, 8px) 0 0; color: var(--ink-2); font-size: var(--t-meta, 13px); }
 
-/* ---------- Ô ghi chú khi đang ghi: không kẻ dòng; dấu đánh dấu ngay trên ô ---------- */
-.editor.is-rec .notes-area { background: var(--surface); }
+/* ---------- Ô ghi chú khi đang ghi: dấu đánh dấu ngay trên ô (nền trơn ở mọi lúc: screen-note.css) ---------- */
 .marks-inline { display: flex; flex-wrap: wrap; gap: 4px var(--g2, 16px); padding: var(--g1, 8px) var(--s6, 24px) 0; border-bottom: 0; }
 .marks-inline .mark-line { display: inline-flex; align-items: center; gap: 6px; color: var(--ink-2); }
 .marks-inline .t-seek.is-static { padding: 0; border: 0; background: none; color: inherit; font-variant-numeric: tabular-nums; }

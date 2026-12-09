@@ -47,7 +47,8 @@ test('Thư mục: chọn ở thanh bên lọc đúng ghi chú; đổi thư mục
   const before = Number(await folderBtn.locator('.small').textContent());
   await folderBtn.click();
   await expect(page).toHaveURL(/#\/notes$/);
-  await expect(page.locator('.folder-nav [data-value="khach-hang"]')).toHaveAttribute('aria-pressed', 'true');
+  await expect(folderBtn).toHaveAttribute('aria-current', 'true');
+  await expect(page.locator('#view .folder-chip')).toHaveAttribute('data-folder', 'khach-hang');
   const shown = await page.locator('#view .list-row, #view .list .note-row, #view .list > *').count();
   expect(shown).toBe(before);
   await expectLayoutSane(page);
@@ -218,7 +219,7 @@ test('Mất kết nối mạng: các màn vẫn mở, tạo và sửa ghi chú �
   await page.locator('#notes-area').fill('- Chốt phương án hai\n- Minh gửi kế hoạch');
   await page.locator('.toolbar [data-action="enhance"]').click();
   await expect(modal(page).locator('#modal-title')).toHaveText('Couldn\'t summarize', { timeout: 10_000 });
-  await expect(modal(page)).toContainText("Couldn't reach http://localhost:11434.");
+  await expect(modal(page)).toContainText("Ollama isn't running on this computer.");
   await page.keyboard.press('Escape');
   await expectLayoutSane(page, errs);
   await context.setOffline(false);

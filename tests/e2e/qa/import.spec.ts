@@ -50,5 +50,5 @@ test('IM-03 file .mp3 hỏng (không giải mã được): báo không đọc đ
   const modal = p.locator('#modal-root .modal');
   await expect(modal.locator('#modal-title')).toHaveText('Không đọc được file ghi âm', { timeout: 20_000 });
   await expect(modal).not.toContainText(/trình duyệt/i);
-  await expect(modal).not.toContainText('Mở Model AI');
+  await expect(modal).not.toContainText('Mở Cài đặt › Model AI');
 });

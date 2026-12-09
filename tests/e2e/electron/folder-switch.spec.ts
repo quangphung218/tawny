@@ -25,10 +25,11 @@ async function switchFolders(label: string) {
   await settleView(page);
   const total = await page.locator('#view .note-row').count();
   for (const [i, id] of ['san-pham', 'all', 'khach-hang', 'all', 'tuyen-dung', 'ca-nhan', 'all', 'khach-hang', 'san-pham', 'all'].entries()) {
-    const want = id === 'all' ? total : Number(await page.locator(`.folder-nav [data-value="${id}"] .small`).textContent());
+    // #191: thư mục bấm ở thanh bên, Tất cả bấm chip thư mục đang lọc của màn Ghi chú
+    const want = id === 'all' ? total : Number(await page.locator(`#sidebar [data-folder="${id}"] .small`).textContent());
     await settleView(page);
     await watchFrames(page);
-    await page.locator(`.folder-nav [data-action="notes-folder"][data-value="${id}"]`).click();
+    await page.locator(id === 'all' ? '#view .folder-chip' : `#sidebar [data-action="go-folder"][data-folder="${id}"]`).click();
     await expect(page.locator('#view .note-row')).toHaveCount(want);
     await page.waitForTimeout(450);
     expectInstantSwitch(await stopFrames(page), `${label}, lần ${i + 1}: → ${id}`);

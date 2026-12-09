@@ -4,6 +4,8 @@ export default {
   'err.http': 'Error {status}.',
   'err.cantReach': "Couldn't reach {url}.",
   'err.cantReachCode': "Couldn't reach <code>{url}</code>.",
+  'err.notRunning': "{provider} isn't running on this computer.",
+  'err.notReachable': "Couldn't connect to {provider}.",
   'err.incomplete': "{provider} stopped partway, so the incomplete answer wasn't saved. Try again.",
   'err.length': "The answer hit the model's length limit and was cut off, so it wasn't saved. Choose another model in AI models and try again.",
   'err.filtered': "{provider} stopped the answer because of its content filter, so it wasn't saved. Rephrase the question, or pick another model in AI models.",
@@ -17,7 +19,7 @@ export default {
   'chat.unfinished': 'The answer is incomplete.',
   'chat.failed': "Couldn't ask the model.",
   'chat.ctx': "The question plus the chat history is longer than the model's maximum context of {max} tokens. Ask something shorter and try again.",
-  'chat.checkModels': 'Check AI models',
+  'chat.checkModels': 'Open Settings › AI models',
   // Cloud providers
   'cloud.auth': 'The key is invalid or has been revoked.',
   'cloud.quota': 'Quota used up or too many requests. Try again later.',

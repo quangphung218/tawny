@@ -151,6 +151,18 @@ test('dòng gợi ý của bản tóm tắt chỉ hiện lần đầu', async ({
   await expect(page.locator('.enh-hint')).toHaveCount(0);
 });
 
+for (const theme of ['light', 'dark'] as const) {
+  test(`#191 Ghi chú của tôi nền trơn, không kẻ dòng (${theme})`, async ({ page }) => {
+    await open(page, '#/note/' + DONE_ID, '', theme);
+    await page.locator('[data-action="note-tab"][data-value="mine"]').click();
+    const area = page.locator('.notes-area');
+    await expect(area).toBeVisible();
+    const bg = await area.evaluate(el => { const cs = getComputedStyle(el); return { image: cs.backgroundImage, color: cs.backgroundColor }; });
+    expect(bg.image).toBe('none');
+    expect(bg.color).not.toBe('rgba(0, 0, 0, 0)');
+  });
+}
+
 test('khung Lời thoại: một dòng nguồn không nhãn viền, Hỏi về cuộc họp ở đầu khung', async ({ page }) => {
   await open(page, '#/note/' + DONE_ID);
   const side = page.locator('#side-pane');
