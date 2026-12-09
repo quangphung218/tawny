@@ -143,6 +143,7 @@ export default {
   'pre.consentCheck': 'I’ve told everyone and they agreed',
   'pre.consentError': 'Tell everyone, then tick this box to start.',
   'pre.changeSettings': 'Change recording settings',
+  'pre.change': 'Change',
   'pre.skipNext': 'Skip this step next time',
   'pre.start': 'Start recording',
   'pre.micChanged': 'Microphone changed.',

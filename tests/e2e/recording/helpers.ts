@@ -258,3 +258,8 @@ export async function mockOllama(page: Page, delay = 1500) {
   });
   return calls;
 }
+/** Thanh ghi âm (#187): Chụp và Quay màn hình nằm trong menu "+"; mở menu rồi bấm mục */
+export async function captureFromMenu(page: Page, action: 'media-shot' | 'media-clip') {
+  await page.locator('#view [data-action="rec-capture-menu"]').click();
+  await page.locator(`.menu[role="menu"] [data-action="${action}"]`).click();
+}
