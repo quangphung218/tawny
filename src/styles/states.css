@@ -276,3 +276,11 @@ body.has-recbar .main { scroll-padding-bottom: calc(var(--s5) + 72px + var(--s3)
 .settings-row .md-warn { color: var(--danger); }
 /* Thẻ mẫu: dòng "Tự áp dụng cho …" (#159) */
 .template-card .tpl-auto { margin: 0; }
+
+/* #191: phần Chi tiết thu gọn trong lỗi (ai/providers.ts detailsHtml): địa chỉ, cổng, lệnh đứng sau câu cho người dùng */
+.err-details { margin-top: var(--s2); min-width: 0; overflow-wrap: anywhere; }
+.err-details > summary { display: inline-flex; align-items: center; min-height: 32px; cursor: pointer; color: var(--ink-2); font-size: var(--fs-xs); font-weight: 600; border-radius: var(--r-ctl); }
+.err-details > summary:focus-visible { outline: var(--ring); outline-offset: var(--ring-gap); }
+@media (hover: hover) { .err-details > summary:hover { color: var(--ink); } }
+.err-details[open] > summary { margin-bottom: var(--s2); }
+.err-details > :not(summary) { margin-block: 0 var(--s2); }

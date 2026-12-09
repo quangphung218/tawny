@@ -374,7 +374,7 @@ test('HD-03 hỏi đáp qua nhà cung cấp trên mạng lỗi hết hạn mức
   await page.locator('[data-form="chat"] button[type="submit"]').click();
   const b = page.locator('#chat-log .bubble-ai').last();
   await expect(b).toContainText("Couldn't ask the model. Quota used up or too many requests. Try again later.", { timeout: 10_000 });
-  await expect(b.locator('a[href="#/settings/ai"]')).toHaveText('Check AI models');
+  await expect(b.locator('a[href="#/settings/ai"]')).toHaveText('Open Settings › AI models');
   await expect(b).not.toContainText('Không tìm thấy nội dung này');
   await expect(page.locator('#chat-typing')).toHaveCount(0);
   expect((await aiChatCalls(page)).map(c => [c.provider, c.model, c.json, c.last])).toEqual([['openai', CLOUD_MODEL, false, 'Paris Tokyo Berlin']]);
@@ -406,7 +406,7 @@ test('HD-06 model riêng cho Hỏi đáp: câu trả lời ghi model nhỏ, tóm
   expect(chatCalls(srv).map(c => [c.kind, c.model])).toEqual([['chat', C], ['summary', A]]);
 });
 
-test('HD-07 không gọi được model: bong bóng "Chưa hỏi được model. Không gọi được …" kèm link Check AI models', async ({ page }) => {
+test('HD-07 không gọi được model (#191): bong bóng nói Ollama chưa chạy, link Mở Cài đặt › Model AI, địa chỉ trong Chi tiết thu gọn', async ({ page }) => {
   const errs = watchConsole(page, [NET_ABORT]);
   await fakeServers(page, { down: true });
   await openApp(page, { settings: LLM_READY });
@@ -415,8 +415,13 @@ test('HD-07 không gọi được model: bong bóng "Chưa hỏi được model.
   await page.locator('#chat-input').fill('Cuộc họp chốt gì?');
   await page.locator('[data-form="chat"] button[type="submit"]').click();
   const b = page.locator('#chat-log .bubble-ai').last();
-  await expect(b).toContainText("Couldn't ask the model. Couldn't reach http://localhost:11434", { timeout: 10_000 });
-  await expect(b.locator('a[href="#/settings/ai"]')).toHaveText('Check AI models');
+  await expect(b).toContainText("Couldn't ask the model. Ollama isn't running on this computer. Open Settings › AI models", { timeout: 10_000 });
+  await expect(b.locator('a[href="#/settings/ai"]')).toHaveText('Open Settings › AI models');
+  // Địa chỉ chỉ hiện khi mở Chi tiết
+  const det = b.locator('details.err-details');
+  await expect(det.locator('code')).toBeHidden();
+  await det.locator('summary').click();
+  await expect(det.locator('code')).toHaveText('http://localhost:11434');
   await expect(page.locator('#chat-typing')).toHaveCount(0);
   await expectLayoutSane(page, errs);
 });

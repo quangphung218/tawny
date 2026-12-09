@@ -111,8 +111,13 @@ test('TT-09 không gọi được server: hộp lỗi hướng dẫn kiểm tra 
   await enhanceBtn(page).click();
 
   await expect(modal(page).locator('#modal-title')).toHaveText('Couldn\'t summarize', { timeout: 10_000 });
-  await expect(modal(page)).toContainText("Couldn't reach http://localhost:11434.");
-  await expect(modal(page)).toContainText('OLLAMA_ORIGINS="*" ollama serve');
+  // #191: câu cho người dùng hiện ngay; địa chỉ và CORS trong Chi tiết thu gọn
+  await expect(modal(page).getByText("Ollama isn't running on this computer.")).toBeVisible();
+  const det = modal(page).locator('details.err-details');
+  await expect(det.locator('code').first()).toBeHidden();
+  await det.locator('summary').click();
+  await expect(det).toContainText("Couldn't reach http://localhost:11434.");
+  await expect(det).toContainText('OLLAMA_ORIGINS="*" ollama serve');
   await expect(modal(page).locator('.modal-foot a[href="#/settings/ai"]')).toHaveText('Open AI models');
   await expect(modal(page).locator('.modal-foot [data-action="ver-redo-run"]')).toHaveText('Try again');
   expect(chatCalls(srv)).toHaveLength(1);

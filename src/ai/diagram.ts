@@ -6,7 +6,7 @@ import type { Note } from '../data/types';
 import { t } from '../i18n';
 import { onRawChanged } from '../media/view';
 import { llmChat } from './llm';
-import { llmBase, localOnlyText, streamErrorText } from './providers';
+import { localOnlyText, streamErrorText, unreachableText } from './providers';
 import { meetingLang, p } from './prompts';
 import { meetingContext, needLLMModel } from './summary';
 
@@ -68,7 +68,8 @@ function reasonOf(err: any): string {
   const s = streamErrorText(err); if (s) return s;
   if (err && err.kind === 'http') return t('ai.err.http', { status: err.status });
   if (err && err.kind === 'ctx') return t('ai.chat.ctx', { max: err.max });
-  return t('ai.err.cantReach', { url: esc(llmBase()) });
+  // Thông báo nhanh không có chỗ cho phần Chi tiết: chỉ nói server chưa chạy (#191)
+  return unreachableText();
 }
 
 let busy = false;

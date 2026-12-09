@@ -218,7 +218,7 @@ test('Mất kết nối mạng: các màn vẫn mở, tạo và sửa ghi chú �
   await page.locator('#notes-area').fill('- Chốt phương án hai\n- Minh gửi kế hoạch');
   await page.locator('.toolbar [data-action="enhance"]').click();
   await expect(modal(page).locator('#modal-title')).toHaveText('Couldn\'t summarize', { timeout: 10_000 });
-  await expect(modal(page)).toContainText("Couldn't reach http://localhost:11434.");
+  await expect(modal(page)).toContainText("Ollama isn't running on this computer.");
   await page.keyboard.press('Escape');
   await expectLayoutSane(page, errs);
   await context.setOffline(false);
