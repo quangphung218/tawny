@@ -95,6 +95,18 @@ const ONBOARD_STEPS = ['.onboard-card > .od-stack .eyebrow', '.onboard-card .dot
    (aria-current="location", nền và viền) và có mép mờ khi cuộn ngang: ẩn (giữ chỗ) thanh mục; tests/e2e/ui-layout.spec.ts kiểm. */
 const RECORDINGS_EMPTY_172 = ['.screen .empty p'];
 const SETTINGS_NAV_172 = ['.settings-nav'];
+/* #185: hệ thiết kế dịu (src/styles/system.css) đổi mọi màn: nút ba cấp, trạng thái chấm + chữ, thẻ phẳng, năm cỡ chữ.
+   Mọi luật của nó nằm dưới <html data-ds="calm">. Trang app bỏ thuộc tính này ngay khi <html> được tạo, nên ảnh app vẽ đúng
+   CSS prototype cộng các chỗ khác có ghi ở trên: phần bố cục còn lại vẫn phải khớp. Giao diện dịu do
+   tests/e2e/design-system.spec.ts kiểm (một sticker mỗi màn, năm cỡ chữ, không viết hoa, nhãn không viền), độ tương phản
+   do a11y.spec.ts kiểm. */
+async function dropCalmLayer(ctx: BrowserContext) {
+  await ctx.addInitScript(() => {
+    const drop = () => document.documentElement?.removeAttribute('data-ds');
+    drop();
+    new MutationObserver(drop).observe(document, { childList: true, subtree: true, attributes: true, attributeFilter: ['data-ds'] });
+  });
+}
 const SHOTS: Shot[] = [
   ...['#/home', '#/notes', '#/note/n-standup-0210', '#/tasks', '#/recordings', '#/templates', '#/ai', '#/settings']
     .map(hash => ({ name: hash.slice(2).replace(/\//g, '-'), hash, onboarded: true, hide: hash === '#/notes' ? FOLDERS_NOTES : hash.startsWith('#/note/') ? FOLDERS_EDITOR : hash === '#/settings' ? [...FOLDERS_SIDEBAR, ...UI_LANG_ROW] : hash === '#/home' ? [...FOLDERS_SIDEBAR, ASK_BOX] : hash === '#/recordings' ? [...FOLDERS_SIDEBAR, ...RECORDINGS_EMPTY_172] : FOLDERS_SIDEBAR, ...(hash === '#/ai' ? { skip: AI_P5_CHANGED } : hash === '#/settings' ? { skip: SETTINGS_NAV_172 } : {}), ...(hash === '#/notes' ? { skipNarrow: NOTES_390_FIXED } : {}) })),
@@ -131,6 +143,7 @@ async function openPage(browser: Browser, kind: 'proto' | 'app', viewport: { wid
       if (C) Object.defineProperty(C, 'available', { value: undefined, configurable: true });
     }
   });
+  if (kind === 'app') await dropCalmLayer(ctx);
   const page = await ctx.newPage();
   const errors: string[] = [];
   page.on('pageerror', e => errors.push(e.message));

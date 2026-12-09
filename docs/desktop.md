@@ -303,6 +303,19 @@ Tính năng này nằm ngoài spec. `docs/spec/` chỉ có Hỏi đáp trong m�
 - **Lịch sử**: lịch sử lưu theo phạm vi ở `state.ask`, tối đa 40 tin mỗi phạm vi. Lịch sử không ghi vào Hỏi đáp của ghi chú nào. Nếu dữ liệu cũ không có `ask`, app tạo khi hỏi.
 - **Model**: khung dùng model Hỏi đáp như trong ghi chú. Chỉ trên máy chặn model trên mạng ở `llmChat`. Nếu chưa chọn model, hộp chỉ tới Model AI. Chưa làm: trả lời bằng tìm từ khoá khi không có AI.
 
+## Hệ thiết kế dịu (#185)
+
+Giao diện khác prototype ở mọi màn. Anh giao việc này qua issue #185. Mục tiêu: mỗi màn chỉ có một điểm nhấn, là nút chính.
+
+- **Vị trí**: các luật nằm trong `src/styles/system.css`. File này nạp sau cùng trong `src/main.ts`. Năm file CSS gốc giữ nguyên văn prototype.
+- **Bật**: luật chỉ áp khi `<html>` có `data-ds="calm"` (`index.html`). Selector bọc trong `:where()` nên không tăng độ ưu tiên.
+- **Nút**: nút có ba cấp. Nút chính có viền mực 2px và bóng lệch cứng, cao 44px. Nút phụ cao 36px, viền 1px, không bóng. Nút ẩn không có viền. Nút chính ở thanh bên phẳng, vì thanh bên lặp lại trên mọi màn.
+- **Trạng thái**: `.badge` là chấm màu cộng chữ, không viền, không nền.
+- **Thẻ**: thẻ phẳng, viền 1px, bo góc 16px. Chỉ lớp nổi (menu, hộp thoại, bảng lệnh, thông báo) có bóng `--lift`. Thanh Đang họp giữ bóng lệch cứng.
+- **Chữ**: chữ có năm cỡ: 30, 20, 16, 15, 13 px. Nhãn nhỏ (`.eyebrow`, `.side-label`) không viết hoa.
+- **Màu**: `--brand` cho hành động chính và mục đang chọn. `--sun` chỉ cho thời gian. Mục đang chọn ở thanh bên dùng nền trắng và icon tím, không dùng nền vàng.
+- **Kiểm thử**: `tests/e2e/design-system.spec.ts` kiểm sáu màn chính ở 1280×820. `tests/e2e/parity.spec.ts` bỏ `data-ds` ở trang app trước khi so với prototype.
+
 ## Menubar, popup và chạy nền
 
 Ghi âm, phát hiện app họp và hẹn giờ tự dừng đều chạy trong renderer của cửa sổ chính. Tiến trình chính chỉ có các nhiệm vụ sau:

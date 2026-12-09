@@ -239,12 +239,13 @@ test('chuyển ghi chú vào/ra thư mục từ menu con: số đếm cập nh�
 test('khổ 390px: menu ghi chú và menu con nằm trọn trong màn, menu con nhiều thư mục cuộn được', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 600 });
   await userWithoutSample(page);
-  // Thanh bên ẩn ở khổ hẹp: nạp 12 thư mục thẳng vào dữ liệu
-  await page.evaluate(k => { const s = JSON.parse(localStorage.getItem(k) as string); s.folders = Array.from({ length: 12 }, (_, i) => ({ id: 'f-tm' + i, name: `Thư mục ${i + 1}`, color: '#DCCBEE' })); localStorage.setItem(k, JSON.stringify(s)); }, STORE_KEY);
+  // Thanh bên ẩn ở khổ hẹp: nạp 16 thư mục thẳng vào dữ liệu. #185: với 12 thư mục menu con chỉ tràn 2px nhờ viền 2px;
+  // viền 1px của lớp nổi làm nó vừa khít, nên dùng 16 để menu con chắc chắn phải cuộn
+  await page.evaluate(k => { const s = JSON.parse(localStorage.getItem(k) as string); s.folders = Array.from({ length: 16 }, (_, i) => ({ id: 'f-tm' + i, name: `Thư mục ${i + 1}`, color: '#DCCBEE' })); localStorage.setItem(k, JSON.stringify(s)); }, STORE_KEY);
   await page.goto('/#/note/' + MINE.id);
   await reload(page);
   const picks = await openMove(page);
-  await expect(picks).toHaveCount(13);
+  await expect(picks).toHaveCount(17);
   for (const m of [menu(page), menu(page, 1)]) {
     const b = (await m.boundingBox())!;
     expect(b.x).toBeGreaterThanOrEqual(0);

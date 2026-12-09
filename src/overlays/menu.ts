@@ -171,7 +171,8 @@ function onMenuKey(e: KeyboardEvent) {
   // Tab: đóng, focus về nút mở rồi để trình duyệt đi tiếp từ đó
   if (k === 'Tab') { closeMenu(true); return; }
   const list = itemsOf(menu); const i = list.indexOf(t.closest('[role^="menuitem"]') as HTMLElement);
-  const move = (j: number) => { const b = list[(j + list.length) % list.length]; if (b) b.focus({ preventScroll: true }); };
+  // Menu dài thì cuộn: mục vừa focus phải hiện trong menu (preventScroll giữ trang đứng yên, chỉ menu cuộn tới mục). jsdom không có scrollIntoView
+  const move = (j: number) => { const b = list[(j + list.length) % list.length]; if (b) { b.focus({ preventScroll: true }); b.scrollIntoView?.({ block: 'nearest' }); } };
   if (k === 'ArrowDown') move(i + 1);
   else if (k === 'ArrowUp') move(i - 1);
   else if (k === 'Home') move(0);
