@@ -99,7 +99,7 @@ describe('thẻ Tóm tắt: dò Ollama/LM Studio không khoá nút Bắt đầu'
 
   it('bản web không tự dò (trình duyệt ghi lỗi kết nối vào console): báo tóm tắt nhanh, chọn model sau', () => {
     expect(quick.checking).toBe(false); expect(quick.found).toBeNull();
-    expect(llm()).toContain('Quick summaries work without AI. Pick a model later in AI models.');
+    expect(llm()).toContain('Quick summaries work without AI. Pick a model later in Settings › AI models.');
   });
 
   it('bản desktop: tự dò khi mở màn; đang dò vẫn bấm Bắt đầu được; dò xong vá thẻ tại chỗ', async () => {
@@ -135,7 +135,7 @@ describe('thẻ Tóm tắt: dò Ollama/LM Studio không khoá nút Bắt đầu'
     quick.found = [{ id: 'ollama', name: 'Ollama', ok: true, models: ['qwen2.5:7b'] }, { id: 'oai-local', name: 'LM Studio', ok: false, models: [] }];
     (window as any).tawny = { platform: 'darwin', http: {} };
     patchObStatus();
-    expect(llm()).toContain('Found Ollama. Pick a model the first time you summarize, or in AI models.');
+    expect(llm()).toContain('Found Ollama. Pick a model the first time you summarize, or in Settings › AI models.');
     expect(aiCfg().pstatus.ollama).toBeUndefined();
     expect(aiCfg().llm.model).toBe('');
   });
@@ -144,7 +144,7 @@ describe('thẻ Tóm tắt: dò Ollama/LM Studio không khoá nút Bắt đầu'
     quick.found = [{ id: 'ollama', name: 'Ollama', ok: false, models: [] }, { id: 'oai-local', name: 'LM Studio', ok: false, models: [] }];
     (window as any).tawny = { platform: 'darwin', http: vi.fn() };
     patchObStatus();
-    expect(llm()).toContain('No Ollama found. Quick summaries still work; change this later in AI models.');
+    expect(llm()).toContain('No Ollama found. Quick summaries still work; change this later in Settings › AI models.');
   });
 
   it('đã chọn model từ trước (dữ liệu sao lưu, Model AI): thẻ ghi model đang dùng, setup.ai = ok', () => {

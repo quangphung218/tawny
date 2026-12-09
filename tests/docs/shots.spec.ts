@@ -82,8 +82,8 @@ for (const lang of ['en', 'vi'] as const) {
     await expect(page.locator('.enhanced .enh-section').first()).toBeVisible();
     await shot(page, `${lang}-summary`);
     await open(page, '#/tasks'); await shot(page, `${lang}-tasks`);
-    await open(page, '#/ai'); await shot(page, `${lang}-ai-models`);
-    await open(page, '#/templates'); await shot(page, `${lang}-templates`);
+    await open(page, '#/settings#ai'); await shot(page, `${lang}-ai-models`);
+    await open(page, '#/settings#templates'); await shot(page, `${lang}-templates`);
   });
   test(`${lang}: đang ghi âm`, async ({ page }) => {
     // Ghi âm cần giờ chạy tiếp (đếm giây, đo mức âm): bắt đầu ở NOW rồi chạy như recording/helpers.ts clock 'flow'.

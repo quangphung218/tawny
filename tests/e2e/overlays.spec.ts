@@ -42,9 +42,10 @@ test('hộp thoại giữ Tab vòng bên trong, Esc đóng và trả focus về 
   page.on('pageerror', e => errors.push(e.message));
   await openApp(page);
 
-  const opener = page.locator('#sidebar [data-action="open-shortcuts"]');
+  // #189: nút phím tắt ở chân thanh bên bỏ; ? mở bảng phím tắt từ control đang focus
+  const opener = page.locator('#sidebar a[href="#/tasks"]');
   await opener.focus();
-  await page.keyboard.press('Enter');
+  await page.keyboard.press('?');
   const dialog = page.locator('#modal-root [role="dialog"]');
   await expect(dialog).toBeVisible();
   await expect(dialog).toHaveAttribute('aria-labelledby', 'modal-title');

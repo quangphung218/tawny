@@ -81,7 +81,7 @@ test('chưa có model: dải đầu Trang chủ mời tải model chép lời; M
   await expect(box).toBeVisible();
   await expect(box).toContainText('Download the recommended one (~2 MB) once.');
   await expect(box.getByRole('button', { name: 'Download' })).toBeVisible();
-  await page.evaluate(() => { location.hash = '#/ai'; });
+  await page.evaluate(() => { location.hash = '#/settings/ai'; });
   await expect(page.locator('#wm-table')).toContainText('No speech model yet.');
   await page.evaluate(() => { location.hash = '#/home'; });
 });

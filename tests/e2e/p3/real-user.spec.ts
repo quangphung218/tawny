@@ -7,7 +7,7 @@ import { BASE_SETTINGS, CAL_ON, FAKE_MEDIA_ARGS, LLM_READY, mockOllama, noteOf, 
 test.use({ permissions: ['microphone'], launchOptions: { args: FAKE_MEDIA_ARGS } });
 
 const detectCard = (page: Page) => page.locator('#detect-root .detect-card');
-const SCREENS = ['#/notes', '#/tasks', '#/recordings', '#/settings', '#/home'];
+const SCREENS = ['#/notes', '#/tasks', '#/settings', '#/home']; // #189: thanh bên không còn Ghi âm
 
 /** Đi qua các màn bằng thanh bên, màn nào cũng không có thẻ Sắp họp */
 async function walkWithoutCard(page: Page) {

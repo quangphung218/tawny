@@ -92,7 +92,7 @@ const GEMINI_IN_USE = {
 };
 
 async function openGemini(page: Page) {
-  await page.goto('/#/ai');
+  await page.goto('/#/settings/ai');
   await card(page, 'gemini').click();
   await expect(card(page, 'gemini')).toHaveAttribute('aria-checked', 'true');
 }
@@ -175,7 +175,7 @@ test('MC-04 lỗi 429: báo hết hạn mức', async ({ page }) => {
 test('MC-05 mất mạng khi đang dùng một model: báo lỗi mạng, model đang dùng vẫn giữ', async ({ page }) => {
   await fakeDesktop(page, { keys: { gemini: OLD_KEY } });
   await openApp(page, { settings: GEMINI_IN_USE });
-  await page.goto('/#/ai');
+  await page.goto('/#/settings/ai');
   await expect(card(page, 'gemini')).toContainText('In use');
   await expect(modelSel(page)).toHaveValue(OLD_MODEL);
 
@@ -187,7 +187,9 @@ test('MC-05 mất mạng khi đang dùng một model: báo lỗi mạng, model �
   // Kết nối lại bằng key đã lưu: renderer không gửi key nào
   expect(await connectCalls(page)).toEqual([{ provider: 'gemini', key: '' }]);
   await expect(modelSel(page)).toHaveValue(OLD_MODEL);
-  await expect(page.locator('.ai-flow')).toContainText(`Google · ${OLD_MODEL}`);
+  // Cài đặt › Model AI (#189, trước là dải ai-flow trên màn Model AI) ghi model đang dùng
+  await page.evaluate(() => { location.hash = '#/settings#ai'; });
+  await expect(page.locator('[data-ai-row="llm"]')).toContainText(`Google · ${OLD_MODEL}`);
   const ai = (await settingsOf(page)).ai;
   expect(ai.llm.provider).toBe('gemini');
   expect(ai.llm.model).toBe(OLD_MODEL);
@@ -198,7 +200,7 @@ test('MC-05 mất mạng khi đang dùng một model: báo lỗi mạng, model �
 test('MC-06 đổi key, danh sách mới không còn model cũ: bỏ chọn và cảnh báo', async ({ page }) => {
   await fakeDesktop(page, { keys: { gemini: OLD_KEY } });
   await openApp(page, { settings: GEMINI_IN_USE });
-  await page.goto('/#/ai');
+  await page.goto('/#/settings/ai');
   await expect(modelSel(page)).toHaveValue(OLD_MODEL);
 
   await nextConnect(page, { ok: true, models: GEMINI, hint: '', stored: true });
@@ -221,7 +223,7 @@ test('MC-06 đổi key, danh sách mới không còn model cũ: bỏ chọn và 
 test('MC-07 xoá key: hỏi xác nhận, về Chưa kết nối', async ({ page }) => {
   await fakeDesktop(page, { keys: { gemini: OLD_KEY } });
   await openApp(page, { settings: GEMINI_IN_USE });
-  await page.goto('/#/ai');
+  await page.goto('/#/settings/ai');
   await expect(keyInput(page)).toHaveAttribute('placeholder', `Saved key ••••${OLD_KEY.slice(-4)}`);
 
   await slot(page).locator('[data-action="ai-key-remove"]').click();
@@ -266,7 +268,7 @@ test('MC-09 Ollama: chưa kết nối thì ô khoá; /api/tags rỗng thì hiệ
   // Model AI vẫn "Not connected"
   expect(tags.length).toBeGreaterThan(0);
   expect(new Set(tags)).toEqual(new Set(['/api/tags'])); tags.length = 0;
-  await page.goto('/#/ai');
+  await page.goto('/#/settings/ai');
   await expect(card(page, 'ollama')).toHaveAttribute('aria-checked', 'true');
   await expect(badge(page)).toHaveText('Not connected');
   await expect(modelSel(page)).toBeDisabled();
@@ -299,7 +301,7 @@ test('MC-10 không còn chữ "Mô phỏng" trên màn Model AI, kể cả sau k
 test('MC-11 ô API key không bao giờ chứa key đã lưu', async ({ page }) => {
   await fakeDesktop(page, { keys: { gemini: OLD_KEY } });
   await openApp(page, { settings: GEMINI_IN_USE });
-  await page.goto('/#/ai');
+  await page.goto('/#/settings/ai');
   const empty = async () => {
     await expect(keyInput(page)).toHaveValue('');
     await expect(keyInput(page)).toHaveAttribute('value', '');
@@ -324,14 +326,14 @@ test('MC-11 ô API key không bao giờ chứa key đã lưu', async ({ page }) 
   expect(JSON.stringify(await settingsOf(page))).not.toContain(NEW_KEY);
 
   await page.reload();
-  await page.goto('/#/ai');
+  await page.goto('/#/settings/ai');
   await empty();
 });
 
 test('MC-12 dán key mới rồi bấm Lưu: bị chặn, báo tại ô key; Kết nối xong thì Lưu được', async ({ page }) => {
   await fakeDesktop(page, { keys: { gemini: OLD_KEY } });
   await openApp(page, { settings: GEMINI_IN_USE });
-  await page.goto('/#/ai');
+  await page.goto('/#/settings/ai');
   const keyField = slot(page).locator('[data-field="key"]');
   const save = slot(page).locator('button[type="submit"]');
 
@@ -358,7 +360,7 @@ test('MC-12 dán key mới rồi bấm Lưu: bị chặn, báo tại ô key; K�
 test('MC-13 đang kiểm tra: nút aria-busy ghi "Đang kiểm tra…", ô model khoá, nhãn trong vùng aria-live', async ({ page }) => {
   await fakeDesktop(page, { keys: { gemini: OLD_KEY } });
   await openApp(page, { settings: GEMINI_IN_USE });
-  await page.goto('/#/ai');
+  await page.goto('/#/settings/ai');
   await expect(modelSel(page)).toBeEnabled();
   // Key đã lưu ghi thành chữ trong hint của ô key, ô key trỏ tới hint đó
   await expect(page.locator('#ai-llm-key-hint')).toContainText(`Saved key ending in ${OLD_KEY.slice(-4)}`);

@@ -99,7 +99,7 @@ test('DOC-04 Mẫu ghi chú: hướng dẫn từng mục và văn phong lưu đ�
   const fake = await fakeOllama(page, s => `- ${s}`);
   page.on('request', r => { if (r.url().endsWith('/api/chat') && r.method() === 'POST') prompts.push(JSON.stringify(r.postDataJSON())); });
   await openApp(page, { settings: LLM_READY });
-  await page.goto('/#/templates');
+  await page.goto('/#/settings#templates');
   await page.locator('[data-action="tpl-new"]').click();
   await page.locator('#tpl-name').fill('Client call');
   await page.locator('#tpl-sections').fill('Context\nDecisions | one bullet per decision, who decided');

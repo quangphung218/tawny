@@ -41,7 +41,7 @@ export function renderHome() {
   const rawCount = state.notes.filter(n => !n.enhanced && (n.raw.trim() || n.transcript.length)).length;
   const fr = state.settings.firstRun;
   const next = nextMeeting(today);
-  const calLink = calendarLinked(state.settings.calendars, isDesktop()) ? '' : `<a class="link-btn" href="#/settings#calendar">${t('home.connectCalendar')}</a>`;
+  const calLink = calendarLinked(state.settings.calendars, isDesktop()) ? '' : `<a class="link-btn" href="#/settings#detect">${t('home.connectCalendar')}</a>`;
   return `<section class="screen home" aria-labelledby="home-title">
     ${fr && sampleNotes().length ? sampleBanner() : ''}${modelStrip()}
     <div class="home-head">

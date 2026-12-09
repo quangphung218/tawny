@@ -49,7 +49,7 @@ test('màn chào bản web: không mở micro, không gọi Ollama; thẻ Tóm t
   const calls = await fakeOllama(page);
   await page.addInitScript(() => { (window as any).__gum = 0; const g = navigator.mediaDevices.getUserMedia.bind(navigator.mediaDevices); navigator.mediaDevices.getUserMedia = (c: any) => { (window as any).__gum++; return g(c); }; });
   await fresh(page);
-  await expect(page.locator('#ob-llm')).toContainText('Quick summaries work without AI. Pick a model later in AI models.');
+  await expect(page.locator('#ob-llm')).toContainText('Quick summaries work without AI. Pick a model later in Settings › AI models.');
   await expect(page.locator('#ob-stt')).toContainText('Transcript');
   await start(page);
   const s = (await store(page)).settings;

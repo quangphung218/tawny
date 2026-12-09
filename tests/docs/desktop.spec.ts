@@ -63,7 +63,7 @@ for (const lang of ['en', 'vi'] as const) {
     const cdp = await page.context().newCDPSession(page);
     await cdp.send('Emulation.setDeviceMetricsOverride', { width: 1280, height: 1400, deviceScaleFactor: 1, mobile: false });
     await setLang(page, lang);
-    await page.evaluate(() => { location.hash = '#/ai'; });
+    await page.evaluate(() => { location.hash = '#/settings/ai'; });
     const table = page.locator('#wm-table table, #wm-table [data-wm]').first();
     await expect(table).toBeVisible({ timeout: 15_000 });
     // Ô "Model" của bước Chuyển giọng nói thành chữ: bảng model whisper (cửa sổ cao hơn để chụp trọn bảng)

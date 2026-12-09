@@ -122,7 +122,7 @@ test.describe('#172', () => {
     await openApp(page, '#/settings', { width: 1280, height: 820 });
     const current = () => page.locator('.settings-nav [aria-current="location"]');
     await expect(current()).toHaveCount(1);
-    await expect(current()).toHaveAttribute('data-target', 'account');
+    await expect(current()).toHaveAttribute('data-target', 'general'); // #189: Tài khoản và Giao diện gộp vào Chung
     await page.locator('.settings-nav a[data-target="data"]').click();
     await expect(current()).toHaveAttribute('data-target', 'data');
     await page.locator('.settings-nav a[data-target="mic"]').click();
@@ -143,7 +143,7 @@ test.describe('#172', () => {
   });
 
   test('Model AI: nhãn "In use" cạnh tên nhà cung cấp là một khối, không mở dòng bằng "·"', async ({ page }) => {
-    await openApp(page, '#/ai', { width: 1280, height: 820 });
+    await openApp(page, '#/settings/ai', { width: 1280, height: 820 });
     const tags = page.locator('.provider-grid .in-use-tag');
     expect(await tags.count()).toBeGreaterThan(0);
     for (const tag of await tags.all()) {

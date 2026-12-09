@@ -78,7 +78,7 @@ Nếu lỡ bấm từ chối:
 
 Mặc định Tawny chỉ ghi từ micro. Với cuộc họp online, bạn có thể thu thêm tiếng của người khác phát ra từ loa:
 
-1. Vào **Cài đặt** › **Micro và ghi âm** › **Nguồn thu**. Chọn **Micro và âm thanh của máy**. Bạn cũng chọn được nguồn này trong hộp "Kiểm tra trước khi ghi".
+1. Vào **Cài đặt** › **Ghi âm và micro** › **Nguồn thu**. Chọn **Micro và âm thanh của máy**. Bạn cũng chọn được nguồn này trong hộp "Kiểm tra trước khi ghi".
 2. Lần đầu ghi với nguồn này, macOS hỏi Tawny có được thu âm thanh hệ thống không. Chọn **Cho phép**.
 3. Khi ghi đúng, app báo "Đã bắt đầu ghi micro và âm thanh của máy.".
 
@@ -94,7 +94,7 @@ Nếu âm thanh của máy bị ngắt trong lúc ghi, app báo "Âm thanh của
 
 ### Lịch
 
-Bật **Cài đặt** › **Lịch** › **Lịch trên máy Mac**. Lần đầu, macOS hỏi Tawny có được truy cập lịch không. Chọn **Cho phép**.
+Bật **Cài đặt** › **Lịch và tự phát hiện** › **Lịch trên máy Mac**. Lần đầu, macOS hỏi Tawny có được truy cập lịch không. Chọn **Cho phép**.
 
 Nếu lỡ bấm từ chối, dòng dưới công tắc ghi "macOS đang chặn quyền đọc lịch". Khi đó:
 
@@ -106,12 +106,15 @@ Cách dùng lịch: xem [Lịch và nhắc ghi âm](#lịch-và-nhắc-ghi-âm).
 
 ## Chọn và kết nối model AI
 
-![Màn Model AI khi đã kết nối Ollama](media/vi-ai-models.png)
+![Cài đặt › Model AI khi đã kết nối Ollama](media/vi-ai-models.png)
 
-Mở **Model AI** ở thanh bên. Màn này có hai khối:
+Mở **Cài đặt** › **Model AI**. Mục này có ba dòng, mỗi dòng một trạng thái:
 
-- **Bước 1 · Chuyển giọng nói thành chữ**: dùng whisper.cpp chạy ngay trên máy. Xem [Tải model chép lời](#tải-model-chép-lời).
-- **Bước 2 · Tóm tắt và hỏi đáp**: bạn phải tự chọn model. App không chọn sẵn model nào.
+- **Chỉ dùng model trên máy**: công tắc Chỉ trên máy.
+- **Chép lời**: model chuyển giọng nói thành chữ (whisper.cpp chạy ngay trên máy) và ngôn ngữ cuộc họp. Xem [Tải model chép lời](#tải-model-chép-lời).
+- **Tóm tắt và hỏi đáp**: bạn phải tự chọn model. App không chọn sẵn model nào.
+
+Để chọn nhà cung cấp, nhập địa chỉ hay API key, bấm **Đổi nhà cung cấp**. Trang **Model AI** mở ra với hai khối: **Chuyển giọng nói thành chữ** và **Tóm tắt và hỏi đáp**. Link **Cài đặt** ở đầu trang đưa bạn về.
 
 ### Tải model chép lời
 
@@ -150,7 +153,7 @@ Tawny hỗ trợ các nhà cung cấp sau cho tóm tắt và hỏi đáp:
 - **Model trên máy** (Ollama, LM Studio): ghi chú và lời thoại không rời khỏi máy. Chạy được cả khi mất mạng. Máy cần đủ mạnh để chạy model.
 - **Model trên mạng** (Gemini, OpenAI, Anthropic): dữ liệu rời khỏi máy. Mỗi lần tóm tắt hoặc hỏi đáp, app gửi ghi chú tay và lời thoại lên máy chủ của nhà cung cấp bạn chọn. Nhà cung cấp tính phí theo lượng chữ gửi và nhận. Phí trừ vào tài khoản gắn với API key của bạn. Chỉ dùng model trên mạng khi bạn chấp nhận điều đó. Cẩn thận nhất với cuộc họp có thông tin nhạy cảm.
 
-Công tắc **Chỉ trên máy** ở đầu màn Model AI bật sẵn. Khi công tắc bật, các model trên mạng bị khoá (nhãn "Đang khoá").
+Công tắc **Chỉ trên máy** ở Cài đặt › Model AI bật sẵn. Khi công tắc bật, các model trên mạng bị khoá (nhãn "Đang khoá").
 
 ### Dùng Ollama (khuyên dùng)
 
@@ -162,7 +165,7 @@ Công tắc **Chỉ trên máy** ở đầu màn Model AI bật sẵn. Khi công
    ```
 
 3. Mở app Ollama và để app chạy.
-4. Trong Tawny, vào **Model AI**. Ở khối Tóm tắt và hỏi đáp, chọn **Ollama**.
+4. Trong Tawny, vào **Cài đặt** › **Model AI** › **Đổi nhà cung cấp**. Ở khối Tóm tắt và hỏi đáp, chọn **Ollama**.
 5. Bấm **Kết nối**. Nếu kết nối thành công, nhãn đổi thành "Đã kết nối · N model".
 6. Mở ô **Model**, chọn một model.
 7. Bấm **Lưu**. Nếu trước đó bạn dùng nhà cung cấp khác, nút này là **Lưu và dùng Ollama**.
@@ -172,7 +175,7 @@ LM Studio làm tương tự. Địa chỉ mặc định là `http://localhost:12
 ### Dùng Google Gemini hoặc model trên mạng khác
 
 1. Tạo API key ở trang của nhà cung cấp.
-2. Trong **Model AI**, tắt **Chỉ trên máy**.
+2. Trong **Cài đặt** › **Model AI**, tắt **Chỉ trên máy**.
 3. Chọn **Google** (hoặc OpenAI, Anthropic).
 4. Dán key vào ô **API key**. Bấm **Kết nối**.
 5. Chọn model trong ô **Model**. Bấm **Lưu và dùng Google**.
@@ -210,14 +213,19 @@ Lần đầu (hoặc khi đổi micro), hộp **Kiểm tra trước khi ghi** hi
 
 Nếu không muốn thấy hộp này nữa, tích **Lần sau bỏ qua bước này**.
 
+Dòng dưới câu thông báo ghi chất lượng, bộ nhớ, bộ chép lời và tự dừng đang dùng. Để đổi, bấm **Đổi**. App mở **Cài đặt** › **Micro và ghi âm**.
+
 ### Trong lúc ghi
 
 ![Ghi chú đang ghi: đồng hồ, Tạm dừng, Đánh dấu, Chụp màn hình và lời thoại trực tiếp](media/vi-recording.png)
 
 - Chấm đỏ và đồng hồ cho biết app đang ghi.
-- **Tạm dừng** / **Tiếp tục**: ngừng ghi một lúc.
-- **Đánh dấu** (phím M): đánh dấu khoảnh khắc quan trọng để nghe lại sau.
+- **Dừng ghi** là nút đỏ ở đầu phải thanh ghi âm.
+- Nút tạm dừng: ngừng ghi một lúc, bấm lần nữa để ghi tiếp.
+- **Đánh dấu** (phím M): đánh dấu khoảnh khắc quan trọng để nghe lại sau. Dấu hiện trên ô ghi chú, ví dụ "Đánh dấu lúc 00:03".
+- Nút **+**: chụp màn hình hoặc quay màn hình.
 - Gõ ý chính vào ô ghi chú ("Gõ vài ý chính trong lúc họp…").
+- Lúc đang ghi, app ẩn **Hỏi về cuộc họp**, **Xuất file**, **Mẫu** và **Tóm tắt cuộc họp**. Dừng ghi là các nút này hiện lại.
 - Bản desktop: lời thoại hiện dần trong lúc họp, vài giây sau mỗi câu. Dòng chữ xám cuối khung là câu đang nói. Khi người nói ngừng, app thay dòng này bằng chữ chính thức.
 - Rời sang màn khác vẫn ghi tiếp. Thanh "Đang ghi" ở dưới có nút **Quay lại** và **Dừng**.
 - Nút đóng cửa sổ (nút đỏ hoặc ⌘W) chỉ ẩn cửa sổ, app vẫn ghi. Để mở lại, bấm icon trên Dock hoặc menubar. Để thoát hẳn, nhấn ⌘Q. Nếu đang ghi, app hỏi **Ở lại** hay **Vẫn đóng**.
@@ -270,7 +278,7 @@ Micro có thể gửi im lặng tuyệt đối trong lúc ghi. Ví dụ: cấp q
 Các nút trên cảnh báo:
 
 - **Quyền micro** và **Cài đặt âm thanh**: trên macOS và Windows, mở đúng mục của hệ thống.
-- **Đổi micro**: mở **Cài đặt** › **Micro và ghi âm**.
+- **Đổi micro**: mở **Cài đặt** › **Ghi âm và micro**.
 
 Nếu micro gần như không có tiếng hơn một phút, app nhắc nhẹ. App vẫn ghi tiếp. Khi có tiếng lại, cảnh báo tự ẩn.
 
@@ -294,23 +302,23 @@ Nếu chưa chọn model tóm tắt, app hiện hộp "Chưa chọn model tóm t
 
 Tawny đọc lịch trong app Lịch của Mac, gồm cả tài khoản Google hay Outlook bạn đã thêm vào app Lịch. Lịch không rời khỏi máy.
 
-1. Vào **Cài đặt** › **Lịch**, bật **Lịch trên máy Mac**.
+1. Vào **Cài đặt** › **Lịch và tự phát hiện**, bật **Lịch trên máy Mac**.
 2. Cho phép khi macOS hỏi quyền lịch. Dòng dưới công tắc đổi thành "Đã kết nối · N lịch".
 3. Cuộc họp hôm nay và ngày mai hiện thành ghi chú ở Trang chủ và màn Ghi chú. Sự kiện cả ngày không được đưa vào.
 
 App đọc lại lịch khi mở app, khi quay lại cửa sổ app và mỗi 10 phút. Khi sự kiện đổi giờ hay bị huỷ, app không sửa hay xoá ghi chú bạn đã viết, ghi âm hay tóm tắt.
 
-Để được nhắc trước giờ họp, bật **Cài đặt** › **Tự phát hiện** › **Cuộc họp trong lịch**. Chọn **Nhắc trước** 1, 5 hay 15 phút. Thẻ "Sắp họp: …" hiện ở góc màn hình kèm nút **Ghi âm**.
+Để được nhắc trước giờ họp, bật **Cài đặt** › **Lịch và tự phát hiện** › **Cuộc họp trong lịch**. Chọn **Nhắc trước** 1, 5 hay 15 phút. Thẻ "Sắp họp: …" hiện ở góc màn hình kèm nút **Ghi âm**.
 
 ### Thẻ app họp đang dùng micro
 
-Bật **Cài đặt** › **Tự phát hiện** › **App họp dùng micro**. Nếu dòng dưới công tắc ghi "đang theo dõi", tính năng đã chạy.
+Bật **Cài đặt** › **Lịch và tự phát hiện** › **App họp dùng micro**. Nếu dòng dưới công tắc ghi "đang theo dõi", tính năng đã chạy.
 
 Khi một app họp bắt đầu dùng micro, thẻ "<tên app> đang dùng micro" hiện ở góc màn hình. App họp gồm Zoom, Microsoft Teams, Slack (huddle), Webex, FaceTime và trình duyệt. Trình duyệt là Chrome, Edge, Safari, Arc, Firefox hay Brave, thường dùng cho Google Meet. Thẻ có các nút:
 
 - **Ghi âm**: bắt đầu ghi. Nếu đang có cuộc họp trong lịch, app ghi vào ghi chú của cuộc họp đó. Nếu không, app tạo ghi chú "Họp <tên app> <giờ>".
 - **Bỏ qua**: đóng thẻ. Lần sau app đó bật micro, thẻ lại hiện.
-- **Không hỏi với <tên app>** (tên ngắn, ví dụ **Không hỏi với Chrome**): app không nhắc với app này nữa. Kể cả lúc cuộc họp kết thúc, app cũng không nhắc. Để bật lại, vào **Cài đặt** › **Tự phát hiện** › **Không hỏi với** rồi bấm **Hỏi lại**.
+- **Không hỏi với <tên app>** (tên ngắn, ví dụ **Không hỏi với Chrome**): app không nhắc với app này nữa. Kể cả lúc cuộc họp kết thúc, app cũng không nhắc. Để bật lại, vào **Cài đặt** › **Lịch và tự phát hiện** › **Không hỏi với** rồi bấm **Hỏi lại**.
 
 Thẻ không hiện khi bạn đang ghi. App khác dùng micro (ghi âm, đọc chính tả…) không làm hiện thẻ.
 
@@ -324,7 +332,7 @@ Trên Mac, thẻ "<tên app> đang dùng micro" và thẻ "Sắp họp: …" cò
 - Popup không lấy bàn phím của app họp. Để dùng phím, bấm vào popup. Sau đó nhấn Enter (Ghi âm) hoặc Esc (Bỏ qua).
 - Popup tự ẩn sau 15 giây. Nếu rê chuột vào popup, popup giữ nguyên.
 
-Để tắt popup, tắt **Cài đặt** › **Tự phát hiện** › **Popup nổi khi vào họp**. Thẻ trong cửa sổ app vẫn hiện.
+Để tắt popup, tắt **Cài đặt** › **Lịch và tự phát hiện** › **Popup nổi khi vào họp**. Thẻ trong cửa sổ app vẫn hiện.
 
 ### Khi app họp tắt micro
 
@@ -341,7 +349,7 @@ Sau 3 giây, app dừng ghi và xử lý như khi bấm **Dừng ghi**. App báo
 
 ## Tải file ghi âm có sẵn lên
 
-1. Vào màn **Ghi âm** ở thanh bên, bấm **Tải file lên**.
+1. Vào màn **Ghi chú**, bấm **Tải file lên** ở đầu màn.
 2. Chọn file `.mp3`, `.m4a`, `.wav`, `.webm`, `.ogg` hoặc `.aac`, tối đa 500 MB. Video và file lời thoại: xem bên dưới.
 3. App tạo ghi chú mới mang tên file. App tự tạo lời thoại bằng whisper.cpp.
 
@@ -353,12 +361,12 @@ Trong ghi chú chưa có lời thoại, khung Lời thoại cũng có nút **T�
 
 Bạn cũng có thể kéo file từ Finder thả vào cửa sổ Tawny:
 
-- Ở Trang chủ, màn Ghi âm hay danh sách ghi chú: mỗi file thành một ghi chú mới.
+- Ở Trang chủ hay danh sách ghi chú: mỗi file thành một ghi chú mới.
 - Khi đang mở một ghi chú: file gắn vào ghi chú đó.
 
 Trên Mac, bạn cũng có thể thả file ghi âm lên icon Tawny ở Dock. Hoặc chọn **Mở bằng › Tawny**.
 
-Màn **Ghi âm** liệt kê mọi file: nghe lại, **Tạo lời thoại** (hoặc **Tạo lại lời thoại**), **Tải file**, **Xoá file**. Xoá file không xoá lời thoại và ghi chú.
+Để xem mọi ghi chú có file ghi âm, ở màn **Ghi chú** bấm bộ lọc **Có ghi âm**. Trong một ghi chú, dải ghi âm có: nghe lại, **Tạo lời thoại** (hoặc **Tạo lại lời thoại**), **Tải file**, **Xoá ghi âm**. Xoá ghi âm không xoá lời thoại và ghi chú.
 
 ## Lời thoại
 
@@ -381,10 +389,10 @@ Mở một ghi chú. Khung **Lời thoại** nằm bên phải. Trên màn hẹp
 
 Nếu ghi với nguồn **Micro và âm thanh của máy**, lời thoại tự chia người nói:
 
-- Tiếng từ micro mang tên bạn. Tên lấy ở **Cài đặt** › **Tài khoản**. Nếu tên để trống, app dùng "Tôi".
+- Tiếng từ micro mang tên bạn. Tên lấy ở **Cài đặt** › **Chung**. Nếu tên để trống, app dùng "Tôi".
 - Tiếng từ loa (người trong Zoom, Meet, Teams) là "Người bên kia".
 
-Nếu cuộc họp online có nhiều người bên kia, bật **Cài đặt** › **Lời thoại** › **Tách người nói**. Tính năng này mặc định tắt. Khi bật:
+Nếu cuộc họp online có nhiều người bên kia, bật **Cài đặt** › **Model AI** › **Tách người nói**. Tính năng này mặc định tắt. Khi bật:
 
 1. Sau khi tạo lời thoại, thanh dưới hiện "Đang tách người nói".
 2. Lời thoại chia thành "Người bên kia 1", "Người bên kia 2"…
@@ -449,7 +457,7 @@ Trong ghi chú, bấm **Hỏi về cuộc họp** (hoặc phím C). Khung bên p
 
 Tawny viết tài liệu theo mẫu từ nội dung một cuộc họp. Mẫu có sẵn: biên bản họp, spec/PRD ngắn, decision record (ADR), báo cáo tuần và ghi chú phỏng vấn. Mẫu ghi chú tự tạo cũng dùng được.
 
-Trước khi bắt đầu, ghi chú cần có ghi chú tay hoặc lời thoại. Bạn cũng cần chọn model tóm tắt ở **Model AI**.
+Trước khi bắt đầu, ghi chú cần có ghi chú tay hoặc lời thoại. Bạn cũng cần chọn model tóm tắt ở **Cài đặt** › **Model AI**.
 
 1. Trong ghi chú, mở **⋯** › **Viết tài liệu…**. Chọn mẫu.
 2. Model viết từng mục riêng, từ ghi chú tay, lời thoại và bản tóm tắt. Nếu cuộc họp không nói tới một mục, model ghi "Chưa có thông tin trong cuộc họp." và không tự thêm nội dung.
@@ -461,7 +469,7 @@ Trước khi bắt đầu, ghi chú cần có ghi chú tay hoặc lời thoại.
    - **Viết lại từ đầu…**: chọn mẫu và viết lại cả tài liệu.
    - Nút thùng rác: xoá tài liệu.
 
-Để dặn AI cách viết, sửa mẫu ở **Mẫu ghi chú**. Trong ô **Các mục**, thêm `|` và lời dặn sau tên mục. Ví dụ: `Quyết định | mỗi quyết định một dòng, ai chốt, vì sao`. Ô **Văn phong khi viết tài liệu** đặt giọng văn cho cả tài liệu. Từ trong **Model AI › Nâng cao › Từ điển riêng** được viết đúng như đã nhập.
+Để dặn AI cách viết, sửa mẫu ở **Cài đặt** › **Mẫu ghi chú**. Trong ô **Các mục**, thêm `|` và lời dặn sau tên mục. Ví dụ: `Quyết định | mỗi quyết định một dòng, ai chốt, vì sao`. Ô **Văn phong khi viết tài liệu** đặt giọng văn cho cả tài liệu. Từ trong **Model AI › Nâng cao › Từ điển riêng** được viết đúng như đã nhập.
 
 ## Gửi ghi chú cho agent trên máy
 
@@ -469,7 +477,7 @@ Tính năng này có trên bản desktop cho macOS và Linux. Nếu máy đã c�
 
 <img src="media/vi-agents.png" width="460" alt="Model AI › Agent trên máy: tìm thấy Claude Code kèm phiên bản, các agent khác chưa cài kèm lệnh cài">
 
-1. Vào **Model AI** › **Agent trên máy**. Màn này liệt kê agent tìm thấy kèm phiên bản. Agent chưa cài hiện **Không tìm thấy** kèm lệnh cài. Sau khi cài agent, bấm **Dò lại**.
+1. Vào **Cài đặt** › **Model AI** › **Agent trên máy**, bấm **Quản lý**. Màn này liệt kê agent tìm thấy kèm phiên bản. Agent chưa cài hiện **Không tìm thấy** kèm lệnh cài. Sau khi cài agent, bấm **Dò lại**.
 2. Không bắt buộc: bấm **Thêm lệnh** để thêm lệnh riêng, ví dụ `claude --model sonnet -p {prompt}`. Tawny hiện đúng lệnh và hỏi xác nhận trước khi lưu. Trong lệnh:
 
    - `{prompt}` là yêu cầu cộng ghi chú.
@@ -492,7 +500,7 @@ Khi bật **Chỉ trên máy**, agent không chạy, vì agent có thể gửi g
 ![Ghi chú có ảnh bảng trắng dán vào và sơ đồ mermaid vẽ bên dưới](media/vi-media.png)
 
 - Để chèn ảnh PNG, JPEG vào ô **Ghi chú của tôi**, **dán** (⌘V) hoặc **kéo thả** ảnh. Cũng có thể dùng **⋯** › **Chèn ảnh…**. Ảnh lưu trên máy. Ghi chú có thêm dòng dạng `![bảng trắng](media:m-…)`. Ảnh lớn hơn 2560 px được thu nhỏ.
-- Khi đang ghi, nút **Chụp màn hình** trên thanh công cụ chụp một màn hình hay cửa sổ. Ảnh gắn vào mốc thời gian đang ghi. Bấm mốc dưới ảnh để nghe lại từ đó.
+- Khi đang ghi, bấm **+** › **Chụp màn hình** trên thanh ghi âm để chụp một màn hình hay cửa sổ. Ảnh gắn vào mốc thời gian đang ghi. Bấm mốc dưới ảnh để nghe lại từ đó.
   - Trình duyệt hỏi chọn màn hình hay cửa sổ nào.
   - Bản desktop mở hộp chọn màn hình hay cửa sổ. Cho tới khi dừng ghi, phím ⌘⌥⇧S chụp lại đúng chỗ đó.
 - App vẽ khối bắt đầu bằng ` ```mermaid ` thành sơ đồ. Ví dụ:
@@ -505,11 +513,11 @@ Khi bật **Chỉ trên máy**, agent không chạy, vì agent có thể gửi g
   ````
 
 - Ảnh, ảnh chụp và sơ đồ hiện ngay dưới ô ghi chú. **Xuất file** › **Markdown kèm ảnh (.zip)** tải `note.md` cùng thư mục `assets/`.
-- Khi không còn ghi chú nào dùng một ảnh, app xoá ảnh đó. Ghi chú nhân bản dùng chung ảnh với bản gốc. **Cài đặt › Dữ liệu › Ảnh trong ghi chú** cho biết số ảnh và dung lượng. Mục này cũng xoá hết ảnh được. Bản sao lưu (**Cài đặt › Dữ liệu › Sao lưu**) chưa kèm ảnh.
+- Khi không còn ghi chú nào dùng một ảnh, app xoá ảnh đó. Ghi chú nhân bản dùng chung ảnh với bản gốc. **Cài đặt › Dữ liệu và sao lưu › Ảnh trong ghi chú** cho biết số ảnh và dung lượng. Mục này cũng xoá hết ảnh được. Bản sao lưu (**Cài đặt › Dữ liệu và sao lưu › Sao lưu**) chưa kèm ảnh.
 
 ## Thư mục, nhãn và mẫu ghi chú
 
-![Màn Mẫu ghi chú](media/vi-templates.png)
+![Cài đặt › Mẫu ghi chú](media/vi-templates.png)
 
 **Thư mục.** Tạo thư mục ở mục **Thư mục** trên thanh bên. Lúc đầu mục này trống. Ghi chú mới không thuộc thư mục nào.
 
@@ -539,7 +547,7 @@ Dữ liệu mẫu có bốn thư mục riêng (Sản phẩm, Tuyển dụng, Kh�
 
 **Mẫu ghi chú.** Mẫu là bộ mục có sẵn để gõ nhanh khi họp, ví dụ "Standup hằng ngày".
 
-- Màn **Mẫu ghi chú** có các nút: **Tạo mẫu**, **Sửa**, **Xoá** (với mẫu tự tạo), **Đặt mặc định**.
+- **Cài đặt** › **Mẫu ghi chú** có các nút: **Tạo mẫu**, **Sửa**, **Xoá** (với mẫu tự tạo), **Đặt mặc định**.
 - Trong ghi chú, bấm **Mẫu** để chèn các mục của một mẫu vào ghi chú.
 
 Khi tạo ghi chú mới, app chọn mẫu theo thứ tự sau:
@@ -576,8 +584,8 @@ Nhấn `?` để xem bảng phím tắt bất cứ lúc nào.
 | Về trang chủ | G rồi H |
 | Danh sách ghi chú | G rồi N |
 | Việc cần làm | G rồi T |
-| Ghi âm | G rồi R |
-| Model AI | G rồi A |
+| Ghi chú có ghi âm | G rồi R |
+| Cài đặt › Model AI | G rồi A |
 | Xem phím tắt | ? |
 | Đóng hộp thoại | Esc |
 
@@ -597,12 +605,12 @@ Mọi ghi chú, lời thoại và file ghi âm chỉ lưu trên máy này.
 
 Mục chưa dùng được thì mờ đi và ghi lý do. Lý do là **Chưa tóm tắt**, **Chưa có lời thoại** hay **Chưa có file ghi âm**.
 
-**Sao lưu và khôi phục.** Vào **Cài đặt** › **Dữ liệu** › **Sao lưu** để tải một file `.json`. File gồm ghi chú, thư mục, nhãn, mẫu và cài đặt. File không gồm file ghi âm và API key.
+**Sao lưu và khôi phục.** Vào **Cài đặt** › **Dữ liệu và sao lưu** › **Sao lưu** để tải một file `.json`. File gồm ghi chú, thư mục, nhãn, mẫu và cài đặt. File không gồm file ghi âm và API key.
 Để khôi phục, bấm **Khôi phục…** và chọn file đó. Tawny hỏi lại trước khi thay dữ liệu hiện có. Nếu file hỏng hay làm từ bản Tawny mới hơn, Tawny báo lỗi và giữ nguyên dữ liệu.
 
-**Xuất tất cả.** Vào **Cài đặt** › **Dữ liệu** › **Xuất Markdown**. Kết quả là một file để đọc. Không khôi phục được dữ liệu từ file này.
+**Xuất tất cả.** Vào **Cài đặt** › **Dữ liệu và sao lưu** › **Xuất Markdown**. Kết quả là một file để đọc. Không khôi phục được dữ liệu từ file này.
 
-**Bản Markdown trong thư mục (bản desktop).** Vào **Cài đặt** › **Dữ liệu** › **Bản Markdown trong thư mục** › **Chọn thư mục…**. Chọn một thư mục, ví dụ vault Obsidian. Mỗi ghi chú có một file `.md` trong thư mục đó.
+**Bản Markdown trong thư mục (bản desktop).** Vào **Cài đặt** › **Dữ liệu và sao lưu** › **Bản Markdown trong thư mục** › **Chọn thư mục…**. Chọn một thư mục, ví dụ vault Obsidian. Mỗi ghi chú có một file `.md` trong thư mục đó.
 
 - Đầu file là front matter: tiêu đề, ngày, người dự, nhãn, thư mục, nguồn. Tiếp theo là bản tóm tắt, ghi chú tay và lời thoại.
 - Tawny ghi khoảng 5 giây sau khi ghi chú thay đổi. Đổi tên ghi chú thì file đổi tên theo. Xoá ghi chú thì file chuyển vào `.trash/` trong thư mục đó.
@@ -613,8 +621,8 @@ Mục chưa dùng được thì mờ đi và ghi lý do. Lý do là **Chưa tóm
 **Xoá.**
 
 - Một ghi chú: bấm nút ba chấm › **Xoá ghi chú**, rồi xác nhận. App xoá ghi chú cùng lời thoại, file ghi âm và bản tóm tắt. Không hoàn tác được.
-- Mọi file ghi âm: **Cài đặt** › **Dữ liệu** › **Xoá hết**. Lời thoại và ghi chú vẫn giữ.
-- Toàn bộ dữ liệu: **Cài đặt** › **Dữ liệu** › **Xoá toàn bộ**. Để giữ ghi chú, bấm **Sao lưu** trước. Có thể đánh dấu **Xoá cả các bản Markdown Tawny đã ghi**. Khi đó, app xoá thêm các file này trong thư mục Markdown. Các file khác của bạn trong thư mục đó vẫn giữ.
+- Mọi file ghi âm: **Cài đặt** › **Dữ liệu và sao lưu** › **Xoá hết**. Lời thoại và ghi chú vẫn giữ.
+- Toàn bộ dữ liệu: **Cài đặt** › **Dữ liệu và sao lưu** › **Xoá toàn bộ**. Để giữ ghi chú, bấm **Sao lưu** trước. Có thể đánh dấu **Xoá cả các bản Markdown Tawny đã ghi**. Khi đó, app xoá thêm các file này trong thư mục Markdown. Các file khác của bạn trong thư mục đó vẫn giữ.
 - Tự xoá file ghi âm sau 7, 30 hoặc 90 ngày: vào **Cài đặt** › **Quyền riêng tư**. Chọn mức ở **Tự xoá file ghi âm**.
 
 ## Cài đặt
@@ -623,16 +631,20 @@ Mở **Cài đặt** ở thanh bên. Các mục:
 
 | Mục | Có gì |
 | --- | --- |
-| Tài khoản | Tên hiển thị |
-| Giao diện | Sáng, tối hoặc theo hệ thống. Nút **Giao diện tối** / **Giao diện sáng** ở cuối thanh bên đổi nhanh. |
-| Micro và ghi âm | Chọn micro, **Thử mic**, nguồn thu, chất lượng |
-| Tự phát hiện | Nhắc ghi âm trước giờ họp trong lịch, nhắc khi app họp bật micro, **Popup nổi khi vào họp** (bản desktop), tự đổi sang micro mới cắm |
-| Lời thoại | Ngôn ngữ cuộc họp (Tiếng Việt, English, Tự nhận diện), model nhận dạng, **Tách người nói** |
-| Quyền riêng tư | **Chỉ trên máy**, nhắc báo người dự họp, câu thông báo, tự xoá file ghi âm, chính sách quyền riêng tư |
-| Lịch | **Lịch trên máy Mac** |
-| Ghi chú | Mẫu mặc định, model tóm tắt, **Tự xử lý sau khi ghi** |
+| Chung | Tên hiển thị, ngôn ngữ giao diện, chế độ màu (sáng, tối hoặc theo hệ thống). Trên Mac, menu **Xem** › **Đổi giao diện sáng/tối** đổi nhanh. |
+| Ghi âm và micro | Chọn micro, **Thử mic**, nguồn thu, chất lượng |
+| Model AI | **Chỉ trên máy**, model chép lời và ngôn ngữ cuộc họp (Tiếng Việt, English, Tự nhận diện), model tóm tắt và hỏi đáp, **Tách người nói**, **Agent trên máy**, **Đổi nhà cung cấp** |
+| Mẫu ghi chú | Các mẫu, mẫu mặc định, **Tự xử lý sau khi ghi** |
+| Lịch và tự phát hiện | **Lịch trên máy Mac**, nhắc ghi âm trước giờ họp trong lịch, nhắc khi app họp bật micro, **Popup nổi khi vào họp** (bản desktop), tự đổi sang micro mới cắm |
+| Quyền riêng tư | Nhắc báo người dự họp, câu thông báo, tự xoá file ghi âm, chính sách quyền riêng tư |
+| Dữ liệu và sao lưu | Sao lưu, khôi phục, xuất, xoá file ghi âm, xoá toàn bộ |
+
+Nhóm **Khác**:
+
+| Mục | Có gì |
+| --- | --- |
 | Phím tắt | Bảng phím tắt |
-| Dữ liệu | Xuất, xoá file ghi âm, xoá toàn bộ |
+| Cập nhật | Bản desktop: tự kiểm và cài bản mới |
 | Nâng cao | Quyền của app, lọc tiếng ồn, khử tiếng vọng, tự cân âm lượng, kiểm tra trước khi ghi, đếm ngược, tự dừng khi im lặng, giới hạn mỗi lần ghi, phân biệt người nói, bộ nhớ |
 
 Giao diện tối:
@@ -661,12 +673,12 @@ Giao diện tối:
 
 **Không thấy thẻ "… đang dùng micro" khi vào họp.** Kiểm tra hai điều sau:
 
-- **Cài đặt** › **Tự phát hiện** › **App họp dùng micro** đang bật và ghi "đang theo dõi".
+- **Cài đặt** › **Lịch và tự phát hiện** › **App họp dùng micro** đang bật và ghi "đang theo dõi".
 - App họp không nằm trong **Không hỏi với**.
 
 Nếu dòng dưới công tắc ghi "lỗi khi theo dõi", tắt rồi bật lại công tắc.
 
-**Không thấy popup nổi khi vào họp.** Popup chỉ hiện khi chưa ghi, và cửa sổ Tawny đang đóng hoặc nằm sau app khác. Kiểm tra **Cài đặt** › **Tự phát hiện** › **Popup nổi khi vào họp** đang bật.
+**Không thấy popup nổi khi vào họp.** Popup chỉ hiện khi chưa ghi, và cửa sổ Tawny đang đóng hoặc nằm sau app khác. Kiểm tra **Cài đặt** › **Lịch và tự phát hiện** › **Popup nổi khi vào họp** đang bật.
 
 **Đóng cửa sổ rồi mà app vẫn chạy.** Nút đỏ và ⌘W chỉ ẩn cửa sổ, để app vẫn nhắc và ghi được. Để thoát hẳn, nhấn ⌘Q hoặc chọn **Thoát Tawny** trên menubar.
 
@@ -680,13 +692,13 @@ Nếu dòng dưới công tắc ghi "lỗi khi theo dõi", tắt rồi bật l�
 
 Tawny nhận ra từng file theo nội dung (SHA-256), nên tên file không quan trọng. Tawny từ chối file khác.
 
-**Không có lời thoại, app báo "whisper.cpp đi kèm app chưa chạy."** Thoát hẳn Tawny bằng ⌘Q rồi mở lại. Nếu ghi âm đã lưu, vào màn **Ghi âm** và bấm **Tạo lời thoại**.
+**Không có lời thoại, app báo "whisper.cpp đi kèm app chưa chạy."** Thoát hẳn Tawny bằng ⌘Q rồi mở lại. Nếu ghi âm đã lưu, mở ghi chú đó và bấm **Tạo lời thoại** ở dải ghi âm.
 
 **Bấm Tóm tắt thì hiện "Chưa chọn model tóm tắt".** Làm theo [Chọn và kết nối model AI](#chọn-và-kết-nối-model-ai).
 
 **Tóm tắt báo không gọi được `http://localhost:11434`.** Ollama chưa chạy. Mở app Ollama rồi thử lại. Nếu app báo chưa có model, tải model bằng lệnh `ollama pull <tên model>`.
 
-**Tóm tắt báo model trả về sai định dạng.** Bản tóm tắt cũ vẫn giữ nguyên. Thử model lớn hơn, hoặc giảm **Độ sáng tạo** trong Model AI › Nâng cao.
+**Tóm tắt báo model trả về sai định dạng.** Bản tóm tắt cũ vẫn giữ nguyên. Thử model lớn hơn, hoặc giảm **Độ sáng tạo** trong Cài đặt › Model AI › Đổi nhà cung cấp › Nâng cao.
 
 **Kết nối model trên mạng báo "Key không hợp lệ hoặc đã bị thu hồi."** Tạo key mới. Key tạo ở trang của nhà cung cấp. Dán key mới vào ô **API key**, rồi bấm **Kết nối lại**.
 
@@ -694,7 +706,7 @@ Tawny nhận ra từng file theo nội dung (SHA-256), nên tên file không qua
 
 **Kết nối báo "Chưa kết nối được … Thoát hẳn Tawny (⌘Q) rồi mở lại."** Làm đúng như vậy.
 
-**Tóm tắt hoặc hỏi đáp qua Gemini, OpenAI hay Anthropic báo lỗi.** Lỗi có thể là "Key không hợp lệ", "Hết hạn mức" hay "Không tới được …". Vào **Model AI** và xử lý theo lỗi:
+**Tóm tắt hoặc hỏi đáp qua Gemini, OpenAI hay Anthropic báo lỗi.** Lỗi có thể là "Key không hợp lệ", "Hết hạn mức" hay "Không tới được …". Vào **Cài đặt** › **Model AI** › **Đổi nhà cung cấp** và xử lý theo lỗi:
 
 - Key không hợp lệ: dán key đúng rồi bấm **Kết nối lại**.
 - Hết hạn mức: nạp thêm hoặc đợi.

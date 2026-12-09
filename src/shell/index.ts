@@ -3,8 +3,7 @@ import { $, esc, icon, MOD_LABEL } from '../core/dom';
 import { fmtTimer } from '../core/format';
 import { morph } from '../core/morph';
 import { rec, state, ui } from '../core/state';
-import { resolvedTheme } from '../core/theme';
-import { myName, noteById, openActionCount } from '../data/query';
+import { noteById, openActionCount } from '../data/query';
 import { proc } from '../processing';
 import { route } from '../router';
 import { folderSectionHtml } from '../screens/folders';
@@ -19,8 +18,9 @@ export function sidebarHtml() {
   const r = route(); const cur = n => (r.name === n || (n === 'notes' && r.name === 'note') ? 'aria-current="page"' : '');
   const today = todayISO(); const todayCount = state.notes.filter(n => n.date === today).length;
   const openCount = openActionCount();
-  const recNote = rec.active ? noteById(rec.noteId) : null;
-  const dark = resolvedTheme() === 'dark';
+  // Đang mở đúng ghi chú đang ghi thì thanh ghi âm của ghi chú đã có mốc giờ: bỏ ô "Đang ghi" trùng ở thanh bên (#187)
+  const onRecNote = r.name === 'note' && r.arg.split('?')[0] === rec.noteId;
+  const recNote = rec.active && !onRecNote ? noteById(rec.noteId) : null;
   return `
     <a class="brand" href="#/home"><span class="mascot-slot" data-mascot="${rec.active ? 'listening' : 'idle'}"></span><span class="od-field"><strong class="brand-name">${APP_NAME}</strong><span class="brand-tag">${t('shell.brandTag')}</span></span></a>
     <div class="od-stack" style="--od-gap:8px">
@@ -31,24 +31,16 @@ export function sidebarHtml() {
     <nav class="nav" aria-label="${t('shell.nav.screens')}">
       <a class="nav-item" href="#/home" ${cur('home')}>${icon('home')}<span>${t('shell.nav.home')}</span>${todayCount ? `<span class="nav-count">${todayCount}</span>` : ''}</a>
       <a class="nav-item" href="#/notes" ${cur('notes')}>${icon('notes')}<span>${t('shell.nav.notes')}</span><span class="nav-count">${state.notes.length}</span></a>
-      <a class="nav-item" href="#/recordings" ${cur('recordings')}>${icon('mic')}<span>${t('shell.nav.recordings')}</span>${state.notes.filter(n => n.audio).length ? `<span class="nav-count">${state.notes.filter(n => n.audio).length}</span>` : ''}</a>
       <a class="nav-item" href="#/tasks" ${cur('tasks')}>${icon('tasks')}<span>${t('shell.nav.tasks')}</span>${openCount ? `<span class="nav-count">${openCount}</span>` : ''}</a>
-      <a class="nav-item" href="#/templates" ${cur('templates')}>${icon('template')}<span>${t('shell.nav.templates')}</span></a>
-      <a class="nav-item" href="#/ai" ${cur('ai')}>${icon('sparkles')}<span>${t('common.aiModels')}</span></a>
-      <a class="nav-item" href="#/settings" ${cur('settings')}>${icon('settings')}<span>${t('shell.nav.settings')}</span></a>
     </nav>
     ${folderSectionHtml(r.name === 'notes')}
     <div class="side-foot">
-      <div class="od-row" style="--od-gap:8px">
-        <button class="btn btn-sm od-fill theme-toggle" data-action="toggle-theme" aria-label="${dark ? t('shell.theme.toLight') : t('shell.theme.toDark')}">${icon(dark ? 'sun' : 'moon', 'icon icon-sm')}<span>${dark ? t('shell.theme.light') : t('shell.theme.dark')}</span></button>
-        <button class="btn btn-sm btn-icon" data-action="open-shortcuts" aria-label="${t('shell.shortcuts')}" aria-keyshortcuts="?">${icon('keyboard', 'icon icon-sm')}</button>
-      </div>
-      <a class="user-chip" href="#/settings">${avatar('me')}<span class="od-field od-fill"><strong class="od-truncate">${esc(myName())}</strong><span>${t('shell.account')}</span></span>${icon('chevron', 'icon icon-sm')}</a>
+      <a class="nav-item side-settings" href="#/settings" ${cur('settings')}>${icon('settings')}<span class="od-fill">${t('shell.nav.settings')}</span><span aria-hidden="true">${avatar('me')}</span></a>
     </div>`;
 }
 export function renderBottomNav() {
   const r = route(); const cur = n => (r.name === n || (n === 'notes' && r.name === 'note') ? 'aria-current="page"' : '');
-  const items = [['home', 'home', t('shell.nav.home')], ['notes', 'notes', t('shell.nav.notes')], ['recordings', 'mic', t('shell.nav.recordings')], ['tasks', 'tasks', t('shell.nav.tasksShort')], ['settings', 'settings', t('shell.nav.settings')]];
+  const items = [['home', 'home', t('shell.nav.home')], ['notes', 'notes', t('shell.nav.notes')], ['tasks', 'tasks', t('shell.nav.tasksShort')], ['settings', 'settings', t('shell.nav.settings')]];
   morph($('#bottom-nav'), items.map(([n, ic, l]) => `<a class="bn-item" href="#/${esc(n)}" ${cur(n)}>${icon(ic)}<span>${l}</span></a>`).join(''));
 }
 export function renderRecbar() {

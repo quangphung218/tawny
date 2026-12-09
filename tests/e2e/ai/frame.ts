@@ -87,7 +87,7 @@ export const llmSlot = (page: Page) => page.locator('section.ai-slot[aria-labell
 /** Màn Model AI › Tóm tắt và hỏi đáp: chọn `p`, Kết nối, bấm nhãn "Model", chọn p.model rồi Lưu; chờ thông báo Đang dùng.
     Bấm nhãn là cách người dùng hay làm, trình duyệt focus vào select ẩn phía sau combobox (core/select.ts). */
 export async function connectPickSave(page: Page, p: Provider) {
-  await page.goto('/#/ai');
+  await page.goto('/#/settings/ai');
   const slot = llmSlot(page);
   await slot.locator(`[data-action="ai-provider"][data-value="${p.id}"]`).click();
   if (isCloud(p.id)) await page.locator('#ai-llm-key').fill(`test-key-${p.id}-0000`);

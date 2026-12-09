@@ -16,13 +16,13 @@ const pickModel = async (page: Page, name: string) => {
 test('AI-02 Huỷ lựa chọn: về lại Ollama, các ô của Ollama giữ nguyên', async ({ page }) => {
   await fakeServers(page);
   await openApp(page, { settings: { ai: { ...LLM_READY.ai, llm: { ...LLM_READY.ai.llm, endpoint: 'http://localhost:11500' }, profiles: { ollama: { model: 'qwen2.5:7b', endpoint: 'http://localhost:11500' } } } } });
-  await page.goto('/#/ai');
+  await page.goto('/#/settings/ai');
   await expect(page.locator('#ai-llm-endpoint')).toHaveValue('http://localhost:11500');
   await card(page, 'oai-local').click();
   await expect(llmSlot(page).locator('.ai-slot-head')).toContainText('Not applied');
   await llmSlot(page).locator('[data-action="ai-draft-cancel"]').click();
   await expect(card(page, 'ollama')).toHaveAttribute('aria-checked', 'true');
-  await expect(llmSlot(page).locator('.ai-slot-head')).toContainText('Applied');
+  await expect(llmSlot(page).locator('.ai-slot-head')).not.toContainText('Not applied'); // #189: đang dùng thì không có chữ "Applied"
   await expect(page.locator('#ai-llm-endpoint')).toHaveValue('http://localhost:11500');
   await expect(page.locator('select#ai-llm-model')).toHaveValue('qwen2.5:7b');
   await expectLayoutSane(page);
@@ -32,7 +32,7 @@ test('AI-02 Huỷ lựa chọn: về lại Ollama, các ô của Ollama giữ ng
 test('AI-04 máy chưa có model: Ollama chạy nhưng chưa pull model nào, Kết nối thì có hướng dẫn ollama pull', async ({ page }) => {
   await page.route(OLLAMA + '/**', r => r.fulfill({ status: 200, headers: { 'Access-Control-Allow-Origin': '*' }, json: { models: [] } }));
   await openApp(page);
-  await page.goto('/#/ai');
+  await page.goto('/#/settings/ai');
   await llmSlot(page).locator('[data-action="ai-test"]').click();
   await expect(toastWith(page, 'Connected to Ollama, found 0 models.')).toBeVisible();
   await expect(page.locator('select#ai-llm-model')).toBeDisabled();
@@ -46,7 +46,7 @@ test('AI-07 nhớ cấu hình theo nhà cung cấp: LM Studio đổi cổng, chu
   // LM Studio chạy ở cổng 1235
   await page.route('http://localhost:1235/**', r => r.fulfill({ status: 200, headers: { 'Access-Control-Allow-Origin': '*' }, json: { object: 'list', data: LMSTUDIO_MODELS.map(id => ({ id, object: 'model' })) } }));
   await openApp(page, { settings: LLM_READY });
-  await page.goto('/#/ai');
+  await page.goto('/#/settings/ai');
   await card(page, 'oai-local').click();
   await page.locator('#ai-llm-endpoint').fill('http://localhost:1235/v1');
   await llmSlot(page).locator('[data-action="ai-test"]').click();
@@ -70,7 +70,7 @@ test('AI-10 thiếu API key: ô key báo lỗi, nhận focus, không gọi kết
   const calls: string[] = [];
   await page.route('https://api.openai.com/**', r => { calls.push(r.request().url()); return r.fulfill({ status: 200, json: { data: [] } }); });
   await openApp(page, { settings: { privacy: { localOnly: false } } });
-  await page.goto('/#/ai');
+  await page.goto('/#/settings/ai');
   await card(page, 'openai').click();
   await llmSlot(page).locator('[data-action="ai-test"]').click();
   await expect(llmSlot(page).locator('[data-field="key"]')).toHaveClass(/has-error/);
@@ -89,7 +89,7 @@ test('AI-11 whisper.cpp: không có ô sửa model mà có dòng giải thích t
   const calls: string[] = [];
   await page.route('http://127.0.0.1:17821/**', r => { calls.push(new URL(r.request().url()).pathname); return r.fulfill({ status: 200, headers: { 'Access-Control-Allow-Origin': '*' }, body: '<html>whisper.cpp</html>' }); });
   await openApp(page);
-  await page.goto('/#/ai');
+  await page.goto('/#/settings/ai');
   await sttSlot(page).locator('[data-action="ai-provider"][data-value="local-stt"]').click();
   await expect(sttSlot(page).locator('select')).toHaveCount(0);
   await expect(sttSlot(page).locator('.ai-static')).toContainText('-m');
@@ -99,19 +99,19 @@ test('AI-11 whisper.cpp: không có ô sửa model mà có dòng giải thích t
   expect(calls.length).toBeGreaterThan(0);
 });
 
-test('AI-12 ngôn ngữ chỉ ở một chỗ: Model AI không có ô chọn ngôn ngữ, Đổi mở Cài đặt › Lời thoại', async ({ page }) => {
+test('AI-12 ngôn ngữ chỉ ở một chỗ: Model AI không có ô chọn ngôn ngữ, Đổi mở Cài đặt › Model AI (#189 gộp Lời thoại vào)', async ({ page }) => {
   await openApp(page);
-  await page.goto('/#/ai');
+  await page.goto('/#/settings/ai');
   await expect(page.locator('#view select#lang-select, #view [id*="lang"]')).toHaveCount(0);
-  await sttSlot(page).locator('a[href="#/settings#transcript"]', { hasText: 'Change' }).click();
-  await expect(page).toHaveURL(/#\/settings#transcript$/);
+  await sttSlot(page).locator('a[href="#/settings#ai"]', { hasText: 'Change' }).click();
+  await expect(page).toHaveURL(/#\/settings#ai$/);
   await expect(page.locator('#lang-select')).toBeVisible();
-  await expect(page.locator('#s-transcript')).toBeInViewport();
+  await expect(page.locator('#s-ai')).toBeInViewport();
 });
 
 test('AI-13 Nâng cao tự mở khi đã chỉnh: sửa câu lệnh, Lưu, tải lại thì mở và ghi "đã chỉnh"; Restore the original prompt báo bấm Lưu để áp dụng, Lưu thì về câu lệnh gốc', async ({ page }) => {
   await openApp(page, { settings: LLM_READY });
-  await page.goto('/#/ai');
+  await page.goto('/#/settings/ai');
   const adv = page.locator('details[data-adv="llm"]');
   await expect(adv).not.toHaveAttribute('open', '');
   await adv.locator('summary').click();
@@ -138,7 +138,7 @@ for (const width of [1100, 700, 390]) {
     const errs = watchConsole(page);
     await page.setViewportSize({ width, height: 900 });
     await openApp(page, { settings: LLM_READY });
-    await page.goto('/#/ai');
+    await page.goto('/#/settings/ai');
     const r = await page.evaluate(() => {
       const a = document.querySelector('section.ai-slot[aria-labelledby="ai-stt-title"]')!.getBoundingClientRect();
       const b = document.querySelector('section.ai-slot[aria-labelledby="ai-llm-title"]')!.getBoundingClientRect();

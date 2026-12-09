@@ -1,0 +1,39 @@
+/* =====================================================================
+   #189: điều hướng gọn và Cài đặt nhận Model AI, Mẫu ghi chú.
+   Ngoài prototype, nạp sau system.css (src/main.ts). Không đổi token hay lớp của system.css.
+   ===================================================================== */
+
+/* ---------- Thanh bên: chân chỉ còn dòng Cài đặt ---------- */
+/* Dòng Cài đặt là .nav-item như ba mục trên, avatar nhỏ ở cuối thay cho thẻ tài khoản */
+.side-settings { width: 100%; }
+.side-settings .avatar { width: 26px; height: 26px; font-size: 13px; border-width: 1px; }
+/* Chân thanh bên thấp hơn trước (một dòng, không còn nút giao diện và phím tắt): control được focus bằng Tab chỉ cần
+   cách đáy chiều cao của dòng đó (states.css #169 tính 138px cho chân cũ) */
+.sidebar { scroll-padding-bottom: calc(72px + var(--s3)); }
+
+/* ---------- Cài đặt: nhóm "Khác" trên thanh mục ---------- */
+.settings-nav-group { padding: var(--s3) var(--s3) var(--s1); color: var(--ink-2); font-size: var(--t-meta, 13px); font-weight: 600; }
+@media (max-width: 1023px) {
+  /* Thanh mục cuộn ngang: nhãn nhóm thành vạch ngăn mảnh, không chiếm chỗ của một mục */
+  .settings-nav-group { flex: none; align-self: center; width: 1px; height: 20px; padding: 0; margin: 0 var(--s1); overflow: hidden; background: var(--line-strong); color: transparent; }
+}
+
+/* ---------- Cài đặt › Model AI: một trạng thái mỗi dòng ---------- */
+.ai-row-hint { display: inline-flex; flex-wrap: wrap; align-items: center; gap: var(--s1) var(--s3); }
+#s-ai .settings-block-foot { padding-top: var(--s3); border-top: 1px dashed var(--line-strong); }
+/* Câu "dữ liệu rời máy" dưới dòng Tóm tắt và hỏi đáp, và trên trang nhà cung cấp */
+.ai-row-note, .ai-data-note { display: inline-flex; align-items: flex-start; gap: var(--s1); color: var(--ink-2); }
+.ai-row-note .icon, .ai-data-note .icon { flex: none; margin-top: 2px; }
+.ai-data-note { margin: 0; }
+
+/* ---------- Cài đặt › Mẫu ghi chú: lưới mẫu nằm trong thẻ mục ---------- */
+.tpl-section-head { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2) var(--s4); padding-bottom: var(--s3); }
+.tpl-section-head > p { margin: 0; min-width: 200px; }
+#s-templates .template-grid { grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: var(--s4); padding-bottom: var(--s4); }
+
+/* ---------- Model AI › nhà cung cấp: link về Cài đặt thay cho nhãn phía trên tiêu đề ---------- */
+.back-link { display: inline-flex; align-items: center; gap: var(--s1); align-self: flex-start; min-height: 32px; color: var(--ink-2); font-weight: 600; text-decoration: none; border-radius: var(--r-ctl, 10px); }
+.back-link:hover { color: var(--ink); text-decoration: underline; }
+
+/* ---------- Ghi chú: dòng chính sách khi lọc Có ghi âm ---------- */
+.notes-layout .rec-policy { display: flex; align-items: center; gap: var(--s2); margin: 0 0 var(--s3); }

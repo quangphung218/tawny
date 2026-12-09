@@ -2,7 +2,7 @@ import { esc, icon } from '../core/dom';
 import { toast } from '../core/toast';
 import { t } from '../i18n';
 import { bridge, type UpdateState } from '../platform/bridge';
-import { render, route } from '../router';
+import { render, route, settingsHome } from '../router';
 
 /* Cài đặt › Updates của bản desktop (electron/updater.ts, electron/update-policy.ts). Tiến trình chính quyết khi kiểm, tải và
    khởi động lại; renderer chỉ hiện trạng thái và gửi lệnh. */
@@ -19,9 +19,9 @@ export function initUpdates() {
     updatesUi.state = s;
     // Tải xong lúc người dùng ở màn khác: nhắc một lần
     if (s.status === 'ready' && was !== 'ready' && s.version) toast(t('updates.readyToast', { version: s.version }), 'info', 6000);
-    if (route().name === 'settings') render();
+    if (settingsHome()) render();
   });
-  api.state().then(s => { updatesUi.state = s; if (route().name === 'settings') render(); }, () => { /* giữ null */ });
+  api.state().then(s => { updatesUi.state = s; if (settingsHome()) render(); }, () => { /* giữ null */ });
 }
 
 export const hasUpdates = () => !!bridge()?.updates;

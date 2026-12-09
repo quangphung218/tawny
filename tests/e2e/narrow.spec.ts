@@ -5,7 +5,7 @@ import { expect, test, type Page } from '@playwright/test';
    không nút nào bị cắt, nhãn thanh điều hướng dưới một dòng, axe không báo vi phạm, cả English và tiếng Việt, sáng và tối. */
 const STORE_KEY = 'tawny-v1';
 const AXE = createRequire(import.meta.url).resolve('axe-core/axe.min.js');
-const SCREENS = ['#/home', '#/notes', '#/note/n-standup-0210', '#/tasks', '#/recordings', '#/templates', '#/ai', '#/settings'];
+const SCREENS = ['#/home', '#/notes', '#/note/n-standup-0210', '#/tasks', '#/recordings', '#/settings/ai', '#/settings'];
 // 60 ký tự, không dấu cách (đường dẫn kiểu Windows, Linux)
 const LONG_DIR = 'C:\\Users\\nguyenvana\\AppData\\Roaming\\Tawny\\models\\whisper\\x';
 
@@ -50,7 +50,7 @@ const overflow = (page: Page) => page.evaluate(() => document.documentElement.sc
 
 for (const width of [360, 400, 440, 480]) {
   test(`AI models: a long model folder path does not push the page sideways at ${width} px`, async ({ page }) => {
-    await open(page, '#/ai', { lang: 'en', width, models: true });
+    await open(page, '#/settings/ai', { lang: 'en', width, models: true });
     const dl = page.locator('#wm-table [data-action="wm-download"]');
     await expect(dl).toHaveCount(3);
     await expect(page.locator('#wm-table')).toContainText(LONG_DIR);
@@ -86,7 +86,7 @@ for (const lang of ['en', 'vi'] as const) {
 
 test('Bottom nav: every label sits on one line at 360 px in Vietnamese', async ({ page }) => {
   await open(page, '#/home', { lang: 'vi', width: 360 });
-  await expect(page.locator('#bottom-nav .bn-item')).toHaveCount(5);
+  await expect(page.locator('#bottom-nav .bn-item')).toHaveCount(4); // #189: Trang chủ, Ghi chú, Việc cần làm, Cài đặt
   const out = await page.evaluate(() => Array.from(document.querySelectorAll<HTMLElement>('#bottom-nav .bn-item > span')).map(s => {
     const lh = parseFloat(getComputedStyle(s).lineHeight); const item = s.parentElement!.getBoundingClientRect(); const r = s.getBoundingClientRect();
     return { label: s.textContent, lines: Math.round(r.height / lh), fits: r.left >= item.left && r.right <= item.right };

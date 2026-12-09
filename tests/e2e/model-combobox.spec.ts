@@ -24,7 +24,7 @@ const activeText = (b: Locator) => b.evaluate(el => document.getElementById(el.g
 
 test('chuột: mở danh sách tự vẽ, option đầu Chọn model…, bấm mục để chọn, Lưu rồi tải lại vẫn đúng', async ({ page }) => {
   await openApp(page, { settings: CLOUD });
-  await page.goto('/#/ai');
+  await page.goto('/#/settings/ai');
   await expect(box(page, 'ai-stt-model')).toHaveCount(0);
 
   for (const [s, models, pick] of [['llm', LLM_MODELS, 'gpt-4o-mini']] as const) {
@@ -56,7 +56,7 @@ test('chuột: mở danh sách tự vẽ, option đầu Chọn model…, bấm m
 
 test('bàn phím: mũi tên xuống mở/đi, Enter chọn, Esc đóng không đổi; no model selected thì Lưu bị chặn và focus về ô', async ({ page }) => {
   await openApp(page, { settings: CLOUD });
-  await page.goto('/#/ai');
+  await page.goto('/#/settings/ai');
   const b = box(page, 'ai-llm-model');
 
   await slot(page, 'llm').locator('button[type="submit"]').click();
@@ -83,7 +83,7 @@ test('bàn phím: mũi tên xuống mở/đi, Enter chọn, Esc đóng không đ
 
 test('chưa kết nối: ô model và Q&A model khoá, combobox báo lý do qua aria-describedby', async ({ page }) => {
   await openApp(page, { settings: { detect: { calendar: false } } });
-  await page.goto('/#/ai');
+  await page.goto('/#/settings/ai');
   const b = box(page, 'ai-llm-model');
   await expect(b).toHaveAttribute('aria-disabled', 'true');
   await expect(b).toHaveAttribute('aria-describedby', 'ai-llm-model-hint');
@@ -99,7 +99,7 @@ test('chưa kết nối: ô model và Q&A model khoá, combobox báo lý do qua 
 
 test('Q&A model cùng quy tắc; mũi tên căn giữa (≤ 1px), sáng và tối', async ({ page }) => {
   await openApp(page, { settings: CLOUD });
-  await page.goto('/#/ai');
+  await page.goto('/#/settings/ai');
   const adv = slot(page, 'llm').locator('details[data-adv="llm"]');
   if (!(await adv.evaluate(d => (d as HTMLDetailsElement).open))) await adv.locator('summary').click();
   await slot(page, 'llm').locator('label.switch:has([data-action="chat-on"])').click();
@@ -115,7 +115,7 @@ test('Q&A model cùng quy tắc; mũi tên căn giữa (≤ 1px), sáng và tố
 
   for (const theme of ['light', 'dark'] as const) {
     await page.emulateMedia({ colorScheme: theme });
-    await page.goto('/#/ai');
+    await page.goto('/#/settings/ai');
     for (const id of ['ai-llm-model', 'ai-chat-model']) {
       const b = box(page, id);
       const off = await b.evaluate(el => {
@@ -131,7 +131,7 @@ test('ảnh sáng/tối của ô Chọn model (OpenAI, slot Tóm tắt) khi đó
   await openApp(page, { settings: CLOUD });
   for (const theme of ['light', 'dark'] as const) {
     await page.emulateMedia({ colorScheme: theme });
-    await page.goto('/#/ai');
+    await page.goto('/#/settings/ai');
     const field = box(page, 'ai-llm-model').locator('xpath=ancestor::div[contains(@class,"field")][1]');
     await field.scrollIntoViewIfNeeded();
     const closed = testInfo.outputPath(`model-combobox-${theme}-closed.png`); const open = testInfo.outputPath(`model-combobox-${theme}-open.png`);

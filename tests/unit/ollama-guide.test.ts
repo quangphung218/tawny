@@ -74,7 +74,7 @@ describe('Model AI: Kết nối Ollama không gọi được server', () => {
   it('khối lỗi trên màn Model AI hiện được danh sách các bước', () => {
     aiCfg().pstatus.ollama = { ok: false, error: '<p>Không gọi được x.</p><ol class="w-help"><li>a</li></ol>' };
     state.settings.onboarded = true;
-    history.replaceState(null, '', '#/ai'); render();
+    history.replaceState(null, '', '#/settings/ai'); render();
     const err = document.querySelector('.ai-err[role="alert"]')!;
     expect(err.querySelector(':scope > div > ol.w-help')).not.toBeNull();
   });

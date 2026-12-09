@@ -58,12 +58,11 @@ export function renderEditor(arg) {
   const otherRec = rec.active && rec.noteId !== n.id;
   const canEnhance = (n.raw.trim().length > 0 || n.transcript.length > 0) && !isRec;
   const tab = (ui.noteTab === 'enhanced' && !n.enhanced) || (ui.noteTab === 'doc' && !n.doc) ? 'mine' : ui.noteTab;
-  const lvl = `<span class="lvl ${rec.mode === 'sample' ? 'is-sim' : ''}" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span>`;
   const f = folderOf(n.folder);
   return `<section class="screen" aria-labelledby="note-title-input">
-    <div class="editor">
+    <div class="editor ${isRec ? 'is-rec' : ''}">
       <div class="editor-head">
-        <div class="od-row" style="--od-gap:12px"><a class="btn btn-sm" href="#/notes">${icon('back', 'icon icon-sm')}${t('editor.back')}</a><span class="small muted od-truncate">${[f ? esc(f.name) : '', fmtDate(n.date), n.start].filter(Boolean).join(' · ')}</span><span class="od-fill"></span>${statusBadge(n)}</div>
+        <div class="od-row" style="--od-gap:12px"><a class="btn btn-sm" href="#/notes">${icon('back', 'icon icon-sm')}${t('editor.back')}</a><span class="small muted od-truncate">${[f ? esc(f.name) : '', fmtDate(n.date), n.start, ...(isRec ? recSourceMeta(n) : [])].filter(Boolean).join(' · ')}</span><span class="od-fill"></span>${statusBadge(n)}</div>
         <h1 class="sr-only" id="note-h1">${esc(n.title || t('editor.titlePlaceholder'))}</h1>
         <label class="sr-only" for="note-title-input">${t('editor.titleLabel')}</label>
         <input class="title-input" id="note-title-input" value="${esc(n.title)}" data-bind="title" data-note="${esc(n.id)}" placeholder="${t('editor.titlePlaceholder')}">
@@ -75,22 +74,15 @@ export function renderEditor(arg) {
           ${tagClusterHtml(n)}
         </div>
       </div>
-      <div class="toolbar" role="toolbar" aria-label="${t('editor.toolbar')}">
-        ${isRec ? `<span class="rec-timer ${rec.paused ? 'is-paused' : ''}" aria-live="off"><span class="rec-dot"></span><span data-rec-timer>${fmtTimer(rec.seconds)}</span></span>${lvl}${rec.mode === 'sample' ? `<span class="badge badge-later">${t('editor.rec.sample')}</span>` : ''}
-          <button class="btn btn-sm" data-action="rec-toggle-pause">${icon(rec.paused ? 'play' : 'pause', 'icon icon-sm')}<span class="btn-text">${rec.paused ? t('editor.rec.resume') : t('editor.rec.pause')}</span><span class="sr-only"> ${t('editor.rec.srObject')}</span></button>
-          <button class="btn btn-sm" data-action="rec-mark" title="${t('editor.rec.markTitle')}" aria-keyshortcuts="M">${icon('star', 'icon icon-sm')}<span class="btn-text">${t('editor.rec.mark')}</span></button>
-          <button class="btn btn-sm" data-action="media-shot" data-note="${esc(n.id)}" title="${t('media.shot.title')}">${icon('plus', 'icon icon-sm')}<span class="btn-text">${t('media.shot.button')}</span></button>
-          <button class="btn btn-sm" data-action="media-clip" data-note="${esc(n.id)}" aria-pressed="${esc(clipActive(n.id))}" title="${t('media.clip.title', { max: CLIP_MAX_S })}">${icon('play', 'icon icon-sm')}<span class="btn-text">${clipLabel()}</span></button>
-          ${/^browser/.test(n.tsource || '') && recCfg().diarize ? `<label class="sr-only" for="spk-select">${t('editor.rec.speaker')}</label><select class="input select-inline spk-select" id="spk-select" data-action="rec-speaker" title="${t('editor.rec.speaker')}">${['me', 'spk2', 'spk3'].map(id => `<option value="${esc(id)}" ${rec.speaker === id ? 'selected' : ''}>${id === 'me' ? t('editor.rec.speakingMe') : t('editor.rec.speakingWho', { name: esc(whoName(n, id)) })}</option>`).join('')}</select>` : ''}
-          <button class="btn btn-sm btn-danger" data-action="rec-stop">${icon('stop', 'icon icon-sm')}<span>${t('editor.rec.stop')}</span></button>`
-        : `<button class="btn btn-sm btn-primary" data-action="rec-start" data-note="${esc(n.id)}" aria-keyshortcuts="R" ${otherRec ? `aria-disabled="true" title="${t('editor.rec.otherActive')}"` : ''}>${icon('mic', 'icon icon-sm')}<span>${t('editor.rec.start')}</span></button>`}
+      ${isRec ? recToolbarHtml(n) : `<div class="toolbar" role="toolbar" aria-label="${t('editor.toolbar')}">
+        <button class="btn btn-sm btn-primary" data-action="rec-start" data-note="${esc(n.id)}" aria-keyshortcuts="R" ${otherRec ? `aria-disabled="true" title="${t('editor.rec.otherActive')}"` : ''}>${icon('mic', 'icon icon-sm')}<span>${t('editor.rec.start')}</span></button>
         <button class="btn btn-sm" data-action="open-template-picker" data-note="${esc(n.id)}">${icon('template', 'icon icon-sm')}<span class="btn-text">${templateButtonText(n)}</span></button>
         <span class="spacer"></span>
         <button class="btn btn-sm" data-action="toggle-chat" data-note="${esc(n.id)}" aria-pressed="${esc(ui.chatOpen)}" aria-keyshortcuts="C">${icon('chat', 'icon icon-sm')}<span class="btn-text">${t('editor.askMeeting')}</span></button>
         <button class="btn btn-sm" data-action="open-share" data-note="${esc(n.id)}" aria-haspopup="menu">${icon('download', 'icon icon-sm')}<span class="btn-text">${t('editor.export')}</span></button>
         <button class="btn btn-icon btn-sm" data-action="open-note-menu" data-note="${esc(n.id)}" aria-label="${t('editor.moreOptions')}" aria-haspopup="menu">${icon('dots', 'icon icon-sm')}</button>
-        <button class="btn btn-sm btn-accent" data-action="enhance" data-note="${esc(n.id)}" aria-keyshortcuts="${IS_MAC ? 'Meta+Enter' : 'Control+Enter'}" ${canEnhance ? '' : 'aria-disabled="true"'} title="${canEnhance ? t('editor.enhance.title', { keys: MOD_LABEL }) : isRec ? t('editor.enhance.stopFirst') : t('editor.enhance.needContent')}">${icon('sparkles', 'icon icon-sm')}<span>${n.enhanced ? t('editor.enhance.again') : t('editor.enhance.run')}</span>${canEnhance ? '' : `<span class="sr-only">. ${isRec ? t('editor.enhance.stopFirst') : t('editor.enhance.needContent')}</span>`}</button>
-      </div>
+        <button class="btn btn-sm btn-accent" data-action="enhance" data-note="${esc(n.id)}" aria-keyshortcuts="${IS_MAC ? 'Meta+Enter' : 'Control+Enter'}" ${canEnhance ? '' : 'aria-disabled="true"'} title="${canEnhance ? t('editor.enhance.title', { keys: MOD_LABEL }) : t('editor.enhance.needContent')}">${icon('sparkles', 'icon icon-sm')}<span>${n.enhanced ? t('editor.enhance.again') : t('editor.enhance.run')}</span>${canEnhance ? '' : `<span class="sr-only">. ${t('editor.enhance.needContent')}</span>`}</button>
+      </div>`}
       <div class="pane-switch"><div class="segmented" role="group" aria-label="${t('editor.pane.label')}">
         <button type="button" data-action="editor-pane" data-value="notes" aria-pressed="${ui.editorPane === 'notes'}">${icon('edit', 'icon icon-sm')}${t('editor.pane.notes')}</button>
         <button type="button" data-action="editor-pane" data-value="side" aria-pressed="${ui.editorPane === 'side'}">${icon(ui.chatOpen ? 'chat' : 'mic', 'icon icon-sm')}${ui.chatOpen ? t('editor.pane.chat') : t('editor.pane.transcript')}${n.transcript.length && !ui.chatOpen ? `<span class="chip-count">${n.transcript.length}</span>` : ''}</button>
@@ -104,21 +96,55 @@ export function renderEditor(arg) {
             ${docTabButton(n, tab)}
           </div></div>
           ${tab === 'mine' ? '' : `<h2 class="sr-only" id="note-pane-h">${tab === 'enhanced' ? t('editor.tab.summary') : tab === 'analysis' ? t('editor.tab.analysis') : t('docs.tab')}</h2>`}
-          <div class="pane-body" style="padding:0" ${tab === 'mine' ? '' : 'tabindex="0" role="region" aria-labelledby="note-pane-h"'}>${tab === 'enhanced' ? enhancedHtml(n) : tab === 'analysis' ? analysisHtml(n) : tab === 'doc' ? docHtml(n) : `<label class="sr-only" for="notes-area">${t('editor.notesArea.label')}</label><textarea class="notes-area" id="notes-area" data-bind="raw" data-note="${esc(n.id)}" placeholder="${t('editor.notesArea.placeholder')}">${esc(n.raw)}</textarea>${previewHtml(n)}`}</div>
+          <div class="pane-body" style="padding:0" ${tab === 'mine' ? '' : 'tabindex="0" role="region" aria-labelledby="note-pane-h"'}>${tab === 'enhanced' ? enhancedHtml(n) : tab === 'analysis' ? analysisHtml(n) : tab === 'doc' ? docHtml(n) : `${isRec ? marksHtml(n) : ''}<label class="sr-only" for="notes-area">${t('editor.notesArea.label')}</label><textarea class="notes-area" id="notes-area" data-bind="raw" data-note="${esc(n.id)}" placeholder="${t('editor.notesArea.placeholder')}">${esc(n.raw)}</textarea>${previewHtml(n)}`}</div>
         </div>
         ${sidePaneHtml(n)}
       </div>
     </div>
   </section>`;
 }
+/* Thanh ghi âm (#187): một hàng, mốc giờ và mức âm bên trái, "Dừng ghi" là sticker duy nhất ở mép phải.
+   Mẫu, Hỏi, Xuất, … và Tóm tắt không hiện trong lúc ghi; dừng ghi là hiện lại (một dòng mờ nói vậy).
+   Chụp và quay màn hình nằm trong menu "+"; đang quay clip thì nút Dừng quay hiện ngay trên thanh (media/view.ts clipButton). */
+function recToolbarHtml(n) {
+  const lvl = `<span class="lvl ${rec.mode === 'sample' ? 'is-sim' : ''}" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span>`;
+  const clip = clipActive(n.id);
+  return `<div class="toolbar rec-toolbar" role="toolbar" aria-label="${t('editor.toolbar')}">
+        <span class="rec-timer ${rec.paused ? 'is-paused' : ''}" aria-live="off"><span class="rec-dot"></span><span data-rec-timer>${fmtTimer(rec.seconds)}</span></span>${lvl}${rec.mode === 'sample' ? `<span class="badge badge-later">${t('editor.rec.sample')}</span>` : ''}
+        ${/^browser/.test(n.tsource || '') && recCfg().diarize ? `<label class="sr-only" for="spk-select">${t('editor.rec.speaker')}</label><select class="input select-inline spk-select" id="spk-select" data-action="rec-speaker" title="${t('editor.rec.speaker')}">${['me', 'spk2', 'spk3'].map(id => `<option value="${esc(id)}" ${rec.speaker === id ? 'selected' : ''}>${id === 'me' ? t('editor.rec.speakingMe') : t('editor.rec.speakingWho', { name: esc(whoName(n, id)) })}</option>`).join('')}</select>` : ''}
+        <span class="spacer"></span>
+        <button class="btn btn-sm btn-ghost" data-action="rec-mark" title="${t('editor.rec.markTitle')}" aria-keyshortcuts="M">${icon('star', 'icon icon-sm')}<span class="btn-text">${t('editor.rec.mark')}</span></button>
+        <button class="btn btn-sm btn-ghost rec-clip" data-action="media-clip" data-note="${esc(n.id)}" aria-pressed="${esc(clip)}" ${clip ? '' : 'hidden'}>${icon('stop', 'icon icon-sm')}<span class="btn-text">${clipLabel()}</span></button>
+        <button class="btn btn-icon btn-sm btn-ghost" data-action="rec-capture-menu" data-note="${esc(n.id)}" aria-haspopup="menu" aria-label="${t('editor.rec.capture')}">${icon('plus', 'icon icon-sm')}</button>
+        <button class="btn btn-icon btn-sm" data-action="rec-toggle-pause" aria-label="${rec.paused ? t('shell.recbar.resume') : t('shell.recbar.pause')}">${icon(rec.paused ? 'play' : 'pause', 'icon icon-sm')}</button>
+        <button class="btn btn-danger rec-stop" data-action="rec-stop" aria-label="${t('editor.rec.stop')}">${icon('stop', 'icon icon-sm')}<span class="rec-stop-long">${t('editor.rec.stop')}</span><span class="rec-stop-short">${t('shell.recbar.stop')}</span></button>
+      </div>
+      <p class="small muted rec-after">${t('editor.rec.after')}</p>`;
+}
+/** Menu "+" của thanh ghi âm: chụp và quay màn hình (hành động media-shot, media-clip ở events/content.ts) */
+export function recCaptureMenu(noteId, btn: HTMLElement) {
+  const data = { note: noteId };
+  openMenu(btn, [
+    { label: t('media.shot.button'), icon: 'plus', action: 'media-shot', data },
+    { label: clipLabel(), icon: clipActive(noteId) ? 'stop' : 'play', action: 'media-clip', data },
+  ], { label: t('editor.rec.capture') });
+}
+/** Nguồn thu và bộ chép lời của bản ghi đang chạy, cho dòng meta dưới tiêu đề (#187): "Chỉ micro · whisper.cpp trên máy" */
+function recSourceMeta(n): string[] {
+  const src = rec.mode === 'real' ? (rec.mixed ? (isDesktop() ? t('recording.pre.micSystem') : t('recording.pre.micTab')) : t('recording.pre.micOnly')) : '';
+  const info = tSourceInfo(n);
+  return [src, info ? esc(info.label) : ''];
+}
 export function transcriptPaneHtml(n) {
   const isRec = rec.active && rec.noteId === n.id;
   // Lời thoại dài chỉ render một cửa sổ dòng quanh chỗ đang xem (transcript/window.ts, #72)
   const w = n.transcript.length ? tWindow(n) : null; const lines = w ? windowLines(n, w) : '';
   const body = lines ? `<div class="transcript" id="transcript-list" role="list" aria-label="${t('editor.t.listLabel')}" ${windowAttrs(n, w)}>${lines}${isRec && !rec.paused ? `<div class="t-line t-live"><span></span><span class="od-field"><span class="t-typing" aria-label="${t('editor.t.listening')}"><i></i><i></i><i></i></span><span class="t-interim" id="t-interim" aria-live="polite"></span></span></div>` : ''}</div>`
-    : isRec ? `<div class="listen-state">${mascot(rec.paused ? 'idle' : 'listening')}<strong>${rec.paused ? t('editor.t.paused') : t('editor.t.listeningNow')}</strong><span class="small">${n.tsource === 'whisper-pending' && !liveOn() ? (usesBundled() && whisperModelMissingNow() ? t('editor.t.whisperNoModel') : t('editor.t.whisperAfter')) : t('editor.t.appearsHere')}</span><span class="t-interim" id="t-interim" aria-live="polite"></span></div>`
+    : isRec ? `<div class="listen-state is-live"><strong>${rec.paused ? t('editor.t.paused') : t('editor.t.listeningNow')}</strong><span class="small">${n.tsource === 'whisper-pending' && !liveOn() ? (usesBundled() && whisperModelMissingNow() ? t('editor.t.whisperNoModel') : t('editor.t.whisperAfter')) : t('editor.t.appearsHere')}</span><span class="t-interim" id="t-interim" aria-live="polite"></span></div>`
     : `<div class="listen-state">${mascot('sleep')}<strong>${t('editor.t.none')}</strong><span class="small">${t('editor.t.noneHint')}</span>${rec.active ? '' : `<span class="od-cluster" style="--od-gap:8px;justify-content:center"><button class="btn btn-primary btn-sm" data-action="rec-start" data-note="${esc(n.id)}">${icon('mic', 'icon icon-sm')}${t('editor.t.recordNow')}</button><button class="btn btn-sm" data-action="import-audio" data-note="${esc(n.id)}">${icon('download', 'icon icon-sm')}${t('editor.t.upload')}</button></span>`}</div>`;
-  return `<div class="pane-head"><h2>${t('editor.t.heading')}</h2>${n.transcript.length ? `<span class="small muted od-nowrap t-count">${t('editor.t.count', { count: n.transcript.length })}</span><button class="btn btn-icon btn-sm" data-action="t-find-open" data-note="${esc(n.id)}" aria-label="${t('transcript.find.open')}" aria-keyshortcuts="${IS_MAC ? 'Meta+F' : 'Control+F'}" aria-expanded="${ui.tBar && ui.tBar.id === n.id ? 'true' : 'false'}" aria-controls="t-find">${icon('search', 'icon icon-sm')}</button><button class="btn btn-icon btn-sm" data-action="copy-transcript" data-note="${esc(n.id)}" aria-label="${t('editor.t.copy')}">${icon('copy', 'icon icon-sm')}</button>` : ''}</div>${findBarHtml(n)}${isRec ? micWarnHtml('pane') : ''}${audioStripHtml(n)}${tSourceHtml(n)}${marksHtml(n)}<div class="pane-body" id="transcript-body">${body}</div>`;
+  // Đang ghi và lời thoại hiện ngay (nhận dạng trình duyệt, whisper trực tiếp, lời thoại mẫu): "Lời thoại · Trực tiếp" (#187)
+  const liveTag = isRec && !(n.tsource === 'whisper-pending' && !liveOn()) ? `<span class="small muted t-live-tag">${t('editor.t.liveTag')}</span>` : '';
+  return `<div class="pane-head"><h2>${t('editor.t.heading')}</h2>${liveTag}${n.transcript.length ? `<span class="small muted od-nowrap t-count">${t('editor.t.count', { count: n.transcript.length })}</span><button class="btn btn-icon btn-sm" data-action="t-find-open" data-note="${esc(n.id)}" aria-label="${t('transcript.find.open')}" aria-keyshortcuts="${IS_MAC ? 'Meta+F' : 'Control+F'}" aria-expanded="${ui.tBar && ui.tBar.id === n.id ? 'true' : 'false'}" aria-controls="t-find">${icon('search', 'icon icon-sm')}</button><button class="btn btn-icon btn-sm" data-action="copy-transcript" data-note="${esc(n.id)}" aria-label="${t('editor.t.copy')}">${icon('copy', 'icon icon-sm')}</button>` : ''}</div>${findBarHtml(n)}${isRec ? micWarnHtml('pane') : ''}${audioStripHtml(n)}${tSourceHtml(n)}${isRec ? '' : marksHtml(n)}<div class="pane-body" id="transcript-body">${body}</div>`;
 }
 /* Thanh tìm và thay của lời thoại (#153, transcript/edit.ts) */
 function findBarHtml(n) {
@@ -212,6 +238,8 @@ export function templatePicker(noteId) {
 
 export function marksHtml(n) {
   const m = n.marks || [];
+  // Đang ghi: dấu đánh dấu nằm ngay trên ô ghi chú, mỗi dấu một dòng "Đánh dấu lúc 00:03" (#187)
+  if (rec.active && rec.noteId === n.id) return `<div class="marks marks-inline" id="marks-row" ${m.length ? '' : 'hidden'}>${m.map(x => `<span class="mark-line small muted">${icon('star', 'icon icon-xs')}${t('editor.marks.at')} <span class="t-seek is-static">${fmtTimer(x.t)}</span></span>`).join('')}</div>`;
   return `<div class="marks" id="marks-row" ${m.length ? '' : 'hidden'}><span class="small muted od-nowrap">${icon('star', 'icon icon-xs')}${t('editor.marks.label')}</span>${m.map(x => n.audio ? `<button class="t-seek" data-action="seek" data-t="${esc(x.t)}" aria-label="${t('editor.marks.play', { label: esc(x.label), time: fmtTimer(x.t) })}">${icon('play', 'icon icon-xs')}${fmtTimer(x.t)}</button>` : `<span class="t-seek is-static">${fmtTimer(x.t)}</span>`).join('')}</div>`;
 }
 
@@ -230,8 +258,9 @@ export function tLine(line, i, n, tab = 0) {
   const cur = n && barCurLine(n) === i ? ' is-find-cur' : '';
   return `<div class="t-line${esc(cur)}" role="listitem" tabindex="${i === tab ? 0 : -1}" data-t="${esc(tm)}" data-i="${esc(i)}"${size ? ` aria-posinset="${i + 1}" aria-setsize="${esc(size)}"` : ''}>${avatar(who)}<div class="od-field"><span class="t-who">${whoHtml}${time}${edited}</span>${body}</div></div>`;
 }
-function tSourceHtml(n) {
-  if (!n.transcript.length && !(rec.active && rec.noteId === n.id)) return '';
+/** Nguồn lời thoại của ghi chú: icon, chữ, nhãn và lớp của nhãn. null khi chưa có lời thoại và không đang ghi. */
+function tSourceInfo(n) {
+  if (!n.transcript.length && !(rec.active && rec.noteId === n.id)) return null;
   // "live": lời thoại chép trong lúc ghi (nhận dạng của trình duyệt, hay lời thoại trực tiếp của whisper, n.whisper.live).
   // File tải lên, mở từ Finder hay Chép lại không phải chép trực tiếp (#177)
   const live = /^browser/.test(n.tsource || '') || (n.tsource === 'whisper-local' && !!(n.whisper && n.whisper.live));
@@ -242,7 +271,13 @@ function tSourceHtml(n) {
     : n.tsource === 'browser-local' ? [icon('mic', 'icon icon-sm'), t('editor.src.browserLocal'), t('editor.src.onDevice'), 'badge-done']
     : n.tsource === 'browser' ? [icon('globe', 'icon icon-sm'), t('editor.src.browser'), t('editor.src.sentOut'), 'badge-raw']
     : n.tsource === 'model-sample' ? [icon('sparkles', 'icon icon-sm'), sttLabel(), t('editor.src.sample'), 'badge-later'] : [icon('notes', 'icon icon-sm'), t('editor.src.builtIn'), t('editor.src.sampleBadge'), 'badge-later'];
-  return `<div class="t-source">${src[0]}<span class="od-fill od-truncate">${t('editor.src.line', { src: esc(src[1]) })}${live ? ' · ' + t('editor.src.live') : ''}</span><span class="badge ${esc(src[3])}">${src[2]}</span></div>${tLangHtml(n)}`;
+  return { icon: src[0], label: src[1], badge: src[2], cls: src[3], live };
+}
+function tSourceHtml(n) {
+  const s = tSourceInfo(n); if (!s) return '';
+  // Đang ghi: nguồn và bộ chép lời nằm ở dòng meta dưới tiêu đề (#187), panel lời thoại chỉ có dòng trực tiếp
+  if (rec.active && rec.noteId === n.id) return '';
+  return `<div class="t-source">${s.icon}<span class="od-fill od-truncate">${t('editor.src.line', { src: esc(s.label) })}${s.live ? ' · ' + t('editor.src.live') : ''}</span><span class="badge ${esc(s.cls)}">${s.badge}</span></div>${tLangHtml(n)}`;
 }
 /* Ngôn ngữ whisper đã dùng và nút chép lại bằng ngôn ngữ kia (#63). Không còn file ghi âm hay đang ghi thì không có nút. */
 function tLangHtml(n) {
@@ -253,7 +288,7 @@ function tLangHtml(n) {
   return `<div class="t-lang" data-lang="${esc(code)}">${icon('globe', 'icon icon-sm')}<span class="od-fill od-truncate">${t(n.whisper.auto && !n.whisper.chosen ? 'editor.lang.auto' : 'editor.lang.fixed', { lang: t(`editor.lang.name.${code}`) })}</span>${can ? `<button class="btn btn-sm btn-ghost" data-action="whisper-run" data-note="${esc(n.id)}" data-lang="${esc(other)}">${icon('refresh', 'icon icon-sm')}${t(other === 'en' ? 'editor.lang.redoEn' : 'editor.lang.redoVi')}</button>` : ''}</div>`;
 }
 function audioStripHtml(n) {
-  if (n.audio) return `<div class="audio-strip"><audio id="note-audio" controls preload="metadata" data-audio-id="${esc(n.audio.id)}" aria-label="${t('editor.audio.label', { title: esc(n.title) })}"></audio><div class="audio-meta"><span class="small muted od-nowrap">${fmtTimer(n.audio.duration)} · ${fmtBytes(n.audio.size)} · .${audioExt(n.audio.mime)}</span><span class="od-cluster" style="--od-gap:8px">${n.whisperQueue && !whisperRunning(n.id) ? `<span class="badge badge-soon" data-queued>${icon('clock', 'icon icon-sm')}${t('editor.audio.queued')}</span>` : ''}<button class="btn btn-sm" data-action="whisper-run" data-note="${esc(n.id)}" ${rec.active && rec.noteId === n.id ? 'aria-disabled="true"' : ''}>${icon('sparkles', 'icon icon-sm')}${n.tsource === 'whisper-local' ? t('editor.audio.retranscribe') : t('editor.audio.transcribe')}</button><button class="btn btn-sm" data-action="download-audio" data-note="${esc(n.id)}">${icon('download', 'icon icon-sm')}${t('editor.audio.download')}</button></span></div></div>`;
+  if (n.audio) return `<div class="audio-strip"><audio id="note-audio" controls preload="metadata" data-audio-id="${esc(n.audio.id)}" aria-label="${t('editor.audio.label', { title: esc(n.title) })}"></audio><div class="audio-meta"><span class="small muted od-nowrap">${fmtTimer(n.audio.duration)} · ${fmtBytes(n.audio.size)} · .${audioExt(n.audio.mime)}</span><span class="od-cluster" style="--od-gap:8px">${n.whisperQueue && !whisperRunning(n.id) ? `<span class="badge badge-soon" data-queued>${icon('clock', 'icon icon-sm')}${t('editor.audio.queued')}</span>` : ''}<button class="btn btn-sm" data-action="whisper-run" data-note="${esc(n.id)}" ${rec.active && rec.noteId === n.id ? 'aria-disabled="true"' : ''}>${icon('sparkles', 'icon icon-sm')}${n.tsource === 'whisper-local' ? t('editor.audio.retranscribe') : t('editor.audio.transcribe')}</button><button class="btn btn-sm" data-action="download-audio" data-note="${esc(n.id)}">${icon('download', 'icon icon-sm')}${t('editor.audio.download')}</button><button class="btn btn-sm btn-ghost" data-action="delete-audio" data-note="${esc(n.id)}" aria-haspopup="dialog" ${rec.active && rec.noteId === n.id ? 'aria-disabled="true"' : ''}>${icon('trash', 'icon icon-sm')}${t('recordings.delete')}</button></span></div></div>`;
   if (n.transcript.length && !(rec.active && rec.noteId === n.id)) return `<div class="audio-strip audio-empty">${icon('info', 'icon icon-sm')}<span class="small">${t('editor.audio.none')}</span></div>`;
   return '';
 }
@@ -263,7 +298,8 @@ export async function fillAudio() {
   const el = $('#note-audio'); if (!el || el._filled) return; // đã gắn file (vẽ lại giữ node): không nạp lại, không gắn listener lần nữa
   el._filled = true;
   const url = await audioURL(el.dataset.audioId);
-  if (!url) { el.closest('.audio-strip').innerHTML = `${icon('alert', 'icon icon-sm')}<span class="small">${audioMissingText()}</span>`; return; }
+  // Không có file: thay trình phát bằng câu báo, giữ nút Xoá ghi âm (#189: màn Ghi âm, nơi xoá từng file trước đây, đã bỏ)
+  if (!url) { const strip = el.closest('.audio-strip'); const del = strip.querySelector('[data-action="delete-audio"]'); strip.innerHTML = `${icon('alert', 'icon icon-sm')}<span class="small od-fill">${audioMissingText()}</span>`; if (del) strip.appendChild(del); return; }
   el.src = url;
   // Dòng đang phát tìm trên dữ liệu, không quét mọi node (lời thoại dài chỉ render một cửa sổ)
   el.addEventListener('timeupdate', () => markPlaying(el));
@@ -352,7 +388,7 @@ export function redoModal(n) {
   openModal({ title: t('editor.ver.redo'), body: opts.length ? `<p class="small muted">${t('editor.redo.intro')}</p>
       <div class="redo-list" id="redo-list">${opts.map(o => `<button class="option-card redo-item" data-action="redo-pick" data-provider="${esc(o.pid)}" data-model="${esc(o.model)}" aria-pressed="false"><strong>${esc(o.model)}</strong><span>${esc(o.name)}${o.pid === c.provider && o.model === c.model ? ' · ' + t('editor.redo.default') : ''}${used.has(o.pid + '|' + o.model) ? ' · ' + t('editor.redo.hasVersion') : ''}</span></button>`).join('')}</div>`
     : `<p>${t('editor.redo.noModels')}</p>`,
-    foot: opts.length ? `<button class="btn" data-action="close-modal">${t('common.cancel')}</button><button class="btn btn-primary" id="redo-go" data-action="redo-go" data-note="${esc(n.id)}" aria-disabled="true">${icon('sparkles', 'icon icon-sm')}${t('editor.redo.pick')}</button>` : `<button class="btn" data-action="close-modal">${t('common.close')}</button><a class="btn btn-primary" href="#/ai" data-action="close-modal">${t('common.openAiModels')}</a>` });
+    foot: opts.length ? `<button class="btn" data-action="close-modal">${t('common.cancel')}</button><button class="btn btn-primary" id="redo-go" data-action="redo-go" data-note="${esc(n.id)}" aria-disabled="true">${icon('sparkles', 'icon icon-sm')}${t('editor.redo.pick')}</button>` : `<button class="btn" data-action="close-modal">${t('common.close')}</button><a class="btn btn-primary" href="#/settings/ai" data-action="close-modal">${t('common.openAiModels')}</a>` });
 }
 export function redoPicked() { return $$('#redo-list .redo-item.is-selected').map(b => ({ provider: b.dataset.provider, model: b.dataset.model })); }
 export function redoRefresh() {
