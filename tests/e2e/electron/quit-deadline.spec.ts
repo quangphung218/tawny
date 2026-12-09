@@ -1,7 +1,7 @@
 import { existsSync, readFileSync, rmSync } from 'node:fs';
 import path from 'node:path';
-import { _electron as electron, expect, test, type ElectronApplication, type Page } from '@playwright/test';
-import { assertTempUserData, launchApp, readStore, ROOT, STORE_KEY } from './launch';
+import { expect, test, type ElectronApplication, type Page } from '@playwright/test';
+import { launchApp, readStore, STORE_KEY, removeTempDir, relaunchApp, waitBooted } from './launch';
 
 /* #137: thoát app luôn xong trong hạn chót (electron/main.ts QUIT_LIMIT_MS, electron/window-life.ts createQuitDeadline).
    Trước bản sửa, renderer không trả lời beforeunload (hay một bước will-quit không xong) thì app.quit() không bao giờ thoát:
@@ -28,13 +28,6 @@ async function markExit(app: ElectronApplication, file: string) {
 function hangRenderer(page: Page) {
   void page.evaluate(() => { const end = Date.now() + 600_000; while (Date.now() < end) { /* bận */ } }).catch(() => {});
 }
-async function relaunch(userData: string) {
-  const app = await electron.launch({ args: ['--use-mock-keychain', ROOT], cwd: ROOT, env: { ...process.env, TAWNY_USER_DATA: userData, VITE_DEV_SERVER_URL: '', TAWNY_WHISPER_BIN: 'off', TAWNY_AGENT_PATH: '' } as Record<string, string> });
-  await assertTempUserData(app);
-  const page = await app.firstWindow();
-  await page.waitForFunction(k => !!localStorage.getItem(k), STORE_KEY);
-  return { app, page };
-}
 /** Trang chặn beforeunload (như khi đang ghi), hộp hỏi của hệ điều hành trả answer (0 Ở lại, 1 Vẫn đóng) */
 async function blockUnload(app: ElectronApplication, page: Page, answer: number) {
   await app.evaluate(({ dialog }, a) => {
@@ -59,7 +52,7 @@ test('renderer không trả lời: ⌘Q vẫn thoát trong hạn chót, ghi bư�
     expect(r.ms).toBeGreaterThanOrEqual(LIMIT_MS - 500);
     expect(readFileSync(quitLog(run.userData), 'utf8')).toMatch(/quit stalled \d+ ms at: closing main window \(beforeunload\); forcing exit/);
     expect(existsSync(exitMark)).toBe(true);
-  } finally { rmSync(run.userData, { recursive: true, force: true }); }
+  } finally { removeTempDir(run.userData); }
 });
 
 test('một bước will-quit không xong: vẫn thoát trong hạn chót, quit.log ghi will-quit', async () => {
@@ -70,7 +63,7 @@ test('một bước will-quit không xong: vẫn thoát trong hạn chót, quit.
     const r = await closeWithin(run.app);
     expect(r.ok, `app.close() quá ${r.ms} ms`).toBe(true);
     expect(readFileSync(quitLog(run.userData), 'utf8')).toMatch(/at: will-quit; forcing exit/);
-  } finally { rmSync(run.userData, { recursive: true, force: true }); }
+  } finally { removeTempDir(run.userData); }
 });
 
 test('thoát bình thường: không đi đường quá hạn, không có quit.log', async () => {
@@ -81,7 +74,7 @@ test('thoát bình thường: không đi đường quá hạn, không có quit.l
     expect(r.ok).toBe(true);
     expect(r.ms).toBeLessThan(LIMIT_MS);
     expect(existsSync(quitLog(run.userData))).toBe(false);
-  } finally { rmSync(run.userData, { recursive: true, force: true }); }
+  } finally { removeTempDir(run.userData); }
 });
 
 test('thoát khi đang ghi, chọn Ở lại: quá hạn chót app vẫn chạy; ⌘Q lần hai chọn Vẫn đóng thì thoát bình thường', async () => {
@@ -100,7 +93,7 @@ test('thoát khi đang ghi, chọn Ở lại: quá hạn chót app vẫn chạy;
     expect(r.ok).toBe(true);
     expect(r.ms).toBeLessThan(LIMIT_MS);
     expect(existsSync(quitLog(run.userData))).toBe(false);
-  } finally { rmSync(run.userData, { recursive: true, force: true }); }
+  } finally { removeTempDir(run.userData); }
 });
 
 test('tải lại trang khi đang ghi, chọn Vẫn đóng: không phải thoát, quá hạn chót app vẫn chạy', async () => {
@@ -108,14 +101,15 @@ test('tải lại trang khi đang ghi, chọn Vẫn đóng: không phải thoát
   const run = await launchApp();
   try {
     await blockUnload(run.app, run.page, 1);
+    await run.page.evaluate(() => { (window as any).__tawnyReloading = true; });
     await run.app.evaluate(({ BrowserWindow }) => { BrowserWindow.getAllWindows()[0].webContents.reload(); });
     await expect.poll(() => run.app.evaluate(() => (globalThis as any).__asks)).toBe(1);
     await new Promise(r => setTimeout(r, LIMIT_MS + 2_000));
     expect(run.app.process().exitCode).toBeNull();
     expect(existsSync(quitLog(run.userData))).toBe(false);
-    await run.page.waitForFunction(k => !!localStorage.getItem(k), STORE_KEY);
+    await waitBooted(run.page);
     expect((await closeWithin(run.app)).ok).toBe(true);
-  } finally { rmSync(run.userData, { recursive: true, force: true }); }
+  } finally { removeTempDir(run.userData); }
 });
 
 test('đang viết lại Local Storage mà renderer không trả lời: buộc thoát, lần mở sau lấy lại đủ dữ liệu từ file rescue', async () => {
@@ -139,7 +133,7 @@ test('đang viết lại Local Storage mà renderer không trả lời: buộc t
     expect(readFileSync(quitLog(userData), 'utf8')).toMatch(/forcing exit/);
     expect(existsSync(path.join(userData, RESCUE))).toBe(true);
     rmSync(quitLog(userData));
-    const b = await relaunch(userData);
+    const b = await relaunchApp(userData);
     const s = await readStore(b.page);
     expect(s.notes.map((n: any) => n.id)).toEqual(before.notes.map((n: any) => n.id));
     expect(s.settings.onboarded).toBe(true);
@@ -147,5 +141,5 @@ test('đang viết lại Local Storage mà renderer không trả lời: buộc t
     await expect.poll(() => existsSync(path.join(userData, RESCUE))).toBe(false);
     expect((await closeWithin(b.app)).ok).toBe(true);
     expect(existsSync(quitLog(userData))).toBe(false);
-  } finally { rmSync(userData, { recursive: true, force: true }); }
+  } finally { removeTempDir(userData); }
 });

@@ -1,10 +1,10 @@
 import { execFileSync } from 'node:child_process';
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { expect, test, type Page } from '@playwright/test';
 import { devWhisperEnv, readDevWhisper } from '../../../scripts/whisper-dev-env.mjs';
-import { launchApp, STORE_KEY } from './launch';
+import { launchApp, STORE_KEY, removeTempDir } from './launch';
 
 /* whisper.cpp thật từ npm run whisper:dev, đi đúng đường của npm run electron:dev: cùng biến môi trường (scripts/whisper-dev-env.mjs),
    tiến trình chính chạy whisper-server (electron/whisper.ts), Tải file lên (src/transcript/import.ts) rồi renderer đổi sang WAV 16 kHz
@@ -62,7 +62,7 @@ test('whisper:dev → electron:dev: file tiếng Việt tải lên thành lời 
     expect(text).toContain('kế hoạch');
   } finally {
     await run.close();
-    rmSync(tmp, { recursive: true, force: true });
+    removeTempDir(tmp);
   }
 });
 
@@ -85,6 +85,6 @@ test('file gần như im lặng (nhiễu rất nhỏ, 60 giây): whisper.cpp th�
     expect(note.transcript).toEqual([]);
   } finally {
     await run.close();
-    rmSync(tmp, { recursive: true, force: true });
+    removeTempDir(tmp);
   }
 });

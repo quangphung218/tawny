@@ -1,9 +1,9 @@
 import { createHash } from 'node:crypto';
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { expect, test, type Page } from '@playwright/test';
-import { closeApp, launchApp, type Launched } from './launch';
+import { closeApp, launchApp, type Launched, removeTempDir } from './launch';
 
 /* #129 Máy không có mạng: nhập file model từ đĩa. Hộp chọn file của hệ điều hành được thay bằng hàm trả đường dẫn sẵn.
    - AI models › Speech to text: file mang tên model trong danh mục mà bytes sai thì báo, không chép; file đúng (tên tuỳ ý) được
@@ -54,7 +54,7 @@ test.beforeAll(async () => {
 test.afterAll(async () => {
   if (run) await closeApp(run.app).catch(() => {});
   for (const pid of lines(PIDS).map(Number)) try { process.kill(pid, 'SIGKILL'); } catch { /* đã thoát */ }
-  rmSync(tmp, { recursive: true, force: true });
+  removeTempDir(tmp);
 });
 
 test('Speech to text: file sai bị từ chối, không chép; file đúng tên tuỳ ý được chép theo tên danh mục và dùng luôn', async () => {

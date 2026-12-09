@@ -31,7 +31,9 @@ describe('spec Electron không chạy trên dữ liệu thật', () => {
   it('mọi electron.launch trong tests/e2e đi kèm assertTempUserData', () => {
     const files = tsFiles(path.join(ROOT, 'tests/e2e')).map(f => path.relative(ROOT, f));
     const launches = files.filter(f => /\belectron\.launch\(/.test(readFileSync(path.join(ROOT, f), 'utf8')));
-    expect(launches.length).toBeGreaterThanOrEqual(3);
+    // Đếm chỗ gọi, không đếm file: spec Electron mở app qua launchApp, relaunchApp của launch.ts
+    const calls = launches.reduce((k, f) => k + (readFileSync(path.join(ROOT, f), 'utf8').match(/\belectron\.launch\(/g) || []).length, 0);
+    expect(calls).toBeGreaterThanOrEqual(3);
     const bad = launches.flatMap(f => unguardedLaunches(readFileSync(path.join(ROOT, f), 'utf8')).map(l => `${f}:${l}`));
     expect(bad).toEqual([]);
   });

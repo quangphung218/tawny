@@ -1,8 +1,8 @@
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, statSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, statSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { expect, test, type ElectronApplication, type Page } from '@playwright/test';
-import { launchApp, STORE_KEY, type Launched } from './launch';
+import { launchApp, STORE_KEY, type Launched, removeTempDir } from './launch';
 import { skipSetupSteps } from '../onboard-steps';
 
 /* Bản Markdown trong thư mục (#165) trên bản desktop: thư mục tạm, userData tạm. Hộp chọn thư mục native thay bằng hàm trả thư mục tạm.
@@ -29,7 +29,7 @@ test.beforeAll(async () => {
   ({ app, page } = run);
   await app.evaluate(({ dialog }, d) => { (dialog as any).showOpenDialog = async () => ({ canceled: false, filePaths: [d] }); }, dir);
 });
-test.afterAll(async () => { await run?.close(); rmSync(tmp, { recursive: true, force: true }); });
+test.afterAll(async () => { await run?.close(); removeTempDir(tmp); });
 
 async function newNote(title: string) {
   await page.evaluate(() => { location.hash = '#/new'; });

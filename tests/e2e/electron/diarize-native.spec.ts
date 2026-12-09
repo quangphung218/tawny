@@ -1,9 +1,9 @@
 import { execFileSync } from 'node:child_process';
-import { accessSync, constants, existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { accessSync, constants, existsSync, mkdtempSync, readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { expect, test } from '@playwright/test';
-import { launchApp, ROOT, type Launched } from './launch';
+import { launchApp, ROOT, type Launched, removeTempDir } from './launch';
 
 /* Tách người nói thật trong Electron (không phải Node): app chạy binary sherpa-onnx-offline-speaker-diarization và model
    ở resources/diarize (npm run diarize:fetch) qua đúng IPC tawny:diarize mà renderer gọi. Addon sherpa-onnx-node từng chạy
@@ -21,7 +21,7 @@ const RATE = 16000;
 let run: Launched | null = null;
 const tmp = mkdtempSync(path.join(tmpdir(), 'tawny-diarize-native-'));
 test.afterEach(async () => { await run?.close().catch(() => {}); run = null; });
-test.afterAll(() => { rmSync(tmp, { recursive: true, force: true }); });
+test.afterAll(() => { removeTempDir(tmp); });
 
 /** PCM 16 bit trong chunk data của file WAVE do say ghi (có thể có chunk khác trước data) */
 function pcmOf(file: string) {

@@ -1,11 +1,11 @@
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { createServer, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { expect, test, type ElectronApplication, type Page } from '@playwright/test';
 import { FAKE_MEDIA_ARGS, SUMMARY, noteOf, recordFor, recordFromHome, watchModals, watchProcBar } from '../recording/helpers';
-import { launchApp, STORE_KEY, type Launched } from './launch';
+import { launchApp, STORE_KEY, type Launched, removeTempDir } from './launch';
 
 /* whisper.cpp đóng gói (electron/whisper.ts): tiến trình chính tự chạy whisper-server, renderer dùng nó làm mặc định.
    whisper-server giả (fake-whisper-server.mjs) nhận cùng tham số với whisper.cpp và trả JSON như /inference.
@@ -77,7 +77,7 @@ test.afterAll(async () => {
   await run?.close().catch(() => {});
   await new Promise(r => ollama?.close(r));
   for (const pid of pids()) if (alive(pid)) process.kill(pid, 'SIGKILL');
-  rmSync(tmp, { recursive: true, force: true });
+  removeTempDir(tmp);
 });
 
 test('khởi động: chỉ chọn cổng, chưa chạy whisper-server (#88); request đầu chạy nó trên 127.0.0.1 với -m model, ghi log vào userData/logs', async () => {

@@ -1,9 +1,9 @@
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { expect, test, type Page } from '@playwright/test';
 import { FAKE_MEDIA_ARGS, currentNoteId, noteOf, recordFor, waitRecording } from '../recording/helpers';
-import { launchApp, STORE_KEY, todayAt, type Launched } from './launch';
+import { launchApp, STORE_KEY, todayAt, type Launched, removeTempDir } from './launch';
 
 /* Tách người nói (src/transcript/diarize.ts, electron/diarize.ts): ghi "Micro và âm thanh của máy" với micro giả của Chromium
    và tawny-helper giả (kênh máy là sóng sin 440 Hz từ đầu), whisper-server giả trả 2 đoạn 0–2 giây và 2–4 giây, cả hai đều
@@ -24,7 +24,7 @@ test.beforeAll(() => {
   writeFileSync(path.join(tmp, 'ggml-test.bin'), 'fake model');
 });
 test.afterEach(async () => { await run?.close().catch(() => {}); run = null; });
-test.afterAll(() => { rmSync(tmp, { recursive: true, force: true }); });
+test.afterAll(() => { removeTempDir(tmp); });
 
 /** Thay worker tách người nói ở tiến trình chính. ok: trả kết quả sau 2 giây (kịp thấy bước trên thanh xử lý);
     hang: chờ tới khi renderer gửi tawny:diarize-abort; error: như worker báo lỗi. Đếm số lần gọi và số lần huỷ. */

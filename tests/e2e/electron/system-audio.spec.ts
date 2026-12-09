@@ -1,9 +1,9 @@
-import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { mkdtempSync, readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { expect, test, type Page } from '@playwright/test';
 import { FAKE_MEDIA_ARGS, currentNoteId, noteOf, recordFor, waitRecording } from '../recording/helpers';
-import { launchApp, STORE_KEY, type Launched } from './launch';
+import { launchApp, STORE_KEY, type Launched, removeTempDir } from './launch';
 
 /* Âm thanh của máy trên desktop (electron/system-audio.ts → src/recording/sysaudio.ts → capture.ts): tawny-helper giả
    (fake-helper.mjs, sóng sin 440 Hz biên độ 0.5) thay cho Core Audio tap, micro giả của Chromium, không chạy whisper-server.
@@ -94,7 +94,7 @@ test.afterEach(async () => {
   run = null;
   for (const pid of pids()) if (alive(pid)) process.kill(pid, 'SIGKILL');
 });
-test.afterAll(() => { rmSync(tmp, { recursive: true, force: true }); });
+test.afterAll(() => { removeTempDir(tmp); });
 
 test('Micro và âm thanh của máy: toast đã bắt đầu, file 2 kênh, kênh 1 có tiếng của máy', async () => {
   test.setTimeout(90_000);

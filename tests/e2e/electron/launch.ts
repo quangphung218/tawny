@@ -23,7 +23,35 @@ export function compileElectron() {
   try {
     execSync(`npx tsc -p electron --outDir "${out}"`, { cwd: ROOT, stdio: 'inherit' });
     moveFiles(out, path.join(ROOT, 'dist-electron'));
-  } finally { rmSync(out, { recursive: true, force: true }); }
+  } finally { removeTempDir(out); }
+}
+
+/** Xoá thư mục tạm của test (userData, file mẫu). app.close() xong khi tiến trình chính thoát; tiến trình con của Chromium
+    (GPU, network, crashpad) có thể còn ghi vào userData thêm vài trăm ms. rmSync đệ quy xoá hết file rồi gặp file mới tạo
+    thì rmdir báo ENOTEMPTY (CI #195: storage-scrub.spec.ts). maxRetries: Node thử lại khi gặp ENOTEMPTY, EBUSY, EPERM,
+    mỗi lần chờ lâu hơn retryDelay ms (tổng tối đa khoảng 5,5 giây). Spec trong tests/e2e/electron/ chỉ xoá thư mục qua hàm này
+    (tests/unit/e2e-electron-hygiene.test.ts kiểm). */
+export function removeTempDir(dir: string) {
+  rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
+}
+
+/** Chờ renderer khởi động xong: main.ts đọc kho (loadState, kể cả lần chuyển dữ liệu cũ sang userData/notes/) rồi mới vẽ màn đầu
+    vào #view (hay #onboard-root khi chưa làm quen, router/index.ts). Chờ khoá tawny-v1 xuất hiện chỉ đúng với userData mới: mở lại userData có sẵn thì khoá đã có từ lần trước và lần chờ
+    xong trước khi app đọc kho (CI #195: storage-scrub.spec.ts thấy notes/index.json chưa có). Trước khi tải lại trang, đặt
+    window.__tawnyReloading = true để lần chờ không nhận trang cũ. */
+export async function waitBooted(page: Page) {
+  await page.waitForFunction(() => !(window as any).__tawnyReloading && !!(document.querySelector('#view')?.firstElementChild || document.querySelector('#onboard-root')?.firstElementChild));
+}
+
+/** Mở lại app với userData có sẵn (không onboarding lại như launchApp). electron/ đã được launchApp biên dịch. Chờ app khởi động
+    xong (waitBooted). env: biến môi trường thêm hay đè lên mặc định. */
+export async function relaunchApp(userData: string, env: Record<string, string> = {}): Promise<{ app: ElectronApplication; page: Page }> {
+  const app = await electron.launch({ args: ['--use-mock-keychain', ROOT], cwd: ROOT, env: { ...process.env, TAWNY_USER_DATA: userData, VITE_DEV_SERVER_URL: '', TAWNY_WHISPER_BIN: 'off', TAWNY_AGENT_PATH: '', ...env } as Record<string, string> });
+  await assertTempUserData(app);
+  const page = await app.firstWindow();
+  acceptDialogs(page);
+  await waitBooted(page);
+  return { app, page };
 }
 
 /** true khi dir nằm trong thư mục tạm của máy (so đường dẫn thật: /var → /private/var trên macOS) */
@@ -70,7 +98,7 @@ export async function launchApp(opts: LaunchOpts = {}): Promise<Launched> {
   await assertTempUserData(app);
   const page = await app.firstWindow();
   acceptDialogs(page);
-  await page.waitForFunction(k => !!localStorage.getItem(k), STORE_KEY);
+  await waitBooted(page);
   await page.evaluate(k => {
     const s = JSON.parse(localStorage.getItem(k) as string);
     s.settings.onboarded = true;
@@ -78,7 +106,7 @@ export async function launchApp(opts: LaunchOpts = {}): Promise<Launched> {
   }, STORE_KEY);
   if (opts.now) await app.context().clock.setFixedTime(opts.now);
   await page.reload();
-  return { app, page, userData, async close() { await closeApp(app, { userData }); rmSync(userData, { recursive: true, force: true }); } };
+  return { app, page, userData, async close() { await closeApp(app, { userData }); removeTempDir(userData); } };
 }
 
 /** tawny-v1 kèm ghi chú. Bản desktop giữ ghi chú thành file trong userData/notes/ (#160, electron/notes-store.ts); tawny-v1 chỉ còn

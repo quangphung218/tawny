@@ -1,7 +1,7 @@
-import { readdirSync, rmSync, statSync } from 'node:fs';
+import { readdirSync, statSync } from 'node:fs';
 import path from 'node:path';
-import { _electron as electron, expect, test, type ElectronApplication, type Page } from '@playwright/test';
-import { acceptDialogs, assertTempUserData, closeApp, launchApp, readStore, ROOT, STORE_KEY, writeStore } from './launch';
+import { expect, test } from '@playwright/test';
+import { closeApp, launchApp, readStore, STORE_KEY, writeStore, removeTempDir, relaunchApp } from './launch';
 
 /* #160: kho 200 cuộc họp một giờ (900 dòng lời thoại mỗi cuộc, khoảng 18 triệu ký tự, gấp ba hạn mức localStorage) mở, sửa và
    mở lại được ở bản desktop: ghi chú nằm trong userData/notes/, mỗi lần lưu chỉ ghi ghi chú đổi.
@@ -11,14 +11,6 @@ const LINES = 900;
 const KEYS = 30;
 const LINE = 'Phần này mình đã thống nhất với nhóm thiết kế rồi, tuần sau sẽ chạy thử với khách hàng và gửi báo cáo cho cả nhóm';
 
-async function relaunch(userData: string): Promise<{ app: ElectronApplication; page: Page }> {
-  const app = await electron.launch({ args: ['--use-mock-keychain', ROOT], cwd: ROOT, env: { ...process.env, TAWNY_USER_DATA: userData, VITE_DEV_SERVER_URL: '', TAWNY_WHISPER_BIN: 'off', TAWNY_AGENT_PATH: '' } as Record<string, string> });
-  await assertTempUserData(app);
-  const page = await app.firstWindow();
-  acceptDialogs(page);
-  await page.waitForFunction(k => !!localStorage.getItem(k), STORE_KEY);
-  return { app, page };
-}
 function dirSize(d: string): number { let n = 0; for (const f of readdirSync(d)) { const st = statSync(path.join(d, f)); n += st.isFile() ? st.size : 0; } return n; }
 const median = (xs: number[]) => [...xs].sort((a, b) => a - b)[Math.floor(xs.length / 2)];
 
@@ -41,7 +33,7 @@ test('200 cuộc họp một giờ (~18 triệu ký tự): mở, gõ ghi chú, �
 
     // Mở: đủ 200 ghi chú
     const t0 = Date.now();
-    const a = await relaunch(userData);
+    const a = await relaunchApp(userData);
     await a.page.evaluate(() => { location.hash = '#/note/n-big-0'; });
     const area = a.page.locator('#notes-area');
     await area.waitFor();
@@ -91,12 +83,12 @@ test('200 cuộc họp một giờ (~18 triệu ký tự): mở, gõ ghi chú, �
     await closeApp(a.app, { userData });
 
     // Mở lại: chữ vừa gõ còn, đủ 200 ghi chú, lời thoại đủ dòng
-    const b = await relaunch(userData);
+    const b = await relaunchApp(userData);
     const after = await readStore(b.page);
     expect(after.notes).toHaveLength(MEETINGS);
     expect(after.notes[0].raw).toContain(text.trim());
     expect(after.notes[MEETINGS - 1].transcript).toHaveLength(LINES);
     expect(await b.page.evaluate(k => (localStorage.getItem(k) as string).length, STORE_KEY)).toBeLessThan(200_000);
     await closeApp(b.app, { userData });
-  } finally { rmSync(userData, { recursive: true, force: true }); }
+  } finally { removeTempDir(userData); }
 });

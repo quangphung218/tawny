@@ -1,9 +1,9 @@
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { expect, test, type ElectronApplication, type Page } from '@playwright/test';
 import { FAKE_MEDIA_ARGS, noteOf, recordFor, recordFromHome } from '../recording/helpers';
-import { launchApp, type Launched } from './launch';
+import { launchApp, type Launched, removeTempDir } from './launch';
 
 /* #88: whisper-server đóng gói không chạy lúc mở app; lần đầu cần lời thoại thì chạy nó, rảnh quá giờ thì tiến trình thoát, lần sau chạy lại.
    Từ #61 lần đầu cần là lúc bắt đầu ghi (chép trực tiếp); Tạo lại lời thoại từ file vẫn báo "Loading model…" khi server chưa chạy.
@@ -43,7 +43,7 @@ test.beforeAll(async () => {
 test.afterAll(async () => {
   await run?.close().catch(() => {});
   for (const pid of pids()) if (alive(pid)) process.kill(pid, 'SIGKILL');
-  rmSync(tmp, { recursive: true, force: true });
+  removeTempDir(tmp);
 });
 
 let lastId = '';

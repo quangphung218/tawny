@@ -1,9 +1,9 @@
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { expect, test, type Page } from '@playwright/test';
 import { FAKE_MEDIA_ARGS, currentNoteId, noteOf, recordFromHome, settingsOf } from '../recording/helpers';
-import { launchApp, STORE_KEY, todayAt, type Launched } from './launch';
+import { launchApp, STORE_KEY, todayAt, type Launched, removeTempDir } from './launch';
 
 /* Phát hiện app họp thật trên desktop (src/detect/index.ts → electron/meeting-detect.ts → tawny-helper mic-users --watch).
    Helper giả ở chế độ mic-users đọc danh sách app đang dùng micro từ FAKE_MIC_FILE: test ghi Zoom vào file là Zoom vừa bật micro.
@@ -54,7 +54,7 @@ test.afterEach(async () => {
   await run?.close().catch(() => {});
   run = null;
 });
-test.afterAll(() => { rmSync(tmp, { recursive: true, force: true }); });
+test.afterAll(() => { removeTempDir(tmp); });
 
 test('Zoom bật micro: thẻ Zoom đang dùng micro không có nhãn Mô phỏng; Ghi âm tạo ghi chú Họp Zoom hh:mm', async () => {
   test.setTimeout(90_000);

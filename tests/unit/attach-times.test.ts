@@ -1,4 +1,5 @@
 import { freezeTime, mem, mountApp } from './helpers/env';
+import { compareSpeed } from './helpers/bench';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { replaceState } from '../../src/core/state';
 import { makeNotes } from '../../src/data/sample';
@@ -49,7 +50,6 @@ function summary(n: any, seed = 2) {
     questions: [pick(), 'xyz abc'] };
 }
 const clone = <T>(x: T): T => JSON.parse(JSON.stringify(x));
-const median = (xs: number[]) => { const s = [...xs].sort((a, b) => a - b); return s[Math.floor(s.length / 2)]; };
 
 beforeEach(() => { freezeTime(); mem.clear(); mountApp(); setLocale('vi'); replaceState(fresh()); });
 afterEach(() => { setLocale('en'); vi.clearAllTimers(); vi.useRealTimers(); });
@@ -95,16 +95,14 @@ describe('#162 attachTimes giống hệt cài cũ', () => {
 });
 
 /* Tiêu chí #162: 1.800 dòng, 12 ý dưới 40 ms. Ngưỡng trong test gấp đôi để máy CI dùng chung không làm test chập chờn;
-   tỉ lệ so với cài cũ không phụ thuộc máy. */
+   tỉ lệ so với cài cũ không phụ thuộc máy. Hai cài đo xen kẽ (helpers/bench.ts compareSpeed): đo 7 lần cài mới rồi 7 lần cài cũ
+   thì quãng máy bận rơi trọn vào một loạt, CI từng đo ra 2,89. */
 describe('#162 thời gian', () => {
   it('1.800 dòng, 12 ý: nhanh hơn cài cũ ≥ 3×, median dưới 80 ms', () => {
     const n = longNote(1800, 7); const e = summary(n, 8);
-    attachTimes(n, clone(e)); oldAttachTimes(n, clone(e));
-    const time = (f: () => void) => { const t0 = performance.now(); f(); return performance.now() - t0; };
-    const now = Array.from({ length: 7 }, () => time(() => attachTimes(n, clone(e))));
-    const old = Array.from({ length: 7 }, () => time(() => oldAttachTimes(n, clone(e))));
-    console.log('#162 attachTimes 1.800 dòng (ms):', { new: +median(now).toFixed(2), old: +median(old).toFixed(2) });
-    expect(median(old) / median(now)).toBeGreaterThanOrEqual(3);
-    expect(median(now)).toBeLessThan(80);
+    const r = compareSpeed(() => attachTimes(n, clone(e)), () => oldAttachTimes(n, clone(e)));
+    console.log('#162 attachTimes 1.800 dòng (ms):', { new: +r.fast.toFixed(2), old: +r.slow.toFixed(2), ratio: +r.ratio.toFixed(2) });
+    expect(r.ratio).toBeGreaterThanOrEqual(3);
+    expect(r.fast).toBeLessThan(80);
   }, 30_000);
 });
