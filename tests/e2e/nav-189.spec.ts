@@ -74,7 +74,9 @@ test('đang lọc một thư mục rồi mở #/recordings: chỉ còn lọc Có
   await expect(page).toHaveURL(/#\/notes$/);
   await page.evaluate(() => { location.hash = '#/recordings'; });
   await expect(page.locator('[data-action="notes-filter"][data-value="audio"]')).toHaveAttribute('aria-pressed', 'true');
-  await expect(page.locator('[data-action="notes-folder"][data-value="all"]')).toHaveAttribute('aria-pressed', 'true');
+  // Không còn lọc thư mục: màn không có chip thư mục (#191), thanh bên không đánh dấu thư mục nào
+  await expect(page.locator('#view .folder-chip')).toHaveCount(0);
+  await expect(page.locator('#sidebar [data-action="go-folder"][aria-current]')).toHaveCount(0);
   await expect(page.locator('.note-row')).toHaveCount(2);
   await expect(page.locator('[data-action="notes-filter"][data-value="audio"] .chip-count')).toHaveText('2');
   // Nút tải file lên nằm ở đầu màn Ghi chú
