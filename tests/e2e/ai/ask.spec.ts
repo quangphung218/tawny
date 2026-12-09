@@ -1,21 +1,28 @@
 import { expect, test } from '@playwright/test';
 import { ASK_ANSWER, LLM_READY, chatCalls, fakeServers, openApp, seedNotes, toastWith } from './helpers';
 
-/* #64 Hỏi nhiều cuộc họp: khung hỏi ở Trang chủ (mọi ghi chú) và ở màn Ghi chú khi lọc thư mục, nhãn (đúng các ghi chú đang hiện).
-   Ollama giả bằng page.route (helpers.ts), trả ASK_ANSWER có trích [1]. */
+/* #64 Hỏi nhiều cuộc họp: khung hỏi ở màn Hỏi Tawny (#/ask, mọi ghi chú; #188 chuyển từ Trang chủ, mở bằng ⌘K) và ở màn Ghi chú
+   khi lọc thư mục, nhãn (đúng các ghi chú đang hiện). Ollama giả bằng page.route (helpers.ts), trả ASK_ANSWER có trích [1]. */
+const MOD = process.platform === 'darwin' ? 'Meta' : 'Control';
 
 const askCalls = (srv: Awaited<ReturnType<typeof fakeServers>>) => chatCalls(srv).filter(c => c.kind === 'ask');
 const sysOf = (c: { body?: any }) => String(c.body.messages[0].content);
 /** Tên các cuộc họp đã gói vào ngữ cảnh (dòng đầu khối "[k] Tên · ngày …") */
 const titlesIn = (sys: string) => [...sys.matchAll(/^\[\d+\] (.+?) · /gm)].map(m => m[1]);
 
-test('ASK-01 từ Trang chủ: câu trả lời trích cuộc họp bằng link, bấm link mở ghi chú nguồn; lịch sử còn sau khi tải lại', async ({ page }) => {
+test('ASK-01 từ ⌘K (#188): gõ câu hỏi, hàng Hỏi Tawny đứng đầu, Enter mở màn Hỏi và gửi; câu trả lời trích cuộc họp bằng link; lịch sử còn sau khi tải lại', async ({ page }) => {
   const srv = await fakeServers(page, { delay: 150 });
   await openApp(page, { settings: LLM_READY });
+  await expect(page.locator('#ask-box')).toHaveCount(0);
+  await page.keyboard.press(`${MOD}+k`);
+  await page.locator('#palette-input').fill('When is the launch?');
+  const first0 = page.locator('#palette-root [role="option"]').first();
+  await expect(first0).toContainText('Ask Tawny: When is the launch?');
+  await expect(first0).toHaveAttribute('aria-selected', 'true');
+  await page.keyboard.press('Enter');
+  await expect(page).toHaveURL(/#\/ask$/);
   const box = page.locator('#ask-box');
-  await expect(box.locator('#ask-title')).toHaveText('Ask across meetings');
-  await box.locator('#ask-input').fill('When is the launch?');
-  await box.locator('[data-form="ask"] button[type="submit"]').click();
+  await expect(box.locator('#ask-title')).toHaveText('Ask Tawny');
 
   await expect(box.locator('.bubble-me')).toHaveText('When is the launch?');
   const answer = box.locator('.bubble-ai').last();
@@ -32,6 +39,8 @@ test('ASK-01 từ Trang chủ: câu trả lời trích cuộc họp bằng link,
 
   await page.reload();
   await expect(page.locator('#ask-box .bubble-ai a.ask-cite')).toContainText(first);
+  // Tải lại màn #/ask không gửi lại câu hỏi
+  expect(askCalls(srv)).toHaveLength(1);
   await page.locator('#ask-box a.ask-cite').click();
   await expect(page).toHaveURL(/#\/note\//);
   await expect(page.locator('#note-title-input')).toHaveValue(first);
@@ -71,6 +80,7 @@ test('ASK-03 nhiều cuộc họp dài: ngữ cảnh không vượt trần, câu
   const line = 'We reviewed the launch plan, the marketing budget and the hiring plan for the backend team before the release.';
   const notes = Array.from({ length: 30 }, (_, i) => ({ id: `n-long-${i}`, title: `Planning ${i}`, date: `2026-09-${String(i % 28 + 1).padStart(2, '0')}`, start: '09:00', end: '10:00', calendar: false, attendees: ['me'], folder: '', tags: [], template: 'general', duration: 60, raw: '', enhanced: null, transcript: Array.from({ length: 120 }, (_, k) => ['me', `${line} (${k})`, k * 20]) }));
   await seedNotes(page, notes);
+  await page.evaluate(() => { location.hash = '#/ask'; });
   const box = page.locator('#ask-box');
   await box.locator('#ask-input').fill('What did we decide about the launch plan?');
   await box.locator('#ask-input').press('Enter');
@@ -87,6 +97,7 @@ test('ASK-03 nhiều cuộc họp dài: ngữ cảnh không vượt trần, câu
 test('ASK-04 đang chờ câu trả lời: gõ câu thứ hai rồi Enter thì chữ còn nguyên trong ô, có thông báo; trả lời xong gửi được', async ({ page }) => {
   const srv = await fakeServers(page, { delay: 2500 });
   await openApp(page, { settings: LLM_READY });
+  await page.evaluate(() => { location.hash = '#/ask'; });
   const box = page.locator('#ask-box');
   await box.locator('#ask-input').fill('When is the launch?');
   await box.locator('#ask-input').press('Enter');

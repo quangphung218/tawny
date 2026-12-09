@@ -198,7 +198,7 @@ test('Trang chủ với 3.000+ việc đang mở: 5 việc đầu, link "+ N vi�
     .sort((a, b) => (b.date + (b.start || '00:00')).localeCompare(a.date + (a.start || '00:00')))
     .flatMap(n => n.enhanced ? n.enhanced.actions.filter((a: any) => !a.done).map((a: any) => a.text as string) : []).slice(0, 6), STORE_KEY);
   await expect(page.locator('#view .action-list .check-text-main')).toHaveText(firstSix.slice(0, 5));
-  await expect(page.locator('#view .stat-card[href="#/tasks"] strong')).toHaveText(String(total));
+  // #188: Trang chủ không còn thẻ số liệu; tổng số việc mở đọc từ dòng "+ N việc nữa"
   const more = page.locator('#view a.action-more');
   await expect(more).toHaveText(/^\+ [\d,.]+ more action items$/);
   expect(Number((await more.textContent())!.replace(/\D/g, ''))).toBe(total - 5);
@@ -211,7 +211,7 @@ test('Trang chủ với 3.000+ việc đang mở: 5 việc đầu, link "+ N vi�
   await page.evaluate(() => { location.hash = '#/home'; });
   await expect(page.locator('#view .action-list li')).toHaveCount(5);
   await expect(page.locator('#view .action-list .check-text-main')).toHaveText(firstSix.slice(1, 6));
-  await expect(page.locator('#view .stat-card[href="#/tasks"] strong')).toHaveText(String(total - 1));
+  expect(Number((await more.textContent())!.replace(/\D/g, ''))).toBe(total - 6);
   await more.click();
   await expect(page.locator('#tasks-title')).toBeVisible();
 });

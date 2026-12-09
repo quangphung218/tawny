@@ -294,11 +294,12 @@ Model tách người nói (`electron/diarize-models.ts`) dùng cùng trình tả
 
 ## Onboarding và tóm tắt nhanh
 
-- **Onboarding 4 bước** (#65): Tên, Quyền riêng tư, Thử micro, AI tóm tắt.
-  - Bước micro đạt khi đo được đủ 6 khung có tiếng. Nếu quyền micro bị từ chối, bước này chỉ cách mở quyền. Trên macOS và Windows, bước có nút Mở Cài đặt hệ thống.
-  - Bước AI dò Ollama và LM Studio trên máy, chỉ gọi `/api/tags` và `/v1/models`. Bấm một model để dùng model đó.
-  - Nếu bỏ qua một bước, thẻ Bắt đầu ở Trang chủ ghi lại mục đó cho tới khi xong.
-  - Bản web không tự dò. Bản web có nút Tìm AI trên máy.
+- **Onboarding một màn chào** (#190): màn này thay 4 bước của #65.
+  - Màn có ô tên, ba ý chính về quyền riêng tư, hai thẻ trạng thái và nút Bắt đầu dùng Tawny.
+  - Bấm Bắt đầu là đồng ý chính sách: app ghi `policyAccepted = { at: hôm nay, version: 1 }`.
+  - Thẻ AI tự dò Ollama và LM Studio trên máy (bản desktop), chỉ gọi `/api/tags` và `/v1/models`. Thẻ chỉ báo kết quả, không chọn model. Bản web không dò.
+  - Màn chào không mở micro. Thử micro ở màn Kiểm tra trước khi ghi.
+  - Không còn thẻ Bắt đầu ở Trang chủ. `firstRun.done` vẫn ghi các bước đã làm; app chỉ dùng nó cho thông báo tóm tắt đầu tiên.
 - **Tóm tắt nhanh khi chưa có AI** (#66, `src/ai/local-summary.ts`): khi ghi xong mà chưa chọn model, app tự tóm tắt trên máy. App dùng quy tắc và không gọi mạng. Quy tắc gồm: chọn câu, lấy câu có chốt/quyết định, lấy câu có việc cần làm và hạn. Bản này ghi `enhanced.by.provider = 'local'`. Bản có nhãn "Tóm tắt nhanh trên máy, chưa dùng AI" và nút Tóm tắt lại bằng AI. Nếu ghi chú đã có bản AI, app không tự thay bằng bản nhanh.
 
 ## Hỏi nhiều cuộc họp
@@ -583,7 +584,7 @@ Bản web không kết nối nhà cung cấp trên mạng. Nút Kết nối kho�
 1. Chạy `WHISPER_MODEL=none bash scripts/fetch-whisper.sh`.
 2. Chạy `npm run dist:mac`.
 3. Mở `release/mac-arm64/Tawny.app`, hoặc cài từ file .dmg.
-4. Ở thẻ Bắt đầu hay Model AI › Chuyển giọng nói thành chữ, tải `small-q5_1` (khoảng 190 MB). Bản cài không có model. Tải xong, app tự dùng model này.
+4. Ở dải đầu Trang chủ hay Model AI › Chuyển giọng nói thành chữ, tải `small-q5_1` (khoảng 190 MB). Bản cài không có model. Tải xong, app tự dùng model này.
 5. Sau lần tạo lời thoại đầu, chạy `pgrep -fl whisper-server` để kiểm server đã chạy. Mở log ở mục trên. Log phải có dòng `whisper server listening`.
 6. Trong app, bấm Ghi âm ngay.
 7. Nói tiếng Việt khoảng 30 giây, rồi bấm Dừng ghi. Thanh dưới hiện "Đang tạo lời thoại". Sau đó app có lời thoại tiếng Việt thật, nguồn "whisper.cpp trên máy". Bước "Đang tóm tắt" cần Ollama hoặc LM Studio đang chạy, đã Kết nối và đã chọn model trong Model AI. App không có model mặc định.

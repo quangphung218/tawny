@@ -60,10 +60,10 @@ test.beforeAll(async () => {
     session.defaultSession.setPermissionRequestHandler((_wc, permission, cb) => cb(permission === 'media'));
     session.defaultSession.setPermissionCheckHandler((_wc, permission) => permission === 'media');
   });
-  // Người dùng vừa qua onboarding: thẻ Bắt đầu hiện
+  // Người dùng vừa qua màn chào (#190: firstRun không còn cờ ẩn hướng dẫn)
   await page.evaluate(k => {
     const s = JSON.parse(localStorage.getItem(k) as string);
-    s.settings.firstRun = { dismissed: false, done: {} };
+    s.settings.firstRun = { done: {} };
     localStorage.setItem(k, JSON.stringify(s));
   }, STORE_KEY);
   await page.reload();
@@ -76,7 +76,7 @@ test.afterAll(async () => {
   removeTempDir(tmp);
 });
 
-test('chưa có model: thẻ Bắt đầu mời tải model chép lời; Model AI báo chưa có model', async () => {
+test('chưa có model: dải đầu Trang chủ mời tải model chép lời; Model AI báo chưa có model', async () => {
   const box = page.locator('#start-model');
   await expect(box).toBeVisible();
   await expect(box).toContainText('Download the recommended one (~2 MB) once.');
@@ -107,7 +107,7 @@ test('ghi xong khi chưa có model: ghi chú chờ, không gọi whisper-server;
   expect(lines(MODELS)).toEqual([path.join(userData, 'models', 'whisper', 'ggml-test.bin')]);
   expect(lines(CALLS)).toHaveLength(1);
   expect(JSON.parse(readFileSync(path.join(userData, 'whisper-model.json'), 'utf8'))).toEqual({ file: 'ggml-test.bin' });
-  // Thẻ Bắt đầu không còn mời tải
+  // Dải đầu Trang chủ không còn mời tải
   await page.evaluate(() => { location.hash = '#/home'; });
   await expect(page.locator('#start-model')).toBeHidden();
 });

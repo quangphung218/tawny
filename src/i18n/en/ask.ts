@@ -2,6 +2,9 @@
    Add every new key to ../vi/ask.ts too (TypeScript checks it). */
 export default {
   title: 'Ask across meetings',
+  screenTitle: 'Ask Tawny',
+  'noNotes.title': 'No notes to ask about yet',
+  'noNotes.body': 'Record or import a meeting first. Then ask what was decided, who owns what, and what is still open.',
   scopeAll: '{count, plural, one {Searches your # meeting} other {Searches your # meetings}}',
   scopeView: '{name} · {count, plural, one {# meeting} other {# meetings}}',
   placeholder: 'For example: what did we decide about the launch date?',

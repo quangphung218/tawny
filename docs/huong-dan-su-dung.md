@@ -38,18 +38,16 @@ Trong thư mục Ứng dụng, app có tên `Tawny`. Khi mở, cửa sổ và c�
 
 ![Trang chủ: cuộc họp hôm nay, ghi chú gần đây và việc cần làm](media/vi-home.png)
 
-Mở `Tawny` trong thư mục Ứng dụng. Lần đầu có bốn bước:
+Mở `Tawny` trong thư mục Ứng dụng. Lần đầu app hiện một màn chào:
 
-1. **Bước 1 / 4**: "Xin chào, mình là Tawny!". Gõ tên vào ô "Mình nên gọi bạn là gì?" (không bắt buộc). Bấm **Tiếp tục**.
-2. **Bước 2 / 4**: "Dữ liệu của bạn ở đâu". Đọc 7 điều về quyền riêng tư. Tích ô **Tôi đã đọc và đồng ý**. Bấm **Đồng ý và tiếp tục**.
-3. **Bước 3 / 4**: thử micro. Bấm **Thử micro** rồi nói vài câu. Nếu micro bị chặn, app chỉ chỗ bật quyền. Để bỏ qua, bấm **Để sau**.
-4. **Bước 4 / 4**: AI tóm tắt. App tìm Ollama hoặc LM Studio trên máy. Bấm một model để dùng. Bấm **Bắt đầu dùng Tawny**. Nếu muốn chọn model sau, bấm **Để sau, bắt đầu dùng Tawny**.
+1. Gõ tên vào ô **Tên của bạn** (không bắt buộc).
+2. Đọc ba ý chính về quyền riêng tư. Để đọc đủ 7 điều, bấm **Đọc chính sách đầy đủ**.
+3. Xem hai thẻ trạng thái: chép lời và AI tóm tắt. App tự dò, không cần bấm gì.
+4. Bấm **Bắt đầu dùng Tawny**. Bấm nút này là đồng ý với chính sách quyền riêng tư.
 
-Nếu bạn bỏ qua một bước, thẻ "Bắt đầu với Tawny" ở Trang chủ ghi lại bước đó cho tới khi bạn làm xong.
+Thử micro ở màn Kiểm tra trước khi ghi. Chọn model AI ở Model AI, hoặc ở hộp "Chưa có AI" khi tóm tắt lần đầu.
 
-Sau đó app mở Trang chủ với vài ghi chú mẫu để bạn xem thử. Dải "Đang xem dữ liệu mẫu" ở đầu trang có nút **Xoá dữ liệu mẫu**. Ghi chú bạn tự tạo không bị xoá.
-
-Thẻ "Bắt đầu với Tawny" có 3 bước: ghi âm thử, tóm tắt ghi chú vừa ghi, xem việc cần làm. Nếu không cần thẻ này, bấm **Ẩn hướng dẫn**.
+Sau đó app mở Trang chủ với vài ghi chú mẫu để bạn xem thử. Dải "Đang xem … ghi chú mẫu" ở đầu trang có nút **Xoá dữ liệu mẫu**. Ghi chú bạn tự tạo không bị xoá.
 
 Nếu chưa chọn model AI, Tawny tự làm **tóm tắt nhanh** trên máy sau khi ghi xong. Tóm tắt nhanh chọn câu chính, quyết định và việc cần làm từ lời thoại. Bản này có nhãn "Tóm tắt nhanh trên máy, chưa dùng AI". Để tóm tắt tốt hơn, chọn model AI ([Chọn và kết nối model AI](#chọn-và-kết-nối-model-ai)). Sau đó bấm **Tóm tắt lại bằng AI**.
 
@@ -451,9 +449,9 @@ Trong ghi chú, bấm **Hỏi về cuộc họp** (hoặc phím C). Khung bên p
 - Chọn model tóm tắt trước, giống như khi tóm tắt.
 - Bấm dấu X ở khung để đóng và quay lại Lời thoại.
 
-**Hỏi nhiều cuộc họp một lúc.** Trang chủ có khung **Hỏi nhiều cuộc họp**, tìm trong mọi ghi chú. Ở màn Ghi chú, khi chọn một thư mục hay một nhãn, khung này chỉ tìm trong các ghi chú đang hiện. Câu trả lời ghi tên và ngày của cuộc họp nguồn. Bấm vào tên để mở ghi chú. Nếu các cuộc họp quá dài so với giới hạn của model, câu trả lời ghi số cuộc họp đã tìm.
+**Hỏi nhiều cuộc họp một lúc.** Nhấn ⌘K rồi gõ câu hỏi. Chọn hàng **Hỏi Tawny: …** để mở màn Hỏi Tawny, tìm trong mọi ghi chú. Ở màn Ghi chú, khi chọn một thư mục hay một nhãn, khung này chỉ tìm trong các ghi chú đang hiện. Câu trả lời ghi tên và ngày của cuộc họp nguồn. Bấm vào tên để mở ghi chú. Nếu các cuộc họp quá dài so với giới hạn của model, câu trả lời ghi số cuộc họp đã tìm.
 
-![Hỏi nhiều cuộc họp ở Trang chủ: câu trả lời có link tới cuộc họp nguồn](media/vi-ask.png)
+![Màn Hỏi Tawny: câu trả lời có link tới cuộc họp nguồn](media/vi-ask.png)
 
 ## Viết tài liệu
 

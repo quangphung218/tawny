@@ -1,0 +1,34 @@
+/* =====================================================================
+   #190 MÀN CHÀO: một màn thay cho 4 bước làm quen (screens/onboarding.ts).
+   Vừa 1280×820 không cuộn. Dùng token của hệ thiết kế dịu (system.css, #185). Nạp sau system.css.
+   ===================================================================== */
+.ob-welcome { width: min(600px, 100%); gap: 24px; padding: 40px; }
+.ob-head { display: flex; align-items: center; gap: 16px; }
+.ob-welcome .ob-head .mascot { width: 72px; height: 72px; flex: none; justify-self: auto; }
+.ob-head h1 { font-size: var(--t-h1, 30px); overflow-wrap: anywhere; }
+.ob-head p { margin: 0; }
+
+/* Ba câu quyền riêng tư */
+.ob-facts3 { display: grid; gap: 12px; margin: 0; padding: 0; list-style: none; }
+.ob-facts3 li { display: grid; grid-template-columns: 20px minmax(0, 1fr); gap: 12px; align-items: start; font-size: var(--t-ui, 15px); line-height: 1.5; }
+.ob-facts3 li > .icon { margin-top: 2px; color: var(--brand); }
+.ob-facts3 .link-btn { display: inline; white-space: normal; }
+
+/* Hai thẻ trạng thái tự dò */
+.ob-status { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.ob-stat { display: flex; align-items: flex-start; gap: 12px; min-width: 0; padding: 12px 16px; border: 1px solid var(--line); border-radius: var(--r-card, 16px); }
+.ob-stat .od-field { gap: 2px; min-width: 0; overflow-wrap: anywhere; }
+.ob-stat .od-field > strong { font-size: var(--t-ui, 15px); }
+.ob-stat .btn { justify-self: start; margin-top: 8px; }
+.ob-stat-icon { display: inline-flex; flex: none; margin-top: 2px; color: var(--ink-2); }
+.ob-stat-icon.is-ok { color: var(--dot-done, #3E9B6A); }
+
+/* Chân màn: câu đồng ý và nút chính */
+.ob-foot { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px 24px; }
+.ob-foot > p { flex: 1 1 22ch; margin: 0; }
+
+@media (max-width: 767px) {
+  .ob-welcome { padding: 24px 16px; }
+  .ob-status { grid-template-columns: minmax(0, 1fr); }
+  .ob-foot > .btn { width: 100%; justify-content: center; }
+}

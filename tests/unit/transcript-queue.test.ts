@@ -9,13 +9,16 @@ import { models, setList, setRow } from '../../src/desktop/model-status';
 import { proc } from '../../src/processing';
 import { purgeOldAudio } from '../../src/recording/files';
 import { liveOn } from '../../src/recording/live-tap';
-import { firstRunCard, patchModelItem } from '../../src/screens/first-run';
+import { modelStrip, patchModelItem } from '../../src/screens/first-run';
+import { ob, renderOnboarding, resetOnboarding } from '../../src/screens/onboarding';
+import { onInput } from '../../src/events/forms';
 import { drainQueue, initTranscriptQueue, queuedNotes } from '../../src/transcript/queue';
 import { whisperTranscribe } from '../../src/transcript/whisper';
 import type { WModelRow, WModelsList } from '../../src/platform/bridge';
 
 /* #56 bản cài không có model whisper: ghi xong khi chưa có model thì ghi chú vào hàng chờ (không lỗi, không mất file),
-   tải xong model thì tự chép lời lần lượt; thẻ Bắt đầu mời tải model, tiến độ chỉ vá đúng khung của nó. */
+   tải xong model thì tự chép lời lần lượt; dải model ở Trang chủ và thẻ Lời thoại ở màn chào (#190) mời tải model,
+   tiến độ chỉ vá đúng khung của nó. */
 
 const db = vi.hoisted(() => new Map<string, Blob>());
 vi.mock('../../src/data/audio-db', () => ({
@@ -254,9 +257,8 @@ describe('Tự xoá file ghi âm quá hạn', () => {
   });
 });
 
-describe('thẻ Bắt đầu: mời tải model chép lời', () => {
-  const card = () => { const d = document.createElement('div'); d.innerHTML = firstRunCard(); document.body.append(d); return d; };
-  beforeEach(() => { state.settings.firstRun = { dismissed: false, done: {} } as any; });
+describe('dải model ở Trang chủ: mời tải model chép lời', () => {
+  const card = () => { const d = document.createElement('div'); d.innerHTML = `<p class="other">khác</p>${modelStrip()}`; document.body.append(d); return d; };
 
   it('chưa có model: có mục tải model nên dùng kèm cỡ; bấm thì nút đổi thành tiến độ; tải xong thì ẩn', () => {
     setList(list(false));
@@ -272,13 +274,13 @@ describe('thẻ Bắt đầu: mời tải model chép lời', () => {
     expect(box.hidden).toBe(true);
   });
 
-  it('tiến độ chỉ vá khung model: phần còn lại của thẻ (và chữ đang gõ ở chỗ khác) giữ nguyên node', () => {
+  it('tiến độ chỉ vá khung model: phần còn lại (và chữ đang gõ ở chỗ khác) giữ nguyên node', () => {
     setList(list(false, row({ state: 'downloading', have: 1e6, total: 190e6 })));
     const d = card();
     const input = document.createElement('input'); document.body.append(input); input.value = 'đang gõ dở'; input.focus();
-    const steps = d.querySelector('.start-steps'); const status = d.querySelector('#start-model [role="status"]');
+    const steps = d.querySelector('.other'); const status = d.querySelector('#start-model [role="status"]');
     for (let i = 2; i < 6; i++) setRow(row({ state: 'downloading', have: i * 10e6, total: 190e6 }));
-    expect(d.querySelector('.start-steps')).toBe(steps);
+    expect(d.querySelector('.other')).toBe(steps);
     expect(d.querySelector('#start-model [role="status"]')).toBe(status);
     expect(status?.textContent).toContain('26%');
     expect(document.activeElement).toBe(input);
@@ -292,5 +294,35 @@ describe('thẻ Bắt đầu: mời tải model chép lời', () => {
     setList(list(false));
     expect(card().querySelector('#start-model')).toBeNull();
     expect(() => patchModelItem()).not.toThrow();
+  });
+});
+
+describe('màn chào (#190): thẻ Lời thoại tự dò model chép lời', () => {
+  beforeEach(() => { state.settings.onboarded = false; resetOnboarding(); });
+  const stt = () => document.querySelector<HTMLElement>('#ob-stt')!;
+
+  it('chưa có model: thẻ báo cần model kèm cỡ và nút Tải về; tải xong thì báo sẵn sàng. Nút Bắt đầu không bị khoá', () => {
+    setList(list(false));
+    renderOnboarding();
+    expect(stt().textContent).toContain('Needs the transcription model (~190 MB), downloaded once.');
+    expect(stt().querySelector('[data-action="wm-get"]')).not.toBeNull();
+    expect(document.querySelector('[data-action="ob-finish"]')!.hasAttribute('aria-disabled')).toBe(false);
+    setRow(row({ state: 'downloading', have: 95e6, total: 190e6 }));
+    expect(stt().textContent).toContain('Downloading the speech model… 50%');
+    setRow(row({ state: 'ready', active: true }));
+    expect(stt().textContent).toContain('on this device, ready.');
+    expect(stt().querySelector('.ob-stat-icon.is-ok')).not.toBeNull();
+  });
+
+  it('tiến độ tải vá thẻ tại chỗ: ô tên đang gõ giữ chữ, giữ focus, giữ node', () => {
+    setList(list(false, row({ state: 'downloading', have: 1e6, total: 190e6 })));
+    renderOnboarding();
+    const name = document.querySelector<HTMLInputElement>('#ob-name')!;
+    name.value = 'Lan Anh'; onInput({ target: name }); name.focus();
+    for (let i = 2; i < 6; i++) setRow(row({ state: 'downloading', have: i * 10e6, total: 190e6 }));
+    expect(document.querySelector('#ob-name')).toBe(name);
+    expect(name.value).toBe('Lan Anh'); expect(ob.name).toBe('Lan Anh');
+    expect(document.activeElement).toBe(name);
+    expect(stt().textContent).toContain('26%');
   });
 });

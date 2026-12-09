@@ -1,4 +1,4 @@
-import { skipSetupSteps } from '../onboard-steps';
+import { finishWelcome } from '../onboard-steps';
 import { expect, test, type Page } from '@playwright/test';
 import { SHORT_ID, SHORT_TITLE, enhancedTab, freshStart, openNote } from '../ai/helpers';
 import { BASE_SETTINGS, CAL_ON, FAKE_MEDIA_ARGS, LLM_READY, mockOllama, noteOf, openApp, recordFromHome, seedCalendarMeeting, settingsOf } from '../recording/helpers';
@@ -28,10 +28,7 @@ async function switchOn(page: Page, key: string) {
 
 test('OB-02 onboarding nhập "Quang Phùng": lời thoại của "me" trong ghi chú mẫu hiện tên đó, không còn "Alex Morgan"', async ({ page }) => {
   await freshStart(page);
-  await page.locator('#ob-name').fill('Quang Phùng');
-  await page.locator('[data-form="ob-name"] button[type="submit"]').click();
-  await page.locator('#ob-agree-field label.check').click();
-  await skipSetupSteps(page);
+  await finishWelcome(page, 'Quang Phùng');
   await expect(page.locator('#home-title')).toContainText('Quang Phùng');
   expect((await settingsOf(page)).name).toBe('Quang Phùng');
 
@@ -53,7 +50,8 @@ test('OB-07 sau onboarding: Cài đặt › Lịch hai công tắc đều tắt;
   await page.goto('/#/home');
   await page.reload();
   await expect(page.locator('#home-title')).toBeVisible();
-  await expect(page.locator('#view .hero .eyebrow')).toContainText('13:50');
+  // #188: đầu Trang chủ chỉ ghi ngày (bỏ giờ); giờ 13:50 vẫn có hiệu lực ở dải Cuộc họp tiếp theo nếu có
+  await expect(page.locator('#view .home-date')).toBeVisible();
   await expect(detectCard(page)).toHaveCount(0);
   await expect(page.locator('#detect-root')).toBeEmpty();
 });
@@ -96,17 +94,15 @@ test('Trang chủ: Ghi âm ngay, Dừng, về Trang chủ thì mục Hôm nay c�
 
   await page.locator(`#sidebar .nav-item[href="#/home"]`).click();
   await expect(page.locator('#home-title')).toBeVisible();
-  // Khối Hôm nay: ghi chú tự ghi là thẻ meeting-card trong timeline, cùng chỗ với thẻ lịch
-  const card = page.locator('.home-grid .timeline article.meeting-card', { has: page.locator(`a[href="#/note/${id}"]`) });
-  await expect(card).toHaveCount(1);
-  await expect(card).toBeVisible();
-  await expect(card.locator('h3')).toHaveText(title);
-  // Dừng ghi đã tự tóm tắt (bước trên chờ tab Đã tóm tắt), nên thẻ có nút Xem ghi chú và nhãn khớp
-  await expect(card.locator(`a.btn[href="#/note/${id}"]`)).toContainText('View note');
-  await expect(card.locator('.badge')).toContainText('Summarized');
-  await expect(card).not.toContainText('Summarize meeting');
+  // Khối Hôm nay (#188): ghi chú tự ghi là một dòng today-row, cùng danh sách với cuộc họp lịch
+  const row = page.locator(`.home-grid .today-list a.today-row[href="#/note/${id}"]`);
+  await expect(row).toHaveCount(1);
+  await expect(row).toBeVisible();
+  await expect(row.locator('strong')).toHaveText(title);
+  // Dừng ghi đã tự tóm tắt (bước trên chờ tab Đã tóm tắt), nên nhãn là Đã tóm tắt
+  await expect(row.locator('.badge')).toContainText('Summarized');
   // Không lẫn sang Gần đây
-  await expect(page.locator(`.home-grid .section-gap ~ .list a[href="#/note/${id}"]`)).toHaveCount(0);
+  await expect(page.locator(`section[aria-labelledby="recent-title"] a[href="#/note/${id}"]`)).toHaveCount(0);
 });
 
 test('Tìm kiếm theo lời thoại: "two hours a day" ở ô tìm ghi chú và ở ⌘K đều ra "1:1 with Ben"', async ({ page }) => {

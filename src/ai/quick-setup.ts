@@ -1,4 +1,4 @@
-import { aiCfg, LLM_PROVIDERS } from '../config/ai';
+import { aiCfg, LLM_PROVIDERS, peekAI } from '../config/ai';
 import { isRemoteModel } from '../config/defaults';
 import { isDesktop } from '../config/platform';
 import { privCfg } from '../config/privacy';
@@ -18,7 +18,7 @@ type Found = { id: string; name: string; ok: boolean; models: string[]; r?: any 
 export const quick: { checking: boolean; found: Found[] | null; seq: number } = { checking: false, found: null, seq: 0 };
 
 /** Model chọn được: Chỉ trên máy đang bật thì bỏ model Ollama chạy ở ollama.com (#92). */
-function usable(id: string, models: string[]) { return privCfg().localOnly ? models.filter(m => !isRemoteModel(aiCfg(), id, m)) : models; }
+function usable(id: string, models: string[]) { return privCfg().localOnly ? models.filter(m => !isRemoteModel(peekAI(), id, m)) : models; }
 
 /** Dò hai nhà cung cấp trên máy. Chỉ giữ kết quả ở đây, không ghi cấu hình: chỉ khi người dùng chọn một model (pickQuick)
     thì kết quả của nhà cung cấp đó mới ghi vào pstatus như nút Kết nối (applyConnect). */
@@ -26,7 +26,8 @@ export async function probeLocal(onDone: () => void = refreshQuick) {
   const seq = ++quick.seq; quick.checking = true; onDone();
   const found = await Promise.all(LOCAL_IDS.map(async id => {
     const p = LLM_PROVIDERS.find(x => x.id === id)!;
-    const prof = profileOf(p);
+    // Chỉ đọc cấu hình (peekAI): màn chào dò ngay lúc hiện, lần dò không được ghi kho
+    const prof = profileOf(p, peekAI());
     let r: any;
     try { r = await testProvider('llm', p, prof); } catch { r = { ok: false }; }
     return { id, name: p.name, ok: !!r.ok, models: r.ok && Array.isArray(r.models) ? usable(id, r.models) : [], r: r.ok ? r : undefined };
@@ -51,7 +52,7 @@ export function pickQuick(id: string, model: string) {
 }
 
 /** Model tóm tắt đang dùng (đã chọn) */
-export function quickInUse() { const c = aiCfg().llm; return c.model ? `${(LLM_PROVIDERS.find(x => x.id === c.provider) || { name: c.provider }).name} · ${c.model}` : ''; }
+export function quickInUse(a = aiCfg()) { const c = a.llm; return c.model ? `${(LLM_PROVIDERS.find(x => x.id === c.provider) || { name: c.provider }).name} · ${c.model}` : ''; }
 
 /** Khối HTML: trạng thái dò, danh sách model (mỗi model một nút), nút Thử lại, link Model AI. */
 export function quickHtml(inModal = !!$('.modal #ai-quick')) {

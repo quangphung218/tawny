@@ -6,10 +6,11 @@ import { QaApp, knownBug } from './harness';
 let q: QaApp;
 test.afterEach(async () => { await q?.close(); });
 
-test('FR-01 lần đầu mở: gõ tên, đồng ý chính sách, vào Trang chủ được chào đúng tên; mở lại không hỏi lại', async () => {
+test('FR-01 lần đầu mở: một màn chào, gõ tên, Bắt đầu, vào Trang chủ được chào đúng tên; mở lại không hỏi lại', async () => {
   q = await QaApp.open({ onboard: 'none' });
   const p = q.page;
-  await expect(p.locator('#onboard-root')).toContainText('Bước 1 / 4');
+  await expect(p.locator('#onboard-root')).toContainText('Chào bạn, mình là Tawny');
+  await expect(p.locator('#onboard-root')).not.toContainText('Bước');
   await q.onboardUi('Nguyễn Thị Hương');
   await expect(p.locator('#view h1').first()).toContainText('Nguyễn Thị Hương');
   await q.quitAndReopen();
@@ -17,16 +18,17 @@ test('FR-01 lần đầu mở: gõ tên, đồng ý chính sách, vào Trang ch�
   await expect(q.page.locator('#view h1').first()).toContainText('Nguyễn Thị Hương');
 });
 
-test('FR-02 bấm Đồng ý và tiếp tục khi chưa tích ô: không qua, báo lỗi và đưa focus về ô tích', async () => {
+test('FR-02 bấm Bắt đầu là đồng ý: câu đồng ý gắn vào nút, ngày đồng ý ghi là hôm nay, không còn ô tích', async () => {
   q = await QaApp.open({ onboard: 'none' });
   const p = q.page;
-  await p.locator('#ob-name').fill('Lan');
-  await p.locator('[data-form="ob-name"] button[type="submit"]').click();
-  await p.locator('[data-action="ob-agree-next"]').click({ force: true });
-  await expect(p.locator('#ob-agree-field')).toHaveClass(/has-error/);
-  await expect(p.locator('#ob-agree-err')).toHaveText('Tích vào ô này để bắt đầu dùng Tawny.');
-  await expect(p.locator('#ob-agree')).toBeFocused();
-  await expect(p.locator('#onboard-root')).toContainText('Bước 2 / 4');
+  const start = p.getByRole('button', { name: 'Bắt đầu dùng Tawny' });
+  await expect(start).toHaveAccessibleDescription(/chính sách quyền riêng tư/i);
+  await expect(p.locator('#ob-agree')).toHaveCount(0);
+  const before = Date.now();
+  await start.click();
+  const acc = (await q.store()).settings.policyAccepted;
+  expect(acc.version).toBe(1);
+  expect(new Date(acc.at).toDateString()).toBe(new Date(before).toDateString());
 });
 
 test('FR-03 tên có dấu, emoji và khoảng trắng thừa: lưu gọn, hiện nguyên văn', async () => {

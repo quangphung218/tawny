@@ -56,9 +56,11 @@ describe('Bảng lệnh ⌘K', () => {
     expect(paletteItems('a').filter(i => i.group === 'Notes').length).toBeLessThanOrEqual(6);
   });
 
-  it('từ khoá không có thì không ra kết quả', () => {
+  it('từ khoá không có thì không ra ghi chú, việc hay lệnh nào: chỉ còn hàng Hỏi Tawny (#188) và câu Không có kết quả', () => {
     Object.assign(pal, { q: 'xyz không tồn tại 123', idx: 0, items: paletteItems('xyz không tồn tại 123') });
-    expect(pal.items).toEqual([]);
-    expect(paletteListHtml()).toContain('No results for');
+    expect(pal.items.map(i => i.title)).toEqual(['Ask Tawny: xyz không tồn tại 123']);
+    const html = paletteListHtml();
+    expect(html).toContain('No results for');
+    expect(html.indexOf('Ask Tawny')).toBeLessThan(html.indexOf('No results for'));
   });
 });

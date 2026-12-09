@@ -3,6 +3,9 @@ import type { AreaShape } from '../types';
 /* Chữ tiếng Việt, vùng "ask": hỏi nhiều cuộc họp ở Trang chủ, thư mục, nhãn (#64). Đủ key như ../en/ask.ts. */
 const vi: AreaShape<'ask'> = {
   title: 'Hỏi nhiều cuộc họp',
+  screenTitle: 'Hỏi Tawny',
+  'noNotes.title': 'Chưa có ghi chú nào để hỏi',
+  'noNotes.body': 'Ghi âm hoặc nhập một cuộc họp trước. Sau đó hỏi đã chốt gì, ai làm việc gì, việc nào còn mở.',
   scopeAll: 'Tìm trong {count} cuộc họp của bạn',
   scopeView: '{name} · {count} cuộc họp',
   placeholder: 'Ví dụ: tuần này đã chốt gì về ngày ra mắt?',

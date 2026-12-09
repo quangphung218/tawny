@@ -2,7 +2,7 @@ import { detectCfg } from '../config/detect';
 import { $, esc, icon } from '../core/dom';
 import { fmtDate } from '../core/format';
 import { morph } from '../core/morph';
-import { rec, ui } from '../core/state';
+import { rec, state, ui } from '../core/state';
 import { detectSim } from '../detect';
 import { resolvedTheme, toggleTheme } from '../core/theme';
 import { t } from '../i18n';
@@ -12,7 +12,8 @@ import { fmtTimer } from '../core/format';
 import { noteHit, noteMatches, searchQuery, snippetParts } from '../data/search';
 import { recStop } from '../recording/capture';
 import { recNow } from '../recording/live';
-import { go } from '../router';
+import { go, render, route } from '../router';
+import { looksLikeQuestion, queueAsk } from '../screens/ask';
 import { shortcutsModal } from '../screens/settings';
 import { mascot, mountMascots } from '../shell/widgets';
 import { closeDrawer } from './drawer';
@@ -22,7 +23,7 @@ import { closeModal } from './modal';
 /* =====================================================================
    COMMAND PALETTE — Ctrl/⌘ + K
    ===================================================================== */
-export const pal = { q: '', idx: 0, items: [], focus: null };
+export const pal: { q: string; idx: number; items: any[]; focus: any } = { q: '', idx: 0, items: [], focus: null };
 export function paletteItems(q: string) {
   const ql = q.trim().toLowerCase(); const dark = resolvedTheme() === 'dark';
   // Từ khoá không dấu khớp cả chữ có dấu (#74). Ghi chú khớp ngoài tiêu đề: dòng phụ là mục khớp và đoạn trích; mở thì đến dòng lời thoại khớp
@@ -49,12 +50,23 @@ export function paletteItems(q: string) {
     detectCfg().apps ?['sparkles', t('overlays.palette.detectSim'), '', () => detectSim('Zoom')] : null,
     ['keyboard', t('overlays.palette.shortcuts'), '?', shortcutsModal],
   ] as any[]).filter(Boolean).filter(c => has(c[1])).map(([ic, title, kbd, run]) => ({ group: t('overlays.palette.groupCommands'), icon: ic, title, sub: '', kbd, run }));
-  return ql ? [...notes, ...tasks, ...cmds] : [...cmds.slice(0, 4), ...notes, ...tasks];
+  if (!ql) return [...cmds.slice(0, 4), ...notes, ...tasks];
+  // #188: một ô cho cả tìm và hỏi. Có ghi chú thì luôn có hàng "Hỏi Tawny: …"; chữ trông như câu hỏi (hay không khớp gì) thì hàng này
+  // lên đầu nên Enter là hỏi, không thì đứng cuối để Enter vẫn mở ghi chú khớp đầu tiên.
+  const found = [...notes, ...tasks, ...cmds];
+  if (!state.notes.length) return found;
+  const text = q.trim();
+  const ask = { group: t('overlays.palette.groupAsk'), icon: 'chat', title: t('overlays.palette.ask', { q: text }), sub: t('overlays.palette.askSub'), ask: true,
+    run: () => { queueAsk(text); if (route().name === 'ask') render(); else go('ask'); } };
+  return looksLikeQuestion(text) || !found.length ? [ask, ...found] : [...found, ask];
 }
 export function paletteListHtml() {
-  if (!pal.items.length) return `<div class="palette-empty">${mascot('sleep')}<p>${t('overlays.palette.empty', { q: esc(pal.q) })}</p></div>`;
+  const empty = `<div class="palette-empty">${mascot('sleep')}<p>${t('overlays.palette.empty', { q: esc(pal.q) })}</p></div>`;
+  if (!pal.items.length) return empty;
+  // Chỉ có hàng Hỏi Tawny: vẫn báo không có ghi chú hay lệnh nào khớp, dưới hàng đó
+  const onlyAsk = pal.items.every(it => it.ask);
   let last = ''; return pal.items.map((it, i) => { const head = it.group !== last ? `<div class="palette-group" role="presentation">${it.group}</div>` : ''; last = it.group;
-    return `${head}<button class="palette-item ${i === pal.idx ? 'is-active' : ''}" role="option" id="pal-opt-${esc(i)}" aria-selected="${i === pal.idx}" data-action="palette-run" data-index="${esc(i)}"><span class="pi-icon" aria-hidden="true">${icon(it.icon, 'icon icon-sm')}</span><span class="od-field od-fill"><strong class="od-truncate">${esc(it.title)}</strong>${it.sub ? `<span class="od-truncate">${esc(it.sub)}</span>` : ''}</span>${it.kbd ? `<span class="keys">${it.kbd.split(' ').map(k => `<span class="kbd">${k}</span>`).join('')}</span>` : ''}</button>`; }).join('');
+    return `${head}<button class="palette-item ${i === pal.idx ? 'is-active' : ''}" role="option" id="pal-opt-${esc(i)}" aria-selected="${i === pal.idx}" data-action="palette-run" data-index="${esc(i)}"><span class="pi-icon" aria-hidden="true">${icon(it.icon, 'icon icon-sm')}</span><span class="od-field od-fill"><strong class="od-truncate">${esc(it.title)}</strong>${it.sub ? `<span class="od-truncate">${esc(it.sub)}</span>` : ''}</span>${it.kbd ? `<span class="keys">${it.kbd.split(' ').map(k => `<span class="kbd">${k}</span>`).join('')}</span>` : ''}</button>`; }).join('') + (onlyAsk ? empty : '');
 }
 export function renderPaletteList() { const list = $('#palette-list'); if (!list) return; morph(list, paletteListHtml()); mountMascots(list); const inp = $('#palette-input'); if (inp) inp.setAttribute('aria-activedescendant', pal.items.length ? 'pal-opt-' + pal.idx : ''); const act = $('#pal-opt-' + pal.idx); if (act) act.scrollIntoView({ block: 'nearest' }); }
 export function openPalette() {

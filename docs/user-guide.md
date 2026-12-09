@@ -43,14 +43,16 @@ The builds are not signed with a paid certificate yet. Thus the first launch nee
 
 ![Home: today’s meetings, recent notes and open action items](media/en-home.png)
 
-1. **Step 1 of 4:** Type the name that the app uses for you (optional). Click **Continue** (*Tiếp tục*).
-2. **Step 2 of 4:** "Where your data lives". Read the seven privacy points. Tick **I have read and agree** (*Tôi đã đọc và đồng ý*). Click **Agree and continue** (*Đồng ý và tiếp tục*).
-3. **Step 3 of 4:** Test the microphone. Click **Test microphone** and say a few words. If access is blocked, the app tells you where to turn it on. To skip this step, click **Later** (*Để sau*).
-4. **Step 4 of 4:** AI for summaries. The app looks for Ollama or LM Studio on this computer. Click a model to use it. Click **Start using Tawny**. To choose a model later, click **Later, start using Tawny**.
+On first launch, the app shows one welcome screen:
 
-The steps that you skipped stay on the "Get started" card until you finish them.
+1. Type your name in **Your name** (*Tên của bạn*). This is optional.
+2. Read the three main privacy points. To read all seven, click **Read the full policy** (*Đọc chính sách đầy đủ*).
+3. Look at the two status cards: speech to text and AI for summaries. The app checks them for you.
+4. Click **Start using Tawny** (*Bắt đầu dùng Tawny*). This click means that you agree to the privacy policy.
 
-The Home screen opens with a few sample notes. The "Viewing sample data" banner has **Delete sample data** (*Xoá dữ liệu mẫu*). This button never removes the notes that you create. The "Get started" card shows three steps: record a test, summarise it, and look at the action items. To close the card, click **Hide guide** (*Ẩn hướng dẫn*).
+Test the microphone on the pre-recording check screen. Choose an AI model in AI models, or in the "No AI set up" dialog when you summarise for the first time.
+
+The Home screen opens with a few sample notes. The "Viewing … sample notes" banner has **Delete sample data** (*Xoá dữ liệu mẫu*). This button never removes the notes that you create.
 
 If you do not have an AI model, Tawny makes a **quick summary** on your computer after each recording. The quick summary has key sentences, decisions, and action items from the transcript. Its label is "Quick on-device summary, no AI used". To get a better summary, choose an AI model (see [Choose and connect an AI model](#choose-and-connect-an-ai-model)). Then click **Summarize again with AI**.
 
@@ -376,14 +378,14 @@ To add an item, click **Add item** in the Summary tab. Home shows open items on 
 
 In a note, click **Ask about the meeting** or press C. Select a suggested question, or type your own question. Answers come from the notes and transcript of that meeting. Answers use the summary model. To go back to the transcript, close the panel with X.
 
-To ask about many meetings, use **Ask across meetings**:
+To ask about many meetings, press ⌘K and type a question. Select **Ask Tawny: …** (*Hỏi Tawny*):
 
-- On Home, it searches all notes.
+- The Ask Tawny screen searches all notes.
 - In Notes, select a folder or tag first. It then searches only the notes shown.
 
 Answers name the source meetings with links. Sometimes not all meetings fit in the context of the model. Then the answer tells how many meetings it searched.
 
-![Ask across meetings on Home: the answer links to the source meetings](media/en-ask.png)
+![Ask Tawny: the answer links to the source meetings](media/en-ask.png)
 
 ## Write a document
 

@@ -8,7 +8,8 @@ import { save } from '../data/save';
 import { detectCheck, renderDetect } from '../detect';
 import { recStart } from '../recording/capture';
 import { renderAI } from '../screens/ai';
-import { announceFirstRun, firstRunStep, markCelebrated } from '../screens/first-run';
+import { firstRunStep } from '../screens/first-run';
+import { flushQueuedAsk, renderAsk } from '../screens/ask';
 import { createNote, fillAudio, focusTLine, renderEditor } from '../screens/editor';
 import { searchQuery, transcriptHit } from '../data/search';
 import { fillMedia, fillMediaUsage } from '../media/view';
@@ -54,7 +55,7 @@ export function render() {
   if (ui.current) ui.scroll[ui.current] = scrollPos();
   renderSidebar();
   renderBottomNav(); renderRecbar(); detectCheck(); renderDetect();
-  const screens = { home: renderHome, notes: renderNotes, note: renderEditor, new: createNote, tasks: renderTasks, settings: arg => (arg.split('?')[0] === 'ai' ? renderAI() : renderSettings()) };
+  const screens = { home: renderHome, ask: renderAsk, notes: renderNotes, note: renderEditor, new: createNote, tasks: renderTasks, settings: arg => (arg.split('?')[0] === 'ai' ? renderAI() : renderSettings()) };
   const fn = screens[r.name] || renderHome;
   syncFind(r);
   const html = fn(r.arg);
@@ -78,7 +79,7 @@ window.addEventListener('hashchange', render);
 /** Tiêu đề cửa sổ theo màn đang xem (#68): "<tên ghi chú hoặc tên màn> · Tawny", để Mission Control, menu Window và trình
     đọc màn hình phân biệt được các màn. Màn lạ rơi về Trang chủ như render(). */
 export function docTitle(r: { name: string; arg: string }) {
-  const names = { home: 'shell.nav.home', notes: 'shell.nav.notes', tasks: 'shell.nav.tasks', settings: 'shell.nav.settings' } as const;
+  const names = { home: 'shell.nav.home', ask: 'ask.screenTitle', notes: 'shell.nav.notes', tasks: 'shell.nav.tasks', settings: 'shell.nav.settings' } as const;
   const n = r.name === 'note' ? noteById(r.arg.split('?')[0]) : null;
   const ai = r.name === 'settings' && r.arg.split('?')[0] === 'ai';
   const screen = n ? (n.title || t('editor.titlePlaceholder')) : ai ? t('common.aiModels') : t(names[r.name] || names.home);
@@ -140,9 +141,9 @@ export function afterRender(r, { entered = true, moved = true } = {}) {
     fillAudio();
     void fillMedia();
   }
-  // Thẻ chúc mừng vừa hiện: ghi celebrated sau khi vẽ (hàm vẽ màn không ghi state)
-  if ($('#view .start-done')) markCelebrated();
-  if (r.name === 'tasks' && entered) { firstRunStep('tasks'); announceFirstRun(); }
+  if (r.name === 'tasks' && entered) firstRunStep('tasks');
+  // Câu hỏi gõ ở ⌘K (#188): gửi sau khi màn Hỏi vẽ xong, một lần (sendAsk tự vẽ lại màn)
+  if (r.name === 'ask') flushQueuedAsk();
   const home = r.name === 'settings' && !r.arg;
   if (home) { refreshPermUI(); fillStorage(); fillPermPanel(); void fillMediaUsage(); syncSettingsNav(); }
   if (!home && micTest.stream) micTestStop();

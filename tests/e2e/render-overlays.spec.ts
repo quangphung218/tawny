@@ -29,7 +29,7 @@ test('onboarding: vẽ lại giữ ô tên đang gõ, focus, mascot; sang bướ
   const name = page.locator('#ob-name');
   await expect(name).toBeFocused();
   await name.pressSequentially('Tuấn');
-  const keep = { card: '.onboard-card', name: '#ob-name', mascot: '.onboard-card svg.mascot', dots: '.onboard-card .dots' };
+  const keep = { card: '.onboard-card', name: '#ob-name', mascot: '.onboard-card svg.mascot', stt: '#ob-stt' };
   await mark(page, keep);
 
   await rerender(page);
@@ -40,19 +40,10 @@ test('onboarding: vẽ lại giữ ô tên đang gõ, focus, mascot; sang bướ
   await page.keyboard.type(' Anh');
   await expect(name).toHaveValue('Tuấn Anh');
 
-  await page.locator('[data-form="ob-name"] button[type="submit"]').click();
-  await expect(page.locator('#ob-agree-field')).toBeVisible();
-  expect(await same(page, { card: keep.card, dots: keep.dots })).toEqual({ card: true, dots: true });
-  // Chấm bước đã đổi tại chỗ
-  await expect(page.locator('.onboard-card .dots i.is-on')).toHaveCount(2);
   expect(await anims(page)).toEqual([]);
-
-  await page.locator('#ob-agree-field label.check').click();
-  await mark(page, { agree: '#ob-agree' });
-  await rerender(page);
-  expect(await same(page, { agree: '#ob-agree' })).toEqual({ agree: true });
-  await expect(page.locator('#ob-agree')).toBeChecked();
-  await expect(page.locator('[data-action="ob-agree-next"]')).not.toHaveAttribute('aria-disabled', 'true');
+  // #190: một màn chào, không còn bước. Bấm Bắt đầu thì tên đang gõ được lưu
+  await page.locator('[data-action="ob-finish"]').click();
+  await expect(page.locator('#home-title')).toContainText('Tuấn Anh');
 });
 
 test('hộp thoại: "Running 2 models" chuyển sang "Compare" tại chỗ; đổi bản ở #cmp-body giữ ô chọn, focus và chỗ cuộn', async ({ page }) => {

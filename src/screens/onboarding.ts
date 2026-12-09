@@ -1,139 +1,101 @@
-import { autoProbe, quickHtml, quickInUse, probeLocal, quick } from '../ai/quick-setup';
+import { autoProbe, probeLocal, quick, quickInUse } from '../ai/quick-setup';
 import { sttLabel } from '../ai/providers';
-import { aiCfg } from '../config/ai';
+import { aiCfg, peekAI } from '../config/ai';
+import { bundledWhisper } from '../config/platform';
 import { $, esc, icon } from '../core/dom';
 import { morph } from '../core/morph';
+import { onModels, pct, recommendedModel, whisperModelMissingNow } from '../desktop/model-status';
 import { t } from '../i18n';
-import { bridge } from '../platform/bridge';
-import { browserGuide, getMic, micErrKind, stopStream } from '../recording/devices';
+import { openModal } from '../overlays/modal';
 import { mascot } from '../shell/widgets';
 import { policyItems } from './settings';
 
 /* =====================================================================
-   ONBOARDING (#65): Tên → Quyền riêng tư → Micro → AI.
-   Quyền riêng tư đứng trước hai bước thiết lập: người dùng đồng ý trước khi app mở micro hay dò AI.
-   Micro và AI bỏ qua được ("Để sau"); bước bỏ qua hiện lại thành mục mở ở thẻ Bắt đầu (first-run.ts).
+   ONBOARDING (#190): một màn chào thay cho 4 bước (Tên → Quyền riêng tư → Micro → AI).
+   · Quyền riêng tư: 3 câu quan trọng nhất, link mở đủ chính sách (policyItems, như Cài đặt › Quyền riêng tư).
+     Bấm "Bắt đầu dùng Tawny" là đồng ý: ob-finish ghi settings.policyAccepted như trước (events/click.ts).
+   · Thử micro chuyển về Kiểm tra trước khi ghi (recording/precheck.ts), không còn ở đây.
+   · Hai thẻ trạng thái tự dò: Lời thoại (whisper.cpp và model chép lời) và Tóm tắt (Ollama, LM Studio trên máy).
+     Dò chạy nền, không khoá nút Bắt đầu. Kết quả dò chỉ vá hai thẻ tại chỗ (patchObStatus), không vẽ lại cả màn:
+     ô tên đang gõ giữ nguyên chữ và focus.
    ===================================================================== */
-export const OB_STEPS = ['name', 'privacy', 'mic', 'ai'] as const;
-export type MicState = 'idle' | 'asking' | 'listening' | 'heard' | 'silent' | 'denied' | 'nomic' | 'busy' | 'unsupported';
-export let ob: Record<string, any> = { step: 0, name: '', mic: 'idle' as MicState };
-let shownStep = -1; // bước đang hiện: chỉ đặt focus vào ô tên khi vừa tới bước 1, không giành focus mỗi lần vẽ lại
+export let ob: { name: string } = { name: '' };
+let shown = false; // màn chào đang hiện: chỉ đặt focus vào ô tên và dò AI lần đầu vẽ, không mỗi lần vẽ lại
 
-/** Về đầu onboarding (sau Xoá toàn bộ dữ liệu): dừng micro đang thử, quên tên, đồng ý và kết quả thử. */
-export function resetOnboarding() { obMicStop(); ob = { step: 0, name: '', mic: 'idle' }; shownStep = -1; quick.found = null; quick.checking = false; quick.seq++; }
+/** Về màn chào (sau Xoá toàn bộ dữ liệu): quên tên đang gõ và kết quả dò. */
+export function resetOnboarding() { ob = { name: '' }; shown = false; quick.found = null; quick.checking = false; quick.seq++; }
 
-/** Kết quả hai bước thiết lập, ghi vào settings.firstRun.setup lúc ob-finish */
-export function obSetup() { return { mic: ob.mic === 'heard' ? 'ok' : 'skipped', ai: aiCfg().llm.model ? 'ok' : 'skipped' } as const; }
+/** Kết quả thiết lập, ghi vào settings.firstRun.setup lúc ob-finish. Micro không còn thử ở đây nên luôn là chưa thử. */
+export function obSetup() { return { mic: 'skipped', ai: aiCfg().llm.model ? 'ok' : 'skipped' } as const; }
 
-/* ---------- Bước micro: mở micro, thanh mức như Kiểm tra trước khi ghi (recording/precheck.ts), đạt khi nghe thấy tiếng thật ---------- */
-const mic: { stream: MediaStream | null; ctx: AudioContext | null; raf: number; loud: number; quiet: number } = { stream: null, ctx: null, raf: 0, loud: 0, quiet: 0 };
-// Mức âm (0..1) coi là có tiếng, như precheck. Đủ LOUD_FRAMES khung có tiếng là đạt; QUIET_FRAMES khung liền (~5 giây) không có tiếng là im lặng.
-export const MIC_LEVEL = 0.08; const LOUD_FRAMES = 6; const QUIET_FRAMES = 300;
-export function obMicStop() {
-  cancelAnimationFrame(mic.raf); mic.raf = 0;
-  if (mic.ctx) mic.ctx.close().catch(() => {});
-  stopStream(mic.stream); mic.stream = null; mic.ctx = null;
-  if (ob.mic === 'listening' || ob.mic === 'asking' || ob.mic === 'silent') ob.mic = 'idle';
+/** Tên ở ô nhập lúc bấm Bắt đầu: đọc thẳng từ ô (người dùng có thể bấm nút mà không Enter), không có ô thì lấy bản đã ghi. */
+export function obName() { const inp = $('#ob-name') as HTMLInputElement | null; return (inp ? inp.value : ob.name).trim(); }
+
+/* ---------- Thẻ Lời thoại ---------- */
+/* Hàm vẽ đọc cấu hình bằng peekAI, không ghi kho. obSetup (lúc bấm Bắt đầu) vẫn dùng aiCfg. */
+const wantsModel = () => !!bundledWhisper() && peekAI().stt.provider === 'local-stt';
+function sttStatus() {
+  if (wantsModel() && whisperModelMissingNow()) {
+    const r = recommendedModel();
+    if (r) {
+      const going = r.state === 'downloading';
+      const text = going ? t('firstRun.model.getting', { pct: pct(r.have, r.total) }) : r.error ? t('firstRun.model.failed') : t('onboarding.stt.needModel', { size: r.sizeMB });
+      const btn = going ? '' : `<button type="button" class="btn btn-sm" data-action="wm-get">${icon('download', 'icon icon-sm')}${r.state === 'partial' || r.error ? t('firstRun.model.resume') : t('firstRun.model.get')}</button>`;
+      return { ok: false, text, btn };
+    }
+  }
+  const a = peekAI(); const local = a.stt.provider === 'local-stt';
+  return { ok: true, text: local ? t('onboarding.stt.ready', { name: esc(sttLabel(a)) }) : t('onboarding.stt.browser'), btn: '' };
 }
-function setMic(st: MicState) { if (ob.mic === st) return; ob.mic = st; if (ob.step === 2) renderOnboarding(); }
-/** Một khung đo: trả trạng thái mới theo mức âm (hàm thuần để test). */
-export function micFrame(level: number, c: { loud: number; quiet: number }, st: MicState): MicState {
-  // Đếm dồn khung có tiếng từ lúc bấm Thử (tiếng nói có quãng ngắt giữa các từ); khung im liền nhau thì đếm riêng
-  if (level > MIC_LEVEL) { c.loud++; c.quiet = 0; } else c.quiet++;
-  if (st === 'heard') return st;
-  if (c.loud >= LOUD_FRAMES) return 'heard';
-  if (c.quiet >= QUIET_FRAMES) return 'silent';
-  return st === 'silent' && c.quiet === 0 ? 'listening' : st;
+/* ---------- Thẻ Tóm tắt ---------- */
+function llmStatus() {
+  const using = quickInUse(peekAI());
+  if (using) return { ok: true, text: t('onboarding.llm.using', { model: esc(using) }) };
+  if (!autoProbe()) return { ok: false, text: t('onboarding.llm.web') };
+  if (quick.checking || !quick.found) return { ok: false, text: t('onboarding.llm.checking') };
+  const found = quick.found.filter(f => f.ok);
+  if (!found.length) return { ok: false, text: t('onboarding.llm.none') };
+  return { ok: true, text: t('onboarding.llm.found', { name: esc(found.map(f => f.name).join(', ')) }) };
 }
-export async function obMicTest() {
-  obMicStop(); mic.loud = 0; mic.quiet = 0;
-  if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) { setMic('unsupported'); return; }
-  setMic('asking');
-  // Desktop macOS: hộp xin quyền của hệ điều hành trước (như lúc bấm Ghi âm)
-  const ask = bridge()?.askMicrophone;
-  if (ask) { let okd = true; try { okd = await ask(); } catch { /* main cũ: để getUserMedia tự hỏi */ } if (!okd) { setMic('denied'); return; } }
-  let stream: MediaStream;
-  try { stream = await getMic(); } catch (err) { setMic(micErrKind(err) as MicState); return; }
-  // Người dùng đã rời bước micro trong lúc chờ quyền
-  if (ob.step !== 2) { stopStream(stream); return; }
-  mic.stream = stream; setMic('listening');
-  try {
-    const AC = window.AudioContext || (window as any).webkitAudioContext; mic.ctx = new AC(); const an = mic.ctx.createAnalyser(); an.fftSize = 512; mic.ctx.createMediaStreamSource(stream).connect(an);
-    const buf = new Uint8Array(an.fftSize);
-    const tick = () => {
-      an.getByteTimeDomainData(buf); let s = 0; for (let i = 0; i < buf.length; i++) { const v = (buf[i] - 128) / 128; s += v * v; }
-      const l = Math.min(1, Math.sqrt(s / buf.length) * 4);
-      const m = $('#ob-meter'); if (m) { [...m.children].forEach((b: any, i) => b.style.transform = `scaleY(${Math.max(0.15, Math.min(1, l * (0.5 + (i % 4) * 0.18) + 0.1))})`); m.dataset.level = l.toFixed(3); }
-      setMic(micFrame(l, mic, ob.mic));
-      mic.raf = requestAnimationFrame(tick);
-    };
-    tick();
-  } catch { /* không có AudioContext: không đo được mức, coi như đã mở được micro */ setMic('heard'); }
+function statInner(kind: 'stt' | 'llm') {
+  const s = kind === 'stt' ? sttStatus() : { ...llmStatus(), btn: '' };
+  const ic = s.ok ? icon('check', 'icon icon-sm') : icon(kind === 'stt' ? 'mic' : 'sparkles', 'icon icon-sm');
+  return `<span class="ob-stat-icon${s.ok ? ' is-ok' : ''}" aria-hidden="true">${ic}</span><span class="od-field od-fill"><strong>${t(kind === 'stt' ? 'onboarding.stt.title' : 'onboarding.llm.title')}</strong><span class="small muted" role="status">${s.text}</span>${s.btn}</span>`;
 }
-/** Mở phần quyền micro của hệ điều hành (macOS, Windows). Không có thì không vẽ nút. */
-export function obOpenMicSettings() { void bridge()?.openMicSettings?.(); }
+/** Vá hai thẻ trạng thái tại chỗ khi kết quả dò hay tiến độ tải đổi. Nút đang có focus trong thẻ thì chỉ đổi chữ trạng thái. */
+export function patchObStatus() {
+  if (typeof document === 'undefined') return;
+  for (const kind of ['stt', 'llm'] as const) {
+    const el = document.getElementById('ob-' + kind); if (!el) continue;
+    const next = document.createElement('div'); next.innerHTML = statInner(kind);
+    const btn = el.querySelector('button'); const nBtn = next.querySelector('button');
+    const status = el.querySelector('[role="status"]'); const nStatus = next.querySelector('[role="status"]');
+    if (btn && btn === document.activeElement && nBtn && btn.textContent === nBtn.textContent && status && nStatus) { status.textContent = nStatus.textContent; continue; }
+    if (el.innerHTML !== next.innerHTML) el.innerHTML = next.innerHTML;
+  }
+}
+onModels(patchObStatus);
 
-function micStepHtml() {
-  const st: MicState = ob.mic;
-  const live = st === 'listening' || st === 'heard' || st === 'silent';
-  const msg: Partial<Record<MicState, string>> = {
-    idle: t('onboarding.mic.idle'), asking: t('onboarding.mic.asking'), listening: t('onboarding.mic.listening'), heard: t('onboarding.mic.heard'),
-    silent: t('onboarding.mic.silent'), denied: `${t('onboarding.mic.denied')} ${browserGuide()}`, nomic: t('recording.err.nomic'), busy: t('recording.err.busy'),
-    unsupported: t('onboarding.mic.unsupported'),
-  };
-  const bad = st === 'denied' || st === 'nomic' || st === 'busy' || st === 'silent' || st === 'unsupported';
-  const canSettings = !!bridge()?.openMicSettings && (st === 'denied' || st === 'silent');
-  return `<div class="od-stack" style="--od-gap:8px"><span class="eyebrow">${t('onboarding.step', { n: 3 })}</span><h2>${t('onboarding.mic.title')}</h2><p class="muted">${t('onboarding.mic.lead')}</p></div>
-    <div class="ob-mic ${bad ? 'is-warn' : ''}" data-mic="${esc(st)}">
-      <div class="pc-level"><span class="mic-meter" id="ob-meter" aria-hidden="true"${live ? '' : ' hidden'}><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span>
-        <span class="small${bad ? ' is-warn' : ''}" id="ob-mic-status" role="status">${st === 'heard' ? icon('check', 'icon icon-sm') : bad ? icon('alert', 'icon icon-sm') : ''}${msg[st]}</span></div>
-      <div class="od-cluster" style="--od-gap:8px">${st === 'heard' ? '' : `<button type="button" class="btn${st === 'idle' ? ' btn-primary' : ''}" data-action="ob-mic-test"${st === 'asking' ? ' aria-disabled="true"' : ''}>${icon(st === 'idle' ? 'mic' : 'refresh', 'icon icon-sm')}${st === 'idle' || st === 'asking' ? t('onboarding.mic.test') : t('onboarding.mic.retry')}</button>`}${canSettings ? `<button type="button" class="btn" data-action="ob-mic-settings">${icon('settings', 'icon icon-sm')}${t('onboarding.mic.openSettings')}</button>` : ''}</div>
-    </div>
-    <div class="od-row" style="justify-content:space-between"><button type="button" class="btn" data-action="ob-back">${icon('back')}${t('common.back')}</button><span class="od-cluster" style="--od-gap:8px">${st === 'heard' ? '' : `<button type="button" class="btn btn-ghost" data-action="ob-skip">${t('onboarding.later')}</button>`}<button type="button" class="btn${st === 'heard' ? ' btn-primary btn-lg' : ''}" data-action="ob-next"${st === 'heard' ? '' : ' aria-disabled="true"'}>${t('onboarding.continue')} ${icon('chevron')}</button></span></div>`;
-}
-
-function aiStepHtml() {
-  const picked = !!quickInUse();
-  const local = aiCfg().stt.provider === 'local-stt';
-  return `<div class="od-stack" style="--od-gap:8px"><span class="eyebrow">${t('onboarding.step', { n: 4 })}</span><h2>${t('onboarding.ai.title')}</h2><p class="muted">${t('onboarding.ai.lead')}</p></div>
-    <ul class="pc-facts ob-facts"><li><span>${t('onboarding.ai.stt')}</span><strong>${esc(sttLabel())} · ${local ? t('onboarding.ai.sttLocal') : t('onboarding.ai.sttBrowser')}</strong></li></ul>
-    <div class="ai-quick" id="ai-quick">${quickHtml(false)}</div>
-    <p class="small muted">${t('onboarding.ai.laterHint')}</p>
-    <div class="od-row" style="justify-content:space-between"><button type="button" class="btn" data-action="ob-back">${icon('back')}${t('common.back')}</button>${picked
-    ? `<button type="button" class="btn btn-primary btn-lg" data-action="ob-finish">${icon('sparkles')}${t('onboarding.start')}</button>`
-    : `<button type="button" class="btn" data-action="ob-finish" data-skip="ai">${t('onboarding.laterStart')}</button>`}</div>`;
+/** Hộp chính sách đầy đủ: cùng 7 mục với Cài đặt › Quyền riêng tư. */
+export function obPolicyModal() {
+  openModal({ title: t('onboarding.policyLabel'), size: 'modal-lg', body: `<ol class="policy-list">${policyItems().map(([ttl, d]) => `<li><strong>${ttl}</strong><span>${d}</span></li>`).join('')}</ol>`, foot: `<button type="button" class="btn" data-action="close-modal">${t('common.close')}</button>` });
 }
 
 export function renderOnboarding() {
   $('#app').classList.add('hidden'); $('#bottom-nav').classList.add('hidden'); $('#recbar-root').innerHTML = '';
   const root = $('#onboard-root');
-  const dots = `<div class="dots" aria-hidden="true">${OB_STEPS.map((_, i) => `<i class="${i <= ob.step ? 'is-on' : ''}"></i>`).join('')}</div>`;
-  let body = '';
-  if (ob.step === 0) {
-    body = `${mascot('done')}<div class="od-stack" style="text-align:center;--od-gap:8px"><span class="eyebrow">${t('onboarding.step', { n: 1 })}</span><h1>${t('onboarding.hello')}</h1><p class="muted" style="max-width:46ch;margin:0 auto">${t('onboarding.lead')}</p></div>
-      <ol class="value-steps" aria-label="${t('onboarding.valueLabel')}">${[['mic', t('onboarding.value.record'), t('onboarding.value.recordDesc')], ['sparkles', t('onboarding.value.summary'), t('onboarding.value.summaryDesc')], ['tasks', t('onboarding.value.tasks'), t('onboarding.value.tasksDesc')]].map(([ic, ttl, d], i) => `<li><span class="vs-icon" aria-hidden="true">${icon(ic)}</span><span class="od-field"><strong>${i + 1}. ${ttl}</strong><span>${d}</span></span></li>`).join('')}</ol>
-      <form class="od-stack" style="--od-gap:16px" data-form="ob-name" novalidate>
-        <div class="field"><label for="ob-name">${t('onboarding.nameLabel')} <span class="small muted">${t('onboarding.optional')}</span></label><input class="input" id="ob-name" name="name" value="${esc(ob.name)}" placeholder="${t('onboarding.namePlaceholder')}" autocomplete="name"></div>
-        <div class="od-row" style="justify-content:center"><button type="submit" class="btn btn-primary btn-lg">${t('onboarding.continue')} ${icon('chevron')}</button></div>
-      </form>`;
-  } else if (ob.step === 1) {
-    body = `<div class="od-stack" style="--od-gap:8px"><span class="eyebrow">${t('onboarding.step', { n: 2 })}</span><h2>${t('onboarding.dataTitle')}</h2><p class="muted">${t('onboarding.dataLead')}</p></div>
-      <ol class="policy-list ob-policy" aria-label="${t('onboarding.policyLabel')}">${policyItems().map(([ttl, d]) => `<li><strong>${ttl}</strong><span>${d}</span></li>`).join('')}</ol>
-      <div class="field ob-agree ${ob.agreeError ? 'has-error' : ''}" id="ob-agree-field"><label class="check"><input type="checkbox" id="ob-agree" data-action="ob-agree" ${ob.agree ? 'checked' : ''} aria-describedby="ob-agree-err"><span class="box">${icon('check')}</span><span class="check-text"><span class="check-text-main">${t('onboarding.agree')}</span><span class="small muted">${t('onboarding.agreeHint')}</span></span></label>
-        <span class="error" id="ob-agree-err">${icon('alert', 'icon icon-sm')}<span>${t('onboarding.agreeError')}</span></span></div>
-      <div class="od-row" style="justify-content:space-between"><button type="button" class="btn" data-action="ob-back">${icon('back')}${t('common.back')}</button><button type="button" class="btn btn-primary btn-lg" data-action="ob-agree-next" ${ob.agree ? '' : 'aria-disabled="true"'}>${t('onboarding.agreeNext')} ${icon('chevron')}</button></div>`;
-  } else if (ob.step === 2) body = micStepHtml();
-  else body = aiStepHtml();
-  // Vẽ lại (đổi bước, đổi giao diện sáng/tối…) chỉ đổi phần khác: mascot, ô tên đang gõ và focus được giữ
-  const entered = !root.firstElementChild || shownStep !== ob.step; shownStep = ob.step;
-  morph(root, `<main class="onboard"><div class="card onboard-card" role="region" aria-label="${t('onboarding.regionLabel')}">${dots}${body}</div></main>`);
-  const inp = $('#ob-name'); if (inp && ob.step === 0 && entered) inp.focus();
-  // Vừa tới bước AI (bản desktop): dò Ollama, LM Studio trên máy (chỉ localhost)
-  if (ob.step === 3 && entered && !quick.checking && !quick.found && autoProbe()) void probeLocal();
-}
-
-/** Sang bước kế (đổi bước thì dừng micro nếu rời bước micro). skip: bỏ qua bước micro. */
-export function obGo(step: number) {
-  if (ob.step === 2 && step !== 2) obMicStop();
-  ob.step = Math.max(0, Math.min(OB_STEPS.length - 1, step)); renderOnboarding();
+  const facts = [['lock-open', 'onboarding.fact.local'], ['mic', 'onboarding.fact.mic'], ['info', 'onboarding.fact.tell']] as const;
+  const body = `<div class="ob-head">${mascot('done')}<div class="od-stack" style="--od-gap:4px"><h1 id="ob-title">${t('onboarding.hello')}</h1><p class="muted">${t('onboarding.lead')}</p></div></div>
+    <ul class="ob-facts3" aria-label="${t('onboarding.policyLabel')}">${facts.map(([ic, key], i) => `<li>${icon(ic, 'icon icon-sm')}<span>${t(key)}${i === facts.length - 1 ? ` <button type="button" class="link-btn" data-action="ob-policy">${t('onboarding.readPolicy')}</button>` : ''}</span></li>`).join('')}</ul>
+    <form data-form="ob-name" novalidate><div class="field"><label for="ob-name">${t('onboarding.nameLabel')} <span class="small muted">${t('onboarding.optional')}</span></label><input class="input" id="ob-name" name="name" data-action="ob-name" value="${esc(ob.name)}" placeholder="${t('onboarding.namePlaceholder')}" autocomplete="name"></div></form>
+    <div class="ob-status" role="group" aria-label="${t('onboarding.statusLabel')}"><div class="ob-stat" id="ob-stt">${statInner('stt')}</div><div class="ob-stat" id="ob-llm">${statInner('llm')}</div></div>
+    <div class="ob-foot"><p class="small muted" id="ob-consent">${t('onboarding.consent')}</p><button type="button" class="btn btn-primary btn-lg" data-action="ob-finish" aria-describedby="ob-consent">${t('onboarding.start')} ${icon('chevron')}</button></div>`;
+  // Vẽ lại (đổi giao diện sáng/tối, đổi ngôn ngữ…) chỉ đổi phần khác: mascot, ô tên đang gõ và focus được giữ
+  const entered = !root.firstElementChild || !shown; shown = true;
+  morph(root, `<main class="onboard"><div class="card onboard-card ob-welcome" role="region" aria-labelledby="ob-title">${body}</div></main>`);
+  if (entered) {
+    const inp = $('#ob-name'); if (inp) inp.focus();
+    // Bản desktop: dò Ollama, LM Studio trên máy (chỉ localhost). Chạy nền, nút Bắt đầu bấm được ngay.
+    if (!quick.checking && !quick.found && autoProbe()) void probeLocal(patchObStatus);
+  }
 }

@@ -56,7 +56,6 @@ const vi: AreaShape<'events'> = {
   'file.policy': 'tawny-chinh-sach-quyen-rieng-tu',
   'file.transcriptSuffix': 'loi-thoai',
   'welcome': 'Chào mừng {name}! Lịch, mẫu ghi chú và ngôn ngữ đổi được trong Cài đặt.',
-  'firstRun.hidden': 'Đã ẩn hướng dẫn Bắt đầu.',
   'sampleClear.title': 'Xoá dữ liệu mẫu?',
   'sampleClear.intro': 'Tawny sẽ xoá {count} ghi chú mẫu, kèm bản tóm tắt và việc cần làm của chúng.',
   'sampleClear.audio': '{count} ghi chú mẫu có bản ghi âm của bạn. Bản ghi sẽ bị xoá cùng ghi chú.',
