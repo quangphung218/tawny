@@ -2,15 +2,27 @@
    electron/updater.ts nối phần này với electron-updater, IPC và cửa sổ chính.
 
    Hai cách cập nhật theo bản cài:
-   - install: Windows (NSIS) và Linux AppImage. Có bản mới thì tải nền, tải xong hỏi "Restart to update"; người dùng chọn lúc
-     khởi động lại. Đang ghi âm thì không khởi động lại.
-   - notify: macOS và Linux deb. Chỉ báo có bản mới và mở trang release khi bấm Download.
-     macOS: Squirrel.Mac (quitAndInstall) từ chối bản chỉ ký ad-hoc (identity '-' trong electron-builder.yml), nên không tải
-     hay cài trên mac. Khi có Developer ID và notarize thì đổi updateMode cho darwin sang 'install' (cần thêm target zip).
-     deb: tự cài cần quyền root (pkexec dpkg -i), không làm thay người dùng. */
+   - install: Windows (NSIS), Linux AppImage và macOS khi app tự thay được bundle của nó (#198). Có bản mới thì tải nền (báo %),
+     kiểm, tải xong hỏi "Restart to update"; người dùng chọn lúc khởi động lại, không bấm thì cài lúc thoát. Đang ghi âm thì
+     không khởi động lại.
+     macOS không dùng Squirrel.Mac (quitAndInstall): Squirrel.Mac từ chối bản chỉ ký ad-hoc (identity '-' trong
+     electron-builder.yml). electron/mac-update.ts tự tải zip, kiểm sha512, codesign, bundle id, phiên bản rồi thay bundle.
+   - notify: Linux deb, và macOS khi chạy từ DMG, App Translocation hay thư mục không ghi được (canSelfUpdate). Chỉ báo có bản
+     mới và mở trang release khi bấm Release page. deb: tự cài cần quyền root (pkexec dpkg -i), không làm thay người dùng. */
 
 export type UpdateMode = 'install' | 'notify';
-export type UpdateStatus = 'disabled' | 'idle' | 'checking' | 'none' | 'available' | 'downloading' | 'ready' | 'error';
+export type UpdateStatus = 'disabled' | 'idle' | 'checking' | 'none' | 'available' | 'downloading' | 'verifying' | 'ready' | 'error';
+/** Lý do lỗi tải hay cài (status error có version). Không có: lỗi lúc kiểm (mạng, GitHub) */
+export type UpdateErrorKind = 'network' | 'verify' | 'disk' | 'install';
+export const UPDATE_ERROR_KINDS: readonly UpdateErrorKind[] = ['network', 'verify', 'disk', 'install'];
+/** Lỗi có lý do; lỗi khác (mạng của electron-updater, lỗi lạ) tính là network */
+export class UpdateError extends Error {
+  constructor(readonly kind: UpdateErrorKind, message: string) { super(message); this.name = 'UpdateError'; }
+}
+export function errorKind(e: unknown): UpdateErrorKind {
+  const k = (e as { kind?: unknown } | null)?.kind;
+  return UPDATE_ERROR_KINDS.includes(k as UpdateErrorKind) ? k as UpdateErrorKind : 'network';
+}
 export interface UpdateState {
   /** Công tắc "Check for updates automatically" */
   auto: boolean;
@@ -18,18 +30,26 @@ export interface UpdateState {
   status: UpdateStatus;
   /** Phiên bản đang chạy */
   current: string;
-  /** Phiên bản mới tìm thấy (available, downloading, ready) */
+  /** Phiên bản mới tìm thấy (available, downloading, verifying, ready, error lúc tải hay cài) */
   version?: string;
+  /** downloading: phần trăm nguyên 0–100 đã tải; chưa biết thì không có */
+  progress?: number;
+  /** error: lý do lỗi tải hay cài */
+  error?: UpdateErrorKind;
 }
+/** Tiến trình tải báo về controller: percent 0–100, hoặc đã tải xong và đang kiểm */
+export type DownloadReport = { percent: number } | { verifying: true };
 
 /** Kiểm lần đầu sau khi mở app, rồi định kỳ */
 export const FIRST_CHECK_MS = 30_000;
 export const CHECK_EVERY_MS = 6 * 60 * 60_000;
 
-/** Windows NSIS và AppImage (electron-builder đặt biến APPIMAGE khi chạy từ file .AppImage) tự cài được; còn lại chỉ báo */
-export function updateMode(platform: NodeJS.Platform, env: Record<string, string | undefined>): UpdateMode {
+/** Windows NSIS, AppImage (electron-builder đặt biến APPIMAGE khi chạy từ file .AppImage) và macOS khi app thay được bundle của
+    nó (macSelfUpdate, electron/mac-update.ts canSelfUpdate) tự cài được; còn lại chỉ báo */
+export function updateMode(platform: NodeJS.Platform, env: Record<string, string | undefined>, macSelfUpdate = false): UpdateMode {
   if (platform === 'win32') return 'install';
   if (platform === 'linux' && !!env.APPIMAGE) return 'install';
+  if (platform === 'darwin' && macSelfUpdate) return 'install';
   return 'notify';
 }
 
@@ -58,7 +78,7 @@ export function isNewer(remote: string, current: string): boolean {
   return false;
 }
 
-/** Trang release của một phiên bản trên GitHub (nút Download ở chế độ notify) */
+/** Trang release của một phiên bản trên GitHub (nút Release page ở chế độ notify và khi tải hay cài lỗi) */
 export function releaseUrl(owner: string, repo: string, version: string) {
   return `https://github.com/${owner}/${repo}/releases/tag/v${encodeURIComponent(version.replace(/^v/, ''))}`;
 }
@@ -70,10 +90,13 @@ export interface UpdateDeps {
   current: string;
   /** Hỏi nguồn cập nhật; trả phiên bản mới nhất đã phát hành, null nếu không có. Lỗi mạng thì ném */
   check(): Promise<{ version: string } | null>;
-  /** Tải bản mới (chế độ install); electron-updater kiểm sha512 theo latest*.yml */
-  download(): Promise<void>;
+  /** Tải bản mới (chế độ install) và kiểm: sha512 theo latest*.yml (electron-updater, hay mac-update.ts trên macOS). report
+      báo % và lúc bắt đầu kiểm. Lỗi có lý do thì ném UpdateError */
+  download(version: string, report: (r: DownloadReport) => void): Promise<void>;
   /** Thoát và cài bản đã tải */
   install(): void;
+  /** Lần cài trước bị quay lại (macOS, script cài ghi rollback): hiện lỗi cài với phiên bản đó, tự kiểm không tải lại nó */
+  rolledBack?: string;
   openUrl(url: string): void;
   releaseUrl(version: string): string;
   /** Renderer đang ghi âm (trạng thái cuối cùng renderer báo) */
@@ -102,11 +125,33 @@ export function createUpdateController(d: UpdateDeps) {
   let auto = d.readAuto();
   let status: UpdateStatus = 'idle';
   let version: string | undefined;
+  let progress: number | undefined;
+  let error: UpdateErrorKind | undefined;
+  /** Phiên bản vừa cài hỏng và đã quay lại: tự kiểm không tải lại, chỉ Check now / Retry của người dùng */
+  let blocked = d.rolledBack && isNewer(d.rolledBack, d.current) ? d.rolledBack : undefined;
+  if (blocked) { status = 'error'; version = blocked; error = 'install'; }
   let busy = false;
   let first: unknown = null, every: unknown = null;
 
-  const state = (): UpdateState => ({ auto, mode: d.mode, status, current: d.current, ...(version ? { version } : {}) });
-  const set = (s: UpdateStatus) => { status = s; d.emit(state()); };
+  const state = (): UpdateState => ({
+    auto, mode: d.mode, status, current: d.current,
+    ...(version ? { version } : {}),
+    ...(status === 'downloading' && progress !== undefined ? { progress } : {}),
+    ...(status === 'error' && error ? { error } : {}),
+  });
+  const set = (s: UpdateStatus, kind?: UpdateErrorKind) => {
+    status = s; error = s === 'error' ? kind : undefined;
+    if (s !== 'downloading') progress = undefined;
+    d.emit(state());
+  };
+  /** Chỉ báo khi % nguyên đổi: tải 300 MB không gửi hàng nghìn IPC */
+  const report = (r: DownloadReport) => {
+    if ('verifying' in r) { if (status === 'downloading') set('verifying'); return; }
+    if (status !== 'downloading' || !Number.isFinite(r.percent)) return;
+    const p = Math.max(0, Math.min(100, Math.floor(r.percent)));
+    if (p === progress) return;
+    progress = p; d.emit(state());
+  };
 
   function unschedule() {
     if (first !== null) timers.clearTimeout(first);
@@ -137,14 +182,18 @@ export function createUpdateController(d: UpdateDeps) {
         return;
       }
       if (shown && !isNewer(found.version, shown)) return;
+      // Bản vừa cài hỏng: tự kiểm giữ lỗi cài, không tải lại; Check now / Retry thì thử lại
+      if (blocked && !manual && !isNewer(found.version, blocked)) return;
+      blocked = undefined;
       version = found.version;
       if (d.mode === 'notify') { set('available'); return; }
+      progress = undefined;
       set('downloading');
-      // Tải lỗi (mạng, sha512 không khớp): lần kiểm sau tải lại
-      try { await d.download(); set('ready'); }
-      catch { version = undefined; set(manual ? 'error' : 'idle'); }
+      // Tải hay kiểm lỗi (mạng, sha512, chữ ký, hết chỗ): báo lỗi kèm Retry và Release page; lần tự kiểm sau tải lại
+      try { await d.download(version, report); set('ready'); }
+      catch (e) { set('error', errorKind(e)); }
     } catch {
-      // Lỗi mạng khi tự kiểm: im lặng, giữ trạng thái, lần sau thử lại
+      // Lỗi mạng khi tự kiểm: im lặng, giữ trạng thái, lần sau thử lại. Check now lỗi: giữ phiên bản đã biết (Release page)
       if (manual) set('error');
     } finally { busy = false; }
   }
@@ -167,9 +216,9 @@ export function createUpdateController(d: UpdateDeps) {
       d.install();
       return 'restarting';
     },
-    /** Nút Download (chế độ notify): mở trang release của bản mới bằng trình duyệt */
+    /** Nút Release page (chế độ notify, hay khi tải hoặc cài lỗi): mở trang release của bản mới bằng trình duyệt */
     download() {
-      if (status !== 'available' || !version) return false;
+      if ((status !== 'available' && status !== 'error') || !version) return false;
       d.openUrl(d.releaseUrl(version));
       return true;
     },

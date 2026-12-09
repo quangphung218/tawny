@@ -147,10 +147,19 @@ Cập nhật trong app dùng electron-updater với `publish: github`. Code nằ
 | Bản cài | Có bản mới thì |
 | --- | --- |
 | Windows (NSIS), Linux AppImage | Tải nền, xong hiện "Restart to update". Người dùng chọn lúc khởi động lại; đang ghi âm thì từ chối và báo dừng ghi trước. |
-| macOS | Chỉ báo, nút Download mở trang release. Squirrel.Mac từ chối app chỉ ký ad-hoc, nên không gọi `quitAndInstall`. Khi có Developer ID và notarize: đổi `updateMode` cho `darwin` sang `install` (target `zip` đã có để sinh `latest-mac.yml`). |
-| Linux deb | Chỉ báo, nút Download. Không tự cài vì cần quyền root. |
+| macOS | Tải nền zip trong `latest-mac.yml`, báo %, kiểm rồi hiện "Restart to update". Không bấm thì cài lúc thoát. Squirrel.Mac từ chối app ký ad-hoc, nên app không gọi `quitAndInstall` mà dùng bộ cài riêng (`electron/mac-update.ts`). Chạy từ DMG, App Translocation hay thư mục không ghi được: chỉ báo, nút Release page mở trang release. |
+| Linux deb | Chỉ báo, nút Release page. Không tự cài vì cần quyền root. |
 
 App kiểm bản mới 30 giây sau khi mở, rồi mỗi 6 giờ. App chỉ kiểm khi công tắc "Check for updates automatically" đang bật. Công tắc nằm ở Cài đặt › Updates, lưu ở `userData/updates.json`, mặc định bật. Nút "Check now" kiểm ngay.
+
+Bộ cài macOS (`electron/mac-update.ts`) chạy theo thứ tự sau:
+
+1. Tải zip từ `https://github.com/quangphung218/tawny/releases/download/v<version>/` vào `userData/tawny-updater/`. Tên file lấy từ `latest-mac.yml`.
+2. So size và sha512 với `latest-mac.yml`. Giải nén bằng `ditto`, rồi chạy `codesign --verify --deep --strict`. Bundle id phải là `app.tawny.desktop`, phiên bản phải khớp. Sai một bước thì app báo lỗi kèm Retry và Release page.
+3. Lúc thoát, một script `sh` tách khỏi app chờ app thoát. Script đổi tên bản cũ thành `.Tawny.app.tawny-old` rồi đặt bản mới vào chỗ cũ. Nếu người dùng bấm Restart, script mở bản mới.
+4. Bản mới ghi file `started` khi chạy lên, rồi bản cũ mới bị xoá. Nếu một bước hỏng, hay bản mới không chạy lên trong 90 giây, script trả bản cũ về chỗ cũ. Lần mở sau, app báo lỗi cài và không tự tải lại phiên bản đó.
+
+Bản ký ad-hoc đổi mã băm sau mỗi lần cập nhật. Vì vậy macOS có thể hỏi lại quyền Micro, Âm thanh hệ thống, Lịch và mật khẩu Keychain. App báo trước điều này ở trạng thái "ready".
 
 App chỉ gọi `https://github.com/quangphung218/tawny/releases` và không gửi dữ liệu nào khác. electron-updater kiểm sha512 theo `latest*.yml`. Bản bằng hay thấp hơn bản đang chạy bị bỏ qua (`isNewer`, `allowDowngrade: false`). Nếu lỗi mạng lúc tự kiểm, app không báo và thử lại ở lần sau. Khi chạy từ mã nguồn (không có `app-update.yml`), mục Updates hiện "not available". Chữ của mục này nằm ở vùng `updates` của từ điển (`src/i18n/en/updates.ts`, `src/i18n/vi/updates.ts`) và được gọi qua `t()`.
 

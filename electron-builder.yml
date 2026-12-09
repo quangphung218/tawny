@@ -62,7 +62,7 @@ mac:
   extraResources:
     - from: resources/native
       to: native
-  # zip chỉ để electron-builder ghi latest-mac.yml (app chỉ đọc để báo bản mới, không tự cài: electron/update-policy.ts)
+  # zip: electron-builder ghi latest-mac.yml (sha512, size của zip); app tự tải zip này, kiểm rồi thay bundle (electron/mac-update.ts, #198)
   target:
     - target: dmg
       arch: [arm64]
