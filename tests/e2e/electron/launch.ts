@@ -29,7 +29,7 @@ export function compileElectron() {
 /** Xoá thư mục tạm của test (userData, file mẫu). app.close() xong khi tiến trình chính thoát; tiến trình con của Chromium
     (GPU, network, crashpad) có thể còn ghi vào userData thêm vài trăm ms. rmSync đệ quy xoá hết file rồi gặp file mới tạo
     thì rmdir báo ENOTEMPTY (CI #195: storage-scrub.spec.ts). maxRetries: Node thử lại khi gặp ENOTEMPTY, EBUSY, EPERM,
-    mỗi lần chờ lâu hơn retryDelay ms (tổng tối đa khoảng 5,5 giây). Spec trong tests/e2e/electron/ chỉ xoá thư mục qua hàm này
+    mỗi lần chờ lâu hơn retryDelay ms (tổng tối đa khoảng 5,5 giây). Spec trong tests/e2e/electron/ và tests/e2e/qa/ chỉ xoá thư mục qua hàm này
     (tests/unit/e2e-electron-hygiene.test.ts kiểm). */
 export function removeTempDir(dir: string) {
   rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });

@@ -4,7 +4,13 @@ import { expect, test, type Page } from '@playwright/test';
    Cửa sổ desktop trên macOS có thanh cuộn dọc cổ điển 15px: khổ 345px ở đây là phần còn lại của cửa sổ 360px. */
 const STORE_KEY = 'tawny-v1';
 
+/* Cố định giờ trong ngày (giữ ngày thật: dữ liệu mẫu lấy ngày hôm nay). Dữ liệu mẫu có họp lúc 09:00, 10:30, 14:00, 16:00:
+   từ 20 phút trước tới hết giờ họp, cuộc họp đổi trạng thái (meetingStatus: soon, ongoing) và bố cục Trang chủ khổ 360×560 đổi. Ví dụ lúc 13:48, test #169 thấy thẻ
+   "open action items" nằm dưới thanh trên (CI run 48246601751). 12:00 không rơi vào khoảng nào như vậy. */
+function noon() { const d = new Date(); d.setHours(12, 0, 0, 0); return d; }
+
 async function openApp(page: Page, hash: string, viewport: { width: number; height: number }, lang = 'en', prep = '') {
+  await page.clock.setFixedTime(noon());
   await page.setViewportSize(viewport);
   await page.emulateMedia({ reducedMotion: 'reduce' });
   // SpeechRecognition.available({ processLocally }) làm renderer Chromium headless crash (xem parity.spec.ts).

@@ -1,11 +1,11 @@
 import { skipSetupSteps } from '../onboard-steps';
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { createServer, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { _electron as electron, expect, test, type ElectronApplication, type Page } from '@playwright/test';
-import { assertTempUserData } from '../electron/launch';
+import { assertTempUserData, removeTempDir, waitBooted } from '../electron/launch';
 
 /* Hạ tầng bộ QA (docs/qa/test-plan.md): mở app Electron thật với thư mục dữ liệu riêng, mở lại cùng dữ liệu,
    tắt ngang (SIGKILL), ghi file tải về, whisper-server và Ollama giả. dist/ và dist-electron/ do global-setup.ts dựng. */
@@ -70,7 +70,7 @@ export class QaApp {
         item.once('done', () => (globalThis as any).__qaDownloads.push({ name, file }));
       });
     }, this.downloadDir);
-    await this.page.waitForFunction(k => !!localStorage.getItem(k), STORE_KEY);
+    await waitBooted(this.page);
     if (!first) {
       if (onboarding === 'any') await expect(this.page.locator('#view h1, #onboard-root h1').first()).toBeVisible({ timeout: 15_000 });
       else if (onboarding) await expect(this.page.locator('#onboard-root')).toContainText('Bước 1 / 4');
@@ -146,8 +146,8 @@ export class QaApp {
     const pid = this.app.process().pid;
     const closed = await Promise.race([this.app.close().then(() => true, () => true), new Promise<boolean>(r => setTimeout(() => r(false), 10_000))]);
     if (!closed && pid) { try { process.kill(pid, 'SIGKILL'); } catch { /* đã tắt */ } }
-    rmSync(this.userData, { recursive: true, force: true });
-    rmSync(this.downloadDir, { recursive: true, force: true });
+    removeTempDir(this.userData);
+    removeTempDir(this.downloadDir);
   }
 }
 
@@ -201,7 +201,7 @@ export async function timerSec(p: Page) {
 /** whisper-server giả: FAKE_WHISPER_MODE ok | fail (500) | slow (20 giây). Trả env cho QaApp. */
 export function fakeWhisperEnv(mode: 'ok' | 'fail' | 'slow' = 'ok') {
   const dir = mkdtempSync(path.join(tmpdir(), 'tawny-qa-whisper-'));
-  process.once('exit', () => rmSync(dir, { recursive: true, force: true }));
+  process.once('exit', () => removeTempDir(dir));
   const bin = path.join(dir, 'whisper-server');
   writeFileSync(bin, `#!/bin/sh\nexec "${process.execPath}" "${path.join(import.meta.dirname, 'fake-whisper.mjs')}" "$@"\n`, { mode: 0o755 });
   const model = path.join(dir, 'ggml-test.bin'); writeFileSync(model, 'fake model');
