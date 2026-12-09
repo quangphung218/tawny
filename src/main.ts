@@ -30,6 +30,8 @@ import './styles/qa-fixes.css';
 import './styles/system.css';
 // #187: màn đang ghi (thanh ghi âm, hộp kiểm tra trước khi ghi). Nạp sau system.css.
 import './styles/screen-recording.css';
+// #189: thanh bên 3 mục + Cài đặt; Model AI, Mẫu ghi chú trong Cài đặt; bộ lọc Có ghi âm. Nạp sau system.css.
+import './styles/screen-settings.css';
 
 import { isDesktop } from './config/platform';
 import { state } from './core/state';

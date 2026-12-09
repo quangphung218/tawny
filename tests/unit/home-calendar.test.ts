@@ -59,10 +59,12 @@ describe('Trang chủ, nút Kết nối lịch', () => {
       Element.prototype.scrollIntoView = function (this: Element) { scrolled.push(this); };
       home({ google: true, outlook: false });
       history.replaceState(null, '', cta()!.getAttribute('href')); render();
-      const sec = document.querySelector('#s-calendar');
+      // #189: Lịch gộp với Tự phát hiện (#/settings#calendar chuyển sang #/settings#detect)
+      expect(location.hash).toBe('#/settings#detect');
+      const sec = document.querySelector('#s-detect');
       expect(scrolled).toContain(sec);
-      // Bản desktop mục Lịch chỉ có một hàng: Lịch trên máy Mac
-      expect(sec!.querySelectorAll('.settings-row')).toHaveLength(1);
+      // Bản desktop phần Lịch chỉ có một hàng, đứng đầu mục: Lịch trên máy Mac
+      expect(sec!.querySelector('.settings-row')!.id).toBe('cal-macos');
       expect(sec!.querySelector('#cal-macos')?.textContent).toContain('Mac calendar');
     });
   });

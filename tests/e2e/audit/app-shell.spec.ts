@@ -5,7 +5,7 @@ import { NET_ABORT, expectLayoutSane, watchConsole } from './guard';
 // T104 · Luồng chính ngoài 118 ca CSV: việc cần làm, thư mục, tìm kiếm, cài đặt, giao diện tối, khổ 390px, bàn phím, mất kết nối.
 // Sau mỗi thao tác chính kiểm khung app (guard.ts): không cuộn lệch, không dải trắng, không lỗi console.
 
-const SCREENS = ['#/home', '#/notes', '#/recordings', '#/tasks', '#/templates', '#/ai', '#/settings', `#/note/${DONE_ID}`];
+const SCREENS = ['#/home', '#/notes', '#/recordings', '#/tasks', '#/settings/ai', '#/settings', `#/note/${DONE_ID}`];
 const navCount = (page: Page, href: string) => page.locator(`#sidebar .nav-item[href="${href}"] .nav-count`);
 // NOTES-390 (đã sửa): .filters từng kéo cột của .notes-layout rộng theo cả dải chip, trang cuộn ngang ở 390px.
 test('Ghi chú ở 390px: không cuộn ngang, dải lọc tự cuộn bên trong', async ({ page }) => {
@@ -97,7 +97,8 @@ test('Cài đặt: đổi tên hiển thị, đổi Chế độ màu sang Tối 
   await page.locator('#acc-name').fill('Minh Thư');
   await page.locator('[data-form="account"] button[type="submit"]').click();
   await expect(toastWith(page, 'Name changed to Minh Thư.')).toBeVisible();
-  await expect(page.locator('#sidebar .user-chip strong')).toHaveText('Minh Thư');
+  // #189: thẻ tài khoản thành dòng Cài đặt, avatar mang tên
+  await expect(page.locator('#sidebar .side-settings .avatar')).toHaveAttribute('title', 'Minh Thư');
 
   await page.locator('#theme-select').selectOption('dark');
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');

@@ -30,7 +30,7 @@ async function summarize(page: Page) {
 test('AI-01 chọn LM Studio, chưa áp dụng: thẻ ghi "Chưa áp dụng", có Huỷ; tóm tắt vẫn chạy bằng Ollama', async ({ page }) => {
   const srv = await fakeServers(page);
   await openApp(page, { settings: OLLAMA_PICKED });
-  await page.goto('/#/ai');
+  await page.goto('/#/settings/ai');
   await card(page, 'oai-local').click();
 
   await expect(card(page, 'oai-local')).toHaveAttribute('aria-checked', 'true');
@@ -48,7 +48,7 @@ test('AI-01 chọn LM Studio, chưa áp dụng: thẻ ghi "Chưa áp dụng", c�
 test('Model AI chưa kết nối:nhãn "Chưa kết nối", ô model khoá kèm lý do, Lưu bị chặn', async ({ page }) => {
   await fakeServers(page);
   await openApp(page);
-  await page.goto('/#/ai');
+  await page.goto('/#/settings/ai');
 
   await expect(slot(page).locator('.ai-slot-head .badge')).toHaveText('Not connected');
   await expect(testBtn(page)).toHaveText('Connect');
@@ -65,7 +65,7 @@ test('Model AI chưa kết nối:nhãn "Chưa kết nối", ô model khoá kèm 
 test('AI-03 Kết nối thành công: thông báo tìm thấy N model, nhãn "Đã kết nối · N model", ô Model mở, không tự chọn model', async ({ page }) => {
   const srv = await fakeServers(page);
   await openApp(page);
-  await page.goto('/#/ai');
+  await page.goto('/#/settings/ai');
   await testBtn(page).click();
 
   await expect(toastWith(page, `Connected to Ollama, found ${models(OLLAMA_MODELS.length)}. Choose a model to use.`)).toBeVisible();
@@ -87,7 +87,7 @@ test('AI-03 Kết nối thành công: thông báo tìm thấy N model, nhãn "Đ
 test('Model AI, model đã chọn không còn trên máy: Kết nối lại thì bỏ chọn, cảnh báo trong ô', async ({ page }) => {
   await fakeServers(page, { missing: [OLLAMA_MODELS[0]] });
   await openApp(page, { settings: OLLAMA_PICKED });
-  await page.goto('/#/ai');
+  await page.goto('/#/settings/ai');
   await testBtn(page).click();
 
   await expect(toastWith(page, `Connected to Ollama, found ${models(OLLAMA_MODELS.length - 1)}. Choose a model to use.`)).toBeVisible();
@@ -102,7 +102,7 @@ test('Model AI, model đã chọn không còn trên máy: Kết nối lại thì
 test('AI-05 Kết nối lỗi: thông báo xem hướng dẫn, nhãn Lỗi, lý do và cách sửa trong khối, ô model khoá', async ({ page }) => {
   const srv = await fakeServers(page, { down: true });
   await openApp(page);
-  await page.goto('/#/ai');
+  await page.goto('/#/settings/ai');
   await testBtn(page).click();
 
   await expect(toastWith(page, 'Couldn’t connect. See the help below the address field.')).toBeVisible();
@@ -119,7 +119,7 @@ test('AI-05 Kết nối lỗi: thông báo xem hướng dẫn, nhãn Lỗi, lý 
 test('AI-06 Lưu và dùng LM Studio: chọn model rồi lưu, thông báo "Đang dùng LM Studio.", tóm tắt lần sau ghi LM Studio', async ({ page }) => {
   const srv = await fakeServers(page);
   await openApp(page);
-  await page.goto('/#/ai');
+  await page.goto('/#/settings/ai');
   await card(page, 'oai-local').click();
   await testBtn(page).click();
   await expect(toastWith(page, `Connected to LM Studio, found ${models(LMSTUDIO_MODELS.length)}. Choose a model to use.`)).toBeVisible();
@@ -129,7 +129,8 @@ test('AI-06 Lưu và dùng LM Studio: chọn model rồi lưu, thông báo "Đan
 
   await expect(toastWith(page, 'Now using LM Studio.')).toBeVisible();
   await expect(card(page, 'oai-local')).toContainText('In use');
-  await expect(slot(page).locator('.ai-slot-head')).toContainText('Applied');
+  // #189: mỗi khối một trạng thái; nhà cung cấp đang dùng không có thêm chữ "Applied", chỉ khối chưa áp dụng mới có dòng "Not applied"
+  await expect(slot(page).locator('.ai-slot-head')).not.toContainText('Not applied');
   expect((await settingsOf(page)).ai.llm).toMatchObject({ provider: 'oai-local', model: LMSTUDIO_MODELS[0], endpoint: 'http://localhost:1234/v1' });
 
   await summarize(page);
@@ -140,7 +141,7 @@ test('AI-06 Lưu và dùng LM Studio: chọn model rồi lưu, thông báo "Đan
 
 test('Model AI bản web,nhà cung cấp đám mây: Kết nối tắt kèm lý do Cần bản desktop; ô key che, Xoá key qua hộp xác nhận', async ({ page }) => {
   await openApp(page, { settings: { privacy: { localOnly: false }, ai: { profiles: { openai: { key: 'sk-test-abcd1234' } } } } });
-  await page.goto('/#/ai');
+  await page.goto('/#/settings/ai');
   await card(page, 'openai').click();
 
   await expect(page.locator('#view')).not.toContainText(/simulated/i);
@@ -164,7 +165,7 @@ test('Model AI bản web,nhà cung cấp đám mây: Kết nối tắt kèm lý 
 
 test('AI-08 OpenAI khi Chỉ trên máy bật: Huỷ thì không đổi gì; "Tắt và chọn" thì tắt Chỉ trên máy và chọn OpenAI', async ({ page }) => {
   await openApp(page);
-  await page.goto('/#/ai');
+  await page.goto('/#/settings/ai');
   const localOnly = page.locator('[data-key="privacy.localOnly"]');
   await expect(localOnly).toBeChecked();
   await expect(card(page, 'openai')).toHaveClass(/is-locked/);

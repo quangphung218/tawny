@@ -1,6 +1,5 @@
 /* English UI text, area "templates". Add every new key to ../vi/templates.ts too (TypeScript checks it). */
 export default {
-  count: '{count, plural, one {# template} other {# templates}}',
   title: 'Note templates',
   lead: 'Ready-made sections for quick notes during meetings.',
   create: 'New template',

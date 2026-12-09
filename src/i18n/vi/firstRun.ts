@@ -21,7 +21,7 @@ const vi: AreaShape<'firstRun'> = {
   tryRecord: 'Ghi âm thử',
   needStep1: 'Cần xong bước 1 trước.',
   openToSummarize: 'Mở ghi chú để tóm tắt',
-  llmDown: 'Chưa kết nối được model tóm tắt. <a href="#/ai">Mở Model AI</a>, làm theo hướng dẫn cài Ollama rồi bấm Kết nối.',
+  llmDown: 'Chưa kết nối được model tóm tắt. <a href="#/settings/ai">Mở Model AI</a>, làm theo hướng dẫn cài Ollama rồi bấm Kết nối.',
   'setup.label': 'Đã để sau lúc thiết lập',
   'setup.mic': 'Chưa thử micro. Lần ghi âm đầu sẽ kiểm tra micro.',
   'setup.ai': 'Chưa chọn AI để tóm tắt. Không có AI vẫn tóm tắt nhanh được.',

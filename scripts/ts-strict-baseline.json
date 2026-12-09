@@ -1,11 +1,11 @@
 {
-  "total": 343,
+  "total": 326,
   "folders": {
     "src/core": 108,
-    "src/events": 90,
+    "src/events": 80,
     "src/overlays": 25,
     "src/recording": 10,
-    "src/screens": 67,
+    "src/screens": 60,
     "src/transcript": 28,
     "tests/unit": 15
   }

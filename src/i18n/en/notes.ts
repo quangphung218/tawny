@@ -19,6 +19,7 @@ export default {
   'filter.raw': 'Not summarized',
   'filter.enhanced': 'Summarized',
   'filter.actions': 'Open tasks',
+  'filter.audio': 'With recording',
   'empty.searchTag': 'No notes tagged “{tag}” match “{query}”.',
   'empty.search': 'No notes match “{query}”.',
   'empty.tag': 'No notes tagged “{tag}” in the current filter.',

@@ -58,7 +58,7 @@ test.afterAll(async () => {
 });
 
 test('Speech to text: file sai bị từ chối, không chép; file đúng tên tuỳ ý được chép theo tên danh mục và dùng luôn', async () => {
-  await page.evaluate(() => { location.hash = '#/ai'; });
+  await page.evaluate(() => { location.hash = '#/settings/ai'; });
   const table = page.locator('#wm-table');
   await expect(table).toContainText('No speech model yet.');
   const btn = table.getByRole('button', { name: 'Import model file…' });

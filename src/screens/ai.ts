@@ -12,9 +12,10 @@ import { save } from '../data/save';
 import { bridge } from '../platform/bridge';
 import { keyMask, keysInKeychain, keyUnreadable } from '../platform/secrets';
 import { render } from '../router';
-import { getLocale, t } from '../i18n';
+import { getLocale, LANGUAGE_NAMES, t } from '../i18n';
 import { hasModelManager, modelsTableHtml } from '../desktop/whisper-models';
-import { agentsSection } from '../agents/view';
+import { agentsAvailable, agentsSection } from '../agents/view';
+import { diarizeStatusHtml } from '../desktop/diarize-models';
 
 /* ---------- Chỉ trên máy: luồng dữ liệu ---------- */
 const flowBadges = () => ({ local: ['badge-done', t('aiScreen.flow.local')], cloud: ['badge-raw', t('aiScreen.flow.cloud')], mixed: ['badge-soon', t('aiScreen.flow.mixed')] });
@@ -64,6 +65,17 @@ function modelCount(p, found: string[]) {
   const out = found.filter(m => isRemoteModel(aiCfg(), p.id, m)).length;
   return out ? t('aiScreen.count.split', { local: found.length - out, remote: out, host: REMOTE_HOST_LABEL }) : t('aiScreen.count.local', { count: found.length });
 }
+/** Câu "dữ liệu rời máy" của model tóm tắt và hỏi đáp, rỗng khi model chạy trên máy (#189: trước nằm ở dải luồng dữ liệu ai-flow).
+    Model Ollama chạy ở ollama.com (#92) gửi lời thoại ra ngoài dù nhà cung cấp là Ollama. OpenAI, Anthropic, Google gọi API thật ở
+    tiến trình chính (ai/cloud.ts): dữ liệu rời máy, tính phí theo tài khoản; chưa kết nối thì trạng thái đã nói, không thêm câu. */
+export function llmDataNote() {
+  const cfg = aiCfg();
+  const remote = isRemoteModel(cfg, cfg.llm.provider, cfg.llm.model) || !!(cfg.llm.chat && cfg.llm.chat.on && isRemoteModel(cfg, cfg.llm.provider, cfg.llm.chat.model));
+  if (remote) return t('aiScreen.llmNote.remote', { host: REMOTE_HOST_LABEL });
+  if (isLocalLLM()) return '';
+  const p = provOf('llm'); const st = cfg.pstatus[p.id];
+  return st && st.ok ? t('aiScreen.llmNote.cloud', { provider: esc(p.name) }) : '';
+}
 export function renderAI() {
   const cfg = aiCfg(); const lo = privCfg().localOnly; const rc = recCfg();
   const advChangedFor = slot => slot === 'stt' ? (!!rc.vocab || privCfg().cloudSpeech !== 'ask') : (!!(cfg.llm.chat && cfg.llm.chat.on) || Number(cfg.llm.temperature) !== 0.3 || !isDefaultPrompt(cfg.llm.prompt));
@@ -84,8 +96,8 @@ export function renderAI() {
       : `<div class="field" data-field="model"><label for="ai-${esc(slot)}-model">${t('aiScreen.modelLabel')}${found && found.length ? ` <span class="small muted">· ${modelCount(p, found)}</span>` : ''}</label>${modelSelect(`ai-${slot}-model`, 'model', p, lock, st, prof.model, found)}</div>`;
     const connectBtn = `<button type="button" class="btn" data-action="ai-test" data-slot="${esc(slot)}"${needsDesktop(p) ? ` disabled aria-describedby="ai-${esc(slot)}-connect-why"` : ''}${checking ? ' aria-busy="true" aria-disabled="true"' : ''}>${icon(checking ? 'refresh' : 'link', 'icon icon-sm')}${checking ? t('aiScreen.connect.checking') : cfg.pstatus[p.id] ? t('aiScreen.connect.again') : t('aiScreen.connect.button')}</button>${needsDesktop(p) ? `<span class="small muted" id="ai-${esc(slot)}-connect-why">${t('aiScreen.connect.needsDesktop')}</span>` : ''}`;
     return `<section class="card ai-slot" aria-labelledby="ai-${esc(slot)}-title">
-      <div class="ai-slot-head"><div class="od-stack" style="--od-gap:2px"><span class="eyebrow">${slot === 'stt' ? t('aiScreen.step1') : t('aiScreen.step2')}</span><h2 id="ai-${esc(slot)}-title">${title}</h2><span class="small muted">${sub}</span></div>
-        <span class="od-stack" style="--od-gap:4px;align-items:flex-end"><span aria-live="polite">${aiStatusBadge(st, checking)}</span><span class="small muted od-nowrap">${isActive ? t('aiScreen.inUse') : t('aiScreen.notApplied')}</span></span></div>
+      <div class="ai-slot-head"><div class="od-stack" style="--od-gap:2px"><h2 id="ai-${esc(slot)}-title">${title}</h2><span class="small muted">${sub}</span></div>
+        <span class="od-stack" style="--od-gap:4px;align-items:flex-end"><span aria-live="polite">${aiStatusBadge(st, checking)}</span>${isActive ? '' : `<span class="small muted od-nowrap">${t('aiScreen.notApplied')}</span>`}</span></div>
       <ol class="ai-steps"><li><strong>${t('aiScreen.chooseProvider')}</strong></li></ol>
       <div class="provider-grid" role="radiogroup" aria-label="${t('aiScreen.providerGroup', { title })}">${list.map(x => `<button type="button" class="option-card ${x.id === p.id ? 'is-selected' : ''} ${lo && x.flow === 'cloud' ? 'is-locked' : ''}" role="radio" aria-checked="${x.id === p.id}" data-action="ai-provider" data-slot="${esc(slot)}" data-value="${esc(x.id)}"><strong>${x.name}${x.id === active.id ? ` <span class="in-use-tag">${t('aiScreen.inUseTag')}</span>` : ''}</strong><span>${x.desc}</span>${lo && x.flow === 'cloud' ? `<span class="badge flow-badge badge-later">${icon('lock-open', 'icon icon-xs')}${t('aiScreen.locked')}</span>` : flowBadge(x.flow)}</button>`).join('')}</div>
       <form class="ai-form" data-form="ai" data-slot="${esc(slot)}" data-provider="${esc(p.id)}" novalidate>
@@ -96,7 +108,7 @@ export function renderAI() {
         ${p.id === 'browser' ? '' : `<ol class="ai-steps" start="3"><li><strong>${p.id === 'local-stt' ? t('aiScreen.modelLabel') : t('aiScreen.chooseModel')}</strong></li></ol>`}
         ${modelField}
         ${slot === 'stt' ? `<div class="ai-linked">
-            <div class="settings-row"><div class="od-field od-fill"><strong>${t('aiScreen.lang.title')}</strong><span>${t('aiScreen.lang.hint', { lang: langName(state.settings.language) })}</span></div><a class="btn btn-sm btn-ghost od-fixed" href="#/settings#transcript">${t('aiScreen.lang.change')}</a></div>
+            <div class="settings-row"><div class="od-field od-fill"><strong>${t('aiScreen.lang.title')}</strong><span>${t('aiScreen.lang.hint', { lang: langName(state.settings.language) })}</span></div><a class="btn btn-sm btn-ghost od-fixed" href="#/settings#ai">${t('aiScreen.lang.change')}</a></div>
             <details class="policy ai-adv" data-adv="stt" ${advOpenFor('stt') ? 'open' : ''}><summary><span class="od-field od-fill"><strong>${t('aiScreen.advanced')}</strong><span>${p.id === 'browser' ? t('aiScreen.adv.google') : t('aiScreen.adv.vocab')}${advChangedFor('stt') ? t('aiScreen.advChanged') : ''}</span></span>${icon('chevron', 'icon policy-chev')}</summary><div class="ai-adv-body">
             ${p.id === 'browser' ? `<div class="settings-row"><div class="od-field od-fill"><strong>${t('aiScreen.adv.google')}</strong><span>${t('aiScreen.adv.googleHint')}</span></div><div class="od-fixed"><label class="sr-only" for="ai-cloud-speech">${t('aiScreen.adv.google')}</label><select class="input select-inline" id="ai-cloud-speech" data-action="setting-select" data-key="privacy.cloudSpeech">${[['ask', t('aiScreen.adv.ask')], ['always', t('aiScreen.adv.always')], ['never', t('aiScreen.adv.never')]].map(([v, txt]) => `<option value="${esc(v)}" ${privCfg().cloudSpeech === v ? 'selected' : ''}>${txt}</option>`).join('')}</select></div></div>` : ''}
             ${p.id !== 'browser' ? `<div class="field"><label for="vocab-text">${t('aiScreen.adv.vocab')}</label><textarea class="input" id="vocab-text" rows="2" placeholder="${t('aiScreen.vocab.placeholder')}">${esc(rc.vocab)}</textarea><span class="hint">${p.id === 'local-stt' ? t('aiScreen.vocab.hintLocal') : t('aiScreen.vocab.hintOther')}</span><div><button type="button" class="btn btn-sm btn-ghost" data-action="vocab-save">${icon('check', 'icon icon-sm')}${t('aiScreen.vocab.save')}</button></div></div>` : ''}
@@ -114,22 +126,38 @@ export function renderAI() {
       </form>
     </section>`;
   };
-  // Model Ollama chạy ở ollama.com (#92) gửi lời thoại ra ngoài dù nhà cung cấp là Ollama
-  const llmRemote = isRemoteModel(cfg, cfg.llm.provider, cfg.llm.model) || !!(cfg.llm.chat && cfg.llm.chat.on && isRemoteModel(cfg, cfg.llm.provider, cfg.llm.chat.model));
-  const realLlm = isLocalLLM() && !llmRemote;
-  // Lời thoại chỉ qua Trình duyệt hoặc whisper.cpp (OpenAI, Deepgram ẩn): luôn chạy thật.
-  // Tóm tắt và hỏi đáp qua OpenAI, Anthropic, Google gọi API thật ở tiến trình chính (ai/cloud.ts): dữ liệu rời máy, tính phí theo tài khoản.
-  const llmNote = () => { if (llmRemote) return t('aiScreen.llmNote.remote', { host: REMOTE_HOST_LABEL }); const p = provOf('llm'); const st = cfg.pstatus[p.id]; return st && st.ok ? t('aiScreen.llmNote.cloud', { provider: esc(p.name) }) : t('aiScreen.llmNote.none'); };
+  const note = llmDataNote();
   return `<section class="screen" aria-labelledby="ai-title">
-    <div class="screen-head"><div class="od-stack"><span class="eyebrow">${t('aiScreen.eyebrow')}</span><h1 id="ai-title">${t('common.aiModels')}</h1><p class="muted">${t('aiScreen.lead')}</p></div></div>
+    <div class="screen-head"><div class="od-stack"><a class="back-link small" href="#/settings#ai">${icon('back', 'icon icon-sm')}${t('shell.nav.settings')}</a><h1 id="ai-title">${t('common.aiModels')}</h1><p class="muted">${t('aiScreen.lead')}</p></div></div>
     <div class="card local-bar"><label class="switch"><input type="checkbox" data-action="setting-toggle" data-key="privacy.localOnly" ${lo ? 'checked' : ''}><span class="track"></span><span class="sw-text"><strong>${t('aiScreen.localOnly.title')}</strong><span>${lo ? t('aiScreen.localOnly.on') : t('aiScreen.localOnly.off')}</span></span></label></div>
-    <p class="small muted ai-real-note">${isDesktop() ? t('aiScreen.realNote.desktop') : t('aiScreen.realNote.web')}</p>
-    <ol class="ai-flow" aria-label="${t('aiScreen.flow.label')}">
-      <li><span class="vs-icon" aria-hidden="true">${icon('mic')}</span><span class="od-field"><strong>${t('aiScreen.flow.stt')}</strong><span>${esc(sttLabel())} · ${t('aiScreen.flow.live')}</span></span></li>
-      <li><span class="vs-icon" aria-hidden="true">${icon('sparkles')}</span><span class="od-field"><strong>${t('aiScreen.flow.llm')}</strong><span>${esc(llmLabel())}${cfg.llm.chat && cfg.llm.chat.on ? t('aiScreen.flow.chat', { model: esc(cfg.llm.chat.model) }) : ''} · ${realLlm ? t('aiScreen.flow.live') : llmNote()}</span></span></li>
-    </ol>
+    ${note ? `<p class="small muted ai-data-note" data-ai-note>${icon('info', 'icon icon-sm')}<span>${note}</span></p>` : ''}
     <div class="ai-grid">${slotHtml('stt', t('aiScreen.slot.sttTitle'), t('aiScreen.slot.sttSub'))}${slotHtml('llm', t('aiScreen.slot.llmTitle'), t('aiScreen.slot.llmSub'))}</div>
     ${agentsSection()}
+  </section>`;
+}
+/* =====================================================================
+   Cài đặt › Model AI (#189): ba dòng, mỗi dòng một trạng thái. Lưới nhà cung cấp, địa chỉ, key mở ở trang con #/settings/ai
+   ===================================================================== */
+/** Trạng thái của model đang dùng cho slot: Trình duyệt không cần kết nối nên Sẵn sàng; còn lại theo lần Kết nối gần nhất */
+function slotStatus(slot: 'stt' | 'llm') {
+  const p = provOf(slot);
+  if (p.id === 'browser') return `<span class="badge badge-done" data-ai-status="${esc(slot)}">${icon('check', 'icon icon-sm')}${t('settings.ai.ready')}</span>`;
+  return aiStatusBadge(aiCfg().pstatus[p.id]).replace('<span class="badge', `<span data-ai-status="${esc(slot)}" class="badge`);
+}
+type RowFn = (title: string, hint: string, control: string) => string;
+type SwFn = (key: string, label: string, hint: string, checked: boolean) => string;
+type SelFn = (id: string, key: string, label: string, opts: [string | number, string][], cur: unknown) => string;
+export function aiSectionHtml(sw: SwFn, row: RowFn, sel: SelFn, language: string) {
+  const cfg = aiCfg(); const lo = privCfg().localOnly; const rc = recCfg(); const note = llmDataNote();
+  const chat = cfg.llm.chat && cfg.llm.chat.on && cfg.llm.chat.model ? ` · ${t('settings.ai.chatModel', { model: esc(cfg.llm.chat.model) })}` : '';
+  const line = (label: string, slot: 'stt' | 'llm') => `<span class="ai-row-hint"><span>${label}</span>${slotStatus(slot)}</span>`;
+  return `<section class="card settings-section" id="s-ai"><h2>${icon('sparkles')}${t('common.aiModels')}</h2>
+    <div class="settings-row">${sw('privacy.localOnly', t('aiScreen.localOnly.title'), lo ? t('aiScreen.localOnly.on') : t('aiScreen.localOnly.off'), lo)}</div>
+    <div class="settings-row" data-ai-row="stt"><div class="od-field"><strong>${t('settings.ai.stt')}</strong>${line(esc(sttLabel()), 'stt')}</div><div class="od-fixed">${sel('lang-select', 'language', t('settings.transcript.langLabel'), [['vi', LANGUAGE_NAMES.vi], ['en', LANGUAGE_NAMES.en], ['auto', t('settings.transcript.langAuto')]], language)}</div></div>
+    <div class="settings-row" data-ai-row="llm"><div class="od-field"><strong>${t('settings.ai.llm')}</strong>${line(esc(llmLabel()) + chat, 'llm')}${note ? `<span class="small ai-row-note" data-ai-note>${icon('info', 'icon icon-sm')}${note}</span>` : ''}</div></div>
+    ${isDesktop() ? `<div class="settings-row">${sw('recording.diarizeLocal', t('settings.transcript.diarizeTitle'), t('settings.transcript.diarizeHint'), rc.diarizeLocal)}${rc.diarizeLocal ? diarizeStatusHtml() : ''}</div>` : ''}
+    ${agentsAvailable() ? row(t('agents.section.title'), t('settings.ai.agentsHint'), `<a class="btn btn-sm btn-ghost" href="#/settings/ai#ai-agents">${t('settings.ai.agentsOpen')}</a>`) : ''}
+    <div class="settings-block-foot"><a class="btn btn-sm" href="#/settings/ai" id="ai-change">${icon('settings', 'icon icon-sm')}${t('settings.ai.change')}</a></div>
   </section>`;
 }
 function readAIForm(f) {

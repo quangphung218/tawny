@@ -52,8 +52,8 @@ for (const width of [1024, 1280, 1920]) {
 
 test('đổi màn không vẽ vòng focus quanh #view; phím Tab vẫn hiện vòng focus trên control', async ({ page }) => {
   await openApp(page, '#/home');
-  await page.locator('#sidebar a[href="#/recordings"]').click();
-  await expect(page.locator('#rec-title')).toBeVisible();
+  await page.locator('#sidebar a[href="#/notes"]').click();
+  await expect(page.locator('#notes-title')).toBeVisible();
   // Lần thao tác cuối là bàn phím (focus-visible bật cho focus bằng code), rồi đổi màn khi không control nào giữ focus:
   // router (restoreFocus) đưa focus về #view
   await page.keyboard.press('Shift');
@@ -66,9 +66,10 @@ test('đổi màn không vẽ vòng focus quanh #view; phím Tab vẫn hiện v�
   expect(ring.outline).not.toBe('none');
 });
 
-test('1280×820: nút đổi giao diện và thẻ hồ sơ hiện mà không phải cuộn thanh bên', async ({ page }) => {
+// #189: chân thanh bên chỉ còn dòng Cài đặt (đổi giao diện ở Cài đặt › Chung và menu Xem, phím tắt bằng ?)
+test('1280×820: dòng Cài đặt ở chân thanh bên hiện mà không phải cuộn thanh bên', async ({ page }) => {
   await openApp(page, '#/notes');
-  for (const sel of ['.side-foot .theme-toggle', '.side-foot .user-chip']) {
+  for (const sel of ['.side-foot .side-settings']) {
     const hit = await page.evaluate(s => {
       const el = document.querySelector<HTMLElement>(s)!; const r = el.getBoundingClientRect();
       const top = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);

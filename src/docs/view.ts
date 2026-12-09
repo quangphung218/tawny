@@ -77,7 +77,7 @@ export async function runDoc(noteId: string, tplId: string, only?: number[]) {
   } catch (err) {
     done = true;
     if (ctrl.signal.aborted) { toast(t('docs.run.cancelled'), 'info', 3000); return; }
-    openModal({ title: t('docs.run.failTitle'), body: llmErrorHtml(err), foot: `<a class="btn" href="#/ai" data-action="close-modal">${icon('settings', 'icon icon-sm')}${t('common.openAiModels')}</a><button class="btn btn-primary" data-action="close-modal">${t('common.close')}</button>` });
+    openModal({ title: t('docs.run.failTitle'), body: llmErrorHtml(err), foot: `<a class="btn" href="#/settings/ai" data-action="close-modal">${icon('settings', 'icon icon-sm')}${t('common.openAiModels')}</a><button class="btn btn-primary" data-action="close-modal">${t('common.close')}</button>` });
   }
 }
 

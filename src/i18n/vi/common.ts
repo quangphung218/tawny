@@ -34,7 +34,6 @@ const vi: AreaShape<'common'> = {
   seconds: '{count} giây',
   hours: '{count} giờ',
   notes: '{count} ghi chú',
-  files: '{count} file',
   speakerN: 'Người nói {n}',
   speakerShort: 'N{n}',
   on: 'Bật',

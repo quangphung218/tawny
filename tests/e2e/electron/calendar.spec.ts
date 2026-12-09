@@ -88,7 +88,7 @@ test('macOS chặn quyền lịch: hàng Lịch trên máy Mac báo bị chặn 
   const { page } = await open('cal-denied');
   const row = await turnOnMacCalendar(page);
   await expect(row).toContainText('macOS is blocking calendar access');
-  const help = page.locator('#s-calendar .perm-help');
+  const help = page.locator('#s-detect .perm-help');
   await expect(help).toContainText('How to turn access back on.');
   await expect(help).toContainText('System Settings › Privacy & Security › Calendars');
   await expect(row).not.toContainText('Connected');
