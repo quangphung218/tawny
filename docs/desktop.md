@@ -837,6 +837,7 @@ Playwright không chụp hay bấm được icon menubar. Vì vậy spec chỉ k
 ## Kho ghi chú dạng file (#160)
 
 - **Cách lưu**: bản desktop giữ mỗi ghi chú thành hai file trong `userData/notes/`. File `<id>.json` chứa ghi chú không có lời thoại. File `<id>.t.json` chứa lời thoại. `index.json` giữ thứ tự. `localStorage` `tawny-v1` chỉ còn cài đặt, mẫu, thư mục, kèm `notesStore: 'files'`. Spec viết cho Chrome giữ cả kho trong `tawny-v1`. Bản web vẫn giữ như vậy.
+- **Cài đặt › Dữ liệu (#194)**: khi ghi chú nằm trong file, hàng Bộ nhớ ghi chú không có đồng hồ 5,2 triệu ký tự. Hàng này nói mỗi ghi chú là một file, không có hạn mức chung, và hiện số ghi chú. Bản web và bản desktop chưa chuyển dữ liệu vẫn có đồng hồ.
 - **Lý do**: `localStorage` của trang chỉ chứa khoảng 5,2 triệu ký tự (50–60 giờ lời thoại). App không dùng IndexedDB vì hai lý do. Thứ nhất, LevelDB của IndexedDB giữ bản ghi đã xoá trong file `.ldb` tới lần compaction (đo trên Electron 44). Điều này vi phạm bảo đảm của #136. Thứ hai, `clearStorageData` xoá luôn file ghi âm.
 - **Ghi**: mỗi lần lưu chỉ gửi ghi chú đã đổi (`src/data/notes-store.ts`). Tiến trình chính ghi journal, ghi từng file (tmp + fsync + rename), ghi index, rồi xoá journal. Lần lưu cuối lúc đóng trang ghi đồng bộ (`sendSync`).
 - **Chuyển dữ liệu**: lần mở đầu tiên sau khi cập nhật, app chuyển ghi chú từ `tawny-v1` sang file. App ghi vào thư mục tạm và đếm lại, rồi mới đổi tên. Bản cũ giữ ở `tawny-v1-premigrate` và `notes-premigrate.json`. App giữ bản cũ tới lần mở thành công sau, hoặc tới khi xoá một ghi chú.
