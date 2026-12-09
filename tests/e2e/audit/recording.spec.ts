@@ -18,11 +18,12 @@ async function failMic(page: Page, name: string) {
   await page.evaluate(n => { navigator.mediaDevices.getUserMedia = async () => { (window as any).__gum.calls++; throw new DOMException('fake', n); }; }, name);
 }
 
-test('TT-01 đang ghi ghi chú này: ⌘/Ctrl+Enter báo "Stop recording before summarizing.", không mở hộp tóm tắt', async ({ page }) => {
+test('TT-01 đang ghi ghi chú này: không có nút Tóm tắt (#186), ⌘/Ctrl+Enter báo "Stop recording before summarizing.", không mở hộp tóm tắt', async ({ page }) => {
   await openApp(page, { settings: { ...BASE_SETTINGS, ...LLM_READY } });
   await recordFromHome(page);
   const btn = page.locator('.toolbar [data-action="enhance"]');
-  await expect(btn).toHaveAttribute('aria-disabled', 'true');
+  await expect(page.locator('.toolbar-rec')).toBeVisible();
+  await expect(btn).toHaveCount(0);
   await page.locator('#view').focus();
   await page.keyboard.press('ControlOrMeta+Enter');
   await expect(toastWith(page, 'Stop recording before summarizing.')).toBeVisible();

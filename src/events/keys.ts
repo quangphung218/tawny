@@ -117,9 +117,10 @@ export function onShortcutKey(e) {
   if (e.target.isContentEditable && e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); e.target.blur(); return; }
   /* Đang mở hộp thoại, menu kéo hoặc đếm ngược: mọi phím tắt của app tạm nghỉ, chỉ còn Esc (ở trên) và Tab (vòng focus) */
   { const ov = overlayState(); if (ov.modal || ov.drawer || ov.cd) { ui.gChord = false; return; } }
-  if (mod && e.key === 'Enter' && route().name === 'note') { e.preventDefault(); const b = $('[data-action="enhance"]'); if (!b) return;
-    // Nút mờ thì phím tắt vẫn báo lý do (TT-01): enhance() tự báo khi chưa có nội dung; đang ghi ghi chú này thì báo dừng ghi trước
-    if (b.getAttribute('aria-disabled') === 'true' && rec.active && rec.noteId === b.dataset.note) toast(t('events.enhance.stopFirst'), 'error'); else enhance(b.dataset.note);
+  if (mod && e.key === 'Enter' && route().name === 'note') { e.preventDefault(); const id = route().arg.split('?')[0]; if (!id) return;
+    // Không dựa vào nút Tóm tắt: ghi chú đã tóm tắt để Tóm tắt lại trong menu ⋯, lúc đang ghi không có nút (#186).
+    // Phím tắt vẫn báo lý do (TT-01): enhance() tự báo khi chưa có nội dung; đang ghi ghi chú này thì báo dừng ghi trước
+    if (rec.active && rec.noteId === id) toast(t('events.enhance.stopFirst'), 'error'); else enhance(id);
     return; }
   if (mod && !e.shiftKey && !e.altKey && e.key.toLowerCase() === 'k') { e.preventDefault(); if (state.settings.onboarded) openPalette(); return; }
   if (mod && !e.shiftKey && !e.altKey && e.key.toLowerCase() === 'j' && route().name === 'note' && !$('#app').hasAttribute('inert')) { e.preventDefault(); jumpPane(); return; }

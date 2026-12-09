@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { DONE_ID, LONG_MODEL, chatCalls, compareFrame, enhancedTab, fakeServers, modal, noteOf, openApp, openCompareModal, openNote, seedLongModelVersions, testLlmConnection, toastWith } from './helpers';
+import { DONE_ID, LONG_MODEL, chatCalls, compareFrame, enhancedTab, fakeServers, modal, noteOf, openApp, openCompareModal, openNote, seedLongModelVersions, testLlmConnection, toastWith, versionMenu } from './helpers';
 
 // 10.7 Chạy 2 model song song. Chuẩn bị như SS-04: đã Kết nối Ollama (3 model), mở ghi chú đã có 1 bản tóm tắt, tích 2 model.
 
@@ -10,7 +10,7 @@ async function pickTwo(page: Page) {
   await testLlmConnection(page);
   await openNote(page, DONE_ID);
   await enhancedTab(page).click();
-  await page.locator('[data-action="ver-redo"]').click();
+  await versionMenu(page, 'ver-redo');
   await expect(modal(page).locator('#modal-title')).toHaveText('Try another model');
   for (const m of [A, B]) await modal(page).locator(`[data-action="redo-pick"][data-model="${m}"]`).click();
   const go = modal(page).locator('#redo-go');
@@ -71,8 +71,8 @@ test('SS-09 một bên lỗi: "Xong 1 trong 2 model", bên lỗi có lý do và 
   await modal(page).locator('.modal-foot button', { hasText: 'Close' }).click();
   await expect(page.locator('#modal-root')).toBeEmpty();
   await expect(enhancedTab(page)).toHaveAttribute('aria-selected', 'true');
-  await expect(page.locator('.ver-info strong')).toHaveText('Version 2/2');
-  await expect(page.locator('.ver-info')).toContainText(`Ollama · ${A}`);
+  await expect(page.locator('.ver-pick')).toContainText('Version 2/2');
+  await expect(page.locator('.ver-pick')).toContainText(`Ollama · ${A}`);
   await expect(page.locator('.enhanced')).toContainText(`Bản tóm tắt của ${A}`);
   await expect(page.locator('[data-action="ver-use"]')).toBeVisible();
 });
@@ -103,11 +103,11 @@ test('SS-12 Dùng bản này ở màn So sánh: mục chỉ có một bên nền
   const vB = n.versions.find((v: any) => v.model === B);
   expect(n.vActive).toBe(vB.id);
 
-  await expect(page.locator('.ver-info strong')).toHaveText(/· in use$/);
-  await expect(page.locator('.ver-info')).toContainText(`Ollama · ${B}`);
+  await expect(page.locator('.ver-old')).toHaveCount(0); // đang xem bản đang dùng
+  await expect(page.locator('.ver-pick')).toContainText(`Ollama · ${B}`);
   await expect(page.locator('.enhanced')).toContainText(`Bản tóm tắt của ${B}`);
   // Mở lại So sánh: cột của bản vừa chọn có nhãn Đang dùng
-  await page.locator('[data-action="ver-compare"]').click();
+  await versionMenu(page, 'ver-compare');
   await expect(columnOf(page, B).locator('.cmp-active')).toHaveText('In use');
   await modal(page).locator('.modal-foot button', { hasText: 'Close' }).click();
 

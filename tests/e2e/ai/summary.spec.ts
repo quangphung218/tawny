@@ -23,8 +23,8 @@ test('TT-03 Ollama, lời thoại ngắn: gọi một lần, hộp có số ký 
   expect((await watched(page, '__progress')).some(t => /^Received \d+ characters?…$/.test(t))).toBe(true);
   const calls = chatCalls(srv);
   expect(calls.map(c => [c.server, c.path, c.kind, c.model])).toEqual([['ollama', '/api/chat', 'summary', 'qwen2.5:7b']]);
-  await expect(page.locator('.ver-info')).toContainText('Version 1/1 · in use');
-  await expect(page.locator('.ver-info')).toContainText('Ollama · qwen2.5:7b');
+  await expect(page.locator('.ver-pick')).toContainText('Version 1/1');
+  await expect(page.locator('.ver-pick')).toContainText('Ollama · qwen2.5:7b');
   await expect(page.locator('.enh-hint')).not.toContainText('Sample result');
   const n = await noteOf(page, SHORT_ID);
   expect(n.enhanced.by).toMatchObject({ provider: 'ollama', model: 'qwen2.5:7b' });
@@ -39,7 +39,7 @@ test('TT-03 bản tóm tắt ghi "Tạo bởi Ollama · tên model"', async ({ p
   await openNote(page, SHORT_ID);
   await enhanceBtn(page).click();
   await expect(enhancedTab(page)).toHaveAttribute('aria-selected', 'true', { timeout: 10_000 });
-  await expect(page.locator('.enhanced .ver-info')).toContainText('Created by Ollama · qwen2.5:7b');
+  await expect(page.locator('.ver-pick')).toContainText('Ollama · qwen2.5:7b');
 });
 
 test('TT-05 lời thoại dài: dãy Phần 1/N … Gộp các phần, nhãn đang chạy tô vàng, nhãn xong có ✓, kết quả là một bản gộp', async ({ page }) => {

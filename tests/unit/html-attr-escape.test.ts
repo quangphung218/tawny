@@ -29,7 +29,7 @@ const ALLOW: Record<string, string> = {
   'shell/index.ts|aria-label|dark ? t(\'shell.theme.toLight\') : t(\'shell.theme.toDark\')': 'hai nhánh là t() không tham số',
   'shell/index.ts|aria-label|rec.paused ? t(\'shell.recbar.resume\') : t(\'shell.recbar.pause\')': 'hai nhánh là t() không tham số',
   'screens/folders.ts|aria-label|id ? t(\'folders.renameLabel\') : t(\'folders.newLabel\')': 'hai nhánh là t() không tham số',
-  'screens/editor.ts|title|canEnhance ? t(\'editor.enhance.title\', { keys: MOD_LABEL }) : isRec ? t(\'editor.enhance.stopFirst\') : t(\'editor.enhance.needContent\')': 'các nhánh là t(), tham số là hằng số',
+  'screens/editor.ts|title|canEnhance ? t(\'editor.enhance.title\', { keys: MOD_LABEL }) : t(\'editor.enhance.needContent\')': 'các nhánh là t(), tham số là hằng số',
 };
 
 function files(d: string, out: string[] = []) {

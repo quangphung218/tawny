@@ -152,7 +152,7 @@ test('Khổ 390px: mọi màn không cuộn ngang, có thanh dưới; hộp tho�
   expect(errs).toEqual([]);
 });
 
-test('Điều hướng bàn phím: Tab vào thanh bên có viền focus thấy được, Enter mở màn; Tab trong trình soạn tới được nút Tóm tắt', async ({ page }) => {
+test('Điều hướng bàn phím: Tab vào thanh bên có viền focus thấy được, Enter mở màn; Shift+Tab trong trình soạn tới được nút Tóm tắt (#186: nút ở dòng trên tiêu đề)', async ({ page }) => {
   const errs = watchConsole(page);
   await openApp(page);
   await page.locator('#view').focus();
@@ -172,7 +172,7 @@ test('Điều hướng bàn phím: Tab vào thanh bên có viền focus thấy �
   await page.locator('#note-title-input').focus();
   let reached = false;
   for (let i = 0; i < 30 && !reached; i++) {
-    await page.keyboard.press('Tab');
+    await page.keyboard.press('Shift+Tab');
     reached = await page.evaluate(() => (document.activeElement as HTMLElement)?.dataset.action === 'enhance');
   }
   expect(reached).toBe(true);

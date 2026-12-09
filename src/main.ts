@@ -28,6 +28,7 @@ import './styles/states.css';
 import './styles/qa-fixes.css';
 // #185: hệ thiết kế dịu (ba cấp nút, trạng thái chấm + chữ, năm cỡ chữ, một sticker mỗi màn). Nạp sau cùng; chỉ áp khi <html data-ds="calm">.
 import './styles/system.css';
+import './styles/screen-note.css';
 
 import { isDesktop } from './config/platform';
 import { state } from './core/state';

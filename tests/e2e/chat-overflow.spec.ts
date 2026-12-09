@@ -60,8 +60,9 @@ for (const scheme of ['light', 'dark'] as const) {
       await page.emulateMedia({ colorScheme: scheme });
       await page.setViewportSize(vp);
       await openNote(page, 'n-1on1-minh');
-      await page.locator('.toolbar [data-action="toggle-chat"]').click();
+      // #186: Hỏi về cuộc họp nằm ở đầu khung Lời thoại; màn hẹp mở khung đó trước
       await showSidePane(page);
+      await page.locator('#side-pane [data-action="toggle-chat"]').click();
       // Gợi ý là danh sách cố định trong code: thêm chip dài thẳng vào DOM để mô phỏng câu hỏi dài, không đổi dữ liệu.
       await page.locator('.suggest-rail').evaluate((rail, items) => {
         for (const s of items) {

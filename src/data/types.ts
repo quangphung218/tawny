@@ -113,6 +113,8 @@ export interface Settings {
   detect?: DetectSettings;
   shortcut?: ShortcutSettings;
   /** Thẻ Bắt đầu: chỉ tạo ở ob-finish, nên dữ liệu cũ không có và không thấy thẻ */
+  /** Đã thấy dòng gợi ý sửa bản tóm tắt (#186): từ lần sau không hiện */
+  enhHintSeen?: boolean;
   firstRun?: {
     dismissed: boolean;
     done: { record?: boolean; summary?: boolean; tasks?: boolean };

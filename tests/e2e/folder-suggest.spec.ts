@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { LLM_READY, OLLAMA, SHORT_ID, STORE_KEY, chatCalls, enhancedTab, fakeServers, modal, noteOf, openApp, openNote, seedNotes, summaryOf, toastWith, type FakeServer } from './ai/helpers';
+import { LLM_READY, OLLAMA, SHORT_ID, STORE_KEY, chatCalls, enhancedTab, fakeServers, modal, noteOf, openApp, openNote, seedNotes, summaryOf, toastWith, versionMenu, clickSummarize, type FakeServer } from './ai/helpers';
 import { BASE_SETTINGS, FAKE_MEDIA_ARGS, mockWhisper, recordFor, recordFromHome, watchModals } from './recording/helpers';
 
 /* P9 · AI gợi ý thư mục sau khi tóm tắt: model trả trường thu_muc cùng bản tóm tắt (cùng một lần gọi, đúng model đang chọn),
@@ -27,7 +27,7 @@ async function setup(page: Page, init: Partial<FakeServer> = {}, settings: Recor
 /** Bấm Tóm tắt, chờ xong (tab Bản tóm tắt được chọn) */
 async function summarize(page: Page) {
   await expect(strip(page)).toHaveCount(0);
-  await page.locator('[data-action="enhance"]').click();
+  await clickSummarize(page);
   await expect(enhancedTab(page)).toHaveAttribute('aria-selected', 'true', { timeout: 10_000 });
   await expect(page.locator('#modal-root')).toBeEmpty();
 }
@@ -111,7 +111,10 @@ test('Bỏ gợi ý rồi tải lại: dải không hiện; Tóm tắt lại th�
 
   await reload(page);
   await expect(strip(page)).toHaveCount(0);
-  await expect(page.locator('[data-action="enhance"]')).toContainText('Summarize again');
+  // #186: ghi chú đã tóm tắt để Tóm tắt lại trong menu ⋯
+  await page.locator('.toolbar [data-action="open-note-menu"]').click();
+  await expect(page.locator('[role="menu"] [data-action="enhance"]')).toContainText('Summarize again');
+  await page.keyboard.press('Escape');
   // Tải lại trang xoá bộ đếm hộp thoại, gắn lại
   await watchModals(page);
   await summarize(page);
@@ -128,7 +131,7 @@ test('chạy 2 model (Try another model): đóng hộp So sánh thì dải gợi
 
   srv.folder = 'Customers';
   const [A, B] = ['llama3.1:8b', 'gemma2:9b'];
-  await page.locator('[data-action="ver-redo"]').click();
+  await versionMenu(page, 'ver-redo');
   await expect(modal(page).locator('#modal-title')).toHaveText('Try another model');
   for (const m of [A, B]) await modal(page).locator(`[data-action="redo-pick"][data-model="${m}"]`).click();
   await modal(page).locator('#redo-go').click();

@@ -14,7 +14,12 @@ const modal = (p: Page) => p.locator('#modal-root .modal');
 
 async function summarize(p: Page, id: string) {
   await p.evaluate(i => { location.hash = '#/note/' + i; }, id);
-  await p.locator('.toolbar [data-action="enhance"]').click();
+  await expect(p.locator('#note-title-input')).toBeVisible();
+  // #186: ghi chú đã tóm tắt để Tóm tắt lại trong menu ⋯; chưa tóm tắt thì nút Tóm tắt ở thanh công cụ
+  const btn = p.locator('.toolbar [data-action="enhance"]');
+  if (await btn.count()) { await btn.click(); return; }
+  await p.locator('.toolbar [data-action="open-note-menu"]').click();
+  await p.locator('[role="menu"] [data-action="enhance"]').click();
 }
 
 test('TT-Q01 bấm Tóm tắt khi chưa chọn model: hộp "Chưa có AI để tóm tắt", nút Mở Model AI dẫn đúng chỗ', async () => {

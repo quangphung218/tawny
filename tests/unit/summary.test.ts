@@ -441,14 +441,14 @@ describe('pushVersion: phiên bản tóm tắt', () => {
     expect(n.versions[1]).toMatchObject({ provider: 'ollama', model: 'qwen2.5:7b', at: Date.now(), data: null });
   });
 
-  it('TT-10 thanh phiên bản hiện "Phiên bản 2/2" sau khi tóm tắt lại', async () => {
+  it('TT-10 nút chọn phiên bản hiện "Bản 2/2" sau khi tóm tắt lại (#186: thay thanh phiên bản)', async () => {
     const n = noteWith(4);
     stubChat(() => ollamaStream(sumJSON('1')));
     await enhanceReal(n, null);
     n.enhanced.actions[0].done = true;
     stubChat(() => ollamaStream(sumJSON('2')));
     await enhanceReal(n, null);
-    expect(document.querySelector('.ver-info')!.textContent).toContain('Version 2/2');
+    expect(document.querySelector('.ver-pick')!.textContent).toContain('Version 2/2');
     expect(n.enhanced.actions[0]).toMatchObject({ text: 'Gửi kế hoạch chi tiết', done: true });
   });
 
