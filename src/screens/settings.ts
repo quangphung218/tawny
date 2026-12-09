@@ -21,13 +21,15 @@ import { notesOnFiles } from '../data/notes-store';
 import { keysInKeychain } from '../platform/secrets';
 import { DETECT_APPS, detectDismissed, meet, syncMeetingWatch } from '../detect';
 import { bridge, type TawnyBridge, type MeetingWatchStatus } from '../platform/bridge';
-import { render, route } from '../router';
+import { render, route, settingsHome } from '../router';
 import { openModal } from '../overlays/modal';
 import { QUALITY } from '../recording/capture';
 import { browserGuide, getMic, listMics, micErrKind, micOptions, micPermState, perm, permBadge } from '../recording/devices';
 import { SYSAUDIO_PERM_GUIDE } from '../recording/sysaudio';
 import { packState, PACK_TEXT } from '../transcript/pack';
 import { settingsSection } from './settings-nav';
+import { aiSectionHtml } from './ai';
+import { templatesSectionHtml } from './templates';
 import { cloudFolder, mdFolderAvailable, mdFolderDir, mdStatus } from '../export/md-folder';
 import { getLocale, intlLocale, LANGUAGE_NAMES, LOCALES, t } from '../i18n';
 
@@ -39,11 +41,12 @@ export function renderSettings() {
   const sw = (key, label, hint, checked) => `<label class="switch"><input type="checkbox" data-action="setting-toggle" data-key="${esc(key)}" ${checked ? 'checked' : ''}><span class="track"></span><span class="sw-text"><strong>${label}</strong><span>${hint}</span></span></label>`;
   const row = (title, hint, control) => `<div class="settings-row"><div class="od-field"><strong>${title}</strong><span>${hint}</span></div><div class="od-fixed">${control}</div></div>`;
   const rc = recCfg();
-  const nav = [['account', t('settings.nav.account')], ['appearance', t('settings.nav.appearance')], ['mic', t('settings.nav.mic')], ['detect', t('settings.nav.detect')], ['transcript', t('settings.nav.transcript')], ['privacy', t('settings.nav.privacy')], ['calendar', t('settings.nav.calendar')], ['notes', t('settings.nav.notes')], ['shortcuts', t('settings.nav.shortcuts')], ['data', t('settings.nav.data')], ['advanced', t('settings.nav.advanced')]];
-  // Windows, Linux: không có Lịch trên máy Mac (tawny-helper). Bản desktop có thêm Updates (src/desktop/updates.ts)
+  // #189: 7 mục dùng thường xuyên, rồi nhóm Khác. Model AI và Mẫu ghi chú dời từ thanh bên vào đây; Lời thoại gộp vào Model AI,
+  // Lịch gộp với Tự phát hiện. Neo cũ (#/settings#account, #transcript…) chuyển sang mục mới ở router (SETTINGS_ALIASES)
   const noMac = macOnlyHidden();
-  if (noMac) nav.splice(nav.findIndex(([id]) => id === 'calendar'), 1);
-  if (hasUpdates()) nav.splice(nav.findIndex(([id]) => id === 'data') + 1, 0, ['updates', t('updates.nav')]);
+  const nav: [string, string][] = [['general', t('settings.nav.general')], ['mic', t('settings.nav.mic')], ['ai', t('common.aiModels')], ['templates', t('templates.title')], ['detect', noMac ? t('settings.nav.detect') : t('settings.nav.detectCalendar')], ['privacy', t('settings.nav.privacy')], ['data', t('settings.nav.data')]];
+  const other: [string, string][] = [['shortcuts', t('settings.nav.shortcuts')] as [string, string], ...(hasUpdates() ? [['updates', t('updates.nav')] as [string, string]] : []), ['advanced', t('settings.nav.advanced')]];
+  const navLink = ([id, l]: [string, string]) => `<a class="nav-item" href="#/settings#${esc(id)}" data-action="settings-jump" data-target="${esc(id)}"${id === (settingsSection() || nav[0][0]) ? ' aria-current="location"' : ''}>${l}</a>`;
   const advChanged = !rc.noise || !rc.echo || !rc.agc || !rc.precheck || !rc.countdown || rc.silenceMin !== 15 || rc.maxMin !== 180 || !rc.diarize || privCfg().cloudSpeech !== 'ask';
   const advOpen = ui.advOpen === undefined ? advChanged : ui.advOpen;
   const sel = (id, key, label, opts, cur) => `<label class="sr-only" for="${esc(id)}">${label}</label><select class="input select-inline" id="${esc(id)}" data-action="setting-select" data-key="${esc(key)}">${opts.map(([v, txt]) => `<option value="${esc(v)}" ${String(cur) === String(v) ? 'selected' : ''}>${txt}</option>`).join('')}</select>`;
@@ -55,12 +58,10 @@ export function renderSettings() {
   return `<section class="screen" aria-labelledby="settings-title">
     <div class="screen-head"><div class="od-stack"><span class="eyebrow">${t('settings.eyebrow')}</span><h1 id="settings-title">${t('settings.title')}</h1></div></div>
     <div class="settings-layout">
-      <nav class="settings-nav" aria-label="${t('settings.nav.label')}">${nav.map(([id, l]) => `<a class="nav-item" href="#/settings#${esc(id)}" data-action="settings-jump" data-target="${esc(id)}"${id === (settingsSection() || nav[0][0]) ? ' aria-current="location"' : ''}>${l}</a>`).join('')}</nav>
+      <nav class="settings-nav" aria-label="${t('settings.nav.label')}">${nav.map(navLink).join('')}<span class="settings-nav-group" aria-hidden="true">${t('settings.nav.other')}</span>${other.map(navLink).join('')}</nav>
       <div class="od-stack" style="--od-gap:24px">
-        <section class="card settings-section" id="s-account"><h2>${icon('user')}${t('settings.nav.account')}</h2>
-          <form class="od-stack" data-form="account" novalidate style="--od-gap:12px"><div class="field" data-field="name"><label for="acc-name">${t('settings.account.nameLabel')}<span class="req" aria-hidden="true">*</span></label><input class="input" id="acc-name" name="name" value="${esc(s.name)}" required><span class="error">${icon('alert', 'icon icon-sm')}<span>${t('settings.account.nameMissing')}</span></span></div><div><button class="btn btn-sm btn-primary" type="submit">${icon('check', 'icon icon-sm')}${t('settings.account.saveName')}</button></div></form>
-        </section>
-        <section class="card settings-section" id="s-appearance"><h2>${icon(resolvedTheme() === 'dark' ? 'moon' : 'sun')}${t('settings.nav.appearance')}</h2>
+        <section class="card settings-section" id="s-general"><h2>${icon('user')}${t('settings.nav.general')}</h2>
+          <form class="od-stack" data-form="account" novalidate style="--od-gap:12px"><div class="field" data-field="name"><label for="acc-name">${t('settings.account.nameLabel')}<span class="req" aria-hidden="true">*</span></label><input class="input" id="acc-name" name="name" value="${esc(s.name)}" required><span class="error">${icon('alert', 'icon icon-sm')}<span>${t('settings.account.nameMissing')}</span></span></div><div><button class="btn btn-sm" type="submit">${icon('check', 'icon icon-sm')}${t('settings.account.saveName')}</button></div></form>
           ${row(t('settings.uiLang.title'), t('settings.uiLang.hint'), sel('ui-lang-select', 'uiLang', t('settings.uiLang.title'), LOCALES.map(l => [l, LANGUAGE_NAMES[l]]), getLocale()))}
           ${row(t('settings.theme.title'), t('settings.theme.hint'), `<label class="sr-only" for="theme-select">${t('settings.theme.title')}</label><select class="input select-inline" id="theme-select" data-action="setting-select" data-key="theme">${opt('system', t('settings.theme.system'), s.theme)}${opt('light', t('settings.theme.light'), s.theme)}${opt('dark', t('settings.theme.dark'), s.theme)}</select>`)}
         </section>
@@ -70,7 +71,15 @@ export function renderSettings() {
           ${noSystemAudio() ? '' : row(t('settings.source.title'), isDesktop() ? t('settings.source.hintDesktop') : t('settings.source.hintWeb'), sel('source-select', 'recording.source', t('settings.source.title'), [['mic', t('settings.source.micOnly')], ['mic-tab', isDesktop() ? t('settings.source.micSystem') : t('settings.source.micTab')]], rc.source))}
           ${row(t('settings.quality.title'), QUALITY[rc.quality].hint, sel('quality-select', 'recording.quality', t('settings.quality.title'), Object.entries(QUALITY).map(([k, q]) => [k, q.label]), rc.quality))}
         </section>
-        <section class="card settings-section" id="s-detect"><h2>${icon('sparkles')}${t('settings.nav.detect')}</h2>
+        ${aiSectionHtml(sw, row, sel, s.language)}
+        <section class="card settings-section" id="s-templates"><h2>${icon('template')}${t('templates.title')}</h2>
+          ${templatesSectionHtml()}
+          <div class="settings-row">${sw('autoEnhance', t('settings.notes.autoTitle'), t('settings.notes.autoHint'), s.autoEnhance)}</div>
+          ${isDesktop() ? `<div class="settings-row">${sw('notifyDone', t('settings.notes.notifyTitle'), t('settings.notes.notifyHint'), s.notifyDone !== false)}</div>` : ''}
+        </section>
+        <section class="card settings-section" id="s-detect"><h2>${icon(noMac ? 'sparkles' : 'calendar')}${noMac ? t('settings.nav.detect') : t('settings.nav.detectCalendar')}</h2>
+          ${noMac ? '' : isDesktop() ? macCalendarHtml(sw, !!s.calendars.macos) : `<div class="settings-row">${sw('calendars.google', 'Google Calendar', t('settings.calendar.googleHint'), s.calendars.google)}</div>
+          <div class="settings-row">${sw('calendars.outlook', 'Outlook', t('settings.calendar.outlookHint'), s.calendars.outlook)}</div>`}
           ${noMac ? '' : `<div class="settings-row">${sw('detect.calendar', t('settings.detect.calendarTitle'), t('settings.detect.calendarHint'), d.calendar)}</div>
           ${row(t('settings.detect.leadTitle'), t('settings.detect.leadHint'), sel('lead-select', 'detect.lead', t('settings.detect.leadLabel'), [1, 5, 15].map(m => [m, t('common.minutes', { count: m })]), d.lead))}
           <div class="settings-row">${sw('detect.apps', t('settings.detect.appsTitle'), isDesktop() ? 'Zoom, Meet, Teams, Slack, Webex, FaceTime' + meetStatus()[meet.status] : t('settings.detect.appsHintWeb'), d.apps)}</div>
@@ -80,30 +89,13 @@ export function renderSettings() {
           ${d.muted.length ? row(t('settings.detect.mutedTitle'), esc(d.muted.join(', ')), `<button class="btn btn-sm btn-ghost" data-action="detect-unmute">${t('settings.detect.unmute')}</button>`) : ''}
           <div class="settings-row">${sw('detect.micSwitch', t('settings.detect.micSwitchTitle'), t('settings.detect.micSwitchHint'), d.micSwitch)}</div>
         </section>
-        <section class="card settings-section" id="s-transcript"><h2>${icon('notes')}${t('settings.nav.transcript')}</h2>
-          ${row(t('settings.transcript.langTitle'), t('settings.transcript.langHint'), `<label class="sr-only" for="lang-select">${t('settings.transcript.langLabel')}</label><select class="input select-inline" id="lang-select" data-action="setting-select" data-key="language">${opt('vi', LANGUAGE_NAMES.vi, s.language)}${opt('en', LANGUAGE_NAMES.en, s.language)}${opt('auto', t('settings.transcript.langAuto'), s.language)}</select>`)}
-          ${row(t('settings.transcript.sttTitle'), esc(sttLabel()), `<a class="btn btn-sm" href="#/ai">${icon('sparkles', 'icon icon-sm')}${t('common.aiModels')}</a>`)}
-          ${isDesktop() ? `<div class="settings-row">${sw('recording.diarizeLocal', t('settings.transcript.diarizeTitle'), t('settings.transcript.diarizeHint'), rc.diarizeLocal)}${rc.diarizeLocal ? diarizeStatusHtml() : ''}</div>` : ''}
-        </section>
         <section class="card settings-section" id="s-privacy"><h2>${icon('lock-open')}${t('settings.nav.privacy')}</h2>
-          <div class="settings-row">${sw('privacy.localOnly', t('settings.privacy.localOnlyTitle'), t('settings.privacy.localOnlyHint'), privCfg().localOnly)}</div>
           <div class="settings-row">${sw('recording.consentAsk', t('settings.privacy.consentAskTitle'), t('settings.privacy.consentAskHint'), rc.consentAsk)}</div>
           <div class="settings-row settings-block"><div class="field od-fill"><label for="consent-text">${t('settings.privacy.consentLabel')}</label><textarea class="input" id="consent-text" rows="3">${esc(consentShown(rc.consentText))}</textarea><div class="settings-block-foot"><span class="hint">${t('settings.privacy.consentHint')}</span><div class="od-cluster" style="--od-gap:8px"><button class="btn btn-sm" data-action="consent-save">${icon('check', 'icon icon-sm')}${t('common.save')}</button><button class="btn btn-sm" data-action="consent-copy">${icon('copy', 'icon icon-sm')}${t('common.copy')}</button><button class="btn btn-sm btn-ghost" data-action="consent-reset">${icon('refresh', 'icon icon-sm')}${t('settings.privacy.consentReset')}</button></div></div></div></div>
           ${row(t('settings.privacy.keepTitle'), t('settings.privacy.keepHint'), sel('keep-select', 'recording.keepDays', t('settings.privacy.keepTitle'), [[0, t('settings.privacy.keepNever')], ...[7, 30, 90].map(n => [n, t('settings.privacy.keepAfter', { count: n })])], rc.keepDays))}
           <p class="small muted privacy-note">${icon('info', 'icon icon-sm')}<span>${isDesktop() ? t('settings.privacy.noteDesktop') : t('settings.privacy.noteWeb')}</span></p>
           ${policyHtml()}
         </section>
-        ${noMac ? '' : `<section class="card settings-section" id="s-calendar"><h2>${icon('calendar')}${t('settings.nav.calendar')}</h2>
-          ${isDesktop() ? macCalendarHtml(sw, !!s.calendars.macos) : `<div class="settings-row">${sw('calendars.google', 'Google Calendar', t('settings.calendar.googleHint'), s.calendars.google)}</div>
-          <div class="settings-row">${sw('calendars.outlook', 'Outlook', t('settings.calendar.outlookHint'), s.calendars.outlook)}</div>`}
-        </section>`}
-        <section class="card settings-section" id="s-notes"><h2>${icon('notes')}${t('settings.nav.notes')}</h2>
-          ${row(t('settings.notes.templateTitle'), t('settings.notes.templateHint'), `<label class="sr-only" for="tpl-select">${t('settings.notes.templateLabel')}</label><select class="input select-inline" id="tpl-select" data-action="setting-select" data-key="defaultTemplate">${state.templates.map(tp => `<option value="${esc(tp.id)}" ${tp.id === s.defaultTemplate ? 'selected' : ''}>${esc(tp.name)}</option>`).join('')}</select>`)}
-          ${row(t('settings.notes.llmTitle'), esc(llmLabel()), `<a class="btn btn-sm" href="#/ai">${icon('sparkles', 'icon icon-sm')}${t('common.aiModels')}</a>`)}
-          <div class="settings-row">${sw('autoEnhance', t('settings.notes.autoTitle'), t('settings.notes.autoHint'), s.autoEnhance)}</div>
-          ${isDesktop() ? `<div class="settings-row">${sw('notifyDone', t('settings.notes.notifyTitle'), t('settings.notes.notifyHint'), s.notifyDone !== false)}</div>` : ''}
-        </section>
-        <section class="card settings-section" id="s-shortcuts"><h2>${icon('keyboard')}${t('settings.nav.shortcuts')}</h2>${isDesktop() ? globalShortcutHtml(row) : ''}${shortcutsHtml()}</section>
         <section class="card settings-section" id="s-data"><h2>${icon('download')}${t('settings.nav.data')}</h2>
           ${row(t('settings.data.backupTitle'), t('settings.data.backupHint'), `<button class="btn btn-sm" data-action="backup">${icon('download', 'icon icon-sm')}${t('settings.data.backupButton')}</button>`)}
           ${row(t('settings.data.restoreTitle'), t('settings.data.restoreHint'), `<button class="btn btn-sm" data-action="restore">${icon('upload', 'icon icon-sm')}${t('settings.data.restoreButton')}</button>`)}
@@ -116,6 +108,7 @@ export function renderSettings() {
     ? row(t('settings.data.wipeTitle'), t('settings.data.wipeHint'), `<button class="btn btn-sm btn-danger" data-action="wipe-all">${icon('trash', 'icon icon-sm')}${t('settings.data.wipeButton')}</button>`)
     : row(t('settings.data.resetTitle'), t('settings.data.resetHint'), `<button class="btn btn-sm btn-danger" data-action="reset-data">${icon('trash', 'icon icon-sm')}${t('settings.data.resetButton')}</button>`)}
         </section>
+        <section class="card settings-section" id="s-shortcuts"><h2>${icon('keyboard')}${t('settings.nav.shortcuts')}</h2>${isDesktop() ? globalShortcutHtml(row) : ''}${shortcutsHtml()}</section>
         ${hasUpdates() ? updatesSectionHtml(row, desktopOs()) : ''}
         <details class="policy adv" id="s-advanced" ${advOpen ? 'open' : ''}><summary><span class="od-field od-fill"><strong>${t('settings.nav.advanced')}</strong><span>${t('settings.adv.hint')}${advChanged ? t('settings.adv.changed') : ''}</span></span>${icon('chevron', 'icon policy-chev')}</summary>
         <div class="adv-body">
@@ -188,7 +181,7 @@ function probeSysAudio() {
   sysProbe.pending = true;
   api.probe().catch((): SysAudioProbe => ({ ok: false, kind: 'error' })).then(res => {
     Object.assign(sysProbe, { res, at: Date.now(), pending: false });
-    if (route().name === 'settings') render();
+    if (settingsHome()) render();
   });
 }
 const sysBadge = (c: string, ic: string, txt: string) => `<span class="badge ${esc(c)}">${icon(ic, 'icon icon-sm')}${txt}</span>`;

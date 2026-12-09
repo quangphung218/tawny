@@ -55,12 +55,12 @@ describe('appMenuTemplate: chữ theo ngôn ngữ (#90)', () => {
 });
 
 describe('appMenuTemplate: lệnh và phím tắt (#73)', () => {
-  it('⌘, Cài đặt, ⌘N, ⇧⌘R, ⌘O, ⌘F, ⌘1–5, ⌘[ ⌘], ⌘K', () => {
+  it('⌘, Cài đặt, ⌘N, ⇧⌘R, ⌘O, ⌘F, ⌘1–3, ⌘[ ⌘], ⌘K', () => {
     const { tpl } = build(en);
     const acc = Object.fromEntries(flat(tpl).filter(i => i.id).map(i => [i.id, i.accelerator]));
     expect(acc).toMatchObject({
       settings: 'CmdOrCtrl+,', 'new-note': 'CmdOrCtrl+N', 'new-recording': 'Shift+CmdOrCtrl+R', import: 'CmdOrCtrl+O', find: 'CmdOrCtrl+F',
-      'go-home': 'CmdOrCtrl+1', 'go-notes': 'CmdOrCtrl+2', 'go-recordings': 'CmdOrCtrl+3', 'go-tasks': 'CmdOrCtrl+4', 'go-ai': 'CmdOrCtrl+5',
+      'go-home': 'CmdOrCtrl+1', 'go-notes': 'CmdOrCtrl+2', 'go-tasks': 'CmdOrCtrl+3', 'go-ai': undefined, 'toggle-theme': undefined,
       back: 'CmdOrCtrl+[', forward: 'CmdOrCtrl+]', palette: 'CmdOrCtrl+K', summarize: 'CmdOrCtrl+Enter', jump: 'CmdOrCtrl+J',
     });
   });

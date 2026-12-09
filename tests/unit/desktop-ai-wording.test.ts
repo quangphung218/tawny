@@ -7,7 +7,6 @@ import { replaceState, ui } from '../../src/core/state';
 import { fresh } from '../../src/data/store';
 import { resetSecretsForTest } from '../../src/platform/secrets';
 import { renderAI } from '../../src/screens/ai';
-import { renderRecordings } from '../../src/screens/recordings';
 import { policyText, renderSettings } from '../../src/screens/settings';
 
 /* Bản desktop gọi Ollama, LM Studio, whisper.cpp qua tiến trình chính và cất key ở Keychain:
@@ -67,11 +66,6 @@ describe('desktop: Model AI, Cài đặt, Ghi âm', () => {
     expect(t).not.toContain('Create notes from your calendar · simulated');
     expect(t).not.toContain('Microsoft 365 and Exchange · simulated');
   });
-  it('Ghi âm: lưu trên máy này', () => {
-    const t = text(renderRecordings());
-    expect(t).toContain('Stored on this computer. Download the files you want to keep.');
-    expect(t).not.toMatch(/trong trình duyệt trên máy này|in this browser on this computer/i);
-  });
 });
 
 describe('Model AI: ô model khoá kèm lý do, key che, Xoá key', () => {
@@ -122,13 +116,18 @@ describe('Model AI: ô model khoá kèm lý do, key che, Xoá key', () => {
 
     // Đang dùng OpenAI đã kết nối: luồng ghi gọi thật, gửi dữ liệu đi và tính phí; không còn chữ kết quả mẫu
     aiCfg().llm.provider = 'openai'; ui.aiDraft = undefined;
-    const flow = html().querySelector('.ai-flow')!.textContent!;
+    // Cài đặt › Model AI, dòng Tóm tắt và hỏi đáp (#189, trước là dải ai-flow); trang nhà cung cấp ghi cùng câu
+    const llmRow = () => { const d = document.createElement('div'); d.innerHTML = renderSettings(); return d.querySelector('[data-ai-row="llm"]')!.textContent!; };
+    const flow = llmRow();
     expect(flow).toContain('OpenAI · ');
     expect(flow).toContain('live calls, sends transcripts to OpenAI and bills your account');
     expect(flow).not.toMatch(/kết quả mẫu|sample/i);
-    // Chưa kết nối: chỉ ghi chưa kết nối
+    expect(html().querySelector('[data-ai-note]')!.textContent).toContain('live calls, sends transcripts to OpenAI and bills your account');
+    // Chưa kết nối: một trạng thái Chưa kết nối, không có câu gửi dữ liệu
     delete aiCfg().pstatus.openai;
-    expect(html().querySelector('.ai-flow')!.textContent).toContain('OpenAI · no model selected · not connected');
+    expect(llmRow()).toContain('OpenAI · no model selected');
+    expect(llmRow()).toContain('Not connected');
+    expect(llmRow()).not.toContain('bills your account');
   });
   it('model đã chọn không còn trong danh sách: cảnh báo trong ô, không tự chọn model khác', () => {
     desktopWithKey(); withCloudLlm();
@@ -172,12 +171,11 @@ describe('bản web giữ nguyên chữ cũ', () => {
     withCloudLlm();
     expect(text(renderAI())).toContain('Each provider keeps its own key, only in the browser on this computer.');
   });
-  it('Cài đặt và Ghi âm: chữ cũ, chỉ thêm nhãn mô phỏng cho Lịch', () => {
+  it('Cài đặt: chữ cũ, chỉ thêm nhãn mô phỏng cho Lịch', () => {
     const t = text(renderSettings());
     expect(t).toContain('Browser storage');
     expect(t).toContain('Audio only goes through Google’s servers when you allow recognition via Google.');
     expect(t).not.toContain('Tawny app on this Mac');
     expect(t).toContain('Create notes from your calendar · simulated');
-    expect(text(renderRecordings())).toContain('Stored in this browser on this computer. Download the files you want to keep.');
   });
 });

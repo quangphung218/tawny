@@ -69,7 +69,7 @@ export function quickHtml(inModal = !!$('.modal #ai-quick')) {
       }).join('')}</div></div>`).join('')
       : `<p class="small">${quick.found.some(f => f.ok) ? t('ai.quick.noModels') : t('ai.quick.notFound')}</p>`;
   }
-  const acts = `<div class="od-cluster" style="--od-gap:8px"><button type="button" class="btn btn-sm${quick.found ? ' btn-ghost' : ''}" data-action="ai-quick-retry"${quick.checking ? ' aria-disabled="true"' : ''}>${icon(quick.found ? 'refresh' : 'search', 'icon icon-sm')}${quick.found ? t('ai.quick.retry') : t('ai.quick.find')}</button>${inModal ? `<a class="btn btn-sm btn-ghost" href="#/ai" data-action="close-modal">${icon('settings', 'icon icon-sm')}${t('common.openAiModels')}</a>` : ''}</div>`;
+  const acts = `<div class="od-cluster" style="--od-gap:8px"><button type="button" class="btn btn-sm${quick.found ? ' btn-ghost' : ''}" data-action="ai-quick-retry"${quick.checking ? ' aria-disabled="true"' : ''}>${icon(quick.found ? 'refresh' : 'search', 'icon icon-sm')}${quick.found ? t('ai.quick.retry') : t('ai.quick.find')}</button>${inModal ? `<a class="btn btn-sm btn-ghost" href="#/settings/ai" data-action="close-modal">${icon('settings', 'icon icon-sm')}${t('common.openAiModels')}</a>` : ''}</div>`;
   return `${head}<div class="od-stack" style="--od-gap:8px">${body}</div><p class="small muted">${t(inModal ? 'ai.quick.cloudHint' : 'ai.quick.cloudLater')}</p>${acts}`;
 }
 
