@@ -21,8 +21,8 @@ async function failMic(page: Page, name: string) {
 test('TT-01 đang ghi ghi chú này: ⌘/Ctrl+Enter báo "Stop recording before summarizing.", không mở hộp tóm tắt', async ({ page }) => {
   await openApp(page, { settings: { ...BASE_SETTINGS, ...LLM_READY } });
   await recordFromHome(page);
-  const btn = page.locator('.toolbar [data-action="enhance"]');
-  await expect(btn).toHaveAttribute('aria-disabled', 'true');
+  // #187: nút Tóm tắt không hiện lúc đang ghi; phím tắt vẫn báo lý do
+  await expect(page.locator('.toolbar [data-action="enhance"]')).toHaveCount(0);
   await page.locator('#view').focus();
   await page.keyboard.press('ControlOrMeta+Enter');
   await expect(toastWith(page, 'Stop recording before summarizing.')).toBeVisible();
