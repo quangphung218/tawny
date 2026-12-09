@@ -182,6 +182,7 @@ Icon menubar vẽ từ `assets/icon/tray.svg` (không ghi) và `assets/icon/tray
 
   Khi `17821` trống lại, lần mở sau quay về `17821`. Nếu phải bỏ cổng ưu tiên, log ghi lý do và cổng đã chọn. Nếu mọi cổng đều bận, log ghi các cổng đã thử và app không chạy server.
 - **Chạy server**: tiến trình chính chạy `whisper-server -m <model> --host 127.0.0.1 --port <cổng> --request-path /<32 ký tự hex> -nc --suppress-nst --vad -vm <model VAD>`. Nếu không có `vad/ggml-silero-v5.1.2.bin` (hay file ở `TAWNY_WHISPER_VAD`), lệnh bỏ `--vad -vm`.
+- **Làm nóng (#192)**: khi server chạy với `--vad` trả lời `GET /`, tiến trình chính gửi một request trước mọi request của renderer. Request này có 1 giây im lặng, `vad=false` và `response_format=json`. Lý do: whisper.cpp v1.7.6 dò lại ngôn ngữ cho mọi reply `verbose_json` trên mel của request trước. Nếu request đầu tiên của server vừa chạy không có tiếng, mel rỗng và server dừng với `SIGSEGV`. Lượt tự khởi động lại sau khi server thoát cũng làm nóng, và request tới trong lúc đó chờ. Log ghi `whisper-server warm-up done in <n> ms`.
 - **Đường dẫn bí mật**: đường dẫn `--request-path` sinh ngẫu nhiên mỗi lần mở app. Đường dẫn giữ nguyên khi server tự khởi động lại. Renderer nhận địa chỉ `http://127.0.0.1:<cổng>/<đường dẫn>`. Log ghi `/<ẩn>` thay cho đường dẫn. whisper.cpp trả `Access-Control-Allow-Origin: *` và có `/load` nạp model từ đường dẫn bất kỳ. Vì vậy, trang web khác không có đường dẫn này thì không gọi được server (#77).
 - **Chọn model**: app chọn model theo thứ tự sau:
 

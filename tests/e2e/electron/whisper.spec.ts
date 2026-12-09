@@ -143,7 +143,8 @@ test('GA-26 trên desktop: ghi rồi dừng, thanh dưới hiện Đang tạo l�
   // Chép trực tiếp (#61): các request là từng đoạn trong lúc ghi (cả xem trước) và đoạn cuối lúc dừng, không chạy lại cả file
   const sent = lines(CALLS).map(l => JSON.parse(l));
   expect(sent.length).toBeGreaterThanOrEqual(1);
-  for (const c of sent) expect(c).toEqual({ wav: true, lang: 'en', format: 'verbose_json' });
+  // Server giả không chạy với --vad: không có request làm nóng (#192), mọi request là lời thoại thật
+  for (const c of sent) expect(c).toEqual({ wav: true, lang: 'en', format: 'verbose_json', vad: '', file: 'tawny.wav' });
   expect(ollamaCalls).toEqual(['/api/chat']);
   const n = await noteOf(page, id);
   expect(n.tsource).toBe('whisper-local');

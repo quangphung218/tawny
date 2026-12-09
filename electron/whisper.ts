@@ -140,9 +140,64 @@ function run(bin: string, model: string, port: number, requestPath: string, vad:
     log?.write(`${stamp()} whisper-server exited (code ${code}, signal ${signal})\n`);
     // Tự khởi động lại một lần nếu server chết khi app vẫn chạy, cùng cổng và đường dẫn để renderer không phải đổi địa chỉ.
     // Tắt vì rảnh thì không chạy lại: request sau tự chạy (demand.use).
-    if (!quitting && !planned.has(proc) && restarts < 1) { restarts++; run(bin, model, port, requestPath, vad); }
+    // Chạy lại đi qua boot như lần chạy theo nhu cầu: chờ sẵn sàng rồi làm nóng (#192) trước khi nhả request nào.
+    if (!quitting && !planned.has(proc) && restarts < 1) { restarts++; void boot(bin, model, port, requestPath, vad); }
   });
   return proc;
+}
+const alive = (proc: ChildProcess) => child === proc && proc.exitCode === null && proc.signalCode === null;
+
+/* Làm nóng (#192). whisper.cpp v1.7.6 server.cpp dựng mọi reply verbose_json bằng whisper_lang_auto_detect trên mel của state.
+   Request có VAD mà không giữ đoạn tiếng nào thì whisper_full trả về trước khi tính mel. Nếu đó là request đầu tiên của
+   server vừa chạy, mel rỗng, hàm dò trả -2, whisper_lang_str_full(-2) trả NULL và server SIGSEGV. Request làm nóng có
+   1 giây im lặng, tắt VAD (tham số request reset sau mỗi request) và trả json (không dò ngôn ngữ). Nó tính mel trước request
+   thật đầu tiên, nên đoạn im lặng sau đó chỉ ra kết quả rỗng. Chỉ cần khi server chạy với --vad. */
+export const WARM_TIMEOUT_MS = 60_000;
+/** WAV PCM 16-bit mono 16 kHz, 1 giây im lặng */
+export function warmWav(): Uint8Array<ArrayBuffer> {
+  const n = 16000; const b = Buffer.alloc(44 + n * 2);
+  b.write('RIFF', 0); b.writeUInt32LE(36 + n * 2, 4); b.write('WAVEfmt ', 8); b.writeUInt32LE(16, 16); b.writeUInt16LE(1, 20); b.writeUInt16LE(1, 22);
+  b.writeUInt32LE(16000, 24); b.writeUInt32LE(32000, 28); b.writeUInt16LE(2, 32); b.writeUInt16LE(16, 34); b.write('data', 36); b.writeUInt32LE(n * 2, 40);
+  return new Uint8Array(b);
+}
+export const WARM_FIELDS: [string, string][] = [['response_format', 'json'], ['vad', 'false'], ['language', 'en'], ['temperature', '0'], ['temperature_inc', '0'], ['no_timestamps', 'true']];
+/** true khi server trả lời 2xx */
+async function warmUp(): Promise<boolean> {
+  const t0 = Date.now();
+  try {
+    const fd = new FormData();
+    fd.append('file', new Blob([warmWav()], { type: 'audio/wav' }), 'tawny-warmup.wav');
+    for (const [k, v] of WARM_FIELDS) fd.append(k, v);
+    const res = await fetch(endpoint + '/inference', { method: 'POST', body: fd, signal: AbortSignal.timeout(WARM_TIMEOUT_MS) });
+    await res.text().catch(() => '');
+    log?.write(`${stamp()} whisper-server warm-up ${res.ok ? 'done' : `failed (HTTP ${res.status})`} in ${Date.now() - t0} ms\n`);
+    return res.ok;
+  } catch (e) {
+    log?.write(`${stamp()} whisper-server warm-up failed: ${(e as Error).message}\n`);
+    return false;
+  }
+}
+
+/** Lượt khởi động đang chạy (spawn → sẵn sàng → làm nóng); null khi không có. Request tới trong lúc tự chạy lại chờ nó. */
+let booting: Promise<boolean> | null = null;
+/** Chạy server, chờ GET / trả lời, rồi làm nóng nếu có --vad. true khi tiến trình này sẵn sàng nhận request. */
+function boot(bin: string, model: string, port: number, requestPath: string, vad: string): Promise<boolean> {
+  const p = (async () => {
+    const proc = run(bin, model, port, requestPath, vad);
+    if (!(await waitReady(proc))) return false;
+    if (vad && !(await warmUp()) && alive(proc)) {
+      // Làm nóng hỏng vì server vừa thoát: chờ sự kiện exit để lượt tự chạy lại (nếu còn) bắt đầu trước khi trả kết quả
+      await new Promise<void>(resolve => { const t = setTimeout(resolve, 1000); proc.once('exit', () => { clearTimeout(t); resolve(); }); });
+    }
+    return alive(proc);
+  })().finally(() => { if (booting === p) booting = null; });
+  booting = p;
+  return p;
+}
+/** Chờ tới khi không còn lượt khởi động nào (lượt này có thể nối sang lượt tự chạy lại); trả kết quả lượt cuối */
+async function booted(ok: boolean): Promise<boolean> {
+  while (booting) ok = await booting;
+  return ok;
 }
 
 /** GET {endpoint}/ trả lời (whisper-server nạp model xong mới mở cổng). false nếu tiến trình thoát hay quá hạn. */
@@ -197,8 +252,8 @@ const demand = onDemand({
     restarts = 0;
     const t0 = Date.now();
     await releasePort();
-    const proc = run(server.bin, server.model, server.port, server.requestPath, server.vad);
-    const ok = await waitReady(proc);
+    // Lượt tự chạy lại nối sau lượt này (làm nóng làm server thoát): useWhisper chờ nó trước khi nhả request
+    const ok = await boot(server.bin, server.model, server.port, server.requestPath, server.vad);
     if (ok) log?.write(`${stamp()} whisper-server ready in ${Date.now() - t0} ms\n`);
     return ok;
   },
@@ -240,7 +295,9 @@ export async function prepareWhisper(): Promise<string> {
     null nếu url không phải của server đóng gói (Ollama, server người dùng tự chạy). */
 export async function useWhisper(url: string): Promise<{ ok: boolean; release: () => void } | null> {
   if (!endpoint || !server || (url !== endpoint && !url.startsWith(endpoint + '/'))) return null;
-  return demand.use();
+  const held = await demand.use();
+  // Server đang tự chạy lại sau khi thoát: chờ nó sẵn sàng và làm nóng xong (#192)
+  return booting ? { ...held, ok: await booted(held.ok) } : held;
 }
 /** Model whisper-server dùng (đang chạy, hay sẽ chạy ở request sau), '' nếu app không có whisper.cpp hay chưa có model */
 export function whisperModelPath() { return server ? server.model : ''; }
