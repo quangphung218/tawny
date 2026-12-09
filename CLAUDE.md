@@ -7,6 +7,7 @@ Vite + TypeScript cho renderer, đã đóng gói Electron cho macOS arm64 (`dist
 
 - Giao diện và hành vi: `docs/spec/index.html` (prototype) và các file trong `docs/spec/`. Không sửa `docs/spec/` (ngoại lệ 04/12/2026: đổi tên app sang Tawny và khoá localStorage `tawny-v1` trong prototype, anh duyệt). Không thêm tính năng ngoài spec.
 - Chỗ bản desktop đã khác spec (spec viết cho Chrome): xem `docs/desktop.md`. Mục lục tài liệu: `docs/README.md`.
+- Viết tài liệu theo `docs/writing-style.md` (STE + Google developer docs style). Kiểm câu dài: `python3 scripts/check-doc-sentences.py <file>`.
 - Năm file CSS gốc `src/styles/{layout,tokens,components,screens,overrides}.css` giữ nguyên văn prototype; `tests/unit/prototype-source.test.ts` so chúng với `docs/spec/index.html`. Sửa giao diện thì thêm vào `src/styles/states.css` (hoặc file CSS mới).
 - Chỗ app cố ý khác prototype: thêm selector vào danh sách bỏ qua trong `tests/e2e/parity.spec.ts` (`AI_P5_CHANGED`, `NOTES_390_FIXED`, `FOLDERS_*`) kèm lý do. Không sửa app cho giống prototype.
 
@@ -30,7 +31,7 @@ Kiểm tra:
 - `npm run test:e2e`: toàn bộ Playwright trong `tests/e2e/` (cả spec Electron), trừ `tests/e2e/qa/`. Tự `npm run build` rồi `vite preview` cổng 4173.
 - `npm run test:e2e -- <đường/dẫn/spec>`: chạy một spec
 - `npm run test:parity`: so ảnh prototype với bản build (10 màn × 3 độ rộng × sáng/tối)
-- `npm run test:e2e:offline`: Playwright như khi mất mạng, request ra ngoài localhost đi qua proxy chết (`playwright.offline.config.ts`)
+- `npm run test:e2e:offline`: Playwright như khi mất mạng, request ra ngoài localhost đi qua một proxy không kết nối được (`playwright.offline.config.ts`)
 
 `whisper-dev.spec.ts` tự bỏ qua nếu thiếu điều kiện; bảng điều kiện ở `docs/phat-trien.md` mục "Kiểm thử".
 
