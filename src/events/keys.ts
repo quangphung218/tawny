@@ -117,7 +117,9 @@ export function onShortcutKey(e) {
   if (e.target.isContentEditable && e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); e.target.blur(); return; }
   /* Đang mở hộp thoại, menu kéo hoặc đếm ngược: mọi phím tắt của app tạm nghỉ, chỉ còn Esc (ở trên) và Tab (vòng focus) */
   { const ov = overlayState(); if (ov.modal || ov.drawer || ov.cd) { ui.gChord = false; return; } }
-  if (mod && e.key === 'Enter' && route().name === 'note') { e.preventDefault(); const b = $('[data-action="enhance"]'); if (!b) return;
+  if (mod && e.key === 'Enter' && route().name === 'note') { e.preventDefault(); const b = $('[data-action="enhance"]');
+    // Đang ghi ghi chú này: nút Tóm tắt không hiện (#187), phím tắt vẫn báo phải dừng ghi trước (TT-01)
+    if (!b) { if (rec.active && route().arg.split('?')[0] === rec.noteId) toast(t('events.enhance.stopFirst'), 'error'); return; }
     // Nút mờ thì phím tắt vẫn báo lý do (TT-01): enhance() tự báo khi chưa có nội dung; đang ghi ghi chú này thì báo dừng ghi trước
     if (b.getAttribute('aria-disabled') === 'true' && rec.active && rec.noteId === b.dataset.note) toast(t('events.enhance.stopFirst'), 'error'); else enhance(b.dataset.note);
     return; }

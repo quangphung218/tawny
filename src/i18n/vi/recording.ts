@@ -145,6 +145,7 @@ const vi: AreaShape<'recording'> = {
   'pre.consentCheck': 'Mình đã báo và mọi người đồng ý',
   'pre.consentError': 'Hãy báo cho mọi người rồi tích vào ô này để bắt đầu.',
   'pre.changeSettings': 'Đổi cài đặt ghi âm',
+  'pre.change': 'Đổi',
   'pre.skipNext': 'Lần sau bỏ qua bước này',
   'pre.start': 'Bắt đầu ghi',
   'pre.micChanged': 'Đã đổi micro.',
