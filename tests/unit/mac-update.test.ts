@@ -111,6 +111,18 @@ describe('downloadZip: tải và kiểm sha512, size', () => {
     expect(pulls).toBeLessThan(Math.ceil(ZIP.length / 4096) + 5);
     expect(left()).toEqual([]);
   });
+  it('server ngừng gửi giữa chừng (#198 review): sau stallMs báo lỗi network stalled để hiện Retry, không để lại .part', async () => {
+    let sent = false;
+    const body = new ReadableStream<Uint8Array>({ pull(ctrl) { if (!sent) { sent = true; ctrl.enqueue(new Uint8Array(halves[0])); } return new Promise(() => {}); } });
+    const r = new Response(body); Object.defineProperty(r, 'url', { value: 'https://x/z' });
+    await expect(downloadZip({ url: 'https://x', dest: dest(), file: FILE, fetch: async () => r, onPercent: () => {}, freeBytes: () => 1e12, stallMs: 50 }))
+      .rejects.toMatchObject({ kind: 'network', message: 'stalled' });
+    expect(left()).toEqual([]);
+  });
+  it('server không trả phản hồi: sau stallMs báo lỗi network stalled', async () => {
+    await expect(downloadZip({ url: 'https://x', dest: dest(), file: FILE, fetch: () => new Promise<Response>(() => {}), onPercent: () => {}, freeBytes: () => 1e12, stallMs: 50 }))
+      .rejects.toMatchObject({ kind: 'network', message: 'stalled' });
+  });
   it('mạng đứt giữa chừng hay đóng sớm: lỗi network (Retry), không để lại .part', async () => {
     await expect(downloadZip({ url: 'https://x', dest: dest(), file: FILE, fetch: async () => response(halves, { failAfter: 1 }), onPercent: () => {}, freeBytes: () => 1e12 }))
       .rejects.toMatchObject({ kind: 'network' });

@@ -81,6 +81,15 @@ export interface DownloadOpts {
   freeBytes?: (dir: string) => number | null;
   /** Mở file .part để ghi (test thay để giả lỗi ghi đĩa) */
   openFile?: (p: string) => Promise<{ write(b: Uint8Array): Promise<unknown>; close(): Promise<void> }>;
+  /** Không nhận byte nào trong ngần này ms (chờ phản hồi hay giữa hai mẩu): lỗi network để hiện Retry. Mặc định 60 giây */
+  stallMs?: number;
+}
+const STALL_MS = 60_000;
+/** Chờ p, quá ms thì báo lỗi rồi mới gọi onStall (huỷ reader làm read() trả done, phải thua lỗi stalled) và báo lỗi network 'stalled' (net.fetch của Electron không tự hết giờ khi server ngừng gửi) */
+function withStall<T>(p: Promise<T>, ms: number, onStall: () => void): Promise<T> {
+  let t: ReturnType<typeof setTimeout> | undefined;
+  const stall = new Promise<never>((_, rej) => { t = setTimeout(() => { rej(new UpdateError('network', 'stalled')); onStall(); }, ms); });
+  return Promise.race([p, stall]).finally(() => clearTimeout(t));
 }
 const statfsFree = (dir: string) => { try { const s = statfsSync(dir); return Number(s.bavail) * Number(s.bsize); } catch { return null; } };
 
@@ -93,8 +102,9 @@ export async function downloadZip(o: DownloadOpts): Promise<void> {
   // zip, bản giải nén và bản chép sang cạnh bundle: cần khoảng 3 lần cỡ zip
   const free = (o.freeBytes ?? statfsFree)(dir);
   if (o.file.size && free !== null && free < o.file.size * 3) throw new UpdateError('disk', `need ${o.file.size * 3} bytes, have ${free}`);
+  const stallMs = o.stallMs ?? STALL_MS;
   let res: Response;
-  try { res = await o.fetch(o.url); } catch (e) { throw new UpdateError('network', String((e as Error)?.message || e)); }
+  try { res = await withStall(o.fetch(o.url), stallMs, () => {}); } catch (e) { throw e instanceof UpdateError ? e : new UpdateError('network', String((e as Error)?.message || e)); }
   if (!res.ok || !res.body) { await res.body?.cancel().catch(() => {}); throw new UpdateError('network', `HTTP ${res.status}`); }
   // Chuyển hướng (GitHub sang objects.githubusercontent.com) vẫn phải là https
   const final = res.url || o.url;
@@ -108,7 +118,7 @@ export async function downloadZip(o: DownloadOpts): Promise<void> {
     const reader = res.body.getReader();
     for (;;) {
       let chunk: { done: boolean; value?: Uint8Array };
-      try { chunk = await reader.read(); } catch (e) { throw new UpdateError('network', String((e as Error)?.message || e)); }
+      try { chunk = await withStall(reader.read(), stallMs, () => { reader.cancel().catch(() => {}); }); } catch (e) { throw e instanceof UpdateError ? e : new UpdateError('network', String((e as Error)?.message || e)); }
       if (chunk.done) break;
       const buf = chunk.value!;
       got += buf.length;
