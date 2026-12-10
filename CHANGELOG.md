@@ -4,18 +4,20 @@ All notable changes to Tawny are recorded here. The format follows [Keep a Chang
 
 ## [Unreleased]
 
-### Fixed
+## [0.3.1] - 2026-12-10
 
-- Turning on the Markdown folder, picking a new folder or restoring a backup no longer freezes the app while thousands of notes are written; turning the folder off stops the write (#216).
+Tawny 0.3.1 for macOS, Windows and Linux: choose your note paper, use Claude Code for summaries, and fixes after the 0.3.0 redesign.
+
 ### Added
 
 - Use a signed-in Claude Code on your computer for summaries and Q&A, with no API key. It runs with no tools in an empty temporary folder (#213).
-- Settings › General › Note paper: choose Dotted rules (default), Ruled notebook, Dot grid or Plain for My notes and the summary. Text sits on a 28 px line grid (#211).
+- Settings › General › Note paper: choose Dotted rules (default), Ruled notebook, Dot grid or Plain for My notes and the summary (#211).
 
 ### Fixed
 
-- The My notes box fits its pane again: the pane no longer scrolls for short notes, and the bottom border shows (#215).
-- Home has the same top spacing as the other screens, so the date and greeting no longer touch the top of the window (#214).
+- Turning on the Markdown folder, picking a new folder or restoring a backup no longer freezes the app while many notes are written (#216).
+- The My notes box fits its pane again: short notes do not scroll, and the bottom border shows (#215).
+- Home has the same top spacing as the other screens, so the date and greeting no longer touch the window top (#214).
 - A note that is recording shows Recording, also when it has no calendar event (#215).
 - The welcome screen says "whisper.cpp on this computer" once, not twice (#215).
 - Linux and Windows no longer show Connect calendar on Home; the calendar is macOS only (#215).
