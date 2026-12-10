@@ -4,6 +4,10 @@ All notable changes to Tawny are recorded here. The format follows [Keep a Chang
 
 ## [Unreleased]
 
+### Added
+
+- Use a signed-in Claude Code on your computer for summaries and Q&A, with no API key. It runs with no tools in an empty temporary folder (#213).
+
 ## [0.3.0] - 2026-12-10
 
 A calmer Tawny on macOS, Windows and Linux: fewer screens and buttons, transcript editing and import, and signed updates on macOS.
