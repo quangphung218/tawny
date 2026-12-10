@@ -4,6 +4,37 @@ All notable changes to Tawny are recorded here. The format follows [Keep a Chang
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-10
+
+A calmer Tawny on macOS, Windows and Linux: fewer screens and buttons, transcript editing and import, and signed updates on macOS.
+
+### Added
+
+- macOS updates download in the background, are checked against a signed list, then offer Restart to update; a failed install rolls back (#198).
+- Transcript editing: fix lines, change the speaker of one line, find and replace, and learn vocabulary from your corrections (#153).
+- Import Zoom, Teams and Meet recordings (.mp4, .mov) and transcripts (.vtt, .srt, .txt) (#164).
+- Keep a Markdown copy of every note in a folder you choose, such as an Obsidian vault or iCloud Drive (#165).
+- Pick the note template automatically from calendar title rules and recurring meetings (#159).
+
+### Changed
+
+- Calmer design: one strong button per screen, three button levels, five type sizes, no uppercase labels (#185).
+- Home shows today and the next meeting first, with one Record now button; ask about your meetings from ⌘K (#188).
+- First launch is one welcome screen instead of four steps and a checklist (#190).
+- The sidebar has Home, Notes, Tasks and Settings; AI models and templates are now in Settings (#189).
+- Recording has one bar with Stop as the only strong button (#187). Notes have one quiet header with the summary first (#186).
+- Plain-language AI and transcription errors, with technical details on request; no per-row Sample badge, plain note paper, one folder list (#191).
+- On desktop, notes are saved as files instead of one browser storage value, so large libraries no longer fail to save (#160).
+- Faster search and summaries on large libraries (#152, #162).
+
+### Fixed
+
+- A recording that starts with about 30 seconds of silence no longer stops transcription (#192).
+- Markdown file names no longer get a stray " (2)" (#193). The Note storage meter shows the real size of note files (#194).
+- Desktop: notifications and Dock badge for jobs started by hand, Open System Settings when the mic is blocked, pause and resume from the menu bar, dark mode at launch (#171, #173, #174, #176).
+- The transcription progress window no longer shows the whisper server's secret request path (#178).
+- Home, focus and layout fixes for meetings in progress, sticky bars and narrow windows (#168, #169, #170, #172, #175, #177).
+
 ## [0.2.2] - 2026-12-06
 
 ### Changed
