@@ -235,10 +235,13 @@ describe('startAgent: chạy, dừng, quá giờ', () => {
     const script = path.join(d, 'parent.sh');
     writeFileSync(script, `#!/bin/sh\nsleep 30 </dev/null >/dev/null 2>&1 &\necho $! > '${pidFile}.tmp' && mv '${pidFile}.tmp' '${pidFile}'\nwait\n`); chmodSync(script, 0o755);
     const t0 = Date.now();
-    const h = startAgent({ argv: [script, []], cwd: d, env, stdin: null, onOut: () => {}, killAfterMs: 500 });
+    // killAfterMs 1500: sh thoát ngay khi nhận SIGINT nên 'close' chắc chắn tới trước hẹn SIGKILL (máy tải cao vẫn vậy)
+    const h = startAgent({ argv: [script, []], cwd: d, env, stdin: null, onOut: () => {}, killAfterMs: 1500 });
     for (let i = 0; i < 200 && !existsSync(pidFile); i++) await new Promise(r => setTimeout(r, 50));
     const child = Number(readFileSync(pidFile, 'utf8'));
     const stopAt = Date.now(); h.stop(); await h.done;
+    // Lúc 'close' tới, cháu vẫn còn (chưa tới hẹn SIGKILL): đúng ca cần chốt
+    expect(() => process.kill(child, 0)).not.toThrow();
     for (let i = 0; i < 40; i++) { try { process.kill(child, 0); } catch { break; } await new Promise(r => setTimeout(r, 100)); }
     expect(() => process.kill(child, 0)).toThrow();
     expect(Date.now() - stopAt).toBeLessThan(5000);
