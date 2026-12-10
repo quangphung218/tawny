@@ -1,8 +1,14 @@
-import type { AiSettings, DetectSettings, PrivacySettings, RecordingSettings, Settings } from '../data/types';
+import type { AiSettings, DetectSettings, NotePaper, PrivacySettings, RecordingSettings, Settings } from '../data/types';
 import { allLocales, t } from '../i18n';
 import { WEB_WHISPER_ENDPOINT } from './platform';
 
 /* Giá trị mặc định thuần, không đụng tới state: data/migrate.ts dùng lúc load() khi state chưa tạo xong. */
+
+/* ---------- Giấy ghi chú (#211) ---------- */
+/** Thứ tự hiện trong Cài đặt: mặc định lên đầu */
+export const NOTE_PAPERS: readonly NotePaper[] = ['dotted', 'ruled', 'grid', 'plain'];
+/** Kiểu giấy đang dùng. Thiếu (bản cài mới, nâng cấp từ 0.3.0) hay giá trị lạ đều là Dòng chấm, nên không cần migration */
+export function notePaper(v: string | undefined | null): NotePaper { return (NOTE_PAPERS as readonly string[]).includes(String(v)) ? v as NotePaper : 'dotted'; }
 
 /* ---------- Ghi âm ---------- */
 /* Câu thông báo ghi âm: lưu '' nghĩa là dùng câu mặc định theo ngôn ngữ giao diện (config.consent.default).

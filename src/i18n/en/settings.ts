@@ -32,6 +32,12 @@ export default {
   'theme.system': 'System',
   'theme.light': 'Light',
   'theme.dark': 'Dark',
+  'paper.title': 'Note paper',
+  'paper.hint': 'Background for My notes and the summary',
+  'paper.dotted': 'Dotted rules',
+  'paper.ruled': 'Ruled notebook',
+  'paper.grid': 'Dot grid',
+  'paper.plain': 'Plain',
 
   'mic.title': 'Microphone',
   'mic.hint': 'Used for every recording',
