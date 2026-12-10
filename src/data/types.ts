@@ -91,6 +91,9 @@ export interface DetectSettings { calendar: boolean; lead: number; apps: boolean
 /** Phím tắt toàn cục bắt đầu/dừng ghi (bản desktop). accelerator theo chuẩn của Electron; enabled=false thì không đăng ký phím nào */
 export interface ShortcutSettings { enabled: boolean; accelerator: string }
 
+/** Kiểu giấy ghi chú (#211): dotted = Dòng chấm (C, mặc định), ruled = Vở kẻ (A), grid = Giấy chấm (B), plain = Trơn */
+export type NotePaper = 'dotted' | 'ruled' | 'grid' | 'plain';
+
 export interface Settings {
   name: string; language: 'vi' | 'en' | 'auto' | string;
   /** Ngôn ngữ giao diện (src/i18n). Thiếu (dữ liệu cũ) là English */
@@ -98,6 +101,8 @@ export interface Settings {
   /** Ngôn ngữ của bộ dữ liệu mẫu tạo lúc cài (data/store fresh). Thiếu (dữ liệu cũ) là bộ tiếng Việt */
   sampleLang?: 'en' | 'vi';
   theme: 'system' | 'light' | 'dark' | string;
+  /** Giấy của Ghi chú của tôi và Bản tóm tắt (#211). Thiếu (bản cài mới, dữ liệu 0.3.0) hay giá trị lạ là 'dotted': đọc qua notePaper() */
+  notePaper?: NotePaper | string;
   defaultTemplate: string; autoEnhance: boolean; autoV2?: boolean; onboarded: boolean;
   /** Thông báo hệ thống khi xử lý nền xong hay lỗi lúc cửa sổ ẩn (bản desktop, #76). Thiếu là bật */
   notifyDone?: boolean;
