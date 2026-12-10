@@ -51,7 +51,8 @@
 .ver-pick:focus-visible { outline: var(--ring); outline-offset: var(--ring-gap); }
 @media (hover: hover) { .ver-pick:hover { background: var(--hover-bg); color: var(--ink); } }
 .ver-pick .ver-pick-chev { width: 16px; height: 16px; flex: none; }
-:where([data-ds="calm"]) .pane-notes .notes-area { margin-top: var(--g2); border: 1px solid var(--line); border-radius: var(--r-card); }
+/* #215: hộp cách hàng tab 16 px nên cao 100% trừ 16 px, để vừa khung (trước đó khung luôn cuộn và mất viền dưới) */
+:where([data-ds="calm"]) .pane-notes .notes-area { height: calc(100% - var(--g2)); min-height: min(460px, calc(100% - var(--g2))); margin-top: var(--g2); border: 1px solid var(--line); border-radius: var(--r-card); }
 /* #191: Ghi chú của tôi nền trơn ở mọi lúc (trước chỉ khi đang ghi): dòng kẻ của screens.css tranh chỗ với chữ ở cả hai theme */
 .notes-area { background: var(--surface); }
 /* Bản tóm tắt: tài liệu, dòng tối đa 64ch */

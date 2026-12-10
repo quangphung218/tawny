@@ -1,0 +1,84 @@
+/* =====================================================================
+   #211: giấy ghi chú, người dùng chọn ở Cài đặt › Chung › Giấy ghi chú.
+   data-paper trên <html> (core/theme.ts applyPaper): dotted = Dòng chấm (C, mặc định), ruled = Vở kẻ (A),
+   grid = Giấy chấm (B), plain = Trơn. Mẫu CSS A, B, C lấy từ issue #211.
+   Chỉ áp cho Ghi chú của tôi (.notes-area) và Bản tóm tắt (.enhanced). Tab Phân tích (.enhanced.analysis) và Tài liệu
+   (.enhanced.doc-view) giữ như cũ. Viền giữ như main: 1px --line, --r-card, không đổ bóng, không vạch dọc.
+   Ngoài prototype, nạp sau screen-note.css (src/main.ts).
+   ===================================================================== */
+
+/* ---------- Token: khai báo trên mọi phần tử có data-paper (<html> và ô xem trước trong Cài đặt) ---------- */
+/* Lưới dòng 28 px = chữ 16 px × 1.75. --pt: lề trên, để dòng chữ đầu nằm trên dòng kẻ đầu. Mẫu của issue dùng 40 px;
+   32 px để đoạn tóm tắt đầu vẫn bắt đầu trên y=300 ở 1280×820 (#186, note-view.spec.ts). Hai vạch đầu trang (17 và 21 px) vẫn nằm trong dải đầu */
+[data-paper] { --rl: 28px; --pt: 32px; --paper: var(--surface); }
+[data-paper="ruled"], [data-paper="grid"] { --paper: #FFFCF6; }
+:is([data-theme="dark"][data-paper="ruled"], [data-theme="dark"] [data-paper="ruled"], [data-theme="dark"][data-paper="grid"], [data-theme="dark"] [data-paper="grid"]) { --paper: #24202B; }
+/* A · Vở kẻ: dòng kẻ liền, hai vạch đầu trang */
+[data-paper="ruled"] { --rule: color-mix(in srgb, var(--brand) 17%, var(--paper)); --rule-head: color-mix(in srgb, var(--brand) 45%, var(--paper)); }
+:is([data-theme="dark"][data-paper="ruled"], [data-theme="dark"] [data-paper="ruled"]) { --rule: color-mix(in srgb, var(--brand) 19%, var(--paper)); --rule-head: color-mix(in srgb, var(--brand) 42%, var(--paper)); }
+/* B · Giấy chấm: một chấm mỗi 28 px */
+[data-paper="grid"] { --dot: color-mix(in srgb, var(--brand) 38%, var(--paper)); }
+:is([data-theme="dark"][data-paper="grid"], [data-theme="dark"] [data-paper="grid"]) { --dot: color-mix(in srgb, var(--brand) 40%, var(--paper)); }
+/* C · Dòng chấm: nền tím nhạt, dòng chấm chỉ sau cột chữ */
+[data-paper="dotted"] { --paper: color-mix(in srgb, var(--brand-soft) 45%, var(--surface)); --rule: color-mix(in srgb, var(--brand) 45%, var(--paper)); --rule-solid: color-mix(in srgb, var(--brand) 22%, var(--paper)); }
+:is([data-theme="dark"][data-paper="dotted"], [data-theme="dark"] [data-paper="dotted"]) { --paper: color-mix(in srgb, var(--brand-soft) 55%, var(--surface)); --rule: color-mix(in srgb, var(--brand) 42%, var(--paper)); --rule-solid: color-mix(in srgb, var(--brand) 24%, var(--paper)); }
+
+/* ---------- Lưới 28 px chung cho cả bốn kiểu ---------- */
+:root[data-paper] .pane-notes .notes-area { line-height: var(--rl); padding: var(--pt) 32px var(--rl); background: var(--paper); }
+/* Bản tóm tắt cùng lưới: mỗi khối cao bội số của 28 px, nên chữ nằm trên dòng kẻ */
+:root[data-paper] .pane-notes .enhanced:not(.analysis, .doc-view) { margin-top: var(--g2); padding: var(--pt) 32px var(--rl); gap: var(--rl); line-height: var(--rl); border: 1px solid var(--line); border-radius: var(--r-card); background: var(--paper); }
+:root[data-paper] .pane-notes .enhanced:not(.analysis, .doc-view) .enh-section { gap: 0; }
+:root[data-paper] .pane-notes .enhanced:not(.analysis, .doc-view) .enh-section h3 { height: var(--rl); line-height: var(--rl); margin: 0; padding-top: 4px; box-sizing: border-box; }
+:root[data-paper] .pane-notes .enhanced:not(.analysis, .doc-view) ul.bullets { gap: 0; }
+:root[data-paper] .pane-notes .enhanced:not(.analysis, .doc-view) ul.bullets li::before { margin-top: 11px; }
+:root[data-paper] .pane-notes .enhanced:not(.analysis, .doc-view) .t-seek-xs { min-height: 0; height: 24px; margin-top: 2px; }
+:root[data-paper] .pane-notes .enhanced:not(.analysis, .doc-view) .action-list > li + li { border-top: 0; }
+:root[data-paper] .pane-notes .enhanced:not(.analysis, .doc-view) .action-row { min-height: calc(2 * var(--rl)); padding: 0; align-items: flex-start; }
+:root[data-paper] .pane-notes .enhanced:not(.analysis, .doc-view) .action-row .check { min-height: var(--rl); }
+:root[data-paper] .pane-notes .enhanced:not(.analysis, .doc-view) .action-row .check-text { line-height: var(--rl); }
+:root[data-paper] .pane-notes .enhanced:not(.analysis, .doc-view) .action-row .btn-icon { min-height: var(--rl); height: var(--rl); }
+/* Nút Thêm việc và các dòng báo (tóm tắt trên máy, bản cũ, lời thoại đã sửa) cao hai dòng, để các mục sau vẫn trên lưới */
+:root[data-paper] .pane-notes .enhanced:not(.analysis, .doc-view) .enh-section > div:has(> [data-action="add-action"]) { display: flex; align-items: center; height: calc(2 * var(--rl)); }
+:root[data-paper] .pane-notes .enhanced:not(.analysis, .doc-view) > .enh-local { min-height: calc(2 * var(--rl)); margin: 0; padding-block: 0; box-sizing: border-box; }
+
+/* ---------- Nền theo kiểu giấy. background-attachment local: dòng kẻ cuộn theo chữ ---------- */
+/* A: lớp 1 là dải đầu trang (che lề trên, vẽ hai vạch), lớp 2 là dòng kẻ 1 px, 2 px dưới đường chân chữ, lớp 3 là giấy */
+:root[data-paper="ruled"] .pane-notes :is(.notes-area, .enhanced:not(.analysis, .doc-view)) {
+  background:
+    linear-gradient(var(--paper) 0 17px, var(--rule-head) 17px 18px, var(--paper) 18px 21px, var(--rule-head) 21px 22px, var(--paper) 22px) 0 0 / 100% calc(var(--pt) - 3px) no-repeat local,
+    repeating-linear-gradient(transparent 0 calc(var(--rl) - 1px), var(--rule) calc(var(--rl) - 1px) var(--rl)) 0 calc(var(--pt) - 5px) / 100% var(--rl) local,
+    var(--paper);
+}
+/* B: hàng chấm trên đường chân chữ */
+:root[data-paper="grid"] .pane-notes :is(.notes-area, .enhanced:not(.analysis, .doc-view)) {
+  background:
+    radial-gradient(circle at 14px 14px, var(--dot) 0 1.3px, transparent 1.8px) 18px calc(var(--pt) + 9px) / var(--rl) var(--rl) local,
+    var(--paper);
+}
+/* C: Ghi chú của tôi có dòng chấm trong vùng chữ; bản tóm tắt chỉ có nền và một vạch dưới mỗi tiêu đề mục */
+:root[data-paper="dotted"] .pane-notes .notes-area {
+  background:
+    radial-gradient(circle at 3px 23px, var(--rule) 0 .9px, transparent 1.3px) 0 0 / 6px var(--rl) local content-box,
+    var(--paper);
+  background-clip: content-box, padding-box;
+}
+:root[data-paper="dotted"] .pane-notes .enhanced:not(.analysis, .doc-view) .enh-section h3 { box-shadow: inset 0 -1px 0 var(--rule-solid); }
+
+/* ---------- Cài đặt › Chung › Giấy ghi chú: bốn thẻ, mỗi thẻ có ô xem trước vẽ bằng chính giấy đó ---------- */
+.paper-row { min-inline-size: 0; margin: 0; border: 0; border-top: 1px dashed var(--line-strong); }
+.paper-pick { flex: 1 1 100%; display: grid; grid-template-columns: repeat(auto-fill, minmax(128px, 1fr)); gap: var(--s3); }
+.paper-card { position: relative; display: flex; flex-direction: column; gap: var(--s2); padding: var(--s2); border: 1px solid var(--line); border-radius: var(--r-card); cursor: pointer; font-weight: 600; }
+.paper-card:has(input:checked) { border-color: var(--brand); box-shadow: inset 0 0 0 1px var(--brand); }
+.paper-card:has(input:focus-visible) { outline: var(--ring); outline-offset: var(--ring-gap); }
+@media (hover: hover) { .paper-card:hover:not(:has(input:checked)) { border-color: var(--ink-3); } }
+.paper-name { display: flex; align-items: center; gap: var(--s1); min-height: 24px; }
+.paper-card:has(input:checked) .paper-name::after { content: "✓"; margin-left: auto; color: var(--brand-strong); }
+/* Ô xem trước: dòng 12 px thay cho 28 px; ba vạch chữ nằm ngay trên dòng kẻ */
+.paper-swatch { --sl: 12px; display: block; height: 64px; padding: 14px 10px 0; border: 1px solid var(--line); border-radius: 8px; background: var(--paper); }
+.paper-swatch > i { position: relative; display: block; height: var(--sl); }
+.paper-swatch > i::after { content: ""; position: absolute; left: 0; bottom: 3px; width: 78%; height: 3px; border-radius: 2px; background: var(--ink-3); }
+.paper-swatch > i:nth-child(2)::after { width: 92%; }
+.paper-swatch > i:nth-child(3)::after { width: 56%; }
+.paper-swatch[data-paper="ruled"] { background: repeating-linear-gradient(transparent 0 calc(var(--sl) - 1px), var(--rule) calc(var(--sl) - 1px) var(--sl)) 0 14px / 100% var(--sl), var(--paper); }
+.paper-swatch[data-paper="grid"] { background: radial-gradient(circle, var(--dot) 0 1px, transparent 1.5px) 0 6px / var(--sl) var(--sl), var(--paper); }
+.paper-swatch[data-paper="dotted"] { background: radial-gradient(circle at 1.5px 11px, var(--rule) 0 .8px, transparent 1.1px) 0 0 / 4px var(--sl) content-box, var(--paper); background-clip: content-box, padding-box; }
