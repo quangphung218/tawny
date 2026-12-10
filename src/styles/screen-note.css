@@ -53,6 +53,11 @@
 .ver-pick .ver-pick-chev { width: 16px; height: 16px; flex: none; }
 /* #215: hộp cách hàng tab 16 px nên cao 100% trừ 16 px, để vừa khung (trước đó khung luôn cuộn và mất viền dưới) */
 :where([data-ds="calm"]) .pane-notes .notes-area { height: calc(100% - var(--g2)); min-height: min(460px, calc(100% - var(--g2))); margin-top: var(--g2); border: 1px solid var(--line); border-radius: var(--r-card); }
+/* #217 review: ở layout xếp dọc (≤ 1180px) khung cao theo nội dung, nên min() ở trên ra số nhỏ (317 px ở 1024×700) và hộp thấp hơn main.
+   Đặt min-height theo số dòng giấy: lề trên + N dòng 28 px + 2 px viền; khung tự cao thêm để chứa hộp, nên không cuộn.
+   ≤ 1180px: 16 dòng (482 px, main 474 px). ≤ 767px: 12 dòng (370 px, main 372 px), không thấp hơn 56vh của main */
+@media (max-width: 1180px) { :where([data-ds="calm"]) .pane-notes .notes-area { min-height: calc(var(--pt, 32px) + 16 * var(--rl, 28px) + 2px); } }
+@media (max-width: 767px) { :where([data-ds="calm"]) .pane-notes .notes-area { min-height: max(56vh, calc(var(--pt, 32px) + 12 * var(--rl, 28px) + 2px)); } }
 /* #191: Ghi chú của tôi nền trơn ở mọi lúc (trước chỉ khi đang ghi): dòng kẻ của screens.css tranh chỗ với chữ ở cả hai theme */
 .notes-area { background: var(--surface); }
 /* Bản tóm tắt: tài liệu, dòng tối đa 64ch */

@@ -105,6 +105,16 @@ test.describe('#215 hộp vừa khung', () => {
       expect(m.aRight).toBeLessThanOrEqual(m.bRight + 0.5);
     });
   }
+  // #217 review: ở layout xếp dọc (≤ 1180px) hộp không được thấp hơn main (1024×700: 474 px, 360×640: 56vh)
+  for (const [w, h] of [[1024, 700], [360, 640]] as const) {
+    test(`${w}×${h}: hộp Ghi chú của tôi cao ≥ 55% khung nhìn, ghi chú 11 dòng không phải cuộn trong ô`, async ({ page }) => {
+      await page.setViewportSize({ width: w, height: h });
+      await open(page, '#/note/' + NOTE, `s.notes.find(n => n.id === ${JSON.stringify(NOTE)}).raw = Array.from({ length: 11 }, (_, i) => 'Line ' + (i + 1)).join('\\n');`);
+      const m = await page.locator('#notes-area').evaluate(el => ({ ch: el.clientHeight, sh: el.scrollHeight }));
+      expect(m.ch, JSON.stringify(m)).toBeGreaterThanOrEqual(Math.floor(h * 0.55));
+      expect(m.sh, JSON.stringify(m)).toBeLessThanOrEqual(m.ch);
+    });
+  }
   test('có khung xem trước ảnh: hộp không tràn ngang, xem trước nằm dưới hộp', async ({ page }) => {
     await open(page, '#/note/' + NOTE, `s.notes.find(n => n.id === ${JSON.stringify(NOTE)}).raw = 'Board\\n![board](media:m-missing1)\\n';`);
     await expect(page.locator('.media-preview')).toBeVisible();
@@ -210,6 +220,28 @@ test.describe('lưới 28 px trong Bản tóm tắt', () => {
     test.info().annotations.push({ type: 'offsets', description: `${p} summary: ${o.map(x => x.toFixed(1)).join(', ')}` });
     for (const d of o) { expect(d, `lệch ${o.join(', ')}`).toBeGreaterThanOrEqual(-1); expect(d).toBeLessThanOrEqual(4); }
   });
+});
+
+test.describe('dòng báo trong Bản tóm tắt (.enh-local)', () => {
+  // #217 review: padding trên dưới 0 làm chữ và nút sát viền 1 px. Giữ khoảng ≥ 6 px và chiều cao bội số 28 px (lưới không lệch)
+  for (const [w, h] of [[1280, 820], [360, 640]] as const) for (const p of ['dotted', 'ruled'] as const) {
+    test(`${w}×${h} ${p}: con đầu cách viền ≥ 6 px, khung cao bội số 28 px`, async ({ page }) => {
+      await page.setViewportSize({ width: w, height: h });
+      await open(page, '#/note/' + NOTE, paperPrep(p) + `const n = s.notes.find(n => n.id === ${JSON.stringify(NOTE)}); n.enhanced.by = { provider: 'local' };`);
+      await page.locator('[data-action="note-tab"][data-value="enhanced"]').click();
+      const box = page.locator('.enhanced > .enh-local').first();
+      await expect(box).toBeVisible();
+      const m = await box.evaluate(el => {
+        const c = getComputedStyle(el); const r = el.getBoundingClientRect();
+        const bt = parseFloat(c.borderTopWidth), bb = parseFloat(c.borderBottomWidth);
+        const kids = [...el.children].map(k => k.getBoundingClientRect());
+        return { h: r.height, top: Math.min(...kids.map(k => k.top)) - (r.top + bt), bottom: (r.bottom - bb) - Math.max(...kids.map(k => k.bottom)) };
+      });
+      expect(m.top, JSON.stringify(m)).toBeGreaterThanOrEqual(6);
+      expect(m.bottom, JSON.stringify(m)).toBeGreaterThanOrEqual(6);
+      expect(Math.abs(m.h / 28 - Math.round(m.h / 28)) * 28, JSON.stringify(m)).toBeLessThanOrEqual(0.5);
+    });
+  }
 });
 
 /* ---------- Contrast chữ trên giấy ≥ 4.5:1 ---------- */

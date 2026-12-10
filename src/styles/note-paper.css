@@ -39,7 +39,13 @@
 :root[data-paper] .pane-notes .enhanced:not(.analysis, .doc-view) .action-row .btn-icon { min-height: var(--rl); height: var(--rl); }
 /* Nút Thêm việc và các dòng báo (tóm tắt trên máy, bản cũ, lời thoại đã sửa) cao hai dòng, để các mục sau vẫn trên lưới */
 :root[data-paper] .pane-notes .enhanced:not(.analysis, .doc-view) .enh-section > div:has(> [data-action="add-action"]) { display: flex; align-items: center; height: calc(2 * var(--rl)); }
-:root[data-paper] .pane-notes .enhanced:not(.analysis, .doc-view) > .enh-local { min-height: calc(2 * var(--rl)); margin: 0; padding-block: 0; box-sizing: border-box; }
+/* #217 review: chữ và nút cách viền 13 px (trước 0 px). Mỗi hàng bên trong cao đúng một dòng (chữ line-height 28 px, nút 28 px, không khoảng giữa hàng);
+   padding trên + dưới + viền 1 px × 2 = 28 px (viền 1 px: Chromium làm tròn 1.5 px xuống 1 px ở màn 1x, nên 1.5 px cho chiều cao khác nhau theo màn). Nên khung cao (số hàng + 1) × 28 px dù chữ xuống dòng, các mục sau vẫn trên lưới */
+:root[data-paper] .pane-notes .enhanced:not(.analysis, .doc-view) > .enh-local { min-height: calc(2 * var(--rl)); margin: 0; padding-block: calc((var(--rl) - 2px) / 2); border-width: 1px; row-gap: 0; line-height: var(--rl); box-sizing: border-box; }
+:root[data-paper] .pane-notes .enhanced:not(.analysis, .doc-view) > .enh-local > span { line-height: var(--rl); }
+/* Biểu tượng đầu dòng: ô cao 28 px (hình vẫn 18 px, ở giữa), vì ở khung hẹp nó nằm một mình một hàng */
+:root[data-paper] .pane-notes .enhanced:not(.analysis, .doc-view) > .enh-local > svg { height: var(--rl); }
+:root[data-paper] .pane-notes .enhanced:not(.analysis, .doc-view) > .enh-local > .btn { min-height: var(--rl); height: var(--rl); padding-block: 0; }
 
 /* ---------- Nền theo kiểu giấy. background-attachment local: dòng kẻ cuộn theo chữ ---------- */
 /* A: lớp 1 là dải đầu trang (che lề trên, vẽ hai vạch), lớp 2 là dòng kẻ 1 px, 2 px dưới đường chân chữ, lớp 3 là giấy */
