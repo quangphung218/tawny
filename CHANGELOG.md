@@ -4,6 +4,13 @@ All notable changes to Tawny are recorded here. The format follows [Keep a Chang
 
 ## [Unreleased]
 
+### Fixed
+
+- Home has the same top spacing as the other screens, so the date and greeting no longer touch the top of the window (#214).
+- A note that is recording shows Recording, also when it has no calendar event (#215).
+- The welcome screen says "whisper.cpp on this computer" once, not twice (#215).
+- Linux and Windows no longer show Connect calendar on Home; the calendar is macOS only (#215).
+
 ## [0.3.0] - 2026-12-10
 
 A calmer Tawny on macOS, Windows and Linux: fewer screens and buttons, transcript editing and import, and signed updates on macOS.

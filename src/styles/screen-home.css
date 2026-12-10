@@ -14,6 +14,10 @@
 .home-strip > .icon { flex: none; width: 18px; height: 18px; }
 .home-strip[hidden] { display: none; }
 
+/* Khổ desktop (≥1024px) bỏ đệm trên của .screen (screens.css); màn khác bù bằng .screen-head hay .editor (var(--s6)).
+   Trang chủ không có .screen-head nên tự bù cùng token, kể cả dải dữ liệu mẫu ở đầu màn (#214). */
+@media (min-width: 1024px) { .screen.home { padding-top: var(--s6); } }
+
 /* Hàng đầu: ngày, lời chào, nút chính duy nhất */
 .home-head { display: flex; align-items: flex-end; justify-content: space-between; flex-wrap: wrap; gap: 16px 24px; margin-bottom: 24px; }
 .home-head > .od-stack { flex: 1 1 280px; min-width: 0; }

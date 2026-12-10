@@ -8,6 +8,7 @@ import { fresh } from '../../src/data/store';
 import { onClick, wipeAll } from '../../src/events/click';
 import { onInput, onSubmit } from '../../src/events/forms';
 import { render } from '../../src/router';
+import { setLocale } from '../../src/i18n';
 import { ob, patchObStatus, renderOnboarding, resetOnboarding } from '../../src/screens/onboarding';
 
 /* #190 Onboarding một màn: owl, 3 câu quyền riêng tư + link chính sách đầy đủ, tên (không bắt buộc), hai thẻ tự dò
@@ -28,6 +29,26 @@ beforeEach(() => {
   render();
 });
 afterEach(() => { delete (window as any).tawny; vi.useRealTimers(); });
+
+describe('#215 thẻ Lời thoại nói "trên máy" một lần', () => {
+  afterEach(() => setLocale('en'));
+  const ready = (lang: string) => {
+    setLocale(lang);
+    state.settings.ai = defaultAI(); state.settings.ai.stt.provider = 'local-stt';
+    resetOnboarding(); document.querySelector('#onboard-root')!.innerHTML = ''; render();
+    return $('#ob-stt')!.textContent!.replace(/\s+/g, ' ');
+  };
+  it('en: whisper.cpp on this computer, ready.', () => {
+    const txt = ready('en');
+    expect(txt).toContain('whisper.cpp on this computer, ready.');
+    expect(txt.match(/on this (computer|device)/g)).toHaveLength(1);
+  });
+  it('vi: whisper.cpp trên máy, sẵn sàng.', () => {
+    const txt = ready('vi');
+    expect(txt).toContain('whisper.cpp trên máy, sẵn sàng.');
+    expect(txt.match(/trên máy/g)).toHaveLength(1);
+  });
+});
 
 describe('một màn chào', () => {
   it('có đủ phần của màn: tiêu đề, 3 câu quyền riêng tư, link chính sách, ô tên, hai thẻ trạng thái, một nút chính; không còn bước', () => {

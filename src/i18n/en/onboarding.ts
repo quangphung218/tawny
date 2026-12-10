@@ -12,7 +12,7 @@ export default {
   namePlaceholder: 'E.g. Alex',
   statusLabel: 'Found on this device',
   'stt.title': 'Transcript',
-  'stt.ready': '{name} on this device, ready.',
+  'stt.ready': '{name}, ready.', // {name} = sttLabel(), which already says "on this computer" (#215)
   'stt.browser': 'Uses the browser’s speech recognition.',
   'stt.needModel': 'Needs the transcription model (~{size} MB), downloaded once.',
   'llm.title': 'Summary',
