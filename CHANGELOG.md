@@ -6,6 +6,8 @@ All notable changes to Tawny are recorded here. The format follows [Keep a Chang
 
 ## [0.3.0] - 2026-12-10
 
+A calmer Tawny on macOS, Windows and Linux: fewer screens and buttons, transcript editing and import, and signed updates on macOS.
+
 ### Added
 
 - macOS updates download in the background, are checked against a signed list, then offer Restart to update; a failed install rolls back (#198).
