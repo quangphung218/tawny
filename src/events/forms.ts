@@ -9,7 +9,7 @@ import { morph } from '../core/morph';
 import { rec, state, ui } from '../core/state';
 import { changeUiLang } from '../core/locale';
 import { t } from '../i18n';
-import { applyTheme } from '../core/theme';
+import { applyPaper, applyTheme } from '../core/theme';
 import { toast } from '../core/toast';
 import { moveNote } from '../data/folders';
 import { noteById, openActionCount } from '../data/query';
@@ -65,6 +65,8 @@ export function onChange(e) {
     case 'setting-select': if (el.dataset.key.startsWith('detect.')) { detectCfg()[el.dataset.key.split('.')[1]] = +el.value; save(); toast(t('common.settingSaved'), 'info', 1500); break; } if (el.dataset.key.startsWith('privacy.')) { privCfg()[el.dataset.key.split('.')[1]] = el.value; save(); toast(t('common.settingSaved'), 'info', 1500); break; } if (el.dataset.key.startsWith('recording.')) { const k = el.dataset.key.split('.')[1]; recCfg()[k] = /^(silenceMin|maxMin|keepDays)$/.test(k) ? +el.value : el.value; save(); if (k === 'keepDays') purgeOldAudio(); if (k === 'quality' || k === 'keepDays') { const id = el.id; render(); const f = $('#' + id); if (f) f.focus(); } toast(t('common.settingSaved'), 'info', 1500); break; }
       if (el.dataset.key === 'uiLang') { const id = el.id; changeUiLang(el.value); const f = $('#' + id); if (f) f.focus(); break; }
       state.settings[el.dataset.key] = el.value; save(); if (el.dataset.key === 'theme') { applyTheme(); render(); const ts = $('#theme-select'); if (ts) ts.focus(); } toast(t('common.settingSaved'), 'info', 1500); break;
+    // Giấy ghi chú (#211): chỉ đổi data-paper trên <html>, không vẽ lại (giữ focus ở thẻ vừa chọn, ghi chú đang mở đổi ngay)
+    case 'setting-paper': state.settings.notePaper = el.value; save(); applyPaper(); toast(t('common.settingSaved'), 'info', 1500); break;
     case 'share-vis': n.share.visibility = el.value; save(); toast(el.value === 'me' ? t('events.share.onlyMe') : t('events.share.updated'), 'info', 1800); break;
   }
 }

@@ -152,8 +152,9 @@ test('dòng gợi ý của bản tóm tắt chỉ hiện lần đầu', async ({
 });
 
 for (const theme of ['light', 'dark'] as const) {
-  test(`#191 Ghi chú của tôi nền trơn, không kẻ dòng (${theme})`, async ({ page }) => {
-    await open(page, '#/note/' + DONE_ID, '', theme);
+  // #211: kẻ dòng trở lại thành lựa chọn (mặc định Dòng chấm); giấy Trơn giữ đúng nền trơn của #191. Các kiểu khác: note-paper.spec.ts
+  test(`#191 giấy Trơn: Ghi chú của tôi nền trơn, không kẻ dòng (${theme})`, async ({ page }) => {
+    await open(page, '#/note/' + DONE_ID, 's.settings.notePaper = "plain";', theme);
     await page.locator('[data-action="note-tab"][data-value="mine"]').click();
     const area = page.locator('.notes-area');
     await expect(area).toBeVisible();

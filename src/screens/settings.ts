@@ -2,7 +2,8 @@ import { diarizeStatusHtml } from '../desktop/diarize-models';
 import { llmLabel, sttLabel } from '../ai/providers';
 import { cal, type CalState } from '../calendar/sync';
 import { aiCfg } from '../config/ai';
-import { dropRemoteModels, REMOTE_HOST_LABEL } from '../config/defaults';
+import type { NotePaper } from '../data/types';
+import { dropRemoteModels, NOTE_PAPERS, notePaper, REMOTE_HOST_LABEL } from '../config/defaults';
 import { detectCfg } from '../config/detect';
 import { acceleratorKeys, DEFAULT_SHORTCUT } from '../config/shortcut';
 import { shortcutCfg, shortcutUi } from '../desktop/shortcut';
@@ -32,6 +33,13 @@ import { aiSectionHtml } from './ai';
 import { templatesSectionHtml } from './templates';
 import { cloudFolder, mdFolderAvailable, mdFolderDir, mdStatus } from '../export/md-folder';
 import { getLocale, intlLocale, LANGUAGE_NAMES, LOCALES, t } from '../i18n';
+
+/** Giấy ghi chú (#211): bốn thẻ radio, mỗi thẻ có ô xem trước vẽ bằng chính giấy đó (styles/note-paper.css, [data-paper] trên ô).
+    Đổi giấy chỉ đặt data-paper trên <html> (events/forms.ts setting-paper), không vẽ lại màn. */
+function paperPickHtml(cur: string) {
+  const card = (p: NotePaper) => `<label class="paper-card"><input class="sr-only" type="radio" name="note-paper" value="${esc(p)}" data-action="setting-paper" ${cur === p ? 'checked' : ''}><span class="paper-swatch" data-paper="${esc(p)}" aria-hidden="true"><i></i><i></i><i></i></span><span class="paper-name">${t(`settings.paper.${p}`)}</span></label>`;
+  return `<fieldset class="settings-row paper-row" aria-describedby="paper-hint"><legend class="sr-only">${t('settings.paper.title')}</legend><div class="od-field"><strong aria-hidden="true">${t('settings.paper.title')}</strong><span id="paper-hint">${t('settings.paper.hint')}</span></div><div class="paper-pick">${NOTE_PAPERS.map(card).join('')}</div></fieldset>`;
+}
 
 /* =====================================================================
    SETTINGS
@@ -64,6 +72,7 @@ export function renderSettings() {
           <form class="od-stack" data-form="account" novalidate style="--od-gap:12px"><div class="field" data-field="name"><label for="acc-name">${t('settings.account.nameLabel')}<span class="req" aria-hidden="true">*</span></label><input class="input" id="acc-name" name="name" value="${esc(s.name)}" required><span class="error">${icon('alert', 'icon icon-sm')}<span>${t('settings.account.nameMissing')}</span></span></div><div><button class="btn btn-sm" type="submit">${icon('check', 'icon icon-sm')}${t('settings.account.saveName')}</button></div></form>
           ${row(t('settings.uiLang.title'), t('settings.uiLang.hint'), sel('ui-lang-select', 'uiLang', t('settings.uiLang.title'), LOCALES.map(l => [l, LANGUAGE_NAMES[l]]), getLocale()))}
           ${row(t('settings.theme.title'), t('settings.theme.hint'), `<label class="sr-only" for="theme-select">${t('settings.theme.title')}</label><select class="input select-inline" id="theme-select" data-action="setting-select" data-key="theme">${opt('system', t('settings.theme.system'), s.theme)}${opt('light', t('settings.theme.light'), s.theme)}${opt('dark', t('settings.theme.dark'), s.theme)}</select>`)}
+          ${paperPickHtml(notePaper(s.notePaper))}
         </section>
         <section class="card settings-section" id="s-mic"><h2>${icon('mic')}${t('settings.nav.mic')}</h2>
           ${row(t('settings.mic.title'), t('settings.mic.hint'), `<label class="sr-only" for="mic-select">${t('settings.mic.title')}</label><select class="input select-inline mic-select" id="mic-select" data-action="setting-select" data-key="recording.micId">${micOptions(rc.micId)}</select>`)}
