@@ -81,4 +81,19 @@ describe('Trang chủ, nút Kết nối lịch', () => {
       expect(cta()).toBeNull();
     });
   });
+
+  // #215: Lịch chỉ có trên macOS (tawny-helper). Linux và Windows không có mục lịch nào để nút dẫn tới.
+  for (const platform of ['linux', 'win32']) {
+    describe(`bản desktop ${platform}`, () => {
+      beforeEach(() => { (window as any).tawny = { platform }; });
+      it('chưa bật lịch nào, hay dữ liệu cũ có macos/google bật: không hiện nút Kết nối lịch', () => {
+        for (const c of <Record<string, boolean>[]>[{}, { google: false, outlook: false }, { google: true, outlook: true }, { macos: true }]) {
+          home(c);
+          expect(document.querySelector('#today-title')).not.toBeNull();
+          expect(cta()).toBeNull();
+          expect(document.querySelector('#view')!.textContent).not.toContain('Connect calendar');
+        }
+      });
+    });
+  }
 });

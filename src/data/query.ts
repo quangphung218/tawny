@@ -26,9 +26,10 @@ export function dateGroup(iso) {
   if (diff <= 7) return t('data.date.thisWeek'); if (diff <= 30) return t('data.date.thisMonth'); return t('data.date.earlier');
 }
 export function meetingStatus(n) {
+  /* Đang ghi đúng ghi chú này thì luôn 'live', kể cả ghi chú không gắn lịch hay của ngày khác (#215) */
+  if (rec.active && rec.noteId === n.id) return 'live';
   if (!n.calendar || n.date !== todayISO()) return n.enhanced ? 'done' : (n.raw || n.transcript.length ? 'raw' : 'empty');
   const cur = nowMinutes();
-  if (rec.active && rec.noteId === n.id) return 'live';
   if (minutesOf(n.end) <= cur) return n.enhanced ? 'done' : 'raw';
   /* Đã tới giờ bắt đầu, chưa tới giờ kết thúc, chưa ghi: 'ongoing' (#168), để "Sắp bắt đầu" không đếm ngược ra số âm */
   if (minutesOf(n.start) <= cur) return 'ongoing';

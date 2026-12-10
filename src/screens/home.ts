@@ -1,5 +1,5 @@
 import { calendarLinked } from '../config/defaults';
-import { isDesktop } from '../config/platform';
+import { isDesktop, macOnlyHidden } from '../config/platform';
 import { nowMinutes, todayISO } from '../core/clock';
 import { esc, icon, MOD_LABEL } from '../core/dom';
 import { fmtDate } from '../core/format';
@@ -41,7 +41,8 @@ export function renderHome() {
   const rawCount = state.notes.filter(n => !n.enhanced && (n.raw.trim() || n.transcript.length)).length;
   const fr = state.settings.firstRun;
   const next = nextMeeting(today);
-  const calLink = calendarLinked(state.settings.calendars, isDesktop()) ? '' : `<a class="link-btn" href="#/settings#detect">${t('home.connectCalendar')}</a>`;
+  // Lịch chỉ có trên bản macOS (tawny-helper); Linux và Windows không có gì để kết nối (#215)
+  const calLink = macOnlyHidden() || calendarLinked(state.settings.calendars, isDesktop()) ? '' : `<a class="link-btn" href="#/settings#detect">${t('home.connectCalendar')}</a>`;
   return `<section class="screen home" aria-labelledby="home-title">
     ${fr && sampleNotes().length ? sampleBanner() : ''}${modelStrip()}
     <div class="home-head">

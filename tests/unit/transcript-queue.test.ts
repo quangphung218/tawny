@@ -310,7 +310,7 @@ describe('màn chào (#190): thẻ Lời thoại tự dò model chép lời', ()
     setRow(row({ state: 'downloading', have: 95e6, total: 190e6 }));
     expect(stt().textContent).toContain('Downloading the speech model… 50%');
     setRow(row({ state: 'ready', active: true }));
-    expect(stt().textContent).toContain('on this device, ready.');
+    expect(stt().textContent).toContain('whisper.cpp on this computer, ready.'); // #215: nói "on this" một lần
     expect(stt().querySelector('.ob-stat-icon.is-ok')).not.toBeNull();
   });
 
