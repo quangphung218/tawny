@@ -1,31 +1,19 @@
 // @vitest-environment node
-import { existsSync, lstatSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, unlinkSync, writeFileSync } from 'node:fs';
+import { lstatSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { afterEach, beforeEach, expect, it } from 'vitest';
+import { afterEach, expect, it } from 'vitest';
 import { MdFolder, type MdSyncNote, type MdSyncResult } from '../../electron/md-folder-core';
+import { MdFolder as MdFolderSync } from './fixtures/md-folder-core-sync';
 
 /* #216: lần ghi đầu chạy async, không chặn main process. Kết quả trên đĩa phải giống hệt bản đồng bộ cũ.
    Kịch bản dưới chạy qua trùng tên, đổi tên, chỉ khác hoa thường (#193), tiêu đề "(n)", xoá vào .trash/, giữ lại (held), nhận lại
-   theo tawny_id, ảnh, file lạ của người dùng. Sau mỗi bước chụp kết quả sync, cây file (cả file tạm) và chỉ mục, rồi so với
-   fixtures/md-folder-golden.json. Fixture chụp từ bản đồng bộ cũ (f0a6ae3), một bản cho ổ không phân biệt hoa thường (APFS mặc định,
-   "ci") và một bản cho ổ phân biệt hoa thường (ext4 trên CI Linux, "cs"; chụp trên ổ APFS case-sensitive).
-   Chụp lại (chỉ khi cố ý đổi hành vi): MD_GOLDEN_WRITE=1 npx vitest run tests/unit/md-folder-golden.test.ts */
+   theo tawny_id, ảnh, file lạ của người dùng. Sau mỗi bước chụp kết quả sync, cây file (cả file tạm) và chỉ mục.
+   Bản cũ (fixtures/md-folder-core-sync.ts, nguyên văn f0a6ae3) và bản mới chạy cùng kịch bản trên hai thư mục cùng ổ, nên cùng luật
+   hoa thường (APFS trên macOS, ext4 trên CI Linux). */
 
-const FIXTURE = path.join(__dirname, 'fixtures', 'md-folder-golden.json');
-let tmp = '', dir = '', storeFile = '', md: MdFolder;
-beforeEach(() => {
-  tmp = realpathSync(mkdtempSync(path.join(tmpdir(), 'tawny-md-golden-')));
-  dir = path.join(tmp, 'vault'); mkdirSync(dir);
-  storeFile = path.join(tmp, 'userData', 'md-folder.json');
-  md = new MdFolder(storeFile); md.pick(dir);
-});
-afterEach(() => { rmSync(tmp, { recursive: true, force: true }); });
-
-function caseSensitive(d: string) {
-  const p = path.join(d, '.case-probe'); writeFileSync(p, '');
-  try { return !existsSync(path.join(d, '.CASE-PROBE')); } finally { unlinkSync(p); }
-}
+const temps: string[] = [];
+afterEach(() => { for (const t of temps.splice(0)) rmSync(t, { recursive: true, force: true }); });
 
 const fm = (id: string) => `---\ntawny_id: "${id}"\n---\n`;
 type N = MdSyncNote;
@@ -46,11 +34,16 @@ function tree(d: string, pre = ''): Record<string, string> {
   }
   return out;
 }
-const index = () => { const s = JSON.parse(readFileSync(storeFile, 'utf8')); s.dir = s.dir === dir ? '<dir>' : s.dir; return s; };
 
+interface Impl { pick(d: string): string; reset(): void; sync(d: string, n: N[], a?: boolean): MdSyncResult | Promise<MdSyncResult> }
 type Step = { step: string; results: MdSyncResult[]; tree: Record<string, string>; index: unknown };
 
-async function scenario(): Promise<Step[]> {
+async function scenario(make: (storeFile: string) => Impl): Promise<Step[]> {
+  const tmp = realpathSync(mkdtempSync(path.join(tmpdir(), 'tawny-md-golden-'))); temps.push(tmp);
+  const dir = path.join(tmp, 'vault'); mkdirSync(dir);
+  const storeFile = path.join(tmp, 'userData', 'md-folder.json');
+  let md = make(storeFile); md.pick(dir);
+  const index = () => { const s = JSON.parse(readFileSync(storeFile, 'utf8')); s.dir = s.dir === dir ? '<dir>' : s.dir; return s; };
   const steps: Step[] = [];
   let results: MdSyncResult[] = [];
   const call = async (notes: N[], allowTrash = false) => { const r = await md.sync(dir, notes, allowTrash); results.push(r); return r; };
@@ -89,12 +82,12 @@ async function scenario(): Promise<Step[]> {
   await twoPass(notes); snap('delete it again');
 
   // Chỉ mục mất: nhận lại theo tawny_id, không sinh " (2)"
-  md.reset(); md = new MdFolder(storeFile); md.pick(dir);
+  md.reset(); md = make(storeFile); md.pick(dir);
   notes = notes.map(n => n.id === 'f' ? note('f', 'A', 'sửa sau khi mất chỉ mục') : n);
   await twoPass(notes); snap('index lost, adopt by tawny_id');
 
   // Mở lại app (chỉ mục đọc từ đĩa), không đổi gì: không ghi
-  md = new MdFolder(storeFile);
+  md = make(storeFile);
   await twoPass(notes); snap('reopen, nothing changed');
 
   // Dữ liệu mẫu thay dữ liệu thật: giữ lại (held); người dùng đồng ý thì chuyển hết vào .trash/
@@ -104,16 +97,15 @@ async function scenario(): Promise<Step[]> {
   return steps;
 }
 
-it('cây file, chỉ mục và kết quả sync giống hệt bản đồng bộ cũ (golden)', async () => {
-  const mode = caseSensitive(tmp) ? 'cs' : 'ci';
-  const got = await scenario();
-  if (process.env.MD_GOLDEN_WRITE === '1') {
-    const all = existsSync(FIXTURE) ? JSON.parse(readFileSync(FIXTURE, 'utf8')) : {};
-    all[mode] = got; mkdirSync(path.dirname(FIXTURE), { recursive: true });
-    writeFileSync(FIXTURE, JSON.stringify(all, null, 1) + '\n');
-  }
-  const want = JSON.parse(readFileSync(FIXTURE, 'utf8'))[mode];
-  expect(want, `fixture thiếu bản "${mode}"`).toBeTruthy();
-  expect(got.map(s => s.step)).toEqual(want.map((s: Step) => s.step));
+it('cây file, chỉ mục và kết quả sync giống hệt bản đồng bộ cũ', async () => {
+  const want = await scenario(f => new MdFolderSync(f));
+  const got = await scenario(f => new MdFolder(f));
+  expect(got.map(s => s.step)).toEqual(want.map(s => s.step));
   for (let i = 0; i < want.length; i++) expect(got[i], want[i].step).toEqual(want[i]);
+  // Kịch bản có chạm đủ các nhánh: đổi tên, .trash, held, ảnh, nhận lại
+  const all = want.flatMap(s => s.results).filter(r => r.ok) as Extract<MdSyncResult, { ok: true }>[];
+  expect(all.some(r => r.renamed.length)).toBe(true);
+  expect(all.some(r => r.trashed.length)).toBe(true);
+  expect(all.some(r => r.held)).toBe(true);
+  expect(Object.keys(want[0].tree)).toContain('assets/img-1.png');
 });

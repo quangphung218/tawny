@@ -1,6 +1,8 @@
 import { randomUUID } from 'node:crypto';
 import { closeSync, constants, fsyncSync, lstatSync, mkdirSync, openSync, readdirSync, readFileSync, readSync, realpathSync, renameSync, rmdirSync, rmSync, unlinkSync, writeSync } from 'node:fs';
+import { open } from 'node:fs/promises';
 import path from 'node:path';
+import { setImmediate as nextTurn } from 'node:timers/promises';
 
 /* Bản Markdown của mọi ghi chú trong một thư mục người dùng chọn (#165). Phần không dùng Electron (test bằng thư mục tạm);
    IPC và hộp chọn thư mục ở electron/md-folder.ts.
@@ -19,7 +21,18 @@ import path from 'node:path';
    - Không ghi đè file không thuộc chỉ mục: tên đã có file lạ thì thêm " (2)", " (3)"… File có front matter `tawny_id` đúng id ghi chú
      thì nhận lại (chỉ mục mất, tắt rồi bật lại, cài lại app), không sinh bản trùng.
    - Một lần đồng bộ mà chuyển hơn nửa chỉ mục (và hơn TRASH_HOLD_MIN file) vào `.trash/` thì giữ lại, trả `held` để renderer hỏi:
-     state trong app có thể là dữ liệu dự phòng (kho hỏng, dữ liệu mẫu, khôi phục bản sao lưu cũ) và bản Markdown là bản cuối còn lại. */
+     state trong app có thể là dữ liệu dự phòng (kho hỏng, dữ liệu mẫu, khôi phục bản sao lưu cũ) và bản Markdown là bản cuối còn lại.
+
+   Không chặn tiến trình chính (#216): lần ghi đầu (bật, chọn thư mục mới, khôi phục) ghi hàng nghìn file, mỗi file một fsync (~5 ms).
+   sync() chạy async: ghi file bằng fs/promises (open, write, fsync chạy trên threadpool của libuv), phần còn lại đồng bộ (lstat,
+   rename, đọc 4 KB đầu) chia lát SLICE_MS rồi nhường event loop. Thứ tự các bước và kết quả trên đĩa giống bản đồng bộ cũ
+   (tests/unit/md-folder-golden.test.ts). Mất điện: giống bản cũ, mỗi file fsync trước khi rename, file đích là bản cũ hoặc bản mới đủ.
+   Vì sync nhường event loop nên các lệnh khác chen được vào giữa:
+   - Các lần sync xếp hàng (chain), một lần chạy một lúc. Lần sau so hash nên không ghi lại file lần trước đã ghi.
+   - stop() (tắt) và pick() thư mục khác tăng gen; reset() và wipe() bỏ store. Lần sync đã nhận trước đó dừng ở điểm kiểm kế
+     tiếp: không ghi thêm vào thư mục cũ, file tạm đang ghi thì bỏ (kiểm ngay trước rename, không có await giữa kiểm và rename).
+     Dừng vì stop() thì chỉ mục vẫn là của thư mục này: lưu lại, hash chỉ đổi cho file đã ghi xong.
+   - Thư mục bị đổi thành symlink hay bị xoá giữa chừng: dừng ở điểm kiểm kế tiếp, trả missing. */
 
 export interface MdEntry { name: string; hash: string }
 export interface MdStore { dir: string; files: Record<string, MdEntry>; assets: string[]; trashed: string[] }
@@ -34,6 +47,8 @@ export const ASSETS = 'assets';
 export const TRASH_HOLD_MIN = 2;
 const NAME_MAX_BYTES = 200;
 const ASSET_RE = /^[A-Za-z0-9_-]{1,64}\.(png|jpg|webm)$/;
+/** Phần đồng bộ của sync chạy tối đa chừng này (ms) rồi nhường event loop (#216) */
+export const SLICE_MS = 10;
 
 /** Tên file (không đuôi) từ ngày và tiêu đề: an toàn trên macOS, Windows, Linux */
 export function fileBase(date: string, title: string): string {
@@ -67,6 +82,21 @@ export function writeAtomic(dir: string, name: string, data: string | Uint8Array
   try { renameSync(tmp, path.join(dir, name)); } catch (e) { rmSync(tmp, { force: true }); throw e; }
 }
 
+/** Như writeAtomic nhưng không chặn event loop (#216): open, write, fsync, close chạy async. alive() được gọi ngay trước rename
+    (cùng một lượt event loop với rename): false thì xoá file tạm, không rename, trả false. */
+export async function writeAtomicAsync(dir: string, name: string, data: string | Uint8Array, alive: () => boolean): Promise<boolean> {
+  const tmp = path.join(dir, `.tawny-${randomUUID()}.tmp`);
+  const fh = await open(tmp, constants.O_WRONLY | constants.O_CREAT | constants.O_EXCL | (constants.O_NOFOLLOW || 0), 0o644);
+  try {
+    const buf = typeof data === 'string' ? Buffer.from(data, 'utf8') : Buffer.from(data);
+    await fh.write(buf, 0, buf.length); await fh.sync();
+  } catch (e) { await fh.close().catch(() => {}); rmSync(tmp, { force: true }); throw e; }
+  await fh.close();
+  if (!alive()) { rmSync(tmp, { force: true }); return false; }
+  try { renameSync(tmp, path.join(dir, name)); } catch (e) { rmSync(tmp, { force: true }); throw e; }
+  return true;
+}
+
 /** `tawny_id` trong front matter của file (đọc 4 KB đầu); không có thì '' */
 export function idOfFile(file: string): string {
   let fd = -1;
@@ -83,6 +113,14 @@ export function idOfFile(file: string): string {
 
 export class MdFolder {
   private store: MdStore | null = null;
+  /** Phần đồng bộ chạy tối đa chừng này (ms) rồi nhường event loop. Test đặt 0 để dừng đúng ở từng điểm kiểm. */
+  static sliceMs = SLICE_MS;
+  /** Tăng khi lần sync đã nhận không còn được ghi: stop, chọn thư mục khác (#216) */
+  private gen = 0;
+  /** Đã tắt (stop) và chưa chọn lại thư mục: sync tới sau (IPC đã gửi trước khi renderer biết) không ghi */
+  private stopped = false;
+  /** Các lần sync xếp hàng, một lần chạy một lúc */
+  private chain: Promise<unknown> = Promise.resolve();
   constructor(private storeFile: string) {}
 
   read(): MdStore | null {
@@ -107,7 +145,9 @@ export class MdFolder {
   /** Thư mục vừa chọn (đường dẫn thật). Cùng thư mục thì giữ chỉ mục; thư mục khác thì chỉ mục mới. */
   pick(real: string): string {
     const cur = this.read();
-    if (!cur || cur.dir !== real) this.store = { dir: real, files: {}, assets: [], trashed: [] };
+    // Cùng thư mục: lần sync đang chạy ghi tiếp (cùng chỉ mục). Thư mục khác: lần sync đang chạy dừng.
+    if (!cur || cur.dir !== real) { this.store = { dir: real, files: {}, assets: [], trashed: [] }; this.gen++; }
+    this.stopped = false;
     this.save();
     return real;
   }
@@ -118,6 +158,8 @@ export class MdFolder {
   }
   /** Xoá toàn bộ dữ liệu (#93): bỏ chỉ mục (chứa tiêu đề ghi chú) */
   reset() { this.store = null; rmSync(this.storeFile, { force: true }); }
+  /** Tắt (#216): lần sync đang chạy hay đang xếp hàng dừng, không ghi thêm. Chỉ mục giữ (bật lại không sinh bản trùng). */
+  stop() { this.gen++; this.stopped = true; }
 
   private root(dir: string): string | null {
     try { const real = realpathSync(dir); const st = lstatSync(real); return real === dir && st.isDirectory() ? real : null; } catch { return null; }
@@ -146,13 +188,35 @@ export class MdFolder {
     }
   }
 
-  sync(dir: string, notes: MdSyncNote[], allowTrash = false): MdSyncResult {
+  /** Đồng bộ thư mục với danh sách ghi chú. Không chặn event loop; các lần gọi xếp hàng (#216). */
+  sync(dir: string, notes: MdSyncNote[], allowTrash = false): Promise<MdSyncResult> {
+    const gen = this.gen;
+    const run = this.chain.then(() => this.syncNow(gen, dir, notes, allowTrash));
+    this.chain = run.catch(() => undefined);
+    return run;
+  }
+
+  private async syncNow(gen: number, dir: string, notes: MdSyncNote[], allowTrash: boolean): Promise<MdSyncResult> {
     const s = this.read();
-    if (!s || s.dir !== dir) return { ok: false, kind: 'not-picked' };
+    if (this.stopped || this.gen !== gen || !s || s.dir !== dir) return { ok: false, kind: 'not-picked' };
     const root = this.root(dir);
     if (!root) return { ok: false, kind: 'missing' };
     const out = { ok: true as const, written: [] as string[], renamed: [] as string[], trashed: [] as string[], need: [] as string[], held: 0, failed: [] as string[] };
     const incoming = new Set(notes.map(n => n.id));
+
+    /** Lần sync này còn được ghi không: chưa tắt, chưa đổi thư mục, chưa xoá chỉ mục; thư mục vẫn là đường dẫn thật lúc chọn */
+    let lost: MdFail | null = null;
+    const alive = () => {
+      if (!lost && (this.gen !== gen || this.store !== s)) lost = 'not-picked';
+      if (!lost && this.root(dir) !== root) lost = 'missing';
+      return !lost;
+    };
+    /** Điểm kiểm đầu mỗi vòng: phần đồng bộ chạy quá SLICE_MS thì nhường event loop; rồi kiểm alive */
+    let slice = performance.now();
+    const step = async () => {
+      if (performance.now() - slice >= MdFolder.sliceMs) { await nextTurn(); slice = performance.now(); }
+      return alive();
+    };
 
     // Ghi chú không còn: chuyển file vào .trash/ (giữ lại nếu quá nhiều cùng lúc)
     const gone = Object.keys(s.files).filter(id => !incoming.has(id));
@@ -160,6 +224,7 @@ export class MdFolder {
     else if (gone.length) {
       const trash = this.sub(root, TRASH);
       for (const id of gone) {
+        if (!(await step())) break;
         const name = s.files[id].name; const from = path.join(root, name); const st = lst(from);
         if (!st || !st.isFile()) { delete s.files[id]; continue; }
         if (!trash) { out.failed.push(id); continue; }
@@ -173,24 +238,28 @@ export class MdFolder {
 
     const taken = new Map<string, string>(Object.entries(s.files).map(([id, e]) => [key(e.name), id]));
     let adopt: Map<string, string> | null = null;
-    const adoptable = () => {
+    const adoptable = async () => {
       if (adopt) return adopt;
-      adopt = new Map();
+      const found = new Map<string, string>(); adopt = found;
       let names: string[] = []; try { names = readdirSync(root); } catch { /* đọc không được: không nhận lại */ }
       for (const name of names) {
+        if (!(await step())) break;
         if (!/\.md$/i.test(name) || name.startsWith('.')) continue;
         const p = path.join(root, name); if (!lst(p)?.isFile()) continue;
-        const id = idOfFile(p); if (id && !adopt.has(id)) adopt.set(id, name);
+        const id = idOfFile(p); if (id && !found.has(id)) found.set(id, name);
       }
-      return adopt;
+      return found;
     };
 
     for (const n of notes) {
+      if (lost || !(await step())) break;
       try {
         const base = fileBase(n.date, n.title);
         let e = s.files[n.id];
         if (!e) {
-          const found = adoptable().get(n.id);
+          const found = (await adoptable()).get(n.id);
+          // Quét bị dừng giữa chừng: danh sách nhận lại thiếu, đặt tên mới sẽ giữ chỗ " (2)" cho file đã có
+          if (!alive()) break;
           if (found && !taken.has(key(found))) { e = s.files[n.id] = { name: found, hash: '' }; taken.set(key(found), n.id); }
         }
         if (!e || !nameFits(e.name, base)) {
@@ -205,23 +274,34 @@ export class MdFolder {
         const cur = lst(path.join(root, e.name));
         if (e.hash === n.hash && cur && cur.isFile()) continue;
         if (typeof n.content !== 'string') { out.need.push(n.id); continue; }
-        writeAtomic(root, e.name, n.content);
+        // Dừng giữa lần ghi: file giữ bản cũ, hash giữ giá trị cũ, lần sau ghi lại
+        if (!(await writeAtomicAsync(root, e.name, n.content, alive))) break;
+        const before = e.hash;
         e.hash = n.hash; out.written.push(n.id);
         if (n.assets && n.assets.length) {
           const adir = this.sub(root, ASSETS);
           for (const a of n.assets) {
             if (!adir || !ASSET_RE.test(a.name) || lst(path.join(adir, a.name))) continue;
-            writeAtomic(adir, a.name, a.data); if (!s.assets.includes(a.name)) s.assets.push(a.name);
+            // Dừng khi ảnh chưa ghi xong: trả hash cũ để lần sau ghi lại ghi chú và ảnh
+            if (!(await writeAtomicAsync(adir, a.name, a.data, alive))) { e.hash = before; break; }
+            if (!s.assets.includes(a.name)) s.assets.push(a.name);
           }
         }
       } catch { out.failed.push(n.id); }
+    }
+    if (!lost) alive();
+    if (lost) {
+      // Tắt giữa chừng: chỉ mục vẫn là của thư mục này, lưu để khớp các file đã ghi. Thư mục khác, reset, wipe: không lưu.
+      if (this.store === s) this.save();
+      return { ok: false, kind: lost };
     }
     this.save();
     return out;
   }
 
   /** Xoá toàn bộ dữ liệu: deleteFiles thì xoá đúng các file app đã ghi (ghi chú, ảnh, file trong .trash/), không xoá thư mục của
-      người dùng; rồi bỏ chỉ mục. Trả số file đã xoá. */
+      người dùng; rồi bỏ chỉ mục. Trả số file đã xoá. Lần sync đang chạy dừng nhờ reset() (bỏ store); wipe không có await
+      nên sync không chen được vào giữa lúc xoá. */
   wipe(deleteFiles: boolean): number {
     const s = this.read(); let n = 0;
     const root = s ? this.root(s.dir) : null;

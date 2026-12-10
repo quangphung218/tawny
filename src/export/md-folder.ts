@@ -110,9 +110,12 @@ async function runSync(allowTrash: boolean) {
     docs.set(n.id, { meta: { id: n.id, date: n.date, title: n.title, hash: hashText(content) }, content });
   }
   const metas = [...docs.values()].map(d => d.meta);
+  // Tắt hay đổi thư mục trong lúc chờ (đọc ảnh, tiến trình chính đang ghi, #216): không gửi tiếp, không báo kết quả cũ
+  const moved = () => mdFolderDir() !== dir;
   let r: MdSyncResult;
   try {
     r = await api.sync(dir, metas, allowTrash);
+    if (moved()) return;
     if (r.ok && r.need.length) {
       const need = new Set(r.need);
       const full: MdSyncNote[] = [];
@@ -121,10 +124,12 @@ async function runSync(allowTrash: boolean) {
         const assets = await Promise.all((media.get(m.id) || []).map(async rec => ({ name: assetPath(rec.id, rec.mime).slice('assets/'.length), data: new Uint8Array(await rec.blob.arrayBuffer()) })));
         full.push({ ...m, content: docs.get(m.id)!.content, assets });
       }
+      if (moved()) return;
       const r2 = await api.sync(dir, full, allowTrash);
+      if (moved()) return;
       r = r2.ok ? { ...r2, renamed: [...r.renamed, ...r2.renamed], trashed: [...r.trashed, ...r2.trashed] } : r2;
     }
-  } catch (e) { r = { ok: false, kind: 'unsafe' }; }
+  } catch (e) { if (moved()) return; r = { ok: false, kind: 'unsafe' }; }
   report(r);
   if (r.ok && r.held && !allowTrash && !keepAsked) askTrash(r.held);
 }
@@ -160,6 +165,8 @@ export async function pickMdFolder(): Promise<boolean> {
 /** Tắt: không ghi nữa, file đã ghi giữ nguyên (chỉ mục ở tiến trình chính giữ lại để bật lại không sinh bản trùng) */
 export function turnOffMdFolder() {
   cancelMdSync();
+  // Lần ghi đang chạy ở tiến trình chính dừng (#216: ghi lần đầu kéo dài vài giây)
+  void bridge()?.mdFolder?.stop?.().catch(() => {});
   delete state.settings.mdFolder;
   mdStatus.kind = ''; warned = '';
   save();

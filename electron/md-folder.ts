@@ -46,9 +46,12 @@ export function setupMdFolder(isAppUrl: (url: string) => boolean) {
       case 'sync': {
         const notes = notesArg(args[1]);
         if (!isStr(args[0]) || !notes) throw new Error('Bad request');
+        // async (#216): ghi file không chặn tiến trình chính
         return md().sync(args[0], notes, args[2] === true);
       }
       case 'wipe': return md().wipe(args[0] === true);
+      // Tắt (#216): lần ghi đang chạy dừng, không ghi thêm vào thư mục
+      case 'stop': md().stop(); return null;
       default: throw new Error('Unknown op');
     }
   });

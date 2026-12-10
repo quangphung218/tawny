@@ -133,3 +133,29 @@ test('Xoá toàn bộ, chọn xoá cả bản Markdown: file app đã ghi bị x
   expect(existsSync(dir)).toBe(true);
   expect(existsSync(path.join(run.userData, 'md-folder.json'))).toBe(false);
 });
+
+test('#216: lần ghi lớn không chặn tiến trình chính; tắt (stop qua preload) dừng lần ghi, không ghi thêm file', async () => {
+  const dir2 = path.join(tmp, 'Vault lớn'); mkdirSync(dir2);
+  await app.evaluate(({ dialog }, d) => { (dialog as any).showOpenDialog = async () => ({ canceled: false, filePaths: [d] }); }, dir2);
+  expect(await page.evaluate(() => (window as any).tawny.mdFolder.pick())).toEqual({ dir: dir2 });
+  const count = () => readdirSync(dir2).filter(n => n.endsWith('.md')).length;
+  const N = 600;
+  // Gọi thẳng IPC như lần gửi nội dung của renderer: N ghi chú, mỗi ghi chú một file
+  await page.evaluate(([d, n]) => {
+    const notes = Array.from({ length: n }, (_, i) => ({ id: 'big' + i, date: '2026-12-10', title: 'Ghi chú ' + i, hash: 'h' + i, content: '# x\n' + 'lorem '.repeat(200) }));
+    (window as any).__mdBig = (window as any).tawny.mdFolder.sync(d, notes);
+  }, [dir2, N] as const);
+  await expect.poll(count, SYNC).toBeGreaterThan(10);
+  // Tiến trình chính vẫn trả lời trong lúc ghi (bản cũ chặn suốt lần ghi, ~5 ms mỗi file)
+  let slowest = 0;
+  for (let i = 0; i < 10; i++) { const a = Date.now(); await app.evaluate(() => 1); slowest = Math.max(slowest, Date.now() - a); }
+  expect(count()).toBeLessThan(N);
+  expect(slowest).toBeLessThan(500);
+  await page.evaluate(() => (window as any).tawny.mdFolder.stop());
+  expect(await page.evaluate(() => (window as any).__mdBig)).toEqual({ ok: false, kind: 'not-picked' });
+  const after = count();
+  expect(after).toBeLessThan(N);
+  await page.waitForTimeout(500);
+  expect(count()).toBe(after);
+  expect(readdirSync(dir2).filter(n => n.startsWith('.tawny-'))).toEqual([]);
+});

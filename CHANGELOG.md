@@ -4,6 +4,10 @@ All notable changes to Tawny are recorded here. The format follows [Keep a Chang
 
 ## [Unreleased]
 
+### Fixed
+
+- Turning on the Markdown folder, picking a new folder or restoring a backup no longer freezes the app while thousands of notes are written; turning the folder off stops the write (#216).
+
 ## [0.3.0] - 2026-12-10
 
 A calmer Tawny on macOS, Windows and Linux: fewer screens and buttons, transcript editing and import, and signed updates on macOS.
