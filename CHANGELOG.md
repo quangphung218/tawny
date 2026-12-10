@@ -7,6 +7,11 @@ All notable changes to Tawny are recorded here. The format follows [Keep a Chang
 ### Added
 
 - Use a signed-in Claude Code on your computer for summaries and Q&A, with no API key. It runs with no tools in an empty temporary folder (#213).
+- Settings › General › Note paper: choose Dotted rules (default), Ruled notebook, Dot grid or Plain for My notes and the summary. Text sits on a 28 px line grid (#211).
+
+### Fixed
+
+- The My notes box fits its pane again: the pane no longer scrolls for short notes, and the bottom border shows (#215).
 
 ## [0.3.0] - 2026-12-10
 

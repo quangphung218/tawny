@@ -47,6 +47,9 @@ const NOTES_390_FIXED = ['.notes-layout'];
    phẳng với một dòng nguồn. Đầu trang ngắn hơn nên mọi thứ bên dưới dời lên: ẩn (giữ chỗ) cả .editor. Vẫn so thanh bên,
    thanh trên và thanh dưới. Hành vi do tests/e2e/note-view.spec.ts kiểm, axe do a11y.spec.ts kiểm. */
 const NOTE_186_CHANGED = ['.editor'];
+/* #211: giấy ghi chú (Ghi chú của tôi, Bản tóm tắt nằm trên giấy theo lưới 28 px; Cài đặt › Chung có thêm dòng Giấy ghi chú).
+   Hai vùng đã khác prototype và đã được bỏ qua: .editor (NOTE_186_CHANGED) và .settings-layout (SETTINGS_189), nên không thêm
+   selector mới. Hành vi do tests/e2e/note-paper.spec.ts kiểm. */
 /* T106 làm theo CSV ở bốn chỗ prototype khác: thanh phiên bản ghi "Tạo bởi …" (TT-03) và ẩn "Thử model khác" khi chưa
    Kết nối (SS-01), bảng ⌘K có lệnh Chạy thử phát hiện khi đang ghi (PH-19), nút "Điền lại câu lệnh gốc" (AI-13).
    Không màn nào dưới đây chụp tới các vùng này (ghi chú mở tab Ghi chú tay, bảng ⌘K chưa gõ và không ghi, khối Nâng cao
