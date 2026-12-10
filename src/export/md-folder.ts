@@ -29,6 +29,9 @@ export const mdStatus: { kind: '' | 'missing' | 'not-picked' | 'unsafe' | 'faile
 let warned = '';
 /** Đã hỏi chuyển nhiều file vào .trash/ trong phiên này mà người dùng chọn Giữ: không hỏi lại tới khi mở app lần sau */
 let keepAsked = false;
+/** Tăng mỗi lần bật (#216): lần đồng bộ bắt đầu trước đó không báo kết quả, kể cả khi tắt rồi bật lại đúng thư mục cũ (tắt thì
+    mdFolderDir() đã đổi thành '') */
+let epoch = 0;
 
 export function mdFolderAvailable() { return !!bridge()?.mdFolder; }
 export function mdFolderDir(): string { return (bridge()?.mdFolder && state.settings.mdFolder && state.settings.mdFolder.dir) || ''; }
@@ -95,7 +98,7 @@ export function syncMdFolder(allowTrash = false): Promise<void> {
 }
 
 async function runSync(allowTrash: boolean) {
-  const api = bridge()?.mdFolder; const dir = mdFolderDir();
+  const api = bridge()?.mdFolder; const dir = mdFolderDir(); const ep = epoch;
   if (!api || !dir) return;
   // Kho đang có sự cố: state là dữ liệu dự phòng, không phải dữ liệu thật
   if (storeIssue.kind) return;
@@ -111,7 +114,7 @@ async function runSync(allowTrash: boolean) {
   }
   const metas = [...docs.values()].map(d => d.meta);
   // Tắt hay đổi thư mục trong lúc chờ (đọc ảnh, tiến trình chính đang ghi, #216): không gửi tiếp, không báo kết quả cũ
-  const moved = () => mdFolderDir() !== dir;
+  const moved = () => epoch !== ep || mdFolderDir() !== dir;
   let r: MdSyncResult;
   try {
     r = await api.sync(dir, metas, allowTrash);
@@ -155,7 +158,7 @@ export async function pickMdFolder(): Promise<boolean> {
   const r = await api.pick();
   if (!r) return false;
   if ('error' in r) { toast(t('exporter.md.appData'), 'error', 6000); return false; }
-  state.settings.mdFolder = { dir: r.dir };
+  state.settings.mdFolder = { dir: r.dir }; epoch++;
   warned = ''; keepAsked = false; mdStatus.kind = '';
   save();
   toast(t('exporter.md.on', { dir: esc(r.dir) }), 'success', 4500);

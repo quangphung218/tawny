@@ -352,6 +352,7 @@ Ghi âm, phát hiện app họp và hẹn giờ tự dừng đều chạy trong 
 - Thoát có hạn chót 10 giây, đếm từ `before-quit` đầu tiên (`QUIT_LIMIT_MS`, `createQuitDeadline` trong `electron/window-life.ts`, #137).
   - Nếu renderer không trả lời `beforeunload`, hay một bước `will-quit` không xong, app ghi bước đang dừng vào `userData/logs/quit.log`. Sau đó app ghi Local Storage xuống đĩa rồi gọi `app.exit(0)`.
   - Các tiến trình con (helper, whisper-server, tách người nói) được tắt ở `process.on('exit')`.
+  - Thư mục Markdown (#216): `before-quit` gọi `flushMdFolder()`. Lần ghi đang chạy dừng, chỉ mục được lưu, file tạm đang ghi bị xoá. Bước này chạy đồng bộ, mất vài ms.
   - Hạn 10 giây đủ để chờ viết lại Local Storage (5 giây) và tắt whisper-server (2 giây).
   - Hộp "Ở lại / Vẫn đóng" dừng hạn chót. Nếu chọn Vẫn đóng, hạn chót đếm lại đủ 10 giây. Quy tắc này chỉ áp dụng khi app đang thoát thật. Quy tắc không áp dụng khi tải lại trang hay đóng cửa sổ ngoài macOS.
 - Bấm icon trên Dock (`activate`) hay Mở Tawny trên menubar gọi `showMainWindow()`. Hàm này hiện lại đúng cửa sổ đang ẩn, không tạo cửa sổ thứ hai.

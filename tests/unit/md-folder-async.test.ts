@@ -241,3 +241,108 @@ describe('Xoá toàn bộ giữa chừng (wipe), thư mục bị thay', () => {
     expect(readdirSync(other)).toEqual([]);
   });
 });
+
+describe('app thoát giữa chừng (flush, before-quit) hay bị tắt ngang (crash)', () => {
+  /** Tiêu đề mới cho ghi chú 0..27, xoá ghi chú 28, 29 (vào .trash/): lượt 1 có đổi tên và chuyển vào .trash/ */
+  const before = () => many('x', 30);
+  const after = () => many('x', 28).map(n => note(n.id, 'Đổi ' + n.id.slice(1), 'x'));
+  /** Trạng thái đĩa lúc tiến trình kết thúc: chụp file chỉ mục ngay lúc đó, chờ lần sync cũ dừng hẳn, rồi trả file chỉ mục về bản đã chụp */
+  async function die(p: Promise<MdSyncResult>, beforeDeath: () => void) {
+    beforeDeath();
+    const disk = readFileSync(storeFile, 'utf8');
+    md.stop(); await p;
+    writeFileSync(storeFile, disk);
+  }
+  async function reopenAndCheck() {
+    md = new MdFolder(storeFile);
+    await twoPass(after());
+    expect(md_()).toEqual(after().map(n => `2026-12-08 ${n.title}.md`).sort());
+    for (const f of md_()) expect(readFileSync(path.join(dir, f), 'utf8')).toContain(`tawny_id: "n${f.match(/Đổi (\d+)/)![1]}"`);
+    const s = JSON.parse(readFileSync(storeFile, 'utf8'));
+    expect(ls(path.join(dir, '.trash')).filter(n => n.endsWith('.md')).sort()).toEqual([...s.trashed].sort());
+    expect(s.trashed).toHaveLength(2);
+  }
+
+  it('flush giữa lượt có đổi tên và chuyển vào .trash/: mở lại không có " (2)", không còn file cũ, .trash/ có trong chỉ mục', async () => {
+    await twoPass(before());
+    MdFolder.sliceMs = 0;
+    const p = md.sync(dir, after().map(meta));
+    await until(() => md_().filter(n => n.includes('Đổi')).length >= 3);
+    expect(md_().filter(n => n.includes('Đổi')).length).toBeLessThan(28);
+    await die(p, () => md.flush());
+    MdFolder.sliceMs = SLICE_MS;
+    await reopenAndCheck();
+  });
+
+  it('tắt ngang (không qua flush) giữa lượt đổi tên: chỉ mục đã lưu sau mỗi rename, mở lại không có " (2)"', async () => {
+    await twoPass(before());
+    MdFolder.sliceMs = 0;
+    const p = md.sync(dir, after().map(meta));
+    await until(() => md_().filter(n => n.includes('Đổi')).length >= 3);
+    await die(p, () => {});
+    MdFolder.sliceMs = SLICE_MS;
+    await reopenAndCheck();
+  });
+
+  it('flush khi một file đang ghi dở: file tạm bị xoá ngay', async () => {
+    const p = md.sync(dir, many());
+    await until(() => ls().some(n => n.startsWith('.tawny-')));
+    md.flush();
+    expect(ls().filter(n => n.startsWith('.tawny-'))).toEqual([]);
+    expect(await p).toEqual({ ok: false, kind: 'not-picked' });
+    expect(ls().filter(n => n.startsWith('.tawny-'))).toEqual([]);
+    // flush không tắt hẳn: người dùng huỷ thoát thì lần sync sau vẫn chạy
+    expect(ok(await md.sync(dir, many())).written.length).toBeGreaterThan(0);
+  });
+
+  it('flush giữa lượt ghi lần đầu: mở lại không ghi lại các file đã ghi xong (hash đã lưu)', async () => {
+    await md.sync(dir, many().map(meta));
+    const p = md.sync(dir, many());
+    await until(() => md_().length >= 5);
+    await die(p, () => md.flush());
+    const done = md_().length;
+    expect(done).toBeLessThan(N);
+    md = new MdFolder(storeFile);
+    expect(ok(await md.sync(dir, many().map(meta))).need).toHaveLength(N - done);
+  });
+
+  it('tắt ngang giữa vòng chuyển vào .trash/: chỉ mục biết mọi file đã vào .trash/', async () => {
+    await twoPass(many('x', 10));
+    MdFolder.sliceMs = 0;
+    const p = md.sync(dir, [], true);
+    await nextTurn(); await nextTurn(); await nextTurn();
+    await die(p, () => {});
+    const trashed = ls(path.join(dir, '.trash'));
+    expect(trashed.length).toBeGreaterThan(0);
+    expect(trashed.length).toBeLessThan(10);
+    expect([...JSON.parse(readFileSync(storeFile, 'utf8')).trashed].sort()).toEqual(trashed);
+  });
+
+  it('file tạm còn sót ở gốc và assets/ (lần trước bị tắt ngang) được xoá ở đầu lần sync sau; file khác tên giữ', async () => {
+    mkdirSync(path.join(dir, 'assets'));
+    const t1 = '.tawny-0b6f1c2e-6d3a-4f5b-9c1d-2e3f4a5b6c7d.tmp', t2 = '.tawny-1a2b3c4d-5e6f-4a7b-8c9d-0e1f2a3b4c5d.tmp';
+    writeFileSync(path.join(dir, t1), 'dở'); writeFileSync(path.join(dir, 'assets', t2), 'dở');
+    writeFileSync(path.join(dir, '.tawny-ghi-chu.tmp'), 'của tôi');
+    ok(await md.sync(dir, [note('a', 'A')]));
+    expect(existsSync(path.join(dir, t1))).toBe(false);
+    expect(existsSync(path.join(dir, 'assets', t2))).toBe(false);
+    expect(readFileSync(path.join(dir, '.tawny-ghi-chu.tmp'), 'utf8')).toBe('của tôi');
+  });
+});
+
+describe('vòng chuyển vào .trash/', () => {
+  it('nhường event loop và dừng được giữa chừng: chỉ mục khớp đĩa', async () => {
+    await twoPass(many('x', 10));
+    MdFolder.sliceMs = 0;
+    const p = md.sync(dir, [], true);
+    await nextTurn(); await nextTurn(); await nextTurn();
+    md.stop();
+    expect(await p).toEqual({ ok: false, kind: 'not-picked' });
+    const s = JSON.parse(readFileSync(storeFile, 'utf8'));
+    const trashed = ls(path.join(dir, '.trash'));
+    expect(trashed.length).toBeGreaterThan(0);
+    expect(trashed.length).toBeLessThan(10);
+    expect([...s.trashed].sort()).toEqual(trashed);
+    expect(Object.values<{ name: string }>(s.files).map(e => e.name).sort()).toEqual(md_());
+  });
+});

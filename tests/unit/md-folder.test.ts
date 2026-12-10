@@ -188,7 +188,7 @@ function deferred<T = void>() { let resolve!: (v: T) => void; const promise = ne
 
 describe('#216: tắt hay đổi thư mục trong lúc lần ghi đầu đang chạy', () => {
   const start = () => { state.settings.mdFolder = { dir }; core.pick(dir); };
-  const errorToasts = () => toasts().filter(x => /Markdown/.test(x) && !x.startsWith('Stopped writing'));
+  const errorToasts = () => toasts().filter(x => /Markdown/.test(x) && !x.startsWith('Stopped writing') && !x.startsWith('Keeping a Markdown copy'));
 
   it('tắt khi lần gọi đầu đang chờ tiến trình chính: không gửi lần hai, không ghi file, không báo lỗi; tiến trình chính được báo dừng', async () => {
     state.notes.unshift(own('A'), own('B')); start();
@@ -248,6 +248,25 @@ describe('#216: tắt hay đổi thư mục trong lúc lần ghi đầu đang ch
     gate.resolve(); await p;
     expect(errorToasts()).toEqual([]);
     expect(mdStatus.kind).toBe('');
+  });
+
+  it('tắt rồi bật lại đúng thư mục cũ khi lần gọi đầu đang chờ: không báo lỗi "chọn lại thư mục"', async () => {
+    state.notes.unshift(own('A')); start();
+    const gate = deferred();
+    // Như IPC thật: tiến trình chính nhận lệnh ngay, renderer chờ kết quả
+    api.sync.mockImplementationOnce(async (d: string, notes: any[]) => { const r = core.sync(d, JSON.parse(JSON.stringify(notes))); await gate.promise; return r; });
+    const p = syncMdFolder();
+    await vi.waitFor(() => expect(api.sync).toHaveBeenCalledTimes(1));
+    turnOffMdFolder();
+    const picked = pickMdFolder();
+    await vi.waitFor(() => expect(state.settings.mdFolder).toEqual({ dir }));
+    gate.resolve(); await p; await picked;
+    expect(await api.sync.mock.results[0].value).toEqual({ ok: false, kind: 'not-picked' });
+    expect(errorToasts()).toEqual([]);
+    expect(mdStatus.kind).toBe('');
+    await vi.advanceTimersByTimeAsync(SYNC_DELAY_MS);
+    await vi.waitFor(() => expect(files()).toEqual([`${state.notes[0].date} A.md`]));
+    await settled();
   });
 
   it('chọn thư mục khác khi lần ghi đầu đang chạy: thư mục cũ không có file, thư mục mới cuối cùng đủ file, không báo lỗi', async () => {
