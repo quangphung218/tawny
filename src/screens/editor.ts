@@ -8,7 +8,7 @@ import { isLocalSummary } from '../ai/local-summary';
 import { verMeta, versionData, versionsOf } from '../ai/versions';
 import { aiCfg, LLM_PROVIDERS } from '../config/ai';
 import { CLI_DEFAULT_MODEL, CLI_PROVIDERS, isRemoteModel, REMOTE_HOST_LABEL } from '../config/defaults';
-import { cliBridge } from '../ai/cli';
+import { cliBridge, cliModels } from '../ai/cli';
 import { privCfg } from '../config/privacy';
 import { isDesktop } from '../config/platform';
 import { recCfg } from '../config/recording';
@@ -441,7 +441,13 @@ export function redoModal(n) {
   const lo = privCfg().localOnly;
   local.forEach(pid => { const st = aiCfg().pstatus[pid]; const p = LLM_PROVIDERS.find(x => x.id === pid); const list = st && st.ok && Array.isArray(st.models) ? st.models : (c.provider === pid && c.model ? [c.model] : []); list.forEach(m => { const out = isRemoteModel(aiCfg(), pid, m); if (!(lo && out)) opts.push({ pid, name: out ? t('editor.redo.sentOut', { provider: esc(p.name), host: REMOTE_HOST_LABEL }) : p.name, model: m }); }); });
   // CLI agent đã Kết nối (#213): gửi lời thoại ra ngoài nên không có khi Chỉ trên máy; bản web không chạy được CLI
-  if (!lo && cliBridge()) CLI_PROVIDERS.forEach(pid => { const st = aiCfg().pstatus[pid]; const p = LLM_PROVIDERS.find(x => x.id === pid); if (!p || !st || !st.ok || !Array.isArray(st.models)) return; st.models.forEach(m => opts.push({ pid, name: p.name, model: m, label: m === CLI_DEFAULT_MODEL ? t('aiScreen.cliDefault') : m })); });
+  // Đã Kết nối ít nhất một lần (pstatus có mục). Lần tóm tắt lỗi ghi đè pstatus không còn danh sách model: dùng gợi ý model của lần dò CLI,
+  // rồi tới model đang dùng, để Thử lại bằng model khác vẫn được sau khi đăng nhập xong
+  if (!lo && cliBridge()) CLI_PROVIDERS.forEach(pid => {
+    const st = aiCfg().pstatus[pid]; const p = LLM_PROVIDERS.find(x => x.id === pid); if (!p || !st) return;
+    const list = st.ok && Array.isArray(st.models) ? st.models : cliModels(pid).length ? cliModels(pid) : c.provider === pid && c.model ? [c.model] : [];
+    list.forEach(m => opts.push({ pid, name: p.name, model: m, label: m === CLI_DEFAULT_MODEL ? t('aiScreen.cliDefault') : m }));
+  });
   const used = new Set(versionsOf(n).map(v => v.provider + '|' + v.model));
   openModal({ title: t('editor.ver.redo'), body: opts.length ? `<p class="small muted">${t('editor.redo.intro')}</p>
       <div class="redo-list" id="redo-list">${opts.map(o => `<button class="option-card redo-item" data-action="redo-pick" data-provider="${esc(o.pid)}" data-model="${esc(o.model)}" aria-pressed="false"><strong>${esc(o.label || o.model)}</strong><span>${esc(o.name)}${o.pid === c.provider && o.model === c.model ? ' · ' + t('editor.redo.default') : ''}${used.has(o.pid + '|' + o.model) ? ' · ' + t('editor.redo.hasVersion') : ''}</span></button>`).join('')}</div>`

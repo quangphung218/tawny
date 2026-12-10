@@ -25,6 +25,8 @@ export function loadCli(refresh = false): Promise<CliLlmInfo[]> {
 }
 /** CLI này có trên máy không (theo lần dò gần nhất) */
 export const cliFound = (id: string) => !!(listed && listed.some(c => c.id === id && c.found));
+/** Gợi ý model của CLI theo lần dò gần nhất (rỗng nếu chưa dò hay không tìm thấy) */
+export const cliModels = (id: string) => (listed && listed.find(c => c.id === id && c.found)?.models) || [];
 export const cliVersion = (id: string) => (listed && listed.find(c => c.id === id)?.found?.version) || '';
 /** Đặt lại kết quả dò ở renderer (Dò lại của Agent trên máy, test); lần loadCli sau hỏi lại tiến trình chính */
 export function setCliListed(l: CliLlmInfo[] | null) { listed = l; listing = null; }
@@ -89,5 +91,5 @@ export async function connectCli(pid: string): Promise<{ ok: true; models: strin
     const err = e as CliError;
     return { ok: false, kind: err.kind || 'error', error: err.message, ...(err.detail ? { detail: err.detail } : {}) };
   }
-  return { ok: true, models: info.models, info: t('ai.cli.connected', { provider: nameOf(pid), version: info.found.version }) };
+  return { ok: true, models: info.models, info: t('ai.cli.connected', { provider: nameOf(pid), version: info.found.version.replace(/\s*\([^)]*\)\s*$/, '') }) };
 }
