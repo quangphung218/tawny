@@ -7,6 +7,7 @@ import {
   agentText, baseEnv, BUILTIN_AGENTS, buildArgs, commandOk, commonDirs, diffSnapshots, findOnPath, loginArgv, loginPath, posixShell,
   readVersion, snapshot, splitTemplate, startAgent, type AgentDef, type Changed, type RunHandle, type RunKind,
 } from './agent-runner.js';
+import { cliDef, CLI_ENABLED, CLI_LLMS, cliModelOk, cliPrompt, parseMessages, runCliLlm, type CliLlmResult } from './cli-llm.js';
 import { t } from './i18n.js';
 import { devEnv } from './launch-guard.js';
 import { stopJobsOf } from './window-life.js';
@@ -161,6 +162,42 @@ function reveal(key: string, rel: unknown) {
   return true;
 }
 
+/* ---------- CLI làm model tóm tắt và hỏi đáp (#213) ----------
+   Dùng chung môi trường chạy (runEnv), kết quả dò (detect) và bảng runs với Agent trên máy: Dừng, thoát app, renderer mất đều
+   dừng cả lần chạy này. Không cần cảnh báo lần đầu và thư mục đã chọn: CLI chạy không tool trong thư mục tạm rỗng (electron/cli-llm.ts).
+   Key `<sender>:llm:<id>`: id do renderer tăng mỗi lần gọi, nên tóm tắt 2 model song song và Hỏi đáp chạy cùng lúc được. */
+export interface CliLlmInfo { id: string; found: { path: string; version: string } | null; models: string[]; login: string }
+async function llmList(refresh = false): Promise<CliLlmInfo[]> {
+  if (!supported()) return [];
+  const found = await detect(refresh);
+  return CLI_LLMS.filter(d => CLI_ENABLED.has(d.id)).map(d => ({ id: d.id, found: found.get(d.bin) || null, models: d.models, login: d.login }));
+}
+async function llmRun(key: string, send: (text: string) => void, req: any): Promise<CliLlmResult> {
+  if (!supported()) return { ok: false, kind: 'unsupported' };
+  const def = cliDef(req?.provider); if (!def) return { ok: false, kind: 'unsupported' };
+  const model = req?.model ?? ''; if (!cliModelOk(model)) return { ok: false, kind: 'model' };
+  const messages = parseMessages(req?.messages); if (!messages) return { ok: false, kind: 'error' };
+  if (runs.has(key)) return { ok: false, kind: 'busy' };
+  let stopped = false;
+  const job: Run = { handle: null, cwd: '', changed: [], stop() { stopped = true; job.handle?.stop(); } };
+  runs.set(key, job);
+  try {
+    const e = await runEnv();
+    const file = findOnPath(def.bin, e.dirs);
+    if (!file) { log(`${def.id}: ${def.bin} not found`); return { ok: false, kind: 'missing' }; }
+    if (stopped) return { ok: false, kind: 'stopped' };
+    const t0 = Date.now(); log(`llm start ${def.id} (${path.basename(file)})`);
+    const r = await runCliLlm({
+      def, model, prompt: cliPrompt(messages), tempRoot: app.getPath('temp'), argv: args => argvFor(e, file, args), env: e.env, onText: send,
+      onStart: h => { job.handle = h; if (stopped) h.stop(); },
+    });
+    // Log chỉ có loại kết quả và thời gian, không có prompt hay câu trả lời
+    // Thu hẹp bằng 'kind' in r: tsconfig không bật strict nên không thu hẹp theo ok
+    log(`llm end ${def.id}: ${'kind' in r ? r.kind : 'ok'} after ${Math.round((Date.now() - t0) / 1000)} s`);
+    return 'kind' in r ? { ok: false, kind: r.kind, ...(r.detail ? { detail: r.detail } : {}) } : { ok: true, text: r.text };
+  } finally { runs.delete(key); }
+}
+
 /** Thoát app, xoá dữ liệu: dừng mọi agent đang chạy */
 export function killAgentsNow() { for (const r of [...runs.values()]) r.stop(); }
 function stopAgentsOf(senderId: number) { stopJobsOf(runs, senderId, r => r.stop()); }
@@ -223,6 +260,20 @@ export function setupAgents(isAppUrl: (url: string) => boolean) {
       }
       case 'stop': runs.get(`${e.sender.id}:${Number(args[0])}`)?.stop(); return true;
       case 'reveal': return reveal(`${e.sender.id}:${Number(args[0])}`, args[1]);
+      default: throw new Error('Unknown op');
+    }
+  });
+  ipcMain.handle('tawny:cli-llm', async (e, op: unknown, ...args: unknown[]) => {
+    if (!isAppUrl(e.senderFrame?.url || '')) throw new Error('Not allowed');
+    const id = Number(args[0]); const key = `${e.sender.id}:llm:${id}`;
+    switch (op) {
+      case 'list': return llmList(args[0] === true);
+      case 'run': {
+        if (!Number.isSafeInteger(id)) return { ok: false, kind: 'error' };
+        const send = (text: string) => { if (!e.sender.isDestroyed()) e.sender.send('tawny:cli-llm-out', id, text); };
+        try { return await llmRun(key, send, args[1]); } catch (err) { log(`llm run failed: ${(err as Error).message}`); return { ok: false, kind: 'error' }; }
+      }
+      case 'stop': runs.get(key)?.stop(); return true;
       default: throw new Error('Unknown op');
     }
   });

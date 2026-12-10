@@ -125,6 +125,7 @@ Open **Settings › AI models** (*Cài đặt › Model AI*). The section has th
 | Ollama | Your computer | The Ollama app and a downloaded model |
 | LM Studio | Your computer | LM Studio, a model, and its local server turned on |
 | Google (Gemini), OpenAI, Anthropic | Provider's servers | An API key from the provider |
+| Claude Code (CLI) | Anthropic's servers | The desktop app on macOS or Linux, and Claude Code signed in on your computer |
 
 ### Local and cloud models
 
@@ -152,6 +153,19 @@ LM Studio works the same way. Its default address is `http://localhost:1234/v1`.
 5. Select a model and save.
 
 Tawny encrypts the key in your system keychain. The key field always stays empty. A saved key shows as "Key saved ••••1234". To delete the key, click **Remove key**. Tawny splits long meetings into parts and merges the results, the same as with Ollama. The web build cannot use cloud providers.
+
+### Use Claude Code instead of an API key
+
+If Claude Code is installed and signed in on your computer, Tawny can use it for summaries, action items, titles, *Try another model*, and Q&A. You do not need an API key. This is only in the desktop app on macOS and Linux.
+
+1. Turn off **Local only**. Claude Code sends the transcript to Anthropic.
+2. In **Settings › AI models › Change provider**, choose **Claude Code** under Summary and Q&A. The card shows only when Tawny finds `claude` on your computer.
+3. Click **Connect**. Tawny sends a short test prompt. When it works, the version of Claude Code shows.
+4. Select a model, or **CLI default** to use the model that Claude Code uses by default. Click **Save**.
+
+If Claude Code is not signed in, the error shows the command to run: `claude auth login`. Run it in Terminal, then click **Try again**.
+
+Tawny runs Claude Code with no tools, in an empty temporary folder that it deletes after each run. Claude Code cannot read or change your files. The transcript goes to Claude Code through standard input, never on the command line. **Cancel** stops Claude Code and its child processes within 5 seconds.
 
 **Advanced** in the Summary block has these options:
 

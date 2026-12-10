@@ -6,6 +6,7 @@ export default {
   'stt.deepgramDesc': 'Speaker separation',
   localDesc: 'Runs on this computer, offline',
   'llm.oaiLocalDesc': 'Or llama.cpp, Jan. OpenAI-compatible API',
+  'llm.cliDesc': 'Signed-in CLI, no API key',
   'shortcut.noMainKey': 'Add a main key (letter, number or F1–F24) besides the modifier keys.',
   'shortcut.invalidCombo': 'This combination can’t be used. Choose a letter, number or F1–F24 key with a modifier.',
   'shortcut.dupModifier': 'The combination repeats a modifier key.',

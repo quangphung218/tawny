@@ -204,12 +204,15 @@ export interface StartOpts {
 }
 /** Chạy agent thành nhóm tiến trình riêng (detached) để Dừng gửi SIGINT cho cả tiến trình con của agent. */
 export function startAgent(o: StartOpts): RunHandle {
-  const kill = o.kill || ((pid: number, sig: NodeJS.Signals) => { try { process.kill(-pid, sig); } catch { try { process.kill(pid, sig); } catch { /* đã thoát */ } } });
+  // Nhóm không còn tiến trình nào (ESRCH) thì không gửi riêng cho pid: pid đó có thể đã thuộc tiến trình khác
+  const kill = o.kill || ((pid: number, sig: NodeJS.Signals) => { try { process.kill(-pid, sig); } catch (e) { if ((e as NodeJS.ErrnoException).code === 'ESRCH') return; try { process.kill(pid, sig); } catch { /* đã thoát */ } } });
   let child: ChildProcess; let stopKind: RunKind | undefined; let exited = false;
   let killTimer: NodeJS.Timeout | undefined; let timeout: NodeJS.Timeout | undefined;
   const done = new Promise<RunEnd>(resolve => {
     let ended = false;
-    const end = (r: RunEnd) => { if (ended) return; ended = true; exited = true; clearTimeout(killTimer); clearTimeout(timeout); resolve(r); };
+    // Đã Dừng thì giữ hẹn SIGKILL dù tiến trình chính của agent đã thoát: tiến trình cháu bỏ qua SIGINT và không giữ pipe
+    // vẫn còn trong nhóm sau 'close' (#213)
+    const end = (r: RunEnd) => { if (ended) return; ended = true; exited = true; if (!stopKind) clearTimeout(killTimer); clearTimeout(timeout); resolve(r); };
     try {
       child = spawn(o.argv[0], o.argv[1], { cwd: o.cwd, env: o.env, detached: process.platform !== 'win32', stdio: [o.stdin === null ? 'ignore' : 'pipe', 'pipe', 'pipe'] });
     } catch (e) { end({ code: null, signal: null, kind: 'error', message: (e as Error).message }); return; }
@@ -226,7 +229,8 @@ export function startAgent(o: StartOpts): RunHandle {
     stopKind = kind;
     const pid = child.pid;
     kill(pid, 'SIGINT');
-    killTimer = setTimeout(() => { if (!exited) kill(pid, 'SIGKILL'); }, o.killAfterMs ?? KILL_AFTER_MS);
+    // SIGKILL cả nhóm, không chỉ khi tiến trình chính chưa thoát (ESRCH khi nhóm đã trống thì bỏ qua)
+    killTimer = setTimeout(() => kill(pid, 'SIGKILL'), o.killAfterMs ?? KILL_AFTER_MS);
   }
   return { done, stop: () => stop('stopped'), get pid() { return child?.pid; } };
 }

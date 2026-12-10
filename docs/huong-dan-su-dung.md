@@ -147,6 +147,7 @@ Tawny hỗ trợ các nhà cung cấp sau cho tóm tắt và hỏi đáp:
 | Ollama | Trên máy bạn | Cài app Ollama và tải một model |
 | LM Studio | Trên máy bạn | Cài LM Studio, tải model, bật máy chủ |
 | Google (Gemini), OpenAI, Anthropic | Trên mạng | API key (mã truy cập) lấy ở trang của nhà cung cấp |
+| Claude Code (CLI) | Trên mạng (Anthropic) | Bản desktop cho macOS hoặc Linux, và Claude Code đã đăng nhập trên máy |
 
 ### Riêng tư: trên máy hay trên mạng
 
@@ -183,6 +184,19 @@ LM Studio làm tương tự. Địa chỉ mặc định là `http://localhost:12
 Tawny lưu key trong Keychain của máy. Ô key luôn để trống. Key đã lưu hiện dạng "Đã lưu key ••••1234". Để xoá key, bấm **Xoá key**.
 
 Từ đó, Tóm tắt và Hỏi đáp gọi thẳng model bạn chọn. Với cuộc họp dài, app chia cuộc họp thành nhiều phần, tóm tắt từng phần rồi gộp lại, như với Ollama. Bản web (chạy trong trình duyệt) không gọi được các model trên mạng.
+
+### Dùng Claude Code thay cho API key
+
+Nếu máy đã cài và đăng nhập Claude Code, Tawny dùng được nó mà không cần API key. Claude Code chạy tóm tắt, việc cần làm, tên cuộc họp, **Thử model khác** và Hỏi đáp. Tính năng này chỉ có trên bản desktop cho macOS và Linux.
+
+1. Tắt **Chỉ trên máy**. Claude Code gửi lời thoại lên máy chủ của Anthropic.
+2. Vào **Cài đặt** › **Model AI** › **Đổi nhà cung cấp**. Ở khối Tóm tắt và hỏi đáp, chọn **Claude Code**. Thẻ này chỉ hiện khi Tawny tìm thấy lệnh `claude` trên máy.
+3. Bấm **Kết nối**. Tawny gửi một câu hỏi thử ngắn. Nếu chạy được, màn hình hiện phiên bản Claude Code.
+4. Chọn model, hoặc chọn **Mặc định của CLI** để dùng model mặc định của Claude Code. Bấm **Lưu**.
+
+Nếu Claude Code chưa đăng nhập, hộp lỗi hiện lệnh cần chạy: `claude auth login`. Chạy lệnh đó trong Terminal, rồi bấm **Thử lại**.
+
+Tawny chạy Claude Code không có tool nào, trong một thư mục tạm rỗng và xoá thư mục đó sau mỗi lần chạy. Claude Code không đọc hay sửa được file của bạn. Lời thoại đi vào Claude Code qua đầu vào chuẩn (stdin), không nằm trên dòng lệnh. Nút **Huỷ** dừng Claude Code và các tiến trình con của nó trong vòng 5 giây.
 
 ### Tuỳ chỉnh thêm
 

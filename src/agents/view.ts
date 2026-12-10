@@ -9,6 +9,7 @@ import { t } from '../i18n';
 import { closeModal, confirmModal, openModal } from '../overlays/modal';
 import { bridge, type AgentInfo, type AgentList, type AgentRunResult } from '../platform/bridge';
 import { aiPage, render, route } from '../router';
+import { loadCli, setCliListed } from '../ai/cli';
 import { AGENT_PRESETS, agentPrompt, appendAgentResult, type AgentPreset } from './prompt';
 
 /* ---------- Agent CLI trên máy (#55) ----------
@@ -238,7 +239,8 @@ export function onAgentClick(btn: HTMLElement): boolean {
   const a = btn.dataset.action; const b = bridge();
   switch (a) {
     case 'agent-open': if (btn.dataset.note) void openAgentModal(btn.dataset.note); return true;
-    case 'agent-refresh': void loadAgents(true).then(() => { if (onAiScreen()) render(); }); render(); return true;
+    // Dò lại cũng làm mới thẻ CLI agent trong lưới model tóm tắt (#213): cùng một lượt dò ở tiến trình chính
+    case 'agent-refresh': void loadAgents(true).then(() => { setCliListed(null); return loadCli(); }).then(() => { if (onAiScreen()) render(); }); render(); return true;
     case 'agent-add': editing = { name: '', template: '' }; render(); $('#agent-name')?.focus(); return true;
     case 'agent-edit': {
       const x = listed?.agents.find(y => y.id === btn.dataset.id); if (!x) return true;

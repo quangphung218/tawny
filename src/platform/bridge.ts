@@ -28,6 +28,14 @@ export type AiChatResult =
   | { ok: true; text: string }
   | { ok: false; kind: 'nokey' | 'auth' | 'quota' | 'net' | 'server' | 'busy' | 'ctx' | 'model' | 'unsupported' | 'timeout' | 'incomplete' | 'length' | 'filtered'; status?: number; received?: number };
 
+/** CLI agent làm model (#213, electron/cli-llm.ts). found null: không có trên PATH. login: lệnh đăng nhập gợi ý. */
+export interface CliLlmInfo { id: string; found: { path: string; version: string } | null; models: string[]; login: string }
+export interface CliLlmRequest { provider: string; model: string; messages: { role: string; content: string }[] }
+/** detail: chữ lỗi kỹ thuật của CLI (stderr cuối), chỉ để hiện trong "Chi tiết", không ghi log */
+export type CliLlmResult =
+  | { ok: true; text: string }
+  | { ok: false; kind: 'auth' | 'timeout' | 'empty' | 'missing' | 'version' | 'model' | 'busy' | 'stopped' | 'unsupported' | 'error'; detail?: string };
+
 /** Âm thanh của máy qua tawny-helper (electron/system-audio.ts). missing: app không có helper (quay về getDisplayMedia);
     nodata: helper chạy mà 2 giây không có dữ liệu. */
 export type SysAudioKind = 'missing' | 'permission' | 'unsupported' | 'nodata' | 'error';
@@ -276,6 +284,15 @@ export interface TawnyBridge {
     stop(id: number): Promise<boolean>;
     /** Mở trong Finder một file trong danh sách file đổi của lần chạy id */
     reveal(id: number, file: string): Promise<boolean>;
+  };
+  /** CLI agent làm model tóm tắt và hỏi đáp (#213, electron/agents.ts). Bản web và Windows không có CLI nào. */
+  cliLlm?: {
+    /** CLI có trong app kèm kết quả dò (dùng chung với agents.list, dò một lần mỗi phiên) */
+    list(refresh?: boolean): Promise<CliLlmInfo[]>;
+    /** id: số do renderer tăng mỗi lần gọi; chữ tới dần qua onText */
+    run(id: number, req: CliLlmRequest, onText: (text: string) => void): Promise<CliLlmResult>;
+    /** Dừng: SIGINT cả nhóm tiến trình, 2 giây sau SIGKILL */
+    stop(id: number): Promise<boolean>;
   };
   /** Bản Markdown trong thư mục (#165, electron/md-folder.ts) */
   mdFolder?: {

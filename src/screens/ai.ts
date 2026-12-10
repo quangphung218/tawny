@@ -1,7 +1,8 @@
 import { applyConnect, blockedModelText, isLocalLLM, llmLabel, modelLock, profileOf, provList, provOf, corsHelp, sttLabel, testProvider } from '../ai/providers';
 import { aiCfg } from '../config/ai';
 import { effectivePrompt, isDefaultPrompt } from '../ai/prompts';
-import { isRemoteModel, REMOTE_HOST_LABEL } from '../config/defaults';
+import { CLI_DEFAULT_MODEL, isCli, isRemoteModel, REMOTE_HOST_LABEL } from '../config/defaults';
+import { cliBridge, cliListed, loadCli } from '../ai/cli';
 import { bundledWhisper, isDefaultWhisper, isDesktop, shownWhisperURL } from '../config/platform';
 import { privCfg } from '../config/privacy';
 import { recCfg } from '../config/recording';
@@ -11,7 +12,7 @@ import { toast } from '../core/toast';
 import { save } from '../data/save';
 import { bridge } from '../platform/bridge';
 import { keyMask, keysInKeychain, keyUnreadable } from '../platform/secrets';
-import { render } from '../router';
+import { aiPage, render } from '../router';
 import { getLocale, LANGUAGE_NAMES, t } from '../i18n';
 import { hasModelManager, modelsTableHtml } from '../desktop/whisper-models';
 import { agentsAvailable, agentsSection } from '../agents/view';
@@ -41,7 +42,8 @@ function aiStatusBadge(st, checking = false) {
   return `<span class="badge badge-done">${icon('check', 'icon icon-sm')}${Array.isArray(st.models) ? t('aiScreen.status.connectedModels', { count: st.models.length }) : t('aiScreen.status.connected')}</span>`;
 }
 // Bản web không có tiến trình chính để gọi API đám mây (ai/cloud.ts)
-const needsDesktop = p => p.flow === 'cloud' && !bridge()?.ai;
+// CLI agent (#213) chạy ở tiến trình chính qua bridge().cliLlm
+const needsDesktop = p => (isCli(p.id) ? !cliBridge() : p.flow === 'cloud' && !bridge()?.ai);
 const needsModel = p => p.id !== 'browser' && p.id !== 'local-stt';
 /** Ô chọn model: chỉ mở khi đã kết nối và có danh sách model thật (modelLock); khoá thì ghi lý do ngay dưới ô. */
 function modelSelect(id, name, p, lock, st, cur, found) {
@@ -56,7 +58,7 @@ function modelSelect(id, name, p, lock, st, cur, found) {
   const lo = privCfg().localOnly; const remote = m => isRemoteModel(aiCfg(), p.id, m);
   const blocked = lo && p.id === 'ollama' && !cur ? privCfg().blockedModel : '';
   const warn = gone ? t('aiScreen.modelGone', { model: esc(gone) }) : blocked ? blockedModelText(blocked) : lock.reason;
-  const label = m => remote(m) ? m + t('aiScreen.remoteSuffix', { host: REMOTE_HOST_LABEL }) + (lo ? t('aiScreen.lockedSuffix') : '') : m;
+  const label = m => remote(m) ? m + t('aiScreen.remoteSuffix', { host: REMOTE_HOST_LABEL }) + (lo ? t('aiScreen.lockedSuffix') : '') : isCli(p.id) && m === CLI_DEFAULT_MODEL ? t('aiScreen.cliDefault') : m;
   return `<select class="input" id="${esc(id)}" name="${esc(name)}"${warn ? ` aria-describedby="${esc(hid)}"` : ''}><option value="">${t('aiScreen.pickModel')}</option>${found.map(m => `<option value="${esc(m)}" ${m === cur ? 'selected' : ''}${lo && remote(m) ? ' disabled' : ''}>${esc(label(m))}</option>`).join('')}</select>${warn ? `<div class="ai-err ai-model-warn" id="${esc(hid)}">${icon('alert', 'icon icon-sm')}<span>${warn}</span></div>` : ''}`;
 }
 /** Số model sau khi Kết nối: nhà cung cấp chạy trên máy tách model chạy ở ollama.com ra (#92), không gọi chúng là "trên máy" */
@@ -74,9 +76,12 @@ export function llmDataNote() {
   if (remote) return t('aiScreen.llmNote.remote', { host: REMOTE_HOST_LABEL });
   if (isLocalLLM()) return '';
   const p = provOf('llm'); const st = cfg.pstatus[p.id];
+  if (st && st.ok && isCli(p.id)) return t('aiScreen.llmNote.cli', { provider: esc(p.name), vendor: esc((p as { vendor?: string }).vendor || p.name) });
   return st && st.ok ? t('aiScreen.llmNote.cloud', { provider: esc(p.name) }) : '';
 }
 export function renderAI() {
+  // CLI agent (#213): dò lúc mở màn này lần đầu (dùng chung kết quả dò với Agent trên máy), xong thì vẽ lại để hiện thẻ CLI
+  if (cliBridge() && !cliListed()) void loadCli().then(l => { if (l.length && aiPage()) render(); });
   const cfg = aiCfg(); const lo = privCfg().localOnly; const rc = recCfg();
   const advChangedFor = slot => slot === 'stt' ? (!!rc.vocab || privCfg().cloudSpeech !== 'ask') : (!!(cfg.llm.chat && cfg.llm.chat.on) || Number(cfg.llm.temperature) !== 0.3 || !isDefaultPrompt(cfg.llm.prompt));
   const advOpenFor = slot => (ui.aiAdv && ui.aiAdv[slot] !== undefined) ? ui.aiAdv[slot] : advChangedFor(slot);
@@ -222,6 +227,6 @@ export async function aiTest(btn) {
   // Key đã được kiểm tra và lưu: xoá khỏi ô (morph giữ giá trị khi ô đang focus) để Lưu không bị chặn
   const keyIn = r.ok && $(`#ai-${slot}-key`) as HTMLInputElement; if (keyIn) keyIn.value = '';
   const n = Array.isArray(r.models) ? r.models.length : -1;
-  toast(!r.ok ? (p.flow === 'cloud' ? r.error : t('aiScreen.toast.connectFailed'))
+  toast(!r.ok ? (isCli(p.id) ? t('aiScreen.toast.cliFailed', { provider: esc(p.name) }) : p.flow === 'cloud' ? r.error : t('aiScreen.toast.connectFailed'))
     : n < 0 ? t('aiScreen.toast.connected', { provider: esc(p.name) }) : t('aiScreen.toast.connectedModels', { provider: esc(p.name), count: n }) + (n && !model ? t('aiScreen.toast.pickOne') : ''), r.ok ? 'success' : 'error', 3500);
 }

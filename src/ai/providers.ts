@@ -1,5 +1,5 @@
 import { aiCfg, LLM_PROVIDERS, STT_PROVIDERS } from '../config/ai';
-import { REMOTE_HOST_LABEL, remoteTagNames } from '../config/defaults';
+import { isCli, REMOTE_HOST_LABEL, remoteTagNames } from '../config/defaults';
 import { bundledWhisper, isDesktop, shownWhisperURL, whisperEndpoint, whisperOnDevice } from '../config/platform';
 import { detailsHtml } from '../core/details';
 import { esc } from '../core/dom';
@@ -7,6 +7,7 @@ import { SpeechRec } from '../transcript/speech';
 import { WHISPER_CMD, whisperPing } from '../transcript/whisper';
 import { deleteKey, getWebKey, hasKey, keyHint, keysInKeychain, keyUnreadable, setKey } from '../platform/secrets';
 import { t } from '../i18n';
+import { cliBridge, cliFound, connectCli, loginOf, type CliError } from './cli';
 import { connectCloud } from './cloud';
 import { ollamaTags, openaiModels } from './http';
 
@@ -14,8 +15,12 @@ import { ollamaTags, openaiModels } from './http';
    MODEL AI — nhà cung cấp, cấu hình đang dùng, thử kết nối
    ===================================================================== */
 export function sttLabel(a = aiCfg()) { const s = a.stt; const p = STT_PROVIDERS.find(x => x.id === s.provider) || STT_PROVIDERS[0]; return p.id === 'browser' ? t('ai.stt.browser') : p.id === 'local-stt' ? t('ai.stt.local') : `${p.name} · ${s.model || p.models[0] || ''}`; }
-/** Nhà cung cấp chọn được (bỏ mục ẩn) */
-export function provList(slot) { return (slot === 'stt' ? STT_PROVIDERS : LLM_PROVIDERS).filter(p => !('hidden' in p && p.hidden)); }
+/** Nhà cung cấp chọn được (bỏ mục ẩn). CLI agent (#213) chỉ có ở bản desktop và khi dò thấy trên máy; đang dùng thì vẫn hiện
+    (CLI bị gỡ sau khi chọn: thẻ còn đó để người dùng thấy và đổi). */
+export function provList(slot) {
+  const cur = slot === 'llm' ? aiCfg().llm.provider : '';
+  return (slot === 'stt' ? STT_PROVIDERS : LLM_PROVIDERS).filter(p => !('hidden' in p && p.hidden) && (!isCli(p.id) || (!!cliBridge() && (cliFound(p.id) || p.id === cur))));
+}
 export function provOf(slot) { const c = aiCfg()[slot]; return provList(slot).find(p => p.id === c.provider) || provList(slot)[0]; }
 // key chỉ có ở bản web (hoặc desktop chưa mã hoá được); key trong Keychain không về renderer, chỉ có hasKey và hint.
 // Không có model mặc định: chưa chọn thì model rỗng.
@@ -43,6 +48,8 @@ export function corsHelp(pid) {
 }
 export async function testProvider(slot, p, prof) {
   const base = (prof.endpoint || p.endpoint || '').trim().replace(/\/+$/, '');
+  // CLI agent (#213): không có key hay địa chỉ; Kết nối chạy một prompt nhỏ để biết CLI đã đăng nhập. error là HTML như các nhánh khác
+  if (isCli(p.id)) { const r = await connectCli(p.id); return 'error' in r ? { ok: false, kind: r.kind, error: cliErrorHtml({ message: r.error, kind: r.kind, provider: p.id, detail: r.detail }) } : { ok: true, models: r.models, info: r.info }; }
   if (p.flow === 'cloud') {
     if (!prof.key && !prof.hasKey) return { ok: false, kind: 'nokey', error: t(keyUnreadable(p.id) ? 'ai.cloud.keyUnreadable' : 'ai.cloud.nokey', { provider: esc(p.name) }) };
     // prof.key là key vừa dán; rỗng thì tiến trình chính dùng key đã lưu trong Keychain.
@@ -142,8 +149,17 @@ export function streamErrorText(e, name = provOf('llm').name) {
   if (e.kind === 'filtered') return t('ai.err.filtered', { provider: esc(name) });
   return '';
 }
+/** Lỗi của CLI agent (#213): câu cho người dùng, lệnh đăng nhập khi chưa đăng nhập, chữ lỗi của CLI trong Chi tiết thu gọn (#191).
+    Nút Thử lại, Mở Model AI nằm ở chân hộp lỗi của người gọi. HTML. */
+export function cliErrorHtml(e: Pick<CliError, 'message' | 'kind' | 'provider' | 'detail'>) { return `<p>${esc(e.message)}</p>${cliExtraHtml(e)}`; }
+/** Phần sau câu lỗi CLI: lệnh đăng nhập (lỗi auth) và Chi tiết. Dùng cả trong bong bóng Hỏi đáp (ai/chat.ts). */
+export function cliExtraHtml(e: Pick<CliError, 'kind' | 'provider' | 'detail'>) {
+  const login = e.kind === 'auth' ? loginOf(e.provider) : '';
+  return `${login ? `<p class="small">${t('ai.cli.loginCmd')} <code class="w-cmd">${esc(login)}</code></p>` : ''}${e.detail ? detailsHtml(`<pre class="w-err">${esc(e.detail)}</pre>`) : ''}`;
+}
 export function llmErrorHtml(e) {
   const pid = aiCfg().llm.provider;
+  if (e && e.cli) return cliErrorHtml(e);
   // Nhà cung cấp đám mây: tiến trình chính đã phân loại lỗi, câu tiếng Việt đặt ở ai/cloud.ts
   if (e && e.cloud) return `<p>${esc(e.message)}</p>`;
   if (e && e.kind === 'local-only') return `<p>${localOnlyText(e.model, e.provider)}</p>`;
@@ -166,4 +182,5 @@ export function llmErrorHtml(e) {
 function ollamaSetupHtml(model = aiCfg().llm.model) {
   return `<ol class="w-help"><li><strong>${t('ai.setup.install')}</strong><span>${t('ai.setup.download')}</span></li><li><strong>${t('ai.setup.pull')}</strong><code class="w-cmd">ollama pull ${model ? esc(model) : t('ai.setup.modelPlaceholder')}</code></li><li><strong>${t('ai.setup.open')}</strong></li></ol>`;
 }
-export function useFor(provider, model) { const p = LLM_PROVIDERS.find(x => x.id === provider); const pr = profileOf(p); return { provider, model, endpoint: pr.endpoint, temperature: aiCfg().llm.temperature, prompt: aiCfg().llm.prompt }; }
+// Nhà cung cấp lạ (dữ liệu của bản mới hơn, #213 downgrade): không có hồ sơ, llmChat tự báo lỗi thay vì ném ở đây
+export function useFor(provider, model) { const p = LLM_PROVIDERS.find(x => x.id === provider) || { id: provider, endpoint: '' }; const pr = profileOf(p); return { provider, model, endpoint: pr.endpoint, temperature: aiCfg().llm.temperature, prompt: aiCfg().llm.prompt }; }

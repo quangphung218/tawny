@@ -150,5 +150,18 @@ const vi: AreaShape<'ai'> = {
   'quick.retry': 'Thử lại',
   'quick.cloudHint': 'Muốn dùng Anthropic, OpenAI hay Google thì mở Model AI.',
   'quick.cloudLater': 'Có thể kết nối Anthropic, OpenAI hay Google sau, ở Model AI.',
+  'cli.auth': '{provider} trên máy này chưa đăng nhập. Mở Terminal, chạy {login}, rồi bấm Thử lại.',
+  'cli.timeout': '{provider} không trả lời quá lâu nên mình đã dừng nó, câu trả lời chưa lưu. Thử lại, hoặc chọn model khác trong Model AI.',
+  'cli.empty': '{provider} chạy xong nhưng không trả về chữ nào. Thử lại; lỗi lặp lại thì chọn model khác trong Model AI.',
+  'cli.missing': 'Không tìm thấy {provider} trên máy này. Cài lại CLI, hoặc chọn model khác trong Model AI.',
+  'cli.version': 'Bản {provider} trên máy không nhận các cờ mà Tawny cần. Cập nhật CLI rồi thử lại.',
+  'cli.model': 'Tên model không hợp lệ. Chọn model khác trong Model AI.',
+  'cli.busy': '{provider} đang chạy một yêu cầu khác. Đợi xong rồi thử lại.',
+  'cli.unsupported': 'Bản này chưa chạy được {provider}.',
+  'cli.web': 'Chỉ bản desktop Tawny chạy được {provider}.',
+  'cli.error': '{provider} báo lỗi nên chưa có câu trả lời. Xem Chi tiết, rồi thử lại.',
+  'cli.loginCmd': 'Lệnh đăng nhập:',
+  'cli.connected': '{provider} {version} đã đăng nhập, trả lời được.',
+  'cli.ping': 'Trả lời đúng một từ: OK',
 };
 export default vi;

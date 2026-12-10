@@ -9,6 +9,7 @@ All notable changes to Tawny are recorded here. The format follows [Keep a Chang
 - Turning on the Markdown folder, picking a new folder or restoring a backup no longer freezes the app while thousands of notes are written; turning the folder off stops the write (#216).
 ### Added
 
+- Use a signed-in Claude Code on your computer for summaries and Q&A, with no API key. It runs with no tools in an empty temporary folder (#213).
 - Settings › General › Note paper: choose Dotted rules (default), Ruled notebook, Dot grid or Plain for My notes and the summary. Text sits on a 28 px line grid (#211).
 
 ### Fixed

@@ -1,6 +1,7 @@
 import { aiCfg, LLM_PROVIDERS } from '../config/ai';
-import { isCloud, isRemoteModel } from '../config/defaults';
+import { CLI_DEFAULT_MODEL, isCli, isCloud, isRemoteModel } from '../config/defaults';
 import { privCfg } from '../config/privacy';
+import { chatCli } from './cli';
 import { chatCloud } from './cloud';
 import { chatRequest } from './http';
 import { llmBase } from './providers';
@@ -43,6 +44,8 @@ export async function llmChat({ messages, json = false, onToken, onRetry, signal
   // API tương thích OpenAI không có tham số ngữ cảnh theo request: độ dài ngữ cảnh đặt lúc nạp model ở server
   const numCtx = isOllama || cloud ? numCtxFor(messages) : 0;
   if ((isOllama || cloud) && !numCtx) throw Object.assign(new Error('ctx'), { kind: 'ctx', tokens: promptTokens(messages) + REPLY_TOKENS, max: NUM_CTX_MAX });
+  // CLI agent trên máy (#213): tiến trình chính chạy CLI, prompt qua stdin. "Mặc định của CLI" thì không gửi model.
+  if (isCli(c.provider)) return chatCli({ provider: c.provider, model: c.model === CLI_DEFAULT_MODEL ? '' : c.model, messages }, { signal, onToken });
   // Chỉ nhà cung cấp đám mây tự thử lại khi quá tải (ở tiến trình chính); Ollama, LM Studio giữ như cũ
   if (cloud) return chatCloud({ provider: c.provider, model: c.model, messages, json, temperature: c.temperature }, { signal, onToken, onRetry });
   const body = isOllama ? { model: c.model, messages, stream: true, options: { temperature: c.temperature, num_ctx: numCtx }, ...(json ? { format: 'json' } : {}) }
