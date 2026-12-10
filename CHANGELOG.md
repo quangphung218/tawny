@@ -10,6 +10,13 @@ All notable changes to Tawny are recorded here. The format follows [Keep a Chang
 - A note that is recording shows Recording, also when it has no calendar event (#215).
 - The welcome screen says "whisper.cpp on this computer" once, not twice (#215).
 - Linux and Windows no longer show Connect calendar on Home; the calendar is macOS only (#215).
+### Added
+
+- Settings › General › Note paper: choose Dotted rules (default), Ruled notebook, Dot grid or Plain for My notes and the summary. Text sits on a 28 px line grid (#211).
+
+### Fixed
+
+- The My notes box fits its pane again: the pane no longer scrolls for short notes, and the bottom border shows (#215).
 
 ## [0.3.0] - 2026-12-10
 

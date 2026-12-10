@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { BASE_SETTINGS, FAKE_MEDIA_ARGS, PENDING_KEY, meterPeak, noteOf, openApp, passPrecheck, recordFor, waitRecording } from './helpers';
+import { BASE_SETTINGS, FAKE_MEDIA_ARGS, PENDING_KEY, meterPeak, noteOf, openApp, passPrecheck, recordFor, recordFromHome, waitRecording } from './helpers';
 
 // 10.3 Đếm ngược và lúc đang ghi
 test.use({ permissions: ['microphone'], launchOptions: { args: FAKE_MEDIA_ARGS } });
@@ -88,4 +88,15 @@ test('GA-23 trình duyệt bị tắt đột ngột: mở lại app hỏi khôi 
   expect(secs).toBeGreaterThanOrEqual(recorded - 2);
   expect(secs).toBeLessThanOrEqual(recorded + 6);
   expect(await again.evaluate(k => localStorage.getItem(k), PENDING_KEY)).toBeNull();
+});
+
+test('#211 giấy ghi chú giữ đúng kiểu khi đang ghi: Ghi chú của tôi vẫn là Vở kẻ, cùng nền như lúc không ghi', async ({ page }) => {
+  await openApp(page, { settings: { ...BASE_SETTINGS, notePaper: 'ruled' } });
+  await recordFromHome(page);
+  expect(await page.evaluate(() => document.documentElement.dataset.paper)).toBe('ruled');
+  const st = await page.locator('#notes-area').evaluate(el => { const c = getComputedStyle(el); return { bg: c.backgroundImage, lh: c.lineHeight, pt: c.paddingTop }; });
+  expect(st.bg).toContain('repeating-linear-gradient');
+  expect(st.lh).toBe('28px');
+  expect(st.pt).toBe('32px');
+  await page.locator('[data-action="rec-stop"]').first().click();
 });
