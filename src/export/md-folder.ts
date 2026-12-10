@@ -29,6 +29,9 @@ export const mdStatus: { kind: '' | 'missing' | 'not-picked' | 'unsafe' | 'faile
 let warned = '';
 /** Đã hỏi chuyển nhiều file vào .trash/ trong phiên này mà người dùng chọn Giữ: không hỏi lại tới khi mở app lần sau */
 let keepAsked = false;
+/** Tăng mỗi lần bật (#216): lần đồng bộ bắt đầu trước đó không báo kết quả, kể cả khi tắt rồi bật lại đúng thư mục cũ (tắt thì
+    mdFolderDir() đã đổi thành '') */
+let epoch = 0;
 
 export function mdFolderAvailable() { return !!bridge()?.mdFolder; }
 export function mdFolderDir(): string { return (bridge()?.mdFolder && state.settings.mdFolder && state.settings.mdFolder.dir) || ''; }
@@ -95,7 +98,7 @@ export function syncMdFolder(allowTrash = false): Promise<void> {
 }
 
 async function runSync(allowTrash: boolean) {
-  const api = bridge()?.mdFolder; const dir = mdFolderDir();
+  const api = bridge()?.mdFolder; const dir = mdFolderDir(); const ep = epoch;
   if (!api || !dir) return;
   // Kho đang có sự cố: state là dữ liệu dự phòng, không phải dữ liệu thật
   if (storeIssue.kind) return;
@@ -110,9 +113,12 @@ async function runSync(allowTrash: boolean) {
     docs.set(n.id, { meta: { id: n.id, date: n.date, title: n.title, hash: hashText(content) }, content });
   }
   const metas = [...docs.values()].map(d => d.meta);
+  // Tắt hay đổi thư mục trong lúc chờ (đọc ảnh, tiến trình chính đang ghi, #216): không gửi tiếp, không báo kết quả cũ
+  const moved = () => epoch !== ep || mdFolderDir() !== dir;
   let r: MdSyncResult;
   try {
     r = await api.sync(dir, metas, allowTrash);
+    if (moved()) return;
     if (r.ok && r.need.length) {
       const need = new Set(r.need);
       const full: MdSyncNote[] = [];
@@ -121,10 +127,12 @@ async function runSync(allowTrash: boolean) {
         const assets = await Promise.all((media.get(m.id) || []).map(async rec => ({ name: assetPath(rec.id, rec.mime).slice('assets/'.length), data: new Uint8Array(await rec.blob.arrayBuffer()) })));
         full.push({ ...m, content: docs.get(m.id)!.content, assets });
       }
+      if (moved()) return;
       const r2 = await api.sync(dir, full, allowTrash);
+      if (moved()) return;
       r = r2.ok ? { ...r2, renamed: [...r.renamed, ...r2.renamed], trashed: [...r.trashed, ...r2.trashed] } : r2;
     }
-  } catch (e) { r = { ok: false, kind: 'unsafe' }; }
+  } catch (e) { if (moved()) return; r = { ok: false, kind: 'unsafe' }; }
   report(r);
   if (r.ok && r.held && !allowTrash && !keepAsked) askTrash(r.held);
 }
@@ -150,7 +158,7 @@ export async function pickMdFolder(): Promise<boolean> {
   const r = await api.pick();
   if (!r) return false;
   if ('error' in r) { toast(t('exporter.md.appData'), 'error', 6000); return false; }
-  state.settings.mdFolder = { dir: r.dir };
+  state.settings.mdFolder = { dir: r.dir }; epoch++;
   warned = ''; keepAsked = false; mdStatus.kind = '';
   save();
   toast(t('exporter.md.on', { dir: esc(r.dir) }), 'success', 4500);
@@ -160,6 +168,8 @@ export async function pickMdFolder(): Promise<boolean> {
 /** Tắt: không ghi nữa, file đã ghi giữ nguyên (chỉ mục ở tiến trình chính giữ lại để bật lại không sinh bản trùng) */
 export function turnOffMdFolder() {
   cancelMdSync();
+  // Lần ghi đang chạy ở tiến trình chính dừng (#216: ghi lần đầu kéo dài vài giây)
+  void bridge()?.mdFolder?.stop?.().catch(() => {});
   delete state.settings.mdFolder;
   mdStatus.kind = ''; warned = '';
   save();

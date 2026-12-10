@@ -285,6 +285,8 @@ export interface TawnyBridge {
     sync(dir: string, notes: MdSyncNote[], allowTrash?: boolean): Promise<MdSyncResult>;
     /** Xoá toàn bộ dữ liệu: deleteFiles thì xoá các file app đã ghi; luôn bỏ chỉ mục. Trả số file đã xoá. */
     wipe(deleteFiles: boolean): Promise<number>;
+    /** Tắt (#216): lần ghi đang chạy ở tiến trình chính dừng, không ghi thêm. Bản cũ không có. */
+    stop?(): Promise<null>;
   };
   diarize?: {
     /** Chạy sherpa-onnx trên WAV 16 kHz mono (seconds: độ dài, để tính quá giờ). `id` do renderer đặt, dùng để huỷ */

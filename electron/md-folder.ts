@@ -13,6 +13,8 @@ const md = () => (folder ||= new MdFolder(path.join(app.getPath('userData'), 'md
 
 /** Xoá toàn bộ dữ liệu (#93): bỏ chỉ mục. File trong thư mục chỉ bị xoá khi renderer đã gọi 'wipe' với deleteFiles. */
 export function resetMdFolder() { md().reset(); }
+/** App thoát (#216): lần ghi đang chạy dừng, chỉ mục lưu ngay, file tạm đang ghi bị xoá. Chưa dùng thư mục Markdown thì không làm gì. */
+export function flushMdFolder() { folder?.flush(); }
 
 const isStr = (v: unknown): v is string => typeof v === 'string';
 /** Chỉ nhận dữ liệu đúng dạng từ renderer */
@@ -46,9 +48,12 @@ export function setupMdFolder(isAppUrl: (url: string) => boolean) {
       case 'sync': {
         const notes = notesArg(args[1]);
         if (!isStr(args[0]) || !notes) throw new Error('Bad request');
+        // async (#216): ghi file không chặn tiến trình chính
         return md().sync(args[0], notes, args[2] === true);
       }
       case 'wipe': return md().wipe(args[0] === true);
+      // Tắt (#216): lần ghi đang chạy dừng, không ghi thêm vào thư mục
+      case 'stop': md().stop(); return null;
       default: throw new Error('Unknown op');
     }
   });
