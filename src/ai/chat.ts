@@ -4,7 +4,7 @@ import { t } from '../i18n';
 import { save } from '../data/save';
 import { llmChat } from './llm';
 import { detailsHtml } from '../core/details';
-import { llmBase, localOnlyText, provOf, streamErrorText, unreachableText } from './providers';
+import { cliExtraHtml, llmBase, localOnlyText, provOf, streamErrorText, unreachableText } from './providers';
 import { meetingLang, p } from './prompts';
 import { meetingContext } from './summary';
 
@@ -33,5 +33,5 @@ export function chatErrorHtml(err, partial = '') {
   // Không gọi được server (#191): nói bằng lời người dùng, địa chỉ để trong Chi tiết
   const unreachable = !err.cloud && err.kind !== 'local-only' && !streamErrorText(err) && err.kind !== 'http' && err.kind !== 'ctx';
   const reason = err.cloud ? esc(err.message) : err.kind === 'local-only' ? localOnlyText(err.model, err.provider) : streamErrorText(err) ? streamErrorText(err) : err.kind === 'http' ? t('ai.err.http', { status: err.status }) : err.kind === 'ctx' ? t('ai.chat.ctx', { max: err.max }) : unreachableText();
-  return `${partial ? `${esc(partial).replace(/\n/g, '<br>')}<br><br><strong>${t('ai.chat.unfinished')}</strong>` : `<strong>${t('ai.chat.failed')}</strong>`} ${reason} <a href="#/settings/ai">${t('ai.chat.checkModels')}</a>${unreachable ? detailsHtml(t('ai.err.cantReachCode', { url: esc(llmBase()) })) : ''}`;
+  return `${partial ? `${esc(partial).replace(/\n/g, '<br>')}<br><br><strong>${t('ai.chat.unfinished')}</strong>` : `<strong>${t('ai.chat.failed')}</strong>`} ${reason} <a href="#/settings/ai">${t('ai.chat.checkModels')}</a>${unreachable ? detailsHtml(t('ai.err.cantReachCode', { url: esc(llmBase()) })) : ''}${err.cli ? cliExtraHtml(err) : ''}`;
 }

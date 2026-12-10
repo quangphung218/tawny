@@ -8,6 +8,7 @@ const vi: AreaShape<'config'> = {
   'stt.deepgramDesc': 'Tách người nói',
   localDesc: 'Chạy thật trên máy, offline',
   'llm.oaiLocalDesc': 'Hoặc llama.cpp, Jan. API tương thích OpenAI',
+  'llm.cliDesc': 'CLI đã đăng nhập, không cần API key',
   'shortcut.noMainKey': 'Cần thêm một phím chính (chữ, số hoặc F1–F24) ngoài các phím bổ trợ.',
   'shortcut.invalidCombo': 'Tổ hợp này chưa dùng được. Hãy chọn một chữ, số hoặc phím F1–F24 kèm phím bổ trợ.',
   'shortcut.dupModifier': 'Tổ hợp phím bị lặp phím bổ trợ.',

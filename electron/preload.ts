@@ -79,6 +79,9 @@ ipcRenderer.on('tawny:dmodels-progress', (_e, st: unknown) => { dmodelsListener?
 // Agent trên máy (electron/agents.ts): output của lần chạy id tới dần qua tawny:agent-out
 const agentOuts = new Map<number, (text: string, stream: 'out' | 'err') => void>();
 ipcRenderer.on('tawny:agent-out', (_e, id: number, text: string, stream: 'out' | 'err') => { agentOuts.get(id)?.(text, stream); });
+// CLI làm model tóm tắt (#213, electron/agents.ts): chữ của lần chạy id tới dần qua tawny:cli-llm-out
+const cliOuts = new Map<number, (text: string) => void>();
+ipcRenderer.on('tawny:cli-llm-out', (_e, id: number, text: string) => { cliOuts.get(id)?.(text); });
 const chatRetries = new Map<number, (attempt: number, max: number) => void>();
 ipcRenderer.on('tawny:ai-chat-retry', (_e, id: number, attempt: number, max: number) => { chatRetries.get(id)?.(attempt, max); });
 
@@ -270,6 +273,16 @@ contextBridge.exposeInMainWorld('tawny', {
     },
     stop: (id: number) => ipcRenderer.invoke('tawny:agents', 'stop', id),
     reveal: (id: number, file: string) => ipcRenderer.invoke('tawny:agents', 'reveal', id, file),
+  },
+  // CLI agent làm model tóm tắt và hỏi đáp (#213, electron/agents.ts + cli-llm.ts): list dùng chung kết quả dò với agents;
+  // run trả câu trả lời khi CLI thoát, chữ tới dần qua onText; stop dừng cả nhóm tiến trình. Windows: list trả rỗng.
+  cliLlm: {
+    list: (refresh?: boolean) => ipcRenderer.invoke('tawny:cli-llm', 'list', refresh === true),
+    run(id: number, req: unknown, onText: (text: string) => void) {
+      cliOuts.set(id, onText);
+      return ipcRenderer.invoke('tawny:cli-llm', 'run', id, req).finally(() => { cliOuts.delete(id); });
+    },
+    stop: (id: number) => ipcRenderer.invoke('tawny:cli-llm', 'stop', id),
   },
   // Bản Markdown của ghi chú trong thư mục người dùng chọn (#165, electron/md-folder.ts)
   mdFolder: {

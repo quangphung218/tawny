@@ -229,6 +229,21 @@ describe('startAgent: chạy, dừng, quá giờ', () => {
     await new Promise(r => setTimeout(r, 200));
     expect(() => process.kill(child, 0)).toThrow();
   });
+  it('#213: tiến trình cháu bỏ qua SIGINT, không giữ pipe: agent thoát trước, cháu vẫn bị SIGKILL sau killAfterMs (≤ 5 s)', async () => {
+    // Lệnh chạy nền của sh không tương tác bỏ qua SIGINT; đẩy stdio sang /dev/null nên 'close' tới ngay khi sh thoát
+    const d = dir(); const pidFile = path.join(d, 'child.pid');
+    const script = path.join(d, 'parent.sh');
+    writeFileSync(script, `#!/bin/sh\nsleep 30 </dev/null >/dev/null 2>&1 &\necho $! > '${pidFile}.tmp' && mv '${pidFile}.tmp' '${pidFile}'\nwait\n`); chmodSync(script, 0o755);
+    const t0 = Date.now();
+    const h = startAgent({ argv: [script, []], cwd: d, env, stdin: null, onOut: () => {}, killAfterMs: 500 });
+    for (let i = 0; i < 200 && !existsSync(pidFile); i++) await new Promise(r => setTimeout(r, 50));
+    const child = Number(readFileSync(pidFile, 'utf8'));
+    const stopAt = Date.now(); h.stop(); await h.done;
+    for (let i = 0; i < 40; i++) { try { process.kill(child, 0); } catch { break; } await new Promise(r => setTimeout(r, 100)); }
+    expect(() => process.kill(child, 0)).toThrow();
+    expect(Date.now() - stopAt).toBeLessThan(5000);
+    expect(Date.now() - t0).toBeLessThan(15000);
+  });
   it('lệnh không còn (bị gỡ sau lần dò): kind missing', async () => {
     const end: RunEnd = await startAgent({ argv: [path.join(tmp, 'khong-co'), []], cwd: tmp, env, stdin: null, onOut: () => {} }).done;
     expect(end.kind).toBe('missing');
