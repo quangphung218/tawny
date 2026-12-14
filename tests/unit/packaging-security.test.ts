@@ -1,7 +1,7 @@
 // @vitest-environment node
 import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
-import { FuseV1Options } from '@electron/fuses';
+import { FuseState, FuseV1Options } from '@electron/fuses';
 import { describe, expect, it } from 'vitest';
 import { checkApp, checkFuses, FUSE_OFF, FUSE_ON, fuseProblems, REQUIRED_FUSES } from '../../scripts/check-packaged-launch.mjs';
 
@@ -31,8 +31,7 @@ describe('#78: Electron fuses', () => {
     expect(Object.fromEntries(Object.entries(REQUIRED_FUSES).map(([k, v]) => [camel(k), v]))).toEqual(builderFuses());
   });
 
-  it('FUSE_ON/FUSE_OFF khớp FuseState của @electron/fuses', async () => {
-    const { FuseState } = await import('@electron/fuses/dist/constants.js' as string);
+  it('FUSE_ON/FUSE_OFF khớp FuseState của @electron/fuses', () => {
     expect([FUSE_ON, FUSE_OFF]).toEqual([FuseState.ENABLE, FuseState.DISABLE]);
   });
 
