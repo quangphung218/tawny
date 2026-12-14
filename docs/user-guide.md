@@ -168,7 +168,7 @@ If Claude Code is not signed in, the error shows the command to run: `claude aut
 
 Tawny runs Claude Code with no tools, in an empty temporary folder that it deletes after each run. Claude Code cannot read or change your files. The transcript goes to Claude Code through standard input, never on the command line. **Cancel** stops Claude Code and its child processes within 5 seconds.
 
-Codex CLI works the same way. Choose the **Codex** card, which shows only when Tawny finds `codex` on your computer. Codex sends the transcript to OpenAI. If Codex is not signed in, run `codex login` in Terminal, then click **Try again**. Tawny runs Codex with no shell, web search, file edits, image viewer or sub-agents.
+Codex CLI works the same way. Choose the **Codex** card, which shows only when Tawny finds `codex` on your computer. Codex sends the transcript to OpenAI. If Codex is not signed in, run `codex login` in Terminal, then click **Try again**. Tawny runs Codex with no shell, web search, file edits, image viewer or sub-agents. Codex still reads your `~/.codex/AGENTS.md`. If that file tells Codex how to answer, your summaries follow it too.
 
 **Advanced** in the Summary block has these options:
 

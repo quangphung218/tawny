@@ -41,8 +41,8 @@ describe('cờ dòng lệnh', () => {
   /* Danh sách cờ Codex đã probe thật (electron/cli-llm.ts): đổi, thêm hay xoá một cờ thì test này đỏ, phải probe lại rồi mới sửa. */
   it('Codex: danh sách cờ khoá đúng bản đã probe (không shell, không web, không đọc ảnh, không apply_patch, không agent con)', () => {
     expect(CODEX_ARGS).toEqual(['exec', '--skip-git-repo-check', '--ephemeral', '--ignore-user-config', '--ignore-rules', '--strict-config', '-s', 'read-only',
-      '-c', 'approval_policy="never"', '-c', 'web_search="disabled"', '-c', 'agents.enabled=false',
-      '--disable', 'shell_tool', '--disable', 'unified_exec', '--disable', 'code_mode', '--disable', 'code_mode_host', '--disable', 'view_image',
+      '-c', 'approval_policy="never"', '-c', 'web_search="disabled"', '-c', 'agents.enabled=false', '-c', 'skills.include_instructions=false',
+      '--disable', 'hooks', '--disable', 'shell_tool', '--disable', 'unified_exec', '--disable', 'code_mode', '--disable', 'code_mode_host', '--disable', 'view_image',
       '--disable', 'apps', '--disable', 'plugins', '--disable', 'browser_use', '--disable', 'computer_use', '--disable', 'image_generation',
       '--disable', 'goals', '--disable', 'sleep_tool', '--disable', 'tool_suggest', '--disable', 'multi_agent', '--disable', 'multi_agent_v2',
       '--color', 'never']);

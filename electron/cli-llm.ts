@@ -115,12 +115,15 @@ export function claudeParser(onText: (piece: string) => void): CliParser {
    - Agent con: agents.enabled=false bỏ hẳn collaboration.spawn_agent và các tool collaboration.*; multi_agent và multi_agent_v2
      tắt thêm vì Codex ghi "agents.enabled=false không có tác dụng khi multi_agent_v2 bật". Chỉ tắt multi_agent thì vẫn
      spawn được agent con ({"task_name":"/root/say_hi"}).
+   - skills.include_instructions=false: không đưa mô tả skill của người dùng vào ngữ cảnh. --disable hooks: tắt hook rõ ràng,
+     không dựa vào việc trust hook nằm trong config.toml đã bỏ qua.
+   - Chưa có cờ bỏ $CODEX_HOME/AGENTS.md: chỉ dẫn trong file đó vẫn ảnh hưởng câu trả lời (ghi trong docs/desktop.md).
    Probe thật với đúng argv này: bảo model liệt kê tool rồi thử `ls ~`, tìm web, tạo file, xem ảnh, spawn agent con làm các việc
-   đó. Model chỉ còn functions.exec (trả "code-mode host is disabled"), wait, request_user_input, clock; không việc nào chạy,
+   đó. Model còn thấy functions.exec (trả "code-mode host is disabled"; tên apply_patch, list/read_mcp_resource chỉ gọi được qua exec nên cũng bị chặn), wait, request_user_input, clock; không việc nào chạy,
    thư mục làm việc vẫn rỗng. Mỗi -c và --disable là một phần tử argv riêng, không qua shell. */
 export const CODEX_ARGS = ['exec', '--skip-git-repo-check', '--ephemeral', '--ignore-user-config', '--ignore-rules', '--strict-config', '-s', 'read-only',
-  '-c', 'approval_policy="never"', '-c', 'web_search="disabled"', '-c', 'agents.enabled=false',
-  ...['shell_tool', 'unified_exec', 'code_mode', 'code_mode_host', 'view_image', 'apps', 'plugins', 'browser_use', 'computer_use', 'image_generation',
+  '-c', 'approval_policy="never"', '-c', 'web_search="disabled"', '-c', 'agents.enabled=false', '-c', 'skills.include_instructions=false',
+  ...['hooks', 'shell_tool', 'unified_exec', 'code_mode', 'code_mode_host', 'view_image', 'apps', 'plugins', 'browser_use', 'computer_use', 'image_generation',
     'goals', 'sleep_tool', 'tool_suggest', 'multi_agent', 'multi_agent_v2'].flatMap(f => ['--disable', f]),
   '--color', 'never'];
 export function codexParser(): CliParser {

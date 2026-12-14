@@ -199,7 +199,7 @@ Nếu Claude Code chưa đăng nhập, hộp lỗi hiện lệnh cần chạy: `
 
 Tawny chạy Claude Code không có tool nào, trong một thư mục tạm rỗng và xoá thư mục đó sau mỗi lần chạy. Claude Code không đọc hay sửa được file của bạn. Lời thoại đi vào Claude Code qua đầu vào chuẩn (stdin), không nằm trên dòng lệnh. Nút **Huỷ** dừng Claude Code và các tiến trình con của nó trong vòng 5 giây.
 
-Codex CLI dùng giống hệt. Chọn thẻ **Codex**. Thẻ này chỉ hiện khi Tawny tìm thấy lệnh `codex` trên máy. Codex gửi lời thoại lên máy chủ của OpenAI. Nếu Codex chưa đăng nhập, chạy `codex login` trong Terminal, rồi bấm **Thử lại**. Tawny chạy Codex không có shell, tìm web, sửa file, xem ảnh hay agent con.
+Codex CLI dùng giống hệt. Chọn thẻ **Codex**. Thẻ này chỉ hiện khi Tawny tìm thấy lệnh `codex` trên máy. Codex gửi lời thoại lên máy chủ của OpenAI. Nếu Codex chưa đăng nhập, chạy `codex login` trong Terminal, rồi bấm **Thử lại**. Tawny chạy Codex không có shell, tìm web, sửa file, xem ảnh hay agent con. Codex vẫn đọc file `~/.codex/AGENTS.md` của anh chị. Nếu file đó dặn Codex trả lời theo cách nào, bản tóm tắt cũng theo cách đó.
 
 ### Tuỳ chỉnh thêm
 
