@@ -52,7 +52,7 @@
     "@fontsource/baloo-2": "^5.2.0",
     "@fontsource/quicksand": "^5.2.0",
     "@playwright/test": "^1.55.0",
-    "@types/node": "^22.0.0",
+    "@types/node": "^26.6.12",
     "@types/pngjs": "^6.0.5",
     "axe-core": "^4.14.1",
     "electron": "^44.12.0",
