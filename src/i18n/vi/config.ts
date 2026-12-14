@@ -6,7 +6,7 @@ const vi: AreaShape<'config'> = {
   'stt.browserName': 'Trình duyệt',
   'stt.browserDesc': 'Chrome, Edge. Chạy thật, miễn phí',
   'stt.deepgramDesc': 'Tách người nói',
-  localDesc: 'Chạy thật trên máy, offline',
+  localDesc: 'Không cần mạng',
   'llm.oaiLocalDesc': 'Hoặc llama.cpp, Jan. API tương thích OpenAI',
   'llm.cliDesc': 'CLI đã đăng nhập, không cần API key',
   'shortcut.noMainKey': 'Cần thêm một phím chính (chữ, số hoặc F1–F24) ngoài các phím bổ trợ.',

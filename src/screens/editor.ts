@@ -187,7 +187,7 @@ export function recCaptureMenu(noteId, btn: HTMLElement) {
     { label: clipLabel(), icon: clipActive(noteId) ? 'stop' : 'play', action: 'media-clip', data },
   ], { label: t('editor.rec.capture') });
 }
-/** Nguồn thu và bộ chép lời của bản ghi đang chạy, cho dòng meta dưới tiêu đề (#187): "Chỉ micro · whisper.cpp trên máy" */
+/** Nguồn thu và bộ chép lời của bản ghi đang chạy, cho dòng meta dưới tiêu đề (#187): "Chỉ micro · whisper.cpp" */
 function recSourceMeta(n): string[] {
   const src = rec.mode === 'real' ? (rec.mixed ? (isDesktop() ? t('recording.pre.micSystem') : t('recording.pre.micTab')) : t('recording.pre.micOnly')) : '';
   const info = tSourceInfo(n);
@@ -332,10 +332,10 @@ function tSourceInfo(n) {
   // File tải lên, mở từ Finder hay Chép lại không phải chép trực tiếp (#177)
   const live = /^browser/.test(n.tsource || '') || (n.tsource === 'whisper-local' && !!(n.whisper && n.whisper.live));
   const src = n.tsource === 'import' ? [icon('download', 'icon icon-sm'), t('editor.src.upload', { stt: sttLabel() }), t('editor.src.sample'), 'badge-later']
-    : n.tsource === 'file' ? [icon('download', 'icon icon-sm'), t('editor.src.file', { file: esc((n.transcriptFile && n.transcriptFile.name) || '') }), t('editor.src.onDevice'), 'badge-done']
-    : n.tsource === 'whisper-local' ? [icon('mic', 'icon icon-sm'), `${t('editor.src.whisperLocal')}${n.whisper && n.whisper.model ? ' · ' + n.whisper.model : ''}`, t('editor.src.onDevice'), 'badge-done']
-    : n.tsource === 'whisper-pending' ? [icon('clock', 'icon icon-sm'), t('editor.src.whisperPending'), t('editor.src.onDevice'), 'badge-soon']
-    : n.tsource === 'browser-local' ? [icon('mic', 'icon icon-sm'), t('editor.src.browserLocal'), t('editor.src.onDevice'), 'badge-done']
+    : n.tsource === 'file' ? [icon('download', 'icon icon-sm'), t('editor.src.file', { file: esc((n.transcriptFile && n.transcriptFile.name) || '') }), '', 'badge-done']
+    : n.tsource === 'whisper-local' ? [icon('mic', 'icon icon-sm'), `${t('editor.src.whisperLocal')}${n.whisper && n.whisper.model ? ' · ' + n.whisper.model : ''}`, '', 'badge-done']
+    : n.tsource === 'whisper-pending' ? [icon('clock', 'icon icon-sm'), t('editor.src.whisperPending'), '', 'badge-soon']
+    : n.tsource === 'browser-local' ? [icon('mic', 'icon icon-sm'), t('editor.src.browserLocal'), '', 'badge-done']
     : n.tsource === 'browser' ? [icon('globe', 'icon icon-sm'), t('editor.src.browser'), t('editor.src.sentOut'), 'badge-raw']
     : n.tsource === 'model-sample' ? [icon('sparkles', 'icon icon-sm'), sttLabel(), t('editor.src.sample'), 'badge-later'] : [icon('notes', 'icon icon-sm'), t('editor.src.builtIn'), '', 'badge-later']; // "Dữ liệu mẫu có sẵn" đã nói là mẫu (#186)
   return { icon: src[0], label: src[1], where: src[2], cls: src[3], live };

@@ -41,7 +41,7 @@ async function open(mode = '') {
 async function turnOnMacCalendar(page: Page) {
   await page.evaluate(() => { location.hash = '#/settings'; });
   const row = page.locator('#cal-macos');
-  await expect(row).toContainText('Mac calendar');
+  await expect(row).toContainText('macOS Calendar');
   await expect(row.locator('input[data-key="calendars.macos"]')).not.toBeChecked();
   await row.locator('label.switch').click();
   await expect(row.locator('input[data-key="calendars.macos"]')).toBeChecked();

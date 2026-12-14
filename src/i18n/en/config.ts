@@ -4,7 +4,7 @@ export default {
   'stt.browserName': 'Browser',
   'stt.browserDesc': 'Chrome, Edge. Free',
   'stt.deepgramDesc': 'Speaker separation',
-  localDesc: 'Runs on this computer, offline',
+  localDesc: 'Works offline',
   'llm.oaiLocalDesc': 'Or llama.cpp, Jan. OpenAI-compatible API',
   'llm.cliDesc': 'Signed-in CLI, no API key',
   'shortcut.noMainKey': 'Add a main key (letter, number or F1–F24) besides the modifier keys.',

@@ -105,7 +105,7 @@ test('chưa đăng nhập: hộp lỗi nói rõ, có lệnh claude auth login, c
   setMode('auth');
   await tryAnotherModel();
   await expect(modal().locator('#modal-title')).toHaveText("Couldn't summarize", { timeout: 15_000 });
-  await expect(modal()).toContainText('Claude Code on this Mac is not signed in. Open Terminal, run claude auth login, then select Try again.');
+  await expect(modal()).toContainText('Claude Code is not signed in. Open Terminal, run claude auth login, then select Try again.');
   await expect(modal().locator('code.w-cmd')).toHaveText('claude auth login');
   await expect(modal().locator('details.err-details')).not.toHaveAttribute('open', '');
   setMode('');

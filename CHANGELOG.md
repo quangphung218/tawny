@@ -8,6 +8,9 @@ All notable changes to Tawny are recorded here. The format follows [Keep a Chang
 
 - Importing a long recording or meeting video no longer freezes the app or uses gigabytes of memory. On Mac, `tawny-helper` decodes the file on disk, and a video is decoded once. The desktop app accepts audio up to 2 GB and video up to 4 GB (#224).
 - The transcript progress dialog shows the part and the time left, for example "Part 37 of 141 · about 4 min left". **Run in background**, Esc and × hide the dialog and the transcript continues; **Cancel** stops it. The Transcript panel shows "Creating transcript… 37/141" (#223).
+### Fixed
+
+- Closing a menu, dialog, quick search or dropdown with Esc no longer leaves a focus ring on the button that opened it, unless you opened it with the keyboard. Menus opened with the mouse no longer highlight the first item. Delete confirmations put focus on Cancel, so Enter does not delete right away (#225).
 
 ## [0.3.1] - 2026-12-10
 

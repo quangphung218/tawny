@@ -112,7 +112,7 @@ test('TT-09 không gọi được server: hộp lỗi hướng dẫn kiểm tra 
 
   await expect(modal(page).locator('#modal-title')).toHaveText('Couldn\'t summarize', { timeout: 10_000 });
   // #191: câu cho người dùng hiện ngay; địa chỉ và CORS trong Chi tiết thu gọn
-  await expect(modal(page).getByText("Ollama isn't running on this computer.")).toBeVisible();
+  await expect(modal(page).getByText("Ollama isn't running.")).toBeVisible();
   const det = modal(page).locator('details.err-details');
   await expect(det.locator('code').first()).toBeHidden();
   await det.locator('summary').click();

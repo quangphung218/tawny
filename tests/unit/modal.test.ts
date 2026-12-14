@@ -48,3 +48,51 @@ describe('hộp thoại: mở hộp mới khi đang có hộp thì đổi tại 
     expect(first).not.toHaveBeenCalled();
   });
 });
+
+/* #225: focus khi mở hộp không bao giờ ở nút chính hay nút xoá; hộp nguy hiểm focus Huỷ; vòng focus theo cách người dùng mở. */
+describe('hộp thoại: focus ban đầu và vòng focus (#225)', () => {
+  beforeEach(() => { document.body.innerHTML = SHELL; vi.useFakeTimers(); });
+  afterEach(() => { closeModal(true); vi.useRealTimers(); vi.restoreAllMocks(); });
+  const focused = () => document.activeElement as HTMLElement;
+
+  it('xác nhận nguy hiểm: focus nút Huỷ, không phải nút xoá', () => {
+    const ok = vi.fn();
+    confirmModal({ title: 'Xoá ghi chú?', text: 'x', okLabel: 'Xoá ghi chú', danger: true, onOk: ok });
+    expect(focused().matches('.modal-foot [data-action="close-modal"]')).toBe(true);
+    expect(focused().matches('[data-action="confirm-ok"], .btn-danger, .btn-primary')).toBe(false);
+  });
+  it('xác nhận nguy hiểm có ô chọn trong nội dung (Xoá toàn bộ dữ liệu): vẫn focus Huỷ', () => {
+    confirmModal({ title: 'Xoá hết?', text: 'x</p><p><input type="checkbox" id="md">', danger: true, onOk: vi.fn() });
+    expect(focused().matches('.modal-foot [data-action="close-modal"]')).toBe(true);
+  });
+  it('xác nhận thường: focus khung hộp (tabindex -1), không vào nút chính', () => {
+    confirmModal({ title: 'Đổi model?', text: 'x', onOk: vi.fn() });
+    expect(focused().classList.contains('modal')).toBe(true);
+    expect(focused().getAttribute('tabindex')).toBe('-1');
+  });
+  it('hộp chỉ có nút (không ô nhập): focus khung hộp, không vào nút × hay nút đầu', () => {
+    openModal({ title: 'Đang chép lời', body: '<p>…</p>', foot: '<button class="btn btn-primary" id="go">Chạy nền</button>' });
+    expect(focused().classList.contains('modal')).toBe(true);
+  });
+  it('mở bằng chuột: nút Huỷ và nút mở khi đóng nhận focus với focusVisible false', () => {
+    const spy = vi.spyOn(HTMLElement.prototype, 'focus');
+    document.getElementById('opener')!.dispatchEvent(new Event('pointerdown', { bubbles: true }));
+    (document.getElementById('opener') as HTMLElement).focus();
+    confirmModal({ title: 'Xoá?', text: 'x', danger: true, onOk: vi.fn() });
+    expect(spy.mock.lastCall?.[0]).toMatchObject({ focusVisible: false });
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+    closeModal(true);
+    expect(document.activeElement?.id).toBe('opener');
+    expect(spy.mock.lastCall?.[0]).toMatchObject({ focusVisible: false });
+  });
+  it('mở bằng phím (Tab, Enter): Huỷ và nút mở khi đóng nhận focus với focusVisible true', () => {
+    const spy = vi.spyOn(HTMLElement.prototype, 'focus');
+    (document.getElementById('opener') as HTMLElement).focus();
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter' }));
+    confirmModal({ title: 'Xoá?', text: 'x', danger: true, onOk: vi.fn() });
+    expect(spy.mock.lastCall?.[0]).toMatchObject({ focusVisible: true });
+    closeModal(true);
+    expect(document.activeElement?.id).toBe('opener');
+    expect(spy.mock.lastCall?.[0]).toMatchObject({ focusVisible: true });
+  });
+});

@@ -1,6 +1,6 @@
 import { aiCfg, LLM_PROVIDERS, STT_PROVIDERS } from '../config/ai';
 import { isCli, REMOTE_HOST_LABEL, remoteTagNames } from '../config/defaults';
-import { bundledWhisper, isDesktop, shownWhisperURL, whisperEndpoint, whisperOnDevice } from '../config/platform';
+import { bundledWhisper, isDefaultWhisper, isDesktop, shownWhisperURL, whisperEndpoint, whisperOnDevice } from '../config/platform';
 import { detailsHtml } from '../core/details';
 import { esc } from '../core/dom';
 import { SpeechRec } from '../transcript/speech';
@@ -33,18 +33,25 @@ export function llmBase() { return (aiCfg().llm.endpoint || provOf('llm').endpoi
 export function unreachableText() { return t(whisperOnDevice(llmBase()) ? 'ai.err.notRunning' : 'ai.err.notReachable', { provider: esc(provOf('llm').name) }); }
 
 /* ---------- Kết nối thật tới server trên máy ---------- */
-export function corsHelp(pid) {
+export function corsHelp(pid, endpoint = '') {
   // Desktop gọi server qua tiến trình chính (electron/main.ts) nên không vướng CORS
   if (isDesktop()) {
     if (pid === 'ollama') return t('ai.cors.ollamaDesktop');
     if (pid === 'oai-local') return t('ai.cors.lmsDesktop');
-    if (pid === 'local-stt') return bundledWhisper() ? t('ai.cors.whisperBundled') : t('ai.cors.whisperOwn');
+    // Ô địa chỉ trỏ tới server người dùng tự chạy thì không nói tới bản có sẵn (#226)
+    if (pid === 'local-stt') return bundledWhisper() && isDefaultWhisper(endpoint, bundledWhisper()) ? t('ai.cors.whisperBundled') : t('ai.cors.whisperOwn');
     return '';
   }
   if (pid === 'ollama') return t('ai.cors.ollamaWeb');
   if (pid === 'oai-local') return t('ai.cors.lmsWeb');
   if (pid === 'local-stt') return t('ai.cors.whisperWeb', { cmd: esc(WHISPER_CMD) });
   return '';
+}
+/** Gợi ý dưới ô địa chỉ (#226). whisper.cpp có sẵn chạy theo nhu cầu (#88) và tắt khi rảnh: "chưa chạy" là trạng thái thường,
+    nên chỉ ghi câu trung tính. Câu "thoát hẳn Tawny rồi mở lại" (corsHelp) chỉ đi kèm lỗi thật: Kết nối không gọi được server. */
+export function endpointHint(pid, endpoint = '') {
+  if (isDesktop() && pid === 'local-stt' && bundledWhisper() && isDefaultWhisper(endpoint, bundledWhisper())) return t('ai.cors.whisperOnDemand');
+  return corsHelp(pid, endpoint);
 }
 export async function testProvider(slot, p, prof) {
   const base = (prof.endpoint || p.endpoint || '').trim().replace(/\/+$/, '');
@@ -65,7 +72,7 @@ export async function testProvider(slot, p, prof) {
   try {
     // Ô địa chỉ trống hay mặc định trên desktop: kiểm whisper-server đóng gói. Câu lỗi (lưu vào pstatus, vào file sao lưu)
     // chỉ có máy và cổng, không có đường dẫn bí mật (#178)
-    if (p.id === 'local-stt') { const url = whisperEndpoint(base, bundledWhisper()); const ok = await whisperPing(url); return ok ? { ok: true, info: t('ai.test.whisperOk') } : { ok: false, error: t('ai.err.cantReach', { url: esc(shownWhisperURL(url)) }) + ' ' + corsHelp(p.id) }; }
+    if (p.id === 'local-stt') { const url = whisperEndpoint(base, bundledWhisper()); const ok = await whisperPing(url); return ok ? { ok: true, info: t('ai.test.whisperOk') } : { ok: false, error: t('ai.err.cantReach', { url: esc(shownWhisperURL(url)) }) + ' ' + corsHelp(p.id, base) }; }
     // remote: model Ollama chạy ở ollama.com (#92), applyConnect cất vào profiles.ollama.remote
     if (p.id === 'ollama') { const d = await ollamaTags(base); const models = (d.models || []).map(m => m.name); return { ok: true, models, remote: remoteTagNames(d.models) }; }
     if (p.id === 'oai-local') { const d = await openaiModels(base); const models = (d.data || []).map(m => m.id).filter(Boolean); return { ok: true, models }; }

@@ -19,8 +19,8 @@ beforeEach(() => { replaceState(fresh()); mountApp(); });
 afterEach(() => { setLocale('en'); });
 
 const CASES: [string, () => void, RegExp, RegExp][] = [
-  ['Ollama trên máy', () => {}, /Ollama isn't running on this computer\./, /Ollama chưa chạy trên máy này\./],
-  ['LM Studio trên máy', () => { const c = aiCfg().llm; c.provider = 'oai-local'; c.endpoint = 'http://localhost:1234/v1'; }, /LM Studio isn't running on this computer\./, /LM Studio chưa chạy trên máy này\./],
+  ['Ollama trên máy', () => {}, /Ollama isn't running\./, /Ollama chưa chạy\./],
+  ['LM Studio trên máy', () => { const c = aiCfg().llm; c.provider = 'oai-local'; c.endpoint = 'http://localhost:1234/v1'; }, /LM Studio isn't running\./, /LM Studio chưa chạy\./],
   ['Ollama ở máy khác', () => { aiCfg().llm.endpoint = 'http://10.0.0.5:11434'; }, /Couldn't connect to Ollama\./, /Chưa kết nối được Ollama\./],
 ];
 
@@ -65,9 +65,9 @@ describe('whisperHelpHtml', () => {
   const reason = 'REASON-TEXT';
 
   it.each([
-    ['web', () => {}, /Couldn’t connect to whisper\.cpp on this computer\. Start the server, then click Try again\./, true],
-    ['desktop, whisper.cpp đi kèm app', () => desktop({ endpoint: BUNDLED, log: '/x/whisper-server.log' }), /Tawny couldn’t start transcription on this computer\. Click Try again\./, false],
-    ['desktop, server tự chạy', () => desktop(null), /Couldn’t connect to whisper\.cpp on this computer\./, false],
+    ['web', () => {}, /Couldn’t connect to whisper\.cpp\. Start the server, then click Try again\./, true],
+    ['desktop, whisper.cpp đi kèm app', () => desktop({ endpoint: BUNDLED, log: '/x/whisper-server.log' }), /Tawny couldn’t start transcription\. Click Try again\./, false],
+    ['desktop, server tự chạy', () => desktop(null), /Couldn’t connect to whisper\.cpp\./, false],
   ] as const)('%s: một câu dễ hiểu, lý do và các bước trong Chi tiết đang đóng', (_n, setup, want, web) => {
     setup();
     const h = whisperHelpHtml(reason);
@@ -84,16 +84,16 @@ describe('whisperHelpHtml', () => {
 
   it('bản tiếng Việt', () => {
     setLocale('vi'); desktop({ endpoint: BUNDLED });
-    expect(shown(whisperHelpHtml(reason))).toBe('Tawny chưa chạy được phần chép lời trên máy này. Bấm Thử lại. Nếu vẫn lỗi, thoát hẳn Tawny (⌘Q) rồi mở lại.');
+    expect(shown(whisperHelpHtml(reason))).toBe('Tawny chưa chạy được phần chép lời. Bấm Thử lại. Nếu vẫn lỗi, thoát hẳn Tawny (⌘Q) rồi mở lại.');
     delete (window as any).tawny;
-    expect(shown(whisperHelpHtml(reason))).toBe('Chưa kết nối được whisper.cpp trên máy này. Mở server rồi bấm Thử lại.');
+    expect(shown(whisperHelpHtml(reason))).toBe('Chưa kết nối được whisper.cpp. Mở server rồi bấm Thử lại.');
   });
 
-  it('#208 server tự chạy ở máy khác: không nói "trên máy này"', () => {
+  it('#208 server tự chạy ở máy khác: câu khác server trên máy (#222: không lặp "trên máy này")', () => {
     desktop(null); aiCfg().stt.endpoint = 'http://192.168.1.20:8080';
     expect(shown(whisperHelpHtml(reason))).toBe('Couldn’t connect to the whisper.cpp server. Check that the computer running it is on, then click Try again.');
     aiCfg().stt.endpoint = 'http://127.0.0.1:8080';
-    expect(shown(whisperHelpHtml(reason))).toMatch(/on this computer/);
+    expect(shown(whisperHelpHtml(reason))).toBe('Couldn’t connect to whisper.cpp. Start the server, then click Try again.');
   });
 
   it('lỗi server: mã lỗi và nội dung trả về nằm trong Chi tiết', () => {

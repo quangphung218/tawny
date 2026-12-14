@@ -136,3 +136,22 @@ test('Ô nhãn và menu gợi ý ở 390px: không tràn khỏi màn hình', asy
   }
   await expectLayoutSane(page);
 });
+
+/* #227 vòng sửa: đóng menu gợi ý bằng cú bấm chuột vào chính ô nhãn (ví dụ để dời con trỏ). Menu trả focus về nút mở, mà nút
+   mở ở đây là ô đang gõ. focusWith không được blur() ô nhập chữ: focusout của ô lưu chữ gõ dở thành nhãn và đóng ô. */
+test('bấm vào chính ô nhãn khi menu gợi ý mở: không thêm nhãn dở, ô vẫn mở với chữ đang gõ', async ({ page }) => {
+  await openApp(page);
+  await openNote(page, DONE_ID);
+  await chip(page).click();
+  await input(page).pressSequentially('sa');
+  await expect(suggest(page)).toBeVisible();
+  await input(page).click();
+  await expect(suggest(page)).toHaveCount(0);
+  await page.waitForTimeout(300); // đủ lâu để focusout (nếu có) lưu nhãn và vẽ lại
+  expect(await tagsOf(page)).toEqual(['standup']);
+  await expect(input(page)).toBeFocused();
+  await expect(input(page)).toHaveValue('sa');
+  // Gõ tiếp vẫn vào đúng ô
+  await input(page).pressSequentially('les');
+  await expect(input(page)).toHaveValue('sales');
+});

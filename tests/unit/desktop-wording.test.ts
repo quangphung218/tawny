@@ -37,7 +37,7 @@ const modalText = () => document.querySelector('#modal-root .modal')!.textConten
 
 /* Chữ mong đợi của bản desktop theo ngôn ngữ (lấy nguyên văn từ từ điển) */
 const DESK: Record<Locale, {
-  guide: string; whereFile: string; macAsks: string; privacyMic: string;
+  guide: string; whereFileGone: string; macAsks: string; privacyMic: string;
   reopen: string; quit: string; logAt: string; bundled: string;
   onThisMachine: string; deleteAudio: string; clearAll: string; audioMissing: string; recoverFail: string; importFail: string;
   micSystem: string; micSystemSub: string; micSystemOff: string;
@@ -45,7 +45,7 @@ const DESK: Record<Locale, {
 }> = {
   en: {
     guide: 'Open System Settings › Privacy & Security › Microphone, turn on Tawny, then reopen the app.',
-    whereFile: 'Files are stored only on this computer.',
+    whereFileGone: 'Files are stored only on this computer.',
     macAsks: 'macOS will ask',
     privacyMic: 'Privacy & Security › Microphone',
     reopen: 'The whisper.cpp bundled with the app isn’t running. Quit Tawny completely (⌘Q) and open it again.',
@@ -53,14 +53,14 @@ const DESK: Record<Locale, {
     logAt: `Log: <code>${LOG}</code>.`,
     bundled: 'bundled with the app',
     onThisMachine: 'on this Mac',
-    deleteAudio: 'The recording file of “Họp nhóm” will be deleted from this computer. The transcript and notes stay. This can’t be undone.',
-    clearAll: 'All recording files on this computer will be deleted. Transcripts and notes stay. This can’t be undone.',
-    audioMissing: 'Recording not found on this computer.',
+    deleteAudio: 'The recording file of “Họp nhóm” will be deleted. The transcript and notes stay. This can’t be undone.',
+    clearAll: 'All recording files will be deleted. Transcripts and notes stay. This can’t be undone.',
+    audioMissing: 'Recording not found.',
     recoverFail: 'Couldn’t save it back to Tawny. The file was downloaded to your computer.',
     importFail: 'Couldn’t save the file in Tawny. Storage may be full.',
     micSystem: 'Mic and system audio',
     micSystemSub: 'Also captures Zoom, Meet, Teams…',
-    micSystemOff: 'Not available on this computer',
+    micSystemOff: 'Not supported on Linux yet',
     webPackNote: 'As a desktop app',
     sourceHint: 'Add sound from meeting apps',
     sourceMicSystem: 'Microphone and system audio',
@@ -69,7 +69,7 @@ const DESK: Record<Locale, {
   },
   vi: {
     guide: 'Mở Cài đặt hệ thống › Quyền riêng tư và bảo mật › Micro, bật Tawny rồi mở lại app.',
-    whereFile: 'File chỉ lưu trên máy này.',
+    whereFileGone: 'File chỉ lưu trên máy này.',
     macAsks: 'macOS sẽ hỏi',
     privacyMic: 'Quyền riêng tư và bảo mật › Micro',
     reopen: 'whisper.cpp đi kèm app chưa chạy. Thoát hẳn Tawny (⌘Q) rồi mở lại.',
@@ -77,14 +77,14 @@ const DESK: Record<Locale, {
     logAt: `Log ở <code>${LOG}</code>.`,
     bundled: 'đi kèm app',
     onThisMachine: 'trên máy này',
-    deleteAudio: 'File ghi âm của “Họp nhóm” sẽ bị xoá khỏi máy này. Lời thoại và ghi chú vẫn giữ nguyên. Không thể hoàn tác.',
-    clearAll: 'Toàn bộ file ghi âm trên máy này sẽ bị xoá. Lời thoại và ghi chú vẫn giữ nguyên. Không thể hoàn tác.',
-    audioMissing: 'Không tìm thấy file ghi âm trên máy này.',
+    deleteAudio: 'File ghi âm của “Họp nhóm” sẽ bị xoá. Lời thoại và ghi chú vẫn giữ nguyên. Không thể hoàn tác.',
+    clearAll: 'Toàn bộ file ghi âm sẽ bị xoá. Lời thoại và ghi chú vẫn giữ nguyên. Không thể hoàn tác.',
+    audioMissing: 'Không tìm thấy file ghi âm.',
     recoverFail: 'Không lưu lại được vào Tawny. Mình đã tải file về máy.',
     importFail: 'Không lưu được file vào Tawny, có thể bộ nhớ đã đầy.',
     micSystem: 'Micro và âm thanh của máy',
     micSystemSub: 'Thu thêm tiếng từ Zoom, Meet, Teams…',
-    micSystemOff: 'Chưa dùng được trên máy này',
+    micSystemOff: 'Chưa hỗ trợ trên Linux',
     webPackNote: 'Khi đóng gói thành app desktop',
     sourceHint: 'Thêm tiếng từ app họp',
     sourceMicSystem: 'Micro và âm thanh của máy',
@@ -122,11 +122,12 @@ describe.each(['en', 'vi'] as const)('desktop (%s): chữ ghi âm và whisper.cp
   it('browserGuide chỉ đường tới Cài đặt hệ thống của macOS', () => {
     expect(browserGuide()).toBe(L.guide);
   });
-  it('hộp giải thích quyền micro: file lưu trên máy, macOS sẽ hỏi', () => {
+  it('hộp giải thích quyền micro: macOS sẽ hỏi; bỏ dòng "file chỉ lưu trên máy" (#222)', () => {
     permExplainModal('n1');
     const t = modalText();
     expect(t).not.toMatch(WEB_ONLY);
-    expect(t).toContain(L.whereFile);
+    expect(t).not.toContain(L.whereFileGone);
+    expect(document.querySelectorAll('#modal-root .perm-list li')).toHaveLength(2);
     expect(t).toContain(L.macAsks);
   });
   it('mọi hộp lỗi micro', () => {
@@ -168,10 +169,10 @@ describe.each(['en', 'vi'] as const)('desktop (%s): chữ lưu trữ file ghi â
   const L = DESK[locale];
   beforeEach(() => { setLocale(locale); desktop(); withAudio(); });
 
-  it('Cài đặt › Dữ liệu: file ghi âm lưu trên máy này', () => {
+  it('Cài đặt › Dữ liệu: dòng file ghi âm không nhắc "trên máy này" (#222)', () => {
     const t = settingsData();
     expect(t).not.toMatch(WEB_ONLY);
-    expect(t).toContain(L.onThisMachine);
+    expect(t).not.toContain(L.onThisMachine);
   });
   it('hộp xoá file, mất file, lỗi khôi phục và tải lên', () => {
     for (const t of storageTexts()) expect(t).not.toMatch(WEB_ONLY);

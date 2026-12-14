@@ -191,7 +191,7 @@ describe('gọi CLI', () => {
     await enhanceReal(n, usingCli());
     expect(modalTitle()).toBe("Couldn't summarize");
     const body = document.querySelector('#modal-root')!;
-    expect(body.textContent).toContain('Claude Code on this Mac is not signed in');
+    expect(body.textContent).toContain('Claude Code is not signed in');
     expect(body.querySelector('code.w-cmd')!.textContent).toBe('claude auth login');
     const det = body.querySelector('details.err-details')!;
     expect(det.hasAttribute('open')).toBe(false);

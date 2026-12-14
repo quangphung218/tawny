@@ -415,7 +415,7 @@ test('HD-07 không gọi được model (#191): bong bóng nói Ollama chưa ch�
   await page.locator('#chat-input').fill('Cuộc họp chốt gì?');
   await page.locator('[data-form="chat"] button[type="submit"]').click();
   const b = page.locator('#chat-log .bubble-ai').last();
-  await expect(b).toContainText("Couldn't ask the model. Ollama isn't running on this computer. Open Settings › AI models", { timeout: 10_000 });
+  await expect(b).toContainText("Couldn't ask the model. Ollama isn't running. Open Settings › AI models", { timeout: 10_000 });
   await expect(b.locator('a[href="#/settings/ai"]')).toHaveText('Open Settings › AI models');
   // Địa chỉ chỉ hiện khi mở Chi tiết
   const det = b.locator('details.err-details');

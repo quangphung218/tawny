@@ -17,13 +17,13 @@ import { looksLikeQuestion, queueAsk } from '../screens/ask';
 import { shortcutsModal } from '../screens/settings';
 import { mascot, mountMascots } from '../shell/widgets';
 import { closeDrawer } from './drawer';
-import { focusBack, syncInert } from './focus';
+import { focusBack, syncInert, usingKeyboard } from './focus';
 import { closeModal } from './modal';
 
 /* =====================================================================
    COMMAND PALETTE — Ctrl/⌘ + K
    ===================================================================== */
-export const pal: { q: string; idx: number; items: any[]; focus: any } = { q: '', idx: 0, items: [], focus: null };
+export const pal: { q: string; idx: number; items: any[]; focus: any; kb: boolean } = { q: '', idx: 0, items: [], focus: null, kb: true };
 export function paletteItems(q: string) {
   const ql = q.trim().toLowerCase(); const dark = resolvedTheme() === 'dark';
   // Từ khoá không dấu khớp cả chữ có dấu (#74). Ghi chú khớp ngoài tiêu đề: dòng phụ là mục khớp và đoạn trích; mở thì đến dòng lời thoại khớp
@@ -71,7 +71,7 @@ export function paletteListHtml() {
 export function renderPaletteList() { const list = $('#palette-list'); if (!list) return; morph(list, paletteListHtml()); mountMascots(list); const inp = $('#palette-input'); if (inp) inp.setAttribute('aria-activedescendant', pal.items.length ? 'pal-opt-' + pal.idx : ''); const act = $('#pal-opt-' + pal.idx); if (act) act.scrollIntoView({ block: 'nearest' }); }
 export function openPalette() {
   closeDrawer(); if ($('#modal-root').firstElementChild) closeModal(true);
-  pal.focus = document.activeElement; pal.q = ''; pal.idx = 0; pal.items = paletteItems('');
+  pal.focus = document.activeElement; pal.kb = usingKeyboard(); pal.q = ''; pal.idx = 0; pal.items = paletteItems('');
   $('#palette-root').innerHTML = `<div class="scrim palette-scrim" data-action="palette-scrim"><div class="palette" role="dialog" aria-modal="true" aria-label="${t('overlays.palette.dialog')}">
     <div class="palette-input">${icon('search')}<label class="sr-only" for="palette-input">${t('overlays.palette.inputLabel')}</label><input id="palette-input" type="text" role="combobox" aria-expanded="true" aria-controls="palette-list" autocomplete="off" placeholder="${t('overlays.palette.placeholder')}"><span class="kbd">Esc</span></div>
     <div class="palette-list" id="palette-list" role="listbox" aria-label="${t('overlays.palette.results')}"></div>
@@ -79,5 +79,5 @@ export function openPalette() {
   </div></div>`;
   document.body.style.overflow = 'hidden'; syncInert(); renderPaletteList(); $('#palette-input').focus();
 }
-export function closePalette() { const root = $('#palette-root'); if (!root.firstElementChild) return; root.innerHTML = ''; document.body.style.overflow = ''; syncInert(); const back = pal.focus; pal.focus = null; focusBack(back); }
+export function closePalette() { const root = $('#palette-root'); if (!root.firstElementChild) return; root.innerHTML = ''; document.body.style.overflow = ''; syncInert(); const back = pal.focus; pal.focus = null; focusBack(back, pal.kb); }
 export function runPalette(i: number) { const it = pal.items[i]; if (!it) return; closePalette(); it.run(); }

@@ -12,9 +12,9 @@ const vi: AreaShape<'onboarding'> = {
   nameLabel: 'Tên của bạn',
   optional: '(không bắt buộc)',
   namePlaceholder: 'Ví dụ: Tuấn Anh',
-  statusLabel: 'Tìm thấy trên máy',
+  statusLabel: 'Đã tìm thấy',
   'stt.title': 'Lời thoại',
-  'stt.ready': '{name}, sẵn sàng.', // {name} = sttLabel(), đã có chữ "trên máy" (#215)
+  'stt.ready': '{name}, sẵn sàng.', // {name} = sttLabel() (#215, #222)
   'stt.browser': 'Dùng nhận dạng giọng nói của trình duyệt.',
   'stt.needModel': 'Cần model chép lời (~{size} MB), tải một lần.',
   'llm.title': 'Tóm tắt',

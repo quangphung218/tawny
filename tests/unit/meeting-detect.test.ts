@@ -162,7 +162,7 @@ describe('thẻ app họp trên desktop', () => {
   it('Cài đặt › Tự phát hiện ghi trạng thái, không có Chạy thử trên desktop', () => {
     const hint = () => { document.body.innerHTML = renderSettings(); return $('[data-key="detect.apps"]')!.closest('label')!.textContent; };
     meet.on = true;
-    for (const [st, text] of [['watching', '· watching'], ['unsupported', 'not supported on this Mac'], ['error', 'couldn’t watch']] as const) {
+    for (const [st, text] of [['watching', '· watching'], ['unsupported', 'not supported in this Tawny build'], ['error', 'couldn’t watch']] as const) {
       meet.status = st;
       expect(hint()).toContain(text);
     }
