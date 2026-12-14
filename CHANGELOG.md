@@ -4,6 +4,10 @@ All notable changes to Tawny are recorded here. The format follows [Keep a Chang
 
 ## [Unreleased]
 
+### Added
+
+- Signed-in Codex CLI can summarize and answer questions on the desktop app, with no tools, like Claude Code (#213).
+
 ### Changed
 
 - Importing a long recording or meeting video no longer freezes the app or uses gigabytes of memory. On Mac, `tawny-helper` decodes the file on disk, and a video is decoded once. The desktop app accepts audio up to 2 GB and video up to 4 GB (#224).

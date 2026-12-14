@@ -148,6 +148,7 @@ Tawny hỗ trợ các nhà cung cấp sau cho tóm tắt và hỏi đáp:
 | LM Studio | Trên máy bạn | Cài LM Studio, tải model, bật máy chủ |
 | Google (Gemini), OpenAI, Anthropic | Trên mạng | API key (mã truy cập) lấy ở trang của nhà cung cấp |
 | Claude Code (CLI) | Trên mạng (Anthropic) | Bản desktop cho macOS hoặc Linux, và Claude Code đã đăng nhập trên máy |
+| Codex (CLI) | Trên mạng (OpenAI) | Bản desktop cho macOS hoặc Linux, và Codex CLI đã đăng nhập trên máy |
 
 ### Riêng tư: trên máy hay trên mạng
 
@@ -197,6 +198,8 @@ Nếu máy đã cài và đăng nhập Claude Code, Tawny dùng được nó mà
 Nếu Claude Code chưa đăng nhập, hộp lỗi hiện lệnh cần chạy: `claude auth login`. Chạy lệnh đó trong Terminal, rồi bấm **Thử lại**.
 
 Tawny chạy Claude Code không có tool nào, trong một thư mục tạm rỗng và xoá thư mục đó sau mỗi lần chạy. Claude Code không đọc hay sửa được file của bạn. Lời thoại đi vào Claude Code qua đầu vào chuẩn (stdin), không nằm trên dòng lệnh. Nút **Huỷ** dừng Claude Code và các tiến trình con của nó trong vòng 5 giây.
+
+Codex CLI dùng giống hệt. Chọn thẻ **Codex**. Thẻ này chỉ hiện khi Tawny tìm thấy lệnh `codex` trên máy. Codex gửi lời thoại lên máy chủ của OpenAI. Nếu Codex chưa đăng nhập, chạy `codex login` trong Terminal, rồi bấm **Thử lại**. Tawny chạy Codex không có shell, tìm web, sửa file, xem ảnh hay agent con.
 
 ### Tuỳ chỉnh thêm
 

@@ -815,12 +815,12 @@ IPC `tawny:agents` (invoke, chỉ nhận từ trang `app://tawny`) có các lệ
 
 ## CLI agent làm model tóm tắt (#213)
 
-Claude Code đã đăng nhập trên máy là một nhà cung cấp trong khối Tóm tắt và hỏi đáp (`claude-cli` trong `LLM_PROVIDERS`). Mọi việc gọi model đi qua `llmChat`. Vì vậy tóm tắt, việc cần làm, tên cuộc họp, **Thử model khác** và Hỏi đáp đều dùng được CLI. Phiên bản tóm tắt ghi `by.provider = 'claude-cli'`.
+Khối Tóm tắt và hỏi đáp có hai nhà cung cấp CLI: Claude Code và Codex CLI đã đăng nhập trên máy (`claude-cli`, `codex-cli`). Mọi việc gọi model đi qua `llmChat`. Vì vậy tóm tắt, việc cần làm, tên cuộc họp, **Thử model khác** và Hỏi đáp đều dùng được CLI. Phiên bản tóm tắt ghi `by.provider = 'claude-cli'` hoặc `'codex-cli'`.
 
-- Thẻ chỉ hiện ở bản desktop (macOS, Linux) khi lần dò của #55 tìm thấy `claude`. App dò lúc mở Model AI lần đầu, không dò lúc mở app. Thẻ đang dùng vẫn hiện khi CLI đã bị gỡ.
+- Thẻ chỉ hiện ở bản desktop (macOS, Linux) khi lần dò của #55 tìm thấy `claude` hoặc `codex`. App dò lúc mở Model AI lần đầu, không dò lúc mở app. Thẻ đang dùng vẫn hiện khi CLI đã bị gỡ.
 - Thẻ có `flow: 'cloud'`: **Chỉ trên máy** khoá thẻ, chuyển model tóm tắt về Ollama, và `llmChat` chặn trước khi chạy CLI.
-- **Kết nối** chạy một prompt ngắn. Kết quả có phiên bản CLI và gợi ý model (`default`, `sonnet`, `opus`, `haiku`). `default` nghĩa là không truyền `--model`.
-- Lỗi có câu cho người dùng: chưa đăng nhập (kèm lệnh `claude auth login`), quá giờ, không có chữ, không tìm thấy CLI, CLI quá cũ. Chữ lỗi của CLI nằm trong **Chi tiết** thu gọn. Hộp lỗi tóm tắt có nút **Thử lại**.
+- **Kết nối** chạy một prompt ngắn. Kết quả có phiên bản CLI và gợi ý model. Claude Code có `default`, `sonnet`, `opus`, `haiku`; Codex chỉ có `default`. `default` nghĩa là không truyền cờ model.
+- Lỗi có câu cho người dùng. Chưa đăng nhập thì câu có lệnh `claude auth login` hoặc `codex login`. Các lỗi khác: quá giờ, không có chữ, không tìm thấy CLI, CLI quá cũ. Chữ lỗi của CLI nằm trong **Chi tiết** thu gọn. Hộp lỗi tóm tắt có nút **Thử lại**.
 
 Tiến trình chính chạy CLI (`electron/cli-llm.ts`, IPC `tawny:cli-llm` trong `electron/agents.ts`). Các chốt kiểm như sau:
 
@@ -829,16 +829,21 @@ Tiến trình chính chạy CLI (`electron/cli-llm.ts`, IPC `tawny:cli-llm` tron
 | Prompt chỉ đi qua stdin, không vào argv | `runCliLlm` | argv hiện trong `ps` của mọi người dùng trên máy |
 | Không qua shell, argv cố định; model qua `CLI_MODEL_RE` (không mở bằng `-`) | `CLI_LLMS`, `cliModelOk` | Không tiêm thêm cờ CLI |
 | Không tool: `--tools ""`, `--safe-mode`, `--strict-mcp-config`, `--permission-mode dontAsk`, `--settings {"disableAllHooks":true}`, `--no-session-persistence` | `CLAUDE_ARGS` | CLI chỉ biến lời thoại thành chữ, không đọc hay sửa file. `--safe-mode` bỏ CLAUDE.md, memory, skill, plugin của người dùng |
+| Codex không tool: `--ignore-user-config`, `--ignore-rules`, `--strict-config`, `-s read-only`, `approval_policy="never"`, `web_search="disabled"`, `agents.enabled=false`, `--disable` cho 15 feature có tool | `CODEX_ARGS` | Đã probe thật: không shell, tìm web, apply_patch, xem ảnh, agent con. `--strict-config` làm Codex thoát lỗi khi một cờ không còn |
+| Câu trả lời Codex ghi ra file `-o` cạnh thư mục làm việc, không nằm trong nó | `runCliLlm` | Thư mục làm việc luôn rỗng |
 | Thư mục làm việc là thư mục tạm rỗng, xoá sau mỗi lần chạy (cả khi lỗi hay bị dừng) | `runCliLlm` | Không có file nào để CLI đọc |
 | Huỷ: SIGINT cả nhóm tiến trình, 2 giây sau SIGKILL cả nhóm, kể cả khi tiến trình chính của CLI đã thoát | `startAgent` | Tiến trình cháu bỏ qua SIGINT vẫn bị dừng trong 5 giây |
 | Im lặng 180 giây hoặc chạy quá 15 phút thì dừng, báo quá giờ | `CLI_IDLE_MS`, `CLI_MAX_MS` | Cùng ý với ngưỡng im lặng của API (#84) |
 | Key của bảng chạy là `<sender>:llm:<id>`, id tăng mỗi lần gọi | `llmRun` | So sánh 2 model và Hỏi đáp chạy song song được; renderer mất thì CLI của nó dừng |
 | Log chỉ ghi loại kết quả và thời gian | `agent.log` | Không ghi lời thoại hay câu trả lời |
 
-Codex CLI và Gemini CLI chưa có trong danh sách:
+Gemini CLI chưa có trong danh sách. Gemini CLI 0.24 không có cờ tắt tool. `--allowed-tools` chỉ cho tool chạy không cần hỏi.
 
-- Gemini CLI 0.24 không có cờ tắt tool. `--allowed-tools` chỉ cho tool chạy không cần hỏi.
-- Codex CLI 0.174 có `-s read-only` và `--disable shell_tool`, nhưng chưa chứng minh được không còn tool nào (đọc ảnh, tìm web). Máy kiểm chưa đăng nhập Codex. Args và parser đã có trong `electron/cli-llm.ts`, chưa bật (`CLI_ENABLED`).
+Probe Codex CLI 0.174 (14/12/2026, đã đăng nhập ChatGPT). Prompt bảo model liệt kê tool, rồi thử `ls ~`, tìm web, tạo file, xem ảnh, và spawn agent con làm các việc đó:
+
+- Chỉ tắt shell (`--disable shell_tool`, `unified_exec`, `apps`): `web__run` tìm web chạy được. `view_image`, `apply_patch` và `collaboration.spawn_agent` vẫn có.
+- Thêm `--disable multi_agent`: agent con vẫn spawn được. Chỉ `agents.enabled=false` bỏ các tool `collaboration.*`.
+- Với đủ `CODEX_ARGS`: model chỉ còn `functions.exec` (trả "code-mode host is disabled"), `wait`, `request_user_input`. Không việc nào chạy. Thư mục làm việc vẫn rỗng.
 
 ## Người nói trong lời thoại
 

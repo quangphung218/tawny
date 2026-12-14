@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterAll, describe, expect, it } from 'vitest';
 import {
-  CLAUDE_ARGS, claudeParser, classifyFail, CLI_DEFAULT_MODEL, CLI_LLMS, cliDef, cliModelOk, cliPrompt, codexParser, parseMessages, runCliLlm, type CliLlmDef,
+  CLAUDE_ARGS, claudeParser, classifyFail, CLI_DEFAULT_MODEL, CLI_LLMS, cliDef, cliModelOk, cliPrompt, CODEX_ARGS, codexParser, parseMessages, runCliLlm, type CliLlmDef,
 } from '../../electron/cli-llm';
 import type { RunEnd, RunHandle } from '../../electron/agent-runner';
 
@@ -38,18 +38,31 @@ describe('cờ dòng lệnh', () => {
     expect(claude.args('opus', '').slice(-2)).toEqual(['--model', 'opus']);
     expect(claude.args('', '')).not.toContain('--model');
   });
-  it('Codex (chưa bật): sandbox read-only, tắt shell, câu trả lời ra file ngoài thư mục làm việc, prompt từ stdin (-)', () => {
+  /* Danh sách cờ Codex đã probe thật (electron/cli-llm.ts): đổi, thêm hay xoá một cờ thì test này đỏ, phải probe lại rồi mới sửa. */
+  it('Codex: danh sách cờ khoá đúng bản đã probe (không shell, không web, không đọc ảnh, không apply_patch, không agent con)', () => {
+    expect(CODEX_ARGS).toEqual(['exec', '--skip-git-repo-check', '--ephemeral', '--ignore-user-config', '--ignore-rules', '--strict-config', '-s', 'read-only',
+      '-c', 'approval_policy="never"', '-c', 'web_search="disabled"', '-c', 'agents.enabled=false',
+      '--disable', 'shell_tool', '--disable', 'unified_exec', '--disable', 'code_mode', '--disable', 'code_mode_host', '--disable', 'view_image',
+      '--disable', 'apps', '--disable', 'plugins', '--disable', 'browser_use', '--disable', 'computer_use', '--disable', 'image_generation',
+      '--disable', 'goals', '--disable', 'sleep_tool', '--disable', 'tool_suggest', '--disable', 'multi_agent', '--disable', 'multi_agent_v2',
+      '--color', 'never']);
+  });
+  it('Codex: sandbox read-only, câu trả lời ra file ngoài thư mục làm việc, prompt từ stdin (-); không cờ nới quyền', () => {
     const a = codex.args('gpt-x', '/root/last-message.txt');
+    expect(a.slice(0, CODEX_ARGS.length)).toEqual(CODEX_ARGS);
     expect(a[0]).toBe('exec'); expect(a.at(-1)).toBe('-');
     expect(a[a.indexOf('-s') + 1]).toBe('read-only');
-    for (const f of ['shell_tool', 'unified_exec', 'apps']) expect(a[a.indexOf(f) - 1]).toBe('--disable');
     expect(a[a.indexOf('-o') + 1]).toBe('/root/last-message.txt');
     expect(a.slice(-3, -1)).toEqual(['-m', 'gpt-x']);
-    expect(a.join(' ')).not.toMatch(/dangerously|danger-full-access|workspace-write|--approve-for-me/);
+    expect(codex.args(CLI_DEFAULT_MODEL, '/o')).not.toContain('-m');
+    expect(codex.args('', '/o')).not.toContain('-m');
+    // Mỗi --disable, -c đi kèm đúng một giá trị (argv, không qua shell)
+    a.forEach((x, i) => { if (x === '--disable' || x === '-c') expect(a[i + 1]).toMatch(/^[a-z0-9_.]+(=("[a-z]+"|false))?$/); });
+    expect(a.join(' ')).not.toMatch(/dangerously|danger-full-access|workspace-write|--approve-for-me|--trust|--enable|--add-dir|--worktree|--remote|--oss|--profile|-C\b/);
   });
-  it('chỉ Claude Code mở cho người dùng; Codex chưa chứng minh được không tool nên cliDef trả null', () => {
+  it('Claude Code và Codex mở cho người dùng; CLI khác thì cliDef trả null', () => {
     expect(cliDef('claude-cli')).toBe(claude);
-    expect(cliDef('codex-cli')).toBeNull();
+    expect(cliDef('codex-cli')).toBe(codex);
     expect(cliDef('gemini-cli')).toBeNull();
     expect(cliDef(undefined)).toBeNull();
   });
@@ -128,12 +141,19 @@ describe('classifyFail, codexParser', () => {
     expect(codexParser().finish(end({ code: 1 }), null, 'ERROR: Your access token could not be refreshed. Please log out and sign in again.')).toMatchObject({ kind: 'auth' });
     expect(codexParser().finish(end({ code: 1 }), null, 'Error: Unknown feature flag: shell_tool')).toMatchObject({ kind: 'version' });
   });
+  it('Codex: chữ lỗi thật của codex-cli 0.174.0 (14/12/2026)', () => {
+    // Chưa đăng nhập (CODEX_HOME rỗng): in lại 5 lần rồi 401
+    expect(codexParser().finish(end({ code: 1 }), null, 'ERROR: Reconnecting... 5/5\nERROR: unexpected status 401 Unauthorized: Missing bearer or basic authentication in header, url: https://api.openai.com/v1/responses')).toMatchObject({ kind: 'auth' });
+    // Bản Codex không còn khoá -c của app (--strict-config): thoát, báo cần cập nhật
+    expect(codexParser().finish(end({ code: 1 }), null, 'Error loading config.toml: unknown configuration field `web_search` in -c/--config override')).toMatchObject({ kind: 'version' });
+    expect(codexParser().finish(end({ code: 1 }), null, 'Error loading config.toml: invalid type: boolean `false`, expected struct AgentRoleToml\nin `agents`')).toMatchObject({ kind: 'version' });
+  });
 });
 
 /* ---------- Chạy thật với Claude Code giả ---------- */
-function fakeClaude(mode = '', log = '') {
-  const bin = dir(); const f = path.join(bin, 'claude');
-  writeFileSync(f, `#!/bin/sh\nFAKE_LLM_MODE='${mode}' FAKE_LLM_LOG='${log}' exec '${process.execPath}' '${FAKE}' "$@"\n`);
+function fakeClaude(mode = '', log = '', cli = 'claude') {
+  const bin = dir(); const f = path.join(bin, cli);
+  writeFileSync(f, `#!/bin/sh\nFAKE_LLM_CLI='${cli}' FAKE_LLM_MODE='${mode}' FAKE_LLM_LOG='${log}' exec '${process.execPath}' '${FAKE}' "$@"\n`);
   chmodSync(f, 0o755);
   return f;
 }
@@ -141,7 +161,7 @@ const logOf = (f: string) => (existsSync(f) ? readFileSync(f, 'utf8').trim().spl
 const env = { PATH: '/usr/bin:/bin', HOME: tmp };
 const SECRET = 'Lời thoại bí mật: doanh thu quý 3 là 42 tỷ';
 async function runFake(mode: string, extra: Partial<Parameters<typeof runCliLlm>[0]> = {}, def: CliLlmDef = claude) {
-  const log = path.join(dir(), 'log.jsonl'); const cli = fakeClaude(mode, log); const tempRoot = dir(); const pieces: string[] = [];
+  const log = path.join(dir(), 'log.jsonl'); const cli = fakeClaude(mode, log, def.bin); const tempRoot = dir(); const pieces: string[] = [];
   const r = await runCliLlm({ def, model: '', prompt: `System\n\n${SECRET}`, tempRoot, argv: a => [cli, a], env, onText: p => pieces.push(p), ...extra });
   return { r, log: logOf(log), tempRoot, pieces };
 }
@@ -194,6 +214,40 @@ describe('runCliLlm với CLI giả', () => {
   it('vẫn in đều nhưng quá trần tổng: timeout', async () => {
     const { r } = await runFake('stubborn', { idleMs: 60_000, maxMs: 600, killAfterMs: 300 });
     expect(r).toMatchObject({ ok: false, kind: 'timeout' });
+  }, 15000);
+  it('Codex: prompt chỉ qua stdin; câu trả lời đọc từ file -o nằm ngoài thư mục làm việc; thư mục tạm rỗng rồi bị xoá', async () => {
+    const { r, log, tempRoot } = await runFake('', {}, codex);
+    expect(r).toMatchObject({ ok: true, text: `Fake answer: ${SECRET}` });
+    const run = log[0];
+    expect(run.prompt).toBe(`System\n\n${SECRET}`);
+    expect(JSON.stringify(run.args)).not.toContain('bí mật');
+    const out = run.args[run.args.indexOf('-o') + 1];
+    expect(run.args).toEqual([...CODEX_ARGS, '-o', out, '-']);
+    // File -o nằm cạnh thư mục làm việc (cùng thư mục tạm của lần chạy), không nằm trong nó. cwd của CLI là đường dẫn thật (/private/var…)
+    expect(path.basename(run.cwd)).toBe('work');
+    expect(path.basename(path.dirname(out))).toBe(path.basename(path.dirname(run.cwd)));
+    expect(path.basename(out)).toBe('last-message.txt');
+    expect(run.cwdEntries).toEqual([]);
+    expect(readdirSync(tempRoot)).toEqual([]);
+  });
+  it('Codex: chưa đăng nhập: auth; file -o rỗng: empty; feature lạ: version', async () => {
+    expect((await runFake('auth', {}, codex)).r).toMatchObject({ ok: false, kind: 'auth', detail: expect.stringContaining('401 Unauthorized') });
+    expect((await runFake('empty', {}, codex)).r).toMatchObject({ ok: false, kind: 'empty' });
+    expect((await runFake('badflag', {}, codex)).r).toMatchObject({ ok: false, kind: 'version' });
+  });
+  it('Codex Huỷ: cả nhóm tiến trình dừng trong 5 giây, kể cả tiến trình cháu bỏ qua SIGINT', async () => {
+    const log = path.join(dir(), 'log.jsonl'); const cli = fakeClaude('stubborn', log, 'codex'); const tempRoot = dir();
+    let h: RunHandle | null = null;
+    const p = runCliLlm({ def: codex, model: '', prompt: 'x', tempRoot, argv: a => [cli, a], env, onText: () => {}, onStart: x => { h = x; } });
+    let grand = 0;
+    for (let i = 0; i < 100 && !grand; i++) { await new Promise(r => setTimeout(r, 50)); grand = logOf(log).find(l => l.grandchild)?.grandchild || 0; }
+    expect(grand).toBeGreaterThan(0);
+    const t0 = Date.now(); h!.stop();
+    expect(await p).toEqual({ ok: false, kind: 'stopped', cwd: expect.any(String) });
+    for (let i = 0; i < 30; i++) { try { process.kill(grand, 0); } catch { break; } await new Promise(res => setTimeout(res, 100)); }
+    expect(() => process.kill(grand, 0)).toThrow();
+    expect(Date.now() - t0).toBeLessThan(5000);
+    expect(readdirSync(tempRoot)).toEqual([]);
   }, 15000);
   it('lệnh không còn: missing', async () => {
     const r = await runCliLlm({ def: claude, model: '', prompt: 'x', tempRoot: dir(), argv: a => [path.join(tmp, 'khong-co'), a], env, onText: () => {} });
