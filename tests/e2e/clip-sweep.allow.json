@@ -1,0 +1,38 @@
+[
+  {
+    "id": "nav.settings-nav",
+    "screen": "#/settings",
+    "width": 360,
+    "reason": "Dưới 1024px thanh mục Cài đặt cố ý là hàng cuộn ngang (screens.css:413, #172). Mép mờ ở phía còn mục khuất (states.css, rail-fade). Tab tới mục khuất thì hàng tự cuộn (src/events/index.ts, focus-sweep giữ)."
+  },
+  {
+    "id": "div.filters",
+    "screen": "#/notes",
+    "width": 360,
+    "reason": "Dưới 768px dải bộ lọc cố ý cuộn ngang (screens.css:438, .notes-layout minmax ở states.css giữ dải trong khung). Chip cuối bị mép cửa sổ cắt một phần cho thấy còn chip."
+  },
+  {
+    "id": "div.filters",
+    "screen": "#/recordings",
+    "width": 360,
+    "reason": "Cùng dải bộ lọc với #/notes: cố ý cuộn ngang dưới 768px (screens.css:438)."
+  },
+  {
+    "id": "div.filters",
+    "screen": "#/tasks",
+    "width": 360,
+    "reason": "Dải bộ lọc Việc cần làm cố ý cuộn ngang dưới 768px (screens.css:438). Bản tiếng Việt dài hơn nên chip cuối khuất một phần."
+  },
+  {
+    "id": "div.od-rail.tag-rail",
+    "screen": "#/notes",
+    "width": 360,
+    "reason": "Dải nhãn cố ý là .od-rail cuộn ngang dưới 1024px (states.css:90–91, #208). Desktop xuống dòng hiện đủ nhãn."
+  },
+  {
+    "id": "div.od-rail.tag-rail",
+    "screen": "#/recordings",
+    "width": 360,
+    "reason": "Cùng dải nhãn với #/notes: cố ý cuộn ngang dưới 1024px (states.css:90–91, #208)."
+  }
+]
