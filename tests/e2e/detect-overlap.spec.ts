@@ -57,3 +57,23 @@ for (const scheme of ['light', 'dark'] as const) {
     });
   }
 }
+
+/* #255: --detect-h (chừa đáy .main, scroll-padding-bottom) phải theo chiều cao thật của thẻ sau khi vẽ. Thẻ đổi cao khi font web
+   tải xong (Chromium 160 trên Linux đo 259px bằng font dự phòng, thẻ thật 215px), khi cửa sổ đổi cỡ hay đổi ngôn ngữ.
+   Ở đây làm thẻ cao lên rồi thấp lại bằng một luật CSS chèn vào, không vẽ lại thẻ. */
+test('#255 --detect-h theo chiều cao thẻ Sắp họp khi thẻ đổi cao sau lúc vẽ', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await openNoteWithChat(page);
+  const card = page.locator('#detect-root .detect-card');
+  const sync = () => page.evaluate(() => ({
+    v: getComputedStyle(document.documentElement).getPropertyValue('--detect-h').trim(),
+    h: (document.querySelector('#detect-root .detect-card') as HTMLElement).offsetHeight + 'px',
+  }));
+  const s0 = await sync();
+  expect(s0.v).toBe(s0.h);
+  const tag = await page.addStyleTag({ content: '#detect-root .detect-card { padding-bottom: 80px; }' });
+  await expect.poll(async () => { const s = await sync(); return s.v === s.h && s.h !== s0.h; }).toBe(true);
+  await tag.evaluate(el => (el as Element).remove());
+  await expect.poll(async () => (await sync()).v).toBe(s0.h);
+  await expect(card).toBeVisible();
+});
