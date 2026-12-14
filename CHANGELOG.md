@@ -4,6 +4,11 @@ All notable changes to Tawny are recorded here. The format follows [Keep a Chang
 
 ## [Unreleased]
 
+### Changed
+
+- Importing a long recording or meeting video no longer freezes the app or uses gigabytes of memory. On Mac, `tawny-helper` decodes the file on disk, and a video is decoded once. The desktop app accepts audio up to 2 GB and video up to 4 GB (#224).
+- The transcript progress dialog shows the part and the time left, for example "Part 37 of 141 · about 4 min left". **Run in background**, Esc and × hide the dialog and the transcript continues; **Cancel** stops it. The Transcript panel shows "Creating transcript… 37/141" (#223).
+
 ## [0.3.1] - 2026-12-10
 
 Tawny 0.3.1 for macOS, Windows and Linux: choose your note paper, use Claude Code for summaries, and fixes after the 0.3.0 redesign.

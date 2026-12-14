@@ -87,6 +87,9 @@ export type PopupCard =
 /** Nút trên popup: Ghi âm, Bỏ qua, Không hỏi với <app> */
 export type PopupAction = 'rec' | 'dismiss' | 'mute';
 
+/** Kết quả tawny-helper decode (electron/audio-decode.ts). no-audio: file không có track âm thanh; unsupported: không có helper,
+    helper cũ, hay AVFoundation không đọc được định dạng (webm, ogg); cancel: đã gọi end. */
+export type DecodeResult = { ok: true; samples: number; channels: number } | { ok: false; kind: 'unsupported' | 'no-audio' | 'error' | 'cancel' };
 /** Tách người nói trên máy (electron/diarize.ts). missing: app không có model hay sherpa-onnx; cancel: đã huỷ.
     segments: [bắt đầu, kết thúc (giây), số thứ tự người nói từ 0]. */
 export type DiarizeKind = 'missing' | 'cancel' | 'timeout' | 'error';
@@ -304,6 +307,21 @@ export interface TawnyBridge {
     wipe(deleteFiles: boolean): Promise<number>;
     /** Tắt (#216): lần ghi đang chạy ở tiến trình chính dừng, không ghi thêm. Bản cũ không có. */
     stop?(): Promise<null>;
+  };
+  /** Giải mã file nhập theo luồng (#224, electron/audio-decode.ts); chỉ bản desktop. Mã job do tiến trình chính cấp. */
+  decode?: {
+    /** Có tawny-helper (bản macOS) */
+    available: boolean;
+    /** ext: đuôi file gốc (m4a, mp4…): AVFoundation chọn bộ đọc theo đuôi */
+    begin(ext?: string): Promise<string>;
+    /** Nối một mẩu (≤ 16 MB) vào file nguồn */
+    write(id: string, bytes: Uint8Array): Promise<boolean>;
+    /** Giải mã file nguồn ra WAV 16 kHz mono trên đĩa; onProgress: giây đã giải mã, độ dài (giây, 0 nếu không biết) */
+    run(id: string, onProgress?: (seconds: number, duration: number) => void): Promise<DecodeResult>;
+    /** PCM s16le của mẫu [from, to), tối đa 2 phút một lần */
+    read(id: string, from: number, to: number): Promise<Uint8Array>;
+    /** Tắt helper, xoá file tạm */
+    end(id: string): Promise<boolean>;
   };
   diarize?: {
     /** Chạy sherpa-onnx trên WAV 16 kHz mono (seconds: độ dài, để tính quá giờ). `id` do renderer đặt, dùng để huỷ */

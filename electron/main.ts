@@ -12,6 +12,7 @@ import { listModels } from './cloud-models.js';
 import { killAgentsNow, resetAgentStore, setupAgents } from './agents.js';
 import { flushMdFolder, resetMdFolder, setupMdFolder } from './md-folder.js';
 import { diarizeRoot, killDiarizeNow, setupDiarize } from './diarize.js';
+import { killDecodeNow, setupAudioDecode } from './audio-decode.js';
 import { setupDiarizeModels, stopDiarizeDownload } from './diarize-models.js';
 import { appMenuTemplate, contextMenuTemplate } from './app-menu.js';
 import { APP_NAME, getMainLocale, onMainLocaleChange, setMainLocale, t } from './i18n.js';
@@ -570,6 +571,12 @@ if (primary) app.whenReady().then(async () => {
   setupDiarize(isAppUrl);
   app.on('will-quit', killDiarizeNow);
   process.on('exit', killDiarizeNow);
+  // Giải mã file nhập theo luồng qua tawny-helper decode (#224); app thoát thì tắt helper, xoá file tạm (đồng bộ).
+  // before-quit chạy trước beforeunload của renderer: renderer không còn gọi decode-end được, dọn ở đây
+  setupAudioDecode(isAppUrl);
+  app.on('before-quit', killDecodeNow);
+  app.on('will-quit', killDecodeNow);
+  process.on('exit', killDecodeNow);
   // Agent CLI trên máy (#55): dò CLI lúc mục Agent cần lần đầu, không lúc mở app; app thoát thì dừng agent đang chạy
   setupAgents(isAppUrl);
   setupMdFolder(isAppUrl);

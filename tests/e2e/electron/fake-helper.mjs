@@ -1,8 +1,9 @@
 #!/usr/bin/env node
 /* tawny-helper giả cho test (TAWNY_HELPER trỏ tới file này): nhận lệnh con như native/tawny-helper.
    FAKE_HELPER_MODE=permission|unsupported|die-after-2s|silent|cal-denied để giả lỗi, mic-users để giả Zoom bật micro, other-after-2s để kênh máy im 2 giây đầu;
-   ghi pid vào $FAKE_HELPER_PIDS để test kiểm không còn tiến trình mồ côi. */
-import { appendFileSync, readFileSync } from 'node:fs';
+   ghi pid vào $FAKE_HELPER_PIDS để test kiểm không còn tiến trình mồ côi.
+   decode (#224): FAKE_DECODE_MODE (hoặc nội dung file $FAKE_DECODE_MODE_FILE)=slow|crash|unsupported|no-audio, FAKE_DECODE_SECONDS (mặc định 65), FAKE_DECODE_MS (slow: tổng thời gian). */
+import { appendFileSync, closeSync, openSync, readFileSync, statSync, writeSync } from 'node:fs';
 
 const MODE = process.env.FAKE_HELPER_MODE || '';
 const RATE = 48000;
@@ -98,7 +99,44 @@ function micUsers(args) {
   setTimeout(() => out([]), 2 * step);
 }
 
-const COMMANDS = { 'audio-tap': audioTap, events, 'mic-users': micUsers };
+/** WAV 16-bit mono 16 kHz biết trước của decode: sin 0,3 với 0,5 giây im ở mỗi giây thứ 20–20,5 (chỗ cắt đoạn cố định).
+    Mẫu thứ i chỉ phụ thuộc i, để test so từng đoạn. */
+const fakeDecodeSample = i => ((i / 16000) % 20 >= 19.5 ? 0 : Math.round(0.3 * Math.sin(i / 5) * 0x7fff));
+function wavHeader(n) {
+  const b = Buffer.alloc(44);
+  b.write('RIFF', 0); b.writeUInt32LE(36 + n * 2, 4); b.write('WAVE', 8); b.write('fmt ', 12); b.writeUInt32LE(16, 16); b.writeUInt16LE(1, 20); b.writeUInt16LE(1, 22);
+  b.writeUInt32LE(16000, 24); b.writeUInt32LE(32000, 28); b.writeUInt16LE(2, 32); b.writeUInt16LE(16, 34); b.write('data', 36); b.writeUInt32LE(n * 2, 40);
+  return b;
+}
+/** decode <vào> <ra>: như tawny-helper decode. Ghi pid; dừng khi SIGTERM hay stdin đóng. */
+async function decode(args) {
+  if (args[0] === '--probe') { process.stdout.write(line({ ok: true })); return; }
+  if (process.env.FAKE_HELPER_PIDS) appendFileSync(process.env.FAKE_HELPER_PIDS, process.pid + '\n');
+  // FAKE_DECODE_MODE_FILE: test đổi chế độ giữa các ca mà không mở lại app
+  let mode = process.env.FAKE_DECODE_MODE || '';
+  try { if (process.env.FAKE_DECODE_MODE_FILE) mode = readFileSync(process.env.FAKE_DECODE_MODE_FILE, 'utf8').trim(); } catch { /* không có file: chế độ thường */ }
+  const [src, out] = args;
+  try { statSync(src); } catch { process.stdout.write(line({ ok: false, kind: 'error', detail: 'không có file vào' })); process.exit(1); }
+  if (mode === 'unsupported' || mode === 'no-audio') { process.stdout.write(line({ ok: false, kind: mode, detail: 'giả' })); process.exit(1); }
+  exitOnStop();
+  const n = Math.round((Number(process.env.FAKE_DECODE_SECONDS) || 65) * 16000);
+  const fd = openSync(out, 'wx', 0o600);
+  writeSync(fd, wavHeader(n));
+  const step = 16000 * 5; const pause = mode === 'slow' ? (Number(process.env.FAKE_DECODE_MS) || 4000) / Math.ceil(n / step) : 0;
+  for (let at = 0; at < n; at += step) {
+    const k = Math.min(step, n - at); const b = Buffer.alloc(k * 2);
+    for (let i = 0; i < k; i++) b.writeInt16LE(fakeDecodeSample(at + i), i * 2);
+    writeSync(fd, b);
+    process.stderr.write(line({ event: 'progress', seconds: Math.floor((at + k) / 16000), duration: Math.round(n / 16000) }));
+    if (mode === 'crash' && at + k >= n / 2) { closeSync(fd); process.exit(3); }
+    if (pause) await new Promise(r => setTimeout(r, pause));
+  }
+  closeSync(fd);
+  process.stdout.write(line({ ok: true, samples: n, channels: 2 }));
+  process.exit(0);
+}
+
+const COMMANDS = { 'audio-tap': audioTap, events, 'mic-users': micUsers, decode };
 
 const [cmd, ...rest] = process.argv.slice(2);
 if (!COMMANDS[cmd]) {

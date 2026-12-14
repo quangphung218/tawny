@@ -137,7 +137,7 @@ describe('wavChunks / chunkWav / mergeChunks', () => {
 
   it('chunkWav: header đúng số mẫu, PCM là đúng đoạn đó của file', async () => {
     const w = wav(3); const c = { from: RATE, to: 2 * RATE };
-    const b = new Uint8Array(await chunkWav(w, c).arrayBuffer()); const all = new Uint8Array(await w.arrayBuffer());
+    const b = new Uint8Array(await (await chunkWav(w, c)).arrayBuffer()); const all = new Uint8Array(await w.arrayBuffer());
     const v = new DataView(b.buffer);
     expect(String.fromCharCode(...b.slice(0, 4))).toBe('RIFF'); expect(v.getUint32(40, true)).toBe(RATE * 2); expect(b.length).toBe(44 + RATE * 2);
     expect(b.slice(44)).toEqual(all.slice(44 + RATE * 2, 44 + 2 * RATE * 2));

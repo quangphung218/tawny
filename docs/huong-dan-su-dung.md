@@ -364,12 +364,18 @@ Sau 3 giây, app dừng ghi và xử lý như khi bấm **Dừng ghi**. App báo
 ## Tải file ghi âm có sẵn lên
 
 1. Vào màn **Ghi chú**, bấm **Tải file lên** ở đầu màn.
-2. Chọn file `.mp3`, `.m4a`, `.wav`, `.webm`, `.ogg` hoặc `.aac`, tối đa 500 MB. Video và file lời thoại: xem bên dưới.
+2. Chọn file `.mp3`, `.m4a`, `.wav`, `.webm`, `.ogg` hoặc `.aac`. Bản desktop trên Mac nhận tới 2 GB (`.webm`, `.ogg`: 500 MB). Bản web nhận tới 500 MB. Video và file lời thoại: xem bên dưới.
 3. App tạo ghi chú mới mang tên file. App tự tạo lời thoại bằng whisper.cpp.
+
+Khi tạo lời thoại, hộp tiến trình hiện phần đang chép và thời gian còn lại, ví dụ "Phần 37/141 · còn khoảng 4 phút":
+
+- Bấm **Chạy nền**, nhấn Esc hoặc bấm × để ẩn hộp. Việc chép vẫn chạy, tiến độ hiện ở thanh dưới màn hình. Trong lúc chờ, bạn mở được ghi chú khác hoặc ghi âm.
+- Khung Lời thoại của ghi chú hiện "Đang tạo lời thoại… 37/141".
+- Bấm **Huỷ** trong hộp, hoặc **Huỷ** trên thanh dưới, để dừng hẳn.
 
 Trong ghi chú chưa có lời thoại, khung Lời thoại cũng có nút **Tải file lên**. Nếu ghi chú đã có file ghi âm, app hỏi "Thay bằng file tải lên?". Bấm **Thay file** để thay cả file và lời thoại cũ.
 
-**Video cuộc họp** của Zoom, Teams hay Meet (`.mp4`, `.mov`, tối đa 1 GB) nhập giống file ghi âm. Tawny chỉ giữ phần tiếng (file WAV, khoảng 115 MB mỗi giờ) rồi tạo lời thoại. Nếu video không có tiếng, app báo và không tạo ghi chú.
+**Video cuộc họp** của Zoom, Teams hay Meet (`.mp4`, `.mov`) nhập giống file ghi âm. Bản desktop nhận video tới 4 GB, bản web tới 1 GB. Tawny chỉ giữ phần tiếng (file WAV, khoảng 115 MB mỗi giờ) rồi tạo lời thoại. Nếu video không có tiếng, app báo và không tạo ghi chú.
 
 **Lời thoại có sẵn**: tải lên hay thả file `.vtt` (Zoom, Teams, Meet), `.srt` hoặc `.txt`. Mỗi đoạn phụ đề thành một dòng lời thoại kèm mốc bắt đầu và kết thúc. Tên người nói lấy từ thẻ giọng của Teams (`<v Tên>`) hoặc tiền tố `Tên: câu` (Zoom, và file `.srt` do Tawny xuất). Với file `.txt`, mỗi dòng chữ là một dòng lời thoại, không có mốc. Sau đó app tự tóm tắt như sau khi ghi.
 

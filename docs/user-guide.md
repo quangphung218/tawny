@@ -313,11 +313,17 @@ If the Tawny window is closed or behind a different app, the prompts also show a
 ## Import an existing recording
 
 1. Open **Notes** (*Ghi chú*) and click **Upload file** at the top of the screen.
-2. Choose an `.mp3`, `.m4a`, `.wav`, `.webm`, `.ogg` or `.aac` file up to 500 MB.
+2. Choose an `.mp3`, `.m4a`, `.wav`, `.webm`, `.ogg` or `.aac` file. The desktop app on Mac accepts up to 2 GB (`.webm`, `.ogg`: 500 MB). The web version accepts up to 500 MB.
 
 Tawny makes a new note with the name of the file and transcribes it. A note without a transcript also has **Upload file** in its Transcript panel. If the note already has audio, the app asks before it replaces the audio.
 
-**Meeting videos** from Zoom, Teams, or Meet (`.mp4`, `.mov`, up to 1 GB) work the same way. Tawny keeps only the sound and transcribes it. Tawny saves the sound as a WAV file, about 115 MB per hour. If a video has no sound, Tawny refuses it and shows a message.
+While Tawny transcribes, the progress dialog shows the current part and the time left, for example "Part 37 of 141 · about 4 min left":
+
+- To hide the dialog, click **Run in background**, press Esc, or click ×. The transcript continues, and the progress shows in the bar at the bottom of the window. You can open other notes or record while you wait.
+- The Transcript panel of the note shows "Creating transcript… 37/141".
+- To stop, click **Cancel** in the dialog or **Cancel** in the bottom bar.
+
+**Meeting videos** from Zoom, Teams, or Meet (`.mp4`, `.mov`) work the same way. The desktop app accepts videos up to 4 GB, the web version up to 1 GB. Tawny keeps only the sound and transcribes it. Tawny saves the sound as a WAV file, about 115 MB per hour. If a video has no sound, Tawny refuses it and shows a message.
 
 **Existing transcripts**: Upload or drop a `.vtt` (Zoom, Teams, Meet), `.srt`, or `.txt` file. Each subtitle cue becomes one transcript line with its start and end time. Speaker names come from Teams voice tags (`<v Name>`) or from a `Name: text` prefix. Zoom uses this prefix, and so do `.srt` files that Tawny exports. A `.txt` file gives one transcript line for each text line, without times. Then the summary runs, the same as after a recording.
 

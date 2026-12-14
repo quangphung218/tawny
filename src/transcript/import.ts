@@ -10,9 +10,11 @@ import { dropAudio } from '../recording/files';
 import { genericScript } from '../recording/live';
 import { go, render, route } from '../router';
 import { announceFirstRun, firstRunStep } from '../screens/first-run';
-import { toWav16k, usesWhisper, whisperTranscribe } from './whisper';
+import { toWav16k, usesWhisper, whisperCancel, whisperRunning, whisperTranscribe } from './whisper';
+import { extOf, helperPcm, pcmWav } from './pcm';
+import { bridge } from '../platform/bridge';
 import { parseTranscript, transcriptKind } from './subtitles';
-import { type FileLike, importMaxBytes, isMediaFile, isTranscriptFile, isVideoFile, TRANSCRIPT_MAX_BYTES } from './import-types';
+import { AUDIO_MAX_BYTES, type FileLike, importMaxBytes, isMediaFile, isTranscriptFile, isVideoFile, TRANSCRIPT_MAX_BYTES, VIDEO_MAX_BYTES } from './import-types';
 import { enhance } from '../ai/summary';
 import { t } from '../i18n';
 import { scrubStorage } from '../data/compact';
@@ -29,13 +31,31 @@ export function pickAudioFile(noteId) {
   inp.value = ''; inp.click();
 }
 export { AUDIO_MAX_BYTES, importMaxBytes, isImportFile, isMediaFile, isTranscriptFile, isVideoFile, TRANSCRIPT_MAX_BYTES, VIDEO_MAX_BYTES } from './import-types';
-export function tooBigText(file: FileLike) { return t(isVideoFile(file) ? 'transcript.import.tooBigVideo' : isTranscriptFile(file) ? 'transcript.import.tooBigText' : 'transcript.import.tooBig'); }
+/** Bản desktop có tawny-helper decode: giải mã theo luồng, giới hạn cỡ cao hơn (#224) */
+export const canStream = () => !!bridge()?.decode?.available;
+/** Câu báo file quá lớn, theo đúng giới hạn của đường nhập. streaming: false cho file mở từ Finder (electron/open-files.ts đọc cả file) */
+export function tooBigText(file: FileLike, streaming = canStream()) {
+  if (isTranscriptFile(file)) return t('transcript.import.tooBigText');
+  const max = importMaxBytes(file, streaming);
+  if (max === AUDIO_MAX_BYTES) return t('transcript.import.tooBig');
+  if (max === VIDEO_MAX_BYTES) return t('transcript.import.tooBigVideo');
+  return t(isVideoFile(file) ? 'transcript.import.tooBigVideoSize' : 'transcript.import.tooBigSize', { size: `${Math.round(max / 1024 ** 3)} GB` });
+}
 /** Nhập một file bất kỳ loại nào app nhận: lời thoại thì importTranscriptFile, còn lại importAudio (báo lỗi nếu không nhận) */
 export function importFile(file, opts: { target?: string | null; batch?: boolean } = {}): Promise<string | null> {
   return file && isTranscriptFile(file) ? importTranscriptFile(file, opts) : importAudio(file, opts);
 }
-/** Tiếng của video: WAV 16 kHz mono (1 giờ khoảng 115 MB thay vì 0,3–1 GB video). null khi video không có tiếng đọc được. */
-async function videoAudio(file: Blob): Promise<{ blob: Blob; seconds: number } | null> {
+/** Tiếng của video: WAV 16 kHz mono (1 giờ khoảng 115 MB thay vì 0,3–1 GB video). null khi video không có tiếng đọc được.
+    Bản desktop: tawny-helper giải mã theo luồng ở tiến trình con, WAV ghép dần từng mẩu (#224); lượt chép sau đọc thẳng WAV này,
+    không giải mã lại. Không có helper (bản web, helper cũ): giải mã cả file trong renderer như trước. */
+async function videoAudio(file: File): Promise<{ blob: Blob; seconds: number } | null> {
+  try {
+    const r = await helperPcm(file, new AbortController().signal, undefined, extOf(file.name, file.type));
+    if (!('kind' in r)) {
+      try { return r.samples > 0 ? { blob: await pcmWav(r), seconds: r.samples / 16000 } : null; } finally { r.close(); }
+    }
+    if (r.kind === 'no-audio') return null;
+  } catch (e) { /* helper lỗi: giải mã trong renderer */ }
   try {
     const wav = await toWav16k(file);
     const seconds = Math.max(0, (wav.size - 44) / 2 / 16000);
@@ -48,7 +68,7 @@ async function videoAudio(file: Blob): Promise<{ blob: Blob; seconds: number } |
 export async function importAudio(file, opts: { target?: string | null; batch?: boolean } = {}): Promise<string | null> {
   if (!file) return null;
   if (!isMediaFile(file)) { toast(t('transcript.import.notAudio'), 'error', 4500); return null; }
-  if (file.size > importMaxBytes(file)) { toast(tooBigText(file), 'error', 4500); return null; }
+  if (file.size > importMaxBytes(file, canStream())) { toast(tooBigText(file), 'error', 4500); return null; }
   const video = isVideoFile(file);
   let duration: number = video ? 0 : await new Promise(res => { const a = new Audio(); const url = URL.createObjectURL(file); a.preload = 'metadata'; a.onloadedmetadata = () => { res(isFinite(a.duration) ? Math.round(a.duration) : 0); URL.revokeObjectURL(url); }; a.onerror = () => { res(0); URL.revokeObjectURL(url); }; a.src = url; });
   const target = 'target' in opts ? opts.target : importTarget;
@@ -61,12 +81,16 @@ export async function importAudio(file, opts: { target?: string | null; batch?: 
     // Video: tách tiếng trước khi tạo ghi chú, để video không có tiếng không để lại ghi chú trống
     let blob: Blob = file; let mime = file.type || 'audio/mpeg';
     if (video) {
-      toast(t('transcript.import.videoReading', { file: esc(file.name) }), 'info', 3000);
-      const a = await videoAudio(file);
+      // Tách tiếng xong mới tạo ghi chú (#223): thông báo ở lại tới lúc đó, không tự tắt sau 3 giây
+      toast(t('transcript.import.videoReading', { file: esc(file.name) }), 'info', 24 * 3600 * 1000);
+      const note = $('#toast-root')?.lastElementChild;
+      const a = await videoAudio(file).finally(() => note?.remove());
       if (!a) { toast(t('transcript.import.noAudioTrack', { file: esc(file.name) }), 'error', 6000); return null; }
       blob = a.blob; mime = 'audio/wav'; duration = Math.round(a.seconds);
     }
     if (!n) { n = blankNote(file.name.replace(/\.[^.]+$/, '').slice(0, 80) || t('transcript.import.defaultTitle')); state.notes.unshift(n); }
+    // Ghi chú đang chép lời file cũ (chạy nền, #223): huỷ lượt đó, lời thoại của file cũ không ghi vào file mới
+    if (whisperRunning(n.id)) await whisperCancel(n.id);
     dropAudio(n); const id = uid('a');
     try { await AudioDB.put(id, blob); } catch (e) { toast(importFailText(), 'error', 4500); return null; }
     n.audio = { id, mime, size: blob.size, duration, createdAt: Date.now(), imported: true, name: file.name };

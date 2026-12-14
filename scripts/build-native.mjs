@@ -113,7 +113,7 @@ function tool(cmd, args) {
   return r.stdout;
 }
 
-/** Kiểm một binary helper: chạy được, arm64, minos không lớn hơn MIN_MACOS, chữ ký hợp lệ, --probe đúng định dạng. Trả { problems, result, minos }. */
+/** Kiểm một binary helper: chạy được, arm64, minos không lớn hơn MIN_MACOS, chữ ký hợp lệ, --probe đúng định dạng, có lệnh decode. Trả { problems, result, minos }. */
 export function checkHelper(bin, { run = spawn } = {}) {
   if (!isExec(bin)) return { problems: [`thiếu ${bin} (hoặc không có quyền chạy)`], result: null, minos: '' };
   const problems = [];
@@ -131,6 +131,9 @@ export function checkHelper(bin, { run = spawn } = {}) {
   const { result, problem } = parseProbe(p.stdout);
   if (problem) problems.push(problem);
   else if (!probePasses(result)) problems.push(`audio-tap --probe báo ${result.kind}: ${result.detail || ''}`);
+  // Lệnh giải mã file nhập (#224): helper cũ không có thì app quay về giải mã trong renderer, bản đóng gói phải có
+  const d = run(bin, ['decode', '--probe'], { timeout: 15000 });
+  if (d.error || d.status !== 0 || parseProbe(d.stdout).result?.ok !== true) problems.push(`${name} decode --probe không in {"ok":true} (mã ${d.status ?? d.error?.message}): ${(d.stdout || d.stderr || '').trim()}`);
   return { problems, result, minos };
 }
 

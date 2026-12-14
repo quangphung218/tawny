@@ -15,7 +15,7 @@ type Res = { status: number | null; stdout?: string; stderr?: string; error?: Er
 /** spawnSync giả: trả theo tên lệnh, ghi lại các lần gọi. */
 function fakeRun(table: Record<string, Res>) {
   const calls: string[] = [];
-  const run = (cmd: string, args: string[]) => { calls.push([cmd, ...args].join(' ')); return table[cmd] ?? { status: 1, stderr: 'không có' }; };
+  const run = (cmd: string, args: string[]) => { calls.push([cmd, ...args].join(' ')); return table[[cmd, ...args].join(' ')] ?? table[cmd] ?? { status: 1, stderr: 'không có' }; };
   return { run, calls };
 }
 
@@ -107,7 +107,7 @@ describe('build-native: đọc kết quả audio-tap --probe', () => {
   it('checkHelper: helper arm64, đã ký, probe báo permission thì đạt; probe báo error thì không', () => {
     const bin = path.join(mk(), 'tawny-helper');
     mkdirSync(path.dirname(bin), { recursive: true }); writeFileSync(bin, 'x'); chmodSync(bin, 0o755);
-    const base = { lipo: { status: 0, stdout: 'arm64\n' }, otool: { status: 0, stdout: otoolOut('13.0') }, codesign: { status: 0 } };
+    const base = { lipo: { status: 0, stdout: 'arm64\n' }, otool: { status: 0, stdout: otoolOut('13.0') }, codesign: { status: 0 }, [`${bin} decode --probe`]: { status: 0, stdout: '{"ok":true}\n' } };
     const ok = checkHelper(bin, { run: fakeRun({ ...base, [bin]: { status: 0, stdout: '{"ok":false,"kind":"permission","detail":"x"}\n' } }).run });
     expect(ok.problems).toEqual([]);
     expect(ok.minos).toBe('13.0');
@@ -115,6 +115,10 @@ describe('build-native: đọc kết quả audio-tap --probe', () => {
     expect(bad.problems).toEqual(['audio-tap --probe báo error: AudioHardwareCreateProcessTap lỗi']);
     const x86 = checkHelper(bin, { run: fakeRun({ ...base, lipo: { status: 0, stdout: 'x86_64\n' }, [bin]: { status: 0, stdout: '{"ok":true}\n' } }).run });
     expect(x86.problems[0]).toContain('không có kiến trúc arm64');
+    // Helper cũ không có lệnh decode (#224): thoát 64, in cách dùng
+    const old = checkHelper(bin, { run: fakeRun({ ...base, [`${bin} decode --probe`]: { status: 64, stderr: 'Cách dùng: …' }, [bin]: { status: 0, stdout: '{"ok":true}\n' } }).run });
+    expect(old.problems).toHaveLength(1);
+    expect(old.problems[0]).toContain('decode --probe');
   });
 });
 
