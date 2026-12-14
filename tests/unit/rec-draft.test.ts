@@ -159,7 +159,11 @@ describe('#232 huỷ bước Kiểm tra trước khi ghi không để lại ghi 
   it('Ghi âm ngay lần hai (menubar) lúc hộp kiểm tra của lần một còn mở, rồi Huỷ: không còn ghi chú nào, về Home', async () => {
     const count = state.notes.length;
     click('new-rec'); const a = await routeRec();
+    const first = env.streams[env.streams.length - 1];
     trayAction('start'); const b = await routeRec();
+    // Micro của hộp lần một tắt ngay khi hộp lần hai thay nó (precheck.ts: chỉ dòng guard đầu precheckModal dừng luồng cũ)
+    expect(env.streams.length).toBeGreaterThan(1); expect(first.track.readyState).toBe('ended');
+    expect(env.streams[env.streams.length - 1].track.readyState).toBe('live');
     // Nháp lần một (rỗng, luồng đã bị thay) được xoá ngay khi tạo nháp lần hai
     expect(b).not.toBe(a); expect(state.notes.length).toBe(count + 1); expect(noteById(a)).toBeFalsy(); expect(modalTitle()).toBe('Check before recording');
     click('close-modal'); await flush();
