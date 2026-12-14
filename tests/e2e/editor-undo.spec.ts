@@ -110,3 +110,21 @@ test('UNDO-05 trong một lượt gõ, xoá lùi về ghi chú trống (nút Tó
   expect(app[0]).toMatch(/hello$/);
   expect(app).toEqual(plain);
 });
+
+test('UNDO-06 ghi chú có file ghi âm, chưa có lời thoại: gõ chữ đầu (Tóm tắt hết bị khoá) rồi ⌘Z như ô <textarea> thường', async ({ page }) => {
+  await openNew(page);
+  // Ghi chú vừa ghi xong, đang chép lời: có audio, chưa có lời thoại, ô ghi chú trống. Nút Tóm tắt khoá, có dòng sr-only "cần nội dung".
+  await page.evaluate(k => {
+    const s = JSON.parse(localStorage.getItem(k) as string);
+    const id = decodeURIComponent(location.hash.split('/').pop() || '');
+    const n = s.notes.find((x: any) => x.id === id) || s.notes[0];
+    n.audio = { id: 'a-undo-06', mime: 'audio/webm', size: 1, duration: 1, createdAt: Date.now() }; n.raw = ''; n.transcript = [];
+    localStorage.setItem(k, JSON.stringify(s));
+  }, STORE_KEY);
+  await page.reload();
+  await expect(area(page)).toBeVisible();
+  await expect(page.locator('.note-crumb > .toolbar [data-action="enhance"][aria-disabled="true"]')).toHaveCount(1);
+  const { app, plain } = await vsPlain(page, [{ type: 'hello world' }, 'snap', { press: 'ControlOrMeta+z' }, 'snap']);
+  expect(app[0]).toMatch(/hello world$/);
+  expect(app).toEqual(plain);
+});

@@ -144,8 +144,9 @@ export function refreshRestTools(n) {
   });
   bar.dataset.tools = key;
 }
-/** Cho node `old` khớp `nu`: chép thuộc tính và chữ, đi vào node con cùng thẻ, thêm node con mới. Chỉ gỡ node con thừa
-    (dòng sr-only "cần nội dung"), ca hiếm khi đang gõ. */
+/** Cho node `old` khớp `nu`: chép thuộc tính và chữ, đi vào node con cùng thẻ, thêm node con mới. Node con thừa (dòng sr-only
+    "cần nội dung") không gỡ mà ẩn: phần tử đặt `hidden`, chữ đặt rỗng. Gỡ bất kỳ node nào trong lúc gõ làm Chromium đóng nhóm
+    hoàn tác (#233, UNDO-06: ghi chú có file ghi âm, chưa có lời thoại). Lần sau cần lại node đó thì nhánh chép thuộc tính bỏ `hidden`. */
 function patchNode(old: Node, nu: Node) {
   if (old.nodeType === Node.TEXT_NODE) { if (old.nodeValue !== nu.nodeValue) old.nodeValue = nu.nodeValue; return; }
   if (!(old instanceof Element) || !(nu instanceof Element)) return;
@@ -156,7 +157,10 @@ function patchNode(old: Node, nu: Node) {
     const o = old.childNodes[i];
     if (o && o.nodeName === c.nodeName) patchNode(o, c); else old.insertBefore(c.cloneNode(true), o || null);
   });
-  while (old.childNodes.length > want.length) old.lastChild!.remove();
+  for (let i = want.length; i < old.childNodes.length; i++) {
+    const o = old.childNodes[i];
+    if (o instanceof Element) { if (!o.hasAttribute('hidden')) o.setAttribute('hidden', ''); } else if (o.nodeValue) o.nodeValue = '';
+  }
 }
 /** Phiên bản đang xem: id trong ui.viewVer, thiếu thì bản đang dùng. */
 function viewedVersion(n) {
