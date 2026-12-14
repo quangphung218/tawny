@@ -21,8 +21,8 @@ The native helper `tawny-helper` (`native/tawny-helper/`) is part of this projec
 | npm: `@antfu/install-pkg` | 2.1.0 | MIT | renderer bundle (`dist/assets` in `app.asar`) |
 | npm: `@braintree/sanitize-url` | 7.1.2 | MIT | renderer bundle (`dist/assets` in `app.asar`) |
 | npm: `@chevrotain/types` | 11.1.2 | Apache-2.0 | renderer bundle (`dist/assets` in `app.asar`) |
-| npm: `@fontsource/baloo-2` | 5.3.0 | OFL-1.1 | renderer bundle (`dist/assets` in `app.asar`) |
-| npm: `@fontsource/quicksand` | 5.3.0 | OFL-1.1 | renderer bundle (`dist/assets` in `app.asar`) |
+| npm: `@fontsource/baloo-2` | 5.3.1 | OFL-1.1 | renderer bundle (`dist/assets` in `app.asar`) |
+| npm: `@fontsource/quicksand` | 5.3.1 | OFL-1.1 | renderer bundle (`dist/assets` in `app.asar`) |
 | npm: `@iconify/types` | 2.0.0 | MIT | renderer bundle (`dist/assets` in `app.asar`) |
 | npm: `@iconify/utils` | 3.1.7 | MIT | renderer bundle (`dist/assets` in `app.asar`) |
 | npm: `@mermaid-js/parser` | 1.2.1 | MIT | renderer bundle (`dist/assets` in `app.asar`) |
@@ -516,7 +516,7 @@ Apache License
    limitations under the License.
 ```
 
-### @fontsource/baloo-2@5.3.0
+### @fontsource/baloo-2@5.3.1
 
 - Licence: OFL-1.1
 - Source: https://github.com/fontsource/font-files
@@ -617,7 +617,7 @@ FROM, OUT OF THE USE OR INABILITY TO USE THE FONT SOFTWARE OR FROM
 OTHER DEALINGS IN THE FONT SOFTWARE.
 ```
 
-### @fontsource/quicksand@5.3.0
+### @fontsource/quicksand@5.3.1
 
 - Licence: OFL-1.1
 - Source: https://github.com/fontsource/font-files
