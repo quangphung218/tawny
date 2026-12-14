@@ -197,3 +197,92 @@ for (const theme of ['light', 'dark'] as const) {
     });
   });
 }
+
+/* #231: ô tìm của màn Ghi chú có vòng focus như mọi ô .input (viền --focus + quầng 3 px), sáng và tối, viền đủ tương phản
+   3:1 với nền. Quét cả các ô nhập chữ khác trên màn Ghi chú, Cài đặt, Việc, Hỏi và một ghi chú: focus bằng phím thì viền hay quầng phải đổi. */
+function contrast(a: string, b: string) {
+  const lum = (c: string) => {
+    const [r, g, bl] = (c.match(/[\d.]+/g) || []).slice(0, 3).map(Number).map(v => { v /= 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; });
+    return 0.2126 * r + 0.7152 * g + 0.0722 * bl;
+  };
+  const [x, y] = [lum(a), lum(b)].sort((p, q) => q - p);
+  return (x + 0.05) / (y + 0.05);
+}
+/** Viền, quầng, outline của ô và màu nền thật phía sau nó (tổ tiên gần nhất có nền đặc) */
+const ringOf = (page: Page, sel: string) => page.locator(sel).evaluate(el => {
+  const cs = getComputedStyle(el);
+  let p: Element | null = el.parentElement; let bg = 'rgb(255, 255, 255)';
+  while (p) { const c = getComputedStyle(p).backgroundColor; if (c && c !== 'transparent' && !/,\s*0\)$/.test(c)) { bg = c; break; } p = p.parentElement; }
+  return { border: cs.borderTopColor, shadow: cs.boxShadow, outline: cs.outlineStyle === 'none' ? 'none' : cs.outlineColor, bg, visible: el.matches(':focus-visible') };
+});
+for (const theme of ['light', 'dark'] as const) {
+  test(`#231 ô tìm màn Ghi chú có vòng focus khi Tab tới (${theme})`, async ({ page }) => {
+    await openApp(page, theme, '#/notes');
+    const rest = await ringOf(page, '#notes-search');
+    await tabTo(page, page.locator('#notes-search'));
+    const focusColor = await page.evaluate(() => { const d = document.createElement('div'); d.style.color = 'var(--focus)'; document.body.append(d); const c = getComputedStyle(d).color; d.remove(); return c; });
+    // Viền đổi màu có transition: chờ tới màu cuối
+    await expect.poll(async () => (await ringOf(page, '#notes-search')).border, { timeout: 2000 }).toBe(focusColor);
+    const on = await ringOf(page, '#notes-search');
+    expect(on.visible).toBe(true);
+    expect(on.border).not.toBe(rest.border);
+    expect(on.shadow).toMatch(/ 0px 0px 0px 3px$|^rgba?\(.*\) 0px 0px 0px 3px/);
+    expect(contrast(on.border, on.bg)).toBeGreaterThanOrEqual(3);
+  });
+
+  test(`#231 cùng lớp: mọi ô nhập chữ trên màn Ghi chú, Cài đặt, Việc, Hỏi, một ghi chú đổi viền hay quầng khi focus bằng phím (${theme})`, async ({ page }) => {
+    await openApp(page, theme, '#/notes');
+    for (const hash of ['#/notes', '#/settings', '#/tasks', '#/ask', NOTE]) {
+      await page.evaluate(h => { location.hash = h; }, hash);
+      await page.locator('#view .screen-head, #view h1, #view .title-input').first().waitFor();
+      const ids = await page.evaluate(() => Array.from(document.querySelectorAll<HTMLElement>('#view input.input:not([type="hidden"]), #view textarea.input'))
+        .filter(el => el.getClientRects().length && !el.closest('[hidden], .hidden')).map((el, i) => { el.dataset.ringProbe = String(i); return String(i); }));
+      if (hash === '#/notes' || hash === '#/settings') expect(ids.length, hash).toBeGreaterThan(0); // Việc không có ô .input
+      for (const i of ids) {
+        const sel = `[data-ring-probe="${i}"]`;
+        await page.keyboard.press('Shift'); // lần focus sau tính là từ bàn phím (:focus-visible)
+        const rest = await ringOf(page, sel);
+        await page.locator(sel).focus();
+        await page.waitForTimeout(250); // hết transition viền và quầng
+        const on = await ringOf(page, sel);
+        expect(on.visible, `${hash} ${sel}`).toBe(true);
+        expect(on.border !== rest.border || on.shadow !== rest.shadow || on.outline !== 'none', `${hash} ${sel}`).toBe(true);
+        await page.locator(sel).blur();
+      }
+    }
+  });
+}
+
+/* #237: menu mở bằng phím khi con trỏ chuột đứng yên đúng chỗ menu hiện ra: focus giữ ở mục đầu (Chromium vẫn gửi mouseover
+   cho mục dưới con trỏ). Rê chuột thật thì focus theo chuột như cũ. Chạy với mọi menu dùng overlays/menu.ts qua hai nút. */
+/** Menu đã đặt chỗ xong và hết chuyển động mở */
+const settled = (page: Page) => page.evaluate(() => Promise.all(document.getAnimations().map(a => a.finished.catch(() => {}))).then(() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)))));
+for (const [name, trigger] of [['Export', '.toolbar [data-action="open-share"]'], ['⋯', '.toolbar [data-action="open-note-menu"]']] as const) {
+  test(`#237 menu ${name} mở bằng phím, chuột đứng yên trên mục thứ 4: focus ở mục đầu; rê chuột thì focus theo`, async ({ page }) => {
+    await openApp(page, 'light', NOTE);
+    const btn = page.locator(trigger); const items = menu(page).locator('[role^="menuitem"]:not([aria-disabled="true"])');
+    // Mở một lần để biết chỗ mục thứ 4 hiện ra, rồi đóng
+    await btn.click();
+    await settled(page);
+    const box = (await items.nth(3).boundingBox())!;
+    const label = await items.nth(3).textContent();
+    await page.keyboard.press('Escape');
+    await expect(menu(page)).toHaveCount(0);
+    await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+    await tabTo(page, btn);
+    await page.keyboard.press('Enter');
+    await expect(menu(page)).toBeVisible();
+    await settled(page);
+    expect(await page.evaluate(({ x, y }) => document.elementFromPoint(x, y)?.closest('[role^="menuitem"]')?.textContent, { x: box.x + box.width / 2, y: box.y + box.height / 2 })).toBe(label); // menu hiện đúng dưới con trỏ
+    await page.waitForTimeout(150); // để mouseover do menu hiện dưới con trỏ kịp chạy
+    await expect(items.first()).toBeFocused();
+    // Chuột di chuyển thật trong mục đó: focus theo chuột
+    await page.mouse.move(box.x + box.width / 2 + 3, box.y + box.height / 2 + 1);
+    await expect(items.nth(3)).toBeFocused();
+    await expect(items.nth(3)).toHaveText(label!);
+    // Rê sang mục khác: focus theo
+    const b2 = (await items.nth(1).boundingBox())!;
+    await page.mouse.move(b2.x + b2.width / 2, b2.y + b2.height / 2);
+    await expect(items.nth(1)).toBeFocused();
+  });
+}
