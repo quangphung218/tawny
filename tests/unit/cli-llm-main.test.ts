@@ -4,7 +4,7 @@ import path from 'node:path';
 import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
 /* electron/agents.ts, IPC tawny:cli-llm (#213) với electron giả và Claude Code giả (tests/e2e/electron/fake-claude-llm.mjs):
-   chỉ trang app gọi được, Codex chưa bật, model lạ bị chặn trước khi chạy, hai lần chạy song song (khác id) đều xong và chữ tới
+   chỉ trang app gọi được, Codex không có trên PATH thì missing, model lạ bị chặn trước khi chạy, hai lần chạy song song (khác id) đều xong và chữ tới
    đúng id, cùng id thì busy, Dừng và renderer mất dừng CLI, Windows không có CLI nào, log không chứa prompt hay câu trả lời. */
 
 const root = realpathSync(mkdtempSync(path.join(tmpdir(), 'tawny-cli-main-')));
@@ -45,9 +45,12 @@ describe('tawny:cli-llm', () => {
   it('chỉ trang app gọi được', async () => {
     await expect(h.handlers.get('tawny:cli-llm')!(ev('https://evil.example/'), 'run', 1, req())).rejects.toThrow('Not allowed');
   });
-  it('list: chỉ Claude Code (Codex chưa bật), kèm kết quả dò và lệnh đăng nhập', async () => {
+  it('list: Claude Code và Codex, kèm kết quả dò và lệnh đăng nhập; Codex không có trên PATH thì found null', async () => {
     const l = await call('list');
-    expect(l).toEqual([{ id: 'claude-cli', found: { path: path.join(bin, 'claude'), version: '2.1.341 (Claude Code)' }, models: ['default', 'sonnet', 'opus', 'haiku'], login: 'claude auth login' }]);
+    expect(l).toEqual([
+      { id: 'claude-cli', found: { path: path.join(bin, 'claude'), version: '2.1.341 (Claude Code)' }, models: ['default', 'sonnet', 'opus', 'haiku'], login: 'claude auth login' },
+      { id: 'codex-cli', found: null, models: ['default'], login: 'codex login' },
+    ]);
   });
   it('run: câu trả lời đủ, chữ tới dần đúng id; prompt qua stdin, không có trong argv; thư mục tạm bị xoá', async () => {
     const r = await call('run', 7, req());
@@ -75,9 +78,10 @@ describe('tawny:cli-llm', () => {
     expect(await p).toEqual({ ok: false, kind: 'stopped' });
     expect(runs()).toHaveLength(1);
   }, 15000);
-  it('model lạ hay Codex: bị chặn trước khi chạy CLI', async () => {
+  it('model lạ, CLI chưa mở, Codex không có trên PATH: không chạy CLI', async () => {
     expect(await call('run', 30, req('x', '--dangerously-skip-permissions'))).toEqual({ ok: false, kind: 'model' });
-    expect(await call('run', 31, { ...req(), provider: 'codex-cli' })).toEqual({ ok: false, kind: 'unsupported' });
+    expect(await call('run', 31, { ...req(), provider: 'gemini-cli' })).toEqual({ ok: false, kind: 'unsupported' });
+    expect(await call('run', 33, { ...req(), provider: 'codex-cli' })).toEqual({ ok: false, kind: 'missing' });
     expect(await call('run', 32, { provider: 'claude-cli', model: '', messages: 'x' })).toEqual({ ok: false, kind: 'error' });
     expect(await call('run', 'abc', req())).toEqual({ ok: false, kind: 'error' });
     expect(runs()).toEqual([]);

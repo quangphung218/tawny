@@ -126,6 +126,7 @@ Open **Settings › AI models** (*Cài đặt › Model AI*). The section has th
 | LM Studio | Your computer | LM Studio, a model, and its local server turned on |
 | Google (Gemini), OpenAI, Anthropic | Provider's servers | An API key from the provider |
 | Claude Code (CLI) | Anthropic's servers | The desktop app on macOS or Linux, and Claude Code signed in on your computer |
+| Codex (CLI) | OpenAI's servers | The desktop app on macOS or Linux, and Codex CLI signed in on your computer |
 
 ### Local and cloud models
 
@@ -166,6 +167,8 @@ If Claude Code is installed and signed in on your computer, Tawny can use it for
 If Claude Code is not signed in, the error shows the command to run: `claude auth login`. Run it in Terminal, then click **Try again**.
 
 Tawny runs Claude Code with no tools, in an empty temporary folder that it deletes after each run. Claude Code cannot read or change your files. The transcript goes to Claude Code through standard input, never on the command line. **Cancel** stops Claude Code and its child processes within 5 seconds.
+
+Codex CLI works the same way. Choose the **Codex** card, which shows only when Tawny finds `codex` on your computer. Codex sends the transcript to OpenAI. If Codex is not signed in, run `codex login` in Terminal, then click **Try again**. Tawny runs Codex with no shell, web search, file edits, image viewer or sub-agents. Codex still reads your `~/.codex/AGENTS.md`. If that file tells Codex how to answer, your summaries follow it too.
 
 **Advanced** in the Summary block has these options:
 

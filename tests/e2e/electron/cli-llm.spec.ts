@@ -26,9 +26,11 @@ test.beforeAll(async () => {
   root = realpathSync(mkdtempSync(path.join(tmpdir(), 'tawny-cli-llm-e2e-')));
   bin = path.join(root, 'bin'); log = path.join(root, 'fake.log'); modeFile = path.join(root, 'mode');
   mkdirSync(bin); setMode('');
-  const f = path.join(bin, 'claude');
-  writeFileSync(f, `#!/bin/sh\nFAKE_LLM_MODE="$(cat '${modeFile}' 2>/dev/null)" FAKE_LLM_LOG='${log}' exec '${process.execPath}' '${FAKE}' "$@"\n`);
-  chmodSync(f, 0o755);
+  for (const cli of ['claude', 'codex']) {
+    const f = path.join(bin, cli);
+    writeFileSync(f, `#!/bin/sh\nFAKE_LLM_CLI=${cli} FAKE_LLM_MODE="$(cat '${modeFile}' 2>/dev/null)" FAKE_LLM_LOG='${log}' exec '${process.execPath}' '${FAKE}' "$@"\n`);
+    chmodSync(f, 0o755);
+  }
   run = await launchApp({ env: { TAWNY_AGENT_PATH: bin } });
   page = run.page;
   // Chỉ trên máy bật mặc định: tắt để chọn được nhà cung cấp gửi ra ngoài
@@ -130,6 +132,45 @@ test('Huỷ khi CLI đang chạy: dừng cả nhóm tiến trình trong 5 giây,
   expect(Date.now() - t0).toBeLessThan(5_000);
   await expect(page.locator('#toast-root')).toContainText('cancel', { ignoreCase: true });
   setMode('');
+});
+
+test('Codex: thẻ hiện khi tìm thấy codex; Kết nối, tóm tắt ghi Codex · default; argv có cờ tắt tool, lời thoại qua stdin; chưa đăng nhập ra codex login', async () => {
+  test.setTimeout(60_000);
+  await page.evaluate(() => { location.hash = '#/settings/ai'; });
+  const codexCard = slot().locator('[data-action="ai-provider"][data-value="codex-cli"]');
+  await expect(codexCard).toBeVisible();
+  await codexCard.click();
+  await expect(slot().locator('[name="key"]')).toHaveCount(0);
+  await slot().locator('[data-action="ai-test"]').click();
+  await expect(slot().locator('.ai-slot-head .badge')).toHaveText('Connected · 1 model');
+  const ping = runs().at(-1);
+  expect(ping.args.slice(0, 2)).toEqual(['exec', '--skip-git-repo-check']);
+  for (const f of ['shell_tool', 'code_mode_host', 'multi_agent_v2']) expect(ping.args[ping.args.indexOf(f) - 1]).toBe('--disable');
+  expect(ping.args).toContain('agents.enabled=false'); expect(ping.args).toContain('web_search="disabled"');
+  expect(ping.cwdEntries).toEqual([]);
+  // Thử model khác › Codex · Mặc định của CLI
+  const id = await noteWithTranscript();
+  await page.evaluate(i => { location.hash = '#/note/' + i; }, id);
+  const pick = async () => {
+    await page.getByRole('button', { name: 'More note options' }).click();
+    await page.getByRole('menuitem', { name: 'Try another model' }).click();
+    await page.locator('#redo-list [data-provider="codex-cli"][data-model="default"]').click();
+    await page.locator('#redo-go').click();
+  };
+  await pick();
+  await expect(page.locator('.ver-pick')).toContainText('Codex · default', { timeout: 20_000 });
+  await expect(page.locator('#view')).toContainText('Tổng quan từ Codex giả.');
+  const call = runs().at(-1);
+  expect(call.args.at(-1)).toBe('-');
+  expect(call.prompt).toContain('Transcript');
+  expect(JSON.stringify(call.args)).not.toContain('Transcript');
+  setMode('auth');
+  await pick();
+  await expect(modal()).toContainText('Codex is not signed in. Open Terminal, run codex login, then select Try again.', { timeout: 15_000 });
+  await expect(modal().locator('code.w-cmd')).toHaveText('codex login');
+  setMode('');
+  await modal().locator('.modal-foot [data-action="close-modal"]').first().click();
+  await expect(modal()).toBeEmpty();
 });
 
 test('bật Chỉ trên máy: Claude Code bị khoá, model tóm tắt chuyển về Ollama', async () => {

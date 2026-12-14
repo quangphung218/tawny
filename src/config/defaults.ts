@@ -37,11 +37,12 @@ export const LLM_PROVIDERS = [
   { id: 'gemini', name: 'Google', desc: 'Gemini', models: [], key: true, flow: 'cloud' },
   /* CLI agent đã đăng nhập trên máy (#213, electron/cli-llm.ts): không cần API key, nhưng gửi lời thoại lên máy chủ của nhà CLI nên
      flow 'cloud' (Chỉ trên máy chặn như API). Chỉ hiện khi bản desktop tìm thấy CLI trên PATH (ai/providers.ts provList).
-     Codex CLI chưa có: chưa chứng minh được nó chạy không tool (xem electron/cli-llm.ts). */
+     Cờ chạy không tool của từng CLI: electron/cli-llm.ts. */
   { id: 'claude-cli', name: 'Claude Code', get desc() { return t('config.llm.cliDesc'); }, models: [], key: false, flow: 'cloud', login: 'claude auth login', vendor: 'Anthropic' },
+  { id: 'codex-cli', name: 'Codex', get desc() { return t('config.llm.cliDesc'); }, models: [], key: false, flow: 'cloud', login: 'codex login', vendor: 'OpenAI' },
 ];
 /** Nhà cung cấp là CLI agent trên máy (#213) */
-export const CLI_PROVIDERS = ['claude-cli'];
+export const CLI_PROVIDERS = ['claude-cli', 'codex-cli'];
 export const isCli = (id: unknown) => CLI_PROVIDERS.includes(id as string);
 /** Model "mặc định của CLI" (không truyền cờ model), cùng giá trị với electron/cli-llm.ts CLI_DEFAULT_MODEL */
 export const CLI_DEFAULT_MODEL = 'default';

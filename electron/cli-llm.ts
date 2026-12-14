@@ -53,8 +53,9 @@ export interface CliLlmDef {
 // Codex: "Please log out and sign in again", "401 Unauthorized". Chỉ đọc chữ lỗi (stderr, result is_error), không đọc câu trả lời.
 // Không bắt chữ "login" trần: hồ sơ login shell có thể in chữ đó ra stderr.
 const AUTH_RE = /not logged in|please run \/login|(log|sign) ?in again|please (log|sign) ?in|authentication (failed|required|error)|unauthori[sz]ed|\b401\b|invalid api key|oauth token|token (has )?expired|refresh token/i;
-// Cờ không còn (CLI quá cũ hay đổi cờ): không chạy tiếp mà báo cần cập nhật
-const VERSION_RE = /unknown (option|argument|feature flag)|unexpected argument|unrecognized (option|argument)|error: option .* argument missing/i;
+// Cờ không còn (CLI quá cũ hay đổi cờ): không chạy tiếp mà báo cần cập nhật. Codex với --strict-config và --ignore-user-config:
+// khoá -c lạ báo "Error loading config.toml: unknown configuration field …" hay "invalid type … in `agents`" (chỉ -c của app được nạp)
+const VERSION_RE = /unknown (option|argument|feature flag)|unexpected argument|unrecognized (option|argument)|error: option .* argument missing|error loading config\.toml/i;
 const tail = (s: string) => (s.length > DETAIL_MAX ? '…' + s.slice(-DETAIL_MAX) : s).trim();
 /** Lỗi khi CLI thoát không có câu trả lời: chữ lỗi quyết loại, không thì 'error'. Dừng, quá giờ, không tìm thấy lệnh do RunEnd quyết. */
 export function classifyFail(end: RunEnd, text: string): CliLlmResult {
@@ -102,14 +103,29 @@ export function claudeParser(onText: (piece: string) => void): CliParser {
   };
 }
 
-/* ---------- Codex CLI (chưa bật) ----------
-   `codex exec … -` đọc prompt từ stdin; câu trả lời cuối ghi vào file của -o (đặt ngoài thư mục làm việc). Cờ đã kiểm với
-   codex-cli 0.174.0 (`codex exec --help`, `codex features list`): -s read-only, --disable shell_tool/unified_exec/apps,
-   --ignore-user-config (không MCP server của người dùng), --ignore-rules, --ephemeral. Feature lạ thì Codex thoát lỗi
-   "Unknown feature flag" chứ không chạy tiếp. Chưa có trong LLM_PROVIDERS: máy kiểm chưa đăng nhập Codex nên chưa chứng minh được
-   không còn tool nào (đọc ảnh, tìm web, apply_patch). Bật lại: thêm 'codex-cli' vào LLM_PROVIDERS và CLI_ENABLED. */
-export const CODEX_ARGS = ['exec', '--skip-git-repo-check', '--ephemeral', '--ignore-user-config', '--ignore-rules', '-s', 'read-only',
-  '--disable', 'shell_tool', '--disable', 'unified_exec', '--disable', 'apps', '--color', 'never'];
+/* ---------- Codex CLI ----------
+   `codex exec … -` đọc prompt từ stdin; câu trả lời cuối ghi vào file của -o (đặt ngoài thư mục làm việc). Đã kiểm với
+   codex-cli 0.174.0 (`codex exec --help`, `codex features list`, chạy thật đã đăng nhập ChatGPT, 14/12/2026):
+   - --ignore-user-config: không nạp config.toml, MCP server, hook của người dùng; --ignore-rules: không nạp execpolicy.
+   - --strict-config: Codex thoát lỗi nếu một khoá -c hay tên feature không còn, thay vì bỏ qua (cờ an toàn không mất lặng lẽ).
+   - -s read-only, approval_policy="never": lệnh nào cần quyền đều bị từ chối, không hỏi.
+   - --disable cho mọi feature có tool: shell_tool, unified_exec (shell), code_mode/code_mode_host (functions.exec, qua đó có
+     apply_patch, đọc MCP resource), view_image, apps, plugins, browser_use, computer_use, image_generation, goals, sleep_tool,
+     tool_suggest; web_search="disabled" (không có cờ này thì web__run tìm web chạy được).
+   - Agent con: agents.enabled=false bỏ hẳn collaboration.spawn_agent và các tool collaboration.*; multi_agent và multi_agent_v2
+     tắt thêm vì Codex ghi "agents.enabled=false không có tác dụng khi multi_agent_v2 bật". Chỉ tắt multi_agent thì vẫn
+     spawn được agent con ({"task_name":"/root/say_hi"}).
+   - skills.include_instructions=false: không đưa mô tả skill của người dùng vào ngữ cảnh. --disable hooks: tắt hook rõ ràng,
+     không dựa vào việc trust hook nằm trong config.toml đã bỏ qua.
+   - Chưa có cờ bỏ $CODEX_HOME/AGENTS.md: chỉ dẫn trong file đó vẫn ảnh hưởng câu trả lời (ghi trong docs/desktop.md).
+   Probe thật với đúng argv này: bảo model liệt kê tool rồi thử `ls ~`, tìm web, tạo file, xem ảnh, spawn agent con làm các việc
+   đó. Model còn thấy functions.exec (trả "code-mode host is disabled"; tên apply_patch, list/read_mcp_resource chỉ gọi được qua exec nên cũng bị chặn), wait, request_user_input, clock; không việc nào chạy,
+   thư mục làm việc vẫn rỗng. Mỗi -c và --disable là một phần tử argv riêng, không qua shell. */
+export const CODEX_ARGS = ['exec', '--skip-git-repo-check', '--ephemeral', '--ignore-user-config', '--ignore-rules', '--strict-config', '-s', 'read-only',
+  '-c', 'approval_policy="never"', '-c', 'web_search="disabled"', '-c', 'agents.enabled=false', '-c', 'skills.include_instructions=false',
+  ...['hooks', 'shell_tool', 'unified_exec', 'code_mode', 'code_mode_host', 'view_image', 'apps', 'plugins', 'browser_use', 'computer_use', 'image_generation',
+    'goals', 'sleep_tool', 'tool_suggest', 'multi_agent', 'multi_agent_v2'].flatMap(f => ['--disable', f]),
+  '--color', 'never'];
 export function codexParser(): CliParser {
   let stdout = '';
   return {
@@ -128,8 +144,8 @@ export const CLI_LLMS: CliLlmDef[] = [
   { id: 'codex-cli', bin: 'codex', models: [CLI_DEFAULT_MODEL], login: 'codex login', outFile: true,
     args: (model, outFile) => [...CODEX_ARGS, '-o', outFile, ...(model && model !== CLI_DEFAULT_MODEL ? ['-m', model] : []), '-'], parser: () => codexParser() },
 ];
-/** Nhà cung cấp CLI đang mở cho người dùng. Codex chưa: xem ghi chú ở trên. */
-export const CLI_ENABLED = new Set(['claude-cli']);
+/** Nhà cung cấp CLI đang mở cho người dùng */
+export const CLI_ENABLED = new Set(['claude-cli', 'codex-cli']);
 export const cliDef = (id: unknown) => CLI_LLMS.find(d => d.id === id && CLI_ENABLED.has(d.id)) || null;
 
 /* ---------- Prompt ---------- */

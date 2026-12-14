@@ -20,6 +20,7 @@ import { enforceLocal } from '../../src/screens/settings';
 /* CLI agent làm model tóm tắt (#213), phía renderer. Cầu nối desktop là mock (window.tawny.cliLlm): không chạy CLI thật. */
 
 const FOUND: CliLlmInfo = { id: 'claude-cli', found: { path: '/x/claude', version: '2.1.341 (Claude Code)' }, models: ['default', 'sonnet', 'opus', 'haiku'], login: 'claude auth login' };
+const CODEX: CliLlmInfo = { id: 'codex-cli', found: { path: '/x/codex', version: 'codex-cli 0.174.0' }, models: ['default'], login: 'codex login' };
 type Reply = CliLlmResult | ((req: any) => CliLlmResult | Promise<CliLlmResult>);
 function mockDesktop(reply: Reply = { ok: true, text: 'OK' }, list: CliLlmInfo[] = [FOUND]) {
   const run = vi.fn(async (_id: number, req: any, onText: (t: string) => void) => {
@@ -48,9 +49,24 @@ beforeEach(() => { freezeTime(); mem.clear(); mountApp(); replaceState(fresh());
 afterEach(() => { delete (window as any).tawny; resetSecretsForTest(); setCliListed(null); vi.clearAllTimers(); vi.useRealTimers(); });
 
 describe('danh sách nhà cung cấp', () => {
-  it('Claude Code là nhà cung cấp gửi ra ngoài (Chỉ trên máy chặn như API)', () => {
+  it('Claude Code và Codex là nhà cung cấp gửi ra ngoài (Chỉ trên máy chặn như API), không cần key', () => {
     expect(isCloud('llm', 'claude-cli')).toBe(true);
-    expect(LLM_PROVIDERS.some(p => p.id === 'codex-cli' || p.id === 'gemini-cli')).toBe(false);
+    expect(isCloud('llm', 'codex-cli')).toBe(true);
+    expect(LLM_PROVIDERS.find(p => p.id === 'codex-cli')).toMatchObject({ name: 'Codex', key: false, flow: 'cloud', login: 'codex login', vendor: 'OpenAI' });
+    expect(LLM_PROVIDERS.some(p => p.id === 'gemini-cli')).toBe(false);
+  });
+  it('Codex: bản web không có thẻ; desktop chỉ hiện khi dò thấy codex trên PATH', async () => {
+    expect(llmIds()).not.toContain('codex-cli');
+    mockDesktop(undefined, [FOUND, { ...CODEX, found: null }]);
+    await loadCli();
+    expect(llmIds()).toContain('claude-cli'); expect(llmIds()).not.toContain('codex-cli');
+    setCliListed([FOUND, CODEX]);
+    expect(llmIds()).toContain('codex-cli');
+    location.hash = '#/settings/ai'; render();
+    const card = document.querySelector('[data-action="ai-provider"][data-value="codex-cli"]')!;
+    expect(card.textContent).toContain('Codex'); expect(card.textContent).toContain('Signed-in CLI, no API key');
+    privCfg().localOnly = true; render();
+    expect(document.querySelector('[data-action="ai-provider"][data-value="codex-cli"]')!.classList.contains('is-locked')).toBe(true);
   });
   it('bản web: không có thẻ CLI, kể cả khi cấu hình (từ file sao lưu) đang dùng claude-cli; không lỗi', () => {
     expect(llmIds()).not.toContain('claude-cli');
@@ -197,6 +213,29 @@ describe('gọi CLI', () => {
     expect(det.hasAttribute('open')).toBe(false);
     expect(det.textContent).toContain('Not logged in · Please run /login');
     expect(body.querySelector('[data-action="ver-redo-run"][data-provider="claude-cli"]')).not.toBeNull();
+  });
+  it('Codex chưa đăng nhập: câu hướng dẫn codex login, chữ 401 thô chỉ trong Chi tiết', async () => {
+    mockDesktop({ ok: false, kind: 'auth', detail: 'ERROR: unexpected status 401 Unauthorized' }, [FOUND, CODEX]);
+    Object.assign(aiCfg().llm, { provider: 'codex-cli', model: 'default', key: '', endpoint: '' });
+    aiCfg().pstatus['codex-cli'] = { ok: true, models: CODEX.models, at: 1 };
+    await enhanceReal(note(), useFor('codex-cli', 'default'));
+    const body = document.querySelector('#modal-root')!;
+    expect(body.textContent).toContain('Codex is not signed in. Open Terminal, run codex login, then select Try again.');
+    expect(body.querySelector('code.w-cmd')!.textContent).toBe('codex login');
+    expect(body.querySelector('details.err-details')!.textContent).toContain('401 Unauthorized');
+    expect(body.querySelector('.modal-body > p, .modal-body p')!.textContent).not.toContain('401');
+  });
+  it('Codex: tóm tắt gửi provider codex-cli, model rỗng; hộp Thử model khác ghi Codex · mặc định', async () => {
+    const m = mockDesktop({ ok: true, text: sumJSON('Codex') }, [FOUND, CODEX]);
+    Object.assign(aiCfg().llm, { provider: 'codex-cli', model: 'default', key: '', endpoint: '' });
+    aiCfg().pstatus['codex-cli'] = { ok: true, models: CODEX.models, at: 1 };
+    const r = await runSummary(note(), useFor('codex-cli', 'default'));
+    expect(m.run.mock.calls[0][1]).toMatchObject({ provider: 'codex-cli', model: '' });
+    expect(r.e).toMatchObject({ summary: 'Tổng quan Codex.', by: { provider: 'codex-cli', model: 'default' } });
+    redoModal(state.notes[0]);
+    const item = document.querySelector('#redo-list [data-provider="codex-cli"][data-model="default"]')!;
+    expect(item.querySelector('strong')!.textContent).toBe('CLI default');
+    expect(item.querySelector('span')!.textContent).toBe('Codex · default');
   });
   it('bong bóng Hỏi đáp lỗi: lý do, lệnh đăng nhập, Chi tiết', () => {
     const err = Object.assign(new Error(cliError('claude-cli', 'auth')), { kind: 'auth', cloud: true, cli: true, provider: 'claude-cli', detail: '<b>x</b>' });
