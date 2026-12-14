@@ -30,7 +30,7 @@ const flat = (o: unknown, p = ''): [string, string][] => {
 const dicts = { en: [en, mainEn], vi: [vi, mainVi] } as const;
 const entries = (lang: keyof typeof dicts) =>
   dicts[lang].flatMap((d, i) => flat(d).map(([k, v]) => [(i ? 'main:' : '') + k, v] as const))
-    .filter(([k]) => !/(^|\.|:)sample(\.|$)/.test(k));
+    .filter(([k]) => !/^(main:)?sample\./.test(k)); // chỉ namespace dữ liệu mẫu ở gốc (src/i18n/en/index.ts:40)
 const hits = (lang: keyof typeof dicts) => entries(lang).filter(([, v]) => saysLocal(v)).map(([k]) => k);
 
 describe('copy-local-guard: khớp từ', () => {
