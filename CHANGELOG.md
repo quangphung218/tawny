@@ -22,6 +22,8 @@ All notable changes to Tawny are recorded here. The format follows [Keep a Chang
 - ⌘Z after typing in an empty or new note removes the whole word, not all but the first letter (#239).
 - The Notes search field shows a focus ring, in light and dark mode (#239).
 - A menu opened with the keyboard keeps focus on its first item, even when the mouse pointer rests where the menu opens (#239).
+- While recording, ⌘Z in My notes removes the whole phrase you typed, not only the part after the last clock tick (#233).
+- Note screen polish: the Analysis tab and version names are no longer cut, long titles wrap, and "No speech found" offers Transcribe again (#236).
 
 ## [0.3.1] - 2026-12-10
 

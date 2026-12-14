@@ -1,5 +1,5 @@
 import { nowHM, todayISO } from '../core/clock';
-import { $ } from '../core/dom';
+import { $, setText } from '../core/dom';
 import { fmtDate, fmtTimer } from '../core/format';
 import { morph } from '../core/morph';
 import { rec, recOpening, state, ui } from '../core/state';
@@ -40,7 +40,7 @@ export function appendLine(n, line) {
     // Chỉ chèn dòng mới trước dòng "đang nghe", các dòng cũ giữ nguyên node. Lời thoại dài: cửa sổ đang ở cuối thì bám cuối
     // (gỡ dòng đầu cửa sổ, trừ dòng đang focus), đang đọc ở giữa thì chỉ thêm khoảng trống dưới (transcript/window.ts)
     appendToWindow(n); keepEnd(body, stick);
-    const head = $('#side-pane .t-count'); if (head) head.textContent = t('recording.segments', { count: n.transcript.length });
+    const head = $('#side-pane .t-count'); if (head) setText(head, t('recording.segments', { count: n.transcript.length }));
   } else {
     // Dòng đầu tiên: trạng thái "đang lắng nghe" chuyển thành danh sách. So khác để giữ đầu khung, file ghi âm, dải đánh dấu.
     const pane = $('#side-pane'); if (!pane) return;
@@ -50,7 +50,7 @@ export function appendLine(n, line) {
 /** Chữ đang nhận dạng dở (dòng cuối của khung lời thoại). */
 export function showInterim(text) {
   const el = $('#t-interim'); if (!el || el.textContent === text) return;
-  const body = $('#transcript-body'); const stick = atEnd(body); el.textContent = text; keepEnd(body, stick);
+  const body = $('#transcript-body'); const stick = atEnd(body); setText(el, text); keepEnd(body, stick);
 }
 export function scheduleLine() {
   clearTimeout(rec.lineTimer);

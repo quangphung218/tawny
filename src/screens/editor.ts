@@ -69,7 +69,7 @@ export function renderEditor(arg) {
         <div class="note-crumb"><a class="btn btn-sm btn-ghost note-back" href="#/notes">${icon('back', 'icon icon-sm')}${t('editor.back')}</a>${isRec ? `<span class="small muted od-truncate rec-src">${recSourceMeta(n).filter(Boolean).join(' · ')}</span>` : ''}<span class="od-fill"></span>${statusBadge(n)}${isRec ? '' : tools}</div>
         <h1 class="sr-only" id="note-h1">${esc(n.title || t('editor.titlePlaceholder'))}</h1>
         <label class="sr-only" for="note-title-input">${t('editor.titleLabel')}</label>
-        <input class="title-input" id="note-title-input" value="${esc(n.title)}" data-bind="title" data-note="${esc(n.id)}" placeholder="${t('editor.titlePlaceholder')}">
+        <textarea class="title-input" id="note-title-input" rows="1" data-bind="title" data-note="${esc(n.id)}" placeholder="${t('editor.titlePlaceholder')}">${esc(n.title)}</textarea>
         <div class="meta-row small">
           ${avatars(n.attendees, 5)}<span class="meta-people" title="${esc(people)}">${t('editor.meta.people', { count: n.attendees.length })}<span class="sr-only">: ${esc(people)}</span></span>
           <span class="meta-folder"><label class="sr-only" for="folder-select">${t('editor.folder')}</label><select class="input select-inline" id="folder-select" data-bind="folder" data-note="${esc(n.id)}"><option value="" ${f ? '' : 'selected'}>${t('editor.noFolder')}</option>${folders().map(x => `<option value="${esc(x.id)}" ${x.id === n.folder ? 'selected' : ''}>${esc(x.name)}</option>`).join('')}</select></span>
@@ -190,7 +190,7 @@ export function versionMenu(noteId, btn: HTMLElement) {
     ...vs.map((v, i) => ({ label: `${t('editor.ver.short', { n: i + 1, total: vs.length })} · ${verWho(v)}${v.edited ? ' · ' + t('editor.ver.edited') : ''}`, action: 'ver-view', data: { note: n.id, id: v.id }, checked: i === vi, hint: v.id === n.vActive ? t('editor.ver.active') : verMeta(v).when })),
     ...(vs.length > 1 ? [{ label: t('editor.ver.compare'), icon: 'tasks', action: 'ver-compare', data, dialog: true, sepBefore: true }] : []),
     ...(canRedo() ? [{ label: t('editor.ver.redo'), icon: 'refresh', action: 'ver-redo', data, dialog: true, sepBefore: vs.length <= 1 }] : []),
-  ], { label: t('editor.ver.label') });
+  ], { label: t('editor.ver.label'), cls: 'menu-wide' });
 }
 /* Thanh ghi âm (#187): một hàng, mốc giờ và mức âm bên trái, "Dừng ghi" là sticker duy nhất ở mép phải.
    Mẫu, Hỏi, Xuất, … và Tóm tắt không hiện trong lúc ghi; dừng ghi là hiện lại (một dòng mờ nói vậy).
@@ -224,6 +224,8 @@ function recSourceMeta(n): string[] {
   const info = tSourceInfo(n);
   return [src, info ? esc(info.label) : ''];
 }
+/** Dấu chấm sau tên ghi chú trong câu chào của Hỏi đáp: tên đã kết thúc bằng dấu câu thì không thêm (#236, "planning!.") */
+export function endDot(title: string) { return /[.!?…]$/.test(String(title || '').trim()) ? '' : '.'; }
 export function transcriptPaneHtml(n) {
   const isRec = rec.active && rec.noteId === n.id;
   // Lời thoại dài chỉ render một cửa sổ dòng quanh chỗ đang xem (transcript/window.ts, #72)
@@ -232,6 +234,8 @@ export function transcriptPaneHtml(n) {
     : isRec ? `<div class="listen-state is-live"><strong>${rec.paused ? t('editor.t.paused') : t('editor.t.listeningNow')}</strong><span class="small">${n.tsource === 'whisper-pending' && !liveOn() ? (usesBundled() && whisperModelMissingNow() ? t('editor.t.whisperNoModel') : t('editor.t.whisperAfter')) : t('editor.t.appearsHere')}</span><span class="t-interim" id="t-interim" aria-live="polite"></span></div>`
     // Đang chép lời bằng whisper (#223): báo đang tạo và tiến độ, không báo "Chưa có lời thoại". Tiến độ cập nhật tại chỗ (data-wprogress), không vẽ lại
     : n.tsource === 'whisper-pending' && whisperRunning(n.id) ? `<div class="listen-state">${mascot('processing')}<strong data-wprogress="${esc(n.id)}" aria-live="polite">${whisperProgressText(n.id)}</strong><span class="small">${t('editor.t.creatingHint')}</span><button class="btn btn-sm" data-action="whisper-cancel" data-note="${esc(n.id)}">${t('common.cancel')}</button></div>`
+    // whisper đã chép file ghi âm này mà không nghe thấy lời nào (#236): nói đúng như vậy và mời chép lại, không mời ghi âm
+    : n.audio && n.noSpeech === n.audio.id ? `<div class="listen-state" data-no-speech>${mascot('sleep')}<strong>${t('editor.t.noSpeech')}</strong><span class="small">${t('editor.t.noSpeechHint')}</span>${rec.active ? '' : `<button class="btn btn-primary btn-sm" data-action="whisper-run" data-note="${esc(n.id)}">${icon('refresh', 'icon icon-sm')}${t('editor.audio.retranscribe')}</button>`}</div>`
     : `<div class="listen-state">${mascot('sleep')}<strong>${t('editor.t.none')}</strong><span class="small">${t('editor.t.noneHint')}</span>${rec.active ? '' : `<span class="od-cluster" style="--od-gap:8px;justify-content:center"><button class="btn btn-primary btn-sm" data-action="rec-start" data-note="${esc(n.id)}">${icon('mic', 'icon icon-sm')}${t('editor.t.recordNow')}</button><button class="btn btn-sm" data-action="import-audio" data-note="${esc(n.id)}">${icon('download', 'icon icon-sm')}${t('editor.t.upload')}</button></span>`}</div>`;
   // Hỏi về cuộc họp ở đầu khung Lời thoại (#186); lúc đang ghi không có (#187: hiện lại sau khi dừng)
   const chat = isRec ? '' : `<button class="btn btn-icon btn-sm btn-ghost" data-action="toggle-chat" data-note="${esc(n.id)}" aria-pressed="false" aria-keyshortcuts="C" aria-label="${t('editor.askMeeting')}" title="${t('editor.askMeeting')} (C)">${icon('chat', 'icon icon-sm')}</button>`;
@@ -276,7 +280,7 @@ function chatPaneHtml(n) {
   return `<div class="pane-head"><h2>${t('editor.askMeeting')}</h2><button class="btn btn-icon btn-sm" data-action="toggle-chat" aria-label="${t('editor.chat.close')}">${icon('x', 'icon icon-sm')}</button></div>
   <div class="pane-body"><div class="chat-panel">
     <div class="chat-log" id="chat-log" aria-live="polite">
-      ${log.length ? log.map(m => `<div class="bubble ${m.role === 'me' ? 'bubble-me' : 'bubble-ai'}">${m.html || esc(m.text)}</div>`).join('') : `<div class="bubble bubble-ai">${t(n.enhanced ? 'editor.chat.welcome' : 'editor.chat.welcomeNoSummary', { title: esc(n.title) })}</div>`}
+      ${log.length ? log.map(m => `<div class="bubble ${m.role === 'me' ? 'bubble-me' : 'bubble-ai'}">${m.html || esc(m.text)}</div>`).join('') : `<div class="bubble bubble-ai">${t(n.enhanced ? 'editor.chat.welcome' : 'editor.chat.welcomeNoSummary', { title: esc(n.title), dot: endDot(n.title) })}</div>`}
     </div>
     <div class="od-stack" style="--od-gap:8px">
       <div class="od-rail suggest-rail" aria-label="${t('editor.chat.suggestLabel')}">${suggestions.map(s => `<button class="chip" data-action="chat-suggest" data-note="${esc(n.id)}" data-value="${esc(s)}" title="${esc(s)}"><span>${esc(s)}</span></button>`).join('')}</div>

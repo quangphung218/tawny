@@ -1,4 +1,4 @@
-import { $, $$, esc, icon } from '../core/dom';
+import { $, $$, esc, icon, setText } from '../core/dom';
 import { fmtBytes, fmtTimer } from '../core/format';
 import { rec } from '../core/state';
 import { toast } from '../core/toast';
@@ -165,7 +165,7 @@ function clipButton() {
   b.setAttribute('aria-pressed', String(!!clip));
   // Thanh ghi âm (#187): nút Dừng quay chỉ hiện khi đang quay; bắt đầu quay từ menu "+"
   if (b.classList.contains('rec-clip')) b.hidden = !clip;
-  const label = b.querySelector('.btn-text'); if (label) label.textContent = clipLabel();
+  const label = b.querySelector('.btn-text'); if (label) setText(label, clipLabel());
 }
 export async function toggleClip(noteId: string) {
   if (clip) { clip.stop('user'); return; }

@@ -31,9 +31,7 @@
 .tpl-section-head > p { margin: 0; min-width: 200px; }
 #s-templates .template-grid { grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: var(--s4); padding-bottom: var(--s4); }
 
-/* ---------- Model AI › nhà cung cấp: link về Cài đặt thay cho nhãn phía trên tiêu đề ---------- */
-.back-link { display: inline-flex; align-items: center; gap: var(--s1); align-self: flex-start; min-height: 32px; color: var(--ink-2); font-weight: 600; text-decoration: none; border-radius: var(--r-ctl, 10px); }
-.back-link:hover { color: var(--ink); text-decoration: underline; }
+/* ---------- Model AI › nhà cung cấp: link về Cài đặt thay cho nhãn phía trên tiêu đề; kiểu chung .crumb-back ở screen-note.css (#236) ---------- */
 
 /* ---------- Ghi chú: dòng chính sách khi lọc Có ghi âm ---------- */
 .notes-layout .rec-policy { display: flex; align-items: center; gap: var(--s2); margin: 0 0 var(--s3); }

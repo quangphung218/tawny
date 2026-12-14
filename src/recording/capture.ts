@@ -2,7 +2,7 @@ import { isDesktop, noSystemAudio } from '../config/platform';
 import { privCfg } from '../config/privacy';
 import { recCfg } from '../config/recording';
 import { nowMinutes, todayISO } from '../core/clock';
-import { $$, esc } from '../core/dom';
+import { $$, esc, setText } from '../core/dom';
 import { fmtTimer } from '../core/format';
 import { rec, state } from '../core/state';
 import { toast } from '../core/toast';
@@ -207,7 +207,7 @@ export function beginRec(n, mode) {
   keepDraft(n.id);
   // mixed: bản ghi có cả âm thanh của máy hay tab, cho dòng nguồn dưới tiêu đề (#187)
   Object.assign(rec, { noteId: n.id, active: true, paused: false, seconds: 0, lineIdx: 0, mode, speaker: 'me', micWarn: '', mixed: mode === 'real' && !!(media.display || media.sys) }); media.micSilence = micSilenceStart();
-  rec.timer = setInterval(() => { if (rec.paused) return; rec.seconds++; $$('[data-rec-timer]').forEach(el => el.textContent = fmtTimer(rec.seconds)); hearTick(); micTick(); recWatch(); }, 1000);
+  rec.timer = setInterval(() => { if (rec.paused) return; rec.seconds++; $$('[data-rec-timer]').forEach(el => setText(el, fmtTimer(rec.seconds))); hearTick(); micTick(); recWatch(); }, 1000);
   const sp = mode === 'real' ? media.speech : 'sample';
   n.tsource = sp === 'local' ? 'browser-local' : sp === 'cloud' ? 'browser' : (mode === 'real' ? (usesWhisper() ? 'whisper-pending' : 'model-sample') : 'sample'); save();
   if (sp === 'local' || sp === 'cloud') speechStart(n, sp === 'local'); else if (n.tsource !== 'whisper-pending') scheduleLine();

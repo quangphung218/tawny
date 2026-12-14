@@ -161,6 +161,9 @@ html.is-window-hidden .t-typing i, html.is-window-hidden .mic-meter i, html.is-w
 .notes-layout .ask-box { margin-block: var(--s3); }
 .ask-box .section-title { margin: 0; align-items: flex-start; }
 .ask-box h2 { display: inline-flex; align-items: center; gap: 6px; }
+/* #236: màn Hỏi Tawny có .screen-head ở trên khung (như các màn khác), khung không cần lề trên. Chip gợi ý rộng theo chữ tới 85% khung. */
+.ask-screen > .ask-box { margin-top: 0; }
+.ask-box .suggest-rail > .chip { max-width: 85%; }
 .ask-log { max-height: 360px; }
 .ask-cite { display: inline; padding: 0 6px; border-radius: 6px; background: var(--sky-soft); color: inherit; font-size: var(--fs-xs); font-weight: 600; text-decoration: none; white-space: nowrap; }
 .ask-cite:hover, .ask-cite:focus-visible { text-decoration: underline; }

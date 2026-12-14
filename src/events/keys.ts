@@ -115,6 +115,11 @@ export function onShortcutKey(e) {
   }
   if (e.key === 'Escape') { if ($('#modal-root').firstElementChild) { closeModal(); e.preventDefault(); } else if ($('#drawer-root').classList.contains('is-open')) closeDrawer(); else if ($$('.toast[data-undo]:not(.is-leaving)').length) { const t = $$('.toast[data-undo]:not(.is-leaving)').pop(); const hadFocus = t.contains(document.activeElement); t.classList.add('is-leaving'); setTimeout(() => t.remove(), 160); if (hadFocus) focusBack(null); } else if (det.card && $('#detect-root').contains(document.activeElement)) dismissDetect(); else if (ui.chatOpen && route().name === 'note') { ui.chatOpen = false; render(); } return; }
   if (e.target.isContentEditable && e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); e.target.blur(); return; }
+  // Tiêu đề ghi chú là textarea để tự xuống dòng khi khung hẹp (#236), nhưng nội dung vẫn một dòng: Enter và Shift+Enter không
+  // xuống dòng, rời ô như bấm ra ngoài. ⌘/Ctrl+Enter vẫn là phím Tóm tắt (bên dưới). Bộ gõ đang soạn chữ (IME) thì để bộ gõ nhận Enter.
+  if (e.key === 'Enter' && e.target.tagName === 'TEXTAREA' && e.target.dataset.bind === 'title' && !(e.isComposing || e.keyCode === 229)) {
+    e.preventDefault(); if (!anyMod) { e.target.blur(); return; }
+  }
   /* Đang mở hộp thoại, menu kéo hoặc đếm ngược: mọi phím tắt của app tạm nghỉ, chỉ còn Esc (ở trên) và Tab (vòng focus) */
   { const ov = overlayState(); if (ov.modal || ov.drawer || ov.cd) { ui.gChord = false; return; } }
   if (mod && e.key === 'Enter' && route().name === 'note') { e.preventDefault(); const id = route().arg.split('?')[0]; if (!id) return;

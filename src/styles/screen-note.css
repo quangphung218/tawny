@@ -12,11 +12,15 @@
 :where([data-ds="calm"]) .editor-head { gap: var(--g1); }
 .note-crumb { display: flex; align-items: center; flex-wrap: wrap; gap: var(--g1); min-height: 44px; }
 .note-crumb > .badge { flex: none; }
-.note-back { margin-left: -12px; }
-:where([data-ds="calm"]) .note-back { color: var(--ink-2); }
+/* Link quay lại ("‹ Ghi chú", "‹ Cài đặt" ở Model AI): một kiểu cho mọi màn (#236) */
+.note-back, .crumb-back { margin-left: -12px; }
+.crumb-back { align-self: flex-start; min-height: 44px; } /* cao bằng hàng .note-crumb để chữ ở cùng độ cao */
+:where([data-ds="calm"]) :is(.note-back, .crumb-back) { color: var(--ink-2); }
 /* Công cụ lúc nghỉ nằm ngay trên dòng crumb: không khung, không dính */
 :where([data-ds="calm"]) .note-crumb > .toolbar { position: static; flex-wrap: nowrap; gap: 4px; padding: 0; border: 0; border-radius: 0; background: transparent; margin-left: auto; }
 :where([data-ds="calm"]) .title-input { font-size: var(--t-h1); line-height: 1.2; }
+/* #236: tiêu đề là textarea một dòng tự cao theo chữ, khung hẹp thì xuống dòng thay vì cắt. Bề ngang giữ như input cũ (screens.css). */
+textarea.title-input { display: block; resize: none; overflow: hidden; field-sizing: content; min-height: 0; overflow-wrap: anywhere; }
 
 /* Dòng meta: chữ meta, các cụm cách nhau bằng dấu chấm giữa */
 :where([data-ds="calm"]) .meta-row { gap: 4px var(--g2); color: var(--ink-2); font-size: var(--t-meta); font-weight: 600; }
@@ -46,8 +50,11 @@
 :where([data-ds="calm"]) .pane-notes .tab > .icon { display: none; }
 :where([data-ds="calm"]) .pane-notes .tab::after { left: 0; right: 0; height: 2px; border-radius: 0; }
 :where([data-ds="calm"]) .pane-notes .tab[aria-selected="true"] { color: var(--ink); }
-/* Chọn phiên bản: chữ meta cạnh tab, bấm mở menu phiên bản */
-.ver-pick { display: inline-flex; align-items: center; gap: 6px; flex: 0 1 auto; min-width: 0; max-width: 50%; min-height: 36px; margin: 0 0 4px auto; padding: 0 8px; border: 0; border-radius: var(--r-ctl); background: transparent; color: var(--ink-2); font: 600 var(--t-meta, 13px) var(--font-body); cursor: pointer; }
+/* Chọn phiên bản: chữ meta cạnh tab, bấm mở menu phiên bản.
+   #236: tab không bao giờ bị cắt để nhường chỗ cho nút. Nút co trước (tên model rút gọn, cơ sở 9rem vừa "Phiên bản 2/2" và mũi tên),
+   rộng tối đa bằng nội dung; hàng không đủ 9rem thì nút xuống dòng dưới tab, sát phải. */
+:where([data-ds="calm"]) .pane-notes > .pane-head-tabs { flex-wrap: wrap; row-gap: 0; }
+.ver-pick { display: inline-flex; align-items: center; gap: 6px; flex: 1 1 9rem; min-width: 0; max-width: max-content; min-height: 36px; margin: 0 0 4px auto; padding: 0 8px; border: 0; border-radius: var(--r-ctl); background: transparent; color: var(--ink-2); font: 600 var(--t-meta, 13px) var(--font-body); cursor: pointer; }
 .ver-pick:focus-visible { outline: var(--ring); outline-offset: var(--ring-gap); }
 @media (hover: hover) { .ver-pick:hover { background: var(--hover-bg); color: var(--ink); } }
 .ver-pick .ver-pick-chev { width: 16px; height: 16px; flex: none; }

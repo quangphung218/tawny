@@ -2,7 +2,7 @@ import { dayOffsetISO, now, nowHM, nowMinutes, todayISO } from '../core/clock';
 import { rec, state } from '../core/state';
 import { PEOPLE } from './sample';
 import type { ActionItem, Note } from './types';
-import { allLocales, t } from '../i18n';
+import { allLocales, getLocale, t } from '../i18n';
 import { pickTemplate } from '../docs/templates';
 
 /* ---------- Tra cứu và sắp xếp dữ liệu ---------- */
@@ -45,7 +45,8 @@ export function allActions() { const out: { note: Note; action: ActionItem; inde
 export function openActions() { return allActions().filter(x => !x.action.done); }
 /** Số việc đang mở, không sắp xếp ghi chú: thanh bên, Trang chủ và màn Việc cần làm gọi mỗi lần vẽ (#138). */
 export function openActionCount() { let c = 0; for (const n of state.notes) if (n.enhanced) for (const a of n.enhanced.actions) if (!a.done) c++; return c; }
-export function greeting() { const h = now().getHours(); return h < 11 ? t('data.greet.morning') : h < 14 ? t('data.greet.noon') : h < 18 ? t('data.greet.afternoon') : t('data.greet.evening'); }
+/** Lời chào theo giờ. Tiếng Việt có "buổi trưa" từ 11 giờ; tiếng Anh không có, nên "Good morning" tới 12 giờ (#236). */
+export function greeting() { const h = now().getHours(); const noon = getLocale() === 'vi' ? 11 : 12; return h < noon ? t('data.greet.morning') : h < 14 ? t('data.greet.noon') : h < 18 ? t('data.greet.afternoon') : t('data.greet.evening'); }
 export function whoName(n, id) { return (n && n.speakers && n.speakers[id]) || personName(id); }
 /* Chuỗi để tìm ghi chú (ô tìm ở Ghi chú, bảng lệnh ⌘K, Hỏi nhiều cuộc họp). Lời thoại có thể dài nên chỉ gọi khi đã có từ khoá. */
 function buildSearchText(n: any): string {
