@@ -1,22 +1,33 @@
 import { $, esc, icon } from '../core/dom';
 import { morph } from '../core/morph';
 import { t } from '../i18n';
-import { focusBack, syncInert } from './focus';
+import { focusBack, focusWith, syncInert, usingKeyboard } from './focus';
 
 export interface ModalOptions {
   title: string; body: string; foot?: string; size?: string;
   onOpen?: (root: HTMLElement) => void; onClose?: () => void; describe?: boolean;
+  /** Selector của nút nhận focus khi mở (hộp xác nhận nguy hiểm: nút Huỷ). Không đặt: ô nhập đầu, không có thì chính hộp. */
+  focus?: string;
 }
 
 /* ---------- MODAL ---------- */
 let lastFocus = null;
+let openedByKeyboard = true;
 let modalOnClose = null;
 let leaveTimer = 0;
-const firstControl = (root: HTMLElement): HTMLElement | null => root.querySelector('input, textarea, select, button:not([data-action="close-modal"])') || root.querySelector('button');
-export function openModal({ title, body, foot = '', size = '', onOpen, onClose, describe = false }: ModalOptions) {
+/* Focus khi mở (#225): nút `focus` đã chỉ định (Huỷ của hộp nguy hiểm), rồi ô nhập đầu tiên, không có thì chính khung hộp
+   (tabindex="-1", không vẽ vòng). Không bao giờ focus nút chính hay nút xoá: Enter, Space không được chạy hành động ngay khi hộp vừa mở. */
+function focusFirst(root: HTMLElement, want: string, kb: boolean) {
+  const btn = want ? root.querySelector<HTMLElement>(want) : null;
+  if (btn) { focusWith(btn, kb); return; }
+  const field = root.querySelector<HTMLElement>('input, textarea, select');
+  if (field) { field.focus(); return; }
+  const box = root.querySelector<HTMLElement>('.modal'); if (box) focusWith(box, false);
+}
+export function openModal({ title, body, foot = '', size = '', onOpen, onClose, describe = false, focus = '' }: ModalOptions) {
   const root = $('#modal-root'); const cur = root.firstElementChild;
   const html = `<div class="scrim" data-scrim>
-    <div class="modal ${esc(size)}" role="dialog" aria-modal="true" aria-labelledby="modal-title"${describe ? ' aria-describedby="modal-desc"' : ''}>
+    <div class="modal ${esc(size)}" tabindex="-1" role="dialog" aria-modal="true" aria-labelledby="modal-title"${describe ? ' aria-describedby="modal-desc"' : ''}>
       <div class="modal-head"><h2 id="modal-title">${title}</h2><button class="btn btn-icon btn-ghost" data-action="close-modal" aria-label="${t('common.close')}">${icon('x')}</button></div>
       <div class="modal-body" id="modal-desc">${body}</div>
       ${foot ? `<div class="modal-foot">${foot}</div>` : ''}
@@ -30,19 +41,18 @@ export function openModal({ title, body, foot = '', size = '', onOpen, onClose, 
     const same = $('#modal-title', root).innerHTML === was;
     // Cùng hộp: giữ focus và chỗ đang cuộn. Hộp khác: như vừa mở, focus ô đầu, cuộn về đầu.
     if (!same) { const b = $('.modal-body', root); if (b) b.scrollTop = 0; }
-    if (!same || !ae || !ae.isConnected || !root.contains(ae)) { const first = firstControl(root); if (first) first.focus(); }
+    if (!same || !ae || !ae.isConnected || !root.contains(ae)) focusFirst(root, focus, usingKeyboard());
     syncInert();
     if (onOpen) onOpen(root);
     return;
   }
   closeModal(true);
   modalOnClose = onClose || null;
-  lastFocus = document.activeElement;
+  lastFocus = document.activeElement; openedByKeyboard = usingKeyboard();
   root.innerHTML = html;
   document.body.style.overflow = 'hidden';
   syncInert();
-  const first = firstControl(root);
-  if (first) first.focus();
+  focusFirst(root, focus, openedByKeyboard);
   if (onOpen) onOpen(root);
 }
 export function closeModal(immediate?: boolean) {
@@ -54,11 +64,12 @@ export function closeModal(immediate?: boolean) {
   document.body.style.overflow = '';
   if (immediate) root.innerHTML = ''; else { scrim.classList.add('is-leaving'); leaveTimer = window.setTimeout(() => { root.innerHTML = ''; }, 150); }
   syncInert();
-  const back = lastFocus; lastFocus = null; focusBack(back);
+  const back = lastFocus; lastFocus = null; focusBack(back, openedByKeyboard);
 }
 /** onOk nhận gốc của hộp (đã đóng): đọc ô chọn trong text, ví dụ "Xoá cả bản Markdown" của Xoá toàn bộ dữ liệu (#165) */
+/** danger: nút xác nhận màu đỏ và focus ban đầu ở nút Huỷ (#225), để Enter hay Space ngay sau khi mở không xoá gì. */
 export function confirmModal({ title, text, okLabel = t('overlays.confirm'), danger = false, onOk }: { title: string; text: string; okLabel?: string; danger?: boolean; onOk: (root: HTMLElement) => void }) {
-  openModal({ title, describe: true, body: `<p>${text}</p>`, foot: `<button class="btn" data-action="close-modal">${t('common.cancel')}</button><button class="btn ${danger ? 'btn-danger' : 'btn-primary'}" data-action="confirm-ok">${okLabel}</button>`,
+  openModal({ title, describe: true, focus: danger ? '.modal-foot [data-action="close-modal"]' : '', body: `<p>${text}</p>`, foot: `<button class="btn" data-action="close-modal">${t('common.cancel')}</button><button class="btn ${danger ? 'btn-danger' : 'btn-primary'}" data-action="confirm-ok">${okLabel}</button>`,
     // Gán onclick (không addEventListener): nút có thể là node còn giữ từ hộp trước khi đổi tại chỗ, phải thay hẳn hành động cũ
     onOpen(root) { root.querySelector<HTMLElement>('[data-action="confirm-ok"]').onclick = () => { closeModal(); onOk(root); }; } });
 }

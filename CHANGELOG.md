@@ -4,6 +4,10 @@ All notable changes to Tawny are recorded here. The format follows [Keep a Chang
 
 ## [Unreleased]
 
+### Fixed
+
+- Closing a menu, dialog, quick search or dropdown with Esc no longer leaves a focus ring on the button that opened it, unless you opened it with the keyboard. Menus opened with the mouse no longer highlight the first item. Delete confirmations put focus on Cancel, so Enter does not delete right away (#225).
+
 ## [0.3.1] - 2026-12-10
 
 Tawny 0.3.1 for macOS, Windows and Linux: choose your note paper, use Claude Code for summaries, and fixes after the 0.3.0 redesign.
