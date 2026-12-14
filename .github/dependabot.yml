@@ -1,0 +1,26 @@
+# Weekly update PRs for the actions pinned by SHA in .github/workflows (#241) and for npm packages.
+# Groups keep the number of PRs small: one PR for all actions, one for npm minor and patch updates.
+# npm major updates (Electron, Vite, Playwright…) still come one PR each, because each one needs its own check.
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    commit-message:
+      prefix: ci
+    groups:
+      actions:
+        patterns: ['*']
+
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 5
+    commit-message:
+      prefix: build
+      include: scope
+    groups:
+      npm-minor-patch:
+        update-types: [minor, patch]
