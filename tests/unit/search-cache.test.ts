@@ -15,7 +15,17 @@ import { lineTime } from '../../src/transcript/times';
    lời thoại cũng được cache. Kết quả phải giống hệt cài cũ (chép nguyên văn bên dưới) và sửa ghi chú theo đường nào
    thì lần tìm kế tiếp cũng thấy chữ mới. */
 
-/* ---------- Cài cũ (src/data/query.ts, src/data/search.ts trước #152) ---------- */
+/* ---------- Cài cũ (src/data/query.ts, src/data/search.ts trước #152), theo nghĩa nhiều từ của #235 ----------
+   Ghi chú khớp khi có đủ mọi từ; chỗ khớp ở mục, dòng đầu tiên có một từ bất kỳ; đoạn khớp là đoạn đầu tiên sau khi gộp các
+   chỗ khớp chồng nhau hay chỉ cách khoảng trắng. Mỗi từ tìm bằng findAll (không cache) với từ đó làm needle. */
+function refRanges(text: string, q: SearchQuery): Array<[number, number]> {
+  const src = String(text).normalize('NFC');
+  if (q.terms.length === 1) return findAll(src, { ...q, needle: q.terms[0] });
+  const all = q.terms.flatMap(t => findAll(src, { ...q, needle: t, terms: [t] })).sort((a, b) => a[0] - b[0] || b[1] - a[1]);
+  const out: Array<[number, number]> = [];
+  for (const r of all) { const last = out[out.length - 1]; if (last && (r[0] <= last[1] || !src.slice(last[1], r[0]).trim())) last[1] = Math.max(last[1], r[1]); else out.push([r[0], r[1]]); }
+  return out;
+}
 function oldSearchText(n: any): string {
   const e = n.enhanced || {};
   return [n.title, n.raw, e.summary, ...(e.points || []), ...(e.decisions || []), ...(e.actions || []).map((a: any) => a.text), ...(e.questions || []),
@@ -26,14 +36,19 @@ function oldMatches(n: any, q: SearchQuery | null) {
   if (!q) return true;
   const src = oldSearchText(n); let c = oldFolds.get(n);
   if (!c || c.src !== src) { const nfc = src.normalize('NFC'); c = { src, nfc, folded: foldVi(nfc) }; oldFolds.set(n, c); }
-  return (q.folded ? c.folded : c.nfc).includes(q.needle);
+  const hay = q.folded ? c.folded : c.nfc; return q.terms.every(t => hay.includes(t));
 }
+/** Chữ có đủ mọi từ (all) hay một từ bất kỳ của q */
+function refHas(text: string, q: SearchQuery, all: boolean) { const f = (t: string) => findAll(String(text), { ...q, needle: t, terms: [t] }).length > 0; return all ? q.terms.every(f) : q.terms.some(f); }
+function refLine(n: any, q: SearchQuery, all: boolean): number { return n.transcript.findIndex((l: any) => l[1] && refHas(l[1], q, all)); }
 function oldTranscriptHit(n: any, q: SearchQuery | null): number {
   if (!q || !n.transcript) return -1;
-  return n.transcript.findIndex((l: any) => l[1] && findAll(l[1], q).length > 0);
+  if (q.terms.length === 1) return refLine(n, q, false);
+  if (!oldMatches(n, q)) return -1;
+  const line = refLine(n, q, true); return line >= 0 ? line : refLine(n, q, false);
 }
 function oldHit(n: any, q: SearchQuery | null): Hit | null {
-  if (!q) return null;
+  if (!q || (q.terms.length > 1 && !oldMatches(n, q))) return null;
   const e = n.enhanced || {};
   const fields: Array<[Hit['field'], string]> = [
     ['title', n.title], ['notes', n.raw],
@@ -41,15 +56,16 @@ function oldHit(n: any, q: SearchQuery | null): Hit | null {
     ...(n.tags || []).map((s: string) => ['tags', s] as [Hit['field'], string]),
     ...(n.attendees || []).map((id: string) => ['people', whoName(n, id)] as [Hit['field'], string]),
   ];
-  for (const [field, text] of fields) {
-    if (!text) continue;
-    const at = findAll(text, q)[0];
-    if (at) return { field, text: String(text).normalize('NFC'), start: at[0], end: at[1] };
+  for (const all of q.terms.length > 1 ? [true, false] : [false]) {
+    for (const [field, text] of fields) {
+      if (!text || !refHas(text, q, all)) continue;
+      const at = refRanges(text, q)[0];
+      return { field, text: String(text).normalize('NFC'), start: at[0], end: at[1] };
+    }
+    const line = refLine(n, q, all);
+    if (line >= 0) { const text = String(n.transcript[line][1]).normalize('NFC'); const at = refRanges(text, q)[0]; return { field: 'transcript', text, start: at[0], end: at[1], line, t: lineTime(n.transcript[line], line) }; }
   }
-  const line = oldTranscriptHit(n, q);
-  if (line < 0) return null;
-  const text = String(n.transcript[line][1]).normalize('NFC'); const at = findAll(text, q)[0];
-  return { field: 'transcript', text, start: at[0], end: at[1], line, t: lineTime(n.transcript[line], line) };
+  return null;
 }
 /** Phần đắt của rankNotes cũ: dựng lại chuỗi tìm của mọi ghi chú mỗi câu hỏi */
 function oldRank(notes: Note[], kws: string[], today: string) {

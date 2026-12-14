@@ -45,6 +45,8 @@ test('GA-16 đếm ngược → Huỷ (nút và Esc): không ghi, micro tắt, t
   const errs = watchConsole(page);
   // 'flow': lần ghi sau (không qua hộp kiểm tra) đo mức micro theo Date.now, đồng hồ đứng yên thì chờ mãi
   await openApp(page, { clock: 'flow', settings: BASE_SETTINGS });
+  const count = () => page.evaluate(() => JSON.parse(localStorage.getItem('tawny-v1') as string).notes.length);
+  const before = await count();
   await page.locator('[data-action="new-rec"]').first().click();
   await passPrecheck(page);
   const cd = page.locator('.countdown');
@@ -55,14 +57,18 @@ test('GA-16 đếm ngược → Huỷ (nút và Esc): không ghi, micro tắt, t
   await expect(page.locator('[data-action="rec-stop"]')).toHaveCount(0);
   const live = () => page.evaluate(() => (window as any).__streams.flatMap((s: MediaStream) => s.getAudioTracks()).filter((t: MediaStreamTrack) => t.readyState === 'live').length);
   expect(await live()).toBe(0);
+  // #232: ghi chú nháp còn rỗng bị xoá khi huỷ, app về Trang chủ
+  await expect(page).toHaveURL(/#\/home/);
+  await expect.poll(count).toBe(before);
 
-  // Lần sau (không còn hộp kiểm tra) huỷ bằng Esc
-  await page.locator('[data-action="rec-start"]').first().click();
+  // Lần sau (không còn hộp kiểm tra) bắt đầu lại từ Trang chủ, huỷ bằng Esc
+  await page.locator('[data-action="new-rec"]').first().click();
   await expect(cd).toBeVisible();
   await page.keyboard.press('Escape');
   await expect(cd).toHaveCount(0);
   await expect(page.locator('[data-action="rec-stop"]')).toHaveCount(0);
   await expect.poll(live).toBe(0);
+  await expect.poll(count).toBe(before);
   await expectLayoutSane(page, errs);
 });
 

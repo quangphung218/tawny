@@ -99,6 +99,6 @@ Mức: 🔴 mất dữ liệu hoặc chặn luồng chính · 🟠 sai kết qu�
 | P28-R13 | Tắt ngang khi đang ghi: mở lại không hỏi khôi phục | `data-loss.spec.ts` › GA-Q07 |
 | NAVI-2 (P28-U1) | Sau onboarding không có bước Kết nối model | `first-run.spec.ts` › FR-05 |
 | P28-D5 | Bỏ trống tên thì app lưu chữ "bạn" làm tên | `first-run.spec.ts` › FR-04 |
-| P28-U5 | Ghi chú rác: thêm đường Huỷ ở hộp Kiểm tra trước khi ghi cũng để lại ghi chú "Ghi âm hh:mm" rỗng | `recording.spec.ts` › GA-Q03 |
+| P28-U5 | Ghi chú rác: thêm đường Huỷ ở hộp Kiểm tra trước khi ghi cũng để lại ghi chú "Ghi âm hh:mm" rỗng. Đã sửa (#232) | `recording.spec.ts` › GA-Q03 |
 
 Thấy thêm khi khám phá, đã ghi từ trước nên không lập mã: "còn trống khoảng 62844,9 MB" ở hộp kiểm tra, "Hôm nay có 4 cuộc họp trong lịch" với dữ liệu mẫu, ghi xong vẫn hiện "Chưa có lời thoại · Bấm Ghi âm khi cuộc họp bắt đầu" dù đã có file, thuật ngữ `ollama serve`, tham số `-m` ở màn Model AI (P28-U2).

@@ -45,7 +45,7 @@ Bản đồ nghiệp vụ → kịch bản E2E, viết từ góc nhìn người 
 | --- | --- | --- | --- | --- | --- | --- |
 | GA-Q01 | P0 | Ghi một cuộc họp | whisper giả, Ollama giả đã chọn model | Trang chủ › Ghi âm ngay › hộp kiểm tra › Bắt đầu ghi › 4 giây › Dừng ghi | Có file ghi âm, lời thoại, bản tóm tắt, việc cần làm; mở lại app vẫn đủ | `recording.spec.ts` |
 | GA-Q02 | P0 | Tạm dừng rồi tiếp tục | Đang ghi | Tạm dừng 3 giây, Tiếp tục, Dừng | Đồng hồ đứng yên khi tạm dừng; thời lượng file không gồm lúc tạm dừng | `recording.spec.ts` |
-| GA-Q03 | P1 | Huỷ ở hộp kiểm tra trước khi ghi | Trang chủ | Ghi âm ngay › Huỷ | Không ghi; không để lại ghi chú rác "Ghi âm hh:mm" | `recording.spec.ts` (P28-U5) |
+| GA-Q03 | P1 | Huỷ ở hộp kiểm tra trước khi ghi | Trang chủ | Ghi âm ngay › Huỷ | Không ghi; không để lại ghi chú rác "Ghi âm hh:mm" | `recording.spec.ts` (P28-U5, đã sửa ở #232) |
 | GA-Q04 | P1 | Bấm Ghi âm hai lần thật nhanh | Trang chủ | Bấm đúp Ghi âm ngay | Chỉ một ghi chú, một bản ghi | `recording.spec.ts` |
 | GA-Q05 | P1 | macOS chặn micro | `getUserMedia` ném `NotAllowedError` | Ghi âm ngay › Bắt đầu ghi | Báo micro bị chặn và cách mở lại trong Cài đặt hệ thống; không kẹt ở trạng thái đang ghi | `recording.spec.ts` |
 | GA-Q06 | P0 | Đóng cửa sổ khi đang ghi | Đang ghi | Bấm nút đóng cửa sổ | Cửa sổ ẩn, vẫn ghi; mở lại thấy đồng hồ chạy tiếp | `recording.spec.ts` |
