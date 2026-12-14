@@ -307,3 +307,15 @@ body.has-recbar .main { scroll-padding-bottom: calc(var(--s5) + 72px + var(--s3)
 
 /* Thanh tiến độ trong hộp tạo lời thoại (#223): rộng bằng dòng chữ, không dùng độ rộng mặc định của <progress> */
 #w-progress-bar { width: 100%; }
+
+/* Màn Ghi chú với kho nghìn ghi chú: trình duyệt bỏ style và layout của dòng nằm ngoài màn hình. Trang đầu 100 dòng thì chỉ
+   khoảng 10 dòng thấy được phải tính (list-windowing.spec.ts: long task khi mở màn). Dòng chưa vẽ cao bằng chỗ giữ, nên chỗ giữ
+   phải bằng đúng phần nội dung của dòng thật: tiêu đề 16px và dòng phụ 13px, line-height 1.6, cách nhau 2px (25.59375 +
+   20.796875 + 2, Chrome làm tròn xuống 1/64 px). Lệch dù 0.6px thì quay lại Ghi chú ở dòng 150 lệch khoảng 90px
+   (list-windowing.spec.ts, "quay lại Ghi chú"). Chiều cao không theo font vì line-height là hệ số.
+   Dòng có đoạn trích khi đang tìm (.has-hit, shell/widgets.ts) cao hơn nên luôn vẽ. */
+.notes-layout .note-row:not(.has-hit) { content-visibility: auto; contain-intrinsic-block-size: auto 48.390625px; }
+/* Cùng lý do: chuyển động vào màn (.stagger, components.css) của 100 dòng làm style lâu thêm khoảng 10 ms khi CPU chậm 4 lần.
+   Từ dòng 7 mọi dòng cùng trễ 240 ms; dòng 13 trở đi của một nhóm nằm dưới mép màn hình ở cửa sổ cao dưới khoảng 1.100px,
+   nên hiện luôn, không chạy chuyển động. Dòng mới thêm khi đang xem (Xem thêm, motion.css) vẫn chạy như cũ. */
+.notes-layout .stagger > :nth-child(n+13):not(.is-row-entering) { animation: none; }

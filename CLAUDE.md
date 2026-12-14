@@ -26,7 +26,7 @@ Phát triển:
 
 Kiểm tra:
 
-- `npm run typecheck`, `npm test` (Vitest, jsdom, `tests/unit/`)
+- `npm run typecheck`, `npm run typecheck:electron`, `npm test` (Vitest, jsdom, `tests/unit/`). Chạy tsc qua script npm hoặc `node node_modules/typescript/bin/tsc` (TS 7), không `npx tsc`: `.bin/tsc` có thể là TS 6 của `@typescript/typescript6`
 - `npm run typecheck:strict`: số lỗi `tsc --strict` của renderer chỉ được giảm (mốc `scripts/ts-strict-baseline.json`, CI kiểm). Sửa bớt lỗi thì `-- --update`
 - `npm run lint:sync-io`: số lời gọi fs/child_process đồng bộ trong mỗi file `electron/` chỉ được giảm (mốc `scripts/main-sync-io-baseline.json`, `npm test` kiểm qua `tests/unit/main-sync-io.test.ts`). Bớt lời gọi thì `-- --update`
 - Chữ "local"/"trên máy" chỉ được có ở khoá trong `tests/unit/fixtures/copy-local-allowed.json` (#222). Thêm khoá có từ đó thì ghi khoá kèm lý do vào file này

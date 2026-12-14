@@ -49,13 +49,14 @@ export function compare(baseline, current) {
 }
 
 export function runTsc() {
-  const tsc = createRequire(import.meta.url).resolve('typescript/bin/tsc');
+  // TS 7 chỉ export `.` và `./package.json`, không export `bin/tsc`: lấy thư mục gói từ package.json.
+  const tsc = path.join(path.dirname(createRequire(import.meta.url).resolve('typescript/package.json')), 'bin', 'tsc');
   const r = spawnSync(process.execPath, [tsc, '-p', 'tsconfig.json', '--noEmit', '--pretty', 'false', '--strict'], { cwd: ROOT, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 });
   const out = `${r.stdout || ''}${r.stderr || ''}`;
   const errors = parseTsc(out);
-  // tsc thoát 0 (không lỗi) hoặc 2 (có lỗi trong mã). Mã khác, hay thoát khác 0 mà không đọc được lỗi nào
-  // (tsconfig hỏng, thiếu typescript), là chưa đếm được: không coi là sạch.
-  if (r.error || (r.status !== 0 && r.status !== 2) || (r.status !== 0 && !errors.length)) {
+  // tsc thoát 0 (không lỗi), 1 (TS 7: có lỗi) hoặc 2 (TS ≤ 6 với --noEmit: có lỗi). TS 7 cũng thoát 1 khi tsconfig hỏng:
+  // thoát khác 0 mà không đọc được lỗi nào (tsconfig hỏng, thiếu typescript) là chưa đếm được, không coi là sạch.
+  if (r.error || ![0, 1, 2].includes(r.status) || (r.status !== 0 && !errors.length)) {
     throw new Error(`tsc không chạy được (status ${r.status}${r.error ? `, ${r.error.message}` : ''}):\n${out.slice(0, 2000)}`);
   }
   return errors;
@@ -77,7 +78,7 @@ function main(argv) {
     return 0;
   }
   if (grown.length) {
-    console.error(`Lỗi strict tăng so với mốc ${path.relative(ROOT, file)}:\n${fmt(grown)}\nSửa lỗi mới (xem: npx tsc --noEmit --strict); thư mục không có trong mốc phải sạch.`);
+    console.error(`Lỗi strict tăng so với mốc ${path.relative(ROOT, file)}:\n${fmt(grown)}\nSửa lỗi mới (xem: npm run typecheck -- --strict); thư mục không có trong mốc phải sạch.`);
     return 1;
   }
   if (shrunk.length) console.log(`Ít lỗi hơn mốc, chạy \`npm run typecheck:strict -- --update\` để giữ mức mới:\n${fmt(shrunk)}`);

@@ -63,7 +63,7 @@ export function summarizeIps(text, maxFrames = 6) {
 
 /** Fuse phải có trên bản đóng gói: tiến trình khác không chạy được Node trong app (ELECTRON_RUN_AS_NODE, NODE_OPTIONS,
     --inspect), app chỉ nạp code trong app.asar đã ký kèm hash. Khớp electronFuses trong electron-builder.yml. */
-// Giá trị một ô trong fuse wire: ký tự '1' bật, '0' tắt (FuseState của @electron/fuses, gói không export enum này)
+// Giá trị một ô trong fuse wire: ký tự '1' bật, '0' tắt (FuseState.ENABLE/DISABLE của @electron/fuses; test so hai giá trị)
 export const FUSE_ON = 0x31, FUSE_OFF = 0x30;
 export const REQUIRED_FUSES = {
   RunAsNode: false,

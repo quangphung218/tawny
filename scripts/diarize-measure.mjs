@@ -1,5 +1,5 @@
 // Đo tách người nói với model thật (resources/diarize, npm run diarize:fetch) trên máy dev:
-//   npx tsc -p electron && node scripts/diarize-measure.mjs [file.wav]
+//   node node_modules/typescript/bin/tsc -p electron && node scripts/diarize-measure.mjs [file.wav]
 // Có file WAV 16 kHz mono thì đo trên file đó; không có thì tạo audio giả 10 phút (2 giọng tổng hợp xen kẽ, có khoảng lặng).
 // Chạy đúng startJob của electron/diarize-worker.ts (binary sherpa-onnx) với cấu hình của app, in thời gian, số người và đỉnh RSS.
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
