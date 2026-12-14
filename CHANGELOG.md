@@ -18,6 +18,7 @@ All notable changes to Tawny are recorded here. The format follows [Keep a Chang
 - Images, screen clips and diagrams in a note stay visible after you add a tag, change the folder or click the open My notes tab (#239).
 - ⌘Z after typing in an empty or new note removes the whole word, not all but the first letter (#239).
 - The Notes search field shows a focus ring, in light and dark mode (#239).
+- Quick summary keeps sentences that whisper split in two whole, and small talk or decisions no longer become tasks (#234).
 - A menu opened with the keyboard keeps focus on its first item, even when the mouse pointer rests where the menu opens (#239).
 
 ## [0.3.1] - 2026-12-10

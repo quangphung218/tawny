@@ -45,9 +45,9 @@ describe('localSummary: hàm thuần trên lời thoại tiếng Việt cố đ�
     expect(isLocalSummary({ by: { provider: 'ollama' } } as any)).toBe(false);
   });
 
-  it('câu quyết định ("thống nhất", "chốt") vào Quyết định', () => {
+  it('câu quyết định ("thống nhất") vào Quyết định; "cần chốt" là việc còn phải làm, chỉ ở Việc cần làm (#234)', () => {
     expect(e.decisions).toContain('Mình thống nhất dồn ngân sách marketing quý 4 sang kênh đối tác.');
-    expect(e.decisions).toContain('An cần chốt danh sách đối tác ngày 15/10.');
+    expect(e.decisions).not.toContain('An cần chốt danh sách đối tác ngày 15/10.');
   });
 
   it('câu việc cần làm ("sẽ", "cần", thứ trong tuần, ngày) vào Việc cần làm, người được giao theo tên trong câu', () => {
