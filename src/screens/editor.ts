@@ -124,12 +124,39 @@ function restToolsHtml(n, canEnhance, otherRec) {
     <button class="btn btn-icon btn-ghost" data-action="open-note-menu" data-note="${esc(n.id)}" aria-label="${t('editor.moreOptions')}" aria-haspopup="menu">${icon('dots', 'icon icon-sm')}</button></div>`;
 }
 /** Gõ vào ô ghi chú: ghi chú trống ↔ có nội dung đổi nút chính (Ghi âm ↔ Tóm tắt), nên vẽ lại riêng thanh công cụ lúc nghỉ.
-    Chỉ thay khi markup khác, focus đang ở ô ghi chú nên không mất. Đang ghi thì thanh ghi không đổi. */
+    Chỉ đổi khi markup khác, focus đang ở ô ghi chú nên không mất. Đang ghi thì thanh ghi không đổi.
+    #233: sửa tại chỗ, không thay node trong lúc gõ. Chromium đóng nhóm hoàn tác của ô đang gõ khi một node bị gỡ khỏi trang
+    (outerHTML, innerHTML, morph() đều gỡ node), nên ⌘Z sau đó chỉ bỏ phần gõ sau chữ đầu. Đổi thuộc tính, đổi chữ và thêm
+    node thì không. Nút không còn dùng được ẩn bằng hidden; lần vẽ màn sau (morph) mới gỡ hẳn. */
 export function refreshRestTools(n) {
   const bar = $('.note-crumb > .toolbar') as HTMLElement | null; if (!bar || (rec.active && rec.noteId === n.id)) return;
   const otherRec = rec.active && rec.noteId !== n.id; const canEnhance = n.raw.trim().length > 0 || n.transcript.length > 0;
   const html = restToolsHtml(n, canEnhance, otherRec); const key = /data-tools="(\d+)"/.exec(html)![1];
-  if (bar.dataset.tools !== key) bar.outerHTML = html;
+  if (bar.dataset.tools === key) return;
+  const tpl = document.createElement('template'); tpl.innerHTML = html;
+  const next = tpl.content.firstElementChild as HTMLElement;
+  const want = Array.from(next.children) as HTMLElement[]; const actions = want.map(b => b.dataset.action);
+  for (const b of Array.from(bar.children) as HTMLElement[]) if (!actions.includes(b.dataset.action)) b.hidden = true;
+  want.forEach((nb, i) => {
+    const ob = (Array.from(bar.children) as HTMLElement[]).find(b => b.dataset.action === nb.dataset.action);
+    if (!ob) { bar.insertBefore(nb, (Array.from(bar.children) as HTMLElement[]).find(b => actions.indexOf(b.dataset.action) > i) || null); return; }
+    patchNode(ob, nb);
+  });
+  bar.dataset.tools = key;
+}
+/** Cho node `old` khớp `nu`: chép thuộc tính và chữ, đi vào node con cùng thẻ, thêm node con mới. Chỉ gỡ node con thừa
+    (dòng sr-only "cần nội dung"), ca hiếm khi đang gõ. */
+function patchNode(old: Node, nu: Node) {
+  if (old.nodeType === Node.TEXT_NODE) { if (old.nodeValue !== nu.nodeValue) old.nodeValue = nu.nodeValue; return; }
+  if (!(old instanceof Element) || !(nu instanceof Element)) return;
+  for (const a of Array.from(old.attributes)) if (!nu.hasAttribute(a.name)) old.removeAttribute(a.name);
+  for (const a of Array.from(nu.attributes)) if (old.getAttribute(a.name) !== a.value) old.setAttribute(a.name, a.value);
+  const want = Array.from(nu.childNodes);
+  want.forEach((c, i) => {
+    const o = old.childNodes[i];
+    if (o && o.nodeName === c.nodeName) patchNode(o, c); else old.insertBefore(c.cloneNode(true), o || null);
+  });
+  while (old.childNodes.length > want.length) old.lastChild!.remove();
 }
 /** Phiên bản đang xem: id trong ui.viewVer, thiếu thì bản đang dùng. */
 function viewedVersion(n) {
