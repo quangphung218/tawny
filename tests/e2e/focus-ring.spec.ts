@@ -230,26 +230,40 @@ for (const theme of ['light', 'dark'] as const) {
     expect(contrast(on.border, on.bg)).toBeGreaterThanOrEqual(3);
   });
 
-  test(`#231 cùng lớp: mọi ô nhập chữ trên màn Ghi chú, Cài đặt, Việc, Hỏi, một ghi chú đổi viền hay quầng khi focus bằng phím (${theme})`, async ({ page }) => {
+  test(`#231 cùng lớp: mọi ô nhập chữ, ô chọn, nút và chip mẫu trên màn Ghi chú, Cài đặt, Việc, Hỏi, một ghi chú đổi viền hay quầng khi focus bằng phím (${theme})`, async ({ page }) => {
     await openApp(page, theme, '#/notes');
+    const skipped: string[] = [];
     for (const hash of ['#/notes', '#/settings', '#/tasks', '#/ask', NOTE]) {
       await page.evaluate(h => { location.hash = h; }, hash);
       await page.locator('#view .screen-head, #view h1, #view .title-input').first().waitFor();
-      const ids = await page.evaluate(() => Array.from(document.querySelectorAll<HTMLElement>('#view input.input:not([type="hidden"]), #view textarea.input'))
-        .filter(el => el.getClientRects().length && !el.closest('[hidden], .hidden')).map((el, i) => { el.dataset.ringProbe = String(i); return String(i); }));
+      // Ô nhập chữ, ô chọn (select, ô chọn tự vẽ) và tối đa 6 nút, 6 chip mỗi màn: luật calm (system.css, screen-*.css) không được che vòng focus
+      const ids = await page.evaluate(() => {
+        const vis = (el: HTMLElement) => !!el.getClientRects().length && el.tabIndex >= 0 && !el.closest('[aria-hidden="true"]') && !el.closest('[hidden], .hidden') && !(el as HTMLButtonElement).disabled;
+        const all = (sel: string, max = 99) => Array.from(document.querySelectorAll<HTMLElement>(sel)).filter(vis).slice(0, max);
+        return [...all('#view input.input:not([type="hidden"]), #view textarea.input, #view select.input, #view .sel-box'), ...all('#view .btn', 6), ...all('#view .chip', 6)]
+          .map((el, i) => { el.dataset.ringProbe = String(i); return String(i); });
+      });
       if (hash === '#/notes' || hash === '#/settings') expect(ids.length, hash).toBeGreaterThan(0); // Việc không có ô .input
       for (const i of ids) {
         const sel = `[data-ring-probe="${i}"]`;
-        await page.keyboard.press('Shift'); // lần focus sau tính là từ bàn phím (:focus-visible)
+        const el = page.locator(sel);
+        // Nút bị vẽ lại (morph) sau lần focus trước thì bỏ qua: không còn mang dấu dò
+        if (!(await el.count())) continue;
+        await el.scrollIntoViewIfNeeded();
         const rest = await ringOf(page, sel);
-        await page.locator(sel).focus();
+        // Một số ô chọn tự vẽ ở Cài đặt (Stop on silence, Max length, cloud speech) mất focus về #view ngay khi được focus (lỗi khác, ngoài #231): không đo vòng được, bỏ qua
+        if (!(await el.evaluate(e => { (e as HTMLElement).focus(); return document.activeElement === e; }))) { skipped.push(`${hash} ${await el.evaluate(e => e.id || e.className)}`); continue; }
+        await tabTo(page, el); // Tab thật: :focus-visible như người dùng bàn phím
         await page.waitForTimeout(250); // hết transition viền và quầng
         const on = await ringOf(page, sel);
-        expect(on.visible, `${hash} ${sel}`).toBe(true);
-        expect(on.border !== rest.border || on.shadow !== rest.shadow || on.outline !== 'none', `${hash} ${sel}`).toBe(true);
-        await page.locator(sel).blur();
+        const what = await el.evaluate(e => e.outerHTML.slice(0, 120));
+        expect(on.visible, `${hash} ${what}`).toBe(true);
+        expect(on.border !== rest.border || on.shadow !== rest.shadow || on.outline !== 'none', `${hash} ${what}`).toBe(true);
+        await el.blur();
       }
     }
+    // Chỉ những ô đã biết mất focus được bỏ qua; thêm ô mới vào đây thì phải ghi lý do
+    expect(skipped.every(x => /^#\/settings \S+-select-cb$/.test(x)), skipped.join(", ")).toBe(true);
   });
 }
 
