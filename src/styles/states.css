@@ -253,6 +253,12 @@ body.has-recbar .main { scroll-padding-bottom: calc(var(--s5) + 72px + var(--s3)
      dữ liệu mẫu). Bỏ phần trùng. Đang ghi (has-recbar) thì giữ luật trên. */
   body.has-detect:not(.has-recbar) .main :is(a[href], button, input, select, textarea, summary, [tabindex]:not([tabindex="-1"])) { scroll-margin-bottom: 0; }
 }
+/* #243: khổ desktop, tiêu đề màn (.screen-head) dính ở đầu .main, cao 102–155px (Model AI cao nhất, cả tiếng Việt ở 1024px).
+   Tab từ nút Lưu của phần Chép lời tới thẻ Ollama (nằm cao hơn trong .main đã cuộn) thì trình duyệt cuộn lên vừa tới mép
+   trên .main: thẻ nằm dưới tiêu đề. scroll-margin-top chừa đủ chỗ cho tiêu đề cao nhất. */
+@media (min-width: 1024px) {
+  .screen > .screen-head ~ * :is(a[href], button, input, select, textarea, summary, [tabindex]:not([tabindex="-1"])) { scroll-margin-top: calc(155px + var(--s3)); }
+}
 /* #172: hàng thư mục cuối bị phần dưới thanh bên cắt ngang: vạch và mép mờ cho thấy danh sách còn cuộn tiếp bên dưới */
 .side-foot { border-top: 1px solid var(--line); }
 .side-foot::before { content: ""; position: absolute; left: 0; right: 0; bottom: 100%; height: var(--s4); background: linear-gradient(to bottom, transparent, var(--surface-2)); pointer-events: none; }
