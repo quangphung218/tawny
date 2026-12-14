@@ -7,7 +7,6 @@ import { fresh } from '../../src/data/store';
 import { onInput } from '../../src/events/forms';
 import { onShortcutKey } from '../../src/events/keys';
 import { render } from '../../src/router';
-import { refreshRestTools } from '../../src/screens/editor';
 
 /* #233: trong Chromium, gỡ bất kỳ node nào khỏi trang lúc đang gõ cắt nhóm hoàn tác (⌘Z chỉ xoá phần gõ sau lần gỡ, để lại chữ đầu).
    Đo trên Chromium (Playwright): đổi thuộc tính, chèn node, sửa Text.data không cắt; textContent, outerHTML, remove() thì cắt.
@@ -61,7 +60,7 @@ describe('#233 thanh công cụ đổi theo chữ gõ mà không gỡ node', () 
     expect(document.querySelectorAll('[data-action="enhance"]:not([hidden])')).toHaveLength(1);
     area().blur(); render();
     expect(document.querySelectorAll('[data-action="enhance"]')).toHaveLength(1);
-    expect(document.querySelectorAll('[data-patch-hidden]')).toHaveLength(0);
+    expect(document.querySelectorAll('.note-crumb > .toolbar [hidden]')).toHaveLength(0);
   });
 
   it('ghi chú có khung mục của mẫu: gõ nội dung dưới mục thì Tóm tắt hiện, không gỡ node', async () => {
@@ -82,11 +81,6 @@ describe('#233 thanh công cụ đổi theo chữ gõ mà không gỡ node', () 
     expect(sum().querySelector('.sr-only:not([hidden])')).toBeNull();
   });
 
-  it('ô ghi chú không focus (chèn ảnh, đổi từ chỗ khác): thay cả thanh như trước', () => {
-    const n = openNote(); area().blur();
-    const old = bar(); n.raw = 'x'; refreshRestTools(n);
-    expect(old.isConnected).toBe(false); expect(shown('[data-action="enhance"]')).toBe(true);
-  });
 });
 
 describe('setText: đổi chữ không gỡ node (đồng hồ ghi, tiến độ, chữ nhận dạng dở)', () => {

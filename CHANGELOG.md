@@ -15,8 +15,11 @@ All notable changes to Tawny are recorded here. The format follows [Keep a Chang
 ### Fixed
 
 - Closing a menu, dialog, quick search or dropdown with Esc no longer leaves a focus ring on the button that opened it, unless you opened it with the keyboard. Menus opened with the mouse no longer highlight the first item. Delete confirmations put focus on Cancel, so Enter does not delete right away (#225).
-- Images and diagrams in a note no longer break after you add a tag, change the folder or click the open My notes tab (#230).
-- In an empty note, ⌘Z after typing a word now removes the whole word, not all but the first letter (#233).
+- Images, screen clips and diagrams in a note stay visible after you add a tag, change the folder or click the open My notes tab (#239).
+- ⌘Z after typing in an empty or new note removes the whole word, not all but the first letter (#239).
+- The Notes search field shows a focus ring, in light and dark mode (#239).
+- A menu opened with the keyboard keeps focus on its first item, even when the mouse pointer rests where the menu opens (#239).
+- While recording, ⌘Z in My notes removes the whole phrase you typed, not only the part after the last clock tick (#233).
 - Note screen polish: the Analysis tab and version names are no longer cut, long titles wrap, and "No speech found" offers Transcribe again (#236).
 
 ## [0.3.1] - 2026-12-10

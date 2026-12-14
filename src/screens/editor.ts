@@ -123,46 +123,43 @@ function restToolsHtml(n, canEnhance, otherRec) {
     <button class="btn btn-ghost" data-action="open-share" data-note="${esc(n.id)}" aria-haspopup="menu">${icon('download', 'icon icon-sm')}<span class="btn-text">${t('editor.export')}</span></button>
     <button class="btn btn-icon btn-ghost" data-action="open-note-menu" data-note="${esc(n.id)}" aria-label="${t('editor.moreOptions')}" aria-haspopup="menu">${icon('dots', 'icon icon-sm')}</button></div>`;
 }
-/** Gõ vào ô ghi chú: ghi chú trống ↔ có nội dung đổi nút chính (Ghi âm ↔ Tóm tắt), nên cập nhật riêng thanh công cụ ngay lúc gõ.
-    Chỉ đổi khi markup khác. Đang ghi thì thanh ghi không đổi. Ô ghi chú đang gõ thì vá tại chỗ, không gỡ node (patchKeep, #233). */
+/** Gõ vào ô ghi chú: ghi chú trống ↔ có nội dung đổi nút chính (Ghi âm ↔ Tóm tắt), nên vẽ lại riêng thanh công cụ lúc nghỉ.
+    Chỉ đổi khi markup khác, focus đang ở ô ghi chú nên không mất. Đang ghi thì thanh ghi không đổi.
+    #233: sửa tại chỗ, không thay node trong lúc gõ. Chromium đóng nhóm hoàn tác của ô đang gõ khi một node bị gỡ khỏi trang
+    (outerHTML, innerHTML, morph() đều gỡ node), nên ⌘Z sau đó chỉ bỏ phần gõ sau chữ đầu. Đổi thuộc tính, đổi chữ và thêm
+    node thì không. Nút không còn dùng được ẩn bằng hidden; lần vẽ màn sau (morph) mới gỡ hẳn. */
 export function refreshRestTools(n) {
   const bar = $('.note-crumb > .toolbar') as HTMLElement | null; if (!bar || (rec.active && rec.noteId === n.id)) return;
   const otherRec = rec.active && rec.noteId !== n.id; const canEnhance = n.raw.trim().length > 0 || n.transcript.length > 0;
   const html = restToolsHtml(n, canEnhance, otherRec); const key = /data-tools="(\d+)"/.exec(html)![1];
   if (bar.dataset.tools === key) return;
-  const box = document.createElement('div'); box.innerHTML = html; const next = box.firstElementChild as HTMLElement;
-  if (document.activeElement && document.activeElement.id === 'notes-area') patchKeep(bar, next); else bar.replaceWith(next);
+  const tpl = document.createElement('template'); tpl.innerHTML = html;
+  const next = tpl.content.firstElementChild as HTMLElement;
+  const want = Array.from(next.children) as HTMLElement[]; const actions = want.map(b => b.dataset.action);
+  for (const b of Array.from(bar.children) as HTMLElement[]) if (!actions.includes(b.dataset.action)) b.hidden = true;
+  want.forEach((nb, i) => {
+    const ob = (Array.from(bar.children) as HTMLElement[]).find(b => b.dataset.action === nb.dataset.action);
+    if (!ob) { bar.insertBefore(nb, (Array.from(bar.children) as HTMLElement[]).find(b => actions.indexOf(b.dataset.action) > i) || null); return; }
+    patchNode(ob, nb);
+  });
+  bar.dataset.tools = key;
 }
-/* Cập nhật el cho giống next mà không gỡ node nào: đổi thuộc tính, sửa Text.data, chèn node thiếu; node thừa chỉ ẩn (hidden, chữ rỗng).
-   Trong Chromium, gỡ một node bất kỳ trong trang lúc đang gõ cắt nhóm hoàn tác: ⌘Z chỉ xoá phần gõ sau lần gỡ (#233).
-   Con có data-action được khớp theo data-action (thanh công cụ thêm hay bớt nút Tóm tắt), con khác khớp theo thứ tự.
-   Node bị ẩn được dọn ở lần vẽ lại màn sau (router morph). */
-function patchKeep(el: Element, next: Element) {
-  for (const a of Array.from(el.attributes)) if (!next.hasAttribute(a.name)) el.removeAttribute(a.name);
-  for (const a of Array.from(next.attributes)) if (el.getAttribute(a.name) !== a.value) el.setAttribute(a.name, a.value);
-  const keyed = (x: Node) => x instanceof Element && x.hasAttribute('data-action') ? x.getAttribute('data-action') : null;
-  const olds = Array.from(el.childNodes).filter(x => !(x instanceof Element && x.hasAttribute('data-patch-hidden')));
-  const used = new Set<Node>();
-  let prev: Node | null = null; let pos = 0;
-  for (const nx of Array.from(next.childNodes)) {
-    const k = keyed(nx);
-    let match: Node | undefined = k ? olds.find(o => !used.has(o) && keyed(o) === k) : undefined;
-    if (!match && !k) { while (pos < olds.length && (used.has(olds[pos]) || keyed(olds[pos]))) pos++; const o = olds[pos]; if (o && o.nodeType === nx.nodeType && o.nodeName === nx.nodeName) match = o; }
-    if (match) {
-      used.add(match);
-      if (match.nodeType === Node.TEXT_NODE) { if ((match as Text).data !== (nx as Text).data) (match as Text).data = (nx as Text).data; }
-      else if (match instanceof Element) patchKeep(match, nx as Element);
-      prev = match;
-    } else {
-      const add = nx.cloneNode(true);
-      if (prev && prev.parentNode === el) (prev as ChildNode).after(add); else el.prepend(add);
-      used.add(add); prev = add;
-    }
-  }
-  for (const o of olds) {
-    if (used.has(o)) continue;
-    if (o instanceof Element) { o.setAttribute('hidden', ''); o.setAttribute('data-patch-hidden', ''); }
-    else if (o.nodeType === Node.TEXT_NODE) (o as Text).data = '';
+/** Cho node `old` khớp `nu`: chép thuộc tính và chữ, đi vào node con cùng thẻ, thêm node con mới. Node con thừa (dòng sr-only
+    "cần nội dung") không gỡ mà ẩn: phần tử đặt `hidden`, chữ đặt rỗng. Gỡ bất kỳ node nào trong lúc gõ làm Chromium đóng nhóm
+    hoàn tác (#233, UNDO-06: ghi chú có file ghi âm, chưa có lời thoại). Lần sau cần lại node đó thì nhánh chép thuộc tính bỏ `hidden`. */
+function patchNode(old: Node, nu: Node) {
+  if (old.nodeType === Node.TEXT_NODE) { if (old.nodeValue !== nu.nodeValue) old.nodeValue = nu.nodeValue; return; }
+  if (!(old instanceof Element) || !(nu instanceof Element)) return;
+  for (const a of Array.from(old.attributes)) if (!nu.hasAttribute(a.name)) old.removeAttribute(a.name);
+  for (const a of Array.from(nu.attributes)) if (old.getAttribute(a.name) !== a.value) old.setAttribute(a.name, a.value);
+  const want = Array.from(nu.childNodes);
+  want.forEach((c, i) => {
+    const o = old.childNodes[i];
+    if (o && o.nodeName === c.nodeName) patchNode(o, c); else old.insertBefore(c.cloneNode(true), o || null);
+  });
+  for (let i = want.length; i < old.childNodes.length; i++) {
+    const o = old.childNodes[i];
+    if (o instanceof Element) { if (!o.hasAttribute('hidden')) o.setAttribute('hidden', ''); } else if (o.nodeValue) o.nodeValue = '';
   }
 }
 /** Phiên bản đang xem: id trong ui.viewVer, thiếu thì bản đang dùng. */
