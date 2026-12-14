@@ -60,11 +60,12 @@ export async function fillMedia() {
   if (boxes.length) await drawDiagrams(boxes);
 }
 
-/* Mermaid nạp lúc cần (chunk riêng, không tải gì từ mạng). securityLevel strict: nhãn không chạy script, không có link. */
+/* Mermaid nạp lúc cần (chunk riêng, không tải gì từ mạng). securityLevel strict: nhãn không chạy script, không có link.
+   Mermaid 12 đổi mặc định sang layout ELK và look neo: đặt lại dagre + classic để sơ đồ vẽ như bản 11 (#256). */
 let mermaidLib: Promise<any> | null = null;
 let seq = 0;
 async function drawDiagrams(boxes: HTMLElement[]) {
-  if (!mermaidLib) mermaidLib = import('mermaid').then(m => { const mm = m.default; mm.initialize({ startOnLoad: false, securityLevel: 'strict', theme: document.documentElement.dataset.theme === 'dark' ? 'dark' : 'default' }); return mm; });
+  if (!mermaidLib) mermaidLib = import('mermaid').then(m => { const mm = m.default; mm.initialize({ startOnLoad: false, securityLevel: 'strict', layout: 'dagre', look: 'classic', theme: document.documentElement.dataset.theme === 'dark' ? 'dark' : 'default' }); return mm; });
   let mm: any;
   try { mm = await mermaidLib; } catch { boxes.forEach(b => { b.textContent = t('media.diagram.fail'); (b as any)._drawing = false; }); return; }
   for (const b of boxes) {

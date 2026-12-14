@@ -74,6 +74,40 @@ test('MED-03 khối mermaid được vẽ thành sơ đồ trong khung xem trư�
   expect(await svg!.evaluate(el => el.isConnected)).toBe(true);
 });
 
+test('MED-18 mermaid 12 vẽ như mermaid 11 (dagre, classic, theme default) và vẫn strict: nhãn không thành HTML, directive không nới securityLevel (#256)', async ({ page }) => {
+  // Mermaid 12 đổi mặc định sang ELK + look neo + theme redux-color; app đặt lại dagre/classic để sơ đồ cũ không đổi hình.
+  const elk: string[] = [];
+  page.on('request', r => { if (/\/elk-[^/]*\.js/.test(r.url())) elk.push(r.url()); });
+  await openApp(page, { settings: BASE_SETTINGS });
+  await page.goto('/#/note/' + NOTE);
+  await area(page).click();
+  await page.keyboard.press('ControlOrMeta+End');
+  // Đúng hai loại sơ đồ prompt "Vẽ sơ đồ" xin (src/i18n/*/prompts.ts diagramSystem): graph TD có nhãn ngoặc kép, sequenceDiagram
+  await area(page).fill(await area(page).inputValue() + [
+    '', '```mermaid', 'graph TD', 'A["Plan, then review"] --> B{Ship?}', 'B -->|yes| C[Ship]', '```',
+    '```mermaid', 'sequenceDiagram', 'Lan->>Minh: Draft ready?', 'Minh-->>Lan: Yes', '```',
+    '```mermaid', '%%{init: {"securityLevel": "loose"}}%%', 'graph TD',
+    'X["<img src=x onerror=window.__mmdXss=1>"] --> Y["<b>bold</b><script>window.__mmdXss=2</script>"]',
+    'click X href "javascript:window.__mmdXss=3"', '```', ''].join('\n'));
+  const boxes = page.locator('.mermaid-box');
+  await expect(boxes).toHaveCount(3);
+  for (let i = 0; i < 3; i++) await expect(boxes.nth(i).locator('svg')).toBeVisible({ timeout: 15_000 });
+  await expect(boxes.nth(0).locator('svg')).toContainText('Plan, then review');
+  await expect(boxes.nth(1).locator('svg')).toContainText('Draft ready?');
+  // Giao diện cũ: không nút nào vẽ theo look neo, nút flowchart tô màu #ECECFF của theme default, không tải chunk ELK
+  expect(await page.locator('.mermaid-box [data-look="neo"]').count()).toBe(0);
+  expect(await boxes.nth(0).locator('[data-look="classic"]').count()).toBeGreaterThan(0);
+  expect(await boxes.nth(0).locator('svg').getAttribute('data-layout-fallback')).toBeNull();
+  const fill = await boxes.nth(0).locator('.node rect, .node path').first().evaluate(el => getComputedStyle(el).fill);
+  expect(fill).toBe('rgb(236, 236, 255)');
+  expect(elk).toEqual([]);
+  // strict (như mermaid 11): DOMPurify bỏ thuộc tính on*, thẻ script; click không thành link; không script nào chạy
+  const evil = boxes.nth(2);
+  await expect(evil.locator('svg')).toContainText('bold');
+  expect(await evil.locator('[onerror], [onload], [onclick], script, iframe, a[href], a[*|href]').count()).toBe(0);
+  expect(await page.evaluate(() => (window as any).__mmdXss)).toBeUndefined();
+});
+
 test('MED-04 xuất Markdown kèm ảnh: zip có note.md với link tương đối và file ảnh', async ({ page }) => {
   await openApp(page, { settings: BASE_SETTINGS });
   await page.goto('/#/note/' + NOTE);
