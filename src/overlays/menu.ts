@@ -1,5 +1,5 @@
 import { $$, esc, icon } from '../core/dom';
-import { focusBack } from './focus';
+import { focusBack, focusWith, usingKeyboard } from './focus';
 
 /* ---------- MENU SỔ (popover) ----------
    Menu nhỏ neo cạnh nút mở (…), thay cho hộp thoại khi chỉ có vài lựa chọn. Gắn vào <body> với position: fixed để không bị
@@ -30,7 +30,7 @@ export interface MenuItem {
 /** focus: false giữ focus ở nút mở (ô nhập có gợi ý: người dùng vẫn gõ tiếp, ArrowDown mới vào menu) */
 export interface MenuOptions { label: string; subLabel?: string; focus?: boolean }
 
-interface Open { trigger: HTMLElement; root: HTMLElement; sub: HTMLElement | null; subOf: HTMLElement | null; items: MenuItem[]; subItems: MenuItem[] }
+interface Open { trigger: HTMLElement; root: HTMLElement; sub: HTMLElement | null; subOf: HTMLElement | null; items: MenuItem[]; subItems: MenuItem[]; kb: boolean }
 let cur: Open | null = null;
 let seq = 0;
 const GAP = 4; const EDGE = 8; const PAD = 6;
@@ -63,12 +63,13 @@ export function openMenu(trigger: HTMLElement, items: MenuItem[], { label, subLa
   closeMenu(false);
   const root = build(items, label, 0);
   document.body.append(root);
-  cur = { trigger, root, sub: null, subOf: null, items, subItems: [] };
+  cur = { trigger, root, sub: null, subOf: null, items, subItems: [], kb: usingKeyboard() };
   trigger.setAttribute('aria-expanded', 'true'); trigger.setAttribute('aria-controls', root.id);
   if (subLabel) root.dataset.subLabel = subLabel;
   place(root, trigger.getBoundingClientRect(), 'below');
   const first = itemsOf(root).find(b => b.getAttribute('aria-disabled') !== 'true') || itemsOf(root)[0];
-  if (focus && first) first.focus({ preventScroll: true });
+  // Mở bằng chuột: mục đầu vẫn nhận focus (mũi tên dùng được ngay) nhưng không tô sáng, nền mục chỉ theo :focus-visible (#225)
+  if (focus && first) focusWith(first, cur.kb);
 }
 /** Đóng menu (và menu con). focus: trả focus về nút đã mở. */
 export function closeMenu(focus = true) {
@@ -76,7 +77,7 @@ export function closeMenu(focus = true) {
   closeSub(c);
   c.trigger.removeAttribute('aria-expanded'); c.trigger.removeAttribute('aria-controls');
   leave(c.root);
-  if (focus) focusBack(c.trigger);
+  if (focus) focusBack(c.trigger, c.kb);
 }
 export const menuOpen = () => !!cur;
 /** Menu đang mở có chứa phần tử này (menu chính hoặc menu con). */
@@ -155,7 +156,7 @@ function onMenuHover(e: MouseEvent) {
   if (ae !== it && !(ae && ae.tagName === 'INPUT' && inMenu(ae))) it.focus({ preventScroll: true });
   if (menu === c.root) { if (it.getAttribute('aria-haspopup') === 'menu') openSub(c, it); else closeSub(c); }
 }
-function focusFirst(menu: HTMLElement) { const list = itemsOf(menu).filter(b => b.getAttribute('aria-disabled') !== 'true'); if (list[0]) list[0].focus({ preventScroll: true }); }
+function focusFirst(menu: HTMLElement) { const list = itemsOf(menu).filter(b => b.getAttribute('aria-disabled') !== 'true'); if (list[0]) focusWith(list[0], usingKeyboard()); }
 function onMenuKey(e: KeyboardEvent) {
   const c = cur; const menu = e.currentTarget as HTMLElement; if (!c) return;
   const t = e.target as HTMLElement;
@@ -165,20 +166,21 @@ function onMenuKey(e: KeyboardEvent) {
   if (k === 'Escape') {
     e.preventDefault(); e.stopPropagation();
     // Menu con: về mục cha; menu chính: đóng hẳn
-    if (menu === c.sub) { const p = c.subOf; closeSub(c); if (p) p.focus({ preventScroll: true }); } else closeMenu(true);
+    if (menu === c.sub) { const p = c.subOf; closeSub(c); if (p) focusWith(p, c.kb || usingKeyboard()); } else closeMenu(true);
     return;
   }
   // Tab: đóng, focus về nút mở rồi để trình duyệt đi tiếp từ đó
   if (k === 'Tab') { closeMenu(true); return; }
   const list = itemsOf(menu); const i = list.indexOf(t.closest('[role^="menuitem"]') as HTMLElement);
   // Menu dài thì cuộn: mục vừa focus phải hiện trong menu (preventScroll giữ trang đứng yên, chỉ menu cuộn tới mục). jsdom không có scrollIntoView
-  const move = (j: number) => { const b = list[(j + list.length) % list.length]; if (b) { b.focus({ preventScroll: true }); b.scrollIntoView?.({ block: 'nearest' }); } };
+  // Đi bằng phím luôn vẽ vòng và tô sáng, kể cả khi menu mở bằng chuột (mục trước đó focus không vòng, Chromium sẽ không tự bật)
+  const move = (j: number) => { const b = list[(j + list.length) % list.length]; if (b) { focusWith(b, true); b.scrollIntoView?.({ block: 'nearest' }); } };
   if (k === 'ArrowDown') move(i + 1);
   else if (k === 'ArrowUp') move(i - 1);
   else if (k === 'Home') move(0);
   else if (k === 'End') move(list.length - 1);
   else if (k === 'ArrowRight') { const it = list[i]; if (it && it.getAttribute('aria-haspopup') === 'menu') { const s = openSub(c, it); if (s) focusFirst(s); } }
-  else if (k === 'ArrowLeft') { if (menu === c.sub) { const p = c.subOf; closeSub(c); if (p) p.focus({ preventScroll: true }); } }
+  else if (k === 'ArrowLeft') { if (menu === c.sub) { const p = c.subOf; closeSub(c); if (p) focusWith(p, true); } }
   else if (k === 'Enter' || k === ' ') { const it = list[i]; if (it) it.click(); }
   else if (e.metaKey || e.ctrlKey || e.altKey) return; // tổ hợp phím của app (⌘K…) đi tiếp
   else if (k.length === 1) { /* chữ gõ trong menu không chạy phím tắt của app */ }

@@ -26,7 +26,8 @@
 .menu-item > .menu-gap, .menu-item > .icon { width: 18px; height: 18px; }
 .menu-item > .dot { width: 12px; height: 12px; margin: 0 3px; border-radius: 50%; border: 1.5px solid var(--outline); }
 .menu-item-text { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
-.menu-item:hover, .menu-item:focus, .menu-item[aria-expanded="true"] { background: var(--hover-bg); outline: none; }
+/* Nền theo :focus-visible, không theo :focus: menu mở bằng chuột focus mục đầu nhưng không tô sáng nó (#225) */
+.menu-item:hover, .menu-item:focus-visible, .menu-item[aria-expanded="true"] { background: var(--hover-bg); }
 .menu-item:focus-visible { outline: var(--ring); outline-offset: calc(-1 * var(--ring-w)); }
 .menu-item:active { background: var(--press-bg); }
 .menu-item.is-danger { color: var(--danger); }

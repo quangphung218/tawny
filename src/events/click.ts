@@ -289,8 +289,6 @@ export function onClick(e) {
         // File ghi âm chỉ bị xoá khi hết thời gian hoàn tác
         toast(t('events.sampleClear.done', { count: removed.length }), 'success', 4000, () => { restoreSample(removed); restoreFolders(folders); save(); render(); const b = $('[data-action="sample-clear"]'); if (b) b.focus(); }, () => dropSampleAudio(removed));
       } });
-      // Hộp xoá: focus vào Huỷ (nút đầu của chân hộp) thay vì nút xác nhận
-      { const c = $('#modal-root .modal-foot [data-action="close-modal"]'); if (c) c.focus(); }
       break;
     }
     case 'rec-start': recStart(noteId); break;
@@ -346,8 +344,6 @@ export function onClick(e) {
       const mdDir = mdFolderDir();
       const mdAsk = mdDir ? `</p><p><label class="od-row" style="--od-gap:8px"><input type="checkbox" id="wipe-md-files"><span>${t('events.wipe.mdFiles', { dir: esc(mdDir) })}</span></label>` : '';
       confirmModal({ title: t('events.wipe.title'), text: t('events.wipe.text', { count, audio: files }) + mdAsk, okLabel: t('events.wipe.ok'), danger: true, onOk(root) { const mdFiles = !!root.querySelector<HTMLInputElement>('#wipe-md-files')?.checked; void wipeAll({ mdFiles }).then(ok => ok ? toast(t('events.wipe.done'), 'info') : toast(t('events.wipe.partial'), 'error', 8000)); } });
-      // Hộp xoá: focus vào Huỷ (nút đầu của chân hộp) thay vì nút xác nhận
-      { const c = $('#modal-root .modal-foot [data-action="close-modal"]'); if (c) c.focus(); }
       break;
     }
     case 'settings-jump': break; // để link hash chạy tự nhiên

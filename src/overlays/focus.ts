@@ -17,8 +17,32 @@ export function focusables(root) {
   return $$('a[href], button, input, select, textarea, [tabindex], [contenteditable="true"]', root)
     .filter(el => !el.disabled && el.getAttribute('tabindex') !== '-1' && !el.closest('[hidden], [inert]') && el.getClientRects().length);
 }
-export function focusBack(el) {
-  if (el && el.isConnected && el.focus && !el.closest('[inert]')) { el.focus({ preventScroll: true }); return; }
+/* Cách nhập gần nhất (#225). Esc là một phím, nên sau Esc Chromium coi focus do script đặt là focus bằng phím và vẽ vòng
+   trên nút mở, dù người dùng mở lớp phủ bằng chuột. Vì vậy app tự nhớ: bấm chuột thì "chuột"; Tab, mũi tên, Enter, Space,
+   Home, End, PageUp, PageDown thì "phím". Esc, chữ và tổ hợp ⌘ không đổi cách nhập. Mặc định là phím: chưa rõ thì vẫn hiện vòng. */
+const NAV_KEYS = new Set(['Tab', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Enter', ' ', 'Home', 'End', 'PageUp', 'PageDown']);
+let pointer = false;
+document.addEventListener('pointerdown', () => { pointer = true; }, true);
+document.addEventListener('keydown', e => { if (NAV_KEYS.has(e.key)) pointer = false; }, true);
+/** true: lần nhập gần nhất là phím điều hướng (vòng focus nên hiện). Lớp phủ đọc giá trị này lúc mở và giữ đến lúc đóng. */
+export const usingKeyboard = () => !pointer;
+/** Focus không cuộn trang; vòng focus chỉ hiện khi `ring` (FocusOptions.focusVisible, Chromium của Electron 44 có hỗ trợ).
+    Phần tử đang giữ focus mà vừa nhận phím (Esc) thì Chromium đã bật :focus-visible, focus() lần nữa không tắt được: blur trước. */
+export function focusWith(el: HTMLElement, ring: boolean) {
+  if (!ring && document.activeElement === el) el.blur();
+  el.focus({ preventScroll: true, focusVisible: ring } as FocusOptions);
+}
+/* Ô chọn tự vẽ (core/select.ts, giữ nguyên văn prototype nên không sửa ở đó): Esc đóng danh sách, focus vẫn ở ô và Chromium
+   bật vòng vì Esc là phím. Danh sách mở bằng chuột (chưa dùng phím điều hướng) thì sau khi đóng focus lại ô không kèm vòng. */
+document.addEventListener('keydown', e => {
+  if (e.key !== 'Escape' || !pointer) return;
+  const box = (e.target as Element)?.closest?.<HTMLElement>('.sel-box[aria-expanded="true"]'); if (!box) return;
+  setTimeout(() => { if (pointer && document.activeElement === box && box.getAttribute('aria-expanded') !== 'true') focusWith(box, false); });
+}, true);
+/** Trả focus về nút đã mở lớp phủ. `openedByKeyboard`: cách nhập lúc mở; vòng hiện nếu mở bằng phím hoặc người dùng đã dùng phím sau đó. */
+export function focusBack(el, openedByKeyboard = false) {
+  const ring = openedByKeyboard || usingKeyboard();
+  if (el && el.isConnected && el.focus && !el.closest('[inert]')) { focusWith(el, ring); return; }
   const v = $('#view'); if (v && !v.closest('[inert]')) v.focus({ preventScroll: true });
 }
 document.addEventListener('keydown', e => {
@@ -30,5 +54,5 @@ document.addEventListener('keydown', e => {
   const i = list.indexOf(document.activeElement); let next = null;
   if (e.shiftKey) { if (i <= 0) next = list[list.length - 1]; }
   else if (i === -1 || i === list.length - 1) next = list[0];
-  if (next) { e.preventDefault(); next.focus(); }
+  if (next) { e.preventDefault(); focusWith(next, true); }
 }, true);
