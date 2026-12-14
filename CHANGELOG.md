@@ -12,9 +12,12 @@ All notable changes to Tawny are recorded here. The format follows [Keep a Chang
 
 - Importing a long recording or meeting video no longer freezes the app or uses gigabytes of memory. On Mac, `tawny-helper` decodes the file on disk, and a video is decoded once. The desktop app accepts audio up to 2 GB and video up to 4 GB (#224).
 - The transcript progress dialog shows the part and the time left, for example "Part 37 of 141 · about 4 min left". **Run in background**, Esc and × hide the dialog and the transcript continues; **Cancel** stops it. The Transcript panel shows "Creating transcript… 37/141" (#223).
+- Notes search and the command palette find notes that contain every word, in any order. Put a phrase in quotes to match it exactly (#240).
 ### Fixed
 
 - Closing a menu, dialog, quick search or dropdown with Esc no longer leaves a focus ring on the button that opened it, unless you opened it with the keyboard. Menus opened with the mouse no longer highlight the first item. Delete confirmations put focus on Cancel, so Enter does not delete right away (#225).
+- Cancelling **Check before recording** after **Record now** no longer leaves an empty "Recording" note (#240).
+- The quick summary keeps sentences that whisper cut in two, and no longer lists "See you next week." as a task (#240).
 - Images, screen clips and diagrams in a note stay visible after you add a tag, change the folder or click the open My notes tab (#239).
 - ⌘Z after typing in an empty or new note removes the whole word, not all but the first letter (#239).
 - The Notes search field shows a focus ring, in light and dark mode (#239).

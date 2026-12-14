@@ -19,6 +19,7 @@ import { bridge, type MeetingWatchEvent, type MeetingWatchStatus, type PopupActi
 import { listMics, micLabel, perm, realMics, refreshMicSelects } from '../recording/devices';
 import { pre } from '../recording/precheck';
 import { recStop } from '../recording/capture';
+import { currentPath, markDraft } from '../recording/draft';
 
 /* Cắm hoặc rút micro: tự chuyển sang micro mới (hoàn tác được), rút micro đang chọn thì về micro mặc định.
    Trình duyệt chỉ cho biết tên thiết bị sau khi đã cấp quyền micro, nên trước đó chỉ cập nhật danh sách. */
@@ -207,7 +208,8 @@ export function muteDetect() {
 /** Ghi chú để bắt đầu ghi ngay (thẻ app họp, popup, menubar): cuộc họp trong lịch đang diễn ra, không có thì tạo ghi chú mới tên label */
 export function noteForQuickRec(label: string): string {
   const cal = ongoingCalNote(); if (cal) return cal.id;
-  const nn = blankNote(label); state.notes.unshift(nn); save(); return nn.id;
+  // Menubar, phím tắt, menu app, thẻ phát hiện: ghi chú mới là nháp như Ghi âm ngay (#232)
+  const nn = blankNote(label); markDraft(nn, currentPath()); state.notes.unshift(nn); save(); return nn.id;
 }
 export function detectRec() {
   const c = det.card; if (!c) return;

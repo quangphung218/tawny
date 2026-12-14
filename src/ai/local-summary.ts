@@ -1,6 +1,6 @@
 import type { Enhanced, Note } from '../data/types';
 import { whoName } from '../data/query';
-import { attachTimes } from '../transcript/times';
+import { attachTimes, lineTime, TIME_KEYS } from '../transcript/times';
 
 /* =====================================================================
    TÓM TẮT NHANH TRÊN MÁY (#66): không cần model, không gửi gì ra ngoài.
@@ -23,24 +23,30 @@ const STOP = new Set(`và là của có cho với các những một này đó t
 // Luật nhận câu, viết bằng regex literal (từ khoá tiếng Việt của người dùng, không phải chữ hiển thị).
 // Ranh giới từ tự viết bằng \p{L}: \b của JavaScript chỉ hiểu chữ ASCII nên không dùng được với chữ có dấu.
 const DECISION = /(?<![\p{L}\p{N}])(?:chốt|quyết định|thống nhất|đồng ý|duyệt|phê duyệt|decide|decided|decision|agree|agreed|approve|approved|go with)(?![\p{L}\p{N}])/iu;
-const ACTION = /(?<![\p{L}\p{N}])(?:sẽ|cần|phải|giao|nhờ|phụ trách|deadline|hạn chót|hạn|trước thứ|trước ngày|thứ hai|thứ ba|thứ tư|thứ năm|thứ sáu|thứ bảy|thứ [2-7]|chủ nhật|ngày mai|tuần sau|cuối tuần|cuối tháng|todo|to do|will|need to|needs to|must|follow up|action item|assign|assigned|due|monday|tuesday|wednesday|thursday|friday|tomorrow|next week)(?![\p{L}\p{N}])/iu;
+// Việc cần làm: động từ giao việc (ACTION_DO) hoặc mốc thời gian (ACTION_WHEN). Câu quyết định chỉ là việc khi có động từ giao việc (#234)
+const ACTION_DO = /(?<![\p{L}\p{N}])(?:sẽ|cần|phải|giao|nhờ|phụ trách|deadline|hạn chót|todo|to do|will|need to|needs to|must|follow up|action item|assign|assigned)(?![\p{L}\p{N}])/iu;
+const ACTION_WHEN = /(?<![\p{L}\p{N}])(?:hạn|trước thứ|trước ngày|thứ hai|thứ ba|thứ tư|thứ năm|thứ sáu|thứ bảy|thứ [2-7]|chủ nhật|ngày mai|tuần sau|cuối tuần|cuối tháng|due|monday|tuesday|wednesday|thursday|friday|tomorrow|next week)(?![\p{L}\p{N}])/iu;
 const DATE = /(?<!\d)\d{1,2}[/-]\d{1,2}(?!\d)/;
 // Tiếng đệm: bỏ hết các từ này mà câu còn dưới 2 từ thì là câu đệm
 const FILLER = /(?<![\p{L}\p{N}])(?:ừ+|ừm+|ờ+|à+|ạ|ok|oke|okay|vâng|dạ|uh+|um+|hmm+|yeah|yep|right|đúng rồi|được rồi|thế nhé|vậy nhé|bắt đầu nhé|bắt đầu thôi|xin chào|chào|mọi người|hello|hi)(?![\p{L}\p{N}])/giu;
+// Câu chào kết (#234): xoá các cụm này rồi xoá tiếng đệm, còn dưới 2 từ thì là câu đệm. Câu có việc thật ("Thanks everyone,
+// Linda will send the slides Friday.") vẫn còn đủ chữ nên giữ. Đuôi chỉ thời gian ("next week", "tuần sau") đi liền sau cụm chào.
+const CLOSING = /(?<![\p{L}\p{N}])(?:see you|talk (?:to you )?(?:soon|later|tomorrow)|catch you|thanks?(?: you)?(?: (?:so|very) much)?(?: for (?:joining|coming|your time))?|bye(?: bye)?|goodbye|have a (?:good|nice|great) (?:day|weekend|week|one)|hẹn gặp lại|cảm ơn(?: (?:mọi người|cả nhà|các bạn|anh chị))?(?: (?:đã|vì) (?:tham gia|đến|dành thời gian))?|tạm biệt)(?:,? (?:all|guys|everyone|team|soon|later|then|tomorrow|again|next (?:week|time|month|monday|tuesday|wednesday|thursday|friday)|on (?:monday|tuesday|wednesday|thursday|friday)|mọi người|cả nhà|các bạn|anh chị|nhé|lần sau|tuần sau|ngày mai|buổi sau))*(?![\p{L}\p{N}])/giu;
 /** Regex khớp nguyên từ (tên người dự trong câu) */
 const wholeWord = (w: string) => new RegExp(`(?<![\\p{L}\\p{N}])${w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?![\\p{L}\\p{N}])`, 'iu');
 
 const MIN_WORDS = 4;
 const MAX = { summary: 2, points: 5, decisions: 5, actions: 8, questions: 5 };
 
-type Item = { text: string; speaker: string | null; order: number; tokens: string[] };
+/** line: dòng lời thoại nơi câu bắt đầu, chỉ đặt khi câu nối từ nhiều dòng (mốc giờ lấy theo dòng đó, không đoán) */
+type Item = { text: string; speaker: string | null; order: number; tokens: string[]; line?: number };
 
 const tokensOf = (s: string) => ((s.toLowerCase().match(/[\p{L}\p{N}]+/gu) || []) as string[]).filter(w => w.length > 1 && !STOP.has(w));
 const words = (s: string) => (s.match(/[\p{L}\p{N}]+/gu) || []).length;
 /** Câu chỉ có tiếng đệm (bỏ hết chữ đệm thì còn dưới 2 từ) hoặc quá ngắn */
 function isFiller(s: string) {
   if (words(s) < MIN_WORDS) return true;
-  const rest = s.replace(FILLER, ' ');
+  const rest = s.replace(CLOSING, ' ').replace(FILLER, ' ');
   return words(rest) < 2;
 }
 /** Tách đoạn văn thành câu: xuống dòng, rồi dấu kết câu theo sau là khoảng trắng. Bỏ gạch đầu dòng, số thứ tự, mốc giờ [mm:ss]. */
@@ -51,15 +57,45 @@ export function sentences(text: string): string[] {
     .map(s => s.trim()).filter(Boolean);
 }
 
+/** Độ dài tối đa (ký tự) của một đoạn nối từ nhiều dòng lời thoại (#234): lời thoại không có dấu câu không thành một câu khổng lồ */
+export const JOIN_MAX = 240;
+// Dòng đã hết câu: dấu kết câu, có thể theo sau là dấu đóng ngoặc, ngoặc kép
+const ENDS = /[.!?…。！？][)\]"'”’»]*$/u;
+// Dòng sau là phần tiếp của câu: bắt đầu bằng chữ thường hoặc số (whisper.cpp cắt câu thì nửa sau viết thường)
+const CONT = /^[\p{Ll}\p{N}]/u;
+type Turn = { text: string; speaker: string | null; starts: number[]; lines: number[] };
+/** Lời thoại thành các đoạn để tách câu: dòng liền nhau cùng người nói được nối (một dấu cách) khi dòng trước chưa hết câu
+    và dòng sau là phần tiếp, miễn đoạn nối không quá JOIN_MAX ký tự. */
+function turnsOf(tr: Note['transcript']): Turn[] {
+  const out: Turn[] = [];
+  (tr || []).forEach((l, i) => {
+    const text = String(l[1] || '').normalize('NFC').replace(/\s+/g, ' ').trim(); if (!text) return;
+    const speaker = String(l[0] || '') || null; const last = out[out.length - 1];
+    if (last && last.speaker === speaker && !ENDS.test(last.text) && CONT.test(text) && last.text.length + 1 + text.length <= JOIN_MAX) {
+      last.starts.push(last.text.length + 1); last.lines.push(i); last.text += ' ' + text;
+    } else out.push({ text, speaker, starts: [0], lines: [i] });
+  });
+  return out;
+}
+
 function itemsOf(n: Pick<Note, 'raw' | 'transcript'>): Item[] {
   const out: Item[] = []; const seen = new Set<string>();
-  const add = (text: string, speaker: string | null) => {
+  const add = (text: string, speaker: string | null, line?: number) => {
     const key = text.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
     if (!key || seen.has(key) || isFiller(text)) return;
-    seen.add(key); out.push({ text, speaker, order: out.length, tokens: tokensOf(text) });
+    seen.add(key); out.push({ text, speaker, order: out.length, tokens: tokensOf(text), ...(line != null ? { line } : {}) });
   };
   sentences(n.raw || '').forEach(s => add(s, null));
-  (n.transcript || []).forEach(l => sentences(String(l[1] || '')).forEach(s => add(s, String(l[0] || '') || null)));
+  for (const tn of turnsOf(n.transcript)) {
+    let at = 0;
+    for (const s of sentences(tn.text)) {
+      // Vị trí câu trong đoạn: câu trải qua ranh giới dòng thì giữ dòng nơi câu bắt đầu
+      const from = Math.max(0, tn.text.indexOf(s, at)); const to = from + s.length; at = to;
+      let k = 0; while (k + 1 < tn.starts.length && tn.starts[k + 1] <= from) k++;
+      const spans = k + 1 < tn.starts.length && tn.starts[k + 1] < to;
+      add(s, tn.speaker, spans ? tn.lines[k] : undefined);
+    }
+  }
   return out;
 }
 
@@ -86,7 +122,10 @@ export function localSummary(n: Note, now = Date.now()): Enhanced {
   const inOrder = (arr: Item[]) => [...arr].sort((a, b) => a.order - b.order);
   const isQuestion = (it: Item) => /[?？]$/.test(it.text);
   const decisions = items.filter(it => !isQuestion(it) && DECISION.test(it.text)).slice(0, MAX.decisions);
-  const actions = items.filter(it => !isQuestion(it) && (ACTION.test(it.text) || DATE.test(it.text))).slice(0, MAX.actions);
+  // Câu đã là quyết định chỉ vào việc cần làm khi có động từ giao việc ("An cần chốt… ngày 15/10"), không vì mốc thời gian (#234)
+  const decided = new Set(decisions);
+  const isAction = (it: Item) => ACTION_DO.test(it.text) || (!decided.has(it) && (ACTION_WHEN.test(it.text) || DATE.test(it.text)));
+  const actions = items.filter(it => !isQuestion(it) && isAction(it)).slice(0, MAX.actions);
   const questions = items.filter(isQuestion).slice(0, MAX.questions);
   const top = inOrder(ranked.filter(it => !isQuestion(it)).slice(0, MAX.summary));
   const used = new Set([...decisions, ...actions, ...questions]);
@@ -99,6 +138,9 @@ export function localSummary(n: Note, now = Date.now()): Enhanced {
     questions: questions.map(it => it.text),
   };
   attachTimes(n, e);
+  // Câu nối từ nhiều dòng: đoán theo từ khớp có thể hụt (mỗi dòng chỉ chứa một phần câu), lấy mốc của dòng nơi câu bắt đầu
+  const byKey: Record<string, Item[]> = { points, decisions, actions, questions };
+  for (const key of TIME_KEYS) (byKey[key] || []).forEach((it, i) => { if (it.line != null && e.times) e.times[key][i] = lineTime(n.transcript[it.line], it.line); });
   e.generated = true; e.by = { provider: LOCAL_PROVIDER, model: '', at: now };
   return e;
 }

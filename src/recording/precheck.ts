@@ -36,6 +36,9 @@ function preMeter() {
   } catch (e) { /* không có thanh mức âm */ }
 }
 export function precheckModal(n, stream) {
+  // Hộp kiểm tra khác đang mở (Ghi âm ngay lần hai từ menubar, phím tắt): trả micro của nó trước. onClose của hộp cũ chạy khi
+  // hộp này đổi tại chỗ, chỉ được dừng đúng luồng của hộp cũ, không dừng luồng vừa mở ở đây (#232)
+  if (pre.stream && pre.stream !== stream) preStop();
   const c = recCfg(); pre.stream = stream; pre.noteId = n.id;
   // Linux: Chromium không thu được âm thanh của máy, thẻ này hiện "Chưa dùng được trên máy này"
   const tabOk = !noSystemAudio() && !!(navigator.mediaDevices && navigator.mediaDevices.getDisplayMedia);
@@ -64,7 +67,7 @@ export function precheckModal(n, stream) {
         <a class="pc-change" href="#/settings#recording" data-action="close-modal" aria-label="${t('recording.pre.changeSettings')}">${t('recording.pre.change')}</a></p>
     </div>`,
     foot: `<label class="check pc-skip"><input type="checkbox" id="pc-skip"><span class="box">${icon('check')}</span><span class="check-text"><span>${t('recording.pre.skipNext')}</span></span></label><button class="btn" data-action="close-modal">${t('common.cancel')}</button><button class="btn btn-primary" data-action="pc-start">${icon('mic', 'icon icon-sm')}${t('recording.pre.start')}</button>`,
-    onClose() { if (pre.stream) preStop(); } });
+    onClose() { if (pre.stream && pre.stream === stream) preStop(); } });
   preMeter(); fillStorage();
 }
 export async function precheckSwitchMic(id) {
