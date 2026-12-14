@@ -258,6 +258,8 @@ body.has-recbar .main { scroll-padding-bottom: calc(var(--s5) + 72px + var(--s3)
    trên .main: thẻ nằm dưới tiêu đề. scroll-margin-top chừa đủ chỗ cho tiêu đề cao nhất. */
 @media (min-width: 1024px) {
   .screen > .screen-head ~ * :is(a[href], button, input, select, textarea, summary, [tabindex]:not([tabindex="-1"])) { scroll-margin-top: calc(155px + var(--s3)); }
+  /* Thanh mục dính (top 112px) luôn nằm trong khung nhìn: margin trên lớn hơn top làm .main cuộn khi Tab vào thanh. */
+  .screen > .screen-head ~ * :is(.settings-nav, .folder-nav) :is(a[href], button, [tabindex]:not([tabindex="-1"])) { scroll-margin-top: 0; }
 }
 /* #172: hàng thư mục cuối bị phần dưới thanh bên cắt ngang: vạch và mép mờ cho thấy danh sách còn cuộn tiếp bên dưới */
 .side-foot { border-top: 1px solid var(--line); }

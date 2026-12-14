@@ -57,3 +57,17 @@ for (const size of SIZES) for (const theme of ['light', 'dark'] as const) for (c
     expect(bad).toEqual([]);
   });
 }
+
+/* #252 review: Tab vào thanh mục Cài đặt (dính) không được cuộn .main. */
+test('#243 Tab into the sticky Settings nav does not scroll the page', async ({ page }) => {
+  await openScreen(page, '#/settings', { size: { width: 1280, height: 820 }, theme: 'light' });
+  await page.mouse.move(0, 0);
+  const main = page.locator('.main');
+  await main.evaluate(m => { m.scrollTop = 1500; });
+  const before = await main.evaluate(m => m.scrollTop);
+  expect(before).toBeGreaterThan(600);
+  for (const link of await page.locator('.settings-nav :is(a[href], button)').all()) {
+    await link.focus();
+    expect(await main.evaluate(m => m.scrollTop)).toBe(before);
+  }
+});
