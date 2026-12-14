@@ -1,10 +1,10 @@
 import { expect, test } from '@playwright/test';
 
-/* #215 mục 3: thẻ Lời thoại ở màn chào nói "trên máy" một lần (sttLabel() đã có chữ đó). Khổ 360px: câu vừa thẻ, không tràn ngang. */
+/* #215 mục 3, #222: thẻ Lời thoại ở màn chào không nói "trên máy" (onboarding đã có một câu riêng về quyền riêng tư). Khổ 360px: câu vừa thẻ, không tràn ngang. */
 const STORE_KEY = 'tawny-v1';
 const CASES = [
-  { lang: 'vi', text: 'whisper.cpp trên máy, sẵn sàng.', once: /trên máy/g },
-  { lang: 'en', text: 'whisper.cpp on this computer, ready.', once: /on this (computer|device)/g },
+  { lang: 'vi', text: 'whisper.cpp, sẵn sàng.', never: /trên máy|máy này/ },
+  { lang: 'en', text: 'whisper.cpp, ready.', never: /on this (computer|device|Mac)|on device/ },
 ];
 
 for (const c of CASES) for (const width of [360, 1280]) {
@@ -25,7 +25,7 @@ for (const c of CASES) for (const width of [360, 1280]) {
     await page.reload();
     const card = page.locator('#ob-stt');
     await expect(card).toContainText(c.text);
-    expect(((await card.textContent()) || '').match(c.once)).toHaveLength(1);
+    expect((await card.textContent()) || '').not.toMatch(c.never);
     const over = await card.evaluate(el => {
       const box = el.getBoundingClientRect();
       const out = Array.from(el.querySelectorAll('*')).filter(x => { const r = x.getBoundingClientRect(); return r.width && r.right > box.right + 0.5; });

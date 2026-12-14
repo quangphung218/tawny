@@ -229,7 +229,7 @@ describe('Đồng hồ bộ nhớ ghi chú (Cài đặt › Dữ liệu)', () =>
       expect(document.querySelector('[data-store-meter]')).toBeNull();
       expect(document.querySelector('[data-store-warn]')).toBeNull();
       expect(document.body.textContent).not.toContain('5.2');
-      expect(document.body.textContent).toContain('Each note is saved as its own file on this computer. There’s no shared size limit');
+      expect(document.body.textContent).toContain('Each note is saved as its own file. There’s no shared size limit');
       expect(document.querySelector('[data-store-files]')?.textContent).toBe('3 notes');
       replaceState({ ...state, notes: notes.slice(0, 1) });
       document.body.innerHTML = storeMeterRow(row);

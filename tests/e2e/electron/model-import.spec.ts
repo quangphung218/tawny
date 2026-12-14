@@ -87,7 +87,7 @@ test('Speech to text: file sai bị từ chối, không chép; file đúng tên 
   // Nhập lại cùng model: báo đã có, không ghi đè
   await pickReturns([put('again.bin', MODEL)]);
   await table.getByRole('button', { name: 'Import model file…' }).click();
-  await expect(page.locator('#toast-root')).toContainText('ggml-test.bin is already on this computer.');
+  await expect(page.locator('#toast-root')).toContainText('ggml-test.bin is already installed.');
 });
 
 test('Tách người nói: tải không được thì nhập hai file .onnx, dòng trạng thái báo sẵn sàng', async () => {

@@ -5,7 +5,7 @@ export default {
   'sample.text': 'Viewing {count, plural, one {# sample note} other {# sample notes}}. Notes you create won’t be deleted.',
   'sample.clear': 'Delete sample data',
   'model.label': 'Speech model',
-  'model.text': 'Transcripts need a speech model on this computer. Download the recommended one (~{size} MB) once.',
+  'model.text': 'Transcripts need a speech model. Download the recommended one (~{size} MB) once.',
   'model.getting': 'Downloading the speech model… {pct}%',
   'model.failed': 'The download stopped. Try again: it continues where it stopped.',
   'model.get': 'Download',

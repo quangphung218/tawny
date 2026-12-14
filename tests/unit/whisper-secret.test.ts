@@ -41,12 +41,12 @@ describe('che đường dẫn bí mật', () => {
 describe('desktop, server đóng gói: không chữ nào có đường dẫn bí mật', () => {
   beforeEach(desktop);
 
-  it('hộp đang chép: nói âm thanh ở trên máy này (127.0.0.1), không có đường dẫn', () => {
+  it('hộp đang chép: chỉ nói thời gian đã chạy, không có địa chỉ hay đường dẫn (#222)', () => {
     const html = whisperWhereText('00:05');
     expect(html).not.toContain(REQ_PATH);
-    expect(html).toContain('Audio stays on this computer (<code>127.0.0.1</code>)');
+    expect(html).toBe('Running for 00:05. Time depends on the model and computer.');
     setLocale('vi');
-    expect(whisperWhereText('00:05')).toContain('Âm thanh chỉ ở trên máy này (<code>127.0.0.1</code>)');
+    expect(whisperWhereText('00:05')).toBe('Đã chạy 00:05. Thời gian tuỳ model và máy.');
   });
 
   it('hộp lỗi whisper: dòng địa chỉ chỉ có máy và cổng', () => {
@@ -70,6 +70,14 @@ describe('desktop, server đóng gói: không chữ nào có đường dẫn bí
     expect(input.value).toBe('');
     expect(input.placeholder).toBe(ORIGIN);
     expect(document.body.innerHTML).not.toContain(REQ_PATH);
+  });
+
+  it('#228: Kết nối lỗi với server đóng gói thì gợi ý thoát và mở lại; server tự chạy thì không', async () => {
+    const p = STT_PROVIDERS.find(x => x.id === 'local-stt')!;
+    const own = await testProvider('stt', p, { endpoint: '' });
+    expect(own.ok).toBe(false); expect(own.error).toMatch(/Quit Tawny/);
+    const other = await testProvider('stt', p, { endpoint: 'http://127.0.0.1:9000' });
+    expect(other.ok).toBe(false); expect(other.error).not.toMatch(/Quit Tawny/);
   });
 
   it('Kết nối lỗi: câu lỗi (lưu vào pstatus) không có đường dẫn, vẫn kiểm server đóng gói khi ô trống', async () => {

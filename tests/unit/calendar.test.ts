@@ -179,7 +179,7 @@ describe('syncCalendar', () => {
     await syncCalendar();
     expect(api.status).not.toHaveBeenCalled();
     expect(cal.state).toBe('off');
-    expect(renderSettings()).toContain('Mac calendar');
+    expect(renderSettings()).toContain('macOS Calendar');
     expect(renderSettings()).not.toContain('calendars.google');
   });
 

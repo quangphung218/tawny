@@ -30,7 +30,7 @@ beforeEach(() => {
 });
 afterEach(() => { delete (window as any).tawny; vi.useRealTimers(); });
 
-describe('#215 thẻ Lời thoại nói "trên máy" một lần', () => {
+describe('#215, #222 thẻ Lời thoại không nói "trên máy"', () => {
   afterEach(() => setLocale('en'));
   const ready = (lang: string) => {
     setLocale(lang);
@@ -38,15 +38,15 @@ describe('#215 thẻ Lời thoại nói "trên máy" một lần', () => {
     resetOnboarding(); document.querySelector('#onboard-root')!.innerHTML = ''; render();
     return $('#ob-stt')!.textContent!.replace(/\s+/g, ' ');
   };
-  it('en: whisper.cpp on this computer, ready.', () => {
+  it('en: whisper.cpp, ready.', () => {
     const txt = ready('en');
-    expect(txt).toContain('whisper.cpp on this computer, ready.');
-    expect(txt.match(/on this (computer|device)/g)).toHaveLength(1);
+    expect(txt).toContain('whisper.cpp, ready.');
+    expect(txt).not.toMatch(/on this (computer|device|Mac)|on device/);
   });
-  it('vi: whisper.cpp trên máy, sẵn sàng.', () => {
+  it('vi: whisper.cpp, sẵn sàng.', () => {
     const txt = ready('vi');
-    expect(txt).toContain('whisper.cpp trên máy, sẵn sàng.');
-    expect(txt.match(/trên máy/g)).toHaveLength(1);
+    expect(txt).toContain('whisper.cpp, sẵn sàng.');
+    expect(txt).not.toMatch(/trên máy|máy này/);
   });
 });
 

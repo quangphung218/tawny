@@ -1,11 +1,11 @@
 /* English UI text, area "agents": local coding agents (#55, src/agents). Add every new key to ../vi/agents.ts too. */
 export default {
   'menu.send': 'Send to agent…',
-  // AI Models › Local agents
+  // AI Models › Coding agents
   'section.eyebrow': 'Desktop app',
-  'section.title': 'Local agents',
-  'section.sub': 'Coding agents installed on this computer (Claude Code, Codex CLI…). They use their own sign-in; Tawny never reads it.',
-  'section.unsupported': 'Local agents are not supported on Windows yet.',
+  'section.title': 'Coding agents',
+  'section.sub': 'Installed agents (Claude Code, Codex CLI…). They use their own sign-in; Tawny never reads it.',
+  'section.unsupported': 'Agents are not supported on Windows yet.',
   'section.loading': 'Looking for agents…',
   'section.refresh': 'Detect again',
   'found': 'Found',
@@ -30,7 +30,7 @@ export default {
   // Send to agent
   'run.title': 'Send to agent',
   'run.agent': 'Agent',
-  'run.noAgents': 'No agent found on this computer. Install one, or add a command in AI Models.',
+  'run.noAgents': 'No agent found. Install one, or add a command in AI Models.',
   'run.openAi': 'Open Settings › AI models',
   'run.dir': 'Working folder',
   'run.dirNone': 'No folder chosen',

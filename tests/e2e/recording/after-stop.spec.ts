@@ -88,7 +88,7 @@ test('GA-26b tự xử lý, chưa chọn model tóm tắt (#66): tạo lời tho
   await page.locator('[data-action="rec-stop"]').first().click();
 
   await expect(enhancedTab(page)).toHaveAttribute('aria-selected', 'true', { timeout: 15_000 });
-  await expect(page.locator('.enh-local')).toContainText('Quick on-device summary, no AI used.');
+  await expect(page.locator('.enh-local')).toContainText('Quick summary, no AI used.');
   expect(await page.evaluate(() => (window as any).__modals)).toEqual([]);
   expect(whisper).toEqual(['/inference']);
   const n = await noteOf(page, id);

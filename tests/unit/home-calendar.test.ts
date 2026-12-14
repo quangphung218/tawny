@@ -63,9 +63,9 @@ describe('Trang chủ, nút Kết nối lịch', () => {
       expect(location.hash).toBe('#/settings#detect');
       const sec = document.querySelector('#s-detect');
       expect(scrolled).toContain(sec);
-      // Bản desktop phần Lịch chỉ có một hàng, đứng đầu mục: Lịch trên máy Mac
+      // Bản desktop phần Lịch chỉ có một hàng, đứng đầu mục: Lịch macOS
       expect(sec!.querySelector('.settings-row')!.id).toBe('cal-macos');
-      expect(sec!.querySelector('#cal-macos')?.textContent).toContain('Mac calendar');
+      expect(sec!.querySelector('#cal-macos')?.textContent).toContain('macOS Calendar');
     });
   });
 
