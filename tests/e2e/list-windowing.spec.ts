@@ -69,6 +69,29 @@ test('mở Ghi chú với 1.010 ghi chú: không long task > 50 ms, #view dướ
   await expect(page.locator('[data-action="notes-more"]')).toBeFocused();
 });
 
+/* Dòng ghi chú ngoài màn hình không được vẽ (content-visibility, states.css) và cao bằng chỗ giữ. Nhảy cuộn (kéo thanh cuộn, End)
+   qua các dòng chưa vẽ rồi vào ghi chú và quay lại: router cuộn về đúng số px đã lưu, nên chỗ giữ khác dòng thật thì dòng lệch đi.
+   q: đang tìm theo chữ trong lời thoại, mỗi dòng có thêm đoạn trích (.search-hit) nên cao hơn dòng thường. */
+for (const [w, q] of [[1280, ''], [390, ''], [1280, 'thống nhất']] as const) test(`khổ ${w} px${q ? ', đang tìm' : ''}: quay lại Ghi chú sau khi nhảy cuộn tới trang 2, dòng đang đọc ở đúng chỗ cũ`, async ({ page }) => {
+  await page.setViewportSize({ width: w, height: 720 });
+  await openHeavy(page);
+  await page.evaluate(() => { location.hash = '#/notes'; });
+  await page.locator('#view .note-row').first().waitFor();
+  if (q) { await page.locator('#notes-search').fill(q); await expect(page.locator('#view .note-row .search-hit').first()).toBeVisible(); }
+  await page.locator('[data-action="notes-more"]').click();
+  await expect(page.locator('#view .note-row')).toHaveCount(200);
+  const rowTop = (href: string) => page.evaluate(h => Math.round(document.querySelector(`#view .note-row[href="${h}"]`)!.getBoundingClientRect().top), href);
+  const href = await page.evaluate(() => { const r = document.querySelectorAll<HTMLElement>('#view .note-row')[150]; r.scrollIntoView({ block: 'center' }); return r.getAttribute('href')!; });
+  await page.evaluate(() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r))));
+  const before = await rowTop(href);
+  await page.locator(`#view .note-row[href="${href}"]`).click();
+  await expect(page.locator('#notes-title')).toHaveCount(0);
+  await page.goBack();
+  await page.locator(`#view .note-row[href="${href}"]`).waitFor();
+  await page.evaluate(() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r))));
+  expect(Math.abs(await rowTop(href) - before)).toBeLessThanOrEqual(2);
+});
+
 test('mở cuộc họp 2 giờ: không long task > 100 ms, số dòng lời thoại trong DOM không tăng theo số đoạn', async ({ page }) => {
   await openHeavy(page);
   const lt = await longTasksDuring(page, '#/note/' + LONG, '#transcript-list .t-line');
