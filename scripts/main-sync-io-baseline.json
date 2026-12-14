@@ -1,0 +1,26 @@
+{
+  "total": 196,
+  "files": {
+    "electron/agent-runner.ts": 3,
+    "electron/agents.ts": 8,
+    "electron/audio-decode.ts": 9,
+    "electron/diarize-models.ts": 9,
+    "electron/diarize-worker.ts": 1,
+    "electron/diarize.ts": 11,
+    "electron/i18n.ts": 2,
+    "electron/mac-update.ts": 20,
+    "electron/main.ts": 9,
+    "electron/md-folder-core.ts": 28,
+    "electron/md-folder.ts": 3,
+    "electron/model-intent.ts": 6,
+    "electron/notes-store.ts": 35,
+    "electron/open-files.ts": 2,
+    "electron/storage-compact.ts": 9,
+    "electron/system-audio.ts": 2,
+    "electron/updater.ts": 6,
+    "electron/whisper-download.ts": 9,
+    "electron/whisper-models.ts": 9,
+    "electron/whisper.ts": 12,
+    "electron/wipe.ts": 3
+  }
+}
