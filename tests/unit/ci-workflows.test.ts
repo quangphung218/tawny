@@ -126,6 +126,13 @@ describe('#241: Dependabot', () => {
     expect(by.npm['open-pull-requests-limit']).toBeLessThanOrEqual(5);
     expect(by['github-actions'].groups.actions.patterns).toEqual(['*']);
   });
+  it('bỏ qua các bản major chủ repo đã chọn không nâng: mermaid ≥ 12 (elkjs EPL/GPL, #256), @types/node ≥ 25 (Electron 44 chạy Node 24, #258)', () => {
+    const npm = dep.updates.find((u: any) => u['package-ecosystem'] === 'npm');
+    expect(npm.ignore).toEqual(expect.arrayContaining([
+      { 'dependency-name': 'mermaid', versions: ['>=12'] },
+      { 'dependency-name': '@types/node', versions: ['>=25'] },
+    ]));
+  });
 });
 
 describe('#247: e2e-electron chạy mọi PR trừ PR chỉ đổi docs', () => {

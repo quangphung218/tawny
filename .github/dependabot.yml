@@ -1,6 +1,7 @@
 # Weekly update PRs for the actions pinned by SHA in .github/workflows (#241) and for npm packages.
 # Groups keep the number of PRs small: one PR for all actions, one for npm minor and patch updates.
 # npm major updates (Electron, Vite, Playwright…) still come one PR each, because each one needs its own check.
+# ignore: majors the owner decided to skip; remove the entry to get the update again.
 version: 2
 updates:
   - package-ecosystem: github-actions
@@ -24,3 +25,10 @@ updates:
     groups:
       npm-minor-patch:
         update-types: [minor, patch]
+    ignore:
+      # mermaid 12 pulls in elkjs (EPL-2.0 OR GPL-3.0); the owner chose to stay on mermaid 11 (PR #256, 2026-12-14).
+      - dependency-name: mermaid
+        versions: ['>=12']
+      # Electron 44 runs Node 24: newer types allow APIs the runtime lacks (PR #258). '>=25' keeps 24.x patches (Dependabot reads '>24' as Ruby '> 24.0.0').
+      - dependency-name: '@types/node'
+        versions: ['>=25']
