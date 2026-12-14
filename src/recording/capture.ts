@@ -38,6 +38,7 @@ import { reviewModal } from './review';
 import { checkRecovery } from './recovery';
 import { t } from '../i18n';
 import { scrubStorage } from '../data/compact';
+import { dropQuickNote, keepQuickNote } from './quick';
 
 /* =====================================================================
    GHI ÂM THẬT — MediaRecorder + IndexedDB + nhận dạng giọng nói của trình duyệt
@@ -141,7 +142,7 @@ async function capture(n, micStream) {
       } catch (e) { disp = null; toast(desktop ? t('recording.sysNone') : t('recording.tabNotChosen'), 'info', 4000); }
     } else if (!sys) toast(`${t('recording.sysNone')}${fail === 'permission' ? ` ${SYSAUDIO_PERM_GUIDE}` : ''}`, 'error', fail === 'permission' ? 8000 : 5000);
   }
-  if (c.countdown && !(await countdown(3))) { stopStream(micStream); stopStream(disp); stopSysAudio(sys); toast(t('recording.cancelled'), 'info', 1800); return; }
+  if (c.countdown && !(await countdown(3))) { stopStream(micStream); stopStream(disp); stopSysAudio(sys); toast(t('recording.cancelled'), 'info', 1800); dropQuickNote(n.id); return; }
   // Ghi chú bị xoá (hay dữ liệu bị đặt lại) trong lúc chuẩn bị: không ghi vào object đã rời khỏi state
   if (noteById(n.id) !== n) { stopStream(micStream); stopStream(disp); stopSysAudio(sys); toast(t('recording.noteDeleted'), 'info', 3000); return; }
   try {
@@ -204,6 +205,7 @@ async function capture(n, micStream) {
 }
 export function beginRec(n, mode) {
   // mixed: bản ghi có cả âm thanh của máy hay tab, cho dòng nguồn dưới tiêu đề (#187)
+  keepQuickNote(n.id); // #232
   Object.assign(rec, { noteId: n.id, active: true, paused: false, seconds: 0, lineIdx: 0, mode, speaker: 'me', micWarn: '', mixed: mode === 'real' && !!(media.display || media.sys) }); media.micSilence = micSilenceStart();
   rec.timer = setInterval(() => { if (rec.paused) return; rec.seconds++; $$('[data-rec-timer]').forEach(el => el.textContent = fmtTimer(rec.seconds)); hearTick(); micTick(); recWatch(); }, 1000);
   const sp = mode === 'real' ? media.speech : 'sample';

@@ -9,6 +9,7 @@ import { fillStorage } from '../screens/settings';
 import { QUALITY } from './capture';
 import { getMic, micErrKind, micOptions, stopStream } from './devices';
 import { micProblemModal } from './errors';
+import { dropQuickNote } from './quick';
 import { t } from '../i18n';
 
 /* ---------- Bước 2: kiểm tra trước khi ghi ---------- */
@@ -64,7 +65,8 @@ export function precheckModal(n, stream) {
         <a class="pc-change" href="#/settings#recording" data-action="close-modal" aria-label="${t('recording.pre.changeSettings')}">${t('recording.pre.change')}</a></p>
     </div>`,
     foot: `<label class="check pc-skip"><input type="checkbox" id="pc-skip"><span class="box">${icon('check')}</span><span class="check-text"><span>${t('recording.pre.skipNext')}</span></span></label><button class="btn" data-action="close-modal">${t('common.cancel')}</button><button class="btn btn-primary" data-action="pc-start">${icon('mic', 'icon icon-sm')}${t('recording.pre.start')}</button>`,
-    onClose() { if (pre.stream) preStop(); } });
+    // Đóng mà không bắt đầu (Bắt đầu ghi đã lấy luồng micro trước khi đóng): bỏ ghi chú ghi nhanh còn rỗng (#232)
+    onClose() { if (pre.stream) { const id = pre.noteId; preStop(); dropQuickNote(id); } } });
   preMeter(); fillStorage();
 }
 export async function precheckSwitchMic(id) {

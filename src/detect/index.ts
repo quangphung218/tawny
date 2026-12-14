@@ -8,7 +8,7 @@ import { nowHM, nowMinutes, todayISO } from '../core/clock';
 import { rec, recOpening, state } from '../core/state';
 import { toast } from '../core/toast';
 import { t } from '../i18n';
-import { blankNote, minutesOf, noteById } from '../data/query';
+import { minutesOf, noteById } from '../data/query';
 import { isSampleNote } from '../data/sample';
 import { save } from '../data/save';
 import { focusBack } from '../overlays/focus';
@@ -19,6 +19,7 @@ import { bridge, type MeetingWatchEvent, type MeetingWatchStatus, type PopupActi
 import { listMics, micLabel, perm, realMics, refreshMicSelects } from '../recording/devices';
 import { pre } from '../recording/precheck';
 import { recStop } from '../recording/capture';
+import { quickNote } from '../recording/quick';
 
 /* Cắm hoặc rút micro: tự chuyển sang micro mới (hoàn tác được), rút micro đang chọn thì về micro mặc định.
    Trình duyệt chỉ cho biết tên thiết bị sau khi đã cấp quyền micro, nên trước đó chỉ cập nhật danh sách. */
@@ -207,7 +208,7 @@ export function muteDetect() {
 /** Ghi chú để bắt đầu ghi ngay (thẻ app họp, popup, menubar): cuộc họp trong lịch đang diễn ra, không có thì tạo ghi chú mới tên label */
 export function noteForQuickRec(label: string): string {
   const cal = ongoingCalNote(); if (cal) return cal.id;
-  const nn = blankNote(label); state.notes.unshift(nn); save(); return nn.id;
+  return quickNote(label); // huỷ trước khi ghi thì ghi chú rỗng này bị xoá (#232)
 }
 export function detectRec() {
   const c = det.card; if (!c) return;

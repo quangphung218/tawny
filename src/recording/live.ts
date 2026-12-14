@@ -4,7 +4,8 @@ import { fmtDate, fmtTimer } from '../core/format';
 import { morph } from '../core/morph';
 import { rec, recOpening, state, ui } from '../core/state';
 import { toast } from '../core/toast';
-import { blankNote, noteById } from '../data/query';
+import { noteById } from '../data/query';
+import { quickNote } from './quick';
 import { save } from '../data/save';
 import { go, route } from '../router';
 import { fillAudio, marksHtml, transcriptPaneHtml } from '../screens/editor';
@@ -21,7 +22,8 @@ export function genericScript(): [string, string][] {
 export function recNow() {
   if (rec.active) { toast(t('recording.busyOtherLive'), 'error'); return; }
   if (recOpening()) { toast(t('recording.preparing'), 'info', 2500); return; }
-  const nn = blankNote(t('recording.quickTitle', { time: nowHM(), date: fmtDate(todayISO(), false) })); state.notes.unshift(nn); save(); go('note/' + nn.id + '?rec=1');
+  // Huỷ bước kiểm tra thì ghi chú rỗng này bị xoá (#232, recording/quick.ts)
+  go('note/' + quickNote(t('recording.quickTitle', { time: nowHM(), date: fmtDate(todayISO(), false) })) + '?rec=1');
 }
 
 /* ---------- Trong lúc ghi: lời thoại, đánh dấu ---------- */
