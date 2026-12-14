@@ -52,6 +52,7 @@ export default {
   't.appearsHere': 'The transcript appears here as soon as someone speaks.',
   't.none': 'No transcript yet',
   't.noneHint': 'Click <b>Record</b> when the meeting starts.',
+  't.creatingHint': 'The transcript shows here when it’s done. You can open other notes or record while you wait.',
   't.recordNow': 'Record now',
   't.upload': 'Upload file',
   't.heading': 'Transcript',

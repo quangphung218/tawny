@@ -107,7 +107,7 @@ Biến môi trường cho tiến trình Electron khi chạy từ mã nguồn (`e
 | `TAWNY_WHISPER_CATALOG` | File JSON danh mục model thay cho danh mục có sẵn (`electron/whisper-models.ts`), e2e dùng để tải từ máy chủ file giả. |
 | `TAWNY_WHISPER_VAD` | Đường dẫn model VAD. Không có file thì server chạy không có `--vad`. |
 | `TAWNY_USER_DATA` | Thư mục dữ liệu riêng thay cho thư mục mặc định (test dùng để không đụng dữ liệu thật). |
-| `TAWNY_HELPER` | Đường dẫn `tawny-helper` khác (test trỏ tới `tests/e2e/electron/fake-helper.mjs`). `off` để không dùng helper: không thu âm thanh của máy qua Core Audio, không đọc lịch, không phát hiện app họp. |
+| `TAWNY_HELPER` | Đường dẫn `tawny-helper` khác (test trỏ tới `tests/e2e/electron/fake-helper.mjs`). `off` để không dùng helper: không thu âm thanh của máy qua Core Audio, không đọc lịch, không phát hiện app họp, file nhập giải mã trong renderer như bản web (giới hạn 500 MB). |
 | `TAWNY_DIARIZE_DIR` | Thư mục model tách người nói khác thay cho `resources/diarize`. |
 
 `npm run electron:dev` chọn whisper theo thứ tự: biến môi trường bạn tự đặt, kết quả của `whisper:dev`, rồi `resources/whisper`. Chi tiết cách app chọn model, cổng và tự khởi động lại server: [docs/desktop.md](desktop.md#app-làm-gì-khi-khởi-động).
@@ -154,7 +154,7 @@ Kết quả: `release/Tawny-0.0.0-mac-arm64.dmg` (tên theo `version` trong `pac
 5. `npm run electron:build`.
 6. `electron-builder --mac --arm64` theo `electron-builder.yml`.
 7. `node scripts/whisper-bundle.mjs --check-app`: kiểm `Tawny.app/Contents/Resources/whisper` có server chạy được và model VAD. Nếu có file `ggml-*.bin` trong `models/`, script báo lỗi (#56).
-8. `node scripts/build-native.mjs --check-app`: kiểm `Tawny.app/Contents/Resources/native/tawny-helper` chạy được `audio-tap --probe`.
+8. `node scripts/build-native.mjs --check-app`: kiểm `Tawny.app/Contents/Resources/native/tawny-helper` chạy được `audio-tap --probe` và `decode --probe`.
 9. `node scripts/fetch-diarize.mjs --check-app`: kiểm binary sherpa-onnx arm64 đã ký và thư viện của nó trong `.app`. Kiểm `.app` không có model onnx (#56). Sau đó chạy thử binary trên 1 giây im lặng, với model ở `resources/diarize` của máy build.
 10. `node scripts/check-packaged-launch.mjs`: mở app 10 giây với thư mục dữ liệu tạm. App phải còn chạy và đã mở cửa sổ. Nếu app thoát sớm, script in mã thoát, log và crash report mới nhất.
 

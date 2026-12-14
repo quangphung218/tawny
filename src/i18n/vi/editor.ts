@@ -54,6 +54,7 @@ const vi: AreaShape<'editor'> = {
   't.appearsHere': 'Lời thoại hiện ở đây ngay khi có người nói.',
   't.none': 'Chưa có lời thoại',
   't.noneHint': 'Bấm <b>Ghi âm</b> khi cuộc họp bắt đầu.',
+  't.creatingHint': 'Lời thoại hiện ở đây khi chép xong. Trong lúc chờ vẫn mở được ghi chú khác hay ghi âm.',
   't.recordNow': 'Ghi âm ngay',
   't.upload': 'Tải file lên',
   't.heading': 'Lời thoại',

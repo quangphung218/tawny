@@ -99,12 +99,20 @@ describe('whisper bấm tay (Tạo lời thoại, Tải file lên, Finder/Dock, 
     await whisperTranscribe(n.id, { confirmed: true });
     expect(titles()).toEqual(['Couldn’t create the transcript']);
   });
-  it('huỷ (đóng hộp tiến trình): không báo', async () => {
+  it('huỷ (nút Huỷ của hộp tiến trình): không báo', async () => {
+    stub('ok'); const n = noteWithAudio();
+    const p = whisperTranscribe(n.id, { confirmed: true });
+    await Promise.resolve(); (document.querySelector('#w-cancel') as HTMLElement).click();
+    await p; await settle();
+    expect(shown).toEqual([]);
+  });
+  it('đóng hộp tiến trình (Esc, ×, #223): job chạy nền tới xong, vẫn báo', async () => {
     stub('ok'); const n = noteWithAudio();
     const p = whisperTranscribe(n.id, { confirmed: true });
     await Promise.resolve(); closeModal(true);
     await p; await settle();
-    expect(shown).toEqual([]);
+    expect(titles()).toEqual(['Transcript ready']);
+    expect(n.tsource).toBe('whisper-local');
   });
   it('then=enhance, tóm tắt xong: chỉ một thông báo "Summary ready" (không báo lời thoại riêng)', async () => {
     stub('ok'); const n = noteWithAudio();

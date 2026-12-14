@@ -2,8 +2,10 @@
    CHIA FILE THÀNH ĐOẠN CHO LƯỢT CHÉP CẢ FILE (#61): giữa hai đoạn, đoạn của lời thoại trực tiếp được gửi trước (whisper-gate.ts).
    Đoạn dài tối đa CHUNK_S giây (đúng cửa sổ 30 giây của whisper), cắt ở khung im nhất trong CUT_SEARCH_S giây cuối để không cắt
    giữa chữ. Kết quả các đoạn gộp lại (mốc cộng đầu đoạn) rồi whisperLines chạy một lần trên toàn file như trước.
-   Đầu vào là WAV PCM 16-bit mono 44 byte header do toWav16k tạo (whisper.ts). Thuần, không DOM.
+   Đầu vào là nguồn PCM 16 kHz mono (pcm.ts: WAV trên Blob hay file tạm của tawny-helper, #224), hoặc WAV PCM 16-bit mono
+   44 byte header do toWav16k tạo (whisper.ts). Chỉ đọc vùng cần, không đọc cả file. Thuần, không DOM.
    ===================================================================== */
+import { blobPcm, type Pcm, wavHeader } from './pcm';
 export const CHUNK_S = 30;
 /** Tìm chỗ cắt trong chừng này giây cuối của đoạn */
 export const CUT_SEARCH_S = 8;
@@ -17,14 +19,18 @@ export interface Chunk { from: number; to: number }
 /** Số mẫu của WAV 16-bit mono 44 byte header */
 export const wavSamples = (wav: Blob) => Math.max(0, Math.floor((wav.size - HEADER) / 2));
 
+/** Blob WAV 44 byte header thì đọc qua blobPcm; Pcm thì dùng thẳng */
+const asPcm = (src: Blob | Pcm): Pcm => (src instanceof Blob ? blobPcm(src, { offset: HEADER, bytes: Math.max(0, src.size - HEADER) }) : src);
+
 /** Ranh giới các đoạn (chỉ số mẫu, [from, to)). File ≤ maxS giây: một đoạn. Chỉ đọc vùng tìm chỗ cắt, không đọc cả file. */
-export async function wavChunks(wav: Blob, maxS = CHUNK_S, searchS = CUT_SEARCH_S): Promise<Chunk[]> {
-  const n = wavSamples(wav); const max = Math.round(maxS * RATE); const search = Math.min(Math.round(searchS * RATE), max - FRAME);
+export async function wavChunks(src: Blob | Pcm, maxS = CHUNK_S, searchS = CUT_SEARCH_S): Promise<Chunk[]> {
+  const pcmSrc = asPcm(src);
+  const n = pcmSrc.samples; const max = Math.round(maxS * RATE); const search = Math.min(Math.round(searchS * RATE), max - FRAME);
   const out: Chunk[] = [];
   let from = 0;
   while (n - from > max) {
     const lo = from + max - search; const hi = from + max;
-    const pcm = new Int16Array(await wav.slice(HEADER + lo * 2, HEADER + hi * 2).arrayBuffer());
+    const b = await pcmSrc.read(lo, hi); const pcm = new Int16Array(b.buffer, b.byteOffset, b.byteLength >> 1);
     // Khung có năng lượng thấp nhất; bằng nhau thì lấy khung sau (đoạn dài hơn, ít request hơn)
     let best = hi; let bestE = Infinity;
     for (let f = 0; f + FRAME <= pcm.length; f += FRAME) {
@@ -37,13 +43,10 @@ export async function wavChunks(wav: Blob, maxS = CHUNK_S, searchS = CUT_SEARCH_
   return out;
 }
 
-/** WAV của một đoạn: header mới + PCM cắt thẳng từ file (Blob.slice, không chép mẫu) */
-export function chunkWav(wav: Blob, c: Chunk): Blob {
-  const n = c.to - c.from; const ab = new ArrayBuffer(HEADER); const v = new DataView(ab);
-  const w = (o: number, s: string) => { for (let i = 0; i < s.length; i++) v.setUint8(o + i, s.charCodeAt(i)); };
-  w(0, 'RIFF'); v.setUint32(4, 36 + n * 2, true); w(8, 'WAVE'); w(12, 'fmt '); v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true);
-  v.setUint32(24, RATE, true); v.setUint32(28, RATE * 2, true); v.setUint16(32, 2, true); v.setUint16(34, 16, true); w(36, 'data'); v.setUint32(40, n * 2, true);
-  return new Blob([ab, wav.slice(HEADER + c.from * 2, HEADER + c.to * 2)], { type: 'audio/wav' });
+/** WAV của một đoạn: header mới + PCM của đoạn đó (Blob WAV thì cắt thẳng bằng Blob.slice, không chép mẫu) */
+export async function chunkWav(src: Blob | Pcm, c: Chunk): Promise<Blob> {
+  const body: BlobPart = src instanceof Blob ? src.slice(HEADER + c.from * 2, HEADER + c.to * 2) : (await src.read(c.from, c.to)) as BlobPart;
+  return new Blob([wavHeader(c.to - c.from), body], { type: 'audio/wav' });
 }
 
 const add = (v: unknown, d: number) => (v == null || v === '' || !Number.isFinite(+v) ? v : +v + d);

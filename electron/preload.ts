@@ -182,6 +182,20 @@ contextBridge.exposeInMainWorld('tawny', {
     status: () => ipcRenderer.invoke('tawny:calendar', 'status'),
     fetch: (from: string, to: string) => ipcRenderer.invoke('tawny:calendar', 'fetch', from, to),
   } } : {}),
+  // Giải mã file nhập theo luồng (#224, electron/audio-decode.ts): chép file sang theo mẩu, tawny-helper giải mã ra WAV 16 kHz
+  // trên đĩa, renderer đọc PCM từng đoạn. available: có helper (bản macOS); helper cũ không có lệnh decode thì run trả unsupported.
+  decode: {
+    available: ipcRenderer.sendSync('tawny:decode-available') === true,
+    begin: (ext?: string) => ipcRenderer.invoke('tawny:decode-begin', ext || ''),
+    write: (id: string, bytes: Uint8Array) => ipcRenderer.invoke('tawny:decode-write', id, bytes),
+    run: (id: string, onProgress?: (seconds: number, duration: number) => void) => {
+      const cb = (_e: unknown, jid: string, s: number, d: number) => { if (jid === id) onProgress?.(s, d); };
+      ipcRenderer.on('tawny:decode-progress', cb);
+      return ipcRenderer.invoke('tawny:decode-run', id).finally(() => ipcRenderer.off('tawny:decode-progress', cb));
+    },
+    read: (id: string, from: number, to: number) => ipcRenderer.invoke('tawny:decode-read', id, from, to),
+    end: (id: string) => ipcRenderer.invoke('tawny:decode-end', id),
+  },
   // Tách người nói trên máy (electron/diarize.ts): wav là WAV 16 kHz mono của kênh máy. abort(id) dừng việc đang chạy.
   diarize: {
     run: (id: number, wav: Uint8Array, seconds: number) => ipcRenderer.invoke('tawny:diarize', id, wav, seconds),

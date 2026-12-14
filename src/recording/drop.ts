@@ -75,7 +75,8 @@ export function openedToFiles(list: OpenedFile[]): File[] {
     if (f.data) { const ext = (f.name.split('.').pop() || '').toLowerCase(); out.push(new File([f.data as BlobPart], f.name, { type: MIME[ext] || '' })); continue; }
     // Không có byte: file lạ (đi đường báo lỗi chung bằng File rỗng), quá lớn, hay không đọc được (kể cả file 0 byte)
     if (!isImportFile({ name: f.name })) out.push(new File([], f.name));
-    else toast(f.size > importMaxBytes({ name: f.name }) ? tooBigText({ name: f.name }) : t('transcript.drop.unreadable', { file: esc(f.name) }), 'error', 4500);
+    // Finder: electron/open-files.ts đọc cả file vào bộ nhớ nên giữ giới hạn không theo luồng (#224)
+    else toast(f.size > importMaxBytes({ name: f.name }) ? tooBigText({ name: f.name }, false) : t('transcript.drop.unreadable', { file: esc(f.name) }), 'error', 4500);
   }
   return out;
 }
