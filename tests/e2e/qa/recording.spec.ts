@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { FakeOllama, QA_SUMMARY, QaApp, WHISPER_TEXT, fakeWhisperEnv, knownBug, passPrecheck, recordFor, timerSec } from './harness';
+import { FakeOllama, QA_SUMMARY, QaApp, WHISPER_TEXT, fakeWhisperEnv, passPrecheck, recordFor, timerSec } from './harness';
 
 /* Ghi âm cuộc họp (test-plan mục 2): whisper-server giả đóng gói, Ollama giả, micro giả của Chromium. */
 
@@ -57,7 +57,6 @@ test('GA-Q02 tạm dừng 3 giây rồi tiếp tục: đồng hồ đứng yên 
 });
 
 test('GA-Q03 bấm Ghi âm ngay rồi Huỷ ở hộp kiểm tra: không ghi, không để lại ghi chú rác', async () => {
-  knownBug('P28-U5');
   q = await QaApp.open();
   const p = q.page;
   const before = await noteCount();

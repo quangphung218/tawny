@@ -65,7 +65,12 @@ export function closeModal(immediate?: boolean) {
   if (immediate) root.innerHTML = ''; else { scrim.classList.add('is-leaving'); leaveTimer = window.setTimeout(() => { root.innerHTML = ''; }, 150); }
   syncInert();
   const back = lastFocus; lastFocus = null; focusBack(back, openedByKeyboard);
+  closedListeners.forEach(f => f());
 }
+/* Gọi sau mỗi lần đóng hộp (Huỷ, Esc, nút X, bấm ra ngoài, nút đóng rồi làm tiếp). Hộp đổi tại chỗ sang hộp khác thì không gọi:
+   vẫn còn một hộp đang mở. recording/draft.ts dùng để xoá ghi chú nháp của Ghi âm ngay khi luồng ghi dừng (#232). */
+const closedListeners: Array<() => void> = [];
+export function onModalClosed(f: () => void) { closedListeners.push(f); }
 /** onOk nhận gốc của hộp (đã đóng): đọc ô chọn trong text, ví dụ "Xoá cả bản Markdown" của Xoá toàn bộ dữ liệu (#165) */
 /** danger: nút xác nhận màu đỏ và focus ban đầu ở nút Huỷ (#225), để Enter hay Space ngay sau khi mở không xoá gì. */
 export function confirmModal({ title, text, okLabel = t('overlays.confirm'), danger = false, onOk }: { title: string; text: string; okLabel?: string; danger?: boolean; onOk: (root: HTMLElement) => void }) {

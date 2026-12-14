@@ -183,7 +183,8 @@ describe('Màn Ghi chú theo trang', () => {
     expect(rows()).toHaveLength(NOTES_PAGE * 2);
     click($('[data-action="notes-filter"][data-value="raw"]'));
     expect(rows()).toHaveLength(NOTES_PAGE);
-    ui.searchQuery = 'họp số 1'; render();
+    // Cụm chính xác cần ngoặc kép: không có ngoặc thì tìm từng từ (#235), "1" khớp cả ngày tháng của ghi chú khác
+    ui.searchQuery = '"họp số 1"'; render();
     expect(rows().length).toBeLessThanOrEqual(NOTES_PAGE);
     expect(rows().every(r => /Họp số 1/.test(r.textContent!))).toBe(true);
   });

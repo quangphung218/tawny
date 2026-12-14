@@ -6,7 +6,7 @@ import { ui } from '../core/state';
 import { toast } from '../core/toast';
 import { noteById, uid, whoName } from '../data/query';
 import { save } from '../data/save';
-import { findAll, searchQuery, type SearchQuery } from '../data/search';
+import { findAll, queryTerms, searchQuery, type SearchQuery } from '../data/search';
 import type { Note, TranscriptLine } from '../data/types';
 import { versionsOf } from '../ai/versions';
 import { closeModal, openModal } from '../overlays/modal';
@@ -238,8 +238,9 @@ export function replaceIn(lines: Line[], q: SearchQuery, rep: string, only?: TMa
   return { changes, count };
 }
 function bar(n: any) { return ui.tBar && ui.tBar.id === n.id ? ui.tBar : null; }
-function barQuery() { return ui.tBar ? searchQuery(ui.tBar.q) : null; }
-export function barMatches(n: any) { const b = bar(n); return b ? transcriptMatches(n.transcript, searchQuery(b.q)) : []; }
+// Thanh Tìm/Thay tìm và thay theo cả cụm đã gõ, không tách từ như ô tìm ghi chú (#235)
+function barQuery() { return ui.tBar ? searchQuery(ui.tBar.q, true) : null; }
+export function barMatches(n: any) { const b = bar(n); return b ? transcriptMatches(n.transcript, searchQuery(b.q, true)) : []; }
 /** Dòng của chỗ khớp đang chọn (tLine tô nền), -1 nếu không có */
 export function barCurLine(n: any) { const b = bar(n); if (!b) return -1; const ms = barMatches(n); return ms.length ? ms[Math.min(b.cur, ms.length - 1)].line : -1; }
 function syncHighlight(n: any) {
@@ -247,7 +248,9 @@ function syncHighlight(n: any) {
 }
 export function openFindBar(noteId: string) {
   const n = noteById(noteId); if (!n) return;
-  if (!bar(n)) ui.tBar = { id: n.id, q: ui.tFind && ui.tFind.id === n.id ? ui.tFind.sq.text : '', rep: '', cur: 0, offer: '' };
+  // Mở từ kết quả tìm (#/note/<id>?q=…): điền từ đầu tiên của từ khoá (cụm trong ngoặc kép là một từ). Cả câu nhiều từ
+  // hiếm khi đứng liền nhau trong lời thoại, thanh tìm theo cụm sẽ báo 0 chỗ khớp (#235)
+  if (!bar(n)) ui.tBar = { id: n.id, q: ui.tFind && ui.tFind.id === n.id ? queryTerms(ui.tFind.sq.text)[0] : '', rep: '', cur: 0, offer: '' };
   ui.chatOpen = false; ui.editorPane = 'side';
   syncHighlight(n); render();
   const q = $('#t-find-q') as HTMLInputElement | null; if (q) { q.focus(); q.select(); }

@@ -27,7 +27,8 @@ export const pal: { q: string; idx: number; items: any[]; focus: any; kb: boolea
 export function paletteItems(q: string) {
   const ql = q.trim().toLowerCase(); const dark = resolvedTheme() === 'dark';
   // Từ khoá không dấu khớp cả chữ có dấu (#74). Ghi chú khớp ngoài tiêu đề: dòng phụ là mục khớp và đoạn trích; mở thì đến dòng lời thoại khớp
-  const sq = searchQuery(ql); const has = (s: string) => !sq || (sq.folded ? foldVi(s) : s.normalize('NFC').toLowerCase()).includes(sq.needle);
+  // Nhiều từ (#235): việc cần làm và lệnh khớp khi có đủ mọi từ, như ghi chú
+  const sq = searchQuery(ql); const has = (s: string) => { if (!sq) return true; const hay = sq.folded ? foldVi(s) : s.normalize('NFC').toLowerCase(); return sq.terms.every(t => hay.includes(t)); };
   const notes = sortedNotes().filter(n => noteMatches(n, sq)).slice(0, ql ? 6 : 4)
     .map(n => { const hit = noteHit(n, sq); const snip = hit && hit.field !== 'title' ? snippetParts(hit, 20, 60) : null;
       return { group: t('overlays.palette.groupNotes'), icon: n.calendar ? 'calendar' : 'notes', title: n.title,

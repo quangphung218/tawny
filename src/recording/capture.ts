@@ -20,6 +20,7 @@ import { resolveSpeech } from '../transcript/pack';
 import { speechStart, speechStop } from '../transcript/speech';
 import { usesWhisper } from '../transcript/whisper';
 import { ensureLiveMic, getMic, listMics, micErrKind, micPermState, needCheck, perm, stopStream } from './devices';
+import { keepDraft, settleDraft } from './draft';
 import { micProblemModal, permExplainModal } from './errors';
 import { audioExt, dropAudio, pickMime } from './files';
 import { appendLine, scheduleLine, showInterim } from './live';
@@ -81,7 +82,7 @@ export async function recStart(noteId, opts: Record<string, any> = {}) {
   if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia || !window.MediaRecorder) { micProblemModal('unsupported', noteId); return; }
   // Từ đây tới beginRec có nhiều bước chờ (quyền, micro, âm thanh của máy, đếm ngược): chặn lần bắt đầu thứ hai chen vào
   rec.starting = true;
-  try { await prepareRec(n, opts); } finally { rec.starting = false; }
+  try { await prepareRec(n, opts); } finally { rec.starting = false; settleDraft(); }
 }
 async function prepareRec(n, opts) {
   const noteId = n.id;
@@ -119,7 +120,7 @@ function stopSettled() {
 export async function startCapture(n, micStream) {
   if (rec.active || rec.starting) { stopStream(micStream); toast(t('recording.busyOther'), 'error'); return; }
   rec.starting = true;
-  try { await capture(n, micStream); } finally { rec.starting = false; }
+  try { await capture(n, micStream); } finally { rec.starting = false; settleDraft(); }
 }
 async function capture(n, micStream) {
   const c = recCfg(); let disp = null; let sys: SysAudioSession | null = null; let recStream = micStream;
@@ -203,6 +204,7 @@ async function capture(n, micStream) {
   levelLoop(); beginRec(n, 'real'); guardsOn(n);
 }
 export function beginRec(n, mode) {
+  keepDraft(n.id);
   // mixed: bản ghi có cả âm thanh của máy hay tab, cho dòng nguồn dưới tiêu đề (#187)
   Object.assign(rec, { noteId: n.id, active: true, paused: false, seconds: 0, lineIdx: 0, mode, speaker: 'me', micWarn: '', mixed: mode === 'real' && !!(media.display || media.sys) }); media.micSilence = micSilenceStart();
   rec.timer = setInterval(() => { if (rec.paused) return; rec.seconds++; $$('[data-rec-timer]').forEach(el => el.textContent = fmtTimer(rec.seconds)); hearTick(); micTick(); recWatch(); }, 1000);
