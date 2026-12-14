@@ -1,0 +1,8 @@
+[
+  {
+    "id": "#notes-area",
+    "screen": "#/note/n-standup-0210",
+    "width": 360,
+    "reason": "Ô Ghi chú của tôi cao 370px, cao hơn phần còn lại giữa thanh trên và thẻ báo cuộc họp (body.has-detect, đồng hồ giả 13:45, họp lúc 14:00). Chromium cuộn tới con trỏ nhập chứ không cuộn cả ô: con trỏ và 4 dòng đầu hiện trên thẻ, vòng focus hiện ở hai mép, chỉ tâm ô nằm dưới thẻ."
+  }
+]

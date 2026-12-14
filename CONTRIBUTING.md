@@ -43,6 +43,7 @@ Do not commit `resources/`, `release/`, `dist/`, `dist-electron/`, models, or do
 | --- | --- |
 | `npm run typecheck` | `tsc --noEmit` |
 | `npm run typecheck:strict` | Counts renderer `tsc --strict` errors per folder against `scripts/ts-strict-baseline.json`; fails when any count grows. After fixing errors, `-- --update` records the lower count |
+| `npm run lint:sync-io` | Counts blocking `fs` and `child_process` calls (`readFileSync`, `execSync` and others) in each `electron/` file against `scripts/main-sync-io-baseline.json` (#245). `npm test` runs the same check. Fails when a count grows or shrinks. After you remove calls, run `-- --update` |
 | `npm test` | Vitest unit tests in `tests/unit/` (jsdom) |
 | `npm run test:e2e` | All Playwright specs in `tests/e2e/` (builds, then serves on port 4173) |
 | `npm run test:e2e -- <path/to/spec>` | One spec |

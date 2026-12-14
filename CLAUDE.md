@@ -28,6 +28,8 @@ Kiểm tra:
 
 - `npm run typecheck`, `npm test` (Vitest, jsdom, `tests/unit/`)
 - `npm run typecheck:strict`: số lỗi `tsc --strict` của renderer chỉ được giảm (mốc `scripts/ts-strict-baseline.json`, CI kiểm). Sửa bớt lỗi thì `-- --update`
+- `npm run lint:sync-io`: số lời gọi fs/child_process đồng bộ trong mỗi file `electron/` chỉ được giảm (mốc `scripts/main-sync-io-baseline.json`, `npm test` kiểm qua `tests/unit/main-sync-io.test.ts`). Bớt lời gọi thì `-- --update`
+- Chữ "local"/"trên máy" chỉ được có ở khoá trong `tests/unit/fixtures/copy-local-allowed.json` (#222). Thêm khoá có từ đó thì ghi khoá kèm lý do vào file này
 - `npm run test:e2e`: toàn bộ Playwright trong `tests/e2e/` (cả spec Electron), trừ `tests/e2e/qa/`. Tự `npm run build` rồi `vite preview` cổng 4173.
 - `npm run test:e2e -- <đường/dẫn/spec>`: chạy một spec
 - `npm run test:parity`: so ảnh prototype với bản build (10 màn × 3 độ rộng × sáng/tối)

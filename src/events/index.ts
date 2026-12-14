@@ -11,7 +11,9 @@ import { onFindKey, onFolderEditKey, onShortcutKey, onTabKey, onTagEditKey, onTe
 export function installEvents() {
   document.addEventListener('focusin', e => { const card = e.target && (e.target as any).closest ? (e.target as any).closest('[data-tpl-card]') : null; if (card && ui.tplFocus !== card.dataset.id) { ui.tplFocus = card.dataset.id; $$('[data-tpl-card]').forEach(c => c.setAttribute('tabindex', c === card ? '0' : '-1')); } });
   // Chromium không cuộn hàng ngang khi focus vào mục chỉ khuất một phần; chỉ cuộn khi focus bằng bàn phím để cú bấm chuột không bị trượt khỏi mục.
-  document.addEventListener('focusin', e => { const el = e.target as HTMLElement; if (el.parentElement && el.parentElement.classList.contains('od-rail') && el.matches(':focus-visible')) el.scrollIntoView({ block: 'nearest', inline: 'nearest' }); });
+  // Mọi hàng cuộn ngang (.od-rail, thanh mục Cài đặt và bộ lọc ở cửa sổ hẹp, hàng tab ghi chú), không chỉ .od-rail (#243).
+  const sideways = (p: HTMLElement | null) => !!p && p.scrollWidth > p.clientWidth && /auto|scroll/.test(getComputedStyle(p).overflowX);
+  document.addEventListener('focusin', e => { const el = e.target as HTMLElement; if (sideways(el.parentElement) && el.matches(':focus-visible')) el.scrollIntoView({ block: 'nearest', inline: 'nearest' }); });
   document.addEventListener('toggle', onToggle, true);
   document.addEventListener('click', onClick);
   document.addEventListener('dblclick', onDblClick);
