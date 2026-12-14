@@ -200,9 +200,12 @@ export function renderDetect() {
    font web tải xong sau đó: 14/12, Chromium 160 trên Linux đo thẻ 259px bằng font dự phòng, font xong thẻ còn 215px, Tab vào
    mục cuối thanh mục Cài đặt cuộn .main thêm 44px. Thẻ đổi cao vì cửa sổ đổi cỡ hay đổi ngôn ngữ cũng vậy. */
 let detectRO: ResizeObserver | null = null;
+let detectMeasured: Element | null = null;
 function trackDetectH(root: HTMLElement) {
   const set = () => { const card = root.firstElementChild as HTMLElement | null; if (card) document.documentElement.style.setProperty('--detect-h', card.offsetHeight + 'px'); };
-  set();
+  /* Đo ngay (ép layout) chỉ khi thẻ là node mới. Morph giữ node cũ thì ResizeObserver báo mọi lần thẻ đổi cao, trước khung hình
+     kế tiếp: đọc offsetHeight ở mỗi lần vẽ ép layout cả trang giữa lúc vẽ màn (list-windowing.spec.ts, long task màn Ghi chú) */
+  if (root.firstElementChild !== detectMeasured || !detectRO) { detectMeasured = root.firstElementChild; set(); }
   if (!detectRO && typeof ResizeObserver !== 'undefined') { detectRO = new ResizeObserver(set); detectRO.observe(root); }
 }
 export function dismissDetect() { const c = det.card; if (c && c.kind === 'cal') { const dd = detectDismissed(); if (!dd.ids.includes(c.noteId)) dd.ids.push(c.noteId); save(); } closeDetect(); }

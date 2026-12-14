@@ -30,9 +30,11 @@ export function noteRow(n, q?: SearchQuery | null | number) {
   const f = folderOf(n.folder);
   const sq = q && typeof q === 'object' ? q : null; const hit = sq ? noteHit(n, sq) : null;
   const href = `#/note/${n.id}${sq ? '?q=' + encodeURIComponent(sq.text) : ''}`;
-  return `<a class="list-row note-row" href="${esc(href)}">
+  // has-hit: dòng có đoạn trích cao hơn dòng thường, màn Ghi chú vẽ nó dù ngoài màn hình (states.css, content-visibility)
+  const snippet = hit && hit.field !== 'title';
+  return `<a class="list-row note-row${snippet ? ' has-hit' : ''}" href="${esc(href)}">
     <span class="row-icon" style="background:${esc(f ? f.color : '#EAE5F1')}" aria-hidden="true">${icon(n.calendar ? 'calendar' : 'notes', 'icon icon-sm')}</span>
-    <span class="od-field od-fill"><strong class="od-truncate">${hit && hit.field === 'title' ? highlight(n.title, sq) : esc(n.title)}</strong><span class="od-truncate">${fmtDate(n.date)}${n.start ? ' · ' + n.start : ''} · ${f ? esc(f.name) : t('shell.noFolder')} · ${t('shell.people', { count: n.attendees.length })}</span>${hit && hit.field !== 'title' ? searchHitHtml(hit) : ''}</span>
+    <span class="od-field od-fill"><strong class="od-truncate">${hit && hit.field === 'title' ? highlight(n.title, sq) : esc(n.title)}</strong><span class="od-truncate">${fmtDate(n.date)}${n.start ? ' · ' + n.start : ''} · ${f ? esc(f.name) : t('shell.noFolder')} · ${t('shell.people', { count: n.attendees.length })}</span>${snippet ? searchHitHtml(hit) : ''}</span>
     <span class="od-fixed">${statusBadge(n)}</span>
   </a>`;
 }
