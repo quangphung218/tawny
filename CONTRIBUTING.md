@@ -41,7 +41,8 @@ Do not commit `resources/`, `release/`, `dist/`, `dist-electron/`, models, or do
 
 | Command | What it runs |
 | --- | --- |
-| `npm run typecheck` | `tsc --noEmit` |
+| `npm run typecheck` | `tsc --noEmit` with TypeScript 7 (`node node_modules/typescript/bin/tsc`). Do not run bare `tsc` or `npx tsc`: `@typescript/typescript6` (the TypeScript 6 JS API for AST tests) can own `node_modules/.bin/tsc`. `tests/unit/tsc-version.test.ts` checks this |
+| `npm run typecheck:electron` | `tsc -p electron --noEmit` with TypeScript 7 |
 | `npm run typecheck:strict` | Counts renderer `tsc --strict` errors per folder against `scripts/ts-strict-baseline.json`; fails when any count grows. After fixing errors, `-- --update` records the lower count |
 | `npm run lint:sync-io` | Counts blocking `fs` and `child_process` calls (`readFileSync`, `execSync` and others) in each `electron/` file against `scripts/main-sync-io-baseline.json` (#245). `npm test` runs the same check. Fails when a count grows or shrinks. After you remove calls, run `-- --update` |
 | `npm test` | Vitest unit tests in `tests/unit/` (jsdom) |
