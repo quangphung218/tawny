@@ -49,7 +49,7 @@ describe('searchQuery, findAll, highlight', () => {
   });
   it('đoạn trích cắt ở ranh giới từ, có dấu …', () => {
     const text = 'Một hai ba bốn năm sáu bảy tám chín mười, lỗi đồng bộ lịch Google đã fix, đang chạy thử trên máy của Hà và còn nhiều chữ nữa ở cuối câu này';
-    const q = searchQuery('dong bo lich')!; const [[start, end]] = findAll(text, q);
+    const q = searchQuery('"dong bo lich"')!; const [[start, end]] = findAll(text, q); // ngoặc kép: không khớp từng từ "bo" trong "bốn" (#235)
     const p = snippetParts({ field: 'transcript', text, start, end }, 20, 30);
     expect(p.match).toBe('đồng bộ lịch');
     expect(p.pre.startsWith('…')).toBe(true);

@@ -6,10 +6,12 @@ import { PEOPLE } from '../data/sample';
 import { t } from '../i18n';
 
 /* ---------- Thành phần dùng chung giữa các màn ---------- */
-/** Dòng chỗ khớp dưới kết quả tìm (#74): nhãn mục (Ghi chú, Tóm tắt, Lời thoại…), mốc giờ nếu là lời thoại, đoạn trích có tô đậm. */
-export function searchHitHtml(hit: Hit) {
+/** Dòng chỗ khớp dưới kết quả tìm (#74): nhãn mục (Ghi chú, Tóm tắt, Lời thoại…), mốc giờ nếu là lời thoại, đoạn trích có tô đậm.
+    q: các từ khác của từ khoá nằm trong đoạn trích cũng được tô (#235). */
+export function searchHitHtml(hit: Hit, q?: SearchQuery | null) {
   const { pre, match, post } = snippetParts(hit);
-  return `<span class="search-hit od-truncate"><span class="badge search-field">${t(('notes.hit.' + hit.field) as any)}</span>${hit.t != null ? `<span class="search-time">${fmtTimer(hit.t)}</span>` : ''}<span class="search-snippet">${esc(pre)}<mark>${esc(match)}</mark>${esc(post)}</span></span>`;
+  const hl = (s: string) => q && q.words.length > 1 ? highlight(s, q) : esc(s);
+  return `<span class="search-hit od-truncate"><span class="badge search-field">${t(('notes.hit.' + hit.field) as any)}</span>${hit.t != null ? `<span class="search-time">${fmtTimer(hit.t)}</span>` : ''}<span class="search-snippet">${hl(pre)}<mark>${esc(match)}</mark>${hl(post)}</span></span>`;
 }
 export function mascot(mode = 'idle', cls = '') { const t = $('#tpl-mascot').content.firstElementChild.cloneNode(true); t.classList.add('mascot--' + mode); if (cls) t.classList.add(cls); return t.outerHTML; }
 /* Chữ viết tắt: chữ đầu của 2 từ cuối ("Quang Phùng" → "QP", "Nguyễn Văn An" → "VA"); NFC để chữ có dấu gõ kiểu tổ hợp không bị tách */
@@ -32,7 +34,7 @@ export function noteRow(n, q?: SearchQuery | null | number) {
   const href = `#/note/${n.id}${sq ? '?q=' + encodeURIComponent(sq.text) : ''}`;
   return `<a class="list-row note-row" href="${esc(href)}">
     <span class="row-icon" style="background:${esc(f ? f.color : '#EAE5F1')}" aria-hidden="true">${icon(n.calendar ? 'calendar' : 'notes', 'icon icon-sm')}</span>
-    <span class="od-field od-fill"><strong class="od-truncate">${hit && hit.field === 'title' ? highlight(n.title, sq) : esc(n.title)}</strong><span class="od-truncate">${fmtDate(n.date)}${n.start ? ' · ' + n.start : ''} · ${f ? esc(f.name) : t('shell.noFolder')} · ${t('shell.people', { count: n.attendees.length })}</span>${hit && hit.field !== 'title' ? searchHitHtml(hit) : ''}</span>
+    <span class="od-field od-fill"><strong class="od-truncate">${hit && hit.field === 'title' ? highlight(n.title, sq) : esc(n.title)}</strong><span class="od-truncate">${fmtDate(n.date)}${n.start ? ' · ' + n.start : ''} · ${f ? esc(f.name) : t('shell.noFolder')} · ${t('shell.people', { count: n.attendees.length })}</span>${hit && hit.field !== 'title' ? searchHitHtml(hit, sq) : ''}</span>
     <span class="od-fixed">${statusBadge(n)}</span>
   </a>`;
 }

@@ -15,7 +15,17 @@ import { lineTime } from '../../src/transcript/times';
    lời thoại cũng được cache. Kết quả phải giống hệt cài cũ (chép nguyên văn bên dưới) và sửa ghi chú theo đường nào
    thì lần tìm kế tiếp cũng thấy chữ mới. */
 
-/* ---------- Cài cũ (src/data/query.ts, src/data/search.ts trước #152) ---------- */
+/* ---------- Cài cũ (src/data/query.ts, src/data/search.ts trước #152) ----------
+   #235 đổi luật khớp (đủ mọi từ, thứ tự bất kỳ; chỗ khớp ưu tiên mục có đủ mọi từ, rồi cụm liền nhau): cài cũ dưới đây theo luật
+   mới nhưng vẫn không cache, dựng bằng findAll trên từng từ. */
+/** Truy vấn chỉ một từ của q */
+const one = (q: SearchQuery, w: string): SearchQuery => ({ ...q, words: [w] });
+const has = (text: string, q: SearchQuery, all: boolean) => q.words[all ? 'every' : 'some'](w => findAll(text, one(q, w)).length > 0);
+/** Chỗ khớp đầu tiên: đoạn chứa cả cụm liền nhau nếu có, không thì đoạn đầu */
+function oldFirst(text: string, q: SearchQuery): [number, number] {
+  const spans = findAll(text, q); const ph = q.words.length > 1 ? findAll(text, one(q, q.words.join(' ')))[0] : undefined;
+  return (ph && spans.find(s => s[0] <= ph[0] && ph[0] < s[1])) || spans[0];
+}
 function oldSearchText(n: any): string {
   const e = n.enhanced || {};
   return [n.title, n.raw, e.summary, ...(e.points || []), ...(e.decisions || []), ...(e.actions || []).map((a: any) => a.text), ...(e.questions || []),
@@ -26,11 +36,13 @@ function oldMatches(n: any, q: SearchQuery | null) {
   if (!q) return true;
   const src = oldSearchText(n); let c = oldFolds.get(n);
   if (!c || c.src !== src) { const nfc = src.normalize('NFC'); c = { src, nfc, folded: foldVi(nfc) }; oldFolds.set(n, c); }
-  return (q.folded ? c.folded : c.nfc).includes(q.needle);
+  return q.words.every(w => (q.folded ? c.folded : c.nfc).includes(w));
 }
-function oldTranscriptHit(n: any, q: SearchQuery | null): number {
+function oldTranscriptHit(n: any, q: SearchQuery | null, mode?: boolean): number {
   if (!q || !n.transcript) return -1;
-  return n.transcript.findIndex((l: any) => l[1] && findAll(l[1], q).length > 0);
+  if (mode !== undefined) return n.transcript.findIndex((l: any) => l[1] && has(String(l[1]), q, mode));
+  const i = oldTranscriptHit(n, q, true);
+  return i >= 0 || q.words.length < 2 ? i : oldTranscriptHit(n, q, false);
 }
 function oldHit(n: any, q: SearchQuery | null): Hit | null {
   if (!q) return null;
@@ -41,15 +53,18 @@ function oldHit(n: any, q: SearchQuery | null): Hit | null {
     ...(n.tags || []).map((s: string) => ['tags', s] as [Hit['field'], string]),
     ...(n.attendees || []).map((id: string) => ['people', whoName(n, id)] as [Hit['field'], string]),
   ];
-  for (const [field, text] of fields) {
-    if (!text) continue;
-    const at = findAll(text, q)[0];
-    if (at) return { field, text: String(text).normalize('NFC'), start: at[0], end: at[1] };
+  for (const all of q.words.length > 1 ? [true, false] : [true]) {
+    for (const [field, text] of fields) {
+      if (!text || !has(String(text), q, all)) continue;
+      const at = oldFirst(String(text), q);
+      return { field, text: String(text).normalize('NFC'), start: at[0], end: at[1] };
+    }
+    const line = oldTranscriptHit(n, q, all);
+    if (line < 0) continue;
+    const text = String(n.transcript[line][1]).normalize('NFC'); const at = oldFirst(text, q);
+    return { field: 'transcript', text, start: at[0], end: at[1], line, t: lineTime(n.transcript[line], line) };
   }
-  const line = oldTranscriptHit(n, q);
-  if (line < 0) return null;
-  const text = String(n.transcript[line][1]).normalize('NFC'); const at = findAll(text, q)[0];
-  return { field: 'transcript', text, start: at[0], end: at[1], line, t: lineTime(n.transcript[line], line) };
+  return null;
 }
 /** Phần đắt của rankNotes cũ: dựng lại chuỗi tìm của mọi ghi chú mỗi câu hỏi */
 function oldRank(notes: Note[], kws: string[], today: string) {
@@ -127,7 +142,7 @@ describe('#152 kết quả giống cài cũ', () => {
 });
 
 describe('#152 sửa ghi chú thì lần tìm kế tiếp thấy chữ mới (mỗi đường ghi)', () => {
-  const NEW = 'Quả dưa hấu tím'; const Q = 'qua dua hau tim';
+  const NEW = 'Quả dưa hấu tím'; const Q = '"qua dua hau tim"'; // ngoặc kép: khớp nguyên cụm (#235), ghi chú mẫu đã có từng từ riêng lẻ
   /** Tìm một lần trước khi sửa (cache ấm), sửa, rồi tìm lại */
   function check(n: Note, mutate: () => void, field?: string) {
     const sq = searchQuery(Q)!;

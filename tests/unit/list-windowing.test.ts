@@ -183,7 +183,7 @@ describe('Màn Ghi chú theo trang', () => {
     expect(rows()).toHaveLength(NOTES_PAGE * 2);
     click($('[data-action="notes-filter"][data-value="raw"]'));
     expect(rows()).toHaveLength(NOTES_PAGE);
-    ui.searchQuery = 'họp số 1'; render();
+    ui.searchQuery = '"họp số 1"'; render(); // ngoặc kép: nguyên cụm (#235), không thì mọi ghi chú có đủ "họp", "số", "1"
     expect(rows().length).toBeLessThanOrEqual(NOTES_PAGE);
     expect(rows().every(r => /Họp số 1/.test(r.textContent!))).toBe(true);
   });

@@ -7,9 +7,8 @@ import { detectSim } from '../detect';
 import { resolvedTheme, toggleTheme } from '../core/theme';
 import { t } from '../i18n';
 import { openActions, sortedNotes } from '../data/query';
-import { foldVi } from '../core/fold';
 import { fmtTimer } from '../core/format';
-import { noteHit, noteMatches, searchQuery, snippetParts } from '../data/search';
+import { noteHit, noteMatches, searchQuery, snippetParts, textMatches } from '../data/search';
 import { recStop } from '../recording/capture';
 import { recNow } from '../recording/live';
 import { go, render, route } from '../router';
@@ -27,7 +26,7 @@ export const pal: { q: string; idx: number; items: any[]; focus: any; kb: boolea
 export function paletteItems(q: string) {
   const ql = q.trim().toLowerCase(); const dark = resolvedTheme() === 'dark';
   // Từ khoá không dấu khớp cả chữ có dấu (#74). Ghi chú khớp ngoài tiêu đề: dòng phụ là mục khớp và đoạn trích; mở thì đến dòng lời thoại khớp
-  const sq = searchQuery(ql); const has = (s: string) => !sq || (sq.folded ? foldVi(s) : s.normalize('NFC').toLowerCase()).includes(sq.needle);
+  const sq = searchQuery(ql); const has = (s: string) => textMatches(s, sq); // đủ mọi từ, thứ tự bất kỳ (#235)
   const notes = sortedNotes().filter(n => noteMatches(n, sq)).slice(0, ql ? 6 : 4)
     .map(n => { const hit = noteHit(n, sq); const snip = hit && hit.field !== 'title' ? snippetParts(hit, 20, 60) : null;
       return { group: t('overlays.palette.groupNotes'), icon: n.calendar ? 'calendar' : 'notes', title: n.title,

@@ -238,8 +238,9 @@ export function replaceIn(lines: Line[], q: SearchQuery, rep: string, only?: TMa
   return { changes, count };
 }
 function bar(n: any) { return ui.tBar && ui.tBar.id === n.id ? ui.tBar : null; }
-function barQuery() { return ui.tBar ? searchQuery(ui.tBar.q) : null; }
-export function barMatches(n: any) { const b = bar(n); return b ? transcriptMatches(n.transcript, searchQuery(b.q)) : []; }
+// Tìm và thay khớp nguyên cụm, không tách từ như ô tìm ghi chú (#235)
+function barQuery() { return ui.tBar ? searchQuery(ui.tBar.q, { phrase: true }) : null; }
+export function barMatches(n: any) { const b = bar(n); return b ? transcriptMatches(n.transcript, searchQuery(b.q, { phrase: true })) : []; }
 /** Dòng của chỗ khớp đang chọn (tLine tô nền), -1 nếu không có */
 export function barCurLine(n: any) { const b = bar(n); if (!b) return -1; const ms = barMatches(n); return ms.length ? ms[Math.min(b.cur, ms.length - 1)].line : -1; }
 function syncHighlight(n: any) {
