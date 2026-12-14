@@ -85,6 +85,8 @@ export function onInput(e) {
   if (el.id === 'ob-name') { ob.name = el.value; return; }
   if (el.id === 'palette-input') { pal.q = el.value; pal.idx = 0; pal.items = paletteItems(pal.q); renderPaletteList(); return; } const bind = el.dataset.bind; const n = el.dataset.note ? noteById(el.dataset.note) : null;
   // Hai ô này chạy theo từng phím: lưu gộp (#71), rời ô hay đóng trang thì lưu ngay (data/save.ts)
+  // Tiêu đề một dòng (#236): chữ dán hay thả có xuống dòng thì đổi thành dấu cách, giữ vị trí con trỏ (cùng độ dài)
+  if (bind === 'title' && n && /[\r\n]/.test(el.value)) { const p = el.selectionStart; el.value = el.value.replace(/[\r\n]/g, ' '); el.setSelectionRange(p, p); }
   if (bind === 'title' && n) { n.title = el.value.trim() || t('common.untitledNote'); saveSoon({ id: n.id, field: 'title', value: n.title }); return; }
   if (bind === 'raw' && n) { n.raw = el.value; saveSoon({ id: n.id, field: 'raw', value: n.raw }); refreshRestTools(n); return; } // #186: nút chính đổi theo nội dung
   if (el.dataset.action === 'notes-search') { ui.searchQuery = el.value; clearTimeout(searchTimer); searchTimer = setTimeout(() => { const pos = el.selectionStart; render(); const sc = $('.screen'); if (sc) sc.style.animation = 'none'; const s = $('#notes-search'); if (s) { s.focus(); s.setSelectionRange(pos, pos); } }, 220); }

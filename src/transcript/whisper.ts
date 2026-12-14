@@ -2,7 +2,7 @@ import { aiCfg, STT_PROVIDERS } from '../config/ai';
 import { bundledWhisper, bundledWhisperLog, hideWhisperSecret, isDesktop, shownWhisperURL, startBundledWhisper, whisperEndpoint, whisperHost, whisperOnDevice } from '../config/platform';
 import { recCfg } from '../config/recording';
 import { detailsHtml } from '../core/details';
-import { $, esc, icon } from '../core/dom';
+import { $, esc, icon, setText } from '../core/dom';
 import { fmtTimer } from '../core/format';
 import { rec, state } from '../core/state';
 import { toast } from '../core/toast';
@@ -268,7 +268,7 @@ async function runWhisper(n, opts: Record<string, any>) {
   };
   const show = (d: string) => { detail = d; if (!bg) return; if (own()) procSet(d); else claim(); };
   const endBar = () => { if (own()) procEnd(); };
-  const panel = (text: string) => document.querySelectorAll(`[data-wprogress="${CSS.escape(n.id)}"]`).forEach(el => { if (el.textContent !== text) el.textContent = text; });
+  const panel = (text: string) => document.querySelectorAll(`[data-wprogress="${CSS.escape(n.id)}"]`).forEach(el => setText(el, text));
   const step = (i) => { show(['', t('transcript.whisper.stepWav'), t('transcript.whisper.stepListen'), t('transcript.whisper.stepJoin')][i]); [1, 2, 3].forEach(k => { const el = inBox('#w-s' + k); if (el) { el.classList.toggle('is-done', k < i); el.classList.toggle('is-active', k === i); } }); };
   const toBg = () => { bg = true; claim(); };
   if (bg) claim(); else openModal({ title: t('transcript.whisper.stage'), body: `<div class="od-row-top" style="--od-gap:16px">${mascot('processing', 'mascot-sm')}<div class="od-stack od-fill" style="--od-gap:12px">
@@ -389,7 +389,10 @@ async function runWhisper(n, opts: Record<string, any>) {
     if (stale()) { cancelled(); return; }
     const lines = whisperLines(data, energy); energy = null;
     finish();
-    if (!lines.length) { toast(t('transcript.whisper.noSpeech'), 'info', 4500); notifyDone(n, 'transcriptFail'); return; }
+    // Không nghe thấy lời nào (#236): nhớ theo id file ghi âm, để khung lời thoại báo "không có lời nói" thay vì "chưa có lời thoại".
+    // File ghi âm đổi (ghi lại, nhập file khác) thì id khác, trạng thái tự hết. Lưu ngay: đường này không qua saveResult.
+    if (!lines.length) { if (n.audio) n.noSpeech = n.audio.id; save(); render(); toast(t('transcript.whisper.noSpeech'), 'info', 4500); notifyDone(n, 'transcriptFail'); return; }
+    delete n.noSpeech;
     // Lời thoại đã có: hết chờ. Lỗi, huỷ, không nghe thấy tiếng hay app tắt giữa chừng thì giữ cờ chờ để Tự xoá không xoá file ghi âm (#56)
     delete n.whisperQueue;
     n.transcript = lines; n.tsource = 'whisper-local'; n.attendees = [...new Set(['me', ...n.attendees])];

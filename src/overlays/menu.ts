@@ -28,7 +28,7 @@ export interface MenuItem {
   attrs?: Record<string, string>;
 }
 /** focus: false giữ focus ở nút mở (ô nhập có gợi ý: người dùng vẫn gõ tiếp, ArrowDown mới vào menu) */
-export interface MenuOptions { label: string; subLabel?: string; focus?: boolean }
+export interface MenuOptions { label: string; subLabel?: string; focus?: boolean; /** class thêm cho menu, ví dụ menu-wide */ cls?: string }
 
 interface Open { trigger: HTMLElement; root: HTMLElement; sub: HTMLElement | null; subOf: HTMLElement | null; items: MenuItem[]; subItems: MenuItem[]; kb: boolean }
 let cur: Open | null = null;
@@ -59,9 +59,10 @@ function build(items: MenuItem[], label: string, level: number) {
 function itemsOf(menu: HTMLElement): HTMLElement[] { return $$(':scope > [role^="menuitem"]', menu); }
 
 /** Mở menu neo dưới nút `trigger`. Đang mở menu khác thì đóng menu đó trước. */
-export function openMenu(trigger: HTMLElement, items: MenuItem[], { label, subLabel = '', focus = true }: MenuOptions) {
+export function openMenu(trigger: HTMLElement, items: MenuItem[], { label, subLabel = '', focus = true, cls = '' }: MenuOptions) {
   closeMenu(false);
   const root = build(items, label, 0);
+  if (cls) root.classList.add(...cls.split(/\s+/).filter(Boolean));
   document.body.append(root);
   cur = { trigger, root, sub: null, subOf: null, items, subItems: [], kb: usingKeyboard() };
   trigger.setAttribute('aria-expanded', 'true'); trigger.setAttribute('aria-controls', root.id);

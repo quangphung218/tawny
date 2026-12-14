@@ -69,7 +69,7 @@ export function renderEditor(arg) {
         <div class="note-crumb"><a class="btn btn-sm btn-ghost note-back" href="#/notes">${icon('back', 'icon icon-sm')}${t('editor.back')}</a>${isRec ? `<span class="small muted od-truncate rec-src">${recSourceMeta(n).filter(Boolean).join(' · ')}</span>` : ''}<span class="od-fill"></span>${statusBadge(n)}${isRec ? '' : tools}</div>
         <h1 class="sr-only" id="note-h1">${esc(n.title || t('editor.titlePlaceholder'))}</h1>
         <label class="sr-only" for="note-title-input">${t('editor.titleLabel')}</label>
-        <input class="title-input" id="note-title-input" value="${esc(n.title)}" data-bind="title" data-note="${esc(n.id)}" placeholder="${t('editor.titlePlaceholder')}">
+        <textarea class="title-input" id="note-title-input" rows="1" data-bind="title" data-note="${esc(n.id)}" placeholder="${t('editor.titlePlaceholder')}">${esc(n.title)}</textarea>
         <div class="meta-row small">
           ${avatars(n.attendees, 5)}<span class="meta-people" title="${esc(people)}">${t('editor.meta.people', { count: n.attendees.length })}<span class="sr-only">: ${esc(people)}</span></span>
           <span class="meta-folder"><label class="sr-only" for="folder-select">${t('editor.folder')}</label><select class="input select-inline" id="folder-select" data-bind="folder" data-note="${esc(n.id)}"><option value="" ${f ? '' : 'selected'}>${t('editor.noFolder')}</option>${folders().map(x => `<option value="${esc(x.id)}" ${x.id === n.folder ? 'selected' : ''}>${esc(x.name)}</option>`).join('')}</select></span>
@@ -123,13 +123,47 @@ function restToolsHtml(n, canEnhance, otherRec) {
     <button class="btn btn-ghost" data-action="open-share" data-note="${esc(n.id)}" aria-haspopup="menu">${icon('download', 'icon icon-sm')}<span class="btn-text">${t('editor.export')}</span></button>
     <button class="btn btn-icon btn-ghost" data-action="open-note-menu" data-note="${esc(n.id)}" aria-label="${t('editor.moreOptions')}" aria-haspopup="menu">${icon('dots', 'icon icon-sm')}</button></div>`;
 }
-/** Gõ vào ô ghi chú: ghi chú trống ↔ có nội dung đổi nút chính (Ghi âm ↔ Tóm tắt), nên vẽ lại riêng thanh công cụ lúc nghỉ.
-    Chỉ thay khi markup khác, focus đang ở ô ghi chú nên không mất. Đang ghi thì thanh ghi không đổi. */
+/** Gõ vào ô ghi chú: ghi chú trống ↔ có nội dung đổi nút chính (Ghi âm ↔ Tóm tắt), nên cập nhật riêng thanh công cụ ngay lúc gõ.
+    Chỉ đổi khi markup khác. Đang ghi thì thanh ghi không đổi. Ô ghi chú đang gõ thì vá tại chỗ, không gỡ node (patchKeep, #233). */
 export function refreshRestTools(n) {
   const bar = $('.note-crumb > .toolbar') as HTMLElement | null; if (!bar || (rec.active && rec.noteId === n.id)) return;
   const otherRec = rec.active && rec.noteId !== n.id; const canEnhance = n.raw.trim().length > 0 || n.transcript.length > 0;
   const html = restToolsHtml(n, canEnhance, otherRec); const key = /data-tools="(\d+)"/.exec(html)![1];
-  if (bar.dataset.tools !== key) bar.outerHTML = html;
+  if (bar.dataset.tools === key) return;
+  const box = document.createElement('div'); box.innerHTML = html; const next = box.firstElementChild as HTMLElement;
+  if (document.activeElement && document.activeElement.id === 'notes-area') patchKeep(bar, next); else bar.replaceWith(next);
+}
+/* Cập nhật el cho giống next mà không gỡ node nào: đổi thuộc tính, sửa Text.data, chèn node thiếu; node thừa chỉ ẩn (hidden, chữ rỗng).
+   Trong Chromium, gỡ một node bất kỳ trong trang lúc đang gõ cắt nhóm hoàn tác: ⌘Z chỉ xoá phần gõ sau lần gỡ (#233).
+   Con có data-action được khớp theo data-action (thanh công cụ thêm hay bớt nút Tóm tắt), con khác khớp theo thứ tự.
+   Node bị ẩn được dọn ở lần vẽ lại màn sau (router morph). */
+function patchKeep(el: Element, next: Element) {
+  for (const a of Array.from(el.attributes)) if (!next.hasAttribute(a.name)) el.removeAttribute(a.name);
+  for (const a of Array.from(next.attributes)) if (el.getAttribute(a.name) !== a.value) el.setAttribute(a.name, a.value);
+  const keyed = (x: Node) => x instanceof Element && x.hasAttribute('data-action') ? x.getAttribute('data-action') : null;
+  const olds = Array.from(el.childNodes).filter(x => !(x instanceof Element && x.hasAttribute('data-patch-hidden')));
+  const used = new Set<Node>();
+  let prev: Node | null = null; let pos = 0;
+  for (const nx of Array.from(next.childNodes)) {
+    const k = keyed(nx);
+    let match: Node | undefined = k ? olds.find(o => !used.has(o) && keyed(o) === k) : undefined;
+    if (!match && !k) { while (pos < olds.length && (used.has(olds[pos]) || keyed(olds[pos]))) pos++; const o = olds[pos]; if (o && o.nodeType === nx.nodeType && o.nodeName === nx.nodeName) match = o; }
+    if (match) {
+      used.add(match);
+      if (match.nodeType === Node.TEXT_NODE) { if ((match as Text).data !== (nx as Text).data) (match as Text).data = (nx as Text).data; }
+      else if (match instanceof Element) patchKeep(match, nx as Element);
+      prev = match;
+    } else {
+      const add = nx.cloneNode(true);
+      if (prev && prev.parentNode === el) (prev as ChildNode).after(add); else el.prepend(add);
+      used.add(add); prev = add;
+    }
+  }
+  for (const o of olds) {
+    if (used.has(o)) continue;
+    if (o instanceof Element) { o.setAttribute('hidden', ''); o.setAttribute('data-patch-hidden', ''); }
+    else if (o.nodeType === Node.TEXT_NODE) (o as Text).data = '';
+  }
 }
 /** Phiên bản đang xem: id trong ui.viewVer, thiếu thì bản đang dùng. */
 function viewedVersion(n) {
@@ -159,7 +193,7 @@ export function versionMenu(noteId, btn: HTMLElement) {
     ...vs.map((v, i) => ({ label: `${t('editor.ver.short', { n: i + 1, total: vs.length })} · ${verWho(v)}${v.edited ? ' · ' + t('editor.ver.edited') : ''}`, action: 'ver-view', data: { note: n.id, id: v.id }, checked: i === vi, hint: v.id === n.vActive ? t('editor.ver.active') : verMeta(v).when })),
     ...(vs.length > 1 ? [{ label: t('editor.ver.compare'), icon: 'tasks', action: 'ver-compare', data, dialog: true, sepBefore: true }] : []),
     ...(canRedo() ? [{ label: t('editor.ver.redo'), icon: 'refresh', action: 'ver-redo', data, dialog: true, sepBefore: vs.length <= 1 }] : []),
-  ], { label: t('editor.ver.label') });
+  ], { label: t('editor.ver.label'), cls: 'menu-wide' });
 }
 /* Thanh ghi âm (#187): một hàng, mốc giờ và mức âm bên trái, "Dừng ghi" là sticker duy nhất ở mép phải.
    Mẫu, Hỏi, Xuất, … và Tóm tắt không hiện trong lúc ghi; dừng ghi là hiện lại (một dòng mờ nói vậy).
@@ -193,6 +227,8 @@ function recSourceMeta(n): string[] {
   const info = tSourceInfo(n);
   return [src, info ? esc(info.label) : ''];
 }
+/** Dấu chấm sau tên ghi chú trong câu chào của Hỏi đáp: tên đã kết thúc bằng dấu câu thì không thêm (#236, "planning!.") */
+export function endDot(title: string) { return /[.!?…]$/.test(String(title || '').trim()) ? '' : '.'; }
 export function transcriptPaneHtml(n) {
   const isRec = rec.active && rec.noteId === n.id;
   // Lời thoại dài chỉ render một cửa sổ dòng quanh chỗ đang xem (transcript/window.ts, #72)
@@ -201,6 +237,8 @@ export function transcriptPaneHtml(n) {
     : isRec ? `<div class="listen-state is-live"><strong>${rec.paused ? t('editor.t.paused') : t('editor.t.listeningNow')}</strong><span class="small">${n.tsource === 'whisper-pending' && !liveOn() ? (usesBundled() && whisperModelMissingNow() ? t('editor.t.whisperNoModel') : t('editor.t.whisperAfter')) : t('editor.t.appearsHere')}</span><span class="t-interim" id="t-interim" aria-live="polite"></span></div>`
     // Đang chép lời bằng whisper (#223): báo đang tạo và tiến độ, không báo "Chưa có lời thoại". Tiến độ cập nhật tại chỗ (data-wprogress), không vẽ lại
     : n.tsource === 'whisper-pending' && whisperRunning(n.id) ? `<div class="listen-state">${mascot('processing')}<strong data-wprogress="${esc(n.id)}" aria-live="polite">${whisperProgressText(n.id)}</strong><span class="small">${t('editor.t.creatingHint')}</span><button class="btn btn-sm" data-action="whisper-cancel" data-note="${esc(n.id)}">${t('common.cancel')}</button></div>`
+    // whisper đã chép file ghi âm này mà không nghe thấy lời nào (#236): nói đúng như vậy và mời chép lại, không mời ghi âm
+    : n.audio && n.noSpeech === n.audio.id ? `<div class="listen-state" data-no-speech>${mascot('sleep')}<strong>${t('editor.t.noSpeech')}</strong><span class="small">${t('editor.t.noSpeechHint')}</span>${rec.active ? '' : `<button class="btn btn-primary btn-sm" data-action="whisper-run" data-note="${esc(n.id)}">${icon('refresh', 'icon icon-sm')}${t('editor.audio.retranscribe')}</button>`}</div>`
     : `<div class="listen-state">${mascot('sleep')}<strong>${t('editor.t.none')}</strong><span class="small">${t('editor.t.noneHint')}</span>${rec.active ? '' : `<span class="od-cluster" style="--od-gap:8px;justify-content:center"><button class="btn btn-primary btn-sm" data-action="rec-start" data-note="${esc(n.id)}">${icon('mic', 'icon icon-sm')}${t('editor.t.recordNow')}</button><button class="btn btn-sm" data-action="import-audio" data-note="${esc(n.id)}">${icon('download', 'icon icon-sm')}${t('editor.t.upload')}</button></span>`}</div>`;
   // Hỏi về cuộc họp ở đầu khung Lời thoại (#186); lúc đang ghi không có (#187: hiện lại sau khi dừng)
   const chat = isRec ? '' : `<button class="btn btn-icon btn-sm btn-ghost" data-action="toggle-chat" data-note="${esc(n.id)}" aria-pressed="false" aria-keyshortcuts="C" aria-label="${t('editor.askMeeting')}" title="${t('editor.askMeeting')} (C)">${icon('chat', 'icon icon-sm')}</button>`;
@@ -245,7 +283,7 @@ function chatPaneHtml(n) {
   return `<div class="pane-head"><h2>${t('editor.askMeeting')}</h2><button class="btn btn-icon btn-sm" data-action="toggle-chat" aria-label="${t('editor.chat.close')}">${icon('x', 'icon icon-sm')}</button></div>
   <div class="pane-body"><div class="chat-panel">
     <div class="chat-log" id="chat-log" aria-live="polite">
-      ${log.length ? log.map(m => `<div class="bubble ${m.role === 'me' ? 'bubble-me' : 'bubble-ai'}">${m.html || esc(m.text)}</div>`).join('') : `<div class="bubble bubble-ai">${t(n.enhanced ? 'editor.chat.welcome' : 'editor.chat.welcomeNoSummary', { title: esc(n.title) })}</div>`}
+      ${log.length ? log.map(m => `<div class="bubble ${m.role === 'me' ? 'bubble-me' : 'bubble-ai'}">${m.html || esc(m.text)}</div>`).join('') : `<div class="bubble bubble-ai">${t(n.enhanced ? 'editor.chat.welcome' : 'editor.chat.welcomeNoSummary', { title: esc(n.title), dot: endDot(n.title) })}</div>`}
     </div>
     <div class="od-stack" style="--od-gap:8px">
       <div class="od-rail suggest-rail" aria-label="${t('editor.chat.suggestLabel')}">${suggestions.map(s => `<button class="chip" data-action="chat-suggest" data-note="${esc(n.id)}" data-value="${esc(s)}" title="${esc(s)}"><span>${esc(s)}</span></button>`).join('')}</div>

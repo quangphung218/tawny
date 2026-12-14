@@ -84,3 +84,31 @@ describe('morph: vẽ lại chỉ đổi phần khác', () => {
     expect(el.hasAttribute('src')).toBe(false);
   });
 });
+
+/* #230: ảnh, ảnh chụp, clip có src là blob URL do media/view.ts fillMedia gắn sau khi vẽ; HTML vẽ lại không có src.
+   Sơ đồ mermaid: HTML vẽ lại là khung rỗng. Vẽ lại cùng màn (thêm nhãn, đổi thư mục, bấm tab đang mở) phải giữ chúng. */
+describe('morph: ảnh, clip và sơ đồ trong ghi chú', () => {
+  const preview = (img: string, src = 'graph TD; A-->B') => `<div class="media-preview"><img data-media-id="${img}" alt="a" loading="lazy"><video data-media-id="v-1" controls></video><div class="mermaid-box" data-mermaid="${src}"></div></div>`;
+  function filled(root: HTMLElement) {
+    const img = root.querySelector('img')!; const video = root.querySelector('video')!; const box = root.querySelector<HTMLElement>('.mermaid-box')!;
+    img.src = 'blob:img'; (img as any)._filled = { id: img.dataset.mediaId }; video.src = 'blob:video'; (video as any)._filled = { id: 'v-1' };
+    box.innerHTML = '<svg id="drawn"></svg>'; box.classList.add('is-drawn'); (box as any)._drawn = { src: box.dataset.mermaid, done: true };
+    return { img, video, box };
+  }
+  it('cùng file, cùng nguồn sơ đồ: giữ src, cờ, hình đã vẽ', () => {
+    const root = document.createElement('div'); root.innerHTML = preview('m-1');
+    const { img, video, box } = filled(root);
+    morph(root, preview('m-1'));
+    expect(root.querySelector('img')).toBe(img); expect(img.getAttribute('src')).toBe('blob:img'); expect((img as any)._filled).toBeTruthy();
+    expect(video.getAttribute('src')).toBe('blob:video');
+    expect(box.querySelector('#drawn')).not.toBeNull(); expect(box.classList.contains('is-drawn')).toBe(true);
+  });
+  it('đổi sang file khác, sơ đồ đổi nguồn: bỏ src và cờ để fillMedia gắn và vẽ lại', () => {
+    const root = document.createElement('div'); root.innerHTML = preview('m-1');
+    const { img, box } = filled(root);
+    morph(root, preview('m-2', 'graph LR; X-->Y'));
+    expect(root.querySelector('img')).toBe(img); expect(img.dataset.mediaId).toBe('m-2');
+    expect(img.hasAttribute('src')).toBe(false); expect((img as any)._filled).toBeUndefined();
+    expect(box.dataset.mermaid).toBe('graph LR; X-->Y'); expect(box.firstChild).toBeNull(); expect((box as any)._drawn).toBeUndefined();
+  });
+});

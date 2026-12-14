@@ -7,6 +7,7 @@ import { fresh } from '../../src/data/store';
 import { isHallucination } from '../../src/transcript/hallucination';
 import { inferenceFields, langCode, lockedLang, pickLang, planLang, firstSpeech } from '../../src/transcript/whisper-lang';
 import { whisperBusy, whisperLines, whisperTranscribe } from '../../src/transcript/whisper';
+import { transcriptPaneHtml } from '../../src/screens/editor';
 
 /* #63: lọc câu bịa của whisper, Tự nhận diện nghiêng tiếng Việt và khoá ngôn ngữ theo cuộc họp */
 
@@ -156,6 +157,26 @@ describe('whisperTranscribe: dò rồi chép bằng một ngôn ngữ cố đị
     expect(leadBytes).toBeGreaterThan(44 + (LEN - 2 * RATE) * 2); expect(leadBytes).toBeLessThanOrEqual(44 + (LEN - 2 * RATE + 480) * 2);
     expect(busyDuring).toEqual([true, true]);
     expect(n.whisper).toMatchObject({ lang: 'vi', auto: true });
+  });
+
+  it('#236 không nghe thấy lời nào: nhớ id file ghi âm và lưu; khung lời thoại báo không có lời nói, mời chép lại; có lời thì bỏ', async () => {
+    // afterEach gỡ mọi stub global, kể cả localStorage giả của helpers/env: gắn lại để đọc được lần lưu
+    vi.stubGlobal('localStorage', { getItem: (k: string) => mem.get(k) ?? null, setItem: (k: string, v: string) => { mem.set(k, String(v)); }, removeItem: (k: string) => { mem.delete(k); }, clear: () => mem.clear() });
+    state.settings.language = 'vi'; const n = recorded();
+    let segments: any[] = [];
+    vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify({ language: 'vietnamese', segments }), { status: 200 })));
+    await whisperTranscribe(n.id, { confirmed: true, bg: true });
+    expect(n.transcript).toEqual([]); expect(n.noSpeech).toBe('a-1');
+    expect(JSON.parse(mem.get('tawny-v1')!).notes.find((x: any) => x.id === n.id).noSpeech).toBe('a-1');
+    const pane = transcriptPaneHtml(n);
+    expect(pane).toContain('No speech found in this recording');
+    expect(pane).toMatch(/<div class="listen-state" data-no-speech>[\s\S]*data-action="whisper-run"/);
+    expect(pane).not.toContain('No transcript yet'); expect(pane).not.toContain('data-action="rec-start"');
+    // File ghi âm đổi (ghi lại, nhập file khác): trạng thái tự hết
+    n.audio.id = 'a-2'; expect(transcriptPaneHtml(n)).toContain('No transcript yet'); n.audio.id = 'a-1';
+    segments = [{ start: 0, end: 2, text: 'Xin chào mọi người.' }];
+    await whisperTranscribe(n.id, { confirmed: true, bg: true });
+    expect(n.transcript).toHaveLength(1); expect(n.noSpeech).toBeUndefined();
   });
 
   it('auto, ghi chú đã khoá: không dò lại, chép bằng ngôn ngữ đã khoá', async () => {

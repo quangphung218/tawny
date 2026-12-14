@@ -20,8 +20,8 @@ export const firstTextGap = (page: Page) => page.evaluate(() => {
       if (!best || b.top < best.top) best = { top: b.top, text: n.textContent!.trim().slice(0, 30) };
     }
   }
-  // input tiêu đề ghi chú: chữ nằm trong value, TreeWalker không thấy
-  for (const inp of Array.from(root.querySelectorAll<HTMLInputElement>('input.title-input'))) {
+  // Ô tiêu đề ghi chú (textarea từ #236): chữ hiện từ value, TreeWalker không đo được
+  for (const inp of Array.from(root.querySelectorAll<HTMLTextAreaElement | HTMLInputElement>('.title-input'))) {
     const b = inp.getBoundingClientRect();
     if (b.height && (!best || b.top < best.top)) best = { top: b.top, text: inp.value.slice(0, 30) };
   }

@@ -22,7 +22,8 @@ test('ASK-01 từ ⌘K (#188): gõ câu hỏi, hàng Hỏi Tawny đứng đầu,
   await page.keyboard.press('Enter');
   await expect(page).toHaveURL(/#\/ask$/);
   const box = page.locator('#ask-box');
-  await expect(box.locator('#ask-title')).toHaveText('Ask Tawny');
+  // #236: tiêu đề màn ở .screen-head, trên khung hỏi
+  await expect(page.locator('.ask-screen > .screen-head #ask-title')).toHaveText('Ask Tawny');
 
   await expect(box.locator('.bubble-me')).toHaveText('When is the launch?');
   const answer = box.locator('.bubble-ai').last();

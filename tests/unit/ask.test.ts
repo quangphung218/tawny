@@ -132,7 +132,9 @@ describe('Khung hỏi ở màn', () => {
     expect($('#ask-box')).toBeNull();
     open('#/ask');
     expect($('#ask-box')!.dataset.scope).toBe('home');
-    expect($('#ask-box h1#ask-title')!.textContent).toBe('Ask Tawny');
+    // #236: tiêu đề màn ở .screen-head như các màn khác, không nằm trong khung hỏi
+    expect($('.ask-screen > .screen-head h1#ask-title')!.textContent).toBe('Ask Tawny');
+    expect($('#ask-box h1')).toBeNull();
     expect(document.title).toBe('Ask Tawny · Tawny');
     expect($('#ask-scope')!.textContent).toBe(`Searches your ${state.notes.length} meetings`);
     open('#/notes');

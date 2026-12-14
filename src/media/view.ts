@@ -1,4 +1,4 @@
-import { $, $$, esc, icon } from '../core/dom';
+import { $, $$, esc, icon, setText } from '../core/dom';
 import { fmtBytes, fmtTimer } from '../core/format';
 import { rec } from '../core/state';
 import { toast } from '../core/toast';
@@ -43,13 +43,19 @@ export function onRawChanged(n: Note) {
 /** Gắn file vào ảnh và vẽ sơ đồ trong khung xem trước. Gọi sau mỗi lần vẽ màn ghi chú (router afterRender). */
 export async function fillMedia() {
   for (const img of $$('img[data-media-id], video[data-media-id]') as (HTMLImageElement | HTMLVideoElement)[]) {
-    if ((img as any)._filled) continue; (img as any)._filled = true;
-    const url = await mediaURL(img.dataset.mediaId!);
+    // Bỏ qua khi node đã có file của đúng id này, hoặc đang nạp nó. Không tin riêng cờ: lần vẽ lại giữ node có thể đã gỡ src (#230)
+    const id = img.dataset.mediaId!; const f = (img as any)._filled;
+    if (f && f.id === id && (f.loading || img.getAttribute('src'))) continue;
+    const mark = { id, loading: true }; (img as any)._filled = mark;
+    const url = await mediaURL(id);
+    mark.loading = false;
+    if ((img as any)._filled !== mark || img.dataset.mediaId !== id) continue; // node đã đổi sang file khác trong lúc chờ
     if (url) { img.src = url; continue; }
     const miss = document.createElement('span'); miss.className = 'small muted media-missing'; miss.textContent = t('media.preview.missing');
     img.replaceWith(miss);
   }
-  const boxes = ($$('.mermaid-box[data-mermaid]') as HTMLElement[]).filter(b => !(b as any)._drawn);
+  // Bỏ qua khung đang vẽ hay đã vẽ đúng nguồn này và còn hình. Khung mất hình (lần vẽ lại gỡ svg, #230) thì vẽ lại.
+  const boxes = ($$('.mermaid-box[data-mermaid]') as HTMLElement[]).filter(b => { const d = (b as any)._drawn; return !(d && d.src === b.dataset.mermaid && (!d.done || b.firstChild)); });
   if (boxes.length) await drawDiagrams(boxes);
 }
 
@@ -59,11 +65,15 @@ let seq = 0;
 async function drawDiagrams(boxes: HTMLElement[]) {
   if (!mermaidLib) mermaidLib = import('mermaid').then(m => { const mm = m.default; mm.initialize({ startOnLoad: false, securityLevel: 'strict', theme: document.documentElement.dataset.theme === 'dark' ? 'dark' : 'default' }); return mm; });
   let mm: any;
-  try { mm = await mermaidLib; } catch { boxes.forEach(b => { b.textContent = t('media.diagram.fail'); }); return; }
-  for (const b of boxes) {
-    (b as any)._drawn = true;
-    try { const { svg } = await mm.render('tawny-mmd-' + (++seq), b.dataset.mermaid); b.innerHTML = svg; b.classList.add('is-drawn'); }
-    catch { b.textContent = t('media.diagram.fail'); b.classList.add('is-failed'); document.querySelectorAll('[id^="dtawny-mmd-"]').forEach(x => x.remove()); }
+  const marks = boxes.map(b => { const d = { src: b.dataset.mermaid, done: false }; (b as any)._drawn = d; return d; });
+  try { mm = await mermaidLib; } catch { boxes.forEach((b, i) => { b.textContent = t('media.diagram.fail'); marks[i].done = true; }); return; }
+  for (const [i, b] of boxes.entries()) {
+    try {
+      const { svg } = await mm.render('tawny-mmd-' + (++seq), marks[i].src);
+      if ((b as any)._drawn !== marks[i]) continue; // lần vẽ lại đã đổi nguồn của khung trong lúc chờ: lượt sau vẽ nguồn mới
+      b.innerHTML = svg; b.classList.add('is-drawn');
+    } catch { b.textContent = t('media.diagram.fail'); b.classList.add('is-failed'); document.querySelectorAll('[id^="dtawny-mmd-"]').forEach(x => x.remove()); }
+    marks[i].done = true;
   }
 }
 
@@ -158,7 +168,7 @@ function clipButton() {
   b.setAttribute('aria-pressed', String(!!clip));
   // Thanh ghi âm (#187): nút Dừng quay chỉ hiện khi đang quay; bắt đầu quay từ menu "+"
   if (b.classList.contains('rec-clip')) b.hidden = !clip;
-  const label = b.querySelector('.btn-text'); if (label) label.textContent = clipLabel();
+  const label = b.querySelector('.btn-text'); if (label) setText(label, clipLabel());
 }
 export async function toggleClip(noteId: string) {
   if (clip) { clip.stop('user'); return; }

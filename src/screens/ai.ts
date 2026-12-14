@@ -151,7 +151,7 @@ export function renderAI() {
   };
   const note = llmDataNote();
   return `<section class="screen" aria-labelledby="ai-title">
-    <div class="screen-head"><div class="od-stack"><a class="back-link small" href="#/settings#ai">${icon('back', 'icon icon-sm')}${t('shell.nav.settings')}</a><h1 id="ai-title">${t('common.aiModels')}</h1><p class="muted">${t('aiScreen.lead')}</p></div></div>
+    <div class="screen-head"><div class="od-stack"><a class="btn btn-sm btn-ghost crumb-back back-link" href="#/settings#ai">${icon('back', 'icon icon-sm')}${t('shell.nav.settings')}</a><h1 id="ai-title">${t('common.aiModels')}</h1><p class="muted">${t('aiScreen.lead')}</p></div></div>
     <div class="card local-bar"><label class="switch"><input type="checkbox" data-action="setting-toggle" data-key="privacy.localOnly" ${lo ? 'checked' : ''}><span class="track"></span><span class="sw-text"><strong>${t('aiScreen.localOnly.title')}</strong><span>${lo ? t('aiScreen.localOnly.on') : t('aiScreen.localOnly.off')}</span></span></label></div>
     ${note ? `<p class="small muted ai-data-note" data-ai-note>${icon('info', 'icon icon-sm')}<span>${note}</span></p>` : ''}
     <div class="ai-grid">${slotHtml('stt', t('aiScreen.slot.sttTitle'), t('aiScreen.slot.sttSub'))}${slotHtml('llm', t('aiScreen.slot.llmTitle'), t('aiScreen.slot.llmSub'))}</div>
