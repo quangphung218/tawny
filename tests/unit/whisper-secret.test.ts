@@ -72,6 +72,14 @@ describe('desktop, server đóng gói: không chữ nào có đường dẫn bí
     expect(document.body.innerHTML).not.toContain(REQ_PATH);
   });
 
+  it('#228: Kết nối lỗi với server đóng gói thì gợi ý thoát và mở lại; server tự chạy thì không', async () => {
+    const p = STT_PROVIDERS.find(x => x.id === 'local-stt')!;
+    const own = await testProvider('stt', p, { endpoint: '' });
+    expect(own.ok).toBe(false); expect(own.error).toMatch(/Quit Tawny/);
+    const other = await testProvider('stt', p, { endpoint: 'http://127.0.0.1:9000' });
+    expect(other.ok).toBe(false); expect(other.error).not.toMatch(/Quit Tawny/);
+  });
+
   it('Kết nối lỗi: câu lỗi (lưu vào pstatus) không có đường dẫn, vẫn kiểm server đóng gói khi ô trống', async () => {
     const p = STT_PROVIDERS.find(x => x.id === 'local-stt')!;
     const r = await testProvider('stt', p, { endpoint: '' });

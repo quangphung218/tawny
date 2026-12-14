@@ -49,6 +49,13 @@ describe('#226 thẻ whisper.cpp: trạng thái và gợi ý', () => {
     expect(sttCard()).not.toMatch(/Chưa kết nối|Thoát hẳn/);
   });
 
+  it('#228: sự kiện model lặp lại cùng giá trị không thay node trong vùng aria-live', () => {
+    desktop(); setList(list(true)); paint(); setList(list(true));
+    const first = document.querySelector('#ai-stt-status')!.firstElementChild;
+    setList(list(true)); setList(list(true));
+    expect(document.querySelector('#ai-stt-status')!.firstElementChild).toBe(first);
+  });
+
   it('có binary, chưa có model: vẫn "Not connected", gợi ý vẫn trung tính', () => {
     desktop(); setList(list(false)); paint();
     expect(badge()).toBe('Not connected');

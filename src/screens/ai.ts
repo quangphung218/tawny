@@ -55,7 +55,9 @@ onModels(() => {
   // Sự kiện tiến độ tải tới 4 lần mỗi giây: đọc bằng peekAI(), không qua aiCfg() (có thể lưu cả kho)
   const a = peekAI(); if (((ui.aiDraft || {}).stt || a.stt.provider) !== 'local-stt') return;
   const html = aiStatusBadge(a.pstatus['local-stt'], false, bundledReady(a.profiles['local-stt']?.endpoint || ''));
-  if (el.innerHTML !== html) el.innerHTML = html;
+  // So với chuỗi đã ghi lần trước, không so innerHTML: trình duyệt đọc lại <use/> thành <use></use> nên luôn khác,
+  // và mỗi lần thay node trong vùng aria-live thì trình đọc màn hình đọc lại (review #228)
+  if (el.dataset.html !== html) { el.innerHTML = html; el.dataset.html = html; }
 });
 // Bản web không có tiến trình chính để gọi API đám mây (ai/cloud.ts)
 // CLI agent (#213) chạy ở tiến trình chính qua bridge().cliLlm
