@@ -26,10 +26,17 @@ document.addEventListener('pointerdown', () => { pointer = true; }, true);
 document.addEventListener('keydown', e => { if (NAV_KEYS.has(e.key)) pointer = false; }, true);
 /** true: lần nhập gần nhất là phím điều hướng (vòng focus nên hiện). Lớp phủ đọc giá trị này lúc mở và giữ đến lúc đóng. */
 export const usingKeyboard = () => !pointer;
+/** Ô nhập chữ: ô gõ chữ, textarea, contenteditable. Các ô này có handler focusout lưu chữ (nhãn, thư mục, tiêu đề, dòng lời thoại). */
+const TEXT_ENTRY = 'textarea, [contenteditable]:not([contenteditable="false"]), input:not([type="checkbox"]):not([type="radio"]):not([type="button"]):not([type="submit"]):not([type="reset"]):not([type="range"]):not([type="color"]):not([type="file"])';
 /** Focus không cuộn trang; vòng focus chỉ hiện khi `ring` (FocusOptions.focusVisible, Chromium của Electron 44 có hỗ trợ).
-    Phần tử đang giữ focus mà vừa nhận phím (Esc) thì Chromium đã bật :focus-visible, focus() lần nữa không tắt được: blur trước. */
+    Phần tử đang giữ focus mà vừa nhận phím (Esc) thì Chromium đã bật :focus-visible, focus() lần nữa không tắt được: blur trước.
+    Không bao giờ blur ô nhập chữ đang giữ focus: focusout của nó lưu chữ gõ dở (ô nhãn lưu "sa" thành nhãn và đóng ô, #227).
+    Ô nhập chữ luôn hiện vòng khi có focus, nên giữ nguyên là đúng. */
 export function focusWith(el: HTMLElement, ring: boolean) {
-  if (!ring && document.activeElement === el) el.blur();
+  if (document.activeElement === el) {
+    if (el.matches(TEXT_ENTRY)) return;
+    if (!ring) el.blur();
+  }
   el.focus({ preventScroll: true, focusVisible: ring } as FocusOptions);
 }
 /* Ô chọn tự vẽ (core/select.ts, giữ nguyên văn prototype nên không sửa ở đó): Esc đóng danh sách, focus vẫn ở ô và Chromium

@@ -11,7 +11,7 @@ import { AudioDB } from '../data/audio-db';
 import { save, saved as savedToDisk, saveResult } from '../data/save';
 import { downloadBlob, slug } from '../core/files';
 import { minutesOf, noteById, uid } from '../data/query';
-import { syncInert } from '../overlays/focus';
+import { focusWith, syncInert, usingKeyboard } from '../overlays/focus';
 import { confirmModal, openModal } from '../overlays/modal';
 import { render } from '../router';
 import { announceFirstRun, firstRunStep } from '../screens/first-run';
@@ -61,7 +61,7 @@ function countdown(sec = 3) {
   return new Promise(resolve => {
     const root = document.createElement('div'); root.className = 'countdown'; root.setAttribute('role', 'dialog'); root.setAttribute('aria-modal', 'true'); root.setAttribute('aria-label', t('recording.countdown.label'));
     root.innerHTML = `<div class="cd-box"><span class="cd-num" aria-live="assertive">${sec}</span><span class="small">${t('recording.countdown.label')}</span><button class="btn btn-sm" type="button">${t('common.cancel')}</button></div>`;
-    document.body.appendChild(root); syncInert(); const btn = root.querySelector('button'); btn.focus();
+    document.body.appendChild(root); syncInert(); const btn = root.querySelector('button'); focusWith(btn, usingKeyboard()); // bấm Ghi bằng chuột: nút Huỷ có focus nhưng không vòng (#225)
     let left = sec; let done = false;
     const end = ok => { if (done) return; done = true; clearInterval(timer); document.removeEventListener('keydown', onKey, true); root.remove(); syncInert(); resolve(ok); };
     const onKey = e => { if (e.key === 'Escape') { e.stopPropagation(); end(false); } };

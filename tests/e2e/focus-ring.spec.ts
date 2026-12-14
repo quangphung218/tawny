@@ -166,6 +166,14 @@ for (const theme of ['light', 'dark'] as const) {
       await page.keyboard.press('Escape');
       await expect(page.locator('#palette-root')).toBeEmpty();
       await expectRing(page, palBtn(page));
+
+      // Mở bằng phím, bấm chuột vào trong bảng lệnh rồi Esc: vẫn có vòng (cách mở được nhớ từ lúc mở)
+      await page.keyboard.press('Enter');
+      await expect(page.locator('#palette-input')).toBeFocused();
+      await page.locator('#palette-input').click();
+      await page.keyboard.press('Escape');
+      await expect(page.locator('#palette-root')).toBeEmpty();
+      await expectRing(page, palBtn(page));
     });
 
     test('ô chọn tự vẽ ở Cài đặt: bấm + Esc không vòng; Tab + Space + Esc có vòng', async ({ page }) => {
