@@ -90,6 +90,9 @@ export function morph(root: Element, html: string, { animate = false }: Opts = {
         if (old.classList.contains('mascot-slot') && old.firstElementChild && old.getAttribute('data-mascot') === next.getAttribute('data-mascot')) return false;
         // Vùng do code khác điền sau khi vẽ (trạng thái quyền, dung lượng, đồng hồ đo mic…): để code đó tự cập nhật
         if (old.hasAttribute('data-keep') && next.hasAttribute('data-keep')) return false;
+        // Sơ đồ mermaid đã vẽ (#230 cùng lớp): HTML mới là khung rỗng. Giữ khung khi nguồn sơ đồ không đổi; đổi thì để làm rỗng,
+        // media/view.ts fillMedia vẽ lại khung rỗng
+        if (old.classList.contains('mermaid-box') && old.hasChildNodes() && old.getAttribute('data-mermaid') === next.getAttribute('data-mermaid')) return false;
         return true;
       },
       beforeAttributeUpdated(name, el) {
@@ -98,6 +101,12 @@ export function morph(root: Element, html: string, { animate = false }: Opts = {
         if (el instanceof HTMLAudioElement) {
           if (name === 'src') return false;
           if (name === 'data-audio-id') { el.removeAttribute('src'); delete (el as any)._filled; }
+        }
+        // Ảnh và clip trong ghi chú (#230): src cũng gắn sau khi vẽ (media/view.ts fillMedia). Giữ src để ảnh không vỡ, clip không
+        // dừng; đổi sang file khác thì bỏ src cũ để fillMedia gắn file mới.
+        if ((el instanceof HTMLImageElement || el instanceof HTMLVideoElement) && el.hasAttribute('data-media-id')) {
+          if (name === 'src') return false;
+          if (name === 'data-media-id') el.removeAttribute('src');
         }
         // Mục mở/đóng do người dùng bấm: giữ như đang thấy
         if (name === 'open' && el instanceof HTMLDetailsElement) return false;

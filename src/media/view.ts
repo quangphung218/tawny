@@ -40,16 +40,23 @@ export function onRawChanged(n: Note) {
   refreshPreview(n);
 }
 
-/** Gắn file vào ảnh và vẽ sơ đồ trong khung xem trước. Gọi sau mỗi lần vẽ màn ghi chú (router afterRender). */
+/** Gắn file vào ảnh và vẽ sơ đồ trong khung xem trước. Gọi sau mỗi lần vẽ màn ghi chú (router afterRender).
+    #230: nạp lại theo thuộc tính src, không theo cờ trên node: lần vẽ lại (Idiomorph) giữ node cũ nhưng có thể gỡ src.
+    URL của mỗi ảnh lấy từ bộ nhớ đệm của mediaURL, nên gắn lại không đọc blob lần nữa và không tạo object URL mới. */
 export async function fillMedia() {
   for (const img of $$('img[data-media-id], video[data-media-id]') as (HTMLImageElement | HTMLVideoElement)[]) {
-    if ((img as any)._filled) continue; (img as any)._filled = true;
-    const url = await mediaURL(img.dataset.mediaId!);
+    const id = img.dataset.mediaId!;
+    if (img.getAttribute('src') || (img as any)._filling === id) continue; (img as any)._filling = id;
+    const url = await mediaURL(id);
+    (img as any)._filling = null;
+    if (img.dataset.mediaId !== id) continue; // đã đổi sang ảnh khác trong lúc chờ: lần gọi sau gắn ảnh đó
     if (url) { img.src = url; continue; }
     const miss = document.createElement('span'); miss.className = 'small muted media-missing'; miss.textContent = t('media.preview.missing');
     img.replaceWith(miss);
   }
-  const boxes = ($$('.mermaid-box[data-mermaid]') as HTMLElement[]).filter(b => !(b as any)._drawn);
+  // Sơ đồ: vẽ khung đang rỗng (lần vẽ lại màn có thể làm rỗng khung đã vẽ), trừ khung đang vẽ dở
+  const boxes = ($$('.mermaid-box[data-mermaid]') as HTMLElement[]).filter(b => !(b as any)._drawing && !b.hasChildNodes());
+  boxes.forEach(b => { (b as any)._drawing = true; });
   if (boxes.length) await drawDiagrams(boxes);
 }
 
@@ -59,11 +66,11 @@ let seq = 0;
 async function drawDiagrams(boxes: HTMLElement[]) {
   if (!mermaidLib) mermaidLib = import('mermaid').then(m => { const mm = m.default; mm.initialize({ startOnLoad: false, securityLevel: 'strict', theme: document.documentElement.dataset.theme === 'dark' ? 'dark' : 'default' }); return mm; });
   let mm: any;
-  try { mm = await mermaidLib; } catch { boxes.forEach(b => { b.textContent = t('media.diagram.fail'); }); return; }
+  try { mm = await mermaidLib; } catch { boxes.forEach(b => { b.textContent = t('media.diagram.fail'); (b as any)._drawing = false; }); return; }
   for (const b of boxes) {
-    (b as any)._drawn = true;
     try { const { svg } = await mm.render('tawny-mmd-' + (++seq), b.dataset.mermaid); b.innerHTML = svg; b.classList.add('is-drawn'); }
     catch { b.textContent = t('media.diagram.fail'); b.classList.add('is-failed'); document.querySelectorAll('[id^="dtawny-mmd-"]').forEach(x => x.remove()); }
+    (b as any)._drawing = false;
   }
 }
 

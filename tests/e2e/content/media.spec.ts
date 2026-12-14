@@ -344,3 +344,53 @@ test('MED-15 quay màn hình khi đang ghi: bấm lần nữa để dừng, lưu
   await expect.poll(async () => (await shots()).length, { timeout: 10_000 }).toBe(2);
   expect((await shots())[1].kind).toBe('video');
 });
+
+/* #230: vẽ lại cùng màn (Idiomorph) giữ node <img> nhưng gỡ src theo markup mới. Sau thêm nhãn, đổi thư mục, bấm lại tab
+   Ghi chú của tôi đang mở, ảnh phải còn src và vẽ được. Object URL dùng lại, không tạo mới mỗi lần vẽ. */
+test('MED-16 ảnh trong ghi chú còn hiện sau thêm nhãn, đổi thư mục, bấm lại tab đang mở', async ({ page }) => {
+  await openApp(page, { settings: BASE_SETTINGS });
+  await page.goto('/#/note/' + NOTE);
+  await page.evaluate(() => { const w = window as any; w.__urls = 0; const f = URL.createObjectURL; URL.createObjectURL = (b: any) => { w.__urls++; return f.call(URL, b); }; });
+  await sendImage(page, 'paste');
+  await expect.poll(() => loaded(page)).toEqual([40]);
+  const src = await previewImgs(page).first().getAttribute('src');
+  expect(src).toMatch(/^blob:/);
+  const kept = async (step: string) => {
+    await expect.poll(() => previewImgs(page).first().getAttribute('src'), { message: step }).toBe(src);
+    await expect.poll(() => loaded(page), { message: step }).toEqual([40]);
+  };
+  // Thêm nhãn
+  await page.locator('.meta-row [data-action="add-tag"]').click();
+  await page.locator('.meta-row [data-tag-edit]').pressSequentially('demo');
+  await page.keyboard.press('Enter');
+  await expect(page.locator('.meta-row')).toContainText('demo');
+  await kept('add tag');
+  // Đổi thư mục: menu ⋯ › Chuyển vào thư mục › thư mục chưa chọn
+  await page.locator('.toolbar [data-action="open-note-menu"]').click();
+  const parent = page.locator('.menu[data-level="0"] [data-action="move-note"]');
+  const box = (await parent.boundingBox())!;
+  await parent.hover({ position: { x: box.width - 6, y: box.height / 2 } });
+  await page.locator('.menu[data-level="1"] [data-action="note-folder-pick"][aria-checked="false"]').first().click();
+  await kept('change folder');
+  // Bấm lại tab Ghi chú của tôi đang mở
+  await page.locator('[data-action="note-tab"][data-value="mine"]').click();
+  await kept('click active tab');
+  expect(await page.evaluate(() => (window as any).__urls)).toBe(1);
+});
+
+test('MED-17 sơ đồ mermaid trong ghi chú còn hiện sau thêm nhãn và bấm lại tab đang mở (#230 cùng lớp)', async ({ page }) => {
+  await openApp(page, { settings: BASE_SETTINGS });
+  await page.goto('/#/note/' + NOTE);
+  await area(page).click();
+  await page.keyboard.press('ControlOrMeta+End');
+  await area(page).pressSequentially('\n```mermaid\ngraph TD\nA[Plan] --> B[Ship]\n```\n');
+  await expect(page.locator('.mermaid-box svg')).toBeVisible({ timeout: 15_000 });
+  await page.locator('.meta-row [data-action="add-tag"]').click();
+  await page.locator('.meta-row [data-tag-edit]').pressSequentially('demo');
+  await page.keyboard.press('Enter');
+  await expect(page.locator('.meta-row')).toContainText('demo');
+  await expect(page.locator('.mermaid-box svg')).toBeVisible();
+  await expect(page.locator('.mermaid-box svg')).toContainText('Ship');
+  await page.locator('[data-action="note-tab"][data-value="mine"]').click();
+  await expect(page.locator('.mermaid-box svg')).toContainText('Ship');
+});
