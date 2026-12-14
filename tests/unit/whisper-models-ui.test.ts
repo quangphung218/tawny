@@ -64,7 +64,7 @@ describe('nhập file model (#129)', () => {
     [{ result: 'ok', file: 'ggml-tiny.bin', used: false }, 'ggml-tiny.bin imported.'],
     [{ result: 'checksum', file: 'ggml-tiny.bin', used: false }, 'does not match the expected file'],
     [{ result: 'unknown', file: 'notes.bin', used: false }, 'notes.bin is not a speech model'],
-    [{ result: 'exists', file: 'ggml-tiny.bin', used: false }, 'already on this computer'],
+    [{ result: 'exists', file: 'ggml-tiny.bin', used: false }, 'ggml-tiny.bin is already installed.'],
     [{ result: 'error', file: 'ggml-tiny.bin', used: false }, 'Could not copy ggml-tiny.bin'],
     [{ result: 'busy', file: 'ggml-tiny.bin', used: false }, 'Try again when it finishes'],
   ])('kết quả %o: báo đúng', async (reply, msg) => {

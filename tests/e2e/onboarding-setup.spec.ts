@@ -68,7 +68,7 @@ test('chưa có AI, Ollama đang chạy: bấm Tóm tắt thì hộp Chưa có A
   await page.locator('[data-action="enhance"]').first().click();
   const modal = page.locator('.modal');
   await expect(modal.locator('#modal-title')).toHaveText('No AI set up for summaries');
-  await modal.getByRole('button', { name: 'Find AI on this computer' }).click();
+  await modal.getByRole('button', { name: 'Find Ollama, LM Studio' }).click();
   await expect(modal.locator('[data-action="ai-quick-pick"]')).toHaveText(['qwen2.5:7b', 'llama3.1:8b']);
   await modal.getByRole('button', { name: 'llama3.1:8b' }).click();
   await expect(modal.locator('#ai-quick')).toContainText('Summaries use Ollama · llama3.1:8b.');
@@ -87,7 +87,7 @@ test('chưa có AI, không có Ollama: bấm Tóm tắt thì hộp Chưa có AI,
   await expect(modal.locator('[data-action="sum-after-pick"]')).toHaveAttribute('aria-disabled', 'true');
   await modal.getByRole('button', { name: 'Make a quick summary' }).click();
 
-  await expect(page.locator('.enh-local')).toContainText('Quick on-device summary, no AI used.');
+  await expect(page.locator('.enh-local')).toContainText('Quick summary, no AI used.');
   await expect(page.locator('.enhanced')).toContainText('Nhóm thống nhất dồn ngân sách quý 4 sang kênh đối tác.');
   await page.goto('/#/tasks');
   await expect(page.locator('#view')).toContainText('Lan sẽ gửi báo giá đối tác trước thứ sáu.');

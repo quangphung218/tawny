@@ -235,7 +235,7 @@ describe('Cài đặt: Tách người nói', () => {
     expect(sw).not.toBeNull();
     expect(sw.dataset.action).toBe('setting-toggle');
     expect(sw.checked).toBe(false);
-    expect(sw.closest('label')!.textContent).toContain('Runs on this Mac after recording, adds a few minutes for long meetings');
+    expect(sw.closest('label')!.textContent).toContain('Runs after recording, adds a few minutes for long meetings');
   });
 
   it('bản web không có công tắc', () => {

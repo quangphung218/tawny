@@ -1,4 +1,4 @@
-import { applyConnect, blockedModelText, isLocalLLM, llmLabel, modelLock, profileOf, provList, provOf, corsHelp, sttLabel, testProvider } from '../ai/providers';
+import { applyConnect, blockedModelText, endpointHint, isLocalLLM, llmLabel, modelLock, profileOf, provList, provOf, sttLabel, testProvider } from '../ai/providers';
 import { aiCfg } from '../config/ai';
 import { effectivePrompt, isDefaultPrompt } from '../ai/prompts';
 import { CLI_DEFAULT_MODEL, isCli, isRemoteModel, REMOTE_HOST_LABEL } from '../config/defaults';
@@ -15,6 +15,7 @@ import { keyMask, keysInKeychain, keyUnreadable } from '../platform/secrets';
 import { aiPage, render } from '../router';
 import { getLocale, LANGUAGE_NAMES, t } from '../i18n';
 import { hasModelManager, modelsTableHtml } from '../desktop/whisper-models';
+import { models, onModels } from '../desktop/model-status';
 import { agentsAvailable, agentsSection } from '../agents/view';
 import { diarizeStatusHtml } from '../desktop/diarize-models';
 
@@ -35,12 +36,27 @@ export let aiKeyVisible = { stt: false, llm: false };
 const aiChecking = { stt: false, llm: false };
 
 /* ---------- Màn Model AI ---------- */
-function aiStatusBadge(st, checking = false) {
+function aiStatusBadge(st, checking = false, ready = false) {
   if (checking) return `<span class="badge badge-soon">${icon('refresh', 'icon icon-sm')}${t('aiScreen.status.checking')}</span>`;
+  if (!st && ready) return `<span class="badge badge-done">${icon('check', 'icon icon-sm')}${t('aiScreen.status.ready')}</span>`;
   if (!st) return `<span class="badge badge-later">${icon('clock', 'icon icon-sm')}${t('aiScreen.status.notConnected')}</span>`;
   if (!st.ok) return `<span class="badge badge-raw">${icon('alert', 'icon icon-sm')}${t('aiScreen.status.error')}</span>`;
   return `<span class="badge badge-done">${icon('check', 'icon icon-sm')}${Array.isArray(st.models) ? t('aiScreen.status.connectedModels', { count: st.models.length }) : t('aiScreen.status.connected')}</span>`;
 }
+/** Thẻ whisper.cpp (#226): bản có sẵn (có binary, ô địa chỉ trống hay mặc định) và đã có model thì "Sẵn sàng", không chờ lần chép lời
+    đầu. Server chạy theo nhu cầu (#88) nên chưa chạy không phải lỗi. Server người dùng tự chạy thì vẫn chờ bấm Kết nối. */
+export function bundledReady(endpoint: string) {
+  const b = bundledWhisper();
+  return !!b && isDefaultWhisper(endpoint, b) && !!models.list?.ready;
+}
+// Danh sách model đọc xong sau khi màn đã vẽ (hay vừa tải hay xoá model): chỉ vá nhãn trạng thái, không vẽ lại màn (chữ đang gõ còn nguyên)
+onModels(() => {
+  const el = $('#ai-stt-status'); if (!el || aiChecking.stt) return;
+  const p = provOf('stt'); const did = (ui.aiDraft || {}).stt; const shown = did && did !== p.id ? null : p;
+  if (!shown || shown.id !== 'local-stt') return;
+  const html = aiStatusBadge(aiCfg().pstatus[shown.id], false, bundledReady(profileOf(shown).endpoint));
+  if (el.innerHTML !== html) el.innerHTML = html;
+});
 // Bản web không có tiến trình chính để gọi API đám mây (ai/cloud.ts)
 // CLI agent (#213) chạy ở tiến trình chính qua bridge().cliLlm
 const needsDesktop = p => (isCli(p.id) ? !cliBridge() : p.flow === 'cloud' && !bridge()?.ai);
@@ -102,13 +118,13 @@ export function renderAI() {
     const connectBtn = `<button type="button" class="btn" data-action="ai-test" data-slot="${esc(slot)}"${needsDesktop(p) ? ` disabled aria-describedby="ai-${esc(slot)}-connect-why"` : ''}${checking ? ' aria-busy="true" aria-disabled="true"' : ''}>${icon(checking ? 'refresh' : 'link', 'icon icon-sm')}${checking ? t('aiScreen.connect.checking') : cfg.pstatus[p.id] ? t('aiScreen.connect.again') : t('aiScreen.connect.button')}</button>${needsDesktop(p) ? `<span class="small muted" id="ai-${esc(slot)}-connect-why">${t('aiScreen.connect.needsDesktop')}</span>` : ''}`;
     return `<section class="card ai-slot" aria-labelledby="ai-${esc(slot)}-title">
       <div class="ai-slot-head"><div class="od-stack" style="--od-gap:2px"><h2 id="ai-${esc(slot)}-title">${title}</h2><span class="small muted">${sub}</span></div>
-        <span class="od-stack" style="--od-gap:4px;align-items:flex-end"><span aria-live="polite">${aiStatusBadge(st, checking)}</span>${isActive ? '' : `<span class="small muted od-nowrap">${t('aiScreen.notApplied')}</span>`}</span></div>
+        <span class="od-stack" style="--od-gap:4px;align-items:flex-end"><span aria-live="polite"${p.id === 'local-stt' ? ' id="ai-stt-status"' : ''}>${aiStatusBadge(st, checking, p.id === 'local-stt' && bundledReady(prof.endpoint))}</span>${isActive ? '' : `<span class="small muted od-nowrap">${t('aiScreen.notApplied')}</span>`}</span></div>
       <ol class="ai-steps"><li><strong>${t('aiScreen.chooseProvider')}</strong></li></ol>
       <div class="provider-grid" role="radiogroup" aria-label="${t('aiScreen.providerGroup', { title })}">${list.map(x => `<button type="button" class="option-card ${x.id === p.id ? 'is-selected' : ''} ${lo && x.flow === 'cloud' ? 'is-locked' : ''}" role="radio" aria-checked="${x.id === p.id}" data-action="ai-provider" data-slot="${esc(slot)}" data-value="${esc(x.id)}"><strong>${x.name}${x.id === active.id ? ` <span class="in-use-tag">${t('aiScreen.inUseTag')}</span>` : ''}</strong><span>${x.desc}</span>${lo && x.flow === 'cloud' ? `<span class="badge flow-badge badge-later">${icon('lock-open', 'icon icon-xs')}${t('aiScreen.locked')}</span>` : flowBadge(x.flow)}</button>`).join('')}</div>
       <form class="ai-form" data-form="ai" data-slot="${esc(slot)}" data-provider="${esc(p.id)}" novalidate>
         ${p.id === 'browser' ? '' : `<ol class="ai-steps" start="2"><li><strong>${t('aiScreen.connect.button')}</strong></li></ol>`}
         ${p.key ? `<div class="field" data-field="key"><label for="ai-${esc(slot)}-key">API key${prof.hasKey ? '' : '<span class="req" aria-hidden="true">*</span>'}</label><div class="key-row"><input class="input" id="ai-${esc(slot)}-key" name="key" type="${aiKeyVisible[slot] ? 'text' : 'password'}" value="" autocomplete="off"${prof.hasKey ? '' : ' aria-required="true"'} aria-describedby="ai-${esc(slot)}-key-hint ai-${esc(slot)}-key-err" placeholder="${prof.hasKey ? t('aiScreen.key.saved', { mask: esc(keyMask(aiCfg().profiles, p.id)) }) : t('aiScreen.key.paste', { provider: esc(p.name) })}"><button type="button" class="btn btn-icon" data-action="ai-key-toggle" data-slot="${esc(slot)}" aria-label="${aiKeyVisible[slot] ? t('aiScreen.key.hide') : t('aiScreen.key.show')}">${icon(aiKeyVisible[slot] ? 'x' : 'search', 'icon icon-sm')}</button>${prof.hasKey ? `<button type="button" class="btn" data-action="ai-key-remove" data-slot="${esc(slot)}" data-provider="${esc(p.id)}">${icon('trash', 'icon icon-sm')}${t('aiScreen.key.remove')}</button>` : ''}</div><span class="hint" id="ai-${esc(slot)}-key-hint">${prof.hasKey ? `${esc(prof.hint)}. ` : keyUnreadable(p.id) ? `<strong data-key-unreadable>${t('aiScreen.key.unreadable')}</strong> ` : ''}${keysInKeychain() ? t('aiScreen.key.keychain') : isDesktop() ? t('aiScreen.key.desktop') : t('aiScreen.key.web')}</span><span class="error" id="ai-${esc(slot)}-key-err">${icon('alert', 'icon icon-sm')}<span data-key-err>${t('aiScreen.key.required', { provider: esc(p.name) })}</span></span></div>` : ''}
-        ${p.endpoint ? `<div class="field"><label for="ai-${esc(slot)}-endpoint">${t('aiScreen.endpoint')}</label><input class="input" id="ai-${esc(slot)}-endpoint" name="endpoint" value="${esc(prof.endpoint)}" placeholder="${esc(bundledDefault ? shownWhisperURL(bundledWhisper()) : p.endpoint)}"><span class="hint">${corsHelp(p.id)}</span></div>` : ''}
+        ${p.endpoint ? `<div class="field"><label for="ai-${esc(slot)}-endpoint">${t('aiScreen.endpoint')}</label><input class="input" id="ai-${esc(slot)}-endpoint" name="endpoint" value="${esc(prof.endpoint)}" placeholder="${esc(bundledDefault ? shownWhisperURL(bundledWhisper()) : p.endpoint)}"><span class="hint">${endpointHint(p.id, prof.endpoint)}</span></div>` : ''}
         ${st && !st.ok ? `<div class="ai-err" role="alert">${icon('alert', 'icon icon-sm')}<div>${st.error}</div></div>` : st && st.ok && st.info ? `<p class="small muted">${esc(st.info)}</p>` : ''}
         ${p.id === 'browser' ? '' : `<ol class="ai-steps" start="3"><li><strong>${p.id === 'local-stt' ? t('aiScreen.modelLabel') : t('aiScreen.chooseModel')}</strong></li></ol>`}
         ${modelField}

@@ -36,7 +36,8 @@ describe('desktop: Xoá toàn bộ dữ liệu', () => {
     expect(data.querySelector('[data-action="wipe-all"].btn-danger')).not.toBeNull();
     expect(data.querySelector('[data-action="reset-data"]')).toBeNull();
     expect(data.textContent).toContain('Delete all data');
-    expect(data.textContent).toContain('Notes, transcripts, recordings and settings on this Mac');
+    expect(data.textContent).toContain('Notes, transcripts, recordings and settings');
+    expect(data.textContent).not.toContain('on this Mac');
     expect(data.textContent).not.toContain('demo data');
   });
 

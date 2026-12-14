@@ -133,7 +133,7 @@ test('MED-06 Cài đặt › Xoá ảnh xoá cả kho; link trong chữ giữ, k
   await confirmDanger(page);
   await expect.poll(() => mediaCount(page)).toBe(0);
   await page.goto('/#/note/' + NOTE);
-  await expect(page.locator('.media-preview .media-missing')).toHaveText('Image not found on this device.');
+  await expect(page.locator('.media-preview .media-missing')).toHaveText('Image not found.');
   expect((await noteOf(page, NOTE)).raw).toMatch(/media:m-/);
 });
 

@@ -51,7 +51,7 @@ test('mở app không dò agent; Model AI liệt kê agent tìm thấy kèm vers
   expect(versionCalls()).toBe(0);
   await page.evaluate(() => { location.hash = '#/settings/ai'; });
   const sec = page.locator('[data-agents]');
-  await expect(sec.getByRole('heading', { name: 'Local agents' })).toBeVisible();
+  await expect(sec.getByRole('heading', { name: 'Coding agents' })).toBeVisible();
   await expect(sec.locator('[data-agent="claude"]')).toContainText('Found · 1.2.3 (Fake Agent)');
   await expect(sec.locator('[data-agent="codex"]')).toContainText('Not found');
   await expect(sec.locator('[data-agent="codex"]')).toContainText('npm install -g @openai/codex');

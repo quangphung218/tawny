@@ -43,26 +43,26 @@ describe('desktop: Model AI, Cài đặt, Ghi âm', () => {
   });
   it('chính sách quyền riêng tư: key ở Keychain, không nhắc trình duyệt', () => {
     expect(policyText()).not.toMatch(BROWSER);
-    expect(policyText()).toContain('API key: Stored in this Mac’s Keychain');
+    expect(policyText()).toContain('API key: Stored in Keychain, sent only to the matching provider.');
   });
-  it('desktop không có Keychain: key vẫn chỉ lưu trên máy', () => {
+  it('desktop không có Keychain: key chỉ gửi cho đúng nhà cung cấp', () => {
     delete (window as any).tawny; desktop({ keychain: false });
     expect(policyText()).not.toMatch(BROWSER);
-    expect(policyText()).toContain('API key: Stored only on this Mac');
+    expect(policyText()).toContain('API key: Sent only to the matching provider.');
   });
   it('ô API key ở Model AI ghi Keychain', () => {
     withCloudLlm();
     const t = text(renderAI());
-    expect(t).toContain('Stored in this Mac’s Keychain.');
+    expect(t).toContain('Stored in Keychain.');
     expect(t).not.toMatch(/chỉ trong trình duyệt|only in the browser/i);
   });
-  it('Cài đặt: môi trường chạy, bộ nhớ, privacy-note, lịch trên máy Mac thay lịch mô phỏng', () => {
+  it('Cài đặt: môi trường chạy, bộ nhớ, privacy-note, lịch macOS thay lịch mô phỏng', () => {
     const t = text(renderSettings());
-    expect(t).toContain('Running: Tawny app on this Mac.');
+    expect(t).toContain('Running: Tawny for macOS.');
     expect(t).toContain('App storage');
     expect(t).not.toContain('Browser storage');
     expect(t).not.toMatch(/máy chủ Google|Google’s servers/);
-    expect(t).toContain('Mac calendar');
+    expect(t).toContain('macOS Calendar');
     expect(t).not.toContain('Create notes from your calendar · simulated');
     expect(t).not.toContain('Microsoft 365 and Exchange · simulated');
   });

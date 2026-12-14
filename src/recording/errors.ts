@@ -29,14 +29,14 @@ export function micProblemModal(kind, noteId) {
 
 /* ---------- Bước 1: giải thích trước khi trình duyệt hỏi quyền ---------- */
 export function permExplainModal(noteId) {
-  // Desktop: quyền micro do macOS hỏi và quản lý, file nằm trong dữ liệu của app
+  // Desktop: quyền micro do macOS hỏi và quản lý, file nằm trong dữ liệu của app. Bỏ dòng "file chỉ lưu trên máy" (#222): app chạy trên máy sẵn
   const [where, off, next] = isDesktop()
-    ? [t('recording.explain.whereDesktop'), t('recording.explain.offDesktop'), t('recording.explain.nextDesktop')]
+    ? ['', t('recording.explain.offDesktop'), t('recording.explain.nextDesktop')]
     : [t('recording.explain.whereWeb'), t('recording.explain.offWeb'), t('recording.explain.nextWeb')];
   openModal({ title: t('recording.explain.title'), body: `<div class="od-row-top" style="--od-gap:16px">${mascot('listening', 'mascot-sm')}<div class="od-stack" style="--od-gap:12px">
       <ul class="perm-list">
         <li>${icon('mic', 'icon icon-sm')}<span>${t('recording.explain.mic')}</span></li>
-        <li>${icon('lock-open', 'icon icon-sm')}<span>${where}</span></li>
+        ${where ? `<li>${icon('lock-open', 'icon icon-sm')}<span>${where}</span></li>` : ''}
         <li>${icon('settings', 'icon icon-sm')}<span>${off}</span></li>
       </ul>
       <p class="small muted">${next}</p></div></div>`,

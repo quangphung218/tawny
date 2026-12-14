@@ -7,7 +7,7 @@ const vi: AreaShape<'firstRun'> = {
   'sample.text': 'Đang xem {count} ghi chú mẫu. Ghi chú bạn tự tạo sẽ không bị xoá.',
   'sample.clear': 'Xoá dữ liệu mẫu',
   'model.label': 'Model chép lời',
-  'model.text': 'Tạo lời thoại cần model chép lời trên máy. Tải model nên dùng (~{size} MB) một lần.',
+  'model.text': 'Tạo lời thoại cần một model chép lời. Tải model nên dùng (~{size} MB) một lần.',
   'model.getting': 'Đang tải model chép lời… {pct}%',
   'model.failed': 'Tải bị dừng. Bấm tải tiếp: tải từ chỗ đã dừng.',
   'model.get': 'Tải về',
