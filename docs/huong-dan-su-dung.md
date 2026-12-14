@@ -590,6 +590,8 @@ Nút **Mẫu** trong ghi chú hiện mẫu và lý do chọn, ví dụ "Mẫu: H
 
 **Màn Ghi chú.** Gõ vào ô "Tìm theo tiêu đề, nội dung, người tham dự…". Để lọc thêm, chọn **Tất cả**, **Chưa tóm tắt**, **Đã tóm tắt** hoặc **Có việc mở**. Cũng có thể lọc theo thư mục ở thanh bên và theo nhãn ở dải chip dưới dải lọc. Ô tìm cũng khớp theo tên nhãn. Bấm **Xoá bộ lọc** để xem lại tất cả.
 
+Ô tìm và Tìm nhanh hiện ghi chú có đủ mọi từ đã gõ, theo thứ tự bất kỳ. Ví dụ, `linda screenshots` tìm thấy "Linda will send the screenshots". Để tìm đúng một cụm, đặt cụm đó trong ngoặc kép: `"send the screenshots"`.
+
 **Tìm nhanh.** Ở bất cứ đâu, nhấn ⌘K hoặc bấm **Tìm nhanh** ở thanh bên. Gõ để tìm ghi chú, việc cần làm hoặc lệnh. Ví dụ, gõ "tạo" để thấy lệnh Tạo ghi chú mới. Dùng mũi tên lên, xuống để chọn. Nhấn Enter để mở, Esc để đóng.
 
 ## Phím tắt

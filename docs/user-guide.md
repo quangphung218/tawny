@@ -505,6 +505,8 @@ The **Template** button in the note shows the template and the reason for the ch
 
 The **Notes** screen searches titles, content, participants, and tags. Its filters are All, Not summarised, Summarised, Has open items, folder, and tag.
 
+Search and Quick find show notes that contain every word you type, in any order. For example, `linda screenshots` finds "Linda will send the screenshots". To find an exact phrase, put it in quotes: `"send the screenshots"`.
+
 To open Quick find, press ⌘K or click **Quick find** in the sidebar. Quick find shows notes, action items, and commands. Use the arrow keys to move, Enter to open, and Esc to close.
 
 ## Keyboard shortcuts
