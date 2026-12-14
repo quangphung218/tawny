@@ -25,8 +25,43 @@ env:
   WHISPER_MODEL: none
 
 jobs:
+  # #242: a tag must point to a commit that CI already passed on main (a push run of .github/workflows/ci.yml with
+  # conclusion success; jobs that a path filter skips do not change that). Otherwise stop here, before the 75-minute build.
+  # There is no way to skip this check. Tag pushed before CI finished: wait for the green CI run, then re-run this workflow.
+  # Run workflow on a branch (dry run, no publish) has nothing to check and passes.
+  ci-green:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      actions: read
+      contents: read
+    steps:
+      - name: CI passed on the tagged commit
+        if: github.ref_type == 'tag'
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          # Tag → commit: an annotated tag points to a tag object first
+          obj=$(gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/$GITHUB_REF_NAME" --jq '.object.type + " " + .object.sha')
+          type=${obj%% *}; sha=${obj#* }
+          if [ "$type" = tag ]; then sha=$(gh api "repos/$GITHUB_REPOSITORY/git/tags/$sha" --jq '.object.sha'); fi
+          # An empty head_sha would match every run: refuse anything that is not a full commit SHA
+          if ! [[ "$sha" =~ ^[0-9a-f]{40}$ ]]; then echo "::error::cannot resolve tag $GITHUB_REF_NAME to a commit (got '$obj')"; exit 1; fi
+          # build checks out GITHUB_SHA: it must be the commit that is checked here (the tag was not moved after the push)
+          if [ "$sha" != "$GITHUB_SHA" ]; then echo "::error::tag $GITHUB_REF_NAME points to $sha, this run builds $GITHUB_SHA; push the tag again"; exit 1; fi
+          echo "tag $GITHUB_REF_NAME → commit $sha"
+          n=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/ci.yml/runs?head_sha=$sha&branch=main&event=push&status=success" --jq '.total_count')
+          if ! [ "$n" -ge 1 ] 2> /dev/null; then
+            echo "::error::no successful CI run (ci.yml, push to main) for commit $sha of tag $GITHUB_REF_NAME; tag a commit of main that passed CI, or re-run this workflow after CI is green"
+            exit 1
+          fi
+          echo "$n successful CI run(s) on main for $sha"
+
   build:
     name: build (${{ matrix.os }})
+    needs: ci-green
     permissions:
       contents: read
     strategy:
@@ -133,8 +168,8 @@ jobs:
           for g in 'Tawny-*-mac-arm64.dmg' 'Tawny-*-mac-arm64.zip' 'Tawny-*-linux-x64.AppImage' 'Tawny-*-linux-x64.deb' 'Tawny-*-win-x64.exe' '*.blockmap'; do compgen -G "$g" > /dev/null || { echo "::error::missing $g"; exit 1; }; done
       # macOS updater (#198, electron/update-key.ts): sign the exact bytes of latest-mac.yml with the Ed25519 key, upload
       # latest-mac.yml.sig with the release. The app installs only when the signature matches its built-in public key.
-      # Without the secret: a warning, and the release still goes out (macOS copies only announce it). The secret is in this
-      # step's env only.
+      # Without the secret on a v* tag: the step fails and no release is made (#242); a release without latest-mac.yml.sig
+      # would stop macOS copies from updating themselves. The secret is in this step's env only.
       - name: Sign latest-mac.yml
         env:
           TAWNY_UPDATE_SIGNING_KEY: ${{ secrets.TAWNY_UPDATE_SIGNING_KEY }}

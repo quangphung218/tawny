@@ -168,14 +168,36 @@ describe('scripts/sign-update-feed.mjs (release.yml, job publish)', () => {
     const body = k.privPem.split('\n')[1];
     expect(r.stdout + r.stderr).not.toContain(body);
   });
-  it('thiếu secret: ::warning::, không có .sig, thoát 0 (release vẫn ra)', () => {
+  it('thiếu secret ngoài release (chạy tay, branch, tag không phải v*): ::warning::, không có .sig, thoát 0', () => {
     tree(k.pubPem);
-    for (const env of [{}, { TAWNY_UPDATE_SIGNING_KEY: '' }, { TAWNY_UPDATE_SIGNING_KEY: '  \n' }] as Record<string, string>[]) {
+    for (const ref of [undefined, 'refs/heads/main', 'refs/heads/v2', 'refs/tags/nightly', 'refs/pull/1/merge']) {
+      for (const key of [undefined, '', '  \n']) {
+        const env: Record<string, string> = {};
+        if (ref !== undefined) env.GITHUB_REF = ref;
+        if (key !== undefined) env.TAWNY_UPDATE_SIGNING_KEY = key;
+        const r = run(env);
+        expect(r.status, `${ref} ${JSON.stringify(key)}`).toBe(0);
+        expect(r.stdout).toMatch(/^::warning::TAWNY_UPDATE_SIGNING_KEY is not set/);
+        expect(existsSync(path.join(dir, 'latest-mac.yml.sig'))).toBe(false);
+      }
+    }
+  });
+  it('thiếu secret khi release tag v* (#242): ::error::, thoát 1, không có .sig', () => {
+    tree(k.pubPem);
+    for (const key of [undefined, '', '  \n']) {
+      const env: Record<string, string> = { GITHUB_REF: 'refs/tags/v0.3.2' };
+      if (key !== undefined) env.TAWNY_UPDATE_SIGNING_KEY = key;
       const r = run(env);
-      expect(r.status).toBe(0);
-      expect(r.stdout).toMatch(/^::warning::TAWNY_UPDATE_SIGNING_KEY is not set/);
+      expect(r.status, JSON.stringify(key)).toBe(1);
+      expect(r.stdout).toMatch(/^::error::TAWNY_UPDATE_SIGNING_KEY is not set for the release of refs\/tags\/v0\.3\.2/);
       expect(existsSync(path.join(dir, 'latest-mac.yml.sig'))).toBe(false);
     }
+  });
+  it('release tag v* có secret đúng: vẫn ký và thoát 0', () => {
+    tree(k.pubPem);
+    const r = run({ GITHUB_REF: 'refs/tags/v0.3.2', TAWNY_UPDATE_SIGNING_KEY: k.privPem });
+    expect(r.status, r.stdout + r.stderr).toBe(0);
+    expect(existsSync(path.join(dir, 'latest-mac.yml.sig'))).toBe(true);
   });
   it('khoá secret không khớp khoá nhúng trong app: ::error::, thoát 1, không để lại .sig', () => {
     tree(k.pubPem);

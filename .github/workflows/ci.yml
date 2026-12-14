@@ -21,19 +21,20 @@ env:
   TZ: Asia/Ho_Chi_Minh
 
 jobs:
-  # Docs-only PRs (docs/** except the prototype docs/spec/**, *.md) skip e2e. Pushes to main always run everything.
-  # e2e-electron (macOS minutes cost 10x on this private repo) runs on PRs only when the main process, native helper,
-  # build scripts, dependencies or Electron specs change.
+  # Docs-only PRs (docs/** except the prototype docs/spec/**, *.md) skip e2e-web and e2e-electron. Pushes to main always run
+  # everything. e2e-electron runs on every other PR too (#247): renderer-only changes in src/ can break the desktop app, and
+  # macOS runners are free on this public repo. package-smoke keeps its own filter (3 OSes, the most expensive job).
   changes:
     runs-on: ubuntu-latest
     outputs:
       e2e: ${{ github.event_name != 'pull_request' || steps.code.outputs.code == 'true' || steps.spec.outputs.spec == 'true' }}
-      electron: ${{ github.event_name != 'pull_request' || steps.electron.outputs.electron == 'true' }}
       package: ${{ github.event_name != 'pull_request' || steps.package.outputs.package == 'true' }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
       - id: code
-        uses: dorny/paths-filter@v3
+        uses: dorny/paths-filter@0e4a8c6effa4802afeda77dc8d303f8176d7dfad # v3.0.4
         with:
           predicate-quantifier: every
           filters: |
@@ -42,25 +43,13 @@ jobs:
               - '!docs/**'
               - '!**/*.md'
       - id: spec
-        uses: dorny/paths-filter@v3
+        uses: dorny/paths-filter@0e4a8c6effa4802afeda77dc8d303f8176d7dfad # v3.0.4
         with:
           filters: |
             spec:
               - 'docs/spec/**'
-      - id: electron
-        uses: dorny/paths-filter@v3
-        with:
-          filters: |
-            electron:
-              - 'electron/**'
-              - 'native/**'
-              - 'scripts/**'
-              - 'package.json'
-              - 'package-lock.json'
-              - 'electron-builder.yml'
-              - 'tests/e2e/electron/**'
       - id: package
-        uses: dorny/paths-filter@v3
+        uses: dorny/paths-filter@0e4a8c6effa4802afeda77dc8d303f8176d7dfad # v3.0.4
         with:
           filters: |
             package:
@@ -74,11 +63,19 @@ jobs:
     # Fake test keys are allowlisted in .gitleaks.toml; anything else key-shaped fails the build.
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+      # #241: check the archive against the SHA-256 in gitleaks_8.30.1_checksums.txt of the release before it runs.
+      # Download to RUNNER_TEMP, so the scan of the checkout does not see the archive or the binary.
       - name: gitleaks
         run: |
-          curl -sSfL https://github.com/gitleaks/gitleaks/releases/download/v8.30.1/gitleaks_8.30.1_linux_x64.tar.gz | tar -xz gitleaks
-          ./gitleaks dir . --no-banner --redact
+          cd "$RUNNER_TEMP"
+          curl -sSfLo gitleaks.tar.gz https://github.com/gitleaks/gitleaks/releases/download/v8.30.1/gitleaks_8.30.1_linux_x64.tar.gz
+          echo "551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb  gitleaks.tar.gz" | sha256sum -c -
+          tar -xzf gitleaks.tar.gz gitleaks
+          cd "$GITHUB_WORKSPACE"
+          "$RUNNER_TEMP/gitleaks" dir . --no-banner --redact
 
   check:
     runs-on: ubuntu-latest
@@ -86,8 +83,10 @@ jobs:
     env:
       ELECTRON_SKIP_BINARY_DOWNLOAD: 1
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version: ${{ env.NODE_VERSION }}
           cache: npm
@@ -116,8 +115,10 @@ jobs:
     env:
       ELECTRON_SKIP_BINARY_DOWNLOAD: 1
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version: ${{ env.NODE_VERSION }}
           cache: npm
@@ -125,7 +126,7 @@ jobs:
       - id: pw
         run: echo "version=$(node -p "require('@playwright/test/package.json').version")" >> "$GITHUB_OUTPUT"
       - id: pw-cache
-        uses: actions/cache@v4
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
         with:
           path: ~/.cache/ms-playwright
           key: playwright-${{ runner.os }}-${{ steps.pw.outputs.version }}-chromium
@@ -141,7 +142,7 @@ jobs:
       # GA-08/GA-17 (meter level) are skipped on CI until #103: they stayed red even with a retry.
       - run: npm run test:e2e:web -- --shard=${{ matrix.shard }}/3 --retries=1
       - if: failure()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: playwright-report-web-${{ matrix.shard }}
           path: |
@@ -151,25 +152,28 @@ jobs:
 
   # Electron specs need macOS; specs that need whisper.cpp or diarization models skip themselves.
   e2e-electron:
+    # Same condition as e2e-web (#247). Not a required check (#242): a cancelled or missing macOS runner would block merges.
     needs: changes
-    if: needs.changes.outputs.electron == 'true'
+    if: needs.changes.outputs.e2e == 'true'
     # macos-14 is refused on this repo ("The configuration 'macos-14-arm64-us-xl' is not supported")
     runs-on: macos-15
     timeout-minutes: 30
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version: ${{ env.NODE_VERSION }}
           cache: npm
-      - uses: actions/cache@v4
+      - uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
         with:
           path: ~/Library/Caches/electron
           key: electron-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('package-lock.json') }}
       - run: npm ci
       - run: npm run test:e2e:electron -- --retries=1
       - if: failure()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: playwright-report-electron
           path: |

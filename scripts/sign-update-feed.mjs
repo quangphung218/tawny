@@ -4,7 +4,9 @@
    Khoá bí mật Ed25519 (PEM PKCS#8) lấy từ biến TAWNY_UPDATE_SIGNING_KEY (secret của repo). Ký đúng byte của file bằng
    crypto.sign(null, data, key) và ghi chữ ký base64 vào <file>.sig. Rồi kiểm lại chữ ký bằng khoá công khai nhúng trong app
    (electron/update-key.ts): khoá secret không khớp thì báo lỗi và thoát 1, vì app sẽ không tự cài bản đó.
-   Thiếu biến: in ::warning:: và thoát 0, release vẫn ra; app macOS chỉ báo bản mới và mở trang release.
+   Thiếu biến khi chạy cho một tag v* (GITHUB_REF=refs/tags/v…, job publish của release.yml): in ::error:: và thoát 1 (#242),
+   vì release không có latest-mac.yml.sig thì bản macOS thôi tự cập nhật. Ngoài tag v* (chạy tay, thử): in ::warning:: và
+   thoát 0.
    Chỉ dùng module có sẵn của Node (job publish không chạy npm ci). Không in khoá ra log. */
 import { createPrivateKey, createPublicKey, sign, verify } from 'node:crypto';
 import { readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
@@ -25,6 +27,10 @@ function main() {
   if (!file) { console.error('usage: sign-update-feed.mjs <latest-mac.yml>'); return 2; }
   const pem = process.env.TAWNY_UPDATE_SIGNING_KEY || '';
   if (!pem.trim()) {
+    if (/^refs\/tags\/v/.test(process.env.GITHUB_REF || '')) {
+      console.log(`::error::TAWNY_UPDATE_SIGNING_KEY is not set for the release of ${process.env.GITHUB_REF}; without latest-mac.yml.sig macOS copies stop updating themselves (electron/update-key.ts)`);
+      return 1;
+    }
     console.log('::warning::TAWNY_UPDATE_SIGNING_KEY is not set; latest-mac.yml is not signed, so macOS copies only announce this release and do not install it (electron/update-key.ts)');
     return 0;
   }
