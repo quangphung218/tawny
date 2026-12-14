@@ -1,5 +1,5 @@
 import { applyConnect, blockedModelText, endpointHint, isLocalLLM, llmLabel, modelLock, profileOf, provList, provOf, sttLabel, testProvider } from '../ai/providers';
-import { aiCfg } from '../config/ai';
+import { aiCfg, peekAI } from '../config/ai';
 import { effectivePrompt, isDefaultPrompt } from '../ai/prompts';
 import { CLI_DEFAULT_MODEL, isCli, isRemoteModel, REMOTE_HOST_LABEL } from '../config/defaults';
 import { cliBridge, cliListed, loadCli } from '../ai/cli';
@@ -52,9 +52,9 @@ export function bundledReady(endpoint: string) {
 // Danh sách model đọc xong sau khi màn đã vẽ (hay vừa tải hay xoá model): chỉ vá nhãn trạng thái, không vẽ lại màn (chữ đang gõ còn nguyên)
 onModels(() => {
   const el = $('#ai-stt-status'); if (!el || aiChecking.stt) return;
-  const p = provOf('stt'); const did = (ui.aiDraft || {}).stt; const shown = did && did !== p.id ? null : p;
-  if (!shown || shown.id !== 'local-stt') return;
-  const html = aiStatusBadge(aiCfg().pstatus[shown.id], false, bundledReady(profileOf(shown).endpoint));
+  // Sự kiện tiến độ tải tới 4 lần mỗi giây: đọc bằng peekAI(), không qua aiCfg() (có thể lưu cả kho)
+  const a = peekAI(); if (((ui.aiDraft || {}).stt || a.stt.provider) !== 'local-stt') return;
+  const html = aiStatusBadge(a.pstatus['local-stt'], false, bundledReady(a.profiles['local-stt']?.endpoint || ''));
   if (el.innerHTML !== html) el.innerHTML = html;
 });
 // Bản web không có tiến trình chính để gọi API đám mây (ai/cloud.ts)
