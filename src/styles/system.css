@@ -135,7 +135,7 @@
 /* ===================== Ô NHẬP ===================== */
 :where([data-ds="calm"]) .input { border-width: 1px; border-radius: var(--r-ctl); }
 :where([data-ds="calm"]) select.input, :where([data-ds="calm"]) .sel-box, :where([data-ds="calm"]) .search .input { border-color: var(--line-strong); box-shadow: none; }
-:where([data-ds="calm"]) select.input:focus, :where([data-ds="calm"]) select.input:focus-visible, :where([data-ds="calm"]) .sel-box:focus, :where([data-ds="calm"]) .sel-box:focus-visible, :where([data-ds="calm"]) .sel-box[aria-expanded="true"] { border-color: var(--focus); box-shadow: 0 0 0 3px var(--focus-ring); }
+:where([data-ds="calm"]) select.input:focus, :where([data-ds="calm"]) select.input:focus-visible, :where([data-ds="calm"]) .sel-box:focus, :where([data-ds="calm"]) .sel-box:focus-visible, :where([data-ds="calm"]) .sel-box[aria-expanded="true"], :where([data-ds="calm"]) .search .input:focus, :where([data-ds="calm"]) .search .input:focus-visible { border-color: var(--focus); box-shadow: 0 0 0 3px var(--focus-ring); }
 @media (hover: hover) { :where([data-ds="calm"]) .sel-box:hover:not([aria-disabled="true"]):not([aria-expanded="true"]) { box-shadow: none; border-color: var(--ink-3); } }
 :where([data-ds="calm"]) .switch .track, :where([data-ds="calm"]) .switch .track::after { border-width: 1.5px; }
 :where([data-ds="calm"]) .switch .track { border-color: var(--ink-3); }

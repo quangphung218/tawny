@@ -8,8 +8,9 @@ import type { Note } from '../../src/data/types';
 import { makeBackup, makeBackupFull, readBackup, restoreBackup, restoreMedia } from '../../src/data/backup';
 import { docPrintHtml } from '../../src/docs/export';
 import { assetPath, noteMarkdownWithAssets, noteZipEntries, printImages } from '../../src/media/export';
-import { addMedia, addShot, baseMime, referencedIds } from '../../src/media/store';
-import { CLIP_MAX_S, clipMime, clipStopReason, onDesktopShot, previewHtml } from '../../src/media/view';
+import { addMedia, addShot, baseMime, referencedIds, revokeMedia } from '../../src/media/store';
+import { morph } from '../../src/core/morph';
+import { CLIP_MAX_S, clipMime, clipStopReason, fillMedia, onDesktopShot, previewHtml } from '../../src/media/view';
 import { appendDiagram, diagramMessages, extractMermaid, validMermaid } from '../../src/ai/diagram';
 
 /* #58 phần còn lại: sao lưu kèm ảnh/clip, PDF có ảnh, clip quay màn hình, AI Vẽ sơ đồ. Kho ảnh là Map trong bộ nhớ (spy MediaDB). */
@@ -237,5 +238,95 @@ describe('phím chụp desktop: renderer nhận PNG', () => {
     await onDesktopShot({ ok: false, error: 'permission' });
     expect(db.size).toBe(0);
     expect(document.querySelector('#toast-root')!.textContent).toContain('Screen Recording');
+  });
+});
+
+/* #230: vẽ lại cùng màn (Idiomorph) giữ node <img>/<video> cũ nhưng markup mới không có src. Ảnh phải còn sau mọi lần vẽ lại. */
+describe('#230 vẽ lại ghi chú giữ ảnh và clip', () => {
+  const note = () => N({ raw: '![a](media:m-r1)', shots: [{ id: 'm-r2', t: 3, kind: 'video' }] });
+  const els = () => [...document.querySelectorAll('[data-media-id]')] as HTMLElement[];
+  beforeEach(() => { revokeMedia(); db.set('m-r1', R('m-r1')); db.set('m-r2', R('m-r2', 'video/webm', [26, 69, 223, 163])); });
+
+  it('fillMedia gắn lại src cho node đã gắn trước đó mà bị gỡ src; dùng lại object URL, không đọc kho lần nữa', async () => {
+    const view = document.querySelector('#view')!; view.innerHTML = previewHtml(note());
+    let k = 0; const make = vi.spyOn(URL, 'createObjectURL').mockImplementation(() => 'blob:u' + (++k));
+    await fillMedia();
+    const first = els().map(e => e.getAttribute('src'));
+    expect(first.every(Boolean)).toBe(true);
+    els().forEach(e => e.removeAttribute('src')); // như Idiomorph gỡ src theo markup mới
+    const reads = (MediaDB.get as any).mock.calls.length;
+    await fillMedia();
+    expect(els().map(e => e.getAttribute('src'))).toEqual(first);
+    expect((MediaDB.get as any).mock.calls.length).toBe(reads);
+    expect(make).toHaveBeenCalledTimes(2);
+  });
+
+  it('fillMedia không gắn lại src đang có (clip đang phát không bị nạp lại); hai lần gọi chồng nhau chỉ tạo một object URL mỗi file', async () => {
+    const view = document.querySelector('#view')!; view.innerHTML = previewHtml(note());
+    const make = vi.spyOn(URL, 'createObjectURL');
+    await Promise.all([fillMedia(), fillMedia()]); // afterRender và refreshPreview cùng lúc
+    expect(make).toHaveBeenCalledTimes(2);
+    const video = els()[1] as HTMLVideoElement; const set = vi.fn();
+    Object.defineProperty(video, 'src', { set, get: () => video.getAttribute('src'), configurable: true });
+    await fillMedia();
+    expect(set).not.toHaveBeenCalled();
+  });
+
+  it('id đổi trong lúc chờ đọc kho: không gắn file cũ vào ảnh mới; lần gọi sau gắn đúng file mới', async () => {
+    db.set('m-r3', R('m-r3', 'image/png', [1, 2, 3]));
+    let k = 0; vi.spyOn(URL, 'createObjectURL').mockImplementation(b => 'blob:' + (b as Blob).size + '-' + (++k));
+    const view = document.querySelector('#view')!; view.innerHTML = previewHtml(N({ raw: '![a](media:m-r1)' }));
+    const img = els()[0];
+    const p = fillMedia(); img.dataset.mediaId = 'm-r3'; await p;
+    expect(img.getAttribute('src')).toBeNull();
+    await fillMedia();
+    expect(img.getAttribute('src')).toMatch(/^blob:3-/);
+  });
+
+  it('morph giữ src của ảnh và clip khi id không đổi; đổi id thì bỏ src cũ để fillMedia gắn file mới', async () => {
+    const view = document.querySelector('#view') as HTMLElement; view.innerHTML = previewHtml(note());
+    await fillMedia();
+    const [img, video] = els(); const srcs = [img.getAttribute('src'), video.getAttribute('src')];
+    morph(view, previewHtml(note()));
+    expect(els()).toEqual([img, video]);
+    expect([img.getAttribute('src'), video.getAttribute('src')]).toEqual(srcs);
+    morph(view, previewHtml(note()).replace('data-media-id="m-r1"', 'data-media-id="m-r3"'));
+    expect(els()[0]).toBe(img);
+    expect(img.getAttribute('src')).toBeNull();
+  });
+});
+
+/* #230 cùng lớp: sơ đồ mermaid trong khung xem trước cũng bị lần vẽ lại làm rỗng. */
+describe('#230 vẽ lại ghi chú giữ sơ đồ mermaid', () => {
+  const SRC = 'graph TD\nA-->B';
+  const note = (src = SRC) => N({ raw: '```mermaid\n' + src + '\n```' });
+  const box = () => document.querySelector('.mermaid-box') as HTMLElement;
+
+  it('fillMedia vẽ lại khung đã vẽ mà bị làm rỗng; hai lần gọi chồng nhau chỉ vẽ một lần', async () => {
+    const mm = (await import('mermaid')).default; // view.ts dùng cùng đối tượng này
+    const render = vi.spyOn(mm, 'render').mockImplementation(async () => ({ svg: '<svg data-x="1"></svg>' }) as any);
+    // Lần vẽ của test trước (khung đã rời trang) có thể còn chờ lần nạp mermaid đầu: cho chạy xong rồi mới đếm
+    await vi.dynamicImportSettled(); for (let i = 0; i < 20; i++) await Promise.resolve(); render.mockClear();
+    const view = document.querySelector('#view')!; view.innerHTML = previewHtml(note());
+    await Promise.all([fillMedia(), fillMedia()]);
+    expect(render).toHaveBeenCalledTimes(1);
+    expect(box().querySelector('svg')).not.toBeNull();
+    await fillMedia(); // khung còn sơ đồ: không vẽ lại
+    expect(render).toHaveBeenCalledTimes(1);
+    box().innerHTML = ''; box().classList.remove('is-drawn'); // như Idiomorph làm theo markup mới
+    await fillMedia();
+    expect(render).toHaveBeenCalledTimes(2);
+    expect(box().querySelector('svg')).not.toBeNull();
+  });
+
+  it('morph giữ khung đã vẽ khi nguồn sơ đồ không đổi; nguồn đổi thì khung rỗng để vẽ lại', () => {
+    const view = document.querySelector('#view') as HTMLElement; view.innerHTML = previewHtml(note());
+    const b = box(); b.innerHTML = '<svg></svg>'; b.classList.add('is-drawn');
+    morph(view, previewHtml(note()));
+    expect(box()).toBe(b);
+    expect(b.querySelector('svg')).not.toBeNull();
+    expect(b.classList.contains('is-drawn')).toBe(true);
+    morph(view, previewHtml(note()).replace(/data-sig="[^"]*"/, 'data-sig="x"').replace('A--&gt;B', 'A--&gt;C'));
+    expect(box().hasChildNodes()).toBe(false);
   });
 });

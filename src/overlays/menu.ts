@@ -30,8 +30,12 @@ export interface MenuItem {
 /** focus: false giữ focus ở nút mở (ô nhập có gợi ý: người dùng vẫn gõ tiếp, ArrowDown mới vào menu) */
 export interface MenuOptions { label: string; subLabel?: string; focus?: boolean }
 
-interface Open { trigger: HTMLElement; root: HTMLElement; sub: HTMLElement | null; subOf: HTMLElement | null; items: MenuItem[]; subItems: MenuItem[]; kb: boolean }
+interface Open { trigger: HTMLElement; root: HTMLElement; sub: HTMLElement | null; subOf: HTMLElement | null; items: MenuItem[]; subItems: MenuItem[]; kb: boolean; still: { x: number; y: number } | null }
 let cur: Open | null = null;
+/* #237: chỗ con trỏ chuột lần cuối. Menu hiện ra dưới con trỏ đứng yên thì Chromium vẫn gửi mouseover (toạ độ không đổi):
+   mục dưới con trỏ không được giật focus khỏi mục đầu tới khi chuột thật sự di chuyển. */
+let pointer: { x: number; y: number } | null = null;
+document.addEventListener('pointermove', e => { pointer = { x: e.clientX, y: e.clientY }; }, { capture: true, passive: true });
 let seq = 0;
 const GAP = 4; const EDGE = 8; const PAD = 6;
 
@@ -53,6 +57,7 @@ function build(items: MenuItem[], label: string, level: number) {
   el.addEventListener('click', onMenuClick);
   el.addEventListener('keydown', onMenuKey);
   el.addEventListener('mouseover', onMenuHover);
+  el.addEventListener('pointermove', onMenuHover); // chuột đang đứng trên một mục rồi mới di chuyển: mouseover không bắn lại
   return el;
 }
 /** Các mục bấm được của một menu, theo thứ tự hiện. */
@@ -63,7 +68,7 @@ export function openMenu(trigger: HTMLElement, items: MenuItem[], { label, subLa
   closeMenu(false);
   const root = build(items, label, 0);
   document.body.append(root);
-  cur = { trigger, root, sub: null, subOf: null, items, subItems: [], kb: usingKeyboard() };
+  cur = { trigger, root, sub: null, subOf: null, items, subItems: [], kb: usingKeyboard(), still: pointer && { ...pointer } };
   trigger.setAttribute('aria-expanded', 'true'); trigger.setAttribute('aria-controls', root.id);
   if (subLabel) root.dataset.subLabel = subLabel;
   place(root, trigger.getBoundingClientRect(), 'below');
@@ -150,6 +155,9 @@ function onMenuClick(e: MouseEvent) {
 }
 function onMenuHover(e: MouseEvent) {
   const c = cur; const menu = e.currentTarget as HTMLElement; if (!c) return;
+  // Chuột chưa rời chỗ đứng lúc mở menu: không phải người dùng rê chuột (#237)
+  // (mouseover có toạ độ nguyên, pointermove có thể lẻ: lệch dưới 1 px coi như đứng yên)
+  if (c.still) { if (Math.abs(e.clientX - c.still.x) < 1 && Math.abs(e.clientY - c.still.y) < 1) return; c.still = null; }
   const it = (e.target as Element).closest<HTMLElement>('[role^="menuitem"]'); if (!it || it.parentElement !== menu) return;
   const ae = document.activeElement;
   // Chuột lướt qua mục thì focus theo (bàn phím đi tiếp từ đó); đang gõ trong ô nhập của menu thì không giật focus
