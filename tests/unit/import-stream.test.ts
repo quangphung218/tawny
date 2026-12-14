@@ -7,8 +7,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 const h = vi.hoisted(() => ({ desktop: true }));
 vi.mock('../../src/config/platform', async orig => ({ ...(await orig<any>()), isDesktop: () => h.desktop }));
 const db = vi.hoisted(() => new Map<string, Blob>());
+// Gọi trước mỗi lần lưu file ghi âm (kiểm lượt chép cũ đã dừng trước khi file mới vào kho)
+const onPut = vi.hoisted(() => ({ fn: null as null | ((id: string) => void) }));
 vi.mock('../../src/data/audio-db', () => ({
-  AudioDB: { put: async (id: string, b: Blob) => { db.set(id, b); }, get: async (id: string) => db.get(id), del: async (id: string) => { db.delete(id); } },
+  AudioDB: { put: async (id: string, b: Blob) => { onPut.fn?.(id); db.set(id, b); }, get: async (id: string) => db.get(id), del: async (id: string) => { db.delete(id); } },
 }));
 
 import { aiCfg } from '../../src/config/ai';
@@ -16,8 +18,11 @@ import { replaceState, state } from '../../src/core/state';
 import { blankNote } from '../../src/data/query';
 import { fresh } from '../../src/data/store';
 import { closeModal, openModal } from '../../src/overlays/modal';
-import { proc } from '../../src/processing';
-import { partText, wavBlob, whisperProgressText, whisperRunning, whisperTranscribe } from '../../src/transcript/whisper';
+import { proc, procEnd } from '../../src/processing';
+import { partText, wavBlob, whisperCancel, whisperProgressText, whisperRunning, whisperTranscribe } from '../../src/transcript/whisper';
+import { importAudio } from '../../src/transcript/import';
+import { dropAudio } from '../../src/recording/files';
+import { onClick } from '../../src/events/click';
 import { blobPcm, firstSpeechPcm, helperPcm, pcmWav, wav16kData } from '../../src/transcript/pcm';
 import { firstSpeech } from '../../src/transcript/whisper-lang';
 import { AUDIO_MAX_BYTES, importMaxBytes, STREAM_AUDIO_MAX_BYTES, STREAM_VIDEO_MAX_BYTES, VIDEO_MAX_BYTES } from '../../src/transcript/import-types';
@@ -40,14 +45,14 @@ let decodeCalls = 0;
 let reply: () => Response;
 const dec = { begun: 0, ended: [] as string[], written: 0, run: 0 };
 
-function fakeBridge(mode: 'ok' | 'unsupported' = 'ok') {
+function fakeBridge(mode: 'ok' | 'unsupported' | 'cancel' | 'error' = 'ok') {
   (window as any).tawny = {
     platform: 'darwin',
     decode: {
       available: true,
       begin: async () => `j${++dec.begun}`,
       write: async (_id: string, b: Uint8Array) => { dec.written += b.byteLength; return true; },
-      run: async (_id: string, onProgress?: (s: number, d: number) => void) => { dec.run++; onProgress?.(SECONDS / 2, SECONDS); return mode === 'ok' ? { ok: true, samples: LEN, channels: 2 } : { ok: false, kind: 'unsupported' }; },
+      run: async (_id: string, onProgress?: (s: number, d: number) => void) => { dec.run++; onProgress?.(SECONDS / 2, SECONDS); return mode === 'ok' ? { ok: true, samples: LEN, channels: 2 } : { ok: false, kind: mode }; },
       read: async (id: string, from: number, to: number) => { if (dec.ended.includes(id)) throw new Error('no job'); return new Uint8Array(s16.buffer.slice(from * 2, to * 2)); },
       end: async (id: string) => { dec.ended.push(id); return true; },
     },
@@ -76,9 +81,11 @@ beforeEach(() => {
   fakeBridge();
 });
 // Test lỗi giữa chừng: trả lời mọi request còn treo, để lượt whisper (giữ whisperGate dùng chung) kết thúc trước test sau
-afterEach(async () => { auto = true; reqs.forEach(r => r.release()); await sleep(50); closeModal(true); delete (window as any).tawny; vi.unstubAllGlobals(); });
+afterEach(async () => { onPut.fn = null; auto = true; reqs.forEach(r => r.release()); await sleep(50); closeModal(true); delete (window as any).tawny; vi.unstubAllGlobals(); });
 
-function imported(mime = 'audio/mp4', name = 'hop.m4a', blob: Blob = new Blob([new Uint8Array(20 * 1024 * 1024)], { type: mime })) {
+// File nhập giả mặc định 64 KB: PCM lấy từ cầu nối giả, không từ file. Chỉ test chép theo mẩu dùng file lớn hơn mẩu 8 MB
+// (mỗi Blob lớn trong jsdom chiếm bộ nhớ worker: 20 MB mỗi test làm worker lên 1,3 GB, CI chậm cả file test khác)
+function imported(mime = 'audio/mp4', name = 'hop.m4a', blob: Blob = new Blob([new Uint8Array(64 * 1024)], { type: mime })) {
   const n: any = blankNote('Họp dài'); n.audio = { id: 'a-' + n.id, mime, size: blob.size, duration: SECONDS, createdAt: 0, imported: true, name };
   n.tsource = 'whisper-pending'; n.transcript = [];
   state.notes.unshift(n); db.set(n.audio.id, blob); return n;
@@ -87,10 +94,10 @@ const wav16 = () => wavBlob(LEN, RATE, (i: number) => f32[i]);
 
 describe('nguồn PCM theo luồng (#224)', () => {
   it('m4a trên desktop: giải mã bằng helper (không decodeAudioData trong renderer), chép theo mẩu ≤ 8 MB, xong thì bỏ file tạm', async () => {
-    const n = imported();
+    const n = imported('audio/mp4', 'hop.m4a', new Blob([new Uint8Array(9 * 1024 * 1024)], { type: 'audio/mp4' }));
     await whisperTranscribe(n.id, { confirmed: true, bg: true });
     expect(decodeCalls).toBe(0);
-    expect(dec.written).toBe(20 * 1024 * 1024);
+    expect(dec.written).toBe(9 * 1024 * 1024);
     expect(dec.ended).toEqual(['j1']);
     expect(n.tsource).toBe('whisper-local');
     expect(reqs.map(r => Math.round((r.bytes.length - 44) / 2 / RATE))).toEqual([26, 29, 25, 15]);
@@ -102,7 +109,9 @@ describe('nguồn PCM theo luồng (#224)', () => {
     fakeBridge('unsupported');
     const b = imported(); await whisperTranscribe(b.id, { confirmed: true, bg: true });
     expect(decodeCalls).toBe(1);
-    expect(reqs.map(r => r.bytes)).toEqual(viaHelper);
+    // So bằng Buffer.equals: toEqual trên mảng byte lớn duyệt từng phần tử, tốn CPU
+    expect(reqs.length).toBe(viaHelper.length);
+    expect(reqs.every((r, i) => Buffer.from(r.bytes).equals(Buffer.from(viaHelper[i])))).toBe(true);
     expect(b.transcript).toEqual(a.transcript);
   });
 
@@ -145,7 +154,7 @@ describe('nguồn PCM theo luồng (#224)', () => {
   it('helperPcm: huỷ lúc đang chép thì dừng chép, bỏ job, ném AbortError', async () => {
     const ctrl = new AbortController();
     const d = (window as any).tawny.decode; const write = d.write; d.write = async (id: string, b: Uint8Array) => { ctrl.abort(); return write(id, b); };
-    await expect(helperPcm(new Blob([new Uint8Array(20 * 1024 * 1024)]), ctrl.signal)).rejects.toThrow(/abort/i);
+    await expect(helperPcm(new Blob([new Uint8Array(9 * 1024 * 1024)]), ctrl.signal)).rejects.toThrow(/abort/i);
     expect(dec.written).toBe(8 * 1024 * 1024);
     expect(dec.run).toBe(0);
     expect(dec.ended).toEqual(['j1']);
@@ -176,13 +185,13 @@ describe('tiến độ, chạy nền, huỷ riêng (#223)', () => {
     // Panel phía sau: vẽ bằng hàm của màn ghi chú
     const pane = document.createElement('div'); pane.innerHTML = transcriptPaneHtml(n); document.body.appendChild(pane);
     expect(pane.textContent).not.toContain('No transcript yet');
-    expect(pane.querySelector('[data-wprogress]')!.textContent).toBe('Creating transcript… 0/4');
+    expect(pane.querySelector('[data-wprogress]')!.textContent).toBe('Creating transcript… 1/4');
     // Tiến độ chỉ vá chữ tại chỗ, không vẽ lại màn (vẽ lại xoá chữ đang gõ ở Ghi chú của tôi): cùng node, ô nhập bên cạnh giữ chữ
     const node = pane.querySelector('[data-wprogress]'); const typing = document.createElement('textarea'); typing.value = 'đang gõ'; pane.appendChild(typing);
     reqs[0].release();
     await until(() => reqs.length === 2);
     expect(document.querySelector('#w-progress-text')!.textContent).toMatch(/^Part 2 of 4 · (about \d+ min|less than 1 min) left$/);
-    expect(pane.querySelector('[data-wprogress]')!.textContent).toBe('Creating transcript… 1/4');
+    expect(pane.querySelector('[data-wprogress]')!.textContent).toBe('Creating transcript… 2/4');
     expect(pane.querySelector('[data-wprogress]')).toBe(node); expect(typing.isConnected && typing.value).toBe('đang gõ');
     auto = true; reqs[1].release();
     await job;
@@ -294,4 +303,171 @@ describe('bảng kết thúc × cách chạy (#223)', () => {
       expect(whisperProgressText(n.id)).toBe('Creating transcript…');
     });
   }
+});
+
+/* Vòng sửa review: nhánh dự phòng không giải mã cả file lớn, helper bị dừng từ ngoài không quay về renderer (#224) */
+describe('nhánh dự phòng của helper (#224, review)', () => {
+  it('helper trả cancel (app tắt helper, người dùng chưa huỷ): báo không đọc được file, không giải mã cả file trong renderer', async () => {
+    fakeBridge('cancel');
+    const n = imported();
+    await whisperTranscribe(n.id, { confirmed: true });
+    expect(decodeCalls).toBe(0);
+    expect(modalTitle()).toBe('Couldn’t read the audio file');
+    expect(n.tsource).toBe('whisper-pending');
+  });
+
+  for (const kind of ['unsupported', 'error'] as const) {
+    it(`helper trả ${kind} với file nhập > 500 MB: báo quá cỡ, không giải mã trong renderer`, async () => {
+      fakeBridge(kind);
+      const big = new Blob([new Uint8Array(1024)], { type: 'audio/mp4' }); Object.defineProperty(big, 'size', { value: 600 * 1024 * 1024 });
+      const n = imported('audio/mp4', 'hop.m4a', big);
+      await whisperTranscribe(n.id, { confirmed: true });
+      expect(decodeCalls).toBe(0);
+      expect(modalTitle()).toBe('Couldn’t read the audio file');
+      expect(document.querySelector('#modal-root')!.textContent).toContain('500 MB');
+    });
+  }
+
+  it('helper trả unsupported với file nhỏ: vẫn giải mã trong renderer như trước, lời thoại xong', async () => {
+    fakeBridge('unsupported');
+    const n = imported();
+    await whisperTranscribe(n.id, { confirmed: true });
+    expect(decodeCalls).toBe(1);
+    expect(n.tsource).toBe('whisper-local');
+  });
+
+  it('ghi âm trong app (không phải file nhập) lớn: giữ đường cũ, không chặn theo cỡ', async () => {
+    fakeBridge('unsupported');
+    const big = new Blob([new Uint8Array(1024)], { type: 'audio/mp4' }); Object.defineProperty(big, 'size', { value: 600 * 1024 * 1024 });
+    const n = imported('audio/mp4', 'hop.m4a', big); delete n.audio.imported;
+    await whisperTranscribe(n.id, { confirmed: true });
+    expect(decodeCalls).toBe(1);
+  });
+});
+
+describe('video: nhánh dự phòng của helper (#224, review)', () => {
+  class FakeAudio { duration = 30; preload = ''; onloadedmetadata: any = null; onerror: any = null; set src(_v: string) { queueMicrotask(() => this.onloadedmetadata?.()); } }
+  const video = (size: number) => { const f = new File([new Uint8Array(1024)], 'hop.mp4', { type: 'video/mp4' }); Object.defineProperty(f, 'size', { value: size }); return f; };
+  it('helper không đọc được video > 1 GB: báo quá cỡ (1 GB), không giải mã trong renderer, không tạo ghi chú', async () => {
+    vi.stubGlobal('Audio', FakeAudio); fakeBridge('unsupported');
+    const before = state.notes.length;
+    expect(await importAudio(video(1.5 * 1024 ** 3), { target: null })).toBeNull();
+    expect(decodeCalls).toBe(0);
+    expect(toasts().join(' ')).toContain('1 GB');
+    expect(state.notes).toHaveLength(before);
+  });
+  it('helper bị dừng từ ngoài (cancel) khi tách tiếng video: báo không đọc được tiếng, không giải mã trong renderer', async () => {
+    vi.stubGlobal('Audio', FakeAudio); fakeBridge('cancel');
+    expect(await importAudio(video(10 * 1024 ** 2), { target: null })).toBeNull();
+    expect(decodeCalls).toBe(0);
+    expect(toasts().join(' ')).toContain('Could not read the sound from hop.mp4');
+  });
+});
+
+/* Vòng sửa review: file ghi âm của ghi chú đổi khi lượt chép nền đang chạy (nhập file, ghi âm đè, xoá file) */
+describe('file đổi khi đang chép nền (#223, review)', () => {
+  it('ghi âm đè (Xem lại gọi whisperTranscribe với file mới): huỷ lượt cũ không báo, chép file mới, giữ then', async () => {
+    auto = false;
+    const n = imported();
+    const old = whisperTranscribe(n.id, { confirmed: true, bg: true });
+    await until(() => reqs.length === 1);
+    // Như recording/review.ts: file mới thay vào ghi chú, rồi chạy lượt mới với then/drop của lượt ghi
+    const blob = new Blob([new Uint8Array(1024 * 1024)], { type: 'audio/mp4' });
+    db.set('a-moi', blob); n.audio = { ...n.audio, id: 'a-moi', size: blob.size };
+    reply = () => new Response(JSON.stringify({ language: 'vietnamese', segments: [{ start: 1, end: 3, text: ' Bản ghi mới.' }] }), { status: 200 });
+    auto = true;
+    await whisperTranscribe(n.id, { confirmed: true, bg: true, then: 'none' });
+    await old;
+    expect(n.tsource).toBe('whisper-local');
+    expect(n.transcript.map((l: any) => l[1])).toEqual(['Bản ghi mới.']);
+    expect(toasts().join(' ')).not.toContain('already creating');
+    expect(toasts().join(' ')).not.toContain('cancelled');
+    expect(whisperRunning(n.id)).toBe(false);
+  });
+
+  it('xoá file ghi âm khi đang chép: lượt dừng ở đoạn kế, không gửi thêm đoạn nào', async () => {
+    auto = false;
+    const n = imported();
+    const job = whisperTranscribe(n.id, { confirmed: true, bg: true });
+    await until(() => reqs.length === 1);
+    dropAudio(n);
+    reqs[0].release();
+    await job;
+    expect(reqs).toHaveLength(1);
+    expect(n.transcript).toEqual([]);
+    expect(whisperRunning(n.id)).toBe(false);
+    expect(proc.noteId).toBeNull();
+  });
+
+  it('nhập file khác vào ghi chú đang chép (import.ts): lượt cũ dừng hẳn trước khi file mới vào kho', async () => {
+    class FakeAudio { duration = 30; preload = ''; onloadedmetadata: any = null; onerror: any = null; set src(_v: string) { queueMicrotask(() => this.onloadedmetadata?.()); } }
+    vi.stubGlobal('Audio', FakeAudio);
+    auto = false;
+    const n = imported();
+    const job = whisperTranscribe(n.id, { confirmed: true, bg: true });
+    await until(() => reqs.length === 1);
+    const atPut: boolean[] = []; onPut.fn = () => atPut.push(whisperRunning(n.id));
+    const file = new File([new Uint8Array(4096)], 'moi.m4a', { type: 'audio/mp4' });
+    void importAudio(file, { target: n.id });
+    await until(() => !!document.querySelector('#modal-root [data-action="confirm-ok"]'));
+    (document.querySelector('#modal-root [data-action="confirm-ok"]') as HTMLElement).click();
+    await until(() => atPut.length === 1);
+    expect(atPut).toEqual([false]);
+    await job;
+  });
+});
+
+/* Vòng sửa review (ux): mỗi job nền có cách huỷ đúng job đó; thanh trống thì job đang chờ hiện ngay */
+describe('hai job nền (#223, review)', () => {
+  it('job không giữ thanh: báo đang chờ một lần; nút Huỷ ở panel huỷ đúng job đó; job giữ thanh chạy tiếp', async () => {
+    auto = false;
+    const a = imported(); const ja = whisperTranscribe(a.id, { confirmed: true, bg: true });
+    await until(() => reqs.length === 1);
+    const b = imported(); const jb = whisperTranscribe(b.id, { confirmed: true, bg: true });
+    await until(() => whisperProgressText(b.id) !== 'Creating transcript…' || dec.begun === 2);
+    await until(() => toasts().some(x => x.includes('runs in the background')));
+    expect(toasts().filter(x => x.includes('runs in the background'))).toHaveLength(1);
+    expect(proc.noteId).toBe(a.id);
+    const pane = document.createElement('div'); pane.innerHTML = transcriptPaneHtml(b); document.body.appendChild(pane);
+    const btn = pane.querySelector<HTMLElement>(`[data-action="whisper-cancel"][data-note="${b.id}"]`)!;
+    expect(btn).toBeTruthy();
+    document.addEventListener('click', onClick);
+    try { btn.click(); await jb; } finally { document.removeEventListener('click', onClick); }
+    expect(whisperRunning(b.id)).toBe(false);
+    expect(toasts().join(' ')).toContain('cancelled');
+    expect(whisperRunning(a.id)).toBe(true);
+    expect(proc.noteId).toBe(a.id);
+    auto = true; reqs.forEach(r => r.release()); await ja;
+    expect(a.tsource).toBe('whisper-local');
+    expect(b.tsource).toBe('whisper-pending');
+  });
+
+  it('Huỷ trên thanh huỷ job đang hiện; job đang chờ giành thanh trong 1 giây, không đợi đoạn kế', async () => {
+    auto = false;
+    const a = imported(); const ja = whisperTranscribe(a.id, { confirmed: true, bg: true });
+    await until(() => reqs.length === 1);
+    const b = imported(); const jb = whisperTranscribe(b.id, { confirmed: true, bg: true });
+    // B đã chia đoạn và báo tiến độ (lúc đó thanh bận): sau đây B không còn tick nào cho tới khi đoạn đầu có trả lời
+    await until(() => whisperProgressText(b.id) === 'Creating transcript… 1/4');
+    expect(proc.noteId).toBe(a.id);
+    // Như nút Huỷ của thanh (events/click.ts 'proc-cancel'): huỷ việc đang hiện rồi xoá thanh
+    proc.ctrl.abort(); procEnd();
+    await ja;
+    expect(a.tsource).toBe('whisper-pending');
+    // Đoạn của B chưa có trả lời (không có tick mới): thanh vẫn chuyển sang B nhờ đồng hồ 1 giây
+    await until(() => proc.noteId === b.id, 700);
+    expect(whisperProgressText(b.id)).toBe('Creating transcript… 1/4');
+    expect(proc.ctrl).toBeTruthy();
+    auto = true; reqs.forEach(r => r.release()); await jb;
+    expect(b.tsource).toBe('whisper-local');
+    expect(proc.noteId).toBeNull();
+  });
+
+  it('whisperCancel mặc định không báo "Đã huỷ" (huỷ vì file đổi); nút Huỷ thì báo', async () => {
+    auto = false;
+    const n = imported(); const job = whisperTranscribe(n.id, { confirmed: true, bg: true });
+    await until(() => reqs.length === 1);
+    await whisperCancel(n.id); await job;
+    expect(toasts().join(' ')).not.toContain('cancelled');
+  });
 });

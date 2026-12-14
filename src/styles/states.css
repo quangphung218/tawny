@@ -293,3 +293,6 @@ body.has-recbar .main { scroll-padding-bottom: calc(var(--s5) + 72px + var(--s3)
 @media (hover: hover) { .err-details > summary:hover { color: var(--ink); } }
 .err-details[open] > summary { margin-bottom: var(--s2); }
 .err-details > :not(summary) { margin-block: 0 var(--s2); }
+
+/* Thanh tiến độ trong hộp tạo lời thoại (#223): rộng bằng dòng chữ, không dùng độ rộng mặc định của <progress> */
+#w-progress-bar { width: 100%; }

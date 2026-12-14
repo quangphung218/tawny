@@ -371,7 +371,8 @@ Khi tạo lời thoại, hộp tiến trình hiện phần đang chép và thờ
 
 - Bấm **Chạy nền**, nhấn Esc hoặc bấm × để ẩn hộp. Việc chép vẫn chạy, tiến độ hiện ở thanh dưới màn hình. Trong lúc chờ, bạn mở được ghi chú khác hoặc ghi âm.
 - Khung Lời thoại của ghi chú hiện "Đang tạo lời thoại… 37/141".
-- Bấm **Huỷ** trong hộp, hoặc **Huỷ** trên thanh dưới, để dừng hẳn.
+- Để dừng hẳn, bấm **Huỷ** trong hộp, trên thanh dưới, hoặc trong khung Lời thoại của ghi chú.
+- Nếu thanh dưới đang hiện việc khác, app báo việc này đang chờ. Thanh hiện việc này khi việc kia xong.
 
 Trong ghi chú chưa có lời thoại, khung Lời thoại cũng có nút **Tải file lên**. Nếu ghi chú đã có file ghi âm, app hỏi "Thay bằng file tải lên?". Bấm **Thay file** để thay cả file và lời thoại cũ.
 

@@ -72,6 +72,31 @@ test('nhập m4a dài: giải mã ở helper, hộp hiện Part i of N; Esc ẩn
   expect(tempFiles()).toEqual([]);
 });
 
+test('hai job nền (review #223): job thứ hai báo đang chờ, nút Huỷ ở panel huỷ đúng job đó, job giữ thanh chạy tiếp tới xong', async () => {
+  test.setTimeout(90_000);
+  await pick('hop-a.m4a', 'audio/mp4', Buffer.alloc(3 * 1024 * 1024, 7));
+  await expect(page.locator('#w-progress-text')).toHaveText(/^Part [12] of 4/, { timeout: 20_000 });
+  await page.keyboard.press('Escape');
+  const bar = page.locator('#recbar-root .recbar.is-proc');
+  await expect(bar).toContainText('hop-a');
+  await pick('hop-b.m4a', 'audio/mp4', Buffer.alloc(3 * 1024 * 1024, 7));
+  await expect(page.locator('#w-progress-text')).toHaveText(/^Part [12] of 4/, { timeout: 20_000 });
+  await page.keyboard.press('Escape');
+  await expect(page.locator('#toast-root')).toContainText('The transcript of "hop-b" runs in the background');
+  // Thanh vẫn của hop-a; panel của hop-b (ghi chú đang mở) có nút Huỷ riêng
+  await expect(bar).toContainText('hop-a');
+  const cancel = page.locator('#view [data-action="whisper-cancel"]');
+  await expect(cancel).toBeVisible();
+  await cancel.click();
+  await expect(page.locator('#toast-root')).toContainText('Transcript creation cancelled.');
+  await expect(page.locator('[data-wprogress]')).toHaveCount(0);
+  // hop-a không bị huỷ theo: chạy tiếp tới xong (có thể đã xong trước bước này, whisper giả nhanh)
+  await expect.poll(async () => (await notes()).find(n => n.title === 'hop-a')?.tsource, { timeout: 40_000 }).toBe('whisper-local');
+  expect((await notes()).find(n => n.title === 'hop-b')?.tsource).toBe('whisper-pending');
+  await expect(bar).toHaveCount(0);
+  await expect.poll(() => tempFiles(), { timeout: 5_000 }).toEqual([]);
+});
+
 test('video: tách tiếng ở helper một lần, lượt chép đọc thẳng WAV 16 kHz (không gọi helper lần hai)', async () => {
   test.setTimeout(60_000);
   const before = pids().length;

@@ -142,6 +142,13 @@ describe('audio-decode: giải mã theo luồng ở tiến trình chính', () =>
     expect(decodeJobs.get(`9:${id}`)!.src).toBe(path.join(dir, `${DECODE_PREFIX}${id}-src.bin`));
   });
 
+  it('main.ts dọn helper ở will-quit/exit, không ở before-quit (lần thoát còn huỷ được: hộp "đang ghi", chọn Ở lại)', () => {
+    const main = readFileSync(path.join(ROOT, 'electron/main.ts'), 'utf8');
+    expect(main).toMatch(/app\.on\('will-quit', killDecodeNow\)/);
+    expect(main).toMatch(/process\.on\('exit', killDecodeNow\)/);
+    expect(main).not.toMatch(/before-quit[^\n]*killDecodeNow/);
+  });
+
   it('parseDecodeOut: chỉ ok khi thoát 0 và JSON đúng; kind lạ thành unsupported', () => {
     expect(parseDecodeOut('{"ok":true,"samples":5,"channels":2}\n', 0)).toEqual({ ok: true, samples: 5, channels: 2 });
     expect(parseDecodeOut('{"ok":true,"samples":5}\n', 1)).toEqual({ ok: false, kind: 'unsupported' });

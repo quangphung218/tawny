@@ -16,6 +16,7 @@ import { closeModal, confirmModal, openModal } from '../overlays/modal';
 import { notifyDone } from '../desktop/notify';
 import { downloadingModel, recommendedModel, whisperModelMissing } from '../desktop/model-status';
 import { proc, procEnd, procSet, procStart } from '../processing';
+import { importMaxBytes } from './import-types';
 import { dropAudio } from '../recording/files';
 import { mascot } from '../shell/widgets';
 import { render, route } from '../router';
@@ -148,6 +149,8 @@ async function segmentJson(res: Response) {
 const wjob = { inflight: 0 };
 /** Đọc PCM của file đang chép lỗi (khác lỗi server) */
 class ReadError extends Error {}
+/** File quá lớn cho đường giải mã trong renderer (helper không dùng được) */
+class TooBigError extends Error { constructor(public max: number) { super('too-big'); } }
 const readError = (e: unknown): never => { throw Object.assign(new ReadError('read'), { cause: e }); };
 /** whisper-server trả HTTP lỗi cho một request của lượt chép cả file */
 class ServerError extends Error { constructor(public status: number, public body: string) { super('http'); } }
@@ -156,8 +159,14 @@ export function whisperBusy() { return wjob.inflight > 0; }
 export async function whisperTranscribe(noteId, opts: Record<string, any> = {}) {
   const n = noteById(noteId);
   if (!n || !n.audio) { toast(t('recording.files.none'), 'error'); return; }
-  // Lượt thứ hai cho cùng ghi chú (bấm Tạo lời thoại khi lượt trước đang chạy nền, #223) thì không chạy
-  if (running.has(n.id)) { toast(t('transcript.whisper.already'), 'info', 3000); return; }
+  // Lượt thứ hai cho cùng ghi chú khi lượt trước đang chạy nền (#223). Cùng file: không chạy, báo đang tạo.
+  // File đã đổi (nhập file khác, ghi âm đè, xoá rồi gắn file mới): huỷ lượt của file cũ, đợi nó dừng hẳn rồi chạy cho file mới
+  if (running.has(n.id)) {
+    if (runningAudio.get(n.id) === n.audio.id) { toast(t('transcript.whisper.already'), 'info', 3000); return; }
+    await whisperCancel(n.id);
+    if (!state.notes.includes(n) || !n.audio) return;
+    if (running.has(n.id)) { toast(t('transcript.whisper.already'), 'info', 3000); return; }
+  }
   if (rec.active && rec.noteId === n.id) { toast(t('transcript.whisper.stopFirst'), 'error'); return; }
   // Lời thoại trực tiếp còn đang chép phần cuối (#61): chạy cả file lúc này sẽ ra dòng trùng
   if (liveTailBusy(n.id)) { toast(t('transcript.live.tailBusy'), 'info', 3000); return; }
@@ -175,15 +184,20 @@ export async function whisperTranscribe(noteId, opts: Record<string, any> = {}) 
   // Sau hộp hỏi thay lời thoại cũ: lúc chạy từ hàng chờ không hỏi lại
   if (usesBundled() && (await whisperModelMissing())) { queueTranscript(n, opts); return; }
   // Hàng chờ (#56) bỏ qua ghi chú đang chép ở đây (người dùng bấm Tạo lời thoại khi hàng chờ đang chạy ghi chú khác)
-  running.add(n.id);
+  running.add(n.id); runningAudio.set(n.id, n.audio.id);
   // Panel lời thoại của ghi chú đang mở đổi sang "Đang tạo lời thoại…" (#223); các lần sau chỉ vá chữ tiến độ tại chỗ
   if (n.tsource === 'whisper-pending' && route().name === 'note' && route().arg.split('?')[0] === n.id) render();
-  const job = runWhisper(n, opts);
+  // runs giữ lời hứa xong sau phần dọn (running, runningAudio): whisperCancel đợi lời hứa này rồi mới chạy lượt mới
+  const job = (async () => { try { await runWhisper(n, opts); } finally { running.delete(n.id); runningAudio.delete(n.id); runs.delete(n.id); if (n.whisperQueue) render(); } })();
   runs.set(n.id, job.catch(() => {}));
-  try { await job; } finally { running.delete(n.id); runs.delete(n.id); if (n.whisperQueue) render(); }
+  await job;
 }
 const runs = new Map<string, Promise<void>>();
 const running = new Set<string>();
+/** File ghi âm (audio id) mà lượt đang chạy của ghi chú đang chép */
+const runningAudio = new Map<string, string>();
+/** Lượt bị huỷ vì file đã đổi (whisperCancel): không báo "Đã huỷ" */
+const quietCancel = new WeakSet<AbortController>();
 /** Ghi chú đang được chép lời bằng whisper (từ lúc qua bước kiểm model tới khi xong hay lỗi) */
 export const whisperRunning = (noteId: string) => running.has(noteId);
 /** Tiến độ lượt chép của ghi chú (#223): đoạn đã xong / tổng số đoạn; null khi chưa chia đoạn */
@@ -192,10 +206,14 @@ const ctrls = new Map<string, AbortController>();
 /** Chữ tiến độ cho panel lời thoại (screens/editor.ts): "Đang tạo lời thoại… 37/141" */
 export function whisperProgressText(noteId: string) {
   const p = progress.get(noteId);
-  return p && p.total > 1 ? t('transcript.whisper.creatingN', { done: p.done, total: p.total }) : t('transcript.whisper.creating');
+  // Cùng số với hộp và thanh ("Phần 8/68"): đoạn đang gửi, không phải đoạn đã xong
+  return p && p.total > 1 ? t('transcript.whisper.creatingN', { done: Math.min(p.total, p.done + 1), total: p.total }) : t('transcript.whisper.creating');
 }
 /** Huỷ lượt chép đang chạy của ghi chú (nhập file khác thay file ghi âm của nó); xong khi lượt đó đã dừng hẳn */
-export async function whisperCancel(noteId: string) { ctrls.get(noteId)?.abort(); await runs.get(noteId); }
+export async function whisperCancel(noteId: string, opts: { quiet?: boolean } = { quiet: true }) {
+  const c = ctrls.get(noteId); if (c) { if (opts.quiet) quietCancel.add(c); c.abort(); }
+  await runs.get(noteId);
+}
 /** "Phần 37/141 · còn khoảng 4 phút": part là đoạn đang gửi; còn lại ước theo thời gian trung bình các đoạn đã xong */
 export function partText(done: number, total: number, msLeft: number | null) {
   const part = Math.min(total, done + 1);
@@ -217,10 +235,15 @@ async function openPcm(n, blob: Blob, signal: AbortSignal, cb: { energy?: (e: Ch
       const r = await helperPcm(blob, signal, (s, d) => { if (d > 0) cb.decode?.(Math.min(99, Math.floor((s / d) * 100))); }, extOf(n.audio.name, n.audio.mime));
       if (!('kind' in r)) { try { return { pcm: r, lead: await lead(r) }; } catch (e) { r.close(); throw e; } }
       if (r.kind === 'no-audio') throw new Error('no-audio');
-      // unsupported / error: giải mã trong renderer như trước
+      // Helper bị dừng từ ngoài (app thoát): báo lỗi đọc, không giải mã lại cả file trong renderer
+      if (r.kind === 'cancel') throw new Error('cancel');
+      // unsupported / error: giải mã trong renderer như trước, trong giới hạn cỡ của đường này (dưới đây)
     }
   }
   if (signal.aborted) throw new DOMException('The operation was aborted.', 'AbortError');
+  // Giải mã trong renderer giữ cả file trong bộ nhớ: file nhập lớn hơn giới hạn cũ (500 MB, video 1 GB) thì báo, không giải mã (#224)
+  const max = importMaxBytes({ type: n.audio.mime, name: n.audio.name || '' }, false);
+  if (n.audio.imported && blob.size > max) throw new TooBigError(max);
   let leadBlob: Blob | null = null;
   const wav = await toWav16k(blob, cb.energy, cb.sys, cb.lead ? b => { leadBlob = b; } : undefined);
   return { pcm: blobPcm(wav, { offset: 44, bytes: wav.size - 44 }), lead: leadBlob };
@@ -237,7 +260,12 @@ async function runWhisper(n, opts: Record<string, any>) {
   const inBox = (sel: string) => box()?.querySelector<HTMLElement>(sel) || null;
   // Thanh xử lý: chỉ sửa khi job đang giữ thanh; thanh trống thì giành lại (giữ mốc giờ). Không giành thanh của việc khác.
   const own = () => proc.ctrl === ctrl;
-  const claim = () => { if (proc.noteId) return; procStart(n, t('transcript.whisper.stage'), detail, ctrl); proc.t0 = t0; };
+  // Thanh đang giữ việc khác: báo một lần rằng job này chờ (huỷ được ở panel lời thoại của ghi chú), rồi giành thanh khi thanh trống
+  let told = false;
+  const claim = () => {
+    if (proc.noteId) { if (proc.ctrl !== ctrl && !told) { told = true; toast(t('transcript.whisper.waitBar', { title: esc(n.title) }), 'info', 5000); } return; }
+    procStart(n, t('transcript.whisper.stage'), detail, ctrl); proc.t0 = t0;
+  };
   const show = (d: string) => { detail = d; if (!bg) return; if (own()) procSet(d); else claim(); };
   const endBar = () => { if (own()) procEnd(); };
   const panel = (text: string) => document.querySelectorAll(`[data-wprogress="${CSS.escape(n.id)}"]`).forEach(el => { if (el.textContent !== text) el.textContent = text; });
@@ -252,12 +280,16 @@ async function runWhisper(n, opts: Record<string, any>) {
     foot: `<button class="btn" id="w-cancel" data-action="close-modal">${t('common.cancel')}</button><button class="btn btn-primary" data-action="close-modal">${t('transcript.whisper.background')}</button>`,
     onOpen(root) { const c = root.querySelector<HTMLElement>('#w-cancel'); if (c) c.onclick = () => ctrl.abort(); },
     onClose() { if (!done && !ctrl.signal.aborted) toBg(); } });
-  const timer = setInterval(() => { const el = inBox('#w-elapsed'); if (el) el.textContent = fmtTimer(Math.round((Date.now() - t0) / 1000)); }, 1000);
+  const timer = setInterval(() => {
+    const el = inBox('#w-elapsed'); if (el) el.textContent = fmtTimer(Math.round((Date.now() - t0) / 1000));
+    // Chạy nền mà thanh vừa trống (job khác xong hay bị huỷ): hiện job này ngay, không đợi đoạn sau
+    if (bg && !done && !proc.noteId) claim();
+  }, 1000);
   // Kết thúc: thanh xử lý (nếu job giữ), hộp (chỉ hộp của job này), đồng hồ
   const finish = () => { done = true; clearInterval(timer); if (bg) endBar(); else if (box()) closeModal(true); else endBar(); };
   // Chạy nền mà người dùng đang mở hộp khác: không thay hộp đó (mất chữ đang gõ), chỉ báo lỗi bằng thông báo
   const fail = (title, html) => { finish(); notifyDone(n, 'transcriptFail'); if (bg && $('#modal-root')?.firstElementChild) { toast(`${title} · ${esc(n.title)}`, 'error', 8000); return; } openModal({ title, body: html, foot: `<a class="btn" href="#/settings/ai" data-action="close-modal">${icon('settings', 'icon icon-sm')}${t('common.openAiModels')}</a><button class="btn btn-primary" data-action="whisper-run" data-note="${esc(n.id)}"${opts.lang ? ` data-lang="${esc(opts.lang)}"` : ''}>${icon('refresh', 'icon icon-sm')}${t('common.retry')}</button>` }); };
-  const cancelled = () => { finish(); toast(t('transcript.whisper.cancelled'), 'info', 2000); };
+  const cancelled = () => { finish(); if (!quietCancel.has(ctrl)) toast(t('transcript.whisper.cancelled'), 'info', 2000); };
   // Ghi chú đã bị xoá, hay file ghi âm đã bị thay giữa chừng: không ghi kết quả vào đó
   const stale = () => !state.notes.includes(n) || n.audio?.id !== audioId;
   let pcm: Pcm | null = null;
@@ -277,7 +309,11 @@ async function runWhisper(n, opts: Record<string, any>) {
       });
       pcm = r.pcm; lead = r.lead;
       const s1 = inBox('#w-s1'); if (s1) s1.textContent = t('transcript.whisper.s1');
-    } catch (e) { if (ctrl.signal.aborted) { cancelled(); return; } fail(t("transcript.whisper.readFailTitle"), t("transcript.whisper.readFail")); return; }
+    } catch (e) {
+      if (ctrl.signal.aborted) { cancelled(); return; }
+      if (e instanceof TooBigError) { fail(t('transcript.whisper.readFailTitle'), t('transcript.whisper.tooBigFallback', { size: `${Math.round(e.max / 1024 ** 2)} MB` })); return; }
+      fail(t("transcript.whisper.readFailTitle"), t("transcript.whisper.readFail")); return;
+    }
     if (ctrl.signal.aborted) { cancelled(); return; }
     // whisper-server đóng gói chỉ chạy khi cần (#88): lần đầu sau khi mở app hay sau 10 phút rảnh phải nạp model (khoảng 0,5 giây)
     const warm = usesBundled() ? startBundledWhisper() : null;
@@ -325,6 +361,8 @@ async function runWhisper(n, opts: Record<string, any>) {
       };
       tick();
       for (const c of chunks) {
+        // File ghi âm bị xoá hay thay giữa chừng: dừng ngay, không chép tiếp file cũ
+        if (stale()) { quietCancel.add(ctrl); ctrl.abort(); throw new DOMException('The operation was aborted.', 'AbortError'); }
         // Cả với server người dùng tự chạy: không nạp chữ đoạn trước làm ngữ cảnh (gây lặp câu), chặn token không phải lời nói
         const file = chunks.length === 1 && src.whole ? src.whole : await chunkWav(src, c).catch(readError);
         const fd = new FormData(); fd.append('file', file, 'tawny.wav'); for (const [k, v] of inferenceFields(chunkLang, vocab)) fd.append(k, v);

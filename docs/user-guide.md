@@ -321,7 +321,8 @@ While Tawny transcribes, the progress dialog shows the current part and the time
 
 - To hide the dialog, click **Run in background**, press Esc, or click ×. The transcript continues, and the progress shows in the bar at the bottom of the window. You can open other notes or record while you wait.
 - The Transcript panel of the note shows "Creating transcript… 37/141".
-- To stop, click **Cancel** in the dialog or **Cancel** in the bottom bar.
+- To stop, click **Cancel** in the dialog, in the bottom bar, or in the Transcript panel of the note.
+- If the bottom bar shows another task, Tawny tells you that this task waits. The bar shows it when the other task ends.
 
 **Meeting videos** from Zoom, Teams, or Meet (`.mp4`, `.mov`) work the same way. The desktop app accepts videos up to 4 GB, the web version up to 1 GB. Tawny keeps only the sound and transcribes it. Tawny saves the sound as a WAV file, about 115 MB per hour. If a video has no sound, Tawny refuses it and shows a message.
 

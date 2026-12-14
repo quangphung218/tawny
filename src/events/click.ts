@@ -63,7 +63,7 @@ import { focusTplCard, templateForm, validateTemplateForm } from '../screens/tem
 import { pickAudioFile } from '../transcript/import';
 import { pickBackupFile } from '../screens/restore';
 import { installPack, pickChoice } from '../transcript/pack';
-import { whisperTranscribe } from '../transcript/whisper';
+import { whisperCancel, whisperTranscribe } from '../transcript/whisper';
 import { openMicPrivacy, openSoundSettings } from '../recording/mic-warn';
 import { ensureLine, lineAt } from '../transcript/window';
 import { type AskKind, clearAsk, sendAsk } from '../screens/ask';
@@ -169,6 +169,8 @@ export function onClick(e) {
     case 'redo-go': { const picked = redoPicked(); if (!picked.length) break; closeModal(true); if (picked.length === 2) enhancePair(n, picked.map(p => useFor(p.provider, p.model))); else enhanceReal(n, useFor(picked[0].provider, picked[0].model)); break; }
     case 'cmp-use': useVersion(n, btn.dataset.id); save(); closeModal(true); render(); toast(t('events.version.used'), 'success', 3500); break;
     case 'ver-redo-run': closeModal(true); enhanceReal(n, useFor(btn.dataset.provider, btn.dataset.model)); break;
+    // Huỷ lượt chép đang chạy nền của ghi chú này (#223: job không giữ thanh xử lý vẫn huỷ được)
+    case 'whisper-cancel': if (noteId) void whisperCancel(noteId, { quiet: false }); break;
     case 'whisper-run': closeModal(true); whisperTranscribe(noteId, btn.dataset.lang ? { lang: btn.dataset.lang } : {}); break;
     case 'choice': pickChoice(btn.dataset.value); break;
     case 'policy-copy': copyText(policyText(), t('events.policy.copied')); break;
@@ -206,7 +208,7 @@ export function onClick(e) {
     case 'download-audio': closeModal(true); downloadAudio(n); break;
     case 'export-txt': download(slug(n.title) + '-' + t('events.file.transcriptSuffix') + '.txt', transcriptTxt(n), 'text/plain'); toast(t('events.export.transcriptDownloading')); break;
     case 'export-srt': download(slug(n.title) + '.srt', transcriptSrt(n), 'text/plain'); toast(t('events.export.srtDownloading')); break;
-    case 'delete-audio': confirmModal({ title: t('events.deleteAudio.title'), text: deleteAudioText(n.title), okLabel: t('events.deleteAudio.ok'), danger: true, onOk() { dropAudio(n); save(); render(); toast(t('events.deleteAudio.done'), 'info'); } }); break;
+    case 'delete-audio': confirmModal({ title: t('events.deleteAudio.title'), text: deleteAudioText(n.title), okLabel: t('events.deleteAudio.ok'), danger: true, onOk() { if (noteId) void whisperCancel(noteId); dropAudio(n); save(); render(); toast(t('events.deleteAudio.done'), 'info'); } }); break;
     case 'clear-audio-all': confirmModal({ title: t('events.clearAudioAll.title'), text: clearAudioAllText(), okLabel: t('events.clearAudioAll.ok'), danger: true, onOk() { state.notes.forEach(dropAudio); AudioDB.clear().catch(() => {}); save(); render(); toast(t('events.clearAudioAll.done'), 'info'); } }); break;
     case 'ai-provider': { const slot = btn.dataset.slot; const pid = btn.dataset.value; const pv = provList(slot).find(x => x.id === pid); const pick = () => { ui.aiDraft = { ...(ui.aiDraft || {}), [slot]: pid === provOf(slot).id ? null : pid }; render(); const f = $(`[data-action="ai-provider"][data-slot="${esc(slot)}"][data-value="${esc(pid)}"]`); if (f) f.focus(); };
       if (privCfg().localOnly && pv.flow === 'cloud') { confirmModal({ title: t('events.localOnly.title'), text: t('events.localOnly.text', { name: esc(pv.name) }), okLabel: t('events.localOnly.ok'), onOk() { privCfg().localOnly = false; save(); pick(); } }); break; }

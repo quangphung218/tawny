@@ -572,9 +572,9 @@ if (primary) app.whenReady().then(async () => {
   app.on('will-quit', killDiarizeNow);
   process.on('exit', killDiarizeNow);
   // Giải mã file nhập theo luồng qua tawny-helper decode (#224); app thoát thì tắt helper, xoá file tạm (đồng bộ).
-  // before-quit chạy trước beforeunload của renderer: renderer không còn gọi decode-end được, dọn ở đây
+  // Không dọn ở before-quit: lần thoát còn huỷ được sau đó (hộp "đang ghi, vẫn thoát?", chọn Ở lại) và job phải chạy tiếp.
+  // will-quit chỉ chạy khi mọi cửa sổ đã đóng, renderer không còn gọi decode-end
   setupAudioDecode(isAppUrl);
-  app.on('before-quit', killDecodeNow);
   app.on('will-quit', killDecodeNow);
   process.on('exit', killDecodeNow);
   // Agent CLI trên máy (#55): dò CLI lúc mục Agent cần lần đầu, không lúc mở app; app thoát thì dừng agent đang chạy
