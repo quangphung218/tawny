@@ -1,7 +1,7 @@
 // @vitest-environment node
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import path from 'node:path';
-import ts from 'typescript';
+import ts from '@typescript/typescript6'; // TS 7 không có JS API; gói tương thích chính thức giữ API 6.0
 import { describe, expect, it } from 'vitest';
 
 /* Guard i18n: chữ tiếng Việt có dấu chỉ được nằm trong từ điển tiếng Việt (src/i18n/vi/, electron/i18n/vi.ts).

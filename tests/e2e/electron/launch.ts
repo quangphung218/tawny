@@ -21,7 +21,7 @@ function moveFiles(from: string, to: string) {
 export function compileElectron() {
   const out = mkdtempSync(path.join(ROOT, 'dist-electron.tmp-'));
   try {
-    execSync(`npx tsc -p electron --outDir "${out}"`, { cwd: ROOT, stdio: 'inherit' });
+    execSync(`node node_modules/typescript/bin/tsc -p electron --outDir "${out}"`, { cwd: ROOT, stdio: 'inherit' });
     moveFiles(out, path.join(ROOT, 'dist-electron'));
   } finally { removeTempDir(out); }
 }

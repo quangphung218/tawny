@@ -1,6 +1,6 @@
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { dirname, join, relative, resolve } from 'node:path';
-import ts from 'typescript';
+import ts from '@typescript/typescript6'; // TS 7 không có JS API; gói tương thích chính thức giữ API 6.0
 import { describe, expect, it } from 'vitest';
 import { localSummary, sentences } from '../../src/ai/local-summary';
 import { makeNotes } from '../../src/data/sample';

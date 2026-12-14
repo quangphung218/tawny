@@ -94,7 +94,7 @@ jobs:
       - run: npm run typecheck
       # #100: renderer is not strict yet; the --strict error count (scripts/ts-strict-baseline.json) may only go down
       - run: npm run typecheck:strict
-      - run: npx tsc -p electron --noEmit
+      - run: npm run typecheck:electron
       - run: npm test
         env:
           VITEST_MAX_WORKERS: 2

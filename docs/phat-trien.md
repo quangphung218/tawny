@@ -171,7 +171,8 @@ Chi tiết từng bước và cách kiểm thủ công trên bản đóng gói: 
 
 | Lệnh | Làm gì |
 | --- | --- |
-| `npm run typecheck` | `tsc --noEmit` |
+| `npm run typecheck` | `tsc --noEmit` bằng TypeScript 7 (`node node_modules/typescript/bin/tsc`). Không chạy `tsc` hay `npx tsc` trần: `@typescript/typescript6` (JS API của TypeScript 6 cho test đọc AST) có thể chiếm `node_modules/.bin/tsc`. `tests/unit/tsc-version.test.ts` kiểm điều này |
+| `npm run typecheck:electron` | `tsc -p electron --noEmit` bằng TypeScript 7 |
 | `npm run typecheck:strict` | Đếm lỗi `tsc --strict` của renderer theo thư mục, so với mốc `scripts/ts-strict-baseline.json` (#100): tăng thì thoát 1 (CI chạy trong job `check`), thư mục không có trong mốc phải sạch. Sửa bớt lỗi thì `-- --update` để ghi mốc mới |
 | `npm run lint:sync-io` | Đếm lời gọi `fs`/`child_process` đồng bộ trong từng file `electron/`, so với mốc `scripts/main-sync-io-baseline.json` (#245). `npm test` cũng kiểm. Số tăng hay giảm đều thoát 1. Bớt lời gọi thì chạy `-- --update` để ghi mốc mới |
 | `npm test` | Test đơn vị (Vitest, jsdom) trong `tests/unit/` |
