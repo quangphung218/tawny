@@ -19,8 +19,10 @@ import { writeAtomicAsync } from './md-folder-core.js';
 export const IMPORTED = 'Imported';
 /** Cỡ và mtime phải đứng yên chừng này (ms) mới coi là chép xong */
 export const STABLE_MS = 3000;
-/** Lượt nhập trả lại (renderer chưa lưu được): chờ chừng này rồi mới đưa lại */
+/** Lượt nhập trả lại (renderer chưa lưu được): chờ chừng này rồi mới đưa lại. Mỗi lần trả lại tiếp theo chờ gấp đôi, tới RETRY_MAX_MS,
+    để file luôn lỗi không bị đọc lại mỗi phút. File đổi hay mở lại app thì tính lại từ đầu. */
 export const RETRY_MS = 60_000;
+export const RETRY_MAX_MS = 60 * 60_000;
 /** Một lần đọc tối đa 8 MB */
 export const READ_MAX = 8 * 1024 * 1024;
 const DONE_MAX = 5000;
@@ -37,7 +39,7 @@ export type InboxNext = { kind: 'file'; id: string; name: string; size: number; 
 
 interface Bad { size: number; mtimeMs: number; kind: InboxFail }
 interface Store { dir: string; done: string[]; bad: Record<string, Bad> }
-interface Seen { size: number; mtimeMs: number; ino: number; since: number }
+interface Seen { size: number; mtimeMs: number; ino: number; since: number; tries?: number }
 interface Active { id: string; name: string; dir: string; fh: FileHandle; st: Stats; hash: string }
 
 export const isInboxMedia = (name: string) => MEDIA.test(name);
@@ -234,7 +236,7 @@ export class Inbox {
         }
         hash = h.digest('hex');
         if (!same(st, await fh.stat())) return null;
-        if (this.store.done.includes(hash)) { await fh.close(); keep = true; await this.move(dir, name, st); return { kind: 'dup', name }; }
+        if (this.store.done.includes(hash)) { await fh.close(); keep = true; if (await this.move(dir, name, st)) return { kind: 'dup', name }; this.changed(); return null; }
       }
       const at = await recordedAt(fh, name, st, this.now());
       if (this.gen !== gen) return null;
@@ -282,16 +284,17 @@ export class Inbox {
   }
   /** Chưa lưu được ghi chú: trả file lại, đưa ra lần nữa sau RETRY_MS */
   async release(id: unknown): Promise<boolean> { const a = this.take(id); if (!a) return false; await this.drop(); this.later(a.name); return true; }
-  private later(name: string) { const s = this.seen.get(name); if (s) s.since = this.now() + RETRY_MS; }
+  private later(name: string) { const s = this.seen.get(name); if (!s) return; s.since = this.now() + Math.min(RETRY_MAX_MS, RETRY_MS * 2 ** (s.tries || 0)); s.tries = (s.tries || 0) + 1; }
   private async mark(gen: number, name: string, st: Stats, kind: InboxFail) { if (this.gen !== gen) return; this.store.bad[name] = { size: st.size, mtimeMs: st.mtimeMs, kind }; await this.save().catch(() => {}); }
 
-  /** Chuyển file vào Imported/. Tên đã có thì thêm " (2)", " (3)"…, không ghi đè. Không chuyển được thì file ở lại, ghi lỗi 'move'. */
-  private async move(dir: string, name: string, st: Stats) {
+  /** Chuyển file vào Imported/. Tên đã có thì thêm " (2)", " (3)"…, không ghi đè. Không chuyển được thì file ở lại, ghi lỗi 'move'.
+      Trả true chỉ khi đã chuyển. */
+  private async move(dir: string, name: string, st: Stats): Promise<boolean> {
     const from = path.join(dir, name); const gen = this.gen;
     try {
       await this.root(dir);
       // File đã bị thay hay ghi tiếp sau lúc nhập: để lại, lần quét sau coi là file mới
-      const cur = await lstat(from); if (!cur.isFile() || !same(cur, st)) return;
+      const cur = await lstat(from); if (!cur.isFile() || !same(cur, st)) return false;
       const box = path.join(dir, IMPORTED);
       await mkdir(box).catch(e => { if (code(e) !== 'EEXIST') throw e; });
       if (!(await lstat(box)).isDirectory()) throw new Error('not a folder');
@@ -304,8 +307,9 @@ export class Inbox {
         await hold.close();
         try { await rename(from, to); } catch (e) { if ((await lstat(to).catch(() => null))?.size === 0) await unlink(to).catch(() => {}); throw e; }
         this.seen.delete(name);
-        return;
+        return true;
       }
     } catch (e) { if (code(e) !== 'ENOENT' || (await lstat(from).catch(() => null))) await this.mark(gen, name, st, 'move'); }
+    return false;
   }
 }

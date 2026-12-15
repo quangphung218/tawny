@@ -147,7 +147,8 @@ export async function importInboxAudio(f: InboxFile, load: () => Promise<File>, 
     // Chromium không đọc được mà AVFoundation đọc được (m4a Lossless của Ghi âm trên iPhone): hỏi tawny-helper
     if (seconds === null) {
       const r = await helperPcm(file, new AbortController().signal, undefined, extOf(file.name, file.type)).catch(() => ({ kind: 'error' as const }));
-      if ('kind' in r) { if (r.kind === 'cancel') return { retry: true }; return { fail: r.kind === 'no-audio' ? 'no-audio' : 'corrupt' }; }
+      // error: helper không chạy được tới cuối (đĩa đầy, tiến trình bị dừng), chưa chắc file hỏng
+      if ('kind' in r) { if (r.kind === 'cancel' || r.kind === 'error') return { retry: true }; return { fail: r.kind === 'no-audio' ? 'no-audio' : 'corrupt' }; }
       r.close(); if (!r.samples) return { fail: 'no-audio' };
       seconds = r.samples / 16000;
     }

@@ -143,6 +143,17 @@ describe('không mất file, không nhập hai lần', () => {
     expect(await box.done(f.id)).toBe(true); expect(imported()).toEqual([]);
     await settle(); expect((await readAll(await nextFile())).toString()).toBe('mới');
   });
+  it('file trùng mà Imported/ không ghi được: không báo dup, đi tiếp file sau, Cài đặt ghi move; kể cả sau khi mở lại app', async () => {
+    await box.setDir(dir); put('a.m4a', 'x'); await settle(); await box.done((await nextFile()).id);
+    chmodSync(path.join(dir, 'Imported'), 0o555);
+    try {
+      put('b.m4a', 'x'); put('c.m4a', 'khác'); await settle(); events.length = 0;
+      expect((await nextFile()).name).toBe('c.m4a'); expect(existsSync(path.join(dir, 'b.m4a'))).toBe(true);
+      expect(events.some(s => s.bad.some(b => b.name === 'b.m4a' && b.kind === 'move'))).toBe(true);
+      const again = make(); await settle(again); expect((await nextFile(again)).name).toBe('c.m4a'); expect(again.state().bad).toEqual([{ name: 'b.m4a', kind: 'move' }]);
+    } finally { chmodSync(path.join(dir, 'Imported'), 0o755); }
+    const ok = make(); await settle(ok); expect(await ok.next()).toEqual({ kind: 'dup', name: 'b.m4a' }); expect(existsSync(path.join(dir, 'b.m4a'))).toBe(false);
+  });
   it('Imported là symlink: không chuyển ra ngoài, file ở lại, báo lỗi move, không nhập lại', async () => {
     const out = path.join(tmp, 'out'); mkdirSync(out); symlinkSync(out, path.join(dir, 'Imported'));
     await box.setDir(dir); put('a.m4a'); await settle(); await box.done((await nextFile()).id);
@@ -169,6 +180,12 @@ describe('file lỗi và thử lại', () => {
   it('xoá file lỗi thì Cài đặt thôi báo', async () => {
     await box.setDir(dir); const p = put('a.m4a'); await settle(); await box.fail((await nextFile()).id, 'corrupt');
     unlinkSync(p); await box.scan(); expect(box.state().bad).toEqual([]);
+  });
+  it('release nhiều lần: mỗi lần chờ gấp đôi, tối đa RETRY_MAX_MS; file đổi thì tính lại', async () => {
+    await box.setDir(dir); put('a.m4a', 'a'); await settle(); const waits: number[] = [];
+    for (let i = 0; i < 8; i++) { await box.release((await nextFile()).id); const from = clock; for (;;) { clock += RETRY_MS / 2; await box.scan(); if (box.state().ready) break; } waits.push(Math.floor((clock - from) / RETRY_MS)); }
+    expect(waits).toEqual([1, 2, 4, 8, 16, 32, 60, 60]);
+    put('a.m4a', 'ab'); await settle(); expect((await nextFile()).size).toBe(2);
   });
   it('release: đưa lại sau RETRY_MS, không sớm hơn', async () => {
     await box.setDir(dir); put('a.m4a'); await settle(); await box.release((await nextFile()).id);

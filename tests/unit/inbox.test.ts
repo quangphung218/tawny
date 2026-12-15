@@ -1,5 +1,5 @@
 import { mem, modalTitle, mountApp, toasts } from './helpers/env';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
 /* Thư mục nhập tự động (#157), phía renderer: cầu nối inbox giả cấp file; whisper-server giả trả lời qua fetch.
    Nhập chạy nền: không đổi màn, không mở hộp thoại; chỉ báo done khi ghi chú và âm thanh đã lưu. */
@@ -21,6 +21,9 @@ import { proc } from '../../src/processing';
 import { stopNoteFiles, useNoteFiles } from '../../src/data/notes-store';
 import { closeModal, openModal } from '../../src/overlays/modal';
 import { HOLD_MS, inbox, initInbox, pumpInbox } from '../../src/recording/inbox';
+import { installEvents } from '../../src/events';
+import { blankNote } from '../../src/data/query';
+import { render } from '../../src/router';
 import { renderSettings } from '../../src/screens/settings';
 import { drainQueue, INBOX_TRIES } from '../../src/transcript/queue';
 
@@ -132,6 +135,8 @@ describe('lỗi', () => {
     sound = () => null; let res: any = { ok: true, samples: 16000 * 90, channels: 1 };
     (window as any).tawny.decode = { available: true, begin: async () => 'j', write: async () => true, run: async () => res, read: async () => new Uint8Array(2), end: async () => true };
     queue = [file('a.m4a')]; await pumpInbox(); expect(mine()[0].audio!.duration).toBe(90);
+    res = { ok: false, kind: 'error' }; queue = [file('c.m4a')]; await pumpInbox(); expect(api.fail).not.toHaveBeenCalled(); expect(api.release).toHaveBeenCalledWith('id-c.m4a');
+    res = { ok: false, kind: 'unsupported' }; queue = [file('d.m4a')]; await pumpInbox(); expect(api.fail).toHaveBeenCalledWith('id-d.m4a', 'corrupt');
     res = { ok: false, kind: 'no-audio' }; queue = [file('b.m4a')]; await pumpInbox(); expect(api.fail).toHaveBeenCalledWith('id-b.m4a', 'no-audio');
   });
   it('lưu âm thanh lỗi: không ghi chú, trả file lại, báo một lần', async () => {
@@ -212,5 +217,85 @@ describe('Cài đặt', () => {
   });
   it('tiến trình chính báo có file: bắt đầu nhập', async () => {
     initInbox(); await tick(); queue = [file('a.m4a')]; onChange(st({ ready: 1 })); await until(() => mine().length === 1);
+  });
+});
+
+/* Review PR #268: nhập nền vẽ lại màn đang mở. Ô đã gõ mà focus ở chỗ khác phải giữ chữ; ô đã gửi hay đã lưu thì trống hoặc theo giá trị đã lưu. */
+describe('chữ đang gõ dở khi nhập nền vẽ lại màn', () => {
+  const st = (o: Partial<InboxState>): InboxState => ({ dir: '/Users/x/Inbox', status: 'ok', ready: 0, downloading: 0, bad: [], icloud: true, ...o });
+  const $ = (sel: string) => { const el = document.querySelector<any>(sel); expect(el, sel).toBeTruthy(); return el; };
+  const open = (hash: string) => { history.replaceState(null, '', hash); render(); };
+  const type = (sel: string, v: string) => { const el = $(sel); el.focus(); el.value = v; el.dispatchEvent(new Event('input', { bubbles: true })); el.blur(); (document.activeElement as HTMLElement)?.blur?.(); expect(document.activeElement).not.toBe(el); };
+  // jsdom không có form.<tên ô>, không chuyển focus khi click()
+  const named = (sel: string) => { const f = $(sel); for (const el of f.elements) if (el.name) Object.defineProperty(f, el.name, { value: el, configurable: true }); return f; };
+  const press = (sel: string) => { (document.activeElement as HTMLElement)?.blur?.(); $(sel).click(); };
+  const submit = (sel: string) => named(sel).dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+  /** Nhập một file thật, chờ chép lời và tóm tắt xong: đi qua mọi render() nền */
+  const run = async () => { const was = mine().length; queue = [file(`nen${was}.m4a`)]; await pumpInbox(); await until(() => mine().length === was + 1 && mine().every(n => n.enhanced) && !proc.noteId); await tick(); };
+  beforeAll(() => { installEvents(); });
+  beforeEach(() => { setList(list(true)); (window as any).tawny.ai = {}; ui.aiDraft = {}; ui.chatOpen = false; });
+  const openai = () => { ui.aiDraft = { llm: 'openai' }; open('#/settings/ai'); };
+
+  it.each([
+    ['tên', '#/settings', '#acc-name'], ['câu xin phép ghi âm', '#/settings', '#consent-text'],
+    ['địa chỉ server', '#/settings/ai', '#ai-llm-endpoint'], ['địa chỉ whisper', '#/settings/ai', '#ai-stt-endpoint'], ['prompt', '#/settings/ai', '#ai-llm-prompt'], ['từ vựng', '#/settings/ai', '#vocab-text'],
+    ['câu hỏi', '#/ask', '#ask-input'],
+  ])('%s: giữ chữ', async (_n, hash, sel) => {
+    open(hash); type(sel, 'chữ đang gõ'); const node = $(sel); await run();
+    expect($(sel).value).toBe('chữ đang gõ'); expect($(sel)).toBe(node);
+  });
+  it('API key: giữ key đang dán, vẫn là ô password; đổi nhà cung cấp thì key không sang ô của nhà cung cấp khác', async () => {
+    openai(); type('#ai-llm-key', 'sk-test'); await run(); expect($('#ai-llm-key').value).toBe('sk-test'); expect($('#ai-llm-key').type).toBe('password');
+    press('[data-action="ai-provider"][data-slot="llm"][data-value="anthropic"]'); if (modalTitle()) press('#modal-root [data-action="confirm-ok"]'); expect($('[data-form="ai"][data-slot="llm"]').dataset.provider).toBe('anthropic'); expect($('#ai-llm-key').value).toBe('');
+  });
+  it('API key khi chưa có model chép lời (chỉ bước nhập vẽ lại)', async () => {
+    setList(list(false)); (window as any).tawny.whisperModels.list = async () => list(false);
+    openai(); type('#ai-llm-key', 'sk-test'); queue = [file('a.m4a')]; await pumpInbox(); expect(mine()).toHaveLength(1); expect($('#ai-llm-key').value).toBe('sk-test');
+  });
+  it.each(['#acc-name', '#consent-text'])('trạng thái thư mục đổi (iCloud đang tải) ở Cài đặt: %s giữ chữ', async sel => {
+    initInbox(); await tick(); inbox.state = st({}); open('#/settings'); type(sel, 'chữ đang gõ'); onChange(st({ downloading: 1 }));
+    expect($('[data-inbox]').textContent).toContain('1 file'); expect($(sel).value).toBe('chữ đang gõ');
+  });
+  it('hỏi trong ghi chú: giữ câu đang gõ', async () => {
+    const n = blankNote('A'); n.transcript = [['a', 'Xin chào', 0]] as any; state.notes.unshift(n); ui.chatOpen = true; open('#/note/' + n.id);
+    type('#chat-input', 'câu đang gõ'); await run(); expect($('#chat-input').value).toBe('câu đang gõ');
+  });
+
+  it('tên, câu xin phép: lưu xong gõ tiếp vẫn giữ; xoá trắng câu xin phép rồi Lưu thì về câu mặc định', async () => {
+    open('#/settings'); const base = $('#consent-text').value; type('#acc-name', '  Minh '); submit('[data-form="account"]'); await new Promise(r => setTimeout(r, 650)); expect(state.settings.name).toBe('Minh'); expect($('#acc-name').value).toBe('Minh');
+    type('#acc-name', 'Minh Anh'); type('#consent-text', 'Câu A'); $('[data-action="consent-save"]').click(); type('#consent-text', 'Câu A dài hơn'); await run();
+    expect($('#acc-name').value).toBe('Minh Anh'); expect($('#consent-text').value).toBe('Câu A dài hơn');
+    $('[data-action="consent-reset"]').click(); render(); expect($('#consent-text').value).toBe(base);
+    type('#consent-text', ' '); $('[data-action="consent-save"]').click(); expect($('#consent-text').value).toBe(base); render(); expect($('#consent-text').value).toBe(base);
+  });
+  it('Model AI: lưu xong thì ô theo giá trị đã lưu; prompt xoá trắng về mặc định; từ vựng bỏ dòng trống', async () => {
+    Object.assign(aiCfg().llm, { provider: 'ollama', model: 'qwen', endpoint: '' }); aiCfg().profiles.ollama = { ...aiCfg().profiles.ollama, model: 'qwen', endpoint: 'http://localhost:11434' }; aiCfg().pstatus.ollama = { ok: true, models: ['qwen'] } as any;
+    open('#/settings/ai'); const base = $('#ai-llm-prompt').value; type('#ai-llm-endpoint', ' http://localhost:9 '); type('#ai-llm-prompt', ' '); submit('[data-form="ai"][data-slot="llm"]');
+    expect($('#ai-llm-endpoint').value).toBe('http://localhost:9'); expect($('#ai-llm-prompt').value).toBe(base);
+    type('#ai-llm-endpoint', ' http://localhost:9 '); submit('[data-form="ai"][data-slot="llm"]'); expect($('#ai-llm-endpoint').value).toBe('http://localhost:9');
+    type('#vocab-text', '\n \n'); $('[data-action="vocab-save"]').click(); expect($('#vocab-text').value).toBe('');
+  });
+  it('Xoá key đã lưu: ô key trống, kể cả khi đang gõ dở key khác', () => {
+    aiCfg().profiles.openai = { ...aiCfg().profiles.openai, key: 'sk-cu' } as any; openai(); type('#ai-llm-key', 'sk-do');
+    press('[data-action="ai-key-remove"][data-slot="llm"]'); press('#modal-root [data-action="confirm-ok"]'); expect($('#ai-llm-key').value).toBe('');
+  });
+  it('API key: bấm Kết nối thì ô trống, dù kết nối lỗi hay được; key đã gửi đi đúng', async () => {
+    let sentKey: string | undefined; let res: any = { ok: false, kind: 'key', error: 'sai' }; (window as any).tawny.ai = { connect: async (_p: string, k?: string) => { sentKey = k; return res; }, models: async () => res };
+    openai(); type('#ai-llm-key', 'sk-test'); named('[data-form="ai"][data-slot="llm"]'); press('[data-action="ai-test"][data-slot="llm"]'); await until(() => $('[data-action="ai-test"][data-slot="llm"]').getAttribute('aria-busy') !== 'true'); expect(sentKey).toBe('sk-test'); expect($('#ai-llm-key').value).toBe('');
+    type('#ai-llm-key', 'sk-2'); res = { ok: true, models: ['gpt-x'], stored: true, hint: '…test' }; named('[data-form="ai"][data-slot="llm"]'); press('[data-action="ai-test"][data-slot="llm"]'); await until(() => aiCfg().pstatus.openai?.ok); await tick(); expect(sentKey).toBe('sk-2'); expect($('#ai-llm-key').value).toBe(''); await run(); expect($('#ai-llm-key').value).toBe('');
+  });
+  it('Hỏi: gửi xong ô trống, kể cả sau khi vẽ lại', async () => {
+    const n = blankNote('A'); n.transcript = [['a', 'Xin chào', 0]] as any; state.notes.unshift(n); Object.assign(aiCfg().llm, { provider: 'ollama', model: 'qwen', endpoint: 'http://localhost:11434' });
+    const f = globalThis.fetch; vi.stubGlobal('fetch', vi.fn(async (u: string, i: any) => (u.includes('11434') ? ollamaStream(sumJSON()) : f(u, i))));
+    open('#/ask'); type('#ask-input', 'Ai làm gì?'); submit('[data-form="ask"]'); expect($('#ask-input').value).toBe(''); await run(); expect($('#ask-input').value).toBe('');
+    ui.chatOpen = true; open('#/note/' + n.id); type('#chat-input', 'Ai làm gì?'); submit('[data-form="chat"]'); expect($('#chat-input').value).toBe(''); await run(); expect($('#chat-input').value).toBe('');
+  });
+  it('tìm ghi chú: Xoá lọc thì ô tìm trống; nhãn: thêm xong ô trống để thêm tiếp', async () => {
+    open('#/notes'); type('#notes-search', 'khongco'); await new Promise(r => setTimeout(r, 400)); expect(ui.searchQuery).toBe('khongco'); press('[data-action="notes-clear"]'); expect($('#notes-search').value).toBe('');
+    const n = blankNote('A'); state.notes.unshift(n); open('#/note/' + n.id); $('[data-action="add-tag"]').click(); const i = $('#tag-edit-input'); i.value = 'khách'; i.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }));
+    expect(n.tags).toEqual(['khách']); expect($('#tag-edit-input').value).toBe('');
+  });
+  it('hộp thoại: cùng hộp vẽ lại thì giữ chữ, sang hộp khác thì không', () => {
+    const o = (title: string) => openModal({ title, body: '<input id="m" name="m">' }); o('A'); type('#m', 'dở'); o('A'); expect($('#m').value).toBe('dở'); o('B'); expect($('#m').value).toBe('');
   });
 });

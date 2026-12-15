@@ -74,6 +74,23 @@ test('nhập trong lúc đang gõ ghi chú khác: chữ, focus và màn đang m�
   expect(await page.evaluate(() => location.hash)).toBe(at);
 });
 
+test('nhập trong lúc có chữ gõ dở mà focus ở ô khác (Cài đặt, Model AI): chữ giữ nguyên qua cả chép lời và tóm tắt', async () => {
+  const imported = async (title: string) => { writeFileSync(path.join(dir, `${title}.m4a`), voice(REC, title)); await expect.poll(async () => !!(await fromInbox()).find(n => n.title === title)?.enhanced, WAIT).toBe(true); };
+  await openSettings();
+  const name = page.locator('#acc-name'); const consent = page.locator('#consent-text'); const old = await name.inputValue();
+  await name.fill('Tên chưa lưu'); await consent.fill('Câu chưa lưu'); await page.locator('#theme-select-cb, #theme-select').first().focus();
+  await imported('Cài đặt'); await expect(name).toHaveValue('Tên chưa lưu'); await expect(consent).toHaveValue('Câu chưa lưu');
+
+  await page.evaluate(() => { location.hash = '#/settings/ai'; });
+  await page.locator('[data-action="ai-provider"][data-slot="llm"][data-value="openai"]').click();
+  const key = page.locator('#ai-llm-key');
+  if (await page.locator('#modal-root [data-action="confirm-ok"]').count()) await page.locator('#modal-root [data-action="confirm-ok"]').click();
+  await key.fill('khoa-thu'); await key.press('Tab'); await expect(key).not.toBeFocused();
+  await imported('Model AI'); await expect(key).toHaveValue('khoa-thu'); await expect(key).toHaveAttribute('type', 'password');
+  // Rời màn rồi quay lại: chữ chưa lưu bỏ như trước
+  await openSettings(); await expect(name).toHaveValue(old);
+});
+
 test('file lỗi ở lại thư mục, Cài đặt nói lý do; symlink ra ngoài không bị đọc', async () => {
   const secret = path.join(tmp, 'ngoài.m4a'); writeFileSync(secret, voice(REC, 'ngoai'));
   const { symlinkSync } = await import('node:fs'); symlinkSync(secret, path.join(dir, 'link.m4a'));
@@ -88,7 +105,7 @@ test('file thêm lúc app đóng: nhập ở lần mở sau; file trùng nội d
   await closeApp(app, { userData: run.userData });
   writeFileSync(path.join(dir, 'Lúc đóng.m4a'), voice(REC, 'dong')); copyFileSync(path.join(dir, 'Imported', 'Họp khách.m4a'), path.join(dir, 'Họp khách.m4a'));
   ({ app, page } = await relaunchApp(run.userData, env));
-  await expect.poll(moved, WAIT).toEqual(['Họp khách (2).m4a', 'Họp khách.m4a', 'Lúc đóng.m4a', 'Trong lúc gõ.m4a']);
+  await expect.poll(moved, WAIT).toEqual(['Cài đặt.m4a', 'Họp khách (2).m4a', 'Họp khách.m4a', 'Lúc đóng.m4a', 'Model AI.m4a', 'Trong lúc gõ.m4a']);
   await expect.poll(async () => (await fromInbox()).find(n => n.title === 'Lúc đóng')?.tsource, WAIT).toBe('whisper-local');
   expect(await fromInbox()).toHaveLength(before + 1); expect(calls()).toBe(n0 + 1);
 });
@@ -107,5 +124,5 @@ test('tắt: file mới ở nguyên; dùng iCloud Drive tạo Tawny Inbox; Xoá 
   expect(existsSync(path.join(run.userData, 'inbox.json'))).toBe(false);
   writeFileSync(path.join(cloud, 'Sau khi xoá.m4a'), voice(REC, 'xoa')); await page.waitForTimeout(6000);
   expect(readdirSync(cloud)).toEqual(['Sau khi xoá.m4a']); expect(await notes()).toEqual([]);
-  expect(moved()).toHaveLength(4);
+  expect(moved()).toHaveLength(6);
 });

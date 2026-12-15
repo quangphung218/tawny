@@ -484,6 +484,8 @@ Nếu app thoát trước bước 5, lần sau file được đưa lại. Render
 - **iCloud**: file chưa tải về là file `.icloud`, hoặc file có cỡ mà `blocks` bằng 0. Một tiến trình con nhờ iCloud tải file, nên tiến trình chính không chờ.
 - **Quét lại**: khi `fs.watch` báo đổi, khi máy thức dậy, và mỗi 60 giây.
 - **File lỗi**: ở lại thư mục. `inbox.json` nhớ tên, cỡ và mtime. App thử lại khi file đổi.
+- **Chưa lưu được**: file ở lại thư mục. App thử lại sau 1 phút, rồi chờ gấp đôi mỗi lần, tối đa 60 phút.
+- **Chữ đang gõ**: nhập nền vẽ lại màn đang mở. `src/core/morph.ts` giữ chữ chưa lưu của ô `input` và `textarea`, kể cả ô password. Checkbox, radio, select và thanh trượt theo HTML mới. Code lưu hay đặt lại ô thì gọi `settle()`.
 - **Lời thoại**: ghi chú vào hàng chờ chép lời (`src/transcript/queue.ts`). Cờ `quiet` chặn hộp thoại và đổi tab. Sau 3 lượt lỗi, hàng chờ thôi tự chạy ghi chú đó.
 - **Xoá toàn bộ**: dừng theo dõi và xoá `inbox.json`. File của người dùng giữ nguyên.
 

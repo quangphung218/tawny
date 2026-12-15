@@ -11,7 +11,8 @@ import { selEnhance } from './select';
 const ITEMS = '.list > *, .rec-list > *, .action-list > *, .timeline > *, .template-grid > *';
 const LEAVE_MS = 400; // dự phòng khi animationend không tới (tab ẩn)
 
-type Opts = { animate?: boolean };
+/** typed: false thì không giữ chữ đang gõ dở (hộp thoại đổi sang hộp khác) */
+type Opts = { animate?: boolean; typed?: boolean };
 
 function reducedMotion() { return !window.matchMedia || window.matchMedia('(prefers-reduced-motion: reduce)').matches; }
 /* Góc nhìn của màn: màn ghi data-view (thư mục, bộ lọc, từ khoá đang chọn) lên .screen. Đổi góc nhìn là thay cả danh sách
@@ -56,6 +57,37 @@ function leave(el: HTMLElement) {
 }
 const isTyping = (el: Element) => el === document.activeElement && (el instanceof HTMLTextAreaElement || (el instanceof HTMLInputElement && !['checkbox', 'radio'].includes(el.type)) || (el as HTMLElement).isContentEditable);
 
+/* Chữ người dùng đã gõ mà chưa lưu (#157): màn có thể vẽ lại bất cứ lúc nào vì việc chạy nền (nhập file, chép lời, tóm tắt), nên ô đã
+   gõ (value khác defaultValue) giữ chữ kể cả khi không còn focus, miễn là HTML mới vẫn mang giá trị mặc định cũ. HTML mới mang giá trị
+   khác thì theo HTML mới. Chỉ giữ khi đó vẫn là ô ấy: cùng id, name, data-* và cùng form (đổi nhà cung cấp ở Model AI thì key đang gõ
+   không sang ô của nhà cung cấp khác).
+   Không áp dụng cho:
+   - ô ghi state theo từng phím (BOUND): state luôn có chữ mới nhất, HTML mới khác chữ trong ô nghĩa là code vừa đổi có chủ ý;
+   - checkbox, radio, select, range: theo HTML mới như trước. Ô password là ô chữ nên được giữ.
+   Code muốn xoá hay đặt lại ô thì đặt thẳng vào ô (settle, hoặc value = ''), không dựa vào lần vẽ lại. */
+const BOUND = '[data-bind], [data-tfind], [data-action="notes-search"], [data-action="ob-name"]';
+const NOT_TEXT = ['checkbox', 'radio', 'range', 'file', 'button', 'submit', 'reset', 'hidden', 'color', 'image'];
+type TextField = HTMLInputElement | HTMLTextAreaElement;
+const isTextField = (el: unknown): el is TextField => el instanceof HTMLTextAreaElement || (el instanceof HTMLInputElement && !NOT_TEXT.includes(el.type));
+/** Ô nào: '' khi không có gì để nhận ra ô đó */
+function fieldKey(el: TextField) {
+  const own = [el.id, el.name, ...Object.entries(el.dataset).flat()];
+  if (!own.some(Boolean)) return '';
+  const form = el.closest<HTMLElement>('form, [data-agent-form]');
+  return JSON.stringify([el.tagName, own, form ? Object.entries(form.dataset) : null]);
+}
+/** Chụp trước khi so: idiomorph đổi data-* của form trước khi tới ô bên trong */
+function typedFields(root: Element) {
+  const typed = new Map<Element, { key: string; base: string }>();
+  root.querySelectorAll('input, textarea').forEach(el => {
+    if (!isTextField(el) || el.value === el.defaultValue || el.matches(BOUND)) return;
+    const key = fieldKey(el); if (key) typed.set(el, { key, base: el.defaultValue });
+  });
+  return typed;
+}
+/** Giá trị của ô vừa được lưu hay đặt lại: lần vẽ sau coi ô này là chưa gõ gì */
+export function settle(el: TextField | null | undefined, value: string) { if (!el) return; el.value = value; el.defaultValue = value; }
+
 /* #69: trong div rời (chưa gắn vào trang) sel.labels rỗng, nên combobox vừa dựng không có aria-label và idiomorph gỡ tên của
    combobox đang hiện (Cài đặt vẽ lại thì 8 ô chọn mất tên). Lấy tên từ <label for> trong chính HTML mới. core/select.ts
    giữ nguyên văn prototype (tests/unit/select.test.ts) nên sửa ở đây. */
@@ -70,7 +102,7 @@ function nameDetachedBoxes(box: Element) {
 }
 
 /** Cập nhật nội dung của root cho khớp html, chỉ đụng tới phần khác. animate: thêm/xoá dòng danh sách có chuyển động. */
-export function morph(root: Element, html: string, { animate = false }: Opts = {}) {
+export function morph(root: Element, html: string, { animate = false, typed = true }: Opts = {}) {
   root.querySelectorAll('.is-row-leaving').forEach(el => el.remove()); // lần vẽ trước còn dòng đang rời: gỡ hẳn để không bị khớp nhầm
   const box = document.createElement('div'); box.innerHTML = html;
   // Ô chọn tự vẽ và ô gõ có gợi ý: HTML mới cũng phải có combobox như cây đang hiện, nếu không idiomorph gỡ nó đi rồi gắn lại (mất focus, đóng danh sách)
@@ -78,6 +110,7 @@ export function morph(root: Element, html: string, { animate = false }: Opts = {
   nameDetachedBoxes(box);
   unwireFields(root);
   const ids = new Map<string, string>(); keyItems(root, ids); keyItems(box, ids);
+  const drafts = typed ? typedFields(root) : new Map<Element, { key: string; base: string }>(); const kept = new Set<Element>();
   const motion = animate && !reducedMotion() && viewKey(root) === viewKey(box);
   Idiomorph.morph(root, Array.from(box.childNodes), {
     morphStyle: 'innerHTML',
@@ -85,7 +118,9 @@ export function morph(root: Element, html: string, { animate = false }: Opts = {
       beforeNodeMorphed(old, next) {
         if (!(old instanceof Element) || !(next instanceof Element)) return true;
         // Ô đang gõ: giữ nguyên chữ và con trỏ
-        if (isTyping(old) && !(old instanceof HTMLInputElement)) return false;
+        if (typed && isTyping(old) && !(old instanceof HTMLInputElement)) return false;
+        const d = drafts.get(old);
+        if (d && isTextField(next) && d.base === next.defaultValue && d.key === fieldKey(next)) { if (old instanceof HTMLTextAreaElement) return false; kept.add(old); }
         // Mascot đã gắn và không đổi trạng thái: giữ để chuyển động không chạy lại
         if (old.classList.contains('mascot-slot') && old.firstElementChild && old.getAttribute('data-mascot') === next.getAttribute('data-mascot')) return false;
         // Vùng do code khác điền sau khi vẽ (trạng thái quyền, dung lượng, đồng hồ đo mic…): để code đó tự cập nhật
@@ -96,7 +131,7 @@ export function morph(root: Element, html: string, { animate = false }: Opts = {
         return true;
       },
       beforeAttributeUpdated(name, el) {
-        if (name === 'value' && isTyping(el)) return false;
+        if (name === 'value' && ((typed && isTyping(el)) || kept.has(el))) return false;
         // File ghi âm: src được gắn sau khi vẽ (blob URL), giữ để không dừng phát. Đổi sang file khác thì bỏ src cũ.
         if (el instanceof HTMLAudioElement) {
           if (name === 'src') return false;
