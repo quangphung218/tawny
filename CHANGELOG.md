@@ -6,6 +6,7 @@ All notable changes to Tawny are recorded here. The format follows [Keep a Chang
 
 ### Added
 
+- Import folder: recordings you save to a folder, for example from your phone through iCloud Drive, become notes with their original date. The transcript and summary run in the background (desktop app, off by default) (#157).
 - Signed-in Codex CLI can summarize and answer questions on the desktop app, with no tools, like Claude Code (#213).
 
 ### Changed
