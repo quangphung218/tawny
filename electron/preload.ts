@@ -322,6 +322,8 @@ contextBridge.exposeInMainWorld('tawny', {
     release: (id: string) => ipcRenderer.invoke('tawny:inbox', 'release', id),
     onChange(cb: (s: unknown) => void) { inboxListener = cb; },
   },
+  // PDF của trang chia sẻ (#158, electron/share-pdf.ts): nhận HTML tự chứa, trả byte của file PDF
+  sharePdf: (html: string): Promise<Uint8Array> => ipcRenderer.invoke('tawny:share-pdf', html),
   // Popup nổi mời ghi khi phát hiện cuộc họp (electron/meeting-popup.ts): show hiện thẻ ở góc phải trên mà không lấy focus,
   // hide ẩn; onAction nhận nút bấm trên popup
   popup: {

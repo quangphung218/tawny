@@ -466,6 +466,7 @@ Renderer tự dừng ghi (như bấm Dừng ghi) và báo lý do bằng toast. A
 | `tawny:md-folder` | cửa sổ chính → chính | `pick`, `state`, `sync` (ghi chú kèm hash; lượt hai kèm nội dung các file chính trả về trong `need`; ghi async, không chặn tiến trình chính, #216), `wipe`, `stop` (tắt: lần ghi đang chạy dừng) | `window.tawny.mdFolder` |
 | `tawny:inbox` | cửa sổ chính → chính | `pick`, `icloud`, `state`, `off`, `next`, `read`, `done`, `fail`, `release` (#157). Renderer chỉ nhận mã lượt nhập, không gửi đường dẫn. | `window.tawny.inbox` |
 | `tawny:inbox-file` | chính → cửa sổ chính | trạng thái thư mục: `dir`, `status`, số file chờ nhập, file lỗi | `window.tawny.inbox.onChange` |
+| `tawny:share-pdf` | cửa sổ chính → chính | HTML tự chứa của trang chia sẻ (#158); trả byte của file PDF. Trang nạp trong cửa sổ ẩn có sandbox, tắt JavaScript, session trong bộ nhớ chặn mọi request; cửa sổ đóng cả khi lỗi, hạn 120 giây | `window.tawny.sharePdf` |
 
 Tiến trình chính kiểm nơi gửi. `rec-state`, `popup-show` và `popup-hide` chỉ nhận từ trang `app://tawny` không phải popup. Tin của popup chỉ nhận từ đúng `webContents` của popup. Thẻ được kiểm kiểu và cắt độ dài (`parsePopupCard`).
 

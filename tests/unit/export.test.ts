@@ -123,10 +123,11 @@ describe('copyRich', () => {
 
 describe('menu Xuất file', () => {
   const open = (n: any) => { state.notes.unshift(n); const b = document.createElement('button'); document.body.append(b); exportMenu(n.id, b); return [...document.querySelectorAll<HTMLElement>('.menu [role="menuitem"]')]; };
-  it('đủ 8 mục, không mở hộp thoại', () => {
+  it('đủ 9 mục, không mở hộp thoại', () => {
+    // #158: thêm "Chia sẻ dạng trang (.html)" sau nhóm bản tóm tắt (mục PDF chỉ bản desktop, share-page.test.ts)
     // #58: thêm "Markdown kèm ảnh (.zip)" ngay sau Ghi chú đầy đủ
     const items = open(note({ audio: { id: 'a', mime: 'audio/webm', duration: 60, size: 1000 }, raw: 'Bảng\n![bảng](media:m-1)' }));
-    expect(items.map(b => b.querySelector('.menu-item-text')!.textContent)).toEqual(['Copy for Slack', 'Copy Markdown', 'Download summary (.md)', 'Full note (.md)', 'Markdown with images (.zip)', 'Transcript (.txt)', 'Subtitles (.srt)', 'Recording']);
+    expect(items.map(b => b.querySelector('.menu-item-text')!.textContent)).toEqual(['Copy for Slack', 'Copy Markdown', 'Download summary (.md)', 'Share as a page (.html)…', 'Full note (.md)', 'Markdown with images (.zip)', 'Transcript (.txt)', 'Subtitles (.srt)', 'Recording']);
     expect(items.every(b => b.getAttribute('aria-disabled') !== 'true')).toBe(true);
     expect(document.querySelector('#modal-root')!.innerHTML).toBe('');
   });
@@ -134,9 +135,9 @@ describe('menu Xuất file', () => {
     const items = open(note({ enhanced: null, transcript: [] }));
     const hint = (i: number) => items[i].querySelector('.menu-item-hint')?.textContent;
     [0, 1, 2].forEach(i => { expect(items[i].getAttribute('aria-disabled')).toBe('true'); expect(hint(i)).toBe('Not summarized yet'); });
-    expect(items[3].getAttribute('aria-disabled')).toBeNull();
-    expect(items[4].getAttribute('aria-disabled')).toBe('true'); expect(hint(4)).toBe('No images in this note');
-    [5, 6].forEach(i => expect(hint(i)).toBe('No transcript yet'));
-    expect(hint(7)).toBe('No recording yet');
+    [3, 4].forEach(i => expect(items[i].getAttribute('aria-disabled')).toBeNull());
+    expect(items[5].getAttribute('aria-disabled')).toBe('true'); expect(hint(5)).toBe('No images in this note');
+    [6, 7].forEach(i => expect(hint(i)).toBe('No transcript yet'));
+    expect(hint(8)).toBe('No recording yet');
   });
 });

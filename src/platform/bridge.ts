@@ -326,6 +326,8 @@ export interface TawnyBridge {
     release(id: string): Promise<boolean>;
     onChange(cb: (s: InboxState) => void): void;
   };
+  /** PDF của trang chia sẻ (#158, electron/share-pdf.ts): html là trang tự chứa, trả byte của file PDF */
+  sharePdf?(html: string): Promise<Uint8Array>;
   /** Giải mã file nhập theo luồng (#224, electron/audio-decode.ts); chỉ bản desktop. Mã job do tiến trình chính cấp. */
   decode?: {
     /** Có tawny-helper (bản macOS) */
