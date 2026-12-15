@@ -11,6 +11,7 @@ import { cloudChat, parseChatRequest } from './cloud-chat.js';
 import { listModels } from './cloud-models.js';
 import { killAgentsNow, resetAgentStore, setupAgents } from './agents.js';
 import { flushMdFolder, resetMdFolder, setupMdFolder } from './md-folder.js';
+import { resetInbox, setupInbox, stopInbox } from './inbox.js';
 import { closeSharePdf, setupSharePdf } from './share-pdf.js';
 import { diarizeRoot, killDiarizeNow, setupDiarize } from './diarize.js';
 import { killDecodeNow, setupAudioDecode } from './audio-decode.js';
@@ -299,6 +300,8 @@ function setupSecrets() {
   // (electron/wipe.ts). Xong thì renderer ghi trạng thái trống (không có dữ liệu mẫu).
   ipcMain.handle('tawny:wipe', async e => {
     if (!isAppUrl(e.senderFrame?.url || '')) throw new Error('Not allowed');
+    // Thư mục nhập tự động (#157): dừng trước khi xoá kho, để không file nào được nhập vào kho vừa xoá
+    await resetInbox();
     await wipeUserData({
       clearStorageData: o => session.defaultSession.clearStorageData(o as Electron.ClearStorageDataOptions),
       clearCache: () => session.defaultSession.clearCache(),
@@ -584,6 +587,9 @@ if (primary) app.whenReady().then(async () => {
   setupSharePdf(isAppUrl);
   // Thoát giữa lần ghi thư mục Markdown (#216): lưu chỉ mục, xoá file tạm (đồng bộ, vài ms; trong hạn QUIT_LIMIT_MS)
   app.on('before-quit', flushMdFolder);
+  // Thư mục nhập tự động (#157): theo dõi thư mục người dùng chọn, đưa file ghi âm mới cho renderer
+  setupInbox({ isAppUrl, window: () => mainWindow });
+  app.on('will-quit', stopInbox);
   await setupWhisper();
   setupWhisperModels(isAppUrl);
   // Model tách người nói tải theo nhu cầu (#56); lượt tải dở người dùng đã bấm thì tải tiếp

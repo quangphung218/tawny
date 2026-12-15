@@ -1,4 +1,4 @@
-import { dayOffsetISO, now, nowHM, nowMinutes, todayISO } from '../core/clock';
+import { dateISO, dayOffsetISO, hm, now, nowHM, nowMinutes, todayISO } from '../core/clock';
 import { rec, state } from '../core/state';
 import { PEOPLE } from './sample';
 import type { ActionItem, Note } from './types';
@@ -83,8 +83,9 @@ export function noteSearchText(n: any): string {
 }
 
 /* ---------- Ghi chú trống cho ghi âm mới, file tải lên, bản khôi phục ---------- */
-export function blankNote(title) {
+/** at: lúc ghi của file nhập từ thư mục nhập tự động (#157); mặc định là bây giờ */
+export function blankNote(title, at: Date = now()) {
   // Mẫu theo luật của mẫu, cuộc họp lặp, rồi mặc định (#159)
   const tpl = pickTemplate(title);
-  return { id: uid('n'), title, date: todayISO(), start: nowHM(), end: '', calendar: false, attendees: ['me'], folder: '', tags: [], template: tpl.id, tplBy: tpl.by, duration: 0, raw: '', transcript: [], enhanced: null };
+  return { id: uid('n'), title, date: dateISO(at), start: hm(at), end: '', calendar: false, attendees: ['me'], folder: '', tags: [], template: tpl.id, tplBy: tpl.by, duration: 0, raw: '', transcript: [], enhanced: null };
 }

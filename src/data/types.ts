@@ -53,11 +53,15 @@ export interface Note {
   whisper?: any;
   /** Chờ model chép lời (#56): ghi xong khi máy chưa có model whisper; tải xong model thì chạy lại với các lựa chọn này.
       Ghi chú đang chờ không bị Tự xoá file ghi âm (recording/files.ts purgeOldAudio): đó là bản duy nhất của cuộc họp. */
-  whisperQueue?: { then?: string; drop?: boolean; at: number };
+  whisperQueue?: { then?: string; drop?: boolean; at: number;
+    /** Số lượt tự chép đã bắt đầu, chỉ đếm cho ghi chú từ thư mục nhập tự động (transcript/queue.ts INBOX_TRIES) */
+    tries?: number };
   /** whisper.cpp chép file ghi âm có id này mà không nghe thấy lời nói nào (#236): khung lời thoại báo không có lời nói */
   noSpeech?: string;
   /** Tài liệu viết theo mẫu (#57); thiếu là chưa viết */
   doc?: NoteDoc | null;
+  /** SHA-256 của file nhập từ thư mục nhập tự động (#157): file đó được đưa lại thì không tạo ghi chú thứ hai */
+  inbox?: string;
   /** Ảnh chụp và clip quay màn hình trong lúc ghi (#58): id trong kho ảnh (data/media-db.ts), mốc giây của bản ghi;
       kind 'video' là clip WebM (thiếu là ảnh PNG) */
   shots?: { id: string; t: number; kind?: 'video' }[];

@@ -338,6 +338,25 @@ You can also drag files from Finder onto the Tawny window:
 
 On a Mac, you can also drop audio files on the Tawny icon in the Dock. Or choose **Open With › Tawny**.
 
+### Import recordings from your phone
+
+The desktop app can watch one folder and import each recording that you save there. This is off until you choose a folder.
+
+1. Open **Settings › Recording and microphone**.
+2. Under **Import folder**, click **Use iCloud Drive**. Tawny makes the folder `Tawny Inbox` in iCloud Drive. To use a different folder, click **Choose folder…**.
+3. On your iPhone, open the recording in Voice Memos. Tap **Share › Save to Files**, then choose `Tawny Inbox`.
+
+When the file is complete, Tawny makes a note with the date and time of the recording. The transcript and the summary then run in the background. Tawny moves the file to the subfolder `Imported` and never deletes it.
+
+- Tawny imports audio and video files. It does not look in subfolders.
+- If Tawny is closed, it imports the files the next time you open it.
+- If you are recording, the import waits until you stop.
+- If the same recording is already imported, Tawny moves the file and makes no second note.
+- If Tawny cannot import a file, the file stays in the folder. **Settings** shows the reason.
+- To stop, click **Turn off**. Your files stay where they are.
+
+**Use iCloud Drive** shows only on a Mac with iCloud Drive. On Windows and Linux, choose a folder that your phone can sync to.
+
 To see all notes with a recording, click the **With recording** (*Có ghi âm*) filter on the Notes screen. In a note, the recording strip has play, **Transcribe**, **Transcribe again**, **Download**, and **Delete recording**. **Delete recording** keeps the transcript and the note.
 
 ## Use the transcript
@@ -589,7 +608,7 @@ The **Settings** screen has these sections:
 | Section | Contains |
 | --- | --- |
 | General | Display name, interface language, color mode (light, dark or system). On a Mac, **View › Toggle Light/Dark Appearance** switches quickly. |
-| Recording and microphone | Microphone, test, source, quality |
+| Recording and microphone | Microphone, test, source, quality, import folder (desktop) |
 | AI models | Local only, speech model and meeting language (Vietnamese, English, auto), summary and Q&A model, speaker separation, local agents, **Change provider** |
 | Templates | Templates, default template, process after recording |
 | Calendar and auto-detect | Mac calendar, calendar reminders, meeting app prompts, floating popup (desktop), switch to a newly connected microphone |

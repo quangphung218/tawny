@@ -16,14 +16,16 @@ export const AudioDB = {
   },
   /** Đóng và bỏ handle đang giữ: lần gọi sau mở kết nối mới. Gọi trước khi tiến trình chính xoá kho lưu (events/click.ts wipeAll). */
   forget() { const db = this.db; this.db = null; if (db) { try { db.close(); } catch { /* đã đóng */ } } },
-  async tx(mode: IDBTransactionMode, fn: (st: IDBObjectStore) => IDBRequest, retry = true): Promise<any> {
+  async tx(mode: IDBTransactionMode, fn: (st: IDBObjectStore) => IDBRequest, retry = true, opts?: IDBTransactionOptions): Promise<any> {
     const db = await this.open();
     let t: IDBTransaction;
     // Handle đã đóng mà chưa nhận sự kiện close: mở lại một lần
-    try { t = db.transaction('clips', mode); } catch (e) { if (retry && (e as DOMException)?.name === 'InvalidStateError') { if (this.db === db) this.db = null; return this.tx(mode, fn, false); } throw e; }
+    try { t = opts ? db.transaction('clips', mode, opts) : db.transaction('clips', mode); } catch (e) { if (retry && (e as DOMException)?.name === 'InvalidStateError') { if (this.db === db) this.db = null; return this.tx(mode, fn, false, opts); } throw e; }
     return new Promise((res, rej) => { const st = t.objectStore('clips'); const req = fn(st); t.oncomplete = () => res(req && req.result); t.onerror = () => rej(t.error); });
   },
   put(id: string, blob: Blob) { return this.tx('readwrite', st => st.put(blob, id)); },
+  /** Như put, xong khi dữ liệu đã xuống đĩa (mặc định của Chromium là xong khi hệ điều hành nhận, mất điện thì có thể mất) */
+  putDurable(id: string, blob: Blob) { return this.tx('readwrite', st => st.put(blob, id), true, { durability: 'strict' }); },
   get(id: string) { return this.tx('readonly', st => st.get(id)); },
   del(id: string) { return this.tx('readwrite', st => st.delete(id)); },
   /** Xoá mọi khoá bắt đầu bằng `prefix`. */

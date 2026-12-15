@@ -390,6 +390,25 @@ Bạn cũng có thể kéo file từ Finder thả vào cửa sổ Tawny:
 
 Trên Mac, bạn cũng có thể thả file ghi âm lên icon Tawny ở Dock. Hoặc chọn **Mở bằng › Tawny**.
 
+### Nhập file ghi âm từ điện thoại
+
+Bản desktop theo dõi được một thư mục và tự nhập file ghi âm bạn lưu vào đó. Tính năng này tắt cho tới khi bạn chọn thư mục.
+
+1. Mở **Cài đặt** › **Ghi âm và micro**.
+2. Ở **Thư mục nhập tự động**, bấm **Dùng iCloud Drive**. Tawny tạo thư mục `Tawny Inbox` trong iCloud Drive. Để dùng thư mục khác, bấm **Chọn thư mục…**.
+3. Trên iPhone, mở bản ghi trong app Ghi âm. Chọn **Chia sẻ** › **Lưu vào Tệp**, rồi chọn `Tawny Inbox`.
+
+Khi file đã đủ, Tawny tạo ghi chú mang đúng ngày giờ ghi. Sau đó lời thoại và bản tóm tắt chạy nền. Tawny chuyển file vào thư mục con `Imported`, không xoá file.
+
+- Tawny nhập file ghi âm và video, không đọc thư mục con.
+- Nếu Tawny đang đóng, file được nhập ở lần mở sau.
+- Nếu bạn đang ghi âm, Tawny chờ ghi xong rồi mới nhập.
+- Nếu bản ghi đã được nhập trước đó, Tawny chỉ chuyển file, không tạo ghi chú thứ hai.
+- Nếu không nhập được, file ở lại thư mục. **Cài đặt** hiện lý do.
+- Để dừng, bấm **Tắt**. Các file của bạn vẫn ở chỗ cũ.
+
+Nút **Dùng iCloud Drive** chỉ có trên máy Mac có iCloud Drive. Trên Windows và Linux, chọn một thư mục mà điện thoại đồng bộ được.
+
 Để xem mọi ghi chú có file ghi âm, ở màn **Ghi chú** bấm bộ lọc **Có ghi âm**. Trong một ghi chú, dải ghi âm có: nghe lại, **Tạo lời thoại** (hoặc **Tạo lại lời thoại**), **Tải file**, **Xoá ghi âm**. Xoá ghi âm không xoá lời thoại và ghi chú.
 
 ## Lời thoại
@@ -674,7 +693,7 @@ Mở **Cài đặt** ở thanh bên. Các mục:
 | Mục | Có gì |
 | --- | --- |
 | Chung | Tên hiển thị, ngôn ngữ giao diện, chế độ màu (sáng, tối hoặc theo hệ thống). Trên Mac, menu **Xem** › **Đổi giao diện sáng/tối** đổi nhanh. |
-| Ghi âm và micro | Chọn micro, **Thử mic**, nguồn thu, chất lượng |
+| Ghi âm và micro | Chọn micro, **Thử mic**, nguồn thu, chất lượng, **Thư mục nhập tự động** (bản desktop) |
 | Model AI | **Chỉ trên máy**, model chép lời và ngôn ngữ cuộc họp (Tiếng Việt, English, Tự nhận diện), model tóm tắt và hỏi đáp, **Tách người nói**, **Agent trên máy**, **Đổi nhà cung cấp** |
 | Mẫu ghi chú | Các mẫu, mẫu mặc định, **Tự xử lý sau khi ghi** |
 | Lịch và tự phát hiện | **Lịch trên máy Mac**, nhắc ghi âm trước giờ họp trong lịch, nhắc khi app họp bật micro, **Popup nổi khi vào họp** (bản desktop), tự đổi sang micro mới cắm |

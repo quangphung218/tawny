@@ -19,7 +19,7 @@ import { t } from '../i18n';
    File nhận: âm thanh, video (chỉ lấy tiếng) và lời thoại .vtt/.srt/.txt (#164). Trộn nhiều loại thì mỗi file vẫn một ghi chú riêng,
    không ghép lời thoại vào bản ghi. */
 
-const MIME: Record<string, string> = { m4a: 'audio/mp4', mp3: 'audio/mpeg', wav: 'audio/wav', webm: 'audio/webm', ogg: 'audio/ogg', aac: 'audio/aac',
+export const MIME: Record<string, string> = { m4a: 'audio/mp4', mp3: 'audio/mpeg', wav: 'audio/wav', webm: 'audio/webm', ogg: 'audio/ogg', aac: 'audio/aac',
   mp4: 'video/mp4', m4v: 'video/x-m4v', mov: 'video/quicktime', vtt: 'text/vtt', srt: 'application/x-subrip', txt: 'text/plain' };
 
 /** Ghi chú đang mở để gắn file vào, hoặc null (tạo ghi chú mới) */

@@ -106,6 +106,7 @@ Biến môi trường cho tiến trình Electron khi chạy từ mã nguồn (`e
 | `TAWNY_WHISPER_MODEL` | Đường dẫn file model. Đặt biến này thì app bỏ qua model chọn ở Model AI (#56); `whisper:dev` đặt sẵn biến này cho `electron:dev`. |
 | `TAWNY_WHISPER_CATALOG` | File JSON danh mục model thay cho danh mục có sẵn (`electron/whisper-models.ts`), e2e dùng để tải từ máy chủ file giả. |
 | `TAWNY_WHISPER_VAD` | Đường dẫn model VAD. Không có file thì server chạy không có `--vad`. |
+| `TAWNY_ICLOUD_DIR` | Thư mục thay cho iCloud Drive khi gợi ý thư mục nhập tự động (#157). Để rỗng thì app coi như máy không có iCloud Drive. |
 | `TAWNY_USER_DATA` | Thư mục dữ liệu riêng thay cho thư mục mặc định (test dùng để không đụng dữ liệu thật). |
 | `TAWNY_HELPER` | Đường dẫn `tawny-helper` khác (test trỏ tới `tests/e2e/electron/fake-helper.mjs`). `off` để không dùng helper: không thu âm thanh của máy qua Core Audio, không đọc lịch, không phát hiện app họp, file nhập giải mã trong renderer như bản web (giới hạn 500 MB). |
 | `TAWNY_DIARIZE_DIR` | Thư mục model tách người nói khác thay cho `resources/diarize`. |

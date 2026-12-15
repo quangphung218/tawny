@@ -37,9 +37,9 @@ export function openModal({ title, body, foot = '', size = '', onOpen, onClose, 
     if (modalOnClose) { const f = modalOnClose; modalOnClose = null; f(); }
     modalOnClose = onClose || null;
     const was = $('#modal-title', root)?.innerHTML; const ae = document.activeElement;
-    morph(root, html);
-    const same = $('#modal-title', root).innerHTML === was;
-    // Cùng hộp: giữ focus và chỗ đang cuộn. Hộp khác: như vừa mở, focus ô đầu, cuộn về đầu.
+    const h = document.createElement('h2'); h.innerHTML = title; const same = h.innerHTML === was;
+    morph(root, html, { typed: same });
+    // Cùng hộp: giữ focus, chữ đang gõ và chỗ đang cuộn. Hộp khác: như vừa mở, focus ô đầu, cuộn về đầu.
     if (!same) { const b = $('.modal-body', root); if (b) b.scrollTop = 0; }
     if (!same || !ae || !ae.isConnected || !root.contains(ae)) focusFirst(root, focus, usingKeyboard());
     syncInert();

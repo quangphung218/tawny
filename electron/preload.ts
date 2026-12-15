@@ -66,6 +66,9 @@ ipcRenderer.on('tawny:menu-action', (_e, a: string) => { menuListener?.(a); });
 type OpenedFile = { name: string; size: number; data?: Uint8Array };
 let filesListener: ((f: OpenedFile[]) => void) | null = null;
 let filesWaiting: OpenedFile[] = [];
+// Thư mục nhập tự động (#157): tiến trình chính gửi trạng thái khi nó đổi hay khi có file chờ nhập
+let inboxListener: ((s: unknown) => void) | null = null;
+ipcRenderer.on('tawny:inbox-file', (_e, s: unknown) => { inboxListener?.(s); });
 ipcRenderer.on('tawny:open-files', (_e, f: OpenedFile[]) => { if (filesListener) filesListener(f); else filesWaiting.push(...f); });
 // Bấm thông báo xử lý xong (electron/notify.ts)
 let notifyListener: ((noteId: string) => void) | null = null;
@@ -305,6 +308,19 @@ contextBridge.exposeInMainWorld('tawny', {
     sync: (dir: string, notes: unknown[], allowTrash?: boolean) => ipcRenderer.invoke('tawny:md-folder', 'sync', dir, notes, allowTrash === true),
     wipe: (deleteFiles: boolean) => ipcRenderer.invoke('tawny:md-folder', 'wipe', deleteFiles === true),
     stop: () => ipcRenderer.invoke('tawny:md-folder', 'stop'),
+  },
+  // Thư mục nhập tự động (#157, electron/inbox.ts): renderer chỉ dùng mã lượt nhập do tiến trình chính cấp, không gửi đường dẫn
+  inbox: {
+    pick: () => ipcRenderer.invoke('tawny:inbox', 'pick'),
+    icloud: () => ipcRenderer.invoke('tawny:inbox', 'icloud'),
+    state: () => ipcRenderer.invoke('tawny:inbox', 'state'),
+    off: () => ipcRenderer.invoke('tawny:inbox', 'off'),
+    next: () => ipcRenderer.invoke('tawny:inbox', 'next'),
+    read: (id: string, from: number, to: number) => ipcRenderer.invoke('tawny:inbox', 'read', id, from, to),
+    done: (id: string) => ipcRenderer.invoke('tawny:inbox', 'done', id),
+    fail: (id: string, kind: string) => ipcRenderer.invoke('tawny:inbox', 'fail', id, kind),
+    release: (id: string) => ipcRenderer.invoke('tawny:inbox', 'release', id),
+    onChange(cb: (s: unknown) => void) { inboxListener = cb; },
   },
   // PDF của trang chia sẻ (#158, electron/share-pdf.ts): nhận HTML tự chứa, trả byte của file PDF
   sharePdf: (html: string): Promise<Uint8Array> => ipcRenderer.invoke('tawny:share-pdf', html),

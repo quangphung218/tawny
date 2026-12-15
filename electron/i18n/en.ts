@@ -112,6 +112,10 @@ export const en = {
   'agents.pickDir': 'Choose the working folder for the agent',
   'mdFolder.pick': 'Choose a folder for the Markdown copies of your notes',
   'mdFolder.pickButton': 'Use this folder',
+
+  // Import folder (#157): folder picker
+  'inbox.pick': 'Choose the folder for new recordings',
+  'inbox.pickButton': 'Use this folder',
   'agents.save.ok': 'Save command',
   'agents.save.cancel': 'Cancel',
   'agents.save.message': 'Save the agent command “{name}”?',

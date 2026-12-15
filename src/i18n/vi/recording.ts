@@ -2,6 +2,14 @@ import type { AreaShape } from '../types';
 
 /* Chữ tiếng Việt, vùng "recording". Đủ key như ../en/recording.ts (thiếu hay thừa key là lỗi TypeScript). */
 const vi: AreaShape<'recording'> = {
+  'inbox.on': 'File ghi âm mới trong “{dir}” sẽ được nhập.',
+  'inbox.off': 'Đã tắt thư mục nhập tự động. Các file của bạn vẫn ở chỗ cũ.',
+  'inbox.appData': 'Thư mục này chứa dữ liệu của Tawny. Hãy chọn thư mục khác.',
+  'inbox.icloudFail': 'Không tạo được thư mục trong iCloud Drive. Hãy chọn một thư mục khác.',
+  'inbox.imported': 'Đã nhập {count} file từ thư mục nhập tự động.',
+  'inbox.importedNoModel': 'Đã nhập {count} file. Tải model chép lời ở Model AI để tạo lời thoại.',
+  'inbox.dup': '“{file}” đã được nhập trước đó. Tawny đã chuyển file vào Imported.',
+  'inbox.retry': 'Chưa lưu được “{file}”. Tawny sẽ thử lại; file vẫn ở trong thư mục.',
   'replace.overwriteTitle': 'Ghi đè bản ghi âm cũ?',
   'replace.newTitle': 'Ghi âm mới?',
   'replace.overwriteText': '“{title}” đã có file ghi âm {duration}. Ghi âm mới sẽ thay file cũ và lời thoại hiện có.',
