@@ -21,10 +21,12 @@ export function fmtTimer(s: number) {
   const sec = Math.floor(s); const h = Math.floor(sec / 3600); const ms = pad(Math.floor(sec % 3600 / 60)) + ':' + pad(sec % 60);
   return h ? h + ':' + ms : ms;
 }
-/** Ngày YYYY-MM-DD theo ngôn ngữ giao diện (Intl): en "Wednesday, Dec 2" / "Dec 2", vi "Thứ Tư, 2/12" / "2/12" */
-export function fmtDate(iso: string, withWeekday = true) {
+/** Ngày YYYY-MM-DD theo ngôn ngữ giao diện (Intl): en "Wednesday, Dec 2" / "Dec 2", vi "Thứ Tư, 2/12" / "2/12". withYear thêm năm:
+    "Wednesday, Dec 2, 2026", "Thứ Tư, 2/12/2026" */
+export function fmtDate(iso: string, withWeekday = true, withYear = false) {
   const d = new Date(iso + 'T00:00:00'); const vi = intlLocale() === 'vi-VN';
   const o: Intl.DateTimeFormatOptions = vi ? { day: 'numeric', month: 'numeric' } : { day: 'numeric', month: 'short' };
+  if (withYear) o.year = 'numeric';
   return dateFmt(intlLocale(), withWeekday ? { ...o, weekday: 'long' } : o).format(d);
 }
 /** Giờ và ngày ngắn: en "14:05 Dec 2", vi "14:05 2/12" */

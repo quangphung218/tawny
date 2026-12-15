@@ -695,7 +695,7 @@ Mục chưa dùng được thì mờ đi và ghi lý do. Lý do là **Chưa tóm
 
 1. Bấm **Xuất file** › **Chia sẻ dạng trang (.html)…**. Nếu cần PDF, bấm **PDF (.pdf)…**.
 2. Chọn phần đưa vào file: bản tóm tắt, lời thoại, Ghi chú của tôi, ảnh, file ghi âm. Ghi chú của tôi, ảnh và file ghi âm tắt sẵn.
-3. Nếu cần ẩn tên, bật **Ẩn tên**. Người nói và người dự thành "Người 1", "Người 2". Nhãn và chú thích ảnh được bỏ đi. Tên viết trong tiêu đề hay câu chữ có thể vẫn còn. Đọc lại file trước khi gửi.
+3. Nếu cần ẩn tên, bật **Ẩn tên**. Người nói và người dự thành "Người 1", "Người 2". Nhãn và chú thích ảnh được bỏ đi. Trong tiêu đề và tên thư mục, tên một từ chỉ được thay khi viết hoa chữ đầu. Tên viết trong tiêu đề hay câu chữ có thể vẫn còn. Đọc lại file trước khi gửi.
 4. Bấm **Lưu trang** hoặc **Lưu PDF**.
 
 Trang là một file duy nhất. Người nhận mở bằng trình duyệt, không cần Tawny, không cần mạng. Người nhận tìm được trong lời thoại. Nếu có file ghi âm, bấm mốc giờ để nghe từ chỗ đó.

@@ -7,8 +7,8 @@ import { t } from '../i18n';
 /* =====================================================================
    XUẤT GHI CHÚ — hàm định dạng thuần (không đụng DOM), dùng cho menu Xuất file
    ===================================================================== */
-/** Ngày giờ của cuộc họp: "Thứ Hai, 6/10 · 09:30" */
-export const when = n => `${fmtDate(n.date)}${n.start ? ' · ' + n.start : ''}`;
+/** Ngày giờ của cuộc họp: "Thứ Hai, 6/10 · 09:30"; withYear: "Thứ Hai, 6/10/2026 · 09:30" */
+export const when = (n, withYear = false) => `${fmtDate(n.date, true, withYear)}${n.start ? ' · ' + n.start : ''}`;
 const people = n => (n.attendees || []).map(id => whoName(n, id)).join(', ');
 /** Người làm của một việc (bỏ trống nếu việc không gán ai) */
 const ownerOf = (n, a) => a.owner ? whoName(n, a.owner) : '';
