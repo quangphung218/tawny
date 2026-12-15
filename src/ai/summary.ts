@@ -110,9 +110,17 @@ export function meetingHead(n, l: Locale) {
 export const sumSchema = (l: Locale) => p(l, 'prompts.schema');
 export function toEnhanced(j, n) {
   const arr = v => Array.isArray(v) ? v.map(x => String(x || '').trim()).filter(Boolean) : [];
-  const owner = name => { const nm = String(name || '').toLowerCase().trim(); if (!nm) return 'me'; return n.attendees.find(id => whoName(n, id).toLowerCase().includes(nm) || nm.includes(whoName(n, id).toLowerCase().split(' ').pop())) || 'me'; };
+  // Người làm: so từng từ trọn vẹn ("James" không phải "Me"). Khớp đủ từ trước, rồi một phần tên ("Minh" là Trần Minh), rồi từ cuối của
+  // tên ("anh Minh"): hai người cùng tên gọi thì tên đầy đủ chọn đúng người. Không khớp ai thì 'me'.
+  const owner = name => {
+    const nm = tokens(name); if (!nm.length) return 'me';
+    const people = n.attendees.map(id => ({ id, words: tokens(whoName(n, id)) })).filter(x => x.words.length);
+    const part = (w: string[]) => nm.every(x => w.includes(x)); const whole = (w: string[]) => w.every(x => nm.includes(x));
+    const hit = [(w: string[]) => part(w) && whole(w), part, whole, (w: string[]) => nm.includes(w[w.length - 1])].map(test => people.find(x => test(x.words))).find(Boolean);
+    return hit ? hit.id : 'me';
+  };
   // Tên có trong câu trả lời mà không phải tên người dùng: owner có thể lùi về 'me', nhưng việc không tự sang Lời nhắc (#156)
-  const tokens = (s: unknown): string[] => String(s || '').toLowerCase().match(/[\p{L}\p{N}]+/gu) || [];
+  const tokens = (s: unknown): string[] => String(s || '').normalize('NFC').toLowerCase().match(/[\p{L}\p{M}\p{N}]+/gu) || [];
   const mine = name => { const nm = tokens(name); return !nm.length || [whoName(n, 'me'), ...allLocales('common.me'), ...allLocales('common.you'), 'i'].map(tokens).some(me => me.length > 0 && (nm.every(w => me.includes(w)) || me.every(w => nm.includes(w)))); };
   const l = meetingLang(n);
   const extra = (a, own) => { const due = parseDue(a.han, n.date, l); return { ...(due ? { due } : {}), ...(own === 'me' && !mine(a.nguoi) ? { otherOwner: String(a.nguoi).trim() } : {}) }; };
