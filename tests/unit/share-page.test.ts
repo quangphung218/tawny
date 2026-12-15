@@ -155,9 +155,22 @@ describe('ẩn tên', () => {
       const n = other(title, name, [...tags]); const { doc } = await build(n, { redact: true });
       expect(doc.title).toBe(want); expect(doc.querySelector('h1')!.textContent).toBe(want);
       expect(shareFileName(n, true, 'html')).toBe(`meeting-${n.date}.html`);
-      if (tags.length > 1) expect(doc.querySelector('header')!.textContent).toContain('Person 2, doanh thu');
+      expect(doc.querySelector('header')!.textContent).not.toContain('Tags');
     }
     setLocale('vi'); expect(shareFileName(note({ date: '2026-12-15' }), true, 'pdf')).toBe('cuoc-hop-2026-12-15.pdf');
+  });
+  it('nhãn và chú thích ảnh (chữ thường, tên file) bị bỏ: tên gọi không lọt qua', async () => {
+    const n = note({ tags: ['họp hà'], raw: 'x\n![bảng hà](media:m-1)\n![bảng hà](media:m-none)' });
+    const on = (await build(n, { redact: true })).html; const off = (await build(n)).html;
+    for (const s of ['họp hà', 'bảng hà']) { expect(off).toContain(s); expect(on).not.toContain(s); }
+  });
+  it.each([
+    ['Người dùng mới góp ý', 'Người bên kia'], ['Other topics', 'Other side'], ['Other side of the story', 'Other side'],
+    ['Speaker notes for launch', 'Speaker 10'], ['Họp 10/12 Người', 'Người nói 10'], ['Kia và Bên', 'Người bên kia 2'], ['Speaker day', 'Speaker'],
+  ])('tên app tự đặt không phải tên người: "%s" giữ nguyên khi người nói là "%s"', async (title, name) => {
+    const { doc } = await build(note({ title, attendees: ['me', 'spk2'], speakers: { spk2: name } }), { redact: true });
+    expect(doc.title).toBe(title);
+    expect([...doc.querySelectorAll('#lines b')].map(b => b.textContent)).toEqual(['Person 1:', 'Person 2:']);
   });
   it('giao diện tiếng Việt: Người 1, Người 2', async () => {
     setLocale('vi');

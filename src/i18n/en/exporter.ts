@@ -35,7 +35,7 @@ export default {
   'share.audio': 'Recording',
   'share.audioTooLarge': 'This recording is too large for one page: {size}',
   'share.redact': 'Hide names',
-  'share.redactHint': 'Speakers and attendees become Person 1, Person 2… Names typed in the title, summary, notes or transcript can remain.',
+  'share.redactHint': 'Speakers and attendees become Person 1, Person 2… Tags and image captions are left out. Names typed in the title, summary, notes or transcript can remain.',
   'share.person': 'Person {n}',
   'share.fileBase': 'Meeting',
   'share.size': 'File size: {size}',

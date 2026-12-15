@@ -547,12 +547,12 @@ Unavailable items are grey and show the reason.
 
 1. Click **Export** › **Share as a page (.html)…**. For a PDF, click **PDF (.pdf)…**.
 2. Select what to include: summary, transcript, My notes, images, and recording. My notes, images, and the recording are off at first.
-3. To replace speaker and attendee names with "Person 1", "Person 2", turn on **Hide names**. Names typed in the title or text can remain. Read the file before you send it.
+3. To replace speaker and attendee names with "Person 1", "Person 2", turn on **Hide names**. Tawny leaves out tags and image captions. Names typed in the title or text can remain. Read the file before you send it.
 4. Click **Save page** or **Save PDF**.
 
 The page is one file. It opens in a browser without Tawny and without the internet. The reader can search the transcript. If you include the recording, the reader can click a time to play from that point.
 
-- The dialog shows the file size. One hour at Standard quality is about 39 MB.
+- The dialog shows the file size. One hour at Standard quality is about 37 MB.
 - Safari cannot play some recordings, for example recordings longer than about 100 minutes. The page then shows a message. Open the file in Chrome or Firefox to listen.
 - A PDF does not include the recording.
 

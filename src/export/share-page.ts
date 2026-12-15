@@ -76,7 +76,11 @@ const CSP = `default-src 'none'; script-src '${SCRIPT_HASH}'; style-src '${STYLE
 const CSP_PDF = CSP.replace(`script-src '${SCRIPT_HASH}'; `, '');
 
 /* ---------- Tên người ---------- */
-interface Names { who(id: string): string; /** Chữ ngắn do người dùng đặt (tiêu đề, thư mục, nhãn, chú thích ảnh): thay tên đầy đủ và tên gọi đã biết */ label(s: string): string }
+interface Names { who(id: string): string; /** Chữ ngắn do người dùng đặt (tiêu đề, thư mục): thay tên đầy đủ và tên gọi đã biết */ label(s: string): string }
+
+/* Tên app tự đặt ("Người bên kia 1", "Speaker 10") ở mọi ngôn ngữ: không phải tên người, không được tìm trong tiêu đề */
+const DEFAULT_NAMES = ['transcript.otherSide', 'transcript.otherSideN', 'common.speakerN', 'transcript.import.unknownSpeaker'] as const;
+const isDefaultName = (s: string) => DEFAULT_NAMES.some(k => allLocales(k).some(x => { const [a, b = ''] = x.split('{n}'); return x.includes('{n}') ? s.startsWith(a) && s.endsWith(b) && /^\d+$/.test(s.slice(a.length, s.length - b.length)) : s === x; }));
 
 /** Ẩn tên: mỗi người thành "Người N" theo thứ tự nói, rồi người dự, rồi người làm; hai id cùng tên là một người. */
 function names(n: Note, redact: boolean): Names {
@@ -87,9 +91,10 @@ function names(n: Note, redact: boolean): Names {
   // Từng từ của tên nhiều từ ("1:1 với Minh" có người dự Văn Minh). Từ chung của hai người thì tính cho người đầu: cần ẩn, không cần đúng người
   const words = new Map<string, { person: string; forms: string[] }>();
   const learn = (name: string, person: string) => {
+    if (isDefaultName(name.trim())) return;
     if (!known.has(key(name))) known.set(key(name), person);
     const parts = name.normalize('NFC').trim().split(/\s+/); if (parts.length < 2) return;
-    for (const w of parts) if (w.length > 1 && !words.has(key(w))) words.set(key(w), { person, forms: [w, w.toUpperCase()] });
+    for (const w of parts) if (w.length > 1 && !/^\d+$/.test(w) && !words.has(key(w))) words.set(key(w), { person, forms: [w, w.toUpperCase()] });
   };
   for (const id of ids) {
     const name = String(whoName(n, id)); const k = key(name);
@@ -104,7 +109,7 @@ function names(n: Note, redact: boolean): Names {
   const re = list.length ? new RegExp(`(?<![\\p{L}\\p{N}])(?:${list.join('|')})(?![\\p{L}\\p{N}])`, 'giu') : null;
   return {
     who: id => byId.get(id) || t('exporter.share.person', { n: byName.size + 1 }),
-    // Một từ của tên chỉ thay khi viết hoa như tên, hay khi là cả nhãn (#minh): "doanh thu" không phải Minh Thu
+    // Một từ của tên chỉ thay khi viết hoa như tên, hay khi là cả tiêu đề, cả tên thư mục: "doanh thu" không phải Minh Thu
     label: s => (re ? s.normalize('NFC').replace(re, (m, at, all) => {
       const w = words.get(key(m));
       return known.get(key(m)) || (w && (w.forms.includes(m) || m === all.trim()) ? w.person : m);
@@ -140,8 +145,9 @@ export function sharePage(n: Note, o: ShareOptions, assets: ShareAssets, kind: S
   const title = esc(label(n.title));
   const people = (n.attendees || []).map(who).join(', ');
   const folder = n.folder ? folderOf(n.folder) : null;
-  const tags = (n.tags || []).filter(x => String(x || '').trim());
-  const filed = [folder ? `${t('exporter.folder')} ${esc(label(folder.name))}` : '', tags.length ? `${t('exporter.tags')} ${esc(tags.map(label).join(', '))}` : ''].filter(Boolean).join(' · ');
+  // Ẩn tên thì bỏ nhãn và chú thích ảnh: app lưu nhãn bằng chữ thường, chú thích lấy từ tên file, không phân biệt được tên người với từ thường
+  const tags = (o.redact ? [] : n.tags || []).filter(x => String(x || '').trim());
+  const filed = [folder ? `${t('exporter.folder')} ${esc(label(folder.name))}` : '', tags.length ? `${t('exporter.tags')} ${esc(tags.join(', '))}` : ''].filter(Boolean).join(' · ');
   add(`<!DOCTYPE html>
 <html lang="${esc(getLocale())}"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="${esc(kind === 'pdf' ? CSP_PDF : CSP)}"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${title}</title><style>${STYLE}</style></head>
 <body><main><header><h1>${title}</h1><p class="meta">${esc(when(n))}</p>${people ? `<p class="meta">${t('exporter.attendees')} ${esc(people)}</p>` : ''}${filed ? `<p class="meta">${filed}</p>` : ''}</header>
@@ -159,7 +165,7 @@ export function sharePage(n: Note, o: ShareOptions, assets: ShareAssets, kind: S
     const raw = n.raw.trim(); let last = 0;
     for (const m of raw.matchAll(MEDIA_RE)) {
       add(esc(raw.slice(last, m.index))); last = m.index + m[0].length;
-      const cap = label(m[1]);
+      const cap = o.redact ? '' : m[1];
       if (!image(m[2], cap)) add(esc(`[${cap || t('media.caption.default')}]`));
     }
     add(esc(raw.slice(last)), '</div></section>\n');
