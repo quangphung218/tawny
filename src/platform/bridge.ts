@@ -74,7 +74,7 @@ export type TrayAction = 'start' | 'stop' | 'pause' | 'resume';
 /** Kết quả phím chụp màn hình (electron/shortcut.ts ShotResult) */
 export type ShotTaken = { ok: true; png: Uint8Array } | { ok: false; error: string };
 /** Một màn hình hay cửa sổ chụp được (electron/capture-source.ts); thumb là data URL PNG */
-export interface CaptureSource { id: string; name: string; kind: 'screen' | 'window'; thumb: string }
+export interface CaptureSource { id: string; name: string; kind: 'screen' | 'window'; thumb: string; own?: true }
 export type CaptureList = { ok: true; sources: CaptureSource[]; chosen: string | null } | { ok: false; error: 'permission' | 'capture' };
 export interface ShortcutState { accelerator: string | null; registered: boolean }
 export type ShortcutResult = { ok: true; accelerator: string | null } | { ok: false; error: string; accelerator: string | null };
@@ -239,6 +239,10 @@ export interface TawnyBridge {
     sources(): Promise<CaptureList>;
     /** Chọn nguồn cho getDisplayMedia chỉ hình kế tiếp và phím chụp; false nếu id không có trong lần liệt kê gần nhất */
     choose(id: string): Promise<boolean>;
+    /** Tự chụp slide (#266): getDisplayMedia chỉ hình kế tiếp lấy đúng cửa sổ này, không còn thì lỗi (không thay bằng màn hình). null: bỏ cửa sổ đã dành */
+    arm?(id: string | null): Promise<boolean>;
+    /** Cửa sổ còn thấy được trên màn hình (chưa thu nhỏ, chưa đóng) */
+    visible?(id: string): Promise<boolean>;
   };
   updates?: {
     state(): Promise<UpdateState>;

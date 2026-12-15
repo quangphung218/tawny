@@ -126,7 +126,7 @@ function setupPermissions() {
   ses.setDisplayMediaRequestHandler(async (request, callback) => {
     if (!isAppUrl(request.securityOrigin || request.frame?.url || '')) { callback({}); return; }
     try {
-      callback(await answerDisplayMedia(request, types => desktopCapturer.getSources({ types, thumbnailSize: { width: 0, height: 0 } }), captureChoice.get()));
+      callback(await answerDisplayMedia(request, types => desktopCapturer.getSources({ types, thumbnailSize: { width: 0, height: 0 } }), captureChoice.get(), captureChoice.take));
     } catch {
       callback({});
     }
@@ -135,6 +135,8 @@ function setupPermissions() {
     isAppUrl,
     screenAccess: screenAccess,
     sources: () => desktopCapturer.getSources({ types: ['screen', 'window'], thumbnailSize: { width: 320, height: 200 } }),
+    windowIds: async () => (await desktopCapturer.getSources({ types: ['window'], thumbnailSize: { width: 0, height: 0 } })).map(s => s.id),
+    ownIds: () => BrowserWindow.getAllWindows().map(w => w.getMediaSourceId()),
   }, captureChoice);
   ipcMain.handle('tawny:ask-microphone', e => (isAppUrl(e.senderFrame?.url || '') ? askMic() : false));
   // Bước micro ở onboarding (#65): mở đúng mục quyền micro của hệ điều hành. Đường dẫn cố định, renderer không truyền gì vào.
