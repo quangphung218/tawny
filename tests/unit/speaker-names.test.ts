@@ -14,13 +14,20 @@ beforeEach(() => { mem.clear(); mountApp(); replaceState(fresh()); state.notes =
 
 describe('speakerNameSuggestions', () => {
   it('người dự trong lịch đứng đầu theo thứ tự lịch, rồi tên ở ghi chú khác, dùng nhiều trước', () => {
-    others({ spk2: 'Hoa' }, { spk2: 'An' }, { spk2: 'An' });
-    expect(speakerNameSuggestions(mk('n', { attendees: ['me', 'Zoe Park', 'Bình'] }))).toEqual(['Zoe Park', 'Bình', 'An', 'Hoa']);
+    others({ spk2: 'An' }, { spk2: 'Hoa' }, { spk2: 'Hoa' });
+    expect(speakerNameSuggestions(mk('n', { attendees: ['me', 'Zoe Park', 'Bình'] }))).toEqual(['Zoe Park', 'Bình', 'Hoa', 'An']);
   });
   it('không có "tôi", tên của người dùng, tên mặc định ở cả hai ngôn ngữ, id thô', () => {
-    others({ spk2: 'Người bên kia', spk3: 'Người bên kia 1', spk4: 'Other side 2', spk5: 'Other side' }, { spk2: 'Người nói 2', spk3: 'Speaker 3', me: 'Tôi', imp1: 'Me' }, { imp2: 'Hoa', me: 'quang phùng' });
+    others({ spk2: 'Người bên kia', spk3: 'Người bên kia 1', spk4: 'Other side 2', spk5: 'Other side' }, { spk2: 'Người nói 2', spk3: 'Speaker 3', me: 'Tôi', imp1: 'Me' }, { imp2: 'Hoa', imp3: 'Người nói', imp4: 'Speaker', me: 'quang phùng' });
     const n = mk('n', { attendees: ['me', 'Quang Phùng', 'spk2', 'spk4', 'imp1', 'u-ab12cd', 'An'], speakers: { spk2: 'Other side 1' } });
     expect(speakerNameSuggestions(n)).toEqual(['An', 'Hoa']);
+  });
+  it('tên của người dùng trong lịch khác dấu với Tên hiển thị, hay đã đổi ở dòng "Tôi" của ghi chú khác: không gợi ý', () => {
+    others({ me: 'Quang P', spk2: 'Hoa' });
+    expect(speakerNameSuggestions(mk('n', { attendees: ['me', 'Quang Phung', 'Zoe Park'] }))).toEqual(['Zoe Park', 'Hoa']);
+  });
+  it('tên trong lịch dài hơn ô tên: cắt ở 40 ký tự', () => {
+    expect(speakerNameSuggestions(mk('n', { attendees: ['me', 'x'.repeat(60)] }))).toEqual(['x'.repeat(40)]);
   });
   it('id của dữ liệu mẫu ra tên thật', () => {
     const [name] = speakerNameSuggestions(mk('n', { attendees: ['me', 'minh'] }));

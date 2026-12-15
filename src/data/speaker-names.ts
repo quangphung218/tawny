@@ -1,4 +1,5 @@
 import { esc } from '../core/dom';
+import { foldVi } from '../core/fold';
 import { state } from '../core/state';
 import { allLocales } from '../i18n';
 import { myName, personName } from './query';
@@ -12,17 +13,21 @@ import type { Note } from './types';
 const MAX = 200;
 export const NAMES_LIST_ID = 'speaker-names';
 
-const norm = (s: string) => s.normalize('NFC').replace(/\s+/g, ' ').trim();
+/** Giới hạn của ô tên (maxlength) và của addSpeaker: tên dài trong lịch được cắt ngay ở gợi ý, hai hộp lưu giống nhau */
+const NAME_MAX = 40;
+const norm = (s: string) => s.normalize('NFC').replace(/\s+/g, ' ').trim().slice(0, NAME_MAX).trim();
 const keyOf = (s: string) => norm(s).toLowerCase();
 /** Id người nói do app đặt: ghi trực tiếp và tách người nói (spk2), file lời thoại (imp1), người tự thêm (u-…) */
 const isSpeakerId = (id: string) => /^(me|spk\d+|imp\d+|u-[a-z0-9]{1,6})$/.test(id);
 
 /** Nhận tên không phải của một người cụ thể: tên của chính người dùng, "Tôi", "Người bên kia 1", "Người nói 2"… ở mọi ngôn ngữ */
 function placeholderTest(): (key: string) => boolean {
-  const fixed = new Set([myName(), ...allLocales('common.me'), ...allLocales('common.you'), ...allLocales('transcript.otherSide'), ...allLocales('transcript.import.unknownSpeaker')].map(keyOf));
+  const fixed = new Set([...allLocales('common.me'), ...allLocales('common.you'), ...allLocales('transcript.otherSide'), ...allLocales('transcript.import.unknownSpeaker')].map(keyOf));
   const numbered = [...allLocales('transcript.otherSideN'), ...allLocales('common.speakerN')]
     .map(s => new RegExp('^' + keyOf(s).split('{n}').map(p => p.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('\\d+') + '$'));
-  return key => fixed.has(key) || numbered.some(r => r.test(key));
+  // Tên của người dùng trong lịch hay khác dấu với Tên hiển thị (Quang Phung, Quang Phùng)
+  const mine = foldVi(keyOf(myName()));
+  return key => fixed.has(key) || foldVi(key) === mine || numbered.some(r => r.test(key));
 }
 
 /** Tên gợi ý cho ghi chú n: người dự họp trước (theo thứ tự trong lịch), rồi tên đã đặt ở ghi chú khác (dùng nhiều trước).
@@ -37,8 +42,8 @@ export function speakerNameSuggestions(n: Note, taken: string[] = Object.values(
   const used = new Map<string, { name: string; count: number }>();
   for (const o of state.notes) {
     if (o.id === n.id || !o.speakers) continue;
-    for (const v of Object.values(o.speakers)) {
-      if (typeof v !== 'string') continue;
+    for (const [id, v] of Object.entries(o.speakers)) {
+      if (id === 'me' || typeof v !== 'string') continue;
       const name = norm(v); const k = keyOf(name); if (!k) continue;
       const u = used.get(k); if (u) u.count++; else used.set(k, { name, count: 1 });
     }
