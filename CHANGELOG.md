@@ -9,6 +9,7 @@ All notable changes to Tawny are recorded here. The format follows [Keep a Chang
 - On Mac, Tawny reads the text in screenshots on the device and uses it in summaries, Ask and search. Images are never sent to an AI provider (#265).
 - Share a meeting as one `.html` page that opens in any browser without Tawny or the internet: summary, tasks, searchable transcript and, if you choose, the recording with click-to-play times. The desktop app also exports the same view as PDF. Your own notes, images and the recording are left out unless you turn them on, and **Hide names** replaces names with Person 1, Person 2 (#158).
 - Signed-in Codex CLI can summarize and answer questions on the desktop app, with no tools, like Claude Code (#213).
+- The speaker name fields suggest names: the people in the calendar event first, then names you used in other notes (#154).
 
 ### Changed
 

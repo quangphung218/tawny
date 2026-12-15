@@ -10,6 +10,8 @@ type Paper = typeof PAPERS[number];
 
 /** Mở app (đã qua onboarding, tiếng Anh), sửa kho bằng prep (chạy trong trang với biến s là kho) rồi mở hash. */
 async function open(page: Page, hash: string, prep = '', theme: 'light' | 'dark' = 'light') {
+  // Giờ cố định, xa các cuộc họp mẫu: 15 phút trước 10:30, 14:00, 16:00 thẻ Sắp họp che đáy màn hình 360×640
+  await page.clock.setFixedTime(new Date('2026-10-02T12:00:00'));
   await page.emulateMedia({ colorScheme: theme, reducedMotion: 'reduce' });
   // SpeechRecognition.available({ processLocally }) làm renderer Chromium headless crash (xem parity.spec.ts).
   await page.addInitScript(() => {

@@ -5,6 +5,7 @@ import { foldVi } from '../core/fold';
 import { ui } from '../core/state';
 import { toast } from '../core/toast';
 import { noteById, uid, whoName } from '../data/query';
+import { speakerNameList } from '../data/speaker-names';
 import { save } from '../data/save';
 import { findAll, queryTerms, searchQuery, type SearchQuery } from '../data/search';
 import type { Note, TranscriptLine } from '../data/types';
@@ -193,8 +194,9 @@ export function speakerMenu(noteId: string, i: number, btn: HTMLElement) {
 }
 export function newSpeakerModal(noteId: string, i: number) {
   const n = noteById(noteId); if (!n || !n.transcript[i]) return;
+  const names = speakerNameList(n);
   openModal({ title: t('transcript.edit.newSpeakerTitle'), body: `<form class="od-stack" style="--od-gap:12px" data-form="t-spk-new" data-note="${esc(n.id)}" data-i="${esc(i)}" id="t-spk-form">
-      <div class="field"><label for="t-spk-name">${t('transcript.edit.newSpeakerName')}</label><input class="input" id="t-spk-name" name="name" maxlength="40" autocomplete="off" required></div>
+      <div class="field"><label for="t-spk-name">${t('transcript.edit.newSpeakerName')}</label><input class="input" id="t-spk-name" name="name" maxlength="40" autocomplete="off" required${names.attr}>${names.html}</div>
       <label class="check"><input type="checkbox" name="run"><span class="box" aria-hidden="true"></span><span>${t('transcript.edit.applyRun')}</span></label>
     </form>`,
   foot: `<button class="btn" data-action="close-modal">${t('common.cancel')}</button><button class="btn btn-primary" type="submit" form="t-spk-form">${t('common.save')}</button>`,
