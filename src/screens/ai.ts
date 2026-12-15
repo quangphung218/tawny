@@ -7,6 +7,7 @@ import { bundledWhisper, isDefaultWhisper, isDesktop, shownWhisperURL } from '..
 import { privCfg } from '../config/privacy';
 import { recCfg } from '../config/recording';
 import { $, esc, icon } from '../core/dom';
+import { settle } from '../core/morph';
 import { state, ui } from '../core/state';
 import { toast } from '../core/toast';
 import { save } from '../data/save';
@@ -227,6 +228,8 @@ export function saveAIForm(f) {
   aiCfg().status[slot] = aiCfg().pstatus[p.id] || null;
   if (slot === 'llm' && c.model) delete privCfg().blockedModel;
   ui.aiDraft = { ...(ui.aiDraft || {}), [slot]: null };
+  // Đã lưu: ô theo giá trị vừa lưu (bỏ khoảng trắng, prompt trống về mặc định), ô key trống
+  settle(f.key, ''); settle(f.endpoint, c.endpoint); settle(f.prompt, effectivePrompt(c.prompt, getLocale()));
   save(); return true;
 }
 export async function aiTest(btn) {
@@ -235,15 +238,15 @@ export async function aiTest(btn) {
   const { p, prof } = readAIForm(f);
   if (p.key && !prof.key && !prof.hasKey) { keyError(f, p); return; }
   keepProfile(p, prof); save();
-  // Vẽ lại ở trạng thái Đang kiểm tra (nút aria-busy, ô model khoá); key đã đọc vào prof, ô key vẽ lại trống
+  // Key đã đọc vào prof: xoá khỏi ô để Lưu không bị chặn khi kết nối được; kết nối lỗi thì dán lại. Ô địa chỉ theo giá trị vừa lưu
+  settle(f.key, ''); settle(f.endpoint, aiCfg().profiles[f.dataset.provider].endpoint);
+  // Vẽ lại ở trạng thái Đang kiểm tra (nút aria-busy, ô model khoá)
   aiChecking[slot] = true; render();
   let r;
   try { r = await testProvider(slot, p, prof); } finally { aiChecking[slot] = false; }
   // Không tự chọn model đầu: model cũ còn trong danh sách thì giữ, không thì để trống cho người dùng chọn
   const model = applyConnect(p, r, prof.model);
   save(); render();
-  // Key đã được kiểm tra và lưu: xoá khỏi ô (morph giữ giá trị khi ô đang focus) để Lưu không bị chặn
-  const keyIn = r.ok && $(`#ai-${slot}-key`) as HTMLInputElement; if (keyIn) keyIn.value = '';
   const n = Array.isArray(r.models) ? r.models.length : -1;
   toast(!r.ok ? (isCli(p.id) ? t('aiScreen.toast.cliFailed', { provider: esc(p.name) }) : p.flow === 'cloud' ? r.error : t('aiScreen.toast.connectFailed'))
     : n < 0 ? t('aiScreen.toast.connected', { provider: esc(p.name) }) : t('aiScreen.toast.connectedModels', { provider: esc(p.name), count: n }) + (n && !model ? t('aiScreen.toast.pickOne') : ''), r.ok ? 'success' : 'error', 3500);

@@ -7,6 +7,7 @@ All notable changes to Tawny are recorded here. The format follows [Keep a Chang
 ### Added
 
 - On Mac, Tawny reads the text in screenshots on the device and uses it in summaries, Ask and search. Images are never sent to an AI provider (#265).
+- Import folder: recordings you save to a folder, for example from your phone through iCloud Drive, become notes with their original date. The transcript and summary run in the background (desktop app, off by default) (#157).
 - Share a meeting as one `.html` page that opens in any browser without Tawny or the internet: summary, tasks, searchable transcript and, if you choose, the recording with click-to-play times. The desktop app also exports the same view as PDF. Your own notes, images and the recording are left out unless you turn them on, and **Hide names** replaces names with Person 1, Person 2 (#158).
 - Signed-in Codex CLI can summarize and answer questions on the desktop app, with no tools, like Claude Code (#213).
 - The speaker name fields suggest names: the people in the calendar event first, then names you used in other notes (#154).
@@ -18,6 +19,7 @@ All notable changes to Tawny are recorded here. The format follows [Keep a Chang
 - Notes search and the command palette find notes that contain every word, in any order. Put a phrase in quotes to match it exactly (#240).
 ### Fixed
 
+- Text you typed but did not save yet (Settings, AI models, Ask) stays when the screen updates in the background, for example when a transcript or an import finishes (#157).
 - Closing a menu, dialog, quick search or dropdown with Esc no longer leaves a focus ring on the button that opened it, unless you opened it with the keyboard. Menus opened with the mouse no longer highlight the first item. Delete confirmations put focus on Cancel, so Enter does not delete right away (#225).
 - Cancelling **Check before recording** after **Record now** no longer leaves an empty "Recording" note (#240).
 - The quick summary keeps sentences that whisper cut in two, and no longer lists "See you next week." as a task (#240).

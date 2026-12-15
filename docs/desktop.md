@@ -465,9 +465,31 @@ Renderer tự dừng ghi (như bấm Dừng ghi) và báo lý do bằng toast. A
 | `tawny:popup-action` | chính → cửa sổ chính | `'rec'`, `'dismiss'`, `'mute'` | `window.tawny.popup.onAction` |
 | `tawny:power` | chính → cửa sổ chính | `'suspend'`, `'resume'` | `window.tawny.power.onEvent` |
 | `tawny:md-folder` | cửa sổ chính → chính | `pick`, `state`, `sync` (ghi chú kèm hash; lượt hai kèm nội dung các file chính trả về trong `need`; ghi async, không chặn tiến trình chính, #216), `wipe`, `stop` (tắt: lần ghi đang chạy dừng) | `window.tawny.mdFolder` |
+| `tawny:inbox` | cửa sổ chính → chính | `pick`, `icloud`, `state`, `off`, `next`, `read`, `done`, `fail`, `release` (#157). Renderer chỉ nhận mã lượt nhập, không gửi đường dẫn. | `window.tawny.inbox` |
+| `tawny:inbox-file` | chính → cửa sổ chính | trạng thái thư mục: `dir`, `status`, số file chờ nhập, file lỗi | `window.tawny.inbox.onChange` |
 | `tawny:share-pdf` | cửa sổ chính → chính | HTML tự chứa của trang chia sẻ (#158); trả byte của file PDF. Trang nạp trong cửa sổ ẩn có sandbox, tắt JavaScript, session trong bộ nhớ chặn mọi request; cửa sổ đóng cả khi lỗi, hạn 120 giây | `window.tawny.sharePdf` |
 
 Tiến trình chính kiểm nơi gửi. `rec-state`, `popup-show` và `popup-hide` chỉ nhận từ trang `app://tawny` không phải popup. Tin của popup chỉ nhận từ đúng `webContents` của popup. Thẻ được kiểm kiểu và cắt độ dài (`parsePopupCard`).
+
+### Thư mục nhập tự động (#157)
+
+`electron/inbox-core.ts` chọn và chuyển file. `electron/inbox.ts` theo dõi thư mục. `src/recording/inbox.ts` tạo ghi chú. Mỗi lúc chỉ nhập một file:
+
+1. Tiến trình chính quét thư mục. File đủ điều kiện khi cỡ và mtime đứng yên 3 giây và dữ liệu đã có trên đĩa.
+2. Tiến trình chính mở file, băm SHA-256, đọc ngày ghi trong `mvhd`, rồi cấp một mã lượt nhập.
+3. Renderer đọc từng phần tối đa 8 MB, lưu âm thanh, rồi lưu ghi chú mang hash (`Note.inbox`).
+4. Khi ghi chú đã xuống đĩa, renderer gọi `done`.
+5. Tiến trình chính ghi hash vào `userData/inbox.json`, rồi chuyển file vào `Imported/`.
+
+Nếu app thoát trước bước 5, lần sau file được đưa lại. Renderer thấy ghi chú đã mang hash đó nên không tạo thêm. Nếu app thoát giữa hai việc của bước 5, lần sau tiến trình chính chỉ chuyển file.
+
+- **iCloud**: file chưa tải về là file `.icloud`, hoặc file có cỡ mà `blocks` bằng 0. Một tiến trình con nhờ iCloud tải file, nên tiến trình chính không chờ.
+- **Quét lại**: khi `fs.watch` báo đổi, khi máy thức dậy, và mỗi 60 giây.
+- **File lỗi**: ở lại thư mục. `inbox.json` nhớ tên, cỡ và mtime. App thử lại khi file đổi.
+- **Chưa lưu được**: file ở lại thư mục. App thử lại sau 1 phút, rồi chờ gấp đôi mỗi lần, tối đa 60 phút.
+- **Chữ đang gõ**: nhập nền vẽ lại màn đang mở. `src/core/morph.ts` giữ chữ chưa lưu của ô `input` và `textarea`, kể cả ô password. Checkbox, radio, select và thanh trượt theo HTML mới. Code lưu hay đặt lại ô thì gọi `settle()`.
+- **Lời thoại**: ghi chú vào hàng chờ chép lời (`src/transcript/queue.ts`). Cờ `quiet` chặn hộp thoại và đổi tab. Sau 3 lượt lỗi, hàng chờ thôi tự chạy ghi chú đó.
+- **Xoá toàn bộ**: dừng theo dõi và xoá `inbox.json`. File của người dùng giữ nguyên.
 
 ## Model AI trên mạng (OpenAI, Anthropic, Google, Deepgram)
 

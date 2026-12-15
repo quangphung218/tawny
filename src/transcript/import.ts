@@ -4,6 +4,7 @@ import { rec, state } from '../core/state';
 import { toast } from '../core/toast';
 import { AudioDB } from '../data/audio-db';
 import { blankNote, noteById, uid } from '../data/query';
+import { noteWritten } from '../data/notes-store';
 import { saveResult } from '../data/save';
 import { confirmModal } from '../overlays/modal';
 import { dropAudio } from '../recording/files';
@@ -12,7 +13,7 @@ import { go, render, route } from '../router';
 import { announceFirstRun, firstRunStep } from '../screens/first-run';
 import { toWav16k, usesWhisper, whisperCancel, whisperRunning, whisperTranscribe } from './whisper';
 import { extOf, helperPcm, pcmWav } from './pcm';
-import { bridge } from '../platform/bridge';
+import { bridge, type InboxFail, type InboxFile } from '../platform/bridge';
 import { parseTranscript, transcriptKind } from './subtitles';
 import { AUDIO_MAX_BYTES, type FileLike, importMaxBytes, isMediaFile, isTranscriptFile, isVideoFile, TRANSCRIPT_MAX_BYTES, VIDEO_MAX_BYTES } from './import-types';
 import { enhance } from '../ai/summary';
@@ -65,6 +66,15 @@ async function videoAudio(file: File): Promise<{ blob: Blob; seconds: number } |
     return seconds > 0 ? { blob: wav, seconds } : null;
   } catch (e) { return null; }
 }
+/** Độ dài (giây) trình duyệt đọc được từ phần đầu file; 0 khi file không ghi độ dài; null khi không mở được file */
+function probeSeconds(file: Blob): Promise<number | null> {
+  return new Promise(res => {
+    const a = new Audio(); const url = URL.createObjectURL(file);
+    const end = (v: number | null) => { clearTimeout(timer); URL.revokeObjectURL(url); res(v); };
+    const timer = setTimeout(() => end(null), 30_000);
+    a.preload = 'metadata'; a.onloadedmetadata = () => end(isFinite(a.duration) ? Math.round(a.duration) : 0); a.onerror = () => end(null); a.src = url;
+  });
+}
 /** Nhập một file ghi âm. target: ghi chú để gắn vào (mặc định: ghi chú của lần chọn file gần nhất, null là ghi chú mới).
     batch: nhập nhiều file liền nhau (kéo thả, src/recording/drop.ts): không mở màn ghi chú, không tự chạy whisper, người gọi chạy lần lượt.
     Trả id ghi chú khi đã nhập xong; null khi file bị từ chối, lỗi, hoặc đang chờ hộp xác nhận ghi đè. */
@@ -73,7 +83,7 @@ export async function importAudio(file, opts: { target?: string | null; batch?: 
   if (!isMediaFile(file)) { toast(t('transcript.import.notAudio'), 'error', 4500); return null; }
   if (file.size > importMaxBytes(file, canStream())) { toast(tooBigText(file), 'error', 4500); return null; }
   const video = isVideoFile(file);
-  let duration: number = video ? 0 : await new Promise(res => { const a = new Audio(); const url = URL.createObjectURL(file); a.preload = 'metadata'; a.onloadedmetadata = () => { res(isFinite(a.duration) ? Math.round(a.duration) : 0); URL.revokeObjectURL(url); }; a.onerror = () => { res(0); URL.revokeObjectURL(url); }; a.src = url; });
+  let duration: number = video ? 0 : (await probeSeconds(file)) || 0;
   const target = 'target' in opts ? opts.target : importTarget;
   let n: any = target ? noteById(target) : null;
   // Ghi chú đang ghi: nhập file sẽ xoá mốc và thay file đang ghi dở (nút Tải file lên ẩn khi đang ghi; file chọn trước lúc bắt đầu ghi cũng chặn ở đây)
@@ -112,6 +122,48 @@ export async function importAudio(file, opts: { target?: string | null; batch?: 
   };
   if (n && (n.audio || n.transcript.length)) { confirmModal({ title: t('transcript.import.replaceTitle'), text: t('transcript.import.replaceText', { title: esc(n.title), file: esc(file.name) }), okLabel: t('transcript.import.replaceOk'), onOk: run }); return null; }
   return run();
+}
+
+/** Nhập một file từ thư mục nhập tự động (#157, recording/inbox.ts). Khác importAudio: không toast, không hộp thoại, không đổi màn,
+    không bao giờ tạo lời thoại mẫu; ghi chú mang ngày ghi của file và hash của nó; trả về chỉ khi đã lưu xuống đĩa.
+    load: đọc file sau khi đã kiểm cỡ. alive: false khi kho vừa bị thay (Xoá toàn bộ, khôi phục) thì không thêm ghi chú.
+    fail: file không nhập được, không thử lại. retry: chưa lưu được, thử lại sau. */
+export async function importInboxAudio(f: InboxFile, load: () => Promise<File>, alive: () => boolean): Promise<{ note: string } | { fail: InboxFail } | { retry: true }> {
+  const stored = async (id: string) => saveResult() && await noteWritten(id);
+  // Lần trước app thoát sau khi lưu ghi chú mà chưa kịp chuyển file
+  const old = state.notes.find(x => x.inbox === f.hash && f.hash);
+  if (old) return await stored(old.id) ? { note: old.id } : { retry: true };
+  if (f.size > importMaxBytes(f, canStream())) return { fail: 'too-big' };
+  const file = await load();
+  let blob: Blob = file; let mime = file.type || 'audio/mpeg'; let seconds: number | null;
+  if (isVideoFile(file)) {
+    const a = await videoAudio(file);
+    if (a === 'too-big') return { fail: 'too-big' };
+    if (a === 'failed') return { retry: true };
+    if (!a) return { fail: 'no-audio' };
+    blob = a.blob; mime = 'audio/wav'; seconds = a.seconds;
+  } else {
+    seconds = await probeSeconds(file);
+    // Chromium không đọc được mà AVFoundation đọc được (m4a Lossless của Ghi âm trên iPhone): hỏi tawny-helper
+    if (seconds === null) {
+      const r = await helperPcm(file, new AbortController().signal, undefined, extOf(file.name, file.type)).catch(() => ({ kind: 'error' as const }));
+      // error: helper không chạy được tới cuối (đĩa đầy, tiến trình bị dừng), chưa chắc file hỏng
+      if ('kind' in r) { if (r.kind === 'cancel' || r.kind === 'error') return { retry: true }; return { fail: r.kind === 'no-audio' ? 'no-audio' : 'corrupt' }; }
+      r.close(); if (!r.samples) return { fail: 'no-audio' };
+      seconds = r.samples / 16000;
+    }
+  }
+  if (!alive()) return { retry: true };
+  // Khoá theo hash: lần trước app thoát giữa lưu âm thanh và lưu ghi chú thì lần này ghi đè đúng bản đó, không để lại bản thừa
+  const id = `a-${f.hash.slice(0, 24)}`; const duration = Math.round(seconds);
+  try { await AudioDB.putDurable(id, blob); } catch (e) { return { retry: true }; }
+  if (!alive()) { void AudioDB.del(id).catch(() => {}); return { retry: true }; }
+  const n: any = blankNote(f.name.replace(/\.[^.]+$/, '').slice(0, 80) || t('transcript.import.defaultTitle'), new Date(f.recordedAt));
+  Object.assign(n, { inbox: f.hash, audio: { id, mime, size: blob.size, duration, createdAt: Date.now(), imported: true, name: f.name }, marks: [], duration: Math.max(1, Math.round(duration / 60)),
+    tsource: 'whisper-pending', whisperQueue: { ...(state.settings.autoEnhance ? { then: 'enhance' } : {}), at: Date.now() } });
+  state.notes.unshift(n);
+  const ok = await stored(n.id); firstRunStep('record', n.id); render();
+  return ok ? { note: n.id } : { retry: true };
 }
 
 /** Chữ của file (UTF-8). FileReader thay cho Blob.text(): có ở mọi môi trường chạy app và test */

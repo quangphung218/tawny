@@ -1,5 +1,5 @@
 import { beforeAll, describe, expect, it, vi } from 'vitest';
-import { morph } from '../../src/core/morph';
+import { morph, settle } from '../../src/core/morph';
 
 const rows = (names: string[]) => `<ul class="list">${names.map(n => `<li><a href="#/note/${n}"><strong>${n}</strong></a></li>`).join('')}</ul>`;
 // jsdom chưa có matchMedia: không giảm chuyển động, để morph gắn lớp chuyển động dòng khi animate: true
@@ -83,4 +83,37 @@ describe('morph: vẽ lại chỉ đổi phần khác', () => {
     morph(root, '<audio data-audio-id="x2" aria-label="B"></audio>');
     expect(el.hasAttribute('src')).toBe(false);
   });
+});
+
+/* #157 review: màn vẽ lại vì việc chạy nền trong lúc người dùng đã gõ rồi chuyển focus sang chỗ khác */
+describe('morph: giữ chữ đã gõ mà chưa lưu', () => {
+  const draw = (html: string) => { const root = document.createElement('div'); document.body.append(root); root.innerHTML = html; return root; };
+  const f = (root: Element) => root.querySelector('input, textarea') as HTMLInputElement;
+  const inp = (v: string, extra = '') => `<form data-form="ai" data-provider="a"><input id="x" name="x" value="${v}" ${extra}></form>`;
+  it.each([['text', inp('cũ')], ['password, HTML không có value', '<form data-form="ai" data-provider="a"><input id="x" name="x" type="password"></form>'], ['textarea', '<textarea id="x">cũ</textarea>'], ['textarea rỗng', '<textarea id="x"></textarea>']])('%s: HTML mới vẫn mang giá trị cũ thì giữ chữ, vẽ lại nhiều lần cũng giữ', (_n, html) => {
+    const root = draw(html); f(root).value = 'đang gõ'; expect(document.activeElement).not.toBe(f(root));
+    const node = f(root); morph(root, html); morph(root, html + '<p>khác</p>'); expect(f(root)).toBe(node); expect(node.value).toBe('đang gõ');
+  });
+  it.each([['input', inp('cũ'), inp('mới')], ['textarea', '<textarea id="x">cũ</textarea>', '<textarea id="x">mới</textarea>']])('%s: HTML mới mang giá trị khác thì theo giá trị mới', (_n, a, b) => {
+    const root = draw(a); f(root).value = 'đang gõ'; morph(root, b); expect(f(root).value).toBe('mới'); expect(f(root).defaultValue).toBe('mới');
+  });
+  it('ô code đã xoá hay đặt lại (value = "", settle): giữ đúng giá trị đó, gõ tiếp vẫn được giữ', () => {
+    const root = draw(inp('')); f(root).value = 'câu hỏi'; f(root).value = ''; morph(root, inp('')); expect(f(root).value).toBe('');
+    settle(f(root), 'đã lưu'); morph(root, inp('đã lưu')); expect(f(root).value).toBe('đã lưu');
+    f(root).value = 'sửa tiếp'; morph(root, inp('đã lưu')); expect(f(root).value).toBe('sửa tiếp');
+  });
+  it('form của đối tượng khác, hay ô khác: không mang chữ sang', () => {
+    const root = draw(inp('')); f(root).value = 'sk-a'; morph(root, inp('').replace('data-provider="a"', 'data-provider="b"')); expect(f(root).value).toBe('');
+    f(root).value = 'sk-b'; morph(root, inp('').replace('name="x"', 'name="y"').replace('data-provider="a"', 'data-provider="b"')); expect(f(root).value).toBe('');
+    const bare = draw('<input>'); f(bare).value = 'a'; morph(bare, '<input>'); expect(f(bare).value).toBe('');
+  });
+  it('ô ghi state theo từng phím: theo HTML mới (xoá bộ lọc thì ô tìm kiếm trống)', () => {
+    for (const a of ['data-action="notes-search"', 'data-action="ob-name"', 'data-tfind="q"', 'data-bind="title"']) { const root = draw(inp('', a)); f(root).value = 'từ khoá'; morph(root, inp('', a)); expect(f(root).value).toBe(''); }
+  });
+  it('checkbox, select, range: theo HTML mới như trước', () => {
+    const html = '<input id="c" type="checkbox"><select id="s"><option value="1" selected>1</option><option value="2">2</option></select><input id="r" type="range" value="3" min="0" max="9">';
+    const root = draw(html); const q = (s: string) => root.querySelector(s) as any; q('#c').checked = true; q('#s').value = '2'; q('#r').value = '7';
+    morph(root, html); expect([q('#c').checked, q('#s').value, q('#r').value]).toEqual([false, '1', '3']);
+  });
+  it('typed: false: không giữ (hộp thoại đổi sang hộp khác)', () => { const root = draw(inp('')); f(root).value = 'a'; morph(root, inp(''), { typed: false }); expect(f(root).value).toBe(''); });
 });

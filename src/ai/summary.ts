@@ -46,13 +46,15 @@ export function needLLMModel(): boolean {
    opts.auto: tự tóm tắt sau khi ghi (autoEnhance), không phải người dùng bấm. Chưa chọn model thì:
    - tự tóm tắt, ghi chú chưa có bản AI nào: tóm tắt nhanh trên máy (#66), có nhãn "chưa dùng AI";
    - còn lại (bấm Tóm tắt, hay ghi chú đã có bản AI): hộp "Chưa có AI" cho chọn model tại chỗ hoặc tóm tắt nhanh (#65).
-   Không bao giờ thay bản AI bằng tóm tắt nhanh mà người dùng không bấm. */
+   Không bao giờ thay bản AI bằng tóm tắt nhanh mà người dùng không bấm.
+   opts.quiet (#157, ghi chú từ thư mục nhập tự động): không mở hộp thoại, không đổi tab của ghi chú đang mở; lỗi báo bằng toast. */
 export function enhance(noteId, opts: Record<string, any> = {}): boolean {
   const n = noteById(noteId); if (!n) return false;
   if (!(n.raw.trim() || n.transcript.length)) { toast(t('ai.sum.nothing'), 'error'); return false; }
   if (!aiCfg().llm.model) {
     if (opts.auto && !hasAiSummary(n)) return enhanceLocal(n, opts);
-    noAiModal(n); return false;
+    if (!opts.quiet) noAiModal(n);
+    return false;
   }
   if (!opts.bg) closeModal(true);
   void enhanceReal(n, null, opts);
@@ -78,7 +80,7 @@ export function enhanceLocal(n, opts: Record<string, any> = {}): boolean {
   pushVersion(n, e, { provider: LOCAL_PROVIDER, model: '', seconds: 0, sample: false }); save();
   firstRunStep('summary', n.id);
   notifyDone(n, 'summary'); if (!opts.bg) closeModal(true);
-  ui.noteTab = 'enhanced'; if (opts.bg || (route().name === 'note' && route().arg.split('?')[0] === n.id)) render(); else go('note/' + n.id);
+  if (!opts.quiet) ui.noteTab = 'enhanced'; if (opts.bg || (route().name === 'note' && route().arg.split('?')[0] === n.id)) render(); else go('note/' + n.id);
   announceFirstRun();
   toast(t('ai.local.done', { count: e.actions.length }), 'success', 5000);
   return true;
@@ -235,7 +237,7 @@ export async function enhanceReal(n, use, opts: Record<string, any> = {}) {
   try {
     const r = await runSummary(n, use, { signal: ctrl.signal, onProgress: setP, onChunk: setC });
     pushVersion(n, r.e, r.meta); if (r.suggestion) n.folderSuggest = r.suggestion; markLLM(use, { ok: true }); saveResult(); firstRunStep('summary', n.id); done = true; if (opts.bg) procEnd(); else closeModal(true); notifyDone(n, 'summary');
-    ui.noteTab = 'enhanced'; if (opts.bg || (route().name === 'note' && route().arg.split('?')[0] === n.id)) render(); else go('note/' + n.id);
+    if (!opts.quiet) ui.noteTab = 'enhanced'; if (opts.bg || (route().name === 'note' && route().arg.split('?')[0] === n.id)) render(); else go('note/' + n.id);
     // Dải gợi ý thư mục vừa hiện: đọc cùng câu tiến độ Bắt đầu (một lần announce, không đè nhau)
     announceFirstRun(r.suggestion ? folderSuggestAnnounce(n) : '');
     toast((r.multi ? t('ai.sum.doneParts', { model: esc(label), parts: r.chunks, count: r.e.actions.length }) : t('ai.sum.done', { model: esc(label), count: r.e.actions.length })) + (opts.bg && r.suggestion && !n.folder ? ' ' + t('ai.sum.folderSuggested') : ''), 'success', 5000);
@@ -245,6 +247,7 @@ export async function enhanceReal(n, use, opts: Record<string, any> = {}) {
     const kept = err.kept || 0;
     // Lỗi ctx chưa gửi request nào: model vẫn kết nối được
     if (err.kind !== 'json' && err.kind !== 'ctx' && err.kind !== 'local-only') { markLLM(use, { ok: false, error: err.cloud ? t('ai.sum.fail', { reason: esc(err.message) }) : streamErrorText(err, pname) ? t('ai.sum.fail', { reason: streamErrorText(err, pname) }) : err.kind === 'http' ? t('ai.sum.failHttp', { status: err.status ?? '' }) : t('ai.sum.failNet', { url: esc(useBase(use)) }) }); save(); }
+    if (opts.quiet) { toast(`${t('ai.sum.failTitle')} · ${esc(n.title)}`, 'error', 8000); return; }
     openModal({ title: t('ai.sum.failTitle'), body: `${kept ? `<p class="small">${t('ai.sum.keptParts', { kept, total: err.chunks ?? kept })}</p>` : ''}${err.kind === 'json' ? `<p>${t('ai.sum.badJson')}</p>${err.text ? `<pre class="w-err">${esc(err.text.slice(0, 300))}</pre>` : ''}` : llmErrorHtml(err)}`,
       foot: `<a class="btn" href="#/settings/ai" data-action="close-modal">${icon('settings', 'icon icon-sm')}${t('common.openAiModels')}</a>${canSummarizeLocally(n) ? `<button class="btn" data-action="sum-local" data-note="${esc(n.id)}">${icon('notes', 'icon icon-sm')}${t('ai.local.use')}</button>` : ''}<button class="btn btn-primary" data-action="ver-redo-run" data-note="${esc(n.id)}" data-provider="${esc(use.provider)}" data-model="${esc(use.model)}">${icon('refresh', 'icon icon-sm')}${kept ? t('ai.sum.continue') : t('common.retry')}</button>` });
   }

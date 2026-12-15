@@ -312,6 +312,24 @@ export interface TawnyBridge {
   };
   /** Đọc chữ trong ảnh PNG/JPEG trên máy (#265, electron/ocr.ts); chỉ bản macOS */
   ocr?: (image: Uint8Array) => Promise<OcrResult>;
+  /** Thư mục nhập tự động (#157, electron/inbox.ts). Không hàm nào nhận đường dẫn: thư mục do hộp chọn native hay tiến trình chính đặt. */
+  inbox?: {
+    pick(): Promise<InboxState | { error: 'app-data' } | null>;
+    /** Tạo (nếu chưa có) và dùng iCloud Drive/Tawny Inbox; null khi máy không có iCloud Drive */
+    icloud(): Promise<InboxState | { error: 'app-data' } | null>;
+    state(): Promise<InboxState>;
+    off(): Promise<null>;
+    /** File kế tiếp; dup: file đã nhập trước đó, đã chuyển vào Imported/; null: hết file */
+    next(): Promise<InboxFile | { kind: 'dup'; name: string } | null>;
+    /** Byte [from, to), tối đa 8 MB một lần */
+    read(id: string, from: number, to: number): Promise<Uint8Array>;
+    /** Gọi sau khi ghi chú và âm thanh đã lưu xuống đĩa: file được chuyển vào Imported/ */
+    done(id: string): Promise<boolean>;
+    fail(id: string, kind: InboxFail): Promise<boolean>;
+    /** Chưa lưu được: file được đưa lại sau */
+    release(id: string): Promise<boolean>;
+    onChange(cb: (s: InboxState) => void): void;
+  };
   /** PDF của trang chia sẻ (#158, electron/share-pdf.ts): html là trang tự chứa, trả byte của file PDF */
   sharePdf?(html: string): Promise<Uint8Array>;
   /** Giải mã file nhập theo luồng (#224, electron/audio-decode.ts); chỉ bản desktop. Mã job do tiến trình chính cấp. */
@@ -343,6 +361,11 @@ export interface TawnyBridge {
     };
   };
 }
+
+/** Thư mục nhập tự động (electron/inbox-core.ts) */
+export type InboxFail = 'corrupt' | 'too-big' | 'no-audio' | 'move';
+export interface InboxState { dir: string; status: 'off' | 'ok' | 'missing' | 'denied'; ready: number; downloading: number; bad: { name: string; kind: InboxFail }[]; /** Máy có iCloud Drive (chỉ state() trả) */ icloud?: boolean }
+export interface InboxFile { kind: 'file'; id: string; name: string; size: number; hash: string; recordedAt: number }
 
 export function bridge(): TawnyBridge | undefined {
   return typeof window === 'undefined' ? undefined : (window as any).tawny;

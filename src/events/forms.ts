@@ -112,7 +112,7 @@ export function onSubmit(e) {
   switch (f.dataset.form) {
     // Enter trong ô tên của màn chào (#190) = bấm Bắt đầu dùng Tawny
     case 'ob-name': finishOnboarding(); break;
-    case 'account': { const v = f.name.value.trim(); f.querySelector('[data-field="name"]').classList.toggle('has-error', !v); if (!v) { f.name.focus(); return; } const b = f.querySelector('button'); b.classList.add('is-loading'); setTimeout(() => { state.settings.name = v; save(); renderSidebar(); b.classList.remove('is-loading'); toast(t('events.account.renamed', { name: esc(v) })); }, 600); break; }
+    case 'account': { const v = f.name.value.trim(); f.querySelector('[data-field="name"]').classList.toggle('has-error', !v); if (!v) { f.name.focus(); return; } const b = f.querySelector('button'); b.classList.add('is-loading'); setTimeout(() => { state.settings.name = v; save(); f.name.defaultValue = v; if (f.name.value.trim() === v) f.name.value = v; renderSidebar(); b.classList.remove('is-loading'); toast(t('events.account.renamed', { name: esc(v) })); }, 600); break; }
     case 'ai': { const pv = provList(f.dataset.slot).find(x => x.id === f.dataset.provider); if (saveAIForm(f)) { render(); toast(t('events.ai.using', { name: esc(pv.name) })); } break; }
     case 'ask': {
       // Xoá ô trước khi gửi (vẽ lại khung sau khi gửi không còn chữ cũ); chưa gửi được (đang trả lời câu trước, chưa chọn model) thì trả chữ lại
