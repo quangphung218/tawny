@@ -11,6 +11,7 @@ import { cloudChat, parseChatRequest } from './cloud-chat.js';
 import { listModels } from './cloud-models.js';
 import { killAgentsNow, resetAgentStore, setupAgents } from './agents.js';
 import { flushMdFolder, resetMdFolder, setupMdFolder } from './md-folder.js';
+import { closeSharePdf, setupSharePdf } from './share-pdf.js';
 import { diarizeRoot, killDiarizeNow, setupDiarize } from './diarize.js';
 import { killDecodeNow, setupAudioDecode } from './audio-decode.js';
 import { setupDiarizeModels, stopDiarizeDownload } from './diarize-models.js';
@@ -434,7 +435,7 @@ function createWindow() {
     if (win.isFullScreen()) { win.once('leave-full-screen', () => win.hide()); win.setFullScreen(false); }
     else win.hide();
   });
-  win.on('closed', () => { quitDeadline.stage('main window closed'); if (mainWindow === win) { mainWindow = null; destroyPopup(); } });
+  win.on('closed', () => { quitDeadline.stage('main window closed'); if (mainWindow === win) { mainWindow = null; destroyPopup(); closeSharePdf(); } });
 
   // Không mở cửa sổ mới, không điều hướng ra ngoài app. Link http(s) mở bằng trình duyệt.
   win.webContents.setWindowOpenHandler(({ url }) => {
@@ -580,6 +581,7 @@ if (primary) app.whenReady().then(async () => {
   // Agent CLI trên máy (#55): dò CLI lúc mục Agent cần lần đầu, không lúc mở app; app thoát thì dừng agent đang chạy
   setupAgents(isAppUrl);
   setupMdFolder(isAppUrl);
+  setupSharePdf(isAppUrl);
   // Thoát giữa lần ghi thư mục Markdown (#216): lưu chỉ mục, xoá file tạm (đồng bộ, vài ms; trong hạn QUIT_LIMIT_MS)
   app.on('before-quit', flushMdFolder);
   await setupWhisper();
