@@ -383,6 +383,16 @@ Ghi âm, phát hiện app họp và hẹn giờ tự dừng đều chạy trong 
   - Khi chọn, renderer gửi id qua `tawny:capture-choose` rồi mới gọi `getDisplayMedia`. Nếu bấm Esc hay Huỷ, app không chụp gì và không báo lỗi.
   - `setDisplayMediaRequestHandler` trả nguồn đã chọn cho yêu cầu chỉ có hình. Yêu cầu có âm thanh (đường âm thanh của máy dự phòng) vẫn lấy màn hình chính kèm loopback và không hỏi.
   - App nhớ nguồn đã chọn tới khi trạng thái ghi đổi (bắt đầu hay dừng ghi).
+- **Tự chụp slide** (#266, `src/media/auto-shot.ts`, `src/media/slide-watch.ts`), mặc định tắt, chỉ bản desktop:
+
+  - Người dùng chọn một cửa sổ. Renderer gửi id qua `tawny:capture-arm`, rồi gọi `getDisplayMedia` chỉ hình, tối đa 2 khung/giây.
+  - Tiến trình chính chỉ trả đúng cửa sổ đó, một lần. Nếu cửa sổ không còn, yêu cầu lỗi. Đường này không dùng `pickVideo`, nên không bao giờ chụp cả màn hình.
+  - Mỗi giây, renderer thu khung về 320×180 và so theo ô. Ô đổi liên tục (khung mặt người, video) bị bỏ qua. Nếu các ô đó chiếm từ 30 % khung, app không giữ ảnh.
+  - Khung đứng yên 4 giây thì được so với mọi ảnh đã giữ trong bản ghi. Slide đã có thì bỏ qua. Slide chỉ hiện thêm dòng thì ảnh mới thay ảnh cũ.
+  - Ảnh là JPEG, có `auto: true` trong `note.shots`. App đọc chữ của ảnh khi sang slide khác hoặc khi dừng.
+  - Khi không có khung mới trong 5 giây, renderer hỏi `tawny:capture-visible` để phân biệt slide đứng yên với cửa sổ thu nhỏ.
+  - Slide nền ảnh hoặc nền chuyển màu nằm cạnh khung mặt người giống hình camera. App chỉ giữ tối đa 5 ảnh loại này mỗi bản ghi.
+  - Bản web không có tính năng này, vì trình duyệt cho chọn cả màn hình và app không giới hạn được ở một cửa sổ.
 
 ### Điều hướng (#189)
 

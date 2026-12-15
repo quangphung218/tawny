@@ -99,16 +99,17 @@ describe('slide hiện từng dòng', () => {
   });
 });
 
-describe('khung mặt người', () => {
+// Dựng khung mặt người bằng từng điểm ảnh tốn vài giây: máy CI chậm cần hạn dài hơn 5 giây mặc định
+describe('khung mặt người', { timeout: 30_000 }, () => {
   it('slide đứng yên 5 phút, dải 4 khung mặt người luôn động: 1 ảnh', () => { expect(run(hold(300, t => withStrip(slide(1, 4, W_SHARE), t))).kept).toBe(1); });
   it('người cử động ít: 1 ảnh', () => { expect(run(hold(300, t => withStrip(slide(1, 4, W_SHARE), Math.floor(t / 5), 0.4))).kept).toBeLessThanOrEqual(2); });
   it('5 slide kèm dải mặt người, rồi quay lại slide đầu: 5 ảnh', () => {
     const seq = [1, 2, 3, 4, 5, 1]; expect(run(seq.flatMap((id, k) => hold(25, t => withStrip(slide(id, 4, W_SHARE), t), k * 25))).kept).toBe(5);
   });
   it('slide hiện từng dòng kèm dải mặt người: 1 ảnh', () => { expect(run([1, 2, 3, 4].flatMap((n, k) => hold(15, t => withStrip(slide(1, n, W_SHARE), t), k * 15))).kept).toBe(1); });
-  it('Gallery view 10 phút, không ai chia sẻ màn hình: tối đa 1 ảnh', () => {
-    expect(run(hold(600, t => gallery(t))).kept).toBeLessThanOrEqual(1);
-    expect(run(hold(600, t => gallery(t, 2, 2))).kept).toBeLessThanOrEqual(1);
+  it('Gallery view 5 phút, không ai chia sẻ màn hình: 0 ảnh (lưới 3×3), tối đa 1 ảnh (lưới 2×2)', () => {
+    expect(run(hold(300, t => gallery(t))).kept).toBe(0);
+    expect(run(hold(300, t => gallery(t, 2, 2))).kept).toBeLessThanOrEqual(1);
   });
   it('Gallery view 10 phút, mỗi người cử động từng đợt rồi ngồi yên tới 30 giây: không quá PHOTO_MAX + 1 ảnh', () => {
     const moves = Array.from({ length: 9 }, (_, k) => {

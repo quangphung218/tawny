@@ -90,6 +90,10 @@ describe('chọn cửa sổ', () => {
     document.querySelector('#modal-root')!.innerHTML = '<div></div>'; api.sources.mockClear();
     autoShotRecStarted('n'); await settle(); expect(api.sources).not.toHaveBeenCalled();
   });
+  it('bấm hai lần liền: chỉ mở một hộp chọn, một luồng hình', async () => {
+    const a = toggleAutoShot('n'); const b = toggleAutoShot('n'); await settle(); expect(api.sources).toHaveBeenCalledTimes(1);
+    card()!.click(); await settle(); vi.advanceTimersByTime(200); await Promise.all([a, b]); expect(gdm).toHaveBeenCalledTimes(1);
+  });
   it('bản web (không có bridge): không có nút, không chạy', async () => {
     delete (window as any).tawny; recCfg().autoShot = true;
     expect(autoShotButton('n').shown).toBe(false); await toggleAutoShot('n'); expect(gdm).not.toHaveBeenCalled();
@@ -134,13 +138,20 @@ describe('giữ ảnh', () => {
 
 describe('tạm dừng, dừng, cửa sổ đóng hay thu nhỏ', () => {
   it('tạm dừng ghi: không xem khung nào; ghi tiếp thì xem lại', async () => {
-    await start(); await ticks(2); const was = watch.pushed; rec.paused = true; await ticks(10);
-    expect(watch.pushed).toBe(was); expect(autoShotButton('n').label).toBe('Slide capture paused · 0');
+    await start(); await ticks(2); const was = watch.pushed; const rests = watch.rests; rec.paused = true; await ticks(10);
+    // rest(): ghi tiếp thì khung phải đứng yên lại từ đầu, không nối với khung trước lúc tạm dừng
+    expect(watch.pushed).toBe(was); expect(watch.rests).toBe(rests + 10); expect(autoShotButton('n').label).toBe('Slide capture paused · 0');
     rec.paused = false; await ticks(2); expect(watch.pushed).toBe(was + 2);
   });
   it('dừng ghi: dừng luồng hình ngay, không chờ nhịp kế tiếp', async () => {
     await start(); recStop({ silentReview: true });
     expect(track.stop).toHaveBeenCalled(); expect(autoShotOn()).toBe(false);
+  });
+  it('dừng ghi trong lúc đang nén ảnh: ảnh đó không được lưu', async () => {
+    await start(); let done: (b: Blob) => void = () => {};
+    vi.spyOn(HTMLCanvasElement.prototype, 'toBlob').mockImplementation(((cb: any) => { done = cb; }) as any);
+    watch.verdicts = [{ do: 'keep' }]; await ticks(1); recStop({ silentReview: true }); done(new Blob(['x'], { type: 'image/jpeg' })); await settle();
+    expect(shots()).toEqual([]); expect(db.size).toBe(0);
   });
   it('cửa sổ đóng hay mất quyền: dừng, báo, không mở lại luồng nào, bản ghi vẫn chạy', async () => {
     await start(); track.dispatchEvent(new Event('ended')); const said = toasts(); await ticks(10);
