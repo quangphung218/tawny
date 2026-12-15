@@ -153,7 +153,7 @@ Tawny hỗ trợ các nhà cung cấp sau cho tóm tắt và hỏi đáp:
 ### Riêng tư: trên máy hay trên mạng
 
 - **Model trên máy** (Ollama, LM Studio): ghi chú và lời thoại không rời khỏi máy. Chạy được cả khi mất mạng. Máy cần đủ mạnh để chạy model.
-- **Model trên mạng** (Gemini, OpenAI, Anthropic): dữ liệu rời khỏi máy. Mỗi lần tóm tắt hoặc hỏi đáp, app gửi ghi chú tay, lời thoại và chữ trong ảnh chụp lên máy chủ của nhà cung cấp bạn chọn. Nhà cung cấp tính phí theo lượng chữ gửi và nhận. Phí trừ vào tài khoản gắn với API key của bạn. Chỉ dùng model trên mạng khi bạn chấp nhận điều đó. Cẩn thận nhất với cuộc họp có thông tin nhạy cảm.
+- **Model trên mạng** (Gemini, OpenAI, Anthropic): dữ liệu rời khỏi máy. Mỗi lần tóm tắt hoặc hỏi đáp, app gửi nội dung cuộc họp lên máy chủ của nhà cung cấp bạn chọn. Nội dung gồm ghi chú tay, lời thoại và chữ trong ảnh chụp. Nhà cung cấp tính phí theo lượng chữ gửi và nhận. Phí trừ vào tài khoản gắn với API key của bạn. Chỉ dùng model trên mạng khi bạn chấp nhận điều đó. Cẩn thận nhất với cuộc họp có thông tin nhạy cảm.
 
 Công tắc **Chỉ trên máy** ở Cài đặt › Model AI bật sẵn. Khi công tắc bật, các model trên mạng bị khoá (nhãn "Đang khoá").
 

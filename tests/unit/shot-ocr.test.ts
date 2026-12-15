@@ -51,10 +51,11 @@ describe('đọc chữ trong ảnh chụp', () => {
   it('addShot đọc ảnh ở nền và lưu chữ cùng mục ảnh; clip không đọc', async () => {
     const n = N({}); state.notes = [n];
     const id = (await addShot('n', png(), 5, 'c'))!;
-    await readShot(id);
-    expect(n.shots).toEqual([{ id, t: 5, text: 'Doanh thu quý 3\n128,4 tỷ' }]);
+    // Không tự gọi readShot: addShot phải tự bắt đầu đọc
+    await vi.waitFor(() => expect(n.shots).toEqual([{ id, t: 5, text: 'Doanh thu quý 3\n128,4 tỷ' }]));
     await addShot('n', new Blob([new Uint8Array([1])], { type: 'video/webm' }), 9, 'c');
     expect(shotsReady(n)).toBeNull();
+    await vi.advanceTimersByTimeAsync(20);
     expect(ocr).toHaveBeenCalledTimes(1);
   });
 
