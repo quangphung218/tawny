@@ -7,6 +7,7 @@ All notable changes to Tawny are recorded here. The format follows [Keep a Chang
 ### Added
 
 - Signed-in Codex CLI can summarize and answer questions on the desktop app, with no tools, like Claude Code (#213).
+- The speaker name fields suggest names: the people in the calendar event first, then names you used in other notes (#154).
 
 ### Changed
 
