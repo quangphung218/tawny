@@ -25,6 +25,7 @@ import { PEOPLE } from '../data/sample';
 import { save } from '../data/save';
 import { noteMarkdown } from '../export';
 import { focusables } from '../overlays/focus';
+import { bridge } from '../platform/bridge';
 import { openMenu } from '../overlays/menu';
 import { agentsAvailable } from '../agents/view';
 import { openModal } from '../overlays/modal';
@@ -433,6 +434,8 @@ export function exportMenu(noteId, btn: HTMLElement) {
     { label: t('editor.exp.slack'), icon: 'copy', action: 'copy-slack', data, disabled: !!noSum, hint: noSum },
     { label: t('editor.exp.copyMd'), icon: 'copy', action: 'copy-summary-md', data, disabled: !!noSum, hint: noSum },
     { label: t('editor.exp.summaryMd'), icon: 'download', action: 'export-summary-md', data, disabled: !!noSum, hint: noSum },
+    { label: t('exporter.share.menuPage'), icon: 'globe', action: 'share-page', data, sepBefore: true, dialog: true },
+    ...(bridge()?.sharePdf ? [{ label: t('exporter.share.menuPdf'), icon: 'download', action: 'share-pdf', data, dialog: true }] : []),
     { label: t('editor.exp.fullMd'), icon: 'notes', action: 'export-md', data, sepBefore: true },
     { label: t('media.export.zip'), icon: 'download', action: 'export-zip', data, disabled: !noteMediaIds(n).length, hint: noteMediaIds(n).length ? '' : t('media.export.noImages') },
     { label: t('editor.exp.txt'), icon: 'notes', action: 'export-txt', data, disabled: !!noT, hint: noT },
