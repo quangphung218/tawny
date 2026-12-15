@@ -136,7 +136,23 @@ async function decode(args) {
   process.exit(0);
 }
 
-const COMMANDS = { 'audio-tap': audioTap, events, 'mic-users': micUsers, decode };
+/** ocr (#265): đọc hết stdin rồi trả FAKE_OCR_TEXT (mặc định 'ảnh <số byte>'). FAKE_OCR_MODE=hang|error|crash. $FAKE_OCR_LOG nhận
+    "start", "end" để test kiểm không có hai helper chạy cùng lúc. */
+async function ocr(args) {
+  if (args[0] === '--probe') { process.stdout.write(line({ ok: true, languages: 'vi-VT,en-US' })); return; }
+  const mode = process.env.FAKE_OCR_MODE || ''; const log = s => { if (process.env.FAKE_OCR_LOG) appendFileSync(process.env.FAKE_OCR_LOG, s + '\n'); };
+  if (process.env.FAKE_HELPER_PIDS) appendFileSync(process.env.FAKE_HELPER_PIDS, process.pid + '\n');
+  log('start');
+  let size = 0; for await (const c of process.stdin) size += c.length;
+  if (mode === 'hang') { setInterval(() => {}, 1000); return; }
+  if (mode === 'crash') process.exit(3);
+  if (mode === 'error') { process.stdout.write(line({ ok: false, kind: 'error', detail: 'giả' })); process.exit(1); }
+  await new Promise(r => setTimeout(r, 60));
+  log('end');
+  process.stdout.write(line({ ok: true, text: process.env.FAKE_OCR_TEXT || `ảnh ${size}` }));
+}
+
+const COMMANDS = { 'audio-tap': audioTap, events, 'mic-users': micUsers, decode, ocr };
 
 const [cmd, ...rest] = process.argv.slice(2);
 if (!COMMANDS[cmd]) {

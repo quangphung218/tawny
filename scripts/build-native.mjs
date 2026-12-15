@@ -113,7 +113,7 @@ function tool(cmd, args) {
   return r.stdout;
 }
 
-/** Kiểm một binary helper: chạy được, arm64, minos không lớn hơn MIN_MACOS, chữ ký hợp lệ, --probe đúng định dạng, có lệnh decode. Trả { problems, result, minos }. */
+/** Kiểm một binary helper: chạy được, arm64, minos không lớn hơn MIN_MACOS, chữ ký hợp lệ, --probe đúng định dạng, có lệnh decode và ocr. Trả { problems, result, minos }. */
 export function checkHelper(bin, { run = spawn } = {}) {
   if (!isExec(bin)) return { problems: [`thiếu ${bin} (hoặc không có quyền chạy)`], result: null, minos: '' };
   const problems = [];
@@ -134,6 +134,9 @@ export function checkHelper(bin, { run = spawn } = {}) {
   // Lệnh giải mã file nhập (#224): helper cũ không có thì app quay về giải mã trong renderer, bản đóng gói phải có
   const d = run(bin, ['decode', '--probe'], { timeout: 15000 });
   if (d.error || d.status !== 0 || parseProbe(d.stdout).result?.ok !== true) problems.push(`${name} decode --probe không in {"ok":true} (mã ${d.status ?? d.error?.message}): ${(d.stdout || d.stderr || '').trim()}`);
+  // Đọc chữ trong ảnh chụp (#265): thiếu lệnh này thì app bỏ qua chữ trên ảnh mà không báo, nên bản đóng gói phải có
+  const o = run(bin, ['ocr', '--probe'], { timeout: 15000 });
+  if (o.error || o.status !== 0 || parseProbe(o.stdout).result?.ok !== true) problems.push(`${name} ocr --probe không in {"ok":true} (mã ${o.status ?? o.error?.message}): ${(o.stdout || o.stderr || '').trim()}`);
   return { problems, result, minos };
 }
 

@@ -3,6 +3,7 @@ import { MediaDB, type MediaRecord } from '../data/media-db';
 import { noteById } from '../data/query';
 import { save } from '../data/save';
 import type { Note } from '../data/types';
+import { readShot } from './ocr';
 
 /* ---------- Ảnh trong ghi chú (#58) ----------
    Ghi chú tay tham chiếu ảnh bằng `![chú thích](media:<id>)`; ảnh chụp màn hình khi ghi nằm trong n.shots kèm mốc giây.
@@ -90,8 +91,12 @@ export async function addShot(noteId: string, blob: Blob, at: number, caption: s
   if (!n) { await MediaDB.del(id).catch(() => {}); return null; }
   n.shots = [...(n.shots || []), { id, t: at, ...(isVideoMime(blob.type) ? { kind: 'video' as const } : {}) }];
   save();
+  // Đọc chữ trong ảnh ở nền (#265); clip quay màn hình thì không
+  if (!isVideoMime(blob.type)) void readShot(id);
   return id;
 }
+/** Bỏ mọi ảnh chụp và clip khỏi ghi chú: chữ đọc từ ảnh đi theo, phần tóm tắt dở đã dùng chữ đó cũng bỏ */
+export function dropShots(n: Note) { if (n.shots) { delete n.shots; delete n.chunkCache; } }
 
 /* URL blob của ảnh, giữ lại để vẽ lại màn không tạo URL mới */
 const urls: Record<string, string> = {};

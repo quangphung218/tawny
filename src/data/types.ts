@@ -59,8 +59,9 @@ export interface Note {
   /** Tài liệu viết theo mẫu (#57); thiếu là chưa viết */
   doc?: NoteDoc | null;
   /** Ảnh chụp và clip quay màn hình trong lúc ghi (#58): id trong kho ảnh (data/media-db.ts), mốc giây của bản ghi;
-      kind 'video' là clip WebM (thiếu là ảnh PNG) */
-  shots?: { id: string; t: number; kind?: 'video' }[];
+      kind 'video' là clip WebM (thiếu là ảnh PNG).
+      text: chữ đọc được trong ảnh (#265, media/ocr.ts); thiếu là chưa đọc, rỗng là ảnh không có chữ */
+  shots?: { id: string; t: number; kind?: 'video'; text?: string }[];
   duration: number;
   /** Lời thoại mẫu phát khi ghi ở chế độ mô phỏng */
   script?: TranscriptLine[];

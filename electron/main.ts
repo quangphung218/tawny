@@ -13,6 +13,7 @@ import { killAgentsNow, resetAgentStore, setupAgents } from './agents.js';
 import { flushMdFolder, resetMdFolder, setupMdFolder } from './md-folder.js';
 import { diarizeRoot, killDiarizeNow, setupDiarize } from './diarize.js';
 import { killDecodeNow, setupAudioDecode } from './audio-decode.js';
+import { killOcrNow, setupOcr } from './ocr.js';
 import { setupDiarizeModels, stopDiarizeDownload } from './diarize-models.js';
 import { appMenuTemplate, contextMenuTemplate } from './app-menu.js';
 import { APP_NAME, getMainLocale, onMainLocaleChange, setMainLocale, t } from './i18n.js';
@@ -577,6 +578,10 @@ if (primary) app.whenReady().then(async () => {
   setupAudioDecode(isAppUrl);
   app.on('will-quit', killDecodeNow);
   process.on('exit', killDecodeNow);
+  // Đọc chữ trong ảnh chụp qua tawny-helper ocr (#265)
+  setupOcr(isAppUrl);
+  app.on('will-quit', killOcrNow);
+  process.on('exit', killOcrNow);
   // Agent CLI trên máy (#55): dò CLI lúc mục Agent cần lần đầu, không lúc mở app; app thoát thì dừng agent đang chạy
   setupAgents(isAppUrl);
   setupMdFolder(isAppUrl);

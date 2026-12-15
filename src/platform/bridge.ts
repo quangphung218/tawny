@@ -87,6 +87,8 @@ export type PopupCard =
 /** Nút trên popup: Ghi âm, Bỏ qua, Không hỏi với <app> */
 export type PopupAction = 'rec' | 'dismiss' | 'mute';
 
+/** Kết quả tawny-helper ocr (electron/ocr.ts). unsupported: không có helper đọc được chữ; error: không đọc được ảnh này. */
+export type OcrResult = { ok: true; text: string } | { ok: false; kind: 'unsupported' | 'error' };
 /** Kết quả tawny-helper decode (electron/audio-decode.ts). no-audio: file không có track âm thanh; unsupported: không có helper,
     helper cũ, hay AVFoundation không đọc được định dạng (webm, ogg); cancel: đã gọi end. */
 export type DecodeResult = { ok: true; samples: number; channels: number } | { ok: false; kind: 'unsupported' | 'no-audio' | 'error' | 'cancel' };
@@ -308,6 +310,8 @@ export interface TawnyBridge {
     /** Tắt (#216): lần ghi đang chạy ở tiến trình chính dừng, không ghi thêm. Bản cũ không có. */
     stop?(): Promise<null>;
   };
+  /** Đọc chữ trong ảnh PNG/JPEG trên máy (#265, electron/ocr.ts); chỉ bản macOS */
+  ocr?: (image: Uint8Array) => Promise<OcrResult>;
   /** Giải mã file nhập theo luồng (#224, electron/audio-decode.ts); chỉ bản desktop. Mã job do tiến trình chính cấp. */
   decode?: {
     /** Có tawny-helper (bản macOS) */

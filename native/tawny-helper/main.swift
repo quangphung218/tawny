@@ -15,6 +15,9 @@
 //   tawny-helper decode <vào> <ra>   giải mã file âm thanh/video (AVFoundation) ra WAV 16-bit mono 16000 Hz, đọc và ghi
 //                                    từng buffer (#224). stdout: 1 dòng {"ok":true,"samples":n,"channels":n} hoặc
 //                                    {"ok":false,"kind":"no-audio|unsupported|error","detail":…}; stderr: tiến độ JSON
+//   tawny-helper ocr --probe         in 1 dòng {"ok":true,"languages":"vi-VT,en-US"}: helper này có lệnh ocr, ngôn ngữ Vision sẽ dùng
+//   tawny-helper ocr                 đọc chữ trong ảnh PNG/JPEG ở stdin (Vision, #265). stdout: 1 dòng {"ok":true,"text":"dòng 1\ndòng 2"}
+//                                    hoặc {"ok":false,"kind":"error","detail":…}
 import Foundation
 
 let args = Array(CommandLine.arguments.dropFirst())
@@ -49,7 +52,9 @@ case "mic-users":
 case "decode":
   if args.dropFirst().first == "--probe" { emit(stdout: ["ok": true]); exit(0) }
   exit(Decode.run(Array(args.dropFirst())))
+case "ocr":
+  exit(args.dropFirst().first == "--probe" ? Ocr.probe() : Ocr.run())
 default:
-  FileHandle.standardError.write("Cách dùng: tawny-helper audio-tap [--probe] | events --status | events --from <ISO> --to <ISO> | mic-users [--watch] | decode <vào> <ra>\n".data(using: .utf8)!)
+  FileHandle.standardError.write("Cách dùng: tawny-helper audio-tap [--probe] | events --status | events --from <ISO> --to <ISO> | mic-users [--watch] | decode <vào> <ra> | ocr [--probe] < ảnh\n".data(using: .utf8)!)
   exit(64)
 }

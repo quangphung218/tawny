@@ -7,7 +7,7 @@ import { onAgentClick } from '../agents/view';
 import { docPicker, exportDoc, flushDocInput, onDocInput, printDoc, removeDoc, runDoc } from '../docs/view';
 import { t } from '../i18n';
 import { exportNoteZip } from '../media/export';
-import { clearMedia } from '../media/store';
+import { clearMedia, dropShots } from '../media/store';
 import { addImages, captureScreen, onRawChanged, pickImages, toggleClip } from '../media/view';
 import { drawDiagram } from '../ai/diagram';
 import { confirmModal } from '../overlays/modal';
@@ -36,7 +36,7 @@ export function onContentClick(e: MouseEvent) {
     case 'media-clip': if (n) void toggleClip(n.id); break;
     case 'media-diagram': if (n) void drawDiagram(n.id); break;
     case 'export-zip': if (n) { void exportNoteZip(n); toast(t('media.export.zipDownloading')); } break;
-    case 'media-clear': confirmModal({ title: t('media.clear.title'), text: t('media.clear.text'), okLabel: t('media.clear.ok'), danger: true, onOk() { state.notes.forEach(x => { if (x.shots) delete x.shots; }); save(); void clearMedia().then(() => { render(); toast(t('media.clear.done'), 'info'); }); } }); break;
+    case 'media-clear': confirmModal({ title: t('media.clear.title'), text: t('media.clear.text'), okLabel: t('media.clear.ok'), danger: true, onOk() { state.notes.forEach(dropShots); save(); void clearMedia().then(() => { render(); toast(t('media.clear.done'), 'info'); }); } }); break;
   }
 }
 

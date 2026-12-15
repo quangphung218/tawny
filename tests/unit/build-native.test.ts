@@ -107,7 +107,7 @@ describe('build-native: đọc kết quả audio-tap --probe', () => {
   it('checkHelper: helper arm64, đã ký, probe báo permission thì đạt; probe báo error thì không', () => {
     const bin = path.join(mk(), 'tawny-helper');
     mkdirSync(path.dirname(bin), { recursive: true }); writeFileSync(bin, 'x'); chmodSync(bin, 0o755);
-    const base = { lipo: { status: 0, stdout: 'arm64\n' }, otool: { status: 0, stdout: otoolOut('13.0') }, codesign: { status: 0 }, [`${bin} decode --probe`]: { status: 0, stdout: '{"ok":true}\n' } };
+    const base = { lipo: { status: 0, stdout: 'arm64\n' }, otool: { status: 0, stdout: otoolOut('13.0') }, codesign: { status: 0 }, [`${bin} decode --probe`]: { status: 0, stdout: '{"ok":true}\n' }, [`${bin} ocr --probe`]: { status: 0, stdout: '{"ok":true,"languages":"vi-VT,en-US"}\n' } };
     const ok = checkHelper(bin, { run: fakeRun({ ...base, [bin]: { status: 0, stdout: '{"ok":false,"kind":"permission","detail":"x"}\n' } }).run });
     expect(ok.problems).toEqual([]);
     expect(ok.minos).toBe('13.0');
@@ -119,6 +119,10 @@ describe('build-native: đọc kết quả audio-tap --probe', () => {
     const old = checkHelper(bin, { run: fakeRun({ ...base, [`${bin} decode --probe`]: { status: 64, stderr: 'Cách dùng: …' }, [bin]: { status: 0, stdout: '{"ok":true}\n' } }).run });
     expect(old.problems).toHaveLength(1);
     expect(old.problems[0]).toContain('decode --probe');
+    // Helper không có lệnh ocr (#265): bản đóng gói không đạt
+    const noOcr = checkHelper(bin, { run: fakeRun({ ...base, [`${bin} ocr --probe`]: { status: 64, stderr: 'Cách dùng: …' }, [bin]: { status: 0, stdout: '{"ok":true}\n' } }).run });
+    expect(noOcr.problems).toHaveLength(1);
+    expect(noOcr.problems[0]).toContain('ocr --probe');
   });
 });
 

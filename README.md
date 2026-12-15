@@ -31,7 +31,7 @@ Home → recording → transcript → summary → action items → ask across me
 
 - **Audio, transcripts, and notes stay on your computer.** Tawny stores them in the app's own data folder. Tawny uploads nothing unless you choose a cloud model.
 - **Speech to text runs locally** with whisper.cpp, bundled with the app. It works offline.
-- **Summaries use the model you choose.** With a local model ([Ollama](https://ollama.com) or LM Studio), nothing leaves your machine. With a cloud provider (OpenAI, Anthropic, Google Gemini), Tawny sends the notes and transcript of the meeting to that provider. The provider bills your API key. The **Local only** switch is on by default and blocks cloud providers.
+- **Summaries use the model you choose.** With a local model ([Ollama](https://ollama.com) or LM Studio), nothing leaves your machine. With a cloud provider (OpenAI, Anthropic, Google Gemini), Tawny sends the notes, the transcript and the text in screenshots of the meeting to that provider. The provider bills your API key. The **Local only** switch is on by default and blocks cloud providers.
 - **API keys** are encrypted with the operating system's secure storage (macOS Keychain). They never reach the app's web page.
 - **No telemetry, no accounts.** Tawny does not phone home.
 - Tell the people in the meeting before you record. Tawny asks you to confirm this before each recording. It can also copy a ready-made notice for the meeting chat.

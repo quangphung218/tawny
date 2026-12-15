@@ -7,16 +7,20 @@ import { detailsHtml } from '../core/details';
 import { cliExtraHtml, llmBase, localOnlyText, provOf, streamErrorText, unreachableText } from './providers';
 import { meetingLang, p } from './prompts';
 import { meetingContext } from './summary';
+import { shotsReady } from '../media/ocr';
 
 /* ---------- Hỏi đáp về cuộc họp bằng model đang chọn (trên máy hay đám mây, đều gọi thật) ---------- */
 export function chatUse() { const c = aiCfg().llm; return c.chat && c.chat.on && c.chat.model ? { ...c, model: c.chat.model } : c; }
 
 export async function chatReal(n, q, bubble) {
-  const { ctx } = meetingContext(n, 16000);
-  const l = meetingLang(n);
-  const sum = n.enhanced ? `\n\n${p(l, 'prompts.currentSummary', { summary: n.enhanced.summary })}` : '';
+  // Lịch sử lấy trước khi chờ đọc ảnh (#265): câu hỏi gửi thêm trong lúc chờ không lẫn vào request này
   const hist = (n.chat || []).slice(-7, -1).map(m => ({ role: m.role === 'me' ? 'user' : 'assistant', content: m.text || String(m.html || '').replace(/<[^>]+>/g, ' ') }));
-  const messages = [{ role: 'system', content: `${p(l, 'prompts.chatSystem')}\n\n${ctx}${sum}` }, ...hist, { role: 'user', content: q }];
+  await shotsReady(n);
+  const l = meetingLang(n); const sys = p(l, 'prompts.chatSystem');
+  const sum = n.enhanced ? `\n\n${p(l, 'prompts.currentSummary', { summary: n.enhanced.summary })}` : '';
+  const reserve = sys.length + sum.length + q.length + hist.reduce((s, m) => s + m.content.length, 0) + 200;
+  const { ctx } = meetingContext(n, 16000, reserve);
+  const messages = [{ role: 'system', content: `${sys}\n\n${ctx}${sum}` }, ...hist, { role: 'user', content: q }];
   const use = chatUse(); const by = `<span class="bubble-by">${esc(provOf('llm').name)} · ${esc(use.model)}</span>`;
   // Chữ đã hiện dần: lỗi giữa chừng thì giữ trong bong bóng để đọc tiếp, nhưng không lưu vào n.chat như câu trả lời đủ (#85)
   let partial = '';

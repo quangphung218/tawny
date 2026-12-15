@@ -153,7 +153,7 @@ Tawny hỗ trợ các nhà cung cấp sau cho tóm tắt và hỏi đáp:
 ### Riêng tư: trên máy hay trên mạng
 
 - **Model trên máy** (Ollama, LM Studio): ghi chú và lời thoại không rời khỏi máy. Chạy được cả khi mất mạng. Máy cần đủ mạnh để chạy model.
-- **Model trên mạng** (Gemini, OpenAI, Anthropic): dữ liệu rời khỏi máy. Mỗi lần tóm tắt hoặc hỏi đáp, app gửi ghi chú tay và lời thoại lên máy chủ của nhà cung cấp bạn chọn. Nhà cung cấp tính phí theo lượng chữ gửi và nhận. Phí trừ vào tài khoản gắn với API key của bạn. Chỉ dùng model trên mạng khi bạn chấp nhận điều đó. Cẩn thận nhất với cuộc họp có thông tin nhạy cảm.
+- **Model trên mạng** (Gemini, OpenAI, Anthropic): dữ liệu rời khỏi máy. Mỗi lần tóm tắt hoặc hỏi đáp, app gửi ghi chú tay, lời thoại và chữ trong ảnh chụp lên máy chủ của nhà cung cấp bạn chọn. Nhà cung cấp tính phí theo lượng chữ gửi và nhận. Phí trừ vào tài khoản gắn với API key của bạn. Chỉ dùng model trên mạng khi bạn chấp nhận điều đó. Cẩn thận nhất với cuộc họp có thông tin nhạy cảm.
 
 Công tắc **Chỉ trên máy** ở Cài đặt › Model AI bật sẵn. Khi công tắc bật, các model trên mạng bị khoá (nhãn "Đang khoá").
 
@@ -527,6 +527,11 @@ Khi bật **Chỉ trên máy**, agent không chạy, vì agent có thể gửi g
 - Khi đang ghi, bấm **+** › **Chụp màn hình** trên thanh ghi âm để chụp một màn hình hay cửa sổ. Ảnh gắn vào mốc thời gian đang ghi. Bấm mốc dưới ảnh để nghe lại từ đó.
   - Trình duyệt hỏi chọn màn hình hay cửa sổ nào.
   - Bản desktop mở hộp chọn màn hình hay cửa sổ. Cho tới khi dừng ghi, phím ⌘⌥⇧S chụp lại đúng chỗ đó.
+  - Trên Mac, bản desktop đọc chữ tiếng Việt và tiếng Anh trong ảnh chụp, ngay trên máy.
+    - Tóm tắt, Hỏi đáp và tìm kiếm dùng chữ này. Nhờ vậy, số liệu chỉ có trên slide cũng vào được bản tóm tắt.
+    - Tawny không gửi ảnh đi. Nếu dùng nhà cung cấp trên mạng, Tawny gửi chữ đó cùng lời thoại.
+    - Tóm tắt nhanh không dùng chữ này. Tawny không đọc chữ trong clip quay màn hình.
+    - Khi xoá ảnh chụp hoặc xoá ghi chú, chữ đọc được cũng bị xoá.
 - App vẽ khối bắt đầu bằng ` ```mermaid ` thành sơ đồ. Ví dụ:
 
   ````text

@@ -18,12 +18,18 @@ import { mascot } from '../shell/widgets';
 import { attachTimes, lineTime, parseTimePrefix } from '../transcript/times';
 import { CHARS_PER_TOKEN, llmChat, type LlmError, PROMPT_CHARS_MAX, REPLY_TOKENS } from './llm';
 import { blockedModelText, llmErrorHtml, localOnlyText, streamErrorText } from './providers';
+import { shotsReady } from '../media/ocr';
 import { folderPromptRule, suggestionFrom } from './folder-suggest';
 import { effectivePrompt, meetingLang, outputRule, p } from './prompts';
+import { fitScreens, SCREEN_TOTAL_MAX, screenBlock, screensOf } from './screen-text';
 import type { Locale } from '../i18n';
 import { addVersion, openCompare, pushVersion, versionsOf } from './versions';
 import { canSummarizeLocally, isLocalSummary, LOCAL_PROVIDER, localSummary } from './local-summary';
 import { autoProbe, probeLocal, quickHtml, refreshQuick } from './quick-setup';
+
+/** Ký tự prompt tối đa khi chừa chỗ cho lần nhờ viết lại JSON (gửi kèm câu trả lời cũ). Hàm, không phải hằng: llm.ts và file này
+    import vòng, lúc nạp module hằng của llm.ts có thể chưa có giá trị. */
+const promptRoom = () => PROMPT_CHARS_MAX - REPLY_TOKENS * CHARS_PER_TOKEN;
 
 /** Không có model mặc định: chưa chọn model tóm tắt thì mở hộp chỉ tới Model AI, không chạy kết quả mẫu.
     Trả true khi đã chặn (dùng cho Tóm tắt và Hỏi đáp). */
@@ -78,12 +84,18 @@ export function enhanceLocal(n, opts: Record<string, any> = {}): boolean {
   return true;
 }
 
-export function meetingContext(n, max = 24000) {
+/** max: ký tự tối đa của lời thoại, gồm cả chữ trên ảnh chụp nếu có.
+    reserve: có thì kèm chữ trên ảnh chụp (#265; Tóm tắt, Hỏi đáp), là số ký tự mà phần còn lại của prompt cần. Chữ ảnh chỉ dùng chỗ còn
+    trống: không cắt lời thoại đang vừa, không làm prompt đang vừa thành quá dài. Lời thoại đã dài hơn max thì chữ ảnh lấy tối đa một phần tư. */
+export function meetingContext(n, max = 24000, reserve?: number) {
   const t = n.transcript.map((l, i) => `[${fmtTimer(lineTime(l, i))}] ${whoName(n, l[0])}: ${l[1]}`).join('\n');
   let body = t; let cut = false;
-  const l = meetingLang(n);
+  const l = meetingLang(n); const head = meetingHead(n, l);
+  const free = t.length > max ? max / 4 : Math.min(max / 4, max - t.length);
+  const screens = reserve === undefined ? '' : screenBlock(screensOf(n), Math.min(free, promptRoom() - reserve - head.length - Math.min(t.length, max)), l);
+  if (screens) max -= screens.length;
   if (t.length > max) { body = t.slice(0, max / 2) + `\n${p(l, 'prompts.cut')}\n` + t.slice(-max / 2); cut = true; }
-  const ctx = `${meetingHead(n, l)}\n\n${p(l, 'prompts.transcript', { body: body || p(l, 'prompts.none') })}`;
+  const ctx = `${head}\n\n${p(l, 'prompts.transcript', { body: body || p(l, 'prompts.none') })}${screens && `\n\n${screens}`}`;
   return { ctx, cut };
 }
 export function parseJSONLoose(s) { if (!s) return null; try { return JSON.parse(s); } catch (e) { /* thử tìm khối JSON */ } const a = s.indexOf('{'); const b = s.lastIndexOf('}'); if (a >= 0 && b > a) { try { return JSON.parse(s.slice(a, b + 1)); } catch (e) { return null; } } return null; }
@@ -102,12 +114,25 @@ export function toEnhanced(j, n) {
     questions: arr(j.cau_hoi) });
 }
 export const CHUNK_CHARS = 6000;
-export function transcriptChunks(n) {
-  const lines = n.transcript.map((l, i) => `[${fmtTimer(lineTime(l, i))}] ${whoName(n, l[0])}: ${l[1]}`);
-  const chunks: string[] = []; let cur = '';
-  lines.forEach(l => { if (cur && cur.length + l.length + 1 > CHUNK_CHARS) { chunks.push(cur); cur = ''; } cur += (cur ? '\n' : '') + l; });
-  if (cur) chunks.push(cur); return chunks;
+/** Các phần của lời thoại, from: giây của dòng đầu phần */
+function splitTranscript(n): { text: string; from: number }[] {
+  const out: { text: string; from: number }[] = [];
+  n.transcript.forEach((l, i) => {
+    const at = lineTime(l, i); const line = `[${fmtTimer(at)}] ${whoName(n, l[0])}: ${l[1]}`; const cur = out[out.length - 1];
+    if (!cur || cur.text.length + line.length + 1 > CHUNK_CHARS) out.push({ text: line, from: at }); else cur.text += '\n' + line;
+  });
+  return out;
 }
+export function transcriptChunks(n): string[] { return splitTranscript(n).map(c => c.text); }
+/** Chữ trên ảnh chụp cho từng phần lời thoại (#265): ảnh đi với phần đang nói lúc chụp. Số phần chỉ theo lời thoại, vì hộp tiến trình
+    đã vẽ các bước trước khi đọc xong ảnh. room: ký tự còn trống trong prompt của một phần, chưa trừ lời thoại. */
+function chunkScreens(n, parts: { text: string; from: number }[], room: number, l: Locale): string[] {
+  const lists = parts.map(() => [] as ReturnType<typeof screensOf>);
+  for (const s of fitScreens(screensOf(n), SCREEN_TOTAL_MAX)) lists[Math.max(0, parts.findLastIndex(c => c.from <= s.t))].push(s);
+  return lists.map((list, i) => screenBlock(list, room - parts[i].text.length, l));
+}
+/** Dấu ngắn của một chuỗi (FNV-1a), cho khoá chunkCache */
+function sigOf(s: string): string { let h = 0x811c9dc5; for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 0x01000193); return (h >>> 0).toString(36); }
 const joinParts = (ps: string[], l: Locale = 'vi') => ps.map((x, i) => `${p(l, 'prompts.partHeader', { i: i + 1 })}\n${x}`).join('\n');
 /** Chia bản tóm tắt các phần thành nhóm liền nhau, mỗi nhóm ghép lại không quá max ký tự (một phần dài hơn max thì đứng riêng). */
 export function groupParts(ps: string[], max: number) {
@@ -118,14 +143,23 @@ export function groupParts(ps: string[], max: number) {
 }
 export async function runSummary(n, use, { signal, onProgress = (_t: string) => {}, onChunk = (_i: number, _st: string) => {} }: { signal?: AbortSignal; onProgress?: (t: string) => void; onChunk?: (i: number, st: string) => void } = {}) {
   const t0 = Date.now();
-  const chunks = transcriptChunks(n); const multi = chunks.join('\n').length > CHUNK_CHARS * 1.5 && chunks.length > 1;
+  // Chia phần trước khi chờ đọc ảnh: hộp tiến trình đã vẽ đúng số phần này
+  const split = splitTranscript(n); const chunks = split.map(c => c.text); const multi = chunks.join('\n').length > CHUNK_CHARS * 1.5 && chunks.length > 1;
   const key = `${use.provider}|${use.model}|${n.transcript.length}|${chunks.length}`;
-  if (!n.chunkCache || typeof n.chunkCache.key === 'string') n.chunkCache = {};
-  const parts = n.chunkCache[key] || (n.chunkCache[key] = []);
-  if (multi) parts.forEach((p, i) => { if (p) onChunk(i, 'done'); });
+  // Ảnh chụp chưa đọc chữ (#265): chờ có giới hạn, hết giờ thì tóm tắt với các ảnh đã đọc xong
+  const reading = shotsReady(n, signal);
+  if (reading) { onProgress(t('ai.sum.readingShots')); await reading; signal?.throwIfAborted(); }
   // Prompt theo ngôn ngữ cuộc họp (ai/prompts.ts): prompt mặc định đã lưu ở ngôn ngữ nào cũng đổi theo cuộc họp, prompt tự viết giữ nguyên
   const l = meetingLang(n);
   const head = meetingHead(n, l);
+  const screens = multi ? chunkScreens(n, split, PROMPT_CHARS_MAX - p(l, 'prompts.chunkSystem').length - head.length - 300, l) : [];
+  if (!n.chunkCache || typeof n.chunkCache.key === 'string') n.chunkCache = {};
+  const parts = n.chunkCache[key] || (n.chunkCache[key] = []);
+  // Phần có chữ ảnh khác lần trước (ảnh bị xoá, vừa đọc thêm) thì tóm tắt lại; các phần khác giữ
+  const sigs = screens.map(s => (s ? sigOf(s) : '')); const was = n.chunkCache[`${key}|shots`] || [];
+  parts.forEach((_, i) => { if ((was[i] || '') !== (sigs[i] || '')) parts[i] = ''; });
+  if (sigs.some(Boolean)) n.chunkCache[`${key}|shots`] = sigs; else delete n.chunkCache[`${key}|shots`];
+  if (multi) parts.forEach((p, i) => { if (p) onChunk(i, 'done'); });
   const sys = `${effectivePrompt(use.prompt || aiCfg().llm.prompt, l)}\n${outputRule(l)}\n${p(l, 'prompts.timeRule')}\n${folderPromptRule(folders(), l)}\n${p(l, 'prompts.jsonOnly')}\n${sumSchema(l)}`;
   // Nhà cung cấp đám mây quá tải: tiến trình chính tự gọi lại, dòng trạng thái của hộp tiến trình báo đang thử lại
   const pname = (LLM_PROVIDERS.find(x => x.id === use.provider) || { name: use.provider }).name;
@@ -137,14 +171,14 @@ export async function runSummary(n, use, { signal, onProgress = (_t: string) => 
       for (let i = 0; i < chunks.length; i++) {
         if (parts[i]) continue;
         onChunk(i, 'active'); onProgress(t('ai.sum.partProgress', { i: i + 1, total: chunks.length }));
-        const part = await llmChat({ use, signal, onRetry, messages: [{ role: 'system', content: p(l, 'prompts.chunkSystem') }, { role: 'user', content: `${head}\n\n${p(l, 'prompts.chunkUser', { i: i + 1, n: chunks.length, text: chunks[i] })}` }],
+        const part = await llmChat({ use, signal, onRetry, messages: [{ role: 'system', content: p(l, 'prompts.chunkSystem') }, { role: 'user', content: `${head}\n\n${p(l, 'prompts.chunkUser', { i: i + 1, n: chunks.length, text: chunks[i] })}${screens[i] && `\n\n${screens[i]}`}` }],
           onToken: (_, all) => onProgress(t('ai.sum.partReceived', { i: i + 1, total: chunks.length, count: all.length })) });
         parts[i] = part.trim(); save(); onChunk(i, 'done');
       }
       onChunk(chunks.length, 'active'); onProgress(t('ai.sum.merging'));
       // Lần gộp cuối phải vừa ngữ cảnh tối đa (llm.ts), chừa chỗ cho lần nhờ viết lại JSON.
       // Cuộc họp rất dài thì gộp từng nhóm phần liền nhau thành gạch đầu dòng trước, lặp tới khi vừa.
-      const room = PROMPT_CHARS_MAX - REPLY_TOKENS * CHARS_PER_TOKEN - sys.length - head.length - 200;
+      const room = promptRoom() - sys.length - head.length - 200;
       let merged: string[] = parts.slice(0, chunks.length);
       while (merged.length > 1 && joinParts(merged).length > room) {
         const groups = groupParts(merged, room);
@@ -158,7 +192,7 @@ export async function runSummary(n, use, { signal, onProgress = (_t: string) => 
         merged = next;
       }
       userMsg = `${head}\n\n${p(l, 'prompts.partSummaries', { parts: joinParts(merged, l) })}`;
-    } else userMsg = meetingContext(n).ctx;
+    } else userMsg = meetingContext(n, undefined, sys.length + 200).ctx;
     const messages = [{ role: 'system', content: sys }, { role: 'user', content: userMsg }];
     text = await llmChat({ use, messages, json: true, signal, onRetry, onToken: (_, all) => onProgress(t(multi ? 'ai.sum.mergeReceived' : 'ai.sum.received', { count: all.length })) });
     let j = parseJSONLoose(text);
@@ -167,7 +201,8 @@ export async function runSummary(n, use, { signal, onProgress = (_t: string) => 
     const e = toEnhanced(j, n);
     if (!e.summary && !e.points.length && !e.actions.length) throw Object.assign(new Error('json'), { kind: 'json' });
     e.generated = true; e.by = { provider: use.provider, model: use.model, at: Date.now() };
-    delete n.chunkCache[key];
+    // Sửa lời thoại, đổi tên người nói hay xoá ảnh trong lúc model đang viết đã bỏ cả chunkCache
+    if (n.chunkCache) { delete n.chunkCache[key]; delete n.chunkCache[`${key}|shots`]; }
     return { e, suggestion: suggestionFrom(j, n, use), meta: { provider: use.provider, model: use.model, seconds: Math.round((Date.now() - t0) / 1000), sample: false, chunks: multi ? chunks.length : 0 }, multi, chunks: chunks.length };
   } catch (e) {
     const err = e as LlmError; err.text = text; err.kept = multi ? parts.filter(Boolean).length : 0; err.chunks = chunks.length; throw err;
