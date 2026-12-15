@@ -146,3 +146,43 @@ for (const theme of ['light', 'dark'] as const) {
     expect(await axe(page)).toEqual([]);
   });
 }
+
+// #266: nút tự chụp slide chỉ có ở bản desktop, nên test gắn bridge giả và đặt trạng thái dài nhất ngay trên nút.
+for (const lang of ['en', 'vi'] as const) {
+  test(`RB-05 nút tự chụp slide (${lang}): số ảnh không bị cắt, các nút khác giữ cỡ, ở thanh trong ghi chú và thanh nổi`, async ({ page }) => {
+    await openApp(page, { settings: { ...BASE_SETTINGS, uiLang: lang } });
+    await page.evaluate(() => { (window as any).tawny = { capture: { arm: async () => true } }; });
+    await page.locator('[data-action="new-rec"]').first().click();
+    await page.locator('#pc-consent-field label.check').click(); await page.locator('[data-action="pc-start"]').click();
+    await expect(page.locator('[data-action="rec-stop"]').first()).toBeVisible({ timeout: 15_000 }); await expect(page.locator('.countdown')).toHaveCount(0);
+    const label = lang === 'vi' ? 'Đang chờ cửa sổ hiện lại' : 'Waiting for the window';
+    const measure = (clip: boolean) => page.evaluate(([text, withClip, lg]) => {
+      const bar = document.querySelector<HTMLElement>('.rec-toolbar, .recbar')!; const b = bar.querySelector<HTMLElement>('.rec-auto')!;
+      b.hidden = false; b.setAttribute('aria-pressed', 'true'); b.querySelector('.rec-auto-text')!.textContent = text as string; b.querySelector('.rec-auto-n')!.textContent = '100';
+      const c = bar.querySelector<HTMLElement>('.rec-clip'); if (c) { c.hidden = !withClip; c.querySelector('.btn-text')!.textContent = lg === 'vi' ? 'Dừng quay 00:12' : 'Stop recording 00:12'; }
+      const box = bar.getBoundingClientRect(); const seen = (e: Element | null) => !!e && (e as HTMLElement).offsetParent !== null;
+      const inside = (e: Element, o: DOMRect) => { const r = e.getBoundingClientRect(); return r.left >= o.left - 1 && r.right <= o.right + 1; };
+      const n = b.querySelector('.rec-auto-n')!; const title = bar.querySelector('.rb-title, .rec-timer')!;
+      return {
+        count: seen(n) ? inside(n, b.getBoundingClientRect()) && inside(n, box) : 'hidden', icon: inside(b.querySelector('.rec-auto-ic')!, b.getBoundingClientRect()),
+        small: [...bar.querySelectorAll<HTMLElement>('.btn-icon')].filter(seen).map(e => Math.round(e.getBoundingClientRect().width)).filter(w => w < 36),
+        out: [...bar.querySelectorAll<HTMLElement>('button, a')].filter(seen).filter(e => !inside(e, box)).map(e => e.dataset.action || 'a'),
+        over: bar.scrollWidth - bar.clientWidth, title: Math.round(title.getBoundingClientRect().width), width: Math.round(box.width), page: document.documentElement.scrollWidth - innerWidth,
+      };
+    }, [label, clip, lang] as const);
+    for (const width of [1280, 1100, 1024, 360]) {
+      await page.setViewportSize({ width, height: 800 });
+      for (const clip of [false, true]) {
+        const r = await measure(clip);
+        expect.soft(r, `${width} px, clip ${clip}`).toMatchObject({ count: true, icon: true, small: [], out: [], page: 0 });
+      }
+    }
+    await page.evaluate(() => { location.hash = '#/notes'; }); await page.locator('.recbar').waitFor();
+    for (const width of [1280, 1100, 1024, 360]) {
+      await page.setViewportSize({ width, height: 800 });
+      const r = await measure(false);
+      expect.soft(r, `thanh nổi ${width} px`).toMatchObject({ count: width > 480 ? true : 'hidden', icon: true, small: [], out: [], page: 0 });
+      expect.soft(r.title, `thanh nổi ${width} px: còn chỗ cho đồng hồ`).toBeGreaterThanOrEqual(44);
+    }
+  });
+}

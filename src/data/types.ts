@@ -77,8 +77,10 @@ export interface Note {
   inbox?: string;
   /** Ảnh chụp và clip quay màn hình trong lúc ghi (#58): id trong kho ảnh (data/media-db.ts), mốc giây của bản ghi;
       kind 'video' là clip WebM (thiếu là ảnh PNG).
-      text: chữ đọc được trong ảnh (#265, media/ocr.ts); thiếu là chưa đọc, rỗng là ảnh không có chữ */
-  shots?: { id: string; t: number; kind?: 'video'; text?: string }[];
+      text: chữ đọc được trong ảnh (#265, media/ocr.ts); thiếu là chưa đọc, rỗng là ảnh không có chữ.
+      auto: ảnh tự chụp khi slide đổi (#266, media/auto-shot.ts); thiếu là người dùng tự chụp. slide: id của ảnh đầu tiên của slide đó,
+      giữ qua các lần thay bằng bản đủ dòng hơn (media/store.ts slideOf) */
+  shots?: { id: string; t: number; kind?: 'video'; text?: string; auto?: true; slide?: string }[];
   duration: number;
   /** Lời thoại mẫu phát khi ghi ở chế độ mô phỏng */
   script?: TranscriptLine[];
@@ -93,6 +95,8 @@ export interface RecordingSettings {
   consentAsk: boolean; consentText: string; keepDays: number; diarize: boolean; vocab: string; lastOk?: any;
   /** Tách người nói trên máy bằng sherpa-onnx sau khi ghi (transcript/diarize.ts), chỉ bản desktop; diarize là chọn người nói khi ghi */
   diarizeLocal: boolean;
+  /** Tự chụp slide (#266): bắt đầu ghi thì hỏi cửa sổ cuộc họp. Mặc định tắt */
+  autoShot: boolean;
   [k: string]: any;
 }
 /** blockedModel: model Ollama remote bị bỏ chọn khi bật Chỉ trên máy (#92); còn thì báo người dùng chọn lại, xoá khi lưu model mới hay tắt Chỉ trên máy */

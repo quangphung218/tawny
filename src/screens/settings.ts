@@ -16,6 +16,7 @@ import { $, $$, esc, icon, IS_MAC, MOD_LABEL } from '../core/dom';
 import { fmtBytes } from '../core/format';
 import { state, ui } from '../core/state';
 import { resolvedTheme } from '../core/theme';
+import { autoShotAvailable } from '../media/auto-shot';
 import { referencedIds } from '../media/store';
 import { toast } from '../core/toast';
 import { save, STORAGE_LIMIT, storageUsed } from '../data/save';
@@ -81,6 +82,7 @@ export function renderSettings() {
           ${row(t('settings.mic.testTitle'), t('settings.mic.testHint'), `<span class="od-row" style="--od-gap:12px"><span class="mic-meter" id="mic-meter" aria-hidden="true" data-keep><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span><button class="btn btn-sm" data-action="mic-test" aria-pressed="false" data-keep>${icon('mic', 'icon icon-sm')}${t('settings.mic.testButton')}</button></span>`)}
           ${noSystemAudio() ? '' : row(t('settings.source.title'), isDesktop() ? t('settings.source.hintDesktop') : t('settings.source.hintWeb'), sel('source-select', 'recording.source', t('settings.source.title'), [['mic', t('settings.source.micOnly')], ['mic-tab', isDesktop() ? t('settings.source.micSystem') : t('settings.source.micTab')]], rc.source))}
           ${row(t('settings.quality.title'), QUALITY[rc.quality].hint, sel('quality-select', 'recording.quality', t('settings.quality.title'), Object.entries(QUALITY).map(([k, q]) => [k, q.label]), rc.quality))}
+          ${autoShotAvailable() ? `<div class="settings-row">${sw('recording.autoShot', t('media.auto.settingTitle'), t('media.auto.settingHint'), rc.autoShot)}</div>` : ''}
           ${inboxAvailable() ? inboxRow(row) : ''}
         </section>
         ${aiSectionHtml(sw, row, sel, s.language)}

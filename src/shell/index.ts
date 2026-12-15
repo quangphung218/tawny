@@ -8,6 +8,7 @@ import { proc } from '../processing';
 import { route } from '../router';
 import { folderSectionHtml } from '../screens/folders';
 import { avatar, mountMascots } from './widgets';
+import { autoShotAvailable, autoShotButtonHtml } from '../media/auto-shot';
 import { micWarnHtml } from '../recording/mic-warn';
 import { APP_NAME, t } from '../i18n';
 
@@ -66,6 +67,7 @@ export function renderRecbar() {
   morph(root, `${micWarnHtml('bar')}<div class="recbar ${rec.paused ? 'is-paused' : ''}" role="region" aria-label="${t('shell.recbar.region')}">
     <span class="rec-dot" aria-hidden="true"></span>${rec.mode === 'real' ? '<span class="lvl" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span>' : ''}
     <span class="rb-title od-fill"><strong class="od-truncate">${rec.paused ? t('shell.rec.paused') : t('shell.rec.recording')} · ${esc(n.title)}</strong><span data-rec-timer>${fmtTimer(rec.seconds)}</span></span>
+    ${autoShotAvailable() ? autoShotButtonHtml(n.id) : ''}
     <button class="btn btn-icon btn-sm" data-action="rec-toggle-pause" aria-label="${rec.paused ? t('shell.recbar.resume') : t('shell.recbar.pause')}">${icon(rec.paused ? 'play' : 'pause', 'icon icon-sm')}</button>
     <button class="btn btn-icon btn-sm" data-action="rec-mark" aria-label="${t('shell.recbar.mark')}">${icon('star', 'icon icon-sm')}</button>
     <a class="btn btn-sm" href="#/note/${esc(n.id)}" aria-label="${t('shell.recbar.backEditor')}">${icon('edit', 'icon icon-sm')}<span class="rb-label">${t('common.back')}</span></a>

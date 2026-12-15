@@ -503,6 +503,19 @@ Agents are off while **Local only** is on, because agents can send the note out.
     - Tawny never sends the image. If you use an online provider, Tawny sends the text to it with the transcript.
     - The quick summary does not use this text. Tawny does not read screen recordings.
     - When you delete the screenshots or the note, Tawny also deletes the text.
+  - To delete one screenshot, click the trash button under it.
+- To capture slides without clicking, click **+** › **Capture slides automatically…** during a recording (desktop app). Then choose the meeting window.
+  - Tell everyone before you capture what they share.
+  - Tawny keeps an image when the slide changes and stays still for about 4 seconds. If a slide shows its lines one by one, Tawny keeps only the fullest version.
+  - Tawny captures only the window that you chose. If the window closes, the capture stops and the recording continues. While the window is minimized, Tawny waits.
+  - The recording bar shows the status and the number of images. To stop, click that button.
+  - Tawny ignores moving areas, such as the video of the speakers. If no one shares a screen, it keeps only a few images.
+  - When the button shows **Skipping camera video**, the window looks like video without slides. Tawny continues when a slide appears.
+  - Tawny can keep the same slide twice after you resize the meeting window. Delete the extra image.
+  - If only one small number on a slide changes, Tawny can miss the change. Click **+** › **Screenshot** to keep it.
+  - Each recording keeps up to 100 images or 80 MB.
+  - To delete all automatic images of a note, click **Delete all** above them. The screenshots that you took stay.
+  - To get the window question at the start of every recording, turn on **Settings › Recording and microphone › Capture slides automatically**. This setting is off by default.
 - A block that starts with ` ```mermaid ` shows as a diagram, for example:
 
   ````text

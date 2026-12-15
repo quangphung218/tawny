@@ -41,6 +41,7 @@ import { langCode } from '../transcript/whisper-lang';
 import { micWarnHtml } from '../recording/mic-warn';
 import { t } from '../i18n';
 import { docHtml, docTabButton } from '../docs/view';
+import { autoShotAvailable, autoShotButtonHtml, autoShotOn } from '../media/auto-shot';
 import { clipActive, clipLabel, previewHtml } from '../media/view';
 import { noteMediaIds } from '../media/export';
 
@@ -205,6 +206,7 @@ function recToolbarHtml(n) {
         <span class="spacer"></span>
         <button class="btn btn-sm btn-ghost" data-action="rec-mark" title="${t('editor.rec.markTitle')}" aria-keyshortcuts="M">${icon('star', 'icon icon-sm')}<span class="btn-text">${t('editor.rec.mark')}</span></button>
         <button class="btn btn-sm btn-ghost rec-clip" data-action="media-clip" data-note="${esc(n.id)}" aria-pressed="${esc(clip)}" ${clip ? '' : 'hidden'}>${icon('stop', 'icon icon-sm')}<span class="btn-text">${clipLabel()}</span></button>
+        ${autoShotButtonHtml(n.id)}
         <button class="btn btn-icon btn-sm btn-ghost" data-action="rec-capture-menu" data-note="${esc(n.id)}" aria-haspopup="menu" aria-label="${t('editor.rec.capture')}">${icon('plus', 'icon icon-sm')}</button>
         <button class="btn btn-icon btn-sm" data-action="rec-toggle-pause" aria-label="${rec.paused ? t('shell.recbar.resume') : t('shell.recbar.pause')}">${icon(rec.paused ? 'play' : 'pause', 'icon icon-sm')}</button>
         <button class="btn btn-danger rec-stop" data-action="rec-stop" aria-label="${t('editor.rec.stop')}">${icon('stop', 'icon icon-sm')}<span class="rec-stop-long">${t('editor.rec.stop')}</span><span class="rec-stop-short">${t('shell.recbar.stop')}</span></button>
@@ -217,6 +219,7 @@ export function recCaptureMenu(noteId, btn: HTMLElement) {
   openMenu(btn, [
     { label: t('media.shot.button'), icon: 'plus', action: 'media-shot', data },
     { label: clipLabel(), icon: clipActive(noteId) ? 'stop' : 'play', action: 'media-clip', data },
+    ...(autoShotAvailable() ? [{ label: t(autoShotOn() ? 'media.auto.stop' : 'media.auto.start'), icon: autoShotOn() ? 'stop' : 'template', action: 'media-auto', data }] : []),
   ], { label: t('editor.rec.capture') });
 }
 /** Nguồn thu và bộ chép lời của bản ghi đang chạy, cho dòng meta dưới tiêu đề (#187): "Chỉ micro · whisper.cpp" */

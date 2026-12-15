@@ -39,6 +39,7 @@ import { reviewModal } from './review';
 import { checkRecovery } from './recovery';
 import { t } from '../i18n';
 import { scrubStorage } from '../data/compact';
+import { autoShotRecStarted, autoShotRecStopped } from '../media/auto-shot';
 
 /* =====================================================================
    GHI ÂM THẬT — MediaRecorder + IndexedDB + nhận dạng giọng nói của trình duyệt
@@ -214,6 +215,7 @@ export function beginRec(n, mode) {
   toast(mode === 'real' ? recStartedText(!!(media.display || media.sys), rec.remind) : t('recording.sampleRunning'), 'info', rec.remind ? 5000 : 3200);
   rec.remind = false;
   render();
+  if (mode === 'real') autoShotRecStarted(n.id);
 }
 
 /* ---------- Bảo vệ trong lúc ghi ---------- */
@@ -342,6 +344,7 @@ export async function liveDone(n, tail: Promise<LiveResult>) {
 /* ---------- Dừng ghi và lưu ---------- */
 export function recStop(opts: Record<string, any> = {}) {
   const n = noteById(rec.noteId); const seconds = rec.seconds; const mode = rec.mode;
+  autoShotRecStopped();
   clearInterval(rec.timer); clearTimeout(rec.lineTimer); speechStop(); cancelAnimationFrame(media.raf);
   Object.assign(rec, { active: false, paused: false, noteId: null, seconds: 0, lineIdx: 0, mode: null, micWarn: '' });
   const next = () => {

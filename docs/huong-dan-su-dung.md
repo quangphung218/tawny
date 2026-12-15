@@ -573,6 +573,19 @@ Khi bật **Chỉ trên máy**, agent không chạy, vì agent có thể gửi g
     - Tawny không gửi ảnh đi. Nếu dùng nhà cung cấp trên mạng, Tawny gửi chữ đó cùng lời thoại.
     - Tóm tắt nhanh không dùng chữ này. Tawny không đọc chữ trong clip quay màn hình.
     - Khi xoá ảnh chụp hoặc xoá ghi chú, chữ đọc được cũng bị xoá.
+  - Để xoá một ảnh chụp, bấm nút thùng rác dưới ảnh.
+- Để app tự chụp slide, bấm **+** › **Tự chụp slide…** khi đang ghi (bản desktop). Sau đó chọn cửa sổ cuộc họp.
+  - Báo mọi người trước khi chụp nội dung họ chia sẻ.
+  - Tawny giữ một ảnh khi slide đổi và đứng yên khoảng 4 giây. Nếu slide hiện từng dòng, app chỉ giữ bản đủ dòng nhất.
+  - App chỉ chụp cửa sổ đã chọn. Nếu cửa sổ đóng, app dừng chụp và vẫn ghi âm. Khi cửa sổ thu nhỏ, app chờ.
+  - Thanh ghi âm hiện trạng thái và số ảnh. Để dừng chụp, bấm nút đó.
+  - App bỏ qua vùng luôn động, ví dụ khung hình người nói. Khi không ai chia sẻ màn hình, app chỉ giữ vài ảnh.
+  - Khi nút ghi **Đang bỏ qua hình camera**, cửa sổ giống video và không có slide. App chụp tiếp khi có slide.
+  - Sau khi bạn đổi cỡ cửa sổ cuộc họp, app có thể giữ một slide hai lần. Xoá ảnh thừa.
+  - Nếu slide chỉ đổi một con số nhỏ, app có thể bỏ sót. Bấm **+** › **Chụp màn hình** để giữ lại.
+  - Mỗi bản ghi giữ tối đa 100 ảnh hoặc 80 MB.
+  - Để xoá mọi ảnh tự chụp của ghi chú, bấm **Xoá hết** phía trên các ảnh. Ảnh bạn tự bấm chụp vẫn giữ.
+  - Để app hỏi cửa sổ mỗi khi bắt đầu ghi, bật **Cài đặt › Ghi âm và micro › Tự chụp slide**. Mục này mặc định tắt.
 - App vẽ khối bắt đầu bằng ` ```mermaid ` thành sơ đồ. Ví dụ:
 
   ````text

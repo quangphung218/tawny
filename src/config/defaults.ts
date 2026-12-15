@@ -17,7 +17,7 @@ export const DEFAULT_CONSENT = '';
 export function isDefaultConsent(v: string | undefined | null) { const s = String(v ?? '').trim(); return !s || allLocales('config.consent.default').includes(s); }
 /** Câu thông báo sẽ hiện, sao chép và đọc ở màn Kiểm tra trước khi ghi */
 export function consentShown(v: string | undefined | null) { return isDefaultConsent(v) ? t('config.consent.default') : String(v).trim(); }
-export function defaultRecCfg(): RecordingSettings { return { micId: 'default', source: 'mic', quality: 'standard', noise: true, echo: true, agc: true, precheck: true, countdown: true, silenceMin: 15, maxMin: 180, consentAsk: true, consentText: DEFAULT_CONSENT, keepDays: 0, diarize: true, diarizeLocal: false, vocab: '' }; }
+export function defaultRecCfg(): RecordingSettings { return { micId: 'default', source: 'mic', quality: 'standard', noise: true, echo: true, agc: true, precheck: true, countdown: true, silenceMin: 15, maxMin: 180, consentAsk: true, consentText: DEFAULT_CONSENT, keepDays: 0, diarize: true, diarizeLocal: false, autoShot: false, vocab: '' }; }
 
 /* ---------- Model AI ----------
    Không viết sẵn model nào: danh sách model chỉ có sau khi kết nối thật (pstatus[id].models, xem ai/providers.ts).
