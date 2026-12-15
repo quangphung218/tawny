@@ -55,8 +55,10 @@ describe('đọc chữ trong ảnh chụp', () => {
     await vi.waitFor(() => expect(n.shots).toEqual([{ id, t: 5, text: 'Doanh thu quý 3\n128,4 tỷ' }]));
     await addShot('n', new Blob([new Uint8Array([1])], { type: 'video/webm' }), 9, 'c');
     expect(shotsReady(n)).toBeNull();
-    await vi.advanceTimersByTimeAsync(20);
-    expect(ocr).toHaveBeenCalledTimes(1);
+    // Đọc lần lượt: ảnh sau clip đọc xong thì clip, nếu bị đọc, cũng đã đọc xong
+    await addShot('n', png(), 12, 'c');
+    await vi.waitFor(() => expect(n.shots![2].text).toBeTruthy());
+    expect(n.shots![1]).not.toHaveProperty('text'); expect(ocr).toHaveBeenCalledTimes(2);
   });
 
   it('vài chục ảnh: đọc lần lượt, không lúc nào có hai ảnh cùng đọc; gọi chồng nhau vẫn đọc mỗi ảnh một lần', async () => {
