@@ -18,17 +18,17 @@ const sent = new Map<string, Sent>();
 let order: string[] = [];
 /** Id đã gửi lệnh xoá mà lô hỏng: gửi lại ở lô sau */
 const delRetry = new Set<string>();
-/** Lô kế tiếp phải ghi index dù không có gì đổi (sau Xoá toàn bộ: thư mục notes/ đã bị xoá) */
+/** Lô kế tiếp phải ghi index dù không có gì đổi: sau Xoá toàn bộ (thư mục notes/ đã bị xoá), hay khi có lô hỏng chưa gửi lại.
+    Chỉ takeBatch tắt cờ này, vì lô đó mang đủ phần còn thiếu. */
 let force = false;
 const inflight = new Set<Promise<boolean>>();
-let failed = false;
 
 /** Ghi chú của lần chạy này nằm trong file (đã chuyển xong hay đọc từ file lúc mở) */
 export function notesOnFiles() { return on; }
 /** Bắt đầu dùng kho file với bản trên đĩa là `notes` (đọc lúc mở, hay vừa chuyển xong) */
 export function useNoteFiles(notes: Note[]) { on = true; remember(notes); }
 /** Chỉ cho test: về chế độ localStorage */
-export function stopNoteFiles() { on = false; sent.clear(); order = []; delRetry.clear(); force = false; failed = false; inflight.clear(); }
+export function stopNoteFiles() { on = false; sent.clear(); order = []; delRetry.clear(); force = false; inflight.clear(); }
 /** Thư mục notes/ vừa bị xoá (Xoá toàn bộ): lô sau ghi lại index và mọi ghi chú đang có */
 export function notesDiskCleared() { sent.clear(); order = []; delRetry.clear(); force = true; }
 
@@ -79,7 +79,7 @@ export function takeBatch(notes: Note[], only?: Set<string>): NotesBatch | null 
 function undo(b: NotesBatch) {
   for (const p of b.put) sent.delete(p.id);
   for (const id of b.del) delRetry.add(id);
-  force = true; failed = true;
+  force = true;
 }
 
 /** Gửi lô. sync: ghi đồng bộ (lúc đóng trang), trả kết quả ghi; không sync: trả true khi đã gửi, onDone báo kết quả ghi */
@@ -97,16 +97,16 @@ export function sendBatch(b: NotesBatch, sync: boolean, onDone?: (ok: boolean) =
   return true;
 }
 
-/** Chờ các lô đã gửi ghi xong rồi trả ghi chú này đã nằm trên đĩa chưa. Khác notesWritten: không đọc và không xoá cờ `failed`
-    dùng chung, nên chỗ gọi khác đang chờ cùng lúc không làm sai kết quả (#157). */
+/** Chờ các lô đã gửi ghi xong rồi trả ghi chú này đã nằm trên đĩa chưa (#157). Lần ghi cập nhật hỏng cũng là chưa: undo() bỏ bản nhớ
+    của ghi chú, dù bản cũ hơn còn trên đĩa. Chỗ gọi kiểm save() trả true trước. */
 export async function noteWritten(id: string): Promise<boolean> {
   while (inflight.size) await Promise.all([...inflight]);
   return !on || sent.has(id);
 }
 
-/** Chờ mọi lô đã gửi ghi xong. Trả true khi không lô nào hỏng kể từ lần gọi trước (lô hỏng thì ghi chú của nó chờ lần lưu sau) */
+/** Chờ mọi lô đã gửi ghi xong. Trả true khi không còn lô hỏng nào chờ gửi lại. Đọc không đổi trạng thái, nên mọi chỗ cùng chờ nhận cùng
+    kết quả; chỉ lần lưu sau ghi được mới về true. */
 export async function notesWritten(): Promise<boolean> {
   while (inflight.size) await Promise.all([...inflight]);
-  const ok = !failed; failed = false;
-  return ok;
+  return !force;
 }

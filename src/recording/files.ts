@@ -15,6 +15,8 @@ export async function audioURL(id) {
   audioURLs[id] = URL.createObjectURL(blob); return audioURLs[id];
 }
 export function dropAudio(n) { if (!n || !n.audio) return; const id = n.audio.id; if (audioURLs[id]) { URL.revokeObjectURL(audioURLs[id]); delete audioURLs[id]; } AudioDB.del(id).catch(() => {}); delete n.audio; }
+/** Xoá file ghi âm của ghi chú đã xoá, trừ khi có ghi chú đang dùng file đó (vừa khôi phục từ bản sao lưu trong lúc chờ lưu) */
+export function dropGoneAudio(n) { if (n && n.audio && !state.notes.some(x => x.audio && x.audio.id === n.audio.id)) dropAudio(n); }
 export function audioExt(mime) { return /mp4|m4a|aac/.test(mime) ? 'm4a' : /ogg/.test(mime) ? 'ogg' : /mpeg|mp3/.test(mime) ? 'mp3' : /wav/.test(mime) ? 'wav' : 'webm'; }
 function audioFileName(n) { return `${slug(n.title) || 'ghi-am'}-${n.date}.${audioExt(n.audio ? n.audio.mime : '')}`; }
 export function pickMime() { if (!window.MediaRecorder || !MediaRecorder.isTypeSupported) return ''; return ['audio/webm;codecs=opus', 'audio/webm', 'audio/mp4', 'audio/ogg;codecs=opus'].find(t => MediaRecorder.isTypeSupported(t)) || ''; }

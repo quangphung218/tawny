@@ -4,7 +4,8 @@ import { fmtBytes, fmtTimer } from '../core/format';
 import { toast } from '../core/toast';
 import { enhance } from '../ai/summary';
 import { personName, whoName } from '../data/query';
-import { save, saved, saveResult } from '../data/save';
+import { noteWritten } from '../data/notes-store';
+import { save, saveResult } from '../data/save';
 import { refreshSpeakerNameList, speakerNameList } from '../data/speaker-names';
 import { closeModal, openModal } from '../overlays/modal';
 import { render } from '../router';
@@ -81,5 +82,5 @@ export function reviewSave(n, then) {
   // Bản desktop: lời thoại tới file trên đĩa rồi mới xoá file ghi âm; ghi hỏng thì giữ file (save đã báo lỗi)
   const done = (dropped: boolean) => { if (then === 'enhance') enhance(n.id); else toast(dropped ? t('recording.review.savedDropped') : t('recording.review.saved'), 'success'); };
   if (!drop) { done(false); return; }
-  void saved().then(onDisk => { if (onDisk) { dropAudio(n); save(); render(); } done(onDisk); });
+  void noteWritten(n.id).then(onDisk => { if (onDisk) { dropAudio(n); save(); render(); } done(onDisk); });
 }

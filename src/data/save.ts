@@ -13,6 +13,8 @@ let warned = false;
 export const SAVE_IDLE_MS = 400;
 export const SAVE_MAX_WAIT_MS = 2000;
 let dirty = false;
+/** Lần save() gần nhất không ghi được: state có thay đổi chưa tới bộ nhớ lưu. Chỉ lần save() sau ghi được mới tắt cờ. */
+let unsaved = false;
 let idleTimer: ReturnType<typeof setTimeout> | null = null;
 let maxTimer: ReturnType<typeof setTimeout> | null = null;
 /** Ô đang chờ lưu gộp, theo `<id ghi chú>:<ô>`: ghi vào DRAFT_KEY mỗi phím (store.ts load() áp lại sau renderer crash) */
@@ -54,14 +56,18 @@ export function save(opts: { sync?: boolean } = {}): boolean { return write(!!op
 function write(sync: boolean, narrow: boolean): boolean {
   cancelScheduled();
   // Dữ liệu hỏng chưa sao lưu được: không ghi đè bản cũ cho tới khi người dùng Đặt lại hay Xoá toàn bộ dữ liệu
-  if (storeIssue.kind === 'blocked') return false;
-  if (notesOnFiles()) { const ok = saveFiles(sync, narrow); if (ok) fireSaved(); return ok; }
+  const ok = storeIssue.kind !== 'blocked' && (notesOnFiles() ? saveFiles(sync, narrow) : saveLocal());
+  unsaved = !ok;
+  // Lần lưu gộp sau phải so cả kho: thay đổi vừa lưu hỏng có thể nằm ở ghi chú khác ghi chú đang gõ
+  if (ok) { fireSaved(); void runWaiting(); } else dirtyIds = null;
+  return ok;
+}
+function saveLocal(): boolean {
   try { localStorage.setItem(STORE_KEY, JSON.stringify(state)); warned = false; dirty = false; dirtyIds = new Set(); dropDraft(); } catch (e) {
     // Ghi không được thì giữ cờ dirty: lần flush sau (rời ô, ẩn cửa sổ, đóng trang) thử lại
     warnFull();
     return false;
   }
-  fireSaved();
   return true;
 }
 function fireSaved() { for (const cb of savedListeners) { try { cb(); } catch (e) { /* người nghe lỗi không làm hỏng lần lưu */ } } }
@@ -90,9 +96,20 @@ function saveFiles(sync: boolean, narrow: boolean): boolean {
   return ok;
 }
 
-/** Chờ các lần lưu đã gửi ghi xong xuống đĩa. Kho localStorage ghi đồng bộ nên luôn true. Chỗ xoá dữ liệu nguồn (file ghi âm) sau khi lưu
-    kết quả cuộc họp chờ hàm này (#160). */
-export function saved(): Promise<boolean> { return notesOnFiles() ? notesWritten() : Promise.resolve(true); }
+/** Chờ các lần lưu đã gửi ghi xong xuống đĩa. Trả true khi lần save() gần nhất ghi được và không lô nào còn chờ ghi lại, cho cả hai
+    kiểu kho. Chỗ xoá dữ liệu nguồn của nhiều ghi chú hay sau khi xoá ghi chú (ảnh, bản ghi dở) chờ hàm này (#160); chỉ cần biết một
+    ghi chú thì dùng noteWritten. */
+export async function saved(): Promise<boolean> { return (!notesOnFiles() || await notesWritten()) && !unsaved; }
+
+let waiting: (() => void)[] = [];
+/** Chạy cb một lần khi thay đổi vừa save() đã nằm trên đĩa. Lưu hỏng thì cb chờ lần lưu sau ghi được. Dùng cho chỗ xoá file của ghi chú
+    vừa xoá: ghi chú không còn trong state nên không có lần dọn nào khác nhớ tới file đó. */
+export function whenSaved(cb: () => void) { waiting.push(cb); void runWaiting(); }
+async function runWaiting() {
+  if (!waiting.length || !(await saved())) return;
+  const run = waiting; waiting = [];
+  for (const cb of run) cb();
+}
 
 /** Lưu kết quả cuộc họp (lời thoại whisper, lời thoại trực tiếp, tóm tắt, Xem lại, nhập lời thoại): lưu hỏng thì báo **mỗi lần**,
     không qua cờ `warned` của lưu gộp, vì kết quả này chỉ còn trong bộ nhớ tới khi thoát app (#160). Trả true khi đã ghi.
