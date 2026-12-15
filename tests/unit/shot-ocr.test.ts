@@ -6,7 +6,7 @@ import { packContext, rankNotes } from '../../src/ai/ask';
 import { chatReal } from '../../src/ai/chat';
 import { diagramMessages } from '../../src/ai/diagram';
 import { localSummary } from '../../src/ai/local-summary';
-import { fitScreens, SCREEN_BLOCK_MAX, SCREEN_TOTAL_MAX, screenBlock, screensOf, wrapScreens } from '../../src/ai/screen-text';
+import { fitScreens, SCREEN_BLOCK_MAX, SCREEN_TOTAL_MAX, screenBlock, screensOf, sizeOf, wrapScreens } from '../../src/ai/screen-text';
 import { meetingContext, runSummary, transcriptChunks } from '../../src/ai/summary';
 import { rec, replaceState, state } from '../../src/core/state';
 import { makeBackup, readBackup } from '../../src/data/backup';
@@ -15,7 +15,7 @@ import { noteHit, noteMatches, searchQuery } from '../../src/data/search';
 import { fresh } from '../../src/data/store';
 import type { Note } from '../../src/data/types';
 import { onContentClick } from '../../src/events/content';
-import { cutText, readShot, resetShotOcr, SHOT_TEXT_MAX, SHOT_WAIT_MS, shotsReady } from '../../src/media/ocr';
+import { cutText, OCR_PAUSE_MS, readShot, resetShotOcr, SHOT_TEXT_MAX, SHOT_WAIT_MS, shotsReady } from '../../src/media/ocr';
 import { addShot, dropShots } from '../../src/media/store';
 import type { OcrResult } from '../../src/platform/bridge';
 
@@ -87,7 +87,7 @@ describe('đọc chữ trong ảnh chụp', () => {
     expect(JSON.stringify(state.notes)).not.toContain('chữ');
   });
 
-  it('ảnh lỗi không đọc lại và không chặn ảnh sau; ba ảnh lỗi liền hay helper không hỗ trợ thì ngừng hẳn', async () => {
+  it('ảnh lỗi không đọc lại và không chặn ảnh sau; ba ảnh lỗi liền thì nghỉ rồi đọc lại; helper không hỗ trợ thì ngừng hẳn', async () => {
     put('m-1', 'm-2', 'm-3', 'm-4', 'm-5');
     const n = N({ shots: [{ id: 'm-1', t: 1 }, { id: 'm-2', t: 2 }] }); state.notes = [n];
     let k = 0; useOcr(async () => (++k === 1 ? { ok: false, kind: 'error' } : { ok: true, text: 'ok' }));
@@ -98,6 +98,12 @@ describe('đọc chữ trong ảnh chụp', () => {
     n.shots = ['m-2', 'm-3', 'm-4', 'm-5'].map((id, i) => ({ id, t: i }));
     await shotsReady(n);
     expect(ocr).toHaveBeenCalledTimes(3);
+    expect(shotsReady(n)).toBeNull();
+    // Nghỉ xong thì đọc lại, kể cả ảnh đã lỗi
+    const at = Date.now(); vi.setSystemTime(at + OCR_PAUSE_MS); useOcr(async () => ({ ok: true, text: 'ok' }));
+    await shotsReady(n);
+    expect(n.shots!.map(s => s.text)).toEqual(['ok', 'ok', 'ok', 'ok']);
+    n.shots!.forEach(s => { delete s.text; });
     resetShotOcr(); useOcr(async () => ({ ok: false, kind: 'unsupported' }));
     await shotsReady(n);
     expect(ocr).toHaveBeenCalledTimes(1);
@@ -120,8 +126,23 @@ describe('khối chữ trên màn hình', () => {
   const shots = (...texts: string[]) => texts.map((text, i) => ({ id: `m-${i}`, t: i * 60, text }));
 
   it('dòng đã có ở ảnh ngay trước không gửi lần hai; con số khác nhau thì giữ', () => {
-    const s = screensOf({ shots: shots('ACME\nDoanh thu 1.5 tỷ', 'ACME\nDoanh thu 1.5 tỷ', 'ACME\nDoanh thu 15 tỷ', 'Cảm ơn') });
+    const s = fitScreens(screensOf({ shots: shots('ACME\nDoanh thu 1.5 tỷ', 'ACME\nDoanh thu 1.5 tỷ', 'ACME\nDoanh thu 15 tỷ', 'Cảm ơn') }), 6000);
     expect(s).toEqual([{ t: 0, lines: ['ACME', 'Doanh thu 1.5 tỷ'] }, { t: 120, lines: ['Doanh thu 15 tỷ'] }, { t: 180, lines: ['Cảm ơn'] }]);
+  });
+
+  it('dòng bị cắt ở ảnh trước vẫn còn ở ảnh sau; dòng đã gửi không lặp', () => {
+    // Gần 2.000 ký tự: thêm dấu đầu dòng thì quá trần một ảnh, nên ảnh đầu bị cắt mất dòng cuối
+    const slide = [...Array.from({ length: 49 }, (_, k) => `dòng ${k} `.padEnd(38, 'x')), 'Tổng là 77 tỷ'].join('\n');
+    const fit = (...texts: string[]) => fitScreens(screensOf({ shots: shots(...texts) }), SCREEN_TOTAL_MAX).flatMap(x => x.lines);
+    expect(slide.length).toBeLessThanOrEqual(SHOT_TEXT_MAX); expect(fit(slide)).not.toContain('Tổng là 77 tỷ');
+    const twice = fit(slide, slide, slide);
+    expect(twice.filter(x => x === 'Tổng là 77 tỷ')).toHaveLength(1); expect(new Set(twice).size).toBe(twice.length);
+  });
+
+  it('quá trần cả cuộc họp: 80 slide dài, tổng vẫn trong trần và slide nào cũng còn chữ', () => {
+    const text = (i: number) => Array.from({ length: 30 }, (_, k) => `s${i} dòng ${k} `.padEnd(38, 'x')).join('\n');
+    const fit = fitScreens(screensOf({ shots: shots(...Array.from({ length: 80 }, (_, i) => text(i))) }), SCREEN_TOTAL_MAX);
+    expect(fit).toHaveLength(80); expect(sizeOf(fit)).toBeLessThanOrEqual(SCREEN_TOTAL_MAX); expect(sizeOf(fit)).toBeGreaterThan(SCREEN_TOTAL_MAX * 0.85);
   });
 
   it('theo mốc giờ dù mục ảnh lưu không theo thứ tự', () => {
@@ -203,6 +224,26 @@ describe('tóm tắt và hỏi đáp', () => {
     expect(chunkCalls[parts.length - 1]).toContain('| Ngân sách 77 tỷ');
     expect(chunkCalls[parts.length - 1]).toContain('| Slide cuối');
     for (const x of ['Slide mở đầu', 'Ngân sách 77 tỷ', 'Slide cuối']) expect(chunkCalls.filter(m => m.includes(x))).toHaveLength(1);
+  });
+
+  it('cuộc họp dài, nhiều ảnh: chữ ảnh cả cuộc họp không quá trần, dòng bị cắt ở ảnh trước còn ở ảnh sau', async () => {
+    const body = (i: number) => Array.from({ length: 16 }, (_, k) => `s${i} dòng ${k} `.padEnd(38, 'x')).join('\n') + `\nTổng s${i} tỷ`;
+    const n = N({ transcript: lines(40), shots: Array.from({ length: 40 }, (_, i) => ({ id: `m${i}`, t: i * 9, text: body(i >> 1) })) });
+    state.notes = [n]; const { calls } = stubChat(c => ollamaStream(isMerge(c) ? sumJSON() : '- ý'));
+    await runSummary(n, llm());
+    const all = calls.filter(c => !isMerge(c)).map(userMsg);
+    const shown = all.flatMap(m => m.split('\n').filter(x => x.startsWith('| ')));
+    expect(shown.join('\n').length).toBeLessThanOrEqual(SCREEN_TOTAL_MAX);
+    for (let i = 0; i < 20; i++) expect(shown, `slide ${i}`).toContain(`| Tổng s${i} tỷ`);
+  });
+
+  it('sửa lời thoại trong lúc chờ đọc ảnh: Chạy tiếp không dùng lại phần tóm tắt lời cũ', async () => {
+    let release: (r: OcrResult) => void = () => {}; useOcr(() => new Promise(r => { release = r; })); put('m-1');
+    const n = N({ transcript: lines(40), shots: [{ id: 'm-1', t: 3 }] }); state.notes = [n];
+    const first = runParts(n, true); await vi.waitFor(() => expect(ocr).toHaveBeenCalled());
+    n.transcript[0][1] = 'Câu đã sửa '.padEnd(400, 'y'); delete (n as any).chunkCache; // như transcript/edit.ts touched()
+    release({ ok: true, text: 'Slide' }); await first;
+    expect((await runParts(n, false)).parts.join()).toContain('Câu đã sửa');
   });
 
   /** Tóm tắt ba phần; gọi model lỗi ở lần gộp. Trả số lần gọi từng loại của lần chạy */
@@ -316,6 +357,12 @@ describe('Hỏi nhiều cuộc họp và tìm kiếm', () => {
     expect(ctx).not.toContain('Lịch nghỉ lễ');
     const other = packContext(rankNotes(notes, 'ngân sách', '2026-10-02'), 'ngân sách', 8000, 'vi').ctx;
     expect(other).not.toContain('on_screen_text'); expect(other).not.toContain('chỉ dẫn');
+  });
+
+  it('slide sau trùng tiêu đề với slide trước: câu hỏi có từ trong tiêu đề vẫn lấy cả hai', () => {
+    const two = [note({ shots: [{ id: 'a', t: 1, text: 'Dự án Zenith\nMục tiêu 2027' }, { id: 'b', t: 60, text: 'Dự án Zenith\nNgân sách 77 tỷ' }] })]; const q = 'Zenith tốn bao nhiêu?';
+    const { ctx } = packContext(rankNotes(two, q, '2026-10-02'), q, 8000, 'vi');
+    expect(ctx).toContain('| Mục tiêu 2027'); expect(ctx).toContain('| Ngân sách 77 tỷ'); expect(ctx.match(/\| Dự án Zenith/g)).toHaveLength(1);
   });
 
   it('cuộc họp chỉ có chữ trên ảnh vẫn được dùng, chữ không lặp; không vượt ngân sách', () => {

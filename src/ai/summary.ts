@@ -21,7 +21,7 @@ import { blockedModelText, llmErrorHtml, localOnlyText, streamErrorText } from '
 import { shotsReady } from '../media/ocr';
 import { folderPromptRule, suggestionFrom } from './folder-suggest';
 import { effectivePrompt, meetingLang, outputRule, p } from './prompts';
-import { fitScreens, SCREEN_TOTAL_MAX, screenBlock, screensOf } from './screen-text';
+import { fitScreens, SCREEN_TOTAL_MAX, screenBlock, screensOf, sizeOf, type Sent } from './screen-text';
 import type { Locale } from '../i18n';
 import { addVersion, openCompare, pushVersion, versionsOf } from './versions';
 import { canSummarizeLocally, isLocalSummary, LOCAL_PROVIDER, localSummary } from './local-summary';
@@ -127,9 +127,14 @@ export function transcriptChunks(n): string[] { return splitTranscript(n).map(c 
 /** Chữ trên ảnh chụp cho từng phần lời thoại (#265): ảnh đi với phần đang nói lúc chụp. Số phần chỉ theo lời thoại, vì hộp tiến trình
     đã vẽ các bước trước khi đọc xong ảnh. room: ký tự còn trống trong prompt của một phần, chưa trừ lời thoại. */
 function chunkScreens(n, parts: { text: string; from: number }[], room: number, l: Locale): string[] {
-  const lists = parts.map(() => [] as ReturnType<typeof screensOf>);
-  for (const s of fitScreens(screensOf(n), SCREEN_TOTAL_MAX)) lists[Math.max(0, parts.findLastIndex(c => c.from <= s.t))].push(s);
-  return lists.map((list, i) => screenBlock(list, room - parts[i].text.length, l));
+  const split = (list: ReturnType<typeof screensOf>) => {
+    const lists = parts.map(() => [] as typeof list);
+    for (const s of list) lists[Math.max(0, parts.findLastIndex(c => c.from <= s.t))].push(s);
+    return lists;
+  };
+  // Trần cả cuộc họp chia cho các phần theo lượng chữ; cắt trong từng phần từ chữ đầy đủ, để dòng chỉ bị coi là lặp khi đã gửi thật
+  const all = screensOf(n); const caps = split(fitScreens(all, SCREEN_TOTAL_MAX)).map(sizeOf); const sent: Sent = { keys: new Set() };
+  return split(all).map((list, i) => screenBlock(list, room - parts[i].text.length, l, caps[i], sent));
 }
 /** Dấu ngắn của một chuỗi (FNV-1a), cho khoá chunkCache */
 function sigOf(s: string): string { let h = 0x811c9dc5; for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 0x01000193); return (h >>> 0).toString(36); }
@@ -146,6 +151,9 @@ export async function runSummary(n, use, { signal, onProgress = (_t: string) => 
   // Chia phần trước khi chờ đọc ảnh: hộp tiến trình đã vẽ đúng số phần này
   const split = splitTranscript(n); const chunks = split.map(c => c.text); const multi = chunks.join('\n').length > CHUNK_CHARS * 1.5 && chunks.length > 1;
   const key = `${use.provider}|${use.model}|${n.transcript.length}|${chunks.length}`;
+  // Giữ kho phần dở từ trước khi chờ: lời thoại bị sửa trong lúc chờ thì kho này đã bị gỡ khỏi ghi chú, Chạy tiếp không dùng lại
+  if (!n.chunkCache || typeof n.chunkCache.key === 'string') n.chunkCache = {};
+  const cache = n.chunkCache; const parts = cache[key] || (cache[key] = []);
   // Ảnh chụp chưa đọc chữ (#265): chờ có giới hạn, hết giờ thì tóm tắt với các ảnh đã đọc xong
   const reading = shotsReady(n, signal);
   if (reading) { onProgress(t('ai.sum.readingShots')); await reading; signal?.throwIfAborted(); }
@@ -153,12 +161,10 @@ export async function runSummary(n, use, { signal, onProgress = (_t: string) => 
   const l = meetingLang(n);
   const head = meetingHead(n, l);
   const screens = multi ? chunkScreens(n, split, PROMPT_CHARS_MAX - p(l, 'prompts.chunkSystem').length - head.length - 300, l) : [];
-  if (!n.chunkCache || typeof n.chunkCache.key === 'string') n.chunkCache = {};
-  const parts = n.chunkCache[key] || (n.chunkCache[key] = []);
   // Phần có chữ ảnh khác lần trước (ảnh bị xoá, vừa đọc thêm) thì tóm tắt lại; các phần khác giữ
-  const sigs = screens.map(s => (s ? sigOf(s) : '')); const was = n.chunkCache[`${key}|shots`] || [];
+  const sigs = screens.map(s => (s ? sigOf(s) : '')); const was = cache[`${key}|shots`] || [];
   parts.forEach((_, i) => { if ((was[i] || '') !== (sigs[i] || '')) parts[i] = ''; });
-  if (sigs.some(Boolean)) n.chunkCache[`${key}|shots`] = sigs; else delete n.chunkCache[`${key}|shots`];
+  if (sigs.some(Boolean)) cache[`${key}|shots`] = sigs; else delete cache[`${key}|shots`];
   if (multi) parts.forEach((p, i) => { if (p) onChunk(i, 'done'); });
   const sys = `${effectivePrompt(use.prompt || aiCfg().llm.prompt, l)}\n${outputRule(l)}\n${p(l, 'prompts.timeRule')}\n${folderPromptRule(folders(), l)}\n${p(l, 'prompts.jsonOnly')}\n${sumSchema(l)}`;
   // Nhà cung cấp đám mây quá tải: tiến trình chính tự gọi lại, dòng trạng thái của hộp tiến trình báo đang thử lại

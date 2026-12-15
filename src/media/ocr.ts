@@ -13,11 +13,14 @@ import { bridge } from '../platform/bridge';
 export const SHOT_TEXT_MAX = 2000;
 /** Tóm tắt và hỏi đáp chờ đọc ảnh tối đa chừng này rồi chạy tiếp với các ảnh đã đọc xong */
 export const SHOT_WAIT_MS = 20000;
-/** Số ảnh lỗi liên tiếp thì ngừng đọc tới lần mở app sau (helper hỏng: không để mỗi lần tóm tắt lại chờ) */
+/** Số ảnh lỗi liên tiếp thì nghỉ PAUSE_MS rồi thử lại, kể cả các ảnh đã lỗi (helper hỏng: không để mỗi lần tóm tắt lại chờ; máy tải
+    nặng làm quá giờ: lát sau đọc được) */
 const MAX_FAILS = 3;
+export const OCR_PAUSE_MS = 5 * 60_000;
 
 let off = false;
 let fails = 0;
+let pausedUntil = 0;
 const failed = new Set<string>();
 const jobs = new Map<string, Promise<void>>();
 let tail: Promise<void> = Promise.resolve();
@@ -29,12 +32,18 @@ export function cutText(text: string, max: number): string {
   return at > 0 ? text.slice(0, at).trimEnd() : '';
 }
 
+/** Máy không đọc được chữ, hay đang nghỉ sau nhiều ảnh lỗi */
+function stopped() {
+  if (pausedUntil && Date.now() >= pausedUntil) { pausedUntil = 0; failed.clear(); }
+  return off || pausedUntil > 0;
+}
+
 const shotsOf = (id: string) => state.notes.flatMap(n => (n.shots || []).filter(s => s.id === id));
 
 async function readOne(id: string) {
   const read = bridge()?.ocr;
   // Ảnh đã bị xoá trong lúc xếp hàng thì không đọc
-  if (off || !read || !shotsOf(id).length) return;
+  if (stopped() || !read || !shotsOf(id).length) return;
   try {
     const rec = await MediaDB.get(id);
     if (!rec?.blob) { failed.add(id); return; }
@@ -49,7 +58,7 @@ async function readOne(id: string) {
     const text = cutText(r.text.normalize('NFC').trim(), SHOT_TEXT_MAX);
     for (const s of shots) s.text = text;
     save();
-  } catch { failed.add(id); if (++fails >= MAX_FAILS) off = true; }
+  } catch { failed.add(id); if (++fails >= MAX_FAILS) { fails = 0; pausedUntil = Date.now() + OCR_PAUSE_MS; } }
 }
 
 /** Đọc chữ của ảnh id ở nền, sau các ảnh đang chờ. Gọi lại khi ảnh đang chờ thì dùng chung lần đọc đó. */
@@ -63,7 +72,7 @@ export function readShot(id: string): Promise<void> {
 /** Đọc nốt các ảnh của n chưa có chữ. null: không còn ảnh nào cần đọc, hoặc máy này không đọc được chữ trong ảnh.
     Promise xong khi đọc hết, quá SHOT_WAIT_MS hay signal huỷ; không bao giờ lỗi. Ảnh chưa kịp đọc vẫn được đọc tiếp ở nền. */
 export function shotsReady(n: Pick<Note, 'shots'>, signal?: AbortSignal): Promise<void> | null {
-  if (off || signal?.aborted || !bridge()?.ocr) return null;
+  if (stopped() || signal?.aborted || !bridge()?.ocr) return null;
   const ids = (n.shots || []).filter(s => s.kind !== 'video' && s.text === undefined && !failed.has(s.id)).map(s => s.id);
   if (!ids.length) return null;
   return new Promise(resolve => {
@@ -75,4 +84,4 @@ export function shotsReady(n: Pick<Note, 'shots'>, signal?: AbortSignal): Promis
 }
 
 /** Cho unit test: quên ảnh lỗi, trạng thái helper và hàng đợi */
-export function resetShotOcr() { off = false; fails = 0; failed.clear(); jobs.clear(); tail = Promise.resolve(); }
+export function resetShotOcr() { off = false; fails = 0; pausedUntil = 0; failed.clear(); jobs.clear(); tail = Promise.resolve(); }
