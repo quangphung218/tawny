@@ -90,7 +90,7 @@ const optTime = (x: unknown) => x === undefined || x === null || typeof x === 'n
     dòng đã sửa tay có 5 (#153); mốc có thể là null (NaN của whisper-lines qua JSON, hay dòng mẫu được sửa) */
 const lineOk = (l: unknown) => Array.isArray(l) && l.length >= 2 && l.length <= 5 && isStr(l[0]) && isStr(l[1]) && optTime(l[2]) && optTime(l[3]) && optTime(l[4]);
 /** Ảnh chụp và clip của ghi chú: id trong kho ảnh, mốc giây, chữ đọc được (#265) */
-const shotOk = (s: unknown) => isObj(s) && isId((s as any).id) && typeof (s as any).t === 'number' && ((s as any).text === undefined || isStr((s as any).text));
+const shotOk = (s: unknown) => isObj(s) && isId((s as any).id) && typeof (s as any).t === 'number' && ((s as any).text === undefined || isStr((s as any).text)) && ((s as any).auto === undefined || (s as any).auto === true);
 /** Mỗi ghi chú đủ các trường màn hình đọc thẳng (n.raw.trim(), n.transcript.length…), đúng dạng, id không trùng */
 function notesOk(notes: unknown): boolean {
   if (!Array.isArray(notes)) return false;

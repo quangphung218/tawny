@@ -1,0 +1,192 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { freezeTime, mem, modalTitle, mountApp, toasts } from './helpers/env';
+
+/* #266 Vòng đời tự chụp slide (src/media/auto-shot.ts) với bridge, luồng hình và kho ảnh giả. Việc so khung do slide-watch.test.ts kiểm;
+   ở đây mỗi nhịp trả quyết định đặt sẵn trong verdicts. */
+const watch = vi.hoisted(() => ({ verdicts: [] as any[], pushed: 0, rests: 0, made: 0 }));
+vi.mock('../../src/media/slide-watch', async orig => ({
+  ...(await orig<typeof import('../../src/media/slide-watch')>()),
+  createSlideWatch: () => { watch.made++; return { push: () => { watch.pushed++; return watch.verdicts.shift() || { do: 'skip' }; }, rest: () => { watch.rests++; } }; },
+}));
+const { recCfg } = await import('../../src/config/recording');
+const { rec, replaceState, state } = await import('../../src/core/state');
+const { MediaDB } = await import('../../src/data/media-db');
+const { fresh } = await import('../../src/data/store');
+const { onContentClick } = await import('../../src/events/content');
+const { AUTO_MAX_BYTES, AUTO_MAX_SHOTS, autoShotButton, autoShotOn, autoShotRecStarted, autoShotRecStopped, toggleAutoShot } = await import('../../src/media/auto-shot');
+const { resetShotOcr } = await import('../../src/media/ocr');
+const { addShot, removeShots, replaceShot } = await import('../../src/media/store');
+const { previewHtml } = await import('../../src/media/view');
+const { closeModal } = await import('../../src/overlays/modal');
+const { recStop } = await import('../../src/recording/capture');
+type Note = import('../../src/data/types').Note;
+
+const N = (o: Partial<Note> = {}): Note => ({ id: 'n', title: 'Họp', date: '2026-10-02', start: '', end: '', calendar: false, attendees: ['me'], folder: '', tags: [], template: 'general', duration: 0, raw: '', transcript: [], enhanced: null, ...o } as Note);
+const WIN = { id: 'window:42:0', name: 'Zoom Meeting', kind: 'window', thumb: 'data:,' };
+let db: Map<string, any>; let api: any; let ocr: any; let track: any; let gdm: any; let size: number; let frames: number;
+const settle = async () => { for (let i = 0; i < 30; i++) await Promise.resolve(); };
+const ticks = async (n: number) => { for (let i = 0; i < n; i++) { frames++; vi.advanceTimersByTime(1000); await settle(); } };
+const shots = () => state.notes[0].shots || [];
+const card = () => document.querySelector<HTMLButtonElement>('.cap-src');
+const click = (html: string) => { const d = document.createElement('div'); d.innerHTML = html; onContentClick({ target: d.firstElementChild } as any); };
+/** Bật tự chụp và chọn cửa sổ */
+async function start() { const p = toggleAutoShot('n'); await settle(); card()!.click(); await settle(); vi.advanceTimersByTime(200); await p; await settle(); }
+
+beforeEach(() => {
+  freezeTime(); mem.clear(); mountApp(); replaceState(fresh()); state.notes = [N()]; resetShotOcr();
+  Object.assign(watch, { verdicts: [], pushed: 0, rests: 0, made: 0 });
+  Object.assign(rec, { active: true, paused: false, noteId: 'n', seconds: 60, mode: 'sample' });
+  db = new Map(); size = 1000; frames = 1;
+  vi.spyOn(MediaDB, 'get').mockImplementation(async id => db.get(id));
+  vi.spyOn(MediaDB, 'put').mockImplementation(async r => { db.set(r.id, r); });
+  vi.spyOn(MediaDB, 'del').mockImplementation(async id => { db.delete(id); });
+  ocr = vi.fn(async () => ({ ok: true, text: 'Doanh thu' }));
+  api = { sources: vi.fn(async () => ({ ok: true, sources: [{ ...WIN, id: 'screen:1:0', name: 'Screen', kind: 'screen' }, WIN], chosen: null })), choose: vi.fn(async () => true), arm: vi.fn(async () => true), visible: vi.fn(async () => true) };
+  (window as any).tawny = { platform: 'darwin', capture: api, ocr };
+  track = Object.assign(new EventTarget(), { stop: vi.fn(), readyState: 'live', getSettings: () => ({ displaySurface: 'window' }) });
+  gdm = vi.fn(async () => ({ getTracks: () => [track], getVideoTracks: () => [track] }));
+  Object.defineProperty(navigator, 'mediaDevices', { configurable: true, value: { getDisplayMedia: gdm } });
+  const V = HTMLVideoElement.prototype as any;
+  vi.spyOn(V, 'play').mockResolvedValue(undefined);
+  for (const [k, v] of Object.entries({ videoWidth: 1920, videoHeight: 1080 })) Object.defineProperty(V, k, { configurable: true, get: () => v });
+  Object.defineProperty(V, 'srcObject', { configurable: true, writable: true, value: null });
+  V.getVideoPlaybackQuality = () => ({ totalVideoFrames: frames });
+  vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockImplementation((() => ({ drawImage() {}, getImageData: () => ({ data: new Uint8ClampedArray(320 * 180 * 4) }) })) as any);
+  vi.spyOn(HTMLCanvasElement.prototype, 'toBlob').mockImplementation(function (this: any, cb: any, type: any) { const b = new Blob(['x'], { type }); Object.defineProperty(b, 'size', { value: size }); b.arrayBuffer = async () => new ArrayBuffer(1); cb(b); });
+});
+afterEach(() => { autoShotRecStopped(); closeModal(true); delete (window as any).tawny; Object.assign(rec, { active: false, noteId: null, mode: null }); vi.restoreAllMocks(); vi.clearAllTimers(); vi.useRealTimers(); });
+
+describe('chọn cửa sổ', () => {
+  it('mặc định tắt; chưa chọn cửa sổ thì không mở luồng hình; huỷ thì không chụp, không báo lỗi', async () => {
+    expect(recCfg().autoShot).toBe(false);
+    autoShotRecStarted('n'); await settle(); expect(modalTitle()).toBeNull();
+    const p = toggleAutoShot('n'); await settle();
+    expect(modalTitle()).toBe('Choose the meeting window');
+    // Chỉ có cửa sổ, kèm lời nhắc báo mọi người trước khi chụp
+    expect([...document.querySelectorAll<HTMLElement>('.cap-src')].map(b => b.dataset.capSrc)).toEqual(['window:42:0']);
+    expect(document.querySelector('.detect-consent')!.textContent).toContain('Remember to tell everyone');
+    closeModal(true); await p;
+    expect(gdm).not.toHaveBeenCalled(); expect(autoShotOn()).toBe(false); expect(toasts()).toEqual([]);
+  });
+  it('chọn cửa sổ: dành đúng cửa sổ, xin luồng chỉ hình, không đổi nguồn chụp tay', async () => {
+    await start();
+    expect(api.arm).toHaveBeenCalledWith('window:42:0'); expect(api.choose).not.toHaveBeenCalled();
+    expect(gdm.mock.calls[0][0]).toMatchObject({ audio: false, video: { frameRate: { max: 2 } } });
+    expect(autoShotOn()).toBe(true);
+  });
+  it('nhận cả màn hình thay cho cửa sổ thì không chụp', async () => {
+    track.getSettings = () => ({ displaySurface: 'monitor' });
+    await start(); expect(autoShotOn()).toBe(false); expect(track.stop).toHaveBeenCalled(); expect(toasts()[0]).toContain('Could not capture slides');
+  });
+  it('dừng ghi trong lúc hộp chọn đang mở: không mở luồng hình', async () => {
+    const p = toggleAutoShot('n'); await settle(); Object.assign(rec, { active: false, noteId: null });
+    card()!.click(); await settle(); vi.advanceTimersByTime(200); await p;
+    expect(gdm).not.toHaveBeenCalled(); expect(autoShotOn()).toBe(false);
+  });
+  it('bật ở Cài đặt: bắt đầu ghi là hỏi cửa sổ; đang mở hộp khác thì không chen vào', async () => {
+    recCfg().autoShot = true; expect(autoShotButton('n')).toMatchObject({ shown: true, on: false });
+    autoShotRecStarted('n'); await settle(); expect(modalTitle()).toBe('Choose the meeting window');
+    expect(gdm).not.toHaveBeenCalled(); closeModal(true); await settle();
+    document.querySelector('#modal-root')!.innerHTML = '<div></div>'; api.sources.mockClear();
+    autoShotRecStarted('n'); await settle(); expect(api.sources).not.toHaveBeenCalled();
+  });
+  it('bản web (không có bridge): không có nút, không chạy', async () => {
+    delete (window as any).tawny; recCfg().autoShot = true;
+    expect(autoShotButton('n').shown).toBe(false); await toggleAutoShot('n'); expect(gdm).not.toHaveBeenCalled();
+  });
+});
+
+describe('giữ ảnh', () => {
+  it('ảnh tự chụp có cờ auto, mốc lùi về lúc slide hiện, không toast; nút hiện số ảnh', async () => {
+    await start(); watch.verdicts = [{ do: 'keep' }]; await ticks(1);
+    expect(shots()).toEqual([{ id: expect.any(String), t: 56, auto: true }]);
+    expect(db.size).toBe(1); expect(toasts()).toEqual([]); expect(autoShotButton('n').label).toBe('Capturing slides · 1');
+  });
+  it('slide hiện thêm dòng: thay ảnh, giữ mốc cũ, xoá ảnh cũ khỏi kho; chỉ đọc chữ của bản cuối', async () => {
+    await start(); watch.verdicts = [{ do: 'keep' }]; await ticks(1); const first = shots()[0].id;
+    rec.seconds = 80; watch.verdicts = [{ do: 'replace', index: 0 }]; await ticks(1);
+    expect(shots()).toHaveLength(1); expect(shots()[0]).toMatchObject({ t: 56, auto: true }); expect(shots()[0].id).not.toBe(first);
+    expect([...db.keys()]).toEqual([shots()[0].id]); expect(ocr).not.toHaveBeenCalled();
+    watch.verdicts = [{ do: 'keep' }]; await ticks(1); await settle();
+    expect(ocr).toHaveBeenCalledTimes(1); expect(shots().map(s => s.text)).toEqual(['Doanh thu', undefined]);
+    recStop({ silentReview: true }); await settle(); expect(shots().map(s => s.text)).toEqual(['Doanh thu', 'Doanh thu']);
+  });
+  it('người dùng đã xoá ảnh của slide đang chiếu: slide đó hiện thêm dòng cũng không lưu lại', async () => {
+    await start(); watch.verdicts = [{ do: 'keep' }]; await ticks(1);
+    removeShots(state.notes[0], () => true); await settle();
+    watch.verdicts = [{ do: 'replace', index: 0 }]; await ticks(1);
+    expect(shots()).toEqual([]); expect(db.size).toBe(0); expect(autoShotOn()).toBe(true);
+  });
+  it('tối đa AUTO_MAX_SHOTS ảnh: dừng, báo một lần, bật lại không chụp thêm', async () => {
+    await start(); watch.verdicts = Array.from({ length: AUTO_MAX_SHOTS + 20 }, () => ({ do: 'keep' })); await ticks(AUTO_MAX_SHOTS + 20);
+    expect(shots()).toHaveLength(AUTO_MAX_SHOTS); expect(autoShotOn()).toBe(false); expect(autoShotButton('n').label).toBe(`Slide limit reached · ${AUTO_MAX_SHOTS}`);
+    gdm.mockClear(); await toggleAutoShot('n'); await settle(); expect(modalTitle()).toBeNull(); expect(gdm).not.toHaveBeenCalled();
+  });
+  it('tối đa AUTO_MAX_BYTES: ảnh làm vượt thì không lưu', async () => {
+    size = AUTO_MAX_BYTES * 0.4; await start(); watch.verdicts = [{ do: 'keep' }, { do: 'keep' }, { do: 'keep' }]; await ticks(3);
+    expect(shots()).toHaveLength(2); expect(autoShotOn()).toBe(false);
+  });
+  it('không lưu được ảnh: dừng tự chụp, bản ghi vẫn chạy', async () => {
+    await start(); vi.spyOn(MediaDB, 'put').mockRejectedValue(new Error('quota')); watch.verdicts = [{ do: 'keep' }]; await ticks(1);
+    expect(autoShotOn()).toBe(false); expect(rec.active).toBe(true); expect(shots()).toEqual([]);
+  });
+});
+
+describe('tạm dừng, dừng, cửa sổ đóng hay thu nhỏ', () => {
+  it('tạm dừng ghi: không xem khung nào; ghi tiếp thì xem lại', async () => {
+    await start(); await ticks(2); const was = watch.pushed; rec.paused = true; await ticks(10);
+    expect(watch.pushed).toBe(was); expect(autoShotButton('n').label).toBe('Slide capture paused · 0');
+    rec.paused = false; await ticks(2); expect(watch.pushed).toBe(was + 2);
+  });
+  it('dừng ghi: dừng luồng hình ngay, không chờ nhịp kế tiếp', async () => {
+    await start(); recStop({ silentReview: true });
+    expect(track.stop).toHaveBeenCalled(); expect(autoShotOn()).toBe(false);
+  });
+  it('cửa sổ đóng hay mất quyền: dừng, báo, không mở lại luồng nào, bản ghi vẫn chạy', async () => {
+    await start(); track.dispatchEvent(new Event('ended')); const said = toasts(); await ticks(10);
+    expect(autoShotOn()).toBe(false); expect(gdm).toHaveBeenCalledTimes(1); expect(rec.active).toBe(true);
+    expect(autoShotButton('n').label).toBe('Slide capture stopped · 0'); expect(said).toHaveLength(1); expect(said[0]).toContain('The recording continues');
+  });
+  it('cửa sổ thu nhỏ (không có khung mới, không còn trong danh sách): chờ; có khung mới thì chụp tiếp', async () => {
+    await start(); await ticks(1); api.visible.mockResolvedValue(false);
+    const still = async (n: number) => { for (let i = 0; i < n; i++) { vi.advanceTimersByTime(1000); await settle(); } };
+    await still(5); expect(autoShotButton('n').label).toBe('Waiting for the window · 0');
+    const was = watch.pushed; await still(5); expect(watch.pushed).toBe(was); expect(autoShotOn()).toBe(true);
+    await ticks(1); expect(autoShotButton('n').label).toBe('Capturing slides · 0'); expect(watch.pushed).toBe(was + 1);
+  });
+  it('slide đứng yên không gửi khung mới nhưng cửa sổ còn đó: vẫn xem', async () => {
+    await start(); for (let i = 0; i < 12; i++) { vi.advanceTimersByTime(1000); await settle(); }
+    expect(api.visible).toHaveBeenCalled(); expect(watch.pushed).toBe(12); expect(autoShotButton('n').label).toBe('Capturing slides · 0');
+  });
+  it('tắt rồi bật lại trong cùng bản ghi: giữ trí nhớ; bản ghi mới thì quên', async () => {
+    await start(); await toggleAutoShot('n'); expect(autoShotOn()).toBe(false); await start(); expect(watch.made).toBe(1);
+    recStop({ silentReview: true }); Object.assign(rec, { active: true, noteId: 'n', mode: 'sample' }); await start(); expect(watch.made).toBe(2);
+  });
+});
+
+describe('xoá ảnh', () => {
+  const img = () => new Blob(['x'], { type: 'image/png' });
+  it('xoá mọi ảnh tự chụp: ảnh chụp tay và clip còn nguyên; chữ và phần tóm tắt dở đi theo', async () => {
+    const n = state.notes[0]; const mine = await addShot('n', img(), 3, ''); await settle(); await addShot('n', img(), 5, '', true); await addShot('n', img(), 9, '', true);
+    n.shots![1].text = 'BÍ MẬT'; n.chunkCache = { a: 'BÍ MẬT' };
+    document.querySelector('#view')!.innerHTML = previewHtml(n); expect(document.querySelector('.media-auto')!.textContent).toContain('2 slides captured automatically');
+    click('<button data-action="shots-auto-clear" data-note="n"></button>');
+    expect(shots()).toHaveLength(3);
+    document.querySelector<HTMLButtonElement>('[data-action="confirm-ok"]')!.click(); await settle();
+    expect(shots().map(s => s.id)).toEqual([mine]); expect([...db.keys()]).toEqual([mine]); expect(JSON.stringify(n)).not.toContain('BÍ MẬT');
+    expect(previewHtml(n)).not.toContain('media-auto');
+  });
+  it('xoá một ảnh: hỏi trước, chỉ ảnh đó mất; ảnh mà ghi chú nhân bản còn dùng thì file còn trong kho', async () => {
+    const a = (await addShot('n', img(), 3, ''))!; const b = (await addShot('n', img(), 5, '', true))!;
+    state.notes.push(N({ id: 'copy', shots: [{ id: b, t: 5, auto: true }] }));
+    click(`<button data-action="shot-del" data-note="n" data-id="${b}"></button>`); expect(modalTitle()).toBe('Delete this image?');
+    document.querySelector<HTMLButtonElement>('[data-action="confirm-ok"]')!.click(); await settle();
+    expect(shots().map(s => s.id)).toEqual([a]); expect(db.has(b)).toBe(true);
+  });
+  it('replaceShot không thay ảnh chụp tay; ghi chú bị xoá giữa chừng thì không để lại file', async () => {
+    const a = (await addShot('n', img(), 3, ''))!; expect(await replaceShot('n', a, img(), () => '')).toBeNull(); expect([...db.keys()]).toEqual([a]);
+    const b = (await addShot('n', img(), 5, '', true))!;
+    vi.spyOn(MediaDB, 'put').mockImplementation(async r => { db.set(r.id, r); state.notes = []; });
+    expect(await replaceShot('n', b, img(), () => '')).toBeNull(); expect([...db.keys()].sort()).toEqual([a, b].sort());
+  });
+});

@@ -1,7 +1,8 @@
 import { state } from '../core/state';
 import { MediaDB, type MediaRecord } from '../data/media-db';
 import { noteById } from '../data/query';
-import { save } from '../data/save';
+import { scrubStorage } from '../data/compact';
+import { save, saved } from '../data/save';
 import type { Note } from '../data/types';
 import { readShot } from './ocr';
 
@@ -84,19 +85,48 @@ export async function addMedia(n: Pick<Note, 'id'>, file: Blob, { caption = '', 
 }
 /** Lưu ảnh chụp hay clip quay màn hình của ghi chú noteId tại mốc `at` giây, thêm vào n.shots. Lấy lại ghi chú sau khi ghi kho:
     ghi chú đã bị xoá trong lúc chờ (hộp chọn màn hình, clip đang quay) thì xoá bản ghi vừa thêm để kho không giữ file không ai dùng
-    (bất biến ở đầu file). Trả id, hoặc null khi ghi chú không còn. */
-export async function addShot(noteId: string, blob: Blob, at: number, caption: string): Promise<string | null> {
+    (bất biến ở đầu file). Trả id, hoặc null khi ghi chú không còn.
+    auto: ảnh tự chụp (#266). Chữ của ảnh đó do media/auto-shot.ts cho đọc sau, vì ảnh còn có thể bị thay bằng bản đủ dòng hơn. */
+export async function addShot(noteId: string, blob: Blob, at: number, caption: string, auto = false): Promise<string | null> {
   const id = await addMedia({ id: noteId }, blob, { caption, t: at });
   const n = noteById(noteId);
   if (!n) { await MediaDB.del(id).catch(() => {}); return null; }
-  n.shots = [...(n.shots || []), { id, t: at, ...(isVideoMime(blob.type) ? { kind: 'video' as const } : {}) }];
+  n.shots = [...(n.shots || []), { id, t: at, ...(isVideoMime(blob.type) ? { kind: 'video' as const } : {}), ...(auto ? { auto: true as const } : {}) }];
   save();
   // Đọc chữ trong ảnh ở nền (#265); clip quay màn hình thì không
-  if (!isVideoMime(blob.type)) void readShot(id);
+  if (!auto && !isVideoMime(blob.type)) void readShot(id);
   return id;
 }
 /** Bỏ mọi ảnh chụp và clip khỏi ghi chú: chữ đọc từ ảnh đi theo, phần tóm tắt dở đã dùng chữ đó cũng bỏ */
 export function dropShots(n: Note) { if (n.shots) { delete n.shots; delete n.chunkCache; } }
+
+/** Thay ảnh tự chụp oldId bằng bản mới của cùng slide (#266), giữ mốc giây cũ. Ảnh cũ đã bị người dùng xoá thì không lưu gì, trả null. */
+export async function replaceShot(noteId: string, oldId: string, blob: Blob, caption: (at: number) => string): Promise<string | null> {
+  const find = () => noteById(noteId)?.shots?.find((s: { id: string; auto?: true }) => s.id === oldId && s.auto);
+  const old = find(); if (!old) return null;
+  const id = await addMedia({ id: noteId }, blob, { caption: caption(old.t), t: old.t });
+  if (!find()) { await MediaDB.del(id).catch(() => {}); return null; }
+  const n = noteById(noteId)!;
+  n.shots = n.shots!.map(s => (s.id === oldId ? { id, t: s.t, auto: true as const } : s)); delete n.chunkCache;
+  save(); void dropUnused([oldId]);
+  return id;
+}
+/** Xoá các ảnh chụp, clip của ghi chú mà which chọn, cùng chữ đọc từ ảnh. Trả số ảnh đã xoá. */
+export function removeShots(n: Note, which: (s: NonNullable<Note['shots']>[number]) => boolean): number {
+  const gone = (n.shots || []).filter(which).map(s => s.id); if (!gone.length) return 0;
+  const left = n.shots!.filter(s => !gone.includes(s.id));
+  // Phần tóm tắt dở đã dùng chữ của ảnh cũng bỏ, như dropShots
+  dropShots(n); if (left.length) n.shots = left;
+  save(); void scrubStorage(); void dropUnused(gone);
+  return gone.length;
+}
+/** Xoá khỏi kho các ảnh không còn ghi chú nào dùng (ghi chú nhân bản dùng chung ảnh). Chờ ghi chú lưu xong: lưu hỏng thì lần mở sau
+    ghi chú vẫn trỏ tới ảnh. */
+async function dropUnused(ids: string[]) {
+  if (!(await saved())) return;
+  const used = referencedIds(state.notes);
+  for (const id of ids) if (!used.has(id)) { revokeMedia(id); await MediaDB.del(id).catch(() => {}); }
+}
 
 /* URL blob của ảnh, giữ lại để vẽ lại màn không tạo URL mới */
 const urls: Record<string, string> = {};

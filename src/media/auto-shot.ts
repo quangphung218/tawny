@@ -1,0 +1,178 @@
+import { recCfg } from '../config/recording';
+import { $, setText } from '../core/dom';
+import { fmtTimer } from '../core/format';
+import { rec } from '../core/state';
+import { toast } from '../core/toast';
+import { noteById } from '../data/query';
+import type { Note } from '../data/types';
+import { windowHidden } from '../desktop/window-shown';
+import { t } from '../i18n';
+import { bridge } from '../platform/bridge';
+import { readShot } from './ocr';
+import { pickMeetingWindow } from './picker';
+import { createSlideWatch, FRAME_H, FRAME_W, TICK_MS, toGray } from './slide-watch';
+import { addShot, replaceShot } from './store';
+import { refreshPreview } from './view';
+
+/* ---------- Tự chụp cửa sổ họp khi slide đổi (#266) ----------
+   Chỉ bản desktop, mặc định tắt. Người dùng chọn một cửa sổ cho mỗi bản ghi (media/picker.ts pickMeetingWindow), app mở một luồng
+   getDisplayMedia chỉ hình của đúng cửa sổ đó ở tốc độ khung thấp. Mỗi giây vẽ khung thu nhỏ cho slide-watch.ts so; slide mới đứng yên
+   thì lưu khung đủ cỡ. Luồng này tách khỏi luồng âm thanh: mở, đóng hay lỗi đều không đụng tới bản ghi.
+   Cửa sổ đóng hay mất quyền: luồng kết thúc, tự chụp dừng, không chuyển sang nguồn khác. Cửa sổ thu nhỏ: không có khung mới, chờ. */
+
+/** Giới hạn cho mỗi bản ghi */
+export const AUTO_MAX_SHOTS = 100;
+export const AUTO_MAX_BYTES = 80 * 1024 * 1024;
+/** Slide được lưu sau khi đứng yên chừng này giây: lùi mốc về lúc slide hiện ra */
+const SETTLED_S = 4;
+/** Chừng này nhịp không có khung mới thì hỏi tiến trình chính xem cửa sổ còn thấy được không */
+const QUIET_TICKS = 5;
+
+type Status = 'off' | 'on' | 'hidden' | 'ended' | 'full' | 'fail';
+/** Trí nhớ của một bản ghi: giữ qua các lần bật tắt để slide đã chụp không bị chụp lại. kept cùng thứ tự với slide-watch. */
+interface Run { noteId: string; watch: ReturnType<typeof createSlideWatch>; kept: { id: string; size: number }[]; unread: string }
+interface Live { run: Run; windowId: string; stream: MediaStream; video: HTMLVideoElement; timer: ReturnType<typeof setInterval>; busy: boolean; frames: number; quiet: number }
+
+let run: Run | null = null;
+let live: Live | null = null;
+let opening = false;
+let status: Status = 'off';
+
+/** Bản web không có: trình duyệt cho chọn cả màn hình, app không giữ được lời hứa chỉ chụp một cửa sổ */
+export const autoShotAvailable = () => !!bridge()?.capture?.arm;
+export const autoShotOn = () => !!live;
+
+const recordingNote = (noteId: string) => !!rec.active && rec.noteId === noteId;
+/** Các ảnh tự chụp của bản ghi này còn trong ghi chú (người dùng có thể đã xoá bớt) */
+function keptNow(r: Run) { const ids = new Set((noteById(r.noteId)?.shots || []).map((s: { id: string }) => s.id)); return r.kept.filter(k => ids.has(k.id)); }
+const bytes = (list: { size: number }[]) => list.reduce((s, k) => s + k.size, 0);
+const full = (r: Run) => { const k = keptNow(r); return k.length >= AUTO_MAX_SHOTS || bytes(k) >= AUTO_MAX_BYTES; };
+
+/* ---------- Nút trên thanh ghi âm ---------- */
+const countOf = (noteId: string) => (run && run.noteId === noteId ? keptNow(run).length : 0);
+function label(noteId: string): string {
+  const key = live ? (rec.paused ? 'paused' : status === 'hidden' ? 'hidden' : 'on') : status === 'off' ? 'off' : status;
+  return t(`media.auto.state.${key}` as 'media.auto.state.on', { count: countOf(noteId) });
+}
+/** Trạng thái nút cho screens/editor.ts. Ẩn khi tự chụp chưa bật ở Cài đặt và chưa dùng trong bản ghi này. */
+export function autoShotButton(noteId: string): { shown: boolean; on: boolean; label: string; count: number } {
+  const used = !!live || (!!run && run.noteId === noteId);
+  return { shown: autoShotAvailable() && (used || !!recCfg().autoShot), on: !!live, label: label(noteId), count: countOf(noteId) };
+}
+/** Cập nhật nút tại chỗ, không vẽ lại màn. Không có vùng aria-live: trình đọc màn hình đọc được khi tới nút, không đọc ở mỗi ảnh. */
+function paint() {
+  const b = $('[data-action="media-auto"].rec-auto'); if (!b || !b.dataset.note) return;
+  const s = autoShotButton(b.dataset.note); b.hidden = !s.shown;
+  if (b.getAttribute('aria-pressed') !== String(s.on)) b.setAttribute('aria-pressed', String(s.on));
+  const el = b.querySelector('.rec-auto-text'); if (el && el.textContent !== s.label) setText(el, s.label);
+  const num = b.querySelector('.rec-auto-n'); if (num && num.textContent !== String(s.count)) setText(num, String(s.count));
+}
+function setStatus(s: Status) { status = s; paint(); }
+
+/* ---------- Bật, tắt ---------- */
+export async function toggleAutoShot(noteId: string) {
+  if (live) { stopAutoShot('off'); return; }
+  await startAutoShot(noteId);
+}
+async function startAutoShot(noteId: string) {
+  if (live || opening || !autoShotAvailable() || !recordingNote(noteId)) return;
+  if (run && run.noteId === noteId && full(run)) { setStatus('full'); toast(t('media.auto.full'), 'info', 5000); return; }
+  opening = true;
+  let stream: MediaStream | null = null;
+  try {
+    const windowId = await pickMeetingWindow();
+    if (!windowId || !recordingNote(noteId)) return;
+    stream = await navigator.mediaDevices.getDisplayMedia({
+      video: { frameRate: { max: 2 }, width: { max: 2560 }, height: { max: 2560 }, cursor: 'never' } as MediaTrackConstraints, audio: false,
+    });
+    const track = stream.getVideoTracks()[0];
+    // Tiến trình chính chỉ trả đúng cửa sổ đã chọn; nền tảng trả cả màn hình thì không chụp
+    if (!track || (track.getSettings() as { displaySurface?: string }).displaySurface === 'monitor') throw new Error('surface');
+    const video = document.createElement('video'); video.muted = true; video.playsInline = true; video.srcObject = stream;
+    await video.play();
+    if (!recordingNote(noteId)) return;
+    if (track.readyState === 'ended') throw new Error('ended');
+    if (!run || run.noteId !== noteId) run = { noteId, watch: createSlideWatch(), kept: [], unread: '' };
+    run.watch.rest();
+    const cur: Live = { run, windowId, stream, video, timer: setInterval(() => { void tick(cur); }, TICK_MS), busy: false, frames: 0, quiet: 0 };
+    live = cur; stream = null;
+    track.addEventListener('ended', () => { if (live === cur) stopAutoShot('ended'); });
+    setStatus('on');
+  } catch { toast(t('media.auto.fail'), 'error', 5000); }
+  finally { opening = false; stream?.getTracks().forEach(tr => tr.stop()); }
+}
+function stopAutoShot(why: Status) {
+  const cur = live; if (!cur) return;
+  live = null; clearInterval(cur.timer);
+  cur.stream.getTracks().forEach(tr => tr.stop()); cur.video.srcObject = null;
+  readPending(cur.run);
+  setStatus(why);
+  if (why === 'ended' || why === 'full' || why === 'fail') toast(t(`media.auto.${why}`), why === 'full' ? 'info' : 'error', 6000);
+}
+/** Bản ghi thật vừa bắt đầu (recording/capture.ts). Bật ở Cài đặt thì hỏi cửa sổ; app đang ẩn hay đang mở hộp khác thì để người dùng
+    tự bấm nút trên thanh ghi âm. */
+export function autoShotRecStarted(noteId: string) {
+  if (!recCfg().autoShot || windowHidden() || $('#modal-root')?.firstElementChild) return;
+  void startAutoShot(noteId);
+}
+/** Bản ghi dừng: dừng chụp ngay, quên các slide đã thấy */
+export function autoShotRecStopped() { stopAutoShot('off'); run = null; status = 'off'; }
+
+/* ---------- Mỗi nhịp ---------- */
+async function tick(s: Live) {
+  if (live !== s) return;
+  if (!recordingNote(s.run.noteId)) { autoShotRecStopped(); return; }
+  if (rec.paused) { s.run.watch.rest(); paint(); return; }
+  if (s.busy) return;
+  s.busy = true;
+  try {
+    if (!(await visible(s))) { s.run.watch.rest(); return; }
+    // Trong lúc hỏi tiến trình chính có thể đã tắt, tạm dừng hay dừng ghi
+    if (live !== s || rec.paused) return;
+    const verdict = s.run.watch.push(toGray(draw(s.video, FRAME_W, FRAME_H).getImageData(0, 0, FRAME_W, FRAME_H).data));
+    if (verdict.do !== 'skip') await store(s, verdict.do === 'replace' ? verdict.index : -1);
+  } catch { if (live === s) stopAutoShot('fail'); }
+  finally { s.busy = false; if (live === s) paint(); }
+}
+/** Còn khung hình để so. Không có khung mới là slide đứng yên hoặc cửa sổ đã thu nhỏ: hỏi tiến trình chính để biết. */
+async function visible(s: Live): Promise<boolean> {
+  const frames = s.video.getVideoPlaybackQuality?.().totalVideoFrames ?? s.frames + 1;
+  if (frames !== s.frames) { s.frames = frames; s.quiet = 0; if (status === 'hidden') setStatus('on'); return s.video.videoWidth > 0; }
+  if (++s.quiet % QUIET_TICKS === 0) {
+    const seen = await bridge()?.capture?.visible?.(s.windowId).catch(() => true);
+    if (live === s) setStatus(seen === false ? 'hidden' : 'on');
+  }
+  return status !== 'hidden';
+}
+let canvas: HTMLCanvasElement | null = null;
+function draw(v: HTMLVideoElement, w: number, h: number): CanvasRenderingContext2D {
+  canvas ||= document.createElement('canvas');
+  if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; }
+  const g = canvas.getContext('2d', { willReadFrequently: true })!;
+  g.imageSmoothingQuality = 'medium'; g.drawImage(v, 0, 0, w, h);
+  return g;
+}
+/** Lưu khung đang hiện. index ≥ 0: thay ảnh đã giữ của slide đó. Khung được vẽ ngay khi gọi, cùng khung vừa so. */
+async function store(s: Live, index: number) {
+  const { run: r } = s; const at = Math.max(0, Math.round(rec.seconds) - SETTLED_S);
+  const c = document.createElement('canvas'); c.width = s.video.videoWidth; c.height = s.video.videoHeight;
+  c.getContext('2d')!.drawImage(s.video, 0, 0);
+  // slide-watch đã nhớ slide này: giữ chỗ để hai danh sách cùng thứ tự kể cả khi không lưu
+  const slot = index < 0 ? r.kept.push({ id: '', size: 0 }) - 1 : index; const old = r.kept[slot];
+  const blob = await new Promise<Blob | null>(res => c.toBlob(res, 'image/jpeg', 0.9));
+  if (!blob) throw new Error('frame');
+  if (live !== s) return;
+  const have = keptNow(r);
+  if (bytes(have) - (have.includes(old) ? old.size : 0) + blob.size > AUTO_MAX_BYTES) { stopAutoShot('full'); return; }
+  const caption = (time: number) => t('media.shot.caption', { time: fmtTimer(time) });
+  // Người dùng đã xoá ảnh của slide này (id không còn trong ghi chú): replaceShot trả null, không lưu lại
+  const id = index < 0 ? await addShot(r.noteId, blob, at, caption(at), true) : old.id ? await replaceShot(r.noteId, old.id, blob, caption) : null;
+  if (!id) return;
+  r.kept[slot] = { id, size: blob.size };
+  // Slide trước đã xong: đọc chữ của nó. Slide đang chiếu còn có thể hiện thêm dòng, đọc khi sang slide khác hay khi dừng
+  if (r.unread && r.unread !== old.id) readPending(r);
+  r.unread = id;
+  const n = noteById(r.noteId); if (n) refreshPreview(n as Note);
+  if (live === s && full(r)) stopAutoShot('full');
+}
+function readPending(r: Run) { if (r.unread) void readShot(r.unread); r.unread = ''; }

@@ -239,6 +239,10 @@ export interface TawnyBridge {
     sources(): Promise<CaptureList>;
     /** Chọn nguồn cho getDisplayMedia chỉ hình kế tiếp và phím chụp; false nếu id không có trong lần liệt kê gần nhất */
     choose(id: string): Promise<boolean>;
+    /** Tự chụp slide (#266): getDisplayMedia chỉ hình kế tiếp lấy đúng cửa sổ này, không còn thì lỗi (không thay bằng màn hình) */
+    arm?(id: string): Promise<boolean>;
+    /** Cửa sổ còn thấy được trên màn hình (chưa thu nhỏ, chưa đóng) */
+    visible?(id: string): Promise<boolean>;
   };
   updates?: {
     state(): Promise<UpdateState>;

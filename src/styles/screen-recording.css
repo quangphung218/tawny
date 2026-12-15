@@ -25,6 +25,16 @@
 .rec-stop-short { display: none; }
 .rec-after { margin: var(--g1, 8px) 0 0; color: var(--ink-2); font-size: var(--t-meta, 13px); }
 
+/* Tự chụp slide (#266): trạng thái và số ảnh; khổ hẹp chỉ còn số ảnh */
+.rec-toolbar .rec-auto { min-width: 0; }
+.rec-toolbar .rec-auto-text { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.rec-toolbar .rec-auto-n { display: none; }
+.rec-toolbar .rec-auto[aria-pressed="true"] { color: var(--ink); }
+@media (max-width: 900px) {
+  .rec-toolbar .rec-auto-text { position: absolute; width: 1px; height: 1px; clip-path: inset(50%); }
+  .rec-toolbar .rec-auto-n { display: inline; }
+}
+
 /* ---------- Ô ghi chú khi đang ghi: dấu đánh dấu ngay trên ô (nền trơn ở mọi lúc: screen-note.css) ---------- */
 .marks-inline { display: flex; flex-wrap: wrap; gap: 4px var(--g2, 16px); padding: var(--g1, 8px) var(--s6, 24px) 0; border-bottom: 0; }
 .marks-inline .mark-line { display: inline-flex; align-items: center; gap: 6px; color: var(--ink-2); }

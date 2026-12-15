@@ -1,4 +1,4 @@
-import { esc } from '../core/dom';
+import { esc, icon } from '../core/dom';
 import { toast } from '../core/toast';
 import { t } from '../i18n';
 import { closeModal, openModal } from '../overlays/modal';
@@ -28,16 +28,30 @@ export function pickerBody(sources: CaptureSource[], chosen: string | null): str
     Bản web: true ngay, trình duyệt tự hỏi chọn màn hình, cửa sổ hay tab. */
 export async function pickCaptureSource(): Promise<boolean> {
   const api = bridge()?.capture; if (!api) return true;
+  return !!(await openPicker({ title: t('media.pick.title'), intro: `<p class="small muted">${t('media.pick.hint')}</p>`, choose: id => api.choose(id) }));
+}
+/** Tự chụp slide (#266): chỉ chọn được cửa sổ, kèm lời nhắc báo mọi người. Trả id cửa sổ, null khi huỷ hay lỗi.
+    getDisplayMedia kế tiếp lấy đúng cửa sổ đó. */
+export async function pickMeetingWindow(): Promise<string | null> {
+  const api = bridge()?.capture; if (!api?.arm) return null;
+  return openPicker({
+    title: t('media.auto.pickTitle'), kind: 'window', choose: id => api.arm!(id),
+    intro: `<p class="small muted">${t('media.auto.pickHint')}</p><p class="small detect-consent">${icon('info', 'icon icon-sm')}<span>${t('media.auto.consent')}</span></p>`,
+  });
+}
+interface PickerOptions { title: string; intro: string; kind?: CaptureSource['kind']; choose(id: string): Promise<boolean> }
+async function openPicker(o: PickerOptions): Promise<string | null> {
   let list;
-  try { list = await api.sources(); } catch { list = { ok: false as const, error: 'capture' as const }; }
-  if (list.ok === false) { toast(list.error === 'permission' ? t('media.shot.permission') : t('media.shot.fail'), 'error', 5000); return false; }
-  const { sources, chosen } = list;
-  return new Promise<boolean>(resolve => {
+  try { list = await bridge()!.capture!.sources(); } catch { list = { ok: false as const, error: 'capture' as const }; }
+  if (list.ok === false) { toast(list.error === 'permission' ? t('media.shot.permission') : t('media.shot.fail'), 'error', 5000); return null; }
+  const sources = o.kind ? list.sources.filter(s => s.kind === o.kind) : list.sources; const { chosen } = list;
+  if (!sources.length) { toast(t('media.auto.noWindow'), 'error', 5000); return null; }
+  return new Promise<string | null>(resolve => {
     let done = false; let picked = false;
-    const finish = (v: boolean) => { if (done) return; done = true; resolve(v); };
+    const finish = (v: string | null) => { if (done) return; done = true; resolve(v); };
     openModal({
-      title: t('media.pick.title'), size: 'modal-lg',
-      body: `<p class="small muted">${t('media.pick.hint')}</p>${pickerBody(sources, chosen)}`,
+      title: o.title, size: 'modal-lg',
+      body: o.intro + pickerBody(sources, chosen),
       foot: `<button class="btn" data-action="close-modal">${t('common.cancel')}</button>`,
       onOpen(root) {
         // Nguồn đã chọn lần trước được focus sẵn: Enter là chụp lại đúng nguồn đó
@@ -49,16 +63,16 @@ export async function pickCaptureSource(): Promise<boolean> {
             // Báo trạng thái ghi trước (syncTray chỉ gửi mỗi giây): tiến trình chính quên nguồn đã chọn khi trạng thái ghi đổi,
             // nên cạnh "bắt đầu ghi" phải tới trước lựa chọn, không thì vừa chọn đã bị xoá. Cùng một đường IPC nên đến đúng thứ tự.
             // Nạp động: desktop/menubar kéo theo recording/capture, nạp tĩnh từ media/ tạo vòng import
-            try { (await import('../desktop/menubar')).syncTray(); ok = await api.choose(b.dataset.capSrc!); } catch { ok = false; }
+            try { (await import('../desktop/menubar')).syncTray(); ok = await o.choose(b.dataset.capSrc!); } catch { ok = false; }
             if (done) return;
-            if (!ok) { toast(t('media.shot.fail'), 'error', 3500); finish(false); closeModal(true); return; }
+            if (!ok) { toast(t('media.shot.fail'), 'error', 3500); finish(null); closeModal(true); return; }
             picked = true; closeModal(true);
             // Chờ hộp chọn biến khỏi màn hình rồi mới chụp, để ảnh màn hình không dính hộp chọn
-            setTimeout(() => finish(true), HIDE_MS);
+            setTimeout(() => finish(b.dataset.capSrc!), HIDE_MS);
           };
         });
       },
-      onClose: () => { if (!picked) finish(false); },
+      onClose: () => { if (!picked) finish(null); },
     });
   });
 }

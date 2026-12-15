@@ -247,6 +247,9 @@ contextBridge.exposeInMainWorld('tawny', {
   capture: {
     sources: () => ipcRenderer.invoke('tawny:capture-sources'),
     choose: (id: string) => ipcRenderer.invoke('tawny:capture-choose', id),
+    // Tự chụp slide (#266): arm dành getDisplayMedia kế tiếp cho đúng một cửa sổ; visible hỏi cửa sổ đó còn thấy được không
+    arm: (id: string) => ipcRenderer.invoke('tawny:capture-arm', id),
+    visible: (id: string) => ipcRenderer.invoke('tawny:capture-visible', id),
   },
   // Cập nhật qua GitHub Releases (electron/updater.ts): state đọc trạng thái; setAuto bật/tắt tự kiểm; check kiểm ngay;
   // restart cài bản đã tải (trả 'recording' khi đang ghi âm); download mở trang release (macOS, deb); onState nhận thay đổi

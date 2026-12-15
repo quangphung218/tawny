@@ -1,4 +1,5 @@
 import { $, $$, esc, icon, setText } from '../core/dom';
+import { morph } from '../core/morph';
 import { fmtBytes, fmtTimer } from '../core/format';
 import { rec } from '../core/state';
 import { toast } from '../core/toast';
@@ -6,8 +7,9 @@ import { noteById } from '../data/query';
 import { save, saveSoon } from '../data/save';
 import type { Note } from '../data/types';
 import { t } from '../i18n';
+import { confirmModal } from '../overlays/modal';
 import { pickCaptureSource } from './picker';
-import { addMedia, addShot, hasPreview, IMAGE_TYPES, mediaRefs, mediaURL, mediaUsage, mermaidBlocks } from './store';
+import { addMedia, addShot, hasPreview, removeShots, IMAGE_TYPES, mediaRefs, mediaURL, mediaUsage, mermaidBlocks } from './store';
 
 /* ---------- Ảnh và sơ đồ trong ghi chú (#58): khung xem trước dưới ô ghi chú tay, dán/kéo thả ảnh, chụp màn hình ----------
    Khung xem trước chỉ có khi ghi chú có ảnh, ảnh chụp hay khối ```mermaid, nên màn ghi chú của dữ liệu mẫu không đổi. */
@@ -19,8 +21,11 @@ export function previewHtml(n: Note): string {
   const dias = mermaidBlocks(n.raw).map((src, i) => `<figure class="media-fig media-diagram" aria-label="${t('media.diagram.label')} ${i + 1}"><div class="mermaid-box" data-mermaid="${esc(src)}"></div></figure>`);
   const shots = (n.shots || []).map(s => `<figure class="media-fig media-shot${s.kind === 'video' ? ' media-clip' : ''}">${s.kind === 'video'
     ? `<video data-media-id="${esc(s.id)}" controls preload="metadata" aria-label="${esc(t('media.clip.open', { time: fmtTimer(s.t) }))}"></video>`
-    : `<img data-media-id="${esc(s.id)}" alt="${esc(t('media.shot.open', { time: fmtTimer(s.t) }))}" loading="lazy">`}<figcaption class="small muted">${n.audio ? `<button class="t-seek" data-action="seek" data-t="${esc(s.t)}">${icon('play', 'icon icon-xs')}${fmtTimer(s.t)}</button>` : `<span class="t-seek is-static">${fmtTimer(s.t)}</span>`}</figcaption></figure>`);
-  return `<div class="media-preview" role="group" aria-label="${t('media.preview.label')}" data-note="${esc(n.id)}" data-sig="${esc(previewSig(n))}">${[...imgs, ...dias, ...shots].join('')}</div>`;
+    : `<img data-media-id="${esc(s.id)}" alt="${esc(t('media.shot.open', { time: fmtTimer(s.t) }))}" loading="lazy">`}<figcaption class="small muted">${n.audio ? `<button class="t-seek" data-action="seek" data-t="${esc(s.t)}">${icon('play', 'icon icon-xs')}${fmtTimer(s.t)}</button>` : `<span class="t-seek is-static">${fmtTimer(s.t)}</span>`}<button class="btn btn-icon btn-sm btn-ghost" data-action="shot-del" data-note="${esc(n.id)}" data-id="${esc(s.id)}" aria-label="${esc(t(s.kind === 'video' ? 'media.clip.del' : 'media.shot.del', { time: fmtTimer(s.t) }))}">${icon('trash', 'icon icon-sm')}</button></figcaption></figure>`);
+  // Ảnh tự chụp (#266): số ảnh và nút xoá hết, không đụng ảnh chụp tay
+  const auto = (n.shots || []).filter(s => s.auto).length;
+  const autoRow = auto ? `<div class="media-auto small"><span class="muted">${t('media.auto.kept', { count: auto })}</span><button class="btn btn-sm btn-ghost" data-action="shots-auto-clear" data-note="${esc(n.id)}">${icon('trash', 'icon icon-sm')}${t('media.auto.clear')}</button></div>` : '';
+  return `<div class="media-preview" role="group" aria-label="${t('media.preview.label')}" data-note="${esc(n.id)}" data-sig="${esc(previewSig(n))}">${[...imgs, ...dias, autoRow, ...shots].join('')}</div>`;
 }
 /** Dấu của nội dung khung xem trước: đổi khi ảnh, sơ đồ hay ảnh chụp đổi; gõ chữ thường không đổi */
 export function previewSig(n: Note): string { return JSON.stringify([mediaRefs(n.raw), mermaidBlocks(n.raw), (n.shots || []).map(s => s.id)]); }
@@ -29,9 +34,14 @@ export function previewSig(n: Note): string { return JSON.stringify([mediaRefs(n
 export function refreshPreview(n: Note) {
   const area = $('#notes-area'); if (!area || area.dataset.note !== n.id) return;
   const old = $('.media-preview'); const html = previewHtml(n);
-  if (old) { if (!html) old.remove(); else if (old.dataset.sig !== previewSig(n)) old.outerHTML = html; }
+  if (old) { if (!html) old.remove(); else if (old.dataset.sig !== previewSig(n)) patchPreview(old, html); }
   else if (html) area.insertAdjacentHTML('afterend', html);
   void fillMedia();
+}
+/** So khác tại chỗ: ảnh tự chụp tới bất cứ lúc nào (#266), nút đang focus và clip đang phát phải giữ nguyên */
+function patchPreview(old: HTMLElement, html: string) {
+  const box = document.createElement('div'); box.innerHTML = html; const nu = box.firstElementChild as HTMLElement;
+  morph(old, nu.innerHTML); old.dataset.sig = nu.dataset.sig;
 }
 /** Chữ ghi chú vừa đổi: vẽ lại khung xem trước chỉ khi ảnh hay sơ đồ đổi (so dấu với khung đang hiện) */
 export function onRawChanged(n: Note) {
@@ -140,6 +150,19 @@ export async function onDesktopShot(r: { ok: true; png: Uint8Array } | { ok: fal
   const at = Math.max(0, Math.round(rec.seconds));
   try { await saveShot(rec.noteId, new Blob([r.png as BlobPart], { type: 'image/png' }), at); } catch { toast(t('media.shot.fail'), 'error', 3500); }
 }
+
+/** Nút xoá trên từng ảnh chụp, clip */
+export function confirmDeleteShot(n: Note, id: string) {
+  const s = (n.shots || []).find(x => x.id === id); if (!s) return;
+  const clipShot = s.kind === 'video'; const time = fmtTimer(s.t);
+  confirmModal({ title: t(clipShot ? 'media.del.clipTitle' : 'media.del.title'), text: t(clipShot ? 'media.del.clipText' : 'media.del.text', { time }), okLabel: t('media.del.ok'), danger: true, onOk() { afterDelete(n, removeShots(n, x => x.id === id)); } });
+}
+/** Xoá mọi ảnh tự chụp của ghi chú (#266); ảnh chụp tay và clip ở lại */
+export function confirmClearAuto(n: Note) {
+  const count = (n.shots || []).filter(s => s.auto).length; if (!count) return;
+  confirmModal({ title: t('media.auto.clearTitle'), text: t('media.auto.clearText', { count }), okLabel: t('media.auto.clear'), danger: true, onOk() { afterDelete(n, removeShots(n, s => !!s.auto)); } });
+}
+function afterDelete(n: Note, count: number) { if (!count) return; refreshPreview(n); toast(t('media.del.done'), 'info', 1800); }
 
 /* ---------- Quay màn hình ngắn (#58): tối đa CLIP_MAX_S giây, WebM, chỉ hình (không âm thanh), gắn mốc giây như ảnh chụp ----------
    Bấm nút lần nữa để dừng. Tự dừng khi đủ thời lượng, khi người dùng dừng chia sẻ màn hình, khi bản ghi của ghi chú dừng. */
