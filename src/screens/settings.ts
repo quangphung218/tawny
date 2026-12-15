@@ -1,7 +1,7 @@
 import { diarizeStatusHtml } from '../desktop/diarize-models';
 import { llmLabel, sttLabel } from '../ai/providers';
 import { cal, type CalState } from '../calendar/sync';
-import { rem, remindersAvailable, type RemState } from '../reminders/sync';
+import { rem, remHint, remindersAvailable, type RemState } from '../reminders/sync';
 import { aiCfg } from '../config/ai';
 import type { NotePaper } from '../data/types';
 import { dropRemoteModels, NOTE_PAPERS, notePaper, REMOTE_HOST_LABEL } from '../config/defaults';
@@ -184,16 +184,12 @@ function macCalendarHtml(sw, on: boolean) {
 }
 
 /* Bản macOS: gửi việc sang Lời nhắc (#156, src/reminders/sync.ts) */
-const remHint = (): Record<RemState, string> => ({
-  off: t('reminders.hintOff'), idle: t('reminders.hintIdle'), asking: t('reminders.hintAsking'), ok: t('reminders.hintOk'), prompt: t('reminders.hintPrompt'),
-  nolist: t('reminders.hintNoList'), denied: t('reminders.hintDenied'), missing: t('reminders.hintMissing'), error: t('reminders.hintError'),
-});
 function remindersHtml(row) {
   const cfg = state.settings.reminders; const on = !!cfg?.on; const cur = cfg?.list || '';
   const st: RemState = on ? (rem.state === 'off' ? 'idle' : rem.state) : 'off';
   const gone = !!cur && !rem.lists.some(l => l.id === cur);
   const opts: [string, string][] = [['', 'Tawny'], ...(gone ? [[cur, t('reminders.listGone')] as [string, string]] : []), ...rem.lists.filter(l => l.title !== 'Tawny' || l.id === cur).map(l => [l.id, l.title] as [string, string])];
-  return `<div class="settings-row" id="reminders-row"><label class="switch"><input type="checkbox" data-action="reminders-toggle" ${on ? 'checked' : ''}><span class="track"></span><span class="sw-text"><strong>${t('reminders.title')}</strong><span>${remHint()[st]}</span></span></label></div>
+  return `<div class="settings-row" id="reminders-row"><label class="switch"><input type="checkbox" data-action="reminders-toggle" ${on ? 'checked' : ''}><span class="track"></span><span class="sw-text"><strong>${t('reminders.title')}</strong><span>${remHint(st)}</span></span></label></div>
     ${st === 'denied' ? `<div class="perm-help">${icon('info', 'icon icon-sm')}<span class="small"><strong>${t('settings.perm.howTo')}</strong> ${t('reminders.deniedHelp')}</span></div>` : ''}
     ${on && rem.lists.length ? row(t('reminders.listTitle'), t('reminders.listHint'), `<label class="sr-only" for="reminders-list">${t('reminders.listTitle')}</label><select class="input select-inline" id="reminders-list" data-action="reminders-list">${opts.map(([v, txt]) => `<option value="${esc(v)}" ${v === cur ? 'selected' : ''}>${esc(txt)}</option>`).join('')}</select>`) : ''}`;
 }

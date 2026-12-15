@@ -8,7 +8,7 @@ import { storeIssue } from '../data/store';
 import type { ActionItem, Note } from '../data/types';
 import { t } from '../i18n';
 import { bridge, type ReminderItem, type ReminderOp } from '../platform/bridge';
-import { dueOf, isKey, noteKeys, oldActions, reminderTitle, remindersOn, sendable, unlink } from './link';
+import { dueOf, isKey, maybeThere, noteKeys, oldActions, reminderTitle, remindersOn, sendable, unlink } from './link';
 
 /* =====================================================================
    Đồng bộ việc của người dùng với app Lời nhắc (#156, bản macOS, mặc định tắt). Chạy khi mở app, khi focus cửa sổ, mỗi 10 phút và sau
@@ -17,6 +17,7 @@ import { dueOf, isKey, noteKeys, oldActions, reminderTitle, remindersOn, sendabl
    - Xong/chưa xong: bên nào đổi thì theo bên đó. Chưa có reminderSync thì "đã xong" thắng.
    - Tên, hạn: Tawny ghi sang, chỉ ghi phần Tawny đã đổi. Người dùng sửa trong Lời nhắc thì giữ.
    - Không thấy lời nhắc đã tạo: giữ nguyên việc, không tạo lại. Đọc lỗi thì không đổi gì.
+   Lần đồng bộ không ghi được gì thì không tự hẹn lần sau: chờ focus, chu kỳ, hoặc người dùng đổi việc hay cài đặt (tried).
    ===================================================================== */
 const EVERY_MS = 10 * 60 * 1000;
 const PUSH_MS = 800;
@@ -24,8 +25,8 @@ const BATCH = 500;
 
 /** prompt: macOS chưa hỏi hoặc đã quên quyền, chờ người dùng bật lại; nolist: danh sách đã chọn không còn */
 export type RemState = CalState | 'prompt' | 'nolist';
-/** stale: khoá các lời nhắc đang mở mà việc của chúng chỉ còn ở phiên bản tóm tắt cũ */
-export const rem: { state: RemState; lists: { id: string; title: string }[]; stale: string[] } = { state: 'off', lists: [], stale: [] };
+/** stale: các lời nhắc đang mở mà việc của chúng chỉ còn ở phiên bản tóm tắt cũ */
+export const rem: { state: RemState; lists: { id: string; title: string }[]; stale: { key: string; title: string }[] } = { state: 'off', lists: [], stale: [] };
 
 export const remindersAvailable = () => !!bridge()?.reminders;
 // Dữ liệu hỏng chưa sao lưu được (storeIssue blocked) thì không đồng bộ: state đang dùng không phải của người dùng
@@ -55,22 +56,43 @@ function unsent(a: ActionItem) {
   const s = syncedOf(a), w = want(a);
   return s ? s.title !== w.title || s.due !== w.due || s.done !== w.done : !w.done;
 }
+const waiting = () => state.notes.flatMap(n => (n.enhanced?.actions || []).filter(a => a && isKey(a.reminderId) && sendable(n, a) && unsent(a)));
+/** Trạng thái lỗi cần báo ở màn Việc cần làm: có việc chờ gửi mà đồng bộ đang không chạy được */
+export function stuck(): RemState | '' { return active() && ['denied', 'missing', 'prompt', 'error', 'nolist'].includes(rem.state) && waiting().length ? rem.state : ''; }
+export const remHint = (s: RemState): string => ({
+  off: t('reminders.hintOff'), idle: t('reminders.hintIdle'), asking: t('reminders.hintAsking'), ok: t('reminders.hintOk'), prompt: t('reminders.hintPrompt'),
+  nolist: t('reminders.hintNoList'), denied: t('reminders.hintDenied'), missing: t('reminders.hintMissing'), error: t('reminders.hintError'),
+}[s]);
+
+/** Mọi thứ cần ghi sang Lời nhắc: khoá → giá trị muốn có */
+const pending = () => new Map([...(state.settings.reminders?.del || []).map((k): [string, string] => [k, 'remove']), ...waiting().map((a): [string, string] => [a.reminderId as string, JSON.stringify(want(a))])]);
+/** Những thứ lần đồng bộ gần nhất đã thử ghi. Mục còn chờ mà giống hệt lần đó thì đã thử và chưa được, lần lưu không hẹn thử lại. */
+let tried = new Map<string, string>();
+/** Có thay đổi mà lần đồng bộ gần nhất chưa thử, kể cả thay đổi người dùng làm trong lúc nó đang chạy */
+function untried() {
+  const now = pending();
+  for (const k of tried.keys()) if (!now.has(k)) tried.delete(k);
+  return [...now].some(([k, v]) => tried.get(k) !== v);
+}
+/** Khoá của các lệnh lỗi ở lô gần nhất: lô sau xếp cuối, để chúng không chiếm hết chỗ của việc khác */
+let failed = new Set<string>();
 
 export interface Plan { ops: (ReminderOp & { a: ActionItem; n: Note; sent: { title: string; due: string; done: boolean } })[]; changed: boolean }
 /** So việc của Tawny với lời nhắc vừa đọc. Áp ngay phần nhận từ Apple vào `list`, trả các lệnh cần ghi sang Lời nhắc. */
-export function reconcile(list: Tracked[], items: ReminderItem[]): Plan {
+export function reconcile(list: Tracked[], items: ReminderItem[], removing: string[] = []): Plan {
   const byKey = new Map(items.map(i => [i.key, i])); const used = new Set(list.map(x => x.a.reminderId));
   const out: Plan = { ops: [], changed: false };
-  const settle = (a: ActionItem, s: { title: string; due: string; done: boolean }) => { if (JSON.stringify(a.reminderSync) !== JSON.stringify(s)) { a.reminderSync = s; out.changed = true; } };
+  const settle = (a: ActionItem, s: { title: string; due: string; done: boolean }) => { if (a.reminderSent || JSON.stringify(a.reminderSync) !== JSON.stringify(s)) { a.reminderSync = s; delete a.reminderSent; out.changed = true; } };
   for (const { n, a } of list) {
     const base = syncedOf(a); const w = want(a);
     let item = byKey.get(a.reminderId as string);
     if (!item && !base && !a.reminderGone) {
       // Cùng ghi chú, cùng tên, không việc nào giữ khoá (khôi phục bản sao lưu cũ rồi gửi lại): nối vào lời nhắc đó
-      item = items.find(i => !i.done && i.note === n.id && i.title === w.title && !used.has(i.key));
+      item = items.find(i => !i.done && i.note === n.id && i.title === w.title && !used.has(i.key) && !removing.includes(i.key));
       if (item) { used.add(item.key); a.reminderId = item.key; out.changed = true; }
     }
     if (!item) {
+      if (a.reminderSent) { delete a.reminderSent; out.changed = true; } // đọc được mà không thấy: lệnh tạo trước đó không thành
       if (base) { if (!a.reminderGone) { a.reminderGone = true; out.changed = true; } continue; }
       if (!a.reminderGone && !w.done) out.ops.push({ op: 'add', key: a.reminderId as string, note: n.id, ...w, notes: t('reminders.from', { title: n.title }), a, n, sent: w });
       continue;
@@ -84,7 +106,9 @@ export function reconcile(list: Tracked[], items: ReminderItem[]): Plan {
       ...(item.done !== done ? { done } : {}),
     };
     const sent = { title: w.title, due: w.due, done };
-    if (Object.keys(op).length) out.ops.push({ op: 'update', key: item.key, ...op, a, n, sent }); else settle(a, sent);
+    if (!Object.keys(op).length) { settle(a, sent); continue; }
+    if (!base && !a.reminderSent) { a.reminderSent = true; out.changed = true; }
+    out.ops.push({ op: 'update', key: item.key, ...op, a, n, sent });
   }
   return out;
 }
@@ -119,6 +143,7 @@ export function syncReminders(ask = false): Promise<void> {
 async function run() {
   const api = bridge()!.reminders!;
   const ask = askNext; askNext = false;
+  tried = pending();
   if (rem.state === 'off') setState('idle');
   let st = await api.status();
   if (!('kind' in st) && st.status === 'prompt' && ask && active()) { setState('asking'); st = await api.ask(); }
@@ -132,45 +157,58 @@ async function run() {
   const { list, cleaned } = tracked();
   const keep = new Set(list.map(x => x.a.reminderId));
   const before = cfg.del.length; cfg.del = cfg.del.filter(k => isKey(k) && !keep.has(k)); // hoàn tác xoá: việc lại giữ khoá
-  const plan = reconcile(list, read.items);
-  const open = new Set(read.items.filter(i => !i.done).map(i => i.key));
+  const plan = reconcile(list, read.items, cfg.del);
+  const open = new Map(read.items.filter(i => !i.done).map(i => [i.key, i.title]));
   const live = new Set(list.map(x => x.a.reminderId));
-  const stale = [...new Set(state.notes.flatMap(oldActions).map(a => a.reminderId as string))].filter(k => open.has(k) && !live.has(k) && !cfg.del.includes(k));
-  const differs = plan.changed || stale.join() !== rem.stale.join() || JSON.stringify(read.lists) !== JSON.stringify(rem.lists);
+  const stale = [...new Set(state.notes.flatMap(oldActions).map(a => a.reminderId as string))].filter(k => open.has(k) && !live.has(k) && !cfg.del.includes(k)).map(key => ({ key, title: open.get(key)! }));
+  const differs = plan.changed || JSON.stringify(stale) !== JSON.stringify(rem.stale) || JSON.stringify(read.lists) !== JSON.stringify(rem.lists);
   rem.stale = stale; rem.lists = read.lists;
-  if (plan.changed || cleaned || before !== cfg.del.length) save();
 
+  // Danh sách đã chọn không còn: không tạo được, nhưng vẫn sửa và xoá lời nhắc đã có
+  let lost = !!cfg.list && !read.lists.some(l => l.id === cfg.list);
+  const todo = [...cfg.del.map(key => ({ op: 'remove' as const, key })), ...plan.ops.filter(o => !(lost && o.op === 'add'))].sort((x, y) => Number(failed.has(x.key)) - Number(failed.has(y.key)));
+  const picked = todo.slice(0, BATCH);
+  const adds = picked.filter((o): o is Plan['ops'][number] => o.op === 'add');
+  adds.forEach(o => { o.a.reminderSent = true; });
+  tried = pending();
   // Khoá phải nằm trên đĩa trước khi tạo lời nhắc: app thoát ngay sau đó thì lần sau nhận ra lời nhắc, không tạo thêm
-  const adds = plan.ops.filter(o => o.op === 'add');
   const written = new Map<string, boolean>();
-  if (adds.length && save()) {
+  if ((plan.changed || cleaned || before !== cfg.del.length || adds.length) && save() && adds.length) {
     bridge()?.flushStorage?.();
     for (const id of new Set(adds.map(o => o.n.id))) written.set(id, await noteWritten(id));
   }
-  const removes = cfg.del.map(key => ({ op: 'remove' as const, key }));
-  const all = [...removes, ...plan.ops.filter(o => o.op !== 'add' || written.get(o.n.id))];
-  if (all.length > BATCH) again = true;
-  const batch = all.slice(0, BATCH);
-  let lost = false;
+  // Khôi phục, xoá toàn bộ hay tắt trong lúc chờ ghi đĩa: các lệnh này thuộc dữ liệu cũ
+  if (!active() || state.settings.reminders !== cfg) { again = true; return; }
+  let wrong = false; // có lệnh không ghi được
+  for (const o of adds) if (!written.get(o.n.id)) { delete o.a.reminderSent; wrong = true; }
+  // Trong lúc chờ, việc có thể đã bị xoá (không tạo nữa) hay được hoàn tác (không xoá nữa)
+  const holders = new Map(tracked().list.map(x => [x.a.reminderId as string, x.a]));
+  const batch = picked.filter(o => (o.op === 'remove' ? !holders.has(o.key) : holders.has(o.key) && !cfg.del.includes(o.key) && (o.op !== 'add' || written.get(o.n.id))));
+  let progress = false;
   if (batch.length) {
-    // Khôi phục, xoá toàn bộ hay tắt trong lúc chờ ghi đĩa: các lệnh này thuộc dữ liệu cũ
-    if (!active() || state.settings.reminders !== cfg) { again = true; return; }
     const res = await api.apply(cfg.list, batch.map(o => { const { a: _a, n: _n, sent: _s, ...op } = o as any; return op as ReminderOp; }));
-    if ('kind' in res) { if (differs) onChange(); setState(res.kind); return; }
-    const byKey = new Map(res.results.map(r => [r.key, r]));
-    let changed = false;
-    for (const o of batch) {
-      const r = byKey.get(o.key); if (!r) continue;
-      if (r.kind === 'list') lost = true;
-      if (o.op === 'remove') { if (r.ok || r.kind === 'missing') { const c = state.settings.reminders; if (c) c.del = c.del.filter(k => k !== o.key); changed = true; } continue; }
-      // Giữ tham chiếu tới chính việc đã gửi: trong lúc chờ mà tóm tắt lại hay khôi phục thì việc mới so lại từ mốc của nó ở lần sau.
-      // existed: chưa ghi gì vào lời nhắc có sẵn, lần sau đọc rồi so từng trường
-      const { a, sent } = o as Plan['ops'][number];
-      if (r.ok && !r.existed && a.reminderId === o.key) { a.reminderSync = sent; changed = true; }
+    if ('kind' in res) {
+      // Thiếu quyền hay helper không có lệnh: chắc chắn chưa tạo. Lỗi khác (quá giờ, helper thoát giữa chừng): có thể đã tạo
+      if (res.kind !== 'error') { adds.forEach(o => { delete o.a.reminderSent; }); save(); }
+      if (differs) onChange(); setState(res.kind); return;
     }
-    if (changed) save();
+    const byKey = new Map(res.results.map(r => [r.key, r])); const now = new Map(tracked().list.map(x => [x.a.reminderId as string, x.a]));
+    failed = new Set();
+    for (const o of batch) {
+      const r = byKey.get(o.key);
+      if (r?.kind === 'list') lost = true; else if (!r || (!r.ok && r.kind !== 'missing')) wrong = true;
+      if (!r?.ok) failed.add(o.key);
+      if (o.op === 'remove') { if (r && (r.ok || r.kind === 'missing')) { const c = state.settings.reminders; if (c) c.del = c.del.filter(k => k !== o.key); progress = true; } continue; }
+      const { a: was, sent } = o as Plan['ops'][number];
+      // Tóm tắt lại trong lúc chờ thì khoá đã sang việc khác: ghi mốc cho việc đang giữ khoá
+      const a = now.get(o.key) || was; if (!r || a.reminderId !== o.key) continue;
+      // existed: chưa ghi gì vào lời nhắc có sẵn, lần sau đọc rồi so từng trường
+      if (r.ok && !r.existed) { a.reminderSync = sent; delete a.reminderSent; progress = true; } else if (!r.ok && o.op === 'add') delete a.reminderSent;
+    }
+    save();
   }
-  const next: RemState = lost ? 'nolist' : 'ok';
+  if (todo.length > BATCH && progress) again = true;
+  const next: RemState = lost ? 'nolist' : wrong ? 'error' : 'ok';
   if (rem.state === next) { if (differs || batch.length) onChange(); } else setState(next);
 }
 
@@ -183,10 +221,10 @@ export function queueRemove(keys: string[]) {
 
 /** Số lời nhắc sẽ hỏi khi xoá các ghi chú này. Đang tắt thì không hỏi: app không được đụng tới Lời nhắc. */
 export const keysOf = (notes: Note[]) => (active() ? [...new Set(notes.flatMap(noteKeys))] : []);
-export const keyOf = (a: ActionItem): string[] => (active() && isKey(a.reminderId) && !a.reminderGone ? [a.reminderId] : []);
+export const keyOf = (a: ActionItem): string[] => (active() && maybeThere(a) ? [a.reminderId as string] : []);
 /** Ô "Xoá cả lời nhắc" nối vào câu hỏi xác nhận (confirmModal bọc chữ trong <p>); không có lời nhắc thì rỗng. Mặc định giữ. */
-export function askRemoveHtml(count: number) {
-  return count ? `</p><p><label class="od-row" style="--od-gap:8px"><input type="checkbox" id="remove-reminders"><span>${t('reminders.removeToo', { count: esc(count) })}</span></label>` : '';
+export function askRemoveHtml(count: number, label = t('reminders.removeToo', { count: esc(count) })) {
+  return count ? `</p><p><label class="od-row" style="--od-gap:8px"><input type="checkbox" id="remove-reminders"><span>${label}</span></label>` : '';
 }
 export const removeChecked = (root: HTMLElement) => !!root.querySelector<HTMLInputElement>('#remove-reminders')?.checked;
 /** Dữ liệu và cài đặt sắp bị thay hết (Xoá toàn bộ, Đặt lại): xoá ngay, không qua hàng chờ. Gồm cả khoá người dùng đã chọn xoá trước đó
@@ -225,9 +263,8 @@ export function startRemindersSync(changed: () => void) {
   let timer: ReturnType<typeof setTimeout> | null = null;
   // Mọi đường sửa việc (tick, sửa chữ, tóm tắt, đổi phiên bản, hoàn tác) đều đi qua save()
   onSaved(() => {
-    if (!active() || timer || ['off', 'denied', 'missing', 'prompt'].includes(rem.state)) return;
-    if (!state.settings.reminders!.del.length && !tracked().list.some(x => unsent(x.a))) return;
-    timer = setTimeout(() => { timer = null; void syncReminders(); }, PUSH_MS);
+    if (!active() || timer) return;
+    timer = setTimeout(() => { timer = null; if (untried()) void syncReminders(); }, PUSH_MS);
   });
   setTimeout(() => { void syncReminders(); }, 0);
 }

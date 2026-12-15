@@ -66,28 +66,36 @@ export async function remindersRead(bin: string | null): Promise<RemindersRead> 
   };
 }
 
-/** Chỉ giữ các trường đã khai; một mục sai dạng thì null */
-export function cleanOps(raw: unknown): ReminderOp[] | null {
+/** Nửa cặp surrogate (chữ bị cắt giữa emoji) làm helper không đọc được cả yêu cầu JSON, nên bỏ ở mọi chuỗi gửi đi */
+const whole = (v: unknown) => str(v).replace(/\p{Cs}/gu, '');
+
+/** Một lệnh với các trường đã khai, chữ đã lọc; sai dạng thì null */
+function cleanOp(raw: any): ReminderOp | null {
+  if (!raw || !KEY_RE.test(str(raw.key))) return null;
+  if (raw.op === 'remove') return { op: 'remove', key: raw.key };
+  const o = { ...raw, ...(raw.title !== undefined ? { title: whole(raw.title) } : {}) };
+  if ((o.title !== undefined && !str(o.title)) || (o.due !== undefined && !(typeof o.due === 'string' && DUE_RE.test(o.due))) || (o.done !== undefined && typeof o.done !== 'boolean')) return null;
+  if (o.op === 'add' && o.title !== undefined && NOTE_RE.test(str(o.note))) return { op: 'add', key: o.key, note: o.note, title: o.title, due: str(o.due), done: o.done === true, notes: whole(o.notes) };
+  if (o.op === 'update') return { op: 'update', key: o.key, ...(o.title !== undefined ? { title: o.title } : {}), ...(o.due !== undefined ? { due: o.due } : {}), ...(o.done !== undefined ? { done: o.done } : {}) };
+  return null;
+}
+/** Các lệnh gửi được và khoá của các lệnh sai dạng: một lệnh sai không làm hỏng lệnh khác. Cả yêu cầu sai dạng thì null */
+export function cleanOps(raw: unknown): { ops: ReminderOp[]; bad: string[] } | null {
   if (!Array.isArray(raw) || raw.length > MAX_OPS) return null;
-  const out: ReminderOp[] = [];
-  for (const o of raw) {
-    if (!o || !KEY_RE.test(str(o.key))) return null;
-    if (o.op === 'remove') { out.push({ op: 'remove', key: o.key }); continue; }
-    if ((o.title !== undefined && !str(o.title)) || (o.due !== undefined && !(typeof o.due === 'string' && DUE_RE.test(o.due))) || (o.done !== undefined && typeof o.done !== 'boolean')) return null;
-    if (o.op === 'add' && o.title !== undefined && NOTE_RE.test(str(o.note))) out.push({ op: 'add', key: o.key, note: o.note, title: o.title, due: str(o.due), done: o.done === true, notes: str(o.notes) });
-    else if (o.op === 'update') out.push({ op: 'update', key: o.key, ...(o.title !== undefined ? { title: o.title } : {}), ...(o.due !== undefined ? { due: o.due } : {}), ...(o.done !== undefined ? { done: o.done } : {}) });
-    else return null;
-  }
-  return out;
+  const ops: ReminderOp[] = []; const bad: string[] = [];
+  for (const o of raw) { const op = cleanOp(o); if (op) ops.push(op); else bad.push(str(o?.key)); }
+  return { ops, bad };
 }
 
 export async function remindersApply(bin: string | null, list: unknown, raw: unknown): Promise<RemindersApply> {
   if (!bin) return fail('missing');
-  const ops = cleanOps(raw);
-  if (typeof list !== 'string' || !ops) return fail('error');
-  const res = await runHelper(bin, '--apply', DATA_TIMEOUT_MS, JSON.stringify({ list, ops }));
+  const clean = cleanOps(raw);
+  if (typeof list !== 'string' || !clean) return fail('error');
+  const { ops } = clean; const bad = clean.bad.map((key): ReminderResult => ({ key, ok: false, kind: 'error' }));
+  if (!ops.length) return { ok: true, results: bad };
+  const res = await runHelper(bin, '--apply', DATA_TIMEOUT_MS, JSON.stringify({ list: whole(list), ops }));
   if (res?.ok !== true || !Array.isArray(res.results)) return kindOf(res);
-  return { ok: true, results: res.results.filter((r: any) => r && str(r.key)).map((r: any) => ({ key: r.key, ok: r.ok === true, ...(r.existed === true ? { existed: true } : {}), ...(r.ok === true ? {} : { kind: r.kind === 'missing' || r.kind === 'list' ? r.kind : 'error' }) })) };
+  return { ok: true, results: [...bad, ...res.results.filter((r: any) => r && str(r.key)).map((r: any) => ({ key: r.key, ok: r.ok === true, ...(r.existed === true ? { existed: true } : {}), ...(r.ok === true ? {} : { kind: r.kind === 'missing' || r.kind === 'list' ? r.kind : 'error' }) }))] };
 }
 
 let queue: Promise<unknown> = Promise.resolve();

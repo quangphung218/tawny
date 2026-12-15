@@ -65,14 +65,16 @@ struct ReminderOp {
 struct ReminderRequest {
   var list: String
   var ops: [ReminderOp]
+  /** Khoá của các mục sai dạng: báo lỗi từng mục, không chạy, mục khác vẫn chạy */
+  var bad: [String]
 
-  /** {"list":"<id hoặc rỗng>","ops":[…]}. Một mục sai dạng thì bỏ cả yêu cầu */
+  /** {"list":"<id hoặc rỗng>","ops":[…]} */
   init?(_ data: Data) {
     guard let o = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any], let list = o["list"] as? String,
       let raw = o["ops"] as? [[String: Any]] else { return nil }
-    let parsed = raw.compactMap(ReminderOp.init)
-    guard parsed.count == raw.count else { return nil }
-    self.list = list; ops = parsed
+    self.list = list
+    ops = raw.compactMap(ReminderOp.init)
+    bad = raw.filter { ReminderOp($0) == nil }.map { $0["key"] as? String ?? "" }
   }
 }
 
@@ -107,7 +109,7 @@ enum ReminderRules {
   /** add: đã có khoá thì không tạo nữa ("existed"). update, remove: không thấy khoá thì "missing". */
   static func apply<B: ReminderBackend>(_ req: ReminderRequest, all: [B.Record], backend: B) -> [[String: Any]] {
     var mine = owned(all)
-    return req.ops.map { op in
+    return req.bad.map { ["key": $0, "ok": false, "kind": "error"] } + req.ops.map { op in
       do {
         switch op.kind {
         case .add:

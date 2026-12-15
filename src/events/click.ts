@@ -110,12 +110,24 @@ export function wipeAll(opts: { mdFiles?: boolean } = {}): Promise<boolean> {
     // Kho ghi chú dạng file (#160) cũng vừa bị xoá: lần lưu này ghi lại index (kho trống), lần mở sau không coi là mất kho
     .then(ok => { AudioDB.forget(); MediaDB.forget(); notesDiskCleared(); save(); return ok; });
 }
+/** Nút hay ô của một việc đang hiện trên màn (dòng đang mờ dần ra thì không tính) */
+const taskControl = (action: string, note: string, i: number) => [...document.querySelectorAll<HTMLElement>('[data-action]')]
+  .find(x => x.dataset.action === action && x.dataset.note === note && x.dataset.index === String(i) && !x.closest('.is-row-leaving'));
+/** Gửi một việc sang Lời nhắc. Nút gửi của nó mất đi: focus nút gửi của việc kế tiếp, hết thì ô tick của dòng vừa gửi */
+function sendReminder(n: Note, btn: HTMLElement) {
+  const all = [...document.querySelectorAll<HTMLElement>('[data-action="send-reminder"]')]; const next = all[all.indexOf(btn) + 1]?.id; const i = Number(btn.dataset.index);
+  sendOne(n, n.enhanced!.actions[i]); save(); render();
+  const to = (next && document.getElementById(next)) || taskControl('toggle-action', n.id, i);
+  if (to) to.focus();
+}
 /** Xoá một việc, có Hoàn tác. reminder: xoá cả lời nhắc của nó; hoàn tác thì việc giữ khoá và lời nhắc được tạo lại. */
 function removeAction(n: Note, i: number, reminder: boolean) {
   const list = n.enhanced!.actions; const [removed] = list.splice(i, 1);
   const tms = n.enhanced!.times && n.enhanced!.times.actions; const rt = tms ? tms.splice(i, 1)[0] : null;
   if (reminder) queueRemove([removed.reminderId!]);
   save(); render();
+  // Nút vừa bấm đã mất nên focus đang ở vùng nội dung: đưa tới nút xoá của việc giờ ở vị trí đó
+  const at = document.activeElement; if (!at || at === document.body || at.id === 'view') taskControl('remove-action', n.id, i)?.focus();
   toast(t('events.action.removed', { text: esc(removed.text) }), 'info', 5000, () => {
     if (reminder) relink(removed);
     n.enhanced!.actions.splice(i, 0, removed); if (tms) tms.splice(i, 0, rt);
@@ -126,9 +138,16 @@ function removeAction(n: Note, i: number, reminder: boolean) {
 function askRemoveAction(n: Note, i: number) {
   const a = n.enhanced!.actions[i];
   if (!keyOf(a).length) { removeAction(n, i, false); return; }
-  confirmModal({ title: t('reminders.removeTask'), text: esc(a.text) + askRemoveHtml(1), okLabel: t('reminders.removeTaskOk'), danger: true, onOk(root) {
+  confirmModal({ title: t('reminders.removeTask'), text: esc(a.text) + askRemoveHtml(1, t('reminders.removeOne')), okLabel: t('reminders.removeTaskOk'), danger: true, onOk(root) {
     const at = n.enhanced ? n.enhanced.actions.indexOf(a) : -1; if (at >= 0) removeAction(n, at, removeChecked(root));
   } });
+}
+const STALE_SHOWN = 5;
+/** Xoá các lời nhắc của bản tóm tắt cũ: nêu tên để người dùng biết sắp xoá gì */
+function askRemoveStale() {
+  const items = [...rem.stale]; const more = items.length - STALE_SHOWN;
+  const names = items.slice(0, STALE_SHOWN).map(i => `<li>${esc(i.title)}</li>`).join('') + (more > 0 ? `<li>${t('reminders.more', { count: more })}</li>` : '');
+  confirmModal({ title: t('reminders.staleTitle', { count: items.length }), text: `${t('reminders.staleText')}</p><ul class="stale-list">${names}</ul><p>`, okLabel: t('reminders.staleOk'), danger: true, onOk() { queueRemove(items.map(i => i.key)); rem.stale = []; save(); render(); } });
 }
 /** Hỏi nhớ mẫu cho các lần sau của cuộc họp lặp (#159). Đồng ý thì áp luôn cho ghi chú cùng tiêu đề còn trống (lịch tạo sẵn). */
 function askRecurringTemplate(n, tp) {
@@ -363,8 +382,8 @@ export function onClick(e) {
     case 'folder-suggest-dismiss': dismissNoteFolderSuggest(n); break;
     case 'add-action': n.enhanced.actions.push({ text: t('events.action.new'), owner: 'me', done: false }); if (n.enhanced.times && n.enhanced.times.actions) n.enhanced.times.actions.push(null); save(); render(); setTimeout(() => { const els = $$('[data-enh="actions"]'); const last = els[els.length - 1]; if (last) { last.focus(); document.getSelection().selectAllChildren(last); } }, 50); break;
     case 'remove-action': askRemoveAction(n!, +btn.dataset.index); break;
-    case 'send-reminder': sendOne(n!, n!.enhanced!.actions[+btn.dataset.index]); save(); render(); break;
-    case 'reminders-stale': { const keys = [...rem.stale]; confirmModal({ title: t('reminders.staleTitle', { count: keys.length }), text: t('reminders.staleText'), okLabel: t('reminders.staleOk'), danger: true, onOk() { queueRemove(keys); rem.stale = []; save(); render(); } }); break; }
+    case 'send-reminder': sendReminder(n!, btn); break;
+    case 'reminders-stale': askRemoveStale(); break;
     case 'tpl-new': templateForm(null); break;
     case 'tpl-edit': templateForm(templateOf(btn.dataset.id)); break;
     case 'tpl-save': { const f = $('[data-form="template"]'); const v = validateTemplateForm(f); if (!v) { (f.querySelector('.has-error input, .has-error textarea') || f.name).focus(); return; } const id = btn.dataset.id; if (id) { Object.assign(templateOf(id), v); } else { state.templates.push({ id: uid('tpl'), ...v, builtin: false }); } save(); closeModal(); render(); toast(id ? t('events.tpl.saved') : t('events.tpl.created', { name: esc(v.name) })); break; }

@@ -15,11 +15,13 @@ const newKey = () => 'r' + [...crypto.getRandomValues(new Uint8Array(16))].map(b
 export const remindersOn = () => !!state.settings.reminders?.on;
 
 /** Việc gửi được: của người dùng, có chữ, không thuộc ghi chú mẫu */
-export const sendable = (n: Note, a: ActionItem) => !!a && a.owner === 'me' && typeof a.text === 'string' && !!a.text.trim() && !isSampleNote(n.id);
+export const sendable = (n: Note, a: ActionItem) => !!a && a.owner === 'me' && typeof a.text === 'string' && !!reminderTitle(a) && !isSampleNote(n.id);
+/** Lời nhắc của việc đang có, hoặc có thể đang có, trong app Lời nhắc. Có khoá mà chưa gửi lệnh tạo thì chưa. */
+export const maybeThere = (a: ActionItem) => isKey(a.reminderId) && !a.reminderGone && !!(a.reminderSync || a.reminderSent);
 
 /** Tên lời nhắc: chữ của việc; đã có hạn dạng ngày thì bỏ "(hạn: …)" ở cuối */
 export function reminderTitle(a: ActionItem): string {
-  // Nửa cặp surrogate (chữ bị cắt giữa emoji) làm helper không đọc được cả yêu cầu JSON
+  // electron/reminders.ts bỏ nửa cặp surrogate (chữ bị cắt giữa emoji) trước khi gửi; bỏ ở đây để so đúng với tên đọc về
   const text = a.text.replace(/\p{Cs}/gu, '').replace(/\s+/g, ' ').trim();
   return (dueOf(a) && withoutDueTail(text)) || text;
 }
@@ -27,9 +29,9 @@ export function reminderTitle(a: ActionItem): string {
 export const dueOf = (a: ActionItem): string => (isDay(a.due) ? a.due : '');
 
 /** Bỏ liên kết (ghi chú nhân đôi: hai việc không được chung một lời nhắc) */
-export function unlink(a: ActionItem) { delete a.reminderId; delete a.reminderSync; delete a.reminderGone; }
+export function unlink(a: ActionItem) { delete a.reminderId; delete a.reminderSync; delete a.reminderSent; delete a.reminderGone; }
 /** Giữ khoá, bỏ mốc đồng bộ: lần sau gặp lời nhắc cùng khoá thì nối lại, không gặp thì tạo */
-export function relink(a: ActionItem) { delete a.reminderSync; delete a.reminderGone; }
+export function relink(a: ActionItem) { if (a.reminderSync && !a.reminderGone) a.reminderSent = true; delete a.reminderSync; delete a.reminderGone; }
 
 function link(n: Note, a: ActionItem) {
   if (a.due === undefined) { const due = tailDue(a.text, n.date); if (due) a.due = due; }
@@ -43,11 +45,13 @@ export function sendOne(n: Note, a: ActionItem) { if (sendable(n, a)) link(n, a)
     Còn lời nhắc đang mở của bản cũ mà không việc nào nhận: việc mới có thể là chính việc đó viết lại bằng câu khác, nên cũng không tự
     gửi để khỏi trùng; người dùng gửi từng việc ở màn Việc cần làm. */
 export function linkNew(n: Note, actions: ActionItem[] | undefined, at: number) {
+  const now = real(actions); const held = new Set(now.map(a => a.reminderId));
+  const left = oldActions(n).filter(a => isKey(a.reminderId) && !held.has(a.reminderId));
+  // Khoá của bản cũ chưa gửi lệnh tạo thì bỏ: đổi lại bản đó không được tự tạo thêm lời nhắc
+  left.forEach(a => { if (!maybeThere(a) && !a.reminderGone) unlink(a); });
   const r = state.settings.reminders;
-  if (!r?.on || at < r.since || !Array.isArray(actions)) return;
-  const held = new Set(actions.map(a => a.reminderId));
-  if (oldActions(n).some(a => isKey(a.reminderId) && !a.reminderGone && !a.done && !held.has(a.reminderId))) return;
-  for (const a of actions) if (!a.done && !a.otherOwner && !isKey(a.reminderId) && sendable(n, a)) link(n, a);
+  if (!r?.on || at < r.since || left.some(a => maybeThere(a) && !a.done)) return;
+  for (const a of now) if (!a.done && !a.otherOwner && !isKey(a.reminderId) && sendable(n, a)) link(n, a);
 }
 
 /** Người dùng sửa chữ của việc: đổi phần "(hạn: …)" thì đọc lại hạn; việc thêm tay được đặt tên lần đầu thì gửi. */
@@ -61,7 +65,7 @@ const norm = (s: string) => s.trim().toLowerCase();
 /** Dữ liệu khôi phục từ bản sao lưu: giữ khoá đã đồng bộ (gặp lại lời nhắc thì nối), bỏ khoá sai dạng và khoá còn chờ gửi, để khôi phục
     không tự tạo lời nhắc nào */
 export function dropUnsent(notes: Note[]) {
-  for (const n of notes) for (const a of [...(Array.isArray(n.enhanced?.actions) ? n.enhanced.actions : []), ...oldActions(n)]) if (a && a.reminderId !== undefined && !(isKey(a.reminderId) && a.reminderSync)) unlink(a);
+  for (const n of notes) for (const a of [...real(n.enhanced?.actions), ...oldActions(n)]) if (a.reminderId !== undefined && !(isKey(a.reminderId) && a.reminderSync)) unlink(a);
 }
 
 const words = (a: ActionItem) => new Set(norm(withoutDueTail(a.text)).match(/[\p{L}\p{N}]+/gu) || []);
@@ -80,6 +84,7 @@ export function carryReminders(from: ActionItem[], to: ActionItem[]) {
   const give = (old: ActionItem, a: ActionItem) => {
     unlink(a); a.reminderId = old.reminderId; a.done = old.done;
     if (old.reminderSync) a.reminderSync = { ...old.reminderSync };
+    if (old.reminderSent) a.reminderSent = true;
     if (old.reminderGone) a.reminderGone = true;
     pool = pool.filter(o => o !== old);
   };
@@ -90,10 +95,12 @@ export function carryReminders(from: ActionItem[], to: ActionItem[]) {
   for (const { a, old } of pairs) if (!a.reminderId && pool.includes(old)) give(old, a);
 }
 
+/** Dữ liệu nhập hỏng có thể mang null trong danh sách việc */
+const real = (l: unknown): ActionItem[] => (Array.isArray(l) ? l.filter(Boolean) : []);
 /** Các việc của những phiên bản tóm tắt không đang dùng */
-export const oldActions = (n: Note): ActionItem[] => (n.versions || []).flatMap(v => (v.id !== n.vActive && Array.isArray(v.data?.actions) ? v.data.actions : []));
+export const oldActions = (n: Note): ActionItem[] => (n.versions || []).flatMap(v => (v.id !== n.vActive ? real(v.data?.actions) : []));
 
-/** Khoá của các lời nhắc còn ở app Lời nhắc của một ghi chú, gồm cả phiên bản cũ */
+/** Khoá của các lời nhắc có thể còn ở app Lời nhắc của một ghi chú, gồm cả phiên bản cũ */
 export function noteKeys(n: Note): string[] {
-  return [...new Set([...(n.enhanced?.actions || []), ...oldActions(n)].filter(a => isKey(a.reminderId) && !a.reminderGone).map(a => a.reminderId as string))];
+  return [...new Set([...real(n.enhanced?.actions), ...oldActions(n)].filter(maybeThere).map(a => a.reminderId as string))];
 }

@@ -6,7 +6,8 @@ import { replaceState, state } from '../../src/core/state';
 import { makeBackup, readBackup, restoreBackup } from '../../src/data/backup';
 import { blankNote } from '../../src/data/query';
 import { save } from '../../src/data/save';
-import { fresh } from '../../src/data/store';
+import { fresh, storeIssue } from '../../src/data/store';
+import { noteWritten } from '../../src/data/notes-store';
 import type { ActionItem, Note } from '../../src/data/types';
 import { onClick } from '../../src/events/click';
 import { onChange, onFocusOut } from '../../src/events/forms';
@@ -15,6 +16,8 @@ import { setActionText } from '../../src/reminders/link';
 import { rem, startRemindersSync, syncReminders, toggleReminders } from '../../src/reminders/sync';
 import { renderSettings } from '../../src/screens/settings';
 import { renderTasks } from '../../src/screens/tasks';
+
+vi.mock('../../src/data/notes-store', async orig => { const m = await orig<typeof import('../../src/data/notes-store')>(); return { ...m, noteWritten: vi.fn(m.noteWritten) }; });
 
 /* Việc cần làm sang Lời nhắc (#156): src/reminders/. App Lời nhắc giả trong bộ nhớ, cùng luật với RemindersRules.swift. */
 
@@ -26,13 +29,17 @@ const ours = () => apple.items.filter(mark);
 const find = (key: string) => apple.items.find(i => mark(i)?.[2] === key);
 let onApply: (ops: ReminderOp[]) => void = () => {};
 let afterApply: () => void = () => {};
+/** Lỗi lúc ghi: cả lô, hay từng lệnh */
+let wholeFail = false; let opFail: (o: ReminderOp) => boolean = () => false;
 const api = {
   status: vi.fn(async () => (apple.fail === 'missing' ? { ok: false, kind: 'missing' } : { ok: true, status: apple.status })),
   ask: vi.fn(async () => { apple.status = 'granted'; return { ok: true, status: apple.status }; }),
   read: vi.fn(async () => (apple.fail ? { ok: false, kind: apple.fail } : { ok: true, lists: apple.lists, items: ours().map(i => ({ key: mark(i)![2], note: mark(i)![1], title: i.title, due: i.due, done: i.done })) })),
   apply: vi.fn(async (list: string, ops: ReminderOp[]) => {
-    onApply(ops);
+    if (api.apply.mock.calls.length > 100) state.settings.reminders!.on = false; // đồng bộ lặp không dừng thì ngắt, để test đỏ chứ không chạy mãi
+    onApply(ops); if (wholeFail) return { ok: false, kind: 'error' };
     const results = ops.map((o): ReminderResult => {
+      if (opFail(o)) return { key: o.key, ok: false, kind: 'error' };
       const cur = find(o.key);
       if (o.op === 'add') {
         if (cur) return { key: o.key, ok: true, existed: true };
@@ -71,7 +78,7 @@ async function sent(...actions: ActionItem[]) {
 beforeEach(() => {
   freezeTime(); mem.clear(); mountApp(); replaceState(fresh()); state.settings.onboarded = true; state.settings.uiLang = 'en'; state.notes = [];
   Object.assign(apple, { status: 'granted', fail: '', items: [{ ...FOREIGN }], lists: [{ id: 'L1', title: 'Nhắc việc' }] });
-  Object.assign(rem, { state: 'off', lists: [], stale: [] }); onApply = () => {}; afterApply = () => {};
+  Object.assign(rem, { state: 'off', lists: [], stale: [] }); onApply = () => {}; afterApply = () => {}; wholeFail = false; opFail = () => false; location.hash = '';
   for (const f of Object.values(api)) f.mockClear();
   (window as any).tawny = { platform: 'darwin', calendar: { status: async () => ({ ok: false, kind: 'missing' }) }, reminders: api };
 });
@@ -102,7 +109,7 @@ describe('bật, tắt và quyền', () => {
     expect(ours()).toMatchObject([{ title: 'Việc cũ', due: '2026-10-05', done: false }]);
     expect(renderTasks().match(/data-action="send-reminder"/g)).toHaveLength(1);
   });
-  it.each([['missing', 'can’t use Reminders'], ['denied', 'blocking Reminders access'], ['error', 'Couldn’t read Reminders']] as const)('%s: hiện trạng thái, việc giữ nguyên, không lỗi console', async (kind, text) => {
+  it.each([['missing', 'can’t use Reminders'], ['denied', 'blocking Reminders access'], ['error', 'Couldn’t sync with Reminders']] as const)('%s: hiện trạng thái, việc giữ nguyên, không lỗi console', async (kind, text) => {
     const n = await sent(task('A')); const was = JSON.stringify(acts(n));
     const err = vi.spyOn(console, 'error'); apple.fail = kind; await sync();
     expect(rem.state).toBe(kind); expect(renderSettings()).toContain(text); expect(JSON.stringify(acts(n))).toBe(was); expect(err).not.toHaveBeenCalled(); err.mockRestore();
@@ -231,6 +238,11 @@ describe('không tạo trùng', () => {
     click('reminders-stale', {}); dialog()!.querySelector<HTMLElement>('[data-action="confirm-ok"]')!.click(); await sync();
     expect(ours().map(i => i.title)).toEqual(['Ký hợp đồng']);
   });
+  it('chưa có quyền, tóm tắt lại rồi đổi phiên bản: có quyền thì chỉ tạo việc của bản đang dùng', async () => {
+    toggleReminders(true); await syncReminders(); vi.advanceTimersByTime(1000); apple.fail = 'denied'; const n = addNote(); pushVersion(n, summary(task('Đặt phòng họp')), meta); await sync(); const v1 = n.vActive!;
+    pushVersion(n, summary(task('Ký hợp đồng')), meta); await sync(); apple.fail = ''; await sync(); expect(ours().map(i => i.title)).toEqual(['Ký hợp đồng']);
+    useVersion(n, v1); await sync(); expect(ours()).toHaveLength(1);
+  });
   it('hai lần đồng bộ chồng nhau', async () => {
     toggleReminders(true); await syncReminders(); const n = addNote(); pushVersion(n, summary(task('A')), meta);
     await Promise.all([syncReminders(), syncReminders(), syncReminders()]); expect(ours()).toHaveLength(1);
@@ -305,7 +317,134 @@ describe('chạy nền', () => {
   });
 });
 
+/** Bật và chạy nền, chưa có việc nào */
+async function background() { toggleReminders(true); await syncReminders(); startRemindersSync(() => {}); await vi.advanceTimersByTimeAsync(1000); api.read.mockClear(); api.apply.mockClear(); }
+const many = (count: number) => Array.from({ length: count }, (_, i) => task(`Việc ${i}`));
+const minute = () => vi.advanceTimersByTimeAsync(60_000);
+const tasksView = () => { location.hash = '#/tasks'; const v = document.querySelector<HTMLElement>('#view')!; v.innerHTML = renderTasks(); return v; };
+
+describe('lệnh ghi lỗi', () => {
+  it.each([
+    ['danh sách đã chọn không còn', 1, () => { state.settings.reminders!.list = 'GONE'; }, 'nolist'], ['từng lệnh lỗi', 1, () => { opFail = () => true; }, 'error'], ['cả lô lỗi', 1, () => { wholeFail = true; }, 'error'],
+    ['501 việc, từng lệnh lỗi', 501, () => { opFail = () => true; }, 'error'], ['501 việc, cả lô lỗi', 501, () => { wholeFail = true; }, 'error'],
+  ] as const)('%s: không tự thử lại trong 60 giây; focus thì thử lại', async (_name, count, broken, kind) => {
+    await background(); broken();
+    const n = addNote(); pushVersion(n, summary(...many(count)), meta); save(); await minute();
+    expect(api.read).toHaveBeenCalledTimes(1); expect(api.apply.mock.calls.length).toBeLessThanOrEqual(1); expect(rem.state).toBe(kind); expect(ours()).toEqual([]);
+    // Lần lưu không liên quan (gõ ghi chú) không phải là lý do thử lại
+    n.raw += ' thêm'; save(); await minute(); expect(api.read).toHaveBeenCalledTimes(1);
+    state.settings.reminders!.list = ''; wholeFail = false; opFail = () => false; window.dispatchEvent(new Event('focus')); await vi.advanceTimersByTimeAsync(10);
+    expect(ours()).toHaveLength(count); expect(rem.state).toBe('ok');
+  });
+  it.each(['denied', 'missing', 'error'] as const)('%s mà có việc chờ gửi: lần lưu không liên quan không gọi helper', async kind => {
+    await background(); apple.fail = kind; const n = addNote(); pushVersion(n, summary(task('A')), meta); save(); await minute(); expect(rem.state).toBe(kind);
+    api.status.mockClear(); n.raw += ' thêm'; save(); await minute(); expect(api.status).not.toHaveBeenCalled();
+  });
+  it('lệnh lỗi đúng lúc nhận tick từ iPhone: lần lưu của chính lần đồng bộ không hẹn lần sau', async () => {
+    await background(); const n = addNote(); pushVersion(n, summary(task('A')), meta); save(); await minute(); api.read.mockClear();
+    opFail = () => true; ours()[0].done = true; setActionText(n, acts(n)[0], 'A đổi'); save(); await minute(); expect(acts(n)[0].done).toBe(true); expect(api.read).toHaveBeenCalledTimes(1);
+  });
+  it('đang lỗi mà người dùng đổi việc thì thử lại, mỗi thay đổi một lần', async () => {
+    await background(); opFail = () => true; const n = addNote(); pushVersion(n, summary(task('A'), task('B')), meta); save(); await minute(); api.read.mockClear();
+    setActionText(n, acts(n)[0], 'A đổi'); save(); await minute(); expect(api.read).toHaveBeenCalledTimes(1);
+    acts(n)[1].done = true; save(); await minute(); acts(n)[1].done = false; save(); await minute(); expect(api.read).toHaveBeenCalledTimes(2);
+  });
+  it.each(['read', 'apply'] as const)('người dùng sửa việc trong lúc %s đang chạy: thay đổi vẫn sang Lời nhắc, không cần focus', async at => {
+    await background(); const n = addNote(); pushVersion(n, summary(task('A'), task('B')), meta); save(); await minute();
+    const edit = () => { acts(n)[1].done = true; setActionText(n, acts(n)[0], 'A mới'); save(); };
+    if (at === 'read') api.read.mockImplementationOnce(async () => { const r = await api.read(); edit(); return r; }); else onApply = () => { onApply = () => {}; edit(); };
+    setActionText(n, acts(n)[0], 'A đổi'); save(); await minute();
+    expect(ours().map(i => [i.title, i.done])).toEqual([['A mới', false], ['B', true]]);
+  });
+  it('hơn 500 việc: gửi hết trong một lần đồng bộ', async () => {
+    await background(); const n = addNote(); pushVersion(n, summary(...many(1001)), meta); save(); await minute(); expect(ours()).toHaveLength(1001); expect(api.apply).toHaveBeenCalledTimes(3);
+  });
+  it('500 việc luôn lỗi không chặn việc thứ 501: lần sau việc đó được gửi', async () => {
+    await background(); opFail = o => o.op === 'add' && o.title !== 'Việc 500'; const n = addNote(); pushVersion(n, summary(...many(501)), meta); save(); await minute(); expect(ours()).toEqual([]);
+    await syncReminders(); expect(ours().map(i => i.title)).toEqual(['Việc 500']);
+  });
+  it('danh sách đã chọn vừa bị xoá: báo ngay khi đọc, vẫn ghi vào lời nhắc đã có', async () => {
+    const n = await sent(task('A')); state.settings.reminders!.list = 'GONE'; acts(n)[0].done = true; await sync(); expect(rem.state).toBe('nolist'); expect(ours()[0].done).toBe(true);
+  });
+  it('khoá chưa ghi được xuống đĩa: không tạo lời nhắc, báo lỗi, không lặp', async () => {
+    await background(); vi.mocked(noteWritten).mockResolvedValueOnce(false); const n = addNote(); pushVersion(n, summary(task('A')), meta); save(); await minute();
+    expect(noteWritten).toHaveBeenCalled(); expect(api.apply).not.toHaveBeenCalled(); expect(rem.state).toBe('error'); expect(api.read).toHaveBeenCalledTimes(1); await syncReminders(); expect(ours()).toHaveLength(1);
+  });
+  it('kho dữ liệu hỏng chưa sao lưu được: không gọi helper', async () => {
+    await sent(task('A')); api.status.mockClear(); storeIssue.kind = 'blocked';
+    try { await syncReminders(); expect(api.status).not.toHaveBeenCalled(); } finally { storeIssue.kind = ''; }
+  });
+  it('lời nhắc tải về giữa lúc đọc và lúc tạo (existed): không coi là đã thống nhất, lần sau so từng trường', async () => {
+    toggleReminders(true); await syncReminders(); vi.advanceTimersByTime(1000); const n = addNote(); pushVersion(n, summary(task('A')), meta); const key = acts(n)[0].reminderId;
+    onApply = () => { onApply = () => {}; apple.items.push({ url: `tawny://note/${n.id}?task=${key}`, title: 'A', due: '', done: true }); };
+    await sync(); expect(acts(n)[0].reminderSync).toBeUndefined(); await sync(); expect(acts(n)[0].done).toBe(true); expect(ours()).toMatchObject([{ done: true }]);
+  });
+  it('tóm tắt lại trong lúc đang tạo: việc giữ khoá ở bản mới nhận mốc', async () => {
+    toggleReminders(true); await syncReminders(); vi.advanceTimersByTime(1000); const n = addNote(); pushVersion(n, summary(task('A')), meta);
+    onApply = () => { onApply = () => {}; pushVersion(n, summary(task('A')), meta); }; await sync(); expect(acts(n)[0].reminderSync).toEqual({ title: 'A', due: '', done: false }); expect(ours()).toHaveLength(1);
+  });
+});
+
+describe('giao diện nói đúng trạng thái', () => {
+  it.each([['denied', 'blocking Reminders access'], ['missing', 'can’t use Reminders'], ['prompt', 'needs access to Reminders'], ['error', 'Couldn’t sync with Reminders'], ['nolist', 'no longer available']] as const)('%s: việc chưa tạo ghi "đang chờ gửi", có dòng lý do và link Cài đặt, xoá việc không hỏi lời nhắc', async (kind, text) => {
+    const n = await sent(task('A')); n.enhanced!.actions.push(task('B')); save();
+    if (kind === 'nolist') state.settings.reminders!.list = 'GONE'; else if (kind === 'prompt') apple.status = 'prompt'; else apple.fail = kind;
+    await sync(); expect(rem.state).toBe(kind); expect(tasksView().querySelector('#reminders-stuck')).toBeNull(); // chưa có việc chờ gửi
+    click('send-reminder', { note: n.id, index: '1' }); await sync(); const v = tasksView();
+    expect([...v.querySelectorAll('.task-reminder')].map(x => x.textContent)).toEqual(['In Reminders', 'Waiting to be sent']);
+    expect(v.querySelector('#reminders-stuck')!.textContent).toContain(text); expect(v.querySelector('#reminders-stuck a')!.getAttribute('href')).toBe('#/settings#detect');
+    click('remove-action', { note: n.id, index: '1' }); expect(acts(n)).toHaveLength(1); // xoá ngay, không hỏi
+    click('delete-note', { note: n.id }); expect(dialog()!.textContent).toContain('Also delete its reminder'); // chỉ tính việc A
+  });
+  it('một lệnh tạo lỗi: trạng thái là lỗi, không phải Đã kết nối', async () => {
+    toggleReminders(true); await syncReminders(); vi.advanceTimersByTime(1000); opFail = o => o.op === 'add' && o.title === 'B'; const n = addNote(); pushVersion(n, summary(task('A'), task('B')), meta); await sync();
+    expect(rem.state).toBe('error'); expect(renderSettings()).not.toContain('Connected'); expect([...tasksView().querySelectorAll('.task-reminder')].map(x => x.textContent)).toEqual(['In Reminders', 'Waiting to be sent']);
+    click('remove-action', { note: n.id, index: '1' }); expect(acts(n)).toHaveLength(1);
+  });
+  it('lệnh tạo đã gửi mà không biết kết quả: xoá việc thì hỏi, chọn xoá thì lời nhắc bị xoá', async () => {
+    toggleReminders(true); await syncReminders(); vi.advanceTimersByTime(1000); const n = addNote(); pushVersion(n, summary(task('A')), meta);
+    api.apply.mockImplementationOnce(async (_l, ops) => { const o = ops[0] as any; apple.items.push({ url: `tawny://note/${o.note}?task=${o.key}`, title: o.title, due: o.due, done: false }); return { ok: false, kind: 'error' } as any; });
+    await sync(); expect(ours()).toHaveLength(1); expect(tasksView().textContent).toContain('Waiting to be sent');
+    click('remove-action', { note: n.id, index: '0' }); confirm(true); await sync(); expect(ours()).toEqual([]);
+  });
+  it('gửi bằng bàn phím: focus sang nút gửi kế tiếp, hết thì ô tick của dòng vừa gửi; không rơi vào nút xoá', async () => {
+    const n = addNote([task('A'), task('B'), task('B')]); toggleReminders(true); await syncReminders(); const v = tasksView();
+    const press = () => { const b = document.activeElement as HTMLElement; onClick({ target: b, preventDefault() {}, stopPropagation() {} } as any); return document.activeElement as HTMLElement; };
+    expect(new Set([...v.querySelectorAll('[id]')].map(x => x.id)).size).toBe(v.querySelectorAll('[id]').length);
+    v.querySelector<HTMLElement>('[data-action="send-reminder"]')!.focus(); let at = press(); expect([at.dataset.action, at.dataset.index]).toEqual(['send-reminder', '1']);
+    at = press(); expect([at.dataset.action, at.dataset.index]).toEqual(['send-reminder', '2']); at = press(); expect([at.dataset.action, at.dataset.index]).toEqual(['toggle-action', '2']);
+    await sync(); expect(ours()).toHaveLength(3); expect(acts(n)).toHaveLength(3);
+  });
+  it('xoá việc bằng bàn phím: focus sang nút xoá của việc kế tiếp', () => {
+    addNote([task('A'), task('B')]); const b = tasksView().querySelector<HTMLElement>('[data-action="remove-action"]')!; b.focus(); onClick({ target: b, preventDefault() {}, stopPropagation() {} } as any);
+    const at = document.activeElement as HTMLElement; expect([at.dataset.action, at.getAttribute('aria-label')]).toEqual(['remove-action', expect.stringContaining('B')]);
+  });
+  it('hộp xoá lời nhắc cũ nêu tối đa 5 tên', async () => {
+    const n = await sent(...many(7)); pushVersion(n, summary(task('Khác hẳn')), meta); await sync(); click('reminders-stale', {});
+    const names = [...dialog()!.querySelectorAll('.stale-list li')].map(x => x.textContent); expect(names).toHaveLength(6); expect(names[0]).toBe('Việc 0'); expect(names[5]).toBe('and 2 more reminders');
+  });
+});
+
 describe('xoá', () => {
+  it('thêm lại việc cùng tên khi lời nhắc cũ đang chờ xoá: lời nhắc cũ bị xoá, việc mới có lời nhắc mới', async () => {
+    const n = await sent(task('Gọi Lan')); const old = acts(n)[0].reminderId; opFail = o => o.op === 'remove'; click('remove-action', { note: n.id, index: '0' }); confirm(true); await sync();
+    acts(n).push(task('Gọi Lan')); click('send-reminder', { note: n.id, index: '0' }); opFail = () => false; await sync(); await sync();
+    expect(ours()).toHaveLength(1); expect(acts(n)[0].reminderId).not.toBe(old); expect(state.settings.reminders!.del).toEqual([]);
+  });
+  it('xoá việc đúng lúc chờ ghi khoá ra đĩa: không tạo lời nhắc', async () => {
+    toggleReminders(true); await syncReminders(); vi.advanceTimersByTime(1000); const n = addNote(); pushVersion(n, summary(task('A')), meta);
+    vi.mocked(noteWritten).mockImplementationOnce(async () => { click('remove-action', { note: n.id, index: '0' }); confirm(true); return true; });
+    await sync(); expect(acts(n)).toEqual([]); expect(ours()).toEqual([]); await sync(); expect(state.settings.reminders!.del).toEqual([]);
+  });
+  it('hoàn tác xoá đúng lúc chờ ghi khoá của việc khác: lời nhắc không bị xoá', async () => {
+    const n = await sent(task('A')); click('remove-action', { note: n.id, index: '0' }); confirm(true); const created = ours()[0]; acts(n).push(task('B')); click('send-reminder', { note: n.id, index: '0' });
+    vi.mocked(noteWritten).mockImplementationOnce(async () => { document.querySelector<HTMLElement>('[data-toast-undo]')!.click(); return true; });
+    await sync(); expect(ours()).toContain(created); await sync(); expect(ours()).toHaveLength(2);
+  });
+  it('phiên bản cũ có null trong danh sách việc: vẫn đồng bộ', async () => {
+    const n = await sent(task('A')); n.versions!.push({ id: 'vx', at: 1, data: { ...summary(), actions: [null, task('Z')] } } as any); acts(n)[0].done = true; await sync();
+    expect(rem.state).toBe('ok'); expect(ours()[0].done).toBe(true); click('delete-note', { note: n.id }); expect(dialog()!.querySelector('#remove-reminders')).not.toBeNull();
+  });
   it('xoá toàn bộ, không tick ô: vẫn xoá nốt lời nhắc đã chọn xoá trước đó mà chưa xoá được, giữ lời nhắc khác', async () => {
     const n = await sent(task('A'), task('B')); apple.fail = 'error'; click('remove-action', { note: n.id, index: '0' }); confirm(true); await sync(); expect(ours()).toHaveLength(2);
     apple.fail = ''; click('wipe-all', {}); confirm(false); await vi.advanceTimersByTimeAsync(10); expect(ours().map(i => i.title)).toEqual(['B']);

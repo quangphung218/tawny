@@ -35,6 +35,7 @@ func run(_ json: String) -> String {
   return ReminderRules.apply(req, all: m.items, backend: m).map { "\\($0["ok"] as! Bool)\\(($0["existed"] as? Bool) == true ? ":existed" : "")\\(($0["kind"] as? String).map { ":" + $0 } ?? "")" }.joined(separator: ",")
 }
 let dump = { m.items.map { "\\($0.title)|\\(ReminderDay.text($0.due))|\\($0.done)" }.joined(separator: " ; ") }
+print(ReminderRules.owned(m.items).keys.sorted().joined(separator: ","))
 for json in CommandLine.arguments.dropFirst() { print(run(json).replacingOccurrences(of: "\\n", with: " ")); print(dump()) }
 `;
 
@@ -52,9 +53,13 @@ it.skipIf(!hasSwift)('helper chỉ tìm, sửa, xoá lời nhắc có đúng d�
       { list: '', ops: [{ op: 'add', key: k, note: 'n1', title: 'new', due: '2026-12-31', done: false }, { op: 'add', key: k, note: 'n1', title: 'again' }] },
       { list: '', ops: [{ op: 'remove', key: k2 }] },
       ...[{ op: 'remove', key: 'x' }, { op: 'remove', key: k + '\n' }, { op: 'add', key: k, note: 'a/b', title: 't' }, { op: 'update', key: k, due: '2026-02-30' }, { op: 'all', key: k }].map(o => ({ list: '', ops: [o] })),
+      { list: '', ops: [{ op: 'remove', key: 'x' }, { op: 'add', key: k2, note: 'n1', title: 'good' }] },
+      { list: '', ops: 'x' },
     ];
-    const out = execFileSync(path.join(dir, 'rules'), reqs.map(r => JSON.stringify(r)), { encoding: 'utf8' }).trim().split('\n');
+    const all = execFileSync(path.join(dir, 'rules'), reqs.map(r => JSON.stringify(r)), { encoding: 'utf8' }).trim().split('\n');
     const others = 'Mua sữa||false ; web||false ; host||false ; key||false ; copy||false';
+    const out = all.slice(1);
+    expect(all[0]).toBe(k2); // khoá sai dạng trong url thì không phải của Tawny
     expect(out.slice(0, 12)).toEqual([
       'false:missing,false:missing', `${others} ; mine||false ; copy2||false`,
       'true', `${others} ; mine|2026-12-10|true ; copy2||false`,
@@ -63,6 +68,6 @@ it.skipIf(!hasSwift)('helper chỉ tìm, sửa, xoá lời nhắc có đúng d�
       'true,true:existed', `${others} ; mine2||true ; copy2||false ; new|2026-12-31|false`,
       'true', `${others} ; copy2||false ; new|2026-12-31|false`,
     ]);
-    expect(out.slice(12).filter((_, i) => i % 2 === 0)).toEqual(Array(5).fill('bad'));
+    expect(out.slice(12).filter((_, i) => i % 2 === 0)).toEqual([...Array(5).fill('false:error'), expect.stringMatching(/^false:error,true/), 'bad']);
   } finally { rmSync(dir, { recursive: true, force: true }); }
 }, 120_000);

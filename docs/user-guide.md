@@ -435,6 +435,8 @@ This feature is in the Mac app and is off by default. Tawny sends only the tasks
 
 If you delete a reminder, the task stays in Tawny, and Tawny does not create the reminder again. If you delete a task or a note in Tawny, Tawny asks whether to delete its reminders too. Tawny never changes reminders that it did not create.
 
+A clock next to a task means that the task is waiting to be sent. If Tawny cannot send it, **Action items** shows the reason and a link to Settings.
+
 If macOS blocks access, allow Tawny in **System Settings › Privacy & Security › Reminders**. Then come back to Tawny.
 
 ## Ask about a meeting

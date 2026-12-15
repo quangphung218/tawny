@@ -696,7 +696,6 @@ Tiến trình chính tìm helper theo thứ tự sau (`findHelper` trong `electr
 | `mic-users [--watch]` | `electron/meeting-detect.ts` | `{"apps":[{"pid","bundleId","name"}]}` các app đang thu micro; `--watch` in lại mỗi khi danh sách đổi, tới khi SIGTERM hoặc stdin đóng. Dưới macOS 14: `{"ok":false,"kind":"unsupported",…}` rồi thoát |
 | `ocr --probe` | `dist:mac` | `{"ok":true,"languages":"vi-VT,en-US"}`: các ngôn ngữ mà Vision trên máy này hỗ trợ |
 | `ocr` | `electron/ocr.ts` | Nhận ảnh PNG hay JPEG qua stdin, đọc chữ bằng Vision. Kết quả: `{"ok":true,"text":…}` hoặc `{"ok":false,"kind":"error",…}` |
-
 | `reminders --probe` | `dist:mac` | `{"ok":true}`: bản build có lệnh này. Không chạm tới Lời nhắc |
 | `reminders --status` | `electron/reminders.ts` | Trạng thái quyền, không hỏi: `{"ok":true,"status":"granted\|prompt\|denied"}` |
 | `reminders --ask` | `electron/reminders.ts` | Hiện hộp xin quyền Lời nhắc nếu macOS chưa hỏi, rồi trả trạng thái quyền |
@@ -796,7 +795,15 @@ Công tắc Cài đặt › Lịch › Gửi việc của tôi sang Lời nhắc
 | Sửa chữ hay hạn trong Lời nhắc | Giữ ở Lời nhắc, không chép về Tawny |
 | Lời nhắc đã tạo không còn | Giữ việc, không tạo lại (`reminderGone`) |
 
-Khi bật, việc có từ trước không tự gửi (`settings.reminders.since`). Khi tóm tắt lại, khoá đi theo việc trùng chữ hoặc gần giống. Nếu còn lời nhắc đang mở mà không việc nào nhận, Tawny không tự gửi việc mới của ghi chú đó.
+**Khi ghi lỗi.** Lần đồng bộ không ghi được gì thì không tự hẹn lần sau. Tawny thử lại khi focus cửa sổ, theo chu kỳ 10 phút, hoặc khi người dùng đổi việc hay cài đặt. Một lệnh sai dạng chỉ làm hỏng chính lệnh đó. Tiến trình chính bỏ nửa emoji trong mọi chuỗi trước khi gửi sang helper.
+
+| Trạng thái của việc | Màn Việc cần làm | Khi xoá việc |
+| --- | --- | --- |
+| Có `reminderSync`: lời nhắc đã tạo xong | "Có trong Lời nhắc" | Hỏi xoá lời nhắc |
+| Có `reminderSent`: đã gửi lệnh tạo, chưa biết kết quả | "Đang chờ gửi" | Hỏi xoá lời nhắc |
+| Chỉ có `reminderId`: chưa gửi lệnh tạo | "Đang chờ gửi" | Xoá luôn, không hỏi |
+
+Khi bật, việc có từ trước không tự gửi (`settings.reminders.since`). Khi tóm tắt lại, khoá đi theo việc trùng chữ hoặc gần giống. Nếu còn lời nhắc đang mở mà không việc nào nhận, Tawny không tự gửi việc mới của ghi chú đó. Khoá của bản cũ mà chưa gửi lệnh tạo thì bị bỏ.
 
 ### Phát hiện app họp
 

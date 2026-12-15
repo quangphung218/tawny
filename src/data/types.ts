@@ -33,6 +33,8 @@ export interface ActionItem { text: string; owner: string; done: boolean;
   reminderId?: string;
   /** Giá trị hai bên thống nhất ở lần đồng bộ gần nhất; thiếu là chưa tạo xong lời nhắc */
   reminderSync?: { title: string; due: string; done: boolean };
+  /** Lời nhắc có thể đã có mà chưa có reminderSync: lệnh tạo đã gửi nhưng chưa biết kết quả */
+  reminderSent?: boolean;
   /** Đã tạo nhưng lần đọc gần nhất không còn thấy (người dùng xoá trong Lời nhắc): không tự tạo lại */
   reminderGone?: boolean;
   [k: string]: any }

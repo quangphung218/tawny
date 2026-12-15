@@ -501,6 +501,8 @@ Tính năng này có trên bản Mac và mặc định tắt. Tawny chỉ gửi 
 
 Nếu bạn xoá lời nhắc, việc vẫn còn trong Tawny và Tawny không tạo lại lời nhắc. Khi bạn xoá việc hay ghi chú trong Tawny, app hỏi có xoá cả lời nhắc không. Tawny không sửa hay xoá lời nhắc không do Tawny tạo.
 
+Biểu tượng đồng hồ cạnh một việc nghĩa là việc đang chờ gửi. Nếu Tawny không gửi được, màn **Việc cần làm** ghi lý do và có nút mở Cài đặt.
+
 Nếu macOS chặn quyền, bật Tawny trong Cài đặt hệ thống › Quyền riêng tư và bảo mật › Lời nhắc, rồi quay lại app.
 
 ## Hỏi về cuộc họp

@@ -30,12 +30,24 @@ it('thêm, đọc, sửa, xoá; lời nhắc khác của người dùng không �
 });
 
 it.each([
-  ['không phải mảng', {}], ['khoá lạ', [{ op: 'remove', key: 'x-apple-reminder://1' }]], ['khoá kèm ký tự khác', [{ op: 'remove', key: KEY + '\n' }]], ['lệnh lạ', [{ op: 'removeAll', key: KEY }]],
-  ['id ghi chú lạ', [add(KEY, { note: '../x' })]], ['thiếu tên', [{ op: 'add', key: KEY, note: 'n' }]], ['hạn sai dạng', [{ op: 'update', key: KEY, due: 'mai' }]], ['done sai kiểu', [{ op: 'update', key: KEY, done: 'yes' }]],
-  ['một mục sai trong nhiều mục', [add(), { op: 'remove', key: '' }]], ['quá nhiều', Array.from({ length: MAX_OPS + 1 }, () => add())],
-])('từ chối lệnh sai dạng, không chạy helper: %s', async (_n, ops) => {
+  ['khoá lạ', { op: 'remove', key: 'x-apple-reminder://1' }], ['khoá kèm ký tự khác', { op: 'remove', key: KEY + '\n' }], ['lệnh lạ', { op: 'removeAll', key: KEY }], ['không phải object', null],
+  ['id ghi chú lạ', add(KEY, { note: '../x' })], ['thiếu tên', { op: 'add', key: KEY, note: 'n' }], ['tên chỉ có nửa emoji', add(KEY, { title: '\ud83d' })], ['hạn sai dạng', { op: 'update', key: KEY, due: 'mai' }], ['done sai kiểu', { op: 'update', key: KEY, done: 'yes' }],
+])('lệnh sai dạng không tới helper, lệnh khác vẫn chạy: %s', async (_n, op) => {
+  const log = path.join(dir, 'log'); vi.stubEnv('FAKE_REMINDERS_LOG', log); const key = typeof op?.key === 'string' ? op.key : '';
+  expect(cleanOps([op])).toEqual({ ops: [], bad: [key] }); expect(await remindersApply(FAKE, '', [op])).toEqual({ ok: true, results: [{ key, ok: false, kind: 'error' }] }); expect(existsSync(log)).toBe(false);
+  expect(await remindersApply(FAKE, '', [op, add(KEY2)])).toEqual({ ok: true, results: [{ key, ok: false, kind: 'error' }, { key: KEY2, ok: true }] }); expect(db().items).toHaveLength(3);
+});
+
+it.each([['không phải mảng', {}], ['quá nhiều', Array.from({ length: MAX_OPS + 1 }, () => add())]])('cả yêu cầu sai dạng thì không chạy helper: %s', async (_n, ops) => {
   const log = path.join(dir, 'log'); vi.stubEnv('FAKE_REMINDERS_LOG', log);
   expect(cleanOps(ops)).toBeNull(); expect(await remindersApply(FAKE, '', ops)).toEqual({ ok: false, kind: 'error' }); expect(existsSync(log)).toBe(false);
+});
+
+it('nửa emoji trong tên việc, tên ghi chú, danh sách: bỏ trước khi gửi, emoji đủ thì giữ', async () => {
+  const ops = [add(KEY, { title: 'Gửi 🎉 A\ud83c', notes: 'Từ cuộc họp “Họp 🎉\ud83c”' }), { op: 'update', key: KEY, title: 'B\udf89' }];
+  expect(cleanOps(ops)!.ops).toMatchObject([{ title: 'Gửi 🎉 A', notes: 'Từ cuộc họp “Họp 🎉”' }, { title: 'B' }]);
+  expect(await remindersApply(FAKE, 'L\ud83c', ops)).toMatchObject({ ok: true, results: [{ kind: 'list' }, { kind: 'missing' }] });
+  expect(await remindersApply(FAKE, '', ops)).toMatchObject({ ok: true, results: [{ ok: true }, { ok: true }] }); expect(JSON.stringify(db())).not.toMatch(/\\ud[89a-f]/i);
 });
 
 it('trạng thái quyền; chỉ ask đổi quyền', async () => {
