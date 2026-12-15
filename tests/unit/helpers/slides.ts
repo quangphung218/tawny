@@ -58,4 +58,11 @@ export function real(name: string): Img {
   return new Uint8Array(FRAMES.subarray(i * SIZE, (i + 1) * SIZE));
 }
 /** Dải 4 khung mặt người ở chỗ trống bên phải của cửa sổ họp (khung meet). pose: tư thế, cùng số là ngồi yên. */
-export function besideFaces(g: Img, pose: number): Img { const out = g.slice(); for (let k = 0; k < 4; k++) face(out, 267, 12 + k * 37, 50, 35, k + 1, pose); return out; }
+export function besideFaces(g: Img, pose: number): Img {
+  let strip = strips.get(pose);
+  if (!strip) { strip = blank(0); for (let k = 0; k < 4; k++) face(strip, 267, 12 + k * 37, 50, 35, k + 1, pose); strips.set(pose, strip); }
+  const out = g.slice();
+  for (let k = 0; k < 4; k++) for (let y = 12 + k * 37; y < 47 + k * 37; y++) out.set(strip.subarray(y * FRAME_W + 267, y * FRAME_W + 317), y * FRAME_W + 267);
+  return out;
+}
+const strips = new Map<number, Img>();

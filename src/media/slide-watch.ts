@@ -22,6 +22,8 @@ const COLS = FRAME_W / CELL;
 const ROWS = FRAME_H / CELL;
 const N = COLS * ROWS;
 const PX = CELL * CELL;
+/** Điểm ảnh đầu tiên của mỗi ô */
+const START = Int32Array.from({ length: N }, (_, c) => Math.floor(c / COLS) * CELL * FRAME_W + (c % COLS) * CELL);
 
 /** Độ lệch trung bình (0..255) để coi một ô là đã đổi */
 const CELL_DIFF = 10;
@@ -87,20 +89,24 @@ function analyse(px: Uint8Array): Frame {
   for (const v of px) levels[v >> 2]++;
   for (let c = 0; c < N; c++) {
     let sum = 0; let sq = 0;
-    eachPx(c, i => { const v = px[i]; sum += v; sq += v * v; });
+    for (let y = 0, i = START[c]; y < CELL; y++, i += FRAME_W) for (let x = i; x < i + CELL; x++) { const v = px[x]; sum += v; sq += v * v; }
     mean[c] = sum / PX; std[c] = Math.sqrt(Math.max(0, sq / PX - mean[c] * mean[c]));
   }
   let top = 0; for (let i = 1; i < levels.length; i++) if (levels[i] > levels[top]) top = i;
   const bg = top * 4 + 2; const page = new Uint8Array(N);
-  for (let c = 0; c < N; c++) { let n = 0; eachPx(c, i => { if (Math.abs(px[i] - bg) < SAME_LEVEL) n++; }); if (n >= PX * PAGE) page[c] = 1; }
+  for (let c = 0; c < N; c++) {
+    let n = 0;
+    for (let y = 0, i = START[c]; y < CELL; y++, i += FRAME_W) for (let x = i; x < i + CELL; x++) if (Math.abs(px[x] - bg) < SAME_LEVEL) n++;
+    if (n >= PX * PAGE) page[c] = 1;
+  }
   return { px, mean, std, page, bg, plain: ((levels[top - 1] || 0) + levels[top] + (levels[top + 1] || 0)) / px.length };
 }
 function eachPx(c: number, fn: (i: number) => void) {
-  const x0 = (c % COLS) * CELL; const y0 = Math.floor(c / COLS) * CELL;
-  for (let y = y0; y < y0 + CELL; y++) for (let x = x0, i = y * FRAME_W + x0; x < x0 + CELL; x++, i++) fn(i);
+  for (let y = 0, i = START[c]; y < CELL; y++, i += FRAME_W) for (let x = i; x < i + CELL; x++) fn(x);
 }
 function changed(a: Frame, b: Frame, c: number): boolean {
-  let d = 0; eachPx(c, i => { d += Math.abs(a.px[i] - b.px[i]); });
+  const p = a.px; const q = b.px; let d = 0;
+  for (let y = 0, i = START[c]; y < CELL; y++, i += FRAME_W) for (let x = i; x < i + CELL; x++) d += Math.abs(p[x] - q[x]);
   return d / PX > CELL_DIFF;
 }
 /** Hai ô có hoạ tiết và cùng hoạ tiết đó (hệ số tương quan) */
