@@ -88,7 +88,7 @@ test('AS-01 bật từ menu +: mỗi slide một ảnh, slide hiện thêm dòng
   await expect(page.locator('.modal')).toContainText('Remember to tell everyone before you capture what they share.');
   await expect(page.locator('.modal .cap-src')).toHaveCount(1);
   await choose(page);
-  await expect(button(page)).toHaveText(/Capturing slides · 0/);
+  await expect(button(page)).toHaveAccessibleName(/Capturing slides · 0/);
   await expect(button(page)).toHaveAttribute('aria-pressed', 'true');
   expect((await answers(r)).at(-1)).toEqual({ id: 'window:42:0', audio: null });
   // Số ảnh đọc được ở nút, không nằm trong vùng aria-live nào
@@ -107,14 +107,14 @@ test('AS-01 bật từ menu +: mỗi slide một ảnh, slide hiện thêm dòng
   expect(await page.evaluate(() => (document.activeElement as HTMLElement)?.dataset.action)).toBe('shot-del');
   await slide(page, 1); await page.waitForTimeout(8000);
   expect(await shots(page, id)).toHaveLength(2);
-  await expect(button(page)).toHaveText(/Capturing slides · 2/);
+  await expect(button(page)).toHaveAccessibleName(/Capturing slides · 2/);
   await expect(page.locator('.media-preview .media-shot img[src^="blob:"]')).toHaveCount(2);
   // Âm thanh của máy vẫn đang thu
   expect(helperAlive()).toBe(true);
 
   // Tạm dừng ghi: slide mới không được chụp; ghi tiếp thì chụp
   await page.locator('.rec-toolbar [data-action="rec-toggle-pause"]').click();
-  await expect(button(page)).toHaveText(/Slide capture paused/);
+  await expect(button(page)).toHaveAccessibleName(/Slide capture paused/);
   await slide(page, 3); await page.waitForTimeout(7000);
   expect(await shots(page, id)).toHaveLength(2);
   await page.locator('.rec-toolbar [data-action="rec-toggle-pause"]').click();
@@ -155,13 +155,13 @@ test('AS-02 bật ở Cài đặt: bắt đầu ghi là hỏi cửa sổ; cửa 
   await choose(page);
   await expect(page.locator('#toast-root .toast-error')).toContainText('Could not capture slides from this window');
   expect((await answers(r)).at(-1)).toBeNull();
-  await expect(button(page)).toHaveText(/^Capture slides/);
+  await expect(button(page)).toHaveAccessibleName(/^Capture slides/);
 
   await r.app.evaluate(() => { (globalThis as any).__windows = ['window:42:0']; });
   await button(page).click(); await choose(page);
   await expect.poll(() => shots(page, id).then(s => s.length), { timeout: 15_000 }).toBe(1);
   await page.evaluate(() => { const tr = (window as any).__streams.at(-1).getVideoTracks()[0]; tr.stop(); tr.dispatchEvent(new Event('ended')); });
-  await expect(button(page)).toHaveText(/Slide capture stopped · 1/);
+  await expect(button(page)).toHaveAccessibleName(/Slide capture stopped · 1/);
   await expect(page.locator('#toast-root')).toContainText('The recording continues.');
   await slide(page, 2); await page.waitForTimeout(6000);
   expect(await shots(page, id)).toHaveLength(1);

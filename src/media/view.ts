@@ -9,7 +9,7 @@ import type { Note } from '../data/types';
 import { t } from '../i18n';
 import { confirmModal } from '../overlays/modal';
 import { pickCaptureSource } from './picker';
-import { addMedia, addShot, hasPreview, removeShots, IMAGE_TYPES, mediaRefs, mediaURL, mediaUsage, mermaidBlocks } from './store';
+import { addMedia, addShot, hasPreview, removeShots, IMAGE_TYPES, mediaRefs, mediaURL, mediaUsage, mermaidBlocks, slideOf } from './store';
 
 /* ---------- Ảnh và sơ đồ trong ghi chú (#58): khung xem trước dưới ô ghi chú tay, dán/kéo thả ảnh, chụp màn hình ----------
    Khung xem trước chỉ có khi ghi chú có ảnh, ảnh chụp hay khối ```mermaid, nên màn ghi chú của dữ liệu mẫu không đổi. */
@@ -154,15 +154,23 @@ export async function onDesktopShot(r: { ok: true; png: Uint8Array } | { ok: fal
 /** Nút xoá trên từng ảnh chụp, clip */
 export function confirmDeleteShot(n: Note, id: string) {
   const s = (n.shots || []).find(x => x.id === id); if (!s) return;
+  // Trong lúc hộp hỏi đang mở, slide có thể hiện thêm dòng và ảnh được thay bằng bản mới: xoá theo mã slide, không theo id ảnh
+  const key = slideOf(s);
   const clipShot = s.kind === 'video'; const time = fmtTimer(s.t);
-  confirmModal({ title: t(clipShot ? 'media.del.clipTitle' : 'media.del.title'), text: t(clipShot ? 'media.del.clipText' : 'media.del.text', { time }), okLabel: t('media.del.ok'), danger: true, onOk() { afterDelete(n, removeShots(n, x => x.id === id)); } });
+  confirmModal({ title: t(clipShot ? 'media.del.clipTitle' : 'media.del.title'), text: t(clipShot ? 'media.del.clipText' : 'media.del.text', { time }), okLabel: t('media.del.ok'), danger: true, onOk() { removeAndFocus(n, x => slideOf(x) === key); } });
 }
 /** Xoá mọi ảnh tự chụp của ghi chú (#266); ảnh chụp tay và clip ở lại */
 export function confirmClearAuto(n: Note) {
   const count = (n.shots || []).filter(s => s.auto).length; if (!count) return;
-  confirmModal({ title: t('media.auto.clearTitle'), text: t('media.auto.clearText', { count }), okLabel: t('media.auto.clear'), danger: true, onOk() { afterDelete(n, removeShots(n, s => !!s.auto)); } });
+  confirmModal({ title: t('media.auto.clearTitle'), text: t('media.auto.clearText', { count }), okLabel: t('media.auto.clear'), danger: true, onOk() { removeAndFocus(n, s => !!s.auto); } });
 }
-function afterDelete(n: Note, count: number) { if (!count) return; refreshPreview(n); toast(t('media.del.done'), 'info', 1800); }
+/** Xoá rồi đưa focus tới nút xoá của ảnh kế tiếp, không có thì ảnh trước, hết ảnh thì ô ghi chú: nút vừa bấm không còn */
+function removeAndFocus(n: Note, which: (s: NonNullable<Note['shots']>[number]) => boolean) {
+  const at = (n.shots || []).findIndex(which); if (!removeShots(n, which)) return;
+  refreshPreview(n); toast(t('media.del.done'), 'info', 1800);
+  const left = $$('.media-preview [data-action="shot-del"]');
+  (left[Math.min(at, left.length - 1)] || $('#notes-area'))?.focus();
+}
 
 /* ---------- Quay màn hình ngắn (#58): tối đa CLIP_MAX_S giây, WebM, chỉ hình (không âm thanh), gắn mốc giây như ảnh chụp ----------
    Bấm nút lần nữa để dừng. Tự dừng khi đủ thời lượng, khi người dùng dừng chia sẻ màn hình, khi bản ghi của ghi chú dừng. */

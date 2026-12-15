@@ -1,48 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { createSlideWatch, FRAME_H, FRAME_W, PHOTO_MAX, toGray } from '../../src/media/slide-watch';
+import { blank, face, gallery, hold, pointer, rng, set, slide, text, W_SHARE, withStrip, type Img } from './helpers/slides';
 
 /* #266 So khung hình cho tự chụp slide, trên các chuỗi ảnh giả dựng bằng điểm ảnh xám 320×180, mỗi khung là một nhịp (1 giây).
    Số ảnh giữ lại của từng chuỗi ghi trong bảng của PR. */
-
-type Img = Uint8Array;
-const rng = (seed: number) => () => { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 2 ** 32; };
-const blank = (level = 245): Img => new Uint8Array(FRAME_W * FRAME_H).fill(level);
-const set = (g: Img, x: number, y: number, v: number) => { if (x >= 0 && y >= 0 && x < FRAME_W && y < FRAME_H) g[y * FRAME_W + x] = Math.max(0, Math.min(255, v)); };
-function rect(g: Img, x: number, y: number, w: number, h: number, v: number) { for (let j = y; j < y + h; j++) for (let i = x; i < x + w; i++) set(g, i, j, v); return g; }
-/** Một dòng chữ: nét đậm nhạt theo từng ký tự, cao h điểm ảnh. Cùng seed là cùng chữ. */
-function text(g: Img, x: number, y: number, w: number, seed: number, ink = 40, h = 5) {
-  const r = rng(seed); const bg = g[y * FRAME_W + x];
-  for (let i = x; i < x + w; i++) for (let j = y; j < y + h; j++) if (r() < 0.45) set(g, i, j, Math.round(bg + (ink - bg) * (0.6 + 0.4 * r())));
-  return g;
-}
-/** Slide: tiêu đề và các dòng, vùng slide rộng W (chừa dải khung mặt người khi W < FRAME_W) */
-function slide(id: number, lines = 4, W = FRAME_W, level = 245) {
-  const g = blank(level); const ink = level > 128 ? 40 : 230;
-  text(g, 20, 14, Math.round(W * 0.6), id * 100 + 1, ink, 9);
-  for (let i = 0; i < lines; i++) text(g, 28, 44 + i * 24, Math.round(W * (0.5 + ((id + i) % 3) * 0.1)), id * 100 + 10 + i, ink);
-  return g;
-}
-/** Khung mặt người: nền phòng đứng yên, đầu và vai dịch chỗ và đổi sáng mỗi nhịp */
-function face(g: Img, x: number, y: number, w: number, h: number, who: number, t: number, move = 1) {
-  const room = rng(who * 7 + 3); const m = rng(who * 1000 + t * 17 + 5);
-  const base = 70 + room() * 80;
-  for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) set(g, x + i, y + j, base + (i / w) * 50 + (j / h) * 20 + m() * 3);
-  const cx = x + w / 2 + (m() - 0.5) * w * 0.22 * move; const cy = y + h * 0.42 + (m() - 0.5) * h * 0.14 * move; const rx = w * 0.17; const ry = h * 0.27; const skin = 150 + room() * 60;
-  for (let j = y; j < y + h; j++) for (let i = x; i < x + w; i++) {
-    if (((i - cx) / rx) ** 2 + ((j - cy) / ry) ** 2 < 1) set(g, i, j, skin + Math.sin(i * 0.9) * 14 + Math.cos(j * 0.8) * 14);
-    else if (j > cy + ry && Math.abs(i - cx) < w * 0.32) set(g, i, j, 60 + (who * 37) % 90);
-  }
-  return g;
-}
-const STRIP = 64;
-const W_SHARE = FRAME_W - STRIP;
-function withStrip(g: Img, t: number, move = 1) { for (let k = 0; k < 4; k++) face(g, W_SHARE + 2, 2 + k * 45, STRIP - 4, 41, k + 1, t, move); return g; }
-function gallery(t: number, cols = 3, rows = 3, move = 1) {
-  const g = blank(32); const w = Math.floor(FRAME_W / cols); const h = Math.floor(FRAME_H / rows);
-  for (let k = 0; k < cols * rows; k++) face(g, (k % cols) * w + 2, Math.floor(k / cols) * h + 2, w - 4, h - 4, k + 1, t, move);
-  return g;
-}
-const pointer = (g: Img, x: number, y: number) => { rect(g, x, y, 3, 4, 10); return g; };
 
 /** Chạy chuỗi khung, trả số ảnh giữ lại, số lần thay, và các khung đang được giữ */
 function run(frames: Img[], w = createSlideWatch()) {
@@ -50,7 +11,6 @@ function run(frames: Img[], w = createSlideWatch()) {
   for (const f of frames) { const v = w.push(f); if (v.do === 'keep') images.push(f); else if (v.do === 'replace') { images[v.index] = f; replaced++; } }
   return { images, replaced, kept: images.length };
 }
-const hold = (n: number, fn: (t: number) => Img, from = 0) => Array.from({ length: n }, (_, i) => fn(from + i));
 
 describe('một slide', () => {
   it('slide đứng yên 5 phút: đúng 1 ảnh', () => { expect(run(hold(300, () => slide(1))).kept).toBe(1); });

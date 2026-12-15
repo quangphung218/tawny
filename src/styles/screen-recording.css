@@ -25,14 +25,23 @@
 .rec-stop-short { display: none; }
 .rec-after { margin: var(--g1, 8px) 0 0; color: var(--ink-2); font-size: var(--t-meta, 13px); }
 
-/* Tự chụp slide (#266): trạng thái và số ảnh; khổ hẹp chỉ còn số ảnh */
+/* Tự chụp slide (#266): biểu tượng theo trạng thái, chữ, số ảnh. Thiếu chỗ thì chữ bị cắt trước, số ảnh không bao giờ bị cắt.
+   Dạng gọn (biểu tượng và số) theo bề rộng của chính thanh, vì thanh bên chiếm chỗ của cửa sổ. */
+.rec-toolbar { container: rec-bar / inline-size; }
+.rec-toolbar .btn-icon { flex: none; }
 .rec-toolbar .rec-auto { min-width: 0; }
-.rec-toolbar .rec-auto-text { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-variant-numeric: tabular-nums; }
-.rec-toolbar .rec-auto-n { display: none; }
-.rec-toolbar .rec-auto[aria-pressed="true"] { color: var(--ink); }
-@media (max-width: 900px) {
-  .rec-toolbar .rec-auto-text { position: absolute; width: 1px; height: 1px; clip-path: inset(50%); }
-  .rec-toolbar .rec-auto-n { display: inline; }
+.rec-auto-ic, .rec-auto-n { flex: none; display: inline-flex; font-variant-numeric: tabular-nums; }
+.rec-auto-n:empty { display: none; }
+.rec-auto-text { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rec-toolbar .rec-auto[aria-pressed="true"], .recbar .rec-auto[aria-pressed="true"] { color: var(--ink); background: var(--surface-2); }
+.rec-auto:has([data-icon="alert"], [data-icon="x"]) { color: var(--danger); }
+.recbar .rec-auto { flex: none; }
+.recbar .rec-auto-text { display: none; }
+.recbar:has(.rec-auto:not([hidden])) { width: min(640px, calc(100vw - 32px)); }
+@container rec-bar (max-width: 700px) { .rec-auto { flex: none; } .rec-auto-text { display: none; } }
+@container rec-bar (max-width: 940px) { .rec-clip:not([hidden]) ~ .rec-auto { flex: none; } .rec-clip:not([hidden]) ~ .rec-auto .rec-auto-text { display: none; }
+  .rec-toolbar [data-action="rec-mark"]:has(~ .rec-clip:not([hidden])) .btn-text, .rec-clip:not([hidden]) ~ .rec-stop .rec-stop-long { display: none; }
+  .rec-clip:not([hidden]) ~ .rec-stop .rec-stop-short { display: inline; }
 }
 
 /* ---------- Ô ghi chú khi đang ghi: dấu đánh dấu ngay trên ô (nền trơn ở mọi lúc: screen-note.css) ---------- */
@@ -67,5 +76,12 @@
   .pc-sheet .pc-quote { flex-direction: column; align-items: stretch; }
   .pc-sheet .pc-quote .btn { align-self: flex-start; }
 }
-/* Thanh nổi ở màn khác: cửa sổ hẹp không đủ chỗ cho cả nút tự chụp lẫn tên ghi chú và đồng hồ. Thanh trong ghi chú vẫn có nút này. */
-@media (max-width: 480px) { .recbar .rec-auto { display: none; } }
+/* Thanh nổi ở cửa sổ hẹp: đủ chỗ cho đồng hồ, biểu tượng tự chụp và bốn nút. Số ảnh có trong title và ở thanh trong ghi chú. */
+@media (max-width: 480px) {
+  .recbar:has(.rec-auto:not([hidden])) { width: calc(100vw - 24px); gap: 4px; padding-left: var(--s3); }
+  .recbar .rec-auto { padding-inline: 8px; }
+  .recbar .rec-auto-n, .recbar:has(.rec-auto:not([hidden])) .lvl { display: none; }
+  /* Thanh trong ghi chú: Dừng ghi xuống hàng hai, các nút khác giữ cỡ */
+  .rec-toolbar:has(.rec-auto:not([hidden])) { flex-wrap: wrap; }
+  .rec-toolbar:has(.rec-auto:not([hidden])) .rec-stop { margin-left: auto; }
+}

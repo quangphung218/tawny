@@ -100,6 +100,8 @@ export async function addShot(noteId: string, blob: Blob, at: number, caption: s
 /** Bỏ mọi ảnh chụp và clip khỏi ghi chú: chữ đọc từ ảnh đi theo, phần tóm tắt dở đã dùng chữ đó cũng bỏ */
 export function dropShots(n: Note) { if (n.shots) { delete n.shots; delete n.chunkCache; } }
 
+/** Mã không đổi của ảnh: id đổi khi ảnh tự chụp được thay bằng bản đủ dòng hơn, mã này thì không */
+export const slideOf = (s: { id: string; slide?: string }) => s.slide || s.id;
 /** Thay ảnh tự chụp oldId bằng bản mới của cùng slide (#266), giữ mốc giây cũ. Ảnh cũ đã bị người dùng xoá thì không lưu gì, trả null. */
 export async function replaceShot(noteId: string, oldId: string, blob: Blob, caption: (at: number) => string): Promise<string | null> {
   const find = () => noteById(noteId)?.shots?.find((s: { id: string; auto?: true }) => s.id === oldId && s.auto);
@@ -107,7 +109,7 @@ export async function replaceShot(noteId: string, oldId: string, blob: Blob, cap
   const id = await addMedia({ id: noteId }, blob, { caption: caption(old.t), t: old.t });
   if (!find()) { await MediaDB.del(id).catch(() => {}); return null; }
   const n = noteById(noteId)!;
-  n.shots = n.shots!.map(s => (s.id === oldId ? { id, t: s.t, auto: true as const } : s)); delete n.chunkCache;
+  n.shots = n.shots!.map(s => (s.id === oldId ? { id, t: s.t, auto: true as const, slide: slideOf(s) } : s)); delete n.chunkCache;
   if (save()) void dropUnused([oldId]);
   return id;
 }
