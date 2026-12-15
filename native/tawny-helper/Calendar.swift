@@ -82,7 +82,7 @@ enum CalendarEvents {
           "end": iso.string(from: ev.endDate),
           "allDay": ev.isAllDay,
           "calendar": ev.calendar?.title ?? "",
-          "attendees": (ev.attendees ?? []).compactMap { $0.name }.filter { !$0.isEmpty },
+          "attendees": (ev.attendees ?? []).filter { !$0.isCurrentUser }.compactMap { $0.name }.filter { !$0.isEmpty },
         ]
       }
     emitJSON(["ok": true, "calendars": calendars.count, "events": events])

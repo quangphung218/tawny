@@ -309,7 +309,7 @@ Nếu chưa chọn model tóm tắt, app hiện hộp "Chưa chọn model tóm t
 
 Để xem lại trước khi xử lý, tắt **Tự xử lý sau khi ghi** ở **Cài đặt** › **Ghi chú**. Khi đó, sau khi dừng ghi, hộp **Xem lại bản ghi** hiện ra:
 
-- **Ai đã nói?**: đặt tên cho từng người nói.
+- **Ai đã nói?**: đặt tên cho từng người nói. App gợi ý tên từ lịch và từ ghi chú khác.
 - **Giữ file ghi âm?**: chọn **Giữ file** để nghe lại. Chọn **Chỉ giữ lời thoại** để xoá file cho đỡ tốn bộ nhớ.
 - Bấm **Lưu**, hoặc **Lưu và tóm tắt**.
 
@@ -408,6 +408,8 @@ Mở một ghi chú. Khung **Lời thoại** nằm bên phải. Trên màn hẹp
 - Nút sao chép cạnh tiêu đề khung: sao chép toàn bộ lời thoại.
 
 Để đổi tên người nói, bấm nút ba chấm (Tuỳ chọn khác của ghi chú) › **Đặt tên người nói**. Menu đó cũng có **Xoá lời thoại**.
+
+Ô tên gợi ý người dự họp trong lịch trước, rồi tới tên bạn đã đặt ở ghi chú khác. Bấm phím mũi tên xuống để mở danh sách, hoặc gõ để lọc. Bạn vẫn gõ được tên mới.
 
 ### Ai nói câu nào
 

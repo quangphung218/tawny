@@ -271,7 +271,7 @@ You can continue to work, or click **Cancel**. If you have no summary model, the
 
 To review the recording first, turn off **Process after recording** in **Settings › Templates**. Then **Review recording** opens when you stop. Do these steps:
 
-1. Name each speaker.
+1. Name each speaker. Tawny suggests names from the calendar event and your other notes.
 2. Choose **Keep file** or **Keep transcript only**.
 3. Click **Save** or **Save and summarise**.
 
@@ -356,6 +356,8 @@ Open a note. The **Transcript** panel is on the right. In a narrow window, click
   - If the language is wrong, click **Transcribe again in English** or **Transcribe again in Vietnamese**.
 - Tawny removes lines that whisper often writes by mistake on silence or noise. These include YouTube outros ("Thanks for watching", "subscribe to the channel"), sound labels such as "[Music]", and lines with only punctuation.
 - To rename speakers, open the **⋯** menu of the note and choose **Name speakers**. **Delete transcript** is in the same menu.
+  - The name fields suggest the people in the calendar event first, then names from your other notes.
+  - Press the down arrow key to open the list, or type to filter it. You can also type a new name.
 
 ### Speaker labels and separation
 

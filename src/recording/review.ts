@@ -5,6 +5,7 @@ import { toast } from '../core/toast';
 import { enhance } from '../ai/summary';
 import { personName, whoName } from '../data/query';
 import { save, saved, saveResult } from '../data/save';
+import { refreshSpeakerNameList, speakerNameList } from '../data/speaker-names';
 import { closeModal, openModal } from '../overlays/modal';
 import { render } from '../router';
 import { audioExt, dropAudio } from './files';
@@ -21,7 +22,13 @@ const defaultName = (id, n?) => id === OTHER_SPEAKER ? OTHER_NAME : custom(id) &
 function speakerFields(n) {
   const speakers = [...new Set(n.transcript.map(l => l[0]))] as string[];
   const count = id => n.transcript.filter(l => l[0] === id).length;
-  return speakers.length ? `<fieldset class="pc-group"><legend>${t('recording.review.who')}</legend><p class="small muted">${t('recording.review.whoHint')}</p><div class="spk-grid">${speakers.map(id => `<div class="field"><label for="spk-${esc(id)}">${esc(defaultName(id, n))} · ${t('recording.segments', { count: count(id) })}</label><input class="input" id="spk-${esc(id)}" data-spk="${esc(id)}" value="${esc(whoName(n, id))}" maxlength="40"></div>`).join('')}</div></fieldset>` : '';
+  const names = speakerNameList(n);
+  return speakers.length ? `<fieldset class="pc-group"><legend>${t('recording.review.who')}</legend><p class="small muted">${t('recording.review.whoHint')}</p><div class="spk-grid">${speakers.map(id => `<div class="field"><label for="spk-${esc(id)}">${esc(defaultName(id, n))} · ${t('recording.segments', { count: count(id) })}</label><input class="input" id="spk-${esc(id)}" data-spk="${esc(id)}" value="${esc(whoName(n, id))}" maxlength="40"${names.attr}></div>`).join('')}</div>${names.html}</fieldset>` : '';
+}
+/** Đặt tên ở một ô thì gợi ý của các ô còn lại xếp tên đó xuống cuối. Gán onchange (không addEventListener): hộp đổi tại chỗ giữ node cũ */
+function wireSpeakerFields(root: HTMLElement, n) {
+  const grid = root.querySelector<HTMLElement>('.spk-grid');
+  if (grid) grid.onchange = () => refreshSpeakerNameList(n, Array.from(grid.querySelectorAll<HTMLInputElement>('[data-spk]'), i => i.value));
 }
 /** Áp tên trong các ô [data-spk] vào n.speakers; tên đổi thì bản tóm tắt từng phần đã nhớ (ai/summary.ts) không còn đúng */
 function applySpeakerNames(n) {
@@ -36,7 +43,8 @@ function applySpeakerNames(n) {
 /** Hộp Người nói (#153): chỉ đổi tên, mở được cả khi ghi chú không còn file ghi âm */
 export function speakersModal(n) {
   openModal({ title: t('recording.speakers.title'), size: 'modal-lg', body: `<div class="review od-stack" style="--od-gap:20px">${speakerFields(n)}</div>`,
-    foot: `<button class="btn" data-action="close-modal">${t('common.cancel')}</button><button class="btn btn-primary" data-action="speakers-save" data-note="${esc(n.id)}">${t('common.save')}</button>` });
+    foot: `<button class="btn" data-action="close-modal">${t('common.cancel')}</button><button class="btn btn-primary" data-action="speakers-save" data-note="${esc(n.id)}">${t('common.save')}</button>`,
+    onOpen: root => wireSpeakerFields(root, n) });
 }
 export function speakersSave(n) {
   applySpeakerNames(n); save(); closeModal(); render(); toast(t('recording.speakers.saved'), 'success');
@@ -57,7 +65,8 @@ export function reviewModal(n) {
         <label class="option-card src-card"><input class="sr-only" type="radio" name="rv-keep" value="drop" data-action="radio-card"><strong>${t('recording.review.drop')}</strong><span>${t('recording.review.dropSub')}</span></label>
       </div></fieldset>
     </div>`,
-    foot: `<button class="btn" data-action="review-save" data-note="${esc(n.id)}" data-then="none">${t('common.save')}</button><button class="btn btn-primary" data-action="review-save" data-note="${esc(n.id)}" data-then="enhance" ${n.raw.trim() || n.transcript.length || n.tsource === 'whisper-pending' ? '' : 'aria-disabled="true"'}>${icon('sparkles', 'icon icon-sm')}${t('recording.review.saveSummarize')}</button>` });
+    foot: `<button class="btn" data-action="review-save" data-note="${esc(n.id)}" data-then="none">${t('common.save')}</button><button class="btn btn-primary" data-action="review-save" data-note="${esc(n.id)}" data-then="enhance" ${n.raw.trim() || n.transcript.length || n.tsource === 'whisper-pending' ? '' : 'aria-disabled="true"'}>${icon('sparkles', 'icon icon-sm')}${t('recording.review.saveSummarize')}</button>`,
+    onOpen: root => wireSpeakerFields(root, n) });
 }
 export function reviewSave(n, then) {
   applySpeakerNames(n);
