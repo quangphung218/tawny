@@ -18,7 +18,7 @@ describe('người làm của việc', () => {
     ['James', '', ['James Reed'], 'James Reed'], ['Carmen', '', ['Carmen'], 'Carmen'], ['Anna', 'Quang', ['Ann', 'Anna'], 'Anna'],
     ['Ben', 'Quang', ['Ben Carter'], 'Ben Carter'], ['Mr. Carter', 'Quang', ['Ben Carter'], 'Ben Carter'], ['Me', '', ['James'], 'me'], ['I', 'Quang', ['Minh'], 'me'],
     // vi
-    ['Minh', 'Quang', ['Trần Minh'], 'Trần Minh'], ['anh Minh', 'Quang', ['Trần Minh'], 'Trần Minh'], ['TRẦN MINH', 'Quang', ['Trần Minh'], 'Trần Minh'],
+    ['Minh', 'Quang', ['Trần Minh'], 'Trần Minh'], ['anh Minh', 'Quang', ['Trần Minh'], 'Trần Minh'], ['anh Minh', 'Tuấn Anh', ['Trần Minh'], 'Trần Minh'], ['anh Minh', 'Quang', ['Lan Anh', 'Trần Minh'], 'Trần Minh'], ['TRẦN MINH', 'Quang', ['Trần Minh'], 'Trần Minh'],
     ['Hoàng', 'Hoà', ['Lê Hoàng'], 'Lê Hoàng'], ['Thanh An', 'An', ['Thanh An'], 'Thanh An'], ['Trần Minh', 'Quang Minh', ['Trần Minh'], 'Trần Minh'],
     ['Trần Minh'.normalize('NFD'), 'Quang', ['Trần Minh'], 'Trần Minh'],
     // Không khớp ai: về người dùng như trước

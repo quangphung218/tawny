@@ -7,7 +7,7 @@ import { blankNote, noteById, uid } from '../data/query';
 import { noteWritten } from '../data/notes-store';
 import { saveResult } from '../data/save';
 import { confirmModal } from '../overlays/modal';
-import { dropAudio } from '../recording/files';
+import { detachAudio } from '../recording/files';
 import { genericScript } from '../recording/live';
 import { go, render, route } from '../router';
 import { announceFirstRun, firstRunStep } from '../screens/first-run';
@@ -106,13 +106,15 @@ export async function importAudio(file, opts: { target?: string | null; batch?: 
     if (!n) { n = blankNote(file.name.replace(/\.[^.]+$/, '').slice(0, 80) || t('transcript.import.defaultTitle')); state.notes.unshift(n); }
     // Ghi chú đang chép lời file cũ (chạy nền, #223): huỷ lượt đó, lời thoại của file cũ không ghi vào file mới
     if (whisperRunning(n.id)) await whisperCancel(n.id);
-    dropAudio(n); const id = uid('a');
+    const id = uid('a');
     try { await AudioDB.put(id, blob); } catch (e) { toast(importFailText(), 'error', 4500); return null; }
+    // File mới đã nằm trong kho rồi mới bỏ file cũ: kho đầy thì ghi chú giữ nguyên bản ghi đang có
+    const dropOld = detachAudio(n);
     n.audio = { id, mime, size: blob.size, duration, createdAt: Date.now(), imported: true, name: file.name };
     const script = genericScript(); const step = duration ? Math.max(4, Math.floor(duration / script.length)) : 20;
     n.marks = []; n.duration = Math.max(1, Math.round(duration / 60));
     if (usesWhisper()) { n.transcript = []; n.tsource = 'whisper-pending'; } else { n.transcript = script.map((l, i) => [l[0], l[1], i * step]); n.tsource = 'import'; }
-    saveResult(); if (replacing) void scrubStorage(); firstRunStep('record', n.id);
+    saveResult(); dropOld(); if (replacing) void scrubStorage(); firstRunStep('record', n.id);
     if (opts.batch) { render(); return n.id; }
     if (route().name === 'note' && route().arg.split('?')[0] === n.id) render(); else go('note/' + n.id);
     announceFirstRun();
@@ -189,11 +191,11 @@ export async function importTranscriptFile(file, opts: { target?: string | null;
   const run = (): string => {
     if (!n) { n = blankNote(file.name.replace(/\.[^.]+$/, '').slice(0, 80) || t('transcript.import.defaultTitle')); state.notes.unshift(n); }
     // File ghi âm cũ không còn khớp lời thoại mới: bỏ (như khi nhập file ghi âm thay bản cũ)
-    dropAudio(n);
+    const dropOld = detachAudio(n);
     n.transcript = parsed.lines; n.speakers = parsed.speakers; n.tsource = 'file'; n.transcriptFile = { name: file.name, at: Date.now() };
     n.marks = []; delete n.whisper; delete n.whisperQueue;
     n.duration = Math.max(1, Math.round(parsed.end / 60));
-    saveResult(); if (replacing) void scrubStorage(); firstRunStep('record', n.id);
+    saveResult(); dropOld(); if (replacing) void scrubStorage(); firstRunStep('record', n.id);
     if (opts.batch) { render(); return n.id; }
     if (route().name === 'note' && route().arg.split('?')[0] === n.id) render(); else go('note/' + n.id);
     announceFirstRun();

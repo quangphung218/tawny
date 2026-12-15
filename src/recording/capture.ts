@@ -22,7 +22,7 @@ import { usesWhisper } from '../transcript/whisper';
 import { ensureLiveMic, getMic, listMics, micErrKind, micPermState, needCheck, perm, stopStream } from './devices';
 import { keepDraft, settleDraft } from './draft';
 import { micProblemModal, permExplainModal } from './errors';
-import { audioExt, dropAudio, pickMime } from './files';
+import { audioExt, detachAudio, pickMime } from './files';
 import { appendLine, scheduleLine, showInterim } from './live';
 import { liveOn, startLiveTap, stopLiveTap } from './live-tap';
 import { type LiveResult, markLiveTail, mergeTurns } from '../transcript/live';
@@ -48,7 +48,7 @@ export const media: Record<string, any> = { stream: null, recorder: null, chunks
 
 function askReplace(n, then) {
   if (!n.audio && !n.transcript.length) { then(); return; }
-  confirmModal({ title: n.audio ? t('recording.replace.overwriteTitle') : t('recording.replace.newTitle'), text: (n.audio ? t('recording.replace.overwriteText', { title: esc(n.title), duration: fmtTimer(n.audio.duration) }) : t('recording.replace.newText', { count: n.transcript.length })) + (editedCount(n) ? ' ' + t('transcript.edit.lostOnRecord', { count: editedCount(n) }) : ''), okLabel: t('recording.replace.ok'), onOk() { dropAudio(n); n.transcript = []; n.tsource = null; n.duration = 0; save(); void scrubStorage(); then(); } });
+  confirmModal({ title: n.audio ? t('recording.replace.overwriteTitle') : t('recording.replace.newTitle'), text: (n.audio ? t('recording.replace.overwriteText', { title: esc(n.title), duration: fmtTimer(n.audio.duration) }) : t('recording.replace.newText', { count: n.transcript.length })) + (editedCount(n) ? ' ' + t('transcript.edit.lostOnRecord', { count: editedCount(n) }) : ''), okLabel: t('recording.replace.ok'), onOk() { const dropOld = detachAudio(n); n.transcript = []; n.tsource = null; n.duration = 0; save(); dropOld(); void scrubStorage(); then(); } });
 }
 
 /* ---------- Cấu hình ghi âm ---------- */

@@ -1,16 +1,16 @@
 import { isDesktop } from '../config/platform';
 import { esc, icon } from '../core/dom';
 import { fmtBytes, fmtTimer } from '../core/format';
-import { state } from '../core/state';
+import { rec, state } from '../core/state';
 import { toast } from '../core/toast';
 import { AudioDB } from '../data/audio-db';
 import { downloadBlob, slug } from '../core/files';
 import { blankNote, noteById, uid } from '../data/query';
-import { save } from '../data/save';
+import { save, saved } from '../data/save';
 import { closeModal, openModal } from '../overlays/modal';
 import { go } from '../router';
 import { mascot } from '../shell/widgets';
-import { audioExt, dropAudio } from './files';
+import { audioExt, detachAudio } from './files';
 import { clearPending, PENDING_KEY, pendingPart } from './capture';
 import { t } from '../i18n';
 
@@ -41,8 +41,12 @@ export function recoverFailText() { return isDesktop() ? t('recording.recover.fa
 export async function recoverSave() {
   const { blob, meta } = recovery; if (!blob) return;
   let n = noteById(meta.noteId); if (!n) { n = blankNote(meta.title); state.notes.unshift(n); }
-  dropAudio(n); const id = uid('a');
+  const id = uid('a');
   try { await AudioDB.put(id, blob); } catch (e) { downloadBlob(`${slug(meta.title)}.${audioExt(meta.mime)}`, blob); toast(recoverFailText(), 'error', 5000); clearPending(); closeModal(); return; }
+  const dropOld = detachAudio(n);
   n.audio = { id, mime: blob.type || meta.mime, size: blob.size, duration: meta.seconds, createdAt: Date.now(), recovered: true };
-  clearPending(); recovery.blob = null; save(); closeModal(true); go('note/' + n.id); toast(t('recording.recover.done'), 'success');
+  recovery.blob = null; save(); dropOld();
+  // Lưu hỏng thì giữ bản ghi dở: lần mở app sau hỏi khôi phục lại. Không dùng whenSaved: chờ lâu thì có thể xoá bản ghi dở của lần ghi mới
+  void saved().then(ok => { if (ok && !rec.active) clearPending(); });
+  closeModal(true); go('note/' + n.id); toast(t('recording.recover.done'), 'success');
 }

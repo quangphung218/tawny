@@ -4,7 +4,7 @@ import { downloadBlob, slug } from '../core/files';
 import { state } from '../core/state';
 import { toast } from '../core/toast';
 import { AudioDB } from '../data/audio-db';
-import { save } from '../data/save';
+import { save, whenSaved } from '../data/save';
 import { t } from '../i18n';
 
 /* ---------- File ghi âm trong IndexedDB: URL để nghe, tải về, xoá ---------- */
@@ -17,6 +17,12 @@ export async function audioURL(id) {
 export function dropAudio(n) { if (!n || !n.audio) return; const id = n.audio.id; if (audioURLs[id]) { URL.revokeObjectURL(audioURLs[id]); delete audioURLs[id]; } AudioDB.del(id).catch(() => {}); delete n.audio; }
 /** Xoá file ghi âm của ghi chú đã xoá, trừ khi có ghi chú đang dùng file đó (vừa khôi phục từ bản sao lưu trong lúc chờ lưu) */
 export function dropGoneAudio(n) { if (n && n.audio && !state.notes.some(x => x.audio && x.audio.id === n.audio.id)) dropAudio(n); }
+/** Bỏ file ghi âm khỏi ghi chú ngay, nhưng chưa xoá file. Gọi hàm trả về sau save(): file chỉ bị xoá khi ghi chú không còn file đó đã nằm trên đĩa. */
+export function detachAudio(n): () => void {
+  if (!n || !n.audio) return () => {};
+  const old = { audio: n.audio }; delete n.audio;
+  return () => whenSaved(() => dropGoneAudio(old));
+}
 export function audioExt(mime) { return /mp4|m4a|aac/.test(mime) ? 'm4a' : /ogg/.test(mime) ? 'ogg' : /mpeg|mp3/.test(mime) ? 'mp3' : /wav/.test(mime) ? 'wav' : 'webm'; }
 function audioFileName(n) { return `${slug(n.title) || 'ghi-am'}-${n.date}.${audioExt(n.audio ? n.audio.mime : '')}`; }
 export function pickMime() { if (!window.MediaRecorder || !MediaRecorder.isTypeSupported) return ''; return ['audio/webm;codecs=opus', 'audio/webm', 'audio/mp4', 'audio/ogg;codecs=opus'].find(t => MediaRecorder.isTypeSupported(t)) || ''; }
@@ -30,8 +36,8 @@ export async function downloadAudio(n) {
 /* ---------- Tự xoá file ghi âm quá hạn ---------- */
 export function purgeOldAudio() {
   const d = recCfg().keepDays; if (!d) return;
-  const cut = Date.now() - d * 864e5; let k = 0;
+  const cut = Date.now() - d * 864e5; let k = 0; const drops: (() => void)[] = [];
   // Ghi chú chờ model chép lời (#56): file là bản duy nhất của cuộc họp, giữ tới khi chép lời xong
-  state.notes.forEach((n: any) => { if (n.audio && n.audio.createdAt && n.audio.createdAt < cut && !n.whisperQueue) { dropAudio(n); k++; } });
-  if (k) { save(); toast(t('recording.files.purged', { count: k, days: d }), 'info', 5000); }
+  state.notes.forEach((n: any) => { if (n.audio && n.audio.createdAt && n.audio.createdAt < cut && !n.whisperQueue) { drops.push(detachAudio(n)); k++; } });
+  if (k) { save(); drops.forEach(drop => drop()); toast(t('recording.files.purged', { count: k, days: d }), 'info', 5000); }
 }

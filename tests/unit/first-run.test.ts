@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, type MockInstance, vi } fr
 const saveFails = vi.hoisted(() => ({ on: false }));
 vi.mock('../../src/data/save', async orig => {
   const m = await orig<typeof import('../../src/data/save')>();
-  return { save: () => { if (saveFails.on) throw new Error('quota'); m.save(); }, saveResult: () => { if (saveFails.on) throw new Error('quota'); return m.saveResult(); }, saved: m.saved };
+  return { save: () => { if (saveFails.on) throw new Error('quota'); m.save(); }, saveResult: () => { if (saveFails.on) throw new Error('quota'); return m.saveResult(); }, saved: m.saved, whenSaved: m.whenSaved };
 });
 import { enhanceReal } from '../../src/ai/summary';
 import { AudioDB } from '../../src/data/audio-db';
@@ -24,6 +24,8 @@ import { clearableSample, clearSample, dropSampleAudio, firstRunDone, firstRunSt
 /** Bấm một nút có data-action như người dùng (đi qua bộ lắng nghe click duy nhất). */
 function click(el: Element | null) { expect(el).not.toBeNull(); onClick({ target: el, preventDefault() {} }); }
 function open(hash: string) { history.replaceState(null, '', hash); render(); }
+/** File ghi âm chỉ bị xoá sau khi chờ lưu (data/save.ts whenSaved) */
+const settle = async () => { for (let i = 0; i < 10; i++) await Promise.resolve(); };
 const $ = (s: string) => document.querySelector<HTMLElement>(s);
 const own = (id: string, extra: Record<string, any> = {}) => ({ ...makeNotes()[0], id, title: 'Họp của tôi', transcript: [], enhanced: null, raw: '', ...extra });
 
@@ -57,21 +59,21 @@ describe('first-run: clearSample và hoàn tác', () => {
     expect(state.settings).not.toHaveProperty('sampleCleared');
   });
 
-  it('ghi chú mẫu có ghi âm: bản sao giữ audio, chưa xoá file; dropSampleAudio xoá file của ghi chú chưa đưa về', () => {
+  it('ghi chú mẫu có ghi âm: bản sao giữ audio, chưa xoá file; dropSampleAudio xoá file của ghi chú chưa đưa về', async () => {
     const del = vi.spyOn(AudioDB, 'del').mockResolvedValue(undefined);
     state.notes[0].audio = { id: 'a1', mime: 'audio/webm', size: 1, duration: 1, createdAt: 0 };
     const removed = clearSample();
     expect(removed[0].note.audio?.id).toBe('a1');
     expect(del).not.toHaveBeenCalled();
-    dropSampleAudio(removed);
+    dropSampleAudio(removed); await settle();
     expect(del).toHaveBeenCalledWith('a1');
   });
 
-  it('dropSampleAudio bỏ qua ghi chú đã được hoàn tác', () => {
+  it('dropSampleAudio bỏ qua ghi chú đã được hoàn tác', async () => {
     const del = vi.spyOn(AudioDB, 'del').mockResolvedValue(undefined);
     state.notes[0].audio = { id: 'a1', mime: 'audio/webm', size: 1, duration: 1, createdAt: 0 };
     const removed = clearSample();
-    restoreSample(removed); dropSampleAudio(removed);
+    restoreSample(removed); dropSampleAudio(removed); await settle();
     expect(del).not.toHaveBeenCalled();
     expect(state.notes[0].audio?.id).toBe('a1');
   });
@@ -223,9 +225,9 @@ describe('first-run: Xoá dữ liệu mẫu', () => {
   it('file ghi âm chỉ bị xoá khi thông báo Hoàn tác hết hạn', async () => {
     const del = vi.spyOn(AudioDB, 'del').mockResolvedValue(undefined);
     clearWithAudio();
-    await Promise.resolve();
+    await settle();
     expect(del).not.toHaveBeenCalled();
-    vi.advanceTimersByTime(20000); await Promise.resolve();
+    vi.advanceTimersByTime(20000); await settle();
     expect($('#toast-root .toast')).toBeNull();
     expect(del).toHaveBeenCalledWith('a1');
   });

@@ -1,4 +1,6 @@
 import { mem, mountApp } from './helpers/env';
+import { readdirSync, readFileSync } from 'node:fs';
+import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { replaceState, state } from '../../src/core/state';
 import { AudioDB } from '../../src/data/audio-db';
@@ -10,6 +12,11 @@ import { flushSave, save, saved, saveResult, saveSoon } from '../../src/data/sav
 import { fresh, STORE_KEY } from '../../src/data/store';
 import { onClick } from '../../src/events/click';
 import { removeShots } from '../../src/media/store';
+import { PENDING_KEY } from '../../src/recording/capture';
+import { purgeOldAudio } from '../../src/recording/files';
+import { recoverSave, recovery } from '../../src/recording/recovery';
+import { dropSampleAudio } from '../../src/screens/first-run';
+import { importAudio, importTranscriptFile } from '../../src/transcript/import';
 
 /* Dữ liệu nguồn (file ghi âm, ảnh) chỉ bị xoá khi thay đổi của ghi chú đã nằm trên đĩa. Mọi chỗ cùng chờ một lô nhận cùng kết quả;
    kho localStorage đầy cũng là chưa lưu. */
@@ -112,4 +119,49 @@ describe('xoá ghi chú', () => {
     deleteNote(n.id); await tick(); state.notes.unshift(JSON.parse(JSON.stringify(n))); full = false; save(); await tick();
     expect(audio.has(au)).toBe(true);
   });
+});
+
+describe('thay hay tự xoá file ghi âm', () => {
+  const confirm = () => document.querySelector<HTMLElement>('#modal-root [data-action="confirm-ok"]')!.click();
+  beforeEach(() => {
+    vi.spyOn(AudioDB, 'put').mockImplementation(async (id: string) => { audio.add(id); });
+    vi.stubGlobal('Audio', class { onloadedmetadata: any; duration = 60; set src(_: string) { setTimeout(() => this.onloadedmetadata()); } });
+  });
+  const cases: [string, (n: any) => unknown][] = [
+    ['nhập file ghi âm đè', async n => { void importAudio(new File(['x'], 'm.m4a', { type: 'audio/mp4' }), { target: n.id } as any); await vi.waitFor(confirm); }],
+    ['nhập lời thoại đè', async n => { void importTranscriptFile(new File(['Minh: chốt phương án hai'], 'a.txt'), { target: n.id }); await vi.waitFor(confirm); }],
+    ['tự xoá file quá hạn', () => { state.settings.recording = { ...state.settings.recording, keepDays: 1 } as any; purgeOldAudio(); }],
+    ['khôi phục bản ghi dở vào ghi chú đã có file', async n => { Object.assign(recovery, { blob: new Blob(['x']), meta: { noteId: n.id, title: 'A', mime: 'audio/webm', seconds: 5 } }); await recoverSave(); }],
+    ['hết hạn hoàn tác xoá ghi chú mẫu', n => { state.notes = state.notes.filter(x => x.id !== n.id); save(); dropSampleAudio([{ index: 0, note: n }]); }],
+  ];
+  it.each(cases)('%s: lưu hỏng thì file cũ còn, lưu lại được thì xoá', async (_n, act) => {
+    const n = add('A'); const old = n.audio.id; save(); full = true;
+    await act(n); await tick(); await tick();
+    expect(audio.has(old)).toBe(true);
+    full = false; save(); await tick();
+    expect(audio.has(old)).toBe(false);
+  });
+  it('nhập file ghi âm đè mà kho âm thanh đầy: ghi chú giữ bản ghi cũ', async () => {
+    const n = add('A'); const old = n.audio.id; save(); vi.spyOn(AudioDB, 'put').mockRejectedValue(new Error('full'));
+    await cases[0][1](n); await tick(); await tick();
+    expect(n.audio?.id).toBe(old); expect(audio.has(old)).toBe(true);
+  });
+  it('khôi phục bản ghi dở: lưu hỏng thì còn bản ghi dở để hỏi lại lần mở app sau; lưu được thì xoá', async () => {
+    const go = async () => { mem.set(PENDING_KEY, '{}'); Object.assign(recovery, { blob: new Blob(['x']), meta: { noteId: '', title: 'A', mime: 'audio/webm', seconds: 5 } }); await recoverSave(); await tick(); };
+    full = true; await go(); expect(mem.has(PENDING_KEY)).toBe(true);
+    full = false; await go(); expect(mem.has(PENDING_KEY)).toBe(false);
+  });
+});
+
+/* Xoá file nguồn phải chờ lưu. Chỗ gọi mới: dùng detachAudio() hay whenSaved(), hoặc thêm vào đây kèm lý do. */
+it('mọi chỗ xoá thẳng file ghi âm đều đã được soát', () => {
+  const ALLOWED: Record<string, number> = {
+    'recording/files.ts': 2,       // định nghĩa dropAudio, và dropGoneAudio gọi nó
+    'recording/review.ts': 1,      // sau noteWritten
+    'transcript/whisper.ts': 1,    // sau noteWritten
+    'events/click.ts': 1,          // người dùng bấm xoá đúng file ghi âm này
+  };
+  const root = path.join(import.meta.dirname, '../../src'); const found: Record<string, number> = {};
+  for (const f of readdirSync(root, { recursive: true }) as string[]) if (f.endsWith('.ts')) { const k = readFileSync(path.join(root, f), 'utf8').split(/\bdropAudio\(/).length - 1; if (k) found[f.replaceAll('\\', '/')] = k; }
+  expect(found).toEqual(ALLOWED);
 });

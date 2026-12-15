@@ -110,13 +110,13 @@ export function meetingHead(n, l: Locale) {
 export const sumSchema = (l: Locale) => p(l, 'prompts.schema');
 export function toEnhanced(j, n) {
   const arr = v => Array.isArray(v) ? v.map(x => String(x || '').trim()).filter(Boolean) : [];
-  // Người làm: so từng từ trọn vẹn ("James" không phải "Me"). Khớp đủ từ trước, rồi một phần tên ("Minh" là Trần Minh), rồi từ cuối của
-  // tên ("anh Minh"): hai người cùng tên gọi thì tên đầy đủ chọn đúng người. Không khớp ai thì 'me'.
+  // Người làm: so từng từ trọn vẹn ("James" không phải "Me"). Khớp đủ từ trước, rồi một phần tên ("Minh" là Trần Minh), rồi cùng từ cuối
+  // ("anh Minh" là Trần Minh, không phải Tuấn Anh): hai người cùng tên gọi thì tên đầy đủ chọn đúng người. Không khớp ai thì 'me'.
   const owner = name => {
     const nm = tokens(name); if (!nm.length) return 'me';
     const people = n.attendees.map(id => ({ id, words: tokens(whoName(n, id)) })).filter(x => x.words.length);
     const part = (w: string[]) => nm.every(x => w.includes(x)); const whole = (w: string[]) => w.every(x => nm.includes(x));
-    const hit = [(w: string[]) => part(w) && whole(w), part, whole, (w: string[]) => nm.includes(w[w.length - 1])].map(test => people.find(x => test(x.words))).find(Boolean);
+    const hit = [(w: string[]) => part(w) && whole(w), part, (w: string[]) => w[w.length - 1] === nm[nm.length - 1], whole, (w: string[]) => nm.includes(w[w.length - 1])].map(test => people.find(x => test(x.words))).find(Boolean);
     return hit ? hit.id : 'me';
   };
   // Tên có trong câu trả lời mà không phải tên người dùng: owner có thể lùi về 'me', nhưng việc không tự sang Lời nhắc (#156)
