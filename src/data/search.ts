@@ -10,7 +10,7 @@ import { lineTime } from '../transcript/times';
 
 /** needle: cả từ khoá (thanh Tìm/Thay của lời thoại tìm theo cụm này). terms: các từ cần có đủ (#235), cụm trong ngoặc kép là một từ. */
 export type SearchQuery = { text: string; folded: boolean; needle: string; terms: string[] };
-export type HitField = 'title' | 'notes' | 'summary' | 'tags' | 'people' | 'transcript';
+export type HitField = 'title' | 'notes' | 'summary' | 'tags' | 'people' | 'transcript' | 'screen';
 export type Hit = { field: HitField; text: string; start: number; end: number; line?: number; t?: number };
 
 /** null khi từ khoá rỗng. Ô tìm ở Ghi chú và ⌘K (#235): ghi chú khớp khi có đủ mọi từ, thứ tự bất kỳ; "cụm từ" trong ngoặc kép
@@ -117,9 +117,21 @@ function hitWith(n: any, q: SearchQuery, has: (out: string, q: SearchQuery) => b
     || each('summary', e.actions, (a: any) => a.text) || each('summary', e.questions) || each('tags', n.tags) || each('people', n.attendees, (id: string) => whoName(n, id));
   if (hit) return hit;
   const line = lineWith(n, q, has);
-  if (line < 0) return null;
+  if (line < 0) return screenHit(n, q, has);
   const src = String(n.transcript[line][1]); const m = firstIn(lineFolds.get(n.transcript)![line], q)!;
   return { field: 'transcript', text: src.normalize('NFC'), start: m[0], end: m[1], line, t: lineTime(n.transcript[line], line) };
+}
+
+/** Chữ trên ảnh chụp màn hình (#265), đứng sau lời thoại: chữ giao diện trong ảnh không che chỗ khớp người dùng đã nói hay viết */
+const screenFolds = new WeakMap<object, LineFold>();
+function screenHit(n: any, q: SearchQuery, has: (out: string, q: SearchQuery) => boolean): Hit | null {
+  for (const s of n.shots || []) {
+    if (!s.text) continue;
+    let c = screenFolds.get(s); if (!c || c.src !== s.text) { c = { src: s.text }; screenFolds.set(s, c); }
+    const m = has(outOf(c, q.folded), q) && firstIn(c, q);
+    if (m) return { field: 'screen', text: s.text.normalize('NFC').replace(/\s/g, ' '), start: m[0], end: m[1], t: s.t };
+  }
+  return null;
 }
 
 /* #152: chữ đã gấp / viết thường của từng dòng lời thoại, tính bằng đúng vòng của mapped() nên includes trên nó cho cùng kết quả

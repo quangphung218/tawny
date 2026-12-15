@@ -131,7 +131,7 @@ Open **Settings › AI models** (*Cài đặt › Model AI*). The section has th
 ### Local and cloud models
 
 - **Local models** (Ollama, LM Studio): Notes and transcripts stay on your computer. These models work offline. Your computer must be powerful enough for the model.
-- **Cloud models**: Each summary or question sends the typed notes and the transcript of the meeting to the provider that you chose. The provider bills the account of your API key. Use cloud models only if you accept this, especially for sensitive meetings.
+- **Cloud models**: Each summary or question sends the typed notes, the transcript, and the text in screenshots to the provider that you chose. The provider bills the account of your API key. Use cloud models only if you accept this, especially for sensitive meetings.
 
 The **Local only** switch (*Chỉ trên máy*) is at the top of the screen. It is on by default and locks cloud providers.
 
@@ -478,6 +478,11 @@ Agents are off while **Local only** is on, because agents can send the note out.
   - The browser asks which one. The desktop app shows a list of screens and windows.
   - In the desktop app, ⌘⌥⇧S captures the same screen or window until the recording ends.
   - Tawny links each screenshot to the current recording time. To play from that time, click the time under the screenshot.
+  - On Mac, the desktop app reads the Vietnamese and English text in each screenshot, on your computer.
+    - Summaries, Ask and search use that text. A number that is only on a slide can then get into the summary.
+    - Tawny never sends the image. If you use an online provider, Tawny sends the text to it with the transcript.
+    - The quick summary does not use this text. Tawny does not read screen recordings.
+    - When you delete the screenshots or the note, Tawny also deletes the text.
 - A block that starts with ` ```mermaid ` shows as a diagram, for example:
 
   ````text

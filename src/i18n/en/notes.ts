@@ -14,6 +14,7 @@ export default {
   'hit.tags': 'Tag',
   'hit.people': 'Attendee',
   'hit.transcript': 'Transcript',
+  'hit.screen': 'Screenshot',
   filters: 'Filters',
   'filter.raw': 'Not summarized',
   'filter.enhanced': 'Summarized',

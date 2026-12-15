@@ -155,7 +155,7 @@ Kết quả: `release/Tawny-0.0.0-mac-arm64.dmg` (tên theo `version` trong `pac
 5. `npm run electron:build`.
 6. `electron-builder --mac --arm64` theo `electron-builder.yml`.
 7. `node scripts/whisper-bundle.mjs --check-app`: kiểm `Tawny.app/Contents/Resources/whisper` có server chạy được và model VAD. Nếu có file `ggml-*.bin` trong `models/`, script báo lỗi (#56).
-8. `node scripts/build-native.mjs --check-app`: kiểm `Tawny.app/Contents/Resources/native/tawny-helper` chạy được `audio-tap --probe` và `decode --probe`.
+8. `node scripts/build-native.mjs --check-app`: kiểm `Tawny.app/Contents/Resources/native/tawny-helper` chạy được `audio-tap --probe`, `decode --probe` và `ocr --probe`.
 9. `node scripts/fetch-diarize.mjs --check-app`: kiểm binary sherpa-onnx arm64 đã ký và thư viện của nó trong `.app`. Kiểm `.app` không có model onnx (#56). Sau đó chạy thử binary trên 1 giây im lặng, với model ở `resources/diarize` của máy build.
 10. `node scripts/check-packaged-launch.mjs`: mở app 10 giây với thư mục dữ liệu tạm. App phải còn chạy và đã mở cửa sổ. Nếu app thoát sớm, script in mã thoát, log và crash report mới nhất.
 
@@ -191,6 +191,7 @@ Spec tự bỏ qua, chỉ chạy khi có điều kiện:
 
 | Spec | Điều kiện |
 | --- | --- |
+| `tests/e2e/electron/screen-text.spec.ts` (ca helper thật) | macOS, đã chạy `node scripts/build-native.mjs` |
 | `tests/e2e/electron/whisper-dev.spec.ts` | macOS, đã chạy `npm run whisper:dev`, có giọng tiếng Việt "Linh" cho lệnh `say` |
 | `tests/wer/wer.test.ts` (`npm run test:wer`) | Đã chạy `npm run whisper:dev` và có `ggml-large-v3-turbo-q5_0.bin` (thêm `ggml-large-v3-q5_0.bin` nếu muốn so) trong `resources/whisper-dev/models` hoặc `WER_MODELS_DIR` |
 

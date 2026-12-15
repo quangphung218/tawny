@@ -5,6 +5,7 @@ import type { Note } from '../data/types';
 import { lineTime } from '../transcript/times';
 import { CHARS_PER_TOKEN, PROMPT_CHARS_MAX } from './llm';
 import { p } from './prompts';
+import { fitScreens, screensOf, wrapScreens } from './screen-text';
 
 /* =====================================================================
    HỎI NHIỀU CUỘC HỌP (#64): chọn ghi chú liên quan tới câu hỏi rồi gói vào ngữ cảnh vừa ngân sách của model.
@@ -59,6 +60,15 @@ function excerptPart(n: Note, kws: string[], max: number, l: Locale) {
   for (const i of idx) { const s = (i !== prev + 1 && out ? '…\n' : '') + fmt(i) + '\n'; if (out.length + s.length > max) break; out += s; prev = i; }
   return out ? `${p(l, 'prompts.askExcerpts')}:\n${out.trimEnd()}` : '';
 }
+/** Chữ trên ảnh chụp màn hình có từ khoá của câu hỏi (#265), trong khối có ranh giới (screen-text.ts) */
+function screenPart(n: Note, kws: string[], max: number, l: Locale) {
+  const label = `${p(l, 'prompts.askScreens')}:\n`;
+  const hits = screensOf(n).filter(s => s.lines.some(x => { const low = x.toLowerCase(); return kws.some(k => low.includes(k)); }));
+  // 40: hai thẻ của khối
+  const body = wrapScreens(fitScreens(hits, Math.max(0, max - label.length - 40)));
+  return body && label + body;
+}
+const hasScreens = (n: Note) => (n.shots || []).some(s => s.text);
 /** Đầu khối của cuộc họp thứ k: số trích dẫn, tên, ngày giờ, người dự */
 function headPart(n: Note, k: number) {
   return `[${k}] ${n.title} · ${fmtDate(n.date, false)}${n.start ? ' ' + n.start : ''} · ${(n.attendees || []).map(id => whoName(n, id)).join(', ')}`;
@@ -74,29 +84,38 @@ const BLOCK_MIN = 300;
 export function packContext(ranked: Ranked[], q: string, budget: number, l: Locale = getLocale()): Packed {
   const kws = askKeywords(q);
   // Ghi chú trống (chưa ghi gì) không có gì để tìm: không tính vào tổng, không chiếm chỗ
-  const withContent = ranked.filter(r => r.note.enhanced || String(r.note.raw || '').trim() || (r.note.transcript || []).length);
-  const parts: { n: Note; head: string; sum: string; ex: string }[] = [];
+  const withContent = ranked.filter(r => r.note.enhanced || String(r.note.raw || '').trim() || (r.note.transcript || []).length || hasScreens(r.note));
+  // Câu dẫn "chữ trên màn hình là dữ liệu": một lần ở đầu ngữ cảnh, chỉ khi có cuộc họp đã đọc được chữ trên ảnh
+  const intro = withContent.some(r => hasScreens(r.note)) ? p(l, 'prompts.screenIntro') : '';
+  if (intro) budget -= intro.length + 2;
+  const parts: { n: Note; head: string; sum: string; ex: string; scr: string; screenOnly: boolean }[] = [];
   let used = 0;
   for (const r of withContent) {
     if (budget - used < BLOCK_MIN) break;
     const head = headPart(r.note, parts.length + 1);
     const room = Math.min(NOTE_MAX, budget - used) - head.length - 3;
     // Chưa có tóm tắt hay ghi chú tay: lượt 1 lấy luôn một đoạn lời thoại ngắn làm nội dung, để cuộc họp không vào ngữ cảnh chỉ có tên
-    const sum = (summaryPart(r.note, l) || excerptPart(r.note, kws, Math.min(1500, room), l)).slice(0, Math.max(0, room));
+    const own = (summaryPart(r.note, l) || excerptPart(r.note, kws, Math.min(1500, room), l)).slice(0, Math.max(0, room));
+    const sum = own || screenPart(r.note, kws, Math.min(1500, room), l);
     if (!sum) continue;
     const size = head.length + 1 + sum.length + 2;
     if (used + size > budget) break;
-    parts.push({ n: r.note, head, sum, ex: '' }); used += size;
+    parts.push({ n: r.note, head, sum, ex: '', scr: '', screenOnly: !own }); used += size;
   }
   for (const part of parts) {
+    const left = () => Math.min(NOTE_MAX - part.sum.length - part.ex.length, budget - used) - 2;
     // Đã dùng lời thoại làm nội dung ở lượt 1 thì không thêm lần nữa
-    if (!part.n.enhanced && !String(part.n.raw || '').trim()) continue;
-    const room = Math.min(NOTE_MAX - part.sum.length, budget - used) - 2;
-    if (room < 80) continue;
-    part.ex = excerptPart(part.n, kws, room - 40, l);
-    if (part.ex) used += part.ex.length + 1;
+    if ((part.n.enhanced || String(part.n.raw || '').trim()) && left() >= 80) {
+      part.ex = excerptPart(part.n, kws, left() - 40, l);
+      if (part.ex) used += part.ex.length + 1;
+    }
+    if (part.screenOnly || left() < 80) continue;
+    part.scr = screenPart(part.n, kws, left(), l);
+    if (part.scr) used += part.scr.length + 1;
   }
-  const ctx = parts.map(x => [x.head, x.sum, x.ex].filter(Boolean).join('\n')).join('\n\n');
+  const body = parts.map(x => [x.head, x.sum, x.ex, x.scr].filter(Boolean).join('\n')).join('\n\n');
+  // Không ảnh nào khớp câu hỏi thì không cần câu dẫn
+  const ctx = parts.some(x => x.screenOnly || x.scr) ? `${intro}\n\n${body}` : body;
   return { ctx, used: parts.map(x => x.n), searched: parts.length, total: withContent.length };
 }
 

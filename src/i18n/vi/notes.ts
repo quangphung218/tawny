@@ -16,6 +16,7 @@ const vi: AreaShape<'notes'> = {
   'hit.tags': 'Nhãn',
   'hit.people': 'Người dự',
   'hit.transcript': 'Lời thoại',
+  'hit.screen': 'Ảnh chụp',
   filters: 'Bộ lọc',
   'filter.raw': 'Chưa tóm tắt',
   'filter.enhanced': 'Đã tóm tắt',

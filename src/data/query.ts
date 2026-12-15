@@ -52,7 +52,7 @@ export function whoName(n, id) { return (n && n.speakers && n.speakers[id]) || p
 function buildSearchText(n: any): string {
   const e = n.enhanced || {};
   return [n.title, n.raw, e.summary, ...(e.points || []), ...(e.decisions || []), ...(e.actions || []).map((a: any) => a.text), ...(e.questions || []),
-    n.tags.join(' '), n.attendees.map((id: string) => whoName(n, id)).join(' '), ...(n.transcript || []).map((l: any) => l[1])].filter(Boolean).join(' ').toLowerCase();
+    n.tags.join(' '), n.attendees.map((id: string) => whoName(n, id)).join(' '), ...(n.shots || []).map((s: any) => s.text), ...(n.transcript || []).map((l: any) => l[1])].filter(Boolean).join(' ').toLowerCase();
 }
 /** Đi qua mọi giá trị (trừ lời thoại) mà chuỗi tìm phụ thuộc, theo thứ tự; f trả false thì dừng (#152). Chuỗi tìm chỉ phụ thuộc
     dãy giá trị này (ghép bằng dấu cách, bỏ giá trị rỗng), nên cùng dãy và cùng số phần tử thì cùng chuỗi. */
@@ -61,7 +61,7 @@ function eachSearchPart(n: any, f: (v: unknown) => boolean): boolean {
   if (!f(n.title) || !f(n.raw) || !f(e.summary)) return false;
   const list = (xs: any, g?: (x: any) => unknown) => { const a = xs || []; for (let i = 0; i < a.length; i++) if (!f(g ? g(a[i]) : a[i])) return false; return true; };
   return list(e.points) && list(e.decisions) && list(e.actions, (a: any) => a && a.text) && list(e.questions)
-    && list(n.tags) && list(n.attendees, (id: string) => whoName(n, id));
+    && list(n.tags) && list(n.attendees, (id: string) => whoName(n, id)) && list(n.shots, (s: any) => s && s.text);
 }
 /** Chữ từng dòng lời thoại (lời thoại có thể hàng nghìn dòng nên đi bằng vòng riêng, không gọi hàm cho từng dòng) */
 function lineTexts(tr: any): unknown[] { const a = tr || []; const out = new Array(a.length); for (let i = 0; i < a.length; i++) { const l = a[i]; out[i] = l && l[1]; } return out; }

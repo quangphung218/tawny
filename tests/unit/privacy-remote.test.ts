@@ -237,10 +237,10 @@ describe('chữ ở Cài đặt › Chính sách quyền riêng tư đúng với
     lo(on as boolean); aiCfg().llm.model = model as string;
     const { calls } = stubOllama();
     const sent = await llmChat({ messages: [{ role: 'user', content: 'x' }] }).then(() => true, () => false);
-    if (text().includes('No transcripts or notes are sent anywhere')) {
+    if (text().includes('No transcripts, notes or screenshot text are sent anywhere')) {
       // Câu hứa không gửi gì: không request nào tới model chạy ở máy khác
       expect(on).toBe(true);
       if (isRemoteModel(aiCfg(), 'ollama', model as string)) { expect(sent).toBe(false); expect(calls).toHaveLength(0); }
-    } else expect(text()).toContain('transcripts and notes are sent to the provider you choose');
+    } else expect(text()).toContain('transcripts, notes and text in screenshots are sent to the provider you choose');
   });
 });

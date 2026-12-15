@@ -62,6 +62,7 @@ npm run dist:win        # release/Tawny-<version>-win-x64.exe (chạy trên Wind
    - minos (in bằng `otool -l`) không lớn hơn 13.0. Nếu lớn hơn, lệnh dừng.
    - Helper đã ký.
    - `audio-tap --probe` in đúng một dòng JSON.
+   - `decode --probe` và `ocr --probe` in `{"ok":true}`.
 
    Kết quả `{"ok":false,"kind":"permission",…}` vẫn đạt. Lý do là quyền thu âm thanh hệ thống tính cho app chạy lệnh (Terminal), không tính cho `Tawny.app`.
 6. Sau đó `scripts/fetch-diarize.mjs --check-app` kiểm `Tawny.app/Contents/Resources/diarize` theo các điều kiện sau:
@@ -671,7 +672,7 @@ Ca tương ứng tự bỏ qua trong các trường hợp sau:
 
 | Mục | Giá trị |
 | --- | --- |
-| Mã nguồn | `native/tawny-helper/*.swift` (`main.swift`, `AudioTap.swift`, `Calendar.swift`, `MicUsers.swift`, `Output.swift`) |
+| Mã nguồn | `native/tawny-helper/*.swift` (`main.swift`, `AudioTap.swift`, `Calendar.swift`, `MicUsers.swift`, `Decode.swift`, `Ocr.swift`, `Output.swift`) |
 | Build | `node scripts/build-native.mjs` (`dist:mac` tự chạy): `xcrun swiftc -O -target arm64-apple-macos13.0` (macOS thấp nhất của Electron 44), ký ad-hoc với hardened runtime và `build/entitlements.mac.plist` |
 | Kết quả build | `resources/native/tawny-helper` (không commit) |
 | Trong `.app` | `Tawny.app/Contents/Resources/native/tawny-helper` (`extraResources` trong `electron-builder.yml`) |
@@ -693,8 +694,10 @@ Tiến trình chính tìm helper theo thứ tự sau (`findHelper` trong `electr
 | `events --status` | `electron/calendar.ts` | Trạng thái quyền lịch, không hỏi: `{"ok":true,"status":"granted\|prompt\|denied","calendars"?:n}` |
 | `events --from <ISO> --to <ISO>` | `electron/calendar.ts` | Chưa hỏi thì macOS hiện hộp xin quyền Lịch, rồi `{"ok":true,"calendars":n,"events":[…]}` hoặc `{"ok":false,"kind":"denied\|error"}` |
 | `mic-users [--watch]` | `electron/meeting-detect.ts` | `{"apps":[{"pid","bundleId","name"}]}` các app đang thu micro; `--watch` in lại mỗi khi danh sách đổi, tới khi SIGTERM hoặc stdin đóng. Dưới macOS 14: `{"ok":false,"kind":"unsupported",…}` rồi thoát |
+| `ocr --probe` | `dist:mac` | `{"ok":true,"languages":"vi-VT,en-US"}`: các ngôn ngữ mà Vision trên máy này hỗ trợ |
+| `ocr` | `electron/ocr.ts` | Nhận ảnh PNG hay JPEG qua stdin, đọc chữ bằng Vision. Kết quả: `{"ok":true,"text":…}` hoặc `{"ok":false,"kind":"error",…}` |
 
-Helper giữ stdin mở và tự thoát khi tiến trình chính thoát. Khi thoát app (⌘Q), tiến trình chính gửi SIGTERM cho mọi helper đang chạy.
+Trừ `ocr`, helper giữ stdin mở và tự thoát khi tiến trình chính thoát. Khi thoát app (⌘Q), tiến trình chính gửi SIGTERM cho mọi helper đang chạy.
 
 ### Quyền macOS
 

@@ -63,7 +63,7 @@ test('TT-02 nhà cung cấp trên mạng (OpenAI): tóm tắt gọi thật qua t
   await runSummary(page);
   await expect(modal(page).locator('#modal-title')).toHaveText('Summarizing the meeting');
   await expect(modal(page).locator('#process-title')).toHaveText(`OpenAI · ${CLOUD_MODEL} is writing…`);
-  await expect(modal(page).locator('#llm-progress')).toHaveText('Sending notes and transcript to OpenAI.');
+  await expect(modal(page).locator('#llm-progress')).toHaveText('Sending the meeting content to OpenAI.');
   await expect(modal(page).locator('.process-step')).toHaveCount(0);
   await expect(enhancedTab(page)).toHaveAttribute('aria-selected', 'true', { timeout: 10_000 });
   await expect(page.locator('.enh-hint')).not.toContainText('Sample result');

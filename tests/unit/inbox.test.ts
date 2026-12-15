@@ -135,9 +135,14 @@ describe('lỗi', () => {
     sound = () => null; let res: any = { ok: true, samples: 16000 * 90, channels: 1 };
     (window as any).tawny.decode = { available: true, begin: async () => 'j', write: async () => true, run: async () => res, read: async () => new Uint8Array(2), end: async () => true };
     queue = [file('a.m4a')]; await pumpInbox(); expect(mine()[0].audio!.duration).toBe(90);
-    res = { ok: false, kind: 'error' }; queue = [file('c.m4a')]; await pumpInbox(); expect(api.fail).not.toHaveBeenCalled(); expect(api.release).toHaveBeenCalledWith('id-c.m4a');
+    res = { ok: false, kind: 'error' }; queue = [file('c.m4a')]; await pumpInbox(); expect(api.fail).toHaveBeenCalledWith('id-c.m4a', 'corrupt'); expect(api.release).not.toHaveBeenCalled();
     res = { ok: false, kind: 'unsupported' }; queue = [file('d.m4a')]; await pumpInbox(); expect(api.fail).toHaveBeenCalledWith('id-d.m4a', 'corrupt');
     res = { ok: false, kind: 'no-audio' }; queue = [file('b.m4a')]; await pumpInbox(); expect(api.fail).toHaveBeenCalledWith('id-b.m4a', 'no-audio');
+  });
+  it('chép file sang tawny-helper lỗi (đĩa đầy): trả file lại để thử sau, không báo file hỏng', async () => {
+    sound = () => null;
+    (window as any).tawny.decode = { available: true, begin: async () => 'j', write: async () => { throw new Error('ENOSPC'); }, run: async () => ({ ok: false, kind: 'error' }), read: async () => new Uint8Array(2), end: async () => true };
+    queue = [file('c.m4a')]; await pumpInbox(); expect(api.fail).not.toHaveBeenCalled(); expect(api.release).toHaveBeenCalledWith('id-c.m4a');
   });
   it('lưu âm thanh lỗi: không ghi chú, trả file lại, báo một lần', async () => {
     db.put = async () => { throw new Error('đầy'); };
@@ -157,10 +162,11 @@ describe('lỗi', () => {
     ok = true; queue = [file('a.m4a')]; await pumpInbox(); expect(api.done).toHaveBeenCalledTimes(1); expect(mine()).toHaveLength(1);
   });
   it('kho dạng file: chỗ khác cũng đang chờ lưu khi lô hỏng: cả hai đều biết là hỏng, không báo done', async () => {
-    let end: (ok: boolean) => void = () => {}; (window as any).tawny.notes = { write: () => new Promise(r => { end = r; }), writeSync: () => false }; useNoteFiles(state.notes);
-    queue = [file('a.m4a')]; const p = pumpInbox(); await until(() => mine().length); const other = saved(); await tick(); end(false);
+    // Một cổng chung: lần ghi bắt đầu sau khi mở cổng cũng kết thúc (máy chậm gộp lô khác nhịp)
+    let end = () => {}; const gate = new Promise<void>(r => { end = r; }); (window as any).tawny.notes = { write: async () => { await gate; return false; }, writeSync: () => false }; useNoteFiles(state.notes);
+    queue = [file('a.m4a')]; const p = pumpInbox(); await until(() => mine().length); const other = saved(); await tick(); end();
     expect(await other).toBe(false); await until(() => api.release.mock.calls.length || api.done.mock.calls.length);
-    expect(api.done).not.toHaveBeenCalled(); end(false); await p;
+    expect(api.done).not.toHaveBeenCalled(); await p;
   });
   it.each([true, false])('whisper-server tự chạy, tự tóm tắt %s: vẫn chép lời, không hỏi đổi cách chép', async auto => {
     aiCfg().stt.endpoint = 'http://127.0.0.1:9999'; state.settings.autoEnhance = auto; queue = [file('a.m4a')];

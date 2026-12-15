@@ -84,7 +84,7 @@ describe('runSummary qua nhà cung cấp đám mây', () => {
     expect(modalTitle()).toBe('Summarizing the meeting');
     expect(document.querySelector('.process-step')).toBeNull();
     expect(document.querySelector('#process-title')!.textContent).toBe('Anthropic · claude-sonnet-5-5 is writing…');
-    expect(document.querySelector('#llm-progress')!.textContent).toBe('Sending notes and transcript to Anthropic.');
+    expect(document.querySelector('#llm-progress')!.textContent).toBe('Sending the meeting content to Anthropic.');
     await vi.waitFor(() => expect(modalTitle()).toBeNull());
     expect(n.enhanced.summary).toBe('Tổng quan A.');
     expect(n.enhanced.by).toMatchObject({ provider: 'anthropic', model: 'claude-sonnet-5-5' });
