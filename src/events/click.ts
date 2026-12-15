@@ -15,6 +15,7 @@ import { AudioDB } from '../data/audio-db';
 import { moveNote } from '../data/folders';
 import { folderOf, noteById, sortedNotes, templateOf, uid, whoName } from '../data/query';
 import { isRecurring, rememberRecurring, titleKey } from '../docs/templates';
+import { pickInbox, turnOffInbox, useIcloudInbox } from '../recording/inbox';
 import { cancelMdSync, mdFolderDir, pickMdFolder, turnOffMdFolder } from '../export/md-folder';
 import { dropDraft, save, saved } from '../data/save';
 import { notesDiskCleared } from '../data/notes-store';
@@ -323,6 +324,9 @@ export function onClick(e) {
     case 'restore': pickBackupFile(); break;
     case 'md-folder-pick': void pickMdFolder().then(ok => { if (ok) render(); }); break;
     case 'md-folder-off': turnOffMdFolder(); render(); break;
+    case 'inbox-pick': void pickInbox(); break;
+    case 'inbox-icloud': void useIcloudInbox(); break;
+    case 'inbox-off': void turnOffInbox(); break;
     case 'duplicate-note': { const c = JSON.parse(JSON.stringify(n)); c.id = uid('n'); c.title = t('events.duplicate.title', { title: n.title }); c.calendar = false; delete c.chat; delete c.audio; delete c.folderSuggest; state.notes.unshift(c); save(); closeModal(); go('note/' + c.id); toast(t('events.duplicate.done')); break; }
     case 'clear-transcript': confirmModal({ title: t('events.clearTranscript.title'), text: t('events.clearTranscript.text', { count: n.transcript.length, title: esc(n.title) }), okLabel: t('events.clearTranscript.ok'), danger: true, onOk() { n.transcript = []; save(); void scrubStorage(); render(); toast(t('events.clearTranscript.done')); } }); break;
     case 'delete-note': confirmModal({ title: t('events.deleteNote.title'), text: t('events.deleteNote.text', { title: esc(n.title) }), okLabel: t('events.deleteNote.ok'), danger: true, onOk() { if (rec.active && rec.noteId === n.id) recStop({ silentReview: true, discard: true }); dropAudio(n); state.notes = state.notes.filter(x => x.id !== n.id); save(); void scrubStorage(); void saved().then(ok => { if (ok) void gcMedia(); }); go('notes'); toast(t('events.deleteNote.done'), 'info'); } }); break;

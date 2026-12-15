@@ -287,8 +287,8 @@ async function runWhisper(n, opts: Record<string, any>) {
   }, 1000);
   // Kết thúc: thanh xử lý (nếu job giữ), hộp (chỉ hộp của job này), đồng hồ
   const finish = () => { done = true; clearInterval(timer); if (bg) endBar(); else if (box()) closeModal(true); else endBar(); };
-  // Chạy nền mà người dùng đang mở hộp khác: không thay hộp đó (mất chữ đang gõ), chỉ báo lỗi bằng thông báo
-  const fail = (title, html) => { finish(); notifyDone(n, 'transcriptFail'); if (bg && $('#modal-root')?.firstElementChild) { toast(`${title} · ${esc(n.title)}`, 'error', 8000); return; } openModal({ title, body: html, foot: `<a class="btn" href="#/settings/ai" data-action="close-modal">${icon('settings', 'icon icon-sm')}${t('common.openAiModels')}</a><button class="btn btn-primary" data-action="whisper-run" data-note="${esc(n.id)}"${opts.lang ? ` data-lang="${esc(opts.lang)}"` : ''}>${icon('refresh', 'icon icon-sm')}${t('common.retry')}</button>` }); };
+  // opts.quiet (#157, ghi chú từ thư mục nhập tự động): không bao giờ mở hộp. Chạy nền mà người dùng đang mở hộp khác: không thay hộp đó (mất chữ đang gõ), chỉ báo lỗi bằng thông báo
+  const fail = (title, html) => { finish(); notifyDone(n, 'transcriptFail'); if (opts.quiet || (bg && $('#modal-root')?.firstElementChild)) { toast(`${title} · ${esc(n.title)}`, 'error', 8000); return; } openModal({ title, body: html, foot: `<a class="btn" href="#/settings/ai" data-action="close-modal">${icon('settings', 'icon icon-sm')}${t('common.openAiModels')}</a><button class="btn btn-primary" data-action="whisper-run" data-note="${esc(n.id)}"${opts.lang ? ` data-lang="${esc(opts.lang)}"` : ''}>${icon('refresh', 'icon icon-sm')}${t('common.retry')}</button>` }); };
   const cancelled = () => { finish(); if (!quietCancel.has(ctrl)) toast(t('transcript.whisper.cancelled'), 'info', 2000); };
   // Ghi chú đã bị xoá, hay file ghi âm đã bị thay giữa chừng: không ghi kết quả vào đó
   const stale = () => !state.notes.includes(n) || n.audio?.id !== audioId;
@@ -423,6 +423,7 @@ export function queueTranscript(n, opts: Record<string, any> = {}) {
   n.whisperQueue = { ...(opts.then ? { then: String(opts.then) } : {}), ...(opts.drop ? { drop: true } : {}), at: Date.now() };
   if (!n.transcript.length && n.tsource !== 'whisper-pending') n.tsource = 'whisper-pending';
   save(); render();
+  if (opts.quiet) return;
   const going = downloadingModel(); const rec = recommendedModel();
   const text = going ? t('transcript.queue.downloading', { title: esc(n.title) }) : t('transcript.queue.text', { title: esc(n.title) });
   const get = !going && rec ? `<button class="btn btn-primary" data-action="wm-get">${icon('download', 'icon icon-sm')}${t('transcript.queue.get', { size: rec.sizeMB })}</button>` : '';
@@ -442,7 +443,7 @@ async function afterTranscript(n, opts: Record<string, any>, loadSys: () => Prom
   }
   // Chỉ báo bước cuối: còn tóm tắt nối sau thì tóm tắt báo. Tóm tắt không chạy (chưa chọn model: hộp Chưa có AI) thì báo lời thoại đã xong.
   // Báo cả khi người dùng bấm tay (#173): tiến trình chính chỉ hiện khi cửa sổ ẩn, thu nhỏ hay không focus (electron/notify.ts)
-  if (opts.then === 'enhance' && enhance(n.id, { bg: opts.bg, auto: !!opts.bg })) return;
+  if (opts.then === 'enhance' && enhance(n.id, { bg: opts.bg, auto: !!opts.bg, ...(opts.quiet ? { quiet: true } : {}) })) return;
   notifyDone(n, 'transcript');
 }
 /** Lời thoại trực tiếp đã xong nhưng còn bước sau (n.whisper.post, #61): tách người nói (giải mã file chỉ để lấy kênh máy),

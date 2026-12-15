@@ -1,0 +1,216 @@
+import { mem, modalTitle, mountApp, toasts } from './helpers/env';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+
+/* Thư mục nhập tự động (#157), phía renderer: cầu nối inbox giả cấp file; whisper-server giả trả lời qua fetch.
+   Nhập chạy nền: không đổi màn, không mở hộp thoại; chỉ báo done khi ghi chú và âm thanh đã lưu. */
+vi.mock('../../src/config/platform', async orig => ({ ...(await orig<any>()), isDesktop: () => true, desktopOs: () => 'darwin' }));
+const db = vi.hoisted(() => ({ map: new Map<string, Blob>(), put: null as null | (() => Promise<void>) }));
+vi.mock('../../src/data/audio-db', () => ({
+  AudioDB: { put: async (id: string, b: Blob) => { db.map.set(id, b); }, putDurable: async (id: string, b: Blob) => { await db.put?.(); db.map.set(id, b); }, get: async (id: string) => db.map.get(id), del: async (id: string) => { db.map.delete(id); } },
+}));
+
+import { ollamaStream, sumJSON } from './helpers/llm';
+import { aiCfg } from '../../src/config/ai';
+import { privCfg } from '../../src/config/privacy';
+import { rec, replaceState, state, ui } from '../../src/core/state';
+import { saved } from '../../src/data/save';
+import { fresh, storeIssue } from '../../src/data/store';
+import { models, setList } from '../../src/desktop/model-status';
+import type { InboxFile, InboxState, WModelsList } from '../../src/platform/bridge';
+import { proc } from '../../src/processing';
+import { stopNoteFiles, useNoteFiles } from '../../src/data/notes-store';
+import { closeModal, openModal } from '../../src/overlays/modal';
+import { HOLD_MS, inbox, initInbox, pumpInbox } from '../../src/recording/inbox';
+import { renderSettings } from '../../src/screens/settings';
+import { drainQueue, INBOX_TRIES } from '../../src/transcript/queue';
+
+const EP = 'http://127.0.0.1:17821/' + 'a'.repeat(32);
+const list = (ready: boolean): WModelsList => ({ models: [], bundled: null, free: 1e10, dir: '/tmp/m', ready });
+const REC = new Date(2026, 10, 3, 8, 5).getTime();
+const tick = () => new Promise(r => setTimeout(r, 0));
+const until = async (f: () => unknown) => { for (let i = 0; i < 500 && !f(); i++) await tick(); expect(f()).toBeTruthy(); };
+
+let queue: (InboxFile | { kind: 'dup'; name: string })[] = []; let log: string[] = []; let calls: string[] = [];
+let sound: (name: string) => number | null = () => 60; let segments: any[] = []; let status = 200; let api: any; let onChange: (s: InboxState) => void = () => {};
+const file = (name: string, o: Partial<InboxFile> = {}): InboxFile => ({ kind: 'file', id: 'id-' + name, name, size: 4, hash: 'h'.repeat(20) + name, recordedAt: REC, ...o });
+const mine = () => state.notes.filter(n => n.inbox);
+
+beforeEach(() => {
+  mem.clear(); mountApp(); db.map.clear(); db.put = null; queue = []; log = []; calls = []; sound = () => 60; status = 200;
+  segments = [{ start: 0, end: 2, text: ' Chốt phương án hai, Minh gửi báo giá trước thứ Sáu.' }];
+  replaceState(fresh()); state.settings.onboarded = true; storeIssue.kind = ''; Object.assign(rec, { active: false, noteId: null });
+  Object.assign(proc, { noteId: null, stage: '', detail: '', ctrl: null }); history.replaceState(null, '', '#/notes'); ui.noteTab = 'mine';
+  api = {
+    next: vi.fn(async () => { const f = queue.shift() || null; if (f && f.kind === 'file') log.push('next ' + f.name); return f; }),
+    read: vi.fn(async (_id: string, a: number, b: number) => new Uint8Array(b - a)),
+    done: vi.fn(async (id: string) => { const n = mine().find(x => id === 'id-' + (x.audio as any).name); log.push(`done ${id} âm thanh:${!!n && db.map.has(n.audio!.id)} kho:${!!n && (mem.get('tawny-v1') || '').includes(n.id)}`); return true; }),
+    fail: vi.fn(async () => true), release: vi.fn(async () => true),
+    state: vi.fn(async () => ({ dir: '', status: 'off', ready: 0, downloading: 0, bad: [], icloud: true })), onChange: (cb: any) => { onChange = cb; },
+  };
+  (window as any).tawny = { platform: 'darwin', inbox: api, whisper: { endpoint: EP, log: '' }, whisperStart: async () => true, whisperModels: { list: async () => list(true), onProgress() {} } };
+  aiCfg().stt.provider = 'local-stt'; aiCfg().stt.endpoint = ''; models.list = null; setList(list(true)); inbox.state = null;
+  vi.stubGlobal('Audio', class { onloadedmetadata: any; onerror: any; duration = 0; set src(_: string) { const d = sound(current); setTimeout(() => { if (d === null) this.onerror(); else { this.duration = d; this.onloadedmetadata(); } }); } });
+  let current = ''; const read = api.read; api.read = vi.fn(async (id: string, a: number, b: number) => { current = id.slice(3); return read(id, a, b); });
+  vi.stubGlobal('AudioContext', class { decodeAudioData() { return Promise.resolve({ sampleRate: 16000, numberOfChannels: 1, length: 16000, duration: 1, getChannelData: () => new Float32Array(16000) }); } close() { return Promise.resolve(); } });
+  vi.stubGlobal('fetch', vi.fn(async (url: string) => { calls.push(url); return new Response(JSON.stringify({ language: 'vi', segments }), { status }); }));
+});
+afterEach(() => { vi.useRealTimers(); stopNoteFiles(); closeModal(true); Object.assign(rec, { active: false, noteId: null }); });
+
+describe('nhập', () => {
+  it('một ghi chú, đúng ngày giờ ghi và tên file; lưu xong mới báo done; chép lời và tóm tắt chạy nền, không đổi màn, không hộp thoại', async () => {
+    queue = [file('Họp khách.m4a')];
+    await pumpInbox(); await until(() => mine()[0]?.enhanced);
+    expect(mine()).toHaveLength(1);
+    expect(mine()[0]).toMatchObject({ title: 'Họp khách', date: '2026-11-03', start: '08:05', tsource: 'whisper-local', audio: { duration: 60, imported: true, name: 'Họp khách.m4a' } });
+    expect(log).toEqual(['next Họp khách.m4a', 'done id-Họp khách.m4a âm thanh:true kho:true']);
+    expect(mine()[0].whisperQueue).toBeUndefined();
+    expect(location.hash).toBe('#/notes'); expect(modalTitle()).toBeNull(); expect(ui.noteTab).toBe('mine');
+  });
+  it('tắt tự tóm tắt: chỉ chép lời', async () => {
+    state.settings.autoEnhance = false; queue = [file('a.m4a')];
+    await pumpInbox(); await until(() => mine()[0]?.transcript.length); await tick();
+    expect(mine()[0].enhanced).toBeNull();
+  });
+  it('nhiều file: lần lượt từng file, mỗi file một ghi chú', async () => {
+    queue = [file('a.m4a'), file('b.m4a')];
+    await pumpInbox(); await until(() => mine().length === 2 && mine().every(n => n.enhanced));
+    expect(log.map(x => x.split(' ').slice(0, 2).join(' '))).toEqual(['next a.m4a', 'done id-a.m4a', 'next b.m4a', 'done id-b.m4a']);
+    expect(calls).toHaveLength(2); expect(modalTitle()).toBeNull();
+  });
+  it('ghi chú đã mang hash này (app thoát trước khi chuyển file): không tạo thêm, báo done', async () => {
+    queue = [file('a.m4a')]; await pumpInbox(); queue = [file('a.m4a')]; await pumpInbox();
+    expect(mine()).toHaveLength(1); expect(api.done).toHaveBeenCalledTimes(2);
+  });
+  it('file đã nhập trước đó: chỉ báo, không ghi chú', async () => {
+    queue = [{ kind: 'dup', name: 'a.m4a' }]; await pumpInbox();
+    expect(mine()).toHaveLength(0); expect(toasts().join()).toContain('a.m4a');
+  });
+  it('chưa có model: ghi chú vào hàng chờ, không hộp thoại; có model thì tự chép', async () => {
+    (window as any).tawny.whisperModels.list = async () => list(false); setList(list(false));
+    queue = [file('a.m4a')]; await pumpInbox();
+    expect(mine()[0].whisperQueue).toMatchObject({ then: 'enhance' }); expect(calls).toEqual([]); expect(modalTitle()).toBeNull();
+    (window as any).tawny.whisperModels.list = async () => list(true); setList(list(true)); void drainQueue(); await until(() => mine()[0].tsource === 'whisper-local');
+  });
+});
+
+describe('chờ và chặn', () => {
+  it('đang ghi âm: không hỏi file; dừng ghi thì nhập', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    rec.active = true; queue = [file('a.m4a')]; const p = pumpInbox();
+    await vi.advanceTimersByTimeAsync(HOLD_MS * 3); expect(api.next).not.toHaveBeenCalled();
+    rec.active = false; await vi.advanceTimersByTimeAsync(HOLD_MS + 50); await p; expect(mine()).toHaveLength(1);
+  });
+  it('bắt đầu ghi khi file đã vào hàng chờ chép: chờ dừng ghi; ghi chú #56 không đổi cách chạy', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    setList(list(false)); (window as any).tawny.whisperModels.list = async () => list(false); queue = [file('a.m4a')];
+    const p = pumpInbox(); await vi.advanceTimersByTimeAsync(50); await p;
+    rec.active = true; setList(list(true)); const d = drainQueue();
+    await vi.advanceTimersByTimeAsync(9000); expect(calls).toEqual([]);
+    rec.active = false; await vi.advanceTimersByTimeAsync(4000); await d; expect(calls).toHaveLength(1);
+  });
+  it('chưa qua màn chào, hay kho đang mở bằng dữ liệu dự phòng: không nhập', async () => {
+    queue = [file('a.m4a')]; state.settings.onboarded = false; await pumpInbox();
+    state.settings.onboarded = true; storeIssue.kind = 'backup'; await pumpInbox();
+    expect(api.next).not.toHaveBeenCalled();
+  });
+  it('Xoá toàn bộ giữa lúc lưu âm thanh: không thêm ghi chú vào kho mới, không để lại âm thanh, không báo done', async () => {
+    db.put = async () => { replaceState(fresh()); state.settings.onboarded = true; };
+    queue = [file('a.m4a')]; await pumpInbox();
+    expect(mine()).toHaveLength(0); expect(db.map.size).toBe(0); expect(api.done).not.toHaveBeenCalled(); expect(api.release).toHaveBeenCalled();
+  });
+});
+
+describe('lỗi', () => {
+  it('file hỏng, không có tiếng, quá lớn: báo fail kèm lý do, không ghi chú; file sau vẫn nhập', async () => {
+    sound = n => (n.startsWith('hỏng') ? null : 60);
+    queue = [file('hỏng.m4a'), file('to.m4a', { size: 5e9, hash: '' }), file('ok.m4a')]; await pumpInbox();
+    expect(api.fail.mock.calls).toEqual([['id-hỏng.m4a', 'corrupt'], ['id-to.m4a', 'too-big']]);
+    expect(api.read.mock.calls.map((c: any[]) => c[0])).not.toContain('id-to.m4a');
+    expect(mine().map(n => n.title)).toEqual(['ok']); expect(modalTitle()).toBeNull();
+  });
+  it('trình duyệt không đọc được mà tawny-helper đọc được (m4a Lossless): vẫn nhập; helper báo không có tiếng thì no-audio', async () => {
+    sound = () => null; let res: any = { ok: true, samples: 16000 * 90, channels: 1 };
+    (window as any).tawny.decode = { available: true, begin: async () => 'j', write: async () => true, run: async () => res, read: async () => new Uint8Array(2), end: async () => true };
+    queue = [file('a.m4a')]; await pumpInbox(); expect(mine()[0].audio!.duration).toBe(90);
+    res = { ok: false, kind: 'no-audio' }; queue = [file('b.m4a')]; await pumpInbox(); expect(api.fail).toHaveBeenCalledWith('id-b.m4a', 'no-audio');
+  });
+  it('lưu âm thanh lỗi: không ghi chú, trả file lại, báo một lần', async () => {
+    db.put = async () => { throw new Error('đầy'); };
+    queue = [file('đầy.m4a')]; await pumpInbox(); queue = [file('đầy.m4a')]; await pumpInbox();
+    expect(mine()).toHaveLength(0); expect(api.done).not.toHaveBeenCalled(); expect(api.release).toHaveBeenCalledTimes(2);
+    expect(toasts().filter(x => x.includes('đầy.m4a'))).toHaveLength(1);
+  });
+  it('lưu ghi chú lỗi: không báo done; lần sau lưu được thì done, vẫn một ghi chú', async () => {
+    const set = localStorage.setItem; (localStorage as any).setItem = () => { throw new Error('quota'); };
+    queue = [file('a.m4a')]; await pumpInbox(); (localStorage as any).setItem = set;
+    expect(api.done).not.toHaveBeenCalled(); expect(api.release).toHaveBeenCalled();
+    queue = [file('a.m4a')]; await pumpInbox(); expect(mine()).toHaveLength(1); expect(api.done).toHaveBeenCalledTimes(1);
+  });
+  it('kho dạng file: lô ghi chú không xuống được đĩa thì không báo done; ghi được thì done', async () => {
+    let ok = false; (window as any).tawny.notes = { write: async () => ok, writeSync: () => ok }; useNoteFiles(state.notes);
+    queue = [file('a.m4a')]; await pumpInbox(); expect(api.done).not.toHaveBeenCalled(); expect(api.release).toHaveBeenCalled();
+    ok = true; queue = [file('a.m4a')]; await pumpInbox(); expect(api.done).toHaveBeenCalledTimes(1); expect(mine()).toHaveLength(1);
+  });
+  it('kho dạng file: chỗ khác cũng đang chờ lưu khi lô hỏng: cả hai đều biết là hỏng, không báo done', async () => {
+    let end: (ok: boolean) => void = () => {}; (window as any).tawny.notes = { write: () => new Promise(r => { end = r; }), writeSync: () => false }; useNoteFiles(state.notes);
+    queue = [file('a.m4a')]; const p = pumpInbox(); await until(() => mine().length); const other = saved(); await tick(); end(false);
+    expect(await other).toBe(false); await until(() => api.release.mock.calls.length || api.done.mock.calls.length);
+    expect(api.done).not.toHaveBeenCalled(); end(false); await p;
+  });
+  it.each([true, false])('whisper-server tự chạy, tự tóm tắt %s: vẫn chép lời, không hỏi đổi cách chép', async auto => {
+    aiCfg().stt.endpoint = 'http://127.0.0.1:9999'; state.settings.autoEnhance = auto; queue = [file('a.m4a')];
+    await pumpInbox(); await until(() => mine()[0]?.transcript.length && !proc.noteId); await tick();
+    expect(calls).toEqual(['http://127.0.0.1:9999/inference']); expect(!!mine()[0].enhanced).toBe(auto); expect(modalTitle()).toBeNull();
+  });
+  it.each([['chép lời', 500, 'ollama'], ['tóm tắt', 200, 'ollama']])('%s lỗi khi người dùng đang mở một hộp thoại: hộp đó giữ nguyên', async (_n, code, provider) => {
+    status = code; Object.assign(aiCfg().llm, { provider, model: 'qwen', endpoint: 'http://localhost:11434' });
+    const f = globalThis.fetch; vi.stubGlobal('fetch', vi.fn((u: string, i: any) => (u.includes('11434') ? Promise.reject(new TypeError('net')) : f(u, i))));
+    openModal({ title: 'Đang gõ', body: '<input id="dang-go" value="dở">', foot: '' }); queue = [file('a.m4a')];
+    await pumpInbox(); await until(() => toasts().some(x => x.includes(' · a'))); await tick();
+    expect(modalTitle()).toBe('Đang gõ'); expect(document.querySelector<HTMLInputElement>('#dang-go')!.value).toBe('dở');
+  });
+  it('whisper-server tự chạy báo lỗi: toast, không hộp thoại; mỗi lần mở app thử một lần, tối đa INBOX_TRIES', async () => {
+    aiCfg().stt.endpoint = 'http://127.0.0.1:9999'; status = 500; queue = [file('a.m4a')];
+    await pumpInbox(); await until(() => calls.length === 1 && !proc.noteId); await drainQueue();
+    expect(calls).toHaveLength(1); expect(modalTitle()).toBeNull(); expect(mine()[0].whisperQueue!.tries).toBe(1);
+    // Ghi chú đã hết lượt: phiên mới (id khác nên chưa thử trong phiên) không chạy nữa
+    Object.assign(mine()[0], { id: 'n-moi' }); mine()[0].whisperQueue!.tries = INBOX_TRIES; await drainQueue(); expect(calls).toHaveLength(1);
+    mine()[0].whisperQueue!.tries = INBOX_TRIES - 1; await drainQueue(); expect(calls).toHaveLength(2);
+  });
+  it('tóm tắt bằng model AI xong trong lúc đang gõ ở tab Ghi chú của tôi: tab giữ nguyên', async () => {
+    Object.assign(aiCfg().llm, { provider: 'ollama', model: 'qwen', endpoint: 'http://localhost:11434' });
+    const f = globalThis.fetch; vi.stubGlobal('fetch', vi.fn(async (u: string, i: any) => (u.includes('11434') ? ollamaStream(sumJSON()) : f(u, i))));
+    queue = [file('a.m4a')]; await pumpInbox(); await until(() => mine()[0]?.enhanced); await tick();
+    expect(mine()[0].versions!.at(-1)).toMatchObject({ provider: 'ollama' }); expect(ui.noteTab).toBe('mine'); expect(modalTitle()).toBeNull();
+  });
+  it('không có lời nói: bỏ khỏi hàng chờ, không chép lại mỗi lần mở app', async () => {
+    segments = []; queue = [file('a.m4a')]; await pumpInbox(); await until(() => mine()[0]?.noSpeech); await tick();
+    expect(mine()[0].whisperQueue).toBeUndefined(); expect(modalTitle()).toBeNull();
+  });
+  it('Chỉ trên máy với model trên mạng: không gửi lời thoại đi, báo toast, không hộp thoại', async () => {
+    const chat = vi.fn(); (window as any).tawny.ai = { chat };
+    privCfg().localOnly = true; Object.assign(aiCfg().llm, { provider: 'openai', model: 'gpt-x' }); queue = [file('a.m4a')];
+    await pumpInbox(); await until(() => mine()[0]?.transcript.length && !proc.noteId); await tick();
+    expect(chat).not.toHaveBeenCalled(); expect(calls.every(u => u.startsWith(EP))).toBe(true);
+    expect(mine()[0].enhanced).toBeNull(); expect(modalTitle()).toBeNull(); expect(toasts().length).toBeGreaterThan(0);
+  });
+});
+
+describe('Cài đặt', () => {
+  const rowText = () => { const d = document.createElement('div'); d.innerHTML = renderSettings(); return d.querySelector('[data-inbox]'); };
+  const st = (o: Partial<InboxState>): InboxState => ({ dir: '/Users/x/Inbox', status: 'ok', ready: 0, downloading: 0, bad: [], icloud: true, ...o });
+  it('bản web (không có cầu nối): không có dòng này', () => { (window as any).tawny = undefined; expect(rowText()).toBeNull(); });
+  it('tắt: gợi ý iCloud Drive chỉ khi máy có', () => {
+    inbox.state = st({ dir: '', status: 'off' }); expect(rowText()!.querySelector('[data-action="inbox-icloud"]')).not.toBeNull();
+    inbox.state = st({ dir: '', status: 'off', icloud: false }); expect(rowText()!.querySelector('[data-action="inbox-icloud"]')).toBeNull(); expect(rowText()!.querySelector('[data-action="inbox-pick"]')).not.toBeNull();
+  });
+  it('mất thư mục, thiếu quyền, file lỗi: nói rõ cách sửa; tên file được escape', () => {
+    inbox.state = st({ status: 'missing' }); expect(rowText()!.textContent).toContain('Choose it again');
+    inbox.state = st({ status: 'denied' }); expect(rowText()!.textContent).toContain('Files and Folders');
+    inbox.state = st({ bad: [{ name: '<img src=x>.m4a', kind: 'corrupt' }], downloading: 2 });
+    expect(rowText()!.querySelector('img')).toBeNull(); expect(rowText()!.textContent).toContain('<img src=x>.m4a'); expect(rowText()!.textContent).toContain('2 files');
+  });
+  it('tiến trình chính báo có file: bắt đầu nhập', async () => {
+    initInbox(); await tick(); queue = [file('a.m4a')]; onChange(st({ ready: 1 })); await until(() => mine().length === 1);
+  });
+});

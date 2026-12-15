@@ -1,5 +1,13 @@
 /* English UI text, area "recording". Add every new key to ../vi/recording.ts too (TypeScript checks it). */
 export default {
+  'inbox.on': 'New recordings in “{dir}” will be imported.',
+  'inbox.off': 'Import folder turned off. Your files stay where they are.',
+  'inbox.appData': 'This folder holds Tawny’s own data. Choose another folder.',
+  'inbox.icloudFail': 'Couldn’t create the folder in iCloud Drive. Choose a folder instead.',
+  'inbox.imported': '{count, plural, one {Imported # recording from the import folder.} other {Imported # recordings from the import folder.}}',
+  'inbox.importedNoModel': '{count, plural, one {Imported # recording. Download a speech model in AI models to create the transcript.} other {Imported # recordings. Download a speech model in AI models to create the transcripts.}}',
+  'inbox.dup': '“{file}” was imported before. Tawny moved it to Imported.',
+  'inbox.retry': 'Couldn’t save “{file}”. Tawny will try again; the file stays in the folder.',
   'replace.overwriteTitle': 'Replace the old recording?',
   'replace.newTitle': 'Record again?',
   'replace.overwriteText': '“{title}” already has a {duration} recording. A new recording replaces the old file and the current transcript.',

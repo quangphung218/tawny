@@ -105,6 +105,10 @@ export const vi: Record<keyof typeof en, string> = {
   'agents.pickDir': 'Chọn thư mục làm việc cho agent',
   'mdFolder.pick': 'Chọn thư mục để lưu bản Markdown của ghi chú',
   'mdFolder.pickButton': 'Dùng thư mục này',
+
+  // Thư mục nhập tự động (#157): hộp chọn thư mục
+  'inbox.pick': 'Chọn thư mục nhận file ghi âm mới',
+  'inbox.pickButton': 'Dùng thư mục này',
   'agents.save.ok': 'Lưu lệnh',
   'agents.save.cancel': 'Huỷ',
   'agents.save.message': 'Lưu lệnh agent “{name}”?',

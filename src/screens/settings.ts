@@ -31,6 +31,7 @@ import { packState, PACK_TEXT } from '../transcript/pack';
 import { settingsSection } from './settings-nav';
 import { aiSectionHtml } from './ai';
 import { templatesSectionHtml } from './templates';
+import { inbox, inboxAvailable, loadInbox } from '../recording/inbox';
 import { cloudFolder, mdFolderAvailable, mdFolderDir, mdStatus } from '../export/md-folder';
 import { getLocale, intlLocale, LANGUAGE_NAMES, LOCALES, t } from '../i18n';
 
@@ -79,6 +80,7 @@ export function renderSettings() {
           ${row(t('settings.mic.testTitle'), t('settings.mic.testHint'), `<span class="od-row" style="--od-gap:12px"><span class="mic-meter" id="mic-meter" aria-hidden="true" data-keep><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span><button class="btn btn-sm" data-action="mic-test" aria-pressed="false" data-keep>${icon('mic', 'icon icon-sm')}${t('settings.mic.testButton')}</button></span>`)}
           ${noSystemAudio() ? '' : row(t('settings.source.title'), isDesktop() ? t('settings.source.hintDesktop') : t('settings.source.hintWeb'), sel('source-select', 'recording.source', t('settings.source.title'), [['mic', t('settings.source.micOnly')], ['mic-tab', isDesktop() ? t('settings.source.micSystem') : t('settings.source.micTab')]], rc.source))}
           ${row(t('settings.quality.title'), QUALITY[rc.quality].hint, sel('quality-select', 'recording.quality', t('settings.quality.title'), Object.entries(QUALITY).map(([k, q]) => [k, q.label]), rc.quality))}
+          ${inboxAvailable() ? inboxRow(row) : ''}
         </section>
         ${aiSectionHtml(sw, row, sel, s.language)}
         <section class="card settings-section" id="s-templates"><h2>${icon('template')}${t('templates.title')}</h2>
@@ -326,6 +328,23 @@ function mdFolderRow(row: (title: string, hint: string, control: string) => stri
   if (mdStatus.kind === 'missing' || mdStatus.kind === 'not-picked') notes.push(`<span class="md-warn">${t('settings.data.mdMissing')}</span>`);
   if (cloudFolder(dir)) notes.push(`<span class="md-cloud">${t('settings.data.mdCloud')}</span>`);
   return `<div data-md-folder>${row(t('settings.data.mdTitle'), notes.join('<br>'), `<span class="od-row" style="--od-gap:8px"><button class="btn btn-sm" data-action="md-folder-pick">${icon('folder', 'icon icon-sm')}${t('settings.data.mdChange')}</button><button class="btn btn-sm btn-ghost" data-action="md-folder-off">${t('settings.data.mdOff')}</button></span>`)}</div>`;
+}
+
+/** Cài đặt › Ghi âm và micro › Thư mục nhập tự động (#157, bản desktop): bật, đổi, tắt; báo thư mục mất, thiếu quyền, file còn lại */
+function inboxRow(row: (title: string, hint: string, control: string) => string): string {
+  const s = inbox.state; if (!s) { void loadInbox(); return ''; }
+  const btn = (action: string, label: string, cls = '', ic = '') => `<button class="btn btn-sm ${esc(cls)}" data-action="${esc(action)}">${ic ? icon(ic, 'icon icon-sm') : ''}${label}</button>`;
+  const ctl = (...b: string[]) => `<span class="od-cluster" style="--od-gap:8px">${b.join('')}</span>`;
+  const mac = desktopOs() === 'darwin';
+  if (!s.dir) return `<div data-inbox>${row(t('settings.inbox.title'), t('settings.inbox.hintOff'), ctl(s.icloud ? btn('inbox-icloud', t('settings.inbox.icloud'), '', 'folder') : '', btn('inbox-pick', t('settings.data.mdPick'), '', s.icloud ? '' : 'folder')))}</div>`;
+  const notes = [t('settings.inbox.hintOn', { dir: `<code class="md-dir">${esc(s.dir)}</code>` })];
+  if (s.status === 'missing') notes.push(`<span class="md-warn">${t('settings.inbox.missing')}</span>`);
+  if (s.status === 'denied') notes.push(`<span class="md-warn">${t(mac ? 'settings.inbox.deniedMac' : 'settings.inbox.denied')}</span>`);
+  if (s.status === 'ok' && s.icloud && cloudFolder(s.dir)) notes.push(t('settings.inbox.phone'));
+  if (s.downloading) notes.push(t('settings.inbox.downloading', { count: s.downloading }));
+  for (const b of s.bad.slice(0, 3)) notes.push(`<span class="md-warn">${t(`settings.inbox.bad.${b.kind}`, { file: esc(b.name) })}</span>`);
+  if (s.bad.length > 3) notes.push(t('settings.inbox.badMore', { count: s.bad.length - 3 }));
+  return `<div data-inbox>${row(t('settings.inbox.title'), notes.join('<br>'), ctl(btn('inbox-pick', t('settings.data.mdChange'), '', 'folder'), btn('inbox-off', t('settings.data.mdOff'), 'btn-ghost')))}</div>`;
 }
 
 /** Đồng hồ bộ nhớ ghi chú ở Cài đặt › Dữ liệu (#160): số ký tự localStorage đang dùng trên hạn mức đo được (STORAGE_LIMIT).

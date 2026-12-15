@@ -97,6 +97,13 @@ export function sendBatch(b: NotesBatch, sync: boolean, onDone?: (ok: boolean) =
   return true;
 }
 
+/** Chờ các lô đã gửi ghi xong rồi trả ghi chú này đã nằm trên đĩa chưa. Khác notesWritten: không đọc và không xoá cờ `failed`
+    dùng chung, nên chỗ gọi khác đang chờ cùng lúc không làm sai kết quả (#157). */
+export async function noteWritten(id: string): Promise<boolean> {
+  while (inflight.size) await Promise.all([...inflight]);
+  return !on || sent.has(id);
+}
+
 /** Chờ mọi lô đã gửi ghi xong. Trả true khi không lô nào hỏng kể từ lần gọi trước (lô hỏng thì ghi chú của nó chờ lần lưu sau) */
 export async function notesWritten(): Promise<boolean> {
   while (inflight.size) await Promise.all([...inflight]);
