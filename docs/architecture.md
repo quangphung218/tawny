@@ -52,6 +52,7 @@ All channels are named `tawny:*`. The main process checks the sender of every me
 | Cloud AI | `tawny:ai-connect`, `tawny:ai-chat`, `tawny:ai-chat-abort` | Main lists models and streams chat with the stored key; the renderer gets text, error kinds and a `••••1234` hint, never the key. |
 | Keys | `tawny:secret` (sync: `available`, `has`, `set`, `delete`) | No operation returns a key. |
 | Data | `tawny:flush-storage`, `tawny:wipe` | Flush localStorage to disk after a save; delete all app data. |
+| Share as PDF (#158) | `tawny:share-pdf` | The renderer sends one self-contained HTML page (`src/export/share-page.ts`). Main prints it with `printToPDF` in a hidden sandboxed window (`electron/share-pdf.ts`): JavaScript off, in-memory session, all network requests cancelled, window destroyed on success and on error. |
 | Notes on disk (#160) | `tawny:notes-load` (sync), `tawny:notes-write`, `tawny:notes-write-sync`, `tawny:notes-import` (sync), `tawny:notes-premigrate-is`, `tawny:notes-drop-premigrate` | Read the note store at launch, write one batch of changed notes, move notes out of `tawny-v1` once. |
 | Microphone | `tawny:ask-microphone` | macOS permission prompt. |
 | System audio | `tawny:sysaudio-probe`, `-start`, `-stop` | PCM from `tawny-helper audio-tap` arrives over a `MessagePort` in ~100 ms chunks and is played into an `AudioWorkletNode`. |

@@ -628,12 +628,27 @@ Mọi ghi chú, lời thoại và file ghi âm chỉ lưu trên máy này.
 - **Sao chép để dán Slack**: bản tóm tắt có định dạng, dán thẳng vào Slack, email hay Docs.
 - **Sao chép Markdown**: bản tóm tắt dạng Markdown.
 - **Tải bản tóm tắt (.md)**.
+- **Chia sẻ dạng trang (.html)**: một file mở được bằng trình duyệt, xem bên dưới.
+- **PDF (.pdf)**: chỉ có ở bản desktop, xem bên dưới.
 - **Ghi chú đầy đủ (.md)**: thư mục, nhãn, bản tóm tắt, ghi chú tay và lời thoại có mốc thời gian. Việc cần làm kèm người làm.
 - **Lời thoại (.txt)**: lời thoại có mốc thời gian.
 - **Phụ đề (.srt)**: mỗi đoạn hiện từ lúc bắt đầu tới lúc kết thúc câu nói, chính xác tới mili giây.
 - **File ghi âm**.
 
 Mục chưa dùng được thì mờ đi và ghi lý do. Lý do là **Chưa tóm tắt**, **Chưa có lời thoại** hay **Chưa có file ghi âm**.
+
+**Chia sẻ cuộc họp cho người không dùng Tawny.**
+
+1. Bấm **Xuất file** › **Chia sẻ dạng trang (.html)…**. Nếu cần PDF, bấm **PDF (.pdf)…**.
+2. Chọn phần đưa vào file: bản tóm tắt, lời thoại, Ghi chú của tôi, ảnh, file ghi âm. Ghi chú của tôi, ảnh và file ghi âm tắt sẵn.
+3. Nếu cần ẩn tên, bật **Ẩn tên**. Người nói và người dự thành "Người 1", "Người 2". Nhãn và chú thích ảnh được bỏ đi. Tên viết trong tiêu đề hay câu chữ có thể vẫn còn. Đọc lại file trước khi gửi.
+4. Bấm **Lưu trang** hoặc **Lưu PDF**.
+
+Trang là một file duy nhất. Người nhận mở bằng trình duyệt, không cần Tawny, không cần mạng. Người nhận tìm được trong lời thoại. Nếu có file ghi âm, bấm mốc giờ để nghe từ chỗ đó.
+
+- Hộp chọn hiện cỡ file. Một giờ ghi âm ở mức Chuẩn khoảng 37 MB.
+- Safari không phát được một số file ghi âm, ví dụ bản ghi dài hơn khoảng 100 phút. Khi đó trang hiện câu báo. Mở file bằng Chrome hoặc Firefox để nghe.
+- PDF không có file ghi âm.
 
 **Sao lưu và khôi phục.** Vào **Cài đặt** › **Dữ liệu và sao lưu** › **Sao lưu** để tải một file `.json`. File gồm ghi chú, thư mục, nhãn, mẫu và cài đặt. File không gồm file ghi âm và API key.
 Để khôi phục, bấm **Khôi phục…** và chọn file đó. Tawny hỏi lại trước khi thay dữ liệu hiện có. Nếu file hỏng hay làm từ bản Tawny mới hơn, Tawny báo lỗi và giữ nguyên dữ liệu.

@@ -8,7 +8,7 @@ import { t } from '../i18n';
    XUẤT GHI CHÚ — hàm định dạng thuần (không đụng DOM), dùng cho menu Xuất file
    ===================================================================== */
 /** Ngày giờ của cuộc họp: "Thứ Hai, 6/10 · 09:30" */
-const when = n => `${fmtDate(n.date)}${n.start ? ' · ' + n.start : ''}`;
+export const when = n => `${fmtDate(n.date)}${n.start ? ' · ' + n.start : ''}`;
 const people = n => (n.attendees || []).map(id => whoName(n, id)).join(', ');
 /** Người làm của một việc (bỏ trống nếu việc không gán ai) */
 const ownerOf = (n, a) => a.owner ? whoName(n, a.owner) : '';
@@ -73,21 +73,28 @@ export function slackText(n) {
   return out.join('\n');
 }
 
-/** Bản tóm tắt dạng HTML đơn giản (h3, ul, b) để dán vào Slack, email; mọi chữ đều được escape. */
-export function summaryHtml(n) {
+/** Các mục của bản tóm tắt dạng HTML, mọi chữ đều được escape; mục rỗng thì bỏ. head: vẽ tiêu đề mục. who: đổi id người làm ra tên
+    (trang chia sẻ ẩn tên, share-page.ts) */
+export function summarySectionsHtml(n, head: (title: string) => string, who: (id: string) => string = id => whoName(n, id)): string {
+  const e = n.enhanced; if (!e) return '';
   const ul = (items: string[]) => `<ul>${items.map(x => `<li>${x}</li>`).join('')}</ul>`;
-  let html = `<h3>${esc(n.title)}</h3><p>${esc(when(n))}${n.attendees && n.attendees.length ? `<br><b>${t('exporter.attendees')}</b> ${esc(people(n))}` : ''}</p>`;
-  const e = n.enhanced;
-  if (!e) return html + `<p><i>${t('exporter.notSummarized')}</i></p>`;
-  const sec = (title, body) => { if (body) html += `<p><b>${title}</b></p>${body}`; };
+  let html = '';
+  const sec = (title, body) => { if (body) html += head(title) + body; };
   const sum = String(e.summary || '').trim();
   sec(t('exporter.overview'), sum ? `<p>${esc(sum)}</p>` : '');
   const bullets = arr => { const l = list(arr); return l.length ? ul(l.map(esc)) : ''; };
   sec(t('exporter.points'), bullets(e.points));
   sec(t('exporter.decisions'), bullets(e.decisions));
-  sec(t('exporter.tasks'), (e.actions || []).length ? ul(e.actions.map(a => { const o = ownerOf(n, a); return `${a.done ? '☑' : '☐'} ${esc(a.text)}${o ? ` (${esc(o)})` : ''}`; })) : '');
+  sec(t('exporter.tasks'), (e.actions || []).length ? ul(e.actions.map(a => { const o = a.owner ? who(a.owner) : ''; return `${a.done ? '☑' : '☐'} ${esc(a.text)}${o ? ` (${esc(o)})` : ''}`; })) : '');
   sec(t('exporter.questions'), bullets(e.questions));
   return html;
+}
+
+/** Bản tóm tắt dạng HTML đơn giản (h3, ul, b) để dán vào Slack, email; mọi chữ đều được escape. */
+export function summaryHtml(n) {
+  const html = `<h3>${esc(n.title)}</h3><p>${esc(when(n))}${n.attendees && n.attendees.length ? `<br><b>${t('exporter.attendees')}</b> ${esc(people(n))}` : ''}</p>`;
+  if (!n.enhanced) return html + `<p><i>${t('exporter.notSummarized')}</i></p>`;
+  return html + summarySectionsHtml(n, title => `<p><b>${title}</b></p>`);
 }
 
 /** Tên file xuất theo ngôn ngữ giao diện. base: tên ghi chú đã slug (events/click.ts) */

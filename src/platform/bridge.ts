@@ -312,6 +312,8 @@ export interface TawnyBridge {
   };
   /** Đọc chữ trong ảnh PNG/JPEG trên máy (#265, electron/ocr.ts); chỉ bản macOS */
   ocr?: (image: Uint8Array) => Promise<OcrResult>;
+  /** PDF của trang chia sẻ (#158, electron/share-pdf.ts): html là trang tự chứa, trả byte của file PDF */
+  sharePdf?(html: string): Promise<Uint8Array>;
   /** Giải mã file nhập theo luồng (#224, electron/audio-decode.ts); chỉ bản desktop. Mã job do tiến trình chính cấp. */
   decode?: {
     /** Có tawny-helper (bản macOS) */
