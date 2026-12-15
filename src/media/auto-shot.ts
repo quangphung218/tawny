@@ -27,11 +27,13 @@ export const AUTO_MAX_BYTES = 80 * 1024 * 1024;
 const SETTLED_S = 4;
 /** Chừng này nhịp không có khung mới thì hỏi tiến trình chính xem cửa sổ còn thấy được không */
 const QUIET_TICKS = 5;
+/** Chừng này lần liền không lưu được ảnh thì dừng */
+const MAX_FAILS = 3;
 
 type Status = 'off' | 'on' | 'hidden' | 'ended' | 'full' | 'fail';
 /** Trí nhớ của một bản ghi: giữ qua các lần bật tắt để slide đã chụp không bị chụp lại. kept cùng thứ tự với slide-watch. */
 interface Run { noteId: string; watch: ReturnType<typeof createSlideWatch>; kept: { id: string; size: number }[]; unread: string }
-interface Live { run: Run; windowId: string; stream: MediaStream; video: HTMLVideoElement; timer: ReturnType<typeof setInterval>; busy: boolean; frames: number; quiet: number }
+interface Live { run: Run; windowId: string; stream: MediaStream; video: HTMLVideoElement; timer: ReturnType<typeof setInterval>; busy: boolean; frames: number; quiet: number; fails: number }
 
 let run: Run | null = null;
 let live: Live | null = null;
@@ -45,6 +47,7 @@ export const autoShotOn = () => !!live;
 const recordingNote = (noteId: string) => !!rec.active && rec.noteId === noteId;
 /** Các ảnh tự chụp của bản ghi này còn trong ghi chú (người dùng có thể đã xoá bớt) */
 function keptNow(r: Run) { const ids = new Set((noteById(r.noteId)?.shots || []).map((s: { id: string }) => s.id)); return r.kept.filter(k => ids.has(k.id)); }
+const inNote = (r: Run, id: string) => keptNow(r).some(k => k.id === id);
 const bytes = (list: { size: number }[]) => list.reduce((s, k) => s + k.size, 0);
 const full = (r: Run) => { const k = keptNow(r); return k.length >= AUTO_MAX_SHOTS || bytes(k) >= AUTO_MAX_BYTES; };
 
@@ -94,12 +97,16 @@ async function startAutoShot(noteId: string) {
     if (track.readyState === 'ended') throw new Error('ended');
     if (!run || run.noteId !== noteId) run = { noteId, watch: createSlideWatch(), kept: [], unread: '' };
     run.watch.rest();
-    const cur: Live = { run, windowId, stream, video, timer: setInterval(() => { void tick(cur); }, TICK_MS), busy: false, frames: 0, quiet: 0 };
+    const cur: Live = { run, windowId, stream, video, timer: setInterval(() => { void tick(cur); }, TICK_MS), busy: false, frames: 0, quiet: 0, fails: 0 };
     live = cur; stream = null;
     track.addEventListener('ended', () => { if (live === cur) stopAutoShot('ended'); });
     setStatus('on');
   } catch { toast(t('media.auto.fail'), 'error', 5000); }
-  finally { opening = false; stream?.getTracks().forEach(tr => tr.stop()); }
+  finally {
+    opening = false; stream?.getTracks().forEach(tr => tr.stop());
+    // getDisplayMedia lỗi trước khi tới tiến trình chính thì cửa sổ vẫn còn được dành: bỏ, để lần chụp tay sau không lấy nhầm cửa sổ này
+    void bridge()?.capture?.arm?.(null).catch(() => {});
+  }
 }
 function stopAutoShot(why: Status) {
   const cur = live; if (!cur) return;
@@ -159,20 +166,29 @@ async function store(s: Live, index: number) {
   c.getContext('2d')!.drawImage(s.video, 0, 0);
   // slide-watch đã nhớ slide này: giữ chỗ để hai danh sách cùng thứ tự kể cả khi không lưu
   const slot = index < 0 ? r.kept.push({ id: '', size: 0 }) - 1 : index; const old = r.kept[slot];
+  try { if (await saveFrame(s, c, slot, old, at, index < 0)) s.fails = 0; else if (!old.id || inNote(r, old.id)) r.watch.undo(slot); }
+  catch { r.watch.undo(slot); if (++s.fails >= MAX_FAILS && live === s) stopAutoShot('fail'); }
+}
+/** Trả false khi khung không được lưu. Lỗi nén hay lỗi kho thì ném. */
+async function saveFrame(s: Live, c: HTMLCanvasElement, slot: number, old: { id: string; size: number }, at: number, isNew: boolean): Promise<boolean> {
+  const { run: r } = s;
   const blob = await new Promise<Blob | null>(res => c.toBlob(res, 'image/jpeg', 0.9));
   if (!blob) throw new Error('frame');
-  if (live !== s) return;
+  if (live !== s) return false;
   const have = keptNow(r);
-  if (bytes(have) - (have.includes(old) ? old.size : 0) + blob.size > AUTO_MAX_BYTES) { stopAutoShot('full'); return; }
+  if (bytes(have) - (have.includes(old) ? old.size : 0) + blob.size > AUTO_MAX_BYTES) { stopAutoShot('full'); return false; }
   const caption = (time: number) => t('media.shot.caption', { time: fmtTimer(time) });
   // Người dùng đã xoá ảnh của slide này (id không còn trong ghi chú): replaceShot trả null, không lưu lại
-  const id = index < 0 ? await addShot(r.noteId, blob, at, caption(at), true) : old.id ? await replaceShot(r.noteId, old.id, blob, caption) : null;
-  if (!id) return;
+  const id = isNew ? await addShot(r.noteId, blob, at, caption(at), true) : await replaceShot(r.noteId, old.id, blob, caption);
+  if (!id) return false;
   r.kept[slot] = { id, size: blob.size };
   // Slide trước đã xong: đọc chữ của nó. Slide đang chiếu còn có thể hiện thêm dòng, đọc khi sang slide khác hay khi dừng
   if (r.unread && r.unread !== old.id) readPending(r);
   r.unread = id;
+  // Đã tắt hay dừng ghi trong lúc lưu: không còn lần nào khác đọc chữ của ảnh này
+  if (live !== s) readPending(r);
   const n = noteById(r.noteId); if (n) refreshPreview(n as Note);
   if (live === s && full(r)) stopAutoShot('full');
+  return true;
 }
 function readPending(r: Run) { if (r.unread) void readShot(r.unread); r.unread = ''; }

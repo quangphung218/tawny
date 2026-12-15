@@ -119,7 +119,6 @@ test('AS-01 bật từ menu +: mỗi slide một ảnh, slide hiện thêm dòng
   expect(await shots(page, id)).toHaveLength(2);
   await page.locator('.rec-toolbar [data-action="rec-toggle-pause"]').click();
   await expect.poll(() => shots(page, id).then(s => s.length), { timeout: 15_000 }).toBe(3);
-  if (process.env.AUTO_SHOT_PICS) await page.screenshot({ path: path.join(process.env.AUTO_SHOT_PICS, 'recording.png') });
 
   // Chụp tay thêm một ảnh, rồi dừng ghi
   await captureFromMenu(page, 'media-shot'); await choose(page);
@@ -148,11 +147,9 @@ test('AS-02 bật ở Cài đặt: bắt đầu ghi là hỏi cửa sổ; cửa 
   await page.evaluate(() => { location.hash = '#/settings#mic'; });
   const sw = page.locator('[data-key="recording.autoShot"]'); await expect(sw).not.toBeChecked();
   await page.locator('label.switch', { has: sw }).click(); await expect(sw).toBeChecked();
-  if (process.env.AUTO_SHOT_PICS) await page.screenshot({ path: path.join(process.env.AUTO_SHOT_PICS, 'settings.png') });
   await page.evaluate(() => { location.hash = '#/'; });
   const id = await startRecording(page);
   await expect(page.locator('.modal #modal-title')).toHaveText('Choose the meeting window');
-  if (process.env.AUTO_SHOT_PICS) await page.screenshot({ path: path.join(process.env.AUTO_SHOT_PICS, 'picker.png') });
   // Cửa sổ đóng sau khi danh sách hiện: app trả rỗng, không chụp màn hình thay
   await r.app.evaluate(() => { (globalThis as any).__windows = []; });
   await choose(page);

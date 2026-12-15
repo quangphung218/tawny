@@ -34,6 +34,8 @@ const MOVING = 0.012;
 /** Phần khung đổi để coi là slide khác, và để coi là slide vừa hiện thêm dòng */
 const NEW_SLIDE = 0.03;
 const ADDED = 0.006;
+/** Dòng ngắn hơn ADDED: từ chừng này ô, chỉ thêm, và các ô đó đã yên SETTLE nhịp (con trỏ đang chạy thì không) */
+const SHORT_LINE = 2;
 /** Ô lạc loại (con trỏ, viền) được phép có trong một lần chỉ thêm hay chỉ bớt */
 const STRAY = 0.2;
 /** Ô động: trong MEMORY nhịp có ít nhất BURSTS lần đổi lại khi lần đổi trước chưa quá GAP nhịp. Yên QUIET nhịp thì thôi tính là đang
@@ -54,7 +56,7 @@ const PLAIN = 0.38;
 const PHOTO_LIVE = 0.08;
 
 interface Frame { px: Uint8Array; mean: Float32Array; std: Float32Array; bg: number; plain: number }
-interface Kept { frame: Frame; mask: Uint8Array }
+interface Kept { frame: Frame; mask: Uint8Array; photo: boolean }
 export type Verdict = { do: 'skip' } | { do: 'keep' } | { do: 'replace'; index: number };
 
 /** Đổi RGBA của canvas FRAME_W×FRAME_H sang xám */
@@ -90,14 +92,16 @@ function samePattern(a: Frame, b: Frame, c: number): boolean {
   return s / PX / (a.std[c] * b.std[c]) > SAME_PATTERN;
 }
 
-type Relation = 'same' | 'less' | 'more' | 'other';
-/** Khung b so với khung đã giữ a, bỏ qua các ô trong mask */
-function relation(a: Frame, b: Frame, mask: (c: number) => boolean): Relation {
-  let area = 0; let added = 0; let removed = 0; let edited = 0;
+/** soon: vừa thêm một dòng ngắn, phải chờ các ô đó yên mới biết là chữ hay con trỏ */
+type Relation = 'same' | 'less' | 'more' | 'other' | 'soon';
+/** Khung b so với khung đã giữ a, bỏ qua các ô trong mask. settled: ô đã yên đủ SETTLE nhịp. */
+function relation(a: Frame, b: Frame, mask: (c: number) => boolean, settled: (c: number) => boolean): Relation {
+  let area = 0; let added = 0; let moving = false; let removed = 0; let edited = 0;
   for (let c = 0; c < N; c++) {
     if (mask(c)) continue;
     area++;
     if (!changed(a, b, c) || samePattern(a, b, c)) continue;
+    if (!settled(c)) moving = true;
     const flatA = a.std[c] < FLAT_STD; const flatB = b.std[c] < FLAT_STD;
     if (flatA && !flatB) added++;
     else if (!flatA && flatB) removed++;
@@ -107,7 +111,7 @@ function relation(a: Frame, b: Frame, mask: (c: number) => boolean): Relation {
   }
   const total = added + removed + edited;
   if (Math.abs(a.bg - b.bg) >= SAME_LEVEL && total >= area * NEW_SLIDE) return 'other';
-  if (total < area * ADDED) return 'same';
+  if (total < area * ADDED) return total < SHORT_LINE || added < total ? 'same' : moving ? 'soon' : 'more';
   if (removed + edited <= total * STRAY && removed + edited < area * ADDED) return 'more';
   if (added + edited <= total * STRAY && added + edited < area * ADDED) return 'less';
   return total < area * NEW_SLIDE ? 'same' : 'other';
@@ -116,7 +120,8 @@ function relation(a: Frame, b: Frame, mask: (c: number) => boolean): Relation {
 /** Một lượt theo dõi. push() nhận khung mới nhất và trả việc cần làm. keep và replace đã được ghi nhớ khi push() trả về. */
 export function createSlideWatch() {
   let prev: Frame | null = null; let still = 0; let tick = 0; let photos = 0; let fresh = true; let judged = 0;
-  const kept: Kept[] = [];
+  /** null: lần giữ đó đã bị undo(). before: bản ngay trước lần giữ hay thay gần nhất của cùng chỉ số. */
+  const kept: (Kept | null)[] = []; const before: (Kept | null)[] = [];
   const lastChange = new Int32Array(N).fill(-99);
   const bursts: number[][] = Array.from({ length: N }, () => []);
 
@@ -135,6 +140,11 @@ export function createSlideWatch() {
   return {
     /** Quên khung trước (sau khi tạm dừng): khung kế tiếp phải đứng yên lại từ đầu. Các khung đã giữ vẫn nhớ. */
     rest() { prev = null; still = 0; fresh = true; },
+    /** Ảnh của lần keep/replace ở chỉ số này không lưu được: quên lần đó để slide đang chiếu được giữ lại ở lần so sau */
+    undo(index: number) {
+      if (kept[index]?.photo && !before[index]) photos--;
+      kept[index] = before[index] ?? null; fresh = true;
+    },
     push(px: Uint8Array): Verdict {
       const f = analyse(px); const last = prev; prev = f; tick++;
       if (!last) return { do: 'skip' };
@@ -164,17 +174,22 @@ export function createSlideWatch() {
         let left = 0; for (let c = 0; c < N; c++) if (!wide(c)) left++;
         return left >= N * MIN_AREA ? wide : (c: number) => !!live[c];
       };
-      let grown = -1;
+      const settled = (c: number) => tick - lastChange[c] >= SETTLE;
+      let grown = -1; let soon = false;
       for (let i = kept.length - 1; i >= 0; i--) {
-        const r = relation(kept[i].frame, f, maskFor(kept[i]));
+        const k = kept[i]; if (!k) continue;
+        const r = relation(k.frame, f, maskFor(k), settled);
         if (r === 'same' || r === 'less') return { do: 'skip' };
         if (r === 'more' && grown < 0) grown = i;
+        if (r === 'soon') soon = true;
       }
-      if (grown >= 0) { kept[grown] = { frame: f, mask: was }; return { do: 'replace', index: grown }; }
+      if (grown >= 0) { const k = kept[grown]!; before[grown] = k; kept[grown] = { frame: f, mask: was, photo: k.photo }; return { do: 'replace', index: grown }; }
+      if (soon) { fresh = true; return { do: 'skip' }; }
       // Khung trống (chưa có nội dung) thì không có gì để giữ
       if (!f.std.some((s, c) => s >= FLAT_STD && !live[c])) return { do: 'skip' };
-      if (f.plain < PLAIN && sizeOf(liveMask(MEMORY)) >= PHOTO_LIVE && ++photos > PHOTO_MAX) return { do: 'skip' };
-      kept.push({ frame: f, mask: was });
+      const photo = f.plain < PLAIN && sizeOf(liveMask(MEMORY)) >= PHOTO_LIVE;
+      if (photo && ++photos > PHOTO_MAX) return { do: 'skip' };
+      kept.push({ frame: f, mask: was, photo }); before.push(null);
       return { do: 'keep' };
     },
   };

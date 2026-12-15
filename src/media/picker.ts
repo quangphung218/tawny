@@ -30,7 +30,7 @@ export async function pickCaptureSource(): Promise<boolean> {
   const api = bridge()?.capture; if (!api) return true;
   return !!(await openPicker({ title: t('media.pick.title'), intro: `<p class="small muted">${t('media.pick.hint')}</p>`, choose: id => api.choose(id) }));
 }
-/** Tự chụp slide (#266): chỉ chọn được cửa sổ, kèm lời nhắc báo mọi người. Trả id cửa sổ, null khi huỷ hay lỗi.
+/** Tự chụp slide (#266): chỉ chọn được cửa sổ của app khác (đồng hồ ghi trong cửa sổ Tawny đổi mỗi giây), kèm lời nhắc báo mọi người. Trả id cửa sổ, null khi huỷ hay lỗi.
     getDisplayMedia kế tiếp lấy đúng cửa sổ đó. */
 export async function pickMeetingWindow(): Promise<string | null> {
   const api = bridge()?.capture; if (!api?.arm) return null;
@@ -44,7 +44,7 @@ async function openPicker(o: PickerOptions): Promise<string | null> {
   let list;
   try { list = await bridge()!.capture!.sources(); } catch { list = { ok: false as const, error: 'capture' as const }; }
   if (list.ok === false) { toast(list.error === 'permission' ? t('media.shot.permission') : t('media.shot.fail'), 'error', 5000); return null; }
-  const sources = o.kind ? list.sources.filter(s => s.kind === o.kind) : list.sources; const { chosen } = list;
+  const sources = o.kind ? list.sources.filter(s => s.kind === o.kind && !s.own) : list.sources; const { chosen } = list;
   if (!sources.length) { toast(t('media.auto.noWindow'), 'error', 5000); return null; }
   return new Promise<string | null>(resolve => {
     let done = false; let picked = false;

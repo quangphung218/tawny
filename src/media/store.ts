@@ -108,7 +108,7 @@ export async function replaceShot(noteId: string, oldId: string, blob: Blob, cap
   if (!find()) { await MediaDB.del(id).catch(() => {}); return null; }
   const n = noteById(noteId)!;
   n.shots = n.shots!.map(s => (s.id === oldId ? { id, t: s.t, auto: true as const } : s)); delete n.chunkCache;
-  save(); void dropUnused([oldId]);
+  if (save()) void dropUnused([oldId]);
   return id;
 }
 /** Xoá các ảnh chụp, clip của ghi chú mà which chọn, cùng chữ đọc từ ảnh. Trả số ảnh đã xoá. */
@@ -117,11 +117,12 @@ export function removeShots(n: Note, which: (s: NonNullable<Note['shots']>[numbe
   const left = n.shots!.filter(s => !gone.includes(s.id));
   // Phần tóm tắt dở đã dùng chữ của ảnh cũng bỏ, như dropShots
   dropShots(n); if (left.length) n.shots = left;
-  save(); void scrubStorage(); void dropUnused(gone);
+  if (save()) void dropUnused(gone);
+  void scrubStorage();
   return gone.length;
 }
-/** Xoá khỏi kho các ảnh không còn ghi chú nào dùng (ghi chú nhân bản dùng chung ảnh). Chờ ghi chú lưu xong: lưu hỏng thì lần mở sau
-    ghi chú vẫn trỏ tới ảnh. */
+/** Xoá khỏi kho các ảnh không còn ghi chú nào dùng (ghi chú nhân bản dùng chung ảnh). Chỉ gọi khi save() trả true, và chờ ghi chú
+    xuống tới đĩa: lưu hỏng thì lần mở sau ghi chú vẫn trỏ tới ảnh. */
 async function dropUnused(ids: string[]) {
   if (!(await saved())) return;
   const used = referencedIds(state.notes);

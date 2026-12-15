@@ -386,9 +386,11 @@ Ghi âm, phát hiện app họp và hẹn giờ tự dừng đều chạy trong 
 - **Tự chụp slide** (#266, `src/media/auto-shot.ts`, `src/media/slide-watch.ts`), mặc định tắt, chỉ bản desktop:
 
   - Người dùng chọn một cửa sổ. Renderer gửi id qua `tawny:capture-arm`, rồi gọi `getDisplayMedia` chỉ hình, tối đa 2 khung/giây.
+  - Hộp chọn không liệt kê cửa sổ của Tawny. Sau mỗi lần mở luồng hình, renderer bỏ cửa sổ đã dành, nên chụp tay không lấy nhầm.
   - Tiến trình chính chỉ trả đúng cửa sổ đó, một lần. Nếu cửa sổ không còn, yêu cầu lỗi. Đường này không dùng `pickVideo`, nên không bao giờ chụp cả màn hình.
   - Mỗi giây, renderer thu khung về 320×180 và so theo ô. Ô đổi liên tục (khung mặt người, video) bị bỏ qua. Nếu các ô đó chiếm từ 30 % khung, app không giữ ảnh.
   - Khung đứng yên 4 giây thì được so với mọi ảnh đã giữ trong bản ghi. Slide đã có thì bỏ qua. Slide chỉ hiện thêm dòng thì ảnh mới thay ảnh cũ.
+  - Ảnh không lưu được thì slide đó được chụp lại ở lần so sau. Sau 3 lần lỗi liền, app dừng tự chụp.
   - Ảnh là JPEG, có `auto: true` trong `note.shots`. App đọc chữ của ảnh khi sang slide khác hoặc khi dừng.
   - Khi không có khung mới trong 5 giây, renderer hỏi `tawny:capture-visible` để phân biệt slide đứng yên với cửa sổ thu nhỏ.
   - Slide nền ảnh hoặc nền chuyển màu nằm cạnh khung mặt người giống hình camera. App chỉ giữ tối đa 5 ảnh loại này mỗi bản ghi.

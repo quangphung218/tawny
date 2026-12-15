@@ -7,8 +7,8 @@ import { ipcMain } from 'electron';
    ghi đổi (bắt đầu hay dừng ghi), nên trong một bản ghi phím chụp đúng màn hình/cửa sổ người dùng chọn lần trước. */
 
 export type CaptureKind = 'screen' | 'window';
-/** Một nguồn gửi cho renderer: thumb là data URL PNG */
-export interface CaptureSourceInfo { id: string; name: string; kind: CaptureKind; thumb: string }
+/** Một nguồn gửi cho renderer: thumb là data URL PNG. own: cửa sổ của chính app. */
+export interface CaptureSourceInfo { id: string; name: string; kind: CaptureKind; thumb: string; own?: true }
 export type CaptureList = { ok: true; sources: CaptureSourceInfo[]; chosen: string | null } | { ok: false; error: 'permission' | 'capture' };
 
 /** Phần của DesktopCapturerSource mà module này dùng */
@@ -64,13 +64,16 @@ export interface CaptureDeps {
   sources(): Promise<SourceLike[]>;
   /** Id các cửa sổ đang thấy được trên màn hình, không kèm ảnh thu nhỏ */
   windowIds(): Promise<string[]>;
+  /** Id các cửa sổ của app */
+  ownIds(): string[];
 }
 /** Danh sách nguồn cho hộp chọn. macOS bị từ chối quyền Ghi màn hình thì báo lỗi quyền (chưa hỏi thì để hệ điều hành hỏi). */
-export async function listSources(d: Pick<CaptureDeps, 'screenAccess' | 'sources'>, choice: CaptureChoice): Promise<CaptureList> {
+export async function listSources(d: Pick<CaptureDeps, 'screenAccess' | 'sources' | 'ownIds'>, choice: CaptureChoice): Promise<CaptureList> {
   const access = d.screenAccess();
   if (access === 'denied' || access === 'restricted') return { ok: false, error: 'permission' };
   try {
-    const list = (await d.sources()).map(s => ({ id: s.id, name: s.name, kind: kindOf(s.id), thumb: s.thumbnail.toDataURL() }));
+    const own = new Set(d.ownIds());
+    const list = (await d.sources()).map(s => ({ id: s.id, name: s.name, kind: kindOf(s.id), thumb: s.thumbnail.toDataURL(), ...(own.has(s.id) ? { own: true as const } : {}) }));
     choice.listed(list.map(s => s.id));
     if (!list.length) return { ok: false, error: 'capture' };
     return { ok: true, sources: list, chosen: choice.get() };

@@ -67,3 +67,5 @@
   .pc-sheet .pc-quote { flex-direction: column; align-items: stretch; }
   .pc-sheet .pc-quote .btn { align-self: flex-start; }
 }
+/* Thanh nổi ở màn khác: cửa sổ hẹp không đủ chỗ cho cả nút tự chụp lẫn tên ghi chú và đồng hồ. Thanh trong ghi chú vẫn có nút này. */
+@media (max-width: 480px) { .recbar .rec-auto { display: none; } }
