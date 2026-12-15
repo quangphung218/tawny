@@ -11,6 +11,7 @@ import { noteWritten } from '../../src/data/notes-store';
 import type { ActionItem, Note } from '../../src/data/types';
 import { onClick } from '../../src/events/click';
 import { onChange, onFocusOut } from '../../src/events/forms';
+import { setLocale } from '../../src/i18n';
 import type { ReminderOp, ReminderResult } from '../../src/platform/bridge';
 import { setActionText } from '../../src/reminders/link';
 import { rem, startRemindersSync, syncReminders, toggleReminders } from '../../src/reminders/sync';
@@ -418,6 +419,13 @@ describe('giao diện nói đúng trạng thái', () => {
   it('xoá việc bằng bàn phím: focus sang nút xoá của việc kế tiếp', () => {
     addNote([task('A'), task('B')]); const b = tasksView().querySelector<HTMLElement>('[data-action="remove-action"]')!; b.focus(); onClick({ target: b, preventDefault() {}, stopPropagation() {} } as any);
     const at = document.activeElement as HTMLElement; expect([at.dataset.action, at.getAttribute('aria-label')]).toEqual(['remove-action', expect.stringContaining('B')]);
+  });
+  it('tiếng Việt: hộp xoá một việc nói "lời nhắc của việc này", hộp xoá ghi chú nói số lượng', async () => {
+    const n = await sent(task('A')); state.settings.uiLang = 'vi'; setLocale('vi');
+    try {
+      click('remove-action', { note: n.id, index: '0' }); expect(dialog()!.textContent).toContain('Xoá cả lời nhắc của việc này');
+      click('delete-note', { note: n.id }); expect(dialog()!.textContent).toContain('Xoá cả 1 lời nhắc trong app Lời nhắc');
+    } finally { state.settings.uiLang = 'en'; setLocale('en'); }
   });
   it('hộp xoá lời nhắc cũ nêu tối đa 5 tên', async () => {
     const n = await sent(...many(7)); pushVersion(n, summary(task('Khác hẳn')), meta); await sync(); click('reminders-stale', {});

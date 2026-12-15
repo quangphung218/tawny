@@ -127,7 +127,7 @@ test('danh sách đã chọn bị xoá: báo ở Việc cần làm, không chạ
 test('khổ 390 px: biểu tượng ở cùng dòng với việc', async () => {
   const page = await open(); await turnOn(page); await goto(page, '#/tasks'); await page.setViewportSize({ width: 390, height: 800 });
   // Đo trong một lần, sau khi dòng vào xong: lệch tâm giữa chữ và biểu tượng, chiều cao dòng
-  const row = page.locator('.task-row', { hasText: 'Đặt phòng họp' });
+  const row = page.locator('.task-row', { hasText: 'Gửi kế hoạch' });
   const gap = () => row.evaluate(r => { const mid = (q: string) => { const b = r.querySelector(q)!.getBoundingClientRect(); return b.y + b.height / 2; }; return Math.abs(mid('.check') - mid('.task-meta')); });
   await expect.poll(gap).toBeLessThan(3); expect((await row.boundingBox())!.height).toBeLessThan(80);
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390); await shot(page, 'tasks-390');
