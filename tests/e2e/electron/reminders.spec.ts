@@ -129,7 +129,10 @@ test('khổ 390 px: biểu tượng ở cùng dòng với việc', async () => {
   // Đo trong một lần, sau khi dòng vào xong: lệch tâm giữa chữ và biểu tượng, chiều cao dòng
   const row = page.locator('.task-row', { hasText: 'Gửi kế hoạch' });
   const gap = () => row.evaluate(r => { const mid = (q: string) => { const b = r.querySelector(q)!.getBoundingClientRect(); return b.y + b.height / 2; }; return Math.abs(mid('.check') - mid('.task-meta')); });
-  await expect.poll(gap).toBeLessThan(3); expect((await row.boundingBox())!.height).toBeLessThan(80);
+  // So với chữ, không so với số cố định: máy luôn hiện thanh cuộn (CI) hẹp hơn 15 px nên chữ xuống thêm một dòng
+  const extra = () => row.evaluate(r => r.getBoundingClientRect().height - r.querySelector('.check')!.getBoundingClientRect().height);
+  for (const width of [390, 375]) { await page.setViewportSize({ width, height: 800 }); await expect.poll(gap).toBeLessThan(3); expect(await extra()).toBeLessThan(30); }
+  await page.setViewportSize({ width: 390, height: 800 });
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390); await shot(page, 'tasks-390');
 });
 
