@@ -269,6 +269,7 @@ Quy ước khi sửa code nằm trong `CLAUDE.md`. Năm file CSS gốc (`layout.
 tccutil reset Microphone app.tawny.desktop      # micro
 tccutil reset AudioCapture app.tawny.desktop    # thu âm thanh hệ thống (tawny-helper)
 tccutil reset Calendar app.tawny.desktop        # lịch
+tccutil reset Reminders app.tawny.desktop       # lời nhắc
 tccutil reset ScreenCapture app.tawny.desktop   # ghi màn hình (đường getDisplayMedia dự phòng)
 tccutil reset All app.tawny.desktop             # mọi quyền của app
 ```

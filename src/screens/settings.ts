@@ -1,6 +1,7 @@
 import { diarizeStatusHtml } from '../desktop/diarize-models';
 import { llmLabel, sttLabel } from '../ai/providers';
 import { cal, type CalState } from '../calendar/sync';
+import { rem, remindersAvailable, type RemState } from '../reminders/sync';
 import { aiCfg } from '../config/ai';
 import type { NotePaper } from '../data/types';
 import { dropRemoteModels, NOTE_PAPERS, notePaper, REMOTE_HOST_LABEL } from '../config/defaults';
@@ -91,6 +92,7 @@ export function renderSettings() {
         <section class="card settings-section" id="s-detect"><h2>${icon(noMac ? 'sparkles' : 'calendar')}${noMac ? t('settings.nav.detect') : t('settings.nav.detectCalendar')}</h2>
           ${noMac ? '' : isDesktop() ? macCalendarHtml(sw, !!s.calendars.macos) : `<div class="settings-row">${sw('calendars.google', 'Google Calendar', t('settings.calendar.googleHint'), s.calendars.google)}</div>
           <div class="settings-row">${sw('calendars.outlook', 'Outlook', t('settings.calendar.outlookHint'), s.calendars.outlook)}</div>`}
+          ${!noMac && remindersAvailable() ? remindersHtml(row) : ''}
           ${noMac ? '' : `<div class="settings-row">${sw('detect.calendar', t('settings.detect.calendarTitle'), t('settings.detect.calendarHint'), d.calendar)}</div>
           ${row(t('settings.detect.leadTitle'), t('settings.detect.leadHint'), sel('lead-select', 'detect.lead', t('settings.detect.leadLabel'), [1, 5, 15].map(m => [m, t('common.minutes', { count: m })]), d.lead))}
           <div class="settings-row">${sw('detect.apps', t('settings.detect.appsTitle'), isDesktop() ? 'Zoom, Meet, Teams, Slack, Webex, FaceTime' + meetStatus()[meet.status] : t('settings.detect.appsHintWeb'), d.apps)}</div>
@@ -179,6 +181,21 @@ function macCalendarHtml(sw, on: boolean) {
   const hint = st === 'ok' ? t('settings.calendar.hintConnected', { count: cal.calendars }) : calHint()[st];
   return `<div class="settings-row" id="cal-macos">${sw('calendars.macos', t('settings.calendar.macTitle'), hint, on)}</div>
     ${st === 'denied' ? `<div class="perm-help">${icon('info', 'icon icon-sm')}<span class="small"><strong>${t('settings.perm.howTo')}</strong> ${t('settings.calendar.deniedHelp')}</span></div>` : ''}`;
+}
+
+/* Bản macOS: gửi việc sang Lời nhắc (#156, src/reminders/sync.ts) */
+const remHint = (): Record<RemState, string> => ({
+  off: t('reminders.hintOff'), idle: t('reminders.hintIdle'), asking: t('reminders.hintAsking'), ok: t('reminders.hintOk'), prompt: t('reminders.hintPrompt'),
+  nolist: t('reminders.hintNoList'), denied: t('reminders.hintDenied'), missing: t('reminders.hintMissing'), error: t('reminders.hintError'),
+});
+function remindersHtml(row) {
+  const cfg = state.settings.reminders; const on = !!cfg?.on; const cur = cfg?.list || '';
+  const st: RemState = on ? (rem.state === 'off' ? 'idle' : rem.state) : 'off';
+  const gone = !!cur && !rem.lists.some(l => l.id === cur);
+  const opts: [string, string][] = [['', 'Tawny'], ...(gone ? [[cur, t('reminders.listGone')] as [string, string]] : []), ...rem.lists.filter(l => l.title !== 'Tawny' || l.id === cur).map(l => [l.id, l.title] as [string, string])];
+  return `<div class="settings-row" id="reminders-row"><label class="switch"><input type="checkbox" data-action="reminders-toggle" ${on ? 'checked' : ''}><span class="track"></span><span class="sw-text"><strong>${t('reminders.title')}</strong><span>${remHint()[st]}</span></span></label></div>
+    ${st === 'denied' ? `<div class="perm-help">${icon('info', 'icon icon-sm')}<span class="small"><strong>${t('settings.perm.howTo')}</strong> ${t('reminders.deniedHelp')}</span></div>` : ''}
+    ${on && rem.lists.length ? row(t('reminders.listTitle'), t('reminders.listHint'), `<label class="sr-only" for="reminders-list">${t('reminders.listTitle')}</label><select class="input select-inline" id="reminders-list" data-action="reminders-list">${opts.map(([v, txt]) => `<option value="${esc(v)}" ${v === cur ? 'selected' : ''}>${esc(txt)}</option>`).join('')}</select>`) : ''}`;
 }
 
 /* Âm thanh của máy qua tawny-helper: sysAudio.probe() khi vẽ Cài đặt, nhớ kết quả SYSPROBE_TTL_MS rồi vẽ lại (morph).

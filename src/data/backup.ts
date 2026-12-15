@@ -8,6 +8,7 @@ import { t } from '../i18n';
 import { MediaDB, type MediaRecord } from './media-db';
 import { baseMime, gcMedia, MEDIA_MIMES, referencedIds, revokeMedia } from '../media/store';
 import { scrubStorage, staleScrub } from './compact';
+import { dropUnsent } from '../reminders/link';
 
 /* =====================================================================
    SAO LƯU / KHÔI PHỤC (#91): một file JSON chứa cả kho (ghi chú, thư mục, nhãn, mẫu, cài đặt) để chép sang máy khác
@@ -157,6 +158,8 @@ export function restoreBackup(data: any): 'saved' | 'unsaved' | 'failed' {
   keepAgents(next);
   // Thư mục Markdown (#165) là đường dẫn của máy này (tiến trình chính chỉ ghi vào thư mục đã chọn trên máy này)
   keepMdFolder(next);
+  // Lời nhắc (#156): công tắc, danh sách và quyền là của máy này; khôi phục không tự bật hay xin quyền
+  keepReminders(next); dropUnsent(next.notes);
   // Nháp ô tiêu đề/ghi chú tay của dữ liệu cũ: load() lần sau sẽ áp vào ghi chú khôi phục cùng id
   dropDraft();
   clearStoreIssue();
@@ -196,6 +199,12 @@ function keepMdFolder(next: AppState) {
   if (!next.settings) return;
   const cur = state.settings && state.settings.mdFolder;
   if (cur) next.settings.mdFolder = { ...cur }; else delete next.settings.mdFolder;
+}
+/** since: mọi bản tóm tắt trong file đều là việc có từ trước, kể cả file của máy có giờ khác */
+function keepReminders(next: AppState) {
+  if (!next.settings) return;
+  const cur = state.settings && state.settings.reminders;
+  if (cur) next.settings.reminders = { ...cur, del: [...cur.del], since: Date.now() }; else delete next.settings.reminders;
 }
 /** Bản web: key nằm trong settings.ai.profiles của state đang dùng; chép sang dữ liệu khôi phục */
 function keepKeys(next: AppState) {

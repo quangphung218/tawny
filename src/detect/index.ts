@@ -15,6 +15,7 @@ import { focusBack } from '../overlays/focus';
 import { proc } from '../processing';
 import { go, render, route, settingsHome } from '../router';
 import { startCalendarSync } from '../calendar/sync';
+import { startRemindersSync } from '../reminders/sync';
 import { bridge, type MeetingWatchEvent, type MeetingWatchStatus, type PopupAction } from '../platform/bridge';
 import { listMics, micLabel, perm, realMics, refreshMicSelects } from '../recording/devices';
 import { pre } from '../recording/precheck';
@@ -42,6 +43,7 @@ export async function onDeviceChange() {
 if (navigator.mediaDevices && navigator.mediaDevices.addEventListener) navigator.mediaDevices.addEventListener('devicechange', onDeviceChange);
 // Lịch trên máy Mac (bản desktop): sự kiện thành ghi chú calendar:true, vẽ lại khi có thay đổi
 startCalendarSync(() => { render(); });
+startRemindersSync(() => { render(); });
 
 export function detectSim(app) {
   const d = detectCfg();

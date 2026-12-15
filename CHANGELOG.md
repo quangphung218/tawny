@@ -6,6 +6,7 @@ All notable changes to Tawny are recorded here. The format follows [Keep a Chang
 
 ### Added
 
+- On Mac, send your action items to Apple Reminders with their due dates. Ticking a task in Tawny or on your iPhone completes it in both. Tawny changes only the reminders it created (off by default) (#156).
 - On Mac, Tawny reads the text in screenshots on the device and uses it in summaries, Ask and search. Images are never sent to an AI provider (#265).
 - Import folder: recordings you save to a folder, for example from your phone through iCloud Drive, become notes with their original date. The transcript and summary run in the background (desktop app, off by default) (#157).
 - Share a meeting as one `.html` page that opens in any browser without Tawny or the internet: summary, tasks, searchable transcript and, if you choose, the recording with click-to-play times. The desktop app also exports the same view as PDF. Your own notes, images and the recording are left out unless you turn them on, and **Hide names** replaces names with Person 1, Person 2 (#158).

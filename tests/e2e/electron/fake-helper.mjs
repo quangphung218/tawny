@@ -3,7 +3,7 @@
    FAKE_HELPER_MODE=permission|unsupported|die-after-2s|silent|cal-denied để giả lỗi, mic-users để giả Zoom bật micro, other-after-2s để kênh máy im 2 giây đầu;
    ghi pid vào $FAKE_HELPER_PIDS để test kiểm không còn tiến trình mồ côi.
    decode (#224): FAKE_DECODE_MODE (hoặc nội dung file $FAKE_DECODE_MODE_FILE)=slow|crash|unsupported|no-audio, FAKE_DECODE_SECONDS (mặc định 65), FAKE_DECODE_MS (slow: tổng thời gian). */
-import { appendFileSync, closeSync, openSync, readFileSync, statSync, writeSync } from 'node:fs';
+import { appendFileSync, closeSync, openSync, readFileSync, statSync, writeFileSync, writeSync } from 'node:fs';
 
 const MODE = process.env.FAKE_HELPER_MODE || '';
 const RATE = 48000;
@@ -152,7 +152,52 @@ async function ocr(args) {
   process.stdout.write(line({ ok: true, text: process.env.FAKE_OCR_TEXT || `ảnh ${size}` }));
 }
 
-const COMMANDS = { 'audio-tap': audioTap, events, 'mic-users': micUsers, decode, ocr };
+/** reminders (#156): app Lời nhắc giả trong file JSON $FAKE_REMINDERS_FILE:
+    { status?, mode?, lists: [{id,title}], items: [{ url, title, due, done, notes, list }] }. Cùng luật với RemindersRules.swift: chỉ thấy
+    lời nhắc có url tawny://note/<ghi chú>?task=<khoá>. mode: error (không đọc được), old (helper chưa có lệnh này, thoát 64),
+    crash-after-add (tạo xong thì thoát, không trả lời). $FAKE_REMINDERS_LOG nhận tên từng lệnh, $FAKE_REMINDERS_MS làm lệnh chậm lại. */
+async function reminders(args) {
+  const file = process.env.FAKE_REMINDERS_FILE;
+  const db = { status: 'granted', mode: '', lists: [{ id: 'L1', title: 'Nhắc việc' }], items: [] };
+  try { if (file) Object.assign(db, JSON.parse(readFileSync(file, 'utf8'))); } catch { /* chưa có file: kho trống */ }
+  const store = () => { if (file) writeFileSync(file, JSON.stringify(db, null, 1)); };
+  if (db.mode === 'old') { process.stderr.write('Cách dùng: …\n'); process.exit(64); }
+  if (process.env.FAKE_REMINDERS_LOG) appendFileSync(process.env.FAKE_REMINDERS_LOG, args[0] + '\n');
+  const out = obj => process.stdout.write(line(obj));
+  if (args[0] === '--probe') { out({ ok: true }); return; }
+  if (args[0] === '--status') { out({ ok: true, status: db.status }); return; }
+  if (args[0] === '--ask') { if (db.status === 'prompt') { db.status = db.answer || 'granted'; store(); } out({ ok: true, status: db.status }); return; }
+  let input = ''; if (args[0] === '--apply') for await (const c of process.stdin) input += c;
+  if (process.env.FAKE_REMINDERS_MS) await new Promise(r => setTimeout(r, Number(process.env.FAKE_REMINDERS_MS)));
+  if (db.status !== 'granted') { out({ ok: false, kind: 'denied', detail: 'giả' }); return; }
+  if (db.mode === 'error') { out({ ok: false, kind: 'error', detail: 'giả' }); return; }
+  const markOf = i => /^tawny:\/\/note\/([\w-]{1,64})\?task=(r[0-9a-f]{32})$/.exec(i.url || '');
+  const find = key => db.items.find(i => markOf(i)?.[2] === key);
+  if (args[0] === '--read') {
+    out({ ok: true, lists: db.lists, items: db.items.filter(markOf).map(i => ({ key: markOf(i)[2], note: markOf(i)[1], title: i.title, due: i.due || '', done: !!i.done })) });
+    return;
+  }
+  const req = JSON.parse(input);
+  const results = req.ops.map(o => {
+    const cur = find(o.key);
+    if (o.op === 'add') {
+      if (cur) return { key: o.key, ok: true, existed: true };
+      if (req.list && !db.lists.some(l => l.id === req.list)) return { key: o.key, ok: false, kind: 'list' };
+      if (!req.list && !db.lists.some(l => l.title === 'Tawny')) db.lists.push({ id: 'tawny-list', title: 'Tawny' });
+      db.items.push({ url: `tawny://note/${o.note}?task=${o.key}`, title: o.title, due: o.due, done: o.done, notes: o.notes, list: req.list || db.lists.find(l => l.title === 'Tawny').id });
+      return { key: o.key, ok: true };
+    }
+    if (!cur) return { key: o.key, ok: false, kind: 'missing' };
+    if (o.op === 'remove') db.items.splice(db.items.indexOf(cur), 1);
+    else for (const k of ['title', 'due', 'done']) if (o[k] !== undefined) cur[k] = o[k];
+    return { key: o.key, ok: true };
+  });
+  store();
+  if (db.mode === 'crash-after-add') process.exit(3);
+  out({ ok: true, results });
+}
+
+const COMMANDS = { 'audio-tap': audioTap, events, 'mic-users': micUsers, decode, ocr, reminders };
 
 const [cmd, ...rest] = process.argv.slice(2);
 if (!COMMANDS[cmd]) {

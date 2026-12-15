@@ -4,12 +4,20 @@ import { rec, state, ui } from '../core/state';
 import { allActions } from '../data/query';
 import { mascot } from '../shell/widgets';
 import { t } from '../i18n';
+import { isKey, remindersOn, sendable } from '../reminders/link';
+import { rem, remindersAvailable } from '../reminders/sync';
 
 /* =====================================================================
    TASKS — việc cần làm gom từ mọi cuộc họp
    ===================================================================== */
 /** Số việc vẽ mỗi trang ở màn Việc cần làm (#138); Xem thêm vẽ thêm từng trang, như màn Ghi chú (#72). */
 export const TASKS_PAGE = 100;
+/** Việc đã sang Lời nhắc thì có dấu; chưa sang (việc cũ, lời nhắc đã bị xoá) thì có nút gửi */
+function reminderHtml({ note, action, index }) {
+  if (!remindersAvailable() || !remindersOn() || !sendable(note, action)) return '';
+  if (isKey(action.reminderId) && !action.reminderGone) return `<span class="task-reminder" title="${t('reminders.linked')}">${icon('link', 'icon icon-sm')}<span class="sr-only">${t('reminders.linked')}</span></span>`;
+  return action.done ? '' : `<button class="btn btn-icon btn-sm btn-ghost" data-action="send-reminder" data-note="${esc(note.id)}" data-index="${esc(index)}" title="${t('reminders.send')}" aria-label="${t('reminders.sendTask', { text: esc(action.text) })}">${icon('send', 'icon icon-sm')}</button>`;
+}
 export function renderTasks() {
   const all = allActions();
   let list = all;
@@ -24,7 +32,7 @@ export function renderTasks() {
   const stChip = (id, label, count) => `<button class="chip ${ui.tasksStatus === id ? 'is-active' : ''}" data-action="tasks-status" data-value="${esc(id)}" aria-pressed="${ui.tasksStatus === id}">${label}<span class="chip-count">${count}</span></button>`;
   const row = ({ note, action, index }) => `<li class="task-row ${action.done ? 'is-done' : ''}">
       <label class="check"><input type="checkbox" data-action="toggle-action" data-note="${esc(note.id)}" data-index="${esc(index)}" ${action.done ? 'checked' : ''}><span class="box">${icon('check')}</span><span class="check-text"><span class="check-text-main">${esc(action.text)}</span></span></label>
-      <span class="task-meta"><button class="btn btn-icon btn-sm btn-ghost" data-action="remove-action" data-note="${esc(note.id)}" data-index="${esc(index)}" aria-label="${t('tasks.remove', { text: esc(action.text) })}">${icon('trash', 'icon icon-sm')}</button></span>
+      <span class="task-meta">${reminderHtml({ note, action, index })}<button class="btn btn-icon btn-sm btn-ghost" data-action="remove-action" data-note="${esc(note.id)}" data-index="${esc(index)}" aria-label="${t('tasks.remove', { text: esc(action.text) })}">${icon('trash', 'icon icon-sm')}</button></span>
     </li>`;
   const emptyText = ui.tasksStatus === 'open' ? [t('tasks.empty.openTitle'), t('tasks.empty.openBody')] : ui.tasksStatus === 'done' ? [t('tasks.empty.doneTitle'), t('tasks.empty.doneBody')] : [t('tasks.empty.allTitle'), t('tasks.empty.allBody')];
   // data-view: bộ lọc trạng thái đang xem. Đổi là morph thay cả danh sách ngay, không chuyển động dòng (core/morph.ts)
@@ -33,6 +41,7 @@ export function renderTasks() {
     ${!all.length ? tasksEmpty() : `<div class="task-toolbar">
       <div class="filters" role="group" aria-label="${t('tasks.status')}" style="margin:0">${stChip('open', t('tasks.status.open'), openCount)}${stChip('done', t('tasks.status.done'), scoped.length - openCount)}${stChip('all', t('tasks.status.all'), scoped.length)}</div>
     </div>
+    ${remindersAvailable() && remindersOn() && rem.stale.length ? `<div class="notes-more"><span class="small muted">${t('reminders.stale', { count: rem.stale.length })}</span><button class="btn btn-sm" data-action="reminders-stale">${t('reminders.staleOk')}</button></div>` : ''}
     ${groups.length ? groups.map(g => `<div class="task-group-title"><h2 class="od-fill"><a class="group-link" href="#/note/${esc(g.note.id)}">${esc(g.note.title)}</a></h2><span class="small muted od-nowrap">${fmtDate(g.note.date)}</span></div><ul class="list stagger">${g.items.map(row).join('')}</ul>`).join('') + moreBtn
       : `<div class="empty">${mascot(ui.tasksStatus === 'open' ? 'done' : 'sleep')}<h2>${emptyText[0]}</h2><p>${emptyText[1]}</p>${ui.tasksStatus !== 'all' ? `<button class="btn" data-action="tasks-status" data-value="all">${t('tasks.showAll')}</button>` : `<a class="btn btn-primary" href="#/notes">${t('tasks.openNotes')}</a>`}</div>`}`}
   </section>`;

@@ -485,6 +485,24 @@ Mỗi bản tóm tắt rút ra việc cần làm. Màn **Việc cần làm** gom
 
 Trang chủ hiện các việc còn mở ở cột bên phải.
 
+### Gửi việc sang Lời nhắc của Apple
+
+Tính năng này có trên bản Mac và mặc định tắt. Tawny chỉ gửi việc giao cho bạn.
+
+1. Vào **Cài đặt** › **Lịch và tự phát hiện**.
+2. Bật **Gửi việc của tôi sang Lời nhắc**. Chọn **Cho phép** khi macOS hỏi quyền.
+3. Nếu muốn dùng danh sách khác, chọn ở **Danh sách lời nhắc**.
+
+- **Việc mới:** Tawny tự gửi việc của các bản tóm tắt mới. Với việc có từ trước, bấm **Gửi sang Lời nhắc** cạnh việc đó ở màn **Việc cần làm**.
+- **Tóm tắt lại cùng cuộc họp:** nếu một việc cũ không còn trong bản mới, Tawny không tự gửi các việc mới, để tránh trùng. Gửi từng việc ở màn **Việc cần làm**.
+- **Đánh dấu xong:** tích việc ở Tawny hay ở Lời nhắc thì bên kia cũng xong.
+- **Chữ và hạn:** sửa trong Tawny thì Lời nhắc đổi theo. Sửa trong Lời nhắc thì chỉ Lời nhắc đổi.
+- **Hạn:** nếu hạn không rõ, ví dụ "cuối tháng", lời nhắc không có ngày.
+
+Nếu bạn xoá lời nhắc, việc vẫn còn trong Tawny và Tawny không tạo lại lời nhắc. Khi bạn xoá việc hay ghi chú trong Tawny, app hỏi có xoá cả lời nhắc không. Tawny không sửa hay xoá lời nhắc không do Tawny tạo.
+
+Nếu macOS chặn quyền, bật Tawny trong Cài đặt hệ thống › Quyền riêng tư và bảo mật › Lời nhắc, rồi quay lại app.
+
 ## Hỏi về cuộc họp
 
 Trong ghi chú, bấm **Hỏi về cuộc họp** (hoặc phím C). Khung bên phải chuyển thành khung hỏi đáp.

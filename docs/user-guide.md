@@ -419,6 +419,24 @@ Each summary extracts action items. The **Action items** screen collects them by
 
 To add an item, click **Add item** in the Summary tab. Home shows open items on the right.
 
+### Send your tasks to Apple Reminders
+
+This feature is in the Mac app and is off by default. Tawny sends only the tasks that are assigned to you.
+
+1. Open **Settings › Calendar and auto-detect**.
+2. Turn on **Send my tasks to Reminders** and allow access.
+3. To use a different list, select it in **Reminders list**.
+
+- **New tasks:** Tawny sends the tasks of new summaries automatically. To send an earlier task, click **Send to Reminders** next to it in **Action items**.
+- **New summary of the same meeting:** if an earlier task is no longer in the summary, Tawny does not send the new tasks automatically. This prevents duplicates. Send them from **Action items**.
+- **Completion:** tick a task in Tawny or in Reminders to complete it in both.
+- **Text and due date:** a change in Tawny goes to Reminders. A change in Reminders stays only in Reminders.
+- **Due date:** if the due date is not clear, for example "end of month", the reminder has no date.
+
+If you delete a reminder, the task stays in Tawny, and Tawny does not create the reminder again. If you delete a task or a note in Tawny, Tawny asks whether to delete its reminders too. Tawny never changes reminders that it did not create.
+
+If macOS blocks access, allow Tawny in **System Settings › Privacy & Security › Reminders**. Then come back to Tawny.
+
 ## Ask about a meeting
 
 In a note, click **Ask about the meeting** or press C. Select a suggested question, or type your own question. Answers come from the notes and transcript of that meeting. Answers use the summary model. To go back to the transcript, close the panel with X.
@@ -616,7 +634,7 @@ The **Settings** screen has these sections:
 | Recording and microphone | Microphone, test, source, quality, import folder (desktop) |
 | AI models | Local only, speech model and meeting language (Vietnamese, English, auto), summary and Q&A model, speaker separation, local agents, **Change provider** |
 | Templates | Templates, default template, process after recording |
-| Calendar and auto-detect | Mac calendar, calendar reminders, meeting app prompts, floating popup (desktop), switch to a newly connected microphone |
+| Calendar and auto-detect | Mac calendar, send tasks to Reminders (Mac), calendar reminders, meeting app prompts, floating popup (desktop), switch to a newly connected microphone |
 | Privacy | Reminder to tell participants, notice text, auto-delete recordings, privacy policy |
 | Data and backup | Backup, restore, export, delete recordings, delete everything |
 | Shortcuts (Other) | Shortcut list and the global recording shortcut |

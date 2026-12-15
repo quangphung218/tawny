@@ -7,6 +7,7 @@ import {
 import { connect, keyHint } from './ai-connect.js';
 import { readStoredKey, unreadableIds } from './secret-read.js';
 import { setupCalendar } from './calendar.js';
+import { setupReminders } from './reminders.js';
 import { cloudChat, parseChatRequest } from './cloud-chat.js';
 import { listModels } from './cloud-models.js';
 import { killAgentsNow, resetAgentStore, setupAgents } from './agents.js';
@@ -568,6 +569,7 @@ if (primary) app.whenReady().then(async () => {
   process.on('exit', killSystemAudioNow);
   // Lịch trên máy Mac qua tawny-helper events
   setupCalendar(isAppUrl);
+  setupReminders(isAppUrl);
   // App họp đang dùng micro qua tawny-helper mic-users --watch
   setupMeetingDetect(isAppUrl);
   app.on('will-quit', killMeetingDetectNow);

@@ -323,3 +323,6 @@ body.has-recbar .main { scroll-padding-bottom: calc(var(--s5) + 72px + var(--s3)
 /* Hộp chọn Chia sẻ dạng trang, Xuất PDF (#158): mục ghi chú không có dữ liệu thì khoá; lý do khoá giữ độ rõ để đọc được */
 .share-options .switch:has(input:disabled) { cursor: not-allowed; }
 .share-options .switch:has(input:disabled) .track, .share-options .switch:has(input:disabled) strong { opacity: .5; }
+
+/* Việc cần làm: dấu đã có trong Lời nhắc (#156), rộng bằng nút biểu tượng bên cạnh */
+.task-reminder { display: inline-flex; align-items: center; justify-content: center; width: 32px; color: var(--ink-2); }
