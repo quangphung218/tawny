@@ -89,12 +89,15 @@ function names(n: Note, redact: boolean): Names {
   const key = (s: string) => s.normalize('NFC').trim().toLowerCase();
   const byName = new Map<string, string>(); const byId = new Map<string, string>(); const known = new Map<string, string>();
   // Từng từ của tên nhiều từ ("1:1 với Minh" có người dự Văn Minh). Từ chung của hai người thì tính cho người đầu: cần ẩn, không cần đúng người
-  const words = new Map<string, { person: string; forms: string[] }>();
+  const words = new Map<string, string>();
+  // Từng từ đúng như người dùng gõ: tên gõ chữ thường ("mai") vẫn phải ẩn
+  const typed = new Set<string>();
   const learn = (name: string, person: string) => {
     if (isDefaultName(name.trim())) return;
     if (!known.has(key(name))) known.set(key(name), person);
-    const parts = name.normalize('NFC').trim().split(/\s+/); if (parts.length < 2) return;
-    for (const w of parts) if (w.length > 1 && !/^\d+$/.test(w) && !words.has(key(w))) words.set(key(w), { person, forms: [w, w.toUpperCase()] });
+    const parts = name.normalize('NFC').trim().split(/\s+/);
+    if (parts.length < 2) { typed.add(parts[0]); return; }
+    for (const w of parts) if (w.length > 1 && !/^\d+$/.test(w)) { typed.add(w); if (!words.has(key(w))) words.set(key(w), person); }
   };
   for (const id of ids) {
     const name = String(whoName(n, id)); const k = key(name);
@@ -109,10 +112,11 @@ function names(n: Note, redact: boolean): Names {
   const re = list.length ? new RegExp(`(?<![\\p{L}\\p{N}])(?:${list.join('|')})(?![\\p{L}\\p{N}])`, 'giu') : null;
   return {
     who: id => byId.get(id) || t('exporter.share.person', { n: byName.size + 1 }),
-    // Một từ của tên chỉ thay khi viết hoa như tên, hay khi là cả tiêu đề, cả tên thư mục: "doanh thu" không phải Minh Thu
+    // Một từ (tên một từ, hay một từ của tên dài) chỉ thay khi viết hoa chữ đầu, đúng như đã gõ, hay là cả tiêu đề, cả tên thư mục:
+    // "sáng mai" không phải Mai, "doanh thu" không phải Minh Thu
     label: s => (re ? s.normalize('NFC').replace(re, (m, at, all) => {
-      const w = words.get(key(m));
-      return known.get(key(m)) || (w && (w.forms.includes(m) || m === all.trim()) ? w.person : m);
+      const person = known.get(key(m)) || words.get(key(m)) || m;
+      return /\s/.test(m) || /^\p{Lu}/u.test(m) || typed.has(m) || m === all.trim() ? person : m;
     }) : s),
   };
 }
@@ -150,7 +154,7 @@ export function sharePage(n: Note, o: ShareOptions, assets: ShareAssets, kind: S
   const filed = [folder ? `${t('exporter.folder')} ${esc(label(folder.name))}` : '', tags.length ? `${t('exporter.tags')} ${esc(tags.join(', '))}` : ''].filter(Boolean).join(' · ');
   add(`<!DOCTYPE html>
 <html lang="${esc(getLocale())}"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="${esc(kind === 'pdf' ? CSP_PDF : CSP)}"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${title}</title><style>${STYLE}</style></head>
-<body><main><header><h1>${title}</h1><p class="meta">${esc(when(n))}</p>${people ? `<p class="meta">${t('exporter.attendees')} ${esc(people)}</p>` : ''}${filed ? `<p class="meta">${filed}</p>` : ''}</header>
+<body><main><header><h1>${title}</h1><p class="meta">${esc(when(n, true))}</p>${people ? `<p class="meta">${t('exporter.attendees')} ${esc(people)}</p>` : ''}${filed ? `<p class="meta">${filed}</p>` : ''}</header>
 `);
   if (audio) {
     // Mime lấy từ file người dùng nhập: chỉ nhận dạng audio/… hay video/…, còn lại để trình duyệt tự nhận

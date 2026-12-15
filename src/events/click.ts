@@ -18,7 +18,7 @@ import { folderOf, noteById, sortedNotes, templateOf, uid, whoName } from '../da
 import { isRecurring, rememberRecurring, titleKey } from '../docs/templates';
 import { pickInbox, turnOffInbox, useIcloudInbox } from '../recording/inbox';
 import { cancelMdSync, mdFolderDir, pickMdFolder, turnOffMdFolder } from '../export/md-folder';
-import { dropDraft, save, saved } from '../data/save';
+import { dropDraft, save, whenSaved } from '../data/save';
 import { notesDiskCleared } from '../data/notes-store';
 import { migrate } from '../data/migrate';
 import { backupName, makeBackupFull } from '../data/backup';
@@ -37,7 +37,7 @@ import { deleteKey } from '../platform/secrets';
 import { proc, procEnd } from '../processing';
 import { clearPending, PENDING_KEY, recStart, recStop, recTogglePause, startCapture } from '../recording/capture';
 import { browserGuide, getMic, micErrKind, perm, stopStream } from '../recording/devices';
-import { audioURLs, downloadAudio, dropAudio } from '../recording/files';
+import { audioURLs, downloadAudio, dropAudio, dropGoneAudio } from '../recording/files';
 import { addMark, recNow } from '../recording/live';
 import { pre, preStop } from '../recording/precheck';
 import { recoverSave, recovery } from '../recording/recovery';
@@ -374,7 +374,7 @@ export function onClick(e) {
     case 'inbox-off': void turnOffInbox(); break;
     case 'duplicate-note': { const c = JSON.parse(JSON.stringify(n)); c.id = uid('n'); c.title = t('events.duplicate.title', { title: n.title }); c.calendar = false; delete c.chat; delete c.audio; delete c.folderSuggest; [c.enhanced, ...(c.versions || []).map(v => v.data)].forEach(e => (e?.actions || []).forEach(unlink)); state.notes.unshift(c); save(); closeModal(); go('note/' + c.id); toast(t('events.duplicate.done')); break; }
     case 'clear-transcript': confirmModal({ title: t('events.clearTranscript.title'), text: t('events.clearTranscript.text', { count: n.transcript.length, title: esc(n.title) }), okLabel: t('events.clearTranscript.ok'), danger: true, onOk() { n.transcript = []; save(); void scrubStorage(); render(); toast(t('events.clearTranscript.done')); } }); break;
-    case 'delete-note': confirmModal({ title: t('events.deleteNote.title'), text: t('events.deleteNote.text', { title: esc(n.title) }) + askRemoveHtml(keysOf([n!]).length), okLabel: t('events.deleteNote.ok'), danger: true, onOk(root) { if (removeChecked(root)) queueRemove(keysOf([n!])); if (rec.active && rec.noteId === n.id) recStop({ silentReview: true, discard: true }); dropAudio(n); state.notes = state.notes.filter(x => x.id !== n.id); save(); void scrubStorage(); void saved().then(ok => { if (ok) void gcMedia(); }); go('notes'); toast(t('events.deleteNote.done'), 'info'); } }); break;
+    case 'delete-note': confirmModal({ title: t('events.deleteNote.title'), text: t('events.deleteNote.text', { title: esc(n.title) }) + askRemoveHtml(keysOf([n!]).length), okLabel: t('events.deleteNote.ok'), danger: true, onOk(root) { if (removeChecked(root)) queueRemove(keysOf([n!])); if (rec.active && rec.noteId === n.id) recStop({ silentReview: true, discard: true }); state.notes = state.notes.filter(x => x.id !== n.id); save(); void scrubStorage(); whenSaved(() => { dropGoneAudio(n); void gcMedia(); }); go('notes'); toast(t('events.deleteNote.done'), 'info'); } }); break;
     case 'add-tag': startTagEdit(n.id); break; // chip đổi thành ô nhập tại chỗ (screens/tags.ts)
     case 'tag-pick': pickTag(btn); break; // mục trong menu gợi ý nhãn
     case 'remove-tag': removeNoteTag(n, btn.dataset.tag); break;

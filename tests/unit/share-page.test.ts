@@ -38,7 +38,7 @@ describe('nội dung trang', () => {
   it('tiêu đề, ngày, người dự, nhãn, mục tóm tắt, việc kèm người làm, ghi chú, ảnh, lời thoại có mốc', async () => {
     const { doc } = await build(note());
     expect(doc.title).toBe('Họp với Chị Hà');
-    expect(doc.querySelector('header')!.textContent).toMatch(/Oct 12 · 09:30.*Attendees: Quang Phùng, Ben Carter, Lan Phạm.*Tags: kế hoạch/s);
+    expect(doc.querySelector('header')!.textContent).toMatch(/Monday, Oct 12, 2026 · 09:30.*Attendees: Quang Phùng, Ben Carter, Lan Phạm.*Tags: kế hoạch/s);
     expect([...doc.querySelectorAll('h2')].map(h => h.textContent)).toEqual(['Overview', 'Key points', 'Tasks', 'My notes', 'Screenshots', 'Transcript']);
     expect(doc.body.textContent).toContain('☐ Viết helper (Ben Carter)');
     expect(doc.body.textContent).toContain('☑ Gửi biên bản (Chị Hà)');
@@ -171,6 +171,21 @@ describe('ẩn tên', () => {
     const { doc } = await build(note({ title, attendees: ['me', 'spk2'], speakers: { spk2: name } }), { redact: true });
     expect(doc.title).toBe(title);
     expect([...doc.querySelectorAll('#lines b')].map(b => b.textContent)).toEqual(['Person 1:', 'Person 2:']);
+  });
+  it.each([
+    ['Chốt lịch sáng mai', 'Mai', 'Chốt lịch sáng mai'], ['Họp với Mai sáng mai', 'Mai', 'Họp với Person 2 sáng mai'], ['HỌP VỚI MAI', 'Mai', 'HỌP VỚI Person 2'],
+    ['mai', 'Mai', 'Person 2'], ['Họp với mai', 'mai', 'Họp với Person 2'], ['1:1 với Minh', 'văn minh', '1:1 với Person 2'], ['Gặp Đức, đạo đức nghề', 'Đức', 'Gặp Person 2, đạo đức nghề'],
+    ['What we will ship', 'Will', 'What we will ship'], ['Will: what we will ship', 'Will', 'Person 2: what we will ship'], ['Mark to mark the bill', 'Mark', 'Person 2 to mark the bill'],
+    ['họp với trần mai', 'Trần Mai', 'họp với Person 2'],
+  ])('tên một từ chỉ thay khi viết hoa chữ đầu: "%s", người dự "%s"', async (title, name, want) => {
+    state.folders.push({ id: 'f-one', name: title, color: 'red' });
+    const { doc } = await build(note({ title, folder: 'f-one', attendees: ['me', 'spk2'], speakers: { spk2: name } }), { redact: true });
+    expect(doc.title).toBe(want); expect(doc.querySelector('h1')!.textContent).toBe(want);
+    expect(doc.querySelector('header')!.textContent).toContain(`Folder: ${want}`);
+  });
+  it.each([['en', 'Monday, Oct 12, 2026 · 09:30'], ['vi', 'Thứ Hai, 12/10/2026 · 09:30']] as const)('ngày có năm (%s), cả HTML và PDF', async (loc, want) => {
+    setLocale(loc);
+    for (const kind of ['html', 'pdf'] as const) expect((await build(note(), {}, ASSETS, kind)).doc.querySelector('header .meta')!.textContent).toBe(want);
   });
   it('giao diện tiếng Việt: Người 1, Người 2', async () => {
     setLocale('vi');

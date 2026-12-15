@@ -139,6 +139,18 @@ describe('Chỉ giữ lời thoại khi bộ nhớ đầy', () => {
     expect(toasts().some(x => /Recording saved|Transcript saved/.test(x))).toBe(false);
   });
 
+  it('Xem lại ở bản desktop (kho file), lô hỏng: giữ file; ghi được thì xoá', async () => {
+    const n = recorded(); const id = n.audio.id; let ok = false;
+    n.tsource = 'browser'; n.transcript = [['me', 'Xin chào', 0]];
+    (window as any).tawny.notes = { write: async () => ok, writeSync: () => ok };
+    useNoteFiles([]);
+    const review = async () => { reviewModal(n); (document.querySelector('input[name="rv-keep"][value="drop"]') as HTMLInputElement).checked = true; reviewSave(n, 'none'); await vi.advanceTimersByTimeAsync(10); };
+    try {
+      await review(); expect(n.audio?.id).toBe(id); expect(db.has(id)).toBe(true);
+      ok = true; await review(); expect(n.audio).toBeUndefined(); expect(db.has(id)).toBe(false);
+    } finally { stopNoteFiles(); }
+  });
+
   it('đối chứng Xem lại: lưu được thì xoá file như đã chọn', async () => {
     const n = recorded(); const id = n.audio.id;
     n.tsource = 'browser'; n.transcript = [['me', 'Xin chào', 0]];

@@ -11,7 +11,8 @@ import { enhance } from '../ai/summary';
 import { AudioDB } from '../data/audio-db';
 import { profileOf, sttLabel } from '../ai/providers';
 import { noteById } from '../data/query';
-import { save, saved, saveResult } from '../data/save';
+import { noteWritten } from '../data/notes-store';
+import { save, saveResult } from '../data/save';
 import { closeModal, confirmModal, openModal } from '../overlays/modal';
 import { notifyDone } from '../desktop/notify';
 import { downloadingModel, recommendedModel, whisperModelMissing } from '../desktop/model-status';
@@ -438,8 +439,8 @@ async function afterTranscript(n, opts: Record<string, any>, loadSys: () => Prom
     if (shouldDiarize(n)) await diarizeNote(n.id, loadSys);
   } finally {
     if (after) after();
-    // Bản desktop: lời thoại phải tới file trên đĩa (saved) rồi mới xoá file ghi âm
-    if (opts.drop && saveResult() && await saved()) { dropAudio(n); save(); render(); }
+    // Bản desktop: lời thoại phải tới file trên đĩa (noteWritten) rồi mới xoá file ghi âm
+    if (opts.drop && saveResult() && await noteWritten(n.id)) { dropAudio(n); save(); render(); }
   }
   // Chỉ báo bước cuối: còn tóm tắt nối sau thì tóm tắt báo. Tóm tắt không chạy (chưa chọn model: hộp Chưa có AI) thì báo lời thoại đã xong.
   // Báo cả khi người dùng bấm tay (#173): tiến trình chính chỉ hiện khi cửa sổ ẩn, thu nhỏ hay không focus (electron/notify.ts)
