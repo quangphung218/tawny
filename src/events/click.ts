@@ -71,6 +71,9 @@ import { openMicPrivacy, openSoundSettings } from '../recording/mic-warn';
 import { ensureLine, lineAt } from '../transcript/window';
 import { type AskKind, clearAsk, sendAsk } from '../screens/ask';
 import { scrubStorage, staleScrub } from '../data/compact';
+import type { Note } from '../data/types';
+import { relink, sendOne, unlink } from '../reminders/link';
+import { askRemoveHtml, keyOf, keysOf, queueRemove, rem, removeChecked, removeNow } from '../reminders/sync';
 
 /* =====================================================================
    EVENTS — một bộ lắng nghe click duy nhất, phân nhánh theo data-action
@@ -106,6 +109,45 @@ export function wipeAll(opts: { mdFiles?: boolean } = {}): Promise<boolean> {
     .then(ok => ok !== false, () => false)
     // Kho ghi chú dạng file (#160) cũng vừa bị xoá: lần lưu này ghi lại index (kho trống), lần mở sau không coi là mất kho
     .then(ok => { AudioDB.forget(); MediaDB.forget(); notesDiskCleared(); save(); return ok; });
+}
+/** Nút hay ô của một việc đang hiện trên màn (dòng đang mờ dần ra thì không tính) */
+const taskControl = (action: string, note: string, i: number) => [...document.querySelectorAll<HTMLElement>('[data-action]')]
+  .find(x => x.dataset.action === action && x.dataset.note === note && x.dataset.index === String(i) && !x.closest('.is-row-leaving'));
+/** Gửi một việc sang Lời nhắc. Nút gửi của nó mất đi: focus nút gửi của việc kế tiếp, hết thì ô tick của dòng vừa gửi */
+function sendReminder(n: Note, btn: HTMLElement) {
+  const all = [...document.querySelectorAll<HTMLElement>('[data-action="send-reminder"]')]; const next = all[all.indexOf(btn) + 1]?.id; const i = Number(btn.dataset.index);
+  sendOne(n, n.enhanced!.actions[i]); save(); render();
+  const to = (next && document.getElementById(next)) || taskControl('toggle-action', n.id, i);
+  if (to) to.focus();
+}
+/** Xoá một việc, có Hoàn tác. reminder: xoá cả lời nhắc của nó; hoàn tác thì việc giữ khoá và lời nhắc được tạo lại. */
+function removeAction(n: Note, i: number, reminder: boolean) {
+  const list = n.enhanced!.actions; const [removed] = list.splice(i, 1);
+  const tms = n.enhanced!.times && n.enhanced!.times.actions; const rt = tms ? tms.splice(i, 1)[0] : null;
+  if (reminder) queueRemove([removed.reminderId!]);
+  save(); render();
+  // Nút vừa bấm đã mất nên focus đang ở vùng nội dung: đưa tới nút xoá của việc giờ ở vị trí đó
+  const at = document.activeElement; if (!at || at === document.body || at.id === 'view') taskControl('remove-action', n.id, i)?.focus();
+  toast(t('events.action.removed', { text: esc(removed.text) }), 'info', 5000, () => {
+    if (reminder) relink(removed);
+    n.enhanced!.actions.splice(i, 0, removed); if (tms) tms.splice(i, 0, rt);
+    save(); render(); toast(t('events.action.restored'), 'success', 1800);
+  });
+}
+/** Việc đã sang Lời nhắc (#156): hỏi có xoá lời nhắc không. Hộp mở lâu thì danh sách có thể đã đổi, nên tìm lại việc theo chính nó. */
+function askRemoveAction(n: Note, i: number) {
+  const a = n.enhanced!.actions[i];
+  if (!keyOf(a).length) { removeAction(n, i, false); return; }
+  confirmModal({ title: t('reminders.removeTask'), text: esc(a.text) + askRemoveHtml(1, t('reminders.removeOne')), okLabel: t('reminders.removeTaskOk'), danger: true, onOk(root) {
+    const at = n.enhanced ? n.enhanced.actions.indexOf(a) : -1; if (at >= 0) removeAction(n, at, removeChecked(root));
+  } });
+}
+const STALE_SHOWN = 5;
+/** Xoá các lời nhắc của bản tóm tắt cũ: nêu tên để người dùng biết sắp xoá gì */
+function askRemoveStale() {
+  const items = [...rem.stale]; const more = items.length - STALE_SHOWN;
+  const names = items.slice(0, STALE_SHOWN).map(i => `<li>${esc(i.title)}</li>`).join('') + (more > 0 ? `<li>${t('reminders.more', { count: more })}</li>` : '');
+  confirmModal({ title: t('reminders.staleTitle', { count: items.length }), text: `${t('reminders.staleText')}</p><ul class="stale-list">${names}</ul><p>`, okLabel: t('reminders.staleOk'), danger: true, onOk() { queueRemove(items.map(i => i.key)); rem.stale = []; save(); render(); } });
 }
 /** Hỏi nhớ mẫu cho các lần sau của cuộc họp lặp (#159). Đồng ý thì áp luôn cho ghi chú cùng tiêu đề còn trống (lịch tạo sẵn). */
 function askRecurringTemplate(n, tp) {
@@ -330,29 +372,31 @@ export function onClick(e) {
     case 'inbox-pick': void pickInbox(); break;
     case 'inbox-icloud': void useIcloudInbox(); break;
     case 'inbox-off': void turnOffInbox(); break;
-    case 'duplicate-note': { const c = JSON.parse(JSON.stringify(n)); c.id = uid('n'); c.title = t('events.duplicate.title', { title: n.title }); c.calendar = false; delete c.chat; delete c.audio; delete c.folderSuggest; state.notes.unshift(c); save(); closeModal(); go('note/' + c.id); toast(t('events.duplicate.done')); break; }
+    case 'duplicate-note': { const c = JSON.parse(JSON.stringify(n)); c.id = uid('n'); c.title = t('events.duplicate.title', { title: n.title }); c.calendar = false; delete c.chat; delete c.audio; delete c.folderSuggest; [c.enhanced, ...(c.versions || []).map(v => v.data)].forEach(e => (e?.actions || []).forEach(unlink)); state.notes.unshift(c); save(); closeModal(); go('note/' + c.id); toast(t('events.duplicate.done')); break; }
     case 'clear-transcript': confirmModal({ title: t('events.clearTranscript.title'), text: t('events.clearTranscript.text', { count: n.transcript.length, title: esc(n.title) }), okLabel: t('events.clearTranscript.ok'), danger: true, onOk() { n.transcript = []; save(); void scrubStorage(); render(); toast(t('events.clearTranscript.done')); } }); break;
-    case 'delete-note': confirmModal({ title: t('events.deleteNote.title'), text: t('events.deleteNote.text', { title: esc(n.title) }), okLabel: t('events.deleteNote.ok'), danger: true, onOk() { if (rec.active && rec.noteId === n.id) recStop({ silentReview: true, discard: true }); dropAudio(n); state.notes = state.notes.filter(x => x.id !== n.id); save(); void scrubStorage(); void saved().then(ok => { if (ok) void gcMedia(); }); go('notes'); toast(t('events.deleteNote.done'), 'info'); } }); break;
+    case 'delete-note': confirmModal({ title: t('events.deleteNote.title'), text: t('events.deleteNote.text', { title: esc(n.title) }) + askRemoveHtml(keysOf([n!]).length), okLabel: t('events.deleteNote.ok'), danger: true, onOk(root) { if (removeChecked(root)) queueRemove(keysOf([n!])); if (rec.active && rec.noteId === n.id) recStop({ silentReview: true, discard: true }); dropAudio(n); state.notes = state.notes.filter(x => x.id !== n.id); save(); void scrubStorage(); void saved().then(ok => { if (ok) void gcMedia(); }); go('notes'); toast(t('events.deleteNote.done'), 'info'); } }); break;
     case 'add-tag': startTagEdit(n.id); break; // chip đổi thành ô nhập tại chỗ (screens/tags.ts)
     case 'tag-pick': pickTag(btn); break; // mục trong menu gợi ý nhãn
     case 'remove-tag': removeNoteTag(n, btn.dataset.tag); break;
     case 'folder-suggest-accept': acceptNoteFolderSuggest(n); break; // dải gợi ý thư mục ở .meta-row (screens/folder-suggest.ts)
     case 'folder-suggest-dismiss': dismissNoteFolderSuggest(n); break;
     case 'add-action': n.enhanced.actions.push({ text: t('events.action.new'), owner: 'me', done: false }); if (n.enhanced.times && n.enhanced.times.actions) n.enhanced.times.actions.push(null); save(); render(); setTimeout(() => { const els = $$('[data-enh="actions"]'); const last = els[els.length - 1]; if (last) { last.focus(); document.getSelection().selectAllChildren(last); } }, 50); break;
-    case 'remove-action': { const i = +btn.dataset.index; const [removed] = n.enhanced.actions.splice(i, 1); const tms = n.enhanced.times && n.enhanced.times.actions; const rt = tms ? tms.splice(i, 1)[0] : null; save(); render(); toast(t('events.action.removed', { text: esc(removed.text) }), 'info', 5000, () => { n.enhanced.actions.splice(i, 0, removed); if (tms) tms.splice(i, 0, rt); save(); render(); toast(t('events.action.restored'), 'success', 1800); }); break; }
+    case 'remove-action': askRemoveAction(n!, +btn.dataset.index); break;
+    case 'send-reminder': sendReminder(n!, btn); break;
+    case 'reminders-stale': askRemoveStale(); break;
     case 'tpl-new': templateForm(null); break;
     case 'tpl-edit': templateForm(templateOf(btn.dataset.id)); break;
     case 'tpl-save': { const f = $('[data-form="template"]'); const v = validateTemplateForm(f); if (!v) { (f.querySelector('.has-error input, .has-error textarea') || f.name).focus(); return; } const id = btn.dataset.id; if (id) { Object.assign(templateOf(id), v); } else { state.templates.push({ id: uid('tpl'), ...v, builtin: false }); } save(); closeModal(); render(); toast(id ? t('events.tpl.saved') : t('events.tpl.created', { name: esc(v.name) })); break; }
     case 'tpl-default': { const id = btn.dataset.id; state.settings.defaultTemplate = id; save(); render(); const c = $(`[data-tpl-card][data-id="${CSS.escape(id)}"]`); if (c) focusTplCard(c); toast(t('events.tpl.defaultSet')); break; }
     case 'tpl-delete': { const tp = templateOf(btn.dataset.id); const i = state.templates.indexOf(tp); const wasDefault = state.settings.defaultTemplate === tp.id; const near = state.templates[i + 1] || state.templates[i - 1]; state.templates.splice(i, 1); if (wasDefault) state.settings.defaultTemplate = 'general'; const mem = dropRecurring(tp.id); if (near) ui.tplFocus = near.id; save(); render(); const nc = near && $(`[data-tpl-card][data-id="${CSS.escape(near.id)}"]`); if (nc) focusTplCard(nc); toast(t('events.tpl.deleted', { name: esc(tp.name) }), 'info', 5000, () => { state.templates.splice(i, 0, tp); if (wasDefault) state.settings.defaultTemplate = tp.id; state.settings.tplRecurring = { ...(state.settings.tplRecurring || {}), ...mem }; ui.tplFocus = tp.id; save(); render(); const rc = $(`[data-tpl-card][data-id="${CSS.escape(tp.id)}"]`); if (rc) focusTplCard(rc); toast(t('events.tpl.restored'), 'success', 1800); }); break; }
     case 'mic-test': micTestToggle(btn); break;
-    case 'reset-data': confirmModal({ title: t('events.resetDemo.title'), text: t('events.resetDemo.text'), okLabel: t('events.resetDemo.ok'), danger: true, onOk() { if (rec.active) recStop({ silentReview: true, discard: true }); AudioDB.clear().catch(() => {}); void clearMedia(); Object.keys(audioURLs).forEach(k => { URL.revokeObjectURL(audioURLs[k]); delete audioURLs[k]; }); localStorage.removeItem(STORE_KEY); dropDraft(); clearStoreIssue(); replaceState(migrate(fresh())); save(); staleScrub(); void scrubStorage(); go('home'); render(); void applySavedShortcut(); toast(t('events.resetDemo.done'), 'info'); } }); break;
+    case 'reset-data': confirmModal({ title: t('events.resetDemo.title'), text: t('events.resetDemo.text') + askRemoveHtml(keysOf(state.notes).length), okLabel: t('events.resetDemo.ok'), danger: true, onOk(root) { removeNow(removeChecked(root)); if (rec.active) recStop({ silentReview: true, discard: true }); AudioDB.clear().catch(() => {}); void clearMedia(); Object.keys(audioURLs).forEach(k => { URL.revokeObjectURL(audioURLs[k]); delete audioURLs[k]; }); localStorage.removeItem(STORE_KEY); dropDraft(); clearStoreIssue(); replaceState(migrate(fresh())); save(); staleScrub(); void scrubStorage(); go('home'); render(); void applySavedShortcut(); toast(t('events.resetDemo.done'), 'info'); } }); break;
     case 'wipe-all': {
       const count = state.notes.length; const files = state.notes.filter(x => x.audio).length;
       // Đang lưu bản Markdown (#165): hỏi có xoá cả các file trong thư mục không (mặc định giữ)
       const mdDir = mdFolderDir();
       const mdAsk = mdDir ? `</p><p><label class="od-row" style="--od-gap:8px"><input type="checkbox" id="wipe-md-files"><span>${t('events.wipe.mdFiles', { dir: esc(mdDir) })}</span></label>` : '';
-      confirmModal({ title: t('events.wipe.title'), text: t('events.wipe.text', { count, audio: files }) + mdAsk, okLabel: t('events.wipe.ok'), danger: true, onOk(root) { const mdFiles = !!root.querySelector<HTMLInputElement>('#wipe-md-files')?.checked; void wipeAll({ mdFiles }).then(ok => ok ? toast(t('events.wipe.done'), 'info') : toast(t('events.wipe.partial'), 'error', 8000)); } });
+      confirmModal({ title: t('events.wipe.title'), text: t('events.wipe.text', { count, audio: files }) + mdAsk + askRemoveHtml(keysOf(state.notes).length), okLabel: t('events.wipe.ok'), danger: true, onOk(root) { removeNow(removeChecked(root)); const mdFiles = !!root.querySelector<HTMLInputElement>('#wipe-md-files')?.checked; void wipeAll({ mdFiles }).then(ok => ok ? toast(t('events.wipe.done'), 'info') : toast(t('events.wipe.partial'), 'error', 8000)); } });
       break;
     }
     case 'settings-jump': break; // để link hash chạy tự nhiên

@@ -92,6 +92,8 @@ mac:
     NSAudioCaptureUsageDescription: Tawny captures your Mac's audio (Zoom, Meet, Teams…) when you record with the source "Microphone and system audio", so the other side of the call is in the recording. Recordings stay on this Mac.
     NSCalendarsFullAccessUsageDescription: Tawny reads your calendars on this Mac to remind you to record upcoming meetings and to name notes after them. Calendar data never leaves this Mac.
     NSCalendarsUsageDescription: Tawny reads your calendars on this Mac to remind you to record upcoming meetings and to name notes after them. Calendar data never leaves this Mac.
+    NSRemindersFullAccessUsageDescription: Tawny adds your action items to Reminders and keeps their completed state in sync. It changes only the reminders that it created.
+    NSRemindersUsageDescription: Tawny adds your action items to Reminders and keeps their completed state in sync. It changes only the reminders that it created.
 
 # Windows x64: bộ cài NSIS, chưa ký (release notes ghi cách mở qua SmartScreen). Cập nhật: tải nền, hỏi khởi động lại.
 win:

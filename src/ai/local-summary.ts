@@ -134,7 +134,7 @@ export function localSummary(n: Note, now = Date.now()): Enhanced {
     summary: top.map(it => it.text).join(' '),
     points: points.map(it => it.text),
     decisions: decisions.map(it => it.text),
-    actions: actions.map(it => ({ text: it.text, owner: ownerOf(n, it), done: false })),
+    actions: actions.map(it => { const owner = ownerOf(n, it); return { text: it.text, owner, done: false, ...(owner === 'me' && it.speaker && it.speaker !== 'me' ? { otherOwner: whoName(n, it.speaker) } : {}) }; }),
     questions: questions.map(it => it.text),
   };
   attachTimes(n, e);

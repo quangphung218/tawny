@@ -94,6 +94,7 @@ The screenshots use the app's sample data. The Vietnamese versions (`vi-*.png`) 
 | "You" / "Other side" speaker split for mic + system audio recordings | Yes | Not yet | Not yet |
 | Speaker diarisation (sherpa-onnx, on device) | Yes | Not yet | Not yet |
 | Meetings from the local calendar | Yes (Calendar app, including Google and Outlook accounts added there) | Not yet | Not yet |
+| Send action items to Apple Reminders | Yes | No | No |
 | Prompt to record when a meeting app starts using the microphone | macOS 14+ | Not yet | Not yet |
 | Menu bar icon and floating meeting prompt | Yes | Not yet | Not yet |
 | Import audio files, export Markdown, text, subtitles (.srt) | Yes | In progress | In progress |

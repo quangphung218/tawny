@@ -185,6 +185,13 @@ contextBridge.exposeInMainWorld('tawny', {
     status: () => ipcRenderer.invoke('tawny:calendar', 'status'),
     fetch: (from: string, to: string) => ipcRenderer.invoke('tawny:calendar', 'fetch', from, to),
   } } : {}),
+  // Việc cần làm sang Lời nhắc (#156, electron/reminders.ts). Chỉ ask hiện hộp xin quyền.
+  ...(IS_MAC ? { reminders: {
+    status: () => ipcRenderer.invoke('tawny:reminders', 'status'),
+    ask: () => ipcRenderer.invoke('tawny:reminders', 'ask'),
+    read: () => ipcRenderer.invoke('tawny:reminders', 'read'),
+    apply: (list: string, ops: unknown[]) => ipcRenderer.invoke('tawny:reminders', 'apply', list, ops),
+  } } : {}),
   // Đọc chữ trong ảnh chụp màn hình trên máy (#265, electron/ocr.ts)
   ...(IS_MAC ? { ocr: (image: Uint8Array) => ipcRenderer.invoke('tawny:ocr', image) } : {}),
   // Giải mã file nhập theo luồng (#224, electron/audio-decode.ts): chép file sang theo mẩu, tawny-helper giải mã ra WAV 16 kHz

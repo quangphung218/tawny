@@ -56,7 +56,7 @@ describe('electron-builder.yml: danh tính Tawny và đích 3 OS', () => {
   it('mac.extendInfo: tên hiển thị Tawny, câu xin quyền tiếng Anh nói rõ dùng mic/lịch để làm gì, không còn chữ có dấu tiếng Việt', () => {
     const info = builder.mac.extendInfo as Record<string, string>;
     expect(info.CFBundleDisplayName).toBe('Tawny');
-    for (const k of ['NSMicrophoneUsageDescription', 'NSCalendarsUsageDescription', 'NSCalendarsFullAccessUsageDescription', 'NSAudioCaptureUsageDescription']) {
+    for (const k of ['NSMicrophoneUsageDescription', 'NSCalendarsUsageDescription', 'NSCalendarsFullAccessUsageDescription', 'NSRemindersUsageDescription', 'NSRemindersFullAccessUsageDescription', 'NSAudioCaptureUsageDescription']) {
       expect(info[k], k).toMatch(/^Tawny /);
     }
     expect(info.NSMicrophoneUsageDescription).toMatch(/record your meetings/);

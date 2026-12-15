@@ -4,7 +4,7 @@ import { $, esc, icon } from '../core/dom';
 import { fmtDate, fmtTimer } from '../core/format';
 import { state, ui } from '../core/state';
 import { toast } from '../core/toast';
-import { t } from '../i18n';
+import { allLocales, t } from '../i18n';
 import { folders } from '../data/folders';
 import { noteById, whoName } from '../data/query';
 import { save, saveResult } from '../data/save';
@@ -24,6 +24,7 @@ import { effectivePrompt, meetingLang, outputRule, p } from './prompts';
 import { fitScreens, SCREEN_TOTAL_MAX, screenBlock, screensOf, sizeOf, type Sent } from './screen-text';
 import type { Locale } from '../i18n';
 import { addVersion, openCompare, pushVersion, versionsOf } from './versions';
+import { parseDue } from './due';
 import { canSummarizeLocally, isLocalSummary, LOCAL_PROVIDER, localSummary } from './local-summary';
 import { autoProbe, probeLocal, quickHtml, refreshQuick } from './quick-setup';
 
@@ -110,9 +111,14 @@ export const sumSchema = (l: Locale) => p(l, 'prompts.schema');
 export function toEnhanced(j, n) {
   const arr = v => Array.isArray(v) ? v.map(x => String(x || '').trim()).filter(Boolean) : [];
   const owner = name => { const nm = String(name || '').toLowerCase().trim(); if (!nm) return 'me'; return n.attendees.find(id => whoName(n, id).toLowerCase().includes(nm) || nm.includes(whoName(n, id).toLowerCase().split(' ').pop())) || 'me'; };
+  // Tên có trong câu trả lời mà không phải tên người dùng: owner có thể lùi về 'me', nhưng việc không tự sang Lời nhắc (#156)
+  const tokens = (s: unknown): string[] => String(s || '').toLowerCase().match(/[\p{L}\p{N}]+/gu) || [];
+  const mine = name => { const nm = tokens(name); return !nm.length || [whoName(n, 'me'), ...allLocales('common.me'), ...allLocales('common.you'), 'i'].map(tokens).some(me => me.length > 0 && (nm.every(w => me.includes(w)) || me.every(w => nm.includes(w)))); };
+  const l = meetingLang(n);
+  const extra = (a, own) => { const due = parseDue(a.han, n.date, l); return { ...(due ? { due } : {}), ...(own === 'me' && !mine(a.nguoi) ? { otherOwner: String(a.nguoi).trim() } : {}) }; };
   const acts = Array.isArray(j.viec_can_lam) ? j.viec_can_lam : [];
   return attachTimes(n, { summary: parseTimePrefix(String(j.tong_quan || '').trim()).text, points: arr(j.diem_chinh), decisions: arr(j.quyet_dinh),
-    actions: acts.map(a => typeof a === 'string' ? { text: a, owner: 'me', done: false } : { text: a.han ? p(meetingLang(n), 'prompts.due', { task: String(a.viec || '').trim(), due: String(a.han).trim() }) : String(a.viec || '').trim(), owner: owner(a.nguoi), done: false }).filter(a => a.text),
+    actions: acts.map(a => typeof a === 'string' ? { text: a, owner: 'me', done: false } : { text: a.han ? p(l, 'prompts.due', { task: String(a.viec || '').trim(), due: String(a.han).trim() }) : String(a.viec || '').trim(), owner: owner(a.nguoi), done: false, ...extra(a, owner(a.nguoi)) }).filter(a => a.text),
     questions: arr(j.cau_hoi) });
 }
 export const CHUNK_CHARS = 6000;

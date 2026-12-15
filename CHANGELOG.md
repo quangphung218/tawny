@@ -6,6 +6,7 @@ All notable changes to Tawny are recorded here. The format follows [Keep a Chang
 
 ### Added
 
+- On Mac, send your action items to Apple Reminders with their due dates. Ticking a task in Tawny or on your iPhone completes it in both. Tawny changes only the reminders it created (off by default) (#156).
 - Capture slides automatically: choose the meeting window during a recording, and Tawny keeps one image per slide. It ignores speaker video, never captures another window or the whole screen, and stops with the recording (desktop app, off by default). You can now delete screenshots one by one (#266).
 - On Mac, Tawny reads the text in screenshots on the device and uses it in summaries, Ask and search. Images are never sent to an AI provider (#265).
 - Import folder: recordings you save to a folder, for example from your phone through iCloud Drive, become notes with their original date. The transcript and summary run in the background (desktop app, off by default) (#157).

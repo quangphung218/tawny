@@ -33,6 +33,8 @@ import { editFocusOut, findInput, newSpeakerSubmit } from '../transcript/edit';
 import { restoreFromFile } from '../screens/restore';
 import { toggleShortcut } from '../desktop/shortcut';
 import { updatesToggle } from '../desktop/updates';
+import { setActionText } from '../reminders/link';
+import { setRemindersList, toggleReminders } from '../reminders/sync';
 
 /* ---------- Mở/đóng các khối <details> Nâng cao: nhớ trạng thái qua mỗi lần vẽ lại ---------- */
 export function onToggle(e) {
@@ -56,6 +58,8 @@ export function onChange(e) {
     case 'audio-import': importFile(el.files && el.files[0]); break;
     case 'backup-import': void restoreFromFile(el.files && el.files[0]); break; // Cài đặt › Dữ liệu › Khôi phục (#91)
     case 'shortcut-toggle': void toggleShortcut(el.checked); break; // Cài đặt › Phím tắt: bật/tắt đăng ký ở tiến trình chính (#82)
+    case 'reminders-toggle': toggleReminders(el.checked); toast(t('common.settingSaved'), 'info', 1500); break; // Cài đặt › Lịch: gửi việc sang Lời nhắc (#156)
+    case 'reminders-list': setRemindersList(el.value); toast(t('common.settingSaved'), 'info', 1500); break;
     case 'updates-toggle': void updatesToggle(el.checked); break; // Cài đặt › Updates: công tắc tự kiểm (electron/updater.ts)
     case 'cmp-sel': { const a = $('#cmp-a').value, b = $('#cmp-b').value; const body = $('#cmp-body'); if (body) morph(body, compareBody(n, a, b)); break; } // ô chọn giữ node nên giữ focus, hai cột giữ chỗ cuộn
     case 'chat-on': { const box = $('#ai-chat-model-wrap'); if (box) box.hidden = !el.checked; break; }
@@ -102,7 +106,7 @@ export function onFocusOut(e) {
   // Rời ô nhãn (hoặc rời menu gợi ý của nó): chữ hợp lệ thì vẫn thêm, rồi đóng ô (screens/tags.ts)
   if (el.dataset.tagEdit !== undefined) { tagEditFocusOut(el, e.relatedTarget); return; }
   if (el.dataset.action === 'tag-pick') { tagMenuFocusOut(e.relatedTarget); return; }
-  if (el.dataset.enh) { const n = noteById(el.dataset.note); if (el.getAttribute('contenteditable') !== 'true') return; const key = el.dataset.enh; const v = el.textContent.trim(); const av = (n.versions || []).find(x => x.id === n.vActive); if (av) av.edited = true; if (key === 'summary') n.enhanced.summary = v; else if (key === 'actions') n.enhanced.actions[+el.dataset.index].text = v; else n.enhanced[key][+el.dataset.index] = v; save(); }
+  if (el.dataset.enh) { const n = noteById(el.dataset.note); if (el.getAttribute('contenteditable') !== 'true') return; const key = el.dataset.enh; const v = el.textContent.trim(); const av = (n.versions || []).find(x => x.id === n.vActive); if (av) av.edited = true; if (key === 'summary') n.enhanced.summary = v; else if (key === 'actions') setActionText(n, n.enhanced.actions[+el.dataset.index], v); else n.enhanced[key][+el.dataset.index] = v; save(); }
   // Focus rời sang chính nút gửi thì để onSubmit báo lỗi: dòng lỗi hiện sớm đẩy nút xuống, chuột nhả ngoài nút và lần bấm bị mất
   if (el.name === 'name' && el.form && el.form.dataset.form === 'account' && !(e.relatedTarget && e.relatedTarget.form === el.form && e.relatedTarget.type === 'submit')) el.form.querySelector('[data-field="name"]').classList.toggle('has-error', !el.value.trim());
   if (el.form && el.form.dataset.form === 'template') validateTemplateForm(el.form);

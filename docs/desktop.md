@@ -688,7 +688,7 @@ Ca tương ứng tự bỏ qua trong các trường hợp sau:
 
 | Mục | Giá trị |
 | --- | --- |
-| Mã nguồn | `native/tawny-helper/*.swift` (`main.swift`, `AudioTap.swift`, `Calendar.swift`, `MicUsers.swift`, `Decode.swift`, `Ocr.swift`, `Output.swift`) |
+| Mã nguồn | `native/tawny-helper/*.swift` (`main.swift`, `AudioTap.swift`, `Calendar.swift`, `Reminders.swift`, `RemindersRules.swift`, `MicUsers.swift`, `Decode.swift`, `Ocr.swift`, `Output.swift`) |
 | Build | `node scripts/build-native.mjs` (`dist:mac` tự chạy): `xcrun swiftc -O -target arm64-apple-macos13.0` (macOS thấp nhất của Electron 44), ký ad-hoc với hardened runtime và `build/entitlements.mac.plist` |
 | Kết quả build | `resources/native/tawny-helper` (không commit) |
 | Trong `.app` | `Tawny.app/Contents/Resources/native/tawny-helper` (`extraResources` trong `electron-builder.yml`) |
@@ -712,6 +712,11 @@ Tiến trình chính tìm helper theo thứ tự sau (`findHelper` trong `electr
 | `mic-users [--watch]` | `electron/meeting-detect.ts` | `{"apps":[{"pid","bundleId","name"}]}` các app đang thu micro; `--watch` in lại mỗi khi danh sách đổi, tới khi SIGTERM hoặc stdin đóng. Dưới macOS 14: `{"ok":false,"kind":"unsupported",…}` rồi thoát |
 | `ocr --probe` | `dist:mac` | `{"ok":true,"languages":"vi-VT,en-US"}`: các ngôn ngữ mà Vision trên máy này hỗ trợ |
 | `ocr` | `electron/ocr.ts` | Nhận ảnh PNG hay JPEG qua stdin, đọc chữ bằng Vision. Kết quả: `{"ok":true,"text":…}` hoặc `{"ok":false,"kind":"error",…}` |
+| `reminders --probe` | `dist:mac` | `{"ok":true}`: bản build có lệnh này. Không chạm tới Lời nhắc |
+| `reminders --status` | `electron/reminders.ts` | Trạng thái quyền, không hỏi: `{"ok":true,"status":"granted\|prompt\|denied"}` |
+| `reminders --ask` | `electron/reminders.ts` | Hiện hộp xin quyền Lời nhắc nếu macOS chưa hỏi, rồi trả trạng thái quyền |
+| `reminders --read` | `electron/reminders.ts` | Các danh sách, và các lời nhắc do Tawny tạo: `{"ok":true,"lists":[…],"items":[{"key","note","title","due","done"}]}` |
+| `reminders --apply` | `electron/reminders.ts` | Nhận JSON các lệnh `add`, `update`, `remove` qua stdin. Trả kết quả từng lệnh |
 
 Trừ `ocr`, helper giữ stdin mở và tự thoát khi tiến trình chính thoát. Khi thoát app (⌘Q), tiến trình chính gửi SIGTERM cho mọi helper đang chạy.
 
@@ -722,6 +727,7 @@ Trừ `ocr`, helper giữ stdin mở và tự thoát khi tiến trình chính th
 | Micro | Lần đầu ghi âm | `NSMicrophoneUsageDescription`, `com.apple.security.device.audio-input` | `Microphone` |
 | Thu âm thanh hệ thống | Lần đầu ghi với nguồn "Micro và âm thanh của máy" | `NSAudioCaptureUsageDescription` | `AudioCapture` |
 | Lịch | Lần đầu bật Cài đặt › Lịch › Lịch trên máy Mac | `NSCalendarsFullAccessUsageDescription` (macOS 13: `NSCalendarsUsageDescription`), `com.apple.security.personal-information.calendars` | `Calendar` |
+| Lời nhắc | Lần đầu bật Cài đặt › Lịch › Gửi việc của tôi sang Lời nhắc | `NSRemindersFullAccessUsageDescription` (macOS 13: `NSRemindersUsageDescription`), dùng chung entitlement `com.apple.security.personal-information.calendars` | `Reminders` |
 | Ghi màn hình | Chỉ khi rơi về đường getDisplayMedia (helper không thu được vì lý do khác thiếu quyền) | | `ScreenCapture` |
 
 Khoá `Info.plist` nằm trong `mac.extendInfo` của `electron-builder.yml`. Entitlement nằm trong `build/entitlements.mac.plist`. Chỉ bản đóng gói có các khoá này. Vì vậy, kiểm quyền trên `Tawny.app`, không kiểm trên `npm run electron:dev`. Để macOS hỏi lại quyền, xoá quyền theo [phat-trien.md](phat-trien.md#lỗi-hay-gặp). Tên dịch vụ lấy theo [Resetting access to protected resources in macOS](https://developer.apple.com/documentation/xcode/resetting-access-to-protected-resources-in-macos).
@@ -783,6 +789,37 @@ Công tắc Cài đặt › Lịch › Lịch trên máy Mac (`settings.calendar
   - "macOS đang chặn quyền đọc lịch" (kèm cách mở lại quyền).
 
 Lần đầu chạy, `events --from … --to …` chờ tới 120 giây để người dùng bấm hộp xin quyền.
+
+### Gửi việc sang Lời nhắc
+
+Công tắc Cài đặt › Lịch › Gửi việc của tôi sang Lời nhắc (`settings.reminders`, mặc định tắt) chỉ có trên bản macOS. Code nằm ở `src/reminders/`, `electron/reminders.ts` và `native/tawny-helper/Reminders*.swift`.
+
+**Nhận ra lời nhắc của Tawny.** Mỗi việc có một khoá ngẫu nhiên 128 bit (`reminderId`). Lời nhắc giữ khoá này trong trường URL: `tawny://note/<id ghi chú>?task=<khoá>`. Helper chỉ đọc, sửa, xoá lời nhắc có URL đúng dạng đó. Tawny không lưu và không nhận mã lời nhắc của Apple. Vì vậy, mã lạ trong file nhập không trỏ được tới lời nhắc của người dùng.
+
+**Một lần đồng bộ** chạy khi mở app, khi focus cửa sổ, mỗi 10 phút và sau khi lưu một việc có thay đổi:
+
+1. Đọc lời nhắc của Tawny. Nếu đọc lỗi hoặc mất quyền, dừng và không đổi gì.
+2. So từng việc với `reminderSync`, giá trị mà hai bên thống nhất lần trước.
+3. Ghi khoá của việc mới xuống đĩa.
+4. Gửi các lệnh sang helper. Lệnh `add` với khoá đã có thì không tạo thêm.
+
+| Trường hợp | Kết quả |
+| --- | --- |
+| Một bên đổi xong/chưa xong | Theo bên đã đổi |
+| Chưa có `reminderSync` và hai bên khác nhau | "Đã xong" thắng |
+| Sửa chữ hay hạn trong Tawny | Ghi sang Lời nhắc, chỉ phần đã đổi |
+| Sửa chữ hay hạn trong Lời nhắc | Giữ ở Lời nhắc, không chép về Tawny |
+| Lời nhắc đã tạo không còn | Giữ việc, không tạo lại (`reminderGone`) |
+
+**Khi ghi lỗi.** Lần đồng bộ không ghi được gì thì không tự hẹn lần sau. Tawny thử lại khi focus cửa sổ, theo chu kỳ 10 phút, hoặc khi người dùng đổi việc hay cài đặt. Một lệnh sai dạng chỉ làm hỏng chính lệnh đó. Tiến trình chính bỏ nửa emoji trong mọi chuỗi trước khi gửi sang helper.
+
+| Trạng thái của việc | Màn Việc cần làm | Khi xoá việc |
+| --- | --- | --- |
+| Có `reminderSync`: lời nhắc đã tạo xong | "Có trong Lời nhắc" | Hỏi xoá lời nhắc |
+| Có `reminderSent`: đã gửi lệnh tạo, chưa biết kết quả | "Đang chờ gửi" | Hỏi xoá lời nhắc |
+| Chỉ có `reminderId`: chưa gửi lệnh tạo | "Đang chờ gửi" | Xoá luôn, không hỏi |
+
+Khi bật, việc có từ trước không tự gửi (`settings.reminders.since`). Khi tóm tắt lại, khoá đi theo việc trùng chữ hoặc gần giống. Nếu còn lời nhắc đang mở mà không việc nào nhận, Tawny không tự gửi việc mới của ghi chú đó. Khoá của bản cũ mà chưa gửi lệnh tạo thì bị bỏ.
 
 ### Phát hiện app họp
 
@@ -940,7 +977,7 @@ Các test Electron khác chạy với `TAWNY_WHISPER_BIN=off`.
 
 `diarize-native.spec.ts` chạy tách người nói thật trong Electron. App chạy binary và model ở `resources/diarize` trên WAV do `say` đọc bằng hai giọng, qua IPC `tawny:diarize`. Sau đó spec kiểm khúc người nói và `diarize.log`. Nếu chưa chạy `npm run diarize:fetch`, spec tự bỏ qua.
 
-`system-audio.spec.ts`, `calendar.spec.ts`, `meeting-detect.spec.ts` và `speakers.spec.ts` trong `tests/e2e/electron/` chạy app với `TAWNY_HELPER` trỏ tới `fake-helper.mjs`. Helper giả nhận cùng lệnh con. `FAKE_HELPER_MODE` giả các tình huống sau: lỗi quyền, helper dừng bất thường, kênh máy im lặng, lịch bị chặn, Zoom bật micro.
+`system-audio.spec.ts`, `calendar.spec.ts`, `reminders.spec.ts`, `meeting-detect.spec.ts` và `speakers.spec.ts` trong `tests/e2e/electron/` chạy app với `TAWNY_HELPER` trỏ tới `fake-helper.mjs`. Helper giả nhận cùng lệnh con. `FAKE_HELPER_MODE` giả các tình huống sau: lỗi quyền, helper dừng bất thường, kênh máy im lặng, lịch bị chặn, Zoom bật micro.
 
 `menubar-popup.spec.ts` dùng cùng helper giả (`FAKE_HELPER_MODE=mic-users`). Danh sách app giữ micro đọc từ `FAKE_MIC_FILE`. Spec kiểm các điểm sau:
 

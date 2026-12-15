@@ -24,7 +24,20 @@ export type TranscriptSource = 'browser-local' | 'browser' | 'whisper-local' | '
 export interface NoteAudio { id: string; mime: string; size: number; duration: number; createdAt: number | string; imported?: boolean; recovered?: boolean;
   /** 'mic+system': kênh 0 là micro, kênh 1 là âm thanh của máy (recording/capture.ts); thiếu là file mono hoặc file cũ */
   channels?: 'mic+system' }
-export interface ActionItem { text: string; owner: string; done: boolean; [k: string]: any }
+export interface ActionItem { text: string; owner: string; done: boolean;
+  /** Hạn YYYY-MM-DD đọc được từ câu hạn model trả (ai/due.ts); thiếu là không có hoặc không chắc */
+  due?: string;
+  /** Tên người model giao việc mà không khớp người dự nào: owner lùi về 'me', nhưng không tự gửi sang Lời nhắc */
+  otherOwner?: string;
+  /** Khoá của lời nhắc (#156, reminders/link.ts), có từ trước khi lời nhắc được tạo */
+  reminderId?: string;
+  /** Giá trị hai bên thống nhất ở lần đồng bộ gần nhất; thiếu là chưa tạo xong lời nhắc */
+  reminderSync?: { title: string; due: string; done: boolean };
+  /** Lời nhắc có thể đã có mà chưa có reminderSync: lệnh tạo đã gửi nhưng chưa biết kết quả */
+  reminderSent?: boolean;
+  /** Đã tạo nhưng lần đọc gần nhất không còn thấy (người dùng xoá trong Lời nhắc): không tự tạo lại */
+  reminderGone?: boolean;
+  [k: string]: any }
 export interface Enhanced { summary: string; points: string[]; decisions: string[]; actions: ActionItem[]; questions: string[]; [k: string]: any }
 
 /** Thư mục AI gợi ý sau khi tóm tắt (data/folders.ts): folderId là thư mục đã có, thiếu là tên thư mục mới. by: model đã gợi ý. */
@@ -118,6 +131,9 @@ export interface Settings {
   /** Thông báo hệ thống khi xử lý nền xong hay lỗi lúc cửa sổ ẩn (bản desktop, #76). Thiếu là bật */
   notifyDone?: boolean;
   calendars: Record<string, boolean>;
+  /** Việc cần làm sang Lời nhắc của macOS (#156), của riêng máy này. list: id danh sách, rỗng là "Tawny"; since: lúc bật, bản tóm tắt
+      cũ hơn không tự gửi; del: khoá các lời nhắc chờ xoá */
+  reminders?: { on: boolean; list: string; since: number; del: string[] };
   /** Bản Markdown của ghi chú trong thư mục (#165, bản desktop): thư mục đã chọn; thiếu là tắt */
   mdFolder?: { dir: string };
   /** Mẫu đã nhớ cho cuộc họp lặp (#159): tiêu đề đã chuẩn hoá (docs/templates.ts titleKey) → id mẫu */

@@ -55,6 +55,19 @@ export type CalendarKind = 'missing' | 'denied' | 'error';
 export interface CalendarEvent { id: string; title: string; start: string; end: string; allDay: boolean; calendar: string; attendees: string[] }
 export type CalendarStatus = { ok: true; status: 'granted' | 'prompt' | 'denied'; calendars?: number } | { ok: false; kind: CalendarKind };
 export type CalendarFetch = { ok: true; calendars: number; events: CalendarEvent[] } | { ok: false; kind: CalendarKind };
+/** Lời nhắc của macOS (#156, electron/reminders.ts). key: khoá Tawny sinh cho một việc (ActionItem.reminderId); due: YYYY-MM-DD hoặc rỗng. */
+export type RemindersFail = { ok: false; kind: CalendarKind };
+export type RemindersStatus = { ok: true; status: 'granted' | 'prompt' | 'denied' } | RemindersFail;
+export interface ReminderItem { key: string; note: string; title: string; due: string; done: boolean }
+export type RemindersRead = { ok: true; lists: { id: string; title: string }[]; items: ReminderItem[] } | RemindersFail;
+/** update: chỉ các trường có mặt mới được ghi */
+export type ReminderOp =
+  | { op: 'add'; key: string; note: string; title: string; due: string; done: boolean; notes: string }
+  | { op: 'update'; key: string; title?: string; due?: string; done?: boolean }
+  | { op: 'remove'; key: string };
+/** existed: add gặp lời nhắc đã có cùng khoá nên không tạo; list: danh sách đã chọn không còn */
+export type ReminderResult = { key: string; ok: boolean; existed?: boolean; kind?: 'missing' | 'list' | 'error' };
+export type RemindersApply = { ok: true; results: ReminderResult[] } | RemindersFail;
 
 /** Theo dõi app họp dùng micro (electron/meeting-detect.ts). unsupported: app không có tawny-helper; error: helper thoát ngang.
     apps: tên hiện cho người dùng, ví dụ 'Zoom', 'Google Chrome (có thể là Google Meet)'. */
@@ -204,6 +217,16 @@ export interface TawnyBridge {
     status(): Promise<CalendarStatus>;
     /** Chưa hỏi thì macOS hiện hộp xin quyền lịch, rồi trả sự kiện trong [from, to) (ISO 8601) */
     fetch: (from: string, to: string) => Promise<CalendarFetch>;
+  };
+  reminders?: {
+    /** Trạng thái quyền Lời nhắc, không hỏi */
+    status(): Promise<RemindersStatus>;
+    /** Chưa hỏi thì macOS hiện hộp xin quyền */
+    ask(): Promise<RemindersStatus>;
+    /** Danh sách ghi được và các lời nhắc do Tawny tạo */
+    read(): Promise<RemindersRead>;
+    /** list: id danh sách cho lời nhắc mới, rỗng là danh sách "Tawny" */
+    apply(list: string, ops: ReminderOp[]): Promise<RemindersApply>;
   };
   meetingDetect?: {
     /** Bật/tắt theo dõi cho cửa sổ này. Trả trạng thái hiện tại; thay đổi sau đó (danh sách app, lỗi) tới qua onEvent */

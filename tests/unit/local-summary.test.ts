@@ -57,6 +57,12 @@ describe('localSummary: hàm thuần trên lời thoại tiếng Việt cố đ�
     expect(e.actions.every(a => a.done === false)).toBe(true);
   });
 
+  it('người nói không phải người dự: việc về "me" nhưng ghi tên người đó, để không tự gửi sang Lời nhắc (#156)', () => {
+    const own = (speaker: string) => localSummary(meeting({ transcript: [...MEETING.transcript, [speaker, 'Mình sẽ gửi hợp đồng thuê văn phòng trước thứ năm.']] })).actions.find(a => a.text.includes('hợp đồng')) as any;
+    expect(own('s9')).toMatchObject({ owner: 'me', otherOwner: expect.any(String) });
+    expect(own('me')).not.toHaveProperty('otherOwner');
+  });
+
   it('câu hỏi vào Câu hỏi, không vào Việc cần làm', () => {
     expect(e.questions).toEqual(['Bản mobile có kịp ra mắt trong tháng 11 không?']);
     expect(e.actions.map(a => a.text)).not.toContain('Bản mobile có kịp ra mắt trong tháng 11 không?');
