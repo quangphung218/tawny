@@ -30,7 +30,7 @@ In scope, for example:
 - Anything that lets another program, web page or user on the machine read recordings, transcripts, notes or API keys, or start recording.
 - Ways to run code inside the app (renderer escapes, IPC handlers that trust the wrong sender, Electron fuse or launch-guard bypasses).
 - The local `whisper-server` endpoint being reachable or usable by web pages.
-- Keys or meeting content sent to a cloud provider while **Local only** is on, or to any party other than the chosen provider.
+- Keys or meeting content sent to any party other than the provider the user chose.
 
 Out of scope:
 

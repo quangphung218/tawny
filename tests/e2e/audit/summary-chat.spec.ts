@@ -16,7 +16,7 @@ const enhanceBtn = (page: Page) => page.locator('.toolbar [data-action="enhance"
 const runSummary = (page: Page) => clickSummarize(page);
 /** Đang dùng OpenAI sau khi Kết nối và chọn model, như LLM_READY cho Ollama */
 const CLOUD_MODEL = 'gpt-4.1';
-const CLOUD_READY = { privacy: { localOnly: false }, ai: { llm: { provider: 'openai', model: CLOUD_MODEL, endpoint: '' }, profiles: { openai: { model: CLOUD_MODEL } }, pstatus: { openai: { ok: true, models: [CLOUD_MODEL, 'gpt-4o-mini'], at: 0 } } }, detect: { calendar: false } };
+const CLOUD_READY = { ai: { llm: { provider: 'openai', model: CLOUD_MODEL, endpoint: '' }, profiles: { openai: { model: CLOUD_MODEL } }, pstatus: { openai: { ok: true, models: [CLOUD_MODEL, 'gpt-4o-mini'], at: 0 } } }, detect: { calendar: false } };
 const CORS = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': '*', 'Access-Control-Allow-Methods': 'GET, POST, OPTIONS' };
 
 /** Ollama giả trả lần lượt các nội dung trong `replies` cho mỗi POST /api/chat (lặp lại nội dung cuối) */

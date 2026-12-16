@@ -46,7 +46,7 @@ export function docFromTemplate(tpl: Template): NoteDoc {
 }
 
 type Opts = { use?: any; signal?: AbortSignal; onSection?: (i: number, st: 'active' | 'done') => void; onToken?: (i: number, count: number) => void };
-/** Viết một mục. Ném lỗi của llmChat (net, http, ctx, local-only…) như Tóm tắt. */
+/** Viết một mục. Ném lỗi của llmChat (net, http, ctx…) như Tóm tắt. */
 export async function writeSection(n: Note, tpl: Template, i: number, { use, signal, onToken }: Opts = {}): Promise<DocSection> {
   const l = meetingLang(n); const title = tpl.sections[i];
   const { ctx } = meetingContext(n, DOC_CTX_CHARS);

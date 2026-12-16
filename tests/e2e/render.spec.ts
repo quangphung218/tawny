@@ -129,9 +129,10 @@ test('Model AI: chọn nhà cung cấp khác, thẻ vừa bấm giữ node và f
   expect(await scrollNow(page)).toBe(y);
 });
 
-test('Cài đặt: bật/tắt Chỉ trên máy, công tắc giữ focus, mục khác và ô dung lượng giữ node, cuộn giữ nguyên', async ({ page }) => {
+test('Cài đặt: bật/tắt một công tắc rồi màn vẽ lại, công tắc giữ focus, mục khác và ô dung lượng giữ node, cuộn giữ nguyên', async ({ page }) => {
   await openApp(page, '#/settings');
-  const toggle = '[data-action="setting-toggle"][data-key="privacy.localOnly"]';
+  // #275: công tắc Chỉ trên máy (công tắc duy nhất tự vẽ lại màn) đã bỏ; vẽ lại như khi một thao tác khác gọi render()
+  const toggle = '[data-action="setting-toggle"][data-key="autoEnhance"]';
   await mark(page, 'toggle', toggle);
   await mark(page, 'account', '#s-general');
   await mark(page, 'storage', '[data-storage]');
@@ -143,8 +144,8 @@ test('Cài đặt: bật/tắt Chỉ trên máy, công tắc giữ focus, mục 
 
   await page.locator('label.switch', { has: page.locator(toggle) }).click();
   await expect(page.locator(toggle)).toBeChecked({ checked: !was });
-  // Câu trong chính sách đổi theo cài đặt: màn đã được vẽ lại
-  await expect(page.locator('#privacy-policy')).toContainText(was ? 'Local only is off' : 'Locked because Local only is on');
+  await page.evaluate(() => window.dispatchEvent(new HashChangeEvent('hashchange')));
+  await expect(page.locator(toggle)).toBeChecked({ checked: !was });
 
   for (const [n, s] of [['toggle', toggle], ['account', '#s-general'], ['storage', '[data-storage]'], ['advanced', '#s-advanced']]) {
     expect(await sameNode(page, n, s), n).toBe(true);

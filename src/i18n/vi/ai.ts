@@ -58,8 +58,6 @@ const vi: AreaShape<'ai'> = {
   'pull.cloud': 'Tài khoản {provider} chưa có model nào dùng được.',
   'connectFirst': 'Bấm Kết nối để lấy danh sách model',
   'modelGone': 'Model <code>{model}</code> không còn trong danh sách. Chọn model khác.',
-  'localOnly.blocked': 'Model <code>{model}</code> gửi lời thoại tới {dest} nên bị khoá khi bật Chỉ trên máy. Chọn model chạy trên máy trong Model AI, hoặc tắt Chỉ trên máy.',
-  'localOnly.deselected': 'Model <code>{model}</code> chạy trên máy chủ {host} nên đã được bỏ chọn khi bật Chỉ trên máy. Chọn model chạy trên máy, hoặc tắt Chỉ trên máy để dùng lại.',
   'setup.install': 'Cài Ollama',
   'setup.download': 'Tải tại <a href="https://ollama.com/download" target="_blank" rel="noopener">ollama.com/download</a>.',
   'setup.pull': 'Tải model',

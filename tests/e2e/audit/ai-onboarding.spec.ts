@@ -69,7 +69,7 @@ test('AI-10 thiếu API key: ô key báo lỗi, nhận focus, không gọi kết
   await fakeCloudDesktop(page);
   const calls: string[] = [];
   await page.route('https://api.openai.com/**', r => { calls.push(r.request().url()); return r.fulfill({ status: 200, json: { data: [] } }); });
-  await openApp(page, { settings: { privacy: { localOnly: false } } });
+  await openApp(page, { settings: {} });
   await page.goto('/#/settings/ai');
   await card(page, 'openai').click();
   await llmSlot(page).locator('[data-action="ai-test"]').click();
@@ -157,7 +157,7 @@ for (const p of PROVIDERS) {
   test(`Model AI · ${p.name}: Lưu rồi Summary and Q&A ghi đúng nhà cung cấp, khung app nguyên vẹn`, async ({ page }) => {
     const errs = watchConsole(page);
     if (isCloud(p.id)) await fakeCloudDesktop(page);
-    await openApp(page, { settings: { privacy: { localOnly: false }, detect: { calendar: false } } });
+    await openApp(page, { settings: { detect: { calendar: false } } });
     await fakeModelEndpoints(page, p);
     const srv = await fakeServers(page, { delay: 100 });
     await connectPickSave(page, p);

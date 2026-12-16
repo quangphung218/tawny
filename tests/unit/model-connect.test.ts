@@ -186,8 +186,7 @@ describe('Model AI: key mới, key không mã hoá được, model Hỏi đáp, 
   };
   const connectBtn = () => form().querySelector('[data-action="ai-test"]') as HTMLButtonElement;
   const flush = () => new Promise(r => queueMicrotask(() => r(null)));
-  // Cho phép model trên mạng: thiếu nhóm privacy thì privCfg() bật Chỉ trên máy và chuyển về Ollama
-  beforeEach(() => { location.hash = '#/settings/ai'; (state.settings as any).privacy = { localOnly: false, cloudSpeech: 'ask', persistAsked: false }; });
+  beforeEach(() => { location.hash = '#/settings/ai'; });
 
   it('dán key mới rồi Lưu: chặn, báo tại ô key, không toast; Kết nối thành công thì ô key trống và Lưu được', async () => {
     const { chain, connect: ipc } = mockDesktop({ ok: true, models: ['claude-a', 'claude-b'], hint: '••••2222', stored: true });
@@ -336,7 +335,7 @@ describe('data/migrate v2 → v3: bỏ model mặc định chưa từng kết n�
       pstatus: { gemini: sim },
       status: { stt: null, llm: sim },
     }));
-    s.settings.privacy.localOnly = false; s.settings.onboarded = true;
+    s.settings.onboarded = true;
     replaceState(s); location.hash = '#/settings/ai'; render();
     const head = document.querySelector('section[aria-labelledby="ai-llm-title"] .ai-slot-head [aria-live="polite"]')!;
     expect(head.textContent).toBe('Not connected');

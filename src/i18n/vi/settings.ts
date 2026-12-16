@@ -281,8 +281,6 @@ const vi: AreaShape<'settings'> = {
   'keys.showShortcuts': 'Xem phím tắt',
   'keys.closeDialog': 'Đóng hộp thoại',
 
-  'local.dropped': 'Đã bỏ chọn {model} vì model này chạy trên {host}. Chọn model chạy trên máy trong Model AI.',
-  'local.moved': 'Đã chuyển sang model chạy trên máy.',
   'persist.unsupported': 'Trình duyệt này chưa hỗ trợ giữ dữ liệu lâu dài.',
   'persist.ok': 'Trình duyệt sẽ không tự xoá dữ liệu của app.',
   'persist.denied': 'Trình duyệt chưa đồng ý. Chrome thường chỉ đồng ý khi trang được dùng thường xuyên hoặc đã cài thành app.',
@@ -302,8 +300,7 @@ const vi: AreaShape<'settings'> = {
   'policy.speechNever': 'Không gửi âm thanh lên Google. Máy chưa có gói nhận dạng thì dùng lời thoại mẫu.',
   'policy.speechAsk': 'Nếu máy chưa nhận dạng được, Tawny hỏi trước khi gửi âm thanh lên Google. Bạn có thể từ chối.',
   'policy.cloudTitle': 'Model AI trên mạng',
-  'policy.cloudLocked': 'Đang khoá vì Chỉ trên máy đang bật. Không có lời thoại, ghi chú hay chữ trong ảnh chụp nào được gửi ra ngoài.',
-  'policy.cloudOpen': 'Chỉ trên máy đang tắt. Khi bạn dùng model trên mạng, lời thoại, ghi chú và chữ trong ảnh chụp được gửi tới nhà cung cấp bạn chọn.',
+  'policy.cloudBody': 'Khi dùng model trên mạng, lời thoại, ghi chú và chữ trong ảnh chụp được gửi tới nhà cung cấp bạn chọn.',
   'policy.keyTitle': 'API key',
   'policy.keyKeychain': 'Lưu trong Keychain, chỉ gửi cho đúng nhà cung cấp.',
   'policy.keyDesktop': 'Chỉ gửi cho đúng nhà cung cấp.',

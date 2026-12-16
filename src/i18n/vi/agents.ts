@@ -47,7 +47,6 @@ const vi: AreaShape<'agents'> = {
   'run.freePlaceholder': 'Ví dụ: Viết nháp email trả lời khách hàng từ cuộc họp này',
   'run.transcript': 'Gửi kèm lời thoại',
   'run.transcriptHint': 'Tắt: chỉ gửi bản tóm tắt, việc cần làm và ghi chú tay.',
-  'run.localOnly': 'Đang bật “Chỉ trên máy”. Agent có thể gửi ghi chú lên dịch vụ đám mây của nó nên không chạy ở chế độ này. Tắt Chỉ trên máy ở Model AI để dùng agent.',
   'run.start': 'Chạy',
   'run.needDir': 'Chọn thư mục làm việc trước.',
   'run.needAgent': 'Chọn một agent đã cài.',

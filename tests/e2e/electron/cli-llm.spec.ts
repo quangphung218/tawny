@@ -33,9 +33,6 @@ test.beforeAll(async () => {
   }
   run = await launchApp({ env: { TAWNY_AGENT_PATH: bin } });
   page = run.page;
-  // Chỉ trên máy bật mặc định: tắt để chọn được nhà cung cấp gửi ra ngoài
-  await page.evaluate(k => { const s = JSON.parse(localStorage.getItem(k) as string); s.settings.privacy.localOnly = false; localStorage.setItem(k, JSON.stringify(s)); }, STORE_KEY);
-  await page.reload();
 });
 test.afterAll(async () => { await run?.close().catch(() => {}); if (root) removeTempDir(root); });
 
@@ -173,16 +170,13 @@ test('Codex: thẻ hiện khi tìm thấy codex; Kết nối, tóm tắt ghi Cod
   await expect(modal()).toBeEmpty();
 });
 
-test('bật Chỉ trên máy: Claude Code bị khoá, model tóm tắt chuyển về Ollama', async () => {
+test('#275: không còn công tắc Chỉ trên máy; thẻ Claude Code không bị khoá, model tóm tắt giữ nguyên', async () => {
+  const before = (await cfg()).llm.provider;
   await page.evaluate(() => { location.hash = '#/settings/ai'; });
-  // Ô checkbox nằm dưới thanh trượt: bấm vào nhãn của công tắc
-  await page.locator('.local-bar label.switch').click();
-  await expect(page.locator('[data-key="privacy.localOnly"]')).toBeChecked();
-  await expect(card()).toHaveClass(/is-locked/);
-  await expect.poll(async () => (await cfg()).llm.provider).toBe('ollama');
-  // Bấm thẻ bị khoá: hỏi tắt Chỉ trên máy trước, Huỷ thì không đổi gì
+  await expect(card()).toBeVisible();
+  await expect(page.locator('[data-key="privacy.localOnly"]')).toHaveCount(0);
+  await expect(card()).not.toHaveClass(/is-locked/);
   await card().click();
-  await expect(modal().locator('#modal-title')).toHaveText('Turn off Local only?');
-  await modal().locator('.modal-foot button', { hasText: 'Cancel' }).click();
-  expect((await cfg()).llm.provider).toBe('ollama');
+  await expect(modal()).toBeEmpty();
+  expect((await cfg()).llm.provider).toBe(before);
 });

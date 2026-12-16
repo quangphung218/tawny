@@ -46,7 +46,7 @@ Chạy: `npm run test:e2e -- tests/e2e/ai/`. Môi trường chung ở `tests/e2e
 | AI-03 | Kết nối thành công | `e2e/ai/ai-settings.spec.ts` | Ollama thật chạy với `OLLAMA_ORIGINS="*"` |
 | AI-05 | Kết nối lỗi | `e2e/ai/ai-settings.spec.ts` | Ollama chạy thiếu `OLLAMA_ORIGINS` (lỗi CORS thật) |
 | AI-06 | Lưu và dùng | `e2e/ai/ai-settings.spec.ts` | LM Studio thật bật Enable CORS |
-| AI-08 | Model trên mạng khi Chỉ trên máy bật | `e2e/ai/ai-settings.spec.ts` | |
+| AI-08 | Model trên mạng khi Chỉ trên máy bật | `e2e/ai/ai-settings.spec.ts` | #275 bỏ công tắc: test kiểm thẻ OpenAI chọn được ngay, không hộp hỏi |
 | OB-01 | Lần đầu mở app | `e2e/ai/onboarding.spec.ts` | Hai nhánh: mở lần đầu với dữ liệu trống, và sau Đặt lại dữ liệu demo |
 | OB-04 | Chưa tích đồng ý | `e2e/ai/onboarding.spec.ts` | Nghe VoiceOver/NVDA đọc câu lỗi (test kiểm focus và mô tả truy cập của ô tích) |
 | OB-05 | Tích đồng ý rồi bắt đầu | `e2e/ai/onboarding.spec.ts` | |

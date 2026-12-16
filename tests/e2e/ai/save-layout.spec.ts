@@ -11,7 +11,7 @@ test.use({ viewport: { width: 1280, height: 800 } });
 for (const p of PROVIDERS) {
   test(`T101 ${p.name}: kết nối, chọn model rồi Lưu, khung app vẫn phủ đủ cửa sổ`, async ({ page }) => {
     if (isCloud(p.id)) await fakeCloudDesktop(page);
-    await openApp(page, { settings: { privacy: { localOnly: false } } });
+    await openApp(page, { settings: {} });
     await fakeModelEndpoints(page, p);
     await connectPickSave(page, p);
     await expectFrameIntact(page);

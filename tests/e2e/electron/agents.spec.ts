@@ -38,9 +38,6 @@ test.beforeAll(async () => {
     (dialog as any).showOpenDialog = async () => ({ canceled: false, filePaths: [dir] });
     (shell as any).showItemInFolder = (f: string) => { g.__revealed.push(f); };
   }, work);
-  // Chỉ trên máy bật mặc định chặn agent: tắt cho test
-  await page.evaluate(k => { const s = JSON.parse(localStorage.getItem(k) as string); s.settings.privacy.localOnly = false; localStorage.setItem(k, JSON.stringify(s)); }, STORE_KEY);
-  await page.reload();
 });
 test.afterAll(async () => { await run?.close().catch(() => {}); if (root) removeTempDir(root); });
 

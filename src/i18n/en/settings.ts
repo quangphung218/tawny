@@ -279,8 +279,6 @@ export default {
   'keys.showShortcuts': 'Show keyboard shortcuts',
   'keys.closeDialog': 'Close dialog',
 
-  'local.dropped': 'Deselected {model} because it runs on {host}. Choose a local model in AI models.',
-  'local.moved': 'Switched to local models.',
   'persist.unsupported': 'This browser doesn’t support keeping data long term.',
   'persist.ok': 'The browser won’t delete the app’s data automatically.',
   'persist.denied': 'The browser didn’t agree. Chrome usually agrees only for sites you use often or install as an app.',
@@ -300,8 +298,7 @@ export default {
   'policy.speechNever': 'Audio isn’t sent to Google. Without the recognition pack, a sample transcript is used.',
   'policy.speechAsk': 'If this computer can’t recognize speech, Tawny asks before sending audio to Google. You can say no.',
   'policy.cloudTitle': 'Online AI models',
-  'policy.cloudLocked': 'Locked because Local only is on. No transcripts, notes or screenshot text are sent anywhere.',
-  'policy.cloudOpen': 'Local only is off. When you use an online model, transcripts, notes and text in screenshots are sent to the provider you choose.',
+  'policy.cloudBody': 'When you use an online model, transcripts, notes and text in screenshots are sent to the provider you choose.',
   'policy.keyTitle': 'API key',
   'policy.keyKeychain': 'Stored in Keychain, sent only to the matching provider.',
   'policy.keyDesktop': 'Sent only to the matching provider.',

@@ -47,7 +47,6 @@ export default {
   'run.freePlaceholder': 'For example: Draft a reply email to the customer from this meeting',
   'run.transcript': 'Include the transcript',
   'run.transcriptHint': 'Off: only the summary, action items and your notes are sent.',
-  'run.localOnly': '“Local only” is on. An agent may send the note to its own cloud provider, so it cannot run in this mode. Turn off Local only in AI Models to use agents.',
   'run.start': 'Run',
   'run.needDir': 'Choose a working folder first.',
   'run.needAgent': 'Pick an agent that is installed.',

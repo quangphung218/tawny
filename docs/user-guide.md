@@ -105,7 +105,7 @@ The first time you turn on **Settings › Calendar and auto-detect › Mac calen
 
 ![Settings › AI models with Ollama connected](media/en-ai-models.png)
 
-Open **Settings › AI models** (*Cài đặt › Model AI*). The section has three rows, each with one status: **Local only**, **Transcription** (the speech model and the meeting language), and **Summary and Q&A**. To choose a provider or enter an address or API key, click **Change provider** (*Đổi nhà cung cấp*). The **AI models** page opens with two blocks. The **Settings** link at the top goes back.
+Open **Settings › AI models** (*Cài đặt › Model AI*). The section has two rows, each with one status: **Transcription** (the speech model and the meeting language) and **Summary and Q&A**. To choose a provider or enter an address or API key, click **Change provider** (*Đổi nhà cung cấp*). The **AI models** page opens with two blocks. The **Settings** link at the top goes back.
 
 - **Speech to text:** whisper.cpp runs on your computer. The installer does not include a speech model. Download one model from the list one time. The recommended model is **small-q5_1** (about 190 MB). The Get started card on Home also offers it. The app uses the first model that you download immediately. You can pause and resume downloads. If you close Tawny during a download, the download continues when you open Tawny again. To change the balance of speed and quality, download a different model. Then click **Use this model**.
   - You can record before the speech model download is complete. The note waits with the status "Waiting for speech model". The app makes the transcript automatically when the download is complete.
@@ -133,7 +133,7 @@ Open **Settings › AI models** (*Cài đặt › Model AI*). The section has th
 - **Local models** (Ollama, LM Studio): Notes and transcripts stay on your computer. These models work offline. Your computer must be powerful enough for the model.
 - **Cloud models**: Each summary or question sends the typed notes, the transcript, and the text in screenshots to the provider that you chose. The provider bills the account of your API key. Use cloud models only if you accept this, especially for sensitive meetings.
 
-The **Local only** switch (*Chỉ trên máy*) is at the top of the screen. It is on by default and locks cloud providers.
+The model that you choose controls where your data goes. Tawny does not block cloud models.
 
 ### Connect Ollama (recommended)
 
@@ -148,10 +148,9 @@ LM Studio works the same way. Its default address is `http://localhost:1234/v1`.
 ### Connect Google Gemini, OpenAI, or Anthropic
 
 1. Create an API key on the website of the provider.
-2. Turn off **Local only**.
-3. Choose the provider.
-4. Paste the key and click **Connect**.
-5. Select a model and save.
+2. Choose the provider.
+3. Paste the key and click **Connect**.
+4. Select a model and save.
 
 Tawny encrypts the key in your system keychain. The key field always stays empty. A saved key shows as "Key saved ••••1234". To delete the key, click **Remove key**. Tawny splits long meetings into parts and merges the results, the same as with Ollama. The web build cannot use cloud providers.
 
@@ -159,10 +158,11 @@ Tawny encrypts the key in your system keychain. The key field always stays empty
 
 If Claude Code is installed and signed in on your computer, Tawny can use it for summaries, action items, titles, *Try another model*, and Q&A. You do not need an API key. This is only in the desktop app on macOS and Linux.
 
-1. Turn off **Local only**. Claude Code sends the transcript to Anthropic.
-2. In **Settings › AI models › Change provider**, choose **Claude Code** under Summary and Q&A. The card shows only when Tawny finds `claude` on your computer.
-3. Click **Connect**. Tawny sends a short test prompt. When it works, the version of Claude Code shows.
-4. Select a model, or **CLI default** to use the model that Claude Code uses by default. Click **Save**.
+Claude Code sends the transcript to Anthropic.
+
+1. In **Settings › AI models › Change provider**, choose **Claude Code** under Summary and Q&A. The card shows only when Tawny finds `claude` on your computer.
+2. Click **Connect**. Tawny sends a short test prompt. When it works, the version of Claude Code shows.
+3. Select a model, or **CLI default** to use the model that Claude Code uses by default. Click **Save**.
 
 If Claude Code is not signed in, the error shows the command to run: `claude auth login`. Run it in Terminal, then click **Try again**.
 
@@ -497,7 +497,7 @@ This feature is in the desktop app on macOS and Linux. You can have a coding age
 3. The first time, Tawny shows a warning. The agent can read and change files in that folder and run commands there. It can also send content to its own cloud provider. Agents run in their default, safest mode. Tawny never adds flags that skip their permission checks.
 4. The output of the agent shows while it works. **Stop** stops the agent and keeps the output so far. When the agent ends, you see the files that it changed in the folder (**Show in folder**). **Save to note** adds the answer to the end of your notes under "Agent: <name>".
 
-Agents are off while **Local only** is on, because agents can send the note out. This feature is not available on Windows yet.
+An agent can send the note to its own cloud service. This feature is not available on Windows yet.
 
 ## Add images and diagrams to notes
 
@@ -657,7 +657,7 @@ The **Settings** screen has these sections:
 | --- | --- |
 | General | Display name, interface language, color mode (light, dark or system). On a Mac, **View › Toggle Light/Dark Appearance** switches quickly. |
 | Recording and microphone | Microphone, test, source, quality, import folder (desktop) |
-| AI models | Local only, speech model and meeting language (Vietnamese, English, auto), summary and Q&A model, speaker separation, local agents, **Change provider** |
+| AI models | Speech model and meeting language (Vietnamese, English, auto), summary and Q&A model, speaker separation, local agents, **Change provider** |
 | Templates | Templates, default template, process after recording |
 | Calendar and auto-detect | Mac calendar, send tasks to Reminders (Mac), calendar reminders, meeting app prompts, floating popup (desktop), switch to a newly connected microphone |
 | Privacy | Reminder to tell participants, notice text, auto-delete recordings, privacy policy |

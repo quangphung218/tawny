@@ -170,7 +170,6 @@ test('nâng cấp dữ liệu: API key cũ chuyển vào Keychain, localStorage 
   await page.evaluate(([k, key]) => {
     const s = JSON.parse(localStorage.getItem(k) as string);
     s.schemaVersion = 1;
-    s.settings.privacy.localOnly = false;
     s.settings.ai.profiles.openai = { model: 'gpt-4.1', key, endpoint: '' };
     s.settings.ai.llm = { ...s.settings.ai.llm, provider: 'openai', model: 'gpt-4.1', key, endpoint: '' };
     localStorage.setItem(k, JSON.stringify(s));

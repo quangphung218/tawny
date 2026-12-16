@@ -322,7 +322,7 @@ Tính năng này nằm ngoài spec. `docs/spec/` chỉ có Hỏi đáp trong m�
   Ngữ cảnh không vượt ngân sách. Ollama và nhà cung cấp trên mạng dùng trần 16K token của `llm.ts`. API tương thích OpenAI trên máy giữ trần 16 000 ký tự như Hỏi đáp trong ghi chú.
 - **Trích nguồn**: câu trả lời trích `[k]`. App đổi `[k]` thành link "Tên cuộc họp, ngày" mở ghi chú. Nếu câu trả lời không trích số nào, app ghi "Cuộc họp đã dùng". Nếu phải bỏ bớt cuộc họp vì hết chỗ, app ghi "Đã tìm k/N cuộc họp". Nếu ghi chú nguồn đã xoá, app hiện tên kèm "(đã xoá)" và không có link.
 - **Lịch sử**: lịch sử lưu theo phạm vi ở `state.ask`, tối đa 40 tin mỗi phạm vi. Lịch sử không ghi vào Hỏi đáp của ghi chú nào. Nếu dữ liệu cũ không có `ask`, app tạo khi hỏi.
-- **Model**: khung dùng model Hỏi đáp như trong ghi chú. Chỉ trên máy chặn model trên mạng ở `llmChat`. Nếu chưa chọn model, hộp chỉ tới Model AI. Chưa làm: trả lời bằng tìm từ khoá khi không có AI.
+- **Model**: khung dùng model Hỏi đáp như trong ghi chú. Nếu chưa chọn model, hộp chỉ tới Model AI. Chưa làm: trả lời bằng tìm từ khoá khi không có AI.
 
 ## Hệ thiết kế dịu (#185)
 
@@ -515,7 +515,7 @@ Lời thoại chỉ chạy qua whisper.cpp. Bước 1 của Model AI không có 
 
 Để kết nối nhà cung cấp:
 
-1. Tắt Chỉ trên máy, hoặc chọn nhà cung cấp rồi bấm "Tắt và chọn".
+1. Chọn nhà cung cấp. App không có công tắc Chỉ trên máy (#275), nên thẻ nào cũng chọn được ngay.
 2. Dán API key. Trước khi kết nối, ô Model khoá và ghi "Bấm Kết nối để lấy danh sách model". Không có model mặc định.
 3. Bấm Kết nối. Khi kết nối thành công, nhãn ghi "Đã kết nối · N model". Ô Model mở với danh sách model thật từ nhà cung cấp, chưa chọn sẵn model nào.
 4. Chọn model.
@@ -866,7 +866,6 @@ Tính năng này nằm ngoài spec, vì `docs/spec/` không có nó. Anh giao t�
 
   Prompt là yêu cầu cộng bản Markdown của Xuất file (`noteMarkdown`).
 - **Output** hiện dần trong hộp. Issue đề xuất drawer, nhưng `overlays/drawer.ts` của app là menu thanh bên. Vì vậy app dùng hộp `modal-lg`. Đóng hộp khi agent đang chạy có tác dụng như Dừng, giống Viết tài liệu. **Lưu vào ghi chú** thêm mục `## Agent: <tên>` vào cuối ghi chú tay. Mục này chứa câu trả lời cuối (`result` của stream-json). Nếu không có câu trả lời cuối, mục chứa toàn bộ stdout. Hộp có danh sách file đổi trong thư mục làm việc, kèm **Mở trong thư mục**.
-- Nếu **Chỉ trên máy** đang bật, app không chạy agent. Lý do là agent có thể gửi ghi chú lên dịch vụ đám mây của nó. Hộp ghi lý do, kèm nút mở Model AI.
 
 Tiến trình chính (`electron/agents.ts`) quyết định lệnh nào được chạy. Renderer chỉ gửi id agent, thư mục và prompt. Các chốt kiểm như sau:
 
@@ -897,7 +896,7 @@ IPC `tawny:agents` (invoke, chỉ nhận từ trang `app://tawny`) có các lệ
 Khối Tóm tắt và hỏi đáp có hai nhà cung cấp CLI: Claude Code và Codex CLI đã đăng nhập trên máy (`claude-cli`, `codex-cli`). Mọi việc gọi model đi qua `llmChat`. Vì vậy tóm tắt, việc cần làm, tên cuộc họp, **Thử model khác** và Hỏi đáp đều dùng được CLI. Phiên bản tóm tắt ghi `by.provider = 'claude-cli'` hoặc `'codex-cli'`.
 
 - Thẻ chỉ hiện ở bản desktop (macOS, Linux) khi lần dò của #55 tìm thấy `claude` hoặc `codex`. App dò lúc mở Model AI lần đầu, không dò lúc mở app. Thẻ đang dùng vẫn hiện khi CLI đã bị gỡ.
-- Thẻ có `flow: 'cloud'`: **Chỉ trên máy** khoá thẻ, chuyển model tóm tắt về Ollama, và `llmChat` chặn trước khi chạy CLI.
+- Thẻ có `flow: 'cloud'`: nhãn luồng dữ liệu ghi CLI gửi lời thoại ra ngoài. Thẻ không bị khoá (#275).
 - **Kết nối** chạy một prompt ngắn. Kết quả có phiên bản CLI và gợi ý model. Claude Code có `default`, `sonnet`, `opus`, `haiku`; Codex chỉ có `default`. `default` nghĩa là không truyền cờ model.
 - Lỗi có câu cho người dùng. Chưa đăng nhập thì câu có lệnh `claude auth login` hoặc `codex login`. Các lỗi khác: quá giờ, không có chữ, không tìm thấy CLI, CLI quá cũ. Chữ lỗi của CLI nằm trong **Chi tiết** thu gọn. Hộp lỗi tóm tắt có nút **Thử lại**.
 

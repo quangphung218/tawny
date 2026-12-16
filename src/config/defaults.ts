@@ -36,7 +36,7 @@ export const LLM_PROVIDERS = [
   { id: 'openai', name: 'OpenAI', desc: 'GPT', models: [], key: true, flow: 'cloud' },
   { id: 'gemini', name: 'Google', desc: 'Gemini', models: [], key: true, flow: 'cloud' },
   /* CLI agent đã đăng nhập trên máy (#213, electron/cli-llm.ts): không cần API key, nhưng gửi lời thoại lên máy chủ của nhà CLI nên
-     flow 'cloud' (Chỉ trên máy chặn như API). Chỉ hiện khi bản desktop tìm thấy CLI trên PATH (ai/providers.ts provList).
+     flow 'cloud'. Chỉ hiện khi bản desktop tìm thấy CLI trên PATH (ai/providers.ts provList).
      Cờ chạy không tool của từng CLI: electron/cli-llm.ts. */
   { id: 'claude-cli', name: 'Claude Code', get desc() { return t('config.llm.cliDesc'); }, models: [], key: false, flow: 'cloud', login: 'claude auth login', vendor: 'Anthropic' },
   { id: 'codex-cli', name: 'Codex', get desc() { return t('config.llm.cliDesc'); }, models: [], key: false, flow: 'cloud', login: 'codex login', vendor: 'OpenAI' },
@@ -84,20 +84,6 @@ export function isRemoteModel(ai: AiSettings | undefined, provider: string, mode
   const pr = ai && ai.profiles && ai.profiles.ollama;
   return !!(pr && Array.isArray(pr.remote) && pr.remote.includes(model));
 }
-/** Chỉ trên máy: bỏ chọn model Ollama remote ở Tóm tắt, Hỏi đáp và hồ sơ Ollama; ghi tên model vào privacy.blockedModel
-    để báo người dùng vì sao phải chọn lại. Trả tên model đã bỏ (rỗng nếu không có gì đổi). Người gọi tự save(). */
-export function dropRemoteModels(s: Settings): string {
-  const ai = s.ai; if (!ai || !ai.llm) return '';
-  let dropped = '';
-  if (isRemoteModel(ai, ai.llm.provider, ai.llm.model)) { dropped = ai.llm.model; ai.llm.model = ''; if (ai.status) ai.status.llm = null; }
-  const chat = ai.llm.chat;
-  if (chat && isRemoteModel(ai, ai.llm.provider, chat.model)) { dropped = dropped || chat.model; chat.model = ''; chat.on = false; }
-  const pr = ai.profiles && ai.profiles.ollama;
-  if (pr && isRemoteModel(ai, 'ollama', pr.model)) { dropped = dropped || pr.model; pr.model = ''; }
-  if (dropped && s.privacy) s.privacy.blockedModel = dropped;
-  return dropped;
-}
-
 const cloudId = (id: string) => isCloud('stt', id) || isCloud('llm', id);
 
 /** Dọn cấu hình AI của bản có kết nối mô phỏng. Bỏ mọi trạng thái có sim (không phải kết nối thật).
@@ -127,20 +113,18 @@ export function dropUntestedDefaultModel(ai: AiSettings, oldDefaults: string[]):
   return ai;
 }
 
-/* ---------- Chỉ trên máy ---------- */
-/** Tạo nhóm privacy nếu chưa có (bật Chỉ trên máy, chuyển model đám mây về chạy trên máy). Trả true khi có thay đổi. */
+/* ---------- Quyền riêng tư ---------- */
+/** Tạo nhóm privacy nếu chưa có. Không đổi model đã chọn (#275: model người dùng chọn là đủ). Trả true khi có thay đổi. */
 export function ensurePrivacy(s: Settings): boolean {
   if (s.privacy) return false;
   addPrivacy(s); return true;
 }
 /** Phần việc của ensurePrivacy khi chưa có nhóm privacy; trả về nhóm vừa tạo. */
 export function addPrivacy(s: Settings): PrivacySettings {
-  const p: PrivacySettings = { localOnly: true, cloudSpeech: 'ask', persistAsked: false };
+  const p: PrivacySettings = { cloudSpeech: 'ask', persistAsked: false };
   s.privacy = p;
   if (!s.ai) s.ai = defaultAI();
-  const ai = completeAI(s.ai);
-  if (isCloud('stt', ai.stt.provider)) { ai.stt.provider = 'browser'; ai.stt.model = 'Mặc định'; }
-  if (isCloud('llm', ai.llm.provider)) { ai.llm.provider = 'ollama'; ai.llm.model = ''; ai.llm.endpoint = 'http://localhost:11434'; }
+  completeAI(s.ai);
   return p;
 }
 

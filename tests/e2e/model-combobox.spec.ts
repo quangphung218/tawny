@@ -9,7 +9,7 @@ import { openApp, settingsOf } from './ai/helpers';
 const LLM_MODELS = ['gpt-4.1', 'gpt-4o-mini'];
 // Tắt thẻ Sắp họp để thẻ không che phần dưới màn
 const CLOUD = {
-  privacy: { localOnly: false }, detect: { calendar: false },
+  detect: { calendar: false },
   ai: {
     llm: { provider: 'openai' },
     profiles: { openai: { key: 'sk-test-llm-2222' } },

@@ -1,5 +1,4 @@
 import { mountApp } from './helpers/env';
-import { privCfg } from '../../src/config/privacy';
 import { replaceState, ui } from '../../src/core/state';
 import { fresh } from '../../src/data/store';
 import { renderAI } from '../../src/screens/ai';
@@ -119,7 +118,7 @@ describe('màn AI models: ô API key của nhà cung cấp có key hỏng', () =
   const keyHintOf = () => { const d = document.createElement('div'); d.innerHTML = renderAI(); return d.querySelector('#ai-llm-key-hint') as HTMLElement; };
   afterEach(() => { ui.aiDraft = undefined; });
   it('ghi rõ key cũ không đọc được, bảo dán lại; key còn tốt thì không', () => {
-    replaceState(fresh()); mountApp(); privCfg().localOnly = false; ui.aiDraft = { llm: 'anthropic' };
+    replaceState(fresh()); mountApp(); ui.aiDraft = { llm: 'anthropic' };
     bridgeWith(['anthropic']);
     expect(keyHintOf().querySelector('[data-key-unreadable]')!.textContent).toBe(t('aiScreen.key.unreadable'));
     bridgeWith([], { anthropic: 'sk-new-1234' });

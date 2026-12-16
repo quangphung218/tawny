@@ -1,16 +1,4 @@
 {
-  "aiScreen.localOnly.title": "Local only switch: the switch label itself",
-  "aiScreen.toast.remoteBlocked": "Local only switch: a cloud model is blocked while the switch is on",
-  "events.localOnly.title": "Local only switch: confirm dialog to turn the switch off",
-  "events.localOnly.text": "Local only switch: the provider needs the switch off",
-  "settings.policy.cloudLocked": "Local only switch: state of the switch on the privacy screen",
-  "settings.policy.cloudOpen": "Local only switch: state of the switch on the privacy screen",
-  "settings.local.dropped": "Local only switch: a cloud model was deselected when the switch turned on",
-  "settings.local.moved": "Local only switch: the app moved to local models when the switch turned on",
-  "ai.localOnly.blocked": "Local only switch: summary is blocked while the switch is on",
-  "ai.localOnly.deselected": "Local only switch: a cloud model was deselected when the switch turned on",
-  "agents.run.localOnly": "Local only switch: agents cannot run while the switch is on",
-
   "aiScreen.flow.local": "AI choice: data-flow badge of a model that runs on this computer",
   "aiScreen.flow.mixed": "AI choice: data-flow badge of a model that runs on this computer or at Google",
   "aiScreen.count.split": "AI choice: count of local and remote models",

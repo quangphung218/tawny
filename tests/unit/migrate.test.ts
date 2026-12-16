@@ -42,12 +42,11 @@ describe('data/migrate', () => {
     const st = s.settings;
     expect(st.theme).toBe('system');
     expect(st.recording).toEqual({ ...defaultRecCfg(), quality: 'high', micId: 'usb-1' });
-    expect(st.privacy).toEqual({ localOnly: true, cloudSpeech: 'ask', persistAsked: false });
-    expect(st.ai!.stt).toMatchObject({ provider: 'browser', model: 'Mặc định', key: 'k1' });
-    // Không còn model mặc định: chuyển về Ollama nhưng chưa chọn model
-    expect(st.ai!.llm).toMatchObject({ provider: 'ollama', model: '', endpoint: 'http://localhost:11434', key: 'k2' });
-    // Hồ sơ theo nhà cung cấp lấy từ cấu hình cũ, trước khi chuyển về chạy trên máy (như aiCfg của prototype).
-    // v3: nhà cung cấp đám mây chưa từng kết nối thật thì không có model
+    expect(st.privacy).toEqual({ cloudSpeech: 'ask', persistAsked: false });
+    // #275: không còn Chỉ trên máy, giữ nhà cung cấp đã chọn. v3: nhà cung cấp đám mây chưa từng kết nối thật thì không có model
+    expect(st.ai!.stt).toMatchObject({ provider: 'deepgram', model: '' });
+    expect(st.ai!.llm).toMatchObject({ provider: 'openai', model: '' });
+    // Hồ sơ theo nhà cung cấp lấy từ cấu hình cũ (như aiCfg của prototype)
     expect(st.ai!.profiles).toEqual({ deepgram: { model: '', key: 'k1', endpoint: '' }, openai: { model: '', key: 'k2', endpoint: '' } });
     expect(st.ai!.status).toEqual({ stt: null, llm: null });
     expect(st.detect).toEqual(defaultDetect());
@@ -60,7 +59,7 @@ describe('data/migrate', () => {
     const before: any = oldData();
     before.settings.theme = 'dark';
     before.settings.autoV2 = true;
-    before.settings.privacy = { localOnly: false, cloudSpeech: 'always', persistAsked: true };
+    before.settings.privacy = { cloudSpeech: 'always', persistAsked: true };
     before.settings.detect = { ...defaultDetect(), lead: 5, muted: ['Zoom'] };
     const st = migrate(clone(before)).settings;
     expect(st.theme).toBe('dark');
@@ -91,7 +90,6 @@ describe('data/migrate', () => {
     function v2Sim() {
       const s: any = migrate(clone(fresh())); s.schemaVersion = 2;
       const sim = { ok: true, sim: true, models: ['gemini-2.5-pro', 'gemini-2.5-flash'], at: 1 };
-      s.settings.privacy.localOnly = false;
       s.settings.ai = {
         ...s.settings.ai,
         stt: { provider: 'deepgram', model: 'nova-3', key: '', endpoint: '' },

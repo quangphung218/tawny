@@ -78,11 +78,8 @@ const modelHint = (page: Page) => page.locator('#ai-llm-model-hint');
 const formErr = (page: Page) => slot(page).locator('.ai-err[role="alert"]');
 const pop = (page: Page) => page.locator('.sel-pop[role="listbox"]');
 
-/** Cho phép model trên mạng để chọn Google không phải qua hộp tắt Chỉ trên máy */
-const CLOUD_OK = { privacy: { localOnly: false } };
 /** Đang dùng Google với OLD_MODEL, lần kết nối trước thành công */
 const GEMINI_IN_USE = {
-  ...CLOUD_OK,
   ai: {
     llm: { provider: 'gemini', model: OLD_MODEL, endpoint: '' },
     profiles: { gemini: { model: OLD_MODEL } },
@@ -104,7 +101,7 @@ async function pickModel(page: Page, name: string) {
 
 test('MC-01 chưa kết nối: ô model của Google khoá, lý do đọc được', async ({ page }) => {
   await fakeDesktop(page);
-  await openApp(page, { settings: CLOUD_OK });
+  await openApp(page, { settings: {} });
   await openGemini(page);
 
   await expect(badge(page)).toHaveText('Not connected');
@@ -117,7 +114,7 @@ test('MC-01 chưa kết nối: ô model của Google khoá, lý do đọc đư�
 
 test('MC-02 kết nối thành công: ô mở, không chọn sẵn model; chọn rồi Lưu và dùng Google', async ({ page }) => {
   await fakeDesktop(page);
-  await openApp(page, { settings: CLOUD_OK });
+  await openApp(page, { settings: {} });
   await openGemini(page);
   await nextConnect(page, { ok: true, models: GEMINI, hint: '', stored: true });
   await keyInput(page).fill(NEW_KEY);
@@ -141,7 +138,7 @@ test('MC-02 kết nối thành công: ô mở, không chọn sẵn model; chọn
 
 test('MC-03 key sai: báo "Key không hợp lệ", ô vẫn khoá, connect nhận key mới nhưng không lưu key', async ({ page }) => {
   await fakeDesktop(page);
-  await openApp(page, { settings: CLOUD_OK });
+  await openApp(page, { settings: {} });
   await openGemini(page);
   await nextConnect(page, { ok: false, kind: 'auth', status: 401, hint: '' });
   await keyInput(page).fill(BAD_KEY);
@@ -160,7 +157,7 @@ test('MC-03 key sai: báo "Key không hợp lệ", ô vẫn khoá, connect nhậ
 
 test('MC-04 lỗi 429: báo hết hạn mức', async ({ page }) => {
   await fakeDesktop(page);
-  await openApp(page, { settings: CLOUD_OK });
+  await openApp(page, { settings: {} });
   await openGemini(page);
   await nextConnect(page, { ok: false, kind: 'quota', status: 429, hint: '' });
   await keyInput(page).fill(NEW_KEY);
@@ -245,7 +242,7 @@ test('MC-07 xoá key: hỏi xác nhận, về Chưa kết nối', async ({ page 
 });
 
 test('MC-08 bản web không có tawny: nút Kết nối của nhà cung cấp đám mây khoá, ghi "Cần bản desktop"', async ({ page }) => {
-  await openApp(page, { settings: CLOUD_OK });
+  await openApp(page, { settings: {} });
   expect(await page.evaluate(() => 'tawny' in window)).toBe(false);
   await openGemini(page);
 
@@ -286,7 +283,7 @@ test('MC-09 Ollama: chưa kết nối thì ô khoá; /api/tags rỗng thì hiệ
 
 test('MC-10 không còn chữ "Mô phỏng" trên màn Model AI, kể cả sau khi kết nối', async ({ page }) => {
   await fakeDesktop(page);
-  await openApp(page, { settings: CLOUD_OK });
+  await openApp(page, { settings: {} });
   await openGemini(page);
   await expect(page.locator('#view')).not.toContainText(/simulated/i);
 

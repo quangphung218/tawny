@@ -73,11 +73,7 @@ test('FR-10 Google khi mất mạng: báo không tới được máy chủ, key 
   const blocked = await goOffline(q);
   const KEY = 'AIza-qa-fake-key-9876';
   await p.evaluate(() => { location.hash = '#/settings/ai'; });
-  // Tắt Chỉ trên máy rồi chọn Google
-  const localOnly = p.locator('.local-bar input[data-key="privacy.localOnly"]');
-  await expect(localOnly).toBeChecked();
-  await p.locator('.local-bar label.switch').click();
-  await expect(localOnly).not.toBeChecked();
+  // Chọn Google (#275: không còn công tắc Chỉ trên máy chặn trước)
   await slot(p).locator('[data-action="ai-provider"][data-value="gemini"]').click();
   await slot(p).locator('#ai-llm-key').fill(KEY);
   await slot(p).locator('[data-action="ai-test"]').click();

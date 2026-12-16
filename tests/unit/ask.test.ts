@@ -7,7 +7,6 @@ const llm = { calls: [] as any[], answer: 'The launch moves to March [1].' };
 import { askBudget, askKeywords, citedIndexes, packContext, rankNotes } from '../../src/ai/ask';
 import { numCtxFor, PROMPT_CHARS_MAX } from '../../src/ai/llm';
 import { aiCfg } from '../../src/config/ai';
-import { privCfg } from '../../src/config/privacy';
 import { rec, replaceState, state, ui } from '../../src/core/state';
 import { makeNotes } from '../../src/data/sample';
 import { fresh } from '../../src/data/store';
@@ -192,12 +191,11 @@ describe('Khung hỏi ở màn', () => {
     expect($('#ask-log')).toBeNull();
   });
 
-  it('Chỉ trên máy chặn model trên mạng: bong bóng báo lỗi, không gửi request, không lưu câu trả lời', async () => {
-    Object.assign(aiCfg().llm, { provider: 'ollama', model: 'gpt-oss:120b-cloud' }); privCfg().localOnly = true;
+  it('model Ollama chạy ở ollama.com, dữ liệu cũ còn privacy.localOnly: true: vẫn gửi câu hỏi (#275)', async () => {
+    Object.assign(aiCfg().llm, { provider: 'ollama', model: 'gpt-oss:120b-cloud' }); (state.settings as any).privacy = { cloudSpeech: 'ask', persistAsked: false, localOnly: true };
     open('#/ask'); sendAsk('home', 'launch?'); await flush();
-    expect($('#ask-log')!.textContent).toContain("Couldn't ask the model");
-    expect(llm.calls).toHaveLength(0);
-    expect((state as any).ask.home).toHaveLength(1);
+    expect(llm.calls.length).toBeGreaterThan(0);
+    expect($('#ask-log')!.textContent).not.toContain('Local only');
   });
 });
 

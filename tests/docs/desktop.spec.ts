@@ -38,7 +38,6 @@ async function setLang(page: Page, lang: 'en' | 'vi', extra: Record<string, unkn
   await page.evaluate(({ k, lang, extra }) => {
     const s = JSON.parse(localStorage.getItem(k) as string);
     Object.assign(s.settings, { uiLang: lang, theme: 'light', firstRun: { dismissed: true, done: {} } }, extra);
-    s.settings.privacy = { ...(s.settings.privacy || {}), localOnly: false };
     localStorage.setItem(k, JSON.stringify(s));
   }, { k: STORE_KEY, lang, extra });
   await page.reload();

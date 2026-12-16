@@ -1,4 +1,3 @@
-import { privCfg } from '../config/privacy';
 import { $, esc, icon } from '../core/dom';
 import { state } from '../core/state';
 import { toast } from '../core/toast';
@@ -124,10 +123,6 @@ function readSetup() {
 function renderSetup() {
   if (!draft || !listed) return;
   const d = draft; const n = noteById(d.noteId); if (!n) return;
-  if (privCfg().localOnly) {
-    openModal({ title: t('agents.run.title'), body: `<div class="ai-err" role="alert">${icon('lock-open', 'icon icon-sm')}<div>${t('agents.run.localOnly')}</div></div>`, foot: `<a class="btn" href="#/settings/ai" data-action="close-modal">${icon('settings', 'icon icon-sm')}${t('agents.run.openAi')}</a><button class="btn btn-primary" data-action="close-modal">${t('common.close')}</button>` });
-    return;
-  }
   const found = listed.agents.filter(a => a.found);
   if (!found.length) {
     openModal({ title: t('agents.run.title'), body: `<p>${t('agents.run.noAgents')}</p>`, foot: `<a class="btn" href="#/settings/ai" data-action="close-modal">${icon('settings', 'icon icon-sm')}${t('agents.run.openAi')}</a><button class="btn btn-primary" data-action="close-modal">${t('common.close')}</button>` });
