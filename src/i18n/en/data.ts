@@ -16,6 +16,7 @@ export default {
   'greet.noon': 'Good afternoon',
   'greet.afternoon': 'Good afternoon',
   'greet.evening': 'Good evening',
+  'lastTime.heading': 'From last time',
   'save.full': 'Changes weren’t saved because note storage is full. Back up in Settings › Data, then delete some old notes or transcripts.',
   'save.corruptBackup': 'Your note data was damaged and couldn’t be opened. The old copy is kept under the key {key}, and fresh data was opened.',
   'save.templatesRestored': 'Missing note templates were added back. Your notes are unchanged.',
