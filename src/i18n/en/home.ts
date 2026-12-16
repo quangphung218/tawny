@@ -35,4 +35,7 @@ export default {
   'card.notStarted': 'Not started',
   'card.duration': '{count} min',
   'card.tasksCount': '{count, plural, one {# task} other {# tasks}}',
+  'lastOpen.title': 'Open from last time ({count})',
+  'lastOpen.link': 'Note from {date}',
+  'lastOpen.more': '{count, plural, one {+ # more item} other {+ # more items}}',
 } satisfies Record<string, string>;

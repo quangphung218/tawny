@@ -58,6 +58,8 @@ export function upsertEvents(notes: Note[], events: CalendarEvent[], days: strin
     items.push({ ev, id: calNoteId(ev.id, date, fields.start), date, fields });
   }
   const update = (n: Note, it: (typeof items)[number]) => {
+    // Ghi chú tạo trước khi có Note.series (#276): ghi thêm id sự kiện, kể cả khi đã có nội dung
+    if (!n.series) { n.series = it.ev.id; changed = true; }
     if (hasContent(n) || keep(n.id) || (n.title === it.fields.title && n.start === it.fields.start && n.end === it.fields.end)) return;
     Object.assign(n, it.fields, { id: it.id });
     changed = true;
@@ -75,7 +77,7 @@ export function upsertEvents(notes: Note[], events: CalendarEvent[], days: strin
     if (n) { update(n, it); seen.add(n.id); continue; }
     // Mẫu theo tiêu đề sự kiện (luật của mẫu, cuộc họp lặp), không thì mặc định (#159)
     const tpl = pickTemplate(it.fields.title);
-    notes.unshift({ id: it.id, ...it.fields, date: it.date, calendar: true, attendees: ['me', ...new Set(it.ev.attendees)], folder: '', tags: [], template: tpl.id, tplBy: tpl.by, duration: 0, raw: '', transcript: [], enhanced: null });
+    notes.unshift({ id: it.id, ...it.fields, date: it.date, calendar: true, series: it.ev.id, attendees: ['me', ...new Set(it.ev.attendees)], folder: '', tags: [], template: tpl.id, tplBy: tpl.by, duration: 0, raw: '', transcript: [], enhanced: null });
     seen.add(it.id);
     changed = true;
   }

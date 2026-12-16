@@ -18,6 +18,7 @@ const vi: AreaShape<'data'> = {
   'greet.noon': 'Chào buổi trưa',
   'greet.afternoon': 'Chào buổi chiều',
   'greet.evening': 'Chào buổi tối',
+  'lastTime.heading': 'Từ lần trước',
   'save.full': 'Chưa lưu được thay đổi vì bộ nhớ ghi chú đã đầy. Sao lưu ở Cài đặt › Dữ liệu rồi xoá bớt ghi chú hoặc lời thoại cũ.',
   'save.corruptBackup': 'Dữ liệu ghi chú bị hỏng nên chưa mở được. Mình đã giữ bản cũ ở khoá {key} và mở dữ liệu mới.',
   'save.templatesRestored': 'Đã thêm lại các mẫu ghi chú bị thiếu. Ghi chú của bạn vẫn giữ nguyên.',

@@ -6,6 +6,7 @@ import { fmtDate } from '../core/format';
 import { rec, state } from '../core/state';
 import { allActions, greetName, greeting, meetingStatus, minutesOf, sortedNotes } from '../data/query';
 import type { Note } from '../data/types';
+import { LAST_TIME_MAX, openFromLast } from '../data/last-time';
 import { avatars, mascot, noteRow, statusBadge } from '../shell/widgets';
 import { modelStrip, sampleBanner, sampleNotes } from './first-run';
 import { t } from '../i18n';
@@ -90,8 +91,30 @@ function nextStrip(n: Note, s: Status) {
     : `<a class="btn" href="#/note/${esc(n.id)}">${icon('edit', 'icon icon-sm')}${t('home.card.prepare')}</a>`;
   return `<section class="next-strip${s === 'live' ? ' is-live' : ''}" aria-labelledby="next-title" data-status="${esc(s)}">
     <div class="od-stack od-fill" style="--od-gap:2px"><p class="next-when">${when}</p><h2 id="next-title"><a href="#/note/${esc(n.id)}">${esc(n.title)}</a></h2></div>
-    ${avatars(n.attendees)}${cta}
+    ${avatars(n.attendees)}${cta}${lastOpen(n)}
   </section>`;
+}
+/** Việc còn mở của buổi trước cùng cuộc họp (#276), cuối dải "Cuộc họp tiếp theo". Không có buổi trước hay không còn việc mở: rỗng. */
+function lastOpen(n: Note) {
+  const o = openFromLast(n); if (!o) return '';
+  const shown = o.items.slice(0, LAST_TIME_MAX);
+  return `<div class="last-open" role="group" aria-labelledby="last-open-title" data-prev="${esc(o.prev.id)}">
+    <div class="last-open-head"><h3 id="last-open-title">${t('home.lastOpen.title', { count: o.items.length })}</h3><a class="link-btn" href="#/note/${esc(o.prev.id)}">${t('home.lastOpen.link', { date: fmtDate(o.prev.date, false) })}</a></div>
+    <ul class="action-list">${shown.map(({ action, index }) => actionCheck(o.prev, action, index, false)).join('')}</ul>
+    ${o.items.length > shown.length ? `<a class="btn btn-sm btn-ghost action-more" href="#/note/${esc(o.prev.id)}">${t('home.lastOpen.more', { count: o.items.length - shown.length })}</a>` : ''}
+  </div>`;
+}
+/** Sau khi tích một việc ở Trang chủ (events/forms.ts toggle-action), không vẽ lại màn: việc đó có thể hiện ở cả cột Việc cần làm
+    và khối "Còn mở từ lần trước", nên tích luôn ô kia; cập nhật số việc còn mở của buổi trước. */
+export function homeTicked(el: HTMLInputElement) {
+  const sel = `input[data-action="toggle-action"][data-note="${CSS.escape(el.dataset.note || '')}"][data-index="${CSS.escape(el.dataset.index || '')}"]`;
+  document.querySelectorAll<HTMLInputElement>(sel).forEach(x => { if (x === el) return; x.checked = el.checked; x.closest('.check')?.classList.toggle('is-done', el.checked); });
+  lastOpenCount();
+}
+function lastOpenCount() {
+  const box = document.querySelector<HTMLElement>('.last-open[data-prev]'); const el = document.getElementById('last-open-title'); if (!box || !el) return;
+  const prev = state.notes.find(x => x.id === box.dataset.prev);
+  el.textContent = t('home.lastOpen.title', { count: (prev?.enhanced?.actions || []).filter(a => !a.done).length });
 }
 /* Ghi chú tự ghi hôm nay: meetingStatus không xét file ghi âm và trạng thái đang ghi của ghi chú ngoài lịch, nên tự tính ở đây. */
 function ownStatus(n: Note): Status {

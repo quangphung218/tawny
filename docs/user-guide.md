@@ -419,6 +419,16 @@ Each summary extracts action items. The **Action items** screen collects them by
 
 To add an item, click **Add item** in the Summary tab. Home shows open items on the right.
 
+### Open items from the last meeting
+
+A meeting can repeat, for example a weekly sync. Tawny finds the last summarised note of the same meeting. A note matches when it comes from the same calendar event, or when it has the same title and most of the same attendees.
+
+- Before the meeting, the next meeting card on Home shows **Open from last time (N)**. It shows up to 5 open items and a link to the earlier note.
+- Tick an item on Home to complete it in the earlier note.
+- When you start to record the meeting, Tawny adds the open items to the new note under **From last time**. Tawny adds them one time only.
+
+If no earlier note matches, or the earlier note has no open items, Home shows nothing.
+
 ### Send your tasks to Apple Reminders
 
 This feature is in the Mac app and is off by default. Tawny sends only the tasks that are assigned to you.

@@ -485,6 +485,16 @@ Mỗi bản tóm tắt rút ra việc cần làm. Màn **Việc cần làm** gom
 
 Trang chủ hiện các việc còn mở ở cột bên phải.
 
+### Việc còn mở từ lần trước
+
+Cuộc họp có thể lặp lại, ví dụ họp tuần. Tawny tìm ghi chú đã tóm tắt gần nhất của cùng cuộc họp. Ghi chú khớp khi cùng sự kiện trong lịch, hoặc cùng tiêu đề và phần lớn người dự trùng nhau.
+
+- Trước giờ họp, dải cuộc họp tiếp theo ở Trang chủ hiện **Còn mở từ lần trước (N)**. Dải hiện tối đa 5 việc còn mở và link tới ghi chú cũ.
+- Tích một việc ở Trang chủ để đánh dấu xong việc đó trong ghi chú cũ.
+- Khi bắt đầu ghi cuộc họp này, Tawny thêm các việc còn mở vào ghi chú mới, dưới mục **Từ lần trước**. Tawny chỉ thêm một lần.
+
+Nếu không có ghi chú khớp, hoặc ghi chú cũ không còn việc mở, Trang chủ không hiện gì.
+
 ### Gửi việc sang Lời nhắc của Apple
 
 Tính năng này có trên bản Mac và mặc định tắt. Tawny chỉ gửi việc giao cho bạn.
