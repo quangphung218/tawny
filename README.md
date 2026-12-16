@@ -100,6 +100,10 @@ The screenshots use the app's sample data. The Vietnamese versions (`vi-*.png`) 
 | Import audio files, export Markdown, text, subtitles (.srt) | Yes | In progress | In progress |
 | Write a document from a template (minutes, PRD, ADR, weekly report), export Markdown or PDF | Yes | In progress | In progress |
 | Images, screenshots during recording and Mermaid diagrams in notes, export as .zip | Yes | In progress | In progress |
+| Capture slides automatically from the meeting window | Yes | In progress | In progress |
+| Read text in screenshots on the device, for summaries and search | Yes | No | No |
+| Import folder: recordings saved there become notes (iCloud Drive on Mac) | Yes | In progress | In progress |
+| Share a meeting as one .html page, or as PDF | Yes | In progress | In progress |
 
 A web build (`npm run dev`) also runs in Chrome, so you can try the interface. It has no bundled whisper and cannot call cloud providers.
 

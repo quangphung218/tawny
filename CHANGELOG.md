@@ -4,6 +4,10 @@ All notable changes to Tawny are recorded here. The format follows [Keep a Chang
 
 ## [Unreleased]
 
+## [0.3.2] - 2026-12-16
+
+Tawny 0.3.2 for macOS, Windows and Linux: automatic slide capture, text in screenshots, an import folder, Apple Reminders and one-page sharing.
+
 ### Added
 
 - On Mac, send your action items to Apple Reminders with their due dates. Ticking a task in Tawny or on your iPhone completes it in both. Tawny changes only the reminders it created (off by default) (#156).
@@ -19,6 +23,7 @@ All notable changes to Tawny are recorded here. The format follows [Keep a Chang
 - Importing a long recording or meeting video no longer freezes the app or uses gigabytes of memory. On Mac, `tawny-helper` decodes the file on disk, and a video is decoded once. The desktop app accepts audio up to 2 GB and video up to 4 GB (#224).
 - The transcript progress dialog shows the part and the time left, for example "Part 37 of 141 · about 4 min left". **Run in background**, Esc and × hide the dialog and the transcript continues; **Cancel** stops it. The Transcript panel shows "Creating transcript… 37/141" (#223).
 - Notes search and the command palette find notes that contain every word, in any order. Put a phrase in quotes to match it exactly (#240).
+
 ### Fixed
 
 - Recordings and images are deleted only after the note change that replaces them is saved. If storage is full or a write fails, they stay until a later save succeeds.
@@ -179,7 +184,10 @@ First public release of **Tawny**: record a meeting, transcribe it on your compu
 - Renderer messages are checked by sender; the renderer never receives API keys.
 - File and model names are escaped in notifications.
 
-[Unreleased]: https://github.com/quangphung218/tawny/compare/v0.2.2...HEAD
+[Unreleased]: https://github.com/quangphung218/tawny/compare/v0.3.2...HEAD
+[0.3.2]: https://github.com/quangphung218/tawny/compare/v0.3.1...v0.3.2
+[0.3.1]: https://github.com/quangphung218/tawny/compare/v0.3.0...v0.3.1
+[0.3.0]: https://github.com/quangphung218/tawny/compare/v0.2.2...v0.3.0
 [0.2.2]: https://github.com/quangphung218/tawny/compare/v0.2.1...v0.2.2
 [0.2.1]: https://github.com/quangphung218/tawny/compare/v0.2.0...v0.2.1
 [0.2.0]: https://github.com/quangphung218/tawny/compare/v0.1.0...v0.2.0
