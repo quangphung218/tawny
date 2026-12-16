@@ -4,7 +4,6 @@ export default {
   nav: 'Updates',
   title: 'Updates',
   autoLabel: 'Check for updates automatically',
-  autoHint: 'Checks GitHub Releases 30 seconds after launch and every 6 hours. Nothing else is sent.',
   checkNow: 'Check now',
   version: 'Version {version}',
   'status.disabled': 'Updates are not available in this build',
@@ -25,8 +24,8 @@ export default {
   retry: 'Retry',
   download: 'Release page',
   recordingBlocked: 'Stop recording first, then restart to update.',
-  'notifyHint.darwin': 'This copy can’t update itself (it runs from the disk image or a read-only folder). Open the release page, download the DMG and drag Tawny to Applications.',
-  'readyHint.darwin': 'After the update, macOS can ask again for Microphone, System Audio and Calendar access, and for your password to read saved API keys.',
+  'notifyHint.darwin': 'This copy can’t update itself. Open the release page, download the DMG and drag Tawny to Applications.',
+  'readyHint.darwin': 'After the update, macOS can ask again for some permissions.',
   'notifyHint.linux': 'Open the release page and install the new .deb package.',
   readyToast: 'Version {version} is ready. Restart Tawny to update.',
 } satisfies Record<string, string>;

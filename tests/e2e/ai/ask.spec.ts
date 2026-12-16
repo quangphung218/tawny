@@ -87,7 +87,7 @@ test('ASK-03 nhiều cuộc họp dài: ngữ cảnh không vượt trần, câu
   await box.locator('#ask-input').press('Enter');
   const answer = box.locator('.bubble-ai').last();
   await expect(answer.locator('.bubble-by')).toBeVisible({ timeout: 10_000 });
-  await expect(answer).toContainText(/Searched \d+ of \d+ meetings/);
+  await expect(answer).toContainText(/Searched the \d+ most relevant of \d+ meetings\./);
   const call = askCalls(srv)[0];
   // Cùng ước lượng với src/ai/llm.ts: 2 ký tự một token, 8 token mỗi tin, chừa 2048 token trả lời, trần 16K
   const tokens = Math.ceil(call.body.messages.reduce((s: number, m: any) => s + String(m.content).length, 0) / 2) + call.body.messages.length * 8;

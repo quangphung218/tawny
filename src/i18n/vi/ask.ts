@@ -17,7 +17,7 @@ const vi: AreaShape<'ask'> = {
   suggest1: 'Tuần này mình bỏ lỡ gì?',
   suggest2: 'Đã chốt những quyết định nào?',
   suggest3: 'Việc nào còn chưa xong?',
-  searched: 'Đã tìm {count}/{total} cuộc họp: các cuộc họp còn lại không vừa ngữ cảnh của model.',
+  searched: 'Đã tìm trong {count}/{total} cuộc họp liên quan nhất.',
   sources: 'Cuộc họp đã dùng:',
   deleted: '(đã xoá)',
   /** Từ phổ biến bỏ qua khi tìm cuộc họp (src/ai/ask.ts), cách nhau bằng dấu cách; không hiện ra giao diện */

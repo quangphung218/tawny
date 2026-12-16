@@ -131,12 +131,12 @@ describe('Tóm tắt, Hỏi đáp, Thử model khác với model cloud', () => {
     expect(chatCalls(calls)).toHaveLength(1);
     expect(bubble.textContent).not.toContain('Local only');
   });
-  it('Thử model khác: liệt kê model cloud, ghi rõ gửi ra ngoài', () => {
+  it('Thử model khác: liệt kê model cloud như model khác, không thêm chữ gửi ra ngoài (#281)', () => {
     aiCfg().pstatus.ollama = { ok: true, models: ['qwen2.5:7b', CLOUD], at: 1 };
     redoModal(state.notes[0]);
     const names = [...document.querySelectorAll('#redo-list .redo-item')].map(b => b.textContent || '');
     expect(names.some(t => t.includes('qwen2.5:7b'))).toBe(true);
-    expect(names.find(t => t.includes(CLOUD))).toContain('leaves device (ollama.com)');
+    expect(names.find(t => t.includes(CLOUD))).toBe(`${CLOUD}Ollama`);
   });
 });
 
@@ -145,12 +145,12 @@ describe('Model AI: không còn công tắc, model cloud chọn được', () =>
   const opt = (v: string) => document.querySelector<HTMLOptionElement>(`#ai-llm-model option[value="${v}"]`)!;
   beforeEach(async () => { stubOllama(); await connectOllama(); });
 
-  it('model cloud không bị khoá, nhãn ghi gửi ra ngoài; số đếm không gọi chúng là trên máy', () => {
+  it('model cloud không bị khoá, nhãn chỉ có tên model; số đếm gộp mọi model (#281)', () => {
     open();
     expect(opt(CLOUD).disabled).toBe(false);
-    expect(opt(CLOUD).textContent).toBe(`${CLOUD} · sends data out (ollama.com)`);
+    expect(opt(CLOUD).textContent).toBe(CLOUD);
     expect(opt(HIDDEN).disabled).toBe(false);
-    expect($('[data-slot="llm"] [data-field="model"] label')!.textContent).toContain('1 model on device, 2 models on ollama.com');
+    expect($('[data-slot="llm"] [data-field="model"] label')!.textContent).toContain('3 models');
   });
   it('trang Model AI và Cài đặt không có công tắc Chỉ trên máy; thẻ nhà cung cấp đám mây không bị khoá', () => {
     open();

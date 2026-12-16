@@ -29,7 +29,8 @@ function desktop(whisper: { endpoint: string } | null = { endpoint: BUNDLED }) {
 function paint() { document.querySelector('#app-test')?.remove(); document.body.insertAdjacentHTML('beforeend', `<div id="app-test">${renderAI()}</div>`); }
 const badge = () => document.querySelector('#ai-stt-status')!.textContent!.trim();
 const sttCard = () => document.querySelector('#ai-stt-title')!.closest('section')!.textContent!;
-const hint = () => document.querySelector('#ai-stt-endpoint')!.parentElement!.querySelector('.hint')!.textContent!;
+/** Gợi ý dưới ô địa chỉ; null khi không có dòng gợi ý (#281: server có sẵn không có câu nào) */
+const hint = () => document.querySelector('#ai-stt-endpoint')!.parentElement!.querySelector('.hint')?.textContent ?? null;
 
 beforeEach(() => {
   replaceState(fresh()); mountApp(); setLocale('en');
@@ -38,14 +39,14 @@ beforeEach(() => {
 afterEach(() => { delete (window as any).tawny; resetSecretsForTest(); ui.aiDraft = undefined; models.list = null; setLocale('en'); document.querySelector('#app-test')?.remove(); });
 
 describe('#226 thẻ whisper.cpp: trạng thái và gợi ý', () => {
-  it('có binary + có model: "Ready", gợi ý trung tính, không bảo thoát app', () => {
+  it('có binary + có model: "Ready", không có gợi ý dưới ô địa chỉ (#281), không bảo thoát app', () => {
     desktop(); setList(list(true)); paint();
     expect(badge()).toBe('Ready');
-    expect(hint()).toBe('whisper.cpp starts when you record or upload a file.');
+    expect(hint()).toBeNull();
     expect(sttCard()).not.toMatch(QUIT);
     setLocale('vi'); paint();
     expect(badge()).toBe('Sẵn sàng');
-    expect(hint()).toBe('whisper.cpp tự chạy khi bạn ghi âm hay tải file lên.');
+    expect(hint()).toBeNull();
     expect(sttCard()).not.toMatch(/Chưa kết nối|Thoát hẳn/);
   });
 
@@ -56,10 +57,10 @@ describe('#226 thẻ whisper.cpp: trạng thái và gợi ý', () => {
     expect(document.querySelector('#ai-stt-status')!.firstElementChild).toBe(first);
   });
 
-  it('có binary, chưa có model: vẫn "Not connected", gợi ý vẫn trung tính', () => {
+  it('có binary, chưa có model: vẫn "Not connected", vẫn không có gợi ý', () => {
     desktop(); setList(list(false)); paint();
     expect(badge()).toBe('Not connected');
-    expect(hint()).toBe('whisper.cpp starts when you record or upload a file.');
+    expect(hint()).toBeNull();
   });
 
   it('chưa đọc xong danh sách model: "Not connected"; đọc xong thì chỉ vá nhãn thành "Ready", chữ đang gõ còn nguyên', () => {
@@ -82,8 +83,8 @@ describe('#226 thẻ whisper.cpp: trạng thái và gợi ý', () => {
     paint();
     expect(badge()).toBe('Error');
     expect(document.querySelector('#app-test [role="alert"]')!.textContent).toContain('Quit Tawny (⌘Q) and open it again.');
-    // Gợi ý dưới ô địa chỉ vẫn trung tính: câu thoát app chỉ nằm trong hộp lỗi
-    expect(hint()).not.toMatch(QUIT);
+    // Không có gợi ý dưới ô địa chỉ: câu thoát app chỉ nằm trong hộp lỗi
+    expect(hint()).toBeNull();
   });
 
   it('server người dùng tự chạy (không phải bản có sẵn): không "Ready" dù có model, gợi ý nói về server tự chạy', () => {
@@ -108,7 +109,7 @@ describe('#226 corsHelp và endpointHint', () => {
     expect(corsHelp('local-stt')).toContain('Quit Tawny (⌘Q) and open it again.');
     expect(corsHelp('local-stt', BUNDLED)).toContain('Quit Tawny (⌘Q) and open it again.');
     expect(corsHelp('local-stt', OWN)).not.toMatch(QUIT);
-    expect(endpointHint('local-stt')).toBe('whisper.cpp starts when you record or upload a file.');
+    expect(endpointHint('local-stt')).toBe('');
     expect(endpointHint('local-stt', OWN)).toBe(corsHelp('local-stt', OWN));
     expect(endpointHint('ollama')).toBe(corsHelp('ollama'));
   });

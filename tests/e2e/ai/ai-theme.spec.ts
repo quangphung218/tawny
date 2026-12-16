@@ -36,7 +36,9 @@ for (const theme of ['light', 'dark'] as const) {
         })));
       });
 
-      expect(results.some(r => /On device/.test(r.text)), 'có nhãn luồng dữ liệu trong thẻ đang chọn').toBe(true);
+      // #281 bỏ nhãn luồng dữ liệu (On device / Sends data out) trên thẻ nhà cung cấp
+      expect(results.some(r => /On device|Sends data out/.test(r.text)), 'không còn nhãn luồng dữ liệu').toBe(false);
+      expect(results.length, 'thẻ đang chọn có chữ để đo').toBeGreaterThan(0);
       for (const r of results) expect(r.contrast, `"${r.text}"`).toBeGreaterThanOrEqual(MIN_CONTRAST);
     });
   });

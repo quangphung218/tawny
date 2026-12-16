@@ -67,21 +67,20 @@ for (const lang of ['en', 'vi'] as const) {
     await expect(table).toBeVisible({ timeout: 15_000 });
     // Ô "Model" của bước Chuyển giọng nói thành chữ: bảng model whisper (cửa sổ cao hơn để chụp trọn bảng)
     const field = page.locator('.field:has(#wm-table)');
-    // Tiêu đề màn dính trên cùng che bảng khi cuộn tới; dòng cuối có dung lượng trống và thư mục tạm của lần chạy:
+    // Tiêu đề màn dính trên cùng che bảng khi cuộn tới; dòng cuối có dung lượng trống của máy chạy:
     // thay bằng giá trị cố định như trên máy người dùng để ảnh không đổi giữa các lần chạy
     await page.addStyleTag({ content: '.screen-head { position: static !important; }' });
     // Bảng vẽ lại (innerHTML) mỗi khi tiến trình chính gửi danh sách mới: thay lại sau mỗi lần vẽ
     await page.evaluate(() => {
       const fix = () => {
         const p = document.querySelector('#wm-table > p.wm-where'); if (!p) return;
-        const want = (p.textContent || '').replace(/(^|\s)\/\S*\/models\/whisper/, '$1~/Library/Application Support/Tawny/models/whisper').replace(/[\d.,]+ (GB|MB)/, '120.0 GB');
+        const want = (p.textContent || '').replace(/[\d.,]+ (GB|MB)/, '120.0 GB');
         if (p.textContent !== want) p.textContent = want;
       };
       new MutationObserver(fix).observe(document.body, { subtree: true, childList: true, characterData: true });
       fix();
     });
     await expect(page.locator('#wm-table > p.wm-where')).toContainText('120.0 GB');
-    await expect(page.locator('#wm-table > p.wm-where')).toContainText('~/Library/Application Support/Tawny');
     await field.scrollIntoViewIfNeeded();
     await shot(page, field, `${lang}-whisper-models`);
 

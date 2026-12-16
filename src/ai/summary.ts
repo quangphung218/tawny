@@ -1,5 +1,4 @@
 import { aiCfg, LLM_PROVIDERS } from '../config/ai';
-import { isCloud, isRemoteModel, REMOTE_HOST_LABEL } from '../config/defaults';
 import { $, esc, icon } from '../core/dom';
 import { fmtDate, fmtTimer } from '../core/format';
 import { ui } from '../core/state';
@@ -190,8 +189,8 @@ export async function runSummary(n, use, { signal, onProgress = (_t: string) => 
       for (let i = 0; i < chunks.length; i++) {
         if (parts[i]) continue;
         onChunk(i, 'active'); onProgress(t('ai.sum.partProgress', { i: i + 1, total: chunks.length }));
-        const part = await llmChat({ use, signal, onRetry, messages: [{ role: 'system', content: p(l, 'prompts.chunkSystem') }, { role: 'user', content: `${head}\n\n${p(l, 'prompts.chunkUser', { i: i + 1, n: chunks.length, text: chunks[i] })}${screens[i] && `\n\n${screens[i]}`}` }],
-          onToken: (_, all) => onProgress(t('ai.sum.partReceived', { i: i + 1, total: chunks.length, count: all.length })) });
+        // #281: không đếm ký tự đã nhận; câu "Đang tóm tắt phần i/n…" ở trên đủ cho người dùng
+        const part = await llmChat({ use, signal, onRetry, messages: [{ role: 'system', content: p(l, 'prompts.chunkSystem') }, { role: 'user', content: `${head}\n\n${p(l, 'prompts.chunkUser', { i: i + 1, n: chunks.length, text: chunks[i] })}${screens[i] && `\n\n${screens[i]}`}` }] });
         parts[i] = part.trim(); save(); onChunk(i, 'done');
       }
       onChunk(chunks.length, 'active'); onProgress(t('ai.sum.merging'));
@@ -211,9 +210,11 @@ export async function runSummary(n, use, { signal, onProgress = (_t: string) => 
         merged = next;
       }
       userMsg = `${head}\n\n${p(l, 'prompts.partSummaries', { parts: joinParts(merged, l) })}`;
+      // Gộp nhóm (mergingGroup) đã đổi câu tiến độ: lần gộp cuối ghi lại "Đang gộp các phần…"
+      onProgress(t('ai.sum.merging'));
     } else userMsg = meetingContext(n, undefined, sys.length + 200).ctx;
     const messages = [{ role: 'system', content: sys }, { role: 'user', content: userMsg }];
-    text = await llmChat({ use, messages, json: true, signal, onRetry, onToken: (_, all) => onProgress(t(multi ? 'ai.sum.mergeReceived' : 'ai.sum.received', { count: all.length })) });
+    text = await llmChat({ use, messages, json: true, signal, onRetry });
     let j = parseJSONLoose(text);
     if (!j) { onProgress(t('ai.sum.rewrite')); text = await llmChat({ use, messages: [...messages, { role: 'assistant', content: text }, { role: 'user', content: p(l, 'prompts.rewriteJson', { schema: sumSchema(l) }) }], json: true, signal, onRetry }); j = parseJSONLoose(text); }
     if (!j) throw Object.assign(new Error('json'), { kind: 'json' });
@@ -239,11 +240,11 @@ export async function enhanceReal(n, use, opts: Record<string, any> = {}) {
   const ctrl = new AbortController(); let done = false;
   const chunks = transcriptChunks(n); const multi = chunks.join('\n').length > CHUNK_CHARS * 1.5 && chunks.length > 1;
   const steps = multi ? chunks.map((_, i) => t('ai.sum.step', { i: i + 1, total: chunks.length })).concat([t('ai.sum.stepMerge')]) : [];
-  const dest = isCloud('llm', use.provider) ? esc(pname) : isRemoteModel(aiCfg(), use.provider, use.model) ? REMOTE_HOST_LABEL : t('ai.sum.localModel');
-  if (opts.bg) procStart(n, t('ai.sum.stage'), multi ? `${steps[0]}…` : label, ctrl); else openModal({ title: t('ai.sum.title'), body: `<div class="process-card">${mascot('processing')}<div class="od-stack" style="--od-gap:4px"><strong id="process-title">${t('ai.sum.writing', { model: esc(label) })}</strong><span class="small muted" id="llm-progress">${multi ? t('ai.sum.splitIntro', { count: chunks.length }) : t('ai.sum.sending', { dest })}</span></div>
+  if (opts.bg) procStart(n, t('ai.sum.stage'), multi ? `${steps[0]}…` : label, ctrl); else openModal({ title: t('ai.sum.title'), body: `<div class="process-card">${mascot('processing')}<div class="od-stack" style="--od-gap:4px"><strong id="process-title">${t('ai.sum.writing', { model: esc(label) })}</strong><span class="small muted" id="llm-progress" hidden></span></div>
       ${multi ? `<ol class="chunk-steps" aria-label="${t('ai.sum.progress')}">${steps.map((st, i) => `<li id="cs-${esc(i)}">${st}</li>`).join('')}</ol>` : ''}</div>`,
     foot: `<button class="btn" data-action="close-modal">${t('common.cancel')}</button>`, onClose() { if (!done) ctrl.abort(); } });
-  const setP = txt => { if (opts.bg) { procSet(txt); return; } const el = $('#llm-progress'); if (el) el.textContent = txt; };
+  // Dòng tiến độ trống (và ẩn) cho tới câu đầu tiên: #281 bỏ câu "Đang gửi nội dung tới…" lúc mở hộp
+  const setP = txt => { if (opts.bg) { procSet(txt); return; } const el = $('#llm-progress'); if (el) { el.textContent = txt; el.hidden = !txt; } };
   const setC = (i, st) => { if (opts.bg) { if (st === 'active') procSet(steps[i] + '…'); return; } const el = $('#cs-' + i); if (!el) return; el.classList.toggle('is-active', st === 'active'); if (st === 'done') { el.classList.remove('is-active'); el.classList.add('is-done'); } };
   try {
     const r = await runSummary(n, use, { signal: ctrl.signal, onProgress: setP, onChunk: setC });
@@ -271,7 +272,7 @@ export async function enhancePair(n, uses) {
   const chunks = transcriptChunks(n); const multi = chunks.join('\n').length > CHUNK_CHARS * 1.5 && chunks.length > 1;
   const steps = multi ? chunks.map((_, i) => t('ai.sum.step', { i: i + 1, total: chunks.length })).concat([t('ai.sum.stepMerge')]) : [];
   const col = (u, k) => `<div class="pair-col" id="pair-${esc(k)}"><strong class="od-truncate">${esc(labelOf(u))}</strong><span class="small muted pair-status" id="pair-status-${esc(k)}">${t('ai.pair.sending')}</span>${multi ? `<ol class="chunk-steps" aria-label="${t('ai.sum.progress')}">${steps.map((st, i) => `<li id="cs-${esc(k)}-${esc(i)}">${st}</li>`).join('')}</ol>` : ''}</div>`;
-  openModal({ title: t('ai.pair.title'), body: `<div class="process-card">${mascot('processing')}<div class="od-stack" style="--od-gap:4px"><strong id="process-title">${t('ai.pair.heading')}</strong><span class="small muted">${multi ? t('ai.pair.splitIntro', { count: chunks.length }) : t('ai.pair.compareNext')}</span></div><div class="pair-grid">${col(uses[0], 0)}${col(uses[1], 1)}</div></div>`,
+  openModal({ title: t('ai.pair.title'), body: `<div class="process-card">${mascot('processing')}<div class="od-stack" style="--od-gap:4px"><strong id="process-title">${t('ai.pair.heading')}</strong>${multi ? '' : `<span class="small muted">${t('ai.pair.compareNext')}</span>`}</div><div class="pair-grid">${col(uses[0], 0)}${col(uses[1], 1)}</div></div>`,
     foot: `<button class="btn" data-action="close-modal">${t('common.cancel')}</button>`, onClose() { if (!done) ctrl.abort(); } });
   const setS = (k, txt) => { const el = $('#pair-status-' + k); if (el) el.textContent = txt; };
   const setC = (k, i, st) => { const el = $(`#cs-${k}-${i}`); if (!el) return; el.classList.toggle('is-active', st === 'active'); if (st === 'done') { el.classList.remove('is-active'); el.classList.add('is-done'); } };

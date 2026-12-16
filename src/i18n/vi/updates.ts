@@ -5,7 +5,6 @@ const vi: AreaShape<'updates'> = {
   nav: 'Cập nhật',
   title: 'Cập nhật',
   autoLabel: 'Tự kiểm tra bản mới',
-  autoHint: 'Kiểm GitHub Releases 30 giây sau khi mở app, rồi mỗi 6 giờ. Không gửi gì khác.',
   checkNow: 'Kiểm tra ngay',
   version: 'Phiên bản {version}',
   'status.disabled': 'Bản này không tự cập nhật được',
@@ -26,8 +25,8 @@ const vi: AreaShape<'updates'> = {
   retry: 'Thử lại',
   download: 'Trang phát hành',
   recordingBlocked: 'Dừng ghi âm trước, rồi khởi động lại để cập nhật.',
-  'notifyHint.darwin': 'Bản này không tự cập nhật được vì đang chạy từ file DMG hoặc thư mục chỉ đọc. Mở trang phát hành, tải file DMG rồi kéo Tawny vào Applications.',
-  'readyHint.darwin': 'Sau khi cập nhật, macOS có thể hỏi lại quyền Micro, Âm thanh hệ thống, Lịch và mật khẩu để đọc API key đã lưu.',
+  'notifyHint.darwin': 'Bản này không tự cập nhật được. Mở trang phát hành, tải file DMG rồi kéo Tawny vào Applications.',
+  'readyHint.darwin': 'Sau khi cập nhật, macOS có thể hỏi lại một số quyền.',
   'notifyHint.linux': 'Mở trang phát hành rồi cài gói .deb mới.',
   readyToast: 'Phiên bản {version} đã sẵn sàng. Khởi động lại Tawny để cập nhật.',
 };

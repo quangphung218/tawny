@@ -121,7 +121,7 @@ async function dropCalmLayer(ctx: BrowserContext) {
    Ô nhập của bảng lệnh đổi chữ gợi ý ("Tìm hoặc hỏi…", vì ⌘K nhận cả câu hỏi): ẩn (giữ chỗ). */
 const HOME_188 = ['#view > .screen'];
 const PALETTE_INPUT_188 = ['#palette-root .palette-input'];
-/* #190: onboarding là một màn chào (tên, ba ý chính, hai thẻ trạng thái tự dò, nút Bắt đầu), thay cho bốn bước. Thẻ cố ý khác
+/* #190: onboarding là một màn chào (tên, hai ý chính sau #281, hai thẻ trạng thái tự dò, nút Bắt đầu), thay cho bốn bước. Thẻ cố ý khác
    prototype cả kích thước: bỏ hẳn thẻ, vẫn so lớp nền phía sau. Hành vi do tests/e2e/ai/onboarding.spec.ts kiểm.
    Ẩn ngay từ lúc tải như vùng APP_ONLY: thẻ của app cao hơn khổ 390px, ẩn sau khi đã vẽ thì trang còn lệch 1 px và lưới chấm
    nền dời theo. */

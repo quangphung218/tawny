@@ -23,8 +23,6 @@ export function noSystemAudio() { return isDesktop() && desktopOs() === 'linux';
 export function bundledWhisper() { return ((bridge() as DesktopBridge | undefined)?.whisper?.endpoint || '').replace(/\/+$/, ''); }
 /** whisper-server đóng gói chạy theo nhu cầu (#88): chạy sẵn và chờ nạp model xong. null nếu không có server đóng gói. */
 export function startBundledWhisper(): Promise<boolean> | null { const b = bridge() as DesktopBridge | undefined; return b?.whisper?.endpoint && b.whisperStart ? b.whisperStart().catch(() => false) : null; }
-/** Đường dẫn thật của whisper-server.log (tiến trình chính lấy từ app.getPath('userData')), rỗng nếu không có server đóng gói */
-export function bundledWhisperLog() { return (bridge() as DesktopBridge | undefined)?.whisper?.log || ''; }
 
 const trimUrl = (u: string) => (u || '').trim().replace(/\/+$/, '');
 /** Dạng địa chỉ của whisper-server đóng gói: đường dẫn bí mật đổi mỗi lần mở app (electron/whisper.ts newRequestPath) */
@@ -51,8 +49,6 @@ export function shownWhisperURL(url: string) { return trimUrl(hideWhisperSecret(
 export function whisperOnDevice(url: string) {
   try { const h = new URL(url).hostname; return h === '127.0.0.1' || h === 'localhost' || h === '[::1]' || h === '::1'; } catch { return false; }
 }
-/** Phần máy chủ của địa chỉ (127.0.0.1, my-server.lan:8080) để hiện trong câu */
-export function whisperHost(url: string) { try { const u = new URL(url); return u.hostname; } catch { return ''; } }
 /** Bỏ địa chỉ đóng gói đã lỡ lưu (trạng thái Kết nối, ô địa chỉ) khi nạp dữ liệu (#178). Trả true khi có thay đổi. */
 export function scrubWhisperSecret(ai: AiSettings) {
   let changed = false;

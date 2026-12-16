@@ -48,9 +48,10 @@ export function corsHelp(pid, endpoint = '') {
   return '';
 }
 /** Gợi ý dưới ô địa chỉ (#226). whisper.cpp có sẵn chạy theo nhu cầu (#88) và tắt khi rảnh: "chưa chạy" là trạng thái thường,
-    nên chỉ ghi câu trung tính. Câu "thoát hẳn Tawny rồi mở lại" (corsHelp) chỉ đi kèm lỗi thật: Kết nối không gọi được server. */
+    nên không ghi gì (#281: bỏ câu tả lúc nào server chạy). Câu "thoát hẳn Tawny rồi mở lại" (corsHelp) chỉ đi kèm lỗi thật:
+    Kết nối không gọi được server. */
 export function endpointHint(pid, endpoint = '') {
-  if (isDesktop() && pid === 'local-stt' && bundledWhisper() && isDefaultWhisper(endpoint, bundledWhisper())) return t('ai.cors.whisperOnDemand');
+  if (isDesktop() && pid === 'local-stt' && bundledWhisper() && isDefaultWhisper(endpoint, bundledWhisper())) return '';
   return corsHelp(pid, endpoint);
 }
 export async function testProvider(slot, p, prof) {
@@ -161,7 +162,7 @@ export function llmErrorHtml(e) {
   // Nhà cung cấp đám mây: tiến trình chính đã phân loại lỗi, câu tiếng Việt đặt ở ai/cloud.ts
   if (e && e.cloud) return `<p>${esc(e.message)}</p>`;
   // llmChat chặn trước khi gửi để Ollama không âm thầm cắt phần đầu lời thoại
-  if (e && e.kind === 'ctx') return `<p>${t('ai.err.ctxTooLong', { tokens: e.tokens, max: e.max })}</p><p class="small">${t('ai.err.ctxFix')}</p>`;
+  if (e && e.kind === 'ctx') return `<p>${t('ai.err.ctxTooLong')}</p><p class="small">${t('ai.err.ctxFix')}</p>`;
   const cut = streamErrorText(e);
   if (cut) return `<p>${cut}</p>`;
   if (e && e.kind === 'http') {

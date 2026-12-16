@@ -69,7 +69,8 @@ describe('runSummary qua nhà cung cấp đám mây', () => {
     expect(m.chat.mock.calls[0][3]).toBeUndefined();
     // Prompt English có chữ "key points": chỉ cấm trường key và giá trị key
     expect(JSON.stringify(req)).not.toMatch(/sk-|"key"|api.?key/i);
-    expect(progress.some(p => /^Received \d+ characters?…$/.test(p))).toBe(true);
+    // #281: dòng tiến độ không đếm ký tự đã nhận
+    expect(progress.filter(p => /characters?|ký tự/.test(p))).toEqual([]);
     expect(r.meta).toMatchObject({ provider: pid, model, sample: false });
     expect(r.e).toMatchObject({ summary: `Tổng quan ${pid}.`, generated: true, by: { provider: pid, model } });
     expect(r.e.actions).toEqual([expect.objectContaining({ text: 'Gửi kế hoạch chi tiết' })]);
@@ -83,7 +84,9 @@ describe('runSummary qua nhà cung cấp đám mây', () => {
     expect(modalTitle()).toBe('Summarizing the meeting');
     expect(document.querySelector('.process-step')).toBeNull();
     expect(document.querySelector('#process-title')!.textContent).toBe('Anthropic · claude-sonnet-5-5 is writing…');
-    expect(document.querySelector('#llm-progress')!.textContent).toBe('Sending the meeting content to Anthropic.');
+    // #281: không có câu "Đang gửi nội dung tới …"; dòng tiến độ trống và ẩn tới câu đầu tiên
+    expect(document.querySelector('#llm-progress')!.textContent).toBe('');
+    expect(document.querySelector<HTMLElement>('#llm-progress')!.hidden).toBe(true);
     await vi.waitFor(() => expect(modalTitle()).toBeNull());
     expect(n.enhanced.summary).toBe('Tổng quan A.');
     expect(n.enhanced.by).toMatchObject({ provider: 'anthropic', model: 'claude-sonnet-5-5' });
@@ -153,7 +156,7 @@ describe('lỗi khi tóm tắt qua đám mây: câu tiếng Việt rõ ràng, kh
     const r = await runSummary(n, using('gemini', 'gemini-2.5-flash'), { onProgress: t => progress.push(t) });
     expect(progress).toContain('Google is busy. Retrying (1/3)…');
     expect(progress).toContain('Google is busy. Retrying (2/3)…');
-    expect(progress.at(-1)).toMatch(/^Received \d+ characters?…$/);
+    expect(progress.at(-1)).toBe('Google is busy. Retrying (2/3)…');
     expect(r.e.summary).toBeTruthy();
   });
 

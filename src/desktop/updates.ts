@@ -44,7 +44,7 @@ export function updatesSectionHtml(row: (title: string, hint: string, control: s
   const unsigned = s?.status === 'error' && !!s.version && s.error === 'signature';
   // Tải hay cài lỗi khác: Retry (kiểm và tải lại) thay cho Check now, kèm Release page làm đường dự phòng
   const failed = s?.status === 'error' && !!s.version && !unsigned;
-  const toggle = `<label class="switch"><input type="checkbox" data-action="updates-toggle" ${s?.auto !== false ? 'checked' : ''} ${disabled ? 'disabled' : ''}><span class="track"></span><span class="sw-text"><strong>${t('updates.autoLabel')}</strong><span>${t('updates.autoHint')}</span></span></label>`;
+  const toggle = `<label class="switch"><input type="checkbox" data-action="updates-toggle" ${s?.auto !== false ? 'checked' : ''} ${disabled ? 'disabled' : ''}><span class="track"></span><span class="sw-text"><strong>${t('updates.autoLabel')}</strong></span></label>`;
   const releaseBtn = (primary: boolean) => `<button class="btn btn-sm${primary ? ' btn-primary' : ''}" data-action="updates-download">${icon('download', 'icon icon-sm')}${t('updates.download')}</button>`;
   const action = s?.status === 'ready'
     ? `<button class="btn btn-sm btn-primary" data-action="updates-restart">${icon('refresh', 'icon icon-sm')}${t('updates.restart')}</button>`

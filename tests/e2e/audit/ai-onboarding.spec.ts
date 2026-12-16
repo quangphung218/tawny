@@ -85,14 +85,14 @@ test('AI-10 thiếu API key: ô key báo lỗi, nhận focus, không gọi kết
   await expect(page.locator('#ai-llm-key')).toHaveAttribute('type', 'text');
 });
 
-test('AI-11 whisper.cpp: không có ô sửa model mà có dòng giải thích tham số -m; Kết nối gọi server ở cổng 17821', async ({ page }) => {
+test('AI-11 whisper.cpp: không có ô sửa model mà có dòng bảo đổi model trong server (#281); Kết nối gọi server ở cổng 17821', async ({ page }) => {
   const calls: string[] = [];
   await page.route('http://127.0.0.1:17821/**', r => { calls.push(new URL(r.request().url()).pathname); return r.fulfill({ status: 200, headers: { 'Access-Control-Allow-Origin': '*' }, body: '<html>whisper.cpp</html>' }); });
   await openApp(page);
   await page.goto('/#/settings/ai');
   await sttSlot(page).locator('[data-action="ai-provider"][data-value="local-stt"]').click();
   await expect(sttSlot(page).locator('select')).toHaveCount(0);
-  await expect(sttSlot(page).locator('.ai-static')).toContainText('-m');
+  await expect(sttSlot(page).locator('.ai-static')).toHaveText('Change the model in your whisper.cpp server.');
   await expect(page.locator('#ai-stt-endpoint')).toHaveValue('http://127.0.0.1:17821');
   await sttSlot(page).locator('[data-action="ai-test"]').click();
   await expect(toastWith(page, 'Connected to whisper.cpp')).toBeVisible();

@@ -82,7 +82,7 @@ test('hai job nền (review #223): job thứ hai báo đang chờ, nút Huỷ �
   await pick('hop-b.m4a', 'audio/mp4', Buffer.alloc(3 * 1024 * 1024, 7));
   await expect(page.locator('#w-progress-text')).toHaveText(/^Part [12] of 4/, { timeout: 20_000 });
   await page.keyboard.press('Escape');
-  await expect(page.locator('#toast-root')).toContainText('The transcript of "hop-b" runs in the background');
+  await expect(page.locator('#toast-root')).toContainText('The transcript of "hop-b" is being created in the background.');
   // Thanh vẫn của hop-a; panel của hop-b (ghi chú đang mở) có nút Huỷ riêng
   await expect(bar).toContainText('hop-a');
   const cancel = page.locator('#view [data-action="whisper-cancel"]');

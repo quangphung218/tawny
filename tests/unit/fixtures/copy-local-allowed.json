@@ -1,9 +1,4 @@
 {
-  "aiScreen.flow.local": "AI choice: data-flow badge of a model that runs on this computer",
-  "aiScreen.flow.mixed": "AI choice: data-flow badge of a model that runs on this computer or at Google",
-  "aiScreen.count.split": "AI choice: count of local and remote models",
-  "aiScreen.llmNote.cli": "AI choice: a CLI provider runs on this Mac but sends transcripts to the vendor",
-  "ai.sum.localModel": "AI choice: names the summary model that runs on this computer",
   "editor.src.browserLocal": "AI choice: speech recognition source, on-device versus Google",
   "settings.recog.packTitle": "AI choice: on-device speech pack versus Google recognition",
   "transcript.pack.available": "AI choice: the on-device speech pack is ready",
@@ -24,8 +19,7 @@
   "settings.policy.keyWeb": "Cloud warning: where the API key is stored and where it is sent",
   "aiScreen.key.web": "Cloud warning: where the API key is stored and where it is sent",
   "recording.explain.whereWeb": "Cloud warning: where recordings are stored in the web build",
-  "onboarding.fact.local": "Cloud warning: onboarding fact, data leaves only for an online model",
-  "config.consent.default": "Cloud warning: consent text read to people in the meeting, the file stays on this computer",
+  "config.consent.legacy": "Data match only, never shown: the default consent text before #281, so saved copies of it count as the default",
   "main:agents.save.detail": "Cloud warning: an agent command runs on this computer, trust prompt",
   "main:agents.warn.detail": "Cloud warning: an agent runs with the user's account and may send files to its cloud"
 }

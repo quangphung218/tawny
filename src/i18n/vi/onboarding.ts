@@ -4,7 +4,6 @@ import type { AreaShape } from '../types';
 const vi: AreaShape<'onboarding'> = {
   hello: 'Chào bạn, mình là Tawny',
   lead: 'Họp xong là có ghi chú, việc cần làm và lời thoại.',
-  'fact.local': '<strong>Mọi thứ ở trên máy này.</strong> File ghi âm, lời thoại và ghi chú không rời máy, trừ khi bạn tự chọn một model trên mạng.',
   'fact.mic': '<strong>Micro chỉ bật khi bạn bấm Ghi âm.</strong> Luôn có chấm đỏ và đồng hồ khi đang ghi.',
   'fact.tell': '<strong>Báo người dự họp trước khi ghi.</strong> Tawny có sẵn câu thông báo để bạn dán vào chat.',
   readPolicy: 'Đọc chính sách đầy đủ',

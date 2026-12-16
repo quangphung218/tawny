@@ -366,9 +366,9 @@ To see all notes with a recording, click the **With recording** (*Có ghi âm*) 
 Open a note. The **Transcript** panel is on the right. In a narrow window, click the **Transcript** button to show the panel.
 
 - Each segment shows the speaker and a timestamp. To play from a point, click its timestamp. Use the arrow keys to move between segments. Press Enter to play.
-- "Source" tells how Tawny made the transcript, for example "whisper.cpp on this computer".
+- The line above the transcript tells how Tawny made it. After whisper.cpp transcribes a recording, the line says "Transcribed".
 - The panel has **Transcribe again**, **Download recording**, and a copy button for the full transcript.
-- Under "Source", the panel shows the language that whisper.cpp used.
+- Under this line, the panel shows the language that whisper.cpp used.
   - With **Meeting language: Detect automatically**, Tawny listens to the first 30 seconds of speech one time.
   - Tawny selects Vietnamese, unless English is clearly more probable.
   - Tawny keeps that language for the full meeting, also when you transcribe it again.
@@ -458,7 +458,7 @@ To ask about many meetings, press ⌘K and type a question. Select **Ask Tawny: 
 - The Ask Tawny screen searches all notes.
 - In Notes, select a folder or tag first. It then searches only the notes shown.
 
-Answers name the source meetings with links. Sometimes not all meetings fit in the context of the model. Then the answer tells how many meetings it searched.
+Answers name the source meetings with links. Sometimes not all meetings fit in the context of the model. Then Tawny searches the most relevant meetings, and the answer tells how many.
 
 ![Ask Tawny: the answer links to the source meetings](media/en-ask.png)
 
@@ -637,7 +637,6 @@ The page is one file. It opens in a browser without Tawny and without the intern
 - Edit notes in Tawny, not in these files. Tawny overwrites the files.
 - Tawny does not write sample notes to the folder.
 - If many notes disappear at the same time, Tawny asks before it moves their files. This can occur after you restore an older backup.
-- A warning shows if iCloud Drive, Dropbox, Google Drive, or OneDrive syncs the folder.
 - **Turn off** stops writing and keeps the files in the folder.
 
 **Delete:**

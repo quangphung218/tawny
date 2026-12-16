@@ -63,7 +63,8 @@ test('TT-02 nhà cung cấp trên mạng (OpenAI): tóm tắt gọi thật qua t
   await runSummary(page);
   await expect(modal(page).locator('#modal-title')).toHaveText('Summarizing the meeting');
   await expect(modal(page).locator('#process-title')).toHaveText(`OpenAI · ${CLOUD_MODEL} is writing…`);
-  await expect(modal(page).locator('#llm-progress')).toHaveText('Sending the meeting content to OpenAI.');
+  // #281: không có câu "Sending the meeting content to …"
+  await expect(modal(page).locator('#llm-progress')).toBeHidden();
   await expect(modal(page).locator('.process-step')).toHaveCount(0);
   await expect(enhancedTab(page)).toHaveAttribute('aria-selected', 'true', { timeout: 10_000 });
   await expect(page.locator('.enh-hint')).not.toContainText('Sample result');
@@ -116,13 +117,13 @@ test('TT-04 LM Studio, lời thoại ngắn: gọi một lần /v1/chat/completi
   await expect(page.locator('.ver-pick')).toContainText('LM Studio · qwen2.5-7b-instruct');
 });
 
-test('TT-07 JSON sai, viết lại được: báo "The result wasn’t in the right format. Asking the model to rewrite it…", rồi lưu phiên bản', async ({ page }) => {
+test('TT-07 JSON sai, viết lại được: báo "Finishing the summary…", rồi lưu phiên bản', async ({ page }) => {
   const calls = await ollamaReplies(page, ['Đây là bản tóm tắt nhưng không phải JSON', JSON.stringify(summaryOf(A))]);
   await openApp(page, { settings: LLM_READY });
   await openNote(page, SHORT_ID);
   await watchTexts(page, '#llm-progress', '__progress');
   await summarize(page);
-  expect(await watched(page, '__progress')).toContain('The result wasn’t in the right format. Asking the model to rewrite it…');
+  expect(await watched(page, '__progress')).toContain('Finishing the summary…');
   expect(calls).toHaveLength(2);
   const n = await noteOf(page, SHORT_ID);
   expect(n.versions).toHaveLength(1);

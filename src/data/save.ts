@@ -171,8 +171,8 @@ export function installSaveFlush() {
 /** Báo một dòng lúc mở app khi load() đã sửa hay sao lưu dữ liệu (store.ts storeIssue) */
 export function announceStoreIssue() {
   const { kind, key } = storeIssue;
-  if (kind === 'backup') toast(t('data.save.corruptBackup', { key }), 'error', 10000);
+  if (kind === 'backup') toast(t('data.save.corruptBackup'), 'error', 10000);
   else if (kind === 'templates') toast(t('data.save.templatesRestored'), 'info', 6000);
   else if (kind === 'blocked') toast(t(key === 'files' ? 'data.save.filesBlocked' : 'data.save.blocked'), 'error', 12000);
-  else if (kind === 'legacy') toast(t('data.save.legacy', { key }), 'info', 10000);
+  else if (kind === 'legacy') toast(t('data.save.legacy'), 'info', 10000);
 }

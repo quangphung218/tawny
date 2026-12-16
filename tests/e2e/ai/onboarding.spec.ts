@@ -8,7 +8,7 @@ const card = (page: Page) => page.locator('#onboard-root .onboard-card');
 
 async function expectWelcome(page: Page) {
   await expect(card(page).getByRole('heading', { level: 1, name: 'Hi, I’m Tawny' })).toBeVisible();
-  await expect(card(page).locator('.ob-facts3 li')).toHaveCount(3);
+  await expect(card(page).locator('.ob-facts3 li')).toHaveCount(2);
   await expect(page.locator('#ob-name')).toBeFocused();
   await expect(page.locator('#app')).toBeHidden();
   // Không còn bước: không có dãy chấm, "Step n of 4", ô tích đồng ý

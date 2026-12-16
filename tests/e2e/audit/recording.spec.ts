@@ -259,7 +259,7 @@ test('GA-34 Keep transcript only (whisper.cpp): file chỉ bị xoá sau khi t�
   await expect(modal(page).locator('#modal-title')).toHaveText('Creating transcript');
   // Creating transcript: file vẫn còn
   expect((await noteOf(page, id)).audio).toBeTruthy();
-  await expect(toastWith(page, /Created \d+ transcript segments with whisper\.cpp/)).toBeVisible({ timeout: 15_000 });
+  await expect(toastWith(page, /Created the transcript in \d\d:\d\d/)).toBeVisible({ timeout: 15_000 });
   const n = await noteOf(page, id);
   expect(n.transcript.length).toBeGreaterThan(0);
   expect(n.audio).toBeFalsy();
