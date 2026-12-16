@@ -4,6 +4,10 @@ All notable changes to Tawny are recorded here. The format follows [Keep a Chang
 
 ## [Unreleased]
 
+### Changed
+
+- Shorter text across Settings, summaries and transcripts: Tawny no longer shows timers, server names, file paths or "on this device" notes you do not need (#281).
+
 ## [0.3.3] - 2026-12-16
 
 Tawny 0.3.3 for macOS, Windows and Linux: open action items from the last meeting on Home, no Local only switch, and a fix to the Export menu.

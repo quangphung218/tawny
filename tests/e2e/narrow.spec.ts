@@ -49,11 +49,12 @@ async function open(page: Page, hash: string, o: Opts) {
 const overflow = (page: Page) => page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
 
 for (const width of [360, 400, 440, 480]) {
-  test(`AI models: a long model folder path does not push the page sideways at ${width} px`, async ({ page }) => {
+  test(`AI models: the model table does not push the page sideways at ${width} px`, async ({ page }) => {
     await open(page, '#/settings/ai', { lang: 'en', width, models: true });
     const dl = page.locator('#wm-table [data-action="wm-download"]');
     await expect(dl).toHaveCount(3);
-    await expect(page.locator('#wm-table')).toContainText(LONG_DIR);
+    // #281: thư mục model không còn hiện trong bảng
+    await expect(page.locator('#wm-table')).not.toContainText(LONG_DIR);
     expect(await overflow(page)).toBe(0);
     // Tab tới nút trong bảng: trình duyệt cuộn nút vào khung nhìn, trang không được lệch sang trái
     await dl.last().focus();
