@@ -4,6 +4,10 @@ All notable changes to Tawny are recorded here. The format follows [Keep a Chang
 
 ## [Unreleased]
 
+## [0.3.4] - 2026-12-16
+
+Tawny 0.3.4 for macOS, Windows and Linux: shorter, calmer text across Settings, summaries and transcripts.
+
 ### Changed
 
 - Shorter text across Settings, summaries and transcripts: Tawny no longer shows timers, server names, file paths or "on this device" notes you do not need (#281).
@@ -204,7 +208,8 @@ First public release of **Tawny**: record a meeting, transcribe it on your compu
 - Renderer messages are checked by sender; the renderer never receives API keys.
 - File and model names are escaped in notifications.
 
-[Unreleased]: https://github.com/quangphung218/tawny/compare/v0.3.3...HEAD
+[Unreleased]: https://github.com/quangphung218/tawny/compare/v0.3.4...HEAD
+[0.3.4]: https://github.com/quangphung218/tawny/compare/v0.3.3...v0.3.4
 [0.3.3]: https://github.com/quangphung218/tawny/compare/v0.3.2...v0.3.3
 [0.3.2]: https://github.com/quangphung218/tawny/compare/v0.3.1...v0.3.2
 [0.3.1]: https://github.com/quangphung218/tawny/compare/v0.3.0...v0.3.1
