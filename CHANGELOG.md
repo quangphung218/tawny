@@ -4,6 +4,14 @@ All notable changes to Tawny are recorded here. The format follows [Keep a Chang
 
 ## [Unreleased]
 
+### Added
+
+- Before a repeat meeting, Home shows the open action items from the last one. Tick them there, and a new recording adds them to the note under "From last time" (#276).
+
+### Changed
+
+- The **Local only** switch is gone. The model you choose decides where your notes go, and cloud models are always available (#275).
+
 ### Fixed
 
 - The Export menu shows the full name of every format. When an item is off, its reason goes on a second line (#274).
