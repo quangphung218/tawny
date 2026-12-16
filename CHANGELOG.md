@@ -4,6 +4,10 @@ All notable changes to Tawny are recorded here. The format follows [Keep a Chang
 
 ## [Unreleased]
 
+## [0.3.3] - 2026-12-16
+
+Tawny 0.3.3 for macOS, Windows and Linux: open action items from the last meeting on Home, no Local only switch, and a fix to the Export menu.
+
 ### Added
 
 - Before a repeat meeting, Home shows the open action items from the last one. Tick them there, and a new recording adds them to the note under "From last time" (#276).
@@ -196,7 +200,8 @@ First public release of **Tawny**: record a meeting, transcribe it on your compu
 - Renderer messages are checked by sender; the renderer never receives API keys.
 - File and model names are escaped in notifications.
 
-[Unreleased]: https://github.com/quangphung218/tawny/compare/v0.3.2...HEAD
+[Unreleased]: https://github.com/quangphung218/tawny/compare/v0.3.3...HEAD
+[0.3.3]: https://github.com/quangphung218/tawny/compare/v0.3.2...v0.3.3
 [0.3.2]: https://github.com/quangphung218/tawny/compare/v0.3.1...v0.3.2
 [0.3.1]: https://github.com/quangphung218/tawny/compare/v0.3.0...v0.3.1
 [0.3.0]: https://github.com/quangphung218/tawny/compare/v0.2.2...v0.3.0
