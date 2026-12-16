@@ -4,6 +4,10 @@ All notable changes to Tawny are recorded here. The format follows [Keep a Chang
 
 ## [Unreleased]
 
+### Fixed
+
+- The Export menu shows the full name of every format. When an item is off, its reason goes on a second line (#274).
+
 ## [0.3.2] - 2026-12-16
 
 Tawny 0.3.2 for macOS, Windows and Linux: automatic slide capture, text in screenshots, an import folder, Apple Reminders and one-page sharing.
