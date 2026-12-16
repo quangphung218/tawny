@@ -4,8 +4,8 @@ import { expect, test, type Page } from '@playwright/test';
 import { launchApp, STORE_KEY, type Launched } from './launch';
 
 /* #92: Ollama liệt kê model cloud (gpt-oss:120b-cloud) trong /api/tags cạnh model trên máy, kèm remote_host,
-   và chuyển request của chúng tới ollama.com. Chỉ trên máy bật: model đó không chọn được, không chạy được,
-   kể cả khi đã lưu từ trước. Ollama giả trên 127.0.0.1 ghi lại mọi /api/chat nhận được. */
+   và chuyển request của chúng tới ollama.com. App ghi rõ "gửi ra ngoài" ở tên model. #275: không còn công tắc Chỉ trên máy,
+   model đó chọn được, chạy được, kể cả trên dữ liệu cũ có privacy.localOnly. Ollama giả trên 127.0.0.1 ghi lại mọi /api/chat nhận được. */
 const LOCAL = 'qwen2.5:7b';
 const CLOUD = 'gpt-oss:120b-cloud';
 const HIDDEN = 'kimi-k2'; // remote, tên không có hậu tố: chỉ remote_host cho biết
@@ -40,71 +40,41 @@ test.afterAll(async () => { await run?.close(); await new Promise(r => server?.c
 const slot = () => page.locator('section.ai-slot[aria-labelledby="ai-llm-title"]');
 const store = () => page.evaluate(k => JSON.parse(localStorage.getItem(k) as string), STORE_KEY);
 
-test('Kết nối Ollama có model cloud: Chỉ trên máy bật thì model cloud ghi rõ gửi ra ngoài, bị khoá, không lưu được', async () => {
-  expect((await store()).settings.privacy.localOnly).toBe(true);
+test('Kết nối Ollama có model cloud: model cloud ghi rõ gửi ra ngoài, chọn được, lưu được', async () => {
+  expect((await store()).settings.privacy || {}).not.toHaveProperty('localOnly');
   await page.evaluate(() => { location.hash = '#/settings/ai'; });
+  await expect(page.locator('[data-key="privacy.localOnly"]')).toHaveCount(0);
   await slot().locator('#ai-llm-endpoint').fill(base);
   await slot().locator('[data-action="ai-test"]').click();
   await expect(page.locator('#toast-root')).toContainText('Connected to Ollama, found 3 models.');
   const opts = slot().locator('select#ai-llm-model option');
-  await expect(opts).toHaveText(['Choose a model…', LOCAL, `${CLOUD} · sends data out (ollama.com) · locked`, `${HIDDEN} · sends data out (ollama.com) · locked`]);
-  await expect(slot().locator(`select#ai-llm-model option[value="${CLOUD}"]`)).toBeDisabled();
+  await expect(opts).toHaveText(['Choose a model…', LOCAL, `${CLOUD} · sends data out (ollama.com)`, `${HIDDEN} · sends data out (ollama.com)`]);
+  await expect(slot().locator(`select#ai-llm-model option[value="${CLOUD}"]`)).toBeEnabled();
   await expect(slot().locator('[data-field="model"] label')).toContainText('1 model on device, 2 models on ollama.com');
-  // Danh sách thả xuống của combobox: model cloud không bấm chọn được
   await page.locator('#ai-llm-model-cb').click();
-  await expect(page.locator('.sel-pop[role="listbox"]').getByRole('option', { name: new RegExp(CLOUD) })).toHaveAttribute('aria-disabled', 'true');
-  await page.keyboard.press('Escape');
-  expect((await store()).settings.ai.llm.model).not.toBe(CLOUD);
+  await page.locator('.sel-pop[role="listbox"]').getByRole('option', { name: new RegExp(CLOUD) }).click();
+  await slot().locator('button[type="submit"]').click();
+  await expect.poll(async () => (await store()).settings.ai.llm.model).toBe(CLOUD);
+  await expect(page.locator('[data-ai-note]')).toContainText('sends transcripts to ollama.com');
 });
 
-test('dữ liệu cũ đã lưu model cloud: mở app thì phải chọn lại, Tóm tắt và Hỏi đáp báo lý do, không /api/chat nào được gửi', async () => {
+test('dữ liệu cũ (v7, privacy.localOnly: true) đã lưu model cloud: mở app giữ model, Tóm tắt gửi /api/chat tới model đó', async () => {
   await page.evaluate(([k, model, b]) => {
     const s = JSON.parse(localStorage.getItem(k) as string);
-    s.schemaVersion = 7; s.settings.privacy.localOnly = true;
+    s.schemaVersion = 7; s.settings.privacy = { ...(s.settings.privacy || {}), localOnly: true };
     Object.assign(s.settings.ai.llm, { provider: 'ollama', model, endpoint: b, chat: { on: true, model } });
     s.settings.ai.profiles.ollama = { ...(s.settings.ai.profiles.ollama || {}), model, endpoint: b };
     localStorage.setItem(k, JSON.stringify(s));
   }, [STORE_KEY, CLOUD, base]);
   await page.reload();
   const s = await store();
-  expect(s.settings.ai.llm.model).toBe('');
-  expect(s.settings.privacy.blockedModel).toBe(CLOUD);
+  expect(s.settings.ai.llm.model).toBe(CLOUD);
+  expect(s.settings.privacy).not.toHaveProperty('localOnly');
+  expect(s.settings.privacy).not.toHaveProperty('blockedModel');
   chats.length = 0;
-  await page.evaluate(() => { location.hash = '#/note/n-1on1-minh'; });
-  await page.locator('[data-action="enhance"]').first().click();
-  await expect(page.locator('#modal-title')).toHaveText('No AI set up for summaries');
-  await expect(page.locator('#modal-root .modal')).toContainText(`Model ${CLOUD} runs on the ollama.com server, so it was deselected when Local only was turned on`);
-  await page.keyboard.press('Escape');
-  expect(chats).toEqual([]);
-});
-
-test('đang dùng model cloud khi Chỉ trên máy tắt, rồi bật lại: model bị bỏ chọn, Tóm tắt không gửi gì; model trên máy vẫn chạy', async () => {
-  await page.evaluate(([k, model, b]) => {
-    const s = JSON.parse(localStorage.getItem(k) as string);
-    s.settings.privacy.localOnly = false; delete s.settings.privacy.blockedModel;
-    Object.assign(s.settings.ai.llm, { provider: 'ollama', model, endpoint: b, chat: { on: false, model: '' } });
-    localStorage.setItem(k, JSON.stringify(s));
-  }, [STORE_KEY, CLOUD, base]);
-  await page.reload();
-  await page.evaluate(() => { location.hash = '#/settings/ai'; });
-  await expect(page.locator('[data-ai-note]')).toContainText('sends transcripts to ollama.com');
-  await page.locator('.local-bar .switch').click();
-  await expect(page.locator('#toast-root')).toContainText(`Deselected ${CLOUD} because it runs on ollama.com`);
-  expect((await store()).settings.ai.llm.model).toBe('');
-  chats.length = 0;
-  await page.evaluate(() => { location.hash = '#/note/n-1on1-minh'; });
-  await page.locator('[data-action="enhance"]').first().click();
-  await expect(page.locator('#modal-title')).toHaveText('No AI set up for summaries');
-  await page.keyboard.press('Escape');
-  expect(chats).toEqual([]);
-  // Chọn model trên máy: chạy được, gửi đúng model đó
-  await page.evaluate(() => { location.hash = '#/settings/ai'; });
-  await page.locator('#ai-llm-model-cb').click();
-  await page.locator('.sel-pop[role="listbox"]').getByRole('option', { name: LOCAL, exact: true }).click();
-  await slot().locator('button[type="submit"]').click();
-  expect((await store()).settings.privacy.blockedModel).toBeUndefined();
   await page.evaluate(() => { location.hash = '#/note/n-1on1-minh'; });
   await page.locator('[data-action="enhance"]').first().click();
   await expect.poll(() => chats.length).toBeGreaterThan(0);
-  expect(chats.every(m => m === LOCAL)).toBe(true);
+  expect(chats.every(m => m === CLOUD)).toBe(true);
+  await expect(page.locator('#modal-root')).not.toContainText('Local only');
 });

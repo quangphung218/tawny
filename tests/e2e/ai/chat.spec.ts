@@ -34,7 +34,7 @@ test('HD-01 mở Hỏi đáp (nút hoặc phím C): khung "Hỏi về cuộc h�
 test('HD-02 gợi ý, nhà cung cấp trên mạng (OpenAI): hiện câu hỏi và dấu đang trả lời, câu trả lời thật hiện dần, cuối ghi "OpenAI · tên model"', async ({ page }) => {
   // Tắt thẻ Sắp họp (cuộc họp 14:00) để thẻ không che dãy gợi ý. Tiến trình chính giả (ai.chat) trả câu trả lời từng mẩu.
   await fakeCloudDesktop(page, { delay: 60 });
-  await openApp(page, { settings: { privacy: { localOnly: false }, ai: { llm: { provider: 'openai', model: 'gpt-4.1', endpoint: '' }, profiles: { openai: { model: 'gpt-4.1' } }, pstatus: { openai: { ok: true, models: ['gpt-4.1'], at: 0 } } }, detect: { calendar: false } } });
+  await openApp(page, { settings: { ai: { llm: { provider: 'openai', model: 'gpt-4.1', endpoint: '' }, profiles: { openai: { model: 'gpt-4.1' } }, pstatus: { openai: { ok: true, models: ['gpt-4.1'], at: 0 } } }, detect: { calendar: false } } });
   await openNote(page, DONE_ID);
   await page.locator('#side-pane [data-action="toggle-chat"]').click();
   await watchTexts(page, `${log} .bubble-ai`, '__answer');

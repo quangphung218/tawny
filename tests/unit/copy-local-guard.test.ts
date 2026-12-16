@@ -5,7 +5,7 @@ import { en as mainEn } from '../../electron/i18n/en';
 import { vi as mainVi } from '../../electron/i18n/vi';
 import ALLOWED from './fixtures/copy-local-allowed.json';
 
-/* #246 (#222): chỉ công tắc Chỉ trên máy, chỗ chọn AI và cảnh báo gửi lên mạng được nói "local" / "trên máy".
+/* #246 (#222): chỉ chỗ chọn AI và cảnh báo gửi lên mạng được nói "local" / "trên máy" (#275 bỏ công tắc Chỉ trên máy).
    Thêm khoá mới có từ này thì ghi khoá kèm lý do vào tests/unit/fixtures/copy-local-allowed.json.
    Khoá của electron/i18n có tiền tố `main:`. Dữ liệu mẫu (khoá có "sample.") không tính. */
 

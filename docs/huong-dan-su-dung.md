@@ -108,9 +108,8 @@ Cách dùng lịch: xem [Lịch và nhắc ghi âm](#lịch-và-nhắc-ghi-âm).
 
 ![Cài đặt › Model AI khi đã kết nối Ollama](media/vi-ai-models.png)
 
-Mở **Cài đặt** › **Model AI**. Mục này có ba dòng, mỗi dòng một trạng thái:
+Mở **Cài đặt** › **Model AI**. Mục này có hai dòng, mỗi dòng một trạng thái:
 
-- **Chỉ dùng model trên máy**: công tắc Chỉ trên máy.
 - **Chép lời**: model chuyển giọng nói thành chữ (whisper.cpp chạy ngay trên máy) và ngôn ngữ cuộc họp. Xem [Tải model chép lời](#tải-model-chép-lời).
 - **Tóm tắt và hỏi đáp**: bạn phải tự chọn model. App không chọn sẵn model nào.
 
@@ -155,7 +154,7 @@ Tawny hỗ trợ các nhà cung cấp sau cho tóm tắt và hỏi đáp:
 - **Model trên máy** (Ollama, LM Studio): ghi chú và lời thoại không rời khỏi máy. Chạy được cả khi mất mạng. Máy cần đủ mạnh để chạy model.
 - **Model trên mạng** (Gemini, OpenAI, Anthropic): dữ liệu rời khỏi máy. Mỗi lần tóm tắt hoặc hỏi đáp, app gửi nội dung cuộc họp lên máy chủ của nhà cung cấp bạn chọn. Nội dung gồm ghi chú tay, lời thoại và chữ trong ảnh chụp. Nhà cung cấp tính phí theo lượng chữ gửi và nhận. Phí trừ vào tài khoản gắn với API key của bạn. Chỉ dùng model trên mạng khi bạn chấp nhận điều đó. Cẩn thận nhất với cuộc họp có thông tin nhạy cảm.
 
-Công tắc **Chỉ trên máy** ở Cài đặt › Model AI bật sẵn. Khi công tắc bật, các model trên mạng bị khoá (nhãn "Đang khoá").
+Model bạn chọn quyết định dữ liệu đi đâu. Tawny không khoá model trên mạng.
 
 ### Dùng Ollama (khuyên dùng)
 
@@ -177,10 +176,9 @@ LM Studio làm tương tự. Địa chỉ mặc định là `http://localhost:12
 ### Dùng Google Gemini hoặc model trên mạng khác
 
 1. Tạo API key ở trang của nhà cung cấp.
-2. Trong **Cài đặt** › **Model AI**, tắt **Chỉ trên máy**.
-3. Chọn **Google** (hoặc OpenAI, Anthropic).
-4. Dán key vào ô **API key**. Bấm **Kết nối**.
-5. Chọn model trong ô **Model**. Bấm **Lưu và dùng Google**.
+2. Trong **Cài đặt** › **Model AI** › **Đổi nhà cung cấp**, chọn **Google** (hoặc OpenAI, Anthropic).
+3. Dán key vào ô **API key**. Bấm **Kết nối**.
+4. Chọn model trong ô **Model**. Bấm **Lưu và dùng Google**.
 
 Tawny lưu key trong Keychain của máy. Ô key luôn để trống. Key đã lưu hiện dạng "Đã lưu key ••••1234". Để xoá key, bấm **Xoá key**.
 
@@ -190,10 +188,11 @@ Từ đó, Tóm tắt và Hỏi đáp gọi thẳng model bạn chọn. Với cu
 
 Nếu máy đã cài và đăng nhập Claude Code, Tawny dùng được nó mà không cần API key. Claude Code chạy tóm tắt, việc cần làm, tên cuộc họp, **Thử model khác** và Hỏi đáp. Tính năng này chỉ có trên bản desktop cho macOS và Linux.
 
-1. Tắt **Chỉ trên máy**. Claude Code gửi lời thoại lên máy chủ của Anthropic.
-2. Vào **Cài đặt** › **Model AI** › **Đổi nhà cung cấp**. Ở khối Tóm tắt và hỏi đáp, chọn **Claude Code**. Thẻ này chỉ hiện khi Tawny tìm thấy lệnh `claude` trên máy.
-3. Bấm **Kết nối**. Tawny gửi một câu hỏi thử ngắn. Nếu chạy được, màn hình hiện phiên bản Claude Code.
-4. Chọn model, hoặc chọn **Mặc định của CLI** để dùng model mặc định của Claude Code. Bấm **Lưu**.
+Claude Code gửi lời thoại lên máy chủ của Anthropic.
+
+1. Vào **Cài đặt** › **Model AI** › **Đổi nhà cung cấp**. Ở khối Tóm tắt và hỏi đáp, chọn **Claude Code**. Thẻ này chỉ hiện khi Tawny tìm thấy lệnh `claude` trên máy.
+2. Bấm **Kết nối**. Tawny gửi một câu hỏi thử ngắn. Nếu chạy được, màn hình hiện phiên bản Claude Code.
+3. Chọn model, hoặc chọn **Mặc định của CLI** để dùng model mặc định của Claude Code. Bấm **Lưu**.
 
 Nếu Claude Code chưa đăng nhập, hộp lỗi hiện lệnh cần chạy: `claude auth login`. Chạy lệnh đó trong Terminal, rồi bấm **Thử lại**.
 
@@ -558,7 +557,7 @@ Tính năng này có trên bản desktop cho macOS và Linux. Nếu máy đã c�
 
 Agent chạy ở chế độ mặc định an toàn nhất. Tawny không thêm cờ bỏ qua bước xin quyền của agent.
 
-Khi bật **Chỉ trên máy**, agent không chạy, vì agent có thể gửi ghi chú ra ngoài. Windows chưa có tính năng này.
+Agent có thể gửi ghi chú lên dịch vụ đám mây của nó. Windows chưa có tính năng này.
 
 ## Ảnh và sơ đồ trong ghi chú
 
@@ -732,7 +731,7 @@ Mở **Cài đặt** ở thanh bên. Các mục:
 | --- | --- |
 | Chung | Tên hiển thị, ngôn ngữ giao diện, chế độ màu (sáng, tối hoặc theo hệ thống). Trên Mac, menu **Xem** › **Đổi giao diện sáng/tối** đổi nhanh. |
 | Ghi âm và micro | Chọn micro, **Thử mic**, nguồn thu, chất lượng, **Thư mục nhập tự động** (bản desktop) |
-| Model AI | **Chỉ trên máy**, model chép lời và ngôn ngữ cuộc họp (Tiếng Việt, English, Tự nhận diện), model tóm tắt và hỏi đáp, **Tách người nói**, **Agent trên máy**, **Đổi nhà cung cấp** |
+| Model AI | Model chép lời và ngôn ngữ cuộc họp (Tiếng Việt, English, Tự nhận diện), model tóm tắt và hỏi đáp, **Tách người nói**, **Agent trên máy**, **Đổi nhà cung cấp** |
 | Mẫu ghi chú | Các mẫu, mẫu mặc định, **Tự xử lý sau khi ghi** |
 | Lịch và tự phát hiện | **Lịch trên máy Mac**, nhắc ghi âm trước giờ họp trong lịch, nhắc khi app họp bật micro, **Popup nổi khi vào họp** (bản desktop), tự đổi sang micro mới cắm |
 | Quyền riêng tư | Nhắc báo người dự họp, câu thông báo, tự xoá file ghi âm, chính sách quyền riêng tư |

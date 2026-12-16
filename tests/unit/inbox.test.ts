@@ -11,7 +11,6 @@ vi.mock('../../src/data/audio-db', () => ({
 
 import { ollamaStream, sumJSON } from './helpers/llm';
 import { aiCfg } from '../../src/config/ai';
-import { privCfg } from '../../src/config/privacy';
 import { rec, replaceState, state, ui } from '../../src/core/state';
 import { saved } from '../../src/data/save';
 import { fresh, storeIssue } from '../../src/data/store';
@@ -198,12 +197,11 @@ describe('lỗi', () => {
     segments = []; queue = [file('a.m4a')]; await pumpInbox(); await until(() => mine()[0]?.noSpeech); await tick();
     expect(mine()[0].whisperQueue).toBeUndefined(); expect(modalTitle()).toBeNull();
   });
-  it('Chỉ trên máy với model trên mạng: không gửi lời thoại đi, báo toast, không hộp thoại', async () => {
-    const chat = vi.fn(); (window as any).tawny.ai = { chat };
-    privCfg().localOnly = true; Object.assign(aiCfg().llm, { provider: 'openai', model: 'gpt-x' }); queue = [file('a.m4a')];
+  it('model trên mạng, dữ liệu cũ còn privacy.localOnly: true: tự tóm tắt gửi tới nhà cung cấp, không hộp thoại (#275)', async () => {
+    const chat = vi.fn(async () => ({ ok: false, error: 'quota', kind: 'quota' })); (window as any).tawny.ai = { chat };
+    (state.settings as any).privacy = { cloudSpeech: 'ask', persistAsked: false, localOnly: true }; Object.assign(aiCfg().llm, { provider: 'openai', model: 'gpt-x' }); queue = [file('a.m4a')];
     await pumpInbox(); await until(() => mine()[0]?.transcript.length && !proc.noteId); await tick();
-    expect(chat).not.toHaveBeenCalled(); expect(calls.every(u => u.startsWith(EP))).toBe(true);
-    expect(mine()[0].enhanced).toBeNull(); expect(modalTitle()).toBeNull(); expect(toasts().length).toBeGreaterThan(0);
+    expect(chat).toHaveBeenCalledTimes(1); expect(modalTitle()).toBeNull();
   });
 });
 

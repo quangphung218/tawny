@@ -20,7 +20,6 @@ import { notesInView } from './notes';
 /* =====================================================================
    HỎI NHIỀU CUỘC HỌP (#64): khung hỏi ở màn Hỏi Tawny #/ask (mọi ghi chú) và ở màn Ghi chú khi đang lọc thư mục hay nhãn
    (đúng các ghi chú đang hiện). #188: khung ở Trang chủ đã bỏ; câu hỏi gõ vào ⌘K (hàng "Hỏi Tawny") mở màn #/ask và gửi luôn. Lịch sử theo phạm vi ở state.ask, không ghi vào ghi chú nào.
-   Chỉ trên máy: llmChat chặn model trên mạng như Hỏi đáp trong ghi chú.
    ===================================================================== */
 export type AskKind = 'home' | 'notes';
 /** Nguồn đã gói vào ngữ cảnh, theo số trích dẫn [k] = src[k-1]. Lưu tên và ngày để ghi chú đã xoá vẫn hiện được chữ. */

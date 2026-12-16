@@ -4,7 +4,6 @@ import { replaceState, state } from '../../src/core/state';
 import { fresh } from '../../src/data/store';
 import { makeBackup, readBackup, restoreBackup } from '../../src/data/backup';
 import { closeModal } from '../../src/overlays/modal';
-import { privCfg } from '../../src/config/privacy';
 import { agentCfg, agentsSection, loadAgents, onAgentClick, openAgentModal } from '../../src/agents/view';
 import { agentNoteMarkdown, agentPrompt, appendAgentResult } from '../../src/agents/prompt';
 import type { AgentList, AgentRunResult } from '../../src/platform/bridge';
@@ -42,7 +41,7 @@ const btn = (action: string, data: Record<string, string> = {}) => { const el = 
 const flush = () => new Promise(r => setTimeout(r, 0));
 const pre = () => document.querySelector('#agent-out') as HTMLElement;
 
-beforeEach(() => { mem.clear(); mountApp(); replaceState(fresh()); state.settings.onboarded = true; privCfg().localOnly = false; });
+beforeEach(() => { mem.clear(); mountApp(); replaceState(fresh()); state.settings.onboarded = true; });
 afterEach(() => { closeModal(true); delete (window as any).tawny; });
 
 describe('prompt gửi agent', () => {
@@ -197,11 +196,10 @@ describe('Gửi cho agent', () => {
     expect(document.querySelector('.ai-err')!.textContent).toContain('{prompt}');
   });
 
-  it('Chỉ trên máy đang bật: không chạy, hộp nói lý do', async () => {
-    const f = fakeBridge(); await loadAgents(true); privCfg().localOnly = true;
+  it('dữ liệu cũ còn privacy.localOnly: true: hộp gửi cho agent vẫn mở, có nút Gửi (#275)', async () => {
+    fakeBridge(); await loadAgents(true); (state.settings as any).privacy = { cloudSpeech: 'ask', persistAsked: false, localOnly: true };
     await openAgentModal(state.notes[0].id);
-    expect(document.querySelector('.modal-body')!.textContent).toContain('Local only');
-    expect(document.querySelector('[data-action="agent-run"]')).toBeNull();
-    expect(f.b.agents.run).not.toHaveBeenCalled();
+    expect(document.querySelector('.modal-body')!.textContent).not.toContain('Local only');
+    expect(document.querySelector('[data-action="agent-run"]')).not.toBeNull();
   });
 });

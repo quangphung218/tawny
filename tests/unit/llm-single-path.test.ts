@@ -2,7 +2,7 @@ import { readdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 
-/* Guard cho lớp lỗi #92: chốt chặn Chỉ trên máy nằm ở llmChat (src/ai/llm.ts). Chốt chỉ đúng khi mọi request mang lời thoại
+/* Guard cho lớp lỗi #92: chốt chặn ở llmChat (src/ai/llm.ts: prompt vượt trần ngữ cảnh) chỉ đúng khi mọi request mang lời thoại
    tới model đều đi qua llmChat. Quét toàn bộ src/: chỉ các file trong ALLOW được nhắc tới đường gọi model trực tiếp
    (hàm gửi request, endpoint chat của Ollama và API tương thích OpenAI, IPC gọi nhà cung cấp đám mây).
    Tính cả comment và chuỗi: cách viết nào nhắc tới đường gọi thì người thêm phải ghi lý do vào ALLOW. */
@@ -20,7 +20,7 @@ export const PATTERNS: Record<string, RegExp> = {
 
 /** File được phép, kèm mẫu được phép và lý do */
 export const ALLOW: Record<string, { patterns: string[]; why: string }> = {
-  'ai/llm.ts': { patterns: ['chatRequest', 'chatCloud'], why: 'llmChat: chỗ duy nhất gọi model, có chốt Chỉ trên máy' },
+  'ai/llm.ts': { patterns: ['chatRequest', 'chatCloud'], why: 'llmChat: chỗ duy nhất gọi model, có chốt trần ngữ cảnh' },
   'ai/http.ts': { patterns: ['chatRequest', 'ollamaEndpoint', 'openaiEndpoint'], why: 'định nghĩa chatRequest, chỉ llm.ts được gọi' },
   'ai/cloud.ts': { patterns: ['chatCloud', 'bridgeChat', 'ipcChat'], why: 'định nghĩa chatCloud, chỉ llm.ts được gọi' },
   'platform/bridge.ts': { patterns: ['ipcChat'], why: 'chỉ khai báo kiểu kết quả của tawny:ai-chat' },

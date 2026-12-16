@@ -37,7 +37,7 @@ Bản đồ nghiệp vụ → kịch bản E2E, viết từ góc nhìn người 
 | FR-07 | P1 | Kết nối khi Ollama chưa mở | Không có server | Bấm Kết nối | Báo lỗi bằng lời người thường hiểu, có việc cần làm tiếp; không treo | `model-connect.spec.ts` |
 | FR-08 | P1 | Ollama mở nhưng chưa tải model nào | Ollama giả, danh sách rỗng | Bấm Kết nối | Báo chưa có model, không cho Lưu model rỗng | `model-connect.spec.ts` |
 | FR-09 | P1 | Gõ sai địa chỉ (thiếu `http://`, khoảng trắng) | | Gõ " 127.0.0.1:PORT " rồi Kết nối | Hoặc tự sửa và kết nối được, hoặc báo địa chỉ sai rõ ràng | `model-connect.spec.ts` |
-| FR-10 | P1 | Dùng model trên mạng khi mất mạng | Tắt Chỉ trên máy, Google, mất mạng | Dán key giả, Kết nối | Báo không tới được máy chủ; key không ghi ra file/log | `model-connect.spec.ts` |
+| FR-10 | P1 | Dùng model trên mạng khi mất mạng | Google, mất mạng | Dán key giả, Kết nối | Báo không tới được máy chủ; key không ghi ra file/log | `model-connect.spec.ts` |
 
 ## 2. Ghi âm cuộc họp (GA)
 

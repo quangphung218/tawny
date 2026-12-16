@@ -4,7 +4,6 @@ import { openCompare, useVersion, versionsOf } from '../ai/versions';
 import { aiCfg, LLM_PROVIDERS, STT_PROVIDERS } from '../config/ai';
 import { detectCfg } from '../config/detect';
 import { isDesktop } from '../config/platform';
-import { privCfg } from '../config/privacy';
 import { settle } from '../core/morph';
 import { consentShown, isDefaultConsent, recCfg } from '../config/recording';
 import { $, $$, esc, icon } from '../core/dom';
@@ -255,9 +254,8 @@ export function onClick(e) {
     case 'export-srt': download(slug(n.title) + '.srt', transcriptSrt(n), 'text/plain'); toast(t('events.export.srtDownloading')); break;
     case 'delete-audio': confirmModal({ title: t('events.deleteAudio.title'), text: deleteAudioText(n.title), okLabel: t('events.deleteAudio.ok'), danger: true, onOk() { if (noteId) void whisperCancel(noteId); dropAudio(n); save(); render(); toast(t('events.deleteAudio.done'), 'info'); } }); break;
     case 'clear-audio-all': confirmModal({ title: t('events.clearAudioAll.title'), text: clearAudioAllText(), okLabel: t('events.clearAudioAll.ok'), danger: true, onOk() { state.notes.forEach(dropAudio); AudioDB.clear().catch(() => {}); save(); render(); toast(t('events.clearAudioAll.done'), 'info'); } }); break;
-    case 'ai-provider': { const slot = btn.dataset.slot; const pid = btn.dataset.value; const pv = provList(slot).find(x => x.id === pid); const pick = () => { ui.aiDraft = { ...(ui.aiDraft || {}), [slot]: pid === provOf(slot).id ? null : pid }; render(); const f = $(`[data-action="ai-provider"][data-slot="${esc(slot)}"][data-value="${esc(pid)}"]`); if (f) f.focus(); };
-      if (privCfg().localOnly && pv.flow === 'cloud') { confirmModal({ title: t('events.localOnly.title'), text: t('events.localOnly.text', { name: esc(pv.name) }), okLabel: t('events.localOnly.ok'), onOk() { privCfg().localOnly = false; save(); pick(); } }); break; }
-      pick(); break; }
+    case 'ai-provider': { const slot = btn.dataset.slot; const pid = btn.dataset.value;
+      ui.aiDraft = { ...(ui.aiDraft || {}), [slot]: pid === provOf(slot).id ? null : pid }; render(); const f = $(`[data-action="ai-provider"][data-slot="${esc(slot)}"][data-value="${esc(pid)}"]`); if (f) f.focus(); break; }
     case 'ai-draft-cancel': ui.aiDraft = { ...(ui.aiDraft || {}), [btn.dataset.slot]: null }; render(); break;
     case 'ai-key-toggle': { const slot = btn.dataset.slot; aiKeyVisible[slot] = !aiKeyVisible[slot]; const inp = $(`#ai-${slot}-key`); if (inp) { inp.type = aiKeyVisible[slot] ? 'text' : 'password'; btn.setAttribute('aria-label', aiKeyVisible[slot] ? t('events.aiKey.hide') : t('events.aiKey.show')); btn.innerHTML = icon(aiKeyVisible[slot] ? 'x' : 'search', 'icon icon-sm'); } break; }
     case 'ai-key-remove': { const slot = btn.dataset.slot; const pv = provList(slot).find(x => x.id === btn.dataset.provider); if (!pv) break; const using = provOf(slot).id === pv.id;

@@ -1,5 +1,5 @@
 import { aiCfg, LLM_PROVIDERS, STT_PROVIDERS } from '../config/ai';
-import { isCli, REMOTE_HOST_LABEL, remoteTagNames } from '../config/defaults';
+import { isCli, remoteTagNames } from '../config/defaults';
 import { bundledWhisper, isDefaultWhisper, isDesktop, shownWhisperURL, whisperEndpoint, whisperOnDevice } from '../config/platform';
 import { detailsHtml } from '../core/details';
 import { esc } from '../core/dom';
@@ -137,15 +137,6 @@ export function removeKey(pid) {
   }
 }
 
-/** Câu báo khi Chỉ trên máy chặn model gửi dữ liệu ra ngoài (llmChat ném kind 'local-only'). HTML. */
-export function localOnlyText(model: string, provider = 'ollama') {
-  const to = provider === 'ollama' ? REMOTE_HOST_LABEL : (LLM_PROVIDERS.find(x => x.id === provider) || { name: provider }).name;
-  return t('ai.localOnly.blocked', { model: esc(model), dest: esc(to) });
-}
-/** Câu báo model Ollama remote đã bị bỏ chọn khi bật Chỉ trên máy (privacy.blockedModel). HTML. */
-export function blockedModelText(model: string) {
-  return t('ai.localOnly.deselected', { model: esc(model), host: REMOTE_HOST_LABEL });
-}
 /** Câu báo khi câu trả lời của model trên máy dừng giữa chừng (llmChat ném kind 'stream', 'incomplete', 'length', 'filtered', #85).
     Chuỗi rỗng nếu không phải các loại này. HTML. */
 export function streamErrorText(e, name = provOf('llm').name) {
@@ -169,7 +160,6 @@ export function llmErrorHtml(e) {
   if (e && e.cli) return cliErrorHtml(e);
   // Nhà cung cấp đám mây: tiến trình chính đã phân loại lỗi, câu tiếng Việt đặt ở ai/cloud.ts
   if (e && e.cloud) return `<p>${esc(e.message)}</p>`;
-  if (e && e.kind === 'local-only') return `<p>${localOnlyText(e.model, e.provider)}</p>`;
   // llmChat chặn trước khi gửi để Ollama không âm thầm cắt phần đầu lời thoại
   if (e && e.kind === 'ctx') return `<p>${t('ai.err.ctxTooLong', { tokens: e.tokens, max: e.max })}</p><p class="small">${t('ai.err.ctxFix')}</p>`;
   const cut = streamErrorText(e);

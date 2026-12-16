@@ -97,7 +97,7 @@ All channels are named `tawny:*`. The main process checks the sender of every me
 - **Local servers:** the main-process HTTP proxy only reaches `localhost`/`127.0.0.1` and refuses redirects. whisper-server listens on `127.0.0.1` behind a random request path per launch, because whisper.cpp answers any origin and has a `/load` endpoint.
 - **Packaged app hardening:** Electron fuses turn off `ELECTRON_RUN_AS_NODE`, `NODE_OPTIONS` and `--inspect`, and enforce a hash-checked `app.asar` (`electron-builder.yml`, checked by `scripts/check-packaged-launch.mjs`). `electron/launch-guard.ts` drops development switches and `TAWNY_*` variables.
 - **Child processes:** the helper and diarisation run with fixed arguments chosen by main; the helper exits when main's stdin closes.
-- **Cloud providers** are blocked while **Local only** is on (the default).
+- **Cloud providers** receive meeting content only when the user chooses one of their models. There is no app-wide block (#275).
 
 ## Build and packaging
 

@@ -7,7 +7,7 @@ import { expect, test, type Page } from '@playwright/test';
 import { editStore, launchApp, readStore, ROOT, type Launched } from './launch';
 
 /* #265 Chữ trên ảnh chụp màn hình vào bản tóm tắt. Ghi chú có ảnh chụp chưa đọc chữ; bấm Tóm tắt thì app đọc ảnh bằng tawny-helper,
-   lưu chữ vào ghi chú và gửi chữ (không gửi ảnh) tới Ollama giả trên 127.0.0.1. Chỉ trên máy đang bật.
+   lưu chữ vào ghi chú và gửi chữ (không gửi ảnh) tới Ollama giả trên 127.0.0.1.
    Chạy hai lần: helper giả (mọi máy macOS), và helper thật với ảnh chữ tiếng Việt (cần node scripts/build-native.mjs; CI không build nên bỏ qua). */
 
 const HELPER = path.join(ROOT, 'resources', 'native', 'tawny-helper');
@@ -63,7 +63,6 @@ async function summarize(env: Record<string, string>) {
   await page.evaluate(id => { location.hash = '#/note/' + id; }, NOTE);
   await page.locator('[data-action="enhance"]').first().click();
   await expect(page.locator('#view')).toContainText('Doanh thu đạt 128,4 tỷ đồng.', { timeout: 30_000 });
-  expect((await readStore(page)).settings.privacy.localOnly).toBe(true);
   expect(bodies).toHaveLength(1);
   expect(bodies[0]).not.toMatch(/"images"|iVBORw0KGgo/);
   const note = (await readStore(page)).notes.find((n: any) => n.id === NOTE);

@@ -10,7 +10,6 @@ import { enhance, enhancePair, enhanceReal, runSummary } from '../../src/ai/summ
 import { effectivePrompt } from '../../src/ai/prompts';
 import { versionsOf } from '../../src/ai/versions';
 import { aiCfg } from '../../src/config/ai';
-import { privCfg } from '../../src/config/privacy';
 import { replaceState, state, ui } from '../../src/core/state';
 import { fresh } from '../../src/data/store';
 import { closeModal } from '../../src/overlays/modal';
@@ -49,7 +48,7 @@ const note = () => { const n: any = state.notes.find(x => x.id === 'n-retro'); n
 const modalText = () => document.querySelector('#modal-root')!.textContent || '';
 const ok = (text: string): AiChatResult => ({ ok: true, text });
 
-beforeEach(() => { freezeTime(); mem.clear(); mountApp(); replaceState(fresh()); state.settings.onboarded = true; privCfg().localOnly = false; ui.noteTab = 'mine'; ui.viewVer = {}; history.replaceState(null, '', '#/note/n-retro'); });
+beforeEach(() => { freezeTime(); mem.clear(); mountApp(); replaceState(fresh()); state.settings.onboarded = true; ui.noteTab = 'mine'; ui.viewVer = {}; history.replaceState(null, '', '#/note/n-retro'); });
 afterEach(() => { delete (window as any).tawny; resetSecretsForTest(); vi.clearAllTimers(); vi.useRealTimers(); });
 
 describe('runSummary qua nhà cung cấp đám mây', () => {

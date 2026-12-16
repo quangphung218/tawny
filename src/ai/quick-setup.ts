@@ -1,7 +1,5 @@
 import { aiCfg, LLM_PROVIDERS, peekAI } from '../config/ai';
-import { isRemoteModel } from '../config/defaults';
 import { isDesktop } from '../config/platform';
-import { privCfg } from '../config/privacy';
 import { bridge } from '../platform/bridge';
 import { $, esc, icon } from '../core/dom';
 import { save } from '../data/save';
@@ -11,14 +9,11 @@ import { applyConnect, profileOf, testProvider } from './providers';
 /* =====================================================================
    CHỌN AI NHANH (#65): dò Ollama và LM Studio trên máy, liệt kê model, bấm một lần là dùng.
    Dùng ở bước AI của onboarding và ở hộp "Chưa có AI" khi tóm tắt. Chỉ gọi localhost (không gửi gì ra ngoài);
-   nhà cung cấp trên mạng cần tắt Chỉ trên máy và nhập key ở Model AI, nên ở đây chỉ có link sang đó.
+   nhà cung cấp trên mạng cần key ở Model AI, nên ở đây chỉ có link sang đó.
    ===================================================================== */
 const LOCAL_IDS = ['ollama', 'oai-local'];
 type Found = { id: string; name: string; ok: boolean; models: string[]; r?: any };
 export const quick: { checking: boolean; found: Found[] | null; seq: number } = { checking: false, found: null, seq: 0 };
-
-/** Model chọn được: Chỉ trên máy đang bật thì bỏ model Ollama chạy ở ollama.com (#92). */
-function usable(id: string, models: string[]) { return privCfg().localOnly ? models.filter(m => !isRemoteModel(peekAI(), id, m)) : models; }
 
 /** Dò hai nhà cung cấp trên máy. Chỉ giữ kết quả ở đây, không ghi cấu hình: chỉ khi người dùng chọn một model (pickQuick)
     thì kết quả của nhà cung cấp đó mới ghi vào pstatus như nút Kết nối (applyConnect). */
@@ -30,7 +25,7 @@ export async function probeLocal(onDone: () => void = refreshQuick) {
     const prof = profileOf(p, peekAI());
     let r: any;
     try { r = await testProvider('llm', p, prof); } catch { r = { ok: false }; }
-    return { id, name: p.name, ok: !!r.ok, models: r.ok && Array.isArray(r.models) ? usable(id, r.models) : [], r: r.ok ? r : undefined };
+    return { id, name: p.name, ok: !!r.ok, models: r.ok && Array.isArray(r.models) ? r.models : [], r: r.ok ? r : undefined };
   }));
   // Lần dò cũ về sau lần dò mới (bấm Thử lại liên tiếp): bỏ
   if (seq !== quick.seq) return;
@@ -47,7 +42,6 @@ export function pickQuick(id: string, model: string) {
   a.profiles[id] = { ...(a.profiles[id] || {}), model };
   a.llm.provider = id; a.llm.model = model; a.llm.key = ''; a.llm.endpoint = prof.endpoint;
   a.status.llm = a.pstatus[id] || null;
-  if (privCfg().blockedModel) delete privCfg().blockedModel;
   save(); return true;
 }
 

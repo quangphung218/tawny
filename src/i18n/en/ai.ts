@@ -60,8 +60,6 @@ export default {
   'pull.cloud': 'Your {provider} account has no usable models.',
   'connectFirst': 'Click Connect to load the model list',
   'modelGone': 'Model <code>{model}</code> is no longer in the list. Choose another model.',
-  'localOnly.blocked': 'Model <code>{model}</code> sends the transcript to {dest}, so it’s locked while Local only is on. Pick a model that runs on this computer in AI models, or turn off Local only.',
-  'localOnly.deselected': 'Model <code>{model}</code> runs on the {host} server, so it was deselected when Local only was turned on. Pick a model that runs on this computer, or turn off Local only to use it again.',
   'setup.install': 'Install Ollama',
   'setup.download': 'Download it at <a href="https://ollama.com/download" target="_blank" rel="noopener">ollama.com/download</a>.',
   'setup.pull': 'Download a model',

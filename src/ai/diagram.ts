@@ -6,13 +6,13 @@ import type { Note } from '../data/types';
 import { t } from '../i18n';
 import { onRawChanged } from '../media/view';
 import { llmChat } from './llm';
-import { localOnlyText, streamErrorText, unreachableText } from './providers';
+import { streamErrorText, unreachableText } from './providers';
 import { meetingLang, p } from './prompts';
 import { meetingContext, needLLMModel } from './summary';
 
 /* ---------- AI "Vẽ sơ đồ" (#58): model đang chọn vẽ một sơ đồ Mermaid từ lời thoại, ghi chú tay và tóm tắt ----------
-   Cùng nhà cung cấp và ngân sách ngữ cảnh như Hỏi đáp (ai/chat.ts): meetingContext cắt lời thoại dài, llmChat chặn Chỉ trên máy
-   và prompt vượt trần. Câu trả lời phải là khối mermaid parse được; sai cú pháp thì báo, không chèn gì vào ghi chú. */
+   Cùng nhà cung cấp và ngân sách ngữ cảnh như Hỏi đáp (ai/chat.ts): meetingContext cắt lời thoại dài, llmChat chặn
+   prompt vượt trần. Câu trả lời phải là khối mermaid parse được; sai cú pháp thì báo, không chèn gì vào ghi chú. */
 
 /** Ký tự lời thoại tối đa gửi model, như Hỏi đáp */
 export const DIAGRAM_CTX = 16000;
@@ -64,7 +64,6 @@ export function appendDiagram(n: Note, src: string) {
 /** Câu lỗi khi gọi model hỏng, cùng cách phân loại với Hỏi đáp (chatErrorHtml) */
 function reasonOf(err: any): string {
   if (err && err.cloud) return esc(err.message);
-  if (err && err.kind === 'local-only') return localOnlyText(err.model, err.provider);
   const s = streamErrorText(err); if (s) return s;
   if (err && err.kind === 'http') return t('ai.err.http', { status: err.status });
   if (err && err.kind === 'ctx') return t('ai.chat.ctx', { max: err.max });

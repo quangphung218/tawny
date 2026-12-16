@@ -1,4 +1,4 @@
-import { completeAI, defaultDetect, defaultRecCfg, dropRemoteModels, dropUntestedDefaultModel, ensurePrivacy, isCloud } from '../config/defaults';
+import { completeAI, defaultDetect, defaultRecCfg, dropUntestedDefaultModel, ensurePrivacy, isCloud } from '../config/defaults';
 import { completeShortcut, DEFAULT_SHORTCUT, OLD_DEFAULT_SHORTCUT } from '../config/shortcut';
 import { todayISO } from '../core/clock';
 import { deleteKey, hasKey, keysInKeychain, setKey } from '../platform/secrets';
@@ -9,7 +9,7 @@ import type { AppState } from './types';
 /* ---------- Phiên bản dữ liệu lưu ở localStorage ----------
    Mỗi migration nâng từ phiên bản `to - 1` lên `to`, chạy tuần tự. Dữ liệu không có schemaVersion là v0
    (prototype). Thêm phiên bản mới: tăng DATA_VERSION và thêm một mục vào cuối MIGRATIONS. */
-export const DATA_VERSION = 11;
+export const DATA_VERSION = 12;
 
 interface Migration { to: number; up(s: any): void }
 
@@ -111,15 +111,10 @@ export const MIGRATIONS: Migration[] = [
     up(s) { if (s.settings) s.settings.shortcut = completeShortcut(s.settings.shortcut); },
   },
   {
-    // v7 → v8 (#92): Chỉ trên máy đang bật mà Tóm tắt, Hỏi đáp hay hồ sơ Ollama đang chọn model Ollama chạy ở ollama.com
-    // (tên -cloud/:cloud): bỏ chọn, ghi privacy.blockedModel để báo người dùng chọn lại. Chỉ trên máy tắt thì giữ nguyên.
+    // v7 → v8 (#92): trước bỏ chọn model Ollama chạy ở ollama.com khi bật Chỉ trên máy. #275 bỏ công tắc đó:
+    // không bỏ chọn model nào nữa, giữ số phiên bản để dữ liệu v7 vẫn lên v8.
     to: 8,
-    up(s) {
-      const st = s.settings;
-      if (!st || !st.privacy || !st.privacy.localOnly || !st.ai) return;
-      completeAI(st.ai);
-      dropRemoteModels(st);
-    },
+    up() { /* không đổi gì */ },
   },
   {
     // v8 → v9 (#83): mặc định cũ ⌘⇧R trùng phím tải lại trang của trình duyệt. Máy còn mặc định cũ thì đổi sang ⌘⌥⇧R,
@@ -154,6 +149,15 @@ export const MIGRATIONS: Migration[] = [
       const out: Record<string, string> = {};
       if (mem && typeof mem === 'object' && !Array.isArray(mem)) for (const k of Object.keys(mem)) if (typeof mem[k] === 'string' && ids.has(mem[k])) out[k] = mem[k];
       s.settings.tplRecurring = out;
+    },
+  },
+  {
+    // v11 → v12 (#275): bỏ công tắc Chỉ trên máy. Xoá privacy.localOnly và privacy.blockedModel (model đã bỏ chọn khi bật công tắc);
+    // model người dùng chọn giữ nguyên, kể cả model đám mây, model Ollama chạy ở ollama.com và CLI agent.
+    to: 12,
+    up(s) {
+      const p = s.settings && s.settings.privacy;
+      if (p && typeof p === 'object') { delete p.localOnly; delete p.blockedModel; }
     },
   },
 ];

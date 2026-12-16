@@ -1,6 +1,5 @@
 import { mountApp } from './helpers/env';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { privCfg } from '../../src/config/privacy';
 import { replaceState, state, ui } from '../../src/core/state';
 import { fresh } from '../../src/data/store';
 import { initUpdates } from '../../src/desktop/updates';
@@ -67,7 +66,7 @@ describe('trang con #/settings/ai', () => {
     const st = { auto: true, mode: 'install', status: 'idle', current: '0.1.0' };
     (window as any).tawny = { platform: 'darwin', askMicrophone: async () => true, whisper: null,
       updates: { state: vi.fn(async () => st), setAuto: vi.fn(), check: vi.fn(), restart: vi.fn(), download: vi.fn(), onState: (cb: any) => { onState = cb; } } };
-    privCfg().localOnly = false; ui.aiDraft = { llm: 'openai' };
+    ui.aiDraft = { llm: 'openai' };
     go('#/settings/ai');
     initUpdates(); await Promise.resolve();
     const key = document.querySelector('#ai-llm-key') as HTMLInputElement;

@@ -1,7 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { LMSTUDIO_MODELS, OLLAMA_MODELS, SHORT_ID, chatCalls, enhancedTab, fakeServers, modal, noteOf, openApp, openNote, settingsOf, toastWith } from './helpers';
 
-// 10.9 Màn Model AI, khối Tóm tắt và hỏi đáp (slot llm). Sau onboarding: Ollama, chưa chọn model, Chỉ trên máy bật.
+// 10.9 Màn Model AI, khối Tóm tắt và hỏi đáp (slot llm). Sau onboarding: Ollama, chưa chọn model.
 // Không có model mặc định: ô Chọn model chỉ mở sau khi Kết nối được và lấy được danh sách model thật.
 // Test không mang mã ca kiểm hành vi ngoài CSV. AI-02, AI-04, AI-07 theo CSV nằm ở tests/e2e/audit/ai-onboarding.spec.ts.
 
@@ -140,7 +140,7 @@ test('AI-06 Lưu và dùng LM Studio: chọn model rồi lưu, thông báo "Đan
 });
 
 test('Model AI bản web,nhà cung cấp đám mây: Kết nối tắt kèm lý do Cần bản desktop; ô key che, Xoá key qua hộp xác nhận', async ({ page }) => {
-  await openApp(page, { settings: { privacy: { localOnly: false }, ai: { profiles: { openai: { key: 'sk-test-abcd1234' } } } } });
+  await openApp(page, { settings: { ai: { profiles: { openai: { key: 'sk-test-abcd1234' } } } } });
   await page.goto('/#/settings/ai');
   await card(page, 'openai').click();
 
@@ -163,32 +163,25 @@ test('Model AI bản web,nhà cung cấp đám mây: Kết nối tắt kèm lý 
   expect((await settingsOf(page)).ai.profiles.openai.key).toBeUndefined();
 });
 
-test('AI-08 OpenAI khi Chỉ trên máy bật: Huỷ thì không đổi gì; "Tắt và chọn" thì tắt Chỉ trên máy và chọn OpenAI', async ({ page }) => {
+// AI-08 khác CSV (docs/spec/ca-kiem-thu.csv): #275 bỏ công tắc Chỉ trên máy. Model người dùng chọn là đủ, không khoá, không hộp hỏi.
+test('AI-08 (#275) OpenAI chọn được ngay: không công tắc Chỉ trên máy, không khoá, không hộp hỏi', async ({ page }) => {
   await openApp(page);
   await page.goto('/#/settings/ai');
-  const localOnly = page.locator('[data-key="privacy.localOnly"]');
-  await expect(localOnly).toBeChecked();
-  await expect(card(page, 'openai')).toHaveClass(/is-locked/);
-  await expect(card(page, 'openai')).toContainText('Locked');
-
-  // Lần 1: Huỷ
-  await card(page, 'openai').click();
-  await expect(modal(page).locator('#modal-title')).toHaveText('Turn off Local only?');
-  await expect(modal(page)).not.toContainText(/simulated/i);
-  await modal(page).locator('.modal-foot button', { hasText: 'Cancel' }).click();
-  await expect(page.locator('#modal-root')).toBeEmpty();
-  await expect(localOnly).toBeChecked();
-  await expect(card(page, 'openai')).toHaveClass(/is-locked/);
-  await expect(card(page, 'openai')).toHaveAttribute('aria-checked', 'false');
   await expect(card(page, 'ollama')).toHaveAttribute('aria-checked', 'true');
-  expect((await settingsOf(page)).privacy.localOnly).toBe(true);
-
-  // Lần 2: Tắt và chọn
-  await card(page, 'openai').click();
-  await modal(page).locator('[data-action="confirm-ok"]').click();
-  await expect(page.locator('#modal-root')).toBeEmpty();
-  await expect(localOnly).not.toBeChecked();
-  await expect(card(page, 'openai')).toHaveAttribute('aria-checked', 'true');
+  await expect(page.locator('[data-key="privacy.localOnly"]')).toHaveCount(0);
+  await expect(page.locator('.local-bar')).toHaveCount(0);
   await expect(card(page, 'openai')).not.toHaveClass(/is-locked/);
-  expect((await settingsOf(page)).privacy.localOnly).toBe(false);
+  await expect(card(page, 'openai')).not.toContainText('Locked');
+
+  await card(page, 'openai').click();
+  await expect(page.locator('#modal-root')).toBeEmpty();
+  await expect(card(page, 'openai')).toHaveAttribute('aria-checked', 'true');
+  await expect(slot(page).locator('#ai-llm-key')).toBeVisible();
+  expect((await settingsOf(page)).privacy || {}).not.toHaveProperty('localOnly');
+
+  // Trang Cài đặt cũng không còn công tắc
+  await page.goto('/#/settings');
+  await expect(page.locator('#s-ai')).toBeVisible();
+  await expect(page.locator('[data-key="privacy.localOnly"]')).toHaveCount(0);
+  await expect(page.locator('#s-ai')).not.toContainText('Local only');
 });

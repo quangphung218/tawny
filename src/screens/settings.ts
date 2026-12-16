@@ -2,15 +2,14 @@ import { diarizeStatusHtml } from '../desktop/diarize-models';
 import { llmLabel, sttLabel } from '../ai/providers';
 import { cal, type CalState } from '../calendar/sync';
 import { rem, remHint, remindersAvailable, type RemState } from '../reminders/sync';
-import { aiCfg } from '../config/ai';
 import type { NotePaper } from '../data/types';
-import { dropRemoteModels, NOTE_PAPERS, notePaper, REMOTE_HOST_LABEL } from '../config/defaults';
+import { NOTE_PAPERS, notePaper } from '../config/defaults';
 import { detectCfg } from '../config/detect';
 import { acceleratorKeys, DEFAULT_SHORTCUT } from '../config/shortcut';
 import { shortcutCfg, shortcutUi } from '../desktop/shortcut';
 import { desktopOs, isDesktop, macOnlyHidden, noSystemAudio } from '../config/platform';
 import { hasUpdates, updatesSectionHtml } from '../desktop/updates';
-import { isCloud, privCfg } from '../config/privacy';
+import { privCfg } from '../config/privacy';
 import { consentShown, recCfg } from '../config/recording';
 import { $, $$, esc, icon, IS_MAC, MOD_LABEL } from '../core/dom';
 import { fmtBytes } from '../core/format';
@@ -261,15 +260,7 @@ export async function fillStorage() {
   els.forEach(el => { if (el.textContent !== txt) el.textContent = txt; });
 }
 
-/* ---------- Chỉ trên máy: luồng dữ liệu và đồng ý ---------- */
-export function enforceLocal() {
-  const ai = aiCfg(); let moved = false;
-  if (isCloud('stt', ai.stt.provider)) { ai.stt.provider = 'browser'; ai.stt.model = 'Mặc định'; ai.stt.endpoint = ''; moved = true; }
-  if (isCloud('llm', ai.llm.provider)) { ai.llm.provider = 'ollama'; ai.llm.model = ''; ai.llm.endpoint = 'http://localhost:11434'; moved = true; }
-  // Model Ollama chạy ở ollama.com (#92): bỏ chọn, ô model ở Model AI và hộp Tóm tắt nói lý do (privacy.blockedModel)
-  const dropped = dropRemoteModels(state.settings);
-  if (moved || dropped) { save(); toast(dropped ? t('settings.local.dropped', { model: esc(dropped), host: REMOTE_HOST_LABEL }) : t('settings.local.moved'), 'info', dropped ? 5000 : 3000); }
-}
+/* ---------- Lưu trữ lâu dài ---------- */
 export async function askPersist(silent) {
   if (!navigator.storage || !navigator.storage.persist) { if (!silent) toast(t('settings.persist.unsupported'), 'error', 3500); return false; }
   let ok = false; try { ok = (await navigator.storage.persisted()) || (await navigator.storage.persist()); } catch (e) { ok = false; }
@@ -306,7 +297,7 @@ export function policyItems() {
     [t('settings.policy.localTitle'), t('settings.policy.localBody')],
     [t('settings.policy.micTitle'), t('settings.policy.micBody')],
     [t('settings.policy.speechTitle'), p.cloudSpeech === 'always' ? t('settings.policy.speechAlways') : p.cloudSpeech === 'never' ? t('settings.policy.speechNever') : t('settings.policy.speechAsk')],
-    [t('settings.policy.cloudTitle'), p.localOnly ? t('settings.policy.cloudLocked') : t('settings.policy.cloudOpen')],
+    [t('settings.policy.cloudTitle'), t('settings.policy.cloudBody')],
     [t('settings.policy.keyTitle'), keysInKeychain() ? t('settings.policy.keyKeychain') : isDesktop() ? t('settings.policy.keyDesktop') : t('settings.policy.keyWeb')],
     [t('settings.policy.peopleTitle'), t('settings.policy.peopleBody')],
     [t('settings.policy.deleteTitle'), t(isDesktop() ? 'settings.policy.deleteDesktop' : 'settings.policy.deleteWeb', { days: days || 0 })],

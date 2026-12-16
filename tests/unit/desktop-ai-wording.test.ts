@@ -2,7 +2,6 @@ import { mountApp } from './helpers/env';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { corsHelp } from '../../src/ai/providers';
 import { aiCfg } from '../../src/config/ai';
-import { privCfg } from '../../src/config/privacy';
 import { replaceState, ui } from '../../src/core/state';
 import { fresh } from '../../src/data/store';
 import { resetSecretsForTest } from '../../src/platform/secrets';
@@ -21,7 +20,7 @@ function desktop({ keychain = true, whisper = { endpoint: BUNDLED } as { endpoin
 const WEB_ONLY = /trình duyệt|browser|index\.html|Chrome|CORS|OLLAMA_ORIGINS/i;
 const BROWSER = /trình duyệt|browser/i;
 const text = (html: string) => { const d = document.createElement('div'); d.innerHTML = html; return d.textContent || ''; };
-const withCloudLlm = () => { privCfg().localOnly = false; ui.aiDraft = { llm: 'openai' }; };
+const withCloudLlm = () => { ui.aiDraft = { llm: 'openai' }; };
 
 beforeEach(() => { replaceState(fresh()); mountApp(); });
 afterEach(() => { delete (window as any).tawny; resetSecretsForTest(); ui.aiDraft = undefined; });

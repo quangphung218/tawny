@@ -1,4 +1,4 @@
-import { applyConnect, blockedModelText, endpointHint, isLocalLLM, llmLabel, modelLock, profileOf, provList, provOf, sttLabel, testProvider } from '../ai/providers';
+import { applyConnect, endpointHint, isLocalLLM, llmLabel, modelLock, profileOf, provList, provOf, sttLabel, testProvider } from '../ai/providers';
 import { aiCfg, peekAI } from '../config/ai';
 import { effectivePrompt, isDefaultPrompt } from '../ai/prompts';
 import { CLI_DEFAULT_MODEL, isCli, isRemoteModel, REMOTE_HOST_LABEL } from '../config/defaults';
@@ -20,7 +20,7 @@ import { models, onModels } from '../desktop/model-status';
 import { agentsAvailable, agentsSection } from '../agents/view';
 import { diarizeStatusHtml } from '../desktop/diarize-models';
 
-/* ---------- Chỉ trên máy: luồng dữ liệu ---------- */
+/* ---------- Luồng dữ liệu của nhà cung cấp ---------- */
 const flowBadges = () => ({ local: ['badge-done', t('aiScreen.flow.local')], cloud: ['badge-raw', t('aiScreen.flow.cloud')], mixed: ['badge-soon', t('aiScreen.flow.mixed')] });
 function flowBadge(flow) { const FLOW = flowBadges(); const [c, txt] = FLOW[flow] || FLOW.cloud; return `<span class="badge flow-badge ${esc(c)}">${txt}</span>`; }
 
@@ -73,12 +73,11 @@ function modelSelect(id, name, p, lock, st, cur, found) {
   }
   // Model đã chọn không còn trong danh sách: bỏ chọn, cảnh báo ngay trong ô
   const gone = cur && !found.includes(cur) ? cur : '';
-  // Model Ollama chạy ở ollama.com (#92): ghi rõ gửi ra ngoài; Chỉ trên máy đang bật thì không chọn được
-  const lo = privCfg().localOnly; const remote = m => isRemoteModel(aiCfg(), p.id, m);
-  const blocked = lo && p.id === 'ollama' && !cur ? privCfg().blockedModel : '';
-  const warn = gone ? t('aiScreen.modelGone', { model: esc(gone) }) : blocked ? blockedModelText(blocked) : lock.reason;
-  const label = m => remote(m) ? m + t('aiScreen.remoteSuffix', { host: REMOTE_HOST_LABEL }) + (lo ? t('aiScreen.lockedSuffix') : '') : isCli(p.id) && m === CLI_DEFAULT_MODEL ? t('aiScreen.cliDefault') : m;
-  return `<select class="input" id="${esc(id)}" name="${esc(name)}"${warn ? ` aria-describedby="${esc(hid)}"` : ''}><option value="">${t('aiScreen.pickModel')}</option>${found.map(m => `<option value="${esc(m)}" ${m === cur ? 'selected' : ''}${lo && remote(m) ? ' disabled' : ''}>${esc(label(m))}</option>`).join('')}</select>${warn ? `<div class="ai-err ai-model-warn" id="${esc(hid)}">${icon('alert', 'icon icon-sm')}<span>${warn}</span></div>` : ''}`;
+  // Model Ollama chạy ở ollama.com (#92): ghi rõ gửi ra ngoài ngay trong tên, vẫn chọn được (#275)
+  const remote = m => isRemoteModel(aiCfg(), p.id, m);
+  const warn = gone ? t('aiScreen.modelGone', { model: esc(gone) }) : lock.reason;
+  const label = m => remote(m) ? m + t('aiScreen.remoteSuffix', { host: REMOTE_HOST_LABEL }) : isCli(p.id) && m === CLI_DEFAULT_MODEL ? t('aiScreen.cliDefault') : m;
+  return `<select class="input" id="${esc(id)}" name="${esc(name)}"${warn ? ` aria-describedby="${esc(hid)}"` : ''}><option value="">${t('aiScreen.pickModel')}</option>${found.map(m => `<option value="${esc(m)}" ${m === cur ? 'selected' : ''}>${esc(label(m))}</option>`).join('')}</select>${warn ? `<div class="ai-err ai-model-warn" id="${esc(hid)}">${icon('alert', 'icon icon-sm')}<span>${warn}</span></div>` : ''}`;
 }
 /** Số model sau khi Kết nối: nhà cung cấp chạy trên máy tách model chạy ở ollama.com ra (#92), không gọi chúng là "trên máy" */
 function modelCount(p, found: string[]) {
@@ -101,7 +100,7 @@ export function llmDataNote() {
 export function renderAI() {
   // CLI agent (#213): dò lúc mở màn này lần đầu (dùng chung kết quả dò với Agent trên máy), xong thì vẽ lại để hiện thẻ CLI
   if (cliBridge() && !cliListed()) void loadCli().then(l => { if (l.length && aiPage()) render(); });
-  const cfg = aiCfg(); const lo = privCfg().localOnly; const rc = recCfg();
+  const cfg = aiCfg(); const rc = recCfg();
   const advChangedFor = slot => slot === 'stt' ? (!!rc.vocab || privCfg().cloudSpeech !== 'ask') : (!!(cfg.llm.chat && cfg.llm.chat.on) || Number(cfg.llm.temperature) !== 0.3 || !isDefaultPrompt(cfg.llm.prompt));
   const advOpenFor = slot => (ui.aiAdv && ui.aiAdv[slot] !== undefined) ? ui.aiAdv[slot] : advChangedFor(slot);
   const slotHtml = (slot, title, sub) => {
@@ -123,7 +122,7 @@ export function renderAI() {
       <div class="ai-slot-head"><div class="od-stack" style="--od-gap:2px"><h2 id="ai-${esc(slot)}-title">${title}</h2><span class="small muted">${sub}</span></div>
         <span class="od-stack" style="--od-gap:4px;align-items:flex-end"><span aria-live="polite"${p.id === 'local-stt' ? ' id="ai-stt-status"' : ''}>${aiStatusBadge(st, checking, p.id === 'local-stt' && bundledReady(prof.endpoint))}</span>${isActive ? '' : `<span class="small muted od-nowrap">${t('aiScreen.notApplied')}</span>`}</span></div>
       <ol class="ai-steps"><li><strong>${t('aiScreen.chooseProvider')}</strong></li></ol>
-      <div class="provider-grid" role="radiogroup" aria-label="${t('aiScreen.providerGroup', { title })}">${list.map(x => `<button type="button" class="option-card ${x.id === p.id ? 'is-selected' : ''} ${lo && x.flow === 'cloud' ? 'is-locked' : ''}" role="radio" aria-checked="${x.id === p.id}" data-action="ai-provider" data-slot="${esc(slot)}" data-value="${esc(x.id)}"><strong>${x.name}${x.id === active.id ? ` <span class="in-use-tag">${t('aiScreen.inUseTag')}</span>` : ''}</strong><span>${x.desc}</span>${lo && x.flow === 'cloud' ? `<span class="badge flow-badge badge-later">${icon('lock-open', 'icon icon-xs')}${t('aiScreen.locked')}</span>` : flowBadge(x.flow)}</button>`).join('')}</div>
+      <div class="provider-grid" role="radiogroup" aria-label="${t('aiScreen.providerGroup', { title })}">${list.map(x => `<button type="button" class="option-card ${x.id === p.id ? 'is-selected' : ''}" role="radio" aria-checked="${x.id === p.id}" data-action="ai-provider" data-slot="${esc(slot)}" data-value="${esc(x.id)}"><strong>${x.name}${x.id === active.id ? ` <span class="in-use-tag">${t('aiScreen.inUseTag')}</span>` : ''}</strong><span>${x.desc}</span>${flowBadge(x.flow)}</button>`).join('')}</div>
       <form class="ai-form" data-form="ai" data-slot="${esc(slot)}" data-provider="${esc(p.id)}" novalidate>
         ${p.id === 'browser' ? '' : `<ol class="ai-steps" start="2"><li><strong>${t('aiScreen.connect.button')}</strong></li></ol>`}
         ${p.key ? `<div class="field" data-field="key"><label for="ai-${esc(slot)}-key">API key${prof.hasKey ? '' : '<span class="req" aria-hidden="true">*</span>'}</label><div class="key-row"><input class="input" id="ai-${esc(slot)}-key" name="key" type="${aiKeyVisible[slot] ? 'text' : 'password'}" value="" autocomplete="off"${prof.hasKey ? '' : ' aria-required="true"'} aria-describedby="ai-${esc(slot)}-key-hint ai-${esc(slot)}-key-err" placeholder="${prof.hasKey ? t('aiScreen.key.saved', { mask: esc(keyMask(aiCfg().profiles, p.id)) }) : t('aiScreen.key.paste', { provider: esc(p.name) })}"><button type="button" class="btn btn-icon" data-action="ai-key-toggle" data-slot="${esc(slot)}" aria-label="${aiKeyVisible[slot] ? t('aiScreen.key.hide') : t('aiScreen.key.show')}">${icon(aiKeyVisible[slot] ? 'x' : 'search', 'icon icon-sm')}</button>${prof.hasKey ? `<button type="button" class="btn" data-action="ai-key-remove" data-slot="${esc(slot)}" data-provider="${esc(p.id)}">${icon('trash', 'icon icon-sm')}${t('aiScreen.key.remove')}</button>` : ''}</div><span class="hint" id="ai-${esc(slot)}-key-hint">${prof.hasKey ? `${esc(prof.hint)}. ` : keyUnreadable(p.id) ? `<strong data-key-unreadable>${t('aiScreen.key.unreadable')}</strong> ` : ''}${keysInKeychain() ? t('aiScreen.key.keychain') : isDesktop() ? t('aiScreen.key.desktop') : t('aiScreen.key.web')}</span><span class="error" id="ai-${esc(slot)}-key-err">${icon('alert', 'icon icon-sm')}<span data-key-err>${t('aiScreen.key.required', { provider: esc(p.name) })}</span></span></div>` : ''}
@@ -153,7 +152,6 @@ export function renderAI() {
   const note = llmDataNote();
   return `<section class="screen" aria-labelledby="ai-title">
     <div class="screen-head"><div class="od-stack"><a class="btn btn-sm btn-ghost crumb-back back-link" href="#/settings#ai">${icon('back', 'icon icon-sm')}${t('shell.nav.settings')}</a><h1 id="ai-title">${t('common.aiModels')}</h1><p class="muted">${t('aiScreen.lead')}</p></div></div>
-    <div class="card local-bar"><label class="switch"><input type="checkbox" data-action="setting-toggle" data-key="privacy.localOnly" ${lo ? 'checked' : ''}><span class="track"></span><span class="sw-text"><strong>${t('aiScreen.localOnly.title')}</strong><span>${lo ? t('aiScreen.localOnly.on') : t('aiScreen.localOnly.off')}</span></span></label></div>
     ${note ? `<p class="small muted ai-data-note" data-ai-note>${icon('info', 'icon icon-sm')}<span>${note}</span></p>` : ''}
     <div class="ai-grid">${slotHtml('stt', t('aiScreen.slot.sttTitle'), t('aiScreen.slot.sttSub'))}${slotHtml('llm', t('aiScreen.slot.llmTitle'), t('aiScreen.slot.llmSub'))}</div>
     ${agentsSection()}
@@ -172,11 +170,10 @@ type RowFn = (title: string, hint: string, control: string) => string;
 type SwFn = (key: string, label: string, hint: string, checked: boolean) => string;
 type SelFn = (id: string, key: string, label: string, opts: [string | number, string][], cur: unknown) => string;
 export function aiSectionHtml(sw: SwFn, row: RowFn, sel: SelFn, language: string) {
-  const cfg = aiCfg(); const lo = privCfg().localOnly; const rc = recCfg(); const note = llmDataNote();
+  const cfg = aiCfg(); const rc = recCfg(); const note = llmDataNote();
   const chat = cfg.llm.chat && cfg.llm.chat.on && cfg.llm.chat.model ? ` · ${t('settings.ai.chatModel', { model: esc(cfg.llm.chat.model) })}` : '';
   const line = (label: string, slot: 'stt' | 'llm') => `<span class="ai-row-hint"><span>${label}</span>${slotStatus(slot)}</span>`;
   return `<section class="card settings-section" id="s-ai"><h2>${icon('sparkles')}${t('common.aiModels')}</h2>
-    <div class="settings-row">${sw('privacy.localOnly', t('aiScreen.localOnly.title'), lo ? t('aiScreen.localOnly.on') : t('aiScreen.localOnly.off'), lo)}</div>
     <div class="settings-row" data-ai-row="stt"><div class="od-field"><strong>${t('settings.ai.stt')}</strong>${line(esc(sttLabel()), 'stt')}</div><div class="od-fixed">${sel('lang-select', 'language', t('settings.transcript.langLabel'), [['vi', LANGUAGE_NAMES.vi], ['en', LANGUAGE_NAMES.en], ['auto', t('settings.transcript.langAuto')]], language)}</div></div>
     <div class="settings-row" data-ai-row="llm"><div class="od-field"><strong>${t('settings.ai.llm')}</strong>${line(esc(llmLabel()) + chat, 'llm')}${note ? `<span class="small ai-row-note" data-ai-note>${icon('info', 'icon icon-sm')}${note}</span>` : ''}</div></div>
     ${isDesktop() ? `<div class="settings-row">${sw('recording.diarizeLocal', t('settings.transcript.diarizeTitle'), t('settings.transcript.diarizeHint'), rc.diarizeLocal)}${rc.diarizeLocal ? diarizeStatusHtml() : ''}</div>` : ''}
@@ -214,10 +211,6 @@ export function saveAIForm(f) {
     toast(f.model && !f.model.disabled ? t('aiScreen.toast.pickModel') : needsDesktop(p) ? t('aiScreen.needsDesktop', { provider: esc(p.name) }) : t('aiScreen.toast.connectFirst'), 'error', 3500);
     focusModel(f, slot); return false;
   }
-  // Chỉ trên máy (#92): không lưu model Ollama chạy ở ollama.com, kể cả model Hỏi đáp
-  const chatPick = f.chatOn && f.chatOn.checked && f.chatModel ? f.chatModel.value.trim() : '';
-  const out = [prof.model, chatPick].find(m => isRemoteModel(aiCfg(), p.id, m));
-  if (privCfg().localOnly && out) { toast(t('aiScreen.toast.remoteBlocked', { model: esc(out), host: REMOTE_HOST_LABEL }), 'error', 4500); focusModel(f, slot); return false; }
   keepProfile(p, prof);
   // Desktop: key chỉ nằm trong Keychain, không chép vào cấu hình lưu ở localStorage
   c.provider = p.id; c.model = prof.model; c.key = keysInKeychain() ? '' : profileOf(p).key; c.endpoint = keptEndpoint(p, prof.endpoint);
@@ -226,7 +219,6 @@ export function saveAIForm(f) {
   if (f.prompt) c.prompt = isDefaultPrompt(f.prompt.value) ? '' : f.prompt.value.trim();
   if (f.chatOn) c.chat = { on: f.chatOn.checked && !!(f.chatModel && f.chatModel.value.trim()), model: f.chatModel ? f.chatModel.value.trim() : '' };
   aiCfg().status[slot] = aiCfg().pstatus[p.id] || null;
-  if (slot === 'llm' && c.model) delete privCfg().blockedModel;
   ui.aiDraft = { ...(ui.aiDraft || {}), [slot]: null };
   // Đã lưu: ô theo giá trị vừa lưu (bỏ khoảng trắng, prompt trống về mặc định), ô key trống
   settle(f.key, ''); settle(f.endpoint, c.endpoint); settle(f.prompt, effectivePrompt(c.prompt, getLocale()));

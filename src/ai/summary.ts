@@ -2,7 +2,7 @@ import { aiCfg, LLM_PROVIDERS } from '../config/ai';
 import { isCloud, isRemoteModel, REMOTE_HOST_LABEL } from '../config/defaults';
 import { $, esc, icon } from '../core/dom';
 import { fmtDate, fmtTimer } from '../core/format';
-import { state, ui } from '../core/state';
+import { ui } from '../core/state';
 import { toast } from '../core/toast';
 import { allLocales, t } from '../i18n';
 import { folders } from '../data/folders';
@@ -17,7 +17,7 @@ import { folderSuggestAnnounce } from '../screens/folder-suggest';
 import { mascot } from '../shell/widgets';
 import { attachTimes, lineTime, parseTimePrefix } from '../transcript/times';
 import { CHARS_PER_TOKEN, llmChat, type LlmError, PROMPT_CHARS_MAX, REPLY_TOKENS } from './llm';
-import { blockedModelText, llmErrorHtml, localOnlyText, streamErrorText } from './providers';
+import { llmErrorHtml, streamErrorText } from './providers';
 import { shotsReady } from '../media/ocr';
 import { folderPromptRule, suggestionFrom } from './folder-suggest';
 import { effectivePrompt, meetingLang, outputRule, p } from './prompts';
@@ -36,9 +36,7 @@ const promptRoom = () => PROMPT_CHARS_MAX - REPLY_TOKENS * CHARS_PER_TOKEN;
     Trả true khi đã chặn (dùng cho Tóm tắt và Hỏi đáp). */
 export function needLLMModel(): boolean {
   if (aiCfg().llm.model) return false;
-  // Model cũ bị bỏ chọn vì Chỉ trên máy (#92, data/migrate.ts v8, enforceLocal): nói lý do trước
-  const blocked = state.settings.privacy && state.settings.privacy.localOnly ? state.settings.privacy.blockedModel : '';
-  openModal({ title: t('ai.pickModel.title'), size: '', body: `${blocked ? `<p>${blockedModelText(blocked)}</p>` : ''}<p>${t('ai.pickModel.body')}</p>`,
+  openModal({ title: t('ai.pickModel.title'), size: '', body: `<p>${t('ai.pickModel.body')}</p>`,
     foot: `<button class="btn" data-action="close-modal">${t('common.close')}</button><a class="btn btn-primary" href="#/settings/ai" data-action="close-modal">${icon('settings', 'icon icon-sm')}${t('common.openAiModels')}</a>` });
   return true;
 }
@@ -64,11 +62,10 @@ export function enhance(noteId, opts: Record<string, any> = {}): boolean {
 /** Ghi chú đã có bản tóm tắt không phải tóm tắt nhanh (bản AI, hay bản có sẵn của dữ liệu mẫu) */
 export function hasAiSummary(n) { return !!(n.enhanced && !isLocalSummary(n.enhanced)) || versionsOf(n).some(v => v.provider !== LOCAL_PROVIDER && !(v.id === n.vActive && isLocalSummary(n.enhanced))); }
 
-/** Hộp khi chưa chọn model tóm tắt: chọn model trên máy tại chỗ (quick-setup.ts) hoặc tóm tắt nhanh. Giữ câu lý do của Chỉ trên máy (#92). */
+/** Hộp khi chưa chọn model tóm tắt: chọn model trên máy tại chỗ (quick-setup.ts) hoặc tóm tắt nhanh. */
 export function noAiModal(n) {
-  const blocked = state.settings.privacy && state.settings.privacy.localOnly ? state.settings.privacy.blockedModel : '';
   const local = canSummarizeLocally(n);
-  openModal({ title: t('ai.noAi.title'), size: '', body: `${blocked ? `<p>${blockedModelText(blocked)}</p>` : ''}<p>${t('ai.noAi.body')}</p><div class="ai-quick" id="ai-quick">${quickHtml(true)}</div>`,
+  openModal({ title: t('ai.noAi.title'), size: '', body: `<p>${t('ai.noAi.body')}</p><div class="ai-quick" id="ai-quick">${quickHtml(true)}</div>`,
     foot: `${local ? `<button class="btn" data-action="sum-local" data-note="${esc(n.id)}">${icon('notes', 'icon icon-sm')}${t('ai.local.use')}</button>` : ''}<button class="btn btn-primary" data-action="sum-after-pick" data-note="${esc(n.id)}"${aiCfg().llm.model ? '' : ' aria-disabled="true"'}>${icon('sparkles', 'icon icon-sm')}${t('ai.noAi.summarize')}</button>` });
   const after = () => { refreshQuick(); const b = $('[data-action="sum-after-pick"]'); if (b) { if (aiCfg().llm.model) b.removeAttribute('aria-disabled'); else b.setAttribute('aria-disabled', 'true'); } };
   if (autoProbe()) void probeLocal(after);
@@ -260,7 +257,7 @@ export async function enhanceReal(n, use, opts: Record<string, any> = {}) {
     notifyDone(n, 'summaryFail');
     const kept = err.kept || 0;
     // Lỗi ctx chưa gửi request nào: model vẫn kết nối được
-    if (err.kind !== 'json' && err.kind !== 'ctx' && err.kind !== 'local-only') { markLLM(use, { ok: false, error: err.cloud ? t('ai.sum.fail', { reason: esc(err.message) }) : streamErrorText(err, pname) ? t('ai.sum.fail', { reason: streamErrorText(err, pname) }) : err.kind === 'http' ? t('ai.sum.failHttp', { status: err.status ?? '' }) : t('ai.sum.failNet', { url: esc(useBase(use)) }) }); save(); }
+    if (err.kind !== 'json' && err.kind !== 'ctx') { markLLM(use, { ok: false, error: err.cloud ? t('ai.sum.fail', { reason: esc(err.message) }) : streamErrorText(err, pname) ? t('ai.sum.fail', { reason: streamErrorText(err, pname) }) : err.kind === 'http' ? t('ai.sum.failHttp', { status: err.status ?? '' }) : t('ai.sum.failNet', { url: esc(useBase(use)) }) }); save(); }
     if (opts.quiet) { toast(`${t('ai.sum.failTitle')} · ${esc(n.title)}`, 'error', 8000); return; }
     openModal({ title: t('ai.sum.failTitle'), body: `${kept ? `<p class="small">${t('ai.sum.keptParts', { kept, total: err.chunks ?? kept })}</p>` : ''}${err.kind === 'json' ? `<p>${t('ai.sum.badJson')}</p>${err.text ? `<pre class="w-err">${esc(err.text.slice(0, 300))}</pre>` : ''}` : llmErrorHtml(err)}`,
       foot: `<a class="btn" href="#/settings/ai" data-action="close-modal">${icon('settings', 'icon icon-sm')}${t('common.openAiModels')}</a>${canSummarizeLocally(n) ? `<button class="btn" data-action="sum-local" data-note="${esc(n.id)}">${icon('notes', 'icon icon-sm')}${t('ai.local.use')}</button>` : ''}<button class="btn btn-primary" data-action="ver-redo-run" data-note="${esc(n.id)}" data-provider="${esc(use.provider)}" data-model="${esc(use.model)}">${icon('refresh', 'icon icon-sm')}${kept ? t('ai.sum.continue') : t('common.retry')}</button>` });
@@ -301,7 +298,7 @@ export async function enhancePair(n, uses) {
     const el = $('#pair-' + k); if (!el) return;
     const r = results[k];
     if (r.status === 'fulfilled') el.innerHTML = `<strong class="od-truncate">${esc(labelOf(u))}</strong><span class="small pair-ok">${icon('check', 'icon icon-sm')}${t('ai.pair.ok', { count: r.value.e.actions.length })}</span>`;
-    else { const err = r.reason || {}; const why = err.kind === 'json' ? t('ai.pair.badJson') : err.cloud ? esc(err.message) : err.kind === 'local-only' ? localOnlyText(err.model, err.provider) : err.kind === 'ctx' ? t('ai.pair.ctx') : streamErrorText(err, labelOf(u)) ? streamErrorText(err, labelOf(u)) : err.kind === 'http' ? t('ai.pair.http', { status: err.status }) : t('ai.pair.net'); el.innerHTML = `<strong class="od-truncate">${esc(labelOf(u))}</strong><span class="small pair-err">${icon('alert', 'icon icon-sm')}${why}${err.kept ? ' ' + t('ai.pair.kept', { kept: err.kept, total: err.chunks }) : ''}</span><button class="btn btn-sm" data-action="ver-redo-run" data-note="${esc(n.id)}" data-provider="${esc(u.provider)}" data-model="${esc(u.model)}">${icon('refresh', 'icon icon-sm')}${err.kept ? t('ai.sum.continue') : t('ai.sum.rerun')}</button>`; }
+    else { const err = r.reason || {}; const why = err.kind === 'json' ? t('ai.pair.badJson') : err.cloud ? esc(err.message) : err.kind === 'ctx' ? t('ai.pair.ctx') : streamErrorText(err, labelOf(u)) ? streamErrorText(err, labelOf(u)) : err.kind === 'http' ? t('ai.pair.http', { status: err.status }) : t('ai.pair.net'); el.innerHTML = `<strong class="od-truncate">${esc(labelOf(u))}</strong><span class="small pair-err">${icon('alert', 'icon icon-sm')}${why}${err.kept ? ' ' + t('ai.pair.kept', { kept: err.kept, total: err.chunks }) : ''}</span><button class="btn btn-sm" data-action="ver-redo-run" data-note="${esc(n.id)}" data-provider="${esc(u.provider)}" data-model="${esc(u.model)}">${icon('refresh', 'icon icon-sm')}${err.kept ? t('ai.sum.continue') : t('ai.sum.rerun')}</button>`; }
   });
   const ttl = $('#process-title'); if (ttl) ttl.textContent = ok[0] || ok[1] ? t('ai.pair.oneDone') : t('ai.pair.noneDone');
   const mc = $('.modal .mascot'); if (mc) { mc.classList.remove('mascot--processing'); mc.classList.add(ok[0] || ok[1] ? 'mascot--done' : 'mascot--idle'); }

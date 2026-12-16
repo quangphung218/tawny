@@ -83,7 +83,7 @@ describe('config: tạo nhóm cấu hình còn thiếu', () => {
 
   it('recCfg, privCfg, detectCfg điền mặc định', () => {
     expect(recCfg().consentText).toBe(DEFAULT_CONSENT);
-    expect(privCfg()).toEqual({ localOnly: true, cloudSpeech: 'ask', persistAsked: false });
+    expect(privCfg()).toEqual({ cloudSpeech: 'ask', persistAsked: false });
     expect(detectCfg().lead).toBe(15);
     expect(state.settings.ai!.llm.provider).toBe('ollama');
   });
@@ -95,11 +95,11 @@ describe('config: tạo nhóm cấu hình còn thiếu', () => {
     expect(r.maxMin).toBe(180);
   });
 
-  it('privCfg chuyển nhà cung cấp đám mây về chạy trên máy', () => {
+  it('privCfg tạo nhóm privacy, giữ nhà cung cấp đám mây đã chọn (#275)', () => {
     state.settings.ai = { stt: { provider: 'deepgram', model: 'nova-3', key: '', endpoint: '' }, llm: { provider: 'openai', model: 'gpt-4.1', key: '', endpoint: '' } } as any;
-    privCfg();
+    delete (state.settings as any).privacy;
+    expect(privCfg()).toEqual({ cloudSpeech: 'ask', persistAsked: false });
     expect(isCloud('llm', 'openai')).toBe(true);
-    expect(state.settings.ai!.stt.provider).toBe('browser');
-    expect(state.settings.ai!.llm).toMatchObject({ provider: 'ollama', model: '', endpoint: 'http://localhost:11434' });
+    expect(state.settings.ai!.llm).toMatchObject({ provider: 'openai', model: 'gpt-4.1' });
   });
 });

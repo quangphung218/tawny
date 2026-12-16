@@ -8,14 +8,12 @@ import { llmErrorHtml, llmLabel, provList, provOf, testProvider, useFor } from '
 import { enhancePair, enhanceReal, runSummary } from '../../src/ai/summary';
 import { aiCfg, LLM_PROVIDERS } from '../../src/config/ai';
 import { isCloud } from '../../src/config/defaults';
-import { privCfg } from '../../src/config/privacy';
 import { replaceState, state, ui } from '../../src/core/state';
 import { fresh } from '../../src/data/store';
 import type { CliLlmInfo, CliLlmResult } from '../../src/platform/bridge';
 import { resetSecretsForTest } from '../../src/platform/secrets';
 import { render } from '../../src/router';
 import { redoModal } from '../../src/screens/editor';
-import { enforceLocal } from '../../src/screens/settings';
 
 /* CLI agent làm model tóm tắt (#213), phía renderer. Cầu nối desktop là mock (window.tawny.cliLlm): không chạy CLI thật. */
 
@@ -45,11 +43,11 @@ function usingCli(model = 'default') {
 const note = () => { const n: any = state.notes.find(x => x.id === 'n-retro'); n.enhanced = null; delete n.versions; delete n.vActive; n.chat = []; return n; };
 const llmIds = () => provList('llm').map(p => p.id);
 
-beforeEach(() => { freezeTime(); mem.clear(); mountApp(); replaceState(fresh()); state.settings.onboarded = true; privCfg().localOnly = false; ui.noteTab = 'mine'; setCliListed(null); history.replaceState(null, '', '#/note/n-retro'); });
+beforeEach(() => { freezeTime(); mem.clear(); mountApp(); replaceState(fresh()); state.settings.onboarded = true; ui.noteTab = 'mine'; setCliListed(null); history.replaceState(null, '', '#/note/n-retro'); });
 afterEach(() => { delete (window as any).tawny; resetSecretsForTest(); setCliListed(null); vi.clearAllTimers(); vi.useRealTimers(); });
 
 describe('danh sách nhà cung cấp', () => {
-  it('Claude Code và Codex là nhà cung cấp gửi ra ngoài (Chỉ trên máy chặn như API), không cần key', () => {
+  it('Claude Code và Codex là nhà cung cấp gửi ra ngoài, không cần key', () => {
     expect(isCloud('llm', 'claude-cli')).toBe(true);
     expect(isCloud('llm', 'codex-cli')).toBe(true);
     expect(LLM_PROVIDERS.find(p => p.id === 'codex-cli')).toMatchObject({ name: 'Codex', key: false, flow: 'cloud', login: 'codex login', vendor: 'OpenAI' });
@@ -65,8 +63,6 @@ describe('danh sách nhà cung cấp', () => {
     location.hash = '#/settings/ai'; render();
     const card = document.querySelector('[data-action="ai-provider"][data-value="codex-cli"]')!;
     expect(card.textContent).toContain('Codex'); expect(card.textContent).toContain('Signed-in CLI, no API key');
-    privCfg().localOnly = true; render();
-    expect(document.querySelector('[data-action="ai-provider"][data-value="codex-cli"]')!.classList.contains('is-locked')).toBe(true);
   });
   it('bản web: không có thẻ CLI, kể cả khi cấu hình (từ file sao lưu) đang dùng claude-cli; không lỗi', () => {
     expect(llmIds()).not.toContain('claude-cli');
@@ -110,31 +106,23 @@ describe('danh sách nhà cung cấp', () => {
   });
 });
 
-describe('Chỉ trên máy', () => {
-  it('llmChat chặn trước khi gọi CLI', async () => {
-    const m = mockDesktop(); usingCli(); privCfg().localOnly = true;
-    await expect(llmChat({ messages: [{ role: 'user', content: 'hi' }] })).rejects.toMatchObject({ kind: 'local-only', provider: 'claude-cli' });
-    expect(m.run).not.toHaveBeenCalled();
+describe('CLI agent luôn dùng được (#275: không còn Chỉ trên máy)', () => {
+  it('dữ liệu cũ còn privacy.localOnly: true: llmChat vẫn gọi CLI', async () => {
+    const m = mockDesktop(); usingCli(); (state.settings as any).privacy = { cloudSpeech: 'ask', persistAsked: false, localOnly: true };
+    await llmChat({ messages: [{ role: 'user', content: 'hi' }] }).catch(() => {});
+    expect(m.run).toHaveBeenCalledTimes(1);
   });
-  it('bật Chỉ trên máy khi đang dùng Claude Code: chuyển về Ollama', () => {
-    mockDesktop(); usingCli(); privCfg().localOnly = true;
-    enforceLocal();
-    expect(aiCfg().llm.provider).toBe('ollama');
-  });
-  it('Model AI: thẻ Claude Code bị khoá khi Chỉ trên máy bật', async () => {
-    mockDesktop(); await loadCli(); privCfg().localOnly = true;
+  it('Model AI: thẻ Claude Code không bị khoá', async () => {
+    mockDesktop(); await loadCli();
     location.hash = '#/settings/ai'; render();
-    expect(document.querySelector('[data-action="ai-provider"][data-value="claude-cli"]')!.classList.contains('is-locked')).toBe(true);
+    expect(document.querySelector('[data-action="ai-provider"][data-value="claude-cli"]')!.classList.contains('is-locked')).toBe(false);
   });
-  it('hộp Thử model khác: có model CLI đã kết nối; Chỉ trên máy thì không', () => {
+  it('hộp Thử model khác: có model CLI đã kết nối', () => {
     mockDesktop(); usingCli('sonnet');
     redoModal(state.notes[0]);
     const items = [...document.querySelectorAll('#redo-list .redo-item')].filter(b => (b as HTMLElement).dataset.provider === 'claude-cli');
     expect(items.map(b => (b as HTMLElement).dataset.model)).toEqual(FOUND.models);
     expect(items[0].querySelector('strong')!.textContent).toBe('CLI default');
-    privCfg().localOnly = true;
-    redoModal(state.notes[0]);
-    expect(document.querySelector('#redo-list [data-provider="claude-cli"]')).toBeNull();
   });
   it('hộp Thử model khác sau một lần tóm tắt lỗi (pstatus không còn danh sách model): vẫn có model CLI để thử lại', async () => {
     mockDesktop(); usingCli('sonnet');

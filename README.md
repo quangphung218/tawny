@@ -31,7 +31,7 @@ Home → recording → transcript → summary → action items → ask across me
 
 - **Audio, transcripts, and notes stay on your computer.** Tawny stores them in the app's own data folder. Tawny uploads nothing unless you choose a cloud model.
 - **Speech to text runs locally** with whisper.cpp, bundled with the app. It works offline.
-- **Summaries use the model you choose.** With a local model ([Ollama](https://ollama.com) or LM Studio), nothing leaves your machine. With a cloud provider (OpenAI, Anthropic, Google Gemini), Tawny sends the notes, the transcript and the text in screenshots of the meeting to that provider. The provider bills your API key. The **Local only** switch is on by default and blocks cloud providers.
+- **Summaries use the model you choose.** With a local model ([Ollama](https://ollama.com) or LM Studio), nothing leaves your machine. With a cloud provider (OpenAI, Anthropic, Google Gemini), Tawny sends the notes, the transcript and the text in screenshots of the meeting to that provider. The provider bills your API key.
 - **API keys** are encrypted with the operating system's secure storage (macOS Keychain). They never reach the app's web page.
 - **No telemetry, no accounts.** Tawny does not phone home.
 - Tell the people in the meeting before you record. Tawny asks you to confirm this before each recording. It can also copy a ready-made notice for the meeting chat.
@@ -119,10 +119,9 @@ Tawny does not pick a model for you. Open **Model AI** in the sidebar, then choo
 
   LM Studio works the same way (`http://localhost:1234/v1`).
 - **Cloud:**
-  1. Turn off **Local only**.
-  2. Choose Google, OpenAI, or Anthropic.
-  3. Paste an API key and click **Connect**.
-  4. Pick a model and save.
+  1. Choose Google, OpenAI, or Anthropic.
+  2. Paste an API key and click **Connect**.
+  3. Pick a model and save.
 
 Tawny splits a long meeting into parts. It summarises each part, then merges the summaries. The [user guide](docs/user-guide.md) covers every screen.
 
