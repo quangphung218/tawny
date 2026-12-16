@@ -6,7 +6,7 @@ import { LLM_READY, LONG_ID, LONG_PARTS, SHORT_ID, chatCalls, enhancedTab, fakeS
 const enhanceBtn = (page: Page) => page.locator('[data-action="enhance"]');
 const steps = (page: Page) => modal(page).locator('.chunk-steps li');
 
-test('TT-03 Ollama, lời thoại ngắn: gọi một lần, hộp có số ký tự đã nhận và nút Huỷ, không có dãy Phần', async ({ page }) => {
+test('TT-03 Ollama, lời thoại ngắn: gọi một lần, hộp có nút Huỷ, không đếm ký tự, không có dãy Phần', async ({ page }) => {
   const srv = await fakeServers(page, { delay: 800 });
   await openApp(page, { settings: LLM_READY });
   await openNote(page, SHORT_ID);
@@ -20,7 +20,8 @@ test('TT-03 Ollama, lời thoại ngắn: gọi một lần, hộp có số ký 
 
   await expect(enhancedTab(page)).toHaveAttribute('aria-selected', 'true', { timeout: 10_000 });
   await expect(page.locator('#modal-root')).toBeEmpty();
-  expect((await watched(page, '__progress')).some(t => /^Received \d+ characters?…$/.test(t))).toBe(true);
+  // #281: không đếm ký tự đã nhận
+  expect((await watched(page, '__progress')).some(t => /characters?/.test(t))).toBe(false);
   const calls = chatCalls(srv);
   expect(calls.map(c => [c.server, c.path, c.kind, c.model])).toEqual([['ollama', '/api/chat', 'summary', 'qwen2.5:7b']]);
   await expect(page.locator('.ver-pick')).toContainText('Version 1/1');

@@ -193,7 +193,8 @@ describe('Gửi cho agent', () => {
     f.finish({ ok: false, kind: 'too-long' }); await flush();
     expect(modalTitle()).toBe('The agent did not run');
     expect(document.querySelector('.ai-err')!.textContent).toContain('Include the transcript');
-    expect(document.querySelector('.ai-err')!.textContent).toContain('{prompt}');
+    // #281: không nói tới tham số dòng lệnh hay {prompt}
+    expect(document.querySelector('.ai-err')!.textContent).not.toContain('{prompt}');
   });
 
   it('dữ liệu cũ còn privacy.localOnly: true: hộp gửi cho agent vẫn mở, có nút Gửi (#275)', async () => {

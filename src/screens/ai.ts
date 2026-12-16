@@ -1,7 +1,7 @@
 import { applyConnect, endpointHint, isLocalLLM, llmLabel, modelLock, profileOf, provList, provOf, sttLabel, testProvider } from '../ai/providers';
 import { aiCfg, peekAI } from '../config/ai';
 import { effectivePrompt, isDefaultPrompt } from '../ai/prompts';
-import { CLI_DEFAULT_MODEL, isCli, isRemoteModel, REMOTE_HOST_LABEL } from '../config/defaults';
+import { CLI_DEFAULT_MODEL, isCli } from '../config/defaults';
 import { cliBridge, cliListed, loadCli } from '../ai/cli';
 import { bundledWhisper, isDefaultWhisper, isDesktop, shownWhisperURL } from '../config/platform';
 import { privCfg } from '../config/privacy';
@@ -19,10 +19,6 @@ import { hasModelManager, modelsTableHtml } from '../desktop/whisper-models';
 import { models, onModels } from '../desktop/model-status';
 import { agentsAvailable, agentsSection } from '../agents/view';
 import { diarizeStatusHtml } from '../desktop/diarize-models';
-
-/* ---------- Luồng dữ liệu của nhà cung cấp ---------- */
-const flowBadges = () => ({ local: ['badge-done', t('aiScreen.flow.local')], cloud: ['badge-raw', t('aiScreen.flow.cloud')], mixed: ['badge-soon', t('aiScreen.flow.mixed')] });
-function flowBadge(flow) { const FLOW = flowBadges(); const [c, txt] = FLOW[flow] || FLOW.cloud; return `<span class="badge flow-badge ${esc(c)}">${txt}</span>`; }
 
 /* =====================================================================
    MODEL AI — cấu hình (kết quả AI vẫn là dữ liệu mẫu)
@@ -73,28 +69,19 @@ function modelSelect(id, name, p, lock, st, cur, found) {
   }
   // Model đã chọn không còn trong danh sách: bỏ chọn, cảnh báo ngay trong ô
   const gone = cur && !found.includes(cur) ? cur : '';
-  // Model Ollama chạy ở ollama.com (#92): ghi rõ gửi ra ngoài ngay trong tên, vẫn chọn được (#275)
-  const remote = m => isRemoteModel(aiCfg(), p.id, m);
   const warn = gone ? t('aiScreen.modelGone', { model: esc(gone) }) : lock.reason;
-  const label = m => remote(m) ? m + t('aiScreen.remoteSuffix', { host: REMOTE_HOST_LABEL }) : isCli(p.id) && m === CLI_DEFAULT_MODEL ? t('aiScreen.cliDefault') : m;
+  // Model Ollama chạy ở ollama.com (#92) hiện đúng tên, không thêm hậu tố "gửi ra ngoài" (#281)
+  const label = m => isCli(p.id) && m === CLI_DEFAULT_MODEL ? t('aiScreen.cliDefault') : m;
   return `<select class="input" id="${esc(id)}" name="${esc(name)}"${warn ? ` aria-describedby="${esc(hid)}"` : ''}><option value="">${t('aiScreen.pickModel')}</option>${found.map(m => `<option value="${esc(m)}" ${m === cur ? 'selected' : ''}>${esc(label(m))}</option>`).join('')}</select>${warn ? `<div class="ai-err ai-model-warn" id="${esc(hid)}">${icon('alert', 'icon icon-sm')}<span>${warn}</span></div>` : ''}`;
 }
-/** Số model sau khi Kết nối: nhà cung cấp chạy trên máy tách model chạy ở ollama.com ra (#92), không gọi chúng là "trên máy" */
-function modelCount(p, found: string[]) {
-  if (p.flow !== 'local') return t('aiScreen.count.all', { count: found.length });
-  const out = found.filter(m => isRemoteModel(aiCfg(), p.id, m)).length;
-  return out ? t('aiScreen.count.split', { local: found.length - out, remote: out, host: REMOTE_HOST_LABEL }) : t('aiScreen.count.local', { count: found.length });
-}
-/** Câu "dữ liệu rời máy" của model tóm tắt và hỏi đáp, rỗng khi model chạy trên máy (#189: trước nằm ở dải luồng dữ liệu ai-flow).
-    Model Ollama chạy ở ollama.com (#92) gửi lời thoại ra ngoài dù nhà cung cấp là Ollama. OpenAI, Anthropic, Google gọi API thật ở
-    tiến trình chính (ai/cloud.ts): dữ liệu rời máy, tính phí theo tài khoản; chưa kết nối thì trạng thái đã nói, không thêm câu. */
+/** Câu về tài khoản của model tóm tắt và hỏi đáp (#189: trước nằm ở dải luồng dữ liệu ai-flow). #281: chỉ nói chỗ tính phí,
+    không nói dữ liệu đi đâu. OpenAI, Anthropic, Google tính phí theo tài khoản; CLI agent dùng hạn mức tài khoản của hãng.
+    Model trên Ollama, LM Studio (kể cả model ở ollama.com, #92) và nhà cung cấp chưa kết nối: không có câu. */
 export function llmDataNote() {
   const cfg = aiCfg();
-  const remote = isRemoteModel(cfg, cfg.llm.provider, cfg.llm.model) || !!(cfg.llm.chat && cfg.llm.chat.on && isRemoteModel(cfg, cfg.llm.provider, cfg.llm.chat.model));
-  if (remote) return t('aiScreen.llmNote.remote', { host: REMOTE_HOST_LABEL });
   if (isLocalLLM()) return '';
   const p = provOf('llm'); const st = cfg.pstatus[p.id];
-  if (st && st.ok && isCli(p.id)) return t('aiScreen.llmNote.cli', { provider: esc(p.name), vendor: esc((p as { vendor?: string }).vendor || p.name) });
+  if (st && st.ok && isCli(p.id)) return t('aiScreen.llmNote.cli', { vendor: esc((p as { vendor?: string }).vendor || p.name) });
   return st && st.ok ? t('aiScreen.llmNote.cloud', { provider: esc(p.name) }) : '';
 }
 export function renderAI() {
@@ -116,17 +103,20 @@ export function renderAI() {
     const lock = checking ? { locked: true, reason: t('aiScreen.checkingConn') } : modelLock(slot, p, prof, st);
     const modelField = p.id === 'browser' ? ''
       : p.id === 'local-stt' ? (hasModelManager() && !(prof.endpoint && !isDefaultWhisper(prof.endpoint, bundledWhisper())) ? `<div class="field"><span class="label">${t('aiScreen.modelLabel')}</span>${modelsTableHtml()}</div>` : `<div class="field"><span class="label">${t('aiScreen.modelLabel')}</span><p class="ai-static">${t('aiScreen.localSttModel')}</p></div>`)
-      : `<div class="field" data-field="model"><label for="ai-${esc(slot)}-model">${t('aiScreen.modelLabel')}${found && found.length ? ` <span class="small muted">· ${modelCount(p, found)}</span>` : ''}</label>${modelSelect(`ai-${slot}-model`, 'model', p, lock, st, prof.model, found)}</div>`;
+      : `<div class="field" data-field="model"><label for="ai-${esc(slot)}-model">${t('aiScreen.modelLabel')}${found && found.length ? ` <span class="small muted">· ${t('aiScreen.count.all', { count: found.length })}</span>` : ''}</label>${modelSelect(`ai-${slot}-model`, 'model', p, lock, st, prof.model, found)}</div>`;
+    // Dòng dưới ô API key: key đã lưu (4 ký tự cuối) hay key không đọc được; bản web thêm chỗ lưu key. Desktop không ghi Keychain (#281)
+    const keyHint = [prof.hasKey ? `${esc(prof.hint)}.` : keyUnreadable(p.id) ? `<strong data-key-unreadable>${t('aiScreen.key.unreadable')}</strong>` : '', isDesktop() ? '' : t('aiScreen.key.web')].filter(Boolean).join(' ');
+    const keyDesc = `${keyHint ? `ai-${slot}-key-hint ` : ''}ai-${slot}-key-err`;
     const connectBtn = `<button type="button" class="btn" data-action="ai-test" data-slot="${esc(slot)}"${needsDesktop(p) ? ` disabled aria-describedby="ai-${esc(slot)}-connect-why"` : ''}${checking ? ' aria-busy="true" aria-disabled="true"' : ''}>${icon(checking ? 'refresh' : 'link', 'icon icon-sm')}${checking ? t('aiScreen.connect.checking') : cfg.pstatus[p.id] ? t('aiScreen.connect.again') : t('aiScreen.connect.button')}</button>${needsDesktop(p) ? `<span class="small muted" id="ai-${esc(slot)}-connect-why">${t('aiScreen.connect.needsDesktop')}</span>` : ''}`;
     return `<section class="card ai-slot" aria-labelledby="ai-${esc(slot)}-title">
       <div class="ai-slot-head"><div class="od-stack" style="--od-gap:2px"><h2 id="ai-${esc(slot)}-title">${title}</h2><span class="small muted">${sub}</span></div>
         <span class="od-stack" style="--od-gap:4px;align-items:flex-end"><span aria-live="polite"${p.id === 'local-stt' ? ' id="ai-stt-status"' : ''}>${aiStatusBadge(st, checking, p.id === 'local-stt' && bundledReady(prof.endpoint))}</span>${isActive ? '' : `<span class="small muted od-nowrap">${t('aiScreen.notApplied')}</span>`}</span></div>
       <ol class="ai-steps"><li><strong>${t('aiScreen.chooseProvider')}</strong></li></ol>
-      <div class="provider-grid" role="radiogroup" aria-label="${t('aiScreen.providerGroup', { title })}">${list.map(x => `<button type="button" class="option-card ${x.id === p.id ? 'is-selected' : ''}" role="radio" aria-checked="${x.id === p.id}" data-action="ai-provider" data-slot="${esc(slot)}" data-value="${esc(x.id)}"><strong>${x.name}${x.id === active.id ? ` <span class="in-use-tag">${t('aiScreen.inUseTag')}</span>` : ''}</strong><span>${x.desc}</span>${flowBadge(x.flow)}</button>`).join('')}</div>
+      <div class="provider-grid" role="radiogroup" aria-label="${t('aiScreen.providerGroup', { title })}">${list.map(x => `<button type="button" class="option-card ${x.id === p.id ? 'is-selected' : ''}" role="radio" aria-checked="${x.id === p.id}" data-action="ai-provider" data-slot="${esc(slot)}" data-value="${esc(x.id)}"><strong>${x.name}${x.id === active.id ? ` <span class="in-use-tag">${t('aiScreen.inUseTag')}</span>` : ''}</strong><span>${x.desc}</span></button>`).join('')}</div>
       <form class="ai-form" data-form="ai" data-slot="${esc(slot)}" data-provider="${esc(p.id)}" novalidate>
         ${p.id === 'browser' ? '' : `<ol class="ai-steps" start="2"><li><strong>${t('aiScreen.connect.button')}</strong></li></ol>`}
-        ${p.key ? `<div class="field" data-field="key"><label for="ai-${esc(slot)}-key">API key${prof.hasKey ? '' : '<span class="req" aria-hidden="true">*</span>'}</label><div class="key-row"><input class="input" id="ai-${esc(slot)}-key" name="key" type="${aiKeyVisible[slot] ? 'text' : 'password'}" value="" autocomplete="off"${prof.hasKey ? '' : ' aria-required="true"'} aria-describedby="ai-${esc(slot)}-key-hint ai-${esc(slot)}-key-err" placeholder="${prof.hasKey ? t('aiScreen.key.saved', { mask: esc(keyMask(aiCfg().profiles, p.id)) }) : t('aiScreen.key.paste', { provider: esc(p.name) })}"><button type="button" class="btn btn-icon" data-action="ai-key-toggle" data-slot="${esc(slot)}" aria-label="${aiKeyVisible[slot] ? t('aiScreen.key.hide') : t('aiScreen.key.show')}">${icon(aiKeyVisible[slot] ? 'x' : 'search', 'icon icon-sm')}</button>${prof.hasKey ? `<button type="button" class="btn" data-action="ai-key-remove" data-slot="${esc(slot)}" data-provider="${esc(p.id)}">${icon('trash', 'icon icon-sm')}${t('aiScreen.key.remove')}</button>` : ''}</div><span class="hint" id="ai-${esc(slot)}-key-hint">${prof.hasKey ? `${esc(prof.hint)}. ` : keyUnreadable(p.id) ? `<strong data-key-unreadable>${t('aiScreen.key.unreadable')}</strong> ` : ''}${keysInKeychain() ? t('aiScreen.key.keychain') : isDesktop() ? t('aiScreen.key.desktop') : t('aiScreen.key.web')}</span><span class="error" id="ai-${esc(slot)}-key-err">${icon('alert', 'icon icon-sm')}<span data-key-err>${t('aiScreen.key.required', { provider: esc(p.name) })}</span></span></div>` : ''}
-        ${p.endpoint ? `<div class="field"><label for="ai-${esc(slot)}-endpoint">${t('aiScreen.endpoint')}</label><input class="input" id="ai-${esc(slot)}-endpoint" name="endpoint" value="${esc(prof.endpoint)}" placeholder="${esc(bundledDefault ? shownWhisperURL(bundledWhisper()) : p.endpoint)}"><span class="hint">${endpointHint(p.id, prof.endpoint)}</span></div>` : ''}
+        ${p.key ? `<div class="field" data-field="key"><label for="ai-${esc(slot)}-key">API key${prof.hasKey ? '' : '<span class="req" aria-hidden="true">*</span>'}</label><div class="key-row"><input class="input" id="ai-${esc(slot)}-key" name="key" type="${aiKeyVisible[slot] ? 'text' : 'password'}" value="" autocomplete="off"${prof.hasKey ? '' : ' aria-required="true"'} aria-describedby="${esc(keyDesc)}" placeholder="${prof.hasKey ? t('aiScreen.key.saved', { mask: esc(keyMask(aiCfg().profiles, p.id)) }) : t('aiScreen.key.paste', { provider: esc(p.name) })}"><button type="button" class="btn btn-icon" data-action="ai-key-toggle" data-slot="${esc(slot)}" aria-label="${aiKeyVisible[slot] ? t('aiScreen.key.hide') : t('aiScreen.key.show')}">${icon(aiKeyVisible[slot] ? 'x' : 'search', 'icon icon-sm')}</button>${prof.hasKey ? `<button type="button" class="btn" data-action="ai-key-remove" data-slot="${esc(slot)}" data-provider="${esc(p.id)}">${icon('trash', 'icon icon-sm')}${t('aiScreen.key.remove')}</button>` : ''}</div>${keyHint ? `<span class="hint" id="ai-${esc(slot)}-key-hint">${keyHint}</span>` : ''}<span class="error" id="ai-${esc(slot)}-key-err">${icon('alert', 'icon icon-sm')}<span data-key-err>${t('aiScreen.key.required', { provider: esc(p.name) })}</span></span></div>` : ''}
+        ${p.endpoint ? `<div class="field"><label for="ai-${esc(slot)}-endpoint">${t('aiScreen.endpoint')}</label><input class="input" id="ai-${esc(slot)}-endpoint" name="endpoint" value="${esc(prof.endpoint)}" placeholder="${esc(bundledDefault ? shownWhisperURL(bundledWhisper()) : p.endpoint)}">${(h => h ? `<span class="hint">${h}</span>` : '')(endpointHint(p.id, prof.endpoint))}</div>` : ''}
         ${st && !st.ok ? `<div class="ai-err" role="alert">${icon('alert', 'icon icon-sm')}<div>${st.error}</div></div>` : st && st.ok && st.info ? `<p class="small muted">${esc(st.info)}</p>` : ''}
         ${p.id === 'browser' ? '' : `<ol class="ai-steps" start="3"><li><strong>${p.id === 'local-stt' ? t('aiScreen.modelLabel') : t('aiScreen.chooseModel')}</strong></li></ol>`}
         ${modelField}
@@ -134,7 +124,7 @@ export function renderAI() {
             <div class="settings-row"><div class="od-field od-fill"><strong>${t('aiScreen.lang.title')}</strong><span>${t('aiScreen.lang.hint', { lang: langName(state.settings.language) })}</span></div><a class="btn btn-sm btn-ghost od-fixed" href="#/settings#ai">${t('aiScreen.lang.change')}</a></div>
             <details class="policy ai-adv" data-adv="stt" ${advOpenFor('stt') ? 'open' : ''}><summary><span class="od-field od-fill"><strong>${t('aiScreen.advanced')}</strong><span>${p.id === 'browser' ? t('aiScreen.adv.google') : t('aiScreen.adv.vocab')}${advChangedFor('stt') ? t('aiScreen.advChanged') : ''}</span></span>${icon('chevron', 'icon policy-chev')}</summary><div class="ai-adv-body">
             ${p.id === 'browser' ? `<div class="settings-row"><div class="od-field od-fill"><strong>${t('aiScreen.adv.google')}</strong><span>${t('aiScreen.adv.googleHint')}</span></div><div class="od-fixed"><label class="sr-only" for="ai-cloud-speech">${t('aiScreen.adv.google')}</label><select class="input select-inline" id="ai-cloud-speech" data-action="setting-select" data-key="privacy.cloudSpeech">${[['ask', t('aiScreen.adv.ask')], ['always', t('aiScreen.adv.always')], ['never', t('aiScreen.adv.never')]].map(([v, txt]) => `<option value="${esc(v)}" ${privCfg().cloudSpeech === v ? 'selected' : ''}>${txt}</option>`).join('')}</select></div></div>` : ''}
-            ${p.id !== 'browser' ? `<div class="field"><label for="vocab-text">${t('aiScreen.adv.vocab')}</label><textarea class="input" id="vocab-text" rows="2" placeholder="${t('aiScreen.vocab.placeholder')}">${esc(rc.vocab)}</textarea><span class="hint">${p.id === 'local-stt' ? t('aiScreen.vocab.hintLocal') : t('aiScreen.vocab.hintOther')}</span><div><button type="button" class="btn btn-sm btn-ghost" data-action="vocab-save">${icon('check', 'icon icon-sm')}${t('aiScreen.vocab.save')}</button></div></div>` : ''}
+            ${p.id !== 'browser' ? `<div class="field"><label for="vocab-text">${t('aiScreen.adv.vocab')}</label><textarea class="input" id="vocab-text" rows="2" placeholder="${t('aiScreen.vocab.placeholder')}">${esc(rc.vocab)}</textarea><div><button type="button" class="btn btn-sm btn-ghost" data-action="vocab-save">${icon('check', 'icon icon-sm')}${t('aiScreen.vocab.save')}</button></div></div>` : ''}
             </div></details>
           </div>`
           : `<details class="policy ai-adv" data-adv="llm" ${advOpenFor('llm') ? 'open' : ''}><summary><span class="od-field od-fill"><strong>${t('aiScreen.advanced')}</strong><span>${t('aiScreen.adv.llmHint')}${advChangedFor('llm') ? t('aiScreen.advChanged') : ''}</span></span>${icon('chevron', 'icon policy-chev')}</summary><div class="ai-adv-body">

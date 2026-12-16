@@ -65,10 +65,10 @@ describe('whisperHelpHtml', () => {
   const reason = 'REASON-TEXT';
 
   it.each([
-    ['web', () => {}, /Couldn’t connect to whisper\.cpp\. Start the server, then click Try again\./, true],
-    ['desktop, whisper.cpp đi kèm app', () => desktop({ endpoint: BUNDLED, log: '/x/whisper-server.log' }), /Tawny couldn’t start transcription\. Click Try again\./, false],
-    ['desktop, server tự chạy', () => desktop(null), /Couldn’t connect to whisper\.cpp\./, false],
-  ] as const)('%s: một câu dễ hiểu, lý do và các bước trong Chi tiết đang đóng', (_n, setup, want, web) => {
+    ['web', () => {}, /Couldn’t connect to whisper\.cpp\. Start the server, then click Try again\./, true, false],
+    ['desktop, whisper.cpp đi kèm app', () => desktop({ endpoint: BUNDLED, log: '/x/whisper-server.log' }), /Tawny couldn’t start transcription\. Click Try again\./, false, true],
+    ['desktop, server tự chạy', () => desktop(null), /Couldn’t connect to whisper\.cpp\./, false, false],
+  ] as const)('%s: một câu dễ hiểu, lý do và các bước trong Chi tiết đang đóng', (_n, setup, want, web, bundled) => {
     setup();
     const h = whisperHelpHtml(reason);
     expect(shown(h)).toMatch(want);
@@ -79,7 +79,8 @@ describe('whisperHelpHtml', () => {
     const det = details(h)!;
     expect(det.hasAttribute('open')).toBe(false);
     expect(det.textContent).toContain(reason);
-    expect(det.querySelectorAll('.w-help > li').length).toBe(web ? 3 : 2);
+    // Server đóng gói chỉ còn bước Mở lại Tawny (#281: không có dòng địa chỉ)
+    expect(det.querySelectorAll('.w-help > li').length).toBe(web ? 3 : bundled ? 1 : 2);
   });
 
   it('bản tiếng Việt', () => {

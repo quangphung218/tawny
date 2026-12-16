@@ -49,8 +49,8 @@ describe('runSummary: lời thoại ngắn gọi model một lần', () => {
     expect(calls[0].body.messages[0]).toMatchObject({ role: 'system' });
     expect(calls[0].body.messages[0].content).toContain(SUM_SCHEMA);
     expect(calls[0].body.messages[1]).toEqual({ role: 'user', content: meetingContext(n).ctx });
-    expect(progress.length).toBeGreaterThan(0);
-    progress.forEach(p => expect(p).toMatch(/^Received \d+ characters?…$/));
+    // #281: lời thoại ngắn không có dòng tiến độ (không đếm ký tự đã nhận)
+    expect(progress).toEqual([]);
     expect(onChunk).not.toHaveBeenCalled();
     expect(r).toMatchObject({ multi: false, meta: { provider: 'ollama', model: 'qwen2.5:7b', sample: false, chunks: 0 } });
     expect(r.e).toMatchObject({ summary: 'Tổng quan ngắn.', generated: true, by: { provider: 'ollama', model: 'qwen2.5:7b' } });
@@ -338,6 +338,9 @@ describe('Ollama: options.num_ctx theo độ dài prompt', () => {
     expect(last.body.format).toBe('json');
     expect(userMsg(last)).toContain(`Ý của phần ${chunks.length + 1} `);
     expect(progress.some(p => p.startsWith('Very long transcript: merging group 1/'))).toBe(true);
+    // #281: lần gộp cuối ghi lại câu gộp (trước kia số ký tự đã nhận đè lên câu "nhóm n/m"), không đếm ký tự
+    expect(progress.at(-1)).toBe('Merging the parts into one summary…');
+    expect(progress.filter(p => /characters?/.test(p))).toEqual([]);
     expect(r.e.summary).toBe('Tổng quan gộp.');
   });
 
@@ -357,7 +360,7 @@ describe('Ollama: options.num_ctx theo độ dài prompt', () => {
 
     await enhanceReal(n, null);
     expect(modalTitle()).toBe('Couldn\'t summarize');
-    expect(document.querySelector('#modal-root')!.textContent).toContain(`more than the maximum context of ${NUM_CTX_MAX} tokens`);
+    expect(document.querySelector('#modal-root')!.textContent).toContain('The meeting is too long for this model.');
     expect(aiCfg().pstatus.ollama?.ok).not.toBe(false);
     expect(calls).toHaveLength(0);
   });
@@ -382,7 +385,7 @@ describe('runSummary: JSON sai định dạng', () => {
     const progress: string[] = [];
     const r = await runSummary(n, llm(), { onProgress: t => progress.push(t) });
     expect(calls).toHaveLength(2);
-    expect(progress).toContain('The result wasn’t in the right format. Asking the model to rewrite it…');
+    expect(progress).toContain('Finishing the summary…');
     const m = calls[1].body.messages;
     expect(m).toHaveLength(4);
     expect(m[2]).toEqual({ role: 'assistant', content: NOT_JSON });

@@ -84,7 +84,7 @@ export function obPolicyModal() {
 export function renderOnboarding() {
   $('#app').classList.add('hidden'); $('#bottom-nav').classList.add('hidden'); $('#recbar-root').innerHTML = '';
   const root = $('#onboard-root');
-  const facts = [['lock-open', 'onboarding.fact.local'], ['mic', 'onboarding.fact.mic'], ['info', 'onboarding.fact.tell']] as const;
+  const facts = [['mic', 'onboarding.fact.mic'], ['info', 'onboarding.fact.tell']] as const;
   const body = `<div class="ob-head">${mascot('done')}<div class="od-stack" style="--od-gap:4px"><h1 id="ob-title">${t('onboarding.hello')}</h1><p class="muted">${t('onboarding.lead')}</p></div></div>
     <ul class="ob-facts3" aria-label="${t('onboarding.policyLabel')}">${facts.map(([ic, key], i) => `<li>${icon(ic, 'icon icon-sm')}<span>${t(key)}${i === facts.length - 1 ? ` <button type="button" class="link-btn" data-action="ob-policy">${t('onboarding.readPolicy')}</button>` : ''}</span></li>`).join('')}</ul>
     <form data-form="ob-name" novalidate><div class="field"><label for="ob-name">${t('onboarding.nameLabel')} <span class="small muted">${t('onboarding.optional')}</span></label><input class="input" id="ob-name" name="name" data-action="ob-name" value="${esc(ob.name)}" placeholder="${t('onboarding.namePlaceholder')}" autocomplete="name"></div></form>

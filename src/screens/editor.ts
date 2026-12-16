@@ -7,7 +7,7 @@ import { needLLMModel } from '../ai/summary';
 import { isLocalSummary } from '../ai/local-summary';
 import { verMeta, versionData, versionsOf } from '../ai/versions';
 import { aiCfg, LLM_PROVIDERS } from '../config/ai';
-import { CLI_DEFAULT_MODEL, CLI_PROVIDERS, isRemoteModel, REMOTE_HOST_LABEL } from '../config/defaults';
+import { CLI_DEFAULT_MODEL, CLI_PROVIDERS } from '../config/defaults';
 import { cliBridge, cliModels } from '../ai/cli';
 import { isDesktop } from '../config/platform';
 import { recCfg } from '../config/recording';
@@ -371,10 +371,11 @@ function tSourceInfo(n) {
   const live = /^browser/.test(n.tsource || '') || (n.tsource === 'whisper-local' && !!(n.whisper && n.whisper.live));
   const src = n.tsource === 'import' ? [icon('download', 'icon icon-sm'), t('editor.src.upload', { stt: sttLabel() }), t('editor.src.sample'), 'badge-later']
     : n.tsource === 'file' ? [icon('download', 'icon icon-sm'), t('editor.src.file', { file: esc((n.transcriptFile && n.transcriptFile.name) || '') }), '', 'badge-done']
-    : n.tsource === 'whisper-local' ? [icon('mic', 'icon icon-sm'), `${t('editor.src.whisperLocal')}${n.whisper && n.whisper.model ? ' · ' + n.whisper.model : ''}`, '', 'badge-done']
+    // #281: không ghi tên bộ chép lời và tên model
+    : n.tsource === 'whisper-local' ? [icon('mic', 'icon icon-sm'), t('editor.src.whisperLocal'), '', 'badge-done']
     : n.tsource === 'whisper-pending' ? [icon('clock', 'icon icon-sm'), t('editor.src.whisperPending'), '', 'badge-soon']
     : n.tsource === 'browser-local' ? [icon('mic', 'icon icon-sm'), t('editor.src.browserLocal'), '', 'badge-done']
-    : n.tsource === 'browser' ? [icon('globe', 'icon icon-sm'), t('editor.src.browser'), t('editor.src.sentOut'), 'badge-raw']
+    : n.tsource === 'browser' ? [icon('globe', 'icon icon-sm'), t('editor.src.browser'), '', 'badge-raw']
     : n.tsource === 'model-sample' ? [icon('sparkles', 'icon icon-sm'), sttLabel(), t('editor.src.sample'), 'badge-later'] : [icon('notes', 'icon icon-sm'), t('editor.src.builtIn'), '', 'badge-later']; // "Dữ liệu mẫu có sẵn" đã nói là mẫu (#186)
   return { icon: src[0], label: src[1], where: src[2], cls: src[3], live };
 }
@@ -382,8 +383,8 @@ function tSourceHtml(n) {
   const s = tSourceInfo(n); if (!s) return '';
   // Đang ghi: nguồn và bộ chép lời nằm ở dòng meta trên đầu trang (#187), panel lời thoại chỉ có dòng trực tiếp
   if (rec.active && rec.noteId === n.id) return '';
-  // #186: một dòng meta: số đoạn · nguồn · nơi chạy · chưa có file ghi âm. Không còn nhãn viền, không còn dải "Chưa có file ghi âm" riêng
-  const parts = [n.transcript.length ? `<span class="t-count">${t('editor.t.count', { count: n.transcript.length })}</span>` : '', t('editor.src.line', { src: esc(s.label) }) + (s.live ? ' · ' + t('editor.src.live') : ''), s.where ? `<span class="t-where">${s.where}</span>` : '', noAudio(n) ? t('editor.audio.none') : ''];
+  // #186: một dòng meta: số đoạn · nguồn · nơi chạy · chưa có file ghi âm. whisper.cpp (#281): "Đã chép lời", không có "Nguồn:". Không còn nhãn viền, không còn dải "Chưa có file ghi âm" riêng
+  const parts = [n.transcript.length ? `<span class="t-count">${t('editor.t.count', { count: n.transcript.length })}</span>` : '', (n.tsource === 'whisper-local' ? esc(s.label) : t('editor.src.line', { src: esc(s.label) })) + (s.live ? ' · ' + t('editor.src.live') : ''), s.where ? `<span class="t-where">${s.where}</span>` : '', noAudio(n) ? t('editor.audio.none') : ''];
   return `<div class="t-source">${s.icon}<span class="od-fill od-truncate">${parts.filter(Boolean).join(' · ')}</span></div>${tLangHtml(n)}`;
 }
 /* Ngôn ngữ whisper đã dùng và nút chép lại bằng ngôn ngữ kia (#63). Không còn file ghi âm hay đang ghi thì không có nút. */
@@ -479,8 +480,8 @@ function analysisHtml(n) {
 export function redoModal(n) {
   const c = aiCfg().llm; const local = ['ollama', 'oai-local'];
   const opts: { pid: string; name: string; model: string; label?: string }[] = [];
-  // Model Ollama chạy ở ollama.com (#92): ghi rõ gửi ra ngoài
-  local.forEach(pid => { const st = aiCfg().pstatus[pid]; const p = LLM_PROVIDERS.find(x => x.id === pid); const list = st && st.ok && Array.isArray(st.models) ? st.models : (c.provider === pid && c.model ? [c.model] : []); list.forEach(m => { const out = isRemoteModel(aiCfg(), pid, m); opts.push({ pid, name: out ? t('editor.redo.sentOut', { provider: esc(p.name), host: REMOTE_HOST_LABEL }) : p.name, model: m }); }); });
+  // Model Ollama chạy ở ollama.com (#92) ghi tên nhà cung cấp như model khác (#281)
+  local.forEach(pid => { const st = aiCfg().pstatus[pid]; const p = LLM_PROVIDERS.find(x => x.id === pid); const list = st && st.ok && Array.isArray(st.models) ? st.models : (c.provider === pid && c.model ? [c.model] : []); list.forEach(m => { opts.push({ pid, name: p.name, model: m }); }); });
   // CLI agent đã Kết nối (#213); bản web không chạy được CLI
   // Đã Kết nối ít nhất một lần (pstatus có mục). Lần tóm tắt lỗi ghi đè pstatus không còn danh sách model: dùng gợi ý model của lần dò CLI,
   // rồi tới model đang dùng, để Thử lại bằng model khác vẫn được sau khi đăng nhập xong

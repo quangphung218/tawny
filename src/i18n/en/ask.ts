@@ -16,7 +16,7 @@ export default {
   suggest1: 'What did I miss this week?',
   suggest2: 'What decisions were made?',
   suggest3: 'Which action items are still open?',
-  searched: '{count, plural, one {Searched # of {total} meeting} other {Searched # of {total} meetings}}: the rest did not fit in the model\'s context.',
+  searched: 'Searched the {count} most relevant of {total} meetings.',
   sources: 'Meetings used:',
   deleted: '(deleted)',
   /** Từ phổ biến bỏ qua khi tìm cuộc họp (src/ai/ask.ts), cách nhau bằng dấu cách; không hiện ra giao diện */

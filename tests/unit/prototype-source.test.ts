@@ -31,7 +31,8 @@ const REPLACED = ['fetchJSON', 'shareModal', 'versionBarHtml'];
 // meetingCard: #188 thay thẻ họp ở Trang chủ bằng dòng gọn (screens/home.ts todayRow) và dải Cuộc họp tiếp theo.
 // #189: màn Ghi âm thành bộ lọc Có ghi âm của màn Ghi chú; Mẫu ghi chú thành một mục trong Cài đặt (templatesSectionHtml).
 // enforceLocal: #275 bỏ công tắc Chỉ trên máy, không còn gì để ép về model chạy trên máy.
-const REMOVED = ['buildEnhanced', 'chatAnswer', 'silencePrompt', 'meetingCard', 'renderRecordings', 'renderTemplates', 'fillListAudio', 'fileMissingText', 'enforceLocal'];
+const REMOVED = ['buildEnhanced', 'chatAnswer', 'silencePrompt', 'meetingCard', 'renderRecordings', 'renderTemplates', 'fillListAudio', 'fileMissingText', 'enforceLocal', 'flowBadge'];
+// flowBadge: #281 bỏ nhãn luồng dữ liệu (Trên máy / Gửi ra ngoài) trên thẻ nhà cung cấp
 const SCREENS = ['home', 'notes', 'editor', 'tasks', 'templates', 'settings', 'ai', 'onboarding'];
 function tsFiles(dir: string): string[] {
   return readdirSync(dir).flatMap(f => { const p = join(dir, f); return statSync(p).isDirectory() ? tsFiles(p) : p.endsWith('.ts') ? [p] : []; });

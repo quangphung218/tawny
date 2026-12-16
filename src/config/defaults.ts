@@ -12,9 +12,11 @@ export function notePaper(v: string | undefined | null): NotePaper { return (NOT
 
 /* ---------- Ghi âm ---------- */
 /* Câu thông báo ghi âm: lưu '' nghĩa là dùng câu mặc định theo ngôn ngữ giao diện (config.consent.default).
-   Dữ liệu cũ lưu nguyên câu mặc định tiếng Việt: câu nào đúng bằng câu mặc định của một ngôn ngữ cũng coi là mặc định. */
+   Dữ liệu cũ lưu nguyên câu mặc định tiếng Việt: câu nào đúng bằng câu mặc định của một ngôn ngữ cũng coi là mặc định.
+   #281 bỏ câu "File chỉ lưu trên máy mình": câu mặc định cũ (config.consent.legacy) cũng là mặc định, nên người dùng chưa sửa
+   câu thấy câu mới; câu người dùng tự viết thì giữ nguyên. */
 export const DEFAULT_CONSENT = '';
-export function isDefaultConsent(v: string | undefined | null) { const s = String(v ?? '').trim(); return !s || allLocales('config.consent.default').includes(s); }
+export function isDefaultConsent(v: string | undefined | null) { const s = String(v ?? '').trim(); return !s || [...allLocales('config.consent.default'), ...allLocales('config.consent.legacy')].includes(s); }
 /** Câu thông báo sẽ hiện, sao chép và đọc ở màn Kiểm tra trước khi ghi */
 export function consentShown(v: string | undefined | null) { return isDefaultConsent(v) ? t('config.consent.default') : String(v).trim(); }
 export function defaultRecCfg(): RecordingSettings { return { micId: 'default', source: 'mic', quality: 'standard', noise: true, echo: true, agc: true, precheck: true, countdown: true, silenceMin: 15, maxMin: 180, consentAsk: true, consentText: DEFAULT_CONSENT, keepDays: 0, diarize: true, diarizeLocal: false, autoShot: false, vocab: '' }; }

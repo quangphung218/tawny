@@ -51,7 +51,7 @@ test('Model AI: thẻ Claude Code hiện khi tìm thấy CLI; Kết nối chạy
   await slot().locator('button[type="submit"]').click();
   await expect(page.locator('#toast-root')).toContainText('Now using Claude Code.');
   expect((await cfg()).llm).toMatchObject({ provider: 'claude-cli', model: 'default' });
-  await expect(page.locator('[data-ai-note]')).toContainText('sends transcripts to Anthropic through Claude Code');
+  await expect(page.locator('[data-ai-note]')).toContainText('uses your Anthropic account limits');
   // Lần Kết nối: prompt qua stdin, không có trong argv, thư mục làm việc rỗng
   const ping = runs().at(-1);
   expect(ping.args).toContain('--safe-mode');

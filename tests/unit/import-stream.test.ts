@@ -324,7 +324,9 @@ describe('nhánh dự phòng của helper (#224, review)', () => {
       await whisperTranscribe(n.id, { confirmed: true });
       expect(decodeCalls).toBe(0);
       expect(modalTitle()).toBe('Couldn’t read the audio file');
-      expect(document.querySelector('#modal-root')!.textContent).toContain('500 MB');
+      // #281: câu cho người dùng, không nêu giới hạn kỹ thuật (500 MB) hay tên tawny-helper
+      expect(document.querySelector('#modal-root')!.textContent).toContain('Tawny can’t read this file.');
+      expect(document.querySelector('#modal-root')!.textContent).not.toMatch(/500 MB|tawny-helper/);
     });
   }
 
@@ -425,8 +427,8 @@ describe('hai job nền (#223, review)', () => {
     await until(() => reqs.length === 1);
     const b = imported(); const jb = whisperTranscribe(b.id, { confirmed: true, bg: true });
     await until(() => whisperProgressText(b.id) !== 'Creating transcript…' || dec.begun === 2);
-    await until(() => toasts().some(x => x.includes('runs in the background')));
-    expect(toasts().filter(x => x.includes('runs in the background'))).toHaveLength(1);
+    await until(() => toasts().some(x => x.includes('is being created in the background')));
+    expect(toasts().filter(x => x.includes('is being created in the background'))).toHaveLength(1);
     expect(proc.noteId).toBe(a.id);
     const pane = document.createElement('div'); pane.innerHTML = transcriptPaneHtml(b); document.body.appendChild(pane);
     const btn = pane.querySelector<HTMLElement>(`[data-action="whisper-cancel"][data-note="${b.id}"]`)!;

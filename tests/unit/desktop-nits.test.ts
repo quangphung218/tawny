@@ -97,7 +97,7 @@ describe('bước 2 của hộp tạo lời thoại: cả câu một khối, kh�
     const p = whisperTranscribe(n.id, { confirmed: true });
     const s2 = document.querySelector('#w-s2')!;
     expect(s2.children).toHaveLength(1);
-    expect(s2.children[0].textContent).toBe('whisper.cpp is listening to the 01:03 file');
+    expect(s2.children[0].textContent).toBe('Transcribe (01:03)');
     await p;
   });
 });

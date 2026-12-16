@@ -4,7 +4,7 @@ import { expect, test, type Page } from '@playwright/test';
 import { launchApp, STORE_KEY, type Launched } from './launch';
 
 /* #92: Ollama liệt kê model cloud (gpt-oss:120b-cloud) trong /api/tags cạnh model trên máy, kèm remote_host,
-   và chuyển request của chúng tới ollama.com. App ghi rõ "gửi ra ngoài" ở tên model. #275: không còn công tắc Chỉ trên máy,
+   và chuyển request của chúng tới ollama.com. #281: tên model không có hậu tố "gửi ra ngoài". #275: không còn công tắc Chỉ trên máy,
    model đó chọn được, chạy được, kể cả trên dữ liệu cũ có privacy.localOnly. Ollama giả trên 127.0.0.1 ghi lại mọi /api/chat nhận được. */
 const LOCAL = 'qwen2.5:7b';
 const CLOUD = 'gpt-oss:120b-cloud';
@@ -40,7 +40,7 @@ test.afterAll(async () => { await run?.close(); await new Promise(r => server?.c
 const slot = () => page.locator('section.ai-slot[aria-labelledby="ai-llm-title"]');
 const store = () => page.evaluate(k => JSON.parse(localStorage.getItem(k) as string), STORE_KEY);
 
-test('Kết nối Ollama có model cloud: model cloud ghi rõ gửi ra ngoài, chọn được, lưu được', async () => {
+test('Kết nối Ollama có model cloud: model cloud hiện đúng tên, chọn được, lưu được', async () => {
   expect((await store()).settings.privacy || {}).not.toHaveProperty('localOnly');
   await page.evaluate(() => { location.hash = '#/settings/ai'; });
   await expect(page.locator('[data-key="privacy.localOnly"]')).toHaveCount(0);
@@ -48,14 +48,15 @@ test('Kết nối Ollama có model cloud: model cloud ghi rõ gửi ra ngoài, c
   await slot().locator('[data-action="ai-test"]').click();
   await expect(page.locator('#toast-root')).toContainText('Connected to Ollama, found 3 models.');
   const opts = slot().locator('select#ai-llm-model option');
-  await expect(opts).toHaveText(['Choose a model…', LOCAL, `${CLOUD} · sends data out (ollama.com)`, `${HIDDEN} · sends data out (ollama.com)`]);
+  await expect(opts).toHaveText(['Choose a model…', LOCAL, CLOUD, HIDDEN]);
   await expect(slot().locator(`select#ai-llm-model option[value="${CLOUD}"]`)).toBeEnabled();
-  await expect(slot().locator('[data-field="model"] label')).toContainText('1 model on device, 2 models on ollama.com');
+  await expect(slot().locator('[data-field="model"] label')).toContainText('3 models');
   await page.locator('#ai-llm-model-cb').click();
   await page.locator('.sel-pop[role="listbox"]').getByRole('option', { name: new RegExp(CLOUD) }).click();
   await slot().locator('button[type="submit"]').click();
   await expect.poll(async () => (await store()).settings.ai.llm.model).toBe(CLOUD);
-  await expect(page.locator('[data-ai-note]')).toContainText('sends transcripts to ollama.com');
+  // #281: model Ollama (kể cả ở ollama.com) không có câu ghi chú tài khoản
+  await expect(page.locator('[data-ai-note]')).toHaveCount(0);
 });
 
 test('dữ liệu cũ (v7, privacy.localOnly: true) đã lưu model cloud: mở app giữ model, Tóm tắt gửi /api/chat tới model đó', async () => {

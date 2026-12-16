@@ -49,15 +49,16 @@ describe('desktop: Model AI, Cài đặt, Ghi âm', () => {
     expect(policyText()).not.toMatch(BROWSER);
     expect(policyText()).toContain('API key: Sent only to the matching provider.');
   });
-  it('ô API key ở Model AI ghi Keychain', () => {
+  it('ô API key ở Model AI không ghi chỗ lưu key (#281)', () => {
     withCloudLlm();
     const t = text(renderAI());
-    expect(t).toContain('Stored in Keychain.');
+    expect(t).not.toContain('Stored in Keychain.');
     expect(t).not.toMatch(/chỉ trong trình duyệt|only in the browser/i);
   });
-  it('Cài đặt: môi trường chạy, bộ nhớ, privacy-note, lịch macOS thay lịch mô phỏng', () => {
+  it('Cài đặt: không có dòng môi trường chạy (#281), bộ nhớ, privacy-note, lịch macOS thay lịch mô phỏng', () => {
     const t = text(renderSettings());
-    expect(t).toContain('Running: Tawny for macOS.');
+    expect(t).not.toContain('Running:');
+    expect(t).not.toContain('are only sent to the model you choose');
     expect(t).toContain('App storage');
     expect(t).not.toContain('Browser storage');
     expect(t).not.toMatch(/máy chủ Google|Google’s servers/);
@@ -119,9 +120,9 @@ describe('Model AI: ô model khoá kèm lý do, key che, Xoá key', () => {
     const llmRow = () => { const d = document.createElement('div'); d.innerHTML = renderSettings(); return d.querySelector('[data-ai-row="llm"]')!.textContent!; };
     const flow = llmRow();
     expect(flow).toContain('OpenAI · ');
-    expect(flow).toContain('live calls, sends transcripts to OpenAI and bills your account');
+    expect(flow).toContain('billed to your OpenAI account');
     expect(flow).not.toMatch(/kết quả mẫu|sample/i);
-    expect(html().querySelector('[data-ai-note]')!.textContent).toContain('live calls, sends transcripts to OpenAI and bills your account');
+    expect(html().querySelector('[data-ai-note]')!.textContent).toContain('billed to your OpenAI account');
     // Chưa kết nối: một trạng thái Chưa kết nối, không có câu gửi dữ liệu
     delete aiCfg().pstatus.openai;
     expect(llmRow()).toContain('OpenAI · no model selected');

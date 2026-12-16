@@ -2,7 +2,6 @@
 export default {
   hello: 'Hi, I’m Tawny',
   lead: 'Meeting over, and your notes, tasks and transcript are ready.',
-  'fact.local': '<strong>Everything stays on this device.</strong> Recordings, transcripts and notes don’t leave it unless you pick an online model.',
   'fact.mic': '<strong>The mic is on only when you press Record.</strong> A red dot and a timer show while recording.',
   'fact.tell': '<strong>Tell attendees before you record.</strong> Tawny has a ready-made notice to paste into the chat.',
   readPolicy: 'Read the full policy',

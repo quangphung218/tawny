@@ -418,9 +418,9 @@ Mở một ghi chú. Khung **Lời thoại** nằm bên phải. Trên màn hẹp
 
 - Mỗi đoạn có tên người nói và mốc thời gian. Nếu có file ghi âm, bấm mốc thời gian để nghe lại từ đó.
 - Dùng phím mũi tên lên, xuống để đi từng đoạn. Nhấn Enter để nghe đoạn đang chọn.
-- Dòng "Nguồn" cho biết lời thoại tạo bằng gì, ví dụ "whisper.cpp trên máy" kèm nhãn "Trên máy".
+- Dòng trên lời thoại cho biết lời thoại tạo bằng gì. Khi whisper.cpp chép xong file ghi âm, dòng này ghi "Đã chép lời".
 - **Tạo lại lời thoại**: chạy whisper.cpp lại trên file ghi âm.
-- Dưới dòng "Nguồn" là ngôn ngữ whisper.cpp đã dùng. Nếu chọn **Ngôn ngữ cuộc họp: Tự nhận diện**, app nghe 30 giây đầu có tiếng một lần. App chọn tiếng Việt, trừ khi tiếng Anh rõ ràng hơn hẳn. App giữ ngôn ngữ đó cho cả cuộc họp, cả khi tạo lại lời thoại. Nếu app nhận sai ngôn ngữ, bấm **Chép lại bằng English** hoặc **Chép lại bằng tiếng Việt**.
+- Dưới dòng này là ngôn ngữ whisper.cpp đã dùng. Nếu chọn **Ngôn ngữ cuộc họp: Tự nhận diện**, app nghe 30 giây đầu có tiếng một lần. App chọn tiếng Việt, trừ khi tiếng Anh rõ ràng hơn hẳn. App giữ ngôn ngữ đó cho cả cuộc họp, cả khi tạo lại lời thoại. Nếu app nhận sai ngôn ngữ, bấm **Chép lại bằng English** hoặc **Chép lại bằng tiếng Việt**.
 - App bỏ các câu whisper tự sinh ra khi chỉ nghe tiếng ồn hay im lặng. Ví dụ: câu kết video YouTube ("Hãy đăng ký kênh", "Thanks for watching"), nhãn âm thanh như "[Music]", dòng chỉ có dấu câu.
 - **Tải file ghi âm**: lưu file về máy.
 - Nút sao chép cạnh tiêu đề khung: sao chép toàn bộ lời thoại.
@@ -523,7 +523,7 @@ Trong ghi chú, bấm **Hỏi về cuộc họp** (hoặc phím C). Khung bên p
 - Chọn model tóm tắt trước, giống như khi tóm tắt.
 - Bấm dấu X ở khung để đóng và quay lại Lời thoại.
 
-**Hỏi nhiều cuộc họp một lúc.** Nhấn ⌘K rồi gõ câu hỏi. Chọn hàng **Hỏi Tawny: …** để mở màn Hỏi Tawny, tìm trong mọi ghi chú. Ở màn Ghi chú, khi chọn một thư mục hay một nhãn, khung này chỉ tìm trong các ghi chú đang hiện. Câu trả lời ghi tên và ngày của cuộc họp nguồn. Bấm vào tên để mở ghi chú. Nếu các cuộc họp quá dài so với giới hạn của model, câu trả lời ghi số cuộc họp đã tìm.
+**Hỏi nhiều cuộc họp một lúc.** Nhấn ⌘K rồi gõ câu hỏi. Chọn hàng **Hỏi Tawny: …** để mở màn Hỏi Tawny, tìm trong mọi ghi chú. Ở màn Ghi chú, khi chọn một thư mục hay một nhãn, khung này chỉ tìm trong các ghi chú đang hiện. Câu trả lời ghi tên và ngày của cuộc họp nguồn. Bấm vào tên để mở ghi chú. Nếu các cuộc họp quá dài so với giới hạn của model, Tawny chỉ tìm trong các cuộc họp liên quan nhất. Câu trả lời ghi số cuộc họp đã tìm.
 
 ![Màn Hỏi Tawny: câu trả lời có link tới cuộc họp nguồn](media/vi-ask.png)
 
@@ -724,7 +724,7 @@ Trang là một file duy nhất. Người nhận mở bằng trình duyệt, kh�
 - Tawny ghi khoảng 5 giây sau khi ghi chú thay đổi. Đổi tên ghi chú thì file đổi tên theo. Xoá ghi chú thì file chuyển vào `.trash/` trong thư mục đó.
 - Sửa ghi chú trong Tawny, không sửa các file này. Tawny ghi đè các file này. Ghi chú mẫu không được ghi ra file.
 - Nếu nhiều ghi chú mất cùng lúc, Tawny hỏi trước khi chuyển file của chúng vào `.trash/`. Ví dụ, ghi chú mất sau khi khôi phục bản sao lưu cũ.
-- Nếu thư mục do iCloud Drive, Dropbox, Google Drive hay OneDrive đồng bộ, Tawny báo bản sao sẽ rời khỏi máy. Bấm **Tắt** để dừng ghi. Các file đã có vẫn giữ.
+- Bấm **Tắt** để dừng ghi. Các file đã có vẫn giữ.
 
 **Xoá.**
 

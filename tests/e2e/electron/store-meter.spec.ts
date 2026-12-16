@@ -19,7 +19,8 @@ test('Cài đặt › Dữ liệu trên desktop: không có đồng hồ 5,2 tri
     await page.evaluate(() => { location.hash = '#/settings'; });
     const data = page.locator('#s-data');
     await expect(data.locator('[data-store-files]')).toHaveText('3 notes');
-    await expect(data).toContainText('Each note is saved as its own file. There’s no shared size limit');
+    // #281: chỉ còn số ghi chú
+    await expect(data).not.toContainText('Each note is saved as its own file');
     await expect(data.locator('[data-store-meter], meter')).toHaveCount(0);
     await expect(data).not.toContainText('million characters');
   } finally {

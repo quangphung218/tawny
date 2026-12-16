@@ -49,7 +49,7 @@ function paperPickHtml(cur: string) {
 export function renderSettings() {
   const s = state.settings;
   const sw = (key, label, hint, checked) => `<label class="switch"><input type="checkbox" data-action="setting-toggle" data-key="${esc(key)}" ${checked ? 'checked' : ''}><span class="track"></span><span class="sw-text"><strong>${label}</strong><span>${hint}</span></span></label>`;
-  const row = (title, hint, control) => `<div class="settings-row"><div class="od-field"><strong>${title}</strong><span>${hint}</span></div><div class="od-fixed">${control}</div></div>`;
+  const row = (title, hint, control) => `<div class="settings-row"><div class="od-field"><strong>${title}</strong>${hint ? `<span>${hint}</span>` : ''}</div><div class="od-fixed">${control}</div></div>`;
   const rc = recCfg();
   // #189: 7 mục dùng thường xuyên, rồi nhóm Khác. Model AI và Mẫu ghi chú dời từ thanh bên vào đây; Lời thoại gộp vào Model AI,
   // Lịch gộp với Tự phát hiện. Neo cũ (#/settings#account, #transcript…) chuyển sang mục mới ở router (SETTINGS_ALIASES)
@@ -107,7 +107,7 @@ export function renderSettings() {
           <div class="settings-row">${sw('recording.consentAsk', t('settings.privacy.consentAskTitle'), t('settings.privacy.consentAskHint'), rc.consentAsk)}</div>
           <div class="settings-row settings-block"><div class="field od-fill"><label for="consent-text">${t('settings.privacy.consentLabel')}</label><textarea class="input" id="consent-text" rows="3">${esc(consentShown(rc.consentText))}</textarea><div class="settings-block-foot"><span class="hint">${t('settings.privacy.consentHint')}</span><div class="od-cluster" style="--od-gap:8px"><button class="btn btn-sm" data-action="consent-save">${icon('check', 'icon icon-sm')}${t('common.save')}</button><button class="btn btn-sm" data-action="consent-copy">${icon('copy', 'icon icon-sm')}${t('common.copy')}</button><button class="btn btn-sm btn-ghost" data-action="consent-reset">${icon('refresh', 'icon icon-sm')}${t('settings.privacy.consentReset')}</button></div></div></div></div>
           ${row(t('settings.privacy.keepTitle'), t('settings.privacy.keepHint'), sel('keep-select', 'recording.keepDays', t('settings.privacy.keepTitle'), [[0, t('settings.privacy.keepNever')], ...[7, 30, 90].map(n => [n, t('settings.privacy.keepAfter', { count: n })])], rc.keepDays))}
-          <p class="small muted privacy-note">${icon('info', 'icon icon-sm')}<span>${isDesktop() ? t('settings.privacy.noteDesktop') : t('settings.privacy.noteWeb')}</span></p>
+          ${isDesktop() ? '' : `<p class="small muted privacy-note">${icon('info', 'icon icon-sm')}<span>${t('settings.privacy.noteWeb')}</span></p>`}
           ${policyHtml()}
         </section>
         <section class="card settings-section" id="s-data"><h2>${icon('download')}${t('settings.nav.data')}</h2>
@@ -127,7 +127,7 @@ export function renderSettings() {
         <details class="policy adv" id="s-advanced" ${advOpen ? 'open' : ''}><summary><span class="od-field od-fill"><strong>${t('settings.nav.advanced')}</strong><span>${t('settings.adv.hint')}${advChanged ? t('settings.adv.changed') : ''}</span></span>${icon('chevron', 'icon policy-chev')}</summary>
         <div class="adv-body">
         <section class="card settings-section" id="s-perms"><h2>${icon('lock-open')}${t('settings.perms.title')}</h2><p class="small muted adv-why">${isDesktop() ? t('settings.perms.whyDesktop') : t('settings.perms.whyWeb')}</p>
-          <p class="small muted perm-env"><strong>${t('settings.perms.running')}</strong> ${runEnv()[0]}. ${runEnv()[1]}</p>
+          ${isDesktop() ? '' : `<p class="small muted perm-env"><strong>${t('settings.perms.running')}</strong> ${runEnv()[0]}. ${runEnv()[1]}</p>`}
           ${row(t('settings.mic.title'), t('settings.perms.micHint'), `<span class="od-row" style="--od-gap:8px"><span id="perm-status" data-keep>${permBadge(perm.state)}</span><button class="btn btn-sm btn-primary" id="perm-ask" data-action="perm-ask" hidden data-keep>${icon('mic', 'icon icon-sm')}${t('common.allow')}</button><button class="btn btn-icon btn-sm btn-ghost" data-action="perm-refresh" aria-label="${t('settings.perms.recheck')}">${icon('refresh', 'icon icon-sm')}</button></span>`)}
           <div class="perm-help" id="perm-help" hidden data-keep>${icon('info', 'icon icon-sm')}<span class="small"><strong>${t('settings.perm.howTo')}</strong> <span data-guide></span></span></div>
           ${noSystemAudio() ? '' : isDesktop() ? sysAudioRowHtml(row) : row(t('settings.perms.tabTitle'), t('settings.perms.tabHint'), `<span id="cap-tab" data-keep></span>`)}
@@ -268,9 +268,8 @@ export async function askPersist(silent) {
   if (!silent) toast(ok ? t('settings.persist.ok') : t('settings.persist.denied'), ok ? 'success' : 'info', 5000);
   fillPermPanel(); return ok;
 }
+/** Môi trường chạy của bản web (bản desktop không hiện dòng này, #281) */
 function runEnv() {
-  // Desktop chạy từ file đóng gói: giao thức và địa chỉ trang không nói gì với người dùng
-  if (isDesktop()) return [t('settings.env.desktop'), t('settings.env.desktopNote')];
   const pr = location.protocol;
   if (pr === 'file:') return [t('settings.env.file'), t('settings.env.fileNote')];
   if (/^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname)) return [t('settings.env.localhost'), t('settings.env.localhostNote')];
@@ -326,13 +325,12 @@ export async function micTestToggle(btn) {
 }
 export function micTestStop() { cancelAnimationFrame(micTest.raf); if (micTest.stream) micTest.stream.getTracks().forEach(tr => tr.stop()); if (micTest.ctx) micTest.ctx.close().catch(() => {}); Object.assign(micTest, { stream: null, ctx: null, raf: null }); }
 
-/** Cài đặt › Dữ liệu › Bản Markdown trong thư mục (#165, bản desktop): chọn, đổi, tắt; báo thư mục nằm trong dịch vụ đồng bộ đám mây */
+/** Cài đặt › Dữ liệu › Bản Markdown trong thư mục (#165, bản desktop): chọn, đổi, tắt; báo thư mục mất */
 function mdFolderRow(row: (title: string, hint: string, control: string) => string): string {
   const dir = mdFolderDir();
   if (!dir) return row(t('settings.data.mdTitle'), t('settings.data.mdHintOff'), `<button class="btn btn-sm" data-action="md-folder-pick">${icon('folder', 'icon icon-sm')}${t('settings.data.mdPick')}</button>`);
   const notes = [t('settings.data.mdHintOn', { dir: `<code class="md-dir">${esc(dir)}</code>` })];
   if (mdStatus.kind === 'missing' || mdStatus.kind === 'not-picked') notes.push(`<span class="md-warn">${t('settings.data.mdMissing')}</span>`);
-  if (cloudFolder(dir)) notes.push(`<span class="md-cloud">${t('settings.data.mdCloud')}</span>`);
   return `<div data-md-folder>${row(t('settings.data.mdTitle'), notes.join('<br>'), `<span class="od-row" style="--od-gap:8px"><button class="btn btn-sm" data-action="md-folder-pick">${icon('folder', 'icon icon-sm')}${t('settings.data.mdChange')}</button><button class="btn btn-sm btn-ghost" data-action="md-folder-off">${t('settings.data.mdOff')}</button></span>`)}</div>`;
 }
 
@@ -355,9 +353,9 @@ function inboxRow(row: (title: string, hint: string, control: string) => string)
 
 /** Đồng hồ bộ nhớ ghi chú ở Cài đặt › Dữ liệu (#160): số ký tự localStorage đang dùng trên hạn mức đo được (STORAGE_LIMIT).
     Từ 90% thì thêm câu nhắc sao lưu và xoá bớt. Bản desktop đã chuyển ghi chú sang file (notesOnFiles, #194): mỗi ghi chú một file
-    trong userData/notes, không có hạn mức chung, localStorage chỉ còn cài đặt; hàng này nói đúng điều đó kèm số ghi chú. */
+    trong userData/notes, không có hạn mức chung, localStorage chỉ còn cài đặt; hàng này chỉ ghi số ghi chú (#281). */
 export function storeMeterRow(row: (title: string, hint: string, control: string) => string): string {
-  if (notesOnFiles()) return row(t('settings.data.storeTitle'), t('settings.data.storeFilesHint'), `<span class="small od-nowrap" data-store-files>${t('settings.data.storeFilesCount', { count: state.notes.length })}</span>`);
+  if (notesOnFiles()) return row(t('settings.data.storeTitle'), '', `<span class="small od-nowrap" data-store-files>${t('settings.data.storeFilesCount', { count: state.notes.length })}</span>`);
   const used = storageUsed();
   const pct = Math.min(100, Math.round(used / STORAGE_LIMIT * 100));
   const nf = new Intl.NumberFormat(intlLocale(), { minimumFractionDigits: 1, maximumFractionDigits: 1 });

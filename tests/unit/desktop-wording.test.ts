@@ -135,15 +135,16 @@ describe.each(['en', 'vi'] as const)('desktop (%s): chữ ghi âm và whisper.cp
     micProblemModal('denied', 'n1');
     expect(modalText()).toContain(L.privacyMic);
   });
-  it('whisper.cpp lỗi: bảo mở lại app, chỉ chỗ log, không có lệnh build', () => {
+  it('whisper.cpp lỗi: bảo mở lại app, không có đường dẫn log, địa chỉ server hay lệnh build', () => {
     const h = whisperHelpHtml('Couldn\'t reach the server.');
     expect(h).not.toMatch(WEB_ONLY);
     expect(h).not.toContain(WHISPER_CMD);
     expect(h).toContain(L.reopen);
-    expect(h).toContain(L.logAt);
+    // #281: không hiện đường dẫn log và địa chỉ của server đóng gói
+    expect(h).not.toContain(L.logAt);
+    expect(h).not.toContain(LOG);
     expect(h).not.toMatch(/Tawny\/logs/);
-    // #178: server đóng gói chỉ hiện máy và cổng
-    expect(h).toContain(`<code>${BUNDLED}</code>`);
+    expect(h).not.toContain(BUNDLED);
   });
   it('whisper.cpp lỗi, tiến trình chính không báo đường dẫn log: không bịa đường dẫn', () => {
     delete (window as any).tawny; desktop({ endpoint: BUNDLED });

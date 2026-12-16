@@ -51,10 +51,12 @@ describe('#215, #222 thẻ Lời thoại không nói "trên máy"', () => {
 });
 
 describe('một màn chào', () => {
-  it('có đủ phần của màn: tiêu đề, 3 câu quyền riêng tư, link chính sách, ô tên, hai thẻ trạng thái, một nút chính; không còn bước', () => {
+  it('có đủ phần của màn: tiêu đề, 2 câu quyền riêng tư, link chính sách, ô tên, hai thẻ trạng thái, một nút chính; không còn bước', () => {
     expect($('#onboard-root h1')!.textContent).toBe('Hi, I’m Tawny');
-    expect(document.querySelectorAll('#onboard-root .ob-facts3 li')).toHaveLength(3);
-    expect($('#onboard-root .ob-facts3')!.textContent).toContain('Everything stays on this device.');
+    // #281 bỏ câu "Mọi thứ ở trên máy này"; còn câu micro và câu báo người dự họp
+    expect(document.querySelectorAll('#onboard-root .ob-facts3 li')).toHaveLength(2);
+    expect($('#onboard-root .ob-facts3')!.textContent).not.toContain('Everything stays on this device.');
+    expect($('#onboard-root .ob-facts3')!.textContent).toContain('The mic is on only when you press Record.');
     expect($('[data-action="ob-policy"]')!.textContent).toBe('Read the full policy');
     expect($('#ob-name')).not.toBeNull();
     expect($('#ob-stt')!.textContent).toContain('Transcript');

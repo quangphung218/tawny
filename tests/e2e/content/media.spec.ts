@@ -100,7 +100,7 @@ test('MED-05 xoá ghi chú xoá ảnh của nó; ảnh bản sao còn dùng thì
   await sendImage(page, 'paste');
   await expect(previewImgs(page)).toHaveCount(1);
   await page.goto('/#/settings');
-  await expect(page.locator('[data-media-usage]')).toHaveText(/^1 image · \d+ KB\. /);
+  await expect(page.locator('[data-media-usage]')).toHaveText(/^1 image · \d+ KB$/);
   // Nhân bản rồi xoá bản gốc: ảnh còn vì bản sao còn dùng
   await page.goto('/#/note/' + NOTE);
   await page.locator('[data-action="open-note-menu"]').click();

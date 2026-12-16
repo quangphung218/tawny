@@ -123,7 +123,8 @@ describe('màn AI models: ô API key của nhà cung cấp có key hỏng', () =
     expect(keyHintOf().querySelector('[data-key-unreadable]')!.textContent).toBe(t('aiScreen.key.unreadable'));
     bridgeWith([], { anthropic: 'sk-new-1234' });
     expect(keyHintOf().querySelector('[data-key-unreadable]')).toBeNull();
+    // Không có key nào: bản desktop không có dòng dưới ô key (#281 bỏ câu Keychain)
     bridgeWith([]);
-    expect(keyHintOf().querySelector('[data-key-unreadable]')).toBeNull();
+    expect(keyHintOf()).toBeNull();
   });
 });

@@ -1,5 +1,5 @@
 import { aiCfg, STT_PROVIDERS } from '../config/ai';
-import { bundledWhisper, bundledWhisperLog, hideWhisperSecret, isDesktop, shownWhisperURL, startBundledWhisper, whisperEndpoint, whisperHost, whisperOnDevice } from '../config/platform';
+import { bundledWhisper, hideWhisperSecret, isDesktop, shownWhisperURL, startBundledWhisper, whisperEndpoint, whisperOnDevice } from '../config/platform';
 import { recCfg } from '../config/recording';
 import { detailsHtml } from '../core/details';
 import { $, esc, icon, setText } from '../core/dom';
@@ -86,20 +86,20 @@ export async function whisperPing(url) {
 }
 // Desktop gọi whisper.cpp qua tiến trình chính nên không vướng CORS; server đóng gói tự chạy cùng app (electron/whisper.ts)
 export const usesBundled = () => !!bundledWhisper() && whisperURL() === bundledWhisper();
-/** Dòng "Kiểm tra địa chỉ" của hộp lỗi: server đóng gói chỉ hiện máy và cổng, không hiện đường dẫn bí mật (#178) */
+/** Dòng "Kiểm tra địa chỉ" của hộp lỗi, chỉ cho server người dùng tự chạy. Server đóng gói thì không có dòng này (#281):
+    người dùng không đổi được địa chỉ của nó */
 function whisperAddressText() {
-  return usesBundled() ? t('transcript.whisper.addressBundled', { url: esc(shownWhisperURL(whisperURL())) }) : t('transcript.whisper.address', { url: esc(shownWhisperURL(whisperURL())) });
+  return t('transcript.whisper.address', { url: esc(shownWhisperURL(whisperURL())) });
 }
-/** Câu "âm thanh đi tới đâu" của hộp đang chép (#178): server trên máy này thì nói rõ không rời máy, chỉ kèm tên máy */
+/** Dòng thời gian đã chạy của hộp đang chép. #281: không nói âm thanh đi tới địa chỉ nào */
 export function whisperWhereText(elapsed: string) {
-  const url = whisperURL();
-  return whisperOnDevice(url) ? t('transcript.whisper.elapsedLocal', { elapsed, host: esc(whisperHost(url)) }) : t('transcript.whisper.elapsed', { elapsed, url: esc(shownWhisperURL(url)) });
+  return t('transcript.whisper.elapsed', { elapsed });
 }
 /** Hộp lỗi whisper.cpp (#191): một câu cho người dùng và nút Thử lại ở chân hộp. Lý do kỹ thuật, cổng, lệnh chạy server và địa chỉ
     nằm trong phần Chi tiết thu gọn. plain: câu cho người dùng, mặc định theo server đóng gói hay server tự chạy;
     extra: HTML đặt đầu phần Chi tiết (mã lỗi, nội dung server trả về). */
 export function whisperHelpHtml(reason, plain = defaultPlain(), extra = '') {
-  return `<div class="od-stack" style="--od-gap:12px"><p>${plain}</p>${detailsHtml(`${extra}<p>${reason}</p>${whisperStepsHtml()}`)}</div>`;
+  return `<div class="od-stack" style="--od-gap:12px"><p>${plain}</p>${detailsHtml(`${extra}${reason ? `<p>${reason}</p>` : ''}${whisperStepsHtml()}`)}</div>`;
 }
 /** #208: server tự chạy ở máy khác thì không nói "trên máy này" */
 function defaultPlain() {
@@ -108,13 +108,12 @@ function defaultPlain() {
 }
 function whisperStepsHtml() {
   if (isDesktop()) {
-    // Đường dẫn log do tiến trình chính báo (userData thật của Electron), không viết cứng
-    const logFile = bundledWhisperLog();
-    const run = usesBundled()
-      ? `<li><strong>${t('transcript.whisper.reopenTitle')}</strong><span>${t('transcript.whisper.reopen')}${logFile ? ` ${t('transcript.whisper.logAt', { file: esc(logFile) })}` : ''}</span></li>`
-      : `<li><strong>${t('transcript.whisper.ownServerTitle')}</strong><span>${t('transcript.whisper.ownServer')} ${PORT_BUSY()}</span></li>`;
+    // Server đóng gói: chỉ còn bước mở lại Tawny (#281: không hiện đường dẫn log hay địa chỉ server)
+    if (usesBundled()) return `<ol class="w-help">
+      <li><strong>${t('transcript.whisper.reopenTitle')}</strong><span>${t('transcript.whisper.reopen')}</span></li>
+    </ol>`;
     return `<ol class="w-help">
-      ${run}
+      <li><strong>${t('transcript.whisper.ownServerTitle')}</strong><span>${t('transcript.whisper.ownServer')} ${PORT_BUSY()}</span></li>
       <li><strong>${t('transcript.whisper.addressTitle')}</strong><span>${whisperAddressText()}</span></li>
     </ol>`;
   }
@@ -312,7 +311,7 @@ async function runWhisper(n, opts: Record<string, any>) {
       const s1 = inBox('#w-s1'); if (s1) s1.textContent = t('transcript.whisper.s1');
     } catch (e) {
       if (ctrl.signal.aborted) { cancelled(); return; }
-      if (e instanceof TooBigError) { fail(t('transcript.whisper.readFailTitle'), t('transcript.whisper.tooBigFallback', { size: `${Math.round(e.max / 1024 ** 2)} MB` })); return; }
+      if (e instanceof TooBigError) { fail(t('transcript.whisper.readFailTitle'), t('transcript.whisper.tooBigFallback')); return; }
       fail(t("transcript.whisper.readFailTitle"), t("transcript.whisper.readFail")); return;
     }
     if (ctrl.signal.aborted) { cancelled(); return; }
@@ -379,7 +378,7 @@ async function runWhisper(n, opts: Record<string, any>) {
       data = parts.length === 1 ? parts[0].data : mergeChunks(parts);
     } catch (e) {
       if (ctrl.signal.aborted) { cancelled(); return; }
-      if (e instanceof ServerError) { fail(t('transcript.whisper.serverErrTitle'), whisperHelpHtml(usesBundled() ? t('transcript.whisper.seeLog') : t('transcript.whisper.seeWindow'), t('transcript.whisper.plainServer'), `${t('transcript.whisper.serverErr', { status: e.status })}${e.body ? `<pre class="w-err">${esc(e.body)}</pre>` : ''}`)); return; }
+      if (e instanceof ServerError) { fail(t('transcript.whisper.serverErrTitle'), whisperHelpHtml(usesBundled() ? '' : t('transcript.whisper.seeWindow'), t('transcript.whisper.plainServer'), `${t('transcript.whisper.serverErr', { status: e.status })}${e.body ? `<pre class="w-err">${esc(e.body)}</pre>` : ''}`)); return; }
       // Đọc PCM lỗi (file tạm của helper đã bị xoá, IndexedDB lỗi): báo không đọc được file, không báo lỗi server
       if (e instanceof ReadError) { fail(t('transcript.whisper.readFailTitle'), t('transcript.whisper.readFail')); return; }
       // Server đóng gói: người dùng không tự chạy whisper.cpp nên tiêu đề nói việc chưa xong, không nói tên server
@@ -406,7 +405,7 @@ async function runWhisper(n, opts: Record<string, any>) {
     progress.delete(n.id);
     // Lưu hỏng (bộ nhớ đầy, #160): báo mỗi lần, và afterTranscript không xoá file ghi âm
     saveResult(); render();
-    toast(t('transcript.whisper.done', { count: lines.length, time: fmtTimer(n.whisper.seconds) }), 'success', 4500);
+    toast(t('transcript.whisper.done', { time: fmtTimer(n.whisper.seconds) }), 'success', 4500);
     // Tóm tắt nối sau chạy nền nếu lượt này đã chuyển nền
     await afterTranscript(n, bg ? { ...opts, bg: true } : opts, async () => { const s = sys; sys = null; if (!s) throw new Error('mono'); return s; });
     sys = null;

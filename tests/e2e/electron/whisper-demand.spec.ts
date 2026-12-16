@@ -6,7 +6,7 @@ import { FAKE_MEDIA_ARGS, noteOf, recordFor, recordFromHome } from '../recording
 import { launchApp, type Launched, removeTempDir } from './launch';
 
 /* #88: whisper-server đóng gói không chạy lúc mở app; lần đầu cần lời thoại thì chạy nó, rảnh quá giờ thì tiến trình thoát, lần sau chạy lại.
-   Từ #61 lần đầu cần là lúc bắt đầu ghi (chép trực tiếp); Tạo lại lời thoại từ file vẫn báo "Loading model…" khi server chưa chạy.
+   Từ #61 lần đầu cần là lúc bắt đầu ghi (chép trực tiếp); Tạo lại lời thoại từ file vẫn báo "Getting ready…" khi server chưa chạy.
    Giờ rảnh rút còn 3 giây (TAWNY_WHISPER_IDLE_MS), server giả nạp "model" 800 ms. */
 
 test.describe.configure({ mode: 'serial' });
@@ -74,13 +74,13 @@ test('lần ghi đầu: bắt đầu ghi thì chạy whisper-server để chép 
   expect(pids()).toHaveLength(1);
   const sub: string[] = await page.evaluate(() => (window as any).__sub);
   expect(sub).toContain('Transcribing the last part…');
-  expect(sub).not.toContain('whisper.cpp is listening to the file…');
+  expect(sub).not.toContain('Transcribing…');
   const n = await noteOf(page, id);
   expect(n.whisper.live).toBe(true);
   expect(n.transcript[0][1]).toMatch(/^Xin chào mọi người, mình bắt đầu nhé\./);
 });
 
-test('rảnh quá giờ: tiến trình thoát; Tạo lại lời thoại từ file chạy lại server (Loading model…) và vẫn ra lời thoại', async () => {
+test('rảnh quá giờ: tiến trình thoát; Tạo lại lời thoại từ file chạy lại server (Getting ready…) và vẫn ra lời thoại', async () => {
   test.setTimeout(60_000);
   const [first] = pids();
   await expect.poll(() => alive(first), { timeout: IDLE_MS + 5000 }).toBe(false);
@@ -101,9 +101,9 @@ test('rảnh quá giờ: tiến trình thoát; Tạo lại lời thoại từ fi
   expect(pids()).toHaveLength(2);
   expect(alive(pids()[1])).toBe(true);
   const steps: string[] = await page.evaluate(() => (window as any).__steps);
-  // Bước 2 đổi thành Loading model… trong lúc server nạp model, rồi về lại chữ whisper nghe file
-  expect(steps).toContain('Loading model…');
-  expect(steps.indexOf('Loading model…')).toBeLessThan(steps.map(x => x.startsWith('whisper.cpp is listening to the')).lastIndexOf(true));
+  // Bước 2 đổi thành Getting ready… trong lúc server nạp model, rồi về lại chữ Transcribe (thời lượng)
+  expect(steps).toContain('Getting ready…');
+  expect(steps.indexOf('Getting ready…')).toBeLessThan(steps.map(x => x.startsWith('Transcribe (')).lastIndexOf(true));
 });
 
 test('thoát app khi server đang chạy: không còn tiến trình whisper-server', async () => {

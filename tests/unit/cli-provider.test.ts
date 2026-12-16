@@ -144,7 +144,8 @@ describe('gọi CLI', () => {
     const req = m.run.mock.calls[0][1];
     expect(req).toEqual({ provider: 'claude-cli', model: '', messages: expect.any(Array) });
     expect(req.messages[0].role).toBe('system'); expect(req.messages[1].content).toContain('Transcript:');
-    expect(progress.some(p => /^Received \d+ characters?…$/.test(p))).toBe(true);
+    // #281: dòng tiến độ không đếm ký tự đã nhận
+    expect(progress.filter(p => /characters?|ký tự/.test(p))).toEqual([]);
     expect(r.e).toMatchObject({ summary: 'Tổng quan CLI.', by: { provider: 'claude-cli', model: 'default' } });
   });
   it('model đã chọn đi nguyên tên; JSON hỏng thì lượt viết lại có tin assistant', async () => {

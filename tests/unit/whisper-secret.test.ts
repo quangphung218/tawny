@@ -44,21 +44,21 @@ describe('desktop, server đóng gói: không chữ nào có đường dẫn bí
   it('hộp đang chép: chỉ nói thời gian đã chạy, không có địa chỉ hay đường dẫn (#222)', () => {
     const html = whisperWhereText('00:05');
     expect(html).not.toContain(REQ_PATH);
-    expect(html).toBe('Running for 00:05. Time depends on the model and computer.');
+    expect(html).toBe('Running for 00:05.');
     setLocale('vi');
-    expect(whisperWhereText('00:05')).toBe('Đã chạy 00:05. Thời gian tuỳ model và máy.');
+    expect(whisperWhereText('00:05')).toBe('Đã chạy 00:05.');
   });
 
-  it('hộp lỗi whisper: dòng địa chỉ chỉ có máy và cổng', () => {
+  it('hộp lỗi whisper: không có dòng địa chỉ của server đóng gói (#281)', () => {
     const html = whisperHelpHtml('x');
     expect(html).not.toContain(REQ_PATH);
-    expect(html).toContain(`<code>${ORIGIN}</code>`);
+    expect(html).not.toContain(ORIGIN);
   });
 
-  it('server người dùng tự chạy trên máy khác: câu hộp đang chép nêu địa chỉ đó (không có đường dẫn bí mật)', () => {
+  it('server người dùng tự chạy trên máy khác: câu hộp đang chép chỉ nói thời gian (#281), không có đường dẫn bí mật', () => {
     aiCfg().stt.endpoint = 'http://192.168.1.5:8080';
     const html = whisperWhereText('00:05');
-    expect(html).toContain('Audio only goes to <code>http://192.168.1.5:8080</code>');
+    expect(html).toBe('Running for 00:05.');
     // Địa chỉ tự đặt có đoạn dạng bí mật: vẫn che
     aiCfg().stt.endpoint = `http://192.168.1.5:8080/${REQ_PATH}`;
     expect(whisperWhereText('00:05')).not.toContain(REQ_PATH);

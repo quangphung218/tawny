@@ -94,6 +94,12 @@ describe('Cài đặt › Updates', () => {
     expect(h.querySelector('[data-action="updates-download"]')!.textContent).toContain(t('updates.download'));
     expect(h.querySelector('[data-action="updates-restart"]')).toBeNull();
     expect(h.querySelector('#s-updates')!.textContent).toContain(t('updates.notifyHint.darwin'));
+    // #281: không tả cách app kiểm bản mới hay vì sao không tự cập nhật; công tắc chỉ có nhãn, không có <span> gợi ý rỗng
+    const sec = h.querySelector('#s-updates')!;
+    expect(sec.textContent).not.toMatch(/GitHub Releases|disk image|read-only/);
+    expect(sec.querySelector('.sw-text > strong')!.textContent).toBe(t('updates.autoLabel'));
+    expect(sec.querySelector('.sw-text > span')).toBeNull();
+    expect([...sec.querySelectorAll('.od-field > span')].filter(x => !x.textContent!.trim())).toEqual([]);
   });
   it('đang tải (#198): % nguyên trong câu trạng thái, Check now bị khoá; đang kiểm tra bản tải về cũng khoá', () => {
     desktop('darwin', { updates: updates() });

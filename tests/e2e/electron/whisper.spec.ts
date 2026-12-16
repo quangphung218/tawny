@@ -166,7 +166,8 @@ test('Tạo lời thoại bấm tay (#173, #178): hộp tiến trình không có
   // Đã có lời thoại thật: hỏi thay
   await page.locator('#modal-root .modal-foot .btn-primary').click();
   const modal = page.locator('#modal-root .modal');
-  await expect(modal).toContainText('Time depends on the model and computer.');
+  await expect(modal).toContainText(/Running for \d\d:\d\d\./);
+  await expect(modal).not.toContainText('Time depends on the model and computer.');
   await expect(modal).not.toContainText('Audio stays on this computer');
   expect(await modal.innerHTML()).not.toContain(new URL(base).pathname.slice(1));
   // Người dùng đóng cửa sổ (ẩn) khi còn đang chép
