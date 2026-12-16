@@ -107,7 +107,10 @@
 .folder-suggest .btn-sm { min-height: 32px; padding: 2px 10px; }
 @media (max-width: 767px) { .folder-suggest { border-radius: var(--r-ctl); } }
 /* Nhãn phụ của mục menu sổ (overlays/menu.ts, P10): lý do mục đang khoá, ví dụ "Chưa tóm tắt" trong menu Xuất file */
-.menu-item-hint { flex: none; margin-left: auto; padding-left: var(--s3); color: var(--ink-2); font-size: var(--fs-xs); font-weight: 400; }
+.menu-item-hint { flex: none; max-width: 100%; margin-left: auto; padding-left: var(--s3); color: var(--ink-2); font-size: var(--fs-xs); font-weight: 400; }
+/* #274: nhãn chính đủ dài thì nhãn phụ xuống dòng dưới, canh phải; không co nhãn chính thành "Markdown wi…". Xuống dòng
+   tính theo cỡ nội dung (flex-basis auto) trước khi co, nên mục ngắn vẫn một dòng như cũ */
+.menu-item:has(> .menu-item-hint) { flex-wrap: wrap; row-gap: 0; }
 /* Badge "Âm thanh của máy" theo sysAudio.probe() (settings.ts, P10): câu dài như "Cần macOS 14.2 trở lên…" xuống dòng thay vì tràn khung hẹp */
 #cap-tab[data-probe] .badge { white-space: normal; }
 /* Lời thoại dài render theo cửa sổ (transcript/window.ts, #72): dòng được chèn khi cuộn tới, không chạy nhịp hiện dần của .t-line */

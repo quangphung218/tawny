@@ -169,3 +169,16 @@ test('(6) đổi tên người nói rồi xuất ghi chú đầy đủ: lời th
   // Người nói không đổi tên giữ tên cũ
   expect(text).toContain('**Mia Chen:** I\'ve mocked the note sharing screen');
 });
+
+// #274: nhãn phụ (lý do mục khoá) không được cắt nhãn chính; không đủ chỗ thì nhãn phụ xuống dòng. Kiểm mọi mục, mọi cỡ cửa sổ.
+for (const size of [{ width: 1280, height: 820 }, { width: 360, height: 560 }]) {
+  test(`(274) ${size.width} px: không mục nào bị cắt nhãn, kể cả mục khoá có lý do`, async ({ page }) => {
+    await page.setViewportSize(size);
+    await openApp(page);
+    await openExport(page, DONE_ID);
+    await expect(hint(page, 'Markdown with images (.zip)')).toHaveText('No images in this note');
+    const cut = await menu(page).locator('.menu-item').evaluateAll(els => els.flatMap(el => [...el.querySelectorAll<HTMLElement>('.menu-item-text, .menu-item-hint')]
+      .filter(s => s.scrollWidth > s.clientWidth + 1 || s.getBoundingClientRect().right > el.getBoundingClientRect().right + 1).map(s => s.textContent)));
+    expect(cut).toEqual([]);
+  });
+}

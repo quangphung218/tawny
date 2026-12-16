@@ -8,6 +8,7 @@ import { rec, state } from '../core/state';
 import { toast } from '../core/toast';
 import { enhance } from '../ai/summary';
 import { AudioDB } from '../data/audio-db';
+import { addFromLast } from '../data/last-time';
 import { save, saved as savedToDisk, saveResult } from '../data/save';
 import { downloadBlob, slug } from '../core/files';
 import { minutesOf, noteById, uid } from '../data/query';
@@ -209,6 +210,7 @@ export function beginRec(n, mode) {
   // mixed: bản ghi có cả âm thanh của máy hay tab, cho dòng nguồn dưới tiêu đề (#187)
   Object.assign(rec, { noteId: n.id, active: true, paused: false, seconds: 0, lineIdx: 0, mode, speaker: 'me', micWarn: '', mixed: mode === 'real' && !!(media.display || media.sys) }); media.micSilence = micSilenceStart();
   rec.timer = setInterval(() => { if (rec.paused) return; rec.seconds++; $$('[data-rec-timer]').forEach(el => setText(el, fmtTimer(rec.seconds))); hearTick(); micTick(); recWatch(); }, 1000);
+  fromLast(n);
   const sp = mode === 'real' ? media.speech : 'sample';
   n.tsource = sp === 'local' ? 'browser-local' : sp === 'cloud' ? 'browser' : (mode === 'real' ? (usesWhisper() ? 'whisper-pending' : 'model-sample') : 'sample'); save();
   if (sp === 'local' || sp === 'cloud') speechStart(n, sp === 'local'); else if (n.tsource !== 'whisper-pending') scheduleLine();
@@ -216,6 +218,13 @@ export function beginRec(n, mode) {
   rec.remind = false;
   render();
   if (mode === 'real') autoShotRecStarted(n.id);
+}
+
+/** Việc còn mở của buổi trước (#276): nối vào ghi chú tay một lần. Ô ghi chú đang mở nhận đúng phần nối, con trỏ và chữ đang gõ giữ nguyên. */
+function fromLast(n) {
+  const add = addFromLast(n); if (!add) return;
+  const area = document.querySelector<HTMLTextAreaElement>(`#notes-area[data-note="${CSS.escape(n.id)}"]`); if (!area) return;
+  if (area.value + add === n.raw) area.setRangeText(add, area.value.length, area.value.length, 'preserve'); else area.value = n.raw;
 }
 
 /* ---------- Bảo vệ trong lúc ghi ---------- */

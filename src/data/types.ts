@@ -86,6 +86,10 @@ export interface Note {
   script?: TranscriptLine[];
   /** Số dòng lời thoại sửa sau bản tóm tắt v (#153): nhiều hơn STALE_LINES thì tab Tóm tắt nhắc tóm tắt lại */
   tStale?: { v: string; lines: number };
+  /** Id sự kiện lịch (calendar/sync.ts): mọi lần của một cuộc họp lặp có cùng id. Thiếu: ghi chú không từ lịch hoặc ghi chú cũ */
+  series?: string;
+  /** Id ghi chú buổi trước đã chép việc còn mở vào ghi chú này (#276, data/last-time.ts): đã chép thì không chép lần nữa */
+  fromLast?: string;
   [k: string]: any;
 }
 

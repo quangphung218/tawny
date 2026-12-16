@@ -34,6 +34,13 @@
 .next-strip h2 a:hover { text-decoration: underline; text-underline-offset: 3px; }
 .next-strip h2 a:focus-visible { outline: var(--ring); outline-offset: var(--ring-gap); border-radius: 4px; }
 .next-strip .avatar-stack { flex: none; }
+/* Việc còn mở từ lần trước (#276): cuối dải, cả chiều ngang, ngăn bằng nét đứt như danh sách việc */
+.last-open { flex: 1 1 100%; min-width: 0; padding-top: 12px; border-top: 1px dashed color-mix(in srgb, var(--sun) 55%, var(--line)); }
+.last-open-head { display: flex; align-items: baseline; justify-content: space-between; flex-wrap: wrap; gap: 4px 16px; margin-bottom: 4px; }
+.last-open-head h3 { margin: 0; font-size: var(--t-ui, 15px); overflow-wrap: anywhere; }
+.last-open .action-list { margin: 0; padding: 0; list-style: none; }
+.last-open .action-list > li + li { border-top: 0; }
+.last-open .check-text-main { overflow-wrap: anywhere; }
 
 /* Hai cột: Hôm nay + Gần đây | Việc cần làm */
 .home .home-grid { grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); gap: 40px; }

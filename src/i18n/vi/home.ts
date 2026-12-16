@@ -37,5 +37,8 @@ const vi: AreaShape<'home'> = {
   'card.notStarted': 'Chưa bắt đầu',
   'card.duration': '{count} phút',
   'card.tasksCount': '{count} việc',
+  'lastOpen.title': 'Còn mở từ lần trước ({count})',
+  'lastOpen.link': 'Ghi chú {date}',
+  'lastOpen.more': '+ {count} việc nữa',
 };
 export default vi;
