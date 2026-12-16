@@ -74,15 +74,15 @@ for (const lang of ['en', 'vi'] as const) {
     // Bảng vẽ lại (innerHTML) mỗi khi tiến trình chính gửi danh sách mới: thay lại sau mỗi lần vẽ
     await page.evaluate(() => {
       const fix = () => {
-        const p = document.querySelector('#wm-table > p'); if (!p) return;
+        const p = document.querySelector('#wm-table > p.wm-where'); if (!p) return;
         const want = (p.textContent || '').replace(/(^|\s)\/\S*\/models\/whisper/, '$1~/Library/Application Support/Tawny/models/whisper').replace(/[\d.,]+ (GB|MB)/, '120.0 GB');
         if (p.textContent !== want) p.textContent = want;
       };
       new MutationObserver(fix).observe(document.body, { subtree: true, childList: true, characterData: true });
       fix();
     });
-    await expect(page.locator('#wm-table > p')).toContainText('120.0 GB');
-    await expect(page.locator('#wm-table > p')).toContainText('~/Library/Application Support/Tawny');
+    await expect(page.locator('#wm-table > p.wm-where')).toContainText('120.0 GB');
+    await expect(page.locator('#wm-table > p.wm-where')).toContainText('~/Library/Application Support/Tawny');
     await field.scrollIntoViewIfNeeded();
     await shot(page, field, `${lang}-whisper-models`);
 
