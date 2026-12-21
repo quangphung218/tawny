@@ -63,7 +63,7 @@
     "idiomorph": "^0.8.0",
     "jsdom": "^26.1.0",
     "mermaid": "^11.17.2",
-    "pixelmatch": "^7.1.0",
+    "pixelmatch": "^8.0.0",
     "pngjs": "^7.0.0",
     "typescript": "^7.0.2",
     "vite": "^7.1.0",
