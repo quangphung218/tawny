@@ -112,6 +112,15 @@ describe('electron/notes-store: file trên đĩa', () => {
     expect(r.kind === 'ok' && r.notes[0].transcript).toBe(text);
   });
 
+  it('không có file cần dọn (kể cả khi notes/ có thư mục con): tiến trình chính không parse lời thoại nào, thư mục con còn nguyên', () => {
+    store.write({ put: [{ id: 'n1', meta: { id: 'n1', title: 'A' }, transcript: [['me', 'x', 0]] }], del: [], order: ['n1'] });
+    mkdirSync(path.join(dir(), 'thư mục con')); writeFileSync(path.join(dir(), 'thư mục con', 'a.json'), '1');
+    const spy = vi.spyOn(JSON, 'parse');
+    expect(store.load()).toMatchObject({ kind: 'ok', dropped: 0 });
+    expect(spy.mock.calls.filter(([t]) => t === '[["me","x",0]]')).toEqual([]);
+    expect(existsSync(path.join(dir(), 'thư mục con', 'a.json'))).toBe(true);
+  });
+
   it('có file cần dọn mà một file lời thoại hỏng: báo lỗi, không xoá file nào', () => {
     store.write({ put: [{ id: 'n1', meta: { id: 'n1', title: 'A' }, transcript: [['me', 'x', 0]] }, { id: 'n2', meta: { id: 'n2', title: 'B' }, transcript: [['me', 'y', 0]] }], del: [], order: ['n1', 'n2'] });
     writeFileSync(path.join(dir(), 'n1.t.json'), '[["me", "dở');

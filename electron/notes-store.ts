@@ -94,14 +94,12 @@ export function createNotesStore(userData: string) {
   function sweep(notes: LoadedNote[]) {
     const keep = new Set<string>([INDEX]);
     for (const { id } of notes) { keep.add(fileId(id) + '.json'); keep.add(fileId(id) + '.t.json'); }
-    const extra = readdirSync(dir).filter(name => !keep.has(name));
+    // Bỏ qua thư mục con (không xoá): tính cả chúng thì lần mở nào cũng parse thử
+    const extra = readdirSync(dir, { withFileTypes: true }).filter(e => !keep.has(e.name) && !e.isDirectory()).map(e => e.name);
     if (extra.length) for (const n of notes) JSON.parse(n.transcript);
     let dropped = 0;
     for (const name of extra) {
-      const p = f(name);
-      let st; try { st = lstatSync(p); } catch { continue; }
-      if (st.isDirectory()) continue;
-      rmSync(p, { force: true }); if (name.endsWith('.json') && !name.endsWith('.tmp')) dropped++;
+      rmSync(f(name), { force: true }); if (name.endsWith('.json') && !name.endsWith('.tmp')) dropped++;
     }
     return dropped;
   }
