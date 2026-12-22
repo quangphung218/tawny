@@ -235,6 +235,79 @@ describe('file khác lấy chỗ, lượt đầu bị ngắt, không đọc đư
   });
 });
 
+describe('file của người dùng (không có tawny_id) mang tên cũ của file đã đổi tên', () => {
+  const A = `${D} Alpha.md`;
+  const swap = async () => { await twoPass(three()); mkdirSync(at('P')); renameSync(at(A), at('P', 'a.md')); writeFileSync(at(A), 'của tôi'); };
+
+  it('sửa ghi chú: ghi vào file đã đổi tên, file của người dùng giữ nguyên', async () => {
+    await swap();
+    const { r2 } = await twoPass(three('mới'));
+    expect(r2.failed).toEqual([]);
+    expect(read(A)).toBe('của tôi');
+    expect(read('P', 'a.md')).toContain('mới');
+    expect(tree()).toEqual([A, `${D} Beta.md`, `${D} Gamma.md`, 'P/a.md'].sort());
+  });
+
+  it('đổi tiêu đề: không đổi tên file của người dùng', async () => {
+    await swap();
+    await twoPass([note('a', 'Alpha 2'), ...three().slice(1)]);
+    expect(read(A)).toBe('của tôi');
+    expect(read('P', 'a.md')).toContain('Alpha 2');
+  });
+
+  it('xoá ghi chú: file đã đổi tên vào .trash/, file của người dùng ở lại', async () => {
+    await swap();
+    await twoPass(three().slice(1));
+    expect(tree()).toEqual(['.trash/a.md', A, `${D} Beta.md`, `${D} Gamma.md`].sort());
+    expect(read(A)).toBe('của tôi');
+  });
+
+  it('Xoá toàn bộ: xoá file đã đổi tên, giữ file của người dùng', async () => {
+    await swap();
+    expect(md.wipe(true)).toBe(3);
+    expect(tree()).toEqual([A]);
+  });
+
+  it('người dùng xoá front matter, không có file nào khác mang id: vẫn ghi vào file đó, không báo lỗi, không có bản thứ hai', async () => {
+    await twoPass(three());
+    for (const t of ['Alpha', 'Beta']) writeFileSync(at(`${D} ${t}.md`), `# ${t}`);
+    const { r2 } = await twoPass(three('mới'));
+    expect(r2.failed).toEqual([]);
+    expect(tree()).toEqual([A, `${D} Beta.md`, `${D} Gamma.md`].sort());
+    expect(read(A)).toContain('mới'); expect(read(`${D} Beta.md`)).toContain('mới');
+  });
+
+  it('file đã đổi tên bị trình soạn YAML bỏ dấu nháy ở tawny_id: vẫn tìm được', async () => {
+    await swap();
+    writeFileSync(at('P', 'a.md'), read('P', 'a.md').replace('tawny_id: "a"', 'tawny_id: a'));
+    await twoPass(three('mới'));
+    expect(read(A)).toBe('của tôi'); expect(read('P', 'a.md')).toContain('mới');
+  });
+
+  it.skipIf(process.getuid?.() === 0)('thư mục chứa file đã đổi tên không đọc được: báo failed, không ghi, không chuyển, không xoá file của người dùng', async () => {
+    await swap(); chmodSync(at('P'), 0);
+    try {
+      expect((await twoPass(three('mới'))).r2.failed).toEqual(['a']);
+      expect((await twoPass(three('mới').slice(1))).r1.failed).toEqual(['a']);
+      expect(read(A)).toBe('của tôi');
+      md.wipe(true); expect(read(A)).toBe('của tôi');
+    } finally { chmodSync(at('P'), 0o755); }
+  });
+
+  it.each(['depth', 'entries'] as const)('file đã đổi tên nằm ngoài giới hạn quét (%s): file của người dùng giữ nguyên, ghi chú ghi vào file khác', async k => {
+    await swap(); SCAN_LIMITS[k] = k === 'depth' ? 0 : 4;
+    const { r2 } = await twoPass(three('mới'));
+    expect(r2.failed).toEqual([]); expect(read(A)).toBe('của tôi');
+    expect(read(`${D} Alpha (2).md`)).toContain('mới');
+    expect((await twoPass(three('mới'))).r1).toMatchObject({ need: [], failed: [], renamed: [] });
+  });
+
+  it('ngoài giới hạn quét, Xoá toàn bộ: file của người dùng ở lại', async () => {
+    await swap(); SCAN_LIMITS.depth = 0;
+    md.wipe(true); expect(read(A)).toBe('của tôi');
+  });
+});
+
 describe('giới hạn quét và symlink', () => {
   it('bỏ qua thư mục ẩn và symlink: không nhận, không đổi file ở đó', async () => {
     await twoPass(three());
