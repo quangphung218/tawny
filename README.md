@@ -46,8 +46,8 @@ All builds are on [GitHub Releases](https://github.com/quangphung218/tawny/relea
 
 1. Download [Tawny-mac-arm64.dmg](https://github.com/quangphung218/tawny/releases/latest/download/Tawny-mac-arm64.dmg).
 2. Open the file and drag Tawny to **Applications**.
-3. Open Tawny in **Applications**. macOS shows "“Tawny” Not Opened". Click **Done**, not **Move to Trash**.
-4. Open **System Settings › Privacy & Security** and scroll down to **Security**. Click **Open Anyway**, then click **Open Anyway** again and enter your password.
+3. Open Tawny in **Applications**. macOS shows "“Tawny” Not Opened". Click **Done**, not **Move to Trash**. On macOS 13 and 14, the text is different: close the dialog, then do step 4.
+4. Open **System Settings › Privacy & Security** and scroll down to **Security**. Click **Open Anyway**. In the next dialog, click **Open Anyway** again. Enter your password.
 
 Do steps 3 and 4 again only if you install from a `.dmg` again. Updates in the app do not need them. If **Open Anyway** is not there, open Tawny again: macOS shows the button for about one hour after each try. If the button still does not appear, run this command in Terminal, then open Tawny again:
 

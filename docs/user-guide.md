@@ -35,8 +35,8 @@ Tawny runs on a Mac with Apple silicon (M1 or later) and macOS 13 or later. For 
 
 1. Download [Tawny-mac-arm64.dmg](https://github.com/quangphung218/tawny/releases/latest/download/Tawny-mac-arm64.dmg).
 2. Open the file and drag Tawny to **Applications**.
-3. Open Tawny in **Applications**. macOS shows "“Tawny” Not Opened". Click **Done**, not **Move to Trash**.
-4. Open **System Settings › Privacy & Security** and scroll down to **Security**. Click **Open Anyway**, then click **Open Anyway** again and enter your password.
+3. Open Tawny in **Applications**. macOS shows "“Tawny” Not Opened". Click **Done**, not **Move to Trash**. On macOS 13 and 14, the text is different: close the dialog, then do step 4.
+4. Open **System Settings › Privacy & Security** and scroll down to **Security**. Click **Open Anyway**. In the next dialog, click **Open Anyway** again. Enter your password.
 
 Apple has not verified Tawny, so macOS blocks the first launch. Do steps 3 and 4 again only if you install from a `.dmg` again. The [Vietnamese install page](install.md) gives the exact text of each dialog in Vietnamese and English.
 

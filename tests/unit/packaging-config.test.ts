@@ -234,7 +234,7 @@ describe('#322: link tải cố định Tawny-mac-arm64.dmg và một chuỗi b�
     expect(copy).toBeGreaterThan(at(/latest-mac\.yml latest-linux\.yml/));
     expect(copy).toBeLessThan(sums);
     expect(sums).toBeLessThan(at(/gh release create "\$GITHUB_REF_NAME" dist\/\*/));
-    for (const i of [copy, sums]) expect(steps[i]['working-directory']).toBe('dist');
+    for (const i of [copy, sums]) { expect(steps[i]['working-directory']).toBe('dist'); expect(steps[i].if).toBeUndefined(); expect(steps[i]['continue-on-error']).toBeUndefined(); }
     inDist(DIST, dir => {
       run(dir, copy);
       run(dir, sums);

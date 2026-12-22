@@ -31,8 +31,8 @@ Tawny chạy trên Mac chip Apple (M1 trở lên) với macOS 13 trở lên. Tra
 
 1. Tải [Tawny-mac-arm64.dmg](https://github.com/quangphung218/tawny/releases/latest/download/Tawny-mac-arm64.dmg).
 2. Mở file, rồi kéo Tawny vào thư mục **Ứng dụng** (Applications).
-3. Mở Tawny trong thư mục **Ứng dụng**. macOS hiện hộp "“Tawny” chưa được mở". Bấm **Xong**, không bấm **Chuyển vào Thùng rác**.
-4. Mở **Cài đặt hệ thống** › **Quyền riêng tư & Bảo mật**, cuộn xuống phần **Bảo mật**. Bấm **Vẫn mở**, bấm **Vẫn mở** lần nữa rồi nhập mật khẩu.
+3. Mở Tawny trong thư mục **Ứng dụng**. macOS hiện hộp "“Tawny” chưa được mở". Bấm **Xong**, không bấm **Chuyển vào Thùng rác**. Trên macOS 13 và 14, chữ trong hộp khác một chút: đóng hộp, rồi làm bước 4.
+4. Mở **Cài đặt hệ thống** › **Quyền riêng tư & Bảo mật**, cuộn xuống phần **Bảo mật**. Bấm **Vẫn mở**. Trong hộp tiếp theo, bấm **Vẫn mở** lần nữa. Nhập mật khẩu.
 
 Apple chưa xác nhận Tawny, nên macOS chặn lần mở đầu. Nếu bạn cài lại từ file `.dmg`, làm lại bước 3 và bước 4.
 

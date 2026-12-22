@@ -19,7 +19,7 @@ Apple chưa xác nhận Tawny, nên macOS chặn app ở lần mở đầu. Bư�
 
 ### Bước 1. Tải file cài
 
-Bấm [Tải Tawny cho Mac](https://github.com/quangphung218/tawny/releases/latest/download/Tawny-mac-arm64.dmg). Trình duyệt lưu file `Tawny-mac-arm64.dmg` vào thư mục **Tải về** (*Downloads*).
+Bấm [Tải Tawny cho Mac](https://github.com/quangphung218/tawny/releases/latest/download/Tawny-mac-arm64.dmg). Trình duyệt lưu file `Tawny-mac-arm64.dmg` vào thư mục **Tải về** (*Downloads*). Nếu link không chạy, xem [Nếu Tawny chưa mở được](#nếu-tawny-chưa-mở-được).
 
 ### Bước 2. Kéo Tawny vào thư mục Ứng dụng
 
@@ -71,6 +71,6 @@ xattr -dr com.apple.quarantine /Applications/Tawny.app
 
 Lệnh này bỏ bước kiểm tra của macOS cho riêng Tawny. Chỉ chạy lệnh khi bạn đã tải Tawny từ link ở trang này. Sau đó mở lại Tawny.
 
-**macOS báo “Tawny” bị hỏng và không thể mở được** (*“Tawny” is damaged and can’t be opened*). Xoá Tawny trong thư mục **Ứng dụng** và file `.dmg` đã tải. Sau đó làm lại từ bước 1. Nếu vẫn báo như vậy, chạy lệnh ở ngay trên.
+**macOS báo “Tawny” bị hỏng và không thể mở được** (*“Tawny” is damaged and can’t be opened*). Xoá Tawny trong thư mục **Ứng dụng** và file `.dmg` đã tải. Sau đó làm lại từ bước 1. Nếu vẫn báo như vậy, [báo lỗi cho nhóm Tawny](https://github.com/quangphung218/tawny/issues).
 
 **Máy của bạn dùng Windows hoặc Linux.** Xem mục [Install](../README.md#install) trong README (tiếng Anh).
