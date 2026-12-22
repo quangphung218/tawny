@@ -49,7 +49,7 @@ Bản đồ nghiệp vụ → kịch bản E2E, viết từ góc nhìn người 
 | GA-Q04 | P1 | Bấm Ghi âm hai lần thật nhanh | Trang chủ | Bấm đúp Ghi âm ngay | Chỉ một ghi chú, một bản ghi | `recording.spec.ts` |
 | GA-Q05 | P1 | macOS chặn micro | `getUserMedia` ném `NotAllowedError` | Ghi âm ngay › Bắt đầu ghi | Báo micro bị chặn và cách mở lại trong Cài đặt hệ thống; không kẹt ở trạng thái đang ghi | `recording.spec.ts` |
 | GA-Q06 | P0 | Đóng cửa sổ khi đang ghi | Đang ghi | Bấm nút đóng cửa sổ | Cửa sổ ẩn, vẫn ghi; mở lại thấy đồng hồ chạy tiếp | `recording.spec.ts` |
-| GA-Q07 | P0 | App bị tắt ngang khi đang ghi | Đang ghi 5 giây | SIGKILL, mở lại | Hỏi khôi phục bản ghi dở | `data-loss.spec.ts` (P28-R13) |
+| GA-Q07 | P0 | App bị tắt ngang khi đang ghi | Đang ghi 5 giây | SIGKILL, mở lại | Hỏi khôi phục bản ghi dở | `data-loss.spec.ts`, `renderer-crash.spec.ts` (#303) |
 | GA-Q08 | P0 | Ổ đầy lúc Dừng ghi | Kho `clips` ném `QuotaExceededError` | Ghi 3 giây, Dừng | Báo không lưu được và tải file ghi âm về máy, không mất bản ghi | `data-loss.spec.ts` |
 | GA-Q09 | P1 | Xoá ghi chú đang ghi | Đang ghi | ... › Xoá ghi chú | Dừng ghi trước hoặc chặn xoá; thanh "Đang ghi" không còn trỏ vào ghi chú đã xoá | `recording.spec.ts` |
 | GA-Q10 | P1 | Rời sang màn khác khi đang ghi | Đang ghi | Sang Ghi chú, Cài đặt, rồi bấm Dừng trên thanh dưới | Thanh "Đang ghi" có Quay lại và Dừng; dừng xong file thuộc đúng ghi chú | `recording.spec.ts` |

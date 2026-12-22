@@ -3,7 +3,6 @@ import { expect, type BrowserContext, type Page, type Route } from '@playwright/
 
 /* Môi trường dùng chung cho E2E ghi âm và tự phát hiện (docs/spec/ban-giao-dev.md mục 10.1–10.5). */
 export const STORE_KEY = 'tawny-v1';
-export const PENDING_KEY = 'tawny-pending-rec';
 export const NOW = new Date('2026-10-02T13:45:00');
 export const FAKE_MEDIA_ARGS = ['--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream'];
 export const INTERVIEW_ID = 'n-interview-lananh';
@@ -145,6 +144,15 @@ export function noteOf(page: Page, id: string) {
 export function currentNoteId(page: Page) {
   return page.evaluate(() => location.hash.replace(/^#\/note\//, '').split('?')[0]);
 }
+
+/** Bản ghi dở trong IndexedDB (recording/capture.ts guardsOn): số mẩu pending-<i>, tổng số byte, và secs của pending-meta */
+const PENDING_AUDIO_JS = `new Promise((res, rej) => {
+  const r = indexedDB.open('tawny-audio', 1); r.onerror = () => rej(r.error);
+  r.onupgradeneeded = () => r.result.createObjectStore('clips');
+  r.onsuccess = () => { const st = r.result.transaction('clips').objectStore('clips'); const range = IDBKeyRange.bound('pending-0', 'pending-9\\uffff'); const parts = st.getAll(range); const meta = st.get('pending-meta');
+    st.transaction.oncomplete = () => { r.result.close(); res({ parts: parts.result.length, bytes: parts.result.reduce((k, b) => k + b.size, 0), secs: meta.result ? meta.result.secs : [] }); }; };
+})`;
+export function pendingAudio(page: Page): Promise<{ parts: number; bytes: number; secs: number[] }> { return page.evaluate(PENDING_AUDIO_JS); }
 
 /** Đang ở hộp Check before recording: tích ô đã báo, bấm Bắt đầu ghi */
 export async function passPrecheck(page: Page) {

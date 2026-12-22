@@ -9,14 +9,7 @@ import { closeModal } from '../../src/overlays/modal';
 /* #87: trang nạp lại sau khi renderer cũ crash (electron/main.ts onRendererGone) báo đúng một dòng, theo việc có gì để khôi phục */
 
 const db = vi.hoisted(() => new Map<string, Blob>());
-vi.mock('../../src/data/audio-db', () => ({
-  AudioDB: {
-    put: async (id: string, b: Blob) => { db.set(id, b); },
-    get: async (id: string) => db.get(id),
-    del: async (id: string) => { db.delete(id); },
-    delPrefix: async (prefix: string) => { [...db.keys()].filter(k => k.startsWith(prefix)).forEach(k => db.delete(k)); },
-  },
-}));
+vi.mock('../../src/data/audio-db', async () => ({ AudioDB: (await import('./helpers/audio-db')).fakeAudioDB(db) }));
 
 const setNotice = (n: { recording: boolean } | null) => { (window as any).tawny = { platform: 'darwin', crashNotice: n }; };
 function pending() {

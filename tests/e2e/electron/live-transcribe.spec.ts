@@ -2,7 +2,7 @@ import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { expect, test, type ElectronApplication, type Page } from '@playwright/test';
-import { FAKE_MEDIA_ARGS, noteOf, recordFor, recordFromHome, watchProcBar } from '../recording/helpers';
+import { FAKE_MEDIA_ARGS, noteOf, pendingAudio, recordFor, recordFromHome, watchProcBar } from '../recording/helpers';
 import { launchApp, STORE_KEY, type Launched, removeTempDir } from './launch';
 
 /* #61 Lời thoại trực tiếp trên desktop: whisper-server giả (fake-whisper-server.mjs) nhận từng đoạn trong lúc ghi.
@@ -85,7 +85,7 @@ test('LIVE-01 dòng lời thoại hiện trong lúc ghi; dừng thì chỉ chép
   await watchProcBar(page);
   await page.locator('[data-action="rec-stop"]').first().click();
   // Bản ghi dở (pending-*) xoá ngay khi file đã lưu, không chờ đoạn cuối
-  await expect.poll(() => page.evaluate(() => localStorage.getItem('tawny-pending-rec')), { timeout: 5_000 }).toBeNull();
+  await expect.poll(() => pendingAudio(page), { timeout: 5_000 }).toEqual({ parts: 0, bytes: 0, secs: [] });
   await expect.poll(async () => (await noteOf(page, id)).tsource, { timeout: 30_000 }).toBe('whisper-local');
   const n = await noteOf(page, id);
   // Có n.whisper.live: không có lần chạy cả file nào (whisperTranscribe ghi n.whisper không có live)

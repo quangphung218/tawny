@@ -82,6 +82,7 @@ All channels are named `tawny:*`. The main process checks the sender of every me
 | Old `tawny-v1` with notes, kept until the next successful launch after moving notes to files | `localStorage` key `tawny-v1-premigrate` (when it fits) and `<userData>/notes-premigrate.json` | `src/data/store.ts`, `electron/notes-store.ts` |
 | Unsaved typing (crash safety) | `localStorage` key `tawny-draft-v1` | `src/data/store.ts`, `src/data/save.ts` |
 | Audio recordings | IndexedDB database `tawny-audio` | `src/data/audio-db.ts` |
+| Recording in progress (crash safety, #303) | IndexedDB database `tawny-audio`: `pending-0`, `pending-1`… (5 seconds of audio each) and `pending-meta` (note, format, channels, seconds). Each part and `pending-meta` are written in one transaction. Data from 0.3.4 has no `pending-meta` | `src/recording/capture.ts`, `src/recording/recovery.ts` |
 | Encrypted API keys | `<userData>/secrets.json`, encrypted with Electron `safeStorage` (Keychain on macOS) | `electron/main.ts` |
 | whisper port of the last run | `<userData>/whisper.json` | `electron/whisper-port.ts` |
 | Logs | `<userData>/logs/whisper-server.log`, `diarize.log`, `agent.log` | `electron/whisper.ts`, `electron/diarize.ts`, `electron/agents.ts` |

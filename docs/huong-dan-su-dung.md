@@ -305,6 +305,15 @@ Nếu micro gần như không có tiếng hơn một phút, app nhắc nhẹ. Ap
 
 ![Cảnh báo micro im lặng ở đầu khung lời thoại khi đang ghi](media/vi-mic-warning.png)
 
+### Khôi phục bản ghi khi app bị tắt đột ngột
+
+Trong lúc ghi, Tawny lưu âm thanh mỗi 5 giây. Nếu app hay máy tắt đột ngột, hãy mở lại Tawny. App hiện hộp **Khôi phục bản ghi dang dở?** kèm độ dài phần đã lưu.
+
+- Để giữ phần đã lưu, bấm **Khôi phục**. Bản ghi vẫn tách giọng bạn và người bên kia.
+- Để xoá phần đã lưu, bấm **Bỏ bản ghi**.
+
+Bạn có thể mất tối đa khoảng 5 giây cuối trước khi app tắt.
+
 ### Sau khi dừng
 
 Bấm **Dừng ghi**. Mặc định app tự xử lý: thanh dưới hiện "Đang tạo lời thoại", rồi "Đang tóm tắt". Trên bản desktop, app đã chép lời trong lúc họp. Vì vậy app chỉ chép nốt đoạn cuối ("Đang chép đoạn cuối…"). Để chép lại cả file, bấm **Tạo lại lời thoại**. Trong lúc chờ, bạn có thể làm việc khác hoặc bấm **Huỷ**.
