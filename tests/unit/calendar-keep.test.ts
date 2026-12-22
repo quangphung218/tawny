@@ -2,9 +2,11 @@ import { freezeTime, mem, mountApp } from './helpers/env';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cal, startCalendarSync, syncCalendar, upsertEvents } from '../../src/calendar/sync';
 import { rec, replaceState, state, ui } from '../../src/core/state';
-import { fresh } from '../../src/data/store';
+import { flushSave } from '../../src/data/save';
+import { fresh, load } from '../../src/data/store';
 import type { Note } from '../../src/data/types';
 import { calendarChanged, det, detectCheck, detectDismissed } from '../../src/detect';
+import { onInput } from '../../src/events/forms';
 import type { CalendarEvent, CalendarFetch } from '../../src/platform/bridge';
 import { render } from '../../src/router';
 import { parseEvents } from '../../electron/calendar';
@@ -153,5 +155,65 @@ describe('#309: ghi chú giữ id khi sự kiện đổi giờ', () => {
     const raw = { id: 'a', title: 'A', start: 's', end: 'e' };
     expect(parseEvents([{ ...raw, occurrence: '2026-10-02T02:00:00Z' }])[0].occurrence).toBe('2026-10-02T02:00:00Z');
     expect(parseEvents([{ ...raw, occurrence: 5 }])[0]).not.toHaveProperty('occurrence');
+  });
+});
+
+describe('#306: tên người dùng gõ', () => {
+  const type = (id: string, value: string) => {
+    history.replaceState(null, '', '#/note/' + id); render();
+    const el = document.querySelector<HTMLTextAreaElement>('#note-title-input')!;
+    el.value = value; onInput({ target: el });
+  };
+  const e = (h = '16', title = 'Weekly sync') => ev('w', `${D1}T${h}:00`, `${D1}T${h}:30`, { title });
+
+  it('đồng bộ giữ tên, vẫn cập nhật giờ', async () => {
+    await sync(e()); const n = calNotes()[0];
+    type(n.id, 'Weekly sync - agree sprint 12 scope');
+    await sync(e());
+    expect(calNotes()[0].title).toBe('Weekly sync - agree sprint 12 scope');
+    await sync(e('17', 'Weekly sync (moved)'));
+    expect(calNotes()[0]).toMatchObject({ id: n.id, title: 'Weekly sync - agree sprint 12 scope', start: '17:00', end: '17:30' });
+    await sync(e('17', 'Weekly sync (moved)'));
+    expect(calNotes()[0].title).toBe('Weekly sync - agree sprint 12 scope');
+  });
+
+  it('còn đúng sau khi mở lại app', async () => {
+    await sync(e()); type(calNotes()[0].id, 'Tên của tôi'); flushSave();
+    replaceState(load());
+    await sync(e('17'));
+    expect(calNotes()[0]).toMatchObject({ title: 'Tên của tôi', start: '17:00' });
+  });
+
+  it('chưa đổi tên thì theo lịch; đổi về đúng tên lịch thì lại theo lịch', async () => {
+    await sync(e()); await sync(e('16', 'Tên mới'));
+    expect(calNotes()[0].title).toBe('Tên mới');
+    const { id } = calNotes()[0];
+    type(id, 'Của tôi'); type(id, 'Tên mới');
+    await sync(e('16', 'Tên mới hơn'));
+    expect(calNotes()[0].title).toBe('Tên mới hơn');
+  });
+
+  it('ghi chú cũ không có tên gốc: vẫn theo lịch, từ lần đồng bộ sau thì giữ tên người dùng gõ', async () => {
+    await sync(e()); delete calNotes()[0].calTitle;
+    await sync(e('16', 'Lịch đổi tên'));
+    expect(calNotes()[0].title).toBe('Lịch đổi tên');
+    type(calNotes()[0].id, 'Của tôi');
+    await sync(e('16', 'Lịch đổi tên'));
+    expect(calNotes()[0].title).toBe('Của tôi');
+  });
+
+  it('sự kiện bị huỷ: ghi chú đã đổi tên ở lại, ghi chú chưa đổi gì bị bỏ', async () => {
+    const other = ev('k', `${D1}T18:00`, `${D1}T18:30`);
+    await sync(e(), other); type(calNotes().find(n => n.start === '16:00')!.id, 'Của tôi');
+    await sync();
+    expect(calNotes().map(n => n.title)).toEqual(['Của tôi']);
+  });
+
+  it('có nội dung rồi xoá hết chữ: tên người dùng gõ vẫn giữ', async () => {
+    await sync(e()); const n = calNotes()[0]; delete n.calTitle;
+    n.raw = 'chuẩn bị'; n.title = 'Của tôi';
+    await sync(e()); n.raw = '';
+    await sync(e('17'));
+    expect(calNotes()[0]).toMatchObject({ title: 'Của tôi', start: '17:00' });
   });
 });

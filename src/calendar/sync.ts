@@ -30,10 +30,13 @@ export function hasContent(n: Note) {
   return !!((n.raw || '').trim() || n.transcript?.length || n.audio || n.enhanced || n.versions?.length || n.chat?.length || n.marks?.length || n.doc || n.shots?.length || n.folder || n.tags?.length);
 }
 
+/** Người dùng đã đổi tên ghi chú lịch này (#306). Ghi chú cũ chưa có calTitle thì không biết, coi như chưa đổi */
+const titleEdited = (n: Note) => n.calTitle !== undefined && n.title !== n.calTitle;
+
 /**
  * Đưa sự kiện vào ghi chú. `days`: các ngày (YYYY-MM-DD) đã lấy đủ sự kiện. Bỏ sự kiện cả ngày và sự kiện bắt đầu ngoài `days`.
- * Ghi chú có rồi (calendar/match.ts): giữ id, chỉ cập nhật title/start/end, và chỉ khi chưa có nội dung. Sự kiện không còn: xoá ghi chú
- * chưa có nội dung. `moved` nhận id các ghi chú đã đổi giờ. Trả true khi có thay đổi.
+ * Ghi chú có rồi (calendar/match.ts): giữ id, chỉ cập nhật title/start/end, và chỉ khi chưa có nội dung; tên người dùng đã đổi thì giữ. Sự kiện
+ * không còn: xoá ghi chú chưa có nội dung và chưa đổi tên. `moved` nhận id các ghi chú đã đổi giờ. Trả true khi có thay đổi.
  */
 export function upsertEvents(notes: Note[], events: CalendarEvent[], days: string[], keep: (id: string) => boolean = () => false, moved: string[] = []): boolean {
   let changed = false;
@@ -57,9 +60,9 @@ export function upsertEvents(notes: Note[], events: CalendarEvent[], days: strin
     set(n, { ...(n.series ? {} : { series: ev.id }), ...(ev.occurrence ? { occurrence: ev.occurrence } : {}) });
     // Ghi chú tạo trước khi có Note.endDate (#304): ghi thêm ngày kết thúc khi giờ vẫn khớp, kể cả khi đã có nội dung hay đang ghi
     if (n.date === fields.date && n.start === fields.start && n.end === fields.end) set(n, { endDate: fields.endDate });
-    if (hasContent(n) || keep(n.id)) return;
+    if (hasContent(n) || keep(n.id)) { if (n.calTitle === undefined) set(n, { calTitle: fields.title }); return; }
     if (n.date !== fields.date || n.start !== fields.start) moved.push(n.id);
-    set(n, fields);
+    set(n, { ...fields, ...(titleEdited(n) ? { title: n.title } : {}), calTitle: fields.title });
   };
   const calNotes = notes.filter(n => n.calendar && n.id.startsWith('cal-'));
   const found = matchPlaces(items, calNotes, days, n => !hasContent(n) && !keep(n.id));
@@ -72,13 +75,13 @@ export function upsertEvents(notes: Note[], events: CalendarEvent[], days: strin
     for (let i = 2; notes.some(x => x.id === id); i++) id = calNoteId(it.ev.id, it.date, it.start + '#' + i);
     // Mẫu theo tiêu đề sự kiện (luật của mẫu, cuộc họp lặp), không thì mặc định (#159)
     const tpl = pickTemplate(it.fields.title);
-    notes.unshift({ id, ...it.fields, calendar: true, series: it.ev.id, ...(it.ev.occurrence ? { occurrence: it.ev.occurrence } : {}), attendees: ['me', ...new Set(it.ev.attendees)], folder: '', tags: [], template: tpl.id, tplBy: tpl.by, duration: 0, raw: '', transcript: [], enhanced: null });
+    notes.unshift({ id, ...it.fields, calTitle: it.fields.title, calendar: true, series: it.ev.id, ...(it.ev.occurrence ? { occurrence: it.ev.occurrence } : {}), attendees: ['me', ...new Set(it.ev.attendees)], folder: '', tags: [], template: tpl.id, tplBy: tpl.by, duration: 0, raw: '', transcript: [], enhanced: null });
     seen.add(id);
     changed = true;
   }
   for (let i = notes.length - 1; i >= 0; i--) {
     const n = notes[i];
-    if (n.calendar && n.id.startsWith('cal-') && days.includes(n.date) && !seen.has(n.id) && !hasContent(n) && !keep(n.id)) { notes.splice(i, 1); changed = true; }
+    if (n.calendar && n.id.startsWith('cal-') && days.includes(n.date) && !seen.has(n.id) && !hasContent(n) && !titleEdited(n) && !keep(n.id)) { notes.splice(i, 1); changed = true; }
   }
   return changed;
 }
