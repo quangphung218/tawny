@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { BASE_SETTINGS, FAKE_MEDIA_ARGS, PENDING_KEY, meterPeak, noteOf, openApp, passPrecheck, recordFor, recordFromHome, waitRecording } from './helpers';
+import { BASE_SETTINGS, FAKE_MEDIA_ARGS, pendingAudio, meterPeak, noteOf, openApp, passPrecheck, recordFor, recordFromHome, waitRecording } from './helpers';
 
 // 10.3 Đếm ngược và lúc đang ghi
 test.use({ permissions: ['microphone'], launchOptions: { args: FAKE_MEDIA_ARGS } });
@@ -61,8 +61,8 @@ test('GA-23 trình duyệt bị tắt đột ngột: mở lại app hỏi khôi 
   const title = await page.locator('#note-title-input').inputValue();
 
   // Lưu tạm mỗi 5 giây: chờ lần lưu thứ hai rồi "Force Quit" (đóng trang, không chạy beforeunload)
-  await expect.poll(() => page.evaluate(k => JSON.parse(localStorage.getItem(k) || '{"seconds":0}').seconds, PENDING_KEY), { timeout: 30_000 }).toBeGreaterThanOrEqual(9);
-  const recorded = await page.evaluate(k => JSON.parse(localStorage.getItem(k) as string).seconds, PENDING_KEY);
+  await expect.poll(async () => (await pendingAudio(page)).secs.length, { timeout: 30_000 }).toBeGreaterThanOrEqual(2);
+  const recorded = (await pendingAudio(page)).secs.at(-1)!;
   await page.close();
 
   const again = await context.newPage();
@@ -87,7 +87,7 @@ test('GA-23 trình duyệt bị tắt đột ngột: mở lại app hỏi khôi 
   // Phần mất tối đa là khoảng giữa hai lần lưu tạm (5 giây)
   expect(secs).toBeGreaterThanOrEqual(recorded - 2);
   expect(secs).toBeLessThanOrEqual(recorded + 6);
-  expect(await again.evaluate(k => localStorage.getItem(k), PENDING_KEY)).toBeNull();
+  await expect.poll(() => pendingAudio(again)).toEqual({ parts: 0, bytes: 0, secs: [] });
 });
 
 test('#211 giấy ghi chú giữ đúng kiểu khi đang ghi: Ghi chú của tôi vẫn là Vở kẻ, cùng nền như lúc không ghi', async ({ page }) => {

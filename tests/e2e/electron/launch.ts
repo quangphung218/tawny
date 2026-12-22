@@ -54,6 +54,13 @@ export async function relaunchApp(userData: string, env: Record<string, string> 
   return { app, page };
 }
 
+/** Tắt ngang như Force Quit, hết pin: SIGKILL tiến trình chính, chờ nó thoát. userData còn nguyên để relaunchApp mở lại */
+export async function killApp(app: ElectronApplication) {
+  const closed = app.waitForEvent('close');
+  process.kill(app.process().pid!, 'SIGKILL');
+  await closed;
+}
+
 /** true khi dir nằm trong thư mục tạm của máy (so đường dẫn thật: /var → /private/var trên macOS) */
 export function insideTmp(dir: string, tmp = tmpdir()): boolean {
   const real = (p: string) => { try { return realpathSync(p); } catch { return path.resolve(p); } };

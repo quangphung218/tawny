@@ -20,15 +20,7 @@ import { recovery } from '../../src/recording/recovery';
    recorder tự dừng làm mất bản ghi, đóng hộp khôi phục rồi ghi mới làm mất bản dở. */
 
 const db = vi.hoisted(() => new Map<string, Blob>());
-vi.mock('../../src/data/audio-db', () => ({
-  AudioDB: {
-    put: async (id: string, b: Blob) => { db.set(id, b); },
-    get: async (id: string) => db.get(id),
-    del: async (id: string) => { db.delete(id); },
-    delPrefix: async (prefix: string) => { [...db.keys()].filter(k => k.startsWith(prefix)).forEach(k => db.delete(k)); },
-    clear: async () => { db.clear(); },
-  },
-}));
+vi.mock('../../src/data/audio-db', async () => ({ AudioDB: (await import('./helpers/audio-db')).fakeAudioDB(db) }));
 
 let env: MediaEnv;
 function newNote() { const n: any = blankNote('Họp thử'); state.notes.unshift(n); return n; }

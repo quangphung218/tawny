@@ -15,15 +15,7 @@ import { SampleRing } from '../../src/recording/sysaudio-worklet';
 import { toWav16k } from '../../src/transcript/whisper';
 
 const db = vi.hoisted(() => new Map<string, Blob>());
-vi.mock('../../src/data/audio-db', () => ({
-  AudioDB: {
-    put: async (id: string, b: Blob) => { db.set(id, b); },
-    get: async (id: string) => db.get(id),
-    del: async (id: string) => { db.delete(id); },
-    delPrefix: async (prefix: string) => { [...db.keys()].filter(k => k.startsWith(prefix)).forEach(k => db.delete(k)); },
-    clear: async () => { db.clear(); },
-  },
-}));
+vi.mock('../../src/data/audio-db', async () => ({ AudioDB: (await import('./helpers/audio-db')).fakeAudioDB(db) }));
 
 /* ---------- Cầu nối sysAudio giả ---------- */
 function fakePort(sampleRate = 48000) {

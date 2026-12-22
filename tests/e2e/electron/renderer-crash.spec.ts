@@ -1,7 +1,8 @@
 import { createServer, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { expect, test, type ElectronApplication, type Page } from '@playwright/test';
-import { launchApp, STORE_KEY, type Launched } from './launch';
+import { pendingAudio } from '../recording/helpers';
+import { closeApp, killApp, launchApp, readNotes, relaunchApp, removeTempDir, STORE_KEY, type Launched } from './launch';
 
 /* #87: renderer crash (hết bộ nhớ, lỗi GPU) hay treo. Tiến trình chính tải lại trang, báo một lần bằng tiếng Việt, dừng phần
    ghi âm ở tiến trình chính; bản ghi đang dở được hỏi khôi phục từ các mẩu đã lưu. Crash lần thứ 3 trong 5 phút thì hỏi
@@ -182,4 +183,39 @@ test.describe('lần app khác: crash khi mới ghi, treo, stream đang chạy, 
     await expect.poll(() => text(app, '#view')).not.toBe('');
     await expect.poll(() => text(app, '#toast-root')).toContain(RELOADED);
   });
+});
+
+/* #303: cả app bị tắt (Force Quit, hết pin), không chỉ renderer. Chromium ghi localStorage xuống đĩa trễ hàng chục giây, nên hộp
+   khôi phục phải dựa vào các mẩu trong IndexedDB. */
+for (const count of [1, 4]) test(`kill -9 tiến trình chính khi đã lưu ${count} mẩu: mở lại đề nghị đủ ${count} mẩu trên đĩa; khôi phục xong thì không hỏi lại`, async () => {
+  test.setTimeout(120_000);
+  const run = await launchApp({ args: FAKE_MEDIA });
+  let app = run.app;
+  try {
+    await quickRecording(run.page);
+    await startRecording(app);
+    await expect.poll(async () => (await pendingAudio(run.page)).parts, { timeout: 40_000, intervals: [200] }).toBe(count);
+    await killApp(app);
+
+    let page; ({ app, page } = await relaunchApp(run.userData));
+    await expect(page.locator('#modal-root #modal-title')).toHaveText('Recover the unfinished recording?', { timeout: 10_000 });
+    const disk = await pendingAudio(page);
+    expect(disk.parts).toBe(count);
+    const sec = disk.secs.at(-1)!;
+    expect(sec).toBeGreaterThanOrEqual(count * 5 - 1);
+    await expect(page.locator('#modal-root .modal')).toContainText(`00:${String(sec).padStart(2, '0')}`);
+    await page.locator('[data-action="recover-save"]').click();
+    await expect(page.locator('#toast-root')).toContainText('Recording recovered.');
+    await expect.poll(async () => (await readNotes(page)).find(n => n.audio?.recovered)?.audio).toMatchObject({ size: disk.bytes, duration: sec });
+    await expect.poll(async () => (await pendingAudio(page)).parts).toBe(0);
+    await closeApp(app, { userData: run.userData });
+
+    ({ app, page } = await relaunchApp(run.userData));
+    // recoverAfterBoot chạy 400 ms sau khi mở
+    await page.waitForTimeout(1500);
+    await expect(page.locator('#modal-root')).toBeEmpty();
+  } finally {
+    await closeApp(app, { userData: run.userData }).catch(() => {});
+    removeTempDir(run.userData);
+  }
 });

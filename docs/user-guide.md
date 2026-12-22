@@ -264,6 +264,15 @@ The microphone can send pure silence during a recording. Possible causes are acc
 
 ![The silent-microphone warning above the transcript while recording](media/en-mic-warning.png)
 
+### Recover a recording after Tawny closes suddenly
+
+Tawny saves the audio every 5 seconds during a recording. If the app or the Mac stops suddenly, open Tawny again. Tawny shows **Recover the unfinished recording?** and the length of the saved audio.
+
+- To keep the audio, click **Recover**. The recording still separates your voice from the other side.
+- To delete the audio, click **Discard recording**.
+
+You can lose up to about 5 seconds of audio before the stop.
+
 ### After you stop recording
 
 By default, the app processes the recording. The bottom bar shows "Transcribing", then "Summarising".

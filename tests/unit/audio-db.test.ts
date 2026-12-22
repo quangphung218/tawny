@@ -7,7 +7,7 @@ import { AudioDB } from '../../src/data/audio-db';
 class FakeDB {
   closed = false; onclose: (() => void) | null = null; onversionchange: (() => void) | null = null;
   data = new Map<string, unknown>();
-  transaction = vi.fn(() => {
+  transaction = vi.fn((..._a: unknown[]) => {
     if (this.closed) throw new DOMException('The database connection is closing.', 'InvalidStateError');
     const t: any = { oncomplete: null, onerror: null };
     t.objectStore = () => ({
@@ -66,4 +66,20 @@ describe('AudioDB: kết nối bị đóng từ ngoài', () => {
     expect(opened).toHaveLength(2);
     expect(() => AudioDB.forget()).not.toThrow();
   });
+});
+
+/* #303: mẩu ghi dở và thông tin để ghép phải vào đĩa cùng nhau */
+it('putAll: mọi khoá trong đúng một transaction ghi xuống đĩa (strict)', async () => {
+  await AudioDB.putAll([['pending-0', 'a'], ['pending-meta', { secs: [5] }]]);
+  expect(opened[0].transaction).toHaveBeenCalledTimes(1);
+  expect(opened[0].transaction).toHaveBeenCalledWith('clips', 'readwrite', { durability: 'strict' });
+  expect([...opened[0].data.keys()]).toEqual(['pending-0', 'pending-meta']);
+});
+
+/* Hết quota lúc commit: Chromium chỉ phát abort, không phát error. Không nghe abort thì lần lưu mẩu và lần lưu file cuối chờ mãi */
+it.each(['put', 'putDurable', 'putAll'] as const)('%s: transaction bị abort lúc commit thì báo lỗi cho người gọi', async m => {
+  await AudioDB.put('a', 'x' as any);
+  const quota = new DOMException('full', 'QuotaExceededError');
+  opened[0].transaction.mockImplementationOnce(() => { const t: any = { error: quota, objectStore: () => ({ put: () => { setTimeout(() => t.onabort?.()); return { result: 'k' }; } }) }; return t; });
+  await expect(m === 'putAll' ? AudioDB.putAll([['k', 'x']]) : AudioDB[m]('k', 'x' as any)).rejects.toBe(quota);
 });

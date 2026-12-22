@@ -125,13 +125,14 @@ describe('thay hay tự xoá file ghi âm', () => {
   const confirm = () => document.querySelector<HTMLElement>('#modal-root [data-action="confirm-ok"]')!.click();
   beforeEach(() => {
     vi.spyOn(AudioDB, 'put').mockImplementation(async (id: string) => { audio.add(id); });
+    vi.spyOn(AudioDB, 'putDurable').mockImplementation(async (id: string) => { audio.add(id); });
     vi.stubGlobal('Audio', class { onloadedmetadata: any; duration = 60; set src(_: string) { setTimeout(() => this.onloadedmetadata()); } });
   });
   const cases: [string, (n: any) => unknown][] = [
     ['nhập file ghi âm đè', async n => { void importAudio(new File(['x'], 'm.m4a', { type: 'audio/mp4' }), { target: n.id } as any); await vi.waitFor(confirm); }],
     ['nhập lời thoại đè', async n => { void importTranscriptFile(new File(['Minh: chốt phương án hai'], 'a.txt'), { target: n.id }); await vi.waitFor(confirm); }],
     ['tự xoá file quá hạn', () => { state.settings.recording = { ...state.settings.recording, keepDays: 1 } as any; purgeOldAudio(); }],
-    ['khôi phục bản ghi dở vào ghi chú đã có file', async n => { Object.assign(recovery, { blob: new Blob(['x']), meta: { noteId: n.id, title: 'A', mime: 'audio/webm', seconds: 5 } }); await recoverSave(); }],
+    ['khôi phục bản ghi dở vào ghi chú đã có file', async n => { Object.assign(recovery, { blob: new Blob(['x']), meta: { noteId: n.id, title: 'A', mime: 'audio/webm', seconds: 5 }, keys: ['pending-0'] }); await recoverSave(); }],
     ['hết hạn hoàn tác xoá ghi chú mẫu', n => { state.notes = state.notes.filter(x => x.id !== n.id); save(); dropSampleAudio([{ index: 0, note: n }]); }],
   ];
   it.each(cases)('%s: lưu hỏng thì file cũ còn, lưu lại được thì xoá', async (_n, act) => {
@@ -147,9 +148,9 @@ describe('thay hay tự xoá file ghi âm', () => {
     expect(n.audio?.id).toBe(old); expect(audio.has(old)).toBe(true);
   });
   it('khôi phục bản ghi dở: lưu hỏng thì còn bản ghi dở để hỏi lại lần mở app sau; lưu được thì xoá', async () => {
-    const go = async () => { mem.set(PENDING_KEY, '{}'); Object.assign(recovery, { blob: new Blob(['x']), meta: { noteId: '', title: 'A', mime: 'audio/webm', seconds: 5 } }); await recoverSave(); await tick(); };
-    full = true; await go(); expect(mem.has(PENDING_KEY)).toBe(true);
-    full = false; await go(); expect(mem.has(PENDING_KEY)).toBe(false);
+    const go = async () => { mem.set(PENDING_KEY, '{}'); Object.assign(recovery, { blob: new Blob(['x']), meta: { noteId: '', title: 'A', mime: 'audio/webm', seconds: 5 }, keys: ['pending-0'] }); audio.add('pending-0'); await recoverSave(); await tick(); };
+    full = true; await go(); expect(mem.has(PENDING_KEY)).toBe(true); expect(audio.has('pending-0')).toBe(true);
+    full = false; await go(); expect(mem.has(PENDING_KEY)).toBe(false); expect(audio.has('pending-0')).toBe(false);
   });
 });
 
