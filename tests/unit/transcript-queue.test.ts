@@ -334,7 +334,7 @@ describe('dải model ở Trang chủ: mời tải model chép lời', () => {
     expect(box.textContent).toContain('Download the recommended one (~190 MB) once.');
     expect(box.querySelector('[data-action="wm-get"]')).not.toBeNull();
     setRow(row({ state: 'downloading', have: 95e6, total: 190e6 }));
-    expect(box.textContent).toContain('Downloading the speech model… 50%');
+    expect(box.textContent).toContain('speech model… 50%');
     expect(box.querySelector('button')).toBeNull();
     setRow(row({ state: 'ready', active: true }));
     expect(box.hidden).toBe(true);

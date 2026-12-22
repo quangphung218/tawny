@@ -129,6 +129,7 @@ Bản cài không kèm model chép lời. Màn chào tự tải model nên dùng
 - Chưa tải xong model vẫn ghi âm được. Ghi chú có nhãn **Chờ lời thoại** và báo tiến độ tải. Khi tải xong, ghi chú tự có lời thoại.
 - Nếu 15 giây không nhận được dữ liệu, ghi chú báo lượt tải bị dừng. Khi có mạng lại, app tự tải tiếp từ chỗ dừng. Để thử ngay, bấm **Thử lại**.
 - Nếu ổ đĩa đầy, xoá bớt file. Sau đó bấm **Thử lại**.
+- Nếu Tawny không ghi được vào thư mục model, sửa quyền của thư mục. Sau đó bấm **Thử lại**.
 - Model nằm ở `~/Library/Application Support/Tawny/models/whisper`. Cỡ model: tiny 75 MB, base 60 MB, small 190 MB, medium 540 MB, large-v3-turbo-q5_0 550 MB, large-v3-turbo 1,6 GB.
 - Để xoá model, bấm **Xoá** trong danh sách. Nếu model đó đang dùng, chọn model khác trước.
 

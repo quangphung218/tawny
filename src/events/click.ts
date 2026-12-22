@@ -1,3 +1,4 @@
+import { setEditorPane } from '../core/pane';
 import { provList, provOf, removeKey, useFor } from '../ai/providers';
 import { enhance, enhanceLocal, enhancePair, enhanceReal } from '../ai/summary';
 import { openCompare, useVersion, versionsOf } from '../ai/versions';
@@ -245,7 +246,7 @@ export function onClick(e) {
     case 'seek-line': {
       const t = +btn.dataset.t;
       if (ui.chatOpen) { ui.chatOpen = false; ui.editorPane = 'side'; render(); }
-      else if (ui.editorPane !== 'side') { ui.editorPane = 'side'; const g = $('.editor-grid'); if (g) g.dataset.pane = 'side'; $$('[data-action="editor-pane"]').forEach(b => b.setAttribute('aria-pressed', b.dataset.value === 'side')); }
+      else if (ui.editorPane !== 'side') setEditorPane('side');
       const tryPlay = k => { const au = $('#note-audio'); if (!au) return; if (au.src && au.readyState >= 1) { au.currentTime = t; au.play().catch(() => {}); } else if (k < 50) setTimeout(() => tryPlay(k + 1), 100); };
       tryPlay(0);
       // Mốc sớm hơn dòng đầu tiên (model làm tròn hoặc ghi lệch) thì lấy dòng đầu tiên (TT-14)
@@ -272,7 +273,7 @@ export function onClick(e) {
     case 'palette-scrim': if (e.target === btn) closePalette(); break;
     case 'toggle-theme': closeDrawer(); toggleTheme(); break;
     case 'tasks-status': ui.tasksStatus = btn.dataset.value; render(); break;
-    case 'editor-pane': { ui.editorPane = btn.dataset.value; const g = $('.editor-grid'); if (g) g.dataset.pane = ui.editorPane; $$('[data-action="editor-pane"]').forEach(b => b.setAttribute('aria-pressed', b.dataset.value === ui.editorPane)); break; }
+    case 'editor-pane': setEditorPane(btn.dataset.value); break;
     case 'close-drawer': closeDrawer(); break;
     case 'close-modal': closeModal(); break;
     case 'open-shortcuts': closeDrawer(); shortcutsModal(); break;

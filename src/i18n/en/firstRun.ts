@@ -6,7 +6,6 @@ export default {
   'sample.clear': 'Delete sample data',
   'model.label': 'Speech model',
   'model.text': 'Transcripts need a speech model. Download the recommended one (~{size} MB) once.',
-  'model.getting': 'Downloading the speech model… {pct}%',
   'model.partVi': 'the Vietnamese speech model',
   'model.partEn': 'the English speech model',
   'model.partAuto': 'the speech model',

@@ -2,7 +2,7 @@ import { freezeTime, mem, modalTitle, mountApp } from './helpers/env';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { aiCfg } from '../../src/config/ai';
 import { changeUiLang } from '../../src/core/locale';
-import { rec, replaceState, state } from '../../src/core/state';
+import { rec, replaceState, state, ui } from '../../src/core/state';
 import { blankNote } from '../../src/data/query';
 import { fresh } from '../../src/data/store';
 import { models, setList, setRow } from '../../src/desktop/model-status';
@@ -189,6 +189,46 @@ describe('ghi chú đang chờ', () => {
   });
 });
 
+describe('#337: khung chờ nhìn thấy được, và các điều kiện chờ còn thiếu test', () => {
+  const stop = async (n: any) => { await whisperTranscribe(n.id, { confirmed: true, bg: true, then: 'enhance' }); };
+  beforeEach(() => { ui.editorPane = 'notes'; ui.chatOpen = false; });
+  afterEach(() => { ui.editorPane = 'notes'; ui.chatOpen = false; });
+
+  it('cửa sổ hẹp (khung chờ ở tab đang ẩn): ghi xong thì mở tab Lời thoại', async () => {
+    setList(list(false, going(1e6))); const n = recorded('x', null); open(n); await stop(n);
+    expect($('.editor-grid')!.dataset.pane).toBe('side');
+    expect($('[data-action="editor-pane"][data-value="side"]')!.getAttribute('aria-pressed')).toBe('true');
+    expect(modalTitle()).toBeNull();
+  });
+  it('khung chờ đã nhìn thấy: không đổi tab', async () => {
+    const r = vi.spyOn(Element.prototype, 'getBoundingClientRect').mockReturnValue({ height: 100, top: 10, bottom: 110 } as DOMRect);
+    try { setList(list(false, going(1e6))); const n = recorded('x', null); open(n); await stop(n); expect(ui.editorPane).toBe('notes'); } finally { r.mockRestore(); }
+  });
+  it('đang gõ ghi chú: giữ tab và con trỏ, báo bằng toast', async () => {
+    setList(list(false, going(1e6))); const n = recorded('x', null); open(n); $('#notes-area')!.focus(); await stop(n);
+    expect(ui.editorPane).toBe('notes'); expect(document.activeElement!.id).toBe('notes-area');
+    expect(document.body.textContent).toContain('is downloading');
+  });
+  it('ghi chú nhập tự động đã lỗi đủ số lượt: không báo chờ, có nút Tạo lời thoại', () => {
+    setList(list(true, row({ state: 'ready', active: true }))); const n = recorded('x', { at: 1, tries: 3 }); n.inbox = true; open(n);
+    expect(waitState(n)).toBeNull(); expect($('[data-action="whisper-run"]')).not.toBeNull();
+  });
+  it('ghi chú nhập tự động dùng server riêng: vẫn báo chờ tới lượt', () => {
+    setList(list(false)); aiCfg().stt.endpoint = 'http://127.0.0.1:9999'; const n = recorded(); n.inbox = true;
+    expect(waitState(n)).toEqual({ kind: 'turn', row: null });
+  });
+  it('model vừa tải xong, app đang chuyển sang dùng: báo sắp tạo lời thoại, không mời tải', () => {
+    setList(list(false, row({ state: 'ready' })));
+    expect(waitState(recorded())).toEqual({ kind: 'turn', row: null });
+  });
+  it('đổi ngôn ngữ của ghi chú đang chờ: focus ở lại khung chờ', () => {
+    setList(list(false, going(1e6))); const n = recorded(); open(n);
+    const b = document.createElement('button'); b.dataset.action = 'note-lang'; b.dataset.note = n.id; $('.note-crumb')!.append(b);
+    b.focus(); onClick({ target: b, preventDefault() {} });
+    expect(document.activeElement).toBe($('[data-wait]'));
+  });
+});
+
 describe('dừng ghi và tải xong', () => {
   it.each(['downloading', 'network', 'stalled'])('ghi chú đang mở, lượt tải đã chạy (%s): không mở hộp, ghi chú tự báo', async st => {
     setList(list(false, st === 'downloading' ? going(1e6) : row({ state: 'partial', have: 1e6, error: st })));
@@ -282,10 +322,11 @@ describe('màn chào', () => {
     await vi.waitFor(() => expect(api.download).toHaveBeenCalledTimes(1));
   });
 
-  it('bị dừng: thẻ báo lý do và có nút tải tiếp; dải ở Trang chủ cũng vậy', () => {
+  it('bị dừng: thẻ báo lý do và có nút Thử lại; tạm dừng thì Tải tiếp; dải ở Trang chủ cũng vậy', () => {
     setList(list(false, row({ state: 'partial', have: 5e6, error: 'disk' }))); renderOnboarding();
-    expect(text('#ob-stt')).toContain('The disk is full.'); expect($('#ob-stt [data-action="wm-get"]')).not.toBeNull();
-    expect(modelStrip()).toContain('The disk is full.');
+    expect(text('#ob-stt')).toContain('The disk is full.'); expect(text('#ob-stt [data-action="wm-get"]')).toBe('Try again');
+    expect(modelStrip()).toContain('The disk is full.'); expect(modelStrip()).toContain('Try again');
+    setRow(row({ state: 'partial', have: 5e6 })); expect(modelStrip()).toContain('Resume'); expect(modelStrip()).not.toContain('Try again');
   });
 
   it('ngôn ngữ cuộc họp chọn sẵn theo cài đặt; bấm chọn thì lưu, không đổi theo giao diện nữa, ô tên giữ chữ', () => {
