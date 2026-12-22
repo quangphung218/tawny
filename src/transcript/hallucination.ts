@@ -10,10 +10,11 @@ export const HALLUCINATION_PHRASES = [
   'đăng ký kênh', 'đăng kí kênh', 'nhớ like', 'like và subscribe', 'like share', 'bấm chuông thông báo', 'nhấn chuông thông báo', 'bấm chuông để nhận', 'ghiền mì gõ',
   'subtitles by', 'subtitled by', 'thanks for watching', 'thank you for watching', 'please subscribe', 'hãy subscribe',
   'amara org', 'vietsub by', 'cảm ơn các bạn đã theo dõi', 'cảm ơn các bạn đã xem', 'hẹn gặp lại các bạn trong những video tiếp theo',
+  'không bỏ lỡ những video', 'không bỏ lỡ các video', 'không bỏ lỡ video',
 ];
-/** Cụm cũng hay gặp trong câu họp thật ngắn ("Mình subscribe rồi", "Phụ đề tiếng Việt", "Hẹn gặp lại các bạn"):
+/** Cụm cũng hay gặp trong câu họp thật ngắn ("Mình subscribe rồi", "Phụ đề tiếng Việt", "Hẹn gặp lại các bạn", "Để không bỏ lỡ thông báo"):
     ngoài điều kiện FILLER còn phải có tín hiệu khác (HallucinationSignal) mới bỏ */
-export const HALLUCINATION_SHORT = ['subscribe', 'phụ đề', 'bấm chuông', 'nhấn chuông', 'hẹn gặp lại các bạn'];
+export const HALLUCINATION_SHORT = ['subscribe', 'phụ đề', 'bấm chuông', 'nhấn chuông', 'hẹn gặp lại các bạn', 'không bỏ lỡ', 'video hấp dẫn'];
 /** Chữ đệm và chữ của câu kết video. Còn chữ nào ngoài danh sách này thì đoạn có nội dung thật, giữ lại. */
 export const FILLER = new Set((
   'nhé nha nhá ạ à ơi nhen và với cho của để hãy nhớ các bạn mình kênh video những tiếp theo mới nhất ủng hộ không bỏ lỡ hấp dẫn ' +

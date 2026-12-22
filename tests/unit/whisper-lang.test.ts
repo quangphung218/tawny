@@ -27,6 +27,7 @@ describe('isHallucination: câu kết video, nhãn âm thanh, chỉ dấu câu',
     ['cảm ơn đã theo dõi', 'Cảm ơn các bạn đã theo dõi.'],
     ['cảm ơn đã theo dõi + chữ đệm', 'Cảm ơn các bạn đã theo dõi nhé!'], ['hẹn gặp lại trong video tiếp theo', 'Hẹn gặp lại các bạn trong những video tiếp theo.'],
     ['subscribe lặp trong đoạn', 'Subscribe! Subscribe!'],
+    ['không bỏ lỡ video hấp dẫn (#286)', 'Để không bỏ lỡ những video hấp dẫn'], ['không bỏ lỡ video mới nhất (#286)', 'Để không bỏ lỡ các video mới nhất nhé!'],
     ['hoa thường, NFD', 'ĐĂNG KÝ KÊNH'.normalize('NFD')],
   ])('bỏ: %s', (_name, text) => { expect(isHallucination(text)).toBe(true); });
 
@@ -44,6 +45,8 @@ describe('isHallucination: câu kết video, nhãn âm thanh, chỉ dấu câu',
     ['phụ đề tiếng Việt', 'Phụ đề tiếng Việt.'], ['phụ đề bởi', 'Phụ đề bởi'], ['bấm chuông đi em', 'Bấm chuông đi em.'], ['nhớ bấm chuông', 'Nhớ bấm chuông nhé!'],
     ['nhớ like bài công ty', 'Nhớ like bài của công ty nhé'], ['đăng ký kênh phân phối', 'Bên mình đăng ký kênh phân phối mới'],
     ['đăng ký tài khoản ngắn', 'Đăng ký tài khoản đi.'],
+    ['đừng bỏ lỡ hạn (#286)', 'Đừng bỏ lỡ hạn nộp báo cáo'], ['video hấp dẫn khách hàng (#286)', 'Video hấp dẫn khách hàng hơn ảnh'],
+    ['không bỏ lỡ thông báo (#286)', 'Để không bỏ lỡ thông báo nhé.'], ['không bỏ lỡ video của khách (#286)', 'Để không bỏ lỡ video của khách hàng, mình ghi lịch lại.'],
   ])('giữ: %s', (_name, text) => { expect(isHallucination(text)).toBe(false); });
 
   // Cụm mơ hồ chỉ bỏ khi có thêm tín hiệu: whisper kém tin (một trong hai số) hoặc đoạn lặp lại đoạn trước
@@ -54,6 +57,10 @@ describe('isHallucination: câu kết video, nhãn âm thanh, chỉ dấu câu',
     // Câu có chữ nội dung thì tín hiệu nào cũng không bỏ
     ['Ok, hẹn gặp lại các bạn tuần sau.', { noSpeechProb: 0.9, avgLogprob: -2, repeated: true }, false],
     ['Mình subscribe rồi.', { noSpeechProb: 0.9 }, false],
+    // #286: phần còn lại của câu bịa bị cắt giữa chừng
+    ['lỡ những video hấp dẫn', { noSpeechProb: 0.9 }, true], ['lỡ những video hấp dẫn', { repeated: true }, true], ['lỡ những video hấp dẫn', {}, false],
+    ['Đừng bỏ lỡ hạn nộp báo cáo', { noSpeechProb: 0.9, avgLogprob: -2, repeated: true }, false],
+    ['Video hấp dẫn khách hàng hơn ảnh', { noSpeechProb: 0.9, avgLogprob: -2, repeated: true }, false],
   ])('cụm mơ hồ "%s" với %o → bỏ %s', (text, sig, want) => { expect(isHallucination(text, sig)).toBe(want); });
 
   it('whisperLines: cụm mơ hồ bỏ theo no_speech_prob/avg_logprob hay khi lặp; câu họp thật giữ', () => {
