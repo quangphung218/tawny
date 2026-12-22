@@ -1,4 +1,4 @@
-import { freezeTime, mem, modalTitle, mountApp } from './helpers/env';
+import { freezeTime, mem, modalTitle, mountApp, toasts } from './helpers/env';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { installMedia, type FakeStream } from './helpers/media';
 import { privCfg } from '../../src/config/privacy';
@@ -8,6 +8,7 @@ import { AudioDB } from '../../src/data/audio-db';
 import { blankNote } from '../../src/data/query';
 import { save } from '../../src/data/save';
 import { fresh } from '../../src/data/store';
+import { onClick } from '../../src/events/click';
 import { clearPending, media, PENDING_KEY, PENDING_META, recStart, recStop, startCapture } from '../../src/recording/capture';
 import { getMic, listMics } from '../../src/recording/devices';
 import { checkRecovery, recoverSave, recovery } from '../../src/recording/recovery';
@@ -28,7 +29,7 @@ beforeEach(async () => {
   privCfg().persistAsked = true; recCfg().countdown = false;
   Object.assign(rec, { active: false, paused: false, noteId: null, seconds: 0, mode: null });
   Object.assign(media, { stream: null, display: null, recorder: null, chunks: [], ctx: null, analyser: null });
-  Object.assign(recovery, { blob: null, meta: null });
+  Object.assign(recovery, { blob: null, meta: null, dropped: false });
   history.replaceState(null, '', '#/home');
   installMedia({ 'default': 0.05 });
   await listMics();
@@ -273,6 +274,12 @@ describe('Khôi phục theo các mẩu có thật trên đĩa', () => {
     expect(state.notes[0].audio!.channels).toBe(channels);
   });
 
+  it('0.3.4 ghi Chỉ micro, bản nâng cấp đã đổi nguồn: header 2 kênh không thành mic+system', async () => {
+    recCfg().source = 'mic-tab'; recCfg().lastOk = { micId: 'default', source: 'mic', at: 1 };
+    db.set('pending-0', new Blob([new Uint8Array(40), 'OpusHead', new Uint8Array([1, 2]), new Uint8Array(20)], { type: MIME }));
+    await checkRecovery(); await recoverSave(); expect(state.notes[0].audio!.channels).toBeUndefined();
+  });
+
   it('0.3.4: localStorage còn trỏ tới ghi chú đã có file của lần ghi trước: không đè file đó', async () => {
     const a = newNote(); a.audio = { id: 'a-1', mime: MIME, size: 9, duration: 60, createdAt: 1 }; db.set('a-1', new Blob(['FILE-CUA-A']));
     put('B1', 'B2'); old({ noteId: a.id, title: a.title, seconds: 60, parts: 12 });
@@ -354,6 +361,21 @@ describe('Khôi phục theo các mẩu có thật trên đĩa', () => {
     expect(dl).toHaveBeenCalled(); expect(n.audio).toBeFalsy(); expect([...db.keys()]).toEqual(['pending-0', PENDING_META, 'pending-1']);
     void recStart(n.id, { confirmed: true }); await vi.advanceTimersByTimeAsync(3000);
     expect(modalTitle()).toBe('Recover the unfinished recording?'); expect(rec.active).toBe(false);
+  });
+
+  it('kho không mở được: báo trước khi ghi; bấm Bỏ bản ghi thì ghi mới được', async () => {
+    recCfg().precheck = false; recCfg().source = 'mic'; const n = newNote(); (window as any).indexedDB = {};
+    try {
+      const err = async () => { throw new Error('open'); };
+      for (const k of ['keys', 'del', 'delPrefix'] as const) vi.spyOn(AudioDB, k).mockImplementation(err as any);
+      const press = (sel: string) => onClick({ target: document.querySelector(sel), preventDefault() {} } as any);
+      void recStart(n.id, { confirmed: true }); await vi.advanceTimersByTimeAsync(3000);
+      expect(modalTitle()).toBe('Can’t check for an unfinished recording'); expect(rec.active).toBe(false);
+      press('[data-action="recover-drop"]'); document.querySelector<HTMLElement>('[data-action="confirm-ok"]')!.click(); await tick();
+      expect(toasts().some(x => x.includes('couldn’t delete the unfinished recording'))).toBe(true);
+      void recStart(n.id, { confirmed: true }); await vi.advanceTimersByTimeAsync(3000);
+      expect(rec.active).toBe(true);
+    } finally { delete (window as any).indexedDB; }
   });
 
   it('đóng hộp khôi phục bằng Esc rồi ghi mới, localStorage trống: hỏi lại, không đè các mẩu', async () => {

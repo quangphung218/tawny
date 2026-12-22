@@ -30,6 +30,7 @@ export default {
   'recoverDrop.text': 'What was recorded will be deleted and can’t be recovered.',
   'recoverDrop.ok': 'Discard recording',
   'recoverDrop.done': 'Unfinished recording discarded.',
+  'recoverDrop.fail': 'Tawny couldn’t delete the unfinished recording, but you can start a new one.',
   'export.transcriptDownloading': 'Downloading transcript.',
   'export.srtDownloading': 'Downloading subtitles.',
   'export.summaryDownloading': 'Downloading summary.',

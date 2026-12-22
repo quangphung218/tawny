@@ -277,7 +277,11 @@ function guardsPause() {
   if (media.wake) { media.wake.release().catch(() => {}); media.wake = null; }
 }
 function guardsOff() { guardsPause(); clearPending(); }
-export function clearPending() { localStorage.removeItem(PENDING_KEY); AudioDB.del('pending').catch(() => {}); AudioDB.delPrefix('pending-').catch(() => {}); }
+/** Trả false khi kho không xoá được */
+export async function clearPending(): Promise<boolean> {
+  localStorage.removeItem(PENDING_KEY);
+  return Promise.all([AudioDB.del('pending'), AudioDB.delPrefix('pending-')]).then(() => true, () => false);
+}
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && rec.active && rec.mode === 'real') wakeOn(); });
 window.addEventListener('beforeunload', e => { if (rec.active && rec.mode === 'real') { e.preventDefault(); e.returnValue = ''; } });
 function recWatch() {
