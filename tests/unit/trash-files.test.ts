@@ -191,6 +191,28 @@ describe('file bị đổi từ ngoài', () => {
     expect(trashNotRead()).toBe(false); expect(await gcMedia()).toBe(1);
   });
 
+  it('tên file không khớp id bên trong: bỏ qua file đó, đếm lại, file giữ nguyên', () => {
+    two(); writeFileSync(path.join(bin(), 'a.json'), JSON.stringify({ ...make('Lạ', { id: 'm' }), deletedAt: AT }));
+    const o = open(); expect([o.main.map(n => n.id), o.bin.map(n => n.id), o.bad]).toEqual([['m'], ['b'], 1]); expect(names(bin())).toContain('a.json');
+  });
+
+  it('bản .new còn lại từ lô chuyển hỏng, ghi chú ở danh sách chính đã sửa tiếp: bỏ bản .new, không thành ghi chú thứ hai', () => {
+    const a = make('A', { id: 'a' }); onFiles([a]); mkdirSync(bin()); const { transcript, ...meta } = binned(make('A cũ', { id: 'a' }));
+    writeFileSync(path.join(bin(), 'a.new.json'), JSON.stringify(meta)); writeFileSync(path.join(bin(), 'a.new.t.json'), JSON.stringify(transcript));
+    const o = open(); expect([o.main.map(n => n.title), o.bin, names(bin())]).toEqual([['A'], [], []]);
+  });
+
+  it('chỉ có lời thoại .new, không có ghi chú nào của nó: xoá, không để lại chữ trên đĩa', () => {
+    onFiles([make('M', { id: 'm' })]); mkdirSync(bin()); writeFileSync(path.join(bin(), 'a.new.t.json'), '[["me","GONE-OKAPI",1]]');
+    expect(open()).toMatchObject({ bin: [], bad: 0 }); expect(scan('GONE-OKAPI')).toEqual([]);
+  });
+
+  it('lần chuyển đầu từ tawny-v1: lời thoại trong thùng rác ghi thiếu thì dừng, không nhận kho mới', () => {
+    const lines: any = [['me', 'x', 1]]; lines.toJSON = () => []; // trên đĩa thiếu một dòng
+    expect(() => store.importAll([], 'cũ', [{ ...binned(make('A', { id: 'a' })), transcript: lines }])).toThrow('Count mismatch');
+    expect(existsSync(dir())).toBe(false);
+  });
+
   it('file của ghi chú bị xoá ở nơi khác: ghi chú đó biến mất, ghi chú còn lại đọc được', () => {
     two(); rmSync(path.join(bin(), 'a.json'));
     expect(open()).toMatchObject({ bad: 0, bin: [{ id: 'b' }] });
@@ -211,6 +233,9 @@ describe('bản app cũ mở dữ liệu mới', () => {
     mem.set(STORE_KEY, JSON.stringify({ ...blank(), notes: undefined, notesStore: 'files', trash: [a] }));
     stopNoteFiles(); const s = load();
     expect(s.trash!.map(n => n.id)).toEqual(['a']);
+    // Id đã có trên đĩa: bản trên đĩa thắng, không thêm bản thứ hai
+    mem.set(STORE_KEY, JSON.stringify({ ...blank(), notes: undefined, notesStore: 'files', trash: [{ ...a, title: 'cũ' }, binned(make('M cũ', { id: 'm' }))] }));
+    stopNoteFiles(); const again = load(); expect([again.notes.map(n => n.title), again.trash!.map(n => n.title)]).toEqual([['M'], ['A']]);
     expect(open().bin.map(n => n.id)).toEqual(['a']); expect(JSON.parse(mem.get(STORE_KEY)!).trash).toBeUndefined();
   });
 });

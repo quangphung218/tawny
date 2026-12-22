@@ -5,13 +5,14 @@ import { cal, syncCalendar, upsertEvents } from '../../src/calendar/sync';
 import { aiCfg } from '../../src/config/ai';
 import { recCfg } from '../../src/config/recording';
 import { rec, replaceState, state, ui } from '../../src/core/state';
-import { makeBackup, readBackup, restoreBackup } from '../../src/data/backup';
+import { makeBackup, readBackup, restoreBackup, restoreMedia } from '../../src/data/backup';
 import { createFolder, deleteFolder, folderCount } from '../../src/data/folders';
 import { lastMatching } from '../../src/data/last-time';
+import { AudioDB } from '../../src/data/audio-db';
 import { MediaDB } from '../../src/data/media-db';
 import { blankNote, openActionCount } from '../../src/data/query';
 import { save } from '../../src/data/save';
-import { fresh, load, STORE_KEY } from '../../src/data/store';
+import { clearStoreIssue, fresh, load, PREMIGRATE_KEY, STORE_KEY, storeIssue } from '../../src/data/store';
 import { allTags } from '../../src/data/tags';
 import { daysLeft, expired, putInTrash, trashed } from '../../src/data/trash';
 import type { Note, TrashedNote } from '../../src/data/types';
@@ -25,7 +26,7 @@ import { paletteItems } from '../../src/overlays/palette';
 import { proc } from '../../src/processing';
 import { purgeOldAudio } from '../../src/recording/files';
 import { render } from '../../src/router';
-import { importInboxAudio } from '../../src/transcript/import';
+import { importAudio, importInboxAudio, importTranscriptFile } from '../../src/transcript/import';
 import { queuedNotes } from '../../src/transcript/queue';
 
 /* #316: hành vi của thùng rác. Phần ghi đĩa ở trash-files.test.ts; ghi âm ở rec-fixes.test.ts; lời nhắc ở reminders.test.ts. */
@@ -110,6 +111,13 @@ describe('xoá, Hoàn tác, Khôi phục', () => {
     expect(state.notes.map(x => x.id)).toEqual([n.id]);
   });
 
+  it('đang ở bộ lọc Thùng rác, mở ghi chú khác rồi xoá: về Tất cả, không về thùng rác', () => {
+    const a = full('A'); const b = full('B'); bin(a); ui.notesFilter = 'trash'; open('note/' + b.id); bin(b); expect(ui.notesFilter).toBe('all'); expect(location.hash).toBe('#/notes');
+  });
+  it('id đã có ghi chú khác dùng (khôi phục từ bản sao lưu cũ): nhận id mới, không ghi đè ghi chú kia', () => {
+    const n = full('A'); bin(n); const other = { ...blankNote('Kia'), id: n.id } as Note; state.notes = [other]; open('notes'); click('notes-filter', { value: 'trash' }); click('trash-restore', { note: n.id });
+    expect(state.notes).toHaveLength(2); expect(new Set(state.notes.map(x => x.id)).size).toBe(2); expect(other.title).toBe('Kia'); expect(trashed()).toEqual([]);
+  });
   it('thư mục đã xoá: khôi phục về không thư mục; thư mục còn thì giữ', () => {
     const f = createFolder('Tạm'); const g = createFolder('Giữ'); const n = full('A', { folder: f.id }); const m = full('B', { folder: g.id });
     bin(n); bin(m); deleteFolder(f.id); open('notes'); click('notes-filter', { value: 'trash' });
@@ -184,6 +192,11 @@ describe('bộ lọc và danh sách Thùng rác', () => {
 });
 
 describe('xoá hẳn', () => {
+  it('bản desktop: chạy bước viết lại Local Storage sau khi xoá hẳn (#136): bản cũ trước khi chuyển sang file cũng bị bỏ', async () => {
+    (window as any).tawny = { platform: 'darwin', compactStorage: async () => true, compactDone: async () => true, flushStorage: () => {} };
+    const n = full(); mem.set(PREMIGRATE_KEY, WORD); bin(n); await tick(); expect(mem.get(PREMIGRATE_KEY)).toBe(WORD);
+    click('trash-delete', { note: n.id }); confirmOk(); await tick(); expect(mem.has(PREMIGRATE_KEY)).toBe(false);
+  });
   it('Xoá ngay: hỏi, focus Huỷ; đồng ý thì ghi chú, file ghi âm và ảnh mất; ghi chú khác còn nguyên', async () => {
     const n = full(); n.title += ' DUYNHAT'; const m = full('B'); const other = full('C'); bin(n); bin(m); ui.notesFilter = 'trash'; open('notes');
     click('trash-delete', { note: n.id }); expect(modalTitle()).toBe('Delete now?'); expect($('#modal-root')!.textContent).toContain(`“${n.title}”`);
@@ -208,6 +221,10 @@ describe('xoá hẳn', () => {
 });
 
 describe('sau 30 ngày', () => {
+  it('dữ liệu chưa đọc được (kho bị chặn lưu): chưa xoá gì', async () => {
+    const n = full(); putInTrash(n, Date.now() - 31 * DAY); storeIssue.kind = 'blocked'; purgeTrash(); await tick(10); clearStoreIssue();
+    expect(trashed()).toEqual([n]); expect(files(n)).toEqual([true, true, true]);
+  });
   it('đủ 30 ngày: ghi chú, ghi âm, ảnh mất; ngày 29 thì còn', async () => {
     const n = full(); bin(n);
     vi.setSystemTime(Date.now() + 30 * DAY - 1000); purgeTrash(); await tick(10); expect(trashed()).toEqual([n]); expect(files(n)).toEqual([true, true, true]);
@@ -288,6 +305,16 @@ describe('việc đang chạy khi ghi chú vào thùng rác', () => {
     const was = snap(n); bin(n); reply(); await p; await dropped(n, was); expect(whisperRunning(n.id)).toBe(false); expect(files(n)[0]).toBe(true);
     delete (window as any).AudioContext;
   });
+  it('nhập file ghi âm vào ghi chú, ghi chú vào thùng rác lúc file đang lưu: ghi chú không đổi, không để lại file', async () => {
+    const n = full('A', { audio: undefined, transcript: [] } as any); db.clear(); const put = AudioDB.put; let go!: () => void; const wait = new Promise<void>(r => { go = r; });
+    const spy = vi.spyOn(AudioDB, 'put').mockImplementation(async (id: string, b: Blob) => { await wait; return put.call(AudioDB, id, b); });
+    const p = importAudio(new File(['x'], 'a.mp3', { type: 'audio/mpeg' }), { target: n.id }); await tick(31000); expect(spy).toHaveBeenCalled();
+    const was = snap(n); bin(n); go(); expect(await p).toBeNull(); await tick(); expect(snap(n)).toEqual(was); expect(db.size).toBe(0); expect(state.notes).toEqual([]); spy.mockRestore();
+  });
+  it('nhập lời thoại, ghi chú vào thùng rác lúc hộp hỏi ghi đè còn mở: đồng ý cũng không ghi vào ghi chú', async () => {
+    const n = full('A'); await importTranscriptFile(new File(['WEBVTT\n\n00:00.000 --> 00:01.000\nMới\n'], 'a.vtt', { type: 'text/vtt' }), { target: n.id }); expect(modalTitle()).not.toBeNull();
+    putInTrash(n); const was = snap(n); confirmOk(); await tick(); expect(snap(n)).toEqual(was); expect(state.notes).toEqual([]);
+  });
   it('thư mục nhập tự động đưa lại đúng file của ghi chú trong thùng rác: không tạo ghi chú mới', async () => {
     const n = full('A', { inbox: 'h1' } as any); bin(n); const read = vi.fn();
     expect(await importInboxAudio({ id: 'f', name: 'a.m4a', hash: 'h1' } as any, read as any, () => true)).toEqual({ note: n.id });
@@ -318,6 +345,11 @@ describe('lịch', () => {
 });
 
 describe('sao lưu', () => {
+  it('ảnh trong file sao lưu của ghi chú trong thùng rác được ghi lại', async () => {
+    const n = full(); bin(n); images.clear(); const id = `m-${n.id}`; const put = vi.spyOn(MediaDB, 'put').mockImplementation(async (r: any) => { images.add(r.id); });
+    const m = (id: string) => ({ id, noteId: n.id, mime: 'image/png', size: 1, createdAt: 1, caption: '', data: 'eA==' });
+    expect(await restoreMedia({ media: [m(id), m('khong-ai-dung')] }, 'saved')).toBe(0); expect([...images]).toEqual([id]); put.mockRestore();
+  });
   it('bản sao lưu có thùng rác kèm ngày xoá; khôi phục giữ nguyên', () => {
     const n = full(); full('B'); bin(n); const at = trashed()[0].deletedAt; const text = makeBackup(); state.trash = []; const r = readBackup(text); expect(r.ok).toBe(true);
     expect(restoreBackup((r as any).data)).toBe('saved'); expect(trashed().map(x => [x.id, x.deletedAt, x.transcript.length])).toEqual([[n.id, at, 2]]); expect(state.notes.map(x => x.title)).toEqual(['B']);

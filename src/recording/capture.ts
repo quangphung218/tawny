@@ -471,7 +471,7 @@ export function recStop(opts: Record<string, any> = {}) {
       await media.persistJob;
       // Ghi chú bị xoá hẳn (Xoá ngay) trong lúc đang lưu: không để lại file không thuộc ghi chú nào
       const gone = () => !!n && !allNotes().includes(n);
-      if (n && blob.size && !gone()) {
+      if (n && blob.size) {
         const id = uid('a');
         try { await AudioDB.putDurable(id, blob); n.audio = { id, mime: blob.type || 'audio/webm', size: blob.size, duration: seconds, createdAt: Date.now(), ...(channels ? { channels } : {}), ...(micOnly ? { micOnly: true } : {}) }; if (!privCfg().persistAsked) askPersist(true); }
         catch (e) { fileLost = true; toast(isDesktop() ? t('recording.saveFailDesktop') : t('recording.saveFailWeb'), 'error', 5000); downloadBlob(`${slug(n.title)}-${n.date}.${audioExt(blob.type)}`, blob); }

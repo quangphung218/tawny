@@ -95,7 +95,6 @@ export async function importAudio(file, opts: { target?: string | null; batch?: 
   // Ghi chú đích vào thùng rác trong lúc chờ (#316): không ghi gì vào đó
   const gone = () => !!n && noteById(n.id) !== n;
   const run = async (): Promise<string | null> => {
-    if (gone()) return null;
     // Video: tách tiếng trước khi tạo ghi chú, để video không có tiếng không để lại ghi chú trống
     let blob: Blob = file; let mime = file.type || 'audio/mpeg';
     if (video) {
@@ -108,7 +107,6 @@ export async function importAudio(file, opts: { target?: string | null; batch?: 
       if (!a) { toast(t('transcript.import.noAudioTrack', { file: esc(file.name) }), 'error', 6000); return null; }
       blob = a.blob; mime = 'audio/wav'; duration = Math.round(a.seconds);
     }
-    if (gone()) return null;
     if (!n) { n = blankNote(file.name.replace(/\.[^.]+$/, '').slice(0, 80) || t('transcript.import.defaultTitle')); state.notes.unshift(n); }
     // Ghi chú đang chép lời file cũ (chạy nền, #223): huỷ lượt đó, lời thoại của file cũ không ghi vào file mới
     if (whisperRunning(n.id)) await whisperCancel(n.id);

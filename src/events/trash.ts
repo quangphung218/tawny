@@ -32,14 +32,15 @@ export const asksBeforeDelete = (n: Note) => recording(n) || keysOf([n]).length 
 export function deleteNote(n: Note) {
   if (!asksBeforeDelete(n)) { moveToTrash(n, false); return; }
   confirmModal({ title: t('events.deleteNote.title'), text: t(recording(n) ? 'events.deleteNote.recText' : 'events.deleteNote.text', { title: esc(n.title) }) + askRemoveHtml(keysOf([n]).length), okLabel: t('events.deleteNote.ok'), danger: true,
-    onOk(root) { if (state.notes.includes(n)) moveToTrash(n, removeChecked(root)); } });
+    onOk(root) { moveToTrash(n, removeChecked(root)); } });
 }
 function moveToTrash(n: Note, reminders: boolean) {
+  if (!state.notes.includes(n)) return; // lịch bỏ ghi chú trong lúc hộp hỏi còn mở
   if (reminders) queueRemove(keysOf([n]));
   // Đang ghi: dừng và lưu bản ghi vào ghi chú, để khôi phục được cả cuộc họp
   if (recording(n)) recStop({ toTrash: true });
   stopWork(n.id);
-  const at = putInTrash(n); if (at < 0) return;
+  const at = putInTrash(n);
   if (reminders) (n as TrashedNote).unreminded = true;
   rememberDeleted([n]);
   // Về danh sách ghi chú, không về thùng rác; phiên bản tóm tắt đang xem thử thì thôi
@@ -91,7 +92,7 @@ export function onTrashClick(btn: HTMLElement) {
   if (a === 'trash-empty') {
     const all = [...trashed()]; if (!all.length) return;
     // Chỉ xoá các ghi chú đã đếm trong câu hỏi
-    confirmModal({ title: t('notes.trash.emptyTitle'), text: t('notes.trash.emptyText', { count: all.length }), okLabel: t('notes.trash.empty'), danger: true, onOk() { dropForever(all.filter(x => trashed().includes(x))); refresh(); } });
+    confirmModal({ title: t('notes.trash.emptyTitle'), text: t('notes.trash.emptyText', { count: all.length }), okLabel: t('notes.trash.empty'), danger: true, onOk() { dropForever(all); refresh(); } });
     return;
   }
   if (!n) return;
@@ -102,7 +103,7 @@ export function onTrashClick(btn: HTMLElement) {
     announce(t('notes.trash.restored', { title: esc(title) }));
     return;
   }
-  confirmModal({ title: t('notes.trash.deleteTitle'), text: t('notes.trash.deleteText', { title: esc(n.title) }), okLabel: t('notes.trash.deleteNow'), danger: true, onOk() { if (trashed().includes(n)) dropForever([n]); refresh(); if (route().name === 'notes') focusRow(i, a); } });
+  confirmModal({ title: t('notes.trash.deleteTitle'), text: t('notes.trash.deleteText', { title: esc(n.title) }), okLabel: t('notes.trash.deleteNow'), danger: true, onOk() { dropForever([n]); refresh(); if (route().name === 'notes') focusRow(i, a); } });
 }
 
 /** Xoá hẳn ghi chú đã ở thùng rác đủ 30 ngày: lúc mở app và mỗi giờ. Dữ liệu chưa đọc được thì save() bị chặn, chưa xoá gì */

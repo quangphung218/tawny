@@ -161,6 +161,7 @@ describe('#2 xoá khi đang ghi không để lại file ghi âm', () => {
     expect(rec.active).toBe(false); expect(state.notes.some(x => x.id === n.id)).toBe(false);
     await vi.advanceTimersByTimeAsync(10);
     expect(state.trash!.map(x => x.id)).toEqual([n.id]);
+    await vi.advanceTimersByTimeAsync(300); expect(document.querySelector('#modal-root .modal')).toBeNull(); // không mở Xem lại
     // Chỉ còn file của ghi chú, không còn mẩu dự phòng
     expect([...db.keys()]).toEqual([n.audio.id]);
     expect(env.streams[0].track.readyState).toBe('ended');

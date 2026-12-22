@@ -502,6 +502,10 @@ describe('xoá', () => {
     const n = await sent(task('A')); click('delete-note', { note: n.id }); confirm(false); await sync(); expect(ours()).toHaveLength(1);
     click('trash-restore', { note: n.id }); await sync(); expect(ours()).toHaveLength(1); acts(n)[0].done = true; await sync(); expect(ours()[0].done).toBe(true);
   });
+  it('ghi chú không còn khi hộp hỏi vẫn mở: đồng ý không xoá lời nhắc nào, thùng rác trống', async () => {
+    const n = await sent(task('A')); click('delete-note', { note: n.id }); state.notes = []; confirm(true); await vi.advanceTimersByTimeAsync(10);
+    expect(state.trash || []).toEqual([]); expect(state.settings.reminders!.del).toEqual([]); expect(ours()).toHaveLength(1);
+  });
   it('xoá toàn bộ: tính cả lời nhắc của ghi chú trong thùng rác, trừ ghi chú đã xoá lời nhắc', async () => {
     const a = await sent(task('A')); const b = addNote(); pushVersion(b, summary(task('B')), meta); await sync(); expect(ours()).toHaveLength(2);
     click('delete-note', { note: a.id }); confirm(true); click('delete-note', { note: b.id }); confirm(false); await sync(); expect(ours().map(i => i.title)).toEqual(['B']);
