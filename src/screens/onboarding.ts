@@ -76,7 +76,7 @@ export function patchObStatus() {
 }
 onModels(patchObStatus);
 
-/** Hộp chính sách đầy đủ: cùng 7 mục với Cài đặt › Quyền riêng tư. */
+/** Hộp chính sách đầy đủ: cùng các mục với Cài đặt › Quyền riêng tư. */
 export function obPolicyModal() {
   openModal({ title: t('onboarding.policyLabel'), size: 'modal-lg', body: `<ol class="policy-list">${policyItems().map(([ttl, d]) => `<li><strong>${ttl}</strong><span>${d}</span></li>`).join('')}</ol>`, foot: `<button type="button" class="btn" data-action="close-modal">${t('common.close')}</button>` });
 }

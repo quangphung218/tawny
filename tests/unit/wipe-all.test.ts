@@ -157,8 +157,8 @@ describe('desktop: Xoá toàn bộ dữ liệu', () => {
     expect(await wipeAll()).toBe(true);
   });
 
-  it('chính sách điều 7 nhắc Xoá toàn bộ dữ liệu', () => {
-    expect(policyItems()[6][1]).toContain('Delete single files, all recordings or all data in Data');
+  it('điều cuối của chính sách nhắc Xoá toàn bộ dữ liệu', () => {
+    expect(policyItems().at(-1)![1]).toContain('Delete single files, all recordings or all data in Data');
   });
 });
 
@@ -167,6 +167,6 @@ describe('bản web giữ nguyên Đặt lại dữ liệu demo', () => {
     open('#/settings');
     expect($('#s-data [data-action="reset-data"]')).not.toBeNull();
     expect($('#s-data [data-action="wipe-all"]')).toBeNull();
-    expect(policyItems()[6][1]).toContain('Delete single files or everything in Data');
+    expect(policyItems().at(-1)![1]).toContain('Delete single files or everything in Data');
   });
 });

@@ -41,7 +41,7 @@ Trong thư mục Ứng dụng, app có tên `Tawny`. Khi mở, cửa sổ và c�
 Mở `Tawny` trong thư mục Ứng dụng. Lần đầu app hiện một màn chào:
 
 1. Gõ tên vào ô **Tên của bạn** (không bắt buộc).
-2. Đọc ba ý chính về quyền riêng tư. Để đọc đủ 7 điều, bấm **Đọc chính sách đầy đủ**.
+2. Đọc ba ý chính về quyền riêng tư. Để đọc đủ, bấm **Đọc chính sách đầy đủ**.
 3. Xem hai thẻ trạng thái: chép lời và AI tóm tắt. App tự dò, không cần bấm gì.
 4. Bấm **Bắt đầu dùng Tawny**. Bấm nút này là đồng ý với chính sách quyền riêng tư.
 

@@ -272,9 +272,32 @@ describe.runIf(process.platform !== 'win32')('đổi model: request sau chạy w
 
   it('Xoá toàn bộ dữ liệu: bỏ lựa chọn, quay về model đóng gói', async () => {
     dl.wipeModelChoice();
-    await vi.waitFor(() => expect(whisper.whisperModelPath()).toBe(bundled), { timeout: 10_000, interval: 100 });
+    await vi.waitFor(() => expect(whisper.whisperModelPath()).toBe(bundled), { timeout: 10_000, interval: 1 });
     expect(whisper.selectedUserModel()).toBe('');
     expect(await whisper.warmWhisper()).toBe(true);
     expect(lines(MODELS).at(-1)).toBe(bundled);
+  }, 20_000);
+
+  // #302: request tới khi server cũ chưa dừng xong phải chờ, không được giao cho server cũ
+  it('request ngay sau khi đổi model: chờ đổi xong, chạy model mới; hai lượt đổi liền nhau thì chạy model của lượt sau', async () => {
+    const mine = path.join(whisper.userModelDir(), 'ggml-test.bin'); mkdirSync(whisper.userModelDir(), { recursive: true }); writeFileSync(mine, BYTES);
+    const last = () => lines(PIDS).map(Number).at(-1)!;
+    let old = last(); const n = lines(MODELS).length;
+    let change = whisper.restartWhisper(mine);
+    const u = await whisper.useWhisper(endpoint + '/inference');
+    expect(u?.ok).toBe(true); expect(alive(old)).toBe(false);
+    expect(lines(MODELS).slice(n)).toEqual([mine]);
+    expect(await call(endpoint + '/')).toBe('200');
+    u?.release(); expect(await change).toBe(true);
+
+    old = last(); void whisper.restartWhisper(bundled); change = whisper.restartWhisper(mine);
+    expect(await whisper.warmWhisper()).toBe(true); expect(alive(old)).toBe(false);
+    expect(lines(MODELS).slice(n)).toEqual([mine, mine]);
+    expect(await change).toBe(true);
+
+    // Lượt đổi xếp thêm trong lúc request đang chờ: lượt đầu hỏng (thiếu file) nên server cũ vẫn chạy, phải chờ cả lượt sau
+    old = last(); const missing = whisper.restartWhisper(mine + '.missing'); const warm = whisper.warmWhisper(); void whisper.restartWhisper(bundled);
+    expect(await warm).toBe(true); expect(await missing).toBe(false); expect(alive(old)).toBe(false);
+    expect(lines(MODELS).slice(n)).toEqual([mine, mine, bundled]);
   }, 20_000);
 });

@@ -46,7 +46,7 @@ The builds are not signed with a paid certificate yet. Thus the first launch nee
 On first launch, the app shows one welcome screen:
 
 1. Type your name in **Your name** (*Tên của bạn*). This is optional.
-2. Read the three main privacy points. To read all seven, click **Read the full policy** (*Đọc chính sách đầy đủ*).
+2. Read the three main privacy points. To read the full policy, click **Read the full policy** (*Đọc chính sách đầy đủ*).
 3. Look at the two status cards: speech to text and AI for summaries. The app checks them for you.
 4. Click **Start using Tawny** (*Bắt đầu dùng Tawny*). This click means that you agree to the privacy policy.
 

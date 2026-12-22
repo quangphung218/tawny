@@ -9,6 +9,8 @@ import { allowed, openScreen, SCREENS, SIZES, type Allow } from './sweep';
    (4) rail: nằm ngoài phần đang hiện của hàng cuộn ngang giấu thanh cuộn (scrollbar-width: none). Id là id của hàng.
    Bỏ qua phần tử ẩn (.sr-only, clip, rộng hoặc cao ≤ 2 px, chữ trong suốt, visibility hidden) và phần tử trong vùng
    cuộn ngang có thanh cuộn. Dấu "…" cố ý dùng class .od-truncate, spec bỏ qua class đó. Chữ có title đủ chữ vẫn bị báo.
+   #301: trên cùng màn, mở từng menu sổ đang hiện nút ([aria-haspopup="menu"], src/overlays/menu.ts) và menu con của nó, quét chữ
+   trong menu bằng cùng luật (khung menu là cha cắt). Id là "<data-action>: <phần tử>".
    Thêm ca #236: ghi chú có 2 bản tóm tắt và tên model dài, mở tab Tóm tắt (nút chọn phiên bản hiện cạnh tab).
    Ngoại lệ: clip-sweep.allow.json, mỗi dòng một lý do. */
 const ALLOW: Allow[] = JSON.parse(readFileSync(new URL('./clip-sweep.allow.json', import.meta.url), 'utf8'));
@@ -20,11 +22,21 @@ const VERSIONS = `const n = s.notes.find(x => x.id === '${NOTE}');
     { id: 'v-new', at: 1765100000000, provider: 'ollama', model: m, seconds: 5, edited: false, data: null }];
   n.vActive = 'v-new'; n.enhanced.by = { provider: 'ollama', model: m, at: 1765100000000 };`;
 
-type Case = { name: string; hash: string; prep?: string; after?: (page: Page) => Promise<void> };
+/** menus: data-action của các nút menu ca này phải mở được, để lượt quét menu không pass vì không mở menu nào (#301) */
+type Case = { name: string; hash: string; menus?: string[]; prep?: string; after?: (page: Page) => Promise<void> };
 const CASES: Case[] = [
-  ...SCREENS.map(hash => ({ name: hash, hash })),
+  ...SCREENS.map(hash => ({ name: hash, hash, ...(hash === '#/note/' + NOTE ? { menus: ['open-share', 'open-note-menu'] } : {}) })),
   {
-    name: '#/note summary with version picker (#236)', hash: '#/note/' + NOTE, prep: VERSIONS,
+    // Dưới 1024px lời thoại nằm ở khung thứ hai: chuyển sang khung đó để quét menu người nói (#300)
+    name: '#/note transcript pane', hash: '#/note/' + NOTE, menus: ['t-speaker'],
+    after: async page => {
+      const pane = page.locator('[data-action="editor-pane"][data-value="side"]');
+      if (await pane.isVisible()) await pane.click();
+      await expect(page.locator('#transcript-list [data-action="t-speaker"]').first()).toBeVisible();
+    },
+  },
+  {
+    name: '#/note summary with version picker (#236)', hash: '#/note/' + NOTE, menus: ['ver-menu'], prep: VERSIONS,
     after: async page => {
       await page.locator('[data-action="note-tab"][data-value="enhanced"]').click();
       await expect(page.locator('.pane-head-tabs [data-action="ver-menu"]')).toBeVisible();
@@ -32,46 +44,82 @@ const CASES: Case[] = [
   },
 ];
 
+type Hit = { id: string; text: string; kind: string };
+/** Chữ bị cắt trong `root`: 'body' là cả màn; '.menu…' là một menu đang mở, khi đó khung menu là mép cắt (menu chỉ cuộn dọc). */
+const clipped = (page: Page, root: string) => page.evaluate(sel => {
+  const vw = document.documentElement.clientWidth; const out: Hit[] = [];
+  const box = document.querySelector<HTMLElement>(sel)!; const inMenu = box !== document.body;
+  const scrolls = (s: CSSStyleDeclaration) => /(auto|scroll)/.test(s.overflowX);
+  for (const el of box.querySelectorAll<HTMLElement>('*')) {
+    const s = getComputedStyle(el); const r = el.getBoundingClientRect();
+    if (r.width <= 2 || r.height <= 2 || s.clip !== 'auto' || s.color === 'rgba(0, 0, 0, 0)' || s.visibility === 'hidden') continue;
+    if (el.classList.contains('od-truncate') || scrolls(s)) continue;
+    const text = (el.innerText || '').trim();
+    if (!text || el.children.length > 3) continue;
+    let inScroller = false, byAncestor = false, hiddenRail: HTMLElement | null = null;
+    for (let e = el.parentElement; e && e !== document.body; e = e.parentElement) {
+      if (inMenu && e === box) { const p = e.getBoundingClientRect(); byAncestor = r.right > p.right + 1 || r.left < p.left - 1; break; }
+      const cs = getComputedStyle(e);
+      if (scrolls(cs)) {
+        inScroller = true;
+        // Hàng cuộn ngang giấu thanh cuộn (scrollbar-width: none): người dùng không thấy còn mục khuất. Mục nằm ngoài phần
+        // đang hiện của hàng thì báo "rail", kể cả khi cuộn được (ca "Analy" của #236). Hàng cuộn cố ý: ngoại lệ theo id hàng.
+        if (cs.scrollbarWidth === 'none' && e.scrollWidth > e.clientWidth + 1) {
+          const p = e.getBoundingClientRect();
+          if (r.right > p.right + 1 || r.left < p.left - 1) hiddenRail = e;
+        }
+        break;
+      }
+      if (/(hidden|clip)/.test(cs.overflowX) && cs.clip === 'auto' && e.getBoundingClientRect().width > 2) {
+        const p = e.getBoundingClientRect(); byAncestor = r.right > p.right + 1 || r.left < p.left - 1; break;
+      }
+    }
+    const name = (e: HTMLElement) => e.id ? '#' + e.id : `${e.tagName.toLowerCase()}.${[...e.classList].join('.')}`;
+    if (hiddenRail) { out.push({ id: name(hiddenRail), text: text.slice(0, 30), kind: 'rail' }); continue; }
+    if (inScroller) continue;
+    const self = el.scrollWidth > el.clientWidth + 1 && (/(hidden|clip)/.test(s.overflowX) || s.textOverflow === 'ellipsis');
+    const outside = r.right > vw + 1;
+    if (self || byAncestor || outside) out.push({ id: name(el), text: text.slice(0, 30), kind: self ? 'self' : byAncestor ? 'ancestor' : 'outside' });
+  }
+  return out;
+}, root);
+
+/** Mở từng menu đang có nút hiện trên màn, trả data-action các nút đã mở và chữ bị cắt trong menu (kể cả menu con). */
+async function sweepMenus(page: Page) {
+  const opened: string[] = []; const hits: Hit[] = [];
+  const triggers = page.locator('[aria-haspopup="menu"]:visible:enabled:not([aria-disabled="true"])');
+  const count = await triggers.count();
+  for (let i = 0; i < count; i++) {
+    const action = (await triggers.nth(i).getAttribute('data-action')) || '?';
+    const scan = async (level: 0 | 1) => {
+      const sel = `.menu[role="menu"][data-level="${level}"]`;
+      await expect(page.locator(sel), `${action}: menu level ${level}`).toBeVisible();
+      hits.push(...(await clipped(page, sel)).map(h => ({ ...h, id: `${action}: ${h.id}` })));
+    };
+    await triggers.nth(i).click(); await scan(0); opened.push(action);
+    const subs = page.locator('.menu[data-level="0"] > [aria-haspopup="menu"]:not([aria-disabled="true"])');
+    for (let k = 0, n = await subs.count(); k < n; k++) {
+      await subs.nth(k).click(); await scan(1);
+      // Ở 360 px menu con che mục cha: con trỏ đứng yên thì mục cha hiện lại dưới con trỏ sau Esc và mở lại menu con.
+      await page.mouse.move(0, 0);
+      await page.keyboard.press('Escape'); await expect(page.locator('.menu[data-level="1"]')).toHaveCount(0);
+    }
+    await page.keyboard.press('Escape'); await expect(page.locator('.menu')).toHaveCount(0);
+  }
+  return { opened, hits };
+}
+
 for (const size of SIZES) for (const lang of ['en', 'vi'] as const) for (const c of CASES) {
   test(`#244 no clipped text: ${c.name} ${size.width}px ${lang}`, async ({ page }) => {
     await openScreen(page, c.hash, { size, lang, prep: c.prep });
     if (c.after) await c.after(page);
-    const hits = await page.evaluate(() => {
-      const vw = document.documentElement.clientWidth; const out: { id: string; text: string; kind: string }[] = [];
-      const scrolls = (s: CSSStyleDeclaration) => /(auto|scroll)/.test(s.overflowX);
-      for (const el of document.querySelectorAll<HTMLElement>('body *')) {
-        const s = getComputedStyle(el); const r = el.getBoundingClientRect();
-        if (r.width <= 2 || r.height <= 2 || s.clip !== 'auto' || s.color === 'rgba(0, 0, 0, 0)' || s.visibility === 'hidden') continue;
-        if (el.classList.contains('od-truncate') || scrolls(s)) continue;
-        const text = (el.innerText || '').trim();
-        if (!text || el.children.length > 3) continue;
-        let inScroller = false, byAncestor = false, hiddenRail: HTMLElement | null = null;
-        for (let e = el.parentElement; e && e !== document.body; e = e.parentElement) {
-          const cs = getComputedStyle(e);
-          if (scrolls(cs)) {
-            inScroller = true;
-            // Hàng cuộn ngang giấu thanh cuộn (scrollbar-width: none): người dùng không thấy còn mục khuất. Mục nằm ngoài phần
-            // đang hiện của hàng thì báo "rail", kể cả khi cuộn được (ca "Analy" của #236). Hàng cuộn cố ý: ngoại lệ theo id hàng.
-            if (cs.scrollbarWidth === 'none' && e.scrollWidth > e.clientWidth + 1) {
-              const p = e.getBoundingClientRect();
-              if (r.right > p.right + 1 || r.left < p.left - 1) hiddenRail = e;
-            }
-            break;
-          }
-          if (/(hidden|clip)/.test(cs.overflowX) && cs.clip === 'auto' && e.getBoundingClientRect().width > 2) {
-            const p = e.getBoundingClientRect(); byAncestor = r.right > p.right + 1 || r.left < p.left - 1; break;
-          }
-        }
-        const name = (e: HTMLElement) => e.id ? '#' + e.id : `${e.tagName.toLowerCase()}.${[...e.classList].join('.')}`;
-        if (hiddenRail) { out.push({ id: name(hiddenRail), text: text.slice(0, 30), kind: 'rail' }); continue; }
-        if (inScroller) continue;
-        const self = el.scrollWidth > el.clientWidth + 1 && (/(hidden|clip)/.test(s.overflowX) || s.textOverflow === 'ellipsis');
-        const outside = r.right > vw + 1;
-        if (self || byAncestor || outside) out.push({ id: name(el), text: text.slice(0, 30), kind: self ? 'self' : byAncestor ? 'ancestor' : 'outside' });
-      }
-      return out;
-    });
-    expect(hits.filter(h => !allowed(ALLOW, h.id, c.hash, size.width)).map(h => `${h.id} "${h.text}" ${h.kind}`)).toEqual([]);
+    const hits = await clipped(page, 'body');
+    const left = (list: Hit[]) => list.filter(h => !allowed(ALLOW, h.id, c.hash, size.width)).map(h => `${h.id} "${h.text}" ${h.kind}`);
+    expect(left(hits)).toEqual([]);
     expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth), 'page scrolls sideways').toBeLessThanOrEqual(0);
+    // #301: chữ trong menu
+    const menus = await sweepMenus(page);
+    expect(menus.opened).toEqual(expect.arrayContaining(c.menus || []));
+    expect(left(menus.hits), 'clipped text in a menu').toEqual([]);
   });
 }

@@ -25,10 +25,10 @@
 .menu-item > .icon, .menu-item > .dot, .menu-item > .menu-gap { flex: none; }
 .menu-item > .menu-gap, .menu-item > .icon { width: 18px; height: 18px; }
 .menu-item > .dot { width: 12px; height: 12px; margin: 0 3px; border-radius: 50%; border: 1.5px solid var(--outline); }
-.menu-item-text { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
-/* Menu có nhãn dài (phiên bản tóm tắt: "Phiên bản 1/2 · nhà cung cấp · model", #236): rộng hơn, nhãn vẫn dài hơn thì xuống dòng thay vì cắt */
+/* Nhãn dài hơn khung menu thì xuống dòng, không cắt chữ (#300) */
+.menu-item-text { flex: 1 1 auto; min-width: 0; white-space: normal; overflow-wrap: anywhere; }
+/* Menu có nhãn dài (phiên bản tóm tắt: "Phiên bản 1/2 · nhà cung cấp · model", #236): khung rộng hơn */
 .menu.menu-wide { max-width: min(480px, calc(100vw - 16px)); }
-.menu-wide .menu-item-text { white-space: normal; overflow-wrap: anywhere; }
 /* Nền theo :focus-visible, không theo :focus: menu mở bằng chuột focus mục đầu nhưng không tô sáng nó (#225) */
 .menu-item:hover, .menu-item:focus-visible, .menu-item[aria-expanded="true"] { background: var(--hover-bg); }
 .menu-item:focus-visible { outline: var(--ring); outline-offset: calc(-1 * var(--ring-w)); }

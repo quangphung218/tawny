@@ -57,11 +57,11 @@ test('bắt đầu ghi từ dải Cuộc họp tiếp theo: ghi chú mới có m
   await passPrecheck(page);
   await waitRecording(page);
   const area = page.locator('#notes-area');
-  await expect(area).toHaveValue(/## From last time\n- \[ \] Send the pricing draft to the team\n- \[ \] Check the login bug/);
+  await expect(area).toHaveValue(/^From last time\n- Send the pricing draft to the team\n- Check the login bug/m);
   await page.locator('[data-action="rec-stop"]').first().click();
   await expect.poll(async () => (await noteOf(page, INTERVIEW_ID))?.fromLast).toBe(PREV);
   const raw: string = (await noteOf(page, INTERVIEW_ID)).raw;
-  expect(raw.match(/## From last time/g)).toHaveLength(1);
+  expect(raw.match(/From last time/g)).toHaveLength(1);
 });
 
 test('360px: khối nằm trong màn, chữ xuống dòng, không bị cắt', async ({ page }) => {
