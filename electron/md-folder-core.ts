@@ -241,19 +241,23 @@ function otherId(root: string, id: string, e: MdEntry): string {
   const at = statIn(root, e.name)?.isFile() ? idOfFile(path.join(root, e.name)) : '';
   return at === id ? '' : at;
 }
-/** Sửa chỉ mục theo kết quả quét: mục mất file, hay chỗ của nó là file của ghi chú khác, thì trỏ tới file mang đúng id (chưa thuộc mục
-    nào). Trả id → tên cũ của các mục đã sửa, và id các mục không tìm thấy file. */
+/** File ở chỗ của mục e đọc được và không có tawny_id: file của người dùng mang tên này, hay file Tawny đã bị xoá front matter */
+const noId = (root: string, e: MdEntry) => !!statIn(root, e.name)?.isFile() && headOf(path.join(root, e.name))?.id === '';
+/** Sửa chỉ mục theo kết quả quét: mục mất file, hay chỗ của nó là file của ghi chú khác hay file không có id, thì trỏ tới file mang đúng id
+    (chưa thuộc mục nào). Trả id → tên cũ của các mục đã sửa, và id các mục không tìm thấy file. File không có id mà không có file nào khác
+    mang id đó: vẫn là file của mục (người dùng đã xoá front matter). */
 function relocate(root: string, files: Record<string, MdEntry>, scan: Scan, baseOf: (id: string) => string): { moved: Map<string, string>; lost: string[] } {
+  const plain = new Set(Object.keys(files).filter(id => files[id].hash && !scan.ids.has(key(files[id].name)) && noId(root, files[id])));
   const away = Object.keys(files).filter(id => {
     const e = files[id]; const at = scan.ids.get(key(e.name));
-    return (e.hash && !statIn(root, e.name)?.isFile()) || (at && at !== id && otherId(root, id, e));
+    return plain.has(id) || (e.hash && !statIn(root, e.name)?.isFile()) || (at && at !== id && otherId(root, id, e));
   });
   const used = new Set(Object.keys(files).filter(id => !away.includes(id)).map(id => key(files[id].name)));
   const moved = new Map<string, string>(), lost: string[] = [];
   for (const id of away) {
     const e = files[id]; const old = baseName(e.name).normalize('NFC'); const same = (f: string) => f.normalize('NFC') === old;
     const name = byChoice((scan.files.get(id) || []).filter(f => !used.has(key(f)) && statIn(root, f)?.isFile()), same)[0];
-    if (!name) { lost.push(id); continue; }
+    if (!name) { if (!plain.has(id)) lost.push(id); continue; }
     used.add(key(name)); moved.set(id, e.name);
     const pinned = same(baseName(name)) ? e.pinned : !nameFits(baseName(name), baseOf(id)) || undefined;
     files[id] = { name, hash: e.hash, ...(pinned ? { pinned: true as const } : {}) };
@@ -418,10 +422,10 @@ export class MdFolder {
     const redo: MdSyncNote[] = [];
     let settled = false;
     /** Trước khi dùng file của mục id: file phải còn ở chỗ trong chỉ mục, và không mang id của ghi chú khác (chỉ đọc khi sắp ghi hay
-        chuyển). Sai thì quét và sửa mọi mục một lần (relocate). Hash rỗng là file chưa ghi lần nào, không cần tìm. */
+        chuyển). Sai, hay file không có id, thì quét và sửa mọi mục một lần (relocate). Hash rỗng là file chưa ghi lần nào, không cần tìm. */
     const verify = async (id: string) => {
       const e = s.files[id];
-      if (!e?.hash || (statIn(root, e.name)?.isFile() && (byId.get(id)?.hash === e.hash || !otherId(root, id, e)))) return;
+      if (!e?.hash || (statIn(root, e.name)?.isFile() && (byId.get(id)?.hash === e.hash || (!otherId(root, id, e) && (settled || !noId(root, e)))))) return;
       if (settled) { unsure.add(id); return; }
       await landAll();
       const found = alive() ? (all ||= await scan(true)) : null;
@@ -574,7 +578,7 @@ export class MdFolder {
     if (s && root && deleteFiles) {
       const del = (dir: string, name: string) => { const p = path.join(dir, name); const st = lst(p); if (st && st.isFile()) { try { unlinkSync(p); n++; } catch { /* bỏ qua */ } } };
       // File đã đổi tên mà chưa có lần sync nào sau đó (#310): tìm theo tawny_id rồi mới xoá
-      const doubt = ([id, e]: [string, MdEntry]) => !!e.hash && (!statIn(root, e.name)?.isFile() || !!otherId(root, id, e));
+      const doubt = ([id, e]: [string, MdEntry]) => !!e.hash && (!statIn(root, e.name)?.isFile() || !!otherId(root, id, e) || noId(root, e));
       if (Object.entries(s.files).some(doubt)) {
         const w = walk(root, true); let r = w.next(NO_HEAD);
         while (r.done !== true) r = w.next(r.value ? headOf(path.join(root, r.value)) : NO_HEAD);

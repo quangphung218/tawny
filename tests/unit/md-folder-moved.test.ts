@@ -235,6 +235,49 @@ describe('file khác lấy chỗ, lượt đầu bị ngắt, không đọc đư
   });
 });
 
+describe('file của người dùng (không có tawny_id) mang tên cũ của file đã đổi tên', () => {
+  const A = `${D} Alpha.md`;
+  const swap = async () => { await twoPass(three()); mkdirSync(at('P')); renameSync(at(A), at('P', 'a.md')); writeFileSync(at(A), 'của tôi'); };
+
+  it('sửa ghi chú: ghi vào file đã đổi tên, file của người dùng giữ nguyên', async () => {
+    await swap();
+    const { r2 } = await twoPass(three('mới'));
+    expect(r2.failed).toEqual([]);
+    expect(read(A)).toBe('của tôi');
+    expect(read('P', 'a.md')).toContain('mới');
+    expect(tree()).toEqual([A, `${D} Beta.md`, `${D} Gamma.md`, 'P/a.md'].sort());
+  });
+
+  it('đổi tiêu đề: không đổi tên file của người dùng', async () => {
+    await swap();
+    await twoPass([note('a', 'Alpha 2'), ...three().slice(1)]);
+    expect(read(A)).toBe('của tôi');
+    expect(read('P', 'a.md')).toContain('Alpha 2');
+  });
+
+  it('xoá ghi chú: file đã đổi tên vào .trash/, file của người dùng ở lại', async () => {
+    await swap();
+    await twoPass(three().slice(1));
+    expect(tree()).toEqual(['.trash/a.md', A, `${D} Beta.md`, `${D} Gamma.md`].sort());
+    expect(read(A)).toBe('của tôi');
+  });
+
+  it('Xoá toàn bộ: xoá file đã đổi tên, giữ file của người dùng', async () => {
+    await swap();
+    expect(md.wipe(true)).toBe(3);
+    expect(tree()).toEqual([A]);
+  });
+
+  it('người dùng xoá front matter, không có file nào khác mang id: vẫn ghi vào file đó, không báo lỗi, không có bản thứ hai', async () => {
+    await twoPass(three());
+    for (const t of ['Alpha', 'Beta']) writeFileSync(at(`${D} ${t}.md`), `# ${t}`);
+    const { r2 } = await twoPass(three('mới'));
+    expect(r2.failed).toEqual([]);
+    expect(tree()).toEqual([A, `${D} Beta.md`, `${D} Gamma.md`].sort());
+    expect(read(A)).toContain('mới'); expect(read(`${D} Beta.md`)).toContain('mới');
+  });
+});
+
 describe('giới hạn quét và symlink', () => {
   it('bỏ qua thư mục ẩn và symlink: không nhận, không đổi file ở đó', async () => {
     await twoPass(three());
