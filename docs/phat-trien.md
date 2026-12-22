@@ -2,7 +2,7 @@
 
 Tawny là app ghi chú cuộc họp cá nhân, giao diện tiếng Việt. App ghi âm và chuyển giọng nói thành chữ bằng whisper.cpp chạy trên máy. Sau đó một model AI tóm tắt và rút ra việc cần làm. Dữ liệu lưu trên máy, không có máy chủ riêng.
 
-Mã nguồn là một app web (Vite + TypeScript) bọc trong Electron để thành app macOS. Bản đóng gói hiện chỉ cho Mac chip Apple (arm64), ký ad-hoc, chưa notarize. Bản này chỉ chạy được trên máy đã build ra nó.
+Mã nguồn là một app web (Vite + TypeScript) bọc trong Electron để thành app macOS. Bản đóng gói hiện chỉ cho Mac chip Apple (arm64), ký ad-hoc, chưa notarize. Trên máy tải bản này về, macOS chặn lần mở đầu. Cách mở: [Cài Tawny trên Mac](install.md).
 
 Trang này dành cho người phát triển: cài đặt, chạy, đóng gói và kiểm thử app. Bản tiếng Anh ngắn hơn: [README](../README.md), [CONTRIBUTING](../CONTRIBUTING.md). Người dùng app đọc [Hướng dẫn sử dụng](huong-dan-su-dung.md).
 
@@ -162,7 +162,7 @@ Kết quả: `release/Tawny-0.0.0-mac-arm64.dmg` (tên theo `version` trong `pac
 Tên gói và chữ ký:
 
 - `productName: Tawny`, `appId: app.tawny.desktop`. Tên hiển thị "Tawny" đặt qua `CFBundleDisplayName`.
-- Ký ad-hoc (`identity: '-'`), bật hardened runtime với `build/entitlements.mac.plist`, `notarize: false`. Chép `.dmg` sang máy khác thì Gatekeeper chặn.
+- Ký ad-hoc (`identity: '-'`), bật hardened runtime với `build/entitlements.mac.plist`, `notarize: false`. Trên máy tải `.dmg` về, Gatekeeper chặn lần mở đầu; người dùng mở theo [Cài Tawny trên Mac](install.md).
 
 Chạy thử riêng một bản đã có: `node scripts/check-packaged-launch.mjs /Applications/Tawny.app --seconds 10`. App không mở được thì chạy `bash scripts/diagnose-packaged-launch.sh [đường/dẫn/Tawny.app]`.
 

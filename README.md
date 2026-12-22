@@ -1,5 +1,7 @@
 # Tawny
 
+**[Cài Tawny trên Mac: hướng dẫn từng bước bằng tiếng Việt](docs/install.md)** · [Install (English)](#install)
+
 Tawny records your meetings, turns speech into text, and summarises each meeting into key points, decisions, and action items. This page is for people who want to install Tawny, and for developers who want to build it from source.
 
 Tawny runs on your own computer:
@@ -14,7 +16,7 @@ Tawny runs on your own computer:
 
 Home → recording → transcript → summary → action items → ask across meetings → images and diagrams → AI models.
 
-> **Status: beta.** Tawny is a personal project in active development. The interface is in Vietnamese or English. Expect rough edges and back up your notes with **Settings › Data › Backup**.
+> **Status: beta.** Tawny is a personal project in active development. The interface is in Vietnamese or English. On first launch, Tawny uses the language of your computer: Vietnamese, or English for all other languages. Expect rough edges and back up your notes with **Settings › Data › Backup**.
 
 ## Contents
 
@@ -38,23 +40,24 @@ Home → recording → transcript → summary → action items → ask across me
 
 ## Install
 
-Download the latest build from [GitHub Releases](https://github.com/quangphung218/tawny/releases). The builds are **not signed** with a paid developer certificate yet. Thus your operating system shows a warning the first time you open them.
+All builds are on [GitHub Releases](https://github.com/quangphung218/tawny/releases). They are **not signed** with a paid developer certificate yet. Thus your operating system shows a warning the first time you open them.
 
 ### macOS (Apple Silicon, macOS 13 or later)
 
-1. Open the `.dmg` and drag the app into **Applications**.
-2. Open the app. The first time, macOS says the app "cannot be opened" or "is damaged".
-3. Open **System Settings › Privacy & Security**. Scroll down and click **Open Anyway** next to the app's name, then confirm.
-4. If no button appears, run this command once in Terminal. Change the name if your app has a different name:
+1. Download [Tawny-mac-arm64.dmg](https://github.com/quangphung218/tawny/releases/latest/download/Tawny-mac-arm64.dmg).
+2. Open the file and drag Tawny to **Applications**.
+3. Open Tawny in **Applications**. macOS shows "“Tawny” Not Opened". Click **Done**, not **Move to Trash**.
+4. Open **System Settings › Privacy & Security** and scroll down to **Security**. Click **Open Anyway**, then click **Open Anyway** again and enter your password.
 
-   ```bash
-   xattr -dr com.apple.quarantine /Applications/Tawny.app
-   ```
+You do steps 3 and 4 one time. If **Open Anyway** is not there, open Tawny again: macOS shows the button for about one hour after each try. If the button still does not appear, run this command in Terminal, then open Tawny again:
 
-   Then open the app again.
+```bash
+xattr -dr com.apple.quarantine /Applications/Tawny.app
+```
 
-5. Allow the microphone when macOS asks.
-6. To record the other people in an online meeting, turn on the system audio permission when Tawny asks (macOS 14.2 or later).
+When you record for the first time, allow the microphone. To record the other people in an online meeting, also allow system audio (macOS 14.2 or later).
+
+The [Vietnamese install page](docs/install.md) has the same steps with the exact text of each macOS dialog, in Vietnamese and English.
 
 ### Ubuntu (22.04 or later, x64)
 
@@ -155,6 +158,7 @@ Checks: `npm run typecheck`, `npm test` (Vitest), `npm run test:e2e` (Playwright
 
 | Page | For |
 | --- | --- |
+| [docs/install.md](docs/install.md) | Installing the app on a Mac, step by step (Vietnamese) |
 | [docs/user-guide.md](docs/user-guide.md) | Using the app (English) |
 | [docs/huong-dan-su-dung.md](docs/huong-dan-su-dung.md) | Using the app (Vietnamese) |
 | [docs/architecture.md](docs/architecture.md) | How the app is built: processes, IPC, whisper, diarisation, storage |

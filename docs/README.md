@@ -6,6 +6,7 @@ Trang này là mục lục mọi tài liệu trong `docs/`, cho người dùng v
 
 | Trang | Dành cho | Nội dung |
 | --- | --- | --- |
+| [install.md](install.md) | Người dùng | Tải, cài và mở Tawny lần đầu trên Mac, kèm đúng chữ macOS hiện (tiếng Việt, tiếng Anh) |
 | [user-guide.md](user-guide.md) | Người dùng (tiếng Anh) | Bản tiếng Anh của hướng dẫn sử dụng |
 | [architecture.md](architecture.md) | Người phát triển (tiếng Anh) | Tiến trình, kênh IPC, luồng ghi âm → whisper → tách người nói → tóm tắt, nơi lưu dữ liệu, ranh giới bảo mật |
 | [phat-trien.md](phat-trien.md) | Người phát triển | Yêu cầu, cài đặt, lệnh dev, whisper.cpp, model tóm tắt, đóng gói macOS, kiểm thử, cấu trúc thư mục, lỗi hay gặp (trước đây là README) |

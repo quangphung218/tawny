@@ -27,12 +27,14 @@ Tawny ghi âm cuộc họp, chuyển lời nói thành chữ và tóm tắt thà
 
 ## Cài app
 
-Tawny hiện là bản thử nghiệm cho Mac chip Apple (M1 trở lên). Bản này chưa được Apple xác nhận. Vì vậy app chỉ mở được trên chính máy đã tạo ra file cài. Nếu chép file cài sang máy khác, macOS sẽ chặn app.
+Tawny chạy trên Mac chip Apple (M1 trở lên) với macOS 13 trở lên. Trang [Cài Tawny trên Mac](install.md) hướng dẫn chi tiết từng bước và ghi đúng chữ macOS hiện. Tóm tắt:
 
-1. Mở file `Tawny-<phiên bản>-mac-arm64.dmg`. Một cửa sổ hiện ra có biểu tượng app.
-2. Kéo biểu tượng `Tawny` vào thư mục Ứng dụng (Applications).
+1. Tải [Tawny-mac-arm64.dmg](https://github.com/quangphung218/tawny/releases/latest/download/Tawny-mac-arm64.dmg).
+2. Mở file, rồi kéo Tawny vào thư mục **Ứng dụng** (Applications).
+3. Mở Tawny trong thư mục **Ứng dụng**. macOS hiện hộp "“Tawny” chưa được mở". Bấm **Xong**, không bấm **Chuyển vào Thùng rác**.
+4. Mở **Cài đặt hệ thống** › **Quyền riêng tư & Bảo mật**, cuộn xuống phần **Bảo mật**. Bấm **Vẫn mở**, bấm **Vẫn mở** lần nữa rồi nhập mật khẩu.
 
-Trong thư mục Ứng dụng, app có tên `Tawny`. Khi mở, cửa sổ và các thông báo đều hiện tên Tawny.
+Apple chưa xác nhận Tawny, nên macOS chặn lần mở đầu. Bạn chỉ làm bước 3 và bước 4 một lần.
 
 ## Mở lần đầu
 
@@ -796,7 +798,7 @@ Giao diện tối:
 
 ## Xử lý sự cố
 
-**macOS báo không mở được app.** Bản hiện tại chỉ chạy trên máy đã tạo ra file cài. Nếu đúng là máy tạo file cài, kiểm tra bạn đã xoá app bản cũ. Kiểm tra bạn đang mở `Tawny`.
+**macOS báo không mở được app.** Làm bước 3 và bước 4 ở mục [Cài app](#cài-app). Nếu vẫn chưa được, xem [Nếu Tawny chưa mở được](install.md#nếu-tawny-chưa-mở-được). Xoá các bản Tawny cũ trên máy.
 
 **Micro bị chặn.** Mở Cài đặt hệ thống › Quyền riêng tư và bảo mật › Micro. Bật Tawny rồi mở lại app. Sau khi cài bản mới, macOS có thể quên quyền đã cấp. Khi đó, tắt rồi bật lại Tawny trong mục Micro.
 
