@@ -1,4 +1,4 @@
-import { freezeTime, mem, mountApp } from './helpers/env';
+import { freezeTime, mem, mountApp, toasts } from './helpers/env';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { aiCfg } from '../../src/config/ai';
 import { replaceState, state } from '../../src/core/state';
@@ -7,6 +7,7 @@ import { fresh } from '../../src/data/store';
 import { isHallucination } from '../../src/transcript/hallucination';
 import { inferenceFields, langCode, lockedLang, pickLang, planLang, firstSpeech } from '../../src/transcript/whisper-lang';
 import { whisperBusy, whisperLines, whisperTranscribe } from '../../src/transcript/whisper';
+import { onClick } from '../../src/events/click';
 import { transcriptPaneHtml } from '../../src/screens/editor';
 
 /* #63: lọc câu bịa của whisper, Tự nhận diện nghiêng tiếng Việt và khoá ngôn ngữ theo cuộc họp */
@@ -220,6 +221,39 @@ describe('whisperTranscribe: dò rồi chép bằng một ngôn ngữ cố đị
     expect(calls.length).toBe(1);
     expect(n.tsource).toBe('whisper-pending');
     expect(whisperBusy()).toBe(false);
+  });
+
+  describe('đổi giao diện khi ghi chú còn chờ chép (#318)', () => {
+    // afterEach ở trên bỏ cả localStorage giả của env; không lưu được thì app giữ file ghi âm
+    beforeEach(() => { vi.stubGlobal('localStorage', { getItem: (k: string) => mem.get(k) ?? null, setItem: (k: string, v: string) => { mem.set(k, String(v)); }, removeItem: (k: string) => { mem.delete(k); }, clear: () => mem.clear() }); });
+    /** Ghi lúc cuộc họp đặt là en, rồi đổi app sang tiếng Việt */
+    function waiting() {
+      state.settings.language = 'en'; state.settings.languageFollowsUi = true;
+      const n = recorded(); n.recLang = 'en'; state.settings.language = 'vi'; return n;
+    }
+    it('Chỉ giữ lời thoại: chép bằng en thì giữ file ghi âm và nói rõ; chép lại bằng vi được', async () => {
+      const n = waiting();
+      await whisperTranscribe(n.id, { confirmed: true, bg: true, drop: true });
+      expect(calls.at(-1)!.language).toBe('en'); expect(n.transcript.length).toBe(1);
+      expect(n.audio).toBeTruthy(); expect(db.has('a-1')).toBe(true);
+      expect(toasts().some(x => x.includes('Tawny kept the recording'))).toBe(true);
+      await whisperTranscribe(n.id, { confirmed: true, bg: true, lang: 'vi' });
+      expect(calls.at(-1)!.language).toBe('vi');
+    });
+    it('ghi chú đang chờ nói sẽ chép bằng tiếng nào; bấm đổi thì gửi vi và xoá file như đã chọn', async () => {
+      const n = waiting(); const box = document.createElement('div'); box.innerHTML = transcriptPaneHtml(n);
+      expect(box.querySelector('[data-lang-wait]')!.textContent).toContain('Will be transcribed in English');
+      onClick({ target: box.querySelector('[data-action="note-lang"]'), preventDefault() {} } as any);
+      expect(n.recLang).toBe('vi'); expect(transcriptPaneHtml(n)).not.toContain('data-lang-wait');
+      await whisperTranscribe(n.id, { confirmed: true, bg: true, drop: true });
+      expect(calls.at(-1)!.language).toBe('vi'); expect(n.audio).toBeUndefined();
+    });
+    it('ngôn ngữ không đổi hay người dùng đã tự chọn: không có dòng này, xoá file như đã chọn', async () => {
+      const n = waiting(); state.settings.languageFollowsUi = false;
+      expect(transcriptPaneHtml(n)).not.toContain('data-lang-wait');
+      await whisperTranscribe(n.id, { confirmed: true, bg: true, drop: true });
+      expect(calls.at(-1)!.language).toBe('vi'); expect(n.audio).toBeUndefined();
+    });
   });
 
   it('cài đặt vi: không dò, không có cờ auto', async () => {

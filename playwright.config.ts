@@ -16,6 +16,8 @@ export default defineConfig({
   reporter: [['list'], ['html', { open: 'never' }]],
   use: {
     baseURL: `http://localhost:${PORT}`,
+    // Bản cài mới theo ngôn ngữ của máy (#318): mọi spec mở app trên máy tiếng Anh, spec cần tiếng Việt tự đặt locale
+    locale: 'en-US',
   },
   projects: [{ name: 'chromium', use: { ...devices['Desktop Chrome'] } }],
   webServer: {

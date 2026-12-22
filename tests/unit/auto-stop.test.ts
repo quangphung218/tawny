@@ -16,15 +16,7 @@ import { getMic, listMics } from '../../src/recording/devices';
    requestAnimationFrame không chạy (helpers/env): giống cửa sổ chính đang ẩn, chỉ còn rec.timer đo tiếng. */
 
 const db = vi.hoisted(() => new Map<string, Blob>());
-vi.mock('../../src/data/audio-db', () => ({
-  AudioDB: {
-    put: async (id: string, b: Blob) => { db.set(id, b); },
-    get: async (id: string) => db.get(id),
-    del: async (id: string) => { db.delete(id); },
-    delPrefix: async (prefix: string) => { [...db.keys()].filter(k => k.startsWith(prefix)).forEach(k => db.delete(k)); },
-    clear: async () => { db.clear(); },
-  },
-}));
+vi.mock('../../src/data/audio-db', async () => ({ AudioDB: (await import('./helpers/audio-db')).fakeAudioDB(db) }));
 
 // Chạy hàng trăm nhịp rec.timer giả; khi cả bộ test chạy song song có thể quá 5 giây mặc định
 vi.setConfig({ testTimeout: 20_000 });

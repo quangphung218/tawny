@@ -25,6 +25,9 @@ describe('electron-builder.yml: danh tính Tawny và đích 3 OS', () => {
     expect(builder.nsis?.artifactName).toBeUndefined();
     expect(builder.mac.extendInfo.CFBundleDisplayName).toBe('Tawny');
   });
+  it('bản đóng gói giữ tiếng Việt và tiếng Anh: macOS chọn ngôn ngữ của app theo *.lproj trong bundle (#318)', () => {
+    for (const c of [builder, builder.mac, builder.win, builder.linux]) if (c?.electronLanguages) expect(c.electronLanguages).toEqual(expect.arrayContaining(['vi', 'en']));
+  });
   it('tên file cài của từng đích (dmg, exe, AppImage, deb) khớp đúng tên ghi trong INSTALL_NOTES', () => {
     /* Tên electron-builder 26 sinh ra: artifactName của đích > của OS > chung (platformPackager artifactPatternConfig);
        ${arch} theo getArtifactArchName của builder-util: x64 thành x86_64 ở AppImage, amd64 ở deb. */

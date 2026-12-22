@@ -172,7 +172,7 @@ async function openPage(browser: Browser, kind: 'proto' | 'app', viewport: { wid
   return { ctx, page, url: kind === 'proto' ? PROTO_URL : APP_URL, googleRequests, errors };
 }
 
-/* i18n: app mặc định English, prototype là tiếng Việt. Để so ảnh, trang app mở dữ liệu do chính prototype ghi
+/* i18n: bản cài mới theo ngôn ngữ của máy, prototype là tiếng Việt. Để so ảnh, trang app mở dữ liệu do chính prototype ghi
    (giống người dùng cũ: bộ dữ liệu mẫu tiếng Việt) với settings.uiLang = 'vi'. Hai bên cùng origin nên prototype
    ghi vào localStorage của context app, rồi app nạp và nâng cấp dữ liệu đó. */
 async function seedVietnamese(page: Page) {

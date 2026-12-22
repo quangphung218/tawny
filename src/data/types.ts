@@ -66,6 +66,8 @@ export interface Note {
   speakers?: Record<string, string>;
   chat?: any[];
   whisper?: any;
+  /** settings.language lúc ghi hay nhập file ghi âm (#318, data/meeting-lang.ts). Thiếu: ghi chú cũ, dùng settings.language */
+  recLang?: string;
   /** Chờ model chép lời (#56): ghi xong khi máy chưa có model whisper; tải xong model thì chạy lại với các lựa chọn này.
       Ghi chú đang chờ không bị Tự xoá file ghi âm (recording/files.ts purgeOldAudio): đó là bản duy nhất của cuộc họp. */
   whisperQueue?: { then?: string; drop?: boolean; at: number;
@@ -135,6 +137,9 @@ export interface Settings {
   name: string; language: 'vi' | 'en' | 'auto' | string;
   /** Ngôn ngữ giao diện (src/i18n). Thiếu (dữ liệu cũ) là English */
   uiLang?: 'en' | 'vi';
+  /** Người dùng chưa tự chọn ngôn ngữ cuộc họp: đổi ngôn ngữ giao diện thì `language` đổi theo (core/locale.ts, #318).
+      Thiếu là đã tự chọn, hoặc dữ liệu cũ không biết đã chọn hay chưa: giữ `language` */
+  languageFollowsUi?: boolean;
   /** Ngôn ngữ của bộ dữ liệu mẫu tạo lúc cài (data/store fresh). Thiếu (dữ liệu cũ) là bộ tiếng Việt */
   sampleLang?: 'en' | 'vi';
   theme: 'system' | 'light' | 'dark' | string;

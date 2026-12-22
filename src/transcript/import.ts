@@ -3,6 +3,7 @@ import { $, esc } from '../core/dom';
 import { rec, state } from '../core/state';
 import { toast } from '../core/toast';
 import { AudioDB } from '../data/audio-db';
+import { stampLang } from '../data/meeting-lang';
 import { blankNote, noteById, uid } from '../data/query';
 import { noteWritten } from '../data/notes-store';
 import { saveResult } from '../data/save';
@@ -110,7 +111,7 @@ export async function importAudio(file, opts: { target?: string | null; batch?: 
     try { await AudioDB.put(id, blob); } catch (e) { toast(importFailText(), 'error', 4500); return null; }
     // File mới đã nằm trong kho rồi mới bỏ file cũ: kho đầy thì ghi chú giữ nguyên bản ghi đang có
     const dropOld = detachAudio(n);
-    n.audio = { id, mime, size: blob.size, duration, createdAt: Date.now(), imported: true, name: file.name };
+    n.audio = { id, mime, size: blob.size, duration, createdAt: Date.now(), imported: true, name: file.name }; stampLang(n);
     const script = genericScript(); const step = duration ? Math.max(4, Math.floor(duration / script.length)) : 20;
     n.marks = []; n.duration = Math.max(1, Math.round(duration / 60));
     if (usesWhisper()) { n.transcript = []; n.tsource = 'whisper-pending'; } else { n.transcript = script.map((l, i) => [l[0], l[1], i * step]); n.tsource = 'import'; }
@@ -163,7 +164,7 @@ export async function importInboxAudio(f: InboxFile, load: () => Promise<File>, 
   const n: any = blankNote(f.name.replace(/\.[^.]+$/, '').slice(0, 80) || t('transcript.import.defaultTitle'), new Date(f.recordedAt));
   Object.assign(n, { inbox: f.hash, audio: { id, mime, size: blob.size, duration, createdAt: Date.now(), imported: true, name: f.name }, marks: [], duration: Math.max(1, Math.round(duration / 60)),
     tsource: 'whisper-pending', whisperQueue: { ...(state.settings.autoEnhance ? { then: 'enhance' } : {}), at: Date.now() } });
-  state.notes.unshift(n);
+  stampLang(n); state.notes.unshift(n);
   const ok = await stored(n.id); firstRunStep('record', n.id); render();
   return ok ? { note: n.id } : { retry: true };
 }

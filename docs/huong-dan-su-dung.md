@@ -38,7 +38,9 @@ Trong thư mục Ứng dụng, app có tên `Tawny`. Khi mở, cửa sổ và c�
 
 ![Trang chủ: cuộc họp hôm nay, ghi chú gần đây và việc cần làm](media/vi-home.png)
 
-Mở `Tawny` trong thư mục Ứng dụng. Lần đầu app hiện một màn chào:
+Mở `Tawny` trong thư mục Ứng dụng. Lần đầu, app theo ngôn ngữ của máy Mac. Nếu máy dùng tiếng Việt, giao diện và ngôn ngữ cuộc họp là tiếng Việt. Nếu máy dùng ngôn ngữ khác, cả hai là tiếng Anh. Để đổi sau này, xem [Cài đặt](#cài-đặt).
+
+App hiện một màn chào:
 
 1. Gõ tên vào ô **Tên của bạn** (không bắt buộc).
 2. Đọc ba ý chính về quyền riêng tư. Để đọc đủ, bấm **Đọc chính sách đầy đủ**.
@@ -301,6 +303,15 @@ Các nút trên cảnh báo:
 Nếu micro gần như không có tiếng hơn một phút, app nhắc nhẹ. App vẫn ghi tiếp. Khi có tiếng lại, cảnh báo tự ẩn.
 
 ![Cảnh báo micro im lặng ở đầu khung lời thoại khi đang ghi](media/vi-mic-warning.png)
+
+### Khôi phục bản ghi khi app bị tắt đột ngột
+
+Trong lúc ghi, Tawny lưu âm thanh mỗi 5 giây. Nếu app hay máy tắt đột ngột, hãy mở lại Tawny. App hiện hộp **Khôi phục bản ghi dang dở?** kèm độ dài phần đã lưu.
+
+- Để giữ phần đã lưu, bấm **Khôi phục**. Bản ghi vẫn tách giọng bạn và người bên kia.
+- Để xoá phần đã lưu, bấm **Bỏ bản ghi**.
+
+Bạn có thể mất tối đa khoảng 5 giây cuối trước khi app tắt.
 
 ### Sau khi dừng
 
@@ -756,7 +767,7 @@ Mở **Cài đặt** ở thanh bên. Các mục:
 
 | Mục | Có gì |
 | --- | --- |
-| Chung | Tên hiển thị, ngôn ngữ giao diện, chế độ màu (sáng, tối hoặc theo hệ thống). Trên Mac, menu **Xem** › **Đổi giao diện sáng/tối** đổi nhanh. |
+| Chung | Tên hiển thị, ngôn ngữ giao diện, chế độ màu (sáng, tối hoặc theo hệ thống). Khi đổi ngôn ngữ giao diện, ngôn ngữ cuộc họp đổi theo. Nếu bạn đã tự chọn ngôn ngữ cuộc họp, app giữ lựa chọn đó. Ghi chú đang chờ chép lời giữ ngôn ngữ lúc ghi. Để đổi, mở ghi chú rồi bấm **Đổi sang tiếng Việt** hoặc **Đổi sang tiếng Anh**. Trên Mac, menu **Xem** › **Đổi giao diện sáng/tối** đổi nhanh. |
 | Ghi âm và micro | Chọn micro, quyền âm thanh máy, **Ghi thử 10 giây**, chất lượng, **Thư mục nhập tự động** (bản desktop) |
 | Model AI | Model chép lời và ngôn ngữ cuộc họp (Tiếng Việt, English, Tự nhận diện), model tóm tắt và hỏi đáp, **Tách người nói**, **Agent trên máy**, **Đổi nhà cung cấp** |
 | Mẫu ghi chú | Các mẫu, mẫu mặc định, **Tự xử lý sau khi ghi** |

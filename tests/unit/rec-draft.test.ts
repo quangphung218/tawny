@@ -10,7 +10,7 @@ import { trayAction } from '../../src/desktop/menubar';
 import { onClick } from '../../src/events/click';
 import { afterRender } from '../../src/router';
 import { closeModal, openModal } from '../../src/overlays/modal';
-import { media, PENDING_KEY, pendingPart, recStop } from '../../src/recording/capture';
+import { media, PENDING_META, pendingPart, recStop } from '../../src/recording/capture';
 import { draftCount } from '../../src/recording/draft';
 import { listMics } from '../../src/recording/devices';
 import { recNow } from '../../src/recording/live';
@@ -19,13 +19,8 @@ import { recovery } from '../../src/recording/recovery';
 /* #232: Ghi âm ngay (Home, ⌘K, menubar, phím tắt) tạo ghi chú trước bước Kiểm tra trước khi ghi. Huỷ bước đó (Huỷ, Esc, nút X,
    hộp lỗi micro, hộp giải thích quyền) thì không còn ghi chú trống. Bấm Bắt đầu thì ghi chú còn và đang ghi. */
 
-const db = vi.hoisted(() => new Map<string, Blob>());
-vi.mock('../../src/data/audio-db', () => ({
-  AudioDB: {
-    put: async (id: string, b: Blob) => { db.set(id, b); }, get: async (id: string) => db.get(id), del: async (id: string) => { db.delete(id); },
-    delPrefix: async (prefix: string) => { [...db.keys()].filter(k => k.startsWith(prefix)).forEach(k => db.delete(k)); }, clear: async () => { db.clear(); },
-  },
-}));
+const db = vi.hoisted(() => new Map<string, any>());
+vi.mock('../../src/data/audio-db', async () => ({ AudioDB: (await import('./helpers/audio-db')).fakeAudioDB(db) }));
 
 let env: MediaEnv;
 function click(action: string, data: Record<string, string> = {}) {
@@ -192,7 +187,7 @@ describe('#232 huỷ bước Kiểm tra trước khi ghi không để lại ghi 
 
   const pending = () => {
     db.set(pendingPart(0), new Blob([new Uint8Array(2048)], { type: 'audio/webm' }));
-    mem.set(PENDING_KEY, JSON.stringify({ noteId: 'n-cu', title: 'Họp cũ', mime: 'audio/webm', seconds: 30, parts: 1, at: 1 }));
+    db.set(PENDING_META, { noteId: 'n-cu', title: 'Họp cũ', mime: 'audio/webm', channels: '', micOnly: false, secs: [30], at: 1 });
   };
   it('hộp khôi phục bản ghi dở, chọn Bỏ: nháp bị xoá, về Home', async () => {
     pending(); const count = state.notes.length;

@@ -1,6 +1,6 @@
 import './helpers/env';
 import { readFileSync } from 'node:fs';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { CSP } from '../../electron/csp';
 
 /* #171: đoạn đặt theme trước khi vẽ phải chạy được dưới CSP của bản desktop (script chỉ từ 'self').
@@ -56,6 +56,14 @@ describe('public/theme-init.js', () => {
   });
   it('giao diện tiếng Việt: lang=vi', () => {
     expect(run({ settings: { uiLang: 'vi', theme: 'dark' } })).toEqual({ theme: 'dark', lang: 'vi' });
+  });
+  it('chưa có dữ liệu trên máy tiếng Việt: lang=vi; đã có dữ liệu thì theo dữ liệu (#318)', () => {
+    const nav = vi.spyOn(navigator, 'language', 'get').mockReturnValue('vi-VN');
+    expect(run(undefined).lang).toBe('vi');
+    expect(run({ settings: { uiLang: 'en' } }).lang).toBe('en');
+    expect(run({ settings: {} }).lang).toBe('en');
+    nav.mockReturnValue('en-US'); expect(run(undefined).lang).toBe('en');
+    nav.mockRestore();
   });
   it('dữ liệu hỏng: light, không ném lỗi', () => {
     expect(run('{không phải JSON').theme).toBe('light');

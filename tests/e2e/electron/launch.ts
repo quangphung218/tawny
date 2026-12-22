@@ -8,6 +8,10 @@ import { _electron as electron, expect, test, type ElectronApplication, type Pag
 export const STORE_KEY = 'tawny-v1';
 export const ROOT = path.resolve(import.meta.dirname, '../../..');
 
+/** Ngôn ngữ của máy mà Chromium báo (--lang: app.getLocale(), navigator.language). Bản cài mới theo ngôn ngữ này (#318) nên luôn
+    đặt rõ, không theo máy chạy test */
+export const SYSTEM_LANG = 'en-US';
+
 /** Đổi tên từng file (không đổi tên cả thư mục: thư mục con như i18n/ đã có ở đích thì rename báo ENOTEMPTY) */
 function moveFiles(from: string, to: string) {
   mkdirSync(to, { recursive: true });
@@ -44,14 +48,21 @@ export async function waitBooted(page: Page) {
 }
 
 /** Mở lại app với userData có sẵn (không onboarding lại như launchApp). electron/ đã được launchApp biên dịch. Chờ app khởi động
-    xong (waitBooted). env: biến môi trường thêm hay đè lên mặc định. */
-export async function relaunchApp(userData: string, env: Record<string, string> = {}): Promise<{ app: ElectronApplication; page: Page }> {
-  const app = await electron.launch({ args: ['--use-mock-keychain', ROOT], cwd: ROOT, env: { ...process.env, TAWNY_USER_DATA: userData, VITE_DEV_SERVER_URL: '', TAWNY_WHISPER_BIN: 'off', TAWNY_HELPER: 'off', TAWNY_AGENT_PATH: '', ...env } as Record<string, string> });
+    xong (waitBooted). env: biến môi trường thêm hay đè lên mặc định. lang: ngôn ngữ của máy (SYSTEM_LANG). */
+export async function relaunchApp(userData: string, env: Record<string, string> = {}, lang = SYSTEM_LANG): Promise<{ app: ElectronApplication; page: Page }> {
+  const app = await electron.launch({ args: ['--use-mock-keychain', `--lang=${lang}`, ROOT], cwd: ROOT, env: { ...process.env, TAWNY_USER_DATA: userData, VITE_DEV_SERVER_URL: '', TAWNY_WHISPER_BIN: 'off', TAWNY_HELPER: 'off', TAWNY_AGENT_PATH: '', ...env } as Record<string, string> });
   await assertTempUserData(app);
   const page = await app.firstWindow();
   acceptDialogs(page);
   await waitBooted(page);
   return { app, page };
+}
+
+/** Tắt ngang như Force Quit, hết pin: SIGKILL tiến trình chính, chờ nó thoát. userData còn nguyên để relaunchApp mở lại */
+export async function killApp(app: ElectronApplication) {
+  const closed = app.waitForEvent('close');
+  process.kill(app.process().pid!, 'SIGKILL');
+  await closed;
 }
 
 /** true khi dir nằm trong thư mục tạm của máy (so đường dẫn thật: /var → /private/var trên macOS) */
@@ -80,6 +91,8 @@ export interface LaunchOpts {
   env?: Record<string, string>;
   /** Tham số Chromium thêm, ví dụ micro giả */
   args?: string[];
+  /** Ngôn ngữ của máy, mặc định SYSTEM_LANG */
+  lang?: string;
   /** Đóng băng giờ của renderer từ lần tải lại sau onboarding: dữ liệu mẫu có lịch họp trong ngày nên thẻ Sắp họp hiện hay không tuỳ giờ chạy test */
   now?: Date;
   /** Giữ nguồn thu mặc định của app (micro và âm thanh máy, #284). Mặc định đặt Chỉ micro: spec không dùng helper giả thì không
@@ -98,7 +111,7 @@ export async function launchApp(opts: LaunchOpts = {}): Promise<Launched> {
   compileElectron();
   const userData = mkdtempSync(path.join(tmpdir(), 'tawny-e2e-'));
   const env = { ...process.env, TAWNY_USER_DATA: userData, VITE_DEV_SERVER_URL: '', TAWNY_WHISPER_BIN: 'off', TAWNY_HELPER: 'off', TAWNY_AGENT_PATH: '', ...opts.env };
-  const app = await electron.launch({ args: ['--use-mock-keychain', ...(opts.args || []), ROOT], cwd: ROOT, env });
+  const app = await electron.launch({ args: ['--use-mock-keychain', `--lang=${opts.lang || SYSTEM_LANG}`, ...(opts.args || []), ROOT], cwd: ROOT, env });
   await assertTempUserData(app);
   const page = await app.firstWindow();
   acceptDialogs(page);

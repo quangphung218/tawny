@@ -9,6 +9,7 @@ import { toast } from '../core/toast';
 import { enhance } from '../ai/summary';
 import { AudioDB } from '../data/audio-db';
 import { addFromLast } from '../data/last-time';
+import { noteLang, stampLang } from '../data/meeting-lang';
 import { save, saved as savedToDisk, saveResult } from '../data/save';
 import { downloadBlob, slug } from '../core/files';
 import { minutesOf, noteById, uid } from '../data/query';
@@ -93,12 +94,12 @@ export async function recStart(noteId, opts: Record<string, any> = {}) {
 }
 async function prepareRec(n, opts) {
   const noteId = n.id;
-  // Lần dừng trước còn đang lưu file cuối: pending-* của nó chỉ được xoá sau khi lưu xong, đọc PENDING_KEY lúc này sẽ hỏi khôi phục nhầm
+  // Lần dừng trước còn đang lưu file cuối: pending-* của nó chỉ được xoá sau khi lưu xong, đọc lúc này sẽ hỏi khôi phục nhầm
   await stopSettled();
   // Lần ghi thử và hộp hỏi quyền dùng chung phiên helper của cửa sổ này: nhả xong rồi mới ghi, không thì chúng dừng nhầm helper của bản ghi
   await Promise.all([micTestStop(), endAsk()]);
   // Còn bản ghi dang dở chưa xử lý (đóng hộp khôi phục bằng Esc): hỏi lại, ghi mới sẽ đè các mẩu pending-*
-  if (localStorage.getItem(PENDING_KEY) && await checkRecovery()) return;
+  if (await checkRecovery(true)) return;
   const st = await micPermState();
   if (st === 'denied') { micProblemModal('denied', noteId); return; }
   if (st !== 'granted' && !opts.explained) { permExplainModal(noteId); return; }
@@ -211,6 +212,7 @@ async function capture(n, micStream, micOnly = false, quick = false) {
       // Ghi chú bị xoá (hay dữ liệu bị đặt lại) giữa chừng: không ghi vào object đã rời khỏi state
       onLine: line => { if (noteById(n.id) === n) appendLine(n, line); },
       onPartial: text => { if (rec.active && rec.noteId === n.id) showInterim(text); },
+      lang: () => noteLang(n),
     });
     if (live && media.ctx) media.live = live;
   }
@@ -227,7 +229,7 @@ function listenChannel(ch: 'mic' | 'sys', src: AudioNode) {
 }
 function dropAnalysers() { Object.assign(media, { ctx: null, analyser: null, micAnalyser: null, micLevel: null, sysAnalyser: null, sysLevel: null }); }
 export function beginRec(n, mode) {
-  keepDraft(n.id);
+  keepDraft(n.id); stampLang(n);
   // other: có thu người khác không (recording/sources.ts); otherWarn: đang nhắc kênh người khác im lặng (#285)
   Object.assign(rec, { noteId: n.id, active: true, paused: false, seconds: 0, lineIdx: 0, mode, speaker: 'me', micWarn: '', other: mode === 'real' ? media.other || '' : '', otherWarn: false }); media.micSilence = micSilenceStart(); media.otherSilence = otherSilenceStart();
   rec.timer = setInterval(() => { if (rec.paused) return; rec.seconds++; $$('[data-rec-timer]').forEach(el => setText(el, fmtTimer(rec.seconds))); hearTick(); micTick(); otherTick(); recWatch(); }, 1000);
@@ -249,7 +251,12 @@ function fromLast(n) {
 }
 
 /* ---------- Bảo vệ trong lúc ghi ---------- */
+/** Bản 0.3.4 trở về trước để thông tin bản ghi dở ở khoá localStorage này; giờ chỉ còn đọc (recovery.ts) và xoá */
 export const PENDING_KEY = 'tawny-pending-rec';
+/** Thông tin để ghép các mẩu, ghi cùng transaction với từng mẩu (#303): tắt ngang lúc nào thì số mẩu và secs cũng khớp nhau. */
+export const PENDING_META = 'pending-meta';
+/** secs[i]: số giây đã ghi tính tới hết mẩu i */
+export interface PendingMeta { noteId: string; title: string; mime: string; channels: string; micOnly: boolean; secs: number[]; at: number }
 /** Khoá IndexedDB của mẩu thứ i trong bản ghi dở. Mẩu 0 chứa header webm nên khôi phục phải ghép từ mẩu 0. */
 export const pendingPart = (i: number) => `pending-${i}`;
 async function wakeOn() { try { if ('wakeLock' in navigator && document.visibilityState === 'visible') media.wake = await navigator.wakeLock.request('screen'); } catch (e) { media.wake = null; } }
@@ -257,17 +264,14 @@ function guardsOn(n) {
   wakeOn();
   clearInterval(media.persist);
   // Mỗi lần chỉ lưu các chunk mới kể từ lần trước; lưu lỗi thì giữ nguyên để lần sau lưu lại đúng mẩu đó
-  let parts = 0; let saved = 0; let busy = false;
+  let secs: number[] = []; let saved = 0; let busy = false;
   media.persist = setInterval(() => {
     if (busy || !media.dirty || media.chunks.length <= saved) return; media.dirty = false; busy = true;
-    const end = media.chunks.length;
+    const end = media.chunks.length; const next = [...secs, rec.seconds];
+    const meta: PendingMeta = { noteId: n.id, title: n.title, mime: media.mime, channels: media.channels, micOnly: rec.other === 'off' || rec.other === 'wait', secs: next, at: Date.now() };
     // recStop chờ lần lưu này xong rồi mới xoá pending-*, để không còn mẩu nào ghi sau khi đã xoá
-    media.persistJob = AudioDB.put(pendingPart(parts), new Blob(media.chunks.slice(saved, end), { type: media.mime })).then(() => {
-      parts++; saved = end;
-      // Đã dừng ghi: không ghi meta nữa, recStop xoá các mẩu sau khi file cuối đã lưu
-      if (!rec.active) return;
-      try { localStorage.setItem(PENDING_KEY, JSON.stringify({ noteId: n.id, title: n.title, mime: media.mime, seconds: rec.seconds, parts, at: Date.now() })); } catch (e) { /* bộ nhớ đầy */ }
-    }).catch(() => { media.dirty = true; }).finally(() => { busy = false; });
+    media.persistJob = AudioDB.putAll([[pendingPart(secs.length), new Blob(media.chunks.slice(saved, end), { type: media.mime })], [PENDING_META, meta]])
+      .then(() => { secs = next; saved = end; }).catch(() => { media.dirty = true; }).finally(() => { busy = false; });
   }, 5000);
 }
 /** Ngừng lưu mẩu và nhả wake lock; pending-* còn nguyên để khôi phục được tới khi file cuối đã lưu */
@@ -276,7 +280,11 @@ function guardsPause() {
   if (media.wake) { media.wake.release().catch(() => {}); media.wake = null; }
 }
 function guardsOff() { guardsPause(); clearPending(); }
-export function clearPending() { localStorage.removeItem(PENDING_KEY); AudioDB.del('pending').catch(() => {}); AudioDB.delPrefix('pending-').catch(() => {}); }
+/** Trả false khi kho không xoá được */
+export async function clearPending(): Promise<boolean> {
+  localStorage.removeItem(PENDING_KEY);
+  return Promise.all([AudioDB.del('pending'), AudioDB.delPrefix('pending-')]).then(() => true, () => false);
+}
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && rec.active && rec.mode === 'real') wakeOn(); });
 window.addEventListener('beforeunload', e => { if (rec.active && rec.mode === 'real') { e.preventDefault(); e.returnValue = ''; } });
 function recWatch() {
@@ -400,7 +408,7 @@ export async function liveDone(n, tail: Promise<LiveResult>) {
   if (r.ok && r.lines && n.transcript.length && n.tsource === 'whisper-pending') {
     n.tsource = 'whisper-local'; n.attendees = [...new Set(['me', ...n.attendees])];
     if (n.transcript.some(l => l[0] === OTHER_SPEAKER)) { n.speakers = n.speakers || {}; if (!n.speakers[OTHER_SPEAKER]) n.speakers[OTHER_SPEAKER] = OTHER_NAME; }
-    n.whisper = { at: Date.now(), model: '', seconds: Math.round((Date.now() - t0) / 1000), lang: state.settings.language, live: true };
+    n.whisper = { at: Date.now(), model: '', seconds: Math.round((Date.now() - t0) / 1000), lang: noteLang(n), live: true };
     if (shouldDiarize(n)) n.whisper.post = true; else n.transcript = mergeTurns(n.transcript);
   }
   saveResult(); render();
@@ -424,12 +432,14 @@ export function recStop(opts: Record<string, any> = {}) {
   const tail = live && n && !opts.discard ? live.session.finish() : null;
   if (live && !tail) live.session.abort();
   if (tail && n) markLiveTail(n.id, true);
+  // File cuối không lưu được: các mẩu pending-* là bản duy nhất trong app, giữ lại để lần sau hỏi khôi phục
+  let fileLost = false;
   const finish = () => {
     const saved = n ? (n.duration = (n.duration || 0) + Math.max(1, Math.round(seconds / 60)), saveResult()) : true;
     // Ngay sau khi ghi chú (n.audio) đã lưu: bản ghi dở không còn cần, xoá trước khi xử lý nền (giải mã cho whisper) bắt đầu.
     // Lưu hỏng (#160): giữ bản ghi dở, lần mở sau hỏi khôi phục, vì ghi chú trong bộ nhớ chưa có n.audio trên đĩa
     // Bản desktop: chờ ghi chú tới file trên đĩa; lần ghi mới chờ bước này (saveStopped await) nên không xoá nhầm mẩu của lần sau
-    const cleared = saved ? savedToDisk().then(ok => { if (ok) clearPending(); }) : Promise.resolve();
+    const cleared = saved && !fileLost ? savedToDisk().then(ok => { if (ok) clearPending(); }) : Promise.resolve();
     if (n && (n.audio || n.transcript.length)) firstRunStep('record', n.id);
     render();
     // Chờ chép xong đoạn cuối rồi mới tóm tắt hay mở Xem lại; media.stopping không chờ phần này (khôi phục bản ghi dở chỉ
@@ -459,8 +469,8 @@ export function recStop(opts: Record<string, any> = {}) {
       await media.persistJob;
       if (n && blob.size) {
         const id = uid('a');
-        try { await AudioDB.put(id, blob); n.audio = { id, mime: blob.type || 'audio/webm', size: blob.size, duration: seconds, createdAt: Date.now(), ...(channels ? { channels } : {}), ...(micOnly ? { micOnly: true } : {}) }; if (!privCfg().persistAsked) askPersist(true); }
-        catch (e) { toast(isDesktop() ? t('recording.saveFailDesktop') : t('recording.saveFailWeb'), 'error', 5000); downloadBlob(`${slug(n.title)}-${n.date}.${audioExt(blob.type)}`, blob); }
+        try { await AudioDB.putDurable(id, blob); n.audio = { id, mime: blob.type || 'audio/webm', size: blob.size, duration: seconds, createdAt: Date.now(), ...(channels ? { channels } : {}), ...(micOnly ? { micOnly: true } : {}) }; if (!privCfg().persistAsked) askPersist(true); }
+        catch (e) { fileLost = true; toast(isDesktop() ? t('recording.saveFailDesktop') : t('recording.saveFailWeb'), 'error', 5000); downloadBlob(`${slug(n.title)}-${n.date}.${audioExt(blob.type)}`, blob); }
       }
       await finish();
     };

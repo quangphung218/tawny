@@ -14,7 +14,7 @@ Tawny runs on your own computer:
 
 Home → recording → transcript → summary → action items → ask across meetings → images and diagrams → AI models.
 
-> **Status: beta.** Tawny is a personal project in active development. The interface is in Vietnamese today; English is in progress. Expect rough edges and back up your notes with **Settings › Data › Backup**.
+> **Status: beta.** Tawny is a personal project in active development. The interface is in Vietnamese or English. Expect rough edges and back up your notes with **Settings › Data › Backup**.
 
 ## Contents
 

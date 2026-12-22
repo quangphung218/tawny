@@ -31,6 +31,7 @@ const vi: AreaShape<'events'> = {
   'recoverDrop.text': 'Phần đã ghi sẽ bị xoá và không lấy lại được.',
   'recoverDrop.ok': 'Bỏ bản ghi',
   'recoverDrop.done': 'Đã bỏ bản ghi dang dở.',
+  'recoverDrop.fail': 'Tawny chưa xoá được bản ghi dang dở, nhưng bạn có thể ghi bản mới.',
   'export.transcriptDownloading': 'Đang tải lời thoại.',
   'export.srtDownloading': 'Đang tải phụ đề.',
   'export.summaryDownloading': 'Đang tải bản tóm tắt.',

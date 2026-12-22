@@ -4,7 +4,7 @@ This guide shows you how to install Tawny, give it permissions, choose an AI mod
 
 Tawny records meetings and turns speech into text. It summarises each meeting into key points, decisions, and action items. The Vietnamese version of this guide is [huong-dan-su-dung.md](huong-dan-su-dung.md).
 
-> The interface is in Vietnamese for now. This guide gives button and menu names in English. The first time a name appears, the Vietnamese label follows in brackets, for example **Record now** (*Ghi âm ngay*). Use the Vietnamese label to find the item on screen.
+> The interface is in Vietnamese or English. This guide gives button and menu names in English. The first time a name appears, the Vietnamese label follows in brackets, for example **Record now** (*Ghi âm ngay*). If your interface is in Vietnamese, use that label to find the item on screen.
 
 ## Contents
 
@@ -43,7 +43,9 @@ The builds are not signed with a paid certificate yet. Thus the first launch nee
 
 ![Home: today’s meetings, recent notes and open action items](media/en-home.png)
 
-On first launch, the app shows one welcome screen:
+On first launch, the app uses the language of your Mac. If your Mac is in Vietnamese, the app and the meeting language are Vietnamese. For other languages, both are English. To change them later, see [Settings](#settings).
+
+The app shows one welcome screen:
 
 1. Type your name in **Your name** (*Tên của bạn*). This is optional.
 2. Read the three main privacy points. To read the full policy, click **Read the full policy** (*Đọc chính sách đầy đủ*).
@@ -262,6 +264,15 @@ The microphone can send pure silence during a recording. Possible causes are acc
 - The recording continues. The warning goes away when sound comes back.
 
 ![The silent-microphone warning above the transcript while recording](media/en-mic-warning.png)
+
+### Recover a recording after Tawny closes suddenly
+
+Tawny saves the audio every 5 seconds during a recording. If the app or the Mac stops suddenly, open Tawny again. Tawny shows **Recover the unfinished recording?** and the length of the saved audio.
+
+- To keep the audio, click **Recover**. The recording still separates your voice from the other side.
+- To delete the audio, click **Discard recording**.
+
+You can lose up to about 5 seconds of audio before the stop.
 
 ### After you stop recording
 
@@ -684,7 +695,7 @@ The **Settings** screen has these sections:
 
 | Section | Contains |
 | --- | --- |
-| General | Display name, interface language, color mode (light, dark or system). On a Mac, **View › Toggle Light/Dark Appearance** switches quickly. |
+| General | Display name, interface language, color mode (light, dark or system). When you change the interface language, the meeting language changes too, unless you selected a meeting language yourself. A note that waits for its transcript keeps the language from the time of the recording. To change it, open the note and select **Use English** or **Use Vietnamese**. On a Mac, **View › Toggle Light/Dark Appearance** switches quickly. |
 | Recording and microphone | Microphone, test, source, quality, import folder (desktop) |
 | AI models | Speech model and meeting language (Vietnamese, English, auto), summary and Q&A model, speaker separation, local agents, **Change provider** |
 | Templates | Templates, default template, process after recording |

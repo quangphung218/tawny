@@ -14,9 +14,7 @@ import { micSilenceStart, micSilenceStep, QUIET_MS, QUIET_RMS, ZERO_MS } from '.
 
 /* #67: micro gửi toàn số 0 (hay gần 0) trong lúc ghi thì báo trong vài giây, có tiếng lại thì ẩn */
 
-vi.mock('../../src/data/audio-db', () => ({
-  AudioDB: { put: async () => {}, get: async () => undefined, del: async () => {}, delPrefix: async () => {}, clear: async () => {} },
-}));
+vi.mock('../../src/data/audio-db', async () => ({ AudioDB: (await import('./helpers/audio-db')).fakeAudioDB(new Map()) }));
 
 describe('micSilenceStep: bộ đếm theo từng lần đo', () => {
   it('toàn số 0 qua hai lần đo cách ZERO_MS thì zero; có tiếng thì hết ngay', () => {

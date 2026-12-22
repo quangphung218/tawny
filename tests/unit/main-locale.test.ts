@@ -8,11 +8,13 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 let userData = '';
 let getPath: () => string;
-vi.mock('electron', () => ({ app: { getPath: () => getPath() } }));
+// Ngôn ngữ của máy theo app.getLocale(): rỗng khi app chưa ready
+let system = 'en-US';
+vi.mock('electron', () => ({ app: { getPath: () => getPath(), getLocale: () => system } }));
 const file = () => path.join(userData, 'ui-locale.json');
 const open = async () => { vi.resetModules(); return import('../../electron/i18n'); };
 
-beforeEach(() => { userData = mkdtempSync(path.join(tmpdir(), 'tawny-locale-')); getPath = () => userData; });
+beforeEach(() => { userData = mkdtempSync(path.join(tmpdir(), 'tawny-locale-')); getPath = () => userData; system = 'en-US'; });
 afterEach(() => { rmSync(userData, { recursive: true, force: true }); });
 
 describe('đọc ui-locale.json lúc mở app', () => {
@@ -20,6 +22,24 @@ describe('đọc ui-locale.json lúc mở app', () => {
     const m = await open();
     expect(m.getMainLocale()).toBe('en');
     expect(m.t('tray.start')).toBe('Start recording');
+  });
+  // #318: lần mở đầu, menu và hộp thoại theo ngôn ngữ của máy, không chờ renderer báo
+  for (const [l, want] of [['vi', 'Bắt đầu ghi'], ['vi-VN', 'Bắt đầu ghi'], ['en-VN', 'Start recording'], ['fr', 'Start recording']]) {
+    it(`chưa có file, máy "${l}": ${want}`, async () => { system = l; expect((await open()).t('tray.start')).toBe(want); });
+  }
+  it("máy tiếng Việt, file ghi 'en' (đã chọn English): English", async () => {
+    system = 'vi'; writeFileSync(file(), JSON.stringify({ locale: 'en' }));
+    expect((await open()).getMainLocale()).toBe('en');
+  });
+  it('dữ liệu cũ bằng English trên máy tiếng Việt, chưa có file: renderer báo en thì đổi, ghi file, báo nơi đăng ký', async () => {
+    system = 'vi'; const m = await open(); const heard: string[] = []; m.onMainLocaleChange(l => { heard.push(l); });
+    expect(m.setMainLocale('en')).toBe(true);
+    expect(heard).toEqual(['en']); expect(m.t('tray.start')).toBe('Start recording');
+    expect(JSON.parse(readFileSync(file(), 'utf8'))).toEqual({ locale: 'en' });
+  });
+  it('hỏi trước khi app ready (getLocale rỗng): không nhớ English, sau ready theo máy', async () => {
+    system = ''; const m = await open(); expect(m.getMainLocale()).toBe('en');
+    system = 'vi'; expect(m.getMainLocale()).toBe('vi');
   });
   it("file ghi 'vi': Tiếng Việt ngay từ chuỗi đầu tiên", async () => {
     writeFileSync(file(), JSON.stringify({ locale: 'vi' }));

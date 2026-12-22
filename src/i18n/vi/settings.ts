@@ -4,6 +4,8 @@ import type { AreaShape } from '../types';
 const vi: AreaShape<'settings'> = {
   'uiLang.title': 'Ngôn ngữ',
   'uiLang.hint': 'Cho menu, nút và thông báo',
+  'uiLang.hintFollows': 'Cho menu, nút và thông báo. Ngôn ngữ cuộc họp cũng đổi theo tới khi bạn tự chọn.',
+  'uiLang.hintRecording': 'Bản đang ghi vẫn chép lời bằng {lang}. Ngôn ngữ cuộc họp mới dùng từ bản ghi sau.',
 
   eyebrow: 'Tuỳ chỉnh',
   title: 'Cài đặt',

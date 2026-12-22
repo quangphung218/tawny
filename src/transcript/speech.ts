@@ -1,7 +1,9 @@
 import { isDesktop } from '../config/platform';
-import { rec, state } from '../core/state';
+import { rec } from '../core/state';
 import { toast } from '../core/toast';
+import { noteLang } from '../data/meeting-lang';
 import { save } from '../data/save';
+import type { Note } from '../data/types';
 import { media } from '../recording/capture';
 import { appendLine, scheduleLine, showInterim } from '../recording/live';
 import { render } from '../router';
@@ -10,12 +12,12 @@ import { t } from '../i18n';
 /* ---------- Nhận dạng giọng nói của trình duyệt (Web Speech) ---------- */
 // Electron có webkitSpeechRecognition nhưng không nhận dạng được (không có dịch vụ của Google): bản desktop coi như không có.
 export const SpeechRec = isDesktop() ? null : (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition;
-export function speechLang() { return state.settings.language === 'en' ? 'en-US' : 'vi-VN'; }
+export function speechLang(n?: Note) { return noteLang(n) === 'en' ? 'en-US' : 'vi-VN'; }
 
 export function speechStart(n, local) {
   try {
     const sr = new SpeechRec(); media.sr = sr; media.srOn = true;
-    sr.lang = speechLang(); sr.continuous = true; sr.interimResults = true; if (local && 'processLocally' in sr) sr.processLocally = true;
+    sr.lang = speechLang(n); sr.continuous = true; sr.interimResults = true; if (local && 'processLocally' in sr) sr.processLocally = true;
     sr.onresult = ev => {
       let interim = '';
       for (let i = ev.resultIndex; i < ev.results.length; i++) {

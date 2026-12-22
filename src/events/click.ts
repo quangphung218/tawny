@@ -12,6 +12,7 @@ import { toggleTheme } from '../core/theme';
 import { toast } from '../core/toast';
 import { AudioDB } from '../data/audio-db';
 import { moveNote } from '../data/folders';
+import { stampLang } from '../data/meeting-lang';
 import { folderOf, noteById, sortedNotes, templateOf, uid, whoName } from '../data/query';
 import { isRecurring, rememberRecurring, titleKey } from '../docs/templates';
 import { pickInbox, turnOffInbox, useIcloudInbox } from '../recording/inbox';
@@ -216,6 +217,7 @@ export function onClick(e) {
     // Huỷ lượt chép đang chạy nền của ghi chú này (#223: job không giữ thanh xử lý vẫn huỷ được)
     case 'whisper-cancel': if (noteId) void whisperCancel(noteId, { quiet: false }); break;
     case 'whisper-run': closeModal(true); whisperTranscribe(noteId, btn.dataset.lang ? { lang: btn.dataset.lang } : {}); break;
+    case 'note-lang': { const n = noteById(noteId); if (n) { stampLang(n); save(); render(); $('.audio-strip [data-action="whisper-run"]')?.focus(); } break; }
     case 'choice': pickChoice(btn.dataset.value); break;
     case 'policy-copy': copyText(policyText(), t('events.policy.copied')); break;
     case 'policy-download': download(t('events.file.policy') + '.txt', policyText(), 'text/plain'); toast(t('events.policy.downloading')); break;
@@ -232,7 +234,7 @@ export function onClick(e) {
     case 'rec-mark': addMark(); break;
     case 'review-save': reviewSave(n, btn.dataset.then); break;
     case 'recover-save': recoverSave(); break;
-    case 'recover-drop': confirmModal({ title: t('events.recoverDrop.title'), text: t('events.recoverDrop.text'), okLabel: t('events.recoverDrop.ok'), danger: true, onOk() { clearPending(); recovery.blob = null; toast(t('events.recoverDrop.done'), 'info'); } }); break;
+    case 'recover-drop': confirmModal({ title: t('events.recoverDrop.title'), text: t('events.recoverDrop.text'), okLabel: t('events.recoverDrop.ok'), danger: true, async onOk() { recovery.blob = null; recovery.dropped = true; const ok = await clearPending(); toast(t(ok ? 'events.recoverDrop.done' : 'events.recoverDrop.fail'), 'info'); } }); break;
     case 'import-audio': closeModal(true); pickAudioFile(noteId); break;
     case 'rec-sample': closeModal(true); recStart(noteId, { sample: true, confirmed: true }); break;
     case 'rec-retry': closeModal(true); recStart(noteId, { confirmed: true }); break;

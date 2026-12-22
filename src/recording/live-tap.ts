@@ -21,9 +21,10 @@ const toWav = (a: Float32Array) => wavBlob(a.length, LIVE_RATE, (i: number) => a
 /** Đoạn 2 kênh: trộn đều cho whisper; năng lượng từng kênh để gán Tôi / Người bên kia như whisperLines làm với cả file */
 function mono(s: Segment) { if (!s.sys) return s.mic; const out = new Float32Array(s.mic.length); for (let i = 0; i < out.length; i++) out[i] = (s.mic[i] + s.sys[i]) / 2; return out; }
 
-/** Bắt đầu chép trực tiếp từ `src` (đồ thị trộn 2 kênh khi stereoIsSys, không thì micro). Không tạo được worklet thì null
+/** sink.lang: hỏi lại cho từng đoạn, vì người dùng có thể tự chọn ngôn ngữ cuộc họp giữa lúc ghi.
+    Bắt đầu chép trực tiếp từ `src` (đồ thị trộn 2 kênh khi stereoIsSys, không thì micro). Không tạo được worklet thì null
     (ghi vẫn chạy, chép cả file sau khi dừng như cũ). */
-export async function startLiveTap(ctx: AudioContext, src: AudioNode, stereoIsSys: boolean, sink: { onLine(l: TranscriptLine): void; onPartial(t: string): void }): Promise<LiveTap | null> {
+export async function startLiveTap(ctx: AudioContext, src: AudioNode, stereoIsSys: boolean, sink: { onLine(l: TranscriptLine): void; onPartial(t: string): void; lang(): string }): Promise<LiveTap | null> {
   try {
     await ctx.audioWorklet.addModule(workletUrl);
     const processorOptions: LiveTapOptions = { stereoIsSys };
@@ -32,12 +33,12 @@ export async function startLiveTap(ctx: AudioContext, src: AudioNode, stereoIsSy
     if (usesBundled()) startBundledWhisper();
     const session = new LiveSession({
       async transcribe(s, prev, signal) {
-        const data = await whisperSegment(toWav(mono(s)), signal);
+        const data = await whisperSegment(toWav(mono(s)), signal, 'live', sink.lang());
         return whisperLines(data, s.sys ? channelEnergy([s.mic, s.sys], LIVE_RATE) : null, prev);
       },
       // Xem trước chỉ gửi khi whisper-server rảnh (không có đoạn live hay đoạn của lượt chép cả file đang chờ, #61)
       async preview(s, signal) {
-        const data = await whisperSegment(toWav(mono(s)), signal, 'preview');
+        const data = await whisperSegment(toWav(mono(s)), signal, 'preview', sink.lang());
         return data ? whisperLines(data, null).map(l => l[1]).join(' ') : '';
       },
       onLine: sink.onLine,

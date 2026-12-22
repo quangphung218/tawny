@@ -10,7 +10,7 @@ import { AudioDB } from '../../src/data/audio-db';
 import { blankNote } from '../../src/data/query';
 import { fresh } from '../../src/data/store';
 import { proc } from '../../src/processing';
-import { media, micLost, PENDING_KEY, recStart, recStop, startCapture } from '../../src/recording/capture';
+import { media, micLost, PENDING_META, recStart, recStop, startCapture } from '../../src/recording/capture';
 import { ensureLiveMic, getMic, listMics, needCheck } from '../../src/recording/devices';
 import { checkRecovery, recoverSave } from '../../src/recording/recovery';
 import { reviewSave } from '../../src/recording/review';
@@ -18,16 +18,8 @@ import { whisperTranscribe } from '../../src/transcript/whisper';
 import { SPLIT_JOINED, SPLIT_SEGMENTS } from './helpers/whisper';
 
 // jsdom không có IndexedDB: kho file ghi âm trong bộ nhớ, cùng giao diện với AudioDB.
-const db = vi.hoisted(() => new Map<string, Blob>());
-vi.mock('../../src/data/audio-db', () => ({
-  AudioDB: {
-    put: async (id: string, b: Blob) => { db.set(id, b); },
-    get: async (id: string) => db.get(id),
-    del: async (id: string) => { db.delete(id); },
-    delPrefix: async (prefix: string) => { [...db.keys()].filter(k => k.startsWith(prefix)).forEach(k => db.delete(k)); },
-    clear: async () => { db.clear(); },
-  },
-}));
+const db = vi.hoisted(() => new Map<string, any>());
+vi.mock('../../src/data/audio-db', async () => ({ AudioDB: (await import('./helpers/audio-db')).fakeAudioDB(db) }));
 
 let env: MediaEnv;
 function newNote() { const n: any = blankNote('Họp thử ghi âm'); state.notes.unshift(n); return n; }
@@ -160,20 +152,18 @@ describe('ensureLiveMic: micro im lặng thì thử micro khác (mục 4.1 bư�
 });
 
 describe('Lúc đang ghi: lưu tạm và khôi phục (mục 4.1 bước 5)', () => {
-  it('GA-23 cứ 5 giây lưu tạm phần đã ghi vào IndexedDB và localStorage', async () => {
+  it('GA-23 cứ 5 giây lưu tạm phần đã ghi vào IndexedDB, kèm thông tin để ghép', async () => {
     const n = newNote(); await startReal(n);
     expect(recorder().state).toBe('recording');
     await vi.advanceTimersByTimeAsync(4900);
-    expect(db.has('pending-0')).toBe(false);
-    expect(localStorage.getItem(PENDING_KEY)).toBeNull();
+    expect(db.size).toBe(0);
     await vi.advanceTimersByTimeAsync(100);
     expect(db.get('pending-0')!.size).toBeGreaterThan(0);
-    expect(JSON.parse(localStorage.getItem(PENDING_KEY)!)).toMatchObject({ noteId: n.id, title: n.title, mime: 'audio/webm;codecs=opus', seconds: 5 });
+    expect(db.get(PENDING_META)).toMatchObject({ noteId: n.id, title: n.title, mime: 'audio/webm;codecs=opus', secs: [5] });
     await vi.advanceTimersByTimeAsync(5000);
-    expect(JSON.parse(localStorage.getItem(PENDING_KEY)!).seconds).toBe(10);
+    expect(db.get(PENDING_META).secs).toEqual([5, 10]);
     recStop({ silentReview: true }); await vi.advanceTimersByTimeAsync(10);
     // Dừng bình thường thì xoá bản lưu tạm
-    expect(localStorage.getItem(PENDING_KEY)).toBeNull();
     expect([...db.keys()].some(k => k.startsWith('pending'))).toBe(false);
   });
 
@@ -190,7 +180,7 @@ describe('Lúc đang ghi: lưu tạm và khôi phục (mục 4.1 bước 5)', ()
     expect(n.audio.duration).toBeGreaterThanOrEqual(25);
     expect(n.audio.duration).toBeLessThanOrEqual(30);
     expect(db.get(n.audio.id)!.size).toBeGreaterThan(0);
-    expect(localStorage.getItem(PENDING_KEY)).toBeNull();
+    expect([...db.keys()].some(k => k.startsWith('pending'))).toBe(false);
     expect(location.hash).toBe('#/note/' + n.id);
   });
 
@@ -356,7 +346,7 @@ describe('recStop: không lưu được file ghi âm', () => {
 
   it('desktop: câu báo lỗi đầy đủ, nói tải file về máy', async () => {
     (window as any).tawny = { platform: 'darwin', askMicrophone: async () => true };
-    const put = vi.spyOn(AudioDB, 'put').mockRejectedValue(new Error('quota'));
+    const put = vi.spyOn(AudioDB, 'putDurable').mockRejectedValue(new Error('quota'));
     // jsdom không điều hướng được: chỉ ghi nhận việc tải file
     const dl = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {});
     const n = newNote(); await startReal(n);

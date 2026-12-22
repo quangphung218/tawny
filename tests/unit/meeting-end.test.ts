@@ -17,15 +17,7 @@ import { getMic, listMics } from '../../src/recording/devices';
    Bộ theo dõi micro giả (window.tawny.meetingDetect) và đồng hồ giả. */
 
 const db = vi.hoisted(() => new Map<string, Blob>());
-vi.mock('../../src/data/audio-db', () => ({
-  AudioDB: {
-    put: async (id: string, b: Blob) => { db.set(id, b); },
-    get: async (id: string) => db.get(id),
-    del: async (id: string) => { db.delete(id); },
-    delPrefix: async (prefix: string) => { [...db.keys()].filter(k => k.startsWith(prefix)).forEach(k => db.delete(k)); },
-    clear: async () => { db.clear(); },
-  },
-}));
+vi.mock('../../src/data/audio-db', async () => ({ AudioDB: (await import('./helpers/audio-db')).fakeAudioDB(db) }));
 
 const CHROME = 'Google Chrome';
 let view: PopupView | null = null; let act: (a: PopupAction) => void = () => {};

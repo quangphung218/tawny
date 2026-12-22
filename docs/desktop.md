@@ -425,6 +425,13 @@ Prototype có 7 mục ở thanh bên. App chỉ giữ Trang chủ, Ghi chú, Vi�
   - Trợ giúp: Phím tắt, Hướng dẫn sử dụng.
 
   Trên Windows và Linux, Cài đặt và Thoát nằm trong menu Tệp.
+- **Ngôn ngữ lần mở đầu** (#318): khi chưa có dữ liệu, app theo ngôn ngữ của máy. Máy tiếng Việt thì dùng tiếng Việt, máy khác thì dùng tiếng Anh.
+  - Renderer đọc `navigator.language` (`systemLocale()` trong `src/i18n/index.ts`). Tiến trình chính đọc `app.getLocale()` khi chưa có `ui-locale.json`.
+  - `settings.languageFollowsUi` là `true` khi người dùng chưa tự chọn ngôn ngữ cuộc họp. Khi đó, đổi ngôn ngữ giao diện thì ngôn ngữ cuộc họp đổi theo.
+  - Dữ liệu cũ không có trường này. App giữ nguyên ngôn ngữ cuộc họp đã lưu.
+  - Mỗi ghi chú lưu ngôn ngữ cuộc họp lúc bắt đầu ghi hoặc lúc nhập file (`note.recLang`, `src/data/meeting-lang.ts`).
+  - Khi chép lời, app dùng `note.recLang`. Vì vậy bản đang ghi và ghi chú còn chờ model không đổi ngôn ngữ theo giao diện.
+  - Nếu người dùng tự chọn ngôn ngữ cuộc họp trong Cài đặt, app dùng lựa chọn đó cho mọi ghi chú.
 - **Ngôn ngữ của menu**: mọi item có `label` theo ngôn ngữ của tiến trình chính (`electron/i18n`). Nếu item dùng role của Electron mà không có label, menu hiện chữ tiếng Anh. Menu dựng lại khi đổi ngôn ngữ và khi trạng thái ghi đổi. Khi trạng thái ghi đổi, nhãn và trạng thái bật của menu Ghi âm đổi theo. Menu dùng cùng nguồn `tawny:rec-state` với icon menubar.
 - **Lệnh của menu**: lệnh của app gửi tới renderer qua `tawny:menu-action` (`src/desktop/app-menu.ts`). Lệnh trùng phím tắt có ⌘ của trang (⌘K, ⌘↩, ⌘J) gửi lại đúng phím đó cho `src/events/keys.ts`. Trang nhận phím trước. Nếu trang đã `preventDefault` phím đó, menu không chạy lần nữa.
 - **Chuột phải**: trong ô nhập, menu có Hoàn tác, Làm lại, Cắt, Sao chép, Dán, Chọn tất cả. Khi từ bị gạch, menu có thêm gợi ý chính tả. Ngoài ô nhập, nếu có chữ đang chọn, menu có Sao chép. App không gọi `setSpellCheckerLanguages`. Trên Windows và Linux, lệnh đó tải từ điển từ máy chủ của Google.
@@ -1009,6 +1016,16 @@ Lệnh in thời gian, số người, số khúc, RSS lần đo cuối và đỉ
 - **Ghi xuống đĩa**: sau mỗi lần lưu gộp, renderer gọi `tawny:flush-storage`. Tiến trình chính chạy `session.flushStorageData()` để Chromium ghi `localStorage` xuống đĩa ngay, không chờ vài giây (QA-001). Nếu app bị tắt đột ngột, chỉ mất chữ gõ trong quãng chờ lưu gộp.
 - **Khoá nháp**: mỗi phím còn ghi khoá nháp nhỏ `tawny-draft-v1` (`DRAFT_KEY`, `src/data/store.ts`). Khoá nháp chỉ chứa các ô đang chờ lưu gộp (`{ edits: [{ id, field, value }] }`), không chứa cả kho. Khi lưu gộp hay `save()` thành công, app bỏ nháp. Xoá toàn bộ và Đặt lại cũng bỏ nháp.
 - **Khôi phục nháp**: renderer có thể crash hay không phản hồi rồi tải lại trước lần lưu gộp (#87). Khi đó nháp vẫn còn, vì nháp đã nằm ở tiến trình storage của Chromium. Lúc mở, `load()` áp nháp vào ghi chú, ghi vào khoá chính rồi bỏ nháp. Nếu ghi chú của nháp không còn (đã xoá, dữ liệu đã đặt lại), app bỏ qua nháp.
+
+## Khôi phục bản ghi dở (#303)
+
+Spec ghi thông tin bản ghi dở vào khoá localStorage `tawny-pending-rec`. App không còn ghi khoá này. Chromium ghi `localStorage` xuống đĩa trễ, nên khi cả app bị tắt đột ngột, khoá thiếu hoặc cũ.
+
+- **Lưu**: mỗi 5 giây, `guardsOn()` ghi một mẩu `pending-<số>` và `pending-meta` vào IndexedDB `tawny-audio`. Hai khoá nằm trong một transaction. `pending-meta` gồm ghi chú, tên, định dạng, kênh và số giây tới hết mỗi mẩu.
+- **Mở lại**: `checkRecovery()` đếm mẩu trong IndexedDB. Nếu các mẩu đã nằm trong file ghi âm của một ghi chú, app xoá chúng và không hỏi.
+- **Dữ liệu của 0.3.4**: không có `pending-meta`. App lấy tên và ghi chú từ `tawny-pending-rec` nếu còn. Thời lượng tính 5 giây cho mỗi mẩu.
+- **Thiếu mẩu giữa**: app ghép tới trước chỗ thiếu và báo trong hộp khôi phục.
+- **Lưu file hỏng**: app giữ các mẩu và hỏi lại lần sau.
 
 ## Test tự động
 

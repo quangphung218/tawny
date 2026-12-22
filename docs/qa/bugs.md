@@ -96,7 +96,7 @@ Mức: 🔴 mất dữ liệu hoặc chặn luồng chính · 🟠 sai kết qu�
 
 | Mã gốc | Lỗi | Test |
 | --- | --- | --- |
-| P28-R13 | Tắt ngang khi đang ghi: mở lại không hỏi khôi phục | `data-loss.spec.ts` › GA-Q07 |
+| P28-R13 | Tắt ngang khi đang ghi: mở lại không hỏi khôi phục. Đã sửa (#303) | `data-loss.spec.ts` › GA-Q07 |
 | NAVI-2 (P28-U1) | Sau onboarding không có bước Kết nối model | `first-run.spec.ts` › FR-05 |
 | P28-D5 | Bỏ trống tên thì app lưu chữ "bạn" làm tên | `first-run.spec.ts` › FR-04 |
 | P28-U5 | Ghi chú rác: thêm đường Huỷ ở hộp Kiểm tra trước khi ghi cũng để lại ghi chú "Ghi âm hh:mm" rỗng. Đã sửa (#232) | `recording.spec.ts` › GA-Q03 |
