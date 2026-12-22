@@ -80,11 +80,11 @@ describe('upsertEvents', () => {
     expect(notes.map(n => [n.id, n.start]).sort()).toEqual([[oldId, '09:00'], [calNoteId('x', TODAY, '15:00'), '15:00']].sort());
     expect(upsertEvents(notes, list, DAYS)).toBe(false);
     expect(notes).toHaveLength(2);
-    // Ghi chú cũ chưa có nội dung: đổi giờ thì nhận id mới, vẫn là ghi chú đó
+    // Ghi chú cũ chưa có nội dung: đổi giờ thì vẫn là ghi chú đó, giữ id (#309)
     notes.find(n => n.id === oldId)!.raw = '';
     const moved = [ev('x', `${TODAY}T10:00`, `${TODAY}T10:15`), list[1]];
     expect(upsertEvents(notes, moved, DAYS)).toBe(true);
-    expect(notes.map(n => [n.id, n.start]).sort()).toEqual([[calNoteId('x', TODAY, '10:00'), '10:00'], [calNoteId('x', TODAY, '15:00'), '15:00']].sort());
+    expect(notes.map(n => [n.id, n.start]).sort()).toEqual([[oldId, '10:00'], [calNoteId('x', TODAY, '15:00'), '15:00']].sort());
     expect(upsertEvents(notes, moved, DAYS)).toBe(false);
   });
 

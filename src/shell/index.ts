@@ -1,9 +1,8 @@
-import { todayISO } from '../core/clock';
 import { $, esc, icon, MOD_LABEL } from '../core/dom';
 import { fmtTimer } from '../core/format';
 import { morph } from '../core/morph';
 import { rec, state, ui } from '../core/state';
-import { noteById, openActionCount } from '../data/query';
+import { inToday, noteById, openActionCount } from '../data/query';
 import { proc } from '../processing';
 import { route } from '../router';
 import { folderSectionHtml } from '../screens/folders';
@@ -18,7 +17,7 @@ import { APP_NAME, t } from '../i18n';
    ===================================================================== */
 export function sidebarHtml() {
   const r = route(); const cur = n => (r.name === n || (n === 'notes' && r.name === 'note') ? 'aria-current="page"' : '');
-  const today = todayISO(); const todayCount = state.notes.filter(n => n.date === today).length;
+  const todayCount = state.notes.filter(inToday).length;
   const openCount = openActionCount();
   // Đang mở đúng ghi chú đang ghi thì thanh ghi âm của ghi chú đã có mốc giờ: bỏ ô "Đang ghi" trùng ở thanh bên (#187)
   const onRecNote = r.name === 'note' && r.arg.split('?')[0] === rec.noteId;

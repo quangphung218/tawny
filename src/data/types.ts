@@ -47,6 +47,9 @@ export interface FolderSuggest { folderId?: string; name: string; by?: { provide
 
 export interface Note {
   id: string; title: string; date: string; start: string; end: string; calendar: boolean;
+  /** Ngày kết thúc YYYY-MM-DD, chỉ có khi khác date (#304). Thiếu mà end nhỏ hơn start (ghi chú cũ): kết thúc vào ngày hôm sau.
+      So giờ kết thúc qua minutesPastEnd (data/query.ts), không so thẳng end */
+  endDate?: string;
   /** folder: id trong state.folders; rỗng là không thư mục.
       tags: nhãn chữ thường, không trùng, tối đa 20 ký tự (data/tags.ts) */
   attendees: string[]; folder: string; tags: string[]; template: string;
@@ -92,10 +95,17 @@ export interface Note {
   tStale?: { v: string; lines: number };
   /** Id sự kiện lịch (calendar/sync.ts): mọi lần của một cuộc họp lặp có cùng id. Thiếu: ghi chú không từ lịch hoặc ghi chú cũ */
   series?: string;
+  /** Tên lịch đã ghi vào ghi chú (#306). title khác tên này là người dùng đã đổi tên: đồng bộ giữ title. Thiếu: ghi chú cũ, chưa biết */
+  calTitle?: string;
+  /** Giờ gốc của lần họp trong chuỗi lặp (CalendarEvent.occurrence), không đổi khi lần đó dời giờ. Thiếu: sự kiện không lặp, ghi chú cũ */
+  occurrence?: string;
   /** Id ghi chú buổi trước đã chép việc còn mở vào ghi chú này (#276, data/last-time.ts): đã chép thì không chép lần nữa */
   fromLast?: string;
   [k: string]: any;
 }
+
+/** Một lần họp đã xoá: các trường nhận ra sự kiện của ghi chú đã xoá (calendar/match.ts), không có nội dung ghi chú */
+export type CalDeleted = Pick<Note, 'id' | 'date' | 'start' | 'series' | 'occurrence'>;
 
 export interface RecordingSettings {
   micId: string; source: string; quality: string; noise: boolean; echo: boolean; agc: boolean;
@@ -143,6 +153,8 @@ export interface Settings {
   /** Thông báo hệ thống khi xử lý nền xong hay lỗi lúc cửa sổ ẩn (bản desktop, #76). Thiếu là bật */
   notifyDone?: boolean;
   calendars: Record<string, boolean>;
+  /** Các lần họp trong lịch mà người dùng đã xoá ghi chú (#307): đồng bộ không tạo lại. Chỉ giữ các ngày trong khung đồng bộ */
+  calDeleted?: CalDeleted[];
   /** Việc cần làm sang Lời nhắc của macOS (#156), của riêng máy này. list: id danh sách, rỗng là "Tawny"; since: lúc bật, bản tóm tắt
       cũ hơn không tự gửi; del: khoá các lời nhắc chờ xoá */
   reminders?: { on: boolean; list: string; since: number; del: string[] };

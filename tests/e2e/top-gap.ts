@@ -27,3 +27,9 @@ export const firstTextGap = (page: Page) => page.evaluate(() => {
   }
   return best && { gap: best.top - main.top, text: best.text };
 });
+
+/** Khoảng từ đỉnh .main tới mép trên của khối đầu tiên trong màn (#311): khung .empty có viền và đệm riêng, nên đo chữ không thấy khung sát mép */
+export const firstBoxGap = (page: Page) => page.evaluate(() => {
+  const main = document.querySelector('.main')!.getBoundingClientRect();
+  return document.querySelector('#view .screen')!.firstElementChild!.getBoundingClientRect().top - main.top;
+});

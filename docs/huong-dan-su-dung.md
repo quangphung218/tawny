@@ -338,6 +338,11 @@ Tawny đọc lịch trong app Lịch của Mac, gồm cả tài khoản Google h
 
 App đọc lại lịch khi mở app, khi quay lại cửa sổ app và mỗi 10 phút. Khi sự kiện đổi giờ hay bị huỷ, app không sửa hay xoá ghi chú bạn đã viết, ghi âm hay tóm tắt.
 
+App cũng giữ các thay đổi sau:
+
+- **Tên bạn đã đổi**: app giữ tên bạn gõ cho ghi chú lịch. Giờ họp vẫn theo lịch.
+- **Ghi chú bạn đã xoá**: ghi chú lịch đã xoá không quay lại. Các buổi khác của cuộc họp lặp vẫn còn.
+
 Để được nhắc trước giờ họp, bật **Cài đặt** › **Lịch và tự phát hiện** › **Cuộc họp trong lịch**. Chọn **Nhắc trước** 1, 5 hay 15 phút. Thẻ "Sắp họp: …" hiện ở góc màn hình kèm nút **Ghi âm**.
 
 ### Thẻ app họp đang dùng micro

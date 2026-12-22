@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { firstTextGap, MIN_GAP } from './top-gap';
+import { firstBoxGap, firstTextGap, MIN_GAP } from './top-gap';
 
 /* #214: chữ đầu tiên của mỗi màn chính cách đỉnh vùng nội dung (.main) từ 24px trở lên.
    Khổ ≥1024px bỏ đệm trên của .screen; các màn bù bằng .screen-head hay .editor (var(--s6)), Trang chủ bù ở screen-home.css.
@@ -55,5 +55,14 @@ for (const vp of SIZES) for (const theme of ['light', 'dark']) {
     const r = await firstTextGap(page);
     if (r!.gap < MIN_GAP) bad.push(`Trang chủ (không dải mẫu): "${r!.text}" ở ${r!.gap.toFixed(1)}px`);
     expect(bad).toEqual([]);
+  });
+}
+
+for (const vp of SIZES) for (const theme of ['light', 'dark']) {
+  test(`#311 ${vp.width}×${vp.height} ${theme}: khung Không tìm thấy ghi chú cách đỉnh vùng nội dung ≥ ${MIN_GAP}px`, async ({ page }) => {
+    await openApp(page, vp, theme, false);
+    await go(page, '#/note/khong-co');
+    await expect(page.locator('#view .empty h3')).toHaveText('Note not found');
+    expect(await firstBoxGap(page)).toBeGreaterThanOrEqual(MIN_GAP);
   });
 }

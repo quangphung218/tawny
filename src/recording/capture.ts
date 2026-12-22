@@ -1,7 +1,6 @@
 import { isDesktop, noSystemAudio } from '../config/platform';
 import { privCfg } from '../config/privacy';
 import { recCfg } from '../config/recording';
-import { nowMinutes, todayISO } from '../core/clock';
 import { $$, esc, setText } from '../core/dom';
 import { fmtTimer } from '../core/format';
 import { rec, state } from '../core/state';
@@ -12,7 +11,7 @@ import { addFromLast } from '../data/last-time';
 import { noteLang, stampLang } from '../data/meeting-lang';
 import { save, saved as savedToDisk, saveResult } from '../data/save';
 import { downloadBlob, slug } from '../core/files';
-import { minutesOf, noteById, uid } from '../data/query';
+import { noteById, recPastCalendarEnd, uid } from '../data/query';
 import { focusWith, syncInert, usingKeyboard } from '../overlays/focus';
 import { confirmModal, openModal } from '../overlays/modal';
 import { render } from '../router';
@@ -295,7 +294,7 @@ function recWatch() {
   if (c.silenceMin && quiet > c.silenceMin * 60000) { recStop(); toast(t('recording.silenceStop', { min: c.silenceMin }), 'info', 6000); return; }
   // Ghi chú gắn lịch: quá giờ kết thúc 5 phút mà 2 phút gần nhất không có tiếng
   const n = noteById(rec.noteId);
-  if (n && n.calendar && n.end && n.date === todayISO() && nowMinutes() > minutesOf(n.end) + 5 && quiet > 120000) { recStop(); toast(t('recording.calendarStop'), 'info', 6000); }
+  if (n && quiet > 120000 && recPastCalendarEnd(n, rec.seconds)) { recStop(); toast(t('recording.calendarStop'), 'info', 6000); }
 }
 /* Máy ngủ hay vừa thức dậy (electron/main.ts gửi qua powerMonitor): dừng và lưu phần đã ghi */
 function powerStop() {
