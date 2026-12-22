@@ -107,7 +107,7 @@ describe('build-native: đọc kết quả audio-tap --probe', () => {
   it('checkHelper: helper arm64, đã ký, probe báo permission thì đạt; probe báo error thì không', () => {
     const bin = path.join(mk(), 'tawny-helper');
     mkdirSync(path.dirname(bin), { recursive: true }); writeFileSync(bin, 'x'); chmodSync(bin, 0o755);
-    const base = { lipo: { status: 0, stdout: 'arm64\n' }, otool: { status: 0, stdout: otoolOut('13.0') }, codesign: { status: 0 }, [`${bin} decode --probe`]: { status: 0, stdout: '{"ok":true}\n' }, [`${bin} ocr --probe`]: { status: 0, stdout: '{"ok":true,"languages":"vi-VT,en-US"}\n' }, [`${bin} reminders --probe`]: { status: 0, stdout: '{"ok":true}\n' } };
+    const base = { lipo: { status: 0, stdout: 'arm64\n' }, otool: { status: 0, stdout: otoolOut('13.0') }, codesign: { status: 0 }, [`${bin} decode --probe`]: { status: 0, stdout: '{"ok":true}\n' }, [`${bin} ocr --probe`]: { status: 0, stdout: '{"ok":true,"languages":"vi-VT,en-US"}\n' }, [`${bin} ocr --serve`]: { status: 0, stdout: '{"ok":true,"serve":true}\n' }, [`${bin} reminders --probe`]: { status: 0, stdout: '{"ok":true}\n' } };
     const ok = checkHelper(bin, { run: fakeRun({ ...base, [bin]: { status: 0, stdout: '{"ok":false,"kind":"permission","detail":"x"}\n' } }).run });
     expect(ok.problems).toEqual([]);
     expect(ok.minos).toBe('13.0');
@@ -123,6 +123,10 @@ describe('build-native: đọc kết quả audio-tap --probe', () => {
     const noOcr = checkHelper(bin, { run: fakeRun({ ...base, [`${bin} ocr --probe`]: { status: 64, stderr: 'Cách dùng: …' }, [bin]: { status: 0, stdout: '{"ok":true}\n' } }).run });
     expect(noOcr.problems).toHaveLength(1);
     expect(noOcr.problems[0]).toContain('ocr --probe');
+    // Helper trước #292: `ocr --serve` với stdin rỗng báo thiếu ảnh
+    const noServe = checkHelper(bin, { run: fakeRun({ ...base, [`${bin} ocr --serve`]: { status: 1, stdout: '{"ok":false,"kind":"error","detail":"stdin không có ảnh"}\n' }, [bin]: { status: 0, stdout: '{"ok":true}\n' } }).run });
+    expect(noServe.problems).toHaveLength(1);
+    expect(noServe.problems[0]).toContain('ocr --serve');
     // Helper không có lệnh reminders (#156)
     const noRem = checkHelper(bin, { run: fakeRun({ ...base, [`${bin} reminders --probe`]: { status: 64, stderr: 'Cách dùng: …' }, [bin]: { status: 0, stdout: '{"ok":true}\n' } }).run });
     expect(noRem.problems).toHaveLength(1);
@@ -152,7 +156,7 @@ describe('build-native: minos của helper', () => {
   it('checkHelper: minos lớn hơn đích hoặc không đọc được thì báo lỗi; nhỏ hơn hay bằng thì đạt', () => {
     const bin = path.join(mk(), 'tawny-helper');
     writeFileSync(bin, 'x'); chmodSync(bin, 0o755);
-    const base = { lipo: { status: 0, stdout: 'arm64\n' }, codesign: { status: 0 }, [bin]: { status: 0, stdout: '{"ok":true}\n' } };
+    const base = { lipo: { status: 0, stdout: 'arm64\n' }, codesign: { status: 0 }, [`${bin} ocr --serve`]: { status: 0, stdout: '{"ok":true,"serve":true}\n' }, [bin]: { status: 0, stdout: '{"ok":true}\n' } };
     const high = checkHelper(bin, { run: fakeRun({ ...base, otool: { status: 0, stdout: otoolOut('14.2') } }).run });
     expect(high.minos).toBe('14.2');
     expect(high.problems).toEqual([`tawny-helper có minos 14.2, lớn hơn đích ${MIN_MACOS} (${TARGET}): máy macOS ${MIN_MACOS} không chạy được`]);

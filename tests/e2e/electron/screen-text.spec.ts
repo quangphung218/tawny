@@ -1,10 +1,11 @@
 import { spawnSync } from 'node:child_process';
-import { existsSync } from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync } from 'node:fs';
 import { createServer, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
+import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { expect, test, type Page } from '@playwright/test';
-import { editStore, launchApp, readStore, ROOT, type Launched } from './launch';
+import { editStore, launchApp, readStore, removeTempDir, ROOT, type Launched } from './launch';
 
 /* #265 Chữ trên ảnh chụp màn hình vào bản tóm tắt. Ghi chú có ảnh chụp chưa đọc chữ; bấm Tóm tắt thì app đọc ảnh bằng tawny-helper,
    lưu chữ vào ghi chú và gửi chữ (không gửi ảnh) tới Ollama giả trên 127.0.0.1.
@@ -76,11 +77,44 @@ test('helper giả: ảnh cũ được đọc lúc tóm tắt, chữ lưu vào g
   expect(r.prompt).toContain('<on_screen_text>\n[00:30]\n| Ngân sách 77 tỷ\n| File Edit View\n</on_screen_text>');
 });
 
+test('#292: ba ảnh đọc bằng một tiến trình; thoát app thì tiến trình đó dừng', async () => {
+  test.setTimeout(120_000);
+  const tmp = mkdtempSync(path.join(tmpdir(), 'tawny-ocr-e2e-')); const lines = (f: string) => { try { return readFileSync(path.join(tmp, f), 'utf8').trim().split('\n'); } catch { return []; } };
+  try {
+    run = await launchApp({ env: { TAWNY_HELPER: FAKE, FAKE_OCR_ARGS: path.join(tmp, 'args'), FAKE_HELPER_PIDS: path.join(tmp, 'pids') } });
+    const read = await run.page.evaluate(() => Promise.all([10, 20, 30].map(n => (window as any).tawny.ocr(new Uint8Array(n).fill(7)))));
+    expect(read).toEqual([10, 20, 30].map(n => ({ ok: true, text: `ảnh ${n}` })));
+    expect(lines('args')).toEqual(['serve']);
+    const [pid] = lines('pids').map(Number);
+    const alive = () => { try { process.kill(pid, 0); return true; } catch { return false; } };
+    expect(alive()).toBe(true);
+    await run.close(); run = null;
+    await expect.poll(alive).toBe(false);
+  } finally { removeTempDir(tmp); }
+});
+
 test('helper lỗi: vẫn tóm tắt, không có khối chữ ảnh', async () => {
   test.setTimeout(120_000);
   const r = await summarize({ TAWNY_HELPER: FAKE, FAKE_OCR_MODE: 'crash' });
   expect(r.text).toBeUndefined();
   expect(r.prompt).not.toContain('on_screen_text');
+});
+
+test('helper thật: ba ảnh khác nhau qua một tiến trình, ảnh hỏng ở giữa không làm hỏng ảnh sau (#292)', async () => {
+  test.skip(!hasHelper, 'cần tawny-helper thật có lệnh ocr và tiếng Việt (node scripts/build-native.mjs)');
+  test.setTimeout(120_000);
+  run = await launchApp({ env: { TAWNY_HELPER: HELPER } });
+  const read = await run.page.evaluate(async slides => {
+    const png = async (lines: string[]) => {
+      const c = document.createElement('canvas'); c.width = 1280; c.height = 720; const g = c.getContext('2d')!;
+      g.fillStyle = '#fff'; g.fillRect(0, 0, 1280, 720); g.fillStyle = '#111'; g.font = '44px Helvetica';
+      lines.forEach((l, i) => g.fillText(l, 80, 140 + i * 120));
+      return new Uint8Array(await (await new Promise<Blob>(r => c.toBlob(b => r(b!), 'image/png'))).arrayBuffer());
+    };
+    const images = [await png(slides[0]), new Uint8Array(5000).fill(9), await png(slides[1])];
+    return Promise.all(images.map(i => (window as any).tawny.ocr(i)));
+  }, [SLIDE.slice(0, 2), SLIDE.slice(2)]);
+  expect(read).toEqual([{ ok: true, text: SLIDE.slice(0, 2).join('\n') }, { ok: false, kind: 'error' }, { ok: true, text: SLIDE.slice(2).join('\n') }]);
 });
 
 test('helper thật: đọc đúng slide tiếng Việt và đưa vào prompt', async () => {

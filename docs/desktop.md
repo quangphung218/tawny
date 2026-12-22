@@ -63,6 +63,7 @@ npm run dist:win        # release/Tawny-<version>-win-x64.exe (chạy trên Wind
    - Helper đã ký.
    - `audio-tap --probe` in đúng một dòng JSON.
    - `decode --probe` và `ocr --probe` in `{"ok":true}`.
+   - `ocr --serve` với stdin rỗng in `{"ok":true,"serve":true}` rồi thoát.
 
    Kết quả `{"ok":false,"kind":"permission",…}` vẫn đạt. Lý do là quyền thu âm thanh hệ thống tính cho app chạy lệnh (Terminal), không tính cho `Tawny.app`.
 6. Sau đó `scripts/fetch-diarize.mjs --check-app` kiểm `Tawny.app/Contents/Resources/diarize` theo các điều kiện sau:
@@ -353,7 +354,7 @@ Ghi âm, phát hiện app họp và hẹn giờ tự dừng đều chạy trong 
 - Thoát có hạn chót 10 giây, đếm từ `before-quit` đầu tiên (`QUIT_LIMIT_MS`, `createQuitDeadline` trong `electron/window-life.ts`, #137).
   - Nếu renderer không trả lời `beforeunload`, hay một bước `will-quit` không xong, app ghi bước đang dừng vào `userData/logs/quit.log`. Sau đó app ghi Local Storage xuống đĩa rồi gọi `app.exit(0)`.
   - Các tiến trình con (helper, whisper-server, tách người nói) được tắt ở `process.on('exit')`.
-  - Thư mục Markdown (#216): `before-quit` gọi `flushMdFolder()`. Lần ghi đang chạy dừng, chỉ mục được lưu, file tạm đang ghi bị xoá. Bước này chạy đồng bộ, mất vài ms.
+  - Thư mục Markdown (#216): `before-quit` gọi `flushMdFolder()`. Lần ghi đang chạy dừng, chỉ mục được lưu, mọi file tạm đang ghi (tối đa 8, #291) bị xoá. Bước này chạy đồng bộ, mất vài ms. `will-quit` gọi lại một lần, vì file tạm có `open` còn chờ lúc `before-quit` chỉ hiện ra sau đó.
   - Hạn 10 giây đủ để chờ viết lại Local Storage (5 giây) và tắt whisper-server (2 giây).
   - Hộp "Ở lại / Vẫn đóng" dừng hạn chót. Nếu chọn Vẫn đóng, hạn chót đếm lại đủ 10 giây. Quy tắc này chỉ áp dụng khi app đang thoát thật. Quy tắc không áp dụng khi tải lại trang hay đóng cửa sổ ngoài macOS.
 - Bấm icon trên Dock (`activate`) hay Mở Tawny trên menubar gọi `showMainWindow()`. Hàm này hiện lại đúng cửa sổ đang ẩn, không tạo cửa sổ thứ hai.
@@ -480,7 +481,7 @@ Renderer tự dừng ghi (như bấm Dừng ghi) và báo lý do bằng toast. A
 | `tawny:popup-size`, `tawny:popup-hover`, `tawny:popup-act` | popup → chính | chiều cao thật; rê chuột; `'rec'`, `'dismiss'`, `'mute'` | `window.tawnyPopup.resize`, `hover`, `act` |
 | `tawny:popup-action` | chính → cửa sổ chính | `'rec'`, `'dismiss'`, `'mute'` | `window.tawny.popup.onAction` |
 | `tawny:power` | chính → cửa sổ chính | `'suspend'`, `'resume'` | `window.tawny.power.onEvent` |
-| `tawny:md-folder` | cửa sổ chính → chính | `pick`, `state`, `sync` (ghi chú kèm hash; lượt hai kèm nội dung các file chính trả về trong `need`; ghi async, không chặn tiến trình chính, #216), `wipe`, `stop` (tắt: lần ghi đang chạy dừng) | `window.tawny.mdFolder` |
+| `tawny:md-folder` | cửa sổ chính → chính | `pick`, `state`, `sync` (ghi chú kèm hash; lượt hai kèm nội dung các file chính trả về trong `need`; ghi async, không chặn tiến trình chính, #216; tối đa 8 file cùng lúc, rename theo thứ tự ghi chú, #291), `wipe`, `stop` (tắt: lần ghi đang chạy dừng) | `window.tawny.mdFolder` |
 | `tawny:inbox` | cửa sổ chính → chính | `pick`, `icloud`, `state`, `off`, `next`, `read`, `done`, `fail`, `release` (#157). Renderer chỉ nhận mã lượt nhập, không gửi đường dẫn. | `window.tawny.inbox` |
 | `tawny:inbox-file` | chính → cửa sổ chính | trạng thái thư mục: `dir`, `status`, số file chờ nhập, file lỗi | `window.tawny.inbox.onChange` |
 | `tawny:share-pdf` | cửa sổ chính → chính | HTML tự chứa của trang chia sẻ (#158); trả byte của file PDF. Trang nạp trong cửa sổ ẩn có sandbox, tắt JavaScript, session trong bộ nhớ chặn mọi request; cửa sổ đóng cả khi lỗi, hạn 120 giây | `window.tawny.sharePdf` |
@@ -711,14 +712,22 @@ Tiến trình chính tìm helper theo thứ tự sau (`findHelper` trong `electr
 | `events --from <ISO> --to <ISO>` | `electron/calendar.ts` | Chưa hỏi thì macOS hiện hộp xin quyền Lịch, rồi `{"ok":true,"calendars":n,"events":[…]}` hoặc `{"ok":false,"kind":"denied\|error"}` |
 | `mic-users [--watch]` | `electron/meeting-detect.ts` | `{"apps":[{"pid","bundleId","name"}]}` các app đang thu micro; `--watch` in lại mỗi khi danh sách đổi, tới khi SIGTERM hoặc stdin đóng. Dưới macOS 14: `{"ok":false,"kind":"unsupported",…}` rồi thoát |
 | `ocr --probe` | `dist:mac` | `{"ok":true,"languages":"vi-VT,en-US"}`: các ngôn ngữ mà Vision trên máy này hỗ trợ |
-| `ocr` | `electron/ocr.ts` | Nhận ảnh PNG hay JPEG qua stdin, đọc chữ bằng Vision. Kết quả: `{"ok":true,"text":…}` hoặc `{"ok":false,"kind":"error",…}` |
+| `ocr --serve` | `electron/ocr.ts` | Đọc nhiều ảnh trong một tiến trình (#292). In `{"ok":true,"serve":true}`, rồi nhận từng ảnh qua stdin: 4 byte độ dài (big-endian) và ảnh. Mỗi ảnh một dòng kết quả như `ocr`. Thoát khi stdin đóng |
+| `ocr` | `electron/ocr.ts` | Nhận một ảnh PNG hay JPEG qua stdin, đọc chữ bằng Vision. Kết quả: `{"ok":true,"text":…}` hoặc `{"ok":false,"kind":"error",…}` |
 | `reminders --probe` | `dist:mac` | `{"ok":true}`: bản build có lệnh này. Không chạm tới Lời nhắc |
 | `reminders --status` | `electron/reminders.ts` | Trạng thái quyền, không hỏi: `{"ok":true,"status":"granted\|prompt\|denied"}` |
 | `reminders --ask` | `electron/reminders.ts` | Hiện hộp xin quyền Lời nhắc nếu macOS chưa hỏi, rồi trả trạng thái quyền |
 | `reminders --read` | `electron/reminders.ts` | Các danh sách, và các lời nhắc do Tawny tạo: `{"ok":true,"lists":[…],"items":[{"key","note","title","due","done"}]}` |
 | `reminders --apply` | `electron/reminders.ts` | Nhận JSON các lệnh `add`, `update`, `remove` qua stdin. Trả kết quả từng lệnh |
 
-Trừ `ocr`, helper giữ stdin mở và tự thoát khi tiến trình chính thoát. Khi thoát app (⌘Q), tiến trình chính gửi SIGTERM cho mọi helper đang chạy.
+Tiến trình chính mở `ocr --serve` khi có ảnh đầu tiên. Nó tắt tiến trình này sau 30 giây không có ảnh. Hai trường hợp dùng `ocr` (mỗi ảnh một tiến trình):
+
+- Helper không in dòng sẵn sàng (helper cũ), hoặc thoát hai lần liên tiếp khi đang đọc: dùng `ocr` tới khi mở lại app.
+- Helper thoát một lần khi đang đọc: chỉ ảnh đó đọc lại bằng `ocr`. Ảnh sau mở `ocr --serve` mới.
+
+Mỗi ảnh có hạn 20 giây, gồm cả lần đọc lại.
+
+Trừ `ocr` (một ảnh), helper giữ stdin mở và tự thoát khi tiến trình chính thoát. Khi thoát app (⌘Q), tiến trình chính gửi SIGTERM cho mọi helper đang chạy.
 
 ### Quyền macOS
 
