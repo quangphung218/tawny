@@ -295,6 +295,7 @@ export async function prepareWhisper(): Promise<string> {
     null nếu url không phải của server đóng gói (Ollama, server người dùng tự chạy). */
 export async function useWhisper(url: string): Promise<{ ok: boolean; release: () => void } | null> {
   if (!endpoint || !server || (url !== endpoint && !url.startsWith(endpoint + '/'))) return null;
+  await switched();
   const held = await demand.use();
   // Server đang tự chạy lại sau khi thoát: chờ nó sẵn sàng và làm nóng xong (#192)
   return booting ? { ...held, ok: await booted(held.ok) } : held;
@@ -322,9 +323,16 @@ export function restartWhisper(model: string): Promise<boolean> {
   return switching;
 }
 
+/** Chờ mọi lượt đổi model đang chạy xong (#302): trong lúc server cũ đang dừng, demand vẫn thấy nó chạy và sẽ giao request cho nó.
+    Lượt đổi mới xếp thêm trong lúc chờ thì chờ tiếp. Không gọi trong restartWhisper: lượt đổi sẽ chờ chính nó. */
+async function switched(): Promise<void> {
+  for (let p: Promise<boolean> | null = null; p !== switching;) { p = switching; await p.catch(() => false); }
+}
+
 /** Chạy sẵn server (renderer báo "Đang nạp model…" trong lúc chờ); đếm giờ rảnh từ lúc xong. false nếu không chạy được. */
 export async function warmWhisper(): Promise<boolean> {
   if (!endpoint || !server) return false;
+  await switched();
   const { ok, release } = await demand.use();
   release();
   return ok;
