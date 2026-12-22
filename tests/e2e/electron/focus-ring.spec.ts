@@ -43,9 +43,9 @@ test('bảng lệnh: bấm + Esc không vòng; Tab + Enter + Esc có vòng', asy
   expect(await ringOf(page)).toBe(true);
 });
 
-test('menu ⋯ và hộp Xoá ghi chú: bấm + Esc không vòng, Huỷ có focus', async () => {
-  const id = (await readStore(page)).notes[0]?.id;
-  test.skip(!id, 'kho không có ghi chú');
+test('menu ⋯ và hộp Xoá lời thoại: bấm + Esc không vòng, Huỷ có focus', async () => {
+  const id = (await readStore(page)).notes.find((n: any) => n.transcript.length)?.id;
+  test.skip(!id, 'kho không có ghi chú có lời thoại');
   await page.evaluate(n => { location.hash = '#/note/' + n; }, id);
   const more = page.locator('.toolbar [data-action="open-note-menu"]');
   await more.click();
@@ -55,7 +55,7 @@ test('menu ⋯ và hộp Xoá ghi chú: bấm + Esc không vòng, Huỷ có focu
   expect(await ringOf(page)).toBe(false);
 
   await more.click();
-  await page.locator('[role="menu"] [data-action="delete-note"]').click();
+  await page.locator('[role="menu"] [data-action="clear-transcript"]').click();
   await expect(page.locator('#modal-root .modal-foot [data-action="close-modal"]')).toBeFocused();
   expect(await ringOf(page)).toBe(false);
   await page.keyboard.press('Escape');

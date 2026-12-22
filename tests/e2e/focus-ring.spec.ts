@@ -98,14 +98,14 @@ for (const theme of ['light', 'dark'] as const) {
       await expectRing(page, noteMore(page));
     });
 
-    test('hộp xác nhận Xoá ghi chú: focus ở Huỷ, Enter không xoá; chuột + Esc không vòng, phím + Esc có vòng', async ({ page }) => {
+    test('hộp xác nhận Xoá lời thoại: focus ở Huỷ, Enter không xoá; chuột + Esc không vòng, phím + Esc có vòng', async ({ page }) => {
       await openApp(page, theme, NOTE);
       const cancel = page.locator('#modal-root .modal-foot [data-action="close-modal"]');
       const ok = page.locator('#modal-root [data-action="confirm-ok"]');
 
-      // (1) chuột: ⋯ › Xoá ghi chú
+      // (1) chuột: ⋯ › Xoá lời thoại
       await noteMore(page).click();
-      await menu(page).locator('[data-action="delete-note"]').click();
+      await menu(page).locator('[data-action="clear-transcript"]').click();
       await expect(ok).toBeVisible();
       await expect(ok).toHaveClass(/btn-danger/);
       await expectQuiet(page, cancel);
@@ -113,21 +113,23 @@ for (const theme of ['light', 'dark'] as const) {
       await expect(page.locator('#modal-root')).toBeEmpty();
       await expectQuiet(page, noteMore(page));
 
-      // Enter ngay khi hộp vừa mở bấm Huỷ: ghi chú còn
+      // Enter ngay khi hộp vừa mở bấm Huỷ: lời thoại còn
       await noteMore(page).click();
-      await menu(page).locator('[data-action="delete-note"]').click();
+      await menu(page).locator('[data-action="clear-transcript"]').click();
       await expect(cancel).toBeFocused();
       await page.keyboard.press('Enter');
       await expect(page.locator('#modal-root')).toBeEmpty();
       await expect(page).toHaveURL(new RegExp(NOTE.replace('#', '\\#') + '$'));
-      expect(await page.evaluate(k => JSON.parse(localStorage.getItem(k) as string).notes.some((n: any) => n.id === 'n-standup-0210'), STORE_KEY)).toBe(true);
+      expect(await page.evaluate(k => JSON.parse(localStorage.getItem(k) as string).notes.some((n: any) => n.id === 'n-standup-0210' && n.transcript.length > 0), STORE_KEY)).toBe(true);
 
-      // (2) phím: Tab tới ⋯, Enter, End (Xoá ghi chú là mục cuối), Enter
+      // (2) phím: Tab tới ⋯, Enter, End (Xoá ghi chú là mục cuối), lên Xoá lời thoại, Enter
       await page.mouse.click(5, 5);
       await tabTo(page, noteMore(page));
       await page.keyboard.press('Enter');
       await page.keyboard.press('End');
       await expect(menu(page).locator('[data-action="delete-note"]')).toBeFocused();
+      await page.keyboard.press('ArrowUp');
+      await expect(menu(page).locator('[data-action="clear-transcript"]')).toBeFocused();
       await page.keyboard.press('Enter');
       await expectRing(page, cancel);
       await page.keyboard.press('Escape');

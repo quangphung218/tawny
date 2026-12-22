@@ -72,9 +72,14 @@ test('tạo, sửa, đổi tên, xoá: file theo kịp trong 10 giây; ghi chú 
   // Xoá: file chuyển vào .trash
   await page.locator('[data-action="open-note-menu"]').click();
   await page.locator('[data-action="delete-note"]').click();
-  await page.locator('#modal-root [data-action="confirm-ok"]').click();
   await expect.poll(mds, SYNC).toEqual([`${day} Họp tuần- kế hoạch-Q1.md`]);
   expect(readdirSync(path.join(dir, '.trash'))).toEqual([`${day} Gọi khách Minh.md`]);
+  // Khôi phục từ thùng rác của Tawny (#316): ghi lại file; xoá lại thì file vào .trash lần nữa
+  await page.locator('[data-action="notes-filter"][data-value="trash"]').click(); await page.locator('[data-action="trash-restore"]').click();
+  await expect.poll(mds, SYNC).toEqual([`${day} Gọi khách Minh.md`, `${day} Họp tuần- kế hoạch-Q1.md`]);
+  expect(readFileSync(path.join(dir, `${day} Gọi khách Minh.md`), 'utf8')).toContain('Khách cần báo giá trước thứ Sáu');
+  await page.locator('.note-row', { hasText: 'Gọi khách Minh' }).click(); await page.locator('[data-action="open-note-menu"]').click(); await page.locator('[data-action="delete-note"]').click();
+  await expect.poll(mds, SYNC).toEqual([`${day} Họp tuần- kế hoạch-Q1.md`]);
   expect(readdirSync(dir).filter(n => n.startsWith('.tawny-'))).toEqual([]);
 });
 
@@ -110,7 +115,6 @@ test('#310: đổi tên file và chuyển vào thư mục con ngoài app: Tawny 
   expect(readdirSync(sub)).toEqual(['Takara.md']);
   await page.locator('[data-action="open-note-menu"]').click();
   await page.locator('[data-action="delete-note"]').click();
-  await page.locator('#modal-root [data-action="confirm-ok"]').click();
   await expect.poll(() => readdirSync(sub), SYNC).toEqual([]);
   expect(readdirSync(path.join(dir, '.trash'))).toContain('Takara.md');
   expect(mds()).toEqual(before);
