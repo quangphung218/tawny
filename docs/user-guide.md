@@ -586,7 +586,7 @@ An agent can send the note to its own cloud service. This feature is not availab
   ````
 
 - Images, screenshots, and diagrams show under the note. **Export** › **Markdown with images (.zip)** downloads `note.md` with an `assets/` folder.
-- Tawny deletes an image when no note uses it any more. A duplicated note shares the images of the original note.
+- Tawny deletes an image when no note uses it any more. Notes in the trash keep their images. A duplicated note shares the images of the original note.
 - **Settings › Data and backup › Images in notes** shows the number of images and deletes them all. Backups (**Settings › Data and backup › Back up**) do not include images yet.
 
 ## Organise notes with folders, tags, and templates
@@ -622,7 +622,7 @@ The **Template** button in the note shows the template and the reason for the ch
 
 ## Find notes with search and Quick find (⌘K)
 
-The **Notes** screen searches titles, content, participants, and tags. Its filters are All, Not summarised, Summarised, Has open items, folder, and tag.
+The **Notes** screen searches titles, content, participants, and tags. Its filters are All, Not summarised, Summarised, Has open items, folder, and tag. The search does not include deleted notes. To search them, click the **Trash** filter first.
 
 To open Quick find, press ⌘K or click **Quick find** in the sidebar. Quick find shows notes, action items, and commands. Use the arrow keys to move, Enter to open, and Esc to close.
 
@@ -677,13 +677,13 @@ The page is one file. It opens in a browser without Tawny and without the intern
 
 **Export everything:** Use **Settings › Data and backup › Export Markdown**. The result is one file to read. You cannot restore data from it.
 
-**Backup and restore:** **Settings › Data and backup › Backup** downloads a `.json` file. The file has your notes, folders, tags, templates, and settings. It does not include audio files or API keys. **Restore…** reads that file back. Tawny asks before it replaces your current data. If the file is damaged or comes from a newer version, Tawny does not change your data.
+**Backup and restore:** **Settings › Data and backup › Backup** downloads a `.json` file. The file has your notes, the notes in the trash, folders, tags, templates, and settings. It does not include audio files or API keys. **Restore…** reads that file back. Tawny asks before it replaces your current data. If the file is damaged or comes from a newer version, Tawny does not change your data.
 
 **Markdown copy in a folder (desktop):** Open **Settings › Data and backup › Markdown copy in a folder › Choose folder…**. Select a folder, for example an Obsidian vault. Tawny then keeps one `.md` file for each note in that folder.
 
 - Each file starts with front matter (title, date, attendees, tags, folder, source). The summary, your notes, and the transcript follow.
 - Tawny writes the file about 5 seconds after a change.
-- When you rename a note, Tawny renames the file. When you delete a note, Tawny moves its file to `.trash/` in that folder.
+- When you rename a note, Tawny renames the file. When you delete a note, Tawny moves its file to `.trash/` in that folder. When you restore the note, Tawny writes the file again.
 - You can rename a file or move it to a subfolder of that folder. Tawny keeps your file name and location, and continues to update the file.
 - Edit notes in Tawny, not in these files. Tawny overwrites the files.
 - Tawny does not write sample notes to the folder.
@@ -692,7 +692,12 @@ The page is one file. It opens in a browser without Tawny and without the intern
 
 **Delete:**
 
-- To delete a note, use its **⋯** menu. This also deletes its transcript, audio, and summary. You cannot undo this.
+- To delete a note, use its **⋯** menu. The note moves to the trash with its transcript, summary, images, and recording. To undo, click **Undo** in the notification or press ⌘Z.
+- To see deleted notes, click the **Trash** filter on the Notes screen. This filter shows only when the trash has notes.
+  - Click a title to read the note, copy its transcript, or play its recording.
+  - To put a note back in its folder, click **Restore**.
+  - To delete a note permanently, click **Delete now**. To delete all of them, click **Empty trash**. You cannot undo this.
+  - Tawny permanently deletes a note 30 days after you move it to the trash.
 - To delete all recordings, use **Settings › Data and backup › Delete all**. Notes and transcripts stay.
 - To delete everything, use **Settings › Data and backup › Delete everything**.
   - To also remove the files that Tawny wrote in the Markdown folder, tick **Also delete the Markdown copies**.

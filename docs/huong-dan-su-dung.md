@@ -640,7 +640,7 @@ Agent có thể gửi ghi chú lên dịch vụ đám mây của nó. Windows ch
   ````
 
 - Ảnh, ảnh chụp và sơ đồ hiện ngay dưới ô ghi chú. **Xuất file** › **Markdown kèm ảnh (.zip)** tải `note.md` cùng thư mục `assets/`.
-- Khi không còn ghi chú nào dùng một ảnh, app xoá ảnh đó. Ghi chú nhân bản dùng chung ảnh với bản gốc. **Cài đặt › Dữ liệu và sao lưu › Ảnh trong ghi chú** cho biết số ảnh và dung lượng. Mục này cũng xoá hết ảnh được. Bản sao lưu (**Cài đặt › Dữ liệu và sao lưu › Sao lưu**) chưa kèm ảnh.
+- Khi không còn ghi chú nào dùng một ảnh, app xoá ảnh đó. Ghi chú trong thùng rác vẫn giữ ảnh. Ghi chú nhân bản dùng chung ảnh với bản gốc. **Cài đặt › Dữ liệu và sao lưu › Ảnh trong ghi chú** cho biết số ảnh và dung lượng. Mục này cũng xoá hết ảnh được. Bản sao lưu (**Cài đặt › Dữ liệu và sao lưu › Sao lưu**) chưa kèm ảnh.
 
 ## Thư mục, nhãn và mẫu ghi chú
 
@@ -691,7 +691,7 @@ Nút **Mẫu** trong ghi chú hiện mẫu và lý do chọn, ví dụ "Mẫu: H
 
 ## Tìm kiếm và Tìm nhanh (⌘K)
 
-**Màn Ghi chú.** Gõ vào ô "Tìm theo tiêu đề, nội dung, người tham dự…". Để lọc thêm, chọn **Tất cả**, **Chưa tóm tắt**, **Đã tóm tắt** hoặc **Có việc mở**. Cũng có thể lọc theo thư mục ở thanh bên và theo nhãn ở dải chip dưới dải lọc. Ô tìm cũng khớp theo tên nhãn. Bấm **Xoá bộ lọc** để xem lại tất cả.
+**Màn Ghi chú.** Gõ vào ô "Tìm theo tiêu đề, nội dung, người tham dự…". Để lọc thêm, chọn **Tất cả**, **Chưa tóm tắt**, **Đã tóm tắt** hoặc **Có việc mở**. Cũng có thể lọc theo thư mục ở thanh bên và theo nhãn ở dải chip dưới dải lọc. Ô tìm cũng khớp theo tên nhãn. Ghi chú đã xoá không có trong kết quả. Để tìm chúng, bấm bộ lọc **Thùng rác** trước. Bấm **Xoá bộ lọc** để xem lại tất cả.
 
 **Tìm nhanh.** Ở bất cứ đâu, nhấn ⌘K hoặc bấm **Tìm nhanh** ở thanh bên. Gõ để tìm ghi chú, việc cần làm hoặc lệnh. Ví dụ, gõ "tạo" để thấy lệnh Tạo ghi chú mới. Dùng mũi tên lên, xuống để chọn. Nhấn Enter để mở, Esc để đóng.
 
@@ -748,7 +748,7 @@ Trang là một file duy nhất. Người nhận mở bằng trình duyệt, kh�
 - Safari không phát được một số file ghi âm, ví dụ bản ghi dài hơn khoảng 100 phút. Khi đó trang hiện câu báo. Mở file bằng Chrome hoặc Firefox để nghe.
 - PDF không có file ghi âm.
 
-**Sao lưu và khôi phục.** Vào **Cài đặt** › **Dữ liệu và sao lưu** › **Sao lưu** để tải một file `.json`. File gồm ghi chú, thư mục, nhãn, mẫu và cài đặt. File không gồm file ghi âm và API key.
+**Sao lưu và khôi phục.** Vào **Cài đặt** › **Dữ liệu và sao lưu** › **Sao lưu** để tải một file `.json`. File gồm ghi chú, ghi chú trong thùng rác, thư mục, nhãn, mẫu và cài đặt. File không gồm file ghi âm và API key.
 Để khôi phục, bấm **Khôi phục…** và chọn file đó. Tawny hỏi lại trước khi thay dữ liệu hiện có. Nếu file hỏng hay làm từ bản Tawny mới hơn, Tawny báo lỗi và giữ nguyên dữ liệu.
 
 **Xuất tất cả.** Vào **Cài đặt** › **Dữ liệu và sao lưu** › **Xuất Markdown**. Kết quả là một file để đọc. Không khôi phục được dữ liệu từ file này.
@@ -756,7 +756,7 @@ Trang là một file duy nhất. Người nhận mở bằng trình duyệt, kh�
 **Bản Markdown trong thư mục (bản desktop).** Vào **Cài đặt** › **Dữ liệu và sao lưu** › **Bản Markdown trong thư mục** › **Chọn thư mục…**. Chọn một thư mục, ví dụ vault Obsidian. Mỗi ghi chú có một file `.md` trong thư mục đó.
 
 - Đầu file là front matter: tiêu đề, ngày, người dự, nhãn, thư mục, nguồn. Tiếp theo là bản tóm tắt, ghi chú tay và lời thoại.
-- Tawny ghi khoảng 5 giây sau khi ghi chú thay đổi. Đổi tên ghi chú thì file đổi tên theo. Xoá ghi chú thì file chuyển vào `.trash/` trong thư mục đó.
+- Tawny ghi khoảng 5 giây sau khi ghi chú thay đổi. Đổi tên ghi chú thì file đổi tên theo. Xoá ghi chú thì file chuyển vào `.trash/` trong thư mục đó. Khôi phục ghi chú thì Tawny ghi lại file.
 - Có thể đổi tên file hay chuyển file vào thư mục con của thư mục đó. Tawny giữ tên và chỗ mới, rồi cập nhật tiếp file đó.
 - Sửa ghi chú trong Tawny, không sửa các file này. Tawny ghi đè các file này. Ghi chú mẫu không được ghi ra file.
 - Nếu nhiều ghi chú mất cùng lúc, Tawny hỏi trước khi chuyển file của chúng vào `.trash/`. Ví dụ, ghi chú mất sau khi khôi phục bản sao lưu cũ.
@@ -764,7 +764,12 @@ Trang là một file duy nhất. Người nhận mở bằng trình duyệt, kh�
 
 **Xoá.**
 
-- Một ghi chú: bấm nút ba chấm › **Xoá ghi chú**, rồi xác nhận. App xoá ghi chú cùng lời thoại, file ghi âm và bản tóm tắt. Không hoàn tác được.
+- Một ghi chú: bấm nút ba chấm › **Xoá ghi chú**. Ghi chú vào thùng rác cùng lời thoại, bản tóm tắt, ảnh và file ghi âm. Nếu lỡ tay, bấm **Hoàn tác** trên thông báo, hoặc nhấn ⌘Z.
+- Ghi chú đã xoá: ở màn **Ghi chú**, bấm bộ lọc **Thùng rác**. Bộ lọc này chỉ hiện khi thùng rác có ghi chú.
+  - Bấm vào tên để đọc ghi chú, sao chép lời thoại hay nghe lại file ghi âm.
+  - Để đưa ghi chú về thư mục cũ, bấm **Khôi phục**.
+  - Để xoá hẳn một ghi chú, bấm **Xoá ngay**. Để xoá hẳn tất cả, bấm **Dọn thùng rác**. Không hoàn tác được.
+  - Sau 30 ngày trong thùng rác, ghi chú bị xoá hẳn.
 - Mọi file ghi âm: **Cài đặt** › **Dữ liệu và sao lưu** › **Xoá hết**. Lời thoại và ghi chú vẫn giữ.
 - Toàn bộ dữ liệu: **Cài đặt** › **Dữ liệu và sao lưu** › **Xoá toàn bộ**. Để giữ ghi chú, bấm **Sao lưu** trước. Có thể đánh dấu **Xoá cả các bản Markdown Tawny đã ghi**. Khi đó, app xoá thêm các file này trong thư mục Markdown. Các file khác của bạn trong thư mục đó vẫn giữ.
 - Tự xoá file ghi âm sau 7, 30 hoặc 90 ngày: vào **Cài đặt** › **Quyền riêng tư**. Chọn mức ở **Tự xoá file ghi âm**.
