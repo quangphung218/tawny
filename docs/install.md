@@ -13,7 +13,7 @@ Tawny chạy trên máy Mac có đủ hai điều kiện:
 
 Để kiểm tra, mở menu Apple ở góc trên bên trái màn hình. Chọn **Giới thiệu về máy Mac này** (*About This Mac*), rồi xem dòng chip và dòng macOS.
 
-Apple chưa xác nhận Tawny, nên macOS chặn app ở lần mở đầu. Bước 3 và bước 4 cho phép Tawny mở. Bạn chỉ làm hai bước này một lần.
+Apple chưa xác nhận Tawny, nên macOS chặn app ở lần mở đầu. Bước 3 và bước 4 cho phép Tawny mở. Bản cập nhật trong app không cần làm lại. Nếu bạn tải và cài lại từ file `.dmg`, làm lại hai bước này.
 
 ## Cài và mở Tawny
 
@@ -59,6 +59,8 @@ Làm tiếp theo mục [Mở lần đầu](huong-dan-su-dung.md#mở-lần-đầ
 
 ## Nếu Tawny chưa mở được
 
+**Link tải không chạy.** Mở [trang bản mới nhất](https://github.com/quangphung218/tawny/releases/latest). Trong phần **Assets**, bấm file có đuôi `-mac-arm64.dmg`.
+
 **Không thấy nút Vẫn mở.** Nút này chỉ có trong khoảng một giờ sau khi bạn thử mở app. Làm lại bước 3, rồi làm bước 4.
 
 **Vẫn không thấy nút.** Nếu máy do công ty quản lý, hỏi bộ phận IT. Nếu là máy của bạn, mở app **Terminal**, dán lệnh dưới đây rồi nhấn Enter:
@@ -69,6 +71,6 @@ xattr -dr com.apple.quarantine /Applications/Tawny.app
 
 Lệnh này bỏ bước kiểm tra của macOS cho riêng Tawny. Chỉ chạy lệnh khi bạn đã tải Tawny từ link ở trang này. Sau đó mở lại Tawny.
 
-**macOS báo “Tawny” bị hỏng và không thể mở được** (*“Tawny” is damaged and can’t be opened*). Xoá Tawny trong thư mục **Ứng dụng** và file `.dmg` đã tải. Sau đó làm lại từ bước 1.
+**macOS báo “Tawny” bị hỏng và không thể mở được** (*“Tawny” is damaged and can’t be opened*). Xoá Tawny trong thư mục **Ứng dụng** và file `.dmg` đã tải. Sau đó làm lại từ bước 1. Nếu vẫn báo như vậy, chạy lệnh ở ngay trên.
 
 **Máy của bạn dùng Windows hoặc Linux.** Xem mục [Install](../README.md#install) trong README (tiếng Anh).

@@ -49,7 +49,7 @@ All builds are on [GitHub Releases](https://github.com/quangphung218/tawny/relea
 3. Open Tawny in **Applications**. macOS shows "“Tawny” Not Opened". Click **Done**, not **Move to Trash**.
 4. Open **System Settings › Privacy & Security** and scroll down to **Security**. Click **Open Anyway**, then click **Open Anyway** again and enter your password.
 
-You do steps 3 and 4 one time. If **Open Anyway** is not there, open Tawny again: macOS shows the button for about one hour after each try. If the button still does not appear, run this command in Terminal, then open Tawny again:
+Do steps 3 and 4 again only if you install from a `.dmg` again. Updates in the app do not need them. If **Open Anyway** is not there, open Tawny again: macOS shows the button for about one hour after each try. If the button still does not appear, run this command in Terminal, then open Tawny again:
 
 ```bash
 xattr -dr com.apple.quarantine /Applications/Tawny.app
@@ -68,7 +68,7 @@ Download the AppImage or the .deb from the [latest release](https://github.com/q
 
 ### Windows (10 or 11, x64)
 
-Windows builds are in progress. When a release lists them, run the `Setup` `.exe`. SmartScreen warns about an unrecognised app: click **More info › Run anyway**.
+Download `Tawny-*-win-x64.exe` from the [latest release](https://github.com/quangphung218/tawny/releases/latest) and run it. SmartScreen warns about an unrecognised app: click **More info › Run anyway**.
 
 ## Screens
 

@@ -34,7 +34,7 @@ Tawny chạy trên Mac chip Apple (M1 trở lên) với macOS 13 trở lên. Tra
 3. Mở Tawny trong thư mục **Ứng dụng**. macOS hiện hộp "“Tawny” chưa được mở". Bấm **Xong**, không bấm **Chuyển vào Thùng rác**.
 4. Mở **Cài đặt hệ thống** › **Quyền riêng tư & Bảo mật**, cuộn xuống phần **Bảo mật**. Bấm **Vẫn mở**, bấm **Vẫn mở** lần nữa rồi nhập mật khẩu.
 
-Apple chưa xác nhận Tawny, nên macOS chặn lần mở đầu. Bạn chỉ làm bước 3 và bước 4 một lần.
+Apple chưa xác nhận Tawny, nên macOS chặn lần mở đầu. Nếu bạn cài lại từ file `.dmg`, làm lại bước 3 và bước 4.
 
 ## Mở lần đầu
 
@@ -74,7 +74,7 @@ Hộp xin quyền âm thanh của máy và hộp xin quyền lịch có cùng b�
 
 Nếu lỡ bấm từ chối:
 
-1. Mở Cài đặt hệ thống › Quyền riêng tư và bảo mật › Micro.
+1. Mở Cài đặt hệ thống › Quyền riêng tư & Bảo mật › Micro.
 2. Bật Tawny.
 3. Thoát hẳn Tawny bằng ⌘Q rồi mở lại.
 
@@ -102,7 +102,7 @@ Bật **Cài đặt** › **Lịch và tự phát hiện** › **Lịch trên m�
 
 Nếu lỡ bấm từ chối, dòng dưới công tắc ghi "macOS đang chặn quyền đọc lịch". Khi đó:
 
-1. Mở Cài đặt hệ thống › Quyền riêng tư và bảo mật › Lịch.
+1. Mở Cài đặt hệ thống › Quyền riêng tư & Bảo mật › Lịch.
 2. Bật Tawny.
 3. Quay lại app.
 
@@ -546,7 +546,7 @@ Nếu bạn xoá lời nhắc, việc vẫn còn trong Tawny và Tawny không t�
 
 Biểu tượng đồng hồ cạnh một việc nghĩa là việc đang chờ gửi. Nếu Tawny không gửi được, màn **Việc cần làm** ghi lý do và có nút mở Cài đặt.
 
-Nếu macOS chặn quyền, bật Tawny trong Cài đặt hệ thống › Quyền riêng tư và bảo mật › Lời nhắc, rồi quay lại app.
+Nếu macOS chặn quyền, bật Tawny trong Cài đặt hệ thống › Quyền riêng tư & Bảo mật › Lời nhắc, rồi quay lại app.
 
 ## Hỏi về cuộc họp
 
@@ -800,17 +800,17 @@ Giao diện tối:
 
 **macOS báo không mở được app.** Làm bước 3 và bước 4 ở mục [Cài app](#cài-app). Nếu vẫn chưa được, xem [Nếu Tawny chưa mở được](install.md#nếu-tawny-chưa-mở-được). Xoá các bản Tawny cũ trên máy.
 
-**Micro bị chặn.** Mở Cài đặt hệ thống › Quyền riêng tư và bảo mật › Micro. Bật Tawny rồi mở lại app. Sau khi cài bản mới, macOS có thể quên quyền đã cấp. Khi đó, tắt rồi bật lại Tawny trong mục Micro.
+**Micro bị chặn.** Mở Cài đặt hệ thống › Quyền riêng tư & Bảo mật › Micro. Bật Tawny rồi mở lại app. Sau khi cài bản mới, macOS có thể quên quyền đã cấp. Khi đó, tắt rồi bật lại Tawny trong mục Micro.
 
 **Micro đang được app khác dùng.** Đóng app đang giữ micro (ví dụ app họp khác) rồi thử lại.
 
 **Chỉ ghi được tiếng mình, không có tiếng người khác trong cuộc họp online.** Ở **Cài đặt** › **Nâng cao** › **Xử lý âm thanh**, đặt **Nguồn thu** là **Micro và âm thanh máy**. Cấp quyền như ở mục [Âm thanh của máy](#âm-thanh-của-máy-zoom-meet-teams).
 
-**Lịch báo "macOS đang chặn quyền đọc lịch".** Mở Cài đặt hệ thống › Quyền riêng tư và bảo mật › Lịch. Bật Tawny rồi quay lại app.
+**Lịch báo "macOS đang chặn quyền đọc lịch".** Mở Cài đặt hệ thống › Quyền riêng tư & Bảo mật › Lịch. Bật Tawny rồi quay lại app.
 
 **Sau khi cài bản mới, app không thu được âm thanh của máy hay không đọc được lịch nữa.** macOS có thể quên quyền đã cấp. Làm như sau:
 
-1. Mở Cài đặt hệ thống › Quyền riêng tư và bảo mật.
+1. Mở Cài đặt hệ thống › Quyền riêng tư & Bảo mật.
 2. Tắt rồi bật lại Tawny ở mục tương ứng: Ghi màn hình và âm thanh hệ thống, hoặc Lịch.
 3. Thoát hẳn app (⌘Q) và mở lại.
 
