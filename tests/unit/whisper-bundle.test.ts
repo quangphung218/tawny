@@ -3,7 +3,8 @@ import { chmodSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync 
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
-import { APP_WHISPER, appWhisperDir, parseLddMissing, checkWhisperDir, fetchCmd, findSources, modelsIn, parseOtoolL, parseRpaths, resolveDep } from '../../scripts/whisper-bundle.mjs';
+import { APP_WHISPER, appWhisperDir, parseLddMissing, checkMinos, checkWhisperDir, fetchCmd, findSources, modelsIn, parseOtoolL, parseRpaths, resolveDep } from '../../scripts/whisper-bundle.mjs';
+import { MIN_MACOS } from '../../scripts/macho.mjs';
 import { VAD_MODEL } from '../../scripts/whisper-dev-env.mjs';
 
 /* npm run dist:mac: thiếu whisper-server hay model VAD thì dừng và in lệnh; đủ thì .app có whisper ở đường dẫn app đọc.
@@ -168,6 +169,25 @@ describe('whisper-bundle: kiểm thư mục whisper như app đọc', () => {
     expect(r.stderr).toContain('thiếu whisper.cpp');
     expect(r.stderr).toContain(path.join(appWhisperDir(app), 'bin', process.platform === 'win32' ? 'whisper-server.exe' : 'whisper-server'));
     expect(r.stderr).toContain('npm run dist:mac');
+  });
+});
+
+describe('phiên bản macOS thấp nhất của whisper-server', () => {
+  const mac = (v: string) => ({ platform: 'darwin' as const, minosOf: () => v });
+  it('minos lớn hơn macOS mà app khai thì báo lỗi; bằng hay thấp hơn thì đạt', () => {
+    const dir = whisperDir();
+    expect(checkMinos(dir, mac('15.0'))).toEqual(['whisper-server có minos 15.0, macOS 13.0 không chạy được: build lại whisper-server']);
+    expect(checkMinos(dir, mac('13.0'))).toEqual([]); expect(checkMinos(dir, mac('11.0'))).toEqual([]);
+    expect(checkMinos(dir, mac(''))).toEqual(['không đọc được minos của whisper-server']);
+    expect(checkMinos(dir, { ...mac('15.0'), platform: 'linux' as any })).toEqual([]);
+  });
+  it('kiểm cả thư viện đi kèm', () => {
+    const dir = whisperDir(); writeFileSync(path.join(dir, 'bin', 'libomp.dylib'), 'x');
+    expect(checkMinos(dir, { platform: 'darwin', minosOf: (f: string) => (f.endsWith('.dylib') ? '26.0' : '13.0') })).toHaveLength(1);
+  });
+  it('hai script build dùng cùng một phiên bản', () => {
+    expect(read('scripts/fetch-whisper.sh')).toContain(`-DCMAKE_OSX_DEPLOYMENT_TARGET=${MIN_MACOS})`);
+    expect(read('scripts/whisper-dev.mjs')).toContain('-DCMAKE_OSX_DEPLOYMENT_TARGET=${MIN_MACOS}');
   });
 });
 

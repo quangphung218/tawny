@@ -15,6 +15,7 @@ import { pathToFileURL } from 'node:url';
 import { ROOT } from './whisper-dev-env.mjs';
 import { resourcesDir } from './app-layout.mjs';
 import { APP_PATH } from './whisper-bundle.mjs';
+import { MIN_MACOS, compareVersions, parseMinos } from './macho.mjs';
 
 export const HELPER_NAME = 'tawny-helper';
 export const SRC_DIR = path.join(ROOT, 'native', HELPER_NAME);
@@ -23,9 +24,8 @@ export const OUT_BIN = path.join(OUT_DIR, HELPER_NAME);
 /** Chỗ helper trong .app: process.resourcesPath (Contents/Resources) + native. */
 export const APP_HELPER = path.join('Contents', 'Resources', 'native', HELPER_NAME);
 export const ENTITLEMENTS = path.join(ROOT, 'build', 'entitlements.mac.plist');
-// Đích thấp nhất mà Electron 44 chạy được (https://www.electronjs.org/docs/latest/breaking-changes, 44.0: bỏ macOS 12).
 // API mới hơn (Core Audio tap 14.2, EventKit full access và process object list 14) nằm sau #available trong mã Swift.
-export const MIN_MACOS = '13.0';
+export { MIN_MACOS, compareVersions, parseMinos };
 export const TARGET = `arm64-apple-macos${MIN_MACOS}`;
 export const PROBE_KINDS = ['permission', 'unsupported', 'error'];
 export const CLT_FIX = 'xcode-select --install';
@@ -72,23 +72,6 @@ export function parseProbe(stdout) {
   if (!result || typeof result !== 'object' || typeof result.ok !== 'boolean') return { result: null, problem: `--probe thiếu trường ok: ${lines[0]}` };
   if (!result.ok && !PROBE_KINDS.includes(result.kind)) return { result: null, problem: `--probe có kind lạ: ${lines[0]}` };
   return { result, problem: '' };
-}
-
-/** minos của Mach-O từ `otool -l`: LC_BUILD_VERSION (dòng minos) hoặc LC_VERSION_MIN_MACOSX (dòng version). Không có thì ''. */
-export function parseMinos(otoolOut) {
-  const m = String(otoolOut || '').match(/cmd LC_BUILD_VERSION[\s\S]*?\n\s*minos (\d+(?:\.\d+)*)/)
-    || String(otoolOut || '').match(/cmd LC_VERSION_MIN_MACOSX[\s\S]*?\n\s*version (\d+(?:\.\d+)*)/);
-  return m ? m[1] : '';
-}
-
-/** So hai số phiên bản dạng 13.0, 14.2.1: âm khi a < b, 0 khi bằng, dương khi a > b. */
-export function compareVersions(a, b) {
-  const pa = String(a).split('.').map(Number), pb = String(b).split('.').map(Number);
-  for (let i = 0; i < Math.max(pa.length, pb.length); i++) {
-    const d = (pa[i] || 0) - (pb[i] || 0);
-    if (d) return d;
-  }
-  return 0;
 }
 
 /** Kết quả probe có đạt không: ok, hoặc chỉ thiếu quyền (quyền tính cho app chạy helper, ở đây là Terminal/node). */
