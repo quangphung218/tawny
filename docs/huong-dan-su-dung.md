@@ -337,8 +337,13 @@ Thẻ nổi hiện khi một app họp bật micro, hoặc khi một cuộc họ
 Thẻ nằm ở góc phải trên màn hình, nổi trên cả app họp toàn màn hình. Thẻ không lấy bàn phím của app họp.
 
 - **Ghi lại**: bắt đầu ghi ngay. Tawny chỉ mở cửa sổ chính khi cần bạn cấp quyền hay kiểm tra micro.
-- **Bỏ qua** hoặc nút đóng: đóng thẻ. Tawny không hỏi lại cho cuộc họp đó trong lịch.
-- **Luôn ghi với <tên app>**: từ lần sau, Tawny tự ghi khi app đó bật micro.
+- **Bỏ qua** hoặc nút đóng: đóng thẻ. Tawny không hỏi lại cho cuộc họp đó. Một cuộc gọi khác trong cùng khung giờ vẫn được hỏi.
+- **Luôn ghi với <tên app>**: Tawny tự ghi khi app đó bật micro. Nếu bạn không bấm gì thêm, Tawny ghi luôn cuộc họp này khi thẻ tự ẩn.
+
+Khi thẻ đang hiện, bạn cũng dùng được bàn phím:
+
+- ⌘⌥⇧R (phím ghi trong **Cài đặt** › **Phím tắt**): **Ghi lại**.
+- ⌘⌥⇧X: **Bỏ qua**.
 
 Thẻ tự ẩn sau 10 giây. Nếu rê chuột vào thẻ, thẻ ở lại.
 
@@ -347,6 +352,10 @@ App họp gồm Zoom, Microsoft Teams, Slack (huddle), Webex, FaceTime và trìn
 ### Thanh ghi gọn
 
 Khi bạn ghi từ thẻ, thẻ đổi thành thanh ghi gọn ở cùng chỗ. Thanh có đồng hồ, mức âm của **Bạn** và **Người khác**, và nút **Dừng ghi**. Bấm **Dừng ghi** để dừng và mở ghi chú.
+
+- Để dời thanh, kéo thanh tới chỗ khác.
+- Để thu gọn, bấm nút mũi tên ở góc phải trên. Thanh chỉ còn đồng hồ. Bấm lại để mở rộng.
+- Nếu micro gửi im lặng, thanh hiện cảnh báo. Kiểm tra micro có bị tắt tiếng không.
 
 ### Chọn cách hỏi cho từng app
 
@@ -368,7 +377,7 @@ Khi bạn rời phòng họp, app họp tắt micro. Sau 3 giây, thanh ghi gọ
 - **Dừng ghi**: dừng và mở ghi chú.
 - **Ghi tiếp**: ẩn câu hỏi, ghi tiếp.
 
-Nếu app họp bật lại micro, câu hỏi tự mất. Nếu bạn không trả lời, bản ghi tự dừng khi đủ số phút im lặng trong Cài đặt. App đặt **Không ghi** không làm hiện câu hỏi.
+Nếu app họp bật lại micro trong 2 phút, câu hỏi tự mất. Nếu bạn vào một cuộc họp khác, câu hỏi ở lại. Bấm **Dừng ghi** để cuộc họp mới có ghi chú riêng. Nếu bạn không trả lời, bản ghi tự dừng khi đủ số phút im lặng trong Cài đặt. App đặt **Không ghi** không làm hiện câu hỏi.
 
 ## Tải file ghi âm có sẵn lên
 

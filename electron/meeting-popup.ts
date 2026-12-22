@@ -5,19 +5,20 @@ import { getMainLocale } from './i18n.js';
    Cửa sổ panel trên macOS: nổi trên app toàn màn hình, hiện ở mọi Space, không nhận focus bàn phím kể cả khi bấm nút
    (focusable: false), không có trong ảnh chụp và chia sẻ màn hình (setContentProtection).
    Cửa sổ chính gửi nội dung qua tawny:popup-show; trang popup (popup.html, src/popup/main.ts) báo chiều cao thật,
-   rê chuột và nút bấm qua electron/popup-preload.ts. Thẻ tự ẩn sau AUTO_HIDE_MS, tạm dừng khi rê chuột; thanh ghi gọn không tự ẩn. */
+   rê chuột và nút bấm qua electron/popup-preload.ts. Thẻ tự ẩn sau AUTO_HIDE_MS, tạm dừng khi rê chuột; thanh ghi gọn không tự ẩn,
+   nhưng kéo đi chỗ khác và thu nhỏ được. Bàn phím: onCard cho main.ts biết lúc nào thẻ đang hiện để mở phím tắt toàn cục. */
 
 /** Nội dung cửa sổ chính gửi; khớp PopupView, PopupLive ở src/platform/bridge.ts */
 export type PopupView =
-  | { kind: 'card'; app: string; title: string; start: string; people: number; always: boolean; theme: 'light' | 'dark' }
-  | { kind: 'bar'; title: string; other: string; quiet: boolean; remind: boolean; end: string; theme: 'light' | 'dark' };
+  | { kind: 'card'; app: string; title: string; start: string; people: number; always: boolean; checked: boolean; theme: 'light' | 'dark' }
+  | { kind: 'bar'; title: string; other: string; quiet: boolean; remind: boolean; end: string; warn: string; theme: 'light' | 'dark' };
 export interface PopupLive { seconds: number; paused: boolean; mic: number; sys: number }
 export type PopupAction = 'rec' | 'dismiss' | 'always' | 'ask' | 'stop' | 'keep' | 'timeout' | 'fallback';
 export interface Rect { x: number; y: number; width: number; height: number }
 
 /** Rộng thêm phần đệm cho bóng lệch của thẻ; cao lấy theo trang popup báo */
 export const POPUP_W = 402;
-const MIN_H = 60, MAX_H = 400, DEFAULT_H = 170;
+const MIN_W = 120, MIN_H = 60, MAX_H = 400, DEFAULT_H = 170;
 /** Không chạm 25% dưới màn hình: chỗ app họp đặt nút điều khiển */
 const MAX_BOTTOM = 0.75;
 export const POPUP_MARGIN = 12;
@@ -30,6 +31,18 @@ export function popupBounds(workArea: Rect, size: { width: number; height: numbe
   const width = Math.round(size.width);
   const height = Math.min(Math.round(size.height), Math.floor(workArea.height * MAX_BOTTOM) - POPUP_MARGIN);
   return { x: Math.round(workArea.x + workArea.width - width - POPUP_MARGIN), y: Math.round(workArea.y + POPUP_MARGIN), width, height };
+}
+
+/** Thanh ghi gọn đã bị kéo đi: đổi cỡ (câu hỏi kết thúc, thu nhỏ) thì giữ góc phải trên, không ra ngoài vùng làm việc */
+export function movedBounds(workArea: Rect, cur: Rect, size: { width: number; height: number }): Rect {
+  const width = Math.round(size.width); const height = Math.min(Math.round(size.height), workArea.height);
+  const clamp = (v: number, min: number, max: number) => Math.round(Math.max(min, Math.min(max, v)));
+  return { x: clamp(cur.x + cur.width - width, workArea.x, workArea.x + workArea.width - width), y: clamp(cur.y, workArea.y, workArea.y + workArea.height - height), width, height };
+}
+
+/** Chiều rộng trang báo: hẹp hơn POPUP_W khi thanh ghi thu nhỏ */
+export function popupWidth(raw: unknown): number {
+  return typeof raw === 'number' && Number.isFinite(raw) ? Math.min(POPUP_W, Math.max(MIN_W, Math.ceil(raw))) : POPUP_W;
 }
 
 /** Chiều cao trang popup báo; sai kiểu thì giữ mặc định, quá giới hạn thì kẹp lại */
@@ -49,9 +62,9 @@ export function parsePopupView(raw: unknown): PopupView | null {
   const title = str(c.title, 120).trim();
   if (c.kind === 'card') {
     const app = str(c.app, 80).trim(); if (!app && !title) return null;
-    return { kind: 'card', app, title, start: str(c.start, 10), people: count(c.people), always: c.always === true && !!app, theme };
+    return { kind: 'card', app, title, start: str(c.start, 10), people: count(c.people), always: c.always === true && !!app, checked: c.checked === true, theme };
   }
-  if (c.kind === 'bar') return { kind: 'bar', title, other: str(c.other, 10), quiet: c.quiet === true, remind: c.remind === true, end: str(c.end, 80).trim(), theme };
+  if (c.kind === 'bar') return { kind: 'bar', title, other: str(c.other, 10), quiet: c.quiet === true, remind: c.remind === true, end: str(c.end, 80).trim(), warn: c.warn === 'zero' || c.warn === 'quiet' ? c.warn : '', theme };
   return null;
 }
 export function parsePopupLive(raw: unknown): PopupLive | null {
@@ -80,7 +93,8 @@ export function autoHideTimer(ms: number, onHide: () => void) {
 
 /* ---------- Cửa sổ ---------- */
 let win: BrowserWindow | null = null;
-let opts: { url: string; preload: string; onTimeout: () => void } | null = null;
+interface PopupOpts { url: string; preload: string; onTimeout: () => void; onCard?: (shown: boolean) => void }
+let opts: PopupOpts | null = null;
 let loaded = false;
 let card: PopupView | null = null;
 // Đã gửi nội dung, chờ trang báo chiều cao để đặt vị trí rồi mới hiện
@@ -90,15 +104,26 @@ let leaveTimer: ReturnType<typeof setTimeout> | null = null;
 let area: Rect | null = null;
 const timer = autoHideTimer(AUTO_HIDE_MS, () => { hidePopup(); opts?.onTimeout(); });
 
-/** Gọi một lần sau app ready: địa chỉ popup.html và preload; onTimeout: thẻ vừa tự ẩn. Cửa sổ chỉ tạo khi hiện lần đầu */
-export function setupMeetingPopup(o: { url: string; preload: string; onTimeout: () => void }) { opts = o; }
+// Khung đặt lần gần nhất; cửa sổ ở chỗ khác nghĩa là người dùng đã kéo nó
+let placed: Rect | null = null;
+let moved = false;
+
+/** Gọi một lần sau app ready: địa chỉ popup.html và preload; onTimeout: thẻ vừa tự ẩn; onCard: thẻ mời ghi vừa hiện hay vừa hết.
+    Cửa sổ chỉ tạo khi hiện lần đầu */
+export function setupMeetingPopup(o: PopupOpts) { opts = o; }
+/** Thẻ mời ghi đang chờ trả lời (không tính thanh ghi gọn) */
+export const popupCardShown = () => cardShown;
+let cardShown = false;
+function setCardShown(on: boolean) { if (cardShown === on) return; cardShown = on; opts?.onCard?.(on); }
 
 function ensureWindow() {
   if (win && !win.isDestroyed()) return win;
   if (!opts) return null;
   const IS_MAC = process.platform === 'darwin';
   win = new BrowserWindow({
-    width: POPUP_W, height: DEFAULT_H, show: false, frame: false, resizable: false, movable: false,
+    width: POPUP_W, height: DEFAULT_H, show: false, frame: false, resizable: false,
+    // Chỉ thanh ghi gọn có vùng kéo (-webkit-app-region trong src/popup/popup.css)
+    movable: true,
     minimizable: false, maximizable: false, fullscreenable: false, skipTaskbar: true,
     transparent: true, backgroundColor: '#00000000', hasShadow: false,
     alwaysOnTop: true,
@@ -144,15 +169,21 @@ export function showPopup(raw: unknown) {
   // Đang hiện thì ở lại màn hình đó: thẻ đổi tại chỗ thành thanh ghi, thanh ghi không nhảy theo con trỏ
   card = c; waitingSize = true; area = w.isVisible() ? screen.getDisplayMatching(w.getBounds()).workArea : activeWorkArea();
   if (c.kind === 'bar') timer.stop();
+  // Thẻ mới, hay cửa sổ vừa hiện lại: về góc phải trên
+  if (c.kind === 'card' || !w.isVisible()) { placed = null; moved = false; }
+  setCardShown(c.kind === 'card');
   if (loaded) send();
   return true;
 }
 
-/** Trang popup báo chiều cao thật sau khi vẽ: đặt lại khung, lần đầu sau showPopup thì hiện */
-export function popupResize(raw: unknown) {
+/** Trang popup báo chiều cao và chiều rộng thật sau khi vẽ: đặt lại khung, lần đầu sau showPopup thì hiện */
+export function popupResize(rawH: unknown, rawW?: unknown) {
   if (!win || win.isDestroyed()) return;
-  const b = popupBounds(area ?? activeWorkArea(), { width: POPUP_W, height: popupHeight(raw) });
-  win.setBounds(b);
+  const size = { width: popupWidth(rawW), height: popupHeight(rawH) }; const cur = win.getBounds();
+  // Lệch 1-2px là do hệ điều hành làm tròn, không phải người dùng kéo
+  if (placed && (Math.abs(cur.x - placed.x) > 2 || Math.abs(cur.y - placed.y) > 2)) moved = true;
+  placed = moved ? movedBounds(screen.getDisplayMatching(cur).workArea, cur, size) : popupBounds(area ?? activeWorkArea(), size);
+  win.setBounds(placed);
   if (!waitingSize || !card) return;
   waitingSize = false;
   win.showInactive();
@@ -166,14 +197,14 @@ export function popupLive(raw: unknown) {
 }
 
 /** Đã bấm Ghi lại: giữ thẻ đứng yên tới khi thanh ghi gọn thay vào hoặc cửa sổ chính báo ẩn */
-export function popupHold() { timer.stop(); }
+export function popupHold() { timer.stop(); setCardShown(false); }
 
 /** Rê chuột vào thẻ thì tạm dừng tự ẩn, rời ra thì đếm lại */
 export function popupHover(on: unknown) { timer.hover(on === true); }
 
 /** Ẩn thẻ: trang popup mờ ra rồi mới ẩn cửa sổ */
 export function hidePopup() {
-  timer.stop(); card = null; waitingSize = false;
+  timer.stop(); card = null; waitingSize = false; setCardShown(false);
   if (!win || win.isDestroyed() || !win.isVisible() || leaveTimer) return;
   win.webContents.send('tawny:popup-leave');
   const w = win;
@@ -185,7 +216,7 @@ export function isPopupSender(wc: WebContents) { return !!win && !win.isDestroye
 
 /** Cửa sổ chính đóng hẳn: huỷ popup để app thoát được khi đóng cửa sổ cuối (Windows, Linux) */
 export function destroyPopup() {
-  timer.stop(); card = null; waitingSize = false;
+  timer.stop(); card = null; waitingSize = false; setCardShown(false);
   if (leaveTimer) { clearTimeout(leaveTimer); leaveTimer = null; }
   if (win && !win.isDestroyed()) win.destroy();
   win = null;

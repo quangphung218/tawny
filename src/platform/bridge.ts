@@ -96,11 +96,12 @@ export interface ShortcutState { accelerator: string | null; registered: boolean
 export type ShortcutResult = { ok: true; accelerator: string | null } | { ok: false; error: string; accelerator: string | null };
 
 /** Nội dung cửa sổ nổi (#288, electron/meeting-popup.ts, trang popup.html).
-    card: thẻ khi vào họp. app rỗng: chỉ có lịch; title, start, people: cuộc họp trong lịch, rỗng khi không khớp; always: có lựa chọn Luôn ghi.
-    bar: thanh ghi gọn. other, quiet: kênh Người khác (recording/sources.ts); remind: nhắc báo mọi người; end: app họp vừa tắt micro, hỏi kết thúc. */
+    card: thẻ khi vào họp. app rỗng: chỉ có lịch; title, start, people: cuộc họp trong lịch, rỗng khi không khớp; always: có lựa chọn Luôn ghi; checked: đang chọn.
+    bar: thanh ghi gọn. other, quiet: kênh Người khác (recording/sources.ts); remind: nhắc báo mọi người; end: app họp vừa tắt micro, hỏi kết thúc;
+    warn: micro im lặng tuyệt đối ('zero') hay gần như im lặng ('quiet'). */
 export type PopupView =
-  | { kind: 'card'; app: string; title: string; start: string; people: number; always: boolean; theme: 'light' | 'dark' }
-  | { kind: 'bar'; title: string; other: string; quiet: boolean; remind: boolean; end: string; theme: 'light' | 'dark' };
+  | { kind: 'card'; app: string; title: string; start: string; people: number; always: boolean; checked: boolean; theme: 'light' | 'dark' }
+  | { kind: 'bar'; title: string; other: string; quiet: boolean; remind: boolean; end: string; warn: string; theme: 'light' | 'dark' };
 /** Đồng hồ và mức âm (0..1) của thanh ghi gọn, gửi 8 lần mỗi giây */
 export interface PopupLive { seconds: number; paused: boolean; mic: number; sys: number }
 /** Chữ của thông báo macOS thay cho thẻ nổi */

@@ -7,7 +7,7 @@ import { recCfg } from '../../src/config/recording';
 import { rec, replaceState, state } from '../../src/core/state';
 import { blankNote } from '../../src/data/query';
 import { fresh } from '../../src/data/store';
-import { det, END_ASK_MS, meet, shortApp, syncMeetingWatch } from '../../src/detect';
+import { det, detectCheck, END_ASK_MS, meet, shortApp, syncMeetingWatch } from '../../src/detect';
 import type { MeetingWatchEvent, PopupAction, PopupView } from '../../src/platform/bridge';
 import { proc } from '../../src/processing';
 import { media, recStop, recTogglePause, startCapture } from '../../src/recording/capture';
@@ -49,7 +49,7 @@ beforeEach(async () => {
   Object.assign(media, { stream: null, display: null, recorder: null, chunks: [], ctx: null, analyser: null });
   Object.assign(proc, { noteId: null, stage: '', detail: '' });
   clearInterval(det.barTimer);
-  Object.assign(det, { card: null, seen: new Set(), auto: new Set(), loose: new Set(), calAt: new Map(), endTimer: null, popup: false, hold: false, bar: null, end: '', barKey: '', barTimer: null });
+  Object.assign(det, { card: null, seen: new Set(), auto: new Set(), loose: new Set(), calAt: new Map(), skip: new Map(), next: null, endTimer: null, popup: false, hold: false, bar: null, end: '', barKey: '', barTimer: null });
   Object.assign(meet, { on: false, status: 'off', apps: new Set(), left: new Map() }); view = null;
   installMedia({ 'default': 0.05 });
   await listMics();
@@ -160,6 +160,81 @@ describe('app họp nhả micro khi đang ghi', () => {
     const n = await startRec(); n.meetApp = 'Google Meet';
     mic(CHROME); mic(); await vi.advanceTimersByTimeAsync(END_ASK_MS);
     expect(asking()).toBe('Google Meet');
+  });
+});
+
+describe('hai cuộc họp liền nhau, chưa trả lời câu hỏi kết thúc', () => {
+  const MIN = 60_000; let shownCards: any[] = [];
+  const cal = (id: string, start: string, end: string) => { const n: any = { ...blankNote('Họp ' + id), id, start, end, calendar: true }; state.notes.push(n); return n; };
+  /** A đang ghi, người dùng rời A và không trả lời; sau `gap` ms app bật micro lại */
+  async function leaveAndJoin(gap: number, choice: 'ask' | 'always', withB = true) {
+    // fresh() có sẵn cuộc họp mẫu trong lịch hôm nay
+    state.notes.length = 0; freezeTime(); state.settings.calendars = { macos: true }; recCfg().precheck = false; recCfg().source = 'mic'; recCfg().silenceMin = 0; shownCards = [];
+    const show = (window as any).tawny.popup.show; (window as any).tawny.popup.show = (v: PopupView) => { if (v.kind === 'card') shownCards.push(v); show(v); };
+    setMeetChoice('Zoom', choice);
+    const a = cal('a', '13:42', '13:50'); const b = withB ? cal('b', '13:52', '14:30') : null;
+    mic('Zoom'); if (choice === 'ask') act('rec'); await vi.advanceTimersByTimeAsync(5 * MIN);
+    expect(rec.noteId).toBe('a');
+    mic(); await vi.advanceTimersByTimeAsync(gap); expect(asking()).toBe('Zoom');
+    mic('Zoom'); await vi.advanceTimersByTimeAsync(5000); shownCards = [];
+    return { a, b };
+  }
+
+  for (const choice of ['ask', 'always'] as const) it(`${choice}: vào cuộc họp B thì câu hỏi ở lại; Dừng ghi thì B được ${choice === 'ask' ? 'hỏi' : 'tự ghi'}, A có bản ghi riêng`, async () => {
+    const { a } = await leaveAndJoin(3 * MIN, choice);
+    expect(asking()).toBe('Zoom'); expect(rec.noteId).toBe('a');
+    state.settings.autoEnhance = true; act('stop'); await vi.advanceTimersByTimeAsync(3000);
+    expect(a.audio).toBeTruthy();
+    if (choice === 'ask') { expect(rec.active).toBe(false); expect(shownCards).toMatchObject([{ title: 'Họp b' }]); }
+    else { expect(shownCards).toEqual([]); expect(rec.active).toBe(true); expect(rec.noteId).toBe('b'); }
+  });
+
+  it('B không có trong lịch: dừng A thì có thẻ cho cuộc gọi mới, không mang tên A', async () => {
+    await leaveAndJoin(3 * MIN, 'ask', false); act('stop'); await vi.advanceTimersByTimeAsync(3000);
+    expect(shownCards).toMatchObject([{ app: 'Zoom', title: '' }]);
+  });
+
+  it('vào B trong vòng 2 phút: lịch cho ra ghi chú khác nên câu hỏi vẫn ở lại', async () => {
+    await leaveAndJoin(MIN, 'ask'); expect(asking()).toBe('Zoom');
+    act('stop'); await vi.advanceTimersByTimeAsync(3000); expect(shownCards).toMatchObject([{ title: 'Họp b' }]);
+  });
+
+  it('quay lại chính cuộc họp A trong 2 phút: câu hỏi mất, dừng ghi xong không hỏi thêm', async () => {
+    await leaveAndJoin(MIN, 'ask', false); expect(asking()).toBe(''); expect(rec.active).toBe(true);
+    act('stop'); await vi.advanceTimersByTimeAsync(3000); expect(shownCards).toEqual([]);
+  });
+
+  it('Ghi tiếp: người dùng muốn ghi chung, dừng A thì không hỏi nữa', async () => {
+    await leaveAndJoin(3 * MIN, 'ask', false); act('keep'); expect(asking()).toBe(''); expect(rec.active).toBe(true);
+    act('stop'); await vi.advanceTimersByTimeAsync(3000); expect(shownCards).toEqual([]);
+  });
+
+  it('rời luôn B trước khi dừng: dừng A thì không hỏi', async () => {
+    await leaveAndJoin(3 * MIN, 'ask', false); mic(); await vi.advanceTimersByTimeAsync(100);
+    act('stop'); await vi.advanceTimersByTimeAsync(3000); expect(shownCards).toEqual([]);
+  });
+
+  it('rời B rồi vào lại B trong 2 phút: câu hỏi vẫn ở lại, dừng A thì hỏi cho B', async () => {
+    await leaveAndJoin(3 * MIN, 'ask', false); mic(); await vi.advanceTimersByTimeAsync(MIN); mic('Zoom'); await vi.advanceTimersByTimeAsync(100);
+    expect(asking()).toBe('Zoom');
+    act('stop'); await vi.advanceTimersByTimeAsync(3000); expect(shownCards).toHaveLength(1);
+  });
+
+  it('bản ghi A đang lưu thì chờ; lưu hỏng vẫn không hỏi lại cho A', async () => {
+    await leaveAndJoin(3 * MIN, 'ask', false); vi.setSystemTime(new Date('2026-10-02T13:49:00'));
+    let fail!: () => void; const { AudioDB } = await import('../../src/data/audio-db');
+    const put = vi.spyOn(AudioDB, 'put').mockImplementation(((id: string) => (id.startsWith('pending') ? Promise.resolve() : new Promise((_r, no) => { fail = () => no(new Error('đầy')); }))) as any);
+    vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {});
+    act('stop'); await vi.advanceTimersByTimeAsync(100); detectCheck(); await vi.advanceTimersByTimeAsync(3000); expect(shownCards).toEqual([]);
+    fail(); await vi.advanceTimersByTimeAsync(3000); put.mockRestore();
+    expect(shownCards).toMatchObject([{ app: 'Zoom', title: '' }]);
+  });
+
+  it('ghi từ Trang chủ rồi mới vào họp, tự dừng khi còn trong họp: không hỏi ghi lại', async () => {
+    state.notes.length = 0; await startRec(); shownCards = [];
+    const show = (window as any).tawny.popup.show; (window as any).tawny.popup.show = (v: PopupView) => { if (v.kind === 'card') shownCards.push(v); show(v); };
+    mic('Zoom'); await vi.advanceTimersByTimeAsync(5000); recStop({ silentReview: true }); await vi.advanceTimersByTimeAsync(3000);
+    expect(shownCards).toEqual([]);
   });
 });
 

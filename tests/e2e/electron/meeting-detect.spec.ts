@@ -75,8 +75,8 @@ const mainVisible = async () => (await windows()).main.map(w => w.visible);
 const timer = (p: Page) => p.locator('[data-timer]');
 /** Mọi chữ của thẻ trên một dòng và không bị cắt; ngoại lệ: tên cuộc họp dài cắt bằng dấu … */
 async function expectOneLine(p: Page) {
-  const bad = await p.locator('.popup-card').evaluate(card => [...card.querySelectorAll<HTMLElement>('strong, .popup-sub, .popup-solo, button, .popup-always > span:last-child, .rec-meter')]
-    .filter(el => { const r = document.createRange(); r.selectNodeContents(el); const lines = new Set([...r.getClientRects()].filter(c => c.width > 1 && c.height > 8).map(c => Math.round(c.bottom / 12))); const b = el.getBoundingClientRect(), c = card.getBoundingClientRect(); return lines.size > 1 || el.scrollWidth > el.clientWidth + 1 || b.right > c.right - 12 || b.left < c.left; })
+  const bad = await p.locator('.popup-card').evaluate(card => [...card.querySelectorAll<HTMLElement>('strong, .popup-sub, .popup-solo, .popup-paused, button, .popup-always > span:last-child, .rec-meter')]
+    .filter(el => el.offsetParent).filter(el => { const r = document.createRange(); r.selectNodeContents(el); const ys = [...r.getClientRects()].filter(c => c.width > 1 && c.height > 8).map(c => (c.top + c.bottom) / 2); const b = el.getBoundingClientRect(), c = card.getBoundingClientRect(); return Math.max(...ys) - Math.min(...ys) > 10 || el.scrollWidth > el.clientWidth + 1 || b.right > c.right - 12 || b.left < c.left; })
     .map(el => `${el.className || el.tagName}: ${el.textContent}`));
   expect(bad).toEqual([]);
   expect(await p.locator('.popup-card').evaluate(el => (el as HTMLElement).offsetWidth)).toBe(380);
@@ -157,6 +157,21 @@ test('Ghi lại khi cửa sổ chính ẩn: ghi trong 2 giây, thanh gọn ở �
   // Quá 10 giây tự ẩn của thẻ: thanh gọn vẫn còn
   expect(await popupVisible()).toBe(true);
   await expectOneLine(p); await shots(p, 'bar');
+  // Tạm dừng: có chữ thay cho mức âm
+  await page.evaluate(() => { document.querySelector<HTMLElement>('[data-action="rec-toggle-pause"]')!.click(); });
+  await expect(p.locator('.popup-paused')).toBeVisible(); await expect(p.locator('.popup-paused')).toHaveText('Paused'); await expect(p.locator('.rec-meter').first()).toBeHidden();
+  await expectOneLine(p); await shots(p, 'bar-paused');
+  await page.evaluate(() => { document.querySelector<HTMLElement>('[data-action="rec-toggle-pause"]')!.click(); });
+  await expect(p.locator('.popup-paused')).toBeHidden();
+  // Thu gọn: cửa sổ hẹp lại, mép phải đứng yên. Kéo đi chỗ khác (đặt lại khung thay cho chuột) rồi mở rộng: không nhảy về góc
+  const right = (b: Win['bounds']) => b.x + b.width;
+  await p.locator('[data-size]').click();
+  await expect.poll(async () => (await windows()).popup[0].bounds.width).toBeLessThan(260);
+  expect(right((await windows()).popup[0].bounds)).toBe(right(at)); await shots(p, 'bar-mini');
+  await run!.app.evaluate(({ BrowserWindow }) => { const w = BrowserWindow.getAllWindows().find(x => x.webContents.getURL().endsWith('popup.html'))!; const b = w.getBounds(); w.setBounds({ ...b, x: b.x - 200, y: b.y + 150 }); });
+  await p.locator('[data-size]').click();
+  await expect.poll(async () => (await windows()).popup[0].bounds.width).toBe(at.width);
+  const dragged = (await windows()).popup[0].bounds; expect([right(dragged), dragged.y]).toEqual([right(at) - 200, at.y + 150]);
 
   micUsers([]); const t1 = Date.now();
   await expect(p.locator('.popup-end strong')).toHaveText('Did the meeting end?', { timeout: 6000 });
@@ -225,6 +240,38 @@ test('renderer crash khi đang ghi: thanh ghi gọn ẩn, không còn báo đang
     w.reload = () => {}; w.webContents.forcefullyCrashRenderer();
   });
   await expect.poll(popupVisible, { timeout: 5000 }).toBe(false);
+});
+
+test('micro im lặng: thanh ghi gọn báo khi cửa sổ chính ẩn; chữ chỉ ghi micro không bị cắt, cả sau 1 giờ', async () => {
+  test.setTimeout(90_000);
+  const { page } = await open({ ready: true, settings: { detect: { choices: { Zoom: 'always' } } } });
+  await page.evaluate(() => { const md = navigator.mediaDevices, g = md.getUserMedia.bind(md); (window as any).__streams = []; md.getUserMedia = async c => { const s = await g(c); (window as any).__streams.push(s); return s; }; });
+  await hideMain(); micUsers(ZOOM);
+  const p = await popup(); await expect(p.locator('.popup-solo')).toHaveText('Only your voice');
+  await p.evaluate(() => { document.querySelector('[data-timer]')!.textContent = '1:00:00'; }); await expectOneLine(p);
+  await shots(p, 'bar-solo');
+  await p.locator('[data-size]').click(); await expect(p.locator('.is-mini')).toBeVisible();
+  // Tắt track: Chromium gửi toàn số 0 như micro bị tắt tiếng. Thanh đang thu gọn thì tự mở ra
+  const mute = (on: boolean) => page.evaluate(v => { (window as any).__streams.flatMap((s: MediaStream) => s.getAudioTracks()).forEach((t: MediaStreamTrack) => { t.enabled = !v; }); }, on);
+  await mute(true);
+  await expect(p.locator('.popup-warn')).toHaveText('The microphone is sending pure silence', { timeout: 5000 });
+  expect(await mainVisible()).toEqual([false]); await expectOneLine(p); await shots(p, 'bar-silent');
+  await mute(false); await expect(p.locator('.popup-warn')).toHaveCount(0, { timeout: 5000 });
+});
+
+test('thẻ dùng được bằng bàn phím: phím đóng thẻ chỉ có khi thẻ hiện; tick Luôn ghi rồi chờ thì ghi', async () => {
+  test.setTimeout(90_000);
+  const KEY = 'CommandOrControl+Alt+Shift+X';
+  const held = () => run!.app.evaluate(({ globalShortcut }, k) => globalShortcut.isRegistered(k), KEY);
+  const { page } = await open({ ready: true });
+  expect(await held()).toBe(false);
+  micUsers(ZOOM); const p = await popup(); await expect.poll(held).toBe(true);
+  await p.locator('.popup-always').click();
+  await expect.poll(async () => (await settingsOf(page)).detect.choices).toEqual({ Zoom: 'always' });
+  // Rê chuột (do bấm) giữ thẻ lại: đưa chuột ra để đếm 10 giây
+  await p.evaluate(() => document.getElementById('popup-root')!.dispatchEvent(new MouseEvent('mouseleave')));
+  await expect(timer(p)).toBeVisible({ timeout: 15_000 });
+  expect(await held()).toBe(false);
 });
 
 test('thẻ tự ẩn sau 10 giây, rê chuột thì ở lại; tới giờ họp có thẻ cả khi cửa sổ chính ẩn', async () => {

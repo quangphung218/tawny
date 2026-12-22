@@ -441,7 +441,9 @@ Prototype có 7 mục ở thanh bên. App chỉ giữ Trang chủ, Ghi chú, Vi�
 Cửa sổ nổi dùng `electron/meeting-popup.ts` và trang `popup.html` (`src/popup/main.ts`, preload `electron/popup-preload.ts`). Cửa sổ có hai nội dung: thẻ mời ghi và thanh ghi gọn (#288). Thẻ rộng 380px, nằm ở góc phải trên vùng làm việc của màn hình đang có con trỏ chuột. Khi đổi nội dung, cửa sổ ở lại màn hình đó. Cửa sổ nằm trong 75% phía trên của màn hình.
 
 - Cửa sổ có `type: 'panel'` trên macOS, không viền, trong suốt, `alwaysOnTop` mức `floating`. Cửa sổ hiện ở mọi Space, kể cả app toàn màn hình.
-- Cửa sổ không nhận focus: `showInactive()` và `focusable: false`. Vì vậy trang không có phím tắt.
+- Cửa sổ không nhận focus: `showInactive()` và `focusable: false`. Vì vậy phím tắt của thẻ là phím toàn cục, chỉ có khi thẻ hiện (`onCard`). Phím ghi là Ghi lại, ⌘⌥⇧X (`CARD_DISMISS_ACCELERATOR`) là Bỏ qua.
+- Thanh ghi gọn kéo đi được (`-webkit-app-region: drag`) và thu gọn được. Khi đổi cỡ, thanh giữ góc phải trên ở chỗ người dùng đã kéo tới (`movedBounds`). Thẻ mới về lại góc phải trên màn hình.
+- Câu hỏi kết thúc và cảnh báo micro im lặng (`warn`) tự mở rộng thanh đang thu gọn.
 - `setContentProtection(true)` bỏ cửa sổ khỏi ảnh chụp và chia sẻ màn hình. Trên macOS mới, app chụp bằng ScreenCaptureKit vẫn có thể thấy cửa sổ.
 - Bản desktop không vẽ thẻ trong cửa sổ chính. Bản web không có cửa sổ nổi nên giữ thẻ trong trang của prototype.
 - Thẻ tự ẩn sau 10 giây (`AUTO_HIDE_MS`). Khi rê chuột vào thẻ, thẻ dừng đếm. Thanh ghi gọn không tự ẩn.
@@ -452,7 +454,8 @@ Renderer (`src/detect/index.ts`) quyết định khi nào hỏi:
 1. App họp bật micro: `calMeetingFor` tìm cuộc họp trong lịch, từ 10 phút trước giờ bắt đầu tới giờ kết thúc. Sự kiện có link của app khác thì không khớp.
 2. Cuộc họp trong lịch bắt đầu: `detectCheck` chạy mỗi 15 giây, kể cả khi cửa sổ chính ẩn. Thẻ hiện trong 10 phút đầu.
 3. Mỗi cuộc họp chỉ hỏi một lần. Thẻ theo lịch hết giờ mà chưa ai trả lời thì không tính là đã hỏi. Khi đó app bật micro sẽ hỏi thêm một lần.
-4. App nhả rồi lấy lại micro trong 2 phút (`REJOIN_MS`) thì vẫn là cuộc họp cũ.
+4. App nhả rồi lấy lại micro trong 2 phút (`REJOIN_MS`) thì vẫn là cuộc họp cũ. Quá mốc đó là cuộc gọi mới: cuộc họp đã ghi hoặc đã Bỏ qua không chặn cuộc gọi này.
+5. Thẻ tự ẩn khi app đang đặt Luôn ghi và còn giữ micro thì app ghi luôn (`alwaysNow`).
 
 Lựa chọn nằm ở `settings.detect.choices` (`src/config/detect.ts`), theo tên app hoặc `calendar`:
 
@@ -474,6 +477,11 @@ Nếu `settings.detect.popup` là `false`, app hỏi bằng thông báo macOS (`
 
 Khi đang ghi mà không còn app họp nào giữ micro, app chờ 3 giây (`END_ASK_MS`). Sau đó thanh ghi gọn hỏi "Cuộc họp đã kết thúc?". App không tự dừng. Câu hỏi hiện cả với bản ghi bắt đầu từ chỗ khác, và cả khi thẻ nổi tắt. App đặt Không ghi thì không tính.
 
+Khi đang hỏi mà app họp bật lại micro, có hai trường hợp:
+
+- Cùng cuộc họp (trong `REJOIN_MS` và lịch không cho ra ghi chú khác): câu hỏi mất.
+- Cuộc họp khác: câu hỏi ở lại. Khi bản ghi dừng và app vẫn giữ micro, app hỏi hoặc tự ghi cuộc họp mới (`startNextMeeting`).
+
 ### Tự dừng ghi
 
 Renderer tự dừng ghi (như bấm Dừng ghi) và báo lý do bằng toast. App không hiện thẻ hay hộp hỏi. Các trường hợp tự dừng:
@@ -491,12 +499,12 @@ Renderer tự dừng ghi (như bấm Dừng ghi) và báo lý do bằng toast. A
 | --- | --- | --- | --- |
 | `tawny:rec-state` | cửa sổ chính → chính | `{ active, paused, seconds, title }` | `window.tawny.tray.state` |
 | `tawny:tray-action` | chính → cửa sổ chính | `'start'`, `'stop'` | `window.tawny.tray.onAction` |
-| `tawny:popup-show` | cửa sổ chính → chính | thẻ `{ kind: 'card', app, title, start, people, always }` hoặc thanh ghi `{ kind: 'bar', title, other, quiet, remind, end }`, kèm `theme` | `window.tawny.popup.show` |
+| `tawny:popup-show` | cửa sổ chính → chính | thẻ `{ kind: 'card', app, title, start, people, always, checked }` hoặc thanh ghi `{ kind: 'bar', title, other, quiet, remind, end, warn }`, kèm `theme` | `window.tawny.popup.show` |
 | `tawny:popup-live` | cửa sổ chính → chính → popup | `{ seconds, paused, mic, sys }`, 8 lần mỗi giây | `window.tawny.popup.live`, `window.tawnyPopup.onLive` |
 | `tawny:popup-notice`, `tawny:popup-main` | cửa sổ chính → chính | chữ của thông báo macOS; hiện cửa sổ chính | `window.tawny.popup.notify`, `openMain` |
 | `tawny:popup-hide` | cửa sổ chính → chính | | `window.tawny.popup.hide` |
 | `tawny:popup-show`, `tawny:popup-leave` | chính → popup | thẻ cần vẽ; sắp ẩn (chạy hiệu ứng mờ ra) | `window.tawnyPopup.onShow`, `onLeave` |
-| `tawny:popup-size`, `tawny:popup-hover`, `tawny:popup-act` | popup → chính | chiều cao thật; rê chuột; `'rec'`, `'dismiss'`, `'always'`, `'ask'`, `'stop'`, `'keep'` | `window.tawnyPopup.resize`, `hover`, `act` |
+| `tawny:popup-size`, `tawny:popup-hover`, `tawny:popup-act` | popup → chính | chiều cao và chiều rộng thật; rê chuột; `'rec'`, `'dismiss'`, `'always'`, `'ask'`, `'stop'`, `'keep'` | `window.tawnyPopup.resize`, `hover`, `act` |
 | `tawny:popup-action` | chính → cửa sổ chính | nút ở trên, thêm `'timeout'` (thẻ tự ẩn) và `'fallback'` (thông báo macOS không hiện được) | `window.tawny.popup.onAction` |
 | `tawny:power` | chính → cửa sổ chính | `'suspend'`, `'resume'` | `window.tawny.power.onEvent` |
 | `tawny:md-folder` | cửa sổ chính → chính | `pick`, `state`, `sync` (ghi chú kèm hash; lượt hai kèm nội dung các file chính trả về trong `need`; ghi async, không chặn tiến trình chính, #216; tối đa 8 file cùng lúc, rename theo thứ tự ghi chú, #291), `wipe`, `stop` (tắt: lần ghi đang chạy dừng) | `window.tawny.mdFolder` |

@@ -9,7 +9,7 @@ html, body.popup-body { height: auto; background: transparent; }
 body.popup-body { padding: 8px 14px 14px 8px; overflow: hidden; transition: none; user-select: none; -webkit-user-select: none; }
 
 .popup-card {
-  display: grid; gap: var(--s3); padding: var(--s4);
+  width: 380px; display: grid; gap: var(--s3); padding: var(--s4);
   background: var(--surface); color: var(--ink);
   border: var(--bw) solid var(--outline); border-radius: var(--r-card); box-shadow: var(--hard-overlay);
   animation: popup-in var(--t-slow) var(--ease-out) both;
@@ -31,14 +31,28 @@ body.popup-body { padding: 8px 14px 14px 8px; overflow: hidden; transition: none
 .popup-time i { display: block; height: 100%; background: var(--brand); transform-origin: left; animation: popup-time 10s linear forwards; }
 .popup-card.is-held .popup-time i { animation: none; }
 
-.popup-bar { gap: var(--s2); padding: var(--s3) var(--s4); }
+/* Kéo thanh ghi đi chỗ khác. Vùng kéo không nhận chuột nên các nút phải tách ra */
+.popup-bar { gap: var(--s2); padding: var(--s3) var(--s4); -webkit-app-region: drag; }
+.popup-bar button { -webkit-app-region: no-drag; }
+.popup-bar.is-mini { width: max-content; padding: var(--s2) var(--s2) var(--s2) var(--s4); }
+.popup-top { display: flex; align-items: center; gap: var(--s2); min-width: 0; min-height: 24px; }
+.popup-name { flex: 1; }
+.popup-card .popup-size.btn-icon.btn-sm { width: 24px; height: 24px; min-height: 24px; }
+.popup-size .icon { transform: rotate(-90deg); }
+.is-mini .popup-size .icon { transform: rotate(90deg); }
 .popup-rec { display: flex; align-items: center; gap: var(--s2); min-width: 0; white-space: nowrap; }
 .popup-dot { flex: none; width: 12px; height: 12px; border-radius: 50%; background: var(--danger); }
 .popup-bar.is-paused .popup-dot { background: var(--ink-3); }
+/* Tạm dừng: chữ thay cho mức âm, không chỉ đổi màu chấm */
+.popup-paused { display: none; font-size: 13px; font-weight: 700; }
+.popup-bar.is-paused .popup-paused { display: inline; }
+.popup-bar.is-paused :is(.rec-meter, .popup-solo) { display: none; }
 .popup-timer { font-weight: 700; font-variant-numeric: tabular-nums; }
 .popup-solo { overflow: hidden; text-overflow: ellipsis; color: var(--ink-2); font-size: 13px; font-weight: 700; }
 .popup-rec .btn { margin-left: auto; flex: none; }
 .popup-remind { display: flex; align-items: center; gap: var(--s2); margin: 0; }
+.popup-warn { color: var(--ink); font-weight: 700; }
+.popup-warn .icon { flex: none; color: var(--danger); }
 .popup-end { display: grid; min-width: 0; gap: var(--s1); padding-top: var(--s2); border-top: 1px dashed var(--line-strong); }
 .popup-end .popup-actions { margin-top: var(--s1); }
 /* Hai thanh mức âm như trên thanh ghi trong ghi chú (screen-recording.css, screens.css); trang popup không nạp hai file đó */

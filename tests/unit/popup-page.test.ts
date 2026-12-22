@@ -8,9 +8,9 @@ const { mountPopup } = await import('../../src/popup/main');
 
 type Card = Extract<PopupView, { kind: 'card' }>;
 type Bar = Extract<PopupView, { kind: 'bar' }>;
-const MEET: Card = { kind: 'card', app: 'Google Meet', title: 'Sprint review', start: '10:30', people: 4, always: true, theme: 'light' };
-const LOOSE: Card = { kind: 'card', app: 'Google Chrome', title: '', start: '', people: 0, always: false, theme: 'dark' };
-const BAR: Bar = { kind: 'bar', title: 'Google Meet · Sprint review', other: 'on', quiet: false, remind: false, end: '', theme: 'light' };
+const MEET: Card = { kind: 'card', app: 'Google Meet', title: 'Sprint review', start: '10:30', people: 4, always: true, checked: false, theme: 'light' };
+const LOOSE: Card = { kind: 'card', app: 'Google Chrome', title: '', start: '', people: 0, always: false, checked: false, theme: 'dark' };
+const BAR: Bar = { kind: 'bar', title: 'Google Meet · Sprint review', other: 'on', quiet: false, remind: false, end: '', warn: '', theme: 'light' };
 
 function setup() {
   document.body.innerHTML = '<div id="popup-root"></div>';
@@ -118,8 +118,8 @@ describe('thanh ghi gọn', () => {
   it('không thu được người khác: không vẽ thanh Người khác, ghi rõ chỉ có giọng bạn; không có nút phụ đề', () => {
     const { root, show } = setup(); show({ ...BAR, other: 'off' });
     expect([...root.querySelectorAll('.rec-meter')].map(m => m.textContent!.trim())).toEqual(['You']);
-    expect(text(root, '.popup-solo')).toBe('Only your voice is recorded');
-    expect(labels(root)).toEqual(['Stop recording']);
+    expect(text(root, '.popup-solo')).toBe('Only your voice');
+    expect(labels(root)).toEqual(['Collapse', 'Stop recording']);
   });
 
   it('nhắc báo mọi người khi remind', () => {
@@ -148,6 +148,52 @@ describe('thanh ghi gọn', () => {
     expect(root.firstElementChild!.classList.contains('is-in-place')).toBe(false);
     show(BAR);
     expect(root.firstElementChild!.classList.contains('is-in-place')).toBe(true);
+  });
+});
+
+describe('thanh ghi gọn: báo đủ trạng thái, thu gọn được (vòng sửa 1)', () => {
+  it('tạm dừng có chữ, không chỉ đổi màu; chạy tiếp thì bỏ', () => {
+    const { root, show, live } = setup(); show(BAR);
+    expect(text(root, '.popup-paused')).toBe('Paused');
+    live({ seconds: 5, paused: true, mic: 0, sys: 0 }); expect(root.firstElementChild!.classList.contains('is-paused')).toBe(true);
+    live({ seconds: 5, paused: false, mic: 0, sys: 0 }); expect(root.firstElementChild!.classList.contains('is-paused')).toBe(false);
+    show({ ...BAR, locale: 'vi' }); expect(text(root, '.popup-paused')).toBe('Tạm dừng');
+  });
+
+  it('micro im lặng: một dòng cảnh báo thay cho dòng nhắc; đang hỏi kết thúc thì không', () => {
+    const { root, show } = setup();
+    show({ ...BAR, remind: true, warn: 'zero' });
+    expect(text(root, '.popup-warn')).toBe('The microphone is sending pure silence'); expect(root.querySelectorAll('.popup-remind')).toHaveLength(1);
+    show({ ...BAR, warn: 'quiet' }); expect(text(root, '.popup-warn')).toBe('Almost no sound from the microphone');
+    show({ ...BAR, warn: 'quiet', end: 'Zoom' }); expect(root.querySelector('.popup-warn')).toBeNull();
+  });
+
+  it('Thu gọn: chỉ còn đồng hồ và nút Mở rộng, báo khung hẹp; Mở rộng thì về cỡ đầy đủ', () => {
+    const { root, show, live, api, acts } = setup(); show(BAR); live({ seconds: 65, paused: false, mic: 0, sys: 0 });
+    const size = () => root.querySelector<HTMLButtonElement>('[data-size]')!;
+    const width = () => api.resize.mock.calls.at(-1)![1];
+    expect(width()).toBe(402); expect(size().getAttribute('aria-label')).toBe('Collapse');
+    size().click();
+    expect(root.querySelector('.rec-meter, [data-act]')).toBeNull(); expect(text(root, '[data-timer]')).toBe('01:05');
+    expect(size().getAttribute('aria-label')).toBe('Expand'); expect(width()).toBeLessThan(402);
+    // Nội dung đổi (hết dòng nhắc): vẫn thu gọn
+    show({ ...BAR, title: 'Khác' }); expect(root.querySelector('.is-mini')).toBeTruthy();
+    size().click(); expect(root.querySelector('.is-mini')).toBeNull(); expect(width()).toBe(402);
+    expect(acts()).toEqual([]);
+  });
+
+  it('đang thu gọn mà cần hỏi kết thúc hay cảnh báo micro: tự mở ra; bản ghi sau về cỡ đầy đủ', () => {
+    const { root, show } = setup(); show(BAR); root.querySelector<HTMLButtonElement>('[data-size]')!.click();
+    show({ ...BAR, end: 'Zoom' }); expect(root.querySelector('[data-act="stop"]')).toBeTruthy(); expect(root.querySelector('.is-mini')).toBeNull();
+    show(BAR); expect(root.querySelector('.is-mini')).toBeTruthy();
+    show({ ...BAR, warn: 'zero' }); expect(text(root, '.popup-warn')).toBeTruthy();
+    show(MEET); show(BAR); expect(root.querySelector('.is-mini')).toBeNull();
+  });
+
+  it('ô Luôn ghi hiện đúng lựa chọn đang có', () => {
+    const { root, show } = setup(); const box = () => root.querySelector<HTMLInputElement>('[data-always]')!;
+    show(MEET); expect(box().checked).toBe(false);
+    show({ ...MEET, checked: true }); expect(box().checked).toBe(true);
   });
 });
 

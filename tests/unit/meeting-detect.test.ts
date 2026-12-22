@@ -28,7 +28,7 @@ beforeEach(() => {
   replaceState(fresh()); state.settings.onboarded = true;
   state.settings.firstRun = { dismissed: false, done: {} };
   Object.assign(rec, { active: false, noteId: null, fromCard: false });
-  Object.assign(det, { card: null, seen: new Set(), auto: new Set(), loose: new Set(), calAt: new Map(), endTimer: null, end: '', bar: null });
+  Object.assign(det, { card: null, seen: new Set(), auto: new Set(), loose: new Set(), calAt: new Map(), skip: new Map(), next: null, endTimer: null, end: '', bar: null });
   state.notes = state.notes.filter(n => !n.calendar);
   Object.assign(meet, { on: false, status: 'off', apps: new Set(), left: new Map() });
   watch = vi.fn(async (on: boolean, cb?: (ev: MeetingWatchEvent) => void) => { if (on && cb) push = cb; return { status: on ? 'watching' : 'off', apps: [] } as MeetingWatchEvent; });

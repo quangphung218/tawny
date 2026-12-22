@@ -126,7 +126,7 @@ export function recStartedText(withDisplay: boolean, remind: boolean) {
 export function sysAudioEndedText() { return isDesktop() ? t('recording.sysEndedDesktop') : t('recording.sysEndedWeb'); }
 export function sysAudioMixFailText() { return isDesktop() ? t('recording.mixFailDesktop') : t('recording.mixFailWeb'); }
 /** Chờ lần dừng ghi trước lưu xong (recStop). Quá 30 giây thì thôi chờ, để không khoá việc ghi mới mãi. */
-function stopSettled() {
+export function stopSettled() {
   if (!media.stopping) return Promise.resolve();
   return Promise.race([media.stopping, new Promise(r => setTimeout(r, 30_000))]);
 }

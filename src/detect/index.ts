@@ -20,7 +20,7 @@ import { startRemindersSync } from '../reminders/sync';
 import { bridge, type MeetingWatchEvent, type MeetingWatchStatus, type PopupAction, type PopupView } from '../platform/bridge';
 import { listMics, micLabel, perm, realMics, refreshMicSelects } from '../recording/devices';
 import { pre } from '../recording/precheck';
-import { recLevels, recStart, recStop } from '../recording/capture';
+import { recLevels, recStart, recStop, stopSettled } from '../recording/capture';
 import { currentPath, markDraft } from '../recording/draft';
 
 /* Cắm hoặc rút micro: tự chuyển sang micro mới (hoàn tác được), rút micro đang chọn thì về micro mặc định.
@@ -65,12 +65,15 @@ export function meetingAppOn() { return [...meet.apps].some(a => appChoice(a) !=
 
 const fitsApp = (x: Note, source: string) => !x.meetApp || BROWSERS.has(source) || x.meetApp === source;
 /** Cuộc họp trong lịch khớp với app vừa bật micro: từ 10 phút trước giờ bắt đầu tới giờ kết thúc. Sự kiện có link của app họp khác
-    thì không khớp; trình duyệt mở được mọi link. Gồm cả cuộc họp đã ghi, để không hỏi lại. */
-export function calMeetingFor(source: string): Note | null {
+    thì không khớp; trình duyệt mở được mọi link. Gần giờ bắt đầu nhất đứng đầu; gồm cả cuộc họp đã ghi. */
+function calMeetingsFor(source: string): Note[] {
   const cur = nowMin();
   return calToday().filter(x => fitsApp(x, source) && minutesOf(x.start) - 10 <= cur && cur <= minutesOf(x.end || x.start))
-    .sort((a, b) => Number(!a.meetApp) - Number(!b.meetApp) || Math.abs(minutesOf(a.start) - cur) - Math.abs(minutesOf(b.start) - cur))[0] || null;
+    .sort((a, b) => Number(!a.meetApp) - Number(!b.meetApp) || Math.abs(minutesOf(a.start) - cur) - Math.abs(minutesOf(b.start) - cur));
 }
+export function calMeetingFor(source: string): Note | null { return calMeetingsFor(source)[0] || null; }
+/** Cuộc họp đã xong: đã có bản ghi, hoặc đã Bỏ qua */
+const calDone = (n: Note) => !!n.audio || !!n.transcript.length || detectDismissed().ids.includes(n.id);
 /** Tên hiện cho người dùng. Trình duyệt chỉ mang tên app họp khi link trong lịch cho biết. */
 const appLabel = (source: string, n?: Note | null) => (n?.meetApp && BROWSERS.has(source) ? n.meetApp : source);
 
@@ -84,12 +87,18 @@ export function onMicApps(apps: string[]) {
   meet.apps = new Set(apps);
   for (const a of started) if (!back.has(a)) det.loose.delete(a);
   if (!detectCfg().on || !state.settings.onboarded || det.hold) return;
-  if (rec.active) { meetingEndCheck(prev, apps); return; }
+  if (rec.active) { noteNextMeeting(started, back); meetingEndCheck(prev, apps); return; }
   for (const a of started) if (meetingStarted(a, back.has(a))) return;
 }
-/** Một app họp vừa bật micro. Trả true khi đã hỏi hoặc bắt đầu ghi. */
-function meetingStarted(source: string, back: boolean): boolean {
-  const n = calMeetingFor(source); const app = appLabel(source, n);
+/** Một app họp vừa bật micro. back: app quay lại trong REJOIN_MS, vẫn là cuộc họp gần giờ nhất, đã xong thì thôi. Không phải back thì là
+    cuộc gọi mới: bỏ qua cuộc họp đã xong, lấy cuộc họp chưa ghi hoặc coi là cuộc gọi ngoài lịch (khung lịch dài có thể có nhiều cuộc gọi).
+    from: ghi chú vừa dừng ghi, có thể chưa kịp có audio. Trả true khi đã hỏi hoặc bắt đầu ghi. */
+function meetingStarted(source: string, back: boolean, from = ''): boolean {
+  const all = calMeetingsFor(source);
+  // Vừa Bỏ qua thẻ theo lịch rồi mới vào họp: đây là cuộc họp đó, chỉ tính cho lần vào đầu tiên
+  const skipped = all[0] && det.skip.get(all[0].id);
+  if (skipped !== undefined) { det.skip.delete(all[0].id); if (Date.now() - skipped < CAL_LATE_MIN * 60_000) return false; }
+  const n = (back ? all[0] : all.find(x => x.id !== from && !calDone(x))) || null; const app = appLabel(source, n);
   let choice = appChoice(source, app);
   if (choice === 'never') return false;
   // Luôn ghi cuộc họp trong lịch: chỉ khi app họp đã bật micro, và biết chắc đó là app họp
@@ -97,7 +106,7 @@ function meetingStarted(source: string, back: boolean): boolean {
   if (back && (!n || det.loose.has(source))) return false;
   if (n) {
     // Mỗi cuộc họp một thẻ: đã ghi, đã Bỏ qua, hoặc đã hỏi. Luôn ghi thì vẫn ghi dù thẻ theo lịch đã hiện, một lần
-    if (n.audio || n.transcript.length || detectDismissed().ids.includes(n.id)) return false;
+    if (calDone(n)) return false;
     if (choice === 'always' ? det.auto.has(n.id) : det.seen.has(n.id) && !calUnanswered(n.id)) return false;
     det.calAt.delete(n.id);
   } else det.loose.add(source);
@@ -121,15 +130,37 @@ function autoRecord(card): boolean {
   return true;
 }
 
+/** Đang hỏi "Cuộc họp đã kết thúc?" mà app họp bật micro cho cuộc họp khác: nhớ lại để giữ câu hỏi (không ghi cuộc họp mới vào ghi chú cũ)
+    và hỏi hoặc tự ghi cuộc họp mới khi bản ghi này dừng. Cuộc họp khác: app không quay lại trong REJOIN_MS, hoặc lịch cho ra ghi chú khác.
+    Rời cuộc họp mới rồi vào lại thì vẫn nhớ; lúc dừng mới xét app còn giữ micro không. */
+function noteNextMeeting(started: string[], back: Set<string>) {
+  if (!det.end) return;
+  for (const a of started) {
+    const n = calMeetingFor(a);
+    if (appChoice(a, appLabel(a, n)) === 'never' || (back.has(a) && (!n || n.id === rec.noteId))) continue;
+    det.next = det.next || { from: rec.noteId, apps: new Set(), busy: false }; det.next.apps.add(a);
+  }
+}
+/** Bản ghi cũ đã dừng và lưu xong: app vẫn giữ micro thì hỏi hoặc tự ghi cuộc họp mới */
+async function startNextMeeting() {
+  const x = det.next; if (!x || x.busy) return;
+  x.busy = true; await stopSettled();
+  if (det.next !== x) return;
+  det.next = null;
+  if (rec.active || recOpening() || !detectCfg().on) return;
+  for (const a of x.apps) if (meet.apps.has(a) && meetingStarted(a, false, x.from)) return;
+}
+
 /** Số mili giây chờ sau khi app họp nhả micro rồi mới hỏi, để bỏ qua lần nhả micro chớp nhoáng */
 export const END_ASK_MS = 3000;
 /* Đang ghi: app họp đã dùng micro (lúc bắt đầu ghi hay trong lúc ghi) vừa nhả micro và không còn app họp nào giữ micro thì hẹn hỏi
-   "Cuộc họp đã kết thúc?" trên thanh ghi gọn. Không tự dừng (#288). App họp lấy lại micro thì huỷ hẹn và bỏ câu hỏi.
+   "Cuộc họp đã kết thúc?" trên thanh ghi gọn. Không tự dừng (#288). App họp lấy lại micro thì huỷ hẹn và bỏ câu hỏi,
+   trừ khi đó là cuộc họp khác (noteNextMeeting): câu hỏi ở lại tới khi người dùng trả lời.
    App đã chọn Không ghi thì không tính. */
 function meetingEndCheck(prev: Set<string>, apps: string[]) {
   const n = noteById(rec.noteId);
   const tracked = (a: string) => appChoice(a, appLabel(a, n)) !== 'never';
-  if (apps.some(tracked)) { cancelEndAsk(); return; }
+  if (apps.some(tracked)) { if (!det.next) cancelEndAsk(); return; }
   const ended = [...prev].find(a => !apps.includes(a) && tracked(a));
   if (ended && !det.endTimer) det.endTimer = setTimeout(() => askEnd(appLabel(ended, n)), END_ASK_MS);
 }
@@ -151,12 +182,13 @@ export function syncMeetingWatch() {
   const api = bridge()?.meetingDetect; if (!api) return;
   const want = !!(detectCfg().on && state.settings.onboarded);
   if (want === meet.on) return;
-  meet.on = want; meet.apps = new Set(); meet.left.clear();
+  meet.on = want; meet.apps = new Set(); meet.left.clear(); det.next = null;
   if (!want) { meet.status = 'off'; void api.watch(false); cancelEndAsk(); return; }
   const apply = (ev: MeetingWatchEvent) => {
     if (!meet.on) return;
     const changed = ev.status !== meet.status; meet.status = ev.status;
-    if (ev.status === 'watching') onMicApps(ev.apps); else meet.apps = new Set();
+    // Mất theo dõi giữa cuộc họp rồi có lại ngay: vẫn là cuộc họp đó
+    if (ev.status === 'watching') onMicApps(ev.apps); else { for (const a of meet.apps) meet.left.set(a, Date.now()); meet.apps = new Set(); }
     if (changed) render();
   };
   api.watch(true, apply).then(apply, () => apply({ status: 'error', apps: [] }));
@@ -181,8 +213,9 @@ export const DETECT_APPS = ['Zoom', 'Google Meet', 'Microsoft Teams'];
 /** seen: cuộc họp trong lịch đã hỏi; auto: đã tự ghi (Luôn ghi). popup: cửa sổ nổi hay thông báo đang hiện, để hết việc thì ẩn theo.
     loose: app đã hỏi khi không khớp cuộc họp nào trong lịch. calAt: lúc hiện thẻ theo lịch chưa ai trả lời.
     hold: đã bấm Ghi lại, chờ bắt đầu ghi, thẻ đứng yên để đổi tại chỗ thành thanh ghi. bar: bản ghi bắt đầu từ thẻ { noteId, app }.
-    end: app họp đã nhả micro, đang hỏi "Cuộc họp đã kết thúc?". */
-export const det: Record<string, any> = { card: null, seen: new Set(), auto: new Set(), loose: new Set(), calAt: new Map(), endTimer: null, popup: false, hold: false, bar: null, end: '', barKey: '', barTimer: null };
+    end: app họp đã nhả micro, đang hỏi "Cuộc họp đã kết thúc?". next: cuộc họp mới bắt đầu trong lúc hỏi { from, apps }.
+    skip: lúc Bỏ qua thẻ theo lịch khi chưa vào họp. */
+export const det: Record<string, any> = { card: null, seen: new Set(), auto: new Set(), loose: new Set(), calAt: new Map(), skip: new Map(), next: null, endTimer: null, popup: false, hold: false, bar: null, end: '', barKey: '', barTimer: null };
 /* Cuộc họp đã Bỏ qua (hoặc Esc) được lưu theo ngày, tải lại trang không nhắc lại. */
 export function detectDismissed() { const d = detectCfg(); const today = todayISO(); if (!d.dismissed || d.dismissed.date !== today) d.dismissed = { date: today, ids: [] }; return d.dismissed; }
 function nowMin() { return nowMinutes(); }
@@ -193,6 +226,7 @@ const CARD_MS = 10_000;
 export function detectCheck() {
   syncMeetingWatch();
   if (rec.active || det.hold || !state.settings.onboarded) return;
+  if (det.next) { void startNextMeeting(); return; }
   // Thông báo macOS không cho biết khi nào nó hết hiện, nên không chờ thẻ trước đóng
   if (det.card && !(floating() && !popupOn())) return;
   const d = detectCfg(); const cal = state.settings.calendars;
@@ -237,7 +271,7 @@ function showCard(forceCard = false) {
   const n = c.noteId ? noteById(c.noteId) : null; const app = c.app || n?.meetApp || '';
   api.onAction(popupAction); det.popup = true;
   if (!popupOn() && !forceCard) { api.notify({ title: cardTitle(c, n), body: t('popup.notice.body'), record: t('popup.record'), dismiss: t('popup.dismiss') }); return; }
-  api.show({ kind: 'card', app, title: n?.title || '', start: n?.start || '', people: n ? n.attendees.length : 0, always: !!app && !BROWSERS.has(app), theme: theme() });
+  api.show({ kind: 'card', app, title: n?.title || '', start: n?.start || '', people: n ? n.attendees.length : 0, always: !!app && !BROWSERS.has(app), checked: meetChoice(app) === 'always', theme: theme() });
 }
 function hidePopup() { if (!det.popup) return; det.popup = false; bridge()?.popup?.hide(); }
 
@@ -255,7 +289,8 @@ function syncBar() {
   const n = noteById(rec.noteId); const app = (mine && det.bar.app) || '';
   const view: PopupView = {
     kind: 'bar', title: n?.calendar ? cardTitle({ app }, n) : n?.title || '', other: rec.other || '', quiet: !!rec.otherWarn, end: det.end || '',
-    remind: mine && recCfg().consentAsk && rec.seconds < REMIND_SEC, theme: theme(),
+    // Cửa sổ chính có thể đang ẩn: cảnh báo micro im lặng (recording/mic-warn.ts) phải hiện cả ở đây
+    warn: rec.mode === 'real' && !rec.paused ? rec.micWarn || '' : '', remind: mine && recCfg().consentAsk && rec.seconds < REMIND_SEC, theme: theme(),
   };
   const key = JSON.stringify(view);
   if (key !== det.barKey) { det.barKey = key; api.onAction(popupAction); api.show(view); det.popup = true; }
@@ -273,12 +308,19 @@ export function popupAction(a: PopupAction) {
     // Thông báo macOS không hiện được: dùng thẻ nổi
     case 'fallback': if (det.card) showCard(true); break;
     case 'dismiss': dismissDetect(); break;
-    case 'timeout': closeDetect(); break;
+    // Đã tick Luôn ghi rồi để thẻ tự ẩn: ghi luôn cuộc họp đang diễn ra. Đang có hộp thoại mở thì hiện lại thẻ, không im lặng bỏ qua
+    case 'timeout': if (!det.card || !alwaysNow(det.card)) closeDetect(); else if (!autoRecord(det.card)) showCard(); break;
     case 'always': case 'ask': { const c = det.card; const app = c && (c.app || noteById(c.noteId)?.meetApp); if (app) { setMeetChoice(app, a); if (settingsHome()) render(); } break; }
-    case 'keep': cancelEndAsk(); break;
+    case 'keep': det.next = null; cancelEndAsk(); break;
     // Tiến trình chính đã hiện cửa sổ chính: mở ghi chú vừa ghi
     case 'stop': if (rec.active) { go('note/' + rec.noteId); recStop(); } break;
   }
+}
+
+/** App của thẻ đang đặt Luôn ghi và đang giữ micro */
+function alwaysNow(c): boolean {
+  const n = noteById(c.noteId); const app = c.app || n?.meetApp;
+  return !!app && !BROWSERS.has(app) && meetChoice(app) === 'always' && [...meet.apps].some(a => appLabel(a, n) === app);
 }
 
 /** Dữ liệu chữ của thẻ trong trang (bản web). null khi ghi chú của cuộc họp trong lịch không còn. */
@@ -294,7 +336,7 @@ type DetectCardText = { kind: 'app'; app: string; short: string } | { kind: 'cal
 export function renderDetect() {
   const root = $('#detect-root'); if (!root) return;
   // Thẻ hết việc khi đã ghi hay khi ghi chú của nó không còn; đã dừng ghi thì bỏ câu hỏi kết thúc
-  if (rec.active) det.card = null; else cancelEndAsk();
+  if (rec.active) { det.card = null; if (det.next && det.next.from !== rec.noteId) det.next = null; } else cancelEndAsk();
   if (det.card?.kind === 'cal' && !noteById(det.card.noteId)) det.card = null;
   syncBar();
   const c = det.card;
@@ -332,7 +374,7 @@ function trackDetectH(root: HTMLElement) {
   if (root.firstElementChild !== detectMeasured || !detectRO) { detectMeasured = root.firstElementChild; set(); }
   if (!detectRO && typeof ResizeObserver !== 'undefined') { detectRO = new ResizeObserver(set); detectRO.observe(root); }
 }
-export function dismissDetect() { const c = det.card; if (c && c.noteId) { const dd = detectDismissed(); if (!dd.ids.includes(c.noteId)) dd.ids.push(c.noteId); save(); } closeDetect(); }
+export function dismissDetect() { const c = det.card; if (c && c.noteId) { if (c.kind === 'cal' && !meet.apps.size) det.skip.set(c.noteId, Date.now()); const dd = detectDismissed(); if (!dd.ids.includes(c.noteId)) dd.ids.push(c.noteId); save(); } closeDetect(); }
 export function closeDetect() { const had = $('#detect-root').contains(document.activeElement); det.card = null; renderDetect(); if (had) focusBack(null); }
 /** Không hỏi với app họp của thẻ đang hiện (nút trên thẻ của bản web); hoàn tác được */
 export function muteDetect() {

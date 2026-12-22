@@ -22,7 +22,7 @@
     onLive(cb: (v: unknown) => void) { liveListener = cb; },
     act(action: PopupAction) { ipcRenderer.send('tawny:popup-act', action); },
     hover(on: boolean) { ipcRenderer.send('tawny:popup-hover', on === true); },
-    // Chiều cao thật của thẻ (px CSS) để tiến trình chính đặt lại khung cửa sổ
-    resize(height: number) { ipcRenderer.send('tawny:popup-size', height); },
+    // Chiều cao và chiều rộng thật (px CSS) để tiến trình chính đặt lại khung cửa sổ
+    resize(height: number, width: number) { ipcRenderer.send('tawny:popup-size', height, width); },
   });
 }

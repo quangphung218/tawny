@@ -299,8 +299,13 @@ A floating card shows when a meeting app turns on the microphone, or when a cale
 The card is in the top-right corner, above full-screen meeting apps. It does not take the keyboard from the meeting app.
 
 - **Record** (*Ghi lại*) starts a recording immediately. Tawny opens its main window only if it needs a permission or a microphone check from you.
-- **Dismiss** (*Bỏ qua*) or the close button closes the card. Tawny does not ask again for that calendar meeting.
-- **Always record <app>** (*Luôn ghi với <tên app>*) makes Tawny record without a question the next time.
+- **Dismiss** (*Bỏ qua*) or the close button closes the card. Tawny does not ask again for that meeting. It still asks for a different call in the same time slot.
+- **Always record <app>** (*Luôn ghi với <tên app>*) makes Tawny record when that app turns on the microphone. If you do nothing more, Tawny also records this meeting when the card closes.
+
+While the card shows, you can also use the keyboard:
+
+- ⌘⌥⇧R (the recording shortcut in **Settings › Shortcuts**) is **Record**.
+- ⌘⌥⇧X is **Dismiss**.
 
 The card closes after 10 seconds, unless the pointer is on it.
 
@@ -309,6 +314,10 @@ The meeting apps are Zoom, Microsoft Teams, Slack (huddles), Webex, FaceTime, an
 ### Recording bar
 
 When you record from the card, the card becomes a small recording bar in the same position. The bar shows the time, the sound levels of **You** and **Others**, and a stop button. Click the stop button to stop and open the note.
+
+- To move the bar, drag it.
+- To make the bar smaller, click the arrow button at the top right. Then the bar shows only the time. Click the button again to expand the bar.
+- If the microphone sends silence, the bar shows a warning. Make sure that the microphone is not muted.
 
 ### Choose what happens for each app
 
@@ -330,7 +339,7 @@ When you leave a call, the meeting app turns off the microphone. After 3 seconds
 - **Stop recording** (*Dừng ghi*) stops and opens the note.
 - **Keep recording** (*Ghi tiếp*) hides the question.
 
-If the app turns on the microphone again, the question goes away. If you do not answer, the recording stops at the silence limit from Settings. An app that is set to **Never record** does not cause the question.
+If the app turns on the microphone again in 2 minutes, the question goes away. If you join a different meeting, the question stays. Click **Stop recording** to give the new meeting its own note. If you do not answer, the recording stops at the silence limit from Settings. An app that is set to **Never record** does not cause the question.
 
 ## Import an existing recording
 

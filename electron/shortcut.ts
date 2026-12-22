@@ -110,6 +110,8 @@ export function createShortcutController(onToggle: () => void, initial: string |
 }
 
 export interface ShortcutPressDeps {
+  /** Thẻ nổi khi vào họp đang hiện: phím này là nút Ghi lại của thẻ, trả true nếu đã gửi (#288) */
+  card?(): boolean;
   /** Đang ghi theo trạng thái renderer gửi cho menubar (electron/tray.ts) */
   recording(): boolean;
   showWindow(): void;
@@ -118,6 +120,7 @@ export interface ShortcutPressDeps {
 /** Một lần bấm phím: sắp bắt đầu ghi thì hiện cửa sổ trước, để người dùng thấy đếm ngược, hộp xin quyền micro và lời nhắc báo
     mọi người đang ghi; không ghi lặng lẽ trong cửa sổ ẩn (#83). Đang ghi thì dừng ngầm, không kéo cửa sổ lên. */
 export function onShortcutPress(d: ShortcutPressDeps) {
+  if (d.card?.()) return;
   if (!d.recording()) d.showWindow();
   d.send();
 }
@@ -140,6 +143,8 @@ export function setupShortcut(isAppUrl: (url: string) => boolean, onToggle: () =
    Bấm thì tiến trình chính chụp nguồn đã chọn ở hộp chọn trong bản ghi này (#125), chưa chọn thì màn hình chính, bằng desktopCapturer (không cần cử chỉ người dùng như getDisplayMedia)
    rồi gửi PNG cho renderer qua tawny:shot-taken; renderer lưu vào ghi chú đang ghi (src/media/view.ts onDesktopShot). */
 export const SHOT_ACCELERATOR = 'CommandOrControl+Alt+Shift+S';
+/** Đóng thẻ nổi khi vào họp bằng bàn phím (#288): thẻ không nhận focus. Đăng ký như phím chụp, chỉ trong lúc thẻ hiện */
+export const CARD_DISMISS_ACCELERATOR = 'CommandOrControl+Alt+Shift+X';
 export interface ShotShortcut {
   /** Trạng thái ghi vừa báo và phím ghi đang dùng */
   sync(recording: boolean, recordAccelerator: string | null): void;

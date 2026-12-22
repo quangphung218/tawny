@@ -14,7 +14,7 @@ import { listMics } from '../../src/recording/devices';
 import { det, detectCheck, initDetect, meet, onMicApps, REJOIN_MS } from '../../src/detect';
 import { onClick } from '../../src/events/click';
 import { onChange } from '../../src/events/forms';
-import { openModal } from '../../src/overlays/modal';
+import { closeModal, openModal } from '../../src/overlays/modal';
 import { render } from '../../src/router';
 
 /* #288, bản desktop: thẻ nổi khi vào họp, ghi ngay từ thẻ, thanh ghi gọn, lựa chọn theo app, thông báo macOS.
@@ -54,7 +54,7 @@ beforeEach(async () => {
   Object.assign(media, { stream: null, display: null, recorder: null, chunks: [], ctx: null, analyser: null, stopping: null });
   Object.assign(proc, { noteId: null, stage: '', detail: '' });
   clearInterval(det.barTimer); clearTimeout(det.endTimer);
-  Object.assign(det, { card: null, seen: new Set(), auto: new Set(), loose: new Set(), calAt: new Map(), endTimer: null, popup: false, hold: false, bar: null, end: '', barKey: '', barTimer: null });
+  Object.assign(det, { card: null, seen: new Set(), auto: new Set(), loose: new Set(), calAt: new Map(), skip: new Map(), next: null, endTimer: null, popup: false, hold: false, bar: null, end: '', barKey: '', barTimer: null });
   Object.assign(meet, { on: false, status: 'off', apps: new Set(), left: new Map() });
   history.replaceState(null, '', '#/home');
   env = installMedia({ 'default': 0.05 }); await listMics();
@@ -73,7 +73,7 @@ describe('thẻ khi vào họp', () => {
   it('trình duyệt + cuộc họp có link Meet trong lịch: Google Meet · tên cuộc họp, giờ, số người; không vẽ thẻ trong trang', () => {
     cal('c1', '13:40', '14:30', { title: 'Sprint review', meetApp: 'Google Meet' });
     onMicApps([CHROME]);
-    expect(shown).toEqual([{ kind: 'card', app: 'Google Meet', title: 'Sprint review', start: '13:40', people: 4, always: true, theme: 'light' }]);
+    expect(shown).toEqual([{ kind: 'card', app: 'Google Meet', title: 'Sprint review', start: '13:40', people: 4, always: true, checked: false, theme: 'light' }]);
     expect($('#detect-root .detect-card')).toBeNull();
     expect(document.body.classList.contains('has-detect')).toBe(false);
   });
@@ -81,7 +81,7 @@ describe('thẻ khi vào họp', () => {
   it('không có lịch khớp: tên trình duyệt, không đoán là Google Meet, không có Luôn ghi; theme tối theo app', () => {
     document.documentElement.dataset.theme = 'dark';
     onMicApps([CHROME]);
-    expect(shown).toEqual([{ kind: 'card', app: CHROME, title: '', start: '', people: 0, always: false, theme: 'dark' }]);
+    expect(shown).toEqual([{ kind: 'card', app: CHROME, title: '', start: '', people: 0, always: false, checked: false, theme: 'dark' }]);
     delete document.documentElement.dataset.theme;
   });
 
@@ -155,9 +155,47 @@ describe('mỗi cuộc họp một thẻ', () => {
     expect(cards()).toHaveLength(1);
   });
 
-  it('cuộc họp trong lịch đã có bản ghi: vào lại phòng thì không hỏi', () => {
+  /** Cuộc gọi trước đã xong, app nhả micro; đợi rồi bật lại */
+  const again = async (wait: number, app = 'Zoom') => { onMicApps([]); await tick(wait); onMicApps([app]); await begin(); };
+
+  it('cuộc họp trong lịch đã có bản ghi: app quay lại trong 2 phút thì không hỏi', async () => {
+    onMicApps(['Zoom']); act('timeout'); shown = [];
     cal('c1', '13:30', '14:30', { audio: { id: 'a', duration: 60 } });
-    onMicApps(['Zoom']); detectCheck(); expect(cards()).toHaveLength(0);
+    await again(REJOIN_MS - 5000); expect(cards()).toHaveLength(0);
+  });
+
+  it('khối lịch dài đã ghi một cuộc gọi: cuộc gọi sau vẫn được tự ghi, vào ghi chú riêng', async () => {
+    setMeetChoice('Zoom', 'always'); const f = cal('focus', '13:00', '17:00');
+    onMicApps(['Zoom']); await begin(); expect(rec.noteId).toBe('focus');
+    recStop({ silentReview: true }); await tick(100); expect(f.audio).toBeTruthy();
+    await again(REJOIN_MS + 1000);
+    expect(rec.active).toBe(true); expect(rec.noteId).not.toBe('focus');
+  });
+
+  it('khối lịch dài đã Bỏ qua thẻ của Zoom: huddle Slack sau đó vẫn có thẻ, không mang tên khối lịch', async () => {
+    cal('focus', '13:00', '17:00'); onMicApps(['Zoom']); act('dismiss');
+    await again(REJOIN_MS + 1000, 'Slack');
+    expect(cards()).toHaveLength(2); expect(cards()[1]).toMatchObject({ app: 'Slack', title: '' });
+  });
+
+  it('hai cuộc họp trùng giờ, một đã ghi: cuộc gọi mới hỏi cho cuộc họp chưa ghi', () => {
+    cal('a', '13:45', '14:30', { audio: { id: 'a', duration: 60 } }); cal('b', '13:40', '14:30');
+    onMicApps(['Zoom']); expect(cards()).toMatchObject([{ title: 'Họp b' }]);
+  });
+
+  it('Bỏ qua thẻ theo lịch, lần vào đầu tiên không hỏi; cuộc gọi khác sau đó trong cùng khung giờ thì hỏi', async () => {
+    cal('c1', '13:45', '17:00'); detectCheck(); act('dismiss');
+    onMicApps(['Zoom']); expect(cards()).toHaveLength(1);
+    await again(REJOIN_MS + 1000); expect(cards()).toHaveLength(2);
+  });
+
+  it('mất theo dõi micro giữa cuộc họp rồi có lại: không coi là cuộc gọi mới', async () => {
+    setMeetChoice('Zoom', 'always'); let push: (e: any) => void = () => {};
+    (window as any).tawny.meetingDetect = { watch: async (_on: boolean, cb: typeof push) => { push = cb; return { status: 'watching', apps: ['Zoom'] }; } };
+    detectCheck(); await begin(); expect(rec.active).toBe(true);
+    recStop({ silentReview: true }); await tick(100);
+    push({ status: 'error', apps: [] }); await tick(1000); push({ status: 'watching', apps: ['Zoom'] }); await begin();
+    expect(rec.active).toBe(false); expect(cards()).toHaveLength(0);
   });
 
   it('app nhả rồi lấy lại micro trong 2 phút: không hỏi lại', async () => {
@@ -376,6 +414,42 @@ describe('Cài đặt › Hỏi khi có cuộc họp', () => {
     expect(detectCfg().choices).toEqual({ Slack: 'never', Zoom: 'always', calendar: 'never' });
     expect([pick('Zoom').value, pick('Slack').value, pick('Google Meet').value, pick('Show as').value]).toEqual(['always', 'never', 'ask', 'notice']);
     choose('Slack', 'ask'); expect(detectCfg().choices).toEqual({ Zoom: 'always', calendar: 'never' });
+  });
+
+  it('tick Luôn ghi rồi để thẻ tự ẩn: ghi luôn cuộc họp đang diễn ra (có lịch và không có lịch)', async () => {
+    for (const [app, label, extra] of [['Zoom', 'Zoom', null], [CHROME, 'Google Meet', { meetApp: 'Google Meet' }]] as const) {
+      state.notes.length = 0; Object.assign(meet, { apps: new Set(), left: new Map() });
+      if (extra) cal('c1', '13:45', '14:30', extra);
+      onMicApps([app]); act('always'); await tick(10_000); act('timeout'); await begin();
+      expect([label, rec.active]).toEqual([label, true]); if (extra) expect(rec.noteId).toBe('c1');
+      recStop({ silentReview: true }); await tick(100);
+    }
+  });
+
+  it('tick Luôn ghi rồi thẻ tự ẩn khi app đã nhả micro, hoặc thẻ theo lịch chưa có app nào: không ghi', async () => {
+    onMicApps(['Zoom']); act('always'); onMicApps([]); act('timeout'); await begin(); expect(rec.active).toBe(false);
+    cal('c1', '13:45', '14:30', { meetApp: 'Slack' }); detectCheck(); act('always'); act('timeout'); await begin();
+    expect(rec.active).toBe(false); expect(det.card).toBeNull();
+  });
+
+  it('không tick thì thẻ tự ẩn là hết, không ghi', async () => {
+    onMicApps(['Zoom']); act('timeout'); await begin(); expect(rec.active).toBe(false); expect(cards()).toHaveLength(1);
+  });
+
+  it('Luôn ghi mà đang có hộp thoại mở: ô đã tick; thẻ hiện lại khi hết giờ, đóng hộp rồi thì ghi', async () => {
+    setMeetChoice('Zoom', 'always'); openModal({ title: 'Sửa', body: '<input id="typing">' });
+    onMicApps(['Zoom']); expect(cards()).toMatchObject([{ checked: true }]);
+    act('timeout'); await begin(); expect(rec.active).toBe(false); expect(cards()).toHaveLength(2);
+    closeModal(true); act('timeout'); await begin(); expect(rec.active).toBe(true);
+  });
+
+  it('micro im lặng khi đang ghi từ thẻ: thanh gọn nhận cảnh báo, hết thì bỏ; đang tạm dừng thì không', async () => {
+    onMicApps(['Zoom']); act('rec'); await begin(); const warn = () => (bars().at(-1) as any).warn;
+    expect(warn()).toBe('');
+    rec.micWarn = 'zero'; await tick(130); expect(warn()).toBe('zero');
+    rec.paused = true; await tick(130); expect(warn()).toBe('');
+    rec.paused = false; rec.micWarn = 'quiet'; await tick(130); expect(warn()).toBe('quiet');
+    rec.micWarn = ''; await tick(130); expect(warn()).toBe('');
   });
 
   it('ô Luôn ghi trên thẻ đặt giá trị trong Cài đặt, bỏ chọn thì về Hỏi; thẻ vẫn còn', () => {
