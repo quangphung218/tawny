@@ -523,7 +523,7 @@ Trong ghi chú, bấm **Hỏi về cuộc họp** (hoặc phím C). Khung bên p
 - Chọn model tóm tắt trước, giống như khi tóm tắt.
 - Bấm dấu X ở khung để đóng và quay lại Lời thoại.
 
-**Hỏi nhiều cuộc họp một lúc.** Nhấn ⌘K rồi gõ câu hỏi. Chọn hàng **Hỏi Tawny: …** để mở màn Hỏi Tawny, tìm trong mọi ghi chú. Ở màn Ghi chú, khi chọn một thư mục hay một nhãn, khung này chỉ tìm trong các ghi chú đang hiện. Câu trả lời ghi tên và ngày của cuộc họp nguồn. Bấm vào tên để mở ghi chú. Nếu các cuộc họp quá dài so với giới hạn của model, Tawny chỉ tìm trong các cuộc họp liên quan nhất. Câu trả lời ghi số cuộc họp đã tìm.
+**Hỏi nhiều cuộc họp một lúc.** Nhấn ⌘K rồi gõ câu hỏi. Chọn hàng **Hỏi Tawny: …** để mở màn Hỏi Tawny, tìm trong mọi ghi chú. Có thể gõ câu hỏi không dấu: `bao gia` cũng tìm ra `báo giá`. Ở màn Ghi chú, khi chọn một thư mục hay một nhãn, khung này chỉ tìm trong các ghi chú đang hiện. Câu trả lời ghi tên và ngày của cuộc họp nguồn. Bấm vào tên để mở ghi chú. Nếu các cuộc họp quá dài so với giới hạn của model, Tawny chỉ tìm trong các cuộc họp liên quan nhất. Câu trả lời ghi số cuộc họp đã tìm.
 
 ![Màn Hỏi Tawny: câu trả lời có link tới cuộc họp nguồn](media/vi-ask.png)
 
@@ -722,6 +722,7 @@ Trang là một file duy nhất. Người nhận mở bằng trình duyệt, kh�
 
 - Đầu file là front matter: tiêu đề, ngày, người dự, nhãn, thư mục, nguồn. Tiếp theo là bản tóm tắt, ghi chú tay và lời thoại.
 - Tawny ghi khoảng 5 giây sau khi ghi chú thay đổi. Đổi tên ghi chú thì file đổi tên theo. Xoá ghi chú thì file chuyển vào `.trash/` trong thư mục đó.
+- Có thể đổi tên file hay chuyển file vào thư mục con của thư mục đó. Tawny giữ tên và chỗ mới, rồi cập nhật tiếp file đó.
 - Sửa ghi chú trong Tawny, không sửa các file này. Tawny ghi đè các file này. Ghi chú mẫu không được ghi ra file.
 - Nếu nhiều ghi chú mất cùng lúc, Tawny hỏi trước khi chuyển file của chúng vào `.trash/`. Ví dụ, ghi chú mất sau khi khôi phục bản sao lưu cũ.
 - Bấm **Tắt** để dừng ghi. Các file đã có vẫn giữ.

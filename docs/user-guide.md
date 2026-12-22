@@ -456,6 +456,7 @@ In a note, click **Ask about the meeting** or press C. Select a suggested questi
 To ask about many meetings, press ⌘K and type a question. Select **Ask Tawny: …** (*Hỏi Tawny*):
 
 - The Ask Tawny screen searches all notes.
+- You can type a Vietnamese question without accents. `bao gia` also finds `báo giá`.
 - In Notes, select a folder or tag first. It then searches only the notes shown.
 
 Answers name the source meetings with links. Sometimes not all meetings fit in the context of the model. Then Tawny searches the most relevant meetings, and the answer tells how many.
@@ -634,6 +635,7 @@ The page is one file. It opens in a browser without Tawny and without the intern
 - Each file starts with front matter (title, date, attendees, tags, folder, source). The summary, your notes, and the transcript follow.
 - Tawny writes the file about 5 seconds after a change.
 - When you rename a note, Tawny renames the file. When you delete a note, Tawny moves its file to `.trash/` in that folder.
+- You can rename a file or move it to a subfolder of that folder. Tawny keeps your file name and location, and continues to update the file.
 - Edit notes in Tawny, not in these files. Tawny overwrites the files.
 - Tawny does not write sample notes to the folder.
 - If many notes disappear at the same time, Tawny asks before it moves their files. This can occur after you restore an older backup.
