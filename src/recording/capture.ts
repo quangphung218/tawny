@@ -35,7 +35,7 @@ import { autoProcess, procEnd, procStart } from '../processing';
 import { bridge } from '../platform/bridge';
 import { onWindowShown, windowHidden } from '../desktop/window-shown';
 import { openSystemSound, stopSysAudio, sysAudioNode, type SysAudioSession } from './sysaudio';
-import { endAsk, freshSysPerm, sysPermState, sysProbe, sysSheet, sysSheetDue } from './sys-perm';
+import { closeSysSheet, endAsk, freshSysPerm, sysPermState, sysProbe, sysSheet, sysSheetDue } from './sys-perm';
 import { otherSilenceClose, otherSilencePause, otherSilenceStart, otherSilenceStep, OTHER_RMS } from './other-silence';
 import type { OtherState } from './sources';
 import { meetingAppOn } from '../detect';
@@ -137,6 +137,7 @@ export async function startCapture(n, micStream) {
   try { await capture(n, micStream); } finally { rec.starting = false; settleDraft(); }
 }
 async function capture(n, micStream, micOnly = false) {
+  closeSysSheet();
   const c = recCfg(); let disp: MediaStream | null = null; let sys: SysAudioSession | null = null; let recStream = micStream;
   // Nguồn cho lời thoại trực tiếp (#61): đồ thị trộn 2 kênh (micro, máy) hoặc chỉ micro
   let tapSrc: AudioNode | null = null; let tapStereo = false;

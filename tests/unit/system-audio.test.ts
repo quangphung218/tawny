@@ -221,6 +221,17 @@ describe('IPC tawny:sysaudio-*', () => {
     expect(alive(pid)).toBe(false);
   });
 
+  it('xin quyền mà hộp hỏi của macOS chưa có trả lời: chờ quá 2 giây; stop thì start trả ngay, helper thoát (#284)', async () => {
+    vi.stubEnv('TAWNY_HELPER', FAKE); vi.stubEnv('FAKE_HELPER_MODE', 'nodata');
+    const s = sender(); let res: unknown = null;
+    const p = ipc.handlers.get('tawny:sysaudio-start')!(event('app://tawny/index.html', s), true).then((r: unknown) => { res = r; });
+    await new Promise(r => setTimeout(r, 2600));
+    expect(res).toBeNull(); const [pid] = pids(); expect(alive(pid)).toBe(true);
+    await ipc.handlers.get('tawny:sysaudio-stop')!(event('app://tawny/index.html', s));
+    await waitFor(() => res !== null && !alive(pid));
+    await p; expect(res).toEqual({ ok: false, kind: 'nodata' });
+  });
+
   it('start lần nữa thì dừng helper cũ, chỉ còn một helper', async () => {
     vi.stubEnv('TAWNY_HELPER', FAKE);
     const s = sender();
