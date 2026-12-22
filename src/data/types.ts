@@ -93,6 +93,8 @@ export interface Note {
   tStale?: { v: string; lines: number };
   /** Id sự kiện lịch (calendar/sync.ts): mọi lần của một cuộc họp lặp có cùng id. Thiếu: ghi chú không từ lịch hoặc ghi chú cũ */
   series?: string;
+  /** Giờ gốc của lần họp trong chuỗi lặp (CalendarEvent.occurrence), không đổi khi lần đó dời giờ. Thiếu: sự kiện không lặp, ghi chú cũ */
+  occurrence?: string;
   /** Id ghi chú buổi trước đã chép việc còn mở vào ghi chú này (#276, data/last-time.ts): đã chép thì không chép lần nữa */
   fromLast?: string;
   [k: string]: any;

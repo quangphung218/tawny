@@ -42,7 +42,7 @@ export async function onDeviceChange() {
 }
 if (navigator.mediaDevices && navigator.mediaDevices.addEventListener) navigator.mediaDevices.addEventListener('devicechange', onDeviceChange);
 // Lịch trên máy Mac (bản desktop): sự kiện thành ghi chú calendar:true, vẽ lại khi có thay đổi
-startCalendarSync(() => { render(); });
+startCalendarSync(calendarChanged);
 startRemindersSync(() => { render(); });
 
 export function detectSim(app) {
@@ -118,6 +118,12 @@ export function ongoingCalNote() {
   return state.notes.filter(x => x.calendar && !(skipSample && isSampleNote(x.id)) && !x.audio && !x.transcript.length
     && minutesPastStart(x) >= -10 && minutesPastEnd(x) <= 10 && !isLongEvent(x))
     .sort((a, b) => Math.abs(minutesPastStart(a)) - Math.abs(minutesPastStart(b)))[0] || null;
+}
+
+/** Lịch vừa đổi ghi chú. moved: ghi chú đã dời giờ, giữ id (#309): bỏ thẻ của giờ cũ, giờ mới được nhắc lại. Đã Bỏ qua thì vẫn bỏ qua. */
+export function calendarChanged(moved: string[]) {
+  for (const id of moved) { det.seen.delete(id); if (det.card?.noteId === id) det.card = null; }
+  render();
 }
 
 /* ---------- Tự phát hiện cuộc họp: lịch (thật, trên lịch mẫu) và app họp (mô phỏng trên web) ---------- */

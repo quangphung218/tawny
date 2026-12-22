@@ -75,7 +75,7 @@ enum CalendarEvents {
     let events = store.events(matching: store.predicateForEvents(withStart: from, end: to, calendars: calendars))
       .sorted { $0.startDate < $1.startDate }
       .map { ev -> [String: Any] in
-        [
+        var out: [String: Any] = [
           "id": ev.calendarItemExternalIdentifier ?? ev.calendarItemIdentifier,
           "title": ev.title ?? "",
           "start": iso.string(from: ev.startDate),
@@ -84,6 +84,9 @@ enum CalendarEvents {
           "calendar": ev.calendar?.title ?? "",
           "attendees": (ev.attendees ?? []).filter { !$0.isCurrentUser }.compactMap { $0.name }.filter { !$0.isEmpty },
         ]
+        // Giờ gốc của lần này trong chuỗi lặp: mọi lần dùng chung id, và lần đã dời giờ vẫn giữ giờ gốc
+        if ev.hasRecurrenceRules || ev.isDetached, let at = ev.occurrenceDate { out["occurrence"] = iso.string(from: at) }
+        return out
       }
     emitJSON(["ok": true, "calendars": calendars.count, "events": events])
     return 0
