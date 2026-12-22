@@ -523,7 +523,7 @@ Trong ghi chú, bấm **Hỏi về cuộc họp** (hoặc phím C). Khung bên p
 - Chọn model tóm tắt trước, giống như khi tóm tắt.
 - Bấm dấu X ở khung để đóng và quay lại Lời thoại.
 
-**Hỏi nhiều cuộc họp một lúc.** Nhấn ⌘K rồi gõ câu hỏi. Chọn hàng **Hỏi Tawny: …** để mở màn Hỏi Tawny, tìm trong mọi ghi chú. Ở màn Ghi chú, khi chọn một thư mục hay một nhãn, khung này chỉ tìm trong các ghi chú đang hiện. Câu trả lời ghi tên và ngày của cuộc họp nguồn. Bấm vào tên để mở ghi chú. Nếu các cuộc họp quá dài so với giới hạn của model, Tawny chỉ tìm trong các cuộc họp liên quan nhất. Câu trả lời ghi số cuộc họp đã tìm.
+**Hỏi nhiều cuộc họp một lúc.** Nhấn ⌘K rồi gõ câu hỏi. Chọn hàng **Hỏi Tawny: …** để mở màn Hỏi Tawny, tìm trong mọi ghi chú. Có thể gõ câu hỏi không dấu: `bao gia` cũng tìm ra `báo giá`. Ở màn Ghi chú, khi chọn một thư mục hay một nhãn, khung này chỉ tìm trong các ghi chú đang hiện. Câu trả lời ghi tên và ngày của cuộc họp nguồn. Bấm vào tên để mở ghi chú. Nếu các cuộc họp quá dài so với giới hạn của model, Tawny chỉ tìm trong các cuộc họp liên quan nhất. Câu trả lời ghi số cuộc họp đã tìm.
 
 ![Màn Hỏi Tawny: câu trả lời có link tới cuộc họp nguồn](media/vi-ask.png)
 

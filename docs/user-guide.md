@@ -456,6 +456,7 @@ In a note, click **Ask about the meeting** or press C. Select a suggested questi
 To ask about many meetings, press ⌘K and type a question. Select **Ask Tawny: …** (*Hỏi Tawny*):
 
 - The Ask Tawny screen searches all notes.
+- You can type a Vietnamese question without accents. `bao gia` also finds `báo giá`.
 - In Notes, select a folder or tag first. It then searches only the notes shown.
 
 Answers name the source meetings with links. Sometimes not all meetings fit in the context of the model. Then Tawny searches the most relevant meetings, and the answer tells how many.
