@@ -164,6 +164,8 @@ function patchSheet() {
   morph(body, sheetBody()); morph(foot, sheetFoot());
   if (!root.contains(document.activeElement)) $('.modal', root)?.focus();
 }
+/** Bản ghi bắt đầu từ chỗ khác (phím tắt, menubar) khi tờ còn mở: đóng tờ */
+export function closeSysSheet() { if (sheet) closeModal(true); }
 /** Bắt đầu ghi từ tờ xin quyền. micOnly: Chỉ ghi giọng tôi, chỉ cho bản ghi này. */
 export function sysSheetGo(micOnly: boolean) {
   const s = sheet; if (!s) return;

@@ -265,6 +265,12 @@ describe('chưa có quyền: tờ xin quyền', () => {
     recStop({ silentReview: true }); await tick(10); expect(n.audio.channels).toBeUndefined(); expect(n.audio.micOnly).toBe(true);
   });
 
+  it('tờ còn mở mà bấm phím tắt Ghi lần nữa: bản ghi bắt đầu thì tờ đóng', async () => {
+    perm = DENIED; const n = await record(); expect(modalTitle()).toBe('Record the other people too');
+    void recStart(n.id); await tick(3000);
+    expect(rec.active).toBe(true); expect(modalTitle()).toBeNull();
+  });
+
   it('đóng tờ: không ghi, trả phiên helper đã mở để xin quyền', async () => {
     perm = PROMPT; await record(); click('.modal [data-action="sys-open-settings"]'); await tick();
     closeModal(true); await tick(10);

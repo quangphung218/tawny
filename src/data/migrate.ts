@@ -163,11 +163,12 @@ export const MIGRATIONS: Migration[] = [
   },
   {
     // v12 → v13 (#284): mặc định cũ Chỉ micro làm mất giọng người khác khi đeo tai nghe. Bản desktop đổi sang Micro và âm thanh
-    // máy một lần, trừ khi đã bắt đầu ghi bằng Chỉ micro ở hộp kiểm tra (lastOk). Đổi lại Chỉ micro sau đó thì giữ. Web, Linux không đổi.
+    // máy một lần. Hộp kiểm tra chọn sẵn mặc định cũ, nên lastOk.source = 'mic' không cho biết người dùng đã tự chọn: vẫn đổi, và hộp
+    // kiểm tra hiện lại vì nguồn khác lần trước (needCheck). Đổi lại Chỉ micro sau đó thì giữ. Web, Linux không đổi.
     to: 13,
     up(s) {
       const r = s.settings && s.settings.recording;
-      if (r && r.source === 'mic' && !(r.lastOk && r.lastOk.source === 'mic')) r.source = defaultSource();
+      if (r && r.source === 'mic') r.source = defaultSource();
     },
   },
 ];

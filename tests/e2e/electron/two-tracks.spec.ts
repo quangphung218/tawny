@@ -113,6 +113,8 @@ test('kênh người khác im lặng 60 giây: nhắc dưới thanh; có tiếng
   await newRec(page);
   await waitRecording(page);
   await expect(levels(page).locator('.rec-meter')).toHaveText(['You', 'Others']);
+  // Micro giả kêu từng tiếng bíp, kênh máy im: chỉ thanh Bạn nhảy
+  await expect.poll(async () => { const [me, others] = await Promise.all(['mic', 'sys'].map(ch => peak(page, `.rec-levels:visible .lvl[data-ch="${ch}"]`))); return me > 0.3 && others < 0.3; }, { timeout: 10_000, intervals: [50] }).toBe(true);
   await recordFor(page, 55);
   // Đang gõ ghi chú khi dòng nhắc hiện rồi mất: chữ, con trỏ và hoàn tác còn nguyên
   const area = page.locator('#notes-area');

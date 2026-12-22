@@ -201,9 +201,11 @@ describe('data/migrate', () => {
       expect(migrate(v12('mic')).settings.recording!.source).toBe('mic-tab');
       expect(migrate(v12('mic', { micId: 'default', source: 'mic-tab', at: 1 })).settings.recording!.source).toBe('mic-tab');
     });
-    it('đã bắt đầu ghi bằng Chỉ micro ở hộp kiểm tra thì giữ', () => {
+    it('đã bấm Bắt đầu ở hộp kiểm tra với Chỉ micro chọn sẵn: vẫn đổi, và hộp kiểm tra hiện lại', () => {
       os('darwin');
-      expect(migrate(v12('mic', { micId: 'default', source: 'mic', at: 1 })).settings.recording!.source).toBe('mic');
+      const s = migrate(v12('mic', { micId: 'default', source: 'mic', at: 1 }));
+      expect(s.settings.recording!.source).toBe('mic-tab');
+      expect(s.settings.recording!.lastOk.source).toBe('mic');
     });
     it('chạy đúng một lần: đổi lại Chỉ micro sau đó thì giữ', () => {
       os('darwin');
