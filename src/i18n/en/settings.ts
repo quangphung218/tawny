@@ -280,7 +280,7 @@ export default {
 
   'policy.title': 'Privacy policy',
   'policy.textTitle': 'Tawny — Privacy policy',
-  'policy.sub': '7 commitments from Tawny, updated for your current settings',
+  'policy.sub': '{count} commitments from Tawny, updated for your current settings',
   'policy.accepted': 'You agreed on {date}',
   'policy.copy': 'Copy policy',
   'policy.download': 'Download .txt',

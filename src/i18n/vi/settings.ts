@@ -282,7 +282,7 @@ const vi: AreaShape<'settings'> = {
 
   'policy.title': 'Chính sách quyền riêng tư',
   'policy.textTitle': 'Tawny — Chính sách quyền riêng tư',
-  'policy.sub': '7 điều Tawny cam kết, cập nhật theo cài đặt hiện tại',
+  'policy.sub': '{count} điều Tawny cam kết, cập nhật theo cài đặt hiện tại',
   'policy.accepted': 'Bạn đã đồng ý ngày {date}',
   'policy.copy': 'Sao chép chính sách',
   'policy.download': 'Tải .txt',

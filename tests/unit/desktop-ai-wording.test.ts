@@ -1,5 +1,7 @@
 import { mountApp } from './helpers/env';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { setLocale } from '../../src/i18n';
+import { privCfg } from '../../src/config/privacy';
 import { corsHelp } from '../../src/ai/providers';
 import { aiCfg } from '../../src/config/ai';
 import { replaceState, ui } from '../../src/core/state';
@@ -23,7 +25,7 @@ const text = (html: string) => { const d = document.createElement('div'); d.inne
 const withCloudLlm = () => { ui.aiDraft = { llm: 'openai' }; };
 
 beforeEach(() => { replaceState(fresh()); mountApp(); });
-afterEach(() => { delete (window as any).tawny; resetSecretsForTest(); ui.aiDraft = undefined; });
+afterEach(() => { setLocale('en'); delete (window as any).tawny; resetSecretsForTest(); ui.aiDraft = undefined; });
 
 describe('desktop: Model AI, Cài đặt, Ghi âm', () => {
   beforeEach(() => desktop());
@@ -43,6 +45,16 @@ describe('desktop: Model AI, Cài đặt, Ghi âm', () => {
   it('chính sách quyền riêng tư: key ở Keychain, không nhắc trình duyệt', () => {
     expect(policyText()).not.toMatch(BROWSER);
     expect(policyText()).toContain('API key: Stored in Keychain, sent only to the matching provider.');
+  });
+  it('chính sách trên desktop: không có mục nhận dạng qua Google, phụ đề đếm đúng số mục (#293)', () => {
+    for (const lang of ['en', 'vi'] as const) for (const cloudSpeech of ['ask', 'always', 'never']) {
+      setLocale(lang); privCfg().cloudSpeech = cloudSpeech as 'ask' | 'always' | 'never';
+      expect(policyText(), `${lang} ${cloudSpeech}`).not.toMatch(/Google|recognition pack|gói nhận dạng/);
+      expect(policyText().split('\n').filter(l => /^\d+\. /.test(l)).map(l => parseInt(l, 10))).toEqual([1, 2, 3, 4, 5, 6]);
+      const box = document.createElement('div'); box.innerHTML = renderSettings(); const p = box.querySelector('#privacy-policy')!;
+      expect(p.querySelectorAll('.policy-list > li')).toHaveLength(6);
+      expect(p.querySelector('summary')!.textContent).toContain(lang === 'vi' ? '6 điều Tawny cam kết' : '6 commitments from Tawny');
+    }
   });
   it('desktop không có Keychain: key chỉ gửi cho đúng nhà cung cấp', () => {
     delete (window as any).tawny; desktop({ keychain: false });
@@ -168,6 +180,8 @@ describe('bản web giữ nguyên chữ cũ', () => {
   });
   it('chính sách và ô API key', () => {
     expect(policyText()).toContain('API key: Stored only in the browser on this computer, never sent anywhere except the matching provider.');
+    expect(policyText()).toContain('3. Speech recognition: If this computer can’t recognize speech, Tawny asks before sending audio to Google.');
+    expect(text(renderSettings())).toContain('7 commitments from Tawny');
     withCloudLlm();
     expect(text(renderAI())).toContain('Each provider keeps its own key, only in the browser on this computer.');
   });
