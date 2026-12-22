@@ -128,12 +128,21 @@ const READY_TIMEOUT_MS = 120_000;
 const READY_POLL_MS = 50;
 const stamp = () => `[${new Date().toISOString()}]`;
 
+/** Ghi một dòng, hay stdout và stderr của một tiến trình, vào whisper-server.log (dùng chung với whisper-live.ts) */
+export function logWhisper(line: string) { log?.write(`${stamp()} ${line}\n`); }
+export function pipeWhisperLog(proc: ChildProcess, requestPath: string) {
+  if (!log) return;
+  proc.stdout?.pipe(hideRequestPath(requestPath)).pipe(log, { end: false }); proc.stderr?.pipe(hideRequestPath(requestPath)).pipe(log, { end: false });
+}
+/** Binary và model VAD của whisper-server đóng gói; null khi app không có whisper.cpp */
+export function whisperBinary() { return server ? { bin: server.bin, vad: server.vad } : null; }
+
 function run(bin: string, model: string, port: number, requestPath: string, vad: string) {
   const args = serverArgs(model, port, requestPath, vad);
   log?.write(`\n${stamp()} ${bin} ${logArgs(args).join(' ')}\n`);
   const proc = spawn(bin, args, { cwd: path.dirname(bin), stdio: ['ignore', 'pipe', 'pipe'], windowsHide: true });
   child = proc;
-  if (log) { proc.stdout?.pipe(hideRequestPath(requestPath)).pipe(log, { end: false }); proc.stderr?.pipe(hideRequestPath(requestPath)).pipe(log, { end: false }); }
+  pipeWhisperLog(proc, requestPath);
   proc.on('error', err => log?.write(`${stamp()} could not start whisper-server: ${err.message}\n`));
   proc.on('exit', (code, signal) => {
     if (child === proc) child = null;
@@ -162,13 +171,13 @@ export function warmWav(): Uint8Array<ArrayBuffer> {
 }
 export const WARM_FIELDS: [string, string][] = [['response_format', 'json'], ['vad', 'false'], ['language', 'en'], ['temperature', '0'], ['temperature_inc', '0'], ['no_timestamps', 'true']];
 /** true khi server trả lời 2xx */
-async function warmUp(): Promise<boolean> {
+export async function warmUp(base = endpoint): Promise<boolean> {
   const t0 = Date.now();
   try {
     const fd = new FormData();
     fd.append('file', new Blob([warmWav()], { type: 'audio/wav' }), 'tawny-warmup.wav');
     for (const [k, v] of WARM_FIELDS) fd.append(k, v);
-    const res = await fetch(endpoint + '/inference', { method: 'POST', body: fd, signal: AbortSignal.timeout(WARM_TIMEOUT_MS) });
+    const res = await fetch(base + '/inference', { method: 'POST', body: fd, signal: AbortSignal.timeout(WARM_TIMEOUT_MS) });
     await res.text().catch(() => '');
     log?.write(`${stamp()} whisper-server warm-up ${res.ok ? 'done' : `failed (HTTP ${res.status})`} in ${Date.now() - t0} ms\n`);
     return res.ok;
@@ -201,12 +210,12 @@ async function booted(ok: boolean): Promise<boolean> {
 }
 
 /** GET {endpoint}/ trả lời (whisper-server nạp model xong mới mở cổng). false nếu tiến trình thoát hay quá hạn. */
-async function waitReady(proc: ChildProcess): Promise<boolean> {
+export async function waitReady(proc: ChildProcess, base = endpoint): Promise<boolean> {
   const until = Date.now() + READY_TIMEOUT_MS;
   while (Date.now() < until) {
     if (proc.exitCode !== null || proc.signalCode !== null) return false;
     try {
-      const res = await fetch(endpoint + '/', { signal: AbortSignal.timeout(2000) });
+      const res = await fetch(base + '/', { signal: AbortSignal.timeout(2000) });
       await res.body?.cancel();
       if (res.ok) return true;
     } catch { /* chưa mở cổng */ }
@@ -234,7 +243,7 @@ function releasePort(): Promise<void> {
 }
 
 /** Dừng một tiến trình: SIGTERM, quá hạn thì SIGKILL; xong khi nó đã thoát. */
-function stopProc(proc: ChildProcess): Promise<void> {
+export function stopProc(proc: ChildProcess): Promise<void> {
   if (proc.exitCode !== null || proc.signalCode !== null) return Promise.resolve();
   return new Promise(resolve => {
     const timer = setTimeout(() => { proc.kill('SIGKILL'); }, STOP_GRACE_MS);

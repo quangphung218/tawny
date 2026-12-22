@@ -10,7 +10,7 @@ export const WEB_WHISPER_ENDPOINT = 'http://127.0.0.1:17821';
 /** Địa chỉ mặc định cũ (cổng hay trùng app khác): dữ liệu đã lưu còn địa chỉ này vẫn coi là chưa tự đổi */
 export const LEGACY_WHISPER_ENDPOINT = 'http://localhost:8080';
 
-type DesktopBridge = TawnyBridge & { whisper?: { endpoint: string; log?: string } | null; whisperStart?: () => Promise<boolean> };
+type DesktopBridge = TawnyBridge & { whisper?: { endpoint: string; log?: string } | null; whisperStart?: () => Promise<boolean>; whisperLive?: () => Promise<string> };
 export function isDesktop() { return !!bridge(); }
 /** Hệ điều hành của bản desktop ('darwin', 'win32', 'linux'); bản web trả '' */
 export function desktopOs() { return bridge()?.platform || ''; }
@@ -26,6 +26,8 @@ export function defaultSource(): 'mic' | 'mic-tab' { return isDesktop() && !noSy
 export function bundledWhisper() { return ((bridge() as DesktopBridge | undefined)?.whisper?.endpoint || '').replace(/\/+$/, ''); }
 /** whisper-server đóng gói chạy theo nhu cầu (#88): chạy sẵn và chờ nạp model xong. null nếu không có server đóng gói. */
 export function startBundledWhisper(): Promise<boolean> | null { const b = bridge() as DesktopBridge | undefined; return b?.whisper?.endpoint && b.whisperStart ? b.whisperStart().catch(() => false) : null; }
+/** whisper-server thứ hai chạy model nhỏ đã tải, cho lời thoại trực tiếp khi model đang chọn không theo kịp (#330): địa chỉ, '' khi không có */
+export function startLiveModel(): Promise<string> { return (bridge() as DesktopBridge | undefined)?.whisperLive?.().catch(() => '') ?? Promise.resolve(''); }
 
 const trimUrl = (u: string) => (u || '').trim().replace(/\/+$/, '');
 /** Dạng địa chỉ của whisper-server đóng gói: đường dẫn bí mật đổi mỗi lần mở app (electron/whisper.ts newRequestPath) */

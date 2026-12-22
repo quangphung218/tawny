@@ -16,7 +16,7 @@ import { render } from '../router';
 import { focusTLine } from '../screens/editor';
 import { t } from '../i18n';
 import { diarizeRunning } from './diarize';
-import { liveTailBusy } from './live';
+import { liveTailBusy, needsRedo } from './live';
 import { whisperRunning } from './whisper';
 import { ensureLine } from './window';
 
@@ -99,6 +99,8 @@ export function editFocusOut() {
   if (!document.hasFocus()) return;
   finishEdit(true, false);
 }
+/** Lời thoại sắp được thay bằng bản chép lại: lưu chữ đang gõ trong ô sửa của ghi chú này */
+export function saveOpenEdit(noteId: string) { if (ui.tEdit?.id === noteId) finishEdit(true); }
 function focusLineOf(n: any, ref: Line) {
   const i = n.transcript.indexOf(ref); if (i < 0) return;
   const { line } = ensureLine(n, i); if (line) focusTLine(line, false);
@@ -136,7 +138,11 @@ function finishEdit(keep: boolean, enter = false) {
 function removeLine(n: any, ref: Line) {
   const i = n.transcript.indexOf(ref); if (i < 0) { render(); toast(t('transcript.edit.lost', { text: '' }), 'error', 5000); return; }
   const prev = i > 0 ? n.transcript[i - 1] : null; const next = n.transcript[i + 1] || null;
-  n.transcript.splice(i, 1); touched(n, 1); save(); render();
+  n.transcript.splice(i, 1); touched(n, 1);
+  // Bản ghi còn chờ chép lại cả file (whisper.ts): nhớ khoảng thời gian của dòng đã xoá để lượt đó không đưa nó trở lại
+  const gone = (n.tsource === 'whisper-pending' || needsRedo(n)) && typeof ref[2] === 'number' ? [ref[2], ref[3] ?? ref[2]] as [number, number] : null;
+  if (gone) n.tGone = [...(n.tGone || []), gone];
+  save(); render();
   const near = next || prev; if (near) focusLineOf(n, near);
   toast(t('transcript.edit.removed'), 'info', 3200, () => {
     const cur = noteById(n.id); if (!cur) return;
@@ -147,7 +153,7 @@ function removeLine(n: any, ref: Line) {
     else if (next) { const q = cur.transcript.indexOf(next); if (q >= 0) at = q; }
     else if (!cur.transcript.length) at = 0;
     if (at < 0) { toast(t('transcript.edit.undoLost'), 'error', 5000); return; }
-    cur.transcript.splice(at, 0, ref); touched(cur, 1); save(); render(); focusLineOf(cur, ref); announce(t('transcript.edit.undone'));
+    cur.transcript.splice(at, 0, ref); touched(cur, 1); if (gone && cur.tGone) cur.tGone = cur.tGone.filter(x => x[0] !== gone[0] || x[1] !== gone[1]); save(); render(); focusLineOf(cur, ref); announce(t('transcript.edit.undone'));
   });
 }
 

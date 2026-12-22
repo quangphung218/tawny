@@ -1,4 +1,5 @@
 import { type ChannelEnergy, channelSpeaker } from './channels';
+import { foldVi } from '../core/fold';
 import { isHallucination } from './hallucination';
 import type { TranscriptLine } from '../data/types';
 
@@ -50,4 +51,55 @@ export function whisperLines(data, energy?: ChannelEnergy | null, prev?: Transcr
   // Chỉ dùng text khi server không trả segments; mọi đoạn đều bị bỏ (im lặng) thì không lấy lại chữ bịa ở text
   if (!segs.length && data && data.text && data.text.trim() && !isHallucination(data.text) && !(prev && dupKey(data.text) === dupKey(prev[1]))) lines.push(['me', data.text.trim(), 0]);
   return lines;
+}
+
+/** Lời thoại chép lại cả file, giữ các dòng `kept` người dùng đã sửa trong lúc ghi (#330). Dòng mới có điểm giữa nằm trong khoảng
+    `held` (giây: dòng được giữ và dòng đã xoá) thì bỏ. Kết quả xếp theo mốc bắt đầu. */
+export function keepLines(lines: TranscriptLine[], kept: TranscriptLine[], held: [number, number][]): TranscriptLine[] {
+  if (!held.length && !kept.length) return lines;
+  const free = lines.filter(l => { const mid = ((l[2] ?? 0) + (l[3] ?? l[2] ?? 0)) / 2; return !held.some(([a, b]) => mid >= a && mid <= b); });
+  return [...free, ...kept].sort((a, b) => (a[2] ?? 0) - (b[2] ?? 0));
+}
+
+/* ---------- Chữ lặp ở chỗ cắt không có khoảng nghỉ (#330) ---------- */
+const bare = (w: string) => w.normalize('NFC').toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '');
+/** Số chữ đầu đoạn sau được so với cuối đoạn trước, và số chữ đầu có thể nghe sai vì đoạn bắt đầu giữa chữ */
+const SEAM_WORDS = 8, SEAM_SKIP = 2;
+/** Bỏ ở đầu `lines` những chữ đã có ở cuối `prev` (chữ của đoạn ngay trước). Đoạn này lặp lại `overlap` giây âm thanh cuối của
+    đoạn trước (segmenter.ts). So chữ không dấu vì hai lần nghe hay lệch dấu thanh; chỉ khớp
+    một chữ thì phải đúng cả dấu ("nay" và "này" là hai chữ khác nhau).
+    held: chữ cuối đoạn trước mà dropClipped đã bỏ. Đoạn này không nghe lại đoạn trước chỗ nào thì chữ đó chưa có ở đâu khác:
+    back là true, nơi gọi đưa nó trở lại. */
+export function dropOverlap(lines: TranscriptLine[], prev: string, overlap: number, held = ''): { lines: TranscriptLine[]; back: boolean } {
+  const words = lines.flatMap((l, i) => l[1].split(/\s+/).filter(Boolean).map(w => ({ i, w, key: bare(w) })));
+  let drop = repeated(words, prev); const back = !!held && !drop;
+  if (back) drop = repeated(words, `${prev} ${held}`);
+  const rest = words.slice(drop);
+  return { back, lines: lines.map((l, i) => {
+    const m = [...l] as TranscriptLine; const from = Math.max(l[2] ?? 0, overlap);
+    m[1] = rest.filter(x => x.i === i).map(x => x.w).join(' '); m[2] = from; m[3] = Math.max(l[3] ?? 0, from);
+    return m;
+  }).filter(l => l[1]) };
+}
+/** Số chữ đầu `words` đã có ở cuối `prev`, kể cả các chữ nghe sai trước chỗ khớp; 0 khi không khớp */
+function repeated(words: { key: string }[], prev: string): number {
+  const tail = prev.split(/\s+/).map(bare).filter(Boolean).slice(-SEAM_WORDS);
+  const head = words.slice(0, SEAM_WORDS + SEAM_SKIP);
+  let drop = 0; let best = 0;
+  for (let j = 0; j <= SEAM_SKIP; j++) for (let k = Math.min(tail.length, head.length - j); k > best; k--) {
+    const end = tail.slice(-k);
+    if (!end.every((w, x) => (k > 1 ? foldVi(w) === foldVi(head[j + x].key) : w === head[j].key))) continue;
+    best = k; drop = j + k;
+  }
+  return drop;
+}
+/** Bỏ chữ cuối của đoạn bị cắt khi đang nói (Segment.clipped): đoạn dừng giữa hay sát chữ đó nên whisper hay đoán sai. Đoạn sau nghe
+    lại chữ này từ đầu; không nghe lại được thì dropOverlap báo để đưa chữ (held) trở lại. Đoạn chỉ có một chữ thì giữ. */
+export function dropClipped(lines: TranscriptLine[]): { lines: TranscriptLine[]; held: TranscriptLine | null } {
+  const last = lines[lines.length - 1]; const [, text, word] = /^(.*?)\s*(\S+)\s*$/.exec(last?.[1] || '') || [];
+  if (!word || (!text && lines.length < 2)) return { lines, held: null };
+  const end = last[3] ?? last[2] ?? 0; const held: TranscriptLine = [last[0], word, end, end]; const rest = lines.slice(0, -1);
+  if (!text) return { lines: rest, held };
+  const m = [...last] as TranscriptLine; m[1] = text;
+  return { lines: [...rest, m], held };
 }

@@ -1,10 +1,12 @@
 import { existsSync, mkdirSync, readFileSync, rmSync, statfsSync } from 'node:fs';
+import { stat } from 'node:fs/promises';
 import path from 'node:path';
 import { BrowserWindow, dialog, ipcMain, net, type WebContents } from 'electron';
 import { t } from './i18n.js';
 import { devEnv } from './launch-guard.js';
 import { addIntent, clearIntents, dropIntent, keepIntent, readIntents } from './model-intent.js';
 import { bundledModel, restartWhisper, saveSelection, userModelDir, whisperModelPath } from './whisper.js';
+import { releaseLiveModel, startLiveWhisper } from './whisper-live.js';
 import { CATALOG, downloadModel, errorKind, fileState, importModelFile, isModelFile, parseCatalog, type ImportResult, type WhisperModel } from './whisper-models.js';
 
 /* =====================================================================
@@ -149,6 +151,16 @@ export async function useModel(id: unknown): Promise<'ok' | 'missing' | 'no-serv
   saveSelection(file);
   return (await restartWhisper(full)) ? 'ok' : 'no-server';
 }
+/** Model nhanh cho lời thoại trực tiếp (#330): model nên dùng (nhỏ) đã tải, khi nó nhỏ hơn model đang chọn. Không có thì ''. */
+export async function liveModel(): Promise<string> {
+  const active = whisperModelPath(); const m = catalog().find(x => x.recommended);
+  if (!active || !m) return '';
+  const file = path.join(userModelDir(), m.file);
+  const size = (f: string) => stat(f).then(s => s.size, () => 0);
+  const [small, now] = await Promise.all([size(file), size(active)]);
+  return small && small < now ? file : '';
+}
+
 /** Kết quả nhập file model (#129). used: app vừa chuyển sang dùng model này (trước đó chưa có model nào); busy: đang nhập
     hay model này đang tải; canceled: người dùng đóng hộp chọn file */
 export type ImportReply = { result: ImportResult['result'] | 'busy' | 'canceled'; file: string; used: boolean };
@@ -214,8 +226,10 @@ export function setupWhisperModels(isAppUrl: (url: string) => boolean) {
   ipcMain.handle('tawny:wmodels-download', (e, id: unknown) => { ok(e); void startDownload(id); return listModels(); });
   ipcMain.handle('tawny:wmodels-pause', async (e, id: unknown) => { ok(e); await pauseDownload(id); return listModels(); });
   ipcMain.handle('tawny:wmodels-cancel', async (e, id: unknown) => { ok(e); await cancelDownload(id); return listModels(); });
-  ipcMain.handle('tawny:wmodels-remove', (e, id: unknown) => { ok(e); return { result: removeModel(id), list: listModels() }; });
+  ipcMain.handle('tawny:wmodels-remove', async (e, id: unknown) => { ok(e); const m = byId(id); if (m) await releaseLiveModel(path.join(userModelDir(), m.file)); return { result: removeModel(id), list: listModels() }; });
   ipcMain.handle('tawny:wmodels-use', async (e, id: unknown) => { ok(e); return { result: await useModel(id), list: listModels() }; });
+  // Lời thoại trực tiếp khi model đang chọn không theo kịp (#330): địa chỉ server model nhanh, '' khi không có
+  ipcMain.handle('tawny:whisper-live', async e => { ok(e); return startLiveWhisper(await liveModel()); });
   ipcMain.handle('tawny:wmodels-import', async e => {
     ok(e);
     const win = BrowserWindow.fromWebContents(e.sender);

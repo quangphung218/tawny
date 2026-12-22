@@ -1,9 +1,10 @@
-import { rec, state } from '../core/state';
+import { rec, state, ui } from '../core/state';
 import { save } from '../data/save';
 import { models, onModels, refreshModels } from '../desktop/model-status';
 import { proc } from '../processing';
 import { render } from '../router';
 import type { Note } from '../data/types';
+import { needsRedo } from './live';
 import { usesBundled, usesWhisper, whisperRunning, whisperTranscribe } from './whisper';
 
 /* =====================================================================
@@ -37,13 +38,14 @@ export async function drainQueue() {
   try {
     for (;;) {
       // Bỏ qua ghi chú đã thử trong phiên này (lỗi thì chờ lần mở app sau hay người dùng bấm Thử lại) và ghi chú đang chép ở chỗ khác
-      const open = queuedNotes().filter(x => canRun(x) && !spent(x) && !tried.has(x.id) && !whisperRunning(x.id)); if (!open.length) return;
+      const open = queuedNotes().filter(x => canRun(x) && !spent(x) && !tried.has(x.id) && !whisperRunning(x.id) && ui.reviewing?.id !== x.id); if (!open.length) return;
       const n = open.find(x => !(x.inbox && rec.active));
       if (!n) { await sleep(WAIT_MS); continue; }
       // Đang chép lời hay tóm tắt ghi chú khác: chờ xong rồi mới chạy, thanh xử lý chỉ báo một việc
       if (proc.noteId) { await sleep(WAIT_MS); continue; }
       // Hết lý do chờ: người dùng đã có lời thoại (tự chép, nhập file) hay đã xoá file ghi âm. Bỏ khỏi hàng, không ghi đè.
-      if (n.transcript.length || !n.audio) { delete n.whisperQueue; save(); continue; }
+      // Lời thoại trực tiếp còn chờ chép lại cả file (#330, app thoát giữa chừng) thì vẫn chạy.
+      if ((n.transcript.length && !needsRedo(n)) || !n.audio) { delete n.whisperQueue; save(); continue; }
       tried.add(n.id);
       const q = n.whisperQueue!;
       if (n.inbox) { q.tries = (q.tries || 0) + 1; save(); }

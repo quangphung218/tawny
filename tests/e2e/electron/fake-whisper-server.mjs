@@ -5,6 +5,7 @@
    $FAKE_WHISPER_SERIAL=1: xử lý một request một lúc như whisper.cpp thật (#61); $FAKE_WHISPER_MS_PER_S: thời gian xử lý theo
    độ dài âm thanh (mili giây cho mỗi giây, đọc từ header WAV) thay cho 1,5 giây cố định. Không đặt thì như cũ (song song, 1,5 giây).
    $FAKE_WHISPER_TIMES: ghi thời điểm của từng request để test đo độ trễ.
+   $FAKE_WHISPER_SLOW=<tên file model>:<ms>: server chạy model đó mất chừng ấy mili giây cho mỗi request, và câu trả về kèm tên model (#330).
    $FAKE_WHISPER_CRASH_FRESH=1: như whisper.cpp v1.7.6 với --vad (#192): request verbose_json đầu tiên của tiến trình mới (chưa có
    request nào tính mel) làm tiến trình chết (SIGKILL thay cho SIGSEGV). $FAKE_WHISPER_CRASH_WARM=1: request làm nóng
    (tawny-warmup.wav) làm tiến trình chết; $FAKE_WHISPER_CRASH_WARM_ONCE: chỉ lần đầu. */
@@ -18,6 +19,9 @@ const prefix = arg('--request-path');
 const route = url => (!prefix ? url : url.startsWith(prefix + '/') ? url.slice(prefix.length) : '');
 if (!model || !existsSync(model)) { console.error(`error: failed to open model '${model}'`); process.exit(1); }
 
+const [slowModel, slowMs] = (process.env.FAKE_WHISPER_SLOW || '').split(':');
+const isSlow = !!slowModel && model.endsWith(slowModel);
+const tag = slowModel ? ` (${model.split('/').pop()})` : '';
 const SEGMENTS = [
   { start: 0, end: 2, text: 'Xin chào mọi người, mình bắt đầu nhé.' },
   { start: 2, end: 4, text: 'Hôm nay mình chốt phương án hai.' },
@@ -46,7 +50,7 @@ const server = createServer(async (req, res) => {
     // Số giây âm thanh: trường data size của WAV PCM 16-bit mono 16 kHz trong form
     const riff = body.indexOf('RIFF'); const seconds = riff >= 0 ? Buffer.from(body.slice(riff + 40, riff + 44), 'latin1').readUInt32LE(0) / 2 / 16000 : 0;
     const msPerS = Number(process.env.FAKE_WHISPER_MS_PER_S) || 0;
-    const work = () => new Promise(r => setTimeout(r, msPerS ? seconds * msPerS : 1500));
+    const work = () => new Promise(r => setTimeout(r, isSlow ? Number(slowMs) : msPerS ? seconds * msPerS : 1500));
     const timing = { seconds: Math.round(seconds * 100) / 100, arrived: Date.now(), started: 0, done: 0 };
     if (process.env.FAKE_WHISPER_SERIAL === '1') { const mine = queue.then(async () => { timing.started = Date.now(); await work(); }); queue = mine.catch(() => {}); await mine; }
     else { timing.started = Date.now(); await work(); }
@@ -54,7 +58,7 @@ const server = createServer(async (req, res) => {
     // $FAKE_WHISPER_TIMES: mỗi request xong ghi một dòng (giây âm thanh, lúc tới, lúc bắt đầu xử lý, lúc xong)
     if (process.env.FAKE_WHISPER_TIMES) appendFileSync(process.env.FAKE_WHISPER_TIMES, JSON.stringify(timing) + '\n');
     res.writeHead(200, { 'Content-Type': 'application/json' });
-    res.end(JSON.stringify({ language: lang || 'vi', text: SEGMENTS.map(s => s.text).join(' '), segments: SEGMENTS }));
+    res.end(JSON.stringify({ language: lang || 'vi', text: SEGMENTS.map(s => s.text).join(' '), segments: SEGMENTS.map(s => ({ ...s, text: s.text + tag })) }));
     return;
   }
   res.writeHead(404); res.end();

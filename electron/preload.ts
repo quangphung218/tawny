@@ -99,6 +99,8 @@ contextBridge.exposeInMainWorld('tawny', {
   whisper: ipcRenderer.sendSync('tawny:whisper') as { endpoint: string; log: string } | null,
   // whisper-server chạy theo nhu cầu (#88): chạy sẵn và chờ nạp model xong; true khi sẵn sàng
   whisperStart: (): Promise<boolean> => ipcRenderer.invoke('tawny:whisper-start'),
+  // Lời thoại trực tiếp khi model đang chọn không theo kịp (#330): địa chỉ whisper-server chạy model nhỏ đã tải, '' khi không có
+  whisperLive: (): Promise<string> => ipcRenderer.invoke('tawny:whisper-live'),
   // Lần nạp này là sau khi renderer cũ bị crash hay treo ({ recording: lúc đó đang ghi }); null nếu không. Tiến trình chính chỉ trả một lần.
   crashNotice: ipcRenderer.sendSync('tawny:crash-notice') as { recording: boolean } | null,
   // macOS: hiện hộp xin quyền micro của hệ điều hành (systemPreferences.askForMediaAccess). Trả về true nếu được phép.

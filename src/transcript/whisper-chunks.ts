@@ -43,6 +43,18 @@ export async function wavChunks(src: Blob | Pcm, maxS = CHUNK_S, searchS = CUT_S
   return out;
 }
 
+/** Phần chừa lại ngắn hơn chừng này giây thì bỏ: không đủ cho một chữ */
+const MIN_GAP_S = 0.3;
+/** Bỏ các khoảng `skip` (giây) khỏi các đoạn (#330): phần âm thanh của dòng người dùng đã sửa không chép lại */
+export function skipRanges(chunks: Chunk[], skip: [number, number][]): Chunk[] {
+  let out = chunks;
+  for (const [a, b] of skip) {
+    const from = Math.round(a * RATE); const to = Math.round(b * RATE); if (to <= from) continue;
+    out = out.flatMap(c => (to <= c.from || from >= c.to ? [c] : [{ from: c.from, to: from }, { from: to, to: c.to }].filter(x => x.to - x.from >= MIN_GAP_S * RATE)));
+  }
+  return out;
+}
+
 /** WAV của một đoạn: header mới + PCM của đoạn đó (Blob WAV thì cắt thẳng bằng Blob.slice, không chép mẫu) */
 export async function chunkWav(src: Blob | Pcm, c: Chunk): Promise<Blob> {
   const body: BlobPart = src instanceof Blob ? src.slice(HEADER + c.from * 2, HEADER + c.to * 2) : (await src.read(c.from, c.to)) as BlobPart;
