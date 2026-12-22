@@ -88,7 +88,7 @@ describe('#241: file tải về trong workflow được kiểm SHA-256 trước 
   it('gitleaks: tải ra file, sha256sum -c đúng file đó, rồi mới giải nén và chạy', () => {
     const step = ci.jobs.secrets.steps.find((s: any) => s.name === 'gitleaks');
     const run: string = step.run;
-    const dl = /curl -sSfLo (\S+) (https:\/\/github\.com\/gitleaks\/gitleaks\/releases\/download\/v([\d.]+)\/gitleaks_([\d.]+)_linux_x64\.tar\.gz)/.exec(run);
+    const dl = /curl --retry \d+ --retry-all-errors -sSfLo (\S+) (https:\/\/github\.com\/gitleaks\/gitleaks\/releases\/download\/v([\d.]+)\/gitleaks_([\d.]+)_linux_x64\.tar\.gz)/.exec(run);
     expect(dl, run).not.toBeNull();
     const [, file, , v1, v2] = dl!;
     expect(v1).toBe(v2);
