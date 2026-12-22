@@ -1,11 +1,14 @@
 import { freezeTime, mem, mountApp } from './helpers/env';
+import { readdirSync, readFileSync } from 'node:fs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { cal, startCalendarSync, syncCalendar, upsertEvents } from '../../src/calendar/sync';
+import { cal, rememberDeleted, startCalendarSync, syncCalendar, upsertEvents } from '../../src/calendar/sync';
 import { rec, replaceState, state, ui } from '../../src/core/state';
+import { makeBackup, readBackup, restoreBackup } from '../../src/data/backup';
 import { flushSave } from '../../src/data/save';
 import { fresh, load } from '../../src/data/store';
 import type { Note } from '../../src/data/types';
 import { calendarChanged, det, detectCheck, detectDismissed } from '../../src/detect';
+import { onClick, wipeAll } from '../../src/events/click';
 import { onInput } from '../../src/events/forms';
 import type { CalendarEvent, CalendarFetch } from '../../src/platform/bridge';
 import { render } from '../../src/router';
@@ -151,6 +154,57 @@ describe('#309: ghi chú giữ id khi sự kiện đổi giờ', () => {
     expect(det.card).toBeNull();
   });
 
+  it('ghi chú trống đang mở, sự kiện dời ra ngoài khung: ở lại tới khi rời ghi chú', async () => {
+    await sync(ev('b', `${D1}T16:00`, `${D1}T16:30`), ev('k', `${D1}T18:00`, `${D1}T18:30`));
+    const { id } = byStart(calNotes(), '16:00');
+    history.replaceState(null, '', '#/note/' + id); render();
+    await sync(); render();
+    expect(calNotes().map(n => n.id)).toEqual([id]);
+    expect(document.querySelector('.note-missing')).toBeNull();
+    history.replaceState(null, '', '#/home'); await sync();
+    expect(calNotes()).toEqual([]);
+  });
+
+  it('chuỗi lặp, ghi chú có nội dung, lần hôm nay dời sang ngày mai: ghi chú cũ giữ nguyên, ngày mai có ghi chú mới', () => {
+    const notes: Note[] = [];
+    const first = occ('x', `${D1}T15:00`, `${D1}T15:00`, `${D1}T15:15`), next = occ('x', `${D2}T15:00`, `${D2}T15:00`, `${D2}T15:15`);
+    upsertEvents(notes, [first, next], DAYS);
+    const a = byStart(notes, '15:00'), b = byStart(notes, '15:00', D2); a.raw = 'đã viết'; b.title = 'Tên của lần ngày mai';
+    // Lần của ngày mai bị huỷ, lần hôm nay dời vào đúng giờ đó: không nhận ghi chú của lần kia
+    const moved = [occ('x', `${D1}T15:00`, `${D2}T15:00`, `${D2}T15:15`)];
+    upsertEvents(notes, moved, DAYS);
+    expect(notes.map(n => n.title).sort()).toEqual(['Họp x', 'Họp x', 'Tên của lần ngày mai']);
+    expect(times(notes)[a.id]).toBe(`${D1} 15:00`);
+    expect(upsertEvents(notes, moved, DAYS)).toBe(false);
+  });
+
+  it('lần ngày mai đã xoá rồi bị huỷ, lần hôm nay dời vào đúng giờ đó: vẫn hiện', async () => {
+    await sync(occ('x', `${D1}T15:00`, `${D1}T15:00`, `${D1}T15:15`), occ('x', `${D2}T15:00`, `${D2}T15:00`, `${D2}T15:15`));
+    byStart(calNotes(), '15:00').raw = 'đã viết';
+    const b = byStart(calNotes(), '15:00', D2); state.notes = state.notes.filter(n => n !== b); rememberDeleted([b]);
+    for (const h of ['15', '17']) {
+      await sync(occ('x', `${D1}T15:00`, `${D2}T${h}:00`, `${D2}T${h}:15`));
+      expect(calNotes().map(n => `${n.date} ${n.start}`).sort()).toEqual([`${D1} 15:00`, `${D2} ${h}:00`]);
+    }
+  });
+
+  it('cả chuỗi đổi giờ (giờ gốc cũng đổi): ghi chú giữ id', () => {
+    const notes: Note[] = [];
+    upsertEvents(notes, [occ('x', `${D1}T15:00`, `${D1}T15:00`, `${D1}T15:15`), occ('x', `${D2}T15:00`, `${D2}T15:00`, `${D2}T15:15`)], DAYS);
+    const a = byStart(notes, '15:00').id, b = byStart(notes, '15:00', D2).id;
+    upsertEvents(notes, [occ('x', `${D1}T16:00`, `${D1}T16:00`, `${D1}T16:15`), occ('x', `${D2}T16:00`, `${D2}T16:00`, `${D2}T16:15`)], DAYS);
+    expect(times(notes)).toEqual({ [a]: `${D1} 16:00`, [b]: `${D2} 16:00` });
+  });
+
+  it('cả chuỗi đổi giờ, cùng lúc lần hôm nay (đã có nội dung) dời sang ngày mai: ghi chú của lần ngày mai vẫn giữ id', () => {
+    const notes: Note[] = [];
+    upsertEvents(notes, [occ('x', `${D1}T15:00`, `${D1}T15:00`, `${D1}T15:15`), occ('x', `${D2}T15:00`, `${D2}T15:00`, `${D2}T15:15`)], DAYS);
+    byStart(notes, '15:00').raw = 'đã viết'; const b = byStart(notes, '15:00', D2).id;
+    upsertEvents(notes, [occ('x', `${D1}T16:00`, `${D2}T18:00`, `${D2}T18:15`), occ('x', `${D2}T16:00`, `${D2}T16:00`, `${D2}T16:15`)], DAYS);
+    expect(times(notes)[b]).toBe(`${D2} 16:00`);
+    expect(notes).toHaveLength(3);
+  });
+
   it('electron/calendar giữ occurrence khi helper gửi, bỏ khi sai dạng', () => {
     const raw = { id: 'a', title: 'A', start: 's', end: 'e' };
     expect(parseEvents([{ ...raw, occurrence: '2026-10-02T02:00:00Z' }])[0].occurrence).toBe('2026-10-02T02:00:00Z');
@@ -209,11 +263,132 @@ describe('#306: tên người dùng gõ', () => {
     expect(calNotes().map(n => n.title)).toEqual(['Của tôi']);
   });
 
+  it.each([['sự kiện đơn', false], ['chuỗi lặp', true]])('%s: tên đã đổi đi theo ghi chú khi dời trong ngày, sang ngày mai, bị huỷ', async (_n, series) => {
+    const w = (d: string, h: string) => ev('w', `${d}T${h}:00`, `${d}T${h}:30`, series ? { occurrence: new Date(`${D1}T16:00`).toISOString() } : {});
+    await sync(w(D1, '16')); const { id } = calNotes()[0]; type(id, 'Của tôi'); history.replaceState(null, '', '#/home');
+    for (const [d, h] of [[D1, '18'], [D2, '09']]) {
+      await sync(w(d, h));
+      expect(calNotes().map(n => [n.id, n.title, n.date, n.start])).toEqual([[id, 'Của tôi', d, `${h}:00`]]);
+    }
+    await sync();
+    expect(calNotes().map(n => n.title)).toEqual(['Của tôi']);
+  });
+
   it('có nội dung rồi xoá hết chữ: tên người dùng gõ vẫn giữ', async () => {
     await sync(e()); const n = calNotes()[0]; delete n.calTitle;
     n.raw = 'chuẩn bị'; n.title = 'Của tôi';
     await sync(e()); n.raw = '';
     await sync(e('17'));
     expect(calNotes()[0]).toMatchObject({ title: 'Của tôi', start: '17:00' });
+  });
+});
+
+describe('#307: ghi chú lịch đã xoá không quay lại', () => {
+  /** Xoá qua menu của ghi chú và hộp xác nhận */
+  const remove = (n: Note) => {
+    history.replaceState(null, '', '#/note/' + n.id); render();
+    const b = document.createElement('button'); b.dataset.action = 'delete-note'; b.dataset.note = n.id; document.body.append(b);
+    onClick({ target: b, preventDefault() {} }); b.remove();
+    document.querySelector<HTMLButtonElement>('#modal-root .btn-danger')!.click();
+  };
+  const e = (h = '21', extra: Partial<CalendarEvent> = {}) => ev('d', `${D1}T${h}:00`, `${D1}T${h}:30`, extra);
+
+  it('đồng bộ lại nhiều lần, đổi tên, đổi giờ, mở lại app: vẫn không có', async () => {
+    await sync(e()); remove(calNotes()[0]);
+    expect(calNotes()).toEqual([]);
+    await sync(e()); await sync(e('21', { title: 'Tên khác' }));
+    expect(calNotes()).toEqual([]);
+    replaceState(load());
+    await sync(e()); await sync(e('19')); await sync(e('21'));
+    expect(calNotes()).toEqual([]);
+  });
+
+  it('chỉ lần đã xoá: các lần khác của chuỗi vẫn hiện, kể cả ngày hôm sau', async () => {
+    const day = (d: string) => occ('s', `${d}T21:00`, `${d}T21:00`, `${d}T21:30`);
+    await sync(day(D1), day(D2)); remove(byStart(calNotes(), '21:00'));
+    await sync(day(D1), day(D2));
+    expect(calNotes().map(n => n.date)).toEqual([D2]);
+    vi.setSystemTime(new Date(`${D2}T08:00`));
+    await sync(day(D2), day(D3));
+    expect(calNotes().map(n => n.date).sort()).toEqual([D2, D3]);
+    // Ngày đã xoá ra khỏi khung đồng bộ: dọn
+    expect(state.settings.calDeleted).toBeUndefined();
+  });
+
+  it('cùng cuộc họp trong hai lịch: xoá một lần, không bản nào quay lại', async () => {
+    const two = [e(), e('21', { calendar: 'Nhà' })];
+    await sync(...two); remove(calNotes()[0]); await sync(...two); await sync(...two);
+    expect(calNotes()).toEqual([]);
+  });
+
+  it('lần đã xoá dời sang ngày mai: hôm sau vẫn không quay lại', async () => {
+    await sync(e()); remove(calNotes()[0]);
+    const moved = ev('d', `${D2}T10:00`, `${D2}T10:30`);
+    await sync(moved); expect(calNotes()).toEqual([]);
+    vi.setSystemTime(new Date(`${D2}T08:00`)); await sync(moved);
+    expect(calNotes()).toEqual([]);
+  });
+
+  it('không nhớ ghi chú của ngày đã qua hay ghi chú không từ lịch thật', async () => {
+    await sync(e()); const n = calNotes()[0];
+    rememberDeleted([{ ...n, date: '2026-10-01' }, { ...n, calendar: false }, { ...n, id: 'n-mau' }]);
+    expect(state.settings.calDeleted).toBeUndefined();
+  });
+
+  it('hai lần trong một ngày: xoá lần 9 giờ, lần 15 giờ dời giờ vẫn còn', async () => {
+    const list = [ev('s', `${D1}T16:00`, `${D1}T16:15`), ev('s', `${D1}T20:00`, `${D1}T20:15`)];
+    await sync(...list); remove(byStart(calNotes(), '16:00'));
+    await sync(list[0], ev('s', `${D1}T21:00`, `${D1}T21:15`));
+    expect(calNotes().map(n => n.start)).toEqual(['21:00']);
+  });
+
+  it('ghi chú cũ chưa có series: xoá rồi vẫn nhận ra', async () => {
+    await sync(e()); const n = calNotes()[0]; delete n.series; delete n.calTitle;
+    remove(n); await sync(e());
+    expect(calNotes()).toEqual([]);
+  });
+
+  it('danh sách không giữ nội dung ghi chú', async () => {
+    await sync(e()); const n = calNotes()[0]; n.raw = 'bí mật'; n.title = 'Tên riêng'; remove(n);
+    const kept = JSON.stringify(state.settings.calDeleted);
+    expect(kept).toContain(n.id); expect(kept).not.toMatch(/bí mật|Tên riêng/);
+  });
+
+  it('Xoá toàn bộ dữ liệu bỏ danh sách: bật lại lịch thì cuộc họp hiện lại', async () => {
+    await sync(e()); remove(calNotes()[0]);
+    await wipeAll();
+    expect(state.settings.calDeleted).toBeUndefined();
+    state.settings.calendars.macos = true; await sync(e());
+    expect(calNotes()).toHaveLength(1);
+  });
+
+  it('khôi phục bản sao lưu có ghi chú đó: ghi chú ở lại sau khi đồng bộ, kể cả khi danh sách vẫn có lần họp này', async () => {
+    await sync(e()); const { id } = calNotes()[0];
+    const file = readBackup(makeBackup()); remove(calNotes()[0]);
+    const gone = state.settings.calDeleted;
+    expect(file.ok && restoreBackup(file.data)).toBe('saved');
+    await sync(e()); expect(calNotes().map(n => n.id)).toEqual([id]);
+    state.settings.calDeleted = gone;
+    await sync(e()); await sync(e('19'));
+    expect(calNotes().map(n => [n.id, n.start])).toEqual([[id, '19:00']]);
+  });
+
+  it('danh sách sai dạng trong file sao lưu: đồng bộ vẫn chạy', async () => {
+    (state.settings as any).calDeleted = [null, 5, { id: 1 }, {}]; await sync(e());
+    expect(calNotes()).toHaveLength(1);
+    (state.settings as any).calDeleted = 'x'; await sync(e());
+    expect(cal.state).toBe('ok');
+  });
+
+  /* Đường xoá mới (xoá hàng loạt…) phải gọi rememberDeleted. Ngoại lệ là chỗ không bao giờ bỏ ghi chú lịch thật. */
+  it('mọi chỗ bỏ ghi chú khỏi state.notes đều ghi nhớ lần họp đã xoá', () => {
+    const OK: Record<string, string> = {
+      'recording/draft.ts': 'nháp của Ghi âm ngay, không từ lịch',
+      'screens/first-run.ts': 'ghi chú mẫu và hoàn tác xoá mẫu',
+    };
+    const bad = readdirSync('src', { recursive: true, encoding: 'utf8' }).filter(f => f.endsWith('.ts') && !OK[f])
+      .flatMap(f => readFileSync('src/' + f, 'utf8').split('\n').map((line, i) => ({ at: `${f}:${i + 1}`, line })))
+      .filter(x => /state\.notes\s*=(?!=)|state\.notes\.(splice|pop|shift)\(|state\.notes\.length\s*=(?!=)/.test(x.line) && !x.line.includes('rememberDeleted(')).map(x => x.at);
+    expect(bad).toEqual([]);
   });
 });

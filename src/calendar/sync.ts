@@ -3,7 +3,7 @@ import { pad } from '../core/format';
 import { rec, state } from '../core/state';
 import { pickTemplate } from '../docs/templates';
 import { save } from '../data/save';
-import type { Note } from '../data/types';
+import type { CalDeleted, Note } from '../data/types';
 import { bridge, type CalendarEvent } from '../platform/bridge';
 import { t } from '../i18n';
 import { calNoteId, matchPlaces, type Slot } from './match';
@@ -33,13 +33,29 @@ export function hasContent(n: Note) {
 /** Người dùng đã đổi tên ghi chú lịch này (#306). Ghi chú cũ chưa có calTitle thì không biết, coi như chưa đổi */
 const titleEdited = (n: Note) => n.calTitle !== undefined && n.title !== n.calTitle;
 
+/** Các lần họp đã xoá còn trong kho; mục sai dạng (file sao lưu sửa tay) bỏ qua */
+function calDeleted(): CalDeleted[] {
+  const list: unknown = state.settings.calDeleted;
+  return Array.isArray(list) ? list.filter(x => x && typeof x.id === 'string' && typeof x.date === 'string' && typeof x.start === 'string') : [];
+}
+/** Gọi khi người dùng xoá ghi chú, ở mọi đường xoá (tests/unit/calendar-keep.test.ts kiểm), trước save(): lần đồng bộ sau không tạo lại
+    ghi chú của đúng lần họp đó (#307). Ghi chú không từ lịch và ngày đã qua thì không cần nhớ. */
+export function rememberDeleted(gone: Note[]) {
+  const today = dayOffsetISO(0);
+  const list = gone.filter(n => n.calendar && n.id.startsWith('cal-') && n.date >= today);
+  if (list.length) state.settings.calDeleted = [...calDeleted(), ...list.map(({ id, date, start, series, occurrence }) => ({ id, date, start, series, occurrence }))];
+}
+
 /**
  * Đưa sự kiện vào ghi chú. `days`: các ngày (YYYY-MM-DD) đã lấy đủ sự kiện. Bỏ sự kiện cả ngày và sự kiện bắt đầu ngoài `days`.
  * Ghi chú có rồi (calendar/match.ts): giữ id, chỉ cập nhật title/start/end, và chỉ khi chưa có nội dung; tên người dùng đã đổi thì giữ. Sự kiện
- * không còn: xoá ghi chú chưa có nội dung và chưa đổi tên. `moved` nhận id các ghi chú đã đổi giờ. Trả true khi có thay đổi.
+ * không còn: xoá ghi chú chưa có nội dung và chưa đổi tên. `moved` nhận id các ghi chú đã đổi giờ.
+ * `deleted`: các lần họp đã xoá, không tạo lại; mục của ngày đã qua bị bỏ khỏi mảng này.
+ * `open`: ghi chú đang mở, sự kiện không còn trong `days` thì chưa xoá; lần đồng bộ sau khi rời ghi chú mới xoá. Trả true khi có thay đổi.
  */
-export function upsertEvents(notes: Note[], events: CalendarEvent[], days: string[], keep: (id: string) => boolean = () => false, moved: string[] = []): boolean {
+export function upsertEvents(notes: Note[], events: CalendarEvent[], days: string[], keep: (id: string) => boolean = () => false, { moved = [], deleted = [], open = '' }: { moved?: string[]; deleted?: CalDeleted[]; open?: string } = {}): boolean {
   let changed = false;
+  for (let i = deleted.length - 1; i >= 0; i--) if (deleted[i].date < days[0]) { deleted.splice(i, 1); changed = true; }
   const items: (Slot & { fields: Pick<Note, 'title' | 'date' | 'start' | 'end' | 'endDate'> })[] = [];
   for (const ev of events) {
     if (ev.allDay) continue;
@@ -65,11 +81,18 @@ export function upsertEvents(notes: Note[], events: CalendarEvent[], days: strin
     set(n, { ...fields, ...(titleEdited(n) ? { title: n.title } : {}), calTitle: fields.title });
   };
   const calNotes = notes.filter(n => n.calendar && n.id.startsWith('cal-'));
-  const found = matchPlaces(items, calNotes, days, n => !hasContent(n) && !keep(n.id));
+  // Ghi chú đứng trước lần họp đã xoá: khôi phục bản sao lưu có ghi chú đó thì ghi chú ở lại
+  const gone = new Set<Note | CalDeleted>(deleted);
+  const found = matchPlaces<(typeof items)[number], Note | CalDeleted>(items, [...calNotes, ...deleted], days, p => gone.has(p) || (!hasContent(p as Note) && !keep(p.id)));
   const seen = new Set<string>();
   for (const it of items) {
-    const n = found.get(it);
-    if (n) { update(n, it); seen.add(n.id); continue; }
+    const p = found.get(it);
+    if (p && gone.has(p)) {
+      // Lần họp đã xoá dời giờ: vẫn là lần đó
+      if (p.date !== it.date || p.start !== it.start) { p.date = it.date; p.start = it.start; changed = true; }
+      continue;
+    }
+    if (p) { update(p as Note, it); seen.add(p.id); continue; }
     // Ghi chú khác đã dời giờ có thể còn giữ id của giờ này
     let id = calNoteId(it.ev.id, it.date, it.start);
     for (let i = 2; notes.some(x => x.id === id); i++) id = calNoteId(it.ev.id, it.date, it.start + '#' + i);
@@ -81,7 +104,7 @@ export function upsertEvents(notes: Note[], events: CalendarEvent[], days: strin
   }
   for (let i = notes.length - 1; i >= 0; i--) {
     const n = notes[i];
-    if (n.calendar && n.id.startsWith('cal-') && days.includes(n.date) && !seen.has(n.id) && !hasContent(n) && !titleEdited(n) && !keep(n.id)) { notes.splice(i, 1); changed = true; }
+    if (n.calendar && n.id.startsWith('cal-') && days.includes(n.date) && !seen.has(n.id) && !hasContent(n) && !titleEdited(n) && !keep(n.id) && n.id !== open) { notes.splice(i, 1); changed = true; }
   }
   return changed;
 }
@@ -111,13 +134,14 @@ async function run() {
   if (st.status === 'prompt') setState('asking');
   const from = new Date(now()); from.setHours(0, 0, 0, 0);
   const to = new Date(from); to.setDate(to.getDate() + DAYS);
+  const days = Array.from({ length: DAYS }, (_, i) => dayOffsetISO(i));
   const res = await api.fetch(from.toISOString(), to.toISOString());
   // Người dùng tắt giữa chừng thì bỏ kết quả
   if (!macCalendarOn()) { setState('off', 0); return; }
   if ('kind' in res) { setState(res.kind, 0); return; }
-  const days = Array.from({ length: DAYS }, (_, i) => dayOffsetISO(i));
-  const moved: string[] = [];
-  const changed = upsertEvents(state.notes, res.events, days, id => rec.noteId === id, moved);
+  const moved: string[] = []; const deleted = calDeleted();
+  const changed = upsertEvents(state.notes, res.events, days, id => rec.noteId === id, { moved, deleted, open: /^#\/note\/([^?]+)/.exec(location.hash)?.[1] });
+  if (deleted.length) state.settings.calDeleted = deleted; else delete state.settings.calDeleted;
   if (changed) save();
   if (changed && cal.state === 'ok' && cal.calendars === res.calendars) onChange(moved);
   else setState('ok', res.calendars, moved);

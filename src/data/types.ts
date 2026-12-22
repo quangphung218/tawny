@@ -102,6 +102,9 @@ export interface Note {
   [k: string]: any;
 }
 
+/** Một lần họp đã xoá: các trường nhận ra sự kiện của ghi chú đã xoá (calendar/match.ts), không có nội dung ghi chú */
+export type CalDeleted = Pick<Note, 'id' | 'date' | 'start' | 'series' | 'occurrence'>;
+
 export interface RecordingSettings {
   micId: string; source: string; quality: string; noise: boolean; echo: boolean; agc: boolean;
   precheck: boolean; countdown: boolean; silenceMin: number; maxMin: number;
@@ -145,6 +148,8 @@ export interface Settings {
   /** Thông báo hệ thống khi xử lý nền xong hay lỗi lúc cửa sổ ẩn (bản desktop, #76). Thiếu là bật */
   notifyDone?: boolean;
   calendars: Record<string, boolean>;
+  /** Các lần họp trong lịch mà người dùng đã xoá ghi chú (#307): đồng bộ không tạo lại. Chỉ giữ các ngày trong khung đồng bộ */
+  calDeleted?: CalDeleted[];
   /** Việc cần làm sang Lời nhắc của macOS (#156), của riêng máy này. list: id danh sách, rỗng là "Tawny"; since: lúc bật, bản tóm tắt
       cũ hơn không tự gửi; del: khoá các lời nhắc chờ xoá */
   reminders?: { on: boolean; list: string; since: number; del: string[] };
