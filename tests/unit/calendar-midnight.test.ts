@@ -64,7 +64,7 @@ describe('cuộc họp kéo qua 0 giờ', () => {
     expect(strip.textContent).toContain('Started 90 min ago · 23:00');
     expect(document.querySelectorAll('.today-list .today-row')).toHaveLength(1);
     expect(document.querySelector('.home-main .note-row')).toBeNull();
-    expect(document.querySelector('.nav-count')?.textContent).toBe('1');
+    expect(document.querySelector('.nav-item[href="#/home"] .nav-count')?.textContent).toBe('1');
     at(`${D2}T01:00`); render();
     expect(document.querySelector('.next-strip')).toBeNull();
     expect(document.querySelectorAll('.home-main .note-row')).toHaveLength(1);

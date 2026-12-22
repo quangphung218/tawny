@@ -62,8 +62,9 @@ export function matchPlaces<S extends Slot, P extends Place>(slots: S[], places:
     const pairs = ss.flatMap(s => ps.map(p => ({ s, p, gap: Math.abs(at(s) - at(p)) }))).sort((a, b) => a.gap - b.gap);
     for (const { s, p } of pairs) if (!out.has(s) && !used.has(p)) pair(s, p);
   }
-  // 4. Sang ngày khác: chỉ sự kiện không lặp. Có hơn một sự kiện hay hơn một chỗ cùng khoá (kể cả ngày đã qua) thì đó là chuỗi: hai lần họp không nhập làm một
+  // 4. Sang ngày khác: chỉ sự kiện không lặp. Có hơn một sự kiện hay hơn một chỗ cùng khoá trong các ngày này thì hai lần họp không nhập làm một.
+  //    Không đếm chỗ của ngày đã qua: sự kiện đơn dời ngày lần thứ hai vẫn còn ghi chú cũ. Lần của chuỗi lặp luôn có occurrence
   pass((s, p) => !s.ev.occurrence && !p.occurrence && movable(p)
-    && slots.filter(x => seriesKey(x.ev.id) === seriesKey(s.ev.id)).length === 1 && places.filter(x => ofEvent(x, s.ev)).length === 1);
+    && slots.filter(x => seriesKey(x.ev.id) === seriesKey(s.ev.id)).length === 1 && here.filter(x => ofEvent(x, s.ev)).length === 1);
   return out;
 }
