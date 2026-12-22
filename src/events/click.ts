@@ -34,12 +34,14 @@ import { closePalette, openPalette, runPalette } from '../overlays/palette';
 import { bridge } from '../platform/bridge';
 import { deleteKey } from '../platform/secrets';
 import { proc, procEnd } from '../processing';
-import { clearPending, PENDING_KEY, recStart, recStop, recTogglePause, startCapture } from '../recording/capture';
+import { clearPending, PENDING_KEY, otherWarnClose, recStart, recStop, recTogglePause, startCapture } from '../recording/capture';
 import { browserGuide, getMic, micErrKind, perm, stopStream } from '../recording/devices';
 import { audioURLs, downloadAudio, dropAudio, dropGoneAudio } from '../recording/files';
 import { addMark, recNow } from '../recording/live';
 import { pre, preStop } from '../recording/precheck';
 import { recoverSave, recovery } from '../recording/recovery';
+import { micTestToggle } from '../recording/sound-test';
+import { openSysAudioAccess, refreshSysPerm, sysSheetGo, useBothSources } from '../recording/sys-perm';
 import { reviewSave, speakersModal, speakersSave } from '../recording/review';
 import { addVocab, closeFindBar, findStep, newSpeakerModal, openFindBar, replaceAll, replaceOne, setSpeaker, speakerMenu, startEdit } from '../transcript/edit';
 import { go, render, route } from '../router';
@@ -59,7 +61,7 @@ import { pickQuick, probeLocal, quickInUse, refreshQuick } from '../ai/quick-set
 import { downloadRecommended, importModel, modelAction } from '../desktop/whisper-models';
 import { cancelDiarizeModels, getDiarizeModels, importDiarizeModels } from '../desktop/diarize-models';
 import { announce } from '../core/announce';
-import { askPersist, fillPermPanel, micTestToggle, policyText, refreshPermUI, shortcutsModal } from '../screens/settings';
+import { askPersist, fillPermPanel, policyText, refreshPermUI, shortcutsModal } from '../screens/settings';
 import { pickTag, removeNoteTag, startTagEdit } from '../screens/tags';
 import { focusTplCard, templateForm, validateTemplateForm } from '../screens/templates';
 import { pickAudioFile } from '../transcript/import';
@@ -223,7 +225,7 @@ export function onClick(e) {
     case 'pack-install': { btn.classList.add('is-loading'); btn.setAttribute('aria-disabled', 'true'); installPack().then(ok => { toast(ok ? t('events.pack.installed') : t('events.pack.failed'), ok ? 'success' : 'error', 3500); fillPermPanel(); btn.classList.remove('is-loading'); btn.removeAttribute('aria-disabled'); }); break; }
     case 'perm-continue': closeModal(true); recStart(noteId, { confirmed: true, explained: true }); break;
     case 'perm-ask': (async () => { try { stopStream(await getMic()); perm.state = 'granted'; toast(t('events.mic.allowed')); } catch (err) { toast(micErrKind(err) === 'nomic' ? t('events.mic.none') : t('events.mic.blocked', { guide: browserGuide() }), 'error', 6000); } refreshPermUI(); })(); break;
-    case 'perm-refresh': refreshPermUI(); toast(t('events.perm.rechecked'), 'info', 1500); break;
+    case 'perm-refresh': refreshPermUI(); void refreshSysPerm(true); toast(t('events.perm.rechecked'), 'info', 1500); break;
     case 'pc-start': { const c = recCfg(); if (c.consentAsk) { const cb = $('#pc-consent'); if (cb && !cb.checked) { $('#pc-consent-field').classList.add('has-error'); cb.focus(); return; } } const skip = $('#pc-skip'); if (skip && skip.checked) c.precheck = false; const srcIn = $('input[name="pc-source"]:checked'); c.source = srcIn ? srcIn.value : 'mic'; c.lastOk = { micId: c.micId, source: c.source, at: Date.now() }; rec.remind = false; save(); const pn = noteById(pre.noteId); const stream = pre.stream; preStop(true); closeModal(true); if (pn && stream) startCapture(pn, stream); break; }
     case 'consent-copy': copyText(consentShown(recCfg().consentText), t('events.consent.copied')); break;
     case 'consent-save': { const ta = $('#consent-text'); const v = ta ? ta.value.trim() : ''; recCfg().consentText = isDefaultConsent(v) ? '' : v; save(); settle(ta, consentShown(recCfg().consentText)); toast(t('events.consent.saved')); break; }
@@ -299,6 +301,11 @@ export function onClick(e) {
     case 'ob-policy': obPolicyModal(); break;
     case 'mic-open-privacy': openMicPrivacy(); break;
     case 'mic-open-sound': openSoundSettings(); break;
+    case 'sys-open-settings': openSysAudioAccess(); break;
+    case 'sys-use-both': void useBothSources(); break;
+    case 'sys-sheet-mic': sysSheetGo(true); break;
+    case 'sys-sheet-start': sysSheetGo(false); break;
+    case 'other-warn-close': otherWarnClose(); break;
     case 'ai-quick-retry': void probeLocal(); break;
     case 'ai-quick-pick': { if (!pickQuick(btn.dataset.provider, btn.dataset.model)) break;
       announce(t('ai.quick.using', { model: esc(quickInUse()) }));
@@ -387,7 +394,7 @@ export function onClick(e) {
     case 'tpl-save': { const f = $('[data-form="template"]'); const v = validateTemplateForm(f); if (!v) { (f.querySelector('.has-error input, .has-error textarea') || f.name).focus(); return; } const id = btn.dataset.id; if (id) { Object.assign(templateOf(id), v); } else { state.templates.push({ id: uid('tpl'), ...v, builtin: false }); } save(); closeModal(); render(); toast(id ? t('events.tpl.saved') : t('events.tpl.created', { name: esc(v.name) })); break; }
     case 'tpl-default': { const id = btn.dataset.id; state.settings.defaultTemplate = id; save(); render(); const c = $(`[data-tpl-card][data-id="${CSS.escape(id)}"]`); if (c) focusTplCard(c); toast(t('events.tpl.defaultSet')); break; }
     case 'tpl-delete': { const tp = templateOf(btn.dataset.id); const i = state.templates.indexOf(tp); const wasDefault = state.settings.defaultTemplate === tp.id; const near = state.templates[i + 1] || state.templates[i - 1]; state.templates.splice(i, 1); if (wasDefault) state.settings.defaultTemplate = 'general'; const mem = dropRecurring(tp.id); if (near) ui.tplFocus = near.id; save(); render(); const nc = near && $(`[data-tpl-card][data-id="${CSS.escape(near.id)}"]`); if (nc) focusTplCard(nc); toast(t('events.tpl.deleted', { name: esc(tp.name) }), 'info', 5000, () => { state.templates.splice(i, 0, tp); if (wasDefault) state.settings.defaultTemplate = tp.id; state.settings.tplRecurring = { ...(state.settings.tplRecurring || {}), ...mem }; ui.tplFocus = tp.id; save(); render(); const rc = $(`[data-tpl-card][data-id="${CSS.escape(tp.id)}"]`); if (rc) focusTplCard(rc); toast(t('events.tpl.restored'), 'success', 1800); }); break; }
-    case 'mic-test': micTestToggle(btn); break;
+    case 'mic-test': void micTestToggle(); break;
     case 'reset-data': confirmModal({ title: t('events.resetDemo.title'), text: t('events.resetDemo.text') + askRemoveHtml(keysOf(state.notes).length), okLabel: t('events.resetDemo.ok'), danger: true, onOk(root) { removeNow(removeChecked(root)); if (rec.active) recStop({ silentReview: true, discard: true }); AudioDB.clear().catch(() => {}); void clearMedia(); Object.keys(audioURLs).forEach(k => { URL.revokeObjectURL(audioURLs[k]); delete audioURLs[k]; }); localStorage.removeItem(STORE_KEY); dropDraft(); clearStoreIssue(); replaceState(migrate(fresh())); save(); staleScrub(); void scrubStorage(); go('home'); render(); void applySavedShortcut(); toast(t('events.resetDemo.done'), 'info'); } }); break;
     case 'wipe-all': {
       const count = state.notes.length; const files = state.notes.filter(x => x.audio).length;

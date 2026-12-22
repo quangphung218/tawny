@@ -152,7 +152,15 @@ function setupPermissions() {
     if (!isAppUrl(e.senderFrame?.url || '') || !url) return false;
     await shell.openExternal(url); return true;
   });
+  // Quyền thu âm thanh hệ thống (#284): mở mục Ghi màn hình và âm thanh hệ thống. Cũng đường dẫn cố định, chỉ macOS.
+  ipcMain.handle('tawny:open-sysaudio-settings', async e => {
+    if (!isAppUrl(e.senderFrame?.url || '') || !IS_MAC) return false;
+    await shell.openExternal(SYSAUDIO_SETTINGS_URL); return true;
+  });
+  // Trạng thái quyền micro thật: navigator.permissions báo granted cả khi macOS chưa hỏi (setPermissionCheckHandler ở trên)
+  ipcMain.handle('tawny:mic-access', e => (isAppUrl(e.senderFrame?.url || '') ? micStatus() : 'unknown'));
 }
+export const SYSAUDIO_SETTINGS_URL = 'x-apple.systempreferences:com.apple.preference.security?Privacy_ScreenCapture';
 const MIC_SETTINGS_URL: Partial<Record<NodeJS.Platform, string>> = {
   darwin: 'x-apple.systempreferences:com.apple.preference.security?Privacy_Microphone',
   win32: 'ms-settings:privacy-microphone',

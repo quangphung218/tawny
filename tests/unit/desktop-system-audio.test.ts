@@ -21,12 +21,9 @@ afterEach(() => { delete (window as any).tawny; delete (navigator as any).mediaD
 describe('desktop: âm thanh của máy', () => {
   beforeEach(desktop);
 
-  it('Cài đặt › Quyền của app: badge thu khi chọn nguồn này', async () => {
+  it('Cài đặt › Quyền của app: không đọc được quyền thì Chưa bật, không bao giờ Đã bật', async () => {
     withDisplayMedia();
-    expect(await capBadge()).toBe('Records when this source is selected');
-  });
-  it('không có getDisplayMedia: vẫn Không hỗ trợ', async () => {
-    expect(await capBadge()).toBe('Not supported');
+    expect(await capBadge()).toBe('Not on');
   });
   it('ba toast lúc ghi không nhắc tới tab', () => {
     for (const t of toasts()) expect(t).not.toMatch(/tab/i);

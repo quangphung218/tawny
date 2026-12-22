@@ -83,19 +83,19 @@ If you clicked **Don't Allow**, do these steps:
 
 ### System audio (Zoom, Meet, Teams…)
 
-By default, the app records only the microphone. In online meetings, you can also record what the other people say through your speakers or headphones. This needs macOS 14.2 or later.
+On a Mac, Tawny records your microphone and the other people in the meeting. For the other people, Tawny needs the system audio permission and macOS 14.2 or later.
 
-1. Open **Settings › Recording and microphone › Source** (*Cài đặt › Ghi âm và micro › Nguồn thu*). Choose **Microphone and system audio** (*Micro và âm thanh của máy*). You can also choose this source in the pre-recording check.
-2. Start the first recording with this source. The app asks for permission to capture system audio. Click **Allow**.
-3. Make sure that the app shows "Started recording microphone and system audio".
+The first time you record, Tawny shows **Record the other people too** (*Ghi cả giọng người khác*). Do these steps:
 
-If the app says that it could not capture system audio and records only the microphone, do these steps:
+1. Click **Open Settings** (*Mở Cài đặt*). macOS opens **Screen & System Audio Recording**.
+2. Turn Tawny on. If macOS shows a permission dialog, click **Allow**.
+3. Go back to Tawny. When **System audio** shows **On**, click **Start recording**.
 
-1. Open **System Settings › Privacy & Security › Screen & System Audio Recording**.
-2. Turn the app on. Make sure that Microphone is also on.
-3. Quit the app with ⌘Q and open it again.
+You do not have to open Tawny again. To record without the other people, click **Record only my voice** (*Chỉ ghi giọng tôi*). Tawny asks at most one time each day.
 
-If system audio stops during a recording, the app continues to record from the microphone. The app tells you about it.
+To check the sound before a meeting, open **Settings › Recording and microphone**. Click **10-second test** (*Ghi thử 10 giây*). Say a sentence, then play a video with sound. Both meters must move. Tawny does not keep the test sound.
+
+For in-person meetings, open **Settings › Advanced › Audio processing**. Set **Source** (*Nguồn thu*) to **Microphone only** (*Chỉ micro*).
 
 To see the current state of each permission, open **Settings › Advanced › App permissions**.
 
@@ -215,6 +215,9 @@ The line under the notice shows the default quality, storage, transcript engine 
 - Type key points into the note while you listen.
 - **Ask**, **Export**, **Template** and **Summarize** are hidden during a recording. They come back when you stop.
 - You can go to other screens. The recording bar at the bottom has **Back** and **Stop**.
+- **You** and **Others** show the sound level of each side. If **Others** has no sound for 1 minute, Tawny tells you one time. Check the speaker or the meeting app.
+- **Only your voice is recorded** (*Chỉ ghi giọng bạn*) shows when Tawny cannot record the other people. If **Turn on** (*Bật*) shows, click it. Tawny changes the source, and opens the permission if necessary. The change applies to the next recording.
+- If system audio stops during a recording, Tawny continues to record your microphone.
 - If you close the window (red button or ⌘W), the app only hides it. The recording continues. To show the window again, use the Dock or the menu bar.
 - ⌘Q quits the app. During a recording, the app asks first.
 
@@ -458,6 +461,7 @@ In a note, click **Ask about the meeting** or press C. Select a suggested questi
 To ask about many meetings, press ⌘K and type a question. Select **Ask Tawny: …** (*Hỏi Tawny*):
 
 - The Ask Tawny screen searches all notes.
+- You can type a Vietnamese question without accents. `bao gia` also finds `báo giá`.
 - In Notes, select a folder or tag first. It then searches only the notes shown.
 
 Answers name the source meetings with links. Sometimes not all meetings fit in the context of the model. Then Tawny searches the most relevant meetings, and the answer tells how many.
@@ -636,6 +640,7 @@ The page is one file. It opens in a browser without Tawny and without the intern
 - Each file starts with front matter (title, date, attendees, tags, folder, source). The summary, your notes, and the transcript follow.
 - Tawny writes the file about 5 seconds after a change.
 - When you rename a note, Tawny renames the file. When you delete a note, Tawny moves its file to `.trash/` in that folder.
+- You can rename a file or move it to a subfolder of that folder. Tawny keeps your file name and location, and continues to update the file.
 - Edit notes in Tawny, not in these files. Tawny overwrites the files.
 - Tawny does not write sample notes to the folder.
 - If many notes disappear at the same time, Tawny asks before it moves their files. This can occur after you restore an older backup.
@@ -673,7 +678,7 @@ The **Settings** screen has these sections:
 
 **Microphone blocked.** Turn the app on in **System Settings › Privacy & Security › Microphone**. Then open the app again. After you install a new version, macOS can forget the permission. If this occurs, turn the app off and on again in the same place.
 
-**Only my voice is recorded in an online meeting.** Choose **Microphone and system audio**. Allow system audio capture (see [System audio](#system-audio-zoom-meet-teams)).
+**Only my voice is recorded in an online meeting.** In **Settings › Advanced › Audio processing**, set **Source** to **Microphone and system audio**. Then allow system audio (see [System audio](#system-audio-zoom-meet-teams)).
 
 **After an update, system audio or calendar stopped working.** In Privacy & Security, open **Screen & System Audio Recording** or **Calendars**. Turn the app off and on again. Then quit (⌘Q) and open the app again.
 

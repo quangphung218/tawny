@@ -34,17 +34,18 @@ describe('Cài đặt trên Windows và Linux: ẩn mục cần tawny-helper', (
     expect(keys(h)).toContain('detect.micSwitch');
     expect(keys(h)).toContain('recording.diarizeLocal');
   });
-  it('Linux: không có lựa chọn Micro và âm thanh của máy, không có dòng Âm thanh của máy', () => {
+  it('Linux: không có lựa chọn Nguồn thu, Âm thanh máy ghi Chưa hỗ trợ và không có nút (#284)', () => {
     desktop('linux');
     const h = settings();
     expect(h.querySelector('#source-select')).toBeNull();
-    expect(h.querySelector('#cap-tab')).toBeNull();
+    for (const id of ['#sys-status', '#cap-tab']) { expect(h.querySelector(id)!.textContent, id).toBe('Not supported'); expect(h.querySelector(id + ' button'), id).toBeNull(); }
   });
   it('Windows: vẫn chọn được Micro và âm thanh của máy (Chromium thu loopback)', () => {
     desktop('win32');
     const h = settings();
     expect(h.querySelector('#source-select')).not.toBeNull();
-    expect(h.querySelector('#cap-tab')).not.toBeNull();
+    // Loopback không cần quyền
+    for (const id of ['#sys-status', '#cap-tab']) expect(h.querySelector(id)!.textContent, id).toBe('On');
   });
   it('macOS: giữ nguyên mọi mục', () => {
     desktop('darwin');

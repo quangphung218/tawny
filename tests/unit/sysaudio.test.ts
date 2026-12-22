@@ -8,6 +8,7 @@ import { blankNote } from '../../src/data/query';
 import { fresh } from '../../src/data/store';
 import type { SysAudioMessage, SysAudioPort, SysAudioResult } from '../../src/platform/bridge';
 import { media, QUALITY, recStop, startCapture } from '../../src/recording/capture';
+import { sysProbe } from '../../src/recording/sys-perm';
 import { getMic, listMics } from '../../src/recording/devices';
 import { startSysAudio, tryDisplayMedia } from '../../src/recording/sysaudio';
 import { SampleRing } from '../../src/recording/sysaudio-worklet';
@@ -103,6 +104,8 @@ beforeEach(async () => {
   vi.stubGlobal('AudioWorkletNode', FakeWorkletNode);
   FakeWorkletNode.instances = []; MixContext.addModule.mockReset(); MixContext.addModule.mockResolvedValue(undefined); MixContext.rejectRate = false;
   await listMics();
+  // macOS đã cho phép thu âm thanh hệ thống (#284: chưa chắc có quyền thì chờ tiếng đầu tiên, tests/unit/two-tracks.test.ts)
+  Object.assign(sysProbe, { res: { ok: true, permission: 'granted' }, at: Date.now(), pending: null });
 });
 afterEach(() => { if (rec.active) recStop({ discard: true }); delete (window as any).tawny; vi.clearAllTimers(); vi.useRealTimers(); });
 
@@ -196,7 +199,7 @@ describe('startCapture desktop, nguồn Micro và âm thanh của máy', () => {
     await start(newNote());
     port.emit({ ended: true });
     expect(toasts()).toContain('System audio was cut off. Still recording from the mic.');
-    expect(rec.active).toBe(true);
+    expect(rec.active).toBe(true); expect(rec.other).toBe('ended');
   });
 
   it('dừng ghi: dừng helper, đóng port, tháo worklet, lưu channels', async () => {
@@ -241,11 +244,12 @@ describe('startCapture desktop, nguồn Micro và âm thanh của máy', () => {
     expect(n.audio.channels).toBe('mic+system');
   });
 
-  it('thiếu quyền (permission): không gọi getDisplayMedia, chỉ ghi micro, chỉ tới Cài đặt hệ thống', async () => {
+  it('thiếu quyền (permission): không gọi getDisplayMedia, chỉ ghi micro, thanh ghi nói rõ thay cho toast (#284)', async () => {
     const { api } = fakeApi({ ok: false, kind: 'permission' }); desktop(api); const gdm = displayMedia(true);
     const n = newNote(); await start(n);
     expect(gdm).not.toHaveBeenCalled();
-    expect(toasts()).toContain('Couldn’t capture system audio. Recording from the mic only. Open System Settings › Privacy & Security › Screen & System Audio Recording, turn on Tawny, then record again.');
+    expect(toasts().some(x => x.includes('Couldn’t capture system audio'))).toBe(false);
+    expect(rec.other).toBe('off');
     expect(ctx().merger).toBeNull();
     expect(recorder().stream.deviceId).toBe('default');
     expect(toasts()).toContain('Recording started.');

@@ -23,7 +23,9 @@ export type TranscriptSource = 'browser-local' | 'browser' | 'whisper-local' | '
 
 export interface NoteAudio { id: string; mime: string; size: number; duration: number; createdAt: number | string; imported?: boolean; recovered?: boolean;
   /** 'mic+system': kênh 0 là micro, kênh 1 là âm thanh của máy (recording/capture.ts); thiếu là file mono hoặc file cũ */
-  channels?: 'mic+system' }
+  channels?: 'mic+system';
+  /** Bản ghi chỉ có giọng người dùng dù cần cả người khác: thiếu quyền, máy không thu được (#284) */
+  micOnly?: true }
 export interface ActionItem { text: string; owner: string; done: boolean;
   /** Hạn YYYY-MM-DD đọc được từ câu hạn model trả (ai/due.ts); thiếu là không có hoặc không chắc */
   due?: string;
@@ -103,6 +105,8 @@ export interface RecordingSettings {
   diarizeLocal: boolean;
   /** Tự chụp slide (#266): bắt đầu ghi thì hỏi cửa sổ cuộc họp. Mặc định tắt */
   autoShot: boolean;
+  /** Ngày (YYYY-MM-DD) gần nhất đã hiện tờ xin quyền âm thanh hệ thống (#284): mỗi ngày tối đa một lần */
+  sysAskedOn?: string;
   [k: string]: any;
 }
 export interface PrivacySettings { cloudSpeech: 'ask' | 'always' | 'never'; persistAsked: boolean }

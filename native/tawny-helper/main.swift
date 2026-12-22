@@ -2,7 +2,7 @@
 // Build: node scripts/build-native.mjs (swiftc, arm64, macOS 13.0) → resources/native/tawny-helper.
 // API mới hơn 13.0 nằm sau #available/@available; máy cũ hơn thì lệnh con đó trả kind "unsupported".
 //
-//   tawny-helper audio-tap --probe   in 1 dòng JSON ra stdout: {"ok":true} hoặc {"ok":false,"kind":…,"detail":…}
+//   tawny-helper audio-tap --probe   in 1 dòng JSON ra stdout: {"ok":true,"permission":"granted|prompt"} hoặc {"ok":false,"kind":…,"detail":…}
 //   tawny-helper audio-tap           ghi PCM float32 LE mono 48000 Hz ra stdout, trạng thái/lỗi JSON từng dòng ra stderr
 //   tawny-helper events --status     in 1 dòng JSON trạng thái quyền lịch, không hỏi: {"ok":true,"status":"granted|prompt|denied","calendars"?:n}
 //   tawny-helper events --from <ISO> --to <ISO>

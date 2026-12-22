@@ -67,7 +67,7 @@ Hộp này do macOS vẽ, nên script chụp ảnh không chụp được. Trên
 
 Hộp xin quyền âm thanh của máy và hộp xin quyền lịch có cùng bố cục. Chỉ câu giải thích khác nhau:
 
-- Âm thanh của máy: Tawny thu âm thanh của máy khi bạn ghi với nguồn "Micro và âm thanh của máy".
+- Âm thanh của máy: Tawny thu âm thanh của máy khi bạn ghi với nguồn "Micro và âm thanh máy".
 - Lịch: Tawny đọc lịch trên máy để nhắc ghi âm và đặt tên ghi chú.
 
 Nếu lỡ bấm từ chối:
@@ -78,19 +78,19 @@ Nếu lỡ bấm từ chối:
 
 ### Âm thanh của máy (Zoom, Meet, Teams…)
 
-Mặc định Tawny chỉ ghi từ micro. Với cuộc họp online, bạn có thể thu thêm tiếng của người khác phát ra từ loa:
+Trên máy Mac, Tawny ghi micro của bạn và giọng người khác trong cuộc họp. Để ghi giọng người khác, Tawny cần quyền âm thanh hệ thống và macOS 14.2 trở lên.
 
-1. Vào **Cài đặt** › **Ghi âm và micro** › **Nguồn thu**. Chọn **Micro và âm thanh của máy**. Bạn cũng chọn được nguồn này trong hộp "Kiểm tra trước khi ghi".
-2. Lần đầu ghi với nguồn này, macOS hỏi Tawny có được thu âm thanh hệ thống không. Chọn **Cho phép**.
-3. Khi ghi đúng, app báo "Đã bắt đầu ghi micro và âm thanh của máy.".
+Lần đầu bạn ghi âm, Tawny hiện hộp **Ghi cả giọng người khác**. Làm như sau:
 
-Tính năng này cần macOS 14.2 trở lên. Nếu app báo "Không thu được âm thanh của máy. Mình chỉ ghi từ micro.", làm như sau:
+1. Bấm **Mở Cài đặt**. macOS mở mục Ghi màn hình và âm thanh hệ thống.
+2. Bật Tawny. Nếu macOS hiện hộp xin quyền, chọn **Cho phép**.
+3. Quay lại Tawny. Khi **Âm thanh máy** hiện **Đã bật**, bấm **Bắt đầu ghi**.
 
-1. Mở Cài đặt hệ thống › Quyền riêng tư và bảo mật › Ghi màn hình và âm thanh hệ thống.
-2. Bật Tawny. Kiểm tra Tawny cũng đang bật ở mục Micro.
-3. Thoát hẳn app (⌘Q) rồi mở lại.
+Bạn không phải mở lại app. Để ghi mà không có người khác, bấm **Chỉ ghi giọng tôi**. Tawny hỏi tối đa một lần mỗi ngày.
 
-Nếu âm thanh của máy bị ngắt trong lúc ghi, app báo "Âm thanh của máy bị ngắt. Vẫn ghi tiếp từ micro." App vẫn ghi tiếp từ micro.
+Để thử tiếng trước cuộc họp, vào **Cài đặt** › **Ghi âm và micro**. Bấm **Ghi thử 10 giây**. Nói một câu, rồi mở một video có tiếng. Cả hai thanh mức âm phải chạy. Tawny không giữ lại âm thanh thử.
+
+Khi họp trực tiếp, vào **Cài đặt** › **Nâng cao** › **Xử lý âm thanh**. Đổi **Nguồn thu** sang **Chỉ micro**.
 
 Để xem trạng thái quyền trong app, vào **Cài đặt** › **Nâng cao** › **Quyền của app**.
 
@@ -225,7 +225,7 @@ Có nhiều cách:
 Lần đầu (hoặc khi đổi micro), hộp **Kiểm tra trước khi ghi** hiện ra:
 
 1. Chọn micro và nói thử một câu. Nếu dòng dưới thanh mức âm báo "Mức âm tốt." thì micro dùng được.
-2. Ở **Thu tiếng từ đâu**, chọn **Chỉ micro** (họp trực tiếp) hoặc **Micro và âm thanh của máy** (họp online).
+2. Ở **Thu tiếng từ đâu**, chọn **Chỉ micro** (họp trực tiếp) hoặc **Micro và âm thanh máy** (họp online).
 3. Báo cho người dự họp. Bấm **Sao chép câu này** rồi dán câu thông báo vào khung chat cuộc họp. Tích **Mình đã báo và mọi người đồng ý**.
 4. Bấm **Bắt đầu ghi**. App đếm ngược 3 giây rồi ghi.
 
@@ -239,6 +239,9 @@ Dòng dưới câu thông báo ghi chất lượng, bộ nhớ, bộ chép lời
 
 - Chấm đỏ và đồng hồ cho biết app đang ghi.
 - **Dừng ghi** là nút đỏ ở đầu phải thanh ghi âm.
+- **Bạn** và **Người khác**: mức âm của từng bên. Nếu **Người khác** không có tiếng trong 1 phút, app nhắc một lần. Khi đó, kiểm tra loa hoặc app họp.
+- **Chỉ ghi giọng bạn**: app không thu được giọng người khác. Nếu có nút **Bật**, bấm nút đó. App đổi nguồn thu và mở mục quyền nếu cần. Thay đổi có tác dụng từ bản ghi sau.
+- Nếu âm thanh máy bị ngắt giữa chừng, app vẫn ghi tiếp từ micro.
 - Nút tạm dừng: ngừng ghi một lúc, bấm lần nữa để ghi tiếp.
 - **Đánh dấu** (phím M): đánh dấu khoảnh khắc quan trọng để nghe lại sau. Dấu hiện trên ô ghi chú, ví dụ "Đánh dấu lúc 00:03".
 - Nút **+**: chụp màn hình hoặc quay màn hình.
@@ -433,7 +436,7 @@ Mở một ghi chú. Khung **Lời thoại** nằm bên phải. Trên màn hẹp
 
 ### Ai nói câu nào
 
-Nếu ghi với nguồn **Micro và âm thanh của máy**, lời thoại tự chia người nói:
+Nếu ghi với nguồn **Micro và âm thanh máy**, lời thoại tự chia người nói:
 
 - Tiếng từ micro mang tên bạn. Tên lấy ở **Cài đặt** › **Chung**. Nếu tên để trống, app dùng "Tôi".
 - Tiếng từ loa (người trong Zoom, Meet, Teams) là "Người bên kia".
@@ -525,7 +528,7 @@ Trong ghi chú, bấm **Hỏi về cuộc họp** (hoặc phím C). Khung bên p
 - Chọn model tóm tắt trước, giống như khi tóm tắt.
 - Bấm dấu X ở khung để đóng và quay lại Lời thoại.
 
-**Hỏi nhiều cuộc họp một lúc.** Nhấn ⌘K rồi gõ câu hỏi. Chọn hàng **Hỏi Tawny: …** để mở màn Hỏi Tawny, tìm trong mọi ghi chú. Ở màn Ghi chú, khi chọn một thư mục hay một nhãn, khung này chỉ tìm trong các ghi chú đang hiện. Câu trả lời ghi tên và ngày của cuộc họp nguồn. Bấm vào tên để mở ghi chú. Nếu các cuộc họp quá dài so với giới hạn của model, Tawny chỉ tìm trong các cuộc họp liên quan nhất. Câu trả lời ghi số cuộc họp đã tìm.
+**Hỏi nhiều cuộc họp một lúc.** Nhấn ⌘K rồi gõ câu hỏi. Chọn hàng **Hỏi Tawny: …** để mở màn Hỏi Tawny, tìm trong mọi ghi chú. Có thể gõ câu hỏi không dấu: `bao gia` cũng tìm ra `báo giá`. Ở màn Ghi chú, khi chọn một thư mục hay một nhãn, khung này chỉ tìm trong các ghi chú đang hiện. Câu trả lời ghi tên và ngày của cuộc họp nguồn. Bấm vào tên để mở ghi chú. Nếu các cuộc họp quá dài so với giới hạn của model, Tawny chỉ tìm trong các cuộc họp liên quan nhất. Câu trả lời ghi số cuộc họp đã tìm.
 
 ![Màn Hỏi Tawny: câu trả lời có link tới cuộc họp nguồn](media/vi-ask.png)
 
@@ -724,6 +727,7 @@ Trang là một file duy nhất. Người nhận mở bằng trình duyệt, kh�
 
 - Đầu file là front matter: tiêu đề, ngày, người dự, nhãn, thư mục, nguồn. Tiếp theo là bản tóm tắt, ghi chú tay và lời thoại.
 - Tawny ghi khoảng 5 giây sau khi ghi chú thay đổi. Đổi tên ghi chú thì file đổi tên theo. Xoá ghi chú thì file chuyển vào `.trash/` trong thư mục đó.
+- Có thể đổi tên file hay chuyển file vào thư mục con của thư mục đó. Tawny giữ tên và chỗ mới, rồi cập nhật tiếp file đó.
 - Sửa ghi chú trong Tawny, không sửa các file này. Tawny ghi đè các file này. Ghi chú mẫu không được ghi ra file.
 - Nếu nhiều ghi chú mất cùng lúc, Tawny hỏi trước khi chuyển file của chúng vào `.trash/`. Ví dụ, ghi chú mất sau khi khôi phục bản sao lưu cũ.
 - Bấm **Tắt** để dừng ghi. Các file đã có vẫn giữ.
@@ -742,7 +746,7 @@ Mở **Cài đặt** ở thanh bên. Các mục:
 | Mục | Có gì |
 | --- | --- |
 | Chung | Tên hiển thị, ngôn ngữ giao diện, chế độ màu (sáng, tối hoặc theo hệ thống). Khi đổi ngôn ngữ giao diện, ngôn ngữ cuộc họp đổi theo. Nếu bạn đã tự chọn ngôn ngữ cuộc họp, app giữ lựa chọn đó. Trên Mac, menu **Xem** › **Đổi giao diện sáng/tối** đổi nhanh. |
-| Ghi âm và micro | Chọn micro, **Thử mic**, nguồn thu, chất lượng, **Thư mục nhập tự động** (bản desktop) |
+| Ghi âm và micro | Chọn micro, quyền âm thanh máy, **Ghi thử 10 giây**, chất lượng, **Thư mục nhập tự động** (bản desktop) |
 | Model AI | Model chép lời và ngôn ngữ cuộc họp (Tiếng Việt, English, Tự nhận diện), model tóm tắt và hỏi đáp, **Tách người nói**, **Agent trên máy**, **Đổi nhà cung cấp** |
 | Mẫu ghi chú | Các mẫu, mẫu mặc định, **Tự xử lý sau khi ghi** |
 | Lịch và tự phát hiện | **Lịch trên máy Mac**, nhắc ghi âm trước giờ họp trong lịch, nhắc khi app họp bật micro, **Popup nổi khi vào họp** (bản desktop), tự đổi sang micro mới cắm |
@@ -771,7 +775,7 @@ Giao diện tối:
 
 **Micro đang được app khác dùng.** Đóng app đang giữ micro (ví dụ app họp khác) rồi thử lại.
 
-**Chỉ ghi được tiếng mình, không có tiếng người khác trong cuộc họp online.** Chọn nguồn **Micro và âm thanh của máy**. Cấp quyền như ở mục [Âm thanh của máy](#âm-thanh-của-máy-zoom-meet-teams).
+**Chỉ ghi được tiếng mình, không có tiếng người khác trong cuộc họp online.** Ở **Cài đặt** › **Nâng cao** › **Xử lý âm thanh**, đặt **Nguồn thu** là **Micro và âm thanh máy**. Cấp quyền như ở mục [Âm thanh của máy](#âm-thanh-của-máy-zoom-meet-teams).
 
 **Lịch báo "macOS đang chặn quyền đọc lịch".** Mở Cài đặt hệ thống › Quyền riêng tư và bảo mật › Lịch. Bật Tawny rồi quay lại app.
 

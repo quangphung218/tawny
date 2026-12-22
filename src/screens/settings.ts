@@ -24,12 +24,13 @@ import { save, STORAGE_LIMIT, storageUsed } from '../data/save';
 import { notesOnFiles } from '../data/notes-store';
 import { keysInKeychain } from '../platform/secrets';
 import { DETECT_APPS, detectDismissed, meet, syncMeetingWatch } from '../detect';
-import { bridge, type TawnyBridge, type MeetingWatchStatus } from '../platform/bridge';
+import { bridge, type MeetingWatchStatus } from '../platform/bridge';
 import { render, route, settingsHome } from '../router';
 import { openModal } from '../overlays/modal';
 import { QUALITY } from '../recording/capture';
-import { browserGuide, getMic, listMics, micErrKind, micOptions, micPermState, perm, permBadge } from '../recording/devices';
-import { SYSAUDIO_PERM_GUIDE } from '../recording/sysaudio';
+import { browserGuide, listMics, micOptions, micPermState, perm, permBadge } from '../recording/devices';
+import { soundTestHtml } from '../recording/sound-test';
+import { canOpenSysAudio, refreshSysPerm, sysBadge } from '../recording/sys-perm';
 import { packState, PACK_TEXT } from '../transcript/pack';
 import { settingsSection } from './settings-nav';
 import { aiSectionHtml } from './ai';
@@ -86,10 +87,10 @@ export function renderSettings() {
           ${row(t('settings.theme.title'), t('settings.theme.hint'), `<label class="sr-only" for="theme-select">${t('settings.theme.title')}</label><select class="input select-inline" id="theme-select" data-action="setting-select" data-key="theme">${opt('system', t('settings.theme.system'), s.theme)}${opt('light', t('settings.theme.light'), s.theme)}${opt('dark', t('settings.theme.dark'), s.theme)}</select>`)}
           ${paperPickHtml(notePaper(s.notePaper))}
         </section>
-        <section class="card settings-section" id="s-mic"><h2>${icon('mic')}${t('settings.nav.mic')}</h2>
-          ${row(t('settings.mic.title'), t('settings.mic.hint'), `<label class="sr-only" for="mic-select">${t('settings.mic.title')}</label><select class="input select-inline mic-select" id="mic-select" data-action="setting-select" data-key="recording.micId">${micOptions(rc.micId)}</select>`)}
-          ${row(t('settings.mic.testTitle'), t('settings.mic.testHint'), `<span class="od-row" style="--od-gap:12px"><span class="mic-meter" id="mic-meter" aria-hidden="true" data-keep><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span><button class="btn btn-sm" data-action="mic-test" aria-pressed="false" data-keep>${icon('mic', 'icon icon-sm')}${t('settings.mic.testButton')}</button></span>`)}
-          ${noSystemAudio() ? '' : row(t('settings.source.title'), isDesktop() ? t('settings.source.hintDesktop') : t('settings.source.hintWeb'), sel('source-select', 'recording.source', t('settings.source.title'), [['mic', t('settings.source.micOnly')], ['mic-tab', isDesktop() ? t('settings.source.micSystem') : t('settings.source.micTab')]], rc.source))}
+        <section class="card settings-section" id="s-mic"><h2>${icon('mic')}${t('settings.mic.section')}</h2>
+          ${row(t('settings.mic.title'), t('settings.mic.hint'), `<span class="od-row" style="--od-gap:12px"><span id="mic-status" data-keep></span><label class="sr-only" for="mic-select">${t('settings.mic.title')}</label><select class="input select-inline mic-select" id="mic-select" data-action="setting-select" data-key="recording.micId">${micOptions(rc.micId)}</select></span>`)}
+          ${isDesktop() ? sysAudioRowHtml(row, 'sys-status') : ''}
+          ${row(t('settings.mic.testTitle'), t(isDesktop() ? 'settings.mic.testHint' : 'settings.mic.testHintWeb'), soundTestHtml())}
           ${row(t('settings.quality.title'), QUALITY[rc.quality].hint, sel('quality-select', 'recording.quality', t('settings.quality.title'), Object.entries(QUALITY).map(([k, q]) => [k, q.label]), rc.quality))}
           ${autoShotAvailable() ? `<div class="settings-row">${sw('recording.autoShot', t('media.auto.settingTitle'), t('media.auto.settingHint'), rc.autoShot)}</div>` : ''}
           ${inboxAvailable() ? inboxRow(row) : ''}
@@ -140,12 +141,13 @@ export function renderSettings() {
           ${isDesktop() ? '' : `<p class="small muted perm-env"><strong>${t('settings.perms.running')}</strong> ${runEnv()[0]}. ${runEnv()[1]}</p>`}
           ${row(t('settings.mic.title'), t('settings.perms.micHint'), `<span class="od-row" style="--od-gap:8px"><span id="perm-status" data-keep>${permBadge(perm.state)}</span><button class="btn btn-sm btn-primary" id="perm-ask" data-action="perm-ask" hidden data-keep>${icon('mic', 'icon icon-sm')}${t('common.allow')}</button><button class="btn btn-icon btn-sm btn-ghost" data-action="perm-refresh" aria-label="${t('settings.perms.recheck')}">${icon('refresh', 'icon icon-sm')}</button></span>`)}
           <div class="perm-help" id="perm-help" hidden data-keep>${icon('info', 'icon icon-sm')}<span class="small"><strong>${t('settings.perm.howTo')}</strong> <span data-guide></span></span></div>
-          ${noSystemAudio() ? '' : isDesktop() ? sysAudioRowHtml(row) : row(t('settings.perms.tabTitle'), t('settings.perms.tabHint'), `<span id="cap-tab" data-keep></span>`)}
+          ${isDesktop() ? sysAudioRowHtml(row, 'cap-tab') : row(t('settings.perms.tabTitle'), t('settings.perms.tabHint'), `<span id="cap-tab" data-keep></span>`)}
           ${row(t('settings.perms.wakeTitle'), t('settings.perms.wakeHint'), `<span id="cap-wake" data-keep></span>`)}
           ${row(t('settings.perms.persistTitle'), t('settings.perms.persistHint'), `<span class="od-row" style="--od-gap:8px"><span id="cap-persist" data-keep></span><button class="btn btn-sm" id="persist-ask" data-action="persist-ask" hidden data-keep>${t('settings.perms.persistButton')}</button></span>`)}
           <p class="small muted privacy-note">${icon('info', 'icon icon-sm')}<span>${isDesktop() ? t('settings.perms.noteDesktop') : t('settings.perms.noteWeb')}</span></p>
         </section>
         <section class="card settings-section" id="s-audio"><h2>${icon('volume')}${t('settings.audio.title')}</h2>
+          ${noSystemAudio() ? '' : row(t('settings.source.title'), t('settings.source.hint'), sel('source-select', 'recording.source', t('settings.source.title'), [['mic', t('settings.source.micOnly')], ['mic-tab', isDesktop() ? t('settings.source.micSystem') : t('settings.source.micTab')]], rc.source))}
           <div class="settings-row">${sw('recording.noise', t('settings.audio.noiseTitle'), t('settings.audio.noiseHint'), rc.noise)}</div>
           <div class="settings-row">${sw('recording.echo', t('settings.audio.echoTitle'), t('settings.audio.echoHint'), rc.echo)}</div>
           <div class="settings-row">${sw('recording.agc', t('settings.audio.agcTitle'), t('settings.audio.agcHint'), rc.agc)}</div>
@@ -205,36 +207,21 @@ function remindersHtml(row) {
     ${on && rem.lists.length ? row(t('reminders.listTitle'), t('reminders.listHint'), `<label class="sr-only" for="reminders-list">${t('reminders.listTitle')}</label><select class="input select-inline" id="reminders-list" data-action="reminders-list">${opts.map(([v, txt]) => `<option value="${esc(v)}" ${v === cur ? 'selected' : ''}>${esc(txt)}</option>`).join('')}</select>`) : ''}`;
 }
 
-/* Âm thanh của máy qua tawny-helper: sysAudio.probe() khi vẽ Cài đặt, nhớ kết quả SYSPROBE_TTL_MS rồi vẽ lại (morph).
-   Probe ok gộp cả "đã cho phép" lẫn "chưa hỏi" (native/tawny-helper/AudioTap.swift), nên chỉ nói thu khi chọn nguồn này. */
-const SYSPROBE_TTL_MS = 30_000;
-type SysAudioProbe = Awaited<ReturnType<NonNullable<TawnyBridge['sysAudio']>['probe']>>;
-export const sysProbe: { res: SysAudioProbe | null; at: number; pending: boolean } = { res: null, at: 0, pending: false };
-function probeSysAudio() {
-  const api = bridge()?.sysAudio;
-  if (!api || sysProbe.pending || (sysProbe.res && Date.now() - sysProbe.at < SYSPROBE_TTL_MS)) return;
-  sysProbe.pending = true;
-  api.probe().catch((): SysAudioProbe => ({ ok: false, kind: 'error' })).then(res => {
-    Object.assign(sysProbe, { res, at: Date.now(), pending: false });
-    if (settingsHome()) render();
-  });
+/* Âm thanh của máy (#284): trạng thái ở recording/sys-perm.ts, dùng cho mục Ghi âm và Nâng cao › Quyền của app.
+   Linux chưa thu được: "Chưa hỗ trợ". */
+function sysAudioRowHtml(row, id: string) {
+  void refreshSysPerm();
+  const open = canOpenSysAudio() ? `<button class="btn btn-sm" data-action="sys-open-settings">${icon('settings', 'icon icon-sm')}${t('recording.sheet.open')}</button>` : '';
+  return row(t('settings.sysAudio.title'), t('settings.sysAudio.hint'), `<span class="od-row" id="${esc(id)}" data-probe style="--od-gap:8px">${sysBadge()}${open}</span>`);
 }
-const sysBadge = (c: string, ic: string, txt: string) => `<span class="badge ${esc(c)}">${icon(ic, 'icon icon-sm')}${txt}</span>`;
-const probeKind = (res: SysAudioProbe | null) => (res && 'kind' in res ? res.kind : '');
-export function sysAudioBadge(res: SysAudioProbe | null) {
-  if (!res) return permBadge('unknown');
-  if (res.ok) return sysBadge('badge-done', 'check', t('settings.badge.recordsOnSource'));
-  if (probeKind(res) === 'permission') return permBadge('denied');
-  if (probeKind(res) === 'unsupported') return sysBadge('badge-later', 'info', t('settings.sysAudio.needsNewer'));
-  return permBadge('unsupported');
-}
-function sysAudioRowHtml(row) {
-  // Không có helper: badge theo getDisplayMedia như trước (fillPermPanel)
-  if (!bridge()?.sysAudio || probeKind(sysProbe.res) === 'missing') return row(t('settings.sysAudio.title'), t('settings.sysAudio.hint'), `<span id="cap-tab" data-keep></span>`);
-  probeSysAudio();
-  const res = sysProbe.res;
-  return row(t('settings.sysAudio.title'), t('settings.sysAudio.hint'), `<span id="cap-tab" data-probe>${sysAudioBadge(res)}</span>`)
-    + (probeKind(res) === 'permission' ? `<div class="perm-help" id="cap-tab-help">${icon('info', 'icon icon-sm')}<span class="small"><strong>${t('settings.perm.howTo')}</strong> ${SYSAUDIO_PERM_GUIDE}</span></div>` : '');
+/** Hàng Micro: macOS chưa hỏi hay đã chặn thì "Chưa bật" (micPermState ở bản desktop luôn là đã cho phép) */
+async function micStatusHtml(st: string) {
+  const os = await bridge()?.micAccess?.().catch(() => 'unknown');
+  const blocked = os === 'denied' || os === 'restricted';
+  const on = st === 'granted' && os !== 'not-determined' && !blocked;
+  const btn = on ? '' : blocked && bridge()?.openMicSettings ? `<button class="btn btn-sm" data-action="mic-open-privacy">${icon('settings', 'icon icon-sm')}${t('recording.sheet.open')}</button>`
+    : os === 'not-determined' ? `<button class="btn btn-sm" data-action="perm-ask">${t('common.allow')}</button>` : '';
+  return `<span class="od-row" style="--od-gap:8px"><span class="badge ${on ? 'badge-done' : 'badge-soon'}">${t(on ? 'settings.badge.on' : 'settings.badge.notOn')}</span>${btn}</span>`;
 }
 
 /* Bản desktop: phím tắt toàn cục bắt đầu/dừng ghi (src/desktop/shortcut.ts, electron/shortcut.ts), dùng được cả khi app ở nền */
@@ -257,6 +244,7 @@ export function shortcutsModal() { openModal({ title: t('settings.nav.shortcuts'
 export async function refreshPermUI() {
   const st = await micPermState();
   const box = $('#perm-status'); if (box) setHtml(box, permBadge(st));
+  const on = $('#mic-status'); if (on) setHtml(on, await micStatusHtml(st));
   const ask = $('#perm-ask'); if (ask) ask.hidden = st === 'granted' || st === 'unsupported' || st === 'denied';
   const help = $('#perm-help'); if (help) { help.hidden = !(st === 'denied' || st === 'unsupported'); const g = help.querySelector('[data-guide]'); if (g) g.textContent = st !== 'unsupported' ? browserGuide() : isDesktop() ? t('settings.perms.unsupportedDesktop') : t('settings.perms.unsupportedWeb'); }
   const sel = $('#mic-select'); if (sel) { await listMics(); setHtml(sel, micOptions(recCfg().micId)); }
@@ -289,7 +277,7 @@ function runEnv() {
 export async function fillPermPanel() {
   const set = (id, html) => { const el = $('#' + id); if (el) setHtml(el, html); };
   const b = (c, txt) => `<span class="badge ${esc(c)}">${txt}</span>`;
-  if (!$('#cap-tab[data-probe]')) set('cap-tab', navigator.mediaDevices && navigator.mediaDevices.getDisplayMedia ? (isDesktop() ? b('badge-done', t('settings.badge.recordsOnSource')) : b('badge-soon', t('settings.badge.askEach'))) : b('badge-raw', t('settings.badge.unsupported')));
+  if (!$('#cap-tab[data-probe]')) set('cap-tab', navigator.mediaDevices && navigator.mediaDevices.getDisplayMedia ? b('badge-soon', t('settings.badge.askEach')) : b('badge-raw', t('settings.badge.unsupported')));
   set('cap-wake', 'wakeLock' in navigator ? b('badge-done', t('settings.badge.autoOn')) : b('badge-raw', t('settings.badge.unsupported')));
   let persisted = false; try { persisted = !!(navigator.storage && navigator.storage.persisted && await navigator.storage.persisted()); } catch (e) { /* bỏ qua */ }
   set('cap-persist', persisted ? b('badge-done', t('settings.badge.on')) : b('badge-soon', t('settings.badge.notOn')));
@@ -321,21 +309,6 @@ function policyHtml() {
   </details>`;
 }
 export function policyText() { return t('settings.policy.textTitle') + '\n\n' + policyItems().map(([title, d], i) => `${i + 1}. ${title}: ${d}`).join('\n'); }
-
-/* ---------- Thử mic thật trong Cài đặt ---------- */
-export const micTest = { stream: null, ctx: null, raf: null };
-export async function micTestToggle(btn) {
-  const meter = $('#mic-meter');
-  if (micTest.stream) { micTestStop(); btn.setAttribute('aria-pressed', 'false'); btn.innerHTML = `${icon('mic', 'icon icon-sm')}${t('settings.mic.testButton')}`; return; }
-  if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia || !window.isSecureContext) { toast(isDesktop() ? t('settings.mic.unavailableDesktop') : t('settings.mic.unavailableWeb'), 'error', 4500); return; }
-  try { micTest.stream = await getMic(); perm.state = 'granted'; refreshPermUI(); }
-  catch (e) { toast(micErrKind(e) === 'busy' ? t('settings.mic.busy') : t('settings.mic.blocked', { guide: browserGuide() }), 'error', 6000); refreshPermUI(); return; }
-  const AC = window.AudioContext || (window as any).webkitAudioContext; micTest.ctx = new AC(); const an = micTest.ctx.createAnalyser(); an.fftSize = 512; micTest.ctx.createMediaStreamSource(micTest.stream).connect(an);
-  const buf = new Uint8Array(an.fftSize); const bars = meter ? meter.children : [];
-  const tick = () => { an.getByteTimeDomainData(buf); let s = 0; for (let i = 0; i < buf.length; i++) { const v = (buf[i] - 128) / 128; s += v * v; } const l = Math.min(1, Math.sqrt(s / buf.length) * 4); for (let i = 0; i < bars.length; i++) bars[i].style.transform = `scaleY(${Math.max(0.15, Math.min(1, l * (0.5 + (i % 4) * 0.18) + 0.1))})`; micTest.raf = requestAnimationFrame(tick); };
-  tick(); btn.setAttribute('aria-pressed', 'true'); btn.innerHTML = `${icon('stop', 'icon icon-sm')}${t('settings.mic.stopTest')}`; toast(t('settings.mic.testToast'), 'info', 2500);
-}
-export function micTestStop() { cancelAnimationFrame(micTest.raf); if (micTest.stream) micTest.stream.getTracks().forEach(tr => tr.stop()); if (micTest.ctx) micTest.ctx.close().catch(() => {}); Object.assign(micTest, { stream: null, ctx: null, raf: null }); }
 
 /** Cài đặt › Dữ liệu › Bản Markdown trong thư mục (#165, bản desktop): chọn, đổi, tắt; báo thư mục mất */
 function mdFolderRow(row: (title: string, hint: string, control: string) => string): string {

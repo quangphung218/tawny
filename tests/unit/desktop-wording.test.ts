@@ -58,13 +58,13 @@ const DESK: Record<Locale, {
     audioMissing: 'Recording not found.',
     recoverFail: 'Couldn’t save it back to Tawny. The file was downloaded to your computer.',
     importFail: 'Couldn’t save the file in Tawny. Storage may be full.',
-    micSystem: 'Mic and system audio',
+    micSystem: 'Microphone and system audio',
     micSystemSub: 'Also captures Zoom, Meet, Teams…',
     micSystemOff: 'Not supported on Linux yet',
     webPackNote: 'As a desktop app',
-    sourceHint: 'Add sound from meeting apps',
+    sourceHint: 'Select Microphone only for in-person meetings without a meeting app.',
     sourceMicSystem: 'Microphone and system audio',
-    sysAudioRow: 'System audioCapture sound from meeting apps',
+    sysAudioRow: 'System audioThe other people in the meeting',
     permsNote: 'macOS asks for microphone access once. Change it in System Settings › Privacy & Security.',
   },
   vi: {
@@ -82,13 +82,13 @@ const DESK: Record<Locale, {
     audioMissing: 'Không tìm thấy file ghi âm.',
     recoverFail: 'Không lưu lại được vào Tawny. Mình đã tải file về máy.',
     importFail: 'Không lưu được file vào Tawny, có thể bộ nhớ đã đầy.',
-    micSystem: 'Micro và âm thanh của máy',
+    micSystem: 'Micro và âm thanh máy',
     micSystemSub: 'Thu thêm tiếng từ Zoom, Meet, Teams…',
     micSystemOff: 'Chưa hỗ trợ trên Linux',
     webPackNote: 'Khi đóng gói thành app desktop',
-    sourceHint: 'Thêm tiếng từ app họp',
-    sourceMicSystem: 'Micro và âm thanh của máy',
-    sysAudioRow: 'Âm thanh của máyThu tiếng từ app họp',
+    sourceHint: 'Chọn Chỉ micro khi họp trực tiếp, không dùng app họp.',
+    sourceMicSystem: 'Micro và âm thanh máy',
+    sysAudioRow: 'Âm thanh máyGiọng người khác trong cuộc họp',
     permsNote: 'macOS hỏi quyền micro một lần. Đổi lại ở Cài đặt hệ thống › Quyền riêng tư và bảo mật.',
   },
 };
@@ -248,7 +248,7 @@ describe('bản web giữ nguyên chữ cũ', () => {
   });
   it('Cài đặt: Nguồn thu và Quyền của app', () => {
     const t = settingsText();
-    expect(t).toContain('Add tab audio for online meetings');
+    expect(t).toContain('Microphone and tab audio');
     expect(t).toContain('Tab and audio sharingCapture sound from Meet and Zoom on the web');
     expect(t).toContain('As a desktop app, macOS and Windows will also ask once for system microphone access.');
   });

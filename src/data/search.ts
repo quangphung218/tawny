@@ -80,11 +80,12 @@ const hasAll = (out: string, q: SearchQuery) => q.terms.every(t => out.includes(
 
 /* Chuỗi tìm của mỗi ghi chú đã gấp sẵn. Ghi chú được sửa tại chỗ nên giữ kèm chuỗi gốc: gốc đổi thì gấp lại. */
 const folds = new WeakMap<object, { src: string; nfc: string; folded: string }>();
-function haystack(n: any, q: SearchQuery) {
+export function noteFolds(n: any): { nfc: string; folded: string } {
   const src = noteSearchText(n); let c = folds.get(n);
   if (!c || c.src !== src) { const nfc = src.normalize('NFC'); c = { src, nfc, folded: foldVi(nfc) }; folds.set(n, c); }
-  return q.folded ? c.folded : c.nfc;
+  return c;
 }
+const haystack = (n: any, q: SearchQuery) => { const c = noteFolds(n); return q.folded ? c.folded : c.nfc; };
 
 /** Ghi chú có khớp từ khoá không (tiêu đề, ghi chú, tóm tắt, việc cần làm, nhãn, người dự, lời thoại). */
 export function noteMatches(n: any, q: SearchQuery | null): boolean {

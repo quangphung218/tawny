@@ -56,7 +56,7 @@ export class QaApp {
     this.app = await electron.launch({
       // Bộ QA kiểm chữ tiếng Việt: máy tiếng Việt, bản cài mới mở bằng tiếng Việt (#318)
       args: ['--use-mock-keychain', '--lang=vi', ...FAKE_MEDIA_ARGS, ...(o.args || []), ROOT], cwd: ROOT,
-      env: { ...process.env, TAWNY_USER_DATA: this.userData, VITE_DEV_SERVER_URL: '', TAWNY_WHISPER_BIN: 'off', ...o.env } as Record<string, string>,
+      env: { ...process.env, TAWNY_USER_DATA: this.userData, VITE_DEV_SERVER_URL: '', TAWNY_WHISPER_BIN: 'off', TAWNY_HELPER: 'off', ...o.env } as Record<string, string>,
     });
     await assertTempUserData(this.app);
     this.page = await this.app.firstWindow();

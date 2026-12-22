@@ -63,6 +63,93 @@ describe('rankNotes', () => {
   });
 });
 
+/* #308: câu hỏi gõ không dấu tìm ra cùng cuộc họp như câu có dấu. Chữ đã gập trùng nhau nhiều ("giá", "gia đình", "già"), nên các
+   ghi chú khác trong ca dưới có sẵn các chữ dễ nhầm. */
+describe('câu hỏi không dấu (#308)', () => {
+  const NOISE = 'Thời gian giao hàng, gia đình tham gia, bảo hành, bảo đảm tiến độ quốc gia. ';
+  const recent = () => Array.from({ length: 40 }, (_, i) => note('r' + i, {
+    title: `Họp giao ban ${i}`, date: `2026-09-${String((i % 18) + 12).padStart(2, '0')}`, raw: NOISE.repeat(6),
+    transcript: Array.from({ length: 60 }, (_, k) => ['me', `${NOISE}(${k})`, k * 5]) as any,
+  }));
+  const quote = () => note('quote', { title: 'Báo giá Takara', date: '2026-09-10', raw: 'Khách chốt 500 triệu.' });
+
+  it('từ khoá: bỏ cả từ phổ biến gõ không dấu; tên viết hoa giữa câu ("Minh") không bị coi là "mình"', () => {
+    expect(askKeywords('tuan nay da chot gi ve ngay ra mat?')).toEqual(['tuan', 'chot', 'ngay', 'mat']);
+    expect(askKeywords('minh da hop voi Minh')).toEqual(['hop', 'minh']);
+    expect(askKeywords('BAO GIA CUA MINH')).toEqual(['bao', 'gia']);
+    // Từ mơ hồ ("chi": chị/chi, "ban": bạn/bán) không tính một mình; "bao nhiêu" bị bỏ cả cụm, "bao" riêng thì không
+    expect(askKeywords('chi phi ban hang la bao nhieu')).toEqual(['phi', 'hang']);
+    expect(askKeywords('Bao giờ có báo giá, bao  nhiêu?')).toEqual(['bao', 'giờ', 'báo', 'giá']);
+    // Câu có dấu: chỉ bỏ từ phổ biến đúng dấu ("bán" không phải "bạn")
+    expect(askKeywords('Minh bán được gì')).toEqual(['minh', 'bán']);
+    expect(askKeywords('What did we decide about the launch date?')).toEqual(['decide', 'launch', 'date']);
+  });
+
+  it.each(['báo giá là bao nhiêu?', 'bao gia la bao nhieu?', 'BAO GIA LA BAO NHIEU', 'bao gia cho anh Đức la bao nhieu?', 'bao gia đợt này la bao nhieu?', 'gia Takara la bao nhieu?', 'báo giá là bao nhiêu?'.normalize('NFD')])('"%s": Báo giá Takara đứng đầu và nằm trong ngữ cảnh', q => {
+    const ranked = rankNotes([...recent(), quote()], q, TODAY);
+    expect(ranked[0].note.id).toBe('quote');
+    const packed = packContext(ranked, q, 16000, 'vi');
+    expect(packed.searched).toBeLessThan(41);
+    expect(packed.used[0].id).toBe('quote');
+    expect(packed.ctx).toContain('Báo giá Takara');
+  });
+
+  it('câu hỏi có dấu: khớp đúng dấu trước, rồi khớp chỉ sau khi gập, rồi không khớp; ngày không đảo được thứ tự này', () => {
+    const notes = [
+      note('none', { date: TODAY, raw: 'Thời gian giao hàng' }),
+      note('loose', { date: TODAY, title: 'bao gia bao gia', raw: 'bao gia '.repeat(200) }),
+      note('exact', { date: '2025-01-01', raw: 'gửi báo giá cho khách' }),
+    ];
+    expect(rankNotes(notes, 'báo giá', TODAY).map(r => r.note.id)).toEqual(['exact', 'loose', 'none']);
+    // Khớp sau khi gập tính theo nguyên từ: "gian", "giao" không phải "giá"
+    expect(rankNotes([notes[0]], 'báo giá', TODAY)[0].hits).toBe(0);
+  });
+
+  it('câu có dấu một phần: "la" (là) không khớp chữ trong "plan", "launch" của 40 ghi chú mới', () => {
+    const recent = Array.from({ length: 40 }, (_, i) => note('p' + i, { title: `Launch plan ${i}`, raw: 'plan launch '.repeat(30) }));
+    for (const q of ['bao gia cho anh Đức la bao nhieu?', 'bao gia cho anh Duc la bao nhieu?', 'bao gia đợt này la bao nhieu?']) expect(rankNotes([...recent, quote()], q, TODAY)[0].note.id, q).toBe('quote');
+  });
+
+  it('"bao nhiêu" lặp trong mọi cuộc họp không đẩy ghi chú báo giá xuống', () => {
+    const recent = Array.from({ length: 40 }, (_, i) => note('m' + i, { raw: 'Có bao nhiêu người tham dự? '.repeat(5) }));
+    for (const q of ['báo giá là bao nhiêu?', 'bao gia la bao nhieu?']) expect(rankNotes([...recent, quote()], q, TODAY)[0].note.id, q).toBe('quote');
+  });
+
+  it('từ mơ hồ vẫn ghép cặp: "chi phi", "ban hang" tìm ra "chi phí", "bán hàng"; câu có dấu: tên không dấu "Minh" không khớp "mình"', () => {
+    const notes = [note('noise', { raw: 'Hàng hoá phí phạm. '.repeat(30) }), note('cost', { date: '2026-08-01', raw: 'Chi phí vận hành' }), note('sales', { date: '2026-08-01', raw: 'Kế hoạch bán hàng' })];
+    expect(rankNotes(notes, 'chi phi', TODAY)[0].note.id).toBe('cost');
+    expect(rankNotes(notes, 'ban hang', TODAY)[0].note.id).toBe('sales');
+    const who = [note('self', { raw: 'mình nghĩ, mình noi '.repeat(50) }), note('minh', { date: '2026-08-01', raw: 'Minh trình bày' })];
+    expect(rankNotes(who, 'Minh nói gì về tiến độ?', TODAY)[0].note.id).toBe('minh');
+  });
+
+  it('nội dung dạng NFD vẫn khớp; đ/Đ gập thành d', () => {
+    const notes = [note('new', { raw: 'x' }), note('nfd', { date: '2026-08-01', title: 'Đặt hàng đợt hai'.normalize('NFD') })];
+    for (const q of ['dat hang', 'đặt hàng']) expect(rankNotes(notes, q, TODAY)[0].note.id, q).toBe('nfd');
+  });
+
+  it('đoạn trích là chữ gốc có dấu; dòng "báo giá" ở cuối cuộc họp vào trước các dòng chỉ khớp một từ', () => {
+    const lines = [...Array.from({ length: 200 }, (_, k) => ['me', `Gia đình tham gia ${k}`, k]), ['me', 'Đổi chủ đề', 200], ['me', 'Báo giá đợt này là 500 triệu đồng', 201], ['me', 'Chốt vậy nhé', 202]];
+    const n = note('q', { title: 'Takara', raw: 'có', transcript: lines as any });
+    const q = 'bao gia dot nay?';
+    const { ctx } = packContext(rankNotes([n], q, TODAY), q, 1500, 'vi');
+    expect(ctx).toContain('Đổi chủ đề\n');
+    expect(ctx).toContain('Báo giá đợt này là 500 triệu đồng\n');
+    expect(ctx).toContain('Chốt vậy nhé');
+    expect(ctx.length).toBeLessThanOrEqual(1500);
+    // Phần còn lại vẫn được lấp, theo thứ tự thời gian
+    expect(ctx.indexOf('tham gia 0')).toBeGreaterThan(0);
+    expect(ctx.indexOf('tham gia 0')).toBeLessThan(ctx.indexOf('Báo giá đợt này'));
+  });
+
+  it('chữ trên ảnh: câu hỏi không dấu cũng lấy đúng ảnh', () => {
+    const n = note('s', { title: 'Demo', raw: 'có', shots: [{ id: 'a', t: 5, text: 'Lịch nghỉ' }, { id: 'b', t: 9, text: 'Báo giá: 500 triệu' }] as any });
+    const { ctx } = packContext(rankNotes([n], 'bao gia', TODAY), 'bao gia', 4000, 'vi');
+    expect(ctx).toContain('| Báo giá: 500 triệu');
+    expect(ctx).not.toContain('Lịch nghỉ');
+  });
+});
+
 describe('packContext', () => {
   const many = () => Array.from({ length: 40 }, (_, i) => longNote('n' + i, `2026-09-${String((i % 28) + 1).padStart(2, '0')}`));
   it('không bao giờ vượt ngân sách, với mọi cỡ ngân sách', () => {

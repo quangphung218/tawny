@@ -50,7 +50,7 @@ export async function waitBooted(page: Page) {
 /** Mở lại app với userData có sẵn (không onboarding lại như launchApp). electron/ đã được launchApp biên dịch. Chờ app khởi động
     xong (waitBooted). env: biến môi trường thêm hay đè lên mặc định. lang: ngôn ngữ của máy (SYSTEM_LANG). */
 export async function relaunchApp(userData: string, env: Record<string, string> = {}, lang = SYSTEM_LANG): Promise<{ app: ElectronApplication; page: Page }> {
-  const app = await electron.launch({ args: ['--use-mock-keychain', `--lang=${lang}`, ROOT], cwd: ROOT, env: { ...process.env, TAWNY_USER_DATA: userData, VITE_DEV_SERVER_URL: '', TAWNY_WHISPER_BIN: 'off', TAWNY_AGENT_PATH: '', ...env } as Record<string, string> });
+  const app = await electron.launch({ args: ['--use-mock-keychain', `--lang=${lang}`, ROOT], cwd: ROOT, env: { ...process.env, TAWNY_USER_DATA: userData, VITE_DEV_SERVER_URL: '', TAWNY_WHISPER_BIN: 'off', TAWNY_HELPER: 'off', TAWNY_AGENT_PATH: '', ...env } as Record<string, string> });
   await assertTempUserData(app);
   const page = await app.firstWindow();
   acceptDialogs(page);
@@ -88,6 +88,9 @@ export interface LaunchOpts {
   lang?: string;
   /** Đóng băng giờ của renderer từ lần tải lại sau onboarding: dữ liệu mẫu có lịch họp trong ngày nên thẻ Sắp họp hiện hay không tuỳ giờ chạy test */
   now?: Date;
+  /** Giữ nguồn thu mặc định của app (micro và âm thanh máy, #284). Mặc định đặt Chỉ micro: spec không dùng helper giả thì không
+      được chạm tới quyền thu màn hình hay âm thanh thật của máy đang chạy test */
+  defaultSource?: boolean;
 }
 
 /** Hôm nay theo giờ máy, lúc hh:mm: dữ liệu mẫu tạo theo ngày thật lúc mở app nên chỉ đổi giờ, giữ ngày */
@@ -95,21 +98,23 @@ export function todayAt(hh: number, mm: number): Date { const d = new Date(); d.
 
 /** Mở app với thư mục dữ liệu riêng, bỏ qua onboarding. Dùng Keychain giả của Chromium để không đụng Keychain thật.
     Mặc định không chạy whisper-server (TAWNY_WHISPER_BIN=off), kể cả khi máy đã có resources/whisper từ fetch-whisper.sh.
+    Mặc định không chạy tawny-helper thật (TAWNY_HELPER=off): helper thật chạm tới quyền thu âm thanh, lịch, Lời nhắc của máy đang chạy test (#284).
     Mặc định không thấy agent CLI nào (TAWNY_AGENT_PATH rỗng): mục Agent trên máy không chạy `claude --version` thật của máy dev. */
 export async function launchApp(opts: LaunchOpts = {}): Promise<Launched> {
   compileElectron();
   const userData = mkdtempSync(path.join(tmpdir(), 'tawny-e2e-'));
-  const env = { ...process.env, TAWNY_USER_DATA: userData, VITE_DEV_SERVER_URL: '', TAWNY_WHISPER_BIN: 'off', TAWNY_AGENT_PATH: '', ...opts.env };
+  const env = { ...process.env, TAWNY_USER_DATA: userData, VITE_DEV_SERVER_URL: '', TAWNY_WHISPER_BIN: 'off', TAWNY_HELPER: 'off', TAWNY_AGENT_PATH: '', ...opts.env };
   const app = await electron.launch({ args: ['--use-mock-keychain', `--lang=${opts.lang || SYSTEM_LANG}`, ...(opts.args || []), ROOT], cwd: ROOT, env });
   await assertTempUserData(app);
   const page = await app.firstWindow();
   acceptDialogs(page);
   await waitBooted(page);
-  await page.evaluate(k => {
-    const s = JSON.parse(localStorage.getItem(k) as string);
+  await page.evaluate(([k, keep]) => {
+    const s = JSON.parse(localStorage.getItem(k as string) as string);
     s.settings.onboarded = true;
-    localStorage.setItem(k, JSON.stringify(s));
-  }, STORE_KEY);
+    if (!keep) s.settings.recording = { ...(s.settings.recording || {}), source: 'mic' };
+    localStorage.setItem(k as string, JSON.stringify(s));
+  }, [STORE_KEY, !!opts.defaultSource] as const);
   if (opts.now) await app.context().clock.setFixedTime(opts.now);
   await page.reload();
   return { app, page, userData, async close() { await closeApp(app, { userData }); removeTempDir(userData); } };
