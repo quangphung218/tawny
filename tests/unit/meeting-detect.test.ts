@@ -2,17 +2,17 @@ import { freezeTime, mem, mountApp } from './helpers/env';
 import { chmodSync } from 'node:fs';
 import path from 'node:path';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
-import { detectCfg } from '../../src/config/detect';
+import { BROWSERS, detectCfg, setMeetChoice } from '../../src/config/detect';
 import { rec, replaceState, state } from '../../src/core/state';
 import { fresh } from '../../src/data/store';
-import { det, detectRec, meet, onMicApps, ongoingCalNote, renderDetect, syncMeetingWatch } from '../../src/detect';
+import { det, detectRec, meet, onMicApps, ongoingCalNote, REJOIN_MS, renderDetect, syncMeetingWatch } from '../../src/detect';
 import type { MeetingWatchEvent } from '../../src/platform/bridge';
 import { renderSettings } from '../../src/screens/settings';
 
 /* Phát hiện app họp thật: electron/meeting-detect.ts (tawny-helper mic-users --watch, chạy với helper giả) và luồng thẻ ở src/detect. */
 
 vi.mock('electron', () => ({ ipcMain: { handle: vi.fn() }, app: { getAppPath: () => '/khong-co', getAppMetrics: () => [] } }));
-const { meetingAppName, meetingApps, parseMicUsers, watchMicUsers } = await import('../../electron/meeting-detect');
+const { BROWSERS: MAIN_BROWSERS, meetingAppName, meetingApps, parseMicUsers, watchMicUsers } = await import('../../electron/meeting-detect');
 
 const FAKE = path.join(path.resolve(import.meta.dirname, '../..'), 'tests/e2e/electron/fake-helper.mjs');
 const $ = (s: string) => document.querySelector<HTMLElement>(s);
@@ -28,8 +28,9 @@ beforeEach(() => {
   replaceState(fresh()); state.settings.onboarded = true;
   state.settings.firstRun = { dismissed: false, done: {} };
   Object.assign(rec, { active: false, noteId: null, fromCard: false });
-  det.card = null; det.seen = new Set();
-  Object.assign(meet, { on: false, status: 'off', apps: new Set() });
+  Object.assign(det, { card: null, seen: new Set(), auto: new Set(), loose: new Set(), calAt: new Map(), endTimer: null, end: '', bar: null });
+  state.notes = state.notes.filter(n => !n.calendar);
+  Object.assign(meet, { on: false, status: 'off', apps: new Set(), left: new Map() });
   watch = vi.fn(async (on: boolean, cb?: (ev: MeetingWatchEvent) => void) => { if (on && cb) push = cb; return { status: on ? 'watching' : 'off', apps: [] } as MeetingWatchEvent; });
   (window as any).tawny = { platform: 'darwin', meetingDetect: { watch } };
 });
@@ -40,23 +41,27 @@ describe('meetingAppName', () => {
     expect(meetingAppName('us.zoom.xos')).toBe('Zoom');
     expect(meetingAppName('com.microsoft.teams2')).toBe('Microsoft Teams');
     expect(meetingAppName('com.microsoft.teams')).toBe('Microsoft Teams');
-    expect(meetingAppName('com.google.Chrome')).toBe('Google Chrome (maybe Google Meet)');
-    expect(meetingAppName('com.google.Chrome.helper')).toBe('Google Chrome (maybe Google Meet)');
-    expect(meetingAppName('com.microsoft.edgemac')).toBe('Microsoft Edge (maybe Google Meet)');
-    expect(meetingAppName('com.apple.Safari')).toBe('Safari (maybe Google Meet)');
-    expect(meetingAppName('company.thebrowser.Browser')).toBe('Arc (maybe Google Meet)');
+    expect(meetingAppName('com.google.Chrome')).toBe('Google Chrome');
+    expect(meetingAppName('com.google.Chrome.helper')).toBe('Google Chrome');
+    expect(meetingAppName('com.microsoft.edgemac')).toBe('Microsoft Edge');
+    expect(meetingAppName('com.apple.Safari')).toBe('Safari');
+    expect(meetingAppName('company.thebrowser.Browser')).toBe('Arc');
     expect(meetingAppName('com.tinyspeck.slackmacgap')).toBe('Slack');
     expect(meetingAppName('com.tinyspeck.slackmacgap.helper')).toBe('Slack');
     expect(meetingAppName('Cisco-Systems.Spark')).toBe('Webex');
     expect(meetingAppName('com.apple.FaceTime')).toBe('FaceTime');
-    expect(meetingAppName('org.mozilla.firefox')).toBe('Firefox (maybe Google Meet)');
-    expect(meetingAppName('com.brave.Browser')).toBe('Brave (maybe Google Meet)');
-    expect(meetingAppName('com.brave.Browser.helper')).toBe('Brave (maybe Google Meet)');
+    expect(meetingAppName('org.mozilla.firefox')).toBe('Firefox');
+    expect(meetingAppName('com.brave.Browser')).toBe('Brave');
+    expect(meetingAppName('com.brave.Browser.helper')).toBe('Brave');
     expect(meetingAppName('com.apple.siri')).toBe('');
     expect(meetingAppName('com.apple.FaceTimeX')).toBe('');
     expect(meetingAppName('com.apple.VoiceMemos')).toBe('');
     expect(meetingAppName('us.zoom.xosx')).toBe('');
     expect(meetingAppName('')).toBe('');
+  });
+
+  it('renderer nhận ra đúng những trình duyệt main gửi', () => {
+    expect([...BROWSERS].sort()).toEqual(Object.values(MAIN_BROWSERS).sort());
   });
 
   it('bỏ tiến trình của chính Tawny và helper, app không phải app họp, và tên trùng', () => {
@@ -67,8 +72,8 @@ describe('meetingAppName', () => {
       { pid: 13, bundleId: 'com.google.Chrome.helper', name: 'Google Chrome Helper' },
       { pid: 14, bundleId: 'com.apple.VoiceMemos', name: 'Voice Memos' },
     ];
-    expect(meetingApps(users, new Set([10, 11]))).toEqual(['Google Chrome (maybe Google Meet)']);
-    expect(meetingApps(users, new Set())).toEqual(['Zoom', 'Google Chrome (maybe Google Meet)']);
+    expect(meetingApps(users, new Set([10, 11]))).toEqual(['Google Chrome']);
+    expect(meetingApps(users, new Set())).toEqual(['Zoom', 'Google Chrome']);
   });
 
   it('parseMicUsers bỏ dòng hỏng và mục thiếu pid/bundleId', () => {
@@ -105,7 +110,7 @@ describe('watchMicUsers với helper giả', () => {
 describe('thẻ app họp trên desktop', () => {
   it('app mới bật micro thì hiện thẻ, không có nhãn Mô phỏng', () => {
     onMicApps(['Zoom']);
-    expect(det.card).toEqual({ kind: 'app', app: 'Zoom' });
+    expect(det.card).toMatchObject({ kind: 'app', app: 'Zoom' });
     renderDetect();
     expect($('#detect-title')?.textContent).toBe('Zoom is using the mic');
     expect($('.detect-card .badge')).toBeNull();
@@ -115,28 +120,30 @@ describe('thẻ app họp trên desktop', () => {
     onMicApps(['Zoom']); det.card = null;
     onMicApps(['Zoom']);
     onMicApps(['Zoom', 'Microsoft Teams']);
-    expect(det.card).toEqual({ kind: 'app', app: 'Microsoft Teams' }); det.card = null;
+    expect(det.card).toMatchObject({ kind: 'app', app: 'Microsoft Teams' }); det.card = null;
     onMicApps(['Zoom', 'Microsoft Teams']);
     expect(det.card).toBeNull();
-    // Zoom tắt micro rồi bật lại: phiên mới, nhắc lại
-    onMicApps(['Microsoft Teams']);
+    // Zoom tắt micro rồi bật lại ngay (đổi tai nghe): vẫn cuộc họp đó, không nhắc. Quá 2 phút là phiên mới, nhắc lại
+    onMicApps(['Microsoft Teams']); vi.advanceTimersByTime(REJOIN_MS - 1);
+    onMicApps(['Microsoft Teams', 'Zoom']); expect(det.card).toBeNull();
+    onMicApps(['Microsoft Teams']); vi.advanceTimersByTime(REJOIN_MS);
     onMicApps(['Microsoft Teams', 'Zoom']);
-    expect(det.card).toEqual({ kind: 'app', app: 'Zoom' });
+    expect(det.card).toMatchObject({ kind: 'app', app: 'Zoom' });
   });
 
-  it('không nhắc khi app nằm trong muted, khi đang ghi, khi tắt Meeting apps using the mic hay chưa qua onboarding', () => {
-    detectCfg().muted = ['Zoom'];
+  it('không nhắc khi app đặt Không ghi, khi đang ghi, khi tắt Hỏi khi có cuộc họp hay chưa qua onboarding', () => {
+    setMeetChoice('Zoom', 'never');
     onMicApps(['Zoom']); expect(det.card).toBeNull();
     onMicApps([]);
-    detectCfg().muted = [];
+    setMeetChoice('Zoom', 'ask'); meet.left.clear();
     rec.active = true;
     onMicApps(['Zoom']); expect(det.card).toBeNull();
-    // Nhả micro khi đang ghi thì hẹn tự dừng, không hiện thẻ (tests/unit/meeting-end.test.ts)
+    // Nhả micro khi đang ghi thì hẹn hỏi kết thúc, không hiện thẻ (tests/unit/meeting-end.test.ts)
     onMicApps([]); expect(det.card).toBeNull(); expect(det.endTimer).toBeTruthy();
-    clearTimeout(det.endTimer); det.endTimer = null; rec.active = false;
-    detectCfg().apps = false;
+    clearTimeout(det.endTimer); det.endTimer = null; rec.active = false; meet.left.clear();
+    detectCfg().on = false;
     onMicApps(['Zoom']); expect(det.card).toBeNull();
-    onMicApps([]); detectCfg().apps = true;
+    onMicApps([]); detectCfg().on = true; meet.left.clear();
     state.settings.onboarded = false;
     onMicApps(['Zoom']); expect(det.card).toBeNull();
   });
@@ -148,8 +155,8 @@ describe('thẻ app họp trên desktop', () => {
     await Promise.resolve(); await Promise.resolve();
     expect(meet.status).toBe('watching');
     push({ status: 'watching', apps: ['Zoom'] });
-    expect(det.card).toEqual({ kind: 'app', app: 'Zoom' });
-    detectCfg().apps = false; syncMeetingWatch();
+    expect(det.card).toMatchObject({ kind: 'app', app: 'Zoom' });
+    detectCfg().on = false; syncMeetingWatch();
     expect(watch).toHaveBeenLastCalledWith(false);
     expect(meet.status).toBe('off');
   });
@@ -160,9 +167,9 @@ describe('thẻ app họp trên desktop', () => {
   });
 
   it('Cài đặt › Tự phát hiện ghi trạng thái, không có Chạy thử trên desktop', () => {
-    const hint = () => { document.body.innerHTML = renderSettings(); return $('[data-key="detect.apps"]')!.closest('label')!.textContent; };
+    const hint = () => { document.body.innerHTML = renderSettings(); return $('[data-key="detect.on"]')!.closest('label')!.textContent; };
     meet.on = true;
-    for (const [st, text] of [['watching', '· watching'], ['unsupported', 'not supported in this Tawny build'], ['error', 'couldn’t watch']] as const) {
+    for (const [st, text] of [['unsupported', 'not supported in this Tawny build'], ['error', 'couldn’t watch']] as const) {
       meet.status = st;
       expect(hint()).toContain(text);
     }

@@ -90,6 +90,8 @@ export interface Note {
   tStale?: { v: string; lines: number };
   /** Id sự kiện lịch (calendar/sync.ts): mọi lần của một cuộc họp lặp có cùng id. Thiếu: ghi chú không từ lịch hoặc ghi chú cũ */
   series?: string;
+  /** App họp theo link trong sự kiện lịch (#288): Google Meet, Zoom, Microsoft Teams, Webex. Thiếu: sự kiện không có link họp */
+  meetApp?: string;
   /** Id ghi chú buổi trước đã chép việc còn mở vào ghi chú này (#276, data/last-time.ts): đã chép thì không chép lần nữa */
   fromLast?: string;
   [k: string]: any;
@@ -117,7 +119,11 @@ export interface AiSettings {
   pstatus: Record<string, any>;
 }
 /** popup: popup nổi khi vào họp (bản desktop); dữ liệu cũ không có thì coi như bật */
-export interface DetectSettings { calendar: boolean; lead: number; apps: boolean; micSwitch: boolean; muted: string[]; popup?: boolean; dismissed?: { date: string; ids: string[] } }
+/** Cách xử lý khi app họp bật micro hay cuộc họp trong lịch bắt đầu (#288) */
+export type MeetChoice = 'ask' | 'always' | 'never';
+/** on: Hỏi khi có cuộc họp. choices: theo tên app họp, hoặc 'calendar' (config/detect.ts); Hỏi thì không lưu.
+    popup=false: hỏi bằng thông báo macOS thay cho thẻ nổi. lead: số phút nhắc trước, chỉ bản web dùng. */
+export interface DetectSettings { on: boolean; choices: Record<string, 'always' | 'never'>; popup?: boolean; lead: number; micSwitch: boolean; dismissed?: { date: string; ids: string[] } }
 
 /** Phím tắt toàn cục bắt đầu/dừng ghi (bản desktop). accelerator theo chuẩn của Electron; enabled=false thì không đăng ký phím nào */
 export interface ShortcutSettings { enabled: boolean; accelerator: string }

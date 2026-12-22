@@ -217,7 +217,7 @@ Có nhiều cách:
 - Trang chủ: bấm **Ghi âm ngay**. App tạo một ghi chú mới và ghi vào đó.
 - Trong một ghi chú: bấm **Ghi âm** trên thanh công cụ, hoặc nhấn phím R.
 - Thẻ cuộc họp sắp diễn ra ở Trang chủ: bấm **Ghi âm**.
-- Thẻ hay popup "<tên app> đang dùng micro" khi vào họp: bấm **Ghi âm**. Xem [Thẻ app họp đang dùng micro](#thẻ-app-họp-đang-dùng-micro).
+- Thẻ nổi khi vào họp (bản desktop trên Mac): bấm **Ghi lại**. Xem [Thẻ nổi khi vào họp](#thẻ-nổi-khi-vào-họp).
 - Icon Tawny trên menubar: chọn **Bắt đầu ghi**. Xem [Icon trên menubar](#icon-trên-menubar).
 
 Lần đầu (hoặc khi đổi micro), hộp **Kiểm tra trước khi ghi** hiện ra:
@@ -278,11 +278,10 @@ Menu này là menu gốc của macOS, nên script chụp ảnh không chụp đ�
 
 ### App tự dừng ghi khi nào
 
-App tự dừng ghi, lưu file và báo lý do bằng một dòng thông báo ở góc dưới. App không hỏi lại.
+App tự dừng ghi, lưu file và báo lý do bằng một dòng thông báo ở góc dưới. App không hỏi lại. Khi app họp tắt micro, app hỏi chứ không tự dừng. Xem [Khi app họp tắt micro](#khi-app-họp-tắt-micro).
 
 | Khi | Thông báo |
 | --- | --- |
-| App họp tắt micro (bạn rời cuộc họp): dừng sau 3 giây. Cần bật **App họp dùng micro**, xem [Khi app họp tắt micro](#khi-app-họp-tắt-micro). | "Mình đã tự dừng ghi vì <tên app> đã tắt micro." |
 | Quá số phút im lặng đã đặt (mặc định 15 phút) | "Mình đã tự dừng vì <số phút> phút không có tiếng." |
 | Máy chuyển sang chế độ ngủ (bản desktop) | "Mình đã dừng và lưu vì máy chuyển sang chế độ ngủ." |
 | Ghi chú gắn lịch đã quá giờ kết thúc 5 phút và 2 phút gần nhất không có tiếng | "Mình đã tự dừng vì đã quá giờ kết thúc trong lịch và không còn tiếng." |
@@ -327,44 +326,49 @@ Tawny đọc lịch trong app Lịch của Mac, gồm cả tài khoản Google h
 
 App đọc lại lịch khi mở app, khi quay lại cửa sổ app và mỗi 10 phút. Khi sự kiện đổi giờ hay bị huỷ, app không sửa hay xoá ghi chú bạn đã viết, ghi âm hay tóm tắt.
 
-Để được nhắc trước giờ họp, bật **Cài đặt** › **Lịch và tự phát hiện** › **Cuộc họp trong lịch**. Chọn **Nhắc trước** 1, 5 hay 15 phút. Thẻ "Sắp họp: …" hiện ở góc màn hình kèm nút **Ghi âm**.
+Khi một cuộc họp trong lịch bắt đầu, Tawny hỏi bạn có muốn ghi không. Xem [Thẻ nổi khi vào họp](#thẻ-nổi-khi-vào-họp).
 
-### Thẻ app họp đang dùng micro
+### Thẻ nổi khi vào họp
 
-Bật **Cài đặt** › **Lịch và tự phát hiện** › **App họp dùng micro**. Nếu dòng dưới công tắc ghi "đang theo dõi", tính năng đã chạy.
+<img src="media/vi-meeting-popup.png" width="401" alt="Thẻ nổi: Zoom, Có vẻ bạn đang vào họp, có nút Ghi lại, Bỏ qua và ô Luôn ghi với Zoom">
 
-Khi một app họp bắt đầu dùng micro, thẻ "<tên app> đang dùng micro" hiện ở góc màn hình. App họp gồm Zoom, Microsoft Teams, Slack (huddle), Webex, FaceTime và trình duyệt. Trình duyệt là Chrome, Edge, Safari, Arc, Firefox hay Brave, thường dùng cho Google Meet. Thẻ có các nút:
+Thẻ nổi hiện khi một app họp bật micro, hoặc khi một cuộc họp trong lịch bắt đầu. Mỗi cuộc họp chỉ có một thẻ. Nếu bạn chưa bấm thẻ theo lịch, Tawny hỏi thêm một lần khi app họp bật micro.
 
-- **Ghi âm**: bắt đầu ghi. Nếu đang có cuộc họp trong lịch, app ghi vào ghi chú của cuộc họp đó. Nếu không, app tạo ghi chú "Họp <tên app> <giờ>".
-- **Bỏ qua**: đóng thẻ. Lần sau app đó bật micro, thẻ lại hiện.
-- **Không hỏi với <tên app>** (tên ngắn, ví dụ **Không hỏi với Chrome**): app không nhắc với app này nữa. Kể cả lúc cuộc họp kết thúc, app cũng không nhắc. Để bật lại, vào **Cài đặt** › **Lịch và tự phát hiện** › **Không hỏi với** rồi bấm **Hỏi lại**.
+Thẻ nằm ở góc phải trên màn hình, nổi trên cả app họp toàn màn hình. Thẻ không lấy bàn phím của app họp.
 
-Thẻ không hiện khi bạn đang ghi. App khác dùng micro (ghi âm, đọc chính tả…) không làm hiện thẻ.
+- **Ghi lại**: bắt đầu ghi ngay. Tawny chỉ mở cửa sổ chính khi cần bạn cấp quyền hay kiểm tra micro.
+- **Bỏ qua** hoặc nút đóng: đóng thẻ. Tawny không hỏi lại cho cuộc họp đó trong lịch.
+- **Luôn ghi với <tên app>**: từ lần sau, Tawny tự ghi khi app đó bật micro.
 
-### Popup nổi khi vào họp
+Thẻ tự ẩn sau 10 giây. Nếu rê chuột vào thẻ, thẻ ở lại.
 
-<img src="media/vi-meeting-popup.png" width="370" alt="Popup nổi: Zoom đang dùng micro, có nút Ghi âm, Bỏ qua và Không hỏi với Zoom">
+App họp gồm Zoom, Microsoft Teams, Slack (huddle), Webex, FaceTime và trình duyệt. Tawny không biết tab nào của trình duyệt đang dùng micro. Vì vậy, thẻ chỉ ghi "Google Meet" khi cuộc họp trong lịch có link Google Meet. Nếu không, thẻ ghi tên trình duyệt và không có ô **Luôn ghi**.
 
-Trên Mac, thẻ "<tên app> đang dùng micro" và thẻ "Sắp họp: …" còn hiện thành popup nhỏ. Popup hiện khi cửa sổ Tawny đang đóng hoặc nằm sau app khác, ví dụ khi bạn đang ở Zoom. Popup nằm ở góc phải trên màn hình, nổi trên cả app họp toàn màn hình.
+### Thanh ghi gọn
 
-- Nút giống thẻ trong app: **Ghi âm**, **Bỏ qua**, và **Không hỏi với <tên app>** cho app họp. **Ghi âm** mở cửa sổ Tawny rồi bắt đầu ghi.
-- Popup không lấy bàn phím của app họp. Để dùng phím, bấm vào popup. Sau đó nhấn Enter (Ghi âm) hoặc Esc (Bỏ qua).
-- Popup tự ẩn sau 15 giây. Nếu rê chuột vào popup, popup giữ nguyên.
+Khi bạn ghi từ thẻ, thẻ đổi thành thanh ghi gọn ở cùng chỗ. Thanh có đồng hồ, mức âm của **Bạn** và **Người khác**, và nút **Dừng ghi**. Bấm **Dừng ghi** để dừng và mở ghi chú.
 
-Để tắt popup, tắt **Cài đặt** › **Lịch và tự phát hiện** › **Popup nổi khi vào họp**. Thẻ trong cửa sổ app vẫn hiện.
+### Chọn cách hỏi cho từng app
+
+1. Vào **Cài đặt** › **Lịch và tự phát hiện**.
+2. Bật **Hỏi khi có cuộc họp**.
+3. Chọn cho từng app họp:
+   - **Hỏi**: hiện thẻ nổi.
+   - **Luôn ghi**: tự ghi, không hiện thẻ. Thanh ghi gọn vẫn hiện.
+   - **Không ghi**: không hiện gì.
+
+**Luôn ghi** ở dòng **Cuộc họp trong lịch** chỉ tự ghi khi có app họp bật micro. Nếu chưa có app nào, Tawny vẫn hỏi.
+
+Để nhận thông báo macOS thay cho thẻ nổi, chọn **Hiện bằng** › **Thông báo macOS**.
 
 ### Khi app họp tắt micro
 
-Trong lúc ghi, app tự dừng ghi khi đủ hai điều kiện:
+Khi bạn rời phòng họp, app họp tắt micro. Sau 3 giây, thanh ghi gọn hỏi "Cuộc họp đã kết thúc?". Bản ghi vẫn chạy trong lúc hỏi.
 
-- App họp tắt micro, ví dụ khi bạn rời phòng.
-- Không còn app họp nào khác dùng micro.
+- **Dừng ghi**: dừng và mở ghi chú.
+- **Ghi tiếp**: ẩn câu hỏi, ghi tiếp.
 
-Sau 3 giây, app dừng ghi và xử lý như khi bấm **Dừng ghi**. App báo "Mình đã tự dừng ghi vì <tên app> đã tắt micro." App không hiện thẻ hỏi lại.
-
-- Nếu app họp bật lại micro trong 3 giây đó (rớt mạng, vào lại phòng), app vẫn ghi.
-- Nếu đang tạm dừng ghi, app vẫn tự dừng hẳn.
-- App trong **Không hỏi với** không làm app tự dừng.
+Nếu app họp bật lại micro, câu hỏi tự mất. Nếu bạn không trả lời, bản ghi tự dừng khi đủ số phút im lặng trong Cài đặt. App đặt **Không ghi** không làm hiện câu hỏi.
 
 ## Tải file ghi âm có sẵn lên
 
@@ -747,7 +751,7 @@ Mở **Cài đặt** ở thanh bên. Các mục:
 | Ghi âm và micro | Chọn micro, quyền âm thanh máy, **Ghi thử 10 giây**, chất lượng, **Thư mục nhập tự động** (bản desktop) |
 | Model AI | Model chép lời và ngôn ngữ cuộc họp (Tiếng Việt, English, Tự nhận diện), model tóm tắt và hỏi đáp, **Tách người nói**, **Agent trên máy**, **Đổi nhà cung cấp** |
 | Mẫu ghi chú | Các mẫu, mẫu mặc định, **Tự xử lý sau khi ghi** |
-| Lịch và tự phát hiện | **Lịch trên máy Mac**, nhắc ghi âm trước giờ họp trong lịch, nhắc khi app họp bật micro, **Popup nổi khi vào họp** (bản desktop), tự đổi sang micro mới cắm |
+| Lịch và tự phát hiện | **Lịch trên máy Mac**, **Hỏi khi có cuộc họp** và lựa chọn cho từng app họp, tự đổi sang micro mới cắm |
 | Quyền riêng tư | Nhắc báo người dự họp, câu thông báo, tự xoá file ghi âm, chính sách quyền riêng tư |
 | Dữ liệu và sao lưu | Sao lưu, khôi phục, xuất, xoá file ghi âm, xoá toàn bộ |
 
@@ -783,14 +787,13 @@ Giao diện tối:
 2. Tắt rồi bật lại Tawny ở mục tương ứng: Ghi màn hình và âm thanh hệ thống, hoặc Lịch.
 3. Thoát hẳn app (⌘Q) và mở lại.
 
-**Không thấy thẻ "… đang dùng micro" khi vào họp.** Kiểm tra hai điều sau:
+**Không thấy thẻ nổi khi vào họp.** Thẻ chỉ hiện khi bạn chưa ghi. Trong **Cài đặt** › **Lịch và tự phát hiện**, kiểm tra các điều sau:
 
-- **Cài đặt** › **Lịch và tự phát hiện** › **App họp dùng micro** đang bật và ghi "đang theo dõi".
-- App họp không nằm trong **Không hỏi với**.
+- **Hỏi khi có cuộc họp** đang bật.
+- App họp đó đặt là **Hỏi**.
+- **Hiện bằng** đặt là **Thẻ nổi**.
 
 Nếu dòng dưới công tắc ghi "lỗi khi theo dõi", tắt rồi bật lại công tắc.
-
-**Không thấy popup nổi khi vào họp.** Popup chỉ hiện khi chưa ghi, và cửa sổ Tawny đang đóng hoặc nằm sau app khác. Kiểm tra **Cài đặt** › **Lịch và tự phát hiện** › **Popup nổi khi vào họp** đang bật.
 
 **Đóng cửa sổ rồi mà app vẫn chạy.** Nút đỏ và ⌘W chỉ ẩn cửa sổ, để app vẫn nhắc và ghi được. Để thoát hẳn, nhấn ⌘Q hoặc chọn **Thoát Tawny** trên menubar.
 

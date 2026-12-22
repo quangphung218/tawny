@@ -24,12 +24,13 @@ beforeEach(() => { replaceState(fresh()); mountApp(); updatesUi.state = null; })
 afterEach(() => { delete (window as any).tawny; updatesUi.state = null; });
 
 describe('Cài đặt trên Windows và Linux: ẩn mục cần tawny-helper', () => {
-  it.each(['win32', 'linux'])('%s: không có mục Lịch, Cuộc họp trong lịch, App họp dùng micro, Popup', platform => {
+  it.each(['win32', 'linux'])('%s: không có mục Lịch, Hỏi khi có cuộc họp', platform => {
     desktop(platform);
     const h = settings();
     expect(navIds(h)).not.toContain('calendar');
     expect(h.querySelector('#s-calendar')).toBeNull();
-    for (const k of ['calendars.macos', 'detect.calendar', 'detect.lead', 'detect.apps', 'detect.popup']) expect(keys(h), k).not.toContain(k);
+    for (const k of ['calendars.macos', 'detect.on']) expect(keys(h), k).not.toContain(k);
+    expect(h.querySelector('#meet-ask')).toBeNull();
     // Mục còn dùng được vẫn ở đó
     expect(keys(h)).toContain('detect.micSwitch');
     expect(keys(h)).toContain('recording.diarizeLocal');
@@ -53,7 +54,7 @@ describe('Cài đặt trên Windows và Linux: ẩn mục cần tawny-helper', (
     // #189: Lịch gộp với Tự phát hiện thành một mục
     expect(navIds(h)).toContain('detect');
     expect(h.querySelector('[data-target="detect"]')!.textContent).toBe(t('settings.nav.detectCalendar'));
-    for (const k of ['calendars.macos', 'detect.calendar', 'detect.apps', 'detect.popup']) expect(keys(h), k).toContain(k);
+    for (const k of ['calendars.macos', 'detect.on']) expect(keys(h), k).toContain(k);
     expect(h.querySelector('#source-select')).not.toBeNull();
   });
   it('bản web giữ phần mô phỏng của prototype', () => {
@@ -61,7 +62,7 @@ describe('Cài đặt trên Windows và Linux: ẩn mục cần tawny-helper', (
     expect(h.querySelector('[data-target="detect"]')!.textContent).toBe(t('settings.nav.detectCalendar'));
     expect(navIds(h)).not.toContain('updates');
     expect(keys(h)).toContain('calendars.google');
-    expect(keys(h)).toContain('detect.apps');
+    expect(keys(h)).toContain('detect.on');
   });
 });
 

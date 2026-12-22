@@ -21,7 +21,6 @@ let micFile = '';
 let launches = 0;
 
 const micUsers = (apps: object[]) => writeFileSync(micFile, JSON.stringify(apps));
-const card = (page: Page) => page.locator('#detect-root .detect-card');
 // URL trang chính có hash (index.html#/home): so theo pathname
 const isPopup = (url: string) => URL.canParse(url) && new URL(url).pathname.endsWith('popup.html');
 
@@ -51,7 +50,7 @@ async function open() {
   }, STORE_KEY);
   await page.reload();
   await expect(page.locator('#view h1').first()).toBeVisible();
-  expect((await settingsOf(page)).detect.apps).toBe(true);
+  expect((await settingsOf(page)).detect.on).toBe(true);
   return run;
 }
 
@@ -64,6 +63,14 @@ function windows() {
     const pick = (end: string) => all.filter(w => pathOf(w.webContents.getURL()).endsWith(end)).map(w => ({ visible: w.isVisible(), focused: w.isFocused() }));
     return { main: pick('index.html'), popup: pick('popup.html') };
   });
+}
+/** Trang cửa sổ nổi (#288), sau khi nó đã hiện mà không lấy focus */
+async function popupPage(): Promise<Page> {
+  await expect.poll(async () => (await windows()).popup, { timeout: 10_000 }).toEqual([{ visible: true, focused: false }]);
+  // Cửa sổ hiện trước khi Playwright biết URL của trang
+  const find = () => run!.app.windows().find(p => isPopup(p.url()));
+  await expect.poll(() => !!find()).toBe(true);
+  return find()!;
 }
 /** Bấm đóng cửa sổ chính như nút đỏ/⌘W */
 async function closeMain() {
@@ -92,10 +99,12 @@ const recording = (page: Page) => page.locator('[data-action="rec-stop"]').first
 /** Zoom bật micro khi cửa sổ chính đang mở; bấm Ghi âm trên thẻ, qua hộp kiểm tra, đang ghi với Zoom giữ micro */
 async function recordWithZoom(page: Page) {
   micUsers(ZOOM);
-  await expect(card(page).locator('#detect-title')).toHaveText('Zoom is using the mic');
-  await card(page).locator('[data-action="detect-rec"]').click();
+  await (await popupPage()).locator('[data-act="rec"]').click();
   await passPrecheck(page);
   await waitRecording(page);
+  // Ghi từ thẻ không đổi màn: mở ghi chú đang ghi
+  await page.locator('[data-action="goto-rec"], .rec-pill').first().click();
+  await expect(page.locator('#note-title-input')).toBeVisible();
 }
 
 test.afterEach(async () => {
@@ -118,51 +127,32 @@ test('đóng cửa sổ chính: app vẫn chạy, cửa sổ ẩn; activate (b�
   expect(await page.evaluate(() => (window as any).__alive)).toBe(1);
 });
 
-test('cửa sổ ẩn, Zoom bật micro: popup hiện không lấy focus; Ghi âm trên popup mở cửa sổ chính và ghi', async () => {
+test('cửa sổ ẩn, Zoom bật micro: thẻ nổi không lấy focus; Ghi lại lần đầu mở cửa sổ chính cho bước kiểm tra rồi ghi', async () => {
   test.setTimeout(90_000);
-  const { app, page } = await open();
+  const { page } = await open();
   await closeMain();
   micUsers(ZOOM);
-
-  await expect.poll(async () => (await windows()).popup, { timeout: 10_000 }).toEqual([{ visible: true, focused: false }]);
-  const popup = app.windows().find(p => isPopup(p.url()));
-  expect(popup).toBeTruthy();
-  await expect(popup!.locator('#popup-title')).toHaveText('Zoom is using the mic');
-  // #177: cùng thứ tự với thẻ trong cửa sổ, Ghi âm không rơi một mình xuống hàng riêng
-  await expect(popup!.locator('.popup-actions button')).toHaveText(['Dismiss', 'Don’t ask for Zoom', 'Record']);
-  const tops = await popup!.locator('.popup-actions button').evaluateAll(bs => bs.map(b => Math.round(b.getBoundingClientRect().bottom)));
-  expect(new Set(tops).size, `đáy các nút: ${tops}`).toBeLessThanOrEqual(2);
-  expect(tops[2]).toBeLessThanOrEqual(Math.max(tops[0], tops[1]));
-  // Thẻ trong cửa sổ chính vẫn có, popup chỉ là bản nổi của nó
-  await expect(card(page).locator('#detect-title')).toHaveText('Zoom is using the mic');
-
-  await popup!.locator('[data-act="rec"]').click();
+  const popup = await popupPage();
+  await expect(popup.locator('#popup-title')).toHaveText('Zoom');
+  await expect(popup.locator('.popup-actions button')).toHaveText(['Dismiss', 'Record']);
+  await popup.locator('[data-act="rec"]').click();
   await expect.poll(async () => (await windows()).main.map(w => w.visible)).toEqual([true]);
   await expect.poll(async () => (await windows()).popup.map(w => w.visible)).toEqual([false]);
-  await expect(page).toHaveURL(/#\/note\/n-/);
-  await expect(page.locator('#note-title-input')).toHaveValue('Zoom meeting 09:15');
   await passPrecheck(page);
-  await waitRecording(page);
-  // Menubar nhận trạng thái đang ghi
   await expect.poll(async () => (await lastRecState())?.active).toBe(true);
 });
 
-test('đang ghi, Zoom nhả micro: tự dừng sau 3 giây, không có thẻ kết thúc; menubar về không ghi', async () => {
+test('đang ghi, Zoom nhả micro: hỏi trên thanh gọn, menubar vẫn báo đang ghi; Dừng ghi thì về không ghi', async () => {
   test.setTimeout(90_000);
   const { page } = await open();
   await recordWithZoom(page);
   await expect.poll(async () => (await lastRecState())?.active).toBe(true);
-
   micUsers([]);
-  const t0 = Date.now();
-  // Chưa đủ 3 giây: vẫn ghi
-  await page.waitForTimeout(2500);
-  await expect(recording(page)).toBeVisible();
-  await expect(page.locator('#toast-root')).toContainText('Recording stopped because', { timeout: 6500 - (Date.now() - t0) });
-  await expect(page.locator('#toast-root')).toContainText('Recording stopped because Zoom turned off the mic.');
-  expect(Date.now() - t0).toBeLessThanOrEqual(6500);
-  await expect(recording(page)).toBeHidden();
-  await expect(page.locator('.detect-card').filter({ hasText: /ended|is over/i })).toHaveCount(0);
+  const popup = await popupPage();
+  await expect(popup.locator('.popup-end')).toBeVisible({ timeout: 6500 });
+  await page.waitForTimeout(2000);
+  expect((await lastRecState())?.active).toBe(true);
+  await popup.locator('[data-act="stop"]').click();
   await expect.poll(async () => (await lastRecState())?.active).toBe(false);
 });
 
@@ -191,34 +181,14 @@ test('#176 menu icon menubar: Tạm dừng / Ghi tiếp khi cửa sổ ẩn, kh�
   await expect.poll(async () => (await lastRecState())?.active).toBe(true);
 });
 
-test('Zoom nhả rồi bật lại micro trong 1 giây: vẫn ghi', async () => {
+test('Zoom nhả rồi bật lại micro trong 1 giây: vẫn ghi, không hỏi', async () => {
   test.setTimeout(90_000);
   const { page } = await open();
   await recordWithZoom(page);
-
   micUsers([]);
   await page.waitForTimeout(500);
   micUsers(ZOOM);
-  // Quá hạn 3 giây tính từ lúc nhả: hẹn tự dừng đã bị huỷ
   await page.waitForTimeout(5000);
   await expect(recording(page)).toBeVisible();
-  await expect(page.locator('#toast-root')).not.toContainText('Recording stopped because');
-  await expect(page.locator('.detect-card').filter({ hasText: /ended|is over/i })).toHaveCount(0);
-});
-
-test('tắt Popup nổi khi vào họp: cửa sổ ẩn, Zoom bật micro thì không có popup', async () => {
-  test.setTimeout(90_000);
-  const { page } = await open();
-  await page.evaluate(() => { location.hash = '#/settings'; });
-  const toggle = page.locator('label.switch', { has: page.locator('input[data-key="detect.popup"]') });
-  await expect(toggle).toContainText('Floating popup when a meeting starts');
-  await toggle.click();
-  await expect.poll(async () => (await settingsOf(page)).detect.popup).toBe(false);
-
-  await closeMain();
-  micUsers(ZOOM);
-  // Vẫn phát hiện Zoom (thẻ trong cửa sổ chính), chỉ không có popup
-  await expect(card(page).locator('#detect-title')).toHaveText('Zoom is using the mic');
-  await page.waitForTimeout(1500);
-  expect((await windows()).popup.filter(w => w.visible)).toEqual([]);
+  await expect((await popupPage()).locator('.popup-end')).toHaveCount(0);
 });

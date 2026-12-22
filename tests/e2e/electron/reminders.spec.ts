@@ -30,7 +30,7 @@ async function open(init: object = {}) {
     const meta = { id, title: 'Họp ra mắt', date: '2026-12-08', start: '09:00', end: '10:00', calendar: false, attendees: ['me', 'Lena Novak'], folder: '', tags: [], template: 'general', duration: 0, raw: 'Chốt ngày ra mắt của sản phẩm mới',
       enhanced: { summary: 'Chốt ngày ra mắt.', points: [], decisions: [], questions: [], actions: [action('Gửi kế hoạch (hạn: 10/12)'), action('Đặt phòng họp'), action('Duyệt ngân sách', 'Lena Novak')] } };
     nb.writeSync({ put: [{ id, meta, transcript: [] }], del: cur.kind === 'ok' ? cur.notes.map((n: any) => n.id) : [], order: [id] });
-    const s = JSON.parse(localStorage.getItem(k) as string); s.settings.detect = { ...(s.settings.detect || {}), apps: false }; localStorage.setItem(k, JSON.stringify(s));
+    const s = JSON.parse(localStorage.getItem(k) as string); s.settings.detect = { ...(s.settings.detect || {}), on: false }; localStorage.setItem(k, JSON.stringify(s));
   }, STORE_KEY);
   page.on('console', m => { if (m.type() === 'error') errors.push(m.text()); }); page.on('pageerror', e => errors.push(String(e)));
   await page.reload(); await expect(page.locator('#view h1').first()).toBeVisible();

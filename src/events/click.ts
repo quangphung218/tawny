@@ -2,7 +2,6 @@ import { provList, provOf, removeKey, useFor } from '../ai/providers';
 import { enhance, enhanceLocal, enhancePair, enhanceReal } from '../ai/summary';
 import { openCompare, useVersion, versionsOf } from '../ai/versions';
 import { aiCfg, LLM_PROVIDERS, STT_PROVIDERS } from '../config/ai';
-import { detectCfg } from '../config/detect';
 import { isDesktop } from '../config/platform';
 import { settle } from '../core/morph';
 import { consentShown, isDefaultConsent, recCfg } from '../config/recording';
@@ -185,7 +184,6 @@ export function onClick(e) {
     case 'detect-dismiss': dismissDetect(); break;
     case 'detect-undismiss': detectDismissed().ids = []; det.seen.clear(); save(); render(); toast(t('events.detect.undismissed'), 'info', 2500); break;
     case 'detect-mute': muteDetect(); break;
-    case 'detect-unmute': detectCfg().muted = []; save(); render(); toast(t('events.detect.unmuted'), 'info', 1800); break;
     case 'detect-sim': { const sel = $('#detect-app'); detectSim(sel ? sel.value : 'Zoom'); break; }
     case 'detect-open': { const id = det.card && det.card.noteId; closeDetect(); if (id) go('note/' + id); break; }
     case 'proc-cancel': if (proc.ctrl) proc.ctrl.abort(); procEnd(); break;

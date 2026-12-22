@@ -4,7 +4,7 @@ import { cal, type CalState } from '../calendar/sync';
 import { rem, remHint, remindersAvailable, type RemState } from '../reminders/sync';
 import type { NotePaper } from '../data/types';
 import { NOTE_PAPERS, notePaper } from '../config/defaults';
-import { detectCfg } from '../config/detect';
+import { BROWSERS, CALENDAR_CHOICE, detectCfg, MEET_APPS, meetChoice } from '../config/detect';
 import { acceleratorKeys, DEFAULT_SHORTCUT } from '../config/shortcut';
 import { shortcutCfg, shortcutUi } from '../desktop/shortcut';
 import { desktopOs, isDesktop, macOnlyHidden, noSystemAudio } from '../config/platform';
@@ -95,13 +95,9 @@ export function renderSettings() {
           ${noMac ? '' : isDesktop() ? macCalendarHtml(sw, !!s.calendars.macos) : `<div class="settings-row">${sw('calendars.google', 'Google Calendar', t('settings.calendar.googleHint'), s.calendars.google)}</div>
           <div class="settings-row">${sw('calendars.outlook', 'Outlook', t('settings.calendar.outlookHint'), s.calendars.outlook)}</div>`}
           ${!noMac && remindersAvailable() ? remindersHtml(row) : ''}
-          ${noMac ? '' : `<div class="settings-row">${sw('detect.calendar', t('settings.detect.calendarTitle'), t('settings.detect.calendarHint'), d.calendar)}</div>
-          ${row(t('settings.detect.leadTitle'), t('settings.detect.leadHint'), sel('lead-select', 'detect.lead', t('settings.detect.leadLabel'), [1, 5, 15].map(m => [m, t('common.minutes', { count: m })]), d.lead))}
-          <div class="settings-row">${sw('detect.apps', t('settings.detect.appsTitle'), isDesktop() ? 'Zoom, Meet, Teams, Slack, Webex, FaceTime' + meetStatus()[meet.status] : t('settings.detect.appsHintWeb'), d.apps)}</div>
-          ${isDesktop() ? `<div class="settings-row">${sw('detect.popup', t('settings.detect.popupTitle'), t('settings.detect.popupHint'), d.popup !== false)}</div>` : ''}`}
+          ${noMac ? '' : meetAskHtml(sw)}
           ${isDesktop() ? '' : row(t('settings.detect.simTitle'), t('settings.detect.simHint'), `<span class="od-cluster" style="--od-gap:8px"><label class="sr-only" for="detect-app">${t('settings.detect.simLabel')}</label><select class="input select-inline" id="detect-app">${DETECT_APPS.map(a => `<option>${a}</option>`).join('')}</select><button class="btn btn-sm" data-action="detect-sim">${t('settings.detect.simButton')}</button></span>`)}
           ${detectDismissed().ids.length ? row(t('settings.detect.dismissedTitle'), t('settings.detect.dismissedCount', { count: detectDismissed().ids.length }), `<button class="btn btn-sm btn-ghost" data-action="detect-undismiss">${t('settings.detect.undismiss')}</button>`) : ''}
-          ${d.muted.length ? row(t('settings.detect.mutedTitle'), esc(d.muted.join(', ')), `<button class="btn btn-sm btn-ghost" data-action="detect-unmute">${t('settings.detect.unmute')}</button>`) : ''}
           <div class="settings-row">${sw('detect.micSwitch', t('settings.detect.micSwitchTitle'), t('settings.detect.micSwitchHint'), d.micSwitch)}</div>
         </section>
         <section class="card settings-section" id="s-privacy"><h2>${icon('lock-open')}${t('settings.nav.privacy')}</h2>
@@ -172,10 +168,22 @@ const calHint = (): Record<CalState, string> => ({
   missing: t('settings.calendar.hintMissing'),
   error: t('settings.calendar.hintError'),
 });
-/* Bản desktop: dòng phụ của App họp dùng micro theo trạng thái theo dõi (src/detect/index.ts, electron/meeting-detect.ts) */
+/* Hỏi khi có cuộc họp (#288): một công tắc, bên dưới là lựa chọn cho từng app họp và cuộc họp trong lịch. App ngoài danh sách có sẵn
+   chỉ hiện khi đã có lựa chọn. Trình duyệt không có Luôn ghi vì Tawny không biết đó có phải cuộc họp không. */
+function meetAskHtml(sw) {
+  const d = detectCfg();
+  const pick = (id: string, label: string, action: string, key: string, opts: [string, string][], cur: string) => `<div class="meet-ask-row"><label for="${esc(id)}">${esc(label)}</label><select class="input select-inline" id="${esc(id)}" data-action="${esc(action)}" data-app="${esc(key)}">${opts.map(([v, txt]) => `<option value="${esc(v)}" ${v === cur ? 'selected' : ''}>${txt}</option>`).join('')}</select></div>`;
+  const choices = (browser: boolean): [string, string][] => [['ask', t('settings.detect.ask')], ...(browser ? [] : [['always', t('settings.detect.always')] as [string, string]]), ['never', t('settings.detect.never')]];
+  const extra = Object.keys(d.choices || {}).filter(k => k !== CALENDAR_CHOICE && !MEET_APPS.includes(k));
+  const rows = [...[...MEET_APPS, ...extra].map(app => [app, app]), [CALENDAR_CHOICE, t('settings.detect.calendarMeetings')]];
+  const show = isDesktop() ? pick('meet-show', t('settings.detect.showAs'), 'detect-show', '', [['card', t('settings.detect.showCard')], ['notice', t('settings.detect.showNotice')]], d.popup === false ? 'notice' : 'card') : '';
+  return `<div class="settings-row" id="meet-ask">${sw('detect.on', t('settings.detect.title'), t('settings.detect.hint') + (isDesktop() ? meetStatus()[meet.status] : ''), d.on)}
+    ${d.on ? `<div class="meet-ask-list">${rows.map(([key, label], i) => pick(`meet-choice-${i}`, label, 'detect-choice', key, choices(BROWSERS.has(key)), meetChoice(key))).join('')}${show}</div>` : ''}</div>`;
+}
+/* Bản desktop: báo khi không theo dõi được app họp dùng micro, theo trạng thái theo dõi (src/detect/index.ts, electron/meeting-detect.ts) */
 const meetStatus = (): Record<MeetingWatchStatus, string> => ({
   off: '',
-  watching: t('settings.meetStatus.watching'),
+  watching: '',
   unsupported: t('settings.meetStatus.unsupported'),
   error: t('settings.meetStatus.error'),
 });

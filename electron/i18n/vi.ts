@@ -33,8 +33,6 @@ export const vi: Record<keyof typeof en, string> = {
   'shortcut.off': 'Phím tắt đang tắt.',
   'shortcut.notAllowed': 'Không đổi được phím tắt từ trang này.',
 
-  'detect.browserMeet': '{browser} (có thể là Google Meet)',
-
   'menu.about': 'Giới thiệu {app}',
   'menu.settings': 'Cài đặt…',
   'menu.hide': 'Ẩn {app}',

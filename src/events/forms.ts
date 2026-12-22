@@ -1,7 +1,7 @@
 import { getDiarizeModels } from '../desktop/diarize-models';
 import { provList } from '../ai/providers';
 import { compareBody } from '../ai/versions';
-import { detectCfg } from '../config/detect';
+import { detectCfg, setMeetChoice } from '../config/detect';
 import { privCfg } from '../config/privacy';
 import { recCfg } from '../config/recording';
 import { $, esc } from '../core/dom';
@@ -54,7 +54,11 @@ export function onChange(e) {
     case 'setting-toggle': { const key = el.dataset.key; if (key.includes('.')) { const [g, k] = key.split('.'); (g === 'privacy' ? privCfg() : g === 'recording' ? recCfg() : g === 'detect' ? detectCfg() : state.settings[g])[k] = el.checked; } else state.settings[key] = el.checked; save();
       // Bật Tách người nói (#56): model không có trong bản cài, tải lần đầu bật; vẽ lại để hiện dòng trạng thái tải
       if (key === 'recording.diarizeLocal') { if (el.checked) void getDiarizeModels(); render(); const sw = $(`[data-key="recording.diarizeLocal"]`); if (sw) sw.focus(); }
+      // Hỏi khi có cuộc họp: hiện hay ẩn danh sách lựa chọn, bật tắt theo dõi micro (render gọi syncMeetingWatch)
+      if (key === 'detect.on') { render(); $('[data-key="detect.on"]')?.focus(); }
       toast(t('common.settingSaved'), 'info', 1500); break; }
+    case 'detect-choice': setMeetChoice(el.dataset.app, el.value); toast(t('common.settingSaved'), 'info', 1500); break;
+    case 'detect-show': detectCfg().popup = el.value !== 'notice'; save(); toast(t('common.settingSaved'), 'info', 1500); break;
     case 'audio-import': importFile(el.files && el.files[0]); break;
     case 'backup-import': void restoreFromFile(el.files && el.files[0]); break; // Cài đặt › Dữ liệu › Khôi phục (#91)
     case 'shortcut-toggle': void toggleShortcut(el.checked); break; // Cài đặt › Phím tắt: bật/tắt đăng ký ở tiến trình chính (#82)
@@ -66,7 +70,7 @@ export function onChange(e) {
     case 'radio-card': { const grp = el.closest('.src-grid'); if (grp) grp.querySelectorAll('.src-card').forEach(c => c.classList.toggle('is-selected', c.contains(el))); break; }
     case 'pc-mic': precheckSwitchMic(el.value); break;
     case 'rec-speaker': rec.speaker = el.value; toast(t('events.speaker.changed'), 'info', 1200); break;
-    case 'setting-select': if (el.dataset.key.startsWith('detect.')) { detectCfg()[el.dataset.key.split('.')[1]] = +el.value; save(); toast(t('common.settingSaved'), 'info', 1500); break; } if (el.dataset.key.startsWith('privacy.')) { privCfg()[el.dataset.key.split('.')[1]] = el.value; save(); toast(t('common.settingSaved'), 'info', 1500); break; } if (el.dataset.key.startsWith('recording.')) { const k = el.dataset.key.split('.')[1]; recCfg()[k] = /^(silenceMin|maxMin|keepDays)$/.test(k) ? +el.value : el.value; save(); if (k === 'keepDays') purgeOldAudio(); if (k === 'quality' || k === 'keepDays') { const id = el.id; render(); const f = $('#' + id); if (f) f.focus(); } toast(t('common.settingSaved'), 'info', 1500); break; }
+    case 'setting-select': if (el.dataset.key.startsWith('privacy.')) { privCfg()[el.dataset.key.split('.')[1]] = el.value; save(); toast(t('common.settingSaved'), 'info', 1500); break; } if (el.dataset.key.startsWith('recording.')) { const k = el.dataset.key.split('.')[1]; recCfg()[k] = /^(silenceMin|maxMin|keepDays)$/.test(k) ? +el.value : el.value; save(); if (k === 'keepDays') purgeOldAudio(); if (k === 'quality' || k === 'keepDays') { const id = el.id; render(); const f = $('#' + id); if (f) f.focus(); } toast(t('common.settingSaved'), 'info', 1500); break; }
       if (el.dataset.key === 'uiLang') { const id = el.id; changeUiLang(el.value); const f = $('#' + id); if (f) f.focus(); break; }
       state.settings[el.dataset.key] = el.value; save(); if (el.dataset.key === 'theme') { applyTheme(); render(); const ts = $('#theme-select'); if (ts) ts.focus(); } toast(t('common.settingSaved'), 'info', 1500); break;
     // Giấy ghi chú (#211): chỉ đổi data-paper trên <html>, không vẽ lại (giữ focus ở thẻ vừa chọn, ghi chú đang mở đổi ngay)

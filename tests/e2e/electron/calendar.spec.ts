@@ -6,7 +6,7 @@ import { FAKE_MEDIA_ARGS, noteOf } from '../recording/helpers';
 import { launchApp, STORE_KEY, todayAt, type Launched, removeTempDir } from './launch';
 
 /* Lịch trên máy Mac (src/calendar/sync.ts → electron/calendar.ts → tawny-helper events). Helper giả (fake-helper.mjs) trả 2 lịch:
-   hôm nay "Họp nhóm sáng" 09:30–10:00 và một sự kiện cả ngày, ngày mai "Review thiết kế" 14:00. Giờ đóng băng 09:15 (nhắc trước 15 phút).
+   hôm nay "Họp nhóm sáng" 09:30–10:00 và một sự kiện cả ngày, ngày mai "Review thiết kế" 14:00. Giờ đóng băng 09:15.
    Bỏ ghi chú mẫu và lịch mô phỏng để chỉ còn cuộc họp từ lịch giả. */
 
 test.describe.configure({ mode: 'serial' });
@@ -29,7 +29,7 @@ async function open(mode = '') {
     // Ghi chú nằm trong userData/notes/ (#160): xoá hết qua cầu nối
     { const nb = (window as any).tawny.notes; const cur = nb.load(); nb.writeSync({ put: [], del: cur.kind === 'ok' ? cur.notes.map((n: any) => n.id) : [], order: [] }); }
     s.settings.calendars = { google: false, outlook: false, macos: false };
-    s.settings.detect = { ...(s.settings.detect || {}), apps: false };
+    s.settings.detect = { ...(s.settings.detect || {}), on: false };
     localStorage.setItem(k, JSON.stringify(s));
   }, STORE_KEY);
   await page.reload();
@@ -53,7 +53,7 @@ const calNotes = (page: Page) => page.evaluate(k => (window as any).tawny.notes.
 test.afterEach(async () => { await run?.close().catch(() => {}); run = null; });
 test.afterAll(() => { removeTempDir(tmp); });
 
-test('bật Lịch trên máy Mac: Đã kết nối · 2 lịch, Trang chủ có cuộc họp, thẻ Sắp họp trước 15 phút, Ghi âm mở đúng ghi chú', async () => {
+test('bật Lịch trên máy Mac: Đã kết nối · 2 lịch, Trang chủ có cuộc họp, mở được ghi chú, không có thẻ trong trang', async () => {
   test.setTimeout(90_000);
   const { page } = await open();
   const row = await turnOnMacCalendar(page);
@@ -69,18 +69,10 @@ test('bật Lịch trên máy Mac: Đã kết nối · 2 lịch, Trang chủ có
   await expect(page.locator('#view')).toContainText(STANDUP);
   await expect(page.locator('#view')).not.toContainText('Nghỉ lễ');
 
-  // Giống PH-01: thẻ Sắp họp kèm giờ và 3 nút
-  const card = page.locator('#detect-root .detect-card');
-  await expect(card.locator('#detect-title')).toHaveText(`Meeting soon: ${STANDUP}`);
-  await expect(card).toContainText('Starts at 09:30 · in 15 minutes');
-  await expect(card.locator('.detect-actions button')).toHaveText(['Dismiss', `Open note for ${STANDUP}`, 'Record']);
-
-  // Giống PH-05: Ghi âm đóng thẻ, mở đúng ghi chú của cuộc họp và vào luồng ghi âm
-  await card.locator('[data-action="detect-rec"]').click();
+  // Bản desktop không vẽ thẻ trong trang; thẻ nổi lúc cuộc họp bắt đầu: meeting-detect.spec.ts (#288)
   await expect(page.locator('#detect-root')).toBeEmpty();
-  await expect(page).toHaveURL(new RegExp(`#/note/${standup.id}$`));
+  await page.evaluate(id => { location.hash = '#/note/' + id; }, standup.id);
   await expect(page.locator('#note-title-input')).toHaveValue(STANDUP);
-  await expect(page.locator('.modal #modal-title')).toHaveText('Check before recording');
 });
 
 test('macOS chặn quyền lịch: hàng Lịch trên máy Mac báo bị chặn kèm cách mở lại quyền, không có ghi chú hay thẻ', async () => {

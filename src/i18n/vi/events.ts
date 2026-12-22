@@ -13,7 +13,6 @@ const vi: AreaShape<'events'> = {
   'clearAudioAll.ok': 'Xoá hết',
   'clearAudioAll.done': 'Đã xoá mọi file ghi âm.',
   'detect.undismissed': 'Sẽ nhắc lại các cuộc họp đã bỏ qua hôm nay.',
-  'detect.unmuted': 'Sẽ hỏi lại với mọi app họp.',
   'version.used': 'Đã đặt bản này làm bản chính. Việc cần làm cập nhật theo bản này.',
   'redo.max': 'Tối đa 2 model một lần. Bỏ chọn một model trước.',
   'policy.copied': 'Đã sao chép chính sách quyền riêng tư.',

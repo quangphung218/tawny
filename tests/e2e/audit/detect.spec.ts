@@ -94,15 +94,15 @@ test('PH-11 bắt đầu ghi một ghi chú khác: thẻ đang hiện biến m�
 
 test('PH-12 đang xử lý sau khi ghi: thẻ tạm ẩn khi thanh xử lý hiện, xử lý xong thì thẻ hiện lại', async ({ page }) => {
   await mockOllama(page, 5000);
-  // Nhắc trước 5 phút: chưa có thẻ lúc ghi (PH-11 xoá thẻ khi bắt đầu ghi); đổi sang 15 phút trong lúc đang xử lý
-  await openCalendarCard(page, { ...LLM_READY, detect: { lead: 5 } });
+  // Cuộc họp trong lịch đặt Không ghi: chưa có thẻ lúc ghi (PH-11 xoá thẻ khi bắt đầu ghi); đổi về Hỏi trong lúc đang xử lý
+  await openCalendarCard(page, { ...LLM_READY, detect: { choices: { calendar: 'never' } } });
   await recordFromHome(page);
   await expect(page.locator('#transcript-list .t-line').first()).toBeVisible({ timeout: 10_000 });
   await page.locator('[data-action="rec-stop"]').first().click();
   const bar = page.locator('#recbar-root .recbar.is-proc');
   await expect(bar).toBeVisible();
   await page.goto('/#/settings#detect');
-  await page.locator('#lead-select').selectOption('15');
+  await page.locator('#meet-ask select[data-app="calendar"]').selectOption('ask');
   await page.locator('#sidebar .nav-item[href="#/home"]').click();
   await expect(bar).toBeVisible();
   await expect(root(page)).toBeEmpty();
@@ -133,29 +133,29 @@ test('PH-15 thẻ app → Ghi âm: tạo ghi chú mới "Họp Zoom 13:45" và v
   await waitRecording(page);
 });
 
-test('PH-16/PH-17 Không hỏi với Zoom: thông báo có Hoàn tác, chạy thử lại báo đang trong danh sách, Cài đặt có hàng; ⌘/Ctrl+Z hoàn tác', async ({ page }) => {
+test('PH-16/PH-17 Không hỏi với Zoom: thông báo có Hoàn tác, chạy thử lại báo đang đặt Không ghi, Cài đặt › Zoom là Không ghi; ⌘/Ctrl+Z hoàn tác', async ({ page }) => {
   await openApp(page, { settings: BASE_SETTINGS });
   await simApp(page);
   await card(page).locator('[data-action="detect-mute"]').click();
   const t = toastWith(page, 'Won’t ask when Zoom uses the mic.');
   await expect(t.locator('[data-toast-undo]')).toBeVisible();
-  await expect(page.locator('#s-detect .settings-row', { hasText: 'Don’t ask for' })).toContainText('Zoom');
+  await expect(page.locator('#meet-ask select[data-app="Zoom"]')).toHaveValue('never');
   await simApp(page);
-  await expect(toastWith(page, 'Zoom is on the don’t-ask list.')).toBeVisible();
+  await expect(toastWith(page, 'Zoom is set to Never record.')).toBeVisible();
   await expect(root(page)).toBeEmpty();
 
   // PH-17: hoàn tác bằng phím khi thông báo còn hiện
   await page.locator('#settings-title').click();
   await page.keyboard.press('ControlOrMeta+KeyZ');
-  await expect.poll(async () => (await settingsOf(page)).detect.muted).toEqual([]);
+  await expect.poll(async () => (await settingsOf(page)).detect.choices).toEqual({});
   await simApp(page);
   await expect(card(page).locator('#detect-title')).toHaveText('Zoom is using the mic');
 });
 
-test('PH-18 tắt Meeting apps using the mic: Chạy thử không có thẻ, báo lỗi bật trong Cài đặt', async ({ page }) => {
-  await openApp(page, { settings: { ...BASE_SETTINGS, detect: { apps: false } } });
+test('PH-18 tắt Hỏi khi có cuộc họp: Chạy thử không có thẻ, báo lỗi bật trong Cài đặt', async ({ page }) => {
+  await openApp(page, { settings: { ...BASE_SETTINGS, detect: { on: false } } });
   await simApp(page);
-  await expect(toastWith(page, 'Turn on “Meeting apps using the mic” in Settings › Auto-detect first.')).toBeVisible();
+  await expect(toastWith(page, 'Turn on “Ask when a meeting starts” in Settings › Calendar and auto-detect first.')).toBeVisible();
   await expect(root(page)).toBeEmpty();
 });
 
@@ -182,7 +182,7 @@ test('PH-19 Chạy thử từ bảng ⌘K khi đang ghi: không có thẻ, báo 
   await expect(root(page)).toBeEmpty();
 });
 
-test('PH-20 lệnh "Chạy thử phát hiện cuộc họp" trong bảng ⌘K chỉ có khi Meeting apps using the mic đang bật', async ({ page }) => {
+test('PH-20 lệnh "Chạy thử phát hiện cuộc họp" trong bảng ⌘K chỉ có khi Hỏi khi có cuộc họp đang bật', async ({ page }) => {
   await openApp(page, { settings: BASE_SETTINGS });
   const hasCmd = async () => {
     await page.locator('#view').focus();
@@ -194,8 +194,8 @@ test('PH-20 lệnh "Chạy thử phát hiện cuộc họp" trong bảng ⌘K ch
   };
   expect(await hasCmd()).toBe(1);
   await page.goto('/#/settings#detect');
-  await page.locator('#s-detect label.switch', { hasText: 'Meeting apps using the mic' }).click();
-  expect((await settingsOf(page)).detect.apps).toBe(false);
+  await page.locator('#s-detect label.switch', { hasText: 'Ask when a meeting starts' }).click();
+  expect((await settingsOf(page)).detect.on).toBe(false);
   expect(await hasCmd()).toBe(0);
 });
 

@@ -68,15 +68,16 @@ test('PH-02 lịch tắt: cuộc họp của mình lúc 14:00 không bật thẻ
   await expect(detectCard(page)).toBeVisible();
 });
 
-test('PH-03 lịch bật nhưng tắt "Meetings in your calendar": không có thẻ ở màn nào; bật lại thì thẻ hiện', async ({ page }) => {
-  await openApp(page, { settings: { ...BASE_SETTINGS, ...CAL_ON, detect: { calendar: false } } });
+test('PH-03 lịch bật nhưng Cuộc họp trong lịch đặt Không ghi (#288): không có thẻ ở màn nào; đổi về Hỏi thì thẻ hiện', async ({ page }) => {
+  await openApp(page, { settings: { ...BASE_SETTINGS, ...CAL_ON, detect: { choices: { calendar: 'never' } } } });
   await seedCalendarMeeting(page);
   const s = await settingsOf(page);
   expect(s.calendars.google).toBe(true);
-  expect(s.detect.calendar).toBe(false);
+  expect(s.detect.choices).toEqual({ calendar: 'never' });
   await walkWithoutCard(page);
 
-  await switchOn(page, 'detect.calendar');
+  await page.goto('/#/settings#detect');
+  await page.locator('#meet-ask select[data-app="calendar"]').selectOption('ask');
   await page.locator(`#sidebar .nav-item[href="#/home"]`).click();
   await expect(detectCard(page)).toBeVisible();
 });

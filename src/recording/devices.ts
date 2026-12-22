@@ -53,22 +53,32 @@ export function micLabel(id) { return id === 'default' ? t('recording.mic.system
 
 /* Micro im lặng hoàn toàn (tắt tiếng phần cứng, hỏng) thì thử các micro khác đang có tiếng.
    Ngưỡng thấp vì micro còn sống luôn có tiếng nền, kể cả trong phòng yên tĩnh. */
-async function streamLevel(stream, ms = 900) {
+/** enough: nghe thấy tiếng to hơn mức này thì thôi chờ, để bấm Ghi lại trên thẻ nổi là ghi trong 2 giây (#288) */
+async function streamLevel(stream, enough = Infinity, ms = 900) {
   try {
     const AC = window.AudioContext || (window as any).webkitAudioContext; const ctx = new AC(); if (ctx.state === 'suspended') await ctx.resume().catch(() => {});
     const an = ctx.createAnalyser(); an.fftSize = 512; ctx.createMediaStreamSource(stream).connect(an);
     const buf = new Float32Array(an.fftSize); let peak = 0; const end = Date.now() + ms;
-    while (Date.now() < end) { await new Promise(r => setTimeout(r, 100)); an.getFloatTimeDomainData(buf); let sum = 0; for (const v of buf) sum += v * v; peak = Math.max(peak, Math.sqrt(sum / buf.length)); }
+    while (Date.now() < end && peak <= enough) { await new Promise(r => setTimeout(r, 100)); an.getFloatTimeDomainData(buf); let sum = 0; for (const v of buf) sum += v * v; peak = Math.max(peak, Math.sqrt(sum / buf.length)); }
     const ran = ctx.state === 'running'; ctx.close().catch(() => {}); return ran ? peak : 1;
   } catch (e) { return 1; } // không đo được thì coi như micro ổn, không đổi bừa
 }
-export async function ensureLiveMic(stream) {
-  if (await streamLevel(stream) > 0.0015) return stream;
+/** Micro im lặng thì đổi sang micro khác đang có tiếng, thử tối đa 3 cái. quick (#288): đã bấm Ghi lại trên thẻ nổi, phải ghi trong
+    2 giây, nên nghe ngắn hơn và nghe các micro khác cùng lúc thay vì lần lượt. */
+export async function ensureLiveMic(stream, quick = false) {
+  const ms = quick ? 450 : 900;
+  if (await streamLevel(stream, 0.0015, ms) > 0.0015) return stream;
   const c = recCfg(); const track = stream.getAudioTracks()[0]; const cur = track && track.getSettings ? track.getSettings().deviceId : c.micId;
-  for (const dev of realMics().filter(d => d.deviceId !== cur).slice(0, 3)) {
-    let s; try { s = await navigator.mediaDevices.getUserMedia({ audio: { ...micConstraints().audio, deviceId: { exact: dev.deviceId } } }); } catch (e) { continue; }
-    if (await streamLevel(s) > 0.01) { const was = micLabel(c.micId); stopStream(stream); c.micId = dev.deviceId; c.lastOk = { micId: c.micId, source: c.source, at: Date.now() }; save(); toast(t('recording.mic.switched', { from: esc(was), to: esc(dev.label || t('recording.mic.other')) }), 'info', 5000); return s; }
-    stopStream(s);
+  const listen = async dev => {
+    let s; try { s = await navigator.mediaDevices.getUserMedia({ audio: { ...micConstraints().audio, deviceId: { exact: dev.deviceId } } }); } catch (e) { return null; }
+    if (await streamLevel(s, 0.01, ms) > 0.01) return s;
+    stopStream(s); return null;
+  };
+  const others = realMics().filter(d => d.deviceId !== cur).slice(0, 3); const all = quick ? others.map(listen) : [];
+  for (let i = 0; i < others.length; i++) {
+    const dev = others[i]; const s = await (all[i] || listen(dev)); if (!s) continue;
+    all.slice(i + 1).forEach(p => p.then(x => { if (x) stopStream(x); }));
+    const was = micLabel(c.micId); stopStream(stream); c.micId = dev.deviceId; c.lastOk = { micId: c.micId, source: c.source, at: Date.now() }; save(); toast(t('recording.mic.switched', { from: esc(was), to: esc(dev.label || t('recording.mic.other')) }), 'info', 5000); return s;
   }
   return stream;
 }

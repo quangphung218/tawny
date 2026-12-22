@@ -10,7 +10,7 @@ import type { AppState } from './types';
 /* ---------- Phiên bản dữ liệu lưu ở localStorage ----------
    Mỗi migration nâng từ phiên bản `to - 1` lên `to`, chạy tuần tự. Dữ liệu không có schemaVersion là v0
    (prototype). Thêm phiên bản mới: tăng DATA_VERSION và thêm một mục vào cuối MIGRATIONS. */
-export const DATA_VERSION = 13;
+export const DATA_VERSION = 14;
 
 interface Migration { to: number; up(s: any): void }
 
@@ -169,6 +169,26 @@ export const MIGRATIONS: Migration[] = [
     up(s) {
       const r = s.settings && s.settings.recording;
       if (r && r.source === 'mic') r.source = defaultSource();
+    },
+  },
+  {
+    // v13 → v14 (#288): bốn dòng tự phát hiện thành một công tắc và lựa chọn theo app. muted → Không ghi, bỏ phần đoán trong ngoặc
+    // của tên trình duyệt ("Google Chrome (có thể là Google Meet)"); tắt nhắc theo lịch → Không ghi với cuộc họp trong lịch;
+    // apps: false → tắt công tắc. popup: false giữ nguyên, giờ nghĩa là hỏi bằng thông báo macOS.
+    to: 14,
+    up(s) {
+      const d = s.settings && s.settings.detect;
+      if (!d || typeof d !== 'object') return;
+      const choices: Record<string, 'always' | 'never'> = {};
+      for (const [k, v] of Object.entries(d.choices || {})) if (v === 'always' || v === 'never') choices[k] = v;
+      for (const app of Array.isArray(d.muted) ? d.muted : []) {
+        const name = typeof app === 'string' ? app.replace(/\s*\(.*\)$/, '').trim() : '';
+        if (name) choices[name] = 'never';
+      }
+      if (d.calendar === false) choices.calendar = 'never';
+      if (typeof d.on !== 'boolean') d.on = d.apps !== false;
+      d.choices = choices;
+      delete d.muted; delete d.calendar; delete d.apps;
     },
   },
 ];

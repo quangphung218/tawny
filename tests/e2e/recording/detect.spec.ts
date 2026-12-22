@@ -10,7 +10,7 @@ test('PH-01 lịch → hiện thẻ Sắp họp kèm giờ, câu nhắc báo m�
   await seedCalendarMeeting(page);
   const s = await settingsOf(page);
   expect(s.calendars.google).toBe(true);
-  expect(s.detect).toEqual(expect.objectContaining({ calendar: true, lead: 15 }));
+  expect(s.detect).toEqual(expect.objectContaining({ on: true, choices: {}, lead: 15 }));
 
   const card = page.locator('#detect-root .detect-card');
   await expect(card).toHaveAttribute('role', 'region');
