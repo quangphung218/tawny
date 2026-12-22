@@ -16,7 +16,8 @@ import { fillMedia, fillMediaUsage } from '../media/view';
 import { renderHome } from '../screens/home';
 import { renderNotes } from '../screens/notes';
 import { renderOnboarding } from '../screens/onboarding';
-import { fillPermPanel, fillStorage, micTest, micTestStop, refreshPermUI, renderSettings } from '../screens/settings';
+import { micTestStop, testOn } from '../recording/sound-test';
+import { fillPermPanel, fillStorage, refreshPermUI, renderSettings } from '../screens/settings';
 import { settingsNavJumped, syncSettingsNav } from '../screens/settings-nav';
 import { renderTasks } from '../screens/tasks';
 import { renderBottomNav, renderRecbar, renderSidebar } from '../shell';
@@ -146,6 +147,6 @@ export function afterRender(r, { entered = true, moved = true } = {}) {
   if (r.name === 'ask') flushQueuedAsk();
   const home = r.name === 'settings' && !r.arg;
   if (home) { refreshPermUI(); fillStorage(); fillPermPanel(); void fillMediaUsage(); syncSettingsNav(); }
-  if (!home && micTest.stream) micTestStop();
+  if (!home && testOn()) void micTestStop();
   if (home && (entered || moved) && location.hash.includes('#/settings#')) { const target = location.hash.split('#').pop(); const el = $('#s-' + target); if (el) { const d = el.closest('details'); if (d && !d.open) { d.open = true; ui.advOpen = true; } el.scrollIntoView({ block: 'start' }); settingsNavJumped(target!); } }
 }

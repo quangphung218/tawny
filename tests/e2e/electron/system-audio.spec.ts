@@ -35,7 +35,7 @@ async function open(mode = '') {
   await page.evaluate(k => {
     const s = JSON.parse(localStorage.getItem(k) as string);
     s.settings.autoEnhance = false;
-    s.settings.recording = { ...(s.settings.recording || {}), source: 'mic', countdown: false };
+    s.settings.recording = { ...(s.settings.recording || {}), source: 'mic', countdown: false, sysAskedOn: new Date().toLocaleDateString('sv') };
     localStorage.setItem(k, JSON.stringify(s));
   }, STORE_KEY);
   await page.reload();
@@ -49,7 +49,7 @@ async function recordSystemAudio(page: Page) {
   await expect(page).toHaveURL(/#\/note\/n-/);
   await expect(page.locator('.modal #modal-title')).toHaveText('Check before recording');
   const card = page.locator('label.src-card', { has: page.locator('input[name="pc-source"][value="mic-tab"]') });
-  await expect(card).toContainText('Mic and system audio');
+  await expect(card).toContainText('Microphone and system audio');
   await card.click();
   await expect(page.locator('input[name="pc-source"][value="mic-tab"]')).toBeChecked();
   await page.locator('#pc-consent-field label.check').click();
@@ -112,7 +112,7 @@ test('Micro và âm thanh của máy: toast đã bắt đầu, file 2 kênh, kê
   expect(a.rms[1]).toBeGreaterThan(0.1);
 });
 
-test('helper báo thiếu quyền: vẫn ghi micro, không thử getDisplayMedia, toast chỉ tới Cài đặt hệ thống', async () => {
+test('helper báo thiếu quyền: vẫn ghi micro, không thử getDisplayMedia, thanh ghi báo Chỉ ghi giọng bạn thay cho toast (#284)', async () => {
   test.setTimeout(90_000);
   const { page } = await open('permission');
   // Đếm lời gọi getDisplayMedia ngay trong trang: thiếu quyền thì đường dự phòng cũng không thu được (electron#52738), app không được gọi
@@ -121,8 +121,8 @@ test('helper báo thiếu quyền: vẫn ghi micro, không thử getDisplayMedia
     navigator.mediaDevices.getDisplayMedia = async () => { w.__gdm++; throw new DOMException('Permission denied by system', 'NotAllowedError'); };
   });
   const id = await recordSystemAudio(page);
-  await expect(toasts(page)).toContainText('Couldn’t capture system audio. Recording from the mic only.');
-  await expect(toasts(page)).toContainText('System Settings › Privacy & Security');
+  await expect(page.locator('.rec-levels:visible [data-only-you]')).toHaveText('Only your voice is recorded');
+  await expect(toasts(page)).not.toContainText('Couldn’t capture system audio');
   await expect(toasts(page)).not.toContainText('mic and system audio');
   expect(pids()).toHaveLength(1);
   expect(await page.evaluate(() => (window as any).__gdm)).toBe(0);
@@ -142,7 +142,7 @@ async function sysAudioRow(page: Page) {
   return row;
 }
 
-test('helper báo thiếu quyền: hàng Âm thanh của máy ở Cài đặt ghi Đang bị chặn kèm hướng dẫn, lúc ghi không gọi getDisplayMedia', async () => {
+test('helper báo thiếu quyền: hàng Âm thanh của máy ở Cài đặt ghi Chưa bật kèm nút Mở Cài đặt, lúc ghi không gọi getDisplayMedia', async () => {
   test.setTimeout(90_000);
   const r = await open('permission');
   const { app, page } = r;
@@ -158,29 +158,26 @@ test('helper báo thiếu quyền: hàng Âm thanh của máy ở Cài đặt gh
   expect(await page.evaluate(() => (window as any).__gdmCalls)).toBe(0);
 
   await sysAudioRow(page);
-  await expect(page.locator('#cap-tab')).toHaveText('Blocked', { timeout: 10_000 });
-  await expect(page.locator('#cap-tab-help')).toBeVisible();
-  await expect(page.locator('#cap-tab-help')).toContainText('How to turn access back on.');
-  await expect(page.locator('#cap-tab-help')).toContainText('Open System Settings › Privacy & Security › Screen & System Audio Recording, turn on Tawny, then record again.');
+  await expect(page.locator('#cap-tab .badge')).toHaveText('Not on', { timeout: 10_000 });
+  await expect(page.locator('#cap-tab [data-action="sys-open-settings"]')).toHaveText('Open Settings');
 
   await page.evaluate(() => { location.hash = '#/home'; });
   const id = await recordSystemAudio(page);
-  await expect(toasts(page)).toContainText('Couldn’t capture system audio. Recording from the mic only.');
+  await expect(page.locator('.rec-levels:visible [data-only-you]')).toBeVisible();
   await recordFor(page, 2);
   await stopAndSaved(page, id);
   expect(await page.evaluate(() => (window as any).__gdmCalls)).toBe(0);
 });
 
-test('helper báo máy không hỗ trợ: badge Cần macOS 14.2 trở lên, không có hướng dẫn mở quyền', async () => {
+test('helper báo máy không hỗ trợ: badge Cần macOS 14.2 trở lên', async () => {
   test.setTimeout(90_000);
   const { page } = await open('unsupported');
   await sysAudioRow(page);
-  await expect(page.locator('#cap-tab')).toHaveText('Requires macOS 14.2 or later, using the older capture method', { timeout: 10_000 });
+  await expect(page.locator('#cap-tab .badge')).toHaveText('Requires macOS 14.2 or later, using the older capture method', { timeout: 10_000 });
   await expect(page.locator('#cap-tab .badge')).toHaveClass(/badge-later/);
-  await expect(page.locator('#cap-tab-help')).toHaveCount(0);
 });
 
-test('helper chết sau 2 giây: toast bị ngắt, ghi tiếp tới khi Dừng, file vẫn lưu', async () => {
+test('helper chết sau 2 giây: toast bị ngắt, thanh giữ Chỉ ghi giọng bạn tới khi Dừng (#285), file vẫn lưu', async () => {
   test.setTimeout(90_000);
   const { page } = await open('die-after-2s');
   const id = await recordSystemAudio(page);
@@ -189,6 +186,7 @@ test('helper chết sau 2 giây: toast bị ngắt, ghi tiếp tới khi Dừng,
   // Vẫn đang ghi sau khi helper chết
   await expect(page.locator('[data-action="rec-stop"]').first()).toBeVisible();
   await recordFor(page, 5);
+  await expect(page.locator('.rec-levels:visible [data-only-you]')).toHaveText('Only your voice is recorded');
   expect(pids().filter(alive)).toEqual([]);
   const audio = await stopAndSaved(page, id);
   expect(audio.channels).toBe('mic+system');

@@ -1,0 +1,168 @@
+import { mkdtempSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
+import { expect, test, type Page } from '@playwright/test';
+import { currentNoteId, FAKE_MEDIA_ARGS, noteOf, recordFor, settingsOf, waitRecording } from '../recording/helpers';
+import { launchApp, removeTempDir, STORE_KEY, type Launched } from './launch';
+
+/* #284, #285: bản desktop ghi hai kênh mặc định. Helper giả (fake-helper.mjs) đọc trạng thái quyền và tiếng từ FAKE_SYSAUDIO_FILE,
+   nên test đổi quyền giữa chừng mà không đụng quyền thật của macOS. shell.openExternal bị thay để không mở Cài đặt hệ thống. */
+test.describe.configure({ mode: 'serial' });
+test.skip(process.platform !== 'darwin', 'quyền thu âm thanh hệ thống chỉ có trên macOS');
+
+const tmp = mkdtempSync(path.join(tmpdir(), 'tawny-two-tracks-'));
+const stateFile = path.join(tmp, 'sysaudio');
+type Mode = 'granted' | 'prompt' | 'permission' | 'silent' | 'tone';
+const setMode = (m: Mode) => writeFileSync(stateFile, m);
+let run: Launched | null = null;
+
+async function open(mode: Mode) {
+  setMode(mode);
+  run = await launchApp({ defaultSource: true, args: FAKE_MEDIA_ARGS, env: { TAWNY_HELPER: path.join(import.meta.dirname, 'fake-helper.mjs'), FAKE_SYSAUDIO_FILE: stateFile } });
+  const { app, page } = run;
+  await app.evaluate(({ dialog, session, shell }) => {
+    session.defaultSession.setPermissionRequestHandler((_wc, permission, cb) => cb(permission === 'media'));
+    session.defaultSession.setPermissionCheckHandler((_wc, permission) => permission === 'media');
+    dialog.showMessageBoxSync = () => 1;
+    const g = globalThis as any; g.__opened = []; shell.openExternal = async (u: string) => { g.__opened.push(u); };
+  });
+  await page.evaluate(k => {
+    const s = JSON.parse(localStorage.getItem(k) as string);
+    s.settings.autoEnhance = false; s.settings.recording = { ...(s.settings.recording || {}), countdown: false, precheck: false };
+    localStorage.setItem(k, JSON.stringify(s));
+  }, STORE_KEY);
+  await page.reload();
+  await expect(page.locator('#view h1').first()).toBeVisible();
+  return run;
+}
+const opened = () => run!.app.evaluate(() => (globalThis as any).__opened as string[]);
+const PANE = 'x-apple.systempreferences:com.apple.preference.security?Privacy_ScreenCapture';
+const newRec = (page: Page) => page.locator('[data-action="new-rec"]').first().click();
+// Cửa sổ hẹp (màn hình 1024 px của máy CI): hai vạch mức nằm dưới thanh ghi thay vì trên thanh
+const levels = (page: Page) => page.locator('.rec-levels:visible');
+const title = (page: Page) => page.locator('.modal #modal-title');
+/** Vạch cao nhất của thanh mức âm lúc này */
+const peak = (page: Page, sel: string) => page.locator(sel + ' i').evaluateAll(els => Math.max(...els.map(e => +(/scaleY\(([\d.]+)/.exec((e as HTMLElement).style.transform)?.[1] || 0))));
+async function stop(page: Page, id: string) {
+  await page.locator('[data-action="rec-stop"]').first().click();
+  await expect.poll(async () => (await noteOf(page, id)).audio?.size || 0, { timeout: 15_000 }).toBeGreaterThan(0);
+  return (await noteOf(page, id)).audio;
+}
+
+test.afterEach(async () => { await run?.close().catch(() => {}); run = null; });
+test.afterAll(() => { removeTempDir(tmp); });
+
+test('cài mới: nguồn micro và âm thanh máy; lần Ghi âm đầu xin quyền, bật xong quay lại thì ghi hai kênh, không mở lại app', async () => {
+  test.setTimeout(90_000);
+  const { app, page } = await open('permission');
+  const pid = app.process().pid;
+  await newRec(page);
+  await expect(title(page)).toHaveText('Record the other people too');
+  expect((await settingsOf(page)).recording.source).toBe('mic-tab');
+  const foot = page.locator('.modal-foot button');
+  await expect(foot).toHaveText(['Record only my voice', 'Open Settings']);
+  await expect(page.locator('[data-sys-status]')).toHaveText('Not on');
+  await page.locator('.modal [data-action="sys-open-settings"]').click();
+  await expect.poll(opened).toEqual([PANE]);
+
+  setMode('granted');
+  await page.evaluate(() => { window.dispatchEvent(new Event('focus')); });
+  await expect(page.locator('[data-sys-status]')).toHaveText('On', { timeout: 2000 });
+  await expect(foot).toHaveText(['Start recording']);
+  await expect(page.locator('.sys-sheet .is-sys')).not.toHaveClass(/is-quiet/);
+  expect(await app.evaluate(() => process.pid)).toBe(pid);
+
+  await foot.click();
+  await waitRecording(page);
+  await expect(levels(page).locator('.rec-meter')).toHaveText(['You', 'Others']);
+  // Helper giả phát sóng sin đều: thanh Người khác lên quá mức nền
+  await expect.poll(() => peak(page, '.rec-levels.is-bar .lvl[data-ch="sys"]')).toBeGreaterThan(0.3);
+  await recordFor(page, 2);
+  const audio = await stop(page, await currentNoteId(page));
+  expect(audio.channels).toBe('mic+system'); expect(audio.micOnly).toBeUndefined();
+});
+
+test('không có quyền: Chỉ ghi giọng tôi ghi một kênh, thanh báo và có nút Bật, ghi chú có dòng báo; cùng ngày không hỏi lại', async () => {
+  test.setTimeout(90_000);
+  const { page } = await open('permission');
+  await newRec(page);
+  await page.locator('[data-action="sys-sheet-mic"]').click();
+  await waitRecording(page);
+  await expect(levels(page).locator('[data-only-you]')).toHaveText('Only your voice is recorded', { timeout: 2000 });
+  await expect(levels(page).locator('.rec-meter')).toHaveText(['You']);
+  await levels(page).getByRole('button', { name: 'Turn on the system audio permission' }).click();
+  await expect.poll(opened).toEqual([PANE]);
+  const id = await currentNoteId(page);
+  await recordFor(page, 2);
+  const audio = await stop(page, id);
+  expect(audio.channels).toBeUndefined(); expect(audio.micOnly).toBe(true);
+  await page.keyboard.press('Escape');
+  await expect(page.locator('#modal-root .modal')).toHaveCount(0);
+  await expect(page.locator('[data-audio-only-you]')).toHaveText('This recording has only your voice.');
+
+  await page.evaluate(() => { location.hash = '#/home'; });
+  await newRec(page);
+  await waitRecording(page);
+  await expect(levels(page).locator('[data-only-you]')).toBeVisible();
+  await expect(title(page)).toHaveCount(0);
+});
+
+test('kênh người khác im lặng 60 giây: nhắc dưới thanh; có tiếng lại thì hết; ở 360 px mọi nút của thanh còn đủ', async () => {
+  test.setTimeout(150_000);
+  const { app, page } = await open('silent');
+  await newRec(page);
+  await waitRecording(page);
+  await expect(levels(page).locator('.rec-meter')).toHaveText(['You', 'Others']);
+  await recordFor(page, 55);
+  // Đang gõ ghi chú khi dòng nhắc hiện rồi mất: chữ, con trỏ và hoàn tác còn nguyên
+  const area = page.locator('#notes-area');
+  await area.click(); await page.keyboard.type('Chốt phương án hai'); await page.keyboard.press('ArrowLeft'); await page.keyboard.press('ArrowLeft');
+  const typed = () => area.evaluate((e: HTMLTextAreaElement) => [e.value, e.selectionStart, document.activeElement === e]);
+  const before = await typed();
+  await expect(page.locator('[data-other-warn]')).toHaveCount(0);
+  const warn = page.locator('.other-warn.is-pane');
+  await expect(warn).toHaveText('No sound from the other people for 1 minute. Check the speaker or the meeting app.', { timeout: 15_000 });
+  await expect(levels(page).locator('.is-sys')).toHaveClass(/is-quiet/);
+  expect(await typed()).toEqual(before);
+
+  await app.evaluate(({ BrowserWindow }) => { BrowserWindow.getAllWindows()[0].setContentSize(360, 760); });
+  await expect.poll(() => page.evaluate(() => window.innerWidth)).toBeLessThanOrEqual(360);
+  await expect(page.locator('.rec-levels.is-bar')).toBeHidden();
+  const under = page.locator('.rec-levels.is-under');
+  await expect(under).toBeVisible();
+  const ys = await under.locator('.rec-meter').evaluateAll(els => els.map(e => Math.round(e.getBoundingClientRect().top)));
+  expect(new Set(ys).size).toBe(1);
+  const cut = await page.locator('.rec-toolbar button:visible, .rec-levels.is-under > *, .other-warn button').evaluateAll(els => els.filter(e => { const r = e.getBoundingClientRect(); return r.left < 0 || r.right > innerWidth + 0.5 || e.scrollWidth > e.clientWidth + 1; }).map(e => e.outerHTML.slice(0, 80)));
+  expect(cut).toEqual([]);
+
+  setMode('tone');
+  await expect(warn).toHaveCount(0, { timeout: 5000 });
+  await expect(under.locator('.is-sys')).not.toHaveClass(/is-quiet/);
+  expect(await typed()).toEqual(before);
+  await page.keyboard.press('Meta+z');
+  expect((await typed())[0]).not.toBe(before[0]);
+});
+
+test('Cài đặt › Ghi âm: trạng thái theo quyền, ghi thử 10 giây đo hai kênh rồi tự dừng, không để lại file', async () => {
+  test.setTimeout(90_000);
+  const { page } = await open('prompt');
+  await page.evaluate(() => { location.hash = '#/settings'; });
+  const row = page.locator('#sys-status');
+  await expect(row.locator('.badge')).toHaveText('Not on');
+  await expect(row.locator('button')).toHaveText('Open Settings');
+  await expect(page.locator('#s-mic')).not.toContainText('Source');
+  setMode('granted');
+  await page.evaluate(() => { window.dispatchEvent(new Event('focus')); });
+  await expect(row.locator('.badge')).toHaveText('On', { timeout: 2000 });
+  await expect(row.locator('button')).toHaveCount(0);
+
+  const btn = page.locator('[data-action="mic-test"]');
+  await btn.click();
+  await expect(btn).toHaveText('Stop test');
+  await expect.poll(() => peak(page, '[data-test-ch="sys"]')).toBeGreaterThan(0.3);
+  // Micro giả của Chromium phát tiếng bíp ngắt quãng: hỏi dày để trúng tiếng bíp
+  await expect.poll(() => peak(page, '[data-test-ch="mic"]'), { intervals: [50], timeout: 8000 }).toBeGreaterThan(0.3);
+  await expect(btn).toHaveText('10-second test', { timeout: 13_000 });
+  const clips = await page.evaluate(() => new Promise<number>(res => { const r = indexedDB.open('tawny-audio', 1); r.onsuccess = () => { if (!r.result.objectStoreNames.contains('clips')) return res(0); const c = r.result.transaction('clips').objectStore('clips').count(); c.onsuccess = () => res(c.result); }; r.onerror = () => res(-1); }));
+  expect(clips).toBe(0);
+});

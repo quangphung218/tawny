@@ -1,4 +1,5 @@
 import { completeAI, defaultDetect, defaultRecCfg, dropUntestedDefaultModel, ensurePrivacy, isCloud } from '../config/defaults';
+import { defaultSource } from '../config/platform';
 import { completeShortcut, DEFAULT_SHORTCUT, OLD_DEFAULT_SHORTCUT } from '../config/shortcut';
 import { todayISO } from '../core/clock';
 import { deleteKey, hasKey, keysInKeychain, setKey } from '../platform/secrets';
@@ -9,7 +10,7 @@ import type { AppState } from './types';
 /* ---------- Phiên bản dữ liệu lưu ở localStorage ----------
    Mỗi migration nâng từ phiên bản `to - 1` lên `to`, chạy tuần tự. Dữ liệu không có schemaVersion là v0
    (prototype). Thêm phiên bản mới: tăng DATA_VERSION và thêm một mục vào cuối MIGRATIONS. */
-export const DATA_VERSION = 12;
+export const DATA_VERSION = 13;
 
 interface Migration { to: number; up(s: any): void }
 
@@ -158,6 +159,15 @@ export const MIGRATIONS: Migration[] = [
     up(s) {
       const p = s.settings && s.settings.privacy;
       if (p && typeof p === 'object') { delete p.localOnly; delete p.blockedModel; }
+    },
+  },
+  {
+    // v12 → v13 (#284): mặc định cũ Chỉ micro làm mất giọng người khác khi đeo tai nghe. Bản desktop đổi sang Micro và âm thanh
+    // máy một lần, trừ khi đã bắt đầu ghi bằng Chỉ micro ở hộp kiểm tra (lastOk). Đổi lại Chỉ micro sau đó thì giữ. Web, Linux không đổi.
+    to: 13,
+    up(s) {
+      const r = s.settings && s.settings.recording;
+      if (r && r.source === 'mic' && !(r.lastOk && r.lastOk.source === 'mic')) r.source = defaultSource();
     },
   },
 ];

@@ -19,6 +19,9 @@ export function desktopOs() { return bridge()?.platform || ''; }
 export function macOnlyHidden() { return isDesktop() && desktopOs() !== 'darwin'; }
 /** Linux: Chromium không thu được âm thanh của máy (getDisplayMedia loopback chỉ có trên macOS và Windows) */
 export function noSystemAudio() { return isDesktop() && desktopOs() === 'linux'; }
+/** Nguồn thu mặc định (#284): bản desktop thu cả âm thanh của máy, để có giọng người khác khi đeo tai nghe.
+    Bản web (phải chọn tab mỗi lần) và Linux (chưa thu được) giữ chỉ micro. */
+export function defaultSource(): 'mic' | 'mic-tab' { return isDesktop() && !noSystemAudio() ? 'mic-tab' : 'mic'; }
 /** Địa chỉ whisper-server do tiến trình chính chạy, rỗng nếu bản desktop không đóng gói whisper.cpp hoặc là bản web */
 export function bundledWhisper() { return ((bridge() as DesktopBridge | undefined)?.whisper?.endpoint || '').replace(/\/+$/, ''); }
 /** whisper-server đóng gói chạy theo nhu cầu (#88): chạy sẵn và chờ nạp model xong. null nếu không có server đóng gói. */

@@ -57,6 +57,9 @@ export function detectSim(app) {
 /** on: đã bật theo dõi; apps: app họp đang dùng micro theo tin gần nhất, để mỗi phiên dùng micro chỉ nhắc một lần */
 export const meet: { on: boolean; status: MeetingWatchStatus; apps: Set<string> } = { on: false, status: 'off', apps: new Set() };
 
+/** Có app họp (không bị tắt nhắc) đang dùng micro */
+export function meetingAppOn() { const muted = detectCfg().muted; return [...meet.apps].some(a => !muted.includes(a)); }
+
 /** Danh sách app họp đang dùng micro vừa đổi: app mới bật micro thì nhắc, trừ khi đang ghi, đã tắt, chưa qua onboarding hay nằm trong muted.
     Đang ghi thì theo dõi kết thúc: xem meetingEndCheck. */
 export function onMicApps(apps: string[]) {

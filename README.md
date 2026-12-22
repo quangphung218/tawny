@@ -54,7 +54,7 @@ Download the latest build from [GitHub Releases](https://github.com/quangphung21
    Then open the app again.
 
 5. Allow the microphone when macOS asks.
-6. To record the other side of an online meeting, choose **Microphone and system audio** as the source. Then allow system audio capture (macOS 14.2 or later).
+6. To record the other people in an online meeting, turn on the system audio permission when Tawny asks (macOS 14.2 or later).
 
 ### Ubuntu (22.04 or later, x64)
 
