@@ -251,7 +251,7 @@ Dòng dưới câu thông báo ghi chất lượng, bộ nhớ, bộ chép lời
 - Nút **+**: chụp màn hình hoặc quay màn hình.
 - Gõ ý chính vào ô ghi chú ("Gõ vài ý chính trong lúc họp…").
 - Lúc đang ghi, app ẩn **Hỏi về cuộc họp**, **Xuất file**, **Mẫu** và **Tóm tắt cuộc họp**. Dừng ghi là các nút này hiện lại.
-- Bản desktop: lời thoại hiện dần trong lúc họp, vài giây sau mỗi câu. Dòng chữ xám cuối khung là câu đang nói. Khi người nói ngừng, app thay dòng này bằng chữ chính thức.
+- Bản desktop: lời thoại hiện dần trong lúc họp, vài giây sau mỗi câu. Dòng chữ xám cuối khung là câu đang nói. Khi người nói ngừng, app thay dòng này bằng chữ chính thức. Nếu người nói liền không nghỉ, app chép từng phần, khoảng 6–8 giây một lần.
 - Rời sang màn khác vẫn ghi tiếp. Thanh "Đang ghi" ở dưới có nút **Quay lại** và **Dừng**.
 - Nút đóng cửa sổ (nút đỏ hoặc ⌘W) chỉ ẩn cửa sổ, app vẫn ghi. Để mở lại, bấm icon trên Dock hoặc menubar. Để thoát hẳn, nhấn ⌘Q. Nếu đang ghi, app hỏi **Ở lại** hay **Vẫn đóng**.
 
@@ -319,7 +319,7 @@ Bạn có thể mất tối đa khoảng 5 giây cuối trước khi app tắt.
 
 ### Sau khi dừng
 
-Bấm **Dừng ghi**. Mặc định app tự xử lý: thanh dưới hiện "Đang tạo lời thoại", rồi "Đang tóm tắt". Trên bản desktop, app đã chép lời trong lúc họp. Vì vậy app chỉ chép nốt đoạn cuối ("Đang chép đoạn cuối…"). Để chép lại cả file, bấm **Tạo lại lời thoại**. Trong lúc chờ, bạn có thể làm việc khác hoặc bấm **Huỷ**.
+Bấm **Dừng ghi**. Mặc định app tự xử lý: thanh dưới hiện "Đang tạo lời thoại", rồi "Đang tóm tắt". Trên bản desktop, app đã chép lời trong lúc họp. Vì vậy app chỉ chép nốt đoạn cuối ("Đang chép đoạn cuối…"). Nếu model bạn chọn chậm hơn lời nói trên máy này, app chép lại cả file sau khi dừng để lời thoại đúng hơn. Các dòng bạn đã sửa vẫn giữ nguyên. Để chép lại cả file, bấm **Tạo lại lời thoại**. Trong lúc chờ, bạn có thể làm việc khác hoặc bấm **Huỷ**.
 
 Nếu chưa chọn model tóm tắt, app hiện hộp "Chưa chọn model tóm tắt" với nút **Mở Model AI**. App vẫn tạo lời thoại.
 

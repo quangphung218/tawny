@@ -282,7 +282,7 @@ You can lose up to about 5 seconds of audio before the stop.
 
 By default, the app processes the recording. The bottom bar shows "Transcribing", then "Summarising".
 
-In the desktop app, Tawny writes the transcript during the meeting, a few seconds after each sentence. A grey line shows the sentence that someone speaks now. Thus, when you stop, the app transcribes only the last part. **Transcribe again** transcribes the full file again.
+In the desktop app, Tawny writes the transcript during the meeting, a few seconds after each sentence. A grey line shows the sentence that someone speaks now. If a person speaks without a pause, Tawny writes a part every 6 to 8 seconds. When you stop, the app transcribes only the last part. If your model is slower than the speech on this Mac, Tawny transcribes the full file again after you stop. This makes the transcript more accurate. The lines that you edited stay the same. **Transcribe again** transcribes the full file again.
 
 You can continue to work, or click **Cancel**. If you have no summary model, the app asks you to choose one. The app still makes the transcript.
 
