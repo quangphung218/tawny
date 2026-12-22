@@ -234,7 +234,7 @@ export function onClick(e) {
     case 'rec-mark': addMark(); break;
     case 'review-save': reviewSave(n, btn.dataset.then); break;
     case 'recover-save': recoverSave(); break;
-    case 'recover-drop': confirmModal({ title: t('events.recoverDrop.title'), text: t('events.recoverDrop.text'), okLabel: t('events.recoverDrop.ok'), danger: true, onOk() { clearPending(); recovery.blob = null; toast(t('events.recoverDrop.done'), 'info'); } }); break;
+    case 'recover-drop': confirmModal({ title: t('events.recoverDrop.title'), text: t('events.recoverDrop.text'), okLabel: t('events.recoverDrop.ok'), danger: true, async onOk() { recovery.blob = null; recovery.dropped = true; const ok = await clearPending(); toast(t(ok ? 'events.recoverDrop.done' : 'events.recoverDrop.fail'), 'info'); } }); break;
     case 'import-audio': closeModal(true); pickAudioFile(noteId); break;
     case 'rec-sample': closeModal(true); recStart(noteId, { sample: true, confirmed: true }); break;
     case 'rec-retry': closeModal(true); recStart(noteId, { confirmed: true }); break;

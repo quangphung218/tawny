@@ -23,7 +23,8 @@ interface Pending { blobs: Blob[]; keys: string[]; gap: boolean; meta: { noteId:
 /** Bản ghi 2 kênh của 0.3.4 không lưu channels: đọc số kênh trong OpusHead (byte thứ 9) ở đầu mẩu 0. Micro stereo khi tắt khử tiếng
     vọng cũng ra 2 kênh, nên chỉ nhận khi nguồn thu là micro và âm thanh của máy */
 async function headerChannels(head: Blob): Promise<string> {
-  if (recCfg().source !== 'mic-tab') return '';
+  // lastOk là nguồn của lần ghi trước: bản nâng cấp đổi source sang mic-tab trước khi hộp khôi phục mở (migrate.ts v13)
+  if ((recCfg().lastOk?.source || recCfg().source) !== 'mic-tab') return '';
   const b = new Uint8Array(await head.slice(0, 4096).arrayBuffer().catch(() => new ArrayBuffer(0)));
   const at = new TextDecoder('latin1').decode(b).indexOf('OpusHead');
   return at >= 0 && b[at + 9] === 2 ? 'mic+system' : '';
@@ -75,9 +76,9 @@ function dropPending(keys: string[]) { localStorage.removeItem(PENDING_KEY); for
     starting: sắp ghi mới. Kho đọc lỗi thì không biết còn bản ghi dở hay không: báo và trả true, vì ghi mới sẽ đè các mẩu. */
 export async function checkRecovery(starting = false) {
   let p: Pending | null;
-  try { p = await readPending(); } catch (e) {
-    // Trình duyệt không có IndexedDB thì không có mẩu nào để đè
-    if (!starting || !window.indexedDB) return false;
+  try { p = await readPending(); recovery.dropped = false; } catch (e) {
+    // Trình duyệt không có IndexedDB thì không có mẩu nào để đè. Người dùng đã chọn Bỏ bản ghi (dropped) thì cho ghi mới.
+    if (!starting || !window.indexedDB || recovery.dropped) return false;
     openModal({ title: t('recording.recover.readTitle'), body: `<p>${t('recording.recover.readBody')}</p>`,
       foot: `<button class="btn btn-ghost" data-action="recover-drop">${t('recording.recover.drop')}</button><button class="btn btn-primary" data-action="close-modal">${t('recording.gotIt')}</button>` });
     return true;
@@ -90,7 +91,7 @@ export async function checkRecovery(starting = false) {
     foot: `<button class="btn btn-ghost" data-action="recover-drop">${t('recording.recover.drop')}</button><button class="btn btn-primary" data-action="recover-save">${icon('check', 'icon icon-sm')}${t('recording.recover.save')}</button>` });
   return true;
 }
-export const recovery: Record<string, any> = { blob: null, meta: null, keys: [] };
+export const recovery: Record<string, any> = { blob: null, meta: null, keys: [], dropped: false };
 export function recoverFailText() { return isDesktop() ? t('recording.recover.failDesktop') : t('recording.recover.failWeb'); }
 export async function recoverSave() {
   const { blob, meta, keys } = recovery; if (!blob) return;
