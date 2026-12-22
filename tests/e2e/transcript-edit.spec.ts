@@ -78,6 +78,32 @@ test('Esc huỷ sửa; Space không mở ô sửa', async ({ page }) => {
   await expect(page.locator('#transcript-list [data-tedit]')).toHaveCount(0);
 });
 
+for (const lang of ['en', 'vi'] as const) for (const width of [1280, 360]) {
+  test(`menu người nói hiện đủ chữ, kể cả tên dài 40 ký tự (#300): ${width}px ${lang}`, async ({ page }) => {
+    await openNote(page);
+    const long = 'Nguyễn Hoàng Phương Anh (đối tác Hà Nội)';
+    await page.evaluate(([k, id, l, name]) => {
+      const s = JSON.parse(localStorage.getItem(k)!); s.settings.uiLang = l;
+      const n = s.notes.find((x: any) => x.id === id); n.speakers = { ...(n.speakers || {}), 'u-long': name }; n.transcript[1][0] = 'u-long';
+      localStorage.setItem(k, JSON.stringify(s));
+    }, [STORE_KEY, NOTE, lang, long] as const);
+    await page.setViewportSize({ width, height: 820 }); await page.reload();
+    if (width < 1024) await page.locator('[data-action="editor-pane"][data-value="side"]').click();
+    await line(page, 0).locator('[data-action="t-speaker"]').click();
+    const whole = async (level: number, texts: string[]) => {
+      const menu = page.locator(`.menu[role="menu"][data-level="${level}"]`); await expect(menu).toBeVisible();
+      for (const text of texts) await expect(menu.locator('.menu-item-text').filter({ hasText: text })).toHaveCount(1);
+      expect(await menu.locator('.menu-item-text').evaluateAll(els => els.filter(el => el.scrollWidth > el.clientWidth + 1).map(el => el.textContent))).toEqual([]);
+      const b = (await menu.boundingBox())!; expect(b.x).toBeGreaterThanOrEqual(0); expect(b.x + b.width).toBeLessThanOrEqual(width);
+    };
+    const run = lang === 'vi' ? 'Áp dụng cho các dòng tiếp theo của người này' : 'Apply to following lines by this speaker';
+    await whole(0, [run, long]);
+    if (process.env.SHOT_DIR) await page.screenshot({ path: `${process.env.SHOT_DIR}/speaker-menu-${width}-${lang}.png` });
+    await page.locator('.menu[data-level="0"] > [aria-haspopup="menu"]').click();
+    await whole(1, [long]);
+  });
+}
+
 test('đổi người nói một dòng; phím S và Người nói mới… (dãy liền sau: tests/unit/transcript-edit.test.ts)', async ({ page }) => {
   await openNote(page);
   await line(page, 2).locator('[data-action="t-speaker"]').click();
