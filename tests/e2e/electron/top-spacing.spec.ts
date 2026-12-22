@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { firstTextGap, MIN_GAP } from '../top-gap';
+import { firstBoxGap, firstTextGap, MIN_GAP } from '../top-gap';
 import { launchApp, STORE_KEY, todayAt, type Launched } from './launch';
 
 /* #214 trên vỏ Electron: chữ đầu tiên của mỗi màn chính cách đỉnh vùng nội dung ≥ 24px, sáng và tối, cửa sổ 1280×820 và 1024×700.
@@ -33,6 +33,11 @@ async function walk(label: string) {
     expect(r, hash).not.toBeNull();
     if (r!.gap < MIN_GAP) bad.push(`${label} ${hash}: "${r!.text}" ở ${r!.gap.toFixed(1)}px`);
   }
+  // #311: khung Không tìm thấy ghi chú
+  await page.evaluate(() => { location.hash = '#/note/khong-co'; });
+  await expect(page.locator('#view .note-missing .empty')).toBeVisible();
+  const gap = await firstBoxGap(page);
+  if (gap < MIN_GAP) bad.push(`${label} #/note/khong-co: khung ở ${gap.toFixed(1)}px`);
   return bad;
 }
 

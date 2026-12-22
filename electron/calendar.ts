@@ -9,7 +9,7 @@ const STATUS_TIMEOUT_MS = 5000;
 const FETCH_TIMEOUT_MS = 120000;
 
 export type CalendarKind = 'missing' | 'denied' | 'error';
-export interface CalendarEvent { id: string; title: string; start: string; end: string; allDay: boolean; calendar: string; attendees: string[]; meetApp?: string }
+export interface CalendarEvent { id: string; title: string; start: string; end: string; allDay: boolean; calendar: string; attendees: string[]; occurrence?: string; meetApp?: string }
 export type CalendarStatus = { ok: true; status: 'granted' | 'prompt' | 'denied'; calendars?: number } | { ok: false; kind: CalendarKind };
 export type CalendarFetch = { ok: true; calendars: number; events: CalendarEvent[] } | { ok: false; kind: CalendarKind };
 
@@ -41,6 +41,7 @@ export function parseEvents(raw: unknown): CalendarEvent[] {
     return {
       id: e.id, title: str(e.title), start: e.start, end: e.end, allDay: e.allDay === true, calendar: str(e.calendar),
       attendees: Array.isArray(e.attendees) ? e.attendees.filter((a: unknown) => typeof a === 'string' && a) : [],
+      ...(str(e.occurrence) ? { occurrence: e.occurrence } : {}),
       ...(meetApp ? { meetApp } : {}),
     };
   });

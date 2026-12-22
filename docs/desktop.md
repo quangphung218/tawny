@@ -838,6 +838,9 @@ Công tắc Cài đặt › Lịch › Lịch trên máy Mac (`settings.calendar
 - App đồng bộ khi mở app, khi focus cửa sổ, mỗi 10 phút và khi bật công tắc.
 - Sự kiện hôm nay và ngày mai thành ghi chú lịch. App bỏ sự kiện cả ngày.
 - App không sửa hay xoá ghi chú đã có nội dung. Nội dung gồm ghi chú tay, lời thoại, file ghi âm, tóm tắt, thư mục, nhãn và các mục khác. Nếu sự kiện bị huỷ, app chỉ xoá ghi chú chưa có nội dung.
+- Khi sự kiện đổi giờ, ghi chú giữ id. App tìm lại ghi chú bằng id sự kiện và giờ gốc của lần họp (`src/calendar/match.ts`).
+- App giữ tên người dùng đã đổi (`calTitle` là tên lịch đã ghi vào ghi chú). Giờ vẫn theo lịch.
+- App không tạo lại ghi chú lịch đã xoá. `settings.calDeleted` nhớ đúng lần họp đó tới khi qua ngày. Mọi đường xoá ghi chú phải gọi `rememberDeleted()`.
 - Dòng phụ của công tắc theo trạng thái:
 
   - "Đang xin quyền đọc lịch…".
@@ -1047,7 +1050,7 @@ Các test Electron khác chạy với `TAWNY_WHISPER_BIN=off`.
 - Khi cửa sổ ẩn mà Zoom bật micro, thẻ nổi hiện và không lấy focus.
 - Khi Zoom nhả micro, thanh ghi gọn hỏi sau 3 giây và menubar vẫn báo đang ghi. Nếu Zoom bật lại trong 1 giây, app không hỏi.
 
-`meeting-detect.spec.ts` kiểm thẻ nổi, thanh ghi gọn, câu hỏi kết thúc, lựa chọn theo app và thông báo macOS. Lịch giả đọc từ `FAKE_CAL_FILE`. Đặt `SHOTS_DIR` để lưu ảnh sáng và tối.
+`meeting-detect.spec.ts` kiểm thẻ nổi, thanh ghi gọn, câu hỏi kết thúc, lựa chọn theo app và thông báo macOS. Lịch giả đọc từ `FAKE_EVENTS_FILE`. Đặt `SHOTS_DIR` để lưu ảnh sáng và tối.
 
 Playwright không chụp hay bấm được icon menubar. Vì vậy spec chỉ kiểm tin `tawny:rec-state`. Menu được kiểm bằng `tests/unit/tray-model.test.ts`.
 

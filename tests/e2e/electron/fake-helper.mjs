@@ -54,7 +54,8 @@ function audioTap(args) {
 }
 
 /** events: lịch giả. --status chỉ báo quyền; --from/--to trả 2 sự kiện hôm nay (một có giờ, một cả ngày) và 1 sự kiện ngày mai.
-    FAKE_CAL_FILE: file JSON chứa mảng sự kiện, trả thay cho danh sách này. FAKE_HELPER_MODE=cal-denied giả macOS chặn quyền lịch. */
+    FAKE_HELPER_MODE=cal-denied giả macOS chặn quyền lịch.
+    Có FAKE_EVENTS_FILE thì trả sự kiện trong file (mảng JSON), đọc lại mỗi lần, để test đổi lịch giữa chừng. */
 function events(args) {
   const denied = MODE === 'cal-denied';
   if (args.includes('--status')) {
@@ -70,13 +71,13 @@ function events(args) {
   if (denied) { process.stdout.write(line({ ok: false, kind: 'denied', detail: 'macOS chưa cho phép đọc lịch' })); return; }
   // Giờ tính từ 0h của ngày --from theo giờ máy
   const at0 = (day, h, m = 0) => { const d = new Date(from); d.setDate(d.getDate() + day); d.setHours(h, m, 0, 0); return d.toISOString(); };
-  const given = process.env.FAKE_CAL_FILE ? JSON.parse(readFileSync(process.env.FAKE_CAL_FILE, 'utf8')) : null;
-  const list = (given || [
+  const list = [
     { id: 'fake-standup', title: 'Họp nhóm sáng', start: at0(0, 9, 30), end: at0(0, 10), allDay: false, calendar: 'Công việc', attendees: ['Văn Minh', 'Minh Thu'] },
     { id: 'fake-holiday', title: 'Nghỉ lễ', start: at0(0, 0), end: at0(1, 0), allDay: true, calendar: 'Ngày lễ', attendees: [] },
     { id: 'fake-review', title: 'Review thiết kế', start: at0(1, 14), end: at0(1, 15), allDay: false, calendar: 'Công việc', attendees: [] },
-  ]).filter(e => new Date(e.start) < to && new Date(e.end) > from);
-  process.stdout.write(line({ ok: true, calendars: 2, events: list }));
+  ];
+  const all = process.env.FAKE_EVENTS_FILE ? JSON.parse(readFileSync(process.env.FAKE_EVENTS_FILE, 'utf8')) : list;
+  process.stdout.write(line({ ok: true, calendars: 2, events: all.filter(e => new Date(e.start) < to && new Date(e.end) > from) }));
 }
 
 /** mic-users --watch: lần lượt [] → [Zoom] → [] (mỗi bước FAKE_MIC_STEP_MS, mặc định 1500 ms), rồi chờ tới khi bị dừng.

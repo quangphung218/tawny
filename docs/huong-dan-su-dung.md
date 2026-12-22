@@ -337,6 +337,11 @@ Tawny đọc lịch trong app Lịch của Mac, gồm cả tài khoản Google h
 
 App đọc lại lịch khi mở app, khi quay lại cửa sổ app và mỗi 10 phút. Khi sự kiện đổi giờ hay bị huỷ, app không sửa hay xoá ghi chú bạn đã viết, ghi âm hay tóm tắt.
 
+App cũng giữ các thay đổi sau:
+
+- **Tên bạn đã đổi**: app giữ tên bạn gõ cho ghi chú lịch. Giờ họp vẫn theo lịch.
+- **Ghi chú bạn đã xoá**: ghi chú lịch đã xoá không quay lại. Các buổi khác của cuộc họp lặp vẫn còn.
+
 Khi một cuộc họp trong lịch bắt đầu, Tawny hỏi bạn có muốn ghi không. Xem [Thẻ nổi khi vào họp](#thẻ-nổi-khi-vào-họp).
 
 ### Thẻ nổi khi vào họp

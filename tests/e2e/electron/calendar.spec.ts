@@ -1,4 +1,4 @@
-import { mkdtempSync } from 'node:fs';
+import { mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { expect, test, type Page } from '@playwright/test';
@@ -16,8 +16,8 @@ const tmp = mkdtempSync(path.join(tmpdir(), 'tawny-calendar-'));
 const STANDUP = 'Họp nhóm sáng';
 let run: Launched | null = null;
 
-async function open(mode = '') {
-  run = await launchApp({ now: todayAt(9, 15), args: FAKE_MEDIA_ARGS, env: { TAWNY_HELPER: FAKE_HELPER, FAKE_HELPER_MODE: mode, FAKE_HELPER_PIDS: path.join(tmp, 'pids') } });
+async function open(mode = '', now = todayAt(9, 15), env: Record<string, string> = {}) {
+  run = await launchApp({ now, args: FAKE_MEDIA_ARGS, env: { TAWNY_HELPER: FAKE_HELPER, FAKE_HELPER_MODE: mode, FAKE_HELPER_PIDS: path.join(tmp, 'pids'), ...env } });
   const { app, page } = run;
   // Micro giả của Chromium cho hộp Kiểm tra trước khi ghi, không cần hộp xin quyền của macOS
   await app.evaluate(({ session }) => {
@@ -126,4 +126,54 @@ test('đồng bộ lại: không tạo trùng, không ghi đè ghi chú đã có
   expect(after.raw).toBe('Chốt phạm vi sprint 12');
   expect(after.start).toBe('09:30');
   expect((await calNotes(page)).map((n: any) => n.id).sort()).toEqual(first.map((n: any) => n.id).sort());
+});
+
+test('đồng bộ khi focus: giữ tên đã gõ, ghi chú đang mở theo giờ mới, ghi chú đã xoá không quay lại (#306, #307, #309)', async () => {
+  test.setTimeout(90_000);
+  const file = path.join(tmp, 'events.json');
+  const event = (id: string, title: string, h: number, m = 0) => ({ id, title, start: todayAt(h, m).toISOString(), end: todayAt(h + 1, m).toISOString(), allDay: false, calendar: 'Work', attendees: [] });
+  const calendar = (...list: object[]) => writeFileSync(file, JSON.stringify(list));
+  calendar(event('w', 'Weekly sync', 18), event('b', 'Budget call', 20), event('d', 'Design review', 21));
+  const { page } = await open('', todayAt(9, 15), { FAKE_EVENTS_FILE: file });
+  await expect(await turnOnMacCalendar(page)).toContainText('Connected · 2 calendars');
+  const id = async (title: string) => (await calNotes(page)).find((n: any) => n.title === title).id;
+  const weekly = await id('Weekly sync'), budget = await id('Budget call'), design = await id('Design review');
+  const show = (note: string) => page.evaluate(h => { location.hash = h; }, `#/note/${note}`);
+
+  await show(design);
+  await page.locator('[data-action="open-note-menu"]').click();
+  await page.locator('[data-action="delete-note"]').click();
+  await page.locator('[data-action="confirm-ok"]').click();
+  await expect(page.locator('#view h1').first()).toBeVisible();
+
+  await show(weekly);
+  await page.locator('#note-title-input').fill('Weekly sync - agree sprint 12 scope');
+  await page.keyboard.press('Tab');
+  await show(budget);
+  await expect(page.locator('.meta-when')).toContainText('20:00');
+
+  // Người tổ chức dời hai cuộc họp; người dùng quay lại cửa sổ Tawny
+  calendar(event('w', 'Weekly sync', 18, 30), event('b', 'Budget call', 20, 30), event('d', 'Design review', 21));
+  await page.evaluate(() => window.dispatchEvent(new Event('focus')));
+  await expect(page.locator('.meta-when')).toContainText('20:30');
+  await expect(page.locator('#note-title-input')).toHaveValue('Budget call');
+  await expect.poll(async () => (await calNotes(page)).map((n: any) => [n.id, n.title, n.start]).sort()).toEqual([[weekly, 'Weekly sync - agree sprint 12 scope', '18:30'], [budget, 'Budget call', '20:30']].sort());
+  await page.reload();
+  await page.evaluate(() => { location.hash = '#/home'; });
+  await expect(page.locator('.today-list')).toContainText('Weekly sync - agree sprint 12 scope');
+  await expect(page.locator('.today-list')).not.toContainText('Design review');
+});
+
+test('cuộc họp kết thúc lúc 00:00: Trang chủ hiện đang diễn ra, có nút Ghi âm (#304)', async () => {
+  test.setTimeout(90_000);
+  const file = path.join(tmp, 'midnight.json');
+  const end = todayAt(0, 0); end.setDate(end.getDate() + 1);
+  writeFileSync(file, JSON.stringify([{ id: 'us', title: 'US client call', start: todayAt(22, 23).toISOString(), end: end.toISOString(), allDay: false, calendar: 'Work', attendees: [] }]));
+  const { page } = await open('', todayAt(22, 33), { FAKE_EVENTS_FILE: file });
+  await expect(await turnOnMacCalendar(page)).toContainText('Connected · 2 calendars');
+  await page.evaluate(() => { location.hash = '#/home'; });
+  const strip = page.locator('.next-strip');
+  await expect(strip).toHaveAttribute('data-status', 'ongoing');
+  await expect(strip).toContainText('US client call');
+  await expect(strip.locator('a[href*="?rec=1"]')).toBeVisible();
 });

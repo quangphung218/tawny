@@ -100,3 +100,6 @@ textarea.title-input { display: block; resize: none; overflow: hidden; field-siz
 @media (max-width: 480px) { :where([data-ds="calm"]) .pane-notes .tabs { gap: var(--g2); } }
 /* Dòng nguồn của lời thoại xuống hàng thay vì cắt chữ (ui-layout.spec.ts #175 kiểm không bị cắt) */
 :where([data-ds="calm"]) .pane-side .t-source > .od-truncate { white-space: normal; }
+
+/* #311: màn Không tìm thấy ghi chú không có .screen-head hay .editor, nên khổ desktop tự bù đệm trên cùng token (như .screen.home, #214). */
+@media (min-width: 1024px) { .screen.note-missing { padding-top: var(--s6); } }

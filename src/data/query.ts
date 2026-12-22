@@ -1,4 +1,4 @@
-import { dateISO, dayOffsetISO, hm, now, nowHM, nowMinutes, todayISO } from '../core/clock';
+import { dateISO, dayOffsetISO, hm, now, nowHM, todayISO } from '../core/clock';
 import { rec, state } from '../core/state';
 import { PEOPLE } from './sample';
 import type { ActionItem, Note } from './types';
@@ -19,6 +19,35 @@ export function templateOf(id) { return state.templates.find(tp => tp.id === id)
 export function noteById(id) { return state.notes.find(n => n.id === id); }
 export function uid(prefix) { return prefix + '-' + Math.random().toString(36).slice(2, 8); }
 export function minutesOf(hm) { if (!hm) return 0; const [h, m] = hm.split(':').map(Number); return h * 60 + m; }
+type Span = Pick<Note, 'date' | 'start' | 'end' | 'endDate'>;
+const DAY_RE = /^\d{4}-\d{2}-\d{2}$/;
+/** Số phút tròn từ lúc hhmm của ngày iso (cộng thêm plus ngày) tới bây giờ; âm là chưa tới */
+function minutesSince(iso: string, hhmm: string, plus = 0): number {
+  const [y, m, d] = iso.split('-').map(Number);
+  return Math.floor((now().getTime() - new Date(y, m - 1, d + plus, 0, minutesOf(hhmm)).getTime()) / 60000);
+}
+/** Số phút từ giờ bắt đầu của cuộc họp tới bây giờ, tính cả ngày; âm là chưa bắt đầu */
+export function minutesPastStart(n: Span): number { return minutesSince(n.date, n.start); }
+/** Số phút từ giờ kết thúc của cuộc họp tới bây giờ, tính cả ngày (#304); âm là chưa kết thúc. Mọi chỗ hỏi "đã kết thúc chưa" dùng hàm này:
+    end chỉ là HH:MM, cuộc họp có thể kết thúc lúc 00:00, sau 0 giờ hay vài ngày sau. */
+export function minutesPastEnd(n: Span): number {
+  if (!n.end) return minutesPastStart(n);
+  if (n.endDate && DAY_RE.test(n.endDate) && n.endDate > n.date) return minutesSince(n.endDate, n.end);
+  return minutesSince(n.date, n.end, minutesOf(n.end) < minutesOf(n.start) ? 1 : 0);
+}
+/** Sự kiện dài từ 24 giờ (ca trực, hội thảo): không phải "cuộc họp hiện tại" khi có cuộc họp khác, và ghi âm nhanh không ghi vào đó */
+export function isLongEvent(n: Span): boolean { return minutesPastStart(n) - minutesPastEnd(n) >= 1440; }
+/** Cuộc họp trong lịch bắt đầu từ hôm trước và chưa kết thúc */
+const spansToday = (n: Note) => n.calendar && n.date < todayISO() && minutesPastEnd(n) < 0;
+/** Ghi chú thuộc hôm nay: của ngày hôm nay, hoặc cuộc họp trong lịch từ hôm trước còn đang diễn ra */
+export function inToday(n: Note): boolean { return n.date === todayISO() || spansToday(n); }
+/** Bản ghi đã dài seconds giây của ghi chú gắn lịch: đã quá giờ kết thúc hơn 5 phút. Ghi chú của ngày khác chỉ tính khi bắt đầu ghi
+    trước giờ kết thúc (ghi qua 0 giờ); ghi thêm vào ghi chú cũ thì không. */
+export function recPastCalendarEnd(n: Note, seconds: number): boolean {
+  if (!n.calendar || !n.end) return false;
+  const past = minutesPastEnd(n);
+  return past > 5 && (n.date === todayISO() || seconds >= past * 60);
+}
 export function dateGroup(iso) {
   const today = todayISO();
   if (iso === today) return t('data.date.today'); if (iso === dayOffsetISO(-1)) return t('data.date.yesterday');
@@ -28,12 +57,12 @@ export function dateGroup(iso) {
 export function meetingStatus(n) {
   /* Đang ghi đúng ghi chú này thì luôn 'live', kể cả ghi chú không gắn lịch hay của ngày khác (#215) */
   if (rec.active && rec.noteId === n.id) return 'live';
-  if (!n.calendar || n.date !== todayISO()) return n.enhanced ? 'done' : (n.raw || n.transcript.length ? 'raw' : 'empty');
-  const cur = nowMinutes();
-  if (minutesOf(n.end) <= cur) return n.enhanced ? 'done' : 'raw';
+  if (!n.calendar || !inToday(n)) return n.enhanced ? 'done' : (n.raw || n.transcript.length ? 'raw' : 'empty');
+  if (minutesPastEnd(n) >= 0) return n.enhanced ? 'done' : 'raw';
+  const past = minutesPastStart(n);
   /* Đã tới giờ bắt đầu, chưa tới giờ kết thúc, chưa ghi: 'ongoing' (#168), để "Sắp bắt đầu" không đếm ngược ra số âm */
-  if (minutesOf(n.start) <= cur) return 'ongoing';
-  if (minutesOf(n.start) - cur <= 20) return 'soon';
+  if (past >= 0) return 'ongoing';
+  if (past >= -20) return 'soon';
   return 'later';
 }
 /** Mới nhất lên đầu. Khoá ngày + giờ ghép một lần cho mỗi ghi chú thay vì mỗi lần so (ô tìm gọi mỗi phím, #152); sort ổn định nên thứ tự như cũ. */

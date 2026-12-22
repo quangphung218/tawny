@@ -54,8 +54,9 @@ export interface SysAudioPort {
 /** Lịch trên máy Mac qua tawny-helper events (electron/calendar.ts). missing: app không có helper; denied: macOS chặn quyền lịch. */
 export type CalendarKind = 'missing' | 'denied' | 'error';
 /** Một sự kiện: id là calendarItemExternalIdentifier (sự kiện lặp lại dùng chung id), start/end dạng ISO 8601.
-    meetApp: app họp theo link trong sự kiện (Google Meet, Zoom, Microsoft Teams, Webex). */
-export interface CalendarEvent { id: string; title: string; start: string; end: string; allDay: boolean; calendar: string; attendees: string[]; meetApp?: string }
+    meetApp: app họp theo link trong sự kiện (Google Meet, Zoom, Microsoft Teams, Webex).
+    occurrence: giờ gốc của lần này trong chuỗi lặp, không đổi khi lần này dời giờ; thiếu là sự kiện không lặp. */
+export interface CalendarEvent { id: string; title: string; start: string; end: string; allDay: boolean; calendar: string; attendees: string[]; occurrence?: string; meetApp?: string }
 export type CalendarStatus = { ok: true; status: 'granted' | 'prompt' | 'denied'; calendars?: number } | { ok: false; kind: CalendarKind };
 export type CalendarFetch = { ok: true; calendars: number; events: CalendarEvent[] } | { ok: false; kind: CalendarKind };
 /** Lời nhắc của macOS (#156, electron/reminders.ts). key: khoá Tawny sinh cho một việc (ActionItem.reminderId); due: YYYY-MM-DD hoặc rỗng. */

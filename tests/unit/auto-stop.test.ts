@@ -146,6 +146,18 @@ describe('ghi chú gắn lịch quá giờ kết thúc', () => {
     expect(rec.active).toBe(true);
     expect(has(CAL)).toBe(false);
   });
+
+  // #304: end 00:00 nhỏ hơn start; ghi chú cũ không có endDate
+  it.each([['ghi chú cũ', {}], ['có ngày kết thúc', { endDate: '2026-10-03' }]])('kết thúc lúc 00:00, %s: im lặng trong giờ họp không dừng, quá 00:05 mới dừng', async (_name, extra) => {
+    recCfg().silenceMin = 0; vi.setSystemTime(new Date('2026-10-02T23:50:00'));
+    await startRec({ calendar: true, date: '2026-10-02', start: '22:23', end: '00:00', ...extra }); voice(false);
+    await vi.advanceTimersByTimeAsync(10 * MIN + 5 * MIN);
+    expect(rec.active).toBe(true);
+    expect(has(CAL)).toBe(false);
+    await vi.advanceTimersByTimeAsync(MIN + 1000);
+    expect(rec.active).toBe(false);
+    expect(has(CAL)).toBe(true);
+  });
 });
 
 describe('trộn âm lỗi', () => {

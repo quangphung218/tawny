@@ -8,7 +8,7 @@ import { nowHM, nowMinutes, todayISO } from '../core/clock';
 import { rec, recOpening, state } from '../core/state';
 import { toast } from '../core/toast';
 import { t } from '../i18n';
-import { blankNote, minutesOf, noteById } from '../data/query';
+import { blankNote, isLongEvent, minutesOf, minutesPastEnd, minutesPastStart, noteById } from '../data/query';
 import { isSampleNote } from '../data/sample';
 import { save } from '../data/save';
 import type { Note } from '../data/types';
@@ -43,7 +43,7 @@ export async function onDeviceChange() {
 }
 if (navigator.mediaDevices && navigator.mediaDevices.addEventListener) navigator.mediaDevices.addEventListener('devicechange', onDeviceChange);
 // Lịch trên máy Mac (bản desktop): sự kiện thành ghi chú calendar:true, vẽ lại khi có thay đổi
-startCalendarSync(() => { render(); });
+startCalendarSync(calendarChanged);
 startRemindersSync(() => { render(); });
 
 export function detectSim(app) {
@@ -63,13 +63,14 @@ export const REJOIN_MS = 2 * 60_000;
 /** Có app họp (không bị chọn Không ghi) đang dùng micro */
 export function meetingAppOn() { return [...meet.apps].some(a => appChoice(a) !== 'never'); }
 
+/** Từ 10 phút trước giờ bắt đầu tới late phút sau giờ kết thúc, tính cả ngày (#304). Sự kiện dài từ 24 giờ không phải cuộc họp hiện tại */
+const meetingNow = (x: Note, late = 0) => minutesPastStart(x) >= -10 && minutesPastEnd(x) <= late && !isLongEvent(x);
 const fitsApp = (x: Note, source: string) => !x.meetApp || BROWSERS.has(source) || x.meetApp === source;
 /** Cuộc họp trong lịch khớp với app vừa bật micro: từ 10 phút trước giờ bắt đầu tới giờ kết thúc. Sự kiện có link của app họp khác
     thì không khớp; trình duyệt mở được mọi link. Gần giờ bắt đầu nhất đứng đầu; gồm cả cuộc họp đã ghi. */
 function calMeetingsFor(source: string): Note[] {
-  const cur = nowMin();
-  return calToday().filter(x => fitsApp(x, source) && minutesOf(x.start) - 10 <= cur && cur <= minutesOf(x.end || x.start))
-    .sort((a, b) => Number(!a.meetApp) - Number(!b.meetApp) || Math.abs(minutesOf(a.start) - cur) - Math.abs(minutesOf(b.start) - cur));
+  return calNotes().filter(x => fitsApp(x, source) && meetingNow(x))
+    .sort((a, b) => Number(!a.meetApp) - Number(!b.meetApp) || Math.abs(minutesPastStart(a)) - Math.abs(minutesPastStart(b)));
 }
 export function calMeetingFor(source: string): Note | null { return calMeetingsFor(source)[0] || null; }
 /** Cuộc họp đã xong: đã có bản ghi, hoặc đã Bỏ qua */
@@ -194,18 +195,28 @@ export function syncMeetingWatch() {
   api.watch(true, apply).then(apply, () => apply({ status: 'error', apps: [] }));
 }
 
-/** Cuộc họp trong lịch hôm nay. Người dùng đi qua ob-finish (có firstRun) thấy ghi chú mẫu là dữ liệu mẫu, không phải cuộc họp thật
+/** Cuộc họp trong lịch. Người dùng đi qua ob-finish (có firstRun) thấy ghi chú mẫu là dữ liệu mẫu, không phải cuộc họp thật
     của họ. Dữ liệu cũ và fixture parity không có firstRun nên giữ hành vi của prototype. */
-function calToday(): Note[] {
+function calNotes(): Note[] {
   const skipSample = !!state.settings.firstRun;
-  return state.notes.filter(x => x.calendar && !(skipSample && isSampleNote(x.id)) && x.date === todayISO());
+  return state.notes.filter(x => x.calendar && !(skipSample && isSampleNote(x.id)));
 }
-/** Cuộc họp trong lịch hôm nay đang diễn ra (từ 10 phút trước giờ bắt đầu tới 10 phút sau giờ kết thúc), chưa ghi; gần giờ bắt đầu nhất. */
+/** Cuộc họp trong lịch đang diễn ra (từ 10 phút trước giờ bắt đầu tới 10 phút sau giờ kết thúc), chưa ghi; gần giờ bắt đầu nhất. Bỏ qua sự kiện dài từ 24 giờ. */
 export function ongoingCalNote() {
-  const cur = nowMin();
-  return calToday().filter(x => !x.audio && !x.transcript.length
-    && minutesOf(x.start) - 10 <= cur && cur <= minutesOf(x.end || x.start) + 10)
-    .sort((a, b) => Math.abs(minutesOf(a.start) - cur) - Math.abs(minutesOf(b.start) - cur))[0] || null;
+  return calNotes().filter(x => !x.audio && !x.transcript.length && meetingNow(x, 10))
+    .sort((a, b) => Math.abs(minutesPastStart(a)) - Math.abs(minutesPastStart(b)))[0] || null;
+}
+
+/** Lịch vừa đổi ghi chú. moved: ghi chú đã dời giờ, giữ id (#309): bỏ thẻ của giờ cũ, giờ mới được hỏi lại. Đã Bỏ qua thì vẫn bỏ qua.
+    Thẻ của app đang giữ micro thì ở lại, vì cuộc gọi vẫn đang diễn ra; ghi chú dời khỏi bây giờ thì thẻ thành cuộc gọi ngoài lịch. */
+export function calendarChanged(moved: string[]) {
+  for (const id of moved) {
+    const c = det.card?.noteId === id ? det.card : null; const n = noteById(id);
+    if (c?.kind === 'app' && n && meetingNow(n)) continue;
+    det.seen.delete(id); det.auto.delete(id); det.calAt.delete(id); det.skip.delete(id);
+    if (c?.kind === 'app') { det.card = { kind: 'app', app: c.app }; showCard(); } else if (c) det.card = null;
+  }
+  render();
 }
 
 /* ---------- Tự phát hiện cuộc họp: lịch (thật, trên lịch mẫu) và app họp (mô phỏng trên web) ---------- */
@@ -236,8 +247,9 @@ export function detectCheck() {
   const byApp = (x: Note) => { const c = x.meetApp ? meetChoice(x.meetApp) : 'ask'; return c === 'never' || (c === 'always' && meet.status === 'watching'); };
   // Vào họp sớm hơn 10 phút: app đang giữ micro đã được hỏi rồi thì không hỏi lại theo lịch
   const asked = (x: Note) => [...meet.apps].some(a => det.loose.has(a) && fitsApp(x, a));
-  const next = calToday().filter(x => !det.seen.has(x.id) && !detectDismissed().ids.includes(x.id) && !x.audio && !x.transcript.length && !byApp(x) && !asked(x))
-    .map(x => ({ x, left: minutesOf(x.start) - nowMin() })).filter(o => due(o.left)).sort((a, b) => a.left - b.left)[0];
+  // Bản web nhắc như prototype: chỉ cuộc họp của hôm nay
+  const next = calNotes().filter(x => (floating() || x.date === todayISO()) && !det.seen.has(x.id) && !detectDismissed().ids.includes(x.id) && !x.audio && !x.transcript.length && !byApp(x) && !asked(x))
+    .map(x => ({ x, left: -minutesPastStart(x) })).filter(o => due(o.left)).sort((a, b) => a.left - b.left)[0];
   if (!next) return;
   // Luôn ghi với cuộc họp trong lịch cũng hỏi ở đây: tới giờ mà chưa có app họp nào bật micro thì chưa chắc người dùng đã vào họp
   if (floating()) det.calAt.set(next.x.id, Date.now());

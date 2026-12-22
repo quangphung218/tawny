@@ -11,7 +11,7 @@ import type { PopupAction, PopupLive, PopupNotice, PopupView } from '../../src/p
 import { proc } from '../../src/processing';
 import { media, PENDING_KEY, recStop } from '../../src/recording/capture';
 import { listMics } from '../../src/recording/devices';
-import { det, detectCheck, initDetect, meet, onMicApps, REJOIN_MS } from '../../src/detect';
+import { calendarChanged, det, detectCheck, initDetect, meet, onMicApps, REJOIN_MS } from '../../src/detect';
 import { onClick } from '../../src/events/click';
 import { onChange } from '../../src/events/forms';
 import { closeModal, openModal } from '../../src/overlays/modal';
@@ -110,6 +110,43 @@ describe('thẻ khi vào họp', () => {
     detectCfg().on = false; onMicApps(['Zoom']); detectCheck();
     detectCfg().on = true; state.settings.onboarded = false; meet.apps = new Set(); onMicApps(['Zoom']);
     expect(shown).toHaveLength(0);
+  });
+});
+
+describe('lịch qua 0 giờ và lịch đổi giờ khi thẻ đang hiện (#304, #309)', () => {
+  it('cuộc họp 23:30–00:30, app bật micro lúc 00:10: thẻ mang tên cuộc họp', () => {
+    cal('late', '23:30', '00:30', { endDate: '2026-10-03' }); vi.setSystemTime(new Date('2026-10-03T00:10:00'));
+    onMicApps(['Zoom']); expect(cards()).toMatchObject([{ app: 'Zoom', title: 'Họp late' }]);
+  });
+
+  it('cuộc họp kết thúc lúc 0 giờ, app bật micro lúc 23:50: thẻ mang tên cuộc họp', () => {
+    cal('late', '23:00', '00:00', { endDate: '2026-10-03' }); vi.setSystemTime(new Date('2026-10-02T23:50:00'));
+    onMicApps(['Zoom']); expect(cards()).toMatchObject([{ app: 'Zoom', title: 'Họp late' }]);
+  });
+
+  it('sự kiện dài từ 24 giờ không được gán cho cuộc gọi', () => {
+    cal('shift', '09:00', '09:00', { endDate: '2026-10-03' });
+    onMicApps(['Zoom']); expect(cards()).toMatchObject([{ app: 'Zoom', title: '' }]);
+  });
+
+  it('thẻ theo lịch: sự kiện dời giờ thì ẩn, tới giờ mới thì hỏi lại', () => {
+    const n = cal('c1', '13:45', '14:30'); detectCheck(); expect(cards()).toHaveLength(1);
+    n.start = '15:00'; n.end = '15:30'; calendarChanged(['c1']);
+    expect(det.card).toBeNull(); expect(hide).toHaveBeenCalled();
+    vi.setSystemTime(new Date('2026-10-02T15:00:00')); detectCheck(); expect(cards()).toHaveLength(2);
+  });
+
+  it('thẻ của app: sự kiện dời đi thì thẻ ở lại, bấm Ghi lại không ghi vào ghi chú đã dời', async () => {
+    const n = cal('c1', '13:45', '14:30'); onMicApps(['Zoom']);
+    n.start = '16:00'; n.end = '16:30'; calendarChanged(['c1']);
+    expect(cards().at(-1)).toMatchObject({ app: 'Zoom', title: '' });
+    act('rec'); await begin(); expect(rec.active).toBe(true); expect(rec.noteId).not.toBe('c1');
+  });
+
+  it('thẻ của app: sự kiện dời vài phút, vẫn đang họp: giữ nguyên thẻ', () => {
+    const n = cal('c1', '13:45', '14:30'); onMicApps(['Zoom']);
+    n.start = '13:50'; calendarChanged(['c1']); detectCheck();
+    expect(cards()).toHaveLength(1); expect(det.card).toMatchObject({ kind: 'app', noteId: 'c1' });
   });
 });
 

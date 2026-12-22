@@ -6,7 +6,7 @@ import { FAKE_MEDIA_ARGS, currentNoteId, noteOf, passPrecheck, recordFromHome, s
 import { launchApp, STORE_KEY, todayAt, type Launched, removeTempDir } from './launch';
 
 /* #288: khi vào họp chỉ có một thẻ nổi, bấm Ghi lại thì thẻ thành thanh ghi gọn tại chỗ, app họp tắt micro thì hỏi trước khi dừng.
-   Helper giả: FAKE_MIC_FILE là danh sách app đang dùng micro, FAKE_CAL_FILE là lịch macOS. Đồng hồ chạy từ 10:31 (không đóng băng:
+   Helper giả: FAKE_MIC_FILE là danh sách app đang dùng micro, FAKE_EVENTS_FILE là lịch macOS. Đồng hồ chạy từ 10:31 (không đóng băng:
    nghe thử micro trước khi ghi đo theo Date). SHOTS_DIR: lưu ảnh thẻ, thanh ghi, câu hỏi kết thúc và Cài đặt ở hai chế độ sáng, tối. */
 
 const FAKE_HELPER = path.join(import.meta.dirname, 'fake-helper.mjs');
@@ -26,7 +26,7 @@ interface Opts { events?: object[]; ready?: boolean; settings?: Record<string, a
 async function open(o: Opts = {}) {
   micFile = path.join(tmp, `mic-${++launches}.json`); micUsers([]);
   const calFile = path.join(tmp, `cal-${launches}.json`); writeFileSync(calFile, JSON.stringify(o.events || []));
-  run = await launchApp({ args: FAKE_MEDIA_ARGS, env: { TAWNY_HELPER: FAKE_HELPER, FAKE_HELPER_MODE: 'mic-users', FAKE_MIC_FILE: micFile, FAKE_CAL_FILE: calFile } });
+  run = await launchApp({ args: FAKE_MEDIA_ARGS, env: { TAWNY_HELPER: FAKE_HELPER, FAKE_HELPER_MODE: 'mic-users', FAKE_MIC_FILE: micFile, FAKE_EVENTS_FILE: calFile } });
   const { app, page } = run;
   await app.context().clock.install({ time: todayAt(10, 31) });
   page.on('dialog', d => { d.accept().catch(() => {}); });
