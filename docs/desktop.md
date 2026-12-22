@@ -706,7 +706,7 @@ Tiến trình chính tìm helper theo thứ tự sau (`findHelper` trong `electr
 
 | Lệnh | Dùng ở | Kết quả |
 | --- | --- | --- |
-| `audio-tap --probe` | `dist:mac`, `tawny:sysaudio-probe` | Một dòng JSON ra stdout: `{"ok":true}` hoặc `{"ok":false,"kind":"permission\|unsupported\|error","detail":…}`; dưới macOS 14.2 là `unsupported` |
+| `audio-tap --probe` | `dist:mac`, `tawny:sysaudio-probe` | Một dòng JSON ra stdout: `{"ok":true,"permission":"granted\|prompt"}` hoặc `{"ok":false,"kind":"permission\|unsupported\|error","detail":…}`; dưới macOS 14.2 là `unsupported` |
 | `audio-tap` | `electron/system-audio.ts` | PCM float32 LE mono 48000 Hz ra stdout; trạng thái và lỗi JSON từng dòng ra stderr (`{"event":"started","sampleRate":…}`, `{"event":"error","kind":…}`) |
 | `events --status` | `electron/calendar.ts` | Trạng thái quyền lịch, không hỏi: `{"ok":true,"status":"granted\|prompt\|denied","calendars"?:n}` |
 | `events --from <ISO> --to <ISO>` | `electron/calendar.ts` | Chưa hỏi thì macOS hiện hộp xin quyền Lịch, rồi `{"ok":true,"calendars":n,"events":[…]}` hoặc `{"ok":false,"kind":"denied\|error"}` |
@@ -734,7 +734,7 @@ Trừ `ocr` (một ảnh), helper giữ stdin mở và tự thoát khi tiến tr
 | Quyền | Khi nào macOS hỏi | Khoá trong `Info.plist`, entitlement | Dịch vụ TCC (`tccutil reset`) |
 | --- | --- | --- | --- |
 | Micro | Lần đầu ghi âm | `NSMicrophoneUsageDescription`, `com.apple.security.device.audio-input` | `Microphone` |
-| Thu âm thanh hệ thống | Lần đầu ghi với nguồn "Micro và âm thanh của máy" | `NSAudioCaptureUsageDescription` | `AudioCapture` |
+| Thu âm thanh hệ thống | Lần đầu bấm Mở Cài đặt hay Bật, ghi thử, hoặc ghi với nguồn "Micro và âm thanh máy" khi macOS chưa hỏi | `NSAudioCaptureUsageDescription` | `AudioCapture` |
 | Lịch | Lần đầu bật Cài đặt › Lịch › Lịch trên máy Mac | `NSCalendarsFullAccessUsageDescription` (macOS 13: `NSCalendarsUsageDescription`), `com.apple.security.personal-information.calendars` | `Calendar` |
 | Lời nhắc | Lần đầu bật Cài đặt › Lịch › Gửi việc của tôi sang Lời nhắc | `NSRemindersFullAccessUsageDescription` (macOS 13: `NSRemindersUsageDescription`), dùng chung entitlement `com.apple.security.personal-information.calendars` | `Reminders` |
 | Ghi màn hình | Chỉ khi rơi về đường getDisplayMedia (helper không thu được vì lý do khác thiếu quyền) | | `ScreenCapture` |
@@ -743,7 +743,7 @@ Khoá `Info.plist` nằm trong `mac.extendInfo` của `electron-builder.yml`. En
 
 ### Âm thanh của máy
 
-Nguồn thu "Micro và âm thanh của máy" (`recording.source = 'mic-tab'`) thử lần lượt ba cách (`startCapture` trong `src/recording/capture.ts`):
+Nguồn thu "Micro và âm thanh máy" (`recording.source = 'mic-tab'`) là mặc định trên macOS và Windows (#284). Bản web và Linux mặc định Chỉ micro. App thử lần lượt ba cách (`openSystemSound` trong `src/recording/sysaudio.ts`):
 
 1. `tawny-helper audio-tap` (Core Audio tap). Renderer gọi `tawny:sysaudio-start` và tiến trình chính chạy helper. Tiến trình chính chia PCM thành mẩu khoảng 100 ms và gửi qua `MessagePortMain`. Renderer phát PCM qua `AudioWorkletNode` (`src/recording/sysaudio.ts`).
 2. `getDisplayMedia`, khi helper không thu được. Các lý do như sau:
@@ -751,38 +751,52 @@ Nguồn thu "Micro và âm thanh của máy" (`recording.source = 'mic-tab'`) th
    - Không có helper (`missing`).
    - Helper không chạy được trên máy này (`unsupported`): macOS dưới 14.2, sai kiến trúc, dyld lỗi, hoặc helper thoát mà không in gì.
    - Helper lỗi (`error`).
-   - 2 giây không có mẩu PCM (`nodata`).
+   - 2 giây không có mẩu PCM (`nodata`). Nếu macOS chưa hỏi quyền, app coi `nodata` là thiếu quyền và bỏ qua cách này.
 
    Tiến trình chính (`setDisplayMediaRequestHandler` trong `electron/main.ts`) trả màn hình đầu tiên kèm `audio: 'loopback'`, không có hộp chọn. Cách này cần quyền Ghi màn hình.
-3. Chỉ micro, khi getDisplayMedia cũng không thu được. App báo "Không thu được âm thanh của máy. Mình chỉ ghi từ micro.". Nếu helper báo thiếu quyền (`permission`), app vào thẳng bước này. Khi đó thông báo kèm cách mở lại quyền. Quyền nằm ở Cài đặt hệ thống › Quyền riêng tư và bảo mật › Ghi màn hình và âm thanh hệ thống.
+3. Chỉ micro, khi getDisplayMedia cũng không thu được. App báo "Không thu được âm thanh của máy. Mình chỉ ghi từ micro.". Nếu helper báo thiếu quyền (`permission`), app vào thẳng bước này và không hiện thông báo. Thanh ghi hiện "Chỉ ghi giọng bạn" và nút Bật. Quyền nằm ở Cài đặt hệ thống › Quyền riêng tư và bảo mật › Ghi màn hình và âm thanh hệ thống.
 
-Ở Cài đặt › Nâng cao › Quyền của app, hàng "Âm thanh của máy" gọi `tawny:sysaudio-probe` khi mở màn Cài đặt. App nhớ kết quả 30 giây.
+`src/recording/sys-perm.ts` giữ trạng thái quyền. macOS không có API công khai để đọc quyền này, nên app gọi `tawny:sysaudio-probe`. App nhớ kết quả 30 giây và đọc lại khi cửa sổ có focus. Hai hàng "Âm thanh máy" trong Cài đặt (mục Ghi âm, và Nâng cao › Quyền của app) dùng chung trạng thái:
 
 | Kết quả probe | Badge |
 | --- | --- |
 | Đang chờ | Đang kiểm tra |
-| `ok` (đã cho phép hoặc chưa hỏi) | Thu khi chọn nguồn này |
-| `permission` | Đang bị chặn, kèm cách mở lại quyền ngay dưới hàng |
+| `ok`, `permission: granted` | Đã bật |
+| `ok`, `permission: prompt` (chưa hỏi, không đọc được, helper cũ) | Chưa bật, nút Mở Cài đặt |
+| `permission` | Chưa bật, nút Mở Cài đặt |
 | `unsupported` | Cần macOS 14.2 trở lên, dùng cách thu cũ |
-| `error`, `nodata` | Không dùng được |
-| `missing` | Theo getDisplayMedia: Thu khi chọn nguồn này, hoặc Không hỗ trợ |
+| `error`, `nodata`, `missing` | Chưa bật |
+
+Windows không cần quyền nên luôn "Đã bật". Linux hiện "Chưa hỗ trợ".
+
+Khi bấm Ghi âm mà chưa có quyền, app hiện tờ xin quyền trước khi ghi, tối đa một lần mỗi ngày (`recording.sysAskedOn`). App chờ probe tối đa 1,5 giây. Helper lỗi hay chậm thì app ghi luôn.
+
+`rec.other` là trạng thái kênh người khác trong lúc ghi (`src/recording/sources.ts`):
+
+| `rec.other` | Khi nào | Thanh ghi | Ghi chú sau khi dừng |
+| --- | --- | --- | --- |
+| `on` | Có quyền, đang thu | Bạn, Người khác | |
+| `wait` | Helper chạy nhưng macOS chưa báo cho phép | Chỉ ghi giọng bạn. Có tiếng đầu tiên thì sang `on` | `audio.micOnly` nếu tới hết không có tiếng |
+| `off` | Thiếu quyền, chọn Chỉ ghi giọng tôi, không thu được | Chỉ ghi giọng bạn | `audio.micOnly` |
+| `ended` | Helper dừng giữa chừng | Chỉ ghi giọng bạn tới hết bản ghi | |
+| rỗng | Người dùng chọn Chỉ micro | Bạn | |
+
+Nếu app họp đang dùng micro mà nguồn là Chỉ micro, trạng thái là `off`.
 
 Nếu thu được, file ghi có 2 kênh: kênh 0 là micro, kênh 1 là âm thanh của máy (`media.channels = 'mic+system'`). Nếu helper dừng bất thường giữa chừng, app báo "Âm thanh của máy bị ngắt. Vẫn ghi tiếp từ micro." và ghi tiếp.
+
+App đo kênh 1 mỗi giây (`src/recording/other-silence.ts`). Nếu RMS dưới 0,001 (−60 dBFS) quá 60 giây, app nhắc một lần mỗi bản ghi. Thời gian tạm dừng không được cộng.
 
 ### Kiểm tra âm thanh của máy
 
 1. Chạy `npm run dist:mac`.
 2. Mở `release/mac-arm64/Tawny.app`.
-3. Ở Cài đặt › Micro và ghi âm › Nguồn thu, chọn "Micro và âm thanh của máy". Ở Nâng cao › Quyền của app, hàng "Âm thanh của máy" phải hiện "Thu khi chọn nguồn này".
+3. Ở Cài đặt › Ghi âm và micro, xem hàng "Âm thanh máy". Máy chưa cấp quyền phải hiện "Chưa bật".
 4. Mở một video hoặc cuộc họp có tiếng. Hoặc chạy `say "Xin chào, đây là thử thu âm thanh của máy"` trong Terminal.
-5. Ở Trang chủ, bấm Ghi âm ngay. Lần đầu, macOS hỏi quyền Micro, sau đó hỏi quyền thu âm thanh hệ thống. Chọn Cho phép. Thông báo phải là "Đã bắt đầu ghi micro và âm thanh của máy.".
+5. Ở Trang chủ, bấm Ghi âm ngay. Lần đầu, macOS hỏi quyền Micro, sau đó app hiện tờ "Ghi cả giọng người khác". Bấm Mở Cài đặt, bật Tawny rồi quay lại app. Trong 2 giây, tờ phải hiện "Đã bật" và nút Bắt đầu ghi. Không mở lại app.
 6. Ghi khoảng 15 giây rồi bấm Dừng.
 7. Mở Ghi âm và nghe lại file. File phải có cả tiếng từ loa, không chỉ tiếng micro.
-8. Nếu app báo "Không thu được âm thanh của máy. Mình chỉ ghi từ micro.", hoặc file không có tiếng loa, sửa quyền như sau:
-
-   1. Mở Cài đặt hệ thống › Quyền riêng tư và bảo mật › Ghi màn hình và âm thanh hệ thống.
-   2. Bật Tawny (có thể hiện là Tawny).
-   3. Thoát hẳn app (⌘Q) rồi mở lại.
+8. Nếu thanh ghi hiện "Chỉ ghi giọng bạn", bấm Bật. Bật Tawny ở mục Ghi màn hình và âm thanh hệ thống, rồi ghi lại.
 
 ### Lịch trên máy Mac
 

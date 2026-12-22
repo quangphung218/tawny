@@ -41,7 +41,9 @@ test('RB-02 Mẫu, Hỏi, Xuất, … và Tóm tắt không có lúc đang ghi, 
   // Panel lời thoại: "Trực tiếp", không có linh vật, nguồn nằm ở dòng meta dưới tiêu đề
   await expect(page.locator('#side-pane .t-live-tag')).toHaveText('Live');
   await expect(page.locator('#side-pane .mascot, #side-pane .t-source')).toHaveCount(0);
-  await expect(page.locator('.editor-head .small.muted').first()).toContainText('Mic only');
+  // #284: nguồn thu hiện trên thanh ghi (chip Bạn), dòng meta chỉ còn bộ chép lời
+  await expect(page.locator('.editor-head .rec-src')).not.toContainText(/mic/i);
+  await expect(page.locator('.rec-levels.is-bar .rec-meter')).toHaveText(['You']);
 
   await recordFor(page, 1);
   await page.locator('[data-action="rec-stop"]').click();

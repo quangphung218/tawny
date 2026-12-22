@@ -90,9 +90,15 @@ function brokenHelper(kind: 'dyld' | 'started-then-die' | 'hang' | 'not-exec') {
 
 describe('probeHelper', () => {
   it('đọc dòng JSON của audio-tap --probe', async () => {
-    expect(await probeHelper(FAKE)).toEqual({ ok: true });
+    expect(await probeHelper(FAKE)).toEqual({ ok: true, permission: 'granted' });
+    vi.stubEnv('FAKE_HELPER_MODE', 'prompt');
+    expect(await probeHelper(FAKE)).toEqual({ ok: true, permission: 'prompt' });
     vi.stubEnv('FAKE_HELPER_MODE', 'permission');
     expect(await probeHelper(FAKE)).toEqual({ ok: false, kind: 'permission' });
+  });
+  it('helper cũ không báo permission (chỉ {"ok":true}): coi như chưa hỏi, không phải đã bật (#284)', async () => {
+    const bin = path.join(dir, 'old-helper'); writeFileSync(bin, '#!/bin/sh\necho \'{"ok":true}\'\n', { mode: 0o755 });
+    expect(await probeHelper(bin)).toEqual({ ok: true, permission: 'prompt' });
   });
 
   it('không chạy được (ENOENT, file không phải binary của máy) hay thoát mà không in gì (dyld): unsupported', async () => {
@@ -149,11 +155,21 @@ describe('startTap', () => {
   });
 
   it('2 giây không có dữ liệu thì trả nodata và tắt helper', async () => {
-    vi.stubEnv('FAKE_HELPER_MODE', 'silent');
+    vi.stubEnv('FAKE_HELPER_MODE', 'nodata');
     const { result } = await startTap(FAKE, () => {}, { noDataMs: 500 });
     expect(result).toEqual({ ok: false, kind: 'nodata' });
     const [pid] = pids();
     await waitFor(() => !alive(pid));
+  });
+
+  it('signal abort lúc chưa có dữ liệu: trả kết quả ngay và tắt helper (#284: phiên xin quyền chờ tới 60 giây)', async () => {
+    vi.stubEnv('FAKE_HELPER_MODE', 'nodata');
+    const ctl = new AbortController();
+    const p = startTap(FAKE, () => {}, { noDataMs: 60_000, signal: ctl.signal });
+    await waitFor(() => pids().length === 1);
+    ctl.abort();
+    expect((await p).result).toEqual({ ok: false, kind: 'nodata' });
+    const [pid] = pids(); await waitFor(() => !alive(pid));
   });
 
   it('helper chết giữa chừng thì báo ended', async () => {

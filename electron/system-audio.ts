@@ -11,6 +11,8 @@ import { devEnv } from './launch-guard.js';
 const HELPER_NAME = 'tawny-helper';
 // Không có mẩu PCM nào sau chừng này thì coi như không thu được
 const NO_DATA_MS = 2000;
+// Phiên mở để macOS hỏi quyền (#284): giữ tới khi người dùng trả lời, tap có thể chưa gửi mẫu nào khi hộp hỏi còn mở
+const ASK_MS = 60_000;
 // Chờ helper tự thoát (dọn tap, aggregate device) trước khi buộc dừng
 const STOP_GRACE_MS = 2000;
 const PROBE_TIMEOUT_MS = 5000;
@@ -18,7 +20,8 @@ const DEFAULT_RATE = 48000;
 
 export type SysAudioKind = 'missing' | 'permission' | 'unsupported' | 'nodata' | 'error';
 export type SysAudioResult = { ok: true; sampleRate: number } | { ok: false; kind: SysAudioKind };
-export type SysAudioProbe = { ok: true } | { ok: false; kind: SysAudioKind };
+/** permission: prompt là chưa hỏi, không đọc được, hoặc helper cũ không báo (#284). Bị từ chối là kind permission. */
+export type SysAudioProbe = { ok: true; permission: 'granted' | 'prompt' } | { ok: false; kind: SysAudioKind };
 /** Tin gửi qua port: mẩu PCM float32 mono, hoặc helper chết giữa chừng. */
 export type SysAudioMessage = { pcm: ArrayBuffer } | { ended: true };
 
@@ -49,7 +52,7 @@ export function probeHelper(bin: string, timeoutMs = PROBE_TIMEOUT_MS): Promise<
         if (!String(stdout).trim()) { resolve({ ok: false, kind: (err as { killed?: boolean } | null)?.killed ? 'error' : 'unsupported' }); return; }
         try {
           const res = JSON.parse(String(stdout).split('\n')[0]);
-          resolve(res?.ok === true ? { ok: true } : { ok: false, kind: toKind(res?.kind) });
+          resolve(res?.ok === true ? { ok: true, permission: res.permission === 'granted' ? 'granted' : 'prompt' } : { ok: false, kind: toKind(res?.kind) });
         } catch { resolve({ ok: false, kind: 'error' }); }
       });
     } catch { resolve({ ok: false, kind: 'unsupported' }); }
@@ -70,9 +73,9 @@ function stopProc(proc: ChildProcess): Promise<void> {
   });
 }
 
-/** Chạy `audio-tap`. Kết quả có khi có mẩu PCM đầu tiên, helper báo lỗi/thoát, hoặc hết `noDataMs` mà chưa có dữ liệu.
+/** Chạy `audio-tap`. Kết quả có khi có mẩu PCM đầu tiên, helper báo lỗi/thoát, hoặc hết `noDataMs` mà chưa có dữ liệu. `signal` dừng cả lúc chưa có kết quả.
     Không spawn được (ENOENT, EBADARCH) hoặc thoát mà chưa in PCM hay dòng JSON nào (dyld lỗi trên macOS cũ) thì là unsupported. */
-export function startTap(bin: string, onMessage: (m: SysAudioMessage) => void, opts: { noDataMs?: number } = {}): Promise<{ result: SysAudioResult; session: TapSession | null }> {
+export function startTap(bin: string, onMessage: (m: SysAudioMessage) => void, opts: { noDataMs?: number; signal?: AbortSignal } = {}): Promise<{ result: SysAudioResult; session: TapSession | null }> {
   return new Promise(resolve => {
     let proc: ChildProcess;
     // stdin để mở: tiến trình chính chết thì pipe đóng, helper tự thoát. Lỗi spawn như EBADARCH thì spawn ném ngay
@@ -96,7 +99,9 @@ export function startTap(bin: string, onMessage: (m: SysAudioMessage) => void, o
       settled = true; clearTimeout(timer);
       resolve({ result, session: result.ok ? session : null });
     };
-    const timer = setTimeout(() => { stopping = true; void stopProc(proc); settle({ ok: false, kind: 'nodata' }); }, opts.noDataMs ?? NO_DATA_MS);
+    const giveUp = () => { if (settled) return; stopping = true; void stopProc(proc); settle({ ok: false, kind: 'nodata' }); };
+    const timer = setTimeout(giveUp, opts.noDataMs ?? NO_DATA_MS);
+    opts.signal?.addEventListener('abort', giveUp, { once: true });
 
     proc.stdin?.on('error', () => { /* helper đã thoát */ });
     proc.stdout?.on('data', (b: Buffer) => {
@@ -146,7 +151,10 @@ export function killSystemAudioNow() {
 export function setupSystemAudio(isAppUrl: (url: string) => boolean) {
   // Mỗi cửa sổ (webContents) một phiên
   const sessions = new Map<number, { session: TapSession; port: MessagePortMain }>();
+  // Helper đang mở, chưa có kết quả: lệnh dừng hay lần mở sau phải dừng được nó
+  const opening = new Map<number, AbortController>();
   const stopFor = async (id: number) => {
+    opening.get(id)?.abort(); opening.delete(id);
     const s = sessions.get(id); if (!s) return;
     sessions.delete(id);
     await s.session.stop();
@@ -160,18 +168,20 @@ export function setupSystemAudio(isAppUrl: (url: string) => boolean) {
     return bin ? probeHelper(bin) : { ok: false, kind: 'missing' };
   });
 
-  ipcMain.handle('tawny:sysaudio-start', async (e): Promise<SysAudioResult> => {
+  ipcMain.handle('tawny:sysaudio-start', async (e, ask?: unknown): Promise<SysAudioResult> => {
     allowed(e);
     const id = e.sender.id;
     await stopFor(id);
     const bin = findHelper();
     if (!bin) return { ok: false, kind: 'missing' };
+    const ctl = new AbortController(); opening.set(id, ctl);
     const { port1, port2 } = new MessageChannelMain();
     // Tin gửi trước khi renderer nhận port nằm chờ trong port2
     const { result, session } = await startTap(bin, m => {
       port1.postMessage(m);
       if ('ended' in m && sessions.get(id)?.session === session) sessions.delete(id);
-    });
+    }, { signal: ctl.signal, ...(ask === true ? { noDataMs: ASK_MS } : {}) });
+    if (opening.get(id) === ctl) opening.delete(id);
     if (!result.ok || !session || e.sender.isDestroyed()) {
       await session?.stop();
       port1.close(); port2.close();

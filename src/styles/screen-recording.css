@@ -71,7 +71,7 @@
 @media (max-width: 640px) {
   .rec-toolbar { padding: 8px; gap: 4px; }
   .rec-toolbar .rec-stop { padding: 8px 14px; }
-  .rec-toolbar .rec-stop-long, .rec-toolbar .lvl { display: none; }
+  .rec-toolbar .rec-stop-long, .rec-toolbar > .lvl { display: none; }
   .rec-toolbar .rec-stop-short { display: inline; }
   .pc-sheet .pc-quote { flex-direction: column; align-items: stretch; }
   .pc-sheet .pc-quote .btn { align-self: flex-start; }
@@ -85,3 +85,55 @@
   .rec-toolbar:has(.rec-auto:not([hidden])) { flex-wrap: wrap; }
   .rec-toolbar:has(.rec-auto:not([hidden])) .rec-stop { margin-left: auto; }
 }
+
+/* ---------- Bạn và Người khác (#284, #285): recording/sources.ts ---------- */
+.rec-meter { display: inline-flex; align-items: center; gap: 6px; flex: none; padding: 3px 10px 3px 6px; border: 1.5px solid var(--outline); border-radius: 999px; background: var(--brand-soft); color: var(--ink); font-size: var(--t-meta, 13px); font-weight: 700; line-height: 1.4; white-space: nowrap; }
+.rec-meter.is-sys { background: var(--sky-soft); }
+.rec-meter .lvl { height: 16px; }
+.lvl[data-ch] i, .rec-meter .lvl i { background: var(--brand); }
+.lvl[data-ch="sys"] i, .rec-meter.is-sys .lvl i { background: var(--ink-2); }
+.rec-meter.is-sys.is-quiet { background: var(--surface-2); color: var(--ink-2); font-weight: 600; }
+.rec-meter.is-sys.is-quiet .lvl i { background: var(--ink-3); }
+.rec-levels { display: inline-flex; align-items: center; gap: var(--g1, 8px); min-width: 0; }
+.rec-levels .badge { white-space: nowrap; }
+/* Thanh hẹp: hai thanh mức âm xuống hàng riêng dưới thanh, mọi nút của thanh giữ đủ chỗ */
+.rec-under { container: rec-under / inline-size; }
+.rec-under > .rec-levels { display: none; flex-wrap: wrap; }
+.rec-under > .rec-after { margin-top: var(--g1, 8px); }
+@container rec-bar (max-width: 760px) { .rec-levels.is-bar { display: none; } }
+@container rec-under (max-width: 760px) { .rec-under > .rec-levels { display: flex; } }
+.other-warn { display: flex; align-items: center; gap: var(--s2); padding: var(--s1) var(--s1) var(--s1) var(--s4); border: 1.5px solid var(--outline); border-radius: var(--r-ctl); background: var(--sun-soft); color: var(--ink); }
+.other-warn > .icon { flex: none; }
+.rec-levels.is-under + .other-warn.is-pane { margin-top: 0; }
+@container rec-under (max-width: 760px) { .rec-levels.is-under + .other-warn.is-pane { margin-top: 12px; } }
+.other-warn.is-bar { position: fixed; left: 50%; bottom: calc(var(--s5) + var(--safe-b) + 72px); transform: translateX(-50%); z-index: 50; width: min(560px, calc(100vw - 32px)); margin: 0; box-shadow: var(--hard-overlay); }
+@media (max-width: 767px) { .other-warn.is-bar { bottom: calc(var(--bottom-h) + var(--s3) + var(--safe-b) + 72px); } }
+@media (min-width: 768px) { .recbar:has(.rb-solo) { width: min(700px, calc(100vw - 32px)); } .recbar .rb-solo { white-space: nowrap; } }
+.recbar .rb-solo { font-family: var(--font-body, inherit); font-size: var(--fs-xs); color: var(--ink-2); }
+/* Dòng trong ghi chú: bản ghi chỉ có giọng người dùng */
+.t-only-you { display: flex; align-items: center; gap: var(--s2); padding: var(--s2) var(--g2, 16px); background: var(--sun-soft); color: var(--ink); font-size: var(--t-meta, 13px); }
+.t-only-you > .icon { flex: none; }
+
+/* ---------- Tờ xin quyền âm thanh hệ thống ---------- */
+.modal.is-sys-sheet { width: min(480px, calc(100vw - 32px)); }
+.modal.is-sys-sheet .modal-foot .btn-ghost { margin-right: auto; }
+.sys-sheet { display: grid; gap: var(--g2, 16px); }
+.sys-sheet p { margin: 0; }
+.sys-sheet-pic { display: flex; justify-content: center; gap: var(--g1, 8px); }
+.sys-sheet-pic .lvl i:nth-child(1) { transform: scaleY(.4); } .sys-sheet-pic .lvl i:nth-child(2) { transform: scaleY(.9); } .sys-sheet-pic .lvl i:nth-child(3) { transform: scaleY(.6); } .sys-sheet-pic .lvl i:nth-child(4) { transform: scaleY(1); } .sys-sheet-pic .lvl i:nth-child(5) { transform: scaleY(.5); }
+.sys-sheet-pic .is-quiet .lvl i { transform: scaleY(.15); }
+.sys-sheet-row { display: flex; align-items: center; justify-content: space-between; gap: var(--g1, 8px); padding: 12px var(--g2, 16px); border: 1px dashed var(--line-strong); border-radius: var(--r-ctl); }
+
+/* ---------- Cài đặt › Ghi âm: Ghi thử 10 giây ---------- */
+.sound-test { display: inline-flex; align-items: center; gap: 12px; }
+.sound-test-meters { display: grid; grid-template-columns: auto auto; align-items: center; gap: 4px 12px; }
+.sound-test-meters .small { white-space: nowrap; }
+.sound-test-meters .mic-meter { height: 18px; gap: 3px; }
+.sound-test-meters .mic-meter i { width: 6px; border-width: 1px; }
+.sound-test-meters [data-test-ch="sys"] i { background: var(--ink-2); }
+.sound-test .btn, #mic-status .badge, #sys-status .badge, #sys-status .btn, #cap-tab .btn { white-space: nowrap; flex: none; }
+@media (max-width: 480px) { .sound-test { flex-wrap: wrap; } }
+@media (min-width: 641px) { .od-row:has(> #mic-status) { flex-wrap: nowrap; } }
+#mic-status { flex: none; }
+/* Thanh nổi ở cửa sổ hẹp: đồng hồ và nút cần chỗ trước thanh mức âm */
+@media (max-width: 480px) { .recbar:has(.lvl[data-ch="sys"]) .lvl, .recbar:has(.rb-solo) .lvl { display: none; } }

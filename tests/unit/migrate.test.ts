@@ -190,6 +190,39 @@ describe('data/migrate', () => {
     });
   });
 
+  describe('v12 → v13 (#284): Chỉ micro mặc định cũ đổi sang Micro và âm thanh máy', () => {
+    const os = (platform: string) => { (window as any).tawny = { platform }; };
+    afterEach(() => { delete (window as any).tawny; });
+    function v12(source: string, lastOk?: any) {
+      const s: any = migrate(clone(fresh())); s.schemaVersion = 12; Object.assign(s.settings.recording, { source, lastOk }); return s;
+    }
+    it.each(['darwin', 'win32'])('%s: mic chưa chọn trong hộp kiểm tra thì đổi', platform => {
+      os(platform);
+      expect(migrate(v12('mic')).settings.recording!.source).toBe('mic-tab');
+      expect(migrate(v12('mic', { micId: 'default', source: 'mic-tab', at: 1 })).settings.recording!.source).toBe('mic-tab');
+    });
+    it('đã bắt đầu ghi bằng Chỉ micro ở hộp kiểm tra thì giữ', () => {
+      os('darwin');
+      expect(migrate(v12('mic', { micId: 'default', source: 'mic', at: 1 })).settings.recording!.source).toBe('mic');
+    });
+    it('chạy đúng một lần: đổi lại Chỉ micro sau đó thì giữ', () => {
+      os('darwin');
+      const s: any = migrate(v12('mic')); s.settings.recording.source = 'mic';
+      expect(migrate(s).settings.recording!.source).toBe('mic');
+    });
+    it('bản web và Linux giữ mic', () => {
+      expect(migrate(v12('mic')).settings.recording!.source).toBe('mic');
+      os('linux');
+      expect(migrate(v12('mic')).settings.recording!.source).toBe('mic');
+    });
+    it('cài mới: macOS, Windows mic-tab; web, Linux mic', () => {
+      expect(defaultRecCfg().source).toBe('mic');
+      os('linux'); expect(defaultRecCfg().source).toBe('mic');
+      os('win32'); expect(defaultRecCfg().source).toBe('mic-tab');
+      os('darwin'); expect(defaultRecCfg().source).toBe('mic-tab');
+    });
+  });
+
   describe('v9 → v10 (#155): bỏ settings.integrations của prototype', () => {
     it('dữ liệu cũ có integrations thì bỏ, cài đặt khác giữ nguyên', () => {
       const s: any = migrate(clone(fresh())); s.schemaVersion = 9;

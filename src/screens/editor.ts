@@ -38,6 +38,7 @@ import { noteFolderItems } from './folders';
 import { tagClusterHtml } from './tags';
 import { langCode } from '../transcript/whisper-lang';
 import { micWarnHtml } from '../recording/mic-warn';
+import { otherWarnHtml, recSourcesHtml } from '../recording/sources';
 import { t } from '../i18n';
 import { docHtml, docTabButton } from '../docs/view';
 import { autoShotAvailable, autoShotButtonHtml, autoShotOn } from '../media/auto-shot';
@@ -197,7 +198,9 @@ export function versionMenu(noteId, btn: HTMLElement) {
    Mẫu, Hỏi, Xuất, … và Tóm tắt không hiện trong lúc ghi; dừng ghi là hiện lại (một dòng mờ nói vậy).
    Chụp và quay màn hình nằm trong menu "+"; đang quay clip thì nút Dừng quay hiện ngay trên thanh (media/view.ts clipButton). */
 function recToolbarHtml(n) {
-  const lvl = `<span class="lvl ${rec.mode === 'sample' ? 'is-sim' : ''}" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span>`;
+  // Ghi thật: thanh mức âm Bạn, Người khác hoặc "Chỉ ghi giọng bạn" (#284); cửa sổ hẹp thì nằm ở hàng dưới thanh
+  const real = rec.mode === 'real';
+  const lvl = real ? recSourcesHtml('bar') : '<span class="lvl is-sim" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span>';
   const clip = clipActive(n.id);
   return `<div class="toolbar rec-toolbar" role="toolbar" aria-label="${t('editor.toolbar')}">
         <span class="rec-timer ${rec.paused ? 'is-paused' : ''}" aria-live="off"><span class="rec-dot"></span><span data-rec-timer>${fmtTimer(rec.seconds)}</span></span>${lvl}${rec.mode === 'sample' ? `<span class="badge badge-later">${t('editor.rec.sample')}</span>` : ''}
@@ -210,7 +213,7 @@ function recToolbarHtml(n) {
         <button class="btn btn-icon btn-sm" data-action="rec-toggle-pause" aria-label="${rec.paused ? t('shell.recbar.resume') : t('shell.recbar.pause')}">${icon(rec.paused ? 'play' : 'pause', 'icon icon-sm')}</button>
         <button class="btn btn-danger rec-stop" data-action="rec-stop" aria-label="${t('editor.rec.stop')}">${icon('stop', 'icon icon-sm')}<span class="rec-stop-long">${t('editor.rec.stop')}</span><span class="rec-stop-short">${t('shell.recbar.stop')}</span></button>
       </div>
-      <p class="small muted rec-after">${t('editor.rec.after')}</p>`;
+      <div class="rec-under">${real ? recSourcesHtml('under') + otherWarnHtml('pane') : ''}<p class="small muted rec-after">${t('editor.rec.after')}</p></div>`;
 }
 /** Menu "+" của thanh ghi âm: chụp và quay màn hình (hành động media-shot, media-clip ở events/content.ts) */
 export function recCaptureMenu(noteId, btn: HTMLElement) {
@@ -221,11 +224,10 @@ export function recCaptureMenu(noteId, btn: HTMLElement) {
     ...(autoShotAvailable() ? [{ label: t(autoShotOn() ? 'media.auto.stop' : 'media.auto.start'), icon: autoShotOn() ? 'stop' : 'template', action: 'media-auto', data }] : []),
   ], { label: t('editor.rec.capture') });
 }
-/** Nguồn thu và bộ chép lời của bản ghi đang chạy, cho dòng meta dưới tiêu đề (#187): "Chỉ micro · whisper.cpp" */
+/** Bộ chép lời của bản ghi đang chạy, cho dòng meta trên đầu trang (#187). Nguồn thu hiện trên thanh ghi (#284). */
 function recSourceMeta(n): string[] {
-  const src = rec.mode === 'real' ? (rec.mixed ? (isDesktop() ? t('recording.pre.micSystem') : t('recording.pre.micTab')) : t('recording.pre.micOnly')) : '';
   const info = tSourceInfo(n);
-  return [src, info ? esc(info.label) : ''];
+  return [info ? esc(info.label) : ''];
 }
 /** Dấu chấm sau tên ghi chú trong câu chào của Hỏi đáp: tên đã kết thúc bằng dấu câu thì không thêm (#236, "planning!.") */
 export function endDot(title: string) { return /[.!?…]$/.test(String(title || '').trim()) ? '' : '.'; }
@@ -244,7 +246,7 @@ export function transcriptPaneHtml(n) {
   const chat = isRec ? '' : `<button class="btn btn-icon btn-sm btn-ghost" data-action="toggle-chat" data-note="${esc(n.id)}" aria-pressed="false" aria-keyshortcuts="C" aria-label="${t('editor.askMeeting')}" title="${t('editor.askMeeting')} (C)">${icon('chat', 'icon icon-sm')}</button>`;
   // Đang ghi và lời thoại hiện ngay (nhận dạng trình duyệt, whisper trực tiếp, lời thoại mẫu): "Lời thoại · Trực tiếp" (#187)
   const liveTag = isRec && !(n.tsource === 'whisper-pending' && !liveOn()) ? `<span class="small muted t-live-tag">${t('editor.t.liveTag')}</span>` : '';
-  return `<div class="pane-head"><h2>${t('editor.t.heading')}</h2>${liveTag}${n.transcript.length ? `${isRec ? `<span class="small muted od-nowrap t-count">${t('editor.t.count', { count: n.transcript.length })}</span>` : ''}<button class="btn btn-icon btn-sm btn-ghost" data-action="t-find-open" data-note="${esc(n.id)}" aria-label="${t('transcript.find.open')}" aria-keyshortcuts="${IS_MAC ? 'Meta+F' : 'Control+F'}" aria-expanded="${ui.tBar && ui.tBar.id === n.id ? 'true' : 'false'}" aria-controls="t-find">${icon('search', 'icon icon-sm')}</button><button class="btn btn-icon btn-sm btn-ghost" data-action="copy-transcript" data-note="${esc(n.id)}" aria-label="${t('editor.t.copy')}">${icon('copy', 'icon icon-sm')}</button>` : ''}${chat}</div>${findBarHtml(n)}${isRec ? micWarnHtml('pane') : ''}${audioStripHtml(n)}${tSourceHtml(n)}${isRec ? '' : marksHtml(n)}<div class="pane-body" id="transcript-body">${body}</div>`;
+  return `<div class="pane-head"><h2>${t('editor.t.heading')}</h2>${liveTag}${n.transcript.length ? `${isRec ? `<span class="small muted od-nowrap t-count">${t('editor.t.count', { count: n.transcript.length })}</span>` : ''}<button class="btn btn-icon btn-sm btn-ghost" data-action="t-find-open" data-note="${esc(n.id)}" aria-label="${t('transcript.find.open')}" aria-keyshortcuts="${IS_MAC ? 'Meta+F' : 'Control+F'}" aria-expanded="${ui.tBar && ui.tBar.id === n.id ? 'true' : 'false'}" aria-controls="t-find">${icon('search', 'icon icon-sm')}</button><button class="btn btn-icon btn-sm btn-ghost" data-action="copy-transcript" data-note="${esc(n.id)}" aria-label="${t('editor.t.copy')}">${icon('copy', 'icon icon-sm')}</button>` : ''}${chat}</div>${findBarHtml(n)}${isRec ? micWarnHtml('pane') : ''}${audioStripHtml(n)}${isRec ? '' : onlyYouHtml(n)}${tSourceHtml(n)}${isRec ? '' : marksHtml(n)}<div class="pane-body" id="transcript-body">${body}</div>`;
 }
 /* Thanh tìm và thay của lời thoại (#153, transcript/edit.ts) */
 function findBarHtml(n) {
@@ -379,6 +381,8 @@ function tSourceInfo(n) {
     : n.tsource === 'model-sample' ? [icon('sparkles', 'icon icon-sm'), sttLabel(), t('editor.src.sample'), 'badge-later'] : [icon('notes', 'icon icon-sm'), t('editor.src.builtIn'), '', 'badge-later']; // "Dữ liệu mẫu có sẵn" đã nói là mẫu (#186)
   return { icon: src[0], label: src[1], where: src[2], cls: src[3], live };
 }
+/** Bản ghi thiếu giọng người khác vì chưa có quyền hay máy không thu được (#284) */
+function onlyYouHtml(n) { return n.audio && n.audio.micOnly ? `<div class="t-only-you" data-audio-only-you>${icon('info', 'icon icon-sm')}<span>${t('recording.other.noteLine')}</span></div>` : ''; }
 function tSourceHtml(n) {
   const s = tSourceInfo(n); if (!s) return '';
   // Đang ghi: nguồn và bộ chép lời nằm ở dòng meta trên đầu trang (#187), panel lời thoại chỉ có dòng trực tiếp

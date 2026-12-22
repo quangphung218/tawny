@@ -121,6 +121,11 @@ contextBridge.exposeInMainWorld('tawny', {
     openMicSettings: (): Promise<boolean> => ipcRenderer.invoke('tawny:open-mic-settings'),
     openSoundSettings: (): Promise<boolean> => ipcRenderer.invoke('tawny:open-sound-settings'),
   } : {}),
+  // Quyền thu âm thanh hệ thống của macOS và trạng thái quyền micro (#284)
+  ...(IS_MAC ? {
+    openSysAudioSettings: (): Promise<boolean> => ipcRenderer.invoke('tawny:open-sysaudio-settings'),
+    micAccess: (): Promise<string> => ipcRenderer.invoke('tawny:mic-access'),
+  } : {}),
   // Ngôn ngữ giao diện cho menubar, popup họp và hộp thoại của tiến trình chính (electron/i18n.ts)
   locale: { set: (l: 'en' | 'vi') => ipcRenderer.send('tawny:set-locale', l) },
   // Gọi server AI trên máy qua tiến trình chính (net.fetch), không vướng CORS. Thân trả về gửi dần qua onBody.
@@ -170,9 +175,10 @@ contextBridge.exposeInMainWorld('tawny', {
   // Âm thanh của máy qua tawny-helper (Core Audio tap). start trả { ok, sampleRate } hoặc { ok:false, kind }; port tới qua onPort.
   ...(IS_MAC ? { sysAudio: {
     probe: () => ipcRenderer.invoke('tawny:sysaudio-probe'),
-    start(onPort: NonNullable<typeof sysAudioOnPort>) {
+    // ask: mở để macOS hỏi quyền, chờ lâu hơn (#284)
+    start(onPort: NonNullable<typeof sysAudioOnPort>, ask = false) {
       sysAudioOnPort = onPort;
-      return ipcRenderer.invoke('tawny:sysaudio-start');
+      return ipcRenderer.invoke('tawny:sysaudio-start', ask);
     },
     stop() {
       sysAudioOnPort = null;

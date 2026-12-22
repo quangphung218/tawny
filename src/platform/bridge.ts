@@ -40,6 +40,8 @@ export type CliLlmResult =
     nodata: helper chạy mà 2 giây không có dữ liệu. */
 export type SysAudioKind = 'missing' | 'permission' | 'unsupported' | 'nodata' | 'error';
 export type SysAudioResult = { ok: true; sampleRate: number } | { ok: false; kind: SysAudioKind };
+/** Kết quả thử quyền (#284). prompt: chưa hỏi, không đọc được, hoặc helper cũ không báo. Bị từ chối là kind permission. */
+export type SysAudioProbe = { ok: true; permission?: 'granted' | 'prompt' } | { ok: false; kind: SysAudioKind };
 /** Tin trên port: mẩu PCM float32 mono ~100 ms, hoặc helper chết giữa chừng. */
 export type SysAudioMessage = { pcm: ArrayBuffer } | { ended: true };
 export interface SysAudioPort {
@@ -168,6 +170,10 @@ export interface TawnyBridge {
   openMicSettings?(): Promise<boolean>;
   /** Mở mục Âm thanh của hệ điều hành (macOS, Windows) khi micro gửi im lặng lúc ghi (#67) */
   openSoundSettings?(): Promise<boolean>;
+  /** Mở mục Ghi màn hình và âm thanh hệ thống của macOS (#284) */
+  openSysAudioSettings?(): Promise<boolean>;
+  /** Quyền micro theo macOS: 'granted' | 'not-determined' | 'denied' | 'restricted' | 'unknown' (#284) */
+  micAccess?(): Promise<string>;
   http?: {
     /** Gọi bằng net.fetch ở tiến trình chính. `id` do renderer đặt, dùng để huỷ và nhận thân trả về. */
     fetch: (id: number, req: BridgeHttpRequest, onBody: (ev: BridgeHttpBody) => void) => Promise<BridgeHttpHead>;
@@ -206,9 +212,9 @@ export interface TawnyBridge {
   notes?: NotesBridge;
   sysAudio?: {
     /** Thử tạo tap rồi xoá ngay, kiểm quyền thu âm thanh hệ thống */
-    probe(): Promise<{ ok: true } | { ok: false; kind: SysAudioKind }>;
+    probe(): Promise<SysAudioProbe>;
     /** Chạy helper; khi có dữ liệu thì port tới qua onPort trước hoặc ngay sau khi Promise trả về */
-    start(onPort: (port: SysAudioPort) => void): Promise<SysAudioResult>;
+    start(onPort: (port: SysAudioPort) => void, ask?: boolean): Promise<SysAudioResult>;
     /** Dừng helper (SIGTERM, quá 2 giây thì SIGKILL) và đóng port */
     stop(): Promise<void>;
   };

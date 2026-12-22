@@ -168,8 +168,11 @@ final class AudioTap {
 
   static var excludedPIDs: [pid_t] { [getpid(), getppid()].filter { $0 > 1 } }
 
-  /** --probe: tạo thử tap và aggregate device rồi xoá ngay, kiểm quyền. Luôn in đúng 1 dòng JSON, thoát 0. */
+  /** --probe: kiểm quyền, tạo thử tap và aggregate device rồi xoá ngay. Luôn in đúng 1 dòng JSON, thoát 0.
+      permission: granted khi macOS đã cho phép; prompt khi chưa hỏi hoặc không đọc được quyền (#284). Bị từ chối là kind permission. */
   static func probe() -> Int32 {
+    let permission = capturePermission()
+    if permission == .denied { emit(stdout: ["ok": false, "kind": "permission", "detail": PERMISSION_DENIED]); return 0 }
     do {
       let tap = try AudioTap(excluding: excludedPIDs)
       tap.destroy()
@@ -178,8 +181,7 @@ final class AudioTap {
     } catch {
       emit(stdout: ["ok": false, "kind": "error", "detail": "\(error)"]); return 0
     }
-    if capturePermission() == .denied { emit(stdout: ["ok": false, "kind": "permission", "detail": PERMISSION_DENIED]); return 0 }
-    emit(stdout: ["ok": true])
+    emit(stdout: ["ok": true, "permission": permission == .authorized ? "granted" : "prompt"])
     return 0
   }
 

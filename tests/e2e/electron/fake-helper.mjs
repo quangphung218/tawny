@@ -1,11 +1,13 @@
 #!/usr/bin/env node
 /* tawny-helper giả cho test (TAWNY_HELPER trỏ tới file này): nhận lệnh con như native/tawny-helper.
-   FAKE_HELPER_MODE=permission|unsupported|die-after-2s|silent|cal-denied để giả lỗi, mic-users để giả Zoom bật micro, other-after-2s để kênh máy im 2 giây đầu;
+   FAKE_HELPER_MODE=permission|prompt|unsupported|die-after-2s|nodata|silent|cal-denied để giả lỗi (nodata: không gửi mẫu nào, silent: gửi mẫu 0), mic-users để giả Zoom bật micro, other-after-2s để kênh máy im 2 giây đầu;
+   FAKE_SYSAUDIO_FILE: file chứa granted|prompt|permission|silent|tone, đọc lại mỗi lần chạy và trong lúc thu, để test đổi quyền hay tắt tiếng giữa chừng (#284);
    ghi pid vào $FAKE_HELPER_PIDS để test kiểm không còn tiến trình mồ côi.
    decode (#224): FAKE_DECODE_MODE (hoặc nội dung file $FAKE_DECODE_MODE_FILE)=slow|crash|unsupported|no-audio, FAKE_DECODE_SECONDS (mặc định 65), FAKE_DECODE_MS (slow: tổng thời gian). */
 import { appendFileSync, closeSync, openSync, readFileSync, statSync, writeFileSync, writeSync } from 'node:fs';
 
 const MODE = process.env.FAKE_HELPER_MODE || '';
+const sysMode = () => { try { return readFileSync(process.env.FAKE_SYSAUDIO_FILE || '', 'utf8').trim() || MODE; } catch { return MODE; } };
 const RATE = 48000;
 const PERMISSION_DETAIL = 'macOS chưa cho phép thu âm thanh hệ thống';
 const UNSUPPORTED_DETAIL = 'Core Audio tap cần macOS 14.2 trở lên';
@@ -22,10 +24,11 @@ function exitOnStop() {
 
 /** audio-tap: sóng sin 440 Hz float32 LE mono 48 kHz, từng khối 20 ms như IOProc. other-after-2s: 2 giây đầu là im lặng (mẫu 0) */
 function audioTap(args) {
-  const fail = MODE === 'permission' ? { kind: 'permission', detail: PERMISSION_DETAIL }
-    : MODE === 'unsupported' ? { kind: 'unsupported', detail: UNSUPPORTED_DETAIL } : null;
+  const mode = sysMode();
+  const fail = mode === 'permission' ? { kind: 'permission', detail: PERMISSION_DETAIL }
+    : mode === 'unsupported' ? { kind: 'unsupported', detail: UNSUPPORTED_DETAIL } : null;
   if (args.includes('--probe')) {
-    process.stdout.write(line(fail ? { ok: false, ...fail } : { ok: true }));
+    process.stdout.write(line(fail ? { ok: false, ...fail } : { ok: true, permission: mode === 'prompt' ? 'prompt' : 'granted' }));
     return;
   }
   if (process.env.FAKE_HELPER_PIDS) appendFileSync(process.env.FAKE_HELPER_PIDS, process.pid + '\n');
@@ -36,14 +39,16 @@ function audioTap(args) {
   exitOnStop();
   process.stdout.on('error', () => process.exit(0));
   process.stderr.write(line({ event: 'started', sampleRate: RATE }));
-  if (MODE === 'silent') return;
+  if (mode === 'nodata') return;
   if (MODE === 'die-after-2s') setTimeout(() => process.exit(1), 2000);
   const block = RATE / 50;
   const quiet = MODE === 'other-after-2s' ? 2 * RATE : 0;
-  let n = 0;
+  let n = 0; let mute = mode === 'silent' || mode === 'prompt';
+  // silent, prompt: macOS gửi mẫu 0
+  if (process.env.FAKE_SYSAUDIO_FILE) setInterval(() => { mute = ['silent', 'prompt'].includes(sysMode()); }, 200);
   setInterval(() => {
     const buf = Buffer.alloc(block * 4);
-    for (let i = 0; i < block; i++, n++) buf.writeFloatLE(n < quiet ? 0 : 0.5 * Math.sin(2 * Math.PI * 440 * n / RATE), i * 4);
+    for (let i = 0; i < block; i++, n++) buf.writeFloatLE(mute || n < quiet ? 0 : 0.5 * Math.sin(2 * Math.PI * 440 * n / RATE), i * 4);
     process.stdout.write(buf);
   }, 20);
 }
