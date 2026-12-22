@@ -154,10 +154,11 @@ const HEAD_FLAGS = constants.O_RDONLY | (constants.O_NOFOLLOW || 0);
 function parseHead(head: string): Head {
   if (!head.startsWith('---')) return NO_HEAD;
   const end = head.indexOf('\n---', 3); const fm = end < 0 ? head : head.slice(0, end);
-  const id = /^tawny_id:\s*"([^"\n]+)"\s*$/m.exec(fm);
+  // Trình soạn YAML (mục thuộc tính của Obsidian…) có thể bỏ dấu nháy hay đổi sang nháy đơn
+  const id = /^tawny_id:\s*(?:"([^"\n]+)"|'([^'\n]+)'|([^\s"'#]+))\s*$/m.exec(fm);
   // Giá trị do frontMatter() (src/export/md-folder.ts) ghi bằng JSON.stringify
   const str = (k: string) => { const m = new RegExp(`^${k}:\\s*(".*")\\s*$`, 'm').exec(fm); try { return m ? String(JSON.parse(m[1])) : ''; } catch { return ''; } };
-  return { id: id ? id[1] : '', title: str('title'), date: str('date') };
+  return { id: id ? id[1] || id[2] || id[3] : '', title: str('title'), date: str('date') };
 }
 /** Lỗi đọc: file vừa mất hay là symlink thì coi như không có front matter; lỗi khác (không có quyền, lỗi đĩa) thì null */
 const headError = (e: unknown) => (['ENOENT', 'ELOOP'].includes((e as NodeJS.ErrnoException)?.code || '') ? NO_HEAD : null);
@@ -210,12 +211,13 @@ function linkAssets(content: string, rel: string, assets: { name: string }[] = [
   return up ? assets.reduce((c, a) => c.split(`](${ASSETS}/${a.name})`).join(`](${up}${ASSETS}/${a.name})`), content) : content;
 }
 
-/** Kết quả một lần quét. files: `tawny_id` → các file có id đó. ids: key(đường dẫn) → id. unread: có thư mục hay file không đọc được. */
-interface Scan { files: Map<string, string[]>; ids: Map<string, string>; unread: boolean }
+/** Kết quả một lần quét. files: `tawny_id` → các file có id đó. ids: key(đường dẫn) → id. unread: có thư mục hay file không đọc được.
+    cut: còn phần chưa xét vì chạm SCAN_LIMITS. */
+interface Scan { files: Map<string, string[]>; ids: Map<string, string>; unread: boolean; cut: boolean }
 /** Quét các file .md dưới root; deep: cả thư mục con. Theo chiều rộng, nên chạm SCAN_LIMITS thì file ở gần gốc đã được xét.
     Yield đường dẫn của file cần đọc front matter ('' với mục khác), nhận lại front matter đó: sync đọc async, wipe đọc đồng bộ. */
 function* walk(root: string, deep: boolean): Generator<string, Scan, Head | null> {
-  const out: Scan = { files: new Map(), ids: new Map(), unread: false };
+  const out: Scan = { files: new Map(), ids: new Map(), unread: false, cut: false };
   const dirs = ['']; let left = SCAN_LIMITS.entries;
   for (let d = 0; d < dirs.length; d++) {
     // Thư mục có thể vừa bị thay bằng symlink sau khi liệt kê
@@ -223,11 +225,11 @@ function* walk(root: string, deep: boolean): Generator<string, Scan, Head | null
     let list: Dirent[] = [];
     try { list = readdirSync(path.join(root, dirs[d]), { withFileTypes: true }); } catch (e) { if (!headError(e)) out.unread = true; }
     for (const x of list) {
-      if (--left < 0) return out;
+      if (--left < 0) { out.cut = true; return out; }
       // Thư mục ẩn: .obsidian, .git, .trash. Symlink: isDirectory() và isFile() đều false
       const rel = dirs[d] + x.name; const hidden = x.name.startsWith('.');
       const md = !hidden && x.isFile() && /\.md$/i.test(x.name);
-      if (deep && !hidden && x.isDirectory() && rel.split('/').length <= SCAN_LIMITS.depth) dirs.push(`${rel}/`);
+      if (deep && !hidden && x.isDirectory()) { if (rel.split('/').length <= SCAN_LIMITS.depth) dirs.push(`${rel}/`); else out.cut = true; }
       const head = yield md ? rel : '';
       if (!md) continue;
       if (!head) { out.unread = true; continue; }
@@ -236,33 +238,35 @@ function* walk(root: string, deep: boolean): Generator<string, Scan, Head | null
   }
   return out;
 }
-/** File ở chỗ của mục e mang id của ghi chú khác (người dùng đổi tên file khác thành tên này) */
-function otherId(root: string, id: string, e: MdEntry): string {
-  const at = statIn(root, e.name)?.isFile() ? idOfFile(path.join(root, e.name)) : '';
-  return at === id ? '' : at;
+/** File ở chỗ của mục e. foreign: mang id của ghi chú khác (người dùng đổi tên file khác thành tên này). noId: không có tawny_id, là file
+    riêng của người dùng hay file Tawny đã bị xoá front matter. Không đọc được thì coi là own: lần ghi sẽ báo lỗi. */
+type Slot = 'own' | 'missing' | 'foreign' | 'noId';
+function slotOf(root: string, id: string, e: MdEntry): Slot {
+  if (!statIn(root, e.name)?.isFile()) return 'missing';
+  const h = headOf(path.join(root, e.name));
+  return !h || h.id === id ? 'own' : h.id ? 'foreign' : 'noId';
 }
-/** File ở chỗ của mục e đọc được và không có tawny_id: file của người dùng mang tên này, hay file Tawny đã bị xoá front matter */
-const noId = (root: string, e: MdEntry) => !!statIn(root, e.name)?.isFile() && headOf(path.join(root, e.name))?.id === '';
-/** Sửa chỉ mục theo kết quả quét: mục mất file, hay chỗ của nó là file của ghi chú khác hay file không có id, thì trỏ tới file mang đúng id
-    (chưa thuộc mục nào). Trả id → tên cũ của các mục đã sửa, và id các mục không tìm thấy file. File không có id mà không có file nào khác
-    mang id đó: vẫn là file của mục (người dùng đã xoá front matter). */
-function relocate(root: string, files: Record<string, MdEntry>, scan: Scan, baseOf: (id: string) => string): { moved: Map<string, string>; lost: string[] } {
-  const plain = new Set(Object.keys(files).filter(id => files[id].hash && !scan.ids.has(key(files[id].name)) && noId(root, files[id])));
-  const away = Object.keys(files).filter(id => {
-    const e = files[id]; const at = scan.ids.get(key(e.name));
-    return plain.has(id) || (e.hash && !statIn(root, e.name)?.isFile()) || (at && at !== id && otherId(root, id, e));
-  });
+/** Sửa chỉ mục theo kết quả quét: mục mà file ở chỗ của nó không phải own thì trỏ tới file mang đúng id (chưa thuộc mục nào).
+    moved: id → tên cũ của các mục đã sửa. lost: các mục không tìm thấy file. noId: các mục cũng không tìm thấy, mà ở chỗ cũ có file không id. */
+function relocate(root: string, files: Record<string, MdEntry>, scan: Scan, baseOf: (id: string) => string): { moved: Map<string, string>; lost: string[]; noId: string[] } {
+  const slots = new Map<string, Slot>();
+  for (const [id, e] of Object.entries(files)) {
+    if (scan.ids.get(key(e.name)) === id && statIn(root, e.name)?.isFile()) continue;
+    const slot = slotOf(root, id, e);
+    if (slot === 'foreign' || (e.hash && slot !== 'own')) slots.set(id, slot);
+  }
+  const away = [...slots.keys()], noId: string[] = [];
   const used = new Set(Object.keys(files).filter(id => !away.includes(id)).map(id => key(files[id].name)));
   const moved = new Map<string, string>(), lost: string[] = [];
   for (const id of away) {
     const e = files[id]; const old = baseName(e.name).normalize('NFC'); const same = (f: string) => f.normalize('NFC') === old;
     const name = byChoice((scan.files.get(id) || []).filter(f => !used.has(key(f)) && statIn(root, f)?.isFile()), same)[0];
-    if (!name) { if (!plain.has(id)) lost.push(id); continue; }
+    if (!name) { (slots.get(id) === 'noId' ? noId : lost).push(id); continue; }
     used.add(key(name)); moved.set(id, e.name);
     const pinned = same(baseName(name)) ? e.pinned : !nameFits(baseName(name), baseOf(id)) || undefined;
     files[id] = { name, hash: e.hash, ...(pinned ? { pinned: true as const } : {}) };
   }
-  return { moved, lost };
+  return { moved, lost, noId };
 }
 
 export class MdFolder {
@@ -425,21 +429,31 @@ export class MdFolder {
         chuyển). Sai, hay file không có id, thì quét và sửa mọi mục một lần (relocate). Hash rỗng là file chưa ghi lần nào, không cần tìm. */
     const verify = async (id: string) => {
       const e = s.files[id];
-      if (!e?.hash || (statIn(root, e.name)?.isFile() && (byId.get(id)?.hash === e.hash || (!otherId(root, id, e) && (settled || !noId(root, e)))))) return;
+      if (!e?.hash || (byId.get(id)?.hash === e.hash && statIn(root, e.name)?.isFile())) return;
+      const slot = slotOf(root, id, e);
+      if (slot === 'own' || (slot === 'noId' && settled)) return;
       if (settled) { unsure.add(id); return; }
       await landAll();
       const found = alive() ? (all ||= await scan(true)) : null;
       if (!found || !alive()) return;
       settled = true;
-      const { moved, lost: none } = relocate(root, s.files, found, x => { const n = byId.get(x); return n ? fileBase(n.date, n.title) : ''; });
+      const { moved, lost: none, noId } = relocate(root, s.files, found, x => { const n = byId.get(x); return n ? fileBase(n.date, n.title) : ''; });
       retake();
       for (const x of none) {
         const entry = s.files[x];
         if (found.unread) unsure.add(x);
         // Chỗ cũ là file của ghi chú khác: bỏ mục, ghi chú này lấy tên khác
-        else if (taken.get(key(entry.name)) !== x || otherId(root, x, entry)) { delete s.files[x]; const n = byId.get(x); if (n) redo.push(n); }
+        else if (taken.get(key(entry.name)) !== x || slotOf(root, x, entry) === 'foreign') { delete s.files[x]; const n = byId.get(x); if (n) redo.push(n); }
         // Người dùng đã xoá file: hash rỗng để lượt gửi nội dung ngay sau không quét lại
         else entry.hash = '';
+      }
+      for (const x of noId) {
+        const n = byId.get(x);
+        if (found.unread) unsure.add(x);
+        // Chưa xét hết thư mục nên không biết file này của ai: để yên, ghi chú lấy tên khác
+        else if (found.cut) { delete s.files[x]; if (n) redo.push(n); }
+        // Người dùng đã xoá front matter: vẫn là file của ghi chú. Sắp ghi lại thì hash rỗng để lượt gửi nội dung không quét lại
+        else if (n && n.hash !== s.files[x].hash) s.files[x].hash = '';
       }
       retake(); checkpoint();
       // Đổi thư mục: chỉ file có link ảnh mới phải ghi lại
@@ -578,13 +592,15 @@ export class MdFolder {
     if (s && root && deleteFiles) {
       const del = (dir: string, name: string) => { const p = path.join(dir, name); const st = lst(p); if (st && st.isFile()) { try { unlinkSync(p); n++; } catch { /* bỏ qua */ } } };
       // File đã đổi tên mà chưa có lần sync nào sau đó (#310): tìm theo tawny_id rồi mới xoá
-      const doubt = ([id, e]: [string, MdEntry]) => !!e.hash && (!statIn(root, e.name)?.isFile() || !!otherId(root, id, e) || noId(root, e));
+      const doubt = ([id, e]: [string, MdEntry]) => !!e.hash && slotOf(root, id, e) !== 'own';
+      // Chưa xét hết thư mục thì không xoá file không có id
+      let sure = true;
       if (Object.entries(s.files).some(doubt)) {
         const w = walk(root, true); let r = w.next(NO_HEAD);
         while (r.done !== true) r = w.next(r.value ? headOf(path.join(root, r.value)) : NO_HEAD);
-        relocate(root, s.files, r.value, () => '');
+        relocate(root, s.files, r.value, () => ''); sure = !r.value.unread && !r.value.cut;
       }
-      for (const [id, e] of Object.entries(s.files)) if (parentOk(root, e.name) && !otherId(root, id, e)) del(root, e.name);
+      for (const [id, e] of Object.entries(s.files)) { const slot = slotOf(root, id, e); if (slot === 'own' || (slot === 'noId' && sure)) del(root, e.name); }
       for (const [sub, list] of [[ASSETS, s.assets], [TRASH, s.trashed]] as const) {
         const d = path.join(root, sub); const st = lst(d);
         if (!st || !st.isDirectory() || st.isSymbolicLink()) continue;

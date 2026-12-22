@@ -276,6 +276,36 @@ describe('file của người dùng (không có tawny_id) mang tên cũ của fi
     expect(tree()).toEqual([A, `${D} Beta.md`, `${D} Gamma.md`].sort());
     expect(read(A)).toContain('mới'); expect(read(`${D} Beta.md`)).toContain('mới');
   });
+
+  it('file đã đổi tên bị trình soạn YAML bỏ dấu nháy ở tawny_id: vẫn tìm được', async () => {
+    await swap();
+    writeFileSync(at('P', 'a.md'), read('P', 'a.md').replace('tawny_id: "a"', 'tawny_id: a'));
+    await twoPass(three('mới'));
+    expect(read(A)).toBe('của tôi'); expect(read('P', 'a.md')).toContain('mới');
+  });
+
+  it.skipIf(process.getuid?.() === 0)('thư mục chứa file đã đổi tên không đọc được: báo failed, không ghi, không chuyển, không xoá file của người dùng', async () => {
+    await swap(); chmodSync(at('P'), 0);
+    try {
+      expect((await twoPass(three('mới'))).r2.failed).toEqual(['a']);
+      expect((await twoPass(three('mới').slice(1))).r1.failed).toEqual(['a']);
+      expect(read(A)).toBe('của tôi');
+      md.wipe(true); expect(read(A)).toBe('của tôi');
+    } finally { chmodSync(at('P'), 0o755); }
+  });
+
+  it.each(['depth', 'entries'] as const)('file đã đổi tên nằm ngoài giới hạn quét (%s): file của người dùng giữ nguyên, ghi chú ghi vào file khác', async k => {
+    await swap(); SCAN_LIMITS[k] = k === 'depth' ? 0 : 4;
+    const { r2 } = await twoPass(three('mới'));
+    expect(r2.failed).toEqual([]); expect(read(A)).toBe('của tôi');
+    expect(read(`${D} Alpha (2).md`)).toContain('mới');
+    expect((await twoPass(three('mới'))).r1).toMatchObject({ need: [], failed: [], renamed: [] });
+  });
+
+  it('ngoài giới hạn quét, Xoá toàn bộ: file của người dùng ở lại', async () => {
+    await swap(); SCAN_LIMITS.depth = 0;
+    md.wipe(true); expect(read(A)).toBe('của tôi');
+  });
 });
 
 describe('giới hạn quét và symlink', () => {
