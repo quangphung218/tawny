@@ -100,6 +100,8 @@ async function sweepMenus(page: Page) {
     const subs = page.locator('.menu[data-level="0"] > [aria-haspopup="menu"]:not([aria-disabled="true"])');
     for (let k = 0, n = await subs.count(); k < n; k++) {
       await subs.nth(k).click(); await scan(1);
+      // Ở 360 px menu con che mục cha: con trỏ đứng yên thì mục cha hiện lại dưới con trỏ sau Esc và mở lại menu con.
+      await page.mouse.move(0, 0);
       await page.keyboard.press('Escape'); await expect(page.locator('.menu[data-level="1"]')).toHaveCount(0);
     }
     await page.keyboard.press('Escape'); await expect(page.locator('.menu')).toHaveCount(0);
