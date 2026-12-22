@@ -56,7 +56,7 @@ import { allNotesFileName, noteMarkdown, slackText, summaryFileName, summaryHtml
 import { openShare } from '../export/share-dialog';
 import { NOTES_PAGE } from '../screens/notes';
 import { TASKS_PAGE } from '../screens/tasks';
-import { obName, obPolicyModal, obSetup, resetOnboarding } from '../screens/onboarding';
+import { obName, obPolicyModal, obSetup, holdDownload, resetOnboarding } from '../screens/onboarding';
 import { pickQuick, probeLocal, quickInUse, refreshQuick } from '../ai/quick-setup';
 import { downloadRecommended, importModel, modelAction } from '../desktop/whisper-models';
 import { cancelDiarizeModels, getDiarizeModels, importDiarizeModels } from '../desktop/diarize-models';
@@ -95,7 +95,7 @@ export function wipeAll(opts: { mdFiles?: boolean } = {}): Promise<boolean> {
   Object.keys(audioURLs).forEach(k => { URL.revokeObjectURL(audioURLs[k]); delete audioURLs[k]; });
   localStorage.removeItem(STORE_KEY); localStorage.removeItem(PENDING_KEY); dropDraft();
   // Onboarding bắt đầu lại ở màn chào: không giữ tên hay kết quả dò AI của lần trước
-  resetOnboarding();
+  resetOnboarding(); if (bridge()?.wipe) holdDownload(true);
   clearStoreIssue(); replaceState(migrate(blank())); save(); go('home'); render();
   // Lần viết lại Local Storage đang chạy (#136) không được ghi lại bản chụp cũ; file rescue do tawny:wipe xoá
   staleScrub();
@@ -110,7 +110,7 @@ export function wipeAll(opts: { mdFiles?: boolean } = {}): Promise<boolean> {
     .then(() => { AudioDB.forget(); MediaDB.forget(); return wipe(); })
     .then(ok => ok !== false, () => false)
     // Kho ghi chú dạng file (#160) cũng vừa bị xoá: lần lưu này ghi lại index (kho trống), lần mở sau không coi là mất kho
-    .then(ok => { AudioDB.forget(); MediaDB.forget(); notesDiskCleared(); save(); return ok; });
+    .then(ok => { AudioDB.forget(); MediaDB.forget(); notesDiskCleared(); save(); holdDownload(false); return ok; });
 }
 /** Nút hay ô của một việc đang hiện trên màn (dòng đang mờ dần ra thì không tính) */
 const taskControl = (action: string, note: string, i: number) => [...document.querySelectorAll<HTMLElement>('[data-action]')]
@@ -218,7 +218,7 @@ export function onClick(e) {
     // Huỷ lượt chép đang chạy nền của ghi chú này (#223: job không giữ thanh xử lý vẫn huỷ được)
     case 'whisper-cancel': if (noteId) void whisperCancel(noteId, { quiet: false }); break;
     case 'whisper-run': closeModal(true); whisperTranscribe(noteId, btn.dataset.lang ? { lang: btn.dataset.lang } : {}); break;
-    case 'note-lang': { const n = noteById(noteId); if (n) { stampLang(n); save(); render(); $('.audio-strip [data-action="whisper-run"]')?.focus(); } break; }
+    case 'note-lang': { const n = noteById(noteId); if (n) { stampLang(n); save(); render(); ($('.audio-strip [data-action="whisper-run"]') || $('[data-wait]'))?.focus(); } break; }
     case 'choice': pickChoice(btn.dataset.value); break;
     case 'policy-copy': copyText(policyText(), t('events.policy.copied')); break;
     case 'policy-download': download(t('events.file.policy') + '.txt', policyText(), 'text/plain'); toast(t('events.policy.downloading')); break;

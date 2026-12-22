@@ -34,7 +34,7 @@ export async function openScreen(page: Page, hash: string, o: OpenOpts) {
   }, [STORE_KEY, o.lang || '', o.prep || ''] as const);
   await page.goto('/' + hash);
   await page.reload();
-  await page.locator('#view .screen, #view .editor').first().waitFor();
+  await page.locator('#view .screen, #view .editor, #onboard-root .onboard-card').first().waitFor();
   await page.evaluate(() => document.fonts.ready);
   await settleView(page);
 }

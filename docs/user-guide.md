@@ -49,8 +49,9 @@ The app shows one welcome screen:
 
 1. Type your name in **Your name** (*Tên của bạn*). This is optional.
 2. Read the three main privacy points. To read the full policy, click **Read the full policy** (*Đọc chính sách đầy đủ*).
-3. Look at the two status cards: speech to text and AI for summaries. The app checks them for you.
-4. Click **Start using Tawny** (*Bắt đầu dùng Tawny*). This click means that you agree to the privacy policy.
+3. In **What language are your meetings in?** (*Bạn thường họp bằng tiếng gì?*), select the language of your meetings.
+4. Look at the two status cards: speech to text and AI for summaries. The app checks them for you. If there is no speech model, the app starts to download the recommended model (about 190 MB).
+5. Click **Start using Tawny** (*Bắt đầu dùng Tawny*). This click means that you agree to the privacy policy. You do not have to wait for the download.
 
 Test the microphone on the pre-recording check screen. Choose an AI model in AI models, or in the "No AI set up" dialog when you summarise for the first time.
 
@@ -109,8 +110,10 @@ The first time you turn on **Settings › Calendar and auto-detect › Mac calen
 
 Open **Settings › AI models** (*Cài đặt › Model AI*). The section has two rows, each with one status: **Transcription** (the speech model and the meeting language) and **Summary and Q&A**. To choose a provider or enter an address or API key, click **Change provider** (*Đổi nhà cung cấp*). The **AI models** page opens with two blocks. The **Settings** link at the top goes back.
 
-- **Speech to text:** whisper.cpp runs on your computer. The installer does not include a speech model. Download one model from the list one time. The recommended model is **small-q5_1** (about 190 MB). The Get started card on Home also offers it. The app uses the first model that you download immediately. You can pause and resume downloads. If you close Tawny during a download, the download continues when you open Tawny again. To change the balance of speed and quality, download a different model. Then click **Use this model**.
-  - You can record before the speech model download is complete. The note waits with the status "Waiting for speech model". The app makes the transcript automatically when the download is complete.
+- **Speech to text:** whisper.cpp runs on your computer. The installer does not include a speech model. The welcome screen downloads the recommended model, **small-q5_1** (about 190 MB). You can also download a model from the list. The app uses the first model that you download immediately. You can pause and resume downloads. If you close Tawny during a download, the download continues when you open Tawny again. To change the balance of speed and quality, download a different model. Then click **Use this model**.
+  - You can record before the speech model download is complete. The note has the status **Waiting for transcript** (*Chờ lời thoại*) and shows the download progress. When the download is complete, the app makes the transcript automatically.
+  - If the app receives no data for 15 seconds, the note tells you that the download stopped. When the connection is back, the app continues from the same point. To try immediately, click **Try again** (*Thử lại*).
+  - If the disk is full, make space on the disk. Then click **Try again**.
   - Tawny saves models in `~/Library/Application Support/Tawny/models/whisper`. Model sizes: tiny 75 MB, base 60 MB, small 190 MB, medium 540 MB, large-v3-turbo-q5_0 550 MB, large-v3-turbo 1.6 GB. To delete a model, click **Delete** in the list. If the model is in use, choose a different model first.
   - **No internet on this computer?** Do these steps:
     1. On a different computer, download the model file from the [whisper.cpp models page](https://huggingface.co/ggerganov/whisper.cpp/tree/main). An example is `ggml-small-q5_1.bin`.

@@ -84,6 +84,11 @@ textarea.title-input { display: block; resize: none; overflow: hidden; field-siz
 :where([data-ds="calm"]) .pane-side .t-source > .icon { display: none; }
 :where([data-ds="calm"]) .pane-side :is(.audio-strip, .t-lang, .marks) { background: transparent; }
 
+/* Ghi chú chờ lời thoại (#321, transcript/wait.ts) */
+.wait-state:focus { outline: none; }
+.wait-state > * { min-width: 0; max-width: 100%; }
+.wait-state > .progress { height: 8px; max-width: 220px; }
+
 /* ---------- Khổ hẹp ---------- */
 :where([data-ds="calm"]) .pane-notes .tab { white-space: nowrap; flex: none; }
 @media (max-width: 767px) {

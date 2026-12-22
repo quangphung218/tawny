@@ -278,8 +278,9 @@ Trên macOS, `<userData>` là `~/Library/Application Support/Tawny`. Để xoá 
 Model AI › Chuyển giọng nói thành chữ có bảng model whisper (#56). Code nằm ở `electron/whisper-download.ts` và `src/desktop/whisper-models.ts`. Trạng thái dùng chung nằm ở `src/desktop/model-status.ts`. Bảng chỉ hiện khi ô địa chỉ whisper.cpp đang trỏ tới server đóng gói. Nếu chưa có model, bảng có dòng "Chưa có model chép lời".
 
 - **Danh mục**: danh mục cố định nằm trong `electron/whisper-models.ts`. Mỗi model có tên, cỡ, chất lượng, tốc độ, URL ở huggingface.co/ggerganov/whisper.cpp và SHA-256. Danh mục dùng cùng bảng với `scripts/whisper-dev-env.mjs`. `small-q5_1` có nhãn Nên dùng.
-- **Tải**: app chỉ tải khi người dùng bấm Tải. App tải vào `<file>.part`. App dùng `Range` để tải tiếp sau khi Tạm dừng, mất mạng hay tắt app giữa chừng. Tải xong, app kiểm SHA-256 rồi mới đổi tên. Nếu SHA-256 sai, app xoá file và báo file hỏng. Mỗi model chỉ có một lượt tải.
-- **Tải tiếp khi mở app** (`electron/model-intent.ts`): `userData/models/downloads.json` ghi lượt tải người dùng đã bấm mà chưa xong. App bỏ lượt khỏi file khi Tạm dừng, Huỷ, tải xong, SHA-256 sai hay máy chủ từ chối. App giữ lượt khi mất mạng hay tắt app giữa chừng. Khi mở app, app tải tiếp đúng các lượt còn trong file. Nếu Tạm dừng rồi tắt app, lượt đó vẫn Tạm dừng khi mở lại. Nếu file hỏng, app bỏ qua file.
+- **Tải**: app tải khi người dùng bấm Tải. Màn chào tự tải model nên dùng nếu máy chưa có model (#321). App tải vào `<file>.part`. App dùng `Range` để tải tiếp sau khi Tạm dừng, mất mạng hay tắt app giữa chừng. Tải xong, app kiểm SHA-256 rồi mới đổi tên. Nếu SHA-256 sai, app xoá file và báo file hỏng. Mỗi model chỉ có một lượt tải.
+- **Tải tiếp khi mở app** (`electron/model-intent.ts`): `userData/models/downloads.json` ghi các lượt tải chưa xong. App bỏ lượt khỏi file khi Tạm dừng, Huỷ, tải xong, SHA-256 sai hay máy chủ từ chối. App giữ lượt khi mất mạng, ổ đĩa đầy hay tắt app giữa chừng. Khi mở app, app tải tiếp đúng các lượt còn trong file. Nếu Tạm dừng rồi tắt app, lượt đó vẫn Tạm dừng khi mở lại. Nếu file hỏng, app bỏ qua file.
+- **Lượt tải bị dừng** (#321): nếu 15 giây không có byte mới, app cắt kết nối và báo `stalled`. Nếu mất kết nối, app báo `network`. Với hai lỗi này, app tự thử lại sau 2, 4, 8 rồi 15 giây, từ chỗ dừng. App giữ thông báo lỗi tới khi có byte mới. Nếu ổ đĩa đầy (`disk`), app chờ người dùng bấm Thử lại.
 - **Model đầu tiên**: khi app chưa có model nào, model tải xong đầu tiên được dùng ngay. Nếu hai lượt xong cùng lúc, chỉ lượt xong trước được dùng.
 - **Dùng model này**: app lưu lựa chọn vào `userData/whisper-model.json`. Nếu server đang chạy model cũ, app dừng hẳn server (không tự chạy lại) và giữ cổng như khi tắt vì rảnh. Request sau chạy server với model mới, cùng cổng, cùng `--request-path`. Model đóng gói vẫn chọn lại được nhưng không xoá được.
 - **Khi đang tạo lời thoại**: app chặn Dùng model này và Xoá, vì request tới server đang chạy sẽ bị cắt. Model đang dùng không có nút Xoá.
@@ -287,7 +288,8 @@ Model AI › Chuyển giọng nói thành chữ có bảng model whisper (#56). 
 
 Hàng chờ chép lời (`src/transcript/queue.ts`) chạy như sau:
 
-- Khi dùng server đóng gói mà chưa có model, Tạo lời thoại không gọi server. Quy tắc này áp dụng sau khi ghi, ở Xem lại, ở nút trong ghi chú và khi nhập file. Ghi chú giữ `tsource: 'whisper-pending'` và có `whisperQueue` (tóm tắt sau, xoá file sau). Hộp "Chưa có model chép lời" mời tải model nên dùng. Nếu model đang tải, hộp chỉ báo app sẽ tự chạy. Lời thoại trực tiếp (#61) không bật.
+- Khi dùng server đóng gói mà chưa có model, Tạo lời thoại không gọi server. Quy tắc này áp dụng sau khi ghi, ở Xem lại, ở nút trong ghi chú và khi nhập file. Ghi chú giữ `tsource: 'whisper-pending'` và có `whisperQueue` (tóm tắt sau, xoá file sau). Hộp "Chưa có model chép lời" mời tải model nên dùng. Nếu model đang tải và ghi chú đang mở, app không mở hộp. Lời thoại trực tiếp (#61) không bật.
+- Ghi chú đang chờ có nhãn "Chờ lời thoại" và khung tiến độ (`src/transcript/wait.ts`, #321). Khung báo một trong bốn trạng thái: đang tải, bị dừng, chưa tải, chờ tới lượt. App chỉ đổi chữ trong khung, không vẽ lại màn, vì người dùng có thể đang gõ ghi chú. Nếu lượt chép bị lỗi hay bị huỷ, ghi chú không còn là đang chờ và có lại nút Tạo lời thoại.
 - Khi model sẵn sàng, app chép lời lần lượt ở nền, ghi chú cũ trước. Model sẵn sàng khi tải xong, khi chọn model, hay khi đã có lúc mở app. Nếu app đang xử lý ghi chú khác, hàng chờ phải chờ. Nếu người dùng đã đổi sang server tự chạy, app để nguyên hàng chờ. Ghi chú mất file ghi âm bị bỏ khỏi hàng chờ.
 - Tự xoá file ghi âm quá hạn bỏ qua ghi chú đang chờ. File đó là bản duy nhất của cuộc họp.
 - Thẻ Bắt đầu (first-run) có mục "Model chép lời" với nút Tải về và tiến độ. Tiến độ chỉ cập nhật khung đó, không vẽ lại màn chính.
@@ -298,6 +300,7 @@ Model tách người nói (`electron/diarize-models.ts`) dùng cùng trình tả
 
 - **Onboarding một màn chào** (#190): màn này thay 4 bước của #65.
   - Màn có ô tên, ba ý chính về quyền riêng tư, hai thẻ trạng thái và nút Bắt đầu dùng Tawny.
+  - Màn hỏi ngôn ngữ cuộc họp (#318) và tự tải model chép lời nên dùng (#321). Sau Xoá toàn bộ dữ liệu, app chờ tiến trình chính dọn xong rồi mới tải.
   - Bấm Bắt đầu là đồng ý chính sách: app ghi `policyAccepted = { at: hôm nay, version: 1 }`.
   - Thẻ AI tự dò Ollama và LM Studio trên máy (bản desktop), chỉ gọi `/api/tags` và `/v1/models`. Thẻ chỉ báo kết quả, không chọn model. Bản web không dò.
   - Màn chào không mở micro. Thử micro ở màn Kiểm tra trước khi ghi.

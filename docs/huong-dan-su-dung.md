@@ -44,8 +44,9 @@ App hiện một màn chào:
 
 1. Gõ tên vào ô **Tên của bạn** (không bắt buộc).
 2. Đọc ba ý chính về quyền riêng tư. Để đọc đủ, bấm **Đọc chính sách đầy đủ**.
-3. Xem hai thẻ trạng thái: chép lời và AI tóm tắt. App tự dò, không cần bấm gì.
-4. Bấm **Bắt đầu dùng Tawny**. Bấm nút này là đồng ý với chính sách quyền riêng tư.
+3. Ở câu **Bạn thường họp bằng tiếng gì?**, chọn ngôn ngữ cuộc họp.
+4. Xem hai thẻ trạng thái: chép lời và AI tóm tắt. App tự dò, không cần bấm gì. Nếu chưa có model chép lời, app tự tải model nên dùng (khoảng 190 MB).
+5. Bấm **Bắt đầu dùng Tawny**. Bấm nút này là đồng ý với chính sách quyền riêng tư. Không cần chờ tải xong.
 
 Thử micro ở màn Kiểm tra trước khi ghi. Chọn model AI ở Model AI, hoặc ở hộp "Chưa có AI" khi tóm tắt lần đầu.
 
@@ -119,13 +120,15 @@ Mở **Cài đặt** › **Model AI**. Mục này có hai dòng, mỗi dòng m�
 
 ### Tải model chép lời
 
-Bản cài không kèm model chép lời. Tải một model trong danh sách, chỉ cần tải một lần.
+Bản cài không kèm model chép lời. Màn chào tự tải model nên dùng là **small-q5_1** (khoảng 190 MB). Chỉ cần tải một lần.
 
-- Nên dùng **small-q5_1** (khoảng 190 MB). Thẻ Bắt đầu ở Trang chủ cũng có nút tải.
+- Có thể tải model khác trong danh sách.
 - Model tải đầu tiên được dùng ngay.
 - Có thể tạm dừng rồi tiếp tục tải. Nếu tắt app khi đang tải, app tải tiếp khi mở lại.
 - Để chép lời chính xác hơn hay nhanh hơn, tải model khác. Sau đó bấm **Dùng model này**.
-- Chưa tải model vẫn ghi âm được. Ghi chú ở trạng thái chờ ("Chờ model chép lời") và tự có lời thoại khi tải xong.
+- Chưa tải xong model vẫn ghi âm được. Ghi chú có nhãn **Chờ lời thoại** và báo tiến độ tải. Khi tải xong, ghi chú tự có lời thoại.
+- Nếu 15 giây không nhận được dữ liệu, ghi chú báo lượt tải bị dừng. Khi có mạng lại, app tự tải tiếp từ chỗ dừng. Để thử ngay, bấm **Thử lại**.
+- Nếu ổ đĩa đầy, xoá bớt file. Sau đó bấm **Thử lại**.
 - Model nằm ở `~/Library/Application Support/Tawny/models/whisper`. Cỡ model: tiny 75 MB, base 60 MB, small 190 MB, medium 540 MB, large-v3-turbo-q5_0 550 MB, large-v3-turbo 1,6 GB.
 - Để xoá model, bấm **Xoá** trong danh sách. Nếu model đó đang dùng, chọn model khác trước.
 

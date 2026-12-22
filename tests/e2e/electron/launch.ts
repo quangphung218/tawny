@@ -48,9 +48,10 @@ export async function waitBooted(page: Page) {
 }
 
 /** Mở lại app với userData có sẵn (không onboarding lại như launchApp). electron/ đã được launchApp biên dịch. Chờ app khởi động
-    xong (waitBooted). env: biến môi trường thêm hay đè lên mặc định. lang: ngôn ngữ của máy (SYSTEM_LANG). */
-export async function relaunchApp(userData: string, env: Record<string, string> = {}, lang = SYSTEM_LANG): Promise<{ app: ElectronApplication; page: Page }> {
-  const app = await electron.launch({ args: ['--use-mock-keychain', `--lang=${lang}`, ROOT], cwd: ROOT, env: { ...process.env, TAWNY_USER_DATA: userData, VITE_DEV_SERVER_URL: '', TAWNY_WHISPER_BIN: 'off', TAWNY_HELPER: 'off', TAWNY_AGENT_PATH: '', ...env } as Record<string, string> });
+    xong (waitBooted). env: biến môi trường thêm hay đè lên mặc định. lang: ngôn ngữ của máy (SYSTEM_LANG). args: tham số Chromium thêm.
+    userData mới thì app dừng ở màn chào, và màn chào tự tải model chép lời (#321): đặt TAWNY_WHISPER_CATALOG trỏ tới máy chủ giả. */
+export async function relaunchApp(userData: string, env: Record<string, string> = {}, lang = SYSTEM_LANG, args: string[] = []): Promise<{ app: ElectronApplication; page: Page }> {
+  const app = await electron.launch({ args: ['--use-mock-keychain', `--lang=${lang}`, ...args, ROOT], cwd: ROOT, env: { ...process.env, TAWNY_USER_DATA: userData, VITE_DEV_SERVER_URL: '', TAWNY_WHISPER_BIN: 'off', TAWNY_HELPER: 'off', TAWNY_AGENT_PATH: '', ...env } as Record<string, string> });
   await assertTempUserData(app);
   const page = await app.firstWindow();
   acceptDialogs(page);
@@ -116,6 +117,7 @@ export async function launchApp(opts: LaunchOpts = {}): Promise<Launched> {
   const page = await app.firstWindow();
   acceptDialogs(page);
   await waitBooted(page);
+  const welcome = await page.evaluate(() => !!document.querySelector('#onboard-root')?.firstElementChild);
   await page.evaluate(([k, keep]) => {
     const s = JSON.parse(localStorage.getItem(k as string) as string);
     s.settings.onboarded = true;
@@ -124,6 +126,11 @@ export async function launchApp(opts: LaunchOpts = {}): Promise<Launched> {
   }, [STORE_KEY, !!opts.defaultSource] as const);
   if (opts.now) await app.context().clock.setFixedTime(opts.now);
   await page.reload();
+  // Màn chào vừa hiện thì đã tự tải model (#321, chỉ khi có whisper-server mà chưa có model): huỷ, spec bắt đầu từ lúc chưa tải gì
+  if (welcome) await page.evaluate(async () => {
+    const api = (window as any).tawny.whisperModels;
+    for (const m of (await api.list()).models) if (m.state === 'downloading' || m.state === 'partial') await api.cancel(m.id);
+  });
   return { app, page, userData, async close() { await closeApp(app, { userData }); removeTempDir(userData); } };
 }
 

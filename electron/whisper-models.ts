@@ -49,8 +49,11 @@ export function parseCatalog(raw: unknown): WhisperModel[] {
 export const isModelFile = (f: string) => FILE_RE.test(f);
 
 export class DownloadError extends Error {
-  constructor(public kind: 'http' | 'checksum' | 'network' | 'aborted', message: string, public status = 0) { super(message); }
+  constructor(public kind: DownloadErrorKind, message: string, public status = 0) { super(message); }
 }
+/** stalled: không có byte mới trong idleMs. disk: ổ đĩa hết chỗ. */
+export type DownloadErrorKind = 'http' | 'checksum' | 'network' | 'stalled' | 'disk' | 'aborted';
+export const errorKind = (e: any): DownloadErrorKind => e instanceof DownloadError ? e.kind : e?.code === 'ENOSPC' || e?.code === 'EDQUOT' ? 'disk' : 'network';
 
 export interface DownloadOpts {
   url: string;
@@ -59,6 +62,8 @@ export interface DownloadOpts {
   sha256: string;
   fetch?: typeof fetch;
   signal?: AbortSignal;
+  /** Không nhận được byte nào trong chừng này ms thì dừng với lỗi 'stalled' (giữ `.part`). Bỏ trống: không giới hạn */
+  idleMs?: number;
   onProgress?: (have: number, total: number) => void;
 }
 
@@ -80,7 +85,16 @@ function totalOf(res: Response, have: number) {
 /** Tải một file model. Tiếp tục từ `.part` bằng Range; máy chủ bỏ qua Range (200) hay trả đoạn lệch thì tải lại từ đầu;
     416 (`.part` đã đủ hay dài hơn file) thì kiểm SHA của `.part`. SHA sai: xoá `.part`, ném DownloadError('checksum').
     Huỷ bằng signal: giữ `.part` để lần sau tải tiếp, ném DownloadError('aborted'). */
-export async function downloadModel({ url, dest, sha256, fetch: f = fetch, signal, onProgress = () => {} }: DownloadOpts): Promise<void> {
+export async function downloadModel(o: DownloadOpts): Promise<void> {
+  // Đồng hồ không có byte mới (#321): chạy từ lúc gửi request, đặt lại mỗi mẩu, dừng trước khi kiểm SHA-256
+  const idle = new AbortController(); let timer: ReturnType<typeof setTimeout> | undefined;
+  const rest = () => clearTimeout(timer);
+  const beat = () => { rest(); if (o.idleMs) timer = setTimeout(() => idle.abort(), o.idleMs); };
+  const failed = (e: any) => o.signal?.aborted ? new DownloadError('aborted', 'aborted')
+    : idle.signal.aborted ? new DownloadError('stalled', 'no data received') : new DownloadError(errorKind(e), String(e?.message || e));
+  try { await transfer({ ...o, signal: o.signal ? AbortSignal.any([o.signal, idle.signal]) : idle.signal }, { beat, rest, failed }); } finally { rest(); }
+}
+async function transfer({ url, dest, sha256, fetch: f = fetch, signal, onProgress = () => {} }: DownloadOpts, { beat, rest, failed }: { beat(): void; rest(): void; failed(e: unknown): DownloadError }): Promise<void> {
   const part = dest + '.part';
   const reset = () => { try { truncateSync(part, 0); } catch { /* chưa có .part */ } };
   const finish = async () => {
@@ -91,14 +105,12 @@ export async function downloadModel({ url, dest, sha256, fetch: f = fetch, signa
   for (let attempt = 0; attempt < 2; attempt++) {
     const have = sizeOf(part);
     let res: Response;
+    beat();
     try {
       res = await f(url, { headers: have ? { Range: `bytes=${have}-` } : {}, redirect: 'follow', signal });
-    } catch (e: any) {
-      if (signal?.aborted) throw new DownloadError('aborted', 'aborted');
-      throw new DownloadError('network', String(e?.message || e));
-    }
+    } catch (e) { throw failed(e); }
     if (res.status === 416 && have) {
-      await res.body?.cancel().catch(() => {});
+      await res.body?.cancel().catch(() => {}); rest();
       try { await finish(); return; } catch (e) { if (e instanceof DownloadError && e.kind === 'checksum' && attempt === 0) continue; throw e; }
     }
     if (res.status !== 200 && res.status !== 206) { await res.body?.cancel().catch(() => {}); throw new DownloadError('http', `HTTP ${res.status}`, res.status); }
@@ -112,12 +124,10 @@ export async function downloadModel({ url, dest, sha256, fetch: f = fetch, signa
     const out = createWriteStream(part, { flags: start ? 'a' : 'w' });
     try {
       const body = Readable.fromWeb(res.body as any);
-      body.on('data', (c: Buffer) => { got += c.length; onProgress(got, total); });
+      body.on('data', (c: Buffer) => { got += c.length; beat(); onProgress(got, total); });
       await pipeline(body, out, { signal });
-    } catch (e: any) {
-      if (signal?.aborted) throw new DownloadError('aborted', 'aborted');
-      throw new DownloadError('network', String(e?.message || e));
-    }
+    } catch (e) { throw failed(e); }
+    rest();
     if (total && got < total) throw new DownloadError('network', 'connection closed early');
     await finish(); return;
   }

@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { expect, test, type Browser, type Page } from '@playwright/test';
+import { fakeModels, WAIT_NOTE, waitPrep } from './model-stub';
 import { allowed, openScreen, SCREENS, SIZES, type Allow } from './sweep';
 
 /* #244: quét mọi phần tử có chữ trên từng màn chính (hai ngôn ngữ, hai cỡ cửa sổ). Báo phần tử:
@@ -25,7 +26,7 @@ const VERSIONS = `const n = s.notes.find(x => x.id === '${NOTE}');
   n.vActive = 'v-new'; n.enhanced.by = { provider: 'ollama', model: m, at: 1765100000000 };`;
 
 /** menus: data-action của các nút menu ca này phải mở được, để lượt quét menu không pass vì không mở menu nào (#301) */
-type Case = { name: string; hash: string; menus?: string[]; prep?: string; after?: (page: Page) => Promise<void> };
+type Case = { name: string; hash: string; menus?: string[]; prep?: string; after?: (page: Page) => Promise<void>; init?: (page: Page) => Promise<void>; /** chỉ quét màn: menu của ghi chú đã quét ở ca #/note */ screenOnly?: boolean };
 const CASES: Case[] = [
   ...SCREENS.map(hash => ({ name: hash, hash, ...(hash === '#/note/' + NOTE ? { menus: ['open-share', 'open-note-menu'] } : {}) })),
   {
@@ -44,6 +45,18 @@ const CASES: Case[] = [
       await expect(page.locator('.pane-head-tabs [data-action="ver-menu"]')).toBeVisible();
     },
   },
+  // #321: ghi chú chờ lời thoại và màn chào, theo từng trạng thái của lượt tải model chép lời (bridge giả của bản desktop)
+  ...([['downloading', {}], ['stalled', { state: 'partial', error: 'stalled' }], ['disk full', { state: 'partial', error: 'disk' }], ['not downloaded', { state: 'none', have: 0 }]] as const).flatMap(([what, row]): Case[] => [
+    {
+      name: `note waiting for its transcript, model ${what} (#321)`, hash: '#/note/' + WAIT_NOTE, prep: waitPrep(), screenOnly: true, init: p => fakeModels(p, row),
+      after: async page => {
+        const pane = page.locator('[data-action="editor-pane"][data-value="side"]');
+        if (await pane.isVisible()) await pane.click();
+        await expect(page.locator('[data-wait] [data-w="title"]')).toBeVisible();
+      },
+    },
+    { name: `welcome screen, model ${what} (#321)`, hash: '#/home', prep: 's.settings.onboarded = false;', screenOnly: true, init: p => fakeModels(p, row) },
+  ]),
 ];
 
 type Hit = { id: string; text: string; kind: string };
@@ -113,12 +126,14 @@ async function sweepMenus(page: Page) {
 
 type Size = (typeof SIZES)[number];
 async function sweep(page: Page, c: Case, size: Size, lang: 'en' | 'vi') {
+  if (c.init) await c.init(page);
   await openScreen(page, c.hash, { size, lang, prep: c.prep });
   if (c.after) await c.after(page);
   const hits = await clipped(page, 'body');
   const left = (list: Hit[]) => list.filter(h => !allowed(ALLOW, h.id, c.hash, size.width)).map(h => `${h.id} "${h.text}" ${h.kind}`);
   expect(left(hits)).toEqual([]);
   expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth), 'page scrolls sideways').toBeLessThanOrEqual(0);
+  if (c.screenOnly) return;
   // #301: chữ trong menu
   const menus = await sweepMenus(page);
   expect(menus.opened).toEqual(expect.arrayContaining(c.menus || []));
