@@ -163,7 +163,7 @@ describe('autoHideTimer', () => {
     vi.advanceTimersByTime(5_000); expect(hide).toHaveBeenCalledTimes(1);
   });
 
-  it('rê chuột vào thì tạm dừng, rời ra thì đếm lại đủ 15 giây', () => {
+  it('rê chuột vào thì tạm dừng, rời ra thì đếm lại đủ thời gian', () => {
     const hide = vi.fn(); const t = autoHideTimer(15_000, hide);
     t.start(); vi.advanceTimersByTime(14_000);
     t.hover(true); vi.advanceTimersByTime(60_000);

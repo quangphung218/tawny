@@ -201,6 +201,41 @@ describe('hai cuộc họp liền nhau, chưa trả lời câu hỏi kết thúc
     act('stop'); await vi.advanceTimersByTimeAsync(3000); expect(shownCards).toEqual([]);
   });
 
+  /** Ghi A, rời A lúc `left` phút sau khi vào, bấm Ghi tiếp khi chưa vào cuộc họp nào, `gap` phút sau app bật micro lại */
+  async function keepThenJoin(choice: 'ask' | 'always', gap: number, bStart: string) {
+    state.notes.length = 0; freezeTime(); state.settings.calendars = { macos: true }; recCfg().precheck = false; recCfg().source = 'mic'; recCfg().silenceMin = 0; shownCards = [];
+    const show = (window as any).tawny.popup.show; (window as any).tawny.popup.show = (v: PopupView) => { if (v.kind === 'card') shownCards.push(v); show(v); };
+    setMeetChoice('Zoom', choice); cal('a', '13:42', '13:50'); cal('b', bStart, '14:30');
+    mic('Zoom'); if (choice === 'ask') act('rec'); await vi.advanceTimersByTimeAsync(2 * MIN);
+    mic(); await vi.advanceTimersByTimeAsync(END_ASK_MS + 100); expect(asking()).toBe('Zoom'); act('keep'); expect(asking()).toBe('');
+    await vi.advanceTimersByTimeAsync(gap * MIN); mic('Zoom'); await vi.advanceTimersByTimeAsync(5000); shownCards = [];
+  }
+
+  for (const choice of ['ask', 'always'] as const) it(`${choice}: Ghi tiếp rồi mới vào B: hỏi lại; Dừng ghi thì B được ${choice === 'ask' ? 'hỏi' : 'tự ghi'}`, async () => {
+    await keepThenJoin(choice, 6, '13:53');
+    expect([asking(), rec.active, rec.noteId]).toEqual(['Zoom', true, 'a']);
+    state.settings.autoEnhance = true; act('stop'); await vi.advanceTimersByTimeAsync(3000);
+    if (choice === 'ask') expect(shownCards).toMatchObject([{ title: 'Họp b' }]); else expect(rec.noteId).toBe('b');
+  });
+
+  it('Ghi tiếp rồi quay lại chính A: không hỏi lại', async () => {
+    await keepThenJoin('ask', 2.2, '14:20'); expect([asking(), rec.active]).toEqual(['', true]);
+    mic(); await vi.advanceTimersByTimeAsync(END_ASK_MS + 100); expect(asking()).toBe('Zoom');
+  });
+
+  it('Ghi tiếp khi đã ở trong B: không hỏi lại dù app nhả rồi bật micro', async () => {
+    await leaveAndJoin(3 * MIN, 'ask'); act('keep'); mic(); await vi.advanceTimersByTimeAsync(1000); mic('Zoom'); await vi.advanceTimersByTimeAsync(5000);
+    expect([asking(), rec.active]).toEqual(['', true]);
+  });
+
+  it('rớt mạng cuối cuộc họp A, vào lại trong 2 phút, B gần giờ hơn nhưng chưa bắt đầu: câu hỏi tự mất', async () => {
+    state.notes.length = 0; freezeTime(); recCfg().precheck = false; recCfg().source = 'mic'; recCfg().silenceMin = 0;
+    cal('a', '13:30', '14:00'); mic('Zoom'); act('rec'); await vi.advanceTimersByTimeAsync(7 * MIN); expect(rec.noteId).toBe('a');
+    cal('b', '13:58', '14:30');
+    mic(); await vi.advanceTimersByTimeAsync(20_000); expect(asking()).toBe('Zoom');
+    mic('Zoom'); await vi.advanceTimersByTimeAsync(100); expect(asking()).toBe('');
+  });
+
   it('rời luôn B trước khi dừng: dừng A thì không hỏi', async () => {
     await leaveAndJoin(3 * MIN, 'ask', false); mic(); await vi.advanceTimersByTimeAsync(100);
     act('stop'); await vi.advanceTimersByTimeAsync(3000); expect(shownCards).toEqual([]);

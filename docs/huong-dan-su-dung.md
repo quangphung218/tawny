@@ -391,7 +391,7 @@ Khi bạn ghi từ thẻ, thẻ đổi thành thanh ghi gọn ở cùng chỗ. T
 Khi bạn rời phòng họp, app họp tắt micro. Sau 3 giây, thanh ghi gọn hỏi "Cuộc họp đã kết thúc?". Bản ghi vẫn chạy trong lúc hỏi.
 
 - **Dừng ghi**: dừng và mở ghi chú.
-- **Ghi tiếp**: ẩn câu hỏi, ghi tiếp.
+- **Ghi tiếp**: ẩn câu hỏi, ghi tiếp. Nếu sau đó bạn vào một cuộc họp khác, Tawny hỏi lại.
 
 Nếu app họp bật lại micro trong 2 phút, câu hỏi tự mất. Nếu bạn vào một cuộc họp khác, câu hỏi ở lại. Bấm **Dừng ghi** để cuộc họp mới có ghi chú riêng. Nếu bạn không trả lời, bản ghi tự dừng khi đủ số phút im lặng trong Cài đặt. App đặt **Không ghi** không làm hiện câu hỏi.
 

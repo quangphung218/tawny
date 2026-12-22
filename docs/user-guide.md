@@ -355,7 +355,7 @@ To get a macOS notification and not the floating card, choose **Show as › macO
 When you leave a call, the meeting app turns off the microphone. After 3 seconds, the recording bar asks "Did the meeting end?". The recording continues while the bar asks.
 
 - **Stop recording** (*Dừng ghi*) stops and opens the note.
-- **Keep recording** (*Ghi tiếp*) hides the question.
+- **Keep recording** (*Ghi tiếp*) hides the question. If you then join a different meeting, Tawny asks again.
 
 If the app turns on the microphone again in 2 minutes, the question goes away. If you join a different meeting, the question stays. Click **Stop recording** to give the new meeting its own note. If you do not answer, the recording stops at the silence limit from Settings. An app that is set to **Never record** does not cause the question.
 
