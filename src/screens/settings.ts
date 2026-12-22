@@ -295,7 +295,8 @@ export function policyItems() {
   return [
     [t('settings.policy.localTitle'), t('settings.policy.localBody')],
     [t('settings.policy.micTitle'), t('settings.policy.micBody')],
-    [t('settings.policy.speechTitle'), p.cloudSpeech === 'always' ? t('settings.policy.speechAlways') : p.cloudSpeech === 'never' ? t('settings.policy.speechNever') : t('settings.policy.speechAsk')],
+    // Bản desktop chép lời bằng whisper.cpp trên máy, không có nhận dạng qua Google của trình duyệt (#293)
+    ...(isDesktop() ? [] : [[t('settings.policy.speechTitle'), p.cloudSpeech === 'always' ? t('settings.policy.speechAlways') : p.cloudSpeech === 'never' ? t('settings.policy.speechNever') : t('settings.policy.speechAsk')]]),
     [t('settings.policy.cloudTitle'), t('settings.policy.cloudBody')],
     [t('settings.policy.keyTitle'), keysInKeychain() ? t('settings.policy.keyKeychain') : isDesktop() ? t('settings.policy.keyDesktop') : t('settings.policy.keyWeb')],
     [t('settings.policy.peopleTitle'), t('settings.policy.peopleBody')],
@@ -303,8 +304,9 @@ export function policyItems() {
   ];
 }
 function policyHtml() {
-  return `<details class="policy" id="privacy-policy"><summary><span class="od-field od-fill"><strong>${t('settings.policy.title')}</strong><span>${state.settings.policyAccepted ? t('settings.policy.accepted', { date: new Date(state.settings.policyAccepted.at).toLocaleDateString(intlLocale()) }) : t('settings.policy.sub')}</span></span>${icon('chevron', 'icon icon-sm policy-chev')}</summary>
-    <ol class="policy-list">${policyItems().map(([title, d]) => `<li><strong>${title}</strong><span>${d}</span></li>`).join('')}</ol>
+  const items = policyItems();
+  return `<details class="policy" id="privacy-policy"><summary><span class="od-field od-fill"><strong>${t('settings.policy.title')}</strong><span>${state.settings.policyAccepted ? t('settings.policy.accepted', { date: new Date(state.settings.policyAccepted.at).toLocaleDateString(intlLocale()) }) : t('settings.policy.sub', { count: items.length })}</span></span>${icon('chevron', 'icon icon-sm policy-chev')}</summary>
+    <ol class="policy-list">${items.map(([title, d]) => `<li><strong>${title}</strong><span>${d}</span></li>`).join('')}</ol>
     <div class="od-cluster" style="--od-gap:8px"><button class="btn btn-sm" data-action="policy-copy">${icon('copy', 'icon icon-sm')}${t('settings.policy.copy')}</button><button class="btn btn-sm btn-ghost" data-action="policy-download">${icon('download', 'icon icon-sm')}${t('settings.policy.download')}</button></div>
   </details>`;
 }

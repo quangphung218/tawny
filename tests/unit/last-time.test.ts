@@ -7,6 +7,8 @@ import { recCfg } from '../../src/config/recording';
 import { rec, replaceState, state, ui } from '../../src/core/state';
 import { addFromLast, lastMatching, openFromLast, sameMeeting } from '../../src/data/last-time';
 import { fresh } from '../../src/data/store';
+import { localSummary, sentences } from '../../src/ai/local-summary';
+import { noteMarkdown } from '../../src/export';
 import type { ActionItem, Note } from '../../src/data/types';
 import { onChange } from '../../src/events/forms';
 import { proc } from '../../src/processing';
@@ -101,11 +103,30 @@ describe('addFromLast', () => {
     state.notes = [note('last', { enhanced: summary([act('Gửi báo giá', false, 'An'), act('Xong', true), act('Đặt phòng')]) })];
     const n = next(); n.raw = 'Chương trình';
     const add = addFromLast(n);
-    expect(n.raw).toBe('Chương trình\n\n## From last time\n- [ ] Gửi báo giá (An)\n- [ ] Đặt phòng\n');
+    expect(n.raw).toBe('Chương trình\n\nFrom last time\n- Gửi báo giá (An)\n- Đặt phòng\n');
     expect(add).toBe(n.raw.slice('Chương trình'.length));
     expect(n.fromLast).toBe('last');
     expect(addFromLast(n)).toBe('');
     expect(n.raw.match(/From last time/g)).toHaveLength(1);
+  });
+  it('bản xuất đầy đủ: khối nằm trong mục My notes, không thành H2 riêng (#294)', () => {
+    state.notes = [note('last', { enhanced: summary([act('Gửi báo giá'), act('Đặt phòng')]) })];
+    const n = next(); n.raw = 'Chương trình'; addFromLast(n);
+    const md = noteMarkdown(n);
+    expect(md.match(/^## .*/gm)).toEqual(['## My notes']);
+    expect(md).toContain('From last time\n- Gửi báo giá\n- Đặt phòng\n');
+  });
+  it('tóm tắt nhanh đọc khối: việc là chữ của việc, không kèm "[ ]" (#294)', () => {
+    state.notes = [note('last', { enhanced: summary([act('Bình sẽ gửi báo giá cho khách trước thứ Sáu')]) })];
+    const n = next(); addFromLast(n);
+    expect(sentences(n.raw)).toEqual(['From last time', 'Bình sẽ gửi báo giá cho khách trước thứ Sáu']);
+    expect(localSummary(n).actions.map(a => a.text)).toEqual(['Bình sẽ gửi báo giá cho khách trước thứ Sáu']);
+  });
+  it('ghi chú cũ đã có khối Markdown: giữ nguyên, không thêm lần nữa (#294)', () => {
+    state.notes = [note('last', { enhanced: summary([act('A')]) })];
+    const old = '## From last time\n- [ ] A\n';
+    const n = { ...next(), raw: old, fromLast: 'last' } as Note;
+    expect(addFromLast(n)).toBe(''); expect(n.raw).toBe(old);
   });
   it('ghi chú đã tóm tắt hoặc không có việc mở: không thêm', () => {
     state.notes = [note('last', { enhanced: summary([act('A')]) })];
@@ -174,7 +195,7 @@ describe('Bắt đầu ghi: thêm "Từ lần trước" vào ghi chú mới', ()
     installMedia({ 'default': 0.05 }); await listMics();
     state.notes = [note('last', { enhanced: summary([act('Gửi báo giá'), act('Đặt phòng')]) }), note('next', { date: '2026-10-02', start: '13:40', end: '14:30' })];
   });
-  const heads = (s: string) => (s.match(/## From last time/g) || []).length;
+  const heads = (s: string) => (s.match(/From last time/g) || []).length;
   it('một lần: tạm dừng, tiếp tục, dừng rồi ghi lại không thêm lần nữa; ô ghi chú đang mở có đúng chữ', async () => {
     history.replaceState(null, '', '#/note/next'); render();
     const area = document.querySelector<HTMLTextAreaElement>('#notes-area')!;
@@ -182,7 +203,7 @@ describe('Bắt đầu ghi: thêm "Từ lần trước" vào ghi chú mới', ()
     await recStart('next', { sample: true, confirmed: true });
     const n = state.notes[1];
     expect(rec.active).toBe(true);
-    expect(n.raw).toBe('Chương trình\n\n## From last time\n- [ ] Gửi báo giá\n- [ ] Đặt phòng\n');
+    expect(n.raw).toBe('Chương trình\n\nFrom last time\n- Gửi báo giá\n- Đặt phòng\n');
     expect(document.querySelector<HTMLTextAreaElement>('#notes-area')!.value).toBe(n.raw);
     recTogglePause(); recTogglePause();
     await vi.advanceTimersByTimeAsync(3000);
