@@ -4,6 +4,7 @@ import { recCfg } from '../config/recording';
 import { detailsHtml } from '../core/details';
 import { $, esc, icon, setText } from '../core/dom';
 import { fmtTimer } from '../core/format';
+import { setEditorPane } from '../core/pane';
 import { rec, state } from '../core/state';
 import { toast } from '../core/toast';
 import { whisperInference, whisperRoot } from '../ai/http';
@@ -427,11 +428,21 @@ export function queueTranscript(n, opts: Record<string, any> = {}) {
   save(); render();
   if (opts.quiet) return;
   const going = comingModel(); const rec = recommendedModel();
-  if (going && waitState(n) && route().name === 'note' && route().arg.split('?')[0] === n.id) return;
+  if (going && waitState(n) && route().name === 'note' && route().arg.split('?')[0] === n.id) return showWait(t('transcript.queue.downloading', { title: esc(n.title) }));
   const text = going ? t('transcript.queue.downloading', { title: esc(n.title) }) : t('transcript.queue.text', { title: esc(n.title) });
   const get = !going && rec ? `<button class="btn btn-primary" data-action="wm-get">${icon('download', 'icon icon-sm')}${t('transcript.queue.get', { size: rec.sizeMB })}</button>` : '';
   openModal({ title: t('transcript.queue.title'), body: `<div class="od-row-top" style="--od-gap:16px">${mascot('idle', 'mascot-sm')}<p class="od-fill">${text}</p></div>`,
     foot: `<a class="btn" href="#/settings/ai" data-action="close-modal">${icon('settings', 'icon icon-sm')}${t('transcript.queue.choose')}</a><button class="btn" data-action="close-modal">${t('transcript.queue.later')}</button>${get}` });
+}
+/** Khung chờ phải nhìn thấy được lúc vừa ghi xong: cửa sổ hẹp thì khung nằm ở tab Lời thoại đang ẩn, cửa sổ vừa thì nằm dưới ô ghi chú.
+    Đang gõ ghi chú hay đang mở Hỏi đáp thì không dời màn, chỉ báo bằng toast. */
+function showWait(text: string) {
+  const box = $('[data-wait]');
+  const seen = () => { if (!box) return false; const r = box.getBoundingClientRect(); return r.height > 0 && r.top >= 0 && r.bottom <= innerHeight; };
+  if (seen()) return;
+  if (!box || document.activeElement?.matches('input, textarea')) { toast(text, 'info', 6000); return; }
+  setEditorPane('side');
+  if (!seen()) box.scrollIntoView?.({ block: 'center' });
 }
 /* Tách người nói (tuỳ chọn) chạy sau whisper, trước tóm tắt và trước khi xoá file (Chỉ giữ lời thoại);
    lỗi hay huỷ thì giữ Tôi / Người bên kia và vẫn xoá file như đã chọn. after: việc làm ngay sau tách người nói (gộp dòng của lời thoại trực tiếp).

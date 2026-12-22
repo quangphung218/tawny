@@ -6,7 +6,7 @@ import { bytesPerSecond } from './model-status';
 /* Chữ về lượt tải model chép lời, dùng chung cho ghi chú đang chờ, màn chào, Trang chủ và bảng Model AI (#321). */
 export function sizeText(bytes: number) { return bytes >= 1e9 ? fmtBytes(bytes) : `${Math.round(bytes / 1e6)} MB`; }
 
-const ERR = { checksum: 'aiScreen.wm.errChecksum', http: 'aiScreen.wm.errHttp', disk: 'aiScreen.wm.errDisk', stalled: 'aiScreen.wm.errStalled' } as const;
+const ERR = { checksum: 'aiScreen.wm.errChecksum', http: 'aiScreen.wm.errHttp', disk: 'aiScreen.wm.errDisk', write: 'aiScreen.wm.errWrite', stalled: 'aiScreen.wm.errStalled' } as const;
 /** Vì sao lượt tải dừng (DownloadErrorKind ở electron/whisper-models.ts) */
 export function modelErrText(error: string) { return t(ERR[error as keyof typeof ERR] || 'aiScreen.wm.errNet'); }
 
