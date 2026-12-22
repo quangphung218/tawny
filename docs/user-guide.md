@@ -661,7 +661,7 @@ The **Settings** screen has these sections:
 
 | Section | Contains |
 | --- | --- |
-| General | Display name, interface language, color mode (light, dark or system). When you change the interface language, the meeting language changes too, unless you selected a meeting language yourself. On a Mac, **View › Toggle Light/Dark Appearance** switches quickly. |
+| General | Display name, interface language, color mode (light, dark or system). When you change the interface language, the meeting language changes too, unless you selected a meeting language yourself. A note that waits for its transcript keeps the language from the time of the recording. To change it, open the note and select **Use English** or **Use Vietnamese**. On a Mac, **View › Toggle Light/Dark Appearance** switches quickly. |
 | Recording and microphone | Microphone, test, source, quality, import folder (desktop) |
 | AI models | Speech model and meeting language (Vietnamese, English, auto), summary and Q&A model, speaker separation, local agents, **Change provider** |
 | Templates | Templates, default template, process after recording |

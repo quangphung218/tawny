@@ -11,3 +11,7 @@ export function stampLang(n: Note) { n.recLang = state.settings.language; }
 export function noteLang(n?: Pick<Note, 'recLang'> | null): string {
   return (state.settings.languageFollowsUi && n?.recLang) || state.settings.language;
 }
+
+/** Ghi chú sẽ chép (hay đã chép) bằng ngôn ngữ khác Cài đặt hiện tại vì người dùng đổi giao diện sau khi ghi. App không biết cuộc họp
+    nói tiếng nào: ghi chú đang chờ có nút đổi, và file ghi âm không bị xoá sau khi chép. */
+export function langDiffers(n: Pick<Note, 'recLang' | 'whisper'>): boolean { return !n.whisper?.chosen && noteLang(n) !== state.settings.language; }

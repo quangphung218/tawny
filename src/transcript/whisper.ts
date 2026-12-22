@@ -9,7 +9,7 @@ import { toast } from '../core/toast';
 import { whisperInference, whisperRoot } from '../ai/http';
 import { enhance } from '../ai/summary';
 import { AudioDB } from '../data/audio-db';
-import { noteLang } from '../data/meeting-lang';
+import { langDiffers, noteLang } from '../data/meeting-lang';
 import { profileOf, sttLabel } from '../ai/providers';
 import { noteById } from '../data/query';
 import { noteWritten } from '../data/notes-store';
@@ -440,7 +440,9 @@ async function afterTranscript(n, opts: Record<string, any>, loadSys: () => Prom
   } finally {
     if (after) after();
     // Bản desktop: lời thoại phải tới file trên đĩa (noteWritten) rồi mới xoá file ghi âm
-    if (opts.drop && saveResult() && await noteWritten(n.id)) { dropAudio(n); save(); render(); }
+    // Ngôn ngữ có thể sai (langDiffers): giữ file để còn chép lại được
+    if (opts.drop && n.audio && langDiffers(n)) toast(t('transcript.keptAudio', { lang: esc(t(`editor.lang.name.${noteLang(n) === 'en' ? 'en' : 'vi'}`)) }), 'info', 6000);
+    else if (opts.drop && saveResult() && await noteWritten(n.id)) { dropAudio(n); save(); render(); }
   }
   // Chỉ báo bước cuối: còn tóm tắt nối sau thì tóm tắt báo. Tóm tắt không chạy (chưa chọn model: hộp Chưa có AI) thì báo lời thoại đã xong.
   // Báo cả khi người dùng bấm tay (#173): tiến trình chính chỉ hiện khi cửa sổ ẩn, thu nhỏ hay không focus (electron/notify.ts)

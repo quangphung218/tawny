@@ -13,6 +13,7 @@ import { toggleTheme } from '../core/theme';
 import { toast } from '../core/toast';
 import { AudioDB } from '../data/audio-db';
 import { moveNote } from '../data/folders';
+import { stampLang } from '../data/meeting-lang';
 import { folderOf, noteById, sortedNotes, templateOf, uid, whoName } from '../data/query';
 import { isRecurring, rememberRecurring, titleKey } from '../docs/templates';
 import { pickInbox, turnOffInbox, useIcloudInbox } from '../recording/inbox';
@@ -218,6 +219,7 @@ export function onClick(e) {
     // Huỷ lượt chép đang chạy nền của ghi chú này (#223: job không giữ thanh xử lý vẫn huỷ được)
     case 'whisper-cancel': if (noteId) void whisperCancel(noteId, { quiet: false }); break;
     case 'whisper-run': closeModal(true); whisperTranscribe(noteId, btn.dataset.lang ? { lang: btn.dataset.lang } : {}); break;
+    case 'note-lang': { const n = noteById(noteId); if (n) { stampLang(n); save(); render(); $('.audio-strip [data-action="whisper-run"]')?.focus(); } break; }
     case 'choice': pickChoice(btn.dataset.value); break;
     case 'policy-copy': copyText(policyText(), t('events.policy.copied')); break;
     case 'policy-download': download(t('events.file.policy') + '.txt', policyText(), 'text/plain'); toast(t('events.policy.downloading')); break;

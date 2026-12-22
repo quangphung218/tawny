@@ -72,3 +72,36 @@ test('đã dừng ghi, whisper chưa chạy được, đổi giao diện sang En
   expect([...new Set(w.sent)]).toEqual(['vi']);
   expect((await settingsOf(page)).language).toBe('en');
 });
+
+test('app tiếng Anh ghi cuộc họp tiếng Việt, whisper chưa chạy được, đổi app sang tiếng Việt: ghi chú nói sẽ chép bằng tiếng Anh, đổi được', async ({ page }) => {
+  const w = await fakeWhisper(page); w.down = true;
+  await openApp(page, { settings: { ...VI, uiLang: 'en', language: 'en' } });
+  const id = await record(page);
+  await recordFor(page, 2);
+  await page.locator('[data-action="rec-stop"]').first().click();
+  await page.locator('#modal-root label.src-card', { has: page.locator('input[value="drop"]') }).click();
+  await page.locator('#modal-root [data-action="review-save"][data-then="none"]').click();
+  await expect(page.locator('#modal-root .modal a[href="#/settings/ai"]')).toBeVisible({ timeout: 15_000 });
+  await page.keyboard.press('Escape');
+  await page.evaluate(() => { location.hash = '#/settings'; });
+  await page.locator('#ui-lang-select').selectOption('vi');
+  await expect(page.locator('select#lang-select')).toHaveValue('vi');
+
+  await page.evaluate(i => { location.hash = '#/note/' + i; }, id);
+  for (const width of [360, 1200]) {
+    await page.setViewportSize({ width, height: 800 });
+    if (width === 360) await page.locator('[data-action="editor-pane"][data-value="side"]').click();
+    const row = page.locator('[data-lang-wait]');
+    await expect(row).toBeVisible();
+    await expect(row).toContainText('Sẽ chép lời bằng tiếng Anh');
+    expect(await row.evaluate(e => [e, ...e.children].every(x => x.scrollWidth <= x.clientWidth + 1 && x.getBoundingClientRect().right <= innerWidth))).toBe(true);
+    if (process.env.SHOT) await page.screenshot({ path: `${process.env.SHOT}-${width}.png` });
+  }
+  await page.locator('[data-action="note-lang"]').click();
+  await expect(page.locator('[data-lang-wait]')).toHaveCount(0);
+  await expect(page.locator('.audio-strip [data-action="whisper-run"]')).toBeFocused();
+  w.down = false;
+  await page.keyboard.press('Enter');
+  await expect.poll(async () => (await noteOf(page, id)).tsource, { timeout: 15_000 }).toBe('whisper-local');
+  expect([...new Set(w.sent)]).toEqual(['vi']);
+});

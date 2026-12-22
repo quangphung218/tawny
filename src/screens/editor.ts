@@ -21,6 +21,7 @@ import { folders } from '../data/folders';
 import { folderOf, noteById, personName, templateOf, uid, whoName } from '../data/query';
 import { pickTemplate } from '../docs/templates';
 import { PEOPLE } from '../data/sample';
+import { langDiffers, noteLang } from '../data/meeting-lang';
 import { save } from '../data/save';
 import { noteMarkdown } from '../export';
 import { focusables } from '../overlays/focus';
@@ -246,7 +247,7 @@ export function transcriptPaneHtml(n) {
   const chat = isRec ? '' : `<button class="btn btn-icon btn-sm btn-ghost" data-action="toggle-chat" data-note="${esc(n.id)}" aria-pressed="false" aria-keyshortcuts="C" aria-label="${t('editor.askMeeting')}" title="${t('editor.askMeeting')} (C)">${icon('chat', 'icon icon-sm')}</button>`;
   // Đang ghi và lời thoại hiện ngay (nhận dạng trình duyệt, whisper trực tiếp, lời thoại mẫu): "Lời thoại · Trực tiếp" (#187)
   const liveTag = isRec && !(n.tsource === 'whisper-pending' && !liveOn()) ? `<span class="small muted t-live-tag">${t('editor.t.liveTag')}</span>` : '';
-  return `<div class="pane-head"><h2>${t('editor.t.heading')}</h2>${liveTag}${n.transcript.length ? `${isRec ? `<span class="small muted od-nowrap t-count">${t('editor.t.count', { count: n.transcript.length })}</span>` : ''}<button class="btn btn-icon btn-sm btn-ghost" data-action="t-find-open" data-note="${esc(n.id)}" aria-label="${t('transcript.find.open')}" aria-keyshortcuts="${IS_MAC ? 'Meta+F' : 'Control+F'}" aria-expanded="${ui.tBar && ui.tBar.id === n.id ? 'true' : 'false'}" aria-controls="t-find">${icon('search', 'icon icon-sm')}</button><button class="btn btn-icon btn-sm btn-ghost" data-action="copy-transcript" data-note="${esc(n.id)}" aria-label="${t('editor.t.copy')}">${icon('copy', 'icon icon-sm')}</button>` : ''}${chat}</div>${findBarHtml(n)}${isRec ? micWarnHtml('pane') : ''}${audioStripHtml(n)}${isRec ? '' : onlyYouHtml(n)}${tSourceHtml(n)}${isRec ? '' : marksHtml(n)}<div class="pane-body" id="transcript-body">${body}</div>`;
+  return `<div class="pane-head"><h2>${t('editor.t.heading')}</h2>${liveTag}${n.transcript.length ? `${isRec ? `<span class="small muted od-nowrap t-count">${t('editor.t.count', { count: n.transcript.length })}</span>` : ''}<button class="btn btn-icon btn-sm btn-ghost" data-action="t-find-open" data-note="${esc(n.id)}" aria-label="${t('transcript.find.open')}" aria-keyshortcuts="${IS_MAC ? 'Meta+F' : 'Control+F'}" aria-expanded="${ui.tBar && ui.tBar.id === n.id ? 'true' : 'false'}" aria-controls="t-find">${icon('search', 'icon icon-sm')}</button><button class="btn btn-icon btn-sm btn-ghost" data-action="copy-transcript" data-note="${esc(n.id)}" aria-label="${t('editor.t.copy')}">${icon('copy', 'icon icon-sm')}</button>` : ''}${chat}</div>${findBarHtml(n)}${isRec ? micWarnHtml('pane') : ''}${audioStripHtml(n)}${isRec ? '' : onlyYouHtml(n)}${langWaitHtml(n)}${tSourceHtml(n)}${isRec ? '' : marksHtml(n)}<div class="pane-body" id="transcript-body">${body}</div>`;
 }
 /* Thanh tìm và thay của lời thoại (#153, transcript/edit.ts) */
 function findBarHtml(n) {
@@ -390,6 +391,12 @@ function tSourceHtml(n) {
   // #186: một dòng meta: số đoạn · nguồn · nơi chạy · chưa có file ghi âm. whisper.cpp (#281): "Đã chép lời", không có "Nguồn:". Không còn nhãn viền, không còn dải "Chưa có file ghi âm" riêng
   const parts = [n.transcript.length ? `<span class="t-count">${t('editor.t.count', { count: n.transcript.length })}</span>` : '', (n.tsource === 'whisper-local' ? esc(s.label) : t('editor.src.line', { src: esc(s.label) })) + (s.live ? ' · ' + t('editor.src.live') : ''), s.where ? `<span class="t-where">${s.where}</span>` : '', noAudio(n) ? t('editor.audio.none') : ''];
   return `<div class="t-source">${s.icon}<span class="od-fill od-truncate">${parts.filter(Boolean).join(' · ')}</span></div>${tLangHtml(n)}`;
+}
+/** Ghi chú đang chờ chép (#318): nói sẽ chép bằng tiếng nào khi khác Cài đặt, và cho đổi */
+function langWaitHtml(n) {
+  if (!n.audio || n.transcript.length || n.whisper || !langDiffers(n) || whisperRunning(n.id) || (rec.active && rec.noteId === n.id)) return '';
+  const to = state.settings.language === 'en' ? 'en' : 'vi';
+  return `<div class="t-lang" data-lang-wait>${icon('globe', 'icon icon-sm')}<span class="od-fill od-truncate">${t('editor.lang.wait', { lang: esc(t(`editor.lang.name.${noteLang(n) === 'en' ? 'en' : 'vi'}`)) })}</span><button class="btn btn-sm btn-ghost" data-action="note-lang" data-note="${esc(n.id)}">${t(to === 'en' ? 'editor.lang.useEn' : 'editor.lang.useVi')}</button></div>`;
 }
 /* Ngôn ngữ whisper đã dùng và nút chép lại bằng ngôn ngữ kia (#63). Không còn file ghi âm hay đang ghi thì không có nút. */
 function tLangHtml(n) {

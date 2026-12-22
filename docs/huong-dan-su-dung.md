@@ -745,7 +745,7 @@ Mở **Cài đặt** ở thanh bên. Các mục:
 
 | Mục | Có gì |
 | --- | --- |
-| Chung | Tên hiển thị, ngôn ngữ giao diện, chế độ màu (sáng, tối hoặc theo hệ thống). Khi đổi ngôn ngữ giao diện, ngôn ngữ cuộc họp đổi theo. Nếu bạn đã tự chọn ngôn ngữ cuộc họp, app giữ lựa chọn đó. Trên Mac, menu **Xem** › **Đổi giao diện sáng/tối** đổi nhanh. |
+| Chung | Tên hiển thị, ngôn ngữ giao diện, chế độ màu (sáng, tối hoặc theo hệ thống). Khi đổi ngôn ngữ giao diện, ngôn ngữ cuộc họp đổi theo. Nếu bạn đã tự chọn ngôn ngữ cuộc họp, app giữ lựa chọn đó. Ghi chú đang chờ chép lời giữ ngôn ngữ lúc ghi. Để đổi, mở ghi chú rồi bấm **Đổi sang tiếng Việt** hoặc **Đổi sang tiếng Anh**. Trên Mac, menu **Xem** › **Đổi giao diện sáng/tối** đổi nhanh. |
 | Ghi âm và micro | Chọn micro, quyền âm thanh máy, **Ghi thử 10 giây**, chất lượng, **Thư mục nhập tự động** (bản desktop) |
 | Model AI | Model chép lời và ngôn ngữ cuộc họp (Tiếng Việt, English, Tự nhận diện), model tóm tắt và hỏi đáp, **Tách người nói**, **Agent trên máy**, **Đổi nhà cung cấp** |
 | Mẫu ghi chú | Các mẫu, mẫu mặc định, **Tự xử lý sau khi ghi** |

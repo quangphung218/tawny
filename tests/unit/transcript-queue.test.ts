@@ -272,11 +272,16 @@ describe('đổi ngôn ngữ giao diện khi ghi chú còn chờ chép lời', (
   });
   afterEach(() => { stopRec(); setLocale('en'); });
 
-  it('đổi sang English trong lúc chờ: vẫn chép tiếng Việt rồi mới xoá file ghi âm', async () => {
+  it('đổi sang English trong lúc chờ: vẫn chép tiếng Việt, giữ file ghi âm vì ngôn ngữ có thể sai', async () => {
     const n = await waiting();
     changeUiLang('en'); expect(state.settings.language).toBe('en');
     ready(); await drainQueue();
-    expect(langs).toEqual(['vi']); expect(n.whisper.lang).toBe('vi'); expect(n.audio).toBeUndefined();
+    expect(langs).toEqual(['vi']); expect(n.whisper.lang).toBe('vi'); expect(n.audio).toBeTruthy(); expect(db.has('a-vi')).toBe(true);
+  });
+  it('đổi sang English rồi đổi lại tiếng Việt: xoá file ghi âm như đã chọn', async () => {
+    const n = await waiting(); changeUiLang('en'); changeUiLang('vi');
+    ready(); await drainQueue();
+    expect(langs).toEqual(['vi']); expect(n.audio).toBeUndefined();
   });
   it('mở lại app khi còn hàng chờ: vẫn chép tiếng Việt', async () => {
     const id = (await waiting()).id; changeUiLang('en');
