@@ -10,6 +10,7 @@ import { createServer } from 'node:net';
 import { cpus } from 'node:os';
 import path from 'node:path';
 import { BUNDLE_BIN, DEFAULT_DEV_MODEL, DEV_DIR, MODEL_SHA256, ROOT, STATE_FILE, VAD_MODEL, VAD_SHA256, VAD_URL, metalInfo, whisperTag } from './whisper-dev-env.mjs';
+import { MIN_MACOS } from './macho.mjs';
 
 // Lần đầu nạp model, Metal biên dịch shader nên có thể mất vài chục giây
 const PROBE_MS = 120_000;
@@ -125,7 +126,8 @@ function build(tag) {
   if (!existsSync(path.join(src, '.git'))) run('git', ['clone', '--depth', '1', '--branch', tag, 'https://github.com/ggml-org/whisper.cpp.git', src], 'Tải mã nguồn whisper.cpp');
   // Cùng cấu hình với scripts/fetch-whisper.sh: Metal, shader nhúng vào binary, link tĩnh
   run('cmake', ['-S', src, '-B', path.join(src, 'build'), '-DCMAKE_BUILD_TYPE=Release', '-DBUILD_SHARED_LIBS=OFF', '-DWHISPER_BUILD_EXAMPLES=ON',
-    '-DWHISPER_BUILD_TESTS=OFF', '-DWHISPER_SDL2=OFF', '-DGGML_METAL=ON', '-DGGML_METAL_EMBED_LIBRARY=ON', `-DCMAKE_OSX_ARCHITECTURES=${process.arch === 'arm64' ? 'arm64' : 'x86_64'}`], 'Cấu hình cmake');
+    '-DWHISPER_BUILD_TESTS=OFF', '-DWHISPER_SDL2=OFF', '-DGGML_METAL=ON', '-DGGML_METAL_EMBED_LIBRARY=ON', `-DCMAKE_OSX_ARCHITECTURES=${process.arch === 'arm64' ? 'arm64' : 'x86_64'}`,
+    `-DCMAKE_OSX_DEPLOYMENT_TARGET=${MIN_MACOS}`], 'Cấu hình cmake');
   run('cmake', ['--build', path.join(src, 'build'), '--config', 'Release', '--target', 'whisper-server', '-j', String(cpus().length || 4)], 'Build whisper-server');
   const out = path.join(DEV_DIR, 'bin', 'whisper-server');
   mkdirSync(path.dirname(out), { recursive: true });

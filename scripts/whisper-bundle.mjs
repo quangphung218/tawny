@@ -16,6 +16,7 @@ import { accessSync, chmodSync, constants, copyFileSync, createReadStream, exist
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { defaultApp, exeName, resourcesDir } from './app-layout.mjs';
+import { MIN_MACOS, compareVersions, parseMinos } from './macho.mjs';
 import { ROOT, VAD_MODEL, VAD_SHA256 } from './whisper-dev-env.mjs';
 
 export const BUNDLE_DIR = path.join(ROOT, 'resources', 'whisper-bundle');
@@ -113,6 +114,17 @@ export function checkWhisperDir(dir, { depsOf = machoDeps, platform = process.pl
   return problems;
 }
 
+/** macOS: whisper-server và thư viện cạnh nó phải chạy được từ MIN_MACOS. Trả danh sách lỗi. */
+export function checkMinos(dir, { platform = process.platform, minosOf = f => parseMinos(tool('otool', ['-l', f])) } = {}) {
+  if (platform !== 'darwin') return [];
+  const binDir = path.join(dir, 'bin');
+  return readdirSync(binDir).filter(f => f === 'whisper-server' || /\.dylib$/.test(f)).flatMap(f => {
+    const v = minosOf(path.join(binDir, f));
+    if (!v) return [`không đọc được minos của ${f}`];
+    return compareVersions(v, MIN_MACOS) > 0 ? [`${f} có minos ${v}, macOS ${MIN_MACOS} không chạy được: build lại whisper-server`] : [];
+  });
+}
+
 /** Thư viện ldd báo "not found" (Linux) */
 export function parseLddMissing(out) {
   return String(out || '').split('\n').map(l => l.match(/^\s*(\S+)\s+=>\s+not found/)).filter(Boolean).map(m => m[1]);
@@ -189,7 +201,7 @@ async function prepare() {
   copy(src.vad, path.join(BUNDLE_DIR, 'vad', VAD_MODEL));
   console.log(`  model VAD ${VAD_MODEL} ← ${rel(src.vad)} (SHA-256 khớp)`);
   console.log('  không chép model whisper: người dùng tải trong app (#56)');
-  const problems = checkWhisperDir(BUNDLE_DIR);
+  const problems = [...checkWhisperDir(BUNDLE_DIR), ...checkMinos(BUNDLE_DIR)];
   if (problems.length) fail(problems, [fetchCmd()]);
   console.log('✓ whisper.cpp sẵn sàng để đóng gói');
 }
@@ -197,7 +209,8 @@ async function prepare() {
 function checkApp(app) {
   if (!existsSync(app)) fail([`không có ${rel(app)}`], ['chạy npm run dist:mac (dist:linux, dist:win)']);
   const dir = appWhisperDir(app);
-  const problems = checkWhisperDir(dir);
+  let problems = checkWhisperDir(dir);
+  if (!problems.length) problems = checkMinos(dir);
   if (problems.length) fail(problems.map(p => `${path.basename(app)}: ${p}`), ['xoá release/ rồi chạy lại npm run dist:mac (dist:linux, dist:win)']);
   console.log(`✓ ${rel(app)} có whisper-server và model VAD ${VAD_MODEL} ở ${rel(dir)}, không có model whisper`);
   for (const sub of ['bin', 'vad']) for (const f of readdirSync(path.join(dir, sub))) console.log(`  ${sub}/${f} (${statSync(path.join(dir, sub, f)).size} byte)`);

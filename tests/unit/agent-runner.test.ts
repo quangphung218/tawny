@@ -230,10 +230,10 @@ describe('startAgent: chạy, dừng, quá giờ', () => {
     expect(() => process.kill(child, 0)).toThrow();
   });
   it('#213: tiến trình cháu bỏ qua SIGINT, không giữ pipe: agent thoát trước, cháu vẫn bị SIGKILL sau killAfterMs (≤ 5 s)', async () => {
-    // Lệnh chạy nền của sh không tương tác bỏ qua SIGINT; đẩy stdio sang /dev/null nên 'close' tới ngay khi sh thoát
+    // Cháu ghi PID sau khi đã trap SIGINT: có PID là chắc chắn nó bỏ qua SIGINT. Đẩy stdio sang /dev/null nên 'close' tới ngay khi sh thoát
     const d = dir(); const pidFile = path.join(d, 'child.pid');
     const script = path.join(d, 'parent.sh');
-    writeFileSync(script, `#!/bin/sh\nsleep 30 </dev/null >/dev/null 2>&1 &\necho $! > '${pidFile}.tmp' && mv '${pidFile}.tmp' '${pidFile}'\nwait\n`); chmodSync(script, 0o755);
+    writeFileSync(script, `#!/bin/sh\nsh -c 'trap "" INT; echo $$ > "$0.tmp" && mv "$0.tmp" "$0"; exec sleep 30' '${pidFile}' </dev/null >/dev/null 2>&1 &\nwait\n`); chmodSync(script, 0o755);
     const t0 = Date.now();
     // killAfterMs 1500: sh thoát ngay khi nhận SIGINT nên 'close' chắc chắn tới trước hẹn SIGKILL (máy tải cao vẫn vậy)
     const h = startAgent({ argv: [script, []], cwd: d, env, stdin: null, onOut: () => {}, killAfterMs: 1500 });

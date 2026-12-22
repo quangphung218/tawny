@@ -35,6 +35,9 @@ fi
 CMAKE_ARGS=(-DCMAKE_BUILD_TYPE=Release -DBUILD_SHARED_LIBS=OFF -DWHISPER_BUILD_EXAMPLES=ON -DWHISPER_BUILD_TESTS=OFF -DWHISPER_SDL2=OFF)
 if [ "$OS" = mac ]; then
   CMAKE_ARGS+=(-DGGML_METAL=ON -DGGML_METAL_EMBED_LIBRARY=ON -DCMAKE_OSX_ARCHITECTURES="$(uname -m)")
+  # Không đặt thì clang lấy phiên bản macOS của máy build (runner macos-15: minos 15.0) và macOS 13, 14 không chạy được binary.
+  # Khớp MIN_MACOS trong scripts/macho.mjs
+  CMAKE_ARGS+=(-DCMAKE_OSX_DEPLOYMENT_TARGET=13.0)
   # Không -mcpu=native: bản cài chạy trên mọi Mac Apple Silicon, không chỉ máy build. Mốc M1 (dotprod, fp16, không i8mm).
   # GGML_NATIVE trên runner macos-15 còn làm clang lỗi "vmmlaq_s32 requires target feature 'i8mm'" (release.yml 04/12/2026).
   CMAKE_ARGS+=(-DGGML_NATIVE=OFF -DGGML_CPU_ARM_ARCH=armv8.2-a+dotprod+fp16)
