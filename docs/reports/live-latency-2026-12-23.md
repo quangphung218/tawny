@@ -12,15 +12,15 @@ Báo cáo này đo độ trễ của lời thoại trực tiếp trước và sa
 
 ## Kết quả với model small
 
-Mỗi ca của code mới chạy 5 lượt. Code cũ cũng chạy 5 lượt, trừ hai ca có dấu *: 1 lượt.
+Mỗi ca chạy 5 lượt trên code cũ và 5 lượt trên code mới. Hai ca có dấu * chạy 1 lượt.
 
 | Lời nói | Trung vị cũ (s) | Trung vị mới (s) | 95 % cũ (s) | 95 % mới (s) | WER cũ (%) | WER mới (%) |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| Tiếng Việt, nghỉ 1,2 s * | 1,9 | 1,9 | 2,4 | 2,3 | 7,4 | 6,2 |
+| Tiếng Việt, nghỉ 1,2 s * | 1,9 | 1,8 | 2,4 | 2,4 | 7,4 | 7,4 |
 | Tiếng Việt, nghỉ 0,45 s | 12,2 | 4,1 | 26,1 | 5,1 | 4,2 | 6,0 |
 | Tiếng Việt, nghỉ 0,2 s | 13,7 | 3,8 | 25,0 | 6,0 | 6,0 | 4,8 |
 | Tiếng Việt, nghỉ 0 s | 14,7 | 5,1 | 25,6 | 7,0 | 6,0 | 6,8 |
-| Tiếng Anh, nghỉ 1,2 s * | 1,7 | 1,7 | 2,3 | 2,2 | 0,0 | 0,3 |
+| Tiếng Anh, nghỉ 1,2 s * | 1,7 | 1,7 | 2,3 | 2,3 | 0,0 | 0,0 |
 | Tiếng Anh, nghỉ 0,45 s | 13,8 | 3,6 | 24,8 | 4,8 | 5,6 | 0,0 |
 | Tiếng Anh, nghỉ 0,2 s | 13,4 | 4,2 | 24,0 | 5,6 | 1,3 | 0,0 |
 | Tiếng Anh, nghỉ 0 s | 11,6 | 4,0 | 24,1 | 6,5 | 0,0 | 2,4 |
@@ -44,12 +44,12 @@ Máy đo không có model lớn. Test giả model lớn: mỗi request tới mod
 
 | Lời nói | Trung vị (s) | 95 % (s) | WER (%) |
 | --- | ---: | ---: | ---: |
-| Tiếng Việt, nghỉ 0,45 s | 3,8 | 5,7 | 6,2 |
+| Tiếng Việt, nghỉ 0,45 s | 4,1 | 5,3 | 6,2 |
 | Tiếng Việt, nghỉ 0 s | 5,5 | 7,0 | 4,3 |
-| Tiếng Anh, nghỉ 0,45 s | 3,5 | 5,3 | 0,0 |
-| Tiếng Anh, nghỉ 0 s | 5,1 | 7,1 | 2,0 |
+| Tiếng Anh, nghỉ 0,45 s | 3,7 | 5,4 | 0,0 |
+| Tiếng Anh, nghỉ 0 s | 4,8 | 6,9 | 1,3 |
 
-Khi không nghỉ, trung vị là 5,1 và 5,5 giây, hơn mục tiêu 5 giây một ít.
+Tiếng Việt không nghỉ có trung vị 5,5 giây, hơn mục tiêu 5 giây. Tiếng Anh không nghỉ là 4,8 giây.
 
 ## Giới hạn
 
