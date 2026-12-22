@@ -280,9 +280,9 @@ function setupSecrets() {
     if (!isAppUrl(e.senderFrame?.url || '')) { e.returnValue = false; return; }
     try { notes.write(b); e.returnValue = true; } catch { e.returnValue = false; }
   });
-  ipcMain.on('tawny:notes-import', (e, list: unknown, raw: unknown) => {
+  ipcMain.on('tawny:notes-import', (e, list: unknown, raw: unknown, trash: unknown) => {
     if (!isAppUrl(e.senderFrame?.url || '')) { e.returnValue = false; return; }
-    try { notes.importAll(list, raw); e.returnValue = true; } catch { e.returnValue = false; }
+    try { notes.importAll(list, raw, trash); e.returnValue = true; } catch { e.returnValue = false; }
   });
   ipcMain.on('tawny:notes-premigrate-is', (e, raw: unknown) => { e.returnValue = isAppUrl(e.senderFrame?.url || '') && notes.premigrateIs(raw); });
   ipcMain.on('tawny:notes-drop-premigrate', e => {

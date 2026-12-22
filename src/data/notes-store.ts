@@ -1,5 +1,6 @@
-import { bridge, type NotesBatch } from '../platform/bridge';
-import type { Note } from './types';
+import { bridge, type NotesBatch, type NotesPut } from '../platform/bridge';
+import { freeId } from './note-check';
+import type { Note, TrashedNote } from './types';
 
 /* =====================================================================
    Kho ghi chú dạng file của bản desktop (#160), phía renderer. Tiến trình chính (electron/notes-store.ts) giữ mỗi ghi chú thành
@@ -9,6 +10,7 @@ import type { Note } from './types';
    - lời thoại: bản chép nông từng dòng, so từng phần tử bằng === (chuỗi cùng tham chiếu nên rẻ, kể cả 900 dòng một cuộc họp).
    Bản đã gửi cập nhật ngay lúc gửi; lô hỏng thì bỏ bản nhớ của các ghi chú trong lô (lần lưu sau gửi lại cả ghi chú) và nhớ id bị xoá
    để gửi lại lệnh xoá.
+   Thùng rác (#316) đi cùng lô: ghi chú rời danh sách chính và vào thùng rác trong một lần ghi (và ngược lại khi khôi phục).
    ===================================================================== */
 type Line = unknown[] | unknown;
 interface Sent { meta: string; lines: Line[] }
@@ -18,6 +20,9 @@ const sent = new Map<string, Sent>();
 let order: string[] = [];
 /** Id đã gửi lệnh xoá mà lô hỏng: gửi lại ở lô sau */
 const delRetry = new Set<string>();
+/** Như sent, delRetry, cho các ghi chú trong thùng rác */
+const sentTrash = new Map<string, Sent>();
+const trashDelRetry = new Set<string>();
 /** Lô kế tiếp phải ghi index dù không có gì đổi: sau Xoá toàn bộ (thư mục notes/ đã bị xoá), hay khi có lô hỏng chưa gửi lại.
     Chỉ takeBatch tắt cờ này, vì lô đó mang đủ phần còn thiếu. */
 let force = false;
@@ -26,14 +31,15 @@ const inflight = new Set<Promise<boolean>>();
 /** Ghi chú của lần chạy này nằm trong file (đã chuyển xong hay đọc từ file lúc mở) */
 export function notesOnFiles() { return on; }
 /** Bắt đầu dùng kho file với bản trên đĩa là `notes` (đọc lúc mở, hay vừa chuyển xong) */
-export function useNoteFiles(notes: Note[]) { on = true; remember(notes); }
+export function useNoteFiles(notes: Note[], trash: TrashedNote[] = []) { on = true; remember(notes, trash); }
 /** Chỉ cho test: về chế độ localStorage */
-export function stopNoteFiles() { on = false; sent.clear(); order = []; delRetry.clear(); force = false; inflight.clear(); }
+export function stopNoteFiles() { on = false; remember([], []); force = false; inflight.clear(); }
 /** Thư mục notes/ vừa bị xoá (Xoá toàn bộ): lô sau ghi lại index và mọi ghi chú đang có */
-export function notesDiskCleared() { sent.clear(); order = []; delRetry.clear(); force = true; }
+export function notesDiskCleared() { remember([], []); force = true; }
 
-function remember(notes: Note[]) {
-  sent.clear(); delRetry.clear();
+function remember(notes: Note[], trash: TrashedNote[]) {
+  sent.clear(); delRetry.clear(); sentTrash.clear(); trashDelRetry.clear();
+  for (const n of trash) sentTrash.set(n.id, snap(n));
   for (const n of notes) sent.set(n.id, snap(n));
   order = notes.map(n => n.id);
 }
@@ -52,33 +58,53 @@ function sameLines(a: Line[], b: unknown): boolean {
 }
 
 /** Lô thay đổi so với bản đã gửi; không đổi gì thì null. only: chỉ so nội dung các ghi chú này (lưu gộp khi gõ biết ô nào đổi);
-    xoá và thứ tự vẫn so đủ (một Set và một mảng id, rẻ). Cập nhật bản đã gửi theo lô trả về. */
-export function takeBatch(notes: Note[], only?: Set<string>): NotesBatch | null {
+    xoá và thứ tự vẫn so đủ (một Set và một mảng id, rẻ). Cập nhật bản đã gửi theo lô trả về.
+    trash: ghi chú trong thùng rác; không truyền thì phần thùng rác trên đĩa không đổi. */
+export function takeBatch(notes: Note[], only?: Set<string>, trash?: TrashedNote[]): NotesBatch | null {
   const ids = notes.map(n => n.id);
-  const put: NotesBatch['put'] = [];
-  for (const n of notes) {
-    if (only && !only.has(n.id) && sent.has(n.id)) continue;
-    const prev = sent.get(n.id);
-    const meta = JSON.stringify(metaOf(n));
-    const tx = !prev || !sameLines(prev.lines, n.transcript);
-    if (prev && !tx && prev.meta === meta) continue;
-    put.push({ id: n.id, ...(!prev || prev.meta !== meta ? { meta: metaOf(n) } : {}), ...(tx ? { transcript: Array.isArray(n.transcript) ? n.transcript : [] } : {}) });
-    sent.set(n.id, { meta, lines: copyLines(n.transcript) });
-  }
+  const put = diff(notes, sent, only);
   const keep = new Set(ids);
+  const bin = trash ? trashDiff(trash, keep, only) : null;
   const del = [...delRetry];
   for (const id of sent.keys()) if (!keep.has(id)) { del.push(id); sent.delete(id); }
   delRetry.clear();
   const reordered = ids.length !== order.length || ids.some((id, i) => order[i] !== id);
-  if (!put.length && !del.length && !reordered && !force) return null;
+  if (!put.length && !del.length && !reordered && !bin && !force) return null;
   order = ids; force = false;
-  return { put, del: [...new Set(del)].filter(id => !keep.has(id)), order: ids };
+  return { put, del: [...new Set(del)].filter(id => !keep.has(id)), order: ids, ...(bin ? { trash: bin } : {}) };
+}
+/** Ghi chú trong list khác bản đã gửi `was`; cập nhật `was` */
+function diff(list: Note[], was: Map<string, Sent>, only?: Set<string>): NotesPut[] {
+  const put: NotesPut[] = [];
+  for (const n of list) {
+    const prev = was.get(n.id);
+    if (only && !only.has(n.id) && prev) continue;
+    const meta = JSON.stringify(metaOf(n));
+    const tx = !prev || !sameLines(prev.lines, n.transcript);
+    if (prev && !tx && prev.meta === meta) continue;
+    put.push({ id: n.id, ...(!prev || prev.meta !== meta ? { meta: metaOf(n) } : {}), ...(tx ? { transcript: Array.isArray(n.transcript) ? n.transcript : [] } : {}) });
+    was.set(n.id, { meta, lines: copyLines(n.transcript) });
+  }
+  return put;
+}
+/** Phần thùng rác của lô, null khi không đổi. main: id ở danh sách chính; ghi chú trong thùng rác trùng id thì nhận id mới, vì tiến trình
+    chính từ chối lô có một id ở cả hai nơi. */
+function trashDiff(trash: TrashedNote[], main: Set<string>, only?: Set<string>): NotesBatch['trash'] | null {
+  for (const n of trash) if (main.has(n.id)) n.id = freeId(n.id, id => main.has(id) || trash.some(x => x.id === id));
+  const put = diff(trash, sentTrash, only);
+  const keep = new Set(trash.map(n => n.id));
+  const del = new Set(trashDelRetry); trashDelRetry.clear();
+  for (const id of sentTrash.keys()) if (!keep.has(id)) { del.add(id); sentTrash.delete(id); }
+  for (const id of keep) del.delete(id);
+  return put.length || del.size ? { put, del: [...del] } : null;
 }
 
 /** Lô không ghi được: ghi chú trong lô coi như chưa có trên đĩa (lần sau gửi lại đủ meta và lời thoại), lệnh xoá gửi lại, index ghi lại */
 function undo(b: NotesBatch) {
   for (const p of b.put) sent.delete(p.id);
   for (const id of b.del) delRetry.add(id);
+  for (const p of b.trash?.put || []) sentTrash.delete(p.id);
+  for (const id of b.trash?.del || []) trashDelRetry.add(id);
   force = true;
 }
 

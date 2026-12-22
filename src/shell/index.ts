@@ -16,7 +16,7 @@ import { APP_NAME, t } from '../i18n';
    SIDEBAR + DRAWER
    ===================================================================== */
 export function sidebarHtml() {
-  const r = route(); const cur = n => (r.name === n || (n === 'notes' && r.name === 'note') ? 'aria-current="page"' : '');
+  const r = route(); const cur = n => (r.name === n || (n === 'notes' && (r.name === 'note' || r.name === 'trash')) ? 'aria-current="page"' : '');
   const todayCount = state.notes.filter(inToday).length;
   const openCount = openActionCount();
   // Đang mở đúng ghi chú đang ghi thì thanh ghi âm của ghi chú đã có mốc giờ: bỏ ô "Đang ghi" trùng ở thanh bên (#187)
@@ -40,7 +40,7 @@ export function sidebarHtml() {
     </div>`;
 }
 export function renderBottomNav() {
-  const r = route(); const cur = n => (r.name === n || (n === 'notes' && r.name === 'note') ? 'aria-current="page"' : '');
+  const r = route(); const cur = n => (r.name === n || (n === 'notes' && (r.name === 'note' || r.name === 'trash')) ? 'aria-current="page"' : '');
   const items = [['home', 'home', t('shell.nav.home')], ['notes', 'notes', t('shell.nav.notes')], ['tasks', 'tasks', t('shell.nav.tasksShort')], ['settings', 'settings', t('shell.nav.settings')]];
   morph($('#bottom-nav'), items.map(([n, ic, l]) => `<a class="bn-item" href="#/${esc(n)}" ${cur(n)}>${icon(ic)}<span>${l}</span></a>`).join(''));
 }

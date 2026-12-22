@@ -166,7 +166,7 @@ contextBridge.exposeInMainWorld('tawny', {
     load: () => ipcRenderer.sendSync('tawny:notes-load'),
     write: (b: unknown): Promise<boolean> => ipcRenderer.invoke('tawny:notes-write', b),
     writeSync: (b: unknown): boolean => ipcRenderer.sendSync('tawny:notes-write-sync', b),
-    importAll: (list: unknown[], raw: string): boolean => ipcRenderer.sendSync('tawny:notes-import', list, raw),
+    importAll: (list: unknown[], raw: string, trash: unknown[] = []): boolean => ipcRenderer.sendSync('tawny:notes-import', list, raw, trash),
     premigrateIs: (raw: string): boolean => ipcRenderer.sendSync('tawny:notes-premigrate-is', raw),
     dropPremigrate: (): boolean => ipcRenderer.sendSync('tawny:notes-drop-premigrate'),
   },

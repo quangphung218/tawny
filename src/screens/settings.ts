@@ -1,3 +1,4 @@
+import { allNotes } from '../data/trash';
 import { diarizeStatusHtml } from '../desktop/diarize-models';
 import { llmLabel, sttLabel } from '../ai/providers';
 import { cal, type CalState } from '../calendar/sync';
@@ -74,8 +75,8 @@ export function renderSettings() {
   const opt = (v: string, label: string, cur: string) => `<option value="${esc(v)}" ${cur === v ? 'selected' : ''}>${label}</option>`;
   syncMeetingWatch();
   const d = detectCfg();
-  const audioCount = state.notes.filter(n => n.audio).length;
-  const audioSize = fmtBytes(state.notes.reduce((sum, n) => sum + (n.audio ? n.audio.size : 0), 0));
+  const audioCount = allNotes().filter(n => n.audio).length;
+  const audioSize = fmtBytes(allNotes().reduce((sum, n) => sum + (n.audio ? n.audio.size : 0), 0));
   return `<section class="screen" aria-labelledby="settings-title">
     <div class="screen-head"><div class="od-stack"><span class="eyebrow">${t('settings.eyebrow')}</span><h1 id="settings-title">${t('settings.title')}</h1></div></div>
     <div class="settings-layout">
@@ -124,7 +125,7 @@ export function renderSettings() {
           ${mdFolderAvailable() ? mdFolderRow(row) : ''}
           ${storeMeterRow(row)}
           ${row(t('settings.data.audioTitle'), t(isDesktop() ? 'settings.data.audioHintDesktop' : 'settings.data.audioHintWeb', { count: audioCount, size: audioSize }),`<span class="od-row" style="--od-gap:8px"><a class="btn btn-sm" href="#/recordings">${icon('mic', 'icon icon-sm')}${t('settings.data.view')}</a><button class="btn btn-sm btn-ghost" data-action="clear-audio-all" ${state.notes.some(n => n.audio) ? '' : 'aria-disabled="true"'}>${icon('trash', 'icon icon-sm')}${t('settings.data.clearAudio')}</button></span>`)}
-          ${referencedIds(state.notes).size ? row(t('media.settings.title'), `<span data-media-usage>${t('settings.storage.calculating')}</span>`, `<button class="btn btn-sm btn-ghost" data-action="media-clear">${icon('trash', 'icon icon-sm')}${t('media.settings.clear')}</button>`) : ''}
+          ${referencedIds(allNotes()).size ? row(t('media.settings.title'), `<span data-media-usage>${t('settings.storage.calculating')}</span>`, `<button class="btn btn-sm btn-ghost" data-action="media-clear">${icon('trash', 'icon icon-sm')}${t('media.settings.clear')}</button>`) : ''}
           ${isDesktop()
     ? row(t('settings.data.wipeTitle'), t('settings.data.wipeHint'), `<button class="btn btn-sm btn-danger" data-action="wipe-all">${icon('trash', 'icon icon-sm')}${t('settings.data.wipeButton')}</button>`)
     : row(t('settings.data.resetTitle'), t('settings.data.resetHint'), `<button class="btn btn-sm btn-danger" data-action="reset-data">${icon('trash', 'icon icon-sm')}${t('settings.data.resetButton')}</button>`)}

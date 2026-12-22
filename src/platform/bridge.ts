@@ -418,12 +418,13 @@ export function bridge(): TawnyBridge | undefined {
 }
 
 /** Một lô ghi ghi chú (electron/notes-store.ts Batch) */
-export interface NotesBatch { put: { id: string; meta?: Record<string, unknown>; transcript?: unknown[] }[]; del: string[]; order: string[] }
+export interface NotesBatch { put: NotesPut[]; del: string[]; order: string[]; trash?: { put: NotesPut[]; del: string[] } }
+export interface NotesPut { id: string; meta?: Record<string, unknown>; transcript?: unknown[] }
 /** Ghi chú load() trả về: transcript là chữ JSON của file lời thoại, chưa parse (#290) */
 export type LoadedNote = Record<string, any> & { transcript: string };
 export type NotesLoad =
   | { kind: 'none' }
-  | { kind: 'ok'; notes: LoadedNote[]; premigrate: boolean; dropped: number }
+  | { kind: 'ok'; notes: LoadedNote[]; trash?: LoadedNote[]; trashBad?: number; premigrate: boolean; dropped: number }
   | { kind: 'error'; message: string };
 export interface NotesBridge {
   /** Đọc cả kho, đồng bộ; lời thoại còn là chữ JSON, chỗ gọi tự parse. none: chưa chuyển sang file; error: có mà đọc lỗi (không được ghi đè) */
@@ -432,7 +433,7 @@ export interface NotesBridge {
   /** Ghi đồng bộ (sendSync): lần lưu cuối lúc đóng trang */
   writeSync(b: NotesBatch): boolean;
   /** Chuyển một lần từ tawny-v1 cũ: ghi, đếm lại rồi mới dùng. raw: chuỗi tawny-v1 cũ, giữ ở notes-premigrate.json */
-  importAll(list: unknown[], raw: string): boolean;
+  importAll(list: unknown[], raw: string, trash?: unknown[]): boolean;
   /** raw đúng là chuỗi tawny-v1 cũ đã giữ lúc chuyển (app tắt giữa lúc chuyển và lúc ghi tawny-v1 rút gọn) */
   premigrateIs(raw: string): boolean;
   dropPremigrate(): boolean;

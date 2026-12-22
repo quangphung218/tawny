@@ -1,3 +1,4 @@
+import { allNotes } from '../data/trash';
 import { esc } from '../core/dom';
 import { state } from '../core/state';
 import { toast } from '../core/toast';
@@ -40,7 +41,7 @@ export function onContentClick(e: MouseEvent) {
     case 'shots-auto-clear': if (n) confirmClearAuto(n); break;
     case 'media-diagram': if (n) void drawDiagram(n.id); break;
     case 'export-zip': if (n) { void exportNoteZip(n); toast(t('media.export.zipDownloading')); } break;
-    case 'media-clear': confirmModal({ title: t('media.clear.title'), text: t('media.clear.text'), okLabel: t('media.clear.ok'), danger: true, onOk() { state.notes.forEach(dropShots); save(); void clearMedia().then(() => { render(); toast(t('media.clear.done'), 'info'); }); } }); break;
+    case 'media-clear': confirmModal({ title: t('media.clear.title'), text: t('media.clear.text'), okLabel: t('media.clear.ok'), danger: true, onOk() { allNotes().forEach(dropShots); save(); void clearMedia().then(() => { render(); toast(t('media.clear.done'), 'info'); }); } }); break;
   }
 }
 

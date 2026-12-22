@@ -3,6 +3,7 @@ import { $, $$, esc, IS_MAC } from '../core/dom';
 import { rec, state, ui } from '../core/state';
 import { toast } from '../core/toast';
 import { noteById, templateOf } from '../data/query';
+import { anyNote } from '../data/trash';
 import { det, dismissDetect } from '../detect';
 import { closeDrawer } from '../overlays/drawer';
 import { t } from '../i18n';
@@ -24,7 +25,7 @@ import { cancelEdit, closeFindBar, commitEdit, findStep, openFindBar, replaceAll
 export function onTranscriptKey(e) {
   const line = e.target && e.target.closest ? e.target.closest('#transcript-list .t-line[data-t]') : null; if (!line || e.target !== line) return;
   // Lời thoại dài chỉ render một cửa sổ dòng (transcript/window.ts): đi theo chỉ số trên dữ liệu, đưa dòng đích vào cửa sổ rồi mới focus
-  const n = noteById(line.parentElement.dataset.note); const i = +line.dataset.i; if (!n || !(i >= 0)) return;
+  const n = anyNote(line.parentElement.dataset.note); const i = +line.dataset.i; if (!n || !(i >= 0)) return;
   const last = n.transcript.length - 1;
   const j = e.key === 'ArrowDown' ? Math.min(i + 1, last) : e.key === 'ArrowUp' ? Math.max(i - 1, 0) : e.key === 'Home' ? 0 : e.key === 'End' ? last : null;
   if (j !== null) { e.preventDefault(); focusTLine(ensureLine(n, j).line, true); }

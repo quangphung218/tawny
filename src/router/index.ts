@@ -15,6 +15,8 @@ import { searchQuery, transcriptHit } from '../data/search';
 import { fillMedia, fillMediaUsage } from '../media/view';
 import { renderHome } from '../screens/home';
 import { renderNotes } from '../screens/notes';
+import { renderTrashed, showTrashChip } from '../screens/trash';
+import { trashedById } from '../data/trash';
 import { renderOnboarding } from '../screens/onboarding';
 import { micTestStop, testOn } from '../recording/sound-test';
 import { fillPermPanel, fillStorage, refreshPermUI, renderSettings } from '../screens/settings';
@@ -56,7 +58,7 @@ export function render() {
   if (ui.current) ui.scroll[ui.current] = scrollPos();
   renderSidebar();
   renderBottomNav(); renderRecbar(); detectCheck(); renderDetect();
-  const screens = { home: renderHome, ask: renderAsk, notes: renderNotes, note: renderEditor, new: createNote, tasks: renderTasks, settings: arg => (arg.split('?')[0] === 'ai' ? renderAI() : renderSettings()) };
+  const screens = { home: renderHome, ask: renderAsk, notes: renderNotes, note: renderEditor, trash: renderTrashed, new: createNote, tasks: renderTasks, settings: arg => (arg.split('?')[0] === 'ai' ? renderAI() : renderSettings()) };
   const fn = screens[r.name] || renderHome;
   syncFind(r);
   const html = fn(r.arg);
@@ -81,7 +83,7 @@ window.addEventListener('hashchange', render);
     đọc màn hình phân biệt được các màn. Màn lạ rơi về Trang chủ như render(). */
 export function docTitle(r: { name: string; arg: string }) {
   const names = { home: 'shell.nav.home', ask: 'ask.screenTitle', notes: 'shell.nav.notes', tasks: 'shell.nav.tasks', settings: 'shell.nav.settings' } as const;
-  const n = r.name === 'note' ? noteById(r.arg.split('?')[0]) : null;
+  const id = r.arg.split('?')[0]; const n = r.name === 'note' ? noteById(id) : r.name === 'trash' ? trashedById(id) : null;
   const ai = r.name === 'settings' && r.arg.split('?')[0] === 'ai';
   const screen = n ? (n.title || t('editor.titlePlaceholder')) : ai ? t('common.aiModels') : t(names[r.name] || names.home);
   return `${screen} · ${APP_NAME}`;
@@ -118,6 +120,10 @@ export function restoreFocus(key) {
   const view = $('#view'); if (view) view.focus({ preventScroll: true });
 }
 
+function pinPanes() {
+  measureWindow();
+  for (const el of [$('#transcript-body'), $('#chat-log')]) if (el && !el._pinned) { el._pinned = true; el.scrollTop = el.scrollHeight; }
+}
 /* Chạy sau mỗi lần vẽ, kể cả khi chỉ so khác DOM: mọi bước ở đây không làm lại việc đã xong trên node còn giữ.
    entered: vừa đổi màn. moved: địa chỉ vừa đổi (kể cả neo #/settings#mục). */
 export function afterRender(r, { entered = true, moved = true } = {}) {
@@ -131,8 +137,7 @@ export function afterRender(r, { entered = true, moved = true } = {}) {
     if (n && n.fresh) { delete n.fresh; save(); const t = $('#note-title-input'); if (t) { t.focus(); t.select(); } }
     // Lời thoại và hỏi đáp mở ở cuối, một lần cho mỗi khung mới; khung còn giữ thì giữ chỗ người dùng đang đọc.
     // Lời thoại dài: đo chiều cao dòng trước để khoảng trống thay phần chưa render đúng cỡ (transcript/window.ts)
-    measureWindow();
-    for (const el of [$('#transcript-body'), $('#chat-log')]) if (el && !el._pinned) { el._pinned = true; el.scrollTop = el.scrollHeight; }
+    pinPanes();
     // Mở từ kết quả tìm (?q=, #74): bỏ ?q khỏi địa chỉ, đưa dòng lời thoại khớp đầu tiên vào khung, cuộn tới, focus và nháy
     if (qs && /(?:^|&)q=/.test(qs)) {
       history.replaceState(null, '', '#/note/' + id); ui.current = location.hash;
@@ -142,6 +147,9 @@ export function afterRender(r, { entered = true, moved = true } = {}) {
     fillAudio();
     void fillMedia();
   }
+  // Đọc ghi chú trong thùng rác (#316)
+  if (r.name === 'trash') { pinPanes(); fillAudio(); void fillMedia(); }
+  if (r.name === 'notes' && entered) showTrashChip();
   if (r.name === 'tasks' && entered) firstRunStep('tasks');
   // Câu hỏi gõ ở ⌘K (#188): gửi sau khi màn Hỏi vẽ xong, một lần (sendAsk tự vẽ lại màn)
   if (r.name === 'ask') flushQueuedAsk();

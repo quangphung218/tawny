@@ -1,8 +1,9 @@
-import { state } from '../core/state';
 import { MediaDB, type MediaRecord } from '../data/media-db';
 import { noteById } from '../data/query';
 import { scrubStorage } from '../data/compact';
 import { save, saved } from '../data/save';
+import { trashNotRead } from '../data/store';
+import { allNotes } from '../data/trash';
 import type { Note } from '../data/types';
 import { readShot } from './ocr';
 
@@ -41,11 +42,12 @@ export function unreferenced(recs: Pick<MediaRecord, 'id'>[], notes: Note[]): st
   const used = referencedIds(notes);
   return recs.map(r => r.id).filter(id => !used.has(id));
 }
-/** Xoá ảnh không còn ghi chú nào dùng (sau khi xoá ghi chú). Trả số ảnh đã xoá; kho không mở được thì 0. */
-export async function gcMedia(notes: Note[] = state.notes): Promise<number> {
+/** Xoá ảnh không còn ghi chú nào dùng, kể cả ghi chú trong thùng rác (sau khi xoá hẳn ghi chú). Trả số ảnh đã xoá; kho không mở được thì 0. */
+export async function gcMedia(): Promise<number> {
+  if (trashNotRead()) return 0;
   let recs: MediaRecord[] = [];
   try { recs = await MediaDB.all(); } catch { return 0; }
-  const gone = unreferenced(recs, notes);
+  const gone = unreferenced(recs, allNotes());
   for (const id of gone) { revokeMedia(id); await MediaDB.del(id).catch(() => {}); }
   return gone.length;
 }
@@ -126,8 +128,8 @@ export function removeShots(n: Note, which: (s: NonNullable<Note['shots']>[numbe
 /** Xoá khỏi kho các ảnh không còn ghi chú nào dùng (ghi chú nhân bản dùng chung ảnh). Chỉ gọi khi save() trả true, và chờ ghi chú
     xuống tới đĩa: lưu hỏng thì lần mở sau ghi chú vẫn trỏ tới ảnh. */
 async function dropUnused(ids: string[]) {
-  if (!(await saved())) return;
-  const used = referencedIds(state.notes);
+  if (!(await saved()) || trashNotRead()) return;
+  const used = referencedIds(allNotes());
   for (const id of ids) if (!used.has(id)) { revokeMedia(id); await MediaDB.del(id).catch(() => {}); }
 }
 

@@ -1,3 +1,4 @@
+import { noteById } from '../data/query';
 import { aiCfg } from '../config/ai';
 import { $, esc } from '../core/dom';
 import { t } from '../i18n';
@@ -16,6 +17,8 @@ export async function chatReal(n, q, bubble) {
   // Lịch sử lấy trước khi chờ đọc ảnh (#265): câu hỏi gửi thêm trong lúc chờ không lẫn vào request này
   const hist = (n.chat || []).slice(-7, -1).map(m => ({ role: m.role === 'me' ? 'user' : 'assistant', content: m.text || String(m.html || '').replace(/<[^>]+>/g, ' ') }));
   await shotsReady(n);
+  // Ghi chú đã vào thùng rác (#316): không gửi đi, không ghi câu trả lời
+  const gone = () => noteById(n.id) !== n; if (gone()) return;
   const l = meetingLang(n); const sys = p(l, 'prompts.chatSystem');
   const sum = n.enhanced ? `\n\n${p(l, 'prompts.currentSummary', { summary: n.enhanced.summary })}` : '';
   const reserve = sys.length + sum.length + q.length + hist.reduce((s, m) => s + m.content.length, 0) + 200;
@@ -26,6 +29,7 @@ export async function chatReal(n, q, bubble) {
   let partial = '';
   try {
     const text = await llmChat({ use, messages, onToken: (_, all) => { if (!partial) bubble.innerHTML = ''; partial = all; bubble.innerHTML = esc(all).replace(/\n/g, '<br>'); const log = $('#chat-log'); if (log) log.scrollTop = log.scrollHeight; } });
+    if (gone()) return;
     const html = esc(text.trim() || t('ai.chat.noReply')).replace(/\n/g, '<br>') + by;
     n.chat.push({ role: 'ai', html, text }); save(); bubble.id = ''; bubble.innerHTML = html;
   } catch (err) {

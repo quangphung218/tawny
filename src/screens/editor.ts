@@ -46,6 +46,8 @@ import { docHtml, docTabButton } from '../docs/view';
 import { autoShotAvailable, autoShotButtonHtml, autoShotOn } from '../media/auto-shot';
 import { clipActive, clipLabel, previewHtml } from '../media/view';
 import { noteMediaIds } from '../media/export';
+import { asksBeforeDelete } from '../events/trash';
+import { inTrash, trashedById } from '../data/trash';
 
 /* =====================================================================
    EDITOR
@@ -58,6 +60,7 @@ export function createNote() {
 }
 export function renderEditor(arg) {
   const [id, qs] = arg.split('?'); const n = noteById(id);
+  if (!n && trashedById(id)) { location.replace('#/trash/' + id); return undefined; } // nút Back, link từ Lời nhắc tới ghi chú đã xoá (#316)
   if (!n) { return `<section class="screen note-missing"><div class="empty">${mascot('sleep')}<h3>${t('editor.notFound.title')}</h3><p>${t('editor.notFound.body')}</p><a class="btn btn-primary" href="#/notes">${t('editor.notFound.back')}</a></div></section>`; }
   const isRec = rec.active && rec.noteId === n.id;
   const otherRec = rec.active && rec.noteId !== n.id;
@@ -104,7 +107,7 @@ export function renderEditor(arg) {
   </section>`;
 }
 /** Số phút của cuộc họp cho dòng meta: file ghi âm nếu có, không thì thời lượng đã lưu. 0 thì không ghi. */
-function noteMinutes(n) { return Math.round(n.audio ? n.audio.duration / 60 : n.duration || 0); }
+export function noteMinutes(n) { return Math.round(n.audio ? n.audio.duration / 60 : n.duration || 0); }
 /** Ghi chú đã có nội dung thật: lời thoại, hay ghi chú tay ngoài khung mục của mẫu (ghi chú mới có sẵn tên mục và "- "). */
 export function noteHasContent(n) {
   if (n.transcript.length) return true;
@@ -268,7 +271,7 @@ function findBarHtml(n) {
     ${b.offer ? `<div class="t-find-row t-find-offer"><span class="small od-fill">${t('transcript.find.offerText')}</span><button type="button" class="btn btn-sm btn-accent" data-action="t-vocab-add" data-value="${esc(b.offer)}">${icon('plus', 'icon icon-sm')}${t('transcript.find.offer', { word: esc(b.offer) })}</button></div>` : ''}
   </div>`;
 }
-function enhancedHtml(n) {
+export function enhancedHtml(n) {
   const { ver } = viewedVersion(n); const e = (ver && versionData(n, ver)) || n.enhanced; const old = ver && ver.id !== n.vActive; const ce = old ? 'false' : 'true'; const sec = (color, title, inner) => `<section class="enh-section"><h3><span class="dot" style="background:${esc(color)}"></span>${title}</h3>${inner}</section>`;
   if (!e.times) attachTimes(n, e);
   const bullets = (arr, key) => arr.length ? `<ul class="bullets">${arr.map((x, i) => `<li><span class="enh-item"><span contenteditable="${esc(ce)}" data-enh="${esc(key)}" data-index="${esc(i)}" data-note="${esc(n.id)}" spellcheck="false">${esc(x)}</span>${timeBtn(n, e, key, i)}</span></li>`).join('')}</ul>` : `<p class="muted small">${t('editor.enh.empty')}</p>`;
@@ -282,7 +285,7 @@ function enhancedHtml(n) {
     ${sec('var(--accent)', t('editor.enh.decisions'), bullets(e.decisions, 'decisions'))}
     ${sec('var(--brand)', t('editor.enh.actions'), `${e.actions.length ? `<ul class="action-list">${e.actions.map((a, i) => `<li class="action-row ${a.done ? 'is-done' : ''}"><label class="check"><input type="checkbox" aria-label="${t('editor.enh.markDone', { text: esc(a.text) })}" data-action="toggle-action" data-note="${esc(n.id)}" data-index="${esc(i)}" ${a.done ? 'checked' : ''} ${old ? 'disabled' : ''}><span class="box">${icon('check')}</span></label><span class="check-text"><span class="check-text-main" contenteditable="${esc(ce)}" data-enh="actions" data-index="${esc(i)}" data-note="${esc(n.id)}" spellcheck="false">${esc(a.text)}</span>${timeBtn(n, e, 'actions', i)}</span>${old ? '' : `<button class="btn btn-icon btn-sm btn-ghost" data-action="remove-action" data-note="${esc(n.id)}" data-index="${esc(i)}" aria-label="${t('editor.enh.removeAction', { text: esc(a.text) })}">${icon('trash', 'icon icon-sm')}</button>`}</li>`).join('')}</ul>` : `<p class="muted small">${t('editor.enh.noActions')}</p>`}${old ? '' : `<div><button class="btn btn-sm" data-action="add-action" data-note="${esc(n.id)}">${icon('plus', 'icon icon-sm')}${t('editor.enh.addAction')}</button></div>`}`)}
     ${sec('var(--c-pink)', t('editor.enh.questions'), bullets(e.questions, 'questions'))}
-    ${old || !showEnhHint(n) ? '' : `<p class="small muted enh-hint" role="note">${[t('editor.enh.hintEdit'), e.by ? '' : t('editor.enh.hintSample'), (e.times && TIME_KEYS.some(k => (e.times[k] || []).some(x => x !== null && x !== undefined))) ? (n.audio ? t('editor.enh.hintSeekPlay') : t('editor.enh.hintSeekView')) : ''].filter(Boolean).join(' ')}</p>`}
+    ${old || inTrash(n) || !showEnhHint(n) ? '' : `<p class="small muted enh-hint" role="note">${[t('editor.enh.hintEdit'), e.by ? '' : t('editor.enh.hintSample'), (e.times && TIME_KEYS.some(k => (e.times[k] || []).some(x => x !== null && x !== undefined))) ? (n.audio ? t('editor.enh.hintSeekPlay') : t('editor.enh.hintSeekView')) : ''].filter(Boolean).join(' ')}</p>`}
   </div>`;
 }
 function chatPaneHtml(n) {
@@ -335,7 +338,7 @@ export function noteMenu(noteId, btn: HTMLElement) {
     { label: t('media.menu.insert'), icon: 'upload', action: 'media-insert', data },
     { label: t('media.diagram.menu'), icon: 'sparkles', action: 'media-diagram', data },
     { label: t('editor.menu.clearTranscript', { count: n.transcript.length }), icon: 'refresh', action: 'clear-transcript', data, disabled: !n.transcript.length },
-    { label: t('editor.menu.delete'), icon: 'trash', action: 'delete-note', data, danger: true, dialog: true },
+    { label: t('editor.menu.delete'), icon: 'trash', action: 'delete-note', data, danger: true, dialog: asksBeforeDelete(n) },
   ], { label: t('editor.menu.label'), subLabel: t('editor.menu.move') });
 }
 /** Nút Mẫu: mẫu tự chọn theo luật hay cuộc họp lặp thì hiện tên mẫu và lý do (#159), bấm để đổi; còn lại giữ chữ "Mẫu" như prototype */
@@ -363,7 +366,7 @@ export function tLine(line, i, n, tab = 0) {
   const time = seek ? `<button class="t-time t-seek" data-action="seek" data-t="${esc(tm)}" tabindex="-1" aria-label="${t('editor.line.play', { time: fmtTimer(tm) })}">${icon('play', 'icon icon-xs')}${fmtTimer(tm)}</button>` : `<span class="t-time">${fmtTimer(tm)}</span>`;
   const size = n ? n.transcript.length : 0; const name = esc(whoName(n, who)); const who0 = whoName(n, who);
   // Sửa lời thoại (#153): tên người nói mở menu đổi người nói của dòng; dòng đang sửa có ô sửa tại chỗ
-  const whoHtml = n ? `<button type="button" class="t-spk" data-action="t-speaker" data-note="${esc(n.id)}" data-i="${esc(i)}" tabindex="-1" aria-haspopup="menu" aria-label="${t('transcript.edit.speakerBtn', { name: esc(who0) })}"><strong>${name}</strong></button>` : `<strong>${name}</strong>`;
+  const whoHtml = n && !inTrash(n) ? `<button type="button" class="t-spk" data-action="t-speaker" data-note="${esc(n.id)}" data-i="${esc(i)}" tabindex="-1" aria-haspopup="menu" aria-label="${t('transcript.edit.speakerBtn', { name: esc(who0) })}"><strong>${name}</strong></button>` : `<strong>${name}</strong>`;
   const edited = lineEdited(line) ? `<span class="t-edited">${t('transcript.edit.edited')}</span>` : '';
   const body = editingLine(n, line)
     ? `<span class="t-text is-editing" contenteditable="plaintext-only" tabindex="-1" role="textbox" aria-multiline="false" aria-label="${t('transcript.edit.fieldLabel', { n: i + 1, name: esc(who0) })}" aria-describedby="t-edit-hint" data-tedit="${esc(i)}" spellcheck="false">${esc(text)}</span><span class="sr-only" id="t-edit-hint">${t('transcript.edit.hint')}</span>`
@@ -469,7 +472,7 @@ export function exportMenu(noteId, btn: HTMLElement) {
 const STOP_VI = 'và của là có cho với này được không những một các đã sẽ thì mình bạn em anh chị cũng như khi trong để đến từ lại rồi nhé nữa vậy thế nào đó đây nên phải cần nhưng hay hoặc theo về ra vào lên xuống bên còn chưa rất làm thấy tôi họ chúng ta mỗi việc';
 const STOP_EN = 'the and for are but not you all any can had her was one our out has him his how its may new now old see two way who did get let put say she too use that with this have from they will would there their what about which when make like time just know take into your some could them than then look only come over also back after work well even want because these give most need were been more very yeah okay going think really thing things';
 const STOP = new Set((STOP_VI + ' ' + STOP_EN).split(' '));
-function analysisHtml(n) {
+export function analysisHtml(n) {
   const lines = n.transcript; const text = lines.map(l => l[1]).join(' ') + ' ' + n.raw;
   const words = text.toLowerCase().replace(/[^\p{L}\s]/gu, ' ').split(/\s+/).filter(w => w.length > 2 && !STOP.has(w));
   const freq = {}; words.forEach(w => freq[w] = (freq[w] || 0) + 1);
