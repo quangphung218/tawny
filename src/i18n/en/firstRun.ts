@@ -7,7 +7,9 @@ export default {
   'model.label': 'Speech model',
   'model.text': 'Transcripts need a speech model. Download the recommended one (~{size} MB) once.',
   'model.getting': 'Downloading the speech model… {pct}%',
-  'model.failed': 'The download stopped. Try again: it continues where it stopped.',
+  'model.partVi': 'the Vietnamese speech model',
+  'model.partEn': 'the English speech model',
+  'model.partAuto': 'the speech model',
   'model.get': 'Download',
   'model.resume': 'Resume',
 };

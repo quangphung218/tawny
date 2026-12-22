@@ -374,7 +374,7 @@ describe('màn chào (#190): thẻ Lời thoại tự dò model chép lời', ()
     expect(stt().querySelector('[data-action="wm-get"]')).not.toBeNull();
     expect(document.querySelector('[data-action="ob-finish"]')!.hasAttribute('aria-disabled')).toBe(false);
     setRow(row({ state: 'downloading', have: 95e6, total: 190e6 }));
-    expect(stt().textContent).toContain('Downloading the speech model… 50%');
+    expect(stt().textContent).toContain('Downloading the English speech model… 50%');
     setRow(row({ state: 'ready', active: true }));
     expect(stt().textContent).toContain('whisper.cpp, ready.'); // #222: không nói "on this computer"
     expect(stt().querySelector('.ob-stat-icon.is-ok')).not.toBeNull();

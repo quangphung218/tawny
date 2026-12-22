@@ -23,7 +23,7 @@ import { sendAsk } from '../screens/ask';
 import { refreshRestTools, sendChat } from '../screens/editor';
 import { homeTicked } from '../screens/home';
 import { clearInlineError, commitFolderEdit } from '../screens/folders';
-import { ob } from '../screens/onboarding';
+import { ob, setObLang } from '../screens/onboarding';
 import { finishOnboarding } from './click';
 import { tagEditFocusOut, tagEditInput, tagMenuFocusOut } from '../screens/tags';
 import { validateTemplateForm } from '../screens/templates';
@@ -68,6 +68,7 @@ export function onChange(e) {
     case 'cmp-sel': { const a = $('#cmp-a').value, b = $('#cmp-b').value; const body = $('#cmp-body'); if (body) morph(body, compareBody(n, a, b)); break; } // ô chọn giữ node nên giữ focus, hai cột giữ chỗ cuộn
     case 'chat-on': { const box = $('#ai-chat-model-wrap'); if (box) box.hidden = !el.checked; break; }
     case 'radio-card': { const grp = el.closest('.src-grid'); if (grp) grp.querySelectorAll('.src-card').forEach(c => c.classList.toggle('is-selected', c.contains(el))); break; }
+    case 'ob-lang': setObLang(el.value); break;
     case 'pc-mic': precheckSwitchMic(el.value); break;
     case 'rec-speaker': rec.speaker = el.value; toast(t('events.speaker.changed'), 'info', 1200); break;
     case 'setting-select': if (el.dataset.key.startsWith('privacy.')) { privCfg()[el.dataset.key.split('.')[1]] = el.value; save(); toast(t('common.settingSaved'), 'info', 1500); break; } if (el.dataset.key.startsWith('recording.')) { const k = el.dataset.key.split('.')[1]; recCfg()[k] = /^(silenceMin|maxMin|keepDays)$/.test(k) ? +el.value : el.value; save(); if (k === 'keepDays') purgeOldAudio(); if (k === 'quality' || k === 'keepDays') { const id = el.id; render(); const f = $('#' + id); if (f) f.focus(); } toast(t('common.settingSaved'), 'info', 1500); break; }

@@ -4,6 +4,7 @@ import { highlight, noteHit, snippetParts, type Hit, type SearchQuery } from '..
 import { folderOf, meetingStatus, myName } from '../data/query';
 import { PEOPLE } from '../data/sample';
 import { t } from '../i18n';
+import { waitState } from '../transcript/wait';
 
 /* ---------- Thành phần dùng chung giữa các màn ---------- */
 /** Dòng chỗ khớp dưới kết quả tìm (#74): nhãn mục (Ghi chú, Tóm tắt, Lời thoại…), mốc giờ nếu là lời thoại, đoạn trích có tô đậm. */
@@ -18,8 +19,10 @@ export function avatar(id, size = '') { const p = id === 'me' ? { ...PEOPLE.me, 
 export function avatars(ids, max = 4) { const list = ids.slice(0, max).map(id => avatar(id)).join(''); const more = ids.length > max ? `<span class="avatar" style="background:#EAE5F1">+${ids.length - max}</span>` : ''; return `<span class="avatar-stack">${list}${more}</span>`; }
 /* status: trạng thái nơi gọi đã tự tính (thẻ ghi chú tự ghi ở Trang chủ) để nhãn khớp nút; bỏ trống thì theo meetingStatus */
 export function statusBadge(n, status?: string) {
-  const s = status || meetingStatus(n);
-  const map = { done: ['badge-done', 'check', t('shell.status.done')], raw: ['badge-raw', 'edit', t('shell.status.raw')], live: ['badge-live', 'mic', t('shell.status.live')], soon: ['badge-soon', 'clock', t('shell.status.soon')], ongoing: ['badge-brand', 'clock', t('shell.status.ongoing')], later: ['badge-later', 'calendar', t('shell.status.later', { time: n.start })], empty: ['badge-later', 'notes', t('shell.status.empty')] };
+  const s0 = status || meetingStatus(n);
+  // Có bản ghi đang chờ lời thoại (#321): không báo Trống, Chưa tóm tắt hay giờ họp
+  const s = s0 !== 'live' && s0 !== 'done' && waitState(n) ? 'waiting' : s0;
+  const map = { done: ['badge-done', 'check', t('shell.status.done')], raw: ['badge-raw', 'edit', t('shell.status.raw')], live: ['badge-live', 'mic', t('shell.status.live')], soon: ['badge-soon', 'clock', t('shell.status.soon')], ongoing: ['badge-brand', 'clock', t('shell.status.ongoing')], later: ['badge-later', 'calendar', t('shell.status.later', { time: n.start })], empty: ['badge-later', 'notes', t('shell.status.empty')], waiting: ['badge-soon', 'clock', t('shell.status.waiting')] };
   const [cls, ic, label] = map[s]; return `<span class="badge ${esc(cls)}">${icon(ic, 'icon icon-sm')}${label}</span>`;
 }
 /* Gắn mascot vào chỗ trống; chỗ đã có mascot đúng trạng thái thì để yên cho chuyển động chạy tiếp */

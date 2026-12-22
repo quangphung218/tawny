@@ -1,10 +1,10 @@
 import { $, esc, icon } from '../core/dom';
-import { fmtBytes } from '../core/format';
 import { toast } from '../core/toast';
 import { t } from '../i18n';
 import { confirmModal } from '../overlays/modal';
 import { bridge, type WModelRow, type WModelsList } from '../platform/bridge';
 import { whisperBusy } from '../transcript/whisper';
+import { modelErrText, sizeText } from './model-text';
 import { models, onModels, recommendedModel, refreshModels, setList } from './model-status';
 
 /* =====================================================================
@@ -15,22 +15,22 @@ export const hasModelManager = () => !!bridge()?.whisperModels;
 
 const mb = (bytes: number) => Math.round(bytes / 1e6);
 // Bậc GB dùng chung fmtBytes: cùng một máy, Model AI và Cài đặt › Lưu trữ đọc ra cùng một số, cùng cách viết số theo ngôn ngữ (#177)
-export function fmtSize(bytes: number) { return bytes >= 1e9 ? fmtBytes(bytes) : `${mb(bytes)} MB`; }
+export const fmtSize = sizeText;
 const dots = (n: number) => '●'.repeat(n) + '○'.repeat(5 - n);
 
 function stateText(r: WModelRow) {
   if (r.state === 'downloading') return r.total ? t('aiScreen.wm.downloading', { pct: Math.floor((r.have / r.total) * 100), have: mb(r.have), total: mb(r.total) }) : t('aiScreen.wm.starting');
-  if (r.state === 'partial') return t('aiScreen.wm.paused', { have: mb(r.have) });
+  if (r.state === 'partial') return t(r.error ? 'aiScreen.wm.got' : 'aiScreen.wm.paused', { have: mb(r.have) });
   if (r.state === 'ready') return r.active ? t('aiScreen.wm.inUse') : t('aiScreen.wm.ready');
   return t('aiScreen.wm.none');
 }
 function rowHtml(r: WModelRow) {
   const btn = (action: string, label: string, ic: string, primary = false) => `<button type="button" class="btn btn-sm${primary ? ' btn-primary' : ''}" data-action="${esc(action)}" data-model="${esc(r.id)}">${icon(ic, 'icon icon-sm')}${label}</button>`;
   const acts = r.state === 'downloading' ? btn('wm-pause', t('aiScreen.wm.pause'), 'pause') + btn('wm-cancel', t('common.cancel'), 'x')
-    : r.state === 'partial' ? btn('wm-download', t('aiScreen.wm.resume'), 'download', true) + btn('wm-cancel', t('common.cancel'), 'x')
+    : r.state === 'partial' ? btn('wm-download', t('aiScreen.wm.resume'), 'download', true) + (r.error === 'network' || r.error === 'stalled' ? btn('wm-pause', t('aiScreen.wm.pause'), 'pause') : '') + btn('wm-cancel', t('common.cancel'), 'x')
     : r.state === 'ready' ? (r.active ? '' : btn('wm-use', t('aiScreen.wm.use'), 'check', true) + btn('wm-remove', t('common.delete'), 'trash'))
     : btn('wm-download', t('aiScreen.wm.download'), 'download');
-  const err = r.error ? `<span class="small wm-err" role="alert">${icon('alert', 'icon icon-sm')}${t(r.error === 'checksum' ? 'aiScreen.wm.errChecksum' : r.error === 'http' ? 'aiScreen.wm.errHttp' : 'aiScreen.wm.errNet')}</span>` : '';
+  const err = r.error ? `<span class="small wm-err" role="alert">${icon('alert', 'icon icon-sm')}${modelErrText(r.error)}</span>` : '';
   const pct = r.state === 'downloading' && r.total ? r.have / r.total : r.state === 'partial' && r.sizeMB ? Math.min(1, r.have / (r.sizeMB * 1e6)) : 0;
   return `<li class="wm-row${r.active ? ' is-active' : ''}" data-wm="${esc(r.id)}"><div class="od-field od-fill"><strong>${esc(r.file.replace(/^ggml-|\.bin$/g, ''))}${r.recommended ? ` <span class="badge badge-next">${t('aiScreen.wm.recommended')}</span>` : ''}</strong>
     <span class="small muted">~${fmtSize(r.sizeMB * 1e6)} · ${t('aiScreen.wm.quality')} <span aria-hidden="true">${dots(r.quality)}</span><span class="sr-only">${r.quality}/5</span> · ${t('aiScreen.wm.speed')} <span aria-hidden="true">${dots(r.speed)}</span><span class="sr-only">${r.speed}/5</span></span>

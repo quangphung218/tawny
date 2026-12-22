@@ -16,8 +16,9 @@ import { noteWritten } from '../data/notes-store';
 import { save, saveResult } from '../data/save';
 import { closeModal, confirmModal, openModal } from '../overlays/modal';
 import { notifyDone } from '../desktop/notify';
-import { downloadingModel, recommendedModel, whisperModelMissing } from '../desktop/model-status';
+import { comingModel, recommendedModel, whisperModelMissing } from '../desktop/model-status';
 import { proc, procEnd, procSet, procStart } from '../processing';
+import { waitState } from './wait';
 import { importMaxBytes } from './import-types';
 import { dropAudio } from '../recording/files';
 import { mascot } from '../shell/widgets';
@@ -419,13 +420,14 @@ async function runWhisper(n, opts: Record<string, any>) {
   }
 }
 /** Ghi chú vào hàng chờ model (#56): giữ lựa chọn của lần chạy này (tóm tắt sau, xoá file sau), báo cho người dùng và mời tải
-    model nên dùng. Đang tải rồi thì chỉ báo sẽ tự chạy. */
+    model nên dùng. Đang tải rồi thì ghi chú đang mở tự báo tiến độ (wait.ts, #321); ghi chú không mở thì hộp báo sẽ tự chạy. */
 export function queueTranscript(n, opts: Record<string, any> = {}) {
   n.whisperQueue = { ...(opts.then ? { then: String(opts.then) } : {}), ...(opts.drop ? { drop: true } : {}), at: Date.now() };
   if (!n.transcript.length && n.tsource !== 'whisper-pending') n.tsource = 'whisper-pending';
   save(); render();
   if (opts.quiet) return;
-  const going = downloadingModel(); const rec = recommendedModel();
+  const going = comingModel(); const rec = recommendedModel();
+  if (going && waitState(n) && route().name === 'note' && route().arg.split('?')[0] === n.id) return;
   const text = going ? t('transcript.queue.downloading', { title: esc(n.title) }) : t('transcript.queue.text', { title: esc(n.title) });
   const get = !going && rec ? `<button class="btn btn-primary" data-action="wm-get">${icon('download', 'icon icon-sm')}${t('transcript.queue.get', { size: rec.sizeMB })}</button>` : '';
   openModal({ title: t('transcript.queue.title'), body: `<div class="od-row-top" style="--od-gap:16px">${mascot('idle', 'mascot-sm')}<p class="od-fill">${text}</p></div>`,

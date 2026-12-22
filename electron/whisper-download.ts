@@ -5,7 +5,7 @@ import { t } from './i18n.js';
 import { devEnv } from './launch-guard.js';
 import { addIntent, clearIntents, dropIntent, keepIntent, readIntents } from './model-intent.js';
 import { bundledModel, restartWhisper, saveSelection, userModelDir, whisperModelPath } from './whisper.js';
-import { CATALOG, DownloadError, downloadModel, fileState, importModelFile, isModelFile, parseCatalog, type ImportResult, type WhisperModel } from './whisper-models.js';
+import { CATALOG, downloadModel, errorKind, fileState, importModelFile, isModelFile, parseCatalog, type ImportResult, type WhisperModel } from './whisper-models.js';
 
 /* =====================================================================
    QUẢN LÝ MODEL WHISPER (#56): liệt kê, tải nền (tạm dừng, tiếp tục, huỷ), xoá, chọn model cho whisper-server.
@@ -13,6 +13,8 @@ import { CATALOG, DownloadError, downloadModel, fileState, importModelFile, isMo
    Mỗi model chỉ có một lượt tải (bấm Tải hai lần dùng chung lượt đang chạy). Tiến độ gửi qua 'tawny:wmodels-progress'.
    Bản cài không có model (#56): tải xong model đầu tiên thì tự dùng; lượt tải dở người dùng đã bấm thì mở app tải tiếp
    (model-intent.ts), Tạm dừng thì không.
+   Mất mạng hay 15 giây không có byte mới (#321): dòng model báo partial kèm error, rồi tự thử lại tới khi có byte mới. Lượt tự thử
+   (Job.quiet) không báo "đang tải" khi chưa có byte nào.
    ===================================================================== */
 export type ModelRow = WhisperModel & { state: 'none' | 'partial' | 'ready' | 'downloading'; have: number; total: number; active: boolean; error?: string };
 /** ready: whisper-server đã có model để chạy (chưa có thì renderer xếp ghi chú vào hàng chờ) */
@@ -28,8 +30,19 @@ function catalog(): WhisperModel[] {
 }
 const byId = (id: unknown) => catalog().find(m => m.id === id);
 
-type Job = { ctrl: AbortController; promise: Promise<void>; have: number; total: number; error?: string };
+type Job = { ctrl: AbortController; promise: Promise<void>; have: number; total: number; quiet: boolean };
 const jobs = new Map<string, Job>();
+/** Không nhận được byte nào trong chừng này thì coi như bị dừng */
+export const STALL_MS = 15_000;
+/** Chờ bao lâu trước lần tự thử lại thứ 1, 2, 3…; các lần sau dùng số cuối */
+const RETRY_MS = [2000, 4000, 8000, 15_000];
+const retries = new Map<string, { n: number; timer?: ReturnType<typeof setTimeout> }>();
+function dropRetry(id: string) { clearTimeout(retries.get(id)?.timer); retries.delete(id); }
+function retryLater(id: string, fetchImpl: typeof fetch, idleMs: number) {
+  const r = retries.get(id) || { n: 0 }; clearTimeout(r.timer);
+  r.timer = setTimeout(() => { void launch(id, fetchImpl, true, idleMs); }, RETRY_MS[Math.min(r.n, RETRY_MS.length - 1)]);
+  r.timer.unref?.(); r.n++; retries.set(id, r);
+}
 const errors = new Map<string, string>();
 let listener: WebContents | null = null;
 function emit(id: string, extra: Partial<ModelRow> = {}) {
@@ -43,7 +56,7 @@ function rowOf(m: WhisperModel, extra: Partial<ModelRow> = {}): ModelRow {
   const j = jobs.get(m.id);
   const f = fileState(dir, m, path.join);
   const active = whisperModelPath() === path.join(dir, m.file);
-  if (j) return { ...m, state: 'downloading', have: j.have, total: j.total, active, ...extra };
+  if (j && !j.quiet) return { ...m, state: 'downloading', have: j.have, total: j.total, active, ...extra };
   const err = errors.get(m.id);
   return { ...m, state: f.state, have: f.have, total: f.state === 'ready' ? f.have : 0, active, ...(err ? { error: err } : {}), ...extra };
 }
@@ -64,25 +77,40 @@ function useIfNone(id: string) {
   return autoUse;
 }
 
+const netFetch: typeof fetch = (u, i) => net.fetch(String(u), i as any);
 /** Bắt đầu hay tiếp tục tải (từ `.part` có sẵn). Đang tải thì trả lượt đang chạy. */
-export function startDownload(id: unknown, fetchImpl: typeof fetch = (u, i) => net.fetch(String(u), i as any)): Promise<void> | null {
+export function startDownload(id: unknown, fetchImpl: typeof fetch = netFetch, idleMs = STALL_MS): Promise<void> | null { return launch(id, fetchImpl, false, idleMs); }
+/** quiet: lượt tự thử lại, giữ trạng thái lỗi cũ tới khi có byte mới. Người dùng bấm Thử lại lúc đó thì hiện là đang tải. */
+function launch(id: unknown, fetchImpl: typeof fetch, quiet: boolean, idleMs: number): Promise<void> | null {
   const m = byId(id); if (!m) return null;
-  const running = jobs.get(m.id); if (running) return running.promise;
-  const dir = userModelDir(); mkdirSync(dir, { recursive: true });
-  const dest = path.join(dir, m.file);
-  if (existsSync(dest)) return Promise.resolve();
-  errors.delete(m.id);
+  const running = jobs.get(m.id);
+  if (running) { if (running.quiet && !quiet) { running.quiet = false; errors.delete(m.id); emit(m.id); } return running.promise; }
+  if (quiet) clearTimeout(retries.get(m.id)?.timer); else dropRetry(m.id);
+  const dir = userModelDir(); const dest = path.join(dir, m.file);
+  if (existsSync(dest)) { dropRetry(m.id); return Promise.resolve(); }
+  if (!quiet) errors.delete(m.id);
   addIntent(modelsRoot(), 'whisper', m.id);
   const ctrl = new AbortController();
-  let last = 0;
-  const job: Job = { ctrl, have: 0, total: 0, promise: Promise.resolve() };
-  job.promise = downloadModel({ url: m.url, dest, sha256: m.sha256, fetch: fetchImpl, signal: ctrl.signal,
-    onProgress: (have, total) => { job.have = have; job.total = total; const now = Date.now(); if (now - last > 250 || have === total) { last = now; emit(m.id); } } })
-    .then(async () => { dropIntent(modelsRoot(), 'whisper', m.id); jobs.delete(m.id); await useIfNone(m.id); })
+  let last = 0; let seen = -1;
+  const job: Job = { ctrl, have: fileState(dir, m, path.join).have, total: 0, quiet, promise: Promise.resolve() };
+  job.promise = (async () => {
+    mkdirSync(dir, { recursive: true });
+    await downloadModel({ url: m.url, dest, sha256: m.sha256, fetch: fetchImpl, signal: ctrl.signal, idleMs,
+      onProgress: (have, total) => {
+        job.have = have; job.total = total;
+        // Lần gọi đầu của mỗi request chỉ là header, chưa có byte mới
+        const fresh = seen >= 0 && have > seen; seen = have;
+        const back = fresh && job.quiet;
+        if (fresh) { retries.delete(m.id); if (back) { job.quiet = false; errors.delete(m.id); } }
+        const now = Date.now(); if (back || now - last > 250 || have === total) { last = now; emit(m.id); }
+      } });
+  })()
+    .then(async () => { dropRetry(m.id); errors.delete(m.id); dropIntent(modelsRoot(), 'whisper', m.id); jobs.delete(m.id); await useIfNone(m.id); })
     .catch((e: unknown) => {
-      const kind = e instanceof DownloadError ? e.kind : 'network';
+      const kind = errorKind(e);
       if (!keepIntent(kind)) dropIntent(modelsRoot(), 'whisper', m.id);
       if (kind !== 'aborted') errors.set(m.id, kind);
+      if (kind === 'network' || kind === 'stalled') retryLater(m.id, fetchImpl, idleMs); else dropRetry(m.id);
     })
     .finally(() => { jobs.delete(m.id); emit(m.id); });
   jobs.set(m.id, job);
@@ -91,19 +119,23 @@ export function startDownload(id: unknown, fetchImpl: typeof fetch = (u, i) => n
 }
 /** Tạm dừng: dừng lượt tải, giữ `.part` để tiếp tục khi bấm Tiếp tục; mở lại app không tự tải tiếp */
 export async function pauseDownload(id: unknown) {
-  if (typeof id === 'string') dropIntent(modelsRoot(), 'whisper', id);
-  const j = jobs.get(String(id)); if (!j) return; j.ctrl.abort(); await j.promise;
+  if (typeof id === 'string') { dropIntent(modelsRoot(), 'whisper', id); dropRetry(id); }
+  const j = jobs.get(String(id)); if (j) { j.ctrl.abort(); await j.promise; }
+  // Đang chờ tự thử lại: từ đây là tạm dừng, không còn là lỗi
+  if (errors.delete(String(id))) emit(String(id));
 }
 /** Huỷ: dừng và xoá `.part` */
 export async function cancelDownload(id: unknown) {
   const m = byId(id); if (!m) return;
+  errors.delete(m.id); // trước pauseDownload: chỉ báo renderer một lần, ở dưới
   await pauseDownload(m.id);
-  rmSync(path.join(userModelDir(), m.file + '.part'), { force: true }); errors.delete(m.id); emit(m.id);
+  rmSync(path.join(userModelDir(), m.file + '.part'), { force: true }); emit(m.id);
 }
 /** Xoá model đã tải. Không xoá model whisper-server đang dùng (Windows không xoá được file đang mở) hay đang tải. */
 export function removeModel(id: unknown): 'ok' | 'active' | 'busy' | 'missing' {
   const m = byId(id); if (!m) return 'missing';
   if (jobs.has(m.id)) return 'busy';
+  dropRetry(m.id);
   const f = path.join(userModelDir(), m.file);
   if (whisperModelPath() === f) return 'active';
   rmSync(f, { force: true }); rmSync(f + '.part', { force: true }); errors.delete(m.id);
@@ -127,12 +159,16 @@ let importing = false;
 export async function importModel(src: string): Promise<ImportReply> {
   const cat = catalog();
   const named = cat.find(m => m.file === path.basename(src));
-  if (importing || (named && jobs.has(named.id))) return { result: 'busy', file: path.basename(src), used: false };
+  if (importing || (named && jobs.has(named.id) && !jobs.get(named.id)!.quiet)) return { result: 'busy', file: path.basename(src), used: false };
   importing = true;
   try {
+    // Máy mất mạng: lượt tự thử lại không chặn nhập file, và không ghi vào cùng model lúc đang chép
+    const waiting = named && (retries.has(named.id) || jobs.has(named.id));
+    const err = named && errors.get(named.id);
+    if (waiting) await pauseDownload(named.id);
     const dir = userModelDir(); mkdirSync(dir, { recursive: true });
     const r = await importModelFile(src, dir, cat, isModelFile);
-    if (r.result !== 'ok') return { ...r, used: false };
+    if (r.result !== 'ok') { if (waiting && err) errors.set(named.id, err); if (waiting) void launch(named.id, netFetch, true, STALL_MS); return { ...r, used: false }; }
     const m = cat.find(x => x.file === r.file);
     // Tên lạ mà trùng SHA một model đang tải: file đã đủ, dừng lượt tải và bỏ `.part`
     if (m) { await cancelDownload(m.id); dropIntent(modelsRoot(), 'whisper', m.id); }
@@ -144,6 +180,8 @@ export async function importModel(src: string): Promise<ImportReply> {
       await restartWhisper(full);
     }).catch(() => {});
     await autoUse;
+    // Sự kiện của cancelDownload ở trên (chưa dùng) có thể tới renderer sau câu trả lời: gửi thêm trạng thái cuối
+    if (used && m) emit(m.id);
     return { ...r, used };
   } finally { importing = false; }
 }
@@ -151,6 +189,7 @@ export async function importModel(src: string): Promise<ImportReply> {
 /** Xoá toàn bộ dữ liệu (#93): dừng mọi lượt tải (giữ `.part` và model đã tải: không phải dữ liệu cá nhân), bỏ lựa chọn model,
     quay về model đóng gói. */
 export function wipeModelChoice() {
+  for (const id of [...retries.keys()]) dropRetry(id);
   for (const j of jobs.values()) j.ctrl.abort();
   // Lần mở sau không tự tải lại model người dùng đã bỏ
   try { clearIntents(modelsRoot()); } catch { /* không xoá được thì thôi */ }
@@ -159,7 +198,7 @@ export function wipeModelChoice() {
   if (b && whisperModelPath() && whisperModelPath() !== b) void restartWhisper(b);
 }
 
-/** Mở app: tải tiếp lượt người dùng đã bấm Tải mà chưa xong (còn trong downloads.json). Không tải gì người dùng chưa bấm. */
+/** Mở app: tải tiếp lượt chưa xong còn trong downloads.json (người dùng bấm Tải, hay màn chào tự tải, #321). Không bắt đầu lượt mới. */
 export function resumeDownloads(fetchImpl?: typeof fetch) {
   for (const id of readIntents(modelsRoot()).whisper) {
     const m = byId(id);

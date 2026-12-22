@@ -5,7 +5,7 @@ import path from 'node:path';
    Ý ĐỊNH TẢI MODEL (#56): danh sách lượt tải người dùng đã bấm mà chưa xong, để lần mở app sau tải tiếp.
    File <userData>/models/downloads.json: { "whisper": ["small-q5_1"], "diarize": ["diarize"] }.
    Thêm khi bấm Tải/Tiếp tục. Bỏ khi Tạm dừng, Huỷ, tải xong, SHA-256 sai, máy chủ từ chối (HTTP).
-   Giữ khi mất mạng hay app tắt giữa chừng. Xoá toàn bộ dữ liệu (#93) xoá cả file.
+   Giữ khi mất mạng, ổ đĩa đầy hay app tắt giữa chừng. Xoá toàn bộ dữ liệu (#93) xoá cả file.
    File thuần Node (không import electron) để test đơn vị.
    ===================================================================== */
 export type IntentKind = 'whisper' | 'diarize';
@@ -46,5 +46,6 @@ export function dropIntent(modelsDir: string, kind: IntentKind, id: string) {
 }
 export function clearIntents(modelsDir: string) { rmSync(intentFile(modelsDir), { force: true }); rmSync(intentFile(modelsDir) + '.tmp', { force: true }); }
 
-/** Kết quả một lượt tải có giữ ý định không: chỉ mất mạng (tải tiếp được) và app tắt giữa chừng (không tới đây) thì giữ. */
-export const keepIntent = (kind: 'http' | 'checksum' | 'network' | 'aborted' | 'ok') => kind === 'network';
+/** Kết quả một lượt tải có giữ ý định không: mất mạng, không có byte mới, ổ đĩa đầy (đều tải tiếp được) và app tắt giữa chừng
+    (không tới đây) thì giữ. */
+export const keepIntent = (kind: 'http' | 'checksum' | 'network' | 'stalled' | 'disk' | 'aborted' | 'ok') => kind === 'network' || kind === 'stalled' || kind === 'disk';

@@ -25,6 +25,10 @@ const tried = new Set<string>();
    không mở hộp thoại, và thôi tự chạy sau INBOX_TRIES lượt không ra lời thoại. */
 export const INBOX_TRIES = 3;
 const canRun = (n: Note) => bundledReady() || (!!n.inbox && usesWhisper() && !usesBundled());
+/** Hàng chờ chạy được ghi chú này (#321); đã thử rồi hay chưa thì hỏi gaveUp. Chưa đọc được danh sách model (vừa mở app) thì coi như sẽ chép. */
+export const willRun = (n: Note) => canRun(n) || (!models.list && usesWhisper() && usesBundled());
+/** Đã thử mà chưa có lời thoại (lỗi hay bị huỷ): không tự chạy nữa trong phiên này, người dùng bấm Tạo lời thoại */
+export const gaveUp = (n: Note) => tried.has(n.id) || spent(n);
 const spent = (n: Note) => !!n.inbox && (n.whisperQueue!.tries || 0) >= INBOX_TRIES;
 /** Chạy hàng chờ nếu có model. Gọi lại khi đang chạy thì bỏ qua (lượt đang chạy đọc lại hàng chờ sau mỗi ghi chú). */
 export async function drainQueue() {

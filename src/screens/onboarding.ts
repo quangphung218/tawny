@@ -4,7 +4,11 @@ import { aiCfg, peekAI } from '../config/ai';
 import { bundledWhisper } from '../config/platform';
 import { $, esc, icon } from '../core/dom';
 import { morph } from '../core/morph';
-import { onModels, pct, recommendedModel, whisperModelMissingNow } from '../desktop/model-status';
+import { downloadingModel, models, onModels, pct, recommendedModel, refreshModels, rowTotal, whisperModelMissingNow } from '../desktop/model-status';
+import { modelErrText, modelPart } from '../desktop/model-text';
+import { downloadRecommended } from '../desktop/whisper-models';
+import { state } from '../core/state';
+import { save } from '../data/save';
 import { t } from '../i18n';
 import { openModal } from '../overlays/modal';
 import { mascot } from '../shell/widgets';
@@ -18,6 +22,8 @@ import { policyItems } from './settings';
    · Hai thẻ trạng thái tự dò: Lời thoại (whisper.cpp và model chép lời) và Tóm tắt (Ollama, LM Studio trên máy).
      Dò chạy nền, không khoá nút Bắt đầu. Kết quả dò chỉ vá hai thẻ tại chỗ (patchObStatus), không vẽ lại cả màn:
      ô tên đang gõ giữ nguyên chữ và focus.
+   · Ngôn ngữ cuộc họp (#318, #321): chọn sẵn theo ngôn ngữ của máy, bấm chọn là lưu ngay.
+   · Bản desktop chưa có model chép lời: màn hiện là tự tải model nên dùng (#321), thẻ Lời thoại báo phần trăm. Bấm Bắt đầu lúc nào cũng được.
    ===================================================================== */
 export let ob: { name: string } = { name: '' };
 let shown = false; // màn chào đang hiện: chỉ đặt focus vào ô tên và dò AI lần đầu vẽ, không mỗi lần vẽ lại
@@ -39,13 +45,35 @@ function sttStatus() {
     const r = recommendedModel();
     if (r) {
       const going = r.state === 'downloading';
-      const text = going ? t('firstRun.model.getting', { pct: pct(r.have, r.total) }) : r.error ? t('firstRun.model.failed') : t('onboarding.stt.needModel', { size: r.sizeMB });
+      const text = going ? t('onboarding.stt.getting', { part: modelPart(state.settings.language), pct: pct(r.have, rowTotal(r)) }) : r.error ? modelErrText(r.error) : t('onboarding.stt.needModel', { size: r.sizeMB });
       const btn = going ? '' : `<button type="button" class="btn btn-sm" data-action="wm-get">${icon('download', 'icon icon-sm')}${r.state === 'partial' || r.error ? t('firstRun.model.resume') : t('firstRun.model.get')}</button>`;
       return { ok: false, text, btn };
     }
   }
   const a = peekAI(); const local = a.stt.provider === 'local-stt';
   return { ok: true, text: local ? t('onboarding.stt.ready', { name: esc(sttLabel(a)) }) : t('onboarding.stt.browser'), btn: '' };
+}
+let held = false;
+/** Xoá toàn bộ dữ liệu vẽ màn chào trước khi tiến trình chính dọn xong, và bước dọn huỷ mọi lượt tải: giữ lại, dọn xong mới tải */
+export function holdDownload(on: boolean) { held = on; if (!on && shown) void refreshModels().then(autoGet).catch(() => {}); }
+/** Tự tải model nên dùng khi màn chào hiện (#321). Đã có model hay đang tải (mở lại app giữa chừng) thì không tải thêm. */
+async function autoGet() {
+  if (held || !wantsModel()) return;
+  if (!models.list) await refreshModels();
+  if (!held && wantsModel() && whisperModelMissingNow() && !downloadingModel()) await downloadRecommended();
+}
+/* ---------- Ngôn ngữ cuộc họp ---------- */
+const LANGS = ['vi', 'en', 'auto'] as const;
+function langHtml() {
+  return `<fieldset class="ob-lang"><legend>${t('onboarding.lang.label')}</legend><div class="src-grid ob-langs">${LANGS.map(l => { const on = state.settings.language === l;
+    return `<label class="option-card src-card${on ? ' is-selected' : ''}"><input class="sr-only" type="radio" name="ob-lang" value="${esc(l)}" data-action="ob-lang"${on ? ' checked' : ''}><strong>${t(`onboarding.lang.${l}`)}</strong></label>`; }).join('')}</div></fieldset>`;
+}
+/** Chọn ngôn ngữ cuộc họp ở màn chào: như chọn trong Cài đặt, từ đây không đổi theo giao diện (#318). Vá tại chỗ, ô tên giữ chữ. */
+export function setObLang(lang: string) {
+  if (!(LANGS as readonly string[]).includes(lang)) return;
+  delete state.settings.languageFollowsUi; state.settings.language = lang; save();
+  document.querySelectorAll<HTMLInputElement>('.ob-langs input').forEach(i => { i.checked = i.value === lang; i.closest('.src-card')!.classList.toggle('is-selected', i.checked); });
+  patchObStatus();
 }
 /* ---------- Thẻ Tóm tắt ---------- */
 function llmStatus() {
@@ -88,6 +116,7 @@ export function renderOnboarding() {
   const body = `<div class="ob-head">${mascot('done')}<div class="od-stack" style="--od-gap:4px"><h1 id="ob-title">${t('onboarding.hello')}</h1><p class="muted">${t('onboarding.lead')}</p></div></div>
     <ul class="ob-facts3" aria-label="${t('onboarding.policyLabel')}">${facts.map(([ic, key], i) => `<li>${icon(ic, 'icon icon-sm')}<span>${t(key)}${i === facts.length - 1 ? ` <button type="button" class="link-btn" data-action="ob-policy">${t('onboarding.readPolicy')}</button>` : ''}</span></li>`).join('')}</ul>
     <form data-form="ob-name" novalidate><div class="field"><label for="ob-name">${t('onboarding.nameLabel')} <span class="small muted">${t('onboarding.optional')}</span></label><input class="input" id="ob-name" name="name" data-action="ob-name" value="${esc(ob.name)}" placeholder="${t('onboarding.namePlaceholder')}" autocomplete="name"></div></form>
+    ${langHtml()}
     <div class="ob-status" role="group" aria-label="${t('onboarding.statusLabel')}"><div class="ob-stat" id="ob-stt">${statInner('stt')}</div><div class="ob-stat" id="ob-llm">${statInner('llm')}</div></div>
     <div class="ob-foot"><p class="small muted" id="ob-consent">${t('onboarding.consent')}</p><button type="button" class="btn btn-primary btn-lg" data-action="ob-finish" aria-describedby="ob-consent">${t('onboarding.start')} ${icon('chevron')}</button></div>`;
   // Vẽ lại (đổi giao diện sáng/tối, đổi ngôn ngữ…) chỉ đổi phần khác: mascot, ô tên đang gõ và focus được giữ
@@ -97,5 +126,6 @@ export function renderOnboarding() {
     const inp = $('#ob-name'); if (inp) inp.focus();
     // Bản desktop: dò Ollama, LM Studio trên máy (chỉ localhost). Chạy nền, nút Bắt đầu bấm được ngay.
     if (!quick.checking && !quick.found && autoProbe()) void probeLocal(patchObStatus);
+    void autoGet().catch(() => {});
   }
 }
