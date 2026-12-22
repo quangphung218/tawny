@@ -3,8 +3,33 @@ import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpath
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { setImmediate as nextTurn } from 'node:timers/promises';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { MdFolder, SLICE_MS, type MdSyncNote, type MdSyncResult } from '../../electron/md-folder-core';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { MdFolder, SLICE_MS, WRITE_WINDOW, type MdSyncNote, type MdSyncResult } from '../../electron/md-folder-core';
+import { MdFolder as MdFolderSync } from './fixtures/md-folder-core-sync';
+
+/* open() của fs/promises đi qua đây để test giữ, đếm và làm lỗi từng lượt ghi (#291). Mặc định: open thật, chỉ đếm. */
+const io = vi.hoisted(() => ({
+  opened: 0, busy: 0, most: 0,
+  /** Chờ trước khi file tạm được tạo (open còn trong hàng đợi của threadpool), và sau khi đã tạo mà chưa trả về */
+  beforeOpen: null as null | Promise<void>, afterOpen: null as null | Promise<void>,
+  /** Chạy trước fsync của lượt ghi thứ n (từ 1): ném lỗi, hay chờ */
+  beforeSync: null as null | ((n: number) => void | Promise<void>),
+}));
+vi.mock('node:fs/promises', async importOriginal => {
+  const real = await importOriginal<typeof import('node:fs/promises')>();
+  const open = async (...a: Parameters<typeof real.open>) => {
+    const n = ++io.opened; io.most = Math.max(io.most, ++io.busy);
+    let fh: Awaited<ReturnType<typeof real.open>>;
+    await io.beforeOpen;
+    try { fh = await real.open(...a); } catch (e) { io.busy--; throw e; }
+    await io.afterOpen;
+    const sync = fh.sync.bind(fh), close = fh.close.bind(fh);
+    fh.sync = async () => { await io.beforeSync?.(n); await sync(); };
+    fh.close = async () => { io.busy--; await close(); };
+    return fh;
+  };
+  return { ...real, default: { ...real, open }, open };
+});
 
 /* #216: lần ghi đầu không chặn tiến trình chính. sync() nhường event loop, nên lệnh khác chen được vào giữa: một lần sync khác
    (sửa ghi chú), tắt (stop), chọn thư mục khác (pick), Xoá toàn bộ (wipe), thư mục bị đổi thành symlink. Các ca dưới kiểm: không ghi
@@ -13,6 +38,7 @@ import { MdFolder, SLICE_MS, type MdSyncNote, type MdSyncResult } from '../../el
 const N = 60;
 let tmp = '', dir = '', storeFile = '', md: MdFolder;
 beforeEach(() => {
+  Object.assign(io, { opened: 0, busy: 0, most: 0, beforeOpen: null, afterOpen: null, beforeSync: null });
   tmp = realpathSync(mkdtempSync(path.join(tmpdir(), 'tawny-md-async-')));
   dir = path.join(tmp, 'vault'); mkdirSync(dir);
   storeFile = path.join(tmp, 'userData', 'md-folder.json');
@@ -344,5 +370,151 @@ describe('vòng chuyển vào .trash/', () => {
     expect(trashed.length).toBeLessThan(10);
     expect([...s.trashed].sort()).toEqual(trashed);
     expect(Object.values<{ name: string }>(s.files).map(e => e.name).sort()).toEqual(md_());
+  });
+});
+
+describe('cửa sổ ghi (#291)', () => {
+  const temps = (d = dir) => ls(d).filter(n => n.startsWith('.tawny-'));
+  /** Giữ mọi fsync tới khi gọi open(); held: số lượt đang bị giữ */
+  function gate() {
+    let release!: () => void; const wait = new Promise<void>(r => { release = r; });
+    const g = { held: 0, open: () => { io.beforeSync = null; release(); } };
+    io.beforeSync = async () => { g.held++; await wait; };
+    return g;
+  }
+
+  it('ghi chồng nhau đúng WRITE_WINDOW file, rename và written theo thứ tự ghi chú dù file sau xong trước', async () => {
+    // Lượt ghi đầu xong sau cùng trong cửa sổ: không file nào được rename trước nó
+    let first!: () => void; const slow = new Promise<void>(r => { first = r; });
+    io.beforeSync = n => (n === 1 ? slow : undefined);
+    const p = md.sync(dir, many());
+    await until(() => io.opened === WRITE_WINDOW && io.busy === 1);
+    for (let i = 0; i < 20; i++) await nextTurn();
+    expect(io.opened).toBe(WRITE_WINDOW);
+    expect(md_()).toEqual([]);
+    expect(temps()).toHaveLength(WRITE_WINDOW);
+    first();
+    expect(ok(await p).written).toEqual(many().map(n => n.id));
+    expect(io.most).toBe(WRITE_WINDOW);
+    expect(temps()).toEqual([]);
+    indexMatchesDisk();
+  });
+
+  it.each(['stop', 'wipe', 'pick'] as const)('%s khi cửa sổ đầy: không file nào được rename, không còn file tạm', async how => {
+    const d2 = path.join(tmp, 'vault2'); mkdirSync(d2);
+    const g = gate();
+    const p = md.sync(dir, many());
+    await until(() => g.held === WRITE_WINDOW);
+    if (how === 'stop') md.stop(); else if (how === 'wipe') md.wipe(true); else md.pick(d2);
+    g.open();
+    expect(await p).toEqual({ ok: false, kind: 'not-picked' });
+    expect(ls()).toEqual([]);
+    expect(io.opened).toBe(WRITE_WINDOW);
+    if (how === 'stop') { expect(Object.values(indexMatchesDisk().files).every((e: any) => e.hash === '')).toBe(true); md.pick(dir); expect(ok(await md.sync(dir, many())).written).toHaveLength(N); }
+  });
+
+  it('một lượt ghi lỗi giữa cửa sổ: chỉ ghi chú đó vào failed, file khác đủ, không file tạm, không unhandledRejection', async () => {
+    const stray: unknown[] = []; const on = (e: unknown) => { stray.push(e); };
+    process.on('unhandledRejection', on);
+    try {
+      // Lượt 3 lỗi trong lúc lượt 1 còn chờ: lỗi tới trước khi có ai await nó
+      let first!: () => void; const slow = new Promise<void>(r => { first = r; });
+      io.beforeSync = n => { if (n === 1) return slow; if (n === 3) throw new Error('EIO'); };
+      const p = md.sync(dir, many());
+      await until(() => io.opened === WRITE_WINDOW && io.busy === 1);
+      await new Promise(r => setTimeout(r, 20));
+      first();
+      const r = ok(await p);
+      expect(r.failed).toEqual(['n2']);
+      expect(r.written).toEqual(many().map(n => n.id).filter(id => id !== 'n2'));
+      expect(stray).toEqual([]);
+    } finally { process.off('unhandledRejection', on); }
+    expect(temps()).toEqual([]);
+    expect(md_()).toHaveLength(N - 1);
+    expect(indexMatchesDisk().files.n2.hash).toBe('');
+    expect(ok(await md.sync(dir, many())).written).toEqual(['n2']);
+  });
+
+  it('flush khi cửa sổ đầy: mọi file tạm bị xoá ngay; lần sync dừng, chỉ mục không nhận file chưa ghi', async () => {
+    const g = gate();
+    const p = md.sync(dir, many());
+    await until(() => g.held === WRITE_WINDOW);
+    expect(temps()).toHaveLength(WRITE_WINDOW);
+    md.flush();
+    expect(ls()).toEqual([]);
+    indexMatchesDisk();
+    g.open();
+    expect(await p).toEqual({ ok: false, kind: 'not-picked' });
+    expect(ls()).toEqual([]);
+  });
+
+  it('flush khi open() còn chờ trong threadpool: file tạm hiện ra sau đó cũng bị xoá, bởi flush lần sau (will-quit) hay lần sync', async () => {
+    let create!: () => void, back!: () => void;
+    io.beforeOpen = new Promise(r => { create = r; }); io.afterOpen = new Promise(r => { back = r; });
+    const p = md.sync(dir, many());
+    await until(() => io.opened === WRITE_WINDOW);
+    expect(temps()).toEqual([]);
+    md.flush();
+    create();
+    await until(() => temps().length === WRITE_WINDOW);
+    // Tiến trình thoát ở đây (lần sync chưa chạy tiếp) thì chỉ flush() thứ hai xoá được
+    md.flush();
+    expect(temps()).toEqual([]);
+    back();
+    expect(await p).toEqual({ ok: false, kind: 'not-picked' });
+    expect(ls()).toEqual([]);
+    expect(readFileSync(path.resolve(import.meta.dirname, '../../electron/main.ts'), 'utf8')).toMatch(/app\.on\('will-quit', flushMdFolder\)/);
+  });
+
+  it('thư mục bị xoá khi cửa sổ đầy: missing, không tạo lại thư mục', async () => {
+    const g = gate();
+    const p = md.sync(dir, many());
+    await until(() => g.held === WRITE_WINDOW);
+    rmSync(dir, { recursive: true });
+    g.open();
+    expect(await p).toEqual({ ok: false, kind: 'missing' });
+    expect(existsSync(dir)).toBe(false);
+  });
+
+  // /.vol (mở thư mục theo inode) chỉ có trên macOS
+  it.runIf(process.platform === 'darwin')('thư mục bị dời khi cửa sổ đầy: file tạm trong thư mục đã dời cũng bị xoá, file khác giữ', async () => {
+    writeFileSync(path.join(dir, 'cua-toi.md'), 'của tôi');
+    const g = gate(); const moved = path.join(tmp, 'da-doi');
+    const p = md.sync(dir, many());
+    await until(() => g.held === WRITE_WINDOW);
+    renameSync(dir, moved);
+    g.open();
+    expect(await p).toEqual({ ok: false, kind: 'missing' });
+    expect(ls(moved)).toEqual(['cua-toi.md']);
+  });
+
+  it('tắt trong lúc chờ cửa sổ để đặt lại tên: không đổi tên file cũ', async () => {
+    ok(await md.sync(dir, [note('b', 'Tên cũ')]));
+    const g = gate();
+    const p = md.sync(dir, [note('a', 'straße'), note('b', 'STRASSE')]);
+    await until(() => g.held === 1);
+    md.stop(); g.open();
+    expect(await p).toEqual({ ok: false, kind: 'not-picked' });
+    expect(ls()).toEqual(['2026-12-08 Tên cũ.md']);
+  });
+
+  it('ghi chú có ảnh: ghi sau khi các ghi chú trước đã xuống đĩa', async () => {
+    const pic = { ...note('p', 'Có ảnh'), assets: [{ name: 'img-1.png', data: new Uint8Array([1, 2, 3]) }] };
+    const notes = [...many('x', 5), pic, ...many('x', 10).slice(5)];
+    let before: string[] = [];
+    io.beforeSync = n => { if (n === 6) before = md_(); };
+    expect(ok(await md.sync(dir, notes)).written).toEqual(notes.map(n => n.id));
+    expect(before).toHaveLength(5);
+    expect([...readFileSync(path.join(dir, 'assets', 'img-1.png'))]).toEqual([1, 2, 3]);
+  });
+
+  it('cùng một đợt có tên trùng theo luật của ổ đĩa ("straße", "STRASSE"), và cùng id hai lần: giống bản ghi lần lượt', async () => {
+    const notes = [note('a', 'straße'), note('b', 'STRASSE'), note('c', 'ΟΔΟΣ'), note('d', 'οδοσ'), note('e', 'οδος'), note('f', 'Họp'), note('g', 'HỌP'), note('h', 'Tên cũ'), note('h', 'Tên mới', 'mới')];
+    const d2 = path.join(tmp, 'cu'); mkdirSync(d2);
+    const old = new MdFolderSync(path.join(tmp, 'cu.json')); old.pick(d2);
+    const want = old.sync(d2, notes);
+    expect(await md.sync(dir, notes)).toEqual(want);
+    expect(ls()).toEqual(ls(d2));
+    for (const f of ls()) expect(readFileSync(path.join(dir, f), 'utf8'), f).toBe(readFileSync(path.join(d2, f), 'utf8'));
   });
 });

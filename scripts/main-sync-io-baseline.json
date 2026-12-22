@@ -1,5 +1,5 @@
 {
-  "total": 196,
+  "total": 194,
   "files": {
     "electron/agent-runner.ts": 3,
     "electron/agents.ts": 8,
@@ -10,7 +10,7 @@
     "electron/i18n.ts": 2,
     "electron/mac-update.ts": 20,
     "electron/main.ts": 9,
-    "electron/md-folder-core.ts": 28,
+    "electron/md-folder-core.ts": 26,
     "electron/md-folder.ts": 3,
     "electron/model-intent.ts": 6,
     "electron/notes-store.ts": 35,

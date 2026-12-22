@@ -353,7 +353,7 @@ Ghi âm, phát hiện app họp và hẹn giờ tự dừng đều chạy trong 
 - Thoát có hạn chót 10 giây, đếm từ `before-quit` đầu tiên (`QUIT_LIMIT_MS`, `createQuitDeadline` trong `electron/window-life.ts`, #137).
   - Nếu renderer không trả lời `beforeunload`, hay một bước `will-quit` không xong, app ghi bước đang dừng vào `userData/logs/quit.log`. Sau đó app ghi Local Storage xuống đĩa rồi gọi `app.exit(0)`.
   - Các tiến trình con (helper, whisper-server, tách người nói) được tắt ở `process.on('exit')`.
-  - Thư mục Markdown (#216): `before-quit` gọi `flushMdFolder()`. Lần ghi đang chạy dừng, chỉ mục được lưu, file tạm đang ghi bị xoá. Bước này chạy đồng bộ, mất vài ms.
+  - Thư mục Markdown (#216): `before-quit` gọi `flushMdFolder()`. Lần ghi đang chạy dừng, chỉ mục được lưu, mọi file tạm đang ghi (tối đa 8, #291) bị xoá. Bước này chạy đồng bộ, mất vài ms. `will-quit` gọi lại một lần, vì file tạm có `open` còn chờ lúc `before-quit` chỉ hiện ra sau đó.
   - Hạn 10 giây đủ để chờ viết lại Local Storage (5 giây) và tắt whisper-server (2 giây).
   - Hộp "Ở lại / Vẫn đóng" dừng hạn chót. Nếu chọn Vẫn đóng, hạn chót đếm lại đủ 10 giây. Quy tắc này chỉ áp dụng khi app đang thoát thật. Quy tắc không áp dụng khi tải lại trang hay đóng cửa sổ ngoài macOS.
 - Bấm icon trên Dock (`activate`) hay Mở Tawny trên menubar gọi `showMainWindow()`. Hàm này hiện lại đúng cửa sổ đang ẩn, không tạo cửa sổ thứ hai.
@@ -480,7 +480,7 @@ Renderer tự dừng ghi (như bấm Dừng ghi) và báo lý do bằng toast. A
 | `tawny:popup-size`, `tawny:popup-hover`, `tawny:popup-act` | popup → chính | chiều cao thật; rê chuột; `'rec'`, `'dismiss'`, `'mute'` | `window.tawnyPopup.resize`, `hover`, `act` |
 | `tawny:popup-action` | chính → cửa sổ chính | `'rec'`, `'dismiss'`, `'mute'` | `window.tawny.popup.onAction` |
 | `tawny:power` | chính → cửa sổ chính | `'suspend'`, `'resume'` | `window.tawny.power.onEvent` |
-| `tawny:md-folder` | cửa sổ chính → chính | `pick`, `state`, `sync` (ghi chú kèm hash; lượt hai kèm nội dung các file chính trả về trong `need`; ghi async, không chặn tiến trình chính, #216), `wipe`, `stop` (tắt: lần ghi đang chạy dừng) | `window.tawny.mdFolder` |
+| `tawny:md-folder` | cửa sổ chính → chính | `pick`, `state`, `sync` (ghi chú kèm hash; lượt hai kèm nội dung các file chính trả về trong `need`; ghi async, không chặn tiến trình chính, #216; tối đa 8 file cùng lúc, rename theo thứ tự ghi chú, #291), `wipe`, `stop` (tắt: lần ghi đang chạy dừng) | `window.tawny.mdFolder` |
 | `tawny:inbox` | cửa sổ chính → chính | `pick`, `icloud`, `state`, `off`, `next`, `read`, `done`, `fail`, `release` (#157). Renderer chỉ nhận mã lượt nhập, không gửi đường dẫn. | `window.tawny.inbox` |
 | `tawny:inbox-file` | chính → cửa sổ chính | trạng thái thư mục: `dir`, `status`, số file chờ nhập, file lỗi | `window.tawny.inbox.onChange` |
 | `tawny:share-pdf` | cửa sổ chính → chính | HTML tự chứa của trang chia sẻ (#158); trả byte của file PDF. Trang nạp trong cửa sổ ẩn có sandbox, tắt JavaScript, session trong bộ nhớ chặn mọi request; cửa sổ đóng cả khi lỗi, hạn 120 giây | `window.tawny.sharePdf` |

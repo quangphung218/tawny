@@ -27,13 +27,14 @@ import { setImmediate as nextTurn } from 'node:timers/promises';
    sync() chạy async: ghi file bằng fs/promises (open, write, fsync chạy trên threadpool của libuv), phần còn lại đồng bộ (lstat,
    rename, đọc 4 KB đầu) chia lát SLICE_MS rồi nhường event loop. Thứ tự các bước và kết quả trên đĩa giống bản đồng bộ cũ
    (tests/unit/md-folder-golden.test.ts). Mất điện: giống bản cũ, mỗi file fsync trước khi rename, file đích là bản cũ hoặc bản mới đủ.
+   fsync của các file không phụ thuộc nhau nên chạy chồng nhau, tối đa WRITE_WINDOW file (#291); đặt tên và rename vẫn lần lượt.
    Vì sync nhường event loop nên các lệnh khác chen được vào giữa:
    - Các lần sync xếp hàng (chain), một lần chạy một lúc. Lần sau so hash nên không ghi lại file lần trước đã ghi.
    - stop() (tắt) và pick() thư mục khác tăng gen; reset() và wipe() bỏ store. Lần sync đã nhận trước đó dừng ở điểm kiểm kế
      tiếp: không ghi thêm vào thư mục cũ, file tạm đang ghi thì bỏ (kiểm ngay trước rename, không có await giữa kiểm và rename).
      Dừng vì stop() thì chỉ mục vẫn là của thư mục này: lưu lại, hash chỉ đổi cho file đã ghi xong.
    - Thư mục bị đổi thành symlink hay bị xoá giữa chừng: dừng ở điểm kiểm kế tiếp, trả missing.
-   - App thoát giữa chừng: flush() (before-quit) dừng lần sync, lưu chỉ mục, xoá file tạm đang ghi. App bị tắt ngang (crash): chỉ mục
+   - App thoát giữa chừng: flush() (before-quit, will-quit) dừng lần sync, lưu chỉ mục, xoá mọi file tạm đang ghi. App bị tắt ngang (crash): chỉ mục
      đã được lưu ngay sau mỗi rename hay chuyển vào .trash/, nên lần mở sau không coi file đã đổi tên là file lạ; file tạm còn sót
      được xoá ở đầu lần sync sau. Hash chỉ đổi trong bộ nhớ sau khi ghi xong: mất hash chỉ làm lần sau ghi lại cùng nội dung. */
 
@@ -52,6 +53,9 @@ const NAME_MAX_BYTES = 200;
 const ASSET_RE = /^[A-Za-z0-9_-]{1,64}\.(png|jpg|webm)$/;
 /** Phần đồng bộ của sync chạy tối đa chừng này (ms) rồi nhường event loop (#216) */
 export const SLICE_MS = 10;
+/** Số file tạm được ghi cùng lúc trong một lần sync (#291). Threadpool của libuv có 4 luồng dùng chung cho cả tiến trình chính:
+    cửa sổ lớn hơn thì nhanh hơn, nhưng các lệnh fs khác phải chờ sau nhiều fsync hơn. */
+export const WRITE_WINDOW = 8;
 
 /** Tên file (không đuôi) từ ngày và tiêu đề: an toàn trên macOS, Windows, Linux */
 export function fileBase(date: string, title: string): string {
@@ -74,6 +78,8 @@ export function nameFits(name: string, base: string): boolean {
   return stemOf(name) === base && stemOf(`${base}.md`) === base;
 }
 const key = (name: string) => name.normalize('NFC').toLowerCase();
+/** Như key nhưng gộp cả các cặp mà toLowerCase không gộp còn APFS thì có: "straße" và "STRASSE", "ς" và "σ". Chỉ dùng để nghi trùng. */
+const foldKey = (name: string) => name.normalize('NFKD').toLowerCase().toUpperCase().toLowerCase().replace(/ς/g, 'σ').normalize('NFKD');
 
 function lst(p: string) { try { return lstatSync(p); } catch { return null; } }
 
@@ -88,23 +94,40 @@ export function writeAtomic(dir: string, name: string, data: string | Uint8Array
 /** Tên file tạm của writeAtomic / writeAtomicAsync */
 const TMP_RE = /^\.tawny-[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\.tmp$/;
 
-/** Như writeAtomic nhưng không chặn event loop (#216): open, write, fsync, close chạy async. alive() được gọi ngay trước rename
-    (cùng một lượt event loop với rename): false thì xoá file tạm, không rename, trả false. pending giữ đường dẫn file tạm đang ghi
-    để flush() xoá được khi app thoát giữa chừng. */
-export async function writeAtomicAsync(dir: string, name: string, data: string | Uint8Array, alive: () => boolean, pending?: Set<string>): Promise<boolean> {
+function dropTemp(tmp: string, pending?: Set<string>) { rmSync(tmp, { force: true }); pending?.delete(tmp); }
+
+/** Nửa đầu của writeAtomicAsync: ghi đủ data vào một file tạm trong dir rồi fsync, chưa đổi tên. Trả đường dẫn file tạm; lỗi, hay
+    alive() false sau khi mở, thì xoá file tạm (lỗi: ném tiếp; dừng: trả null). */
+async function writeTemp(dir: string, data: string | Uint8Array, alive: () => boolean, pending?: Set<string>): Promise<string | null> {
   const tmp = path.join(dir, `.tawny-${randomUUID()}.tmp`);
   pending?.add(tmp);
+  let whole = false;
   try {
     const fh = await open(tmp, constants.O_WRONLY | constants.O_CREAT | constants.O_EXCL | (constants.O_NOFOLLOW || 0), 0o644);
     try {
-      const buf = typeof data === 'string' ? Buffer.from(data, 'utf8') : Buffer.from(data);
-      await fh.write(buf, 0, buf.length); await fh.sync();
-    } catch (e) { await fh.close().catch(() => {}); rmSync(tmp, { force: true }); throw e; }
-    await fh.close();
-    if (!alive()) { rmSync(tmp, { force: true }); return false; }
-    try { renameSync(tmp, path.join(dir, name)); } catch (e) { rmSync(tmp, { force: true }); throw e; }
-    return true;
-  } finally { pending?.delete(tmp); }
+      if (alive()) {
+        const buf = typeof data === 'string' ? Buffer.from(data, 'utf8') : Buffer.from(data);
+        await fh.write(buf, 0, buf.length); await fh.sync(); whole = true;
+      }
+    } finally { await fh.close(); }
+  } catch (e) { dropTemp(tmp, pending); throw e; }
+  if (!whole) { dropTemp(tmp, pending); return null; }
+  return tmp;
+}
+
+/** Nửa sau: đổi file tạm thành name. alive() được gọi ngay trước rename, không có await ở giữa: false thì xoá file tạm, trả false. */
+function commitTemp(tmp: string | null, dir: string, name: string, alive: () => boolean, pending?: Set<string>): boolean {
+  if (!tmp) return false;
+  if (!alive()) { dropTemp(tmp, pending); return false; }
+  try { renameSync(tmp, path.join(dir, name)); } catch (e) { dropTemp(tmp, pending); throw e; }
+  pending?.delete(tmp);
+  return true;
+}
+
+/** Như writeAtomic nhưng không chặn event loop (#216): open, write, fsync, close chạy async. alive() false thì không đổi tên, không
+    còn file tạm, trả false. pending giữ đường dẫn file tạm đang ghi để flush() xoá được khi app thoát giữa chừng. */
+export async function writeAtomicAsync(dir: string, name: string, data: string | Uint8Array, alive: () => boolean, pending?: Set<string>): Promise<boolean> {
+  return commitTemp(await writeTemp(dir, data, alive, pending), dir, name, alive, pending);
 }
 
 /** `tawny_id` trong front matter của file (đọc 4 KB đầu); không có thì '' */
@@ -179,8 +202,8 @@ export class MdFolder {
       Không đặt stopped: người dùng huỷ thoát (hộp "đang ghi âm") thì lần sync sau vẫn chạy. Gọi nhiều lần không sao. */
   flush() {
     this.gen++;
+    // Không bỏ khỏi pending: file tạm có open() còn chờ trong threadpool hiện ra sau dòng này; lần sync tự xoá, hoặc flush() lần sau xoá
     for (const tmp of this.pending) rmSync(tmp, { force: true });
-    this.pending.clear();
     try { this.save(); } catch { /* đĩa đầy, mất quyền: lần mở sau nhận lại file theo tawny_id */ }
   }
   /** Xoá file tạm còn sót (app bị tắt ngang giữa lúc ghi) ở gốc thư mục và assets/. Chỉ xoá file thường đúng mẫu tên file tạm. */
@@ -234,6 +257,7 @@ export class MdFolder {
     if (!root) return { ok: false, kind: 'missing' };
     // Lần sync trước bị tắt ngang (crash, mất điện): xoá file tạm còn sót. Sync xếp hàng nên không có lần ghi nào khác đang chạy.
     this.sweep(root);
+    const rootStat = lst(root);
     const out = { ok: true as const, written: [] as string[], renamed: [] as string[], trashed: [] as string[], need: [] as string[], held: 0, failed: [] as string[] };
     const incoming = new Set(notes.map(n => n.id));
 
@@ -288,9 +312,20 @@ export class MdFolder {
       return found;
     };
 
+    // Cửa sổ ghi (#291): tối đa WRITE_WINDOW file tạm được ghi và fsync cùng lúc; rename, hash và written vẫn lần lượt theo thứ tự ghi chú
+    const inFlight: { id: string; hash: string; e: MdEntry; tmp: Promise<string | null> }[] = [];
+    /** Chờ lượt ghi cũ nhất xong rồi đổi tên. Đã dừng thì xoá file tạm: file giữ bản cũ, hash giữ giá trị cũ, lần sau ghi lại. */
+    const land = async () => {
+      const w = inFlight.shift()!;
+      try { if (commitTemp(await w.tmp, root, w.e.name, alive, this.pending)) { w.e.hash = w.hash; out.written.push(w.id); } } catch { out.failed.push(w.id); }
+    };
+    const landAll = async () => { while (inFlight.length) await land(); };
+
     for (const n of notes) {
       if (lost || !(await step())) break;
       try {
+        // Cùng id hai lần trong danh sách: bản trước phải nằm trên đĩa rồi mới xét bản sau
+        if (inFlight.some(w => w.id === n.id)) { await landAll(); if (!alive()) break; }
         const base = fileBase(n.date, n.title);
         let e = s.files[n.id];
         if (!e) {
@@ -300,7 +335,14 @@ export class MdFolder {
           if (found && !taken.has(key(found))) { e = s.files[n.id] = { name: found, hash: '' }; taken.set(key(found), n.id); }
         }
         if (!e || !nameFits(e.name, base)) {
-          const name = this.freeName(root, base, taken, '.md', e ? { id: n.id, name: e.name } : undefined);
+          const own = e ? { id: n.id, name: e.name } : undefined;
+          let name = this.freeName(root, base, taken, '.md', own);
+          // Tên của file chưa rename chỉ có trong taken, và taken so bằng key(). Nghi trùng theo luật của ổ đĩa thì chờ file đó xuống đĩa
+          // rồi tìm lại: freeName thấy nó bằng lstat, không ghi chú nào đè ghi chú nào.
+          if (inFlight.some(w => foldKey(w.e.name) === foldKey(name))) {
+            await landAll(); if (!alive()) break;
+            name = this.freeName(root, base, taken, '.md', own);
+          }
           const old = e && lst(path.join(root, e.name));
           // So đúng từng ký tự: đổi chỉ hoa/thường cũng rename (APFS đổi tại chỗ, cùng một file)
           if (e && old && old.isFile() && e.name !== name) { renameSync(path.join(root, e.name), path.join(root, name)); out.renamed.push(n.id); }
@@ -314,22 +356,32 @@ export class MdFolder {
         const cur = lst(path.join(root, e.name));
         if (e.hash === n.hash && cur && cur.isFile()) continue;
         if (typeof n.content !== 'string') { out.need.push(n.id); continue; }
-        // Dừng giữa lần ghi: file giữ bản cũ, hash giữ giá trị cũ, lần sau ghi lại
+        if (!n.assets?.length) {
+          if (inFlight.length >= WRITE_WINDOW) { await land(); if (!alive()) break; }
+          const tmp = writeTemp(root, n.content, alive, this.pending);
+          tmp.catch(() => { /* land() đọc lỗi khi tới lượt; không có dòng này thì lỗi tới sớm thành unhandledRejection */ });
+          inFlight.push({ id: n.id, hash: n.hash, e, tmp });
+          continue;
+        }
+        // Ghi chú có ảnh: ghi lần lượt sau các file đang chờ. Dừng giữa lần ghi: file giữ bản cũ, hash giữ giá trị cũ, lần sau ghi lại
+        await landAll();
         if (!(await writeAtomicAsync(root, e.name, n.content, alive, this.pending))) break;
         const before = e.hash;
         e.hash = n.hash; out.written.push(n.id);
-        if (n.assets && n.assets.length) {
-          const adir = this.sub(root, ASSETS);
-          for (const a of n.assets) {
-            if (!adir || !ASSET_RE.test(a.name) || lst(path.join(adir, a.name))) continue;
-            // Dừng khi ảnh chưa ghi xong: trả hash cũ để lần sau ghi lại ghi chú và ảnh
-            if (!(await writeAtomicAsync(adir, a.name, a.data, alive, this.pending))) { e.hash = before; break; }
-            if (!s.assets.includes(a.name)) s.assets.push(a.name);
-          }
+        const adir = this.sub(root, ASSETS);
+        for (const a of n.assets) {
+          if (!adir || !ASSET_RE.test(a.name) || lst(path.join(adir, a.name))) continue;
+          // Dừng khi ảnh chưa ghi xong: trả hash cũ để lần sau ghi lại ghi chú và ảnh
+          if (!(await writeAtomicAsync(adir, a.name, a.data, alive, this.pending))) { e.hash = before; break; }
+          if (!s.assets.includes(a.name)) s.assets.push(a.name);
         }
       } catch { out.failed.push(n.id); }
     }
+    // Hết danh sách: rename nốt. Đã dừng: chờ từng lượt ghi kết thúc rồi xoá file tạm của nó
+    await landAll();
     if (lost) {
+      // Thư mục bị dời đi: file tạm nằm trong thư mục đã dời, đường dẫn cũ không tới được. macOS mở được thư mục theo số inode
+      if (lost === 'missing' && rootStat && process.platform === 'darwin') this.sweep(`/.vol/${rootStat.dev}/${rootStat.ino}`);
       // Tắt giữa chừng: chỉ mục vẫn là của thư mục này, lưu để khớp các file đã ghi. Thư mục khác, reset, wipe: không lưu.
       if (this.store === s) this.save();
       return { ok: false, kind: lost };

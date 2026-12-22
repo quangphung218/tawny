@@ -596,6 +596,8 @@ if (primary) app.whenReady().then(async () => {
   setupSharePdf(isAppUrl);
   // Thoát giữa lần ghi thư mục Markdown (#216): lưu chỉ mục, xoá file tạm (đồng bộ, vài ms; trong hạn QUIT_LIMIT_MS)
   app.on('before-quit', flushMdFolder);
+  // Lần nữa ở will-quit (#291): file tạm có open() còn chờ trong threadpool lúc before-quit chỉ hiện ra sau đó
+  app.on('will-quit', flushMdFolder);
   // Thư mục nhập tự động (#157): theo dõi thư mục người dùng chọn, đưa file ghi âm mới cho renderer
   setupInbox({ isAppUrl, window: () => mainWindow });
   app.on('will-quit', stopInbox);
