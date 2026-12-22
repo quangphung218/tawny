@@ -56,7 +56,7 @@ export function createNote() {
 }
 export function renderEditor(arg) {
   const [id, qs] = arg.split('?'); const n = noteById(id);
-  if (!n) { return `<section class="screen"><div class="empty">${mascot('sleep')}<h3>${t('editor.notFound.title')}</h3><p>${t('editor.notFound.body')}</p><a class="btn btn-primary" href="#/notes">${t('editor.notFound.back')}</a></div></section>`; }
+  if (!n) { return `<section class="screen note-missing"><div class="empty">${mascot('sleep')}<h3>${t('editor.notFound.title')}</h3><p>${t('editor.notFound.body')}</p><a class="btn btn-primary" href="#/notes">${t('editor.notFound.back')}</a></div></section>`; }
   const isRec = rec.active && rec.noteId === n.id;
   const otherRec = rec.active && rec.noteId !== n.id;
   const canEnhance = (n.raw.trim().length > 0 || n.transcript.length > 0) && !isRec;
