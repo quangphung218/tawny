@@ -1,4 +1,4 @@
-import { getLocale, setLocale } from '../i18n';
+import { getLocale, setLocale, systemLocale } from '../i18n';
 import { bridge } from '../platform/bridge';
 import { migrate } from './migrate';
 import { sendBatch, takeBatch, useNoteFiles } from './notes-store';
@@ -34,7 +34,7 @@ export function clearStoreIssue() { storeIssue.kind = ''; storeIssue.key = ''; }
     trước khi ghi đè; không chép được thì không ghi đè. */
 export function load(): AppState {
   const s = loadState();
-  // Ngôn ngữ giao diện theo dữ liệu đã lưu; dữ liệu cũ chưa có uiLang thì English (cài mới: dữ liệu mẫu đã dựng bằng English)
+  // Ngôn ngữ giao diện theo dữ liệu đã lưu; dữ liệu cũ chưa có uiLang thì English (cài mới: loadState đã đặt theo ngôn ngữ của máy)
   setLocale(s.settings.uiLang);
   useStoredPeople(s);
   return s;
@@ -74,7 +74,8 @@ function loadState(): AppState {
   const disk = readDisk();
   if (disk?.kind === 'ok') return fromDisk(raw, p, disk);
   if (disk?.kind === 'error' || (disk?.kind === 'none' && isSlim(p))) return blockedFiles(p);
-  if (!raw) return persist(migrate(fresh()), '');
+  // Cài mới (#318): theo ngôn ngữ của máy, đặt trước fresh() để dữ liệu mẫu, mẫu ghi chú và ngôn ngữ cuộc họp cùng ngôn ngữ
+  if (!raw) { setLocale(systemLocale()); return persist(migrate(fresh()), ''); }
   let s: AppState | null = null; let fallback = fresh;
   if (p && typeof p === 'object' && Array.isArray(p.notes)) {
     if (!Array.isArray(p.templates)) { p.templates = blank().templates; storeIssue.kind = 'templates'; }
@@ -201,5 +202,5 @@ export function fresh(): AppState {
     Mẫu ghi chú, tên mặc định, ngôn ngữ giao diện và ngôn ngữ cuộc họp mặc định theo ngôn ngữ giao diện lúc tạo. */
 export function blank(): AppState {
   const l = getLocale();
-  return { notes: [], folders: [], ask: {}, templates: builtinTemplates(l), settings: { ...DEFAULT_SETTINGS, name: sampleSet(l).people.me.name, language: l, uiLang: l, calendars: { ...DEFAULT_SETTINGS.calendars } } };
+  return { notes: [], folders: [], ask: {}, templates: builtinTemplates(l), settings: { ...DEFAULT_SETTINGS, name: sampleSet(l).people.me.name, language: l, uiLang: l, languageFollowsUi: true, calendars: { ...DEFAULT_SETTINGS.calendars } } };
 }

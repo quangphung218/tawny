@@ -96,5 +96,7 @@ textarea.title-input { display: block; resize: none; overflow: hidden; field-siz
   :where([data-ds="calm"]) .pane-notes > .pane-head-tabs > .tabs { flex: 1 1 100%; }
   .ver-pick { max-width: 100%; margin: 4px 0 8px; padding-left: 0; }
 }
+/* #317: cửa sổ 360 px có thanh cuộn chiếm 15 px thì ba tab tiếng Việt kèm chấm Bản tóm tắt rộng hơn hàng 9 px: bớt khoảng cách giữa các tab */
+@media (max-width: 480px) { :where([data-ds="calm"]) .pane-notes .tabs { gap: var(--g2); } }
 /* Dòng nguồn của lời thoại xuống hàng thay vì cắt chữ (ui-layout.spec.ts #175 kiểm không bị cắt) */
 :where([data-ds="calm"]) .pane-side .t-source > .od-truncate { white-space: normal; }

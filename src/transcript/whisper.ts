@@ -9,6 +9,7 @@ import { toast } from '../core/toast';
 import { whisperInference, whisperRoot } from '../ai/http';
 import { enhance } from '../ai/summary';
 import { AudioDB } from '../data/audio-db';
+import { langDiffers, noteLang } from '../data/meeting-lang';
 import { profileOf, sttLabel } from '../ai/providers';
 import { noteById } from '../data/query';
 import { noteWritten } from '../data/notes-store';
@@ -126,20 +127,20 @@ function whisperStepsHtml() {
 /** Form gửi POST /inference: cả file (whisperTranscribe) và từng đoạn của lời thoại trực tiếp (transcript/live.ts) */
 /** Form gửi một đoạn của lời thoại trực tiếp: cùng trường với request cả file (inferenceFields). Tự nhận diện gửi 'auto'
     vì đoạn ngắn chưa đủ để dò một lần rồi khoá như whisperTranscribe. */
-export function whisperForm(wav: Blob) {
+export function whisperForm(wav: Blob, lg: string) {
   const fd = new FormData(); fd.append('file', wav, 'tawny.wav');
-  const lg = state.settings.language; const vocab = recCfg().vocab.split('\n').map(x => x.trim()).filter(Boolean).join(', ');
+  const vocab = recCfg().vocab.split('\n').map(x => x.trim()).filter(Boolean).join(', ');
   for (const [k, v] of inferenceFields(lg === 'auto' ? 'auto' : lg === 'en' ? 'en' : 'vi', vocab)) fd.append(k, v);
   return fd;
 }
 /** Gửi một đoạn của lời thoại trực tiếp; đếm vào whisperBusy() như request cả file (#56). Lỗi HTTP thì ném.
     Đoạn đã đóng ('live') được gửi trước đoạn của lượt chép cả file (whisper-gate.ts). Xem trước ('preview') chỉ gửi khi
     không request nào đang chạy hay đang chờ, không thì trả null (bỏ lượt xem trước đó). */
-export async function whisperSegment(wav: Blob, signal?: AbortSignal, kind: 'live' | 'preview' = 'live') {
+export async function whisperSegment(wav: Blob, signal?: AbortSignal, kind: 'live' | 'preview' = 'live', lang: string = state.settings.language) {
   wjob.inflight++;
   try {
-    if (kind === 'preview') return await whisperGate.tryRun(async () => segmentJson(await whisperInference(whisperURL(), whisperForm(wav), signal)));
-    return await whisperGate.run('live', signal, async () => segmentJson(await whisperInference(whisperURL(), whisperForm(wav), signal)));
+    if (kind === 'preview') return await whisperGate.tryRun(async () => segmentJson(await whisperInference(whisperURL(), whisperForm(wav, lang), signal)));
+    return await whisperGate.run('live', signal, async () => segmentJson(await whisperInference(whisperURL(), whisperForm(wav, lang), signal)));
   } finally { wjob.inflight--; }
 }
 async function segmentJson(res: Response) {
@@ -295,8 +296,8 @@ async function runWhisper(n, opts: Record<string, any>) {
   let pcm: Pcm | null = null;
   try {
     let energy: ChannelEnergy | null = null;
-    // Ngôn ngữ: ép (nút Chép lại bằng …) → Cài đặt → đã khoá cho ghi chú → dò trên đoạn có tiếng đầu tiên (#63)
-    const plan = planLang(state.settings.language, n.whisper, opts.lang); let lead: Blob | null = null;
+    // Ngôn ngữ: ép (nút Chép lại bằng …) → lúc ghi hay Cài đặt (noteLang) → đã khoá cho ghi chú → dò trên đoạn có tiếng đầu tiên (#63)
+    const plan = planLang(noteLang(n), n.whisper, opts.lang); let lead: Blob | null = null;
     // Kênh máy cho Tách người nói lấy ngay lúc giải mã, không giải mã file lần hai; bỏ tham chiếu ngay khi dùng xong
     let sys: { wav: Uint8Array; seconds: number } | null = null;
     try {
@@ -439,7 +440,9 @@ async function afterTranscript(n, opts: Record<string, any>, loadSys: () => Prom
   } finally {
     if (after) after();
     // Bản desktop: lời thoại phải tới file trên đĩa (noteWritten) rồi mới xoá file ghi âm
-    if (opts.drop && saveResult() && await noteWritten(n.id)) { dropAudio(n); save(); render(); }
+    // Ngôn ngữ có thể sai (langDiffers): giữ file để còn chép lại được
+    if (opts.drop && n.audio && langDiffers(n)) toast(t('transcript.keptAudio', { lang: esc(t(`editor.lang.name.${noteLang(n) === 'en' ? 'en' : 'vi'}`)) }), 'info', 6000);
+    else if (opts.drop && saveResult() && await noteWritten(n.id)) { dropAudio(n); save(); render(); }
   }
   // Chỉ báo bước cuối: còn tóm tắt nối sau thì tóm tắt báo. Tóm tắt không chạy (chưa chọn model: hộp Chưa có AI) thì báo lời thoại đã xong.
   // Báo cả khi người dùng bấm tay (#173): tiến trình chính chỉ hiện khi cửa sổ ẩn, thu nhỏ hay không focus (electron/notify.ts)

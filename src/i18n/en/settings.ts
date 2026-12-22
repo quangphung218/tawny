@@ -2,6 +2,8 @@
 export default {
   'uiLang.title': 'Language',
   'uiLang.hint': 'For menus, buttons and messages',
+  'uiLang.hintFollows': 'For menus, buttons and messages. The meeting language changes too, until you choose one.',
+  'uiLang.hintRecording': 'The current recording is still transcribed in {lang}. The new meeting language applies from the next recording.',
 
   eyebrow: 'Customize',
   title: 'Settings',

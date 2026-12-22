@@ -11,7 +11,7 @@ export default defineConfig({
   workers: 1,
   retries: 0,
   reporter: [['list']],
-  use: { baseURL: `http://localhost:${PORT}`, viewport: { width: 1280, height: 800 }, deviceScaleFactor: 1, timezoneId: 'Asia/Ho_Chi_Minh' },
+  use: { baseURL: `http://localhost:${PORT}`, viewport: { width: 1280, height: 800 }, deviceScaleFactor: 1, timezoneId: 'Asia/Ho_Chi_Minh', locale: 'en-US' },
   projects: [{ name: 'chromium', use: { ...devices['Desktop Chrome'], viewport: { width: 1280, height: 800 }, deviceScaleFactor: 1 } }],
   webServer: {
     command: `npm run build && npm run preview -- --port ${PORT} --strictPort`,

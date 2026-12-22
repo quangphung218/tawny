@@ -313,8 +313,10 @@ describe('app thoát giữa chừng (flush, before-quit) hay bị tắt ngang (c
   it('flush khi một file đang ghi dở: file tạm bị xoá ngay', async () => {
     const p = md.sync(dir, many());
     await until(() => ls().some(n => n.startsWith('.tawny-')));
+    // Chỉ xét file tạm đã có trước flush: tới 8 file mở cùng lúc, file có open() còn chờ hiện ra sau flush và được lần sync xoá (dòng cuối)
+    const before = ls().filter(n => n.startsWith('.tawny-'));
     md.flush();
-    expect(ls().filter(n => n.startsWith('.tawny-'))).toEqual([]);
+    expect(ls().filter(n => before.includes(n))).toEqual([]);
     expect(await p).toEqual({ ok: false, kind: 'not-picked' });
     expect(ls().filter(n => n.startsWith('.tawny-'))).toEqual([]);
     // flush không tắt hẳn: người dùng huỷ thoát thì lần sync sau vẫn chạy

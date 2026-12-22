@@ -2,16 +2,20 @@ import { freezeTime, mem, modalTitle, mountApp } from './helpers/env';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { aiCfg } from '../../src/config/ai';
 import { recCfg } from '../../src/config/recording';
-import { replaceState, state } from '../../src/core/state';
+import { changeUiLang } from '../../src/core/locale';
+import { rec, replaceState, state } from '../../src/core/state';
 import { blankNote } from '../../src/data/query';
-import { fresh } from '../../src/data/store';
+import { blank, fresh, load } from '../../src/data/store';
 import { models, setList, setRow } from '../../src/desktop/model-status';
+import { setLocale } from '../../src/i18n';
 import { proc } from '../../src/processing';
+import { beginRec, media } from '../../src/recording/capture';
 import { purgeOldAudio } from '../../src/recording/files';
 import { liveOn } from '../../src/recording/live-tap';
 import { modelStrip, patchModelItem } from '../../src/screens/first-run';
 import { ob, renderOnboarding, resetOnboarding } from '../../src/screens/onboarding';
 import { onInput } from '../../src/events/forms';
+import { importAudio } from '../../src/transcript/import';
 import { drainQueue, initTranscriptQueue, queuedNotes } from '../../src/transcript/queue';
 import { whisperTranscribe } from '../../src/transcript/whisper';
 import type { WModelRow, WModelsList } from '../../src/platform/bridge';
@@ -242,6 +246,68 @@ describe('hàng chờ không ghi đè lời thoại, không làm mất file ghi 
     await p;
     expect(n.whisperQueue).toBeUndefined();
     expect(JSON.parse(mem.get('tawny-v1')!).notes.find((x: any) => x.id === n.id).whisperQueue).toBeUndefined();
+  });
+});
+
+/* #318: đổi ngôn ngữ giao diện kéo theo ngôn ngữ cuộc họp. Ghi chú đang chờ là cuộc họp đã nói xong bằng ngôn ngữ cũ;
+   "Chỉ giữ lời thoại" xoá file ghi âm ngay sau khi chép, nên chép sai ngôn ngữ là mất hẳn cuộc họp. */
+describe('đổi ngôn ngữ giao diện khi ghi chú còn chờ chép lời', () => {
+  let langs: string[];
+  const ready = () => { bridgeWith(true); models.list = list(true); };
+  /** Ghi cuộc họp tiếng Việt rồi dừng, chọn "Chỉ giữ lời thoại" khi chưa có model */
+  async function waiting() {
+    const n: any = blankNote('Họp khách'); state.notes.unshift(n);
+    beginRec(n, 'real'); if (rec.active) stopRec();
+    n.audio = { id: 'a-vi', mime: 'audio/webm', size: 10, duration: 4, createdAt: 1 }; db.set('a-vi', new Blob(['x']));
+    await whisperTranscribe(n.id, { confirmed: true, bg: true, drop: true });
+    expect(n.whisperQueue).toMatchObject({ drop: true });
+    return n;
+  }
+  const stopRec = () => { clearInterval(rec.timer); Object.assign(rec, { active: false, noteId: null, mode: null }); };
+  beforeEach(() => {
+    setLocale('vi'); replaceState(blank()); state.settings.onboarded = true; state.settings.autoEnhance = false;
+    aiCfg().stt.provider = 'local-stt'; aiCfg().stt.endpoint = ''; media.speech = '';
+    langs = [];
+    vi.stubGlobal('fetch', vi.fn(async (_url: string, o: any) => { if (o?.body instanceof FormData) langs.push(String(o.body.get('language'))); return new Response(JSON.stringify({ segments: [{ start: 0, end: 1, text: 'Xin chào cả nhóm.' }] }), { status: 200 }); }));
+  });
+  afterEach(() => { stopRec(); setLocale('en'); });
+
+  it('đổi sang English trong lúc chờ: vẫn chép tiếng Việt, giữ file ghi âm vì ngôn ngữ có thể sai', async () => {
+    const n = await waiting();
+    changeUiLang('en'); expect(state.settings.language).toBe('en');
+    ready(); await drainQueue();
+    expect(langs).toEqual(['vi']); expect(n.whisper.lang).toBe('vi'); expect(n.audio).toBeTruthy(); expect(db.has('a-vi')).toBe(true);
+  });
+  it('đổi sang English rồi đổi lại tiếng Việt: xoá file ghi âm như đã chọn', async () => {
+    const n = await waiting(); changeUiLang('en'); changeUiLang('vi');
+    ready(); await drainQueue();
+    expect(langs).toEqual(['vi']); expect(n.audio).toBeUndefined();
+  });
+  it('mở lại app khi còn hàng chờ: vẫn chép tiếng Việt', async () => {
+    const id = (await waiting()).id; changeUiLang('en');
+    replaceState(load()); expect(state.settings.language).toBe('en');
+    ready(); await drainQueue();
+    expect(langs).toEqual(['vi']); expect(state.notes.find(x => x.id === id)!.tsource).toBe('whisper-local');
+  });
+  it('đổi lúc đang ghi, bản trước còn chờ rồi ghi thêm bản mới: bản trước vi, bản mới en', async () => {
+    const a = await waiting();
+    const b: any = blankNote('Đang ghi'); state.notes.unshift(b); beginRec(b, 'real'); changeUiLang('en'); stopRec();
+    const c: any = blankNote('Mới'); state.notes.unshift(c); beginRec(c, 'real'); stopRec();
+    for (const [n, at] of [[b, 2], [c, 3]] as const) { n.audio = { id: 'a-' + at, mime: 'audio/webm', size: 10, duration: 4, createdAt: at }; db.set('a-' + at, new Blob(['x'])); n.whisperQueue = { at: Date.now() + at }; }
+    ready(); await drainQueue();
+    expect(langs).toEqual(['vi', 'vi', 'en']); expect(a.transcript).toHaveLength(1);
+  });
+  it('file ghi âm tải lên khi chưa có model: giữ ngôn ngữ lúc tải lên', async () => {
+    vi.stubGlobal('Audio', class { duration = 4; onloadedmetadata: any = null; set src(_v: string) { queueMicrotask(() => this.onloadedmetadata()); } });
+    const id = await importAudio(new File(['x'], 'hop.m4a', { type: 'audio/mp4' }), { target: null, batch: true });
+    await whisperTranscribe(id!, { confirmed: true, bg: true });
+    changeUiLang('en'); ready(); await drainQueue();
+    expect(langs).toEqual(['vi']);
+  });
+  it('tự chọn English cho cuộc họp trong Cài đặt: áp cho cả ghi chú đang chờ, như trước', async () => {
+    await waiting(); delete state.settings.languageFollowsUi; state.settings.language = 'en';
+    ready(); await drainQueue();
+    expect(langs).toEqual(['en']);
   });
 });
 

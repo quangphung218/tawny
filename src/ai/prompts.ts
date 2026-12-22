@@ -1,5 +1,6 @@
 import { state } from '../core/state';
 import { allLocales, getLocale, isLocale, tIn, type Key, type Locale, type Params } from '../i18n';
+import { noteLang } from '../data/meeting-lang';
 import type { Note } from '../data/types';
 
 /* ---------- Prompt gửi model theo ngôn ngữ của cuộc họp ----------
@@ -21,7 +22,7 @@ export function guessLang(text: string): Locale | null {
 
 /** Ngôn ngữ của cuộc họp: ngôn ngữ whisper đã nhận ra → đoán theo lời thoại và ghi chú tay → Ngôn ngữ cuộc họp
     trong Cài đặt (vi/en) → ngôn ngữ giao diện. */
-export function meetingLang(n: Pick<Note, 'transcript' | 'raw'> & { whisper?: any }): Locale {
+export function meetingLang(n: Pick<Note, 'transcript' | 'raw'> & { whisper?: any; recLang?: string }): Locale {
   // whisper.cpp server trả tên đầy đủ ("vietnamese", "english"), không phải mã 2 chữ
   const raw = String((n.whisper && n.whisper.lang) || '').toLowerCase();
   const w = ({ vietnamese: 'vi', english: 'en' } as Record<string, string>)[raw] || raw;
@@ -29,7 +30,7 @@ export function meetingLang(n: Pick<Note, 'transcript' | 'raw'> & { whisper?: an
   const text = (n.transcript || []).map(l => l[1]).join(' ') + ' ' + (n.raw || '');
   const g = guessLang(text);
   if (g) return g;
-  const s = state.settings && state.settings.language;
+  const s = state.settings && noteLang(n);
   return isLocale(s) ? s : getLocale();
 }
 

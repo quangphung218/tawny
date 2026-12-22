@@ -7,7 +7,7 @@ export type { Key, Locale, Params };
 
 /* ---------- Ngôn ngữ giao diện ----------
    Chữ giao diện nằm ở src/i18n/en/<vùng>.ts (nguồn) và src/i18n/vi/<vùng>.ts. Gọi t('<vùng>.<key>', { tham số }).
-   Ngôn ngữ đang dùng lấy từ state.settings.uiLang (data/store.ts load() gọi setLocale), mặc định English.
+   Ngôn ngữ đang dùng lấy từ state.settings.uiLang (data/store.ts load() gọi setLocale), mặc định English. Cài mới: systemLocale() (#318).
    Module này không import state để store dùng được lúc load().
 
    t() KHÔNG escape tham số. Chuỗi trả về dùng cả ở chỗ không phải HTML (textContent, aria qua setAttribute,
@@ -30,6 +30,9 @@ const listeners = new Set<(l: Locale) => void>();
 
 export function isLocale(v: unknown): v is Locale { return v === 'en' || v === 'vi'; }
 export function getLocale(): Locale { return current; }
+/** Ngôn ngữ của máy, chỉ dùng cho bản cài mới (#318): máy tiếng Việt thì Tiếng Việt, máy khác thì English.
+    Bản desktop: navigator.language cùng ngôn ngữ với app.getLocale() của tiến trình chính (electron/i18n.ts). */
+export function systemLocale(): Locale { return typeof navigator !== 'undefined' && /^vi(-|$)/i.test(navigator.language || '') ? 'vi' : 'en'; }
 export function intlLocale(l: Locale = current): string { return INTL[l]; }
 
 /** Đổi ngôn ngữ giao diện: cập nhật <html lang> rồi báo các nơi đăng ký. Giá trị lạ thì về English. */

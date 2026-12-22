@@ -1,8 +1,9 @@
-import { readFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { expect, test } from '@playwright/test';
 import { FAKE_MEDIA_ARGS, waitRecording } from '../recording/helpers';
-import { launchApp, STORE_KEY, type Launched } from './launch';
+import { closeApp, compileElectron, launchApp, relaunchApp, removeTempDir, STORE_KEY, type Launched } from './launch';
 
 /* Đổi ngôn ngữ ở tiến trình chính (electron/i18n.ts): chọn Tiếng Việt ở Cài đặt → renderer gửi tawny:set-locale →
    main ghi userData/ui-locale.json, dựng lại menu menubar (refreshTray) và hộp hỏi khi thoát lúc đang ghi dùng chữ tiếng Việt.
@@ -71,3 +72,28 @@ test('chọn Tiếng Việt ở Cài đặt: lưu ui-locale.json, menu menubar v
 
   await app.evaluate(() => { (globalThis as any).__quitAnswer = 1; });
 });
+
+/* #318: lần mở đầu với userData trống. Khoảng trước khi renderer báo ngôn ngữ do tests/unit/main-locale.test.ts kiểm. */
+for (const c of [
+  { lang: 'vi', ui: 'vi', hello: 'Chào bạn, mình là Tawny', menu: 'Tệp' },
+  { lang: 'en-US', ui: 'en', hello: 'Hi, I’m Tawny', menu: 'File' },
+]) {
+  test(`cài mới trên máy ${c.lang}: màn chào, menu và ngôn ngữ cuộc họp cùng ngôn ngữ; mở lại trên máy khác ngôn ngữ thì giữ`, async () => {
+    test.setTimeout(120_000);
+    compileElectron();
+    const userData = mkdtempSync(path.join(tmpdir(), 'tawny-e2e-lang-'));
+    const langs = (r: Awaited<ReturnType<typeof relaunchApp>>) => r.page.evaluate(k => { const s = JSON.parse(localStorage.getItem(k) as string).settings; return [s.uiLang, s.language]; }, STORE_KEY);
+    const menus = (r: Awaited<ReturnType<typeof relaunchApp>>) => r.app.evaluate(({ Menu }) => Menu.getApplicationMenu()!.items.map(i => i.label));
+    let r = await relaunchApp(userData, {}, c.lang);
+    try {
+      await expect(r.page.locator('#ob-title')).toHaveText(c.hello);
+      expect(await langs(r)).toEqual([c.ui, c.ui]);
+      expect(await menus(r)).toContain(c.menu);
+      await closeApp(r.app, { userData });
+      r = await relaunchApp(userData, {}, c.ui === 'vi' ? 'en-US' : 'vi');
+      await expect(r.page.locator('#ob-title')).toHaveText(c.hello);
+      expect(await langs(r)).toEqual([c.ui, c.ui]);
+      expect(await menus(r)).toContain(c.menu);
+    } finally { await closeApp(r.app, { userData }).catch(() => {}); removeTempDir(userData); }
+  });
+}

@@ -9,6 +9,7 @@ import { toast } from '../core/toast';
 import { enhance } from '../ai/summary';
 import { AudioDB } from '../data/audio-db';
 import { addFromLast } from '../data/last-time';
+import { noteLang, stampLang } from '../data/meeting-lang';
 import { save, saved as savedToDisk, saveResult } from '../data/save';
 import { downloadBlob, slug } from '../core/files';
 import { minutesOf, noteById, uid } from '../data/query';
@@ -210,6 +211,7 @@ async function capture(n, micStream, micOnly = false) {
       // Ghi chú bị xoá (hay dữ liệu bị đặt lại) giữa chừng: không ghi vào object đã rời khỏi state
       onLine: line => { if (noteById(n.id) === n) appendLine(n, line); },
       onPartial: text => { if (rec.active && rec.noteId === n.id) showInterim(text); },
+      lang: () => noteLang(n),
     });
     if (live && media.ctx) media.live = live;
   }
@@ -226,7 +228,7 @@ function listenChannel(ch: 'mic' | 'sys', src: AudioNode) {
 }
 function dropAnalysers() { Object.assign(media, { ctx: null, analyser: null, micAnalyser: null, micLevel: null, sysAnalyser: null, sysLevel: null }); }
 export function beginRec(n, mode) {
-  keepDraft(n.id);
+  keepDraft(n.id); stampLang(n);
   // other: có thu người khác không (recording/sources.ts); otherWarn: đang nhắc kênh người khác im lặng (#285)
   Object.assign(rec, { noteId: n.id, active: true, paused: false, seconds: 0, lineIdx: 0, mode, speaker: 'me', micWarn: '', other: mode === 'real' ? media.other || '' : '', otherWarn: false }); media.micSilence = micSilenceStart(); media.otherSilence = otherSilenceStart();
   rec.timer = setInterval(() => { if (rec.paused) return; rec.seconds++; $$('[data-rec-timer]').forEach(el => setText(el, fmtTimer(rec.seconds))); hearTick(); micTick(); otherTick(); recWatch(); }, 1000);
@@ -388,7 +390,7 @@ export async function liveDone(n, tail: Promise<LiveResult>) {
   if (r.ok && r.lines && n.transcript.length && n.tsource === 'whisper-pending') {
     n.tsource = 'whisper-local'; n.attendees = [...new Set(['me', ...n.attendees])];
     if (n.transcript.some(l => l[0] === OTHER_SPEAKER)) { n.speakers = n.speakers || {}; if (!n.speakers[OTHER_SPEAKER]) n.speakers[OTHER_SPEAKER] = OTHER_NAME; }
-    n.whisper = { at: Date.now(), model: '', seconds: Math.round((Date.now() - t0) / 1000), lang: state.settings.language, live: true };
+    n.whisper = { at: Date.now(), model: '', seconds: Math.round((Date.now() - t0) / 1000), lang: noteLang(n), live: true };
     if (shouldDiarize(n)) n.whisper.post = true; else n.transcript = mergeTurns(n.transcript);
   }
   saveResult(); render();

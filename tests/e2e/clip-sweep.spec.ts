@@ -1,5 +1,5 @@
 import { readFileSync } from 'node:fs';
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Browser, type Page } from '@playwright/test';
 import { allowed, openScreen, SCREENS, SIZES, type Allow } from './sweep';
 
 /* #244: quét mọi phần tử có chữ trên từng màn chính (hai ngôn ngữ, hai cỡ cửa sổ). Báo phần tử:
@@ -12,6 +12,8 @@ import { allowed, openScreen, SCREENS, SIZES, type Allow } from './sweep';
    #301: trên cùng màn, mở từng menu sổ đang hiện nút ([aria-haspopup="menu"], src/overlays/menu.ts) và menu con của nó, quét chữ
    trong menu bằng cùng luật (khung menu là cha cắt). Id là "<data-action>: <phần tử>".
    Thêm ca #236: ghi chú có 2 bản tóm tắt và tên model dài, mở tab Tóm tắt (nút chọn phiên bản hiện cạnh tab).
+   #317: Playwright chạy Chromium với --hide-scrollbars nên trang rộng hơn app 15 px. Lượt cuối chạy lại 360 px với thanh cuộn chiếm
+   chỗ, như macOS đặt "Hiển thị thanh cuộn: Luôn luôn".
    Ngoại lệ: clip-sweep.allow.json, mỗi dòng một lý do. */
 const ALLOW: Allow[] = JSON.parse(readFileSync(new URL('./clip-sweep.allow.json', import.meta.url), 'utf8'));
 
@@ -109,17 +111,43 @@ async function sweepMenus(page: Page) {
   return { opened, hits };
 }
 
-for (const size of SIZES) for (const lang of ['en', 'vi'] as const) for (const c of CASES) {
-  test(`#244 no clipped text: ${c.name} ${size.width}px ${lang}`, async ({ page }) => {
-    await openScreen(page, c.hash, { size, lang, prep: c.prep });
-    if (c.after) await c.after(page);
-    const hits = await clipped(page, 'body');
-    const left = (list: Hit[]) => list.filter(h => !allowed(ALLOW, h.id, c.hash, size.width)).map(h => `${h.id} "${h.text}" ${h.kind}`);
-    expect(left(hits)).toEqual([]);
-    expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth), 'page scrolls sideways').toBeLessThanOrEqual(0);
-    // #301: chữ trong menu
-    const menus = await sweepMenus(page);
-    expect(menus.opened).toEqual(expect.arrayContaining(c.menus || []));
-    expect(left(menus.hits), 'clipped text in a menu').toEqual([]);
-  });
+type Size = (typeof SIZES)[number];
+async function sweep(page: Page, c: Case, size: Size, lang: 'en' | 'vi') {
+  await openScreen(page, c.hash, { size, lang, prep: c.prep });
+  if (c.after) await c.after(page);
+  const hits = await clipped(page, 'body');
+  const left = (list: Hit[]) => list.filter(h => !allowed(ALLOW, h.id, c.hash, size.width)).map(h => `${h.id} "${h.text}" ${h.kind}`);
+  expect(left(hits)).toEqual([]);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth), 'page scrolls sideways').toBeLessThanOrEqual(0);
+  // #301: chữ trong menu
+  const menus = await sweepMenus(page);
+  expect(menus.opened).toEqual(expect.arrayContaining(c.menus || []));
+  expect(left(menus.hits), 'clipped text in a menu').toEqual([]);
 }
+
+for (const size of SIZES) for (const lang of ['en', 'vi'] as const) for (const c of CASES) {
+  test(`#244 no clipped text: ${c.name} ${size.width}px ${lang}`, ({ page }) => sweep(page, c, size, lang));
+}
+
+test.describe('#317 visible page scrollbar', () => {
+  // launchOptions không đặt được trong describe (cần worker mới): tự mở một Chromium không có --hide-scrollbars
+  let browser: Browser;
+  test.beforeAll(async ({ playwright }) => { browser = await playwright.chromium.launch({ ignoreDefaultArgs: ['--hide-scrollbars'] }); });
+  test.afterAll(() => browser?.close());
+
+  for (const lang of ['en', 'vi'] as const) for (const c of CASES) {
+    test(`#244 no clipped text: ${c.name} 360px ${lang}, scrollbar takes space`, async ({ baseURL }) => {
+      const page = await browser.newPage({ baseURL, locale: 'en-US' });
+      // macOS chọn thanh cuộn nổi hay chiếm chỗ theo cài đặt của máy: ép thanh cuộn 15 px của trang để máy nào cũng đo như nhau
+      await page.addInitScript(() => {
+        const sheet = new CSSStyleSheet(); sheet.replaceSync('html::-webkit-scrollbar { width: 15px; }');
+        document.adoptedStyleSheets = [...document.adoptedStyleSheets, sheet];
+      });
+      try {
+        await sweep(page, c, SIZES[1], lang);
+        // Màn dài hơn cửa sổ: thanh cuộn phải thật sự chiếm chỗ, không thì lượt này giống lượt trên
+        if (c.hash.startsWith('#/note/')) expect(await page.evaluate(() => window.innerWidth - document.documentElement.clientWidth)).toBe(15);
+      } finally { await page.close(); }
+    });
+  }
+});

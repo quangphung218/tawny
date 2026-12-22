@@ -120,6 +120,9 @@ export default {
   'src.live': 'live',
   'lang.auto': 'Language: {lang} (detected)',
   'lang.fixed': 'Language: {lang}',
+  'lang.wait': 'Will be transcribed in {lang}',
+  'lang.useEn': 'Use English',
+  'lang.useVi': 'Use Vietnamese',
   'lang.redoEn': 'Transcribe again in English',
   'lang.redoVi': 'Transcribe again in Vietnamese',
   // Tên ngôn ngữ trong câu (#177); ô chọn ngôn ngữ dùng LANGUAGE_NAMES

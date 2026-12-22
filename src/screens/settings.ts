@@ -13,11 +13,13 @@ import { privCfg } from '../config/privacy';
 import { consentShown, recCfg } from '../config/recording';
 import { $, $$, esc, icon, IS_MAC, MOD_LABEL } from '../core/dom';
 import { fmtBytes } from '../core/format';
-import { state, ui } from '../core/state';
+import { rec, state, ui } from '../core/state';
 import { resolvedTheme } from '../core/theme';
 import { autoShotAvailable } from '../media/auto-shot';
 import { referencedIds } from '../media/store';
 import { toast } from '../core/toast';
+import { noteLang } from '../data/meeting-lang';
+import { noteById } from '../data/query';
 import { save, STORAGE_LIMIT, storageUsed } from '../data/save';
 import { notesOnFiles } from '../data/notes-store';
 import { keysInKeychain } from '../platform/secrets';
@@ -42,6 +44,14 @@ import { getLocale, intlLocale, LANGUAGE_NAMES, LOCALES, t } from '../i18n';
 function paperPickHtml(cur: string) {
   const card = (p: NotePaper) => `<label class="paper-card"><input class="sr-only" type="radio" name="note-paper" value="${esc(p)}" data-action="setting-paper" ${cur === p ? 'checked' : ''}><span class="paper-swatch" data-paper="${esc(p)}" aria-hidden="true"><i></i><i></i><i></i></span><span class="paper-name">${t(`settings.paper.${p}`)}</span></label>`;
   return `<fieldset class="settings-row paper-row" aria-describedby="paper-hint"><legend class="sr-only">${t('settings.paper.title')}</legend><div class="od-field"><strong aria-hidden="true">${t('settings.paper.title')}</strong><span id="paper-hint">${t('settings.paper.hint')}</span></div><div class="paper-pick">${NOTE_PAPERS.map(card).join('')}</div></fieldset>`;
+}
+
+/** Câu dưới ô Ngôn ngữ. Vừa đổi giao diện trong lúc ghi: nói rõ bản đang ghi vẫn giữ ngôn ngữ của nó (#318) */
+function uiLangHint() {
+  if (!state.settings.languageFollowsUi) return t('settings.uiLang.hint');
+  const held = noteLang(noteById(rec.noteId)); // không ghi thì là Cài đặt
+  if (held === state.settings.language) return t('settings.uiLang.hintFollows');
+  return t('settings.uiLang.hintRecording', { lang: esc(t(`editor.lang.name.${held === 'en' ? 'en' : 'vi'}`)) });
 }
 
 /* =====================================================================
@@ -73,7 +83,7 @@ export function renderSettings() {
       <div class="od-stack" style="--od-gap:24px">
         <section class="card settings-section" id="s-general"><h2>${icon('user')}${t('settings.nav.general')}</h2>
           <form class="od-stack" data-form="account" novalidate style="--od-gap:12px"><div class="field" data-field="name"><label for="acc-name">${t('settings.account.nameLabel')}<span class="req" aria-hidden="true">*</span></label><input class="input" id="acc-name" name="name" value="${esc(s.name)}" required><span class="error">${icon('alert', 'icon icon-sm')}<span>${t('settings.account.nameMissing')}</span></span></div><div><button class="btn btn-sm" type="submit">${icon('check', 'icon icon-sm')}${t('settings.account.saveName')}</button></div></form>
-          ${row(t('settings.uiLang.title'), t('settings.uiLang.hint'), sel('ui-lang-select', 'uiLang', t('settings.uiLang.title'), LOCALES.map(l => [l, LANGUAGE_NAMES[l]]), getLocale()))}
+          ${row(t('settings.uiLang.title'), uiLangHint(), sel('ui-lang-select', 'uiLang', t('settings.uiLang.title'), LOCALES.map(l => [l, LANGUAGE_NAMES[l]]), getLocale()))}
           ${row(t('settings.theme.title'), t('settings.theme.hint'), `<label class="sr-only" for="theme-select">${t('settings.theme.title')}</label><select class="input select-inline" id="theme-select" data-action="setting-select" data-key="theme">${opt('system', t('settings.theme.system'), s.theme)}${opt('light', t('settings.theme.light'), s.theme)}${opt('dark', t('settings.theme.dark'), s.theme)}</select>`)}
           ${paperPickHtml(notePaper(s.notePaper))}
         </section>

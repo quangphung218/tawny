@@ -6,10 +6,14 @@ import { state } from './state';
 
 /* ---------- Đổi ngôn ngữ giao diện (Cài đặt › Language) ----------
    Lưu vào settings.uiLang, đổi locale, vẽ lại toàn app (render() so khác DOM nên ô đang gõ ở màn Cài đặt giữ chữ),
-   báo tiến trình chính để menubar, popup họp và hộp thoại đổi theo. */
+   báo tiến trình chính để menubar, popup họp và hộp thoại đổi theo.
+   Ngôn ngữ cuộc họp đổi theo khi người dùng chưa tự chọn (settings.languageFollowsUi, #318). */
 export function changeUiLang(l: string) {
   if (!isLocale(l)) return;
-  state.settings.uiLang = l; save();
+  const st = state.settings; st.uiLang = l;
+  // Bản đang ghi và ghi chú còn chờ chép lời giữ ngôn ngữ riêng (data/meeting-lang.ts)
+  if (st.languageFollowsUi) st.language = l;
+  save();
   setLocale(l);
 }
 

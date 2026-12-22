@@ -122,6 +122,9 @@ const vi: AreaShape<'editor'> = {
   'src.live': 'chạy thật',
   'lang.auto': 'Ngôn ngữ: {lang} (tự nhận)',
   'lang.fixed': 'Ngôn ngữ: {lang}',
+  'lang.wait': 'Sẽ chép lời bằng {lang}',
+  'lang.useEn': 'Đổi sang tiếng Anh',
+  'lang.useVi': 'Đổi sang tiếng Việt',
   'lang.redoEn': 'Chép lại bằng tiếng Anh',
   'lang.redoVi': 'Chép lại bằng tiếng Việt',
   // Tên ngôn ngữ trong câu (#177); ô chọn ngôn ngữ dùng LANGUAGE_NAMES
