@@ -38,7 +38,8 @@ async function open(mode: Mode) {
 const opened = () => run!.app.evaluate(() => (globalThis as any).__opened as string[]);
 const PANE = 'x-apple.systempreferences:com.apple.preference.security?Privacy_ScreenCapture';
 const newRec = (page: Page) => page.locator('[data-action="new-rec"]').first().click();
-const levels = (page: Page) => page.locator('.rec-levels.is-bar');
+// Cửa sổ hẹp (màn hình 1024 px của máy CI): hai vạch mức nằm dưới thanh ghi thay vì trên thanh
+const levels = (page: Page) => page.locator('.rec-levels:visible');
 const title = (page: Page) => page.locator('.modal #modal-title');
 /** Vạch cao nhất của thanh mức âm lúc này */
 const peak = (page: Page, sel: string) => page.locator(sel + ' i').evaluateAll(els => Math.max(...els.map(e => +(/scaleY\(([\d.]+)/.exec((e as HTMLElement).style.transform)?.[1] || 0))));
@@ -126,7 +127,7 @@ test('kênh người khác im lặng 60 giây: nhắc dưới thanh; có tiếng
 
   await app.evaluate(({ BrowserWindow }) => { BrowserWindow.getAllWindows()[0].setContentSize(360, 760); });
   await expect.poll(() => page.evaluate(() => window.innerWidth)).toBeLessThanOrEqual(360);
-  await expect(levels(page)).toBeHidden();
+  await expect(page.locator('.rec-levels.is-bar')).toBeHidden();
   const under = page.locator('.rec-levels.is-under');
   await expect(under).toBeVisible();
   const ys = await under.locator('.rec-meter').evaluateAll(els => els.map(e => Math.round(e.getBoundingClientRect().top)));
