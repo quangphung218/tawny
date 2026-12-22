@@ -258,7 +258,9 @@ describe('chưa có quyền: tờ xin quyền', () => {
 
   it('bật quyền giữa bản ghi một kênh: thanh vẫn báo chỉ giọng bạn, hết nút Bật, file một kênh', async () => {
     perm = DENIED; recCfg().sysAskedOn = '2026-10-02'; const n = await record();
-    perm = GRANTED; window.dispatchEvent(new Event('focus')); await tick(3000);
+    const told = () => toasts().filter(x => x.includes('From the next recording, Tawny records the other people too.')).length;
+    expect(told()).toBe(0);
+    perm = GRANTED; window.dispatchEvent(new Event('focus')); await tick(1000); expect(told()).toBe(1); await tick(2000);
     expect(rec.other).toBe('off'); expect(solo()).toBe('Only your voice is recorded'); expect($('#view .rec-levels [data-action="sys-open-settings"]')).toBeNull();
     recStop({ silentReview: true }); await tick(10); expect(n.audio.channels).toBeUndefined(); expect(n.audio.micOnly).toBe(true);
   });

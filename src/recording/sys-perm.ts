@@ -54,7 +54,7 @@ export function refreshSysPerm(force = false): Promise<void> {
   const was = sysPermState();
   const job = Promise.resolve().then(() => api.probe()).catch((): SysAudioProbe => ({ ok: false, kind: 'error' })).then(res => {
     Object.assign(sysProbe, { res, at: Date.now(), pending: null });
-    if (sysPermState() !== was) changed();
+    if (sysPermState() !== was) changed(was);
   });
   sysProbe.pending = job;
   return job;
@@ -65,7 +65,9 @@ export async function freshSysPerm(): Promise<void> {
   await Promise.race([refreshSysPerm(true), new Promise<void>(r => { timer = window.setTimeout(r, PROBE_WAIT_MS); })]);
   clearTimeout(timer);
 }
-function changed() {
+function changed(was: SysPerm) {
+  // Bật quyền giữa bản ghi một kênh: nút Bật mất mà thanh vẫn báo chỉ giọng bạn, nên nói rõ quyền dùng từ bản ghi sau
+  if (sysPermState() === 'on' && (was === 'prompt' || was === 'denied') && rec.active && rec.other === 'off' && recCfg().source === 'mic-tab') toast(t('recording.other.nextRec'), 'success', 4000);
   if (sysPermState() !== 'prompt') void endAsk();
   patchSheet();
   if (settingsHome() || rec.active) render();
