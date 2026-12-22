@@ -19,9 +19,7 @@ import { render } from '../../src/router';
 
 /* #284, #285: ghi hai kênh mặc định, tờ xin quyền, thanh mức âm từng kênh, nhắc kênh người khác im lặng */
 
-vi.mock('../../src/data/audio-db', () => ({
-  AudioDB: { put: async () => {}, get: async () => undefined, del: async () => {}, delPrefix: async () => {}, clear: async () => {} },
-}));
+vi.mock('../../src/data/audio-db', async () => ({ AudioDB: (await import('./helpers/audio-db')).fakeAudioDB(new Map()) }));
 
 describe('otherSilenceStep', () => {
   const run = (st: any, rms: number, from: number, sec: number) => { let w = false; for (let s = 0; s <= sec; s++) w = otherSilenceStep(st, rms, from + s * 1000); return w; };

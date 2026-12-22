@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test';
-import { QaApp, knownBug, newNote, passPrecheck, recordFor, typeNotes } from './harness';
+import { pendingAudio } from '../recording/helpers';
+import { QaApp, newNote, passPrecheck, recordFor, typeNotes } from './harness';
 
 /* Nhóm mất dữ liệu (test-plan mục 2, 4): đóng app khi đang gõ hay đang ghi, ổ đầy lúc lưu file ghi âm. */
 
@@ -46,17 +47,17 @@ test('NT-03b app bị tắt ngang sau khi đã sửa ghi chú cũ vài lần: ph
 });
 
 test('GA-Q07 app bị tắt ngang khi đang ghi 5 giây: mở lại hỏi khôi phục bản ghi dở', async () => {
-  knownBug('P28-R13');
-  q = await QaApp.open();
+  q = await QaApp.open({ settings: { uiLang: 'vi' } });
   await q.page.locator('[data-action="new-rec"]').first().click();
   await passPrecheck(q.page);
   await recordFor(q.page, 5);
+  await expect.poll(async () => (await pendingAudio(q.page)).parts).toBeGreaterThanOrEqual(1);
   await q.killAndReopen();
   await expect(q.page.locator('#modal-root #modal-title')).toContainText(/khôi phục|bản ghi/i, { timeout: 10_000 });
 });
 
 test('GA-Q08 ổ đầy lúc Dừng ghi: app báo lỗi và tải file ghi âm về máy, không mất bản ghi', async () => {
-  q = await QaApp.open({ args: [] });
+  q = await QaApp.open({ args: [], settings: { uiLang: 'vi' } });
   // Ổ đầy chỉ khi lưu file ghi âm cuối (kho clips, khoá không phải mẩu tạm pending-*)
   await q.page.evaluate(() => {
     const put = IDBObjectStore.prototype.put;

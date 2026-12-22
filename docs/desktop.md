@@ -987,6 +987,16 @@ Lệnh in thời gian, số người, số khúc, RSS lần đo cuối và đỉ
 - **Khoá nháp**: mỗi phím còn ghi khoá nháp nhỏ `tawny-draft-v1` (`DRAFT_KEY`, `src/data/store.ts`). Khoá nháp chỉ chứa các ô đang chờ lưu gộp (`{ edits: [{ id, field, value }] }`), không chứa cả kho. Khi lưu gộp hay `save()` thành công, app bỏ nháp. Xoá toàn bộ và Đặt lại cũng bỏ nháp.
 - **Khôi phục nháp**: renderer có thể crash hay không phản hồi rồi tải lại trước lần lưu gộp (#87). Khi đó nháp vẫn còn, vì nháp đã nằm ở tiến trình storage của Chromium. Lúc mở, `load()` áp nháp vào ghi chú, ghi vào khoá chính rồi bỏ nháp. Nếu ghi chú của nháp không còn (đã xoá, dữ liệu đã đặt lại), app bỏ qua nháp.
 
+## Khôi phục bản ghi dở (#303)
+
+Spec ghi thông tin bản ghi dở vào khoá localStorage `tawny-pending-rec`. App không còn ghi khoá này. Chromium ghi `localStorage` xuống đĩa trễ, nên khi cả app bị tắt đột ngột, khoá thiếu hoặc cũ.
+
+- **Lưu**: mỗi 5 giây, `guardsOn()` ghi một mẩu `pending-<số>` và `pending-meta` vào IndexedDB `tawny-audio`. Hai khoá nằm trong một transaction. `pending-meta` gồm ghi chú, tên, định dạng, kênh và số giây tới hết mỗi mẩu.
+- **Mở lại**: `checkRecovery()` đếm mẩu trong IndexedDB. Nếu các mẩu đã nằm trong file ghi âm của một ghi chú, app xoá chúng và không hỏi.
+- **Dữ liệu của 0.3.4**: không có `pending-meta`. App lấy tên và ghi chú từ `tawny-pending-rec` nếu còn. Thời lượng tính 5 giây cho mỗi mẩu.
+- **Thiếu mẩu giữa**: app ghép tới trước chỗ thiếu và báo trong hộp khôi phục.
+- **Lưu file hỏng**: app giữ các mẩu và hỏi lại lần sau.
+
 ## Test tự động
 
 `tests/e2e/electron/whisper.spec.ts` chạy app với whisper-server giả và Ollama giả. Server giả (`fake-whisper-server.mjs`) nhận cùng tham số và trả JSON như `/inference`. Spec kiểm các điểm sau:

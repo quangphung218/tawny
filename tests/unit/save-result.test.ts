@@ -9,7 +9,7 @@ import { blankNote } from '../../src/data/query';
 import { save, saveResult, STORAGE_LIMIT, storageUsed } from '../../src/data/save';
 import { fresh, STORE_KEY } from '../../src/data/store';
 import { proc } from '../../src/processing';
-import { media, PENDING_KEY, recStop, startCapture } from '../../src/recording/capture';
+import { media, PENDING_META, recStop, startCapture } from '../../src/recording/capture';
 import { getMic, listMics } from '../../src/recording/devices';
 import { reviewModal, reviewSave } from '../../src/recording/review';
 import { storeMeterRow } from '../../src/screens/settings';
@@ -24,15 +24,7 @@ import type { WModelRow } from '../../src/platform/bridge';
    - Đồng hồ bộ nhớ ở Cài đặt › Dữ liệu tính đúng số ký tự. */
 
 const db = vi.hoisted(() => new Map<string, Blob>());
-vi.mock('../../src/data/audio-db', () => ({
-  AudioDB: {
-    put: async (id: string, b: Blob) => { db.set(id, b); },
-    get: async (id: string) => db.get(id),
-    del: async (id: string) => { db.delete(id); },
-    delPrefix: async (prefix: string) => { [...db.keys()].filter(k => k.startsWith(prefix)).forEach(k => db.delete(k)); },
-    clear: async () => { db.clear(); },
-  },
-}));
+vi.mock('../../src/data/audio-db', async () => ({ AudioDB: (await import('./helpers/audio-db')).fakeAudioDB(db) }));
 
 const MSG = 'Changes weren’t saved because note storage is full. Back up in Settings › Data, then delete some old notes or transcripts.';
 let full = false;
@@ -183,7 +175,7 @@ describe('Dừng ghi khi bộ nhớ đầy', () => {
   it('đối chứng: lưu được thì xoá bản ghi dở', async () => {
     const n = await recordAndStop();
     expect(n.audio).toBeDefined();
-    expect(mem.has(PENDING_KEY)).toBe(false);
+    expect(db.has(PENDING_META)).toBe(false);
     expect(db.has('pending-0')).toBe(false);
   });
   it('lưu hỏng lúc dừng: giữ meta và mẩu bản ghi dở, báo lỗi', async () => {
@@ -192,7 +184,7 @@ describe('Dừng ghi khi bộ nhớ đầy', () => {
     await vi.advanceTimersByTimeAsync(6000);
     full = true;
     recStop({ silentReview: true }); await vi.advanceTimersByTimeAsync(10);
-    expect(mem.has(PENDING_KEY)).toBe(true);
+    expect(db.has(PENDING_META)).toBe(true);
     expect(db.has('pending-0')).toBe(true);
     expect(errors()).toBeGreaterThanOrEqual(1);
   });
