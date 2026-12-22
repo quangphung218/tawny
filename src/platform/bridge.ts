@@ -54,8 +54,9 @@ export interface SysAudioPort {
 /** Lịch trên máy Mac qua tawny-helper events (electron/calendar.ts). missing: app không có helper; denied: macOS chặn quyền lịch. */
 export type CalendarKind = 'missing' | 'denied' | 'error';
 /** Một sự kiện: id là calendarItemExternalIdentifier (sự kiện lặp lại dùng chung id), start/end dạng ISO 8601.
+    meetApp: app họp theo link trong sự kiện (Google Meet, Zoom, Microsoft Teams, Webex).
     occurrence: giờ gốc của lần này trong chuỗi lặp, không đổi khi lần này dời giờ; thiếu là sự kiện không lặp. */
-export interface CalendarEvent { id: string; title: string; start: string; end: string; allDay: boolean; calendar: string; attendees: string[]; occurrence?: string }
+export interface CalendarEvent { id: string; title: string; start: string; end: string; allDay: boolean; calendar: string; attendees: string[]; occurrence?: string; meetApp?: string }
 export type CalendarStatus = { ok: true; status: 'granted' | 'prompt' | 'denied'; calendars?: number } | { ok: false; kind: CalendarKind };
 export type CalendarFetch = { ok: true; calendars: number; events: CalendarEvent[] } | { ok: false; kind: CalendarKind };
 /** Lời nhắc của macOS (#156, electron/reminders.ts). key: khoá Tawny sinh cho một việc (ActionItem.reminderId); due: YYYY-MM-DD hoặc rỗng. */
@@ -95,13 +96,19 @@ export type CaptureList = { ok: true; sources: CaptureSource[]; chosen: string |
 export interface ShortcutState { accelerator: string | null; registered: boolean }
 export type ShortcutResult = { ok: true; accelerator: string | null } | { ok: false; error: string; accelerator: string | null };
 
-/** Thẻ popup họp nổi (electron/meeting-popup.ts, trang popup.html). app: app họp đang dùng micro, short là tên ngắn cho nút
-    "Không hỏi với …"; cal: cuộc họp trong lịch sắp bắt đầu lúc start (HH:MM), còn left phút. consent: hiện dòng nhắc báo mọi người. */
-export type PopupCard =
-  | { kind: 'app'; app: string; short: string; consent: boolean; theme: 'light' | 'dark' }
-  | { kind: 'cal'; title: string; start: string; left: number; consent: boolean; theme: 'light' | 'dark' };
-/** Nút trên popup: Ghi âm, Bỏ qua, Không hỏi với <app> */
-export type PopupAction = 'rec' | 'dismiss' | 'mute';
+/** Nội dung cửa sổ nổi (#288, electron/meeting-popup.ts, trang popup.html).
+    card: thẻ khi vào họp. app rỗng: chỉ có lịch; title, start, people: cuộc họp trong lịch, rỗng khi không khớp; always: có lựa chọn Luôn ghi; checked: đang chọn.
+    bar: thanh ghi gọn. other, quiet: kênh Người khác (recording/sources.ts); remind: nhắc báo mọi người; end: app họp vừa tắt micro, hỏi kết thúc;
+    warn: micro im lặng tuyệt đối ('zero') hay gần như im lặng ('quiet'). */
+export type PopupView =
+  | { kind: 'card'; app: string; title: string; start: string; people: number; always: boolean; checked: boolean; theme: 'light' | 'dark' }
+  | { kind: 'bar'; title: string; other: string; quiet: boolean; remind: boolean; end: string; warn: string; theme: 'light' | 'dark' };
+/** Đồng hồ và mức âm (0..1) của thanh ghi gọn, gửi 8 lần mỗi giây */
+export interface PopupLive { seconds: number; paused: boolean; mic: number; sys: number }
+/** Chữ của thông báo macOS thay cho thẻ nổi */
+export interface PopupNotice { title: string; body: string; record: string; dismiss: string }
+/** always, ask: ô Luôn ghi; keep: Ghi tiếp; timeout: thẻ tự ẩn hay thông báo bị đóng; fallback: thông báo macOS không hiện được */
+export type PopupAction = 'rec' | 'dismiss' | 'always' | 'ask' | 'stop' | 'keep' | 'timeout' | 'fallback';
 
 /** Kết quả tawny-helper ocr (electron/ocr.ts). unsupported: không có helper đọc được chữ; error: không đọc được ảnh này. */
 export type OcrResult = { ok: true; text: string } | { ok: false; kind: 'unsupported' | 'error' };
@@ -284,10 +291,15 @@ export interface TawnyBridge {
     onState(cb: (s: UpdateState) => void): void;
   };
   popup?: {
-    /** Hiện popup ở góc phải trên màn hình chính mà không lấy focus; đang hiện thì thay thẻ. Tự ẩn sau 15 giây */
-    show(card: PopupCard): void;
+    /** Hiện ở góc phải trên màn hình đang dùng mà không lấy focus; đang hiện thì thay nội dung tại chỗ. Thẻ tự ẩn sau 10 giây */
+    show(view: PopupView): void;
+    live(v: PopupLive): void;
+    /** Thông báo macOS với nút Ghi lại, Bỏ qua */
+    notify(n: PopupNotice): void;
     hide(): void;
-    /** Nghe nút bấm trên popup ('rec' thì cửa sổ chính đã được hiện); gọi lại thì thay hàm nghe cũ */
+    /** Hiện cửa sổ chính: bước ghi cần người dùng */
+    openMain(): void;
+    /** Nghe nút bấm trên popup hay thông báo ('stop' thì cửa sổ chính đã được hiện); gọi lại thì thay hàm nghe cũ */
     onAction(cb: (a: PopupAction) => void): void;
   };
   menu?: {

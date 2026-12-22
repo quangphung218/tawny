@@ -45,8 +45,8 @@ ipcRenderer.on('tawny:window-shown', (_e, shown: boolean) => { lastShown = shown
 type TrayAction = 'start' | 'stop' | 'pause' | 'resume';
 let trayListener: ((a: TrayAction) => void) | null = null;
 ipcRenderer.on('tawny:tray-action', (_e, a: TrayAction) => { trayListener?.(a); });
-// Popup họp nổi: tiến trình chính gửi nút người dùng bấm trên popup ('rec', 'dismiss', 'mute')
-type PopupAction = 'rec' | 'dismiss' | 'mute';
+// Popup họp nổi: tiến trình chính gửi nút người dùng bấm trên popup hoặc trên thông báo macOS
+type PopupAction = 'rec' | 'dismiss' | 'always' | 'ask' | 'stop' | 'keep' | 'timeout' | 'fallback';
 let popupListener: ((a: PopupAction) => void) | null = null;
 ipcRenderer.on('tawny:popup-action', (_e, a: PopupAction) => { popupListener?.(a); });
 // Phím chụp màn hình khi đang ghi (#58): tiến trình chính gửi PNG đã chụp hoặc lỗi (electron/shortcut.ts captureShot)
@@ -342,10 +342,13 @@ contextBridge.exposeInMainWorld('tawny', {
   },
   // PDF của trang chia sẻ (#158, electron/share-pdf.ts): nhận HTML tự chứa, trả byte của file PDF
   sharePdf: (html: string): Promise<Uint8Array> => ipcRenderer.invoke('tawny:share-pdf', html),
-  // Popup nổi mời ghi khi phát hiện cuộc họp (electron/meeting-popup.ts): show hiện thẻ ở góc phải trên mà không lấy focus,
-  // hide ẩn; onAction nhận nút bấm trên popup
+  // Popup nổi mời ghi khi phát hiện cuộc họp (electron/meeting-popup.ts): show hiện thẻ hay thanh ghi gọn ở góc phải trên mà không lấy focus,
+  // live gửi đồng hồ và mức âm, notify hiện thông báo macOS thay cho thẻ, hide ẩn cả hai; onAction nhận nút bấm
   popup: {
-    show(card: unknown) { ipcRenderer.send('tawny:popup-show', card); },
+    show(view: unknown) { ipcRenderer.send('tawny:popup-show', view); },
+    live(v: unknown) { ipcRenderer.send('tawny:popup-live', v); },
+    notify(n: unknown) { ipcRenderer.send('tawny:popup-notice', n); },
+    openMain() { ipcRenderer.send('tawny:popup-main'); },
     hide() { ipcRenderer.send('tawny:popup-hide'); },
     onAction(cb: (a: PopupAction) => void) { popupListener = cb; },
   },

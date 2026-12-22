@@ -98,7 +98,7 @@ afterEach(() => { closeModal(true); delete (window as any).tawny; setLocale('en'
 
 describe('từ điển: chữ chỉ dành cho bản desktop không nhắc trình duyệt', () => {
   /* Chuỗi chỉ hiện ở bản desktop: key có chữ desktop (…Desktop, guide.desktop), cả vùng desktop, và mọi chữ của tiến trình chính.
-     Bỏ tham số {…} trước khi so: detect.browserMeet điền tên app trình duyệt đang dùng micro, không bảo người dùng mở trình duyệt. */
+     Bỏ tham số {…} trước khi so: tham số có thể là tên app trình duyệt đang dùng micro, không bảo người dùng mở trình duyệt. */
   const desktopOnly = (dict: Record<string, Record<string, string>>) =>
     Object.entries(dict).flatMap(([area, keys]) => Object.entries(keys)
       .filter(([k]) => area === 'desktop' || /desktop/i.test(k))

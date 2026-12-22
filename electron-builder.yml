@@ -88,6 +88,8 @@ mac:
   # Câu xin quyền macOS viết tiếng Anh, không dấu (tests/unit/packaging-config.test.ts kiểm extendInfo)
   extendInfo:
     CFBundleDisplayName: Tawny
+    # Nút trên thông báo khi vào họp (electron/notify.ts) chỉ hiện với kiểu alert
+    NSUserNotificationAlertStyle: alert
     NSMicrophoneUsageDescription: Tawny uses the microphone to record your meetings. Recordings stay on this Mac.
     NSAudioCaptureUsageDescription: Tawny captures your Mac's audio (Zoom, Meet, Teams…) when you record with the source "Microphone and system audio", so the other side of the call is in the recording. Recordings stay on this Mac.
     NSCalendarsFullAccessUsageDescription: Tawny reads your calendars on this Mac to remind you to record upcoming meetings and to name notes after them. Calendar data never leaves this Mac.

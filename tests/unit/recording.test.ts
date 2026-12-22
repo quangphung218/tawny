@@ -138,6 +138,17 @@ describe('ensureLiveMic: micro im lặng thì thử micro khác (mục 4.1 bư�
     expect(recCfg().micId).toBe('a');
     env.streams.filter(x => ['b', 'c', 'd'].includes(x.deviceId)).forEach(x => expect(x.track.stop).toHaveBeenCalled());
   });
+
+  it('#288 ghi từ thẻ nổi: micro im thì nghe các micro khác cùng lúc, xong trong 1,2 giây; micro không chọn đều được đóng', async () => {
+    const s = await setup({ 'default': 0, a: 0, b: 0, c: 0.05, d: 0.05 }, 'a');
+    let out: any = null; void ensureLiveMic(s, true).then(r => (out = r));
+    await vi.advanceTimersByTimeAsync(1200);
+    expect(out.deviceId).toBe('c'); expect(recCfg().micId).toBe('c');
+    env.streams.filter(x => x.deviceId !== 'c').forEach(x => expect(x.track.stop, x.deviceId).toHaveBeenCalled());
+    const quiet = await setup({ 'default': 0, a: 0, b: 0, c: 0, d: 0 }, 'a'); out = null;
+    void ensureLiveMic(quiet, true).then(r => (out = r)); await vi.advanceTimersByTimeAsync(1200);
+    expect(out).toBe(quiet);
+  });
 });
 
 describe('Lúc đang ghi: lưu tạm và khôi phục (mục 4.1 bước 5)', () => {

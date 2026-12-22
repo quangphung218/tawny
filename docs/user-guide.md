@@ -187,7 +187,7 @@ You can start a recording in these ways:
 - On Home, click **Record now** (*Ghi âm ngay*). The app makes a note and records into it.
 - In a note, click **Record** in the toolbar, or press R.
 - Use an upcoming meeting card on Home.
-- Use the "meeting app is using the microphone" prompt.
+- On the floating card that shows when a meeting starts, click **Record** (*Ghi lại*).
 - Use the menu bar icon (**Start recording**).
 - From any app, press the global shortcut that you set in **Settings › Shortcuts**.
 
@@ -245,11 +245,10 @@ The menu shortens long note titles to about 40 characters. The screenshot script
 
 ### When recording stops by itself
 
-The app stops the recording, saves it, and tells you the reason. It does not ask first. This occurs in these conditions:
+The app stops the recording, saves it, and tells you the reason. It does not ask first. When a meeting app turns off the microphone, the app asks and does not stop. See [When the meeting app turns off the microphone](#when-the-meeting-app-turns-off-the-microphone). The recording stops by itself in these conditions:
 
 | When | |
 | --- | --- |
-| The meeting app releases the microphone (you left the call) and no other meeting app uses it | after 3 seconds; needs **Meeting app uses microphone** turned on |
 | No sound for the silence limit | 15 minutes by default |
 | The Mac goes to sleep | desktop app |
 | A calendar meeting is 5 minutes past its end and the last 2 minutes were silent | |
@@ -307,32 +306,58 @@ Tawny also keeps these changes:
 - **A new title.** If you change the title of a calendar note, Tawny keeps your title. The time still follows the calendar.
 - **A deleted note.** If you delete a calendar note, it does not come back. Other meetings of the same series stay.
 
-To get a reminder before meetings, turn on **Settings › Calendar and auto-detect › Calendar meetings**. Then choose 1, 5, or 15 minutes.
+When a calendar meeting starts, Tawny asks if you want to record. See [Floating card when a meeting starts](#floating-card-when-a-meeting-starts).
 
-### Meeting app is using the microphone
+### Floating card when a meeting starts
 
-Turn on **Settings › Calendar and auto-detect › Meeting app uses microphone** (macOS 14+). Then a prompt shows when one of these apps starts to use the microphone:
+<img src="media/en-meeting-popup.png" width="401" alt="Floating card: Zoom, Looks like you are joining a meeting, with Record, Dismiss and Always record Zoom">
 
-- Zoom, Microsoft Teams, Slack (huddles), Webex, or FaceTime
-- A browser: Chrome, Edge, Safari, Arc, Firefox, or Brave (usually for Google Meet)
+A floating card shows when a meeting app turns on the microphone, or when a calendar meeting starts. Each meeting has only one card. If you do not answer the calendar card, Tawny asks one more time when the meeting app turns on the microphone.
 
-The prompt has these buttons:
+The card is in the top-right corner, above full-screen meeting apps. It does not take the keyboard from the meeting app.
 
-- **Record** starts a recording. If a calendar meeting is in progress, the recording goes into its note.
-- **Dismiss** closes the prompt until the app uses the microphone again.
-- **Don't ask for <app>** stops prompts for that app, and also the auto-stop. To undo this, use **Settings › Calendar and auto-detect › Don't ask for › Ask again**.
+- **Record** (*Ghi lại*) starts a recording immediately. Tawny opens its main window only if it needs a permission or a microphone check from you.
+- **Dismiss** (*Bỏ qua*) or the close button closes the card. Tawny does not ask again for that meeting. It still asks for a different call in the same time slot.
+- **Always record <app>** (*Luôn ghi với <tên app>*) makes Tawny record when that app turns on the microphone. If you do nothing more, Tawny also records this meeting when the card closes.
 
-No prompt shows during a recording. No prompt shows for apps that are not meeting apps.
+While the card shows, you can also use the keyboard:
 
-### Floating popup
+- ⌘⌥⇧R (the recording shortcut in **Settings › Shortcuts**) is **Record**.
+- ⌘⌥⇧X is **Dismiss**.
 
-<img src="media/en-meeting-popup.png" width="370" alt="Floating popup: Zoom is using the mic, with Record, Dismiss and Don't ask for Zoom">
+The card closes after 10 seconds, unless the pointer is on it.
 
-If the Tawny window is closed or behind a different app, the prompts also show as a small popup. The popup is in the top-right corner, above full-screen meeting apps. It does not take keyboard focus.
+The meeting apps are Zoom, Microsoft Teams, Slack (huddles), Webex, FaceTime, and browsers. Tawny does not know which browser tab uses the microphone. Thus, the card shows "Google Meet" only if the calendar meeting has a Google Meet link. If not, the card shows the browser name and has no **Always record** box.
 
-- To use the keyboard, click the popup first. Then press Enter to record, or Esc to dismiss.
-- The popup closes after 15 seconds, unless the pointer is on it.
-- To turn off the popup, use **Settings › Calendar and auto-detect › Floating popup when a meeting starts**.
+### Recording bar
+
+When you record from the card, the card becomes a small recording bar in the same position. The bar shows the time, the sound levels of **You** and **Others**, and a stop button. Click the stop button to stop and open the note.
+
+- To move the bar, drag it.
+- To make the bar smaller, click the arrow button at the top right. Then the bar shows only the time. Click the button again to expand the bar.
+- If the microphone sends silence, the bar shows a warning. Make sure that the microphone is not muted.
+
+### Choose what happens for each app
+
+1. Open **Settings › Calendar and auto-detect**.
+2. Turn on **Ask when a meeting starts** (*Hỏi khi có cuộc họp*).
+3. Choose a value for each meeting app:
+   - **Ask** (*Hỏi*) shows the floating card.
+   - **Always record** (*Luôn ghi*) records without a card. The recording bar still shows.
+   - **Never record** (*Không ghi*) shows nothing.
+
+**Always record** for **Calendar meetings** records only when a meeting app turns on the microphone. If no app does, Tawny still asks.
+
+To get a macOS notification and not the floating card, choose **Show as › macOS notification**.
+
+### When the meeting app turns off the microphone
+
+When you leave a call, the meeting app turns off the microphone. After 3 seconds, the recording bar asks "Did the meeting end?". The recording continues while the bar asks.
+
+- **Stop recording** (*Dừng ghi*) stops and opens the note.
+- **Keep recording** (*Ghi tiếp*) hides the question.
+
+If the app turns on the microphone again in 2 minutes, the question goes away. If you join a different meeting, the question stays. Click **Stop recording** to give the new meeting its own note. If you do not answer, the recording stops at the silence limit from Settings. An app that is set to **Never record** does not cause the question.
 
 ## Import an existing recording
 
@@ -681,7 +706,7 @@ The **Settings** screen has these sections:
 | Recording and microphone | Microphone, test, source, quality, import folder (desktop) |
 | AI models | Speech model and meeting language (Vietnamese, English, auto), summary and Q&A model, speaker separation, local agents, **Change provider** |
 | Templates | Templates, default template, process after recording |
-| Calendar and auto-detect | Mac calendar, send tasks to Reminders (Mac), calendar reminders, meeting app prompts, floating popup (desktop), switch to a newly connected microphone |
+| Calendar and auto-detect | Mac calendar, send tasks to Reminders (Mac), **Ask when a meeting starts** and the choice for each meeting app, switch to a newly connected microphone |
 | Privacy | Reminder to tell participants, notice text, auto-delete recordings, privacy policy |
 | Data and backup | Backup, restore, export, delete recordings, delete everything |
 | Shortcuts (Other) | Shortcut list and the global recording shortcut |
@@ -698,7 +723,7 @@ The **Settings** screen has these sections:
 
 **After an update, system audio or calendar stopped working.** In Privacy & Security, open **Screen & System Audio Recording** or **Calendars**. Turn the app off and on again. Then quit (⌘Q) and open the app again.
 
-**No "meeting app is using the microphone" prompt.** Make sure that **Meeting app uses microphone** is on and shows "watching". Make sure that the app is not in **Don't ask for**. If the switch shows an error, turn it off and on.
+**No floating card when a meeting starts.** The card shows only when you do not record. In **Settings › Calendar and auto-detect**, make sure that **Ask when a meeting starts** is on. Set the meeting app to **Ask**, and set **Show as** to **Floating card**. If the switch shows an error, turn it off and on.
 
 **The app keeps running after you close the window.** This is intentional, so that the app can show prompts and record. To quit, press ⌘Q or click **Quit** in the menu bar.
 

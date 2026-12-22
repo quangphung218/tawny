@@ -48,7 +48,7 @@ export function paletteItems(q: string) {
     [dark ? 'sun' : 'moon', dark ? t('overlays.palette.light') : t('overlays.palette.dark'), '', toggleTheme],
     ['settings', t('overlays.palette.settings'), '', () => go('settings')],
     // Đang ghi vẫn có lệnh này; chạy thì detectSim báo "Đang ghi rồi…" (PH-19)
-    detectCfg().apps ?['sparkles', t('overlays.palette.detectSim'), '', () => detectSim('Zoom')] : null,
+    detectCfg().on ?['sparkles', t('overlays.palette.detectSim'), '', () => detectSim('Zoom')] : null,
     ['keyboard', t('overlays.palette.shortcuts'), '?', shortcutsModal],
   ] as any[]).filter(Boolean).filter(c => has(c[1])).map(([ic, title, kbd, run]) => ({ group: t('overlays.palette.groupCommands'), icon: ic, title, sub: '', kbd, run }));
   if (!ql) return [...cmds.slice(0, 4), ...notes, ...tasks];

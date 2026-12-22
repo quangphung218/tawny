@@ -20,6 +20,13 @@ vi.mock('electron', () => ({
   ipcMain: { handle: (ch: string, cb: (...a: any[]) => any) => gs.handlers.set(ch, cb) },
 }));
 
+// Thẻ nổi khi vào họp đang hiện (#288): phím ghi là nút Ghi lại của thẻ, không mở cửa sổ, không gửi thêm lệnh ghi
+it('onShortcutPress: có thẻ thì để thẻ xử lý', () => {
+  const d = { recording: () => false, showWindow: vi.fn(), send: vi.fn() };
+  onShortcutPress({ ...d, card: () => true }); expect(d.showWindow).not.toHaveBeenCalled(); expect(d.send).not.toHaveBeenCalled();
+  onShortcutPress({ ...d, card: () => false }); expect(d.showWindow).toHaveBeenCalledTimes(1); expect(d.send).toHaveBeenCalledTimes(1);
+});
+
 const { DEFAULT_ACCELERATOR, OLD_DEFAULT_ACCELERATOR, onShortcutPress, setupShortcut } = await import('../../electron/shortcut');
 const { DEFAULT_SHORTCUT } = await import('../../src/config/shortcut');
 const { migrate } = await import('../../src/data/migrate');

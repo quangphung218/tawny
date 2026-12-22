@@ -25,11 +25,11 @@ import { killMeetingDetectNow, setupMeetingDetect } from './meeting-detect.js';
 import { killSystemAudioNow, setupSystemAudio } from './system-audio.js';
 import { setupWhisperModels, wipeModelChoice } from './whisper-download.js';
 import { killWhisperNow, prepareWhisper, stopWhisper, useWhisper, warmWhisper, whisperEndpoint, whisperLogFile, whisperRunning } from './whisper.js';
-import { destroyPopup, hidePopup, isPopupAction, isPopupSender, popupHover, popupResize, refreshPopup, setupMeetingPopup, showPopup } from './meeting-popup.js';
-import { clearNotifyBadge, setupNotify } from './notify.js';
+import { destroyPopup, hidePopup, isPopupAction, isPopupSender, popupCardShown, popupHold, popupHover, popupLive, popupResize, refreshPopup, setupMeetingPopup, showPopup, type PopupAction } from './meeting-popup.js';
+import { clearNotifyBadge, closeMeetingNotice, setupNotify, showMeetingNotice } from './notify.js';
 import { queueOpenFile, setupOpenFiles } from './open-files.js';
 import { answerDisplayMedia, createCaptureChoice, setupCapturePicker } from './capture-source.js';
-import { captureShot, createShotShortcut, onShortcutPress, setupShortcut, type ShortcutController } from './shortcut.js';
+import { captureShot, CARD_DISMISS_ACCELERATOR, createShotShortcut, onShortcutPress, setupShortcut, type ShortcutController } from './shortcut.js';
 import { createTray, refreshTray, setTrayState, trayPaused, trayRecording, type TrayAction } from './tray.js';
 import { setupUpdater } from './updater.js';
 import { claimSingleInstance, crashNotice, crashTracker, createQuitDeadline, isAppUrl as isAppPageUrl, secondInstanceAction, shouldHideOnClose, stopJobsOf } from './window-life.js';
@@ -504,6 +504,8 @@ function onRendererGone(win: BrowserWindow, d: Electron.RenderProcessGoneDetails
   console.error(`[tawny] renderer gone (${d.reason}, code ${d.exitCode})${recording ? ' while recording' : ''}`);
   // Renderer đã mất: icon menubar và phím tắt không còn coi là đang ghi; không còn ghi chú nào đang mở (#177)
   setTrayState({ active: false }); syncShotShortcut(); menuNote = false; setupMenu();
+  // Thanh ghi gọn không tự ẩn (#288): bản ghi của trang này đã dừng
+  closeMeetingNotice(); hidePopup();
   notice.set({ recording });
   // Đang ghi mà cửa sổ ẩn: hiện cửa sổ để người dùng thấy báo lỗi và hộp Khôi phục
   if (recording && !win.isVisible()) win.show();
@@ -630,24 +632,39 @@ if (primary) app.whenReady().then(async () => {
 });
 
 /* ---------- Popup nổi mời ghi khi phát hiện cuộc họp (electron/meeting-popup.ts) ---------- */
+const popupAct = (a: PopupAction) => { if (mainWindow && !mainWindow.isDestroyed()) mainWindow.webContents.send('tawny:popup-action', a); };
+/** Thẻ không nhận focus nên dùng phím tắt toàn cục: phím ghi là Ghi lại, CARD_DISMISS_ACCELERATOR là Bỏ qua */
+const cardDismissKey = createShotShortcut(() => { if (popupCardShown()) popupAct('dismiss'); }, CARD_DISMISS_ACCELERATOR);
+app.on('will-quit', () => cardDismissKey.dispose());
+function recordFromCardKey(): boolean {
+  if (!popupCardShown()) return false;
+  popupHold(); popupAct('rec'); return true;
+}
 function setupPopup() {
+  const act = popupAct;
   setupMeetingPopup({
     url: DEV_URL ? new URL('popup.html', DEV_URL).toString() : `${APP_ORIGIN}/popup.html`,
     preload: path.join(import.meta.dirname, 'popup-preload.js'),
+    onTimeout: () => act('timeout'),
+    onCard: on => cardDismissKey.sync(on, recordShortcut ? recordShortcut.state().accelerator : null),
   });
   // Chỉ cửa sổ chính được hiện/ẩn popup (isAppUrl đã loại popup.html, so thêm webContents cho chắc)
   const fromMain = (e: Electron.IpcMainEvent) => isAppUrl(e.senderFrame?.url || '') && !isPopupSender(e.sender);
-  ipcMain.on('tawny:popup-show', (e, card: unknown) => { if (fromMain(e)) showPopup(card); });
-  ipcMain.on('tawny:popup-hide', e => { if (fromMain(e)) hidePopup(); });
+  ipcMain.on('tawny:popup-show', (e, view: unknown) => { if (fromMain(e)) { closeMeetingNotice(); showPopup(view); } });
+  ipcMain.on('tawny:popup-live', (e, v: unknown) => { if (fromMain(e)) popupLive(v); });
+  ipcMain.on('tawny:popup-notice', (e, n: unknown) => { if (fromMain(e)) { hidePopup(); showMeetingNotice(n, { act, open: showMainWindow }); } });
+  ipcMain.on('tawny:popup-main', e => { if (fromMain(e)) showMainWindow(); });
+  ipcMain.on('tawny:popup-hide', e => { if (fromMain(e)) { closeMeetingNotice(); hidePopup(); } });
   // Tin từ trang popup: chỉ nhận từ đúng webContents của popup
-  ipcMain.on('tawny:popup-size', (e, h: unknown) => { if (isPopupSender(e.sender)) popupResize(h); });
+  ipcMain.on('tawny:popup-size', (e, h: unknown, w: unknown) => { if (isPopupSender(e.sender)) popupResize(h, w); });
   ipcMain.on('tawny:popup-hover', (e, on: unknown) => { if (isPopupSender(e.sender)) popupHover(on); });
   ipcMain.on('tawny:popup-act', (e, a: unknown) => {
     if (!isPopupSender(e.sender) || !isPopupAction(a)) return;
-    hidePopup();
-    // Ghi âm cần cửa sổ (hộp xin quyền micro, màn ghi chú) nên hiện cửa sổ trước
-    if (a === 'rec') showMainWindow();
-    if (mainWindow && !mainWindow.isDestroyed()) mainWindow.webContents.send('tawny:popup-action', a);
+    // Ghi lại: thẻ đứng yên, cửa sổ chính báo khi đổi thành thanh ghi hoặc khi cần hiện cửa sổ (tawny:popup-main)
+    if (a === 'rec') popupHold();
+    // Dừng ghi mở ghi chú ở cửa sổ chính
+    if (a === 'stop') showMainWindow();
+    act(a);
   });
 }
 
@@ -707,6 +724,7 @@ async function takeShot() {
 let recordShortcut: ShortcutController | null = null;
 function setupGlobalShortcut() {
   recordShortcut = setupShortcut(isAppUrl, () => onShortcutPress({
+    card: recordFromCardKey,
     recording: trayRecording,
     showWindow: showMainWindow,
     send: () => { if (mainWindow && !mainWindow.isDestroyed()) mainWindow.webContents.send('tawny:shortcut-toggle'); },

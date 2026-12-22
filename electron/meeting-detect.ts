@@ -1,11 +1,10 @@
 import { spawn, type ChildProcess } from 'node:child_process';
 import { app, ipcMain, type WebContents } from 'electron';
-import { t } from './i18n.js';
 import { findHelper } from './system-audio.js';
 
 /* Tự phát hiện app họp đang dùng micro qua tawny-helper mic-users --watch (native/tawny-helper/MicUsers.swift, Core Audio, macOS 14+).
    Helper in một dòng JSON {apps:[{pid, bundleId, name}]} mỗi khi danh sách app đang thu micro đổi. Renderer bật theo dõi khi
-   settings.detect.apps bật và đã qua onboarding (src/detect/index.ts); tiến trình chính chỉ chạy một helper cho mọi cửa sổ đã bật. */
+   settings.detect.on bật và đã qua onboarding (src/detect/index.ts); tiến trình chính chỉ chạy một helper cho mọi cửa sổ đã bật. */
 
 /** watching: helper đang chạy; unsupported: không có helper (không phải macOS, thiếu file, TAWNY_HELPER=off); error: helper thoát ngang */
 export type MeetingWatchStatus = 'off' | 'watching' | 'unsupported' | 'error';
@@ -22,8 +21,8 @@ const APPS: Record<string, string> = {
   'Cisco-Systems.Spark': 'Webex',
   'com.apple.FaceTime': 'FaceTime',
 };
-// Trình duyệt: không biết tab nào dùng micro, đoán là Google Meet
-const BROWSERS: Record<string, string> = {
+// Trình duyệt: không biết tab nào dùng micro nên chỉ gửi tên trình duyệt; renderer ghép với link họp trong lịch (src/detect/index.ts)
+export const BROWSERS: Record<string, string> = {
   'com.google.Chrome': 'Google Chrome',
   'com.microsoft.edgemac': 'Microsoft Edge',
   'com.apple.Safari': 'Safari',
@@ -39,7 +38,7 @@ export function meetingAppName(bundleId: string): string {
   const appKey = Object.keys(APPS).find(match);
   if (appKey) return APPS[appKey];
   const browserKey = Object.keys(BROWSERS).find(match);
-  return browserKey ? t('detect.browserMeet', { browser: BROWSERS[browserKey] }) : '';
+  return browserKey ? BROWSERS[browserKey] : '';
 }
 
 /** Một dòng helper → danh sách; dòng hỏng trả null. */

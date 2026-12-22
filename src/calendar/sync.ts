@@ -74,6 +74,8 @@ export function upsertEvents(notes: Note[], events: CalendarEvent[], days: strin
   const update = (n: Note, { ev, fields }: (typeof items)[number]) => {
     // Khoá của sự kiện, ghi cả khi đã có nội dung. Ghi chú cũ chưa có series (#276), occurrence (#309)
     set(n, { ...(n.series ? {} : { series: ev.id }), ...(ev.occurrence ? { occurrence: ev.occurrence } : {}) });
+    // App họp theo link của sự kiện (#288): không phải nội dung người dùng viết nên luôn theo lịch
+    if (ev.meetApp) set(n, { meetApp: ev.meetApp }); else if (n.meetApp) { delete n.meetApp; changed = true; }
     // Ghi chú tạo trước khi có Note.endDate (#304): ghi thêm ngày kết thúc khi giờ vẫn khớp, kể cả khi đã có nội dung hay đang ghi
     if (n.date === fields.date && n.start === fields.start && n.end === fields.end) set(n, { endDate: fields.endDate });
     if (hasContent(n) || keep(n.id)) { if (n.calTitle === undefined) set(n, { calTitle: fields.title }); return; }
@@ -98,7 +100,7 @@ export function upsertEvents(notes: Note[], events: CalendarEvent[], days: strin
     for (let i = 2; notes.some(x => x.id === id); i++) id = calNoteId(it.ev.id, it.date, it.start + '#' + i);
     // Mẫu theo tiêu đề sự kiện (luật của mẫu, cuộc họp lặp), không thì mặc định (#159)
     const tpl = pickTemplate(it.fields.title);
-    notes.unshift({ id, ...it.fields, calTitle: it.fields.title, calendar: true, series: it.ev.id, ...(it.ev.occurrence ? { occurrence: it.ev.occurrence } : {}), attendees: ['me', ...new Set(it.ev.attendees)], folder: '', tags: [], template: tpl.id, tplBy: tpl.by, duration: 0, raw: '', transcript: [], enhanced: null });
+    notes.unshift({ id, ...it.fields, calTitle: it.fields.title, calendar: true, series: it.ev.id, ...(it.ev.meetApp ? { meetApp: it.ev.meetApp } : {}), ...(it.ev.occurrence ? { occurrence: it.ev.occurrence } : {}), attendees: ['me', ...new Set(it.ev.attendees)], folder: '', tags: [], template: tpl.id, tplBy: tpl.by, duration: 0, raw: '', transcript: [], enhanced: null });
     seen.add(id);
     changed = true;
   }

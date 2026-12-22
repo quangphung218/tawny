@@ -66,7 +66,7 @@ describe('data/migrate', () => {
     expect(st.autoEnhance).toBe(false);
     expect(st.privacy).toEqual(before.settings.privacy);
     expect(st.ai!.llm.provider).toBe('openai'); // đã có privacy: không ép về chạy trên máy
-    expect(st.detect).toMatchObject({ lead: 5, muted: ['Zoom'] });
+    expect(st.detect).toMatchObject({ lead: 5, choices: { Zoom: 'never' } });
   });
 
   it('v0: danh sách đã Bỏ qua của ngày khác được làm mới, của hôm nay thì giữ', () => {
@@ -188,6 +188,29 @@ describe('data/migrate', () => {
       const s: any = migrate(v5(10)); s.settings.recording.silenceMin = 10;
       expect(migrate(s).settings.recording.silenceMin).toBe(10);
     });
+  });
+
+  describe('v13 → v14 (#288): bốn dòng tự phát hiện thành một công tắc và lựa chọn theo app', () => {
+    const OLD = { calendar: true, lead: 15, apps: true, micSwitch: true, muted: [] as string[], popup: true };
+    const up = (detect: any) => { const s: any = migrate(clone(fresh())); s.schemaVersion = 13; s.settings.detect = detect; return migrate(s).settings.detect as any; };
+    it('mặc định cũ thành mặc định mới, không còn trường cũ', () => { expect(up({ ...OLD })).toEqual(defaultDetect()); });
+    it('Không hỏi với → Không ghi, bỏ phần đoán trong ngoặc của tên trình duyệt (cả tiếng Việt và tiếng Anh)', () => {
+      expect(up({ ...OLD, muted: ['Zoom', 'Google Chrome (có thể là Google Meet)', 'Safari (maybe Google Meet)', 3, ''] }).choices)
+        .toEqual({ Zoom: 'never', 'Google Chrome': 'never', Safari: 'never' });
+    });
+    it('tắt App họp dùng micro → tắt công tắc; tắt nhắc theo lịch → Không ghi với cuộc họp trong lịch', () => {
+      expect(up({ ...OLD, apps: false }).on).toBe(false);
+      expect(up({ ...OLD, calendar: false })).toMatchObject({ on: true, choices: { calendar: 'never' } });
+    });
+    it('tắt popup nổi giữ nguyên (nay là thông báo macOS), giữ số phút, micro mới và cuộc họp đã Bỏ qua', () => {
+      const dismissed = { date: '2026-10-02', ids: ['c1'] };
+      expect(up({ ...OLD, popup: false, lead: 5, micSwitch: false, dismissed })).toEqual({ on: true, choices: {}, popup: false, lead: 5, micSwitch: false, dismissed });
+    });
+    it('chạy đúng một lần: lựa chọn đổi sau đó thì giữ', () => {
+      const s: any = migrate(clone(fresh())); s.settings.detect = { ...defaultDetect(), on: false, choices: { Zoom: 'always' } };
+      expect(migrate(clone(s)).settings.detect).toEqual(s.settings.detect);
+    });
+    it('thiếu nhóm detect thì không lỗi', () => { expect(up(undefined)).toBeUndefined(); });
   });
 
   describe('v12 → v13 (#284): Chỉ micro mặc định cũ đổi sang Micro và âm thanh máy', () => {

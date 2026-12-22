@@ -37,9 +37,6 @@ export const en = {
   'shortcut.off': 'The shortcut is off.',
   'shortcut.notAllowed': 'The shortcut can’t be changed from this page.',
 
-  // Meeting detection: browser using the mic
-  'detect.browserMeet': '{browser} (maybe Google Meet)',
-
   // Application menu (electron/app-menu.ts)
   'menu.about': 'About {app}',
   'menu.settings': 'Settings…',

@@ -114,9 +114,9 @@ async function prepareRec(n, opts) {
   }
   /* Bước kiểm tra chỉ hiện lần đầu, hoặc khi micro, nguồn thu đã đổi so với lần ghi trước */
   if (recCfg().precheck && !opts.skipCheck && needCheck()) { precheckModal(n, stream); return; }
-  stream = await ensureLiveMic(stream);
+  stream = await ensureLiveMic(stream, !!opts.quick);
   rec.remind = recCfg().consentAsk && !opts.fromCard;
-  await capture(n, stream, !!opts.micOnly);
+  await capture(n, stream, !!opts.micOnly, !!opts.quick);
 }
 /* Desktop không chia sẻ tab mà thu âm thanh của máy (electron/main.ts); bản web giữ chữ của prototype */
 export function recStartedText(withDisplay: boolean, remind: boolean) {
@@ -126,7 +126,7 @@ export function recStartedText(withDisplay: boolean, remind: boolean) {
 export function sysAudioEndedText() { return isDesktop() ? t('recording.sysEndedDesktop') : t('recording.sysEndedWeb'); }
 export function sysAudioMixFailText() { return isDesktop() ? t('recording.mixFailDesktop') : t('recording.mixFailWeb'); }
 /** Chờ lần dừng ghi trước lưu xong (recStop). Quá 30 giây thì thôi chờ, để không khoá việc ghi mới mãi. */
-function stopSettled() {
+export function stopSettled() {
   if (!media.stopping) return Promise.resolve();
   return Promise.race([media.stopping, new Promise(r => setTimeout(r, 30_000))]);
 }
@@ -136,7 +136,8 @@ export async function startCapture(n, micStream) {
   rec.starting = true;
   try { await capture(n, micStream); } finally { rec.starting = false; settleDraft(); }
 }
-async function capture(n, micStream, micOnly = false) {
+/** quick: ghi ngay từ thẻ nổi (#288), cửa sổ chính có thể đang ẩn nên không đếm ngược */
+async function capture(n, micStream, micOnly = false, quick = false) {
   closeSysSheet();
   const c = recCfg(); let disp: MediaStream | null = null; let sys: SysAudioSession | null = null; let recStream = micStream;
   // Nguồn cho lời thoại trực tiếp (#61): đồ thị trộn 2 kênh (micro, máy) hoặc chỉ micro
@@ -155,7 +156,7 @@ async function capture(n, micStream, micOnly = false) {
     if (s.miss === 'silent') toast(desktop ? t('recording.sysNone') : t('recording.tabNoAudio'), 'error', 5000);
     else if (s.miss === 'denied') toast(desktop ? t('recording.sysNone') : t('recording.tabNotChosen'), 'info', 4000);
   }
-  if (c.countdown && !(await countdown(3))) { stopStream(micStream); stopStream(disp); stopSysAudio(sys); toast(t('recording.cancelled'), 'info', 1800); return; }
+  if (c.countdown && !quick && !(await countdown(3))) { stopStream(micStream); stopStream(disp); stopSysAudio(sys); toast(t('recording.cancelled'), 'info', 1800); return; }
   // Ghi chú bị xoá (hay dữ liệu bị đặt lại) trong lúc chuẩn bị: không ghi vào object đã rời khỏi state
   if (noteById(n.id) !== n) { stopStream(micStream); stopStream(disp); stopSysAudio(sys); toast(t('recording.noteDeleted'), 'info', 3000); return; }
   let lost = false;
@@ -314,6 +315,23 @@ function readLevel(an = media.analyser) {
   const buf = new Uint8Array(an.fftSize); an.getByteTimeDomainData(buf);
   let sum = 0; for (let i = 0; i < buf.length; i++) { const v = (buf[i] - 128) / 128; sum += v * v; }
   return Math.min(1, Math.sqrt(sum / buf.length) * 4);
+}
+/** Mức to nhất trong khoảng 125 ms vừa qua, chia khúc 512 mẫu như readLevel. Đo 8 lần mỗi giây mà mỗi lần chỉ nghe 10 ms thì sót tiếng. */
+const PEAK_BUF = new Uint8Array(MIC_WINDOW);
+function peakLevel(an: AnalyserNode | null): number {
+  if (!an) return 0;
+  an.getByteTimeDomainData(PEAK_BUF);
+  let peak = 0; const from = Math.max(0, an.fftSize - Math.ceil((media.ctx?.sampleRate || 48000) / 8));
+  for (let a = from; a < an.fftSize; a += 512) {
+    let sum = 0; const b = Math.min(a + 512, an.fftSize);
+    for (let i = a; i < b; i++) { const v = (PEAK_BUF[i] - 128) / 128; sum += v * v; }
+    peak = Math.max(peak, sum / (b - a));
+  }
+  return Math.min(1, Math.sqrt(peak) * 4);
+}
+/** Mức âm hai kênh cho thanh ghi gọn ở cửa sổ nổi (detect/index.ts), đo được cả khi cửa sổ chính ẩn */
+export function recLevels(): { mic: number; sys: number } {
+  return rec.paused ? { mic: 0, sys: 0 } : { mic: peakLevel(media.micAnalyser || null), sys: peakLevel(media.sysAnalyser || null) };
 }
 /* Đo tiếng mỗi giây trong rec.timer, kể cả khi cửa sổ ẩn: lúc đó levelLoop đã dừng (meterVisible), chỉ còn hearTick cập nhật lastVoice */
 function hearTick() { if (readLevel() > 0.08) media.lastVoice = Date.now(); }

@@ -157,7 +157,7 @@ for (const p of PROVIDERS) {
   test(`Model AI · ${p.name}: Lưu rồi Summary and Q&A ghi đúng nhà cung cấp, khung app nguyên vẹn`, async ({ page }) => {
     const errs = watchConsole(page);
     if (isCloud(p.id)) await fakeCloudDesktop(page);
-    await openApp(page, { settings: { detect: { calendar: false } } });
+    await openApp(page, { settings: { detect: { on: false } } });
     await fakeModelEndpoints(page, p);
     const srv = await fakeServers(page, { delay: 100 });
     await connectPickSave(page, p);

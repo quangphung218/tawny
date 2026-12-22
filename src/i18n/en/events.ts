@@ -11,7 +11,6 @@ export default {
   'clearAudioAll.ok': 'Delete all',
   'clearAudioAll.done': 'All recording files deleted.',
   'detect.undismissed': 'Meetings you skipped today will prompt again.',
-  'detect.unmuted': 'Will ask again for every meeting app.',
   'version.used': 'Set as the main version. Tasks now follow this version.',
   'redo.max': 'Up to 2 models at a time. Deselect one first.',
   'policy.copied': 'Privacy policy copied.',

@@ -111,7 +111,8 @@ test('HD-05 qua tiến trình chính: câu trả lời của Ollama hiện dần
     new MutationObserver(() => { const b = [...document.querySelectorAll('#chat-log .bubble-ai')].pop(); const t = b?.querySelector('.bubble-text, p')?.textContent || b?.textContent || ''; if (texts.at(-1) !== t) texts.push(t); })
       .observe(document.querySelector('#chat-log')!, { childList: true, subtree: true, characterData: true });
   });
-  await expect(page.locator('#detect-root #detect-title')).toHaveText('Meeting soon: Sales call – Dawnlight Co.');
+  // Bản desktop không vẽ thẻ mời ghi trong trang (#288)
+  await expect(page.locator('#detect-root')).toBeEmpty();
   await page.locator('#chat-input').fill('Cuộc họp chốt gì?');
   await page.locator('[data-form="chat"] button[type="submit"]').click();
   const answer = page.locator('#chat-log .bubble-ai').last();

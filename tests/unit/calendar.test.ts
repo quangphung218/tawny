@@ -13,7 +13,7 @@ import { renderSettings } from '../../src/screens/settings';
 /* Mac calendar: src/calendar/sync.ts (ghi chú theo sự kiện) và electron/calendar.ts (tawny-helper events, chạy với helper giả). */
 
 vi.mock('electron', () => ({ ipcMain: { handle: vi.fn() }, app: { getAppPath: () => '/khong-co' } }));
-const { calendarFetch, calendarStatus } = await import('../../electron/calendar');
+const { calendarFetch, calendarStatus, meetAppOf, parseEvents } = await import('../../electron/calendar');
 
 const FAKE = path.join(path.resolve(import.meta.dirname, '../..'), 'tests/e2e/electron/fake-helper.mjs');
 const TODAY = '2026-10-02', TOMORROW = '2026-10-03';
@@ -219,5 +219,28 @@ describe('electron/calendar với tawny-helper giả', () => {
   it('thiếu helper hoặc khoảng ngày sai', async () => {
     expect(await calendarStatus(null)).toEqual({ ok: false, kind: 'missing' });
     expect(await calendarFetch(FAKE, to, from)).toEqual({ ok: false, kind: 'error' });
+  });
+});
+
+describe('app họp theo link trong sự kiện (#288)', () => {
+  const LINKS: [string, string][] = [
+    ['https://meet.google.com/abc-defg-hij', 'Google Meet'], ['Join: https://us02web.zoom.us/j/123?pwd=x', 'Zoom'],
+    ['https://teams.microsoft.com/l/meetup-join/19%3a', 'Microsoft Teams'], ['https://teams.live.com/meet/9', 'Microsoft Teams'],
+    ['https://acme.webex.com/meet/an', 'Webex'], ['https://example.com/meet.google.com', ''], ['https://zoom.us/pricing', ''], ['Phòng họp 3', ''],
+  ];
+  it.each(LINKS)('%s → %s', (link, app) => { expect(meetAppOf(['', link])).toBe(app); });
+
+  it('chỉ gửi tên app sang renderer, không gửi link, địa điểm hay ghi chú của sự kiện', () => {
+    const base = { id: 'a', title: 'Họp', start: 's', end: 'e', allDay: false, calendar: 'C', attendees: [] };
+    const out = parseEvents([{ ...base, url: '', location: 'https://meet.google.com/abc-defg-hij', notes: 'mật khẩu 123' }, { ...base, id: 'b', location: 'Phòng 3' }]);
+    expect(out).toEqual([{ ...base, meetApp: 'Google Meet' }, { ...base, id: 'b' }]);
+  });
+
+  it('ghi vào ghi chú; link đổi hay bỏ sau đó thì cập nhật, kể cả ghi chú đã có nội dung', () => {
+    const notes: any[] = []; const at = (meetApp?: string) => [{ ...ev('m', `${TODAY}T09:00`, `${TODAY}T09:15`), ...(meetApp ? { meetApp } : {}) }];
+    upsertEvents(notes, at('Zoom'), DAYS); expect(notes[0].meetApp).toBe('Zoom');
+    notes[0].raw = 'đã viết'; expect(upsertEvents(notes, at('Google Meet'), DAYS)).toBe(true); expect(notes[0].meetApp).toBe('Google Meet');
+    expect(upsertEvents(notes, at('Google Meet'), DAYS)).toBe(false);
+    upsertEvents(notes, at(), DAYS); expect('meetApp' in notes[0]).toBe(false);
   });
 });

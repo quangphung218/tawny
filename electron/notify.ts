@@ -50,3 +50,34 @@ export function setupNotify(o: { isAppUrl: (url: string) => boolean; window: () 
 
 /** Gọi khi cửa sổ chính được focus: người dùng đã thấy kết quả, xoá số trên Dock */
 export function clearNotifyBadge() { if (badge) setBadge(0); }
+
+/* ---------- Thông báo khi vào họp (#288): thay cho thẻ nổi khi người dùng chọn thông báo macOS ---------- */
+export interface MeetingNotice { title: string; body: string; record: string; dismiss: string }
+export function parseMeetingNotice(raw: unknown): MeetingNotice | null {
+  const r = (raw && typeof raw === 'object' ? raw : {}) as Record<string, unknown>;
+  const text = (v: unknown, max: number) => (typeof v === 'string' ? v.trim().slice(0, max) : '');
+  const n = { title: text(r.title, 120), body: text(r.body, 240), record: text(r.record, 40), dismiss: text(r.dismiss, 40) };
+  return n.title && n.record && n.dismiss ? n : null;
+}
+type NoticeAnswer = 'rec' | 'dismiss' | 'timeout' | 'fallback';
+let meeting: Notification | null = null;
+/** Cuộc họp mới hay đã bắt đầu ghi: gỡ thông báo cũ, không báo gì cho renderer */
+export function closeMeetingNotice() { const n = meeting; meeting = null; n?.close(); }
+/** macOS coi nút đầu là nút chính nên Ghi lại đứng trước; nút chỉ hiện khi Info.plist có NSUserNotificationAlertStyle: alert.
+    Nút Ghi lại và Bỏ qua đi cùng đường với nút trên thẻ nổi; bấm vào thân thông báo thì chỉ mở cửa sổ chính */
+export function showMeetingNotice(raw: unknown, o: { act: (a: NoticeAnswer) => void; open: () => void }): boolean {
+  closeMeetingNotice();
+  const n = parseMeetingNotice(raw); if (!n) return false;
+  if (!Notification.isSupported()) { o.act('fallback'); return false; }
+  const note = new Notification({ title: n.title, body: n.body, actions: [{ type: 'button', text: n.record }, { type: 'button', text: n.dismiss }] });
+  meeting = note;
+  // Tin đến sau khi đã gỡ hay đã trả lời thì bỏ: không ghi nhầm cho cuộc họp khác
+  const answer = (a: NoticeAnswer) => { if (meeting !== note) return false; meeting = null; o.act(a); return true; };
+  note.on('action', (e, index) => { answer((e.actionIndex ?? index) === 0 ? 'rec' : 'dismiss'); });
+  note.on('click', () => { if (answer('timeout')) o.open(); });
+  note.on('close', () => { answer('timeout'); });
+  // macOS từ chối (chưa cho phép thông báo, app chưa ký): hỏi bằng thẻ nổi
+  note.on('failed', () => { answer('fallback'); });
+  note.show();
+  return true;
+}
