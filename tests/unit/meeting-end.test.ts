@@ -215,7 +215,7 @@ describe('hai cuộc họp liền nhau, chưa trả lời câu hỏi kết thúc
   it('bản ghi A đang lưu thì chờ; lưu hỏng vẫn không hỏi lại cho A', async () => {
     await leaveAndJoin(3 * MIN, 'ask', false); vi.setSystemTime(new Date('2026-10-02T13:49:00'));
     let fail!: () => void; const { AudioDB } = await import('../../src/data/audio-db');
-    const put = vi.spyOn(AudioDB, 'put').mockImplementation(((id: string) => (id.startsWith('pending') ? Promise.resolve() : new Promise((_r, no) => { fail = () => no(new Error('đầy')); }))) as any);
+    const put = vi.spyOn(AudioDB, 'putDurable').mockImplementation(() => new Promise((_r, no) => { fail = () => no(new Error('đầy')); }));
     vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {});
     act('stop'); await vi.advanceTimersByTimeAsync(100); detectCheck(); await vi.advanceTimersByTimeAsync(3000); expect(shownCards).toEqual([]);
     fail(); await vi.advanceTimersByTimeAsync(3000); put.mockRestore();

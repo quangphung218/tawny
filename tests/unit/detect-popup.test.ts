@@ -21,12 +21,7 @@ import { render } from '../../src/router';
    window.tawny.popup giả thay cho electron/meeting-popup.ts; micro và MediaRecorder giả. Giờ đứng ở 13:45. */
 
 const db = vi.hoisted(() => new Map<string, Blob>());
-vi.mock('../../src/data/audio-db', () => ({
-  AudioDB: {
-    put: async (id: string, b: Blob) => { db.set(id, b); }, get: async (id: string) => db.get(id), del: async (id: string) => { db.delete(id); },
-    delPrefix: async (p: string) => { [...db.keys()].filter(k => k.startsWith(p)).forEach(k => db.delete(k)); }, clear: async () => { db.clear(); },
-  },
-}));
+vi.mock('../../src/data/audio-db', async () => ({ AudioDB: (await import('./helpers/audio-db')).fakeAudioDB(db) }));
 
 const CHROME = 'Google Chrome';
 const $ = (s: string) => document.querySelector<HTMLElement>(s);
