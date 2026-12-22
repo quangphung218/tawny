@@ -27,9 +27,9 @@ function stateText(r: WModelRow) {
 function rowHtml(r: WModelRow) {
   const btn = (action: string, label: string, ic: string, primary = false) => `<button type="button" class="btn btn-sm${primary ? ' btn-primary' : ''}" data-action="${esc(action)}" data-model="${esc(r.id)}">${icon(ic, 'icon icon-sm')}${label}</button>`;
   const acts = r.state === 'downloading' ? btn('wm-pause', t('aiScreen.wm.pause'), 'pause') + btn('wm-cancel', t('common.cancel'), 'x')
-    : r.state === 'partial' ? btn('wm-download', t('aiScreen.wm.resume'), 'download', true) + (r.error === 'network' || r.error === 'stalled' ? btn('wm-pause', t('aiScreen.wm.pause'), 'pause') : '') + btn('wm-cancel', t('common.cancel'), 'x')
+    : r.state === 'partial' ? btn('wm-download', r.error ? t('common.retry') : t('aiScreen.wm.resume'), 'download', true) + (r.error === 'network' || r.error === 'stalled' ? btn('wm-pause', t('aiScreen.wm.pause'), 'pause') : '') + btn('wm-cancel', t('common.cancel'), 'x')
     : r.state === 'ready' ? (r.active ? '' : btn('wm-use', t('aiScreen.wm.use'), 'check', true) + btn('wm-remove', t('common.delete'), 'trash'))
-    : btn('wm-download', t('aiScreen.wm.download'), 'download');
+    : btn('wm-download', r.error ? t('common.retry') : t('aiScreen.wm.download'), 'download');
   const err = r.error ? `<span class="small wm-err" role="alert">${icon('alert', 'icon icon-sm')}${modelErrText(r.error)}</span>` : '';
   const pct = r.state === 'downloading' && r.total ? r.have / r.total : r.state === 'partial' && r.sizeMB ? Math.min(1, r.have / (r.sizeMB * 1e6)) : 0;
   return `<li class="wm-row${r.active ? ' is-active' : ''}" data-wm="${esc(r.id)}"><div class="od-field od-fill"><strong>${esc(r.file.replace(/^ggml-|\.bin$/g, ''))}${r.recommended ? ` <span class="badge badge-next">${t('aiScreen.wm.recommended')}</span>` : ''}</strong>

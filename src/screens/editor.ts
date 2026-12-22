@@ -1,3 +1,4 @@
+import { setEditorPane } from '../core/pane';
 import { chatReal } from '../ai/chat';
 import { liveOn } from '../recording/live-tap';
 import { whisperModelMissingNow } from '../desktop/model-status';
@@ -537,7 +538,7 @@ export function tScrollBehavior(): ScrollBehavior {
 export function jumpPane() {
   const side = $('#side-pane'), notes = $('.pane-notes'); if (!side || !notes) return;
   const want = side.contains(document.activeElement) ? 'notes' : 'side';
-  if (ui.editorPane !== want) { ui.editorPane = want; const g = $('.editor-grid'); if (g) g.dataset.pane = want; $$('[data-action="editor-pane"]').forEach(b => b.setAttribute('aria-pressed', b.dataset.value === want)); }
+  if (ui.editorPane !== want) setEditorPane(want);
   let target = null, label = '';
   if (want === 'notes') { target = $('#notes-area') || $('.pane-notes [role="tab"][aria-selected="true"]'); label = target && target.id === 'notes-area' ? t('editor.jump.notesArea') : t('editor.jump.notesPane'); }
   else if (ui.chatOpen) { target = $('#chat-input'); label = t('editor.jump.chatPane'); }

@@ -114,6 +114,7 @@ Open **Settings › AI models** (*Cài đặt › Model AI*). The section has tw
   - You can record before the speech model download is complete. The note has the status **Waiting for transcript** (*Chờ lời thoại*) and shows the download progress. When the download is complete, the app makes the transcript automatically.
   - If the app receives no data for 15 seconds, the note tells you that the download stopped. When the connection is back, the app continues from the same point. To try immediately, click **Try again** (*Thử lại*).
   - If the disk is full, make space on the disk. Then click **Try again**.
+  - If Tawny cannot write to the models folder, correct the folder permissions. Then click **Try again**.
   - Tawny saves models in `~/Library/Application Support/Tawny/models/whisper`. Model sizes: tiny 75 MB, base 60 MB, small 190 MB, medium 540 MB, large-v3-turbo-q5_0 550 MB, large-v3-turbo 1.6 GB. To delete a model, click **Delete** in the list. If the model is in use, choose a different model first.
   - **No internet on this computer?** Do these steps:
     1. On a different computer, download the model file from the [whisper.cpp models page](https://huggingface.co/ggerganov/whisper.cpp/tree/main). An example is `ggml-small-q5_1.bin`.

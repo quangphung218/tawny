@@ -53,7 +53,7 @@ export class DownloadError extends Error {
 }
 /** stalled: không có byte mới trong idleMs. disk: ổ đĩa hết chỗ. write: thư mục model không cho ghi. */
 export type DownloadErrorKind = 'http' | 'checksum' | 'network' | 'stalled' | 'disk' | 'write' | 'aborted';
-export const errorKind = (e: any): DownloadErrorKind => e instanceof DownloadError ? e.kind : e?.code === 'ENOSPC' || e?.code === 'EDQUOT' ? 'disk' : ['EACCES', 'EPERM', 'EROFS'].includes(e?.code) ? 'write' : 'network';
+export const errorKind = (e: any): DownloadErrorKind => e instanceof DownloadError ? e.kind : e?.code === 'ENOSPC' || e?.code === 'EDQUOT' ? 'disk' : e?.code === 'EACCES' || e?.code === 'EROFS' ? 'write' : 'network';
 
 export interface DownloadOpts {
   url: string;
