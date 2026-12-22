@@ -8,7 +8,7 @@ import { nowHM, nowMinutes, todayISO } from '../core/clock';
 import { rec, recOpening, state } from '../core/state';
 import { toast } from '../core/toast';
 import { t } from '../i18n';
-import { blankNote, minutesOf, noteById } from '../data/query';
+import { blankNote, isLongEvent, minutesOf, minutesPastEnd, minutesPastStart, noteById } from '../data/query';
 import { isSampleNote } from '../data/sample';
 import { save } from '../data/save';
 import { focusBack } from '../overlays/focus';
@@ -112,12 +112,12 @@ export function syncMeetingWatch() {
   api.watch(true, apply).then(apply, () => apply({ status: 'error', apps: [] }));
 }
 
-/** Cuộc họp trong lịch hôm nay đang diễn ra (từ 10 phút trước giờ bắt đầu tới 10 phút sau giờ kết thúc), chưa ghi; gần giờ bắt đầu nhất. */
+/** Cuộc họp trong lịch đang diễn ra (từ 10 phút trước giờ bắt đầu tới 10 phút sau giờ kết thúc), chưa ghi; gần giờ bắt đầu nhất. Bỏ qua sự kiện dài từ 24 giờ. */
 export function ongoingCalNote() {
-  const cur = nowMin(); const skipSample = !!state.settings.firstRun;
-  return state.notes.filter(x => x.calendar && !(skipSample && isSampleNote(x.id)) && x.date === todayISO() && !x.audio && !x.transcript.length
-    && minutesOf(x.start) - 10 <= cur && cur <= minutesOf(x.end || x.start) + 10)
-    .sort((a, b) => Math.abs(minutesOf(a.start) - cur) - Math.abs(minutesOf(b.start) - cur))[0] || null;
+  const skipSample = !!state.settings.firstRun;
+  return state.notes.filter(x => x.calendar && !(skipSample && isSampleNote(x.id)) && !x.audio && !x.transcript.length
+    && minutesPastStart(x) >= -10 && minutesPastEnd(x) <= 10 && !isLongEvent(x))
+    .sort((a, b) => Math.abs(minutesPastStart(a)) - Math.abs(minutesPastStart(b)))[0] || null;
 }
 
 /* ---------- Tự phát hiện cuộc họp: lịch (thật, trên lịch mẫu) và app họp (mô phỏng trên web) ---------- */

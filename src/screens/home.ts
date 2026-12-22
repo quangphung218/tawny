@@ -4,7 +4,7 @@ import { nowMinutes, todayISO } from '../core/clock';
 import { esc, icon, MOD_LABEL } from '../core/dom';
 import { fmtDate } from '../core/format';
 import { rec, state } from '../core/state';
-import { allActions, greetName, greeting, meetingStatus, minutesOf, sortedNotes } from '../data/query';
+import { allActions, greetName, greeting, inToday, isLongEvent, meetingStatus, minutesOf, minutesPastStart, sortedNotes } from '../data/query';
 import type { Note } from '../data/types';
 import { LAST_TIME_MAX, openFromLast } from '../data/last-time';
 import { avatars, mascot, noteRow, statusBadge } from '../shell/widgets';
@@ -22,20 +22,22 @@ import { t } from '../i18n';
 export const HOME_TASKS = 5;
 type Status = ReturnType<typeof meetingStatus>;
 
-/** Cuộc họp trong lịch hôm nay cho dải "Cuộc họp tiếp theo": cuộc đang ghi trước, rồi cuộc sớm nhất chưa kết thúc. Không còn thì null. */
+/** Cuộc họp trong lịch hôm nay cho dải "Cuộc họp tiếp theo": cuộc đang ghi trước, rồi cuộc sớm nhất chưa kết thúc;
+    sự kiện dài từ 24 giờ chỉ khi không còn cuộc nào khác. Không còn thì null. */
 export function nextMeeting(today: Note[]): { note: Note; status: Status } | null {
   const live = today.find(n => meetingStatus(n) === 'live');
   if (live) return { note: live, status: 'live' };
-  for (const n of today) { const s = meetingStatus(n); if (s === 'ongoing' || s === 'soon' || s === 'later') return { note: n, status: s }; }
+  for (const n of [...today.filter(x => !isLongEvent(x)), ...today.filter(isLongEvent)]) { const s = meetingStatus(n); if (s === 'ongoing' || s === 'soon' || s === 'later') return { note: n, status: s }; }
   return null;
 }
 
 export function renderHome() {
   const TODAY = todayISO();
-  const today = sortedNotes().filter(n => n.date === TODAY && n.calendar).sort((a, b) => a.start.localeCompare(b.start));
+  // Gồm cả cuộc họp từ hôm trước còn đang diễn ra sau 0 giờ (#304), đứng trước cuộc họp của hôm nay
+  const today = sortedNotes().filter(n => n.calendar && inToday(n)).sort((a, b) => (a.date + a.start).localeCompare(b.date + b.start));
   // Ghi chú tự tạo hôm nay (ghi âm ngay, ghi chú mới) không thuộc lịch và không vào "Gần đây", nên phải hiện trong khối Hôm nay
   const todayOwn = sortedNotes().filter(n => n.date === TODAY && !n.calendar);
-  const recent = sortedNotes().filter(n => n.date !== TODAY).slice(0, 5);
+  const recent = sortedNotes().filter(n => !inToday(n)).slice(0, 5);
   const all = allActions(); const acts = all.filter(x => !x.action.done); const shownActs = acts.slice(0, HOME_TASKS);
   // "Xong hết việc!" chỉ đúng khi đã từng có việc; chưa có việc nào thì dùng câu mời
   const noActions = !all.length;
@@ -83,7 +85,7 @@ function recentEmpty() {
 function nextStrip(n: Note, s: Status) {
   const busy = rec.active && rec.noteId !== n.id;
   const when = s === 'live' ? t('home.next.live', { time: n.start })
-    : s === 'ongoing' ? t('home.next.ongoing', { time: n.start, count: Math.max(0, nowMinutes() - minutesOf(n.start)) })
+    : s === 'ongoing' ? t('home.next.ongoing', { time: n.start, count: Math.max(0, minutesPastStart(n)) })
     : s === 'soon' ? t('home.next.soon', { time: n.start, count: Math.max(0, minutesOf(n.start) - nowMinutes()) })
     : t('home.next.later', { time: n.start });
   const cta = s === 'live' ? `<a class="btn" href="#/note/${esc(n.id)}">${icon('mic', 'icon icon-sm')}${t('home.card.resume')}</a>`

@@ -47,19 +47,21 @@ export function hasContent(n: Note) {
 export function upsertEvents(notes: Note[], events: CalendarEvent[], days: string[], keep: (id: string) => boolean = () => false): boolean {
   let changed = false;
   const seen = new Set<string>();
-  const items: { ev: CalendarEvent; id: string; date: string; fields: Pick<Note, 'title' | 'start' | 'end'> }[] = [];
+  const items: { ev: CalendarEvent; id: string; date: string; fields: Pick<Note, 'title' | 'start' | 'end' | 'endDate'> }[] = [];
   for (const ev of events) {
     if (ev.allDay) continue;
     const start = new Date(ev.start), end = new Date(ev.end);
     if (Number.isNaN(start.getTime()) || Number.isNaN(end.getTime())) continue;
     const date = isoDay(start);
     if (!days.includes(date)) continue;
-    const fields = { title: ev.title.trim() || t('calendar.untitledMeeting'), start: hm(start), end: hm(end) };
+    const fields = { title: ev.title.trim() || t('calendar.untitledMeeting'), start: hm(start), end: hm(end), endDate: isoDay(end) === date ? undefined : isoDay(end) };
     items.push({ ev, id: calNoteId(ev.id, date, fields.start), date, fields });
   }
   const update = (n: Note, it: (typeof items)[number]) => {
     // Ghi chú tạo trước khi có Note.series (#276): ghi thêm id sự kiện, kể cả khi đã có nội dung
     if (!n.series) { n.series = it.ev.id; changed = true; }
+    // Ghi chú tạo trước khi có Note.endDate (#304): ghi thêm ngày kết thúc khi giờ vẫn khớp, kể cả khi đã có nội dung hay đang ghi
+    if (n.date === it.date && n.start === it.fields.start && n.end === it.fields.end && n.endDate !== it.fields.endDate) { n.endDate = it.fields.endDate; changed = true; }
     if (hasContent(n) || keep(n.id) || (n.title === it.fields.title && n.start === it.fields.start && n.end === it.fields.end)) return;
     Object.assign(n, it.fields, { id: it.id });
     changed = true;

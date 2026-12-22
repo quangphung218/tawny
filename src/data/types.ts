@@ -47,6 +47,9 @@ export interface FolderSuggest { folderId?: string; name: string; by?: { provide
 
 export interface Note {
   id: string; title: string; date: string; start: string; end: string; calendar: boolean;
+  /** Ngày kết thúc YYYY-MM-DD, chỉ có khi khác date (#304). Thiếu mà end nhỏ hơn start (ghi chú cũ): kết thúc vào ngày hôm sau.
+      So giờ kết thúc qua minutesPastEnd (data/query.ts), không so thẳng end */
+  endDate?: string;
   /** folder: id trong state.folders; rỗng là không thư mục.
       tags: nhãn chữ thường, không trùng, tối đa 20 ký tự (data/tags.ts) */
   attendees: string[]; folder: string; tags: string[]; template: string;
