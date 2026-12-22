@@ -2,7 +2,7 @@ import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSy
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { expect, test, type Page } from '@playwright/test';
-import { launchApp, STORE_KEY, type Launched, removeTempDir } from './launch';
+import { launchApp, readNotes, STORE_KEY, type Launched, removeTempDir } from './launch';
 
 /* Claude Code làm model tóm tắt và hỏi đáp (#213) trong bản desktop, với Claude Code giả (fake-claude-llm.mjs): không mạng, không model.
    TAWNY_AGENT_PATH trỏ thư mục tạm chỉ có `claude` giả, nên app không thấy CLI thật của máy chạy test.
@@ -61,7 +61,7 @@ test('Model AI: thẻ Claude Code hiện khi tìm thấy CLI; Kết nối chạy
 });
 
 async function noteWithTranscript(): Promise<string> {
-  return page.evaluate(() => { const n = (window as any).tawny.notes.load().notes.find((x: any) => Array.isArray(x.transcript) && x.transcript.length > 3); return n.id; });
+  return (await readNotes(page)).find(x => x.transcript.length > 3).id;
 }
 
 test('tóm tắt qua Claude Code: phiên bản ghi Claude Code · default; lời thoại đi qua stdin, không qua argv', async () => {
@@ -73,7 +73,7 @@ test('tóm tắt qua Claude Code: phiên bản ghi Claude Code · default; lời
   else { await page.getByRole('button', { name: 'More note options' }).click(); await page.getByRole('menuitem', { name: 'Summarize again' }).click(); }
   await expect(page.locator('.ver-pick')).toContainText('Claude Code · default', { timeout: 20_000 });
   await expect(page.locator('#view')).toContainText('Tổng quan từ Claude Code giả.');
-  const n = await page.evaluate(i => (window as any).tawny.notes.load().notes.find((x: any) => x.id === i), id);
+  const n = (await readNotes(page)).find(x => x.id === id);
   expect(n.enhanced.by).toMatchObject({ provider: 'claude-cli', model: 'default' });
   const call = runs().at(-1);
   // Một dòng lời thoại: dạng mảng [giờ, người nói, chữ] hay đối tượng { text }

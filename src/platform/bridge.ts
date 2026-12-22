@@ -400,12 +400,14 @@ export function bridge(): TawnyBridge | undefined {
 
 /** Một lô ghi ghi chú (electron/notes-store.ts Batch) */
 export interface NotesBatch { put: { id: string; meta?: Record<string, unknown>; transcript?: unknown[] }[]; del: string[]; order: string[] }
+/** Ghi chú load() trả về: transcript là chữ JSON của file lời thoại, chưa parse (#290) */
+export type LoadedNote = Record<string, any> & { transcript: string };
 export type NotesLoad =
   | { kind: 'none' }
-  | { kind: 'ok'; notes: any[]; premigrate: boolean; dropped: number }
+  | { kind: 'ok'; notes: LoadedNote[]; premigrate: boolean; dropped: number }
   | { kind: 'error'; message: string };
 export interface NotesBridge {
-  /** Đọc cả kho, đồng bộ. none: chưa chuyển sang file; error: có mà đọc lỗi (không được ghi đè) */
+  /** Đọc cả kho, đồng bộ; lời thoại còn là chữ JSON, chỗ gọi tự parse. none: chưa chuyển sang file; error: có mà đọc lỗi (không được ghi đè) */
   load(): NotesLoad;
   write(b: NotesBatch): Promise<boolean>;
   /** Ghi đồng bộ (sendSync): lần lưu cuối lúc đóng trang */
