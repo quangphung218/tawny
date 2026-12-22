@@ -96,6 +96,7 @@ export default {
   'wm.errNet': 'The connection dropped. The download continues when you are back online.',
   'wm.errStalled': 'No data for 15 seconds. The download continues when the connection is back.',
   'wm.errDisk': 'The disk is full. Free up some space, then try again.',
+  'wm.errWrite': 'Tawny cannot write to the models folder. Check the folder permissions, then try again.',
   'wm.busy': 'A transcript is being created. Wait until it finishes, then change the model.',
   'wm.removeTitle': 'Delete this speech model?',
   'wm.removeText': '{name} will be deleted. You can download it again later.',

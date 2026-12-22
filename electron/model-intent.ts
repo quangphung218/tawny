@@ -48,4 +48,4 @@ export function clearIntents(modelsDir: string) { rmSync(intentFile(modelsDir), 
 
 /** Kết quả một lượt tải có giữ ý định không: mất mạng, không có byte mới, ổ đĩa đầy (đều tải tiếp được) và app tắt giữa chừng
     (không tới đây) thì giữ. */
-export const keepIntent = (kind: 'http' | 'checksum' | 'network' | 'stalled' | 'disk' | 'aborted' | 'ok') => kind === 'network' || kind === 'stalled' || kind === 'disk';
+export const keepIntent = (kind: 'http' | 'checksum' | 'network' | 'stalled' | 'disk' | 'write' | 'aborted' | 'ok') => kind === 'network' || kind === 'stalled' || kind === 'disk';

@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { createHash } from 'node:crypto';
-import { mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { chmodSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { createServer, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
@@ -124,17 +124,26 @@ it('bấm Thử lại lúc lượt tự thử đang chờ máy chủ: hiện là
 }, 10_000);
 
 it('Tạm dừng, Xoá toàn bộ dữ liệu sau khi mất mạng: không tự tải lại', async () => {
-  for (const [i, stop] of [() => dl.pauseDownload('a'), async () => dl.wipeModelChoice()].entries()) {
+  for (const stop of [() => dl.pauseDownload('a'), async () => dl.wipeModelChoice()]) {
     srv.drop = 20_000;
     await dl.startDownload('a', fetch, IDLE);
     srv.drop = 0; srv.hits = [];
     await stop();
-    // Từ đây là tạm dừng, không còn là lỗi mất mạng
-    if (i === 0) expect(row()).toEqual(expect.not.objectContaining({ error: expect.anything() }));
+    // Từ đây là tạm dừng, không còn là lỗi mất mạng: không hứa tự tải tiếp
+    expect(row()).toEqual(expect.not.objectContaining({ error: expect.anything() }));
     await sleep(2300);
     expect(srv.hits).toEqual([]);
     expect(intents()).toEqual([]);
   }
+}, 10_000);
+
+it.skipIf(process.platform === 'win32' || process.getuid?.() === 0)('thư mục model không cho ghi: báo write, không báo mất mạng, không tự thử lại', async () => {
+  const dir = whisper.userModelDir(); chmodSync(dir, 0o500);
+  try {
+    await dl.startDownload('a', fetch, IDLE);
+    expect(row()).toMatchObject({ error: 'write' });
+    const hits = srv.hits.length; await sleep(2300); expect(srv.hits).toHaveLength(hits);
+  } finally { chmodSync(dir, 0o700); }
 }, 10_000);
 
 it('ổ đĩa đầy: báo disk, không tự thử lại, giữ ý định tải; bấm Thử lại khi có chỗ thì xong', async () => {

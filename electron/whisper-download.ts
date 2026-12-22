@@ -191,6 +191,7 @@ export async function importModel(src: string): Promise<ImportReply> {
 export function wipeModelChoice() {
   for (const id of [...retries.keys()]) dropRetry(id);
   for (const j of jobs.values()) j.ctrl.abort();
+  errors.clear(); // không còn lượt thử lại nào: đừng báo sẽ tự tải tiếp
   // Lần mở sau không tự tải lại model người dùng đã bỏ
   try { clearIntents(modelsRoot()); } catch { /* không xoá được thì thôi */ }
   saveSelection('');

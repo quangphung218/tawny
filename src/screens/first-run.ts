@@ -1,7 +1,7 @@
 import { peekAI } from '../config/ai';
 import { bundledWhisper } from '../config/platform';
 import { onModels, pct, rowTotal, recommendedModel, whisperModelMissingNow } from '../desktop/model-status';
-import { modelErrText } from '../desktop/model-text';
+import { modelErrText, modelPart } from '../desktop/model-text';
 import { announce } from '../core/announce';
 import { toast } from '../core/toast';
 import { icon } from '../core/dom';
@@ -106,9 +106,9 @@ export function modelItemInner() {
   if (!wantsModel() || !whisperModelMissingNow()) return '';
   const r = recommendedModel(); if (!r) return '';
   const going = r.state === 'downloading';
-  const text = going ? t('firstRun.model.getting', { pct: pct(r.have, rowTotal(r)) })
+  const text = going ? t('onboarding.stt.getting', { part: modelPart(state.settings.language), pct: pct(r.have, rowTotal(r)) })
     : r.error ? modelErrText(r.error) : t('firstRun.model.text', { size: r.sizeMB });
-  const btn = going ? '' : `<button type="button" class="link-btn" data-action="wm-get">${r.state === 'partial' || r.error ? t('firstRun.model.resume') : t('firstRun.model.get')}</button>`;
+  const btn = going ? '' : `<button type="button" class="link-btn" data-action="wm-get">${r.error ? t('common.retry') : r.state === 'partial' ? t('firstRun.model.resume') : t('firstRun.model.get')}</button>`;
   return `${icon('mic', 'icon icon-sm')}<span class="od-fill" role="status">${text}</span>${btn}`;
 }
 /** Dải model chép lời ở Trang chủ (ẩn khi không cần). */

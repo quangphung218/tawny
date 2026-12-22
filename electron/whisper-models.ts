@@ -51,9 +51,9 @@ export const isModelFile = (f: string) => FILE_RE.test(f);
 export class DownloadError extends Error {
   constructor(public kind: DownloadErrorKind, message: string, public status = 0) { super(message); }
 }
-/** stalled: không có byte mới trong idleMs. disk: ổ đĩa hết chỗ. */
-export type DownloadErrorKind = 'http' | 'checksum' | 'network' | 'stalled' | 'disk' | 'aborted';
-export const errorKind = (e: any): DownloadErrorKind => e instanceof DownloadError ? e.kind : e?.code === 'ENOSPC' || e?.code === 'EDQUOT' ? 'disk' : 'network';
+/** stalled: không có byte mới trong idleMs. disk: ổ đĩa hết chỗ. write: thư mục model không cho ghi. */
+export type DownloadErrorKind = 'http' | 'checksum' | 'network' | 'stalled' | 'disk' | 'write' | 'aborted';
+export const errorKind = (e: any): DownloadErrorKind => e instanceof DownloadError ? e.kind : e?.code === 'ENOSPC' || e?.code === 'EDQUOT' ? 'disk' : ['EACCES', 'EPERM', 'EROFS'].includes(e?.code) ? 'write' : 'network';
 
 export interface DownloadOpts {
   url: string;

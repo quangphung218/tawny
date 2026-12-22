@@ -46,7 +46,7 @@ function sttStatus() {
     if (r) {
       const going = r.state === 'downloading';
       const text = going ? t('onboarding.stt.getting', { part: modelPart(state.settings.language), pct: pct(r.have, rowTotal(r)) }) : r.error ? modelErrText(r.error) : t('onboarding.stt.needModel', { size: r.sizeMB });
-      const btn = going ? '' : `<button type="button" class="btn btn-sm" data-action="wm-get">${icon('download', 'icon icon-sm')}${r.state === 'partial' || r.error ? t('firstRun.model.resume') : t('firstRun.model.get')}</button>`;
+      const btn = going ? '' : `<button type="button" class="btn btn-sm" data-action="wm-get">${icon('download', 'icon icon-sm')}${r.error ? t('common.retry') : r.state === 'partial' ? t('firstRun.model.resume') : t('firstRun.model.get')}</button>`;
       return { ok: false, text, btn };
     }
   }
