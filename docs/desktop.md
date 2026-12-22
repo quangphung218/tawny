@@ -429,7 +429,9 @@ Prototype có 7 mục ở thanh bên. App chỉ giữ Trang chủ, Ghi chú, Vi�
   - Renderer đọc `navigator.language` (`systemLocale()` trong `src/i18n/index.ts`). Tiến trình chính đọc `app.getLocale()` khi chưa có `ui-locale.json`.
   - `settings.languageFollowsUi` là `true` khi người dùng chưa tự chọn ngôn ngữ cuộc họp. Khi đó, đổi ngôn ngữ giao diện thì ngôn ngữ cuộc họp đổi theo.
   - Dữ liệu cũ không có trường này. App giữ nguyên ngôn ngữ cuộc họp đã lưu.
-  - Nếu đổi giao diện lúc đang ghi, app giữ ngôn ngữ cuộc họp tới khi bản ghi đó có lời thoại (`settings.languageHeld`). Bản ghi mới dùng ngôn ngữ mới.
+  - Mỗi ghi chú lưu ngôn ngữ cuộc họp lúc bắt đầu ghi hoặc lúc nhập file (`note.recLang`, `src/data/meeting-lang.ts`).
+  - Khi chép lời, app dùng `note.recLang`. Vì vậy bản đang ghi và ghi chú còn chờ model không đổi ngôn ngữ theo giao diện.
+  - Nếu người dùng tự chọn ngôn ngữ cuộc họp trong Cài đặt, app dùng lựa chọn đó cho mọi ghi chú.
 - **Ngôn ngữ của menu**: mọi item có `label` theo ngôn ngữ của tiến trình chính (`electron/i18n`). Nếu item dùng role của Electron mà không có label, menu hiện chữ tiếng Anh. Menu dựng lại khi đổi ngôn ngữ và khi trạng thái ghi đổi. Khi trạng thái ghi đổi, nhãn và trạng thái bật của menu Ghi âm đổi theo. Menu dùng cùng nguồn `tawny:rec-state` với icon menubar.
 - **Lệnh của menu**: lệnh của app gửi tới renderer qua `tawny:menu-action` (`src/desktop/app-menu.ts`). Lệnh trùng phím tắt có ⌘ của trang (⌘K, ⌘↩, ⌘J) gửi lại đúng phím đó cho `src/events/keys.ts`. Trang nhận phím trước. Nếu trang đã `preventDefault` phím đó, menu không chạy lần nữa.
 - **Chuột phải**: trong ô nhập, menu có Hoàn tác, Làm lại, Cắt, Sao chép, Dán, Chọn tất cả. Khi từ bị gạch, menu có thêm gợi ý chính tả. Ngoài ô nhập, nếu có chữ đang chọn, menu có Sao chép. App không gọi `setSpellCheckerLanguages`. Trên Windows và Linux, lệnh đó tải từ điển từ máy chủ của Google.

@@ -112,6 +112,7 @@ describe('Bản ghi dở lưu từng mẩu', () => {
     expect(recovery.blob.type).toBe(MIME);
     await recoverSave();
     expect(n.audio).toMatchObject({ recovered: true, mime: MIME, duration: 15 });
+    expect(n.recLang).toBe(state.settings.language); // #318: chép lời sau này theo ngôn ngữ lúc này, dù đổi giao diện
     expect(await text(db.get(n.audio.id)!)).toBe('HEAD-B-C');
     expect([...db.keys()].some(k => k.startsWith('pending'))).toBe(false);
     expect(localStorage.getItem(PENDING_KEY)).toBeNull();
@@ -132,7 +133,7 @@ describe('Bản ghi dở lưu từng mẩu', () => {
   });
 
   it('khôi phục kiểu cũ: một khoá pending, meta không có parts', async () => {
-    const n = newNote();
+    const n = newNote(); n.recLang = 'vi';
     db.set('pending', new Blob(['OLD'], { type: MIME }));
     localStorage.setItem(PENDING_KEY, JSON.stringify({ noteId: n.id, title: n.title, mime: MIME, seconds: 7, at: 1 }));
     await checkRecovery();
@@ -140,6 +141,7 @@ describe('Bản ghi dở lưu từng mẩu', () => {
     expect(await text(recovery.blob)).toBe('OLD');
     await recoverSave();
     expect(n.audio).toMatchObject({ recovered: true, mime: MIME, duration: 7 });
+    expect(n.recLang).toBe('vi'); // ngôn ngữ lúc ghi thắng Cài đặt lúc khôi phục
     expect(db.has('pending')).toBe(false);
   });
 

@@ -4,12 +4,12 @@ import { recCfg } from '../config/recording';
 import { nowMinutes, todayISO } from '../core/clock';
 import { $$, esc, setText } from '../core/dom';
 import { fmtTimer } from '../core/format';
-import { followUiLang } from '../core/locale';
 import { rec, state } from '../core/state';
 import { toast } from '../core/toast';
 import { enhance } from '../ai/summary';
 import { AudioDB } from '../data/audio-db';
 import { addFromLast } from '../data/last-time';
+import { noteLang, stampLang } from '../data/meeting-lang';
 import { save, saved as savedToDisk, saveResult } from '../data/save';
 import { downloadBlob, slug } from '../core/files';
 import { minutesOf, noteById, uid } from '../data/query';
@@ -126,7 +126,6 @@ export async function startCapture(n, micStream) {
   try { await capture(n, micStream); } finally { rec.starting = false; settleDraft(); }
 }
 async function capture(n, micStream) {
-  followUiLang({ newRecording: true });
   const c = recCfg(); let disp = null; let sys: SysAudioSession | null = null; let recStream = micStream;
   // Nguồn cho lời thoại trực tiếp (#61): đồ thị trộn 2 kênh (micro, máy) hoặc chỉ micro
   let tapSrc: AudioNode | null = null; let tapStereo = false;
@@ -199,6 +198,7 @@ async function capture(n, micStream) {
       // Ghi chú bị xoá (hay dữ liệu bị đặt lại) giữa chừng: không ghi vào object đã rời khỏi state
       onLine: line => { if (noteById(n.id) === n) appendLine(n, line); },
       onPartial: text => { if (rec.active && rec.noteId === n.id) showInterim(text); },
+      lang: () => noteLang(n),
     });
     if (live && media.ctx) media.live = live;
   }
@@ -208,7 +208,7 @@ async function capture(n, micStream) {
   levelLoop(); beginRec(n, 'real'); guardsOn(n);
 }
 export function beginRec(n, mode) {
-  keepDraft(n.id);
+  keepDraft(n.id); stampLang(n);
   // mixed: bản ghi có cả âm thanh của máy hay tab, cho dòng nguồn dưới tiêu đề (#187)
   Object.assign(rec, { noteId: n.id, active: true, paused: false, seconds: 0, lineIdx: 0, mode, speaker: 'me', micWarn: '', mixed: mode === 'real' && !!(media.display || media.sys) }); media.micSilence = micSilenceStart();
   rec.timer = setInterval(() => { if (rec.paused) return; rec.seconds++; $$('[data-rec-timer]').forEach(el => setText(el, fmtTimer(rec.seconds))); hearTick(); micTick(); recWatch(); }, 1000);
@@ -346,7 +346,7 @@ export async function liveDone(n, tail: Promise<LiveResult>) {
   if (r.ok && r.lines && n.transcript.length && n.tsource === 'whisper-pending') {
     n.tsource = 'whisper-local'; n.attendees = [...new Set(['me', ...n.attendees])];
     if (n.transcript.some(l => l[0] === OTHER_SPEAKER)) { n.speakers = n.speakers || {}; if (!n.speakers[OTHER_SPEAKER]) n.speakers[OTHER_SPEAKER] = OTHER_NAME; }
-    n.whisper = { at: Date.now(), model: '', seconds: Math.round((Date.now() - t0) / 1000), lang: state.settings.language, live: true };
+    n.whisper = { at: Date.now(), model: '', seconds: Math.round((Date.now() - t0) / 1000), lang: noteLang(n), live: true };
     if (shouldDiarize(n)) n.whisper.post = true; else n.transcript = mergeTurns(n.transcript);
   }
   saveResult(); render();
@@ -358,7 +358,6 @@ export function recStop(opts: Record<string, any> = {}) {
   autoShotRecStopped();
   clearInterval(rec.timer); clearTimeout(rec.lineTimer); speechStop(); cancelAnimationFrame(media.raf);
   Object.assign(rec, { active: false, paused: false, noteId: null, seconds: 0, lineIdx: 0, mode: null, micWarn: '' });
-  followUiLang();
   const next = () => {
     if (n && mode === 'real' && n.audio) { if (opts.silentReview) return; if (state.settings.autoEnhance) autoProcess(n); else reviewModal(n); return; }
     if (n && (n.raw.trim() || n.transcript.length) && state.settings.autoEnhance) enhance(n.id, { auto: true });

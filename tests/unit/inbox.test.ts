@@ -90,7 +90,7 @@ describe('nhập', () => {
   it('chưa có model: ghi chú vào hàng chờ, không hộp thoại; có model thì tự chép', async () => {
     (window as any).tawny.whisperModels.list = async () => list(false); setList(list(false));
     queue = [file('a.m4a')]; await pumpInbox();
-    expect(mine()[0].whisperQueue).toMatchObject({ then: 'enhance' }); expect(calls).toEqual([]); expect(modalTitle()).toBeNull();
+    expect(mine()[0].whisperQueue).toMatchObject({ then: 'enhance' }); expect(mine()[0].recLang).toBe(state.settings.language); expect(calls).toEqual([]); expect(modalTitle()).toBeNull();
     (window as any).tawny.whisperModels.list = async () => list(true); setList(list(true)); void drainQueue(); await until(() => mine()[0].tsource === 'whisper-local');
   });
 });

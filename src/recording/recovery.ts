@@ -6,6 +6,7 @@ import { toast } from '../core/toast';
 import { AudioDB } from '../data/audio-db';
 import { downloadBlob, slug } from '../core/files';
 import { blankNote, noteById, uid } from '../data/query';
+import { stampLang } from '../data/meeting-lang';
 import { save, saved } from '../data/save';
 import { closeModal, openModal } from '../overlays/modal';
 import { go } from '../router';
@@ -45,6 +46,7 @@ export async function recoverSave() {
   try { await AudioDB.put(id, blob); } catch (e) { downloadBlob(`${slug(meta.title)}.${audioExt(meta.mime)}`, blob); toast(recoverFailText(), 'error', 5000); clearPending(); closeModal(); return; }
   const dropOld = detachAudio(n);
   n.audio = { id, mime: blob.type || meta.mime, size: blob.size, duration: meta.seconds, createdAt: Date.now(), recovered: true };
+  if (!n.recLang) stampLang(n);
   recovery.blob = null; save(); dropOld();
   // Lưu hỏng thì giữ bản ghi dở: lần mở app sau hỏi khôi phục lại. Không dùng whenSaved: chờ lâu thì có thể xoá bản ghi dở của lần ghi mới
   void saved().then(ok => { if (ok && !rec.active) clearPending(); });

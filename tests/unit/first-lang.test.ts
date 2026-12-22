@@ -1,13 +1,16 @@
 import { mem, mountApp } from './helpers/env';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { changeUiLang, followUiLang } from '../../src/core/locale';
+import { meetingLang } from '../../src/ai/prompts';
+import { changeUiLang } from '../../src/core/locale';
 import { rec, replaceState, state } from '../../src/core/state';
+import { noteLang } from '../../src/data/meeting-lang';
 import { blankNote } from '../../src/data/query';
 import { blank, fresh, load, STORE_KEY } from '../../src/data/store';
 import { onChange } from '../../src/events/forms';
 import { getLocale, setLocale, systemLocale, t } from '../../src/i18n';
-import { recStop } from '../../src/recording/capture';
+import { beginRec, liveDone, recStop } from '../../src/recording/capture';
 import { renderSettings } from '../../src/screens/settings';
+import { speechLang } from '../../src/transcript/speech';
 import { whisperForm } from '../../src/transcript/whisper';
 
 /* #318: bản cài mới theo ngôn ngữ của máy (giao diện, ngôn ngữ cuộc họp, dữ liệu mẫu); dữ liệu đã có giữ thiết lập.
@@ -86,48 +89,48 @@ describe('đổi ngôn ngữ giao diện', () => {
   });
 
   describe('đổi lúc đang ghi: bản đang ghi giữ ngôn ngữ của nó', () => {
-    const sent = () => whisperForm(new Blob(['x'])).get('language');
+    const sent = (n: any) => whisperForm(new Blob(['x']), noteLang(n)).get('language');
     let n: any;
     beforeEach(() => {
       setLocale('vi'); replaceState(blank()); state.settings.onboarded = true; state.settings.autoEnhance = false;
       n = blankNote('Họp'); state.notes.unshift(n);
-      Object.assign(rec, { active: true, noteId: n.id, mode: 'sample' });
+      beginRec(n, 'sample');
     });
-    afterEach(() => { Object.assign(rec, { active: false, noteId: null, mode: null }); });
+    afterEach(() => { if (rec.active) recStop({ silentReview: true }); });
 
-    it('các đoạn sau vẫn gửi vi; dừng ghi thì đổi sang en', () => {
+    it('các đoạn sau vẫn gửi vi, cả khi dừng ghi hay mở lại app; bản ghi mới gửi en', () => {
       changeUiLang('en');
-      expect(getLocale()).toBe('en'); expect(sent()).toBe('vi');
-      recStop({ silentReview: true });
-      expect(state.settings.language).toBe('en'); expect(state.settings.languageHeld).toBeUndefined();
+      expect(getLocale()).toBe('en'); expect(state.settings.language).toBe('en'); expect(sent(n)).toBe('vi');
+      recStop({ silentReview: true }); expect(sent(n)).toBe('vi');
+      replaceState(load()); expect(sent(state.notes.find(x => x.id === n.id))).toBe('vi');
+      const next = blankNote('Mới'); state.notes.unshift(next); beginRec(next, 'sample');
+      expect(sent(next)).toBe('en'); expect(sent(state.notes.find(x => x.id === n.id))).toBe('vi');
     });
-    it('dừng mà còn chờ chép lời: giữ vi tới khi có lời thoại, kể cả khi mở lại app', () => {
-      n.tsource = 'whisper-pending'; changeUiLang('en'); recStop({ silentReview: true });
-      expect(sent()).toBe('vi');
-      replaceState(load()); followUiLang(); expect(sent()).toBe('vi');
-      state.notes.find(x => x.id === n.id)!.tsource = 'whisper-local'; followUiLang();
-      expect(sent()).toBe('en');
+    it('Web Speech của trình duyệt bật lại sau khi tạm dừng: vẫn vi-VN', () => {
+      changeUiLang('en'); expect(speechLang(n)).toBe('vi-VN'); expect(speechLang()).toBe('en-US');
     });
-    it('lần lưu trong lúc đang ghi không làm đổi sớm', () => {
-      changeUiLang('en'); followUiLang(); expect(sent()).toBe('vi');
+    it('lời thoại quá ngắn để đoán: tóm tắt theo ngôn ngữ lúc ghi', () => {
+      changeUiLang('en'); expect(meetingLang({ transcript: [], raw: '', recLang: n.recLang })).toBe('vi');
     });
-    it('đã dừng, còn chờ chép lời, đổi giao diện thêm lần nữa: vẫn giữ', () => {
-      n.tsource = 'whisper-pending'; changeUiLang('en'); recStop({ silentReview: true });
-      changeUiLang('vi'); changeUiLang('en'); expect(sent()).toBe('vi');
+    it('lời thoại trực tiếp ghi xong: ghi chú ghi nhận tiếng Việt', async () => {
+      changeUiLang('en'); recStop({ silentReview: true });
+      n.tsource = 'whisper-pending'; n.transcript = [['me', 'Chào cả nhóm', 0]];
+      await liveDone(n, Promise.resolve({ ok: true, lines: 1 }));
+      expect(n.whisper).toMatchObject({ lang: 'vi', live: true });
     });
-    it('còn chờ chép lời mà bắt đầu bản ghi mới: bản mới theo ngôn ngữ mới', () => {
-      n.tsource = 'whisper-pending'; changeUiLang('en'); recStop({ silentReview: true });
-      followUiLang({ newRecording: true }); expect(sent()).toBe('en');
+    it('tự chọn ngôn ngữ cuộc họp trong lúc ghi: lựa chọn thắng', () => {
+      changeUiLang('en'); pick('en'); expect(sent(n)).toBe('en'); pick('auto'); expect(sent(n)).toBe('auto');
     });
-    it('đổi qua rồi đổi lại trong lúc ghi: vẫn vi', () => {
-      changeUiLang('en'); changeUiLang('vi'); recStop({ silentReview: true }); expect(state.settings).toMatchObject({ uiLang: 'vi', language: 'vi' });
+    it('ghi chú cũ chưa có recLang: theo Cài đặt', () => {
+      delete n.recLang; changeUiLang('en'); expect(sent(n)).toBe('en');
     });
-    it('tự chọn trong lúc còn hoãn: lựa chọn thắng', () => {
-      changeUiLang('en'); pick('auto'); recStop({ silentReview: true }); expect(state.settings.language).toBe('auto');
-    });
-    it('xoá ghi chú còn hoãn: đổi theo giao diện', () => {
-      n.tsource = 'whisper-pending'; changeUiLang('en'); recStop({ silentReview: true });
-      state.notes = []; followUiLang(); expect(state.settings.language).toBe('en');
+    it('câu ở ô Ngôn ngữ nói bản đang ghi vẫn dùng tiếng Việt, hết ghi thì thôi', () => {
+      const text = 'The current recording is still transcribed in Vietnamese.';
+      expect(renderSettings()).toContain('Ngôn ngữ cuộc họp cũng đổi theo');
+      changeUiLang('en'); expect(renderSettings()).toContain(text); expect(renderSettings()).not.toContain('The meeting language changes too');
+      changeUiLang('vi'); expect(renderSettings()).toContain('Ngôn ngữ cuộc họp cũng đổi theo');
+      changeUiLang('en'); recStop({ silentReview: true });
+      expect(renderSettings()).not.toContain(text); expect(renderSettings()).toContain('The meeting language changes too');
     });
   });
   it('giá trị lạ: không đổi gì', () => {
