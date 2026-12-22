@@ -59,6 +59,7 @@ export function openFromLast(n: Note, notes: Note[] = state.notes): OpenFromLast
 /**
  * Thêm việc còn mở của buổi trước vào cuối ghi chú tay của n, dưới mục "Từ lần trước". Chỉ một lần cho mỗi ghi chú
  * (Note.fromLast giữ id buổi trước): dừng rồi ghi tiếp, hay ghi lại, không thêm lần nữa. Ghi chú đã tóm tắt thì không thêm.
+ * Ô ghi chú tay là chữ thường: tiêu đề và gạch đầu dòng viết như khung mẫu, không dùng ký hiệu Markdown ## hay [ ] (#294).
  * Trả phần chữ đã nối vào n.raw ('' khi không thêm), để ô ghi chú đang mở nối đúng phần đó.
  */
 export function addFromLast(n: Note, notes: Note[] = state.notes): string {
@@ -67,8 +68,8 @@ export function addFromLast(n: Note, notes: Note[] = state.notes): string {
   if (!o) return '';
   const raw = n.raw || '';
   const gap = !raw.trim() ? '' : raw.endsWith('\n\n') ? '' : raw.endsWith('\n') ? '\n' : '\n\n';
-  const lines = o.items.map(({ action }) => `- [ ] ${action.text}${action.owner && action.owner !== 'me' ? ` (${whoName(o.prev, action.owner)})` : ''}`);
-  const add = `${gap}## ${t('data.lastTime.heading')}\n${lines.join('\n')}\n`;
+  const lines = o.items.map(({ action }) => `- ${action.text}${action.owner && action.owner !== 'me' ? ` (${whoName(o.prev, action.owner)})` : ''}`);
+  const add = `${gap}${t('data.lastTime.heading')}\n${lines.join('\n')}\n`;
   n.raw = raw + add;
   n.fromLast = o.prev.id;
   return add;
