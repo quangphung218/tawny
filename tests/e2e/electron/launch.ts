@@ -109,13 +109,20 @@ export async function launchApp(opts: LaunchOpts = {}): Promise<Launched> {
   return { app, page, userData, async close() { await closeApp(app, { userData }); removeTempDir(userData); } };
 }
 
+/** Mọi ghi chú trên đĩa, lời thoại đã parse: tawny.notes.load() trả lời thoại là chữ JSON của file (#290) */
+export function readNotes(page: Page): Promise<any[]> {
+  return page.evaluate(() => {
+    const r = (window as any).tawny.notes.load();
+    return r.kind === 'ok' ? r.notes.map((n: any) => ({ ...n, transcript: JSON.parse(n.transcript) })) : [];
+  });
+}
 /** tawny-v1 kèm ghi chú. Bản desktop giữ ghi chú thành file trong userData/notes/ (#160, electron/notes-store.ts); tawny-v1 chỉ còn
     cài đặt, mẫu, thư mục. Đọc kho qua cầu nối của preload như lúc app mở. */
 export function readStore(page: Page): Promise<any> {
   return page.evaluate(k => {
     const s = JSON.parse(localStorage.getItem(k) as string);
     const r = (window as any).tawny.notes.load();
-    s.notes = r.kind === 'ok' ? r.notes : (s.notes || []);
+    s.notes = r.kind === 'ok' ? r.notes.map((n: any) => ({ ...n, transcript: JSON.parse(n.transcript) })) : (s.notes || []);
     delete s.notesStore;
     return s;
   }, STORE_KEY);

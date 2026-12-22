@@ -8,6 +8,7 @@ import { replaceState, state } from '../../src/core/state';
 import { notesDiskCleared, notesOnFiles, stopNoteFiles, takeBatch, useNoteFiles } from '../../src/data/notes-store';
 import { announceStoreIssue, flushSave, save, SAVE_IDLE_MS, saved, saveResult, saveSoon } from '../../src/data/save';
 import { blank, DRAFT_KEY, load, PREMIGRATE_KEY, STORE_KEY, storeIssue } from '../../src/data/store';
+import { DATA_VERSION } from '../../src/data/migrate';
 import type { Note } from '../../src/data/types';
 
 /* #160: bản desktop giữ ghi chú thành file trong userData/notes/ (electron/notes-store.ts), localStorage `tawny-v1` chỉ còn cài đặt.
@@ -31,6 +32,8 @@ function installBridge() {
     },
   };
 }
+/** Kho đọc qua tiến trình chính, lời thoại (chữ JSON nguyên văn trong file, #290) đã parse */
+const loaded = () => { const r = store.load(); return r.kind === 'ok' ? r.notes.map(n => ({ ...n, transcript: JSON.parse(n.transcript) as any[] })) : []; };
 const note = (id: string, title: string, lines: [string, string, number][] = []): Note => ({ ...(blank() as any), id, title, date: '2026-12-01', start: '09:00', end: '10:00', calendar: false, attendees: ['me'], folder: '', tags: [], template: 'general', raw: '', transcript: lines, enhanced: null, duration: 60 } as Note);
 const oldStore = (notes: Note[]) => JSON.stringify({ ...blank(), notes, schemaVersion: 9 });
 const dir = () => path.join(ud, NOTES_DIR);
@@ -49,10 +52,8 @@ describe('electron/notes-store: file trên đĩa', () => {
   it('ghi rồi đọc lại: thứ tự, meta và lời thoại tách file; id chỉ khác hoa thường là hai file', () => {
     store.write({ put: [{ id: 'Ab', meta: { id: 'Ab', title: 'Hoa' }, transcript: [['me', 'một', 1]] }, { id: 'ab', meta: { id: 'ab', title: 'thường' }, transcript: [] }], del: [], order: ['ab', 'Ab'] });
     expect(files()).toEqual(['^ab.json', '^ab.t.json', 'ab.json', 'ab.t.json', 'index.json']);
-    const r = store.load();
-    expect(r.kind).toBe('ok');
-    if (r.kind !== 'ok') return;
-    expect(r.notes.map(n => [n.id, n.title, (n.transcript as unknown[]).length])).toEqual([['ab', 'thường', 0], ['Ab', 'Hoa', 1]]);
+    expect(store.load().kind).toBe('ok');
+    expect(loaded().map((n: any) => [n.id, n.title, n.transcript.length])).toEqual([['ab', 'thường', 0], ['Ab', 'Hoa', 1]]);
     expect(fileId('Ab')).toBe('^ab');
   });
 
@@ -100,8 +101,24 @@ describe('electron/notes-store: file trên đĩa', () => {
   it('thiếu file meta của id trong index: bỏ id đó; thiếu file lời thoại: lời thoại rỗng', () => {
     store.write({ put: [{ id: 'n1', meta: { id: 'n1', title: 'A' }, transcript: [['me', 'x', 0]] }, { id: 'n2', meta: { id: 'n2', title: 'B' }, transcript: [['me', 'y', 0]] }], del: [], order: ['n1', 'n2'] });
     rmSync(path.join(dir(), 'n1.json')); rmSync(path.join(dir(), 'n2.t.json'));
+    expect(loaded().map(n => [n.id, n.transcript.length])).toEqual([['n2', 0]]);
+  });
+
+  it('lời thoại trả về nguyên văn chữ trong file, không parse ở tiến trình chính (#290)', () => {
+    store.write({ put: [{ id: 'n1', meta: { id: 'n1', title: 'A' }, transcript: [['me', 'x', 0]] }], del: [], order: ['n1'] });
+    const text = '[ ["me", "cách  viết khác", 1.50] ]\n';
+    writeFileSync(path.join(dir(), 'n1.t.json'), text);
     const r = store.load();
-    expect(r.kind === 'ok' && r.notes.map(n => [n.id, (n.transcript as unknown[]).length])).toEqual([['n2', 0]]);
+    expect(r.kind === 'ok' && r.notes[0].transcript).toBe(text);
+  });
+
+  it('có file cần dọn mà một file lời thoại hỏng: báo lỗi, không xoá file nào', () => {
+    store.write({ put: [{ id: 'n1', meta: { id: 'n1', title: 'A' }, transcript: [['me', 'x', 0]] }, { id: 'n2', meta: { id: 'n2', title: 'B' }, transcript: [['me', 'y', 0]] }], del: [], order: ['n1', 'n2'] });
+    writeFileSync(path.join(dir(), 'n1.t.json'), '[["me", "dở');
+    writeFileSync(path.join(dir(), 'n2.json'), '{"id":"khác"}');   // n2 bị bỏ khỏi danh sách: lời thoại của nó thành file cần dọn
+    const before = files();
+    expect(store.load().kind).toBe('error');
+    expect(files()).toEqual(before);
   });
 
   it('"không có kho" khác "kho rỗng" khác "đọc lỗi"', () => {
@@ -226,7 +243,7 @@ describe('renderer: lưu theo từng ghi chú', () => {
     expect(mem.has(DRAFT_KEY)).toBe(false);
   });
   // Reviewer 🔴1: đang gõ ghi chú A (saveSoon hẹn lưu gộp, dirtyIds = {A}) thì kết quả họp của ghi chú B phải tới đĩa.
-  const transcriptOf = (id: string) => { const r = store.load(); return r.kind === 'ok' ? r.notes.find(n => n.id === id)!.transcript : null; };
+  const transcriptOf = (id: string) => loaded().find(n => n.id === id)!.transcript;
   const metaOf = (id: string) => JSON.parse(readFileSync(path.join(dir(), `${id}.json`), 'utf8'));
   function typing(text: string) { state.notes[0].raw = text; saveSoon({ id: 'n1', field: 'raw', value: text }); }
   it('whisper xong ghi chú B trong lúc gõ ghi chú A: saveResult() ghi lời thoại B, saved() true', async () => {
@@ -413,6 +430,75 @@ describe('mở app: tawny-v1 × kho trên đĩa', () => {
     expect(save()).toBe(false);
     expect(readFileSync(path.join(dir(), 'index.json'), 'utf8')).toBe('hỏng');
   });
+
+  describe('bản đã gửi lấy từ ghi chú vừa đọc (#289) và lời thoại parse một lần (#290)', () => {
+    const TWO = [note('d1', 'Một', [['me', 'dòng một', 0], ['minh', 'dòng hai', 4]]), note('d2', 'Hai', [['me', 'giữ nguyên', 0]])];
+    const bytes = () => Object.fromEntries(files().map(f => [f, readFileSync(path.join(dir(), f), 'utf8')]));
+    function open() {
+      store.importAll(clone(TWO), '');
+      mem.set(STORE_KEY, JSON.stringify({ ...blank(), notes: undefined, notesStore: 'files', schemaVersion: DATA_VERSION }));
+      const s = load(); replaceState(s); return s;
+    }
+    it('mở xong không sửa gì: không gửi lô nào, file không đổi một byte', () => {
+      store.importAll(clone(TWO), ''); const before = bytes(); store.wipe();
+      const s = open();
+      expect(s.notes.map(n => n.transcript)).toEqual(TWO.map(n => n.transcript));
+      expect(takeBatch(s.notes)).toBeNull();
+      expect(writes).toBe(0);
+      expect(bytes()).toEqual(before);
+    });
+    it('sửa tại chỗ tiêu đề và một dòng lời thoại sau khi mở: lô có đúng ghi chú đó', () => {
+      const s = open();
+      s.notes[0].title = 'Một đã đổi';
+      (s.notes[0].transcript[1] as any)[1] = 'dòng hai đã sửa';
+      const b = takeBatch(s.notes)!;
+      expect(b.put).toEqual([{ id: 'd1', meta: expect.objectContaining({ id: 'd1', title: 'Một đã đổi' }), transcript: [['me', 'dòng một', 0], ['minh', 'dòng hai đã sửa', 4]] }]);
+      expect(b.del).toEqual([]);
+    });
+    it('sửa sâu trong meta, thêm và bớt dòng lời thoại sau khi mở: đều được gửi', () => {
+      const s = open();
+      s.notes[0].attendees.push('lan');
+      s.notes[1].transcript.push(['me', 'thêm', 9]);
+      expect(takeBatch(s.notes)!.put.map(p => [p.id, 'meta' in p, 'transcript' in p])).toEqual([['d1', true, false], ['d2', false, true]]);
+      s.notes[0].transcript.pop();
+      expect(takeBatch(s.notes)!.put).toEqual([{ id: 'd1', transcript: [['me', 'dòng một', 0]] }]);
+    });
+    it('mở app không stringify lại lời thoại', () => {
+      const spy = vi.spyOn(JSON, 'stringify');
+      store.importAll(clone(TWO), '');
+      mem.set(STORE_KEY, JSON.stringify({ ...blank(), notes: undefined, notesStore: 'files', schemaVersion: DATA_VERSION }));
+      const res = store.load(); (window as any).tawny.notes.load = () => res;
+      spy.mockClear();
+      load();
+      expect(spy.mock.calls.filter(([v]) => Array.isArray((v as any)?.transcript))).toEqual([]);
+    });
+    for (const [name, text] of [['cắt dở', '[["me", "dở'], ['rỗng', '']]) {
+      it(`file lời thoại ${name}: kho bị khoá ghi, không file nào đổi`, () => {
+        store.importAll(clone(TWO), '');
+        writeFileSync(path.join(dir(), 'd1.t.json'), text);
+        const before = bytes();
+        mem.set(STORE_KEY, JSON.stringify({ ...blank(), notes: undefined, notesStore: 'files', schemaVersion: DATA_VERSION }));
+        const s = load(); replaceState(s);
+        expect(storeIssue).toEqual({ kind: 'blocked', key: 'files' });
+        expect(s.notes).toEqual([]);
+        expect(notesOnFiles()).toBe(false);
+        expect(save()).toBe(false);
+        expect(bytes()).toEqual(before);
+      });
+    }
+    for (const text of ['{"a":1}', 'null', '"chữ"', '7']) {
+      it(`file lời thoại là JSON không phải mảng (${text}): lời thoại rỗng, không ghi đè file lúc mở`, () => {
+        store.importAll(clone(TWO), '');
+        writeFileSync(path.join(dir(), 'd1.t.json'), text);
+        mem.set(STORE_KEY, JSON.stringify({ ...blank(), notes: undefined, notesStore: 'files', schemaVersion: DATA_VERSION }));
+        const s = load();
+        expect(storeIssue.kind).toBe('');
+        expect(s.notes.map(n => n.transcript)).toEqual([[], TWO[1].transcript]);
+        expect(takeBatch(s.notes)).toBeNull();
+        expect(readFileSync(path.join(dir(), 'd1.t.json'), 'utf8')).toBe(text);
+      });
+    }
+  });
 });
 
 describe('sao lưu → xoá toàn bộ → khôi phục với kho lớn (200 cuộc họp một giờ)', () => {
@@ -434,10 +520,10 @@ describe('sao lưu → xoá toàn bộ → khôi phục với kho lớn (200 cu�
     expect(store.load()).toMatchObject({ kind: 'ok', notes: [] });
     expect(restoreBackup(r.data)).toBe('saved');
     expect(await saved()).toBe(true);
-    const back = store.load();
-    expect(back.kind === 'ok' && back.notes.length).toBe(200);
-    expect(back.kind === 'ok' && (back.notes[199].transcript as unknown[]).length).toBe(900);
-    expect(back.kind === 'ok' && (back.notes[5].transcript as any[])[17][1]).toBe(`${LINE} (5-17)`);
+    const back = loaded();
+    expect(back).toHaveLength(200);
+    expect(back[199].transcript).toHaveLength(900);
+    expect(back[5].transcript[17][1]).toBe(`${LINE} (5-17)`);
     // Mở lại app từ đĩa: giống hệt
     stopNoteFiles();
     const s = load();

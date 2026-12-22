@@ -2,7 +2,7 @@ import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { expect, test, type ElectronApplication, type Page } from '@playwright/test';
-import { launchApp, STORE_KEY, type Launched, removeTempDir } from './launch';
+import { launchApp, readNotes, STORE_KEY, type Launched, removeTempDir } from './launch';
 
 /* Nhập video và lời thoại có sẵn (#164) trên bản desktop: Electron giải mã được H.264 + AAC (Chromium của Playwright thì không),
    nên phần video chỉ kiểm ở đây. Fixture trong fixtures/ (2 giây, 32×32, vài KB) tạo bằng:
@@ -35,7 +35,7 @@ test.beforeAll(async () => {
 test.afterAll(async () => { await run?.close(); });
 
 // #160: ghi chú nằm trong userData/notes/ ở bản desktop, đọc qua kho ghi chú chứ không qua localStorage
-const notes = () => page.evaluate(() => (window as any).tawny.notes.load().notes as any[]);
+const notes = () => readNotes(page);
 /** Chọn file như ô Tải file lên của app (pickAudioFile tạo input data-action="audio-import") */
 async function pick(name: string, mimeType: string, buffer: Buffer) {
   await page.goto(page.url().replace(/#.*$/, '#/home'));

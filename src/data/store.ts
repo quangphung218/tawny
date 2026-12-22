@@ -4,7 +4,7 @@ import { migrate } from './migrate';
 import { sendBatch, takeBatch, useNoteFiles } from './notes-store';
 import type { NotesLoad } from '../platform/bridge';
 import { builtinTemplates, makeNotes, sampleSet, usePeople } from './sample';
-import type { AppState, Settings } from './types';
+import type { AppState, Note, Settings } from './types';
 
 export const DEFAULT_SETTINGS: Settings = {
   // Dữ liệu prototype (tên người dùng mẫu tiếng Việt); blank() đặt tên và ngôn ngữ theo ngôn ngữ giao diện lúc tạo
@@ -91,11 +91,20 @@ function loadState(): AppState {
   return persist(migrate(fallback()), '');
 }
 
-function readDisk(): NotesLoad | null {
+/** Kho trên đĩa, lời thoại đã parse */
+type Disk = Exclude<NotesLoad, { kind: 'ok' }> | { kind: 'ok'; notes: Note[]; premigrate: boolean; dropped: number };
+/** Tiến trình chính trả lời thoại là chữ JSON của file (#290): parse ở đây, mỗi ghi chú một lần. Chữ hỏng thì cả kho là 'error' (không ghi đè);
+    JSON không phải mảng thì lời thoại rỗng. */
+function readDisk(): Disk | null {
   const nb = bridge()?.notes;
   if (!nb) return null;
-  try { const r = nb.load(); return r && typeof r === 'object' && typeof r.kind === 'string' ? r : { kind: 'error', message: 'Bad reply' }; }
-  catch (e) { return { kind: 'error', message: String(e) }; }
+  try {
+    const r = nb.load();
+    if (!r || typeof r !== 'object' || typeof r.kind !== 'string') return { kind: 'error', message: 'Bad reply' };
+    if (r.kind !== 'ok') return r;
+    for (const n of r.notes as any[]) { const t = JSON.parse(n.transcript); n.transcript = Array.isArray(t) ? t : []; }
+    return r as unknown as Disk;
+  } catch (e) { return { kind: 'error', message: String(e) }; }
 }
 /** tawny-v1 dạng rút gọn: ghi chú nằm trong file */
 const isSlim = (p: any) => !!p && typeof p === 'object' && p.notesStore === 'files';
@@ -112,7 +121,7 @@ function shell(p: any): AppState {
 }
 /** Đã có kho file: ghép cài đặt từ tawny-v1 với ghi chú trên đĩa. tawny-v1 dạng cũ (có notes) là do bản cũ của app hay dữ liệu
     ghi lại sau lần chuyển: không chuyển đè lên kho, chép chuỗi sang khoá `<STORE_KEY>-legacy-<thời điểm>` rồi báo. */
-function fromDisk(raw: string | null, p: any, disk: Extract<NotesLoad, { kind: 'ok' }>): AppState {
+function fromDisk(raw: string | null, p: any, disk: Extract<Disk, { kind: 'ok' }>): AppState {
   // App tắt sau khi chuyển xong, trước khi ghi tawny-v1 rút gọn: chuỗi cũ chính là bản đã giữ lúc chuyển, chỉ cần rút gọn
   const interrupted = raw !== null && !!p && typeof p === 'object' && Array.isArray(p.notes) && disk.premigrate && premigrateIs(raw);
   if (raw !== null && !interrupted && (!p || typeof p !== 'object' || Array.isArray(p.notes))) {
@@ -122,10 +131,11 @@ function fromDisk(raw: string | null, p: any, disk: Extract<NotesLoad, { kind: '
   const base = shell(p);
   let s: AppState;
   try { s = migrate({ ...base, notes: disk.notes }); } catch (e) { return blockedFiles(p); }
-  // Bản đã gửi là bản trên đĩa (trước nháp và migrate): thay đổi của nháp, migrate đi vào lô đầu
-  useNoteFiles(disk.notes.map((n: any) => JSON.parse(JSON.stringify(n))));
+  // Bản đã gửi là ghi chú vừa đọc, sau migrate (migrate sửa chính các object này), trước nháp: thay đổi của nháp đi vào lô đầu.
+  // Không cần chép sâu: snap() tự giữ meta dạng chuỗi và chép từng dòng lời thoại (#289)
+  useNoteFiles(disk.notes);
   applyDraft(s);
-  // Nháp còn lại từ lần crash và thay đổi của migrate ghi xuống đĩa ngay (như persist() của dạng cũ); ghi xong mới bỏ nháp
+  // Nháp còn lại từ lần crash ghi xuống đĩa ngay (như persist() của dạng cũ); ghi xong mới bỏ nháp
   const b = takeBatch(s.notes);
   if (!b) { try { localStorage.removeItem(DRAFT_KEY); } catch (e) { /* bỏ qua */ } }
   else sendBatch(b, true, ok => { if (ok) { try { localStorage.removeItem(DRAFT_KEY); } catch (e) { /* bỏ qua */ } } });

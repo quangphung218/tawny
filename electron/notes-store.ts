@@ -26,9 +26,11 @@ export type NoteRec = Record<string, unknown> & { id: string };
 /** Một lô ghi từ renderer. put: ghi chú đổi (meta là ghi chú bỏ transcript; transcript chỉ có khi lời thoại đổi);
     del: id bị xoá; order: danh sách id sau lô, theo thứ tự */
 export interface Batch { put: { id: string; meta?: NoteRec; transcript?: unknown[] }[]; del: string[]; order: string[] }
+/** Ghi chú trong kết quả load(): transcript là chữ JSON nguyên văn của file .t.json (#290). Renderer parse một lần (src/data/store.ts readDisk) */
+export type LoadedNote = NoteRec & { transcript: string };
 export type LoadResult =
   | { kind: 'none' }
-  | { kind: 'ok'; notes: NoteRec[]; premigrate: boolean; dropped: number }
+  | { kind: 'ok'; notes: LoadedNote[]; premigrate: boolean; dropped: number }
   | { kind: 'error'; message: string };
 
 export const fileId = (id: string) => id.replace(/[A-Z]/g, c => '^' + c.toLowerCase());
@@ -87,13 +89,15 @@ export function createNotesStore(userData: string) {
     for (const id of b.del) { if (b.order.includes(id)) continue; rmSync(metaFile(id), { force: true }); rmSync(txFile(id), { force: true }); }
   }
 
-  /** Xoá file không thuộc ghi chú nào trong index (ghi chú đã xoá mà app tắt trước khi xoá file) và file tmp còn lại */
-  function sweep(order: string[]) {
+  /** Xoá file không thuộc ghi chú nào trong index (ghi chú đã xoá mà app tắt trước khi xoá file) và file tmp còn lại.
+      Có file phải xoá thì parse thử lời thoại trước: một file hỏng là cả kho báo lỗi, khi đó không được xoá gì. */
+  function sweep(notes: LoadedNote[]) {
     const keep = new Set<string>([INDEX]);
-    for (const id of order) { keep.add(fileId(id) + '.json'); keep.add(fileId(id) + '.t.json'); }
+    for (const { id } of notes) { keep.add(fileId(id) + '.json'); keep.add(fileId(id) + '.t.json'); }
+    const extra = readdirSync(dir).filter(name => !keep.has(name));
+    if (extra.length) for (const n of notes) JSON.parse(n.transcript);
     let dropped = 0;
-    for (const name of readdirSync(dir)) {
-      if (keep.has(name)) continue;
+    for (const name of extra) {
       const p = f(name);
       let st; try { st = lstatSync(p); } catch { continue; }
       if (st.isDirectory()) continue;
@@ -112,7 +116,8 @@ export function createNotesStore(userData: string) {
   return {
     dir,
     /** Đọc cả kho lúc mở app (đồng bộ). Thư mục notes/ chưa có index.json: 'none' (chưa chuyển). Có mà đọc lỗi: 'error',
-        renderer không ghi đè. Ghi chú có trong index mà thiếu file .json thì bỏ (đếm vào dropped); thiếu .t.json là chưa có lời thoại. */
+        renderer không ghi đè. Ghi chú có trong index mà thiếu file .json thì bỏ (đếm vào dropped); thiếu .t.json là chưa có lời thoại.
+        Lời thoại trả nguyên chữ trong file: parse rồi clone hàng trăm nghìn dòng qua IPC làm chậm lúc mở (#290). */
     load(): LoadResult {
       try {
         dropTmpDirs();
@@ -127,7 +132,7 @@ export function createNotesStore(userData: string) {
         if (raw === null) return { kind: 'none' };
         const idx = JSON.parse(raw);
         if (!idx || !Array.isArray(idx.order) || !idx.order.every(isId)) return { kind: 'error', message: 'Bad index' };
-        const notes: NoteRec[] = []; const order: string[] = [];
+        const notes: LoadedNote[] = [];
         let dropped = 0;
         for (const id of idx.order as string[]) {
           const m = readPlain(metaFile(id));
@@ -135,11 +140,9 @@ export function createNotesStore(userData: string) {
           const meta = JSON.parse(m);
           if (!meta || typeof meta !== 'object' || meta.id !== id) { dropped++; continue; }
           const t = readPlain(txFile(id));
-          const transcript = t === null ? [] : JSON.parse(t);
-          notes.push({ ...meta, transcript: Array.isArray(transcript) ? transcript : [] });
-          order.push(id);
+          notes.push({ ...meta, transcript: t === null ? '[]' : t });
         }
-        dropped += sweep(order);
+        dropped += sweep(notes);
         let premigrate = false; try { premigrate = lstatSync(path.join(userData, PREMIGRATE_FILE)).isFile(); } catch { premigrate = false; }
         return { kind: 'ok', notes, premigrate, dropped };
       } catch (e) {

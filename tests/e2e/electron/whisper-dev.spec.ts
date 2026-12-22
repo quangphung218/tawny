@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { expect, test, type Page } from '@playwright/test';
 import { devWhisperEnv, readDevWhisper } from '../../../scripts/whisper-dev-env.mjs';
-import { launchApp, STORE_KEY, removeTempDir } from './launch';
+import { launchApp, readNotes, STORE_KEY, removeTempDir } from './launch';
 
 /* whisper.cpp thật từ npm run whisper:dev, đi đúng đường của npm run electron:dev: cùng biến môi trường (scripts/whisper-dev-env.mjs),
    tiến trình chính chạy whisper-server (electron/whisper.ts), Tải file lên (src/transcript/import.ts) rồi renderer đổi sang WAV 16 kHz
@@ -29,10 +29,7 @@ function noiseWav(file: string, seconds: number, amp: number) {
 }
 
 /** Ghi chú có file tải lên tên `name` trong dữ liệu đã lưu */
-const importedNote = (page: Page, name: string) => page.evaluate(([k, f]) => {
-  void k;
-  return (window as any).tawny.notes.load().notes.find((n: any) => n.audio && n.audio.name === f) || null;
-}, [STORE_KEY, name]);
+const importedNote = async (page: Page, name: string) => (await readNotes(page)).find(n => n.audio && n.audio.name === name) || null;
 
 test('whisper:dev → electron:dev: file tiếng Việt tải lên thành lời thoại whisper.cpp thật', async () => {
   test.skip(!linh, 'macOS chưa có giọng tiếng Việt Linh cho say');

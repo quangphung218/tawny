@@ -132,12 +132,14 @@ export async function pickFakeModel(page: Page) {
 export function settingsOf(page: Page) {
   return page.evaluate(k => JSON.parse(localStorage.getItem(k) as string).settings, STORE_KEY);
 }
-/** Ghi chú đã lưu. Bản desktop giữ ghi chú trong userData/notes/ (#160): đọc qua cầu nối; bản web: trong tawny-v1 */
+/** Ghi chú đã lưu. Bản desktop giữ ghi chú trong userData/notes/ (#160): đọc qua cầu nối, lời thoại
+    là chữ JSON của file nên phải parse (#290); bản web: trong tawny-v1 */
 export function noteOf(page: Page, id: string) {
   return page.evaluate(({ k, id }) => {
     const nb = (window as any).tawny?.notes;
     const notes = nb ? nb.load().notes : JSON.parse(localStorage.getItem(k) as string).notes;
-    return notes.find((n: any) => n.id === id);
+    const n = notes.find((x: any) => x.id === id);
+    return nb && n ? { ...n, transcript: JSON.parse(n.transcript) } : n;
   }, { k: STORE_KEY, id });
 }
 export function currentNoteId(page: Page) {

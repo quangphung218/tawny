@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { expect, test, type ElectronApplication, type Page } from '@playwright/test';
 import { FAKE_MEDIA_ARGS, noteOf, recordFromHome } from '../recording/helpers';
-import { launchApp, STORE_KEY, type Launched, removeTempDir } from './launch';
+import { launchApp, readNotes, STORE_KEY, type Launched, removeTempDir } from './launch';
 
 /* #61 Lời thoại trực tiếp được ưu tiên khi đang chép cả file ghi chú khác.
    whisper-server giả xử lý một request một lúc như whisper.cpp thật (FAKE_WHISPER_SERIAL=1), mỗi giây âm thanh tốn MS_PER_S mili giây.
@@ -50,10 +50,7 @@ async function burstMic(page: Page) {
   });
 }
 
-const importedNote = (page: Page, name: string) => page.evaluate(([k, f]) => {
-  void k;
-  return (window as any).tawny.notes.load().notes.find((n: any) => n.audio && n.audio.name === f) || null;
-}, [STORE_KEY, name]);
+const importedNote = async (page: Page, name: string) => (await readNotes(page)).find(n => n.audio && n.audio.name === name) || null;
 
 test.beforeAll(async () => {
   test.setTimeout(180_000);
