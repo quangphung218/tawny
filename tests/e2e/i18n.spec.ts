@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 
-/* i18n: cài mới hiện English với tên Tawny; Cài đặt › Language đổi sang Tiếng Việt thì Home, Cài đặt và trình soạn đổi
+/* i18n: cài mới theo ngôn ngữ của máy (#318; mặc định của Playwright là máy tiếng Anh, playwright.config.ts) với tên Tawny; Cài đặt › Language đổi sang Tiếng Việt thì Home, Cài đặt và trình soạn đổi
    ngay, <html lang> đổi theo, mở lại app vẫn giữ lựa chọn. Đổi ngôn ngữ ở màn Cài đặt không làm mất chữ đang gõ. */
 
 const STORE_KEY = 'tawny-v1';
@@ -75,4 +75,57 @@ test('đổi Language không làm mất chữ đang gõ ở Tên hiển thị v�
   await expect(page.locator('#settings-title')).toHaveText('Cài đặt');
   await expect(page.locator('#acc-name')).toHaveValue('Chưa lưu tên');
   await expect(page.locator('#consent-text')).toHaveValue('Câu thông báo đang gõ dở');
+});
+
+const langs = (page: Page) => page.evaluate(k => { const s = JSON.parse(localStorage.getItem(k)!).settings; return [s.uiLang, s.language]; }, STORE_KEY);
+
+test.describe('máy tiếng Việt (#318)', () => {
+  test.use({ locale: 'vi-VN' });
+
+  test('cài mới: màn chào tiếng Việt từ lần vẽ đầu, ngôn ngữ cuộc họp Tiếng Việt, dữ liệu mẫu tiếng Việt', async ({ page }) => {
+    // Ghi lại mọi tiêu đề màn chào và <html lang> từng có, kể cả khung hình đầu: không được nháy tiếng Anh rồi mới đổi
+    await page.addInitScript(() => {
+      const w = window as any; w.__seen = [];
+      const note = (v: string | null | undefined) => { if (v && !w.__seen.includes(v)) w.__seen.push(v); };
+      new MutationObserver(() => {
+        const h = document.querySelector('#ob-title'); if (h) { note(h.textContent); note(document.documentElement.lang); }
+      }).observe(document, { childList: true, subtree: true, characterData: true, attributes: true });
+    });
+    await page.goto('/');
+    await expect(page.locator('#ob-title')).toHaveText('Chào bạn, mình là Tawny');
+    await expect(page.locator('[data-action="ob-finish"]')).toContainText('Bắt đầu dùng Tawny');
+    expect(await page.evaluate(() => (window as any).__seen)).toEqual(['Chào bạn, mình là Tawny', 'vi']);
+    expect(await langs(page)).toEqual(['vi', 'vi']);
+    await page.locator('[data-action="ob-finish"]').click();
+    await expect(page.locator('#home-title')).toContainText(/^Chào buổi/);
+    await page.goto('/#/settings');
+    await expect(page.locator('select#lang-select')).toHaveValue('vi');
+    await page.goto('/#/note/n-standup-0210');
+    await expect(page.locator('#note-title-input')).not.toHaveValue('Product team standup');
+    expect(await langs(page)).toEqual(['vi', 'vi']);
+  });
+
+  test('dữ liệu đã có bằng English: mở lại vẫn English, ngôn ngữ cuộc họp giữ nguyên', async ({ page }) => {
+    await freshOnboarded(page, '#/settings');
+    await page.evaluate(k => { const s = JSON.parse(localStorage.getItem(k)!); s.settings.uiLang = 'en'; s.settings.language = 'en'; delete s.settings.languageFollowsUi; localStorage.setItem(k, JSON.stringify(s)); }, STORE_KEY);
+    await page.reload();
+    await expect(page.locator('#settings-title')).toHaveText('Settings');
+    await expect(page.locator('html')).toHaveAttribute('lang', 'en');
+    expect(await langs(page)).toEqual(['en', 'en']);
+  });
+});
+
+test('#318 đổi Language: ngôn ngữ cuộc họp đổi theo khi chưa tự chọn, giữ khi đã chọn Tự nhận diện', async ({ page }) => {
+  await freshOnboarded(page, '#/settings');
+  const ui = page.locator('#ui-lang-select'); const meeting = page.locator('select#lang-select');
+  await expect(meeting).toHaveValue('en');
+  await ui.selectOption('vi');
+  await expect(meeting).toHaveValue('vi');
+  expect(await langs(page)).toEqual(['vi', 'vi']);
+
+  await meeting.selectOption('auto');
+  await ui.selectOption('en');
+  await expect(page.locator('#settings-title')).toHaveText('Settings');
+  await expect(meeting).toHaveValue('auto');
+  expect(await langs(page)).toEqual(['en', 'auto']);
 });

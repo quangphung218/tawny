@@ -1,13 +1,13 @@
 import { expect, test, type Browser, type Page } from '@playwright/test';
 
 // Luồng người mới (#190): màn chào một bước, dải dữ liệu mẫu một dòng, xoá mẫu và trạng thái rỗng. Không còn thẻ Bắt đầu 3 bước.
-// Mở trang như parity.spec.ts: giờ cố định, vi-VN, giảm chuyển động, mỗi test một context sạch.
+// Mở trang như parity.spec.ts: giờ cố định, máy tiếng Anh (en-US), giảm chuyển động, mỗi test một context sạch.
 const STORE_KEY = 'tawny-v1';
 const NOW = new Date('2026-10-02T13:45:00');
 
 async function openPage(browser: Browser, viewport = { width: 1280, height: 800 }) {
   const ctx = await browser.newContext({
-    viewport, deviceScaleFactor: 1, reducedMotion: 'reduce', timezoneId: 'Asia/Ho_Chi_Minh', locale: 'vi-VN',
+    viewport, deviceScaleFactor: 1, reducedMotion: 'reduce', timezoneId: 'Asia/Ho_Chi_Minh', locale: 'en-US',
   });
   // Như parity: SpeechRecognition.available làm renderer Chromium headless crash.
   await ctx.addInitScript(() => {

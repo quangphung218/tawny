@@ -72,7 +72,7 @@ export function renderSettings() {
       <div class="od-stack" style="--od-gap:24px">
         <section class="card settings-section" id="s-general"><h2>${icon('user')}${t('settings.nav.general')}</h2>
           <form class="od-stack" data-form="account" novalidate style="--od-gap:12px"><div class="field" data-field="name"><label for="acc-name">${t('settings.account.nameLabel')}<span class="req" aria-hidden="true">*</span></label><input class="input" id="acc-name" name="name" value="${esc(s.name)}" required><span class="error">${icon('alert', 'icon icon-sm')}<span>${t('settings.account.nameMissing')}</span></span></div><div><button class="btn btn-sm" type="submit">${icon('check', 'icon icon-sm')}${t('settings.account.saveName')}</button></div></form>
-          ${row(t('settings.uiLang.title'), t('settings.uiLang.hint'), sel('ui-lang-select', 'uiLang', t('settings.uiLang.title'), LOCALES.map(l => [l, LANGUAGE_NAMES[l]]), getLocale()))}
+          ${row(t('settings.uiLang.title'), t(s.languageFollowsUi ? 'settings.uiLang.hintFollows' : 'settings.uiLang.hint'), sel('ui-lang-select', 'uiLang', t('settings.uiLang.title'), LOCALES.map(l => [l, LANGUAGE_NAMES[l]]), getLocale()))}
           ${row(t('settings.theme.title'), t('settings.theme.hint'), `<label class="sr-only" for="theme-select">${t('settings.theme.title')}</label><select class="input select-inline" id="theme-select" data-action="setting-select" data-key="theme">${opt('system', t('settings.theme.system'), s.theme)}${opt('light', t('settings.theme.light'), s.theme)}${opt('dark', t('settings.theme.dark'), s.theme)}</select>`)}
           ${paperPickHtml(notePaper(s.notePaper))}
         </section>

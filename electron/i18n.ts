@@ -6,7 +6,8 @@ import { vi } from './i18n/vi.js';
 
 /* Ngôn ngữ giao diện của tiến trình chính: menu menubar, hộp thoại, thông báo lỗi gửi về renderer.
    Renderer báo ngôn ngữ qua tawny:set-locale (main.ts) lúc khởi động và mỗi lần đổi; giá trị lưu ở userData/ui-locale.json
-   để hộp thoại hiện trước khi renderer báo (crash lúc mở app) vẫn đúng ngôn ngữ. Thiếu file hay giá trị lạ thì English.
+   để hộp thoại hiện trước khi renderer báo (crash lúc mở app) vẫn đúng ngôn ngữ. Thiếu file (lần mở đầu) hay giá trị lạ thì
+   theo ngôn ngữ của máy (#318), cùng luật với systemLocale() ở src/i18n/index.ts.
    File đọc lười lần đầu cần, mọi chỗ gọi app bọc try: test không có Electron (trayModel, shortcut) vẫn import được. */
 
 export type MainLocale = 'en' | 'vi';
@@ -33,9 +34,14 @@ function readStored(): MainLocale | null {
   try { const v = JSON.parse(readFileSync(f, 'utf8'))?.locale; return isMainLocale(v) ? v : null; } catch { return null; }
 }
 
+/** Máy tiếng Việt thì Tiếng Việt, máy khác thì English; null khi app chưa ready (app.getLocale() trả rỗng) */
+function systemLocale(): MainLocale | null {
+  try { const l = app.getLocale(); return l ? (/^vi(-|$)/i.test(l) ? 'vi' : 'en') : null; } catch { return null; }
+}
+
 export function getMainLocale(): MainLocale {
-  if (current === null) { stored = readStored(); current = stored ?? 'en'; }
-  return current;
+  if (current === null) { stored = readStored(); current = stored ?? systemLocale(); }
+  return current ?? 'en';
 }
 
 /** Renderer báo ngôn ngữ: giá trị lạ thì bỏ qua. Lưu file nếu khác giá trị đã lưu; đổi thì báo các nơi đăng ký */
@@ -45,7 +51,7 @@ export function setMainLocale(l: unknown): boolean {
   current = l;
   if (stored !== l) {
     const f = localeFile();
-    if (f) try { writeFileSync(f, JSON.stringify({ locale: l })); stored = l; } catch { /* không ghi được thì lần mở sau về English */ }
+    if (f) try { writeFileSync(f, JSON.stringify({ locale: l })); stored = l; } catch { /* không ghi được thì lần mở sau theo ngôn ngữ của máy */ }
   }
   if (changed) listeners.forEach(fn => fn(l));
   return changed;

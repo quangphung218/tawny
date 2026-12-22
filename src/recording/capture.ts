@@ -4,6 +4,7 @@ import { recCfg } from '../config/recording';
 import { nowMinutes, todayISO } from '../core/clock';
 import { $$, esc, setText } from '../core/dom';
 import { fmtTimer } from '../core/format';
+import { followUiLang } from '../core/locale';
 import { rec, state } from '../core/state';
 import { toast } from '../core/toast';
 import { enhance } from '../ai/summary';
@@ -125,6 +126,7 @@ export async function startCapture(n, micStream) {
   try { await capture(n, micStream); } finally { rec.starting = false; settleDraft(); }
 }
 async function capture(n, micStream) {
+  followUiLang({ newRecording: true });
   const c = recCfg(); let disp = null; let sys: SysAudioSession | null = null; let recStream = micStream;
   // Nguồn cho lời thoại trực tiếp (#61): đồ thị trộn 2 kênh (micro, máy) hoặc chỉ micro
   let tapSrc: AudioNode | null = null; let tapStereo = false;
@@ -356,6 +358,7 @@ export function recStop(opts: Record<string, any> = {}) {
   autoShotRecStopped();
   clearInterval(rec.timer); clearTimeout(rec.lineTimer); speechStop(); cancelAnimationFrame(media.raf);
   Object.assign(rec, { active: false, paused: false, noteId: null, seconds: 0, lineIdx: 0, mode: null, micWarn: '' });
+  followUiLang();
   const next = () => {
     if (n && mode === 'real' && n.audio) { if (opts.silentReview) return; if (state.settings.autoEnhance) autoProcess(n); else reviewModal(n); return; }
     if (n && (n.raw.trim() || n.transcript.length) && state.settings.autoEnhance) enhance(n.id, { auto: true });

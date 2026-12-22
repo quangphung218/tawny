@@ -2,6 +2,7 @@
 export default {
   'uiLang.title': 'Language',
   'uiLang.hint': 'For menus, buttons and messages',
+  'uiLang.hintFollows': 'For menus, buttons and messages. The meeting language changes too, until you choose one.',
 
   eyebrow: 'Customize',
   title: 'Settings',

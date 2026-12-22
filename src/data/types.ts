@@ -125,6 +125,11 @@ export interface Settings {
   name: string; language: 'vi' | 'en' | 'auto' | string;
   /** Ngôn ngữ giao diện (src/i18n). Thiếu (dữ liệu cũ) là English */
   uiLang?: 'en' | 'vi';
+  /** Người dùng chưa tự chọn ngôn ngữ cuộc họp: đổi ngôn ngữ giao diện thì `language` đổi theo (core/locale.ts, #318).
+      Thiếu là đã tự chọn, hoặc dữ liệu cũ không biết đã chọn hay chưa: giữ `language` */
+  languageFollowsUi?: boolean;
+  /** id ghi chú đang ghi lúc đổi ngôn ngữ giao diện: `language` giữ tới khi bản ghi đó có lời thoại (core/locale.ts followUiLang) */
+  languageHeld?: string;
   /** Ngôn ngữ của bộ dữ liệu mẫu tạo lúc cài (data/store fresh). Thiếu (dữ liệu cũ) là bộ tiếng Việt */
   sampleLang?: 'en' | 'vi';
   theme: 'system' | 'light' | 'dark' | string;
