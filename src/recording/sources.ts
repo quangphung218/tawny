@@ -1,7 +1,7 @@
 import { esc, icon } from '../core/dom';
 import { rec } from '../core/state';
 import { t } from '../i18n';
-import { canOpenSysAudio } from './sys-perm';
+import { canOpenSysAudio, canUseBoth } from './sys-perm';
 
 /* Nguồn của bản ghi đang chạy trên thanh ghi (#284, #285). rec.other (recording/capture.ts):
    ''     người dùng chọn Chỉ micro: một thanh mức âm
@@ -15,10 +15,16 @@ export const onlyYou = () => rec.other === 'off' || rec.other === 'wait' || rec.
 const lvl = (ch: 'mic' | 'sys') => `<span class="lvl" data-ch="${esc(ch)}" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span>`;
 const others = () => rec.other === 'on';
 
+/** Nút Bật. Nguồn đang là Chỉ micro thì cấp quyền thôi không đủ: phải đổi cả nguồn thu, nếu không bản ghi sau vẫn chỉ có micro */
+function turnOnHtml() {
+  const act = canUseBoth() ? 'sys-use-both' : canOpenSysAudio() ? 'sys-open-settings' : '';
+  if (!act) return '';
+  return `<button type="button" class="btn btn-sm" data-action="${esc(act)}" aria-label="${t(act === 'sys-use-both' ? 'recording.other.useBothLabel' : 'recording.other.turnOnLabel')}">${t('recording.other.turnOn')}</button>`;
+}
 /** Trong ghi chú. bar: nằm trên thanh; under: một hàng dưới thanh ở cửa sổ hẹp (CSS chọn một trong hai) */
 export function recSourcesHtml(where: 'bar' | 'under') {
   const solo = onlyYou();
-  return `<span class="rec-levels is-${esc(where)}"><span class="rec-meter is-mic">${lvl('mic')}${t('recording.other.you')}</span>${others() ? `<span class="rec-meter is-sys ${rec.otherWarn ? 'is-quiet' : ''}">${lvl('sys')}${t('recording.other.others')}</span>` : ''}${solo ? `<span class="badge badge-soon" role="status" data-only-you>${t('recording.other.onlyYou')}</span>${canOpenSysAudio() ? `<button type="button" class="btn btn-sm" data-action="sys-open-settings" aria-label="${t('recording.other.turnOnLabel')}">${t('recording.other.turnOn')}</button>` : ''}` : ''}</span>`;
+  return `<span class="rec-levels is-${esc(where)}"><span class="rec-meter is-mic">${lvl('mic')}${t('recording.other.you')}</span>${others() ? `<span class="rec-meter is-sys ${rec.otherWarn ? 'is-quiet' : ''}">${lvl('sys')}${t('recording.other.others')}</span>` : ''}${solo ? `<span class="badge badge-soon" role="status" data-only-you>${t('recording.other.onlyYou')}</span>${turnOnHtml()}` : ''}</span>`;
 }
 /** Thanh nổi ở màn khác: hai thanh mức âm không nhãn, chữ "Chỉ ghi giọng bạn" cạnh đồng hồ */
 export function recbarLevelsHtml() { return lvl('mic') + (others() ? lvl('sys') : ''); }

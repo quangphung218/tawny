@@ -129,6 +129,8 @@ const vi: AreaShape<'recording'> = {
   'other.onlyYou': 'Chỉ ghi giọng bạn',
   'other.turnOn': 'Bật',
   'other.turnOnLabel': 'Bật quyền âm thanh hệ thống',
+  'other.useBothLabel': 'Ghi cả giọng người khác từ bản ghi sau',
+  'other.nextRec': 'Từ bản ghi sau, Tawny ghi cả giọng người khác.',
   'other.silent': 'Chưa nghe thấy người khác trong 1 phút. Kiểm tra loa hoặc app họp.',
   'other.noteLine': 'Bản ghi này chỉ có giọng bạn.',
   'sheet.title': 'Ghi cả giọng người khác',

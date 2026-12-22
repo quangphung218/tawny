@@ -205,9 +205,13 @@ function sysAudioRowHtml(row, id: string) {
   return row(t('settings.sysAudio.title'), t('settings.sysAudio.hint'), `<span class="od-row" id="${esc(id)}" data-probe style="--od-gap:8px">${sysBadge()}${open}</span>`);
 }
 /** Hàng Micro: macOS chưa hỏi hay đã chặn thì "Chưa bật" (micPermState ở bản desktop luôn là đã cho phép) */
-async function micOn(st: string) {
+async function micStatusHtml(st: string) {
   const os = await bridge()?.micAccess?.().catch(() => 'unknown');
-  return st === 'granted' && os !== 'not-determined' && os !== 'denied' && os !== 'restricted';
+  const blocked = os === 'denied' || os === 'restricted';
+  const on = st === 'granted' && os !== 'not-determined' && !blocked;
+  const btn = on ? '' : blocked && bridge()?.openMicSettings ? `<button class="btn btn-sm" data-action="mic-open-privacy">${icon('settings', 'icon icon-sm')}${t('recording.sheet.open')}</button>`
+    : os === 'not-determined' ? `<button class="btn btn-sm" data-action="perm-ask">${t('common.allow')}</button>` : '';
+  return `<span class="od-row" style="--od-gap:8px"><span class="badge ${on ? 'badge-done' : 'badge-soon'}">${t(on ? 'settings.badge.on' : 'settings.badge.notOn')}</span>${btn}</span>`;
 }
 
 /* Bản desktop: phím tắt toàn cục bắt đầu/dừng ghi (src/desktop/shortcut.ts, electron/shortcut.ts), dùng được cả khi app ở nền */
@@ -230,7 +234,7 @@ export function shortcutsModal() { openModal({ title: t('settings.nav.shortcuts'
 export async function refreshPermUI() {
   const st = await micPermState();
   const box = $('#perm-status'); if (box) setHtml(box, permBadge(st));
-  const on = $('#mic-status'); if (on) { const ok = await micOn(st); setHtml(on, `<span class="badge ${ok ? 'badge-done' : 'badge-soon'}">${t(ok ? 'settings.badge.on' : 'settings.badge.notOn')}</span>`); }
+  const on = $('#mic-status'); if (on) setHtml(on, await micStatusHtml(st));
   const ask = $('#perm-ask'); if (ask) ask.hidden = st === 'granted' || st === 'unsupported' || st === 'denied';
   const help = $('#perm-help'); if (help) { help.hidden = !(st === 'denied' || st === 'unsupported'); const g = help.querySelector('[data-guide]'); if (g) g.textContent = st !== 'unsupported' ? browserGuide() : isDesktop() ? t('settings.perms.unsupportedDesktop') : t('settings.perms.unsupportedWeb'); }
   const sel = $('#mic-select'); if (sel) { await listMics(); setHtml(sel, micOptions(recCfg().micId)); }

@@ -5,7 +5,7 @@ import { fresh } from '../../src/data/store';
 import { onClick } from '../../src/events/click';
 import { render } from '../../src/router';
 import { sysProbe } from '../../src/recording/sys-perm';
-import { fillPermPanel } from '../../src/screens/settings';
+import { fillPermPanel, refreshPermUI } from '../../src/screens/settings';
 
 /* Cài đặt, hàng "Âm thanh máy" ở mục Ghi âm và ở Nâng cao › Quyền của app (#284): badge theo sysAudio.probe(), nhớ kết quả rồi vẽ lại bằng morph. */
 type Probe = { ok: true; permission?: 'granted' | 'prompt' } | { ok: false; kind: 'missing' | 'permission' | 'unsupported' | 'nodata' | 'error' };
@@ -28,7 +28,7 @@ beforeEach(() => {
   Object.assign(sysProbe, { res: null, at: 0, pending: null });
   withDisplayMedia();
 });
-afterEach(() => { delete (window as any).tawny; delete (navigator as any).mediaDevices; history.replaceState(null, '', '#/'); });
+afterEach(() => { delete (window as any).tawny; delete (navigator as any).mediaDevices; delete (navigator as any).permissions; delete (window as any).MediaRecorder; delete (window as any).isSecureContext; history.replaceState(null, '', '#/'); });
 
 describe('desktop có tawny-helper: badge theo probe', () => {
   it.each([
@@ -77,6 +77,19 @@ describe('desktop có tawny-helper: badge theo probe', () => {
     const src = $('#s-audio .settings-row')!;
     expect(src.textContent).toContain('Select Microphone only for in-person meetings without a meeting app.');
     expect([...src.querySelectorAll('#source-select option')].map(o => o.textContent)).toEqual(['Microphone only', 'Microphone and system audio']);
+  });
+
+  it.each([
+    ['denied', 'Not on', 'mic-open-privacy'], ['restricted', 'Not on', 'mic-open-privacy'], ['not-determined', 'Not on', 'perm-ask'], ['granted', 'On', null],
+  ])('hàng Micro khi macOS trả %s: badge %s, nút %s', async (os, text, action) => {
+    desktop(async () => ({ ok: true, permission: 'granted' }));
+    Object.assign(navigator.mediaDevices, { getUserMedia: async () => null });
+    Object.assign(window, { MediaRecorder: class {} }); Object.defineProperty(window, 'isSecureContext', { configurable: true, value: true });
+    Object.defineProperty(navigator, 'permissions', { configurable: true, value: { query: async () => ({ state: 'granted' }) } });
+    Object.assign((window as any).tawny, { micAccess: async () => os, openMicSettings: async () => true });
+    await openSettings(); await refreshPermUI();
+    expect(badge('#mic-status')).toBe(text);
+    expect($('#mic-status button')?.dataset.action ?? null).toBe(action);
   });
 
   it('chưa có kết quả: Đang kiểm tra, xong thì morph cập nhật đúng node', async () => {

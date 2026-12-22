@@ -214,7 +214,7 @@ The line under the notice shows the default quality, storage, transcript engine 
 - **Ask**, **Export**, **Template** and **Summarize** are hidden during a recording. They come back when you stop.
 - You can go to other screens. The recording bar at the bottom has **Back** and **Stop**.
 - **You** and **Others** show the sound level of each side. If **Others** has no sound for 1 minute, Tawny tells you one time. Check the speaker or the meeting app.
-- **Only your voice is recorded** (*Chỉ ghi giọng bạn*) shows when Tawny cannot record the other people. If **Turn on** (*Bật*) shows, click it to open the permission. The change applies to the next recording.
+- **Only your voice is recorded** (*Chỉ ghi giọng bạn*) shows when Tawny cannot record the other people. If **Turn on** (*Bật*) shows, click it. Tawny changes the source, and opens the permission if necessary. The change applies to the next recording.
 - If system audio stops during a recording, Tawny continues to record your microphone.
 - If you close the window (red button or ⌘W), the app only hides it. The recording continues. To show the window again, use the Dock or the menu bar.
 - ⌘Q quits the app. During a recording, the app asks first.

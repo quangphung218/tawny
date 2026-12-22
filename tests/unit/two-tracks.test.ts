@@ -306,10 +306,19 @@ describe('nguồn Chỉ micro và hệ điều hành khác', () => {
     recCfg().source = 'mic'; meet.apps.add('Zoom'); await record();
     expect(solo()).toBe('Only your voice is recorded'); expect($('#view .rec-levels [data-action="sys-open-settings"]')).toBeNull();
   });
+  it.each([['chưa có quyền', DENIED, 1], ['đã có quyền', GRANTED, 0]] as const)('Chỉ micro, app họp đang mở, bấm Bật (%s): đổi nguồn thu, bản ghi sau có hai kênh', async (_n, p, opened) => {
+    recCfg().source = 'mic'; meet.apps.add('Zoom'); perm = p; await record();
+    click('#view .rec-levels.is-bar [data-action="sys-use-both"]'); await tick(2100);
+    expect(recCfg().source).toBe('mic-tab'); expect((window as any).tawny.openSysAudioSettings).toHaveBeenCalledTimes(opened);
+    expect(rec.other).toBe('off'); expect($('#view [data-action="sys-use-both"]')).toBeNull();
+    recStop({ silentReview: true }); await tick(10);
+    perm = GRANTED; const n = await record(); expect(rec.other).toBe('on'); expect(chips()).toEqual(['You', 'Others']);
+    recStop({ silentReview: true }); await tick(10); expect(n.audio.channels).toBe('mic+system');
+  });
   it('Linux: báo chỉ ghi giọng bạn, không có nút Bật, không có tờ', async () => {
     desktop('linux'); recCfg().source = 'mic'; const n = await record();
     expect(modalTitle()).toBeNull(); expect(solo()).toBe('Only your voice is recorded');
-    expect($('#view .rec-levels [data-action="sys-open-settings"]')).toBeNull();
+    expect($('#view .rec-levels [data-action]')).toBeNull();
     recStop({ silentReview: true }); await tick(10); expect(n.audio.micOnly).toBe(true);
   });
   it('Windows: không hiện tờ dù không có helper', async () => {

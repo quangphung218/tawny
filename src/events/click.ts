@@ -41,7 +41,7 @@ import { addMark, recNow } from '../recording/live';
 import { pre, preStop } from '../recording/precheck';
 import { recoverSave, recovery } from '../recording/recovery';
 import { micTestToggle } from '../recording/sound-test';
-import { openSysAudioAccess, refreshSysPerm, sysSheetGo } from '../recording/sys-perm';
+import { openSysAudioAccess, refreshSysPerm, sysSheetGo, useBothSources } from '../recording/sys-perm';
 import { reviewSave, speakersModal, speakersSave } from '../recording/review';
 import { addVocab, closeFindBar, findStep, newSpeakerModal, openFindBar, replaceAll, replaceOne, setSpeaker, speakerMenu, startEdit } from '../transcript/edit';
 import { go, render, route } from '../router';
@@ -302,6 +302,7 @@ export function onClick(e) {
     case 'mic-open-privacy': openMicPrivacy(); break;
     case 'mic-open-sound': openSoundSettings(); break;
     case 'sys-open-settings': openSysAudioAccess(); break;
+    case 'sys-use-both': void useBothSources(); break;
     case 'sys-sheet-mic': sysSheetGo(true); break;
     case 'sys-sheet-start': sysSheetGo(false); break;
     case 'other-warn-close': otherWarnClose(); break;

@@ -131,7 +131,7 @@
 .sound-test-meters .mic-meter { height: 18px; gap: 3px; }
 .sound-test-meters .mic-meter i { width: 6px; border-width: 1px; }
 .sound-test-meters [data-test-ch="sys"] i { background: var(--ink-2); }
-.sound-test .btn, #mic-status .badge, #sys-status .badge, #sys-status .btn, #cap-tab .btn { white-space: nowrap; flex: none; }
+.sound-test .btn, #mic-status .badge, #mic-status .btn, #sys-status .badge, #sys-status .btn, #cap-tab .btn { white-space: nowrap; flex: none; }
 @media (max-width: 480px) { .sound-test { flex-wrap: wrap; } }
 @media (min-width: 641px) { .od-row:has(> #mic-status) { flex-wrap: nowrap; } }
 #mic-status { flex: none; }

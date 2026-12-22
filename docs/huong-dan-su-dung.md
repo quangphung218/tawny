@@ -238,7 +238,7 @@ Dòng dưới câu thông báo ghi chất lượng, bộ nhớ, bộ chép lời
 - Chấm đỏ và đồng hồ cho biết app đang ghi.
 - **Dừng ghi** là nút đỏ ở đầu phải thanh ghi âm.
 - **Bạn** và **Người khác**: mức âm của từng bên. Nếu **Người khác** không có tiếng trong 1 phút, app nhắc một lần. Khi đó, kiểm tra loa hoặc app họp.
-- **Chỉ ghi giọng bạn**: app không thu được giọng người khác. Nếu có nút **Bật**, bấm để mở mục quyền. Quyền mới có tác dụng từ bản ghi sau.
+- **Chỉ ghi giọng bạn**: app không thu được giọng người khác. Nếu có nút **Bật**, bấm nút đó. App đổi nguồn thu và mở mục quyền nếu cần. Thay đổi có tác dụng từ bản ghi sau.
 - Nếu âm thanh máy bị ngắt giữa chừng, app vẫn ghi tiếp từ micro.
 - Nút tạm dừng: ngừng ghi một lúc, bấm lần nữa để ghi tiếp.
 - **Đánh dấu** (phím M): đánh dấu khoảnh khắc quan trọng để nghe lại sau. Dấu hiện trên ô ghi chú, ví dụ "Đánh dấu lúc 00:03".

@@ -4,6 +4,7 @@ import { todayISO } from '../core/clock';
 import { $, esc, icon } from '../core/dom';
 import { morph } from '../core/morph';
 import { rec } from '../core/state';
+import { toast } from '../core/toast';
 import { save } from '../data/save';
 import { t } from '../i18n';
 import { closeModal, openModal } from '../overlays/modal';
@@ -73,6 +74,17 @@ function changed() {
 /* ---------- Mở Cài đặt hệ thống ---------- */
 /** Nút "Bật" và "Mở Cài đặt" có tác dụng: macOS và quyền chưa bật */
 export function canOpenSysAudio(): boolean { const st = sysPermState(); return !!bridge()?.openSysAudioSettings && desktopOs() === 'darwin' && st !== 'on' && st !== 'checking'; }
+
+/** Nguồn thu đang là Chỉ micro mà máy này thu được âm thanh hệ thống */
+export function canUseBoth(): boolean { return recCfg().source === 'mic' && sysPermState() !== 'none'; }
+/** Nút Bật khi nguồn là Chỉ micro: đổi nguồn thu cho các bản ghi sau, rồi mở mục quyền nếu chưa có quyền */
+export async function useBothSources() {
+  recCfg().source = 'mic-tab'; save(); render();
+  toast(t('recording.other.nextRec'), 'success', 4000);
+  // Nguồn là Chỉ micro thì lúc ghi chưa đọc quyền lần nào
+  await freshSysPerm();
+  if (canOpenSysAudio()) openSysAudioAccess();
+}
 
 let asking: Promise<SysAudioSession | SysAudioFail> | null = null;
 let releasing: Promise<void> = Promise.resolve();

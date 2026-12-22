@@ -127,6 +127,8 @@ export default {
   'other.onlyYou': 'Only your voice is recorded',
   'other.turnOn': 'Turn on',
   'other.turnOnLabel': 'Turn on the system audio permission',
+  'other.useBothLabel': 'Record the other people from the next recording',
+  'other.nextRec': 'From the next recording, Tawny records the other people too.',
   'other.silent': 'No sound from the other people for 1 minute. Check the speaker or the meeting app.',
   'other.noteLine': 'This recording has only your voice.',
   'sheet.title': 'Record the other people too',
