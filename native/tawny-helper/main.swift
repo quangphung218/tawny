@@ -18,6 +18,8 @@
 //   tawny-helper ocr --probe         in 1 dòng {"ok":true,"languages":"vi-VT,en-US"}: helper này có lệnh ocr, ngôn ngữ Vision sẽ dùng
 //   tawny-helper ocr                 đọc chữ trong ảnh PNG/JPEG ở stdin (Vision, #265). stdout: 1 dòng {"ok":true,"text":"dòng 1\ndòng 2"}
 //                                    hoặc {"ok":false,"kind":"error","detail":…}
+//   tawny-helper ocr --serve         in {"ok":true,"serve":true}, rồi đọc nhiều ảnh trong một tiến trình (#292). stdin: mỗi ảnh là 4 byte
+//                                    độ dài big-endian + ảnh; stdout: mỗi ảnh 1 dòng như `ocr`. Thoát khi stdin đóng
 //   tawny-helper reminders --probe   in 1 dòng {"ok":true}: helper này có lệnh reminders (không chạm EventKit)
 //   tawny-helper reminders --status  trạng thái quyền Lời nhắc, không hỏi: {"ok":true,"status":"granted|prompt|denied"}
 //   tawny-helper reminders --ask     chưa hỏi thì xin quyền, rồi in như --status
@@ -59,11 +61,15 @@ case "decode":
   if args.dropFirst().first == "--probe" { emit(stdout: ["ok": true]); exit(0) }
   exit(Decode.run(Array(args.dropFirst())))
 case "ocr":
-  exit(args.dropFirst().first == "--probe" ? Ocr.probe() : Ocr.run())
+  switch args.dropFirst().first {
+  case "--probe": exit(Ocr.probe())
+  case "--serve": exit(Ocr.serve())
+  default: exit(Ocr.run())
+  }
 case "reminders":
   if let code = Reminders.run(Array(args.dropFirst())) { exit(code) }
   fallthrough
 default:
-  FileHandle.standardError.write("Cách dùng: tawny-helper audio-tap [--probe] | events --status | events --from <ISO> --to <ISO> | mic-users [--watch] | decode <vào> <ra> | ocr [--probe] < ảnh | reminders --probe|--status|--ask|--read|--apply\n".data(using: .utf8)!)
+  FileHandle.standardError.write("Cách dùng: tawny-helper audio-tap [--probe] | events --status | events --from <ISO> --to <ISO> | mic-users [--watch] | decode <vào> <ra> | ocr [--probe|--serve] < ảnh | reminders --probe|--status|--ask|--read|--apply\n".data(using: .utf8)!)
   exit(64)
 }

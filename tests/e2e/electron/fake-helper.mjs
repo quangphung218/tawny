@@ -136,20 +136,43 @@ async function decode(args) {
   process.exit(0);
 }
 
-/** ocr (#265): đọc hết stdin rồi trả FAKE_OCR_TEXT (mặc định 'ảnh <số byte>'). FAKE_OCR_MODE=hang|error|crash. $FAKE_OCR_LOG nhận
-    "start", "end" để test kiểm không có hai helper chạy cùng lúc. */
+/** ocr (#265): đọc hết stdin rồi trả FAKE_OCR_TEXT (mặc định 'ảnh <số byte>'). --serve (#292): in dòng sẵn sàng rồi đọc từng ảnh
+    (4 byte độ dài + ảnh) tới khi stdin đóng. Lỗi giả: FAKE_OCR_MODE=hang|error|crash cho mọi ảnh, hoặc byte đầu của ảnh:
+    1 error, 2 crash, 3 hang, 4 crash chỉ khi --serve. FAKE_OCR_MODE=old: helper trước #292, bỏ qua --serve và chờ hết stdin.
+    $FAKE_OCR_LOG nhận "start", "end" để test kiểm không có hai ảnh đọc cùng lúc; $FAKE_HELPER_PIDS nhận "<pid>" của mỗi tiến trình,
+    $FAKE_OCR_ARGS nhận "serve" hay "one" của mỗi tiến trình. */
 async function ocr(args) {
   if (args[0] === '--probe') { process.stdout.write(line({ ok: true, languages: 'vi-VT,en-US' })); return; }
-  const mode = process.env.FAKE_OCR_MODE || ''; const log = s => { if (process.env.FAKE_OCR_LOG) appendFileSync(process.env.FAKE_OCR_LOG, s + '\n'); };
+  const env = process.env.FAKE_OCR_MODE || ''; const serve = args[0] === '--serve' && env !== 'old';
+  const log = s => { if (process.env.FAKE_OCR_LOG) appendFileSync(process.env.FAKE_OCR_LOG, s + '\n'); };
   if (process.env.FAKE_HELPER_PIDS) appendFileSync(process.env.FAKE_HELPER_PIDS, process.pid + '\n');
-  log('start');
-  let size = 0; for await (const c of process.stdin) size += c.length;
-  if (mode === 'hang') { setInterval(() => {}, 1000); return; }
-  if (mode === 'crash') process.exit(3);
-  if (mode === 'error') { process.stdout.write(line({ ok: false, kind: 'error', detail: 'giả' })); process.exit(1); }
-  await new Promise(r => setTimeout(r, 60));
-  log('end');
-  process.stdout.write(line({ ok: true, text: process.env.FAKE_OCR_TEXT || `ảnh ${size}` }));
+  if (process.env.FAKE_OCR_ARGS) appendFileSync(process.env.FAKE_OCR_ARGS, (args[0] === '--serve' ? 'serve' : 'one') + '\n');
+  /** Trả true khi ảnh đọc được */
+  const readOne = async image => {
+    const mode = { 1: 'error', 2: 'crash', 3: 'hang', 4: serve ? 'crash' : '' }[image[0]] || env;
+    if (mode === 'hang') await new Promise(() => { setInterval(() => {}, 1000); });
+    if (mode === 'crash') process.exit(3);
+    if (mode === 'error') { process.stdout.write(line({ ok: false, kind: 'error', detail: 'giả' })); return false; }
+    await new Promise(r => setTimeout(r, 60));
+    log('end');
+    process.stdout.write(line({ ok: true, text: process.env.FAKE_OCR_TEXT || `ảnh ${image.length}` }));
+    return true;
+  };
+  if (!serve) {
+    log('start');
+    const parts = []; for await (const c of process.stdin) parts.push(c);
+    if (!(await readOne(Buffer.concat(parts)))) process.exit(1);
+    return;
+  }
+  process.stdout.write(line({ ok: true, serve: true }));
+  let buf = Buffer.alloc(0);
+  for await (const c of process.stdin) {
+    buf = Buffer.concat([buf, c]);
+    while (buf.length >= 4 && buf.length >= 4 + buf.readUInt32BE(0)) {
+      const end = 4 + buf.readUInt32BE(0); const image = buf.subarray(4, end); buf = buf.subarray(end);
+      log('start'); await readOne(image);
+    }
+  }
 }
 
 /** reminders (#156): app Lời nhắc giả trong file JSON $FAKE_REMINDERS_FILE:

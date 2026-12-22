@@ -63,6 +63,7 @@ npm run dist:win        # release/Tawny-<version>-win-x64.exe (chạy trên Wind
    - Helper đã ký.
    - `audio-tap --probe` in đúng một dòng JSON.
    - `decode --probe` và `ocr --probe` in `{"ok":true}`.
+   - `ocr --serve` với stdin rỗng in `{"ok":true,"serve":true}` rồi thoát.
 
    Kết quả `{"ok":false,"kind":"permission",…}` vẫn đạt. Lý do là quyền thu âm thanh hệ thống tính cho app chạy lệnh (Terminal), không tính cho `Tawny.app`.
 6. Sau đó `scripts/fetch-diarize.mjs --check-app` kiểm `Tawny.app/Contents/Resources/diarize` theo các điều kiện sau:
@@ -711,14 +712,22 @@ Tiến trình chính tìm helper theo thứ tự sau (`findHelper` trong `electr
 | `events --from <ISO> --to <ISO>` | `electron/calendar.ts` | Chưa hỏi thì macOS hiện hộp xin quyền Lịch, rồi `{"ok":true,"calendars":n,"events":[…]}` hoặc `{"ok":false,"kind":"denied\|error"}` |
 | `mic-users [--watch]` | `electron/meeting-detect.ts` | `{"apps":[{"pid","bundleId","name"}]}` các app đang thu micro; `--watch` in lại mỗi khi danh sách đổi, tới khi SIGTERM hoặc stdin đóng. Dưới macOS 14: `{"ok":false,"kind":"unsupported",…}` rồi thoát |
 | `ocr --probe` | `dist:mac` | `{"ok":true,"languages":"vi-VT,en-US"}`: các ngôn ngữ mà Vision trên máy này hỗ trợ |
-| `ocr` | `electron/ocr.ts` | Nhận ảnh PNG hay JPEG qua stdin, đọc chữ bằng Vision. Kết quả: `{"ok":true,"text":…}` hoặc `{"ok":false,"kind":"error",…}` |
+| `ocr --serve` | `electron/ocr.ts` | Đọc nhiều ảnh trong một tiến trình (#292). In `{"ok":true,"serve":true}`, rồi nhận từng ảnh qua stdin: 4 byte độ dài (big-endian) và ảnh. Mỗi ảnh một dòng kết quả như `ocr`. Thoát khi stdin đóng |
+| `ocr` | `electron/ocr.ts` | Nhận một ảnh PNG hay JPEG qua stdin, đọc chữ bằng Vision. Kết quả: `{"ok":true,"text":…}` hoặc `{"ok":false,"kind":"error",…}` |
 | `reminders --probe` | `dist:mac` | `{"ok":true}`: bản build có lệnh này. Không chạm tới Lời nhắc |
 | `reminders --status` | `electron/reminders.ts` | Trạng thái quyền, không hỏi: `{"ok":true,"status":"granted\|prompt\|denied"}` |
 | `reminders --ask` | `electron/reminders.ts` | Hiện hộp xin quyền Lời nhắc nếu macOS chưa hỏi, rồi trả trạng thái quyền |
 | `reminders --read` | `electron/reminders.ts` | Các danh sách, và các lời nhắc do Tawny tạo: `{"ok":true,"lists":[…],"items":[{"key","note","title","due","done"}]}` |
 | `reminders --apply` | `electron/reminders.ts` | Nhận JSON các lệnh `add`, `update`, `remove` qua stdin. Trả kết quả từng lệnh |
 
-Trừ `ocr`, helper giữ stdin mở và tự thoát khi tiến trình chính thoát. Khi thoát app (⌘Q), tiến trình chính gửi SIGTERM cho mọi helper đang chạy.
+Tiến trình chính mở `ocr --serve` khi có ảnh đầu tiên. Nó tắt tiến trình này sau 30 giây không có ảnh. Hai trường hợp dùng `ocr` (mỗi ảnh một tiến trình):
+
+- Helper không in dòng sẵn sàng (helper cũ), hoặc thoát hai lần liên tiếp khi đang đọc: dùng `ocr` tới khi mở lại app.
+- Helper thoát một lần khi đang đọc: chỉ ảnh đó đọc lại bằng `ocr`. Ảnh sau mở `ocr --serve` mới.
+
+Mỗi ảnh có hạn 20 giây, gồm cả lần đọc lại.
+
+Trừ `ocr` (một ảnh), helper giữ stdin mở và tự thoát khi tiến trình chính thoát. Khi thoát app (⌘Q), tiến trình chính gửi SIGTERM cho mọi helper đang chạy.
 
 ### Quyền macOS
 
