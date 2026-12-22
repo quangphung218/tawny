@@ -113,7 +113,7 @@ function tool(cmd, args) {
   return r.stdout;
 }
 
-/** Kiểm một binary helper: chạy được, arm64, minos không lớn hơn MIN_MACOS, chữ ký hợp lệ, --probe đúng định dạng, có lệnh decode, ocr và reminders. Trả { problems, result, minos }. */
+/** Kiểm một binary helper: chạy được, arm64, minos không lớn hơn MIN_MACOS, chữ ký hợp lệ, --probe đúng định dạng, có lệnh decode, ocr (cả --serve) và reminders. Trả { problems, result, minos }. */
 export function checkHelper(bin, { run = spawn } = {}) {
   if (!isExec(bin)) return { problems: [`thiếu ${bin} (hoặc không có quyền chạy)`], result: null, minos: '' };
   const problems = [];
@@ -137,6 +137,9 @@ export function checkHelper(bin, { run = spawn } = {}) {
   // Đọc chữ trong ảnh chụp (#265): thiếu lệnh này thì app bỏ qua chữ trên ảnh mà không báo, nên bản đóng gói phải có
   const o = run(bin, ['ocr', '--probe'], { timeout: 15000 });
   if (o.error || o.status !== 0 || parseProbe(o.stdout).result?.ok !== true) problems.push(`${name} ocr --probe không in {"ok":true} (mã ${o.status ?? o.error?.message}): ${(o.stdout || o.stderr || '').trim()}`);
+  // Một tiến trình đọc nhiều ảnh (#292): stdin rỗng nên helper in dòng sẵn sàng rồi thoát. Thiếu thì app vẫn đọc được nhưng chậm hơn 2 lần
+  const v = run(bin, ['ocr', '--serve'], { timeout: 15000 });
+  if (v.error || v.status !== 0 || parseProbe(v.stdout).result?.serve !== true) problems.push(`${name} ocr --serve không in {"ok":true,"serve":true} (mã ${v.status ?? v.error?.message}): ${(v.stdout || v.stderr || '').trim()}`);
   // Lời nhắc (#156): --probe không chạm EventKit, nên không hỏi quyền lúc build
   const m = run(bin, ['reminders', '--probe'], { timeout: 15000 });
   if (m.error || m.status !== 0 || parseProbe(m.stdout).result?.ok !== true) problems.push(`${name} reminders --probe không in {"ok":true} (mã ${m.status ?? m.error?.message}): ${(m.stdout || m.stderr || '').trim()}`);
