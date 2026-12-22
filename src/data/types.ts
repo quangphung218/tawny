@@ -130,7 +130,6 @@ export interface AiSettings {
   profiles: Record<string, any>;
   pstatus: Record<string, any>;
 }
-/** popup: popup nổi khi vào họp (bản desktop); dữ liệu cũ không có thì coi như bật */
 /** Cách xử lý khi app họp bật micro hay cuộc họp trong lịch bắt đầu (#288) */
 export type MeetChoice = 'ask' | 'always' | 'never';
 /** on: Hỏi khi có cuộc họp. choices: theo tên app họp, hoặc 'calendar' (config/detect.ts); Hỏi thì không lưu.

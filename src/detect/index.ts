@@ -133,12 +133,20 @@ function autoRecord(card): boolean {
 
 /** Đang hỏi "Cuộc họp đã kết thúc?" mà app họp bật micro cho cuộc họp khác: nhớ lại để giữ câu hỏi (không ghi cuộc họp mới vào ghi chú cũ)
     và hỏi hoặc tự ghi cuộc họp mới khi bản ghi này dừng. Cuộc họp khác: app không quay lại trong REJOIN_MS, hoặc lịch cho ra ghi chú khác.
-    Rời cuộc họp mới rồi vào lại thì vẫn nhớ; lúc dừng mới xét app còn giữ micro không. */
+    Rời cuộc họp mới rồi vào lại thì vẫn nhớ; lúc dừng mới xét app còn giữ micro không.
+    Đã bấm Ghi tiếp khi chưa vào cuộc họp nào (det.kept): câu hỏi hiện lại khi vào cuộc họp khác. */
 function noteNextMeeting(started: string[], back: Set<string>) {
-  if (!det.end) return;
+  const kept = !det.end && !!rec.noteId && det.kept === rec.noteId;
+  if (!det.end && !kept) return;
+  const own = noteById(rec.noteId);
   for (const a of started) {
     const n = calMeetingFor(a);
     if (appChoice(a, appLabel(a, n)) === 'never' || (back.has(a) && (!n || n.id === rec.noteId))) continue;
+    // Rớt mạng lúc cuối cuộc họp rồi vào lại: cuộc họp sau đã gần giờ hơn nhưng chưa bắt đầu
+    if (back.has(a) && own?.calendar && minutesPastEnd(own) < 0 && minutesPastStart(n!) < 0) continue;
+    // Đã chọn Ghi tiếp và vẫn trong khung giờ của chính cuộc họp đó: không hỏi lại
+    if (kept && n?.id === rec.noteId) continue;
+    if (kept && !det.end) askEnd(appLabel(a, own));
     det.next = det.next || { from: rec.noteId, apps: new Set(), busy: false }; det.next.apps.add(a);
   }
 }
@@ -213,7 +221,7 @@ export function calendarChanged(moved: string[]) {
   for (const id of moved) {
     const c = det.card?.noteId === id ? det.card : null; const n = noteById(id);
     if (c?.kind === 'app' && n && meetingNow(n)) continue;
-    det.seen.delete(id); det.auto.delete(id); det.calAt.delete(id); det.skip.delete(id);
+    det.seen.delete(id); det.auto.delete(id); det.calAt.delete(id);
     if (c?.kind === 'app') { det.card = { kind: 'app', app: c.app }; showCard(); } else if (c) det.card = null;
   }
   render();
@@ -225,8 +233,9 @@ export const DETECT_APPS = ['Zoom', 'Google Meet', 'Microsoft Teams'];
     loose: app đã hỏi khi không khớp cuộc họp nào trong lịch. calAt: lúc hiện thẻ theo lịch chưa ai trả lời.
     hold: đã bấm Ghi lại, chờ bắt đầu ghi, thẻ đứng yên để đổi tại chỗ thành thanh ghi. bar: bản ghi bắt đầu từ thẻ { noteId, app }.
     end: app họp đã nhả micro, đang hỏi "Cuộc họp đã kết thúc?". next: cuộc họp mới bắt đầu trong lúc hỏi { from, apps }.
+    kept: ghi chú đang ghi mà người dùng đã chọn Ghi tiếp khi chưa vào cuộc họp khác.
     skip: lúc Bỏ qua thẻ theo lịch khi chưa vào họp. */
-export const det: Record<string, any> = { card: null, seen: new Set(), auto: new Set(), loose: new Set(), calAt: new Map(), skip: new Map(), next: null, endTimer: null, popup: false, hold: false, bar: null, end: '', barKey: '', barTimer: null };
+export const det: Record<string, any> = { card: null, seen: new Set(), auto: new Set(), loose: new Set(), calAt: new Map(), skip: new Map(), next: null, kept: '', endTimer: null, popup: false, hold: false, bar: null, end: '', barKey: '', barTimer: null };
 /* Cuộc họp đã Bỏ qua (hoặc Esc) được lưu theo ngày, tải lại trang không nhắc lại. */
 export function detectDismissed() { const d = detectCfg(); const today = todayISO(); if (!d.dismissed || d.dismissed.date !== today) d.dismissed = { date: today, ids: [] }; return d.dismissed; }
 function nowMin() { return nowMinutes(); }
@@ -323,7 +332,7 @@ export function popupAction(a: PopupAction) {
     // Đã tick Luôn ghi rồi để thẻ tự ẩn: ghi luôn cuộc họp đang diễn ra. Đang có hộp thoại mở thì hiện lại thẻ, không im lặng bỏ qua
     case 'timeout': if (!det.card || !alwaysNow(det.card)) closeDetect(); else if (!autoRecord(det.card)) showCard(); break;
     case 'always': case 'ask': { const c = det.card; const app = c && (c.app || noteById(c.noteId)?.meetApp); if (app) { setMeetChoice(app, a); if (settingsHome()) render(); } break; }
-    case 'keep': det.next = null; cancelEndAsk(); break;
+    case 'keep': det.kept = det.next ? '' : rec.noteId || ''; det.next = null; cancelEndAsk(); break;
     // Tiến trình chính đã hiện cửa sổ chính: mở ghi chú vừa ghi
     case 'stop': if (rec.active) { go('note/' + rec.noteId); recStop(); } break;
   }
@@ -348,7 +357,7 @@ type DetectCardText = { kind: 'app'; app: string; short: string } | { kind: 'cal
 export function renderDetect() {
   const root = $('#detect-root'); if (!root) return;
   // Thẻ hết việc khi đã ghi hay khi ghi chú của nó không còn; đã dừng ghi thì bỏ câu hỏi kết thúc
-  if (rec.active) { det.card = null; if (det.next && det.next.from !== rec.noteId) det.next = null; } else cancelEndAsk();
+  if (rec.active) { det.card = null; if (det.next && det.next.from !== rec.noteId) det.next = null; } else { cancelEndAsk(); det.kept = ''; }
   if (det.card?.kind === 'cal' && !noteById(det.card.noteId)) det.card = null;
   syncBar();
   const c = det.card;

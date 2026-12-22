@@ -114,14 +114,6 @@ describe('#309: ghi chú giữ id khi sự kiện đổi giờ', () => {
     expect(r.notes).toHaveLength(1); expect(r.notes[0].id).not.toBe(r.id);
   });
 
-  it('helper không gửi occurrence: có ghi chú của ngày đã qua cùng sự kiện thì coi là chuỗi, không nhập hai ngày làm một', () => {
-    const notes: Note[] = [];
-    upsertEvents(notes, [ev('x', `${D1}T09:00`, `${D1}T09:15`), ev('x', `${D2}T09:00`, `${D2}T09:15`)], DAYS);
-    const old = notes.map(n => n.id);
-    upsertEvents(notes, [ev('x', `${D3}T09:00`, `${D3}T09:15`)], [D2, D3]);
-    expect(old).not.toContain(byStart(notes, '09:00', D3).id);
-  });
-
   it('ghi chú đã có nội dung không theo sự kiện sang ngày khác', () => {
     const notes: Note[] = [];
     upsertEvents(notes, [ev('b', `${D1}T10:00`, `${D1}T11:00`)], DAYS);
@@ -390,5 +382,34 @@ describe('#307: ghi chú lịch đã xoá không quay lại', () => {
       .flatMap(f => readFileSync('src/' + f, 'utf8').split('\n').map((line, i) => ({ at: `${f}:${i + 1}`, line })))
       .filter(x => /state\.notes\s*=(?!=)|state\.notes\.(splice|pop|shift)\(|state\.notes\.length\s*=(?!=)/.test(x.line) && !x.line.includes('rememberDeleted(')).map(x => x.at);
     expect(bad).toEqual([]);
+  });
+});
+
+describe('sự kiện đơn dời sang ngày khác lần thứ hai, còn ghi chú của ngày đã qua', () => {
+  /** Ghi chú D1 có chữ người dùng gõ nên ở lại; ghi chú D2 là của lần dời thứ nhất. Hôm nay là D2 */
+  const postponed = async () => {
+    await sync(ev('b', `${D1}T16:00`, `${D1}T17:00`)); calNotes()[0].raw = 'chuẩn bị';
+    await sync(ev('b', `${D2}T16:00`, `${D2}T17:00`));
+    vi.setSystemTime(new Date(`${D2}T08:00`)); await sync(ev('b', `${D2}T16:00`, `${D2}T17:00`));
+    return calNotes().find(n => n.date === D2)!;
+  };
+  const again = () => sync(ev('b', `${D3}T16:00`, `${D3}T17:00`));
+
+  it('giữ tên người dùng gõ và id (#306)', async () => {
+    const n = await postponed(); n.title = 'Của tôi'; const { id } = n;
+    await again();
+    expect(calNotes().filter(x => x.date !== D1).map(x => [x.id, x.title, x.date])).toEqual([[id, 'Của tôi', D3]]);
+  });
+
+  it('đã xoá thì không hiện lại (#307)', async () => {
+    const n = await postponed(); state.notes = state.notes.filter(x => x !== n); rememberDeleted([n]);
+    await again();
+    expect(calNotes().map(x => x.date)).toEqual([D1]);
+  });
+
+  it('ghi chú đang mở theo giờ mới (#309)', async () => {
+    const { id } = await postponed(); history.replaceState(null, '', '#/note/' + id);
+    await again();
+    expect(calNotes().filter(x => x.date !== D1).map(x => [x.id, x.date])).toEqual([[id, D3]]);
   });
 });

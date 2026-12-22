@@ -136,6 +136,17 @@ describe('lịch qua 0 giờ và lịch đổi giờ khi thẻ đang hiện (#30
     vi.setSystemTime(new Date('2026-10-02T15:00:00')); detectCheck(); expect(cards()).toHaveLength(2);
   });
 
+  it('Bỏ qua thẻ theo lịch, sự kiện dời vài phút, Zoom đặt Luôn ghi: vào họp vẫn không ghi', async () => {
+    setMeetChoice('Zoom', 'always'); const n = cal('c1', '13:45', '14:30'); detectCheck(); act('dismiss');
+    n.start = '13:50'; calendarChanged(['c1']); await tick(60_000); onMicApps(['Zoom']); await begin();
+    expect(rec.active).toBe(false); expect(cards()).toHaveLength(1);
+  });
+
+  it('cuộc họp bắt đầu 23:55, xem lịch lúc 00:02: vẫn hỏi', () => {
+    cal('late', '23:55', '00:30', { endDate: '2026-10-03' }); vi.setSystemTime(new Date('2026-10-03T00:02:00'));
+    detectCheck(); expect(cards()).toMatchObject([{ title: 'Họp late' }]);
+  });
+
   it('thẻ của app: sự kiện dời đi thì thẻ ở lại, bấm Ghi lại không ghi vào ghi chú đã dời', async () => {
     const n = cal('c1', '13:45', '14:30'); onMicApps(['Zoom']);
     n.start = '16:00'; n.end = '16:30'; calendarChanged(['c1']);
