@@ -1,7 +1,7 @@
 name: Release
 
 # Push a tag v<version> (same as "version" in package.json) → build macOS, Linux and Windows in parallel → GitHub Release
-# draft with the installers, update files (latest*.yml, latest-mac.yml.sig, .blockmap), the demo video (Tawny-demo.mp4) and SHA256SUMS.txt. Publishing the draft on GitHub is
+# draft with the installers (the .dmg also as Tawny-mac-arm64.dmg), update files (latest*.yml, latest-mac.yml.sig, .blockmap), the demo video (Tawny-demo.mp4) and SHA256SUMS.txt. Publishing the draft on GitHub is
 # what releases it: electron-updater (electron/updater.ts) does not see drafts.
 # macOS is ad-hoc signed (identity '-' in electron-builder.yml, not notarised) and Windows is unsigned; the release notes say
 # how to open them. Secrets: GITHUB_TOKEN, and TAWNY_UPDATE_SIGNING_KEY in the step that signs latest-mac.yml only; only the
@@ -166,6 +166,12 @@ jobs:
           ls -la
           for f in latest.yml latest-mac.yml latest-linux.yml; do test -s "$f" || { echo "::error::missing $f"; exit 1; }; done
           for g in 'Tawny-*-mac-arm64.dmg' 'Tawny-*-mac-arm64.zip' 'Tawny-*-linux-x64.AppImage' 'Tawny-*-linux-x64.deb' 'Tawny-*-win-x64.exe' '*.blockmap'; do compgen -G "$g" > /dev/null || { echo "::error::missing $g"; exit 1; }; done
+      # #322: same .dmg under a name without the version, so releases/latest/download/Tawny-mac-arm64.dmg always gives the newest
+      # version (README, docs/install.md). latest-mac.yml does not list it: installed copies still update from the .zip.
+      # More than one versioned .dmg: cp fails and no release is made.
+      - name: Copy the macOS installer to its fixed name
+        working-directory: dist
+        run: cp Tawny-*-mac-arm64.dmg Tawny-mac-arm64.dmg
       # macOS updater (#198, electron/update-key.ts): sign the exact bytes of latest-mac.yml with the Ed25519 key, upload
       # latest-mac.yml.sig with the release. The app installs only when the signature matches its built-in public key.
       # Without the secret on a v* tag: the step fails and no release is made (#242); a release without latest-mac.yml.sig
