@@ -722,6 +722,7 @@ Trang là một file duy nhất. Người nhận mở bằng trình duyệt, kh�
 
 - Đầu file là front matter: tiêu đề, ngày, người dự, nhãn, thư mục, nguồn. Tiếp theo là bản tóm tắt, ghi chú tay và lời thoại.
 - Tawny ghi khoảng 5 giây sau khi ghi chú thay đổi. Đổi tên ghi chú thì file đổi tên theo. Xoá ghi chú thì file chuyển vào `.trash/` trong thư mục đó.
+- Có thể đổi tên file hay chuyển file vào thư mục con của thư mục đó. Tawny giữ tên và chỗ mới, rồi cập nhật tiếp file đó.
 - Sửa ghi chú trong Tawny, không sửa các file này. Tawny ghi đè các file này. Ghi chú mẫu không được ghi ra file.
 - Nếu nhiều ghi chú mất cùng lúc, Tawny hỏi trước khi chuyển file của chúng vào `.trash/`. Ví dụ, ghi chú mất sau khi khôi phục bản sao lưu cũ.
 - Bấm **Tắt** để dừng ghi. Các file đã có vẫn giữ.

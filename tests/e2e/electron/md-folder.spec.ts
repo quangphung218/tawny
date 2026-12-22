@@ -1,4 +1,4 @@
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, statSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, renameSync, statSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { expect, test, type ElectronApplication, type Page } from '@playwright/test';
@@ -96,6 +96,24 @@ test('tiêu đề "Sprint review (2)": file đúng tên, sửa nội dung không
   await page.locator('#note-title-input').fill('Weekly sync'); await page.locator('#note-title-input').blur();
   await expect.poll(mds, SYNC).toEqual([...before, `${day} Weekly sync.md`].sort());
   expect(readFileSync(path.join(dir, `${day} Weekly sync.md`), 'utf8')).toContain('Demo xong, chốt sprint sau');
+});
+
+test('#310: đổi tên file và chuyển vào thư mục con ngoài app: Tawny ghi tiếp đúng file đó, không tạo bản thứ hai; xoá ghi chú thì file vào .trash', async () => {
+  const day = await DAY(); const before = mds();
+  await newNote('Khách Takara');
+  await expect.poll(mds, SYNC).toEqual([...before, `${day} Khách Takara.md`].sort());
+  const sub = path.join(dir, 'Projects'); mkdirSync(sub);
+  const moved = path.join(sub, 'Takara.md'); renameSync(path.join(dir, `${day} Khách Takara.md`), moved);
+  await page.locator('#notes-area').fill('Chốt báo giá 500 triệu'); await page.locator('#note-title-input').focus();
+  await expect.poll(() => readFileSync(moved, 'utf8'), SYNC).toContain('Chốt báo giá 500 triệu');
+  expect(mds()).toEqual(before);
+  expect(readdirSync(sub)).toEqual(['Takara.md']);
+  await page.locator('[data-action="open-note-menu"]').click();
+  await page.locator('[data-action="delete-note"]').click();
+  await page.locator('#modal-root [data-action="confirm-ok"]').click();
+  await expect.poll(() => readdirSync(sub), SYNC).toEqual([]);
+  expect(readdirSync(path.join(dir, '.trash'))).toContain('Takara.md');
+  expect(mds()).toEqual(before);
 });
 
 test('kho hỏng (mở bằng dữ liệu mẫu): thư mục Markdown giữ nguyên, không file nào vào .trash', async () => {
