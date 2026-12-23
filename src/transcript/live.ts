@@ -1,5 +1,6 @@
-import type { TranscriptLine } from '../data/types';
-import { type Segment, Segmenter } from './segmenter';
+import type { Note, TranscriptLine } from '../data/types';
+import { joinSegments, SEG_RATE, type Segment, Segmenter } from './segmenter';
+import { dropClipped, dropOverlap } from './whisper-lines';
 
 /* =====================================================================
    LỜI THOẠI TRỰC TIẾP (#61): chia đoạn (segmenter.ts), gửi từng đoạn đã đóng cho whisper-server, một request một lúc, theo thứ tự.
@@ -24,13 +25,18 @@ export const PARTIAL_MAX_S = 12;
 /** Đoạn đang mở ngắn hơn chừng này giây thì chưa xem trước */
 const PARTIAL_MIN_S = 0.8;
 
-export type LiveResult = { ok: boolean; lines: number };
+/** Các đoạn cắt từ cùng một lời nói mà đang chờ thì ghép lại thành một request, dài tối đa chừng này giây. Một request tốn gần như
+    nhau dù đoạn ngắn hay dài, nên khi model không theo kịp, số request không nhiều hơn lúc chưa cắt (#330). */
+export const JOIN_MAX_S = 25;
+
+/** redo: lời thoại đã đủ dòng nhưng cần chép lại cả file sau khi dừng (recording/live-tap.ts finishLive) */
+export type LiveResult = { ok: boolean; lines: number; redo?: boolean };
 
 export class LiveSession {
   private seg = new Segmenter();
   private queue: Segment[] = [];
   private busy = false; private paused = false; private closing = false; private aborted = false;
-  private failed = false; private lines = 0; private last: TranscriptLine | null = null; private lastPartial = 0;
+  private failed = false; private lines = 0; private last: TranscriptLine | null = null; private tail = ''; private held: TranscriptLine | null = null; private lastPartial = 0;
   private ctrl = new AbortController();
   private idle: (() => void)[] = [];
   constructor(private deps: LiveDeps) {}
@@ -68,19 +74,27 @@ export class LiveSession {
   abort() { this.aborted = true; this.queue = []; this.ctrl.abort(); this.wake(); }
 
   private wake() { const w = this.idle; this.idle = []; w.forEach(f => f()); }
+  /** Đoạn kế trong hàng, ghép với các đoạn nối liền nó đang chờ */
+  private take(): Segment | undefined {
+    let s = this.queue.shift();
+    while (s && this.queue[0]?.joined && this.queue[0].start + this.queue[0].mic.length / SEG_RATE - s.start <= JOIN_MAX_S) s = joinSegments(s, this.queue.shift()!);
+    return s;
+  }
   private async pump() {
     if (this.busy || !this.ok) { if (!this.ok) this.wake(); return; }
-    const s = this.queue.shift();
+    const s = this.take();
     if (!s) { this.maybePreview(); if (!this.busy) this.wake(); return; }
     this.busy = true;
     try {
-      const got = await this.deps.transcribe(s, this.last, this.ctrl.signal);
+      let got = await this.deps.transcribe(s, this.last, this.ctrl.signal);
       if (!this.ok) return;
+      const held = this.held; this.held = null;
+      if (s.clipped) { const cut = dropClipped(got); got = cut.lines; if (cut.held) this.held = this.shift(cut.held, s.start, s.mic.length / SEG_RATE); }
+      // Chữ của đoạn ngay trước, kể cả khi đoạn đó không ra chữ nào ('')
+      const tail = this.tail; this.tail = got.map(l => l[1]).join(' ');
+      if (s.overlap) { const seam = dropOverlap(got, tail, s.overlap, held?.[1], held ? held[2]! - s.start : undefined); got = seam.lines; if (seam.back && held) this.emit(held); }
       if (got.length) this.deps.onPartial('');
-      for (const l of got) {
-        const line = [l[0], l[1], round(s.start + (l[2] || 0)), round(s.start + (l[3] ?? l[2] ?? 0))] as TranscriptLine;
-        this.last = line; this.lines++; this.deps.onLine(line);
-      }
+      for (const l of got) this.emit(this.shift(l, s.start, s.mic.length / SEG_RATE));
     } catch (e) {
       this.failed = true; this.queue = [];
     } finally {
@@ -88,11 +102,15 @@ export class LiveSession {
     }
     this.pump();
   }
+  /** Mốc của dòng tính từ đầu đoạn → giây trong file ghi. Whisper có thể báo mốc sau chỗ đoạn kết thúc (len giây): dừng ở len, không thì
+      dòng chồng lên âm thanh của đoạn sau và lượt chép lại cả file giữ nhầm đoạn đó (whisper-chunks.ts liveChunks) */
+  private shift(l: TranscriptLine, start: number, len = Infinity) { return [l[0], l[1], round(start + Math.min(len, l[2] || 0)), round(start + Math.min(len, l[3] ?? l[2] ?? 0))] as TranscriptLine; }
+  private emit(line: TranscriptLine) { this.last = line; this.lines++; this.deps.onLine(line); }
   private async maybePreview() {
     if (this.busy || this.queue.length || this.closing || this.paused || !this.ok) return;
     if (this.now() - this.lastPartial < PARTIAL_MS) return;
     const open = this.seg.peek(PARTIAL_MAX_S);
-    if (!open || open.mic.length < PARTIAL_MIN_S * 16000) return;
+    if (!open || open.mic.length < PARTIAL_MIN_S * 16000 || this.seg.cutSoon) return;
     this.lastPartial = this.now(); this.busy = true;
     try { const text = await this.deps.preview(open, this.ctrl.signal); if (this.ok && !this.closing && text) this.deps.onPartial(text); }
     catch (e) { /* xem trước lỗi thì bỏ qua, đoạn đã đóng sẽ báo lỗi nếu server thật sự hỏng */ }
@@ -118,6 +136,10 @@ export function mergeTurns(lines: TranscriptLine[], gap = 1.5): TranscriptLine[]
   }
   return out;
 }
+
+/** Lời thoại hiện có của ghi chú có phần do model nhanh chép, còn chờ chép lại cả file ghi âm này bằng model đang chọn (#330).
+    Lời thoại hiện có vẫn dùng được: chép lại không thành thì giữ nó. */
+export function needsRedo(n: Pick<Note, 'audio' | 'whisperQueue' | 'transcript'>) { return !!n.audio && n.whisperQueue?.redo === n.audio.id && n.transcript.length > 0; }
 
 /* Ghi chú còn đang chép phần cuối sau khi dừng ghi: chạy lại cả file lúc này sẽ ra dòng trùng (whisper.ts chặn) */
 const tails = new Set<string>();

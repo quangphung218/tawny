@@ -12,6 +12,7 @@ Trang này là mục lục mọi tài liệu trong `docs/`, cho người dùng v
 | [huong-dan-su-dung.md](huong-dan-su-dung.md) | Người dùng | Cài app, cấp quyền (micro, âm thanh của máy, lịch), chọn model AI, ghi âm, lịch và thẻ app họp, người nói, tóm tắt, xuất, phím tắt, xử lý sự cố |
 | [desktop.md](desktop.md) | Người phát triển | Tham chiếu kỹ thuật bản desktop: whisper.cpp đóng gói, `dist:mac`, model AI trên mạng và cách lưu key, `tawny-helper` và quyền macOS, tách người nói, các bước kiểm thủ công |
 | [reports/wer-2026-12-04.md](reports/wer-2026-12-04.md) | Người phát triển | Đo WER whisper.cpp tiếng Việt (`npm run test:wer`): model, ngôn ngữ, VAD, từ vựng; lý do giữ model và ngôn ngữ mặc định |
+| [reports/live-latency-2026-12-23.md](reports/live-latency-2026-12-23.md) | Người phát triển | Độ trễ và WER của lời thoại trực tiếp trước và sau #330 (`npm run test:live-latency`) |
 | [qa/test-plan.md](qa/test-plan.md), [qa/bugs.md](qa/bugs.md) | Người phát triển, QA | Kịch bản E2E theo nghiệp vụ trên bản desktop (`npm run test:e2e:qa`) và lỗi tìm được, mã QA-NNN |
 | [icon-preview.html](icon-preview.html) | Người phát triển | So 3 mẫu icon trong `assets/icon/` |
 | [writing-style.md](writing-style.md) | Người đóng góp | Luật viết tài liệu (STE, Google developer docs style) và lệnh kiểm câu dài |

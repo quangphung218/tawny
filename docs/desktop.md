@@ -242,27 +242,43 @@ Trong giao diện, bản desktop có các điểm sau:
 Bản desktop với whisper.cpp chép lời trong lúc ghi (#61). Cách cũ chép cả file sau khi dừng. Bản web giữ cách cũ.
 
 - `src/recording/live-tap-worklet.ts` là AudioWorklet. Worklet nhận đồ thị trộn 2 kênh (micro, máy) hoặc chỉ micro. Worklet hạ mẫu về 16 kHz và gửi khối 100 ms về renderer. `src/recording/live-tap.ts` nối vào `capture.ts` và gửi từng đoạn tới whisper-server. Hàm gửi là `whisperSegment`, cùng form với chạy cả file.
-- `src/transcript/segmenter.ts` chia đoạn theo luật của Minuta:
+- `src/transcript/segmenter.ts` chia đoạn. Bốn luật đầu theo Minuta:
 
   - Bước 32 ms.
   - Mở đoạn lùi 256 ms.
   - Đóng đoạn sau 800 ms im.
   - Bỏ đoạn dưới 192 ms tiếng.
-  - Cắt đoạn ở 25 giây.
+  - Đoạn dài từ 6 giây mà người nói chưa nghỉ đủ 800 ms: cắt ở giữa khoảng nghỉ dài nhất đã có (#330). Khoảng nghỉ phải dài ít nhất 400 ms khi đoạn dài 6 giây. Mức này giảm dần còn 200 ms khi đoạn dài 7 giây.
+  - Đoạn dài 7,5 giây mà không có khoảng nghỉ: cắt ở chỗ nhỏ tiếng nhất trong 4 giây cuối. Đoạn sau lặp lại 1 giây âm thanh (`overlap`).
 
   Mỗi khung là tiếng hay im tuỳ theo RMS so với sàn tiếng ồn tự học (tối thiểu 0,01).
 - `src/transcript/live.ts` (`LiveSession`) gửi một request một lúc, theo thứ tự. Khi hàng đợi rỗng, mỗi giây app gửi tối đa 12 giây cuối của đoạn đang mở. Kết quả hiện thành dòng xám (`showInterim`). Mỗi đoạn đi qua `whisperLines`, rồi `appendLine` với mốc trong file. `whisperLines` lọc đoạn im và câu lặp, kể cả câu lặp dòng cuối của đoạn trước. Khi tạm dừng, app đóng đoạn đang mở và bỏ mẫu lúc dừng. Nhờ vậy mốc thời gian khớp file ghi.
+- Sau khi cắt ở chỗ không có khoảng nghỉ, `whisper-lines.ts` bỏ chữ cuối của đoạn trước (`dropClipped`), vì chữ đó có thể bị cụt. Hàm `dropOverlap` bỏ chữ lặp ở đầu đoạn sau. Nếu đoạn sau không lặp lại chữ nào của đoạn trước, app đưa chữ đã bỏ trở lại.
+- Một request tốn thời gian gần như nhau dù đoạn ngắn hay dài. Vì vậy `LiveSession` ghép các đoạn liền nhau đang chờ thành một request, tối đa 25 giây.
 - Lúc bắt đầu ghi, app nạp sẵn whisper-server. Khi dừng ghi, app lưu file và xoá bản ghi dở như cũ. Sau đó app chép đoạn cuối ("Đang chép đoạn cuối…", tối đa 60 giây) trước khi tóm tắt hay mở Xem lại. Trong lúc đó, Tạo lại lời thoại bị chặn.
 - Nếu xong mà không lỗi và có dòng, app ghi `tsource = 'whisper-local'` và `whisper.live = true`. Các dòng liền nhau cùng người nói, cách nhau ≤ 1,5 giây, được gộp. Nếu bật Tách người nói, app gộp sau khi tách (`whisper.post`, `postLive` trong `whisper.ts`). Thứ tự là: giải mã file lấy kênh máy, tách, gộp, xoá file nếu chọn, rồi tóm tắt. Chép cả file (Tạo lại lời thoại, file tải lên) không gộp dòng.
 - Nếu lỗi giữa chừng hay không ra dòng nào, app giữ `whisper-pending`. Sau khi dừng, app chạy cả file như trước.
-- App ưu tiên đoạn trực tiếp khi đang chép cả file của ghi chú khác (phần còn lại của #61). App không chạy server thứ hai. Mọi request `/inference` của renderer đi qua `src/transcript/whisper-gate.ts`, một request một lúc. Đoạn live đã đóng đi trước. Khi một đoạn live vừa xong, gate chờ hết lượt macrotask đó rồi mới trao lượt cho đoạn file. Nhờ vậy đoạn live kế tiếp trong hàng đi liền. Dòng xám chỉ gửi khi không ai giữ hay chờ lượt.
+- App ưu tiên đoạn trực tiếp khi đang chép cả file của ghi chú khác (phần còn lại của #61). Mọi request `/inference` của renderer đi qua `src/transcript/whisper-gate.ts`, một request một lúc. Đoạn live đã đóng đi trước. Khi một đoạn live vừa xong, gate chờ hết lượt macrotask đó rồi mới trao lượt cho đoạn file. Nhờ vậy đoạn live kế tiếp trong hàng đi liền. Dòng xám chỉ gửi khi không ai giữ hay chờ lượt.
 - Bản desktop chia lượt chép cả file thành đoạn ≤ 30 giây (`whisper-chunks.ts`). Mỗi đoạn cắt ở khung im nhất trong 8 giây cuối. App gộp kết quả rồi chạy `whisperLines` một lần trên cả file. Đoạn live chờ nhiều nhất một đoạn file. Bản web gửi một request cả file như cũ.
 - `tests/unit/whisper-gate-guard.test.ts` chặn chỗ gọi `/inference` mới không qua gate. `tests/e2e/electron/live-priority.spec.ts` đo bằng server giả xử lý lần lượt (`FAKE_WHISPER_SERIAL=1`, `FAKE_WHISPER_MS_PER_S`).
+- `npm run test:live-latency` đo độ trễ từng câu bằng whisper-server thật và giọng `say`. Kết quả ở [reports/live-latency-2026-12-23.md](reports/live-latency-2026-12-23.md).
 - Các phần chưa làm:
 
-  - Đo trên máy thật tiêu chí "dòng hiện trong khoảng 3 giây". Test chỉ dùng whisper-server giả.
+  - Đo độ trễ với model lớn thật. Báo cáo trên chỉ giả thời gian của model lớn.
   - Đo trên máy thật tiêu chí "dừng sau 30 phút ra đủ lời thoại trong 10 giây". Test chỉ dùng whisper-server giả.
   - Đo thời gian chép một đoạn 30 giây với large-v3-turbo. Số này là độ trễ thêm tối đa của đoạn live khi đang chép cả file.
+
+### Model nhanh khi model đang chọn không theo kịp
+
+Với model lớn, một request có thể lâu hơn lời nói (#330). Khi đó app chép phần trực tiếp bằng model nên dùng (`small-q5_1`), nếu máy đã tải model này và nó nhỏ hơn model đang chọn. Không có model nhỏ thì app dùng model đang chọn như cũ. App không đổi model nếu người dùng tự chạy whisper-server.
+
+1. `src/recording/live-model.ts` đo thời gian xử lý từng request, không tính lúc chờ lượt. Một request lâu hơn 4 giây, hoặc hai request liền nhau lâu hơn 2,5 giây, là không theo kịp.
+2. App chạy whisper-server thứ hai (`electron/whisper-live.ts`) với model nhỏ. Server này có cổng và đường dẫn bí mật riêng. Nó tắt sau 2 phút không có request, và tắt khi thoát app.
+3. Các đoạn sau đi tới server thứ hai, tới hết bản ghi. Nếu server này lỗi, app gửi lại đoạn đó tới server chính.
+4. Khi dừng ghi, lời thoại trực tiếp dùng được ngay. `whisperQueue.redo` nhớ rằng app còn phải chép lại cả file bằng model đang chọn.
+5. App chép lại cả file, rồi tóm tắt. Nếu app tắt giữa chừng, lần mở sau app chép tiếp. Nếu chép lại không thành, app dùng lời thoại trực tiếp. Khi đó app giữ file ghi âm, kể cả khi người dùng đã chọn **Chỉ giữ lời thoại**.
+
+Khi chép lại, app chia file thành các đoạn tối đa 30 giây. Đoạn nào có dòng người dùng đã sửa, đã đổi người nói, đang mở ô sửa hay đã xoá (`tGone`) thì app giữ nguyên lời thoại trực tiếp của cả đoạn đó (`liveChunks`). App không cắt âm thanh theo mốc của dòng đã sửa, vì whisper bỏ mất chữ khi âm thanh bị cắt giữa câu. Dòng nằm trên ranh giới của hai đoạn thì app giữ cả hai đoạn. Nếu chép lại bị lỗi, bị huỷ hay không ra dòng nào, app giữ lời thoại trực tiếp rồi làm tiếp các bước sau.
 
 ## Model whisper tải thêm
 

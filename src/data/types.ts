@@ -74,6 +74,8 @@ export interface Note {
   /** Chờ model chép lời (#56): ghi xong khi máy chưa có model whisper; tải xong model thì chạy lại với các lựa chọn này.
       Ghi chú đang chờ không bị Tự xoá file ghi âm (recording/files.ts purgeOldAudio): đó là bản duy nhất của cuộc họp. */
   whisperQueue?: { then?: string; drop?: boolean; at: number;
+    /** id file ghi âm: lời thoại trực tiếp đã có, chờ chép lại cả file (#330, transcript/live.ts needsRedo) */
+    redo?: string;
     /** Số lượt tự chép đã bắt đầu, chỉ đếm cho ghi chú từ thư mục nhập tự động (transcript/queue.ts INBOX_TRIES) */
     tries?: number };
   /** whisper.cpp chép file ghi âm có id này mà không nghe thấy lời nói nào (#236): khung lời thoại báo không có lời nói */
@@ -91,6 +93,8 @@ export interface Note {
   duration: number;
   /** Lời thoại mẫu phát khi ghi ở chế độ mô phỏng */
   script?: TranscriptLine[];
+  /** Khoảng [từ, tới] giây của các dòng người dùng xoá khi bản ghi còn chờ chép lại cả file (#330); chép xong thì bỏ */
+  tGone?: [number, number][];
   /** Số dòng lời thoại sửa sau bản tóm tắt v (#153): nhiều hơn STALE_LINES thì tab Tóm tắt nhắc tóm tắt lại */
   tStale?: { v: string; lines: number };
   /** Id sự kiện lịch (calendar/sync.ts): mọi lần của một cuộc họp lặp có cùng id. Thiếu: ghi chú không từ lịch hoặc ghi chú cũ */

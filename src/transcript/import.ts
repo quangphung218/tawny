@@ -118,7 +118,9 @@ export async function importAudio(file, opts: { target?: string | null; batch?: 
     n.audio = { id, mime, size: blob.size, duration, createdAt: Date.now(), imported: true, name: file.name }; stampLang(n);
     const script = genericScript(); const step = duration ? Math.max(4, Math.floor(duration / script.length)) : 20;
     n.marks = []; n.duration = Math.max(1, Math.round(duration / 60));
-    if (usesWhisper()) { n.transcript = []; n.tsource = 'whisper-pending'; } else { n.transcript = script.map((l, i) => [l[0], l[1], i * step]); n.tsource = 'import'; }
+    // Lựa chọn còn chờ của file cũ (chép lại, xoá file sau khi chép) không áp cho file mới
+    if (n.whisperQueue?.redo) delete n.whisperQueue;
+    delete n.tGone; if (usesWhisper()) { n.transcript = []; n.tsource = 'whisper-pending'; } else { n.transcript = script.map((l, i) => [l[0], l[1], i * step]); n.tsource = 'import'; }
     saveResult(); dropOld(); if (replacing) void scrubStorage(); firstRunStep('record', n.id);
     if (opts.batch) { render(); return n.id; }
     if (route().name === 'note' && route().arg.split('?')[0] === n.id) render(); else go('note/' + n.id);

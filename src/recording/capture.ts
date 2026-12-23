@@ -21,14 +21,14 @@ import { askPersist } from '../screens/settings';
 import { micTestStop } from './sound-test';
 import { resolveSpeech } from '../transcript/pack';
 import { speechStart, speechStop } from '../transcript/speech';
-import { usesWhisper } from '../transcript/whisper';
+import { usesWhisper, whisperTranscribe } from '../transcript/whisper';
 import { ensureLiveMic, getMic, listMics, micErrKind, micPermState, needCheck, perm, stopStream } from './devices';
 import { keepDraft, settleDraft } from './draft';
 import { micProblemModal, permExplainModal } from './errors';
 import { audioExt, detachAudio, dropGoneAudio, pickMime } from './files';
 import { appendLine, scheduleLine, showInterim } from './live';
-import { liveOn, startLiveTap, stopLiveTap } from './live-tap';
-import { type LiveResult, markLiveTail, mergeTurns } from '../transcript/live';
+import { finishLive, liveOn, startLiveTap, stopLiveTap } from './live-tap';
+import { type LiveResult, markLiveTail, mergeTurns, needsRedo } from '../transcript/live';
 import { editedCount } from '../transcript/edit';
 import { OTHER_NAME, OTHER_SPEAKER } from '../transcript/channels';
 import { shouldDiarize } from '../transcript/diarize';
@@ -230,6 +230,8 @@ function listenChannel(ch: 'mic' | 'sys', src: AudioNode) {
 function dropAnalysers() { Object.assign(media, { ctx: null, analyser: null, micAnalyser: null, micLevel: null, sysAnalyser: null, sysLevel: null }); }
 export function beginRec(n, mode) {
   keepDraft(n.id); stampLang(n);
+  // Phần còn chờ của bản ghi cũ (#330) không áp cho bản ghi mới: khoảng đã xoá, lượt chép lại và lựa chọn xoá file sau đó
+  delete n.tGone; if (n.whisperQueue?.redo) delete n.whisperQueue;
   // other: có thu người khác không (recording/sources.ts); otherWarn: đang nhắc kênh người khác im lặng (#285)
   Object.assign(rec, { noteId: n.id, active: true, paused: false, seconds: 0, lineIdx: 0, mode, speaker: 'me', micWarn: '', other: mode === 'real' ? media.other || '' : '', otherWarn: false }); media.micSilence = micSilenceStart(); media.otherSilence = otherSilenceStart();
   rec.timer = setInterval(() => { if (rec.paused) return; rec.seconds++; $$('[data-rec-timer]').forEach(el => setText(el, fmtTimer(rec.seconds))); hearTick(); micTick(); otherTick(); recWatch(); }, 1000);
@@ -397,8 +399,10 @@ export function recTogglePause() {
 /* ---------- Lời thoại trực tiếp sau khi dừng (#61) ----------
    Chép xong mà không lỗi và có ít nhất một dòng: lời thoại đã xong, không chạy lại cả file. Cần tách người nói thì để bước đó
    (whisper.ts postLive, gọi từ autoProcess hay Xem lại) gộp dòng sau khi tách; không thì gộp ngay.
+   Có đoạn do model nhanh chép (r.redo, #330): lời thoại này dùng được ngay, whisperQueue.redo nhớ rằng còn chép lại cả file bằng
+   model đang chọn (chưa gộp dòng, để chỗ người dùng sửa giữ đúng từng dòng). File ghi âm không lưu được (hasFile sai) thì bỏ bước đó.
    Lỗi giữa chừng hay không ra dòng nào: giữ whisper-pending, phần sau dừng ghi chạy cả file như trước (thay các dòng đã có). */
-export async function liveDone(n, tail: Promise<LiveResult>) {
+export async function liveDone(n, tail: Promise<LiveResult>, hasFile = true) {
   const t0 = Date.now();
   procStart(n, t('transcript.whisper.stage'), t('transcript.live.tail'));
   let r: LiveResult = { ok: false, lines: 0 };
@@ -406,10 +410,12 @@ export async function liveDone(n, tail: Promise<LiveResult>) {
   procEnd(); markLiveTail(n.id, false);
   if (noteById(n.id) !== n) return;
   if (r.ok && r.lines && n.transcript.length && n.tsource === 'whisper-pending') {
+    const redo = !!r.redo && hasFile && !!n.audio;
+    if (redo) n.whisperQueue = { redo: n.audio.id, at: Date.now() }; else delete n.tGone;
     n.tsource = 'whisper-local'; n.attendees = [...new Set(['me', ...n.attendees])];
     if (n.transcript.some(l => l[0] === OTHER_SPEAKER)) { n.speakers = n.speakers || {}; if (!n.speakers[OTHER_SPEAKER]) n.speakers[OTHER_SPEAKER] = OTHER_NAME; }
     n.whisper = { at: Date.now(), model: '', seconds: Math.round((Date.now() - t0) / 1000), lang: noteLang(n), live: true };
-    if (shouldDiarize(n)) n.whisper.post = true; else n.transcript = mergeTurns(n.transcript);
+    if (redo || shouldDiarize(n)) n.whisper.post = true; else n.transcript = mergeTurns(n.transcript);
   }
   saveResult(); render();
 }
@@ -424,14 +430,19 @@ export function recStop(opts: Record<string, any> = {}) {
   Object.assign(rec, { active: false, paused: false, noteId: null, seconds: 0, lineIdx: 0, mode: null, micWarn: '', other: '', otherWarn: false });
   const next = () => {
     if (opts.toTrash) return;
-    if (n && mode === 'real' && n.audio) { if (opts.silentReview) return; if (state.settings.autoEnhance) autoProcess(n); else reviewModal(n); return; }
+    if (n && mode === 'real' && n.audio) {
+      // Chép lại cả file bằng model đang chọn (#330), kể cả khi không mở Xem lại hay người dùng đóng nó mà không lưu
+      const again = () => { if (noteById(n.id) === n && needsRedo(n)) void whisperTranscribe(n.id, { confirmed: true, bg: true }); };
+      if (opts.silentReview) again(); else if (state.settings.autoEnhance) autoProcess(n); else reviewModal(n, again);
+      return;
+    }
     if (n && (n.raw.trim() || n.transcript.length) && state.settings.autoEnhance) enhance(n.id, { auto: true });
     else if (mode !== 'real') toast(t('recording.stopped'), 'info');
   };
   // Lời thoại trực tiếp: tháo worklet ngay, chép nốt đoạn cuối song song với lúc lưu file
   const live = media.live; media.live = null;
   stopLiveTap(live);
-  const tail = live && n && !opts.discard && !opts.toTrash ? live.session.finish() : null;
+  const tail = live && n && !opts.discard && !opts.toTrash ? finishLive(live) : null;
   if (live && !tail) live.session.abort();
   if (tail && n) markLiveTail(n.id, true);
   // File cuối không lưu được: các mẩu pending-* là bản duy nhất trong app, giữ lại để lần sau hỏi khôi phục
@@ -446,7 +457,7 @@ export function recStop(opts: Record<string, any> = {}) {
     render();
     // Chờ chép xong đoạn cuối rồi mới tóm tắt hay mở Xem lại; media.stopping không chờ phần này (khôi phục bản ghi dở chỉ
     // dựa vào file đã lưu và pending-* đã xoá ở trên)
-    if (tail && n) liveDone(n, tail).then(next); else next();
+    if (tail && n) liveDone(n, tail, !fileLost).then(next); else next();
     // Xử lý nền (procStart) đã ghép câu tiến độ vào câu của nó; còn lại thì đọc riêng
     announceFirstRun();
     return cleared;

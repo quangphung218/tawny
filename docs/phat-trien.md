@@ -194,6 +194,7 @@ Spec tự bỏ qua, chỉ chạy khi có điều kiện:
 | `tests/e2e/electron/screen-text.spec.ts` (ca helper thật) | macOS, đã chạy `node scripts/build-native.mjs` |
 | `tests/e2e/electron/whisper-dev.spec.ts` | macOS, đã chạy `npm run whisper:dev`, có giọng tiếng Việt "Linh" cho lệnh `say` |
 | `tests/wer/wer.test.ts` (`npm run test:wer`) | Đã chạy `npm run whisper:dev` và có `ggml-large-v3-turbo-q5_0.bin` (thêm `ggml-large-v3-q5_0.bin` nếu muốn so) trong `resources/whisper-dev/models` hoặc `WER_MODELS_DIR` |
+| `tests/wer/live-latency.test.ts` (`npm run test:live-latency`) | macOS, đã chạy `npm run whisper:dev`, có giọng "Linh" và "Samantha" cho lệnh `say` |
 
 Ví dụ kiểm lời thoại thật với whisper của `whisper:dev`:
 
@@ -209,6 +210,15 @@ npx playwright test tests/e2e/electron/whisper-dev.spec.ts
 4. Test đỏ khi WER của cấu hình mặc định tăng quá 5 điểm so với `tests/wer/baseline.json`.
 
  Kết quả và nhận xét: [reports/wer-2026-12-04.md](reports/wer-2026-12-04.md).
+
+Đo độ trễ lời thoại trực tiếp (#330) bằng `npm run test:live-latency`. Lệnh in độ trễ trung vị, 95 %, WER cho nói liền và nói có nghỉ. Các biến môi trường nằm ở đầu file test:
+
+- `LIVE_RUNS=5`: chạy mỗi trường hợp 5 lượt.
+- `LIVE_ONLY="vi · nghỉ 0 "`: chạy một trường hợp.
+- `LIVE_SLOW_MS=5000`: giả model đang chọn chậm.
+- `LIVE_GATE=1`: test đỏ khi vượt mục tiêu.
+
+Kết quả: [reports/live-latency-2026-12-23.md](reports/live-latency-2026-12-23.md).
 
 Tạo lại fixture: `say -v Linh -o tests/wer/fixtures/<tên>.wav --file-format=WAVE --data-format=LEI16@16000 "$(cat tests/wer/fixtures/<tên>.txt)"`.
 

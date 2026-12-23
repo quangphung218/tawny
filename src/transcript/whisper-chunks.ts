@@ -5,6 +5,7 @@
    Đầu vào là nguồn PCM 16 kHz mono (pcm.ts: WAV trên Blob hay file tạm của tawny-helper, #224), hoặc WAV PCM 16-bit mono
    44 byte header do toWav16k tạo (whisper.ts). Chỉ đọc vùng cần, không đọc cả file. Thuần, không DOM.
    ===================================================================== */
+import type { TranscriptLine } from '../data/types';
 import { blobPcm, type Pcm, wavHeader } from './pcm';
 export const CHUNK_S = 30;
 /** Tìm chỗ cắt trong chừng này giây cuối của đoạn */
@@ -42,6 +43,32 @@ export async function wavChunks(src: Blob | Pcm, maxS = CHUNK_S, searchS = CUT_S
   out.push({ from, to: n });
   return out;
 }
+
+/** Chồng lên đoạn bên cạnh không quá chừng này giây thì coi như không chồng (mốc của whisper lệch cỡ này); phần âm thanh ngắn hơn cũng không gửi */
+const SLACK_S = 0.3;
+/** Đoạn giữ lời thoại trực tiếp (live) thì không chép lại */
+export type KeptChunk = Chunk & { live?: boolean };
+type Span = [number, number];
+const spanOf = (l: TranscriptLine): Span => [l[2] ?? 0, Math.max(l[2] ?? 0, l[3] ?? 0)];
+/** Đoạn chứa điểm giữa của một khoảng (giây); quá cuối file thì là đoạn cuối */
+const chunkAt = <T extends Chunk>(chunks: T[], [a, b]: Span) => chunks.find(c => (a + b) / 2 * RATE <= c.to) || chunks[chunks.length - 1];
+/** Chép lại cả file mà giữ chỗ người dùng đã sửa (#330): đoạn có dòng đã sửa hay đã xoá (held, giây) giữ nguyên lời thoại trực tiếp của
+    cả đoạn. Không cắt âm thanh theo mốc của dòng: chỗ cắt đó có thể ở giữa câu, whisper bỏ mất chữ của các dòng bên cạnh.
+    Dòng trực tiếp nằm trên ranh giới của một đoạn giữ lại thì đoạn bên kia cũng giữ, không thì chữ ở ranh giới bị mất hay lặp.
+    until: lời thoại trực tiếp dừng giữa chừng ở giây này; phần âm thanh sau đó chưa có chữ nên vẫn chép. Giây này có thể ở giữa câu:
+    phần đó bắt đầu sớm hơn back giây, nơi gọi bỏ chữ lặp (dropOverlap). */
+export function liveChunks(chunks: Chunk[], lines: TranscriptLine[], held: Span[], until = Infinity, back = 0): KeptChunk[] {
+  if (!held.length) return chunks;
+  const live = new Set<Chunk>(held.map(h => chunkAt(chunks, h)));
+  const under = ([a, b]: Span) => chunks.filter(c => Math.min(b * RATE, c.to) - Math.max(a * RATE, c.from) > SLACK_S * RATE);
+  for (const h of held) for (const c of under(h)) live.add(c);
+  const across = lines.map(l => under(spanOf(l))).filter(x => x.length > 1);
+  for (let size = -1; size !== live.size;) { size = live.size; for (const x of across) if (x.some(c => live.has(c))) x.forEach(c => live.add(c)); }
+  const stop = Math.round(until * RATE);
+  return chunks.flatMap((c): KeptChunk[] => !live.has(c) ? [c] : stop > c.from && c.to - stop > SLACK_S * RATE ? [{ from: c.from, to: stop, live: true }, { from: Math.max(c.from, stop - Math.round(back * RATE)), to: c.to }] : [{ ...c, live: true }]);
+}
+/** Các dòng trực tiếp thuộc những đoạn giữ lại */
+export const liveLines = (chunks: KeptChunk[], lines: TranscriptLine[]) => lines.filter(l => chunkAt(chunks, spanOf(l)).live);
 
 /** WAV của một đoạn: header mới + PCM của đoạn đó (Blob WAV thì cắt thẳng bằng Blob.slice, không chép mẫu) */
 export async function chunkWav(src: Blob | Pcm, c: Chunk): Promise<Blob> {

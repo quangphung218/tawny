@@ -71,3 +71,5 @@ export class WhisperGate {
 
 /** Lượt dùng chung cho mọi request /inference của renderer (whisper.ts) */
 export const whisperGate = new WhisperGate();
+/** Lượt riêng của whisper-server chạy model nhanh (#330): server đó chỉ nhận lời thoại trực tiếp, không chờ lượt chép cả file */
+export const liveModelGate = new WhisperGate();

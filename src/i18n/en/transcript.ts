@@ -11,6 +11,7 @@ export default {
   'diarize.cancelled': 'Speaker separation cancelled.',
   'diarize.onlyOne': 'Only one person heard on the other side.',
   'keptAudio': 'Transcribed in {lang}. Tawny kept the recording so that you can transcribe it again in another language.',
+  'keptRecording': 'The transcript was not created again from the recording. Tawny kept the recording so that you can try again later.',
   'queue.title': 'No speech model yet',
   'queue.text': '“{title}” is waiting for a transcript. Download a speech model and Tawny creates the transcript on its own when the download finishes.',
   'queue.downloading': '“{title}” is waiting for a transcript. A speech model is downloading; the transcript starts on its own when it finishes.',

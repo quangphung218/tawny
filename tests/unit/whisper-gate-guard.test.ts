@@ -61,9 +61,9 @@ export function violations(sources: Record<string, string>) {
       if (named) named[1].split(',').map(x => x.trim()).filter(x => /^whisperInference\b/.test(x)).forEach(x => names.add(x.split(/\s+as\s+/).pop()!.trim()));
       const ns = /\*\s*as\s+([\w$]+)/.exec(m[0]); if (ns) spaces.push(ns[1]);
     }
-    // Lời gọi hợp lệ phải nằm trong dấu ngoặc của whisperGate.run(…) / whisperGate.tryRun(…)
+    // Lời gọi hợp lệ phải nằm trong dấu ngoặc của whisperGate.run(…) / whisperGate.tryRun(…), hay liveModelGate của server model nhanh (#330)
     const spans: [number, number][] = [];
-    for (const m of code.matchAll(/\bwhisperGate\s*\.\s*(run|tryRun)\s*\(/g)) { const open = m.index! + m[0].length - 1; spans.push([open, closeOf(code, open)]); }
+    for (const m of code.matchAll(/\b(?:whisperGate|liveModelGate)\s*\.\s*(run|tryRun)\s*\(/g)) { const open = m.index! + m[0].length - 1; spans.push([open, closeOf(code, open)]); }
     const refs: number[] = [];
     for (const n of names) for (const m of code.matchAll(new RegExp(`(?<![\\w$.])${n.replace(/\$/g, '\\$')}(?![\\w$])`, 'g'))) refs.push(m.index!);
     for (const ns of spaces) for (const m of code.matchAll(new RegExp(`(?<![\\w$.])${ns}\\s*(\\.\\s*whisperInference\\b|\\[\\s*['"\`]whisperInference['"\`]\\s*\\])`, 'g'))) refs.push(m.index!);

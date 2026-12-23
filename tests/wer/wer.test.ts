@@ -1,12 +1,11 @@
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
-import { spawn, type ChildProcess } from 'node:child_process';
-import { createServer } from 'node:net';
 import path from 'node:path';
 import { afterAll, describe, expect, it, vi } from 'vitest';
 import { DEV_DIR, ROOT, readDevWhisper } from '../../scripts/whisper-dev-env.mjs';
 import { inferenceFields, pickLang, firstSpeech, type WhisperLang } from '../../src/transcript/whisper-lang';
 import { whisperLines } from '../../src/transcript/whisper-lines';
-import { noisy, readWav, wer, writeWav } from './wer-lib';
+import { infer, killServers, startServer } from './server';
+import { noisy, readWav, wer } from './wer-lib';
 
 /* Benchmark WER tiếng Việt (#62): npm run test:wer
    Chạy whisper-server thật (npm run whisper:dev) với đúng tham số app dùng (electron/whisper.ts serverArgs) và đúng trường form
@@ -59,31 +58,8 @@ const inputs = clips.flatMap((c, i) => [
   { id: c.id, kind: 'ồn', ref: c.ref, pcm: noisy(c.clean, i + 1) },
 ]);
 
-const procs: ChildProcess[] = [];
-afterAll(() => { for (const p of procs) p.kill('SIGKILL'); });
-
-function freePort(): Promise<number> {
-  return new Promise((res, rej) => { const s = createServer(); s.listen(0, '127.0.0.1', () => { const p = (s.address() as any).port; s.close(() => res(p)); }); s.on('error', rej); });
-}
-async function startServer(model: string, useVad: boolean) {
-  const port = await freePort(); const reqPath = '/' + 'a'.repeat(32);
-  const p = spawn(dev!.bin, serverArgs(path.join(MODELS_DIR, model), port, reqPath, useVad ? vad : ''), { stdio: 'ignore' });
-  procs.push(p);
-  const base = `http://127.0.0.1:${port}${reqPath}`;
-  for (let i = 0; i < 600; i++) {
-    // Có --request-path thì / trả 404: có phản hồi HTTP là server đã nạp model xong
-    try { await fetch(`http://127.0.0.1:${port}/`); return { base, stop: () => p.kill('SIGTERM') }; } catch { /* chưa sẵn sàng */ }
-    await new Promise(r => setTimeout(r, 200));
-  }
-  p.kill('SIGKILL'); throw new Error(`whisper-server không chạy được với ${model}`);
-}
-async function infer(base: string, pcm: Float32Array, fields: [string, string][]) {
-  const fd = new FormData(); fd.append('file', new Blob([new Uint8Array(writeWav(pcm))], { type: 'audio/wav' }), 'tawny.wav');
-  for (const [k, v] of fields) fd.append(k, v);
-  const r = await fetch(base + '/inference', { method: 'POST', body: fd });
-  if (!r.ok) throw new Error(`HTTP ${r.status}`);
-  return r.json();
-}
+afterAll(killServers);
+const startWhisper = (model: string, useVad: boolean) => startServer(dev!.bin, (port, reqPath) => serverArgs(path.join(MODELS_DIR, model), port, reqPath, useVad ? vad : ''));
 
 interface Row { id: string; model: string; clean: number; noisy: number; all: number; rtf: number; langs: string }
 const rows: Row[] = [];
@@ -94,7 +70,7 @@ describe.skipIf(!ready)('WER whisper tiếng Việt (#62)', () => {
     const groups = new Map<string, Cfg[]>();
     for (const c of CONFIGS) { const k = `${c.model}|${c.vad}`; groups.set(k, [...(groups.get(k) || []), c]); }
     for (const [, cfgs] of groups) {
-      const srv = await startServer(cfgs[0].model, cfgs[0].vad);
+      const srv = await startWhisper(cfgs[0].model, cfgs[0].vad);
       // Lần đầu nạp model và biên dịch shader Metal: chạy nháp một câu, không tính giờ
       await infer(srv.base, inputs[0].pcm, inferenceFields('vi'));
       for (const c of cfgs) {

@@ -35,7 +35,7 @@ flowchart LR
 | Preload | `electron/preload.ts` | Exposes a narrow `window.tawny` API through `contextBridge`. The renderer has no Node.js access. |
 | Main | `electron/*.ts` | Window and menu, permissions, the custom protocol, whisper-server lifecycle, HTTP proxy to local AI servers, cloud provider calls, encrypted key storage, `tawny-helper` and diarisation child processes, menu bar tray, meeting popup, global shortcut, power events, launch guard. |
 | Meeting popup | `popup.html`, `src/popup/`, `electron/meeting-popup.ts`, `electron/popup-preload.ts` | Small always-on-top panel. It offers to record when a meeting starts, then becomes the recording bar. |
-| whisper-server | built from whisper.cpp by `scripts/fetch-whisper.sh` or `npm run whisper:dev`; started by `electron/whisper.ts` | Speech to text on device (Metal GPU on macOS). |
+| whisper-server | built from whisper.cpp by `scripts/fetch-whisper.sh` or `npm run whisper:dev`; started by `electron/whisper.ts` | Speech to text on device (Metal GPU on macOS). If the selected model is slower than the speech, `electron/whisper-live.ts` starts a second one with a small model for the live transcript (#330). |
 | tawny-helper | `native/tawny-helper/*.swift`; built by `scripts/build-native.mjs` | macOS APIs Electron lacks: system audio capture (Core Audio tap, macOS 14.2+), Calendar events and Reminders (EventKit), which apps are using the microphone (macOS 14+), streaming decode of imported audio and video (AVFoundation), text recognition in screenshots (Vision). |
 | CLI as the summary model (#213) | Claude Code or Codex CLI signed in on the computer; `electron/cli-llm.ts`, IPC `tawny:cli-llm` in `electron/agents.ts`, `src/ai/cli.ts` | Runs `claude -p` or `codex exec` for summaries and Q&A with no tools (`CLAUDE_ARGS`, `CODEX_ARGS`), in an empty temporary folder that is deleted after each run. The prompt goes in through stdin only. Reuses the detection and `startAgent` of #55. |
 | Local agents (#55) | user-installed CLIs (Claude Code, Codex CLI, Gemini CLI, Aider, custom commands); `electron/agents.ts`, `electron/agent-runner.ts`, `src/agents/` | Runs a coding agent on a meeting note in a working folder the user picked. The main process decides what runs: custom commands and the first-run warning go through native dialogs, the folder through the native folder picker. See `docs/desktop.md`. |
@@ -48,6 +48,7 @@ All channels are named `tawny:*`. The main process checks the sender of every me
 | Area | Channels | Notes |
 | --- | --- | --- |
 | whisper | `tawny:whisper` (sync) | Returns the endpoint with its secret path and the log file path. |
+| whisper | `tawny:whisper-live` (invoke) | Starts the second whisper-server with the small downloaded model and returns its endpoint. Returns an empty string if there is no such model. |
 | Local AI HTTP | `tawny:http`, `tawny:http-abort`, `tawny:http-body` | `net.fetch` from main, `localhost`/`127.0.0.1` only, no redirects; the body streams back in pieces. Avoids CORS setup in Ollama and LM Studio. |
 | Cloud AI | `tawny:ai-connect`, `tawny:ai-chat`, `tawny:ai-chat-abort` | Main lists models and streams chat with the stored key; the renderer gets text, error kinds and a `••••1234` hint, never the key. |
 | Keys | `tawny:secret` (sync: `available`, `has`, `set`, `delete`) | No operation returns a key. |

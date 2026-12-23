@@ -1,5 +1,6 @@
 import { recCfg } from '../config/recording';
 import { $, $$, esc, icon } from '../core/dom';
+import { ui } from '../core/state';
 import { fmtBytes, fmtTimer } from '../core/format';
 import { toast } from '../core/toast';
 import { enhance } from '../ai/summary';
@@ -10,6 +11,7 @@ import { refreshSpeakerNameList, speakerNameList } from '../data/speaker-names';
 import { closeModal, openModal } from '../overlays/modal';
 import { render } from '../router';
 import { audioExt, dropAudio } from './files';
+import { needsRedo } from '../transcript/live';
 import { postLive, whisperTranscribe } from '../transcript/whisper';
 import { OTHER_NAME, OTHER_SPEAKER } from '../transcript/channels';
 import { t } from '../i18n';
@@ -52,7 +54,10 @@ export function speakersSave(n) {
 }
 
 /* ---------- Bước 5: xem lại sau khi ghi ---------- */
-export function reviewModal(n) {
+/** onSkip: đóng hộp mà không bấm nút lưu nào */
+export function reviewModal(n, onSkip?: () => void) {
+  // Hàng chờ (transcript/queue.ts) không chạy ghi chú này khi hộp còn mở: lựa chọn ở đây quyết định bước sau
+  const mine = { id: n.id, saved: false }; ui.reviewing = mine;
   const days = recCfg().keepDays;
   openModal({ title: t('recording.review.title'), size: 'modal-lg', body: `<div class="review od-stack" style="--od-gap:20px">
       <div class="ana-stats">
@@ -67,12 +72,13 @@ export function reviewModal(n) {
       </div></fieldset>
     </div>`,
     foot: `<button class="btn" data-action="review-save" data-note="${esc(n.id)}" data-then="none">${t('common.save')}</button><button class="btn btn-primary" data-action="review-save" data-note="${esc(n.id)}" data-then="enhance" ${n.raw.trim() || n.transcript.length || n.tsource === 'whisper-pending' ? '' : 'aria-disabled="true"'}>${icon('sparkles', 'icon icon-sm')}${t('recording.review.saveSummarize')}</button>`,
-    onOpen: root => wireSpeakerFields(root, n) });
+    onClose: () => { if (ui.reviewing === mine) ui.reviewing = null; if (!mine.saved) onSkip?.(); }, onOpen: root => wireSpeakerFields(root, n) });
 }
 export function reviewSave(n, then) {
+  if (ui.reviewing) ui.reviewing.saved = true;
   applySpeakerNames(n);
   const drop = ($('input[name="rv-keep"]:checked') || {} as any).value === 'drop';
-  if (n.tsource === 'whisper-pending' && n.audio) { save(); closeModal(true); whisperTranscribe(n.id, { drop, then, confirmed: true }); return; }
+  if ((n.tsource === 'whisper-pending' && n.audio) || needsRedo(n)) { save(); closeModal(true); whisperTranscribe(n.id, { drop, then, confirmed: true }); return; }
   // Lời thoại trực tiếp xong, còn tách người nói (#61): tách trước khi xoá file
   if (n.whisper && n.whisper.post && n.audio) { save(); closeModal(true); postLive(n.id, { drop, then }); return; }
   // Chỉ giữ lời thoại: lời thoại và tên người nói phải lưu được trước rồi mới xoá file (#160); lưu hỏng thì giữ file, saveResult đã báo

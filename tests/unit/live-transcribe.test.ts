@@ -34,13 +34,14 @@ describe('Segmenter', () => {
     expect([...feed(s, quiet(0.5)), ...feed(s, tone(0.1)), ...feed(s, quiet(1.5))]).toHaveLength(0);
     expect(s.isOpen).toBe(false);
   });
-  it('nói liền 60 giây bị cắt ở 25 giây, mốc đoạn sau nối tiếp đoạn trước', () => {
+  it('nói liền 60 giây không nghỉ: đoạn nào cũng ≤ 7,5 giây, đoạn sau lặp lại đúng phần cuối đoạn trước (#330)', () => {
     const s = new Segmenter();
     const got = [...feed(s, tone(60)), ...feed(s, quiet(1.5))];
-    expect(got.length).toBe(3);
-    expect(got[0].mic.length).toBe(MAX_HOPS * HOP);
-    expect(got[1].start).toBeCloseTo(got[0].start + got[0].mic.length / SEG_RATE, 3);
-    for (const g of got) expect(g.mic.length / SEG_RATE).toBeLessThanOrEqual(25);
+    expect(got.length).toBeGreaterThanOrEqual(8);
+    got.forEach((g, i) => {
+      expect(g.mic.length).toBeLessThanOrEqual(MAX_HOPS * HOP);
+      if (i) expect(g.start + g.overlap!).toBeCloseTo(got[i - 1].start + got[i - 1].mic.length / SEG_RATE, 3);
+    });
   });
   it('tiếng ồn nền đều (quạt) không thành tiếng nói; nói to hơn nền thì có', () => {
     const s = new Segmenter();

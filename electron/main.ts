@@ -24,6 +24,7 @@ import { devEnv, stripSwitches } from './launch-guard.js';
 import { killMeetingDetectNow, setupMeetingDetect } from './meeting-detect.js';
 import { killSystemAudioNow, setupSystemAudio } from './system-audio.js';
 import { setupWhisperModels, wipeModelChoice } from './whisper-download.js';
+import { killLiveWhisperNow, liveWhisperRunning, stopLiveWhisper, useLiveWhisper } from './whisper-live.js';
 import { killWhisperNow, prepareWhisper, stopWhisper, useWhisper, warmWhisper, whisperEndpoint, whisperLogFile, whisperRunning } from './whisper.js';
 import { destroyPopup, hidePopup, isPopupAction, isPopupSender, popupCardShown, popupHold, popupHover, popupLive, popupResize, refreshPopup, setupMeetingPopup, showPopup, type PopupAction } from './meeting-popup.js';
 import { clearNotifyBadge, closeMeetingNotice, setupNotify, showMeetingNotice } from './notify.js';
@@ -191,7 +192,7 @@ function setupHttp() {
     // whisper-server đóng gói chạy theo nhu cầu (#88): chạy nếu chưa chạy, giữ tới khi đọc xong thân trả về
     let whisper: Awaited<ReturnType<typeof useWhisper>> = null;
     try {
-      whisper = await useWhisper(req.url);
+      whisper = (await useWhisper(req.url)) ?? (await useLiveWhisper(req.url));
       // Không theo chuyển hướng: tránh bị dẫn ra máy khác.
       res = await net.fetch(req.url, { method: req.method, headers: req.headers, body: req.body, signal: ctrl.signal, redirect: 'error' });
     } catch (err) {
@@ -555,11 +556,11 @@ function setupWhisper() {
   // Thoát app thì tắt server, chờ nó thoát hẳn rồi mới thoát tiếp
   let stopped = false;
   app.on('will-quit', e => {
-    if (stopped || !whisperRunning()) { killWhisperNow(); return; }
+    if (stopped || !(whisperRunning() || liveWhisperRunning())) { killWhisperNow(); killLiveWhisperNow(); return; }
     e.preventDefault();
-    stopWhisper().finally(() => { stopped = true; setImmediate(() => app.quit()); });
+    Promise.all([stopWhisper(), stopLiveWhisper()]).finally(() => { stopped = true; setImmediate(() => app.quit()); });
   });
-  process.on('exit', killWhisperNow);
+  process.on('exit', () => { killWhisperNow(); killLiveWhisperNow(); });
   return prepareWhisper().catch(() => '');
 }
 

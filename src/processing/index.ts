@@ -7,6 +7,7 @@ import { enhance } from '../ai/summary';
 import { renderDetect } from '../detect';
 import { withFirstRun } from '../screens/first-run';
 import { renderRecbar } from '../shell';
+import { needsRedo } from '../transcript/live';
 import { postLive, whisperTranscribe } from '../transcript/whisper';
 
 /* ---------- Xử lý sau khi ghi: tạo lời thoại rồi tóm tắt, chạy nền ---------- */
@@ -19,7 +20,7 @@ export function procStart(n, stage, detail, ctrl?) {
 export function procSet(detail) { proc.detail = detail; const el = $('#proc-detail'); if (el) setText(el, detail); }
 export function procEnd() { clearInterval(proc.timer); Object.assign(proc, { noteId: null, ctrl: null, detail: '' }); renderRecbar(); renderDetect(); }
 export function autoProcess(n) {
-  if (n.tsource === 'whisper-pending') { whisperTranscribe(n.id, { then: 'enhance', confirmed: true, bg: true }); return; }
+  if (n.tsource === 'whisper-pending' || needsRedo(n)) { whisperTranscribe(n.id, { then: 'enhance', confirmed: true, bg: true }); return; }
   // Lời thoại trực tiếp xong, còn tách người nói (#61): tách, gộp dòng, rồi tóm tắt
   if (n.whisper && n.whisper.post) { postLive(n.id, { then: 'enhance', bg: true }); return; }
   if (n.raw.trim() || n.transcript.length) { enhance(n.id, { bg: true, auto: true }); return; }
