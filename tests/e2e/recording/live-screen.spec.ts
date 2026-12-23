@@ -92,6 +92,16 @@ test('3 câu, chưa có gì để cuộn: ↑ vẫn mở đọc lại và không
   await page.keyboard.press('ArrowDown'); await page.keyboard.press('ArrowDown'); await expect(reading(page)).toHaveCount(0); await expect(page.locator('.rl-now')).toBeFocused();
 });
 
+for (const [w, h] of [[1280, 820], [360, 560]] as const) for (const i of [20, 60]) {
+  test(`${w}×${h}: từ màn khác mở kết quả tìm vào ghi chú đang ghi: câu ${i}/60 trong khung, có focus, đứng yên khi có câu mới (#74)`, async ({ page }) => {
+    await page.setViewportSize({ width: w, height: h }); const id = await startLive(page); await say(page, ...LONG.slice(0, 60)); await page.waitForTimeout(STAY);
+    await page.evaluate(() => { location.hash = '#/'; }); await expect(page.locator('.rl')).toHaveCount(0);
+    await page.evaluate(([n, q]) => { location.hash = `#/note/${n}?q=${encodeURIComponent(q!)}`; }, [id, `số ${i} của`]);
+    const want = LONG[i - 1]!; await expect(page.locator('.t-line:focus .t-text')).toHaveText(want); await page.waitForTimeout(700); expect(await seen(page, want)).toBe(true);
+    await say(page, 'Câu mới.'); await page.waitForTimeout(STAY); expect(await seen(page, want)).toBe(true); await expect(page.locator('.t-line:focus .t-text')).toHaveText(want);
+  });
+}
+
 test('chọn chữ qua hai câu còn nguyên khi có câu mới, ⌘C chép đúng; sao chép và đánh dấu một câu (check 6)', async ({ page }) => {
   await page.context().grantPermissions(['microphone', 'clipboard-read', 'clipboard-write']);
   await startLive(page); await page.context().grantPermissions(['microphone', 'clipboard-read', 'clipboard-write']);
