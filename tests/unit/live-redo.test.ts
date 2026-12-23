@@ -1,4 +1,4 @@
-import { mem, mountApp, modalTitle } from './helpers/env';
+import { mem, mountApp, modalTitle, toasts } from './helpers/env';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 /* #330: lời thoại trực tiếp có phần do model nhanh chép thì sau khi dừng ghi, app chép lại cả file bằng model đang chọn.
@@ -6,7 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
    âm thanh nó nhận, viết HOA (chữ của model đang chọn); lời thoại trực tiếp viết thường (model nhanh). */
 const h = vi.hoisted(() => ({ db: new Map<string, Blob>(), saves: 0 }));
 vi.mock('../../src/config/platform', async orig => ({ ...(await orig<any>()), isDesktop: () => true }));
-vi.mock('../../src/data/audio-db', () => ({ AudioDB: { put: async (id: string, b: Blob) => { h.db.set(id, b); }, get: async (id: string) => h.db.get(id), del: async (id: string) => { h.db.delete(id); } } }));
+vi.mock('../../src/data/audio-db', () => ({ AudioDB: { put: async (id: string, b: Blob) => { h.db.set(id, b); }, get: async (id: string) => h.db.get(id), delPrefix: async () => {}, del: async (id: string) => { h.db.delete(id); } } }));
 
 import { aiCfg } from '../../src/config/ai';
 import { replaceState, state, ui } from '../../src/core/state';
@@ -18,7 +18,8 @@ import { autoProcess } from '../../src/processing';
 import { liveDone } from '../../src/recording/capture';
 import { purgeOldAudio } from '../../src/recording/files';
 import { reviewModal, reviewSave } from '../../src/recording/review';
-import { needsRedo } from '../../src/transcript/live';
+import { LiveSession, needsRedo } from '../../src/transcript/live';
+import { importAudio } from '../../src/transcript/import';
 import { replaceIn, setSpeaker, startEdit } from '../../src/transcript/edit';
 import { drainQueue } from '../../src/transcript/queue';
 import { whisperCancel, whisperRunning, whisperTranscribe } from '../../src/transcript/whisper';
@@ -60,7 +61,8 @@ beforeEach(async () => {
   // Mỗi dòng trực tiếp một chữ, khoảng thời gian đúng như whisper báo; người nói xen kẽ để dòng không bị gộp
   n.transcript = Array.from({ length: WORDS }, (_, k) => ['me', word(k), k * SLOT, k * SLOT + 0.4]); state.notes.unshift(n);
 });
-afterEach(async () => { await whisperCancel(n.id); closeModal(true); vi.unstubAllGlobals(); });
+// Không gọi vi.unstubAllGlobals: nó gỡ cả localStorage giả của helpers/env, mọi lần lưu sau đó hỏng
+afterEach(async () => { await whisperCancel(n.id); closeModal(true); });
 const stop = (hasFile = true) => liveDone(n, Promise.resolve({ ok: true, lines: WORDS, redo: true }), hasFile);
 
 describe('chép lại cả file sau khi dừng', () => {
@@ -97,13 +99,67 @@ describe('chép lại cả file sau khi dừng', () => {
   });
   it.each([['server lỗi', 'http'], ['không ra dòng nào', 'empty'], ['người dùng huỷ', 'hang']] as const)('%s: giữ lời thoại trực tiếp, gộp dòng, vẫn tóm tắt, không mở hộp lỗi', async (_n, m) => {
     mode = m; await stop(); const before = words();
-    autoProcess(n); await settle(() => requests > 0); if (m === 'hang') void whisperCancel(n.id); await settle(() => !!n.enhanced);
+    autoProcess(n); await settle(() => requests > 0); if (m === 'hang') void whisperCancel(n.id, { quiet: false }); await settle(() => !!n.enhanced);
     expect(words()).toEqual(before); expect(n.transcript.length).toBeLessThan(WORDS); expect(n.enhanced).not.toBeNull(); expect(needsRedo(n)).toBe(false);
     expect(modalTitle() || '').not.toMatch(/whisper|transcri/i);
   });
   it('file ghi âm không lưu được: lời thoại trực tiếp là bản cuối, không chờ', async () => {
     await stop(); n.audio = { ...n.audio, id: 'a-khac' }; expect(needsRedo(n)).toBe(false); n.tsource = 'whisper-pending'; delete n.whisperQueue;
     delete n.audio; await stop(false); expect(n.whisperQueue).toBeUndefined(); expect(n.tsource).toBe('whisper-local'); expect(n.transcript).toHaveLength(1);
+  });
+});
+
+describe('phần còn lại chỉ thành một đoạn (bản ghi ngắn, sửa phần đầu)', () => {
+  // Mỗi dòng 8 chữ, 4 giây
+  const group = () => { n.transcript = Array.from({ length: 5 }, (_, i) => ['me', Array.from({ length: 8 }, (_, k) => word(i * 8 + k)).join(' '), i * 4, i * 4 + 3.9]); };
+  /** Mỗi dòng chép lại bắt đầu đúng lúc chữ đầu của nó được nói */
+  const inTime = () => { for (const l of n.transcript as TranscriptLine[]) { const k = Array.from({ length: WORDS }, (_, i) => i).find(i => word(i).toUpperCase() === l[1].split(' ')[0]); if (k != null) expect(Math.abs(l[2]! - k * SLOT)).toBeLessThan(0.15); } };
+  it('sửa dòng đầu: mọi chữ sau nó còn đủ, đúng thứ tự, đúng mốc', async () => {
+    group(); n.transcript[0][1] = 'dòng đầu đã sửa'; n.transcript[0][4] = 1; await stop(); await whisperTranscribe(n.id, { confirmed: true, bg: true });
+    expect(requests).toBe(1); expect(words().join(' ')).toBe(['dòng đầu đã sửa', ...want().slice(8)].join(' ')); expect(n.transcript[0].slice(2, 4)).toEqual([0, 3.9]); inTime();
+  });
+  it('đổi người nói dòng đầu: không mất chữ', async () => {
+    group(); setSpeaker(n.id, 0, 'spk2'); await stop(); await whisperTranscribe(n.id, { confirmed: true, bg: true });
+    expect(words().map((w: string) => w.toUpperCase())).toEqual(want()); expect(n.transcript[0][0]).toBe('spk2'); inTime();
+  });
+  it('xoá dòng đầu: dòng đó không trở lại, phần sau còn đủ và đúng mốc', async () => {
+    group(); n.transcript.shift(); n.tGone = [[0, 3.9]]; await stop(); await whisperTranscribe(n.id, { confirmed: true, bg: true });
+    expect(words()).toEqual(want().slice(8)); expect(n.transcript[0][2]).toBeGreaterThan(3.8); inTime();
+  });
+});
+
+describe('Chỉ giữ lời thoại', () => {
+  const saveDrop = () => { reviewModal(n); document.querySelector<HTMLInputElement>('input[name="rv-keep"][value="drop"]')!.checked = true; reviewSave(n, 'none'); };
+  it('chép lại xong thì mới xoá file ghi âm', async () => {
+    await stop(); saveDrop(); await settle(() => !n.audio); expect(words()).toEqual(want()); expect(n.audio).toBeUndefined(); expect(h.db.has('a-1')).toBe(false);
+  });
+  it.each([['server lỗi', 'http'], ['không ra dòng nào', 'empty'], ['bấm Huỷ trong hộp', 'hang']] as const)('%s: giữ file ghi âm và báo cho người dùng', async (_n, m) => {
+    mode = m; await stop(); const before = words(); saveDrop(); await settle(() => requests > 0);
+    if (m === 'hang') document.querySelector<HTMLElement>('#w-cancel')!.click();
+    await settle(() => !whisperRunning(n.id)); await new Promise(r => setTimeout(r, 50));
+    expect(n.audio?.id).toBe('a-1'); expect(h.db.has('a-1')).toBe(true); expect(words()).toEqual(before); expect(toasts().join(' ')).toContain('Tawny kept the recording');
+  });
+});
+
+describe('sửa dòng ở chỗ cắt không có khoảng nghỉ', () => {
+  // Nói liền 20 giây: giữa hai chữ tiếng chỉ nhỏ đi 50 ms, không có khoảng nghỉ
+  const talk = Float32Array.from({ length: LEN }, (_, i) => { const k = Math.floor(i / (SLOT * RATE)); return i % (SLOT * RATE) < 0.45 * RATE ? 0.1 + k * 0.01 : 0.06; });
+  const heard = (a: Float32Array) => Array.from({ length: WORDS }, (_, k) => k).filter(k => { let c = 0; for (const x of a) if (Math.abs(x - (0.1 + k * 0.01)) < 0.001) c++; return c > 0.35 * RATE; }).map(word);
+  async function live() {
+    const out: TranscriptLine[] = [];
+    const s = new LiveSession({ transcribe: async g => { const w = heard(g.mic); return w.length ? [['me', w.join(' '), 0, g.mic.length / RATE]] : []; }, preview: async () => '', onPartial() {}, onLine: l => { out.push(l); }, now: () => 0 });
+    for (let i = 0; i < LEN; i += 1600) { s.feed(talk.slice(i, i + 1600)); for (let k = 0; k < 8; k++) await Promise.resolve(); }
+    await s.finish(); return out;
+  }
+  it.each([0, 1, 2])('sửa dòng %i rồi chép lại: mỗi chữ có đúng một lần', async i => {
+    vi.stubGlobal('AudioContext', class { decodeAudioData() { return Promise.resolve({ sampleRate: RATE, numberOfChannels: 1, length: LEN, duration: LEN / RATE, getChannelData: () => talk }); } close() { return Promise.resolve(); } });
+    vi.stubGlobal('fetch', vi.fn(async (_u: string, o: any) => {
+      const v = new DataView(await o.body.get('file').arrayBuffer()); const a = Float32Array.from({ length: (v.byteLength - 44) / 2 }, (_, k) => v.getInt16(44 + k * 2, true) / 32768); const w = heard(a);
+      return new Response(JSON.stringify({ language: 'vi', segments: w.length ? [{ start: 0, end: a.length / RATE, text: ' ' + w.join(' ') }] : [] }), { status: 200 });
+    }));
+    n.transcript = await live(); expect(n.transcript.length).toBeGreaterThanOrEqual(3); const all = Array.from({ length: WORDS }, (_, k) => word(k)).join(' '); expect(words().join(' ')).toBe(all);
+    n.transcript[i][1] += ' (sửa)'; n.transcript[i][4] = 1; await stop(); await whisperTranscribe(n.id, { confirmed: true, bg: true });
+    expect(words().filter((w: string) => w !== '(sửa)').join(' ')).toBe(all);
   });
 });
 
@@ -124,6 +180,22 @@ describe('đường nào cũng chép lại', () => {
   it('file ghi âm bị thay giữa lúc chép lại: dừng, không làm tiếp bước sau của file cũ', async () => {
     mode = 'hang'; await stop(); autoProcess(n); await settle(() => requests > 0);
     n.audio = { ...n.audio, id: 'a-2' }; await whisperCancel(n.id); expect(n.enhanced).toBeNull(); expect(n.transcript).toHaveLength(WORDS);
+  });
+  it('nhập file khác giữa lúc chép lại: không tóm tắt lời thoại của file cũ, lựa chọn xoá file cũ không áp cho file mới', async () => {
+    vi.stubGlobal('Audio', class { duration = 30; preload = ''; onloadedmetadata: any = null; set src(_v: string) { queueMicrotask(() => this.onloadedmetadata?.()); } });
+    URL.createObjectURL ??= () => 'blob:x'; URL.revokeObjectURL ??= () => {};
+    mode = 'hang'; await stop(); void whisperTranscribe(n.id, { confirmed: true, bg: true, then: 'enhance', drop: true }); await settle(() => requests > 0); expect(n.whisperQueue).toMatchObject({ redo: 'a-1', drop: true });
+    await importAudio(new File(['y'], 'khac.mp3', { type: 'audio/mpeg' }), { target: n.id, batch: true }); document.querySelector<HTMLElement>('#modal-root [data-action="confirm-ok"]')!.click();
+    await settle(() => n.audio?.name === 'khac.mp3' && !whisperRunning(n.id)); await new Promise(r => setTimeout(r, 50));
+    expect(n.audio.name).toBe('khac.mp3'); expect(n.transcript).toEqual([]); expect(n.enhanced).toBeNull(); expect(n.whisperQueue).toBeUndefined();
+  });
+  it('model đang chọn bị xoá trước lúc chép lại: ghi chú vào hàng chờ, có model thì chép lại rồi mới xoá file', async () => {
+    const { models } = await import('../../src/desktop/model-status'); const EP = 'http://127.0.0.1:8/main';
+    (window as any).tawny = { platform: 'darwin', whisper: { endpoint: EP }, whisperStart: async () => true }; aiCfg().stt.endpoint = EP; models.list = { ready: false, models: [] } as any;
+    await stop(); await whisperTranscribe(n.id, { confirmed: true, bg: true, drop: true, quiet: true });
+    expect(requests).toBe(0); expect(n.whisperQueue).toMatchObject({ redo: 'a-1', drop: true }); expect(needsRedo(n)).toBe(true);
+    models.list = { ready: true, models: [] } as any; await drainQueue(); expect(words()).toEqual(want()); expect(n.audio).toBeUndefined();
+    delete (window as any).tawny; models.list = null as any;
   });
   it('app tắt giữa lúc chép: mở lại thì hàng chờ chép tiếp, giữ bước tóm tắt; Tự xoá không xoá file đang chờ', async () => {
     const { models } = await import('../../src/desktop/model-status');

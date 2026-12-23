@@ -7,7 +7,8 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vites
 /* #330: whisper-server thứ hai (electron/whisper-live.ts) chạy model nhỏ đã tải cho lời thoại trực tiếp. */
 const ROOT = path.resolve(import.meta.dirname, '../..');
 const tmp = mkdtempSync(path.join(tmpdir(), 'tawny-whisper-live-'));
-vi.mock('electron', () => ({ app: { isPackaged: false, getPath: () => tmp, getAppPath: () => tmp }, BrowserWindow: { getAllWindows: () => [] }, dialog: {}, ipcMain: { handle() {} }, net: {} }));
+const ipc = vi.hoisted(() => new Map<string, (e: any, ...a: any[]) => any>());
+vi.mock('electron', () => ({ app: { isPackaged: false, getPath: () => tmp, getAppPath: () => tmp }, BrowserWindow: { getAllWindows: () => [] }, dialog: {}, ipcMain: { handle(ch: string, f: any) { ipc.set(ch, f); } }, net: {} }));
 vi.stubEnv('TAWNY_WHISPER_IDLE_MS', '700');
 vi.mock('../../electron/whisper-port', async orig => { const m: any = await orig(); return { ...m, choosePort: () => m.portFree(0) }; });
 const main = await import('../../electron/whisper');
@@ -58,6 +59,11 @@ describe.runIf(process.platform !== 'win32')('server model nhanh', () => {
     await live.releaseLiveModel(BIG); expect(live.liveWhisperRunning()).toBe(true);
     await live.releaseLiveModel(SMALL); expect(live.liveWhisperRunning()).toBe(false); expect(dl.removeModel('small')).toBe('ok');
     await expect(live.useLiveWhisper(url + '/inference')).rejects.toThrow('stopped'); expect(await dl.liveModel()).toBe('');
+  }, 20_000);
+  it('nút Xoá model trong Cài đặt: dừng server nhanh trước rồi mới xoá file', async () => {
+    dl.setupWhisperModels(() => true); expect(await live.startLiveWhisper(SMALL)).toBeTruthy(); const pid = Number(lines(PIDS).at(-1));
+    const r = await ipc.get('tawny:wmodels-remove')!({ senderFrame: { url: 'x' }, sender: {} }, 'small');
+    expect(r.result).toBe('ok'); expect(live.liveWhisperRunning()).toBe(false); expect(alive(pid)).toBe(false);
   }, 20_000);
   it('file model hỏng, server không chạy được: trả rỗng', async () => {
     expect(await live.startLiveWhisper(path.join(DIR, 'khong-co.bin'))).toBe('');

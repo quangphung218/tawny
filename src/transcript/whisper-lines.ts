@@ -69,14 +69,15 @@ const SEAM_WORDS = 8, SEAM_SKIP = 2;
     đoạn trước (segmenter.ts). So chữ không dấu vì hai lần nghe hay lệch dấu thanh; chỉ khớp
     một chữ thì phải đúng cả dấu ("nay" và "này" là hai chữ khác nhau).
     held: chữ cuối đoạn trước mà dropClipped đã bỏ. Đoạn này không nghe lại đoạn trước chỗ nào thì chữ đó chưa có ở đâu khác:
-    back là true, nơi gọi đưa nó trở lại. */
-export function dropOverlap(lines: TranscriptLine[], prev: string, overlap: number, held = ''): { lines: TranscriptLine[]; back: boolean } {
+    back là true, nơi gọi đưa nó trở lại. Nghe lại được thì dòng đầu bắt đầu từ mốc của chữ đó (heldAt, giây trong đoạn này), không
+    từ chỗ cắt: khoảng của dòng phải chứa đúng âm thanh của chữ trong dòng, vì chép lại cả file bỏ qua khoảng của dòng đã sửa. */
+export function dropOverlap(lines: TranscriptLine[], prev: string, overlap: number, held = '', heldAt = overlap): { lines: TranscriptLine[]; back: boolean } {
   const words = lines.flatMap((l, i) => l[1].split(/\s+/).filter(Boolean).map(w => ({ i, w, key: bare(w) })));
   let drop = repeated(words, prev); const back = !!held && !drop;
   if (back) drop = repeated(words, `${prev} ${held}`);
-  const rest = words.slice(drop);
+  const rest = words.slice(drop); const floor = back ? overlap : Math.min(overlap, Math.max(0, heldAt));
   return { back, lines: lines.map((l, i) => {
-    const m = [...l] as TranscriptLine; const from = Math.max(l[2] ?? 0, overlap);
+    const m = [...l] as TranscriptLine; const from = Math.max(l[2] ?? 0, floor);
     m[1] = rest.filter(x => x.i === i).map(x => x.w).join(' '); m[2] = from; m[3] = Math.max(l[3] ?? 0, from);
     return m;
   }).filter(l => l[1]) };
@@ -94,12 +95,15 @@ function repeated(words: { key: string }[], prev: string): number {
   return drop;
 }
 /** Bỏ chữ cuối của đoạn bị cắt khi đang nói (Segment.clipped): đoạn dừng giữa hay sát chữ đó nên whisper hay đoán sai. Đoạn sau nghe
-    lại chữ này từ đầu; không nghe lại được thì dropOverlap báo để đưa chữ (held) trở lại. Đoạn chỉ có một chữ thì giữ. */
+    lại chữ này từ đầu; không nghe lại được thì dropOverlap báo để đưa chữ (held) trở lại. Đoạn chỉ có một chữ thì giữ.
+    Dòng kết thúc ở chỗ chữ bị bỏ bắt đầu, ước theo tỉ lệ độ dài chữ. */
 export function dropClipped(lines: TranscriptLine[]): { lines: TranscriptLine[]; held: TranscriptLine | null } {
   const last = lines[lines.length - 1]; const [, text, word] = /^(.*?)\s*(\S+)\s*$/.exec(last?.[1] || '') || [];
   if (!word || (!text && lines.length < 2)) return { lines, held: null };
-  const end = last[3] ?? last[2] ?? 0; const held: TranscriptLine = [last[0], word, end, end]; const rest = lines.slice(0, -1);
+  const end = last[3] ?? last[2] ?? 0; const from = last[2] ?? 0; const rest = lines.slice(0, -1);
+  const cut = text ? from + (end - from) * text.length / (text.length + word.length) : from;
+  const held: TranscriptLine = [last[0], word, cut, end];
   if (!text) return { lines: rest, held };
-  const m = [...last] as TranscriptLine; m[1] = text;
+  const m = [...last] as TranscriptLine; m[1] = text; m[3] = cut;
   return { lines: [...rest, m], held };
 }

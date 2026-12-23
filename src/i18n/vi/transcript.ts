@@ -13,6 +13,7 @@ const vi: AreaShape<'transcript'> = {
   'diarize.cancelled': 'Đã huỷ tách người nói.',
   'diarize.onlyOne': 'Chỉ nghe thấy một người bên kia.',
   'keptAudio': 'Đã chép lời bằng {lang}. Tawny giữ file ghi âm để chép lại bằng ngôn ngữ khác nếu cần.',
+  'keptRecording': 'Chưa tạo lại được lời thoại từ file ghi âm. Tawny giữ file để bạn tạo lại sau.',
   'queue.title': 'Chưa có model chép lời',
   'queue.text': '“{title}” đang chờ tạo lời thoại. Tải model chép lời, tải xong Tawny tự tạo lời thoại.',
   'queue.downloading': '“{title}” đang chờ tạo lời thoại. Model chép lời đang tải, tải xong sẽ tự tạo lời thoại.',

@@ -112,6 +112,14 @@ describe('bỏ chữ lặp ở chỗ cắt', () => {
   it('mốc dòng không lùi vào phần lặp; dòng chỉ gồm chữ lặp thì bỏ', () => {
     expect(dropOverlap([line('phần đó', 0, 0.9), line('Cuộc họp sau', 0.9, 3)], 'xem lại phần đó', 1).lines).toEqual([line('Cuộc họp sau', 1, 3)]);
   });
+  it('nghe lại được chữ bị bỏ: dòng sau bắt đầu từ mốc của chữ đó; không nghe lại được thì từ chỗ cắt', () => {
+    expect(dropOverlap([line('phần đó cuộc họp', 0, 3)], 'xem lại phần đó', 1, 'cuộc', 0.6)).toEqual({ back: false, lines: [line('cuộc họp', 0.6, 3)] });
+    expect(dropOverlap([line('Helen will', 0, 3)], 'two open', 1, 'bugs.', 0.6)).toEqual({ back: true, lines: [line('Helen will', 1, 3)] });
+  });
+  it('dropClipped: dòng kết thúc ở chỗ chữ bị bỏ bắt đầu', () => {
+    expect(dropClipped([line('aaa bbb ccc', 1, 4)])).toEqual({ lines: [line('aaa bbb', 1, 1 + 3 * 7 / 10)], held: ['me', 'ccc', 1 + 3 * 7 / 10, 4] });
+    expect(dropClipped([line('Xong.', 0, 2), line('Vậy', 2, 3)]).held).toEqual(['me', 'Vậy', 2, 3]);
+  });
   it('dropClipped bỏ chữ cuối bị cụt, giữ khi đoạn chỉ có một chữ', () => {
     const cut = (...l: string[]) => { const r = dropClipped(l.map(x => line(x))); return [text(r.lines), r.held?.[1]]; };
     expect(cut('mới làm báo cơ.')).toEqual(['mới làm báo', 'cơ.']); expect(cut('Xong.', 'Vậy')).toEqual(['Xong.', 'Vậy']);

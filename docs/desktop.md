@@ -276,7 +276,7 @@ Với model lớn, một request có thể lâu hơn lời nói (#330). Khi đó
 2. App chạy whisper-server thứ hai (`electron/whisper-live.ts`) với model nhỏ. Server này có cổng và đường dẫn bí mật riêng. Nó tắt sau 2 phút không có request, và tắt khi thoát app.
 3. Các đoạn sau đi tới server thứ hai, tới hết bản ghi. Nếu server này lỗi, app gửi lại đoạn đó tới server chính.
 4. Khi dừng ghi, lời thoại trực tiếp dùng được ngay. `whisperQueue.redo` nhớ rằng app còn phải chép lại cả file bằng model đang chọn.
-5. App chép lại cả file, rồi tóm tắt. Nếu app tắt giữa chừng, lần mở sau app chép tiếp.
+5. App chép lại cả file, rồi tóm tắt. Nếu app tắt giữa chừng, lần mở sau app chép tiếp. Nếu chép lại không thành, app dùng lời thoại trực tiếp. Khi đó app giữ file ghi âm, kể cả khi người dùng đã chọn **Chỉ giữ lời thoại**.
 
 Khi chép lại, app giữ mọi dòng người dùng đã sửa, đã đổi người nói hay đang mở ô sửa. App không chép lại phần âm thanh của các dòng đó. Dòng đã xoá không trở lại (`tGone`). Nếu chép lại bị lỗi, bị huỷ hay không ra dòng nào, app giữ lời thoại trực tiếp rồi làm tiếp các bước sau.
 

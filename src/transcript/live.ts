@@ -92,7 +92,7 @@ export class LiveSession {
       if (s.clipped) { const cut = dropClipped(got); got = cut.lines; if (cut.held) this.held = this.shift(cut.held, s.start); }
       // Chữ của đoạn ngay trước, kể cả khi đoạn đó không ra chữ nào ('')
       const tail = this.tail; this.tail = got.map(l => l[1]).join(' ');
-      if (s.overlap) { const seam = dropOverlap(got, tail, s.overlap, held?.[1]); got = seam.lines; if (seam.back && held) this.emit(held); }
+      if (s.overlap) { const seam = dropOverlap(got, tail, s.overlap, held?.[1], held ? held[2]! - s.start : undefined); got = seam.lines; if (seam.back && held) this.emit(held); }
       if (got.length) this.deps.onPartial('');
       for (const l of got) this.emit(this.shift(l, s.start));
     } catch (e) {
