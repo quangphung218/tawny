@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { rec, replaceState, state, ui } from '../../src/core/state';
 import { blankNote } from '../../src/data/query';
 import { fresh } from '../../src/data/store';
+import { comp } from '../../src/detect/companion';
 import { STAY_MS } from '../../src/detect/voices';
 import { onClick } from '../../src/events/click';
 import { onShortcutKey } from '../../src/events/keys';
@@ -84,6 +85,12 @@ describe('trạng thái có từ trước khi ghi', () => {
 });
 
 describe('nhịp đo', () => {
+  it('cửa sổ chính ở trước: vẽ sóng 10 lần mỗi giây; app khác ở trước: 5 lần (#329: tối đa 6)', () => {
+    const beat = vi.spyOn(stage.wave, 'beat').mockReturnValue(undefined as any); const front = comp.front;
+    const perSecond = () => { vi.advanceTimersByTime(1000); beat.mockClear(); vi.advanceTimersByTime(1000); return beat.mock.calls.length; };
+    comp.front = true; expect(perSecond()).toBe(10); comp.front = false; expect(perSecond()).toBe(5);
+    comp.front = front; beat.mockRestore();
+  });
   it('có tiếng thì báo lastVoice (tự dừng khi im lặng dựa vào số này); im thì không', () => {
     let loud = 0; media.micAnalyser = { fftSize: 256, frequencyBinCount: 128, getByteTimeDomainData: (b: Uint8Array) => b.fill(128 + loud), getFloatTimeDomainData: (b: Float32Array) => b.fill(loud / 128), getByteFrequencyData: (b: Uint8Array) => b.fill(loud) } as any;
     media.lastVoice = 0; vi.advanceTimersByTime(300); expect(media.lastVoice).toBe(0);

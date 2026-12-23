@@ -7,7 +7,7 @@ import { noteById } from '../data/query';
 import { save } from '../data/save';
 import { detectCheck, renderDetect } from '../detect';
 import { meterSync, recStart } from '../recording/capture';
-import { stageBefore, syncStage } from '../recording/live-stage';
+import { enterReading, stageBefore, syncStage } from '../recording/live-stage';
 import { renderAI } from '../screens/ai';
 import { firstRunStep } from '../screens/first-run';
 import { flushQueuedAsk, renderAsk } from '../screens/ask';
@@ -143,7 +143,9 @@ export function afterRender(r, { entered = true, moved = true } = {}) {
     // Mở từ kết quả tìm (?q=, #74): bỏ ?q khỏi địa chỉ, đưa dòng lời thoại khớp đầu tiên vào khung, cuộn tới, focus và nháy
     if (qs && /(?:^|&)q=/.test(qs)) {
       history.replaceState(null, '', '#/note/' + id); ui.current = location.hash;
-      const f = ui.tFind; const line = n && f && f.id === id && f.line >= 0 ? ensureLine(n, f.line).line : null;
+      // Đang ghi ghi chú này: các câu trước luôn bám cuối, câu lớn thì ẩn dòng. Mở đọc lại để câu khớp đứng yên trong khung (#329)
+      const f = ui.tFind; if (f && f.id === id && f.line >= 0) enterReading(0);
+      const line = n && f && f.id === id && f.line >= 0 ? ensureLine(n, f.line).line : null;
       if (line) { line.scrollIntoView({ block: 'center' }); focusTLine(line, false); line.classList.add('is-flash'); setTimeout(() => line.classList.remove('is-flash'), 2200); }
     }
     fillAudio();

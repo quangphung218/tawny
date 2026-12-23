@@ -60,10 +60,10 @@ test.afterAll(async () => {
 test('LIVE-01 dòng lời thoại hiện trong lúc ghi; dừng thì chỉ chép đoạn cuối, không chạy lại cả file', async () => {
   test.setTimeout(120_000);
   await burstMic(page);
-  // Không có dòng xem trước (#330, #328): chữ hiện ra là chữ đã chép xong
+  // Không có chữ xem trước (#330, #328): mọi chữ từng hiện ở vùng câu lớn đều là câu đã chép xong
   await page.evaluate(() => {
-    const w = window as any; w.__interim = 0;
-    new MutationObserver(() => { if (document.querySelector('#t-interim')?.textContent) w.__interim++; }).observe(document.body, { childList: true, subtree: true, characterData: true });
+    const w = window as any; w.__said = [];
+    new MutationObserver(() => { const s = document.querySelector('.editor.rl.has-said .rl-say')?.textContent; if (s && !w.__said.includes(s)) w.__said.push(s); }).observe(document.body, { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ['class'] });
   });
   const id = await recordFromHome(page);
   // Khung lời thoại nói lời thoại hiện ngay khi có người nói (không còn "tạo sau khi dừng ghi")
@@ -75,7 +75,9 @@ test('LIVE-01 dòng lời thoại hiện trong lúc ghi; dừng thì chỉ chép
   expect(during.transcript.length).toBeGreaterThan(0);
   expect(during.tsource).toBe('whisper-pending');
   expect(calls()).toBeGreaterThan(0);
-  expect(await page.evaluate(() => (window as any).__interim)).toBe(0);
+  const said: string[] = await page.evaluate(() => (window as any).__said);
+  expect(said.length).toBeGreaterThan(0);
+  await expect.poll(async () => { const done = (await noteOf(page, id)).transcript.map((l: string[]) => l[1]); return said.filter(s => !done.includes(s)); }).toEqual([]);
   // Mốc nằm trong thời gian đã ghi
   const sec = await page.evaluate(() => { const t = document.querySelector('[data-rec-timer]')!.textContent!.split(':').map(Number); return t[0] * 60 + t[1]; });
   for (const l of during.transcript) expect(l[2]).toBeLessThanOrEqual(sec + 1);
