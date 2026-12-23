@@ -45,6 +45,9 @@ export interface Enhanced { summary: string; points: string[]; decisions: string
 /** Thư mục AI gợi ý sau khi tóm tắt (data/folders.ts): folderId là thư mục đã có, thiếu là tên thư mục mới. by: model đã gợi ý. */
 export interface FolderSuggest { folderId?: string; name: string; by?: { provider: string; model: string }; at: number }
 
+/** Ngôn ngữ của một track từ giây `from` của file ghi. auto: app tự nhận, không phải người dùng chọn */
+export interface LangSpan { from: number; lang: 'vi' | 'en'; auto?: true }
+
 export interface Note {
   id: string; title: string; date: string; start: string; end: string; calendar: boolean;
   /** Ngày kết thúc YYYY-MM-DD, chỉ có khi khác date (#304). Thiếu mà end nhỏ hơn start (ghi chú cũ): kết thúc vào ngày hôm sau.
@@ -71,6 +74,8 @@ export interface Note {
   whisper?: any;
   /** settings.language lúc ghi hay nhập file ghi âm (#318, data/meeting-lang.ts). Thiếu: ghi chú cũ, dùng settings.language */
   recLang?: string;
+  /** Ngôn ngữ riêng của micro (me) và âm thanh của máy (them) trong bản ghi hai kênh (#287, data/meeting-lang.ts). Thiếu: theo ngôn ngữ cuộc họp */
+  trackLang?: { me?: LangSpan[]; them?: LangSpan[] };
   /** Chờ model chép lời (#56): ghi xong khi máy chưa có model whisper; tải xong model thì chạy lại với các lựa chọn này.
       Ghi chú đang chờ không bị Tự xoá file ghi âm (recording/files.ts purgeOldAudio): đó là bản duy nhất của cuộc họp. */
   whisperQueue?: { then?: string; drop?: boolean; at: number;
@@ -93,8 +98,9 @@ export interface Note {
   duration: number;
   /** Lời thoại mẫu phát khi ghi ở chế độ mô phỏng */
   script?: TranscriptLine[];
-  /** Khoảng [từ, tới] giây của các dòng người dùng xoá khi bản ghi còn chờ chép lại cả file (#330); chép xong thì bỏ */
-  tGone?: [number, number][];
+  /** Khoảng [từ, tới] giây và người nói của các dòng người dùng xoá khi bản ghi còn chờ chép lại cả file (#330); chép xong thì bỏ.
+      Bản cũ không có người nói */
+  tGone?: [from: number, to: number, who?: string][];
   /** Số dòng lời thoại sửa sau bản tóm tắt v (#153): nhiều hơn STALE_LINES thì tab Tóm tắt nhắc tóm tắt lại */
   tStale?: { v: string; lines: number };
   /** Id sự kiện lịch (calendar/sync.ts): mọi lần của một cuộc họp lặp có cùng id. Thiếu: ghi chú không từ lịch hoặc ghi chú cũ */

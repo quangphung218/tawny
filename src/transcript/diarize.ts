@@ -38,7 +38,7 @@ export function assignSpeakers(lines: TranscriptLine[], segs: DiarizeSegment[], 
   return lines.map((l, i) => {
     // Người nói đã đổi tay (#153, cờ 2 ở phần tử thứ 5, transcript/edit.ts EDIT_SPK): giữ nguyên
     if (l[0] !== OTHER_SPEAKER || ((typeof l[4] === 'number' ? l[4] : 0) & 2)) return l;
-    const from = l[2] || 0; const next = i + 1 < lines.length ? lines[i + 1][2] || 0 : duration; const to = Math.max(from + 1, next);
+    const from = l[2] || 0; const next = i + 1 < lines.length ? lines[i + 1][2] || 0 : duration; const to = Math.max(from + 1, next, l[3] ?? 0); // l[3]: "Bạn" nói chen giữa câu này (#287)
     const ov = new Map<number, number>();
     for (const [s, e, k] of segs) { const d = Math.min(e, to) - Math.max(s, from); if (d > 0) ov.set(k, (ov.get(k) || 0) + d); }
     let best = -1, most = 0; for (const [k, d] of ov) if (d > most) { most = d; best = k; }

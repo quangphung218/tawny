@@ -19,11 +19,11 @@ function segments(a: Float32Array, flush = true) {
   for (let i = 0; i < a.length; i += 1600) out.push(...s.push(a.slice(i, i + 1600)));
   const last = flush ? s.flush() : null; return last ? [...out, last] : out;
 }
-const end = (g: Segment) => g.start + g.mic.length / SEG_RATE;
+const end = (g: Segment) => g.start + g.pcm.length / SEG_RATE;
 /** Mỗi mẫu của đoạn đúng là mẫu của bản ghi ở mốc của nó; phần không đoạn nào chứa thì phải im */
 function expectAllHeard(a: Float32Array, segs: Segment[]) {
   const heard = new Uint8Array(a.length); let wrong = 0; let lost = 0;
-  for (const g of segs) { const o = at(g.start); for (let i = 0; i < g.mic.length; i++) { if (g.mic[i] !== a[o + i]) wrong++; heard[o + i] = 1; } }
+  for (const g of segs) { const o = at(g.start); for (let i = 0; i < g.pcm.length; i++) { if (g.pcm[i] !== a[o + i]) wrong++; heard[o + i] = 1; } }
   for (let i = 0; i < a.length; i++) if (!heard[i] && Math.abs(a[i]) > 0.02) lost++;
   expect({ wrong, lost }).toEqual({ wrong: 0, lost: 0 });
 }
@@ -77,21 +77,14 @@ describe('Segmenter: nói liền mạch', () => {
     s.flush(); const out: Segment[] = []; const b = speech([1, 0.2], [1.2, 0]); for (let i = 0; i < b.length; i += HOP) out.push(...s.push(b.slice(i, i + HOP)));
     expect(out).toHaveLength(1); expect(out[0].joined).toBeUndefined();
   });
-  it('kênh máy đi cùng chỗ cắt với kênh micro', () => {
-    const mic = speech([0.5, 0], [4, 0.2], [8, 0]); const sys = speech([4.5, 0], [6, 0.2], [2, 0]);
-    const s = new Segmenter(); const out: Segment[] = [];
-    for (let i = 0; i < mic.length; i += 1600) out.push(...s.push(mic.slice(i, i + 1600), sys.slice(i, i + 1600)));
-    expect(out.length).toBeGreaterThan(1);
-    for (const g of out) { expect(g.sys!.length).toBe(g.mic.length); expect(g.sys![100]).toBe(sys[at(g.start) + 100]); }
-  });
 });
 
 describe('joinSegments', () => {
   it('ghép lại đúng âm thanh gốc, cả khi đoạn sau lặp lại phần cuối và khi phần im ở giữa đã bỏ', () => {
     for (const a of [speech([0.5, 0], [14, 0.3], [1.5, 0]), speech([0.5, 0], [6, 0.2], [0.7, 0], [3, 0.2], [1.5, 0])]) {
       const [x, y] = segments(a); const j = joinSegments(x, y);
-      expect(j.start).toBe(x.start); expect(j.mic.length).toBe(at(end(y)) - at(x.start));
-      let far = 0; for (let i = 0; i < j.mic.length; i++) far = Math.max(far, Math.abs(j.mic[i] - a[at(x.start) + i]));
+      expect(j.start).toBe(x.start); expect(j.pcm.length).toBe(at(end(y)) - at(x.start));
+      let far = 0; for (let i = 0; i < j.pcm.length; i++) far = Math.max(far, Math.abs(j.pcm[i] - a[at(x.start) + i]));
       expect(far).toBeLessThan(0.001); expect(j.clipped).toBe(y.clipped);
     }
   });
@@ -131,7 +124,7 @@ describe('chữ cuối của đoạn bị cắt', () => {
   /** Hai đoạn liền nhau, đoạn đầu bị cắt khi đang nói: chữ whisper trả cho từng đoạn */
   async function seam(first: string, second: string) {
     const out: TranscriptLine[] = []; const texts = [first, second];
-    const s = new LiveSession({ transcribe: async g => { const x = texts.shift() || ''; return x ? [['me', x, 0, g.mic.length / SEG_RATE]] : []; }, preview: async () => '', onPartial() {}, onLine: l => { out.push(l); }, now: () => 0 });
+    const s = new LiveSession({ transcribe: async g => { const x = texts.shift() || ''; return x ? [['me', x, 0, g.pcm.length / SEG_RATE]] : []; }, preview: async () => '', onPartial() {}, onLine: l => { out.push(l); }, now: () => 0 });
     const a = speech([0.5, 0], [10, 0.3], [1, 0]); for (let i = 0; i < a.length; i += 1600) { s.feed(a.slice(i, i + 1600)); for (let k = 0; k < 5; k++) await Promise.resolve(); }
     await s.finish(); expect(texts).toHaveLength(0);
     const from = out.map(l => l[2]!); expect([...from].sort((a, b) => a - b)).toEqual(from);
@@ -175,10 +168,10 @@ describe('LiveSession: nói liền mạch', () => {
     const c = clock(ms); const lines: TranscriptLine[] = []; const sent: number[] = []; const shown = new Map<string, number>();
     const s: LiveSession = new LiveSession({
       async transcribe(seg, prev) {
-        sent.push(seg.mic.length / SEG_RATE); await c.work();
+        sent.push(seg.pcm.length / SEG_RATE); await c.work();
         // Chữ nằm trọn trong đoạn thì nghe đúng, chữ bị cắt thì nghe ra chữ khác
         const hit = t.words.filter(w => w.b > seg.start + 0.1 && w.a < end(seg) - 0.1).map(w => (w.a >= seg.start - 0.05 && w.b <= end(seg) + 0.05 ? w.w : 'sai'));
-        return whisperLines({ segments: hit.length ? [{ start: 0, end: seg.mic.length / SEG_RATE, text: hit.join(' ') }] : [] }, null, prev);
+        return whisperLines({ segments: hit.length ? [{ start: 0, end: seg.pcm.length / SEG_RATE, text: hit.join(' ') }] : [] }, undefined, prev);
       },
       preview: async () => '', onPartial() {}, now: () => c.now,
       onLine(l) { lines.push(l); for (const w of l[1].split(' ')) shown.set(w, c.now / 1000); },
@@ -230,7 +223,7 @@ describe('LiveSession: nói liền mạch', () => {
     const stop = c.now; let done = false; void s.finish(1e9).then(() => { done = true; }); while (!done) await c.to(c.next());
     expect(c.now - stop).toBeLessThan(10_000);
     // Tiếng ngắn hơn 192 ms đứng riêng thì bỏ như cũ; ở đây câu nào cũng từ 300 ms. Đoạn đã ghép có mẫu 0 ở phần im
-    const heard = new Uint8Array(a.length); for (const g of segs) heard.fill(1, at(g.start), at(g.start) + g.mic.length);
+    const heard = new Uint8Array(a.length); for (const g of segs) heard.fill(1, at(g.start), at(g.start) + g.pcm.length);
     let lost = 0; for (let i = 0; i < a.length; i++) if (!heard[i] && Math.abs(a[i]) > 0.02) lost++;
     expect(lost).toBe(0);
   }, 60_000);
@@ -239,7 +232,7 @@ describe('LiveSession: nói liền mạch', () => {
 describe('chép lại cả file mà giữ chỗ người dùng đã sửa', () => {
   it('chữ cuối đoạn được giữ lại, whisper báo mốc dài hơn đoạn: xếp theo mốc vẫn đúng thứ tự', async () => {
     const out: TranscriptLine[] = []; let k = 0;
-    const s = new LiveSession({ transcribe: async g => { const d = g.mic.length / SEG_RATE; k++; return [['me', k === 1 ? 'một hai ba bốn năm sáu bảy' : `x${k} y${k} z${k}`, 0, d + (k === 1 ? 2 : 0)]]; }, preview: async () => '', onPartial() {}, onLine: l => { out.push(l); }, now: () => 0 });
+    const s = new LiveSession({ transcribe: async g => { const d = g.pcm.length / SEG_RATE; k++; return [['me', k === 1 ? 'một hai ba bốn năm sáu bảy' : `x${k} y${k} z${k}`, 0, d + (k === 1 ? 2 : 0)]]; }, preview: async () => '', onPartial() {}, onLine: l => { out.push(l); }, now: () => 0 });
     const a = speech([16, 0.2]); for (let i = 0; i < a.length; i += 1600) { s.feed(a.slice(i, i + 1600)); await new Promise(r => setTimeout(r, 0)); } await s.finish();
     expect(out.map(l => l[1]).join(' ')).toMatch(/^một hai ba bốn năm sáu bảy x2/);
     expect([...out].sort((x, y) => x[2]! - y[2]!).map(l => l[1])).toEqual(out.map(l => l[1]));

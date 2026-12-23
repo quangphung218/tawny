@@ -115,7 +115,7 @@ export async function importAudio(file, opts: { target?: string | null; batch?: 
     if (gone()) { void AudioDB.del(id).catch(() => {}); return null; }
     // File mới đã nằm trong kho rồi mới bỏ file cũ: kho đầy thì ghi chú giữ nguyên bản ghi đang có
     const dropOld = detachAudio(n);
-    n.audio = { id, mime, size: blob.size, duration, createdAt: Date.now(), imported: true, name: file.name }; stampLang(n);
+    n.audio = { id, mime, size: blob.size, duration, createdAt: Date.now(), imported: true, name: file.name }; stampLang(n); delete n.trackLang;
     const script = genericScript(); const step = duration ? Math.max(4, Math.floor(duration / script.length)) : 20;
     n.marks = []; n.duration = Math.max(1, Math.round(duration / 60));
     // Lựa chọn còn chờ của file cũ (chép lại, xoá file sau khi chép) không áp cho file mới
@@ -204,7 +204,7 @@ export async function importTranscriptFile(file, opts: { target?: string | null;
     // File ghi âm cũ không còn khớp lời thoại mới: bỏ (như khi nhập file ghi âm thay bản cũ)
     const dropOld = detachAudio(n);
     n.transcript = parsed.lines; n.speakers = parsed.speakers; n.tsource = 'file'; n.transcriptFile = { name: file.name, at: Date.now() };
-    n.marks = []; delete n.whisper; delete n.whisperQueue;
+    n.marks = []; delete n.whisper; delete n.whisperQueue; delete n.trackLang;
     n.duration = Math.max(1, Math.round(parsed.end / 60));
     saveResult(); dropOld(); if (replacing) void scrubStorage(); firstRunStep('record', n.id);
     if (opts.batch) { render(); return n.id; }

@@ -44,6 +44,25 @@ export async function wavChunks(src: Blob | Pcm, maxS = CHUNK_S, searchS = CUT_S
   return out;
 }
 
+/** Cắt thêm ở các giây `at` (chỗ người dùng đổi ngôn ngữ của track, #287). Chỗ cắt sát mép đoạn thì bỏ. */
+export function cutChunks(chunks: Chunk[], at: number[]): Chunk[] {
+  const near = SLACK_S * RATE;
+  return at.map(t => Math.round(t * RATE)).reduce((all, x) => all.flatMap(c => (x - c.from > near && c.to - x > near ? [{ from: c.from, to: x }, { from: x, to: c.to }] : [c])), chunks);
+}
+/** Dưới mức này (RMS, −60 dBFS) là im. Đặt thấp để người nói nhỏ không mất chữ */
+const SOUND_RMS = 0.001;
+/** Đoạn có ít nhất chừng này khung 30 ms có tiếng thì mới đáng gửi */
+const SOUND_FRAMES = 4;
+/** Đoạn có tiếng không: mỗi track của bản ghi hai kênh (#287) im trong phần lớn thời gian người kia nói */
+export async function hasSound(src: Pcm, c: Chunk): Promise<boolean> {
+  const b = await src.read(c.from, c.to); const pcm = new Int16Array(b.buffer, b.byteOffset, b.byteLength >> 1); let loud = 0;
+  for (let f = 0; f + FRAME <= pcm.length; f += FRAME) {
+    let e = 0; for (let i = f; i < f + FRAME; i++) e += pcm[i] * pcm[i];
+    if (e > FRAME * (SOUND_RMS * 32768) ** 2 && ++loud >= SOUND_FRAMES) return true;
+  }
+  return false;
+}
+
 /** Chồng lên đoạn bên cạnh không quá chừng này giây thì coi như không chồng (mốc của whisper lệch cỡ này); phần âm thanh ngắn hơn cũng không gửi */
 const SLACK_S = 0.3;
 /** Đoạn giữ lời thoại trực tiếp (live) thì không chép lại */

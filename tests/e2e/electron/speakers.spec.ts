@@ -7,7 +7,7 @@ import { closeApp, killApp, launchApp, relaunchApp, STORE_KEY, todayAt, type Lau
 
 /* Tôi / Người bên kia theo kênh (src/transcript/channels.ts): ghi "Micro và âm thanh của máy" với micro giả của Chromium (kênh 0)
    và tawny-helper giả ở chế độ other-after-2s (kênh 1: im lặng 2 giây đầu, sau đó sóng sin 440 Hz).
-   whisper-server giả (fake-whisper-server.mjs) trả 2 đoạn 0–2 giây và 2–4 giây: đoạn đầu micro trội, đoạn sau kênh máy trội.
+   Mỗi track được chép riêng (#287): whisper-server giả (fake-whisper-server.mjs) trả câu đầu (0–2 giây) cho micro, câu thứ hai (2–4 giây) cho kênh máy.
    Giờ đóng băng 09:15, không chạy tóm tắt. */
 
 test.describe.configure({ mode: 'serial' });
@@ -24,7 +24,7 @@ test.beforeAll(() => {
 test.afterEach(async () => { await run?.close().catch(() => {}); run = null; });
 test.afterAll(() => { removeTempDir(tmp); });
 
-const ENV = { TAWNY_HELPER: FAKE_HELPER, FAKE_HELPER_MODE: 'other-after-2s', TAWNY_WHISPER_BIN: path.join(tmp, 'whisper-server'), TAWNY_WHISPER_MODEL: path.join(tmp, 'ggml-test.bin') };
+const ENV = { TAWNY_HELPER: FAKE_HELPER, FAKE_HELPER_MODE: 'other-after-2s', TAWNY_WHISPER_BIN: path.join(tmp, 'whisper-server'), TAWNY_WHISPER_MODEL: path.join(tmp, 'ggml-test.bin'), FAKE_WHISPER_TRACKS: '1' };
 async function open() {
   run = await launchApp({
     now: todayAt(9, 15), args: FAKE_MEDIA_ARGS,
@@ -118,7 +118,6 @@ test('app bị tắt ngang khi ghi micro và âm thanh của máy: khôi phục 
     await expect.poll(async () => (await noteOf(p, id)).audio?.channels).toBe('mic+system');
     expect((await noteOf(p, id)).duration).toBe(1);
     await p.locator('[data-action="whisper-run"]').first().click();
-    // Hai đoạn của whisper giả: 0–2 giây chỉ có micro, 2–4 giây tiếng của máy trội
     await expect(whoLines(p).last()).toHaveText('Other side', { timeout: 30_000 });
     expect((await noteOf(p, id)).transcript.map((l: any) => l[0])).toEqual(['me', 'spk2']);
   } finally { await closeApp(again.app, { userData }).catch(() => {}); }

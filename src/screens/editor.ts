@@ -22,12 +22,14 @@ import { folders } from '../data/folders';
 import { folderOf, noteById, personName, templateOf, uid, whoName } from '../data/query';
 import { pickTemplate } from '../docs/templates';
 import { PEOPLE } from '../data/sample';
-import { langDiffers, noteLang } from '../data/meeting-lang';
+import { langDiffers, noteLang, trackLang, trackLangAuto } from '../data/meeting-lang';
 import { save } from '../data/save';
 import { noteMarkdown } from '../export';
 import { focusables } from '../overlays/focus';
 import { bridge } from '../platform/bridge';
-import { openMenu } from '../overlays/menu';
+import { recHasTracks } from '../recording/capture';
+import type { Note } from '../data/types';
+import { type MenuItem, openMenu } from '../overlays/menu';
 import { agentsAvailable } from '../agents/view';
 import { openModal } from '../overlays/modal';
 import { audioExt, audioURL } from '../recording/files';
@@ -217,20 +219,31 @@ function recToolbarHtml(n) {
         <button class="btn btn-sm btn-ghost" data-action="rec-mark" title="${t('editor.rec.markTitle')}" aria-keyshortcuts="M">${icon('star', 'icon icon-sm')}<span class="btn-text">${t('editor.rec.mark')}</span></button>
         <button class="btn btn-sm btn-ghost rec-clip" data-action="media-clip" data-note="${esc(n.id)}" aria-pressed="${esc(clip)}" ${clip ? '' : 'hidden'}>${icon('stop', 'icon icon-sm')}<span class="btn-text">${clipLabel()}</span></button>
         ${autoShotButtonHtml(n.id)}
-        <button class="btn btn-icon btn-sm btn-ghost" data-action="rec-capture-menu" data-note="${esc(n.id)}" aria-haspopup="menu" aria-label="${t('editor.rec.capture')}">${icon('plus', 'icon icon-sm')}</button>
+        <button class="btn btn-icon btn-sm btn-ghost" data-action="rec-capture-menu" data-note="${esc(n.id)}" aria-haspopup="menu" aria-label="${esc(recMenuLabel(n))}">${icon('plus', 'icon icon-sm')}</button>
         <button class="btn btn-icon btn-sm" data-action="rec-toggle-pause" aria-label="${rec.paused ? t('shell.recbar.resume') : t('shell.recbar.pause')}">${icon(rec.paused ? 'play' : 'pause', 'icon icon-sm')}</button>
         <button class="btn btn-danger rec-stop" data-action="rec-stop" aria-label="${t('editor.rec.stop')}">${icon('stop', 'icon icon-sm')}<span class="rec-stop-long">${t('editor.rec.stop')}</span><span class="rec-stop-short">${t('shell.recbar.stop')}</span></button>
       </div>
       <div class="rec-under">${real ? recSourcesHtml('under') + otherWarnHtml('pane') : ''}<p class="small muted rec-after">${t('editor.rec.after')}</p></div>`;
 }
-/** Menu "+" của thanh ghi âm: chụp và quay màn hình (hành động media-shot, media-clip ở events/content.ts) */
+const recMenuLabel = n => t(recHasTracks(n) ? 'editor.rec.captureLang' : 'editor.rec.capture');
+/** Hai mục đổi ngôn ngữ của từng track trong menu "+" (#287) */
+function recLangItems(n: Note): MenuItem[] {
+  if (!recHasTracks(n)) return [];
+  return (['me', 'them'] as const).map(track => {
+    const lang = trackLang(n, track);
+    return { label: t(track === 'me' ? 'editor.rec.langYou' : 'editor.rec.langOthers'), icon: 'globe', sepBefore: track === 'me', hint: lang === 'auto' || trackLangAuto(n, track) ? t('editor.rec.langAuto') : t(`editor.rec.langName.${lang}`),
+      sub: () => (['vi', 'en'] as const).map(l => ({ label: t(`editor.rec.langName.${l}`), checked: trackLang(n, track) === l, action: 'rec-lang', data: { note: n.id, track, lang: l } })) };
+  });
+}
+/** Menu "+" của thanh ghi âm: chụp và quay màn hình (hành động media-shot, media-clip ở events/content.ts), ngôn ngữ của từng track */
 export function recCaptureMenu(noteId, btn: HTMLElement) {
-  const data = { note: noteId };
+  const data = { note: noteId }; const n = noteById(noteId);
   openMenu(btn, [
     { label: t('media.shot.button'), icon: 'plus', action: 'media-shot', data },
     { label: clipLabel(), icon: clipActive(noteId) ? 'stop' : 'play', action: 'media-clip', data },
     ...(autoShotAvailable() ? [{ label: t(autoShotOn() ? 'media.auto.stop' : 'media.auto.start'), icon: autoShotOn() ? 'stop' : 'template', action: 'media-auto', data }] : []),
-  ], { label: t('editor.rec.capture') });
+    ...(n ? recLangItems(n) : []),
+  ], { label: n ? recMenuLabel(n) : t('editor.rec.capture') });
 }
 /** Bộ chép lời của bản ghi đang chạy, cho dòng meta trên đầu trang (#187). Nguồn thu hiện trên thanh ghi (#284). */
 function recSourceMeta(n): string[] {
@@ -411,9 +424,11 @@ function langWaitHtml(n) {
 function tLangHtml(n) {
   if (n.tsource !== 'whisper-local' || !n.whisper) return '';
   const code = langCode(n.whisper.lang); if (!code) return '';
-  const other = code === 'vi' ? 'en' : 'vi';
+  // Bản ghi hai kênh mà hai bên nói hai thứ tiếng (#287): ghi cả hai, nút chép lại dùng ngôn ngữ của "Bạn" cho cả hai
+  const [me, them] = (['me', 'them'] as const).map(x => (n.audio?.channels === 'mic+system' ? trackLang(n, x) : 'auto')); const two = me !== 'auto' && them !== 'auto' && me !== them;
+  const other = two ? me : code === 'vi' ? 'en' : 'vi';
   const can = !!n.audio && !(rec.active && rec.noteId === n.id);
-  return `<div class="t-lang" data-lang="${esc(code)}">${icon('globe', 'icon icon-sm')}<span class="od-fill od-truncate">${t(n.whisper.auto && !n.whisper.chosen ? 'editor.lang.auto' : 'editor.lang.fixed', { lang: t(`editor.lang.name.${code}`) })}</span>${can ? `<button class="btn btn-sm btn-ghost" data-action="whisper-run" data-note="${esc(n.id)}" data-lang="${esc(other)}">${icon('refresh', 'icon icon-sm')}${t(other === 'en' ? 'editor.lang.redoEn' : 'editor.lang.redoVi')}</button>` : ''}</div>`;
+  return `<div class="t-lang" data-lang="${esc(code)}">${icon('globe', 'icon icon-sm')}<span class="od-fill od-truncate">${two ? t('editor.lang.two', { me: esc(t(`editor.lang.name.${me}`)), them: esc(t(`editor.lang.name.${them}`)) }) : t(n.whisper.auto && !n.whisper.chosen ? 'editor.lang.auto' : 'editor.lang.fixed', { lang: t(`editor.lang.name.${code}`) })}</span>${can ? `<button class="btn btn-sm btn-ghost" data-action="whisper-run" data-note="${esc(n.id)}" data-lang="${esc(other)}">${icon('refresh', 'icon icon-sm')}${t(other === 'en' ? 'editor.lang.redoEn' : 'editor.lang.redoVi')}</button>` : ''}</div>`;
 }
 const noAudio = n => !n.audio && n.transcript.length && !(rec.active && rec.noteId === n.id);
 function audioStripHtml(n) {
@@ -439,10 +454,12 @@ export function srtTime(s: number) { const ms = Math.max(0, Math.round(s * 1000)
 /** Dòng không có mốc kết thúc (lời thoại cũ, lời thoại mẫu) hiện tối đa chừng này giây, không kéo qua khoảng im lặng dài */
 const SRT_MAX_CUE = 7;
 /** Phụ đề (#86): mỗi đoạn từ mốc bắt đầu tới mốc kết thúc thật (l[3]); thiếu thì tới đoạn sau, tối đa SRT_MAX_CUE giây.
-    Không đoạn nào kéo qua đầu đoạn sau, và luôn dài hơn 0. */
+    Không đoạn nào kéo qua đầu đoạn sau của cùng người nói, và luôn dài hơn 0. */
 export function transcriptSrt(n) {
   return n.transcript.map((l, i) => {
-    const t = lineTime(l, i); const nx = n.transcript[i + 1]; const next = nx ? lineTime(nx, i + 1) : Infinity;
+    const t = lineTime(l, i); const nx = n.transcript[i + 1]; const own = l[3] ?? 0; const after = nx ? lineTime(nx, i + 1) : Infinity;
+    // Hai người nói cùng lúc (#287): dòng sau bắt đầu khi dòng này chưa hết thì dòng này vẫn hiện tới mốc kết thúc của nó
+    const next = nx && nx[0] !== l[0] && after < own ? own : after;
     let end = typeof l[3] === 'number' && l[3] > t ? l[3] : Math.min(next, t + SRT_MAX_CUE);
     if (end > next) end = next;
     if (end <= t) end = t + 0.5; // hai đoạn cùng mốc bắt đầu (dữ liệu cũ đã làm tròn giây): vẫn hiện nửa giây

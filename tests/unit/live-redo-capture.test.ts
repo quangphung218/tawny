@@ -55,7 +55,7 @@ describe('dừng ghi', () => {
     expect(needsRedo(n)).toBe(false); expect(n.whisperQueue).toBeUndefined(); expect(h.redo).not.toHaveBeenCalled();
   });
   it('ghi đè bản ghi cũ: khoảng đã xoá và lựa chọn xoá file của bản cũ không áp cho bản mới', async () => {
-    n.tGone = [[0, 9]]; n.whisperQueue = { redo: 'a-cu', drop: true, at: 1 };
-    await startCapture(n, await getMic()); expect(n.tGone).toBeUndefined(); expect(n.whisperQueue).toBeUndefined();
+    n.tGone = [[0, 9]]; n.trackLang = { them: [{ from: 40, lang: 'en' }] }; n.whisperQueue = { redo: 'a-cu', drop: true, at: 1 };
+    await startCapture(n, await getMic()); expect(n.tGone).toBeUndefined(); expect(n.trackLang).toBeUndefined(); expect(n.whisperQueue).toBeUndefined();
   });
 });

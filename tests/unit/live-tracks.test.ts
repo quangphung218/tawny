@@ -1,0 +1,207 @@
+import { mem, mountApp } from './helpers/env';
+import { hears, hiss, leak, mix, RATE, SLOT, voice, wordAt } from './helpers/voices';
+import { beforeEach, describe, expect, it } from 'vitest';
+import { rec, replaceState, state, ui } from '../../src/core/state';
+import { lockTrackLang, mainLang, setTrackLang, trackLang, trackLangAuto, trackLangCuts } from '../../src/data/meeting-lang';
+import { blankNote } from '../../src/data/query';
+import { fresh } from '../../src/data/store';
+import type { TranscriptLine } from '../../src/data/types';
+import { appendLine, dropLine, newLines } from '../../src/recording/live';
+import { LiveLangs } from '../../src/recording/live-tap';
+import { render } from '../../src/router';
+import { OTHER_SPEAKER, speakerOf } from '../../src/transcript/channels';
+import { ensureLine } from '../../src/transcript/window';
+import { barCurLine, speakerMenu, startEdit } from '../../src/transcript/edit';
+import { LiveSession } from '../../src/transcript/live';
+import type { Segment, Track } from '../../src/transcript/segmenter';
+import { whisperLines } from '../../src/transcript/whisper';
+
+/* #287: "Bạn" (micro) và "Người khác" (âm thanh của máy) được chép riêng, mỗi track một ngôn ngữ. Server giả (helpers/voices.ts) nghe lại đúng các
+   chữ có trong âm thanh nó nhận: chữ "v…" là lời của Bạn, "e…" là lời của người khác. */
+const flush = async () => { for (let i = 0; i < 6; i++) await Promise.resolve(); };
+const range = (from: number, to: number) => Array.from({ length: Math.round((to - from) / SLOT) }, (_, i) => Math.round(from / SLOT) + i);
+const words = (prefix: string, from: number, to: number) => range(from, to).map(k => wordAt(prefix, k));
+
+/** Ghi giả: đưa hai kênh vào LiveSession từng 0,1 giây. langs: ngôn ngữ của mỗi track; hold: request chờ tới lúc được thả */
+async function record(mic: Float32Array, sys: Float32Array | null, voices: Parameters<typeof hears>[2], opts: { lines?: (l: TranscriptLine) => void; onChunk?: (t: number, s: LiveSession) => void } = {}) {
+  const out: TranscriptLine[] = []; const sent: Segment[] = []; const partials: string[] = []; let now = 0;
+  const s = new LiveSession({
+    async transcribe(seg, prev) { sent.push(seg); return whisperLines({ segments: hears(seg.pcm, seg.start, voices) }, speakerOf(seg.track), prev); },
+    async preview(seg) { return hears(seg.pcm, seg.start, voices).map(x => x.text.trim()).join(' '); },
+    onLine: l => { out.push(l); opts.lines?.(l); }, onPartial: t => { partials.push(t); }, now: () => now,
+  });
+  for (let i = 0; i < mic.length; i += 1600) { now += 100; s.feed(mic.slice(i, i + 1600), sys && sys.slice(i, i + 1600)); opts.onChunk?.(i / RATE, s); await flush(); }
+  const r = await s.finish();
+  const said = (who: string) => out.filter(l => l[0] === who).flatMap(l => l[1].replace(/[.]/g, '').split(' '));
+  return { out, sent, partials, r, me: said('me'), them: said(OTHER_SPEAKER) };
+}
+
+describe('hai track, hai người nói', { timeout: 30_000 }, () => {
+  it('nói lần lượt: mỗi câu đúng người, không thiếu và không lặp chữ', async () => {
+    const me = voice(24, [[1, 5], [13, 17]], 1); const them = voice(24, [[7, 11], [19, 22]], 2);
+    const { me: a, them: b, sent, r } = await record(hiss(me), them, [{ ref: me, prefix: 'v' }, { ref: them, prefix: 'e' }]);
+    expect(r).toMatchObject({ ok: true });
+    expect(a).toEqual([...words('v', 1, 5), ...words('v', 13, 17)]); expect(b).toEqual([...words('e', 7, 11), ...words('e', 19, 22)]);
+    expect(sent.map(s => s.track)).toEqual(['me', 'them', 'me', 'them']);
+  });
+  it('hai người nói cùng lúc (tai nghe): cả hai có đủ chữ, không câu nào sang người kia', async () => {
+    const me = voice(20, [[2, 14]], 1); const them = voice(20, [[1, 16]], 2);
+    const { me: a, them: b, sent } = await record(hiss(me), them, [{ ref: me, prefix: 'v' }, { ref: them, prefix: 'e' }]);
+    expect(a).toEqual(words('v', 2, 14)); expect(b).toEqual(words('e', 1, 16));
+    // Hai track lần lượt được chép: không track nào chờ track kia nói hết
+    expect(new Set(sent.slice(0, 2).map(s => s.track)).size).toBe(2);
+  });
+  it('chỉ có micro: một track không tên, mọi dòng là của Bạn', async () => {
+    const me = voice(12, [[1, 9]], 1); const { me: a, sent } = await record(hiss(me), null, [{ ref: me, prefix: 'v' }]);
+    expect(a).toEqual(words('v', 1, 9)); expect(sent.every(s => s.track === undefined)).toBe(true);
+  });
+  it('dòng xám trong lúc hai người cùng nói là chữ của người khác', async () => {
+    const me = voice(8, [[1, 5]], 1); const them = voice(8, [[1, 5]], 2);
+    const { partials } = await record(hiss(me), them, [{ ref: me, prefix: 'v' }, { ref: them, prefix: 'e' }]);
+    const shown = partials.filter(Boolean); expect(shown.length).toBeGreaterThan(1); expect(shown.every(p => p.startsWith('e'))).toBe(true);
+  });
+});
+
+describe('tiếng người khác lọt vào micro (không đeo tai nghe)', { timeout: 30_000 }, () => {
+  for (const gain of [0.7, 0.18]) it(`chỉ người khác nói, lọt vào ×${gain}: không có dòng nào của Bạn`, async () => {
+    const them = voice(40, [[1, 9], [10, 19], [20, 28], [29, 38]], 2); const echo = leak(them, gain);
+    const { me, them: b } = await record(hiss(echo), them, [{ ref: echo, prefix: 'e' }, { ref: them, prefix: 'e' }]);
+    expect(b.length).toBeGreaterThan(60); expect(me).toEqual([]);
+  });
+  it('câu lặp của Bạn ra trước câu gốc: gỡ khi câu gốc tới; câu trả lời thật còn lại', async () => {
+    const texts: Record<string, string[]> = { me: ['Phát hành bản beta vào thứ sáu.', 'Mình thấy hơi gấp đó.'], them: ['Chúng ta sẽ phát hành bản beta vào thứ sáu tuần này.'] }; const dropped: string[] = []; const out: string[] = [];
+    const s = new LiveSession({ transcribe: async g => [[speakerOf(g.track), texts[g.track!].shift()!, 0, g.pcm.length / RATE]], preview: async () => '', onPartial() {}, onLine: l => { out.push(l[1]); }, onDrop: l => { dropped.push(l[1]); } });
+    // Lọt vào lúc chưa đo được mức lọt: micro có tiếng 1–3 giây, người khác nói 1–6 giây
+    const me = voice(12, [[1, 3], [8, 10]], 1), them = voice(12, [[1, 6]], 2); for (let i = 0; i < me.length; i += 1600) { s.feed(me.slice(i, i + 1600), them.slice(i, i + 1600)); await flush(); } await s.finish();
+    expect(out).toHaveLength(3); expect(out[0]).toBe('Phát hành bản beta vào thứ sáu.'); expect(dropped).toEqual(['Phát hành bản beta vào thứ sáu.']);
+  });
+  it('Bạn trả lời sau khi họ nói: lời của Bạn còn đủ, không lẫn chữ lọt vào', async () => {
+    const them = voice(40, [[1, 9], [10, 19], [28, 34]], 2); const me = voice(40, [[21, 26], [35, 38]], 1); const echo = leak(them, 0.4);
+    const got = await record(hiss(mix(me, echo)), them, [{ ref: me, prefix: 'v' }, { ref: echo, prefix: 'e' }, { ref: them, prefix: 'e' }]);
+    expect(got.me).toEqual([...words('v', 21, 26), ...words('v', 35, 38)]);
+  });
+});
+
+describe('ngôn ngữ của từng track', () => {
+  const seg = (track: Track | undefined, start: number, seconds: number): Segment => ({ track, start, pcm: new Float32Array(seconds * RATE) });
+  /** Server giả: nghe ra `real` khi gửi 'auto', còn lại dùng ngôn ngữ được gửi */
+  const server = (real: string, probs = { vi: real === 'vi' ? 0.9 : 0.05, en: real === 'en' ? 0.9 : 0.05 }) => { const langs: string[] = []; return { langs, send: async (lang: string) => { langs.push(lang); return { language: lang === 'auto' ? real : lang, language_probabilities: probs }; } }; };
+  let n: any;
+  beforeEach(() => { mem.clear(); mountApp(); replaceState(fresh()); state.settings.onboarded = true; state.settings.languageFollowsUi = false; state.settings.language = 'auto'; n = blankNote('Họp'); n.audio = { channels: 'mic+system' }; });
+  const langs = () => new LiveLangs({ lang: (t, at) => trackLang(n, t!, at), lock: (t, l) => lockTrackLang(n, t, l) });
+
+  it('cuộc họp có ngôn ngữ: gửi thẳng ngôn ngữ đó cho cả hai track, một request mỗi đoạn', async () => {
+    state.settings.language = 'en'; const l = langs(); const s = server('vi');
+    await l.ask(seg('me', 0, 5), s.send); await l.ask(seg('them', 0, 5), s.send); l.close();
+    expect(s.langs).toEqual(['en', 'en']); expect(n.trackLang).toBeUndefined(); expect(l.wrong).toBe(false);
+  });
+  it('Tự nhận: mỗi track khoá ngôn ngữ của nó khi nghe đủ 30 giây, sau đó gửi thẳng', async () => {
+    const l = langs(); const vi = server('vi'), en = server('en');
+    for (let i = 0; i < 5; i++) { await l.ask(seg('me', i * 10, 7), vi.send); await l.ask(seg('them', i * 10, 7), en.send); }
+    expect(trackLang(n, 'me')).toBe('vi'); expect(trackLang(n, 'them')).toBe('en'); expect(trackLangAuto(n, 'them')).toBe(true);
+    await l.ask(seg('them', 60, 5), en.send);
+    expect(en.langs).toEqual(['auto', 'auto', 'auto', 'auto', 'auto', 'en']); expect(l.wrong).toBe(false); expect(mainLang(n)).toBe('vi');
+  });
+  it('một đoạn ngắn bị nghe nhầm thứ tiếng khác được gửi lại bằng ngôn ngữ đã nghe từ đầu', async () => {
+    const l = langs(); const en = server('en');
+    await l.ask(seg('them', 0, 10), en.send);
+    const odd = server('vi'); const data = await l.ask(seg('them', 11, 1), odd.send);
+    expect(odd.langs).toEqual(['auto', 'en']); expect(data.language).toBe('en');
+    expect(l.guess('them', 'auto')).toBe('en'); expect(l.guess('me', 'auto')).toBe('auto');
+  });
+  it('đoạn đầu chép bằng ngôn ngữ khác ngôn ngữ đã khoá: báo cần chép lại cả file', async () => {
+    const l = langs(); await l.ask(seg('them', 0, 2), server('vi').send); await l.ask(seg('them', 3, 15), server('en').send); l.close();
+    expect(trackLang(n, 'them')).toBe('en'); expect(l.wrong).toBe(true);
+  });
+  it('dừng ghi trước 30 giây: khoá theo phần đã nghe', async () => {
+    const l = langs(); await l.ask(seg('them', 0, 4), server('en').send); expect(trackLang(n, 'them')).toBe('auto'); l.close();
+    expect(trackLang(n, 'them')).toBe('en'); expect(trackLang(n, 'me')).toBe('auto'); expect(mainLang(n)).toBe('en'); expect(l.wrong).toBe(false);
+  });
+  it('chỉ có micro: vẫn gửi "auto" như trước, một request, không khoá', async () => {
+    const l = new LiveLangs({ lang: () => 'auto' }); const s = server('en'); for (let i = 0; i < 8; i++) await l.ask(seg(undefined, i * 6, 5), s.send); l.close();
+    expect(s.langs).toEqual(Array(8).fill('auto')); expect(l.wrong).toBe(false);
+  });
+  it('đổi ngôn ngữ của một track giữa chừng: câu trước đó và track kia giữ nguyên', () => {
+    state.settings.language = 'vi'; setTrackLang(n, 'them', 'en', 40);
+    expect(trackLang(n, 'them', 39.9)).toBe('vi'); expect(trackLang(n, 'them', 40)).toBe('en'); expect(trackLang(n, 'me', 50)).toBe('vi'); expect(trackLangCuts(n, 'them')).toEqual([40]);
+    setTrackLang(n, 'them', 'vi', 20); expect(trackLang(n, 'them')).toBe('vi'); expect(trackLangCuts(n, 'them')).toEqual([]);
+  });
+  it('người dùng chọn thì app không tự khoá đè lên; phần trước chỗ chọn vẫn được nhận', async () => {
+    const l = langs(); await l.ask(seg('them', 0, 10), server('vi').send); setTrackLang(n, 'them', 'en', 12);
+    const s = server('vi'); await l.ask(seg('them', 12, 25), s.send); l.close();
+    expect(s.langs).toEqual(['en']); expect(trackLang(n, 'them')).toBe('en'); expect(trackLang(n, 'them', 5)).toBe('vi'); expect(trackLangAuto(n, 'them')).toBe(false);
+  });
+  it('chọn ngôn ngữ trong lúc đang nói: áp dụng từ đầu câu đó; track chưa có câu nào thì từ đầu file', async () => {
+    const them = voice(16, [[1, 4], [7, 12]], 2); const at: Record<string, number> = {};
+    await record(new Float32Array(them.length), them, [{ ref: them, prefix: 'e' }], { onChunk: (t, s) => { if (Math.abs(t - 3) < 0.01) at.first = s.turnStart('them'); if (Math.abs(t - 10) < 0.01) at.mid = s.turnStart('them'); if (Math.abs(t - 14.5) < 0.01) at.quiet = s.turnStart('them'); at.me = s.turnStart('me'); } });
+    expect(at.first).toBe(0); expect(at.mid).toBeGreaterThan(6); expect(at.mid).toBeLessThan(7.05); expect(at.quiet).toBeGreaterThan(14); expect(at.me).toBe(0);
+  });
+});
+
+describe('hàng đợi khi server chậm', { timeout: 30_000 }, () => {
+  /** Server giữ request đầu tới khi hết âm thanh; trả về các đoạn đã gửi sau đó */
+  async function backlog(me: Float32Array, them: Float32Array, sameLang?: (a: Segment, b: Segment) => boolean) {
+    const sent: Segment[] = []; let go!: () => void; const gate = new Promise<void>(r => { go = r; });
+    const s = new LiveSession({ sameLang, async transcribe(g) { sent.push(g); await gate; return []; }, preview: async () => '', onLine() {}, onPartial() {} });
+    for (let i = 0; i < me.length; i += 1600) { s.feed(me.slice(i, i + 1600), them.slice(i, i + 1600)); await flush(); }
+    go(); await s.finish(); return sent;
+  }
+  it('hai người nói liền: các đoạn cùng track được ghép lại, không ghép hai track', async () => {
+    const sent = await backlog(hiss(voice(24, [[1, 22]], 1)), voice(24, [[1, 22]], 2));
+    expect(sent.length).toBeLessThanOrEqual(5); for (const t of ['me', 'them']) expect(sent.some(g => g.track === t && g.pcm.length > 10 * RATE)).toBe(true);
+  });
+  it('không ghép hai đoạn ở hai bên chỗ đổi ngôn ngữ', async () => {
+    const quiet = new Float32Array(24 * RATE); const them = voice(24, [[1, 22]], 2); const cut = 12;
+    const sent = await backlog(quiet, them, (a, b) => (a.start < cut) === (b.start < cut));
+    const starts = sent.map(g => g.start); expect(starts.some(x => x >= cut && x < 18)).toBe(true);
+    expect(sent.filter(g => g.start < cut).every(g => g.start + g.pcm.length / RATE < cut + 8)).toBe(true);
+  });
+});
+
+describe('dòng lời thoại theo giờ nói', { timeout: 30_000 }, () => {
+  let n: any;
+  beforeEach(() => {
+    mem.clear(); mountApp(); replaceState(fresh()); state.settings.onboarded = true; ui.tEdit = null; ui.chatOpen = false;
+    n = blankNote('Họp'); n.tsource = 'whisper-pending'; n.transcript = [['minh', 'Từ bản ghi trước.', 900, 901]]; state.notes.unshift(n); newLines(n);
+    Object.assign(rec, { active: true, noteId: n.id, paused: false, mode: 'real' }); location.hash = '#/note/' + n.id; render();
+  });
+  const add = (who: string, text: string, from: number) => appendLine(n, [who, text, from, from + 1]);
+  const shown = () => [...document.querySelectorAll<HTMLElement>('#transcript-list .t-line[data-i]')].map(l => [+l.dataset.i!, l.querySelector('.t-text')!.textContent]);
+
+  it('câu nói trước mà chép xong sau thì chen vào đúng chỗ, trong dữ liệu và trên màn hình; không vượt lời thoại có từ trước', () => {
+    add('me', 'Một.', 1); add('me', 'Ba.', 6); add('me', 'Bốn.', 9); add(OTHER_SPEAKER, 'Hai.', 3); add(OTHER_SPEAKER, 'Không.', 0.5);
+    const want = ['Từ bản ghi trước.', 'Một.', 'Hai.', 'Không.', 'Ba.', 'Bốn.'];
+    expect(n.transcript.map((l: any) => l[1])).toEqual(want); expect(shown()).toEqual(want.map((x, i) => [i, x]));
+    expect(document.querySelector('.t-live')!.previousElementSibling!.textContent).toContain('Bốn.');
+  });
+  it('dòng chen vào khi đang sửa: ô sửa, chữ đang gõ và con trỏ còn nguyên, lưu đúng dòng', () => {
+    add('me', 'Một.', 1); add('me', 'Ba.', 6); startEdit(n.id, 2);
+    const el = document.querySelector<HTMLElement>('#transcript-list [data-tedit]')!; el.textContent = 'Ba sửa'; el.focus();
+    add(OTHER_SPEAKER, 'Hai.', 3);
+    expect(document.querySelector('#transcript-list [data-tedit]')).toBe(el); expect(document.activeElement).toBe(el); expect(el.textContent).toBe('Ba sửa'); expect(el.dataset.tedit).toBe('3'); expect(el.getAttribute('aria-label')).toContain('4');
+    expect(shown().map(x => x[0])).toEqual([0, 1, 2, 3]);
+  });
+  it('gỡ câu lặp ở giữa: các dòng sau đánh lại số, dòng đang sửa còn nguyên; dòng đã sửa hay đang mở menu thì không gỡ', () => {
+    add('me', 'Lặp.', 1); add('me', 'Ba.', 6); add('me', 'Bốn.', 9); const [, a, b, c] = n.transcript; startEdit(n.id, 3);
+    const el = document.querySelector<HTMLElement>('#transcript-list [data-tedit]')!; el.focus(); el.textContent = 'Bốn sửa';
+    dropLine(n, a); expect(n.transcript.map((l: any) => l[1])).toEqual(['Từ bản ghi trước.', 'Ba.', 'Bốn.']); expect(shown().map(x => x[0])).toEqual([0, 1, 2]); expect(document.activeElement).toBe(el); expect(el.dataset.tedit).toBe('2');
+    dropLine(n, c); expect(n.transcript).toContain(c); b[4] = 1; dropLine(n, b); expect(n.transcript).toContain(b); b.length = 4;
+    speakerMenu(n.id, 1, document.querySelector<HTMLElement>('.t-spk[data-i="1"]')!); dropLine(n, b); expect(n.transcript).toContain(b);
+  });
+  it('thanh tìm đang mở: dòng chen vào có cùng chữ thì vẫn đứng ở chỗ khớp cũ', () => {
+    add('me', 'Beta một.', 1); add('me', 'Beta ba.', 6); ui.tBar = { id: n.id, q: 'beta', rep: '', cur: 1, offer: '' }; expect(barCurLine(n)).toBe(2);
+    add(OTHER_SPEAKER, 'Beta hai.', 3); expect(n.transcript[barCurLine(n)][1]).toBe('Beta ba.'); ui.tBar = null;
+  });
+  it('lời thoại dài đang đọc ở giữa: dòng chen vào sau cửa sổ không kéo cửa sổ đi, số dòng vẫn đúng', () => {
+    n.transcript = []; render(); for (let i = 0; i < 320; i++) appendLine(n, ['me', 'Dòng ' + i, i * 4, i * 4 + 2]);
+    ensureLine(n, 20); const first = shown()[0][0]; appendLine(n, [OTHER_SPEAKER, 'Chen.', 1201, 1203]);
+    expect(shown()[0][0]).toBe(first); expect(n.transcript[301][1]).toBe('Chen.'); expect(shown().every(([i, x]) => n.transcript[i as number][1] === x)).toBe(true);
+    ensureLine(n, 301); expect(shown().find(x => x[0] === 301)![1]).toBe('Chen.'); expect(shown().every(([i, x]) => n.transcript[i as number][1] === x)).toBe(true);
+  });
+  it('dòng chen vào khi menu người nói đang mở: menu vẫn sửa đúng dòng đã bấm', () => {
+    add('me', 'Một.', 1); add('me', 'Ba.', 6); speakerMenu(n.id, 2, document.querySelector<HTMLElement>('.t-spk[data-i="2"]')!);
+    add(OTHER_SPEAKER, 'Hai.', 3);
+    const items = [...document.querySelectorAll<HTMLElement>('[data-action="t-spk-set"], [data-action="t-spk-new"]')]; expect(items.length).toBeGreaterThan(1);
+    expect(items.every(x => x.dataset.i === '3')).toBe(true);
+  });
+});

@@ -253,6 +253,14 @@ Bản desktop với whisper.cpp chép lời trong lúc ghi (#61). Cách cũ ché
 
   Mỗi khung là tiếng hay im tuỳ theo RMS so với sàn tiếng ồn tự học (tối thiểu 0,01).
 - `src/transcript/live.ts` (`LiveSession`) gửi một request một lúc, theo thứ tự. Khi hàng đợi rỗng, mỗi giây app gửi tối đa 12 giây cuối của đoạn đang mở. Kết quả hiện thành dòng xám (`showInterim`). Mỗi đoạn đi qua `whisperLines`, rồi `appendLine` với mốc trong file. `whisperLines` lọc đoạn im và câu lặp, kể cả câu lặp dòng cuối của đoạn trước. Khi tạm dừng, app đóng đoạn đang mở và bỏ mẫu lúc dừng. Nhờ vậy mốc thời gian khớp file ghi.
+- Bản ghi 2 kênh có hai track, "Bạn" và "Người khác" (#287). Mỗi track có bộ chia đoạn, dòng cuối và chữ chờ riêng. Hai track dùng chung hàng đợi:
+
+  - Đoạn đóng trước được gửi trước. Đoạn của "Bạn" chờ các đoạn của "Người khác" bắt đầu trước khi nó hết.
+  - App chỉ ghép các đoạn cùng track và cùng ngôn ngữ.
+  - Dòng mới vào đúng chỗ theo giờ nói (`appendLine`, `insertToWindow`). Các dòng khác giữ nguyên node trong trang.
+  - Dòng xám là chữ của "Người khác" khi hai bên cùng nói.
+- `src/transcript/bleed.ts` tìm tiếng của người khác lọt vào micro khi bạn không đeo tai nghe. App so phổ của micro với phổ của kênh máy trong 6 giây gần nhất để tìm độ trễ và mức lọt. Phần micro chỉ có tiếng lọt vào thì bị tắt tiếng. Sau đó `dropEcho` (`whisper-lines.ts`) bỏ câu của "Bạn" lặp lại từ 70 % chữ của câu người khác nói cùng lúc.
+- Ngôn ngữ của track nằm ở `note.trackLang` (`src/data/meeting-lang.ts`), kèm giây bắt đầu áp dụng. Thứ tự ưu tiên: người dùng chọn cho track, ngôn ngữ cuộc họp, ngôn ngữ app tự nhận. Khi cuộc họp để Tự nhận diện, `LiveLangs` cộng xác suất ngôn ngữ mà whisper-server trả kèm mỗi đoạn. Nghe đủ 30 giây có tiếng thì app khoá ngôn ngữ của track đó. Nếu có đoạn đã chép bằng ngôn ngữ khác, app chép lại cả file sau khi dừng.
 - Sau khi cắt ở chỗ không có khoảng nghỉ, `whisper-lines.ts` bỏ chữ cuối của đoạn trước (`dropClipped`), vì chữ đó có thể bị cụt. Hàm `dropOverlap` bỏ chữ lặp ở đầu đoạn sau. Nếu đoạn sau không lặp lại chữ nào của đoạn trước, app đưa chữ đã bỏ trở lại.
 - Một request tốn thời gian gần như nhau dù đoạn ngắn hay dài. Vì vậy `LiveSession` ghép các đoạn liền nhau đang chờ thành một request, tối đa 25 giây.
 - Lúc bắt đầu ghi, app nạp sẵn whisper-server. Khi dừng ghi, app lưu file và xoá bản ghi dở như cũ. Sau đó app chép đoạn cuối ("Đang chép đoạn cuối…", tối đa 60 giây) trước khi tóm tắt hay mở Xem lại. Trong lúc đó, Tạo lại lời thoại bị chặn.
@@ -1004,7 +1012,7 @@ App có hai mức. Cả hai mức chỉ áp dụng cho file 2 kênh (`mic+system
 
 | Mức | Bật | Làm gì | Tốn thêm |
 | --- | --- | --- | --- |
-| Tôi / Người bên kia | Luôn bật | Sau whisper, mỗi đoạn lời thoại thuộc kênh có năng lượng lớn hơn từ 1,5 lần (`src/transcript/channels.ts`): micro là Tôi (tên trong Tài khoản), máy là "Người bên kia". Gần bằng nhau hay im lặng thì giữ người nói của đoạn trước. | Không thêm model. Chỉ giữ năng lượng từng khung 100 ms, khoảng 288 KB cho 60 phút |
+| Tôi / Người bên kia | Luôn bật | Mỗi kênh được chép riêng, nên kênh quyết định người nói (`src/transcript/channels.ts`): micro là Tôi (tên trong Tài khoản), máy là "Người bên kia". | Không thêm model. Khi hai bên cùng nói, app gửi hai request thay cho một |
 | Tách người nói | Cài đặt › Lời thoại › Tách người nói (`recording.diarizeLocal`), mặc định tắt, chỉ bản desktop | Tách kênh máy thành "Người bên kia 1", "Người bên kia 2"… bằng sherpa-onnx (segmentation pyannote-3.0, embedding 3D-Speaker CAM++) | Một tiến trình con `sherpa-onnx-offline-speaker-diarization` chạy sau whisper, không song song; nạp model rồi thoát khi xong |
 
 Tách người nói (`src/transcript/diarize.ts`, `electron/diarize.ts`, `electron/diarize-worker.ts`) chạy như sau:

@@ -216,6 +216,7 @@ The line under the notice shows the default quality, storage, transcript engine 
 - Use the pause button to stop and continue the recording.
 - To mark a moment, click **Mark** or press M. The mark shows above your notes, for example "Marked at 00:03".
 - To take a screenshot or record the screen, click **+**.
+- If you and the other people speak different languages, click **+** and open **Your language** or **Others' language**. Select **Vietnamese** or **English**. The change applies from the current sentence. This works when Tawny records both sides.
 - Type key points into the note while you listen.
 - **Ask**, **Export**, **Template** and **Summarize** are hidden during a recording. They come back when you stop.
 - You can go to other screens. The recording bar at the bottom has **Back** and **Stop**.
@@ -421,6 +422,7 @@ Open a note. The **Transcript** panel is on the right. In a narrow window, click
 - Under this line, the panel shows the language that whisper.cpp used.
   - With **Meeting language: Detect automatically**, Tawny listens to the first 30 seconds of speech one time.
   - Tawny selects Vietnamese, unless English is clearly more probable.
+  - If Tawny recorded both sides, it selects one language for you and one for the other people.
   - Tawny keeps that language for the full meeting, also when you transcribe it again.
   - If the language is wrong, click **Transcribe again in English** or **Transcribe again in Vietnamese**.
 - Tawny removes lines that whisper often writes by mistake on silence or noise. These include YouTube outros ("Thanks for watching", "subscribe to the channel"), sound labels such as "[Music]", and lines with only punctuation.
