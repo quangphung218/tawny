@@ -60,11 +60,10 @@ test.afterAll(async () => {
 test('LIVE-01 dòng lời thoại hiện trong lúc ghi; dừng thì chỉ chép đoạn cuối, không chạy lại cả file', async () => {
   test.setTimeout(120_000);
   await burstMic(page);
-  // Ghi lại mọi chữ xem trước (dòng xám #t-interim) trong lúc ghi
+  // Không có dòng xem trước (#330, #328): chữ hiện ra là chữ đã chép xong
   await page.evaluate(() => {
-    const w = window as any; w.__interim = [];
-    new MutationObserver(() => { const el = document.querySelector('#t-interim'); const v = el ? el.textContent || '' : ''; if (v && w.__interim[w.__interim.length - 1] !== v) w.__interim.push(v); })
-      .observe(document.body, { childList: true, subtree: true, characterData: true });
+    const w = window as any; w.__interim = 0;
+    new MutationObserver(() => { if (document.querySelector('#t-interim')?.textContent) w.__interim++; }).observe(document.body, { childList: true, subtree: true, characterData: true });
   });
   const id = await recordFromHome(page);
   // Khung lời thoại nói lời thoại hiện ngay khi có người nói (không còn "tạo sau khi dừng ghi")
@@ -76,8 +75,7 @@ test('LIVE-01 dòng lời thoại hiện trong lúc ghi; dừng thì chỉ chép
   expect(during.transcript.length).toBeGreaterThan(0);
   expect(during.tsource).toBe('whisper-pending');
   expect(calls()).toBeGreaterThan(0);
-  // Dòng xám xem trước hiện trong lúc nói, rồi được thay bằng dòng chính thức
-  expect(await page.evaluate(() => (window as any).__interim)).toContain('Xin chào mọi người, mình bắt đầu nhé. Hôm nay mình chốt phương án hai.');
+  expect(await page.evaluate(() => (window as any).__interim)).toBe(0);
   // Mốc nằm trong thời gian đã ghi
   const sec = await page.evaluate(() => { const t = document.querySelector('[data-rec-timer]')!.textContent!.split(':').map(Number); return t[0] * 60 + t[1]; });
   for (const l of during.transcript) expect(l[2]).toBeLessThanOrEqual(sec + 1);

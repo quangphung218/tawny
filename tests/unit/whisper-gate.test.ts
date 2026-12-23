@@ -63,30 +63,19 @@ describe('WhisperGate', () => {
     expect(g.busy).toBe(false);
   });
 
-  it('tryRun (xem trước): chỉ chạy khi không ai giữ và không ai chờ', async () => {
-    const g = new WhisperGate();
-    expect(await g.tryRun(async () => 'a')).toBe('a');
-    const r = await g.acquire('file');
-    expect(await g.tryRun(async () => 'b')).toBeNull();
-    const w = g.acquire('file'); r();
-    // Lượt vừa trao cho người chờ: xem trước vẫn không chen vào
-    expect(await g.tryRun(async () => 'c')).toBeNull();
-    (await w)(); expect(await g.tryRun(async () => 'd')).toBe('d');
-  });
 });
 
 /** Đo độ trễ đoạn live bằng đồng hồ giả: server xử lý lần lượt, mỗi request `cost` đơn vị */
-async function liveLatency(fileChunks: number, opts: { preview?: boolean } = {}) {
+async function liveLatency(fileChunks: number) {
   const g = new WhisperGate(); let now = 0; const done: Record<string, number> = {};
   // Server lần lượt: request giữ lượt suốt thời gian xử lý (đồng hồ giả, chờ thật bằng tick)
   const serve = async (name: string, cost: number) => { const end = now + cost; while (now < end) { await tick(); now++; } done[name] = now; };
   const job = (async () => { for (let i = 0; i < fileChunks; i++) await g.run('file', undefined, () => serve('f' + i, 1)); })();
   await tick();
-  // Đoạn live đóng khi đoạn file đầu đang gửi; (tuỳ chọn) xem trước tới ngay trước đó
+  // Đoạn live đóng khi đoạn file đầu đang gửi
   const t0 = now;
-  const preview = opts.preview ? g.tryRun(() => serve('preview', 1)) : null;
   await g.run('live', undefined, () => serve('live', 1));
-  await job; await preview;
+  await job;
   return { latency: done.live - t0, done };
 }
 
@@ -99,11 +88,6 @@ describe('độ trễ đoạn live khi đang chép cả file (#61)', () => {
     expect(latency).toBeLessThanOrEqual(2);
     expect(done.live).toBeLessThan(done.f1);
     expect(Object.keys(done)).toEqual(expect.arrayContaining(['f0', 'f1', 'f2', 'f3']));
-  });
-  it('xem trước tới khi job file đang chạy: bỏ lượt, đoạn live vẫn ≤ 2', async () => {
-    const { latency, done } = await liveLatency(4, { preview: true });
-    expect(done.preview).toBeUndefined();
-    expect(latency).toBeLessThanOrEqual(2);
   });
 });
 

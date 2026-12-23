@@ -17,8 +17,6 @@ import { readWav, wer } from './wer-lib';
    app theo khối 100 ms; mỗi đoạn gửi whisper-server thật với đúng tham số và trường form của app.
    Đồng hồ là đồng hồ ảo: âm thanh chạy theo mốc của nó, mỗi request chiếm đúng số mili giây đo được. Một lượt vì thế chỉ tốn
    thời gian của whisper, không phải chờ hết 60 giây, và độ trễ bằng như khi ghi thật (LiveSession gửi một request một lúc).
-   Chữ của dòng xem trước không vào kết quả, chỉ thời gian nó giữ server: cứ PREVIEW_REAL lượt gửi thật một lượt, các lượt giữa
-   dùng lại thời gian của lượt đó.
    Độ trễ của một câu = lúc đoạn chứa cuối câu ra chữ − lúc câu nói xong.
 
    Biến môi trường: LIVE_RUNS (số lượt mỗi trường hợp, mặc định 1), LIVE_ONLY (chỉ chạy trường hợp có tên chứa chuỗi này),
@@ -51,7 +49,6 @@ const TEXT: Record<Lang, string[]> = {
 /** Khoảng nghỉ giữa hai câu (giây). 1,2: nói bình thường; 0,45 trở xuống: nói liền mạch */
 const PAUSES = [1.2, 0.45, 0.2, 0];
 
-const PREVIEW_REAL = 6;
 const CACHE = path.join(DEV_DIR, 'live-latency');
 /** Câu đọc bằng `say`, bỏ phần im ở hai đầu; giữ lại trong CACHE để lần sau không đọc lại */
 function speak(lang: Lang, i: number): Float32Array {
@@ -82,29 +79,25 @@ interface Run { delays: number[]; lines: TranscriptLine[]; segs: { start: number
 async function record(base: string, lang: Lang, c: Clip): Promise<Run> {
   let now = 0; let real = 0; const due: { at: number; go: () => void }[] = [];
   const segs: Run['segs'] = []; const lines: TranscriptLine[] = []; const shown: { to: number; at: number }[] = [];
-  const send = async (seg: Segment, reuse: number, extra: number) => {
-    const from = now; let ms = reuse; let data: any = null;
-    if (!reuse) {
-      real++; const t0 = performance.now();
-      try { data = await infer(base, seg.mic, inferenceFields(lang)); } finally { real--; }
-      ms = performance.now() - t0;
-    }
+  const send = async (seg: Segment, extra: number) => {
+    const from = now; let data: any = null;
+    real++; const t0 = performance.now();
+    try { data = await infer(base, seg.mic, inferenceFields(lang)); } finally { real--; }
+    const ms = performance.now() - t0;
     await new Promise<void>(go => due.push({ at: from + ms + extra, go }));
     return { data, ms };
   };
   const model = new LiveModel(async () => (SLOW ? 'fast' : ''));
-  const ask = (seg: Segment, signal: AbortSignal, final: boolean, reuse = 0) => model.run(async fast => {
-    const extra = fast ? 0 : SLOW; const r = await send(seg, reuse, extra); if (!fast) model.timed(r.ms + extra); return r;
-  }, final, signal);
-  let previews = 0; let previewMs = 0;
+  const ask = (seg: Segment, signal: AbortSignal) => model.run(async fast => {
+    const extra = fast ? 0 : SLOW; const r = await send(seg, extra); if (!fast) model.timed(r.ms + extra); return r;
+  }, signal);
   const s = new LiveSession({
     async transcribe(seg, prev, signal) {
-      const { data, ms } = await ask(seg, signal, true);
+      const { data, ms } = await ask(seg, signal);
       segs.push({ start: seg.start, sec: seg.mic.length / SEG_RATE, ms, text: String(data.text || '').replace(/\s+/g, ' ').trim() }); shown.push({ to: seg.start + seg.mic.length / SEG_RATE, at: now });
       return whisperLines(data, null, prev);
     },
-    async preview(seg, signal) { previewMs = (await ask(seg, signal, false, previews++ % PREVIEW_REAL ? previewMs : 0)).ms; return 'xem trước'; },
-    onLine: l => { lines.push(l); }, onPartial: () => {}, now: () => now,
+    onLine: l => { lines.push(l); },
   });
   const turn = () => new Promise(r => setImmediate(r));
   /** Trả kết quả các request đã xong tính tới mốc `to`, theo thứ tự; request mới gửi trong lúc đó cũng được tính */

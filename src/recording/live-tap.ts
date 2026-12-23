@@ -27,7 +27,7 @@ function mono(s: Segment) { if (!s.sys) return s.mic; const out = new Float32Arr
 /** sink.lang: hỏi lại cho từng đoạn, vì người dùng có thể tự chọn ngôn ngữ cuộc họp giữa lúc ghi.
     Bắt đầu chép trực tiếp từ `src` (đồ thị trộn 2 kênh khi stereoIsSys, không thì micro). Không tạo được worklet thì null
     (ghi vẫn chạy, chép cả file sau khi dừng như cũ). */
-export async function startLiveTap(ctx: AudioContext, src: AudioNode, stereoIsSys: boolean, sink: { onLine(l: TranscriptLine): void; onPartial(t: string): void; lang(): string }): Promise<LiveTap | null> {
+export async function startLiveTap(ctx: AudioContext, src: AudioNode, stereoIsSys: boolean, sink: { onLine(l: TranscriptLine): void; lang(): string }): Promise<LiveTap | null> {
   try {
     await ctx.audioWorklet.addModule(workletUrl);
     const processorOptions: LiveTapOptions = { stereoIsSys };
@@ -36,22 +36,16 @@ export async function startLiveTap(ctx: AudioContext, src: AudioNode, stereoIsSy
     const warm = usesBundled() ? startBundledWhisper() : null;
     // Server người dùng tự chạy thì không đổi model thay họ
     const model = new LiveModel(() => (usesBundled() ? startLiveModel() : Promise.resolve('')));
-    const ask = async (s: Segment, signal: AbortSignal, kind: 'live' | 'preview') => {
+    const ask = async (s: Segment, signal: AbortSignal) => {
       await warm; const wav = toWav(mono(s));
-      return model.run(base => whisperSegment(wav, signal, kind, sink.lang(), base, base ? undefined : ms => model.timed(ms)), kind === 'live', signal);
+      return model.run(base => whisperSegment(wav, signal, sink.lang(), base, base ? undefined : ms => model.timed(ms)), signal);
     };
     const session = new LiveSession({
       async transcribe(s, prev, signal) {
-        const data = await ask(s, signal, 'live');
+        const data = await ask(s, signal);
         return whisperLines(data, s.sys ? channelEnergy([s.mic, s.sys], LIVE_RATE) : null, prev);
       },
-      // Xem trước chỉ gửi khi whisper-server rảnh (không có đoạn live hay đoạn của lượt chép cả file đang chờ, #61)
-      async preview(s, signal) {
-        const data = await ask(s, signal, 'preview');
-        return data ? whisperLines(data, null).map(l => l[1]).join(' ') : '';
-      },
       onLine: sink.onLine,
-      onPartial: sink.onPartial,
     });
     node.port.onmessage = (e: MessageEvent) => { const d = e.data; if (d && d.mic) session.feed(d.mic, d.sys || null); };
     src.connect(node);

@@ -168,7 +168,7 @@ describe('sửa dòng ở chỗ cắt không có khoảng nghỉ', () => {
   };
   async function live() {
     const out: TranscriptLine[] = [];
-    const s = new LiveSession({ transcribe: async g => { const w = heard(g.mic); return w.length ? [['me', w.join(' '), 0, g.mic.length / RATE]] : []; }, preview: async () => '', onPartial() {}, onLine: l => { out.push(l); }, now: () => 0 });
+    const s = new LiveSession({ transcribe: async g => { const w = heard(g.mic); return w.length ? [['me', w.join(' '), 0, g.mic.length / RATE]] : []; }, onLine: l => { out.push(l); } });
     for (let i = 0; i < LEN; i += 1600) { s.feed(talk.slice(i, i + 1600)); for (let k = 0; k < 8; k++) await Promise.resolve(); }
     await s.finish(); return out;
   }

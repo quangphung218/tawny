@@ -61,8 +61,6 @@ export class Segmenter {
   get seconds() { return (this.hop * HOP + this.restMic.length) / SEG_RATE; }
   /** Đang có đoạn mở */
   get isOpen() { return !!this.cur; }
-  /** Đoạn đang mở đã đủ dài để cắt ở khoảng nghỉ tới: đừng giữ server cho việc khác */
-  get cutSoon() { return !!this.cur && this.cur.hops.length >= SOFT_HOPS; }
 
   /** Đưa thêm mẫu (độ dài bất kỳ); trả các đoạn vừa đóng. sys cùng độ dài với mic hoặc null. */
   push(mic: Float32Array, sys: Float32Array | null = null): Segment[] {
@@ -151,12 +149,6 @@ export class Segmenter {
       start: c.start + from * HOP / SEG_RATE, mic: concat(part.map(h => h.mic)), sys: hasSys ? concat(part.map(h => h.sys || new Float32Array(h.mic.length))) : null,
       ...(c.joined ? { joined: true } : {}), ...(c.overlap ? { overlap: c.overlap * HOP / SEG_RATE } : {}),
     };
-  }
-
-  /** Bản chụp đoạn đang mở (cho bản xem trước), tối đa `maxSeconds` giây cuối; không có đoạn mở thì null */
-  peek(maxSeconds = 25): Segment | null {
-    const c = this.cur; if (!c) return null;
-    return this.build(c, Math.max(0, c.hops.length - Math.ceil(maxSeconds * SEG_RATE / HOP)));
   }
 
   /** Đóng đoạn đang mở ngay (dừng, tạm dừng): bỏ phần im ở cuối như khi đóng vì im. Sau đó không giữ phần lùi lại:

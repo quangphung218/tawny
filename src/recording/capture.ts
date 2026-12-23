@@ -26,7 +26,7 @@ import { ensureLiveMic, getMic, listMics, micErrKind, micPermState, needCheck, p
 import { keepDraft, settleDraft } from './draft';
 import { micProblemModal, permExplainModal } from './errors';
 import { audioExt, detachAudio, dropGoneAudio, pickMime } from './files';
-import { appendLine, scheduleLine, showInterim } from './live';
+import { appendLine, scheduleLine } from './live';
 import { finishLive, liveOn, startLiveTap, stopLiveTap } from './live-tap';
 import { type LiveResult, markLiveTail, mergeTurns, needsRedo } from '../transcript/live';
 import { editedCount } from '../transcript/edit';
@@ -211,7 +211,6 @@ async function capture(n, micStream, micOnly = false, quick = false) {
     const live = await startLiveTap(media.ctx, tapSrc, tapStereo, {
       // Ghi chú bị xoá (hay dữ liệu bị đặt lại) giữa chừng: không ghi vào object đã rời khỏi state
       onLine: line => { if (noteById(n.id) === n) appendLine(n, line); },
-      onPartial: text => { if (rec.active && rec.noteId === n.id) showInterim(text); },
       lang: () => noteLang(n),
     });
     if (live && media.ctx) media.live = live;

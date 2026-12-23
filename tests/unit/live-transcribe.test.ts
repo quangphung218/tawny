@@ -69,7 +69,7 @@ describe('Downsampler', () => {
 
 /** whisper-server giả: mỗi đoạn trả một dòng "câu k" kéo dài cả đoạn; gate: chờ tới khi test mở */
 function fakeDeps() {
-  const log: string[] = []; const lines: TranscriptLine[] = []; const partials: string[] = [];
+  const log: string[] = []; const lines: TranscriptLine[] = [];
   let k = 0; let gate: (() => void) | null = null; let hold = false; let fail = false; let inflight = 0; let maxInflight = 0;
   const wait = () => hold ? new Promise<void>(r => { gate = r; }) : Promise.resolve();
   const deps = {
@@ -78,13 +78,10 @@ function fakeDeps() {
       if (fail) throw new Error('http 500');
       k++; return whisperLines({ segments: [{ start: 0, end: seg.mic.length / SEG_RATE, text: `Sentence ${WORDS[k - 1]} for the test.` }] }, null, prev);
     },
-    async preview() { inflight++; maxInflight = Math.max(maxInflight, inflight); log.push('partial'); await wait(); inflight--; return 'partial text'; },
     onLine: (l: TranscriptLine) => { lines.push(l); },
-    onPartial: (t: string) => { partials.push(t); },
-    now: () => clock.t,
   };
   const clock = { t: 0 };
-  return { deps, log, lines, partials, clock, open() { const g = gate; gate = null; g?.(); }, set hold(v: boolean) { hold = v; }, set fail(v: boolean) { fail = v; }, get maxInflight() { return maxInflight; } };
+  return { deps, log, lines, clock, open() { const g = gate; gate = null; g?.(); }, set hold(v: boolean) { hold = v; }, set fail(v: boolean) { fail = v; }, get maxInflight() { return maxInflight; } };
 }
 /** Chữ số bị bỏ khi so câu lặp (whisper.ts dupKey): mỗi đoạn dùng một chữ khác hẳn */
 const WORDS = ['alpha', 'bravo', 'charlie', 'delta', 'echo', 'foxtrot'];
@@ -100,17 +97,15 @@ describe('LiveSession', () => {
     expect(f.lines[0][2]).toBeCloseTo(2 - PRE_HOPS * HOP / SEG_RATE, 1);
     expect(f.lines[0][3]).toBeGreaterThan(3.4);
   });
-  it('một request một lúc, theo thứ tự; xem trước chỉ khi hàng đợi rỗng, mỗi ~1 giây', async () => {
+  it('một request một lúc, theo thứ tự; đang nói thì không gửi gì (#330: không có dòng xem trước)', async () => {
     const f = fakeDeps(); f.hold = true; const s = new LiveSession(f.deps);
-    speak(s, f, 1.5); // đoạn mở > 0,8 s, rảnh: gửi xem trước
-    expect(f.log).toEqual(['partial']);
-    pause(s, f, 1.2); speak(s, f, 1.5); pause(s, f, 1.2); // hai đoạn đóng trong lúc xem trước còn chạy
-    expect(f.log).toEqual(['partial']);
+    speak(s, f, 4); expect(f.log).toEqual([]);
+    pause(s, f, 1.2); speak(s, f, 1.5); pause(s, f, 1.2); // đoạn sau đóng trong lúc đoạn đầu còn chạy
+    expect(f.log).toEqual(['final']);
     for (let i = 0; i < 4; i++) { f.open(); await settle(); }
-    expect(f.log).toEqual(['partial', 'final', 'final']);
+    expect(f.log).toEqual(['final', 'final']);
     expect(f.maxInflight).toBe(1);
     expect(f.lines.map(l => l[1])).toEqual(['Sentence alpha for the test.', 'Sentence bravo for the test.']);
-    expect(f.partials).toContain('partial text');
   });
   it('tạm dừng đóng đoạn đang nói và bỏ mẫu lúc dừng; tiếp tục thì mốc nối tiếp (file ghi không có phần tạm dừng)', async () => {
     const f = fakeDeps(); const s = new LiveSession(f.deps);
@@ -130,7 +125,6 @@ describe('LiveSession', () => {
     await settle(); expect(done).toBe(false);
     f.open(); const r = await p;
     expect(r).toEqual({ ok: true, lines: 1 });
-    expect(f.partials[f.partials.length - 1]).toBe('');
   });
   it('server lỗi: ngừng chép, kết quả ok=false để chạy lại cả file; không thêm dòng nào nữa', async () => {
     const f = fakeDeps(); const s = new LiveSession(f.deps);
@@ -149,7 +143,7 @@ describe('LiveSession', () => {
   });
   it('huỷ (xoá dữ liệu): request đang chạy trả về sau cũng không thêm dòng', async () => {
     const f = fakeDeps(); f.hold = true; const s = new LiveSession(f.deps);
-    speak(s, f, 1.5); pause(s, f, 1.2); f.open(); await settle(); // xem trước xong, đoạn đóng đang chờ
+    speak(s, f, 1.5); pause(s, f, 1.2); await settle(); // đoạn đang chép
     s.abort(); f.open(); await settle();
     expect(f.lines).toHaveLength(0);
   });

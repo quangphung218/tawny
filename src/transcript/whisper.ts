@@ -137,15 +137,13 @@ export function whisperForm(wav: Blob, lg: string) {
   return fd;
 }
 /** Gửi một đoạn của lời thoại trực tiếp; đếm vào whisperBusy() như request cả file (#56). Lỗi HTTP thì ném.
-    Đoạn đã đóng ('live') được gửi trước đoạn của lượt chép cả file (whisper-gate.ts). Xem trước ('preview') chỉ gửi khi
-    không request nào đang chạy hay đang chờ, không thì trả null (bỏ lượt xem trước đó).
+    Được gửi trước đoạn của lượt chép cả file (whisper-gate.ts).
     base: địa chỉ server model nhanh (#330), '' là server của model đang chọn. timed: nhận thời gian xử lý, không tính lúc chờ lượt. */
-export async function whisperSegment(wav: Blob, signal?: AbortSignal, kind: 'live' | 'preview' = 'live', lang: string = state.settings.language, base = '', timed?: (ms: number) => void) {
+export async function whisperSegment(wav: Blob, signal?: AbortSignal, lang: string = state.settings.language, base = '', timed?: (ms: number) => void) {
   const json = async (ask: () => Promise<Response>) => { const t0 = performance.now(); const data = await segmentJson(await ask()); timed?.(performance.now() - t0); return data; };
   wjob.inflight++;
   try {
     if (base) return await liveModelGate.run('live', signal, () => json(() => whisperInference(base, whisperForm(wav, lang), signal)));
-    if (kind === 'preview') return await whisperGate.tryRun(() => json(() => whisperInference(whisperURL(), whisperForm(wav, lang), signal)));
     return await whisperGate.run('live', signal, () => json(() => whisperInference(whisperURL(), whisperForm(wav, lang), signal)));
   } finally { wjob.inflight--; }
 }

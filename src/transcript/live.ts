@@ -4,26 +4,15 @@ import { dropClipped, dropOverlap } from './whisper-lines';
 
 /* =====================================================================
    LỜI THOẠI TRỰC TIẾP (#61): chia đoạn (segmenter.ts), gửi từng đoạn đã đóng cho whisper-server, một request một lúc, theo thứ tự.
-   Hàng đợi rỗng thì mỗi ~1 giây gửi đoạn đang mở để xem trước (dòng xám). Không gọi mạng, không đụng DOM: recording/live-tap.ts
-   nối với whisper-server và khung lời thoại qua LiveDeps.
+   Chỉ gửi đoạn đã đóng: gửi thêm đoạn đang mở để xem trước thì đoạn thật phải chờ, và GPU chạy gần như liên tục (#330).
+   Không gọi mạng, không đụng DOM: recording/live-tap.ts nối với whisper-server và khung lời thoại qua LiveDeps.
    ===================================================================== */
 export interface LiveDeps {
   /** Lời thoại của một đoạn, mốc tính từ đầu đoạn. prev: dòng cuối đã có (lọc câu lặp nối qua hai đoạn). Lỗi thì ném. */
   transcribe(seg: Segment, prev: TranscriptLine | null, signal: AbortSignal): Promise<TranscriptLine[]>;
-  /** Chữ xem trước của đoạn đang mở */
-  preview(seg: Segment, signal: AbortSignal): Promise<string>;
   /** Dòng mới, mốc đã cộng đầu đoạn (giây trong file ghi) */
   onLine(line: TranscriptLine): void;
-  /** Chữ xem trước; '' là xoá */
-  onPartial(text: string): void;
-  now?(): number;
 }
-/** Xem trước mỗi chừng này mili giây khi rảnh */
-export const PARTIAL_MS = 1000;
-/** Xem trước chỉ gửi chừng này giây cuối của đoạn đang mở, để không giữ server lâu */
-export const PARTIAL_MAX_S = 12;
-/** Đoạn đang mở ngắn hơn chừng này giây thì chưa xem trước */
-const PARTIAL_MIN_S = 0.8;
 
 /** Các đoạn cắt từ cùng một lời nói mà đang chờ thì ghép lại thành một request, dài tối đa chừng này giây. Một request tốn gần như
     nhau dù đoạn ngắn hay dài, nên khi model không theo kịp, số request không nhiều hơn lúc chưa cắt (#330). */
@@ -36,11 +25,10 @@ export class LiveSession {
   private seg = new Segmenter();
   private queue: Segment[] = [];
   private busy = false; private paused = false; private closing = false; private aborted = false;
-  private failed = false; private lines = 0; private last: TranscriptLine | null = null; private tail = ''; private held: TranscriptLine | null = null; private lastPartial = 0;
+  private failed = false; private lines = 0; private last: TranscriptLine | null = null; private tail = ''; private held: TranscriptLine | null = null;
   private ctrl = new AbortController();
   private idle: (() => void)[] = [];
   constructor(private deps: LiveDeps) {}
-  private now() { return this.deps.now ? this.deps.now() : Date.now(); }
 
   /** Có lỗi (server không trả lời, HTTP lỗi): ngừng chép trực tiếp, phần sau dừng ghi chạy lại cả file */
   get ok() { return !this.failed && !this.aborted; }
@@ -54,7 +42,7 @@ export class LiveSession {
     this.pump();
   }
   /** Tạm dừng: đóng đoạn đang mở để chép ngay, ngừng nhận mẫu. Mốc sau khi tiếp tục nối tiếp mốc trước (file ghi cũng thế). */
-  pause() { if (this.paused) return; this.paused = true; const s = this.seg.flush(); if (s) this.queue.push(s); this.deps.onPartial(''); this.pump(); }
+  pause() { if (this.paused) return; this.paused = true; const s = this.seg.flush(); if (s) this.queue.push(s); this.pump(); }
   resume() { this.paused = false; }
   /** Dừng ghi: đóng đoạn cuối, chờ chép hết hàng đợi (tối đa timeoutMs). Quá giờ thì huỷ và coi như lỗi. */
   async finish(timeoutMs = 60_000): Promise<LiveResult> {
@@ -67,7 +55,6 @@ export class LiveSession {
       clearTimeout(timer);
       if (late) { this.failed = true; this.abort(); }
     }
-    this.deps.onPartial('');
     return { ok: this.ok, lines: this.lines };
   }
   /** Huỷ mọi request, không thêm dòng nào nữa (xoá dữ liệu, ghi chú bị xoá) */
@@ -83,7 +70,7 @@ export class LiveSession {
   private async pump() {
     if (this.busy || !this.ok) { if (!this.ok) this.wake(); return; }
     const s = this.take();
-    if (!s) { this.maybePreview(); if (!this.busy) this.wake(); return; }
+    if (!s) { this.wake(); return; }
     this.busy = true;
     try {
       let got = await this.deps.transcribe(s, this.last, this.ctrl.signal);
@@ -93,7 +80,6 @@ export class LiveSession {
       // Chữ của đoạn ngay trước, kể cả khi đoạn đó không ra chữ nào ('')
       const tail = this.tail; this.tail = got.map(l => l[1]).join(' ');
       if (s.overlap) { const seam = dropOverlap(got, tail, s.overlap, held?.[1], held ? held[2]! - s.start : undefined); got = seam.lines; if (seam.back && held) this.emit(held); }
-      if (got.length) this.deps.onPartial('');
       for (const l of got) this.emit(this.shift(l, s.start, s.mic.length / SEG_RATE));
     } catch (e) {
       this.failed = true; this.queue = [];
@@ -106,17 +92,6 @@ export class LiveSession {
       dòng chồng lên âm thanh của đoạn sau và lượt chép lại cả file giữ nhầm đoạn đó (whisper-chunks.ts liveChunks) */
   private shift(l: TranscriptLine, start: number, len = Infinity) { return [l[0], l[1], round(start + Math.min(len, l[2] || 0)), round(start + Math.min(len, l[3] ?? l[2] ?? 0))] as TranscriptLine; }
   private emit(line: TranscriptLine) { this.last = line; this.lines++; this.deps.onLine(line); }
-  private async maybePreview() {
-    if (this.busy || this.queue.length || this.closing || this.paused || !this.ok) return;
-    if (this.now() - this.lastPartial < PARTIAL_MS) return;
-    const open = this.seg.peek(PARTIAL_MAX_S);
-    if (!open || open.mic.length < PARTIAL_MIN_S * 16000 || this.seg.cutSoon) return;
-    this.lastPartial = this.now(); this.busy = true;
-    try { const text = await this.deps.preview(open, this.ctrl.signal); if (this.ok && !this.closing && text) this.deps.onPartial(text); }
-    catch (e) { /* xem trước lỗi thì bỏ qua, đoạn đã đóng sẽ báo lỗi nếu server thật sự hỏng */ }
-    finally { this.busy = false; }
-    this.pump();
-  }
 }
 const round = (t: number) => Math.max(0, Math.round(t * 100) / 100);
 

@@ -144,15 +144,4 @@ describe('lượt chép cả file trên desktop: chia đoạn, nhường đoạn
     expect(calls.map(c => Math.round(c.seconds))).toEqual([SECONDS]);
     expect(n.transcript.map((l: any) => l[2])).toEqual([1, 4]);
   });
-
-  it('xem trước khi job file đang chạy: bỏ lượt, không gửi request', async () => {
-    const n = recorded();
-    const job = whisperTranscribe(n.id, { confirmed: true, bg: true });
-    await until(() => calls.length === 1);
-    expect(await whisperSegment(liveWav(), undefined, 'preview')).toBeNull();
-    await job;
-    expect(calls.every(c => c.kind === 'file')).toBe(true);
-    // Rảnh thì xem trước chạy
-    expect(await whisperSegment(liveWav(), undefined, 'preview')).toBeTruthy();
-  });
 });

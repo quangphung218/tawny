@@ -12,7 +12,7 @@ export const SLOW_MS = 2500;
 const FAIL_MAX = 2;
 
 export class LiveModel {
-  /** Có đoạn đã đóng do model nhanh chép: sau khi dừng phải chép lại cả file bằng model đang chọn */
+  /** Có đoạn do model nhanh chép: sau khi dừng phải chép lại cả file bằng model đang chọn */
   used = false;
   private behind = false; private slow = 0; private fails = 0;
   /** fast: địa chỉ server model nhanh (chạy nó nếu chưa chạy), '' khi không có */
@@ -24,13 +24,13 @@ export class LiveModel {
     this.slow = ms > SLOW_MS ? this.slow + 1 : 0;
     if (ms > TOO_SLOW_MS || this.slow >= 2) this.behind = true;
   }
-  /** Gửi một request. `send('')` gửi tới model đang chọn, `send(địa chỉ)` gửi tới model nhanh. final: đoạn đã đóng (không phải xem trước) */
-  async run<T>(send: (base: string) => Promise<T>, final: boolean, signal: AbortSignal): Promise<T> {
+  /** Gửi một request. `send('')` gửi tới model đang chọn, `send(địa chỉ)` gửi tới model nhanh */
+  async run<T>(send: (base: string) => Promise<T>, signal: AbortSignal): Promise<T> {
     if (this.behind && this.fails < FAIL_MAX) {
       const base = await this.fast().catch(() => '');
       if (!base) this.fails = FAIL_MAX;
       else {
-        try { const r = await send(base); if (final) this.used = true; return r; }
+        try { const r = await send(base); this.used = true; return r; }
         catch (e) { if (signal.aborted) throw e; this.fails++; }
       }
     }

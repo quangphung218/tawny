@@ -7,7 +7,7 @@ import { describe, expect, it } from 'vitest';
 const SRC = path.resolve(__dirname, '../../src');
 const files = (dir: string): string[] => readdirSync(dir).flatMap(f => { const p = path.join(dir, f); return statSync(p).isDirectory() ? files(p) : /\.(ts|js|mjs)$/.test(f) ? [p] : []; });
 const rel = (p: string) => path.relative(SRC, p).split(path.sep).join('/');
-// Chỉ http.ts định nghĩa đường /inference; chỉ whisper.ts gọi nó (và chỉ bên trong callback của whisperGate.run/tryRun)
+// Chỉ http.ts định nghĩa đường /inference; chỉ whisper.ts gọi nó (và chỉ bên trong callback của whisperGate.run)
 const ROUTE_OK = ['ai/http.ts'];
 const CALLER_OK = ['ai/http.ts', 'transcript/whisper.ts'];
 
@@ -61,9 +61,9 @@ export function violations(sources: Record<string, string>) {
       if (named) named[1].split(',').map(x => x.trim()).filter(x => /^whisperInference\b/.test(x)).forEach(x => names.add(x.split(/\s+as\s+/).pop()!.trim()));
       const ns = /\*\s*as\s+([\w$]+)/.exec(m[0]); if (ns) spaces.push(ns[1]);
     }
-    // Lời gọi hợp lệ phải nằm trong dấu ngoặc của whisperGate.run(…) / whisperGate.tryRun(…), hay liveModelGate của server model nhanh (#330)
+    // Lời gọi hợp lệ phải nằm trong dấu ngoặc của whisperGate.run(…), hay liveModelGate của server model nhanh (#330)
     const spans: [number, number][] = [];
-    for (const m of code.matchAll(/\b(?:whisperGate|liveModelGate)\s*\.\s*(run|tryRun)\s*\(/g)) { const open = m.index! + m[0].length - 1; spans.push([open, closeOf(code, open)]); }
+    for (const m of code.matchAll(/\b(?:whisperGate|liveModelGate)\s*\.\s*run\s*\(/g)) { const open = m.index! + m[0].length - 1; spans.push([open, closeOf(code, open)]); }
     const refs: number[] = [];
     for (const n of names) for (const m of code.matchAll(new RegExp(`(?<![\\w$.])${n.replace(/\$/g, '\\$')}(?![\\w$])`, 'g'))) refs.push(m.index!);
     for (const ns of spaces) for (const m of code.matchAll(new RegExp(`(?<![\\w$.])${ns}\\s*(\\.\\s*whisperInference\\b|\\[\\s*['"\`]whisperInference['"\`]\\s*\\])`, 'g'))) refs.push(m.index!);
@@ -73,7 +73,7 @@ export function violations(sources: Record<string, string>) {
       if (imports.some(([a, b]) => at >= a && at < b)) continue;
       const line = code.slice(0, at).split('\n').length;
       if (!CALLER_OK.includes(f)) { out.push(`${f}:${line}: whisperInference ngoài transcript/whisper.ts`); continue; }
-      if (!spans.some(([a, b]) => at > a && at < b)) out.push(`${f}:${line}: whisperInference ngoài whisperGate.run/tryRun`);
+      if (!spans.some(([a, b]) => at > a && at < b)) out.push(`${f}:${line}: whisperInference ngoài whisperGate.run`);
     }
   }
   return out;
@@ -106,7 +106,7 @@ describe('guard: request /inference đi qua whisperGate (#61)', () => {
   });
   it.each([
     ['gọi trong whisperGate.run', "import { whisperInference } from '../ai/http';\nawait whisperGate.run('file', s, async () => {\n  const res = await whisperInference(u, fd, s);\n});"],
-    ['gọi trong whisperGate.tryRun, có chuỗi chứa ngoặc', "import { whisperInference } from '../ai/http';\nawait whisperGate.tryRun(async () => { log(')'); return j(await whisperInference(u, fd, s)); });"],
+    ['gọi trong whisperGate.run, có chuỗi chứa ngoặc', "import { whisperInference } from '../ai/http';\nawait whisperGate.run(async () => { log(')'); return j(await whisperInference(u, fd, s)); });"],
     ['comment nhắc whisperInference', "// whisperInference gọi qua gate\nconst x = 1;"],
   ])('không bắt nhầm: %s', (_name, src) => {
     expect(violations({ [W]: src })).toEqual([]);
