@@ -90,6 +90,10 @@ describe('bố cục', () => {
     rec.active = true; render(); expect($('.rl')).not.toBeNull(); expect(same()).toBe(true);
     rec.active = false; render(); expect($('.rl')).toBeNull(); expect(same()).toBe(true);
   });
+  it('vẽ lại giữa bản ghi: canvas giữ cỡ (mất thuộc tính width là canvas trắng), câu lớn giữ nguyên node chữ', () => {
+    say('me', 'Một.', 1); const at = ['.rl-wave', '.rl-mini'].map(q => $<HTMLCanvasElement>(q)!); at.forEach(c => { c.width = 612; }); const words = $('.rl-say')!.firstElementChild!.firstChild;
+    render(); at.forEach(c => { expect(c.isConnected).toBe(true); expect(c.getAttribute('width')).toBe('612'); }); expect($('.rl-say')!.firstElementChild!.firstChild).toBe(words);
+  });
   it('thanh bên còn biểu tượng, nút nào cũng có tên; thanh ghi tối đa 7 nút; cú và sóng ẩn với trình đọc màn hình', () => {
     const bad = [...document.querySelectorAll('#sidebar a, #sidebar button, .rl button, .rl a')].filter(b => !(b.getAttribute('aria-label') || b.textContent!.trim())); expect(bad).toEqual([]);
     expect(document.querySelectorAll('.rec-toolbar button:not([hidden]), .rec-toolbar select').length).toBeLessThanOrEqual(7);
