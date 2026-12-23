@@ -70,6 +70,10 @@ describe('assignSpeakers: chia lại đoạn của người bên kia theo chồn
     expect(out.map(l => l[0])).toEqual(['me', 'spk2', 'spk2', 'me', 'spk3']);
   });
 
+  it('"Bạn" nói chen giữa câu (#287): câu của người bên kia được xét tới mốc kết thúc của nó', () => {
+    const out = assignSpeakers([['spk2', 'A', 0, 5], ['spk2', 'Câu dài', 10, 17], ['me', 'Vâng', 10.3, 11]], [[0, 5, 0], [10, 11.2, 0], [11.2, 17, 1]], 20);
+    expect(out.map(l => l[0])).toEqual(['spk2', 'spk3', 'me']);
+  });
   it('không chồng lấn ai thì giữ spk2', () => {
     expect(assignSpeakers(C1, [[21, 25, 3]], 40).map(l => l[0])).toEqual(C1.map(l => l[0]));
   });
@@ -176,7 +180,12 @@ describe('whisper.cpp rồi tách người nói, Chỉ giữ lời thoại (drop
       close() { return Promise.resolve(); }
     }
     vi.stubGlobal('AudioContext', AC);
-    vi.stubGlobal('fetch', vi.fn(async (url: string) => url.endsWith('/inference') ? new Response(JSON.stringify({ segments: SEGS, language: 'vi' }), { status: 200 }) : new Response('', { status: 404 })));
+    vi.stubGlobal('fetch', vi.fn(async (url: string, o: any) => {
+      if (!url.endsWith('/inference')) return new Response('', { status: 404 });
+      // Mỗi request nghe một track (#287): micro có tiếng ngay giây đầu, kênh máy im tới giây 2
+      const v = new DataView(await o.body.get('file').arrayBuffer()); const me = Math.abs(v.getInt16(44 + RATE, true)) > 1000;
+      return new Response(JSON.stringify({ segments: me ? SEGS.slice(0, 1) : SEGS.slice(1), language: 'vi' }), { status: 200 });
+    }));
   });
 
   function recorded() {

@@ -1,4 +1,3 @@
-import { type ChannelEnergy, channelSpeaker } from './channels';
 import { foldVi } from '../core/fold';
 import { isHallucination } from './hallucination';
 import type { TranscriptLine } from '../data/types';
@@ -22,13 +21,12 @@ function silentSeg(s) {
 const dupKey = (t: string) => t.normalize('NFC').toLowerCase().replace(/[\p{P}\p{S}\p{N}]+/gu, ' ').replace(/\s+/g, ' ').trim();
 // Câu ngắn hơn số chữ này ("Vâng.", "Ok ok") lặp lại vẫn có thể là lời thật nên giữ
 const DUP_MIN_WORDS = 3;
-/* Bỏ đoạn im lặng, câu bịa kiểu kết video (transcript/hallucination.ts) và đoạn lặp lại gần nguyên văn đoạn liền trước (whisper bịa trên tiếng ồn rồi lặp theo ngữ cảnh), giữ đoạn đầu.
-   energy (file 'mic+system'): mỗi đoạn gán 'me' hoặc người bên kia theo kênh trội trong khoảng thời gian của đoạn; không có thì mọi đoạn là 'me' */
+/* Bỏ đoạn im lặng, câu bịa kiểu kết video (transcript/hallucination.ts) và đoạn lặp lại gần nguyên văn đoạn liền trước (whisper bịa trên tiếng ồn rồi lặp theo ngữ cảnh), giữ đoạn đầu. */
 /** Giây của mốc lời thoại, giữ tới 0,01 giây (#86: không làm tròn giây) */
 const sec = (t: number) => Math.max(0, Math.round(t * 100) / 100);
 /** prev: dòng cuối đã có trước lần này (lời thoại trực tiếp gửi từng đoạn, transcript/live.ts): dùng để lọc câu lặp nối qua hai đoạn
-    và làm người nói mặc định; không ghép chữ vào dòng đó. */
-export function whisperLines(data, energy?: ChannelEnergy | null, prev?: TranscriptLine | null) {
+    không ghép chữ vào dòng đó. who: người nói của mọi dòng, vì mỗi lần chép chỉ nghe một track (#287). */
+export function whisperLines(data, who = 'me', prev?: TranscriptLine | null): TranscriptLine[] {
   const segs = Array.isArray(data && data.segments) ? data.segments : [];
   const lines = [];
   // Đoạn trước đã bị bỏ thì phần chữ nối tiếp của nó cũng bỏ, không ghép nhầm vào dòng trước nữa
@@ -45,11 +43,10 @@ export function whisperLines(data, energy?: ChannelEnergy | null, prev?: Transcr
     const repeated = !!prevKey && key === prevKey; prevKey = key;
     dropped = silentSeg(s) || isHallucination(text, { noSpeechProb: s.no_speech_prob, avgLogprob: s.avg_logprob, repeated }) || (!!ref && key.split(' ').length >= DUP_MIN_WORDS && key === dupKey(ref[1]));
     if (dropped) continue;
-    const who = energy ? channelSpeaker(energy, from, to, ref ? ref[0] : 'me') : 'me';
     lines.push([who, text, sec(from), Math.max(sec(from), sec(to))]);
   }
   // Chỉ dùng text khi server không trả segments; mọi đoạn đều bị bỏ (im lặng) thì không lấy lại chữ bịa ở text
-  if (!segs.length && data && data.text && data.text.trim() && !isHallucination(data.text) && !(prev && dupKey(data.text) === dupKey(prev[1]))) lines.push(['me', data.text.trim(), 0]);
+  if (!segs.length && data && data.text && data.text.trim() && !isHallucination(data.text) && !(prev && dupKey(data.text) === dupKey(prev[1]))) lines.push([who, data.text.trim(), 0]);
   return lines;
 }
 
@@ -98,4 +95,38 @@ export function dropClipped(lines: TranscriptLine[]): { lines: TranscriptLine[];
   if (!text) return { lines: rest, held };
   const m = [...last] as TranscriptLine; m[1] = text; m[3] = cut;
   return { lines: [...rest, m], held };
+}
+
+/* ---------- Tiếng của người khác lọt vào micro (#287) ---------- */
+/** Câu ngắn hơn số chữ này ("Dạ vâng ạ") trùng nhau vẫn có thể là lời thật của hai người */
+const ECHO_WORDS = 3;
+/** Từ chừng này phần chữ của câu có trong câu của người khác thì là câu lặp: micro nghe lại qua loa nên sai vài chữ */
+const ECHO_SHARE = 0.7;
+/** Các chữ đó phải nằm gần như liền nhau trong câu của người khác: trong một dãy dài hơn câu lặp tối đa chừng này lần */
+const ECHO_SPREAD = 1.25;
+/** Tiếng lọt vào tới micro lệch câu gốc không quá chừng này giây (MAX_LAG của transcript/bleed.ts) */
+const ECHO_LAG_S = 0.4;
+/** Bỏ các dòng của "Bạn" chỉ lặp lại lời người khác nói cùng lúc. transcript/bleed.ts đã tắt tiếng phần lớn tiếng lọt vào; lớp này bắt
+    vài câu đầu, khi chưa đo được mức lọt. Người trả lời hay nhắc lại chữ của câu hỏi, nên phải đủ cả ba điều: phần lớn dòng nằm trong lúc
+    người khác đang nói; chữ khớp gần như liền nhau; và maybe (Bleed.maybe) không thấy micro khác hẳn kênh máy ở khoảng đó. */
+export function dropEcho(lines: TranscriptLine[], others: TranscriptLine[], maybe: (from: number, to: number) => boolean): TranscriptLine[] {
+  const words = (s: string) => foldVi(s).split(/\s+/).map(bare).filter(Boolean);
+  return lines.filter(l => {
+    const mine = words(l[1]); if (mine.length < ECHO_WORDS) return true;
+    const from = l[2] ?? 0, to = Math.max(l[3] ?? from, from + 0.01); let during = 0, end = from; const heard: string[] = [];
+    for (const o of others) {
+      const a = o[2] ?? 0, b = (o[3] ?? a) + ECHO_LAG_S; if (a >= to || b <= from) continue;
+      heard.push(...words(o[1])); during += Math.max(0, Math.min(to, b) - Math.max(end, a)); end = Math.max(end, Math.min(to, b));
+    }
+    if (during * 2 <= to - from || !maybe(from, to)) return true;
+    const size = Math.ceil(mine.length * ECHO_SPREAD);
+    for (let i = 0; i === 0 || i + size <= heard.length; i++) if (common(mine, heard.slice(i, i + size)) >= ECHO_SHARE * mine.length) return false;
+    return true;
+  });
+}
+/** Độ dài dãy chữ chung dài nhất, giữ thứ tự, không cần liền nhau */
+function common(a: string[], b: string[]): number {
+  let row: number[] = new Array(b.length + 1).fill(0);
+  for (const w of a) { const next = [0]; b.forEach((v, j) => { next.push(v === w ? row[j] + 1 : Math.max(row[j + 1], next[j])); }); row = next; }
+  return row[b.length];
 }

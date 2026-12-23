@@ -38,6 +38,10 @@ describe('#86 SRT', () => {
     expect(srt).toContain('1\n00:00:01,250 --> 00:00:03,500\nLan: Một\n');
     expect(srt).toContain('2\n00:00:10,000 --> 00:00:12,750\nLan: Hai\n');
   });
+  it('hai người nói cùng lúc (#287): câu dài vẫn hiện tới mốc kết thúc của nó khi người kia nói chen', () => {
+    const cues = [...srtOf([['spk2', 'Câu dài', 10, 17], ['me', 'Vâng', 10.3, 11], ['me', 'Tiếp', 10.8, 12]]).matchAll(/(\S+) --> (\S+)/g)].map(m => [m[1], m[2]]);
+    expect(cues).toEqual([['00:00:10,000', '00:00:17,000'], ['00:00:10,300', '00:00:10,800'], ['00:00:10,800', '00:00:12,000']]);
+  });
   it('whisper verbose_json → lời thoại → SRT: không làm tròn giây, không kéo qua khoảng im lặng, không chồng nhau', () => {
     const segs = [[0.0, 2.4, ' Chào mọi người.'], [2.6, 3.4, ' Vâng ạ.'], [3.5, 9.8, ' Hôm nay mình bàn kế hoạch quý tới nhé.'], [30.2, 33.0, ' Hết.']]
       .map(([start, end, text]) => ({ start, end, text }));

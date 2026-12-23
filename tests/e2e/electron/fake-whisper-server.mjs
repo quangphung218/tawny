@@ -6,6 +6,8 @@
    độ dài âm thanh (mili giây cho mỗi giây, đọc từ header WAV) thay cho 1,5 giây cố định. Không đặt thì như cũ (song song, 1,5 giây).
    $FAKE_WHISPER_TIMES: ghi thời điểm của từng request để test đo độ trễ.
    $FAKE_WHISPER_SLOW=<tên file model>:<ms>: server chạy model đó mất chừng ấy mili giây cho mỗi request, và câu trả về kèm tên model (#330).
+   $FAKE_WHISPER_TRACKS=1: mỗi request nghe một track (#287). Tiếng liền (sóng sin của fake-helper.mjs) là người khác: trả câu thứ hai; tiếng ngắt quãng
+   (tiếng bíp của micro giả) là Bạn: trả câu đầu. File ghi lượt gọi có thêm track. Giá trị them: chỉ người khác nói, track của họ có cả hai câu, track của Bạn không có câu nào.
    $FAKE_WHISPER_CRASH_FRESH=1: như whisper.cpp v1.7.6 với --vad (#192): request verbose_json đầu tiên của tiến trình mới (chưa có
    request nào tính mel) làm tiến trình chết (SIGKILL thay cho SIGSEGV). $FAKE_WHISPER_CRASH_WARM=1: request làm nóng
    (tawny-warmup.wav) làm tiến trình chết; $FAKE_WHISPER_CRASH_WARM_ONCE: chỉ lần đầu. */
@@ -27,6 +29,13 @@ const SEGMENTS = [
   { start: 2, end: 4, text: 'Hôm nay mình chốt phương án hai.' },
 ];
 
+/** WAV 16-bit mono 16 kHz trong form có 0,7 giây tiếng liền không */
+function steady(body) {
+  const at = body.indexOf('RIFF'); const wav = Buffer.from(body.slice(at + 44, at + 44 + Buffer.from(body.slice(at + 40, at + 44), 'latin1').readUInt32LE(0)), 'latin1');
+  let run = 0; for (let i = 0; i + 1600 <= wav.length; i += 1600) { let e = 0; for (let k = i; k < i + 1600; k += 2) e += wav.readInt16LE(k) ** 2; run = Math.sqrt(e / 800) > 100 ? run + 1 : 0; if (run >= 14) return true; }
+  return false;
+}
+
 // Đã có request tính mel (FAKE_WHISPER_CRASH_FRESH)
 let mel = false;
 // Hàng xử lý lần lượt khi FAKE_WHISPER_SERIAL=1
@@ -40,7 +49,9 @@ const server = createServer(async (req, res) => {
     const field = name => (new RegExp(`name="${name}"\r\n\r\n([^\r]*)`).exec(body) || [])[1] || '';
     const lang = field('language'); const format = field('response_format');
     const file = (/name="file"; filename="([^"]*)"/.exec(body) || [])[1] || '';
-    if (process.env.FAKE_WHISPER_CALLS) appendFileSync(process.env.FAKE_WHISPER_CALLS, JSON.stringify({ wav: body.includes('RIFF') && body.includes('WAVE'), lang, format, vad: field('vad'), file }) + '\n');
+    const mode = process.env.FAKE_WHISPER_TRACKS; const track = mode ? (steady(body) ? 'them' : 'me') : undefined;
+    const said = !track ? SEGMENTS : mode === 'them' ? (track === 'them' ? SEGMENTS : []) : [SEGMENTS[track === 'them' ? 1 : 0]];
+    if (process.env.FAKE_WHISPER_CALLS) appendFileSync(process.env.FAKE_WHISPER_CALLS, JSON.stringify({ wav: body.includes('RIFF') && body.includes('WAVE'), lang, format, vad: field('vad'), file, track }) + '\n');
     if (process.env.FAKE_WHISPER_CRASH_WARM === '1' && file === 'tawny-warmup.wav') process.kill(process.pid, 'SIGKILL');
     // $FAKE_WHISPER_CRASH_WARM_ONCE=<file>: chỉ request làm nóng đầu tiên (chưa có file đánh dấu) làm tiến trình chết
     const once = process.env.FAKE_WHISPER_CRASH_WARM_ONCE;
@@ -58,7 +69,7 @@ const server = createServer(async (req, res) => {
     // $FAKE_WHISPER_TIMES: mỗi request xong ghi một dòng (giây âm thanh, lúc tới, lúc bắt đầu xử lý, lúc xong)
     if (process.env.FAKE_WHISPER_TIMES) appendFileSync(process.env.FAKE_WHISPER_TIMES, JSON.stringify(timing) + '\n');
     res.writeHead(200, { 'Content-Type': 'application/json' });
-    res.end(JSON.stringify({ language: lang || 'vi', text: SEGMENTS.map(s => s.text).join(' '), segments: SEGMENTS.map(s => ({ ...s, text: s.text + tag })) }));
+    res.end(JSON.stringify({ language: lang || 'vi', text: said.map(s => s.text).join(' '), segments: said.map(s => ({ ...s, text: s.text + tag })) }));
     return;
   }
   res.writeHead(404); res.end();

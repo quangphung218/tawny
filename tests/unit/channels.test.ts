@@ -1,105 +1,53 @@
 import './helpers/env';
-import { afterEach, describe, expect, it, vi } from 'vitest';
-import { CHANNEL_RATIO, OTHER_SPEAKER, channelEnergy, channelSpeaker } from '../../src/transcript/channels';
-import { toWav16k, whisperLines } from '../../src/transcript/whisper';
+import { describe, expect, it } from 'vitest';
+import type { TranscriptLine } from '../../src/data/types';
+import { OTHER_SPEAKER, speakerOf, trackOf } from '../../src/transcript/channels';
+import { whisperLines } from '../../src/transcript/whisper';
+import { dropEcho } from '../../src/transcript/whisper-lines';
 
-const RATE = 16000;
-/** Tiếng nói giả: sóng sin biên độ amp trong [from, to) giây, ngoài khoảng là im lặng */
-const tone = (secs: number, parts: [from: number, to: number, amp: number][]) => {
-  const out = new Float32Array(secs * RATE);
-  for (const [from, to, amp] of parts) for (let i = from * RATE; i < to * RATE; i++) out[i] = amp * Math.sin(i / 8);
-  return out;
-};
 const seg = (start: number, end: number, text: string) => ({ start, end, text, words: [{ word: ' ' + text }] });
-const speakers = (lines: any[]) => lines.map(l => l[0]);
 
-describe('channelEnergy: năng lượng từng kênh theo khung 100 ms', () => {
-  it('file mono (1 kênh) thì null, giữ hành vi cũ', () => {
-    expect(channelEnergy([tone(2, [[0, 2, 0.5]])], RATE)).toBeNull();
-    expect(whisperLines({ segments: [seg(0, 1, 'Một.'), seg(1, 2, 'Hai.')] }, null).map(l => l[0])).toEqual(['me', 'me']);
+describe('người nói theo track (#287)', () => {
+  it('mọi dòng của một lần chép là của track đã nghe; chỉ có micro thì là "Tôi"', () => {
+    const data = { segments: [seg(0, 1, 'Một.'), seg(1, 2, 'Hai.')] };
+    expect(whisperLines(data).map(l => l[0])).toEqual(['me', 'me']);
+    expect(whisperLines(data, speakerOf('them')).map(l => l[0])).toEqual([OTHER_SPEAKER, OTHER_SPEAKER]);
+    expect(speakerOf('me')).toBe('me'); expect(speakerOf(undefined)).toBe('me');
   });
-
-  it('chỉ giữ một số mỗi khung mỗi kênh, không giữ bản sao PCM', () => {
-    const e = channelEnergy([tone(60, []), tone(60, [])], RATE)!;
-    expect(e.win).toBeCloseTo(0.1);
-    expect(e.mic).toHaveLength(600); expect(e.sys).toHaveLength(600);
+  it('server chỉ trả text: vẫn đúng người nói', () => { expect(whisperLines({ text: 'Hello.' }, OTHER_SPEAKER)).toEqual([[OTHER_SPEAKER, 'Hello.', 0]]); });
+  it('đoạn ghép tiếp chữ bị tách giữ người nói', () => {
+    expect(whisperLines({ segments: [seg(0, 2, 'về k'), { start: 2, end: 4, text: 'ế hoạch.', words: [{ word: 'ế' }] }] }, OTHER_SPEAKER)).toEqual([[OTHER_SPEAKER, 'về kế hoạch.', 0, 4]]);
   });
-});
-
-describe('channelSpeaker: Tôi / Người bên kia theo kênh trội', () => {
-  it('chỉ có micro thì mọi đoạn là me', () => {
-    const e = channelEnergy([tone(4, [[0, 4, 0.4]]), tone(4, [])], RATE);
-    expect(speakers(whisperLines({ segments: [seg(0, 2, 'Chào.'), seg(2, 4, 'Bắt đầu nhé.')] }, e))).toEqual(['me', 'me']);
-  });
-
-  it('chỉ có âm thanh của máy thì mọi đoạn là người bên kia, kể cả đoạn đầu', () => {
-    const e = channelEnergy([tone(4, []), tone(4, [[0, 4, 0.4]])], RATE);
-    expect(speakers(whisperLines({ segments: [seg(0, 2, 'Hello.'), seg(2, 4, 'Nghe rõ không?')] }, e))).toEqual([OTHER_SPEAKER, OTHER_SPEAKER]);
-  });
-
-  it('xen kẽ: mỗi đoạn theo kênh trội trong khoảng thời gian của đoạn, micro có tiếng vọng nhỏ vẫn đúng', () => {
-    const mic = tone(8, [[0, 2, 0.5], [4, 6, 0.5], [2, 4, 0.05]]);
-    const sys = tone(8, [[2, 4, 0.5], [6, 8, 0.5]]);
-    const e = channelEnergy([mic, sys], RATE);
-    const lines = whisperLines({ segments: [seg(0, 2, 'A.'), seg(2, 4, 'B.'), seg(4, 6, 'C.'), seg(6, 8, 'D.')] }, e);
-    expect(lines).toEqual([['me', 'A.', 0, 2], [OTHER_SPEAKER, 'B.', 2, 4], ['me', 'C.', 4, 6], [OTHER_SPEAKER, 'D.', 6, 8]]);
-  });
-
-  it('gần bằng nhau (dưới 1,5 lần) thì giữ người nói của đoạn trước', () => {
-    const e = channelEnergy([tone(4, [[0, 4, 0.4]]), tone(4, [[0, 2, 0.1], [2, 4, 0.4 * (CHANNEL_RATIO - 0.2)]])], RATE)!;
-    expect(channelSpeaker(e, 0, 2, OTHER_SPEAKER)).toBe('me');
-    expect(channelSpeaker(e, 2, 4, OTHER_SPEAKER)).toBe(OTHER_SPEAKER);
-    expect(channelSpeaker(e, 2, 4, 'me')).toBe('me');
-  });
-
-  it('im lặng ở cả hai kênh, hay đoạn nằm ngoài file, thì giữ người nói của đoạn trước', () => {
-    const e = channelEnergy([tone(6, [[4, 6, 0.4]]), tone(6, [[0, 2, 0.4]])], RATE);
-    const lines = whisperLines({ segments: [seg(0, 2, 'Bên kia.'), seg(2, 4, 'Ừ.'), seg(4, 6, 'Tôi.'), seg(9, 10, 'Ngoài file.')] }, e);
-    expect(speakers(lines)).toEqual([OTHER_SPEAKER, OTHER_SPEAKER, 'me', 'me']);
-    expect(speakers(whisperLines({ segments: [seg(2, 4, 'Im lặng.')] }, e))).toEqual(['me']);
-  });
-
-  it('đoạn ghép tiếp chữ bị tách giữ người nói của dòng trước', () => {
-    const e = channelEnergy([tone(4, [[2, 4, 0.5]]), tone(4, [[0, 2, 0.5]])], RATE);
-    const lines = whisperLines({ segments: [seg(0, 2, 'về k'), { start: 2, end: 4, text: 'ế hoạch.', words: [{ word: 'ế' }] }] }, e);
-    expect(lines).toEqual([[OTHER_SPEAKER, 'về kế hoạch.', 0, 4]]);
-  });
-
-  it('mốc thời gian chỉ có offsets (ms) cũng dùng được', () => {
-    const e = channelEnergy([tone(4, [[0, 2, 0.5]]), tone(4, [[2, 4, 0.5]])], RATE);
-    const segs = [{ text: ' A.', offsets: { from: 0, to: 2000 } }, { text: ' B.', offsets: { from: 2000, to: 4000 } }];
-    expect(whisperLines({ segments: segs }, e)).toEqual([['me', 'A.', 0, 2], [OTHER_SPEAKER, 'B.', 2, 4]]);
+  it('trackOf: dòng đã đổi người nói thì không còn biết track nào', () => {
+    expect(trackOf(['me', 'a', 0, 1])).toBe('me'); expect(trackOf([OTHER_SPEAKER, 'a', 0, 1])).toBe('them');
+    expect(trackOf(['minh', 'a', 0, 1])).toBe('them'); expect(trackOf(['me', 'a', 0, 1, 1])).toBe('me'); expect(trackOf(['me', 'a', 0, 1, 2])).toBeNull();
   });
 });
 
-describe('toWav16k: tính năng lượng kênh trên chính bản đã giải mã', () => {
-  afterEach(() => { vi.unstubAllGlobals(); });
-  function install(chans: Float32Array[]) {
-    let decodes = 0;
-    class AC {
-      sampleRate = RATE;
-      decodeAudioData() { decodes++; return Promise.resolve({ sampleRate: RATE, numberOfChannels: chans.length, length: chans[0].length, duration: chans[0].length / RATE, getChannelData: (c: number) => chans[c] }); }
-      close() { return Promise.resolve(); }
-    }
-    vi.stubGlobal('AudioContext', AC);
-    return () => decodes;
-  }
-
-  it('file 2 kênh: gọi onChannels một lần, chỉ giải mã một lần, WAV vẫn mono', async () => {
-    const decodes = install([tone(2, [[0, 1, 0.5]]), tone(2, [[1, 2, 0.5]])]);
-    const got = vi.fn();
-    const wav = await toWav16k(new Blob([new Uint8Array(8)]), got);
-    expect(decodes()).toBe(1);
-    expect(got).toHaveBeenCalledTimes(1);
-    expect(new DataView(await wav.arrayBuffer()).getUint16(22, true)).toBe(1);
-    const e = got.mock.calls[0][0];
-    expect([channelSpeaker(e, 0, 1, 'me'), channelSpeaker(e, 1, 2, 'me')]).toEqual(['me', OTHER_SPEAKER]);
+describe('dropEcho: câu của "Bạn" chỉ lặp lại lời người khác', () => {
+  const them: TranscriptLine[] = [[OTHER_SPEAKER, 'Chúng ta sẽ phát hành bản beta vào thứ sáu tuần này.', 10, 14]];
+  const kept = (text: string, from = 10.3, to = 14.2) => dropEcho([['me', text, from, to]], them, () => true).length === 1;
+  it('cùng lúc và gần đủ chữ, kể cả nghe sai dấu hay sai vài chữ: bỏ', () => {
+    expect(kept('Chúng ta sẽ phát hành bản beta vào thứ sáu tuần này.')).toBe(false);
+    expect(kept('chung ta se phat hanh bang beta vào thứ sáu tuần')).toBe(false);
   });
-
-  it('file mono: không gọi onChannels', async () => {
-    install([tone(2, [[0, 2, 0.5]])]);
-    const got = vi.fn();
-    await toWav16k(new Blob([new Uint8Array(8)]), got);
-    expect(got).not.toHaveBeenCalled();
+  it('câu khác, câu ngắn, hay cùng câu nhưng khác lúc: giữ', () => {
+    expect(kept('Mình nghĩ thứ sáu thì hơi gấp, để tuần sau được không?')).toBe(true);
+    expect(kept('Thứ sáu.')).toBe(true);
+    expect(kept('Chúng ta sẽ phát hành bản beta vào thứ sáu tuần này.', 20, 24)).toBe(true);
+  });
+  it('câu trả lời thật nhắc lại chữ của câu hỏi: giữ', () => {
+    const stays = (theirs: string, a: number, b: number, mine: string, from: number, to: number) => dropEcho([['me', mine, from, to]], [[OTHER_SPEAKER, theirs, a, b]], () => true).length === 1;
+    expect(stays('Phương án này có làm được trong tuần này không?', 2, 6, 'Làm được trong tuần này.', 6.4, 7.9)).toBe(true);
+    expect(stays('Vậy mình chốt họp vào thứ sáu tuần sau nhé.', 2, 6, 'Thứ sáu tuần sau nhé.', 6.5, 8)).toBe(true);
+    expect(stays('I think Friday works for the team and for me.', 2, 6, 'Friday works for me.', 6.3, 7.5)).toBe(true);
+    // Nói chen giữa câu dài: các chữ có trong câu đó nhưng nằm rải rác
+    expect(stays('Anh có thấy phương án này được triển khai trong tháng này không', 3, 12, 'Có được không?', 8, 9)).toBe(true);
+    // Bắt đầu khi họ sắp nói xong: phần lớn dòng nằm sau câu của họ
+    expect(stays('Vậy mình chốt họp vào thứ sáu tuần sau nhé.', 2, 6, 'Thứ sáu tuần sau nhé.', 5.8, 7.5)).toBe(true);
+  });
+  it('micro khác hẳn kênh máy ở khoảng đó (đeo tai nghe): giữ dù trùng chữ và cùng lúc', () => {
+    const asked: number[][] = []; const line: TranscriptLine = ['me', 'Phát hành bản beta vào thứ sáu', 11, 13];
+    expect(dropEcho([line], them, (a, b) => { asked.push([a, b]); return false; })).toEqual([line]); expect(asked).toEqual([[11, 13]]); expect(dropEcho([line], them, () => true)).toEqual([]);
   });
 });

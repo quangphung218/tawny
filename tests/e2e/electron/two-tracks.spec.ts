@@ -1,4 +1,4 @@
-import { mkdtempSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { expect, test, type Page } from '@playwright/test';
@@ -16,9 +16,9 @@ type Mode = 'granted' | 'prompt' | 'permission' | 'silent' | 'tone';
 const setMode = (m: Mode) => writeFileSync(stateFile, m);
 let run: Launched | null = null;
 
-async function open(mode: Mode) {
+async function open(mode: Mode, env: Record<string, string> = {}, settings: Record<string, unknown> = {}) {
   setMode(mode);
-  run = await launchApp({ defaultSource: true, args: FAKE_MEDIA_ARGS, env: { TAWNY_HELPER: path.join(import.meta.dirname, 'fake-helper.mjs'), FAKE_SYSAUDIO_FILE: stateFile } });
+  run = await launchApp({ defaultSource: true, args: FAKE_MEDIA_ARGS, env: { TAWNY_HELPER: path.join(import.meta.dirname, 'fake-helper.mjs'), FAKE_SYSAUDIO_FILE: stateFile, ...env } });
   const { app, page } = run;
   await app.evaluate(({ dialog, session, shell }) => {
     session.defaultSession.setPermissionRequestHandler((_wc, permission, cb) => cb(permission === 'media'));
@@ -26,11 +26,11 @@ async function open(mode: Mode) {
     dialog.showMessageBoxSync = () => 1;
     const g = globalThis as any; g.__opened = []; shell.openExternal = async (u: string) => { g.__opened.push(u); };
   });
-  await page.evaluate(k => {
-    const s = JSON.parse(localStorage.getItem(k) as string);
+  await page.evaluate(([k, more]) => {
+    const s = JSON.parse(localStorage.getItem(k as string) as string); Object.assign(s.settings, more);
     s.settings.autoEnhance = false; s.settings.recording = { ...(s.settings.recording || {}), countdown: false, precheck: false };
-    localStorage.setItem(k, JSON.stringify(s));
-  }, STORE_KEY);
+    localStorage.setItem(k as string, JSON.stringify(s));
+  }, [STORE_KEY, settings] as const);
   await page.reload();
   await expect(page.locator('#view h1').first()).toBeVisible();
   return run;
@@ -80,6 +80,30 @@ test('cài mới: nguồn micro và âm thanh máy; lần Ghi âm đầu xin quy
   await recordFor(page, 2);
   const audio = await stop(page, await currentNoteId(page));
   expect(audio.channels).toBe('mic+system'); expect(audio.micOnly).toBeUndefined();
+});
+
+test('#287 lời thoại trực tiếp chép riêng Bạn và Người khác; đổi ngôn ngữ của người khác giữa chừng không đụng tới Bạn', async () => {
+  test.setTimeout(120_000);
+  const bin = path.join(tmp, 'whisper-server'); const model = path.join(tmp, 'ggml-test.bin'); const file = path.join(tmp, 'calls');
+  writeFileSync(bin, `#!/bin/sh\nexec "${process.execPath}" "${path.join(import.meta.dirname, 'fake-whisper-server.mjs')}" "$@"\n`, { mode: 0o755 }); writeFileSync(model, 'fake model'); writeFileSync(file, '');
+  const calls = () => readFileSync(file, 'utf8').split('\n').filter(Boolean).map(l => JSON.parse(l)).filter(c => c.format === 'verbose_json' && c.file !== 'tawny-warmup.wav');
+  // Sóng sin của kênh máy không có khoảng nghỉ: đoạn bị cắt ở 7,5 giây và app bỏ chữ cuối, nên chỉ so bốn chữ đầu
+  const { page } = await open('granted', { TAWNY_WHISPER_BIN: bin, TAWNY_WHISPER_MODEL: model, FAKE_WHISPER_CALLS: file, FAKE_WHISPER_TRACKS: '1' }, { language: 'vi', languageFollowsUi: false });
+  await newRec(page); await waitRecording(page);
+  const id = await currentNoteId(page); const who = async () => new Set(((await noteOf(page, id)).transcript || []).map((l: any) => `${l[0]}: ${l[1].split(' ').slice(0, 4).join(' ')}`));
+  await expect.poll(who, { timeout: 40_000 }).toEqual(new Set(['me: Xin chào mọi người,', 'spk2: Hôm nay mình chốt']));
+  expect(new Set(calls().map(c => c.lang))).toEqual(new Set(['vi']));
+
+  await page.getByRole('button', { name: 'Take a screenshot or change language' }).click();
+  const item = page.getByRole('menuitem', { name: "Others' language" }); await expect(item).toContainText('Vietnamese'); await item.click();
+  await page.getByRole('menuitemradio', { name: 'English' }).click();
+  const before = calls().length;
+  const later = () => calls().slice(before);
+  await expect.poll(() => later().some(c => c.track === 'them' && c.lang === 'en') && later().some(c => c.track === 'me'), { timeout: 40_000 }).toBe(true);
+  expect(later().filter(c => c.track === 'me').every(c => c.lang === 'vi')).toBe(true);
+  const times = (await noteOf(page, id)).transcript.map((l: any) => l[2]); expect(times).toEqual([...times].sort((a: number, b: number) => a - b));
+  await stop(page, id);
+  expect((await noteOf(page, id)).trackLang.them.at(-1).lang).toBe('en');
 });
 
 test('không có quyền: Chỉ ghi giọng tôi ghi một kênh, thanh báo và có nút Bật, ghi chú có dòng báo; cùng ngày không hỏi lại', async () => {

@@ -6,7 +6,11 @@
    Tới 7,5 giây mà không có khoảng nghỉ nào thì cắt ở chỗ nhỏ tiếng nhất; đoạn sau lặp lại phần cuối đoạn trước (overlap) để không
    mất chữ nằm ở chỗ cắt, transcript/live.ts bỏ chữ lặp.
    Tiếng hay im theo RMS của bước so với sàn tiếng ồn tự học (chỉ học ở bước im), không thấp hơn MIN_RMS.
+   Một Segmenter nghe một kênh (#287). Track "Bạn" của bản ghi hai kênh có thêm Bleed: bước chỉ có tiếng người khác lọt vào micro
+   thì tính là im, và bị tắt tiếng trong đoạn. Bleed đổi kết luận khi nghe thêm, nên đoạn đang mở được tính lại ở mỗi bước.
    ===================================================================== */
+import type { Bleed } from './bleed';
+
 export const SEG_RATE = 16000;
 /** Mẫu mỗi bước (32 ms ở 16 kHz) */
 export const HOP = 512;
@@ -34,54 +38,68 @@ const TAIL_HOPS = 8;
 /** RMS tối thiểu để tính là tiếng nói; sàn tiếng ồn nhân SNR cao hơn thì dùng sàn */
 export const MIN_RMS = 0.01;
 const SNR = 3;
+/** Người nói liên tục vẫn có chỗ ngắt hơi trong chừng này bước (1 giây) */
+const FLOOR_HOPS = hops(1);
 
+/** 'me': micro, tiếng của người dùng. 'them': âm thanh của máy, tiếng của người khác */
+export type Track = 'me' | 'them';
 /** Đoạn đã đóng: start là giây tính từ mẫu đầu tiên đưa vào (tức mốc trong file ghi, vì lúc tạm dừng không đưa mẫu).
-    mic/sys: mẫu 16 kHz của kênh micro và kênh âm thanh máy (null khi chỉ ghi micro).
+    pcm: mẫu 16 kHz của kênh đang nghe. track: kênh nào, chỉ có ở bản ghi hai kênh.
     joined: nối liền đoạn ngay trước (cắt giữa lời đang nói, không có 800 ms im ở giữa).
     clipped: cắt khi đang nói, không có khoảng nghỉ; chữ cuối có thể bị cụt, đoạn sau lặp lại phần này.
     overlap: số giây ở đầu đoạn đã có trong đoạn trước. */
-export interface Segment { start: number; mic: Float32Array; sys: Float32Array | null; joined?: boolean; clipped?: boolean; overlap?: number }
+export interface Segment { start: number; pcm: Float32Array; track?: Track; joined?: boolean; clipped?: boolean; overlap?: number }
 
 const rms = (a: Float32Array) => { let s = 0; for (let i = 0; i < a.length; i++) s += a[i] * a[i]; return Math.sqrt(s / Math.max(1, a.length)); };
 function concat(parts: Float32Array[]) { const n = parts.reduce((s, p) => s + p.length, 0); const out = new Float32Array(n); let o = 0; for (const p of parts) { out.set(p, o); o += p.length; } return out; }
 
-interface Hop { mic: Float32Array; sys: Float32Array | null; level: number; speech: boolean }
+/** loud: đủ to để là tiếng nói; speech: loud và không phải tiếng lọt vào */
+interface Hop { pcm: Float32Array; level: number; loud: boolean; speech: boolean }
 interface Open { start: number; hops: Hop[]; speech: number; quiet: number; joined: boolean; overlap: number }
+
+/** Tắt tiếng các bước cách mọi bước có tiếng của người dùng hơn PRE_HOPS bước (tiếng lọt vào giữa hai câu) */
+function muted(part: Hop[]): Float32Array[] {
+  return part.map((h, i) => (part.slice(Math.max(0, i - PRE_HOPS), i + PRE_HOPS + 1).some(x => x.speech) ? h.pcm : new Float32Array(HOP)));
+}
 
 export class Segmenter {
   private hop = 0; // số bước đã xử lý
-  private restMic: Float32Array = new Float32Array(0); private restSys: Float32Array | null = null;
+  private rest: Float32Array = new Float32Array(0); private restRef: Float32Array | null = null;
   private pre: Hop[] = [];
   private cur: Open | null = null;
   /** Bước bắt đầu im của khoảng nghỉ vừa cắt; tiếng tới trước khi im đủ 800 ms vẫn thuộc cùng lời nói */
   private cutAt = -Infinity;
-  private floor = 0.003;
+  private floor = 0.003; private levels: number[] = [];
+  /** echo: tìm tiếng của kênh kia lọt vào kênh này; có thì push phải nhận cả kênh kia */
+  constructor(private track?: Track, private echo?: Bleed) {}
 
   /** Giây đã đưa vào */
-  get seconds() { return (this.hop * HOP + this.restMic.length) / SEG_RATE; }
+  get seconds() { return (this.hop * HOP + this.rest.length) / SEG_RATE; }
+  /** Giây bắt đầu của đoạn đang mở */
+  get openStart(): number | null { return this.cur ? this.cur.start : null; }
   /** Đang có đoạn mở */
   get isOpen() { return !!this.cur; }
 
-  /** Đưa thêm mẫu (độ dài bất kỳ); trả các đoạn vừa đóng. sys cùng độ dài với mic hoặc null. */
-  push(mic: Float32Array, sys: Float32Array | null = null): Segment[] {
+  /** Đưa thêm mẫu (độ dài bất kỳ); trả các đoạn vừa đóng. ref: kênh kia, cùng độ dài với pcm, chỉ dùng để tìm tiếng lọt vào. */
+  push(pcm: Float32Array, ref: Float32Array | null = null): Segment[] {
     const out: Segment[] = [];
-    let m = this.restMic.length ? concat([this.restMic, mic]) : mic;
-    let s = sys ? (this.restSys && this.restSys.length ? concat([this.restSys, sys]) : sys) : null;
+    const m = this.rest.length ? concat([this.rest, pcm]) : pcm;
+    const r = ref ? (this.restRef && this.restRef.length ? concat([this.restRef, ref]) : ref) : null;
     let i = 0;
     for (; i + HOP <= m.length; i += HOP) {
-      const seg = this.step(m.subarray(i, i + HOP).slice(), s ? s.subarray(i, i + HOP).slice() : null);
+      const seg = this.step(m.subarray(i, i + HOP).slice(), r ? r.subarray(i, i + HOP) : null);
       if (seg) out.push(seg);
     }
-    this.restMic = m.slice(i); this.restSys = s ? s.slice(i) : null;
-    m = new Float32Array(0); s = null;
+    this.rest = m.slice(i); this.restRef = r ? r.slice(i) : null;
     return out;
   }
 
-  private step(mic: Float32Array, sys: Float32Array | null): Segment | null {
-    const level = Math.max(rms(mic), sys ? rms(sys) : 0);
-    const speech = level > Math.max(MIN_RMS, this.floor * SNR);
-    if (!speech) this.floor = this.floor * 0.95 + level * 0.05;
-    const at = this.hop++; const h: Hop = { mic, sys, level, speech };
+  private step(pcm: Float32Array, ref: Float32Array | null): Segment | null {
+    const level = rms(pcm);
+    const loud = level > Math.max(MIN_RMS, this.floor * SNR);
+    if (!loud) this.floor = this.floor * 0.95 + this.noise(level) * 0.05;
+    if (this.echo && ref) this.echo.push(pcm, ref);
+    const at = this.hop++; const speech = loud && (!this.echo || this.echo.own(at)); const h: Hop = { pcm, level, loud, speech };
     const c = this.cur;
     if (!c) {
       if (speech) {
@@ -94,8 +112,30 @@ export class Segmenter {
     }
     c.hops.push(h);
     if (speech) { c.speech++; c.quiet = 0; } else c.quiet++;
+    this.recheck(c);
     if (c.quiet >= CLOSE_HOPS) return this.close(c.quiet - TAIL_HOPS);
     return this.cutLong(c);
+  }
+
+  /** Mức để học sàn tiếng ồn. Bản ghi hai kênh: mức nhỏ nhất trong FLOOR_HOPS bước gần nhất, vì tiếng lọt vào nhỏ mà kéo dài sẽ đẩy sàn
+      lên và che giọng của người dùng. Tiếng ồn đều thì mức nhỏ nhất vẫn bằng tiếng ồn. */
+  private noise(level: number): number {
+    if (!this.track) return level;
+    this.levels.push(level); if (this.levels.length > FLOOR_HOPS) this.levels.shift();
+    return Math.min(...this.levels);
+  }
+
+  /** Hỏi lại Bleed về mọi bước của đoạn đang mở, rồi bỏ phần đầu chỉ có tiếng lọt vào */
+  private recheck(c: Open) {
+    if (!this.echo?.found) return;
+    const first = this.hop - c.hops.length; let from = -1;
+    c.speech = 0; c.quiet = 0;
+    c.hops.forEach((h, i) => {
+      h.speech = h.loud && this.echo!.own(first + i);
+      if (h.speech) { c.speech++; c.quiet = 0; if (from < 0) from = i; } else c.quiet++;
+    });
+    const drop = from - PRE_HOPS;
+    if (drop > 0 && !c.overlap) { c.hops.splice(0, drop); c.start += drop * HOP / SEG_RATE; }
   }
 
   /** Đoạn dài mà người nói chưa nghỉ đủ 800 ms: cắt ở khoảng nghỉ dài nhất, hết 7,5 giây thì cắt ở chỗ nhỏ tiếng nhất */
@@ -139,15 +179,15 @@ export class Segmenter {
     const keep = Math.max(1, c.hops.length - Math.max(0, trim));
     // Bước im vừa bỏ ở cuối thành phần lùi lại của đoạn sau
     this.pre = c.hops.slice(keep).slice(-PRE_HOPS);
-    if (!c.joined && c.speech < MIN_SPEECH_HOPS) return null;
+    if (!c.speech || (!c.joined && c.speech < MIN_SPEECH_HOPS)) return null;
     return this.build({ ...c, hops: c.hops.slice(0, keep) });
   }
 
   private build(c: Open, from = 0): Segment {
-    const part = c.hops.slice(from); const hasSys = part.some(h => h.sys);
+    const part = c.hops.slice(from);
     return {
-      start: c.start + from * HOP / SEG_RATE, mic: concat(part.map(h => h.mic)), sys: hasSys ? concat(part.map(h => h.sys || new Float32Array(h.mic.length))) : null,
-      ...(c.joined ? { joined: true } : {}), ...(c.overlap ? { overlap: c.overlap * HOP / SEG_RATE } : {}),
+      start: c.start + from * HOP / SEG_RATE, pcm: concat(this.echo?.found ? muted(part) : part.map(h => h.pcm)),
+      ...(this.track ? { track: this.track } : {}), ...(c.joined ? { joined: true } : {}), ...(c.overlap ? { overlap: c.overlap * HOP / SEG_RATE } : {}),
     };
   }
 
@@ -163,8 +203,7 @@ export class Segmenter {
 
 /** Ghép b vào sau a, b nối liền a (b.joined): bỏ phần b lặp lại, phần im đã bỏ ở giữa thay bằng mẫu 0 để mốc không lệch */
 export function joinSegments(a: Segment, b: Segment): Segment {
-  const gap = Math.round((b.start - a.start) * SEG_RATE) - a.mic.length;
-  const join = (x: Float32Array, y: Float32Array) => { const out = new Float32Array(x.length + gap + y.length); out.set(x); out.set(gap < 0 ? y.subarray(-gap) : y, x.length + Math.max(0, gap)); return out; };
-  const sys = (s: Segment) => s.sys || new Float32Array(s.mic.length);
-  return { ...a, clipped: b.clipped, mic: join(a.mic, b.mic), sys: a.sys || b.sys ? join(sys(a), sys(b)) : null };
+  const gap = Math.round((b.start - a.start) * SEG_RATE) - a.pcm.length;
+  const pcm = new Float32Array(a.pcm.length + gap + b.pcm.length); pcm.set(a.pcm); pcm.set(gap < 0 ? b.pcm.subarray(-gap) : b.pcm, a.pcm.length + Math.max(0, gap));
+  return { ...a, clipped: b.clipped, pcm };
 }

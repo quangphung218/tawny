@@ -237,14 +237,14 @@ export const WHISPER_SEGMENTS = [
   { start: 0, end: 2, text: 'Xin chào mọi người, mình bắt đầu nhé.' },
   { start: 2, end: 4, text: 'Hôm nay mình chốt phương án hai.' },
 ];
-/** whisper.cpp: POST /inference trả verbose_json sau `delay` ms. Trả mảng để đếm số lần gọi. */
-export async function mockWhisper(page: Page, delay = 1500) {
+/** whisper.cpp: POST /inference trả verbose_json sau `delay` ms. Trả mảng để đếm số lần gọi. replies: câu trả lời riêng của từng lần gọi */
+export async function mockWhisper(page: Page, delay = 1500, replies: (typeof WHISPER_SEGMENTS)[] = []) {
   const calls: string[] = [];
   await page.route('http://127.0.0.1:17821/**', async route => {
     if (await preflight(route)) return;
-    calls.push(new URL(route.request().url()).pathname);
+    const segments = replies[calls.push(new URL(route.request().url()).pathname) - 1] || WHISPER_SEGMENTS;
     await pause(delay);
-    await route.fulfill({ status: 200, headers: CORS, contentType: 'application/json', body: JSON.stringify({ language: 'vi', text: WHISPER_SEGMENTS.map(s => s.text).join(' '), segments: WHISPER_SEGMENTS }) });
+    await route.fulfill({ status: 200, headers: CORS, contentType: 'application/json', body: JSON.stringify({ language: 'vi', text: segments.map(s => s.text).join(' '), segments }) });
   });
   return calls;
 }

@@ -243,6 +243,7 @@ Dòng dưới câu thông báo ghi chất lượng, bộ nhớ, bộ chép lời
 
 - Chấm đỏ và đồng hồ cho biết app đang ghi.
 - **Dừng ghi** là nút đỏ ở đầu phải thanh ghi âm.
+- Nếu bạn và người khác nói hai thứ tiếng, bấm **+** rồi mở **Ngôn ngữ của bạn** hoặc **Ngôn ngữ của người khác**. Chọn **Tiếng Việt** hoặc **Tiếng Anh**. Thay đổi có tác dụng từ câu đang nói. Hai mục này chỉ có khi app ghi cả hai bên.
 - **Bạn** và **Người khác**: mức âm của từng bên. Nếu **Người khác** không có tiếng trong 1 phút, app nhắc một lần. Khi đó, kiểm tra loa hoặc app họp.
 - **Chỉ ghi giọng bạn**: app không thu được giọng người khác. Nếu có nút **Bật**, bấm nút đó. App đổi nguồn thu và mở mục quyền nếu cần. Thay đổi có tác dụng từ bản ghi sau.
 - Nếu âm thanh máy bị ngắt giữa chừng, app vẫn ghi tiếp từ micro.
@@ -467,7 +468,7 @@ Mở một ghi chú. Khung **Lời thoại** nằm bên phải. Trên màn hẹp
 - Dùng phím mũi tên lên, xuống để đi từng đoạn. Nhấn Enter để nghe đoạn đang chọn.
 - Dòng trên lời thoại cho biết lời thoại tạo bằng gì. Khi whisper.cpp chép xong file ghi âm, dòng này ghi "Đã chép lời".
 - **Tạo lại lời thoại**: chạy whisper.cpp lại trên file ghi âm.
-- Dưới dòng này là ngôn ngữ whisper.cpp đã dùng. Nếu chọn **Ngôn ngữ cuộc họp: Tự nhận diện**, app nghe 30 giây đầu có tiếng một lần. App chọn tiếng Việt, trừ khi tiếng Anh rõ ràng hơn hẳn. App giữ ngôn ngữ đó cho cả cuộc họp, cả khi tạo lại lời thoại. Nếu app nhận sai ngôn ngữ, bấm **Chép lại bằng English** hoặc **Chép lại bằng tiếng Việt**.
+- Dưới dòng này là ngôn ngữ whisper.cpp đã dùng. Nếu chọn **Ngôn ngữ cuộc họp: Tự nhận diện**, app nghe 30 giây đầu có tiếng một lần. App chọn tiếng Việt, trừ khi tiếng Anh rõ ràng hơn hẳn. Nếu app ghi cả hai bên, app chọn riêng ngôn ngữ của bạn và của người khác. App giữ ngôn ngữ đó cho cả cuộc họp, cả khi tạo lại lời thoại. Nếu app nhận sai ngôn ngữ, bấm **Chép lại bằng English** hoặc **Chép lại bằng tiếng Việt**.
 - App bỏ các câu whisper tự sinh ra khi chỉ nghe tiếng ồn hay im lặng. Ví dụ: câu kết video YouTube ("Hãy đăng ký kênh", "Thanks for watching"), nhãn âm thanh như "[Music]", dòng chỉ có dấu câu.
 - **Tải file ghi âm**: lưu file về máy.
 - Nút sao chép cạnh tiêu đề khung: sao chép toàn bộ lời thoại.

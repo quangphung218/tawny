@@ -7,6 +7,7 @@ import type { TranscriptLine } from '../../src/data/types';
 import { LiveModel } from '../../src/recording/live-model';
 import { LiveSession } from '../../src/transcript/live';
 import { type Segment, SEG_RATE } from '../../src/transcript/segmenter';
+import { speakerOf } from '../../src/transcript/channels';
 import { inferenceFields } from '../../src/transcript/whisper-lang';
 import { whisperLines } from '../../src/transcript/whisper-lines';
 import { infer, killServers, startServer } from './server';
@@ -62,6 +63,8 @@ function speak(lang: Lang, i: number): Float32Array {
   return samples.slice(a, b + 160);
 }
 interface Clip { pcm: Float32Array; ends: number[]; ref: string }
+/** Bản ghi hai kênh (#287): mic là giọng Bạn (cộng tiếng lọt vào), sys là giọng người khác */
+interface Duo { mic: Float32Array; sys: Float32Array; me: Clip; them: Clip }
 /** lead: giây im ở đầu, khác nhau giữa các lượt để ranh giới bước của segmenter rơi vào chỗ khác */
 function clip(lang: Lang, pause: number, lead: number): Clip {
   const parts = TEXT[lang].map((_, i) => speak(lang, i)); const gap = Math.round(pause * SEG_RATE);
@@ -75,14 +78,33 @@ function clip(lang: Lang, pause: number, lead: number): Clip {
 }
 
 interface Run { delays: number[]; lines: TranscriptLine[]; segs: { start: number; sec: number; ms: number; text: string }[]; wer: number; tail: number; ok: boolean }
+/** Hai người, Bạn nói tiếng Việt và người khác nói tiếng Anh: lần lượt, cùng lúc, hay chỉ người khác nói mà tiếng lọt vào micro */
+const DUOS = ['nói lần lượt', 'cùng nói', 'tiếng lọt vào micro'] as const;
+function duo(kind: (typeof DUOS)[number], lead: number): Duo {
+  const at = { me: Math.round(lead * SEG_RATE), them: Math.round(lead * SEG_RATE) }; const put: { track: 'me' | 'them'; at: number; pcm: Float32Array }[] = []; const count = 10;
+  for (let i = 0; i < count; i++) {
+    const me = speak('vi', i), them = speak('en', i); const gap = 0.45 * SEG_RATE;
+    if (kind === 'nói lần lượt') { put.push({ track: 'me', at: at.me, pcm: me }); const t = at.me + me.length + gap; put.push({ track: 'them', at: t, pcm: them }); at.me = t + them.length + gap; continue; }
+    if (kind === 'cùng nói') { put.push({ track: 'me', at: at.me, pcm: me }); at.me += me.length + gap; }
+    put.push({ track: 'them', at: at.them, pcm: them }); at.them += them.length + gap;
+  }
+  const n = Math.max(...put.map(p => p.at + p.pcm.length)) + 2 * SEG_RATE; const mic = new Float32Array(n), sys = new Float32Array(n);
+  let x = 12345; for (let i = 0; i < n; i++) { x = (x * 1103515245 + 12345) & 0x7fffffff; mic[i] = (x / 0x7fffffff - 0.5) * 0.002; }
+  for (const p of put) { const to = p.track === 'me' ? mic : sys; for (let i = 0; i < p.pcm.length; i++) to[p.at + i] += p.pcm[i]; }
+  if (kind === 'tiếng lọt vào micro') { const d = Math.round(0.09 * SEG_RATE), d2 = Math.round(0.13 * SEG_RATE); for (let i = d2; i < n; i++) mic[i] += 0.3 * sys[i - d] + 0.12 * sys[i - d2]; }
+  const side = (track: string, lang: Lang): Clip => { const mine = put.filter(p => p.track === track); return { pcm: mic, ends: mine.map(p => (p.at + p.pcm.length) / SEG_RATE), ref: mine.length ? TEXT[lang].slice(0, count).join(' ') : '' }; };
+  return { mic, sys, me: side('me', 'vi'), them: side('them', 'en') };
+}
+
 /** Một lượt ghi trên đồng hồ ảo */
-async function record(base: string, lang: Lang, c: Clip): Promise<Run> {
+async function record(base: string, lang: Lang, c: Clip, duo?: Duo): Promise<Run> {
+  const mic = duo ? duo.mic : c.pcm; const langOf = (seg: Segment): Lang => (seg.track === 'them' ? 'en' : seg.track === 'me' ? 'vi' : lang);
   let now = 0; let real = 0; const due: { at: number; go: () => void }[] = [];
-  const segs: Run['segs'] = []; const lines: TranscriptLine[] = []; const shown: { to: number; at: number }[] = [];
+  const segs: Run['segs'] = []; const lines: TranscriptLine[] = []; const shown: { to: number; at: number; track?: string }[] = [];
   const send = async (seg: Segment, extra: number) => {
     const from = now; let data: any = null;
     real++; const t0 = performance.now();
-    try { data = await infer(base, seg.mic, inferenceFields(lang)); } finally { real--; }
+    try { data = await infer(base, seg.pcm, inferenceFields(langOf(seg))); } finally { real--; }
     const ms = performance.now() - t0;
     await new Promise<void>(go => due.push({ at: from + ms + extra, go }));
     return { data, ms };
@@ -94,8 +116,8 @@ async function record(base: string, lang: Lang, c: Clip): Promise<Run> {
   const s = new LiveSession({
     async transcribe(seg, prev, signal) {
       const { data, ms } = await ask(seg, signal);
-      segs.push({ start: seg.start, sec: seg.mic.length / SEG_RATE, ms, text: String(data.text || '').replace(/\s+/g, ' ').trim() }); shown.push({ to: seg.start + seg.mic.length / SEG_RATE, at: now });
-      return whisperLines(data, null, prev);
+      segs.push({ start: seg.start, sec: seg.pcm.length / SEG_RATE, ms, text: String(data.text || '').replace(/\s+/g, ' ').trim() }); shown.push({ to: seg.start + seg.pcm.length / SEG_RATE, at: now, track: seg.track });
+      return whisperLines(data, speakerOf(seg.track), prev);
     },
     onLine: l => { lines.push(l); },
   });
@@ -111,13 +133,17 @@ async function record(base: string, lang: Lang, c: Clip): Promise<Run> {
     now = Math.max(now, to);
   };
   const STEP = SEG_RATE / 10;
-  for (let i = 0; i < c.pcm.length; i += STEP) { await advance((i + STEP) / SEG_RATE * 1000); s.feed(c.pcm.slice(i, i + STEP)); }
+  for (let i = 0; i < mic.length; i += STEP) { await advance((i + STEP) / SEG_RATE * 1000); s.feed(mic.slice(i, i + STEP), duo ? duo.sys.slice(i, i + STEP) : null); }
   const stop = now; let end = false;
   const fin = s.finish(600_000).then(r => { end = true; return r; });
   while (!end) { await advance(due.length ? Math.max(now, due[0].at) : now); }
   const res = await fin;
-  const delays = c.ends.map(e => { const hit = shown.find(x => x.to >= e - 0.1); return hit ? hit.at / 1000 - e : Infinity; });
-  return { delays, lines, segs, wer: wer(c.ref, lines.map(l => l[1]).join(' ')) * 100, tail: (now - stop) / 1000, ok: res.ok };
+  const late = (x: Clip, track?: string) => x.ends.map(e => { const hit = shown.find(h => h.to >= e - 0.1 && h.track === track); return hit ? hit.at / 1000 - e : Infinity; });
+  const said = (who: string) => lines.filter(l => (l[0] === 'me') === (who === 'me')).map(l => l[1]).join(' ');
+  const delays = duo ? [...late(duo.me, 'me'), ...late(duo.them, 'them')] : late(c);
+  const off = duo ? [duo.me, duo.them].map((x, i) => (x.ref ? wer(x.ref, said(i ? 'them' : 'me')) * 100 : said('me').split(' ').filter(Boolean).length)) : [];
+  if (duo) console.log(`   WER Bạn ${duo.me.ref ? off[0].toFixed(1) : `(im) ${off[0]} chữ thừa`}, người khác ${off[1].toFixed(1)}`);
+  return { delays, lines, segs, wer: duo ? (duo.me.ref ? (off[0] + off[1]) / 2 : off[1]) : wer(c.ref, lines.map(l => l[1]).join(' ')) * 100, tail: (now - stop) / 1000, ok: res.ok };
 }
 
 const pct = (a: number[], p: number) => { const s = [...a].sort((x, y) => x - y); return s[Math.min(s.length - 1, Math.ceil(p * s.length) - 1)]; };
@@ -133,10 +159,12 @@ describe.skipIf(!ready)('độ trễ lời thoại trực tiếp (#330)', () => 
     const detail: string[] = []; const late: string[] = [];
     // Lần đầu biên dịch shader Metal: chạy nháp, không tính
     await infer(srv.base, speak('vi', 0), inferenceFields('vi'));
-    for (const lang of ['vi', 'en'] as Lang[]) for (const pause of PAUSES) {
-      const id = `${lang} · nghỉ ${String(pause).replace('.', ',')} s`; if (ONLY && !id.includes(ONLY)) continue;
+    const cases = [...(['vi', 'en'] as Lang[]).flatMap(lang => PAUSES.map(pause => ({ id: `${lang} · nghỉ ${String(pause).replace('.', ',')} s`, pause, make: (lead: number) => record(srv.base, lang, clip(lang, pause, lead)) }))),
+      ...DUOS.map(kind => ({ id: `hai track · ${kind}`, pause: 0.45, make: (lead: number) => { const d = duo(kind, lead); return record(srv.base, 'vi', d.me, d); } }))];
+    for (const { id, pause, make } of cases) {
+      if (ONLY && !id.includes(ONLY)) continue;
       const runs: Run[] = [];
-      for (let k = 0; k < RUNS; k++) runs.push(await record(srv.base, lang, clip(lang, pause, 0.5 + k * 0.137)));
+      for (let k = 0; k < RUNS; k++) runs.push(await make(0.5 + k * 0.137));
       const d = runs.flatMap(r => r.delays); const segs = runs.flatMap(r => r.segs); const avg = (a: number[]) => a.reduce((s, v) => s + v, 0) / a.length;
       expect(runs.every(r => r.ok)).toBe(true);
       const med = pct(d, 0.5); const p95 = pct(d, 0.95);

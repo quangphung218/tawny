@@ -1,5 +1,5 @@
 import { state } from '../core/state';
-import type { Note } from './types';
+import type { LangSpan, Note } from './types';
 
 /* Ngôn ngữ cuộc họp của từng ghi chú (#318). Đổi ngôn ngữ giao diện làm settings.language đổi theo, còn bản đang ghi, đang chờ
    model hay chờ chép lại vẫn là cuộc họp nói thứ tiếng lúc nó được ghi. */
@@ -15,3 +15,38 @@ export function noteLang(n?: Pick<Note, 'recLang'> | null): string {
 /** Ghi chú sẽ chép (hay đã chép) bằng ngôn ngữ khác Cài đặt hiện tại vì người dùng đổi giao diện sau khi ghi. App không biết cuộc họp
     nói tiếng nào: ghi chú đang chờ có nút đổi, và file ghi âm không bị xoá sau khi chép. */
 export function langDiffers(n: Pick<Note, 'recLang' | 'whisper'>): boolean { return !n.whisper?.chosen && noteLang(n) !== state.settings.language; }
+
+/* ---------- Ngôn ngữ riêng của từng track (#287) ----------
+   Bản ghi hai kênh: "Bạn" và "Người khác" có thể nói hai thứ tiếng. note.trackLang giữ các lần đổi theo giây trong file ghi, nên đổi
+   giữa chừng không làm phần đã nói trước đó bị chép lại bằng ngôn ngữ mới. Track không có gì ở đây thì theo ngôn ngữ cuộc họp. */
+type Track = 'me' | 'them';
+type Tracked = Pick<Note, 'recLang' | 'trackLang'>;
+/** Giây cộng dồn bằng số thực lệch với giây tính từ chỉ số mẫu (84,83200000000001 và 84,832): sớm hơn dưới 1 mili giây vẫn là chỗ đổi */
+const SAME_S = 0.001;
+const spanAt = (n: Tracked | null | undefined, track: Track, at: number) => (n?.trackLang?.[track] || []).filter(x => x.from <= at + SAME_S).at(-1);
+
+/** Ngôn ngữ của track tại giây `at`: người dùng chọn → ngôn ngữ cuộc họp (vi, en) → đã tự nhận → 'auto' (chưa biết) */
+export function trackLang(n: Tracked | null | undefined, track: Track, at = Infinity): 'vi' | 'en' | 'auto' {
+  const s = spanAt(n, track, at); const meeting = noteLang(n);
+  if (s && (!s.auto || meeting === 'auto')) return s.lang;
+  return meeting === 'en' ? 'en' : meeting === 'auto' ? 'auto' : 'vi';
+}
+/** Ngôn ngữ đang dùng của track là do app tự nhận */
+export const trackLangAuto = (n: Tracked, track: Track) => !!spanAt(n, track, Infinity)?.auto && noteLang(n) === 'auto';
+
+/** Người dùng chọn ngôn ngữ cho track, áp dụng từ giây `from`. Các lần chọn sau giây đó không còn. */
+export function setTrackLang(n: Note, track: Track, lang: LangSpan['lang'], from = 0) {
+  n.trackLang = { ...n.trackLang, [track]: [...(n.trackLang?.[track] || []).filter(x => x.from < from), { from, lang }] };
+}
+/** App nhận ra ngôn ngữ của track: khoá từ đầu file. Phần người dùng đã chọn giữ nguyên. */
+export function lockTrackLang(n: Note, track: Track, lang: LangSpan['lang']) {
+  n.trackLang = { ...n.trackLang, [track]: [{ from: 0, lang, auto: true }, ...(n.trackLang?.[track] || []).filter(x => !x.auto && x.from > 0)] };
+}
+/** Các giây mà ngôn ngữ của track đổi (không tính đầu file) */
+export const trackLangCuts = (n: Tracked, track: Track) => (n.trackLang?.[track] || []).map(x => x.from).filter(x => x > 0 && trackLang(n, track, x) !== trackLang(n, track, x - 0.01));
+/** Một ngôn ngữ cho cả ghi chú (tóm tắt, dòng "Ngôn ngữ" ở lời thoại): của "Bạn"; chưa biết thì của "Người khác". Không phải bản ghi hai kênh
+    thì là ngôn ngữ cuộc họp. */
+export function mainLang(n: Tracked & Pick<Note, 'audio'>): string {
+  if (n.audio?.channels !== 'mic+system') return noteLang(n);
+  const me = trackLang(n, 'me'); return me === 'auto' ? trackLang(n, 'them') : me;
+}

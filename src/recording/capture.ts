@@ -9,7 +9,7 @@ import { enhance } from '../ai/summary';
 import { AudioDB } from '../data/audio-db';
 import { addFromLast } from '../data/last-time';
 import { allNotes } from '../data/trash';
-import { noteLang, stampLang } from '../data/meeting-lang';
+import { lockTrackLang, mainLang, noteLang, setTrackLang, stampLang, trackLang } from '../data/meeting-lang';
 import { save, saved as savedToDisk, saveResult, whenSaved } from '../data/save';
 import { downloadBlob, slug } from '../core/files';
 import { noteById, recPastCalendarEnd, uid } from '../data/query';
@@ -26,7 +26,9 @@ import { ensureLiveMic, getMic, listMics, micErrKind, micPermState, needCheck, p
 import { keepDraft, settleDraft } from './draft';
 import { micProblemModal, permExplainModal } from './errors';
 import { audioExt, detachAudio, dropGoneAudio, pickMime } from './files';
-import { appendLine, scheduleLine } from './live';
+import type { LangSpan, Note } from '../data/types';
+import type { Track } from '../transcript/segmenter';
+import { appendLine, dropLine, newLines, scheduleLine } from './live';
 import { finishLive, liveOn, startLiveTap, stopLiveTap } from './live-tap';
 import { type LiveResult, markLiveTail, mergeTurns, needsRedo } from '../transcript/live';
 import { editedCount } from '../transcript/edit';
@@ -212,7 +214,9 @@ async function capture(n, micStream, micOnly = false, quick = false) {
     const live = await startLiveTap(media.ctx, tapSrc, tapStereo, {
       // Ghi chú bị xoá (hay dữ liệu bị đặt lại) giữa chừng: không ghi vào object đã rời khỏi state
       onLine: line => { if (noteById(n.id) === n) appendLine(n, line); },
-      lang: () => noteLang(n),
+      onDrop: line => { if (noteById(n.id) === n) dropLine(n, line); },
+      lang: (track, at) => (track ? trackLang(n, track, at) : noteLang(n)),
+      lock: (track, lang) => { if (noteById(n.id) === n) { lockTrackLang(n, track, lang); save(); } },
     });
     if (live && media.ctx) media.live = live;
   }
@@ -221,6 +225,15 @@ async function capture(n, micStream, micOnly = false, quick = false) {
   bridge()?.power?.onEvent(powerStop);
   media.other = lost ? 'off' : other;
   levelLoop(); beginRec(n, 'real'); guardsOn(n);
+}
+/** Đang ghi hai kênh và chép bằng whisper: mỗi track có ngôn ngữ riêng (#287) */
+export const recHasTracks = (n: Note) => rec.active && rec.noteId === n.id && rec.mode === 'real' && media.channels === 'mic+system' && n.tsource === 'whisper-pending';
+/** Đổi ngôn ngữ của một track trong lúc ghi, từ đầu câu đang nói. Không có lời thoại trực tiếp thì từ giây đang ghi, hay cả file nếu mới ghi. */
+export function setRecLang(n: Note, track: Track, lang: LangSpan['lang']) {
+  if (!recHasTracks(n)) return;
+  const live = media.live; const from = live && live.session.ok ? live.session.turnStart(track) : rec.seconds < 30 ? 0 : rec.seconds;
+  setTrackLang(n, track, lang, from); save();
+  toast(t(track === 'me' ? 'editor.rec.langYouSet' : 'editor.rec.langOthersSet', { lang: t(`editor.lang.name.${lang}`) }), 'success', 2500);
 }
 /** Analyser chỉ nghe một kênh (analyser chung nghe cả hai): khung dài để phát hiện im lặng (#67, #285), khung ngắn cho thanh mức âm */
 function listenChannel(ch: 'mic' | 'sys', src: AudioNode) {
@@ -231,7 +244,7 @@ function dropAnalysers() { Object.assign(media, { ctx: null, analyser: null, mic
 export function beginRec(n, mode) {
   keepDraft(n.id); stampLang(n);
   // Phần còn chờ của bản ghi cũ (#330) không áp cho bản ghi mới: khoảng đã xoá, lượt chép lại và lựa chọn xoá file sau đó
-  delete n.tGone; if (n.whisperQueue?.redo) delete n.whisperQueue;
+  newLines(n); delete n.tGone; delete n.trackLang; if (n.whisperQueue?.redo) delete n.whisperQueue;
   // other: có thu người khác không (recording/sources.ts); otherWarn: đang nhắc kênh người khác im lặng (#285)
   Object.assign(rec, { noteId: n.id, active: true, paused: false, seconds: 0, lineIdx: 0, mode, speaker: 'me', micWarn: '', other: mode === 'real' ? media.other || '' : '', otherWarn: false }); media.micSilence = micSilenceStart(); media.otherSilence = otherSilenceStart();
   rec.timer = setInterval(() => { if (rec.paused) return; rec.seconds++; $$('[data-rec-timer]').forEach(el => setText(el, fmtTimer(rec.seconds))); hearTick(); micTick(); otherTick(); recWatch(); }, 1000);
@@ -416,7 +429,7 @@ export async function liveDone(n, tail: Promise<LiveResult>, hasFile = true) {
     if (redo) n.whisperQueue = { redo: n.audio.id, at: Date.now() }; else delete n.tGone;
     n.tsource = 'whisper-local'; n.attendees = [...new Set(['me', ...n.attendees])];
     if (n.transcript.some(l => l[0] === OTHER_SPEAKER)) { n.speakers = n.speakers || {}; if (!n.speakers[OTHER_SPEAKER]) n.speakers[OTHER_SPEAKER] = OTHER_NAME; }
-    n.whisper = { at: Date.now(), model: '', seconds: Math.round((Date.now() - t0) / 1000), lang: noteLang(n), live: true };
+    n.whisper = { at: Date.now(), model: '', seconds: Math.round((Date.now() - t0) / 1000), lang: mainLang(n), live: true };
     if (redo || shouldDiarize(n)) n.whisper.post = true; else n.transcript = mergeTurns(n.transcript);
   }
   saveResult(); render();

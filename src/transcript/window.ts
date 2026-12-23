@@ -152,6 +152,47 @@ export function appendToWindow(n: Note) {
   shiftWindow(n, atTail ? n.transcript.length - T_WIN : num(list.dataset.start, 0));
 }
 
+/** Dòng từ `from` trở đi đổi chỉ số `by` bậc: sửa mọi chỉ số đang ghi trong trang (dòng, ô sửa, menu và hộp thoại người nói), giữ nguyên node */
+function renumber(n: Note, list: HTMLElement, from: number, by: 1 | -1) {
+  const move = (el: HTMLElement, key: string) => { const x = num(el.dataset[key], -1); if (x >= from) el.dataset[key] = String(x + by); };
+  document.querySelectorAll<HTMLElement>(`[data-i][data-note="${esc(n.id)}"]`).forEach(el => move(el, 'i'));
+  rendered(list).forEach(l => { move(l, 'i'); l.setAttribute('aria-posinset', String(+l.dataset.i! + 1)); });
+  list.querySelectorAll<HTMLElement>('[data-tedit]').forEach(el => {
+    move(el, 'tedit'); const i = +el.dataset.tedit!; if (!n.transcript[i]) return;
+    // Nhãn của ô sửa có số dòng: lấy từ dòng vẽ mới
+    const row = document.createElement('template'); row.innerHTML = tLine(n.transcript[i], i, n); const label = row.content.querySelector('[data-tedit]')?.getAttribute('aria-label'); if (label) el.setAttribute('aria-label', label);
+  });
+  move(list, 'cur'); if (list.dataset.playing) move(list, 'playing');
+}
+/** Dòng i có đang được dùng không: focus ở trong dòng, hay menu, hộp thoại người nói của nó đang mở */
+export function lineInUse(n: Note, i: number): boolean {
+  const list = listOf(n); if (!list) return false;
+  return activeIndex(list) === i || [...document.querySelectorAll(`[data-i="${esc(i)}"][data-note="${esc(n.id)}"]`)].some(el => !list.contains(el));
+}
+/** Dòng i vừa bị gỡ khỏi lời thoại (câu chỉ lặp lại lời người khác, #287) */
+export function removeFromWindow(n: Note, i: number) {
+  const list = listOf(n); if (!list) return;
+  const start = num(list.dataset.start, 0), end = num(list.dataset.end, 0); const atTail = end >= num(list.dataset.len, n.transcript.length + 1);
+  list.querySelector(`.t-line[data-i="${esc(i)}"]`)?.remove(); renumber(n, list, i + 1, -1);
+  if (i < start) list.dataset.start = String(start - 1);
+  if (i < end) list.dataset.end = String(end - 1);
+  shiftWindow(n, atTail ? n.transcript.length - T_WIN : num(list.dataset.start, 0));
+}
+/** Lời thoại vừa có thêm dòng i ở giữa (#287: hai track chép lần lượt, câu nói trước có thể chép xong sau). Dòng cũ giữ nguyên node, nên ô đang
+ *  sửa, focus và chỗ đang đọc còn nguyên. */
+export function insertToWindow(n: Note, i: number) {
+  const list = listOf(n); if (!list) return;
+  if (i >= n.transcript.length - 1) { appendToWindow(n); return; }
+  renumber(n, list, i, 1);
+  const rows = rendered(list); const start = num(list.dataset.start, 0), end = num(list.dataset.end, 0);
+  const oldLen = num(list.dataset.len, n.transcript.length - 1); const atTail = end >= oldLen;
+  if (i < start) list.dataset.start = String(start + 1);
+  if (i < end) list.dataset.end = String(end + 1);
+  const next = i >= start && i < end ? rows.find(l => +l.dataset.i! === i + 1) : null;
+  if (next) next.insertAdjacentHTML('beforebegin', tLine(n.transcript[i], i, n, -1));
+  shiftWindow(n, atTail ? n.transcript.length - T_WIN : num(list.dataset.start, 0));
+}
+
 /** Dòng ứng với mốc t giây: dòng cuối có mốc ≤ t (lệch 0,2 s), mốc sớm hơn dòng đầu thì lấy dòng đầu (TT-14). */
 export function lineAt(n: Note, t: number) {
   let idx = 0; n.transcript.forEach((l, i) => { if (lineTime(l, i) <= t + 0.2) idx = i; });
