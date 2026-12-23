@@ -106,6 +106,9 @@ function undo(b: NotesBatch) {
   for (const id of b.del) delRetry.add(id);
   for (const p of b.trash?.put || []) { sentTrash.delete(p.id); trashDelRetry.add(p.id); }
   for (const id of b.trash?.del || []) trashDelRetry.add(id);
+  // Bất biến: lô có lệnh xoá một bản thì bản ở nơi kia đã nằm trên đĩa hoặc nằm trong cùng lô. Hai lô liền nhau cùng hỏng thì lô sau có thể
+  // đã nhớ bản ở nơi kia là "đã gửi", nên quên cả hai nơi để lô kế tiếp gửi lại đủ.
+  for (const id of [...b.put.map(p => p.id), ...b.del, ...(b.trash?.put || []).map(p => p.id), ...(b.trash?.del || [])]) { sent.delete(id); sentTrash.delete(id); }
   force = true;
 }
 

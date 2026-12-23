@@ -299,3 +299,19 @@ describe('chuyển kho, xoá kho', () => {
     onFiles([make('M')], [binned(make('GONE-OKAPI'))]); store.wipe(); expect(scan('GONE-OKAPI')).toEqual([]); expect(existsSync(dir())).toBe(false);
   });
 });
+
+/** Hai lô đầu ghi hỏng. Trả lời của lô 1 về, lô 3 ghi được, rồi trả lời của lô 2 mới về. App bị kill trước lần lưu kế tiếp. */
+async function twoFailed(first: (a: Note) => void, second: (a: Note) => void, from: 'main' | 'bin') {
+  const a = make('A', { id: 'a' }); const b = make('B', { id: 'b' });
+  if (from === 'main') onFiles([a, b]); else onFiles([b], [binned(a)]);
+  const replies: (() => void)[] = []; let turn = 0; const notes = (window as any).tawny.notes;
+  notes.write = (x: unknown) => { const bad = turn++ < 2; if (!bad) store.write(clone(x)); return new Promise((ok, no) => replies.push(() => bad ? no(new Error('ENOSPC')) : ok(true))); };
+  const tick = () => new Promise(r => setTimeout(r, 0));
+  first(a); save(); second(a); save();
+  replies.shift()!(); await tick();
+  b.raw = 'B sửa'; save();
+  while (replies.length) { replies.shift()!(); await tick(); }
+  const o = open(); return [...o.main, ...o.bin].map(n => n.id).sort();
+}
+it('R1: sửa hỏng, xoá hỏng, lô thứ ba ghi được, app bị kill', async () => { expect(await twoFailed(a => { a.raw = 'mới'; }, a => { putInTrash(a, AT); }, 'main')).toContain('a'); });
+it('R2: sửa trong thùng rác hỏng, khôi phục hỏng, lô thứ ba ghi được, app bị kill', async () => { expect(await twoFailed(a => { a.raw = 'mới'; }, a => { takeFromTrash(a as TrashedNote); }, 'bin')).toContain('a'); });
