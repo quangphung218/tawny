@@ -80,7 +80,7 @@ export class Bleed {
   private mic: Row[] = []; private sys: Row[] = []; private active: boolean[] = [];
   private path: Path | null = null;
   /** every: số bước giữa hai lần tính lại mức lọt */
-  constructor(private every = 8) {}
+  constructor(private every = EVERY) {}
 
   /** Có tiếng của người khác lọt vào micro */
   get found() { return !!this.path; }
