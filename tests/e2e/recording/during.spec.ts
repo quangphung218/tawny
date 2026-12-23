@@ -4,7 +4,7 @@ import { BASE_SETTINGS, FAKE_MEDIA_ARGS, pendingAudio, meterPeak, noteOf, openAp
 // 10.3 Đếm ngược và lúc đang ghi
 test.use({ permissions: ['microphone'], launchOptions: { args: FAKE_MEDIA_ARGS } });
 
-test('GA-17 đếm ngược hết giờ: bắt đầu ghi, đồng hồ chạy, thanh mức âm nhảy', async ({ page }) => {
+test('GA-17 đếm ngược hết giờ: bắt đầu ghi, đồng hồ chạy, sóng nhảy theo tiếng', async ({ page }) => {
   await openApp(page, { settings: BASE_SETTINGS });
   await page.locator('[data-action="new-rec"]').first().click();
   await passPrecheck(page);
@@ -20,7 +20,10 @@ test('GA-17 đếm ngược hết giờ: bắt đầu ghi, đồng hồ chạy, 
   const timer = page.locator('#view [data-rec-timer]');
   await expect(timer).toHaveText('00:00');
   await recordFor(page, 2);
-  await meterPeak(page, '#view .lvl');
+  // #329: màn đang ghi có sóng trên hàng chấm thay cho thanh mức âm; thanh mức âm còn ở thanh nổi của màn khác
+  const wave = () => page.evaluate(() => { const c = document.querySelector<HTMLCanvasElement>('.rl-wave')!; const d = c.getContext('2d')!.getImageData(0, 0, c.width, Math.floor(c.height / 4)).data; return d.some(x => x > 0); });
+  await expect.poll(wave, { timeout: 15_000, intervals: [50] }).toBe(true);
+  await page.evaluate(() => { location.hash = '#/home'; }); await meterPeak(page, '#recbar-root .lvl');
 });
 
 test('GA-20 rút micro khi đang ghi: dừng ghi, hộp "Microphone disconnected" kèm thời lượng, file được lưu', async ({ page }) => {

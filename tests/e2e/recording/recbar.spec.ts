@@ -31,19 +31,14 @@ test('RB-02 Mẫu, Hỏi, Xuất, … và Tóm tắt không có lúc đang ghi, 
   await openApp(page, { clock: 'flow', settings: { ...BASE_SETTINGS, autoEnhance: false } });
   const id = await recordFromHome(page);
   for (const a of HIDDEN_WHILE_REC) await expect(page.locator(`#view [data-action="${a}"]`)).toHaveCount(0);
-  await expect(page.locator('.rec-after')).toHaveText('Ask, export and templates come back after you stop recording.');
   // Thanh bên không lặp mốc giờ khi đang mở đúng ghi chú đang ghi; sang màn khác thì có
   await expect(page.locator('#sidebar .rec-pill')).toHaveCount(0);
   await page.goto('/#/notes');
   await expect(page.locator('#sidebar .rec-pill')).toBeVisible();
   await page.goto('/#/note/' + id);
   await expect(page.locator('#sidebar .rec-pill')).toHaveCount(0);
-  // Panel lời thoại: "Trực tiếp", không có linh vật, nguồn nằm ở dòng meta dưới tiêu đề
-  await expect(page.locator('#side-pane .t-live-tag')).toHaveText('Live');
-  await expect(page.locator('#side-pane .mascot, #side-pane .t-source')).toHaveCount(0);
-  // #284: nguồn thu hiện trên thanh ghi (chip Bạn), dòng meta chỉ còn bộ chép lời
-  await expect(page.locator('.editor-head .rec-src')).not.toContainText(/mic/i);
-  await expect(page.locator('.rec-levels.is-bar .rec-meter')).toHaveText(['You']);
+  // #329: màn đang ghi không có hàng người, thư mục, nhãn; không có tab Bản tóm tắt, Phân tích; không có vạch mức âm
+  await expect(page.locator('#view :is(.meta-row, .tabs, .lvl, .t-source)')).toHaveCount(0);
 
   await recordFor(page, 1);
   await page.locator('[data-action="rec-stop"]').click();
@@ -54,7 +49,6 @@ test('RB-02 Mẫu, Hỏi, Xuất, … và Tóm tắt không có lúc đang ghi, 
   await page.locator('#view [data-action="open-note-menu"]').click();
   await expect(page.locator('.menu[role="menu"] [data-action="open-template-picker"]')).toHaveCount(1);
   await page.keyboard.press('Escape');
-  await expect(page.locator('.rec-after')).toHaveCount(0);
   await expect(page.locator('#view .toolbar [data-action="rec-start"]')).toBeVisible();
 });
 
@@ -176,7 +170,8 @@ for (const lang of ['en', 'vi'] as const) {
       await page.setViewportSize({ width, height: 800 });
       for (const clip of [false, true]) {
         const r = await measure(clip);
-        expect.soft(r, `${width} px, clip ${clip}`).toMatchObject({ count: true, icon: true, small: [], out: [], page: 0 });
+        // Dưới 768 px nút tự chụp và nút dừng quay nằm trong menu "+" (#329)
+        expect.soft(r, `${width} px, clip ${clip}`).toMatchObject({ count: width >= 768 ? true : 'hidden', icon: true, small: [], out: [], page: 0 });
       }
     }
     await page.evaluate(() => { location.hash = '#/notes'; }); await page.locator('.recbar').waitFor();

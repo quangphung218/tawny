@@ -39,7 +39,7 @@ test('GA-27 tự xử lý, không có whisper.cpp: lời thoại mẫu, đi th�
   const ollama = await mockOllama(page);
   await openApp(page, { settings: { ...BASE_SETTINGS, ...LLM_READY } });
   const id = await recordFromHome(page);
-  await expect(transcriptLines(page).first()).toBeVisible({ timeout: 10_000 });
+  await expect(page.locator('.rl.has-said .rl-say')).toBeVisible({ timeout: 10_000 });
   await watchModals(page);
   await watchProcBar(page);
   await page.locator('[data-action="rec-stop"]').first().click();
@@ -57,7 +57,7 @@ test('GA-32 tắt tự xử lý → Lưu: tên người nói mới hiện trong 
   const ollama = await mockOllama(page);
   await openApp(page, { settings: { ...BASE_SETTINGS, autoEnhance: false } });
   const id = await recordFromHome(page);
-  await expect(transcriptLines(page).first()).toBeVisible({ timeout: 10_000 });
+  await expect(page.locator('.rl.has-said .rl-say')).toBeVisible({ timeout: 10_000 });
   await page.locator('[data-action="rec-stop"]').first().click();
 
   const modal = page.locator('#modal-root .modal');

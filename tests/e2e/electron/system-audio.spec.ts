@@ -121,7 +121,7 @@ test('helper báo thiếu quyền: vẫn ghi micro, không thử getDisplayMedia
     navigator.mediaDevices.getDisplayMedia = async () => { w.__gdm++; throw new DOMException('Permission denied by system', 'NotAllowedError'); };
   });
   const id = await recordSystemAudio(page);
-  await expect(page.locator('.rec-levels:visible [data-only-you]')).toHaveText('Only your voice is recorded');
+  await expect(page.locator('.rl-solo [data-only-you]')).toHaveText('Only your voice is recorded');
   await expect(toasts(page)).not.toContainText('Couldn’t capture system audio');
   await expect(toasts(page)).not.toContainText('mic and system audio');
   expect(pids()).toHaveLength(1);
@@ -163,7 +163,7 @@ test('helper báo thiếu quyền: hàng Âm thanh của máy ở Cài đặt gh
 
   await page.evaluate(() => { location.hash = '#/home'; });
   const id = await recordSystemAudio(page);
-  await expect(page.locator('.rec-levels:visible [data-only-you]')).toBeVisible();
+  await expect(page.locator('.rl-solo [data-only-you]')).toBeVisible();
   await recordFor(page, 2);
   await stopAndSaved(page, id);
   expect(await page.evaluate(() => (window as any).__gdmCalls)).toBe(0);
@@ -186,7 +186,7 @@ test('helper chết sau 2 giây: toast bị ngắt, thanh giữ Chỉ ghi giọn
   // Vẫn đang ghi sau khi helper chết
   await expect(page.locator('[data-action="rec-stop"]').first()).toBeVisible();
   await recordFor(page, 5);
-  await expect(page.locator('.rec-levels:visible [data-only-you]')).toHaveText('Only your voice is recorded');
+  await expect(page.locator('.rl-solo [data-only-you]')).toHaveText('Only your voice is recorded');
   expect(pids().filter(alive)).toEqual([]);
   const audio = await stopAndSaved(page, id);
   expect(audio.channels).toBe('mic+system');

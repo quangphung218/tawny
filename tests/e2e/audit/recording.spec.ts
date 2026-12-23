@@ -238,7 +238,7 @@ test('GA-33 tắt tự xử lý → Save and summarize: mở hộp tóm tắt, x
   await mockOllama(page, 800);
   await openApp(page, { settings: { ...BASE_SETTINGS, ...LLM_READY, autoEnhance: false } });
   const id = await recordFromHome(page);
-  await expect(page.locator('#transcript-list .t-line').first()).toBeVisible({ timeout: 10_000 });
+  await expect(page.locator('.rl.has-said .rl-say')).toBeVisible({ timeout: 10_000 });
   await page.locator('[data-action="rec-stop"]').first().click();
   await expect(modal(page).locator('#modal-title')).toHaveText('Review recording');
   await modal(page).locator('[data-action="review-save"][data-then="enhance"]').click();
@@ -269,7 +269,7 @@ test('GA-35 Name speakers sau (menu ⋯): mở hộp Người nói của bản g
   await mockOllama(page, 300);
   await openApp(page, { settings: { ...BASE_SETTINGS, ...LLM_READY } });
   const id = await recordFromHome(page);
-  await expect(page.locator('#transcript-list .t-line').first()).toBeVisible({ timeout: 10_000 });
+  await expect(page.locator('.rl.has-said .rl-say')).toBeVisible({ timeout: 10_000 });
   await page.locator('[data-action="rec-stop"]').first().click();
   await expect(page.locator('[data-action="note-tab"][data-value="enhanced"]')).toHaveAttribute('aria-selected', 'true', { timeout: 15_000 });
 

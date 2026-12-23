@@ -67,6 +67,14 @@ async function shot(page: Page, name: string, mask: string[] = []) {
   await page.screenshot({ path: file, animations: 'disabled', caret: 'hide', mask: mask.map(s => page.locator(s)) });
   expect(statSync(file).size, `${name}.png ≤ 300 KB`).toBeLessThanOrEqual(MAX_BYTES);
 }
+/** Màn đang ghi (#329): vẽ sóng cố định, level 0 là hàng chấm phẳng */
+async function drawWave(page: Page, level: number) {
+  await page.evaluate(top => {
+    const cv = document.querySelector<HTMLCanvasElement>('.rl-wave')!; const g = cv.getContext('2d')!; const css = getComputedStyle(cv); const w = cv.clientWidth; const n = Math.floor((w - 16) / 10); const x0 = (w - (n - 1) * 10) / 2;
+    cv.width = w * devicePixelRatio; cv.height = 56 * devicePixelRatio; g.setTransform(devicePixelRatio, 0, 0, devicePixelRatio, 0, 0); g.fillStyle = css.getPropertyValue(top ? '--brand' : '--ink-3');
+    for (let i = 0; i < n; i++) { const h = 2.5 + (i > n * .55 ? top * 23 * Math.abs(Math.sin(i * .9) * Math.cos(i * .23)) : 0); g.beginPath(); g.roundRect(x0 + i * 10 - 2.5, 28 - h, 5, 2 * h, 2.5); g.fill(); }
+  }, level);
+}
 async function open(page: Page, hash: string) {
   await page.goto('/' + hash);
   await expect(page.locator('#view h1, #note-title-input').first()).toBeVisible();
@@ -98,8 +106,8 @@ for (const lang of ['en', 'vi'] as const) {
     await expect(page.locator('.countdown')).toHaveCount(0);
     // Dừng giờ ở một mốc cố định sau khi bắt đầu: lời thoại mẫu hiện tới đúng chỗ đó ở mọi lần chạy
     await page.clock.pauseAt(new Date(NOW.getTime() + 30_000));
-    // Thanh mức âm theo âm thanh thật của micro giả: vẽ cố định một mức để ảnh không đổi giữa các lần chạy
-    await page.addStyleTag({ content: '.lvl i { transform: scaleY(.55) !important; animation: none !important; transition: none !important; }' });
+    // Sóng theo âm thanh thật của micro giả: vẽ cố định để ảnh không đổi giữa các lần chạy
+    await drawWave(page, .55);
     // Đồng hồ ghi đếm theo giờ thật của bản ghi (MediaRecorder), lệch một giây giữa các lần chạy: ghi một mốc cố định
     await page.evaluate(() => document.querySelectorAll('[data-rec-timer]').forEach(el => { el.textContent = '00:30'; }));
     await shot(page, `${lang}-recording`);
@@ -199,9 +207,9 @@ for (const lang of ['en', 'vi'] as const) {
     await expect(page.locator('.countdown')).toHaveCount(0);
     // Tắt track: micro gửi toàn số 0 như khi bị chặn quyền hay tắt tiếng; app báo trong vài giây
     await page.evaluate(() => { (window as any).__streams.flatMap((s: MediaStream) => s.getAudioTracks()).forEach((t: MediaStreamTrack) => { t.enabled = false; }); });
-    await expect(page.locator('#side-pane [data-mic-warn="zero"]')).toBeVisible({ timeout: 10_000 });
+    await expect(page.locator('#view [data-mic-warn="zero"]')).toBeVisible({ timeout: 10_000 });
     await page.clock.pauseAt(new Date(NOW.getTime() + 60_000));
-    await page.addStyleTag({ content: '.lvl i { transform: scaleY(.05) !important; animation: none !important; transition: none !important; }' });
+    await drawWave(page, 0);
     await page.evaluate(() => document.querySelectorAll('[data-rec-timer]').forEach(el => { el.textContent = '00:12'; }));
     await shot(page, `${lang}-mic-warning`);
     await page.locator('[data-action="rec-stop"]').first().click();

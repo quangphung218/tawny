@@ -67,10 +67,10 @@ test('LIVE-01 dòng lời thoại hiện trong lúc ghi; dừng thì chỉ chép
   });
   const id = await recordFromHome(page);
   // Khung lời thoại nói lời thoại hiện ngay khi có người nói (không còn "tạo sau khi dừng ghi")
-  await expect(page.locator('#side-pane .listen-state')).toContainText('appears here as soon as someone speaks');
+  await expect(page.locator('#side-pane .rl-hint')).toContainText('appears here as soon as someone speaks');
   await recordFor(page, 4);
   // Dòng đầu có trước khi dừng: trong khung lời thoại và trong ghi chú đã lưu
-  await expect(page.locator('#transcript-list .t-line:not(.t-live)').first()).toContainText('Xin chào mọi người', { timeout: 15_000 });
+  await expect(page.locator('#transcript-list .t-line').first()).toContainText('Xin chào mọi người', { timeout: 15_000 });
   const during = await noteOf(page, id);
   expect(during.transcript.length).toBeGreaterThan(0);
   expect(during.tsource).toBe('whisper-pending');

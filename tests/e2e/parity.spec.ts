@@ -34,6 +34,8 @@ const VIEWPORTS = [
 ];
 const THEMES = ['light', 'dark'] as const;
 
+/* #329: màn đang ghi khác hẳn prototype (thanh biểu tượng, hàng chấm, câu lớn, ghi chú bên phải). Không ảnh nào ở đây chụp lúc đang ghi,
+   nên không có selector phải bỏ qua. Bố cục của màn này kiểm ở tests/e2e/recording/live-screen.spec.ts. */
 /** skip: vùng app cố ý khác prototype. Ẩn (visibility: hidden, giữ chỗ) ở cả hai trang rồi mới so; phần còn lại vẫn phải khớp.
     skipNarrow: như skip nhưng chỉ ở khổ dưới 768px.
     hide: vùng app cố ý khác prototype cả về kích thước. Bỏ hẳn (display: none) ở cả hai trang rồi mới so. */

@@ -56,7 +56,7 @@ test.describe('micro đang bị chặn', () => {
     await modal(page).locator('[data-action="rec-sample"]').click();
     await expect(page.locator('.toolbar .badge', { hasText: 'Sample transcript' })).toBeVisible();
     await expect(toastWith(page, 'Playing a sample transcript. No audio file is created.')).toBeVisible();
-    await expect(page.locator('#transcript-list .t-line').first()).toBeVisible({ timeout: 10_000 });
+    await expect(page.locator('.rl.has-said .rl-say')).toBeVisible({ timeout: 10_000 });
     const id = await page.evaluate(() => location.hash.replace(/^#\/note\//, '').split('?')[0]);
     await page.locator('[data-action="rec-stop"]').first().click();
     await expect(page.locator('[data-action="rec-stop"]')).toHaveCount(0);

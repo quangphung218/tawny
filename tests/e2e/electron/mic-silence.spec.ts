@@ -46,7 +46,7 @@ test('micro gửi im lặng khi đang ghi: cảnh báo trong 3 giây, nút mở 
 
   await watchSilence(page);
   await page.evaluate(() => { (window as any).__streams.flatMap((s: MediaStream) => s.getAudioTracks()).forEach((t: MediaStreamTrack) => { t.enabled = false; }); });
-  const warn = page.locator('#side-pane [data-mic-warn="zero"]');
+  const warn = page.locator('#view [data-mic-warn="zero"]');
   await expect(warn).toBeVisible({ timeout: 4_000 });
   // Từ mẫu khác 0 cuối cùng micro gửi tới lúc banner vào DOM (không tính độ trễ Chromium áp track.enabled = false)
   const at = await page.evaluate(() => ({ warn: (window as any).__warnAt, sound: (window as any).__lastSound }));

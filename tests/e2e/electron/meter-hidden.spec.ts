@@ -4,12 +4,13 @@ import { launchApp, STORE_KEY, type Launched } from './launch';
 
 /* #140: cửa sổ chính đặt backgroundThrottling: false nên requestAnimationFrame vẫn chạy 60 khung/giây khi ẩn.
    Đang ghi mà ẩn cửa sổ (đóng xuống thanh menu để vào cuộc họp): thanh mức âm không được vẽ nữa, đồng hồ vẫn chạy.
-   Hiện lại thì thanh mức âm chạy tiếp trong vòng 1 giây. Đếm số lần ghi style lên .lvl i bằng MutationObserver. */
+   Hiện lại thì chạy tiếp trong vòng 1 giây. Màn đang ghi (#329) vẽ sóng trên canvas: đếm clearRect. Thanh nổi ở màn khác có
+   vạch mức âm: đếm số lần ghi style lên .lvl i bằng MutationObserver. */
 
 let run: Launched | null = null;
 test.afterEach(async () => { await run?.close(); run = null; });
 
-test('đang ghi, ẩn cửa sổ: thanh mức âm không vẽ khung nào, đồng hồ vẫn chạy; hiện lại thì vẽ tiếp', async () => {
+for (const at of ['màn đang ghi', 'thanh nổi ở Trang chủ']) test(`${at}, ẩn cửa sổ: mức âm không vẽ khung nào, đồng hồ vẫn chạy; hiện lại thì vẽ tiếp`, async () => {
   test.setTimeout(120_000);
   run = await launchApp({ args: FAKE_MEDIA_ARGS });
   const { app, page } = run;
@@ -29,9 +30,11 @@ test('đang ghi, ẩn cửa sổ: thanh mức âm không vẽ khung nào, đồn
 
   await page.locator('[data-action="new-rec"]').first().click();
   await waitRecording(page);
-  await expect(page.locator('.lvl i').first()).toBeAttached();
+  const home = at !== 'màn đang ghi'; if (home) await page.evaluate(() => { location.hash = '#/home'; });
+  await expect(page.locator(home ? '#recbar-root .lvl i' : '.rl-wave').first()).toBeAttached();
   await page.evaluate(() => {
     const w = window as any; w.__writes = 0;
+    const clear = CanvasRenderingContext2D.prototype.clearRect; CanvasRenderingContext2D.prototype.clearRect = function (...a) { w.__writes++; clear.apply(this, a); };
     new MutationObserver(l => { w.__writes += l.filter(m => (m.target as Element).matches('.lvl i')).length; })
       .observe(document.body, { subtree: true, attributes: true, attributeFilter: ['style'] });
   });
@@ -55,7 +58,8 @@ test('đang ghi, ẩn cửa sổ: thanh mức âm không vẽ khung nào, đồn
   await win('show');
   await expect.poll(hidden).toBe(false);
   await reset();
-  await expect.poll(writes, { timeout: 1_000 }).toBeGreaterThan(0);
+  // Micro giả của Chromium kêu mỗi giây một tiếng bíp, sóng chỉ vẽ khi có tiếng
+  await expect.poll(writes, { timeout: 2_000 }).toBeGreaterThan(0);
 
   await page.locator('[data-action="rec-stop"]').first().click();
 });

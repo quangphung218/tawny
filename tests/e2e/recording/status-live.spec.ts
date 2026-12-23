@@ -5,14 +5,13 @@ import { BASE_SETTINGS, FAKE_MEDIA_ARGS, openApp, recordFromHome } from './helpe
 // #215 mục 2: ghi chú đang ghi không gắn lịch hiện "Recording", không hiện "Empty". #214: màn đang ghi giữ khoảng trên.
 test.use({ permissions: ['microphone'], launchOptions: { args: FAKE_MEDIA_ARGS } });
 
-test('#215 Ghi âm ngay: header ghi chú và dòng ở màn Ghi chú hiện Recording; chữ đầu tiên cách đỉnh ≥ 24px', async ({ page }) => {
+test('#215 Ghi âm ngay: thanh ghi có chấm đỏ, dòng ở màn Ghi chú hiện Recording; chữ đầu tiên cách đỉnh ≥ 24px', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 820 });
   await openApp(page, { settings: BASE_SETTINGS });
   const id = await recordFromHome(page);
 
-  const badge = page.locator('#view .note-crumb .badge');
-  await expect(badge).toHaveText('Recording');
-  await expect(badge).toHaveClass(/badge-live/);
+  // #329: màn đang ghi không có nhãn trạng thái, đồng hồ có chấm đỏ trên thanh ghi nói thay
+  await expect(page.locator('#view .rec-timer .rec-dot')).toBeVisible();
   const gap = await firstTextGap(page);
   expect(gap!.gap, `"${gap!.text}"`).toBeGreaterThanOrEqual(MIN_GAP);
 

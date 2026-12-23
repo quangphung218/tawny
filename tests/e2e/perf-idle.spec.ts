@@ -29,9 +29,11 @@ test('rê chuột vào logo: mascot chớp mắt một lần rồi đứng yên'
   await expect.poll(blinks, { timeout: 3_000 }).toEqual([]);
 });
 
-test('đang ghi: mascot nghe ở sidebar vẫn chuyển động', async ({ page }) => {
+test('đang ghi, ở màn khác: mascot nghe ở sidebar vẫn chuyển động; màn đang ghi (#329): cú và sóng không có chuyển động lặp', async ({ page }) => {
   await openApp(page, { settings: BASE_SETTINGS });
   await recordFromHome(page);
+  await expect(page.locator('.rl-owl .mascot')).toBeVisible(); expect((await infinite(page)).filter(a => !a.includes('rec-dot'))).toEqual([]);
+  await page.evaluate(() => { location.hash = '#/home'; });
   await expect(page.locator('#sidebar .mascot-slot[data-mascot="listening"] .mascot--listening')).toBeVisible();
   await expect.poll(async () => (await infinite(page)).filter(a => a.startsWith('wiggle @ m-body')).length).toBeGreaterThan(0);
 });

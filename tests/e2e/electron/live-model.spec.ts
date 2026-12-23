@@ -56,7 +56,7 @@ test('LIVE-03 model đang chọn chậm: dòng trực tiếp từ model nhỏ, s
   test.setTimeout(240_000);
   const page = run!.page; await burstMic(page);
   const id = await recordFromHome(page);
-  const list = page.locator('#transcript-list .t-line:not(.t-live)');
+  const list = page.locator('#transcript-list .t-line');
   await expect(list.filter({ hasText: 'ggml-small.bin' }).nth(3)).toBeVisible({ timeout: 60_000 });
   expect(lines(MODELS).map(f => path.basename(f))).toEqual(['ggml-big.bin', 'ggml-small.bin']);
 
