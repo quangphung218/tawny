@@ -92,6 +92,8 @@ export function onInput(e) {
   if (el.dataset && el.dataset.tagEdit !== undefined) { tagEditInput(el); return; }
   // Thanh tìm và thay của lời thoại (#153)
   if (el.dataset && el.dataset.tfind) { findInput(el); return; }
+  // Câu hỏi đang gõ: giữ theo ghi chú, bắt đầu ghi hay đóng Hỏi đáp rồi mở lại vẫn còn (#329)
+  if (el.id === 'chat-input') { (ui.chatDraft ??= {})[el.form.dataset.note] = el.value; return; }
   // Ô tên ở màn chào: ghi mỗi phím, để lần vẽ lại màn (đổi giao diện, đổi ngôn ngữ) không mất chữ đang gõ
   if (el.id === 'ob-name') { ob.name = el.value; return; }
   if (el.id === 'palette-input') { pal.q = el.value; pal.idx = 0; pal.items = paletteItems(pal.q); renderPaletteList(); return; } const bind = el.dataset.bind; const n = el.dataset.note ? noteById(el.dataset.note) : null;
@@ -132,7 +134,7 @@ export function onSubmit(e) {
       break;
     }
     case 't-spk-new': newSpeakerSubmit(f); break;
-    case 'chat': { const q = f.q.value; f.q.value = ''; sendChat(f.dataset.note, q); break; }
+    case 'chat': { const q = f.q.value; f.q.value = ''; if (ui.chatDraft) delete ui.chatDraft[f.dataset.note]; sendChat(f.dataset.note, q); break; }
     case 'template': { const btn = $('[data-action="tpl-save"]'); if (btn) btn.click(); break; }
   }
 }

@@ -227,6 +227,7 @@ To control the recording:
 - Use the pause button to stop and continue the recording.
 - To mark a moment, click the star or press M. The mark shows above your notes, for example "Marked at 00:03".
 - To take a screenshot or record the screen, click **+**.
+- To find or copy words in the transcript, click **+**. Then select **Find and replace in transcript** or **Copy transcript**.
 - If you and the other people speak different languages, click **+** and open **Your language** or **Others' language**. Select **Vietnamese** or **English**. The change applies from the current sentence. This works when Tawny records both sides.
 - **Ask**, **Export**, **Template** and **Summarize** are hidden during a recording. They come back when you stop.
 - You can go to other screens. The recording bar at the bottom has **Back** and **Stop**.

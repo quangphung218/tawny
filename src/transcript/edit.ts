@@ -12,6 +12,7 @@ import { findAll, queryTerms, searchQuery, type SearchQuery } from '../data/sear
 import type { Note, TranscriptLine } from '../data/types';
 import { versionsOf } from '../ai/versions';
 import { closeModal, confirmModal, openModal } from '../overlays/modal';
+import { focusWith, usingKeyboard } from '../overlays/focus';
 import { openMenu, type MenuItem } from '../overlays/menu';
 import { render } from '../router';
 import { focusTLine } from '../screens/editor';
@@ -281,10 +282,13 @@ export function barCurLine(n: any) { const b = bar(n); if (!b) return -1; const 
 function syncHighlight(n: any) {
   const q = barQuery(); ui.tFind = q ? { id: n.id, sq: q, line: -1 } : (ui.tFind && ui.tFind.id === n.id && ui.tBar ? null : ui.tFind);
 }
+/** Phần tử có focus trước khi mở thanh tìm */
+let findFrom: HTMLElement | null = null;
 export function openFindBar(noteId: string) {
   const n = noteById(noteId); if (!n) return;
   // Mở từ kết quả tìm (#/note/<id>?q=…): điền từ đầu tiên của từ khoá (cụm trong ngoặc kép là một từ). Cả câu nhiều từ
   // hiếm khi đứng liền nhau trong lời thoại, thanh tìm theo cụm sẽ báo 0 chỗ khớp (#235)
+  if (!bar(n)) { const el = document.activeElement as HTMLElement | null; findFrom = el?.closest('#view') && el.id !== 'view' ? el : null; }
   if (!bar(n)) ui.tBar = { id: n.id, q: ui.tFind && ui.tFind.id === n.id ? queryTerms(ui.tFind.sq.text)[0] : '', rep: '', cur: 0, offer: '' };
   ui.chatOpen = false; ui.editorPane = 'side';
   syncHighlight(n); render();
@@ -293,7 +297,12 @@ export function openFindBar(noteId: string) {
 export function closeFindBar() {
   if (!ui.tBar) return; const id = ui.tBar.id; ui.tBar = null;
   if (ui.tFind && ui.tFind.id === id) ui.tFind = null;
-  render(); const b = $('[data-action="t-find-open"]') as HTMLElement | null; if (b) b.focus();
+  const from = findFrom; findFrom = null;
+  // Cửa sổ hẹp: mở thanh tìm đã chuyển sang tab Lời thoại, đang gõ ghi chú thì về lại tab ghi chú
+  if (from?.isConnected && from.closest('.rl .pane-notes')) ui.editorPane = 'notes';
+  render(); const b = $('.pane-head [data-action="t-find-open"]') as HTMLElement | null; if (b) { b.focus(); return; }
+  // Màn đang ghi không có nút tìm (#329): về chỗ đứng trước đó, không còn thì về câu đang nói, hay dòng đang đứng khi đọc lại
+  for (const el of [from?.isConnected ? from : null, $('#rl-now'), $('#transcript-list .t-line[tabindex="0"]')] as (HTMLElement | null)[]) { if (el) focusWith(el, usingKeyboard()); if (el && el === document.activeElement) return; }
 }
 /** Gõ ô Tìm hoặc ô Thay bằng */
 export function findInput(el: HTMLInputElement) {

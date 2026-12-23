@@ -261,6 +261,7 @@ Màn đang ghi có các phần sau:
 - Nút tạm dừng: ngừng ghi một lúc, bấm lần nữa để ghi tiếp.
 - Nút ngôi sao (phím M): đánh dấu khoảnh khắc quan trọng để nghe lại sau. Dấu hiện trên ô ghi chú, ví dụ "Đánh dấu lúc 00:03".
 - Nút **+**: chụp màn hình hoặc quay màn hình.
+- Khi đã có lời thoại, nút **+** có thêm **Tìm và thay trong lời thoại** và **Sao chép lời thoại**.
 - Lúc đang ghi, app ẩn **Hỏi về cuộc họp**, **Xuất file**, **Mẫu** và **Tóm tắt cuộc họp**. Dừng ghi là các nút này hiện lại.
 - Bản desktop: lời thoại hiện dần trong lúc họp, vài giây sau mỗi câu. Nếu người nói liền không nghỉ, app chép từng phần, khoảng 6–8 giây một lần.
 - Rời sang màn khác vẫn ghi tiếp. Thanh "Đang ghi" ở dưới có nút **Quay lại** và **Dừng**.

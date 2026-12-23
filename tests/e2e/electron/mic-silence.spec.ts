@@ -53,6 +53,22 @@ test('micro gửi im lặng khi đang ghi: cảnh báo trong 3 giây, nút mở 
   expect(at.sound).toBeGreaterThan(0);
   expect(at.warn - at.sound).toBeLessThanOrEqual(3_000);
 
+  // #329: ba nút xử lý thấy đủ, không phải cuộn, ở cửa sổ nhỏ; có và không có câu đang nói; cả hai tab khi cửa sổ hẹp
+  for (const [w, h] of [[1280, 820], [1280, 560], [900, 700], [768, 560], [360, 560]] as const) {
+    await page.setViewportSize({ width: w, height: h }); await page.waitForTimeout(150);
+    for (let tab = 0; tab < (w < 768 ? 2 : 1); tab++) {
+      if (w < 768) await page.locator('.rl-tabs button').nth(tab).click();
+      const got = await page.evaluate(() => {
+        const box = document.querySelector('.rl-warn')!.getBoundingClientRect(); const bs = [...document.querySelectorAll('.rl-warn .btn')].map(b => b.getBoundingClientRect());
+        const text = document.querySelector('.rl-warn')!; const over = ['.rl-now', '.rl-owl'].filter(s => { const e = document.querySelector(s); if (!e || getComputedStyle(e).visibility === 'hidden') return false; const u = e.getBoundingClientRect(); return u.height > 0 && u.top < box.bottom - 1 && u.bottom > box.top + 1 && u.left < box.right && u.right > box.left; });
+        return { n: bs.length, cut: bs.filter(b => b.top < box.top - .5 || b.bottom > box.bottom + .5 || b.left < 0 || b.right > innerWidth || !b.height).length, wide: text.scrollWidth > text.clientWidth + 1, over };
+      });
+      expect({ size: `${w}x${h}/${tab}`, ...got }).toEqual({ size: `${w}x${h}/${tab}`, n: 3, cut: 0, wide: false, over: [] });
+      if (process.env.WARN_SHOTS) await page.screenshot({ path: `${process.env.WARN_SHOTS}/warn-${w}x${h}-${tab}.png` });
+    }
+  }
+  await page.setViewportSize({ width: 1280, height: 820 });
+
   await warn.locator('[data-action="mic-open-privacy"]').click();
   await warn.locator('[data-action="mic-open-sound"]').click();
   await expect.poll(() => app.evaluate(() => (globalThis as any).__opened)).toEqual(URLS[process.platform]);

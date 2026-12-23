@@ -1,6 +1,7 @@
 import { $, $$, esc, setText } from '../core/dom';
 import { fmtTimer } from '../core/format';
 import { rec, state, ui } from '../core/state';
+import { isTextField } from '../core/morph';
 import { setEditorPane } from '../core/pane';
 import { toast } from '../core/toast';
 import { copyText } from '../core/files';
@@ -48,6 +49,8 @@ export const stage = {
   /** Người dùng vừa cuộn: chỉ lúc đó cuộn mới mở hay đóng đọc lại, code tự cuộn (focus dòng, tìm, bù khoảng trống) thì không */
   hand: 0, held: false,
   look: '' as Who, top: 0, drawn: '',
+  /** fresh: bản ghi mới, chưa vào màn này lần nào. typing: lúc bắt đầu ghi đang gõ ở một ô không có trên màn này */
+  fresh: false, typing: false,
 };
 const root = () => $('.editor.rl') as HTMLElement | null;
 const body = () => $('.rl #transcript-body') as HTMLElement | null;
@@ -60,19 +63,29 @@ export function stageOn(): boolean {
 }
 /** Hỏi về cuộc họp chỉ có sau khi dừng ghi: đang ở màn đang ghi thì báo vậy. Trả true khi chưa hỏi được */
 export function askLater(): boolean { if (!stageOn()) return false; toast(t('editor.rec.after'), 'info', 3000); return true; }
-/** Bản ghi mới (recording/capture.ts beginRec) */
-export function stageStart() {
+/** Ô đang gõ chỉ có ở màn ghi chú thường (câu hỏi, bản tóm tắt, tài liệu, nhãn, tên thư mục…). Ô ghi chú, ô tên và thanh tìm có ở cả hai màn */
+const KEPT = '#notes-area, #note-title-input, [data-tfind]';
+function lostField(): HTMLElement | null {
+  const el = document.activeElement as HTMLElement | null; if (!el?.closest('#view, #sidebar') || el.matches(KEPT)) return null;
+  return isTextField(el) || el.isContentEditable || el.hasAttribute('contenteditable') ? el : null;
+}
+/** Bản ghi mới của ghi chú id (recording/capture.ts beginRec) */
+export function stageStart(id: string) {
   stage.hold.take(null); stage.meter = new VoiceMeter(); stage.look = ''; stage.landing = true; setReading(false);
   if (stage.next) { clearTimeout(stage.next); stage.next = null; }
-  // Cửa sổ hẹp: bắt đầu ở tab Lời thoại, trừ khi đang gõ ghi chú
-  ui.editorPane = document.activeElement?.closest('.pane-notes') ? 'notes' : 'side';
-  // Dừng ghi (kể cả tự dừng) lúc đang gõ thì vẫn ở tab Ghi chú của tôi, ô đang gõ còn nguyên
-  ui.noteTab = 'mine'; ui.chatOpen = false;
+  stage.fresh = true;
+  const r = route(); if (r.name !== 'note' || r.arg.split('?')[0] !== id) { stage.typing = false; return; }
+  // Màn này không vẽ ô đang gõ: rời ô để chữ được lưu như khi bấm ra ngoài, rồi gõ tiếp ở ô ghi chú (syncStage). Mất focus thì m, n, r thành phím tắt
+  const el = lostField(); if (el) { stage.typing = true; el.blur(); }
 }
 /** Trước khi vẽ (router/index.ts): dải biểu tượng thay thanh bên, cửa sổ dòng bám cuối */
 export function stageBefore() {
   const on = stageOn(); document.documentElement.classList.toggle('is-rec-live', on); winMode.tail = on;
-  if (!on) { setReading(false); stopTick(); }
+  if (!on) { setReading(false); stopTick(); return; }
+  // Dừng ghi (kể cả tự dừng) lúc đang gõ thì vẫn ở tab Ghi chú của tôi, ô đang gõ còn nguyên
+  ui.noteTab = 'mine'; ui.chatOpen = false;
+  // Cửa sổ hẹp: bắt đầu ở tab Lời thoại, trừ khi đang gõ
+  if (stage.fresh) { stage.fresh = false; ui.editorPane = stage.typing || document.activeElement?.closest('.pane-notes') ? 'notes' : 'side'; }
 }
 /** Sau mỗi lần vẽ */
 export function syncStage() {
@@ -82,6 +95,7 @@ export function syncStage() {
   // Đang tìm hay đang sửa một dòng: cần cả lời thoại, và không tự về khi có câu mới
   if (inUse(n)) enterReading(0);
   stageLines(); redraw(); label(null); land(); tick();
+  if (stage.typing) { stage.typing = false; const a = $('#notes-area') as HTMLTextAreaElement; a.focus({ preventScroll: true }); a.setSelectionRange(a.value.length, a.value.length); }
 }
 const inUse = (n: Note) => ui.tBar?.id === n.id || ui.tEdit?.id === n.id;
 

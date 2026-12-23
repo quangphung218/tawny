@@ -86,6 +86,7 @@
 .lvl[data-ch="sys"] i, .rec-meter.is-sys .lvl i { background: var(--ink-2); }
 .other-warn { display: flex; align-items: center; gap: var(--s2); padding: var(--s1) var(--s1) var(--s1) var(--s4); border: 1.5px solid var(--outline); border-radius: var(--r-ctl); background: var(--sun-soft); color: var(--ink); }
 .other-warn > .icon { flex: none; }
+.other-warn.is-bar { position: fixed; left: 50%; bottom: calc(var(--s5) + var(--safe-b) + 72px); transform: translateX(-50%); z-index: 50; width: min(560px, calc(100vw - 32px)); margin: 0; box-shadow: var(--hard-overlay); }
 @media (max-width: 767px) { .other-warn.is-bar { bottom: calc(var(--bottom-h) + var(--s3) + var(--safe-b) + 72px); } }
 @media (min-width: 768px) { .recbar:has(.rb-solo) { width: min(700px, calc(100vw - 32px)); } .recbar .rb-solo { white-space: nowrap; } }
 .recbar .rb-solo { font-family: var(--font-body, inherit); font-size: var(--fs-xs); color: var(--ink-2); }

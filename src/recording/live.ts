@@ -83,10 +83,14 @@ export function scheduleLine() {
 export function addMark() {
   if (!rec.active) return; const n = noteById(rec.noteId); if (n) pushMark(n, Math.max(0, rec.seconds - 2), rec.seconds);
 }
+/** Danh sách dấu chỉ cao 3 hàng: cuộn tới dấu vừa thêm. Chromium tự cho phím Tab vào khung cuộn không có nút nào */
+function showMark(row: HTMLElement, i: number) {
+  const el = row.children[i] as HTMLElement | undefined; if (el) row.scrollTop = el.offsetTop - row.offsetTop - row.clientHeight + el.offsetHeight;
+}
 /** at: giây ghi vào dấu; shown: giờ báo cho người dùng. Đánh dấu lại đúng câu đã đánh dấu thì không thêm dấu nữa */
 export function pushMark(n, at: number, shown = at) {
   n.marks = n.marks || [];
   if (shown !== at || !n.marks.some(m => m.t === at)) { n.marks.push({ t: at, label: t('recording.markN', { n: n.marks.length + 1 }) }); n.marks.sort((a, b) => a.t - b.t); save(); }
-  const row = $('#marks-row'); if (row) { const t = document.createElement('template'); t.innerHTML = marksHtml(n); const next = t.content.firstElementChild as HTMLElement; row.hidden = next.hidden; morph(row, next.innerHTML); }
+  const row = $('#marks-row'); if (row) { const t = document.createElement('template'); t.innerHTML = marksHtml(n); const next = t.content.firstElementChild as HTMLElement; row.hidden = next.hidden; morph(row, next.innerHTML); showMark(row, n.marks.findIndex(m => m.t === at)); }
   toast(t('recording.marked', { time: fmtTimer(shown) }), 'success', 1500);
 }

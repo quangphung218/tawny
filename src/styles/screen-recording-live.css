@@ -47,10 +47,18 @@ html.is-rec-live .main .screen { width: 100%; max-width: none; margin: 0; paddin
 .rl-talk { grid-area: 3 / 1; display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, auto) minmax(0, 1fr) calc(100dvh - var(--rl-line) - var(--rl-foot)); min-height: 0; min-width: 0; }
 
 /* ---------- Cảnh báo, ngay dưới tên (khổ hẹp: ở cả hai tab) ---------- */
-.rl-warn { z-index: 1; grid-area: 2 / 1; max-height: 24vh; display: grid; gap: 8px; align-content: start; min-height: 0; overflow-y: auto; padding: 0 var(--rl-gap) 0 var(--rl-pad); }
+.rl-warn { z-index: 1; grid-area: 2 / 1; max-height: calc(var(--rl-line) - 96px); display: grid; gap: 8px; align-content: start; min-height: 0; overflow-y: auto; padding: 0 var(--rl-gap) 0 var(--rl-pad); }
 .rl-warn:not(:empty) { padding-block: 8px; }
 .rl-warn > * { margin: 0; background-clip: padding-box; }
 .rl-warn .mic-warn { border: 1.5px solid var(--outline); border-radius: var(--r-ctl); }
+/* Cửa sổ nhỏ: nút xử lý ngay dưới tiêu đề, đoạn giải thích xuống cuối (cuộn được). Hàng chấm hạ xuống để đủ chỗ, cú ẩn để không che chữ */
+@media (max-width: 1179px), (max-height: 700px) {
+  .rl-warn .mic-warn { padding: 8px 12px; }
+  .rl-warn .mic-warn .od-field > .od-cluster { order: 1; }
+  .rl-warn .mic-warn .od-field > .small { order: 2; }
+  .rl:has(.rl-warn :is(.mic-warn, .other-warn)) .rl-owl { visibility: hidden; }
+}
+@media (max-width: 1179px) and (max-height: 700px) { .rl:has(.rl-warn .mic-warn) { --rl-line: 56vh; } }
 .rl-solo { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .rl-find { grid-area: 1 / 1; padding: 0 var(--rl-gap) 0 var(--rl-pad); }
 .rl-find:not(:empty) { padding-block: 8px; }
@@ -122,7 +130,9 @@ html.is-rec-live .main .screen { width: 100%; max-width: none; margin: 0; paddin
 .rl .pane-notes.rl-notes { grid-area: 1 / 2 / 4 / 3; display: flex; flex-direction: column; min-width: 0; min-height: 0; margin: 28px 28px 14px 0; box-sizing: border-box; border: var(--bw) solid var(--outline); border-radius: 20px; background: var(--paper, var(--surface)); box-shadow: 5px 5px 0 var(--hard); overflow: hidden; }
 .rl-notes > h2 { margin: 0; padding: 16px 24px 0; font-size: 18px; line-height: 26px; }
 .rl-notes > .pane-body { flex: 1; padding: 0; display: flex; flex-direction: column; min-height: 0; overflow-y: auto; }
-.rl-notes .marks-inline { flex: none; padding-inline: 24px; }
+/* Tối đa 3 hàng rồi cuộn: nhiều dấu không đẩy ô ghi chú xuống */
+.rl-notes .marks-inline { flex: none; max-height: 100px; padding-inline: 24px; box-sizing: border-box; overflow-y: auto; }
+.rl-notes .marks-inline:focus-visible { outline: var(--ring); outline-offset: -3px; }
 :root .rl .rl-notes > .pane-body > .notes-area { flex: 1 0 auto; height: auto; min-height: 100px; margin: 0; border: 0; border-radius: 0; padding-inline: 24px; }
 .rl .rl-notes:has(.notes-area:focus) { border-color: var(--focus); }
 .rl-notes .notes-area:is(:focus, :focus-visible) { box-shadow: none; }
@@ -141,6 +151,9 @@ html.is-rec-live .main .screen { width: 100%; max-width: none; margin: 0; paddin
 /* Thông báo và thẻ phát hiện họp không che thanh ghi. Có cả hai: --detect-clear là chiều cao thẻ, tính từ đáy cửa sổ (overrides.css) */
 html.is-rec-live body :is(.toast-root, .detect-root) { bottom: 104px; }
 html.is-rec-live body.has-detect .toast-root { bottom: calc(var(--detect-clear) + 80px); }
+/* Đang đọc lại: nằm trên cả dải "Về câu đang nói" */
+html.is-rec-live:has(.rl.is-reading) body :is(.toast-root, .detect-root) { bottom: 172px; }
+html.is-rec-live:has(.rl.is-reading) body.has-detect .toast-root { bottom: calc(var(--detect-clear) + 148px); }
 
 /* ---------- Khổ vừa ---------- */
 @media (max-width: 1179px) {

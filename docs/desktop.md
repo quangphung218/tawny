@@ -480,6 +480,7 @@ Dữ liệu trên màn:
 - Vòng đo `levelLoop` (`src/recording/capture.ts`) chỉ chạy khi trang có vạch mức âm `.lvl`, ví dụ thanh nổi ở màn khác.
 - Các câu trước và phần đọc lại là cùng một `#transcript-list`. Đọc lại chỉ mở rộng khung, nên vùng chọn chữ và chỗ đang đọc còn nguyên.
 - Chỉ thao tác của người dùng mở hay đóng đọc lại. App tự cuộn thì không.
+- Màn này không có ô Hỏi đáp, Tóm tắt và nhãn. Nếu người dùng đang gõ ở đó khi bắt đầu ghi, app lưu chữ rồi chuyển focus sang ô ghi chú. Câu hỏi gõ dở nằm ở `ui.chatDraft`, theo ghi chú.
 
 Khi sửa màn này:
 

@@ -27,7 +27,7 @@ beforeEach(() => {
   n = blankNote('Họp nhóm'); n.tsource = 'browser'; state.notes.unshift(n); history.replaceState(null, '', '#/note/' + n.id);
   Object.assign(ui, { current: null, scroll: {}, chatOpen: false, noteTab: 'mine', tBar: null, tEdit: null });
   Object.assign(rec, { active: true, noteId: n.id, paused: false, mode: 'real', seconds: 30, other: 'on', otherWarn: false, micWarn: '' });
-  newLines(n); stageStart(); render();
+  newLines(n); stageStart(n.id); render();
 });
 afterEach(() => { Object.assign(rec, { active: false, noteId: null, paused: false, mode: null, other: '' }); media.live = null; render(); vi.clearAllTimers(); vi.useRealTimers(); });
 
@@ -68,8 +68,17 @@ describe('trạng thái có từ trước khi ghi', () => {
     vi.advanceTimersByTime(STAY_MS); say('me', 'Hai.', 3); expect(big()).toBe('Hai.');
   });
   it('đang ở tab khác: ô ghi chú vẫn có, dừng ghi vẫn ở tab Ghi chú của tôi', () => {
-    ui.noteTab = 'analysis'; stageStart(); render(); expect($('#notes-area')).not.toBeNull();
+    ui.noteTab = 'analysis'; stageStart(n.id); render(); expect($('#notes-area')).not.toBeNull();
     rec.active = false; render(); expect($('#notes-area')).not.toBeNull(); expect($('.rl')).toBeNull(); expect($('.rec-toolbar')).toBeNull();
+  });
+  it('đang sửa bản tóm tắt mà bắt đầu ghi: rời ô trước khi vẽ lại, sau đó con trỏ ở cuối ô ghi chú', () => {
+    rec.active = false; n.raw = 'Cũ.'; n.enhanced = { summary: 'Tóm tắt.', points: [], decisions: [], actions: [], questions: [] }; ui.noteTab = 'enhanced'; render();
+    const p = $('[data-enh="summary"]')!; p.tabIndex = 0; p.focus(); expect(document.activeElement).toBe(p); let left = 0; p.addEventListener('focusout', () => left++);
+    stageStart(n.id); expect(left).toBe(1); rec.active = true; render();
+    const a = $<HTMLTextAreaElement>('#notes-area')!; expect(document.activeElement).toBe(a); expect(a.selectionStart).toBe(3); expect(stage.typing).toBe(false);
+  });
+  it('đang gõ ở ghi chú này mà bắt đầu ghi ghi chú khác: ô đang gõ giữ focus', () => {
+    rec.active = false; ui.chatOpen = true; render(); const i = $('#chat-input')!; i.focus(); stageStart('khac'); expect(document.activeElement).toBe(i); expect(stage.typing).toBe(false); expect(ui.chatOpen).toBe(true);
   });
   it('ghi ghi chú khác: màn ghi chú thường', () => { rec.noteId = 'khac'; render(); expect($('.rl')).toBeNull(); expect(document.documentElement.classList.contains('is-rec-live')).toBe(false); });
 });

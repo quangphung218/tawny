@@ -217,6 +217,8 @@ export function recCaptureMenu(noteId, btn: HTMLElement) {
     { label: t('media.shot.button'), icon: 'plus', action: 'media-shot', data },
     { label: clipLabel(), icon: clipActive(noteId) ? 'stop' : 'play', action: 'media-clip', data },
     ...(autoShotAvailable() ? [{ label: t(autoShotOn() ? 'media.auto.stop' : 'media.auto.start'), icon: autoShotOn() ? 'stop' : 'template', action: 'media-auto', data }] : []),
+    // Màn đang ghi không có khung Lời thoại với hai nút này (#329)
+    ...(n?.transcript.length ? [{ label: t('transcript.find.open'), icon: 'search', action: 't-find-open', data, sepBefore: true }, { label: t('editor.t.copy'), icon: 'copy', action: 'copy-transcript', data }] : []),
     ...(n ? recLangItems(n) : []),
     // Cửa sổ hẹp: ô chọn người nói không có chỗ trên thanh
     ...(n && innerWidth < 768 ? recSpeakers(n).map((s, i) => ({ label: s.label, checked: s.on, action: 'rec-speaker-set', data: { id: s.id }, sepBefore: !i })) : []),
@@ -281,7 +283,7 @@ function chatPaneHtml(n) {
     </div>
     <div class="od-stack" style="--od-gap:8px">
       <div class="od-rail suggest-rail" aria-label="${t('editor.chat.suggestLabel')}">${suggestions.map(s => `<button class="chip" data-action="chat-suggest" data-note="${esc(n.id)}" data-value="${esc(s)}" title="${esc(s)}"><span>${esc(s)}</span></button>`).join('')}</div>
-      <form class="chat-form" data-form="chat" data-note="${esc(n.id)}"><label class="sr-only" for="chat-input">${t('editor.chat.questionLabel')}</label><input class="input" id="chat-input" name="q" placeholder="${t('editor.chat.placeholder')}" autocomplete="off"><button class="btn btn-icon btn-primary" type="submit" aria-label="${t('editor.chat.send')}">${icon('send')}</button></form>
+      <form class="chat-form" data-form="chat" data-note="${esc(n.id)}"><label class="sr-only" for="chat-input">${t('editor.chat.questionLabel')}</label><input class="input" id="chat-input" name="q" value="${esc(ui.chatDraft?.[n.id] || '')}" placeholder="${t('editor.chat.placeholder')}" autocomplete="off"><button class="btn btn-icon btn-primary" type="submit" aria-label="${t('editor.chat.send')}">${icon('send')}</button></form>
     </div>
   </div></div>`;
 }
@@ -338,7 +340,7 @@ export function templatePicker(noteId) {
 export function marksHtml(n) {
   const m = n.marks || [];
   // Đang ghi: dấu đánh dấu nằm ngay trên ô ghi chú, mỗi dấu một dòng "Đánh dấu lúc 00:03" (#187)
-  if (rec.active && rec.noteId === n.id) return `<div class="marks marks-inline" id="marks-row" ${m.length ? '' : 'hidden'}>${m.map(x => `<span class="mark-line small muted">${icon('star', 'icon icon-xs')}${t('editor.marks.at')} <span class="t-seek is-static">${fmtTimer(x.t)}</span></span>`).join('')}</div>`;
+  if (rec.active && rec.noteId === n.id) return `<div class="marks marks-inline" id="marks-row" role="group" aria-label="${t('editor.marks.label')}" ${m.length ? '' : 'hidden'}>${m.map(x => `<span class="mark-line small muted">${icon('star', 'icon icon-xs')}${t('editor.marks.at')} <span class="t-seek is-static">${fmtTimer(x.t)}</span></span>`).join('')}</div>`;
   return `<div class="marks" id="marks-row" ${m.length ? '' : 'hidden'}><span class="small muted od-nowrap">${icon('star', 'icon icon-xs')}${t('editor.marks.label')}</span>${m.map(x => n.audio ? `<button class="t-seek" data-action="seek" data-t="${esc(x.t)}" aria-label="${t('editor.marks.play', { label: esc(x.label), time: fmtTimer(x.t) })}">${icon('play', 'icon icon-xs')}${fmtTimer(x.t)}</button>` : `<span class="t-seek is-static">${fmtTimer(x.t)}</span>`).join('')}</div>`;
 }
 

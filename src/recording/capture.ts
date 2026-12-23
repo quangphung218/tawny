@@ -3,6 +3,7 @@ import { privCfg } from '../config/privacy';
 import { recCfg } from '../config/recording';
 import { $$, esc, setText } from '../core/dom';
 import { fmtTimer } from '../core/format';
+import { isTextField } from '../core/morph';
 import { rec, state } from '../core/state';
 import { toast } from '../core/toast';
 import { enhance } from '../ai/summary';
@@ -41,7 +42,7 @@ import { openSystemSound, stopSysAudio, sysAudioNode, type SysAudioSession } fro
 import { closeSysSheet, endAsk, freshSysPerm, sysPermState, sysProbe, sysSheet, sysSheetDue } from './sys-perm';
 import { otherSilenceClose, otherSilencePause, otherSilenceStart, otherSilenceStep, OTHER_RMS } from './other-silence';
 import type { OtherState } from './sources';
-import { stageStart } from './live-stage';
+import { stage, stageStart } from './live-stage';
 import { meetingAppOn } from '../detect';
 import { comp, companionStopped } from '../detect/companion';
 import { precheckModal } from './precheck';
@@ -74,9 +75,14 @@ function countdown(sec = 3) {
   return new Promise(resolve => {
     const root = document.createElement('div'); root.className = 'countdown'; root.setAttribute('role', 'dialog'); root.setAttribute('aria-modal', 'true'); root.setAttribute('aria-label', t('recording.countdown.label'));
     root.innerHTML = `<div class="cd-box"><span class="cd-num" aria-live="assertive">${sec}</span><span class="small">${t('recording.countdown.label')}</span><button class="btn btn-sm" type="button">${t('common.cancel')}</button></div>`;
+    const was = document.activeElement as HTMLElement | null; const typing = was && (isTextField(was) || was.isContentEditable) ? was : null;
     document.body.appendChild(root); syncInert(); const btn = root.querySelector('button'); focusWith(btn, usingKeyboard()); // bấm Ghi bằng chuột: nút Huỷ có focus nhưng không vòng (#225)
     let left = sec; let done = false;
-    const end = ok => { if (done) return; done = true; clearInterval(timer); document.removeEventListener('keydown', onKey, true); root.remove(); syncInert(); resolve(ok); };
+    const end = ok => { if (done) return; done = true; clearInterval(timer); document.removeEventListener('keydown', onKey, true); root.remove(); syncInert();
+      // Đang gõ dở thì về đúng ô đó: focus rơi khỏi ô thì chữ gõ tiếp thành phím tắt (r dừng ghi). Ô nhãn, ô tên thư mục tự lưu rồi đóng khi mất focus: báo cho màn đang ghi
+      stage.typing = false;
+      if (typing?.isConnected) focusWith(typing, true); else if (typing) stage.typing = ok;
+      resolve(ok); };
     const onKey = e => { if (e.key === 'Escape') { e.stopPropagation(); end(false); } };
     document.addEventListener('keydown', onKey, true); btn.addEventListener('click', () => end(false));
     const timer = setInterval(() => { left--; if (left <= 0) { end(true); return; } const num: any = root.querySelector('.cd-num'); num.textContent = left; num.classList.remove('is-pop'); void num.offsetWidth; num.classList.add('is-pop'); }, 1000);
@@ -245,7 +251,7 @@ function dropAnalysers() { Object.assign(media, { ctx: null, analyser: null, mic
 export function beginRec(n, mode) {
   keepDraft(n.id); stampLang(n);
   // Phần còn chờ của bản ghi cũ (#330) không áp cho bản ghi mới: khoảng đã xoá, lượt chép lại và lựa chọn xoá file sau đó
-  newLines(n); stageStart(); delete n.tGone; delete n.trackLang; if (n.whisperQueue?.redo) delete n.whisperQueue;
+  newLines(n); stageStart(n.id); delete n.tGone; delete n.trackLang; if (n.whisperQueue?.redo) delete n.whisperQueue;
   // other: có thu người khác không (recording/sources.ts); otherWarn: đang nhắc kênh người khác im lặng (#285)
   Object.assign(rec, { noteId: n.id, active: true, paused: false, seconds: 0, lineIdx: 0, mode, speaker: 'me', micWarn: '', other: mode === 'real' ? media.other || '' : '', otherWarn: false }); media.micSilence = micSilenceStart(); media.otherSilence = otherSilenceStart();
   rec.timer = setInterval(() => { if (rec.paused) return; rec.seconds++; $$('[data-rec-timer]').forEach(el => setText(el, fmtTimer(rec.seconds))); hearTick(); micTick(); otherTick(); recWatch(); }, 1000);
