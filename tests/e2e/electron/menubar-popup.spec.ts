@@ -7,7 +7,7 @@ import { launchApp, STORE_KEY, todayAt, type Launched, removeTempDir } from './l
 
 /* Menubar và popup nổi kiểu Granola (electron/main.ts, electron/meeting-popup.ts, electron/tray.ts, src/detect/index.ts).
    Bấm đóng chỉ ẩn cửa sổ chính; app họp bật micro khi cửa sổ ẩn thì hiện popup.html không lấy focus;
-   app họp nhả micro khi đang ghi thì tự dừng sau 3 giây, không có thẻ kết thúc.
+   app họp nhả micro khi đang ghi thì hỏi trên cửa sổ nổi.
    Helper giả mic-users đọc FAKE_MIC_FILE như meeting-detect.spec.ts. Giờ đóng băng 09:15, không có ghi chú mẫu và lịch.
    Trạng thái menubar: nghe tin tawny:rec-state renderer gửi cho tiến trình chính (globalThis.__recStates). */
 
@@ -133,8 +133,8 @@ test('cửa sổ ẩn, Zoom bật micro: thẻ nổi không lấy focus; Ghi l�
   await closeMain();
   micUsers(ZOOM);
   const popup = await popupPage();
-  await expect(popup.locator('#popup-title')).toHaveText('Zoom');
-  await expect(popup.locator('.popup-actions button')).toHaveText(['Dismiss', 'Record']);
+  await expect(popup.locator('.s-sub')).toHaveText('Zoom');
+  await expect(popup.locator('.s-actions button')).toHaveText(['Record', 'Dismiss', 'Always record']);
   await popup.locator('[data-act="rec"]').click();
   await expect.poll(async () => (await windows()).main.map(w => w.visible)).toEqual([true]);
   await expect.poll(async () => (await windows()).popup.map(w => w.visible)).toEqual([false]);
@@ -142,14 +142,14 @@ test('cửa sổ ẩn, Zoom bật micro: thẻ nổi không lấy focus; Ghi l�
   await expect.poll(async () => (await lastRecState())?.active).toBe(true);
 });
 
-test('đang ghi, Zoom nhả micro: hỏi trên thanh gọn, menubar vẫn báo đang ghi; Dừng ghi thì về không ghi', async () => {
+test('đang ghi, Zoom nhả micro: hỏi trên cửa sổ nổi, menubar vẫn báo đang ghi; Dừng ghi thì về không ghi', async () => {
   test.setTimeout(90_000);
   const { page } = await open();
   await recordWithZoom(page);
   await expect.poll(async () => (await lastRecState())?.active).toBe(true);
   micUsers([]);
   const popup = await popupPage();
-  await expect(popup.locator('.popup-end')).toBeVisible({ timeout: 6500 });
+  await expect(popup.locator('.is-end')).toBeVisible({ timeout: 6500 });
   await page.waitForTimeout(2000);
   expect((await lastRecState())?.active).toBe(true);
   await popup.locator('[data-act="stop"]').click();
@@ -169,11 +169,11 @@ test('#176 menu icon menubar: Tạm dừng / Ghi tiếp khi cửa sổ ẩn, kh�
   const click = (label: string) => app.evaluate((_e, l) => (globalThis as any).__trayMenu.items.find((i: any) => i.label === l).click(), label);
   await recordWithZoom(page);
   await page.locator('#note-title-input').fill('Weekly product sync with the Dawnlight Co. design and engineering leads, Q1 roadmap review');
-  await expect.poll(labels).toEqual(['Recording: Weekly product sync with the Dawnlight…', 'Pause', 'Stop recording', 'Open Tawny', 'Quit Tawny']);
+  await expect.poll(labels).toEqual(['Recording: Weekly product sync with the Dawnlight…', 'Pause', 'Mark this moment', 'Stop recording', 'Hide the transcript window', 'Open Tawny', 'Quit Tawny']);
   await closeMain();
   await click('Pause');
   await expect.poll(async () => (await lastRecState())?.paused).toBe(true);
-  await expect.poll(labels).toEqual(['Paused: Weekly product sync with the Dawnlight…', 'Resume', 'Stop recording', 'Open Tawny', 'Quit Tawny']);
+  await expect.poll(labels).toEqual(['Paused: Weekly product sync with the Dawnlight…', 'Resume', 'Mark this moment', 'Stop recording', 'Hide the transcript window', 'Open Tawny', 'Quit Tawny']);
   expect((await windows()).main.map(w => w.visible)).toEqual([false]);
   await click('Resume');
   await expect.poll(async () => (await lastRecState())?.paused).toBe(false);
@@ -190,5 +190,6 @@ test('Zoom nhả rồi bật lại micro trong 1 giây: vẫn ghi, không hỏi'
   micUsers(ZOOM);
   await page.waitForTimeout(5000);
   await expect(recording(page)).toBeVisible();
-  await expect((await popupPage()).locator('.popup-end')).toHaveCount(0);
+  // Cửa sổ chính đang ở trước: không có cửa sổ nổi nào hiện
+  expect((await windows()).popup.filter(w => w.visible)).toEqual([]);
 });
