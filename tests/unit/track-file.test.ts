@@ -90,6 +90,11 @@ describe('chép cả file hai kênh', { timeout: 60_000 }, () => {
     n.transcript = [...words('v', 2, 12).map((w, i) => ['me', w, 2 + i * SLOT, 2.4 + i * SLOT]), [OTHER_SPEAKER, 'eac.', 60, 74, 1]] as any;
     await run(); expect(said('me')).toEqual([...words('v', 2, 12), ...words('v', 40, 50)]);
   });
+  it('dòng của người khác đã xoá không trở lại; lời của Bạn cùng lúc vẫn được chép lại', async () => {
+    n.tsource = 'whisper-local'; n.whisper = { at: 1, live: true, lang: 'vi' }; n.whisperQueue = { redo: 'a-1', at: 1 };
+    n.transcript = [['me', 'nhanh', 40, 50]] as any; n.tGone = [[44, 59.9, OTHER_SPEAKER]]; await run({ redo: true });
+    expect(said('me')).toEqual([...words('v', 2, 12), ...words('v', 40, 50)]); expect(said(OTHER_SPEAKER)).not.toContain(wordAt('e', 100));
+  });
   it('dòng đã sửa của một track được giữ, dòng của track kia ở cùng lúc vẫn được chép lại', async () => {
     n.tsource = 'whisper-local'; n.whisper = { at: 1, live: true, lang: 'vi' }; n.whisperQueue = { redo: 'a-1', at: 1 };
     n.transcript = [['me', 'nhanh', 40, 50], [OTHER_SPEAKER, 'fast', 44, 59.9]] as any; location.hash = '#/note/' + n.id; render();

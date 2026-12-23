@@ -197,13 +197,13 @@ describe('nhập file lời thoại', () => {
 
   it('gắn vào ghi chú đang có lời thoại: hỏi ghi đè, đồng ý thì thay lời thoại và bỏ file ghi âm cũ', async () => {
     const n: any = state.notes.find(x => x.transcript.length)!;
-    n.audio = { id: 'a-old', mime: 'audio/wav', size: 1, duration: 1, createdAt: 1 };
+    n.audio = { id: 'a-old', mime: 'audio/wav', size: 1, duration: 1, createdAt: 1 }; n.trackLang = { them: [{ from: 40, lang: 'en' }] };
     history.replaceState(null, '', '#/note/' + n.id); render();
     expect(await importTranscriptFile(file('moi.vtt', VTT), { target: n.id })).toBeNull();
     expect(document.querySelector('#modal-title')?.textContent).toBe('Replace with the uploaded file?');
     (document.querySelector('#modal-root [data-action="confirm-ok"]') as HTMLElement).click();
     expect(n.transcript).toHaveLength(2);
-    expect(n.audio).toBeUndefined();
+    expect(n.audio).toBeUndefined(); expect(n.trackLang).toBeUndefined();
     expect(n.tsource).toBe('file');
   });
 
