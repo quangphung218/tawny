@@ -7,7 +7,7 @@
    $FAKE_WHISPER_TIMES: ghi thời điểm của từng request để test đo độ trễ.
    $FAKE_WHISPER_SLOW=<tên file model>:<ms>: server chạy model đó mất chừng ấy mili giây cho mỗi request, và câu trả về kèm tên model (#330).
    $FAKE_WHISPER_TRACKS=1: mỗi request nghe một track (#287). Tiếng liền (sóng sin của fake-helper.mjs) là người khác: trả câu thứ hai; tiếng ngắt quãng
-   (tiếng bíp của micro giả) là Bạn: trả câu đầu. File ghi lượt gọi có thêm track.
+   (tiếng bíp của micro giả) là Bạn: trả câu đầu. File ghi lượt gọi có thêm track. Giá trị them: chỉ người khác nói, track của họ có cả hai câu, track của Bạn không có câu nào.
    $FAKE_WHISPER_CRASH_FRESH=1: như whisper.cpp v1.7.6 với --vad (#192): request verbose_json đầu tiên của tiến trình mới (chưa có
    request nào tính mel) làm tiến trình chết (SIGKILL thay cho SIGSEGV). $FAKE_WHISPER_CRASH_WARM=1: request làm nóng
    (tawny-warmup.wav) làm tiến trình chết; $FAKE_WHISPER_CRASH_WARM_ONCE: chỉ lần đầu. */
@@ -49,7 +49,8 @@ const server = createServer(async (req, res) => {
     const field = name => (new RegExp(`name="${name}"\r\n\r\n([^\r]*)`).exec(body) || [])[1] || '';
     const lang = field('language'); const format = field('response_format');
     const file = (/name="file"; filename="([^"]*)"/.exec(body) || [])[1] || '';
-    const track = process.env.FAKE_WHISPER_TRACKS === '1' ? (steady(body) ? 'them' : 'me') : undefined; const said = track ? [SEGMENTS[track === 'them' ? 1 : 0]] : SEGMENTS;
+    const mode = process.env.FAKE_WHISPER_TRACKS; const track = mode ? (steady(body) ? 'them' : 'me') : undefined;
+    const said = !track ? SEGMENTS : mode === 'them' ? (track === 'them' ? SEGMENTS : []) : [SEGMENTS[track === 'them' ? 1 : 0]];
     if (process.env.FAKE_WHISPER_CALLS) appendFileSync(process.env.FAKE_WHISPER_CALLS, JSON.stringify({ wav: body.includes('RIFF') && body.includes('WAVE'), lang, format, vad: field('vad'), file, track }) + '\n');
     if (process.env.FAKE_WHISPER_CRASH_WARM === '1' && file === 'tawny-warmup.wav') process.kill(process.pid, 'SIGKILL');
     // $FAKE_WHISPER_CRASH_WARM_ONCE=<file>: chỉ request làm nóng đầu tiên (chưa có file đánh dấu) làm tiến trình chết

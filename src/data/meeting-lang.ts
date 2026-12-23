@@ -21,7 +21,9 @@ export function langDiffers(n: Pick<Note, 'recLang' | 'whisper'>): boolean { ret
    giữa chừng không làm phần đã nói trước đó bị chép lại bằng ngôn ngữ mới. Track không có gì ở đây thì theo ngôn ngữ cuộc họp. */
 type Track = 'me' | 'them';
 type Tracked = Pick<Note, 'recLang' | 'trackLang'>;
-const spanAt = (n: Tracked | null | undefined, track: Track, at: number) => (n?.trackLang?.[track] || []).filter(x => x.from <= at).at(-1);
+/** Giây cộng dồn bằng số thực lệch với giây tính từ chỉ số mẫu (84,83200000000001 và 84,832): sớm hơn dưới 1 mili giây vẫn là chỗ đổi */
+const SAME_S = 0.001;
+const spanAt = (n: Tracked | null | undefined, track: Track, at: number) => (n?.trackLang?.[track] || []).filter(x => x.from <= at + SAME_S).at(-1);
 
 /** Ngôn ngữ của track tại giây `at`: người dùng chọn → ngôn ngữ cuộc họp (vi, en) → đã tự nhận → 'auto' (chưa biết) */
 export function trackLang(n: Tracked | null | undefined, track: Track, at = Infinity): 'vi' | 'en' | 'auto' {

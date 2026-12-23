@@ -4,6 +4,7 @@ import { aiCfg } from '../../src/config/ai';
 import { replaceState, state } from '../../src/core/state';
 import { fresh } from '../../src/data/store';
 import { startLiveTap } from '../../src/recording/live-tap';
+import { voice } from './helpers/voices';
 import { whisperGate } from '../../src/transcript/whisper-gate';
 
 /* #61: dòng xám (xem trước) của lời thoại trực tiếp chỉ gửi khi whisper-server rảnh. live-tap.ts truyền 'preview' cho
@@ -62,5 +63,19 @@ describe('live-tap: xem trước chỉ khi whisper-server rảnh (#61)', () => {
     expect(fetches).toBe(0); expect(partials).toEqual([]);
     expect(whisperGate.busy).toBe(false);
     tap.session.abort();
+  });
+});
+
+describe('live-tap: hai track (#287)', () => {
+  it('server chậm, người dùng đổi ngôn ngữ giữa câu dài: phần trước và sau chỗ đổi không ghép vào một request', async () => {
+    const run = async (cut: number) => {
+      const secs: number[] = []; let go!: () => void; const gate = new Promise<void>(r => { go = r; }); langs = [];
+      vi.stubGlobal('fetch', vi.fn(async (_u: string, o: any) => { langs.push(String(o.body.get('language'))); secs.push((o.body.get('file').size - 44) / 32000); await gate; return new Response(JSON.stringify({ segments: [] }), { status: 200 }); }));
+      const tap = (await startLiveTap(ctx, src, true, { onLine() {}, onPartial() {}, lang: (_t, at) => (at! < cut ? 'vi' : 'en') }))!; const sys = voice(24, [[1, 22]], 2);
+      for (let i = 0; i < sys.length; i += 16000) FakeWorkletNode.last!.port.onmessage!({ data: { mic: new Float32Array(16000), sys: sys.slice(i, i + 16000) } } as MessageEvent);
+      go(); await tap.session.finish(); return langs.slice(1);
+    };
+    // Đoạn đầu đã gửi; phần còn lại chờ trong hàng: cùng ngôn ngữ thì một request, đổi ở giây 12 thì hai
+    expect(await run(99)).toEqual(['vi']); expect(await run(12)).toEqual(['vi', 'en']);
   });
 });

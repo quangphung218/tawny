@@ -51,7 +51,7 @@ export class LiveSession {
   private queue: Segment[] = [];
   private busy = false; private paused = false; private closing = false; private aborted = false;
   private failed = false; private lines = 0; private lastPartial = 0; private partialOf: Lane | null = null;
-  private others: TranscriptLine[] = []; private mine: TranscriptLine[] = [];
+  private echo = new Bleed(); private others: TranscriptLine[] = []; private mine: TranscriptLine[] = [];
   private ctrl = new AbortController();
   private idle: (() => void)[] = [];
   constructor(private deps: LiveDeps) {}
@@ -70,7 +70,7 @@ export class LiveSession {
   /** Mẫu 16 kHz mới: micro và (nếu có) âm thanh máy. Tạm dừng, đã lỗi hay đang kết thúc thì bỏ qua (file ghi cũng không có phần này). */
   feed(mic: Float32Array, sys: Float32Array | null = null) {
     if (this.paused || this.closing || !this.ok) return;
-    if (sys && this.lanes.length < 2) this.lanes = [lane(new Segmenter('them'), 'them'), lane(new Segmenter('me', new Bleed()), 'me')];
+    if (sys && this.lanes.length < 2) this.lanes = [lane(new Segmenter('them'), 'them'), lane(new Segmenter('me', this.echo), 'me')];
     for (const l of this.lanes) this.queue.push(...(l.track === 'them' ? l.seg.push(sys || new Float32Array(mic.length)) : l.seg.push(mic, sys)));
     this.pump();
   }
@@ -131,7 +131,7 @@ export class LiveSession {
       if (s.overlap) { const seam = dropOverlap(got, tail, s.overlap, held?.[1], held ? held[2]! - s.start : undefined); got = seam.lines; if (seam.back && held) this.emit(l, held); }
       if (got.length && (!this.partialOf || this.partialOf === l)) this.partial(null);
       const lines = got.map(x => this.shift(x, s.start, len));
-      for (const x of s.track === 'me' ? dropEcho(lines, this.others) : lines) this.emit(l, x);
+      for (const x of s.track === 'me' ? this.notEcho(lines) : lines) this.emit(l, x);
     } catch (e) {
       this.failed = true; this.queue = [];
     } finally {
@@ -148,9 +148,10 @@ export class LiveSession {
     if (l.track !== 'them') return;
     this.others = [...this.others.slice(1 - RECENT), line];
     // Câu lặp của "Bạn" có thể ra trước câu gốc, khi đoạn của người khác dài hơn
-    const left = dropEcho(this.mine, this.others); for (const x of this.mine) if (!left.includes(x)) { this.lines--; this.deps.onDrop?.(x); }
+    const left = this.notEcho(this.mine); for (const x of this.mine) if (!left.includes(x)) { this.lines--; this.deps.onDrop?.(x); }
     this.mine = left;
   }
+  private notEcho(mine: TranscriptLine[]) { return dropEcho(mine, this.others, (a, b) => this.echo.maybe(a, b)); }
   private release(l: Lane) { const h = l.held; l.held = null; if (h) this.emit(l, h); }
   private async maybePreview() {
     if (this.busy || this.queue.length || this.closing || this.paused || !this.ok) return;

@@ -49,6 +49,8 @@ export function cutChunks(chunks: Chunk[], at: number[]): Chunk[] {
   const near = SLACK_S * RATE;
   return at.map(t => Math.round(t * RATE)).reduce((all, x) => all.flatMap(c => (x - c.from > near && c.to - x > near ? [{ from: c.from, to: x }, { from: x, to: c.to }] : [c])), chunks);
 }
+/** Giây để hỏi ngôn ngữ của một đoạn. Không lấy đúng mép đoạn: cutChunks bỏ chỗ đổi nằm sát sau mép, và phần còn lại của đoạn là ngôn ngữ mới. */
+export const langSecond = (c: Chunk) => c.from / RATE + SLACK_S;
 /** Dưới mức này (RMS, −60 dBFS) là im. Đặt thấp để người nói nhỏ không mất chữ */
 const SOUND_RMS = 0.001;
 /** Đoạn có ít nhất chừng này khung 30 ms có tiếng thì mới đáng gửi */

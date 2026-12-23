@@ -5,6 +5,7 @@ import { privCfg } from '../../src/config/privacy';
 import { recCfg } from '../../src/config/recording';
 import { changeUiLang } from '../../src/core/locale';
 import { rec, replaceState, state } from '../../src/core/state';
+import { trackLang } from '../../src/data/meeting-lang';
 import { blankNote } from '../../src/data/query';
 import { blank } from '../../src/data/store';
 import { setLocale } from '../../src/i18n';
@@ -33,6 +34,14 @@ afterEach(() => { speechStop(); if (rec.active) recStop({ silentReview: true });
 
 it('whisper: đoạn sau khi đổi giao diện vẫn xin tiếng Việt', () => {
   expect(h.sink.lang()).toBe('vi'); changeUiLang('en'); expect(h.sink.lang()).toBe('vi');
+});
+it('#287: câu lặp thì gỡ khỏi ghi chú; ngôn ngữ app nhận ra được khoá vào ghi chú và lưu lại', () => {
+  const echo = ['me', 'Câu lặp.', 1, 2], own = ['me', 'Câu thật.', 4, 5]; h.sink.onLine(echo); h.sink.onLine(own); h.sink.onDrop(echo); expect(n.transcript).toEqual([own]);
+  state.settings.languageFollowsUi = false; state.settings.language = 'auto'; expect(h.sink.lang('them', 3)).toBe('auto'); h.sink.lock('them', 'en');
+  expect(h.sink.lang('them', 3)).toBe('en'); expect(h.sink.lang('me', 3)).toBe('auto'); expect(trackLang(n, 'them')).toBe('en');
+  expect([...mem.values()].join('')).toContain('"trackLang":{"them":[{"from":0,"lang":"en","auto":true}]}');
+  // Ghi chú đã bị xoá: không đụng tới nữa
+  state.notes.splice(0); h.sink.onDrop(own); h.sink.lock('me', 'vi'); expect(n.transcript).toEqual([own]); expect(n.trackLang.me).toBeUndefined();
 });
 it('Web Speech: ghi tiếp sau khi đổi giao diện vẫn nghe tiếng Việt', () => {
   changeUiLang('en'); speechStart(n, false); expect(h.langs).toEqual(['vi-VN']);

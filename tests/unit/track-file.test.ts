@@ -9,7 +9,7 @@ vi.mock('../../src/data/audio-db', () => ({ AudioDB: { put: async (id: string, b
 
 import { aiCfg } from '../../src/config/ai';
 import { rec, replaceState, state, ui } from '../../src/core/state';
-import { trackLang } from '../../src/data/meeting-lang';
+import { setTrackLang, trackLang } from '../../src/data/meeting-lang';
 import { blankNote } from '../../src/data/query';
 import { fresh } from '../../src/data/store';
 import type { TranscriptLine } from '../../src/data/types';
@@ -19,6 +19,7 @@ import { render } from '../../src/router';
 import { t } from '../../src/i18n';
 import { OTHER_SPEAKER } from '../../src/transcript/channels';
 import { startEdit, editField, commitEdit } from '../../src/transcript/edit';
+import { Segmenter } from '../../src/transcript/segmenter';
 import { whisperCancel, whisperTranscribe } from '../../src/transcript/whisper';
 
 const LEN = 80; const words = (prefix: string, from: number, to: number) => Array.from({ length: Math.round((to - from) / SLOT) }, (_, i) => wordAt(prefix, Math.round(from / SLOT) + i));
@@ -74,6 +75,38 @@ describe('chép cả file hai kênh', { timeout: 60_000 }, () => {
     n.trackLang = { them: [{ from: 40, lang: 'en' }] }; await run();
     expect(said(OTHER_SPEAKER)).toEqual([...words('e', 14, 34), ...words('e', 44, 60)]);
     expect(chunks().filter(s => s.lang === 'en').length).toBeGreaterThan(0); expect(chunks().filter(s => s.lang === 'vi').length).toBeGreaterThan(1); expect(trackLang(n, 'me')).toBe('vi');
+  });
+  /** Đầu câu đang nói ở giây `at` của "Người khác", như LiveSession.turnStart lúc ghi */
+  const turnStart = (at: number) => { const s = new Segmenter('them'); s.push(sys.slice(0, at * RATE)); return s.openStart!; };
+  const themLangs = () => chunks().filter(s => s.seconds > 1).map(s => s.lang);
+  it('chỗ đổi là chỗ cắt giữa lời nói liền, giây cộng dồn bằng số thực: phần sau dùng ngôn ngữ mới', async () => {
+    sys = voice(LEN, [[3, 78]], 2); mic = new Float32Array(LEN * RATE); voices = [{ ref: sys, prefix: 'e' }];
+    // Giây lớn hơn giây tính từ chỉ số mẫu gần nhất: chỗ cutChunks cắt nằm trước nó
+    const seg = new Segmenter('them'); const starts: number[] = []; for (let i = 0; i < sys.length; i += 1600) { seg.push(sys.slice(i, i + 1600)); if (seg.openStart) starts.push(seg.openStart); }
+    const at = starts.find(x => x > 10 && Math.round(x * RATE) / RATE < x)!; expect(at).toBeGreaterThan(10);
+    setTrackLang(n, 'them', 'en', at); await run(); const before = chunks().filter(s => s.lang === 'vi').reduce((a, s) => a + s.seconds, 0);
+    expect(before).toBeCloseTo(at, 1); expect(chunks().filter(s => s.lang === 'en').reduce((a, s) => a + s.seconds, 0)).toBeCloseTo(LEN - at, 1);
+  });
+  it('chỗ đổi nằm sát sau mép một đoạn 30 giây: cả đoạn đó dùng ngôn ngữ mới', async () => {
+    sys = voice(LEN, [[14, 28], [30.5, 58]], 2); mic = new Float32Array(LEN * RATE); voices = [{ ref: sys, prefix: 'e' }];
+    const at = turnStart(31.5); expect(at).toBeGreaterThan(30); expect(at).toBeLessThan(30.3); setTrackLang(n, 'them', 'en', at); await run();
+    expect(themLangs().slice(0, 2)).toEqual(['vi', 'en']);
+  });
+  describe('câu lặp mà bleed.ts chưa đo được mức lọt (người khác chỉ nói 1 giây)', () => {
+    const line = 'Phát hành vào thứ sáu tuần này';
+    beforeEach(() => {
+      sys = voice(LEN, [[2, 3]], 2); mic = hiss(mix(leak(sys, 0.4), voice(LEN, [[40, 42]], 1)));
+      vi.stubGlobal('fetch', vi.fn(async (_u: string, o: any) => { const v = new Int16Array(await o.body.get('file').slice(44).arrayBuffer()); const at = v.findIndex(x => Math.abs(x) > 600) / RATE; return new Response(JSON.stringify({ language: 'vi', segments: [{ start: at, end: at + 1, text: ' ' + (at > 5 ? 'Câu của Bạn.' : line) }] }), { status: 200 }); }));
+    });
+    it('chép lại cả file bỏ câu lặp, giữ câu của Bạn', async () => { await run(); expect(n.transcript.map((l: TranscriptLine) => [l[0], l[1]])).toEqual([[OTHER_SPEAKER, line], ['me', 'Câu của Bạn.']]); });
+    it('câu gốc là dòng người dùng đã sửa nên được giữ, không chép lại: câu lặp vẫn bị bỏ', async () => {
+      n.tsource = 'whisper-local'; n.whisper = { at: 1, live: true, lang: 'vi' }; n.whisperQueue = { redo: 'a-1', at: 1 }; n.transcript = [[OTHER_SPEAKER, line + '.', 2, 3, 1]] as any;
+      await run({ redo: true }); expect(n.transcript.map((l: TranscriptLine) => [l[0], l[1]])).toEqual([[OTHER_SPEAKER, line + '.'], ['me', 'Câu của Bạn.']]);
+    });
+  });
+  it('server tự chạy báo ngôn ngữ khác ngôn ngữ được gửi: ghi chú (và bản tóm tắt) theo ngôn ngữ server báo ở lời của Bạn, như bản ghi một kênh', async () => {
+    const real = fetch; vi.stubGlobal('fetch', async (u: string, o: any) => { const d = await (await real(u, o)).json(); return new Response(JSON.stringify({ ...d, language: d.segments[0]?.text.includes('v') ? 'english' : 'vietnamese' }), { status: 200 }); });
+    await run(); expect(new Set(sent.map(s => s.lang))).toEqual(new Set(['vi'])); expect(n.whisper.lang).toBe('en');
   });
   it('nút Chép lại bằng ngôn ngữ kia: áp dụng cho cả hai track và được nhớ', async () => {
     await run({ lang: 'en' }); expect(new Set(sent.map(s => s.lang))).toEqual(new Set(['en'])); expect([trackLang(n, 'me'), trackLang(n, 'them')]).toEqual(['en', 'en']); expect(n.whisper).toMatchObject({ lang: 'en', chosen: true });

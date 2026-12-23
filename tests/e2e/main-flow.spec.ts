@@ -49,7 +49,8 @@ test('Luồng chính: ghi micro + âm thanh máy → lời thoại whisper → t
   const errors: string[] = [];
   page.on('pageerror', e => errors.push(e.message));
   const external = watchExternal(page);
-  const whisper = await mockWhisper(page);
+  // Hai track, mỗi track một request (#287): "Người khác" trước, rồi "Bạn". Bạn nói câu đầu, người khác nói câu sau
+  const whisper = await mockWhisper(page, 1500, [[WHISPER_SEGMENTS[1]], [WHISPER_SEGMENTS[0]]]);
   const ollama = await mockOllama(page);
   await fakeDisplayAudio(page);
 
@@ -76,12 +77,13 @@ test('Luồng chính: ghi micro + âm thanh máy → lời thoại whisper → t
   await expect(enhancedTab(page)).toHaveAttribute('aria-selected', 'true', { timeout: 15_000 });
   await expect(bar).toHaveCount(0);
   expect(await page.evaluate(() => (window as any).__stages)).toEqual(['Creating transcript', 'Summarizing']);
-  expect(whisper).toEqual(['/inference']);
+  expect(whisper).toEqual(['/inference', '/inference']);
   expect(ollama).toEqual(['/api/chat']);
   await expectNoteContent(page);
 
   const saved = await noteOf(page, id);
   expect(saved.tsource).toBe('whisper-local');
+  expect(saved.transcript.map((l: any) => l[0])).toEqual(['me', 'spk2']);
   expect(saved.enhanced.summary).toBe(SUMMARY.tong_quan);
   expect(saved.audio && saved.audio.size).toBeGreaterThan(0);
   const title = saved.title as string;

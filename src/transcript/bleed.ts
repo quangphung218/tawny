@@ -23,6 +23,9 @@ const KEEP = hops(16);
 const WINDOW = hops(6), MIN_ACTIVE = hops(1.2), EVERY = 8;
 /** Hệ số tương quan (0–1) tối thiểu để coi là tiếng lọt */
 const MIN_CORR = 0.6;
+/** Micro có giống kênh máy không, xét riêng từng cửa sổ ngắn chừng này. Đo với giọng giả: tiếng lọt từ 0,51 trở lên, đeo tai nghe mà hai
+    người cùng nói thì tối đa 0,36 */
+const ALIKE_WINDOW = hops(2), ALIKE_CORR = 0.4;
 /** Tiếng vang trong phòng giảm chừng này mỗi bước (năng lượng) */
 const DECAY = 0.5;
 /** Micro phải to hơn mức lọt dự đoán chừng này lần (năng lượng) thì dải đó mới là tiếng người dùng */
@@ -79,6 +82,8 @@ export class Bleed {
   private base = 0;
   private mic: Row[] = []; private sys: Row[] = []; private active: boolean[] = [];
   private path: Path | null = null;
+  /** Của mọi bước từ đầu, không bỏ bớt: kênh máy có tiếng không, và micro có giống kênh máy không (thiếu: chưa đủ dữ liệu) */
+  private sounded: boolean[] = []; private alikeAt: (boolean | undefined)[] = [];
   /** every: số bước giữa hai lần tính lại mức lọt */
   constructor(private every = EVERY) {}
 
@@ -90,9 +95,25 @@ export class Bleed {
     const s = bands(sys); let sum = 0; for (const v of s) sum += v;
     const last = this.sys[this.sys.length - 1];
     if (last) for (let b = 0; b < BANDS; b++) s[b] = Math.max(s[b], last.e[b] * DECAY);
+    this.sounded.push(sum > ACTIVE); this.alikeAt.push(undefined);
     this.mic.push(row(bands(mic))); this.sys.push(row(s)); this.active.push(sum > ACTIVE);
     if (this.mic.length > KEEP * 1.5) { const cut = this.mic.length - KEEP; for (const a of [this.mic, this.sys, this.active]) a.splice(0, cut); this.base += cut; }
-    if ((this.base + this.mic.length) % this.every === 0) this.learn();
+    if ((this.base + this.mic.length) % this.every === 0) { this.learn(); this.compare(); }
+  }
+  /** Ghi lại micro có giống kênh máy không trong cửa sổ ngắn vừa qua. Một cửa sổ thấy giống là đủ */
+  private compare() {
+    const to = this.mic.length - MAX_LAG, from = Math.max(MAX_LAG, to - ALIKE_WINDOW); const idx: number[] = [];
+    for (let i = from; i < to; i++) if (this.active[i]) idx.push(i);
+    if (idx.length < MIN_ACTIVE) return;
+    let same = false; for (let d = -MAX_LAG; d <= MAX_LAG && !same; d++) same = this.alike(idx, d) >= ALIKE_CORR;
+    for (let i = from; i < to; i++) this.alikeAt[this.base + i] ||= same;
+  }
+  /** Tiếng của micro trong khoảng này (giây) có thể là tiếng lọt vào. Không, khi trong phần lớn khoảng đó kênh máy im hoặc micro nghe khác
+      hẳn kênh máy (đeo tai nghe). Chưa đủ dữ liệu thì coi là có thể. */
+  maybe(from: number, to: number): boolean {
+    const a = Math.max(0, Math.floor(from * SEG_RATE / HOP)), b = Math.min(this.sounded.length, Math.ceil(to * SEG_RATE / HOP)); let own = 0;
+    for (let i = a; i < b; i++) if (this.alikeAt[i] === false || !this.sounded.slice(Math.max(0, i - MAX_LAG), i + MAX_LAG + 1).includes(true)) own++;
+    return own * 2 <= b - a;
   }
 
   private learn() {
@@ -138,9 +159,9 @@ export class Bleed {
 const LEAK = 10;
 /** Nghe trước chừng này bước rồi mới kết luận khi đọc cả file */
 const AHEAD = hops(7);
-/** Chỗ phải tắt tiếng của từng track trong một file hai kênh: mỗi phần tử là một bước HOP mẫu, 1 là tắt tiếng. mic, sys: mẫu thứ i (16 kHz).
+/** Chỗ phải tắt tiếng của từng track trong một file hai kênh: mỗi phần tử là một bước HOP mẫu, 1 là tắt tiếng. echo: để hỏi maybe(). mic, sys: mẫu thứ i (16 kHz).
     Micro: tiếng của người khác lọt vào. Cả hai: phần kênh kia lẫn sang khi nén. Nhường luồng chính đều đặn, file có thể dài vài giờ. */
-export async function trackMutes(mic: (i: number) => number, sys: (i: number) => number, samples: number): Promise<Record<Track, Uint8Array>> {
+export async function trackMutes(mic: (i: number) => number, sys: (i: number) => number, samples: number): Promise<Record<Track, Uint8Array> & { echo: Bleed }> {
   const n = Math.ceil(samples / HOP); const me = new Uint8Array(n), them = new Uint8Array(n); const echo = new Bleed(32);
   const a = new Float32Array(HOP), b = new Float32Array(HOP); const quiet = new Uint8Array(n);
   for (let h = 0; h < n; h++) {
@@ -153,7 +174,7 @@ export async function trackMutes(mic: (i: number) => number, sys: (i: number) =>
     if (h % 2000 === 1999) await new Promise(r => setTimeout(r, 0));
   }
   for (let h = Math.max(0, n - AHEAD); h < n; h++) if (!echo.own(h)) me[h] = 1;
-  return { me: spare(me, quiet), them: spare(them) };
+  return { me: spare(me, quiet), them: spare(them), echo };
 }
 /** Bước cạnh một bước có tiếng thì không tắt tiếng, để không mất đầu và đuôi chữ. quiet: bước nhỏ tiếng, không tính là có tiếng */
 function spare(mute: Uint8Array, quiet?: Uint8Array): Uint8Array {
