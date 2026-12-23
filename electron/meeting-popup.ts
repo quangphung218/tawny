@@ -82,7 +82,7 @@ export function autoHideTimer(ms: number, onHide: () => void) {
 
 /* ---------- Cửa sổ ---------- */
 let win: BrowserWindow | null = null;
-interface PopupOpts { url: string; preload: string; placeFile: string; onTimeout: () => void; onCard?: (shown: boolean) => void }
+interface PopupOpts { url: string; preload: string; placeFile: string; onTimeout: (result: boolean) => void; onCard?: (shown: boolean) => void }
 let opts: PopupOpts | null = null;
 let loaded = false;
 let view: PopupView | null = null;
@@ -99,7 +99,7 @@ let sheet: Rect = { x: PAD.x, y: PAD.top, width: SHEET_W, height: 132 };
 const CRASH_MS = 10_000;
 let crashedAt = -Infinity;
 let drag: { win: Rect; x: number; y: number } | null = null;
-const timedOut = () => { hidePopup(); opts?.onTimeout(); };
+const timedOut = () => { const result = view?.kind === 'after'; hidePopup(); opts?.onTimeout(result); };
 const cardTimer = autoHideTimer(AUTO_HIDE_MS, timedOut);
 const resultTimer = autoHideTimer(RESULT_MS, timedOut);
 const stopTimers = () => { cardTimer.stop(); resultTimer.stop(); };

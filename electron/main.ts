@@ -659,17 +659,19 @@ function setupPopup() {
     url: DEV_URL ? new URL('popup.html', DEV_URL).toString() : `${APP_ORIGIN}/popup.html`,
     preload: path.join(import.meta.dirname, 'popup-preload.js'),
     placeFile: path.join(app.getPath('userData'), 'popup-place.json'),
-    onTimeout: () => act('timeout'),
+    // Kết quả tự ẩn không phải là câu trả lời cho thông báo hỏi ghi đang chờ của cuộc họp sau
+    onTimeout: result => act(result ? 'later' : 'timeout'),
     onCard: on => cardDismissKey.sync(on, recordShortcut ? recordShortcut.state().accelerator : null),
   });
   // Chỉ cửa sổ chính được hiện/ẩn popup (isAppUrl đã loại popup.html, so thêm webContents cho chắc)
   const fromMain = (e: Electron.IpcMainEvent) => isAppUrl(e.senderFrame?.url || '') && !isPopupSender(e.sender);
-  ipcMain.on('tawny:popup-show', (e, view: unknown) => { if (fromMain(e)) { closeMeetingNotice(); showPopup(view); } });
+  ipcMain.on('tawny:popup-show', (e, view: unknown) => { if (!fromMain(e)) return; if ((view as { kind?: unknown } | null)?.kind !== 'after') closeMeetingNotice(); showPopup(view); });
   ipcMain.on('tawny:popup-live', (e, v: unknown) => { if (fromMain(e)) popupLive(v); });
   ipcMain.on('tawny:popup-lines', (e, v: unknown) => { if (fromMain(e)) popupLines(v); });
-  ipcMain.on('tawny:popup-notice', (e, n: unknown) => { if (fromMain(e)) { if (popupCardShown()) hidePopup(); showMeetingNotice(n, { act, open: showMainWindow }); } });
+  // null: chỉ gỡ thông báo hỏi ghi, cửa sổ nổi giữ nguyên
+  ipcMain.on('tawny:popup-notice', (e, n: unknown) => { if (!fromMain(e)) return; if (n === null) { closeMeetingNotice(); return; } if (popupCardShown()) hidePopup(); showMeetingNotice(n, { act, open: showMainWindow }); });
   ipcMain.on('tawny:popup-main', e => { if (fromMain(e)) showMainWindow(); });
-  ipcMain.on('tawny:popup-hide', e => { if (fromMain(e)) { closeMeetingNotice(); hidePopup(); } });
+  ipcMain.on('tawny:popup-hide', e => { if (fromMain(e)) hidePopup(); });
   // Tin từ trang popup: chỉ nhận từ đúng webContents của popup
   ipcMain.on('tawny:popup-size', (e, r: unknown) => { if (isPopupSender(e.sender)) popupResize(r); });
   ipcMain.on('tawny:popup-drag', (e, d: unknown) => { if (isPopupSender(e.sender)) popupDrag(d); });

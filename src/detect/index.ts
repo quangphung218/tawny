@@ -238,7 +238,7 @@ export const DETECT_APPS = ['Zoom', 'Google Meet', 'Microsoft Teams'];
     end: app họp đã nhả micro, đang hỏi "Cuộc họp đã kết thúc?". next: cuộc họp mới bắt đầu trong lúc hỏi { from, apps }.
     kept: ghi chú đang ghi mà người dùng đã chọn Ghi tiếp khi chưa vào cuộc họp khác.
     skip: lúc Bỏ qua thẻ theo lịch khi chưa vào họp. */
-export const det: Record<string, any> = { card: null, seen: new Set(), auto: new Set(), loose: new Set(), calAt: new Map(), skip: new Map(), next: null, kept: '', endTimer: null, popup: false, hold: false, forced: false, end: '' };
+export const det: Record<string, any> = { card: null, seen: new Set(), auto: new Set(), loose: new Set(), calAt: new Map(), skip: new Map(), next: null, kept: '', endTimer: null, popup: false, notice: false, hold: false, forced: false, end: '' };
 /* Cuộc họp đã Bỏ qua (hoặc Esc) được lưu theo ngày, tải lại trang không nhắc lại. */
 export function detectDismissed() { const d = detectCfg(); const today = todayISO(); if (!d.dismissed || d.dismissed.date !== today) d.dismissed = { date: today, ids: [] }; return d.dismissed; }
 function nowMin() { return nowMinutes(); }
@@ -272,7 +272,7 @@ export function initDetect() {
   if (!floating()) return;
   initCompanion();
   // Trang vừa tải lại (sau crash): cửa sổ nổi của lần trước không còn bản ghi nào. Lần vẽ đầu đã hiện thẻ mới thì để nguyên
-  if (!det.popup) bridge()?.popup?.hide();
+  if (!det.popup) { bridge()?.popup?.notify(null); bridge()?.popup?.hide(); }
   setInterval(detectCheck, 15_000);
 }
 
@@ -298,11 +298,14 @@ function showCard(forceCard = false) {
   const n = c.noteId ? noteById(c.noteId) : null; const app = c.app || n?.meetApp || '';
   api.onAction(popupAction); det.popup = true;
   if (forceCard) det.forced = true;
-  if (!cardFloats()) { api.notify({ title: cardTitle(c, n), body: t('popup.ask.title'), record: t('popup.record'), dismiss: t('popup.dismiss') }); return; }
+  det.notice = !cardFloats();
+  if (det.notice) { api.notify({ title: cardTitle(c, n), body: t('popup.ask.title'), record: t('popup.record'), dismiss: t('popup.dismiss') }); return; }
   // Đã chọn Luôn ghi mà vẫn phải hỏi (đang có hộp thoại mở): không mời chọn lại
   api.show({ kind: 'card', app, title: n?.title || '', always: !!app && !BROWSERS.has(app) && meetChoice(app) !== 'always', theme: theme() });
 }
-function hidePopup() { if (!det.popup) return; det.popup = false; bridge()?.popup?.hide(); }
+function hidePopup() { closeNotice(); if (!det.popup) return; det.popup = false; bridge()?.popup?.hide(); }
+/** Gỡ thông báo macOS đang hỏi ghi. Tách khỏi hide(): cửa sổ nổi có thể đang hiện kết quả của cuộc họp trước */
+function closeNotice() { if (!det.notice) return; det.notice = false; bridge()?.popup?.notify(null); }
 
 /** Nút trên cửa sổ nổi và trên thông báo macOS. timeout: thẻ tự ẩn sau 10 giây, không tính là Bỏ qua. */
 export function popupAction(a: PopupAction) {
@@ -315,7 +318,7 @@ export function popupAction(a: PopupAction) {
     case 'fallback': if (det.card) showCard(true); break;
     case 'dismiss': dismissDetect(); break;
     // App đang đặt Luôn ghi mà phải hỏi vì có hộp thoại mở: hết giờ thì ghi, hộp còn mở thì hiện lại thẻ
-    case 'timeout': if (!det.card) companionAction(a); else if (!alwaysNow(det.card)) closeDetect(); else if (!autoRecord(det.card)) showCard(); break;
+    case 'timeout': if (!det.card) break; if (!alwaysNow(det.card)) closeDetect(); else if (!autoRecord(det.card)) showCard(); break;
     // Luôn ghi: đặt cho app rồi ghi cuộc họp này
     case 'always': { const c = det.card; const app = c && (c.app || noteById(c.noteId)?.meetApp); if (app) { setMeetChoice(app, a); if (settingsHome()) render(); } popupAction('rec'); break; }
     case 'keep': keepRecording(); break;
@@ -353,7 +356,7 @@ export function renderDetect() {
   if (det.card?.kind === 'cal' && !noteById(det.card.noteId)) det.card = null;
   syncCompanion();
   const c = det.card;
-  if (!c && !det.hold && !comp.on) hidePopup();
+  if (!c && !det.hold) { if (comp.on) closeNotice(); else hidePopup(); }
   // Bản desktop: cửa sổ nổi là chỗ duy nhất hiện thẻ, thẻ không che nội dung trang
   if (floating()) { if (root.firstElementChild) morph(root, ''); document.body.classList.remove('has-detect'); return; }
   // Đang xử lý ghi chú khác: tạm ẩn thẻ, giữ thẻ để hiện lại sau

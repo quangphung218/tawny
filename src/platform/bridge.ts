@@ -309,8 +309,9 @@ export interface TawnyBridge {
     show(view: PopupView): void;
     live(v: PopupLive): void;
     lines?(v: PopupLine[]): void;
-    /** Thông báo macOS với nút Ghi lại, Bỏ qua */
-    notify(n: PopupNotice): void;
+    /** Thông báo macOS với nút Ghi lại, Bỏ qua; null là gỡ */
+    notify(n: PopupNotice | null): void;
+    /** Ẩn cửa sổ nổi, không gỡ thông báo */
     hide(): void;
     /** Hiện cửa sổ chính: bước ghi cần người dùng */
     openMain(): void;

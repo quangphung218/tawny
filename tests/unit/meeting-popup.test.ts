@@ -142,13 +142,13 @@ describe('cửa sổ', () => {
 
   it('thẻ tự ẩn sau 10 giây; phím tắt của thẻ chỉ mở khi thẻ chờ trả lời', () => {
     showPopup(CARD); expect(popupCardShown()).toBe(true); ready(); vi.advanceTimersByTime(AUTO_HIDE_MS - 1); expect(timeout).not.toHaveBeenCalled();
-    vi.advanceTimersByTime(1); expect(timeout).toHaveBeenCalledTimes(1); expect(popupCardShown()).toBe(false);
+    vi.advanceTimersByTime(1); expect(timeout.mock.calls).toEqual([[false]]); expect(popupCardShown()).toBe(false);
     showPopup(CARD); popupHold(); showPopup(BAR); showPopup(CARD); hidePopup(); expect(cards).toEqual([true, false, true, false, true, false]);
   });
 
   it('kết quả ở lại 20 giây, rê chuột thì ở lại; đang ghi, đang viết và lỗi thì không tự ẩn', () => {
     showPopup(DONE); ready(); vi.advanceTimersByTime(RESULT_MS - 1); popupHover(true); vi.advanceTimersByTime(60_000); expect(timeout).not.toHaveBeenCalled();
-    popupHover(false); vi.advanceTimersByTime(RESULT_MS); expect(timeout).toHaveBeenCalledTimes(1);
+    popupHover(false); vi.advanceTimersByTime(RESULT_MS); expect(timeout.mock.calls).toEqual([[true]]);
     for (const v of [BAR, { ...DONE, state: 'busy' }, { ...DONE, state: 'failed' }]) { showPopup(v); popupResize(SHEET); vi.advanceTimersByTime(600_000); }
     expect(timeout).toHaveBeenCalledTimes(1);
   });

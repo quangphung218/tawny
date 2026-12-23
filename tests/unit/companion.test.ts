@@ -26,7 +26,7 @@ vi.mock('../../src/data/audio-db', async () => ({ AudioDB: (await import('./help
 vi.mock('../../src/transcript/whisper', async orig => ({ ...(await orig<any>()), whisperTranscribe: h.whisper, whisperRunning: (id: string) => h.running === id }));
 
 let view: PopupView | null = null; let shown: PopupView[] = []; let lives: PopupLive[] = []; let lines: PopupLine[][] = []; let act: (a: PopupAction) => void = () => {};
-const openMain = vi.fn(); const hide = vi.fn(() => { view = null; }); const systemNote = vi.fn();
+const openMain = vi.fn(); const hide = vi.fn(() => { view = null; }); const systemNote = vi.fn(); const notice = vi.fn();
 const tick = (ms = 20) => vi.advanceTimersByTimeAsync(ms);
 const after = () => (view?.kind === 'after' ? view : null);
 
@@ -45,12 +45,12 @@ beforeEach(async () => {
   Object.assign(proc, { noteId: null, stage: '', detail: '' });
   if (comp.timer) clearInterval(comp.timer); if (comp.blur) clearTimeout(comp.blur);
   Object.assign(comp, { front: true, hidden: '', on: false, app: { id: '', name: '' }, after: null, last: null, timer: null, blur: null });
-  Object.assign(det, { card: null, seen: new Set(), auto: new Set(), loose: new Set(), calAt: new Map(), skip: new Map(), next: null, endTimer: null, popup: false, hold: false, forced: false, end: '' });
+  Object.assign(det, { card: null, seen: new Set(), auto: new Set(), loose: new Set(), calAt: new Map(), skip: new Map(), next: null, endTimer: null, popup: false, notice: false, hold: false, forced: false, end: '' });
   Object.assign(meet, { on: false, status: 'off', apps: new Set(), left: new Map() });
   installMedia({ 'default': 0.05 }); await listMics();
-  view = null; shown = []; lives = []; lines = []; openMain.mockClear(); hide.mockClear(); systemNote.mockClear(); h.whisper.mockClear(); h.running = '';
+  view = null; shown = []; lives = []; lines = []; openMain.mockClear(); hide.mockClear(); systemNote.mockClear(); notice.mockClear(); h.whisper.mockClear(); h.running = '';
   (window as any).tawny = { platform: 'darwin', notify: systemNote, popup: {
-    show: (v: PopupView) => { view = v; shown.push(v); }, hide, live: (v: PopupLive) => lives.push(v), lines: (v: PopupLine[]) => lines.push(v), notify() {}, openMain, onAction: (cb: typeof act) => { act = cb; },
+    show: (v: PopupView) => { view = v; shown.push(v); }, hide, live: (v: PopupLive) => lives.push(v), lines: (v: PopupLine[]) => lines.push(v), notify: notice, openMain, onAction: (cb: typeof act) => { act = cb; },
   } };
 });
 afterEach(async () => {
@@ -155,9 +155,23 @@ describe('sau khi dừng ghi (check 9, 10)', () => {
     const n = await stopped(); setFront('front'); expect(view).toBeNull(); expect(companionDone(n, 'transcript')).toBe(false); setFront('hidden'); expect(view).toBeNull();
   });
   it('hết 20 giây thì ẩn; lỗi thì ở lại; mở lại được từ menu biểu tượng', async () => {
-    const n = await stopped(); notifyDone(n, 'transcript'); act('timeout'); expect(view).toBeNull(); expect(trayCompanion().last).toBe('transcript');
+    const n = await stopped(); notifyDone(n, 'transcript'); act('later'); expect(view).toBeNull(); expect(trayCompanion().last).toBe('transcript');
     act('open'); expect(location.hash).toBe('#/note/' + n.id); expect(trayCompanion().last).toBe('');
     const m = await stopped(); notifyDone(m, 'summaryFail'); act('timeout'); expect(after()?.state).toBe('failed');
+  });
+  it('đã về cửa sổ chính thì kết quả không hiện lại khi rời đi, kể cả lỗi; menu biểu tượng vẫn mở lại được', async () => {
+    for (const kind of ['transcript', 'summaryFail'] as const) { const n = await stopped(); notifyDone(n, kind); expect(after()).toBeTruthy(); setFront('front'); await tick(60_000); shown = []; setFront('hidden'); await tick(5000); expect(shown).toHaveLength(0); expect(trayCompanion().last).not.toBe(''); }
+  });
+  it('về cửa sổ chính khi đang viết rồi huỷ ở đó: rời đi không báo gì; còn đang viết thì hiện tiếp', async () => {
+    const n = await stopped(); proc.noteId = n.id; await tick(600); setFront('front'); await tick(5000); setFront('hidden'); expect(after()?.state).toBe('busy');
+    setFront('front'); proc.noteId = null; await tick(3000); shown = []; setFront('hidden'); await tick(5000); expect(shown).toHaveLength(0);
+  });
+  it('chép lời lỗi khi đã có phần đầu của lời thoại: chỉ nói bản ghi đã lưu; không ai báo thì không nói lời thoại đã sẵn sàng', async () => {
+    const n = await stopped(); notifyDone(n, 'transcriptFail'); await tick(100); expect(after()).toMatchObject({ state: 'failed', kept: 'audio' });
+    act('later'); const m = await stopped(); m.tsource = 'whisper-pending'; await tick(4000); expect(after()).toMatchObject({ state: 'saved', kept: 'audio' });
+  });
+  it('bản ghi không có lời nói: nói đúng lý do, không mời Thử lại', async () => {
+    const n = await stopped(''); n.noSpeech = n.audio.id; notifyDone(n, 'transcriptFail'); expect(after()).toMatchObject({ state: 'saved', line: 'No speech found in this recording' }); expect(comp.after?.redo).toBe('');
   });
   it('xoá ghi chú khi đang hiện kết quả: ẩn', async () => { const n = await stopped(); notifyDone(n, 'transcript'); state.notes = state.notes.filter(x => x.id !== n.id); syncCompanion(); expect(view).toBeNull(); });
   it('vẽ lại nhiều lần khi đang hiện kết quả: cửa sổ không bị ẩn', async () => { const n = await stopped(); notifyDone(n, 'transcript'); hide.mockClear(); render(); render(); await tick(1000); expect(hide).not.toHaveBeenCalled(); expect(after()?.state).toBe('transcript'); });
@@ -168,6 +182,13 @@ describe('sau khi dừng ghi (check 9, 10)', () => {
   });
   it('thẻ hỏi ghi đang hiện: bước viết của ghi chú trước xong thì không thay thẻ', async () => {
     const n = await stopped(); proc.noteId = n.id; await tick(600); onMicApps(['Zoom']); await tick(100); expect(view?.kind).toBe('card'); proc.noteId = null; await tick(4000); expect(view?.kind).toBe('card');
+  });
+  it('thông báo macOS đang hỏi cuộc họp sau: kết quả của cuộc họp trước tới, tự ẩn hay bị ẩn đều không gỡ thông báo; thẻ hết việc thì gỡ', async () => {
+    for (const end of [() => act('later'), () => setFront('front')]) {
+      det.card = null; onMicApps([]); detectCfg().popup = false; const n = await stopped(); proc.noteId = n.id; await tick(600); det.card = { kind: 'app', app: 'Zoom' }; det.notice = true; notice.mockClear();
+      proc.noteId = null; notifyDone(n, 'transcript'); expect(after()?.state).toBe('transcript'); end(); expect(view).toBeNull(); render(); expect(det.card).toMatchObject({ app: 'Zoom' }); expect(notice).not.toHaveBeenCalled(); setFront('hidden');
+    }
+    const n = await stopped(); await tick(4000); expect(n && after()?.state).toBe('transcript'); det.card = { kind: 'app', app: 'Zoom' }; det.notice = true; act('dismiss'); expect(notice).toHaveBeenCalledWith(null); expect(after()?.state).toBe('transcript');
   });
   it('hỏi bằng thông báo macOS: kết quả đang hiện không bị mất, nút của nó vẫn chạy', async () => {
     const n = await stopped(); notifyDone(n, 'transcript'); hide.mockClear(); detectCfg().popup = false; onMicApps(['Zoom']); await tick(600); expect(hide).not.toHaveBeenCalled(); expect(after()?.state).toBe('transcript'); act('later'); expect(view).toBeNull();

@@ -13,6 +13,7 @@ import { type AfterState, bridge, type PopupLine, type PopupView, type TrayCompa
 import { proc } from '../processing';
 import { media, recLevels } from '../recording/capture';
 import { go } from '../router';
+import { t } from '../i18n';
 import { liveTailBusy } from '../transcript/live';
 import { whisperRunning, whisperTranscribe } from '../transcript/whisper';
 import { cardFloats, det, popupAction } from './index';
@@ -78,9 +79,15 @@ function wanted(): PopupView | null {
 export function syncCompanion() {
   const p = api(); if (!p) return;
   if (rec.active) comp.after = null; else if (comp.after && !noteById(comp.after.id)) comp.after = null;
+  // Người dùng đã về cửa sổ chính: kết quả coi như đã xem, rời đi lần sau không hiện lại
+  if (comp.front && comp.after && comp.after.state !== 'busy') comp.after = null;
   if (!rec.active && asking()) { quiet(); comp.on = false; return; }
   const v = wanted();
-  if (!v) { quiet(); if (comp.on) { comp.on = false; det.popup = false; p.hide(); } return; }
+  if (!v) {
+    // Đang viết mà cửa sổ chính ở trước: vẫn theo dõi, việc xong hay bị huỷ ở đó thì bỏ
+    if (comp.after) every(500); else quiet();
+    if (comp.on) { comp.on = false; det.popup = false; p.hide(); } return;
+  }
   const key = JSON.stringify(v);
   if (!comp.on) { comp.on = true; det.popup = true; comp.view = comp.live = comp.lines = ''; comp.voices = new Voices(); comp.heard = 0; }
   if (key !== comp.view) { comp.view = key; p.onAction(popupAction); p.show(v); }
@@ -127,22 +134,26 @@ function settle() {
   if (!a.step && proc.noteId === a.id && n.transcript.length && !liveTailBusy(a.id) && !whisperRunning(a.id)) a.step = 1;
   a.idle = working(a.id) ? 0 : a.idle + 1;
   // Hộp Xem lại đang mở ở cửa sổ chính, hay không còn bước nào mà không ai báo (chờ model, tự tóm tắt đang tắt)
-  if (a.idle && (ui.reviewing?.id === a.id || a.idle * 500 >= SETTLE_MS)) finish(a, n, n.transcript.length ? 'transcript' : 'saved');
+  if (a.idle && (ui.reviewing?.id === a.id || a.idle * 500 >= SETTLE_MS)) finish(a, n, whole(n) ? 'transcript' : 'saved');
 }
+/** Lời thoại đủ cả bản ghi. whisper-pending: chép trực tiếp dừng giữa chừng, mới có phần đầu */
+const whole = (n: Note) => n.transcript.length > 0 && n.tsource !== 'whisper-pending';
 function finish(a: After, n: Note, s: AfterState, redo: After['redo'] = '') {
-  a.state = s; a.redo = redo; a.step = s === 'notes' ? 2 : s === 'transcript' ? 1 : a.step;
-  a.line = s === 'notes' ? firstLine(n.enhanced?.summary) : ''; a.kept = '';
+  a.state = s; a.redo = redo; a.step = s === 'notes' || s === 'transcript' ? 2 : a.step;
+  a.line = s === 'notes' ? firstLine(n.enhanced?.summary) : s === 'saved' && n.audio && n.noSpeech === n.audio.id ? t('editor.t.noSpeech') : ''; a.kept = '';
   comp.last = { id: a.id, state: s, redo };
   // Chỉ nói "đã lưu" khi ghi chú đã ở trên đĩa
-  if (s === 'failed' || s === 'saved') void saved().then(ok => { if (ok && n.audio && comp.after === a && a.state === s) { a.kept = n.transcript.length ? 'all' : 'audio'; syncCompanion(); } });
+  if (s === 'failed' || s === 'saved') void saved().then(ok => { if (ok && n.audio && comp.after === a && a.state === s) { a.kept = redo !== 'transcript' && whole(n) ? 'all' : 'audio'; syncCompanion(); } });
 }
 const firstLine = (s?: string) => (s || '').split('\n').map(x => x.trim()).find(Boolean) || '';
 
 /** notifyDone gọi trước khi gửi thông báo macOS. Trả true khi cửa sổ nổi hiện kết quả này */
 export function companionDone(n: Note, kind: DoneKind): boolean {
   // Tóm tắt nhanh khi chưa có AI (enhanceLocal) không phải biên bản do AI viết
-  const s: AfterState = kind === 'summary' ? (isLocalSummary(n.enhanced) ? 'transcript' : 'notes') : kind === 'transcript' ? 'transcript' : 'failed';
-  const redo = kind === 'summaryFail' ? 'summary' : kind === 'transcriptFail' ? 'transcript' : '';
+  let s: AfterState = kind === 'summary' ? (isLocalSummary(n.enhanced) ? 'transcript' : 'notes') : kind === 'transcript' ? 'transcript' : 'failed';
+  // Bản ghi không có lời nói: chép lại cùng file cũng cho cùng kết quả, nên không mời Thử lại
+  if (kind === 'transcriptFail' && n.audio && n.noSpeech === n.audio.id) s = 'saved';
+  const redo = s === 'saved' ? '' : kind === 'summaryFail' ? 'summary' : kind === 'transcriptFail' ? 'transcript' : '';
   comp.last = { id: n.id, state: s, redo };
   const a = comp.after; if (!a || a.id !== n.id || rec.active || !api()) return false;
   // Người dùng đang ở cửa sổ chính thì thấy kết quả ở đó; đang có thẻ hỏi ghi cuộc họp sau thì để thông báo macOS báo
@@ -174,7 +185,6 @@ export function companionAction(a: string): boolean {
     case 'hide': if (rec.active) comp.hidden = rec.noteId || ''; else comp.after = null; break;
     case 'show': comp.hidden = ''; break;
     case 'later': comp.after = null; break;
-    case 'timeout': if (!done || done.state === 'busy' || done.state === 'failed') return false; comp.after = null; break;
     case 'open': { const id = done?.id || comp.last?.id; if (id) openResult(id); return true; }
     case 'retry': { const r = done?.redo ? done : comp.last; if (r) retry(r.id, r.redo); return true; }
     default: return false;

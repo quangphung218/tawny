@@ -351,7 +351,7 @@ contextBridge.exposeInMainWorld('tawny', {
   // PDF của trang chia sẻ (#158, electron/share-pdf.ts): nhận HTML tự chứa, trả byte của file PDF
   sharePdf: (html: string): Promise<Uint8Array> => ipcRenderer.invoke('tawny:share-pdf', html),
   // Cửa sổ nổi đi cùng cuộc họp (electron/meeting-popup.ts): show hiện nội dung mà không lấy focus, live gửi đồng hồ và mức âm,
-  // lines gửi lời thoại đã chép, notify hiện thông báo macOS thay cho thẻ, hide ẩn cả hai; onAction nhận nút bấm
+  // lines gửi lời thoại đã chép, notify hiện thông báo macOS thay cho thẻ (null là gỡ), hide ẩn cửa sổ; onAction nhận nút bấm
   popup: {
     show(view: unknown) { ipcRenderer.send('tawny:popup-show', view); },
     live(v: unknown) { ipcRenderer.send('tawny:popup-live', v); },

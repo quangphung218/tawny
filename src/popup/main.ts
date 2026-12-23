@@ -72,7 +72,7 @@ function afterHtml(c: After, size: Size) {
     case 'busy': return box('is-after', t('popup.after.busy'), esc(c.title), steps, '');
     case 'notes': return box('is-after', t('popup.after.notes'), esc(c.line || c.title), steps, open(true) + later);
     case 'transcript': return box('is-after', t('popup.after.transcript'), esc(c.title), steps, open(true) + later);
-    case 'saved': return box('is-after', esc(c.title), kept, '', open(true) + later);
+    case 'saved': return box('is-after', esc(c.title), esc(c.line) || kept, '', open(true) + later);
     default: return box('is-after is-failed', t('popup.after.failed'), kept || esc(c.title), steps, btn('retry', t('popup.after.retry'), 'btn-primary', 'refresh') + open(false));
   }
 }
