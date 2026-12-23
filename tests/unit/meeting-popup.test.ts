@@ -81,6 +81,8 @@ describe('cửa sổ', () => {
   const drop = (x: number, y: number) => { const b = fake.win.getBounds(); popupDrag({ phase: 'start', x: 100, y: 100 }); popupDrag({ phase: 'move', x: 110, y: 110 }); popupDrag({ phase: 'end', x: 100 + x - b.x - SHEET.x, y: 100 + y - b.y - SHEET.y }); };
   /** Ghi file là việc thật, không theo đồng hồ giả */
   const io = async () => { for (let i = 0; i < 20; i++) await new Promise(r => setImmediate(r)); };
+  /** Chờ tới khi đúng (máy CI đọc, ghi file chậm hơn); hết 5 giây thì để expect sau đó báo đỏ */
+  const until = async (ok: () => boolean) => { const end = performance.now() + 5000; while (!ok() && performance.now() < end) await io(); };
   beforeEach(async () => {
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'] }); cards.length = 0; timeout.mockClear(); fake.all = [fake.main, fake.ext]; fake.cursor = 0; fake.sent.length = 0;
     M.destroyPopup(); setupMeetingPopup({ url: 'x', preload: 'x', placeFile, onTimeout: timeout, onCard: on => cards.push(on) }); await M.forgetPopupPlace();
@@ -110,12 +112,13 @@ describe('cửa sổ', () => {
   it('kéo tới góc dưới trái màn hình hai: hút vào góc, nhớ qua lần mở sau; rút màn hình thì sang màn còn lại, cắm lại thì về (check 7)', async () => {
     showPopup(BAR); ready(); drop(1500, 560); expect(fake.win.getBounds()).toEqual(at(fake.ext, 'bl'));
     expect(fake.sent.filter(x => x[0] === 'tawny:popup-place').at(-1)![1].corner).toBe('bl');
-    await io(); expect(JSON.parse(readFileSync(placeFile, 'utf8'))).toMatchObject({ corner: 'bl', id: 2, label: 'DELL' });
+    await until(() => existsSync(placeFile) && readFileSync(placeFile, 'utf8').endsWith('}')); expect(JSON.parse(readFileSync(placeFile, 'utf8'))).toMatchObject({ corner: 'bl', id: 2, label: 'DELL' });
     fake.all = [fake.main]; fake.on['display-removed'](); expect(fake.win.getBounds()).toEqual(at(fake.main, 'bl'));
     fake.all = [fake.main, { ...fake.ext, id: 7 }]; fake.on['display-added'](); expect(fake.win.getBounds()).toEqual(at(fake.ext, 'bl'));
     // Mở lại app: module mới đọc file
     M.destroyPopup(); vi.resetModules(); const again = await import('../../electron/meeting-popup');
-    again.setupMeetingPopup({ url: 'x', preload: 'x', placeFile, onTimeout() {} }); await io(); again.showPopup(BAR); expect(fake.win.getBounds()).toEqual(at(fake.ext, 'bl')); again.destroyPopup();
+    again.setupMeetingPopup({ url: 'x', preload: 'x', placeFile, onTimeout() {} }); again.showPopup(BAR);
+    await until(() => fake.win.getBounds().x === at(fake.ext, 'bl').x); expect(fake.win.getBounds()).toEqual(at(fake.ext, 'bl')); again.destroyPopup();
   });
 
   it('kéo rồi Xoá toàn bộ dữ liệu ngay: không để lại file vị trí', async () => {
