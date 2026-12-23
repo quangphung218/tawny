@@ -239,18 +239,28 @@ Dòng dưới câu thông báo ghi chất lượng, bộ nhớ, bộ chép lời
 
 ### Trong lúc ghi
 
-![Ghi chú đang ghi: đồng hồ, Tạm dừng, Đánh dấu, Chụp màn hình và lời thoại trực tiếp](media/vi-recording.png)
+![Màn đang ghi: các câu trước, hàng chấm có con cú, câu mới nhất cỡ lớn và Ghi chú của tôi](media/vi-recording.png)
+
+Màn đang ghi có các phần sau:
+
+- Hàng chấm là tiếng nói. Nhãn trên hàng chấm cho biết ai đang nói: **Bạn đang nói** hoặc **Người khác đang nói**. Nhãn đổi trước khi có chữ.
+- Chữ lớn là câu mới nhất. Các câu trước nằm trên hàng chấm.
+- **Ghi chú của tôi** nằm bên phải. Gõ ý chính vào đó trong lúc nghe. Để đổi độ rộng, kéo mép trái. App nhớ độ rộng này.
+- Cửa sổ hẹp có hai tab **Lời thoại** và **Ghi chú của tôi**.
+
+Để đọc lại cả lời thoại, cuộn lên, hoặc nhấn Page Up hay ↑. Khi có câu mới, chỗ bạn đang đọc không dời. Để quay về, bấm **Về câu đang nói**, nhấn Esc, hoặc cuộn tới cuối. Trỏ vào một câu để đánh dấu hoặc sao chép câu đó.
+
+Để điều khiển bản ghi:
 
 - Chấm đỏ và đồng hồ cho biết app đang ghi.
 - **Dừng ghi** là nút đỏ ở đầu phải thanh ghi âm.
 - Nếu bạn và người khác nói hai thứ tiếng, bấm **+** rồi mở **Ngôn ngữ của bạn** hoặc **Ngôn ngữ của người khác**. Chọn **Tiếng Việt** hoặc **Tiếng Anh**. Thay đổi có tác dụng từ câu đang nói. Hai mục này chỉ có khi app ghi cả hai bên.
-- **Bạn** và **Người khác**: mức âm của từng bên. Nếu **Người khác** không có tiếng trong 1 phút, app nhắc một lần. Khi đó, kiểm tra loa hoặc app họp.
+- Nếu bên kia không có tiếng trong 1 phút, app nhắc một lần. Khi đó, kiểm tra loa hoặc app họp.
 - **Chỉ ghi giọng bạn**: app không thu được giọng người khác. Nếu có nút **Bật**, bấm nút đó. App đổi nguồn thu và mở mục quyền nếu cần. Thay đổi có tác dụng từ bản ghi sau.
 - Nếu âm thanh máy bị ngắt giữa chừng, app vẫn ghi tiếp từ micro.
 - Nút tạm dừng: ngừng ghi một lúc, bấm lần nữa để ghi tiếp.
-- **Đánh dấu** (phím M): đánh dấu khoảnh khắc quan trọng để nghe lại sau. Dấu hiện trên ô ghi chú, ví dụ "Đánh dấu lúc 00:03".
+- Nút ngôi sao (phím M): đánh dấu khoảnh khắc quan trọng để nghe lại sau. Dấu hiện trên ô ghi chú, ví dụ "Đánh dấu lúc 00:03".
 - Nút **+**: chụp màn hình hoặc quay màn hình.
-- Gõ ý chính vào ô ghi chú ("Gõ vài ý chính trong lúc họp…").
 - Lúc đang ghi, app ẩn **Hỏi về cuộc họp**, **Xuất file**, **Mẫu** và **Tóm tắt cuộc họp**. Dừng ghi là các nút này hiện lại.
 - Bản desktop: lời thoại hiện dần trong lúc họp, vài giây sau mỗi câu. Nếu người nói liền không nghỉ, app chép từng phần, khoảng 6–8 giây một lần.
 - Rời sang màn khác vẫn ghi tiếp. Thanh "Đang ghi" ở dưới có nút **Quay lại** và **Dừng**.
@@ -302,7 +312,7 @@ Mức im lặng mặc định là 15 phút. Nếu máy đang để 10 phút (m�
 
 Mức im lặng và giới hạn 3 giờ đều đổi hay tắt được. Vào **Cài đặt** › **Nâng cao** › **Hành vi ghi**. Bạn luôn dừng ghi được bằng **Dừng ghi** trong app hoặc trên menubar.
 
-Micro có thể gửi im lặng tuyệt đối trong lúc ghi. Ví dụ: cấp quyền micro nhầm app, giao diện âm thanh bị tắt tiếng, micro USB rớt mà không ngắt. Khi đó, trong 3 giây app hiện cảnh báo "Micro đang gửi im lặng tuyệt đối". Cảnh báo hiện ở đầu khung lời thoại. Nếu bạn đang ở màn khác, cảnh báo hiện ngay trên thanh ghi.
+Micro có thể gửi im lặng tuyệt đối trong lúc ghi. Ví dụ: cấp quyền micro nhầm app, giao diện âm thanh bị tắt tiếng, micro USB rớt mà không ngắt. Khi đó, trong 3 giây app hiện cảnh báo "Micro đang gửi im lặng tuyệt đối". Cảnh báo hiện dưới tên ghi chú. Nếu bạn đang ở màn khác, cảnh báo hiện ngay trên thanh ghi.
 
 Các nút trên cảnh báo:
 
@@ -311,7 +321,7 @@ Các nút trên cảnh báo:
 
 Nếu micro gần như không có tiếng hơn một phút, app nhắc nhẹ. App vẫn ghi tiếp. Khi có tiếng lại, cảnh báo tự ẩn.
 
-![Cảnh báo micro im lặng ở đầu khung lời thoại khi đang ghi](media/vi-mic-warning.png)
+![Cảnh báo micro im lặng dưới tên ghi chú khi đang ghi](media/vi-mic-warning.png)
 
 ### Khôi phục bản ghi khi app bị tắt đột ngột
 
