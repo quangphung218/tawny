@@ -1,6 +1,8 @@
 /* =====================================================================
-   Trang của cửa sổ nổi khi vào họp (#288; popup.html, cửa sổ electron/meeting-popup.ts): thẻ mời ghi và thanh ghi gọn.
-   Cửa sổ chính (src/detect/index.ts) gửi dữ liệu, trang này chỉ vẽ và báo nút bấm. Cửa sổ không nhận focus nên không có phím tắt.
+   Trang của cửa sổ nổi đi cùng cuộc họp (#288, #328; popup.html, cửa sổ electron/meeting-popup.ts): một tờ giấy đổi hình theo cuộc họp.
+   Hỏi ghi → lời thoại trực tiếp (viên, thẻ, tấm cao) → hỏi kết thúc → kết quả biên bản. Cửa sổ chính (src/detect/) quyết định nội dung,
+   trang này chọn cỡ, vẽ và báo nút bấm. Cửa sổ không nhận focus nên không có phím tắt; mọi nút đều có trong menu biểu tượng.
+   Sóng chỉ vẽ khi có mức âm mới gửi tới (tối đa 10 lần mỗi giây), không dùng requestAnimationFrame: im lặng là 0 khung vẽ.
    ===================================================================== */
 // Font, token và nút nạp bằng @import trong popup.css: không chung module CSS với trang chính,
 // để Vite không tách thành chunk dùng chung làm đổi dist/index.html
@@ -8,7 +10,7 @@ import './popup.css';
 
 import { setLocale, t } from '../i18n';
 import { fmtTimer } from '../core/format';
-import type { PopupAction, PopupLive, PopupView } from '../platform/bridge';
+import type { PopupAction, PopupLine, PopupLive, PopupView, Who } from '../platform/bridge';
 
 // Giống esc/icon của src/core/dom.ts, chép lại để popup không kéo theo dom.ts. Từ điển (src/i18n) thì dùng chung: Vite tách
 // thành chunk chung và thêm modulepreload vào dist/index.html, không đổi hành vi
@@ -19,115 +21,327 @@ const icon = (name: string, cls = 'icon') => `<svg class="${esc(cls)}" aria-hidd
 export interface PopupApi {
   onShow(cb: (view: unknown) => void): void;
   onLive?(cb: (v: unknown) => void): void;
+  onLines?(cb: (v: unknown) => void): void;
+  onPlace?(cb: (v: unknown) => void): void;
   onLeave?(cb: () => void): void;
   act(action: PopupAction): void;
   hover(on: boolean): void;
-  resize(height: number, width: number): void;
+  resize(sheet: { x: number; y: number; width: number; height: number }): void;
+  drag?(phase: 'start' | 'move' | 'end', x: number, y: number): void;
 }
 
-// Khoảng dưới và hai bên thẻ chừa cho bóng lệch (khớp padding của .popup-body); FULL_W khớp POPUP_W của electron/meeting-popup.ts
-const PAD_BOTTOM = 14, PAD_X = 22, FULL_W = 402;
+/** Không ai nói chừng này thì thẻ thu thành viên */
+export const IDLE_MS = 12_000;
+/** Mỗi câu đứng ít nhất chừng này; nhiều câu cùng chờ thì hiện câu mới nhất */
+export const STAY_MS = 1500;
+/** Viết biên bản lâu hơn chừng này thì thu thành viên */
+export const BUSY_MS = 10_000;
+/** Kéo tay nắm xa chừng này thì đổi cỡ */
+const GRIP_PX = 24;
+/** Con trỏ đi quá chừng này thì là kéo cửa sổ, không phải bấm */
+const DRAG_PX = 4;
+/** Cỡ chữ của câu lớn và số dòng tối đa; cỡ cuối dài hơn thì hiện các dòng cuối */
+const FITS: [cls: string, lines: number][] = [['fit-20', 2], ['fit-17', 4], ['fit-16', 5]];
 
-type Card = Extract<PopupView, { kind: 'card' }>;
+type Size = 'pill' | 'card' | 'panel';
+type Ask = Extract<PopupView, { kind: 'card' }>;
 type Bar = Extract<PopupView, { kind: 'bar' }>;
+type After = Extract<PopupView, { kind: 'after' }>;
 
-/** Ô chữ cái của app: không dùng logo thật. "Google Meet" → M */
-const tile = (app: string) => app.replace(/^(Google|Microsoft) /, '').charAt(0).toUpperCase();
+const btn = (act: PopupAction, label: string, cls = 'btn-ghost', ic = '', aria = '') => `<button type="button" class="btn btn-sm ${esc(cls)}" data-act="${esc(act)}"${aria ? ` aria-label="${esc(aria)}"` : ''}>${ic ? icon(ic, 'icon icon-sm') : ''}${label}</button>`;
+const iconBtn = (act: PopupAction, label: string, ic: string, cls: string) => `<button type="button" class="btn btn-icon btn-sm ${esc(cls)}" data-act="${esc(act)}" aria-label="${esc(label)}" title="${esc(label)}">${icon(ic, 'icon icon-sm')}</button>`;
+const mark = () => iconBtn('mark', t('popup.mark'), 'star', 'btn-ghost s-mark');
+const stop = () => iconBtn('stop', t('popup.stop'), 'stop', 'btn-danger s-stop');
+const sheet = (cls: string, label: string, body: string) => `<aside class="sheet ${esc(cls)}" role="region" ${label}>${body}</aside>`;
+const LABELLED = 'aria-labelledby="popup-title"';
+const box = (cls: string, title: string, sub: string, mid: string, actions: string) => sheet(`is-box ${cls}`, LABELLED,
+  `<div class="s-text"${cls === 'is-end' ? ' role="alert"' : ''}><strong id="popup-title">${title}</strong>${sub ? `<span class="s-sub">${sub}</span>` : ''}</div>${mid}${actions ? `<div class="s-actions">${actions}</div>` : ''}`);
 
-function cardHtml(c: Card) {
-  const title = [c.app, c.title].filter(Boolean).join(' · ');
-  const people = c.people > 1 ? ` · ${t('popup.card.people', { count: c.people })}` : '';
-  const sub = c.title ? t('popup.card.calendar', { time: esc(c.start) }) + people : t('popup.card.joining');
-  return `<aside class="popup-card" role="region" aria-labelledby="popup-title">
-    <div class="popup-head"><span class="popup-tile" aria-hidden="true">${c.app ? esc(tile(c.app)) : icon('calendar')}</span><div class="popup-text"><strong id="popup-title" title="${esc(title)}">${esc(title)}</strong><span class="popup-sub">${sub}</span></div><button type="button" class="btn btn-icon btn-sm btn-ghost" data-act="dismiss" aria-label="${t('popup.dismiss')}">${icon('x', 'icon icon-sm')}</button></div>
-    <div class="popup-actions"><button type="button" class="btn btn-sm btn-ghost" data-act="dismiss">${t('popup.dismiss')}</button><button type="button" class="btn btn-sm btn-primary" data-act="rec">${icon('mic', 'icon icon-sm')}${t('popup.record')}</button></div>
-    ${c.always ? `<label class="check popup-always"><input type="checkbox" data-always${c.checked ? ' checked' : ''}><span class="box">${icon('check')}</span><span>${t('popup.always', { app: esc(c.app) })}</span></label>` : ''}
-    <div class="popup-time" aria-hidden="true"><i></i></div>
-  </aside>`;
+function askHtml(c: Ask) {
+  return box('is-ask', t('popup.ask.title'), esc([c.app, c.title].filter(Boolean).join(' · ')), '<div class="s-count" aria-hidden="true"><i></i></div>',
+    btn('rec', t('popup.record'), 'btn-primary', 'mic') + btn('dismiss', t('popup.dismiss')) + (c.always ? btn('always', t('popup.always'), 'btn-ghost s-always', '', t('popup.alwaysApp', { app: c.app })) : ''));
 }
-
-const meter = (ch: 'mic' | 'sys', label: string, quiet = false) => `<span class="rec-meter is-${esc(ch)}${quiet ? ' is-quiet' : ''}"><span class="lvl" data-ch="${esc(ch)}" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span>${label}</span>`;
-/** other như recording/sources.ts: on thì có kênh Người khác; off, wait, ended thì nói rõ chỉ có giọng bạn. mini: người dùng đã thu gọn */
-function barHtml(c: Bar, mini: boolean) {
-  const time = `<span class="popup-dot" aria-hidden="true"></span><span class="popup-timer" data-timer>00:00</span><span class="popup-paused">${t('shell.rec.paused')}</span>`;
-  const size = `<button type="button" class="btn btn-icon btn-sm btn-ghost popup-size" data-size aria-label="${t(mini ? 'popup.bar.expand' : 'popup.bar.collapse')}" aria-expanded="${mini ? 'false' : 'true'}">${icon('chevron', 'icon icon-sm')}</button>`;
-  if (mini) return `<aside class="popup-card popup-bar is-mini" role="region" aria-label="${esc(c.title)}"><div class="popup-rec">${time}${size}</div></aside>`;
-  const solo = c.other === 'off' || c.other === 'wait' || c.other === 'ended';
-  const stop = `<button type="button" class="btn btn-icon btn-sm btn-danger" data-act="stop" aria-label="${t('popup.stop')}">${icon('stop', 'icon icon-sm')}</button>`;
-  return `<aside class="popup-card popup-bar" role="region" aria-labelledby="popup-title">
-    <div class="popup-top"><span class="popup-sub popup-name" id="popup-title">${esc(c.title)}</span>${c.end || c.warn ? '' : size}</div>
-    <div class="popup-rec">${time}${meter('mic', t('recording.other.you'))}${c.other === 'on' ? meter('sys', t('recording.other.others'), c.quiet) : ''}${solo ? `<span class="popup-solo">${t('popup.bar.onlyYou')}</span>` : ''}${c.end ? '' : stop}</div>
-    ${c.warn && !c.end ? `<p class="popup-sub popup-remind popup-warn" role="alert">${icon('alert', 'icon icon-sm')}<span>${t(c.warn === 'zero' ? 'recording.micWarn.zeroTitle' : 'recording.micWarn.quietTitle')}</span></p>` : ''}
-    ${c.remind && !c.end && !c.warn ? `<p class="popup-sub popup-remind">${icon('info', 'icon icon-sm')}<span>${t('recording.started.remind')}</span></p>` : ''}
-    ${c.end ? `<div class="popup-end" role="alert"><strong>${t('popup.end.title')}</strong><span class="popup-sub">${t('popup.end.sub', { app: esc(c.end) })}</span><div class="popup-actions"><button type="button" class="btn btn-sm btn-ghost" data-act="keep">${t('popup.end.keep')}</button><button type="button" class="btn btn-sm btn-danger" data-act="stop">${icon('stop', 'icon icon-sm')}${t('popup.stop')}</button></div></div>` : ''}
-  </aside>`;
+function afterHtml(c: After, size: Size) {
+  // Chấm đầy theo bước thật (lời thoại xong, biên bản xong), không theo giờ
+  const steps = `<div class="s-steps" aria-hidden="true">${[0, 1].map(i => `<i${i < c.step ? ' class="is-done"' : ''}></i>`).join('')}</div>`;
+  if (c.state === 'busy' && size === 'pill') return sheet('is-pill is-busy', `aria-label="${t('popup.after.busy')}"`, `<button type="button" class="s-open" data-size="card" aria-label="${t('popup.after.busy')}. ${t('popup.expand')}"><span>${t('popup.after.busy')}</span></button>${steps}`);
+  const kept = c.kept === 'all' ? t('popup.after.savedAll') : c.kept === 'audio' ? t('popup.after.savedAudio') : '';
+  const open = (main: boolean) => btn('open', t(c.state === 'notes' ? 'popup.after.openNotes' : 'popup.after.openNote'), main ? 'btn-primary' : 'btn-ghost');
+  const later = btn('later', t('popup.after.later'));
+  switch (c.state) {
+    case 'busy': return box('is-after', t('popup.after.busy'), esc(c.title), steps, '');
+    case 'notes': return box('is-after', t('popup.after.notes'), esc(c.line || c.title), steps, open(true) + later);
+    case 'transcript': return box('is-after', t('popup.after.transcript'), esc(c.title), steps, open(true) + later);
+    case 'saved': return box('is-after', esc(c.title), kept, '', open(true) + later);
+    default: return box('is-after is-failed', t('popup.after.failed'), kept || esc(c.title), steps, btn('retry', t('popup.after.retry'), 'btn-primary', 'refresh') + open(false));
+  }
 }
-/** Câu hỏi kết thúc và cảnh báo micro cần đọc được: thanh đang thu gọn thì mở ra */
-const canMini = (c: PopupView) => c.kind === 'bar' && !c.end && !c.warn;
-export function popupHtml(c: PopupView, mini = false) { return c.kind === 'card' ? cardHtml(c) : barHtml(c, mini && canMini(c)); }
+const time = () => `<span class="s-dot" aria-hidden="true"></span><span class="s-timer" data-timer>00:00</span>`;
+/** Dòng nhỏ trên sóng, chỉ một việc một lúc: micro im lặng, nhắc báo mọi người, chỉ thu được giọng bạn, tên cuộc họp trước câu đầu */
+function subHtml(c: Bar, first: boolean) {
+  if (c.warn) return `<p class="s-note is-warn" role="alert">${icon('alert', 'icon icon-sm')}<span>${t(c.warn === 'zero' ? 'recording.micWarn.zeroTitle' : 'recording.micWarn.quietTitle')}</span></p>`;
+  if (c.remind) return `<p class="s-note">${icon('info', 'icon icon-sm')}<span>${t('recording.started.remind')}</span></p>`;
+  if (c.other === 'off' || c.other === 'wait' || c.other === 'ended') return `<p class="s-note"><span>${t('popup.live.onlyYou')}</span></p>`;
+  return first && c.title ? `<p class="s-note"><span>${esc(c.title)}</span></p>` : '';
+}
+function liveHtml(c: Bar, size: Size, first: boolean) {
+  if (c.end) return box('is-end', t('popup.end.title'), t('popup.end.sub'), '', btn('stop', t('popup.stop'), 'btn-danger', 'stop') + btn('keep', t('popup.end.keep')));
+  if (size === 'pill') return sheet('is-pill', `aria-label="${esc(c.title)}"`, `<button type="button" class="s-open" data-size="card" aria-label="${t('popup.expand')}">${time()}<span class="s-paused">${t('shell.rec.paused')}</span><span class="s-dots" aria-hidden="true"></span></button><span class="s-hover">${mark()}${stop()}</span>`);
+  const tall = size === 'panel';
+  return sheet(tall ? 'is-panel' : 'is-card', `aria-label="${esc(c.title)}"`, `
+    <div class="s-head">${time()}<span class="s-paused">${t('shell.rec.paused')}</span><span class="s-who" data-who hidden></span>${mark()}${stop()}${iconBtn('hide', t('popup.hide'), 'x', 'btn-ghost s-hide')}</div>
+    ${tall ? `<div class="s-lines" role="list" aria-label="${t('popup.live.lines')}" data-lines></div>` : ''}
+    ${subHtml(c, first)}
+    <canvas class="s-wave" data-wave aria-hidden="true"></canvas>
+    <div class="s-area" data-area><p class="s-say" data-say></p></div>
+    <button type="button" class="s-grip" data-grip aria-label="${t(tall ? 'popup.collapse' : 'popup.expand')}" aria-expanded="${esc(tall)}"><i></i></button>`);
+}
+/** size: cỡ trang đang chọn; first: chưa có câu nào */
+export function popupHtml(c: PopupView, size: Size = 'card', first = true) { return c.kind === 'card' ? askHtml(c) : c.kind === 'after' ? afterHtml(c, size) : liveHtml(c, size, first); }
 
-const isView = (v: unknown): v is PopupView => !!v && typeof v === 'object' && ((v as PopupView).kind === 'card' || (v as PopupView).kind === 'bar');
+const isView = (v: unknown): v is PopupView => !!v && typeof v === 'object' && ['card', 'bar', 'after'].includes((v as PopupView).kind);
 
-/** Gắn trang vào API của preload: vẽ nội dung, báo chiều cao, rê chuột và nút bấm */
-export function mountPopup(api: PopupApi, root: HTMLElement, doc: Document = document) {
-  let shown = false;
-  let live: PopupLive | null = null;
-  let view: PopupView | null = null;
-  // Thu gọn thanh ghi: giữ trong một bản ghi, thẻ mới thì về cỡ đầy đủ
-  let mini = false;
-  const report = () => {
-    const el = root.firstElementChild as HTMLElement | null; if (!shown || !el) return;
-    api.resize(Math.ceil(root.getBoundingClientRect().bottom) + PAD_BOTTOM, el.classList.contains('is-mini') ? el.offsetWidth + PAD_X : FULL_W);
-  };
-  const paint = () => {
-    const timer = root.querySelector('[data-timer]'); if (!live || !timer) return;
-    const time = fmtTimer(live.seconds); if (timer.textContent !== time) timer.textContent = time;
-    root.firstElementChild!.classList.toggle('is-paused', live.paused);
-    for (const m of root.querySelectorAll<HTMLElement>('.lvl')) {
-      const l = m.dataset.ch === 'sys' ? live.sys : live.mic;
-      [...m.children].forEach((b, i) => { (b as HTMLElement).style.transform = `scaleY(${Math.max(0.15, Math.min(1, l * [0.6, 0.9, 1, 0.85, 0.65][i] + 0.12))})`; });
+/* ---------- Sóng ---------- */
+const STEP = 8, DOT = 4, WAVE_H = 28;
+interface Beat { up: number; down: number }
+/** Một canvas: mỗi nhịp một chấm kéo dài theo mức âm. Hai kênh cùng nói: nửa trên là người khác, nửa dưới là bạn. */
+export class Wave {
+  /** Số khung đã vẽ, để kiểm ngân sách: im lặng thì đứng yên */
+  frames = 0;
+  private beats: Beat[] = [];
+  private flat = true;
+  /** Trả true khi có vẽ */
+  beat(cv: HTMLCanvasElement | null, live: PopupLive, still: boolean): boolean {
+    const mic = live.paused || still ? 0 : live.mic; const sys = live.paused || still ? 0 : live.sys;
+    if (!mic && !sys) return this.rest(cv, live.who);
+    const one = Math.max(mic, sys);
+    this.beats.push(live.who === 'both' ? { up: sys, down: mic } : { up: one, down: one }); if (this.beats.length > 80) this.beats.shift();
+    this.flat = false; this.draw(cv, live.who); return true;
+  }
+  /** Hàng chấm phẳng: vẽ một lần rồi thôi */
+  rest(cv: HTMLCanvasElement | null, who: Who, force = false): boolean {
+    if (this.flat && !force) return false;
+    this.beats = []; this.flat = true; this.draw(cv, who); return true;
+  }
+  private draw(cv: HTMLCanvasElement | null, who: Who) {
+    const g = cv?.getContext?.('2d'); if (!cv || !g) return;
+    const dpr = devicePixelRatio || 1; const w = cv.clientWidth;
+    if (cv.width !== Math.round(w * dpr)) { cv.width = Math.round(w * dpr); cv.height = Math.round(WAVE_H * dpr); }
+    const css = getComputedStyle(cv); const color = (name: string) => css.getPropertyValue(name).trim() || '#77579A';
+    const me = color('--voice-me-line'); const them = color('--voice-them-line');
+    const [up, down] = this.flat ? [color('--ink-3'), color('--ink-3')] : who === 'both' ? [them, me] : who === 'me' ? [me, me] : who === 'them' ? [them, them] : [color('--brand'), color('--brand')];
+    g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, w, WAVE_H); this.frames++;
+    const n = Math.floor((w - 16) / STEP); const x0 = (w - (n - 1) * STEP) / 2; const mid = WAVE_H / 2;
+    for (let i = 0; i < n; i++) {
+      const b = this.beats[this.beats.length - n + i]; const x = x0 + i * STEP;
+      const reach = (v: number) => DOT / 2 + Math.min(1, v) * (WAVE_H / 2 - DOT);
+      for (const [v, c, dir] of [[b?.up || 0, up, -1], [b?.down || 0, down, 1]] as const) {
+        g.fillStyle = c; g.beginPath(); const h = reach(v);
+        g.roundRect(x - DOT / 2, dir < 0 ? mid - h : mid, DOT, h, dir < 0 ? [DOT / 2, DOT / 2, 0, 0] : [0, 0, DOT / 2, DOT / 2]); g.fill();
+      }
     }
-  };
+  }
+}
 
-  const draw = (inPlace: boolean) => {
-    root.innerHTML = popupHtml(view!, mini);
-    root.firstElementChild!.classList.toggle('is-in-place', inPlace);
-    shown = true;
-    paint(); report();
-  };
+/** Gắn trang vào API của preload: vẽ nội dung, chọn cỡ, báo khung tờ giấy, rê chuột, kéo và nút bấm */
+export function mountPopup(api: PopupApi, root: HTMLElement, doc: Document = document) {
+  let view: PopupView | null = null; let live: PopupLive | null = null; let lines: PopupLine[] = [];
+  let size: Size = 'card';
+  /** Người dùng tự chọn viên hay tấm cao: giữ tới khi họ đổi */
+  let chosen = false;
+  /** Câu đang hiện ở vùng lớn, và lúc nó hiện */
+  let said: PopupLine | null = null; let saidAt = -Infinity;
+  let over = false; let active = 0; let html = '';
+  const wave = new Wave();
+  const still = () => typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const $ = <T extends Element = HTMLElement>(sel: string) => root.querySelector<T>(sel);
+  const el = () => root.querySelector<HTMLElement>('.sheet');
+
+  const report = () => { const s = el(); if (s && !s.classList.contains('is-leaving')) api.resize({ x: s.offsetLeft, y: s.offsetTop, width: s.offsetWidth, height: s.offsetHeight }); };
+  // Nội dung cần đọc hay cần bấm thì không ở trong viên hay tấm cao
+  const shownSize = (): Size => (view?.kind === 'bar' ? (view.end || view.warn ? 'card' : size) : view?.kind === 'after' && view.state === 'busy' ? size : 'card');
+
+  /** Vẽ lại khi cấu trúc đổi; đồng hồ, tên, sóng và câu được cập nhật tại chỗ */
+  function draw(enter = false) {
+    if (!view) return;
+    const next = popupHtml(view, shownSize(), !said);
+    if (next !== html || !el()) {
+      html = next; root.innerHTML = next;
+      const s = el()!; const owl = doc.getElementById('tpl-owl') as HTMLTemplateElement | null;
+      if (owl) s.append(owl.content.cloneNode(true));
+      s.classList.toggle('is-entering', enter); s.classList.toggle('is-over', over);
+      wave.rest($('[data-wave]'), '', true); say(false); list();
+    }
+    paint(); report(); if (over) api.hover(true);
+  }
+
+  /* ---------- Đồng hồ, tên, trạng thái chép, sóng ---------- */
+  function paint() {
+    if (!live || view?.kind !== 'bar') return;
+    const s = el(); const timer = $('[data-timer]'); if (!s) return;
+    const time = fmtTimer(live.seconds); if (timer && timer.textContent !== time) timer.textContent = time;
+    s.classList.toggle('is-paused', live.paused);
+    const who = $('[data-who]');
+    if (who) {
+      const name = live.writing ? t('popup.live.writing') : live.who === 'both' ? t('popup.live.both') : live.who === 'me' ? t('recording.other.you') : live.who === 'them' ? t('recording.other.others') : '';
+      if (who.textContent !== name) who.textContent = name;
+      who.hidden = !name || live.paused; who.dataset.who = live.writing ? '' : live.who;
+    }
+    // Cú liếc một lần khi đổi người nói
+    if (s.dataset.look !== live.who) { const was = s.dataset.look; s.dataset.look = live.who; if (was) { s.classList.remove('is-look'); void s.offsetWidth; s.classList.add('is-look'); } }
+  }
+
+  /* ---------- Câu ở vùng lớn ---------- */
+  let sayTimer: ReturnType<typeof setTimeout> | null = null;
+  function newest() {
+    const last = lines[lines.length - 1] || null;
+    if (!last || (said && last.id === said.id && last.text === said.text)) return;
+    const wait = saidAt + STAY_MS - Date.now();
+    if (wait > 0) { sayTimer ??= setTimeout(() => { sayTimer = null; newest(); }, wait); return; }
+    const first = !said; said = last; saidAt = Date.now(); touch();
+    // Chữ mới mở viên ra, trừ khi người dùng đã chọn viên
+    if (view?.kind === 'bar' && size === 'pill' && !chosen) size = 'card';
+    // Câu đầu bỏ dòng tên cuộc họp; đổi cỡ cũng vẽ lại
+    if (first || html !== popupHtml(view!, shownSize(), false)) draw();
+    say(true); list(); report();
+  }
+  function say(fresh: boolean) {
+    const p = $('[data-say]'); const area = $('[data-area]'); if (!p || !area || view?.kind !== 'bar') return;
+    area.classList.toggle('is-empty', !said);
+    p.className = 's-say'; p.textContent = said ? said.text : t(view.live ? 'popup.live.listening' : 'editor.t.whisperAfter');
+    if (!said) return;
+    // Chọn cỡ chữ một lần, lúc chữ tới: cỡ lớn nhất mà câu nằm đủ trong số dòng của cỡ đó
+    for (const [cls, max] of FITS) { p.className = `s-say ${cls}`; const lh = parseFloat(getComputedStyle(p).lineHeight) || 1; if (Math.round(p.scrollHeight / lh) <= max) break; if (cls === 'fit-16') { p.classList.add('is-long'); p.innerHTML = `<span>${esc(said.text)}</span>`; } }
+    if (fresh) p.classList.add('is-new');
+  }
+
+  /* ---------- Tấm cao: các câu trước ---------- */
+  function list() {
+    const box = $('[data-lines]'); if (!box) return;
+    const end = box.scrollHeight - box.scrollTop - box.clientHeight <= 32 || !box.childElementCount;
+    const old = lines.filter(l => !said || l.id < said.id); const have = new Map([...box.children].map(c => [(c as HTMLElement).dataset.id, c as HTMLElement]));
+    for (const l of old) {
+      let row = have.get(String(l.id)); have.delete(String(l.id));
+      if (!row) { row = doc.createElement('div'); row.className = 's-line'; row.setAttribute('role', 'listitem'); row.dataset.id = String(l.id); box.append(row); }
+      const body = `<span class="s-at">${esc(fmtTimer(l.t))}</span><span>${esc(l.text)}</span>`; if (row.innerHTML !== body) row.innerHTML = body;
+    }
+    have.forEach(x => x.remove());
+    // Đang cuộn lên đọc thì không kéo xuống
+    if (end) box.scrollTop = box.scrollHeight;
+  }
+
+  /* ---------- Cỡ tự đổi ---------- */
+  let sizeTimer: ReturnType<typeof setTimeout> | null = null;
+  function arm(ms: number) { if (sizeTimer) clearTimeout(sizeTimer); sizeTimer = setTimeout(shrink, ms); }
+  /** Có tiếng, có chữ mới, hay người dùng vừa bấm: đếm lại giờ thu nhỏ */
+  function touch() { active = Date.now(); if (!sizeTimer) arm(limit()); }
+  const limit = () => (view?.kind === 'after' ? BUSY_MS : IDLE_MS);
+  function shrink() {
+    sizeTimer = null;
+    if (!view || size !== 'card' || chosen || !(view.kind === 'bar' || (view.kind === 'after' && view.state === 'busy'))) return;
+    const left = active + limit() - Date.now();
+    // Con trỏ đang ở trên, đang chờ chữ, hay đang hỏi thì chưa thu
+    if (left > 0) { arm(left); return; }
+    if (over || (view.kind === 'bar' && (view.end || view.warn || live?.writing))) { arm(1000); return; }
+    size = 'pill'; draw();
+  }
+  function pick(next: Size) { size = next; chosen = next !== 'card'; active = Date.now(); arm(limit()); draw(); }
 
   api.onShow(raw => {
     if (!isView(raw)) return;
     // Tiến trình chính gửi kèm ngôn ngữ giao diện (electron/meeting-popup.ts); thiếu thì giữ ngôn ngữ đang dùng
     const locale = (raw as { locale?: unknown }).locale;
     if (locale !== undefined) setLocale(locale);
-    doc.documentElement.dataset.theme = raw.theme === 'dark' ? 'dark' : 'light';
-    // Đang hiện mà đổi nội dung (thẻ thành thanh ghi, thêm câu hỏi kết thúc): đổi tại chỗ, không chạy lại hiệu ứng trượt vào
-    const inPlace = !!root.firstElementChild && !root.firstElementChild.classList.contains('is-leaving');
-    view = raw; if (raw.kind === 'card' || !inPlace) mini = false;
-    draw(inPlace);
+    const theme = raw.theme === 'dark' ? 'dark' : 'light'; if (doc.documentElement.dataset.theme !== theme) { doc.documentElement.dataset.theme = theme; html = ''; }
+    const was = view; view = raw;
+    // Đang hiện mà đổi nội dung thì đổi tại chỗ, không chạy lại hiệu ứng hiện ra
+    const enter = !el() || el()!.classList.contains('is-leaving'); if (enter) html = '';
+    if (raw.kind !== was?.kind || enter) {
+      // Cỡ người dùng chọn giữ qua các lần ẩn hiện trong cùng một bản ghi
+      if (raw.kind !== 'bar') { size = 'card'; chosen = false; }
+      if (raw.kind === 'card') { said = null; saidAt = -Infinity; lines = []; live = null; }
+      if (enter && size === 'pill' && !chosen) size = 'card';
+      active = Date.now(); arm(limit());
+    } else if (raw.kind === 'after' && was.kind === 'after' && raw.state !== was.state) { size = 'card'; active = Date.now(); arm(limit()); }
+    draw(enter);
   });
-  api.onLive?.(v => { live = v as PopupLive; paint(); });
-  api.onLeave?.(() => { root.firstElementChild?.classList.add('is-leaving'); });
-  // Font nạp xong hay chữ xuống dòng làm thẻ đổi cao: báo lại để cửa sổ vừa khít
-  if (typeof ResizeObserver !== 'undefined') new ResizeObserver(report).observe(root);
+  api.onLive?.(raw => {
+    const v = raw as PopupLive; const restart = !!live && v.seconds < live.seconds; live = v;
+    // Bản ghi mới: bỏ câu và cỡ của bản ghi trước
+    if (restart) { said = null; saidAt = -Infinity; size = 'card'; chosen = false; draw(); }
+    if (v.mic || v.sys) touch();
+    paint(); wave.beat($('[data-wave]'), v, still());
+  });
+  api.onLines?.(raw => {
+    lines = Array.isArray(raw) ? raw as PopupLine[] : [];
+    if (!lines.length && said) { said = null; saidAt = -Infinity; draw(); return; }
+    newest();
+  });
+  api.onPlace?.(raw => {
+    const p = raw as { corner?: string; panelH?: number }; const corner = p.corner || 'tr';
+    root.style.setProperty('--panel-h', `${Number(p.panelH) || 600}px`);
+    if (root.dataset.corner === corner) return;
+    const moved = !!root.dataset.corner; root.dataset.corner = corner; const s = el();
+    if (s && moved) { s.classList.remove('is-entering'); void s.offsetWidth; s.classList.add('is-entering'); }
+    report();
+  });
+  let gone: ReturnType<typeof setTimeout> | null = null;
+  api.onLeave?.(() => {
+    el()?.classList.add('is-leaving'); if (sizeTimer) { clearTimeout(sizeTimer); sizeTimer = null; } setOver(false);
+    // Cửa sổ ẩn rồi thì không giữ lời thoại trong trang
+    if (gone) clearTimeout(gone); gone = setTimeout(() => { if (el()?.classList.contains('is-leaving')) { root.innerHTML = ''; html = ''; lines = []; view = null; } }, 400);
+  });
+  // Font nạp xong hay chữ xuống dòng làm tờ giấy đổi cao: báo lại khung
+  if (doc.fonts?.ready) void doc.fonts.ready.then(() => { if (view) { say(false); report(); } });
+
+  /* ---------- Rê chuột: phần trong suốt cho chuột đi qua ---------- */
+  function setOver(on: boolean) { if (over === on) return; over = on; el()?.classList.toggle('is-over', on); api.hover(on); if (!on) active = Math.max(active, Date.now() - 2000); }
+  doc.addEventListener('mousemove', e => { if (!drag) setOver(!!(e.target as Element | null)?.closest?.('.sheet')); });
+  doc.documentElement.addEventListener('mouseleave', () => { if (!drag) setOver(false); });
+
+  /* ---------- Kéo cửa sổ và tay nắm ---------- */
+  let drag: { x: number; y: number; grip: boolean; on: boolean } | null = null; let dragged = false;
+  root.addEventListener('pointerdown', e => {
+    dragged = false; const at = e.target as Element; const b = at.closest('button');
+    if (e.button !== 0 || !at.closest('.sheet') || at.closest('[data-lines]') || (b && !b.matches('.s-open, [data-grip]'))) return;
+    drag = { x: e.screenX, y: e.screenY, grip: !!b?.matches('[data-grip]'), on: false };
+  });
+  doc.addEventListener('pointermove', e => {
+    if (!drag || drag.grip) return;
+    if (!drag.on) {
+      if (Math.hypot(e.screenX - drag.x, e.screenY - drag.y) < DRAG_PX) return;
+      drag.on = true; root.setPointerCapture?.(e.pointerId); el()?.classList.add('is-dragging'); api.drag?.('start', drag.x, drag.y);
+    }
+    api.drag?.('move', e.screenX, e.screenY);
+  });
+  /** click của chính lần kéo này tới ngay sau pointerup; click sau đó (cả của VoiceOver, không có pointerdown) là bấm thật */
+  const wasDrag = () => { dragged = true; setTimeout(() => { dragged = false; }, 50); };
+  const drop = (e: PointerEvent) => {
+    const d = drag; drag = null; if (!d) return;
+    if (d.on) { wasDrag(); el()?.classList.remove('is-dragging'); api.drag?.('end', e.screenX, e.screenY); return; }
+    if (!d.grip) return;
+    // Neo ở góc trên thì tờ giấy dài xuống dưới; ở góc dưới thì dài lên trên
+    const grow = (e.screenY - d.y) * (root.dataset.corner?.[0] === 'b' ? -1 : 1);
+    if (Math.abs(grow) < GRIP_PX) return;
+    wasDrag(); pick(size === 'panel' ? 'card' : grow > 0 ? 'panel' : 'pill');
+  };
+  doc.addEventListener('pointerup', drop); doc.addEventListener('pointercancel', drop);
 
   root.addEventListener('click', e => {
-    if (view && (e.target as Element).closest('[data-size]')) { mini = !mini; draw(true); return; }
-    const b = (e.target as Element).closest<HTMLButtonElement>('[data-act]');
-    if (!b || !shown || b.disabled) return;
-    const act = b.dataset.act as PopupAction;
-    // Ghi lại và Dừng ghi mất một lúc mới đổi nội dung: khoá nút để bấm đúp không gửi hai lần
-    if (act === 'rec' || act === 'stop') root.querySelectorAll('button').forEach(x => { x.disabled = true; });
+    const b = (e.target as Element).closest<HTMLButtonElement>('button'); if (dragged) { dragged = false; return; }
+    if (!b || b.disabled || !view) return;
+    if (b.matches('[data-size]')) { pick('card'); return; }
+    if (b.matches('[data-grip]')) { pick(size === 'panel' ? 'card' : 'panel'); return; }
+    const act = b.dataset.act as PopupAction; if (!act) return;
+    // Bước sau mất một lúc mới đổi nội dung: khoá nút để bấm đúp không gửi hai lần
+    if (act !== 'mark' && act !== 'hide') root.querySelectorAll('button').forEach(x => { x.disabled = true; });
+    if (act === 'mark') { b.classList.add('is-on'); setTimeout(() => b.classList.remove('is-on'), STAY_MS); }
     api.act(act);
   });
-  root.addEventListener('change', e => { const c = e.target as HTMLInputElement; if (c.matches('[data-always]')) api.act(c.checked ? 'always' : 'ask'); });
-  // Vạch thời gian của thẻ đứng khi rê chuột và chạy lại từ đầu khi rời ra, như hẹn giờ ở tiến trình chính
-  const hover = (on: boolean) => { root.firstElementChild?.classList.toggle('is-held', on); api.hover(on); };
-  root.addEventListener('mouseenter', () => hover(true));
-  root.addEventListener('mouseleave', () => hover(false));
+  return { wave };
 }
 
 const api = typeof window !== 'undefined' ? (window as any).tawnyPopup as PopupApi | undefined : undefined;
 const rootEl = typeof document !== 'undefined' ? document.getElementById('popup-root') : null;
-if (api && rootEl) mountPopup(api, rootEl);
+// __wave: số khung sóng đã vẽ, test e2e đọc để kiểm lúc im lặng
+if (api && rootEl) (window as any).__wave = mountPopup(api, rootEl).wave;
