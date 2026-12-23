@@ -237,6 +237,13 @@ describe('LiveSession: nói liền mạch', () => {
 });
 
 describe('chép lại cả file mà giữ chỗ người dùng đã sửa', () => {
+  it('chữ cuối đoạn được giữ lại, whisper báo mốc dài hơn đoạn: xếp theo mốc vẫn đúng thứ tự', async () => {
+    const out: TranscriptLine[] = []; let k = 0;
+    const s = new LiveSession({ transcribe: async g => { const d = g.mic.length / SEG_RATE; k++; return [['me', k === 1 ? 'một hai ba bốn năm sáu bảy' : `x${k} y${k} z${k}`, 0, d + (k === 1 ? 2 : 0)]]; }, preview: async () => '', onPartial() {}, onLine: l => { out.push(l); }, now: () => 0 });
+    const a = speech([16, 0.2]); for (let i = 0; i < a.length; i += 1600) { s.feed(a.slice(i, i + 1600)); await new Promise(r => setTimeout(r, 0)); } await s.finish();
+    expect(out.map(l => l[1]).join(' ')).toMatch(/^một hai ba bốn năm sáu bảy x2/);
+    expect([...out].sort((x, y) => x[2]! - y[2]!).map(l => l[1])).toEqual(out.map(l => l[1]));
+  });
   it('whisper báo mốc dài hơn đoạn âm thanh: dòng trực tiếp dừng ở cuối đoạn, không lấn sang câu sau', async () => {
     const out: TranscriptLine[] = []; const segs: Segment[] = [];
     const s = new LiveSession({ transcribe: async g => { segs.push(g); return [['me', 'a', 0, 2], ['me', 'b', 20, 30]]; }, preview: async () => '', onPartial() {}, onLine: l => { out.push(l); }, now: () => 0 });
@@ -258,6 +265,7 @@ describe('chép lại cả file mà giữ chỗ người dùng đã sửa', () =
   });
   it('lời thoại trực tiếp dừng giữa đoạn: phần sau của đoạn đó vẫn chép', () => {
     expect(liveChunks(file, [line(31, 40)], [[31, 40]], 40)).toEqual([c(0, 30), c(30, 40, true), c(40, 58), c(58, 80)]);
+    expect(liveChunks(file, [line(31, 40)], [[31, 40]], 40, 1)).toEqual([c(0, 30), c(30, 40, true), c(39, 58), c(58, 80)]);
   });
   it('liveLines: mỗi dòng thuộc đoạn chứa điểm giữa của nó', () => {
     const ls = [line(10, 14), line(29, 30.2), line(29.9, 33), line(79, 82)]; expect(liveLines(liveChunks(file, [], [[3, 4]]), ls)).toEqual(ls.slice(0, 2));

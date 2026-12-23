@@ -89,7 +89,7 @@ export class LiveSession {
       let got = await this.deps.transcribe(s, this.last, this.ctrl.signal);
       if (!this.ok) return;
       const held = this.held; this.held = null;
-      if (s.clipped) { const cut = dropClipped(got); got = cut.lines; if (cut.held) this.held = this.shift(cut.held, s.start); }
+      if (s.clipped) { const cut = dropClipped(got); got = cut.lines; if (cut.held) this.held = this.shift(cut.held, s.start, s.mic.length / SEG_RATE); }
       // Chữ của đoạn ngay trước, kể cả khi đoạn đó không ra chữ nào ('')
       const tail = this.tail; this.tail = got.map(l => l[1]).join(' ');
       if (s.overlap) { const seam = dropOverlap(got, tail, s.overlap, held?.[1], held ? held[2]! - s.start : undefined); got = seam.lines; if (seam.back && held) this.emit(held); }

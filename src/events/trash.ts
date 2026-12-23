@@ -67,7 +67,9 @@ function restoreNote(n: TrashedNote, index = 0): Note | null {
   save();
   // Đang đọc đúng ghi chú này trong thùng rác: mở ghi chú. Vẽ lại trước thì trang đó không còn ghi chú để hiện
   const r = route(); if (r.name === 'trash' && r.arg.split('?')[0] === id) go('note/' + back.id); else render();
-  if (back.whisperQueue) void drainQueue(); // ghi chú đang chờ chép lời: chờ tiếp
+  // Ghi chú đang chờ chép lời: chờ tiếp. Lượt chép bị dừng lúc xoá có thể chưa thoát hẳn (đang giải mã), mà hàng chờ bỏ qua ghi chú đang có
+  // lượt chạy: đợi nó thoát rồi mới gọi hàng chờ
+  if (back.whisperQueue) void whisperCancel(back.id).then(() => drainQueue());
   return back;
 }
 /** Xoá hẳn: ghi chú, rồi file ghi âm và ảnh khi ghi chú đã rời khỏi đĩa, rồi viết lại Local Storage (#136) */

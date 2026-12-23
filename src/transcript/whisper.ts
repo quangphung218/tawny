@@ -26,7 +26,7 @@ import { dropAudio } from '../recording/files';
 import { mascot } from '../shell/widgets';
 import { render, route } from '../router';
 import { type ChannelEnergy, channelEnergy, OTHER_NAME, OTHER_SPEAKER } from './channels';
-import { whisperLines } from './whisper-lines';
+import { dropOverlap, whisperLines } from './whisper-lines';
 import { chunkWav, type KeptChunk, liveChunks, liveLines, mergeChunks, wavChunks } from './whisper-chunks';
 import { liveModelGate, whisperGate } from './whisper-gate';
 import { blobPcm, extOf, firstSpeechPcm, helperPcm, type Pcm, wav16kData } from './pcm';
@@ -267,6 +267,8 @@ async function runWhisper(n, opts: Record<string, any>) {
   const held: [number, number][] = keep ? [...n.transcript.filter(l => l[4] || editingLine(n, l)).map(span), ...(n.tGone || [])] : [];
   // whisper-pending: lời thoại trực tiếp dừng vì lỗi, sau dòng cuối của nó chưa có chữ
   const until = redo ? Infinity : Math.max(0, ...n.transcript.map(l => span(l)[1]), ...(n.tGone || []).map(x => x[1]));
+  // Nghe lại chừng này giây trước until, trừ khi chỗ đó là dòng người dùng đã xoá (chữ đã xoá không được trở lại)
+  const UNTIL_BACK_S = 1; const back = (n.tGone || []).some(x => x[1] >= until - UNTIL_BACK_S) ? 0 : UNTIL_BACK_S;
   let plans: KeptChunk[] = [];
   const ctrl = new AbortController(); const jid = ++jobSeq; const t0 = Date.now(); let done = false;
   // Chạy nền: từ đầu (opts.bg) hoặc sau khi người dùng ẩn hộp (Esc, ×, Chạy nền). Mọi nhánh kết thúc đọc biến này, không đọc opts.bg
@@ -356,7 +358,7 @@ async function runWhisper(n, opts: Record<string, any>) {
     }
     step(2);
     const vocab = recCfg().vocab.split('\n').map(x => x.trim()).filter(Boolean).join(', ');
-    let data; let runs: { at: number; data: any }[][] = []; let lang: WhisperLang | 'auto' = plan === 'detect' ? 'auto' : plan;
+    let data; let seam = -1; let runs: { at: number; data: any }[][] = []; let lang: WhisperLang | 'auto' = plan === 'detect' ? 'auto' : plan;
     wjob.inflight++;
     try {
       // Dò ngôn ngữ trong cùng inflight và cùng signal: đổi model (#56) không cắt giữa chừng, Huỷ thì dừng hẳn.
@@ -373,9 +375,10 @@ async function runWhisper(n, opts: Record<string, any>) {
       // Bản web không có lời thoại trực tiếp: một request cả file như trước.
       const src = pcm;
       const all = isDesktop() ? await wavChunks(src).catch(readError) : [{ from: 0, to: src.samples }];
-      plans = liveChunks(all, n.transcript, held, until);
+      plans = liveChunks(all, n.transcript, held, until, back);
       const chunks = plans.filter(c => !c.live);
       // Mọi đoạn đều giữ lời thoại trực tiếp: không còn gì để chép, làm tiếp các bước sau (kể cả xoá file ghi âm nếu đã chọn)
+      if (stale()) { cancelled(); return; }
       if (redo && !chunks.length) { saveOpenEdit(n.id); keepLive(true); return; }
       // Dò lỗi ('auto'): đoạn sau dùng ngôn ngữ server báo ở đoạn đầu nếu là vi/en, như whisper dò một lần ở 30 giây đầu khi chép cả file.
       // Biến riêng: không đổi lang, để lượt dò lỗi không khoá ngôn ngữ cho ghi chú (n.whisper.auto)
@@ -412,7 +415,7 @@ async function runWhisper(n, opts: Record<string, any>) {
       data = parts.length === 1 && !parts[0].at ? parts[0].data : mergeChunks(parts);
       // Mỗi dãy đoạn chép liền nhau đọc riêng: chữ sau một đoạn giữ lại không ghép vào dòng trước đoạn đó
       runs = []; let next = 0;
-      plans.forEach((c, i) => { if (c.live) return; if (!i || plans[i - 1].live) runs.push([]); runs[runs.length - 1].push(parts[next++]); });
+      plans.forEach((c, i) => { if (c.live) return; if (!i || plans[i - 1].live) { if (i && plans[i - 1].to > c.from) seam = runs.length; runs.push([]); } runs[runs.length - 1].push(parts[next++]); });
     } catch (e) {
       if (ctrl.signal.aborted) { cancelled(); return; }
       if (e instanceof ServerError) { fail(t('transcript.whisper.serverErrTitle'), whisperHelpHtml(usesBundled() ? '' : t('transcript.whisper.seeWindow'), t('transcript.whisper.plainServer'), `${t('transcript.whisper.serverErr', { status: e.status })}${e.body ? `<pre class="w-err">${esc(e.body)}</pre>` : ''}`)); return; }
@@ -424,7 +427,9 @@ async function runWhisper(n, opts: Record<string, any>) {
     pcm.close(); pcm = null;
     step(3);
     if (stale()) { cancelled(); return; }
-    const fresh: TranscriptLine[] = runs.length < 2 ? whisperLines(data, energy) : runs.flatMap(x => whisperLines(mergeChunks(x), energy));
+    // Dãy bắt đầu trước until (seam): bỏ chữ đã có ở cuối lời thoại trực tiếp
+    const unseam = (l: TranscriptLine[]) => dropOverlap(l, liveLines(plans, n.transcript).at(-1)?.[1] || '', until).lines;
+    const fresh: TranscriptLine[] = runs.length < 2 && seam < 0 ? whisperLines(data, energy) : runs.flatMap((x, i) => { const l = whisperLines(mergeChunks(x), energy); return i === seam ? unseam(l) : l; });
     if (redo && !fresh.length) { keepLive(); return; }
     saveOpenEdit(n.id);
     const kept = held.length ? liveLines(plans, n.transcript) : []; energy = null;

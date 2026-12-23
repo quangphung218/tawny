@@ -138,6 +138,11 @@ describe('chỗ sửa nằm ở đâu trong bản ghi', () => {
     await liveDone(n, Promise.resolve({ ok: false, lines: 20 })); expect(n.tsource).toBe('whisper-pending'); await redo();
     expect(words().join(' ')).toBe(want([], { ...Object.fromEntries(Array.from({ length: 20 }, (_, k) => [k, word(k)])), 5: 'sửa' }).join(' ')); inTime();
   });
+  it('như trên nhưng dòng cuối đã bị xoá: chữ của dòng đó không trở lại, phần sau vẫn được chép', async () => {
+    n.transcript = n.transcript.slice(0, 19); n.tGone = [[19 * SLOT, 19 * SLOT + 0.4]];
+    await liveDone(n, Promise.resolve({ ok: false, lines: 19 })); await redo();
+    expect(words().join(' ')).toBe(want([], Object.fromEntries(Array.from({ length: 19 }, (_, k) => [k, word(k)])), [19]).join(' '));
+  });
 });
 
 describe('Chỉ giữ lời thoại', () => {
