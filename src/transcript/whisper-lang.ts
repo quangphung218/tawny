@@ -29,6 +29,19 @@ export function pickLang(data: any): WhisperLang {
   return langCode(data && (data.detected_language || data.language)) || 'vi';
 }
 
+/** Dò ngôn ngữ của một track trong lúc ghi (#287). Mỗi đoạn whisper-server trả kèm xác suất ngôn ngữ, nên không cần request riêng.
+    Cộng dồn theo độ dài đoạn; nghe đủ DETECT_SECONDS giây thì chốt. */
+export class LangVote {
+  private vi = 0; private en = 0; seconds = 0;
+  add(data: any, seconds: number) {
+    const probs = data?.language_probabilities || {}; const one = langCode(data?.detected_language || data?.language);
+    const p = (k: WhisperLang) => (data?.language_probabilities ? Math.max(0, Number(probs[k]) || 0) : one === k ? 1 : 0);
+    this.vi += p('vi') * seconds; this.en += p('en') * seconds; this.seconds += seconds;
+  }
+  get pick(): WhisperLang { return pickLang({ language_probabilities: { vi: this.vi, en: this.en } }); }
+  get done() { return this.seconds >= DETECT_SECONDS; }
+}
+
 /** Ngôn ngữ đã khoá cho ghi chú: chỉ khi lần chạy trước tự dò (auto: true) và ra vi/en.
     Ghi chú cũ lưu lang là tên đầy đủ hay 'auto' không có cờ auto nên dò lại. */
 export function lockedLang(w: any): WhisperLang | '' {

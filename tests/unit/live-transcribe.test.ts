@@ -20,9 +20,9 @@ describe('Segmenter', () => {
     const startHop = Math.floor(SEG_RATE / HOP); // bước đầu có tiếng (1 giây)
     expect(got[0].start).toBeCloseTo((startHop - PRE_HOPS) * HOP / SEG_RATE, 3);
     // Dài: phần lùi + 1,5 s tiếng + tối đa 256 ms im giữ ở cuối
-    expect(got[0].mic.length / SEG_RATE).toBeGreaterThan(1.5);
-    expect(got[0].mic.length / SEG_RATE).toBeLessThan(1.5 + 0.256 * 2 + 0.05);
-    expect(got[0].sys).toBeNull();
+    expect(got[0].pcm.length / SEG_RATE).toBeGreaterThan(1.5);
+    expect(got[0].pcm.length / SEG_RATE).toBeLessThan(1.5 + 0.256 * 2 + 0.05);
+    expect(got[0].track).toBeUndefined();
   });
   it('chưa im đủ 800 ms thì chưa đóng: hai câu cách 0,5 s là một đoạn', () => {
     const s = new Segmenter();
@@ -39,8 +39,8 @@ describe('Segmenter', () => {
     const got = [...feed(s, tone(60)), ...feed(s, quiet(1.5))];
     expect(got.length).toBeGreaterThanOrEqual(8);
     got.forEach((g, i) => {
-      expect(g.mic.length).toBeLessThanOrEqual(MAX_HOPS * HOP);
-      if (i) expect(g.start + g.overlap!).toBeCloseTo(got[i - 1].start + got[i - 1].mic.length / SEG_RATE, 3);
+      expect(g.pcm.length).toBeLessThanOrEqual(MAX_HOPS * HOP);
+      if (i) expect(g.start + g.overlap!).toBeCloseTo(got[i - 1].start + got[i - 1].pcm.length / SEG_RATE, 3);
     });
   });
   it('tiếng ồn nền đều (quạt) không thành tiếng nói; nói to hơn nền thì có', () => {
@@ -50,11 +50,10 @@ describe('Segmenter', () => {
     feed(s, tone(1, 0.2));
     expect(s.isOpen).toBe(true);
   });
-  it('giữ kênh máy cùng độ dài với micro; flush đóng đoạn đang mở', () => {
+  it('flush đóng đoạn đang mở', () => {
     const s = new Segmenter();
-    feed(s, quiet(0.3), quiet(0.3)); feed(s, tone(1), quiet(1));
-    const g = s.flush()!;
-    expect(g.sys!.length).toBe(g.mic.length);
+    feed(s, quiet(0.3)); feed(s, tone(1));
+    expect(s.flush()!.pcm.length).toBeGreaterThan(SEG_RATE);
     expect(s.flush()).toBeNull();
   });
 });
@@ -69,22 +68,19 @@ describe('Downsampler', () => {
 
 /** whisper-server giả: mỗi đoạn trả một dòng "câu k" kéo dài cả đoạn; gate: chờ tới khi test mở */
 function fakeDeps() {
-  const log: string[] = []; const lines: TranscriptLine[] = []; const partials: string[] = [];
+  const log: string[] = []; const lines: TranscriptLine[] = [];
   let k = 0; let gate: (() => void) | null = null; let hold = false; let fail = false; let inflight = 0; let maxInflight = 0;
   const wait = () => hold ? new Promise<void>(r => { gate = r; }) : Promise.resolve();
   const deps = {
     async transcribe(seg: Segment, prev: TranscriptLine | null) {
       inflight++; maxInflight = Math.max(maxInflight, inflight); log.push('final'); await wait(); inflight--;
       if (fail) throw new Error('http 500');
-      k++; return whisperLines({ segments: [{ start: 0, end: seg.mic.length / SEG_RATE, text: `Sentence ${WORDS[k - 1]} for the test.` }] }, null, prev);
+      k++; return whisperLines({ segments: [{ start: 0, end: seg.pcm.length / SEG_RATE, text: `Sentence ${WORDS[k - 1]} for the test.` }] }, undefined, prev);
     },
-    async preview() { inflight++; maxInflight = Math.max(maxInflight, inflight); log.push('partial'); await wait(); inflight--; return 'partial text'; },
     onLine: (l: TranscriptLine) => { lines.push(l); },
-    onPartial: (t: string) => { partials.push(t); },
-    now: () => clock.t,
   };
   const clock = { t: 0 };
-  return { deps, log, lines, partials, clock, open() { const g = gate; gate = null; g?.(); }, set hold(v: boolean) { hold = v; }, set fail(v: boolean) { fail = v; }, get maxInflight() { return maxInflight; } };
+  return { deps, log, lines, clock, open() { const g = gate; gate = null; g?.(); }, set hold(v: boolean) { hold = v; }, set fail(v: boolean) { fail = v; }, get maxInflight() { return maxInflight; } };
 }
 /** Chữ số bị bỏ khi so câu lặp (whisper.ts dupKey): mỗi đoạn dùng một chữ khác hẳn */
 const WORDS = ['alpha', 'bravo', 'charlie', 'delta', 'echo', 'foxtrot'];
@@ -100,17 +96,28 @@ describe('LiveSession', () => {
     expect(f.lines[0][2]).toBeCloseTo(2 - PRE_HOPS * HOP / SEG_RATE, 1);
     expect(f.lines[0][3]).toBeGreaterThan(3.4);
   });
-  it('một request một lúc, theo thứ tự; xem trước chỉ khi hàng đợi rỗng, mỗi ~1 giây', async () => {
+  it('một request một lúc, theo thứ tự; đang nói thì không gửi gì (#330: không có dòng xem trước)', async () => {
     const f = fakeDeps(); f.hold = true; const s = new LiveSession(f.deps);
-    speak(s, f, 1.5); // đoạn mở > 0,8 s, rảnh: gửi xem trước
-    expect(f.log).toEqual(['partial']);
-    pause(s, f, 1.2); speak(s, f, 1.5); pause(s, f, 1.2); // hai đoạn đóng trong lúc xem trước còn chạy
-    expect(f.log).toEqual(['partial']);
+    speak(s, f, 4); expect(f.log).toEqual([]);
+    pause(s, f, 1.2); speak(s, f, 1.5); pause(s, f, 1.2); // đoạn sau đóng trong lúc đoạn đầu còn chạy
+    expect(f.log).toEqual(['final']);
     for (let i = 0; i < 4; i++) { f.open(); await settle(); }
-    expect(f.log).toEqual(['partial', 'final', 'final']);
+    expect(f.log).toEqual(['final', 'final']);
     expect(f.maxInflight).toBe(1);
     expect(f.lines.map(l => l[1])).toEqual(['Sentence alpha for the test.', 'Sentence bravo for the test.']);
-    expect(f.partials).toContain('partial text');
+  });
+  it('pending: từ lúc nghe thấy tiếng tới khi có chữ; im lặng, chép xong hay server lỗi thì không (#328 "Đang chép…")', async () => {
+    const f = fakeDeps(); f.hold = true; const s = new LiveSession(f.deps);
+    pause(s, f, 2); expect(s.pending).toBe(false);
+    speak(s, f, 1); expect(s.pending).toBe(true);
+    pause(s, f, 1.2); expect(s.pending).toBe(true); // đoạn đã đóng, request đang chạy
+    f.open(); await settle(); expect(s.pending).toBe(false);
+    f.fail = true; speak(s, f, 1); pause(s, f, 1.2); f.open(); await settle(); expect([s.ok, s.pending]).toEqual([false, false]);
+  });
+  it('server lỗi khi đang nói câu sau: dừng ghi thì xong ngay, không chờ 60 giây (#328)', async () => {
+    const f = fakeDeps(); f.hold = true; f.fail = true; const s = new LiveSession(f.deps);
+    speak(s, f, 1); pause(s, f, 1.2); speak(s, f, 1); f.open(); await settle(); expect(s.ok).toBe(false);
+    const r = await Promise.race([s.finish(), new Promise(res => setTimeout(() => res('còn chờ'), 300))]); expect(r).toEqual({ ok: false, lines: 0 });
   });
   it('tạm dừng đóng đoạn đang nói và bỏ mẫu lúc dừng; tiếp tục thì mốc nối tiếp (file ghi không có phần tạm dừng)', async () => {
     const f = fakeDeps(); const s = new LiveSession(f.deps);
@@ -130,7 +137,6 @@ describe('LiveSession', () => {
     await settle(); expect(done).toBe(false);
     f.open(); const r = await p;
     expect(r).toEqual({ ok: true, lines: 1 });
-    expect(f.partials[f.partials.length - 1]).toBe('');
   });
   it('server lỗi: ngừng chép, kết quả ok=false để chạy lại cả file; không thêm dòng nào nữa', async () => {
     const f = fakeDeps(); const s = new LiveSession(f.deps);
@@ -149,7 +155,7 @@ describe('LiveSession', () => {
   });
   it('huỷ (xoá dữ liệu): request đang chạy trả về sau cũng không thêm dòng', async () => {
     const f = fakeDeps(); f.hold = true; const s = new LiveSession(f.deps);
-    speak(s, f, 1.5); pause(s, f, 1.2); f.open(); await settle(); // xem trước xong, đoạn đóng đang chờ
+    speak(s, f, 1.5); pause(s, f, 1.2); await settle(); // đoạn đang chép
     s.abort(); f.open(); await settle();
     expect(f.lines).toHaveLength(0);
   });
@@ -158,10 +164,10 @@ describe('LiveSession', () => {
 describe('lọc câu lặp qua hai đoạn và gộp dòng', () => {
   it('whisperLines với prev: câu y hệt dòng cuối của đoạn trước bị bỏ, câu ngắn giữ', () => {
     const prev: TranscriptLine = ['me', 'We will ship the beta on Friday.', 3, 5];
-    expect(whisperLines({ segments: [{ start: 0, end: 2, text: 'We will ship the beta on Friday!' }] }, null, prev)).toEqual([]);
-    expect(whisperLines({ segments: [{ start: 0, end: 1, text: 'Yes.' }] }, null, ['me', 'Yes.', 0, 1])).toHaveLength(1);
+    expect(whisperLines({ segments: [{ start: 0, end: 2, text: 'We will ship the beta on Friday!' }] }, undefined, prev)).toEqual([]);
+    expect(whisperLines({ segments: [{ start: 0, end: 1, text: 'Yes.' }] }, undefined, ['me', 'Yes.', 0, 1])).toHaveLength(1);
     // Đoạn đầu (không có prev) vẫn như cũ
-    expect(whisperLines({ segments: [{ start: 0, end: 2, text: 'We will ship the beta on Friday.' }] }, null, null)).toHaveLength(1);
+    expect(whisperLines({ segments: [{ start: 0, end: 2, text: 'We will ship the beta on Friday.' }] }, undefined, null)).toHaveLength(1);
   });
   it('mergeTurns: cùng người nói cách ≤ 1,5 s thì gộp, khác người hay cách xa thì giữ', () => {
     const lines: TranscriptLine[] = [['me', 'One.', 0, 1], ['me', 'Two.', 2, 3], ['spk2', 'Three.', 3.5, 4], ['me', 'Four.', 4.2, 5], ['me', 'Five.', 9, 10]];

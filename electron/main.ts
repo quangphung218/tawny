@@ -26,7 +26,7 @@ import { killSystemAudioNow, setupSystemAudio } from './system-audio.js';
 import { setupWhisperModels, wipeModelChoice } from './whisper-download.js';
 import { killLiveWhisperNow, liveWhisperRunning, stopLiveWhisper, useLiveWhisper } from './whisper-live.js';
 import { killWhisperNow, prepareWhisper, stopWhisper, useWhisper, warmWhisper, whisperEndpoint, whisperLogFile, whisperRunning } from './whisper.js';
-import { destroyPopup, hidePopup, isPopupAction, isPopupSender, popupCardShown, popupHold, popupHover, popupLive, popupResize, refreshPopup, setupMeetingPopup, showPopup, type PopupAction } from './meeting-popup.js';
+import { destroyPopup, forgetPopupPlace, hidePopup, isPopupAction, isPopupSender, popupCardShown, popupDrag, popupHold, popupHover, popupLines, popupLive, popupResize, refreshPopup, setupMeetingPopup, showPopup, warmPopup, type PopupAction } from './meeting-popup.js';
 import { clearNotifyBadge, closeMeetingNotice, setupNotify, showMeetingNotice } from './notify.js';
 import { queueOpenFile, setupOpenFiles } from './open-files.js';
 import { answerDisplayMedia, createCaptureChoice, setupCapturePicker } from './capture-source.js';
@@ -326,6 +326,7 @@ function setupSecrets() {
     resetAgentStore();
     // Chỉ mục thư mục Markdown (#165): chứa tiêu đề ghi chú. File trong thư mục do renderer quyết (md-folder 'wipe') trước bước này
     resetMdFolder();
+    await forgetPopupPlace();
     return true;
   });
 
@@ -442,14 +443,25 @@ function createWindow() {
   const sendShown = () => { if (!win.webContents.isDestroyed()) win.webContents.send('tawny:window-shown', win.isVisible() && !win.isMinimized()); };
   for (const ev of ['show', 'hide', 'minimize', 'restore'] as const) win.on(ev as 'show', sendShown);
   win.webContents.on('did-finish-load', sendShown);
+  // Cửa sổ nổi (#328) hiện lời thoại khi cửa sổ này mất focus hay ẩn. Đang ghi thì nạp trang popup trước, để hiện kịp
+  const sendFront = (s: 'front' | 'blur' | 'hidden') => { if (s !== 'front' && trayRecording()) warmPopup(); if (!win.webContents.isDestroyed()) win.webContents.send('tawny:window-front', s); };
+  const front = () => sendFront(!win.isVisible() || win.isMinimized() ? 'hidden' : win.isFocused() ? 'front' : 'blur');
+  win.on('focus', () => sendFront('front'));
+  // macOS: hộp thoại hệ thống hay cửa sổ in của chính Tawny cũng làm cửa sổ này mất focus, nên chờ tin cả app rời phía trước
+  const left = () => { if (!win.isDestroyed()) sendFront(win.isVisible() && !win.isMinimized() ? 'blur' : 'hidden'); };
+  if (IS_MAC) { app.on('did-resign-active', left); win.on('closed', () => app.off('did-resign-active', left)); } else win.on('blur', left);
+  // macOS phát 'hide' cả khi cửa sổ chỉ bị che kín, rồi không phát nữa lúc ẩn thật: đọc trạng thái ở đây, và nút đóng tự báo (dưới)
+  for (const ev of ['show', 'restore', 'hide', 'minimize'] as const) win.on(ev as 'show', front);
+  win.webContents.on('did-finish-load', front);
 
   // Bấm đóng (nút đỏ, ⌘W) chỉ ẩn cửa sổ: renderer sống tiếp để ghi âm và phát hiện app họp không bị huỷ
   win.on('close', e => {
     if (!shouldHideOnClose({ quitting, platform: process.platform })) { quitDeadline.stage('closing main window (beforeunload)'); return; }
     e.preventDefault();
     // Ẩn cửa sổ toàn màn hình thì macOS để lại màn đen: thoát toàn màn hình trước
-    if (win.isFullScreen()) { win.once('leave-full-screen', () => win.hide()); win.setFullScreen(false); }
-    else win.hide();
+    const hide = () => { win.hide(); front(); };
+    if (win.isFullScreen()) { win.once('leave-full-screen', hide); win.setFullScreen(false); }
+    else hide();
   });
   win.on('closed', () => { quitDeadline.stage('main window closed'); if (mainWindow === win) { mainWindow = null; destroyPopup(); closeSharePdf(); } });
 
@@ -505,7 +517,7 @@ function onRendererGone(win: BrowserWindow, d: Electron.RenderProcessGoneDetails
   console.error(`[tawny] renderer gone (${d.reason}, code ${d.exitCode})${recording ? ' while recording' : ''}`);
   // Renderer đã mất: icon menubar và phím tắt không còn coi là đang ghi; không còn ghi chú nào đang mở (#177)
   setTrayState({ active: false }); syncShotShortcut(); menuNote = false; setupMenu();
-  // Thanh ghi gọn không tự ẩn (#288): bản ghi của trang này đã dừng
+  // Cửa sổ nổi không tự ẩn lúc đang ghi (#288): bản ghi của trang này đã dừng
   closeMeetingNotice(); hidePopup();
   notice.set({ recording });
   // Đang ghi mà cửa sổ ẩn: hiện cửa sổ để người dùng thấy báo lỗi và hộp Khôi phục
@@ -632,7 +644,7 @@ if (primary) app.whenReady().then(async () => {
   setupLocale();
 });
 
-/* ---------- Popup nổi mời ghi khi phát hiện cuộc họp (electron/meeting-popup.ts) ---------- */
+/* ---------- Cửa sổ nổi đi cùng cuộc họp (electron/meeting-popup.ts) ---------- */
 const popupAct = (a: PopupAction) => { if (mainWindow && !mainWindow.isDestroyed()) mainWindow.webContents.send('tawny:popup-action', a); };
 /** Thẻ không nhận focus nên dùng phím tắt toàn cục: phím ghi là Ghi lại, CARD_DISMISS_ACCELERATOR là Bỏ qua */
 const cardDismissKey = createShotShortcut(() => { if (popupCardShown()) popupAct('dismiss'); }, CARD_DISMISS_ACCELERATOR);
@@ -646,30 +658,34 @@ function setupPopup() {
   setupMeetingPopup({
     url: DEV_URL ? new URL('popup.html', DEV_URL).toString() : `${APP_ORIGIN}/popup.html`,
     preload: path.join(import.meta.dirname, 'popup-preload.js'),
-    onTimeout: () => act('timeout'),
+    placeFile: path.join(app.getPath('userData'), 'popup-place.json'),
+    // Kết quả tự ẩn không phải là câu trả lời cho thông báo hỏi ghi đang chờ của cuộc họp sau
+    onTimeout: result => act(result ? 'later' : 'timeout'),
     onCard: on => cardDismissKey.sync(on, recordShortcut ? recordShortcut.state().accelerator : null),
   });
   // Chỉ cửa sổ chính được hiện/ẩn popup (isAppUrl đã loại popup.html, so thêm webContents cho chắc)
   const fromMain = (e: Electron.IpcMainEvent) => isAppUrl(e.senderFrame?.url || '') && !isPopupSender(e.sender);
-  ipcMain.on('tawny:popup-show', (e, view: unknown) => { if (fromMain(e)) { closeMeetingNotice(); showPopup(view); } });
+  ipcMain.on('tawny:popup-show', (e, view: unknown) => { if (!fromMain(e)) return; if ((view as { kind?: unknown } | null)?.kind !== 'after') closeMeetingNotice(); showPopup(view); });
   ipcMain.on('tawny:popup-live', (e, v: unknown) => { if (fromMain(e)) popupLive(v); });
-  ipcMain.on('tawny:popup-notice', (e, n: unknown) => { if (fromMain(e)) { hidePopup(); showMeetingNotice(n, { act, open: showMainWindow }); } });
+  ipcMain.on('tawny:popup-lines', (e, v: unknown) => { if (fromMain(e)) popupLines(v); });
+  // null: chỉ gỡ thông báo hỏi ghi, cửa sổ nổi giữ nguyên
+  ipcMain.on('tawny:popup-notice', (e, n: unknown) => { if (!fromMain(e)) return; if (n === null) { closeMeetingNotice(); return; } if (popupCardShown()) hidePopup(); showMeetingNotice(n, { act, open: showMainWindow }); });
   ipcMain.on('tawny:popup-main', e => { if (fromMain(e)) showMainWindow(); });
-  ipcMain.on('tawny:popup-hide', e => { if (fromMain(e)) { closeMeetingNotice(); hidePopup(); } });
+  ipcMain.on('tawny:popup-hide', e => { if (fromMain(e)) hidePopup(); });
   // Tin từ trang popup: chỉ nhận từ đúng webContents của popup
-  ipcMain.on('tawny:popup-size', (e, h: unknown, w: unknown) => { if (isPopupSender(e.sender)) popupResize(h, w); });
+  ipcMain.on('tawny:popup-size', (e, r: unknown) => { if (isPopupSender(e.sender)) popupResize(r); });
+  ipcMain.on('tawny:popup-drag', (e, d: unknown) => { if (isPopupSender(e.sender)) popupDrag(d); });
   ipcMain.on('tawny:popup-hover', (e, on: unknown) => { if (isPopupSender(e.sender)) popupHover(on); });
   ipcMain.on('tawny:popup-act', (e, a: unknown) => {
     if (!isPopupSender(e.sender) || !isPopupAction(a)) return;
-    // Ghi lại: thẻ đứng yên, cửa sổ chính báo khi đổi thành thanh ghi hoặc khi cần hiện cửa sổ (tawny:popup-main)
-    if (a === 'rec') popupHold();
-    // Dừng ghi mở ghi chú ở cửa sổ chính
-    if (a === 'stop') showMainWindow();
+    // Ghi lại, Luôn ghi: thẻ đứng yên, cửa sổ chính báo khi bắt đầu ghi hoặc khi cần hiện cửa sổ (tawny:popup-main)
+    if (a === 'rec' || a === 'always') popupHold();
+    if (a === 'open') showMainWindow();
     act(a);
   });
 }
 
-/* ---------- Icon menubar (macOS): trạng thái ghi từ renderer, Bắt đầu/Dừng ghi gửi lại cửa sổ chính ---------- */
+/* ---------- Icon menubar (macOS): trạng thái ghi từ renderer, mục đã bấm gửi lại cửa sổ chính ---------- */
 function setupTray() {
   // Menu Ghi âm đổi nhãn theo cùng trạng thái (setupMenu tự bỏ qua khi chỉ đồng hồ đổi)
   ipcMain.on('tawny:rec-state', (e, s: unknown) => { if (isAppUrl(e.senderFrame?.url || '')) { setTrayState(s); syncShotShortcut(); setupMenu(); } });
@@ -680,7 +696,8 @@ function setupTray() {
     showMain: showMainWindow,
     onAction(a: TrayAction) {
       // Bắt đầu ghi cần cửa sổ (hộp xin quyền micro, màn ghi chú) nên hiện cửa sổ trước
-      if (a === 'start') showMainWindow();
+      if (a === 'start' || a === 'open') showMainWindow();
+      if (a === 'rec' || a === 'always') popupHold();
       if (mainWindow && !mainWindow.isDestroyed()) mainWindow.webContents.send('tawny:tray-action', a);
     },
   });

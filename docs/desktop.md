@@ -252,13 +252,20 @@ Bản desktop với whisper.cpp chép lời trong lúc ghi (#61). Cách cũ ché
   - Đoạn dài 7,5 giây mà không có khoảng nghỉ: cắt ở chỗ nhỏ tiếng nhất trong 4 giây cuối. Đoạn sau lặp lại 1 giây âm thanh (`overlap`).
 
   Mỗi khung là tiếng hay im tuỳ theo RMS so với sàn tiếng ồn tự học (tối thiểu 0,01).
-- `src/transcript/live.ts` (`LiveSession`) gửi một request một lúc, theo thứ tự. Khi hàng đợi rỗng, mỗi giây app gửi tối đa 12 giây cuối của đoạn đang mở. Kết quả hiện thành dòng xám (`showInterim`). Mỗi đoạn đi qua `whisperLines`, rồi `appendLine` với mốc trong file. `whisperLines` lọc đoạn im và câu lặp, kể cả câu lặp dòng cuối của đoạn trước. Khi tạm dừng, app đóng đoạn đang mở và bỏ mẫu lúc dừng. Nhờ vậy mốc thời gian khớp file ghi.
+- `src/transcript/live.ts` (`LiveSession`) gửi một request một lúc, theo thứ tự. App chỉ gửi đoạn đã đóng, không gửi đoạn đang mở để xem trước. Chữ hiện ra là chữ đã chép xong (#330). Mỗi đoạn đi qua `whisperLines`, rồi `appendLine` với mốc trong file. `whisperLines` lọc đoạn im và câu lặp, kể cả câu lặp dòng cuối của đoạn trước. Khi tạm dừng, app đóng đoạn đang mở và bỏ mẫu lúc dừng. Nhờ vậy mốc thời gian khớp file ghi.
+- Bản ghi 2 kênh có hai track, "Bạn" và "Người khác" (#287). Mỗi track có bộ chia đoạn, dòng cuối và chữ chờ riêng. Hai track dùng chung hàng đợi:
+
+  - Đoạn đóng trước được gửi trước. Đoạn của "Bạn" chờ các đoạn của "Người khác" bắt đầu trước khi nó hết.
+  - App chỉ ghép các đoạn cùng track và cùng ngôn ngữ.
+  - Dòng mới vào đúng chỗ theo giờ nói (`appendLine`, `insertToWindow`). Các dòng khác giữ nguyên node trong trang.
+- `src/transcript/bleed.ts` tìm tiếng của người khác lọt vào micro khi bạn không đeo tai nghe. App so phổ của micro với phổ của kênh máy trong 6 giây gần nhất để tìm độ trễ và mức lọt. Phần micro chỉ có tiếng lọt vào thì bị tắt tiếng. Sau đó `dropEcho` (`whisper-lines.ts`) bỏ câu lặp của "Bạn" khi đủ ba điều. Phần lớn câu nằm trong lúc người khác nói. Từ 70 % chữ của câu nằm gần liền nhau trong lời của họ. Micro không khác hẳn kênh máy ở khoảng đó (`Bleed.maybe`).
+- Ngôn ngữ của track nằm ở `note.trackLang` (`src/data/meeting-lang.ts`), kèm giây bắt đầu áp dụng. Thứ tự ưu tiên: người dùng chọn cho track, ngôn ngữ cuộc họp, ngôn ngữ app tự nhận. Khi cuộc họp để Tự nhận diện, `LiveLangs` cộng xác suất ngôn ngữ mà whisper-server trả kèm mỗi đoạn. Đoạn không ra chữ (tiếng gõ phím) không được tính, vì server trả xác suất của request trước. Nghe đủ 30 giây có lời thì app khoá ngôn ngữ của track đó. Lượt chép cả file cũng nhận ngôn ngữ theo cách này. Nếu có đoạn đã chép bằng ngôn ngữ khác, app chép lại cả file sau khi dừng.
 - Sau khi cắt ở chỗ không có khoảng nghỉ, `whisper-lines.ts` bỏ chữ cuối của đoạn trước (`dropClipped`), vì chữ đó có thể bị cụt. Hàm `dropOverlap` bỏ chữ lặp ở đầu đoạn sau. Nếu đoạn sau không lặp lại chữ nào của đoạn trước, app đưa chữ đã bỏ trở lại.
 - Một request tốn thời gian gần như nhau dù đoạn ngắn hay dài. Vì vậy `LiveSession` ghép các đoạn liền nhau đang chờ thành một request, tối đa 25 giây.
 - Lúc bắt đầu ghi, app nạp sẵn whisper-server. Khi dừng ghi, app lưu file và xoá bản ghi dở như cũ. Sau đó app chép đoạn cuối ("Đang chép đoạn cuối…", tối đa 60 giây) trước khi tóm tắt hay mở Xem lại. Trong lúc đó, Tạo lại lời thoại bị chặn.
 - Nếu xong mà không lỗi và có dòng, app ghi `tsource = 'whisper-local'` và `whisper.live = true`. Các dòng liền nhau cùng người nói, cách nhau ≤ 1,5 giây, được gộp. Nếu bật Tách người nói, app gộp sau khi tách (`whisper.post`, `postLive` trong `whisper.ts`). Thứ tự là: giải mã file lấy kênh máy, tách, gộp, xoá file nếu chọn, rồi tóm tắt. Chép cả file (Tạo lại lời thoại, file tải lên) không gộp dòng.
 - Nếu lỗi giữa chừng hay không ra dòng nào, app giữ `whisper-pending`. Sau khi dừng, app chạy cả file như trước.
-- App ưu tiên đoạn trực tiếp khi đang chép cả file của ghi chú khác (phần còn lại của #61). Mọi request `/inference` của renderer đi qua `src/transcript/whisper-gate.ts`, một request một lúc. Đoạn live đã đóng đi trước. Khi một đoạn live vừa xong, gate chờ hết lượt macrotask đó rồi mới trao lượt cho đoạn file. Nhờ vậy đoạn live kế tiếp trong hàng đi liền. Dòng xám chỉ gửi khi không ai giữ hay chờ lượt.
+- App ưu tiên đoạn trực tiếp khi đang chép cả file của ghi chú khác (phần còn lại của #61). Mọi request `/inference` của renderer đi qua `src/transcript/whisper-gate.ts`, một request một lúc. Đoạn live đã đóng đi trước. Khi một đoạn live vừa xong, gate chờ hết lượt macrotask đó rồi mới trao lượt cho đoạn file. Nhờ vậy đoạn live kế tiếp trong hàng đi liền.
 - Bản desktop chia lượt chép cả file thành đoạn ≤ 30 giây (`whisper-chunks.ts`). Mỗi đoạn cắt ở khung im nhất trong 8 giây cuối. App gộp kết quả rồi chạy `whisperLines` một lần trên cả file. Đoạn live chờ nhiều nhất một đoạn file. Bản web gửi một request cả file như cũ.
 - `tests/unit/whisper-gate-guard.test.ts` chặn chỗ gọi `/inference` mới không qua gate. `tests/e2e/electron/live-priority.spec.ts` đo bằng server giả xử lý lần lượt (`FAKE_WHISPER_SERIAL=1`, `FAKE_WHISPER_MS_PER_S`).
 - `npm run test:live-latency` đo độ trễ từng câu bằng whisper-server thật và giọng `say`. Kết quả ở [reports/live-latency-2026-12-23.md](reports/live-latency-2026-12-23.md).
@@ -386,8 +393,8 @@ Ghi âm, phát hiện app họp và hẹn giờ tự dừng đều chạy trong 
 
 | Trạng thái | Icon và chữ cạnh icon | Menu |
 | --- | --- | --- |
-| Không ghi | Cú, không có chữ | Không ghi · Bắt đầu ghi · Mở Tawny · Thoát Tawny |
-| Đang ghi | Cú có chấm tròn, đồng hồ `mm:ss` | Đang ghi: <tiêu đề> · Dừng ghi · Mở Tawny · Thoát Tawny |
+| Không ghi | Cú, không có chữ | Không ghi · Bắt đầu ghi · Mở Tawny · Thoát Tawny. Đang hỏi ghi: thêm Ghi lại, Bỏ qua, Luôn ghi. Có kết quả: thêm Mở biên bản hoặc Mở ghi chú, Thử lại |
+| Đang ghi | Cú có chấm tròn, đồng hồ `mm:ss` | Đang ghi: <tiêu đề> · Tạm dừng · Đánh dấu khoảnh khắc · Dừng ghi · Ẩn (hoặc Hiện) cửa sổ lời thoại · Mở Tawny · Thoát Tawny. Đang hỏi kết thúc: thêm Ghi tiếp |
 | Tạm dừng | Như đang ghi, đồng hồ thêm `⏸` | Tạm dừng: <tiêu đề> · Dừng ghi · … |
 
 - **Cập nhật trạng thái**: renderer (`src/desktop/menubar.ts`) đọc trạng thái ghi mỗi giây và gửi khi trạng thái đổi. Vì vậy menubar trễ tối đa 1 giây.
@@ -462,18 +469,49 @@ Prototype có 7 mục ở thanh bên. App chỉ giữ Trang chủ, Ghi chú, Vi�
   - Để tắt thông báo, vào Cài đặt › Ghi chú (`settings.notifyDone`, thiếu thì coi như bật).
 - **File mở từ Finder** (`electron/open-files.ts`): người dùng thả file lên icon Dock, hoặc chọn Mở bằng → Tawny. `electron-builder.yml` khai báo `fileAssociations` (m4a, mp3, wav, role Viewer, rank Alternate). Tiến trình chính đọc file, chỉ nhận đuôi âm thanh, tối đa 500 MB. Sau đó tiến trình chính gửi file cho renderer khi trang đã báo sẵn sàng.
 
-### Popup nổi khi vào họp
+### Cửa sổ nổi đi cùng cuộc họp
 
-Cửa sổ nổi dùng `electron/meeting-popup.ts` và trang `popup.html` (`src/popup/main.ts`, preload `electron/popup-preload.ts`). Cửa sổ có hai nội dung: thẻ mời ghi và thanh ghi gọn (#288). Thẻ rộng 380px, nằm ở góc phải trên vùng làm việc của màn hình đang có con trỏ chuột. Khi đổi nội dung, cửa sổ ở lại màn hình đó. Cửa sổ nằm trong 75% phía trên của màn hình.
+App có một cửa sổ nổi (#288, #328). Cửa sổ dùng `electron/meeting-popup.ts` và trang `popup.html` (`src/popup/main.ts`, preload `electron/popup-preload.ts`). Nội dung đổi theo thứ tự sau:
 
-- Cửa sổ có `type: 'panel'` trên macOS, không viền, trong suốt, `alwaysOnTop` mức `floating`. Cửa sổ hiện ở mọi Space, kể cả app toàn màn hình.
-- Cửa sổ không nhận focus: `showInactive()` và `focusable: false`. Vì vậy phím tắt của thẻ là phím toàn cục, chỉ có khi thẻ hiện (`onCard`). Phím ghi là Ghi lại, ⌘⌥⇧X (`CARD_DISMISS_ACCELERATOR`) là Bỏ qua.
-- Thanh ghi gọn kéo đi được (`-webkit-app-region: drag`) và thu gọn được. Khi đổi cỡ, thanh giữ góc phải trên ở chỗ người dùng đã kéo tới (`movedBounds`). Thẻ mới về lại góc phải trên màn hình.
-- Câu hỏi kết thúc và cảnh báo micro im lặng (`warn`) tự mở rộng thanh đang thu gọn.
-- `setContentProtection(true)` bỏ cửa sổ khỏi ảnh chụp và chia sẻ màn hình. Trên macOS mới, app chụp bằng ScreenCaptureKit vẫn có thể thấy cửa sổ.
-- Bản desktop không vẽ thẻ trong cửa sổ chính. Bản web không có cửa sổ nổi nên giữ thẻ trong trang của prototype.
-- Thẻ tự ẩn sau 10 giây (`AUTO_HIDE_MS`). Khi rê chuột vào thẻ, thẻ dừng đếm. Thanh ghi gọn không tự ẩn.
-- Khi renderer crash, tiến trình chính ẩn cửa sổ nổi.
+1. Thẻ hỏi ghi (`card`), do `src/detect/index.ts` gửi.
+2. Lời thoại trực tiếp (`bar`), do `src/detect/companion.ts` gửi khi đang ghi.
+3. Câu hỏi kết thúc (`bar` có `end`).
+4. Kết quả (`after`): đang viết, biên bản, lời thoại, đã lưu hoặc lỗi.
+
+Khi nào cửa sổ hiện:
+
+- Đang ghi, cửa sổ chính mất focus quá 800 ms (`FRONT_MS`) hoặc ẩn: hiện lời thoại. Cửa sổ chính có focus lại: ẩn.
+- Tiến trình chính báo focus qua `tawny:window-front`. Trên macOS, app chờ sự kiện `did-resign-active`, vì hộp thoại của chính Tawny cũng lấy focus của cửa sổ chính.
+- Câu hỏi kết thúc hiện cả khi cửa sổ chính ở trước, và cả khi người dùng đã ẩn cửa sổ nổi.
+- Dừng ghi khi cửa sổ nổi đang hiện: cửa sổ ở lại và báo kết quả, thay cho thông báo macOS. Cài đặt `notifyDone` không tắt kết quả này.
+- Thẻ hỏi ghi của cuộc họp sau thay chỗ kết quả.
+
+Cửa sổ và vị trí:
+
+- Cửa sổ có `type: 'panel'` trên macOS, trong suốt, `alwaysOnTop` mức `floating`. Cửa sổ hiện ở mọi Space, kể cả app toàn màn hình.
+- Cửa sổ không nhận focus: `showInactive()` và `focusable: false`. Phím tắt của thẻ là phím toàn cục, chỉ có khi thẻ hiện (`onCard`). Mọi nút khác có trong menu của icon menubar.
+- Khung cửa sổ cố định, chỉ tờ giấy bên trong đổi cỡ. Con trỏ ở ngoài tờ giấy thì chuột đi tới app phía sau (`setIgnoreMouseEvents`).
+- Tờ giấy neo vào một trong bốn góc (`electron/popup-place.ts`). Thả ra sau khi kéo thì cửa sổ vào góc gần nhất. Góc và màn hình lưu ở `userData/popup-place.json`; Xoá toàn bộ dữ liệu xoá file này.
+- Nếu màn hình đã lưu không còn, app dùng màn hình có con trỏ. Cắm lại màn hình thì cửa sổ về chỗ cũ.
+- Thẻ nằm trong 75% phía trên của màn hình. Tấm cao thì không theo giới hạn này.
+- `setContentProtection(true)` yêu cầu macOS bỏ cửa sổ khỏi ảnh chụp. App chụp bằng ScreenCaptureKit vẫn có thể thấy cửa sổ, nên UI và tài liệu không hứa điều này.
+- Khi trang popup crash, app tạo lại cửa sổ một lần. Khi renderer chính crash, tiến trình chính ẩn cửa sổ.
+
+Trang `src/popup/main.ts` chọn cỡ:
+
+| Cỡ | Khi nào |
+| --- | --- |
+| Thẻ 340px | Mặc định, và khi có câu mới, cảnh báo hay câu hỏi |
+| Viên 176px | 12 giây không có tiếng và không có câu mới; đang viết biên bản quá 10 giây; người dùng kéo tay nắm |
+| Tấm cao, tối đa 600px | Người dùng bấm hay kéo tay nắm |
+
+- Cỡ mà người dùng chọn được giữ tới khi họ đổi.
+- Mỗi câu ở lại ít nhất 1,5 giây (`STAY_MS`). Trang chỉ nhận câu đã chép xong.
+- Tên người nói theo mức âm hai kênh (`src/detect/voices.ts`): đổi sau 0,3 giây có tiếng, mỗi tên ở lại ít nhất 1,2 giây. Bản ghi một kênh không có tên.
+- Sóng chỉ vẽ khi có mức âm mới, không dùng `requestAnimationFrame`. Khi im lặng, trang không vẽ khung nào.
+- Mỗi câu có sẵn trường `who` và `tr` cho màu người nói và bản dịch. Hai trường này đang trống.
+- Thẻ hỏi ghi tự ẩn sau 10 giây (`AUTO_HIDE_MS`), kết quả sau 20 giây (`RESULT_MS`). Rê chuột thì dừng đếm. Kết quả lỗi không tự ẩn.
+- Bản web không có cửa sổ nổi nên giữ thẻ trong trang của prototype.
 
 Renderer (`src/detect/index.ts`) quyết định khi nào hỏi:
 
@@ -481,7 +519,7 @@ Renderer (`src/detect/index.ts`) quyết định khi nào hỏi:
 2. Cuộc họp trong lịch bắt đầu: `detectCheck` chạy mỗi 15 giây, kể cả khi cửa sổ chính ẩn. Thẻ hiện trong 10 phút đầu.
 3. Mỗi cuộc họp chỉ hỏi một lần. Thẻ theo lịch hết giờ mà chưa ai trả lời thì không tính là đã hỏi. Khi đó app bật micro sẽ hỏi thêm một lần.
 4. App nhả rồi lấy lại micro trong 2 phút (`REJOIN_MS`) thì vẫn là cuộc họp cũ. Quá mốc đó là cuộc gọi mới: cuộc họp đã ghi hoặc đã Bỏ qua không chặn cuộc gọi này.
-5. Thẻ tự ẩn khi app đang đặt Luôn ghi và còn giữ micro thì app ghi luôn (`alwaysNow`).
+5. Bấm Luôn ghi trên thẻ thì app lưu lựa chọn và ghi cuộc họp đó. App đang đặt Luôn ghi mà phải hỏi vì có hộp thoại mở: khi thẻ tự ẩn, app ghi (`alwaysNow`).
 
 Lựa chọn nằm ở `settings.detect.choices` (`src/config/detect.ts`), theo tên app hoặc `calendar`:
 
@@ -501,7 +539,7 @@ Nếu `settings.detect.popup` là `false`, app hỏi bằng thông báo macOS (`
 
 ### Khi app họp nhả micro
 
-Khi đang ghi mà không còn app họp nào giữ micro, app chờ 3 giây (`END_ASK_MS`). Sau đó thanh ghi gọn hỏi "Cuộc họp đã kết thúc?". App không tự dừng. Câu hỏi hiện cả với bản ghi bắt đầu từ chỗ khác, và cả khi thẻ nổi tắt. App đặt Không ghi thì không tính.
+Khi đang ghi mà không còn app họp nào giữ micro, app chờ 3 giây (`END_ASK_MS`). Sau đó cửa sổ nổi hỏi "Cuộc họp đã kết thúc?". App không tự dừng. Câu hỏi hiện cả với bản ghi bắt đầu từ chỗ khác, và cả khi thẻ nổi tắt. App đặt Không ghi thì không tính.
 
 Khi đang hỏi mà app họp bật lại micro, có hai trường hợp:
 
@@ -524,14 +562,16 @@ Renderer tự dừng ghi (như bấm Dừng ghi) và báo lý do bằng toast. A
 | Kênh | Chiều | Nội dung | Trong renderer |
 | --- | --- | --- | --- |
 | `tawny:rec-state` | cửa sổ chính → chính | `{ active, paused, seconds, title }` | `window.tawny.tray.state` |
-| `tawny:tray-action` | chính → cửa sổ chính | `'start'`, `'stop'` | `window.tawny.tray.onAction` |
-| `tawny:popup-show` | cửa sổ chính → chính | thẻ `{ kind: 'card', app, title, start, people, always, checked }` hoặc thanh ghi `{ kind: 'bar', title, other, quiet, remind, end, warn }`, kèm `theme` | `window.tawny.popup.show` |
-| `tawny:popup-live` | cửa sổ chính → chính → popup | `{ seconds, paused, mic, sys }`, 8 lần mỗi giây | `window.tawny.popup.live`, `window.tawnyPopup.onLive` |
+| `tawny:window-front` | chính → cửa sổ chính | `'front'`, `'blur'`, `'hidden'` | `window.tawny.window.onFront` |
+| `tawny:tray-action` | chính → cửa sổ chính | mục đã bấm trong menu: `'start'`, `'stop'`, `'pause'`, `'resume'` và các nút của cửa sổ nổi | `window.tawny.tray.onAction` |
+| `tawny:popup-show` | cửa sổ chính → chính | `{ kind: 'card', app, title, always }`, `{ kind: 'bar', title, live, other, quiet, remind, end, warn }` hoặc `{ kind: 'after', state, title, line, kept, step }`, kèm `theme` | `window.tawny.popup.show` |
+| `tawny:popup-live` | cửa sổ chính → chính → popup | `{ seconds, paused, mic, sys, who, writing }`, đo 10 lần mỗi giây, chỉ gửi khi đổi | `window.tawny.popup.live`, `window.tawnyPopup.onLive` |
+| `tawny:popup-lines` | cửa sổ chính → chính → popup | 200 câu cuối `{ id, text, t, who, tr }`, chỉ gửi khi đổi | `window.tawny.popup.lines`, `window.tawnyPopup.onLines` |
 | `tawny:popup-notice`, `tawny:popup-main` | cửa sổ chính → chính | chữ của thông báo macOS; hiện cửa sổ chính | `window.tawny.popup.notify`, `openMain` |
 | `tawny:popup-hide` | cửa sổ chính → chính | | `window.tawny.popup.hide` |
-| `tawny:popup-show`, `tawny:popup-leave` | chính → popup | thẻ cần vẽ; sắp ẩn (chạy hiệu ứng mờ ra) | `window.tawnyPopup.onShow`, `onLeave` |
-| `tawny:popup-size`, `tawny:popup-hover`, `tawny:popup-act` | popup → chính | chiều cao và chiều rộng thật; rê chuột; `'rec'`, `'dismiss'`, `'always'`, `'ask'`, `'stop'`, `'keep'` | `window.tawnyPopup.resize`, `hover`, `act` |
-| `tawny:popup-action` | chính → cửa sổ chính | nút ở trên, thêm `'timeout'` (thẻ tự ẩn) và `'fallback'` (thông báo macOS không hiện được) | `window.tawny.popup.onAction` |
+| `tawny:popup-show`, `tawny:popup-place`, `tawny:popup-leave` | chính → popup | nội dung cần vẽ; góc và chiều cao tấm cao; sắp ẩn (chạy hiệu ứng mờ ra) | `window.tawnyPopup.onShow`, `onPlace`, `onLeave` |
+| `tawny:popup-size`, `tawny:popup-hover`, `tawny:popup-drag`, `tawny:popup-act` | popup → chính | khung tờ giấy; rê chuột; kéo; nút đã bấm | `window.tawnyPopup.resize`, `hover`, `drag`, `act` |
+| `tawny:popup-action` | chính → cửa sổ chính | nút ở trên, thêm `'timeout'` (thẻ hay kết quả tự ẩn) và `'fallback'` (thông báo macOS không hiện được) | `window.tawny.popup.onAction` |
 | `tawny:power` | chính → cửa sổ chính | `'suspend'`, `'resume'` | `window.tawny.power.onEvent` |
 | `tawny:md-folder` | cửa sổ chính → chính | `pick`, `state`, `sync` (ghi chú kèm hash; lượt hai kèm nội dung các file chính trả về trong `need`; ghi async, không chặn tiến trình chính, #216; tối đa 8 file cùng lúc, rename theo thứ tự ghi chú, #291), `wipe`, `stop` (tắt: lần ghi đang chạy dừng) | `window.tawny.mdFolder` |
 | `tawny:inbox` | cửa sổ chính → chính | `pick`, `icloud`, `state`, `off`, `next`, `read`, `done`, `fail`, `release` (#157). Renderer chỉ nhận mã lượt nhập, không gửi đường dẫn. | `window.tawny.inbox` |
@@ -913,7 +953,7 @@ Tiến trình chính chạy `mic-users --watch` khi **Hỏi khi có cuộc họp
 | `com.google.Chrome`, `com.microsoft.edgemac`, `com.apple.Safari`, `company.thebrowser.Browser`, `org.mozilla.firefox`, `com.brave.Browser` | Google Chrome, Microsoft Edge, Safari, Arc, Firefox, Brave |
 
 - App bỏ qua tiến trình của Tawny và helper.
-- Khi một app vừa bật micro, app hỏi, tự ghi hoặc bỏ qua theo lựa chọn của app đó. Xem [Popup nổi khi vào họp](#popup-nổi-khi-vào-họp).
+- Khi một app vừa bật micro, app hỏi, tự ghi hoặc bỏ qua theo lựa chọn của app đó. Xem [Cửa sổ nổi đi cùng cuộc họp](#cửa-sổ-nổi-đi-cùng-cuộc-họp).
 - Khi app họp nhả micro lúc đang ghi, app hỏi. Xem [Khi app họp nhả micro](#khi-app-họp-nhả-micro).
 - Dòng phụ của công tắc là một trong các trạng thái sau:
 
@@ -1004,7 +1044,7 @@ App có hai mức. Cả hai mức chỉ áp dụng cho file 2 kênh (`mic+system
 
 | Mức | Bật | Làm gì | Tốn thêm |
 | --- | --- | --- | --- |
-| Tôi / Người bên kia | Luôn bật | Sau whisper, mỗi đoạn lời thoại thuộc kênh có năng lượng lớn hơn từ 1,5 lần (`src/transcript/channels.ts`): micro là Tôi (tên trong Tài khoản), máy là "Người bên kia". Gần bằng nhau hay im lặng thì giữ người nói của đoạn trước. | Không thêm model. Chỉ giữ năng lượng từng khung 100 ms, khoảng 288 KB cho 60 phút |
+| Tôi / Người bên kia | Luôn bật | Mỗi kênh được chép riêng, nên kênh quyết định người nói (`src/transcript/channels.ts`): micro là Tôi (tên trong Tài khoản), máy là "Người bên kia". | Không thêm model. Khi hai bên cùng nói, app gửi hai request thay cho một |
 | Tách người nói | Cài đặt › Lời thoại › Tách người nói (`recording.diarizeLocal`), mặc định tắt, chỉ bản desktop | Tách kênh máy thành "Người bên kia 1", "Người bên kia 2"… bằng sherpa-onnx (segmentation pyannote-3.0, embedding 3D-Speaker CAM++) | Một tiến trình con `sherpa-onnx-offline-speaker-diarization` chạy sau whisper, không song song; nạp model rồi thoát khi xong |
 
 Tách người nói (`src/transcript/diarize.ts`, `electron/diarize.ts`, `electron/diarize-worker.ts`) chạy như sau:
@@ -1067,9 +1107,11 @@ Các test Electron khác chạy với `TAWNY_WHISPER_BIN=off`.
 
 - Khi đóng cửa sổ chính, renderer vẫn chạy và `activate` hiện lại cửa sổ đó.
 - Khi cửa sổ ẩn mà Zoom bật micro, thẻ nổi hiện và không lấy focus.
-- Khi Zoom nhả micro, thanh ghi gọn hỏi sau 3 giây và menubar vẫn báo đang ghi. Nếu Zoom bật lại trong 1 giây, app không hỏi.
+- Khi Zoom nhả micro, cửa sổ nổi hỏi sau 3 giây và menubar vẫn báo đang ghi. Nếu Zoom bật lại trong 1 giây, app không hỏi.
 
-`meeting-detect.spec.ts` kiểm thẻ nổi, thanh ghi gọn, câu hỏi kết thúc, lựa chọn theo app và thông báo macOS. Lịch giả đọc từ `FAKE_EVENTS_FILE`. Đặt `SHOTS_DIR` để lưu ảnh sáng và tối.
+`companion.spec.ts` kiểm lời thoại trong cửa sổ nổi, ba cỡ, kéo và nhớ góc, và khung nút ở mọi trạng thái.
+
+`meeting-detect.spec.ts` kiểm thẻ hỏi ghi, câu hỏi kết thúc, lựa chọn theo app và thông báo macOS. Lịch giả đọc từ `FAKE_EVENTS_FILE`. Đặt `SHOTS_DIR` để lưu ảnh sáng và tối.
 
 Playwright không chụp hay bấm được icon menubar. Vì vậy spec chỉ kiểm tin `tawny:rec-state`. Menu được kiểm bằng `tests/unit/tray-model.test.ts`.
 

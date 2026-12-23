@@ -18,6 +18,7 @@ const { initMenubar, syncTray, trayAction } = await import('../../src/desktop/me
 
 let sent: TrayRecState[] = [];
 let onAction: ((a: TrayAction) => void) | null = null;
+const NONE = { ask: '', hidden: false, last: '' };
 const calNote = (id: string, start: string, end: string) =>
   ({ id, title: 'Họp ' + id, date: '2026-10-02', start, end, calendar: true, attendees: ['me'], folder: '', tags: [], template: 'general', duration: 0, raw: '', transcript: [], enhanced: null });
 
@@ -105,18 +106,18 @@ describe('menubar: trạng thái ghi', () => {
     expect(onAction).toBe(trayAction);
     Object.assign(rec, { active: true, paused: false, noteId: 'c2', seconds: 5 });
     vi.advanceTimersByTime(1000);
-    expect(sent.at(-1)).toEqual({ active: true, paused: false, seconds: 5, title: 'Họp c2' });
+    expect(sent.at(-1)).toEqual({ active: true, paused: false, seconds: 5, title: 'Họp c2', companion: NONE });
     // Không đổi thì không gửi lại
     const count = sent.length;
     vi.advanceTimersByTime(1000);
     expect(sent).toHaveLength(count);
     rec.seconds = 6; vi.advanceTimersByTime(1000);
-    expect(sent.at(-1)).toEqual({ active: true, paused: false, seconds: 6, title: 'Họp c2' });
+    expect(sent.at(-1)).toEqual({ active: true, paused: false, seconds: 6, title: 'Họp c2', companion: NONE });
     rec.paused = true; vi.advanceTimersByTime(1000);
     expect(sent.at(-1)).toMatchObject({ active: true, paused: true });
     Object.assign(rec, { active: false, paused: false, noteId: null, seconds: 0 });
     syncTray();
-    expect(sent.at(-1)).toEqual({ active: false, paused: false, seconds: 0, title: '' });
+    expect(sent.at(-1)).toEqual({ active: false, paused: false, seconds: 0, title: '', companion: NONE });
   });
 
   it('bản web (không có window.tawny.tray) không gửi gì', () => {

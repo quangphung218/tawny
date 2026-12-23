@@ -6,8 +6,8 @@ import { FAKE_MEDIA_ARGS, currentNoteId, noteOf, recordFor, waitRecording } from
 import { launchApp, STORE_KEY, todayAt, type Launched, removeTempDir } from './launch';
 
 /* Tách người nói (src/transcript/diarize.ts, electron/diarize.ts): ghi "Micro và âm thanh của máy" với micro giả của Chromium
-   và tawny-helper giả (kênh máy là sóng sin 440 Hz từ đầu), whisper-server giả trả 2 đoạn 0–2 giây và 2–4 giây, cả hai đều
-   thuộc Người bên kia vì kênh máy trội (ca Huỷ và lỗi dùng chế độ other-after-2s: đoạn đầu là Tôi). Không chạy sherpa-onnx: tiến trình chính thay handler IPC tawny:diarize bằng bản giả
+   và tawny-helper giả (kênh máy là sóng sin 440 Hz từ đầu), whisper-server giả trả 2 đoạn 0–2 giây và 2–4 giây
+   cho track của Người bên kia, không câu nào cho track của Tôi (ca Huỷ và lỗi dùng chế độ other-after-2s: mỗi track một câu, đoạn đầu là Tôi). Không chạy sherpa-onnx: tiến trình chính thay handler IPC tawny:diarize bằng bản giả
    (stubDiarize), trả người nói 0 cho 0–2 giây và người nói 1 từ giây thứ 2, hoặc treo tới khi Huỷ, hoặc báo lỗi như worker.
    Giờ đóng băng 09:15, không chạy tóm tắt. */
 
@@ -54,7 +54,7 @@ const stubStats = (r: Launched) => r.app.evaluate(() => { const g = (globalThis 
 async function open(mode: StubMode, diarizeOn: boolean, helperMode = '') {
   run = await launchApp({
     now: todayAt(9, 15), args: FAKE_MEDIA_ARGS,
-    env: { TAWNY_HELPER: FAKE_HELPER, FAKE_HELPER_MODE: helperMode, TAWNY_WHISPER_BIN: path.join(tmp, 'whisper-server'), TAWNY_WHISPER_MODEL: path.join(tmp, 'ggml-test.bin') },
+    env: { TAWNY_HELPER: FAKE_HELPER, FAKE_HELPER_MODE: helperMode, FAKE_WHISPER_TRACKS: helperMode ? '1' : 'them', TAWNY_WHISPER_BIN: path.join(tmp, 'whisper-server'), TAWNY_WHISPER_MODEL: path.join(tmp, 'ggml-test.bin') },
   });
   const { app, page } = run;
   await app.evaluate(({ dialog, session }) => {

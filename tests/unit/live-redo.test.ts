@@ -168,7 +168,7 @@ describe('sửa dòng ở chỗ cắt không có khoảng nghỉ', () => {
   };
   async function live() {
     const out: TranscriptLine[] = [];
-    const s = new LiveSession({ transcribe: async g => { const w = heard(g.mic); return w.length ? [['me', w.join(' '), 0, g.mic.length / RATE]] : []; }, preview: async () => '', onPartial() {}, onLine: l => { out.push(l); }, now: () => 0 });
+    const s = new LiveSession({ transcribe: async g => { const w = heard(g.pcm); return w.length ? [['me', w.join(' '), 0, g.pcm.length / RATE]] : []; }, onLine: l => { out.push(l); } });
     for (let i = 0; i < LEN; i += 1600) { s.feed(talk.slice(i, i + 1600)); for (let k = 0; k < 8; k++) await Promise.resolve(); }
     await s.finish(); return out;
   }
@@ -206,9 +206,10 @@ describe('đường nào cũng chép lại', () => {
     vi.stubGlobal('Audio', class { duration = 30; preload = ''; onloadedmetadata: any = null; set src(_v: string) { queueMicrotask(() => this.onloadedmetadata?.()); } });
     URL.createObjectURL ??= () => 'blob:x'; URL.revokeObjectURL ??= () => {};
     mode = 'hang'; await stop(); void whisperTranscribe(n.id, { confirmed: true, bg: true, then: 'enhance', drop: true }); await settle(() => requests > 0); expect(n.whisperQueue).toMatchObject({ redo: 'a-1', drop: true });
+    n.trackLang = { them: [{ from: 40, lang: 'en' }] };
     await importAudio(new File(['y'], 'khac.mp3', { type: 'audio/mpeg' }), { target: n.id, batch: true }); document.querySelector<HTMLElement>('#modal-root [data-action="confirm-ok"]')!.click();
     await settle(() => n.audio?.name === 'khac.mp3' && !whisperRunning(n.id)); await new Promise(r => setTimeout(r, 50));
-    expect(n.audio.name).toBe('khac.mp3'); expect(n.transcript).toEqual([]); expect(n.enhanced).toBeNull(); expect(n.whisperQueue).toBeUndefined();
+    expect(n.audio.name).toBe('khac.mp3'); expect(n.transcript).toEqual([]); expect(n.enhanced).toBeNull(); expect(n.whisperQueue).toBeUndefined(); expect(n.trackLang).toBeUndefined();
   });
   it('model đang chọn bị xoá trước lúc chép lại: ghi chú vào hàng chờ, có model thì chép lại rồi mới xoá file', async () => {
     const { models } = await import('../../src/desktop/model-status'); const EP = 'http://127.0.0.1:8/main';

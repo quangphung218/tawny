@@ -12,6 +12,7 @@ import { proc } from '../../src/processing';
 import { media, PENDING_KEY, recStop } from '../../src/recording/capture';
 import { listMics } from '../../src/recording/devices';
 import { calendarChanged, det, detectCheck, initDetect, meet, onMicApps, REJOIN_MS } from '../../src/detect';
+import { comp, setFront } from '../../src/detect/companion';
 import { onClick } from '../../src/events/click';
 import { onChange } from '../../src/events/forms';
 import { closeModal, openModal } from '../../src/overlays/modal';
@@ -48,14 +49,16 @@ beforeEach(async () => {
   Object.assign(rec, { active: false, paused: false, starting: false, opening: false, noteId: null, seconds: 0, mode: null, fromCard: false, other: '' });
   Object.assign(media, { stream: null, display: null, recorder: null, chunks: [], ctx: null, analyser: null, stopping: null });
   Object.assign(proc, { noteId: null, stage: '', detail: '' });
-  clearInterval(det.barTimer); clearTimeout(det.endTimer);
-  Object.assign(det, { card: null, seen: new Set(), auto: new Set(), loose: new Set(), calAt: new Map(), skip: new Map(), next: null, endTimer: null, popup: false, hold: false, bar: null, end: '', barKey: '', barTimer: null });
+  if (comp.timer) clearInterval(comp.timer); clearTimeout(det.endTimer);
+  // App họp đang ở trước: cửa sổ chính ẩn sau app khác
+  Object.assign(comp, { front: false, hidden: '', on: false, app: { id: '', name: '' }, after: null, last: null, timer: null });
+  Object.assign(det, { card: null, seen: new Set(), auto: new Set(), loose: new Set(), calAt: new Map(), skip: new Map(), next: null, endTimer: null, popup: false, hold: false, forced: false, end: '' });
   Object.assign(meet, { on: false, status: 'off', apps: new Set(), left: new Map() });
   history.replaceState(null, '', '#/home');
   env = installMedia({ 'default': 0.05 }); await listMics();
   shown = []; notices = []; lives = []; hide = vi.fn(); openMain = vi.fn(); act = () => { throw new Error('chưa có hàm nghe'); };
   (window as any).tawny = { platform: 'darwin', popup: {
-    show: (v: PopupView) => shown.push(v), live: (v: PopupLive) => lives.push(v), notify: (n: PopupNotice) => notices.push(n), hide, openMain,
+    show: (v: PopupView) => shown.push(v), live: (v: PopupLive) => lives.push(v), lines() {}, notify: (n: PopupNotice) => notices.push(n), hide, openMain,
     onAction: (cb: (a: PopupAction) => void) => { act = cb; },
   } };
 });
@@ -65,10 +68,10 @@ afterEach(async () => {
 });
 
 describe('thẻ khi vào họp', () => {
-  it('trình duyệt + cuộc họp có link Meet trong lịch: Google Meet · tên cuộc họp, giờ, số người; không vẽ thẻ trong trang', () => {
+  it('trình duyệt + cuộc họp có link Meet trong lịch: Google Meet và tên cuộc họp; không vẽ thẻ trong trang', () => {
     cal('c1', '13:40', '14:30', { title: 'Sprint review', meetApp: 'Google Meet' });
     onMicApps([CHROME]);
-    expect(shown).toEqual([{ kind: 'card', app: 'Google Meet', title: 'Sprint review', start: '13:40', people: 4, always: true, checked: false, theme: 'light' }]);
+    expect(shown).toEqual([{ kind: 'card', app: 'Google Meet', title: 'Sprint review', always: true, theme: 'light' }]);
     expect($('#detect-root .detect-card')).toBeNull();
     expect(document.body.classList.contains('has-detect')).toBe(false);
   });
@@ -76,7 +79,7 @@ describe('thẻ khi vào họp', () => {
   it('không có lịch khớp: tên trình duyệt, không đoán là Google Meet, không có Luôn ghi; theme tối theo app', () => {
     document.documentElement.dataset.theme = 'dark';
     onMicApps([CHROME]);
-    expect(shown).toEqual([{ kind: 'card', app: CHROME, title: '', start: '', people: 0, always: false, checked: false, theme: 'dark' }]);
+    expect(shown).toEqual([{ kind: 'card', app: CHROME, title: '', always: false, theme: 'dark' }]);
     delete document.documentElement.dataset.theme;
   });
 
@@ -251,7 +254,7 @@ describe('mỗi cuộc họp một thẻ', () => {
     cal('c1', '13:46', '14:30', { meetApp: 'Zoom' });
     initDetect();
     await tick(45_000); expect(cards()).toHaveLength(0);
-    await tick(15_000); expect(cards()).toMatchObject([{ app: 'Zoom', title: 'Họp c1', start: '13:46' }]);
+    await tick(15_000); expect(cards()).toMatchObject([{ app: 'Zoom', title: 'Họp c1' }]);
   });
 });
 
@@ -334,10 +337,10 @@ describe('Ghi lại và thanh ghi gọn', () => {
     expect(bars()[0]).toMatchObject({ title: 'Zoom meeting 13:45' });
   });
 
-  it('vẽ lại nhiều lần khi đang ghi: thanh gọn không bị ẩn; gửi mức âm và giờ liên tục', async () => {
+  it('vẽ lại nhiều lần khi đang ghi: thanh gọn không bị ẩn; gửi giờ liên tục, im lặng thì không gửi mỗi 100 ms', async () => {
     onMicApps(['Zoom']); act('rec'); await begin(); render(); render(); await tick(2000);
     expect(hide).not.toHaveBeenCalled();
-    expect(lives.length).toBeGreaterThanOrEqual(15); expect(lives.at(-1)!.seconds).toBeGreaterThanOrEqual(2);
+    expect(lives.length).toBeLessThan(8); expect(lives.at(-1)!.seconds).toBeGreaterThanOrEqual(2);
   });
 
   it('mức âm từng kênh lấy cả khoảng 125 ms: tiếng ngắn không bị sót; tạm dừng thì về 0', async () => {
@@ -358,10 +361,10 @@ describe('Ghi lại và thanh ghi gọn', () => {
     expect(bars()[0]).toMatchObject({ remind: false });
   });
 
-  it('nút dừng: dừng bản ghi, mở ghi chú, ẩn thanh gọn', async () => {
+  it('nút dừng: dừng bản ghi, cửa sổ chính không mở ra; cửa sổ nổi đi tiếp', async () => {
     onMicApps(['Zoom']); act('rec'); await begin(); const id = rec.noteId;
     act('stop'); await tick(200);
-    expect(rec.active).toBe(false); expect(location.hash).toBe('#/note/' + id); expect(hide).toHaveBeenCalled();
+    expect(rec.active).toBe(false); expect(openMain).not.toHaveBeenCalled(); expect(shown.at(-1)).toMatchObject({ kind: 'after' });
     expect(state.notes.find(n => n.id === id)!.audio).toBeTruthy();
   });
 
@@ -390,10 +393,11 @@ describe('Ghi lại và thanh ghi gọn', () => {
     expect(rec.active).toBe(false); expect(hide).toHaveBeenCalled();
   });
 
-  it('ghi từ chỗ khác khi thẻ đang hiện: thẻ ẩn, không có thanh gọn', async () => {
-    onMicApps(['Zoom']); shown = [];
+  it('ghi từ cửa sổ chính khi thẻ đang hiện: thẻ ẩn; chuyển sang app khác thì hiện lời thoại', async () => {
+    onMicApps(['Zoom']); shown = []; setFront('front');
     Object.assign(rec, { active: true, noteId: 'x' }); render();
     expect(hide).toHaveBeenCalledTimes(1); expect(shown).toHaveLength(0);
+    setFront('blur'); await tick(1000); expect(bars()).toHaveLength(1);
     Object.assign(rec, { active: false, noteId: null });
   });
 
@@ -459,29 +463,23 @@ describe('Cài đặt › Hỏi khi có cuộc họp', () => {
     choose('Slack', 'ask'); expect(detectCfg().choices).toEqual({ Zoom: 'always', calendar: 'never' });
   });
 
-  it('tick Luôn ghi rồi để thẻ tự ẩn: ghi luôn cuộc họp đang diễn ra (có lịch và không có lịch)', async () => {
+  it('Luôn ghi trên thẻ: đặt cho app và ghi luôn cuộc họp này (có lịch và không có lịch)', async () => {
     for (const [app, label, extra] of [['Zoom', 'Zoom', null], [CHROME, 'Google Meet', { meetApp: 'Google Meet' }]] as const) {
       state.notes.length = 0; Object.assign(meet, { apps: new Set(), left: new Map() });
       if (extra) cal('c1', '13:45', '14:30', extra);
-      onMicApps([app]); act('always'); await tick(10_000); act('timeout'); await begin();
-      expect([label, rec.active]).toEqual([label, true]); if (extra) expect(rec.noteId).toBe('c1');
+      onMicApps([app]); act('always'); await begin();
+      expect([meetChoice(label), rec.active]).toEqual(['always', true]); if (extra) expect(rec.noteId).toBe('c1');
       recStop({ silentReview: true }); await tick(100);
     }
   });
 
-  it('tick Luôn ghi rồi thẻ tự ẩn khi app đã nhả micro, hoặc thẻ theo lịch chưa có app nào: không ghi', async () => {
-    onMicApps(['Zoom']); act('always'); onMicApps([]); act('timeout'); await begin(); expect(rec.active).toBe(false);
-    cal('c1', '13:45', '14:30', { meetApp: 'Slack' }); detectCheck(); act('always'); act('timeout'); await begin();
-    expect(rec.active).toBe(false); expect(det.card).toBeNull();
-  });
-
-  it('không tick thì thẻ tự ẩn là hết, không ghi', async () => {
+  it('app đặt Hỏi: thẻ tự ẩn là hết, không ghi', async () => {
     onMicApps(['Zoom']); act('timeout'); await begin(); expect(rec.active).toBe(false); expect(cards()).toHaveLength(1);
   });
 
-  it('Luôn ghi mà đang có hộp thoại mở: ô đã tick; thẻ hiện lại khi hết giờ, đóng hộp rồi thì ghi', async () => {
+  it('Luôn ghi mà đang có hộp thoại mở: không mời chọn lại; thẻ hiện lại khi hết giờ, đóng hộp rồi thì ghi', async () => {
     setMeetChoice('Zoom', 'always'); openModal({ title: 'Sửa', body: '<input id="typing">' });
-    onMicApps(['Zoom']); expect(cards()).toMatchObject([{ checked: true }]);
+    onMicApps(['Zoom']); expect(cards()).toMatchObject([{ always: false }]);
     act('timeout'); await begin(); expect(rec.active).toBe(false); expect(cards()).toHaveLength(2);
     closeModal(true); act('timeout'); await begin(); expect(rec.active).toBe(true);
   });
@@ -495,11 +493,9 @@ describe('Cài đặt › Hỏi khi có cuộc họp', () => {
     rec.micWarn = ''; await tick(130); expect(warn()).toBe('');
   });
 
-  it('ô Luôn ghi trên thẻ đặt giá trị trong Cài đặt, bỏ chọn thì về Hỏi; thẻ vẫn còn', () => {
+  it('Luôn ghi trên thẻ khi đang ở Cài đặt: danh sách đổi theo', async () => {
     cal('c1', '13:45', '14:30', { meetApp: 'Google Meet' }); openSettings();
-    onMicApps([CHROME]); act('always');
-    expect(pick('Google Meet').value).toBe('always'); expect(det.card).not.toBeNull();
-    act('ask'); expect(pick('Google Meet').value).toBe('ask');
+    onMicApps([CHROME]); act('always'); await begin(); expect(pick('Google Meet').value).toBe('always');
   });
 
   it('trình duyệt đã chọn Không ghi có dòng riêng, không có Luôn ghi', () => {

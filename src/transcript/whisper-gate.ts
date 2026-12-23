@@ -2,7 +2,6 @@
    XẾP LƯỢT REQUEST WHISPER (#61): whisper-server xử lý một request một lúc. Renderer gửi lần lượt từng request,
    đoạn của lời thoại trực tiếp ('live') được gửi trước đoạn của lượt chép cả file ('file'). Lượt chép cả file chia thành
    đoạn ≤ 30 giây (whisper.ts), nên đoạn live chờ nhiều nhất một đoạn file, không phải cả file.
-   Chữ xem trước của live chỉ chạy khi không ai giữ và không ai chờ (tryRun): không làm đoạn live chờ, không làm job file chậm.
    Thuần, không DOM, không gọi mạng.
    ===================================================================== */
 export type GatePrio = 'live' | 'file';
@@ -30,25 +29,13 @@ export class WhisperGate {
       this.waiting.push(w);
     });
   }
-  /** Lấy lượt ngay nếu không ai giữ và không ai chờ; không thì null */
-  tryAcquire(): (() => void) | null {
-    if (this.busy) return null;
-    this.held = true;
-    return this.releaser();
-  }
   /** Chạy fn trong một lượt; nhả lượt khi fn xong hay lỗi */
   async run<T>(prio: GatePrio, signal: AbortSignal | undefined, fn: () => Promise<T>): Promise<T> {
     const release = await this.acquire(prio, signal);
     try { return await fn(); } finally { release(); }
   }
-  /** Như run nhưng chỉ khi lấy được lượt ngay (tryAcquire); không thì trả null, không gọi fn */
-  async tryRun<T>(fn: () => Promise<T>): Promise<T | null> {
-    const release = this.tryAcquire();
-    if (!release) return null;
-    try { return await fn(); } finally { release(); }
-  }
 
-  private releaser(prio: GatePrio = 'file') {
+  private releaser(prio: GatePrio) {
     let done = false;
     return () => {
       if (done) return; done = true;

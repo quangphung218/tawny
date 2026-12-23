@@ -77,10 +77,19 @@ Chạy: `npm run test:e2e -- tests/e2e/electron/menubar-popup.spec.ts tests/e2e/
 | (P13) | Máy ngủ thì dừng và lưu | `unit/auto-stop.test.ts` | Gập máy thật khi đang ghi (test phát sự kiện `suspend` giả) |
 | (P13) | Đóng cửa sổ chính: app vẫn chạy, renderer không bị huỷ; `activate` hiện lại đúng cửa sổ đó | `e2e/electron/menubar-popup.spec.ts`, `unit/window-life.test.ts` | Bấm nút đỏ, ⌘W, ⌘Q và icon Dock thật |
 | (#288) | Thẻ nổi: tên app và cuộc họp trong lịch, một nút chính, một dòng chữ, tự ẩn sau 10 giây, không lấy focus, một thẻ mỗi cuộc họp | `e2e/electron/meeting-detect.spec.ts`, `unit/detect-popup.test.ts`, `unit/popup-page.test.ts`, `unit/meeting-popup.test.ts` | Bấm thật trên thẻ khi Zoom toàn màn hình; con trỏ vẫn ở Zoom; chia sẻ màn hình không thấy thẻ |
-| (#288) | Ghi lại: ghi trong 2 giây, thanh ghi gọn ở đúng chỗ thẻ, mức âm hai bên, dừng thì mở ghi chú | `e2e/electron/meeting-detect.spec.ts`, `unit/detect-popup.test.ts`, `unit/recording.test.ts` | Âm thanh thật của cuộc họp |
+| (#288) | Ghi lại: ghi trong 2 giây, lời thoại ở đúng chỗ thẻ, dừng thì không mở cửa sổ chính | `e2e/electron/meeting-detect.spec.ts`, `unit/detect-popup.test.ts`, `unit/recording.test.ts` | Âm thanh thật của cuộc họp |
 | (#288) | Thẻ nổi tắt: thông báo macOS có Ghi lại và Bỏ qua; macOS không hiện được thì về thẻ nổi | `e2e/electron/meeting-detect.spec.ts`, `unit/meeting-notice.test.ts`, `unit/detect-popup.test.ts` | Thông báo macOS thật và nút trên thông báo |
 | (#288) | Hỏi, Luôn ghi, Không ghi cho từng app; chuyển lựa chọn cũ một lần | `e2e/electron/meeting-detect.spec.ts`, `unit/detect-popup.test.ts`, `unit/migrate.test.ts` | |
 | (#288) | Đang ghi, app họp nhả micro: hỏi sau 3 giây, bản ghi chạy tiếp | `e2e/electron/meeting-detect.spec.ts`, `e2e/electron/menubar-popup.spec.ts`, `unit/meeting-end.test.ts` | Rời phòng Zoom, Google Meet thật |
+| (#328, check 1, 2) | Đang ghi, rời cửa sổ chính thì lời thoại hiện trong 1 giây, không lấy focus; quay lại thì ẩn | `unit/companion.test.ts`, `unit/meeting-popup.test.ts`, `e2e/electron/companion.spec.ts` | Gõ trong app khác khi cửa sổ hiện và khi bấm ngôi sao |
+| (#328, check 3–5) | Tên người nói theo mức âm, không nhấp nháy, cả hai cùng nói; một nguồn thì không có tên | `unit/voices.test.ts`, `unit/companion.test.ts`, `unit/popup-page.test.ts` | Giọng thật |
+| (#328, check 6) | Im lặng: sóng không vẽ, 12 giây thì thành viên, câu mới thì mở thẻ | `unit/popup-page.test.ts`, `e2e/electron/companion.spec.ts` | |
+| (#328, check 7) | Kéo thì vào góc gần nhất, nhớ góc và màn hình | `unit/popup-place.test.ts`, `unit/meeting-popup.test.ts`, `e2e/electron/companion.spec.ts` | Hai màn hình thật |
+| (#328, check 8) | Hiện trên app họp toàn màn hình | | App họp toàn màn hình thật |
+| (#328, check 9, 10) | Dừng ghi thì báo đang viết rồi kết quả, không có thông báo thứ hai; lỗi thì nói phần đã lưu và có Thử lại | `unit/companion.test.ts`, `unit/popup-page.test.ts` | |
+| (#328, check 11) | Câu dài hiện đủ, nút và chữ nằm trong khung ở mọi trạng thái, sáng và tối | `e2e/electron/companion.spec.ts` | |
+| (#328, check 12, 13) | Giảm chuyển động: sóng không vẽ; lời thoại không nằm trong live region | `unit/popup-page.test.ts` | VoiceOver khi ghi 2 phút |
+| (#328) | Mọi nút của cửa sổ có trong menu icon menubar | `unit/tray-model.test.ts`, `e2e/electron/menubar-popup.spec.ts` | |
 | (P13) | Zoom nhả rồi bật lại micro trong 1 giây: vẫn ghi | `e2e/electron/menubar-popup.spec.ts`, `unit/meeting-end.test.ts` | |
 | (P13) | Slack, Webex, FaceTime, Firefox, Brave được coi là app họp | `unit/meeting-detect.test.ts` | Slack huddle, Webex, FaceTime thật |
 | (P13) | Icon menubar: icon, đồng hồ, menu theo trạng thái; Bắt đầu ghi, Dừng ghi | `unit/tray-model.test.ts`, `unit/menubar.test.ts` | Toàn bộ trên menubar macOS thật: Playwright không chụp hay bấm được Tray |

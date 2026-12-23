@@ -16,7 +16,7 @@ describe('trayModel', () => {
     expect(labels(m)).toEqual(['Not recording', 'Start recording', 'Open Tawny', '---', 'Quit Tawny']);
     expect(m.items[0].enabled).toBe(false);
     expect(m.items[1].action).toBe('start');
-    expect(m.items[2].action).toBe('open');
+    expect(m.items[2].action).toBe('main');
     expect(m.items[4].action).toBe('quit');
   });
 
@@ -50,6 +50,28 @@ describe('trayModel', () => {
     expect(trayTimer(3599)).toBe('59:59');
     expect(trayTimer(3600)).toBe('1:00:00');
     expect(trayTimer(7184.7)).toBe('1:59:44');
+  });
+});
+
+describe('menu có mọi nút của cửa sổ nổi (#328)', () => {
+  const base = { active: true, paused: false, seconds: 5, title: 'Họp' }; const none = { ask: '', hidden: false, last: '' } as const;
+  const acts = (s: any) => trayModel(s).items.map(i => i.action).filter(Boolean);
+  it('đang ghi: tạm dừng, đánh dấu, dừng, ẩn hoặc hiện lại; đang hỏi kết thúc thì có Ghi tiếp', () => {
+    expect(acts({ ...base, companion: none })).toEqual(['pause', 'mark', 'stop', 'hide', 'main', 'quit']);
+    expect(acts({ ...base, companion: { ...none, hidden: true } })).toContain('show');
+    expect(acts({ ...base, companion: { ...none, ask: 'end' } })).toEqual(['pause', 'mark', 'stop', 'keep', 'hide', 'main', 'quit']);
+    // Đang tạm dừng: mục Ghi tiếp của tạm dừng đã có cùng nhãn
+    const m = trayModel({ ...base, paused: true, companion: { ...none, ask: 'end' } }).items.map(i => i.label).filter(Boolean); expect(new Set(m).size).toBe(m.length);
+  });
+  it('đang hỏi ghi: Ghi lại, Bỏ qua, và Luôn ghi khi app cho phép', () => {
+    const idle = { active: false, paused: false, seconds: 0, title: '' };
+    expect(acts({ ...idle, companion: { ...none, ask: 'card' } })).toEqual(['rec', 'dismiss', 'start', 'main', 'quit']);
+    expect(acts({ ...idle, companion: { ...none, ask: 'always' } })).toEqual(['rec', 'dismiss', 'always', 'start', 'main', 'quit']);
+  });
+  it('có kết quả: mở biên bản hay ghi chú; lỗi thì có Thử lại', () => {
+    const idle = { active: false, paused: false, seconds: 0, title: '' };
+    expect(acts({ ...idle, companion: { ...none, last: 'notes' } })).toEqual(['start', 'open', 'main', 'quit']);
+    expect(acts({ ...idle, companion: { ...none, last: 'failed' } })).toEqual(['start', 'retry', 'open', 'main', 'quit']);
   });
 });
 

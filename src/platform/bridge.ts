@@ -82,9 +82,14 @@ export interface MeetingWatchEvent { status: MeetingWatchStatus; apps: string[] 
 export type PowerEvent = 'suspend' | 'resume';
 
 /** Trạng thái ghi gửi icon menubar (electron/tray.ts); title là tiêu đề ghi chú đang ghi. */
-export interface TrayRecState { active: boolean; paused: boolean; seconds: number; title: string }
-/** Bấm Bắt đầu ghi / Dừng ghi / Tạm dừng / Ghi tiếp trên icon menubar. pause/resume là trạng thái muốn có, không phải lệnh đảo. */
-export type TrayAction = 'start' | 'stop' | 'pause' | 'resume';
+export interface TrayRecState { active: boolean; paused: boolean; seconds: number; title: string; companion?: TrayCompanion }
+/** Phần menu của cửa sổ nổi (#328). ask: đang hỏi ghi ('always': có nút Luôn ghi) hay hỏi kết thúc; hidden: đã ẩn cho cuộc họp này;
+    last: kết quả gần nhất mở lại được */
+export interface TrayCompanion { ask: '' | 'card' | 'always' | 'end'; hidden: boolean; last: '' | 'notes' | 'transcript' | 'failed' }
+/** Mục đã bấm trên icon menubar. pause/resume là trạng thái muốn có, không phải lệnh đảo; show/hide: cửa sổ lời thoại; open/retry: kết quả gần nhất */
+export type TrayAction = 'start' | 'stop' | 'pause' | 'resume' | 'mark' | 'show' | 'hide' | 'keep' | 'rec' | 'dismiss' | 'always' | 'open' | 'retry';
+/** Cửa sổ chính có focus, mất focus, hay ẩn/thu nhỏ */
+export type WindowFront = 'front' | 'blur' | 'hidden';
 
 /** Phím tắt toàn cục bắt đầu/dừng ghi (electron/shortcut.ts). accelerator null = đang tắt; registered=false nếu hệ điều hành không giữ phím.
     Thất bại thì ok:false, error là câu tiếng Việt hiện cho người dùng, accelerator là phím vẫn đang dùng (giữ nguyên). */
@@ -96,19 +101,26 @@ export type CaptureList = { ok: true; sources: CaptureSource[]; chosen: string |
 export interface ShortcutState { accelerator: string | null; registered: boolean }
 export type ShortcutResult = { ok: true; accelerator: string | null } | { ok: false; error: string; accelerator: string | null };
 
-/** Nội dung cửa sổ nổi (#288, electron/meeting-popup.ts, trang popup.html).
-    card: thẻ khi vào họp. app rỗng: chỉ có lịch; title, start, people: cuộc họp trong lịch, rỗng khi không khớp; always: có lựa chọn Luôn ghi; checked: đang chọn.
-    bar: thanh ghi gọn. other, quiet: kênh Người khác (recording/sources.ts); remind: nhắc báo mọi người; end: app họp vừa tắt micro, hỏi kết thúc;
-    warn: micro im lặng tuyệt đối ('zero') hay gần như im lặng ('quiet'). */
+/** Nội dung cửa sổ nổi (#288, #328; electron/meeting-popup.ts, trang popup.html).
+    card: hỏi ghi. app rỗng: chỉ có lịch; title: cuộc họp trong lịch, rỗng khi không khớp; always: có nút Luôn ghi.
+    bar: đang ghi. live: có chép lời trực tiếp; other, quiet: kênh Người khác (recording/sources.ts); remind: nhắc báo mọi người; end: app họp vừa tắt micro, hỏi kết thúc;
+    warn: micro im lặng tuyệt đối ('zero') hay gần như im lặng ('quiet').
+    after: đã dừng ghi. line: một dòng của bản tóm tắt; step: số bước đã xong (lời thoại, biên bản); kept: phần chắc chắn đã lưu trên đĩa. */
 export type PopupView =
-  | { kind: 'card'; app: string; title: string; start: string; people: number; always: boolean; checked: boolean; theme: 'light' | 'dark' }
-  | { kind: 'bar'; title: string; other: string; quiet: boolean; remind: boolean; end: string; warn: string; theme: 'light' | 'dark' };
-/** Đồng hồ và mức âm (0..1) của thanh ghi gọn, gửi 8 lần mỗi giây */
-export interface PopupLive { seconds: number; paused: boolean; mic: number; sys: number }
+  | { kind: 'card'; app: string; title: string; always: boolean; theme: 'light' | 'dark' }
+  | { kind: 'bar'; title: string; live: boolean; other: string; quiet: boolean; remind: boolean; end: string; warn: string; theme: 'light' | 'dark' }
+  | { kind: 'after'; state: AfterState; title: string; line: string; kept: '' | 'audio' | 'all'; step: number; theme: 'light' | 'dark' };
+export type AfterState = 'busy' | 'notes' | 'transcript' | 'saved' | 'failed';
+/** Đồng hồ, mức âm (0..1), kênh đang nói; writing: đã ngừng nói mà chữ chưa có. Tối đa 10 lần mỗi giây, không đổi thì không gửi */
+export interface PopupLive { seconds: number; paused: boolean; mic: number; sys: number; who: Who; writing: boolean }
+export type Who = '' | 'me' | 'them' | 'both';
+/** Một câu đã chép. who, tr (người nói, bản dịch) để trống: chờ mảnh 5 và 6 của #328 */
+export interface PopupLine { id: number; text: string; t: number; who: string; tr: string }
 /** Chữ của thông báo macOS thay cho thẻ nổi */
 export interface PopupNotice { title: string; body: string; record: string; dismiss: string }
-/** always, ask: ô Luôn ghi; keep: Ghi tiếp; timeout: thẻ tự ẩn hay thông báo bị đóng; fallback: thông báo macOS không hiện được */
-export type PopupAction = 'rec' | 'dismiss' | 'always' | 'ask' | 'stop' | 'keep' | 'timeout' | 'fallback';
+/** always: đặt Luôn ghi cho app rồi ghi luôn; keep: Ghi tiếp; hide: ẩn cho cuộc họp này; open, later, retry: nút của kết quả;
+    timeout: thẻ hay kết quả tự ẩn, thông báo bị đóng; fallback: thông báo macOS không hiện được */
+export type PopupAction = 'rec' | 'dismiss' | 'always' | 'stop' | 'keep' | 'mark' | 'hide' | 'open' | 'later' | 'retry' | 'timeout' | 'fallback';
 
 /** Kết quả tawny-helper ocr (electron/ocr.ts). unsupported: không có helper đọc được chữ; error: không đọc được ảnh này. */
 export type OcrResult = { ok: true; text: string } | { ok: false; kind: 'unsupported' | 'error' };
@@ -249,6 +261,8 @@ export interface TawnyBridge {
   window?: {
     /** Cửa sổ chính hiện (true) hay ẩn, thu nhỏ (false); gọi ngay khi trang nạp xong. Gọi lại thì thay hàm nghe cũ */
     onShown(cb: (shown: boolean) => void): void;
+    /** Cửa sổ chính có focus hay không (#328); gọi lại thì thay hàm nghe cũ */
+    onFront?(cb: (s: WindowFront) => void): void;
   };
   power?: {
     /** Nghe máy ngủ/thức; gọi lại thì thay hàm nghe cũ */
@@ -291,15 +305,17 @@ export interface TawnyBridge {
     onState(cb: (s: UpdateState) => void): void;
   };
   popup?: {
-    /** Hiện ở góc phải trên màn hình đang dùng mà không lấy focus; đang hiện thì thay nội dung tại chỗ. Thẻ tự ẩn sau 10 giây */
+    /** Hiện mà không lấy focus; đang hiện thì thay nội dung tại chỗ. Thẻ hỏi ghi tự ẩn sau 10 giây, kết quả sau 20 giây */
     show(view: PopupView): void;
     live(v: PopupLive): void;
-    /** Thông báo macOS với nút Ghi lại, Bỏ qua */
-    notify(n: PopupNotice): void;
+    lines?(v: PopupLine[]): void;
+    /** Thông báo macOS với nút Ghi lại, Bỏ qua; null là gỡ */
+    notify(n: PopupNotice | null): void;
+    /** Ẩn cửa sổ nổi, không gỡ thông báo */
     hide(): void;
     /** Hiện cửa sổ chính: bước ghi cần người dùng */
     openMain(): void;
-    /** Nghe nút bấm trên popup hay thông báo ('stop' thì cửa sổ chính đã được hiện); gọi lại thì thay hàm nghe cũ */
+    /** Nghe nút bấm trên popup hay thông báo ('open' thì cửa sổ chính đã được hiện); gọi lại thì thay hàm nghe cũ */
     onAction(cb: (a: PopupAction) => void): void;
   };
   menu?: {

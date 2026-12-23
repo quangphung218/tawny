@@ -12,7 +12,7 @@ const none = new AbortController().signal;
 const FAST = 'http://127.0.0.1:9/fast';
 
 describe('LiveModel', () => {
-  const make = (fast = async () => FAST) => { const f = vi.fn(fast); const m = new LiveModel(f); const to: string[] = []; const send = async (b: string) => { to.push(b); return b; }; return { m, f, to, go: (final = true) => m.run(send, final, none) }; };
+  const make = (fast = async () => FAST) => { const f = vi.fn(fast); const m = new LiveModel(f); const to: string[] = []; const send = async (b: string) => { to.push(b); return b; }; return { m, f, to, go: () => m.run(send, none) }; };
   it('theo kịp: mọi đoạn tới model đang chọn, không chạy server thứ hai', async () => {
     const { m, f, to, go } = make();
     for (const ms of [900, SLOW_MS + 1, 900, SLOW_MS + 1]) { await go(); m.timed(ms); }
@@ -22,21 +22,18 @@ describe('LiveModel', () => {
     const a = make(); await a.go(); a.m.timed(TOO_SLOW_MS + 1); await a.go(); await a.go(); expect(a.to).toEqual(['', FAST, FAST]); expect(a.m.used).toBe(true);
     const b = make(); b.m.timed(SLOW_MS + 1); b.m.timed(SLOW_MS + 1); await b.go(); expect(b.to).toEqual([FAST]);
   });
-  it('chỉ xem trước bằng model nhanh thì không cần chép lại', async () => {
-    const { m, go } = make(); m.timed(TOO_SLOW_MS + 1); await go(false); expect(m.used).toBe(false);
-  });
   it('không có model nhỏ: hỏi một lần rồi thôi', async () => {
     const { m, f, to, go } = make(async () => ''); m.timed(TOO_SLOW_MS + 1); await go(); await go(); expect(to).toEqual(['', '']); expect(f).toHaveBeenCalledTimes(1); expect(m.used).toBe(false);
   });
   it('server nhanh lỗi: chính đoạn đó gửi lại tới model đang chọn; lỗi hai lần thì thôi dùng', async () => {
     const m = new LiveModel(async () => FAST); const to: string[] = []; m.timed(TOO_SLOW_MS + 1);
     const send = async (b: string) => { to.push(b); if (b) throw new Error('down'); return 'ok'; };
-    for (let i = 0; i < 3; i++) expect(await m.run(send, true, none)).toBe('ok');
+    for (let i = 0; i < 3; i++) expect(await m.run(send, none)).toBe('ok');
     expect(to).toEqual([FAST, '', FAST, '', '']); expect(m.used).toBe(false);
   });
   it('đã huỷ thì không gửi lại', async () => {
     const m = new LiveModel(async () => FAST); m.timed(TOO_SLOW_MS + 1); const c = new AbortController(); const to: string[] = [];
-    await expect(m.run(async b => { to.push(b); c.abort(); throw new Error('aborted'); }, true, c.signal)).rejects.toThrow('aborted'); expect(to).toEqual([FAST]);
+    await expect(m.run(async b => { to.push(b); c.abort(); throw new Error('aborted'); }, c.signal)).rejects.toThrow('aborted'); expect(to).toEqual([FAST]);
   });
 });
 
@@ -53,8 +50,8 @@ describe('live-tap: hai server', () => {
     vi.stubGlobal('fetch', vi.fn(async (url: string, o: any) => { sent.push({ url, lang: String(o.body.get('language')) }); if (url.startsWith(EP)) clock += slow; return new Response(JSON.stringify({ segments: [{ start: 0, end: 1, text: ` Câu số ${'abcdefgh'[sent.length]} đây.` }] }), { status: 200 }); }));
   });
   afterEach(() => { vi.unstubAllGlobals(); vi.restoreAllMocks(); delete (window as any).tawny; });
-  const start = async () => (await startLiveTap({ audioWorklet: { addModule: async () => {} } } as any, { connect() {} } as any, false, { onLine() {}, onPartial() {}, lang: () => 'vi' }))!;
-  /** Một câu 0,5 giây rồi im 1 giây: đóng một đoạn, không đủ dài để xem trước */
+  const start = async () => (await startLiveTap({ audioWorklet: { addModule: async () => {} } } as any, { connect() {} } as any, false, { onLine() {}, lang: () => 'vi' }))!;
+  /** Một câu 0,5 giây rồi im 1 giây: đóng một đoạn */
   const say = async () => { Node.last.port.onmessage({ data: { mic: Float32Array.from({ length: 24000 }, (_, i) => (i < 8000 ? 0.3 * Math.sin(i / 3) : 0)) } }); await flush(); };
 
   it('model đang chọn chậm: đoạn sau tới server model nhanh, cùng ngôn ngữ bản ghi; dừng thì báo cần chép lại', async () => {

@@ -38,7 +38,7 @@ test('đang ghi, ẩn cửa sổ: thanh mức âm không vẽ khung nào, đồn
   const writes = () => page.evaluate(() => (window as any).__writes as number);
   const reset = () => page.evaluate(() => { (window as any).__writes = 0; });
   const timer = () => page.locator('[data-rec-timer]').first().textContent();
-  const win = (op: 'hide' | 'show') => app.evaluate(({ BrowserWindow }, o) => { BrowserWindow.getAllWindows()[0][o](); }, op);
+  const win = (op: 'hide' | 'show') => app.evaluate(({ BrowserWindow }, o) => { BrowserWindow.getAllWindows().find(w => w.webContents.getURL().includes('/index.html'))![o](); }, op);
   const hidden = () => page.evaluate(() => document.documentElement.classList.contains('is-window-hidden'));
 
   await expect.poll(writes).toBeGreaterThan(0);

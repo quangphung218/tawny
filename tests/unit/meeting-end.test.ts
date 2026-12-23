@@ -8,6 +8,7 @@ import { rec, replaceState, state } from '../../src/core/state';
 import { blankNote } from '../../src/data/query';
 import { fresh } from '../../src/data/store';
 import { det, detectCheck, END_ASK_MS, meet, shortApp, syncMeetingWatch } from '../../src/detect';
+import { comp } from '../../src/detect/companion';
 import type { MeetingWatchEvent, PopupAction, PopupView } from '../../src/platform/bridge';
 import { proc } from '../../src/processing';
 import { media, recStop, recTogglePause, startCapture } from '../../src/recording/capture';
@@ -40,12 +41,13 @@ beforeEach(async () => {
   Object.assign(rec, { active: false, paused: false, noteId: null, seconds: 0, mode: null, fromCard: false });
   Object.assign(media, { stream: null, display: null, recorder: null, chunks: [], ctx: null, analyser: null });
   Object.assign(proc, { noteId: null, stage: '', detail: '' });
-  clearInterval(det.barTimer);
-  Object.assign(det, { card: null, seen: new Set(), auto: new Set(), loose: new Set(), calAt: new Map(), skip: new Map(), next: null, endTimer: null, popup: false, hold: false, bar: null, end: '', barKey: '', barTimer: null });
+  if (comp.timer) clearInterval(comp.timer);
+  Object.assign(comp, { front: true, hidden: '', on: false, app: { id: '', name: '' }, after: null, last: null, timer: null });
+  Object.assign(det, { card: null, seen: new Set(), auto: new Set(), loose: new Set(), calAt: new Map(), skip: new Map(), next: null, endTimer: null, popup: false, hold: false, end: '' });
   Object.assign(meet, { on: false, status: 'off', apps: new Set(), left: new Map() }); view = null;
   installMedia({ 'default': 0.05 });
   await listMics();
-  (window as any).tawny = { platform: 'darwin', popup: { show: (v: PopupView) => { view = v; }, hide: () => { view = null; }, live() {}, notify() {}, openMain() {}, onAction: (cb: typeof act) => { act = cb; } }, meetingDetect: { watch: vi.fn(async (on: boolean, cb?: (ev: MeetingWatchEvent) => void) => { if (on && cb) push = cb; return { status: on ? 'watching' : 'off', apps: [] }; }) } };
+  (window as any).tawny = { platform: 'darwin', popup: { show: (v: PopupView) => { view = v; }, hide: () => { view = null; }, live() {}, lines() {}, notify() {}, openMain() {}, onAction: (cb: typeof act) => { act = cb; } }, meetingDetect: { watch: vi.fn(async (on: boolean, cb?: (ev: MeetingWatchEvent) => void) => { if (on && cb) push = cb; return { status: on ? 'watching' : 'off', apps: [] }; }) } };
   syncMeetingWatch(); await Promise.resolve(); await Promise.resolve();
 });
 afterEach(async () => {
@@ -61,7 +63,7 @@ describe('app họp nhả micro khi đang ghi', () => {
     await vi.advanceTimersByTimeAsync(100);
     expect(asking()).toBe(CHROME); expect(rec.active).toBe(true);
     act('stop'); await vi.advanceTimersByTimeAsync(10);
-    expect(rec.active).toBe(false); expect(n.audio).toBeTruthy(); expect(view).toBeNull();
+    expect(rec.active).toBe(false); expect(n.audio).toBeTruthy(); expect(asking()).toBe('');
   });
 
   it('dừng ghi rồi ghi ghi chú khác trong 3 giây chờ, hay khi đang hỏi: bản ghi mới không bị hỏi', async () => {
@@ -98,7 +100,7 @@ describe('app họp nhả micro khi đang ghi', () => {
     mic('Zoom'); mic(); await vi.advanceTimersByTimeAsync(END_ASK_MS + 60_000);
     expect([asking(), rec.active]).toEqual(['Zoom', true]);
     await vi.advanceTimersByTimeAsync(2 * 60_000);
-    expect([rec.active, view]).toEqual([false, null]);
+    expect([rec.active, asking()]).toEqual([false, '']);
   });
 
   it('không ai trả lời và tắt tự dừng khi im lặng: vẫn ghi', async () => {
@@ -107,16 +109,21 @@ describe('app họp nhả micro khi đang ghi', () => {
     expect([asking(), rec.active]).toEqual(['Zoom', true]);
   });
 
-  // Câu hỏi luôn ở thanh ghi gọn, kể cả khi thẻ nổi tắt; ghi từ chỗ khác thì thanh chỉ hiện trong lúc hỏi
-  for (const fromCard of [true, false]) for (const popup of [true, false]) {
-    it(`ghi từ ${fromCard ? 'thẻ' : 'chỗ khác'}, thẻ nổi ${popup ? 'bật' : 'tắt'}: hỏi trên thanh ghi gọn`, async () => {
-      detectCfg().popup = popup; const n = await startRec();
-      if (fromCard) det.bar = { noteId: n.id, app: 'Zoom' };
+  // Câu hỏi luôn ở cửa sổ nổi, kể cả khi thẻ hỏi ghi tắt hay cửa sổ chính đang ở trước; ở trước thì trả lời xong là ẩn
+  for (const front of [true, false]) for (const popup of [true, false]) {
+    it(`cửa sổ chính ${front ? 'ở trước' : 'ẩn sau app khác'}, thẻ nổi ${popup ? 'bật' : 'tắt'}: hỏi trên cửa sổ nổi`, async () => {
+      detectCfg().popup = popup; comp.front = front; await startRec();
       mic('Zoom'); mic(); await vi.advanceTimersByTimeAsync(END_ASK_MS);
       expect(asking()).toBe('Zoom');
-      act('keep'); expect(view?.kind).toBe(fromCard ? 'bar' : undefined);
+      act('keep'); expect(view?.kind).toBe(front ? undefined : 'bar');
     });
   }
+
+  it('người dùng đã ẩn cửa sổ nổi: câu hỏi vẫn hiện; ẩn lúc đang hỏi là ghi tiếp', async () => {
+    comp.front = false; await startRec(); act('hide'); expect(view).toBeNull();
+    mic('Zoom'); mic(); await vi.advanceTimersByTimeAsync(END_ASK_MS); expect(asking()).toBe('Zoom');
+    act('hide'); expect([view, rec.active, det.end]).toEqual([null, true, '']);
+  });
 
   it('tự bấm Dừng ghi trong lúc chờ: không hỏi nhầm ở bản ghi mới', async () => {
     await startRec(); mic('Zoom'); mic(); await vi.advanceTimersByTimeAsync(1000);

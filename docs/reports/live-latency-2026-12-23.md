@@ -51,6 +51,18 @@ Máy đo không có model lớn. Test giả model lớn: mỗi request tới mod
 
 Tiếng Việt không nghỉ có trung vị 5,5 giây, hơn mục tiêu 5 giây. Tiếng Anh không nghỉ là 4,8 giây.
 
+## Kết quả với hai track (#287)
+
+Bản ghi hai kênh có hai track, "Bạn" nói tiếng Việt và "Người khác" nói tiếng Anh. Mỗi track 10 câu, khoảng nghỉ 0,45 giây. Hai track dùng chung một whisper-server. Mỗi ca chạy 1 lượt với model small.
+
+| Lời nói | Trung vị (s) | 95 % (s) | WER Bạn (%) | WER người khác (%) |
+| --- | ---: | ---: | ---: | ---: |
+| Nói lần lượt | 1,9 | 2,3 | 10,2 | 0,0 |
+| Cùng nói | 3,6 | 5,0 | 8,2 | 0,0 |
+| Chỉ người khác nói, tiếng lọt vào micro | 3,3 | 4,7 | không có dòng nào | 0,0 |
+
+Bản ghi chỉ có micro không đổi: ca nghỉ 1,2 giây ra cùng chữ và cùng mốc thời gian với code trước #287. Tiếng lọt vào là tiếng giả (trễ 90 và 130 mili giây), chưa đo với loa thật.
+
 ## Giới hạn
 
 - Chưa đo với `large-v3-turbo-q5_0` thật. Hai server chạy cùng lúc trên một GPU có thể chậm hơn số ở trên.

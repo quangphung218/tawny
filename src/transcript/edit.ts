@@ -16,6 +16,7 @@ import { openMenu, type MenuItem } from '../overlays/menu';
 import { render } from '../router';
 import { focusTLine } from '../screens/editor';
 import { t } from '../i18n';
+import { trackOf } from './channels';
 import { diarizeRunning } from './diarize';
 import { liveTailBusy, needsRedo } from './live';
 import { whisperRunning } from './whisper';
@@ -141,7 +142,7 @@ function removeLine(n: any, ref: Line) {
   const prev = i > 0 ? n.transcript[i - 1] : null; const next = n.transcript[i + 1] || null;
   n.transcript.splice(i, 1); touched(n, 1);
   // Bản ghi còn chờ chép lại cả file (whisper.ts): nhớ khoảng thời gian của dòng đã xoá để lượt đó không đưa nó trở lại
-  const gone = (n.tsource === 'whisper-pending' || needsRedo(n)) && typeof ref[2] === 'number' ? [ref[2], ref[3] ?? ref[2]] as [number, number] : null;
+  const gone = (n.tsource === 'whisper-pending' || needsRedo(n)) && typeof ref[2] === 'number' ? [ref[2], ref[3] ?? ref[2], ...(trackOf(ref) ? [ref[0]] : [])] as [number, number, string?] : null;
   if (gone) n.tGone = [...(n.tGone || []), gone];
   save(); render();
   const near = next || prev; if (near) focusLineOf(n, near);
@@ -213,7 +214,7 @@ export function speakerMenu(noteId: string, i: number, btn: HTMLElement) {
     ...(person ? [{ label: t('person.open', { name: whoName(n, line[0]) }), icon: 'user', action: 'open-person', data: { value: person } }] : []),
     ...ids.map((id, k) => ({ label: whoName(n, id), checked: id === line[0], action: 't-spk-set', data: { ...data, who: id }, sepBefore: !!person && !k })),
     { label: t('transcript.edit.newSpeaker'), icon: 'plus', action: 't-spk-new', data, dialog: true, sepBefore: true },
-    { label: t('transcript.edit.applyRun'), icon: 'user', sub: () => ids.map(id => ({ label: whoName(n, id), icon: 'user', action: 't-spk-run', data: { ...data, who: id } })) },
+    { label: t('transcript.edit.applyRun'), icon: 'user', sub: () => ids.map(id => ({ label: whoName(n, id), icon: 'user', action: 't-spk-run', data: { ...data, i: String(n.transcript.indexOf(line)), who: id } })) },
   ];
   openMenu(btn, items, { label: t('transcript.edit.speakerMenu', { name: esc(whoName(n, line[0])) }), subLabel: t('transcript.edit.applyRun') });
 }
@@ -266,6 +267,13 @@ export function replaceIn(lines: Line[], q: SearchQuery, rep: string, only?: TMa
 }
 function bar(n: any) { return ui.tBar && ui.tBar.id === n.id ? ui.tBar : null; }
 // Thanh Tìm/Thay tìm và thay theo cả cụm đã gõ, không tách từ như ô tìm ghi chú (#235)
+/** Lời thoại sắp đổi số dòng khi đang ghi (#287): thanh tìm vẫn đứng ở chỗ khớp cũ */
+export function keepMatch(n: any, change: () => void) {
+  const b = bar(n); const q = b && barQuery(); const m = q ? transcriptMatches(n.transcript, q)[b.cur] : null; const ref = m && n.transcript[m.line];
+  change();
+  if (!m || !ref) return; const i = n.transcript.indexOf(ref);
+  const k = transcriptMatches(n.transcript, q).findIndex(x => x.line === i && x.start === m.start); if (k >= 0) b.cur = k;
+}
 function barQuery() { return ui.tBar ? searchQuery(ui.tBar.q, true) : null; }
 export function barMatches(n: any) { const b = bar(n); return b ? transcriptMatches(n.transcript, searchQuery(b.q, true)) : []; }
 /** Dòng của chỗ khớp đang chọn (tLine tô nền), -1 nếu không có */

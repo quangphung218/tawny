@@ -9,7 +9,8 @@ import { save } from '../data/save';
 import { go, route } from '../router';
 import { currentPath, markDraft } from './draft';
 import { fillAudio, marksHtml, transcriptPaneHtml } from '../screens/editor';
-import { appendToWindow } from '../transcript/window';
+import { editingLine, keepMatch } from '../transcript/edit';
+import { insertToWindow, lineInUse, removeFromWindow } from '../transcript/window';
 import { mountMascots } from '../shell/widgets';
 import { t } from '../i18n';
 
@@ -31,15 +32,25 @@ export function recNow() {
 const STICK_PX = 32;
 function atEnd(body) { return !body || body.scrollHeight - body.scrollTop - body.clientHeight <= STICK_PX; }
 function keepEnd(body, stick) { if (body && stick) body.scrollTop = body.scrollHeight; }
+/* Các dòng của lần ghi đang chạy: dòng mới chỉ được chen vào giữa các dòng này, không chen vào lời thoại có từ trước */
+const recorded = new WeakMap<object, WeakSet<object>>();
+export const newLines = (n: object) => { recorded.set(n, new WeakSet()); };
+/** Chỗ của dòng mới: theo giờ nói (#287). Câu của một người ra đúng thứ tự, nên chỉ xét vượt qua dòng của người khác */
+function placeOf(n, line): number {
+  const mine = recorded.get(n); let i = n.transcript.length; if (!mine || typeof line[2] !== 'number') return i;
+  while (i > 0) { const l = n.transcript[i - 1]; if (!mine.has(l) || l[0] === line[0] || !(l[2] > line[2])) break; i--; }
+  return i;
+}
 export function appendLine(n, line) {
-  n.transcript.push(line); if (!n.attendees.includes(line[0])) n.attendees.push(line[0]); save();
+  const at = placeOf(n, line); recorded.get(n)?.add(line);
+  keepMatch(n, () => n.transcript.splice(at, 0, line)); if (!n.attendees.includes(line[0])) n.attendees.push(line[0]); save();
   const onNote = route().name === 'note' && route().arg.split('?')[0] === n.id && !ui.chatOpen;
   if (!onNote) return;
   const list = $('#transcript-list'); const body = $('#transcript-body'); const stick = atEnd(body);
   if (list) {
     // Chỉ chèn dòng mới trước dòng "đang nghe", các dòng cũ giữ nguyên node. Lời thoại dài: cửa sổ đang ở cuối thì bám cuối
     // (gỡ dòng đầu cửa sổ, trừ dòng đang focus), đang đọc ở giữa thì chỉ thêm khoảng trống dưới (transcript/window.ts)
-    appendToWindow(n); keepEnd(body, stick);
+    insertToWindow(n, at); keepEnd(body, stick);
     const head = $('#side-pane .t-count'); if (head) setText(head, t('recording.segments', { count: n.transcript.length }));
   } else {
     // Dòng đầu tiên: trạng thái "đang lắng nghe" chuyển thành danh sách. So khác để giữ đầu khung, file ghi âm, dải đánh dấu.
@@ -47,6 +58,14 @@ export function appendLine(n, line) {
     morph(pane, transcriptPaneHtml(n)); mountMascots(pane); fillAudio(); keepEnd($('#transcript-body'), stick);
   }
 }
+/** Gỡ một dòng của "Bạn" chỉ lặp lại lời người khác (LiveDeps.onDrop). Dòng người dùng đã sửa hay đang dùng thì giữ. */
+export function dropLine(n, line) {
+  const i = n.transcript.indexOf(line); if (i < 0 || line[4] || editingLine(n, line) || lineInUse(n, i)) return;
+  keepMatch(n, () => n.transcript.splice(i, 1)); save();
+  removeFromWindow(n, i);
+  const head = $('#side-pane .t-count'); if (head && listShown(n)) setText(head, t('recording.segments', { count: n.transcript.length }));
+}
+const listShown = (n: { id: string }) => ($('#transcript-list') as HTMLElement | null)?.dataset.note === n.id;
 /** Chữ đang nhận dạng dở (dòng cuối của khung lời thoại). */
 export function showInterim(text) {
   const el = $('#t-interim'); if (!el || el.textContent === text) return;

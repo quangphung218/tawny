@@ -1,220 +1,152 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { PopupView } from '../../src/platform/bridge';
+import { readFileSync } from 'node:fs';
+import type { PopupLine, PopupLive, PopupView } from '../../src/platform/bridge';
 import { setLocale } from '../../src/i18n';
 
-/* Trang cửa sổ nổi khi vào họp (popup.html, src/popup/main.ts, #288): thẻ mời ghi, thanh ghi gọn, câu hỏi kết thúc. */
+/* Trang cửa sổ nổi (popup.html, src/popup/main.ts, #288, #328): thẻ hỏi ghi, lời thoại trực tiếp ba cỡ, hỏi kết thúc, kết quả.
+   jsdom không có layout: cỡ chữ và khung nút kiểm ở tests/e2e/electron/companion.spec.ts. */
 
-const { mountPopup } = await import('../../src/popup/main');
+const { BUSY_MS, IDLE_MS, mountPopup, STAY_MS } = await import('../../src/popup/main');
+const OWL = /<template id="tpl-owl">[\s\S]*?<\/template>/.exec(readFileSync('popup.html', 'utf8'))![0];
 
-type Card = Extract<PopupView, { kind: 'card' }>;
-type Bar = Extract<PopupView, { kind: 'bar' }>;
-const MEET: Card = { kind: 'card', app: 'Google Meet', title: 'Sprint review', start: '10:30', people: 4, always: true, checked: false, theme: 'light' };
-const LOOSE: Card = { kind: 'card', app: 'Google Chrome', title: '', start: '', people: 0, always: false, checked: false, theme: 'dark' };
-const BAR: Bar = { kind: 'bar', title: 'Google Meet · Sprint review', other: 'on', quiet: false, remind: false, end: '', warn: '', theme: 'light' };
+const ASK: PopupView = { kind: 'card', app: 'Google Meet', title: 'Sprint review', always: true, theme: 'light' };
+const BAR: Extract<PopupView, { kind: 'bar' }> = { kind: 'bar', title: 'Google Meet · Sprint review', live: true, other: 'on', quiet: false, remind: false, end: '', warn: '', theme: 'light' };
+const DONE: Extract<PopupView, { kind: 'after' }> = { kind: 'after', state: 'busy', title: 'Sprint review', line: '', kept: '', step: 0, theme: 'light' };
+const LIVE: PopupLive = { seconds: 5, paused: false, mic: 0, sys: 0, who: '', writing: false };
+const line = (id: number, text: string): PopupLine => ({ id, text, t: id * 5, who: '', tr: '' });
 
 function setup() {
-  document.body.innerHTML = '<div id="popup-root"></div>';
-  const root = document.getElementById('popup-root')!;
-  let show: (c: unknown) => void = () => {};
-  let leave: () => void = () => {};
-  let live: (v: unknown) => void = () => {};
+  document.body.innerHTML = '<div id="popup-root"></div>' + OWL;
+  const root = document.getElementById('popup-root')!; const on: Record<string, (v?: unknown) => void> = {};
   const api = {
-    onShow: (cb: (c: unknown) => void) => { show = cb; },
-    onLive: (cb: (v: unknown) => void) => { live = cb; },
-    onLeave: (cb: () => void) => { leave = cb; },
-    act: vi.fn(), hover: vi.fn(), resize: vi.fn(),
+    onShow: (cb: any) => { on.show = cb; }, onLive: (cb: any) => { on.live = cb; }, onLines: (cb: any) => { on.lines = cb; }, onPlace: (cb: any) => { on.place = cb; }, onLeave: (cb: any) => { on.leave = cb; },
+    act: vi.fn(), hover: vi.fn(), resize: vi.fn(), drag: vi.fn(),
   };
-  mountPopup(api, root);
-  const acts = () => api.act.mock.calls.map(c => c[0]);
-  const btn = (act: string) => root.querySelector<HTMLButtonElement>(`button[data-act="${act}"]:not(.btn-icon)`) || root.querySelector<HTMLButtonElement>(`button[data-act="${act}"]`)!;
-  return { root, api, acts, btn, show: (c: unknown) => show(c), leave: () => leave(), live: (v: unknown) => live(v) };
+  const { wave } = mountPopup(api, root);
+  const q = <T extends HTMLElement = HTMLElement>(s: string) => root.querySelector<T>(s);
+  const live = (v: Partial<PopupLive> = {}) => on.live({ ...LIVE, ...v });
+  const lines = (...t: string[]) => on.lines(t.map((x, i) => line(i, x)));
+  const size = () => (q('.is-pill') ? 'pill' : q('.is-panel') ? 'panel' : q('.is-card') ? 'card' : q('.is-box') ? 'box' : '');
+  return { root, api, wave, q, size, live, lines, show: (v: unknown) => on.show(v), place: (corner: string) => on.place({ corner, panelH: 600 }), leave: () => on.leave(), acts: () => api.act.mock.calls.map(c => c[0]), btn: (a: string) => q<HTMLButtonElement>(`button[data-act="${a}"]`)!, say: () => q('[data-say]')?.textContent };
 }
-const labels = (root: HTMLElement) => [...root.querySelectorAll('button')].map(b => b.textContent!.trim() || b.getAttribute('aria-label'));
-const text = (root: HTMLElement, s: string) => root.querySelector(s)?.textContent?.trim();
+const labels = (root: HTMLElement) => [...root.querySelectorAll('button[data-act]')].map(b => b.textContent!.trim() || b.getAttribute('aria-label'));
+const pointer = (type: string, el: EventTarget, x: number, y: number) => { const e: any = new MouseEvent(type, { bubbles: true, button: 0, screenX: x, screenY: y }); e.pointerId = 1; el.dispatchEvent(e); };
 
-beforeEach(() => { document.documentElement.removeAttribute('data-theme'); });
-afterEach(() => { setLocale('en'); });
+beforeEach(() => { vi.useFakeTimers(); vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(null); document.documentElement.removeAttribute('data-theme'); });
+afterEach(() => { vi.clearAllTimers(); vi.useRealTimers(); vi.restoreAllMocks(); setLocale('en'); });
 
-describe('thẻ khi vào họp', () => {
-  it('khớp lịch: tên app · tên cuộc họp, giờ và số người theo lịch, một nút chính', () => {
-    const { root, show } = setup(); show(MEET);
-    expect(text(root, '#popup-title')).toBe('Google Meet · Sprint review');
-    expect(text(root, '.popup-sub')).toBe('From the calendar at 10:30 · 4 people');
-    expect(text(root, '.popup-tile')).toBe('M');
-    expect(labels(root)).toEqual(['Dismiss', 'Dismiss', 'Record']);
-    expect(root.querySelectorAll('.btn-primary')).toHaveLength(1);
-    expect(root.querySelector('.btn-primary')!.getAttribute('data-act')).toBe('rec');
-    expect(text(root, '.popup-always')).toBe('Always record Google Meet');
+describe('thẻ hỏi ghi', () => {
+  it('tiêu đề hỏi, app và tên cuộc họp, một nút chính; Luôn ghi có tên app cho trình đọc màn hình', () => {
+    const t = setup(); t.show(ASK);
+    expect(t.q('#popup-title')!.textContent).toBe('Record this meeting?'); expect(t.q('.s-sub')!.textContent).toBe('Google Meet · Sprint review');
+    expect(labels(t.root)).toEqual(['Record', 'Dismiss', 'Always record']); expect(t.root.querySelectorAll('.btn-primary')).toHaveLength(1);
+    expect(t.btn('always').getAttribute('aria-label')).toBe('Always record Google Meet'); expect(t.q('.s-count')).toBeTruthy();
   });
-
-  it('không khớp lịch: tên app, "Looks like you are joining a meeting"; trình duyệt không có ô Luôn ghi', () => {
-    const { root, show } = setup(); show(LOOSE);
-    expect(text(root, '#popup-title')).toBe('Google Chrome');
-    expect(text(root, '.popup-sub')).toBe('Looks like you are joining a meeting');
-    expect(root.querySelector('[data-always]')).toBeNull();
-    expect(document.documentElement.dataset.theme).toBe('dark');
+  it('trình duyệt không có Luôn ghi; theme tối theo app; tiếng Việt theo locale', () => {
+    const t = setup(); t.show({ ...ASK, always: false, theme: 'dark', locale: 'vi' }); expect(labels(t.root)).toEqual(['Ghi lại', 'Bỏ qua']); expect(document.documentElement.dataset.theme).toBe('dark');
   });
-
-  it('cuộc họp trong lịch không có link: chỉ có tên cuộc họp và icon lịch, một mình thì không ghi số người', () => {
-    const { root, show } = setup(); show({ ...MEET, app: '', people: 1, always: false });
-    expect(text(root, '#popup-title')).toBe('Sprint review');
-    expect(text(root, '.popup-sub')).toBe('From the calendar at 10:30');
-    expect(root.querySelector('.popup-tile use')!.getAttribute('href')).toBe('#i-calendar');
+  it('escape mọi chữ từ dữ liệu; dữ liệu lạ thì không vẽ', () => {
+    const t = setup(); t.show({ kind: 'app' }); t.show(null); expect(t.root.innerHTML).toBe('');
+    const X = '<img src=x onerror=alert(1)>'; t.show({ ...ASK, app: X, title: X }); t.show({ ...DONE, state: 'saved', title: X }); t.show({ ...DONE, state: 'notes', title: X, line: X }); t.show({ ...BAR, title: X }); t.lines(X); expect(t.root.querySelector('img')).toBeNull(); expect(t.say()).toBe(X);
   });
-
-  it('chữ tiếng Việt theo thiết kế khi main gửi locale vi', () => {
-    const { root, show } = setup(); show({ ...MEET, locale: 'vi' });
-    expect(text(root, '.popup-sub')).toBe('Theo lịch lúc 10:30 · 4 người');
-    expect(labels(root)).toEqual(['Bỏ qua', 'Bỏ qua', 'Ghi lại']);
-    expect(text(root, '.popup-always')).toBe('Luôn ghi với Google Meet');
-    show({ ...LOOSE, locale: 'vi' });
-    expect(text(root, '.popup-sub')).toBe('Có vẻ bạn đang vào họp');
-  });
-
-  it('escape mọi chữ từ dữ liệu', () => {
-    const { root, show } = setup();
-    show({ ...MEET, app: '<img src=x onerror=alert(1)>', title: '<b>x</b>', start: '<i>' });
-    expect(root.querySelector('img, b, .popup-sub i')).toBeNull();
-    expect(text(root, '#popup-title')).toBe('<img src=x onerror=alert(1)> · <b>x</b>');
-    show({ ...BAR, title: '<b>x</b>', end: '<b>Zoom</b>' });
-    expect(root.querySelector('b')).toBeNull();
-  });
-
-  it('dữ liệu không phải thẻ hay thanh ghi thì không vẽ', () => {
-    const { root, show, api } = setup(); show({ kind: 'app', app: 'Zoom' }); show(null);
-    expect(root.innerHTML).toBe('');
-    expect(api.resize).not.toHaveBeenCalled();
-  });
-
-  it('nút gửi đúng hành động; ô Luôn ghi gửi always rồi ask', () => {
-    const { root, acts, btn, show } = setup(); show(MEET);
-    btn('dismiss').click(); root.querySelector<HTMLButtonElement>('.btn-icon')!.click();
-    const box = root.querySelector<HTMLInputElement>('[data-always]')!; box.click(); box.click();
-    expect(acts()).toEqual(['dismiss', 'dismiss', 'always', 'ask']);
-  });
-
-  it('bấm đúp Ghi lại chỉ gửi một lần, các nút khoá tới khi đổi nội dung', () => {
-    const { root, acts, btn, show } = setup(); show(MEET);
-    btn('rec').click(); btn('rec').click(); btn('dismiss').click();
-    expect(acts()).toEqual(['rec']);
-    show(BAR);
-    expect(root.querySelector('button:disabled')).toBeNull();
+  it('bấm đúp chỉ gửi một lần, nút khoá tới khi đổi nội dung', () => {
+    const t = setup(); t.show(ASK); t.btn('rec').click(); t.btn('rec').click(); t.btn('dismiss').click(); expect(t.acts()).toEqual(['rec']);
+    t.show(BAR); expect(t.q('button:disabled')).toBeNull();
   });
 });
 
-describe('thanh ghi gọn', () => {
-  it('đồng hồ, mức âm Bạn và Người khác chạy theo dữ liệu từng kênh', () => {
-    const { root, show, live } = setup(); show(BAR);
-    expect([...root.querySelectorAll('.rec-meter')].map(m => m.textContent!.trim())).toEqual(['You', 'Others']);
-    const scale = (ch: string) => root.querySelector<HTMLElement>(`.lvl[data-ch="${ch}"] i:nth-child(3)`)!.style.transform;
-    live({ seconds: 75, paused: false, mic: 0.6, sys: 0 });
-    expect(text(root, '[data-timer]')).toBe('01:15');
-    expect(scale('mic')).toBe('scaleY(0.72)'); expect(scale('sys')).toBe('scaleY(0.15)');
-    live({ seconds: 76, paused: true, mic: 0, sys: 0.6 });
-    expect(scale('mic')).toBe('scaleY(0.15)'); expect(scale('sys')).toBe('scaleY(0.72)');
-    expect(root.firstElementChild!.classList.contains('is-paused')).toBe(true);
+describe('đang ghi', () => {
+  it('thẻ: đồng hồ, đánh dấu, dừng, ẩn; trước câu đầu có tên cuộc họp và "Listening…"', () => {
+    const t = setup(); t.show(BAR); t.live({ seconds: 75 });
+    expect(t.size()).toBe('card'); expect(t.q('[data-timer]')!.textContent).toBe('01:15'); expect(labels(t.root)).toEqual(['Mark this moment', 'Stop recording', 'Hide for this meeting']);
+    expect(t.say()).toBe('Listening…'); expect(t.q('.s-note')!.textContent).toBe('Google Meet · Sprint review');
+    t.lines('Chào cả nhà'); expect(t.say()).toBe('Chào cả nhà'); expect(t.q('.s-note')).toBeNull();
   });
-
-  it('không thu được người khác: không vẽ thanh Người khác, ghi rõ chỉ có giọng bạn; không có nút phụ đề', () => {
-    const { root, show } = setup(); show({ ...BAR, other: 'off' });
-    expect([...root.querySelectorAll('.rec-meter')].map(m => m.textContent!.trim())).toEqual(['You']);
-    expect(text(root, '.popup-solo')).toBe('Only your voice');
-    expect(labels(root)).toEqual(['Collapse', 'Stop recording']);
+  it('chữ chỉ có sau khi dừng (chưa có model, server lỗi): không báo "Listening…"', () => { const t = setup(); t.show({ ...BAR, live: false }); expect(t.say()).not.toContain('Listening'); expect(t.say()).toBeTruthy(); });
+  it('tên người nói theo dữ liệu live; "Đang chép…" thay tên; một nguồn thì không có tên', () => {
+    const t = setup(); t.show(BAR); const who = () => (t.q('[data-who]')!.hidden ? '' : t.q('[data-who]')!.textContent);
+    const seen = (['', 'me', 'them', 'both'] as const).map(w => { t.live({ who: w }); return who(); }); expect(seen).toEqual(['', 'You', 'Others', 'You and others']);
+    t.live({ who: 'them', writing: true }); expect(who()).toBe('Writing…');
   });
-
-  it('nhắc báo mọi người khi remind', () => {
-    const { root, show } = setup(); show({ ...BAR, remind: true });
-    expect(text(root, '.popup-remind')).toBe('Remember to tell everyone you’re recording.');
-    show(BAR); expect(root.querySelector('.popup-remind')).toBeNull();
+  it('dòng nhỏ: cảnh báo micro trước nhắc báo mọi người, trước "chỉ giọng bạn"', () => {
+    const t = setup(); t.show({ ...BAR, warn: 'zero', remind: true, other: 'off' }); expect(t.q('.s-note.is-warn')!.textContent).toBe('The microphone is sending pure silence');
+    t.show({ ...BAR, remind: true, other: 'off' }); expect(t.q('.s-note')!.textContent).toContain('tell everyone'); t.show({ ...BAR, other: 'off' }); expect(t.q('.s-note')!.textContent).toBe('Only your voice'); expect(t.root.querySelectorAll('.s-note')).toHaveLength(1);
   });
-
-  it('nút dừng gửi stop một lần', () => {
-    const { acts, btn, show } = setup(); show(BAR);
-    btn('stop').click(); btn('stop').click();
-    expect(acts()).toEqual(['stop']);
+  it('tạm dừng có chữ, không chỉ đổi màu', () => { const t = setup(); t.show(BAR); t.live({ paused: true }); expect(t.q('.sheet.is-paused .s-paused')!.textContent).toBe('Paused'); });
+  it('hỏi kết thúc: Dừng ghi và Ghi tiếp', () => { const t = setup(); t.show({ ...BAR, end: 'Zoom' }); expect(t.q('[role="alert"] #popup-title')).toBeTruthy(); expect(labels(t.root)).toEqual(['Stop recording', 'Keep recording']); t.btn('keep').click(); expect(t.acts()).toEqual(['keep']); });
+  it('đánh dấu không khoá nút: bấm hai lần gửi hai lần', () => { const t = setup(); t.show(BAR); t.btn('mark').click(); t.btn('mark').click(); expect(t.acts()).toEqual(['mark', 'mark']); });
+  it('mỗi câu đứng ít nhất 1,5 giây; nhiều câu cùng chờ thì hiện câu mới nhất', () => {
+    const t = setup(); t.show(BAR); t.lines('một'); t.lines('một', 'hai'); vi.advanceTimersByTime(500); t.lines('một', 'hai', 'ba'); expect(t.say()).toBe('một');
+    vi.advanceTimersByTime(STAY_MS - 501); expect(t.say()).toBe('một'); vi.advanceTimersByTime(2); expect(t.say()).toBe('ba');
   });
-
-  it('app họp tắt micro: câu hỏi với Ghi tiếp và Dừng ghi, chỉ một nút dừng', () => {
-    const { root, acts, btn, show } = setup(); show({ ...BAR, end: 'Google Meet', locale: 'vi' });
-    expect(text(root, '.popup-end strong')).toBe('Cuộc họp đã kết thúc?');
-    expect(text(root, '.popup-end .popup-sub')).toBe('Google Meet đã tắt micro.');
-    expect(labels(root)).toEqual(['Ghi tiếp', 'Dừng ghi']);
-    btn('keep').click(); btn('stop').click();
-    expect(acts()).toEqual(['keep', 'stop']);
-  });
-
-  it('thẻ đổi thành thanh ghi tại chỗ: không chạy lại hiệu ứng trượt vào', () => {
-    const { root, show } = setup(); show(MEET);
-    expect(root.firstElementChild!.classList.contains('is-in-place')).toBe(false);
-    show(BAR);
-    expect(root.firstElementChild!.classList.contains('is-in-place')).toBe(true);
-  });
+  it('bản ghi mới (đồng hồ về 0): bỏ câu của bản ghi trước', () => { const t = setup(); t.show(BAR); t.live({ seconds: 90 }); t.lines('cũ'); t.live({ seconds: 0 }); expect(t.say()).toBe('Listening…'); });
 });
 
-describe('thanh ghi gọn: báo đủ trạng thái, thu gọn được (vòng sửa 1)', () => {
-  it('tạm dừng có chữ, không chỉ đổi màu; chạy tiếp thì bỏ', () => {
-    const { root, show, live } = setup(); show(BAR);
-    expect(text(root, '.popup-paused')).toBe('Paused');
-    live({ seconds: 5, paused: true, mic: 0, sys: 0 }); expect(root.firstElementChild!.classList.contains('is-paused')).toBe(true);
-    live({ seconds: 5, paused: false, mic: 0, sys: 0 }); expect(root.firstElementChild!.classList.contains('is-paused')).toBe(false);
-    show({ ...BAR, locale: 'vi' }); expect(text(root, '.popup-paused')).toBe('Tạm dừng');
+describe('ba cỡ (check 6)', () => {
+  let sec = 5;
+  const quiet = (t: ReturnType<typeof setup>, ms: number) => { for (let i = 0; i < ms; i += 1000) { t.live({ seconds: ++sec }); vi.advanceTimersByTime(1000); } };
+  it('12 giây không ai nói: thành viên; có chữ mới thì mở lại', () => {
+    const t = setup(); t.show(BAR); t.lines('một'); quiet(t, IDLE_MS - 2000); expect(t.size()).toBe('card'); quiet(t, 3000); expect(t.size()).toBe('pill');
+    t.live({ seconds: ++sec, mic: 0.5 }); expect(t.size()).toBe('pill'); t.lines('một', 'hai'); expect(t.size()).toBe('card'); expect(t.say()).toBe('hai');
   });
+  it('còn tiếng, đang chép, con trỏ ở trên hay đang cảnh báo: chưa thu', () => {
+    const t = setup(); t.show(BAR); for (let i = 0; i < 30; i++) { t.live({ seconds: i, sys: 0.4 }); vi.advanceTimersByTime(1000); } expect(t.size()).toBe('card');
+    t.live({ seconds: 31, writing: true }); vi.advanceTimersByTime(20_000); expect(t.size()).toBe('card');
+    t.live({ seconds: 60 }); t.show({ ...BAR, warn: 'zero' }); vi.advanceTimersByTime(20_000); expect(t.size()).toBe('card');
+    t.show(BAR); t.q('.sheet')!.dispatchEvent(new MouseEvent('mousemove', { bubbles: true })); vi.advanceTimersByTime(20_000); expect(t.size()).toBe('card');
+    document.body.dispatchEvent(new MouseEvent('mousemove', { bubbles: true })); vi.advanceTimersByTime(9000); expect(t.size()).toBe('card'); vi.advanceTimersByTime(2000); expect(t.size()).toBe('pill'); expect(t.api.hover.mock.calls.map(c => c[0])).toContain(false);
+  });
+  it('viên cần hỏi hay cảnh báo thì mở thành thẻ', () => { const t = setup(); t.show(BAR); vi.advanceTimersByTime(IDLE_MS + 10); expect(t.size()).toBe('pill'); t.show({ ...BAR, warn: 'quiet' }); expect(t.size()).toBe('card'); t.show({ ...BAR, end: 'Zoom' }); expect(t.size()).toBe('box'); });
+  it('bấm viên thì mở thẻ; bấm tay nắm thì mở tấm cao có các câu trước, bấm lại thì về thẻ', () => {
+    const t = setup(); t.show(BAR); vi.advanceTimersByTime(IDLE_MS + 10); t.q('.s-open')!.click(); expect(t.size()).toBe('card');
+    t.lines('một', 'hai', 'ba'); t.q('[data-grip]')!.click(); expect(t.size()).toBe('panel'); expect([...t.root.querySelectorAll('.s-line')].map(x => x.lastElementChild!.textContent)).toEqual(['một', 'hai']); expect(t.q('.s-at')!.textContent).toBe('00:00');
+    vi.advanceTimersByTime(60_000); expect(t.size()).toBe('panel'); t.q('[data-grip]')!.click(); expect(t.size()).toBe('card'); expect(t.acts()).toEqual([]);
+  });
+  it('kéo tay nắm: xuống thành tấm cao, lên thành viên; neo góc dưới thì ngược lại; viên tự chọn không tự mở', () => {
+    const t = setup(); t.show(BAR); const pull = (dy: number) => { pointer('pointerdown', t.q('[data-grip]')!, 0, 0); pointer('pointerup', document.body, 0, dy); vi.advanceTimersByTime(60); };
+    pull(10); expect(t.size()).toBe('card'); pull(40); expect(t.size()).toBe('panel'); pull(-40); expect(t.size()).toBe('card'); pull(-40); expect(t.size()).toBe('pill'); t.lines('một'); expect(t.size()).toBe('pill');
+    t.q('.s-open')!.click(); t.place('bl'); pull(-40); expect(t.size()).toBe('panel'); expect(t.api.drag).not.toHaveBeenCalled();
+  });
+  it('đang cuộn lên đọc câu cũ: câu mới không kéo danh sách xuống', () => {
+    const t = setup(); t.show(BAR); t.lines('a', 'b', 'c'); t.q('[data-grip]')!.click(); const box = t.q('[data-lines]')!; let top = 100;
+    Object.defineProperties(box, { scrollHeight: { get: () => 900 }, clientHeight: { get: () => 300 }, scrollTop: { get: () => top, set: v => { top = v; } } });
+    vi.advanceTimersByTime(2000); t.lines('a', 'b', 'c', 'd'); expect(top).toBe(100); top = 595; vi.advanceTimersByTime(2000); t.lines('a', 'b', 'c', 'd', 'e'); expect(top).toBe(900);
+  });
+  it('mỗi lần đổi cỡ báo lại khung tờ giấy', () => { const t = setup(); t.show(BAR); const n = t.api.resize.mock.calls.length; t.q('[data-grip]')!.click(); expect(t.api.resize.mock.calls.length).toBeGreaterThan(n); expect(Object.keys(t.api.resize.mock.calls.at(-1)![0])).toEqual(['x', 'y', 'width', 'height']); });
+});
 
-  it('micro im lặng: một dòng cảnh báo thay cho dòng nhắc; đang hỏi kết thúc thì không', () => {
-    const { root, show } = setup();
-    show({ ...BAR, remind: true, warn: 'zero' });
-    expect(text(root, '.popup-warn')).toBe('The microphone is sending pure silence'); expect(root.querySelectorAll('.popup-remind')).toHaveLength(1);
-    show({ ...BAR, warn: 'quiet' }); expect(text(root, '.popup-warn')).toBe('Almost no sound from the microphone');
-    show({ ...BAR, warn: 'quiet', end: 'Zoom' }); expect(root.querySelector('.popup-warn')).toBeNull();
+describe('sóng (check 15)', () => {
+  it('im lặng không vẽ khung nào; có tiếng thì mỗi tin một khung; hết tiếng thì một khung phẳng rồi thôi', () => {
+    const draw = vi.fn(); vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue({ setTransform: draw, clearRect() {}, beginPath() {}, roundRect() {}, fill() {} } as any);
+    const t = setup(); t.show(BAR); const n = t.wave.frames; for (let i = 0; i < 50; i++) t.live({ seconds: i }); expect(t.wave.frames).toBe(n);
+    for (let i = 0; i < 10; i++) t.live({ seconds: 50, sys: 0.3 + i / 50 }); expect(t.wave.frames).toBe(n + 10);
+    for (let i = 0; i < 10; i++) t.live({ seconds: 51 + i }); expect(t.wave.frames).toBe(n + 11); t.live({ seconds: 70, paused: true, mic: 0.5 }); expect(t.wave.frames).toBe(n + 11);
   });
+  it('Giảm chuyển động (check 12): không vẽ theo tiếng', () => { vi.stubGlobal('matchMedia', () => ({ matches: true })); const t = setup(); t.show(BAR); const n = t.wave.frames; t.live({ mic: 0.9 }); expect(t.wave.frames).toBe(n); vi.unstubAllGlobals(); });
+});
 
-  it('Thu gọn: chỉ còn đồng hồ và nút Mở rộng, báo khung hẹp; Mở rộng thì về cỡ đầy đủ', () => {
-    const { root, show, live, api, acts } = setup(); show(BAR); live({ seconds: 65, paused: false, mic: 0, sys: 0 });
-    const size = () => root.querySelector<HTMLButtonElement>('[data-size]')!;
-    const width = () => api.resize.mock.calls.at(-1)![1];
-    expect(width()).toBe(402); expect(size().getAttribute('aria-label')).toBe('Collapse');
-    size().click();
-    expect(root.querySelector('.rec-meter, [data-act]')).toBeNull(); expect(text(root, '[data-timer]')).toBe('01:05');
-    expect(size().getAttribute('aria-label')).toBe('Expand'); expect(width()).toBeLessThan(402);
-    // Nội dung đổi (hết dòng nhắc): vẫn thu gọn
-    show({ ...BAR, title: 'Khác' }); expect(root.querySelector('.is-mini')).toBeTruthy();
-    size().click(); expect(root.querySelector('.is-mini')).toBeNull(); expect(width()).toBe(402);
-    expect(acts()).toEqual([]);
+describe('sau khi dừng (check 9, 10)', () => {
+  it('đang viết: 10 giây rồi thành viên; có kết quả thì mở lại', () => {
+    const t = setup(); t.show(DONE); expect(t.size()).toBe('box'); vi.advanceTimersByTime(BUSY_MS + 10); expect(t.size()).toBe('pill');
+    t.show({ ...DONE, step: 1 }); expect(t.size()).toBe('pill'); expect(t.root.querySelectorAll('.is-done')).toHaveLength(1);
+    t.show({ ...DONE, state: 'notes', step: 2, line: 'Chốt lịch' }); expect(t.size()).toBe('box'); expect(t.q('.s-sub')!.textContent).toBe('Chốt lịch'); expect(labels(t.root)).toEqual(['Open the notes', 'Later']);
   });
-
-  it('đang thu gọn mà cần hỏi kết thúc hay cảnh báo micro: tự mở ra; bản ghi sau về cỡ đầy đủ', () => {
-    const { root, show } = setup(); show(BAR); root.querySelector<HTMLButtonElement>('[data-size]')!.click();
-    show({ ...BAR, end: 'Zoom' }); expect(root.querySelector('[data-act="stop"]')).toBeTruthy(); expect(root.querySelector('.is-mini')).toBeNull();
-    show(BAR); expect(root.querySelector('.is-mini')).toBeTruthy();
-    show({ ...BAR, warn: 'zero' }); expect(text(root, '.popup-warn')).toBeTruthy();
-    show(MEET); show(BAR); expect(root.querySelector('.is-mini')).toBeNull();
+  it('lỗi: Thử lại là nút chính, nói phần đã lưu; chưa lưu xong thì không nói', () => {
+    const t = setup(); t.show({ ...DONE, state: 'failed' }); expect(t.q('.s-sub')!.textContent).toBe('Sprint review'); expect(t.q('.btn-primary')!.dataset.act).toBe('retry');
+    t.show({ ...DONE, state: 'failed', kept: 'audio' }); const a = t.q('.s-sub')!.textContent; t.show({ ...DONE, state: 'failed', kept: 'all' }); expect(new Set([a, t.q('.s-sub')!.textContent, 'Sprint review']).size).toBe(3);
   });
-
-  it('ô Luôn ghi hiện đúng lựa chọn đang có', () => {
-    const { root, show } = setup(); const box = () => root.querySelector<HTMLInputElement>('[data-always]')!;
-    show(MEET); expect(box().checked).toBe(false);
-    show({ ...MEET, checked: true }); expect(box().checked).toBe(true);
-  });
+  it('biên bản của bản ghi trước không giữ cỡ tấm cao', () => { const t = setup(); t.show(BAR); t.q('[data-grip]')!.click(); t.show(DONE); t.show(BAR); expect(t.size()).toBe('card'); });
 });
 
 describe('cửa sổ', () => {
-  it('vẽ xong thì báo chiều cao cho tiến trình chính', () => {
-    const { api, show } = setup(); show(MEET);
-    expect(api.resize).toHaveBeenCalledTimes(1);
-    expect(typeof api.resize.mock.calls[0][0]).toBe('number');
+  it('kéo: quá 4 px mới là kéo, bấm nút sau khi kéo không tính; kéo trên nút thì không kéo', () => {
+    const t = setup(); t.show(BAR); const h = t.q('.s-head')!; pointer('pointerdown', h, 100, 100); pointer('pointermove', document.body, 102, 101); expect(t.api.drag).not.toHaveBeenCalled();
+    pointer('pointermove', document.body, 150, 140); pointer('pointerup', document.body, 160, 150); expect(t.api.drag.mock.calls).toEqual([['start', 100, 100], ['move', 150, 140], ['end', 160, 150]]);
+    pointer('pointerdown', t.btn('stop'), 0, 0); pointer('pointermove', document.body, 50, 50); expect(t.api.drag).toHaveBeenCalledTimes(3);
   });
-
-  it('rê chuột vào/ra báo hover, vạch thời gian đứng theo', () => {
-    const { root, api, show } = setup(); show(MEET);
-    root.dispatchEvent(new MouseEvent('mouseenter'));
-    expect(root.firstElementChild!.classList.contains('is-held')).toBe(true);
-    root.dispatchEvent(new MouseEvent('mouseleave'));
-    expect(root.firstElementChild!.classList.contains('is-held')).toBe(false);
-    expect(api.hover.mock.calls.map(c => c[0])).toEqual([true, false]);
+  it('kéo viên bằng chính nút của nó: không mở thẻ', () => { const t = setup(); t.show(BAR); vi.advanceTimersByTime(IDLE_MS + 10); const p = t.q('.s-open')!; pointer('pointerdown', p, 0, 0); pointer('pointermove', document.body, 60, 0); pointer('pointerup', document.body, 60, 0); p.click(); expect(t.size()).toBe('pill'); vi.advanceTimersByTime(60); p.click(); expect(t.size()).toBe('card'); });
+  it('ẩn: mờ ra rồi xoá lời thoại khỏi trang; hiện lại trong lúc mờ thì không xoá', () => {
+    const t = setup(); t.show(BAR); t.lines('bí mật'); t.leave(); expect(t.q('.is-leaving')).toBeTruthy(); t.show(BAR); vi.advanceTimersByTime(1000); expect(t.q('.sheet')).toBeTruthy(); t.leave(); vi.advanceTimersByTime(1000); expect(document.body.textContent).not.toContain('bí mật'); expect(t.root.innerHTML).toBe('');
   });
-
-  it('sắp ẩn thì chạy hiệu ứng mờ ra', () => {
-    const { root, show, leave } = setup(); show(MEET); leave();
-    expect(root.firstElementChild!.classList.contains('is-leaving')).toBe(true);
-  });
+  it('không live region cho lời thoại (check 13); cú không có trong cây trợ năng', () => { const t = setup(); t.show(BAR); t.lines('một'); expect(t.root.querySelector('[aria-live], [role="log"], [role="status"]')).toBeNull(); expect(t.q('.owl')!.getAttribute('aria-hidden')).toBe('true'); });
 });

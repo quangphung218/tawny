@@ -41,12 +41,17 @@ ipcRenderer.on('tawny:power', (_e, ev: PowerEvent) => { powerListener?.(ev); });
 let shownListener: ((shown: boolean) => void) | null = null;
 let lastShown: boolean | null = null;
 ipcRenderer.on('tawny:window-shown', (_e, shown: boolean) => { lastShown = shown; shownListener?.(shown); });
-// Icon menubar: tiến trình chính gửi 'start', 'stop', 'pause' hoặc 'resume' khi bấm Bắt đầu/Dừng/Tạm dừng/Ghi tiếp
-type TrayAction = 'start' | 'stop' | 'pause' | 'resume';
+// Cửa sổ chính có focus, mất focus, hay ẩn/thu nhỏ (#328): cửa sổ nổi hiện lời thoại theo tin này
+type WindowFront = 'front' | 'blur' | 'hidden';
+let frontListener: ((s: WindowFront) => void) | null = null;
+let lastFront: WindowFront | null = null;
+ipcRenderer.on('tawny:window-front', (_e, s: WindowFront) => { lastFront = s; frontListener?.(s); });
+// Icon menubar: tiến trình chính gửi mục người dùng bấm trong menu
+type TrayAction = 'start' | 'stop' | 'pause' | 'resume' | 'mark' | 'show' | 'hide' | 'keep' | 'rec' | 'dismiss' | 'always' | 'open' | 'retry';
 let trayListener: ((a: TrayAction) => void) | null = null;
 ipcRenderer.on('tawny:tray-action', (_e, a: TrayAction) => { trayListener?.(a); });
 // Popup họp nổi: tiến trình chính gửi nút người dùng bấm trên popup hoặc trên thông báo macOS
-type PopupAction = 'rec' | 'dismiss' | 'always' | 'ask' | 'stop' | 'keep' | 'timeout' | 'fallback';
+type PopupAction = 'rec' | 'dismiss' | 'always' | 'stop' | 'keep' | 'mark' | 'hide' | 'open' | 'later' | 'retry' | 'timeout' | 'fallback';
 let popupListener: ((a: PopupAction) => void) | null = null;
 ipcRenderer.on('tawny:popup-action', (_e, a: PopupAction) => { popupListener?.(a); });
 // Phím chụp màn hình khi đang ghi (#58): tiến trình chính gửi PNG đã chụp hoặc lỗi (electron/shortcut.ts captureShot)
@@ -239,14 +244,15 @@ contextBridge.exposeInMainWorld('tawny', {
   // Cửa sổ chính hiện hay ẩn: onShown nhận ngay trạng thái đã biết, rồi mỗi lần đổi. Gọi lại thì thay hàm nghe cũ.
   window: {
     onShown(cb: (shown: boolean) => void) { shownListener = cb; if (lastShown !== null) cb(lastShown); },
+    onFront(cb: (s: WindowFront) => void) { frontListener = cb; if (lastFront !== null) cb(lastFront); },
   },
   // Máy ngủ/thức (powerMonitor). Gọi lại thì thay hàm nghe cũ.
   power: {
     onEvent(cb: (ev: PowerEvent) => void) { powerListener = cb; },
   },
-  // Icon menubar (electron/tray.ts): state báo trạng thái ghi { active, paused, seconds, title }; onAction nhận Bắt đầu/Dừng ghi
+  // Icon menubar (electron/tray.ts): state báo trạng thái ghi và cửa sổ nổi (TrayRecState); onAction nhận mục đã bấm
   tray: {
-    state(s: { active: boolean; paused: boolean; seconds: number; title: string }) { ipcRenderer.send('tawny:rec-state', s); },
+    state(s: unknown) { ipcRenderer.send('tawny:rec-state', s); },
     onAction(cb: (a: TrayAction) => void) { trayListener = cb; },
   },
   // Phím tắt toàn cục bắt đầu/dừng ghi (electron/shortcut.ts). get: phím đang đăng ký; set(phím | null): đổi hoặc tắt (null),
@@ -344,11 +350,12 @@ contextBridge.exposeInMainWorld('tawny', {
   },
   // PDF của trang chia sẻ (#158, electron/share-pdf.ts): nhận HTML tự chứa, trả byte của file PDF
   sharePdf: (html: string): Promise<Uint8Array> => ipcRenderer.invoke('tawny:share-pdf', html),
-  // Popup nổi mời ghi khi phát hiện cuộc họp (electron/meeting-popup.ts): show hiện thẻ hay thanh ghi gọn ở góc phải trên mà không lấy focus,
-  // live gửi đồng hồ và mức âm, notify hiện thông báo macOS thay cho thẻ, hide ẩn cả hai; onAction nhận nút bấm
+  // Cửa sổ nổi đi cùng cuộc họp (electron/meeting-popup.ts): show hiện nội dung mà không lấy focus, live gửi đồng hồ và mức âm,
+  // lines gửi lời thoại đã chép, notify hiện thông báo macOS thay cho thẻ (null là gỡ), hide ẩn cửa sổ; onAction nhận nút bấm
   popup: {
     show(view: unknown) { ipcRenderer.send('tawny:popup-show', view); },
     live(v: unknown) { ipcRenderer.send('tawny:popup-live', v); },
+    lines(v: unknown) { ipcRenderer.send('tawny:popup-lines', v); },
     notify(n: unknown) { ipcRenderer.send('tawny:popup-notice', n); },
     openMain() { ipcRenderer.send('tawny:popup-main'); },
     hide() { ipcRenderer.send('tawny:popup-hide'); },

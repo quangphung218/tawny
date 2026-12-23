@@ -54,8 +54,8 @@ describe('docs/media', () => {
   it('phần không chụp được (menu của menu bar, hộp xin quyền macOS) có mô tả bằng chữ trong hai hướng dẫn', () => {
     expect(read(GUIDES.en)).toContain('"Tawny" would like to access the microphone.');
     expect(read(GUIDES.vi)).toContain('"Tawny" would like to access the microphone.');
-    expect(read(GUIDES.en)).toMatch(/Recording: .*\n\s+Pause\n\s+Stop recording\n\s+Open Tawny/);
-    expect(read(GUIDES.vi)).toMatch(/Đang ghi: .*\n\s+Tạm dừng\n\s+Dừng ghi\n\s+Mở Tawny/);
+    expect(read(GUIDES.en)).toMatch(/Recording: .*\n\s+Pause\n\s+Mark this moment\n\s+Stop recording\n\s+Hide the transcript window\n\s+Open Tawny/);
+    expect(read(GUIDES.vi)).toMatch(/Đang ghi: .*\n\s+Tạm dừng\n\s+Đánh dấu khoảnh khắc\n\s+Dừng ghi\n\s+Ẩn cửa sổ lời thoại\n\s+Mở Tawny/);
   });
 });
 

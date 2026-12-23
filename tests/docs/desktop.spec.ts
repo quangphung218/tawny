@@ -44,12 +44,13 @@ async function setLang(page: Page, lang: 'en' | 'vi', extra: Record<string, unkn
   await expect(page.locator('#view h1').first()).toBeVisible();
 }
 
-async function shot(page: Page, target: Page | Locator, name: string) {
+async function shot(page: Page, target: Page | Locator, name: string, clip?: { x: number; y: number; width: number; height: number }) {
   await page.mouse.move(1, 1).catch(() => {});
   await page.addStyleTag({ content: '*, *::before, *::after { transition: none !important; }' });
   await page.evaluate(() => document.fonts.ready);
   const file = path.join(OUT, name + '.png');
-  await target.screenshot({ path: file, animations: 'disabled', caret: 'hide', scale: 'css' });
+  const o = { path: file, animations: 'disabled', caret: 'hide', scale: 'css' } as const;
+  await (clip ? page.screenshot({ ...o, clip }) : target.screenshot(o));
   expect(statSync(file).size, `${name}.png ≤ 300 KB`).toBeLessThanOrEqual(MAX_BYTES);
 }
 
@@ -108,8 +109,10 @@ for (const lang of ['en', 'vi'] as const) {
     const isPopup = (u: string) => URL.canParse(u) && new URL(u).pathname.endsWith('popup.html');
     await expect.poll(() => app.windows().some(p => isPopup(p.url())), { timeout: 15_000 }).toBe(true);
     const popup = app.windows().find(p => isPopup(p.url()))!;
-    await expect(popup.locator('#popup-title')).toContainText('Zoom');
+    await expect(popup.locator('.s-sub')).toContainText('Zoom');
     await popup.emulateMedia({ colorScheme: 'light', reducedMotion: 'reduce' });
-    await shot(popup, popup, `${lang}-meeting-popup`);
+    // Cửa sổ trong suốt cao hơn tờ giấy: chỉ chụp tờ giấy, cú ở trên và bóng ở dưới
+    const b = (await popup.locator('.sheet').boundingBox())!;
+    await shot(popup, popup, `${lang}-meeting-popup`, { x: 0, y: b.y - 34, width: 364, height: b.height + 48 });
   });
 }
