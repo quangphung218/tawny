@@ -276,12 +276,12 @@ describe('#306: tên người dùng gõ', () => {
 });
 
 describe('#307: ghi chú lịch đã xoá không quay lại', () => {
-  /** Xoá qua menu của ghi chú và hộp xác nhận */
+  /** Xoá qua menu của ghi chú: vào thùng rác, không hỏi (#316) */
   const remove = (n: Note) => {
     history.replaceState(null, '', '#/note/' + n.id); render();
     const b = document.createElement('button'); b.dataset.action = 'delete-note'; b.dataset.note = n.id; document.body.append(b);
     onClick({ target: b, preventDefault() {} }); b.remove();
-    document.querySelector<HTMLButtonElement>('#modal-root .btn-danger')!.click();
+    expect(document.querySelector('#modal-root')!.children).toHaveLength(0);
   };
   const e = (h = '21', extra: Partial<CalendarEvent> = {}) => ev('d', `${D1}T${h}:00`, `${D1}T${h}:30`, extra);
 
@@ -377,11 +377,15 @@ describe('#307: ghi chú lịch đã xoá không quay lại', () => {
     const OK: Record<string, string> = {
       'recording/draft.ts': 'nháp của Ghi âm ngay, không từ lịch',
       'screens/first-run.ts': 'ghi chú mẫu và hoàn tác xoá mẫu',
+      'data/trash.ts': 'putInTrash chỉ được gọi ở events/trash.ts, kèm rememberDeleted (kiểm dưới đây)',
     };
     const bad = readdirSync('src', { recursive: true, encoding: 'utf8' }).filter(f => f.endsWith('.ts') && !OK[f])
       .flatMap(f => readFileSync('src/' + f, 'utf8').split('\n').map((line, i) => ({ at: `${f}:${i + 1}`, line })))
       .filter(x => /state\.notes\s*=(?!=)|state\.notes\.(splice|pop|shift)\(|state\.notes\.length\s*=(?!=)/.test(x.line) && !x.line.includes('rememberDeleted(')).map(x => x.at);
     expect(bad).toEqual([]);
+    const callers = readdirSync('src', { recursive: true, encoding: 'utf8' }).filter(f => f.endsWith('.ts') && f !== 'data/trash.ts' && /putInTrash\(/.test(readFileSync('src/' + f, 'utf8')));
+    expect(callers).toEqual(['events/trash.ts']);
+    expect(readFileSync('src/events/trash.ts', 'utf8')).toMatch(/putInTrash\(n\)[\s\S]{0,200}rememberDeleted\(\[n\]\)/);
   });
 });
 

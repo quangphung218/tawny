@@ -1,9 +1,8 @@
 import { state } from '../core/state';
 import { toast } from '../core/toast';
 import { bridge } from '../platform/bridge';
-import { DRAFT_KEY, STORE_KEY, storeIssue } from './store';
+import { DRAFT_KEY, slimState, STORE_KEY, storeIssue } from './store';
 import { notesOnFiles, notesWritten, sendBatch, takeBatch } from './notes-store';
-import type { AppState } from './types';
 import { t } from '../i18n';
 
 // Báo một lần cho tới khi lưu lại được: lưu gộp khi gõ vẫn chạy nhiều lần liên tiếp, báo mỗi lần sẽ phủ kín màn bằng thông báo.
@@ -34,9 +33,6 @@ function dropSentDrafts(list: { id: string; field: DraftField; value: string }[]
   for (const d of list) { const k = `${d.id}:${d.field}`; if (drafts.get(k)?.value === d.value) drafts.delete(k); }
   try { if (drafts.size) localStorage.setItem(DRAFT_KEY, JSON.stringify({ edits: [...drafts.values()] })); else localStorage.removeItem(DRAFT_KEY); } catch (e) { /* giữ nháp cũ: lần mở sau áp lại đúng giá trị đã lưu */ }
 }
-
-/** Phần state ghi vào localStorage khi ghi chú nằm trong file (#160): mọi thứ trừ notes, kèm dấu notesStore */
-export function slimState(s: AppState): string { return JSON.stringify({ ...s, notes: undefined, notesStore: 'files' }); }
 
 function cancelScheduled() {
   if (idleTimer) clearTimeout(idleTimer);
@@ -84,7 +80,7 @@ function warnFull(key: 'data.save.full' | 'data.save.diskFail' = 'data.save.full
 function saveFiles(sync: boolean, narrow: boolean): boolean {
   try { localStorage.setItem(STORE_KEY, slimState(state)); } catch (e) { warnFull(); return false; }
   const only = narrow && dirty && dirtyIds && dirtyIds.size ? dirtyIds : undefined;
-  const batch = takeBatch(state.notes, only);
+  const batch = takeBatch(state.notes, only, state.trash || []);
   const list = [...drafts.values()];
   dirty = false; dirtyIds = new Set();
   if (!batch) { dropSentDrafts(list); warned = false; return true; }

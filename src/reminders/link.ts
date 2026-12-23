@@ -100,7 +100,12 @@ const real = (l: unknown): ActionItem[] => (Array.isArray(l) ? l.filter(Boolean)
 /** Các việc của những phiên bản tóm tắt không đang dùng */
 export const oldActions = (n: Note): ActionItem[] => (n.versions || []).flatMap(v => (v.id !== n.vActive ? real(v.data?.actions) : []));
 
+/** Bỏ liên kết của mọi việc trong ghi chú, gồm cả phiên bản cũ */
+export function unlinkNote(n: Note) { [...real(n.enhanced?.actions), ...oldActions(n)].forEach(unlink); }
+/** Khôi phục ghi chú đã xoá kèm lời nhắc (#316): việc của bản đang dùng giữ khoá, lần đồng bộ sau tạo lại lời nhắc */
+export function relinkNote(n: Note) { real(n.enhanced?.actions).filter(maybeThere).forEach(relink); }
 /** Khoá của các lời nhắc có thể còn ở app Lời nhắc của một ghi chú, gồm cả phiên bản cũ */
 export function noteKeys(n: Note): string[] {
+  if (n.unreminded) return []; // trong thùng rác, lời nhắc đã xoá lúc xoá ghi chú
   return [...new Set([...real(n.enhanced?.actions), ...oldActions(n)].filter(maybeThere).map(a => a.reminderId as string))];
 }

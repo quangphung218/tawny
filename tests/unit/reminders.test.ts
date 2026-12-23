@@ -491,6 +491,26 @@ describe('xoá', () => {
     const n = await sent(task('A'), task('B')); click('delete-note', { note: n.id }); expect(dialog()!.textContent).toContain('Also delete 2 reminders');
     confirm(also); await sync(); expect(state.notes).toEqual([]); expect(ours()).toHaveLength(also ? 0 : 2);
   });
+  // #316: ghi chú vào thùng rác
+  it.each(['trước khi xoá xong', 'sau khi xoá xong'])('xoá ghi chú kèm lời nhắc rồi hoàn tác %s: còn đúng một lời nhắc mỗi việc', async when => {
+    const n = await sent(task('A'), task('B')); click('delete-note', { note: n.id }); confirm(true);
+    if (when === 'sau khi xoá xong') { await sync(); expect(ours()).toEqual([]); }
+    document.querySelector<HTMLElement>('[data-toast-undo]')!.click(); await sync(); await sync();
+    expect(ours().map(i => i.title).sort()).toEqual(['A', 'B']); expect(state.settings.reminders!.del).toEqual([]); expect('unreminded' in n).toBe(false);
+  });
+  it('xoá ghi chú, giữ lời nhắc, rồi khôi phục: vẫn đúng một lời nhắc, còn nối với việc', async () => {
+    const n = await sent(task('A')); click('delete-note', { note: n.id }); confirm(false); await sync(); expect(ours()).toHaveLength(1);
+    click('trash-restore', { note: n.id }); await sync(); expect(ours()).toHaveLength(1); acts(n)[0].done = true; await sync(); expect(ours()[0].done).toBe(true);
+  });
+  it('ghi chú không còn khi hộp hỏi vẫn mở: đồng ý không xoá lời nhắc nào, thùng rác trống', async () => {
+    const n = await sent(task('A')); click('delete-note', { note: n.id }); state.notes = []; confirm(true); await vi.advanceTimersByTimeAsync(10);
+    expect(state.trash || []).toEqual([]); expect(state.settings.reminders!.del).toEqual([]); expect(ours()).toHaveLength(1);
+  });
+  it('xoá toàn bộ: tính cả lời nhắc của ghi chú trong thùng rác, trừ ghi chú đã xoá lời nhắc', async () => {
+    const a = await sent(task('A')); const b = addNote(); pushVersion(b, summary(task('B')), meta); await sync(); expect(ours()).toHaveLength(2);
+    click('delete-note', { note: a.id }); confirm(true); click('delete-note', { note: b.id }); confirm(false); await sync(); expect(ours().map(i => i.title)).toEqual(['B']);
+    click('wipe-all', {}); expect(dialog()!.textContent).toContain('Also delete its reminder'); confirm(true); await vi.advanceTimersByTimeAsync(10); expect(ours()).toEqual([]);
+  });
   it('mất quyền lúc xoá: giữ hàng chờ, có quyền lại thì xoá', async () => {
     const n = await sent(task('A')); apple.fail = 'denied'; click('delete-note', { note: n.id }); confirm(true); await sync(); expect(ours()).toHaveLength(1);
     apple.fail = ''; await sync(); expect(ours()).toEqual([]);
@@ -502,8 +522,7 @@ describe('xoá', () => {
   });
   it('tắt rồi thì không hỏi và không đụng tới lời nhắc', async () => {
     const n = await sent(task('A')); toggleReminders(false); await syncReminders(); api.apply.mockClear();
-    click('delete-note', { note: n.id }); expect(dialog()!.querySelector('#remove-reminders')).toBeNull();
-    dialog()!.querySelector<HTMLElement>('[data-action="confirm-ok"]')!.click(); await sync(); expect(api.apply).not.toHaveBeenCalled(); expect(ours()).toHaveLength(1);
+    click('delete-note', { note: n.id }); expect(document.querySelector('#remove-reminders')).toBeNull(); expect(state.notes).toEqual([]); await sync(); expect(api.apply).not.toHaveBeenCalled(); expect(ours()).toHaveLength(1);
     state.settings.reminders!.del = ['r' + 'e'.repeat(32)]; click('wipe-all', {}); dialog()!.querySelector<HTMLElement>('[data-action="confirm-ok"]')!.click(); await vi.advanceTimersByTimeAsync(10); expect(api.apply).not.toHaveBeenCalled();
   });
 });

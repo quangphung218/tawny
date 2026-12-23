@@ -1,3 +1,4 @@
+import { allNotes } from '../data/trash';
 import { $ } from '../core/dom';
 import { rec, state } from '../core/state';
 import { applyTheme } from '../core/theme';
@@ -38,7 +39,7 @@ export async function restoreFromFile(file: File | null | undefined) {
   const data = r.data;
   confirmModal({
     title: t('restore.title'),
-    text: t('restore.text', { backup: r.notes, count: state.notes.length }),
+    text: t('restore.text', { backup: r.notes, count: allNotes().length }),
     okLabel: t('restore.ok'), danger: true,
     async onOk() {
       const busy = restoreBlocked(); if (busy) { toast(busy, 'info', 4000); return; }

@@ -30,6 +30,8 @@ const mediaCount = (page: Page) => page.evaluate(() => new Promise<number>(res =
 }));
 /** Bấm nút xoá của hộp xác nhận. Chuột còn nằm đúng chỗ nút vừa hiện (mục menu vừa bấm) thì transition hover của nút
     không chạy hết khi giờ bị đóng băng, Playwright chờ "stable" mãi: đưa chuột ra chỗ khác trước. */
+/** Xoá hẳn ghi chú duy nhất trong thùng rác (#316) */
+async function deleteNow(page: Page) { await page.locator('[data-action="notes-filter"][data-value="trash"]').click(); await page.locator('[data-action="trash-delete"]').click(); await confirmDanger(page); }
 async function confirmDanger(page: Page) { await page.mouse.move(1, 1); await page.locator('.modal [data-action="confirm-ok"]').click(); }
 const loaded = (page: Page) => previewImgs(page).evaluateAll(imgs => imgs.map(i => (i as HTMLImageElement).complete && (i as HTMLImageElement).naturalWidth));
 
@@ -110,8 +112,8 @@ test('MED-05 xoá ghi chú xoá ảnh của nó; ảnh bản sao còn dùng thì
   await page.goto('/#/note/' + NOTE);
   await page.locator('[data-action="open-note-menu"]').click();
   await page.locator('[role="menu"] [data-action="delete-note"]').click();
-  await confirmDanger(page);
   await expect(page).toHaveURL(/#\/notes/);
+  await deleteNow(page);
   await page.waitForTimeout(300);
   expect(await mediaCount(page)).toBe(1);
   // Xoá bản sao: không còn ghi chú nào dùng ảnh
@@ -119,7 +121,9 @@ test('MED-05 xoá ghi chú xoá ảnh của nó; ảnh bản sao còn dùng thì
   await expect.poll(() => loaded(page)).toEqual([40]);
   await page.locator('[data-action="open-note-menu"]').click();
   await page.locator('[role="menu"] [data-action="delete-note"]').click();
-  await confirmDanger(page);
+  await expect(page).toHaveURL(/#\/notes/); await page.waitForTimeout(300);
+  expect(await mediaCount(page)).toBe(1); // còn trong thùng rác (#316)
+  await deleteNow(page);
   await expect.poll(() => mediaCount(page)).toBe(0);
 });
 

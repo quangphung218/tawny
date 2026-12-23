@@ -8,8 +8,9 @@ import { toast } from '../core/toast';
 import { enhance } from '../ai/summary';
 import { AudioDB } from '../data/audio-db';
 import { addFromLast } from '../data/last-time';
+import { allNotes } from '../data/trash';
 import { noteLang, stampLang } from '../data/meeting-lang';
-import { save, saved as savedToDisk, saveResult } from '../data/save';
+import { save, saved as savedToDisk, saveResult, whenSaved } from '../data/save';
 import { downloadBlob, slug } from '../core/files';
 import { noteById, recPastCalendarEnd, uid } from '../data/query';
 import { focusWith, syncInert, usingKeyboard } from '../overlays/focus';
@@ -24,7 +25,7 @@ import { usesWhisper, whisperTranscribe } from '../transcript/whisper';
 import { ensureLiveMic, getMic, listMics, micErrKind, micPermState, needCheck, perm, stopStream } from './devices';
 import { keepDraft, settleDraft } from './draft';
 import { micProblemModal, permExplainModal } from './errors';
-import { audioExt, detachAudio, pickMime } from './files';
+import { audioExt, detachAudio, dropGoneAudio, pickMime } from './files';
 import { appendLine, scheduleLine, showInterim } from './live';
 import { finishLive, liveOn, startLiveTap, stopLiveTap } from './live-tap';
 import { type LiveResult, markLiveTail, mergeTurns, needsRedo } from '../transcript/live';
@@ -419,7 +420,8 @@ export async function liveDone(n, tail: Promise<LiveResult>, hasFile = true) {
   saveResult(); render();
 }
 
-/* ---------- Dừng ghi và lưu ---------- */
+/* ---------- Dừng ghi và lưu ----------
+   toTrash (#316): ghi chú sắp vào thùng rác. Lưu file ghi âm như thường, nhưng không chép nốt, không tóm tắt, không mở Xem lại. */
 export function recStop(opts: Record<string, any> = {}) {
   const n = noteById(rec.noteId); const seconds = rec.seconds; const mode = rec.mode;
   const micOnly = rec.other === 'off' || rec.other === 'wait';
@@ -427,6 +429,7 @@ export function recStop(opts: Record<string, any> = {}) {
   clearInterval(rec.timer); clearTimeout(rec.lineTimer); speechStop(); cancelAnimationFrame(media.raf);
   Object.assign(rec, { active: false, paused: false, noteId: null, seconds: 0, lineIdx: 0, mode: null, micWarn: '', other: '', otherWarn: false });
   const next = () => {
+    if (opts.toTrash) return;
     if (n && mode === 'real' && n.audio) {
       // Chép lại cả file bằng model đang chọn (#330), kể cả khi không mở Xem lại hay người dùng đóng nó mà không lưu
       const again = () => { if (noteById(n.id) === n && needsRedo(n)) void whisperTranscribe(n.id, { confirmed: true, bg: true }); };
@@ -439,7 +442,7 @@ export function recStop(opts: Record<string, any> = {}) {
   // Lời thoại trực tiếp: tháo worklet ngay, chép nốt đoạn cuối song song với lúc lưu file
   const live = media.live; media.live = null;
   stopLiveTap(live);
-  const tail = live && n && !opts.discard ? finishLive(live) : null;
+  const tail = live && n && !opts.discard && !opts.toTrash ? finishLive(live) : null;
   if (live && !tail) live.session.abort();
   if (tail && n) markLiveTail(n.id, true);
   // File cuối không lưu được: các mẩu pending-* là bản duy nhất trong app, giữ lại để lần sau hỏi khôi phục
@@ -477,11 +480,14 @@ export function recStop(opts: Record<string, any> = {}) {
       if (opts.discard) { clearPending(); if (tail) live.session.abort(); return; }
       // Lần lưu mẩu đang dở phải xong trước, không thì nó ghi một mẩu sau khi finish() đã xoá
       await media.persistJob;
+      // Ghi chú bị xoá hẳn (Xoá ngay) trong lúc đang lưu: không để lại file không thuộc ghi chú nào
+      const gone = () => !!n && !allNotes().includes(n);
       if (n && blob.size) {
         const id = uid('a');
         try { await AudioDB.putDurable(id, blob); n.audio = { id, mime: blob.type || 'audio/webm', size: blob.size, duration: seconds, createdAt: Date.now(), ...(channels ? { channels } : {}), ...(micOnly ? { micOnly: true } : {}) }; if (!privCfg().persistAsked) askPersist(true); }
         catch (e) { fileLost = true; toast(isDesktop() ? t('recording.saveFailDesktop') : t('recording.saveFailWeb'), 'error', 5000); downloadBlob(`${slug(n.title)}-${n.date}.${audioExt(blob.type)}`, blob); }
       }
+      if (gone()) whenSaved(() => dropGoneAudio(n));
       await finish();
     };
     const done = () => saveStopped().finally(() => { if (media.stopping === stopping) media.stopping = null; settle(); });

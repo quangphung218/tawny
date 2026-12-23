@@ -78,7 +78,7 @@ All channels are named `tawny:*`. The main process checks the sender of every me
 
 | Data | Where | Code |
 | --- | --- | --- |
-| Notes, transcripts, summaries, tasks (desktop) | `<userData>/notes/`: `<id>.json` (note without transcript), `<id>.t.json` (transcript), `index.json` (order), `journal.json` (batch being applied). Each save sends only the notes that changed (#160) | `electron/notes-store.ts`, `src/data/notes-store.ts`, `src/data/save.ts` |
+| Notes, transcripts, summaries, tasks (desktop) | `<userData>/notes/`: `<id>.json` (note without transcript), `<id>.t.json` (transcript), `index.json` (order), `journal.json` (batch being applied). Each save sends only the notes that changed (#160). Deleted notes stay in `trash/` for 30 days, with `deletedAt` (#316) | `electron/notes-store.ts`, `src/data/notes-store.ts`, `src/data/save.ts` |
 | Folders, templates, settings (and notes in the web build) | `localStorage` key `tawny-v1`, versioned schema with migrations. On desktop it holds `notesStore: 'files'` and no notes | `src/data/store.ts`, `src/data/migrate.ts` |
 | Old `tawny-v1` with notes, kept until the next successful launch after moving notes to files | `localStorage` key `tawny-v1-premigrate` (when it fits) and `<userData>/notes-premigrate.json` | `src/data/store.ts`, `electron/notes-store.ts` |
 | Unsaved typing (crash safety) | `localStorage` key `tawny-draft-v1` | `src/data/store.ts`, `src/data/save.ts` |
@@ -90,7 +90,7 @@ All channels are named `tawny:*`. The main process checks the sender of every me
 | Local agents: custom commands, approved folders, first-run consent | `<userData>/agents.json` (0600, not in localStorage so backups never carry it) | `electron/agents.ts` |
 | Snapshot of every `localStorage` key while Local Storage is rewritten after a delete (removed when the rewrite finishes; read back on the next launch if the app stopped half-way) | `<userData>/storage-rescue.json` (0600) | `electron/storage-compact.ts`, `src/data/compact.ts` |
 
-`<userData>` is `~/Library/Application Support/Tawny/` on macOS (Electron names it after `productName` in `package.json`). The browser storage is inside it. The packaged app uses the `app://tawny` origin, and `npm run electron:dev` uses the Vite address. Thus the two do not share data. **Delete all data** in Settings asks main to clear storage, caches and logs (`electron/wipe.ts`). Some actions ask main to rewrite Local Storage: delete a note, clear a transcript, replace a recording, reset the sample data, or restore a backup. Main calls `clearStorageData`, then the renderer writes the remaining keys back (`src/data/compact.ts`). This is necessary because `localStorage.setItem` leaves the old text in the LevelDB log until a compaction.
+`<userData>` is `~/Library/Application Support/Tawny/` on macOS (Electron names it after `productName` in `package.json`). The browser storage is inside it. The packaged app uses the `app://tawny` origin, and `npm run electron:dev` uses the Vite address. Thus the two do not share data. **Delete all data** in Settings asks main to clear storage, caches and logs (`electron/wipe.ts`). Some actions ask main to rewrite Local Storage: delete a note permanently, clear a transcript, or replace a recording. A reset of the sample data and a restored backup do this too. Main calls `clearStorageData`, then the renderer writes the remaining keys back (`src/data/compact.ts`). This is necessary because `localStorage.setItem` leaves the old text in the LevelDB log until a compaction.
 
 ## Security boundaries
 

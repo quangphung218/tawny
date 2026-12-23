@@ -3,8 +3,9 @@ import { t } from '../i18n';
 import { $, IS_MAC, icon } from './dom';
 
 /* ---------- TOAST ---------- */
-/** onExpire: gọi một lần khi thông báo rời màn mà không bấm Hoàn tác (hết giờ, nút Đóng, phím Esc). */
-export function toast(msg: string, type = 'success', ms = 3200, undo?: () => void, onExpire?: () => void) {
+/** Trả hàm gỡ thông báo ngay, cho lúc Hoàn tác không còn tác dụng.
+    onExpire: gọi một lần khi thông báo rời màn mà không bấm Hoàn tác (hết giờ, nút Đóng, phím Esc). */
+export function toast(msg: string, type = 'success', ms = 3200, undo?: () => void, onExpire?: () => void): () => void {
   const root = $('#toast-root'); const el = document.createElement('div');
   let undone = false;
   // Theo dõi lúc node bị gỡ thay vì móc vào từng lối đóng: phím Esc (events/keys) gỡ thông báo ở chỗ khác
@@ -18,12 +19,14 @@ export function toast(msg: string, type = 'success', ms = 3200, undo?: () => voi
     el.querySelector('[data-toast-undo]').addEventListener('click', () => { undone = true; el.remove(); undo(); });
     el.querySelector('[data-toast-close]').addEventListener('click', () => { const hadFocus = el.contains(document.activeElement); leave(); if (hadFocus) focusBack(null); });
   }
-  if (!undo) { setTimeout(leave, ms); return; }
+  const drop = () => el.remove();
+  if (!undo) { setTimeout(leave, ms); return drop; }
   /* Thông báo có Hoàn tác: hiện UNDO_TOAST_MS, tạm dừng đếm khi chuột đang nằm trên hoặc focus đang ở trong thông báo */
   let left = UNDO_TOAST_MS, started = Date.now(), timer = setTimeout(leave, left);
   const pause = () => { if (!timer) return; clearTimeout(timer); timer = null; left -= Date.now() - started; };
   const resume = () => { if (timer || !el.isConnected || el.matches(':hover') || el.contains(document.activeElement)) return; started = Date.now(); timer = setTimeout(leave, Math.max(left, 1500)); };
   el.addEventListener('mouseenter', pause); el.addEventListener('focusin', pause);
   el.addEventListener('mouseleave', resume); el.addEventListener('focusout', () => setTimeout(resume, 0));
+  return drop;
 }
 export const UNDO_TOAST_MS = 10000;

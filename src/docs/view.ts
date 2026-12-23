@@ -69,6 +69,7 @@ export async function runDoc(noteId: string, tplId: string, only?: number[]) {
   const setP = (i: number, count: number) => { const el = $('#llm-progress'); if (el) el.textContent = t('docs.run.received', { i: steps.indexOf(i) + 1, total: steps.length, count }); };
   try {
     const doc = await writeDoc(n, tpl, { use, signal: ctrl.signal, prev: n.doc, only, onSection: setS, onToken: setP });
+    if (noteById(n.id) !== n) { done = true; closeModal(true); return; } // đã vào thùng rác (#316)
     n.doc = doc; save(); done = true; closeModal(true);
     ui.noteTab = 'doc';
     if (route().name === 'note' && route().arg.split('?')[0] === n.id) render();

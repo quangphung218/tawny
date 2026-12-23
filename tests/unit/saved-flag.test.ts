@@ -29,9 +29,13 @@ function add(title: string): any {
   const n: any = blankNote(title); n.audio = { id: `a-${n.id}`, mime: 'audio/webm', size: 1, duration: 1, createdAt: 1 }; n.shots = [{ id: `m-${n.id}`, t: 1 }];
   audio.add(n.audio.id); images.add(n.shots[0].id); state.notes.unshift(n); return n;
 }
-function deleteNote(id: string) {
-  const b = document.createElement('button'); Object.assign(b.dataset, { action: 'delete-note', note: id }); document.body.append(b);
+function click(action: string, note: string) {
+  const b = document.createElement('button'); Object.assign(b.dataset, { action, note }); document.body.append(b);
   onClick({ target: b, preventDefault() {} }); b.remove();
+}
+/** Vào thùng rác rồi Xoá ngay (#316) */
+function deleteNote(id: string) {
+  click('delete-note', id); click('trash-delete', id);
   document.querySelector<HTMLElement>('#modal-root [data-action="confirm-ok"]')!.click();
 }
 
@@ -101,9 +105,9 @@ describe('localStorage đầy', () => {
   });
 });
 
-describe('xoá ghi chú', () => {
+describe('xoá hẳn ghi chú', () => {
   it.each([['localStorage đầy', false], ['kho file, lô hỏng', true]])('%s: file ghi âm và ảnh còn; lần lưu sau ghi được thì xoá cả hai', async (_n, files) => {
-    const n = add('A'); const au = n.audio.id; const im = n.shots[0].id; save(); if (files) { onFiles(); disk = [false]; } else full = true;
+    const n = add('A'); const au = n.audio.id; const im = n.shots[0].id; save(); if (files) { onFiles(); disk = [true, false]; } else full = true;
     deleteNote(n.id); void saved(); await tick();
     expect(state.notes.includes(n)).toBe(false); expect([audio.has(au), images.has(im)]).toEqual([true, true]);
     full = false; save(); await tick();

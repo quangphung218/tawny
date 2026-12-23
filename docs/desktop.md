@@ -859,7 +859,7 @@ Công tắc Cài đặt › Lịch › Lịch trên máy Mac (`settings.calendar
 - App không sửa hay xoá ghi chú đã có nội dung. Nội dung gồm ghi chú tay, lời thoại, file ghi âm, tóm tắt, thư mục, nhãn và các mục khác. Nếu sự kiện bị huỷ, app chỉ xoá ghi chú chưa có nội dung.
 - Khi sự kiện đổi giờ, ghi chú giữ id. App tìm lại ghi chú bằng id sự kiện và giờ gốc của lần họp (`src/calendar/match.ts`).
 - App giữ tên người dùng đã đổi (`calTitle` là tên lịch đã ghi vào ghi chú). Giờ vẫn theo lịch.
-- App không tạo lại ghi chú lịch đã xoá. `settings.calDeleted` nhớ đúng lần họp đó tới khi qua ngày. Mọi đường xoá ghi chú phải gọi `rememberDeleted()`.
+- App không tạo lại ghi chú lịch đã xoá. `settings.calDeleted` nhớ đúng lần họp đó tới khi qua ngày. Mọi đường xoá ghi chú phải gọi `rememberDeleted()`. Khôi phục ghi chú thì app gọi `forgetDeleted()`. Trước mỗi lần đồng bộ, app thêm lại các ghi chú lịch đang ở thùng rác vào danh sách này.
 - Dòng phụ của công tắc theo trạng thái:
 
   - "Đang xin quyền đọc lịch…".
@@ -1079,6 +1079,14 @@ Playwright không chụp hay bấm được icon menubar. Vì vậy spec chỉ k
 - **Cài đặt › Dữ liệu (#194)**: khi ghi chú nằm trong file, hàng Bộ nhớ ghi chú không có đồng hồ 5,2 triệu ký tự. Hàng này nói mỗi ghi chú là một file, không có hạn mức chung, và hiện số ghi chú. Bản web và bản desktop chưa chuyển dữ liệu vẫn có đồng hồ.
 - **Lý do**: `localStorage` của trang chỉ chứa khoảng 5,2 triệu ký tự (50–60 giờ lời thoại). App không dùng IndexedDB vì hai lý do. Thứ nhất, LevelDB của IndexedDB giữ bản ghi đã xoá trong file `.ldb` tới lần compaction (đo trên Electron 44). Điều này vi phạm bảo đảm của #136. Thứ hai, `clearStorageData` xoá luôn file ghi âm.
 - **Ghi**: mỗi lần lưu chỉ gửi ghi chú đã đổi (`src/data/notes-store.ts`). Tiến trình chính ghi journal, ghi từng file (tmp + fsync + rename), ghi index, rồi xoá journal. Lần lưu cuối lúc đóng trang ghi đồng bộ (`sendSync`).
+- **Thùng rác (#316)**: ghi chú đã xoá nằm trong `userData/notes/trash/`, cùng dạng hai file và có thêm `deletedAt`. `index.json` không ghi các file này. Bản Tawny cũ không đọc và không xoá thư mục này.
+
+  - Chuyển vào thùng rác và khôi phục đi trong một lô journal. App tắt giữa chừng thì ghi chú chỉ ở một nơi.
+  - Mọi chỗ xoá ghi chú đi qua `src/events/trash.ts`. Danh sách nằm ở `src/data/trash.ts`, tách khỏi `state.notes`.
+  - App xoá hẳn ghi chú quá 30 ngày lúc mở app và mỗi giờ. App tính theo `deletedAt`, nên đồng hồ lùi lại không làm ghi chú bị xoá sớm.
+  - File ghi âm và ảnh vẫn nằm trong IndexedDB tới khi ghi chú bị xoá hẳn. **Tự xoá file ghi âm** áp dụng cho cả thùng rác.
+  - Bản Tawny cũ có thể xoá ảnh của ghi chú trong thùng rác. Bản đó chỉ đếm ảnh của ghi chú trong danh sách chính.
+
 - **Chuyển dữ liệu**: lần mở đầu tiên sau khi cập nhật, app chuyển ghi chú từ `tawny-v1` sang file. App ghi vào thư mục tạm và đếm lại, rồi mới đổi tên. Bản cũ giữ ở `tawny-v1-premigrate` và `notes-premigrate.json`. App giữ bản cũ tới lần mở thành công sau, hoặc tới khi xoá một ghi chú.
 - **Bản chính**: dữ liệu trên đĩa là bản chính. Khi đã có `notes/index.json`, app luôn đọc từ file đó. `tawny-v1` dạng cũ (bản Tawny cũ ghi lại) được chép sang khoá `tawny-v1-legacy-<thời điểm>`. Trong hai trường hợp sau, app không lưu gì cho tới khi người dùng chọn Xoá toàn bộ dữ liệu:
 

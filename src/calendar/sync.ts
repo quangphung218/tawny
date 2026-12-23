@@ -3,6 +3,7 @@ import { pad } from '../core/format';
 import { rec, state } from '../core/state';
 import { pickTemplate } from '../docs/templates';
 import { save } from '../data/save';
+import { trashed } from '../data/trash';
 import type { CalDeleted, Note } from '../data/types';
 import { bridge, type CalendarEvent } from '../platform/bridge';
 import { t } from '../i18n';
@@ -41,9 +42,15 @@ function calDeleted(): CalDeleted[] {
 /** Gọi khi người dùng xoá ghi chú, ở mọi đường xoá (tests/unit/calendar-keep.test.ts kiểm), trước save(): lần đồng bộ sau không tạo lại
     ghi chú của đúng lần họp đó (#307). Ghi chú không từ lịch và ngày đã qua thì không cần nhớ. */
 export function rememberDeleted(gone: Note[]) {
-  const today = dayOffsetISO(0);
-  const list = gone.filter(n => n.calendar && n.id.startsWith('cal-') && n.date >= today);
+  const today = dayOffsetISO(0); const had = new Set(calDeleted().map(x => x.id));
+  const list = gone.filter(n => n.calendar && n.id.startsWith('cal-') && n.date >= today && !had.has(n.id));
   if (list.length) state.settings.calDeleted = [...calDeleted(), ...list.map(({ id, date, start, series, occurrence }) => ({ id, date, start, series, occurrence }))];
+}
+
+/** Khôi phục ghi chú từ thùng rác (#316): lần đồng bộ sau lại coi nó là ghi chú của lần họp đó */
+export function forgetDeleted(id: string) {
+  const left = calDeleted().filter(x => x.id !== id);
+  state.settings.calDeleted = left.length ? left : undefined;
 }
 
 /**
@@ -51,9 +58,10 @@ export function rememberDeleted(gone: Note[]) {
  * Ghi chú có rồi (calendar/match.ts): giữ id, chỉ cập nhật title/start/end, và chỉ khi chưa có nội dung; tên người dùng đã đổi thì giữ. Sự kiện
  * không còn: xoá ghi chú chưa có nội dung và chưa đổi tên. `moved` nhận id các ghi chú đã đổi giờ.
  * `deleted`: các lần họp đã xoá, không tạo lại; mục của ngày đã qua bị bỏ khỏi mảng này.
+ * `taken`: id của ghi chú trong thùng rác, ghi chú mới không dùng lại.
  * `open`: ghi chú đang mở, sự kiện không còn trong `days` thì chưa xoá; lần đồng bộ sau khi rời ghi chú mới xoá. Trả true khi có thay đổi.
  */
-export function upsertEvents(notes: Note[], events: CalendarEvent[], days: string[], keep: (id: string) => boolean = () => false, { moved = [], deleted = [], open = '' }: { moved?: string[]; deleted?: CalDeleted[]; open?: string } = {}): boolean {
+export function upsertEvents(notes: Note[], events: CalendarEvent[], days: string[], keep: (id: string) => boolean = () => false, { moved = [], deleted = [], open = '', taken = [] }: { moved?: string[]; deleted?: CalDeleted[]; open?: string; taken?: string[] } = {}): boolean {
   let changed = false;
   for (let i = deleted.length - 1; i >= 0; i--) if (deleted[i].date < days[0]) { deleted.splice(i, 1); changed = true; }
   const items: (Slot & { fields: Pick<Note, 'title' | 'date' | 'start' | 'end' | 'endDate'> })[] = [];
@@ -97,7 +105,7 @@ export function upsertEvents(notes: Note[], events: CalendarEvent[], days: strin
     if (p) { update(p as Note, it); seen.add(p.id); continue; }
     // Ghi chú khác đã dời giờ có thể còn giữ id của giờ này
     let id = calNoteId(it.ev.id, it.date, it.start);
-    for (let i = 2; notes.some(x => x.id === id); i++) id = calNoteId(it.ev.id, it.date, it.start + '#' + i);
+    for (let i = 2; notes.some(x => x.id === id) || taken.includes(id); i++) id = calNoteId(it.ev.id, it.date, it.start + '#' + i);
     // Mẫu theo tiêu đề sự kiện (luật của mẫu, cuộc họp lặp), không thì mặc định (#159)
     const tpl = pickTemplate(it.fields.title);
     notes.unshift({ id, ...it.fields, calTitle: it.fields.title, calendar: true, series: it.ev.id, ...(it.ev.meetApp ? { meetApp: it.ev.meetApp } : {}), ...(it.ev.occurrence ? { occurrence: it.ev.occurrence } : {}), attendees: ['me', ...new Set(it.ev.attendees)], folder: '', tags: [], template: tpl.id, tplBy: tpl.by, duration: 0, raw: '', transcript: [], enhanced: null });
@@ -141,8 +149,10 @@ async function run() {
   // Người dùng tắt giữa chừng thì bỏ kết quả
   if (!macCalendarOn()) { setState('off', 0); return; }
   if ('kind' in res) { setState(res.kind, 0); return; }
+  // Danh sách nằm trong localStorage, thùng rác nằm trong file: app bị tắt ngang giữa hai lần ghi thì chỉ còn thùng rác (#316)
+  rememberDeleted(trashed());
   const moved: string[] = []; const deleted = calDeleted();
-  const changed = upsertEvents(state.notes, res.events, days, id => rec.noteId === id, { moved, deleted, open: /^#\/note\/([^?]+)/.exec(location.hash)?.[1] });
+  const changed = upsertEvents(state.notes, res.events, days, id => rec.noteId === id, { moved, deleted, open: /^#\/note\/([^?]+)/.exec(location.hash)?.[1], taken: trashed().map(n => n.id) });
   if (deleted.length) state.settings.calDeleted = deleted; else delete state.settings.calDeleted;
   if (changed) save();
   if (changed && cal.state === 'ok' && cal.calendars === res.calendars) onChange(moved);

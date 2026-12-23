@@ -142,8 +142,7 @@ test('đồng bộ khi focus: giữ tên đã gõ, ghi chú đang mở theo gi�
 
   await show(design);
   await page.locator('[data-action="open-note-menu"]').click();
-  await page.locator('[data-action="delete-note"]').click();
-  await page.locator('[data-action="confirm-ok"]').click();
+  await page.locator('[data-action="delete-note"]').click(); // vào thùng rác, không hỏi (#316)
   await expect(page.locator('#view h1').first()).toBeVisible();
 
   await show(weekly);

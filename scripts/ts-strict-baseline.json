@@ -1,8 +1,8 @@
 {
-  "total": 260,
+  "total": 256,
   "folders": {
     "src/core": 108,
-    "src/events": 68,
+    "src/events": 64,
     "src/overlays": 12,
     "src/recording": 4,
     "src/screens": 37,

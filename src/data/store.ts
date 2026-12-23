@@ -4,7 +4,8 @@ import { migrate } from './migrate';
 import { sendBatch, takeBatch, useNoteFiles } from './notes-store';
 import type { NotesLoad } from '../platform/bridge';
 import { builtinTemplates, makeNotes, sampleSet, usePeople } from './sample';
-import type { AppState, Note, Settings } from './types';
+import { trashedOk } from './note-check';
+import type { AppState, Note, Settings, TrashedNote } from './types';
 
 export const DEFAULT_SETTINGS: Settings = {
   // Dữ liệu prototype (tên người dùng mẫu tiếng Việt); blank() đặt tên và ngôn ngữ theo ngôn ngữ giao diện lúc tạo
@@ -80,6 +81,7 @@ function loadState(): AppState {
   if (p && typeof p === 'object' && Array.isArray(p.notes)) {
     if (!Array.isArray(p.templates)) { p.templates = blank().templates; storeIssue.kind = 'templates'; }
     if (!p.settings || typeof p.settings !== 'object') p.settings = blank().settings;
+    if (p.trash !== undefined) { const ids = new Set(p.notes.map(n => n && n.id)); p.trash = okTrash(p.trash).filter(n => !ids.has(n.id)); }
     try { s = migrate(p); } catch (e) { s = null; fallback = blank; storeIssue.kind = ''; }
   }
   if (s) return persist(applyDraft(s), raw);
@@ -93,7 +95,7 @@ function loadState(): AppState {
 }
 
 /** Kho trên đĩa, lời thoại đã parse */
-type Disk = Exclude<NotesLoad, { kind: 'ok' }> | { kind: 'ok'; notes: Note[]; premigrate: boolean; dropped: number };
+type Disk = Exclude<NotesLoad, { kind: 'ok' }> | { kind: 'ok'; notes: Note[]; trash: TrashedNote[]; trashBad: number; premigrate: boolean; dropped: number };
 /** Tiến trình chính trả lời thoại là chữ JSON của file (#290): parse ở đây, mỗi ghi chú một lần. Chữ hỏng thì cả kho là 'error' (không ghi đè);
     JSON không phải mảng thì lời thoại rỗng. */
 function readDisk(): Disk | null {
@@ -104,9 +106,24 @@ function readDisk(): Disk | null {
     if (!r || typeof r !== 'object' || typeof r.kind !== 'string') return { kind: 'error', message: 'Bad reply' };
     if (r.kind !== 'ok') return r;
     for (const n of r.notes as any[]) { const t = JSON.parse(n.transcript); n.transcript = Array.isArray(t) ? t : []; }
-    return r as unknown as Disk;
+    // Thùng rác (#316): lời thoại hỏng thì bỏ qua đúng ghi chú đó, file giữ nguyên. Bản tiến trình chính cũ không có trường này
+    const trash: TrashedNote[] = []; let bad = r.trashBad || 0;
+    for (const n of (r.trash || []) as any[]) { try { const t = JSON.parse(n.transcript); n.transcript = Array.isArray(t) ? t : []; trash.push(n); } catch (e) { bad++; } }
+    return { ...r, notes: r.notes as unknown as Note[], trash, trashBad: bad };
   } catch (e) { return { kind: 'error', message: String(e) }; }
 }
+/** Phần state ghi vào localStorage khi ghi chú nằm trong file (#160): mọi thứ trừ ghi chú và thùng rác, kèm dấu notesStore */
+export function slimState(s: AppState): string { return JSON.stringify({ ...s, notes: undefined, trash: undefined, notesStore: 'files' }); }
+/** Thùng rác đọc từ localStorage: chỉ giữ ghi chú đúng dạng, id không trùng */
+function okTrash(x: unknown): TrashedNote[] {
+  const seen = new Set<string>();
+  return (Array.isArray(x) ? x : []).filter(n => trashedOk(n) && !seen.has(n.id) && !!seen.add(n.id));
+}
+/** Có ghi chú trong thùng rác không đọc được lúc mở (#316). Không biết chúng dùng ảnh nào nên phiên này không dọn ảnh (media/store.ts). */
+let trashUnread = false;
+export const trashNotRead = () => trashUnread;
+/** Vừa xoá cả kho (Xoá toàn bộ): không còn file nào không đọc được */
+export function trashCleared() { trashUnread = false; }
 /** tawny-v1 dạng rút gọn: ghi chú nằm trong file */
 const isSlim = (p: any) => !!p && typeof p === 'object' && p.notesStore === 'files';
 /** Phần cài đặt của tawny-v1 (rút gọn hay dạng cũ); thiếu thì như blank(). Thiếu mẫu thì thêm lại như load() dạng cũ. */
@@ -114,7 +131,7 @@ function shell(p: any): AppState {
   const b = blank();
   if (!p || typeof p !== 'object' || Array.isArray(p)) return { ...b, notes: [] };
   const s: AppState = { ...p, notes: [] };
-  delete (s as any).notesStore;
+  delete (s as any).notesStore; delete s.trash;
   if (!Array.isArray(s.templates)) { s.templates = b.templates; storeIssue.kind = 'templates'; }
   if (!s.settings || typeof s.settings !== 'object') s.settings = b.settings;
   if (!Array.isArray(s.folders)) s.folders = [];
@@ -131,17 +148,22 @@ function fromDisk(raw: string | null, p: any, disk: Extract<Disk, { kind: 'ok' }
   }
   const base = shell(p);
   let s: AppState;
-  try { s = migrate({ ...base, notes: disk.notes }); } catch (e) { return blockedFiles(p); }
+  // tawny-v1 rút gọn còn thùng rác (#316): bản app cũ đã khôi phục file sao lưu của bản mới. Chuyển phần chưa có trên đĩa sang file
+  const have = new Set([...disk.notes, ...disk.trash].map(n => n.id));
+  const extra = isSlim(p) ? okTrash(p.trash).filter(n => !have.has(n.id)) : [];
+  trashUnread = disk.trashBad > 0;
+  try { s = migrate({ ...base, notes: disk.notes, trash: [...disk.trash, ...extra] }); } catch (e) { return blockedFiles(p); }
   // Bản đã gửi là ghi chú vừa đọc, sau migrate (migrate sửa chính các object này), trước nháp: thay đổi của nháp đi vào lô đầu.
   // Không cần chép sâu: snap() tự giữ meta dạng chuỗi và chép từng dòng lời thoại (#289)
-  useNoteFiles(disk.notes);
+  useNoteFiles(disk.notes, disk.trash);
   applyDraft(s);
   // Nháp còn lại từ lần crash ghi xuống đĩa ngay (như persist() của dạng cũ); ghi xong mới bỏ nháp
-  const b = takeBatch(s.notes);
-  if (!b) { try { localStorage.removeItem(DRAFT_KEY); } catch (e) { /* bỏ qua */ } }
-  else sendBatch(b, true, ok => { if (ok) { try { localStorage.removeItem(DRAFT_KEY); } catch (e) { /* bỏ qua */ } } });
+  const b = takeBatch(s.notes, undefined, s.trash);
+  let written = !b;
+  if (b) sendBatch(b, true, ok => { written = ok; });
+  if (written) { try { localStorage.removeItem(DRAFT_KEY); } catch (e) { /* bỏ qua */ } }
   // tawny-v1 thiếu, hỏng hay dạng cũ: ghi lại dạng rút gọn ngay, lần mở sau không chép bản cũ lần nữa
-  if (!isSlim(p)) { try { localStorage.setItem(STORE_KEY, JSON.stringify({ ...s, notes: undefined, notesStore: 'files' })); } catch (e) { /* lần lưu sau ghi */ } }
+  if (!isSlim(p) || (p.trash !== undefined && written)) { try { localStorage.setItem(STORE_KEY, slimState(s)); } catch (e) { /* lần lưu sau ghi */ } }
   // Lần mở sau lần chuyển đã thành công: bỏ bản cũ, viết lại Local Storage một lần (main.ts) để chữ của nó không còn trên đĩa
   let pre = disk.premigrate;
   try { if (localStorage.getItem(PREMIGRATE_KEY) !== null) { localStorage.removeItem(PREMIGRATE_KEY); pre = true; } } catch (e) { /* bỏ qua */ }
@@ -179,10 +201,10 @@ function persist(s: AppState, raw: string) {
     Không chuyển được thì false: chạy tiếp với localStorage như cũ, lần mở sau thử lại. */
 function toFiles(s: AppState, raw: string): boolean {
   let ok = false;
-  try { ok = bridge()!.notes!.importAll(s.notes, raw) === true; } catch (e) { ok = false; }
+  try { ok = bridge()!.notes!.importAll(s.notes, raw, s.trash || []) === true; } catch (e) { ok = false; }
   if (!ok) return false;
-  useNoteFiles(s.notes);
-  const slim = JSON.stringify({ ...s, notes: undefined, notesStore: 'files' });
+  useNoteFiles(s.notes, s.trash);
+  const slim = slimState(s);
   let kept = !raw;
   if (raw) { try { localStorage.setItem(PREMIGRATE_KEY, raw); kept = true; } catch (e) { kept = false; } }
   try { localStorage.setItem(STORE_KEY, slim); localStorage.removeItem(DRAFT_KEY); } catch (e) { /* kho file đã có: lần mở sau đọc từ đĩa */ }

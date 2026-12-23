@@ -6,7 +6,8 @@ import { AudioDB } from '../data/audio-db';
 import { stampLang } from '../data/meeting-lang';
 import { blankNote, noteById, uid } from '../data/query';
 import { noteWritten } from '../data/notes-store';
-import { saveResult } from '../data/save';
+import { saveResult, saved } from '../data/save';
+import { trashed } from '../data/trash';
 import { confirmModal } from '../overlays/modal';
 import { detachAudio } from '../recording/files';
 import { genericScript } from '../recording/live';
@@ -91,6 +92,8 @@ export async function importAudio(file, opts: { target?: string | null; batch?: 
   if (n && rec.active && rec.noteId === n.id) { toast(t('transcript.drop.recording'), 'error', 4500); return null; }
   // Thay bản ghi đã có: lời thoại cũ không còn trong kho, viết lại Local Storage (#136)
   const replacing = !!(n && (n.audio || n.transcript.length));
+  // Ghi chú đích vào thùng rác trong lúc chờ (#316): không ghi gì vào đó
+  const gone = () => !!n && noteById(n.id) !== n;
   const run = async (): Promise<string | null> => {
     // Video: tách tiếng trước khi tạo ghi chú, để video không có tiếng không để lại ghi chú trống
     let blob: Blob = file; let mime = file.type || 'audio/mpeg';
@@ -109,6 +112,7 @@ export async function importAudio(file, opts: { target?: string | null; batch?: 
     if (whisperRunning(n.id)) await whisperCancel(n.id);
     const id = uid('a');
     try { await AudioDB.put(id, blob); } catch (e) { toast(importFailText(), 'error', 4500); return null; }
+    if (gone()) { void AudioDB.del(id).catch(() => {}); return null; }
     // File mới đã nằm trong kho rồi mới bỏ file cũ: kho đầy thì ghi chú giữ nguyên bản ghi đang có
     const dropOld = detachAudio(n);
     n.audio = { id, mime, size: blob.size, duration, createdAt: Date.now(), imported: true, name: file.name }; stampLang(n);
@@ -138,6 +142,9 @@ export async function importInboxAudio(f: InboxFile, load: () => Promise<File>, 
   // Lần trước app thoát sau khi lưu ghi chú mà chưa kịp chuyển file
   const old = state.notes.find(x => x.inbox === f.hash && f.hash);
   if (old) return await stored(old.id) ? { note: old.id } : { retry: true };
+  // Ghi chú của file này đang ở thùng rác: người dùng đã xoá, không nhập lại
+  const binned = trashed().find(x => x.inbox === f.hash && f.hash);
+  if (binned) return saveResult() && await saved() ? { note: binned.id } : { retry: true };
   if (f.size > importMaxBytes(f, canStream())) return { fail: 'too-big' };
   const file = await load();
   let blob: Blob = file; let mime = file.type || 'audio/mpeg'; let seconds: number | null;
@@ -191,7 +198,8 @@ export async function importTranscriptFile(file, opts: { target?: string | null;
   let n: any = target ? noteById(target) : null;
   if (n && rec.active && rec.noteId === n.id) { toast(t('transcript.drop.recording'), 'error', 4500); return null; }
   const replacing = !!(n && (n.audio || n.transcript.length));
-  const run = (): string => {
+  const run = (): string | null => {
+    if (n && noteById(n.id) !== n) return null; // vào thùng rác trong lúc hỏi (#316)
     if (!n) { n = blankNote(file.name.replace(/\.[^.]+$/, '').slice(0, 80) || t('transcript.import.defaultTitle')); state.notes.unshift(n); }
     // File ghi âm cũ không còn khớp lời thoại mới: bỏ (như khi nhập file ghi âm thay bản cũ)
     const dropOld = detachAudio(n);

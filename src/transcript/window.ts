@@ -1,5 +1,5 @@
 import { $, esc } from '../core/dom';
-import { noteById } from '../data/query';
+import { anyNote } from '../data/trash';
 import { tLine } from '../screens/editor';
 import { lineTime } from './times';
 
@@ -160,7 +160,7 @@ export function lineAt(n: Note, t: number) {
 /** Tô dòng đang phát theo file ghi âm; dòng chưa render được tô khi cửa sổ dời tới (data-playing). */
 export function markPlaying(au: HTMLAudioElement) {
   const list = $('#transcript-list') as HTMLElement | null; if (!list) return;
-  const n = noteById(list.dataset.note); if (!n) return;
+  const n = anyNote(list.dataset.note); if (!n) return;
   let cur = -1; n.transcript.forEach((l, i) => { if (lineTime(l, i) <= au.currentTime + 0.2) cur = i; });
   const playing = au.paused ? -1 : cur;
   if (playing >= 0) list.dataset.playing = String(playing); else delete list.dataset.playing;
@@ -190,7 +190,7 @@ function visibleIndex(list: HTMLElement, y: number, start: number, end: number, 
 export function onTranscriptScroll() {
   const list = document.getElementById('transcript-list');
   if (!list || !list.hasAttribute('data-win')) return;
-  const n = noteById(list.dataset.note); if (!n) return;
+  const n = anyNote(list.dataset.note); if (!n) return;
   const lr = list.getBoundingClientRect(); if (!lr.height) return; // khung đang ẩn (khổ hẹp, đang xem Ghi chú)
   const sc = scrollerOf(list);
   // Phần danh sách nằm trong vùng thấy được, tính từ mép trên danh sách; danh sách ngoài vùng thấy thì thôi
