@@ -99,11 +99,12 @@ function trashDiff(trash: TrashedNote[], main: Set<string>, only?: Set<string>):
   return put.length || del.size ? { put, del: [...del] } : null;
 }
 
-/** Lô không ghi được: ghi chú trong lô coi như chưa có trên đĩa (lần sau gửi lại đủ meta và lời thoại), lệnh xoá gửi lại, index ghi lại */
+/** Lô không ghi được: lần sau gửi lại đủ meta và lời thoại của ghi chú trong lô, gửi lại lệnh xoá, ghi lại index. Bản cũ của các ghi chú đó
+    có thể còn trên đĩa, nên nhớ cả id để xoá nếu trước lần gửi lại ghi chú đã rời danh sách (takeBatch lọc id còn trong danh sách). */
 function undo(b: NotesBatch) {
-  for (const p of b.put) sent.delete(p.id);
+  for (const p of b.put) { sent.delete(p.id); delRetry.add(p.id); }
   for (const id of b.del) delRetry.add(id);
-  for (const p of b.trash?.put || []) sentTrash.delete(p.id);
+  for (const p of b.trash?.put || []) { sentTrash.delete(p.id); trashDelRetry.add(p.id); }
   for (const id of b.trash?.del || []) trashDelRetry.add(id);
   force = true;
 }

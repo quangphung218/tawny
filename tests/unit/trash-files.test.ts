@@ -11,17 +11,18 @@ import { save, saved } from '../../src/data/save';
 import { blank, load, STORE_KEY, trashNotRead } from '../../src/data/store';
 import { dropFromTrash, putInTrash, takeFromTrash, trashed } from '../../src/data/trash';
 import type { Note, TrashedNote } from '../../src/data/types';
-import { gcMedia } from '../../src/media/store';
+import { gcMedia, removeShots } from '../../src/media/store';
 import { MediaDB } from '../../src/data/media-db';
 
 /* #316: thùng rác trên đĩa (electron/notes-store.ts, src/data/notes-store.ts). Module của tiến trình chính chạy thật trên thư mục tạm. */
 
-/* App tắt giữa chừng: lời gọi ghi thứ `left` và mọi lời gọi sau đó đều ném, như tiến trình đã dừng */
+/* App tắt giữa chừng: lời gọi ghi thứ `left` và mọi lời gọi sau đó đều ném, như tiến trình đã dừng. Máy không mất điện nên bỏ fsync,
+   vì nó chiếm gần hết thời gian của file test này. */
 const crash = vi.hoisted(() => ({ left: Infinity, calls: 0 }));
 vi.mock('node:fs', async orig => {
   const fs = await orig<typeof import('node:fs')>();
   const guard = <F extends (...a: any[]) => any>(f: F): F => ((...a: any[]) => { crash.calls++; if (crash.left-- <= 0) throw new Error('app đã dừng'); return f(...a); }) as F;
-  const over = { openSync: guard(fs.openSync), writeSync: guard(fs.writeSync), renameSync: guard(fs.renameSync), rmSync: guard(fs.rmSync), mkdirSync: guard(fs.mkdirSync) };
+  const over = { openSync: guard(fs.openSync), writeSync: guard(fs.writeSync), renameSync: guard(fs.renameSync), rmSync: guard(fs.rmSync), mkdirSync: guard(fs.mkdirSync), fsyncSync: () => {} };
   return { ...fs, ...over, default: { ...fs, ...over } };
 });
 const alive = () => { crash.left = Infinity; };
@@ -127,6 +128,43 @@ describe('lô hỏng, nhiều lô nối nhau', () => {
     const after = open(); expect([after.main.map(n => n.id), after.bin.map(n => n.id)]).toEqual([[b.id], [a.id]]);
   });
 
+  it('lần sửa hỏng rồi xoá: báo đã lưu thì bản trong thùng rác có phần sửa mới nhất', async () => {
+    const a = make('A', { id: 'a' }); onFiles([a, make('B', { id: 'b' })]);
+    a.raw = 'sửa mới nhất'; failWrites = 1; save(); expect(await saved()).toBe(false);
+    putInTrash(a, AT); save(); expect(await saved()).toBe(true);
+    const o = open(); expect([o.main.map(n => n.id), o.bin.map(n => [n.id, n.raw])]).toEqual([['b'], [['a', 'sửa mới nhất']]]);
+  });
+
+  /* Mọi chuỗi ba thao tác trên ghi chú A, một lô hỏng ở bất kỳ thao tác nào: hỏng trước khi ghi gì (0) hay sau k lời gọi ghi.
+     Sau lần lưu cuối ghi được, đĩa phải đúng như trong bộ nhớ, và ghi chú đã xoá hẳn không còn chữ nào. */
+  type Place = 'main' | 'bin' | '';
+  const STEPS: Record<string, { from: Place[]; to?: Place }> = { sửa: { from: ['main', 'bin'] }, xoá: { from: ['main'], to: 'bin' }, 'khôi phục': { from: ['bin'], to: 'main' }, 'xoá hẳn': { from: ['bin'], to: '' } };
+  const chains = (at: Place, len: number): string[][] => !len || !at ? [[]]
+    : Object.keys(STEPS).filter(s => STEPS[s].from.includes(at)).flatMap(s => chains(STEPS[s].to ?? at, len - 1).map(r => [s, ...r]));
+  const CASES = (['main', 'bin'] as const).flatMap(from => chains(from, 3).map(steps => ({ from, steps, name: `${from === 'main' ? 'danh sách chính' : 'thùng rác'}: ${steps.join(' → ')}` })));
+  it.each(CASES)('một lô hỏng, $name', async ({ from, steps }) => {
+    const root = ud; const notes = (window as any).tawny.notes; const real = notes.write;
+    try {
+      for (let bad = 0; bad < steps.length; bad++) for (const k of [0, 4, 9]) for (const wait of [true, false]) {
+        const at = `hỏng ở bước ${bad + 1}, sau ${k} lời gọi, ${wait ? 'chờ từng bước' : 'gọi liền nhau'}`;
+        alive(); stopNoteFiles(); ud = mkdtempSync(path.join(root, 'lượt-')); store = createNotesStore(ud);
+        const a = make('A GONE-OKAPI', { id: 'a' }); const b = make('B', { id: 'b' });
+        if (from === 'main') onFiles([a, b]); else onFiles([b], [binned(a)]);
+        let turn = 0;
+        notes.write = async (batch: unknown) => { if (turn++ !== bad) return real(batch); crash.left = k; try { store.write(clone(batch)); return true; } finally { alive(); } };
+        for (const [i, s] of steps.entries()) {
+          if (s === 'sửa') { a.raw = `GONE-OKAPI sửa ${i}`; a.transcript = [['me', `GONE-OKAPI lời ${i}`, 1]] as any; }
+          else if (s === 'xoá') putInTrash(a, AT); else if (s === 'khôi phục') takeFromTrash(a as TrashedNote); else dropFromTrash([a as TrashedNote]);
+          save(); if (wait) await saved();
+        }
+        await saved(); save(); expect(await saved(), at).toBe(true);
+        const o = open(); const see = (l: Note[]) => l.map(n => [n.id, n.raw, n.transcript]);
+        expect([see(o.main), see(o.bin)], at).toEqual([see(state.notes), see(trashed())]);
+        if (steps.at(-1) === 'xoá hẳn') expect(scan('GONE-OKAPI'), at).toEqual([]);
+      }
+    } finally { ud = root; notes.write = real; }
+  });
+
   it('lô chuyển hỏng, tiến trình chính chỉ nhận lô sau thiếu lệnh xoá: giữ file của ghi chú', () => {
     const a = make('A'); const b = make('B'); onFiles([a, b]);
     store.write({ put: [], del: [], order: [b.id] });
@@ -189,6 +227,17 @@ describe('file bị đổi từ ngoài', () => {
     expect(await gcMedia()).toBe(0); expect(del).not.toHaveBeenCalled();
     rmSync(path.join(bin(), 'a.t.json')); stopNoteFiles(); replaceState(load());
     expect(trashNotRead()).toBe(false); expect(await gcMedia()).toBe(1);
+  });
+
+  it('xoá ảnh chụp của một ghi chú: có file trong thùng rác không đọc được thì giữ file ảnh, đọc được hết thì xoá', async () => {
+    two(); mem.set(STORE_KEY, JSON.stringify({ ...blank(), notes: undefined, notesStore: 'files' }));
+    const del = vi.spyOn(MediaDB, 'del').mockResolvedValue(undefined as any); const file = path.join(bin(), 'a.t.json'); const good = readFileSync(file, 'utf8');
+    const drop = async () => {
+      stopNoteFiles(); replaceState(load()); const m = state.notes[0]; m.shots = [{ id: 's-1', t: 1 }] as any;
+      expect(removeShots(m, () => true)).toBe(1); await saved(); await new Promise(r => setTimeout(r, 5));
+    };
+    writeFileSync(file, '[["me", "dở'); await drop(); expect(del).not.toHaveBeenCalled();
+    writeFileSync(file, good); await drop(); expect(del).toHaveBeenCalledWith('s-1');
   });
 
   it('tên file không khớp id bên trong: bỏ qua file đó, đếm lại, file giữ nguyên', () => {
