@@ -1,85 +1,53 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { mkdtempSync, existsSync, readFileSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
+import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { PAD, SHEET_W, windowBounds } from '../../electron/popup-place';
 
-/* Cửa sổ nổi khi vào họp (electron/meeting-popup.ts, #288): vị trí góc phải trên, chiều cao, kiểm dữ liệu, hẹn giờ tự ẩn và tạm dừng khi rê chuột. */
+/* Cửa sổ nổi (electron/meeting-popup.ts, #288, #328): kiểm dữ liệu, hẹn giờ tự ẩn, vị trí, kéo, chuột đi xuyên phần trong suốt. */
 
-/** Cửa sổ giả: nhớ khung, hiện/ẩn; drag() là người dùng kéo */
-const fake = vi.hoisted(() => ({ win: null as any, area: { x: 0, y: 25, width: 1440, height: 875 } }));
+const fake = vi.hoisted(() => {
+  const disp = (id: number, label: string, x: number) => ({ id, label, bounds: { x, y: 0, width: 1440, height: 900 }, workArea: { x, y: 25, width: 1440, height: 875 } });
+  return { win: null as any, made: 0, on: {} as Record<string, () => void>, main: disp(1, 'Built-in', 0), ext: disp(2, 'DELL', 1440), all: [] as any[], cursor: 0, sent: [] as [string, any][] };
+});
 vi.mock('electron', () => ({
   app: { getLocale: () => 'en' },
   BrowserWindow: class {
-    bounds = { x: 0, y: 0, width: 0, height: 0 }; visible = false; loaded: () => void = () => {};
-    webContents = { on: (e: string, cb: () => void) => { if (e === 'did-finish-load') this.loaded = cb; }, send() {}, setWindowOpenHandler() {} };
-    constructor(public options: any) { fake.win = this; }
-    on() {} setAlwaysOnTop() {} setContentProtection() {} setVisibleOnAllWorkspaces() {} loadURL() {} destroy() {}
-    isDestroyed() { return false; } isVisible() { return this.visible; }
+    bounds = { x: 0, y: 0, width: 0, height: 0 }; visible = false; gone = false; ignore: unknown[] = []; ev: Record<string, () => void> = {}; wev: Record<string, () => void> = {};
+    webContents = { on: (e: string, cb: () => void) => { this.wev[e] = cb; }, send: (c: string, v: any) => { fake.sent.push([c, v]); }, setWindowOpenHandler() {} };
+    constructor(public options: any) { fake.win = this; fake.made++; }
+    on(e: string, cb: () => void) { this.ev[e] = cb; }
+    setAlwaysOnTop() {} setContentProtection() {} setVisibleOnAllWorkspaces() {} loadURL() {} setShape() {} setIgnoreMouseEvents(...a: unknown[]) { this.ignore = a; }
+    destroy() { this.gone = true; this.ev.closed?.(); }
+    isDestroyed() { return this.gone; } isVisible() { return this.visible; }
     getBounds() { return { ...this.bounds }; } setBounds(b: any) { this.bounds = { ...b }; }
     showInactive() { this.visible = true; } hide() { this.visible = false; }
-    drag(x: number, y: number) { Object.assign(this.bounds, { x, y }); }
   },
-  screen: { getCursorScreenPoint: () => ({ x: 0, y: 0 }), getDisplayNearestPoint: () => ({ workArea: fake.area }), getDisplayMatching: () => ({ workArea: fake.area }) },
+  screen: {
+    on: (e: string, cb: () => void) => { fake.on[e] = cb; }, getAllDisplays: () => fake.all, getCursorScreenPoint: () => ({ x: fake.cursor, y: 0 }),
+    getDisplayNearestPoint: (p: any) => fake.all.find(d => p.x >= d.bounds.x && p.x < d.bounds.x + 1440) || fake.all[0],
+    getDisplayMatching: (r: any) => fake.all.find(d => r.x + r.width / 2 >= d.bounds.x && r.x + r.width / 2 < d.bounds.x + 1440) || fake.all[0],
+  },
 }));
-const { AUTO_HIDE_MS, POPUP_MARGIN, POPUP_W, autoHideTimer, hidePopup, isPopupAction, movedBounds, parsePopupLive, parsePopupView, popupBounds, popupCardShown, popupHeight, popupHold, popupResize, popupWidth, setupMeetingPopup, showPopup } = await import('../../electron/meeting-popup');
-
-describe('popupBounds', () => {
-  it('đặt ở góc phải trên của vùng làm việc, cách mép 12px', () => {
-    expect(POPUP_MARGIN).toBe(12);
-    expect(popupBounds({ x: 0, y: 25, width: 1440, height: 875 }, { width: 376, height: 132 }))
-      .toEqual({ x: 1440 - 376 - 12, y: 25 + 12, width: 376, height: 132 });
-  });
-
-  it('màn hình chính không bắt đầu ở 0 (màn phụ bên trái): cộng gốc toạ độ', () => {
-    expect(popupBounds({ x: -1920, y: 0, width: 1920, height: 1050 }, { width: 360, height: 120.4 }))
-      .toEqual({ x: -1920 + 1920 - 360 - 12, y: 12, width: 360, height: 120 });
-  });
-
-  it('màn phụ bên phải, lệch dọc: góc phải trên của chính màn đó', () => {
-    const wa = { x: 1440, y: -200, width: 2560, height: 1415 };
-    const b = popupBounds(wa, { width: 376, height: 132 });
-    expect(b).toEqual({ x: 1440 + 2560 - 376 - 12, y: -200 + 12, width: 376, height: 132 });
-    expect(b.x).toBeGreaterThanOrEqual(wa.x);
-    expect(b.x + b.width).toBe(wa.x + wa.width - 12);
-  });
-
-  it('màn phụ bên trái, thấp hơn màn chính: popup nằm trong màn phụ', () => {
-    const wa = { x: -1680, y: 300, width: 1680, height: 1025 };
-    const b = popupBounds(wa, { width: 376, height: 132 });
-    expect(b).toEqual({ x: -376 - 12, y: 300 + 12, width: 376, height: 132 });
-    expect(b.x + b.width).toBeLessThan(0);
-  });
-});
-
-describe('popupBounds: nằm trong 75% phía trên', () => {
-  for (const wa of [{ x: 0, y: 25, width: 1440, height: 875 }, { x: 0, y: 25, width: 1024, height: 400 }]) {
-    it(`màn cao ${wa.height}: trọn trong vùng làm việc, không chạm 25% dưới`, () => {
-      const b = popupBounds(wa, { width: 402, height: 400 });
-      expect(b.x).toBeGreaterThanOrEqual(wa.x); expect(b.x + b.width).toBeLessThanOrEqual(wa.x + wa.width);
-      expect(b.y).toBeGreaterThanOrEqual(wa.y); expect(b.y + b.height).toBeLessThanOrEqual(wa.y + wa.height * 0.75);
-    });
-  }
-});
-
-describe('popupHeight', () => {
-  it('làm tròn lên và kẹp trong khoảng cho phép; sai kiểu thì dùng mặc định', () => {
-    expect(popupHeight(140.2)).toBe(141);
-    expect(popupHeight(10)).toBe(60);
-    expect(popupHeight(5000)).toBe(400);
-    expect(popupHeight('140')).toBe(170);
-    expect(popupHeight(Number.NaN)).toBe(170);
-  });
-});
+const M = await import('../../electron/meeting-popup');
+const { AUTO_HIDE_MS, RESULT_MS, autoHideTimer, hidePopup, isPopupAction, parsePopupLines, parsePopupLive, parsePopupView, popupCardShown, popupDrag, popupHold, popupHover, popupLines, popupResize, setupMeetingPopup, showPopup, warmPopup } = M;
 
 describe('parsePopupView', () => {
   it('thẻ: giữ đúng trường, theme lạ là sáng, không có tên app thì không có Luôn ghi', () => {
-    expect(parsePopupView({ kind: 'card', app: 'Zoom', title: 'Họp', start: '09:30', people: 3.7, always: true, theme: 'x', extra: 1 }))
-      .toEqual({ kind: 'card', app: 'Zoom', title: 'Họp', start: '09:30', people: 3, always: true, checked: false, theme: 'light' });
-    expect(parsePopupView({ kind: 'card', title: 'x'.repeat(500), people: -3, always: true, theme: 'dark' }))
-      .toEqual({ kind: 'card', app: '', title: 'x'.repeat(120), start: '', people: 0, always: false, checked: false, theme: 'dark' });
+    expect(parsePopupView({ kind: 'card', app: 'Zoom', title: 'Họp', always: true, theme: 'x', extra: 1 })).toEqual({ kind: 'card', app: 'Zoom', title: 'Họp', always: true, theme: 'light' });
+    expect(parsePopupView({ kind: 'card', title: 'x'.repeat(500), always: true, theme: 'dark' })).toEqual({ kind: 'card', app: '', title: 'x'.repeat(120), always: false, theme: 'dark' });
   });
 
-  it('thanh ghi: cờ sai kiểu thành false', () => {
-    expect(parsePopupView({ kind: 'bar', title: 'Họp', other: 'on', quiet: 1, remind: true, end: 'Zoom' }))
-      .toEqual({ kind: 'bar', title: 'Họp', other: 'on', quiet: false, remind: true, end: 'Zoom', warn: '', theme: 'light' });
+  it('đang ghi: cờ sai kiểu thành false', () => {
+    expect(parsePopupView({ kind: 'bar', title: 'Họp', live: 1, other: 'on', quiet: 1, remind: true, end: 'Zoom' }))
+      .toEqual({ kind: 'bar', title: 'Họp', live: false, other: 'on', quiet: false, remind: true, end: 'Zoom', warn: '', theme: 'light' });
     expect(['zero', 'quiet', 'x', 1].map(warn => (parsePopupView({ kind: 'bar', warn }) as any).warn)).toEqual(['zero', 'quiet', '', '']);
+  });
+
+  it('kết quả: trạng thái lạ thì null, bước và phần đã lưu được kiểm', () => {
+    expect(parsePopupView({ kind: 'after', state: 'failed', title: 'Họp', line: 'x', kept: 'all', step: 9 })).toEqual({ kind: 'after', state: 'failed', title: 'Họp', line: 'x', kept: 'all', step: 2, theme: 'light' });
+    expect(parsePopupView({ kind: 'after', state: 'x' })).toBeNull();
+    expect((parsePopupView({ kind: 'after', state: 'busy', kept: 'x' }) as any).kept).toBe('');
   });
 
   it('sai kiểu hay thiếu tên thì null', () => {
@@ -88,57 +56,109 @@ describe('parsePopupView', () => {
     expect(parsePopupView({ kind: 'other', app: 'Zoom' })).toBeNull();
   });
 
-  it('mức âm kẹp trong 0..1', () => {
-    expect(parsePopupLive({ seconds: 61.9, paused: 'x', mic: 4, sys: Number.NaN })).toEqual({ seconds: 61, paused: false, mic: 1, sys: 0 });
-    expect(parsePopupLive('x')).toBeNull();
+  it('mức âm kẹp trong 0..1, người nói lạ thành rỗng', () => {
+    expect(parsePopupLive({ seconds: 61.9, paused: 'x', mic: 4, sys: Number.NaN, who: 'both', writing: 1 })).toEqual({ seconds: 61, paused: false, mic: 1, sys: 0, who: 'both', writing: false });
+    expect(parsePopupLive({ who: 'x' })!.who).toBe(''); expect(parsePopupLive('x')).toBeNull();
+  });
+
+  it('lời thoại: 200 dòng cuối, bỏ dòng trống hay sai kiểu, có chỗ cho người nói và bản dịch', () => {
+    const l = parsePopupLines([null, { text: ' ' }, ...Array.from({ length: 250 }, (_, i) => ({ id: i, text: 'c' + i, t: 1.5 }))]);
+    expect(l).toHaveLength(200); expect(l.at(-1)).toEqual({ id: 249, text: 'c249', t: 1, who: '', tr: '' }); expect(parsePopupLines('x')).toEqual([]);
   });
 
   it('chỉ nhận nút của trang; timeout và fallback do tiến trình chính gửi nên không nhận', () => {
-    expect(['rec', 'dismiss', 'always', 'ask', 'stop', 'keep'].every(isPopupAction)).toBe(true);
-    expect(['quit', 'timeout', 'fallback', 'mute'].some(isPopupAction)).toBe(false);
+    expect(['rec', 'dismiss', 'always', 'stop', 'keep', 'mark', 'hide', 'open', 'later', 'retry'].every(isPopupAction)).toBe(true);
+    expect(['quit', 'timeout', 'fallback', 'ask'].some(isPopupAction)).toBe(false);
   });
 });
 
-describe('kéo và thu gọn thanh ghi', () => {
-  const CARD = { kind: 'card', app: 'Zoom' }; const BAR = { kind: 'bar', title: 'Họp' };
-  const shown: boolean[] = [];
-  beforeEach(() => { vi.useFakeTimers(); shown.length = 0; setupMeetingPopup({ url: 'x', preload: 'x', onTimeout() {}, onCard: on => shown.push(on) }); });
-  afterEach(() => { hidePopup(); vi.advanceTimersByTime(1000); vi.useRealTimers(); });
-  const corner = (h: number, w = POPUP_W) => popupBounds(fake.area, { width: w, height: h });
-  const open = () => { showPopup(CARD); fake.win.loaded(); popupResize(170, POPUP_W); showPopup(BAR); popupResize(97, POPUP_W); };
+describe('cửa sổ', () => {
+  const CARD = { kind: 'card', app: 'Zoom' }; const BAR = { kind: 'bar', title: 'Họp' }; const DONE = { kind: 'after', state: 'notes', title: 'Họp' };
+  const dir = mkdtempSync(path.join(tmpdir(), 'tawny-popup-')); const placeFile = path.join(dir, 'popup-place.json');
+  const cards: boolean[] = []; const timeout = vi.fn(); const SHEET = { x: PAD.x, y: PAD.top, width: SHEET_W, height: 154 };
+  const at = (d: any, c: any) => windowBounds(d.workArea, c);
+  const ready = () => { fake.win.wev['did-finish-load'](); popupResize(SHEET); };
+  const drop = (x: number, y: number) => { const b = fake.win.getBounds(); popupDrag({ phase: 'start', x: 100, y: 100 }); popupDrag({ phase: 'move', x: 110, y: 110 }); popupDrag({ phase: 'end', x: 100 + x - b.x - SHEET.x, y: 100 + y - b.y - SHEET.y }); };
+  /** Ghi file là việc thật, không theo đồng hồ giả */
+  const io = async () => { for (let i = 0; i < 20; i++) await new Promise(r => setImmediate(r)); };
+  beforeEach(async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'] }); cards.length = 0; timeout.mockClear(); fake.all = [fake.main, fake.ext]; fake.cursor = 0; fake.sent.length = 0;
+    M.destroyPopup(); setupMeetingPopup({ url: 'x', preload: 'x', placeFile, onTimeout: timeout, onCard: on => cards.push(on) }); await M.forgetPopupPlace();
+  });
+  afterEach(() => { M.destroyPopup(); vi.useRealTimers(); });
+  afterAll(() => rmSync(dir, { recursive: true, force: true }));
 
-  it('chưa kéo: thanh ghi ở góc phải trên; thu gọn thì vẫn sát góc', () => {
-    open(); expect(fake.win.getBounds()).toEqual(corner(97));
-    popupResize(60, 180); expect(fake.win.getBounds()).toEqual(corner(60, 180));
+  it('không nhận focus, chuột đi xuyên tới khi con trỏ ở trên tờ giấy', () => {
+    showPopup(BAR); expect(fake.win.options).toMatchObject({ focusable: false, acceptFirstMouse: true, transparent: true, show: false });
+    expect(fake.win.visible).toBe(false); ready(); expect(fake.win.visible).toBe(true);
+    if (process.platform === 'linux') return;
+    expect(fake.win.ignore).toEqual([true, { forward: true }]);
+    popupHover(true); expect(fake.win.ignore).toEqual([false]);
+    popupHover(false); expect(fake.win.ignore).toEqual([true, { forward: true }]);
   });
 
-  it('đã kéo: thêm câu hỏi kết thúc hay thu gọn không đưa thanh về góc cũ, góc phải trên đứng yên', () => {
-    open(); fake.win.drag(500, 300);
-    showPopup({ ...BAR, end: 'Zoom' }); popupResize(200, POPUP_W);
-    expect(fake.win.getBounds()).toEqual({ x: 500, y: 300, width: POPUP_W, height: 200 });
-    popupResize(60, 180); expect(fake.win.getBounds()).toEqual({ x: 500 + POPUP_W - 180, y: 300, width: 180, height: 60 });
+  it('warmPopup chỉ tạo cửa sổ ẩn; lúc cần thì dùng lại', () => {
+    const n = fake.made; warmPopup(); fake.win.wev['did-finish-load'](); expect([fake.made - n, fake.win.visible]).toEqual([1, false]);
+    showPopup(BAR); popupResize(SHEET); expect([fake.made - n, fake.win.visible]).toEqual([1, true]);
   });
 
-  it('thẻ của cuộc họp sau về góc phải trên', () => {
-    open(); fake.win.drag(500, 300); popupResize(97, POPUP_W);
-    showPopup(CARD); popupResize(170, POPUP_W); expect(fake.win.getBounds()).toEqual(corner(170));
+  it('khung cửa sổ đứng yên khi tờ giấy đổi cỡ; chưa kéo thì ở góc phải trên màn hình có con trỏ', () => {
+    fake.cursor = 2000; showPopup(BAR); ready(); expect(fake.win.getBounds()).toEqual(at(fake.ext, 'tr'));
+    fake.cursor = 0; popupResize({ ...SHEET, width: 176, height: 42 }); showPopup({ ...BAR, end: 'Zoom' }); expect(fake.win.getBounds()).toEqual(at(fake.ext, 'tr'));
   });
 
-  it('kéo sát mép dưới rồi cao thêm: không ra ngoài vùng làm việc', () => {
-    expect(movedBounds(fake.area, { x: 1300, y: 860, width: 402, height: 97 }, { width: 402, height: 200 })).toEqual({ x: 1440 - 402, y: 900 - 200, width: 402, height: 200 });
-    expect(movedBounds(fake.area, { x: -50, y: 0, width: 180, height: 60 }, { width: 402, height: 97 })).toEqual({ x: 0, y: 25, width: 402, height: 97 });
+  it('kéo tới góc dưới trái màn hình hai: hút vào góc, nhớ qua lần mở sau; rút màn hình thì sang màn còn lại, cắm lại thì về (check 7)', async () => {
+    showPopup(BAR); ready(); drop(1500, 560); expect(fake.win.getBounds()).toEqual(at(fake.ext, 'bl'));
+    expect(fake.sent.filter(x => x[0] === 'tawny:popup-place').at(-1)![1].corner).toBe('bl');
+    await io(); expect(JSON.parse(readFileSync(placeFile, 'utf8'))).toMatchObject({ corner: 'bl', id: 2, label: 'DELL' });
+    fake.all = [fake.main]; fake.on['display-removed'](); expect(fake.win.getBounds()).toEqual(at(fake.main, 'bl'));
+    fake.all = [fake.main, { ...fake.ext, id: 7 }]; fake.on['display-added'](); expect(fake.win.getBounds()).toEqual(at(fake.ext, 'bl'));
+    // Mở lại app: module mới đọc file
+    M.destroyPopup(); vi.resetModules(); const again = await import('../../electron/meeting-popup');
+    again.setupMeetingPopup({ url: 'x', preload: 'x', placeFile, onTimeout() {} }); await io(); again.showPopup(BAR); expect(fake.win.getBounds()).toEqual(at(fake.ext, 'bl')); again.destroyPopup();
   });
 
-  it('chiều rộng trang báo: kẹp trong khoảng cho phép, thiếu thì rộng đầy đủ', () => {
-    expect([180.2, 5, 9000, undefined, '180'].map(popupWidth)).toEqual([181, 120, POPUP_W, POPUP_W, POPUP_W]);
+  it('kéo rồi Xoá toàn bộ dữ liệu ngay: không để lại file vị trí', async () => {
+    showPopup(BAR); ready(); drop(50, 60); await M.forgetPopupPlace(); await io(); expect(existsSync(placeFile)).toBe(false);
   });
 
-  it('onCard: chỉ bật khi thẻ mời ghi đang chờ trả lời; bấm Ghi lại, đổi thành thanh ghi hay ẩn thì tắt', () => {
-    showPopup(CARD); expect(popupCardShown()).toBe(true);
-    popupHold(); expect(popupCardShown()).toBe(false);
-    showPopup(BAR); showPopup(CARD); showPopup(BAR); expect(popupCardShown()).toBe(false);
-    showPopup(CARD); hidePopup();
-    expect(shown).toEqual([true, false, true, false, true, false]);
+  it('kéo: move hay end mà chưa có start, hay số sai, thì cửa sổ đứng yên', () => {
+    showPopup(BAR); ready(); const b = fake.win.getBounds();
+    for (const m of [{ phase: 'move', x: 5, y: 5 }, { phase: 'end', x: 5, y: 5 }, { phase: 'start', x: Number.NaN, y: 1 }, { phase: 'move', x: 9, y: 9 }, null]) expect(() => popupDrag(m)).not.toThrow();
+    expect(fake.win.getBounds()).toEqual(b);
+  });
+
+  it('đang mờ ra mà có nội dung mới: không bị ẩn, lần ẩn sau vẫn chạy đủ', () => {
+    showPopup(BAR); ready(); hidePopup(); showPopup(CARD); popupResize(SHEET); vi.advanceTimersByTime(1000); expect(fake.win.visible).toBe(true);
+    fake.sent.length = 0; hidePopup(); expect(fake.sent.map(x => x[0])).toContain('tawny:popup-leave'); vi.advanceTimersByTime(1000); expect(fake.win.visible).toBe(false);
+  });
+
+  it('ẩn, hiện lại rồi ẩn ngay trong lúc còn đang mờ ra: trang nhận lệnh mờ ra lần nữa', () => {
+    showPopup(BAR); ready(); hidePopup(); showPopup(BAR); fake.sent.length = 0; hidePopup(); expect(fake.sent.map(x => x[0])).toContain('tawny:popup-leave');
+  });
+
+  it('thẻ tự ẩn sau 10 giây; phím tắt của thẻ chỉ mở khi thẻ chờ trả lời', () => {
+    showPopup(CARD); expect(popupCardShown()).toBe(true); ready(); vi.advanceTimersByTime(AUTO_HIDE_MS - 1); expect(timeout).not.toHaveBeenCalled();
+    vi.advanceTimersByTime(1); expect(timeout).toHaveBeenCalledTimes(1); expect(popupCardShown()).toBe(false);
+    showPopup(CARD); popupHold(); showPopup(BAR); showPopup(CARD); hidePopup(); expect(cards).toEqual([true, false, true, false, true, false]);
+  });
+
+  it('kết quả ở lại 20 giây, rê chuột thì ở lại; đang ghi, đang viết và lỗi thì không tự ẩn', () => {
+    showPopup(DONE); ready(); vi.advanceTimersByTime(RESULT_MS - 1); popupHover(true); vi.advanceTimersByTime(60_000); expect(timeout).not.toHaveBeenCalled();
+    popupHover(false); vi.advanceTimersByTime(RESULT_MS); expect(timeout).toHaveBeenCalledTimes(1);
+    for (const v of [BAR, { ...DONE, state: 'busy' }, { ...DONE, state: 'failed' }]) { showPopup(v); popupResize(SHEET); vi.advanceTimersByTime(600_000); }
+    expect(timeout).toHaveBeenCalledTimes(1);
+  });
+
+  it('cùng một kết quả gửi lại (đổi theme): không đếm lại 20 giây', () => {
+    showPopup(DONE); ready(); vi.advanceTimersByTime(15_000); showPopup({ ...DONE, theme: 'dark' }); popupResize(SHEET); vi.advanceTimersByTime(5000); expect(timeout).toHaveBeenCalledTimes(1);
+  });
+
+  it('trang popup crash: tạo cửa sổ mới với đúng nội dung và lời thoại đang có; crash liền lần nữa thì thôi', async () => {
+    showPopup(BAR); popupLines([{ id: 0, text: 'một' }]); ready(); const old = fake.win; const n = fake.made;
+    old.wev['render-process-gone'](); await io(); expect(fake.made).toBe(n + 1); fake.sent.length = 0; ready();
+    expect(fake.win.visible).toBe(true); expect(fake.sent.map(x => x[0])).toEqual(expect.arrayContaining(['tawny:popup-show', 'tawny:popup-lines'])); expect(fake.sent.find(x => x[0] === 'tawny:popup-lines')![1]).toHaveLength(1);
+    fake.win.wev['render-process-gone'](); await io(); expect(fake.made).toBe(n + 1);
   });
 });
 
