@@ -469,6 +469,27 @@ Prototype có 7 mục ở thanh bên. App chỉ giữ Trang chủ, Ghi chú, Vi�
   - Để tắt thông báo, vào Cài đặt › Ghi chú (`settings.notifyDone`, thiếu thì coi như bật).
 - **File mở từ Finder** (`electron/open-files.ts`): người dùng thả file lên icon Dock, hoặc chọn Mở bằng → Tawny. `electron-builder.yml` khai báo `fileAssociations` (m4a, mp3, wav, role Viewer, rank Alternate). Tiến trình chính đọc file, chỉ nhận đuôi âm thanh, tối đa 500 MB. Sau đó tiến trình chính gửi file cho renderer khi trang đã báo sẵn sàng.
 
+### Màn đang ghi
+
+Khi người dùng mở đúng ghi chú đang ghi, `renderEditor` trả về màn đang ghi (#329). HTML ở `src/screens/rec-live.ts`, phần chạy ở `src/recording/live-stage.ts`, CSS ở `src/styles/screen-recording-live.css`. Dừng ghi thì màn ghi chú thường hiện lại.
+
+Dữ liệu trên màn:
+
+- Câu lớn là câu mới nhất theo giờ nói. Mỗi câu ở lại ít nhất 1,5 giây (`Hold` trong `src/detect/voices.ts`, dùng chung với cửa sổ nổi).
+- Nhãn và sóng theo mức âm hai kênh, đo 10 lần mỗi giây. Cửa sổ chính không có focus thì đo 5 lần mỗi giây. Khi im lặng, tạm dừng, ẩn cửa sổ hay bật Giảm chuyển động, app không vẽ khung sóng nào.
+- Vòng đo `levelLoop` (`src/recording/capture.ts`) chỉ chạy khi trang có vạch mức âm `.lvl`, ví dụ thanh nổi ở màn khác.
+- Các câu trước và phần đọc lại là cùng một `#transcript-list`. Đọc lại chỉ mở rộng khung, nên vùng chọn chữ và chỗ đang đọc còn nguyên.
+- Chỉ thao tác của người dùng mở hay đóng đọc lại. App tự cuộn thì không.
+- Màn này không có ô Hỏi đáp, Tóm tắt và nhãn. Nếu người dùng đang gõ ở đó khi bắt đầu ghi, app lưu chữ rồi chuyển focus sang ô ghi chú. Câu hỏi gõ dở nằm ở `ui.chatDraft`, theo ghi chú.
+
+Khi sửa màn này:
+
+- Giữ chuỗi phần tử cha của ô ghi chú và ô tên giống màn ghi chú thường (`.editor` › `.editor-grid` › `.pane-notes` › `.pane-body`). Nếu ô đổi cha, Chromium xoá lịch sử ⌘Z.
+- Không gỡ node trong lúc cập nhật. Dùng `setText`, class hoặc `hidden`. Gỡ node làm ⌘Z của ô đang gõ bị chia nhóm.
+- Đặt `data-keep` cho phần do `live-stage.ts` cập nhật. Thiếu thuộc tính này thì `morph` xoá chữ và canvas.
+
+Bề rộng ghi chú lưu ở `settings.recNotesW` (px). App giới hạn từ 280 px tới nửa cửa sổ mỗi lần vẽ và không sửa số đã lưu.
+
 ### Cửa sổ nổi đi cùng cuộc họp
 
 App có một cửa sổ nổi (#288, #328). Cửa sổ dùng `electron/meeting-popup.ts` và trang `popup.html` (`src/popup/main.ts`, preload `electron/popup-preload.ts`). Nội dung đổi theo thứ tự sau:
@@ -846,7 +867,7 @@ Nguồn thu "Micro và âm thanh máy" (`recording.source = 'mic-tab'`) là mặ
    - 2 giây không có mẩu PCM (`nodata`). Nếu macOS chưa hỏi quyền, app coi `nodata` là thiếu quyền và bỏ qua cách này.
 
    Tiến trình chính (`setDisplayMediaRequestHandler` trong `electron/main.ts`) trả màn hình đầu tiên kèm `audio: 'loopback'`, không có hộp chọn. Cách này cần quyền Ghi màn hình.
-3. Chỉ micro, khi getDisplayMedia cũng không thu được. App báo "Không thu được âm thanh của máy. Mình chỉ ghi từ micro.". Nếu helper báo thiếu quyền (`permission`), app vào thẳng bước này và không hiện thông báo. Thanh ghi hiện "Chỉ ghi giọng bạn" và nút Bật. Quyền nằm ở Cài đặt hệ thống › Quyền riêng tư và bảo mật › Ghi màn hình và âm thanh hệ thống.
+3. Chỉ micro, khi getDisplayMedia cũng không thu được. App báo "Không thu được âm thanh của máy. Mình chỉ ghi từ micro.". Nếu helper báo thiếu quyền (`permission`), app vào thẳng bước này và không hiện thông báo. Màn đang ghi hiện "Chỉ ghi giọng bạn" và nút Bật. Quyền nằm ở Cài đặt hệ thống › Quyền riêng tư và bảo mật › Ghi màn hình và âm thanh hệ thống.
 
 `src/recording/sys-perm.ts` giữ trạng thái quyền. macOS không có API công khai để đọc quyền này, nên app gọi `tawny:sysaudio-probe`. App nhớ kết quả 30 giây và đọc lại khi cửa sổ có focus. Hai hàng "Âm thanh máy" trong Cài đặt (mục Ghi âm, và Nâng cao › Quyền của app) dùng chung trạng thái:
 
@@ -865,13 +886,13 @@ Khi bấm Ghi âm mà chưa có quyền, app hiện tờ xin quyền trước kh
 
 `rec.other` là trạng thái kênh người khác trong lúc ghi (`src/recording/sources.ts`):
 
-| `rec.other` | Khi nào | Thanh ghi | Ghi chú sau khi dừng |
+| `rec.other` | Khi nào | Màn đang ghi | Ghi chú sau khi dừng |
 | --- | --- | --- | --- |
-| `on` | Có quyền, đang thu | Bạn, Người khác | |
+| `on` | Có quyền, đang thu | Nhãn ghi tên người đang nói | |
 | `wait` | Helper chạy nhưng macOS chưa báo cho phép | Chỉ ghi giọng bạn. Có tiếng đầu tiên thì sang `on` | `audio.micOnly` nếu tới hết không có tiếng |
 | `off` | Thiếu quyền, chọn Chỉ ghi giọng tôi, không thu được | Chỉ ghi giọng bạn | `audio.micOnly` |
 | `ended` | Helper dừng giữa chừng | Chỉ ghi giọng bạn tới hết bản ghi | |
-| rỗng | Người dùng chọn Chỉ micro | Bạn | |
+| rỗng | Người dùng chọn Chỉ micro | Nhãn không ghi tên | |
 
 Nếu app họp đang dùng micro mà nguồn là Chỉ micro, trạng thái là `off`.
 
@@ -888,7 +909,7 @@ App đo kênh 1 mỗi giây (`src/recording/other-silence.ts`). Nếu RMS dướ
 5. Ở Trang chủ, bấm Ghi âm ngay. Lần đầu, macOS hỏi quyền Micro, sau đó app hiện tờ "Ghi cả giọng người khác". Bấm Mở Cài đặt, bật Tawny rồi quay lại app. Trong 2 giây, tờ phải hiện "Đã bật" và nút Bắt đầu ghi. Không mở lại app.
 6. Ghi khoảng 15 giây rồi bấm Dừng.
 7. Mở Ghi âm và nghe lại file. File phải có cả tiếng từ loa, không chỉ tiếng micro.
-8. Nếu thanh ghi hiện "Chỉ ghi giọng bạn", bấm Bật. Bật Tawny ở mục Ghi màn hình và âm thanh hệ thống, rồi ghi lại.
+8. Nếu màn đang ghi hiện "Chỉ ghi giọng bạn", bấm Bật. Bật Tawny ở mục Ghi màn hình và âm thanh hệ thống, rồi ghi lại.
 
 ### Lịch trên máy Mac
 

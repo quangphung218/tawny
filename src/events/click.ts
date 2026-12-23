@@ -38,6 +38,7 @@ import { proc, procEnd } from '../processing';
 import { clearPending, PENDING_KEY, otherWarnClose, recStart, recStop, recTogglePause, startCapture } from '../recording/capture';
 import { browserGuide, getMic, micErrKind, perm, stopStream } from '../recording/devices';
 import { audioURLs, downloadAudio, dropAudio, dropGoneAudio } from '../recording/files';
+import { askLater, leaveReading, lineAction } from '../recording/live-stage';
 import { addMark, recNow } from '../recording/live';
 import { pre, preStop } from '../recording/precheck';
 import { recoverSave, recovery } from '../recording/recovery';
@@ -239,6 +240,10 @@ export function onClick(e) {
     case 'consent-reset': { const ta = $('#consent-text'); settle(ta, consentShown('')); recCfg().consentText = ''; save(); toast(t('events.consent.reset'), 'info', 1800); break; }
     case 'vocab-save': { const ta = $('#vocab-text'); recCfg().vocab = ta ? ta.value.split('\n').map(x => x.trim()).filter(Boolean).join('\n') : ''; save(); settle(ta, recCfg().vocab); render(); toast(t('events.vocab.saved')); break; }
     case 'rec-mark': addMark(); break;
+    case 'rl-back': leaveReading(); break;
+    case 'rl-mark': lineAction(btn, 'mark'); break;
+    case 'rl-copy': lineAction(btn, 'copy'); break;
+    case 'rec-speaker-set': rec.speaker = btn.dataset.id; render(); break;
     case 'review-save': reviewSave(n, btn.dataset.then); break;
     case 'recover-save': recoverSave(); break;
     case 'recover-drop': confirmModal({ title: t('events.recoverDrop.title'), text: t('events.recoverDrop.text'), okLabel: t('events.recoverDrop.ok'), danger: true, async onOk() { recovery.blob = null; recovery.dropped = true; const ok = await clearPending(); toast(t(ok ? 'events.recoverDrop.done' : 'events.recoverDrop.fail'), 'info'); } }); break;
@@ -361,7 +366,7 @@ export function onClick(e) {
     case 'rec-stop': recStop(); break;
     case 'enhance': case 'sum-ai': enhance(noteId); break;
     case 'note-tab': ui.noteTab = btn.dataset.value; render(); break;
-    case 'toggle-chat': ui.chatOpen = !ui.chatOpen; if (ui.chatOpen) ui.editorPane = 'side'; render(); if (ui.chatOpen) { const i = $('#chat-input'); if (i) i.focus(); } break;
+    case 'toggle-chat': if (askLater()) break; ui.chatOpen = !ui.chatOpen; if (ui.chatOpen) ui.editorPane = 'side'; render(); if (ui.chatOpen) { const i = $('#chat-input'); if (i) i.focus(); } break;
     case 'chat-suggest': sendChat(noteId, btn.dataset.value); break;
     case 'ask-suggest': sendAsk(btn.dataset.value as AskKind, btn.dataset.q); break;
     case 'ask-clear': clearAsk(btn.dataset.value as AskKind); break;

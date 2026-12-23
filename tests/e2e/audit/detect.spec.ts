@@ -87,7 +87,8 @@ test('PH-11 bắt đầu ghi một ghi chú khác: thẻ đang hiện biến m�
   await recordFromHome(page);
   await expect(root(page)).toBeEmpty();
   for (const hash of SCREENS) {
-    await page.locator(`#sidebar .nav-item[href="${hash}"]`).click();
+    // Màn đầu tiên còn là màn đang ghi: thanh bên chỉ có dải biểu tượng (#329)
+    await page.locator(`#sidebar :is(.nav-item, .rail-btn)[href="${hash}"]`).click();
     await expect(root(page)).toBeEmpty();
   }
 });
@@ -97,7 +98,7 @@ test('PH-12 đang xử lý sau khi ghi: thẻ tạm ẩn khi thanh xử lý hi�
   // Cuộc họp trong lịch đặt Không ghi: chưa có thẻ lúc ghi (PH-11 xoá thẻ khi bắt đầu ghi); đổi về Hỏi trong lúc đang xử lý
   await openCalendarCard(page, { ...LLM_READY, detect: { choices: { calendar: 'never' } } });
   await recordFromHome(page);
-  await expect(page.locator('#transcript-list .t-line').first()).toBeVisible({ timeout: 10_000 });
+  await expect(page.locator('.rl.has-said .rl-say')).toBeVisible({ timeout: 10_000 });
   await page.locator('[data-action="rec-stop"]').first().click();
   const bar = page.locator('#recbar-root .recbar.is-proc');
   await expect(bar).toBeVisible();

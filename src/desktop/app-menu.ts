@@ -4,6 +4,7 @@ import { toast } from '../core/toast';
 import { overlayState } from '../overlays/focus';
 import { bridge, type MenuAction } from '../platform/bridge';
 import { recStart, recStop, recTogglePause } from '../recording/capture';
+import { askLater } from '../recording/live-stage';
 import { addMark } from '../recording/live';
 import { noteById } from '../data/query';
 import { go, render, route } from '../router';
@@ -81,6 +82,7 @@ export function menuAction(a: MenuAction) {
     case 'rec-mark': if (rec.active && !rec.paused) addMark(); return;
     case 'chat':
       if (!note) { toast(t('desktop.menu.openNoteFirst'), 'info', 3000); return; }
+      if (askLater()) return;
       ui.chatOpen = !ui.chatOpen; if (ui.chatOpen) ui.editorPane = 'side'; render();
       if (ui.chatOpen) ($('#chat-input') as HTMLElement | null)?.focus();
       return;

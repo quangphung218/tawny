@@ -209,18 +209,29 @@ The line under the notice shows the default quality, storage, transcript engine 
 
 ### Control a recording
 
-![A note while recording: timer, Pause, Bookmark, Screenshot and the live transcript](media/en-recording.png)
+![The recording screen: earlier sentences, the live line with the owl, the last sentence in large text, and My notes](media/en-recording.png)
+
+The recording screen shows these parts:
+
+- The dotted line shows the sound. The label on the line shows who speaks: **You are speaking** or **Others are speaking**. It changes before the text is ready.
+- The large text is the last sentence. The earlier sentences are above the line.
+- **My notes** is at the right. Type key points while you listen. To change its width, drag its left edge. Tawny remembers the width.
+- In a narrow window, use the **Transcript** and **My notes** tabs.
+
+To read the full transcript, scroll up, or press Page Up or ↑. Your position does not move when a new sentence arrives. To go back, click **Back to the live line**, press Esc, or scroll to the end. Point at a sentence to mark it or copy it.
+
+To control the recording:
 
 - A red dot and a timer show that the recording is in progress.
 - **Stop recording** is the red button at the right end of the recording bar.
 - Use the pause button to stop and continue the recording.
-- To mark a moment, click **Mark** or press M. The mark shows above your notes, for example "Marked at 00:03".
+- To mark a moment, click the star or press M. The mark shows above your notes, for example "Marked at 00:03".
 - To take a screenshot or record the screen, click **+**.
+- To find or copy words in the transcript, click **+**. Then select **Find and replace in transcript** or **Copy transcript**.
 - If you and the other people speak different languages, click **+** and open **Your language** or **Others' language**. Select **Vietnamese** or **English**. The change applies from the current sentence. This works when Tawny records both sides.
-- Type key points into the note while you listen.
 - **Ask**, **Export**, **Template** and **Summarize** are hidden during a recording. They come back when you stop.
 - You can go to other screens. The recording bar at the bottom has **Back** and **Stop**.
-- **You** and **Others** show the sound level of each side. If **Others** has no sound for 1 minute, Tawny tells you one time. Check the speaker or the meeting app.
+- If the other side has no sound for 1 minute, Tawny tells you one time. Check the speaker or the meeting app.
 - **Only your voice is recorded** (*Chỉ ghi giọng bạn*) shows when Tawny cannot record the other people. If **Turn on** (*Bật*) shows, click it. Tawny changes the source, and opens the permission if necessary. The change applies to the next recording.
 - If system audio stops during a recording, Tawny continues to record your microphone.
 - If you close the window (red button or ⌘W), the app only hides it. The recording continues. To show the window again, use the Dock or the menu bar.
@@ -265,14 +276,14 @@ The app stops the recording, saves it, and tells you the reason. It does not ask
 
 To change or turn off the limits, open **Settings › Advanced › Recording behaviour**.
 
-The microphone can send pure silence during a recording. Possible causes are access given to the wrong app, a muted interface, or a USB mic that disconnected. In this case, a warning shows within 3 seconds: "The microphone is sending pure silence". The warning is above the transcript, or above the recording bar on other screens.
+The microphone can send pure silence during a recording. Possible causes are access given to the wrong app, a muted interface, or a USB mic that disconnected. In this case, a warning shows within 3 seconds: "The microphone is sending pure silence". The warning is below the note title, or above the recording bar on other screens.
 
 - On macOS and Windows, the warning buttons open the microphone access settings and the sound settings of the system.
 - **Change mic** opens **Settings › Recording and microphone**.
 - After a minute of near silence, a softer note shows.
 - The recording continues. The warning goes away when sound comes back.
 
-![The silent-microphone warning above the transcript while recording](media/en-mic-warning.png)
+![The silent-microphone warning below the note title while recording](media/en-mic-warning.png)
 
 ### Recover a recording after Tawny closes suddenly
 

@@ -6,10 +6,11 @@ import { fresh } from '../../src/data/store';
 import { onClick } from '../../src/events/click';
 import { onTranscriptKey } from '../../src/events/keys';
 import { appendLine } from '../../src/recording/live';
+import { enterReading } from '../../src/recording/live-stage';
 import { render } from '../../src/router';
-import { jumpPane } from '../../src/screens/editor';
+import { focusTLine, jumpPane } from '../../src/screens/editor';
 import { NOTES_PAGE } from '../../src/screens/notes';
-import { fitWindow, T_WIN } from '../../src/transcript/window';
+import { ensureLine, fitWindow, T_WIN } from '../../src/transcript/window';
 import type { Note, TranscriptLine } from '../../src/data/types';
 
 /* #72: danh sách Ghi chú theo trang, lời thoại dài chỉ render một cửa sổ dòng. jsdom không có layout nên ở đây chỉ kiểm
@@ -133,8 +134,6 @@ describe('Ghi âm thêm dòng vào lời thoại dài', () => {
     appendLine(n, ['me', 'Dòng mới nữa', 2004]);
     expect(tLines()).toHaveLength(T_WIN);
     expect(idx(tLines().at(-1)!)).toBe(321);
-    expect($('#transcript-list .t-live')).not.toBeNull();
-    expect(tLines().at(-1)!.nextElementSibling!.classList.contains('t-live')).toBe(true);
   });
 
   it('cửa sổ ở cuối, lời thoại thêm dòng rồi vẽ lại cả màn (dừng ghi, whisper thêm đoạn): dòng mới có trong cửa sổ', () => {
@@ -145,7 +144,7 @@ describe('Ghi âm thêm dòng vào lời thoại dài', () => {
   });
 
   it('đang đọc ở đầu lời thoại thì dòng mới không kéo cửa sổ đi, chỉ thêm khoảng trống dưới', () => {
-    jumpPane(); expect(idx(tLines()[0])).toBe(0);
+    enterReading(0); focusTLine(ensureLine(state.notes.find(x => x.id === LONG)!, 0).line, false); expect(idx(tLines()[0])).toBe(0);
     const before = $('#transcript-list')!.style.paddingBottom;
     appendLine(state.notes.find(x => x.id === LONG)!, ['me', 'Dòng mới', 2000]);
     expect(idx(tLines()[0])).toBe(0);

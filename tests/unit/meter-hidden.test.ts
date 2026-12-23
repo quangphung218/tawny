@@ -7,7 +7,7 @@ import { rec, replaceState, state } from '../../src/core/state';
 import { blankNote } from '../../src/data/query';
 import { fresh } from '../../src/data/store';
 import { setWindowShown } from '../../src/desktop/window-shown';
-import { media, recStop, startCapture } from '../../src/recording/capture';
+import { media, recStop, startCapture, meterSync } from '../../src/recording/capture';
 import { getMic, listMics } from '../../src/recording/devices';
 
 /* #140: bản desktop đặt backgroundThrottling: false nên requestAnimationFrame vẫn chạy 60 khung/giây khi cửa sổ ẩn.
@@ -90,6 +90,13 @@ describe('thanh mức âm khi cửa sổ ẩn (#140)', () => {
     setWindowShown(true);
     frames(1);
     expect(writes).toBeGreaterThan(0);
+  });
+
+  it('trang không có thanh mức âm (màn đang ghi #329): vòng vẽ dừng hẳn; thanh nổi ở màn khác hiện ra thì chạy lại', async () => {
+    await startRec(); const lvl = document.querySelector('.lvl')!; document.querySelectorAll('.lvl').forEach(x => x.remove()); frames(3);
+    expect(queue.size).toBe(0); meterSync(); expect(queue.size).toBe(0);
+    document.body.append(lvl); meterSync(); frames(2);
+    expect(queue.size).toBe(1);
   });
 
   it('hiện cửa sổ khi không ghi: không chạy vòng vẽ', async () => {

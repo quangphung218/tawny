@@ -17,7 +17,7 @@ import { t } from '../i18n';
 import { liveTailBusy } from '../transcript/live';
 import { whisperRunning, whisperTranscribe } from '../transcript/whisper';
 import { cardFloats, det, popupAction } from './index';
-import { LOUD, Voices } from './voices';
+import { VoiceMeter } from './voices';
 
 /* =====================================================================
    CỬA SỔ NỔI TRONG VÀ SAU KHI GHI (#328). Thẻ hỏi ghi vẫn ở detect/index.ts; từ lúc bắt đầu ghi thì file này quyết:
@@ -29,8 +29,6 @@ import { LOUD, Voices } from './voices';
 /** Cửa sổ chính mất focus lâu hơn chừng này thì hiện: đổi app rồi quay lại ngay thì không nháy */
 export const FRONT_MS = 800;
 export const TICK_MS = 100;
-/** Ngừng nói chừng này mà chữ chưa có thì báo "Đang chép…" */
-const WRITING_MS = 600;
 /** Nhắc báo mọi người trong chừng này giây đầu */
 const REMIND_SEC = 10;
 /** Không còn bước nào chạy trong chừng này mà chưa ai báo kết quả: tự kết luận theo ghi chú */
@@ -42,7 +40,7 @@ interface After { id: string; state: AfterState; line: string; kept: '' | 'audio
     app: tên app của bản ghi bắt đầu từ thẻ. last: kết quả gần nhất, mở lại được từ menu biểu tượng. */
 export const comp = {
   front: true, hidden: '', on: false, app: { id: '', name: '' }, after: null as After | null, last: null as { id: string; state: AfterState; redo: After['redo'] } | null,
-  view: '', live: '', lines: '', heard: 0, voices: new Voices(), timer: null as ReturnType<typeof setInterval> | null, every: 0, blur: null as ReturnType<typeof setTimeout> | null,
+  view: '', live: '', lines: '', meter: new VoiceMeter(), timer: null as ReturnType<typeof setInterval> | null, every: 0, blur: null as ReturnType<typeof setTimeout> | null,
 };
 const api = () => bridge()?.popup;
 const theme = (): 'light' | 'dark' => (document.documentElement.dataset.theme === 'dark' ? 'dark' : 'light');
@@ -89,7 +87,7 @@ export function syncCompanion() {
     if (comp.on) { comp.on = false; det.popup = false; p.hide(); } return;
   }
   const key = JSON.stringify(v);
-  if (!comp.on) { comp.on = true; det.popup = true; comp.view = comp.live = comp.lines = ''; comp.voices = new Voices(); comp.heard = 0; }
+  if (!comp.on) { comp.on = true; det.popup = true; comp.view = comp.live = comp.lines = ''; comp.meter = new VoiceMeter(); }
   if (key !== comp.view) { comp.view = key; p.onAction(popupAction); p.show(v); }
   if (v.kind === 'bar') { sendLines(); sendLive(); every(TICK_MS); } else every(500);
 }
@@ -97,17 +95,12 @@ function every(ms: number) { if (comp.timer && comp.every === ms) return; quiet(
 function quiet() { if (comp.timer) { clearInterval(comp.timer); comp.timer = null; } }
 function tick() { if (!rec.active) settle(); syncCompanion(); }
 
+/** Một nhịp đo của bản ghi đang chạy (dùng cả ở recording/live-stage.ts) */
+export function liveVoice(meter: VoiceMeter, now = Date.now()) {
+  return meter.step(recLevels(), { both: rec.other === 'on', paused: !!rec.paused, pending: !!media.live?.session.pending }, now);
+}
 function sendLive() {
-  const now = Date.now(); const l = recLevels();
-  // Dưới ngưỡng có tiếng là im: trang nhận 0 và không vẽ khung nào
-  const level = (x: number) => (x >= LOUD ? Math.round(x * 50) / 50 : 0);
-  const mic = level(l.mic); const sys = level(l.sys);
-  if (mic || sys) comp.heard = now;
-  const both = rec.other === 'on';
-  const v = {
-    seconds: rec.seconds, paused: !!rec.paused, mic, sys, who: both ? comp.voices.push(mic, sys, now) : '' as const,
-    writing: !rec.paused && comp.heard > 0 && now - comp.heard >= WRITING_MS && !!media.live?.session.pending,
-  };
+  const v = { seconds: rec.seconds, paused: !!rec.paused, ...liveVoice(comp.meter) };
   const key = JSON.stringify(v); if (key === comp.live) return;
   comp.live = key; api()!.live(v);
 }

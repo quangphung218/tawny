@@ -43,6 +43,9 @@ export function fitWindow(len: number, want: number, keep = -1): { start: number
   return { start: s, end: e, kept: true };
 }
 
+/** Màn đang ghi (#329, recording/live-stage.ts). tail: khung mới mở ở cuối ở mọi khổ cửa sổ. hold: đang đọc lại, câu mới chỉ thêm khoảng
+    trống ở dưới, không dời cửa sổ và không gỡ dòng nào (dòng có thể đang được chọn chữ) */
+export const winMode = { tail: false, hold: false };
 export type TWin = { start: number; end: number; cur: number; tab: number; len: number; h: number | null; playing: number };
 /** Khung lời thoại tự cuộn (rộng hơn 1180 px): khung mới mở ở cuối (router ghim cuối). Hẹp hơn thì lưới editor về một cột,
  *  .pane bỏ max-height (screens.css @media max-width 1180px), khung cao theo nội dung, cái cuộn là .main hay trang:
@@ -51,9 +54,9 @@ const paneScrolls = () => typeof matchMedia !== 'function' || !matchMedia('(max-
 /** Cửa sổ để vẽ lời thoại của n: lấy lại từ khung đang hiện của cùng ghi chú, khung mới thì là cuối (khổ hẹp: đầu) lời thoại. */
 export function tWindow(n: Note): TWin {
   const len = n.transcript.length; const list = listOf(n);
-  let want = paneScrolls() ? len - T_WIN : 0, cur = 0, h: number | null = null, playing = -1, keep = -1;
+  let want = winMode.tail || paneScrolls() ? len - T_WIN : 0, cur = 0, h: number | null = null, playing = -1, keep = -1;
   if (list) {
-    const oldLen = num(list.dataset.len, len); const atTail = num(list.dataset.end, oldLen) >= oldLen;
+    const oldLen = num(list.dataset.len, len); const atTail = !winMode.hold && num(list.dataset.end, oldLen) >= oldLen;
     // Đang ở cuối thì bám cuối khi có dòng mới; lời thoại bị thay (tạo lại bằng whisper, xoá) thì kẹp lại trong khoảng mới
     want = atTail ? len - T_WIN : num(list.dataset.start, 0);
     cur = num(list.dataset.cur, 0); h = list.dataset.h ? num(list.dataset.h, ROW_H) : null;
@@ -84,7 +87,8 @@ function applyPad(list: HTMLElement, len: number, start: number, end: number) {
 }
 /** Đo chiều cao một dòng (kể cả khoảng cách) từ các dòng đang render; đo được thì ghi data-h. */
 function measure(list: HTMLElement) {
-  const lines = rendered(list); if (lines.length < 2) return;
+  // is-now: câu đang hiện cỡ lớn ở màn đang ghi, không có chiều cao
+  const lines = rendered(list).filter(l => !l.classList.contains('is-now')); if (lines.length < 2) return;
   const a = lines[0].getBoundingClientRect(), b = lines[lines.length - 1].getBoundingClientRect();
   const gap = parseFloat(getComputedStyle(list).rowGap) || 0;
   const h = (b.bottom - a.top + gap) / lines.length;
@@ -114,8 +118,7 @@ export function shiftWindow(n: Note, want: number, keep?: number) {
   old.forEach(l => { const i = +l.dataset.i; if (i < start || i >= end) l.remove(); });
   const kept = rendered(list);
   if (!kept.length) {
-    const live = list.querySelector('.t-live');
-    if (live) live.insertAdjacentHTML('beforebegin', windowLines(n, w)); else list.insertAdjacentHTML('beforeend', windowLines(n, w));
+    list.insertAdjacentHTML('beforeend', windowLines(n, w));
   } else {
     const first = +kept[0].dataset.i, last = +kept[kept.length - 1].dataset.i;
     if (first > start) kept[0].insertAdjacentHTML('beforebegin', windowLines(n, w, start, first));
@@ -148,10 +151,12 @@ export function ensureLine(n: Note, i: number): { line: HTMLElement | null; jump
 export function appendToWindow(n: Note) {
   const list = listOf(n); if (!list) return;
   const oldLen = num(list.dataset.len, n.transcript.length - 1);
-  const atTail = num(list.dataset.end, oldLen) >= oldLen;
+  const atTail = !winMode.hold && num(list.dataset.end, oldLen) >= oldLen;
   shiftWindow(n, atTail ? n.transcript.length - T_WIN : num(list.dataset.start, 0));
 }
 
+/** Đưa cửa sổ về cuối lời thoại */
+export function followTail(n: Note) { shiftWindow(n, n.transcript.length - T_WIN); }
 /** Dòng từ `from` trở đi đổi chỉ số `by` bậc: sửa mọi chỉ số đang ghi trong trang (dòng, ô sửa, menu và hộp thoại người nói), giữ nguyên node */
 function renumber(n: Note, list: HTMLElement, from: number, by: 1 | -1) {
   const move = (el: HTMLElement, key: string) => { const x = num(el.dataset[key], -1); if (x >= from) el.dataset[key] = String(x + by); };
@@ -185,7 +190,7 @@ export function insertToWindow(n: Note, i: number) {
   if (i >= n.transcript.length - 1) { appendToWindow(n); return; }
   renumber(n, list, i, 1);
   const rows = rendered(list); const start = num(list.dataset.start, 0), end = num(list.dataset.end, 0);
-  const oldLen = num(list.dataset.len, n.transcript.length - 1); const atTail = end >= oldLen;
+  const oldLen = num(list.dataset.len, n.transcript.length - 1); const atTail = !winMode.hold && end >= oldLen;
   if (i < start) list.dataset.start = String(start + 1);
   if (i < end) list.dataset.end = String(end + 1);
   const next = i >= start && i < end ? rows.find(l => +l.dataset.i! === i + 1) : null;

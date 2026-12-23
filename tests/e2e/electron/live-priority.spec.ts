@@ -81,7 +81,7 @@ test('LIVE-02 thả 2 file khi đang ghi: dòng live vẫn đều đặn trong l
   await burstMic(page);
   const id = await recordFromHome(page);
   const t0 = Date.now();
-  await expect(page.locator('#transcript-list .t-line:not(.t-live)').first()).toContainText('Xin chào mọi người', { timeout: 30_000 });
+  await expect(page.locator('#transcript-list .t-line').first()).toContainText('Xin chào mọi người', { timeout: 30_000 });
   console.log(`LIVE-02: dòng live đầu (chưa có job file) sau ${Date.now() - t0} ms`);
 
   // Ở màn ghi chú đang ghi, thả file bị chặn (không gắn file vào ghi chú đang ghi); màn Bản ghi âm thì tạo ghi chú mới

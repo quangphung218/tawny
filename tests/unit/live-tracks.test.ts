@@ -233,7 +233,6 @@ describe('dòng lời thoại theo giờ nói', { timeout: 30_000 }, () => {
     add('me', 'Một.', 1); add('me', 'Ba.', 6); add('me', 'Bốn.', 9); add(OTHER_SPEAKER, 'Hai.', 3); add(OTHER_SPEAKER, 'Không.', 0.5);
     const want = ['Từ bản ghi trước.', 'Một.', 'Hai.', 'Không.', 'Ba.', 'Bốn.'];
     expect(n.transcript.map((l: any) => l[1])).toEqual(want); expect(shown()).toEqual(want.map((x, i) => [i, x]));
-    expect(document.querySelector('.t-live')!.previousElementSibling!.textContent).toContain('Bốn.');
   });
   it('dòng chen vào khi đang sửa: ô sửa, chữ đang gõ và con trỏ còn nguyên, lưu đúng dòng', () => {
     add('me', 'Một.', 1); add('me', 'Ba.', 6); startEdit(n.id, 2);

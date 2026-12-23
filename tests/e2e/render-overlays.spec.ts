@@ -124,16 +124,13 @@ test.describe('khung lời thoại lúc đang ghi', () => {
     test.setTimeout(90_000);
     await openApp(page, { settings: BASE_SETTINGS });
     await recordFromHome(page);
-    // #187 bỏ dòng nguồn khỏi panel lời thoại lúc ghi, khung lời thoại cao hơn: giới hạn chiều cao để vẫn cuộn được trước khi hết 6 dòng mẫu
-    await page.addStyleTag({ content: '#transcript-body { max-height: 180px; }' });
-    const lines = page.locator('#transcript-list .t-line:not(.t-live)');
+    const lines = page.locator('#transcript-list .t-line');
     await expect(lines).toHaveCount(1, { timeout: 10_000 });
-    const keep = { head: '#side-pane .pane-head', body: '#transcript-body', list: '#transcript-list', first: '#transcript-list .t-line', marks: '#marks-row' };
+    const keep = { head: '.rl-head', body: '#transcript-body', list: '#transcript-list', first: '#transcript-list .t-line', marks: '#marks-row' };
     await mark(page, keep);
 
     await expect(lines).toHaveCount(2, { timeout: 10_000 });
     expect(await same(page, keep)).toEqual(allTrue(keep));
-    await expect(page.locator('#side-pane .t-count')).toHaveText('2 segments');
 
     // Đủ dòng để khung cuộn được, đang ở cuối thì vẫn ở cuối
     const body = page.locator('#transcript-body');
@@ -143,8 +140,8 @@ test.describe('khung lời thoại lúc đang ghi', () => {
     const n = await lines.count();
     expect(n, 'còn dòng mẫu để thêm').toBeLessThan(6);
 
-    // Cuộn lên đọc: dòng mới tới không kéo xuống
-    await body.evaluate(el => { el.scrollTop = 0; });
+    // Cuộn lên đọc (#329: mở cả lời thoại): dòng mới tới không kéo xuống
+    await body.hover(); await page.mouse.wheel(0, -300); await expect(page.locator('.rl.is-reading')).toBeVisible(); await body.evaluate(el => { el.scrollTop = 0; });
     await expect(lines).toHaveCount(n + 1, { timeout: 10_000 });
     expect(await body.evaluate(el => el.scrollTop)).toBe(0);
     expect(await same(page, keep)).toEqual(allTrue(keep));

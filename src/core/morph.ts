@@ -68,7 +68,7 @@ const isTyping = (el: Element) => el === document.activeElement && (el instanceo
 const BOUND = '[data-bind], [data-tfind], [data-action="notes-search"], [data-action="ob-name"]';
 const NOT_TEXT = ['checkbox', 'radio', 'range', 'file', 'button', 'submit', 'reset', 'hidden', 'color', 'image'];
 type TextField = HTMLInputElement | HTMLTextAreaElement;
-const isTextField = (el: unknown): el is TextField => el instanceof HTMLTextAreaElement || (el instanceof HTMLInputElement && !NOT_TEXT.includes(el.type));
+export const isTextField = (el: unknown): el is TextField => el instanceof HTMLTextAreaElement || (el instanceof HTMLInputElement && !NOT_TEXT.includes(el.type));
 /** Ô nào: '' khi không có gì để nhận ra ô đó */
 function fieldKey(el: TextField) {
   const own = [el.id, el.name, ...Object.entries(el.dataset).flat()];

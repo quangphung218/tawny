@@ -187,6 +187,8 @@ export interface Settings {
   ai?: AiSettings;
   detect?: DetectSettings;
   shortcut?: ShortcutSettings;
+  /** Bề rộng (px) của Ghi chú của tôi trên màn đang ghi (#329, recording/live-stage.ts). Thiếu là 340 */
+  recNotesW?: number;
   /** Đã thấy dòng gợi ý sửa bản tóm tắt (#186): từ lần sau không hiện */
   enhHintSeen?: boolean;
   /** Người dùng đã qua màn chào (ob-finish): dải dữ liệu mẫu, nhãn Mẫu. Chỉ tạo ở ob-finish, nên dữ liệu cũ không có.

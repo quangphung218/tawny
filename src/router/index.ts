@@ -6,7 +6,8 @@ import { rec, state, ui } from '../core/state';
 import { noteById } from '../data/query';
 import { save } from '../data/save';
 import { detectCheck, renderDetect } from '../detect';
-import { recStart } from '../recording/capture';
+import { meterSync, recStart } from '../recording/capture';
+import { stageBefore, syncStage } from '../recording/live-stage';
 import { renderAI } from '../screens/ai';
 import { firstRunStep } from '../screens/first-run';
 import { flushQueuedAsk, renderAsk } from '../screens/ask';
@@ -57,7 +58,7 @@ export function render() {
   const r = route(); const view = $('#view');
   const focusWas = focusKey(document.activeElement);
   if (ui.current) ui.scroll[ui.current] = scrollPos();
-  renderSidebar();
+  stageBefore(); renderSidebar();
   renderBottomNav(); renderRecbar(); detectCheck(); renderDetect();
   const screens = { home: renderHome, ask: renderAsk, notes: renderNotes, note: renderEditor, trash: renderTrashed, new: createNote, tasks: renderTasks, person: renderPerson, settings: arg => (arg.split('?')[0] === 'ai' ? renderAI() : renderSettings()) };
   const fn = screens[r.name] || renderHome;
@@ -75,7 +76,7 @@ export function render() {
   shown = key; ui.current = location.hash;
   if (entered) scrollSet(ui.scroll[location.hash] || 0);
   afterRender(r, { entered, moved });
-  restoreFocus(focusWas);
+  restoreFocus(focusWas); meterSync();
   document.title = docTitle(r);
 }
 window.addEventListener('hashchange', render);
@@ -138,7 +139,7 @@ export function afterRender(r, { entered = true, moved = true } = {}) {
     if (n && n.fresh) { delete n.fresh; save(); const t = $('#note-title-input'); if (t) { t.focus(); t.select(); } }
     // Lời thoại và hỏi đáp mở ở cuối, một lần cho mỗi khung mới; khung còn giữ thì giữ chỗ người dùng đang đọc.
     // Lời thoại dài: đo chiều cao dòng trước để khoảng trống thay phần chưa render đúng cỡ (transcript/window.ts)
-    pinPanes();
+    pinPanes(); syncStage();
     // Mở từ kết quả tìm (?q=, #74): bỏ ?q khỏi địa chỉ, đưa dòng lời thoại khớp đầu tiên vào khung, cuộn tới, focus và nháy
     if (qs && /(?:^|&)q=/.test(qs)) {
       history.replaceState(null, '', '#/note/' + id); ui.current = location.hash;

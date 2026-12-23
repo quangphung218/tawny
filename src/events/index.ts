@@ -1,3 +1,4 @@
+import { onEdgeDown, onStageFocus, onStageKey, onStageScroll, onStageWheel } from '../recording/live-stage';
 import { $$ } from '../core/dom';
 import { scrollPos } from '../core/scroll';
 import { ui } from '../core/state';
@@ -21,6 +22,8 @@ export function installEvents() {
   document.addEventListener('input', onInput);
   document.addEventListener('focusout', onFocusOut);
   document.addEventListener('submit', onSubmit);
+  document.addEventListener('keydown', onStageKey); // trước onTranscriptKey: End khi đọc lại là về câu đang nói (#329)
+  document.addEventListener('scroll', onStageScroll, true); document.addEventListener('wheel', onStageWheel, { passive: true }); document.addEventListener('pointerdown', onEdgeDown); document.addEventListener('focusin', onStageFocus);
   document.addEventListener('keydown', onTranscriptKey);
   document.addEventListener('keydown', onTranscriptEditKey); // trước onShortcutKey: Esc trong ô sửa dòng chỉ huỷ sửa (#153)
   document.addEventListener('keydown', onFindKey); // trước onShortcutKey: Esc trong thanh tìm chỉ đóng thanh

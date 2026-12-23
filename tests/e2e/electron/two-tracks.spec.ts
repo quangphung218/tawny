@@ -38,8 +38,9 @@ async function open(mode: Mode, env: Record<string, string> = {}, settings: Reco
 const opened = () => run!.app.evaluate(() => (globalThis as any).__opened as string[]);
 const PANE = 'x-apple.systempreferences:com.apple.preference.security?Privacy_ScreenCapture';
 const newRec = (page: Page) => page.locator('[data-action="new-rec"]').first().click();
-// Cửa sổ hẹp (màn hình 1024 px của máy CI): hai vạch mức nằm dưới thanh ghi thay vì trên thanh
-const levels = (page: Page) => page.locator('.rec-levels:visible');
+/** Dòng "Chỉ ghi giọng bạn" của màn đang ghi, và nhãn người đang nói (#329) */
+const solo = (page: Page) => page.locator('.rl-solo');
+const label = (page: Page) => page.locator('#rl-label');
 const title = (page: Page) => page.locator('.modal #modal-title');
 /** Vạch cao nhất của thanh mức âm lúc này */
 const peak = (page: Page, sel: string) => page.locator(sel + ' i').evaluateAll(els => Math.max(...els.map(e => +(/scaleY\(([\d.]+)/.exec((e as HTMLElement).style.transform)?.[1] || 0))));
@@ -74,9 +75,9 @@ test('cài mới: nguồn micro và âm thanh máy; lần Ghi âm đầu xin quy
 
   await foot.click();
   await waitRecording(page);
-  await expect(levels(page).locator('.rec-meter')).toHaveText(['You', 'Others']);
-  // Helper giả phát sóng sin đều: thanh Người khác lên quá mức nền
-  await expect.poll(() => peak(page, '.rec-levels.is-bar .lvl[data-ch="sys"]')).toBeGreaterThan(0.3);
+  await expect(solo(page)).toHaveCount(0);
+  // Helper giả phát sóng sin đều: nhãn có người khác
+  await expect(label(page)).toContainText(/others/i);
   await recordFor(page, 2);
   const audio = await stop(page, await currentNoteId(page));
   expect(audio.channels).toBe('mic+system'); expect(audio.micOnly).toBeUndefined();
@@ -112,9 +113,8 @@ test('không có quyền: Chỉ ghi giọng tôi ghi một kênh, thanh báo và
   await newRec(page);
   await page.locator('[data-action="sys-sheet-mic"]').click();
   await waitRecording(page);
-  await expect(levels(page).locator('[data-only-you]')).toHaveText('Only your voice is recorded', { timeout: 2000 });
-  await expect(levels(page).locator('.rec-meter')).toHaveText(['You']);
-  await levels(page).getByRole('button', { name: 'Turn on the system audio permission' }).click();
+  await expect(solo(page).locator('[data-only-you]')).toHaveText('Only your voice is recorded', { timeout: 2000 });
+  await solo(page).getByRole('button', { name: 'Turn on the system audio permission' }).click();
   await expect.poll(opened).toEqual([PANE]);
   const id = await currentNoteId(page);
   await recordFor(page, 2);
@@ -127,7 +127,7 @@ test('không có quyền: Chỉ ghi giọng tôi ghi một kênh, thanh báo và
   await page.evaluate(() => { location.hash = '#/home'; });
   await newRec(page);
   await waitRecording(page);
-  await expect(levels(page).locator('[data-only-you]')).toBeVisible();
+  await expect(solo(page).locator('[data-only-you]')).toBeVisible();
   await expect(title(page)).toHaveCount(0);
 });
 
@@ -136,9 +136,8 @@ test('kênh người khác im lặng 60 giây: nhắc dưới thanh; có tiếng
   const { app, page } = await open('silent');
   await newRec(page);
   await waitRecording(page);
-  await expect(levels(page).locator('.rec-meter')).toHaveText(['You', 'Others']);
-  // Micro giả kêu từng tiếng bíp, kênh máy im: chỉ thanh Bạn nhảy
-  await expect.poll(async () => { const [me, others] = await Promise.all(['mic', 'sys'].map(ch => peak(page, `.rec-levels:visible .lvl[data-ch="${ch}"]`))); return me > 0.3 && others < 0.3; }, { timeout: 10_000, intervals: [50] }).toBe(true);
+  // Micro giả kêu từng tiếng bíp, kênh máy im: nhãn chỉ có Bạn
+  await expect(label(page)).toHaveText('You are speaking', { timeout: 10_000 });
   await recordFor(page, 55);
   // Đang gõ ghi chú khi dòng nhắc hiện rồi mất: chữ, con trỏ và hoàn tác còn nguyên
   const area = page.locator('#notes-area');
@@ -148,22 +147,17 @@ test('kênh người khác im lặng 60 giây: nhắc dưới thanh; có tiếng
   await expect(page.locator('[data-other-warn]')).toHaveCount(0);
   const warn = page.locator('.other-warn.is-pane');
   await expect(warn).toHaveText('No sound from the other people for 1 minute. Check the speaker or the meeting app.', { timeout: 15_000 });
-  await expect(levels(page).locator('.is-sys')).toHaveClass(/is-quiet/);
   expect(await typed()).toEqual(before);
 
-  await app.evaluate(({ BrowserWindow }) => { BrowserWindow.getAllWindows()[0].setContentSize(360, 760); });
+  // App mất focus lúc chạy test thì có thêm cửa sổ nổi: chọn đúng cửa sổ chính
+  await app.evaluate(({ BrowserWindow }) => { BrowserWindow.getAllWindows().find(w => !w.webContents.getURL().includes('popup.html'))!.setContentSize(360, 760); });
   await expect.poll(() => page.evaluate(() => window.innerWidth)).toBeLessThanOrEqual(360);
-  await expect(page.locator('.rec-levels.is-bar')).toBeHidden();
-  const under = page.locator('.rec-levels.is-under');
-  await expect(under).toBeVisible();
-  const ys = await under.locator('.rec-meter').evaluateAll(els => els.map(e => Math.round(e.getBoundingClientRect().top)));
-  expect(new Set(ys).size).toBe(1);
-  const cut = await page.locator('.rec-toolbar button:visible, .rec-levels.is-under > *, .other-warn button').evaluateAll(els => els.filter(e => { const r = e.getBoundingClientRect(); return r.left < 0 || r.right > innerWidth + 0.5 || e.scrollWidth > e.clientWidth + 1; }).map(e => e.outerHTML.slice(0, 80)));
+  await expect(warn).toBeVisible();
+  const cut = await page.locator('.rec-toolbar button:visible, .other-warn button').evaluateAll(els => els.filter(e => { const r = e.getBoundingClientRect(); return r.left < 0 || r.right > innerWidth + 0.5 || e.scrollWidth > e.clientWidth + 1; }).map(e => e.outerHTML.slice(0, 80)));
   expect(cut).toEqual([]);
 
   setMode('tone');
   await expect(warn).toHaveCount(0, { timeout: 5000 });
-  await expect(under.locator('.is-sys')).not.toHaveClass(/is-quiet/);
   expect(await typed()).toEqual(before);
   await page.keyboard.press('Meta+z');
   expect((await typed())[0]).not.toBe(before[0]);

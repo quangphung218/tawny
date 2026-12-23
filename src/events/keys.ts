@@ -12,6 +12,7 @@ import { closeModal } from '../overlays/modal';
 import { closePalette, openPalette, pal, renderPaletteList, runPalette } from '../overlays/palette';
 import { recStart, recStop } from '../recording/capture';
 import { addMark } from '../recording/live';
+import { askLater, leaveReading, stage } from '../recording/live-stage';
 import { go, render, route } from '../router';
 import { focusTLine, jumpPane } from '../screens/editor';
 import { cancelFolderEdit, commitFolderEdit, menuNewFolderCancel, menuNewFolderCommit } from '../screens/folders';
@@ -114,7 +115,7 @@ export function onShortcutKey(e) {
     if (mod && e.key.toLowerCase() === 'k') { e.preventDefault(); closePalette(); }
     return;
   }
-  if (e.key === 'Escape') { if ($('#modal-root').firstElementChild) { closeModal(); e.preventDefault(); } else if ($('#drawer-root').classList.contains('is-open')) closeDrawer(); else if ($$('.toast[data-undo]:not(.is-leaving)').length) { const t = $$('.toast[data-undo]:not(.is-leaving)').pop(); const hadFocus = t.contains(document.activeElement); t.classList.add('is-leaving'); setTimeout(() => t.remove(), 160); if (hadFocus) focusBack(null); } else if (det.card && $('#detect-root').contains(document.activeElement)) dismissDetect(); else if (ui.chatOpen && route().name === 'note') { ui.chatOpen = false; render(); } return; }
+  if (e.key === 'Escape') { if ($('#modal-root').firstElementChild) { closeModal(); e.preventDefault(); } else if ($('#drawer-root').classList.contains('is-open')) closeDrawer(); else if ($$('.toast[data-undo]:not(.is-leaving)').length) { const t = $$('.toast[data-undo]:not(.is-leaving)').pop(); const hadFocus = t.contains(document.activeElement); t.classList.add('is-leaving'); setTimeout(() => t.remove(), 160); if (hadFocus) focusBack(null); } else if (det.card && $('#detect-root').contains(document.activeElement)) dismissDetect(); else if (ui.chatOpen && route().name === 'note') { ui.chatOpen = false; render(); } else if (stage.reading) { e.preventDefault(); leaveReading(); } return; }
   if (e.target.isContentEditable && e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); e.target.blur(); return; }
   // Tiêu đề ghi chú là textarea để tự xuống dòng khi khung hẹp (#236), nhưng nội dung vẫn một dòng: Enter và Shift+Enter không
   // xuống dòng, rời ô như bấm ra ngoài. ⌘/Ctrl+Enter vẫn là phím Tóm tắt (bên dưới). Bộ gõ đang soạn chữ (IME) thì để bộ gõ nhận Enter.
@@ -147,6 +148,6 @@ export function onShortcutKey(e) {
   if (e.key.toLowerCase() === 'm' && rec.active) { e.preventDefault(); addMark(); return; }
   if (e.key.toLowerCase() === 'n') { e.preventDefault(); go('new'); return; }
   if (e.key.toLowerCase() === 'r' && route().name === 'note') { e.preventDefault(); const id = route().arg.split('?')[0]; if (rec.active && rec.noteId === id) recStop(); else recStart(id); return; }
-  if (e.key.toLowerCase() === 'c' && route().name === 'note') { e.preventDefault(); ui.chatOpen = !ui.chatOpen; if (ui.chatOpen) ui.editorPane = 'side'; render(); const i = $('#chat-input'); if (i) i.focus(); return; }
+  if (e.key.toLowerCase() === 'c' && route().name === 'note') { e.preventDefault(); if (askLater()) return; ui.chatOpen = !ui.chatOpen; if (ui.chatOpen) ui.editorPane = 'side'; render(); const i = $('#chat-input'); if (i) i.focus(); return; }
   if (e.key.toLowerCase() === 'g') { ui.gChord = true; clearTimeout(gTimer); gTimer = setTimeout(() => ui.gChord = false, 800); return; }
 }

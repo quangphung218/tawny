@@ -22,5 +22,6 @@ export function recOpening(): boolean { return !!rec.starting || !!rec.opening |
 /* notesTag: nhãn đang lọc ở màn Ghi chú, '' là không lọc (P9).
    enterInstant: lần đổi màn kế tiếp hiện danh sách đủ ngay, không chạy nhịp so le .stagger (bấm thư mục ở thanh bên từ màn khác, T115). router/index.ts đọc rồi xoá.
    notesPage: số dòng đang hiện ở màn Ghi chú ({ view, n }, #72); đổi thư mục, bộ lọc, nhãn hay từ khoá (view) thì về trang đầu.
+   chatDraft: câu hỏi đang gõ dở ở Hỏi đáp, theo id ghi chú; gửi thì xoá.
    tasksPage: số việc đang hiện ở màn Việc cần làm ({ view: tasksStatus, n }, #138). */
 export const ui: Record<string, any> = { noteTab: 'mine', chatOpen: false, searchQuery: '', notesFilter: 'all', notesFolder: 'all', notesTag: '', notesPage: null, tasksPage: null, scroll: {}, editorPane: 'notes', tasksStatus: 'open', enterInstant: false };
