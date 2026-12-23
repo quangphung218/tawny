@@ -8,6 +8,7 @@ import { recCfg } from '../../src/config/recording';
 import { replaceState, state } from '../../src/core/state';
 import { blankNote } from '../../src/data/query';
 import { fresh } from '../../src/data/store';
+import { putInTrash } from '../../src/data/trash';
 import type { TranscriptLine } from '../../src/data/types';
 import type { DiarizeResult } from '../../src/platform/bridge';
 import type { DiarizeJob, DiarizeReply } from '../../electron/diarize-worker';
@@ -216,6 +217,13 @@ describe('whisper.cpp rồi tách người nói, Chỉ giữ lời thoại (drop
     expect(n.audio).toBeUndefined();
     await vi.waitFor(() => expect(db.has('a-2')).toBe(false));
     expect(toasts().join(' ')).toContain('Couldn’t separate speakers.');
+  });
+
+  it('ghi chú vào thùng rác lúc đang tách: giữ file ghi âm để khôi phục, không đổi lời thoại, không báo gì (#316)', async () => {
+    const n = recorded(); let resolve!: (r: DiarizeResult) => void; result = new Promise(r => { resolve = r; });
+    const done = whisperTranscribe(n.id, { confirmed: true, bg: true, drop: true }); await vi.waitFor(() => expect(api.run).toHaveBeenCalled());
+    const lines = JSON.stringify(n.transcript); const said = toasts().length; putInTrash(n); resolve({ ok: true, segments: [[2, 3, 0], [3, 4, 1]] }); await done;
+    expect(n.audio?.id).toBe('a-2'); expect(db.has('a-2')).toBe(true); expect(JSON.stringify(n.transcript)).toBe(lines); expect(toasts()).toHaveLength(said);
   });
 
   it('Tách người nói tắt: không lấy kênh máy, vẫn xoá file', async () => {

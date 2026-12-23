@@ -25,6 +25,9 @@ const VERSIONS = `const n = s.notes.find(x => x.id === '${NOTE}');
     { id: 'v-new', at: 1765100000000, provider: 'ollama', model: m, seconds: 5, edited: false, data: null }];
   n.vActive = 'v-new'; n.enhanced.by = { provider: 'ollama', model: m, at: 1765100000000 };`;
 
+const TRASH = `const src = s.notes.find(x => x.id === '${NOTE}');
+  s.trash = [1, 2].map(i => ({ ...JSON.parse(JSON.stringify(src)), id: 'bin-' + i, deletedAt: Date.now() - i * 9 * 864e5 }));`;
+
 /** menus: data-action của các nút menu ca này phải mở được, để lượt quét menu không pass vì không mở menu nào (#301) */
 type Case = { name: string; hash: string; menus?: string[]; prep?: string; after?: (page: Page) => Promise<void>; init?: (page: Page) => Promise<void>; /** chỉ quét màn: menu của ghi chú đã quét ở ca #/note */ screenOnly?: boolean };
 const CASES: Case[] = [
@@ -45,6 +48,9 @@ const CASES: Case[] = [
       await expect(page.locator('.pane-head-tabs [data-action="ver-menu"]')).toBeVisible();
     },
   },
+  // #316: danh sách thùng rác và trang đọc của ghi chú trong thùng rác
+  { name: '#/notes with the Trash filter (#316)', hash: '#/notes', prep: TRASH, screenOnly: true, after: async page => { await page.locator('[data-action="notes-filter"][data-value="trash"]').click(); await expect(page.locator('.trash-row')).toHaveCount(2); } },
+  { name: '#/trash note (#316)', hash: '#/trash/bin-1', prep: TRASH, screenOnly: true, after: async page => { await expect(page.locator('.trash-bar')).toBeVisible(); } },
   // #321: ghi chú chờ lời thoại và màn chào, theo từng trạng thái của lượt tải model chép lời (bridge giả của bản desktop)
   ...([['downloading', {}], ['stalled', { state: 'partial', error: 'stalled' }], ['disk full', { state: 'partial', error: 'disk' }], ['not downloaded', { state: 'none', have: 0 }]] as const).flatMap(([what, row]): Case[] => [
     {

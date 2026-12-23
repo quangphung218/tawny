@@ -1,10 +1,10 @@
 import { isDesktop } from '../config/platform';
 import { recCfg } from '../config/recording';
 import { downloadBlob, slug } from '../core/files';
-import { state } from '../core/state';
 import { toast } from '../core/toast';
 import { AudioDB } from '../data/audio-db';
 import { save, whenSaved } from '../data/save';
+import { allNotes } from '../data/trash';
 import { t } from '../i18n';
 
 /* ---------- File ghi âm trong IndexedDB: URL để nghe, tải về, xoá ---------- */
@@ -15,8 +15,8 @@ export async function audioURL(id) {
   audioURLs[id] = URL.createObjectURL(blob); return audioURLs[id];
 }
 export function dropAudio(n) { if (!n || !n.audio) return; const id = n.audio.id; if (audioURLs[id]) { URL.revokeObjectURL(audioURLs[id]); delete audioURLs[id]; } AudioDB.del(id).catch(() => {}); delete n.audio; }
-/** Xoá file ghi âm của ghi chú đã xoá, trừ khi có ghi chú đang dùng file đó (vừa khôi phục từ bản sao lưu trong lúc chờ lưu) */
-export function dropGoneAudio(n) { if (n && n.audio && !state.notes.some(x => x.audio && x.audio.id === n.audio.id)) dropAudio(n); }
+/** Xoá file ghi âm của ghi chú đã xoá hẳn, trừ khi có ghi chú đang dùng file đó (trong thùng rác, vừa khôi phục từ bản sao lưu trong lúc chờ lưu) */
+export function dropGoneAudio(n) { if (n && n.audio && !allNotes().some(x => x.audio && x.audio.id === n.audio.id)) dropAudio(n); }
 /** Bỏ file ghi âm khỏi ghi chú ngay, nhưng chưa xoá file. Gọi hàm trả về sau save(): file chỉ bị xoá khi ghi chú không còn file đó đã nằm trên đĩa. */
 export function detachAudio(n): () => void {
   if (!n || !n.audio) return () => {};
@@ -38,6 +38,6 @@ export function purgeOldAudio() {
   const d = recCfg().keepDays; if (!d) return;
   const cut = Date.now() - d * 864e5; let k = 0; const drops: (() => void)[] = [];
   // Ghi chú chờ model chép lời (#56): file là bản duy nhất của cuộc họp, giữ tới khi chép lời xong
-  state.notes.forEach((n: any) => { if (n.audio && n.audio.createdAt && n.audio.createdAt < cut && !n.whisperQueue) { drops.push(detachAudio(n)); k++; } });
+  allNotes().forEach((n: any) => { if (n.audio && n.audio.createdAt && n.audio.createdAt < cut && !n.whisperQueue) { drops.push(detachAudio(n)); k++; } });
   if (k) { save(); drops.forEach(drop => drop()); toast(t('recording.files.purged', { count: k, days: d }), 'info', 5000); }
 }

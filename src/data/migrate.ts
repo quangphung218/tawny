@@ -196,10 +196,14 @@ export const MIGRATIONS: Migration[] = [
 /** Nâng dữ liệu lên DATA_VERSION (sửa trực tiếp và trả lại chính object đó). Dữ liệu từ phiên bản mới hơn giữ nguyên. */
 export function migrate(s: any): AppState {
   let v = typeof s.schemaVersion === 'number' ? s.schemaVersion : 0;
+  // Ghi chú trong thùng rác (#316) nâng cùng ghi chú khác: khôi phục sau nhiều phiên bản vẫn đúng dạng
+  const { notes, trash } = s; const both = Array.isArray(notes) && Array.isArray(trash) && trash.length > 0;
+  if (both) s.notes = [...notes, ...trash];
   for (const m of MIGRATIONS) {
     if (m.to <= v) continue;
     m.up(s); v = m.to;
   }
+  if (both) s.notes = notes;
   s.schemaVersion = v;
   return s;
 }

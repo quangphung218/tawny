@@ -106,6 +106,10 @@ export interface Note {
   [k: string]: any;
 }
 
+/** Ghi chú trong thùng rác (#316, data/trash.ts). deletedAt: lúc xoá (ms), tự xoá hẳn sau 30 ngày.
+    unreminded: lúc xoá, người dùng chọn xoá cả lời nhắc của các việc trong app Lời nhắc; khôi phục thì tạo lại */
+export type TrashedNote = Note & { deletedAt: number; unreminded?: true };
+
 /** Một lần họp đã xoá: các trường nhận ra sự kiện của ghi chú đã xoá (calendar/match.ts), không có nội dung ghi chú */
 export type CalDeleted = Pick<Note, 'id' | 'date' | 'start' | 'series' | 'occurrence'>;
 
@@ -190,4 +194,5 @@ export interface Settings {
 
 /** Nội dung lưu ở localStorage khoá `tawny-v1`. schemaVersion: xem DATA_VERSION trong data/migrate.ts, thiếu là v0. */
 /** ask: lịch sử Hỏi nhiều cuộc họp theo phạm vi (screens/ask.ts, #64); thiếu là chưa hỏi gì */
-export interface AppState { notes: Note[]; folders: Folder[]; templates: Template[]; settings: Settings; schemaVersion?: number; ask?: Record<string, any[]> }
+/** trash: ghi chú trong thùng rác, danh sách riêng (thiếu: chưa xoá ghi chú nào). Đọc qua data/trash.ts */
+export interface AppState { notes: Note[]; trash?: TrashedNote[]; folders: Folder[]; templates: Template[]; settings: Settings; schemaVersion?: number; ask?: Record<string, any[]> }

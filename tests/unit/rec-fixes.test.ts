@@ -21,6 +21,7 @@ import { recovery } from '../../src/recording/recovery';
 
 const db = vi.hoisted(() => new Map<string, Blob>());
 vi.mock('../../src/data/audio-db', async () => ({ AudioDB: (await import('./helpers/audio-db')).fakeAudioDB(db) }));
+import { AudioDB } from '../../src/data/audio-db';
 
 let env: MediaEnv;
 function newNote() { const n: any = blankNote('Họp thử'); state.notes.unshift(n); return n; }
@@ -152,14 +153,34 @@ describe('#1 bắt đầu ghi lần hai trong lúc lần một còn đang chuẩ
 });
 
 describe('#2 xoá khi đang ghi không để lại file ghi âm', () => {
-  it('Xoá ghi chú đang ghi: không còn file nào trong kho, kể cả mẩu dự phòng', async () => {
+  it('Xoá ghi chú đang ghi: hỏi, dừng ghi, vào thùng rác kèm bản ghi âm; Hoàn tác thì nghe lại được (#316)', async () => {
     const n = newNote(); await startReal(n);
     await vi.advanceTimersByTimeAsync(6000);
-    click('delete-note', { note: n.id }); confirmOk();
+    click('delete-note', { note: n.id }); expect(document.querySelector('#modal-root .modal')!.textContent).toMatch(/thùng rác|trash/);
+    confirmOk();
+    expect(rec.active).toBe(false); expect(state.notes.some(x => x.id === n.id)).toBe(false);
     await vi.advanceTimersByTimeAsync(10);
-    expect(state.notes.some(x => x.id === n.id)).toBe(false);
-    expect(db.size).toBe(0);
+    expect(state.trash!.map(x => x.id)).toEqual([n.id]);
+    await vi.advanceTimersByTimeAsync(300); expect(document.querySelector('#modal-root .modal')).toBeNull(); // không mở Xem lại
+    // Chỉ còn file của ghi chú, không còn mẩu dự phòng
+    expect([...db.keys()]).toEqual([n.audio.id]);
     expect(env.streams[0].track.readyState).toBe('ended');
+    document.querySelector<HTMLElement>('[data-toast-undo]')!.click();
+    expect(state.notes.find(x => x.id === n.id)!.audio!.id).toBe([...db.keys()][0]);
+  });
+
+  it('Xoá ngay khi bản ghi còn đang lưu: không để lại file nào trong kho (#316)', async () => {
+    const n = newNote(); await startReal(n);
+    await vi.advanceTimersByTimeAsync(6000);
+    const put = AudioDB.putDurable; let go!: () => void; const wait = new Promise<void>(r => { go = r; });
+    const spy = vi.spyOn(AudioDB, 'putDurable').mockImplementation(async (id: string, b: Blob) => { await wait; return put.call(AudioDB, id, b); });
+    click('delete-note', { note: n.id }); confirmOk();
+    await vi.advanceTimersByTimeAsync(10); expect(spy).toHaveBeenCalled(); expect(n.audio).toBeFalsy();
+    click('trash-delete', { note: n.id }); confirmOk(); await vi.advanceTimersByTimeAsync(10);
+    go(); await vi.advanceTimersByTimeAsync(50);
+    expect([state.notes.includes(n), state.trash]).toEqual([false, []]);
+    expect(db.size).toBe(0);
+    spy.mockRestore();
   });
 
   it('Đặt lại dữ liệu demo khi đang ghi: không còn file nào trong kho', async () => {
@@ -179,7 +200,7 @@ describe('#2 xoá lúc đang chuẩn bị ghi (chưa có rec.active)', () => {
     const n = newNote();
     const p = recStart(n.id, { confirmed: true });
     await vi.advanceTimersByTimeAsync(500);
-    click('delete-note', { note: n.id }); confirmOk();
+    click('delete-note', { note: n.id }); // chưa ghi gì nên không hỏi (#316)
     await settle(p);
     expect(rec.active).toBe(false);
     expect(FakeMediaRecorder.instances).toHaveLength(0);

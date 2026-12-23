@@ -3,12 +3,13 @@ import { replaceState, state } from '../core/state';
 import { DATA_VERSION, migrate } from './migrate';
 import { dropDraft, save, saved } from './save';
 import { clearStoreIssue } from './store';
-import type { AppState } from './types';
+import { ID_RE, isId, isObj, isStr, notesOk, strList } from './note-check';
+import type { AppState, Note, TrashedNote } from './types';
 import { t } from '../i18n';
 import { MediaDB, type MediaRecord } from './media-db';
 import { baseMime, gcMedia, MEDIA_MIMES, referencedIds, revokeMedia } from '../media/store';
 import { scrubStorage, staleScrub } from './compact';
-import { dropUnsent } from '../reminders/link';
+import { dropUnsent, unlinkNote } from '../reminders/link';
 
 /* =====================================================================
    SAO LƯU / KHÔI PHỤC (#91): một file JSON chứa cả kho (ghi chú, thư mục, nhãn, mẫu, cài đặt) để chép sang máy khác
@@ -48,10 +49,12 @@ function b64(bytes: Uint8Array): string {
 }
 function unb64(s: string): Uint8Array { const bin = atob(s); const out = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i); return out; }
 
+/** Ghi chú ở danh sách chính và trong thùng rác (#316) */
+const everyNote = (s: AppState): Note[] => [...s.notes, ...(s.trash || [])];
 /** Media các ghi chú đang dùng, đọc từ kho (thiếu trong kho thì bỏ qua) */
 export async function backupMedia(s: AppState = state): Promise<BackupMedia[]> {
   const out: BackupMedia[] = [];
-  for (const id of referencedIds(s.notes)) {
+  for (const id of referencedIds(everyNote(s))) {
     const r = await MediaDB.get(id).catch(() => undefined);
     if (!r || !r.blob) continue;
     const { blob, ...meta } = r;
@@ -76,38 +79,8 @@ export function backupName(now = new Date()) {
 export type BackupRead = { ok: true; data: any; notes: number } | { ok: false; msg: string };
 
 const BAD = () => t('data.backup.bad');
-const isStr = (x: unknown): x is string => typeof x === 'string';
-const isObj = (x: unknown) => !!x && typeof x === 'object' && !Array.isArray(x);
-/** Id ghi chú, thư mục, mẫu, media: chữ, số, gạch nối, gạch dưới (uid(), id mẫu, calNoteId). Id đi vào thuộc tính HTML
-    (data-note, data-folder, href) nên file sao lưu không được mang ký tự khác (#135). */
-const ID_RE = /^[A-Za-z0-9_-]{1,64}$/;
 /** Màu chấm thư mục: mã hex (FOLDER_COLORS, dữ liệu mẫu). Màu đi vào style="background:…" */
 const COLOR_RE = /^#[0-9a-fA-F]{3,8}$/;
-const isId = (x: unknown) => isStr(x) && ID_RE.test(x);
-const optId = (x: unknown) => x === undefined || x === null || x === '' || isId(x);
-const strList = (x: unknown) => Array.isArray(x) && x.every(isStr);
-const optTime = (x: unknown) => x === undefined || x === null || typeof x === 'number';
-/** Dòng lời thoại [người nói, câu, giây bắt đầu?, giây kết thúc?, cờ sửa?]: lời thoại mẫu chỉ có 2 phần tử, whisper có 4,
-    dòng đã sửa tay có 5 (#153); mốc có thể là null (NaN của whisper-lines qua JSON, hay dòng mẫu được sửa) */
-const lineOk = (l: unknown) => Array.isArray(l) && l.length >= 2 && l.length <= 5 && isStr(l[0]) && isStr(l[1]) && optTime(l[2]) && optTime(l[3]) && optTime(l[4]);
-/** Ảnh chụp và clip của ghi chú: id trong kho ảnh, mốc giây, chữ đọc được (#265) */
-const shotOk = (s: unknown) => isObj(s) && isId((s as any).id) && typeof (s as any).t === 'number' && ((s as any).text === undefined || isStr((s as any).text)) && ((s as any).auto === undefined || (s as any).auto === true) && ((s as any).slide === undefined || isId((s as any).slide));
-/** Mỗi ghi chú đủ các trường màn hình đọc thẳng (n.raw.trim(), n.transcript.length…), đúng dạng, id không trùng */
-function notesOk(notes: unknown): boolean {
-  if (!Array.isArray(notes)) return false;
-  const ids = new Set<string>();
-  for (const n of notes) {
-    if (!isObj(n) || !isId(n.id) || ids.has(n.id)) return false;
-    ids.add(n.id);
-    if (!isStr(n.title) || !isStr(n.raw) || !isStr(n.date)) return false;
-    if (!Array.isArray(n.transcript) || !n.transcript.every(lineOk) || !strList(n.attendees)) return false;
-    if (n.tags !== undefined && !strList(n.tags)) return false;
-    if (!optId(n.folder) || !optId(n.template) || (isObj(n.folderSuggest) && !optId(n.folderSuggest.folderId))) return false;
-    if (n.enhanced != null && !isObj(n.enhanced)) return false;
-    if (n.shots != null && !(Array.isArray(n.shots) && n.shots.every(shotOk))) return false;
-  }
-  return true;
-}
 const B64_RE = /^[A-Za-z0-9+/]*={0,2}$/;
 /** media tuỳ chọn: id hợp lệ, không trùng, loại file kho nhận (bỏ tham số codecs), data base64 */
 function mediaOk(media: unknown): boolean {
@@ -138,7 +111,7 @@ export function readBackup(text: string): BackupRead {
   const sv = s.schemaVersion === undefined ? 0 : s.schemaVersion;
   if (typeof f.version !== 'number' || typeof sv !== 'number') return { ok: false, msg: BAD() };
   if (f.version > BACKUP_VERSION || sv > DATA_VERSION) return { ok: false, msg: t('data.backup.newer') };
-  if (f.version < 1 || !notesOk(s.notes) || !listOk(s.folders, fo => isStr(fo.color) && COLOR_RE.test(fo.color)) || !listOk(s.templates, tp => strList(tp.sections)) || !isObj(s.settings) || !mediaOk(f.media)) return { ok: false, msg: BAD() };
+  if (f.version < 1 || !notesOk(s.notes, s.trash) || !listOk(s.folders, fo => isStr(fo.color) && COLOR_RE.test(fo.color)) || !listOk(s.templates, tp => strList(tp.sections)) || !isObj(s.settings) || !mediaOk(f.media)) return { ok: false, msg: BAD() };
   return { ok: true, data: f, notes: s.notes.length };
 }
 
@@ -159,7 +132,7 @@ export function restoreBackup(data: any): 'saved' | 'unsaved' | 'failed' {
   // Thư mục Markdown (#165) là đường dẫn của máy này (tiến trình chính chỉ ghi vào thư mục đã chọn trên máy này)
   keepMdFolder(next);
   // Lời nhắc (#156): công tắc, danh sách và quyền là của máy này; khôi phục không tự bật hay xin quyền
-  keepReminders(next); dropUnsent(next.notes);
+  keepReminders(next); dropUnsent(everyNote(next)); (next.trash || []).forEach(forgetReminders);
   // Nháp ô tiêu đề/ghi chú tay của dữ liệu cũ: load() lần sau sẽ áp vào ghi chú khôi phục cùng id
   dropDraft();
   clearStoreIssue();
@@ -174,7 +147,7 @@ export function restoreBackup(data: any): 'saved' | 'unsaved' | 'failed' {
     Chỉ dọn ảnh không ai dùng (gcMedia) khi dữ liệu khôi phục đã ghi xuống bộ nhớ (res 'saved'): 'unsaved' nghĩa là bộ nhớ vẫn
     giữ ghi chú cũ, lần mở sau chúng quay lại và vẫn cần ảnh của mình. Trả số mục không ghi được. */
 export async function restoreMedia(data: any, res: 'saved' | 'unsaved'): Promise<number> {
-  const used = referencedIds(state.notes);
+  const used = referencedIds(everyNote(state));
   let failed = 0;
   for (const m of (Array.isArray(data.media) ? data.media : []) as BackupMedia[]) {
     if (!used.has(m.id)) continue;
@@ -183,7 +156,7 @@ export async function restoreMedia(data: any, res: 'saved' | 'unsaved'): Promise
     try { await MediaDB.put({ ...meta, mime, blob: new Blob([unb64(b) as BlobPart], { type: mime }) }); revokeMedia(m.id); } catch { failed++; }
   }
   // Bản desktop (#160): ghi chú khôi phục phải tới đĩa trước khi xoá ảnh của ghi chú cũ, không thì lần mở sau ghi chú cũ quay lại thiếu ảnh
-  if (res === 'saved' && await saved()) await gcMedia(state.notes);
+  if (res === 'saved' && await saved()) await gcMedia();
   return failed;
 }
 
@@ -195,6 +168,8 @@ function keepAgents(next: AppState) {
   if (cur) (next.settings as any).agents = JSON.parse(JSON.stringify(cur)); else delete (next.settings as any).agents;
 }
 
+/** Ghi chú trong thùng rác đã xoá lời nhắc lúc xoá: trên máy này coi như chưa từng gửi, khôi phục ghi chú không tự tạo lời nhắc */
+function forgetReminders(n: TrashedNote) { if (n.unreminded) { unlinkNote(n); delete n.unreminded; } }
 function keepMdFolder(next: AppState) {
   if (!next.settings) return;
   const cur = state.settings && state.settings.mdFolder;

@@ -1,3 +1,4 @@
+import { allNotes, anyNote } from '../data/trash';
 import { isDesktop } from '../config/platform';
 import { recCfg } from '../config/recording';
 import { esc, icon } from '../core/dom';
@@ -43,7 +44,7 @@ async function readPending(): Promise<Pending | null> {
 
   let old: any = null; try { old = JSON.parse(localStorage.getItem(PENDING_KEY) || 'null'); } catch (e) { /* hỏng: coi như không có */ }
   // Ghi chú đã có file ghi âm: thông tin trong localStorage là của lần ghi trước, không phải của các mẩu này
-  if (noteById(old?.noteId)?.audio) old = null;
+  if (anyNote(old?.noteId)?.audio) old = null;
   let seconds = old?.seconds || 0; let last = blobs.length;
   if (blobs.length) {
     // localStorage của 0.3.4 xuống đĩa trễ: thường ít mẩu hơn số mẩu có thật
@@ -57,7 +58,7 @@ async function readPending(): Promise<Pending | null> {
     App tắt sau khi lưu ghi chú và trước khi xoá mẩu thì còn sót lại như vậy. */
 async function savedAlready(blobs: Blob[]) {
   const size = blobs.reduce((k, b) => k + b.size, 0); const bytes = async (b: Blob) => new Uint8Array(await b.arrayBuffer());
-  for (const n of state.notes) {
+  for (const n of allNotes()) {
     if (!n.audio || n.audio.size < size) continue;
     const file: Blob | null = await AudioDB.get(n.audio.id).catch(() => null); if (!file) continue;
     let at = 0; let same = true;

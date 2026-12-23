@@ -47,6 +47,8 @@ async function noteMenu(page: Page, id: string, action: string) {
   await page.evaluate(i => { location.hash = `#/note/${i}`; }, id);
   await page.locator('[data-action="open-note-menu"]').first().click();
   await page.locator(`[role="menu"] [data-action="${action}"]`).click();
+  // Xoá ghi chú vào thùng rác trước, xoá hẳn là Xoá ngay (#316)
+  if (action === 'delete-note') { await page.locator('[data-action="notes-filter"][data-value="trash"]').click(); await page.locator(`[data-action="trash-delete"][data-note="${id}"]`).click(); }
   await page.locator('#modal-root [data-action="confirm-ok"]').click();
 }
 /** Mở lại: ghi chú giữ lại, cài đặt, khoá khác còn nguyên; file rescue đã được xoá */
@@ -60,13 +62,13 @@ async function intactAfterRelaunch(userData: string, keepId: string) {
   return s;
 }
 
-test('Xoá ghi chú rồi thoát ngay: không file nào dưới userData còn tiêu đề hay lời thoại; mở lại ghi chú khác, cài đặt còn nguyên', async () => {
+test('Xoá hẳn ghi chú rồi thoát ngay: không file nào dưới userData còn tiêu đề hay lời thoại; mở lại ghi chú khác, cài đặt còn nguyên', async () => {
   test.setTimeout(180_000);
   const { userData, id, keepId } = await seeded();
   try {
     const a = await relaunchApp(userData);
     await noteMenu(a.page, id, 'delete-note');
-    await expect(a.page.locator('#toast-root')).toContainText('Note deleted.');
+    await expect(a.page.locator('.trash-row')).toHaveCount(0);
     await closeApp(a.app, { userData });
     expect(scan(userData, [TITLE, WORD])).toEqual([]);
     expect(existsSync(path.join(userData, RESCUE))).toBe(false);
@@ -182,7 +184,7 @@ test('Chuyển từ bản cũ rồi xoá ghi chú ngay trong phiên đó: không
     expect(await b.page.evaluate(() => localStorage.getItem('tawny-v1-premigrate') !== null)).toBe(true);
     expect((await store(b.page)).notes.find((n: any) => n.id === keepId)?.title).toBe(KEEP);
     await noteMenu(b.page, id, 'delete-note');
-    await expect(b.page.locator('#toast-root')).toContainText('Note deleted.');
+    await expect(b.page.locator('.trash-row')).toHaveCount(0);
     await closeApp(b.app, { userData });
     expect(scan(userData, [TITLE, WORD])).toEqual([]);
     expect(existsSync(path.join(userData, 'notes-premigrate.json'))).toBe(false);

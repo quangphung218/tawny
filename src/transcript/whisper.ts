@@ -452,11 +452,13 @@ async function afterTranscript(n, opts: Record<string, any>, loadSys: () => Prom
     if (shouldDiarize(n)) await diarizeNote(n.id, loadSys);
   } finally {
     if (after) after();
-    // Bản desktop: lời thoại phải tới file trên đĩa (noteWritten) rồi mới xoá file ghi âm
-    // Ngôn ngữ có thể sai (langDiffers): giữ file để còn chép lại được
-    if (opts.drop && n.audio && langDiffers(n)) toast(t('transcript.keptAudio', { lang: esc(t(`editor.lang.name.${noteLang(n) === 'en' ? 'en' : 'vi'}`)) }), 'info', 6000);
-    else if (opts.drop && saveResult() && await noteWritten(n.id)) { dropAudio(n); save(); render(); }
   }
+  // Vào thùng rác trong lúc tách người nói (#316): dừng ở đây, giữ file ghi âm cho lần khôi phục
+  if (!state.notes.includes(n)) return;
+  // Bản desktop: lời thoại phải tới file trên đĩa (noteWritten) rồi mới xoá file ghi âm
+  // Ngôn ngữ có thể sai (langDiffers): giữ file để còn chép lại được
+  if (opts.drop && n.audio && langDiffers(n)) toast(t('transcript.keptAudio', { lang: esc(t(`editor.lang.name.${noteLang(n) === 'en' ? 'en' : 'vi'}`)) }), 'info', 6000);
+  else if (opts.drop && saveResult() && await noteWritten(n.id)) { dropAudio(n); save(); render(); }
   // Chỉ báo bước cuối: còn tóm tắt nối sau thì tóm tắt báo. Tóm tắt không chạy (chưa chọn model: hộp Chưa có AI) thì báo lời thoại đã xong.
   // Báo cả khi người dùng bấm tay (#173): tiến trình chính chỉ hiện khi cửa sổ ẩn, thu nhỏ hay không focus (electron/notify.ts)
   if (opts.then === 'enhance' && enhance(n.id, { bg: opts.bg, auto: !!opts.bg, ...(opts.quiet ? { quiet: true } : {}) })) return;

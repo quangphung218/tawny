@@ -5,9 +5,12 @@ import { dateGroup, folderOf, sortedNotes } from '../data/query';
 import { noteMatches, searchQuery } from '../data/search';
 import { allTags } from '../data/tags';
 import { mascot, noteRow } from '../shell/widgets';
+import type { Note, TrashedNote } from '../data/types';
 import { t } from '../i18n';
 import { recCfg } from '../config/recording';
 import { askBoxHtml, askInNotes } from './ask';
+import { sortedTrash, trashed } from '../data/trash';
+import { trashChip, trashNoMatch, trashPolicy, trashRow } from './trash';
 
 /* =====================================================================
    NOTES LIST
@@ -34,13 +37,16 @@ export function notesInView() {
   return { list, tags, tag, q, sq };
 }
 export function renderNotes() {
-  const v = notesInView(); const { tags, tag, q, sq } = v; let list = v.list;
+  // Thùng rác vừa trống: về Tất cả (#316)
+  if (ui.notesFilter === 'trash' && !trashed().length) ui.notesFilter = 'all';
+  const bin = ui.notesFilter === 'trash';
+  const v = notesInView(); const { tags, tag, q, sq } = v; let list: Note[] = bin ? sortedTrash().filter(n => !sq || noteMatches(n, sq)) : v.list;
   // Theo trang (#72): kho nghìn ghi chú chỉ vẽ NOTES_PAGE dòng đầu, Xem thêm vẽ thêm từng trang. Đổi góc nhìn thì về trang đầu;
   // vào ghi chú rồi quay lại thì giữ số trang để cuộn về đúng chỗ cũ
   const view = `${ui.notesFolder}|${ui.notesFilter}|${tag}|${q}`;
   if (!ui.notesPage || ui.notesPage.view !== view) ui.notesPage = { view, n: NOTES_PAGE };
   const total = list.length; list = list.slice(0, ui.notesPage.n); const more = total - list.length;
-  const groups = []; list.forEach(n => { const g = dateGroup(n.date); let grp = groups.find(x => x.label === g); if (!grp) { grp = { label: g, items: [] }; groups.push(grp); } grp.items.push(n); });
+  const groups = []; if (!bin) list.forEach(n => { const g = dateGroup(n.date); let grp = groups.find(x => x.label === g); if (!grp) { grp = { label: g, items: [] }; groups.push(grp); } grp.items.push(n); });
   const chip = (id, label, count?) => `<button class="chip ${ui.notesFilter === id ? 'is-active' : ''}" data-action="notes-filter" data-value="${esc(id)}" aria-pressed="${ui.notesFilter === id}">${label}${count != null ? `<span class="chip-count">${count}</span>` : ''}</button>`;
   // #191: thư mục chọn ở thanh bên (màn này không lặp lại danh sách thư mục). Đang lọc thì hiện một chip; bấm chip là bỏ lọc
   const f = ui.notesFolder !== 'all' ? folderOf(ui.notesFolder) : null;
@@ -54,16 +60,17 @@ export function renderNotes() {
   const moreBtn = more > 0 ? `<div class="notes-more"><span class="small muted" id="notes-shown">${t('notes.shown', { shown: list.length, total })}</span><button class="btn" data-action="notes-more" aria-describedby="notes-shown">${t('notes.more', { count: Math.min(more, NOTES_PAGE) })}</button></div>` : '';
   return `<section class="screen" aria-labelledby="notes-title" data-view="${esc(view)}|${esc(ui.notesPage.n)}">
     <div class="screen-head"><div class="od-stack"><span class="eyebrow">${t('common.notes', { count: state.notes.length })}</span><h1 id="notes-title">${t('notes.title')}</h1></div><div class="od-cluster" style="--od-gap:8px"><button class="btn" data-action="import-audio">${icon('upload')}${t('recordings.upload')}<span class="sr-only"> (.mp3, .m4a, .wav, .webm, .ogg)</span></button><a class="btn btn-primary" href="#/new">${icon('plus')}${t('notes.newNote')}</a></div></div>
-    ${!state.notes.length ? notesEmpty() : `<div class="notes-layout">
+    ${!state.notes.length && !trashed().length ? notesEmpty() : `<div class="notes-layout">
       <div>
-        <div class="search"><label class="sr-only" for="notes-search">${t('notes.searchLabel')}</label>${icon('search')}<input class="input" id="notes-search" type="search" placeholder="${t('notes.searchPlaceholder')}" value="${esc(ui.searchQuery)}" data-action="notes-search"></div>
-        <div class="filters" role="group" aria-label="${t('notes.filters')}">${chip('all', t('notes.all'))}${chip('raw', t('notes.filter.raw'), state.notes.filter(n => !n.enhanced && (n.raw || n.transcript.length)).length)}${chip('enhanced', t('notes.filter.enhanced'), state.notes.filter(n => n.enhanced).length)}${chip('actions', t('notes.filter.actions'), state.notes.filter(n => n.enhanced && n.enhanced.actions.some(a => !a.done)).length)}${chip('audio', t('notes.filter.audio'), state.notes.filter(n => n.audio).length)}</div>
+        <div class="search"><label class="sr-only" for="notes-search">${t(bin ? 'notes.trash.searchLabel' : 'notes.searchLabel')}</label>${icon('search')}<input class="input" id="notes-search" type="search" placeholder="${t(bin ? 'notes.trash.search' : 'notes.searchPlaceholder')}" value="${esc(ui.searchQuery)}" data-action="notes-search"></div>
+        <div class="filters" role="group" aria-label="${t('notes.filters')}">${chip('all', t('notes.all'))}${chip('raw', t('notes.filter.raw'), state.notes.filter(n => !n.enhanced && (n.raw || n.transcript.length)).length)}${chip('enhanced', t('notes.filter.enhanced'), state.notes.filter(n => n.enhanced).length)}${chip('actions', t('notes.filter.actions'), state.notes.filter(n => n.enhanced && n.enhanced.actions.some(a => !a.done)).length)}${chip('audio', t('notes.filter.audio'), state.notes.filter(n => n.audio).length)}${trashChip()}</div>
         ${ui.notesFilter === 'audio' && recCfg().keepDays ? `<p class="small muted rec-policy">${icon('clock', 'icon icon-sm')}<span>${t('recordings.policy', { count: recCfg().keepDays })}</span></p>` : ''}
-        ${folderChip}${tagRail}
+        ${bin ? trashPolicy() + (list.length ? `<div class="list">${(list as TrashedNote[]).map(n => trashRow(n, sq)).join('')}</div>${moreBtn}` : trashNoMatch()) : `${folderChip}${tagRail}
         ${askInNotes() ? askBoxHtml('notes') : ''}
         ${groups.length ? groups.map(g => `<h2 class="group-label">${g.label}</h2><div class="list stagger">${g.items.map(n => noteRow(n, sq)).join('')}</div>`).join('') + moreBtn
+          : !state.notes.length && !q ? notesEmpty()
           : ui.notesFilter === 'audio' && !q && !tag && ui.notesFolder === 'all' ? audioEmpty()
-          : `<div class="empty">${mascot('sleep')}<h2>${t('notes.noMatch.title')}</h2><p>${emptyText} ${t('notes.noMatch.hint')}</p><button class="btn" data-action="notes-clear">${icon('x')}${t('notes.clearFilters')}</button></div>`}
+          : `<div class="empty">${mascot('sleep')}<h2>${t('notes.noMatch.title')}</h2><p>${emptyText} ${t('notes.noMatch.hint')}</p><button class="btn" data-action="notes-clear">${icon('x')}${t('notes.clearFilters')}</button></div>`}`}
       </div>
     </div>`}
   </section>`;

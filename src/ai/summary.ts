@@ -244,17 +244,22 @@ export async function enhanceReal(n, use, opts: Record<string, any> = {}) {
       ${multi ? `<ol class="chunk-steps" aria-label="${t('ai.sum.progress')}">${steps.map((st, i) => `<li id="cs-${esc(i)}">${st}</li>`).join('')}</ol>` : ''}</div>`,
     foot: `<button class="btn" data-action="close-modal">${t('common.cancel')}</button>`, onClose() { if (!done) ctrl.abort(); } });
   // Dòng tiến độ trống (và ẩn) cho tới câu đầu tiên: #281 bỏ câu "Đang gửi nội dung tới…" lúc mở hộp
-  const setP = txt => { if (opts.bg) { procSet(txt); return; } const el = $('#llm-progress'); if (el) { el.textContent = txt; el.hidden = !txt; } };
+  // Ghi chú vào thùng rác trong lúc chạy (#316): bỏ kết quả, không báo
+  const gone = () => noteById(n.id) !== n;
+  const setP = txt => { if (gone()) return; if (opts.bg) { procSet(txt); return; } const el = $('#llm-progress'); if (el) { el.textContent = txt; el.hidden = !txt; } };
   const setC = (i, st) => { if (opts.bg) { if (st === 'active') procSet(steps[i] + '…'); return; } const el = $('#cs-' + i); if (!el) return; el.classList.toggle('is-active', st === 'active'); if (st === 'done') { el.classList.remove('is-active'); el.classList.add('is-done'); } };
   try {
     const r = await runSummary(n, use, { signal: ctrl.signal, onProgress: setP, onChunk: setC });
+    if (gone()) { ctrl.abort(); throw new Error('gone'); }
     pushVersion(n, r.e, r.meta); if (r.suggestion) n.folderSuggest = r.suggestion; markLLM(use, { ok: true }); saveResult(); firstRunStep('summary', n.id); done = true; if (opts.bg) procEnd(); else closeModal(true); notifyDone(n, 'summary');
     if (!opts.quiet) ui.noteTab = 'enhanced'; if (opts.bg || (route().name === 'note' && route().arg.split('?')[0] === n.id)) render(); else go('note/' + n.id);
     // Dải gợi ý thư mục vừa hiện: đọc cùng câu tiến độ Bắt đầu (một lần announce, không đè nhau)
     announceFirstRun(r.suggestion ? folderSuggestAnnounce(n) : '');
     toast((r.multi ? t('ai.sum.doneParts', { model: esc(label), parts: r.chunks, count: r.e.actions.length }) : t('ai.sum.done', { model: esc(label), count: r.e.actions.length })) + (opts.bg && r.suggestion && !n.folder ? ' ' + t('ai.sum.folderSuggested') : ''), 'success', 5000);
   } catch (e) {
-    const err = e as LlmError; done = true; if (opts.bg) procEnd(); if (ctrl.signal.aborted) { toast(err.kept ? t('ai.sum.cancelledKept') : t('ai.sum.cancelled'), 'info', 3000); return; }
+    const err = e as LlmError; done = true;
+    if (gone()) { if (!opts.bg) closeModal(true); return; }
+    if (opts.bg) procEnd(); if (ctrl.signal.aborted) { toast(err.kept ? t('ai.sum.cancelledKept') : t('ai.sum.cancelled'), 'info', 3000); return; }
     notifyDone(n, 'summaryFail');
     const kept = err.kept || 0;
     // Lỗi ctx chưa gửi request nào: model vẫn kết nối được
@@ -278,6 +283,7 @@ export async function enhancePair(n, uses) {
   const setC = (k, i, st) => { const el = $(`#cs-${k}-${i}`); if (!el) return; el.classList.toggle('is-active', st === 'active'); if (st === 'done') { el.classList.remove('is-active'); el.classList.add('is-done'); } };
   const results = await Promise.allSettled(uses.map((u, k) => runSummary(n, u, { signal: ctrl.signal, onProgress: txt => setS(k, txt), onChunk: (i, st) => setC(k, i, st) })));
   done = true;
+  if (noteById(n.id) !== n) { closeModal(true); return; } // đã vào thùng rác (#316)
   if (ctrl.signal.aborted) { toast(t('ai.pair.cancelled'), 'info', 3000); return; }
   const ok = results.map((r, k) => r.status === 'fulfilled' ? r.value : null);
   // Cửa sổ ẩn hay không focus thì báo (#173): một bên xong là đã có bản tóm tắt mới

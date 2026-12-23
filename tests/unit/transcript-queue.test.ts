@@ -15,6 +15,7 @@ import { liveOn } from '../../src/recording/live-tap';
 import { modelStrip, patchModelItem } from '../../src/screens/first-run';
 import { ob, renderOnboarding, resetOnboarding } from '../../src/screens/onboarding';
 import { onInput } from '../../src/events/forms';
+import { deleteNote } from '../../src/events/trash';
 import { importAudio } from '../../src/transcript/import';
 import { drainQueue, initTranscriptQueue, queuedNotes } from '../../src/transcript/queue';
 import { whisperTranscribe } from '../../src/transcript/whisper';
@@ -117,6 +118,10 @@ describe('chưa có model: ghi chú vào hàng chờ', () => {
 });
 
 describe('model sẵn sàng: chạy hàng chờ', () => {
+  it('ghi chú đang chờ vào thùng rác: không chép; Hoàn tác khi đã có model thì chép tiếp (#316)', async () => {
+    const n = recorded(); n.whisperQueue = { at: 1 }; deleteNote(n); bridgeWith(true); models.list = list(true); await drainQueue(); expect(calls).toEqual([]);
+    document.querySelector<HTMLElement>('#toast-root [data-toast-undo]')!.click(); await vi.waitFor(() => expect(n.tsource).toBe('whisper-local')); expect(calls).toEqual([EP + '/inference']);
+  });
   it('tải xong (sự kiện tiến độ với model đang dùng): chép lời lần lượt, cũ trước, bỏ khỏi hàng chờ', async () => {
     const a = recorded('Cũ', 1); const b = recorded('Mới', 2);
     a.whisperQueue = { at: 1 }; b.whisperQueue = { at: 2 };

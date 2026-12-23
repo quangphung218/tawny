@@ -74,9 +74,10 @@ async function runDiarize(noteId: string, n: Note, api: NonNullable<NonNullable<
   } catch (e) { res = { ok: false, kind: 'error' }; }
   // Bấm Huỷ trên thanh xử lý thì procEnd đã chạy
   if (!ctrl.signal.aborted) procEnd();
+  if (!noteById(noteId)) return false; // đã vào thùng rác (#316): không báo gì
   if (ctrl.signal.aborted || ('kind' in res && res.kind === 'cancel')) { toast(t('transcript.diarize.cancelled'), 'info', 2500); return false; }
   if ('kind' in res) { toast(FAIL()[res.kind], 'error', 5000); return false; }
-  const cur = noteById(noteId); if (!cur) return false;
+  const cur = noteById(noteId)!;
   const lines = assignSpeakers(cur.transcript, res.segments, cur.audio?.duration || 0);
   const others = [...new Set(lines.map(l => l[0]).filter(w => /^spk\d+$/.test(w)))];
   if (others.length < 2) { toast(t('transcript.diarize.onlyOne'), 'info', 3000); return false; }

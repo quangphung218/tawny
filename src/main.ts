@@ -38,6 +38,7 @@ import './styles/screen-settings.css';
 import './styles/screen-note.css';
 // #211: giấy ghi chú (Cài đặt › Chung › Giấy ghi chú), nạp sau screen-note.css
 import './styles/note-paper.css';
+import './styles/trash.css';
 
 import { isDesktop } from './config/platform';
 import { state } from './core/state';
@@ -65,6 +66,7 @@ import { initInbox } from './recording/inbox';
 import { onSaved } from './data/save';
 import { scheduleMdSync } from './export/md-folder';
 import { purgeOldAudio } from './recording/files';
+import { initTrash } from './events/trash';
 import { render } from './router';
 import { initLocale } from './core/locale';
 import { onLocaleChange, t } from './i18n';
@@ -102,5 +104,6 @@ scheduleMdSync();
 // Cửa sổ ẩn thì dừng chuyển động lặp mãi (#70)
 initWindowShown();
 purgeOldAudio();
+initTrash();
 // Hỏi khôi phục bản ghi dở; trang nạp lại sau crash (bản desktop) thì báo thêm một dòng (desktop/crash.ts)
 setTimeout(() => { void recoverAfterBoot(!!state.settings.onboarded); }, 400);

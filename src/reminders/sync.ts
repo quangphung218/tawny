@@ -1,3 +1,4 @@
+import { allNotes } from '../data/trash';
 import type { CalState } from '../calendar/sync';
 import { esc } from '../core/dom';
 import { state } from '../core/state';
@@ -231,7 +232,7 @@ export const removeChecked = (root: HTMLElement) => !!root.querySelector<HTMLInp
     mà chưa xoá được; `all`: người dùng tick ô xoá mọi lời nhắc. */
 export function removeNow(all: boolean) {
   const api = bridge()?.reminders; if (!api || !active()) return;
-  const keys = [...new Set([...state.settings.reminders!.del.filter(isKey), ...(all ? keysOf(state.notes) : [])])];
+  const keys = [...new Set([...state.settings.reminders!.del.filter(isKey), ...(all ? keysOf(allNotes()) : [])])];
   void (async () => {
     for (let i = 0; i < keys.length; i += BATCH) {
       const r = await api.apply('', keys.slice(i, i + BATCH).map(key => ({ op: 'remove', key })));
