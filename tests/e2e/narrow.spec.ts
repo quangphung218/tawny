@@ -5,7 +5,7 @@ import { expect, test, type Page } from '@playwright/test';
    không nút nào bị cắt, nhãn thanh điều hướng dưới một dòng, axe không báo vi phạm, cả English và tiếng Việt, sáng và tối. */
 const STORE_KEY = 'tawny-v1';
 const AXE = createRequire(import.meta.url).resolve('axe-core/axe.min.js');
-const SCREENS = ['#/home', '#/notes', '#/note/n-standup-0210', '#/tasks', '#/recordings', '#/settings/ai', '#/settings'];
+const SCREENS = ['#/home', '#/notes', '#/note/n-standup-0210', '#/tasks', '#/person/leo%20garcia', '#/recordings', '#/settings/ai', '#/settings'];
 // 60 ký tự, không dấu cách (đường dẫn kiểu Windows, Linux)
 const LONG_DIR = 'C:\\Users\\nguyenvana\\AppData\\Roaming\\Tawny\\models\\whisper\\x';
 

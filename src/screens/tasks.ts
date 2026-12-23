@@ -2,6 +2,7 @@ import { esc, icon } from '../core/dom';
 import { fmtDate } from '../core/format';
 import { rec, state, ui } from '../core/state';
 import { allActions } from '../data/query';
+import type { ActionItem, Note } from '../data/types';
 import { mascot } from '../shell/widgets';
 import { t } from '../i18n';
 import { isKey, remindersOn, sendable } from '../reminders/link';
@@ -32,6 +33,10 @@ function taskIds() {
     return `${base}-${nth}`;
   };
 }
+/** Ô tick và chữ của một việc: màn này và trang của một người (screens/person.ts) */
+export function taskCheck(note: Note, action: ActionItem, index: number) {
+  return `<label class="check"><input type="checkbox" data-action="toggle-action" data-note="${esc(note.id)}" data-index="${esc(index)}" ${action.done ? 'checked' : ''}><span class="box">${icon('check')}</span><span class="check-text"><span class="check-text-main">${esc(action.text)}</span></span></label>`;
+}
 /** Đồng bộ đang không chạy được mà có việc chờ gửi: nói lý do, kèm đường tới Cài đặt */
 function stuckHtml() {
   const s = stuck();
@@ -51,7 +56,7 @@ export function renderTasks() {
   const moreBtn = more > 0 ? `<div class="notes-more"><span class="small muted" id="tasks-shown">${t('tasks.shown', { shown: list.length, total })}</span><button class="btn" data-action="tasks-more" aria-describedby="tasks-shown">${t('tasks.more', { count: Math.min(more, TASKS_PAGE) })}</button></div>` : '';
   const stChip = (id, label, count) => `<button class="chip ${ui.tasksStatus === id ? 'is-active' : ''}" data-action="tasks-status" data-value="${esc(id)}" aria-pressed="${ui.tasksStatus === id}">${label}<span class="chip-count">${count}</span></button>`;
   const row = ({ note, action, index }) => { const id = taskId(note.id, String(action.text)); return `<li class="task-row ${action.done ? 'is-done' : ''}">
-      <label class="check"><input type="checkbox" data-action="toggle-action" data-note="${esc(note.id)}" data-index="${esc(index)}" ${action.done ? 'checked' : ''}><span class="box">${icon('check')}</span><span class="check-text"><span class="check-text-main">${esc(action.text)}</span></span></label>
+      ${taskCheck(note, action, index)}
       <span class="task-meta">${reminderHtml({ note, action, index }, id)}<button class="btn btn-icon btn-sm btn-ghost" id="remove-${esc(id)}" data-action="remove-action" data-note="${esc(note.id)}" data-index="${esc(index)}" aria-label="${t('tasks.remove', { text: esc(action.text) })}">${icon('trash', 'icon icon-sm')}</button></span>
     </li>`; };
   const emptyText = ui.tasksStatus === 'open' ? [t('tasks.empty.openTitle'), t('tasks.empty.openBody')] : ui.tasksStatus === 'done' ? [t('tasks.empty.doneTitle'), t('tasks.empty.doneBody')] : [t('tasks.empty.allTitle'), t('tasks.empty.allBody')];

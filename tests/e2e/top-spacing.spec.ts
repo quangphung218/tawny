@@ -40,7 +40,7 @@ for (const vp of SIZES) for (const theme of ['light', 'dark']) {
     expect(await page.evaluate(() => document.documentElement.dataset.theme)).toBe(theme);
     const noteHref = await (async () => { await go(page, '#/notes'); return page.locator('.note-row').first().getAttribute('href'); })();
     expect(noteHref).toMatch(/^#\/note\//);
-    const screens: [string, string][] = [['Trang chủ (có dải mẫu)', '#/home'], ['Ghi chú', '#/notes'], ['Việc cần làm', '#/tasks'], ['Cài đặt', '#/settings'], ['Ghi chú đang mở', noteHref!]];
+    const screens: [string, string][] = [['Trang chủ (có dải mẫu)', '#/home'], ['Ghi chú', '#/notes'], ['Việc cần làm', '#/tasks'], ['Trang của một người', '#/person/leo%20garcia'], ['Cài đặt', '#/settings'], ['Ghi chú đang mở', noteHref!]];
     const bad: string[] = [];
     for (const [name, hash] of screens) {
       await go(page, hash);

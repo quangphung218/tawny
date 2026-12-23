@@ -15,14 +15,14 @@ export const NAMES_LIST_ID = 'speaker-names';
 
 /** Giới hạn của ô tên (maxlength) và của addSpeaker: tên dài trong lịch được cắt ngay ở gợi ý, hai hộp lưu giống nhau */
 const NAME_MAX = 40;
-const norm = (s: string) => s.normalize('NFC').replace(/\s+/g, ' ').trim().slice(0, NAME_MAX).trim();
-const keyOf = (s: string) => norm(s).toLowerCase();
+export const cleanName = (s: string) => s.normalize('NFC').replace(/\s+/g, ' ').trim().slice(0, NAME_MAX).trim();
+const keyOf = (s: string) => cleanName(s).toLowerCase();
 /** Id người nói do app đặt: ghi trực tiếp và tách người nói (spk2), file lời thoại (imp1), người tự thêm (u-…) */
-const isSpeakerId = (id: string) => /^(me|spk\d+|imp\d+|u-[a-z0-9]{1,6})$/.test(id);
+export const isSpeakerId = (id: string) => /^(me|spk\d+|imp\d+|u-[a-z0-9]{1,6})$/.test(id);
 
-/** Nhận tên không phải của một người cụ thể: tên của chính người dùng, "Tôi", "Người bên kia 1", "Người nói 2"… ở mọi ngôn ngữ */
-function placeholderTest(): (key: string) => boolean {
-  const fixed = new Set([...allLocales('common.me'), ...allLocales('common.you'), ...allLocales('transcript.otherSide'), ...allLocales('transcript.import.unknownSpeaker')].map(keyOf));
+/** Nhận tên không phải của một người cụ thể: tên của chính người dùng, "Tôi", "Người khác", "Người bên kia 1", "Người nói 2"… ở mọi ngôn ngữ */
+export function placeholderTest(): (key: string) => boolean {
+  const fixed = new Set([...allLocales('common.me'), ...allLocales('common.you'), ...allLocales('transcript.otherSide'), ...allLocales('transcript.import.unknownSpeaker'), ...allLocales('recording.other.others')].map(keyOf));
   const numbered = [...allLocales('transcript.otherSideN'), ...allLocales('common.speakerN')]
     .map(s => new RegExp('^' + keyOf(s).split('{n}').map(p => p.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('\\d+') + '$'));
   // Tên của người dùng trong lịch hay khác dấu với Tên hiển thị (Quang Phung, Quang Phùng)
@@ -36,7 +36,7 @@ export function speakerNameSuggestions(n: Note, taken: string[] = Object.values(
   const skip = placeholderTest(); const out = new Map<string, string>();
   for (const id of n.attendees || []) {
     if (isSpeakerId(id) || (n.speakers && id in n.speakers && personName(id) === id)) continue;
-    const name = norm(personName(id)); const k = keyOf(name);
+    const name = cleanName(personName(id)); const k = keyOf(name);
     if (k && !out.has(k) && !skip(k)) out.set(k, name);
   }
   const used = new Map<string, { name: string; count: number }>();
@@ -44,7 +44,7 @@ export function speakerNameSuggestions(n: Note, taken: string[] = Object.values(
     if (o.id === n.id || !o.speakers) continue;
     for (const [id, v] of Object.entries(o.speakers)) {
       if (id === 'me' || typeof v !== 'string') continue;
-      const name = norm(v); const k = keyOf(name); if (!k) continue;
+      const name = cleanName(v); const k = keyOf(name); if (!k) continue;
       const u = used.get(k); if (u) u.count++; else used.set(k, { name, count: 1 });
     }
   }

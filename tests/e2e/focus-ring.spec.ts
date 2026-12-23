@@ -234,7 +234,7 @@ for (const theme of ['light', 'dark'] as const) {
 
   test(`#231 cùng lớp: mọi ô nhập chữ trên màn Ghi chú, Cài đặt, Việc, Hỏi, một ghi chú đổi viền hay quầng khi focus bằng phím (${theme})`, async ({ page }) => {
     await openApp(page, theme, '#/notes');
-    for (const hash of ['#/notes', '#/settings', '#/tasks', '#/ask', NOTE]) {
+    for (const hash of ['#/notes', '#/settings', '#/tasks', '#/person/leo%20garcia', '#/ask', NOTE]) {
       await page.evaluate(h => { location.hash = h; }, hash);
       await page.locator('#view .screen-head, #view h1, #view .title-input').first().waitFor();
       const ids = await page.evaluate(() => Array.from(document.querySelectorAll<HTMLElement>('#view input.input:not([type="hidden"]), #view textarea.input'))

@@ -4,7 +4,7 @@ import { settleView } from './frames';
 /* Phần chung của focus-sweep.spec.ts (#243) và clip-sweep.spec.ts (#244): các màn chính, hai cỡ cửa sổ, mở app như
    người dùng đã làm quen, chờ font và chuyển động xong. */
 export const STORE_KEY = 'tawny-v1';
-export const SCREENS = ['#/home', '#/notes', '#/note/n-standup-0210', '#/tasks', '#/recordings', '#/settings/ai', '#/settings'];
+export const SCREENS = ['#/home', '#/notes', '#/note/n-standup-0210', '#/tasks', '#/person/leo%20garcia', '#/recordings', '#/settings/ai', '#/settings'];
 export const SIZES = [{ width: 1280, height: 820 }, { width: 360, height: 560 }];
 
 /** Ngoại lệ trong file *.allow.json: `id` là chuỗi spec in ra cho phần tử, `screen`/`width` thu hẹp phạm vi (bỏ trống là mọi màn, mọi cỡ). */

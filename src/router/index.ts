@@ -15,6 +15,7 @@ import { searchQuery, transcriptHit } from '../data/search';
 import { fillMedia, fillMediaUsage } from '../media/view';
 import { renderHome } from '../screens/home';
 import { renderNotes } from '../screens/notes';
+import { personTitle, renderPerson } from '../screens/person';
 import { renderTrashed, showTrashChip } from '../screens/trash';
 import { trashedById } from '../data/trash';
 import { renderOnboarding } from '../screens/onboarding';
@@ -58,7 +59,7 @@ export function render() {
   if (ui.current) ui.scroll[ui.current] = scrollPos();
   renderSidebar();
   renderBottomNav(); renderRecbar(); detectCheck(); renderDetect();
-  const screens = { home: renderHome, ask: renderAsk, notes: renderNotes, note: renderEditor, trash: renderTrashed, new: createNote, tasks: renderTasks, settings: arg => (arg.split('?')[0] === 'ai' ? renderAI() : renderSettings()) };
+  const screens = { home: renderHome, ask: renderAsk, notes: renderNotes, note: renderEditor, trash: renderTrashed, new: createNote, tasks: renderTasks, person: renderPerson, settings: arg => (arg.split('?')[0] === 'ai' ? renderAI() : renderSettings()) };
   const fn = screens[r.name] || renderHome;
   syncFind(r);
   const html = fn(r.arg);
@@ -85,7 +86,7 @@ export function docTitle(r: { name: string; arg: string }) {
   const names = { home: 'shell.nav.home', ask: 'ask.screenTitle', notes: 'shell.nav.notes', tasks: 'shell.nav.tasks', settings: 'shell.nav.settings' } as const;
   const id = r.arg.split('?')[0]; const n = r.name === 'note' ? noteById(id) : r.name === 'trash' ? trashedById(id) : null;
   const ai = r.name === 'settings' && r.arg.split('?')[0] === 'ai';
-  const screen = n ? (n.title || t('editor.titlePlaceholder')) : ai ? t('common.aiModels') : t(names[r.name] || names.home);
+  const screen = n ? (n.title || t('editor.titlePlaceholder')) : ai ? t('common.aiModels') : r.name === 'person' ? personTitle(r.arg) : t(names[r.name] || names.home);
   return `${screen} · ${APP_NAME}`;
 }
 /* Từ khoá tìm khi mở ghi chú từ kết quả tìm (#74, #/note/<id>?q=…): ui.tFind = { id, sq, line }. Lời thoại tô đậm mọi chỗ

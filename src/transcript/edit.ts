@@ -4,13 +4,14 @@ import { $, esc } from '../core/dom';
 import { foldVi } from '../core/fold';
 import { ui } from '../core/state';
 import { toast } from '../core/toast';
+import { moveTasks, onlyHolder, personOf, tasksLeft } from '../data/people';
 import { noteById, uid, whoName } from '../data/query';
 import { speakerNameList } from '../data/speaker-names';
 import { save } from '../data/save';
 import { findAll, queryTerms, searchQuery, type SearchQuery } from '../data/search';
 import type { Note, TranscriptLine } from '../data/types';
 import { versionsOf } from '../ai/versions';
-import { closeModal, openModal } from '../overlays/modal';
+import { closeModal, confirmModal, openModal } from '../overlays/modal';
 import { openMenu, type MenuItem } from '../overlays/menu';
 import { render } from '../router';
 import { focusTLine } from '../screens/editor';
@@ -63,10 +64,10 @@ function blockedToast() { toast(t('transcript.edit.busy'), 'info', 3000); }
 type Change = { ref: Line; before: Line };
 function snapshot(l: Line): Line { return [...l] as Line; }
 function restore(ref: Line, before: Line) { (ref as unknown[]).length = 0; before.forEach((v, k) => { (ref as unknown[])[k] = v; }); }
-function undoChanges(noteId: string, changes: Change[]) {
+function undoChanges(noteId: string, changes: Change[], more?: () => void) {
   const n = noteById(noteId); if (!n) return;
   if (!changes.every(c => n.transcript.includes(c.ref))) { toast(t('transcript.edit.undoLost'), 'error', 5000); return; }
-  changes.forEach(c => restore(c.ref, c.before));
+  changes.forEach(c => restore(c.ref, c.before)); more?.();
   touched(n, changes.length); save(); render(); announce(t('transcript.edit.undone'));
 }
 
@@ -175,10 +176,26 @@ export function setSpeaker(noteId: string, i: number, who: string, run = false) 
   const idx = (run ? runOf(n, i) : [i]).filter(k => n.transcript[k][0] !== who);
   if (!idx.length) return 0;
   const changes = idx.map(k => ({ ref: n.transcript[k], before: snapshot(n.transcript[k]) }));
+  const old = line[0]; const from = { id: old, name: whoName(n, old) }; const alone = (old !== 'me' || !!personOf(n, old)) && onlyHolder(n, old);
   idx.forEach(k => { n.transcript[k][0] = who; mark(n.transcript[k], EDIT_SPK); });
-  touched(n, idx.length); save(); render(); focusLineOf(n, line);
-  toast(t('transcript.edit.speakerSet', { count: idx.length, name: esc(whoName(n, who)) }), 'success', 3200, () => undoChanges(n.id, changes));
+  touched(n, idx.length); save(); render(); focusLineOf(n, line); let undoTasks = () => {};
+  toast(t('transcript.edit.speakerSet', { count: idx.length, name: esc(whoName(n, who)) }), 'success', 3200, () => undoChanges(n.id, changes, () => undoTasks()));
+  if (alone) undoTasks = askMoveTasks(n, from, who);
   return idx.length;
+}
+/** Người nói cũ vừa hết dòng mà còn việc (#313): có thể là gộp hai người, cũng có thể chỉ là sửa một dòng nhận nhầm. App không đoán, hỏi
+    trước khi chuyển việc. Trả hàm hoàn tác phần việc (chưa chuyển thì không làm gì). */
+function askMoveTasks(n: Note, from: { id: string; name: string }, who: string): () => void {
+  const gone = () => !n.transcript.some(l => l[0] === from.id); const count = gone() ? tasksLeft(n, from) : 0; let undo = () => {};
+  if (!count) return undo;
+  const name = String(whoName(n, who));
+  confirmModal({ title: t('transcript.edit.moveTasksTitle', { name: esc(name) }), text: t('transcript.edit.moveTasksText', { from: esc(from.name), count, name: esc(name) }), okLabel: t('transcript.edit.moveTasksOk', { count }), onOk() {
+    // Hộp còn mở mà người dùng đã Hoàn tác, hay ghi chú đã bị xoá
+    if (noteById(n.id) !== n || !gone()) return;
+    undo = moveTasks(n, [{ from, to: { id: who, name } }], true); touched(n, 1); save(); render();
+    toast(t('transcript.edit.moveTasksDone', { count, name: esc(name) }), 'success', 3200, () => { if (noteById(n.id) !== n) return; undo(); touched(n, 1); save(); render(); announce(t('transcript.edit.undone')); });
+  } });
+  return () => undo();
 }
 /** Người nói mới: id riêng 'u-…' (không trùng spk2, spk3… của tách người nói, transcript/diarize.ts) */
 export function addSpeaker(noteId: string, name: string) {
@@ -191,8 +208,10 @@ export function speakerMenu(noteId: string, i: number, btn: HTMLElement) {
   if (editBlocked(n.id)) { blockedToast(); return; }
   const data = { note: n.id, i: String(i) };
   const ids = noteSpeakers(n);
+  const person = personOf(n, line[0]);
   const items: MenuItem[] = [
-    ...ids.map(id => ({ label: whoName(n, id), checked: id === line[0], action: 't-spk-set', data: { ...data, who: id } })),
+    ...(person ? [{ label: t('person.open', { name: whoName(n, line[0]) }), icon: 'user', action: 'open-person', data: { value: person } }] : []),
+    ...ids.map((id, k) => ({ label: whoName(n, id), checked: id === line[0], action: 't-spk-set', data: { ...data, who: id }, sepBefore: !!person && !k })),
     { label: t('transcript.edit.newSpeaker'), icon: 'plus', action: 't-spk-new', data, dialog: true, sepBefore: true },
     { label: t('transcript.edit.applyRun'), icon: 'user', sub: () => ids.map(id => ({ label: whoName(n, id), icon: 'user', action: 't-spk-run', data: { ...data, who: id } })) },
   ];

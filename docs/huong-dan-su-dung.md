@@ -520,6 +520,19 @@ Mỗi bản tóm tắt rút ra việc cần làm. Màn **Việc cần làm** gom
 
 Trang chủ hiện các việc còn mở ở cột bên phải.
 
+### Trang của một người
+
+Mỗi người trong các cuộc họp của bạn có một trang. Trang này hiện việc còn mở của người đó, quyết định trong các cuộc họp chung và danh sách cuộc họp chung. Mục mới nhất ở trên cùng.
+
+Để mở trang, làm một trong hai cách:
+
+- Trong lời thoại, bấm tên người nói. Sau đó bấm **Mở trang của …**.
+- Nhấn ⌘K rồi gõ tên. Chọn tên ở nhóm **Người**.
+
+Trên trang, tích ô để đánh dấu xong một việc. Ghi chú gốc cũng đổi theo. Để mở cuộc họp, bấm dòng của cuộc họp đó.
+
+Tawny nhận ra một người theo tên, không phân biệt chữ hoa và khoảng trắng thừa. Tên khác dấu là hai người khác nhau: "Thúy" và "Thùy". Tên viết không dấu, ví dụ "Pham Lan", tính cho "Phạm Lan" khi chỉ có một người khớp. "Lan" và "Phạm Lan" là hai người khác nhau. Vì vậy, đặt cùng một tên đầy đủ ở mọi cuộc họp. Nhãn chung như "Người bên kia 1" không có trang. Để người nói có trang, đặt tên cho người đó trước.
+
 ### Việc còn mở từ lần trước
 
 Cuộc họp có thể lặp lại, ví dụ họp tuần. Tawny tìm ghi chú đã tóm tắt gần nhất của cùng cuộc họp. Ghi chú khớp khi cùng sự kiện trong lịch, hoặc cùng tiêu đề và phần lớn người dự trùng nhau.
@@ -694,7 +707,7 @@ Nút **Mẫu** trong ghi chú hiện mẫu và lý do chọn, ví dụ "Mẫu: H
 
 **Màn Ghi chú.** Gõ vào ô "Tìm theo tiêu đề, nội dung, người tham dự…". Để lọc thêm, chọn **Tất cả**, **Chưa tóm tắt**, **Đã tóm tắt** hoặc **Có việc mở**. Cũng có thể lọc theo thư mục ở thanh bên và theo nhãn ở dải chip dưới dải lọc. Ô tìm cũng khớp theo tên nhãn. Ghi chú đã xoá không có trong kết quả. Để tìm chúng, bấm bộ lọc **Thùng rác** trước. Bấm **Xoá bộ lọc** để xem lại tất cả.
 
-**Tìm nhanh.** Ở bất cứ đâu, nhấn ⌘K hoặc bấm **Tìm nhanh** ở thanh bên. Gõ để tìm ghi chú, việc cần làm hoặc lệnh. Ví dụ, gõ "tạo" để thấy lệnh Tạo ghi chú mới. Dùng mũi tên lên, xuống để chọn. Nhấn Enter để mở, Esc để đóng.
+**Tìm nhanh.** Ở bất cứ đâu, nhấn ⌘K hoặc bấm **Tìm nhanh** ở thanh bên. Gõ để tìm ghi chú, người, việc cần làm hoặc lệnh. Ví dụ, gõ "tạo" để thấy lệnh Tạo ghi chú mới. Dùng mũi tên lên, xuống để chọn. Nhấn Enter để mở, Esc để đóng.
 
 ## Phím tắt
 
