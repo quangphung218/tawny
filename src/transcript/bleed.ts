@@ -37,6 +37,9 @@ const EPS = 1e-9;
 const FAINT = 5e-5;
 /** Kênh máy phải lên xuống ít nhất chừng này (phương sai của log năng lượng) mới so được */
 const MIN_VAR = 0.25;
+/** Dải của kênh máy nhỏ hơn chừng này lần cả bước (năng lượng, 40 dB) thì không xét: bộ nén hai kênh để lẫn một chút tiếng của micro
+    vào đó, nên khi kênh máy kêu đều, tiếng của người dùng giống như tiếng lọt */
+const CODEC = 1e-4;
 /** Số bước mỗi bên cùng quyết định một bước là tiếng của ai (khoảng 100 ms) */
 const NEAR = 3;
 /** Kênh máy coi là có tiếng từ năng lượng này (RMS khoảng 0,005) */
@@ -93,6 +96,7 @@ export class Bleed {
   /** Thêm một bước của hai kênh */
   push(mic: Float32Array, sys: Float32Array) {
     const s = bands(sys); let sum = 0; for (const v of s) sum += v;
+    for (let b = 0; b < BANDS; b++) s[b] = Math.max(s[b], sum * CODEC);
     const last = this.sys[this.sys.length - 1];
     if (last) for (let b = 0; b < BANDS; b++) s[b] = Math.max(s[b], last.e[b] * DECAY);
     this.sounded.push(sum > ACTIVE); this.alikeAt.push(undefined);

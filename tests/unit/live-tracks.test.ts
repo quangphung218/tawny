@@ -12,7 +12,7 @@ import { render } from '../../src/router';
 import { OTHER_SPEAKER, speakerOf } from '../../src/transcript/channels';
 import { ensureLine } from '../../src/transcript/window';
 import { barCurLine, speakerMenu, startEdit } from '../../src/transcript/edit';
-import { Bleed } from '../../src/transcript/bleed';
+import { Bleed, trackMutes } from '../../src/transcript/bleed';
 import { LiveSession } from '../../src/transcript/live';
 import { type Segment, Segmenter, type Track } from '../../src/transcript/segmenter';
 import { whisperLines } from '../../src/transcript/whisper';
@@ -86,6 +86,13 @@ describe('tiếng người khác lọt vào micro (không đeo tai nghe)', { tim
     const q = 'Phương án này có làm được trong tuần này không?', r = 'Làm được trong tuần này.';
     expect(await headset([7, 9], [2, 6], r, q)).toEqual({ out: [q, r], dropped: [] });
     const over = await headset([3, 5], [2, 7], r, q); expect(over.dropped).toEqual([]); expect(over.out.sort()).toEqual([r, q].sort());
+  });
+  it('kênh máy kêu đều, bộ nén để lẫn một chút tiếng của micro vào đó: tiếng ngắn của Bạn còn nguyên', async () => {
+    const n = 4 * RATE; const noise = (seed: number) => { let x = seed; return () => ((x = (x * 16807) % 2147483647) / 2147483647) * 2 - 1; }; const a = noise(3), b = noise(5);
+    const tap = (i: number, fade: number) => { const p = i % 8000; return p < 500 ? 1 : Math.exp(-(p - 500) / fade); };
+    const mic = Float32Array.from({ length: n }, (_, i) => 0.4 * a() * tap(i, 250)), sys = Float32Array.from({ length: n }, (_, i) => Math.sin((2 * Math.PI * 440 * i) / RATE) + 0.003 * b() * tap(i, 1500));
+    const m = await trackMutes(i => mic[i], i => sys[i], n);
+    expect(m.echo.found).toBe(false); expect([...mic].some((x, i) => Math.abs(x) > 0.01 && m.me[Math.floor(i / 512)])).toBe(false);
   });
   it('Bleed.maybe: tiếng lọt, giọng khác, kênh máy im, chưa đủ dữ liệu', () => {
     const them = voice(20, [[1, 9]], 2); const run = (mic: Float32Array, sys = them) => { const b = new Bleed(); for (let i = 0; i + 512 <= mic.length; i += 512) b.push(mic.subarray(i, i + 512), sys.subarray(i, i + 512)); return b; };
