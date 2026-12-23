@@ -4,6 +4,7 @@ import { ui } from '../core/state';
 import { fmtBytes, fmtTimer } from '../core/format';
 import { toast } from '../core/toast';
 import { enhance } from '../ai/summary';
+import { moveTasks, onlyHolder } from '../data/people';
 import { personName, whoName } from '../data/query';
 import { noteWritten } from '../data/notes-store';
 import { save, saveResult } from '../data/save';
@@ -36,12 +37,16 @@ function wireSpeakerFields(root: HTMLElement, n) {
 /** Áp tên trong các ô [data-spk] vào n.speakers; tên đổi thì bản tóm tắt từng phần đã nhớ (ai/summary.ts) không còn đúng */
 function applySpeakerNames(n) {
   n.speakers = n.speakers || {}; let changed = false;
+  const before = $$('[data-spk]').map(inp => inp.dataset.spk as string).filter(id => onlyHolder(n, id)).map(id => ({ id, name: String(whoName(n, id)) }));
   $$('[data-spk]').forEach((inp: any) => {
     const v = inp.value.trim(); const id = inp.dataset.spk; const was = n.speakers[id];
     if (v && v !== personName(id)) n.speakers[id] = v; else if (id === OTHER_SPEAKER) n.speakers[id] = OTHER_NAME; else if (!custom(id)) delete n.speakers[id];
     if (n.speakers[id] !== was) changed = true;
   });
-  if (changed) delete n.chunkCache;
+  if (!changed) return;
+  delete n.chunkCache;
+  // Việc ghi theo tên cũ của người nói đi theo tên mới (#313)
+  moveTasks(n, before.map(from => ({ from, to: { id: from.id, name: String(whoName(n, from.id)) } })).filter(m => m.from.name !== m.to.name));
 }
 /** Hộp Người nói (#153): chỉ đổi tên, mở được cả khi ghi chú không còn file ghi âm */
 export function speakersModal(n) {

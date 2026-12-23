@@ -1,0 +1,8 @@
+/* Trang của một người (#313, screens/person.ts): dòng việc và dòng quyết định có tên cuộc họp ở dưới. */
+.person-part + .person-part { margin-top: var(--s8); }
+.person-part .section-title { justify-content: flex-start; margin-bottom: var(--s3); }
+/* Link nằm thẳng cột với chữ của việc: ô tích 26px + khoảng cách của .check */
+.person .person-from { justify-self: start; margin-left: calc(26px + var(--s3)); padding-bottom: 8px; color: var(--ink-2); overflow-wrap: anywhere; border-radius: 4px; }
+.person .person-from:focus-visible { outline: var(--ring); }
+.person .task-row .check { min-height: 0; padding-bottom: 0; }
+.person .person-decision .od-field > .person-text { font-size: inherit; color: var(--ink); }

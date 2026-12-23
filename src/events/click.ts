@@ -44,6 +44,8 @@ import { recoverSave, recovery } from '../recording/recovery';
 import { micTestToggle } from '../recording/sound-test';
 import { openSysAudioAccess, refreshSysPerm, sysSheetGo, useBothSources } from '../recording/sys-perm';
 import { reviewSave, speakersModal, speakersSave } from '../recording/review';
+import { personPath } from '../data/people';
+import { personRows, showMorePerson } from '../screens/person';
 import { addVocab, closeFindBar, findStep, newSpeakerModal, openFindBar, replaceAll, replaceOne, setSpeaker, speakerMenu, startEdit } from '../transcript/edit';
 import { go, render, route } from '../router';
 import { aiKeyVisible, aiTest } from '../screens/ai';
@@ -199,6 +201,7 @@ export function onClick(e) {
     case 't-spk-set': setSpeaker(noteId, +btn.dataset.i, btn.dataset.who); break;
     case 't-spk-run': setSpeaker(noteId, +btn.dataset.i, btn.dataset.who, true); break;
     case 't-spk-new': newSpeakerModal(noteId, +btn.dataset.i); break;
+    case 'open-person': go(personPath(btn.dataset.value)); break;
     case 't-find-open': openFindBar(noteId); break;
     case 't-find-close': closeFindBar(); break;
     case 't-find-prev': findStep(-1); break;
@@ -301,6 +304,12 @@ export function onClick(e) {
       const rows = $$('#view .task-row'); const first = rows[before] && rows[before].querySelector('input');
       if (!$('[data-action="tasks-more"]') && first) first.focus();
       announce(t('events.tasks.shown', { count: rows.length })); break; }
+    case 'person-more': { // Trang của một người (#313). Hết dòng thì nút mất: focus sang dòng đầu vừa thêm
+      const part = btn.dataset.value; const before = personRows(part).length; showMorePerson(part); render();
+      const rows = personRows(part); if (!$$('#view [data-action="person-more"]').some(b => b.dataset.value === part)) rows[before]?.focus();
+      announce(t('person.shown', { count: rows.length })); break; }
+    // Link tới cuộc họp từ một việc hay quyết định: trình duyệt tự đi theo href, ở đây chỉ chọn tab Tóm tắt
+    case 'open-summary': ui.noteTab = 'enhanced'; ui.editorPane = 'notes'; break;
     case 'notes-clear': ui.searchQuery = ''; ui.notesFilter = 'all'; ui.notesFolder = 'all'; ui.notesTag = ''; render(); break;
     case 'ob-policy': obPolicyModal(); break;
     case 'mic-open-privacy': openMicPrivacy(); break;

@@ -7,6 +7,7 @@ import { detectSim } from '../detect';
 import { resolvedTheme, toggleTheme } from '../core/theme';
 import { t } from '../i18n';
 import { openActions, sortedNotes } from '../data/query';
+import { allPeople, personPath } from '../data/people';
 import { foldVi } from '../core/fold';
 import { fmtTimer } from '../core/format';
 import { noteHit, noteMatches, searchQuery, snippetParts } from '../data/search';
@@ -36,6 +37,9 @@ export function paletteItems(q: string) {
         run: () => go('note/' + n.id + (sq ? '?q=' + encodeURIComponent(sq.text) : '')) }; });
   const tasks = openActions().filter(x => has(x.action.text + ' ' + x.note.title)).slice(0, ql ? 5 : 3)
     .map(x => ({ group: t('overlays.palette.groupTasks'), icon: 'tasks', title: x.action.text, sub: x.note.title, run: () => { ui.noteTab = 'enhanced'; go('note/' + x.note.id); } }));
+  // Người (#313) đứng sau ghi chú: Enter vẫn mở ghi chú khớp đầu tiên
+  const people = (sq ? allPeople() : []).filter(p => has(p.names.join(' '))).slice(0, 4)
+    .map(p => ({ group: t('person.group'), icon: 'user', title: p.name, sub: t('person.count', { count: p.meetings }), run: () => go(personPath(p.key)) }));
   const cmds = ([
     rec.active ? ['stop', t('overlays.palette.stopRec'), '', recStop] : ['mic', t('overlays.palette.recNow'), '', recNow],
     ['plus', t('overlays.palette.newNote'), 'N', () => go('new')],
@@ -54,7 +58,7 @@ export function paletteItems(q: string) {
   if (!ql) return [...cmds.slice(0, 4), ...notes, ...tasks];
   // #188: một ô cho cả tìm và hỏi. Có ghi chú thì luôn có hàng "Hỏi Tawny: …"; chữ trông như câu hỏi (hay không khớp gì) thì hàng này
   // lên đầu nên Enter là hỏi, không thì đứng cuối để Enter vẫn mở ghi chú khớp đầu tiên.
-  const found = [...notes, ...tasks, ...cmds];
+  const found = [...notes, ...people, ...tasks, ...cmds];
   if (!state.notes.length) return found;
   const text = q.trim();
   const ask = { group: t('overlays.palette.groupAsk'), icon: 'chat', title: t('overlays.palette.ask', { q: text }), sub: t('overlays.palette.askSub'), ask: true,

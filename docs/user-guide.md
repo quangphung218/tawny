@@ -469,6 +469,19 @@ Each summary extracts action items. The **Action items** screen collects them by
 
 To add an item, click **Add item** in the Summary tab. Home shows open items on the right.
 
+### See the page of one person
+
+Each person in your meetings has a page. The page shows the open action items of this person, the decisions from your shared meetings, and the list of these meetings. The newest is first.
+
+To open the page, do one of these steps:
+
+- In a transcript, click the speaker name. Then click **Open …’s page**.
+- Press ⌘K and type the name. Select the name under **People**.
+
+On the page, tick an item to complete it. The meeting note changes too. To open a meeting, click its row.
+
+Tawny identifies a person by name. It ignores accents, capital letters, and extra spaces. "Lan" and "Phạm Lan" are two different people. Thus, use the same full name in each meeting. Labels such as "Other side 1" have no page. To give a speaker a page, name the speaker first.
+
 ### Open items from the last meeting
 
 A meeting can repeat, for example a weekly sync. Tawny finds the last summarised note of the same meeting. A note matches when it comes from the same calendar event, or when it has the same title and most of the same attendees.
@@ -625,7 +638,7 @@ The **Template** button in the note shows the template and the reason for the ch
 
 The **Notes** screen searches titles, content, participants, and tags. Its filters are All, Not summarised, Summarised, Has open items, folder, and tag. The search does not include deleted notes. To search them, click the **Trash** filter first.
 
-To open Quick find, press ⌘K or click **Quick find** in the sidebar. Quick find shows notes, action items, and commands. Use the arrow keys to move, Enter to open, and Esc to close.
+To open Quick find, press ⌘K or click **Quick find** in the sidebar. Quick find shows notes, people, action items, and commands. Use the arrow keys to move, Enter to open, and Esc to close.
 
 ## Keyboard shortcuts
 
