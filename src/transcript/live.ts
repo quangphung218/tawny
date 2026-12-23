@@ -47,6 +47,8 @@ export class LiveSession {
   /** Dừng ghi: đóng đoạn cuối, chờ chép hết hàng đợi (tối đa timeoutMs). Quá giờ thì huỷ và coi như lỗi. */
   async finish(timeoutMs = 60_000): Promise<LiveResult> {
     this.closing = true;
+    // Đã lỗi trước đó: không còn gì chạy để báo xong, chờ ở dưới sẽ hết cả timeoutMs
+    if (!this.ok) return { ok: false, lines: this.lines };
     const s = this.seg.flush(); if (s) this.queue.push(s);
     this.pump();
     if (this.busy || this.queue.length) {
