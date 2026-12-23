@@ -62,9 +62,32 @@ describe('chép cả file hai kênh', { timeout: 60_000 }, () => {
     state.settings.language = 'auto'; await run();
     expect(said('me')).toEqual([...words('v', 2, 12), ...words('v', 40, 50)]); expect(said(OTHER_SPEAKER)).toEqual([...words('e', 14, 34), ...words('e', 44, 60)]); expect(ordered()).toBe(true);
     expect([trackLang(n, 'me'), trackLang(n, 'them')]).toEqual(['vi', 'en']); expect(n.whisper).toMatchObject({ lang: 'vi', auto: true });
-    expect(sent.filter(s => s.name === 'tawny-lang.wav').map(s => s.lang)).toEqual(['auto', 'auto']); expect(new Set(chunks().map(s => s.lang))).toEqual(new Set(['vi', 'en']));
+    expect(sent.some(s => s.name === 'tawny-lang.wav')).toBe(false);
     // Lần sau dùng lại ngôn ngữ đã khoá, không dò lại
     sent = []; await run({ redo: true }); expect(sent.some(s => s.lang === 'auto')).toBe(false);
+  });
+  /** Server thật: đoạn không có lời thì segments rỗng, ngôn ngữ và xác suất là của request trước (last) */
+  const stale = (last: 'vi' | 'en', wrongFirst = false) => { const real = fetch; let first = true; vi.stubGlobal('fetch', async (u: string, o: any) => { const d = await (await real(u, o)).json(); const auto = o.body.get('language') === 'auto';
+    if (!d.segments.length) return new Response(JSON.stringify({ ...d, language: auto ? last : d.language, language_probabilities: { vi: last === 'vi' ? 0.98 : 0.01, en: last === 'en' ? 0.98 : 0.01 } }), { status: 200 });
+    if (wrongFirst && auto && first && d.segments[0].text.includes('v')) { first = false; d.language = 'en'; d.language_probabilities = { vi: 0.4, en: 0.5 }; d.segments = [{ start: 2, end: 12, text: ' wrong' }]; }
+    return new Response(JSON.stringify(d), { status: 200 }); }); };
+  /** Tiếng gõ phím của Bạn: có tiếng (hasSound) nhưng server không nghe ra lời */
+  const keys = (from: number, to: number) => { const a = voice(LEN, [[from, to]], 7); return a; };
+  it('Tự nhận, 30 giây đầu của Bạn chỉ có tiếng gõ phím: Bạn vẫn được nhận ra là tiếng Việt', async () => {
+    const me = voice(LEN, [[40, 50]], 1); mic = mix(keys(1, 28), me); voices[0].ref = me; stale('en'); state.settings.language = 'auto'; await run();
+    expect(said('me')).toEqual(words('v', 40, 50)); expect([trackLang(n, 'me'), trackLang(n, 'them')]).toEqual(['vi', 'en']); expect(n.whisper.lang).toBe('vi');
+  });
+  it('Tự nhận, Bạn không nói câu nào: Bạn không bị khoá, ngôn ngữ ghi chú là của người khác', async () => {
+    mic = keys(1, 70); stale('en'); real.e = 'vi'; state.settings.language = 'auto'; await run();
+    expect([trackLang(n, 'me'), trackLang(n, 'them')]).toEqual(['auto', 'vi']); expect(n.whisper.lang).toBe('vi');
+  });
+  it('Tự nhận, đoạn đầu server nghe nhầm thứ tiếng: đoạn đó được chép lại bằng ngôn ngữ nghe được ở cả track', async () => {
+    stale('en', true); state.settings.language = 'auto'; await run();
+    expect(said('me')).toEqual([...words('v', 2, 12), ...words('v', 40, 50)]); expect(trackLang(n, 'me')).toBe('vi'); expect(chunks().filter(s => s.lang === 'vi')).toHaveLength(1);
+  });
+  it('ghi chú cũ đã khoá ngôn ngữ ở n.whisper, chưa có trackLang: Tạo lại lời thoại dùng ngôn ngữ đó, cả các lần sau', async () => {
+    state.settings.language = 'auto'; real = { v: 'en', e: 'en' }; n.whisper = { at: 1, lang: 'vi', auto: true, chosen: true };
+    for (let i = 0; i < 2; i++) { sent = []; await run(); expect(new Set(sent.map(s => s.lang))).toEqual(new Set(['vi'])); expect(n.whisper).toMatchObject({ lang: 'vi', auto: true }); }
   });
   it('cuộc họp có ngôn ngữ: cả hai track dùng ngôn ngữ đó, không dò; phần một track im không được gửi', async () => {
     await run(); expect(new Set(sent.map(s => s.lang))).toEqual(new Set(['vi']));

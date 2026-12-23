@@ -106,7 +106,7 @@ describe('tiếng người khác lọt vào micro (không đeo tai nghe)', { tim
 describe('ngôn ngữ của từng track', () => {
   const seg = (track: Track | undefined, start: number, seconds: number): Segment => ({ track, start, pcm: new Float32Array(seconds * RATE) });
   /** Server giả: nghe ra `real` khi gửi 'auto', còn lại dùng ngôn ngữ được gửi */
-  const server = (real: string, probs = { vi: real === 'vi' ? 0.9 : 0.05, en: real === 'en' ? 0.9 : 0.05 }) => { const langs: string[] = []; return { langs, send: async (lang: string) => { langs.push(lang); return { language: lang === 'auto' ? real : lang, language_probabilities: probs }; } }; };
+  const server = (real: string, probs = { vi: real === 'vi' ? 0.9 : 0.05, en: real === 'en' ? 0.9 : 0.05 }) => { const langs: string[] = []; return { langs, send: async (lang: string) => { langs.push(lang); return { language: lang === 'auto' ? real : lang, language_probabilities: probs, segments: [{ start: 0, end: 1, text: ' lời' }] }; } }; };
   let n: any;
   beforeEach(() => { mem.clear(); mountApp(); replaceState(fresh()); state.settings.onboarded = true; state.settings.languageFollowsUi = false; state.settings.language = 'auto'; n = blankNote('Họp'); n.audio = { channels: 'mic+system' }; });
   const langs = () => new LiveLangs({ lang: (t, at) => trackLang(n, t!, at), lock: (t, l) => lockTrackLang(n, t, l) });
@@ -129,6 +129,13 @@ describe('ngôn ngữ của từng track', () => {
     const odd = server('vi'); const data = await l.ask(seg('them', 11, 1), odd.send);
     expect(odd.langs).toEqual(['auto', 'en']); expect(data.language).toBe('en');
     expect(l.guess('them', 'auto')).toBe('en'); expect(l.guess('me', 'auto')).toBe('auto');
+  });
+  it('Bạn chỉ gõ phím: server trả segments rỗng kèm xác suất của người khác, không tính và không khoá', async () => {
+    const l = langs(); const sentLangs: string[] = []; const typing = async (lang: string) => { sentLangs.push(lang); return { language: 'en', language_probabilities: { vi: 0.01, en: 0.98 }, segments: [] }; };
+    for (let i = 0; i < 6; i++) await l.ask(seg('me', i * 10, 9), typing);
+    expect(sentLangs).toEqual(Array(6).fill('auto')); expect(l.guess('me', 'auto')).toBe('auto'); expect(trackLang(n, 'me')).toBe('auto');
+    await l.ask(seg('me', 60, 8), server('vi').send); l.close(); expect(trackLang(n, 'me')).toBe('vi'); expect(l.wrong).toBe(false);
+    const quiet = langs(); await quiet.ask(seg('them', 0, 40), typing); quiet.close(); expect(trackLang(n, 'them')).toBe('auto');
   });
   it('đoạn đầu chép bằng ngôn ngữ khác ngôn ngữ đã khoá: báo cần chép lại cả file', async () => {
     const l = langs(); await l.ask(seg('them', 0, 2), server('vi').send); await l.ask(seg('them', 3, 15), server('en').send); l.close();

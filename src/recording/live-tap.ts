@@ -41,6 +41,8 @@ export class LiveLangs {
   async ask(s: Segment, send: (lang: string) => Promise<any>): Promise<any> {
     const lang = this.sink.lang(s.track, s.start); const track = s.track;
     let data = await send(lang); if (lang !== 'auto' || !track) return data;
+    // Không có lời (tiếng gõ phím): xác suất trong phản hồi là của request trước, có thể của track kia
+    if (!data?.segments?.length) return data;
     const v = this.votes.get(track) || new LangVote(); this.votes.set(track, v);
     v.add(data, s.pcm.length / SEG_RATE - (s.overlap || 0));
     const pick = v.pick; if (langCode(data?.language) !== pick) data = await send(pick);
