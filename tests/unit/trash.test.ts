@@ -17,6 +17,7 @@ import { allTags } from '../../src/data/tags';
 import { daysLeft, expired, putInTrash, trashed } from '../../src/data/trash';
 import type { Note, TrashedNote } from '../../src/data/types';
 import { onClick } from '../../src/events/click';
+import { onContentClick } from '../../src/events/content';
 import { onInput } from '../../src/events/forms';
 import { onShortcutKey, onTranscriptKey } from '../../src/events/keys';
 import { deleteNote, purgeTrash } from '../../src/events/trash';
@@ -135,6 +136,58 @@ describe('xoá, Hoàn tác, Khôi phục', () => {
     const n = full(); bin(n); const btn = $('#toast-root [data-toast-undo]')!;
     gone(n); await tick(10); btn.click(); await tick(10);
     expect(state.notes.some(x => x.id === n.id)).toBe(false); expect(trashed().some(x => x.id === n.id)).toBe(false);
+  });
+});
+
+describe('thông báo Hoàn tác, lời báo, focus, thanh bên', () => {
+  const said = async () => { await tick(60); return $('#sr-live')!.textContent; };
+  const undos = () => $$('#toast-root [data-toast-undo]').length;
+  beforeEach(() => { if (!$('#sr-live')) document.body.insertAdjacentHTML('beforeend', '<div id="sr-live"></div>'); });
+
+  it.each([
+    ['Xoá ngay', 1, (n: Note) => { click('trash-delete', { note: n.id }); confirmOk(); }],
+    ['Khôi phục', 1, (n: Note) => click('trash-restore', { note: n.id })],
+    ['Dọn thùng rác', 0, () => { click('trash-empty'); confirmOk(); }],
+  ])('%s: gỡ thông báo Hoàn tác của ghi chú đó, giữ thông báo của ghi chú khác', (_name, left, act) => {
+    const a = full('A'); const b = full('B'); full('C'); bin(a); bin(b); expect(undos()).toBe(2);
+    act(a); expect(undos()).toBe(left);
+    if (left) { undo(); expect(state.notes).toContain(b); }
+  });
+
+  it('trình đọc màn hình: báo tên đúng chữ, báo cả khi xoá hẳn', async () => {
+    const a = full('R&D <1>'); const b = full('Q&A'); const c = full('C'); full('D'); bin(a); bin(b); bin(c); ui.notesFilter = 'trash'; open('notes');
+    click('trash-restore', { note: a.id }); expect(await said()).toBe('Restored: R&D <1>');
+    click('trash-delete', { note: b.id }); confirmOk(); expect(await said()).toBe('Deleted: Q&A');
+    click('trash-empty'); confirmOk(); expect(await said()).toBe('Trash emptied');
+  });
+
+  it.each(['trash-empty', 'trash-delete', 'trash-restore'])('%s làm thùng rác trống: focus ở bộ lọc đang chọn, không sang chip nhãn', async action => {
+    const n = full('A'); full('B', { tags: ['sales', 'demo'] }); bin(n); ui.notesFilter = 'trash'; open('notes');
+    $(`#view [data-action="${action}"]`)!.focus(); click(action); if (action !== 'trash-restore') confirmOk(); await tick();
+    expect($$('#view [data-action="notes-tag"]').length).toBeGreaterThan(0);
+    const at = document.activeElement as HTMLElement; expect([at.dataset.action, at.dataset.value, at.getAttribute('aria-pressed')]).toEqual(['notes-filter', 'all', 'true']);
+  });
+
+  it('đang lọc theo thư mục rồi mở Thùng rác: thanh bên không tô thư mục đó; về Tất cả thì tô lại', () => {
+    const f = createFolder('Sản phẩm'); bin(full('A')); full('B', { folder: f.id }); ui.notesFolder = f.id; open('notes');
+    const lit = () => [...new Set($$('.folder-item[aria-current]').map(x => x.dataset.folder))]; expect(lit()).toEqual([f.id]);
+    click('notes-filter', { value: 'trash' }); expect(lit()).toEqual([]);
+    click('notes-filter', { value: 'all' }); expect(lit()).toEqual([f.id]);
+  });
+});
+
+describe('Cài đặt: chỉ ghi chú trong thùng rác có file', () => {
+  const button = (action: string) => $(`#view [data-action="${action}"]`)!;
+  it('Xoá hết file ghi âm: nút bấm được, ghi chú trong thùng rác không còn trỏ tới file', async () => {
+    const n = full(); bin(n); expect(state.notes).toEqual([]); open('settings'); expect(button('clear-audio-all').getAttribute('aria-disabled')).toBeNull();
+    click('clear-audio-all'); confirmOk(); await tick();
+    expect(n.audio).toBeFalsy(); expect(db.size).toBe(0); expect(button('clear-audio-all').getAttribute('aria-disabled')).toBe('true');
+  });
+  it('Xoá hết ảnh: ghi chú trong thùng rác không còn trỏ tới ảnh chụp', async () => {
+    vi.spyOn(MediaDB, 'clear').mockImplementation(async () => { images.clear(); });
+    const n = full(); expect(n.shots).toHaveLength(1); bin(n); open('settings');
+    onContentClick({ target: button('media-clear') } as any); confirmOk(); await tick();
+    expect(n.shots).toBeUndefined(); expect(images.size).toBe(0);
   });
 });
 

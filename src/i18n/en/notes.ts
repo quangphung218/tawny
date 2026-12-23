@@ -43,6 +43,8 @@ export default {
   'trash.restore': 'Restore',
   'trash.restoreLabel': 'Restore: {title}',
   'trash.restored': 'Restored: {title}',
+  'trash.deleted': 'Deleted: {title}',
+  'trash.emptied': 'Trash emptied',
   'trash.deleteNow': 'Delete now',
   'trash.deleteLabel': 'Delete now: {title}',
   'trash.empty': 'Empty trash',

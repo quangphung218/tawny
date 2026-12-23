@@ -138,6 +138,17 @@ test('bàn phím: Khôi phục bằng Enter thì focus sang nút của dòng k�
   await page.keyboard.press(process.platform === 'darwin' ? 'Meta+z' : 'Control+z'); await expect(page).toHaveURL(new RegExp(NOTE + '$'));
 });
 
+for (const size of ['default', 'small'] as const) test(`bàn phím ${size}: Dọn thùng rác xong focus ở bộ lọc Tất cả, Enter lần nữa không lọc theo nhãn`, async ({ page }) => {
+  await open(page, '#/notes', { size }); await chip(page).click(); await expect(rows(page)).toHaveCount(3);
+  await page.locator('#view [data-action="trash-empty"]').focus(); await page.keyboard.press('Enter');
+  await page.locator('#modal-root [data-action="confirm-ok"]').focus(); await page.keyboard.press('Enter');
+  await expect(page.locator('#modal-root .modal')).toHaveCount(0); await expect(page.locator('#sr-live')).toHaveText('Trash emptied');
+  await expect(page.locator('#view [data-action="notes-tag"]').first()).toBeAttached(); // nhãn đứng kề, node có thể bị dùng lại
+  const all = page.locator('#view [data-action="notes-filter"][data-value="all"]'); await expect(all).toBeFocused();
+  const count = await page.locator('#view .note-row').count(); await page.keyboard.press('Enter');
+  await expect(all).toHaveAttribute('aria-pressed', 'true'); await expect(page.locator('#view .note-row')).toHaveCount(count);
+});
+
 test('trang đọc: đổi tab, xem lời thoại, không gõ được chữ nào; quay lại Thùng rác', async ({ page }) => {
   await open(page, '#/trash/bin-long'); const was = (await store(page)).trash.find((n: any) => n.id === 'bin-long');
   for (const v of ['mine', 'enhanced', 'analysis']) {

@@ -1,6 +1,6 @@
 import { forgetDeleted, rememberDeleted } from '../calendar/sync';
 import { announce } from '../core/announce';
-import { $$, esc } from '../core/dom';
+import { $, $$, esc } from '../core/dom';
 import { rec, state, ui } from '../core/state';
 import { toast } from '../core/toast';
 import { scrubStorage } from '../data/compact';
@@ -47,8 +47,10 @@ function moveToTrash(n: Note, reminders: boolean) {
   if (ui.notesFilter === 'trash') ui.notesFilter = 'all';
   ui.viewVer = { ...(ui.viewVer || {}), [n.id]: null };
   save(); go('notes'); if (route().name === 'notes') render();
-  toast(t('events.deleteNote.done'), 'info', 5000, () => { const back = restoreNote(n as TrashedNote, at); if (back && route().name === 'notes') go('note/' + back.id); });
+  undoToasts.set(n, toast(t('events.deleteNote.done'), 'info', 5000, () => { const back = restoreNote(n as TrashedNote, at); if (back && route().name === 'notes') go('note/' + back.id); }));
 }
+/** Hàm gỡ thông báo Hoàn tác của từng ghi chú. Ghi chú đã khôi phục hay xoá hẳn thì gỡ, vì nút Hoàn tác không còn tác dụng */
+const undoToasts = new WeakMap<Note, () => void>();
 /** Việc đang chạy cho ghi chú (chép lời, tách người nói, tóm tắt): dừng. Việc không dừng được thì tự bỏ kết quả khi ghi chú không còn ở
     danh sách chính. */
 function stopWork(id: string) {
@@ -59,7 +61,7 @@ function stopWork(id: string) {
 function restoreNote(n: TrashedNote, index = 0): Note | null {
   if (!trashed().includes(n)) return null;
   const { id, unreminded } = n; delete n.unreminded;
-  const back = takeFromTrash(n, index); forgetDeleted(id);
+  const back = takeFromTrash(n, index); forgetDeleted(id); undoToasts.get(n)?.();
   // Lúc xoá đã chọn xoá lời nhắc: tạo lại như khi hoàn tác xoá một việc
   if (unreminded) relinkNote(back);
   save();
@@ -70,7 +72,7 @@ function restoreNote(n: TrashedNote, index = 0): Note | null {
 }
 /** Xoá hẳn: ghi chú, rồi file ghi âm và ảnh khi ghi chú đã rời khỏi đĩa, rồi viết lại Local Storage (#136) */
 function dropForever(gone: TrashedNote[]) {
-  dropFromTrash(gone);
+  dropFromTrash(gone); gone.forEach(n => undoToasts.get(n)?.());
   save(); void scrubStorage();
   whenSaved(() => { gone.forEach(dropGoneAudio); void gcMedia(); });
 }
@@ -79,10 +81,11 @@ function refresh() {
   const r = route();
   if (r.name === 'trash' && !trashedById(r.arg.split('?')[0])) { ui.notesFilter = 'trash'; go('notes'); } else if (r.name === 'notes' || r.name === 'trash') render();
 }
-/** Nút vừa bấm mất theo dòng: focus nút cùng loại của dòng giờ ở vị trí đó */
+/** Nút vừa bấm mất theo dòng: focus nút cùng loại của dòng giờ ở vị trí đó. Thùng rác trống thì focus bộ lọc đang chọn. Luôn đặt lại focus:
+    lần vẽ lại có thể đã dùng node của nút vừa bấm cho chip nhãn, và focus đi theo node. */
 function focusRow(i: number, action: string) {
-  const at = document.activeElement; if (at && at !== document.body && at.id !== 'view') return;
-  const all = rowButtons(action); (all[i] || all[all.length - 1])?.focus();
+  if (route().name !== 'notes') return;
+  const all = rowButtons(action); (all[i] || all[all.length - 1] || $('#view [data-action="notes-filter"].is-active') as HTMLElement | null)?.focus();
 }
 const rowButtons = (action: string) => ($$('.trash-row:not(.is-row-leaving) .trash-acts > .btn') as HTMLElement[]).filter(b => b.dataset.action === action);
 
@@ -92,18 +95,18 @@ export function onTrashClick(btn: HTMLElement) {
   if (a === 'trash-empty') {
     const all = [...trashed()]; if (!all.length) return;
     // Chỉ xoá các ghi chú đã đếm trong câu hỏi
-    confirmModal({ title: t('notes.trash.emptyTitle'), text: t('notes.trash.emptyText', { count: all.length }), okLabel: t('notes.trash.empty'), danger: true, onOk() { dropForever(all); refresh(); } });
+    confirmModal({ title: t('notes.trash.emptyTitle'), text: t('notes.trash.emptyText', { count: all.length }), okLabel: t('notes.trash.empty'), danger: true, onOk() { dropForever(all); refresh(); focusRow(0, a); announce(t('notes.trash.emptied')); } });
     return;
   }
   if (!n) return;
   const i = rowButtons(a).indexOf(btn);
   if (a === 'trash-restore') {
     const title = n.title; const back = restoreNote(n); if (!back) return;
-    if (route().name === 'notes') focusRow(i, a);
-    announce(t('notes.trash.restored', { title: esc(title) }));
+    focusRow(i, a);
+    announce(t('notes.trash.restored', { title }));
     return;
   }
-  confirmModal({ title: t('notes.trash.deleteTitle'), text: t('notes.trash.deleteText', { title: esc(n.title) }), okLabel: t('notes.trash.deleteNow'), danger: true, onOk() { dropForever([n]); refresh(); if (route().name === 'notes') focusRow(i, a); } });
+  confirmModal({ title: t('notes.trash.deleteTitle'), text: t('notes.trash.deleteText', { title: esc(n.title) }), okLabel: t('notes.trash.deleteNow'), danger: true, onOk() { dropForever([n]); refresh(); focusRow(i, a); announce(t('notes.trash.deleted', { title: n.title })); } });
 }
 
 /** Xoá hẳn ghi chú đã ở thùng rác đủ 30 ngày: lúc mở app và mỗi giờ. Dữ liệu chưa đọc được thì save() bị chặn, chưa xoá gì */

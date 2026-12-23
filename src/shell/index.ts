@@ -3,6 +3,7 @@ import { fmtTimer } from '../core/format';
 import { morph } from '../core/morph';
 import { rec, state, ui } from '../core/state';
 import { inToday, noteById, openActionCount } from '../data/query';
+import { trashed } from '../data/trash';
 import { proc } from '../processing';
 import { route } from '../router';
 import { folderSectionHtml } from '../screens/folders';
@@ -34,7 +35,7 @@ export function sidebarHtml() {
       <a class="nav-item" href="#/notes" ${cur('notes')}>${icon('notes')}<span>${t('shell.nav.notes')}</span><span class="nav-count">${state.notes.length}</span></a>
       <a class="nav-item" href="#/tasks" ${cur('tasks')}>${icon('tasks')}<span>${t('shell.nav.tasks')}</span>${openCount ? `<span class="nav-count">${openCount}</span>` : ''}</a>
     </nav>
-    ${folderSectionHtml(r.name === 'notes')}
+    ${folderSectionHtml(r.name === 'notes' && !(ui.notesFilter === 'trash' && trashed().length))}
     <div class="side-foot">
       <a class="nav-item side-settings" href="#/settings" ${cur('settings')}>${icon('settings')}<span class="od-fill">${t('shell.nav.settings')}</span><span aria-hidden="true">${avatar('me')}</span></a>
     </div>`;

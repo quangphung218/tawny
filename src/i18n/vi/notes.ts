@@ -45,6 +45,8 @@ const vi: AreaShape<'notes'> = {
   'trash.restore': 'Khôi phục',
   'trash.restoreLabel': 'Khôi phục: {title}',
   'trash.restored': 'Đã khôi phục: {title}',
+  'trash.deleted': 'Đã xoá: {title}',
+  'trash.emptied': 'Đã dọn thùng rác',
   'trash.deleteNow': 'Xoá ngay',
   'trash.deleteLabel': 'Xoá ngay: {title}',
   'trash.empty': 'Dọn thùng rác',
