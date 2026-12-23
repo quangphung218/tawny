@@ -278,7 +278,7 @@ Với model lớn, một request có thể lâu hơn lời nói (#330). Khi đó
 4. Khi dừng ghi, lời thoại trực tiếp dùng được ngay. `whisperQueue.redo` nhớ rằng app còn phải chép lại cả file bằng model đang chọn.
 5. App chép lại cả file, rồi tóm tắt. Nếu app tắt giữa chừng, lần mở sau app chép tiếp. Nếu chép lại không thành, app dùng lời thoại trực tiếp. Khi đó app giữ file ghi âm, kể cả khi người dùng đã chọn **Chỉ giữ lời thoại**.
 
-Khi chép lại, app giữ mọi dòng người dùng đã sửa, đã đổi người nói hay đang mở ô sửa. App không chép lại phần âm thanh của các dòng đó. Dòng đã xoá không trở lại (`tGone`). Nếu chép lại bị lỗi, bị huỷ hay không ra dòng nào, app giữ lời thoại trực tiếp rồi làm tiếp các bước sau.
+Khi chép lại, app chia file thành các đoạn tối đa 30 giây. Đoạn nào có dòng người dùng đã sửa, đã đổi người nói, đang mở ô sửa hay đã xoá (`tGone`) thì app giữ nguyên lời thoại trực tiếp của cả đoạn đó (`liveChunks`). App không cắt âm thanh theo mốc của dòng đã sửa, vì whisper bỏ mất chữ khi âm thanh bị cắt giữa câu. Dòng nằm trên ranh giới của hai đoạn thì app giữ cả hai đoạn. Nếu chép lại bị lỗi, bị huỷ hay không ra dòng nào, app giữ lời thoại trực tiếp rồi làm tiếp các bước sau.
 
 ## Model whisper tải thêm
 

@@ -53,14 +53,6 @@ export function whisperLines(data, energy?: ChannelEnergy | null, prev?: Transcr
   return lines;
 }
 
-/** Lời thoại chép lại cả file, giữ các dòng `kept` người dùng đã sửa trong lúc ghi (#330). Dòng mới có điểm giữa nằm trong khoảng
-    `held` (giây: dòng được giữ và dòng đã xoá) thì bỏ. Kết quả xếp theo mốc bắt đầu. */
-export function keepLines(lines: TranscriptLine[], kept: TranscriptLine[], held: [number, number][]): TranscriptLine[] {
-  if (!held.length && !kept.length) return lines;
-  const free = lines.filter(l => { const mid = ((l[2] ?? 0) + (l[3] ?? l[2] ?? 0)) / 2; return !held.some(([a, b]) => mid >= a && mid <= b); });
-  return [...free, ...kept].sort((a, b) => (a[2] ?? 0) - (b[2] ?? 0));
-}
-
 /* ---------- Chữ lặp ở chỗ cắt không có khoảng nghỉ (#330) ---------- */
 const bare = (w: string) => w.normalize('NFC').toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '');
 /** Số chữ đầu đoạn sau được so với cuối đoạn trước, và số chữ đầu có thể nghe sai vì đoạn bắt đầu giữa chữ */
@@ -70,7 +62,7 @@ const SEAM_WORDS = 8, SEAM_SKIP = 2;
     một chữ thì phải đúng cả dấu ("nay" và "này" là hai chữ khác nhau).
     held: chữ cuối đoạn trước mà dropClipped đã bỏ. Đoạn này không nghe lại đoạn trước chỗ nào thì chữ đó chưa có ở đâu khác:
     back là true, nơi gọi đưa nó trở lại. Nghe lại được thì dòng đầu bắt đầu từ mốc của chữ đó (heldAt, giây trong đoạn này), không
-    từ chỗ cắt: khoảng của dòng phải chứa đúng âm thanh của chữ trong dòng, vì chép lại cả file bỏ qua khoảng của dòng đã sửa. */
+    từ chỗ cắt: khoảng của dòng phải chứa đúng âm thanh của chữ trong dòng, vì chép lại cả file chọn đoạn giữ lại theo khoảng đó (liveChunks). */
 export function dropOverlap(lines: TranscriptLine[], prev: string, overlap: number, held = '', heldAt = overlap): { lines: TranscriptLine[]; back: boolean } {
   const words = lines.flatMap((l, i) => l[1].split(/\s+/).filter(Boolean).map(w => ({ i, w, key: bare(w) })));
   let drop = repeated(words, prev); const back = !!held && !drop;

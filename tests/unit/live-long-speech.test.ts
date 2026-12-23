@@ -3,8 +3,8 @@ import { describe, expect, it } from 'vitest';
 import type { TranscriptLine } from '../../src/data/types';
 import { JOIN_MAX_S, LiveSession, mergeTurns } from '../../src/transcript/live';
 import { HOP, joinSegments, MAX_HOPS, type Segment, Segmenter, SEG_RATE, SOFT_HOPS } from '../../src/transcript/segmenter';
-import { dropClipped, dropOverlap, keepLines, whisperLines } from '../../src/transcript/whisper-lines';
-import { skipRanges } from '../../src/transcript/whisper-chunks';
+import { dropClipped, dropOverlap, whisperLines } from '../../src/transcript/whisper-lines';
+import { liveChunks, liveLines } from '../../src/transcript/whisper-chunks';
 
 /* #330: nói liền mạch thì cắt ở khoảng nghỉ ngắn, không có khoảng nghỉ thì cắt ở chỗ nhỏ tiếng nhất; không mất chữ, không lặp chữ. */
 const at = (sec: number) => Math.round(sec * SEG_RATE);
@@ -237,15 +237,23 @@ describe('LiveSession: nói liền mạch', () => {
 });
 
 describe('chép lại cả file mà giữ chỗ người dùng đã sửa', () => {
-  it('skipRanges: bỏ phần âm thanh của dòng đã sửa, mẩu ngắn hơn 0,3 giây cũng bỏ', () => {
-    const s = (a: number, b: number) => ({ from: at(a), to: at(b) });
-    expect(skipRanges([s(0, 30), s(30, 50)], [[10, 14], [28, 31]])).toEqual([s(0, 10), s(14, 28), s(31, 50)]);
-    expect(skipRanges([s(0, 10)], [[0.1, 9.9]])).toEqual([]);
-    expect(skipRanges([s(0, 10)], [[3, 3]])).toEqual([s(0, 10)]);
+  const c = (a: number, b: number, live?: true) => ({ from: at(a), to: at(b), ...(live ? { live } : {}) });
+  const file = [c(0, 30), c(30, 58), c(58, 80)]; const line = (a: number, b: number): TranscriptLine => ['me', 'x', a, b];
+  it('không sửa gì: các đoạn y nguyên', () => { expect(liveChunks(file, [line(0, 80)], [])).toBe(file); });
+  it('giữ cả đoạn có dòng đã sửa, không cắt âm thanh theo mốc của dòng', () => {
+    expect(liveChunks(file, [line(10, 14)], [[10, 14]])).toEqual([c(0, 30, true), c(30, 58), c(58, 80)]);
+    expect(liveChunks(file, [], [[29.9, 40]])).toEqual([c(0, 30), c(30, 58, true), c(58, 80)]);
+    expect(liveChunks(file, [], [[3, 3]])).toEqual([c(0, 30, true), c(30, 58), c(58, 80)]);
+    expect(liveChunks(file, [], [[90, 92]])).toEqual([c(0, 30), c(30, 58), c(58, 80, true)]);
   });
-  it('keepLines: dòng đã sửa vào đúng chỗ, dòng mới chồng lên nó hay lên phần đã xoá thì bỏ', () => {
-    const kept: TranscriptLine[] = [['me', 'Đã sửa', 5, 8, 1]];
-    expect(keepLines([['me', 'A', 0, 4], ['me', 'cũ', 5, 7], ['me', 'B', 9, 12], ['me', 'đã xoá', 13, 14]], kept, [[5, 8], [13, 14]])).toEqual([['me', 'A', 0, 4], kept[0], ['me', 'B', 9, 12]]);
-    const all: TranscriptLine[] = [['me', 'A', 0, 4]]; expect(keepLines(all, [], [])).toBe(all);
+  it('dòng nằm trên ranh giới kéo đoạn bên kia vào, nối tiếp nhau', () => {
+    expect(liveChunks(file, [line(28, 32), line(56, 60)], [[5, 6]])).toEqual([c(0, 30, true), c(30, 58, true), c(58, 80, true)]);
+    expect(liveChunks(file, [line(28, 30.2), line(56, 60)], [[5, 6]])).toEqual([c(0, 30, true), c(30, 58), c(58, 80)]);
+  });
+  it('lời thoại trực tiếp dừng giữa đoạn: phần sau của đoạn đó vẫn chép', () => {
+    expect(liveChunks(file, [line(31, 40)], [[31, 40]], 40)).toEqual([c(0, 30), c(30, 40, true), c(40, 58), c(58, 80)]);
+  });
+  it('liveLines: mỗi dòng thuộc đoạn chứa điểm giữa của nó', () => {
+    const ls = [line(10, 14), line(29, 30.2), line(29.9, 33), line(79, 82)]; expect(liveLines(liveChunks(file, [], [[3, 4]]), ls)).toEqual(ls.slice(0, 2));
   });
 });

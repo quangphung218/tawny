@@ -26,8 +26,8 @@ import { dropAudio } from '../recording/files';
 import { mascot } from '../shell/widgets';
 import { render, route } from '../router';
 import { type ChannelEnergy, channelEnergy, OTHER_NAME, OTHER_SPEAKER } from './channels';
-import { keepLines, whisperLines } from './whisper-lines';
-import { chunkWav, mergeChunks, skipRanges, wavChunks } from './whisper-chunks';
+import { whisperLines } from './whisper-lines';
+import { chunkWav, type KeptChunk, liveChunks, liveLines, mergeChunks, wavChunks } from './whisper-chunks';
 import { liveModelGate, whisperGate } from './whisper-gate';
 import { blobPcm, extOf, firstSpeechPcm, helperPcm, type Pcm, wav16kData } from './pcm';
 import { streamableFile } from './import-types';
@@ -183,7 +183,7 @@ export async function whisperTranscribe(noteId, opts: Record<string, any> = {}) 
     return;
   }
   // Dòng đã sửa tay (#153): hỏi riêng trước khi bỏ chỗ sửa, kể cả khi nơi gọi đã hỏi thay lời thoại (confirmed)
-  // Bản ghi vừa dừng còn chờ chép (whisper-pending, needsRedo) thì không hỏi: lượt này giữ các dòng đã sửa (keptLines)
+  // Bản ghi vừa dừng còn chờ chép (whisper-pending, needsRedo) thì không hỏi: lượt này giữ các dòng đã sửa (liveChunks)
   const redo = needsRedo(n);
   const edited = n.tsource === 'whisper-pending' || redo ? 0 : editedCount(n);
   if (edited && !opts.editsOk) { confirmModal({ title: t('transcript.edit.redoTitle'), text: t('transcript.edit.redoText', { count: edited, total: n.transcript.length }), okLabel: t('transcript.edit.redoOk'), danger: true, onOk() { setTimeout(() => whisperTranscribe(noteId, { ...opts, confirmed: true, editsOk: true }), 160); } }); return; }
@@ -260,12 +260,14 @@ async function openPcm(n, blob: Blob, signal: AbortSignal, cb: { energy?: (e: Ch
   return { pcm: blobPcm(wav, { offset: 44, bytes: wav.size - 44 }), lead: leadBlob };
 }
 async function runWhisper(n, opts: Record<string, any>) {
-  // Lời thoại chép trong lúc ghi (#330): dòng người dùng đã sửa hay đang mở ô sửa thì giữ, dòng đã xoá thì không đưa lại;
-  // âm thanh của các dòng đó (skip) không chép lại
+  // Lời thoại chép trong lúc ghi (#330): đoạn âm thanh có dòng người dùng đã sửa, đang mở ô sửa hay đã xoá (held) thì giữ lời thoại
+  // trực tiếp, không chép lại (liveChunks). Tính một lần ở đây: trong lúc chép, edit.ts không cho sửa dòng nào khác
   const redo = needsRedo(n); const keep = redo || n.tsource === 'whisper-pending';
   const span = (l: TranscriptLine): [number, number] => [l[2] ?? 0, l[3] ?? l[2] ?? 0];
-  const skip: [number, number][] = keep ? [...n.transcript.filter(l => l[4] || editingLine(n, l)).map(span), ...(n.tGone || [])] : [];
-  const keptLines = (): TranscriptLine[] => (keep ? n.transcript.filter(l => { const [a, b] = span(l); return l[4] || skip.some(([x, y]) => (a + b) / 2 >= x && (a + b) / 2 <= y); }) : []);
+  const held: [number, number][] = keep ? [...n.transcript.filter(l => l[4] || editingLine(n, l)).map(span), ...(n.tGone || [])] : [];
+  // whisper-pending: lời thoại trực tiếp dừng vì lỗi, sau dòng cuối của nó chưa có chữ
+  const until = redo ? Infinity : Math.max(0, ...n.transcript.map(l => span(l)[1]), ...(n.tGone || []).map(x => x[1]));
+  let plans: KeptChunk[] = [];
   const ctrl = new AbortController(); const jid = ++jobSeq; const t0 = Date.now(); let done = false;
   // Chạy nền: từ đầu (opts.bg) hoặc sau khi người dùng ẩn hộp (Esc, ×, Chạy nền). Mọi nhánh kết thúc đọc biến này, không đọc opts.bg
   let bg = !!opts.bg;
@@ -309,10 +311,11 @@ async function runWhisper(n, opts: Record<string, any>) {
   // Chép lại không thành (lỗi, huỷ, không ra dòng nào): lời thoại trực tiếp là bản cuối, làm tiếp các bước sau của nó.
   // Không xoá file ghi âm dù đã chọn Chỉ giữ lời thoại: file là cách duy nhất để chép lại bằng model đang chọn
   let post: Record<string, any> | null = null;
-  const keepLive = () => {
+  // all: không có gì hỏng, chỉ là không còn đoạn nào phải chép; file ghi âm xoá như đã chọn
+  const keepLive = (all = false) => {
     finish(); delete n.whisperQueue; delete n.tGone;
-    const { drop, ...next } = opts; post = bg ? { ...next, bg: true } : next;
-    if (drop) toast(t('transcript.keptRecording'), 'info', 6000);
+    const { drop, ...rest } = opts; const next = all ? opts : rest; post = bg ? { ...next, bg: true } : next;
+    if (drop && !all) toast(t('transcript.keptRecording'), 'info', 6000);
   };
   // quietCancel: file ghi âm sắp bị thay hay xoá, không làm tiếp bước nào cho nó
   const cancelled = () => { if (redo && !stale() && !quietCancel.has(ctrl)) { keepLive(); return; } finish(); if (!quietCancel.has(ctrl)) toast(t('transcript.whisper.cancelled'), 'info', 2000); };
@@ -353,7 +356,7 @@ async function runWhisper(n, opts: Record<string, any>) {
     }
     step(2);
     const vocab = recCfg().vocab.split('\n').map(x => x.trim()).filter(Boolean).join(', ');
-    let data; let lang: WhisperLang | 'auto' = plan === 'detect' ? 'auto' : plan;
+    let data; let runs: { at: number; data: any }[][] = []; let lang: WhisperLang | 'auto' = plan === 'detect' ? 'auto' : plan;
     wjob.inflight++;
     try {
       // Dò ngôn ngữ trong cùng inflight và cùng signal: đổi model (#56) không cắt giữa chừng, Huỷ thì dừng hẳn.
@@ -370,7 +373,10 @@ async function runWhisper(n, opts: Record<string, any>) {
       // Bản web không có lời thoại trực tiếp: một request cả file như trước.
       const src = pcm;
       const all = isDesktop() ? await wavChunks(src).catch(readError) : [{ from: 0, to: src.samples }];
-      const chunks = skipRanges(all, skip);
+      plans = liveChunks(all, n.transcript, held, until);
+      const chunks = plans.filter(c => !c.live);
+      // Mọi đoạn đều giữ lời thoại trực tiếp: không còn gì để chép, làm tiếp các bước sau (kể cả xoá file ghi âm nếu đã chọn)
+      if (redo && !chunks.length) { saveOpenEdit(n.id); keepLive(true); return; }
       // Dò lỗi ('auto'): đoạn sau dùng ngôn ngữ server báo ở đoạn đầu nếu là vi/en, như whisper dò một lần ở 30 giây đầu khi chép cả file.
       // Biến riêng: không đổi lang, để lượt dò lỗi không khoá ngôn ngữ cho ghi chú (n.whisper.auto)
       let chunkLang: WhisperLang | 'auto' = lang;
@@ -402,8 +408,11 @@ async function runWhisper(n, opts: Record<string, any>) {
         if (chunkLang === 'auto') chunkLang = langCode(part?.language) || 'auto';
         tick();
       }
-      // Một đoạn bắt đầu ở giây 0: dùng thẳng. Đoạn duy nhất nằm sau dòng đã sửa (skip) thì mốc phải cộng đầu đoạn
+      // Một đoạn bắt đầu ở giây 0: dùng thẳng. Đoạn duy nhất nằm sau đoạn giữ lại thì mốc phải cộng đầu đoạn
       data = parts.length === 1 && !parts[0].at ? parts[0].data : mergeChunks(parts);
+      // Mỗi dãy đoạn chép liền nhau đọc riêng: chữ sau một đoạn giữ lại không ghép vào dòng trước đoạn đó
+      runs = []; let next = 0;
+      plans.forEach((c, i) => { if (c.live) return; if (!i || plans[i - 1].live) runs.push([]); runs[runs.length - 1].push(parts[next++]); });
     } catch (e) {
       if (ctrl.signal.aborted) { cancelled(); return; }
       if (e instanceof ServerError) { fail(t('transcript.whisper.serverErrTitle'), whisperHelpHtml(usesBundled() ? '' : t('transcript.whisper.seeWindow'), t('transcript.whisper.plainServer'), `${t('transcript.whisper.serverErr', { status: e.status })}${e.body ? `<pre class="w-err">${esc(e.body)}</pre>` : ''}`)); return; }
@@ -415,10 +424,11 @@ async function runWhisper(n, opts: Record<string, any>) {
     pcm.close(); pcm = null;
     step(3);
     if (stale()) { cancelled(); return; }
-    const fresh = whisperLines(data, energy);
+    const fresh: TranscriptLine[] = runs.length < 2 ? whisperLines(data, energy) : runs.flatMap(x => whisperLines(mergeChunks(x), energy));
     if (redo && !fresh.length) { keepLive(); return; }
     saveOpenEdit(n.id);
-    const lines = !fresh.length ? fresh : keepLines(fresh, keptLines(), skip); energy = null;
+    const kept = held.length ? liveLines(plans, n.transcript) : []; energy = null;
+    const lines = kept.length ? [...fresh, ...kept].sort((a, b) => (a[2] ?? 0) - (b[2] ?? 0)) : fresh;
     finish();
     // Không nghe thấy lời nào (#236): nhớ theo id file ghi âm, để khung lời thoại báo "không có lời nói" thay vì "chưa có lời thoại".
     // File ghi âm đổi (ghi lại, nhập file khác) thì id khác, trạng thái tự hết. Lưu ngay: đường này không qua saveResult.
