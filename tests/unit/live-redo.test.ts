@@ -156,7 +156,11 @@ describe('Chỉ giữ lời thoại', () => {
 describe('sửa dòng ở chỗ cắt không có khoảng nghỉ', () => {
   // Nói liền 20 giây: giữa hai chữ tiếng chỉ nhỏ đi 50 ms, không có khoảng nghỉ
   const talk = Float32Array.from({ length: LEN }, (_, i) => { const k = Math.floor(i / (SLOT * RATE)); return i % (SLOT * RATE) < 0.45 * RATE ? 0.1 + k * STEP : 0.06; });
-  const heard = (a: Float32Array) => Array.from({ length: WORDS }, (_, k) => k).filter(k => { let c = 0; for (const x of a) if (Math.abs(x - (0.1 + k * STEP)) < 0.001) c++; return c > 0.35 * RATE; }).map(word);
+  const heard = (a: Float32Array) => {
+    const count = new Uint32Array(WORDS);
+    for (const x of a) { const k = Math.round((x - 0.1) / STEP); if (k >= 0 && k < WORDS && Math.abs(x - (0.1 + k * STEP)) < 0.001) count[k]++; }
+    return Array.from({ length: WORDS }, (_, k) => k).filter(k => count[k] > 0.35 * RATE).map(word);
+  };
   async function live() {
     const out: TranscriptLine[] = [];
     const s = new LiveSession({ transcribe: async g => { const w = heard(g.mic); return w.length ? [['me', w.join(' '), 0, g.mic.length / RATE]] : []; }, preview: async () => '', onPartial() {}, onLine: l => { out.push(l); }, now: () => 0 });
