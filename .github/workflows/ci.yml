@@ -12,4 +12,7 @@ jobs:
         with: { node-version: 22, cache: npm }
       - run: npm ci
       - run: npx playwright install --with-deps chromium
-      - run: npx playwright test tests/e2e/main-flow.spec.ts --repeat-each=16 --retries=0 --reporter=list
+      - run: npx playwright test tests/e2e/main-flow.spec.ts --repeat-each=30 --retries=0 --reporter=list
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with: { name: clips, path: clips/ }
