@@ -94,7 +94,7 @@ export class LiveSession {
       const tail = this.tail; this.tail = got.map(l => l[1]).join(' ');
       if (s.overlap) { const seam = dropOverlap(got, tail, s.overlap, held?.[1], held ? held[2]! - s.start : undefined); got = seam.lines; if (seam.back && held) this.emit(held); }
       if (got.length) this.deps.onPartial('');
-      for (const l of got) this.emit(this.shift(l, s.start));
+      for (const l of got) this.emit(this.shift(l, s.start, s.mic.length / SEG_RATE));
     } catch (e) {
       this.failed = true; this.queue = [];
     } finally {
@@ -102,8 +102,9 @@ export class LiveSession {
     }
     this.pump();
   }
-  /** Mốc của dòng tính từ đầu đoạn → giây trong file ghi */
-  private shift(l: TranscriptLine, start: number) { return [l[0], l[1], round(start + (l[2] || 0)), round(start + (l[3] ?? l[2] ?? 0))] as TranscriptLine; }
+  /** Mốc của dòng tính từ đầu đoạn → giây trong file ghi. Whisper có thể báo mốc sau chỗ đoạn kết thúc (len giây): dừng ở len, không thì
+      dòng chồng lên âm thanh của đoạn sau và lượt chép lại cả file giữ nhầm đoạn đó (whisper-chunks.ts liveChunks) */
+  private shift(l: TranscriptLine, start: number, len = Infinity) { return [l[0], l[1], round(start + Math.min(len, l[2] || 0)), round(start + Math.min(len, l[3] ?? l[2] ?? 0))] as TranscriptLine; }
   private emit(line: TranscriptLine) { this.last = line; this.lines++; this.deps.onLine(line); }
   private async maybePreview() {
     if (this.busy || this.queue.length || this.closing || this.paused || !this.ok) return;

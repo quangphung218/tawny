@@ -237,6 +237,12 @@ describe('LiveSession: nói liền mạch', () => {
 });
 
 describe('chép lại cả file mà giữ chỗ người dùng đã sửa', () => {
+  it('whisper báo mốc dài hơn đoạn âm thanh: dòng trực tiếp dừng ở cuối đoạn, không lấn sang câu sau', async () => {
+    const out: TranscriptLine[] = []; const segs: Segment[] = [];
+    const s = new LiveSession({ transcribe: async g => { segs.push(g); return [['me', 'a', 0, 2], ['me', 'b', 20, 30]]; }, preview: async () => '', onPartial() {}, onLine: l => { out.push(l); }, now: () => 0 });
+    s.feed(speech([1.2, 0.3], [2, 0])); await s.finish();
+    expect(out).toHaveLength(2); for (const l of out) for (const x of l.slice(2, 4)) expect(x).toBeLessThanOrEqual(end(segs[0]) + 0.01);
+  });
   const c = (a: number, b: number, live?: true) => ({ from: at(a), to: at(b), ...(live ? { live } : {}) });
   const file = [c(0, 30), c(30, 58), c(58, 80)]; const line = (a: number, b: number): TranscriptLine => ['me', 'x', a, b];
   it('không sửa gì: các đoạn y nguyên', () => { expect(liveChunks(file, [line(0, 80)], [])).toBe(file); });

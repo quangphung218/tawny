@@ -6,7 +6,7 @@ import { FAKE_MEDIA_ARGS, noteOf, recordFromHome } from '../recording/helpers';
 import { closeApp, launchApp, STORE_KEY, type Launched, removeTempDir } from './launch';
 
 /* #330: model đang chọn (ggml-big.bin) mất 5 giây mỗi request, model nhỏ đã tải (ggml-small.bin) trả lời ngay. Lời thoại trực tiếp
-   chuyển sang server thứ hai chạy model nhỏ; dừng ghi thì cả file được chép lại bằng model đang chọn, dòng người dùng đã sửa còn nguyên.
+   chuyển sang server thứ hai chạy model nhỏ; dừng ghi thì file được chép lại bằng model đang chọn, trừ đoạn (tối đa 30 giây) có dòng người dùng đã sửa.
    Server giả kèm tên model vào câu trả về. */
 const tmp = mkdtempSync(path.join(tmpdir(), 'tawny-live-model-'));
 const userData = path.join(tmp, 'user'); const DIR = path.join(userData, 'models', 'whisper');
@@ -52,8 +52,8 @@ test.afterAll(async () => {
   removeTempDir(tmp);
 });
 
-test('LIVE-03 model đang chọn chậm: dòng trực tiếp từ model nhỏ, sau khi dừng lời thoại từ model đang chọn, chỗ đã sửa còn nguyên; thoát app thì cả hai server dừng', async () => {
-  test.setTimeout(180_000);
+test('LIVE-03 model đang chọn chậm: dòng trực tiếp từ model nhỏ, sau khi dừng đoạn khác có lời thoại từ model đang chọn, đoạn có dòng đã sửa còn nguyên; thoát app thì cả hai server dừng', async () => {
+  test.setTimeout(240_000);
   const page = run!.page; await burstMic(page);
   const id = await recordFromHome(page);
   const list = page.locator('#transcript-list .t-line:not(.t-live)');
@@ -64,13 +64,16 @@ test('LIVE-03 model đang chọn chậm: dòng trực tiếp từ model nhỏ, s
   const line = list.filter({ hasText: 'ggml-small.bin' }).first();
   await line.locator('.t-text').dblclick();
   await page.locator('[data-tedit]').fill('Câu này em đã sửa tay.'); await page.keyboard.press('Enter');
+  // Ghi tiếp tới khi có dòng cách dòng đã sửa hơn 30 giây: hai dòng chắc chắn ở hai đoạn khác nhau
+  const EDITED = 'Câu này em đã sửa tay.'; const saved = async () => (await noteOf(page, id)).transcript as any[][];
+  const at = async () => (await saved()).find(l => l[1] === EDITED)?.[2] ?? Infinity;
+  await expect.poll(async () => ((await saved()).at(-1)?.[2] ?? 0) - await at(), { timeout: 90_000 }).toBeGreaterThan(33);
   await page.locator('[data-action="rec-stop"]').first().click();
 
   await expect.poll(async () => { const n = await noteOf(page, id); return !!n.enhanced && !n.whisperQueue && !n.whisper?.live; }, { timeout: 90_000 }).toBe(true);
-  const text = (await noteOf(page, id)).transcript.map((l: any[]) => l[1]);
-  expect(text.filter((t: string) => t === 'Câu này em đã sửa tay.')).toHaveLength(1);
-  expect(text.filter((t: string) => t.includes('ggml-small.bin'))).toEqual([]);
-  expect(text.filter((t: string) => t.includes('ggml-big.bin')).length).toBeGreaterThan(0);
+  const all = await saved(); const from = await at(); const far = all.filter(l => l[2] > from + 30).map(l => l[1]);
+  expect(all.filter(l => l[1] === EDITED)).toHaveLength(1);
+  expect(far.length).toBeGreaterThan(0); expect(far.filter(t => !t.includes('ggml-big.bin'))).toEqual([]);
 
   const pids = lines(PIDS).map(Number); expect(pids).toHaveLength(2); expect(pids.every(alive)).toBe(true);
   await closeApp(run!.app); run = null;
