@@ -203,3 +203,12 @@ test('bộ gõ đang ghép chữ thì câu đầu tiên và các câu sau tới:
   await ime('tiế'); await say(page, 'Câu thứ hai.'); await expect(page.locator('.rl-say')).toHaveText('Câu thứ hai.'); await expect(area).toHaveValue('tiế');
   await cdp.send('Input.insertText', { text: 'tiếng' }); await expect(area).toHaveValue('tiếng'); await expect(area).toBeFocused();
 });
+
+test('im lặng, tạm dừng: không vẽ khung sóng nào; có tiếng: có sóng, tối đa 12 khung mỗi giây (check 13)', async ({ page }) => {
+  await page.addInitScript(() => { const w = window as any; w.__waves = 0; const clear = CanvasRenderingContext2D.prototype.clearRect; CanvasRenderingContext2D.prototype.clearRect = function (...a) { if (this.canvas.className === 'rl-wave') w.__waves++; clear.apply(this, a); }; });
+  await startLive(page); const drawn = (ms: number) => page.evaluate(async t => { const w = window as any; const from = w.__waves; const at = performance.now(); await new Promise(r => setTimeout(r, t)); return { n: w.__waves - from, secs: (performance.now() - at) / 1000 }; }, ms);
+  await page.waitForTimeout(1500); expect((await drawn(3000)).n).toBe(0);
+  await loud(page, 'mic', true); await expect(page.locator('#rl-label')).toHaveText('Listening…'); await page.waitForTimeout(300); const on = await drawn(3000); expect(on.n).toBeGreaterThan(5); expect(on.n / on.secs).toBeLessThanOrEqual(12);
+  await page.locator('[data-action="rec-toggle-pause"]').click(); await page.waitForTimeout(500); expect((await drawn(2000)).n).toBe(0);
+  await page.locator('[data-action="rec-toggle-pause"]').click(); await loud(page, 'mic', false); await page.waitForTimeout(3500); expect((await drawn(3000)).n).toBe(0);
+});
