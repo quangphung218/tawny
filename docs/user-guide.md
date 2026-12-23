@@ -239,13 +239,17 @@ The menu shortens long note titles to about 40 characters. The screenshot script
 🦉● 12:34
   Recording: Product team standup
   Pause
+  Mark this moment
   Stop recording
+  Hide the transcript window
   Open Tawny
   ─────────────
   Quit Tawny
 ```
 
 **Start recording** in the menu records into the calendar meeting that happens now. If there is no meeting, it records into a new "Quick recording" note.
+
+The menu also has the buttons of the [live transcript window](#live-transcript-window). For example, it shows **Record this meeting** while a card asks you.
 
 ### When recording stops by itself
 
@@ -282,7 +286,7 @@ You can lose up to about 5 seconds of audio before the stop.
 
 By default, the app processes the recording. The bottom bar shows "Transcribing", then "Summarising".
 
-In the desktop app, Tawny writes the transcript during the meeting, a few seconds after each sentence. A grey line shows the sentence that someone speaks now. If a person speaks without a pause, Tawny writes a part every 6 to 8 seconds. When you stop, the app transcribes only the last part. If your model is slower than the speech on this Mac, Tawny transcribes the full file again after you stop. This makes the transcript more accurate. The lines that you edited stay the same. **Transcribe again** transcribes the full file again.
+In the desktop app, Tawny writes the transcript during the meeting, a few seconds after each sentence. If a person speaks without a pause, Tawny writes a part every 6 to 8 seconds. When you stop, the app transcribes only the last part. If your model is slower than the speech on this Mac, Tawny transcribes the full file again after you stop. This makes the transcript more accurate. The lines that you edited stay the same. **Transcribe again** transcribes the full file again.
 
 You can continue to work, or click **Cancel**. If you have no summary model, the app asks you to choose one. The app still makes the transcript.
 
@@ -314,15 +318,15 @@ When a calendar meeting starts, Tawny asks if you want to record. See [Floating 
 
 ### Floating card when a meeting starts
 
-<img src="media/en-meeting-popup.png" width="401" alt="Floating card: Zoom, Looks like you are joining a meeting, with Record, Dismiss and Always record Zoom">
+<img src="media/en-meeting-popup.png" width="364" alt="Floating window: Record this meeting? Zoom, with Record, Dismiss and Always record">
 
 A floating card shows when a meeting app turns on the microphone, or when a calendar meeting starts. Each meeting has only one card. If you do not answer the calendar card, Tawny asks one more time when the meeting app turns on the microphone.
 
-The card is in the top-right corner, above full-screen meeting apps. It does not take the keyboard from the meeting app.
+The card is on the right side of the screen, above full-screen meeting apps. It does not take the keyboard from the meeting app. To move it, drag it.
 
 - **Record** (*Ghi lại*) starts a recording immediately. Tawny opens its main window only if it needs a permission or a microphone check from you.
-- **Dismiss** (*Bỏ qua*) or the close button closes the card. Tawny does not ask again for that meeting. It still asks for a different call in the same time slot.
-- **Always record <app>** (*Luôn ghi với <tên app>*) makes Tawny record when that app turns on the microphone. If you do nothing more, Tawny also records this meeting when the card closes.
+- **Dismiss** (*Bỏ qua*) closes the card. Tawny does not ask again for that meeting. It still asks for a different call in the same time slot.
+- **Always record** (*Luôn ghi*) records this meeting. After that, Tawny records each time that app turns on the microphone.
 
 While the card shows, you can also use the keyboard:
 
@@ -331,15 +335,22 @@ While the card shows, you can also use the keyboard:
 
 The card closes after 10 seconds, unless the pointer is on it.
 
-The meeting apps are Zoom, Microsoft Teams, Slack (huddles), Webex, FaceTime, and browsers. Tawny does not know which browser tab uses the microphone. Thus, the card shows "Google Meet" only if the calendar meeting has a Google Meet link. If not, the card shows the browser name and has no **Always record** box.
+The meeting apps are Zoom, Microsoft Teams, Slack (huddles), Webex, FaceTime, and browsers. Tawny does not know which browser tab uses the microphone. Thus, the card shows "Google Meet" only if the calendar meeting has a Google Meet link. If not, the card shows the browser name and has no **Always record** button.
 
-### Recording bar
+### Live transcript window
 
-When you record from the card, the card becomes a small recording bar in the same position. The bar shows the time, the sound levels of **You** and **Others**, and a stop button. Click the stop button to stop and open the note.
+While you record, a small window shows the live transcript when another app is in front. It hides when you go back to Tawny. The window shows the time, who speaks, and the last sentence.
 
-- To move the bar, drag it.
-- To make the bar smaller, click the arrow button at the top right. Then the bar shows only the time. Click the button again to expand the bar.
-- If the microphone sends silence, the bar shows a warning. Make sure that the microphone is not muted.
+- To move the window, drag it. It goes to the nearest corner, and Tawny remembers that corner.
+- To read the earlier sentences, click the handle at the bottom. Click the handle again to close them.
+- To mark a moment, click the star.
+- To hide the window for this recording, point to the window and click the close button.
+
+If nobody speaks for 12 seconds, the window becomes smaller. It opens again when there is a new sentence. If the microphone sends silence, the window shows a warning. Make sure that the microphone is not muted.
+
+After you stop the recording from this window, it shows when the notes are ready. If Tawny cannot write the notes, click **Try again** (*Thử lại*).
+
+The window does not take the keyboard. All its buttons are also in the menu of the Tawny icon in the menu bar.
 
 ### Choose what happens for each app
 
@@ -347,7 +358,7 @@ When you record from the card, the card becomes a small recording bar in the sam
 2. Turn on **Ask when a meeting starts** (*Hỏi khi có cuộc họp*).
 3. Choose a value for each meeting app:
    - **Ask** (*Hỏi*) shows the floating card.
-   - **Always record** (*Luôn ghi*) records without a card. The recording bar still shows.
+   - **Always record** (*Luôn ghi*) records without a card.
    - **Never record** (*Không ghi*) shows nothing.
 
 **Always record** for **Calendar meetings** records only when a meeting app turns on the microphone. If no app does, Tawny still asks.
@@ -356,9 +367,9 @@ To get a macOS notification and not the floating card, choose **Show as › macO
 
 ### When the meeting app turns off the microphone
 
-When you leave a call, the meeting app turns off the microphone. After 3 seconds, the recording bar asks "Did the meeting end?". The recording continues while the bar asks.
+When you leave a call, the meeting app turns off the microphone. After 3 seconds, the floating window asks "Did the meeting end?". The recording continues.
 
-- **Stop recording** (*Dừng ghi*) stops and opens the note.
+- **Stop recording** (*Dừng ghi*) stops the recording.
 - **Keep recording** (*Ghi tiếp*) hides the question. If you then join a different meeting, Tawny asks again.
 
 If the app turns on the microphone again in 2 minutes, the question goes away. If you join a different meeting, the question stays. Click **Stop recording** to give the new meeting its own note. If you do not answer, the recording stops at the silence limit from Settings. An app that is set to **Never record** does not cause the question.

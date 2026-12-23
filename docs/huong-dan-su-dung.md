@@ -251,7 +251,7 @@ Dòng dưới câu thông báo ghi chất lượng, bộ nhớ, bộ chép lời
 - Nút **+**: chụp màn hình hoặc quay màn hình.
 - Gõ ý chính vào ô ghi chú ("Gõ vài ý chính trong lúc họp…").
 - Lúc đang ghi, app ẩn **Hỏi về cuộc họp**, **Xuất file**, **Mẫu** và **Tóm tắt cuộc họp**. Dừng ghi là các nút này hiện lại.
-- Bản desktop: lời thoại hiện dần trong lúc họp, vài giây sau mỗi câu. Dòng chữ xám cuối khung là câu đang nói. Khi người nói ngừng, app thay dòng này bằng chữ chính thức. Nếu người nói liền không nghỉ, app chép từng phần, khoảng 6–8 giây một lần.
+- Bản desktop: lời thoại hiện dần trong lúc họp, vài giây sau mỗi câu. Nếu người nói liền không nghỉ, app chép từng phần, khoảng 6–8 giây một lần.
 - Rời sang màn khác vẫn ghi tiếp. Thanh "Đang ghi" ở dưới có nút **Quay lại** và **Dừng**.
 - Nút đóng cửa sổ (nút đỏ hoặc ⌘W) chỉ ẩn cửa sổ, app vẫn ghi. Để mở lại, bấm icon trên Dock hoặc menubar. Để thoát hẳn, nhấn ⌘Q. Nếu đang ghi, app hỏi **Ở lại** hay **Vẫn đóng**.
 
@@ -262,7 +262,7 @@ Trên Mac, Tawny có icon con cú trên menubar (góc phải trên màn hình), 
 | Lúc | Icon | Menu khi bấm vào icon |
 | --- | --- | --- |
 | Không ghi | Con cú | **Bắt đầu ghi**, **Mở Tawny**, **Thoát Tawny** |
-| Đang ghi | Con cú có chấm tròn, cạnh đó là đồng hồ `mm:ss` | Dòng "Đang ghi: <tiêu đề>", **Tạm dừng**, **Dừng ghi**, **Mở Tawny**, **Thoát Tawny** |
+| Đang ghi | Con cú có chấm tròn, cạnh đó là đồng hồ `mm:ss` | Dòng "Đang ghi: <tiêu đề>", **Tạm dừng**, **Đánh dấu khoảnh khắc**, **Dừng ghi**, **Ẩn cửa sổ lời thoại**, **Mở Tawny**, **Thoát Tawny** |
 | Tạm dừng | Như đang ghi, đồng hồ có thêm `⏸` | Dòng "Tạm dừng: <tiêu đề>", **Ghi tiếp**, **Dừng ghi**, … |
 
 Tiêu đề dài được rút còn khoảng 40 ký tự, cắt ở chỗ hết một từ và thêm "…".
@@ -273,13 +273,17 @@ Menu này là menu gốc của macOS, nên script chụp ảnh không chụp đ�
 🦉● 12:34
   Đang ghi: Standup nhóm sản phẩm
   Tạm dừng
+  Đánh dấu khoảnh khắc
   Dừng ghi
+  Ẩn cửa sổ lời thoại
   Mở Tawny
   ─────────────
   Thoát Tawny
 ```
 
 - **Bắt đầu ghi**: mở cửa sổ và ghi vào cuộc họp đang diễn ra trong lịch. Nếu không có cuộc họp nào, app tạo ghi chú "Ghi nhanh <giờ>".
+- **Ẩn cửa sổ lời thoại**: ẩn [cửa sổ lời thoại trực tiếp](#cửa-sổ-lời-thoại-trực-tiếp) tới hết bản ghi. Bấm **Hiện cửa sổ lời thoại** để mở lại.
+- Khi thẻ hỏi ghi đang hiện, menu có thêm các nút của thẻ, ví dụ **Ghi lại cuộc họp này**.
 - **Dừng ghi**: như bấm **Dừng ghi** trong app.
 
 ### App tự dừng ghi khi nào
@@ -350,15 +354,15 @@ Khi một cuộc họp trong lịch bắt đầu, Tawny hỏi bạn có muốn g
 
 ### Thẻ nổi khi vào họp
 
-<img src="media/vi-meeting-popup.png" width="401" alt="Thẻ nổi: Zoom, Có vẻ bạn đang vào họp, có nút Ghi lại, Bỏ qua và ô Luôn ghi với Zoom">
+<img src="media/vi-meeting-popup.png" width="364" alt="Cửa sổ nổi: Ghi lại cuộc họp này? Zoom, có nút Ghi lại, Bỏ qua và Luôn ghi">
 
 Thẻ nổi hiện khi một app họp bật micro, hoặc khi một cuộc họp trong lịch bắt đầu. Mỗi cuộc họp chỉ có một thẻ. Nếu bạn chưa bấm thẻ theo lịch, Tawny hỏi thêm một lần khi app họp bật micro.
 
-Thẻ nằm ở góc phải trên màn hình, nổi trên cả app họp toàn màn hình. Thẻ không lấy bàn phím của app họp.
+Thẻ nằm bên phải màn hình, nổi trên cả app họp toàn màn hình. Thẻ không lấy bàn phím của app họp. Để dời thẻ, kéo thẻ tới chỗ khác.
 
 - **Ghi lại**: bắt đầu ghi ngay. Tawny chỉ mở cửa sổ chính khi cần bạn cấp quyền hay kiểm tra micro.
-- **Bỏ qua** hoặc nút đóng: đóng thẻ. Tawny không hỏi lại cho cuộc họp đó. Một cuộc gọi khác trong cùng khung giờ vẫn được hỏi.
-- **Luôn ghi với <tên app>**: Tawny tự ghi khi app đó bật micro. Nếu bạn không bấm gì thêm, Tawny ghi luôn cuộc họp này khi thẻ tự ẩn.
+- **Bỏ qua**: đóng thẻ. Tawny không hỏi lại cho cuộc họp đó. Một cuộc gọi khác trong cùng khung giờ vẫn được hỏi.
+- **Luôn ghi**: ghi cuộc họp này. Từ đó, Tawny tự ghi mỗi khi app đó bật micro.
 
 Khi thẻ đang hiện, bạn cũng dùng được bàn phím:
 
@@ -367,15 +371,22 @@ Khi thẻ đang hiện, bạn cũng dùng được bàn phím:
 
 Thẻ tự ẩn sau 10 giây. Nếu rê chuột vào thẻ, thẻ ở lại.
 
-App họp gồm Zoom, Microsoft Teams, Slack (huddle), Webex, FaceTime và trình duyệt. Tawny không biết tab nào của trình duyệt đang dùng micro. Vì vậy, thẻ chỉ ghi "Google Meet" khi cuộc họp trong lịch có link Google Meet. Nếu không, thẻ ghi tên trình duyệt và không có ô **Luôn ghi**.
+App họp gồm Zoom, Microsoft Teams, Slack (huddle), Webex, FaceTime và trình duyệt. Tawny không biết tab nào của trình duyệt đang dùng micro. Vì vậy, thẻ chỉ ghi "Google Meet" khi cuộc họp trong lịch có link Google Meet. Nếu không, thẻ ghi tên trình duyệt và không có nút **Luôn ghi**.
 
-### Thanh ghi gọn
+### Cửa sổ lời thoại trực tiếp
 
-Khi bạn ghi từ thẻ, thẻ đổi thành thanh ghi gọn ở cùng chỗ. Thanh có đồng hồ, mức âm của **Bạn** và **Người khác**, và nút **Dừng ghi**. Bấm **Dừng ghi** để dừng và mở ghi chú.
+Khi đang ghi mà bạn chuyển sang app khác, một cửa sổ nhỏ hiện lời thoại trực tiếp. Khi bạn quay lại Tawny, cửa sổ tự ẩn. Cửa sổ có đồng hồ, tên người đang nói và câu mới nhất.
 
-- Để dời thanh, kéo thanh tới chỗ khác.
-- Để thu gọn, bấm nút mũi tên ở góc phải trên. Thanh chỉ còn đồng hồ. Bấm lại để mở rộng.
-- Nếu micro gửi im lặng, thanh hiện cảnh báo. Kiểm tra micro có bị tắt tiếng không.
+- Để dời cửa sổ, kéo cửa sổ đi. Cửa sổ vào góc màn hình gần nhất và Tawny nhớ góc đó.
+- Để đọc các câu trước, bấm tay nắm ở mép dưới. Bấm lại để đóng.
+- Để đánh dấu một đoạn, bấm ngôi sao.
+- Để ẩn cửa sổ tới hết bản ghi này, rê chuột vào cửa sổ rồi bấm nút đóng.
+
+Nếu không ai nói trong 12 giây, cửa sổ thu nhỏ. Khi có câu mới, cửa sổ mở lại. Nếu micro gửi im lặng, cửa sổ hiện cảnh báo. Kiểm tra micro có bị tắt tiếng không.
+
+Sau khi bạn dừng ghi từ cửa sổ này, cửa sổ báo khi biên bản đã sẵn sàng. Nếu Tawny chưa viết được biên bản, bấm **Thử lại**.
+
+Cửa sổ không lấy bàn phím. Mọi nút của cửa sổ cũng có trong menu của biểu tượng Tawny trên thanh menu.
 
 ### Chọn cách hỏi cho từng app
 
@@ -383,7 +394,7 @@ Khi bạn ghi từ thẻ, thẻ đổi thành thanh ghi gọn ở cùng chỗ. T
 2. Bật **Hỏi khi có cuộc họp**.
 3. Chọn cho từng app họp:
    - **Hỏi**: hiện thẻ nổi.
-   - **Luôn ghi**: tự ghi, không hiện thẻ. Thanh ghi gọn vẫn hiện.
+   - **Luôn ghi**: tự ghi, không hiện thẻ.
    - **Không ghi**: không hiện gì.
 
 **Luôn ghi** ở dòng **Cuộc họp trong lịch** chỉ tự ghi khi có app họp bật micro. Nếu chưa có app nào, Tawny vẫn hỏi.
@@ -392,9 +403,9 @@ Khi bạn ghi từ thẻ, thẻ đổi thành thanh ghi gọn ở cùng chỗ. T
 
 ### Khi app họp tắt micro
 
-Khi bạn rời phòng họp, app họp tắt micro. Sau 3 giây, thanh ghi gọn hỏi "Cuộc họp đã kết thúc?". Bản ghi vẫn chạy trong lúc hỏi.
+Khi bạn rời phòng họp, app họp tắt micro. Sau 3 giây, cửa sổ nổi hỏi "Cuộc họp đã kết thúc?". Bản ghi vẫn chạy trong lúc hỏi.
 
-- **Dừng ghi**: dừng và mở ghi chú.
+- **Dừng ghi**: dừng bản ghi.
 - **Ghi tiếp**: ẩn câu hỏi, ghi tiếp. Nếu sau đó bạn vào một cuộc họp khác, Tawny hỏi lại.
 
 Nếu app họp bật lại micro trong 2 phút, câu hỏi tự mất. Nếu bạn vào một cuộc họp khác, câu hỏi ở lại. Bấm **Dừng ghi** để cuộc họp mới có ghi chú riêng. Nếu bạn không trả lời, bản ghi tự dừng khi đủ số phút im lặng trong Cài đặt. App đặt **Không ghi** không làm hiện câu hỏi.
