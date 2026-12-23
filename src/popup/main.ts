@@ -10,7 +10,9 @@ import './popup.css';
 
 import { setLocale, t } from '../i18n';
 import { fmtTimer } from '../core/format';
-import type { PopupAction, PopupLine, PopupLive, PopupView, Who } from '../platform/bridge';
+import type { PopupAction, PopupLine, PopupLive, PopupView } from '../platform/bridge';
+import { Hold, IDLE_MS, STAY_MS } from '../detect/voices';
+import { Wave } from '../recording/wave';
 
 // Giống esc/icon của src/core/dom.ts, chép lại để popup không kéo theo dom.ts. Từ điển (src/i18n) thì dùng chung: Vite tách
 // thành chunk chung và thêm modulepreload vào dist/index.html, không đổi hành vi
@@ -30,10 +32,7 @@ export interface PopupApi {
   drag?(phase: 'start' | 'move' | 'end', x: number, y: number): void;
 }
 
-/** Không ai nói chừng này thì thẻ thu thành viên */
-export const IDLE_MS = 12_000;
-/** Mỗi câu đứng ít nhất chừng này; nhiều câu cùng chờ thì hiện câu mới nhất */
-export const STAY_MS = 1500;
+export { IDLE_MS, STAY_MS };
 /** Viết biên bản lâu hơn chừng này thì thu thành viên */
 export const BUSY_MS = 10_000;
 /** Kéo tay nắm xa chừng này thì đổi cỡ */
@@ -101,56 +100,14 @@ export function popupHtml(c: PopupView, size: Size = 'card', first = true) { ret
 
 const isView = (v: unknown): v is PopupView => !!v && typeof v === 'object' && ['card', 'bar', 'after'].includes((v as PopupView).kind);
 
-/* ---------- Sóng ---------- */
-const STEP = 8, DOT = 4, WAVE_H = 28;
-interface Beat { up: number; down: number }
-/** Một canvas: mỗi nhịp một chấm kéo dài theo mức âm. Hai kênh cùng nói: nửa trên là người khác, nửa dưới là bạn. */
-export class Wave {
-  /** Số khung đã vẽ, để kiểm ngân sách: im lặng thì đứng yên */
-  frames = 0;
-  private beats: Beat[] = [];
-  private flat = true;
-  /** Trả true khi có vẽ */
-  beat(cv: HTMLCanvasElement | null, live: PopupLive, still: boolean): boolean {
-    const mic = live.paused || still ? 0 : live.mic; const sys = live.paused || still ? 0 : live.sys;
-    if (!mic && !sys) return this.rest(cv, live.who);
-    const one = Math.max(mic, sys);
-    this.beats.push(live.who === 'both' ? { up: sys, down: mic } : { up: one, down: one }); if (this.beats.length > 80) this.beats.shift();
-    this.flat = false; this.draw(cv, live.who); return true;
-  }
-  /** Hàng chấm phẳng: vẽ một lần rồi thôi */
-  rest(cv: HTMLCanvasElement | null, who: Who, force = false): boolean {
-    if (this.flat && !force) return false;
-    this.beats = []; this.flat = true; this.draw(cv, who); return true;
-  }
-  private draw(cv: HTMLCanvasElement | null, who: Who) {
-    const g = cv?.getContext?.('2d'); if (!cv || !g) return;
-    const dpr = devicePixelRatio || 1; const w = cv.clientWidth;
-    if (cv.width !== Math.round(w * dpr)) { cv.width = Math.round(w * dpr); cv.height = Math.round(WAVE_H * dpr); }
-    const css = getComputedStyle(cv); const color = (name: string) => css.getPropertyValue(name).trim() || '#77579A';
-    const me = color('--voice-me-line'); const them = color('--voice-them-line');
-    const [up, down] = this.flat ? [color('--ink-3'), color('--ink-3')] : who === 'both' ? [them, me] : who === 'me' ? [me, me] : who === 'them' ? [them, them] : [color('--brand'), color('--brand')];
-    g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, w, WAVE_H); this.frames++;
-    const n = Math.floor((w - 16) / STEP); const x0 = (w - (n - 1) * STEP) / 2; const mid = WAVE_H / 2;
-    for (let i = 0; i < n; i++) {
-      const b = this.beats[this.beats.length - n + i]; const x = x0 + i * STEP;
-      const reach = (v: number) => DOT / 2 + Math.min(1, v) * (WAVE_H / 2 - DOT);
-      for (const [v, c, dir] of [[b?.up || 0, up, -1], [b?.down || 0, down, 1]] as const) {
-        g.fillStyle = c; g.beginPath(); const h = reach(v);
-        g.roundRect(x - DOT / 2, dir < 0 ? mid - h : mid, DOT, h, dir < 0 ? [DOT / 2, DOT / 2, 0, 0] : [0, 0, DOT / 2, DOT / 2]); g.fill();
-      }
-    }
-  }
-}
-
 /** Gắn trang vào API của preload: vẽ nội dung, chọn cỡ, báo khung tờ giấy, rê chuột, kéo và nút bấm */
 export function mountPopup(api: PopupApi, root: HTMLElement, doc: Document = document) {
   let view: PopupView | null = null; let live: PopupLive | null = null; let lines: PopupLine[] = [];
   let size: Size = 'card';
   /** Người dùng tự chọn viên hay tấm cao: giữ tới khi họ đổi */
   let chosen = false;
-  /** Câu đang hiện ở vùng lớn, và lúc nó hiện */
-  let said: PopupLine | null = null; let saidAt = -Infinity;
+  /** Câu đang hiện ở vùng lớn */
+  const hold = new Hold<PopupLine>();
   let over = false; let active = 0; let html = '';
   const wave = new Wave();
   const still = () => typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -164,7 +121,7 @@ export function mountPopup(api: PopupApi, root: HTMLElement, doc: Document = doc
   /** Vẽ lại khi cấu trúc đổi; đồng hồ, tên, sóng và câu được cập nhật tại chỗ */
   function draw(enter = false) {
     if (!view) return;
-    const next = popupHtml(view, shownSize(), !said);
+    const next = popupHtml(view, shownSize(), !hold.shown);
     if (next !== html || !el()) {
       html = next; root.innerHTML = next;
       const s = el()!; const owl = doc.getElementById('tpl-owl') as HTMLTemplateElement | null;
@@ -195,18 +152,19 @@ export function mountPopup(api: PopupApi, root: HTMLElement, doc: Document = doc
   let sayTimer: ReturnType<typeof setTimeout> | null = null;
   function newest() {
     const last = lines[lines.length - 1] || null;
-    if (!last || (said && last.id === said.id && last.text === said.text)) return;
-    const wait = saidAt + STAY_MS - Date.now();
+    const said = hold.shown; if (!last || (said && last.id === said.id && last.text === said.text)) return;
+    const wait = hold.wait();
     if (wait > 0) { sayTimer ??= setTimeout(() => { sayTimer = null; newest(); }, wait); return; }
-    const first = !said; said = last; saidAt = Date.now(); touch();
+    hold.take(last); touch();
     // Chữ mới mở viên ra, trừ khi người dùng đã chọn viên
     if (view?.kind === 'bar' && size === 'pill' && !chosen) size = 'card';
     // Câu đầu bỏ dòng tên cuộc họp; đổi cỡ cũng vẽ lại
-    if (first || html !== popupHtml(view!, shownSize(), false)) draw();
+    if (!said || html !== popupHtml(view!, shownSize(), false)) draw();
     say(true); list(); report();
   }
   function say(fresh: boolean) {
     const p = $('[data-say]'); const area = $('[data-area]'); if (!p || !area || view?.kind !== 'bar') return;
+    const said = hold.shown;
     area.classList.toggle('is-empty', !said);
     p.className = 's-say'; p.textContent = said ? said.text : t(view.live ? 'popup.live.listening' : 'editor.t.whisperAfter');
     if (!said) return;
@@ -218,7 +176,7 @@ export function mountPopup(api: PopupApi, root: HTMLElement, doc: Document = doc
   /* ---------- Tấm cao: các câu trước ---------- */
   function list() {
     const box = $('[data-lines]'); if (!box) return;
-    const end = box.scrollHeight - box.scrollTop - box.clientHeight <= 32 || !box.childElementCount;
+    const said = hold.shown; const end = box.scrollHeight - box.scrollTop - box.clientHeight <= 32 || !box.childElementCount;
     const old = lines.filter(l => !said || l.id < said.id); const have = new Map([...box.children].map(c => [(c as HTMLElement).dataset.id, c as HTMLElement]));
     for (const l of old) {
       let row = have.get(String(l.id)); have.delete(String(l.id));
@@ -259,7 +217,7 @@ export function mountPopup(api: PopupApi, root: HTMLElement, doc: Document = doc
     if (raw.kind !== was?.kind || enter) {
       // Cỡ người dùng chọn giữ qua các lần ẩn hiện trong cùng một bản ghi
       if (raw.kind !== 'bar') { size = 'card'; chosen = false; }
-      if (raw.kind === 'card') { said = null; saidAt = -Infinity; lines = []; live = null; }
+      if (raw.kind === 'card') { hold.take(null); lines = []; live = null; }
       if (enter && size === 'pill' && !chosen) size = 'card';
       active = Date.now(); arm(limit());
     } else if (raw.kind === 'after' && was.kind === 'after' && raw.state !== was.state) { size = 'card'; active = Date.now(); arm(limit()); }
@@ -268,13 +226,13 @@ export function mountPopup(api: PopupApi, root: HTMLElement, doc: Document = doc
   api.onLive?.(raw => {
     const v = raw as PopupLive; const restart = !!live && v.seconds < live.seconds; live = v;
     // Bản ghi mới: bỏ câu và cỡ của bản ghi trước
-    if (restart) { said = null; saidAt = -Infinity; size = 'card'; chosen = false; draw(); }
+    if (restart) { hold.take(null); size = 'card'; chosen = false; draw(); }
     if (v.mic || v.sys) touch();
     paint(); wave.beat($('[data-wave]'), v, still());
   });
   api.onLines?.(raw => {
     lines = Array.isArray(raw) ? raw as PopupLine[] : [];
-    if (!lines.length && said) { said = null; saidAt = -Infinity; draw(); return; }
+    if (!lines.length && hold.shown) { hold.take(null); draw(); return; }
     newest();
   });
   api.onPlace?.(raw => {

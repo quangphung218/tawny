@@ -1,0 +1,4 @@
+/* Màu theo người nói, dùng chung cho cửa sổ nổi (popup/popup.css, #328) và màn đang ghi (screen-recording-live.css, #329).
+   *-line: sóng trên hàng chấm; không có -line: vùng câu và nhãn. --voice-none: chưa gán câu cho ai. */
+:root { --voice-me: #D5C2EF; --voice-them: #B7D3F8; --voice-none: #E6E0EE; --voice-me-line: #77579A; --voice-them-line: #2F62A3; }
+:root[data-theme="dark"] { --voice-me: #46365F; --voice-them: #24405F; --voice-none: #3A3244; --voice-me-line: #CDB2EC; --voice-them-line: #9CC5F7; }

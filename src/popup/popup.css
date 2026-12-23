@@ -5,15 +5,11 @@
 @import '@fontsource/quicksand/700.css';
 @import '../styles/tokens.css';
 @import '../styles/components.css';
+@import '../styles/voice.css';
 
-/* Màu theo người nói, dùng chung với màn ghi âm mới (#329). *-line: sóng; không có -line: vùng câu */
 :root {
-  --voice-me: #D5C2EF; --voice-them: #B7D3F8; --voice-none: #E6E0EE; --voice-me-line: #77579A; --voice-them-line: #2F62A3;
   --sheet-w: 340px; --pad-x: 12px; --pad-top: 34px; --pad-bottom: 14px;
   --sheet: color-mix(in srgb, var(--brand-soft) 45%, var(--surface)); --sheet-dot: color-mix(in srgb, var(--brand) 24%, var(--sheet));
-}
-:root[data-theme="dark"] {
-  --voice-me: #46365F; --voice-them: #24405F; --voice-none: #3A3244; --voice-me-line: #CDB2EC; --voice-them-line: #9CC5F7;
 }
 
 html, body.popup-body { height: 100%; margin: 0; background: transparent; }
