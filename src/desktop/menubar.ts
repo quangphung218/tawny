@@ -2,7 +2,8 @@ import { nowHM } from '../core/clock';
 import { rec, recOpening, state } from '../core/state';
 import { toast } from '../core/toast';
 import { noteById } from '../data/query';
-import { noteForQuickRec } from '../detect';
+import { noteForQuickRec, popupAction } from '../detect';
+import { companionAction, trayCompanion } from '../detect/companion';
 import { bridge, type TrayAction, type TrayRecState } from '../platform/bridge';
 import { recStop, recTogglePause } from '../recording/capture';
 import { go } from '../router';
@@ -16,8 +17,8 @@ let last = '';
 export function syncTray() {
   const api = bridge()?.tray; if (!api) return;
   const s: TrayRecState = rec.active
-    ? { active: true, paused: !!rec.paused, seconds: rec.seconds, title: noteById(rec.noteId)?.title || '' }
-    : { active: false, paused: false, seconds: 0, title: '' };
+    ? { active: true, paused: !!rec.paused, seconds: rec.seconds, title: noteById(rec.noteId)?.title || '', companion: trayCompanion() }
+    : { active: false, paused: false, seconds: 0, title: '', companion: trayCompanion() };
   const key = JSON.stringify(s); if (key === last) return;
   last = key; api.state(s);
 }
@@ -33,6 +34,9 @@ export function trayAction(a: TrayAction) {
     if (!state.settings.onboarded) toast(t('desktop.finishOnboarding'), 'info', 3500);
     else go('note/' + noteForQuickRec(t('desktop.quickNote', { time: nowHM() })) + '?rec=1');
   }
+  // Còn lại là các nút của cửa sổ nổi, cửa sổ đó không nhận bàn phím (#328)
+  else if (a === 'show') companionAction(a);
+  else if (a !== 'start') popupAction(a);
   syncTray();
 }
 

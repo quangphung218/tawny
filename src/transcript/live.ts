@@ -32,6 +32,8 @@ export class LiveSession {
 
   /** Có lỗi (server không trả lời, HTTP lỗi): ngừng chép trực tiếp, phần sau dừng ghi chạy lại cả file */
   get ok() { return !this.failed && !this.aborted; }
+  /** Còn tiếng đã nghe mà chưa ra chữ: đoạn đang mở, đoạn chờ gửi, request đang chạy */
+  get pending() { return this.ok && (this.busy || this.queue.length > 0 || this.seg.isOpen); }
   /** Giây đã nhận (mốc trong file ghi) */
   get seconds() { return this.seg.seconds; }
 

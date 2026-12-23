@@ -1,5 +1,6 @@
 import { state, ui } from '../core/state';
 import { noteById } from '../data/query';
+import { companionDone } from '../detect/companion';
 import { bridge } from '../platform/bridge';
 import { go } from '../router';
 import { t } from '../i18n';
@@ -10,8 +11,9 @@ import { t } from '../i18n';
 
 export type DoneKind = 'transcript' | 'summary' | 'transcriptFail' | 'summaryFail';
 
-/** Gửi tiến trình chính; bản web hay đã tắt thì không làm gì */
+/** Cửa sổ nổi đang hiện cho ghi chú này thì báo ở đó (#328); không thì gửi tiến trình chính. Bản web hay đã tắt thì không làm gì */
 export function notifyDone(n: { id: string; title?: string } | null | undefined, kind: DoneKind) {
+  const note = n && noteById(n.id); if (note && companionDone(note, kind)) return;
   const api = bridge()?.notify; if (!api || !n || state.settings.notifyDone === false) return;
   const title = t(`desktop.notify.${kind}`);
   void api.show({ noteId: n.id, title, body: (n.title || '').trim() || t('desktop.notify.untitled') }).catch(() => {});

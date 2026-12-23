@@ -107,6 +107,14 @@ describe('LiveSession', () => {
     expect(f.maxInflight).toBe(1);
     expect(f.lines.map(l => l[1])).toEqual(['Sentence alpha for the test.', 'Sentence bravo for the test.']);
   });
+  it('pending: từ lúc nghe thấy tiếng tới khi có chữ; im lặng, chép xong hay server lỗi thì không (#328 "Đang chép…")', async () => {
+    const f = fakeDeps(); f.hold = true; const s = new LiveSession(f.deps);
+    pause(s, f, 2); expect(s.pending).toBe(false);
+    speak(s, f, 1); expect(s.pending).toBe(true);
+    pause(s, f, 1.2); expect(s.pending).toBe(true); // đoạn đã đóng, request đang chạy
+    f.open(); await settle(); expect(s.pending).toBe(false);
+    f.fail = true; speak(s, f, 1); pause(s, f, 1.2); f.open(); await settle(); expect([s.ok, s.pending]).toEqual([false, false]);
+  });
   it('server lỗi khi đang nói câu sau: dừng ghi thì xong ngay, không chờ 60 giây (#328)', async () => {
     const f = fakeDeps(); f.hold = true; f.fail = true; const s = new LiveSession(f.deps);
     speak(s, f, 1); pause(s, f, 1.2); speak(s, f, 1); f.open(); await settle(); expect(s.ok).toBe(false);

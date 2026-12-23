@@ -40,6 +40,7 @@ import { closeSysSheet, endAsk, freshSysPerm, sysPermState, sysProbe, sysSheet, 
 import { otherSilenceClose, otherSilencePause, otherSilenceStart, otherSilenceStep, OTHER_RMS } from './other-silence';
 import type { OtherState } from './sources';
 import { meetingAppOn } from '../detect';
+import { comp, companionStopped } from '../detect/companion';
 import { precheckModal } from './precheck';
 import { frameLevel, MIC_WINDOW, micSilenceStart, micSilenceStep } from './mic-silence';
 import { reviewModal } from './review';
@@ -331,7 +332,7 @@ function peakLevel(an: AnalyserNode | null): number {
   }
   return Math.min(1, Math.sqrt(peak) * 4);
 }
-/** Mức âm hai kênh cho thanh ghi gọn ở cửa sổ nổi (detect/index.ts), đo được cả khi cửa sổ chính ẩn */
+/** Mức âm hai kênh cho cửa sổ nổi (detect/companion.ts), đo được cả khi cửa sổ chính ẩn */
 export function recLevels(): { mic: number; sys: number } {
   return rec.paused ? { mic: 0, sys: 0 } : { mic: peakLevel(media.micAnalyser || null), sys: peakLevel(media.sysAnalyser || null) };
 }
@@ -364,8 +365,9 @@ function otherEnded() {
   toast(sysAudioEndedText(), 'info', 4000); render();
 }
 function setMicWarn(w: string) { if ((rec.micWarn || '') === w) return; rec.micWarn = w; render(); }
+function stopLevels() { cancelAnimationFrame(media.raf); media.raf = null; clearTimeout(media.slow); }
 function levelLoop() {
-  cancelAnimationFrame(media.raf); media.raf = null;
+  stopLevels();
   // Bản desktop đặt backgroundThrottling: false nên rAF vẫn chạy 60 khung/giây khi cửa sổ ẩn: không vẽ thanh mức âm không ai thấy (#140)
   if (!media.analyser || windowHidden()) return;
   const tick = () => {
@@ -373,13 +375,14 @@ function levelLoop() {
     if (mix > 0.08) media.lastVoice = Date.now();
     const by = { mic: rec.paused ? 0 : readLevel(media.micLevel), sys: rec.paused ? 0 : readLevel(media.sysLevel) };
     $$('.lvl').forEach(m => { const bars: any = m.children; const lvl = by[m.dataset.ch] ?? mix; for (let i = 0; i < bars.length; i++) bars[i].style.transform = `scaleY(${Math.max(0.15, Math.min(1, lvl * [0.6, 0.9, 1, 0.85, 0.65][i % 5] + 0.12))})`; });
-    media.raf = requestAnimationFrame(tick);
+    // Cửa sổ chính không ở trước: 8 lần mỗi giây là đủ, không vẽ theo nhịp màn hình suốt cuộc họp (#328)
+    if (comp.front) media.raf = requestAnimationFrame(tick); else media.slow = setTimeout(tick, 125);
   };
   tick();
 }
 /** Cửa sổ ẩn thì dừng vẽ thanh mức âm; hiện lại trong lúc đang ghi thật thì vẽ tiếp (#140). Im lặng vẫn đo trong rec.timer. */
 export function meterVisible(on: boolean) {
-  if (!on) { cancelAnimationFrame(media.raf); media.raf = null; return; }
+  if (!on) { stopLevels(); return; }
   if (rec.active && rec.mode === 'real') levelLoop();
 }
 onWindowShown(meterVisible);
@@ -425,8 +428,9 @@ export function recStop(opts: Record<string, any> = {}) {
   const n = noteById(rec.noteId); const seconds = rec.seconds; const mode = rec.mode;
   const micOnly = rec.other === 'off' || rec.other === 'wait';
   autoShotRecStopped();
-  clearInterval(rec.timer); clearTimeout(rec.lineTimer); speechStop(); cancelAnimationFrame(media.raf);
+  clearInterval(rec.timer); clearTimeout(rec.lineTimer); speechStop(); stopLevels();
   Object.assign(rec, { active: false, paused: false, noteId: null, seconds: 0, lineIdx: 0, mode: null, micWarn: '', other: '', otherWarn: false });
+  companionStopped(mode === 'real' && !opts.discard && !opts.toTrash ? n : null);
   const next = () => {
     if (opts.toTrash) return;
     if (n && mode === 'real' && n.audio) {

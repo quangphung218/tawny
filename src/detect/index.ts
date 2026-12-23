@@ -17,11 +17,13 @@ import { proc } from '../processing';
 import { go, render, route, settingsHome } from '../router';
 import { startCalendarSync } from '../calendar/sync';
 import { startRemindersSync } from '../reminders/sync';
-import { bridge, type MeetingWatchEvent, type MeetingWatchStatus, type PopupAction, type PopupView } from '../platform/bridge';
+import { bridge, type MeetingWatchEvent, type MeetingWatchStatus, type PopupAction } from '../platform/bridge';
 import { listMics, micLabel, perm, realMics, refreshMicSelects } from '../recording/devices';
 import { pre } from '../recording/precheck';
-import { recLevels, recStart, recStop, stopSettled } from '../recording/capture';
+import { recStart, recStop, stopSettled } from '../recording/capture';
+import { addMark } from '../recording/live';
 import { currentPath, markDraft } from '../recording/draft';
+import { comp, companionAction, initCompanion, syncCompanion } from './companion';
 
 /* Cắm hoặc rút micro: tự chuyển sang micro mới (hoàn tác được), rút micro đang chọn thì về micro mặc định.
    Trình duyệt chỉ cho biết tên thiết bị sau khi đã cấp quyền micro, nên trước đó chỉ cập nhật danh sách. */
@@ -163,7 +165,7 @@ async function startNextMeeting() {
 /** Số mili giây chờ sau khi app họp nhả micro rồi mới hỏi, để bỏ qua lần nhả micro chớp nhoáng */
 export const END_ASK_MS = 3000;
 /* Đang ghi: app họp đã dùng micro (lúc bắt đầu ghi hay trong lúc ghi) vừa nhả micro và không còn app họp nào giữ micro thì hẹn hỏi
-   "Cuộc họp đã kết thúc?" trên thanh ghi gọn. Không tự dừng (#288). App họp lấy lại micro thì huỷ hẹn và bỏ câu hỏi,
+   "Cuộc họp đã kết thúc?" ở cửa sổ nổi. Không tự dừng (#288). App họp lấy lại micro thì huỷ hẹn và bỏ câu hỏi,
    trừ khi đó là cuộc họp khác (noteNextMeeting): câu hỏi ở lại tới khi người dùng trả lời.
    App đã chọn Không ghi thì không tính. */
 function meetingEndCheck(prev: Set<string>, apps: string[]) {
@@ -177,11 +179,11 @@ function meetingEndCheck(prev: Set<string>, apps: string[]) {
 function askEnd(app: string) {
   det.endTimer = null;
   if (!rec.active) return;
-  det.end = app; syncBar();
-  announce(`${t('popup.end.title')} ${t('popup.end.sub', { app })}`);
+  det.end = app; syncCompanion();
+  announce(`${t('popup.end.title')} ${t('popup.end.sub')}`);
 }
 /** Huỷ hẹn và bỏ câu hỏi đang hiện */
-function cancelEndAsk() { clearTimeout(det.endTimer); det.endTimer = null; if (det.end) { det.end = ''; syncBar(); } }
+function cancelEndAsk() { clearTimeout(det.endTimer); det.endTimer = null; if (det.end) { det.end = ''; syncCompanion(); } }
 
 /** Tên ngắn cho nhãn nút: bỏ tên hãng, “Google Chrome” → “Chrome”. */
 export function shortApp(app: string) { return app.replace(/^(Google|Microsoft) /, ''); }
@@ -231,11 +233,12 @@ export function calendarChanged(moved: string[]) {
 export const DETECT_APPS = ['Zoom', 'Google Meet', 'Microsoft Teams'];
 /** seen: cuộc họp trong lịch đã hỏi; auto: đã tự ghi (Luôn ghi). popup: cửa sổ nổi hay thông báo đang hiện, để hết việc thì ẩn theo.
     loose: app đã hỏi khi không khớp cuộc họp nào trong lịch. calAt: lúc hiện thẻ theo lịch chưa ai trả lời.
-    hold: đã bấm Ghi lại, chờ bắt đầu ghi, thẻ đứng yên để đổi tại chỗ thành thanh ghi. bar: bản ghi bắt đầu từ thẻ { noteId, app }.
+    hold: đã bấm Ghi lại, chờ bắt đầu ghi, thẻ đứng yên để đổi tại chỗ thành lời thoại (detect/companion.ts).
+    forced: thông báo macOS của thẻ này không hiện được nên hỏi trên cửa sổ nổi.
     end: app họp đã nhả micro, đang hỏi "Cuộc họp đã kết thúc?". next: cuộc họp mới bắt đầu trong lúc hỏi { from, apps }.
     kept: ghi chú đang ghi mà người dùng đã chọn Ghi tiếp khi chưa vào cuộc họp khác.
     skip: lúc Bỏ qua thẻ theo lịch khi chưa vào họp. */
-export const det: Record<string, any> = { card: null, seen: new Set(), auto: new Set(), loose: new Set(), calAt: new Map(), skip: new Map(), next: null, kept: '', endTimer: null, popup: false, hold: false, bar: null, end: '', barKey: '', barTimer: null };
+export const det: Record<string, any> = { card: null, seen: new Set(), auto: new Set(), loose: new Set(), calAt: new Map(), skip: new Map(), next: null, kept: '', endTimer: null, popup: false, hold: false, forced: false, end: '' };
 /* Cuộc họp đã Bỏ qua (hoặc Esc) được lưu theo ngày, tải lại trang không nhắc lại. */
 export function detectDismissed() { const d = detectCfg(); const today = todayISO(); if (!d.dismissed || d.dismissed.date !== today) d.dismissed = { date: today, ids: [] }; return d.dismissed; }
 function nowMin() { return nowMinutes(); }
@@ -267,13 +270,14 @@ export function detectCheck() {
 /** Bản desktop: cửa sổ ẩn thì không có lần vẽ nào, nên tự xem lịch mỗi 15 giây */
 export function initDetect() {
   if (!floating()) return;
-  // Trang vừa tải lại (sau crash): thanh ghi gọn của lần trước không còn bản ghi nào. Lần vẽ đầu đã hiện thẻ mới thì để nguyên
+  initCompanion();
+  // Trang vừa tải lại (sau crash): cửa sổ nổi của lần trước không còn bản ghi nào. Lần vẽ đầu đã hiện thẻ mới thì để nguyên
   if (!det.popup) bridge()?.popup?.hide();
   setInterval(detectCheck, 15_000);
 }
 
 function showDetect(card) {
-  det.card = card; if (card.noteId) det.seen.add(card.noteId); renderDetect();
+  det.card = card; det.forced = false; if (card.noteId) det.seen.add(card.noteId); renderDetect();
   const n = card.noteId ? noteById(card.noteId) : null;
   if (floating()) announce(t('detect.announce.card', { title: cardTitle(card, n) }));
   else announce(card.kind === 'cal' && n ? t('detect.announce.cal', { title: n.title, time: n.start }) : t('detect.announce.app', { app: card.app }));
@@ -281,43 +285,24 @@ function showDetect(card) {
 }
 const cardTitle = (c, n?: Note | null) => [c.app || n?.meetApp, n?.title].filter(Boolean).join(' · ');
 
-/* ---------- Cửa sổ nổi (bản desktop, electron/meeting-popup.ts): thẻ mời ghi, rồi thanh ghi gọn ở đúng chỗ đó ---------- */
+/* ---------- Cửa sổ nổi (bản desktop, electron/meeting-popup.ts): thẻ hỏi ghi. Từ lúc bắt đầu ghi: detect/companion.ts ---------- */
 /** Có cửa sổ nổi thì không vẽ thẻ trong trang. Bản web không có cửa sổ nổi. */
 const floating = () => !!bridge()?.popup;
 /** false: hỏi bằng thông báo macOS thay cho thẻ nổi. Dữ liệu cũ không có popup thì coi như bật */
 export function popupOn() { return detectCfg().popup !== false; }
+/** Thẻ đang hỏi nằm trên cửa sổ nổi; false khi hỏi bằng thông báo macOS */
+export const cardFloats = () => !!det.card && (popupOn() || det.forced);
 const theme = (): 'light' | 'dark' => (document.documentElement.dataset.theme === 'dark' ? 'dark' : 'light');
 function showCard(forceCard = false) {
   const api = bridge()?.popup; const c = det.card; if (!api || !c || rec.active) return;
   const n = c.noteId ? noteById(c.noteId) : null; const app = c.app || n?.meetApp || '';
   api.onAction(popupAction); det.popup = true;
-  if (!popupOn() && !forceCard) { api.notify({ title: cardTitle(c, n), body: t('popup.notice.body'), record: t('popup.record'), dismiss: t('popup.dismiss') }); return; }
-  api.show({ kind: 'card', app, title: n?.title || '', start: n?.start || '', people: n ? n.attendees.length : 0, always: !!app && !BROWSERS.has(app), checked: meetChoice(app) === 'always', theme: theme() });
+  if (forceCard) det.forced = true;
+  if (!cardFloats()) { api.notify({ title: cardTitle(c, n), body: t('popup.ask.title'), record: t('popup.record'), dismiss: t('popup.dismiss') }); return; }
+  // Đã chọn Luôn ghi mà vẫn phải hỏi (đang có hộp thoại mở): không mời chọn lại
+  api.show({ kind: 'card', app, title: n?.title || '', always: !!app && !BROWSERS.has(app) && meetChoice(app) !== 'always', theme: theme() });
 }
 function hidePopup() { if (!det.popup) return; det.popup = false; bridge()?.popup?.hide(); }
-
-/** Thanh ghi gọn: hiện suốt bản ghi bắt đầu từ thẻ (hoặc Luôn ghi); bản ghi khác chỉ hiện khi cần hỏi cuộc họp đã kết thúc chưa */
-const REMIND_SEC = 10;
-function syncBar() {
-  const api = bridge()?.popup; if (!api) return;
-  const mine = rec.active && det.bar?.noteId === rec.noteId;
-  if (!mine && !(rec.active && det.end)) {
-    if (!det.barTimer) return;
-    clearInterval(det.barTimer); det.barTimer = null; det.barKey = '';
-    if (!rec.active) det.bar = null;
-    hidePopup(); return;
-  }
-  const n = noteById(rec.noteId); const app = (mine && det.bar.app) || '';
-  const view: PopupView = {
-    kind: 'bar', title: n?.calendar ? cardTitle({ app }, n) : n?.title || '', other: rec.other || '', quiet: !!rec.otherWarn, end: det.end || '',
-    // Cửa sổ chính có thể đang ẩn: cảnh báo micro im lặng (recording/mic-warn.ts) phải hiện cả ở đây
-    warn: rec.mode === 'real' && !rec.paused ? rec.micWarn || '' : '', remind: mine && recCfg().consentAsk && rec.seconds < REMIND_SEC, theme: theme(),
-  };
-  const key = JSON.stringify(view);
-  if (key !== det.barKey) { det.barKey = key; api.onAction(popupAction); api.show(view); det.popup = true; }
-  const live = () => api.live({ seconds: rec.seconds, paused: !!rec.paused, ...recLevels() });
-  if (!det.barTimer) { live(); det.barTimer = setInterval(() => { live(); syncBar(); }, 125); }
-}
 
 /** Nút trên cửa sổ nổi và trên thông báo macOS. timeout: thẻ tự ẩn sau 10 giây, không tính là Bỏ qua. */
 export function popupAction(a: PopupAction) {
@@ -329,14 +314,21 @@ export function popupAction(a: PopupAction) {
     // Thông báo macOS không hiện được: dùng thẻ nổi
     case 'fallback': if (det.card) showCard(true); break;
     case 'dismiss': dismissDetect(); break;
-    // Đã tick Luôn ghi rồi để thẻ tự ẩn: ghi luôn cuộc họp đang diễn ra. Đang có hộp thoại mở thì hiện lại thẻ, không im lặng bỏ qua
-    case 'timeout': if (!det.card || !alwaysNow(det.card)) closeDetect(); else if (!autoRecord(det.card)) showCard(); break;
-    case 'always': case 'ask': { const c = det.card; const app = c && (c.app || noteById(c.noteId)?.meetApp); if (app) { setMeetChoice(app, a); if (settingsHome()) render(); } break; }
-    case 'keep': det.kept = det.next ? '' : rec.noteId || ''; det.next = null; cancelEndAsk(); break;
-    // Tiến trình chính đã hiện cửa sổ chính: mở ghi chú vừa ghi
-    case 'stop': if (rec.active) { go('note/' + rec.noteId); recStop(); } break;
+    // App đang đặt Luôn ghi mà phải hỏi vì có hộp thoại mở: hết giờ thì ghi, hộp còn mở thì hiện lại thẻ
+    case 'timeout': if (!det.card) companionAction(a); else if (!alwaysNow(det.card)) closeDetect(); else if (!autoRecord(det.card)) showCard(); break;
+    // Luôn ghi: đặt cho app rồi ghi cuộc họp này
+    case 'always': { const c = det.card; const app = c && (c.app || noteById(c.noteId)?.meetApp); if (app) { setMeetChoice(app, a); if (settingsHome()) render(); } popupAction('rec'); break; }
+    case 'keep': keepRecording(); break;
+    // Không mở cửa sổ chính: cửa sổ nổi đi tiếp với kết quả
+    case 'stop': if (rec.active) recStop(); break;
+    case 'mark': addMark(); break;
+    // Ẩn lúc đang hỏi kết thúc: như Ghi tiếp, không thì câu hỏi còn đó
+    case 'hide': if (rec.active && det.end) keepRecording(); companionAction(a); break;
+    default: companionAction(a);
   }
 }
+
+function keepRecording() { det.kept = det.next ? '' : rec.noteId || ''; det.next = null; cancelEndAsk(); }
 
 /** App của thẻ đang đặt Luôn ghi và đang giữ micro */
 function alwaysNow(c): boolean {
@@ -359,9 +351,9 @@ export function renderDetect() {
   // Thẻ hết việc khi đã ghi hay khi ghi chú của nó không còn; đã dừng ghi thì bỏ câu hỏi kết thúc
   if (rec.active) { det.card = null; if (det.next && det.next.from !== rec.noteId) det.next = null; } else { cancelEndAsk(); det.kept = ''; }
   if (det.card?.kind === 'cal' && !noteById(det.card.noteId)) det.card = null;
-  syncBar();
+  syncCompanion();
   const c = det.card;
-  if (!c && !det.hold && !det.barTimer) hidePopup();
+  if (!c && !det.hold && !comp.on) hidePopup();
   // Bản desktop: cửa sổ nổi là chỗ duy nhất hiện thẻ, thẻ không che nội dung trang
   if (floating()) { if (root.firstElementChild) morph(root, ''); document.body.classList.remove('has-detect'); return; }
   // Đang xử lý ghi chú khác: tạm ẩn thẻ, giữ thẻ để hiện lại sau
@@ -421,12 +413,12 @@ export function detectRec() {
   rec.fromCard = true; go('note/' + id + '?rec=1');
 }
 /** Bấm Ghi lại ở cửa sổ nổi, ở thông báo, hoặc Luôn ghi: ghi ngay, cửa sổ chính không hiện và không đổi màn. Bước nào cần người dùng
-    (quyền, kiểm tra trước khi ghi, lỗi micro, khôi phục bản ghi dở) thì mới mở cửa sổ chính; ghi được rồi thì thanh gọn hiện. */
+    (quyền, kiểm tra trước khi ghi, lỗi micro, khôi phục bản ghi dở) thì mới mở cửa sổ chính; ghi được rồi thì cửa sổ nổi chuyển sang lời thoại. */
 async function recordFromCard(c) {
   const app = c.app || noteById(c.noteId)?.meetApp || '';
   const id = noteById(c.noteId) ? c.noteId : newQuickNote(t('detect.quickTitle', { app, time: nowHM() }));
   const n = noteById(id)!;
-  det.calAt.delete(id); det.bar = { noteId: id, app }; det.card = null; det.hold = true;
+  det.calAt.delete(id); comp.app = { id, name: app }; det.card = null; det.hold = true;
   // Hộp nào mở ra trong lúc chuẩn bị cũng cần người dùng trả lời: hiện cửa sổ chính ngay, không chờ recStart xong
   let opened = false;
   const openMain = () => { if (opened) return; opened = true; hidePopup(); bridge()?.popup?.openMain(); };
