@@ -77,6 +77,9 @@ test('Luồng chính: ghi micro + âm thanh máy → lời thoại whisper → t
   await expect(enhancedTab(page)).toHaveAttribute('aria-selected', 'true', { timeout: 15_000 });
   await expect(bar).toHaveCount(0);
   expect(await page.evaluate(() => (window as any).__stages)).toEqual(['Creating transcript', 'Summarizing']);
+  console.log('N', whisper.length, 'RMS', JSON.stringify(await page.evaluate(() => new Promise<any>(res => { const r = indexedDB.open('tawny-audio', 1); r.onsuccess = () => { const g = r.result.transaction('clips').objectStore('clips').getAll(); g.onsuccess = async () => {
+    const b = g.result.find((x: any) => x instanceof Blob); const ac = new OfflineAudioContext(1, 16000, 16000); const d = await ac.decodeAudioData(await b.arrayBuffer());
+    res([0, 1].map(c => { const x = d.getChannelData(c); const o = []; for (let i = 0; i + 512 <= x.length; i += 512) { let e = 0; for (let k = 0; k < 512; k++) e += x[i + k] ** 2; o.push(+Math.sqrt(e / 512).toFixed(4)); } return o; })); }; }; }))));
   expect(whisper).toEqual(['/inference', '/inference']);
   expect(ollama).toEqual(['/api/chat']);
   await expectNoteContent(page);
