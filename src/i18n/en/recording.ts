@@ -193,4 +193,11 @@ export default {
   'review.saved': 'Recording saved.',
   'speakers.title': 'Speakers',
   'speakers.saved': 'Speaker names saved.',
+  'live.you': 'You are speaking',
+  'live.others': 'Others are speaking',
+  'live.both': 'You and others are speaking',
+  'live.back': 'Back to the live line',
+  'live.markLine': 'Mark this sentence',
+  'live.copyLine': 'Copy this sentence',
+  'live.notesWidth': 'Width of the notes',
 } satisfies Record<string, string>;

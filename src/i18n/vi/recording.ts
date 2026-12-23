@@ -195,5 +195,12 @@ const vi: AreaShape<'recording'> = {
   'review.saved': 'Đã lưu bản ghi.',
   'speakers.title': 'Người nói',
   'speakers.saved': 'Đã lưu tên người nói.',
+  'live.you': 'Bạn đang nói',
+  'live.others': 'Người khác đang nói',
+  'live.both': 'Bạn và người khác đang nói',
+  'live.back': 'Về câu đang nói',
+  'live.markLine': 'Đánh dấu câu này',
+  'live.copyLine': 'Sao chép câu này',
+  'live.notesWidth': 'Độ rộng ghi chú',
 };
 export default vi;

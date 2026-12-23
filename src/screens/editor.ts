@@ -1,8 +1,6 @@
 import { setEditorPane } from '../core/pane';
 import { chatReal } from '../ai/chat';
-import { liveOn } from '../recording/live-tap';
-import { whisperModelMissingNow } from '../desktop/model-status';
-import { usesBundled, whisperProgressText, whisperRunning } from '../transcript/whisper';
+import { whisperProgressText, whisperRunning } from '../transcript/whisper';
 import { llmLabel, sttLabel } from '../ai/providers';
 import { needLLMModel } from '../ai/summary';
 import { isLocalSummary } from '../ai/local-summary';
@@ -11,7 +9,6 @@ import { aiCfg, LLM_PROVIDERS } from '../config/ai';
 import { CLI_DEFAULT_MODEL, CLI_PROVIDERS } from '../config/defaults';
 import { cliBridge, cliModels } from '../ai/cli';
 import { isDesktop } from '../config/platform';
-import { recCfg } from '../config/recording';
 import { announce } from '../core/announce';
 import { $, $$, esc, icon, IS_MAC, MOD_LABEL } from '../core/dom';
 import { nowHM, todayISO } from '../core/clock';
@@ -42,11 +39,11 @@ import { folderSuggestHtml } from './folder-suggest';
 import { noteFolderItems } from './folders';
 import { tagClusterHtml } from './tags';
 import { langCode } from '../transcript/whisper-lang';
-import { micWarnHtml } from '../recording/mic-warn';
-import { otherWarnHtml, recSourcesHtml } from '../recording/sources';
+import { lineToolsHtml, rowClass, stage, stageOn } from '../recording/live-stage';
+import { recSpeakers, renderRecLive } from './rec-live';
 import { t } from '../i18n';
 import { docHtml, docTabButton } from '../docs/view';
-import { autoShotAvailable, autoShotButtonHtml, autoShotOn } from '../media/auto-shot';
+import { autoShotAvailable, autoShotOn } from '../media/auto-shot';
 import { clipActive, clipLabel, previewHtml } from '../media/view';
 import { noteMediaIds } from '../media/export';
 import { asksBeforeDelete } from '../events/trash';
@@ -65,18 +62,18 @@ export function renderEditor(arg) {
   const [id, qs] = arg.split('?'); const n = noteById(id);
   if (!n && trashedById(id)) { location.replace('#/trash/' + id); return undefined; } // nút Back, link từ Lời nhắc tới ghi chú đã xoá (#316)
   if (!n) { return `<section class="screen note-missing"><div class="empty">${mascot('sleep')}<h3>${t('editor.notFound.title')}</h3><p>${t('editor.notFound.body')}</p><a class="btn btn-primary" href="#/notes">${t('editor.notFound.back')}</a></div></section>`; }
-  const isRec = rec.active && rec.noteId === n.id;
+  // Đang ghi đúng ghi chú này: màn riêng (#329)
+  if (stageOn() && rec.noteId === n.id) return renderRecLive(n);
   const otherRec = rec.active && rec.noteId !== n.id;
-  const canEnhance = (n.raw.trim().length > 0 || n.transcript.length > 0) && !isRec;
+  const canEnhance = n.raw.trim().length > 0 || n.transcript.length > 0;
   const tab = (ui.noteTab === 'enhanced' && !n.enhanced) || (ui.noteTab === 'doc' && !n.doc) ? 'mine' : ui.noteTab;
   const f = folderOf(n.folder);
   const people = n.attendees.map(personName).join(', ');
   const when = [fmtDate(n.date), n.start, noteMinutes(n) ? t('common.minutes', { count: noteMinutes(n) }) : ''].filter(Boolean).join(', ');
-  const tools = isRec ? '' : restToolsHtml(n, canEnhance, otherRec);
   return `<section class="screen" aria-labelledby="note-title-input">
-    <div class="editor ${isRec ? 'is-rec' : ''}">
+    <div class="editor">
       <div class="editor-head">
-        <div class="note-crumb"><a class="btn btn-sm btn-ghost note-back" href="#/notes">${icon('back', 'icon icon-sm')}${t('editor.back')}</a>${isRec ? `<span class="small muted od-truncate rec-src">${recSourceMeta(n).filter(Boolean).join(' · ')}</span>` : ''}<span class="od-fill"></span>${statusBadge(n)}${isRec ? '' : tools}</div>
+        <div class="note-crumb"><a class="btn btn-sm btn-ghost note-back" href="#/notes">${icon('back', 'icon icon-sm')}${t('editor.back')}</a><span class="od-fill"></span>${statusBadge(n)}${restToolsHtml(n, canEnhance, otherRec)}</div>
         <h1 class="sr-only" id="note-h1">${esc(n.title || t('editor.titlePlaceholder'))}</h1>
         <label class="sr-only" for="note-title-input">${t('editor.titleLabel')}</label>
         <textarea class="title-input" id="note-title-input" rows="1" data-bind="title" data-note="${esc(n.id)}" placeholder="${t('editor.titlePlaceholder')}">${esc(n.title)}</textarea>
@@ -88,7 +85,6 @@ export function renderEditor(arg) {
           ${tagClusterHtml(n)}
         </div>
       </div>
-      ${isRec ? recToolbarHtml(n) : ''}
       <div class="pane-switch"><div class="segmented" role="group" aria-label="${t('editor.pane.label')}">
         <button type="button" data-action="editor-pane" data-value="notes" aria-pressed="${ui.editorPane === 'notes'}">${icon('edit', 'icon icon-sm')}${t('editor.pane.notes')}</button>
         <button type="button" data-action="editor-pane" data-value="side" aria-pressed="${ui.editorPane === 'side'}">${icon(ui.chatOpen ? 'chat' : 'mic', 'icon icon-sm')}${ui.chatOpen ? t('editor.pane.chat') : t('editor.pane.transcript')}${n.transcript.length && !ui.chatOpen ? `<span class="chip-count">${n.transcript.length}</span>` : ''}</button>
@@ -102,7 +98,7 @@ export function renderEditor(arg) {
             ${docTabButton(n, tab)}
           </div>${tab === 'enhanced' ? versionPickHtml(n) : ''}</div>
           ${tab === 'mine' ? '' : `<h2 class="sr-only" id="note-pane-h">${tab === 'enhanced' ? t('editor.tab.summary') : tab === 'analysis' ? t('editor.tab.analysis') : t('docs.tab')}</h2>`}
-          <div class="pane-body" style="padding:0" ${tab === 'mine' ? '' : 'tabindex="0" role="region" aria-labelledby="note-pane-h"'}>${tab === 'enhanced' ? enhancedHtml(n) : tab === 'analysis' ? analysisHtml(n) : tab === 'doc' ? docHtml(n) : `${isRec ? marksHtml(n) : ''}<label class="sr-only" for="notes-area">${t('editor.notesArea.label')}</label><textarea class="notes-area" id="notes-area" data-bind="raw" data-note="${esc(n.id)}" placeholder="${t('editor.notesArea.placeholder')}">${esc(n.raw)}</textarea>${previewHtml(n)}`}</div>
+          <div class="pane-body" style="padding:0" ${tab === 'mine' ? '' : 'tabindex="0" role="region" aria-labelledby="note-pane-h"'}>${tab === 'enhanced' ? enhancedHtml(n) : tab === 'analysis' ? analysisHtml(n) : tab === 'doc' ? docHtml(n) : `<label class="sr-only" for="notes-area">${t('editor.notesArea.label')}</label><textarea class="notes-area" id="notes-area" data-bind="raw" data-note="${esc(n.id)}" placeholder="${t('editor.notesArea.placeholder')}">${esc(n.raw)}</textarea>${previewHtml(n)}`}</div>
         </div>
         ${sidePaneHtml(n)}
       </div>
@@ -204,28 +200,7 @@ export function versionMenu(noteId, btn: HTMLElement) {
     ...(canRedo() ? [{ label: t('editor.ver.redo'), icon: 'refresh', action: 'ver-redo', data, dialog: true, sepBefore: vs.length <= 1 }] : []),
   ], { label: t('editor.ver.label'), cls: 'menu-wide' });
 }
-/* Thanh ghi âm (#187): một hàng, mốc giờ và mức âm bên trái, "Dừng ghi" là sticker duy nhất ở mép phải.
-   Mẫu, Hỏi, Xuất, … và Tóm tắt không hiện trong lúc ghi; dừng ghi là hiện lại (một dòng mờ nói vậy).
-   Chụp và quay màn hình nằm trong menu "+"; đang quay clip thì nút Dừng quay hiện ngay trên thanh (media/view.ts clipButton). */
-function recToolbarHtml(n) {
-  // Ghi thật: thanh mức âm Bạn, Người khác hoặc "Chỉ ghi giọng bạn" (#284); cửa sổ hẹp thì nằm ở hàng dưới thanh
-  const real = rec.mode === 'real';
-  const lvl = real ? recSourcesHtml('bar') : '<span class="lvl is-sim" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span>';
-  const clip = clipActive(n.id);
-  return `<div class="toolbar rec-toolbar" role="toolbar" aria-label="${t('editor.toolbar')}">
-        <span class="rec-timer ${rec.paused ? 'is-paused' : ''}" aria-live="off"><span class="rec-dot"></span><span data-rec-timer>${fmtTimer(rec.seconds)}</span></span>${lvl}${rec.mode === 'sample' ? `<span class="badge badge-later">${t('editor.rec.sample')}</span>` : ''}
-        ${/^browser/.test(n.tsource || '') && recCfg().diarize ? `<label class="sr-only" for="spk-select">${t('editor.rec.speaker')}</label><select class="input select-inline spk-select" id="spk-select" data-action="rec-speaker" title="${t('editor.rec.speaker')}">${['me', 'spk2', 'spk3'].map(id => `<option value="${esc(id)}" ${rec.speaker === id ? 'selected' : ''}>${id === 'me' ? t('editor.rec.speakingMe') : t('editor.rec.speakingWho', { name: esc(whoName(n, id)) })}</option>`).join('')}</select>` : ''}
-        <span class="spacer"></span>
-        <button class="btn btn-sm btn-ghost" data-action="rec-mark" title="${t('editor.rec.markTitle')}" aria-keyshortcuts="M">${icon('star', 'icon icon-sm')}<span class="btn-text">${t('editor.rec.mark')}</span></button>
-        <button class="btn btn-sm btn-ghost rec-clip" data-action="media-clip" data-note="${esc(n.id)}" aria-pressed="${esc(clip)}" ${clip ? '' : 'hidden'}>${icon('stop', 'icon icon-sm')}<span class="btn-text">${clipLabel()}</span></button>
-        ${autoShotButtonHtml(n.id)}
-        <button class="btn btn-icon btn-sm btn-ghost" data-action="rec-capture-menu" data-note="${esc(n.id)}" aria-haspopup="menu" aria-label="${esc(recMenuLabel(n))}">${icon('plus', 'icon icon-sm')}</button>
-        <button class="btn btn-icon btn-sm" data-action="rec-toggle-pause" aria-label="${rec.paused ? t('shell.recbar.resume') : t('shell.recbar.pause')}">${icon(rec.paused ? 'play' : 'pause', 'icon icon-sm')}</button>
-        <button class="btn btn-danger rec-stop" data-action="rec-stop" aria-label="${t('editor.rec.stop')}">${icon('stop', 'icon icon-sm')}<span class="rec-stop-long">${t('editor.rec.stop')}</span><span class="rec-stop-short">${t('shell.recbar.stop')}</span></button>
-      </div>
-      <div class="rec-under">${real ? recSourcesHtml('under') + otherWarnHtml('pane') : ''}<p class="small muted rec-after">${t('editor.rec.after')}</p></div>`;
-}
-const recMenuLabel = n => t(recHasTracks(n) ? 'editor.rec.captureLang' : 'editor.rec.capture');
+export const recMenuLabel = n => t(recHasTracks(n) ? 'editor.rec.captureLang' : 'editor.rec.capture');
 /** Hai mục đổi ngôn ngữ của từng track trong menu "+" (#287) */
 function recLangItems(n: Note): MenuItem[] {
   if (!recHasTracks(n)) return [];
@@ -243,21 +218,17 @@ export function recCaptureMenu(noteId, btn: HTMLElement) {
     { label: clipLabel(), icon: clipActive(noteId) ? 'stop' : 'play', action: 'media-clip', data },
     ...(autoShotAvailable() ? [{ label: t(autoShotOn() ? 'media.auto.stop' : 'media.auto.start'), icon: autoShotOn() ? 'stop' : 'template', action: 'media-auto', data }] : []),
     ...(n ? recLangItems(n) : []),
+    // Cửa sổ hẹp: ô chọn người nói không có chỗ trên thanh
+    ...(n && innerWidth < 768 ? recSpeakers(n).map((s, i) => ({ label: s.label, checked: s.on, action: 'rec-speaker-set', data: { id: s.id }, sepBefore: !i })) : []),
   ], { label: n ? recMenuLabel(n) : t('editor.rec.capture') });
-}
-/** Bộ chép lời của bản ghi đang chạy, cho dòng meta trên đầu trang (#187). Nguồn thu hiện trên thanh ghi (#284). */
-function recSourceMeta(n): string[] {
-  const info = tSourceInfo(n);
-  return [info ? esc(info.label) : ''];
 }
 /** Dấu chấm sau tên ghi chú trong câu chào của Hỏi đáp: tên đã kết thúc bằng dấu câu thì không thêm (#236, "planning!.") */
 export function endDot(title: string) { return /[.!?…]$/.test(String(title || '').trim()) ? '' : '.'; }
 export function transcriptPaneHtml(n) {
-  const isRec = rec.active && rec.noteId === n.id; const wait = waitState(n);
+  const wait = waitState(n);
   // Lời thoại dài chỉ render một cửa sổ dòng quanh chỗ đang xem (transcript/window.ts, #72)
   const w = n.transcript.length ? tWindow(n) : null; const lines = w ? windowLines(n, w) : '';
-  const body = lines ? `<div class="transcript" id="transcript-list" role="list" aria-label="${t('editor.t.listLabel')}" ${windowAttrs(n, w)}>${lines}${isRec && !rec.paused ? `<div class="t-line t-live"><span></span><span class="od-field"><span class="t-typing" aria-label="${t('editor.t.listening')}"><i></i><i></i><i></i></span><span class="t-interim" id="t-interim" aria-live="polite"></span></span></div>` : ''}</div>`
-    : isRec ? `<div class="listen-state is-live"><strong>${rec.paused ? t('editor.t.paused') : t('editor.t.listeningNow')}</strong><span class="small">${n.tsource === 'whisper-pending' && !liveOn() ? (usesBundled() && whisperModelMissingNow() ? t('editor.t.whisperNoModel') : t('editor.t.whisperAfter')) : t('editor.t.appearsHere')}</span><span class="t-interim" id="t-interim" aria-live="polite"></span></div>`
+  const body = lines ? `<div class="transcript" id="transcript-list" role="list" aria-label="${t('editor.t.listLabel')}" ${windowAttrs(n, w)}>${lines}</div>`
     // Đang chép lời bằng whisper (#223): báo đang tạo và tiến độ, không báo "Chưa có lời thoại". Tiến độ cập nhật tại chỗ (data-wprogress), không vẽ lại
     : n.tsource === 'whisper-pending' && whisperRunning(n.id) ? `<div class="listen-state">${mascot('processing')}<strong data-wprogress="${esc(n.id)}" aria-live="polite">${whisperProgressText(n.id)}</strong><span class="small">${t('editor.t.creatingHint')}</span><button class="btn btn-sm" data-action="whisper-cancel" data-note="${esc(n.id)}">${t('common.cancel')}</button></div>`
     // Chờ model chép lời hay chờ tới lượt (#321): báo tiến độ, không mời ghi âm
@@ -265,14 +236,12 @@ export function transcriptPaneHtml(n) {
     // whisper đã chép file ghi âm này mà không nghe thấy lời nào (#236): nói đúng như vậy và mời chép lại, không mời ghi âm
     : n.audio && n.noSpeech === n.audio.id ? `<div class="listen-state" data-no-speech>${mascot('sleep')}<strong>${t('editor.t.noSpeech')}</strong><span class="small">${t('editor.t.noSpeechHint')}</span>${rec.active ? '' : `<button class="btn btn-primary btn-sm" data-action="whisper-run" data-note="${esc(n.id)}">${icon('refresh', 'icon icon-sm')}${t('editor.audio.retranscribe')}</button>`}</div>`
     : `<div class="listen-state">${mascot('sleep')}<strong>${t('editor.t.none')}</strong><span class="small">${t('editor.t.noneHint')}</span>${rec.active ? '' : `<span class="od-cluster" style="--od-gap:8px;justify-content:center"><button class="btn btn-primary btn-sm" data-action="rec-start" data-note="${esc(n.id)}">${icon('mic', 'icon icon-sm')}${t('editor.t.recordNow')}</button><button class="btn btn-sm" data-action="import-audio" data-note="${esc(n.id)}">${icon('download', 'icon icon-sm')}${t('editor.t.upload')}</button></span>`}</div>`;
-  // Hỏi về cuộc họp ở đầu khung Lời thoại (#186); lúc đang ghi không có (#187: hiện lại sau khi dừng)
-  const chat = isRec ? '' : `<button class="btn btn-icon btn-sm btn-ghost" data-action="toggle-chat" data-note="${esc(n.id)}" aria-pressed="false" aria-keyshortcuts="C" aria-label="${t('editor.askMeeting')}" title="${t('editor.askMeeting')} (C)">${icon('chat', 'icon icon-sm')}</button>`;
-  // Đang ghi và lời thoại hiện ngay (nhận dạng trình duyệt, whisper trực tiếp, lời thoại mẫu): "Lời thoại · Trực tiếp" (#187)
-  const liveTag = isRec && !(n.tsource === 'whisper-pending' && !liveOn()) ? `<span class="small muted t-live-tag">${t('editor.t.liveTag')}</span>` : '';
-  return `<div class="pane-head"><h2>${t('editor.t.heading')}</h2>${liveTag}${n.transcript.length ? `${isRec ? `<span class="small muted od-nowrap t-count">${t('editor.t.count', { count: n.transcript.length })}</span>` : ''}<button class="btn btn-icon btn-sm btn-ghost" data-action="t-find-open" data-note="${esc(n.id)}" aria-label="${t('transcript.find.open')}" aria-keyshortcuts="${IS_MAC ? 'Meta+F' : 'Control+F'}" aria-expanded="${ui.tBar && ui.tBar.id === n.id ? 'true' : 'false'}" aria-controls="t-find">${icon('search', 'icon icon-sm')}</button><button class="btn btn-icon btn-sm btn-ghost" data-action="copy-transcript" data-note="${esc(n.id)}" aria-label="${t('editor.t.copy')}">${icon('copy', 'icon icon-sm')}</button>` : ''}${chat}</div>${findBarHtml(n)}${isRec ? micWarnHtml('pane') : ''}${audioStripHtml(n)}${isRec ? '' : onlyYouHtml(n)}${langWaitHtml(n)}${tSourceHtml(n)}${isRec ? '' : marksHtml(n)}<div class="pane-body" id="transcript-body">${body}</div>`;
+  // Hỏi về cuộc họp ở đầu khung Lời thoại (#186)
+  const chat = `<button class="btn btn-icon btn-sm btn-ghost" data-action="toggle-chat" data-note="${esc(n.id)}" aria-pressed="false" aria-keyshortcuts="C" aria-label="${t('editor.askMeeting')}" title="${t('editor.askMeeting')} (C)">${icon('chat', 'icon icon-sm')}</button>`;
+  return `<div class="pane-head"><h2>${t('editor.t.heading')}</h2>${n.transcript.length ? `<button class="btn btn-icon btn-sm btn-ghost" data-action="t-find-open" data-note="${esc(n.id)}" aria-label="${t('transcript.find.open')}" aria-keyshortcuts="${IS_MAC ? 'Meta+F' : 'Control+F'}" aria-expanded="${ui.tBar && ui.tBar.id === n.id ? 'true' : 'false'}" aria-controls="t-find">${icon('search', 'icon icon-sm')}</button><button class="btn btn-icon btn-sm btn-ghost" data-action="copy-transcript" data-note="${esc(n.id)}" aria-label="${t('editor.t.copy')}">${icon('copy', 'icon icon-sm')}</button>` : ''}${chat}</div>${findBarHtml(n)}${audioStripHtml(n)}${onlyYouHtml(n)}${langWaitHtml(n)}${tSourceHtml(n)}${marksHtml(n)}<div class="pane-body" id="transcript-body">${body}</div>`;
 }
 /* Thanh tìm và thay của lời thoại (#153, transcript/edit.ts) */
-function findBarHtml(n) {
+export function findBarHtml(n) {
   const b = ui.tBar && ui.tBar.id === n.id ? ui.tBar : null; if (!b || !n.transcript.length) return '';
   const ms = barMatches(n); const cur = ms.length ? Math.min(b.cur, ms.length - 1) + 1 : 0;
   const none = !ms.length ? 'aria-disabled="true"' : '';
@@ -386,7 +355,7 @@ export function tLine(line, i, n, tab = 0) {
     ? `<span class="t-text is-editing" contenteditable="plaintext-only" tabindex="-1" role="textbox" aria-multiline="false" aria-label="${t('transcript.edit.fieldLabel', { n: i + 1, name: esc(who0) })}" aria-describedby="t-edit-hint" data-tedit="${esc(i)}" spellcheck="false">${esc(text)}</span><span class="sr-only" id="t-edit-hint">${t('transcript.edit.hint')}</span>`
     : `<span class="t-text">${n && ui.tFind && ui.tFind.id === n.id ? highlight(text, ui.tFind.sq) : esc(text)}</span>`;
   const cur = n && barCurLine(n) === i ? ' is-find-cur' : '';
-  return `<div class="t-line${esc(cur)}" role="listitem" tabindex="${i === tab ? 0 : -1}" data-t="${esc(tm)}" data-i="${esc(i)}"${size ? ` aria-posinset="${i + 1}" aria-setsize="${esc(size)}"` : ''}>${avatar(who)}<div class="od-field"><span class="t-who">${whoHtml}${time}${edited}</span>${body}</div></div>`;
+  return `<div class="t-line${esc(cur)}${esc(n ? rowClass(n, i) : '')}" role="listitem" tabindex="${i === tab ? 0 : -1}" data-t="${esc(tm)}" data-i="${esc(i)}"${size ? ` aria-posinset="${i + 1}" aria-setsize="${esc(size)}"` : ''}>${avatar(who)}<div class="od-field"><span class="t-who">${whoHtml}${time}${edited}</span>${body}</div>${n ? lineToolsHtml(n, i) : ''}</div>`;
 }
 /** Nguồn lời thoại của ghi chú: icon, chữ, nhãn và lớp của nhãn. null khi chưa có lời thoại và không đang ghi. */
 function tSourceInfo(n) {
@@ -557,10 +526,13 @@ export function tScrollBehavior(): ScrollBehavior {
 /* Ctrl/⌘ + J: nhảy giữa ô ghi chú và khung bên (Lời thoại hoặc Hỏi đáp). Trên mobile tự mở đúng khung */
 export function jumpPane() {
   const side = $('#side-pane'), notes = $('.pane-notes'); if (!side || !notes) return;
+  // Đang ghi: khung bên là câu đang nói, không phải dòng đầu lời thoại (#329)
+  const live = stage.reading ? null : $('#rl-now');
   const want = side.contains(document.activeElement) ? 'notes' : 'side';
   if (ui.editorPane !== want) setEditorPane(want);
   let target = null, label = '';
   if (want === 'notes') { target = $('#notes-area') || $('.pane-notes [role="tab"][aria-selected="true"]'); label = target && target.id === 'notes-area' ? t('editor.jump.notesArea') : t('editor.jump.notesPane'); }
+  else if (live) { target = live; label = t('editor.jump.transcriptPane'); }
   else if (ui.chatOpen) { target = $('#chat-input'); label = t('editor.jump.chatPane'); }
   else {
     // Dòng đang đứng (mặc định đoạn 1) có thể nằm ngoài cửa sổ đang render: đưa vào trước rồi mới focus

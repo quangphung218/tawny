@@ -40,6 +40,9 @@ import './styles/screen-person.css';
 // #211: giấy ghi chú (Cài đặt › Chung › Giấy ghi chú), nạp sau screen-note.css
 import './styles/note-paper.css';
 import './styles/trash.css';
+// #329: màn đang ghi (câu lớn, hàng chấm, dải biểu tượng). voice.css dùng chung với cửa sổ nổi. Nạp sau cùng.
+import './styles/voice.css';
+import './styles/screen-recording-live.css';
 
 import { isDesktop } from './config/platform';
 import { state } from './core/state';

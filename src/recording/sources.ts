@@ -3,7 +3,7 @@ import { rec } from '../core/state';
 import { t } from '../i18n';
 import { canOpenSysAudio, canUseBoth } from './sys-perm';
 
-/* Nguồn của bản ghi đang chạy trên thanh ghi (#284, #285). rec.other (recording/capture.ts):
+/* Nguồn của bản ghi đang chạy (#284, #285). rec.other (recording/capture.ts):
    ''     người dùng chọn Chỉ micro: một thanh mức âm
    on     đang thu cả người khác: hai thanh mức âm
    wait   helper đang chạy nhưng chưa biết macOS có cho phép không: coi như chỉ có giọng bạn tới khi nghe thấy tiếng đầu tiên
@@ -21,16 +21,15 @@ function turnOnHtml() {
   if (!act) return '';
   return `<button type="button" class="btn btn-sm" data-action="${esc(act)}" aria-label="${t(act === 'sys-use-both' ? 'recording.other.useBothLabel' : 'recording.other.turnOnLabel')}">${t('recording.other.turnOn')}</button>`;
 }
-/** Trong ghi chú. bar: nằm trên thanh; under: một hàng dưới thanh ở cửa sổ hẹp (CSS chọn một trong hai) */
-export function recSourcesHtml(where: 'bar' | 'under') {
-  const solo = onlyYou();
-  return `<span class="rec-levels is-${esc(where)}"><span class="rec-meter is-mic">${lvl('mic')}${t('recording.other.you')}</span>${others() ? `<span class="rec-meter is-sys ${rec.otherWarn ? 'is-quiet' : ''}">${lvl('sys')}${t('recording.other.others')}</span>` : ''}${solo ? `<span class="badge badge-soon" role="status" data-only-you>${t('recording.other.onlyYou')}</span>${turnOnHtml()}` : ''}</span>`;
+/** Màn đang ghi (#329): dưới tên ghi chú, chỉ khi bản ghi thiếu giọng người khác. Có đủ hai kênh thì nhãn trên hàng chấm nói ai đang nói */
+export function onlyYouLiveHtml() {
+  return onlyYou() ? `<div class="rl-solo"><span class="badge badge-soon" role="status" data-only-you>${t('recording.other.onlyYou')}</span>${turnOnHtml()}</div>` : '';
 }
 /** Thanh nổi ở màn khác: hai thanh mức âm không nhãn, chữ "Chỉ ghi giọng bạn" cạnh đồng hồ */
 export function recbarLevelsHtml() { return lvl('mic') + (others() ? lvl('sys') : ''); }
 export function recbarSoloHtml() { return onlyYou() ? ` <span class="rb-solo" data-only-you>${t('recording.other.onlyYou')}</span>` : ''; }
 
-/** Dòng nhắc kênh người khác im lặng. pane: dưới thanh ghi trong ghi chú; bar: nổi trên thanh ở màn khác */
+/** Dòng nhắc kênh người khác im lặng. pane: dưới tên ghi chú ở màn đang ghi; bar: nổi trên thanh ở màn khác */
 export function otherWarnHtml(where: 'pane' | 'bar') {
   if (!rec.active || rec.paused || !rec.otherWarn || !others()) return '';
   return `<div class="other-warn is-${esc(where)}" role="status" data-other-warn>${icon('volume', 'icon icon-sm')}<span class="od-fill">${t('recording.other.silent')}</span><button type="button" class="btn btn-icon btn-sm btn-ghost" data-action="other-warn-close" aria-label="${t('common.close')}">${icon('x', 'icon icon-sm')}</button></div>`;

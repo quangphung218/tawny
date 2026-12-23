@@ -11,6 +11,7 @@ import { avatar, mountMascots } from './widgets';
 import { autoShotAvailable, autoShotButtonHtml } from '../media/auto-shot';
 import { micWarnHtml } from '../recording/mic-warn';
 import { otherWarnHtml, recbarLevelsHtml, recbarSoloHtml } from '../recording/sources';
+import { stageOn } from '../recording/live-stage';
 import { APP_NAME, t } from '../i18n';
 
 /* =====================================================================
@@ -39,6 +40,14 @@ export function sidebarHtml() {
     <div class="side-foot">
       <a class="nav-item side-settings" href="#/settings" ${cur('settings')}>${icon('settings')}<span class="od-fill">${t('shell.nav.settings')}</span><span aria-hidden="true">${avatar('me')}</span></a>
     </div>`;
+}
+/** Đang ghi ghi chú đang mở (#329): thanh bên còn một dải biểu tượng */
+function railHtml() {
+  const link = (href: string, ic: string, label: string, cls = '', cur = false) => `<a class="rail-btn ${esc(cls)}" href="${esc(href)}" aria-label="${esc(label)}" title="${esc(label)}"${cur ? ' aria-current="page"' : ''}>${icon(ic)}</a>`;
+  return `${link('#/new', 'plus', t('shell.top.newNote'), 'is-new')}
+    <button type="button" class="rail-btn" data-action="open-palette" aria-label="${t('shell.top.search')}" title="${t('shell.top.search')} (${MOD_LABEL} K)">${icon('search')}</button>
+    <nav class="rail-nav" aria-label="${t('shell.nav.screens')}">${link('#/home', 'home', t('shell.nav.home'))}${link('#/notes', 'notes', t('shell.nav.notes'), '', true)}${link('#/tasks', 'tasks', t('shell.nav.tasks'))}</nav>
+    ${link('#/settings', 'settings', t('shell.nav.settings'), 'is-foot')}`;
 }
 export function renderBottomNav() {
   const r = route(); const cur = n => (r.name === n || (n === 'notes' && (r.name === 'note' || r.name === 'trash')) ? 'aria-current="page"' : '');
@@ -75,4 +84,4 @@ export function renderRecbar() {
     <button class="btn btn-sm btn-danger" data-action="rec-stop" aria-label="${t('shell.recbar.stopRec')}">${icon('stop', 'icon icon-sm')}<span class="rb-label">${t('shell.recbar.stop')}</span></button>
   </div>`);
 }
-export function renderSidebar() { morph($('#sidebar'), sidebarHtml()); mountMascots($('#sidebar')); if ($('#drawer-root').classList.contains('is-open')) { morph($('#drawer'), sidebarHtml()); mountMascots($('#drawer')); } mountMascots($('.topbar')); }
+export function renderSidebar() { morph($('#sidebar'), stageOn() ? railHtml() : sidebarHtml()); mountMascots($('#sidebar')); if ($('#drawer-root').classList.contains('is-open')) { morph($('#drawer'), sidebarHtml()); mountMascots($('#drawer')); } mountMascots($('.topbar')); }

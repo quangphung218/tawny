@@ -41,6 +41,7 @@ import { openSystemSound, stopSysAudio, sysAudioNode, type SysAudioSession } fro
 import { closeSysSheet, endAsk, freshSysPerm, sysPermState, sysProbe, sysSheet, sysSheetDue } from './sys-perm';
 import { otherSilenceClose, otherSilencePause, otherSilenceStart, otherSilenceStep, OTHER_RMS } from './other-silence';
 import type { OtherState } from './sources';
+import { stageStart } from './live-stage';
 import { meetingAppOn } from '../detect';
 import { comp, companionStopped } from '../detect/companion';
 import { precheckModal } from './precheck';
@@ -244,7 +245,7 @@ function dropAnalysers() { Object.assign(media, { ctx: null, analyser: null, mic
 export function beginRec(n, mode) {
   keepDraft(n.id); stampLang(n);
   // Phần còn chờ của bản ghi cũ (#330) không áp cho bản ghi mới: khoảng đã xoá, lượt chép lại và lựa chọn xoá file sau đó
-  newLines(n); delete n.tGone; delete n.trackLang; if (n.whisperQueue?.redo) delete n.whisperQueue;
+  newLines(n); stageStart(); delete n.tGone; delete n.trackLang; if (n.whisperQueue?.redo) delete n.whisperQueue;
   // other: có thu người khác không (recording/sources.ts); otherWarn: đang nhắc kênh người khác im lặng (#285)
   Object.assign(rec, { noteId: n.id, active: true, paused: false, seconds: 0, lineIdx: 0, mode, speaker: 'me', micWarn: '', other: mode === 'real' ? media.other || '' : '', otherWarn: false }); media.micSilence = micSilenceStart(); media.otherSilence = otherSilenceStart();
   rec.timer = setInterval(() => { if (rec.paused) return; rec.seconds++; $$('[data-rec-timer]').forEach(el => setText(el, fmtTimer(rec.seconds))); hearTick(); micTick(); otherTick(); recWatch(); }, 1000);
@@ -378,16 +379,18 @@ function otherEnded() {
   toast(sysAudioEndedText(), 'info', 4000); render();
 }
 function setMicWarn(w: string) { if ((rec.micWarn || '') === w) return; rec.micWarn = w; render(); }
-function stopLevels() { cancelAnimationFrame(media.raf); media.raf = null; clearTimeout(media.slow); }
+function stopLevels() { cancelAnimationFrame(media.raf); media.raf = null; clearTimeout(media.slow); media.slow = null; }
 function levelLoop() {
   stopLevels();
   // Bản desktop đặt backgroundThrottling: false nên rAF vẫn chạy 60 khung/giây khi cửa sổ ẩn: không vẽ thanh mức âm không ai thấy (#140)
   if (!media.analyser || windowHidden()) return;
   const tick = () => {
+    // Không có thanh mức âm nào trên trang (màn đang ghi #329 vẽ sóng bằng live-stage.ts): dừng, meterSync chạy lại khi có
+    const meters = $$('.lvl'); if (!meters.length) { stopLevels(); return; }
     const mix = rec.paused ? 0 : readLevel();
     if (mix > 0.08) media.lastVoice = Date.now();
     const by = { mic: rec.paused ? 0 : readLevel(media.micLevel), sys: rec.paused ? 0 : readLevel(media.sysLevel) };
-    $$('.lvl').forEach(m => { const bars: any = m.children; const lvl = by[m.dataset.ch] ?? mix; for (let i = 0; i < bars.length; i++) bars[i].style.transform = `scaleY(${Math.max(0.15, Math.min(1, lvl * [0.6, 0.9, 1, 0.85, 0.65][i % 5] + 0.12))})`; });
+    meters.forEach(m => { const bars: any = m.children; const lvl = by[m.dataset.ch] ?? mix; for (let i = 0; i < bars.length; i++) bars[i].style.transform = `scaleY(${Math.max(0.15, Math.min(1, lvl * [0.6, 0.9, 1, 0.85, 0.65][i % 5] + 0.12))})`; });
     // Cửa sổ chính không ở trước: 8 lần mỗi giây là đủ, không vẽ theo nhịp màn hình suốt cuộc họp (#328)
     if (comp.front) media.raf = requestAnimationFrame(tick); else media.slow = setTimeout(tick, 125);
   };
@@ -399,6 +402,8 @@ export function meterVisible(on: boolean) {
   if (rec.active && rec.mode === 'real') levelLoop();
 }
 onWindowShown(meterVisible);
+/** Sau mỗi lần vẽ (router): thanh nổi ở màn khác vừa hiện thì vẽ mức âm */
+export function meterSync() { if (rec.active && rec.mode === 'real' && !media.raf && !media.slow && document.querySelector('.lvl')) levelLoop(); }
 export function recTogglePause() {
   rec.paused = !rec.paused;
   if (media.recorder && media.recorder.state !== 'inactive') { try { rec.paused ? media.recorder.pause() : media.recorder.resume(); } catch (e) { /* không hỗ trợ tạm dừng */ } }

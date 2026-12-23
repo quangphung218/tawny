@@ -11,6 +11,7 @@ import { currentPath, markDraft } from './draft';
 import { fillAudio, marksHtml, transcriptPaneHtml } from '../screens/editor';
 import { editingLine, keepMatch } from '../transcript/edit';
 import { insertToWindow, lineInUse, removeFromWindow } from '../transcript/window';
+import { stageLines, stageOn } from './live-stage';
 import { mountMascots } from '../shell/widgets';
 import { t } from '../i18n';
 
@@ -35,6 +36,7 @@ function keepEnd(body, stick) { if (body && stick) body.scrollTop = body.scrollH
 /* Các dòng của lần ghi đang chạy: dòng mới chỉ được chen vào giữa các dòng này, không chen vào lời thoại có từ trước */
 const recorded = new WeakMap<object, WeakSet<object>>();
 export const newLines = (n: object) => { recorded.set(n, new WeakSet()); };
+export const isRecorded = (n: object, line: object) => !!recorded.get(n)?.has(line);
 /** Chỗ của dòng mới: theo giờ nói (#287). Câu của một người ra đúng thứ tự, nên chỉ xét vượt qua dòng của người khác */
 function placeOf(n, line): number {
   const mine = recorded.get(n); let i = n.transcript.length; if (!mine || typeof line[2] !== 'number') return i;
@@ -44,11 +46,13 @@ function placeOf(n, line): number {
 export function appendLine(n, line) {
   const at = placeOf(n, line); recorded.get(n)?.add(line);
   keepMatch(n, () => n.transcript.splice(at, 0, line)); if (!n.attendees.includes(line[0])) n.attendees.push(line[0]); save();
+  // Màn đang ghi (#329): danh sách luôn có sẵn, câu lớn và vị trí cuộn do live-stage.ts lo
+  if (stageOn()) { insertToWindow(n, at); stageLines(); return; }
   const onNote = route().name === 'note' && route().arg.split('?')[0] === n.id && !ui.chatOpen;
   if (!onNote) return;
   const list = $('#transcript-list'); const body = $('#transcript-body'); const stick = atEnd(body);
   if (list) {
-    // Chỉ chèn dòng mới trước dòng "đang nghe", các dòng cũ giữ nguyên node. Lời thoại dài: cửa sổ đang ở cuối thì bám cuối
+    // Chỉ chèn dòng mới, các dòng cũ giữ nguyên node. Lời thoại dài: cửa sổ đang ở cuối thì bám cuối
     // (gỡ dòng đầu cửa sổ, trừ dòng đang focus), đang đọc ở giữa thì chỉ thêm khoảng trống dưới (transcript/window.ts)
     insertToWindow(n, at); keepEnd(body, stick);
     const head = $('#side-pane .t-count'); if (head) setText(head, t('recording.segments', { count: n.transcript.length }));
@@ -62,15 +66,10 @@ export function appendLine(n, line) {
 export function dropLine(n, line) {
   const i = n.transcript.indexOf(line); if (i < 0 || line[4] || editingLine(n, line) || lineInUse(n, i)) return;
   keepMatch(n, () => n.transcript.splice(i, 1)); save();
-  removeFromWindow(n, i);
+  removeFromWindow(n, i); stageLines();
   const head = $('#side-pane .t-count'); if (head && listShown(n)) setText(head, t('recording.segments', { count: n.transcript.length }));
 }
 const listShown = (n: { id: string }) => ($('#transcript-list') as HTMLElement | null)?.dataset.note === n.id;
-/** Chữ đang nhận dạng dở (dòng cuối của khung lời thoại). */
-export function showInterim(text) {
-  const el = $('#t-interim'); if (!el || el.textContent === text) return;
-  const body = $('#transcript-body'); const stick = atEnd(body); setText(el, text); keepEnd(body, stick);
-}
 export function scheduleLine() {
   clearTimeout(rec.lineTimer);
   rec.lineTimer = setTimeout(() => {
@@ -80,9 +79,14 @@ export function scheduleLine() {
     if (rec.lineIdx < script.length) { const l = script[rec.lineIdx++]; appendLine(n, [l[0], l[1], rec.seconds]); scheduleLine(); }
   }, 2200 + Math.random() * 1400);
 }
+/** Đánh dấu khoảnh khắc này (nút sao trên thanh, phím M), kể cả khi đang đọc lại câu cũ */
 export function addMark() {
-  if (!rec.active) return; const n = noteById(rec.noteId); if (!n) return;
-  n.marks = n.marks || []; n.marks.push({ t: Math.max(0, rec.seconds - 2), label: t('recording.markN', { n: n.marks.length + 1 }) }); save();
+  if (!rec.active) return; const n = noteById(rec.noteId); if (n) pushMark(n, Math.max(0, rec.seconds - 2), rec.seconds);
+}
+/** at: giây ghi vào dấu; shown: giờ báo cho người dùng. Đánh dấu lại đúng câu đã đánh dấu thì không thêm dấu nữa */
+export function pushMark(n, at: number, shown = at) {
+  n.marks = n.marks || [];
+  if (shown !== at || !n.marks.some(m => m.t === at)) { n.marks.push({ t: at, label: t('recording.markN', { n: n.marks.length + 1 }) }); n.marks.sort((a, b) => a.t - b.t); save(); }
   const row = $('#marks-row'); if (row) { const t = document.createElement('template'); t.innerHTML = marksHtml(n); const next = t.content.firstElementChild as HTMLElement; row.hidden = next.hidden; morph(row, next.innerHTML); }
-  toast(t('recording.marked', { time: fmtTimer(rec.seconds) }), 'success', 1500);
+  toast(t('recording.marked', { time: fmtTimer(shown) }), 'success', 1500);
 }
