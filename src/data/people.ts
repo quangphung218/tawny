@@ -1,4 +1,4 @@
-import { foldVi } from '../core/fold';
+import { foldVi, hasDiacritics } from '../core/fold';
 import { state } from '../core/state';
 import { minutesPastStart, sortedNotes, whoName } from './query';
 import { cleanName, isSpeakerId, placeholderTest } from './speaker-names';
@@ -7,22 +7,32 @@ import type { ActionItem, Note } from './types';
 /* =====================================================================
    Người dự họp (#313): mỗi người có một trang gồm việc còn mở, quyết định và các cuộc họp chung (screens/person.ts).
    Mọi thứ tính từ state.notes mỗi lần vẽ, không lưu bản sao: đổi tên hay gộp người nói thì trang đúng ngay.
-   Cùng một người: tên giống nhau sau khi gấp dấu, chữ hoa và khoảng trắng ("Phạm Lan", "pham  lan"). Tên chỉ gần giống
-   ("Lan", "Phạm Lan") là hai người. Lịch chỉ đưa tên người dự (người không có tên thì tên là email), không có email riêng.
+   Cùng một người: tên giống nhau, không kể chữ hoa và khoảng trắng. Khác dấu là hai người ("Thúy", "Thùy"). Tên viết không dấu ("pham lan",
+   hay gặp trong lịch) tính cho người có dấu khi chỉ có một người khớp. Tên chỉ gần giống ("Lan", "Phạm Lan") là hai người. Lịch chỉ đưa tên người dự (người không có tên thì tên là email), không có email riêng.
    ===================================================================== */
 
-/** Khoá của một người; cũng là phần sau #/person/ (đã encodeURIComponent) */
-export const personKey = (name: string) => foldVi(cleanName(name));
+/** Khoá của một người; cũng là phần sau #/person/ (đã encodeURIComponent). Dấu thanh dời về cuối từng chữ: "Thuý" và "Thúy" là một */
+export const personKey = (name: string) => cleanName(name).toLowerCase().normalize('NFD').split(' ')
+  .map(w => w.replace(TONE, '') + (w.match(TONE) || []).join('')).join(' ');
+const TONE = /[\u0300\u0301\u0303\u0309\u0323]/g;
+/** Tên viết không dấu → khoá của người có dấu, khi mọi ghi chú chỉ có một người như vậy */
+function unmarked(): (key: string) => string {
+  const raw = new Set<string>();
+  for (const n of state.notes) { for (const x of n.attendees || []) raw.add(String(x)); for (const x of Object.values(n.speakers || {})) raw.add(String(x)); for (const a of n.enhanced?.actions || []) if (a.otherOwner) raw.add(a.otherOwner); }
+  const marked = new Map<string, Set<string>>();
+  for (const x of raw) if (hasDiacritics(x)) { const f = foldVi(cleanName(x)); marked.set(f, (marked.get(f) || new Set()).add(personKey(x))); }
+  return key => { const m = hasDiacritics(key) ? null : marked.get(key); return m?.size === 1 ? [...m][0] : key; };
+}
 export const personPath = (key: string) => 'person/' + encodeURIComponent(key);
 
 interface Named { key: string; name: string }
 type Resolve = (raw: string) => Named | null;
 /** Tên → người; null là nhãn chung ("Người nói 1", "Người khác") hoặc chính người dùng. Nhớ theo tên trong một lượt tính. */
 function resolver(): Resolve {
-  const generic = placeholderTest(); const seen = new Map<string, Named | null>();
+  const generic = placeholderTest(); const same = unmarked(); const seen = new Map<string, Named | null>();
   return raw => {
     let p = seen.get(raw);
-    if (p === undefined) { const name = cleanName(raw); const key = foldVi(name); p = key && !generic(name.toLowerCase()) ? { key, name } : null; seen.set(raw, p); }
+    if (p === undefined) { const name = cleanName(raw); const key = same(personKey(name)); p = key && !generic(name.toLowerCase()) ? { key, name } : null; seen.set(raw, p); }
     return p;
   };
 }
@@ -84,7 +94,8 @@ export interface PersonPage {
   meetings: Note[];
 }
 /** Trang của một người, mới nhất trước. Không có cuộc họp hay việc nào của người này: null. */
-export function personPage(key: string): PersonPage | null {
+export function personPage(at: string): PersonPage | null {
+  const key = unmarked()(at);
   const who = resolver(); const names = new Map<string, number>();
   const tasks: PersonPage['tasks'] = []; const decisions: PersonPage['decisions'] = []; const meetings: Note[] = [];
   for (const note of sortedNotes()) {
@@ -113,21 +124,28 @@ export function onlyHolder(n: Note, id: string): boolean {
   const ids = speaking(n); const key = personKey(String(whoName(n, id)));
   return ids.has(id) && [...ids].every(k => k === id || personKey(String(whoName(n, k))) !== key);
 }
+type Move = { from: Who; to: Who };
+/** Chủ mới của việc a, undefined khi a không thuộc ai trong `moves` */
+function newOwner(n: Note, moves: Move[], byId: boolean): (a: ActionItem) => Move | undefined {
+  const byName = new Map(moves.map(m => [personKey(m.from.name), m])); const ids = speaking(n);
+  return a => {
+    const id = a.owner || 'me'; if (id === 'me' && a.otherOwner) return byName.get(personKey(a.otherOwner));
+    return (byId ? moves.find(x => x.from.id === id) : undefined) || (id !== 'me' && !ids.has(id) ? byName.get(personKey(String(whoName(n, id)))) : undefined);
+  };
+}
+/** Số việc trong bản tóm tắt đang dùng của người nói vừa hết dòng */
+export const tasksLeft = (n: Note, from: Who) => (n.enhanced?.actions || []).filter(newOwner(n, [{ from, to: from }], true)).length;
 /** Chuyển việc của `from` sang `to` ở mọi bản tóm tắt của ghi chú; gọi sau khi đã đổi tên hay chuyển dòng. Chuyển một lượt nên đổi
-    chéo tên hai người vẫn đúng. byId: người nói cũ không còn dòng nào (gộp), nên cả việc ghi theo id cũng chuyển. Trả hàm hoàn tác. */
-export function moveTasks(n: Note, moves: { from: Who; to: Who }[], byId = false): () => void {
+    chéo tên hai người vẫn đúng. byId: người nói cũ không còn dòng nào và người dùng đã đồng ý chuyển, nên cả việc ghi theo id cũng chuyển.
+    Trả hàm hoàn tác. */
+export function moveTasks(n: Note, moves: Move[], byId = false): () => void {
   if (!moves.length) return () => {};
-  const byName = new Map(moves.map(m => [personKey(m.from.name), m])); const undo: (() => void)[] = []; const ids = speaking(n);
+  const find = newOwner(n, moves, byId); const undo: (() => void)[] = [];
   const lists = new Set([n.enhanced, ...(n.versions || []).map(v => v.data)].map(e => e?.actions).filter(Array.isArray)) as Set<ActionItem[]>;
   for (const a of [...lists].flat()) {
-    const { owner, otherOwner } = a; const id = owner || 'me';
-    if (id === 'me' && otherOwner) {
-      const m = byName.get(personKey(otherOwner)); if (!m) continue;
-      if (m.to.id === 'me') delete a.otherOwner; else a.otherOwner = m.to.name;
-    } else {
-      const m = (byId && moves.find(x => x.from.id === id)) || (id !== 'me' && !ids.has(id) && byName.get(personKey(String(whoName(n, id))))); if (!m) continue;
-      a.owner = m.to.id;
-    }
+    const m = find(a); if (!m) continue;
+    const { owner, otherOwner } = a;
+    if ((owner || 'me') === 'me' && otherOwner) { if (m.to.id === 'me') delete a.otherOwner; else a.otherOwner = m.to.name; } else a.owner = m.to.id;
     undo.push(() => { a.owner = owner; if (otherOwner === undefined) delete a.otherOwner; else a.otherOwner = otherOwner; });
   }
   return () => undo.forEach(f => f());

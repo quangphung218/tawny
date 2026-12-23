@@ -8,6 +8,7 @@ import { fresh } from '../../src/data/store';
 import type { ActionItem, Note } from '../../src/data/types';
 import { onChange } from '../../src/events/forms';
 import { onClick } from '../../src/events/click';
+import { closeModal } from '../../src/overlays/modal';
 import { paletteItems } from '../../src/overlays/palette';
 import { speakersModal, speakersSave } from '../../src/recording/review';
 import { setLocale } from '../../src/i18n';
@@ -29,16 +30,21 @@ beforeEach(() => {
   freezeTime(); mem.clear(); mountApp(); replaceState(fresh());
   Object.assign(state.settings, { onboarded: true, uiLang: 'vi', name: 'Quang Phùng' }); state.notes = []; ui.personPage = null; setLocale('vi');
 });
-afterEach(() => { setLocale('en'); vi.clearAllTimers(); vi.useRealTimers(); });
+afterEach(() => { closeModal(true); setLocale('en'); vi.clearAllTimers(); vi.useRealTimers(); });
 
 describe('nhận ra một người', () => {
-  it('khác dấu, hoa thường, khoảng trắng là một người; tên chỉ gần giống là người khác', () => {
+  it('viết không dấu, hoa thường, khoảng trắng là một người; tên chỉ gần giống là người khác', () => {
     state.notes = [mk('a', { attendees: ['me', 'Phạm Lan'] }), mk('b', { attendees: ['me', 'pham  lan'] }), mk('c', { transcript: [line('spk2')], speakers: { spk2: 'Phạm Lan' } }),
       mk('d', { attendees: ['me', 'Lan'] }), mk('e', { attendees: ['me', 'Phạm Lan Anh'] })];
     expect(page('PHAM LAN')!.meetings.map(n => n.id)).toEqual(['a', 'b', 'c']);
     expect(page('PHAM LAN')!.name).toBe('Phạm Lan');
     expect(page('Lan')!.meetings.map(n => n.id)).toEqual(['d']);
     expect(allPeople().map(p => [p.name, p.meetings])).toEqual([['Phạm Lan', 3], ['Lan', 1], ['Phạm Lan Anh', 1]]);
+  });
+  it('tên khác dấu là hai người; tên không dấu khớp cả hai thì không đoán; kiểu đặt dấu "Thuý" và "Thúy" là một', () => {
+    state.notes = [mk('a', { attendees: ['me', 'Nguyễn Thúy', 'Nguyễn Thùy'] }), mk('b', { attendees: ['me', 'Nguyen Thuy'] }), mk('c', { attendees: ['me', 'Nguyễn Thuý'] })];
+    expect(page('Nguyễn Thúy')!.meetings.map(n => n.id)).toEqual(['a', 'c']); expect(page('Nguyễn Thùy')!.meetings.map(n => n.id)).toEqual(['a']); expect(page('Nguyen Thuy')!.meetings.map(n => n.id)).toEqual(['b']);
+    expect(allPeople()).toHaveLength(3);
   });
   it('nhãn chung, id thô và tên của người dùng không có trang', () => {
     state.notes = [mk('a', { attendees: ['me', 'Quang Phung', 'spk4'], transcript: ['spk2', 'spk3', 'spk4', 'imp1', 'imp2'].map(x => line(x)),
@@ -116,6 +122,30 @@ describe('đổi tên và gộp người nói', () => {
     enhanced: sum([act('Việc A', 'me', { otherOwner: 'Lan' }), act('Việc B', 'me', { otherOwner: 'Bình' })], ['Chốt']) }); state.notes = [n]; return n; };
   const tasks = (name: string) => page(name)?.tasks.map(x => x.action.text);
 
+  /** Hộp hỏi chuyển việc khi người cũ vừa hết dòng */
+  const askBox = () => $('#modal-root [data-action="confirm-ok"]') as HTMLElement | null;
+  const undoLines = () => ($('#toast-root button') as HTMLElement).click();
+
+  it('sửa dòng nhận nhầm: app hỏi, không tự chuyển việc; chuyển dòng về lại thì mọi thứ như cũ', () => {
+    const n = mk('a', { calendar: true, attendees: ['me', 'Lan', 'Bình'], transcript: [line('spk2'), line('spk3', 'nhầm', 2)], speakers: { spk2: 'Lan', spk3: 'Bình' }, enhanced: sum([act('Gửi báo giá', 'Bình')]) });
+    state.notes = [n]; location.hash = '#/note/a'; render();
+    setSpeaker('a', 1, 'spk2'); expect($('#modal-root .modal').textContent).toContain('Bình không còn dòng nào trong lời thoại này, nhưng còn 1 việc');
+    closeModal(true); expect(n.enhanced!.actions[0].owner).toBe('Bình'); expect(tasks('Bình')).toEqual(['Gửi báo giá']); expect(tasks('Lan')).toEqual([]);
+    setSpeaker('a', 1, 'spk3'); expect(askBox()).toBeNull(); expect(tasks('Bình')).toEqual(['Gửi báo giá']);
+  });
+  it('dòng chia cho hai người: việc không tự sang người nhận dòng cuối', () => {
+    const n = two(); n.transcript.push(line('spk4', 'x', 4), line('spk3', 'y', 6)); n.speakers!.spk4 = 'Hoa'; render();
+    setSpeaker('a', 1, 'spk2'); expect(askBox()).toBeNull(); setSpeaker('a', 3, 'spk4'); closeModal(true);
+    expect(tasks('Bình')).toEqual(['Việc B']); expect(tasks('Hoa')).toEqual([]);
+  });
+  it('người cũ không có việc nào thì không hỏi', () => { const n = two(); n.enhanced!.actions.pop(); setSpeaker('a', 1, 'spk2'); expect(askBox()).toBeNull(); });
+  it('Hoàn tác khi hộp còn mở thì nút chuyển không làm gì', () => {
+    const m = two(); setSpeaker('a', 1, 'spk2'); const ok = askBox()!; undoLines(); ok.click(); expect(m.enhanced!.actions.map(a => a.otherOwner)).toEqual(['Lan', 'Bình']);
+  });
+  it('lịch có "Dung", người nói là "Dũng": đổi tên Dũng thì việc của Dung giữ nguyên', () => {
+    const n = mk('a', { attendees: ['me', 'Dung'], transcript: [line('spk2')], speakers: { spk2: 'Dũng' }, enhanced: sum([act('Việc của Dung', 'Dung')]) }); state.notes = [n];
+    rename(n, { spk2: 'Mai' }); expect(n.enhanced!.actions[0].owner).toBe('Dung'); expect(tasks('Dung')).toEqual(['Việc của Dung']); expect(tasks('Mai')).toEqual([]);
+  });
   it('đổi tên: trang theo tên mới có đủ việc, tên cũ không còn trang', () => {
     const n = two(); n.versions = [{ id: 'v1', data: sum([act('Bản cũ', 'me', { otherOwner: 'Lan' })]) }, { id: 'v2', data: null }]; n.vActive = 'v2' as any;
     rename(n, { spk2: 'Mai' });
@@ -154,15 +184,15 @@ describe('đổi tên và gộp người nói', () => {
   });
   it('ghi chú từ lịch, gộp: cả hai kiểu việc chuyển, Hoàn tác trả lại cả hai', () => {
     const n = cal(); location.hash = '#/note/a'; render(); const was = JSON.stringify(n.enhanced!.actions);
-    setSpeaker('a', 0, 'spk3'); expect(tasks('Zoe')).toEqual(['Theo lịch', 'Theo chữ', 'Của Zoe']); expect(tasks('Lena')).toEqual([]);
-    ($('#toast-root button') as HTMLElement).click(); expect(JSON.stringify(n.enhanced!.actions)).toBe(was);
+    setSpeaker('a', 0, 'spk3'); askBox()!.click(); expect(tasks('Zoe')).toEqual(['Theo lịch', 'Theo chữ', 'Của Zoe']); expect(tasks('Lena')).toEqual([]);
+    undoLines(); expect(JSON.stringify(n.enhanced!.actions)).toBe(was);
   });
   it('"Tôi" đặt tên khác ở một ghi chú (người khác nói vào micro): có trang, có việc của người đó; gộp thì chuyển', () => {
     const n = mk('a', { transcript: [line('me'), line('spk2', 'chữ', 2)], speakers: { spk2: 'Lan' }, enhanced: sum([act('Việc ở micro'), act('Của Lan', 'me', { otherOwner: 'Lan' })]) });
     state.notes = [n, mk('b', { transcript: [line('me')], enhanced: sum([act('Việc của tôi')]) })];
     expect(tasks('Chị Hoa')).toBeUndefined(); rename(n, { me: 'Chị Hoa' });
     expect(tasks('Chị Hoa')).toEqual(['Việc ở micro']); expect(page('Chị Hoa')!.meetings.map(x => x.id)).toEqual(['a']); expect(allPeople().map(p => p.name)).toEqual(['Chị Hoa', 'Lan']);
-    setSpeaker('a', 0, 'spk2'); expect(page('Chị Hoa')).toBeNull(); expect(tasks('Lan')).toEqual(['Việc ở micro', 'Của Lan']);
+    setSpeaker('a', 0, 'spk2'); askBox()!.click(); expect(page('Chị Hoa')).toBeNull(); expect(tasks('Lan')).toEqual(['Việc ở micro', 'Của Lan']);
   });
   it('người ở micro đổi tên lần nữa: việc ghi bằng chữ theo tên cũ cũng sang tên mới', () => {
     const n = mk('a', { transcript: [line('me')], speakers: { me: 'Chị Hoa' }, enhanced: sum([act('Theo id'), act('Theo chữ', 'me', { otherOwner: 'Chị Hoa' })]) }); state.notes = [n];
@@ -181,11 +211,11 @@ describe('đổi tên và gộp người nói', () => {
     rename(n, { spk2: 'Mai' }); expect(tasks('Mai')).toEqual([]);
     useVersion(n, old); expect(tasks('Mai')).toEqual(['Việc A']);
   });
-  it('chuyển hết dòng sang người khác: người cũ không còn trang, việc sang người mới; Hoàn tác trả lại', () => {
+  it('chuyển hết dòng sang người khác và đồng ý chuyển việc: người cũ không còn trang, việc sang người mới; Hoàn tác trả lại', () => {
     const n = two(); n.enhanced!.actions.push(act('Việc C', 'spk3')); n.attendees.push('spk3'); render();
-    setSpeaker('a', 1, 'spk2');
+    setSpeaker('a', 1, 'spk2'); const lines = $('#toast-root button') as HTMLElement; askBox()!.click();
     expect(page('Bình')).toBeNull(); expect(tasks('Lan')).toEqual(['Việc A', 'Việc B', 'Việc C']);
-    ($('#toast-root button') as HTMLElement).click();
+    lines.click(); // Hoàn tác của thông báo chuyển dòng: trả cả dòng lẫn việc
     expect(tasks('Lan')).toEqual(['Việc A']); expect(tasks('Bình')).toEqual(['Việc B', 'Việc C']);
     expect(n.enhanced!.actions[2].owner).toBe('spk3');
   });
@@ -194,9 +224,9 @@ describe('đổi tên và gộp người nói', () => {
     expect(tasks('Bình')).toEqual(['Việc B']); expect(tasks('Lan')).toEqual(['Việc A']);
   });
   it('gộp vào Tôi: việc thành của người dùng, không ở trang nào', () => {
-    const n = two(); setSpeaker('a', 1, 'me');
+    const n = two(); setSpeaker('a', 1, 'me'); askBox()!.click();
     expect(n.enhanced!.actions[1]).not.toHaveProperty('otherOwner'); expect(page('Bình')).toBeNull();
-    ($('#toast-root button') as HTMLElement).click(); expect(tasks('Bình')).toEqual(['Việc B']);
+    undoLines(); expect(tasks('Bình')).toEqual(['Việc B']);
   });
 });
 
@@ -206,7 +236,7 @@ describe('đường vào trang', () => {
     location.hash = '#/note/a'; render();
     const menu = (i: number) => { click(`.t-line[data-i="${i}"] [data-action="t-speaker"]`); return $$('.menu:not(.is-leaving) [role^="menuitem"]'); };
     const first = menu(0)[0]; expect(first.textContent).toBe('Mở trang của Phạm Lan'); expect($$('.menu [data-action="t-spk-set"]').length).toBeGreaterThan(1);
-    onClick({ target: first, preventDefault() {}, stopPropagation() {} } as any); expect(location.hash).toBe('#/person/pham%20lan');
+    onClick({ target: first, preventDefault() {}, stopPropagation() {} } as any); expect(location.hash).toBe('#/' + personPath(personKey('Phạm Lan')));
     location.hash = '#/note/a'; render();
     for (const i of [1, 2]) expect(menu(i).some(b => b.dataset.action === 'open-person')).toBe(false);
   });
@@ -214,7 +244,7 @@ describe('đường vào trang', () => {
     state.notes = [mk('a', { title: 'Lan hỏi', attendees: ['me', 'Phạm Lan'] })];
     const items = paletteItems('lan'); const i = items.findIndex(x => x.group === 'Người');
     expect(items[0].title).toBe('Lan hỏi'); expect(items[i]).toMatchObject({ title: 'Phạm Lan', sub: '1 cuộc họp chung' });
-    items[i].run(); expect(location.hash).toBe('#/person/pham%20lan');
+    items[i].run(); expect(location.hash).toBe('#/' + personPath(personKey('Phạm Lan')));
     expect(paletteItems('').some(x => x.group === 'Người')).toBe(false);
   });
 });

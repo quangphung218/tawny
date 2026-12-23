@@ -75,6 +75,7 @@ test('đổi tên người nói rồi gộp: trang theo tên đang dùng', async
   // Gộp: dòng duy nhất của Zoe sang Tôi
   await page.goto('/#/note/' + NOTE); await speaker(page, 1).click();
   await page.locator('.menu [data-action="t-spk-set"][data-who="me"]').click();
+  await expect(page.locator('.modal')).toContainText('Zoe Park has no lines left in this transcript'); await page.locator('.modal [data-action="confirm-ok"]').click();
   await page.goto('/#/person/zoe%20park');
   await expect(page.locator('.note-row')).toHaveCount(2); await expect(page.locator('.task-row')).toHaveCount(0);
 });

@@ -531,7 +531,7 @@ Mỗi người trong các cuộc họp của bạn có một trang. Trang này h
 
 Trên trang, tích ô để đánh dấu xong một việc. Ghi chú gốc cũng đổi theo. Để mở cuộc họp, bấm dòng của cuộc họp đó.
 
-Tawny nhận ra một người theo tên, không phân biệt dấu, chữ hoa và khoảng trắng thừa. "Lan" và "Phạm Lan" là hai người khác nhau. Vì vậy, đặt cùng một tên đầy đủ ở mọi cuộc họp. Nhãn chung như "Người bên kia 1" không có trang. Để người nói có trang, đặt tên cho người đó trước.
+Tawny nhận ra một người theo tên, không phân biệt chữ hoa và khoảng trắng thừa. Tên khác dấu là hai người khác nhau: "Thúy" và "Thùy". Tên viết không dấu, ví dụ "Pham Lan", tính cho "Phạm Lan" khi chỉ có một người khớp. "Lan" và "Phạm Lan" là hai người khác nhau. Vì vậy, đặt cùng một tên đầy đủ ở mọi cuộc họp. Nhãn chung như "Người bên kia 1" không có trang. Để người nói có trang, đặt tên cho người đó trước.
 
 ### Việc còn mở từ lần trước
 

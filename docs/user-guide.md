@@ -480,7 +480,7 @@ To open the page, do one of these steps:
 
 On the page, tick an item to complete it. The meeting note changes too. To open a meeting, click its row.
 
-Tawny identifies a person by name. It ignores accents, capital letters, and extra spaces. "Lan" and "Phạm Lan" are two different people. Thus, use the same full name in each meeting. Labels such as "Other side 1" have no page. To give a speaker a page, name the speaker first.
+Tawny identifies a person by name. It ignores capital letters and extra spaces. Names with different accents are different people: "Thúy" and "Thùy". A name without accents, such as "Pham Lan", counts as "Phạm Lan" if only one person matches. "Lan" and "Phạm Lan" are two different people. Thus, use the same full name in each meeting. Labels such as "Other side 1" have no page. To give a speaker a page, name the speaker first.
 
 ### Open items from the last meeting
 
