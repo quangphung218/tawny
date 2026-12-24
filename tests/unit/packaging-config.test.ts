@@ -1,4 +1,6 @@
-import { readdirSync, readFileSync } from 'node:fs';
+import { execFileSync } from 'node:child_process';
+import { mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { Arch, getArtifactArchName } from 'builder-util';
 import yaml from 'js-yaml';
@@ -210,6 +212,74 @@ describe('release.yml: tag v* → 3 OS song song → GitHub Release draft', () =
     expect(mac).toMatch(/-DGGML_CPU_ARM_ARCH=armv8\.2-a\+dotprod/);
     const other = sh.slice(sh.indexOf('\nelse', sh.indexOf('if [ "$OS" = mac ]')));
     expect(other).toContain('-DGGML_NATIVE=OFF');
+  });
+});
+
+describe('#322: link tải cố định Tawny-mac-arm64.dmg và một chuỗi bước cài ở mọi nơi', () => {
+  const FIXED = 'Tawny-mac-arm64.dmg';
+  const url = `https://github.com/${builder.publish.owner}/${builder.publish.repo}/releases/latest/download/${FIXED}`;
+  const steps: any[] = release.jobs.publish.steps;
+  const at = (re: RegExp) => steps.findIndex(s => re.test(s.run || ''));
+  const copy = at(/^cp /), sums = at(/sha256sum/);
+  /** Chạy đúng lệnh trong workflow bằng bash -e như runner; máy không có sha256sum thì dùng shasum (cùng định dạng) */
+  const run = (dir: string, i: number) => execFileSync('bash', ['-e', '-c', `command -v sha256sum > /dev/null || sha256sum() { shasum -a 256 "$@"; }\n${steps[i].run}`], { cwd: dir, encoding: 'utf8', stdio: 'pipe' });
+  const inDist = (files: Record<string, string>, fn: (dir: string) => void) => {
+    const dir = mkdtempSync(path.join(tmpdir(), 'tawny-dist-'));
+    try { for (const [f, body] of Object.entries(files)) writeFileSync(path.join(dir, f), body); fn(dir); }
+    finally { rmSync(dir, { recursive: true, force: true }); }
+  };
+  const DIST = { 'Tawny-9.8.7-mac-arm64.dmg': 'dmg bytes', 'Tawny-9.8.7-mac-arm64.dmg.blockmap': 'map', 'Tawny-9.8.7-mac-arm64.zip': 'zip bytes', 'latest-mac.yml': 'path: Tawny-9.8.7-mac-arm64.zip\n' };
+
+  it('bản phát hành có file tên cố định, cùng byte với DMG có phiên bản, có dòng trong SHA256SUMS.txt; file cũ không đổi', () => {
+    expect(copy).toBeGreaterThan(at(/latest-mac\.yml latest-linux\.yml/));
+    expect(copy).toBeLessThan(sums);
+    expect(sums).toBeLessThan(at(/gh release create "\$GITHUB_REF_NAME" dist\/\*/));
+    for (const i of [copy, sums]) { expect(steps[i]['working-directory']).toBe('dist'); expect(steps[i].if).toBeUndefined(); expect(steps[i]['continue-on-error']).toBeUndefined(); }
+    inDist(DIST, dir => {
+      run(dir, copy);
+      run(dir, sums);
+      expect(readdirSync(dir).sort()).toEqual([...Object.keys(DIST), FIXED, 'SHA256SUMS.txt'].sort());
+      expect(readFileSync(path.join(dir, FIXED), 'utf8')).toBe('dmg bytes');
+      for (const [f, body] of Object.entries(DIST)) expect(readFileSync(path.join(dir, f), 'utf8'), f).toBe(body);
+      const hash = new Map(readFileSync(path.join(dir, 'SHA256SUMS.txt'), 'utf8').trim().split('\n').map(l => l.split(/\s+\*?/).reverse() as [string, string]));
+      expect(hash.get(FIXED)).toMatch(/^[0-9a-f]{64}$/);
+      expect(hash.get(FIXED)).toBe(hash.get('Tawny-9.8.7-mac-arm64.dmg'));
+    });
+  });
+  it('thiếu DMG hay có hai DMG: bước chép báo lỗi, không tạo release', () => {
+    inDist({ 'latest-mac.yml': 'x' }, dir => expect(() => run(dir, copy)).toThrow());
+    inDist({ ...DIST, 'Tawny-9.8.6-mac-arm64.dmg': 'old' }, dir => expect(() => run(dir, copy)).toThrow());
+  });
+
+  /** Phần nói cách cài trên macOS, bỏ dấu ** và ` để so chữ */
+  const part = (text: string, from: string, to: string) => {
+    const a = text.indexOf(from), b = text.indexOf(to, a + from.length);
+    expect(a, from).toBeGreaterThan(-1);
+    expect(b, to).toBeGreaterThan(a);
+    return text.slice(a, b).replace(/[*`]/g, '');
+  };
+  const inOrder = (text: string, words: string[]) => {
+    let i = 0;
+    for (const w of words) { const n = text.indexOf(w, i); expect(n, w).toBeGreaterThan(-1); i = n + w.length; }
+  };
+  const EN = [FIXED, 'drag Tawny to Applications', '“Tawny” Not Opened', 'Click Done, not Move to Trash', 'System Settings › Privacy & Security', 'Security', 'Open Anyway', 'Open Anyway', 'password'];
+  const VI = [FIXED, 'kéo', 'Ứng dụng', '“Tawny” chưa được mở', 'Xong', 'Chuyển vào Thùng rác', 'Cài đặt hệ thống', 'Quyền riêng tư & Bảo mật', 'Bảo mật', 'Vẫn mở', 'Vẫn mở', 'mật khẩu'];
+  const PLACES: [string, string, string[]][] = [
+    ['README.md', part(read('README.md'), '### macOS', '\n### '), EN],
+    ['docs/user-guide.md', part(read('docs/user-guide.md'), '\n## Install\n', '\n## '), EN],
+    ['INSTALL_NOTES', part(INSTALL_NOTES, '- **macOS', '\n- **Windows'), EN],
+    ['docs/install.md', part(read('docs/install.md'), '\n## Cài và mở Tawny\n', '\n## '), VI],
+    ['docs/huong-dan-su-dung.md', part(read('docs/huong-dan-su-dung.md'), '\n## Cài app\n', '\n## '), VI],
+  ];
+  it.each(PLACES)('%s: đủ các bước, đúng thứ tự, đúng tên nút macOS; không chỉ cách chuột phải › Open (macOS 15 đã bỏ)', (_f, text, words) => {
+    inOrder(text, words);
+    expect(text).not.toMatch(/right-click|control-click|chuột phải/i);
+  });
+  it('README, hai hướng dẫn và trang cài đặt dùng đúng link tải; README và ghi chú phát hành dẫn tới trang cài đặt', () => {
+    for (const f of ['README.md', 'docs/user-guide.md', 'docs/huong-dan-su-dung.md', 'docs/install.md']) expect(read(f), f).toContain(`](${url})`);
+    // Link tới trang cài đặt nằm trước đoạn đầu của README
+    expect(read('README.md').split('\n').slice(0, 4).join('\n')).toContain('](docs/install.md)');
+    expect(INSTALL_NOTES).toContain(`https://github.com/${builder.publish.owner}/${builder.publish.repo}/blob/main/docs/install.md`);
   });
 });
 

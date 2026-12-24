@@ -4,6 +4,38 @@ All notable changes to Tawny are recorded here. The format follows [Keep a Chang
 
 ## [Unreleased]
 
+## [0.4.0] - 2026-12-24
+
+Tawny 0.4.0 for macOS, Windows and Linux: a new recording screen, a floating window during calls, other people's voices by default, a page per person, and a trash.
+
+### Added
+
+- New recording screen: the last sentence in large text, a wave for who speaks, and your notes. Scroll up to read back (#346, #347).
+- A floating window follows the call on the desktop app: it asks to record, shows the live transcript, then the result (#327, #344).
+- A page for each person: their open action items, decisions and shared meetings. Open it from a speaker name or Quick find (#342).
+- Deleted notes stay in a trash for 30 days, with **Undo** and **Restore**. Older versions of Tawny can remove images of trashed notes (#339).
+- The note that waits for its transcript shows the speech model download, also in narrow windows (#337, #338).
+- A Vietnamese install page with a direct download link and the exact macOS steps (#335).
+
+### Changed
+
+- On macOS and Windows, Tawny now records you and the other people by default. You can choose microphone only again (#319, #325).
+- Two level meters show **You** and **Others**, and Tawny reminds you when the other side is silent (#319).
+- Live sentences show within seconds, also when people speak without a pause. The grey preview line is gone (#340, #344).
+- Each side of a call keeps its own language, so you can speak Vietnamese while the others speak English (#343).
+- Tawny starts faster with many notes, writes the Markdown folder faster, and reads text in screenshots faster (#312, #314).
+- A new install opens in the language of your system (#323).
+
+### Fixed
+
+- After a force quit or power loss, Tawny offers all the audio on disk and keeps who spoke (#326, #331).
+- The bundled speech server runs on macOS 13 and 14 (#336).
+- Calendar sync keeps your titles, deleted notes and open notes. A meeting that ends at midnight no longer stops its recording early (#332, #334).
+- After **Keep recording**, Tawny asks again when a different meeting starts (#334).
+- Tawny no longer overwrites your own file in the Markdown folder when it has the old name of a moved note (#320, #324).
+- Ask finds Vietnamese text when you type without accents (#320).
+- Menus show long labels in full, and a false sentence on a quiet microphone is removed (#315).
+
 ## [0.3.4] - 2026-12-16
 
 Tawny 0.3.4 for macOS, Windows and Linux: shorter, calmer text across Settings, summaries and transcripts.
@@ -208,7 +240,8 @@ First public release of **Tawny**: record a meeting, transcribe it on your compu
 - Renderer messages are checked by sender; the renderer never receives API keys.
 - File and model names are escaped in notifications.
 
-[Unreleased]: https://github.com/quangphung218/tawny/compare/v0.3.4...HEAD
+[Unreleased]: https://github.com/quangphung218/tawny/compare/v0.4.0...HEAD
+[0.4.0]: https://github.com/quangphung218/tawny/compare/v0.3.4...v0.4.0
 [0.3.4]: https://github.com/quangphung218/tawny/compare/v0.3.3...v0.3.4
 [0.3.3]: https://github.com/quangphung218/tawny/compare/v0.3.2...v0.3.3
 [0.3.2]: https://github.com/quangphung218/tawny/compare/v0.3.1...v0.3.2

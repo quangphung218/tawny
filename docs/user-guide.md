@@ -31,13 +31,14 @@ Tawny records meetings and turns speech into text. It summarises each meeting in
 
 ## Install
 
-1. Download the build for your system from the project's GitHub Releases page.
-2. Follow the steps in the [README](../README.md#install).
+Tawny runs on a Mac with Apple silicon (M1 or later) and macOS 13 or later. For Windows and Linux, see the [README](../README.md#install).
 
-The builds are not signed with a paid certificate yet. Thus the first launch needs one more confirmation:
+1. Download [Tawny-mac-arm64.dmg](https://github.com/quangphung218/tawny/releases/latest/download/Tawny-mac-arm64.dmg).
+2. Open the file and drag Tawny to **Applications**.
+3. Open Tawny in **Applications**. macOS shows "“Tawny” Not Opened". Click **Done**, not **Move to Trash**. On macOS 13 and 14, the text is different: close the dialog, then do step 4.
+4. Open **System Settings › Privacy & Security** and scroll down to **Security**. Click **Open Anyway**. In the next dialog, click **Open Anyway** again. Enter your password.
 
-- macOS: **System Settings › Privacy & Security › Open Anyway**
-- Windows: **More info › Run anyway**
+Apple has not verified Tawny, so macOS blocks the first launch. Do steps 3 and 4 again only if you install from a `.dmg` again. The [Vietnamese install page](install.md) gives the exact text of each dialog in Vietnamese and English.
 
 ## Complete the first launch
 
@@ -761,7 +762,7 @@ The **Settings** screen has these sections:
 
 ## Troubleshooting
 
-**macOS will not open the app.** Use **System Settings › Privacy & Security › Open Anyway** one time (see [Install](#install)). Delete all older "Tawny" apps.
+**macOS will not open the app.** Do steps 3 and 4 in [Install](#install). If **Open Anyway** is not there, open Tawny again: macOS shows the button for about one hour after each try. Delete all older "Tawny" apps.
 
 **Microphone blocked.** Turn the app on in **System Settings › Privacy & Security › Microphone**. Then open the app again. After you install a new version, macOS can forget the permission. If this occurs, turn the app off and on again in the same place.
 

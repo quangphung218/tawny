@@ -23,13 +23,17 @@ export const INSTALL_NOTES = `## Install
 
 These builds are not signed with a paid certificate yet, so each system warns the first time you open them.
 
-- **macOS (Apple Silicon):** open \`Tawny-<version>-mac-arm64.dmg\` and drag Tawny to Applications. The app is ad-hoc signed and not notarised: the first time, right-click Tawny in Applications and choose **Open**, then **Open** again. On macOS 15 and later, open **System Settings › Privacy & Security** and click **Open Anyway**.
+- **macOS (Apple Silicon):** for macOS 13 or later. The app is ad-hoc signed and not notarised, so macOS blocks the first launch. [Hướng dẫn cài bằng tiếng Việt](https://github.com/quangphung218/tawny/blob/main/docs/install.md)
+  1. Download \`Tawny-<version>-mac-arm64.dmg\` (\`Tawny-mac-arm64.dmg\` is the same file).
+  2. Open the file and drag Tawny to **Applications**.
+  3. Open Tawny in **Applications**. macOS shows "“Tawny” Not Opened". Click **Done**, not **Move to Trash**. On macOS 13 and 14, the text is different: close the dialog, then do step 4.
+  4. Open **System Settings › Privacy & Security** and scroll down to **Security**. Click **Open Anyway**. In the next dialog, click **Open Anyway** again. Enter your password.
 - **Windows (x64):** run \`Tawny-<version>-win-x64.exe\`. The installer is not signed: when SmartScreen shows "Windows protected your PC", click **More info**, then **Run anyway**.
 - **Linux (x64):** \`Tawny-<version>-linux-x64.AppImage\` runs without installing (\`chmod +x\` it first) and updates itself. \`Tawny-<version>-linux-x64.deb\` installs with \`sudo apt install ./Tawny-<version>-linux-x64.deb\`; the app tells you when a new version is out.
 
 Check a download against \`SHA256SUMS.txt\`: \`shasum -a 256 -c SHA256SUMS.txt --ignore-missing\` (macOS, Linux) or \`Get-FileHash <file>\` (Windows PowerShell).
 
-Updates: Windows and AppImage download new versions in the background and ask before restarting (never while recording). macOS and the .deb show a notice with a **Download** button. Turn checking off in Settings › Updates.`;
+Updates: macOS, Windows and AppImage download new versions in the background and ask before restarting (never while recording). The .deb, and a Mac app that cannot replace itself, show a notice with a **Download** button. Turn checking off in Settings › Updates.`;
 
 export function releaseNotes(text, tag) {
   const section = changelogSection(text, tag);
