@@ -115,6 +115,16 @@ describe('ẩn tên', () => {
     expect(both('Carlos Vega (Acme)', 'Carlos Vega signs.').summary).toBe('Person 3 signs.');
     expect(both('Ludwig van Dyke', 'The van of Ludwig van Dyke')).toMatchObject({ title: 'The van of Person 3', summary: 'The van of Person 3' });
   });
+  it.each([['Anh Nguyễn Văn Minh', 'Nguyễn Văn Minh'], ['Chị Phạm Lan', 'Phạm Lan'], ['Mr. Carlos Vega', 'Carlos Vega'], ['Dr Carlos Vega', 'Carlos Vega'], ['Carlos Vega bên Acme', 'Carlos Vega'], ['Carlos Vega from Acme', 'Carlos Vega'],
+    ['Carlos Vega team', 'Carlos Vega'], ["Carlos Vega's team", 'Carlos Vega'], ['Carlos Vega’s team', 'Carlos Vega'], ['Carlos Vega cùng Dana Cole', 'Dana Cole'], ['Acme | Carlos Vega', 'Carlos Vega'], ['Acme: Carlos Vega', 'Carlos Vega'], ['Acme\nCarlos Vega', 'Carlos Vega'],
+    ['anh Minh', 'Minh'], ['Anh Minh bên kế toán', 'Minh'], ['Minh bên Acme', 'Minh'], ['Phạm Thúy', 'Phạm Thuý'], ['Phạm Lan', 'Pham Lan'], ['Pham Lan', 'Phạm Lan'], ['Đặng Đức', 'Dang Duc']])(
+    'người làm "%s": "%s" trong câu chữ bị thay', (owner, name) => { const s = `Gặp ${name}, ${name.toUpperCase()} ký`; const want = 'Gặp Person 3, Person 3 ký'; expect(both(owner, s)).toMatchObject({ title: want, summary: want }); });
+  it.each([['Phạm Lan', 'Phạm Lân ký'], ['Hải', 'Hai bên ký'], ['Marketing', 'Marketing plan'], ['Sales Team', 'Sales Team sync'], ['Khách Hàng', 'Khách Hàng chốt'], ['Nhóm dự án', 'Nhóm họp'], ['Carlos Vega bên Acme', 'Acme pays']])(
+    'người làm "%s": "%s" giữ nguyên', (owner, s) => { expect(both(owner, s).summary).toBe(s); });
+  it('người làm viết không dấu là người dự có dấu: câu chữ dùng số của người dự', () => {
+    const n = note({ title: 'x', attendees: ['me', 'Phạm Lan'], raw: '', enhanced: enhanced({ summary: 'Phạm Lan ký, Pham Lan trả', actions: [act('T', 'me', { otherOwner: 'Pham Lan' })] }) }); state.notes = [n];
+    expect(share(n, { redact: true })).toContain('<p>Person 2 ký, Person 2 trả</p>');
+  });
   it('tên trong chuỗi nhiều tên đã là một người khác trong file: giữ số của người đó', () => {
     expect(both(['Carlos Vega and Bella Stone', 'Carlos Vega'], 'Carlos Vega, Bella Stone')).toEqual({ title: 'Person 4, Person 2', summary: 'Person 4, Person 2', tasks: ['☐ T (Person 3)', '☐ T (Person 4)'] });
   });

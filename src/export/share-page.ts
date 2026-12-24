@@ -1,7 +1,8 @@
 import { esc } from '../core/dom';
 import { slug } from '../core/files';
+import { foldVi, hasDiacritics } from '../core/fold';
 import { fmtTimer } from '../core/format';
-import { outsideOwner, ownerName, personKeys } from '../data/people';
+import { outsideOwner, ownerName, personKey, personKeys } from '../data/people';
 import { folderOf, personName, whoName } from '../data/query';
 import type { ActionItem, Note } from '../data/types';
 import { allLocales, getLocale, t } from '../i18n';
@@ -86,15 +87,39 @@ const DEFAULT_NAMES = ['transcript.otherSide', 'transcript.otherSideN', 'common.
 const isDefaultName = (s: string) => DEFAULT_NAMES.some(k => allLocales(k).some(x => { const [a, b = ''] = x.split('{n}'); return x.includes('{n}') ? s.startsWith(a) && s.endsWith(b) && /^\d+$/.test(s.slice(a.length, s.length - b.length)) : s === x; }));
 
 const isCap = (w: string) => /^\p{Lu}/u.test(w);
-/** Tên riêng trong người làm do model trả. Chuỗi đó là chữ tự do: nhiều tên ("Carlos Vega and Dana Cole"), tên kèm công ty
-    ("Carlos Vega (Acme)"), có xưng hô ("anh Minh"), hay nhãn chung ("khách hàng", "Cả nhóm") không được tìm trong câu chữ.
-    Tên riêng: từ đầu và từ cuối viết hoa. */
+/* Từ đứng trước tên, và từ viết hoa hay gặp trong nhãn chung ("Marketing", "Khách Hàng", "Sales Team"): tự nó không phải tên người */
+const TITLES = new Set('anh chị ông bà cô chú bác em thầy bạn mr mrs ms miss mx dr prof sir madam'.split(' '));
+const LABELS = new Set(('khách hàng cả nhóm đội team phòng ban bộ phận công ty đối tác mọi người tất toàn ai đó bên phía họ chúng ta quản lý giám đốc trưởng kế toán nhân sự kỹ thuật kinh doanh thiết kế ' +
+  'everyone everybody someone anyone all the a an our we they client clients customer customers partner partners vendor vendors supplier staff group department company office board management manager director lead owner admin user users host speaker ' +
+  'sales marketing finance legal hr it qa ops operations design product engineering dev developer developers support security data accounting procurement logistics research n/a tbd').split(' '));
+/** Từ nối viết thường ở giữa một tên: "Ludwig van Dyke" */
+const PARTICLES = new Set('van von der den ter ten de da do dos das del della di du la le el al bin ibn y'.split(' '));
+/** Sau tên là nơi làm việc hay người khác: "Minh bên Acme", "Carlos from Acme" */
+const AFTER = new Set('bên từ của ở tại thuộc phòng cùng from of at in for'.split(' '));
+/** Tên riêng trong người làm do model trả. Chuỗi đó là chữ tự do: nhiều tên ("Carlos Vega and Dana Cole"), tên kèm nơi làm ("Carlos Vega (Acme)",
+    "Minh bên Acme"), có xưng hô ("Anh Minh"), hay nhãn chung ("khách hàng", "Sales Team") không được tìm trong câu chữ.
+    Tên riêng là một dãy từ viết hoa liền nhau. Dãy một từ chỉ tính khi đứng riêng, sau xưng hô, hay trước nơi làm: "Nhóm dự án" không phải tên. */
 function properNames(raw: string): string[] {
-  return raw.normalize('NFC').split(/[,;/&+()[\]]|\s(?:and|or|và|hoặc|với|with|[-–—])\s/iu).map(part => {
-    const ws = part.trim().split(/\s+/); while (ws.length && !isCap(ws[0])) ws.shift();
-    return ws.length && isCap(ws[ws.length - 1]) ? ws.join(' ') : '';
-  }).filter(s => s.length > 1);
+  const out = new Set<string>(); const low = (w = '') => w.toLowerCase().replace(/\.$/, '');
+  for (const part of raw.normalize('NFC').split(/[,;:|/&+()[\]\n]|\s(?:and|or|và|hoặc|với|with|[-–—])\s/iu)) {
+    const own = part.trim().split(/\s+/); const ws = own.map(w => w.replace(/['’]s$/iu, '')); let first = true;
+    for (let i = 0; i < ws.length; i++) {
+      if (!isCap(ws[i])) continue;
+      let from = i; let to = i + 1;
+      while (to < ws.length && ws[to - 1] === own[to - 1]) { let k = to; while (k < ws.length && PARTICLES.has(ws[k])) k++; if (k >= ws.length || !isCap(ws[k])) break; to = k + 1; }
+      i = to - 1;
+      const whole = ws.slice(from, to); while (from < to - 1 && TITLES.has(low(ws[from]))) from++;
+      const titled = from > to - whole.length || TITLES.has(low(ws[from - 1])); const run = ws.slice(from, to);
+      if (run.every(w => LABELS.has(low(w)))) continue;
+      const alone = to === ws.length || own[to - 1] !== ws[to - 1] || AFTER.has(low(ws[to]));
+      if (run.length > 1 || titled || (first && alone)) { out.add(run.join(' ')); if (whole.length > run.length) out.add(whole.join(' ')); }
+      first = false;
+    }
+  }
+  return [...out].filter(s => s.length > 1);
 }
+/** Bỏ dấu từng chữ, giữ nguyên số ký tự để vị trí trong chuỗi bỏ dấu là vị trí trong chuỗi gốc (NFC) */
+const foldEach = (s: string) => [...s].map(c => { const f = foldVi(c); return f.length === c.length ? f : c; }).join('');
 
 /** Ẩn tên: mỗi người thành "Người N" theo thứ tự nói, rồi người dự, rồi người làm, rồi người làm ngoài danh sách người dự;
     hai id cùng tên là một người, cùng luật với trang của một người (data/people.ts). */
@@ -130,18 +155,32 @@ function names(n: Note, redact: boolean): Names {
     const list = [...new Set(keys)].sort((a, b) => b.length - a.length).map(s => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/ /g, '\\s+'));
     return list.length ? new RegExp(`(?<![\\p{L}\\p{N}])(?:${list.join('|')})(?![\\p{L}\\p{N}])`, 'giu') : null;
   };
-  const re = matcher([...known.keys(), ...words.keys()]); const reText = matcher(found.map(x => key(x.name)));
+  const re = matcher([...known.keys(), ...words.keys()]); const reText = matcher(found.map(x => foldEach(key(x.name))));
+  /** Đoạn chữ khớp sau khi bỏ dấu là người nào: cùng khoá ("Thuý" là "Thúy"), hay tên nhiều từ mà một trong hai bên viết không dấu. Khác dấu là người khác. */
+  const inText = (m: string) => {
+    const k = personKey(m); const f = foldEach(key(m));
+    return found.find(x => personKey(x.name) === k) || found.find(x => /\s/.test(m) && foldEach(key(x.name)) === f && (!hasDiacritics(m) || !hasDiacritics(x.name)));
+  };
+  // Tên một từ chỉ thay khi viết hoa chữ đầu: "sáng mai" không phải Mai
+  const text = (raw: string) => {
+    if (!reText) return raw;
+    const s = raw.normalize('NFC'); let out = ''; let end = 0;
+    for (const m of foldEach(s).matchAll(reText)) {
+      const own = s.slice(m.index, m.index + m[0].length); const hit = /\s/.test(own) || isCap(own) ? inText(own) : undefined;
+      if (hit) { out += s.slice(end, m.index) + hit.person; end = m.index + own.length; }
+    }
+    return out + s.slice(end);
+  };
   const who = (id: string) => byId.get(id) || t('exporter.share.person', { n: byName.size + 1 });
   return {
     who, owner: a => ownerName(n, a, who, personOf),
     // Một từ (tên một từ, hay một từ của tên dài) chỉ thay khi viết hoa chữ đầu, đúng như đã gõ, hay là cả tiêu đề, cả tên thư mục:
     // "sáng mai" không phải Mai, "doanh thu" không phải Minh Thu
-    label: s => (re ? s.normalize('NFC').replace(re, (m, at, all) => {
+    label: s => (re ? text(s).normalize('NFC').replace(re, (m, at, all) => {
       const person = known.get(key(m)) || words.get(key(m)) || m;
       return /\s/.test(m) || isCap(m) || typed.has(m) || m === all.trim() ? person : m;
     }) : s),
-    // Tên một từ chỉ thay khi viết hoa chữ đầu: "sáng mai" không phải Mai
-    text: s => (reText ? s.normalize('NFC').replace(reText, m => (/\s/.test(m) || isCap(m) ? known.get(key(m)) || m : m)) : s),
+    text,
   };
 }
 
