@@ -1,6 +1,7 @@
 import { state } from '../core/state';
 import { titleKey } from '../docs/templates';
 import { allLocales, t } from '../i18n';
+import { ownerName } from './people';
 import { whoName } from './query';
 import type { ActionItem, Note } from './types';
 
@@ -68,7 +69,9 @@ export function addFromLast(n: Note, notes: Note[] = state.notes): string {
   if (!o) return '';
   const raw = n.raw || '';
   const gap = !raw.trim() ? '' : raw.endsWith('\n\n') ? '' : raw.endsWith('\n') ? '\n' : '\n\n';
-  const lines = o.items.map(({ action }) => `- ${action.text}${action.owner && action.owner !== 'me' ? ` (${whoName(o.prev, action.owner)})` : ''}`);
+  // Việc của chính người dùng không ghi tên
+  const who = (a: ActionItem) => ownerName(o.prev, a, id => (id === 'me' ? '' : String(whoName(o.prev, id))));
+  const lines = o.items.map(({ action }) => { const name = who(action); return `- ${action.text}${name ? ` (${name})` : ''}`; });
   const add = `${gap}${t('data.lastTime.heading')}\n${lines.join('\n')}\n`;
   n.raw = raw + add;
   n.fromLast = o.prev.id;

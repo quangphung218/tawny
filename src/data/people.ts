@@ -23,6 +23,8 @@ function unmarked(): (key: string) => string {
   for (const x of raw) if (hasDiacritics(x)) { const f = foldVi(cleanName(x)); marked.set(f, (marked.get(f) || new Set()).add(personKey(x))); }
   return key => { const m = hasDiacritics(key) ? null : marked.get(key); return m?.size === 1 ? [...m][0] : key; };
 }
+/** Tên → khoá của người đó, như trang của một người tính ("pham lan" là "Phạm Lan"). Dùng khi gom nhiều tên trong một lượt. */
+export function personKeys(): (name: string) => string { const same = unmarked(); return name => same(personKey(name)); }
 export const personPath = (key: string) => 'person/' + encodeURIComponent(key);
 
 interface Named { key: string; name: string }
@@ -53,10 +55,16 @@ function present(n: Note, who: Resolve): Map<string, Named> {
 /** Cuộc họp trong lịch chưa tới giờ và chưa có nội dung: chưa họp */
 const upcoming = (n: Note) => n.calendar && !n.enhanced && !(n.transcript || []).length && minutesPastStart(n) < 0;
 
-/** Người làm của một việc. Model giao cho người không có trong danh sách người dự thì owner là 'me' và tên nằm ở otherOwner. */
+/** Model giao việc cho người không có trong danh sách người dự (#349): owner là 'me' và tên nằm ở otherOwner. Trả tên đó, không thì ''. */
+export const outsideOwner = (a: ActionItem): string => ((a.owner || 'me') === 'me' && a.otherOwner) || '';
+/** Tên người làm để hiện, xuất hay gửi; '' khi việc không gán ai. Đừng đọc thẳng a.owner: việc của người khác sẽ mang tên người dùng.
+    who: id → tên; outside: tên ngoài danh sách người dự → tên (trang chia sẻ ẩn tên, export/share-page.ts) */
+export function ownerName(n: Note, a: ActionItem, who: (id: string) => string = id => String(whoName(n, id)), outside: (name: string) => string = s => s): string {
+  const other = outsideOwner(a);
+  return other ? outside(other) : a.owner ? who(a.owner) : '';
+}
 function ownerOf(n: Note, a: ActionItem, who: Resolve): Named | null {
-  const id = a.owner || 'me';
-  return who(id === 'me' && a.otherOwner ? a.otherOwner : String(whoName(n, id)));
+  return who(outsideOwner(a) || String(whoName(n, a.owner || 'me')));
 }
 
 /** Cách viết tên hay dùng nhất; bằng nhau thì lấy cách có nhiều dấu hơn */
@@ -129,7 +137,8 @@ type Move = { from: Who; to: Who };
 function newOwner(n: Note, moves: Move[], byId: boolean): (a: ActionItem) => Move | undefined {
   const byName = new Map(moves.map(m => [personKey(m.from.name), m])); const ids = speaking(n);
   return a => {
-    const id = a.owner || 'me'; if (id === 'me' && a.otherOwner) return byName.get(personKey(a.otherOwner));
+    const other = outsideOwner(a); if (other) return byName.get(personKey(other));
+    const id = a.owner || 'me';
     return (byId ? moves.find(x => x.from.id === id) : undefined) || (id !== 'me' && !ids.has(id) ? byName.get(personKey(String(whoName(n, id)))) : undefined);
   };
 }
@@ -145,7 +154,7 @@ export function moveTasks(n: Note, moves: Move[], byId = false): () => void {
   for (const a of [...lists].flat()) {
     const m = find(a); if (!m) continue;
     const { owner, otherOwner } = a;
-    if ((owner || 'me') === 'me' && otherOwner) { if (m.to.id === 'me') delete a.otherOwner; else a.otherOwner = m.to.name; } else a.owner = m.to.id;
+    if (outsideOwner(a) && m.to.id !== 'me') a.otherOwner = m.to.name; else { a.owner = m.to.id; delete a.otherOwner; }
     undo.push(() => { a.owner = owner; if (otherOwner === undefined) delete a.otherOwner; else a.otherOwner = otherOwner; });
   }
   return () => undo.forEach(f => f());

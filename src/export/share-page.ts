@@ -1,8 +1,9 @@
 import { esc } from '../core/dom';
 import { slug } from '../core/files';
 import { fmtTimer } from '../core/format';
+import { outsideOwner, ownerName, personKeys } from '../data/people';
 import { folderOf, personName, whoName } from '../data/query';
-import type { Note } from '../data/types';
+import type { ActionItem, Note } from '../data/types';
 import { allLocales, getLocale, t } from '../i18n';
 import { baseMime, IMAGE_TYPES, MEDIA_RE, mediaRefs } from '../media/store';
 import { lineTime } from '../transcript/times';
@@ -76,48 +77,71 @@ const CSP = `default-src 'none'; script-src '${SCRIPT_HASH}'; style-src '${STYLE
 const CSP_PDF = CSP.replace(`script-src '${SCRIPT_HASH}'; `, '');
 
 /* ---------- Tên người ---------- */
-interface Names { who(id: string): string; /** Chữ ngắn do người dùng đặt (tiêu đề, thư mục): thay tên đầy đủ và tên gọi đã biết */ label(s: string): string }
+interface Names { who(id: string): string; owner(a: ActionItem): string;
+  /** Chữ ngắn do người dùng đặt (tiêu đề, thư mục): thay tên đầy đủ và tên gọi đã biết */ label(s: string): string;
+  /** Câu chữ (tóm tắt, việc, ghi chú tay, lời thoại): chỉ thay tên đầy đủ của người làm ngoài danh sách người dự (#349) */ text(s: string): string }
 
 /* Tên app tự đặt ("Người bên kia 1", "Speaker 10") ở mọi ngôn ngữ: không phải tên người, không được tìm trong tiêu đề */
 const DEFAULT_NAMES = ['transcript.otherSide', 'transcript.otherSideN', 'common.speakerN', 'transcript.import.unknownSpeaker'] as const;
 const isDefaultName = (s: string) => DEFAULT_NAMES.some(k => allLocales(k).some(x => { const [a, b = ''] = x.split('{n}'); return x.includes('{n}') ? s.startsWith(a) && s.endsWith(b) && /^\d+$/.test(s.slice(a.length, s.length - b.length)) : s === x; }));
 
-/** Ẩn tên: mỗi người thành "Người N" theo thứ tự nói, rồi người dự, rồi người làm; hai id cùng tên là một người. */
+const isCap = (w: string) => /^\p{Lu}/u.test(w);
+/** Tên riêng trong người làm do model trả. Chuỗi đó là chữ tự do: nhiều tên ("Carlos Vega and Dana Cole"), tên kèm công ty
+    ("Carlos Vega (Acme)"), có xưng hô ("anh Minh"), hay nhãn chung ("khách hàng", "Cả nhóm") không được tìm trong câu chữ.
+    Tên riêng: từ đầu và từ cuối viết hoa. */
+function properNames(raw: string): string[] {
+  return raw.normalize('NFC').split(/[,;/&+()[\]]|\s(?:and|or|và|hoặc|với|with|[-–—])\s/iu).map(part => {
+    const ws = part.trim().split(/\s+/); while (ws.length && !isCap(ws[0])) ws.shift();
+    return ws.length && isCap(ws[ws.length - 1]) ? ws.join(' ') : '';
+  }).filter(s => s.length > 1);
+}
+
+/** Ẩn tên: mỗi người thành "Người N" theo thứ tự nói, rồi người dự, rồi người làm, rồi người làm ngoài danh sách người dự;
+    hai id cùng tên là một người, cùng luật với trang của một người (data/people.ts). */
 function names(n: Note, redact: boolean): Names {
-  if (!redact) return { who: id => String(whoName(n, id)), label: s => s };
+  if (!redact) return { who: id => String(whoName(n, id)), owner: a => ownerName(n, a), label: s => s, text: s => s };
   const ids = [...new Set([...n.transcript.map(l => l[0]), ...(n.attendees || []), ...(n.enhanced?.actions || []).map(a => a.owner).filter(Boolean), ...Object.keys(n.speakers || {})])];
-  const key = (s: string) => s.normalize('NFC').trim().toLowerCase();
+  const outside = [...new Set((n.enhanced?.actions || []).map(outsideOwner).filter(Boolean))];
+  const key = (s: string) => s.normalize('NFC').trim().replace(/\s+/g, ' ').toLowerCase(); const same = personKeys();
   const byName = new Map<string, string>(); const byId = new Map<string, string>(); const known = new Map<string, string>();
   // Từng từ của tên nhiều từ ("1:1 với Minh" có người dự Văn Minh). Từ chung của hai người thì tính cho người đầu: cần ẩn, không cần đúng người
   const words = new Map<string, string>();
   // Từng từ đúng như người dùng gõ: tên gõ chữ thường ("mai") vẫn phải ẩn
   const typed = new Set<string>();
-  const learn = (name: string, person: string) => {
+  const learn = (name: string, person: string, use: (word: string) => boolean = () => true) => {
     if (isDefaultName(name.trim())) return;
     if (!known.has(key(name))) known.set(key(name), person);
     const parts = name.normalize('NFC').trim().split(/\s+/);
     if (parts.length < 2) { typed.add(parts[0]); return; }
-    for (const w of parts) if (w.length > 1 && !/^\d+$/.test(w)) { typed.add(w); if (!words.has(key(w))) words.set(key(w), person); }
+    for (const w of parts) if (w.length > 1 && !/^\d+$/.test(w) && use(w)) { typed.add(w); if (!words.has(key(w))) words.set(key(w), person); }
   };
+  const personOf = (name: string) => { const k = same(name); if (!byName.has(k)) byName.set(k, t('exporter.share.person', { n: byName.size + 1 })); return byName.get(k)!; };
   for (const id of ids) {
-    const name = String(whoName(n, id)); const k = key(name);
-    if (!byName.has(k)) byName.set(k, t('exporter.share.person', { n: byName.size + 1 }));
-    const person = byName.get(k)!; byId.set(id, person); learn(name, person);
+    const name = String(whoName(n, id)); const person = personOf(name); byId.set(id, person); learn(name, person);
     // Đã đổi tên trong ghi chú này: tên gốc (người trong danh bạ, Tên hiển thị) cũng là tên thật
     const base = String(personName(id)); if (base !== id) learn(base, person);
   }
+  outside.forEach(personOf); // đánh số hết rồi mới tách tên: tên trong "A and B" đã có số riêng thì giữ số đó
+  const found = outside.flatMap(raw => properNames(raw).map(name => ({ name, person: byName.get(same(name)) || personOf(raw) })));
+  for (const { name, person } of found) learn(name, person, isCap);
   // "Tôi", "bạn" là từ thường, không phải tên
   for (const w of [...allLocales('common.me'), ...allLocales('common.you'), '']) { known.delete(key(w)); words.delete(key(w)); }
-  const list = [...new Set([...known.keys(), ...words.keys()])].sort((a, b) => b.length - a.length).map(s => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'));
-  const re = list.length ? new RegExp(`(?<![\\p{L}\\p{N}])(?:${list.join('|')})(?![\\p{L}\\p{N}])`, 'giu') : null;
+  const matcher = (keys: string[]) => {
+    const list = [...new Set(keys)].sort((a, b) => b.length - a.length).map(s => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/ /g, '\\s+'));
+    return list.length ? new RegExp(`(?<![\\p{L}\\p{N}])(?:${list.join('|')})(?![\\p{L}\\p{N}])`, 'giu') : null;
+  };
+  const re = matcher([...known.keys(), ...words.keys()]); const reText = matcher(found.map(x => key(x.name)));
+  const who = (id: string) => byId.get(id) || t('exporter.share.person', { n: byName.size + 1 });
   return {
-    who: id => byId.get(id) || t('exporter.share.person', { n: byName.size + 1 }),
+    who, owner: a => ownerName(n, a, who, personOf),
     // Một từ (tên một từ, hay một từ của tên dài) chỉ thay khi viết hoa chữ đầu, đúng như đã gõ, hay là cả tiêu đề, cả tên thư mục:
     // "sáng mai" không phải Mai, "doanh thu" không phải Minh Thu
     label: s => (re ? s.normalize('NFC').replace(re, (m, at, all) => {
       const person = known.get(key(m)) || words.get(key(m)) || m;
-      return /\s/.test(m) || /^\p{Lu}/u.test(m) || typed.has(m) || m === all.trim() ? person : m;
+      return /\s/.test(m) || isCap(m) || typed.has(m) || m === all.trim() ? person : m;
     }) : s),
+    // Tên một từ chỉ thay khi viết hoa chữ đầu: "sáng mai" không phải Mai
+    text: s => (reText ? s.normalize('NFC').replace(reText, m => (/\s/.test(m) || isCap(m) ? known.get(key(m)) || m : m)) : s),
   };
 }
 
@@ -136,7 +160,7 @@ export function shareFileName(n: Note, redact: boolean, kind: ShareKind): string
     pdf: cùng nội dung, không âm thanh, không script, không ô tìm. */
 export function sharePage(n: Note, o: ShareOptions, assets: ShareAssets, kind: ShareKind = 'html'): SharePart[] {
   const out: SharePart[] = []; const add = (...p: SharePart[]) => { out.push(...p); };
-  const { who, label } = names(n, o.redact);
+  const { who, owner, label, text } = names(n, o.redact);
   const audio = kind === 'html' && o.audio && assets[AUDIO] ? assets[AUDIO] : null;
   const image = (id: string, caption: string, time?: number) => {
     const a = assets[imageKey(id)]; const mime = a ? baseMime(a.type) : '';
@@ -162,17 +186,17 @@ export function sharePage(n: Note, o: ShareOptions, assets: ShareAssets, kind: S
     add(`<section class="player"><audio id="audio" controls preload="metadata" aria-label="${t('exporter.share.audio')}" src="data:${esc(mime)};base64,`, { asset: AUDIO }, `"></audio><p id="noplay" hidden>${t('exporter.share.cantPlay')}</p></section>
 `);
   }
-  if (o.summary && n.enhanced) add(`<section>${summarySectionsHtml(n, h => `<h2>${h}</h2>`, who)}</section>
+  if (o.summary && n.enhanced) add(`<section>${summarySectionsHtml(n, h => `<h2>${h}</h2>`, owner, text)}</section>
 `);
   if (o.notes && n.raw.trim()) {
     add(`<section><h2>${t('exporter.myNotes')}</h2><div class="notes">`);
     const raw = n.raw.trim(); let last = 0;
     for (const m of raw.matchAll(MEDIA_RE)) {
-      add(esc(raw.slice(last, m.index))); last = m.index + m[0].length;
+      add(esc(text(raw.slice(last, m.index)))); last = m.index + m[0].length;
       const cap = o.redact ? '' : m[1];
       if (!image(m[2], cap)) add(esc(`[${cap || t('media.caption.default')}]`));
     }
-    add(esc(raw.slice(last)), '</div></section>\n');
+    add(esc(text(raw.slice(last))), '</div></section>\n');
   }
   const shots = o.images ? n.shots || [] : [];
   if (shots.length) {
@@ -187,7 +211,7 @@ export function sharePage(n: Note, o: ShareOptions, assets: ShareAssets, kind: S
   if (o.transcript && n.transcript.length) {
     const find = kind === 'html' ? `<div class="find" id="find" hidden><input type="search" id="q" autocomplete="off" aria-label="${t('exporter.share.search')}" placeholder="${t('exporter.share.search')}"><output id="hits" for="q"></output></div>` : '';
     add(`<section><h2>${t('exporter.transcript')}</h2>${find}<ol class="lines" id="lines">
-${n.transcript.map((l, i) => `<li>${stamp(lineTime(l, i))}<b>${esc(who(l[0]))}:</b> ${esc(l[1])}</li>`).join('\n')}
+${n.transcript.map((l, i) => `<li>${stamp(lineTime(l, i))}<b>${esc(who(l[0]))}:</b> ${esc(text(l[1]))}</li>`).join('\n')}
 </ol></section>
 `);
   }

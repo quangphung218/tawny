@@ -1,6 +1,7 @@
 import { foldVi, hasDiacritics } from '../core/fold';
 import { fmtDate, fmtTimer } from '../core/format';
 import { allLocales, getLocale, type Locale } from '../i18n';
+import { ownerName } from '../data/people';
 import { whoName } from '../data/query';
 import { noteFolds } from '../data/search';
 import type { Note } from '../data/types';
@@ -118,7 +119,7 @@ function summaryPart(n: Note, l: Locale) {
   const e = n.enhanced;
   if (e) {
     const list = (label: string, xs: string[]) => xs && xs.length ? `\n${label}:\n${xs.map(x => `- ${x}`).join('\n')}` : '';
-    return `${p(l, 'prompts.askSummary')}: ${e.summary || ''}${list(p(l, 'prompts.askPoints'), e.points)}${list(p(l, 'prompts.askDecisions'), e.decisions)}${list(p(l, 'prompts.askActions'), (e.actions || []).map(a => `${a.text} (${whoName(n, a.owner)})${a.done ? ' ✓' : ''}`))}`;
+    return `${p(l, 'prompts.askSummary')}: ${e.summary || ''}${list(p(l, 'prompts.askPoints'), e.points)}${list(p(l, 'prompts.askDecisions'), e.decisions)}${list(p(l, 'prompts.askActions'), (e.actions || []).map(a => { const o = ownerName(n, a); return `${a.text}${o ? ` (${o})` : ''}${a.done ? ' ✓' : ''}`; }))}`;
   }
   const raw = String(n.raw || '').trim();
   return raw ? `${p(l, 'prompts.askNotes')}: ${raw.slice(0, 1200)}` : '';

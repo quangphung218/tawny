@@ -50,7 +50,7 @@ export function onChange(e) {
   if (el.dataset.bind === 'folder') { moveNote(n, el.value); n.folderSuggest = null; save(); render(); return; }
   switch (a) {
     case 'toggle-action': { const act = n.enhanced.actions[+el.dataset.index]; act.done = el.checked; save(); (el.closest('.task-row') || el.closest('.action-row, .check')).classList.toggle('is-done', el.checked); if (route().name === 'home') { homeTicked(el); const badge = $('#todo-count'); if (badge) badge.textContent = t('events.todo.open', { count: openActionCount() }); } if ((route().name === 'tasks' && ui.tasksStatus !== 'all') || route().name === 'person') setTimeout(render, 450); renderSidebar(); toast(el.checked ? t('events.action.done') : t('events.action.reopened'), 'info', 1500); break; }
-    case 'set-owner': n.enhanced.actions[+el.dataset.index].owner = el.value; save(); break;
+    case 'set-owner': { const act = n.enhanced.actions[+el.dataset.index]; act.owner = el.value; delete act.otherOwner; save(); break; } // tên model giao không được đè lên người vừa chọn (#349)
     case 'setting-toggle': { const key = el.dataset.key; if (key.includes('.')) { const [g, k] = key.split('.'); (g === 'privacy' ? privCfg() : g === 'recording' ? recCfg() : g === 'detect' ? detectCfg() : state.settings[g])[k] = el.checked; } else state.settings[key] = el.checked; save();
       // Bật Tách người nói (#56): model không có trong bản cài, tải lần đầu bật; vẽ lại để hiện dòng trạng thái tải
       if (key === 'recording.diarizeLocal') { if (el.checked) void getDiarizeModels(); render(); const sw = $(`[data-key="recording.diarizeLocal"]`); if (sw) sw.focus(); }
