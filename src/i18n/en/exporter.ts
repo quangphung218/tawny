@@ -34,6 +34,8 @@ export default {
   'share.imagesInNotes': 'The images are in My notes. Turn on My notes first.',
   'share.audio': 'Recording',
   'share.audioTooLarge': 'This recording is too large for one page: {size}',
+  'share.filed': 'Folder and tags',
+  'share.noFiled': 'This note has no folder or tags',
   'share.redact': 'Hide names',
   'share.redactHint': 'Speakers, attendees and task owners become Person 1, Person 2… Tags and image captions are left out. Names typed in the title, summary, notes or transcript can remain.',
   'share.person': 'Person {n}',

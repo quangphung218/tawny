@@ -13,7 +13,7 @@ import { audioMissingText } from '../screens/editor';
 import { AUDIO, imageKey, shareFileName, shareImageIds, sharePage, shareSize, type ShareKind, type ShareOptions, type SharePart } from './share-page';
 
 /* ---------- Hộp chọn của Chia sẻ dạng trang và Xuất PDF (#158) ----------
-   Người dùng gửi file cho người ngoài: ghi chú riêng, ảnh và file ghi âm tắt sẵn, phải tự bật.
+   Người dùng gửi file cho người ngoài: lời thoại, ghi chú riêng, ảnh, file ghi âm, thư mục và nhãn tắt sẵn, phải tự bật (#350).
    Mục ghi chú không có dữ liệu thì khoá kèm lý do. Trang HTML hiện cỡ file trước khi lưu. */
 
 type Blobs = Record<string, Blob>;
@@ -46,7 +46,7 @@ export async function openShare(noteId: string, kind: ShareKind) {
   for (const id of shareImageIds(n, true)) { const r = await MediaDB.get(id).catch(() => undefined); if (r?.blob) assets[imageKey(id)] = r.blob; }
 
   const images = (notes: boolean) => shareImageIds(n, notes).filter(id => assets[imageKey(id)]).length;
-  const opts: ShareOptions = { summary: !!n.enhanced, transcript: n.transcript.length > 0, notes: false, images: false, audio: false, redact: false };
+  const opts: ShareOptions = { summary: !!n.enhanced, transcript: false, notes: false, images: false, audio: false, filed: false, redact: false };
   const sound = assets[AUDIO];
   const audioLock = !n.audio ? t('editor.exp.noAudio') : !sound ? audioMissingText() : sound.size > MAX_AUDIO ? t('exporter.share.audioTooLarge', { size: fmtBytes(sound.size) }) : '';
   const imagesLock = () => (images(opts.notes) ? '' : images(true) ? t('exporter.share.imagesInNotes') : t('media.export.noImages'));
@@ -63,6 +63,7 @@ export async function openShare(noteId: string, kind: ShareKind) {
       row('notes', t('exporter.myNotes'), n.raw.trim() ? '' : t('exporter.share.noNotes')),
       row('images', t('exporter.share.images'), imagesLock(), t('exporter.share.imageCount', { count: images(false) })),
       kind === 'html' ? row('audio', t('exporter.share.audio'), audioLock, n.audio && sound ? `${fmtTimer(n.audio.duration)} · ${fmtBytes(sound.size)}` : '') : '',
+      row('filed', t('exporter.share.filed'), n.folder || (n.tags || []).length ? '' : t('exporter.share.noFiled')),
       row('redact', t('exporter.share.redact'), '', t('exporter.share.redactHint')),
     ].join('')}</div>${kind === 'html' ? '<p class="small muted" id="share-size" role="status"></p>' : ''}`,
     foot: `<button class="btn" data-action="close-modal">${t('common.cancel')}</button><button class="btn btn-primary" id="share-save">${icon('download', 'icon icon-sm')}<span>${t(kind === 'pdf' ? 'exporter.share.savePdf' : 'exporter.share.savePage')}</span></button>`,

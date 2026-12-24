@@ -65,10 +65,10 @@ async function openSaved(browser: Browser, path: string) {
 test('lưu trang có ghi âm: cỡ khớp, mở được khi mất mạng, bấm mốc giờ thì phát từ đó, tìm không dấu', async ({ page, browser }, info) => {
   await seed(page, {});
   await openDialog(page);
-  for (const [name, on] of [['summary', true], ['transcript', true], ['notes', false], ['images', false], ['audio', false], ['redact', false]] as const) expect(await option(page, name).isChecked(), name).toBe(on);
+  for (const [name, on] of [['summary', true], ['transcript', false], ['notes', false], ['images', false], ['audio', false], ['filed', false], ['redact', false]] as const) expect(await option(page, name).isChecked(), name).toBe(on);
   await expect(option(page, 'images')).toBeDisabled();
   const size = modal(page).locator('#share-size'); const small = await size.textContent();
-  await turnOn(page, 'audio');
+  await turnOn(page, 'transcript'); await turnOn(page, 'audio');
   await expect(size).not.toHaveText(small!);
   const shown = (await size.textContent())!;
   const { path, name } = await savePage(page, info);
@@ -96,7 +96,7 @@ test('lưu trang có ghi âm: cỡ khớp, mở được khi mất mạng, bấm
 
 test('chữ độc hiện thành chữ; script chèn thêm vào file cũng bị CSP chặn', async ({ page, browser }, info) => {
   await seed(page, { title: EVIL, raw: EVIL, tags: [EVIL], speakers: { spk2: EVIL }, transcript: [['spk2', EVIL, 1]], enhanced: { summary: EVIL, points: [EVIL], decisions: [], actions: [{ text: EVIL, owner: 'spk2', done: false }], questions: [] } });
-  await openDialog(page); await turnOn(page, 'notes');
+  await openDialog(page); await turnOn(page, 'notes'); await turnOn(page, 'transcript'); await turnOn(page, 'filed');
   const { path } = await savePage(page, info);
   const got = await openSaved(browser, path); const p = got.page;
   await expect(p).toHaveTitle(EVIL); await expect(p.locator('h1')).toHaveText(EVIL);
@@ -112,7 +112,7 @@ test('chữ độc hiện thành chữ; script chèn thêm vào file cũng bị 
 
 test('trình duyệt không phát được file ghi âm: trang báo rõ, khoá mốc giờ, ô tìm vẫn dùng được', async ({ page, browser }, info) => {
   await seed(page, {}, { junk: 5000 });
-  await openDialog(page); await turnOn(page, 'audio');
+  await openDialog(page); await turnOn(page, 'transcript'); await turnOn(page, 'audio');
   const { path } = await savePage(page, info);
   const got = await openSaved(browser, path); const p = got.page;
   await expect(p.locator('#noplay')).toHaveText('This browser can’t play the recording. To listen, open this file in Chrome or Firefox.');
@@ -125,7 +125,7 @@ test('trình duyệt không phát được file ghi âm: trang báo rõ, khoá m
 
 test('ẩn tên: tên không còn trong file và tên file', async ({ page }, info) => {
   await seed(page, { title: 'Họp với Chị Hà', attendees: ['me', 'spk2'] });
-  await openDialog(page); await turnOn(page, 'redact');
+  await openDialog(page); await turnOn(page, 'transcript'); await turnOn(page, 'redact');
   const { path, name } = await savePage(page, info);
   const html = readFileSync(path, 'utf8');
   expect(name).toMatch(/^meeting-\d{4}-\d\d-\d\d\.html$/);
@@ -136,7 +136,7 @@ test('ẩn tên: tên không còn trong file và tên file', async ({ page }, in
 test('cuộc họp một giờ, ghi âm 64 kbps: cỡ hiện đúng, giao diện vẫn chạy trong lúc tạo file', async ({ page }, info) => {
   const lines = Array.from({ length: 1200 }, (_, i) => [i % 2 ? 'spk2' : 'me', `Câu ${i}: phần này bàn về kế hoạch phát hành và việc của từng người trong tuần tới.`, i * 3]);
   await seed(page, { transcript: lines }, { junk: 28_800_000 });
-  await openDialog(page); await turnOn(page, 'audio');
+  await openDialog(page); await turnOn(page, 'transcript'); await turnOn(page, 'audio');
   const shown = Number(/([\d.]+) MB/.exec((await modal(page).locator('#share-size').textContent())!)![1]) * 1024 * 1024;
   // Khoảng nghỉ dài nhất giữa hai nhịp hẹn giờ trong lúc tạo file
   await page.evaluate(() => { const w = window as any; w.__gap = 0; let last = performance.now(); w.__tick = setInterval(() => { const now = performance.now(); w.__gap = Math.max(w.__gap, now - last); last = now; }, 5); });

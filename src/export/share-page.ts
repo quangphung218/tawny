@@ -16,7 +16,7 @@ import { summarySectionsHtml, when } from './index';
    Trang không gọi mạng và chỉ chạy đúng một script: CSP trong <meta> mặc định chặn hết, script và style cho phép theo hash.
    SCRIPT và STYLE là hằng số, không bao giờ ghép dữ liệu ghi chú vào. */
 
-export interface ShareOptions { summary: boolean; transcript: boolean; notes: boolean; images: boolean; audio: boolean; redact: boolean }
+export interface ShareOptions { summary: boolean; transcript: boolean; notes: boolean; images: boolean; audio: boolean; /** thư mục và nhãn */ filed: boolean; redact: boolean }
 export type ShareKind = 'html' | 'pdf';
 /** File nhúng được, theo khoá AUDIO hoặc imageKey(id). Blob dùng được trực tiếp. */
 export type ShareAssets = Record<string, { type: string; size: number }>;
@@ -211,9 +211,9 @@ export function sharePage(n: Note, o: ShareOptions, assets: ShareAssets, kind: S
 
   const title = esc(label(n.title));
   const people = (n.attendees || []).map(who).join(', ');
-  const folder = n.folder ? folderOf(n.folder) : null;
+  const folder = o.filed && n.folder ? folderOf(n.folder) : null;
   // Ẩn tên thì bỏ nhãn và chú thích ảnh: app lưu nhãn bằng chữ thường, chú thích lấy từ tên file, không phân biệt được tên người với từ thường
-  const tags = (o.redact ? [] : n.tags || []).filter(x => String(x || '').trim());
+  const tags = (o.redact || !o.filed ? [] : n.tags || []).filter(x => String(x || '').trim());
   const filed = [folder ? `${t('exporter.folder')} ${esc(label(folder.name))}` : '', tags.length ? `${t('exporter.tags')} ${esc(tags.join(', '))}` : ''].filter(Boolean).join(' · ');
   add(`<!DOCTYPE html>
 <html lang="${esc(getLocale())}"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="${esc(kind === 'pdf' ? CSP_PDF : CSP)}"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${title}</title><style>${STYLE}</style></head>

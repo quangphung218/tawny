@@ -706,7 +706,7 @@ Each task in the summary shows the person who must do it. The AI can give a task
 **Share a meeting with a person who does not use Tawny:**
 
 1. Click **Export** › **Share as a page (.html)…**. For a PDF, click **PDF (.pdf)…**.
-2. Select what to include: summary, transcript, My notes, images, and recording. My notes, images, and the recording are off at first.
+2. Select what to include: summary, transcript, My notes, images, recording, and folder and tags. Only the summary is on at first.
 3. To replace the names of speakers, attendees, and task owners with "Person 1", "Person 2", turn on **Hide names**. Tawny leaves out tags and image captions. In the title and folder name, a one-word name is replaced when it starts with a capital letter, when it is written exactly as you typed the name, or when it is the whole title or folder name. The AI can give a task to a person who is not an attendee. Tawny also replaces the full name of that person in the text. Other names typed in the title or text can remain. Read the file before you send it.
 4. Click **Save page** or **Save PDF**.
 
