@@ -780,7 +780,7 @@ Mỗi việc trong bản tóm tắt kèm tên người làm. AI có thể giao v
 
 1. Bấm **Xuất file** › **Chia sẻ dạng trang (.html)…**. Nếu cần PDF, bấm **PDF (.pdf)…**.
 2. Chọn phần đưa vào file: bản tóm tắt, lời thoại, Ghi chú của tôi, ảnh, file ghi âm, thư mục và nhãn. Lúc đầu chỉ bản tóm tắt bật.
-3. Nếu cần ẩn tên, bật **Ẩn tên**. Người nói, người dự và người làm thành "Người 1", "Người 2". Nhãn và chú thích ảnh được bỏ đi. Trong tiêu đề và tên thư mục, tên một từ được thay khi viết hoa chữ đầu, khi viết đúng như bạn đã gõ tên, hoặc khi là cả tiêu đề hay cả tên thư mục. Nếu AI giao việc cho người không có trong danh sách người dự, tên đầy đủ của người đó trong câu chữ cũng được thay. Tên khác viết trong tiêu đề hay câu chữ có thể vẫn còn. Đọc lại file trước khi gửi.
+3. Nếu cần ẩn tên, bật **Ẩn tên**. Người nói, người dự và người làm thành "Người 1", "Người 2". Nhãn và chú thích ảnh được bỏ đi. Trong tiêu đề và tên thư mục, tên một từ được thay khi viết hoa chữ đầu, khi viết đúng như bạn đã gõ tên, hoặc khi là cả tiêu đề hay cả tên thư mục. Nếu AI giao việc cho người không có trong danh sách người dự, tên của người đó trong câu chữ cũng được thay, kể cả khi viết không dấu. Tên khác viết trong tiêu đề hay câu chữ có thể vẫn còn. Đọc lại file trước khi gửi.
 4. Bấm **Lưu trang** hoặc **Lưu PDF**.
 
 Trang là một file duy nhất. Người nhận mở bằng trình duyệt, không cần Tawny, không cần mạng. Người nhận tìm được trong lời thoại. Nếu có file ghi âm, bấm mốc giờ để nghe từ chỗ đó.

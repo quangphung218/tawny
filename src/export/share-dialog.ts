@@ -4,7 +4,7 @@ import { fmtBytes, fmtTimer } from '../core/format';
 import { toast } from '../core/toast';
 import { AudioDB } from '../data/audio-db';
 import { MediaDB } from '../data/media-db';
-import { noteById } from '../data/query';
+import { folderOf, noteById } from '../data/query';
 import { t } from '../i18n';
 import { blobDataURL } from '../media/export';
 import { closeModal, openModal } from '../overlays/modal';
@@ -63,7 +63,7 @@ export async function openShare(noteId: string, kind: ShareKind) {
       row('notes', t('exporter.myNotes'), n.raw.trim() ? '' : t('exporter.share.noNotes')),
       row('images', t('exporter.share.images'), imagesLock(), t('exporter.share.imageCount', { count: images(false) })),
       kind === 'html' ? row('audio', t('exporter.share.audio'), audioLock, n.audio && sound ? `${fmtTimer(n.audio.duration)} · ${fmtBytes(sound.size)}` : '') : '',
-      row('filed', t('exporter.share.filed'), n.folder || (n.tags || []).length ? '' : t('exporter.share.noFiled')),
+      row('filed', t('exporter.share.filed'), (n.folder && folderOf(n.folder)) || (n.tags || []).length ? '' : t('exporter.share.noFiled')),
       row('redact', t('exporter.share.redact'), '', t('exporter.share.redactHint')),
     ].join('')}</div>${kind === 'html' ? '<p class="small muted" id="share-size" role="status"></p>' : ''}`,
     foot: `<button class="btn" data-action="close-modal">${t('common.cancel')}</button><button class="btn btn-primary" id="share-save">${icon('download', 'icon icon-sm')}<span>${t(kind === 'pdf' ? 'exporter.share.savePdf' : 'exporter.share.savePage')}</span></button>`,
