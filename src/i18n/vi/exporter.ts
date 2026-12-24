@@ -37,7 +37,7 @@ const vi: AreaShape<'exporter'> = {
   'share.audio': 'File ghi âm',
   'share.audioTooLarge': 'File ghi âm quá lớn để đưa vào một trang: {size}',
   'share.redact': 'Ẩn tên',
-  'share.redactHint': 'Người nói và người dự thành Người 1, Người 2… Nhãn và chú thích ảnh được bỏ đi. Tên viết trong tiêu đề, bản tóm tắt, ghi chú hay lời thoại có thể vẫn còn.',
+  'share.redactHint': 'Người nói, người dự và người làm thành Người 1, Người 2… Nhãn và chú thích ảnh được bỏ đi. Tên viết trong tiêu đề, bản tóm tắt, ghi chú hay lời thoại có thể vẫn còn.',
   'share.person': 'Người {n}',
   'share.fileBase': 'Cuộc họp',
   'share.size': 'Cỡ file: {size}',

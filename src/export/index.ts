@@ -1,6 +1,8 @@
 import { esc } from '../core/dom';
 import { fmtDate, fmtTimer } from '../core/format';
+import { ownerName } from '../data/people';
 import { folderOf, whoName } from '../data/query';
+import type { ActionItem } from '../data/types';
 import { lineTime } from '../transcript/times';
 import { t } from '../i18n';
 
@@ -10,8 +12,6 @@ import { t } from '../i18n';
 /** Ngày giờ của cuộc họp: "Thứ Hai, 6/10 · 09:30"; withYear: "Thứ Hai, 6/10/2026 · 09:30" */
 export const when = (n, withYear = false) => `${fmtDate(n.date, true, withYear)}${n.start ? ' · ' + n.start : ''}`;
 const people = n => (n.attendees || []).map(id => whoName(n, id)).join(', ');
-/** Người làm của một việc (bỏ trống nếu việc không gán ai) */
-const ownerOf = (n, a) => a.owner ? whoName(n, a.owner) : '';
 const list = (arr): string[] => (arr || []).filter(x => String(x || '').trim());
 /** Dòng đầu chung cho Markdown và Slack: "Thứ Hai, 6/10 · 09:30 · Người dự: …" (một dòng, Markdown không gộp) */
 const byline = n => `${when(n)}${n.attendees && n.attendees.length ? ` · ${t('exporter.attendees')} ${people(n)}` : ''}`;
@@ -26,7 +26,7 @@ function summarySections(n): string {
   sec(t('exporter.overview'), String(e.summary || '').trim());
   sec(t('exporter.points'), list(e.points).map(p => '- ' + p).join('\n'));
   sec(t('exporter.decisions'), list(e.decisions).map(p => '- ' + p).join('\n'));
-  sec(t('exporter.tasks'), (e.actions || []).map(a => { const o = ownerOf(n, a); return `- [${a.done ? 'x' : ' '}] ${a.text}${o ? ` (${o})` : ''}`; }).join('\n'));
+  sec(t('exporter.tasks'), (e.actions || []).map(a => { const o = ownerName(n, a); return `- [${a.done ? 'x' : ' '}] ${a.text}${o ? ` (${o})` : ''}`; }).join('\n'));
   sec(t('exporter.questions'), list(e.questions).map(p => '- ' + p).join('\n'));
   return md;
 }
@@ -68,24 +68,24 @@ export function slackText(n) {
   sec(t('exporter.overview'), sum ? [sum] : []);
   sec(t('exporter.points'), list(e.points).map(p => '• ' + p));
   sec(t('exporter.decisions'), list(e.decisions).map(p => '• ' + p));
-  sec(t('exporter.tasks'), (e.actions || []).map(a => { const o = ownerOf(n, a); return `${a.done ? '☑' : '☐'} ${a.text}${o ? ` (${o})` : ''}`; }));
+  sec(t('exporter.tasks'), (e.actions || []).map(a => { const o = ownerName(n, a); return `${a.done ? '☑' : '☐'} ${a.text}${o ? ` (${o})` : ''}`; }));
   sec(t('exporter.questions'), list(e.questions).map(p => '• ' + p));
   return out.join('\n');
 }
 
-/** Các mục của bản tóm tắt dạng HTML, mọi chữ đều được escape; mục rỗng thì bỏ. head: vẽ tiêu đề mục. who: đổi id người làm ra tên
-    (trang chia sẻ ẩn tên, share-page.ts) */
-export function summarySectionsHtml(n, head: (title: string) => string, who: (id: string) => string = id => whoName(n, id)): string {
+/** Các mục của bản tóm tắt dạng HTML, mọi chữ đều được escape; mục rỗng thì bỏ. head: vẽ tiêu đề mục. owner: tên người làm,
+    text: câu chữ của mục (trang chia sẻ ẩn tên, share-page.ts) */
+export function summarySectionsHtml(n, head: (title: string) => string, owner: (a: ActionItem) => string = a => ownerName(n, a), text: (s: string) => string = s => s): string {
   const e = n.enhanced; if (!e) return '';
   const ul = (items: string[]) => `<ul>${items.map(x => `<li>${x}</li>`).join('')}</ul>`;
   let html = '';
   const sec = (title, body) => { if (body) html += head(title) + body; };
   const sum = String(e.summary || '').trim();
-  sec(t('exporter.overview'), sum ? `<p>${esc(sum)}</p>` : '');
-  const bullets = arr => { const l = list(arr); return l.length ? ul(l.map(esc)) : ''; };
+  sec(t('exporter.overview'), sum ? `<p>${esc(text(sum))}</p>` : '');
+  const bullets = arr => { const l = list(arr); return l.length ? ul(l.map(x => esc(text(String(x))))) : ''; };
   sec(t('exporter.points'), bullets(e.points));
   sec(t('exporter.decisions'), bullets(e.decisions));
-  sec(t('exporter.tasks'), (e.actions || []).length ? ul(e.actions.map(a => { const o = a.owner ? who(a.owner) : ''; return `${a.done ? '☑' : '☐'} ${esc(a.text)}${o ? ` (${esc(o)})` : ''}`; })) : '');
+  sec(t('exporter.tasks'), (e.actions || []).length ? ul(e.actions.map(a => { const o = owner(a); return `${a.done ? '☑' : '☐'} ${esc(text(String(a.text ?? '')))}${o ? ` (${esc(o)})` : ''}`; })) : '');
   sec(t('exporter.questions'), bullets(e.questions));
   return html;
 }
