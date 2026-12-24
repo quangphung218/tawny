@@ -13,7 +13,7 @@ import { closeModal } from '../../src/overlays/modal';
 import { exportMenu } from '../../src/screens/editor';
 
 /* Trang chia sẻ (#158): nội dung, CSP, chữ độc, ẩn tên, cỡ file; hộp chọn và mặc định của nó */
-const ALL: ShareOptions = { summary: true, transcript: true, notes: true, images: true, audio: true, redact: false };
+const ALL: ShareOptions = { summary: true, transcript: true, notes: true, images: true, audio: true, filed: true, redact: false };
 const note = (over: Record<string, unknown> = {}): any => ({
   id: 'n-share', title: 'Họp với Chị Hà', date: '2026-10-12', start: '09:30', attendees: ['me', 'minh', 'Lan Phạm'], folder: '', tags: ['kế hoạch'], raw: 'Ghi tay\n![bảng](media:m-1)',
   speakers: { spk2: 'Chị Hà' }, transcript: [['me', 'Bắt đầu nhé', 1.5], ['spk2', 'Ok anh', 65]],
@@ -224,12 +224,26 @@ describe('hộp chọn', () => {
   };
   const saved = () => { const got: { name: string; blob: Blob }[] = []; vi.spyOn(URL, 'createObjectURL').mockImplementation(b => { got.push({ name: '', blob: b as Blob }); return 'blob:x'; }); vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(function (this: HTMLAnchorElement) { got[got.length - 1].name = this.download; }); return got; };
 
-  it('mặc định ít lộ nhất: ghi chú riêng, ảnh, ghi âm, ẩn tên đều tắt', async () => {
+  it('mặc định ít lộ nhất: chỉ bản tóm tắt bật (#350)', async () => {
     stub(); state.notes.unshift(note()); await openShare('n-share', 'html');
     expect(modalTitle()).toBe('Share as a page');
-    expect(Object.fromEntries(['summary', 'transcript', 'notes', 'images', 'audio', 'redact'].map(k => [k, box(k).checked]))).toEqual({ summary: true, transcript: true, notes: false, images: false, audio: false, redact: false });
+    expect(Object.fromEntries(['summary', 'transcript', 'notes', 'images', 'audio', 'filed', 'redact'].map(k => [k, box(k).checked]))).toEqual({ summary: true, transcript: false, notes: false, images: false, audio: false, filed: false, redact: false });
     expect(document.querySelectorAll('.share-options input:disabled').length).toBe(0);
     expect(hint('redact')).toContain('Names typed in the title, summary, notes or transcript can remain.');
+  });
+  it.each(['html', 'pdf'] as const)('%s, không đổi gì: file không có lời thoại, thư mục, nhãn; bật thì có (#350)', async kind => {
+    if (!Blob.prototype.text) Blob.prototype.text = function () { return text(this); };
+    const pages: string[] = []; if (kind === 'pdf') (window as any).tawny = { sharePdf: async (h: string) => { pages.push(h); return new Uint8Array([1]); } };
+    stub(); const got = saved(); const folder = state.folders[0]!; state.notes.unshift(note({ folder: folder.id, tags: ['mật'], transcript: [['me', 'Câu riêng tư', 1]] }));
+    const save = async () => { const k = got.length; document.querySelector<HTMLElement>('#share-save')!.click(); await vi.waitFor(() => expect(got.length).toBe(k + 1)); return kind === 'pdf' ? pages.at(-1)! : text(got[k].blob); };
+    await openShare('n-share', kind); const html = await save();
+    for (const s of ['Câu riêng tư', folder.name, 'mật']) expect(html).not.toContain(s);
+    await openShare('n-share', kind); toggle('transcript'); toggle('filed'); const full = await save();
+    for (const s of ['Câu riêng tư', folder.name, 'mật']) expect(full).toContain(s);
+  });
+  it('ghi chú không có thư mục hay nhãn: mục đó khoá kèm lý do', async () => {
+    stub(); state.notes.unshift(note({ folder: '', tags: [] })); await openShare('n-share', 'html');
+    expect([box('filed').disabled, box('filed').checked, hint('filed')]).toEqual([true, false, 'This note has no folder or tags']);
   });
   it('không có dữ liệu: mục khoá kèm lý do', async () => {
     stub(); state.notes.unshift(note({ enhanced: null, transcript: [], raw: '', audio: undefined, shots: [] })); await openShare('n-share', 'html');

@@ -8,6 +8,7 @@ import { allLocales, getLocale, t } from '../i18n';
 import { baseMime, IMAGE_TYPES, MEDIA_RE, mediaRefs } from '../media/store';
 import { lineTime } from '../transcript/times';
 import { summarySectionsHtml, when } from './index';
+import { nameReplacer, nameWord, ownerNames, soleName } from './owner-names';
 
 /* ---------- Trang chia sẻ (#158): một cuộc họp thành một file HTML tự chứa ----------
    Hàm thuần, không đụng DOM. Trang là dãy mảnh: chuỗi HTML đã escape, và chỗ đặt file (âm thanh, ảnh) sẽ thành base64 lúc ghi
@@ -15,7 +16,7 @@ import { summarySectionsHtml, when } from './index';
    Trang không gọi mạng và chỉ chạy đúng một script: CSP trong <meta> mặc định chặn hết, script và style cho phép theo hash.
    SCRIPT và STYLE là hằng số, không bao giờ ghép dữ liệu ghi chú vào. */
 
-export interface ShareOptions { summary: boolean; transcript: boolean; notes: boolean; images: boolean; audio: boolean; redact: boolean }
+export interface ShareOptions { summary: boolean; transcript: boolean; notes: boolean; images: boolean; audio: boolean; /** thư mục và nhãn */ filed: boolean; redact: boolean }
 export type ShareKind = 'html' | 'pdf';
 /** File nhúng được, theo khoá AUDIO hoặc imageKey(id). Blob dùng được trực tiếp. */
 export type ShareAssets = Record<string, { type: string; size: number }>;
@@ -86,16 +87,6 @@ const DEFAULT_NAMES = ['transcript.otherSide', 'transcript.otherSideN', 'common.
 const isDefaultName = (s: string) => DEFAULT_NAMES.some(k => allLocales(k).some(x => { const [a, b = ''] = x.split('{n}'); return x.includes('{n}') ? s.startsWith(a) && s.endsWith(b) && /^\d+$/.test(s.slice(a.length, s.length - b.length)) : s === x; }));
 
 const isCap = (w: string) => /^\p{Lu}/u.test(w);
-/** Tên riêng trong người làm do model trả. Chuỗi đó là chữ tự do: nhiều tên ("Carlos Vega and Dana Cole"), tên kèm công ty
-    ("Carlos Vega (Acme)"), có xưng hô ("anh Minh"), hay nhãn chung ("khách hàng", "Cả nhóm") không được tìm trong câu chữ.
-    Tên riêng: từ đầu và từ cuối viết hoa. */
-function properNames(raw: string): string[] {
-  return raw.normalize('NFC').split(/[,;/&+()[\]]|\s(?:and|or|và|hoặc|với|with|[-–—])\s/iu).map(part => {
-    const ws = part.trim().split(/\s+/); while (ws.length && !isCap(ws[0])) ws.shift();
-    return ws.length && isCap(ws[ws.length - 1]) ? ws.join(' ') : '';
-  }).filter(s => s.length > 1);
-}
-
 /** Ẩn tên: mỗi người thành "Người N" theo thứ tự nói, rồi người dự, rồi người làm, rồi người làm ngoài danh sách người dự;
     hai id cùng tên là một người, cùng luật với trang của một người (data/people.ts). */
 function names(n: Note, redact: boolean): Names {
@@ -121,27 +112,42 @@ function names(n: Note, redact: boolean): Names {
     // Đã đổi tên trong ghi chú này: tên gốc (người trong danh bạ, Tên hiển thị) cũng là tên thật
     const base = String(personName(id)); if (base !== id) learn(base, person);
   }
-  outside.forEach(personOf); // đánh số hết rồi mới tách tên: tên trong "A and B" đã có số riêng thì giữ số đó
-  const found = outside.flatMap(raw => properNames(raw).map(name => ({ name, person: byName.get(same(name)) || personOf(raw) })));
-  for (const { name, person } of found) learn(name, person, isCap);
+  // Chuỗi chỉ có một người thì đánh số theo tên người đó: "Mr. Carlos Vega" và "Carlos Vega" là một; người dự "Anh Minh" và "Minh" cũng vậy.
+  // "Anh Minh" và "Chị Minh" là hai người.
+  const single: { key: string; sex: string; person: string }[] = [];
+  const add = (raw: string, person: string) => { const o = soleName(raw); if (o) single.push({ key: same(o.main), sex: o.sex, person }); };
+  for (const [id, person] of byId) add(String(whoName(n, id)), person);
+  const numbered = (raw: string) => {
+    const o = soleName(raw); const k = o && same(o.main);
+    return byName.get(same(raw)) || (o && (single.find(x => x.key === k && x.sex === o.sex) || single.find(x => x.key === k && (!x.sex || !o.sex)))?.person);
+  };
+  const outsider = (raw: string): string => {
+    const got = numbered(raw); if (got) return got;
+    // Nhiều người đã có số ("Minh, Lan" đều là người dự): ghi đủ các số đó
+    const all = soleName(raw) ? [] : ownerNames(raw).map(x => numbered(`${x.title} ${x.main}`)); if (all.length > 1 && all.every(Boolean)) return [...new Set(all)].join(', ');
+    const person = personOf(raw); add(raw, person); return person;
+  };
+  // Người đứng một mình có số trước, để "A and B" dùng lại được các số đó
+  outside.filter(soleName).forEach(outsider); outside.forEach(outsider);
+  const found = outside.flatMap(raw => ownerNames(raw).map(({ main, title, calls }) => ({ main, calls, person: numbered(`${title} ${main}`) || outsider(raw) })));
+  for (const { main, person } of found) learn(main, person, nameWord);
   // "Tôi", "bạn" là từ thường, không phải tên
   for (const w of [...allLocales('common.me'), ...allLocales('common.you'), '']) { known.delete(key(w)); words.delete(key(w)); }
   const matcher = (keys: string[]) => {
     const list = [...new Set(keys)].sort((a, b) => b.length - a.length).map(s => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/ /g, '\\s+'));
     return list.length ? new RegExp(`(?<![\\p{L}\\p{N}])(?:${list.join('|')})(?![\\p{L}\\p{N}])`, 'giu') : null;
   };
-  const re = matcher([...known.keys(), ...words.keys()]); const reText = matcher(found.map(x => key(x.name)));
+  const re = matcher([...known.keys(), ...words.keys()]); const text = nameReplacer(found);
   const who = (id: string) => byId.get(id) || t('exporter.share.person', { n: byName.size + 1 });
   return {
-    who, owner: a => ownerName(n, a, who, personOf),
+    who, owner: a => ownerName(n, a, who, outsider),
     // Một từ (tên một từ, hay một từ của tên dài) chỉ thay khi viết hoa chữ đầu, đúng như đã gõ, hay là cả tiêu đề, cả tên thư mục:
     // "sáng mai" không phải Mai, "doanh thu" không phải Minh Thu
-    label: s => (re ? s.normalize('NFC').replace(re, (m, at, all) => {
+    label: s => (re ? text(s).normalize('NFC').replace(re, (m, at, all) => {
       const person = known.get(key(m)) || words.get(key(m)) || m;
       return /\s/.test(m) || isCap(m) || typed.has(m) || m === all.trim() ? person : m;
     }) : s),
-    // Tên một từ chỉ thay khi viết hoa chữ đầu: "sáng mai" không phải Mai
-    text: s => (reText ? s.normalize('NFC').replace(reText, m => (/\s/.test(m) || isCap(m) ? known.get(key(m)) || m : m)) : s),
+    text,
   };
 }
 
@@ -172,9 +178,9 @@ export function sharePage(n: Note, o: ShareOptions, assets: ShareAssets, kind: S
 
   const title = esc(label(n.title));
   const people = (n.attendees || []).map(who).join(', ');
-  const folder = n.folder ? folderOf(n.folder) : null;
+  const folder = o.filed && n.folder ? folderOf(n.folder) : null;
   // Ẩn tên thì bỏ nhãn và chú thích ảnh: app lưu nhãn bằng chữ thường, chú thích lấy từ tên file, không phân biệt được tên người với từ thường
-  const tags = (o.redact ? [] : n.tags || []).filter(x => String(x || '').trim());
+  const tags = (o.redact || !o.filed ? [] : n.tags || []).filter(x => String(x || '').trim());
   const filed = [folder ? `${t('exporter.folder')} ${esc(label(folder.name))}` : '', tags.length ? `${t('exporter.tags')} ${esc(tags.join(', '))}` : ''].filter(Boolean).join(' · ');
   add(`<!DOCTYPE html>
 <html lang="${esc(getLocale())}"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="${esc(kind === 'pdf' ? CSP_PDF : CSP)}"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${title}</title><style>${STYLE}</style></head>

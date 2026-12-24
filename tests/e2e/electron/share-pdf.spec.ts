@@ -53,7 +53,7 @@ function readPdf(file: string): { pages: { text: string; w: number; h: number; b
 test('PDF của cuộc họp một giờ: đủ mọi dòng, khổ A4, không chữ nào bị cắt; tên đã ẩn; cửa sổ ẩn đã đóng', async () => {
   await openDialog();
   await expect(modal().locator('[name="audio"]')).toHaveCount(0);
-  await modal().locator('label.switch', { has: page.locator('[name="redact"]') }).click();
+  for (const name of ['transcript', 'redact']) await modal().locator('label.switch', { has: page.locator(`[name="${name}"]`) }).click();
   await modal().locator('#share-save').click();
   await expect(page.locator('#modal-root')).toBeEmpty({ timeout: 60_000 });
   const file = path.join(tmp, 'meeting-2026-10-02.pdf');
