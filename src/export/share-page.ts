@@ -112,17 +112,24 @@ function names(n: Note, redact: boolean): Names {
     // Đã đổi tên trong ghi chú này: tên gốc (người trong danh bạ, Tên hiển thị) cũng là tên thật
     const base = String(personName(id)); if (base !== id) learn(base, person);
   }
-  // Chuỗi chỉ có một người thì đánh số theo tên người đó: "Mr. Carlos Vega" và "Carlos Vega" là một; người dự "Anh Minh" và "Minh" cũng vậy
-  const listed = new Map<string, string>(); for (const [id, person] of byId) { const k = same(soleName(String(whoName(n, id)))); if (k && !listed.has(k)) listed.set(k, person); }
-  const numbered = (name: string) => byName.get(same(name)) || listed.get(same(name));
+  // Chuỗi chỉ có một người thì đánh số theo tên người đó: "Mr. Carlos Vega" và "Carlos Vega" là một; người dự "Anh Minh" và "Minh" cũng vậy.
+  // "Anh Minh" và "Chị Minh" là hai người.
+  const single: { key: string; sex: string; person: string }[] = [];
+  const add = (raw: string, person: string) => { const o = soleName(raw); if (o) single.push({ key: same(o.main), sex: o.sex, person }); };
+  for (const [id, person] of byId) add(String(whoName(n, id)), person);
+  const numbered = (raw: string) => {
+    const o = soleName(raw); const k = o && same(o.main);
+    return byName.get(same(raw)) || (o && (single.find(x => x.key === k && x.sex === o.sex) || single.find(x => x.key === k && (!x.sex || !o.sex)))?.person);
+  };
   const outsider = (raw: string): string => {
-    const one = soleName(raw); if (one) return numbered(raw) || numbered(one) || personOf(one);
+    const got = numbered(raw); if (got) return got;
     // Nhiều người đã có số ("Minh, Lan" đều là người dự): ghi đủ các số đó
-    const all = ownerNames(raw).map(x => numbered(x.main)); return all.length > 1 && all.every(Boolean) ? [...new Set(all)].join(', ') : personOf(raw);
+    const all = soleName(raw) ? [] : ownerNames(raw).map(x => numbered(`${x.title} ${x.main}`)); if (all.length > 1 && all.every(Boolean)) return [...new Set(all)].join(', ');
+    const person = personOf(raw); add(raw, person); return person;
   };
   // Người đứng một mình có số trước, để "A and B" dùng lại được các số đó
   outside.filter(soleName).forEach(outsider); outside.forEach(outsider);
-  const found = outside.flatMap(raw => ownerNames(raw).map(({ main, calls }) => ({ main, calls, person: numbered(main) || outsider(raw) })));
+  const found = outside.flatMap(raw => ownerNames(raw).map(({ main, title, calls }) => ({ main, calls, person: numbered(`${title} ${main}`) || outsider(raw) })));
   for (const { main, person } of found) learn(main, person, nameWord);
   // "Tôi", "bạn" là từ thường, không phải tên
   for (const w of [...allLocales('common.me'), ...allLocales('common.you'), '']) { known.delete(key(w)); words.delete(key(w)); }

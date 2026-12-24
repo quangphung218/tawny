@@ -120,7 +120,8 @@ describe('ẩn tên', () => {
     ['anh Minh', 'Minh'], ['Anh Minh bên kế toán', 'Minh'], ['Minh bên Acme', 'Minh'], ['Phạm Thúy', 'Phạm Thuý'], ['Phạm Lan', 'Pham Lan'], ['Pham Lan', 'Phạm Lan'], ['Đặng Đức', 'Dang Duc'],
     ['PM Carlos Vega', 'Carlos Vega'], ['Team Minh', 'Minh'], ['Minh team', 'Minh'], ['Sếp Minh', 'Minh'], ['BS. Minh', 'Minh'], ['Giám Đốc Minh', 'Minh'], ['Carlos Vega Acme', 'Carlos Vega'], ['Minh phụ trách', 'Minh'], ['Team của Minh', 'Minh'],
     ['Carlos Vega.', 'Carlos Vega'], ['"Carlos Vega"', 'Carlos Vega'], ['Carlos Vega–Dana Cole', 'Dana Cole'], ['@Carlos Vega', 'Carlos Vega'], ['carlos vega', 'Carlos Vega'], ['anh minh', 'Minh'], ['İbrahim Kaya', 'İbrahim Kaya'],
-    ['Phạm Lan Anh', 'Phạm Lan Anh'], ['Nguyễn Văn Toàn', 'Nguyễn Văn Toàn'], ['Jean-Pierre Dubois', 'Jean-Pierre Dubois'], ['Dana O’Brien', 'Dana O’Brien'], ['J. Smith', 'J. Smith'], ['Anh Toàn', 'Toàn'], ['Anh Công', 'Công'], ['Chị Nhân', 'Nhân'], ['Carlos Vega (Acme)', 'Carlos Vega']])(
+    ['Phạm Lan Anh', 'Phạm Lan Anh'], ['Nguyễn Văn Toàn', 'Nguyễn Văn Toàn'], ['Jean-Pierre Dubois', 'Jean-Pierre Dubois'], ['Dana O’Brien', 'Dana O’Brien'], ['J. Smith', 'J. Smith'], ['Anh Toàn', 'Toàn'], ['Anh Công', 'Công'], ['Chị Nhân', 'Nhân'], ['Toàn', 'Toàn'], ['Nhân', 'Nhân'], ['Giám đốc Toàn', 'Toàn'], ['Anh Toàn phụ trách', 'Toàn'], ['Công Phượng', 'Công Phượng'],
+    ['PM Carlos Vega phụ trách', 'Carlos Vega'], ['Kế toán Phạm Lan phụ trách', 'Phạm Lan'], ['Team Minh phụ trách', 'Minh'],  ['Carlos Vega (Acme)', 'Carlos Vega']])(
     'người làm "%s": "%s" trong câu chữ bị thay', (owner, name) => { const s = `Gặp ${name}, ${name.toUpperCase()} ký`; const want = 'Gặp Person 3, Person 3 ký'; expect(both(owner, s)).toMatchObject({ title: want, summary: want }); });
   // Tiêu đề còn thay từng từ của tên (luật có từ #158), nên ca này chỉ kiểm tóm tắt
   it('một phần của tên: không thay trong tên người khác hay trong từ thường; đứng riêng thì thay', () => {
@@ -137,6 +138,10 @@ describe('ẩn tên', () => {
   it('người làm trùng người dự, có hay không có xưng hô: dùng số của người dự; nhiều người dự trong một việc thì ghi đủ', () => {
     const n = note({ attendees: ['me', 'Anh Minh', 'Chị Hà'], enhanced: enhanced({ actions: ['Anh Minh', 'Minh', 'Hà', 'Minh, Hà'].map(x => act('T', 'me', { otherOwner: x })) }) }); state.notes = [n];
     expect(tasksOf(share(n, { redact: true }))).toEqual(['☐ T (Person 2)', '☐ T (Person 2)', '☐ T (Person 3)', '☐ T (Person 2, Person 3)']);
+  });
+  it('Anh Minh và Chị Minh là hai người', () => {
+    const n = note({ attendees: ['me', 'Anh Minh'], enhanced: enhanced({ actions: ['Anh Minh', 'Chị Minh', 'Ông Tú', 'Bà Tú'].map(x => act('T', 'me', { otherOwner: x })) }) }); state.notes = [n];
+    expect(tasksOf(share(n, { redact: true }))).toEqual([2, 3, 4, 5].map(k => `☐ T (Person ${k})`));
   });
   it('có và không có xưng hô, nơi làm: cùng một số', () => {
     expect(both(['Mr. Carlos Vega', 'Carlos Vega', 'Carlos Vega from Acme', 'Carlos Vega (Acme)', 'Anh Minh', 'Minh'], 'x').tasks).toEqual([3, 3, 3, 3, 4, 4].map(k => `☐ T (Person ${k})`));
