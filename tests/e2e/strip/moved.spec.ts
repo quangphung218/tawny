@@ -83,3 +83,8 @@ test('đang ở Biên bản, ⋯ › Chèn ảnh: ảnh vào Ghi chú của tôi
   await (await pick).setFiles({ name: 'bang.png', mimeType: 'image/png', buffer: Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==', 'base64') });
   await expect(page.locator('#notes-area')).toHaveValue(/!\[bang\]\(media:/); await expect(page.locator('.media-preview img')).toBeVisible();
 });
+test('tốc độ phát: đổi trong menu, giữ khi mở lại ghi chú', async ({ page }) => {
+  await openNote(page); await soundReady(page); const rate = () => page.evaluate(() => (document.querySelector('#note-audio') as HTMLAudioElement).playbackRate);
+  await more(page); await page.getByRole('menuitem', { name: /Tốc độ phát/ }).click(); await page.getByRole('menuitemradio', { name: '1,5×' }).click(); expect(await rate()).toBe(1.5);
+  await page.evaluate(() => { location.hash = '#/notes'; }); await expect(page.locator('#strip')).toHaveCount(0); await page.goBack(); await soundReady(page); expect(await rate()).toBe(1.5);
+});

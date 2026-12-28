@@ -199,3 +199,8 @@ for (const theme of ['light', 'dark'] as const) for (const width of [1280, 360])
   await flag(page, 2).click(); await page.waitForTimeout(300); expect(await run()).toEqual([]);
   if (width > 767) await page.locator('.main').evaluate(m => { m.scrollTop = 400; }); else await page.evaluate(() => scrollTo(0, 500)); await expect(page.locator('#strip-bar')).toBeVisible(); expect(await run()).toEqual([]);
 });
+
+test('đi bằng phím tới cờ và nút phát: vòng focus nằm ngoài nền đặc của nút', async ({ page }) => {
+  await openNote(page); await soundReady(page);
+  for (const q of ['.strip-play', '.strip-flag']) { await page.locator(q).first().focus(); await page.keyboard.press('Shift+Tab'); await page.keyboard.press('Tab'); await expect(page.locator(q).first()).toBeFocused(); expect(await page.locator(q).first().evaluate(e => { const s = getComputedStyle(e); return [s.outlineStyle !== 'none', parseFloat(s.outlineOffset) >= 0]; }), q).toEqual([true, true]); }
+});

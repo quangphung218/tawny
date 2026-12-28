@@ -487,7 +487,7 @@ Open a note. The **Transcript** panel is on the right. In a narrow window, click
 
 - Each segment shows the speaker and a timestamp. To play from a point, click its timestamp. Use the arrow keys to move between segments. Press Enter to play.
 - The line above the transcript tells how Tawny made it. After whisper.cpp transcribes a recording, the line says "Transcribed".
-- The panel has a copy button for the full transcript. The ⋯ menu has **Transcribe again** and **Download recording**.
+- The panel has a copy button for the full transcript. The ⋯ menu has **Transcribe again**, **Playback speed** and **Download recording**.
 - Under this line, the panel shows the language that whisper.cpp used. If you and the other people speak different languages, it shows both.
   - If you did not select a meeting language, Tawny detects only the language of the other people. If it hears too little speech, or a third language, it uses the meeting language.
   - With **Meeting language: Detect automatically**, Tawny listens to the first 30 seconds of speech one time.
