@@ -182,7 +182,7 @@ export default {
   'tr.both': 'Side by side',
   'tr.view': 'Transcript view',
   'tr.changed': 'Changed from the live caption',
-  'tr.changedCount': '{count, plural, one {# line changed} other {# lines changed}}',
+  'tr.changedCount': '{count, plural, one {# line differs from the captions} other {# lines differ from the captions}}',
   'tr.menu': 'Transcript options',
   'tr.start': 'Translate the transcript',
   'tr.more': 'Continue the translation',

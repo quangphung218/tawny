@@ -122,13 +122,27 @@ export function landStrip() {
 /** Người dùng làm gì cũng có tác dụng ngay và kết thúc chuyển động. Bấm chuột: đứng yên lúc nhấn, để lúc nhả vẫn ở trên đúng nút
     đang thấy, rồi mới kết thúc; nhảy về chỗ cuối ngay lúc nhấn thì nhả ra trúng phần tử khác và mất cú bấm. */
 function listen(r: Run) {
+  let press: PointerEvent | null = null; const release = () => { if (run !== r) return; endMotion(); if (press) keepField(press); };
   const on = (type: string, fn: (e: Event) => void) => addEventListener(type, fn, { capture: true, passive: true, signal: r.off.signal });
-  on('pointerdown', () => { r.held = true; for (const a of [r.clock, ...r.all]) if (a.playState === 'running') a.pause(); });
-  for (const k of ['pointerup', 'pointercancel']) on(k, () => setTimeout(() => { if (run === r) endMotion(); }));
+  on('pointerdown', e => { press = e as PointerEvent; r.held = true; for (const a of [r.clock, ...r.all]) if (a.playState === 'running') a.pause(); });
+  on('pointerup', () => setTimeout(release)); on('click', release); on('pointercancel', () => setTimeout(() => { if (run === r) endMotion(); }));
   // contextmenu: menu của macOS nhận luôn lần nhả chuột, trang không có pointerup
-  for (const k of ['click', 'contextmenu', 'keydown', 'wheel', 'touchmove', 'resize']) on(k, endMotion);
+  for (const k of ['contextmenu', 'keydown', 'wheel', 'touchmove', 'resize']) on(k, endMotion);
   // blur của window (sang app khác lúc đang giữ chuột), không phải blur của một ô trên trang
   on('blur', e => { if (e.target === window) endMotion(); });
+}
+/** Bấm đúp vào ô ghi chú đang dời: lần nhấn đầu đặt con trỏ và kết thúc chuyển động, trang nhảy về chỗ cuối, nên lần nhấn thứ hai rơi vào phần tử
+    khác. Lần nhấn đó (cùng chỗ, liền sau) bị bỏ, focus ở lại ô ghi chú. Bấm chỗ khác, gõ phím hay quá giờ thì mọi thứ như thường. */
+const DOUBLE_MS = 600; const DOUBLE_PX = 6;
+function keepField(first: PointerEvent) {
+  const field = document.activeElement as HTMLElement | null; if (!field || !(isTextField(field) || field.isContentEditable) || !field.contains(first.target as Node)) return;
+  let until = performance.now() + DOUBLE_MS; let skip = false; const off = new AbortController(); const opt = { capture: true, signal: off.signal };
+  addEventListener('keydown', () => off.abort(), opt);
+  addEventListener('pointerdown', e => {
+    skip = performance.now() < until && Math.hypot(e.clientX - first.clientX, e.clientY - first.clientY) <= DOUBLE_PX && !field.contains(e.target as Node);
+    if (skip) { until = performance.now() + DOUBLE_MS; e.stopImmediatePropagation(); } else off.abort();
+  }, opt);
+  for (const k of ['mousedown', 'pointerup', 'mouseup', 'click', 'dblclick']) addEventListener(k, e => { if (skip) { e.preventDefault(); e.stopImmediatePropagation(); } }, opt);
 }
 /** Bỏ mọi chuyển động: trang ở trạng thái cuối */
 export function endMotion() {

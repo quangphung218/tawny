@@ -38,7 +38,7 @@ test('mở và cuộn: có bản dịch không chậm hơn đáng kể so với 
   expect(mid(ms.true!)).toBeLessThan(mid(ms.false!) * 2 + 60);
 });
 test('360 px, sáng và tối: song song xếp dọc, không tràn ngang; có dấu dòng khác phụ đề và số dòng', async ({ page }) => {
-  await open(page, true, 360); await pick(page, 'both').click(); await expect(page.locator('.t-tr-count')).toHaveText('1 line changed'); await expect(page.locator('.t-tr-changed')).toHaveCount(1);
+  await open(page, true, 360); await pick(page, 'both').click(); await expect(page.locator('.t-tr-count')).toHaveText('1 line differs from the captions'); await expect(page.locator('.t-tr-changed')).toHaveCount(1);
   const [a, b] = await page.locator('.t-line[data-i="1"] .t-text').evaluateAll(x => x.map(e => e.getBoundingClientRect().toJSON())); expect(b!.top).toBeGreaterThanOrEqual(a!.bottom - 1); expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
   await page.screenshot({ path: test.info().outputPath('light.png') }); await page.emulateMedia({ colorScheme: 'dark' }); await page.evaluate(() => { document.documentElement.dataset.theme = 'dark'; }); await page.screenshot({ path: test.info().outputPath('dark.png') });
 });

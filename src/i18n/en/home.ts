@@ -16,6 +16,7 @@ export default {
   'when.paused': 'Paused',
   'over.when': 'No more meetings today',
   'over.title': 'See you tomorrow',
+  'over.titleLater': 'See you next time',
   'over.next': 'Coming up: {date}, {time}, {title}',
   'free.when': 'Nothing on your calendar today',
   'none.title': 'Record the next meeting',

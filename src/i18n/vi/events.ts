@@ -93,6 +93,8 @@ const vi: AreaShape<'events'> = {
   'action.new': 'Việc mới',
   'action.removed': 'Đã xoá việc “{text}”.',
   'action.restored': 'Đã khôi phục việc.',
+  'decision.removed': 'Đã xoá quyết định “{text}”.',
+  'decision.restored': 'Đã khôi phục quyết định.',
   'action.done': 'Đã đánh dấu xong.',
   'action.reopened': 'Đã mở lại việc.',
   'resetDemo.title': 'Đặt lại dữ liệu demo?',

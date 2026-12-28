@@ -184,7 +184,7 @@ const vi: AreaShape<'transcript'> = {
   'tr.both': 'Song song',
   'tr.view': 'Cách xem lời thoại',
   'tr.changed': 'Đã sửa so với phụ đề',
-  'tr.changedCount': '{count} dòng đã sửa',
+  'tr.changedCount': '{count} dòng khác phụ đề',
   'tr.menu': 'Tuỳ chọn lời thoại',
   'tr.start': 'Dịch lời thoại',
   'tr.more': 'Dịch tiếp',

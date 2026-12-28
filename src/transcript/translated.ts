@@ -12,8 +12,8 @@ type Lines = Pick<Note, 'transcript' | 'tr'>;
 export function dropTranslation(n: Note) { delete n.tr; delete n.captions; }
 /** Bản dịch còn đúng với chữ hiện tại của dòng */
 export function lineTranslation(l: TranscriptLine): LineTranslation | null { const x = l[5]; return x && x.s === l[1] ? x : null; }
-/** Dòng chưa được dịch. Dòng không có chữ cái nào thì không cần */
-export const needsTranslation = (l: TranscriptLine) => !lineTranslation(l) && /\p{L}/u.test(l[1]);
+/** Dòng chưa được dịch hay chờ dịch lại. Dòng không có chữ cái nào thì không cần */
+export const needsTranslation = (l: TranscriptLine) => (!lineTranslation(l) || !!l[5]?.old) && /\p{L}/u.test(l[1]);
 /** Có công tắc cách xem: đã dịch hết ít nhất một lần, hay người dùng đã dừng giữa chừng (open: rồi dịch tiếp), và còn dòng có bản dịch */
 export function trReady(n: Lines): boolean { return !!(n.tr?.done || n.tr?.stopped || n.tr?.open) && n.transcript.some(l => lineTranslation(l)?.t); }
 export function trView(n: Lines): TrView { return n.tr?.view && trReady(n) ? n.tr.view : 'orig'; }

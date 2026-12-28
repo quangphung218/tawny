@@ -425,7 +425,8 @@ Tawny can translate the full transcript of a note after the meeting. English and
 
 When the translation is ready, select a view above the transcript: **Original** (*Bản gốc*), **Translation** (*Bản dịch*), or **Side by side** (*Song song*). Copy and export use the selected view. In **Translation** and **Side by side**, **Find and replace in transcript** also finds text in the translation. **Replace** changes only the original text.
 
-- A line with **Changed from the live caption** has a different translation than the caption that you saw during the meeting.
+- A line with **Changed from the live caption** has a different translation than the caption that you saw during the meeting. The **Translation** and **Side by side** views show the number of these lines.
+- If the network stops during the download of the translation model, the panel shows **Offline** (*Mất mạng*). The download continues when the network is back.
 - If you edit a line, Tawny translates only that line again.
 - If Tawny cannot translate a line, the line shows the original text.
 - The translation waits while you record. If you quit Tawny, the translation continues the next time.
@@ -437,6 +438,8 @@ Tawny does not translate the words in this list. The list has the names from the
 
 1. During a recording, click **+**, then **Names and terms** (*Tên và thuật ngữ*). After the meeting, open the **⋯** menu of the transcript.
 2. To add a word, type it and click **Add**. To remove a word, click **×**.
+
+If you change the list after the meeting, Tawny translates the lines with that word again.
 
 The list also applies to names in Japanese text. If the list has "Lan", the translation of "ランさん" shows "Lan".
 
@@ -604,6 +607,7 @@ While the model writes, the note shows **Writing the minutes…** and **Cancel**
 
 - To edit text, click it. To hear a point or see the original transcript, click the timestamp next to it.
 - To hear the moment of a decision, click its number. A number with an outline has no timestamp.
+- To remove a decision, delete all its text. To get it back, click **Undo** in the message.
 - To change the owner of a task, click the name below the task. You can also select **Not assigned**.
 - To change the due date, click the date next to the name. To remove it, delete the text.
 - The sample data includes a summary marked "Sample result, not from a real model". To get a summary from your model, summarise again.
