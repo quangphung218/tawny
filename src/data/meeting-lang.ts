@@ -27,7 +27,7 @@ const SAME_S = 0.001;
 const spanAt = (n: Tracked | null | undefined, track: Track, at: number) => (n?.trackLang?.[track] || []).filter(x => x.from <= at + SAME_S).at(-1);
 
 /** App tự nhận ngôn ngữ của track này */
-const detects = (n: Tracked | null | undefined, track: Track) => noteLang(n) === 'auto' || (track === 'them' && !!state.settings.languageFollowsUi);
+export const detects = (n: Tracked | null | undefined, track: Track) => noteLang(n) === 'auto' || (track === 'them' && !!state.settings.languageFollowsUi);
 /** Ngôn ngữ để chép track tại giây `at`: người dùng chọn cho track → app tự nhận (chưa biết thì 'auto') → ngôn ngữ cuộc họp */
 export function trackLang(n: Tracked | null | undefined, track: Track, at = Infinity): 'vi' | 'en' | 'auto' {
   const s = spanAt(n, track, at); const auto = detects(n, track);

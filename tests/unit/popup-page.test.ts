@@ -78,6 +78,7 @@ describe('đang ghi', () => {
     expect(t.size()).toBe('card'); vi.advanceTimersByTime(IDLE_MS + 2000); expect(t.size()).toBe('card');
     t.show({ ...BAR, quiet: false }); vi.advanceTimersByTime(IDLE_MS + 2000); expect(t.size()).toBe('pill');
   });
+  it('micro im lặng và người khác cũng im lặng: có cả hai cảnh báo (#360)', () => { for (const warn of ['zero', 'quiet'] as const) { const t = setup(); t.show({ ...BAR, warn, quiet: true }); expect([...t.root.querySelectorAll('.s-note.is-warn')].map(x => x.textContent)[1]).toBe('No sound from the other people for 1 minute. Check the speaker or the meeting app.'); } });
   it('micro bị ngắt, vẫn ghi người khác (#361): cảnh báo có nút đóng, thẻ không thu nhỏ; người khác cũng im thì có cả hai dòng; đóng rồi còn nhãn', () => {
     const t = setup(); t.show({ ...BAR, warn: 'lost', other: 'them' }); expect(t.q('.s-note.is-warn[role="alert"]')!.textContent).toBe('Microphone disconnected. Tawny records only the other people.');
     vi.advanceTimersByTime(IDLE_MS + 5000); expect(t.size()).toBe('card'); t.q('[data-grip]')!.click(); expect(t.size()).toBe('card'); t.q('[data-grip]')!.click();
