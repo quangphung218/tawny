@@ -1,5 +1,5 @@
 import { joinText } from '../core/cjk';
-import { $, setText } from '../core/dom';
+import { $ } from '../core/dom';
 import { rec, state, ui } from '../core/state';
 import { toast } from '../core/toast';
 import { usedTrackLang } from '../data/meeting-lang';
@@ -47,6 +47,8 @@ const sleep = (ms: number) => new Promise(r => setTimeout(r, ms));
 const row = (): WModelRow | null => models.list?.translate || null;
 /** Máy này dịch được: bản desktop có llama-server. Chưa đọc danh sách model thì coi như có */
 export const canTranslateNotes = () => !!bridge()?.translate && (!models.list || !!models.list.translate);
+/** Lượt tải model đang mất mạng: tiến trình chính tự tải tiếp khi có mạng */
+const retrying = (r: WModelRow | null) => r?.error === 'network' || r?.error === 'stalled';
 const ready = () => !!bridge()?.translate && row()?.state === 'ready';
 const alive = (n: Note) => noteById(n.id) === n;
 /** Số lần dòng không có câu trả lời, tính theo chữ của dòng: sửa dòng thì thử lại */
@@ -73,15 +75,15 @@ const busy = () => rec.active || rec.starting || whisperBusy() || !!proc.noteId 
 /** wait: còn dòng cần dịch nhưng đang nhường việc khác */
 export type TrState = 'none' | 'loading' | 'wait' | 'work' | 'stopped';
 /** Việc dịch của ghi chú, để vẽ dòng trạng thái và mục trong menu */
-export function trState(n: Note): { state: TrState; done: number; total: number; pct: number } {
+export function trState(n: Note): { state: TrState; done: number; total: number; pct: number; /** lỗi mạng của lượt tải model */ offline?: string } {
   const all = n.transcript.filter(l => /\p{L}/u.test(l[1])); const left = pending(n).length; const r = row();
   const base = { done: all.length - left, total: all.length, pct: r?.sizeMB ? Math.min(100, Math.floor(r.have / (r.total || r.sizeMB * 1e6) * 100)) : 0 };
   // Đã thôi giữa chừng: phần đã dịch xem được, kèm nút Dịch tiếp. Dòng bị bỏ qua không tính là đã dịch
   if (left && n.tr?.on && failed.has(n) && trReady(n)) return { state: 'stopped', ...base, done: all.filter(l => !needsTranslation(l)).length };
   if (!left || !n.tr?.on || failed.has(n)) return { state: 'none', ...base };
   if (n.tr.stopped) return { state: 'stopped', ...base };
-  const getting = !!r && (r.state === 'downloading' || r.error === 'network' || r.error === 'stalled');
-  return { state: ready() ? (now?.n === n ? 'work' : 'wait') : getting ? 'loading' : 'none', ...base };
+  if (ready()) return { state: now?.n === n ? 'work' : 'wait', ...base };
+  return retrying(r) ? { state: 'loading', ...base, offline: r!.error! } : { state: r?.state === 'downloading' ? 'loading' : 'none', ...base };
 }
 
 /** Xem lại có gì để dịch không. Gọi sau mỗi lần lưu, khi model đổi trạng thái, và lúc mở app */
@@ -188,7 +190,7 @@ export function stopNoteTranslate(n: Note) {
   if (!n.tr?.on) return;
   n.tr.stopped = true; if (now?.n === n) cut();
   // Dừng khi model còn đang tải: phần đã tải còn nguyên, lần sau tải tiếp
-  if (getting && row()?.state === 'downloading') { getting = false; void bridge()!.whisperModels!.pause(row()!.id).then(setList); }
+  if (getting && (row()?.state === 'downloading' || retrying(row()))) { getting = false; void bridge()!.whisperModels!.pause(row()!.id).then(setList); }
   save(); patchTrBar(n);
 }
 /** Danh sách tên vừa đổi: các dòng có tên này mà bản dịch chưa giữ đúng thì dịch lại */
@@ -198,15 +200,20 @@ export function termChanged(n: Note, word: string) {
     const w = wordsFor(l[1], [word]); if ((w.names.length || w.alias?.length) && !namesIn(x.t, [word]).length) redo(l);
   }
 }
+/** Vừa bỏ một tên. was: keepWords trước khi bỏ. Bỏ "Trần Quốc Dũng" thì "Dũng" cũng thôi được giữ, nên dòng chỉ gọi "Dũng" cũng dịch lại */
+export function termDropped(n: Note, was: string[]) {
+  const now = new Set(keepWords(n)); const gone = was.filter(x => !now.has(x));
+  for (const l of n.transcript) { if (!lineTranslation(l)) continue; const w = wordsFor(l[1], gone); if (w.names.length || w.alias?.length) redo(l); }
+}
 
 /** Lượt tải model do màn ghi chú bắt đầu */
 let getting = false; let was = '';
 onModels(() => {
   const r = row(); const s = `${r?.state}:${r?.error || ''}`;
   if (getting && r?.state === 'ready') getting = false;
-  if (getting && r?.error && r.error !== 'network' && r.error !== 'stalled') { getting = false; toast(modelErrText(r.error), 'error', 6000); }
+  if (getting && r?.error && !retrying(r)) { getting = false; toast(modelErrText(r.error), 'error', 6000); }
   if (s !== was) { was = s; kickTranslate(0); const n = shownNote(); if (n) patchTrBar(n); return; }
-  const el = $('#t-tr [data-tr-status]'); const n = el && shownNote(); if (n && trState(n).state === 'loading') setText(el, t('transcript.tr.loading', { pct: trState(n).pct }));
+  const el = $('#t-tr [data-tr-status]'); const n = el && shownNote(); if (n && trState(n).state === 'loading') patchTrBar(n, true);
 });
 const shownNote = (): Note | null => { const id = ($('#t-tr') as HTMLElement | null)?.dataset.note; return id ? (noteById(id) as Note) || null : null; };
 export function initNoteTranslate() { onSaved(() => kickTranslate()); kickTranslate(); }

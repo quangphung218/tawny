@@ -2,15 +2,16 @@ import { announce } from '../core/announce';
 import { $, esc, icon, setText } from '../core/dom';
 import { rec, ui } from '../core/state';
 import { save } from '../data/save';
-import { addTerm, removeTerm, TERM_MAX, termsOf } from '../data/terms';
+import { addTerm, keepWords, removeTerm, TERM_MAX, termsOf } from '../data/terms';
 import { inTrash } from '../data/trash';
 import { highlight } from '../data/search';
 import type { Note, TranscriptLine } from '../data/types';
+import { modelErrText } from '../desktop/model-text';
 import { t } from '../i18n';
 import { openMenu, type MenuItem } from '../overlays/menu';
 import { openModal } from '../overlays/modal';
 import { render } from '../router';
-import { canTranslateNotes, kickTranslate, termChanged, trState } from '../transcript/translate-note';
+import { canTranslateNotes, kickTranslate, termChanged, termDropped, trState } from '../transcript/translate-note';
 import { changedLines, lineTranslation, needsTranslation, shownLine, targetOf, trReady, trView, type TrView } from '../transcript/translated';
 import { barCurLine, barMatches } from '../transcript/edit';
 import { keepReading } from '../transcript/window';
@@ -36,25 +37,26 @@ export function rowText(n: Note | null, l: TranscriptLine): { text: string; tr: 
 
 /* ---------- Dải trên lời thoại ---------- */
 const VIEWS = [['orig', 'transcript.tr.orig'], ['tr', 'transcript.tr.tr'], ['both', 'transcript.tr.both']] as const;
+/** Mất mạng khi tải model: cùng chữ với nút dịch lúc ghi (recording/live-translate.ts) */
+const statusText = (s: ReturnType<typeof trState>) => (s.offline ? t('recording.translate.offline') : s.state === 'loading' ? t('transcript.tr.loading', { pct: s.pct }) : s.state === 'wait' ? t('transcript.tr.wait') : t(s.state === 'stopped' ? 'transcript.tr.stopped' : 'transcript.tr.work', { done: s.done, total: s.total }));
 function statusHtml(n: Note): string {
   const s = trState(n); const btn = (action: string, label: string) => `<button type="button" class="btn btn-sm btn-ghost" data-action="${esc(action)}" data-note="${esc(n.id)}">${label}</button>`;
   if (s.state === 'none') return '';
-  const text = s.state === 'loading' ? t('transcript.tr.loading', { pct: s.pct }) : s.state === 'wait' ? t('transcript.tr.wait') : t(s.state === 'stopped' ? 'transcript.tr.stopped' : 'transcript.tr.work', { done: s.done, total: s.total });
-  return `<span class="t-tr-state small"><span data-tr-status>${esc(text)}</span>${s.state === 'stopped' ? btn('t-tr-start', t('transcript.tr.more')) : btn('t-tr-stop', t('transcript.tr.stop'))}</span>`;
+  return `<span class="t-tr-state small"><span data-tr-status${s.offline ? ` title="${esc(modelErrText(s.offline))}"` : ''}>${esc(statusText(s))}</span>${s.state === 'stopped' ? btn('t-tr-start', t('transcript.tr.more')) : btn('t-tr-stop', t('transcript.tr.stop'))}</span>`;
 }
 function barInner(n: Note): string {
   if (recordingNow(n) || !n.transcript.length) return '';
   const view = trView(n); const count = changedLines(n); const on = trReady(n);
   const pick = on ? `<div class="segmented t-tr-view" role="group" aria-label="${t('transcript.tr.view')}">${VIEWS.map(([v, k]) => `<button type="button" data-action="t-tr-view" data-note="${esc(n.id)}" data-value="${esc(v)}" aria-pressed="${view === v}">${t(k)}</button>`).join('')}</div>` : '';
-  return `${pick}${on && count ? `<span class="t-tr-count small">${t('transcript.tr.changedCount', { count })}</span>` : ''}${inTrash(n) ? '' : statusHtml(n)}`;
+  return `${pick}${on && count && view !== 'orig' ? `<span class="t-tr-count small">${t('transcript.tr.changedCount', { count })}</span>` : ''}${inTrash(n) ? '' : statusHtml(n)}`;
 }
 export function trBarHtml(n: Note): string { const s = barInner(n); return `<div class="t-tr-bar" id="t-tr" data-note="${esc(n.id)}"${s ? '' : ' hidden'}>${s}</div>`; }
 const barOf = (n: Note) => { const el = $('#t-tr') as HTMLElement | null; return el && el.dataset.note === n.id ? el : null; };
-/** textOnly: trong lúc dịch, mỗi dòng xong chỉ đổi con số, nút giữ nguyên node và focus */
+/** textOnly: mỗi dòng xong hay mỗi lần model tải thêm chỉ đổi con số, nút giữ nguyên node và focus */
 export function patchTrBar(n: Note, textOnly = false) {
   const el = barOf(n); if (!el) return;
   const status = el.querySelector('[data-tr-status]'); const s = trState(n);
-  if (textOnly && status && s.state === 'work') { setText(status, t('transcript.tr.work', { done: s.done, total: s.total })); return; }
+  if (textOnly && status && (s.state === 'work' || s.state === 'loading')) { setText(status, statusText(s)); return; }
   const html = barInner(n); const at = document.activeElement as HTMLElement | null; const key = at && el.contains(at) ? [at.dataset.action, at.dataset.value] : null;
   el.innerHTML = html; el.hidden = !html;
   // Nút đang có focus vừa được vẽ lại hay vừa mất: focus ở lại dải này, không rơi về trang
@@ -125,6 +127,6 @@ export function submitTerm(form: HTMLFormElement, n: Note) {
   input.value = ''; input.focus();
 }
 export function dropTerm(n: Note, word: string) {
-  const at = termsOf(n).indexOf(word); removeTerm(n, word); changed(n); announce(t('transcript.terms.removed', { word }));
+  const at = termsOf(n).indexOf(word); const was = keepWords(n); removeTerm(n, word); termDropped(n, was); changed(n); announce(t('transcript.terms.removed', { word }));
   const b = document.querySelectorAll<HTMLElement>('#terms-list button'); (b[Math.min(at, b.length - 1)] || $('#term-new') as HTMLElement | null)?.focus();
 }
