@@ -85,6 +85,14 @@ describe('Notion: lỗi giữa chừng', () => {
     expect(await push(doc(), { target: to })).toMatchObject({ ok: false, kind: 'unsure' }); expect(link!.page).toBe(''); expect(fake.made).toHaveLength(1);
     expect(await push(doc(), { target: to })).toMatchObject({ ok: true }); expect(fake.made).toHaveLength(1); expect(fake.lines()).toEqual(body);
   });
+  it('trang cùng tên mà người dùng đã viết vào thì không lấy làm trang của biên bản', async () => {
+    fake.faults.push({ method: 'POST', path: /pages$/, lost: true }); await push(doc()); const theirs = fake.made[0]; fake.write(theirs, 0, 'trang của tôi');
+    expect(await push(doc())).toMatchObject({ ok: true }); expect(fake.made).toHaveLength(2); expect(fake.lines(theirs)).toEqual(['trang của tôi']); expect(fake.lines(fake.made[1])).toEqual(body);
+  });
+  it('lô mất phản hồi: đoạn người dùng tự gõ giống hệt không bị coi là của Tawny', async () => {
+    fake.faults.push({ method: 'PATCH', path: /children/, status: 500 }); await push(doc()); const mine = fake.write(fake.made[0], 0, 'Chốt giá.');
+    expect((await push(doc())).ok).toBe(true); expect(link!.blocks.map(b => b.id)).not.toContain(mine); await push(doc({ sections: [] })); expect(fake.lines()).toEqual(['Chốt giá.', ...body.slice(0, 2)]);
+  });
   it('chưa có mạng lúc tạo: không để lại link', async () => { fake.faults.push({ method: 'POST', down: true }); expect(await push(doc())).toMatchObject({ ok: false, kind: 'net' }); expect(link).toBeNull(); });
   it.each([[401, 'auth'], [403, 'forbidden'], [404, 'target'], [429, 'rate']])('HTTP %i → %s', async (status, kind) => {
     fake.faults.push({ status, times: 99, headers: { 'Retry-After': '60' } }); expect(await push(doc())).toMatchObject({ ok: false, kind, status }); expect(fake.made).toHaveLength(0);
@@ -150,6 +158,14 @@ describe('IPC: nối, gửi thử, gửi, ngắt', () => {
     expect(await s.test('send:notion', doc())).toEqual({ ok: true }); expect(fake.made).toHaveLength(0);
     await s.send(job('send:notion'), quiet); expect(s.state().places[0]).toMatchObject({ confirmed: true, name: 'Acme' }); s.setTarget(r.found[1]); expect(s.state().places[0].confirmed).toBe(false);
   });
+  it('ngắt một nơi khi đang gửi tới đó: lần gửi dừng, bí mật mất', async () => {
+    let asked = 0; const { s, kept } = sender((_u: any, i: any) => new Promise((_, no) => { asked++; i.signal.addEventListener('abort', () => no(new Error('aborted'))); })); const { id } = s.addSlack(HOOK, 'a') as any;
+    const going = s.send(job(id), quiet); await vi.waitFor(() => { expect(asked).toBe(1); }); expect(s.remove(id)).toBe(true); expect(await Promise.race([going, new Promise(r => { setTimeout(r, 500, 'vẫn đang gửi'); })])).toMatchObject({ kind: 'stopped' }); expect(kept).toEqual({});
+  });
+  it('mọi yêu cầu: không theo chuyển hướng, không cookie, không bộ nhớ đệm', async () => {
+    const seen: any[] = []; const { s } = sender((u: any, i: any) => { seen.push(i); return fake.fetch(u, i); }); const { id } = s.addSlack(HOOK, 'a') as any; await s.connectNotion(TOKEN); s.setTarget(target); await s.send(job(id), quiet); await s.send(job('send:notion'), quiet);
+    expect(seen.length).toBeGreaterThan(3); for (const i of seen) expect(i).toMatchObject({ redirect: 'error', credentials: 'omit', cache: 'no-store' });
+  });
   it('Xoá toàn bộ khi Notion chưa trả lời lần nối: bí mật không được ghi lại', async () => {
     let open: () => void = () => {}; const gate = new Promise<void>(r => { open = r; }); const { s, kept } = sender(async (u: any, i: any) => { await gate; return fake.fetch(u, i); });
     const going = s.connectNotion(TOKEN); s.reset(); open(); expect(await going).toMatchObject({ kind: 'stopped' }); expect(kept).toEqual({});
@@ -162,6 +178,8 @@ describe('IPC: nối, gửi thử, gửi, ngắt', () => {
     const { s } = sender(); const { id } = s.addSlack(HOOK, 'a') as any; const long = doc({ sections: [{ kind: 'lines', title: 'L', lines: Array.from({ length: 600 }, (_, i) => ({ time: '0', who: 'A', text: `câu ${i} ${'x'.repeat(40)}` })) }] }); const total = slackMessages(long).length;
     fake.faults.push({ status: 500, skip: 1 }); expect(await s.send(job(id, { doc: long }), quiet)).toMatchObject({ ok: false, kind: 'server', done: 1, total, partial: true });
     expect((await s.send(job(id, { doc: long }), quiet) as any).ok).toBe(true); expect(fake.slack).toHaveLength(total);
+    fake.slack = []; fake.faults = [{ status: 500, skip: 1 }]; await s.send(job(id, { doc: long }), quiet); fake.slack = []; const other = { ...long, title: 'Họp khác' };
+    expect((await s.send(job(id, { doc: other }), quiet) as any).ok).toBe(true); expect(fake.slack).toHaveLength(slackMessages(other).length); expect(JSON.stringify(fake.slack[0])).toContain('Họp khác');
   });
   it('bấm hai lần: chỉ một lần gửi chạy; ngắt giữa chừng thì dừng', async () => {
     let open: () => void = () => {}; const gate = new Promise<void>(r => { open = r; });
