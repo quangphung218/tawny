@@ -20,8 +20,8 @@ export interface NoteDoc { tpl: string; name: string; sections: DocSection[]; by
 /** edit: cờ sửa tay (#153, transcript/edit.ts): 1 chữ đã sửa, 2 người nói đã đổi. tr: bản dịch của dòng (#287) */
 export type TranscriptLine = [speaker: string, text: string, t?: number, end?: number, edit?: number, tr?: LineTranslation];
 /** Bản dịch sau cuộc họp của một dòng (#287, transcript/translated.ts). s: chữ của dòng lúc dịch, khác chữ hiện tại thì bản dịch không còn dùng.
-    t: bản dịch, rỗng khi model không dịch được. c: khác phụ đề đã hiện lúc họp. Không sửa object này tại chỗ: kho file so bằng tham chiếu. */
-export interface LineTranslation { s: string; t: string; c?: 1 }
+    t: bản dịch, rỗng khi model không dịch được. c: khác phụ đề đã hiện lúc họp. old: chờ dịch lại, bản này vẫn hiện tới khi có bản mới. Không sửa object này tại chỗ: kho file so bằng tham chiếu. */
+export interface LineTranslation { s: string; t: string; c?: 1; old?: 1 }
 /** Dịch lời thoại của ghi chú (#287, transcript/translate-note.ts). on: người dùng muốn có bản dịch. stopped: người dùng đã dừng giữa chừng.
     done: đã dịch hết ít nhất một lần. view: cách xem đang chọn, thiếu là bản gốc */
 export interface NoteTranslation { on?: true; stopped?: true; done?: true; /** người dùng đã dừng rồi dịch tiếp: công tắc cách xem ở lại */ open?: true; view?: 'tr' | 'both' }

@@ -21,6 +21,7 @@ import { setLocale } from '../../src/i18n';
 import { proc } from '../../src/processing';
 import { render } from '../../src/router';
 import { transcriptPaneHtml, transcriptSrt, transcriptTxt } from '../../src/screens/editor';
+import { submitTerm } from '../../src/screens/transcript-tr';
 import { readOnly } from '../../src/screens/trash';
 import { assignSpeakers } from '../../src/transcript/diarize';
 import { closeFindBar, commitEdit, findInput, findStep, openFindBar, replaceAll, replaceOne, startEdit } from '../../src/transcript/edit';
@@ -109,6 +110,20 @@ describe('việc dịch', () => {
     setList(list()); expect(text().textContent).toBe('Offline'); expect(document.activeElement).toBe(stop); render(); expect(text().textContent).toBe('Offline');
     row = { ...row, state: 'downloading', error: undefined, have: 40 }; setList(list()); expect(text().textContent).toBe('Downloading the translation model 40%'); expect(text().title).toBe(''); row = { ...row, have: 60 }; setList(list()); expect(text().textContent).toBe('Downloading the translation model 60%');
     row = { ...row, state: 'ready' }; setList(list()); await tick(5000); expect(n.tr.done).toBe(true);
+  });
+  it.each<[string, () => void]>([
+    ['bỏ tên', () => click($('[data-action="term-remove"][data-value="Lan"]'))],
+    ['thêm tên', () => { const i = $<HTMLInputElement>('#term-new')!; i.value = 'Friday'; submitTerm(i.form!, n); }],
+  ])('%s khi model đã bị xoá: bản dịch cũ còn hiện; có model lại thì dịch lại', async (_name, act) => {
+    n.transcript = [L('spk2', 'Lan is off on Friday.', 0), L('spk2', 'Good job.', 5)]; auto = () => 'VI cũ'; await run(); n.tr.view = 'tr'; const from = asks.length; row = { ...row, state: 'none', have: 0 }; setList(list()); render();
+    click($('[data-action="t-menu"]')); click($('[data-action="terms-open"]')); act(); await tick(5000); expect(asks).toHaveLength(from); expect(trs()).toEqual(['VI cũ', 'VI cũ']); expect($('.t-line .t-text')!.textContent).toBe('VI cũ'); expect(notesOk(JSON.parse(mem.get('tawny-v1')!).notes)).toBe(true);
+    auto = () => 'VI mới'; row = { ...row, state: 'ready' }; setList(list()); await tick(5000); expect(asks.slice(from).map(x => x.a.text)).toEqual(['Lan is off on Friday.']); expect(trs()).toEqual(['VI mới', 'VI cũ']); await tick(10_000); expect(asks).toHaveLength(from + 1);
+  });
+  it('bỏ tên có trong mọi dòng khi đang xem Bản dịch: công tắc và bản dịch cũ ở lại trong lúc dịch lại', async () => {
+    n.transcript = [L('spk2', 'Lan one.', 0), L('spk2', 'Lan two.', 5), L('spk2', 'Lan three.', 10)]; await run(); n.tr.view = 'tr'; render(); auto = null; const from = asks.length;
+    click($('[data-action="t-menu"]')); click($('[data-action="terms-open"]')); click($('[data-action="term-remove"][data-value="Lan"]')); await tick(1300); const text = () => [...document.querySelectorAll('.t-line .t-text')].map(x => x.textContent);
+    expect($('#t-tr')!.textContent).toContain('Translating 0/3'); expect($('[data-action="t-tr-view"][data-value="tr"]')!.getAttribute('aria-pressed')).toBe('true'); expect(text()).toEqual(['VI Lan one.', 'VI Lan two.', 'VI Lan three.']);
+    asks[from]!.done('Làn một.'); await tick(); expect(text()).toEqual(['Làn một.', 'VI Lan two.', 'VI Lan three.']); auto = vi1; asks[from + 1]!.done('Làn hai.'); await tick(5000); expect(n.tr.done).toBe(true); expect(trState(n).state).toBe('none');
   });
   it('bấm Dừng dịch lúc mất mạng: lượt tải cũng dừng, không tự tải tiếp khi có mạng', async () => {
     row.state = 'none'; row.have = 0; setList(list()); translateNote(n); $('[data-action="confirm-ok"]')!.click(); await tick(); row = { ...row, state: 'partial', error: 'network' }; setList(list()); stopNoteTranslate(n); await tick(); expect(calls).toEqual(['download', 'pause']);

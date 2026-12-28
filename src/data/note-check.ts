@@ -10,7 +10,7 @@ const optId = (x: unknown) => x === undefined || x === null || x === '' || isId(
 export const strList = (x: unknown) => Array.isArray(x) && x.every(isStr);
 const optTime = (x: unknown) => x === undefined || x === null || typeof x === 'number';
 /** Bản dịch của một dòng (#287) */
-export const trOk = (x: any) => isObj(x) && isStr(x.s) && isStr(x.t) && (x.c === undefined || x.c === 1);
+export const trOk = (x: any) => isObj(x) && isStr(x.s) && isStr(x.t) && (x.c === undefined || x.c === 1) && (x.old === undefined || x.old === 1);
 /** Phụ đề đã hiện lúc họp, tên và thuật ngữ, trạng thái dịch của ghi chú (#287) */
 export const captionsOk = (x: unknown) => Array.isArray(x) && x.every(c => Array.isArray(c) && c.length === 3 && Number.isFinite(c[0]) && Number.isFinite(c[1]) && isStr(c[2]));
 export const termsOk = (x: any) => isObj(x) && (x.add === undefined || strList(x.add)) && (x.del === undefined || strList(x.del));

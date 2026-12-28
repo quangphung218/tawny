@@ -118,7 +118,7 @@ async function run() {
 
 async function runNote(n: Note) {
   // Lời thoại vừa được thay gần hết (chép lại): tới khi dịch xong lần này thì chưa có công tắc cách xem
-  if (n.tr!.done && pending(n).length > n.transcript.length / 2) delete n.tr!.done;
+  if (n.tr!.done && pending(n).filter(l => !lineTranslation(l)).length > n.transcript.length / 2) delete n.tr!.done;
   now = { n, ask: 0, cut: false }; let last = Date.now(); let dirty = false; patchTrBar(n);
   const store = () => { if (dirty && alive(n)) save(); dirty = false; last = Date.now(); };
   while (alive(n) && wants(n) && !busy() && !unsettled(n) && ready()) {
@@ -147,8 +147,8 @@ function giveUp(n: Note) {
   failed.add(n); if (n.tr && !n.tr.done && n.transcript.some(l => lineTranslation(l)?.t)) { n.tr.open = true; save(); }
   toast(t('transcript.tr.failed'), 'error', 6000);
 }
-/** Dịch lại dòng này. Chữ rỗng không khớp với dòng nào, nên bản cũ thôi hiện; dấu "khác phụ đề" còn lại cho lần dịch sau */
-function redo(l: TranscriptLine) { l[5] = { ...l[5]!, s: '' }; }
+/** Dịch lại dòng này. Bản cũ vẫn hiện tới khi có bản mới, vì có thể chưa dịch lại được: model đã xoá, đang ghi, mất mạng */
+function redo(l: TranscriptLine) { l[5] = { ...l[5]!, old: 1 }; }
 /** Ghi bản dịch vào phần tử thứ 6; các phần tử thiếu ở giữa là null, như JSON đọc lại */
 function setTr(l: TranscriptLine, s: string, tr: string, n: Note) {
   const was = !n.captions && l[5]?.c; // phụ đề đã bỏ: dòng được dịch lại giữ dấu cũ
