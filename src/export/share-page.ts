@@ -6,16 +6,19 @@ import { outsideOwner, ownerName, personKeys } from '../data/people';
 import { folderOf, personName, whoName } from '../data/query';
 import { isSpeakerId } from '../data/speaker-names';
 import type { ActionItem, Note } from '../data/types';
-import { allLocales, getLocale, t } from '../i18n';
+import { allLocales, APP_NAME, t } from '../i18n';
 import { baseMime, IMAGE_TYPES, MEDIA_RE, mediaRefs } from '../media/store';
 import { lineTime } from '../transcript/times';
-import { summarySectionsHtml, when } from './index';
+import { minutesHtml } from './minutes-page';
+import { STYLE } from './page-style';
+import { meetingTime, pageLang, pageText, type PageText, shortDate } from './page-text';
 
 /* ---------- Trang chia sẻ (#158): một cuộc họp thành một file HTML tự chứa ----------
    Hàm thuần, không đụng DOM. Trang là dãy mảnh: chuỗi HTML đã escape, và chỗ đặt file (âm thanh, ảnh) sẽ thành base64 lúc ghi
    (share-dialog.ts). Cỡ file tính từ đúng dãy mảnh đó nên khớp file ghi ra.
    Trang không gọi mạng và chỉ chạy đúng một script: CSP trong <meta> mặc định chặn hết, script và style cho phép theo hash.
-   SCRIPT và STYLE là hằng số, không bao giờ ghép dữ liệu ghi chú vào. */
+   SCRIPT và STYLE là hằng số, không bao giờ ghép dữ liệu ghi chú vào.
+   Phần biên bản nằm ở minutes-page.ts, nhãn và ngày theo ngôn ngữ biên bản ở page-text.ts (#350). */
 
 export interface ShareOptions { summary: boolean; transcript: boolean; notes: boolean; images: boolean; audio: boolean; /** thư mục và nhãn */ filed: boolean; redact: boolean }
 export type ShareKind = 'html' | 'pdf';
@@ -25,34 +28,6 @@ export type SharePart = string | { asset: string };
 
 export const AUDIO = 'audio';
 export const imageKey = (id: string) => `image:${id}`;
-
-const STYLE = `:root{color-scheme:light;--ink:#2F2838;--ink-2:#574E63;--bg:#FAF9FC;--surface:#FFFFFF;--line:#E4DEEC;--brand:#5F4382;--focus:#5B3FA0}
-*{box-sizing:border-box}
-body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;overflow-wrap:anywhere}
-main{max-width:760px;margin:0 auto;padding:32px 20px 64px}
-h1{font-size:28px;line-height:1.25;margin:0 0 8px}
-h2{font-size:19px;line-height:1.3;margin:28px 0 8px}
-p{margin:0 0 8px}
-ul{margin:0;padding-left:22px}
-.meta{color:var(--ink-2);font-size:14px;margin:0 0 4px}
-.player{position:sticky;top:0;z-index:1;background:var(--bg);padding:12px 0;margin-top:16px}
-audio{display:block;width:100%}
-.notes{white-space:pre-wrap}
-figure{margin:12px 0}
-figure img{display:block;max-width:100%;border:1px solid var(--line);border-radius:8px}
-figcaption{color:var(--ink-2);font-size:14px;margin-top:4px}
-.find{display:flex;align-items:center;gap:12px;margin:0 0 12px}
-.find input{flex:1;min-width:0;font:inherit;color:inherit;background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:8px 12px}
-.find output{color:var(--ink-2);font-size:14px;white-space:nowrap}
-.lines{list-style:none;margin:0;padding:0}
-.lines li{margin:0 0 10px}
-.ts{font:inherit;font-size:14px;font-variant-numeric:tabular-nums;color:var(--ink-2);background:none;border:0;padding:0;margin-right:6px}
-button.ts:enabled{color:var(--brand);cursor:pointer;text-decoration:underline;text-underline-offset:3px}
-:focus-visible{outline:3px solid var(--focus);outline-offset:2px}
-[hidden]{display:none!important}
-@media screen and (prefers-color-scheme:dark){:root{color-scheme:dark;--ink:#F1ECF7;--ink-2:#CFC7DA;--bg:#16131B;--surface:#211D28;--line:#4F4760;--brand:#CDB3EA;--focus:#D3BCF0}}
-@page{size:A4;margin:16mm}
-@media print{body{background:#fff;font-size:11pt;line-height:1.5}main{max-width:none;padding:0}h1{font-size:20pt}h2{font-size:13pt;break-after:avoid}.meta,.ts,figcaption{font-size:9.5pt}.player,.find{display:none}li,figure{break-inside:avoid}p,li{orphans:2;widows:2}figure img{max-height:200mm}}`;
 
 /* Tìm: từ khoá có dấu thì so đúng dấu, không dấu thì so theo chữ đã bỏ dấu, như ô tìm trong app (core/fold.ts).
    Trình duyệt không phát được file ghi âm (Safari và webm/opus): hiện câu báo, khoá các mốc giờ, phần còn lại vẫn dùng được. */
@@ -71,10 +46,10 @@ const run=()=>{const v=q.value.trim(),exact=/[\p{M}\u0111\u0110]/u.test(v.normal
 q.addEventListener('input',run);find.hidden=false;
 }
 })()`;
-/* Hash của đúng hai chuỗi trên: sửa một ký tự thì trình duyệt chặn script hay style. tests/unit/share-page.test.ts tính lại và in giá trị mới. */
-const STYLE_HASH = 'sha256-7iB7Okg1LMubnu8Iw8+LmgBhQAXVAHAzII1c/c/aWBQ=';
+/* Hash của SCRIPT ở trên và STYLE (page-style.ts, gồm cả font): sửa một ký tự thì trình duyệt chặn script hay style. tests/unit/share-page.test.ts tính lại và in giá trị mới. */
+const STYLE_HASH = 'sha256-0DJfBI/kBdl/KB8sf8aVmud33IGGDUdgWVNr0JHXycc=';
 const SCRIPT_HASH = 'sha256-yW21UbenPyt6RuLKFMIYhaSf/Bscuw+XZBMox6TBin4=';
-const CSP = `default-src 'none'; script-src '${SCRIPT_HASH}'; style-src '${STYLE_HASH}'; img-src data:; media-src data:; base-uri 'none'; form-action 'none'`;
+const CSP = `default-src 'none'; script-src '${SCRIPT_HASH}'; style-src '${STYLE_HASH}'; img-src data:; font-src data:; media-src data:; base-uri 'none'; form-action 'none'`;
 // PDF không có script
 const CSP_PDF = CSP.replace(`script-src '${SCRIPT_HASH}'; `, '');
 
@@ -91,8 +66,12 @@ const isDefaultName = (s: string) => DEFAULT_NAMES.some(k => allLocales(k).some(
 const isCap = (w: string) => /^\p{Lu}/u.test(w);
 /** Ẩn tên: mỗi người thành "Người N" theo thứ tự nói, rồi người dự, rồi người làm, rồi người làm ngoài danh sách người dự;
     hai id cùng tên là một người, cùng luật với trang của một người (data/people.ts). */
-function names(n: Note, redact: boolean): Names {
-  if (!redact) return { who: id => String(whoName(n, id)), owner: a => ownerName(n, a), label: s => s, text: s => s };
+function names(n: Note, redact: boolean, page: PageText): Names {
+  if (!redact) {
+    // Người dùng để trống tên: "Tôi" cũng theo ngôn ngữ biên bản
+    const who = (id: string) => { const name = String(whoName(n, id)); return id === 'me' && name === t('common.me') ? page('common.me') : name; };
+    return { who, owner: a => ownerName(n, a, who), label: s => s, text: s => s };
+  }
   const key = (s: string) => s.normalize('NFC').trim().replace(/\s+/g, ' ').toLowerCase(); const same = personKeys();
   const generic = new Set([...allLocales('common.me'), ...allLocales('common.you')].map(key));
   // Người dùng không nói, không có trong danh sách người dự: tên vẫn có thể nằm trong câu chữ
@@ -118,7 +97,7 @@ function names(n: Note, redact: boolean): Names {
     if (parts.length < 2) { typed.add(parts[0]); return; }
     for (const w of parts) if (w.length > 1 && !/^\d+$/.test(w) && use(w)) { typed.add(w); if (!words.has(key(w))) words.set(key(w), person); }
   };
-  const personOf = (name: string) => { const k = same(name); if (!byName.has(k)) byName.set(k, t('exporter.share.person', { n: byName.size + 1 })); return byName.get(k)!; };
+  const personOf = (name: string) => { const k = same(name); if (!byName.has(k)) byName.set(k, page('exporter.share.person', { n: byName.size + 1 })); return byName.get(k)!; };
   for (const id of ids) {
     const name = String(whoName(n, id)); const person = personOf(name); byId.set(id, person); learn(name, person); meet(name, person);
     // Đã đổi tên trong ghi chú này: tên gốc (người trong danh bạ, Tên hiển thị, hay chính id là tên trong lịch) cũng là tên thật
@@ -158,7 +137,7 @@ function names(n: Note, redact: boolean): Names {
   };
   const re = matcher([...known.keys(), ...words.keys()]); const swap = nameReplacer([...calls, ...found]);
   const text = (s: string) => swap(literal.reduce((x, [re, person]) => x.replace(re, person), s.normalize('NFC')));
-  const who = (id: string) => byId.get(id) || t('exporter.share.person', { n: byName.size + 1 });
+  const who = (id: string) => byId.get(id) || page('exporter.share.person', { n: byName.size + 1 });
   return {
     who, owner: a => ownerName(n, a, who, outsider),
     // Một từ (tên một từ, hay một từ của tên dài) chỉ thay khi viết hoa chữ đầu, đúng như đã gõ, hay là cả tiêu đề, cả tên thư mục:
@@ -183,11 +162,15 @@ export function shareFileName(n: Note, redact: boolean, kind: ShareKind): string
   return `${slug(redact ? `${t('exporter.share.fileBase')} ${n.date || ''}` : n.title) || 'note'}.${kind}`;
 }
 
+/** Tiêu đề dài hơn chừng này chữ thì dùng cỡ chữ nhỏ */
+const LONG_TITLE = 44;
 /** Trang của ghi chú theo các lựa chọn. File không có trong assets (hay ảnh không phải PNG, JPEG) thì không nhúng.
-    pdf: cùng nội dung, không âm thanh, không script, không ô tìm. */
+    pdf: cùng nội dung, không âm thanh, không script, không ô tìm. Chân trang giấy (tên, ngày, số trang) do electron/share-pdf.ts vẽ từ
+    <title> và <meta name="footer">. */
 export function sharePage(n: Note, o: ShareOptions, assets: ShareAssets, kind: ShareKind = 'html'): SharePart[] {
   const out: SharePart[] = []; const add = (...p: SharePart[]) => { out.push(...p); };
-  const { who, owner, label, text } = names(n, o.redact);
+  const lang = pageLang(n); const page = pageText(lang);
+  const { who, owner, label, text } = names(n, o.redact, page);
   const audio = kind === 'html' && o.audio && assets[AUDIO] ? assets[AUDIO] : null;
   const image = (id: string, caption: string, time?: number) => {
     const a = assets[imageKey(id)]; const mime = a ? baseMime(a.type) : '';
@@ -195,54 +178,57 @@ export function sharePage(n: Note, o: ShareOptions, assets: ShareAssets, kind: S
     add(`<figure><img alt="${esc(caption)}" src="data:${esc(mime)};base64,`, { asset: imageKey(id) }, `">${caption || time !== undefined ? `<figcaption>${time !== undefined ? stamp(time) : ''}${esc(caption)}</figcaption>` : ''}</figure>`);
     return true;
   };
-  const stamp = (s: number) => { const time = fmtTimer(s); return audio ? `<button type="button" class="ts" data-t="${esc(s)}" aria-label="${t('exporter.share.play', { time })}">[${time}]</button>` : `<span class="ts">[${time}]</span>`; };
+  const stamp = (s: number) => { const time = fmtTimer(s); return audio ? `<button type="button" class="ts" data-t="${esc(s)}" aria-label="${esc(page('exporter.share.play', { time }))}">[${time}]</button>` : `<span class="ts">[${time}]</span>`; };
 
-  const title = esc(label(n.title));
-  const people = (n.attendees || []).map(who).join(', ');
+  const name = label(n.title); const title = esc(name); const comma = lang === 'ja' ? '、' : ', ';
+  // Mỗi tên một khối: xuống dòng giữa hai người, không cắt giữa một tên
+  const people = (n.attendees || []).map((id, i, all) => `<span class="name">${esc(who(id))}${i < all.length - 1 ? comma.trim() : ''}</span>`).join(comma.trim() === comma ? '' : ' ');
   const folder = o.filed && n.folder ? folderOf(n.folder) : null;
   // Ẩn tên thì bỏ nhãn và chú thích ảnh: app lưu nhãn bằng chữ thường, chú thích lấy từ tên file, không phân biệt được tên người với từ thường
   const tags = (o.redact || !o.filed ? [] : n.tags || []).filter(x => String(x || '').trim());
-  const filed = [folder ? `${t('exporter.folder')} ${esc(label(folder.name))}` : '', tags.length ? `${t('exporter.tags')} ${esc(tags.join(', '))}` : ''].filter(Boolean).join(' · ');
+  const filed = [folder ? `${page('exporter.folder')} ${esc(label(folder.name))}` : '', tags.length ? `${page('exporter.tags')} ${esc(tags.join(comma))}` : ''].filter(Boolean).join(' · ');
+  const minutes = minutesHtml(n, { lang, t: page, owner, text, summary: o.summary }); const when = meetingTime(lang, n);
   add(`<!DOCTYPE html>
-<html lang="${esc(getLocale())}"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="${esc(kind === 'pdf' ? CSP_PDF : CSP)}"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${title}</title><style>${STYLE}</style></head>
-<body><main><header><h1>${title}</h1><p class="meta">${esc(when(n, true))}</p>${people ? `<p class="meta">${t('exporter.attendees')} ${esc(people)}</p>` : ''}${filed ? `<p class="meta">${filed}</p>` : ''}</header>
+<html lang="${esc(lang)}"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="${esc(kind === 'pdf' ? CSP_PDF : CSP)}"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="footer" content="${esc((lang === 'ja' ? ' ' : ', ') + shortDate(lang, n.date))}"><title>${title}</title><style>${STYLE}</style></head>
+<body><main><header class="top"><div class="in"><h1${name.length > LONG_TITLE ? ' class="long"' : ''}>${title}</h1>${when ? `<p class="meta when">${esc(when)}</p>` : ''}${people ? `<p class="meta people">${people}</p>` : ''}${filed ? `<p class="meta filed">${filed}</p>` : ''}${minutes.wave}</div></header>
+${minutes.band}
 `);
   if (audio) {
     // Mime lấy từ file người dùng nhập: chỉ nhận dạng audio/… hay video/…, còn lại để trình duyệt tự nhận
     const m = baseMime(audio.type); const mime = /^(audio|video)\/[a-z0-9.+-]+$/.test(m) ? m : 'audio/webm';
-    add(`<section class="player"><audio id="audio" controls preload="metadata" aria-label="${t('exporter.share.audio')}" src="data:${esc(mime)};base64,`, { asset: AUDIO }, `"></audio><p id="noplay" hidden>${t('exporter.share.cantPlay')}</p></section>
+    add(`<section class="player in"><audio id="audio" controls preload="metadata" aria-label="${esc(page('exporter.share.audio'))}" src="data:${esc(mime)};base64,`, { asset: AUDIO }, `"></audio><p id="noplay" hidden>${page('exporter.share.cantPlay')}</p></section>
 `);
   }
-  if (o.summary && n.enhanced) add(`<section>${summarySectionsHtml(n, h => `<h2>${h}</h2>`, owner, text)}</section>
-`);
+  add(minutes.rest);
+  const section = (heading: string, cls = 'sec') => `<section class="in"><div class="${esc(cls)}"><h2>${heading}</h2>`;
   if (o.notes && n.raw.trim()) {
-    add(`<section><h2>${t('exporter.myNotes')}</h2><div class="notes">`);
+    add(`${section(page('exporter.myNotes'))}<div class="body notes">`);
     const raw = n.raw.trim(); let last = 0;
     for (const m of raw.matchAll(MEDIA_RE)) {
       add(esc(text(raw.slice(last, m.index)))); last = m.index + m[0].length;
       const cap = o.redact ? '' : m[1];
-      if (!image(m[2], cap)) add(esc(`[${cap || t('media.caption.default')}]`));
+      if (!image(m[2], cap)) add(esc(`[${cap || page('media.caption.default')}]`));
     }
-    add(esc(text(raw.slice(last))), '</div></section>\n');
+    add(esc(text(raw.slice(last))), '</div></div></section>\n');
   }
   const shots = o.images ? n.shots || [] : [];
   if (shots.length) {
-    add(`<section><h2>${t('media.shot.label')}</h2>`);
+    add(`${section(page('media.shot.label'))}<div class="body">`);
     for (const s of shots) {
       const time = fmtTimer(s.t);
-      if (s.kind === 'video') add(`<p class="meta">${t('exporter.share.clip', { time })}</p>`);
-      else if (!image(s.id, t('media.shot.caption', { time }), audio ? s.t : undefined)) add(`<p class="meta">${t('media.shot.caption', { time })}</p>`);
+      if (s.kind === 'video') add(`<p class="clip">${page('exporter.share.clip', { time })}</p>`);
+      else if (!image(s.id, page('media.shot.caption', { time }), audio ? s.t : undefined)) add(`<p class="clip">${page('media.shot.caption', { time })}</p>`);
     }
-    add('</section>\n');
+    add('</div></div></section>\n');
   }
   if (o.transcript && n.transcript.length) {
-    const find = kind === 'html' ? `<div class="find" id="find" hidden><input type="search" id="q" autocomplete="off" aria-label="${t('exporter.share.search')}" placeholder="${t('exporter.share.search')}"><output id="hits" for="q"></output></div>` : '';
-    add(`<section><h2>${t('exporter.transcript')}</h2>${find}<ol class="lines" id="lines">
+    const find = kind === 'html' ? `<div class="find" id="find" hidden><input type="search" id="q" autocomplete="off" aria-label="${esc(page('exporter.share.search'))}" placeholder="${esc(page('exporter.share.search'))}"><output id="hits" for="q"></output></div>` : '';
+    add(`${section(page('exporter.transcript'), 'sec full')}${find}<ol class="lines" id="lines">
 ${n.transcript.map((l, i) => `<li>${stamp(lineTime(l, i))}<b>${esc(who(l[0]))}:</b> ${esc(text(l[1]))}</li>`).join('\n')}
-</ol></section>
+</ol></div></section>
 `);
   }
-  add(`</main>${kind === 'html' ? `<script>${SCRIPT}</script>` : ''}</body></html>
+  add(`${kind === 'html' ? `<footer class="in">${APP_NAME}</footer>` : ''}</main>${kind === 'html' ? `<script>${SCRIPT}</script>` : ''}</body></html>
 `);
   return out;
 }

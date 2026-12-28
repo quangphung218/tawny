@@ -6,14 +6,14 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 const h = vi.hoisted(() => ({
   handlers: new Map<string, (...a: any[]) => any>(), wins: [] as any[], partitions: [] as any[],
   serve: null as null | ((r: { url: string }) => Response), before: null as null | ((d: { url: string }, cb: (r: { cancel: boolean }) => void) => void),
-  load: async (_url: string) => {}, print: async () => Buffer.from('%PDF-1'),
+  load: async (_url: string) => {}, print: async (_o?: any) => Buffer.from('%PDF-1'),
 }));
 vi.mock('electron', () => ({
   ipcMain: { handle: (ch: string, f: any) => h.handlers.set(ch, f) },
   session: { fromPartition: (name: string, o: unknown) => { h.partitions.push([name, o]); return { protocol: { handle: (_s: string, f: any) => { h.serve = f; } }, webRequest: { onBeforeRequest: (f: any) => { h.before = f; } } }; } },
   BrowserWindow: class {
     destroyed = false; gone: ((e: unknown, d: { reason: string }) => void) | null = null; url = '';
-    webContents = { setWindowOpenHandler: vi.fn(), once: (_ev: string, f: any) => { this.gone = f; }, printToPDF: () => h.print() };
+    webContents = { setWindowOpenHandler: vi.fn(), once: (_ev: string, f: any) => { this.gone = f; }, printToPDF: (o: any) => h.print(o) };
     constructor(public opts: any) { h.wins.push(this); }
     loadURL(u: string) { this.url = u; return h.load(u); }
     isDestroyed() { return this.destroyed; }
@@ -66,7 +66,14 @@ describe('tawny:share-pdf', () => {
     await expect(gone).rejects.toThrow('crashed');
     await expect(htmlToPdf('<p>', 10)).rejects.toThrow('timed out');
     expect(h.wins.map(w => w.destroyed)).toEqual([true, true, true, true]);
-  });  it('cửa sổ chính đóng khi đang in: cửa sổ in đóng ngay, không chờ hết hạn', async () => {
+  });
+  it('chân trang chỉ khi trang có <meta name="footer">; phần đầu trang luôn có nội dung (để trống thì Chromium tự in ngày giờ và tiêu đề)', async () => {
+    const seen: any[] = []; h.print = async o => { seen.push(o); return Buffer.from('%PDF-1'); };
+    await call('<p>x</p>'); await call('<meta name="footer" content=", 24/12/2026"><title>Họp</title><style>@font-face{font-family:Q}</style>');
+    expect(seen[0].displayHeaderFooter).toBeUndefined(); expect(seen[1]).toMatchObject({ displayHeaderFooter: true, headerTemplate: '<span></span>', preferCSSPageSize: true, printBackground: true });
+    expect(seen[1].footerTemplate).toContain('@font-face{font-family:Q}'); expect(seen[1].footerTemplate).toContain('Họp</span><span class="d">, 24/12/2026<');
+  });
+  it('cửa sổ chính đóng khi đang in: cửa sổ in đóng ngay, không chờ hết hạn', async () => {
     h.print = () => new Promise(() => {});
     const r = call('<p>'); await Promise.resolve(); closeSharePdf();
     await expect(r).rejects.toThrow('PDF window closed');

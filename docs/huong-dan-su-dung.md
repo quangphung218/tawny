@@ -803,6 +803,8 @@ Mỗi việc trong bản tóm tắt kèm tên người làm. AI có thể giao v
 3. Nếu cần ẩn tên, bật **Ẩn tên**. Người nói, người dự và người làm thành "Người 1", "Người 2", cả trong tiêu đề, bản tóm tắt, ghi chú và lời thoại. Nhãn và chú thích ảnh được bỏ đi. Trong câu chữ, tên một từ chỉ được thay khi viết hoa chữ đầu. Trong tiêu đề và tên thư mục, tên một từ cũng được thay khi viết đúng như bạn đã gõ. Tên của người khác, tên viết tắt hay viết sai có thể vẫn còn. Đọc lại file trước khi gửi.
 4. Bấm **Lưu trang** hoặc **Lưu PDF**.
 
+Đầu trang có hình sóng của cuộc họp, mỗi quyết định có mốc giờ là một lá cờ trên sóng. Bên dưới là các quyết định, việc của từng người kèm hạn, tóm tắt, chi tiết và câu hỏi còn để ngỏ. Nếu không có quyết định nào thì tóm tắt nằm ở đầu trang. Nhãn và ngày theo ngôn ngữ của bản tóm tắt (Việt, Anh hay Nhật), không theo ngôn ngữ của app. Cuối mỗi trang PDF có tên cuộc họp, ngày và số trang.
+
 Trang là một file duy nhất. Người nhận mở bằng trình duyệt, không cần Tawny, không cần mạng. Người nhận tìm được trong lời thoại. Nếu có file ghi âm, bấm mốc giờ để nghe từ chỗ đó.
 
 - Hộp chọn hiện cỡ file. Một giờ ghi âm ở mức Chuẩn khoảng 37 MB.

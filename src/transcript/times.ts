@@ -1,3 +1,5 @@
+import type { Note } from '../data/types';
+
 /* ---------- Mốc thời gian cho từng ý tóm tắt ---------- */
 export const TIME_KEYS = ['points', 'decisions', 'actions', 'questions'];
 export function parseTimePrefix(str) {
@@ -35,3 +37,10 @@ export function attachTimes(n, e) {
   return e;
 }
 export function lineTime(line, i) { return typeof line[2] === 'number' ? line[2] : i * 24 + 6; }
+/** Giây của từng quyết định trong bản tóm tắt, cùng thứ tự với enhanced.decisions; null là không biết. Bản tóm tắt chưa có mốc thì tính
+    như màn ghi chú, không ghi vào ghi chú. */
+export function decisionTimes(n: Pick<Note, 'transcript' | 'enhanced'>): (number | null)[] {
+  const list = n.enhanced?.decisions || [];
+  const times = n.enhanced?.times?.decisions || attachTimes(n, { decisions: [...list] }).times.decisions;
+  return list.map((_, i) => (typeof times[i] === 'number' ? times[i] : null));
+}
