@@ -2,7 +2,7 @@ import { dueTail, isDay, withoutDueTail } from '../ai/due';
 import { esc } from '../core/dom';
 import { outsideOwner, personKeys } from '../data/people';
 import type { ActionItem, Note } from '../data/types';
-import { bars, flagLabel, flags, stripSeconds } from '../transcript/strip';
+import { bars, flagLabel, flags, readTalk, type Talk } from '../transcript/strip';
 import { decisionTimes } from '../transcript/times';
 import { dueDate, type PageLang, type PageText } from './page-text';
 
@@ -38,11 +38,11 @@ function flagAt(x: number, label: string, room: number): string {
   const w = label.length > 1 ? Math.max(36, Math.min(14 + 8 * label.length, room)) : 30; const size = Math.min(17, (w - 12) / (0.55 * label.length));
   return `<g class="flag" transform="translate(${esc(n1(x))} 0)"><path d="M-1.5 0H${esc(n1(w))}l-6 13 6 13H1.5V84h-3z"/><text class="num" x="${esc(n1((w - 5) / 2))}" y="${esc(n1(13 + size * 0.36))}" font-size="${esc(n1(size))}">${label}</text></g>`;
 }
-function wave(n: Note, columns: number, cls: string, times: (number | null)[], flat: boolean): string {
-  const slots = columns - OWL_COLUMNS; const seconds = n.audio?.duration || 0;
-  const cols = flat ? [] : bars(n.transcript, slots, seconds);
+function wave(talk: Talk, columns: number, cls: string, times: (number | null)[], flat: boolean): string {
+  const slots = columns - OWL_COLUMNS;
+  const cols = flat ? [] : bars(talk, slots);
   const line = Array.from({ length: columns }, (_, i) => { const h = cols[i]?.height || 0; const y = Math.max(h && 0.08, h) * REACH; return `M${4 + i * STEP} ${n1(MID - y)}v${y ? n1(2 * y) : '.01'}`; }).join('');
-  const marks = flat ? [] : flags(times, stripSeconds(n.transcript, seconds), slots * STEP); const owl = columns * STEP - OWL_SIZE - 2;
+  const marks = flat ? [] : flags(times, talk.seconds, slots * STEP); const owl = columns * STEP - OWL_SIZE - 2;
   return `<svg class="${esc(cls)}" viewBox="0 0 ${esc(columns * STEP)} ${HEIGHT}" focusable="false"><path class="bars" d="${esc(line)}"/>${marks.map((f, i) => flagAt(f.x + 4, flagLabel(f.numbers), (marks[i + 1]?.x ?? owl + 12) - f.x - 3)).join('')}<svg x="${esc(owl)}" y="17" width="${OWL_SIZE}" height="${OWL_SIZE}" viewBox="0 0 120 120">${OWL}</svg></svg>`;
 }
 
@@ -80,7 +80,8 @@ export function minutesHtml(n: Note, v: MinutesView): { wave: string; band: stri
   const decisions = (e?.decisions || []).map((d, i) => ({ text: String(d || '').trim(), at: times[i] ?? null })).filter(d => d.text);
   const groups = e ? taskGroups(e.actions || [], v.owner) : []; const summary = String(e?.summary || '').trim(); const points = filled(e?.points); const open = filled(e?.questions);
   const flat = !!summary && !decisions.length && !groups.length && !points.length && !open.length;
-  const lines = `<div class="wave" aria-hidden="true">${wave(n, 88, 'wide', decisions.map(d => d.at), flat)}${wave(n, 36, 'narrow', decisions.map(d => d.at), flat)}</div>`;
+  const talk = readTalk(n.transcript, n.audio?.duration || 0);
+  const lines = `<div class="wave" aria-hidden="true">${wave(talk, 88, 'wide', decisions.map(d => d.at), flat)}${wave(talk, 36, 'narrow', decisions.map(d => d.at), flat)}</div>`;
 
   let band = '<div class="band bare"></div>';
   if (decisions.length) {

@@ -23,6 +23,12 @@ const big = { id: 'n-share-big', title: LONG, date: '2026-12-24', start: '15:00'
   enhanced: { summary: 'VinaTech đồng ý lịch phát hành bản 2.0 và nhận dùng thử với một phòng ban.', points: ['Còn hai ngày kiểm thử', 'Bản in đen trắng phải rõ', 'Lỗi trùng tên sẽ sửa trước'], decisions: ['Phát hành vào thứ Sáu', 'Slack để tháng 1', 'Dùng thử với 20 người trước', 'Gửi biên bản trong ngày', 'Báo giá theo số người dùng'], questions: ['Có cần bản tiếng Nhật không?'], times: { decisions: [600, 2400, 4000, 5000, 6500] },
     actions: Array.from({ length: 15 }, (_, i) => ({ text: `Đầu việc ${i + 1}: chuẩn bị tài liệu và gửi cho phòng dự án của khách xem trước, cuối việc ${i + 1}.`, owner: PEOPLE[i % 12], done: false, ...(i % 4 ? { due: `2026-12-${25 + i % 6}` } : {}) })) } };
 const ja = { ...big, id: 'n-share-ja', title: 'VinaTech様 スプリントレビュー', attendees: ['トゥアン・アイン'], enhanced: { summary: 'VinaTech様はリリース日程に合意し、一部署で試用を始めます。', points: ['出力機能は完成済み'], decisions: ['今回はPDF出力を優先する'], questions: ['日本語版が必要かどうか'], actions: [{ text: '未解決の不具合一覧を送る', owner: 'トゥアン・アイン', due: '2026-12-28', done: false }] } };
+/* Mọi việc của một người (AI không ghi ai làm thì việc thuộc về người dùng): nhóm dài hơn phần còn lại của trang 1 */
+const mine = (count: number, times = 1) => Array.from({ length: count }, (_, i) => ({ text: `Đầu việc ${i + 1}: ${'chuẩn bị tài liệu và gửi cho phòng dự án của khách xem trước, '.repeat(times)}cuối việc ${i + 1}.`, owner: 'me', done: false }));
+const one = { ...big, id: 'n-share-one', title: 'Mot nguoi', enhanced: { ...big.enhanced, actions: mine(14) } };
+/** Tóm tắt nhiều dòng đẩy mục việc xuống dần, để tiêu đề của mục rơi vào quanh cuối trang 1 */
+const LINES = [18, 20, 22];
+const low = LINES.map(k => ({ ...big, id: `n-share-low-${k}`, title: `Cuoi trang ${k}`, attendees: ['me'], enhanced: { ...big.enhanced, decisions: [], summary: Array.from({ length: k }, (_, i) => `Dòng ${i}`).join('\n'), actions: mine(6, 3) } }));
 const line = (i: number) => `Câu ${i} mở đầu, ${i % 7 === 0 ? 'đoạn này dài để xuống nhiều dòng trên giấy, '.repeat(6) : ''}bàn về kế hoạch phát hành, hết câu ${i}.`;
 let run: Launched; let app: ElectronApplication; let page: Page; let tmp = '';
 
@@ -32,7 +38,7 @@ test.beforeAll(async () => {
   run = await launchApp(); ({ app, page } = run);
   await waitBooted(page);
   await editStore(page, s => {
-    s.notes.unshift({ ...big, transcript: TALK(2400, 3) }, { ...ja, transcript: TALK(20, 3) }, { id: ID, title: 'Họp với Chị Hà', date: '2026-10-02', start: '09:00', end: '', calendar: false, attendees: ['me', 'spk2', 'Nguyễn Lan'], folder: '', tags: [], template: 'general', duration: 60, raw: 'Ghi chú riêng của tôi',
+    s.notes.unshift({ ...big, transcript: TALK(2400, 3) }, { ...ja, transcript: TALK(20, 3) }, { ...one, transcript: TALK(20, 3) }, ...low.map(n => ({ ...n, transcript: TALK(20, 3) })), { id: ID, title: 'Họp với Chị Hà', date: '2026-10-02', start: '09:00', end: '', calendar: false, attendees: ['me', 'spk2', 'Nguyễn Lan'], folder: '', tags: [], template: 'general', duration: 60, raw: 'Ghi chú riêng của tôi',
       speakers: { spk2: 'Chị Hà' }, tsource: 'whisper-local', transcript: Array.from({ length: COUNT }, (_, i) => [i % 2 ? 'spk2' : 'me', line(i), i * 3]),
       enhanced: { summary: 'Chốt phương án hai. Nguyễn Lan trình bày tiến độ.', points: ['<img src=x onerror=alert(1)>'], decisions: [], actions: [{ text: 'Gửi biên bản', owner: 'spk2', done: false }], questions: [] } });
   });
@@ -87,6 +93,18 @@ test('PDF mặc định của cuộc họp hai giờ (#350): 15 việc, 12 ngư�
   for (const x of ['Đã chốt', 'Ai làm gì', 'Tóm tắt', 'Chi tiết', 'Còn để ngỏ', 'Chưa có hạn', ...big.enhanced.decisions, ...PEOPLE]) expect(all, x).toContain(flat(x));
   for (const x of ['mở đầu', 'Ghi chú riêng', 'riêng', 'Lời thoại']) expect(all, x).not.toContain(flat(x));
   expect(ms).toBeLessThan(3000);
+});
+
+/** Trang (từ 0) chứa đoạn chữ, -1 khi không có */
+const pageOf = (pages: { text: string }[], s: string) => pages.findIndex(p => flat(p.text).includes(flat(s)));
+test('một người 14 việc: việc bắt đầu ngay ở trang 1, trang 1 không để trống, không hàng nào bị chia', async () => {
+  const { pages } = await save('n-share-one', 'mot-nguoi.pdf'); expect(pages.length).toBe(2); const at = Array.from({ length: 14 }, (_, i) => pageOf(pages, `Đầu việc ${i + 1}:`));
+  expect(at).toEqual(Array.from({ length: 14 }, (_, i) => pageOf(pages, `cuối việc ${i + 1}.`))); expect(at.filter(x => x === 0).length).toBeGreaterThanOrEqual(5); expect(at.every(x => x >= 0)).toBe(true);
+});
+test('mục việc rơi vào cuối trang: tiêu đề và tên người ở cùng trang với việc đầu tiên', async () => {
+  const seen: number[] = [];
+  for (const k of LINES) { const { pages } = await save(`n-share-low-${k}`, `cuoi-trang-${k}.pdf`); const first = pageOf(pages, 'Đầu việc 1:'); expect([pageOf(pages, 'Ai làm gì'), pageOf(pages, 'cuối việc 1.')], `${k} dòng`).toEqual([first, first]); seen.push(first); }
+  expect(new Set(seen).size, 'phải có ca ở trang 1 và ca sang trang 2').toBe(2);
 });
 
 test('bật Ghi chú của tôi thì PDF có mục đó', async () => {

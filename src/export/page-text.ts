@@ -10,7 +10,7 @@ import { formatMessage } from '../i18n/format';
 export type PageLang = Locale | 'ja';
 
 const JA = {
-  'common.me': '自分',
+  'common.me': '自分', 'common.speakerN': '話者{n}', 'transcript.otherSide': '相手側', 'transcript.otherSideN': '相手側{n}', 'transcript.import.unknownSpeaker': '話者',
   'exporter.page.decided': '決定事項', 'exporter.page.tasks': '担当と期限', 'exporter.page.summary': '概要', 'exporter.page.details': '詳細', 'exporter.page.open': '未決事項',
   'exporter.page.noDue': '期限なし', 'exporter.page.noOwner': '担当未定', 'exporter.page.done': '完了', 'exporter.page.range': '{start}〜{end}', 'exporter.folder': 'フォルダ:', 'exporter.tags': 'タグ:',
   'exporter.myNotes': '自分のメモ', 'exporter.transcript': '文字起こし', 'exporter.share.audio': '録音', 'exporter.share.person': '参加者{n}', 'exporter.share.search': '文字起こしを検索',

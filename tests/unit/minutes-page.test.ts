@@ -121,6 +121,20 @@ describe('ngôn ngữ của trang', () => {
     state.settings.name = ''; const who = (e: Record<string, unknown>) => { const d = page(note({ attendees: ['me'] }, { ...e, actions: [act('A')] })); return [d.querySelector('.people')!.textContent, d.querySelector('.group h3')!.textContent]; };
     expect([who({}), who(EN), who(JA)]).toEqual([['Tôi', 'Tôi'], ['Me', 'Me'], ['自分', '自分']]);
   });
+  it('tên app tự đặt cho người nói: theo ngôn ngữ biên bản ở người dự, người làm và lời thoại, giữ số; tên người thật giữ nguyên', () => {
+    const show = (e: Record<string, unknown>, other: string, second: string) => {
+      const d = page(note({ attendees: ['me', 'spk2', 'spk3', 'spk4'], speakers: { spk2: other, spk3: second, spk4: 'Speaker Lan' }, transcript: [['spk2', 'a', 1], ['spk3', 'b', 2]] }, { ...e, actions: [act('A', 'spk2'), act('B', 'me', { otherOwner: second }), act('C', 'me', { otherOwner: `${other} và Lan` })] }), { transcript: true });
+      return [d.querySelector('.people')!.textContent, groups(d).map(g => g[0]), texts(d, '#lines b')];
+    };
+    for (const [a, b] of [['Người bên kia', 'Người bên kia 12'], ['Other side', 'Other side 12']] as const) {
+      expect(show({}, a, b)).toEqual(['Tuấn Anh, Người bên kia, Người bên kia 12, Speaker Lan', ['Người bên kia', 'Người bên kia 12', `${a} và Lan`], ['Người bên kia:', 'Người bên kia 12:']]);
+      expect(show(EN, a, b)).toEqual(['Tuấn Anh, Other side, Other side 12, Speaker Lan', ['Other side', 'Other side 12', `${a} và Lan`], ['Other side:', 'Other side 12:']]);
+      expect(show(JA, a, b)).toEqual(['Tuấn Anh、相手側、相手側12、Speaker Lan', ['相手側', '相手側12', `${a} và Lan`], ['相手側:', '相手側12:']]);
+    }
+    for (const [a, b] of [['Người nói', 'Người nói 3'], ['Speaker', 'Speaker 3']] as const) {
+      expect([show({}, a, b)[0], show(EN, a, b)[0], show(JA, a, b)[0]]).toEqual(['Tuấn Anh, Người nói, Người nói 3, Speaker Lan', 'Tuấn Anh, Speaker, Speaker 3, Speaker Lan', 'Tuấn Anh、話者、話者3、Speaker Lan']);
+    }
+  });
   it('một tên Nhật trong câu tiếng Việt không đổi ngôn ngữ', () => { expect(pageLang(note({}, { summary: `${SUMMARY} Khách là さくら.` }))).toBe('vi'); });
   it('chưa tóm tắt: theo lời thoại', () => { expect(pageLang(note({ enhanced: null }))).toBe('vi'); expect(pageLang(note({ enhanced: null, title: '', transcript: [['me', 'リリース日程について話します', 1]] }))).toBe('ja'); });
   it('ngày giờ: không có giờ kết thúc, qua ngày khác, không có giờ, không có ngày', () => {

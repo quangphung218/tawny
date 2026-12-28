@@ -3,7 +3,8 @@ import type { TranscriptLine } from '../data/types';
 /* ---------- Dải cuộc họp (#351): cột sóng, chương và cờ quyết định ----------
    Hàm thuần, không đụng DOM. Dùng cho trang biên bản (export/minutes-page.ts), dải trên ghi chú (#351) và Trang chủ (#352).
    Chiều cao của cột là số từ nói trong lát thời gian đó, không phải độ to. Lời thoại không có mốc giờ (nhập từ .txt) thì mọi hàm
-   trả rỗng: nơi gọi vẽ hàng chấm phẳng. */
+   trả rỗng: nơi gọi vẽ hàng chấm phẳng.
+   Đọc lời thoại một lần bằng readTalk() rồi đưa kết quả cho bars() và chapters(): đếm từ là phần tốn thời gian nhất. */
 
 /** Người dùng app trong lời thoại */
 const ME = 'me';
@@ -26,34 +27,39 @@ interface Slice { words: number; by: Map<string, number> }
 
 const WORD = /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}ー]|[\p{L}\p{N}][\p{L}\p{M}\p{N}'’]*/gu;
 const CJK = /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}]/u;
-/** Số từ của câu. Chữ Hán và kana không có dấu cách: hai chữ tính là một từ */
+/** Dấu cách, xuống dòng và các khoảng trắng Unicode, như \s */
+const isSpace = (c: number) => c === 32 || (c >= 9 && c <= 13) || (c >= 160 && (c === 160 || c === 0x1680 || (c >= 0x2000 && c <= 0x200a) || c === 0x2028 || c === 0x2029 || c === 0x202f || c === 0x205f || c === 0x3000 || c === 0xfeff));
+/** Số từ của câu. Chữ Hán và kana không có dấu cách: hai chữ tính là một từ. Một vòng lặp, không tạo mảng: hàm này chạy cho mọi dòng */
 function countWords(s: string): number {
-  if (!CJK.test(s)) return s.split(/\s+/).filter(Boolean).length;
+  let spaced = 0; let inWord = false; let far = false;
+  for (let i = 0; i < s.length; i++) { const c = s.charCodeAt(i); if (c >= 0x2e80) far = true; if (isSpace(c)) inWord = false; else if (!inWord) { inWord = true; spaced++; } }
+  // Mọi chữ Hán và kana đều từ U+2E80 trở đi: câu không có ký tự nào tới đó thì khỏi tìm
+  if (!far || !CJK.test(s)) return spaced;
   let n = 0; for (const [w] of s.matchAll(WORD)) n += CJK.test(w) ? 0.5 : 1;
   return n;
 }
 
 interface Timed { who: string; from: number; to: number; words: number }
-function timedLines(lines: TranscriptLine[]): Timed[] {
-  const out: Timed[] = [];
-  for (const [who, text, t, end] of lines) {
+/** Lời thoại đã đếm từ, và độ dài của dải (giây) dùng chung cho cột, chương và cờ. Không dòng nào có mốc giờ thì seconds là 0. */
+export interface Talk { readonly lines: readonly Timed[]; readonly seconds: number }
+/** duration: độ dài file ghi âm (giây), 0 khi không có. Dải dài bằng file đó khi mọi dòng bắt đầu trong file; không thì tới hết dòng cuối. */
+export function readTalk(transcript: TranscriptLine[], duration = 0): Talk {
+  const lines: Timed[] = [];
+  for (const [who, text, t, end] of transcript) {
     if (typeof t !== 'number' || !Number.isFinite(t) || t < 0) continue;
     const words = countWords(String(text || ''));
-    out.push({ who, from: t, to: typeof end === 'number' && end > t ? end : t + Math.max(1, words / WORDS_PER_SECOND), words });
+    lines.push({ who, from: t, to: typeof end === 'number' && end > t ? end : t + Math.max(1, words / WORDS_PER_SECOND), words });
   }
-  return out;
+  const seconds = lines.length && duration > 0 && lines.every(l => l.from <= duration) ? duration : lines.reduce((m, l) => Math.max(m, l.to), 0);
+  return { lines, seconds };
 }
-/** Dài bằng file ghi khi mọi dòng bắt đầu trong file đó; không thì tới hết dòng cuối */
-const totalOf = (timed: Timed[], duration: number) => (duration > 0 && timed.every(l => l.from <= duration) ? duration : timed.reduce((m, l) => Math.max(m, l.to), 0));
-/** Độ dài của dải (giây), dùng chung cho cột, chương và cờ. duration: độ dài file ghi âm, 0 khi không có. Không dòng nào có mốc giờ thì 0. */
-export function stripSeconds(lines: TranscriptLine[], duration = 0): number { const timed = timedLines(lines); return timed.length ? totalOf(timed, duration) : 0; }
 
 /** Dải chia thành `count` lát bằng nhau. Từ của một dòng rải đều từ lúc bắt đầu tới lúc kết thúc. Không dòng nào có mốc giờ thì rỗng. */
-function slice(lines: TranscriptLine[], count: number, duration: number): { slices: Slice[]; step: number } {
-  const timed = timedLines(lines); if (!timed.length || count < 1) return { slices: [], step: 0 };
-  const total = totalOf(timed, duration); const step = total / count;
+function slice({ lines, seconds: total }: Talk, count: number): { slices: Slice[]; step: number } {
+  if (!lines.length || count < 1) return { slices: [], step: 0 };
+  const step = total / count;
   const slices: Slice[] = Array.from({ length: count }, () => ({ words: 0, by: new Map() }));
-  for (const { who, from, to: end, words } of timed) {
+  for (const { who, from, to: end, words } of lines) {
     if (!words) continue;
     const to = Math.min(end, total); const a = Math.min(count - 1, Math.floor(from / step)); const b = Math.min(count - 1, Math.max(a, Math.ceil(to / step) - 1));
     for (let i = a; i <= b; i++) {
@@ -80,8 +86,8 @@ export interface Bar {
   split?: { up: number; down: number };
 }
 /** Cột của dải, mỗi lát một cột. Không có mốc giờ thì mảng rỗng. */
-export function bars(lines: TranscriptLine[], count: number, duration = 0): Bar[] {
-  const { slices } = slice(lines, count, duration);
+export function bars(talk: Talk, count: number): Bar[] {
+  const { slices } = slice(talk, count);
   // So với lát ở mức 95%, không so với lát cao nhất: một đoạn chép lời lặp chữ không làm mọi cột khác thấp đi
   const sorted = slices.map(s => s.words).filter(Boolean).sort((a, b) => a - b);
   const full = sorted[Math.min(sorted.length - 1, Math.floor(sorted.length * 0.95))] || 1;
@@ -103,8 +109,8 @@ export interface Chapter {
 }
 interface Run { a: number; b: number; who: string | null }
 /** Các chương theo thứ tự thời gian. Khoảng im lặng dài nằm giữa hai chương, không thuộc chương nào. */
-export function chapters(lines: TranscriptLine[], duration = 0): Chapter[] {
-  const { slices, step } = slice(lines, CHAPTER_SLICES, duration);
+export function chapters(talk: Talk): Chapter[] {
+  const { slices, step } = slice(talk, CHAPTER_SLICES);
   /** Người dẫn các lát a..b; b không tính */
   const leader = (a: number, b: number): string | null => {
     const by = new Map<string, number>(); let words = 0;

@@ -155,13 +155,14 @@ h2{break-after:avoid}
 .sec{margin-top:30px}
 .sec>.body{min-height:23px}
 .rows li{padding:7px 0}
-.group{padding:4px 0}
-.group h3{padding:3px 12px 3px 0}
+.group{display:flow-root;padding:4px 0}
+.group h3{float:left;width:var(--label);padding:3px 12px 3px 0}
+.group ul{margin-left:var(--label)}
 .group li{padding:3px 0}
 .lines li{margin-bottom:8px}
 figcaption,.clip,.ts{font-size:12.5px}
 figure img{max-height:200mm}
 .player,.find,footer{display:none}
-li,figure,.group{break-inside:avoid}
+li,figure{break-inside:avoid}
 p,li{orphans:2;widows:2}
 }`;

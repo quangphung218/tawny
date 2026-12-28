@@ -47,7 +47,7 @@ q.addEventListener('input',run);find.hidden=false;
 }
 })()`;
 /* Hash của SCRIPT ở trên và STYLE (page-style.ts, gồm cả font): sửa một ký tự thì trình duyệt chặn script hay style. tests/unit/share-page.test.ts tính lại và in giá trị mới. */
-const STYLE_HASH = 'sha256-0DJfBI/kBdl/KB8sf8aVmud33IGGDUdgWVNr0JHXycc=';
+const STYLE_HASH = 'sha256-G9Rb06l0rSBkgoIwrKvdv8iRbI5yKsEzXc/MImHDRvs=';
 const SCRIPT_HASH = 'sha256-yW21UbenPyt6RuLKFMIYhaSf/Bscuw+XZBMox6TBin4=';
 const CSP = `default-src 'none'; script-src '${SCRIPT_HASH}'; style-src '${STYLE_HASH}'; img-src data:; font-src data:; media-src data:; base-uri 'none'; form-action 'none'`;
 // PDF không có script
@@ -61,16 +61,25 @@ interface Names { who(id: string): string; owner(a: ActionItem): string;
 
 /* Tên app tự đặt ("Người bên kia 1", "Speaker 10") ở mọi ngôn ngữ: không phải tên người, không được tìm trong tiêu đề */
 const DEFAULT_NAMES = ['transcript.otherSide', 'transcript.otherSideN', 'common.speakerN', 'transcript.import.unknownSpeaker'] as const;
-const isDefaultName = (s: string) => DEFAULT_NAMES.some(k => allLocales(k).some(x => { const [a, b = ''] = x.split('{n}'); return x.includes('{n}') ? s.startsWith(a) && s.endsWith(b) && /^\d+$/.test(s.slice(a.length, s.length - b.length)) : s === x; }));
+/** Khoá và số của tên app tự đặt; tên khác thì null */
+function defaultName(s: string): { key: typeof DEFAULT_NAMES[number]; n?: string } | null {
+  for (const key of DEFAULT_NAMES) for (const x of allLocales(key)) {
+    const [a, b = ''] = x.split('{n}'); if (!x.includes('{n}')) { if (s === x) return { key }; continue; }
+    const n = s.startsWith(a) && s.endsWith(b) ? s.slice(a.length, s.length - b.length) : ''; if (/^\d+$/.test(n)) return { key, n };
+  }
+  return null;
+}
+const isDefaultName = (s: string) => !!defaultName(s);
 
 const isCap = (w: string) => /^\p{Lu}/u.test(w);
 /** Ẩn tên: mỗi người thành "Người N" theo thứ tự nói, rồi người dự, rồi người làm, rồi người làm ngoài danh sách người dự;
     hai id cùng tên là một người, cùng luật với trang của một người (data/people.ts). */
 function names(n: Note, redact: boolean, page: PageText): Names {
   if (!redact) {
-    // Người dùng để trống tên: "Tôi" cũng theo ngôn ngữ biên bản
-    const who = (id: string) => { const name = String(whoName(n, id)); return id === 'me' && name === t('common.me') ? page('common.me') : name; };
-    return { who, owner: a => ownerName(n, a, who), label: s => s, text: s => s };
+    // Tên app tự đặt ("Tôi", "Người bên kia 2") cũng theo ngôn ngữ biên bản, kể cả khi model trả tên đó làm người làm
+    const local = (name: string) => { const d = defaultName(name.trim()); return d ? page(d.key, d.n ? { n: d.n } : undefined) : name; };
+    const who = (id: string) => { const name = String(whoName(n, id)); return id === 'me' && name === t('common.me') ? page('common.me') : local(name); };
+    return { who, owner: a => ownerName(n, a, who, local), label: s => s, text: s => s };
   }
   const key = (s: string) => s.normalize('NFC').trim().replace(/\s+/g, ' ').toLowerCase(); const same = personKeys();
   const generic = new Set([...allLocales('common.me'), ...allLocales('common.you')].map(key));

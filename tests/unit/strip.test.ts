@@ -1,8 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import type { TranscriptLine } from '../../src/data/types';
-import { bars, chapters, flagLabel, flags, stripSeconds } from '../../src/transcript/strip';
+import * as strip from '../../src/transcript/strip';
+import { flagLabel, flags, readTalk } from '../../src/transcript/strip';
 
 /* #351 mảnh 1: cột, chương và cờ của dải cuộc họp. Dữ liệu giả. */
+const bars = (l: TranscriptLine[], count: number, duration = 0) => strip.bars(readTalk(l, duration), count);
+const chapters = (l: TranscriptLine[], duration = 0) => strip.chapters(readTalk(l, duration));
+const stripSeconds = (l: TranscriptLine[], duration = 0) => readTalk(l, duration).seconds;
 const words = (n: number) => Array.from({ length: n }, (_, i) => `từ${i}`).join(' ');
 /** Một người nói đều `perMin` từ mỗi phút, mỗi dòng 10 giây, từ giây a tới giây b */
 const talk = (who: string, a: number, b: number, perMin = 120): TranscriptLine[] => Array.from({ length: Math.round((b - a) / 10) }, (_, i) => [who, words(perMin / 6), a + i * 10, a + i * 10 + 10]);
@@ -31,6 +35,12 @@ describe('cột', () => {
   it('tiếng Nhật không có dấu cách vẫn đếm được từ', () => {
     const b = bars([['me', '今回はPDF出力を優先し、連携は一月に行います', 0, 10], ['me', 'はい', 10, 20]], 2, 20); expect(b[0]!.height).toBe(1); expect(b[1]!.height).toBeLessThan(0.2);
   });
+});
+
+it('đếm từ: mọi loại khoảng trắng, khoảng trắng ở hai đầu, câu rỗng', () => {
+  const count = (s: string) => readTalk([['me', s, 0, 1]]).lines[0]!.words; const all = Array.from({ length: 0x10000 }, (_, i) => String.fromCharCode(i)).filter(c => /\s/.test(c));
+  expect(all.length).toBeGreaterThan(20); for (const c of all) expect(count(`${c}a${c}${c}b `), c.charCodeAt(0).toString(16)).toBe(2);
+  expect(['', '  ', 'a', 'việc, của “từng” người – 😀'].map(count)).toEqual([0, 0, 1, 6]);
 });
 
 describe('không có mốc giờ', () => {
@@ -96,7 +106,7 @@ describe('cờ', () => {
 
 it('cuộc họp 2 giờ, 1.145 dòng: cột và chương dưới 5 ms', () => {
   const l: TranscriptLine[] = Array.from({ length: 1145 }, (_, i) => [['me', 'spk2', 'spk3', 'spk4'][Math.floor(i / 7) % 4]!, 'phần này bàn về kế hoạch phát hành và việc của từng người trong tuần tới', i * 6.3, i * 6.3 + 5]);
-  const run = () => { const t = performance.now(); bars(l, 86, 7260); chapters(l, 7260); return performance.now() - t; };
+  const run = () => { const t = performance.now(); const talk = readTalk(l, 7260); strip.bars(talk, 86); strip.chapters(talk); return performance.now() - t; };
   const took = Array.from({ length: 15 }, run).sort((a, b) => a - b); console.log(`strip 1145 dòng: giữa ${took[7]!.toFixed(2)} ms, lần đầu nằm trong ${took[14]!.toFixed(2)} ms`);
   expect(took[7]).toBeLessThan(5);
 });
