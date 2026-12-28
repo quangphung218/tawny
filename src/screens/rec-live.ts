@@ -8,6 +8,7 @@ import { t } from '../i18n';
 import { autoShotButtonHtml } from '../media/auto-shot';
 import { clipActive, clipLabel, previewHtml } from '../media/view';
 import { MAX_TURNS, notesWidth, stage, stageVoice, wordsLater } from '../recording/live-stage';
+import { translateButtonHtml, translating } from '../recording/live-translate';
 import { micWarnHtml } from '../recording/mic-warn';
 import { onlyYouLiveHtml, otherWarnHtml } from '../recording/sources';
 import { mascot } from '../shell/widgets';
@@ -33,6 +34,7 @@ function barHtml(n: Note) {
       <span class="spacer"></span>
       <button class="btn btn-sm btn-ghost rec-clip" data-action="media-clip" data-note="${esc(n.id)}" aria-pressed="${esc(clip)}" ${clip ? '' : 'hidden'}>${icon('stop', 'icon icon-sm')}<span class="btn-text">${clipLabel()}</span></button>
       ${autoShotButtonHtml(n.id)}
+      ${translateButtonHtml(n)}
       <button class="btn btn-icon btn-sm btn-ghost" data-action="rec-mark" aria-label="${t('editor.rec.mark')}" title="${t('editor.rec.markTitle')}" aria-keyshortcuts="M">${icon('star', 'icon icon-sm')}</button>
       <button class="btn btn-icon btn-sm btn-ghost" data-action="rec-capture-menu" data-note="${esc(n.id)}" aria-haspopup="menu" aria-label="${esc(recMenuLabel(n))}" title="${esc(recMenuLabel(n))}">${icon('plus', 'icon icon-sm')}</button>
       <button class="btn btn-icon btn-sm btn-ghost" data-action="rec-toggle-pause" aria-label="${esc(pause)}" title="${esc(pause)}">${icon(rec.paused ? 'play' : 'pause', 'icon icon-sm')}</button>
@@ -50,7 +52,7 @@ const tab = (value: 'side' | 'notes', label: string) => `<button type="button" d
 export function renderRecLive(n: Note) {
   const w = tWindow(n); const wide = notesWidth();
   return `<section class="screen" aria-labelledby="note-title-input">
-    <div class="editor rl${stage.hold.shown ? ' has-said' : ''}${stage.reading ? ' is-reading' : ''}" data-voice="${esc(stageVoice())}" style="--rl-notes:${esc(wide.now)}px">
+    <div class="editor rl${stage.hold.shown ? ' has-said' : ''}${stage.reading ? ' is-reading' : ''}${translating() ? ' is-tr' : ''}" data-voice="${esc(stageVoice())}" style="--rl-notes:${esc(wide.now)}px">
       <div class="editor-head rl-head"><a class="btn btn-icon btn-sm btn-ghost note-back" href="#/notes" aria-label="${t('editor.back')}" title="${t('editor.back')}">${icon('back', 'icon icon-sm')}</a>
         <h1 class="sr-only" id="note-h1">${esc(n.title || t('editor.titlePlaceholder'))}</h1>
         <label class="sr-only" for="note-title-input">${t('editor.titleLabel')}</label>
@@ -64,7 +66,7 @@ export function renderRecLive(n: Note) {
           <div class="rl-now" id="rl-now" tabindex="0" role="group" aria-labelledby="rl-label" aria-live="off"><span class="rl-at" data-keep><strong class="rl-who"></strong> <span class="rl-time"></span></span><p class="rl-say" data-keep><span></span></p>${wordsLater(n) ? '' : `<p class="rl-hint">${t('editor.t.appearsHere')}</p>`}${turnsHtml()}</div>
           <button type="button" class="rl-strip" data-action="rl-back" ${stage.reading ? '' : 'hidden'}><canvas class="rl-mini" data-keep aria-hidden="true"></canvas><span class="od-fill od-truncate" data-keep><strong class="rl-strip-who"></strong> <span class="rl-strip-text"></span></span><strong class="od-nowrap">${t('recording.live.back')}</strong>${icon('chevron', 'icon icon-sm')}</button>
           <div class="rl-find">${findBarHtml(n)}</div>
-          <div class="rl-line"><canvas class="rl-wave" data-keep aria-hidden="true"></canvas><span class="rl-label" id="rl-label" data-keep></span><span class="rl-owl" data-keep aria-hidden="true">${mascot('idle')}</span></div>
+          <div class="rl-line"><span class="rl-orig" data-keep></span><canvas class="rl-wave" data-keep aria-hidden="true"></canvas><span class="rl-label" id="rl-label" data-keep></span><span class="rl-owl" data-keep aria-hidden="true">${mascot('idle')}</span></div>
           <div class="rl-lines" id="transcript-body"><div class="transcript" id="transcript-list" role="list" aria-label="${t('editor.t.listLabel')}" ${windowAttrs(n, w)}>${windowLines(n, w)}</div></div>
         </div>
         <div class="rl-edge" data-rl-edge role="separator" tabindex="0" aria-orientation="vertical" aria-label="${t('recording.live.notesWidth')}" aria-valuenow="${esc(wide.now)}" aria-valuemin="${esc(wide.min)}" aria-valuemax="${esc(wide.max)}"><i></i></div>

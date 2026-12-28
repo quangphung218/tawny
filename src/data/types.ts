@@ -146,6 +146,8 @@ export interface RecordingSettings {
   diarizeLocal: boolean;
   /** Tự chụp slide (#266): bắt đầu ghi thì hỏi cửa sổ cuộc họp. Mặc định tắt */
   autoShot: boolean;
+  /** Dịch trực tiếp câu tiếng Anh của "Người khác" sang tiếng Việt (#287, recording/live-translate.ts) */
+  translate: boolean;
   /** Ngày (YYYY-MM-DD) gần nhất đã hiện tờ xin quyền âm thanh hệ thống (#284): mỗi ngày tối đa một lần */
   sysAskedOn?: string;
   [k: string]: any;

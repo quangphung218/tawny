@@ -64,7 +64,7 @@ const WARN: Record<BarWarn, () => void> = {
   zero: () => { rec.micWarn = 'zero'; }, quiet: () => { rec.micWarn = 'quiet'; }, lost: () => micLost(),
 };
 /** Mỗi trường của `bar` báo một chuyện cho người dùng: các cách đổi trường đó */
-const ALERTS: Record<Exclude<keyof Bar, 'kind' | 'theme' | 'title' | 'live'>, Record<string, () => void>> = {
+const ALERTS: Record<Exclude<keyof Bar, 'kind' | 'theme' | 'title' | 'live' | 'tr'>, Record<string, () => void>> = {
   warn: WARN,
   quiet: { 'người khác im lặng': () => { rec.otherWarn = true; } },
   other: { 'người khác đã dừng': () => { rec.other = 'ended'; }, 'không thu được người khác': () => { rec.other = 'off'; }, 'chờ quyền thu người khác': () => { rec.other = 'wait'; } },

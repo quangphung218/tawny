@@ -33,6 +33,7 @@ import type { Track } from '../transcript/segmenter';
 import { noteVoice } from './line-voice';
 import { appendLine, dropLine, newLines, scheduleLine } from './live';
 import { finishLive, liveOn, startLiveTap, stopLiveTap } from './live-tap';
+import { holdTranslate, startTranslateRec, syncTranslate, translateNew } from './live-translate';
 import { type LiveResult, markLiveTail, mergeTurns, needsRedo } from '../transcript/live';
 import { editedCount } from '../transcript/edit';
 import { OTHER_NAME, OTHER_SPEAKER } from '../transcript/channels';
@@ -44,7 +45,7 @@ import { openSystemSound, stopSysAudio, sysAudioNode, type SysAudioSession } fro
 import { closeSysSheet, endAsk, freshSysPerm, sysPermState, sysProbe, sysSheet, sysSheetDue } from './sys-perm';
 import { otherSilenceClose, otherSilencePause, otherSilenceStart, otherSilenceStep, OTHER_RMS } from './other-silence';
 import type { OtherState } from './sources';
-import { stage, stageStart } from './live-stage';
+import { stage, stageStart, stageStopped } from './live-stage';
 import { meetingAppOn } from '../detect';
 import { comp, companionStopped, type StopReason } from '../detect/companion';
 import { precheckModal } from './precheck';
@@ -224,7 +225,8 @@ async function capture(n, micStream, micOnly = false, quick = false) {
   if (liveOn() && media.ctx && tapSrc) {
     const live = await startLiveTap(media.ctx, tapSrc, tapStereo, {
       // Ghi chú bị xoá (hay dữ liệu bị đặt lại) giữa chừng: không ghi vào object đã rời khỏi state
-      onLine: (line, track) => { if (noteById(n.id) === n) { noteVoice(line, track); appendLine(n, line); } },
+      onLine: (line, track, lang) => { if (noteById(n.id) === n) { noteVoice(line, track); appendLine(n, line); translateNew(n, line, track, lang); } },
+      onBusy: holdTranslate,
       onDrop: line => { if (noteById(n.id) === n) dropLine(n, line); },
       lang: (track, at) => (track ? trackLang(n, track, at) : noteLang(n)),
       lock: (track, lang) => { if (noteById(n.id) === n) { lockTrackLang(n, track, lang); save(); } },
@@ -278,6 +280,7 @@ export function beginRec(n, mode) {
   if (sp === 'local' || sp === 'cloud') { if (!rec.micGone) speechStart(n, sp === 'local'); } else if (n.tsource !== 'whisper-pending') scheduleLine();
   toast(mode === 'real' ? recStartedText(rec.other === 'on' && !rec.micGone, rec.remind) : t('recording.sampleRunning'), 'info', rec.remind ? 5000 : 3200);
   rec.remind = false;
+  startTranslateRec();
   render();
   if (mode === 'real') autoShotRecStarted(n.id);
 }
@@ -519,10 +522,12 @@ export async function liveDone(n, tail: Promise<LiveResult>, hasFile = true) {
 export function recStop(reason: StopReason, opts: { silentReview?: boolean; discard?: boolean; toTrash?: boolean } = {}) {
   const n = noteById(rec.noteId); const seconds = rec.seconds; const mode = rec.mode;
   const micOnly = rec.other === 'off' || rec.other === 'wait';
-  autoShotRecStopped();
+  autoShotRecStopped(); if (reason === 'user' && !opts.discard && !opts.toTrash) stageStopped();
   clearInterval(rec.timer); clearTimeout(rec.lineTimer); speechStop(); stopLevels();
   Object.assign(rec, { active: false, paused: false, noteId: null, seconds: 0, lineIdx: 0, mode: null, micWarn: '', other: '', otherWarn: false, micGone: '' });
   companionStopped(mode === 'real' && !opts.discard && !opts.toTrash ? n : null, reason);
+  // Sau companionStopped: huỷ câu đang dịch làm cửa sổ nổi vẽ lại, lúc đó nó phải biết đã sang bước viết biên bản
+  syncTranslate();
   const next = () => {
     // Đã Hoàn tác trước khi file lưu xong: không còn ai gọi hàng chờ cho ghi chú này
     if (opts.toTrash) { if (n && noteById(n.id) === n) void drainQueue(); return; }

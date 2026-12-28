@@ -119,3 +119,11 @@ it('server tự chạy không trả xác suất ngôn ngữ: gửi "auto" để 
   app('vi'); const l = live(); const langs: string[] = []; const send = async (lang: string) => { langs.push(lang); return { language: lang === 'auto' ? 'english' : lang, segments: [{ start: 0, end: 1, text: ' x' }] }; };
   for (let i = 0; i < 5; i++) await l.ask(seg('them', i * 8, 7), send); expect(langs).toEqual(['vi', 'auto', 'auto', 'auto', 'auto', 'auto']); expect(trackLang(n, 'them')).toBe('en');
 });
+
+it('ngôn ngữ đã dùng cho từng đoạn, để biết câu nào cần dịch (#287): biết ngay từ đầu khi còn tự nhận, đổi theo lựa chọn giữa chừng', async () => {
+  app('vi'); const l = live(); expect(l.usedFor('them')).toBeUndefined(); expect(trackLang(n, 'them')).toBe('auto');
+  await l.ask(seg('them', 0, 7), server(EN).send); expect(trackLang(n, 'them')).toBe('auto'); expect(l.usedFor('them')).toBe('en');
+  await l.ask(seg('me', 7, 3), server(VI).send); expect([l.usedFor('me'), l.usedFor('them'), l.usedFor()]).toEqual(['vi', 'en', undefined]);
+  setTrackLang(n, 'them', 'vi', 10); await l.ask(seg('them', 12, 5), server(VI).send); expect(l.usedFor('them')).toBe('vi');
+  app('vi'); const v = live(); await v.ask(seg('them', 0, 7), server(VI).send); expect(v.usedFor('them')).toBe('vi');
+});

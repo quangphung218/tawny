@@ -20,5 +20,8 @@ resources/diarize
 resources/diarize-src
 test-results-qa
 playwright-report-qa
+# llama.cpp build và bản chép để đóng gói, cho phần dịch trực tiếp (scripts/fetch-llama.sh, scripts/whisper-bundle.mjs)
+resources/llama
+resources/llama-bundle
 # LibriSpeech test-clean (CC BY 4.0) để đo nhận giọng nói (scripts/voices-measure.mjs)
 resources/voices-data

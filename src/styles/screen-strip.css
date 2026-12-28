@@ -100,6 +100,27 @@ button.strip-name[aria-pressed="true"] strong { text-decoration: underline; text
 .is-flat .strip-owl { top: 2px; width: 46px; height: 42px; }
 .strip [hidden], .strip-bar [hidden] { display: none; }
 
+/* ---------- Từ màn đang ghi sang dải (strip-motion.ts) ---------- */
+.strip-wave { transform-origin: 0 var(--mid); }
+.strip-owl { transform-origin: 0 0; }
+/* Bản sao của màn đang ghi: dưới dải và tờ ghi chú, không nhận chuột */
+.strip-ghost { position: absolute; z-index: 0; top: 0; left: 0; width: 100%; height: 100dvh; overflow: hidden; pointer-events: none; }
+.strip-ghost[hidden] { display: none; }
+.strip-ghost > .rl > * { position: absolute; margin: 0 !important; box-sizing: border-box; }
+/* Các câu trước giữ đúng cỡ và chỗ như ở màn đang ghi, không theo luật lời thoại của ghi chú đã xong */
+.strip-ghost > .rl .t-line { padding: 0; }
+.strip-ghost > .rl .t-line > .od-field { background: none; }
+.strip-ghost > .rl:not(.is-reading) .t-line :is(.t-who, .t-who strong) { font-size: inherit; }
+.strip-ghost > .rl.is-reading .t-line { padding: 8px 12px; }
+.strip-ghost > .rl.is-reading .t-line .t-text { font-size: 18px; line-height: 27px; }
+@media (max-width: 767px) { .strip-ghost > .rl:not(.is-reading) .t-line .t-text { font-size: 14px; line-height: 20px; } .strip-ghost > .rl .t-line::before { margin-top: 4px; } .strip-ghost > .rl.is-reading .t-line .t-text { font-size: 16px; line-height: 24px; } }
+.strip-ghost > .rl > .rl-label { transform: none; max-width: none; }
+.strip-ghost > .rl > canvas { transform-origin: 0 50%; }
+.ghost-ground { background: var(--voice); transform-origin: 0 0; }
+html.is-landing .is-meet .pane-notes { z-index: 2; }
+/* Thanh mỏng dùng lại node của thanh ghi đang hiện: không trượt đi từ trạng thái hiện */
+html.is-landing .strip-bar { transition: none; }
+
 /* ---------- Thanh mỏng ---------- */
 .strip-bar { position: fixed; z-index: 9; top: 0; left: 72px; right: 0; height: var(--thin); overflow: hidden; border-bottom: 2px solid var(--outline); box-sizing: border-box; background: var(--rl-paper); visibility: hidden; transform: translateY(-100%); transition: transform 200ms var(--ease-out), visibility 0s 200ms; }
 .strip-bar.is-on { visibility: visible; transform: none; transition: transform 200ms var(--ease-out); }

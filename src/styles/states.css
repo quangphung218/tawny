@@ -339,6 +339,9 @@ body.has-recbar .main { scroll-padding-bottom: calc(var(--s5) + 72px + var(--s3)
 }
 /* Hộp xoá lời nhắc của bản tóm tắt cũ: tên dài xuống dòng */
 .stale-list { margin: var(--s3) 0; padding-left: var(--s5); overflow-wrap: anywhere; }
+/* Model AI: thẻ Dịch trực tiếp chỉ có tiêu đề, nằm dưới lưới hai thẻ (#287) */
+.ai-slot-head > .od-stack:only-child { flex: 1 1 220px; margin-left: 0; }
+.ai-grid + .ai-slot { margin-top: var(--s4); }
 
 /* Nhận giọng người đã đặt tên (#154): nhãn cạnh tên app điền, danh sách mẫu giọng ở Cài đặt › Quyền riêng tư */
 .t-guess { font-size: var(--fs-xs); font-weight: 400; color: var(--ink-2); font-style: italic; }

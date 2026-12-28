@@ -15,7 +15,7 @@ import { bridge } from '../platform/bridge';
 import { keyMask, keysInKeychain, keyUnreadable } from '../platform/secrets';
 import { aiPage, render } from '../router';
 import { getLocale, LANGUAGE_NAMES, t } from '../i18n';
-import { hasModelManager, modelsTableHtml } from '../desktop/whisper-models';
+import { hasModelManager, modelsTableHtml, translateModelHtml } from '../desktop/whisper-models';
 import { models, onModels } from '../desktop/model-status';
 import { agentsAvailable, agentsSection } from '../agents/view';
 import { diarizeStatusHtml } from '../desktop/diarize-models';
@@ -144,6 +144,7 @@ export function renderAI() {
     <div class="screen-head"><div class="od-stack"><a class="btn btn-sm btn-ghost crumb-back back-link" href="#/settings#ai">${icon('back', 'icon icon-sm')}${t('shell.nav.settings')}</a><h1 id="ai-title">${t('common.aiModels')}</h1><p class="muted">${t('aiScreen.lead')}</p></div></div>
     ${note ? `<p class="small muted ai-data-note" data-ai-note>${icon('info', 'icon icon-sm')}<span>${note}</span></p>` : ''}
     <div class="ai-grid">${slotHtml('stt', t('aiScreen.slot.sttTitle'), t('aiScreen.slot.sttSub'))}${slotHtml('llm', t('aiScreen.slot.llmTitle'), t('aiScreen.slot.llmSub'))}</div>
+    ${(h => h ? `<section class="card ai-slot" aria-labelledby="ai-tr-title"><div class="ai-slot-head"><div class="od-stack" style="--od-gap:2px"><h2 id="ai-tr-title">${t('aiScreen.tr.title')}</h2><span class="small muted">${t('aiScreen.tr.sub')}</span></div></div>${h}</section>` : '')(translateModelHtml())}
     ${agentsSection()}
   </section>`;
 }

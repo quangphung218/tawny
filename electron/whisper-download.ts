@@ -7,7 +7,8 @@ import { devEnv } from './launch-guard.js';
 import { addIntent, clearIntents, dropIntent, keepIntent, readIntents } from './model-intent.js';
 import { bundledModel, restartWhisper, saveSelection, userModelDir, whisperModelPath } from './whisper.js';
 import { releaseLiveModel, startLiveWhisper } from './whisper-live.js';
-import { CATALOG, downloadModel, errorKind, fileState, importModelFile, isModelFile, parseCatalog, type ImportResult, type WhisperModel } from './whisper-models.js';
+import { translateAvailable, translateUses } from './translate.js';
+import { CATALOG, downloadModel, errorKind, fileState, importModelFile, isModelFile, parseCatalog, TRANSLATE_MODEL, type ImportResult, type WhisperModel } from './whisper-models.js';
 
 /* =====================================================================
    QUẢN LÝ MODEL WHISPER (#56): liệt kê, tải nền (tạm dừng, tiếp tục, huỷ), xoá, chọn model cho whisper-server.
@@ -17,20 +18,29 @@ import { CATALOG, downloadModel, errorKind, fileState, importModelFile, isModelF
    (model-intent.ts), Tạm dừng thì không.
    Mất mạng hay 15 giây không có byte mới (#321): dòng model báo partial kèm error, rồi tự thử lại tới khi có byte mới. Lượt tự thử
    (Job.quiet) không báo "đang tải" khi chưa có byte nào.
+   Model dịch (#287) dùng chung trình tải này, là dòng `translate` riêng: không bao giờ là model của whisper-server.
    ===================================================================== */
 export type ModelRow = WhisperModel & { state: 'none' | 'partial' | 'ready' | 'downloading'; have: number; total: number; active: boolean; error?: string };
 /** ready: whisper-server đã có model để chạy (chưa có thì renderer xếp ghi chú vào hàng chờ) */
-export interface ModelsList { models: ModelRow[]; bundled: { file: string; active: boolean } | null; free: number | null; dir: string; ready: boolean }
+export interface ModelsList { models: ModelRow[]; bundled: { file: string; active: boolean } | null; free: number | null; dir: string; ready: boolean; translate: ModelRow | null }
 /** Thư mục chung của mọi model tải về (<userData>/models), nơi có downloads.json */
 const modelsRoot = () => path.dirname(userModelDir());
 
-/** TAWNY_WHISPER_CATALOG (dev, e2e): đường dẫn file JSON danh mục thay thế; bản đóng gói bỏ qua */
-function catalog(): WhisperModel[] {
+/** TAWNY_WHISPER_CATALOG (dev, e2e): đường dẫn file JSON danh mục thay thế, có thể có một mục kind: 'translate'; bản đóng gói bỏ qua */
+function everyModel(): WhisperModel[] {
   const f = devEnv('TAWNY_WHISPER_CATALOG');
-  if (!f) return CATALOG;
+  if (!f) return [...CATALOG, TRANSLATE_MODEL];
   try { return parseCatalog(JSON.parse(readFileSync(f, 'utf8'))); } catch { return []; }
 }
-const byId = (id: unknown) => catalog().find(m => m.id === id);
+const catalog = () => everyModel().filter(m => !m.kind);
+const translateModel = () => (translateAvailable() ? everyModel().find(m => m.kind === 'translate') : undefined);
+const byId = (id: unknown) => everyModel().find(m => m.id === id);
+const dirOf = (m: WhisperModel) => (m.kind ? path.join(modelsRoot(), m.kind) : userModelDir());
+/** File model dịch đã tải xong, '' khi chưa có */
+export async function translateModelFile(): Promise<string> {
+  const m = translateModel(); const f = m ? path.join(dirOf(m), m.file) : '';
+  return f && (await stat(f).then(s => s.size > 0, () => false)) ? f : '';
+}
 
 type Job = { ctrl: AbortController; promise: Promise<void>; have: number; total: number; quiet: boolean };
 const jobs = new Map<string, Job>();
@@ -54,10 +64,10 @@ function emit(id: string, extra: Partial<ModelRow> = {}) {
 }
 
 function rowOf(m: WhisperModel, extra: Partial<ModelRow> = {}): ModelRow {
-  const dir = userModelDir();
+  const dir = dirOf(m);
   const j = jobs.get(m.id);
   const f = fileState(dir, m, path.join);
-  const active = whisperModelPath() === path.join(dir, m.file);
+  const own = path.join(dir, m.file); const active = m.kind ? translateUses(own) : whisperModelPath() === own;
   if (j && !j.quiet) return { ...m, state: 'downloading', have: j.have, total: j.total, active, ...extra };
   const err = errors.get(m.id);
   return { ...m, state: f.state, have: f.have, total: f.state === 'ready' ? f.have : 0, active, ...(err ? { error: err } : {}), ...extra };
@@ -67,8 +77,8 @@ export function listModels(): ModelsList {
   const dir = userModelDir();
   let free: number | null = null;
   try { mkdirSync(dir, { recursive: true }); const s = statfsSync(dir); free = Number(s.bavail) * Number(s.bsize); } catch { /* không đọc được dung lượng trống */ }
-  const b = bundledModel();
-  return { models: catalog().map(m => rowOf(m)), bundled: b ? { file: path.basename(b), active: whisperModelPath() === b } : null, free, dir, ready: !!whisperModelPath() };
+  const b = bundledModel(); const tr = translateModel();
+  return { models: catalog().map(m => rowOf(m)), bundled: b ? { file: path.basename(b), active: whisperModelPath() === b } : null, free, dir, ready: !!whisperModelPath(), translate: tr ? rowOf(tr) : null };
 }
 
 /* Tải xong khi app chưa có model nào: dùng luôn model đó. Nối tiếp nhau để hai lượt xong cùng lúc chỉ lượt xong trước được dùng
@@ -88,7 +98,7 @@ function launch(id: unknown, fetchImpl: typeof fetch, quiet: boolean, idleMs: nu
   const running = jobs.get(m.id);
   if (running) { if (running.quiet && !quiet) { running.quiet = false; errors.delete(m.id); emit(m.id); } return running.promise; }
   if (quiet) clearTimeout(retries.get(m.id)?.timer); else dropRetry(m.id);
-  const dir = userModelDir(); const dest = path.join(dir, m.file);
+  const dir = dirOf(m); const dest = path.join(dir, m.file);
   if (existsSync(dest)) { dropRetry(m.id); return Promise.resolve(); }
   if (!quiet) errors.delete(m.id);
   addIntent(modelsRoot(), 'whisper', m.id);
@@ -107,7 +117,7 @@ function launch(id: unknown, fetchImpl: typeof fetch, quiet: boolean, idleMs: nu
         const now = Date.now(); if (back || now - last > 250 || have === total) { last = now; emit(m.id); }
       } });
   })()
-    .then(async () => { dropRetry(m.id); errors.delete(m.id); dropIntent(modelsRoot(), 'whisper', m.id); jobs.delete(m.id); await useIfNone(m.id); })
+    .then(async () => { dropRetry(m.id); errors.delete(m.id); dropIntent(modelsRoot(), 'whisper', m.id); jobs.delete(m.id); if (!m.kind) await useIfNone(m.id); })
     .catch((e: unknown) => {
       const kind = errorKind(e);
       if (!keepIntent(kind)) dropIntent(modelsRoot(), 'whisper', m.id);
@@ -131,15 +141,15 @@ export async function cancelDownload(id: unknown) {
   const m = byId(id); if (!m) return;
   errors.delete(m.id); // trước pauseDownload: chỉ báo renderer một lần, ở dưới
   await pauseDownload(m.id);
-  rmSync(path.join(userModelDir(), m.file + '.part'), { force: true }); emit(m.id);
+  rmSync(path.join(dirOf(m), m.file + '.part'), { force: true }); emit(m.id);
 }
 /** Xoá model đã tải. Không xoá model whisper-server đang dùng (Windows không xoá được file đang mở) hay đang tải. */
 export function removeModel(id: unknown): 'ok' | 'active' | 'busy' | 'missing' {
   const m = byId(id); if (!m) return 'missing';
   if (jobs.has(m.id)) return 'busy';
   dropRetry(m.id);
-  const f = path.join(userModelDir(), m.file);
-  if (whisperModelPath() === f) return 'active';
+  const f = path.join(dirOf(m), m.file);
+  if (whisperModelPath() === f || translateUses(f)) return 'active';
   rmSync(f, { force: true }); rmSync(f + '.part', { force: true }); errors.delete(m.id);
   return 'ok';
 }
@@ -147,7 +157,7 @@ export function removeModel(id: unknown): 'ok' | 'active' | 'busy' | 'missing' {
 export async function useModel(id: unknown): Promise<'ok' | 'missing' | 'no-server'> {
   let file = ''; let full = '';
   if (id === 'bundled') { full = bundledModel(); if (!full) return 'missing'; }
-  else { const m = byId(id); if (!m) return 'missing'; full = path.join(userModelDir(), m.file); if (!existsSync(full)) return 'missing'; file = m.file; }
+  else { const m = catalog().find(x => x.id === id); if (!m) return 'missing'; full = path.join(userModelDir(), m.file); if (!existsSync(full)) return 'missing'; file = m.file; }
   saveSelection(file);
   return (await restartWhisper(full)) ? 'ok' : 'no-server';
 }
@@ -215,7 +225,7 @@ export function wipeModelChoice() {
 export function resumeDownloads(fetchImpl?: typeof fetch) {
   for (const id of readIntents(modelsRoot()).whisper) {
     const m = byId(id);
-    if (!m || fileState(userModelDir(), m, path.join).state === 'ready') { dropIntent(modelsRoot(), 'whisper', id); continue; }
+    if (!m || fileState(dirOf(m), m, path.join).state === 'ready') { dropIntent(modelsRoot(), 'whisper', id); continue; }
     void startDownload(m.id, fetchImpl);
   }
 }
@@ -226,7 +236,7 @@ export function setupWhisperModels(isAppUrl: (url: string) => boolean) {
   ipcMain.handle('tawny:wmodels-download', (e, id: unknown) => { ok(e); void startDownload(id); return listModels(); });
   ipcMain.handle('tawny:wmodels-pause', async (e, id: unknown) => { ok(e); await pauseDownload(id); return listModels(); });
   ipcMain.handle('tawny:wmodels-cancel', async (e, id: unknown) => { ok(e); await cancelDownload(id); return listModels(); });
-  ipcMain.handle('tawny:wmodels-remove', async (e, id: unknown) => { ok(e); const m = byId(id); if (m) await releaseLiveModel(path.join(userModelDir(), m.file)); return { result: removeModel(id), list: listModels() }; });
+  ipcMain.handle('tawny:wmodels-remove', async (e, id: unknown) => { ok(e); const m = byId(id); if (m) await releaseLiveModel(path.join(dirOf(m), m.file)); return { result: removeModel(id), list: listModels() }; });
   ipcMain.handle('tawny:wmodels-use', async (e, id: unknown) => { ok(e); return { result: await useModel(id), list: listModels() }; });
   // Lời thoại trực tiếp khi model đang chọn không theo kịp (#330): địa chỉ server model nhanh, '' khi không có
   ipcMain.handle('tawny:whisper-live', async e => { ok(e); return startLiveWhisper(await liveModel()); });

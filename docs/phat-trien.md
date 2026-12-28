@@ -87,6 +87,7 @@ Có hai cách lấy whisper.cpp:
 - `whisper:dev` kiểm SHA-256 của model theo bảng trong `scripts/whisper-dev-env.mjs`. Model ngoài bảng cần thêm `WHISPER_MODEL_SHA256`.
 - Cả hai cách tải thêm model VAD `ggml-silero-v5.1.2.bin` (khoảng 900 KB) vào `vad/`. App chạy server với `--vad` để bỏ đoạn im lặng, cùng `-nc` và `--suppress-nst`.
 - whisper.cpp build theo tag cố định trong `scripts/fetch-whisper.sh` (hiện là `v1.7.6`). Đổi bằng `WHISPER_TAG`.
+- Phần dịch trực tiếp (#287) cần `llama-server`. Chạy `bash scripts/fetch-llama.sh` để build vào `resources/llama/`. Không có thì app chạy bình thường, chỉ không có nút **Dịch**.
 - `whisper:dev` không tự cài gói hệ thống. Thiếu công cụ thì lệnh dừng và in lệnh cài.
 - Không thư mục nào trong `resources/` được commit.
 
@@ -106,6 +107,8 @@ Biến môi trường cho tiến trình Electron khi chạy từ mã nguồn (`e
 | `TAWNY_WHISPER_MODEL` | Đường dẫn file model. Đặt biến này thì app bỏ qua model chọn ở Model AI (#56); `whisper:dev` đặt sẵn biến này cho `electron:dev`. |
 | `TAWNY_WHISPER_CATALOG` | File JSON danh mục model thay cho danh mục có sẵn (`electron/whisper-models.ts`), e2e dùng để tải từ máy chủ file giả. |
 | `TAWNY_WHISPER_VAD` | Đường dẫn model VAD. Không có file thì server chạy không có `--vad`. |
+| `TAWNY_LLAMA_BIN` | Đường dẫn `llama-server` khác cho phần dịch trực tiếp (#287). `off` thì app không có nút Dịch. |
+| `TAWNY_LLAMA_MODEL` | Đường dẫn file model dịch (.gguf), thay cho model tải trong app. |
 | `TAWNY_ICLOUD_DIR` | Thư mục thay cho iCloud Drive khi gợi ý thư mục nhập tự động (#157). Để rỗng thì app coi như máy không có iCloud Drive. |
 | `TAWNY_SEND_SERVER` | Máy chủ giả thay cho Slack và Notion (#155), ví dụ `http://127.0.0.1:4000`. E2e dùng `tests/fake-send.ts`. |
 | `TAWNY_USER_DATA` | Thư mục dữ liệu riêng thay cho thư mục mặc định (test dùng để không đụng dữ liệu thật). |
@@ -142,6 +145,7 @@ Nhà cung cấp trên mạng chỉ dùng được ở bản desktop. Tiến trì
 
 ```bash
 WHISPER_MODEL=none bash scripts/fetch-whisper.sh   # hoặc npm run whisper:dev
+bash scripts/fetch-llama.sh                        # llama-server cho dịch trực tiếp
 npm run dist:mac
 ```
 
@@ -149,13 +153,13 @@ Kết quả: `release/Tawny-0.0.0-mac-arm64.dmg` (tên theo `version` trong `pac
 
 `npm run dist:mac` chạy lần lượt, dừng ngay ở bước lỗi:
 
-1. `node scripts/whisper-bundle.mjs`: lấy `whisper-server` từ `resources/whisper/bin`, không có thì từ `resources/whisper-dev/bin`. Lấy model VAD và kiểm SHA-256. Chép binary, thư viện đi kèm và model VAD vào `resources/whisper-bundle/`. Script không chép model whisper (#56). Thiếu gì thì in lệnh để có.
+1. `node scripts/whisper-bundle.mjs`: lấy `whisper-server` từ `resources/whisper/bin`, không có thì từ `resources/whisper-dev/bin`. Lấy model VAD và kiểm SHA-256. Chép binary, thư viện đi kèm và model VAD vào `resources/whisper-bundle/`. Script không chép model whisper (#56). Chép `llama-server` từ `resources/llama/bin` vào `resources/llama-bundle/`. Thiếu gì thì in lệnh để có.
 2. `node scripts/build-native.mjs`: build `tawny-helper` (Swift, `native/tawny-helper/`) bằng `swiftc` của Xcode Command Line Tools, ký ad-hoc vào `resources/native/`, chạy thử `audio-tap --probe`.
 3. `node scripts/fetch-diarize.mjs`: tải model và binary `sherpa-onnx-offline-speaker-diarization` (bản macOS arm64 chính thức của sherpa-onnx) vào `resources/diarize/`, kiểm SHA-256 (chạy riêng: `npm run diarize:fetch`). Biên dịch `voice-embed` (`native/voice-embed/`) đặt cạnh binary đó. Bản đóng gói chỉ nhận binary. Model chỉ dùng lúc dev và lúc kiểm (#56).
 4. `npm run icons:build`: sinh icon từ `assets/icon/*.svg`.
 5. `npm run electron:build`.
 6. `electron-builder --mac --arm64` theo `electron-builder.yml`.
-7. `node scripts/whisper-bundle.mjs --check-app`: kiểm `Tawny.app/Contents/Resources/whisper` có server chạy được và model VAD. Nếu có file `ggml-*.bin` trong `models/`, script báo lỗi (#56).
+7. `node scripts/whisper-bundle.mjs --check-app`: kiểm `Tawny.app/Contents/Resources/whisper` có server chạy được và model VAD. Nếu có file `ggml-*.bin` trong `models/`, script báo lỗi (#56). Script cũng kiểm `llama/bin/llama-server`, và báo lỗi nếu có file `.gguf`.
 8. `node scripts/build-native.mjs --check-app`: kiểm `Tawny.app/Contents/Resources/native/tawny-helper` chạy được `audio-tap --probe`, `decode --probe`, `ocr --probe` và `ocr --serve`.
 9. `node scripts/fetch-diarize.mjs --check-app`: kiểm binary sherpa-onnx và `voice-embed` arm64 đã ký và thư viện của nó trong `.app`. Kiểm `.app` không có model onnx (#56). Sau đó chạy thử binary trên 1 giây im lặng, với model ở `resources/diarize` của máy build.
 10. `node scripts/check-packaged-launch.mjs`: mở app 10 giây với thư mục dữ liệu tạm. App phải còn chạy và đã mở cửa sổ. Nếu app thoát sớm, script in mã thoát, log và crash report mới nhất.
@@ -196,6 +200,7 @@ Spec tự bỏ qua, chỉ chạy khi có điều kiện:
 | `tests/e2e/electron/whisper-dev.spec.ts` | macOS, đã chạy `npm run whisper:dev`, có giọng tiếng Việt "Linh" cho lệnh `say` |
 | `tests/wer/wer.test.ts` (`npm run test:wer`) | Đã chạy `npm run whisper:dev` và có `ggml-large-v3-turbo-q5_0.bin` (thêm `ggml-large-v3-q5_0.bin` nếu muốn so) trong `resources/whisper-dev/models` hoặc `WER_MODELS_DIR` |
 | `tests/wer/live-latency.test.ts` (`npm run test:live-latency`) | macOS, đã chạy `npm run whisper:dev`, có giọng "Linh" và "Samantha" cho lệnh `say` |
+| `tests/wer/translate-latency.test.ts` (`npm run test:translate-latency`) | macOS, đã chạy `npm run whisper:dev` và `bash scripts/fetch-llama.sh`, `TRANSLATE_MODEL` trỏ tới file model dịch |
 
 Ví dụ kiểm lời thoại thật với whisper của `whisper:dev`:
 

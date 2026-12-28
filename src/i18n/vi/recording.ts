@@ -207,5 +207,13 @@ const vi: AreaShape<'recording'> = {
   'live.markLine': 'Đánh dấu câu này',
   'live.copyLine': 'Sao chép câu này',
   'live.notesWidth': 'Độ rộng ghi chú',
+  'translate.button': 'Dịch',
+  'translate.label': 'Dịch sang tiếng Việt',
+  'translate.loading': 'Dịch sang tiếng Việt, đang tải model {pct}%',
+  'translate.offline': 'Mất mạng',
+  'translate.wait': 'Đang dịch…',
+  'translate.getTitle': 'Tải model dịch?',
+  'translate.getText': 'Câu tiếng Anh của người khác sẽ có bản dịch tiếng Việt. Cần tải {size} một lần.',
+  'translate.getOk': 'Tải và bật dịch',
 };
 export default vi;

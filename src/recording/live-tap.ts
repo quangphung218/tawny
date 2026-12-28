@@ -19,11 +19,14 @@ export function liveOn() { return isDesktop() && usesWhisper() && !(usesBundled(
 
 export interface LiveTap { session: LiveSession; node: AudioWorkletNode; model: LiveModel; langs: LiveLangs }
 export interface LiveSink {
-  onLine(l: TranscriptLine, track?: Track): void; onDrop?(l: TranscriptLine): void;
+  /** lang: ngôn ngữ đã dùng để chép dòng này, chỉ có khi ghi hai kênh */
+  onLine(l: TranscriptLine, track?: Track, lang?: string): void; onDrop?(l: TranscriptLine): void;
   /** Ngôn ngữ tại giây `at`. Hỏi lại cho từng đoạn, vì người dùng có thể đổi giữa lúc ghi. track: thiếu khi chỉ ghi micro */
   lang(track?: Track, at?: number): string;
   /** App vừa nhận ra ngôn ngữ của track */
   lock?(track: Track, lang: WhisperLang): void;
+  /** LiveDeps.onBusy */
+  onBusy?(busy: boolean): void;
 }
 /** Dừng ghi: chờ chép hết phần đã nhận. redo: có đoạn do model nhanh chép (#330), hay chép bằng ngôn ngữ khác ngôn ngữ nhận ra sau
     đó (#287), nên cần chép lại cả file. */
@@ -39,6 +42,9 @@ export class LiveLangs {
   /** Có đoạn đã chép bằng ngôn ngữ khác ngôn ngữ đã khoá, hay câu của "Bạn" là tiếng người khác lọt vào (close) */
   wrong = false;
   private votes = new Map<Track, LangVote>(); private sent = new Map<Track, Set<WhisperLang>>();
+  private used = new Map<Track, string>();
+  /** Ngôn ngữ đã dùng để chép đoạn gần nhất của track */
+  usedFor(track?: Track) { return track && this.used.get(track); }
   /** Các đoạn của "Bạn" nghe ra thứ tiếng khác thứ tiếng đã dùng để chép (giây) */
   private odd: { from: number; to: number; heard: WhisperLang }[] = [];
   constructor(private sink: Pick<LiveSink, 'lang' | 'lock'>) {}
@@ -46,6 +52,7 @@ export class LiveLangs {
   async ask(s: Segment, send: (lang: string) => Promise<any>): Promise<any> {
     const lang = this.sink.lang(s.track, s.start); const track = s.track;
     if (lang !== 'auto' || !track) {
+      if (track) this.used.set(track, lang);
       const data = await send(lang); const other = heardLang(data);
       if (track === 'me' && other && other !== lang && data.segments?.length) this.odd.push({ from: s.start, to: s.start + s.pcm.length / SEG_RATE, heard: other });
       return data;
@@ -54,6 +61,7 @@ export class LiveLangs {
     const heard = await v.hear(send, () => s.pcm.length / SEG_RATE - (s.overlap || 0)); let data = heard.data;
     if (heard.lang === null) return data;
     const pick = v.pick; if (heard.lang !== pick) data = await send(pick);
+    this.used.set(track, pick);
     this.sent.set(track, (this.sent.get(track) || new Set()).add(pick));
     // Người dùng chọn ngôn ngữ trong lúc chờ server: lựa chọn đó thắng
     if (v.done && this.sink.lang(track, s.start) === 'auto') this.lock(track, pick);
@@ -92,7 +100,7 @@ export async function startLiveTap(ctx: AudioContext, src: AudioNode, stereoIsSy
     const session = new LiveSession({
       async transcribe(s, prev, signal) { return whisperLines(await langs.ask(s, lang => ask(s, signal, lang)), speakerOf(s.track), prev); },
       sameLang: (a, b) => sink.lang(a.track, a.start) === sink.lang(b.track, b.start),
-      onDrop: sink.onDrop, onLine: sink.onLine,
+      onDrop: sink.onDrop, onLine: (l, track) => sink.onLine(l, track, langs.usedFor(track)), onBusy: sink.onBusy,
     });
     node.port.onmessage = (e: MessageEvent) => { const d = e.data; if (d && d.mic) session.feed(d.mic, d.sys || null); };
     src.connect(node);

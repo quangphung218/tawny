@@ -17,11 +17,14 @@ import { overlayState } from '../overlays/focus';
 import type { Who } from '../platform/bridge';
 import { route } from '../router';
 import { focusTLine } from '../screens/editor';
+import { armMotion, beforeDraw } from '../screens/strip-motion';
+import { lineTr } from '../transcript/translate';
 import { usesBundled } from '../transcript/whisper';
 import { lineTime } from '../transcript/times';
 import { ensureLine, followTail, measureWindow, winMode } from '../transcript/window';
 import { media } from './capture';
 import { liveOn } from './live-tap';
+import { translating } from './live-translate';
 import { isRecorded, pushMark } from './live';
 import { lineName, type LineVoice, lineVoice, twoVoices, twoVoicesAt, voiceLabel } from './line-voice';
 import { Wave } from './wave';
@@ -30,6 +33,7 @@ import { Wave } from './wave';
    PHẦN CHẠY CỦA MÀN ĐANG GHI (#329; HTML ở screens/rec-live.ts)
    1. Câu lớn: câu mới nhất theo giờ nói, đứng ít nhất STAY_MS (detect/voices.ts Hold, dùng chung với cửa sổ nổi).
       Màu và tên là của người nói câu đó (line-voice.ts), chỉ đổi cùng lúc với chữ. Lượt chưa có chữ là một hàng chấm dưới câu lớn.
+      Có dịch (#287): câu gốc hiện to trước, bản dịch tới thì câu gốc lên trên hàng chấm (cỡ nhỏ) và bản dịch vào chỗ đó.
    2. Nhịp đo TICK_MS: nhãn và sóng theo mức âm, không chờ chữ. Im lặng, tạm dừng, cửa sổ ẩn, Giảm chuyển động: không vẽ khung nào.
    3. Đọc lại: cuộn lên, Page Up, ↑ mở cả lời thoại; bấm dải, Esc, End hay cuộn tới cuối thì về.
    4. Mép ghi chú: kéo hoặc ←/→.
@@ -87,9 +91,11 @@ export function stageStart(id: string) {
   // Màn này không vẽ ô đang gõ: rời ô để chữ được lưu như khi bấm ra ngoài, rồi gõ tiếp ở ô ghi chú (syncStage). Mất focus thì m, n, r thành phím tắt
   const el = lostField(); if (el) { stage.typing = true; el.blur(); }
 }
+/** Người dùng bấm Dừng ghi (recording/capture.ts recStop, trước khi rec đổi): đang mở màn này thì nó chuyển dần sang dải cuộc họp */
+export function stageStopped() { if (stageOn() && root()) armMotion(rec.noteId); }
 /** Trước khi vẽ (router/index.ts): dải biểu tượng thay thanh bên, cửa sổ dòng bám cuối */
 export function stageBefore() {
-  const on = stageOn(); document.documentElement.classList.toggle('is-rec-live', on); winMode.tail = on;
+  const on = stageOn(); const r = route(); beforeDraw(!on && r.name === 'note' ? r.arg.split('?')[0]! : ''); document.documentElement.classList.toggle('is-rec-live', on); winMode.tail = on;
   if (!on) { setReading(false); stopTick(); return; }
   // Dừng ghi (kể cả tự dừng) lúc đang gõ thì vẫn ở tab Ghi chú của tôi, ô đang gõ còn nguyên
   ui.noteTab = 'mine'; ui.tabNote = rec.noteId; ui.chatOpen = false;
@@ -124,6 +130,17 @@ export function stageLines() {
   }
   say(n, fresh); turns(); markRows(n); pin();
 }
+/** Bản dịch của một dòng vừa tới, hay dòng thôi chờ dịch (recording/live-translate.ts). Vá đúng dòng đó, không gỡ node và không dời chỗ đang đọc */
+export function stageTranslated(line: TranscriptLine) {
+  if (!stageOn() || !root()) return;
+  const n = noteById(rec.noteId) as Note; const h = stage.hold;
+  const el = list()?.querySelector(`.t-line[data-i="${esc(n.transcript.lastIndexOf(line))}"] .t-tr`); if (el) setText(el, lineTr(line)?.tr || '');
+  // Bản dịch cũng đứng đủ STAY_MS trước khi câu sau thay
+  if (h.shown === line) { const tr = !!lineTr(line)?.tr; if (tr) h.take(line); say(n, tr); }
+  pin();
+}
+/** Bản dịch của dòng khi vẽ ra (tLine); null khi dòng không thuộc màn đang ghi */
+export function rowTr(n: Note, line: TranscriptLine): string | null { return rec.active && rec.noteId === n.id && lineVoice(line) === 'them' ? lineTr(line)?.tr || '' : null; }
 /** Người nói của câu đang hiện */
 export const stageVoice = (): LineVoice => (stage.hold.shown ? lineVoice(stage.hold.shown) : '');
 /** Bản ghi này không chép trực tiếp: màn nói lời thoại có lúc nào, thay vì "Đang nghe…". '' khi có chép trực tiếp */
@@ -131,7 +148,9 @@ export function wordsLater(n: Note): string { return n.tsource === 'whisper-pend
 function say(n: Note, fresh: boolean) {
   const el = root()!; const line = stage.hold.shown; const p = $('.rl-say', el) as HTMLElement; const text = p.firstElementChild as HTMLElement;
   paint(el, fresh && el.classList.contains('has-said')); el.classList.toggle('has-said', !!line);
-  const words = line ? line[1] : rec.paused ? t('editor.t.paused') : wordsLater(n) || t('editor.t.listeningNow'); const name = line ? lineName(n, line) : '';
+  const tr = lineTr(line); el.classList.toggle('is-tr', translating()); p.classList.toggle('is-src', !!tr && !tr.tr);
+  setText($('.rl-orig', el), tr?.tr ? line![1] : tr?.wait ? t('recording.translate.wait') : '');
+  const words = line ? tr?.tr || line[1] : rec.paused ? t('editor.t.paused') : wordsLater(n) || t('editor.t.listeningNow'); const name = line ? lineName(n, line) : '';
   setText($('.rl-who', el), name); setText($('.rl-time', el), line ? fmtTimer(lineTime(line, n.transcript.lastIndexOf(line))) : '');
   setText($('.rl-strip-who', el), name && `${name}:`); setText($('.rl-strip-text', el), line ? words : '');
   // Kênh máy vừa có tiếng: phải chừa hàng chấm, đo lại dù chữ như cũ
